@@ -60,6 +60,14 @@ Same idea, three line-ups (AI only, one reel):
 > Margins at ৳122 per dollar and about $0.05 a 30 s reel: Starter 75%, Creator 69%, Agency 65%, before gateway
 > fees and render servers (not measured).
 
+> Update 2026-12-16 (prompt cache): the long script instructions are now stored in Google's cache and read at a
+> tenth of the input price (`src/lib/promptcache.ts`; explicit caching, because automatic caching did not kick in
+> for these prompts on either API). Measured: the analysis reads 5,611 of about 7,640 input tokens from cache and
+> the writer about 4,400 of 5,400. Per script that is about $0.0065 less, against about $0.0009 of storage per
+> ten minutes for the two caches (shared by every script written in that time). Through the app: script $0.022
+> with the storage counted against that one script. `PROMPT_CACHE=off` switches it off. Prices used are in
+> `src/lib/cost.ts`; Google's listed prices for this model double on 2027-01-01.
+
 ## What a reel costs
 
 | Part | Cost |

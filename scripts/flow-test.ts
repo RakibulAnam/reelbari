@@ -11,7 +11,7 @@ const [out, ideaFile, template, seconds = "30", change = "শেষটা আর
 const BASE = "http://localhost:3000";
 fs.mkdirSync(out, { recursive: true });
 const log = (s: string) => { console.log(s); fs.appendFileSync(path.join(out, "flow.txt"), s + "\n"); };
-type Marks = { llm: number; voice: number };
+type Marks = { llm: number; voice: number; cache?: number };
 type Bill = { marks: Marks; total: number; google: number; router: number; rows: { role: string; usd: number }[] };
 
 (async () => {
@@ -25,9 +25,9 @@ type Bill = { marks: Marks; total: number; google: number; router: number; rows:
     return { status: r.status, j, s: ((Date.now() - t0) / 1000).toFixed(0) };
   };
   const usage = async (q: string) => (await (await fetch(`${BASE}/api/demo/usage?${q}`, { headers: h })).json()) as Bill;
-  const marks = async () => (await usage("llm=999999999&voice=999999999")).marks;
+  const marks = async () => (await usage("llm=999999999&voice=999999999&cache=999999999")).marks;
   const cost = async (label: string, m: Marks) => {
-    const b = await usage(`llm=${m.llm}&voice=${m.voice}`);
+    const b = await usage(`llm=${m.llm}&voice=${m.voice}&cache=${m.cache ?? 0}`);
     log(`   ${label}: $${b.total.toFixed(4)} (Google $${b.google.toFixed(4)}, OpenRouter $${b.router.toFixed(4)}) ${b.rows.map((r) => `${r.role} ${r.usd.toFixed(4)}`).join(", ")}`);
   };
 

@@ -1,5 +1,6 @@
 import "server-only";
 import OpenAI from "openai";
+import { cachedSystem, forgetCache } from "./promptcache";
 import { z } from "zod";
 import { SAMPLE_TIMELINES } from "../remotion/samples";
 import {
@@ -394,7 +395,8 @@ async function slot<T>(lane: "direct" | "router", fn: () => Promise<T>): Promise
 }
 
 /** What every call used, for working out what a reel costs (tokens in, tokens out, by role and model). */
-export type Usage = { role: Role; model: string; inTok: number; outTok: number; ms: number };
+/** `cached`: how many of the input tokens the provider read from its cache (billed at a fraction of the price) */
+export type Usage = { role: Role; model: string; inTok: number; outTok: number; ms: number; cached?: number };
 const USAGE: Usage[] = ((globalThis as { __llmUsage?: Usage[] }).__llmUsage ??= []);
 export const usageSince = (from = 0) => USAGE.slice(from);
 export const usageMark = () => USAGE.length;
@@ -446,7 +448,19 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
     for (let attempt = 0; attempt < (single ? 1 : mi === models.length - 1 ? 3 : 2); attempt++) {
       const t0 = Date.now();
       try {
-        const send = (reasoning: Record<string, unknown> | undefined) => slot(spec.startsWith("direct:") ? "direct" : "router", () => ai.chat.completions.create({ ...params, model, ...(spec.startsWith("direct:") ? { reasoning_effort: thinking ?? "low" } : {}), ...(!spec.startsWith("direct:") ? ({ reasoning } as object) : {}) }, opts.timeoutMs ? { timeout: opts.timeoutMs } : undefined));
+        // Google's own models: the long instructions at the head of the request are read from a cache at a tenth of
+        // the price (src/lib/promptcache.ts). If the cache is refused or gone, the request is sent whole.
+        const head = params.messages[0];
+        const cacheName = spec.startsWith("direct:") && head?.role === "system" && typeof head.content === "string" ? await cachedSystem(model, head.content) : null;
+        const whole = params;
+        const lean = cacheName ? ({ ...params, messages: params.messages.slice(1), extra_body: { google: { cached_content: cacheName } } } as typeof params) : params;
+        const send0 = (p: typeof params, reasoning: Record<string, unknown> | undefined) => slot(spec.startsWith("direct:") ? "direct" : "router", () => ai.chat.completions.create({ ...p, model, ...(spec.startsWith("direct:") ? { reasoning_effort: thinking ?? "low" } : {}), ...(!spec.startsWith("direct:") ? ({ reasoning } as object) : {}) }, opts.timeoutMs ? { timeout: opts.timeoutMs } : undefined));
+        const send = (reasoning: Record<string, unknown> | undefined) => (cacheName ? send0(lean, reasoning).catch((err) => {
+          // only a problem with the cache itself (expired, deleted, not accepted) sends the request whole; any other error is the caller's
+          if (!(err instanceof Error) || !/cach/i.test(err.message)) throw err;
+          forgetCache(cacheName); console.warn(`[prompt cache] not used for this call: ${err.message.slice(0, 120)}`);
+          return send0(whole, reasoning);
+        }) : send0(whole, reasoning));
         // some router models cannot have their reasoning switched off (they answer 400): those think a little, and are remembered
         const LOW = { effort: "low", exclude: true };
         const res = await send(MUST_REASON.has(spec) && routerReasoning(role)?.enabled === false ? LOW : routerReasoning(role)).catch((err) => {
@@ -457,7 +471,8 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
         if (!res.choices?.[0]?.message?.content) throw new Error(`empty answer from the model (finish: ${res.choices?.[0]?.finish_reason ?? "none"}, out tokens: ${res.usage?.completion_tokens ?? "?"}, asked max: ${params.max_tokens ?? params.max_completion_tokens ?? "-"})`);
         // hidden reasoning is billed as output but is not in completion_tokens: total minus prompt counts it
         const inTok = res.usage?.prompt_tokens ?? 0, said = res.usage?.completion_tokens ?? 0;
-        USAGE.push({ role, model: spec, inTok, outTok: Math.max(said, (res.usage?.total_tokens ?? 0) - inTok), ms: Date.now() - t0 });
+        const cached = (res.usage as { prompt_tokens_details?: { cached_tokens?: number }; cache_read_input_tokens?: number } | undefined)?.prompt_tokens_details?.cached_tokens ?? (res.usage as { cache_read_input_tokens?: number } | undefined)?.cache_read_input_tokens ?? 0;
+        USAGE.push({ role, model: spec, inTok, outTok: Math.max(said, (res.usage?.total_tokens ?? 0) - inTok), ms: Date.now() - t0, ...(cached ? { cached } : {}) });
         if (mi > 0 || spec !== all[0]) console.warn(`[llm] ${role}: ${all[0]} was unavailable, ${spec} answered`);
         FAILS.delete(spec);
         return res;

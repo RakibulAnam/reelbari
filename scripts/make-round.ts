@@ -22,8 +22,8 @@ const log = (s: string) => { console.log(s); fs.appendFileSync(path.join(out, "n
   if (!auth.ok) { console.log(`sign-in failed (${auth.status}) ${await auth.text()}`); return; }
   const cookie = (auth.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
   const h = { "content-type": "application/json", cookie };
-  type Bill = { marks: { llm: number; voice: number }; rows: { role: string; model: string; calls: number; inTok: number; outTok: number; seconds: number; usd: number }[]; google: number; router: number; total: number; unpriced: string[] };
-  const usage = async (m?: { llm: number; voice: number }): Promise<Bill | null> => { try { return (await (await fetch(`${BASE}/api/demo/usage${m ? `?llm=${m.llm}&voice=${m.voice}` : "?llm=999999999&voice=999999999"}`, { headers: h })).json()) as Bill; } catch { return null; } };
+  type Bill = { cachedTokens?: number; marks: { llm: number; voice: number; cache?: number }; rows: { role: string; model: string; calls: number; inTok: number; outTok: number; seconds: number; usd: number }[]; google: number; router: number; total: number; unpriced: string[] };
+  const usage = async (m?: { llm: number; voice: number; cache?: number }): Promise<Bill | null> => { try { return (await (await fetch(`${BASE}/api/demo/usage${m ? `?llm=${m.llm}&voice=${m.voice}&cache=${m.cache ?? 0}` : "?llm=999999999&voice=999999999&cache=999999999"}`, { headers: h })).json()) as Bill; } catch { return null; } };
   for (const template of styles) {
     const t0 = Date.now();
     const before = (await usage())?.marks;
@@ -45,7 +45,7 @@ const log = (s: string) => { console.log(s); fs.appendFileSync(path.join(out, "n
       const b = before ? await usage(before) : null;
       if (b) {
         fs.writeFileSync(path.join(out, `${template}.cost.json`), JSON.stringify(b, null, 1));
-        log(`${template} COST $${b.total.toFixed(4)} (Google $${b.google.toFixed(4)}, OpenRouter $${b.router.toFixed(4)})${b.unpriced.length ? ` unpriced models: ${b.unpriced.join(", ")}` : ""}`);
+        log(`${template} COST $${b.total.toFixed(4)} (Google $${b.google.toFixed(4)}, OpenRouter $${b.router.toFixed(4)}; ${b.cachedTokens ?? 0} input tokens read from cache)${b.unpriced.length ? ` unpriced models: ${b.unpriced.join(", ")}` : ""}`);
         for (const r of b.rows) log(`   ${r.role.padEnd(14)} ${r.model.padEnd(30)} x${String(r.calls).padStart(2)}  in ${String(r.inTok).padStart(6)}  out ${String(r.outTok).padStart(6)}  ${r.seconds.toFixed(1).padStart(6)} s  $${r.usd.toFixed(4)}`);
       }
       await renderTimelineToFile({ timeline, watermark: false, maxDurationSec: null, outputPath: path.join(out, `${template}.mp4`) });
