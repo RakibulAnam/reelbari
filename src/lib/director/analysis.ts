@@ -372,7 +372,9 @@ export function applyAnalysis(raw: Record<string, unknown>, a: Analysis, templat
       if (Array.isArray(sc.sounds)) {
         next.sounds = (sc.sounds as { name?: string; at?: number }[]).flatMap((cue) => {
           const d = cue && typeof cue.name === "string" ? sounds.get(cue.name.trim().toLowerCase()) : undefined;
-          return d ? [{ name: d.name, at: cue.at, layers: d.layers }] : [];
+          // a designed sound by name; else a cue that brings its own recipe (a timed script's sfx) stays
+          const own = (cue as { layers?: unknown[] }).layers;
+          return d ? [{ name: d.name, at: cue.at, layers: d.layers }] : Array.isArray(own) && own.length ? [cue] : [];
         });
       }
       return next;

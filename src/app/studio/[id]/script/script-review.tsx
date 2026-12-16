@@ -113,10 +113,10 @@ export function ScriptReview({
             <Badge>{styleName}</Badge>
             <Badge variant="muted">{formatName(timeline.aspectRatio)}</Badge>
             <Badge variant="muted">About {seconds} seconds</Badge>
-            <Badge variant="muted">{timeline.scenes.length} scenes</Badge>
+            <Badge variant="muted">{timeline.script?.sections.length ? `${timeline.script.sections.length} sections` : `${timeline.scenes.length} scenes`}</Badge>
           </div>
           <h2 id="script-title" className="mt-4 text-[24px] font-bold leading-tight sm:text-[28px]">{timeline.title}</h2>
-          {topic && topic !== timeline.title ? <p className="mt-1 text-[15px] text-muted-foreground">From your topic: {topic}</p> : null}
+          {topic && topic !== timeline.title ? <p className="mt-1 text-[15px] text-muted-foreground">From your {topic.length > 160 ? "script" : "topic"}: {topic.length > 160 ? `${topic.replace(/[*#_`]/g, "").replace(/\s+/g, " ").slice(0, 140).trim()}…` : topic}</p> : null}
           {writerNote ? (
             <p role="note" className="mt-5 flex gap-3 rounded-[16px] border-2 border-ink bg-marigold/30 p-4 text-[15px] leading-snug">
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />

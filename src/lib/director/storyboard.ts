@@ -62,7 +62,7 @@ const clean = (t: string) => t.replace(/\*\*|__|`/g, "").replace(/^#+\s*/, "").t
 const unquote = (t: string) => t.replace(/^[\s"“”'‘’«»]+|[\s"“”'‘’«»]+$/g, "").trim();
 const join = (a: string, b: string) => (a ? `${a} ${b}` : b).replace(/\s+/g, " ").trim();
 /** "Dev: Come on!", "DEV (whispering): Come on" → a line said by someone, when the label is short and not a field */
-const SAID = /^([\p{L}\p{M}][\p{L}\p{M}\p{N}.'’ ]{0,24}?)\s*(?:\([^)]{0,40}\))?\s*[:：]\s*(\S.*)$/u;
+const SAID = /^([\p{L}\p{M}][\p{L}\p{M}\p{N}.'’ \-]{0,24}?)\s*(?:\([^)]{0,40}\))?\s*[:：]\s*(\S.*)$/u;
 
 /**
  * The storyboard in the user's text, or null when it is not one. A storyboard has at least two beats (timecoded

@@ -244,7 +244,9 @@ const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " 
  * their lines were left out to fit the length. Worked out from the prompt and the script, so it is always true
  * of what is on the page. Null when everything they wrote is there (or they did not paste a script).
  */
-export function lengthNote(prompt: string, timeline: { scenes: { voiceover: string }[]; production?: { input?: string; keepWords?: boolean } | null }): string | null {
+export function lengthNote(prompt: string, timeline: { scenes: { voiceover: string }[]; production?: { input?: string; keepWords?: boolean } | null; script?: unknown }): string | null {
+  // a timed script keeps the user's lines in its own sections (the writer is held to it in code)
+  if (timeline.script) return null;
   const reading = readPasted(prompt);
   const script = reading.kind === "script" || timeline.production?.input === "script";
   if (!script || !reading.lines.length) return null;

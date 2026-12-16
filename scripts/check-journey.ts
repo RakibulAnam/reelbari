@@ -88,17 +88,18 @@ console.log("review of the sample:", review(base).issues);
     sets: [{ name: "banyan at night", kind: "village", time: "night", build: ghost.scenes[0].place.build }],
     sounds: [{ name: "thunder", layers: [{ source: "noise", filter: "lowpass", cutoff: 180, attack: 0.05, decay: 2.4, volume: 0.9 }] }],
   };
-  const writerReply = {
-    title: "বটতলার বউ", theme: analysisReply.theme,
-    scenes: [
-      { headline: "রাত বারোটা", voiceover: "রাত বারোটা, রাফি লণ্ঠন হাতে বটতলা দিয়ে ফিরছিল।", speaker: "rafi", narrated: true, set: "banyan at night", delivery: "hushed, slow", cast: [{ who: "rafi", mood: "worried", pose: "hold" }], props: [{ id: "l", thing: "lantern", at: "hand:rafi" }], sounds: [{ name: "thunder", at: 0.6 }] },
-      { headline: "সাদা শাড়ি", voiceover: "আমাকে… চিনতে পারছ?", speaker: "bride-ghost", set: "banyan at night", delivery: "a cold whisper, long pause", cast: [{ who: "rafi", mood: "scared", pose: "scared" }], props: [{ id: "g", thing: "bride-ghost", at: "right" }] },
-      { headline: "দৌড়!", voiceover: "রাফি এক দৌড়ে বাড়ি!", speaker: "rafi", narrated: true, set: "banyan at night", delivery: "fast, breathless", cast: [{ who: "rafi", mood: "scared", pose: "scared" }], actions: [{ who: "rafi", do: "run-to", to: "left" }] },
-      { headline: "পরদিন সকালে", voiceover: "পরদিন সে জানল, বটতলায় কেউ থাকে না।", speaker: "rafi", narrated: true, set: "banyan at night", delivery: "calm, a twist at the end", cast: [{ who: "rafi", mood: "think", pose: "think" }] },
+  // the writer answers with a timed script: sections, and in each what is seen, done, said and heard
+  const sec = (start: number, end: number, name: string, items: Record<string, string>[]) => ({ start, end, name, items });
+  let writerReply: Record<string, unknown> = {
+    title: "বটতলার বউ", format: "30-second vertical reel (9:16)",
+    sections: [
+      sec(0, 8, "রাত বারোটা", [{ kind: "visual", text: "চাঁদের আলোয় বটতলা, রাফি লণ্ঠন হাতে।" }, { kind: "sfx", text: "দূরে বাজ", sound: "thunder" }, { kind: "line", who: "narrator", how: "hushed, slow", text: "রাত বারোটা, রাফি লণ্ঠন হাতে বটতলা দিয়ে ফিরছিল।" }]),
+      sec(8, 16, "সাদা শাড়ি", [{ kind: "visual", text: "গাছের আড়াল থেকে সাদা শাড়ির বউ বেরিয়ে আসে।" }, { kind: "line", who: "bride-ghost", how: "a cold whisper", text: "আমাকে… চিনতে পারছ?" }]),
+      sec(16, 22, "দৌড়!", [{ kind: "visual", text: "রাফির মুখ সাদা হয়ে যায়।" }, { kind: "action", text: "রাফি লণ্ঠন ফেলে বাড়ির দিকে দৌড় দেয়।" }]),
+      sec(22, 30, "পরদিন সকালে", [{ kind: "visual", text: "সকালের রোদে ফাঁকা বটতলা।" }, { kind: "line", who: "narrator", how: "calm, a twist", text: "পরদিন সে জানল, বটতলায় কেউ থাকে না।" }]),
     ],
+    notes: [{ label: "Lighting", text: "চাঁদের নীল আলো।" }],
   };
-  // the script doctor's answer: a new last line (kept), and a new middle line (not its to change: left out)
-  const doctorReply = { scores: { hook: 4, escalation: 4, specificity: 4, dialogue: 4, punchline: 2, loop: 3, length: 5 }, fixes: [{ scene: 4, voiceover: "পরদিন সে জানল… বটতলায় কেউ থাকে না। কোনোদিনই না।", headline: "কেউ থাকে না" }, { scene: 2, voiceover: "তুমি কে?", headline: "কে?" }] };
   const seen: { analysis?: string; writerPrompt?: string; writerSchema?: string; doctor?: string } = {};
   const server = http.createServer((req, res) => {
     let body = "";
@@ -109,14 +110,13 @@ console.log("review of the sample:", review(base).issues);
       const isDoctor = j.response_format?.json_schema?.name === "script_doctor";
       if (isAnalysis) seen.analysis = j.messages[0].content;
       else if (isDoctor) seen.doctor = `${j.messages[0].content}\n${j.messages[1].content}`;
-      else { seen.writerPrompt = j.messages[0].content; seen.writerSchema = JSON.stringify(j.response_format?.json_schema?.schema ?? {}); }
+      else { seen.writerPrompt = `${j.messages[0].content}\n${j.messages[1].content}`; seen.writerSchema = JSON.stringify(j.response_format?.json_schema?.schema ?? {}); }
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ id: "x", object: "chat.completion", created: 0, model: "stand-in", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(isAnalysis ? analysisReply : isDoctor ? doctorReply : writerReply) } }] }));
+      res.end(JSON.stringify({ id: "x", object: "chat.completion", created: 0, model: "stand-in", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(isAnalysis ? analysisReply : isDoctor ? { scores: {}, fixes: [] } : writerReply) } }] }));
     });
   });
   await new Promise<void>((r) => server.listen(0, r));
   const port = (server.address() as { port: number }).port;
-  process.env.SCRIPT_DOCTOR = "on"; // the doctor is opt-in; this check covers it
   process.env.LLM_API_KEY = "stand-in";
   process.env.LLM_BASE_URL = `http://127.0.0.1:${port}/`;
   const { analyzeRequest, generateTimeline } = await import("../src/lib/llm");
@@ -126,55 +126,51 @@ console.log("review of the sample:", review(base).issues);
   ok(/THINGS\. Anything the story needs/.test(seen.analysis ?? ""), "the analysis prompt explains the drawing grammar");
   const { timeline, source } = await generateTimeline({ ...input, analysis });
   ok(source === "llm" && timeline.writer === "ai", "the writer wrote from the report");
-  ok(/PRODUCTION REPORT/.test(seen.writerPrompt ?? "") && /banyan at night/.test(seen.writerSchema ?? ""), "the writer is given the report and the set names");
+  ok(/PRODUCTION REPORT/.test(seen.writerPrompt ?? "") && /TIMED SHOT LIST/.test(seen.writerPrompt ?? ""), "the writer is given the report and the timed format");
   ok(timeline.production?.genre.includes("horror") === true, "the report rides along hidden in the timeline");
+  ok(timeline.script?.sections.length === 4 && timeline.script.sections[3].end === 30 && timeline.script.sections[0].start === 0, "the script is kept as written: timed sections from 0 to the reel's length");
+  ok(timeline.scenes.length === 4 && timeline.scenes[2].voiceover === "" && /দৌড় দেয়/.test(timeline.scenes[2].shot ?? ""), "scenes are worked out from it: one per line, a section with no line is a silent shot carrying its action");
   ok(timeline.scenes.every((sc) => sc.place?.build?.items.length), "set names became built places");
-  ok(timeline.scenes[1].speaker === "bride-ghost" && timeline.scenes[1].props.some((p) => p.thing === "bride-ghost"), "the ghost speaks its line on screen");
+  ok(timeline.scenes[1].speaker === "bride-ghost" && timeline.scenes[1].narrated === false, "the ghost speaks its own line");
   ok((timeline.scenes[0].sounds?.[0]?.layers.length ?? 0) > 0, "a cued sound got its recipe");
   ok(timeline.characters.length === 1 && timeline.characters[0].id === "rafi", "the designed cast is used as designed");
   ok(/WRITERS' ROOM/.test(seen.analysis ?? "") && /COMIC ENGINE/.test(seen.writerPrompt ?? ""), "the analysis develops the idea and the writer is given the craft");
-  ok(/DRAFT:/.test(seen.doctor ?? "") && /কোনোদিনই না/.test(timeline.scenes[3].voiceover) && timeline.scenes[3].narrated === true, "the script doctor's new last line is used, same speaker");
-  ok(timeline.scenes[1].voiceover === "আমাকে… চিনতে পারছ?" && timeline.scenes.length === 4, "the doctor cannot change a middle line or the scene count");
+  ok(timeline.scenes[0].narrated === true && timeline.scenes[3].narrated === true, "narrator lines stay the narrator's");
 
-  // the doctor's answer is checked in code: anything out of shape keeps the draft
+  // the doctor's answer is checked in code: anything out of shape keeps the draft (it still serves explainers)
   const { applyDoctor } = await import("../src/lib/director/doctor");
-  const draft = writerReply.scenes as unknown as Record<string, unknown>[];
+  const draft = [{ voiceover: "রাত বারোটা।" }, { voiceover: "আমাকে চিনতে পারছ?" }, { voiceover: "দৌড়!" }, { voiceover: "কেউ থাকে না।" }] as unknown as Record<string, unknown>[];
   const lim = { maxWords: 18, language: "bn" as const };
   ok(applyDoctor(draft, { scores: {}, fixes: [{ scene: 4, voiceover: "এক দুই তিন চার পাঁচ ছয় সাত আট নয় দশ এগারো বারো তেরো চোদ্দ পনেরো ষোলো" }] }, lim) === null, "a doctor line longer than allowed keeps the draft");
   ok(applyDoctor(draft, { scores: {}, fixes: [{ scene: 9, voiceover: "নতুন লাইন" }] }, lim) === null && applyDoctor(draft, { fixes: "none" }, lim) === null, "a scene that does not exist or a wrong shape keeps the draft");
-  ok(applyDoctor(draft, { scores: {}, fixes: [{ scene: 4, voiceover: "রাফি: আমি আর যাব না!" }] }, lim) === null && applyDoctor(draft, { scores: {}, fixes: [{ scene: 1, voiceover: "It was midnight." }] }, lim) === null, "a speaker label or the wrong language keeps the draft");
   ok(applyDoctor(draft, { scores: {}, fixes: [] }, lim)?.changed.length === 0, "a good draft is left untouched");
 
-  // a pasted script: the analysis keeps its words, the writer is told to lay it out, the doctor is not called
+  // a pasted script: converted into the format, never rewritten; the words checked in code
   const pasted = "বস: কাল ছুটি নাই।\nরাফি: স্যার, কাল তো শুক্রবার!\nবস: তাই তো অফিস ফাঁকা, কাজ ভালো হবে।";
-  seen.doctor = undefined;
   analysisReply.production.keepWords = true; analysisReply.production.input = "script";
-  writerReply.scenes = [
-    { headline: "ছুটি নাই", voiceover: "কাল ছুটি নাই।", speaker: "rafi", narrated: false, set: "banyan at night", delivery: "flat", cast: [{ who: "rafi", mood: "angry", pose: "idle" }] },
-    { headline: "শুক্রবার", voiceover: "স্যার, কাল তো শুক্রবার!", speaker: "rafi", narrated: false, set: "banyan at night", delivery: "shocked", cast: [{ who: "rafi", mood: "shock", pose: "idle" }] },
-    { headline: "অফিস ফাঁকা", voiceover: "তাই তো অফিস ফাঁকা, কাজ ভালো হবে।", speaker: "rafi", narrated: false, set: "banyan at night", delivery: "smug", cast: [{ who: "rafi", mood: "sly", pose: "idle" }] },
-    { headline: "শেষ", voiceover: "কাজ ভালো হবে।", speaker: "rafi", narrated: false, set: "banyan at night", delivery: "smug", cast: [{ who: "rafi", mood: "sly", pose: "idle" }] },
-  ] as never;
+  writerReply = { title: "ছুটি", format: "30-second vertical reel", sections: [
+    sec(0, 10, "ঘোষণা", [{ kind: "visual", text: "অফিস, বস টেবিলে চাপড় মারে।" }, { kind: "line", who: "বস", how: "flat", text: "কাল ছুটি নাই।" }]),
+    sec(10, 20, "প্রতিবাদ", [{ kind: "visual", text: "রাফি লাফিয়ে ওঠে।" }, { kind: "line", who: "rafi", how: "shocked", text: "স্যার, কাল তো শুক্রবার!" }]),
+    sec(20, 30, "যুক্তি", [{ kind: "visual", text: "বস মুচকি হাসে।" }, { kind: "line", who: "বস", how: "smug", text: "তাই তো অফিস ফাঁকা, কাজ ভালো হবে।" }]),
+  ], notes: [] };
   const kept = await generateTimeline({ ...input, topic: pasted, analysis: (await analyzeRequest({ ...input, topic: pasted })).analysis });
   const { keptShare } = await import("../src/lib/llm");
-  ok(/THE USER WROTE THIS SCRIPT/.test(seen.writerPrompt ?? "") && !/COMIC ENGINE/.test(seen.writerPrompt ?? ""), "a pasted script: the writer gets the lay-out rules, not the craft");
-  ok(seen.doctor === undefined && keptShare(kept.timeline, pasted) === 1, "a pasted script is never punched up: its words are the user's");
-  // the words are put back in code: each labelled line is a scene, word for word, said by its own speaker
-  ok(kept.timeline.scenes.length === 3 && kept.timeline.scenes.map((sc) => sc.voiceover).join("|") === "কাল ছুটি নাই।|স্যার, কাল তো শুক্রবার!|তাই তো অফিস ফাঁকা, কাজ ভালো হবে।", "a pasted labelled script is kept word for word, one scene per line");
-  ok(kept.timeline.scenes[0].speaker === kept.timeline.scenes[2].speaker && kept.timeline.scenes[0].speaker !== kept.timeline.scenes[1].speaker && kept.timeline.scenes.every((sc) => sc.narrated === false), "its speaker labels become the scenes' speakers and are never spoken");
+  ok(/WITHOUT rewriting/.test(seen.writerPrompt ?? "") && !/COMIC ENGINE/.test(seen.writerPrompt ?? ""), "a pasted script: the writer converts it, without the craft that would rewrite it");
+  ok(keptShare(kept.timeline, pasted) === 1 && kept.timeline.scenes.map((sc) => sc.voiceover).join("|") === "কাল ছুটি নাই।|স্যার, কাল তো শুক্রবার!|তাই তো অফিস ফাঁকা, কাজ ভালো হবে।", "a pasted labelled script is kept word for word");
+  ok(kept.timeline.scenes[0].speaker === kept.timeline.scenes[2].speaker && kept.timeline.scenes[0].speaker !== kept.timeline.scenes[1].speaker && kept.timeline.scenes.every((sc) => sc.narrated === false), "its speakers stay its speakers, and a new one (the boss) is cast");
   ok(kept.timeline.production?.input === "script" && kept.timeline.production.keepWords === true, "code recognises the labelled script whatever the analysis answered");
 
-  // the length budget: a 15-second reel is three or four scenes and at most 31 words, whatever the writer returns
+  // the length: a 15-second idea is cut to its words in code, whatever the writer returns; first and last lines stay
   analysisReply.production.keepWords = false; analysisReply.production.input = "idea";
-  const seven = ["রাফি সেই রাতে একা বটতলা দিয়ে ফিরছিল।", "হঠাৎ পেছনে কে যেন তার নাম ধরে ডাকল।", "সে ঘুরে দেখল সাদা শাড়ি পরা একজন।", "মেয়েটা বলল সে পথ হারিয়ে ফেলেছে।", "রাফি তাকে বাড়ি পৌঁছে দিতে রাজি হলো।", "বাড়ির সামনে এসে মেয়েটা হাওয়ায় মিলিয়ে গেল।", "পরদিন সে জানল, বাড়িটা বিশ বছর ধরে খালি।"];
-  writerReply.scenes = seven.map((voiceover, i) => ({ headline: `দৃশ্য ${i + 1}`, voiceover, speaker: "", narrated: true, spare: i === 3, set: "banyan at night", delivery: "slow", cast: [{ who: "rafi", mood: "scared", pose: "idle" }] })) as never;
+  const seven = ["রাফি সেই রাতে একা বটতলা দিয়ে ফিরছিল।", "হঠাৎ পেছনে কে যেন তার নাম ধরে ডাকল।", "সে ঘুরে দেখল সাদা শাড়ি পরা একজন।", "মেয়েটা কাছে এসে আস্তে আস্তে হাসল।", "রাফি চোখ বন্ধ করে দোয়া পড়তে লাগল।", "চোখ খুলে দেখে, কেউ নেই।", "শুধু লণ্ঠনটা জ্বলছিল, একা।"];
+  writerReply = { title: "রাত", format: "15-second", sections: [0, 1, 2, 3].map((k) => sec(k * 4, k * 4 + 4, `অংশ ${k + 1}`, [{ kind: "visual", text: "বটতলা" }, ...seven.slice(k * 2, k * 2 + 2).map((text) => ({ kind: "line", who: "narrator", text }))])), notes: [] };
   const short = await generateTimeline({ ...input, targetSeconds: 15, analysis: (await analyzeRequest({ ...input, targetSeconds: 15 })).analysis });
   const { countWords: cw } = await import("../src/lib/director/plan");
   const shortWords = short.timeline.scenes.reduce((n, sc) => n + cw(sc.voiceover), 0);
-  ok(short.timeline.scenes.length <= 4 && short.timeline.scenes.length >= 3 && shortWords <= 31, `a 15-second budget yields at most 4 scenes and 31 words (${short.timeline.scenes.length} scenes, ${shortWords} words)`);
-  ok(short.timeline.scenes[0].voiceover === seven[0] && short.timeline.scenes.at(-1)!.voiceover === seven[6] && short.timeline.scenes.at(-2)!.voiceover === seven[5], "cutting to length keeps the first scene and the last two (the set-up and the payoff)");
-  ok(/LENGTH BUDGET for 15 seconds/.test(seen.writerPrompt ?? "") && /LENGTH BUDGET for 15 seconds/.test(seen.analysis ?? "") && /"maxItems":4/.test(seen.writerSchema ?? ""), "the analysis and the writer are both given the budget of the chosen length");
-  ok(short.timeline.scenes.every((sc) => sc.narrated === true), "narrated scenes stay the narrator's");
+  ok(shortWords <= 31 && short.timeline.script?.sections.at(-1)?.end === 15, `a 15-second reel is held to 31 spoken words and ends at 15 s (${shortWords} words)`);
+  const said = short.timeline.scenes.map((sc) => sc.voiceover).filter(Boolean);
+  ok(said[0] === seven[0] && said.at(-1) === seven[6], "cutting to length keeps the first line and the last");
+  ok(/LENGTH BUDGET for 15 seconds/.test(seen.analysis ?? "") && /LENGTH: 15 seconds/.test(seen.writerPrompt ?? ""), "the analysis and the writer are both given the chosen length");
   server.close();
   delete process.env.LLM_API_KEY;
 

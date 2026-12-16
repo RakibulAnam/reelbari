@@ -21,7 +21,12 @@ const words = (s: string) => s.split(/\s+/).filter(Boolean);
 
 /** Only the words to say out loud: no stage directions, emojis or hashtags. */
 export function cleanSpoken(text: string): string {
-  return text
+  // markdown first: a line written *"in italics"* or **bold** is still a line (an asterisked stage direction like
+  // *sighs* beside words is not spoken)
+  let t = text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/__([^_]+)__/g, "$1");
+  const bare = t.replace(/\*[^*]*\*/g, " ").replace(/[\s"“”'‘’]+/g, "");
+  t = bare ? t : t.replace(/\*([^*]*)\*/g, "$1");
+  return t
     .replace(/\[[^\]]*\]|\*[^*]*\*/g, " ")
     .replace(/\p{Extended_Pictographic}|️/gu, "")
     .replace(/#[\p{L}\p{N}_]+/gu, "")
@@ -65,7 +70,8 @@ export function direct(timeline: SceneTimeline): SceneTimeline {
     const next: Scene = { ...s, voiceover };
     // narration changed → any recorded audio no longer matches it
     if (voiceover !== s.voiceover) Object.assign(next, { audioUrl: null, audioDurationSec: null, words: null });
-    next.durationSec = sceneSeconds(next, timeline.template);
+    // a scene cut from a timed script keeps its own length (silent shots included); it is never shorter than its line
+    next.durationSec = s.shot ? Math.max(Math.min(15, s.durationSec), Math.min(15, sceneSeconds({ ...next, durationSec: 0 }, timeline.template))) : sceneSeconds(next, timeline.template);
 
     // one highlighted word per headline, so captions and on-screen text have a focus
     if (next.emphasis.length === 0) {
@@ -119,6 +125,21 @@ export type Review = { seconds: number; issues: string[] };
 /** The checks a director would make before rendering. Empty `issues` means ready. */
 export function review(timeline: SceneTimeline): Review {
   const issues: string[] = [];
+  // a timed script is judged as a script: its sections, its lines, its length (its scenes are worked out from it)
+  const doc = timeline.script;
+  if (doc?.sections.length) {
+    const seconds = doc.sections[doc.sections.length - 1].end;
+    doc.sections.forEach((sec, i) => {
+      if (!sec.items.some((x) => x.kind === "visual")) issues.push(`Section ${i + 1} ("${sec.name}") does not say what is seen.`);
+      for (const l of sec.items.filter((x) => x.kind === "line")) {
+        const secs = words(l.text).length / WORDS_PER_SECOND;
+        if (secs > 7) issues.push(`A line in "${sec.name}" runs about ${Math.round(secs)} seconds. Shorter lines land harder.`);
+        if (/[0-9০-৯]/.test(l.text)) issues.push(`A line in "${sec.name}" has numbers as digits. The voice reads them better as words.`);
+      }
+    });
+    if (!doc.sections.some((x) => x.items.some((i) => i.kind === "action"))) issues.push("Nothing physically happens. A reel is watched: write what the people do.");
+    return { seconds: Math.round(seconds), issues };
+  }
   const n = timeline.scenes.length;
   const seconds = timeline.scenes.reduce((sum, s) => sum + sceneSeconds(s, timeline.template), 0);
   const hookWords = words(timeline.scenes[0]?.voiceover ?? "").length;

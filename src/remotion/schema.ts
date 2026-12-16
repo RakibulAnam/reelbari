@@ -419,6 +419,41 @@ export const ScreenSchema = z.object({
 });
 export type Screen = z.infer<typeof ScreenSchema>;
 
+// ───────────── the script: a timed shot list, the way a reel is written ─────────────
+/**
+ * The script the user reads and the reel is made from: sections with a time range and a name ("0:00 – 0:08 | The
+ * Hook"), and in each, in order, what is SEEN (visual), what somebody DOES (action), who SAYS what and how (line),
+ * what is HEARD (sfx) and words SHOWN on screen (text). Production notes close it. The engine's scenes are worked
+ * out from it in code (src/lib/director/scriptdoc.ts).
+ */
+export const DOC_ITEM_KINDS = ["visual", "action", "line", "sfx", "text"] as const;
+export const DocItemSchema = z.object({
+  kind: oneOf(DOC_ITEM_KINDS, "visual"),
+  /** line: the cast id who speaks, or "narrator" */
+  who: nullish(shortText(30).default("")),
+  /** line: how it is said ("whispering", "shouting over the rain") */
+  how: nullish(shortText(60).default("")),
+  text: shortText(500),
+  /** sfx: the name of a designed sound */
+  sound: nullish(shortText(60).default("")),
+});
+export type DocItem = z.infer<typeof DocItemSchema>;
+export const DocSectionSchema = z.object({
+  start: clampNum(0, 600).default(0),
+  end: clampNum(0, 600).default(5),
+  name: shortText(60).default(""),
+  items: list(DocItemSchema, 16).default([]),
+});
+export type DocSection = z.infer<typeof DocSectionSchema>;
+export const ScriptDocSchema = z.object({
+  title: shortText(100).default(""),
+  /** "60-second vertical reel (9:16)" */
+  format: nullish(shortText(80).default("")),
+  sections: list(DocSectionSchema, 10).default([]),
+  notes: nullish(list(z.object({ label: shortText(30), text: shortText(300) }), 5).default([])),
+});
+export type ScriptDoc = z.infer<typeof ScriptDocSchema>;
+
 // ───────────── sound: effects the AI designs as a recipe, synthesised on the server ─────────────
 export const SOUND_SOURCES = ["noise", "sine", "square", "saw", "triangle"] as const;
 export const SOUND_FILTERS = ["none", "lowpass", "highpass", "bandpass"] as const;
@@ -618,11 +653,13 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   builds: z.array(BuildSchema).optional(),
   /** the analysis behind the script: never shown to the user, read by the writer, the stage and the voices */
   production: nullish(ProductionSchema.optional()),
+  /** the script as it is written and read: a timed shot list (the scenes are worked out from it) */
+  script: nullish(ScriptDocSchema.nullable().optional()),
   /** the user's own direction for the whole video, word for word (a storyboard's "Animation tips", "Notes") */
   direction: nullish(shortText(600).optional()),
   /** the studio's production brief the reel was staged from (src/lib/studio/brief.ts): places, pieces, who is seen, the look */
   brief: z.any().optional(),
-  scenes: list(SceneSchema, 8).refine((a) => a.length >= 1, "At least one scene"),
+  scenes: list(SceneSchema, 12).refine((a) => a.length >= 1, "At least one scene"),
 }));
 export type SceneTimeline = z.infer<typeof SceneTimelineSchema>;
 
