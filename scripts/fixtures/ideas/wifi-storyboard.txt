@@ -1,0 +1,25 @@
+Title: The Last Wi-Fi Bar
+0:00 – 0:03 | The Hook
+
+* Visual: Close-up on a tiny, glowing Wi-Fi icon on a dark phone screen. Three bars flicker and vanish, leaving just one shaky dot.
+* SFX: Low, dramatic heartbeat thump.
+
+0:03 – 0:07 | The Struggle
+
+* Visual: Cut to a wide shot of a tired developer slumped in a dark room, holding their phone up toward the ceiling like a satellite dish, inching across the room in slow motion.
+* Voiceover / Text on Screen: "When you're at 99% upload..."
+
+0:07 – 0:11 | The Climax
+
+* Visual: Extreme close-up on the screen. The progress bar hits 99%. The single Wi-Fi dot turns red and wobbles violently. The character freezes mid-step, holding their breath.
+* SFX: High-pitched rising tension whine... then sudden dead silence.
+
+0:11 – 0:15 | The Punchline
+
+* Visual: DING! The screen flashes green: "Upload Complete." Cut back to the developer—they collapse onto the floor in pure relief, only for the phone to slip from their hand and crack on the rug.
+* SFX: Cheerful notification chime, followed by a tiny crunch.
+
+Animation Tips:
+
+* Use bold, exaggerated silhouettes in the dark room so the glowing phone screen acts as your primary light source.
+* Keep the background minimal—just a desk, a glowing monitor, and a chair—so you can focus all your keyframe energy on the facial expressions and the flickering icon.

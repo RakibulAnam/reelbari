@@ -9,6 +9,7 @@ import { pieceId, runsOf, seedBrief, settle, type Brief } from "./brief";
 import { buildPiece, type BuiltPiece } from "./builds";
 import { cameraContext, repairCamera, shootReel } from "./camera";
 import { creaturesOutOfTheCast, designCast, type Cast } from "./casting";
+import { designScreens, needsScreen } from "./screens";
 import { designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { designThings, withStandIns } from "./things";
@@ -132,7 +133,11 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       spots: Object.entries(layouts[r.place].spots).filter(([n]) => !FLOOR_SPOTS.has(n)).map(([name, s]) => ({ name, kind: s.kind })),
       practicals: sets[r.place].practicals.filter((id) => layouts[r.place].placed.some((p) => p.id === id)),
     }));
+    // the Screen Designer works beside the Director: what is on a screen the story cuts to
+    const screening = designScreens(call, t, brief.scenes.map((sc) => sc.seen ?? ""), deadline);
     const blocked = await Promise.all(runs.map((run) => (none ? Promise.resolve({ shots: repairRun([], brief, run, people, alive, t.language), source: "code" as const }) : blockRun(call, staged, brief, run, people, alive, deadline))));
+    const screened = await screening;
+    if (screened.screens.size) sources.screens = screened.source as Source;
     blocked.forEach((b, i) => { sources[`director:${runs[i].scenes[0] + 1}-${runs[i].scenes[runs[i].scenes.length - 1] + 1}`] = b.source; });
     const shots: ShotOut[] = blocked.flatMap((b) => b.shots);
     const direction = { sets: [], shots: shots as unknown as Record<string, unknown>[] };
@@ -154,7 +159,19 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const seconds = (Date.now() - start) / 1000;
     const count = (k: string) => Object.values(sources).filter((s) => s === k).length;
     console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${final.staging.shots.length} shots, ${final.notes.length} note(s) in ${seconds.toFixed(1)} s (ai ${count("ai")}, retry ${count("retry")}, fallback ${count("fallback")})`);
-    return { timeline: { ...staged, staging: final.staging, brief: sheet }, notes: final.notes, ok: true, sources, seconds };
+    const scenesOut = staged.scenes.map((sc, i) => (screened.screens.has(i) ? { ...sc, screen: screened.screens.get(i)! } : sc.screen ? { ...sc, screen: null } : sc));
+    // coverage: what the script asks to SEE that the reel does not show is said out loud, never swapped in silence
+    const missing: string[] = [];
+    brief.scenes.forEach((sc, i) => {
+      const seen = sc.seen ?? "";
+      if (!seen) return;
+      if (needsScreen(seen) && !scenesOut[i].screen) missing.push(`scene ${i + 1}: a screen close-up was asked for and is not shown`);
+      const acts = new Set((final.staging.shots[i]?.actions ?? []).map((a) => a.kind));
+      if (/\b(?:collapses?|falls? (?:down|over|onto)|faints?|trips?)\b|আছাড়|পড়ে গেল/i.test(seen) && !acts.has("fall")) missing.push(`scene ${i + 1}: somebody falls in the script and does not on screen`);
+      if (/\b(?:drops?|slips? (?:from|out of))\b/i.test(seen) && !acts.has("drop")) missing.push(`scene ${i + 1}: something is dropped in the script and not on screen`);
+    });
+    if (missing.length) console.warn(`[studio] not shown: ${missing.join("; ")}`);
+    return { timeline: { ...staged, scenes: scenesOut, staging: final.staging, brief: sheet }, notes: [...final.notes, ...missing], ok: true, sources, seconds };
   } catch (err) {
     // a bug of ours, not a provider's: the reel still plays, on the plain staging
     console.error(`[studio] failed, using the plain staging: ${err instanceof Error ? err.stack ?? err.message : err}`);

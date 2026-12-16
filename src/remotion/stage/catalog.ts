@@ -124,7 +124,9 @@ export function frameOf(b: Build): BuildFrame {
     z0 = Math.min(z0, s.at[2] - s.size[2] / 2); z1 = Math.max(z1, s.at[2] + s.size[2] / 2);
   }
   const w = Math.max(10, x1 - x0), h = Math.max(5, y1 - y0), d = Math.max(2, z1 - z0);
-  const wall = b.use === "wall" || b.hangs !== undefined;
+  // a piece whose legs reach the floor stands on it, even if it was marked as hanging (reels made before the rule)
+  const lowest = Math.min(...b.parts.map((p) => p.at[1] - p.size[1] / 2));
+  const wall = (b.use === "wall" || b.hangs !== undefined) && !(lowest <= 12 && b.size[1] > 60 && b.use !== "wall");
   const k = CM * Math.min(1, 860 / (w * CM), 1100 / (h * CM));
   const hpx = h * k;
   // on the wall: its bottom edge at `hangs`; a doorway stands in the wall; everything else on the furniture line

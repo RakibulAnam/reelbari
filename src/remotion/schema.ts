@@ -371,6 +371,54 @@ export const VisualSchema = z.object({
 });
 export type Visual = z.infer<typeof VisualSchema>;
 
+// ───────────── a close-up of a screen: a phone, a laptop, a TV, a watch, a sign ─────────────
+/**
+ * What a screen shows when the story cuts to it ("the Wi-Fi drops to one bar", "the bar hits 99%", "Upload
+ * complete", a message arriving). Drawn full frame over the stage, in the art style's own lines, between `from`
+ * and `to` of the scene. Every time inside is 0..1 of that window.
+ */
+export const SCREEN_DEVICES = ["phone", "laptop", "monitor", "tv", "watch", "sign"] as const;
+export const SCREEN_ITEMS = ["wifi", "signal", "battery", "progress", "text", "title", "icon", "notification", "clock", "button", "message"] as const;
+export const ScreenItemSchema = z.object({
+  kind: oneOf(SCREEN_ITEMS, "text"),
+  /** the words shown (a title, a button, a notification, a message) */
+  label: label(80),
+  /** wifi / signal: bars as a share of full (0 none, 34 one bar of three, 100 full); battery and progress: percent */
+  value: nullish(clampNum(0, 100).default(100)),
+  /** the value it moves to, reached at `change` (null = it stays) */
+  to: nullish(clampNum(0, 100).nullable().default(null)),
+  /** when it appears, and when it has reached `to` */
+  at: nullish(clampNum(0, 1).default(0)),
+  change: nullish(clampNum(0, 1).default(0.8)),
+  color: hexOrNull.default(null),
+  /** it flickers on and off (a dying signal, a warning) */
+  flicker: nullish(z.boolean().default(false)),
+  /** it shakes (a warning, a wobbling bar) */
+  shake: nullish(z.boolean().default(false)),
+  /** an icon word for icon / notification (check, cross, warning, heart, bell, upload, download, lock, play, camera, mail, star, fire) */
+  icon: label(24),
+});
+export type ScreenItem = z.infer<typeof ScreenItemSchema>;
+export const ScreenSchema = z.object({
+  device: oneOf(SCREEN_DEVICES, "phone"),
+  /** the part of the scene the close-up fills, 0..1 */
+  from: nullish(clampNum(0, 1).default(0)),
+  to: nullish(clampNum(0, 1).default(1)),
+  /** a hand holds it (a phone, a watch) */
+  held: nullish(z.boolean().default(true)),
+  /** the screen's own colour, and the light around it (a dark room lit only by the screen) */
+  bg: hexDef("#101828"),
+  dark: nullish(z.boolean().default(false)),
+  /** the whole screen flashes to a colour at a time (green = done, red = error) */
+  flash: nullish(z.object({ at: clampNum(0, 1).default(0.5), color: hexDef("#22c55e") }).nullable().default(null)),
+  /** when the glass cracks (null = it does not) */
+  crack: nullish(clampNum(0, 1).nullable().default(null)),
+  /** how much the device trembles (a nervous hand) */
+  shake: nullish(clampNum(0, 1).default(0)),
+  items: nullish(list(ScreenItemSchema, 6).default([])),
+});
+export type Screen = z.infer<typeof ScreenSchema>;
+
 // ───────────── sound: effects the AI designs as a recipe, synthesised on the server ─────────────
 export const SOUND_SOURCES = ["noise", "sine", "square", "saw", "triangle"] as const;
 export const SOUND_FILTERS = ["none", "lowpass", "highpass", "bandpass"] as const;
@@ -500,6 +548,11 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   narrated: nullish(z.boolean().optional()),
   /** sound effects in this scene */
   sounds: nullish(list(SoundCueSchema, 3).optional()),
+  /** a close-up of a screen the story cuts to in this scene */
+  screen: nullish(ScreenSchema.nullable().optional()),
+  /** the user's own description of what is seen in this scene (a storyboard's "Visual:"), word for word: the
+   * studio stages it as written */
+  shot: nullish(shortText(600).optional()),
   // Two Paths: lane labels and the day counter (read from the first scene)
   duel: nullish(
     z
@@ -565,6 +618,8 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   builds: z.array(BuildSchema).optional(),
   /** the analysis behind the script: never shown to the user, read by the writer, the stage and the voices */
   production: nullish(ProductionSchema.optional()),
+  /** the user's own direction for the whole video, word for word (a storyboard's "Animation tips", "Notes") */
+  direction: nullish(shortText(600).optional()),
   /** the studio's production brief the reel was staged from (src/lib/studio/brief.ts): places, pieces, who is seen, the look */
   brief: z.any().optional(),
   scenes: list(SceneSchema, 8).refine((a) => a.length >= 1, "At least one scene"),

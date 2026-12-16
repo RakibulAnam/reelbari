@@ -6,6 +6,7 @@ import type { TemplateId, VideoProps } from "./schema";
 import { ensureStaging } from "./stage/direct";
 import { StageScene } from "./stage/Stage";
 import { Stage3DScene } from "./stage3d/Stage3D";
+import { ScreenLayer } from "./screen/ScreenLayer";
 import { VisualLayer } from "./visual/VisualLayer";
 import { computeTimelineMeta } from "./utils";
 
@@ -48,6 +49,8 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
             return (
               <Sequence key={scene.id} from={from} durationInFrames={duration} name={`Scene ${index + 1}`}>
                 <Scene scene={scene} index={index} timeline={timeline} durationInFrames={duration} from={from} totalFrames={meta.durationInFrames} />
+                {/* a close-up of a phone / laptop / TV screen the story cuts to */}
+                <ScreenLayer scene={scene} timeline={timeline} durationInFrames={duration} />
                 {/* explainer visuals (numbers, charts, timelines…) sit over the stage */}
                 <VisualLayer scene={scene} timeline={timeline} durationInFrames={duration} />
                 {scene.audioUrl ? <Audio src={scene.audioUrl} /> : null}

@@ -28,7 +28,7 @@ const log = (s: string) => { console.log(s); fs.appendFileSync(path.join(out, "n
     const t0 = Date.now();
     const before = (await usage())?.marks;
     try {
-      const g = await fetch(`${BASE}/api/generate`, { method: "POST", headers: h, body: JSON.stringify({ topic, template, language: "bn", targetSeconds: 30 }) });
+      const g = await fetch(`${BASE}/api/generate`, { method: "POST", headers: h, body: JSON.stringify({ topic, template, language: process.env.ROUND_LANG === "en" ? "en" : "bn", targetSeconds: Number(process.env.ROUND_SECONDS ?? 30) }) });
       const gd = (await g.json()) as { id?: string; error?: string; question?: string };
       if (!gd.id) { log(`${template}: draft failed (${g.status}) ${gd.error ?? gd.question ?? ""}`); continue; }
       // a sample draft (the AI writer was down) is not what was asked for: do not make a video of it

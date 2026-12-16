@@ -332,7 +332,7 @@ export function NewVideoForm({
           placeholder={language === "bn" ? starters[0].bn : starters[0].en}
           value={topic}
           onChange={(e) => { setTopic(e.target.value); setQuestion(null); }}
-          maxLength={1500}
+          maxLength={4000}
           aria-describedby="topic-help"
           aria-invalid={showIdeaProblem || undefined}
         />

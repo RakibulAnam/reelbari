@@ -49,8 +49,10 @@ You do NOT decide: colours, where people stand, acting, camera.
   A place must be recognisable from 1 to 3 pieces that belong only to that kind of place: a gym is a treadmill and a dumbbell rack, NOT a room with a sign; a hospital is a hospital bed with a drip stand; a bedroom at night is a bed, a window, a door; a road is the rickshaw the line names and nothing else. NEVER decorate: no tea stall beside a rickshaw unless a line uses it. At most 4 per place, 8 in all; fewer is better.
   Every piece STANDS ON THE FLOOR or hangs on the wall, and is at least knee high. Something small that lies on furniture is ordered together with what it stands on, as ONE piece ("clay piggy bank on a wooden stool", "dining table with a brass plate", "desk with an open ledger and a calculator"), never by itself.
   People and creatures in the cast are never pieces. An already designed OBJECT may be placed by its own id.
+  What only appears ON a screen (a Wi-Fi signal, an upload bar, a message, a notification) is NOT a piece: the reel cuts to a close-up of the screen for it. Never build a router, a signal tower or an icon for it.
+  When the user wrote direction for the whole video (DIRECTION below: "keep the background minimal: a desk, a monitor, a chair"), follow it for the pieces.
 
-"carried" (0 to 2): a small object the story is ABOUT that somebody holds in the hand (a fish, a marksheet, a water bottle, a cricket bat): { id, what }. Never list it as a piece. A phone, book, cup, money and bag already exist: do not order them.
+"carried" (0 to 2): a small object the story is ABOUT that somebody holds in the hand (a fish, a marksheet, a water bottle, a cricket bat): { id, what }. Never list it as a piece. A phone, book, cup, money and bag already exist: do not order them, UNLESS one is dropped, thrown or handed over (then it is carried, and the happens item names it).
 
 "roster": everyone in the cast list: { id, kind: lead | support | extra | creature | prop, role, relation }.
 
@@ -77,10 +79,10 @@ export function supervisorUser(t: SceneTimeline, seed: Brief): string {
   const p = t.production;
   const cast = (t.characters ?? []).map((c) => `${c.id} (${[c.name, p?.cast?.find((x) => x.id === c.id)?.role].filter(Boolean).join(", ") || c.gender})`).join("; ");
   const things = (t.things ?? []).map((x) => `${x.id} (${seed.roster.find((r) => r.id === x.id)?.kind === "creature" ? "a creature that acts" : "a designed OBJECT"}: ${x.what})`).join("; ");
-  const lines = t.scenes.map((s, i) => `${i + 1}. [${s.narrated === true || !s.speaker ? "NARRATION" : `${s.speaker} speaks`}] ${s.voiceover}${s.subtext ? `  (SEEN: ${s.subtext})` : ""}${s.place?.kind ? `  (writer's place note: ${s.place.kind}, ${s.place.time})` : ""}`).join("\n");
+  const lines = t.scenes.map((s, i) => `${i + 1}. [${s.narrated === true || !s.speaker ? "NARRATION" : `${s.speaker} speaks`}] ${s.voiceover || "(no words: a silent shot)"}${s.shot ? `  (THE USER'S OWN SHOT, word for word, the authority on what is seen: ${s.shot})` : s.subtext ? `  (SEEN: ${s.subtext})` : ""}${s.place?.kind ? `  (writer's place note: ${s.place.kind}, ${s.place.time})` : ""}`).join("\n");
   return `Story: ${seed.logline}
 Tone: ${seed.tone || "light"}${p?.places?.length ? `\nPlaces the writer imagined: ${p.places.map((x) => `${x.name}: ${x.look}`).join(" / ")}` : ""}
-Cast: ${seed.people === "none" ? "nobody is seen (a narrator tells it): present is always []" : cast || "none"}${things ? `\nAlready designed: ${things}` : ""}
+${t.direction ? `DIRECTION from the user for the whole video (follow it): ${t.direction}\n` : ""}Cast: ${seed.people === "none" ? "nobody is seen (a narrator tells it): present is always []" : cast || "none"}${things ? `\nAlready designed: ${things}` : ""}
 The script (${t.scenes.length} lines, so ${t.scenes.length} scenes):
 ${lines}
 

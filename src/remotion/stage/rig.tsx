@@ -57,6 +57,10 @@ const BASE_POSES = {
   // big, specific gestures: each one reads from across the room
   fingerUp: { lean: -4, head: -8, armN: [132, 184], armF: [-18, 40], legN: [4, 0], legF: [-6, 0], hip: STAND_HIP, finger: 1 },
   stop: { lean: -6, head: -2, armN: [96, 100], armF: [-8, 6], legN: [8, 0], legF: [-8, 0], hip: STAND_HIP },
+  // holding something up high to the ceiling (a phone hunting for signal, a trophy): one arm straight up, eyes on it
+  holdUp: { lean: -8, head: -26, armN: [172, 178], armF: [-30, 30], legN: [10, 0], legF: [-12, 0], hip: STAND_HIP + 4 },
+  // creeping on tiptoe, mid-step: knees bent, one foot lifted, arms out for balance
+  tiptoe: { lean: 10, head: -6, armN: [70, 96], armF: [-60, -20], legN: [34, -40], legF: [-10, 4], hip: STAND_HIP - 4 },
   throw: { lean: 16, head: 4, armN: [128, 70], armF: [-40, -20], legN: [22, -6], legF: [-22, 10], hip: STAND_HIP - 4 },
   swing: { lean: -12, head: -4, armN: [118, 150], armF: [108, 138], legN: [14, 0], legF: [-14, 0], hip: STAND_HIP - 2 },
   laugh: { lean: -14, head: -16, armN: [24, 104], armF: [20, 98], legN: [6, 0], legF: [-8, 0], hip: STAND_HIP },
@@ -82,7 +86,7 @@ export type PoseName = string;
  * What an actor is doing, whatever they are doing it on: the engine picks the standing, seated or lying
  * version, so a direction can never ask for a pose the furniture cannot hold.
  */
-export const ACTS = ["idle", "phone", "read", "startled", "hide", "frozen", "slump", "sleep", "handsHips", "armsCrossed", "point", "shrug", "facepalm", "leanIn", "wave", "think", "cheer", "give", "drink", "cry", "fingerUp", "stop", "throw", "swing", "laugh", "beg", "clap", "run"] as const;
+export const ACTS = ["idle", "phone", "read", "startled", "hide", "frozen", "slump", "sleep", "handsHips", "armsCrossed", "point", "shrug", "facepalm", "leanIn", "wave", "think", "cheer", "give", "drink", "cry", "fingerUp", "stop", "throw", "swing", "laugh", "beg", "clap", "run", "holdUp", "tiptoe"] as const;
 export type Act = (typeof ACTS)[number];
 const SIT_OWN: Partial<Record<Act, string>> = { idle: "sit", phone: "sitPhone", startled: "sitStartled", hide: "sitHide", read: "sitRead", frozen: "sitFrozen", slump: "sitSlump", sleep: "sitSlump" };
 const STAND_OWN: Partial<Record<Act, string>> = { idle: "stand", frozen: "startled", sleep: "slump" };

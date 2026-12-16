@@ -80,9 +80,11 @@ export async function designSet(call: Caller | null, brief: Brief, pi: number, d
  * `practicals` are pieces to switch on at the start (a TV, a lamp).
  */
 export function lightFor(place: BriefPlace, scenes: BriefScene[], built: BuiltPiece[] = []): { light: SetPlan["light"]; practicals: string[] } {
-  const text = scenes.map((s) => s.line).join(" ");
+  const text = scenes.map((s) => `${s.line} ${s.seen ?? ""}`).join(" ");
   const dark = /ঘুম|অন্ধকার|লুকি|চুপিচুপি|ভূত|sleep|dark|asleep|secret|ghost|hid(e|ing)/i.test(text) || scenes.filter((s) => s.emotion === "sleepy").length * 2 > scenes.length;
-  const light: SetPlan["light"] = place.time === "day" ? "day" : place.time === "evening" ? "evening" : place.indoor && !dark ? "lit" : "night";
+  // a room the script calls dark IS dark, whatever the hour: lit only by its screens and lamps
+  const blackout = place.indoor && /\b(dark|darkened|pitch[- ]black|lights? off|in the dark)\b|অন্ধকার/i.test(text);
+  const light: SetPlan["light"] = blackout ? "night" : place.time === "day" ? "day" : place.time === "evening" ? "evening" : place.indoor && !dark ? "lit" : "night";
   const practicals = light === "day" ? [] : built.filter((b) => b.order.use === "screen" || b.order.use === "light" || b.kit === "tv").map((b) => b.order.id);
   return { light, practicals };
 }

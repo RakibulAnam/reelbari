@@ -268,7 +268,8 @@ export function settlePlan(a: Analysis, topic: string, targetSeconds: number, te
   if (p.input === "script") {
     plan.mode = "pasted-script";
     // kept word for word (lines left out to fit); only a script several times too long is cut down by the writer
-    p.keepWords = spokenSeconds(reading.lines.map((l) => l.text)) <= budget.seconds * 2.5;
+    // a storyboard is always kept: its spoken words are few, and its shots and timings are the user's
+    p.keepWords = Boolean(reading.storyboard) || spokenSeconds(reading.lines.map((l) => l.text)) <= budget.seconds * 2.5;
     if (!plan.why || reading.kind === "script") plan.why = `the user pasted the words to be spoken (${reading.why})`;
   } else {
     p.keepWords = false;

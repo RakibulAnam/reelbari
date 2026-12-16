@@ -45,7 +45,7 @@ You do NOT decide: the camera, the set, who is in a scene (given as "seen"), cos
   hold: ${HOLDS.join(" | ")} | none, or the id of a listed thing they carry. An object the story is about is HELD and shown.
   emote: a comic mark by the head for a beat: ${EMOTES.join(" | ")}.
 - pieces: what the set does: { at, piece, open (0..1), knock (1), on (0 or 1) }. A door opens before anyone comes through it.
-- fx: at most one written sound { at, text, on: piece id }, max 2 words, in the script's language.
+- fx: at most one written sound { at, text, on: piece id }, max 2 words, in the script's language (an English reel: English words like "BOOM!", "DING!"; a Bangla reel: Bangla words).
 - actions: what PHYSICALLY happens: { at, kind: kick | throw | give | drop | hit | fall, who, thing, to, result: hit | miss | catch, count }. The engine plays it out: the wind-up, the strike on "at", the thing flying, the target going down. A person who falls down is { kind: "fall", who: that person } and lies flat for a moment before getting up. Every item listed under HAPPENS for a scene is written as an action, with "at" between 0.3 and 0.6 so there is time to see it coming and time to react.
 
 RULES
@@ -77,7 +77,7 @@ export function directorUser(t: SceneTimeline, brief: Brief, run: RunContext): s
   const pieces = run.pieces.map((p) => { const own = run.spots.filter((s) => s.name.startsWith(`${p.order.id}.`)); return `- ${p.order.id}: ${p.order.what} (${p.order.use})${own.length ? `. Spots: ${own.map((s) => `${s.name} (${s.kind})`).join(", ")}` : ". On the wall, no spots"}`; }).join("\n");
   const scenes = run.scenes.map((i, n) => {
     const s = brief.scenes[i], sc = t.scenes[i];
-    return `${n + 1}. [${(sc.audioDurationSec ?? sc.durationSec ?? 4).toFixed(1)} s] ${s.narrated || !s.speaker ? "NARRATION" : `${s.speaker} speaks`} | seen: ${s.present.join(", ") || "nobody"}${s.watchers?.length ? ` | watching from the back row: ${s.watchers.join(", ")}` : ""}${s.happens?.length ? ` | HAPPENS: ${s.happens.map((h) => `${h.who ?? ""} ${h.kind}${h.thing ? ` ${h.thing}` : ""}${h.to ? ` -> ${h.to}` : ""} (${h.result ?? "hit"}${h.count ? `, ${h.count} go down` : ""})`).join("; ")}` : ""}${s.reacts?.length ? ` | reactions: ${s.reacts.map((r) => `${r.who} ${r.how}`).join(", ")}` : ""} | mood ${s.emotion}, ${s.beat}${s.event !== "none" ? `, event: ${s.event}` : ""}${s.focus ? `, about: ${s.focus}` : ""} | "${s.line}"`;
+    return `${n + 1}. [${(sc.audioDurationSec ?? sc.durationSec ?? 4).toFixed(1)} s] ${s.narrated || !s.speaker ? (s.line ? "NARRATION" : "SILENT SHOT") : `${s.speaker} speaks`} | seen: ${s.present.join(", ") || "nobody"}${s.seen ? ` | THE SHOT (stage exactly this: every pose, move and thing it names): ${s.seen}` : ""}${s.watchers?.length ? ` | watching from the back row: ${s.watchers.join(", ")}` : ""}${s.happens?.length ? ` | HAPPENS: ${s.happens.map((h) => `${h.who ?? ""} ${h.kind}${h.thing ? ` ${h.thing}` : ""}${h.to ? ` -> ${h.to}` : ""} (${h.result ?? "hit"}${h.count ? `, ${h.count} go down` : ""})`).join("; ")}` : ""}${s.reacts?.length ? ` | reactions: ${s.reacts.map((r) => `${r.who} ${r.how}`).join(", ")}` : ""} | mood ${s.emotion}, ${s.beat}${s.event !== "none" ? `, event: ${s.event}` : ""}${s.focus ? `, about: ${s.focus}` : ""} | "${s.line}"`;
   }).join("\n");
   return `Story: ${brief.logline}
 Tone: ${brief.tone || "light"}
@@ -178,7 +178,9 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
       if (other) actors.push({ who: other, at: 0.55, mood: s.emotion === "angry" || s.emotion === "stern" ? "nervous" : s.emotion === "happy" ? "happy" : "shock", ...(alive.has(other) ? {} : { act: "leanIn" }) });
     }
     const pieces: Record<string, unknown>[] = (given?.pieces ?? []).filter((p) => p.piece && run.pieces.some((x) => x.order.id === p.piece!.toLowerCase())).map((p) => ({ ...p, piece: p.piece!.toLowerCase() }));
-    const fx: Record<string, unknown>[] = (given?.fx ?? []).filter((x) => x.text && x.on).slice(0, 1).map((x) => ({ ...x, on: x.on!.toLowerCase() }));
+    // a written sound is in the reel's own language: a Bangla word never lands in an English reel, or the other way
+    const ownTongue = (w: string) => (language === "bn" ? /[\u0980-\u09FF]/.test(w) : !/[\u0980-\u09FF]/.test(w));
+    const fx: Record<string, unknown>[] = (given?.fx ?? []).filter((x) => x.text && x.on && ownTongue(x.text)).slice(0, 1).map((x) => ({ ...x, on: x.on!.toLowerCase() }));
     if (s.event === "knock" && door && !pieces.some((p) => p.knock)) { pieces.push({ at: 0.12, piece: door, knock: 1 }); if (!fx.length) fx.push({ at: 0.12, text: language === "bn" ? "ঠক ঠক!" : "KNOCK!", on: door }); }
     if (j === 0) for (const id of run.practicals) if (!pieces.some((p) => p.piece === id && p.on !== undefined)) pieces.push({ at: 0, piece: id, on: 1 });
     // what happens is played: the director's own actions, or else what the brief says happens here

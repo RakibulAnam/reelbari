@@ -15,5 +15,6 @@ export const STAFF = {
   creature: { opening: CREATURE_OPENING, role: "creature", temperature: 0.7, maxTokens: 4000, timeoutMs: 26_000 },
   director: { opening: "You are the Director of a short Bangla cartoon reel.", role: "director", temperature: 0.6, maxTokens: 5000, timeoutMs: 38_000 },
   camera: { opening: "You are the Cameraman of a short Bangla cartoon reel.", role: "camera", temperature: 0.3, maxTokens: 3000, timeoutMs: 26_000 },
+  screens: { opening: "You are the Screen Designer of a short Bangla cartoon reel.", role: "camera", temperature: 0.3, maxTokens: 1800, timeoutMs: 20_000 },
 } as const;
 export type StaffName = keyof typeof STAFF;

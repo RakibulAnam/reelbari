@@ -36,7 +36,11 @@ export function ScriptScenes({ timeline, compact = false }: { timeline: SceneTim
               <Mic className="mt-[3px] h-4 w-4 shrink-0 text-ink/50" aria-label="Narration" />
               <span>{s.voiceover}</span>
             </p>
-          ) : null}
+          ) : (
+            <p className={cn("mt-3 rounded-xl border border-dashed border-ink/20 text-ink/60", compact ? "p-2.5 text-[13px]" : "p-3 text-[14px]")}>
+              No words in this shot{s.durationSec ? ` (${Math.round(s.durationSec)} s)` : ""}{(s.sounds ?? []).length ? `: sound only, ${(s.sounds ?? []).map((c) => c.name).join(", ")}` : ""}
+            </p>
+          )}
         </li>
       ))}
     </ol>

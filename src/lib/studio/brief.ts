@@ -36,6 +36,8 @@ export type BriefPiece = { id: string; what: string; use: Use; size: (typeof SIZ
 export type BriefPlace = { id: string; name: string; kind: PlaceKind; indoor: boolean; time: "day" | "evening" | "night"; backdrop: (typeof BACKDROPS)[number]; pieces: BriefPiece[] };
 export type BriefScene = {
   line: string; speaker: string; narrated: boolean;
+  /** what is SEEN: the user's own shot description when they wrote one (a storyboard), else the writer's */
+  seen?: string;
   /** index into places */
   place: number;
   /** the people the line is between (the front row): the speaker and who they talk to or act on, at most three */
@@ -145,13 +147,20 @@ const BALL = /ball|বল\b|ফুটবল|football|cricket|ক্রিকে�
  */
 export function happensFromWords(line: string, who: string, t: SceneTimeline): Happen[] {
   const things = (t.things ?? []).filter((x) => !x.voice && (x.height ?? 1) <= 0.7);
+  if (!who || !(t.characters ?? []).some((c) => c.id === who)) return [];
+  // falling down and dropping something are named in so many words; the Supervisor sees them too, this is the floor
+  const out: Happen[] = [];
+  const named = (x: { id: string; what: string }) => [x.id, ...x.what.toLowerCase().split(/[^\p{L}]+/u)].some((w) => w.length >= 3 && !/^(?:the|and|with|small|big|tiny|old|new|glowing)$/.test(w) && new RegExp(`\\b${w}`, "iu").test(line));
+  const dropped = /\b(?:drops?|dropped|slips? (?:out of|from)|falls? (?:out of|from) (?:his|her|their) hands?|lets? go of|fumbles?)\b|হাত থেকে (?:পড়ে|ফস্কে)|ফেলে দে/i.test(line) ? things.find(named) : undefined;
+  if (/\b(?:collapses?|collapsed|faints?|fainted|falls? (?:down|over|flat|onto|to the (?:floor|ground))|slumps? (?:to|onto) the floor|trips?|tripped|keels over)\b|আছাড়|লুটিয়ে পড়|পড়ে গেল|পড়ে যায়|অজ্ঞান/i.test(line)) out.push({ kind: "fall", who });
+  if (dropped) out.push({ kind: "drop", who, thing: dropped.id });
   const ball = things.find((x) => BALL.test(`${x.id} ${x.what}`));
-  if (!ball || !who || !(t.characters ?? []).some((c) => c.id === who)) return [];
+  if (!ball) return out;
   const kick = /kick|shoot|শট|কিক|লাথি/i.test(line), thrown = /throw|ছুড়|ছুঁড়|ঢিল মার/i.test(line);
-  if (!kick && !thrown) return [];
+  if (!kick && !thrown) return out;
   const miss = /miss|মিস|লাগল না|লাগলো না|লাগেনি|বাইরে|ফসকা/i.test(line);
   const target = things.find((x) => x.id !== ball.id);
-  return [{ kind: kick ? "kick" : "throw", who, thing: ball.id, to: miss || !target ? "off" : pieceId(target.id), result: miss ? "miss" : "hit" }];
+  return [...out, { kind: kick ? "kick" : "throw", who, thing: ball.id, to: miss || !target ? "off" : pieceId(target.id), result: miss ? "miss" : "hit" }];
 }
 
 /** everybody who can be on screen: the designed people, and the designed things */
@@ -191,7 +200,7 @@ export function seedBrief(t: SceneTimeline): Brief {
     const mood = String((s.cast ?? []).find((c) => c.who === s.speaker)?.mood ?? s.cast?.[0]?.mood ?? "neutral");
     // a story with a group in it: whoever the line is not between is still there, watching
     const watchers = none || people.length <= FRONT_ROW ? [] : people.filter((w) => !present.includes(w)).slice(0, ON_STAGE - present.length);
-    return { line: s.voiceover, speaker: s.speaker ?? "", narrated: s.narrated === true, place: where[i], present, watchers, happens: happensFromWords(s.voiceover, s.speaker ?? present[0] ?? "", t), reacts: [], emotion: MOOD_OF[mood] ?? "neutral", beat: beatAt(i, t.scenes.length), focus: present[0] ?? "", event: /knock|টোকা|কড়া নাড়|ঠক ঠক/i.test(s.voiceover) ? "knock" : "none" };
+    return { line: s.voiceover, seen: (s.shot || s.subtext || "").slice(0, 600), speaker: s.speaker ?? "", narrated: s.narrated === true, place: where[i], present, watchers, happens: happensFromWords(`${s.voiceover} ${s.shot ?? ""}`, s.speaker ?? present[0] ?? "", t), reacts: [], emotion: MOOD_OF[mood] ?? "neutral", beat: beatAt(i, t.scenes.length), focus: present[0] ?? "", event: /knock|টোকা|কড়া নাড়|ঠক ঠক/i.test(s.voiceover) ? "knock" : "none" };
   });
   // what the lines name, and what a place of this kind cannot be recognised without
   for (const [i, pl] of places.entries()) {
@@ -284,7 +293,16 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
       const who = idOf(h.who), thing = idOf(h.thing), toRaw = idOf(h.to);
       const doer = people.includes(who) ? who : "";
       if (kind !== "fall" && !doer) continue;
-      const obj = things.includes(thing) ? thing : carriedIds.get(pieceId(thing)) ?? "";
+      let obj = things.includes(thing) ? thing : carriedIds.get(pieceId(thing)) ?? "";
+      // an everyday object (a phone, a cup) that is dropped, thrown or handed over leaves the hand: it becomes a
+      // designed thing of its own, so it can fall, fly and break on the stage
+      const everyday = /^(?:phone|mobile|smartphone|cellphone|book|cup|glass|money|bag)$/.test(pieceId(thing)) || /\bphone\b/.test(thing);
+      if (!obj && everyday && (kind === "drop" || kind === "throw" || kind === "give")) {
+        const id = /phone|mobile/.test(thing) ? "phone" : pieceId(thing);
+        if (!carried.some((c) => c.id === id)) carried.push({ id, what: id === "phone" ? "a smartphone with a glowing screen" : `a ${thing}` });
+        carriedIds.set(id, id);
+        obj = id;
+      }
       if ((kind === "kick" || kind === "throw" || kind === "give" || kind === "drop") && !obj) continue;
       // aimed at a person, at a piece of the place, or at a designed thing (which is then stood in the place as a piece)
       const aimedThing = toRaw && things.some((x) => pieceId(x) === pieceId(toRaw)) && pieceId(toRaw) !== pieceId(obj);

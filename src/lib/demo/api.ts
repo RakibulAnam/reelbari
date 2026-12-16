@@ -56,7 +56,7 @@ function ownProject(userId: string, id: string): DemoProject {
 
 // ───────────── generate ─────────────
 const GenerateBody = z.object({
-  topic: z.string().trim().max(1500).default(""),
+  topic: z.string().trim().max(4000).default(""),
   template: z.enum(LAUNCH_TEMPLATES),
   language: z.enum(LANGUAGES),
   targetSeconds: z.number().int().min(10).max(90).default(30),

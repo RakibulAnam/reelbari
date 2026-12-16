@@ -131,7 +131,10 @@ export function repairBuild(raw: BuilderRaw, order: BriefPiece, allowed: string[
   let b = bounds();
   const use: Use = order.use !== "decor" ? order.use : pick(USES, raw.use, "decor");
   // a piece on the wall is modelled from its own bottom edge; how high it hangs is a number beside it
-  const hung = use === "wall" || (use === "screen" && (raw.hangs !== undefined || b.y0 > 40)) || (raw.hangs !== undefined && raw.hangs > 20 && use === "decor" && b.y1 - b.y0 < 140);
+  // a piece that stands on the floor never hangs, whatever "hangs" says: a desk with a monitor on it has legs
+  // that reach the floor (its lowest part starts at y 0), a TV on the wall does not
+  const standing = b.y0 <= 12 && b.y1 - b.y0 > 60;
+  const hung = !standing && (use === "wall" || (use === "screen" && (raw.hangs !== undefined || b.y0 > 40)) || (raw.hangs !== undefined && raw.hangs > 20 && use === "decor" && b.y1 - b.y0 < 140));
   // the engine hangs wall pieces at 150 cm or higher
   const hangs = hung ? clamp(raw.hangs ?? b.y0, 150, 300) : undefined;
   // whole-piece moves: onto the floor, against the back, centred, and scaled to fit the stage

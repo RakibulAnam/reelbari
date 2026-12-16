@@ -12,7 +12,7 @@ import { STAFF } from "./staff";
 export type Framing = { at: number; shot: "wide" | "medium" | "close" | "two" | "insert"; on?: string; angle?: "eye" | "low" | "high" | "side" };
 /** acts that ARE the moment: when somebody does one, the camera is on them */
 const BIG_ACTS = /fingerUp|point|throw|swing|give|stop|beg|cheer|facepalm|startled|laugh|cry|run/;
-export type CameraContext = { action?: string; onStage: string[]; say: string | null; beat: string; focus: string; event: string; emotion: string; inserts: string[]; line: string; newPlace: boolean }[];
+export type CameraContext = { seen?: string; action?: string; onStage: string[]; say: string | null; beat: string; focus: string; event: string; emotion: string; inserts: string[]; line: string; newPlace: boolean }[];
 const SHOTS = ["wide", "medium", "close", "two", "insert"] as const, ANGLES = ["eye", "low", "high", "side"] as const;
 
 /** Who is on stage in each scene, and what can be shown in an insert, read back from a validated staging. */
@@ -32,7 +32,7 @@ export function cameraContext(staging: Staging, brief: Brief): CameraContext {
     }
     const s = brief.scenes[i];
     const big = entries.filter(({ k }) => k.pose && BIG_ACTS.test(k.pose) && k.t > 0.02).sort((x, y) => y.k.t - x.k.t)[0];
-    return { action: big ? `${big.who} ${String(big.k.pose).replace(/^sit:/, "")} at ${big.k.t.toFixed(2)}` : undefined, onStage: [...during], say: sh.say ?? null, beat: s?.beat ?? "build", focus: s?.focus ?? "", event: s?.event ?? "none", emotion: s?.emotion ?? "neutral", inserts: (staging.sets[set]?.pieces ?? []).map((p) => p.id), line: s?.line ?? "", newPlace };
+    return { seen: s?.seen, action: big ? `${big.who} ${String(big.k.pose).replace(/^sit:/, "")} at ${big.k.t.toFixed(2)}` : undefined, onStage: [...during], say: sh.say ?? null, beat: s?.beat ?? "build", focus: s?.focus ?? "", event: s?.event ?? "none", emotion: s?.emotion ?? "neutral", inserts: (staging.sets[set]?.pieces ?? []).map((p) => p.id), line: s?.line ?? "", newPlace };
   });
 }
 
@@ -125,7 +125,7 @@ export function repairCamera(raw: CameraRaw["shots"], ctx: CameraContext): Frami
 }
 
 export async function shootReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number): Promise<{ camera: Framing[][]; source: Source }> {
-  const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"`).join("\n");
+  const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
   const { value, source } = await ask(call, "camera", {
     system: cameraSystem(), user: `Story: ${story}\nThe scenes (${ctx.length}, so ${ctx.length} shots):\n${scenes}\n\nFrame them. Return the JSON now.`, schema: CameraSchema,
     repair: (raw) => (raw.shots.some((s) => s.camera.length) ? repairCamera(raw.shots, ctx) : null),

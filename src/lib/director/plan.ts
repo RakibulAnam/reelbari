@@ -115,6 +115,8 @@ export function fitScenes<T extends Line>(scenes: T[], b: Budget): { scenes: T[]
 
 // ───────────── reading what the user pasted ─────────────
 
+import { beatScenes, readStoryboard, type Storyboard } from "./storyboard";
+
 export type ScriptLine = { n: number; label: string; narration: boolean; text: string };
 export type Reading = {
   /** script: lines written to be spoken (speaker labels, scene headings, quoted lines). prose: an idea, an outline or unlabelled writing; the analysis decides which */
@@ -126,6 +128,8 @@ export type Reading = {
   /** the text talks ABOUT a video ("there should be 5 characters", "ভিডিও বানাও"): a brief, never a script */
   brief: boolean;
   why: string;
+  /** a script written shot by shot (timecodes, "Visual:", "SFX:"): its beats are the scenes (./storyboard.ts) */
+  storyboard?: Storyboard;
 };
 
 const NARRATOR_LABEL = /^(narrator|narration|v\.?o\.?|voice\s?over|ন্যারেটর|ন্যারেশন|বর্ণনা|বর্ণনাকারী|কথক|ভয়েস\s?ওভার|নেপথ্য|নেপথ্যে|নেপথ্য কণ্ঠ)$/iu;
@@ -143,6 +147,12 @@ const spokenPart = (t: string) => t.replace(/\([^)]*\)|\[[^\]]*\]|\*[^*]*\*/g, "
  * in code, so a labelled script is recognised every time, whatever a model thinks.
  */
 export function readPasted(input: string): Reading {
+  // a storyboard first: its "Visual:" and "SFX:" lines are direction, never words to be spoken
+  const sb = readStoryboard(input);
+  if (sb) {
+    const lines = sb.beats.flatMap((b) => b.lines.filter((l) => l.text)).map((l, i) => ({ n: i + 1, label: l.narration ? "" : l.label, narration: l.narration, text: l.text }));
+    return { kind: "script", labelled: lines.filter((l) => l.label).length, lines, words: lines.reduce((n, l) => n + countWords(l.text), 0), brief: false, why: `a storyboard: ${sb.why}`, storyboard: sb };
+  }
   // labels that follow each other on one line ("বস: … রাফি: …") are put on lines of their own
   const text = input.replace(/\r/g, "").replace(/([।!?.…”"])\s+(?=[\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?\s*[:：]\s*\S)/gu, "$1\n").trim();
   const rows = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
@@ -179,7 +189,11 @@ export function readPasted(input: string): Reading {
   return { kind: "prose", labelled, lines: sentences, words: countWords(text), brief, why: brief ? "it describes the video that is wanted" : "no speaker labels, scene headings or quoted lines" };
 }
 
-export type Unit = { line: number; label: string; narration: boolean; text: string };
+export type Unit = {
+  line: number; label: string; narration: boolean; text: string;
+  /** from a storyboard: the scene's seconds, its beat's name, what is seen and heard, words shown on screen */
+  sec?: number; title?: string; shot?: string; sfx?: string[]; onscreen?: string;
+};
 export type Layout = { units: Unit[]; dropped: ScriptLine[]; seconds: number; fullSeconds: number; fits: boolean };
 
 /**
@@ -188,6 +202,12 @@ export type Layout = { units: Unit[]; dropped: ScriptLine[]; seconds: number; fu
  * first (the analysis' reading of which matter least), never the first line and never the last.
  */
 export function layoutPasted(reading: Reading, b: Budget, cutFirst: number[] = []): Layout {
+  // a storyboard is laid out by its own beats and timings: nothing is left out, a silent beat is a silent scene
+  if (reading.storyboard) {
+    const units: Unit[] = beatScenes(reading.storyboard, b.seconds).map((s, i) => ({ line: i + 1, label: s.line && !s.line.narration ? s.line.label : "", narration: s.line ? s.line.narration : false, text: s.line?.text ?? "", sec: s.sec, title: s.title, shot: s.shot, sfx: s.sfx, onscreen: s.onscreen }));
+    const sec = units.reduce((n, u) => n + (u.sec ?? 0), 0);
+    return { units, dropped: [], seconds: sec, fullSeconds: sec, fits: true };
+  }
   const all: Unit[] = reading.lines.flatMap((l) => {
     const parts = countWords(l.text) > b.lineWords ? groupIntoScenes(splitSentences(l.text), 8, b.lineWords) : [l.text];
     return parts.map((text) => ({ line: l.n, label: l.label, narration: l.narration, text }));

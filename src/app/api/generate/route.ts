@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 export const maxDuration = 90;
 
 const BodySchema = z.object({
-  topic: z.string().trim().max(1500).default(""),
+  topic: z.string().trim().max(4000).default(""),
   // new reels can only use the art styles on offer (older ids still render for old projects)
   template: z.enum(LAUNCH_TEMPLATES),
   language: z.enum(LANGUAGES),
