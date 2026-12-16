@@ -91,7 +91,7 @@ export function lightFor(place: BriefPlace, scenes: BriefScene[], built: BuiltPi
 const STAGE_CM = 320, GAP_CM = 11;
 const SLOT_X: Record<Slot, number> = { left: 20, center: 50, right: 80 };
 /** a kit piece's width on the same scale (catalog.ts draws 3.3 px per cm) */
-const widthOf = (b: BuiltPiece) => b.build?.size[0] ?? 150;
+const widthOf = (b: BuiltPiece) => b.build?.size[0] ?? (b.kit ? 150 : 75);
 /** a build made narrower (x only: heights, and so where people sit, stay true) */
 function narrowed(b: Build, k: number): Build {
   const r = (v: number) => Math.round(v * 10) / 10;
@@ -109,7 +109,16 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
   const floorOf = () => keep.filter((k) => !hung(k.b));
   // what something is kicked, thrown or swung AT is the point of its scene: it is the last thing ever left out
   const aimedAt = new Set(scenes.flatMap((sc) => (sc.happens ?? []).map((h) => h.to ?? "")));
-  const spare = (list: typeof keep) => { const free = list.filter((k) => !aimedAt.has(k.b.order.id)); return free.length ? free : list; };
+  // a designed prop standing in the set (no build of its own) is small: it is never what pushes the furniture out,
+  // and the last piece of real furniture is never dropped (a place with nothing in it reads as nowhere)
+  const furniture = (k: (typeof keep)[number]) => !!(k.b.build || k.b.kit);
+  const spare = (list: typeof keep) => {
+    const free = list.filter((k) => !aimedAt.has(k.b.order.id));
+    const pool = free.length ? free : list;
+    const props = pool.filter((k) => !furniture(k));
+    if (props.length) return props;
+    return floorOf().filter(furniture).length > 1 ? pool : pool.filter((k) => !furniture(k)).length ? pool.filter((k) => !furniture(k)) : pool;
+  };
   const over = () => floorOf().reduce((s, k) => s + widthOf(k.b), 0) + GAP_CM * Math.max(0, floorOf().length - 1) - STAGE_CM;
   // too much for the stage: what no scene uses goes first; then everything is made a little narrower; then the least used goes
   while (over() > 0 && floorOf().length > 1 && floorOf().some((k) => !k.b.order.usedBy.length)) {
@@ -120,6 +129,7 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     const total = floorOf().reduce((s, k) => s + widthOf(k.b), 0);
     const k = (total - over()) / total;
     if (k >= 0.72) { keep = keep.map((x) => (hung(x.b) || !x.b.build ? x : { ...x, b: { ...x.b, build: narrowed(x.b.build, k - 0.01) } })); if (floorOf().every((x) => x.b.build)) break; }
+    if (over() > 0 && floorOf().filter(furniture).length === 1 && floorOf().length === 1) { keep = keep.map((x) => (hung(x.b) || !x.b.build ? x : { ...x, b: { ...x.b, build: narrowed(x.b.build, (STAGE_CM - 10) / widthOf(x.b)) } })); break; }
     if (over() > 0 && floorOf().length > 1) { const drop = spare([...floorOf()]).sort((x, y) => x.b.order.usedBy.length - y.b.order.usedBy.length || widthOf(y.b) - widthOf(x.b))[0]; keep = keep.filter((x) => x !== drop); }
   }
   const rank = (s: Slot) => SLOTS.indexOf(s);

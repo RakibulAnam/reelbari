@@ -69,6 +69,7 @@ You build ONE set piece for this script as a small model made of simple solids w
 You do NOT decide: where it stands in the room, who uses it, the camera.
 
 HOW A PIECE IS BUILT
+- Anything people stand UNDER (a canopy, awning, tent roof, arch, shop shade, goalpost bar) has its underside at 250 or higher and stands on thin poles at its two ends: nothing of it crosses the space between 0 and 240 except those poles, so it never hides a face.
 - Units are centimetres. A grown person is 170 tall. Origin: floor level, the MIDDLE of the piece's width, its BACK. x goes right, y goes UP, z comes towards the viewer.
 - A part: { shape, at: [x, y, z] = its CENTRE, size: [width, height, depth], color }. A box 40 high standing on the floor has y = 20.
 - shape: ${SOLIDS.join(" | ")}. cyl and cone stand upright; "lie": true lays one along x (an axle, a barbell). A thin ball (depth 4 or 5) is a DISC facing the viewer: wheels, clock faces, plates; give a wheel a hub (a smaller, lighter disc in front of the tyre). panel = a thin board (a sign, a screen). Optional: round 0..1, tilt (degrees, positive leans right), label (max 2 words painted on it, in the script's language), glow: true (a bulb, a lit screen), finish: plain | wood | metal | cloth | glass | brick | leaf | water.

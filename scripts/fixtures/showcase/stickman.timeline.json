@@ -1,29 +1,29 @@
 {
  "version": 1,
- "title": "জিমে প্রথম দিন",
+ "title": "জিমে প্রথম দিন ও দশ টাকার কয়েন",
  "language": "bn",
  "template": "stickman",
  "aspectRatio": "9:16",
  "fps": 30,
  "theme": {
-  "primary": "#00ffcc",
-  "secondary": "#ff0055",
-  "accent": "#ffe600",
-  "background": "#12131a"
+  "primary": "#2563eb",
+  "secondary": "#dc2626",
+  "accent": "#f59e0b",
+  "background": "#f8fafc"
  },
  "voice": {
   "provider": "edge",
-  "voiceId": "bn-BD-PradeepNeural"
+  "voiceId": "bn-BD-NabanitaNeural"
  },
  "sfx": true,
  "writer": "ai",
  "characters": [
   {
-   "id": "rafiq",
-   "name": "রফিক",
+   "id": "boy",
+   "name": "রোগা ছেলে",
    "gender": "male",
-   "age": "adult",
-   "skin": "#b97a50",
+   "age": "young",
+   "skin": "#d9a77e",
    "hair": "short",
    "hairColor": "#1f1612",
    "top": "tshirt",
@@ -32,40 +32,64 @@
    "bottomColor": "#b7a57a",
    "outer": null,
    "extras": [
-    "moustache",
-    "watch"
+    "glasses",
+    "moustache"
    ],
-   "build": "stout",
-   "look": "A stout middle-aged man in a red gym tee, with a thick moustache, a big watch and a proud chest out, always flexing for an audience.",
+   "build": "slim",
+   "look": "A skinny young man in a too-big red t-shirt and cargo shorts, squinting hard at the floor, with a thin wisp of a moustache and round glasses.",
    "look2": {
-    "says": "A stout middle-aged man in a red gym tee, with a thick moustache, a big watch and a proud chest out, always flexing for an audience.",
-    "height": 1,
-    "weight": 0.5,
-    "skin": "#b97a50",
+    "says": "A skinny young man in a too-big red t-shirt and cargo shorts, squinting hard at the floor, with a thin wisp of a moustache and round glasses.",
+    "height": 0.95,
+    "weight": -0.9,
+    "skin": "#d9a77e",
     "hair": [
      {
       "shape": "blob",
       "at": [
        -0.1,
-       -0.62
+       -0.5
       ],
       "size": [
        2,
-       0.7
+       1.1
       ],
       "color": "#1f1612"
      }
     ],
     "face": [
      {
+      "shape": "ring",
+      "at": [
+       0.12,
+       -0.1
+      ],
+      "size": [
+       0.47,
+       0.47
+      ],
+      "color": "#2a2a2e"
+     },
+     {
+      "shape": "ring",
+      "at": [
+       0.62,
+       -0.1
+      ],
+      "size": [
+       0.47,
+       0.47
+      ],
+      "color": "#2a2a2e"
+     },
+     {
       "shape": "line",
       "at": [
-       0.42,
+       0.4,
        0.33
       ],
       "size": [
-       0.6,
-       0.11
+       0.4,
+       0.1
       ],
       "color": "#1f1612"
      }
@@ -83,86 +107,67 @@
      "length": "knee",
      "cut": "straight"
     },
-    "shoes": "#2a2a2e",
-    "extras": [
-     {
-      "on": "handNear",
-      "what": "watch",
-      "marks": [
-       {
-        "shape": "ring",
-        "at": [
-         0,
-         0.1
-        ],
-        "size": [
-         0.3,
-         0.3
-        ],
-        "color": "#b8c0c8"
-       }
-      ]
-     }
-    ]
+    "shoes": "#f4f1ea",
+    "extras": []
    },
-   "voice": "An adult Bangladeshi man with a mid-range voice, lively and bright, speaking quickly. Loud and boastful, speeding up when he invents a story, then cracking when he gets caught"
+   "voice": "A young Bangladeshi man with a mid-range voice, nervous and a little breathless, speaking quickly"
   },
   {
-   "id": "imran",
-   "name": "ইমরান",
+   "id": "trainer",
+   "name": "ট্রেইনার",
    "gender": "male",
-   "age": "young",
-   "skin": "#c98f62",
-   "hair": "short",
-   "hairColor": "#1f1612",
+   "age": "adult",
+   "skin": "#a86f45",
+   "hair": "bald",
+   "hairColor": "#3b2618",
    "top": "tshirt",
    "topColor": "#2f7fbf",
    "bottom": "shorts",
    "bottomColor": "#2a2a2e",
    "outer": null,
    "extras": [
-    "glasses",
-    "scarf"
+    "watch"
    ],
-   "build": "average",
-   "look": "A young gym trainer: round glasses, short black hair and a white towel around his neck, always unhurried.",
+   "build": "stout",
+   "look": "A bulky gym trainer: shaved head, a tight blue tank top, a whistle on a cord, and a smug grin.",
    "look2": {
-    "says": "A young gym trainer: round glasses, short black hair and a white towel around his neck, always unhurried.",
+    "says": "A bulky gym trainer: shaved head, a tight blue tank top, a whistle on a cord, and a smug grin.",
     "height": 1,
-    "weight": -0.1,
-    "skin": "#c98f62",
+    "weight": 0.7,
+    "skin": "#a86f45",
     "hair": [
      {
       "shape": "blob",
       "at": [
-       -0.1,
-       -0.5
+       -0.42,
+       -0.05
       ],
       "size": [
-       2,
-       1.1
+       0.9,
+       1.2
       ],
-      "color": "#1f1612"
-     },
+      "color": "#3b2618"
+     }
+    ],
+    "face": [
      {
-      "shape": "blob",
+      "shape": "line",
       "at": [
-       -0.55,
-       -0.1
+       0.4,
+       0.33
       ],
       "size": [
-       0.4,
-       0.6
+       0.6,
+       0.11
       ],
       "color": "#1f1612"
      }
     ],
-    "face": [],
     "top": {
      "color": "#2f7fbf",
      "pattern": "plain",
      "length": "hip",
-     "sleeves": "short",
+     "sleeves": "none",
      "cut": "fitted"
     },
     "bottom": {
@@ -171,83 +176,10 @@
      "length": "knee",
      "cut": "straight"
     },
-    "shoes": "#ecebe6",
-    "extras": [
-     {
-      "on": "head",
-      "what": "round glasses",
-      "marks": [
-       {
-        "shape": "ring",
-        "at": [
-         0.12,
-         -0.1
-        ],
-        "size": [
-         0.47,
-         0.47
-        ],
-        "color": "#2a2a2e"
-       },
-       {
-        "shape": "ring",
-        "at": [
-         0.62,
-         -0.1
-        ],
-        "size": [
-         0.47,
-         0.47
-        ],
-        "color": "#2a2a2e"
-       },
-       {
-        "shape": "line",
-        "at": [
-         0.37,
-         -0.12
-        ],
-        "size": [
-         0.25,
-         0.06
-        ],
-        "color": "#2a2a2e"
-       }
-      ]
-     },
-     {
-      "on": "neck",
-      "what": "white gym towel",
-      "marks": [
-       {
-        "shape": "rect",
-        "at": [
-         0,
-         0.82
-        ],
-        "size": [
-         1.3,
-         0.3
-        ],
-        "color": "#f4f1ea"
-       },
-       {
-        "shape": "rect",
-        "at": [
-         0.42,
-         1.15
-        ],
-        "size": [
-         0.3,
-         0.7
-        ],
-        "color": "#f4f1ea"
-       }
-      ]
-     }
-    ]
+    "shoes": "#2a2a2e",
+    "extras": []
    },
-   "voice": "A young Bangladeshi man with a mid-range voice, calm and even, speaking at an easy pace. Calm and clever, with a teasing smile, never raising his voice"
+   "voice": "An adult Bangladeshi man with a deep voice, stern and firm, speaking at an easy pace"
   }
  ],
  "staging": {
@@ -260,16 +192,10 @@
     "backdrop": "none",
     "pieces": [
      {
-      "id": "mirror",
-      "kind": "built",
-      "build": "mirror",
+      "id": "dumbbell",
+      "kind": "thing",
+      "thing": "dumbbell",
       "x": 50
-     },
-     {
-      "id": "trophyshelf",
-      "kind": "built",
-      "build": "trophyshelf",
-      "x": 20
      },
      {
       "id": "dumbbellrack",
@@ -290,82 +216,28 @@
       "angle": "eye"
      },
      {
-      "t": 0.2,
-      "size": "medium",
-      "on": "rafiq",
+      "t": 0.3,
+      "size": "insert",
+      "on": "dumbbell",
       "cut": false,
       "angle": "eye"
-     }
-    ],
-    "actors": {
-     "rafiq": [
-      {
-       "t": 0,
-       "at": "offLeft",
-       "walk": false,
-       "pose": "stand",
-       "mood": "happy",
-       "face": 1,
-       "look": [
-        0.6,
-        0
-       ]
-      },
-      {
-       "t": 0.2,
-       "at": "left",
-       "walk": true,
-       "pose": "point",
-       "mood": "happy",
-       "emote": "question",
-       "face": 1,
-       "look": [
-        0.6,
-        0
-       ]
-      }
-     ],
-     "imran": [
-      {
-       "t": 0,
-       "at": "trophyshelf.front",
-       "walk": false,
-       "pose": "stand",
-       "mood": "neutral",
-       "face": -1,
-       "look": [
-        0.6,
-        0
-       ]
-      }
-     ]
-    },
-    "setKeys": [],
-    "say": "rafiq",
-    "fx": []
-   },
-   {
-    "set": 0,
-    "cam": [
-     {
-      "t": 0,
-      "size": "two",
-      "angle": "eye"
      },
      {
-      "t": 0.6,
-      "size": "close",
-      "on": "rafiq",
+      "t": 0.45,
+      "size": "medium",
+      "on": "trainer",
       "cut": true,
       "angle": "eye"
      }
     ],
     "actors": {
-     "rafiq": [
+     "boy": [
       {
        "t": 0,
+       "at": "dumbbell.front",
+       "walk": false,
        "pose": "think",
-       "mood": "nervous",
+       "mood": "neutral",
        "face": 1,
        "look": [
         0.6,
@@ -373,21 +245,45 @@
        ]
       },
       {
-       "t": 0.05,
+       "t": 0.1,
+       "pose": "swing",
+       "mood": "nervous",
        "emote": "sweat",
-       "face": 1,
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.4,
+       "pose": "stand",
+       "mood": "shock",
+       "emote": "surprise",
+       "face": -1,
        "look": [
         0.6,
         0
        ]
       }
      ],
-     "imran": [
+     "trainer": [
       {
        "t": 0,
-       "pose": "leanIn",
-       "mood": "neutral",
-       "face": -1,
+       "at": "backLeft",
+       "walk": false,
+       "pose": "stand",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.52,
+       "pose": "laugh",
+       "mood": "happy",
+       "face": 1,
        "look": [
         0.6,
         0
@@ -396,34 +292,48 @@
      ]
     },
     "setKeys": [],
-    "say": "rafiq",
-    "fx": []
+    "say": null,
+    "fx": [
+     {
+      "t": 0.42,
+      "text": "ধপাস!",
+      "at": "dumbbell"
+     }
+    ],
+    "actions": [
+     {
+      "t": 0.38,
+      "kind": "fall",
+      "who": "boy"
+     }
+    ]
    },
    {
     "set": 0,
     "cam": [
      {
       "t": 0,
+      "size": "medium",
+      "on": "trainer",
+      "angle": "side"
+     },
+     {
+      "t": 0.5,
       "size": "insert",
-      "on": "trophyshelf",
+      "on": "dumbbell",
+      "cut": true,
       "angle": "eye"
      },
      {
-      "t": 0.3,
-      "size": "medium",
-      "on": "rafiq",
-      "cut": true
-     },
-     {
-      "t": 0.55,
-      "size": "medium",
-      "on": "rafiq",
+      "t": 0.7,
+      "size": "close",
+      "on": "boy",
       "cut": true,
-      "angle": "low"
+      "angle": "high"
      }
     ],
     "actors": {
-     "imran": [
+     "trainer": [
       {
        "t": 0,
        "at": "right",
@@ -435,25 +345,13 @@
         0.6,
         0
        ]
-      }
-     ],
-     "rafiq": [
-      {
-       "t": 0,
-       "pose": "point",
-       "mood": "happy",
-       "face": 1,
-       "look": [
-        0.6,
-        0
-       ]
       },
       {
-       "t": 0.6,
-       "pose": "handsHips",
-       "mood": "happy",
-       "emote": "sparkle",
-       "face": 1,
+       "t": 0.5,
+       "pose": "point",
+       "mood": "stern",
+       "emote": "question",
+       "face": -1,
        "look": [
         0.6,
         0
@@ -462,7 +360,7 @@
      ]
     },
     "setKeys": [],
-    "say": "rafiq",
+    "say": "trainer",
     "fx": []
    },
    {
@@ -470,91 +368,34 @@
     "cam": [
      {
       "t": 0,
-      "size": "insert",
-      "on": "dumbbellrack",
-      "angle": "eye"
+      "size": "medium",
+      "on": "boy",
+      "angle": "low"
      },
      {
-      "t": 0.3,
-      "size": "medium",
-      "on": "imran",
+      "t": 0.4,
+      "size": "insert",
+      "on": "dumbbell",
       "cut": true,
       "angle": "eye"
-     }
-    ],
-    "actors": {
-     "imran": [
-      {
-       "t": 0,
-       "at": "dumbbellrack.front",
-       "walk": true,
-       "pose": "point",
-       "mood": "deadpan",
-       "face": -1,
-       "look": [
-        0.6,
-        0
-       ]
-      }
-     ],
-     "rafiq": [
-      {
-       "t": 0,
-       "pose": "slump",
-       "mood": "nervous",
-       "emote": "sweat",
-       "face": 1,
-       "look": [
-        0.6,
-        0
-       ]
-      },
-      {
-       "t": 0.6,
-       "pose": "shrug",
-       "mood": "nervous",
-       "face": 1,
-       "look": [
-        0.6,
-        0
-       ]
-      }
-     ]
-    },
-    "setKeys": [],
-    "say": "imran",
-    "fx": [
+     },
      {
       "t": 0.55,
-      "text": "ঝনঝন!",
-      "at": "dumbbellrack"
-     }
-    ]
-   },
-   {
-    "set": 0,
-    "cam": [
-     {
-      "t": 0,
-      "size": "insert",
-      "on": "mirror",
-      "angle": "eye"
-     },
-     {
-      "t": 0.25,
-      "size": "medium",
-      "on": "rafiq",
+      "size": "close",
+      "on": "trainer",
       "cut": true,
       "angle": "eye"
      }
     ],
     "actors": {
-     "rafiq": [
+     "boy": [
       {
        "t": 0,
-       "pose": "facepalm",
-       "mood": "nervous",
-       "emote": "sweat",
+       "at": "left",
+       "walk": true,
+       "pose": "slump",
+       "mood": "sad",
+       "hold": "money",
        "face": 1,
        "look": [
         0.6,
@@ -564,61 +405,31 @@
       {
        "t": 0.3,
        "pose": "point",
-       "mood": "nervous",
+       "mood": "sad",
+       "emote": "sweat",
        "face": 1,
-       "look": [
-        0.6,
-        0
-       ]
-      }
-     ]
-    },
-    "setKeys": [],
-    "say": "rafiq",
-    "fx": []
-   },
-   {
-    "set": 0,
-    "cam": [
-     {
-      "t": 0,
-      "size": "two",
-      "angle": "eye"
-     },
-     {
-      "t": 0.5,
-      "size": "insert",
-      "on": "trophyshelf",
-      "cut": true,
-      "angle": "eye"
-     },
-     {
-      "t": 0.85,
-      "size": "close",
-      "on": "rafiq",
-      "cut": true,
-      "angle": "high"
-     }
-    ],
-    "actors": {
-     "imran": [
-      {
-       "t": 0.05,
-       "pose": "shrug",
-       "mood": "deadpan",
-       "face": -1,
        "look": [
         0.6,
         0
        ]
       }
      ],
-     "rafiq": [
+     "trainer": [
+      {
+       "t": 0,
+       "pose": "armsCrossed",
+       "mood": "deadpan",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
       {
        "t": 0.55,
-       "pose": "leanIn",
-       "mood": "shock",
-       "face": 1,
+       "pose": "laugh",
+       "mood": "happy",
+       "face": -1,
        "look": [
         0.6,
         0
@@ -627,17 +438,23 @@
      ]
     },
     "setKeys": [],
-    "say": "imran",
-    "fx": []
+    "say": "boy",
+    "fx": [
+     {
+      "t": 0.6,
+      "text": "হা হা!",
+      "at": "dumbbell"
+     }
+    ]
    }
   ]
  },
  "things": [
   {
-   "id": "trophy",
-   "what": "a shiny gold champion trophy on a marble base",
-   "look": "A tall golden champion trophy, about as tall as a person's knee, standing on a squat white marble base. Its cup is a wide, slightly flared bowl with a flat rim, with a big round handle curving out from each side like a pair of ears. A small gold star sits on the lid at the very top, and a thin dark-gold band runs under the rim. A glossy highlight stripe runs down the left side of the bowl. The one blue detail is a small engraved nameplate on the front of the marble base. It is a proud, shiny, slightly cheap-looking prize, standing perfectly still with no face.",
-   "height": 0.8,
+   "id": "dumbbell",
+   "what": "a massive iron dumbbell lying on the floor",
+   "look": "A massive cast-iron dumbbell lying on its side on the floor. Two huge round-cornered dark iron plates stand up at each end, with a thinner inner plate beside each one, joined by a short chunky grip bar. The outer left plate has a bold blue band. Dark charcoal iron with a cool grey grip, one blue accent. It looks absurdly heavy and immovable, like it means business.",
+   "height": 0.4,
    "motion": "still",
    "seeThrough": 0,
    "glow": null,
@@ -646,133 +463,84 @@
      "shape": "rect",
      "role": "body",
      "x": 50,
-     "y": 93,
-     "w": 50,
-     "h": 8,
+     "y": 82,
+     "w": 76,
+     "h": 6,
      "rot": 0,
-     "color": "#e8e6e1",
+     "color": "#6b7280",
      "opacity": 1
     },
     {
      "shape": "rect",
      "role": "body",
-     "x": 50,
-     "y": 85,
-     "w": 42,
-     "h": 8,
+     "x": 12,
+     "y": 70,
+     "w": 14,
+     "h": 56,
      "rot": 0,
-     "color": "#e8e6e1",
-     "opacity": 1
+     "color": "#2b2f38",
+     "opacity": 1,
+     "round": 0.2
     },
     {
      "shape": "rect",
      "role": "detail",
-     "x": 50,
-     "y": 89,
-     "w": 22,
-     "h": 4,
-     "rot": 0,
-     "color": "#2f7fbf",
-     "opacity": 1
-    },
-    {
-     "shape": "rect",
-     "role": "body",
-     "x": 50,
-     "y": 74,
-     "w": 8,
-     "h": 14,
-     "rot": 0,
-     "color": "#b8901c",
-     "opacity": 1
-    },
-    {
-     "shape": "arc",
-     "role": "detail",
-     "x": 31,
-     "y": 52,
-     "w": 12,
-     "h": 16,
-     "rot": 0,
-     "color": "#b8901c",
-     "opacity": 1
-    },
-    {
-     "shape": "arc",
-     "role": "detail",
-     "x": 69,
-     "y": 52,
-     "w": 12,
-     "h": 16,
-     "rot": 0,
-     "color": "#b8901c",
-     "opacity": 1
-    },
-    {
-     "shape": "ellipse",
-     "role": "body",
-     "x": 50,
-     "y": 58,
-     "w": 34,
-     "h": 30,
-     "rot": 0,
-     "color": "#f2c94c",
-     "opacity": 1
-    },
-    {
-     "shape": "rect",
-     "role": "body",
-     "x": 50,
-     "y": 44,
-     "w": 38,
-     "h": 8,
-     "rot": 0,
-     "color": "#f2c94c",
-     "opacity": 1
-    },
-    {
-     "shape": "rect",
-     "role": "detail",
-     "x": 50,
-     "y": 47,
-     "w": 40,
-     "h": 2,
-     "rot": 0,
-     "color": "#b8901c",
-     "opacity": 1
-    },
-    {
-     "shape": "ellipse",
-     "role": "detail",
-     "x": 42,
-     "y": 58,
-     "w": 6,
-     "h": 18,
-     "rot": 0,
-     "color": "#fff3b0",
-     "opacity": 1
-    },
-    {
-     "shape": "star",
-     "role": "detail",
-     "x": 50,
-     "y": 64,
-     "w": 10,
-     "h": 10,
-     "rot": 0,
-     "color": "#b8901c",
-     "opacity": 1
-    },
-    {
-     "shape": "star",
-     "role": "detail",
-     "x": 50,
-     "y": 34,
-     "w": 12,
+     "x": 12,
+     "y": 66,
+     "w": 14,
      "h": 12,
      "rot": 0,
-     "color": "#f2c94c",
-     "opacity": 1
+     "color": "#2f7fbf",
+     "opacity": 1,
+     "clip": true
+    },
+    {
+     "shape": "rect",
+     "role": "body",
+     "x": 24,
+     "y": 76,
+     "w": 8,
+     "h": 44,
+     "rot": 0,
+     "color": "#3d4350",
+     "opacity": 1,
+     "round": 0.15
+    },
+    {
+     "shape": "rect",
+     "role": "body",
+     "x": 88,
+     "y": 70,
+     "w": 14,
+     "h": 56,
+     "rot": 0,
+     "color": "#2b2f38",
+     "opacity": 1,
+     "round": 0.2
+    },
+    {
+     "shape": "rect",
+     "role": "body",
+     "x": 76,
+     "y": 76,
+     "w": 8,
+     "h": 44,
+     "rot": 0,
+     "color": "#3d4350",
+     "opacity": 1,
+     "round": 0.15
+    },
+    {
+     "shape": "rect",
+     "role": "detail",
+     "x": 50,
+     "y": 82,
+     "w": 36,
+     "h": 10,
+     "rot": 0,
+     "color": "#9aa3af",
+     "opacity": 1,
+     "round": 0.3
     }
    ],
    "voice": ""
@@ -780,368 +548,71 @@
  ],
  "builds": [
   {
-   "id": "mirror",
-   "what": "tall wall mirror in gym",
-   "use": "wall",
+   "id": "dumbbellrack",
+   "what": "minimalist stickman dumbbell rack outline",
+   "use": "decor",
    "size": [
-    118,
-    158,
-    12.5
+    121,
+    82.5,
+    14.5
    ],
    "places": 0,
-   "hangs": 150,
    "parts": [
     {
      "shape": "box",
      "at": [
-      0,
-      79,
-      1.5
+      -55.5,
+      40,
+      4
+     ],
+     "size": [
+      6,
+      80,
+      6
+     ],
+     "color": "#5b616b",
+     "finish": "metal"
+    },
+    {
+     "shape": "box",
+     "at": [
+      54.5,
+      40,
+      4
+     ],
+     "size": [
+      6,
+      80,
+      6
+     ],
+     "color": "#5b616b",
+     "finish": "metal"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -0.5,
+      3,
+      4
+     ],
+     "size": [
+      120,
+      6,
+      8
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -0.5,
+      30,
+      4
      ],
      "size": [
       118,
-      158,
-      3
-     ],
-     "color": "#5b616b",
-     "finish": "metal"
-    },
-    {
-     "shape": "panel",
-     "at": [
-      0,
-      79,
-      3.5
-     ],
-     "size": [
-      110,
-      150,
-      1
-     ],
-     "color": "#bfe3f2",
-     "finish": "glass"
-    },
-    {
-     "shape": "box",
-     "at": [
-      0,
-      4,
-      7.5
-     ],
-     "size": [
-      104,
-      8,
-      10
-     ],
-     "color": "#5b616b",
-     "finish": "metal"
-    }
-   ]
-  },
-  {
-   "id": "trophyshelf",
-   "what": "glass trophy cabinet with old trophies",
-   "use": "decor",
-   "size": [
-    150,
-    196,
-    42.5
-   ],
-   "places": 0,
-   "parts": [
-    {
-     "shape": "box",
-     "at": [
-      0,
-      95,
-      2
-     ],
-     "size": [
-      150,
-      190,
-      4
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
-    },
-    {
-     "shape": "box",
-     "at": [
-      -73,
-      95,
-      20
-     ],
-     "size": [
-      4,
-      190,
-      40
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
-    },
-    {
-     "shape": "box",
-     "at": [
-      73,
-      95,
-      20
-     ],
-     "size": [
-      4,
-      190,
-      40
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
-    },
-    {
-     "shape": "box",
-     "at": [
-      0,
-      8,
-      20
-     ],
-     "size": [
-      150,
-      16,
-      40
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
-    },
-    {
-     "shape": "box",
-     "at": [
-      0,
-      193,
-      20
-     ],
-     "size": [
-      150,
-      6,
-      40
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
-    },
-    {
-     "shape": "box",
-     "at": [
-      0,
-      60,
-      20
-     ],
-     "size": [
-      142,
-      4,
-      38
-     ],
-     "color": "#c99a66",
-     "finish": "wood"
-    },
-    {
-     "shape": "box",
-     "at": [
-      0,
-      115,
-      20
-     ],
-     "size": [
-      142,
-      4,
-      38
-     ],
-     "color": "#c99a66",
-     "finish": "wood"
-    },
-    {
-     "shape": "cyl",
-     "at": [
-      -35,
-      77,
-      20
-     ],
-     "size": [
-      12,
-      30,
-      12
-     ],
-     "color": "#f2c81e",
-     "finish": "metal"
-    },
-    {
-     "shape": "ball",
-     "at": [
-      -35,
-      97,
-      20
-     ],
-     "size": [
-      16,
-      16,
-      16
-     ],
-     "color": "#f2c81e",
-     "finish": "metal"
-    },
-    {
-     "shape": "cyl",
-     "at": [
-      35,
-      77,
-      20
-     ],
-     "size": [
-      12,
-      30,
-      12
-     ],
-     "color": "#f2c81e",
-     "finish": "metal"
-    },
-    {
-     "shape": "ball",
-     "at": [
-      35,
-      97,
-      20
-     ],
-     "size": [
-      16,
-      16,
-      16
-     ],
-     "color": "#f2c81e",
-     "finish": "metal"
-    },
-    {
-     "shape": "cyl",
-     "at": [
-      0,
-      137,
-      20
-     ],
-     "size": [
-      14,
-      40,
-      14
-     ],
-     "color": "#2f7fbf",
-     "finish": "metal"
-    },
-    {
-     "shape": "ball",
-     "at": [
-      0,
-      163,
-      20
-     ],
-     "size": [
-      18,
-      18,
-      18
-     ],
-     "color": "#f2c81e",
-     "finish": "metal"
-    },
-    {
-     "shape": "panel",
-     "at": [
-      0,
-      95,
-      41
-     ],
-     "size": [
-      142,
-      180,
-      1
-     ],
-     "color": "#bfe3f2",
-     "finish": "glass"
-    },
-    {
-     "shape": "panel",
-     "at": [
-      0,
-      20,
-      42
-     ],
-     "size": [
-      80,
-      14,
-      1
-     ],
-     "color": "#2f7fbf",
-     "label": "পুরস্কার ঘর"
-    }
-   ]
-  },
-  {
-   "id": "dumbbellrack",
-   "what": "dumbbell rack with small weights",
-   "use": "decor",
-   "size": [
-    138,
-    123,
-    42
-   ],
-   "places": 0,
-   "parts": [
-    {
-     "shape": "box",
-     "at": [
-      -66,
-      55,
-      10
-     ],
-     "size": [
-      6,
-      110,
-      6
-     ],
-     "color": "#5b616b",
-     "finish": "metal"
-    },
-    {
-     "shape": "box",
-     "at": [
-      66,
-      55,
-      10
-     ],
-     "size": [
-      6,
-      110,
-      6
-     ],
-     "color": "#5b616b",
-     "finish": "metal"
-    },
-    {
-     "shape": "box",
-     "at": [
-      0,
-      4,
-      20
-     ],
-     "size": [
-      138,
-      8,
-      40
-     ],
-     "color": "#5b616b"
-    },
-    {
-     "shape": "box",
-     "at": [
-      0,
-      60,
-      20
-     ],
-     "size": [
-      138,
       5,
-      40
+      6
      ],
      "color": "#b8c0c8",
      "finish": "metal"
@@ -1149,14 +620,14 @@
     {
      "shape": "box",
      "at": [
-      0,
-      108,
-      20
+      -0.5,
+      55,
+      4
      ],
      "size": [
-      138,
-      6,
-      40
+      118,
+      5,
+      6
      ],
      "color": "#b8c0c8",
      "finish": "metal"
@@ -1164,332 +635,337 @@
     {
      "shape": "box",
      "at": [
-      -35,
-      70,
-      20
-     ],
-     "size": [
-      36,
-      4,
+      -0.5,
+      80,
       4
      ],
-     "color": "#2a2a2e"
-    },
-    {
-     "shape": "box",
-     "at": [
-      -47,
-      70,
-      20
-     ],
      "size": [
-      8,
-      14,
-      14
+      118,
+      5,
+      6
      ],
-     "color": "#d64545",
-     "round": 0.2
-    },
-    {
-     "shape": "box",
-     "at": [
-      -23,
-      70,
-      20
-     ],
-     "size": [
-      8,
-      14,
-      14
-     ],
-     "color": "#d64545",
-     "round": 0.2
-    },
-    {
-     "shape": "box",
-     "at": [
-      25,
-      70,
-      20
-     ],
-     "size": [
-      36,
-      4,
-      4
-     ],
-     "color": "#2a2a2e"
-    },
-    {
-     "shape": "box",
-     "at": [
-      13,
-      70,
-      20
-     ],
-     "size": [
-      8,
-      14,
-      14
-     ],
-     "color": "#2f7fbf",
-     "round": 0.2
-    },
-    {
-     "shape": "box",
-     "at": [
-      37,
-      70,
-      20
-     ],
-     "size": [
-      8,
-      14,
-      14
-     ],
-     "color": "#2f7fbf",
-     "round": 0.2
-    },
-    {
-     "shape": "ball",
-     "at": [
-      -30,
-      19,
-      36
-     ],
-     "size": [
-      22,
-      22,
-      5
-     ],
-     "color": "#f2c81e",
+     "color": "#b8c0c8",
      "finish": "metal"
     },
     {
-     "shape": "ball",
+     "shape": "cyl",
      "at": [
-      -8,
-      19,
-      36
+      -38.5,
+      36,
+      10
      ],
      "size": [
-      22,
-      22,
-      5
+      30,
+      8,
+      8
      ],
-     "color": "#2e9e6b",
-     "finish": "metal"
+     "color": "#2a2a2e",
+     "lie": true
     },
     {
-     "shape": "panel",
+     "shape": "cyl",
      "at": [
-      0,
-      116,
-      41
+      -10.5,
+      36,
+      10
      ],
      "size": [
-      60,
-      14,
-      2
+      30,
+      8,
+      8
      ],
-     "color": "#f2c81e",
-     "label": "ডাম্বেল"
+     "color": "#2a2a2e",
+     "lie": true
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      17.5,
+      36,
+      10
+     ],
+     "size": [
+      30,
+      8,
+      8
+     ],
+     "color": "#2a2a2e",
+     "lie": true
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      45.5,
+      36,
+      10
+     ],
+     "size": [
+      30,
+      8,
+      8
+     ],
+     "color": "#2a2a2e",
+     "lie": true
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      -38.5,
+      61,
+      10
+     ],
+     "size": [
+      24,
+      7,
+      7
+     ],
+     "color": "#9aa0a8",
+     "lie": true
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      -10.5,
+      61,
+      10
+     ],
+     "size": [
+      24,
+      7,
+      7
+     ],
+     "color": "#9aa0a8",
+     "lie": true
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      17.5,
+      61,
+      10
+     ],
+     "size": [
+      24,
+      7,
+      7
+     ],
+     "color": "#9aa0a8",
+     "lie": true
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      45.5,
+      61,
+      10
+     ],
+     "size": [
+      24,
+      7,
+      7
+     ],
+     "color": "#9aa0a8",
+     "lie": true
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      -38.5,
+      12,
+      10
+     ],
+     "size": [
+      36,
+      9,
+      9
+     ],
+     "color": "#2a2a2e",
+     "lie": true
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      9.5,
+      12,
+      10
+     ],
+     "size": [
+      36,
+      9,
+      9
+     ],
+     "color": "#2a2a2e",
+     "lie": true
     }
    ]
   }
  ],
  "production": {
-  "understood": "নতুন একজন জিমে ঢুকে নিজেকে পুরনো চ্যাম্পিয়ন বলে মিথ্যা বাড়াতে থাকে, আর শেষে ট্রেইনার তার ট্রফির আসল গল্প ফাঁস করে।",
-  "input": "idea",
+  "understood": "A skinny first-timer collapses trying to pick up a huge dumbbell, the trainer mocks him, but it turns out he was just trying to retrieve his lost 10-taka coin stuck underneath.",
+  "input": "outline",
   "keepWords": false,
   "genre": [
-   "comedy"
+   "comedy",
+   "relatable"
   ],
-  "tone": "হালকা, ব্যঙ্গাত্মক, দ্রুত",
-  "audience": "জিমে যাওয়া ও না-যাওয়া সবাই, বিশেষ করে যারা নিজেকে বড় করে বলে",
-  "logline": "প্রথম দিনে জিমের নতুন মেম্বার নিজের চ্যাম্পিয়ন অতীত বানাতে গিয়ে নিজের জালে আটকে যায়।",
+  "tone": "funny and dry",
+  "audience": "Bangladeshi youth and social media reels viewers",
+  "logline": "জিমে প্রথম দিন গিয়ে রোগা ছেলে ভারী ডাম্বেল তুলতে গিয়ে আছাড় খায়, কিন্তু তার উদ্দেশ্য বডিবিল্ডিং ছিল না।",
   "format": "story",
   "people": "cast",
   "facts": [],
   "hooks": [
-   "ভাই, আজ প্রথম দিন হলেও আমি নতুন না।",
-   "এই ওজনটা আপনি তুলতে পারবেন না, ভাই।",
-   "ট্রফিটা আমার, ওটা নিয়ে কথা বলবেন না।"
+   "ভাই, ৩০ কেজির ডাম্বেল ধরা নিষেধ!",
+   "প্রথম দিনেই এত ভারী ডাম্বেল টানতে গেলা কেন?",
+   "ওস্তাদ, এই ডাম্বেলটা একটু সরাবেন দয়া করে?"
   ],
-  "hook": "ভাই, আজ প্রথম দিন হলেও আমি নতুন না।",
+  "hook": "প্রথম দিনেই এত ভারী ডাম্বেল টানতে গেলা কেন?",
   "beats": [
-   "ভাই, আজ প্রথম দিন হলেও আমি নতুন না।",
-   "তাই? কার্ডটা দেখি। আগে কোন জিমে ছিলেন?",
-   "ধানমন্ডি জিমে। দশ বছর আগে। ট্রফিও পেয়েছিলাম।",
-   "ধানমন্ডির ট্রফি? ওটা তো আমার চাচার জিমের। কোন বছর?",
-   "২০১২। ন্যাশনাল চ্যাম্পিয়ন। ১০০ কেজি বেঞ্চ প্রেস।",
-   "ভাই, এখন ২০ কেজি ডাম্বেল তুলতেই তো আপনার হাত কাঁপছে।",
-   "ওটা… ওটা ইনজুরি, ভাই। ভুলে যান। ট্রফিটা আমারই।",
-   "আচ্ছা। ট্রফিটা তো আপনিই কিনেছিলেন, ৳৩০০-এ নিলামে।"
+   "trainer: প্রথম দিনেই বডি বানাতে ৩০ কেজি টানতে গেলা কেন?",
+   "boy: বডি না ভাই, ডাম্বেলের নিচে আমার দশ টাকার কয়েন!",
+   "boy: কয়েনটা উদ্ধার করতেই তো কোমর গেল!"
   ],
-  "ending": "ট্রফিটা তো আপনিই কিনেছিলেন, ৳৩০০-এ নিলামে।",
+  "ending": "কয়েনটা উদ্ধার করতেই তো কোমর গেল!",
   "cast": [
    {
-    "id": "rafiq",
-    "role": "নতুন মেম্বার, মিথ্যুক",
-    "personality": "চায় সবাই তাকে চ্যাম্পিযন ভাবুক; দোষ: বড়াই করে, ধরা পড়ার ভয়ে আরও বানায়",
-    "delivery": "আত্মবিশ্বাসী শুরু, তারপর আস্তে আস্তে গলা কাঁপে"
+    "id": "boy",
+    "role": "skinny first-timer gym member",
+    "personality": "Miserly, awkward, focused on money rather than muscle.",
+    "delivery": "Groaning in pain from the floor, deadpan sincerity."
    },
    {
-    "id": "imran",
-    "role": "ট্রেইনার, শান্ত চালাক",
-    "personality": "চায় মেম্বারশিপ বিক্রি হোক, কিন্তু মিথ্যা সহ্য করে না; দোষ: মজা নিতে বেশি ভালোবাসে",
-    "delivery": "ধীর, ঠান্ডা, প্রশ্নে প্রশ্নে চাপ দেয়"
+    "id": "trainer",
+    "role": "bulky gym trainer",
+    "personality": "Smug, patronising, loves to lecture newbies.",
+    "delivery": "Laughing condescendingly with crossed arms."
    }
   ],
   "places": [
    {
-    "name": "জিমের ভেতর",
-    "look": "আয়না, ডাম্বেল র‍্যাক, পুরনো ট্রফি শেলফ"
+    "name": "Gym floor",
+    "look": "Minimalist stickman gym with barbell bench and dumbbell rack outlines"
    }
   ],
-  "look": "ফ্লুরোসেন্ট আলো, ধূসর দেয়াল, ঘামের হালকা ঝলক; হাসির জন্য স্থির ক্যামেরা।",
-  "narrator": null,
-  "music": "হালকা ঢোল-বেস, প্রতিটি মিথ্যার পরে ছোট বিরতি",
-  "pacing": "প্রতি লাইন ২-৩ সেকেন্ড, শেষ লাইনের আগে এক মুহূর্ত নীরবতা"
+  "look": "Clean stickman style with stark gym equipment outlines on a crisp horizon.",
+  "narrator": {
+   "gender": "female",
+   "voice": "a warm, quick Bangladeshi storyteller"
+  },
+  "music": "Quirky acoustic pizzicato with comic bounce",
+  "pacing": "Rapid comedic setup and punchy turnaround"
  },
  "brief": {
-  "logline": "প্রথম দিনে জিমের নতুন মেম্বার নিজের চ্যাম্পিয়ন অতীত বানাতে গিয়ে নিজের জালে আটকে যায়।",
+  "logline": "জিমে প্রথম দিন গিয়ে রোগা ছেলে ভারী ডাম্বেল তুলতে গিয়ে আছাড় খায়, কিন্তু তার উদ্দেশ্য বডিবিল্ডিং ছিল না।",
   "genre": [
-   "comedy"
+   "comedy",
+   "relatable"
   ],
-  "tone": "হালকা, ব্যঙ্গাত্মক, দ্রুত",
+  "tone": "funny and dry",
   "format": "story",
   "people": "cast",
   "style": "stickman",
   "scenes": [
    {
-    "line": "এই জিমের সেরা ট্রফিটা কার নামে জানেন?",
-    "speaker": "rafiq",
-    "narrated": false,
+    "line": "জিমে প্রথম দিনেই রোগা ছেলেটা ত্রিশ কেজির ডাম্বেল তুলতে গিয়ে আছাড় খেল।",
+    "speaker": "boy",
+    "narrated": true,
     "place": 0,
     "present": [
-     "rafiq",
-     "imran"
+     "boy"
     ],
-    "emotion": "happy",
+    "watchers": [
+     "trainer"
+    ],
+    "happens": [
+     {
+      "kind": "fall",
+      "who": "boy"
+     }
+    ],
+    "reacts": [
+     {
+      "who": "trainer",
+      "how": "laugh"
+     }
+    ],
+    "emotion": "neutral",
     "beat": "hook",
-    "focus": "rafiq",
-    "event": "enter"
-   },
-   {
-    "line": "ধানমন্ডির জিম? ওখানে তো আমি ট্রফিও পাইছিলাম!",
-    "speaker": "rafiq",
-    "narrated": false,
-    "place": 0,
-    "present": [
-     "rafiq",
-     "imran"
-    ],
-    "emotion": "nervous",
-    "beat": "build",
-    "focus": "rafiq",
+    "focus": "dumbbell",
     "event": "none"
    },
    {
-    "line": "দুই হাজার বারো সালে ন্যাশনাল চ্যাম্পিয়ন! একশো কেজি বেঞ্চ প্রেস করতাম!",
-    "speaker": "rafiq",
+    "line": "প্রথম দিনেই এত ভারী ডাম্বেল টানতে গেলা কেন ভাই?",
+    "speaker": "trainer",
     "narrated": false,
     "place": 0,
     "present": [
-     "rafiq",
-     "imran"
+     "trainer"
     ],
-    "emotion": "happy",
-    "beat": "build",
-    "focus": "trophyshelf",
-    "event": "none"
-   },
-   {
-    "line": "ভাই, মাত্র বিশ কেজির ডাম্বেল তুলতেই হাত কাঁপছে কেন?",
-    "speaker": "imran",
-    "narrated": false,
-    "place": 0,
-    "present": [
-     "imran",
-     "rafiq"
+    "watchers": [
+     "boy"
+    ],
+    "happens": [],
+    "reacts": [
+     {
+      "who": "boy",
+      "how": "shock"
+     }
     ],
     "emotion": "deadpan",
-    "beat": "turn",
-    "focus": "dumbbellrack",
-    "event": "none"
-   },
-   {
-    "line": "ওটা… ইনজুরি ভাই! কিন্তু ট্রফিটা আমারই ছিল।",
-    "speaker": "rafiq",
-    "narrated": false,
-    "place": 0,
-    "present": [
-     "rafiq",
-     "imran"
-    ],
-    "emotion": "nervous",
     "beat": "build",
-    "focus": "mirror",
+    "focus": "trainer",
     "event": "none"
    },
    {
-    "line": "জানি, ট্রফিটা তিনশো টাকায় আমার কাছেই বেচছিলেন!",
-    "speaker": "imran",
+    "line": "বডি না ভাই, ডাম্বেলটার নিচে আমার দশ টাকার কয়েন!",
+    "speaker": "boy",
     "narrated": false,
     "place": 0,
     "present": [
-     "imran",
-     "rafiq"
+     "boy",
+     "trainer"
     ],
-    "emotion": "deadpan",
+    "watchers": [],
+    "happens": [],
+    "reacts": [
+     {
+      "who": "trainer",
+      "how": "jeer"
+     }
+    ],
+    "emotion": "sad",
     "beat": "payoff",
-    "focus": "imran",
-    "event": "reveal"
+    "focus": "dumbbell",
+    "event": "none"
    }
   ],
   "places": [
    {
     "id": "p1",
-    "name": "neighbourhood gym",
+    "name": "gym floor",
     "kind": "gym",
     "indoor": true,
     "time": "day",
     "backdrop": "none",
     "pieces": [
      {
-      "id": "mirror",
-      "what": "tall wall mirror in gym",
-      "use": "wall",
+      "id": "dumbbell",
+      "what": "massive iron dumbbell on the floor",
+      "use": "decor",
       "size": "large",
       "usedBy": [
        0,
        1,
-       2,
-       3,
-       4,
-       5
+       2
       ]
      },
      {
       "id": "dumbbellrack",
-      "what": "dumbbell rack with small weights",
+      "what": "minimalist stickman dumbbell rack outline",
       "use": "decor",
       "size": "medium",
       "usedBy": [
-       3
-      ]
-     },
-     {
-      "id": "trophyshelf",
-      "what": "glass trophy cabinet with old trophies",
-      "use": "decor",
-      "size": "large",
-      "usedBy": [
-       0,
-       1,
-       2,
-       4,
-       5
+       0
       ]
      }
     ]
@@ -1497,29 +973,30 @@
   ],
   "roster": [
    {
-    "id": "rafiq",
+    "id": "boy",
     "kind": "lead",
-    "role": "new gym member who lies about his champion past",
+    "role": "skinny first-timer gym member",
     "relation": ""
    },
    {
-    "id": "imran",
+    "id": "trainer",
     "kind": "support",
-    "role": "calm, clever gym trainer",
-    "relation": "rafiq's trainer"
-   }
-  ],
-  "carried": [
+    "role": "bulky gym trainer",
+    "relation": "the boy's gym trainer"
+   },
    {
-    "id": "trophy",
-    "what": "golden champion trophy with marble base"
+    "id": "dumbbell",
+    "kind": "prop",
+    "role": "a massive iron dumbbell on the floor",
+    "relation": ""
    }
   ],
+  "carried": [],
   "look": {
    "palette": "primary",
-   "why": "A daytime gym comedy: plain primary colours suit the sport setting and the fast, satirical rhythm, and a neutral look keeps the lie-and-trophy joke crisp.",
-   "warmth": "neutral",
-   "density": "sparse",
+   "why": "A bright gym floor in daylight suits a dry, relatable comedy; primary colours make the slapstick clear and the lively mood fits a busy gym.",
+   "warmth": "warm",
+   "density": "normal",
    "maxPieces": 3,
    "clothes": [
     "#d64545",
@@ -1544,25 +1021,24 @@
   },
   "cast": [
    {
-    "id": "rafiq",
+    "id": "boy",
     "slot": "c1",
-    "says": "A stout middle-aged man in a red gym tee, with a thick moustache, a big watch and a proud chest out, always flexing for an audience.",
-    "voice": "An adult Bangladeshi man with a mid-range voice, lively and bright, speaking quickly. Loud and boastful, speeding up when he invents a story, then cracking when he gets caught"
+    "says": "A skinny young man in a too-big red t-shirt and cargo shorts, squinting hard at the floor, with a thin wisp of a moustache and round glasses.",
+    "voice": "A young Bangladeshi man with a mid-range voice, nervous and a little breathless, speaking quickly"
    },
    {
-    "id": "imran",
+    "id": "trainer",
     "slot": "c2",
-    "says": "A young gym trainer: round glasses, short black hair and a white towel around his neck, always unhurried.",
-    "voice": "A young Bangladeshi man with a mid-range voice, calm and even, speaking at an easy pace. Calm and clever, with a teasing smile, never raising his voice"
+    "says": "A bulky gym trainer: shaved head, a tight blue tank top, a whistle on a cord, and a smug grin.",
+    "voice": "An adult Bangladeshi man with a deep voice, stern and firm, speaking at an easy pace"
    }
   ],
   "sets": [
    {
     "place": "p1",
-    "look": "A worn neighbourhood gym in daylight, with a tall wall mirror reflecting the room, a glass trophy cabinet of old awards beside it, and a dumbbell rack near the front.",
+    "look": "A bright daytime gym floor with a massive iron dumbbell lying on the mat and a minimalist dumbbell rack outlined on the wall.",
     "pieces": [
-     "mirror",
-     "trophyshelf",
+     "dumbbell",
      "dumbbellrack"
     ]
    }
@@ -1570,266 +1046,88 @@
   "blocking": [
    {
     "present": [
-     "imran",
-     "rafiq"
+     "boy",
+     "trainer"
     ]
    },
    {
     "present": [
-     "imran",
-     "rafiq"
+     "boy",
+     "trainer"
     ]
    },
    {
     "present": [
-     "imran",
-     "rafiq"
-    ]
-   },
-   {
-    "present": [
-     "imran",
-     "rafiq"
-    ]
-   },
-   {
-    "present": [
-     "imran",
-     "rafiq"
-    ]
-   },
-   {
-    "present": [
-     "imran",
-     "rafiq"
+     "boy",
+     "trainer"
     ]
    }
   ],
   "sources": {
    "brief": "ai",
    "art": "ai",
-   "casting:rafiq": "ai",
-   "casting:imran": "ai",
-   "build:mirror": "ai",
+   "casting:boy": "ai",
+   "casting:trainer": "ai",
    "build:dumbbellrack": "ai",
-   "build:trophyshelf": "ai",
-   "sets:p1": "retry",
-   "creature:trophy": "ai",
-   "director:1-6": "ai",
+   "sets:p1": "ai",
+   "creature:dumbbell": "ai",
+   "director:1-3": "ai",
    "camera": "ai"
   }
  },
  "scenes": [
   {
-   "id": "s_mxppgiv1_v_rfi7",
-   "headline": "জিমের সেরা ট্রফি",
-   "subtext": "",
-   "voiceover": "এই জিমের সেরা ট্রফিটা কার নামে জানেন?",
-   "durationSec": 3.5,
+   "id": "s_mxq5am1m_k_7aws",
+   "headline": "জিমে প্রথম দিন",
+   "subtext": "রোগা ছেলে ভারী ডাম্বেল টেনে তুলতে গিয়ে সশব্দে মেঝেতে আছাড় খেয়ে পড়ে।",
+   "voiceover": "জিমে প্রথম দিনেই রোগা ছেলেটা ত্রিশ কেজির ডাম্বেল তুলতে গিয়ে আছাড় খেল।",
+   "durationSec": 5.6,
    "kpi": null,
    "data": [],
    "locations": [],
    "year": "",
    "compare": null,
    "emphasis": [
-    "জিমের"
+    "জিমে",
+    "দিন"
    ],
    "setting": "village",
    "cast": [
     {
-     "who": "rafiq",
-     "mood": "sly",
-     "pose": "hips"
+     "who": "boy",
+     "mood": "shock",
+     "pose": "hold"
     },
     {
-     "who": "imran",
+     "who": "trainer",
      "mood": "neutral",
      "pose": "idle"
     }
    ],
-   "speaker": "rafiq",
+   "speaker": "boy",
    "doodle": "bulb",
    "chat": null,
    "rank": null,
    "place": {
-    "kind": "shop",
+    "kind": "stage",
     "time": "day",
     "palette": {
-     "main": "#2a2b36",
-     "second": "#1a1b24",
-     "accent": "#00ffcc"
+     "main": "#f8fafc",
+     "second": "#e2e8f0",
+     "accent": "#ef4444"
     },
-    "detail": "Gym entrance"
+    "detail": "Bright studio gym with clean floor line"
    },
    "shots": [],
    "actions": [],
    "props": [],
    "cards": [],
-   "delivery": "খুব আত্মবিশ্বাসী গলা, একটু ফুটানি",
-   "narrated": false,
-   "sounds": [],
-   "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/25b21d84-d0b9-4d44-b36f-2ea8318a7c59/s_mxppgiv1_v_rfi7-4e62e3718b.wav",
-   "audioDurationSec": 1.79,
-   "words": null
-  },
-  {
-   "id": "s_mxppgiv1_w_hml7",
-   "headline": "ধানমন্ডিতে ট্রফি?",
-   "subtext": "",
-   "voiceover": "ধানমন্ডির জিম? ওখানে তো আমি ট্রফিও পাইছিলাম!",
-   "durationSec": 3.5,
-   "kpi": null,
-   "data": [],
-   "locations": [],
-   "year": "",
-   "compare": null,
-   "emphasis": [
-    "ট্রফি"
-   ],
-   "setting": "village",
-   "cast": [
-    {
-     "who": "rafiq",
-     "mood": "excited",
-     "pose": "point"
-    },
-    {
-     "who": "imran",
-     "mood": "think",
-     "pose": "think"
-    }
-   ],
-   "speaker": "rafiq",
-   "doodle": "bulb",
-   "chat": null,
-   "rank": null,
-   "place": {
-    "kind": "shop",
-    "time": "day",
-    "palette": {
-     "main": "#2a2b36",
-     "second": "#1a1b24",
-     "accent": "#00ffcc"
-    },
-    "detail": "Gym dumbbells"
-   },
-   "shots": [],
-   "actions": [],
-   "props": [],
-   "cards": [],
-   "delivery": "বড়াই করে বুক ফুলিয়ে বলা",
-   "narrated": false,
-   "sounds": [],
-   "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/25b21d84-d0b9-4d44-b36f-2ea8318a7c59/s_mxppgiv1_w_hml7-2f334d335a.wav",
-   "audioDurationSec": 2.9,
-   "words": null
-  },
-  {
-   "id": "s_mxppgiv1_x_8eo9",
-   "headline": "১০০ কেজি বেঞ্চ প্রেস!",
-   "subtext": "",
-   "voiceover": "দুই হাজার বারো সালে ন্যাশনাল চ্যাম্পিয়ন! একশো কেজি বেঞ্চ প্রেস করতাম!",
-   "durationSec": 5.2,
-   "kpi": null,
-   "data": [],
-   "locations": [],
-   "year": "",
-   "compare": null,
-   "emphasis": [
-    "চ্যাম্পিয়ন"
-   ],
-   "setting": "village",
-   "cast": [
-    {
-     "who": "rafiq",
-     "mood": "excited",
-     "pose": "armsup"
-    },
-    {
-     "who": "imran",
-     "mood": "sly",
-     "pose": "hips"
-    }
-   ],
-   "speaker": "rafiq",
-   "doodle": "bulb",
-   "chat": null,
-   "rank": null,
-   "place": {
-    "kind": "shop",
-    "time": "day",
-    "palette": {
-     "main": "#2a2b36",
-     "second": "#1a1b24",
-     "accent": "#00ffcc"
-    },
-    "detail": "Weight rack"
-   },
-   "shots": [],
-   "actions": [],
-   "props": [],
-   "cards": [],
-   "delivery": "অতিরঞ্জিত অহংকার, দ্রুত গতি",
-   "narrated": false,
-   "sounds": [],
-   "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/25b21d84-d0b9-4d44-b36f-2ea8318a7c59/s_mxppgiv1_x_8eo9-cd97e6b746.wav",
-   "audioDurationSec": 4.05,
-   "words": null
-  },
-  {
-   "id": "s_mxppgiv1_y_f39c",
-   "headline": "হাত কাঁপছে কেন?",
-   "subtext": "",
-   "voiceover": "ভাই, মাত্র বিশ কেজির ডাম্বেল তুলতেই হাত কাঁপছে কেন?",
-   "durationSec": 4.4,
-   "kpi": null,
-   "data": [],
-   "locations": [],
-   "year": "",
-   "compare": null,
-   "emphasis": [
-    "হাত"
-   ],
-   "setting": "village",
-   "cast": [
-    {
-     "who": "imran",
-     "mood": "laugh",
-     "pose": "point"
-    },
-    {
-     "who": "rafiq",
-     "mood": "pain",
-     "pose": "hold"
-    }
-   ],
-   "speaker": "imran",
-   "doodle": "bulb",
-   "chat": null,
-   "rank": null,
-   "place": {
-    "kind": "shop",
-    "time": "day",
-    "palette": {
-     "main": "#2a2b36",
-     "second": "#1a1b24",
-     "accent": "#ff0055"
-    },
-    "detail": "Bench press area"
-   },
-   "shots": [],
-   "actions": [],
-   "props": [],
-   "cards": [],
-   "delivery": "ঠান্ডা মাথায় খোঁচা মেরে হাসতে হাসতে বলা",
-   "narrated": false,
+   "delivery": "দ্রুত ও নাটকীয় ভঙ্গিতে কথকের কৌতুকপূর্ণ কণ্ঠ",
+   "narrated": true,
    "sounds": [
     {
-     "name": "ডাম্বেল পড়ার শব্দ",
-     "at": 0.7,
+     "name": "heavy thud",
+     "at": 0.8,
      "volume": 0.6,
      "layers": [
       {
@@ -1837,9 +1135,141 @@
        "from": 220,
        "to": 220,
        "filter": "lowpass",
-       "cutoff": 400,
-       "attack": 0,
-       "decay": 0.3,
+       "cutoff": 140,
+       "attack": 0.01,
+       "decay": 0.45,
+       "wobble": 0,
+       "depth": 0,
+       "repeat": 1,
+       "gap": 0.3,
+       "volume": 0.85,
+       "delay": 0
+      }
+     ],
+     "url": "http://localhost:3000/demo/sfx/yeid2l.wav"
+    }
+   ],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/8e8f5210-f331-484d-8dbc-af793614a598/s_mxq5am1m_k_7aws-d6a227f843.wav",
+   "audioDurationSec": 3.36,
+   "words": null
+  },
+  {
+   "id": "s_mxq5am1n_l_flkc",
+   "headline": "এত ভারী ডাম্বেল?",
+   "subtext": "ট্রেইনার কোমরে হাত দিয়ে দাঁড়িয়ে উপহাসের ভঙ্গিতে হাসতে হাসতে ছেলের দিকে তাকায়।",
+   "voiceover": "প্রথম দিনেই এত ভারী ডাম্বেল টানতে গেলা কেন ভাই?",
+   "durationSec": 4.4,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "ভারী",
+    "ডাম্বেল"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "trainer",
+     "mood": "laugh",
+     "pose": "hips"
+    },
+    {
+     "who": "boy",
+     "mood": "pain",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "trainer",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "stage",
+    "time": "day",
+    "palette": {
+     "main": "#f8fafc",
+     "second": "#e2e8f0",
+     "accent": "#ef4444"
+    },
+    "detail": "Bright studio gym with clean floor line"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "উপহাস করে হাসতে হাসতে বুক ফুলিয়ে তাচ্ছিল্যের সুরে",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/8e8f5210-f331-484d-8dbc-af793614a598/s_mxq5am1n_l_flkc-07c7f76d54.wav",
+   "audioDurationSec": 4.51,
+   "words": null
+  },
+  {
+   "id": "s_mxq5am1n_m_22hy",
+   "headline": "দশ টাকার কয়েন!",
+   "subtext": "মেঝেতে কাতরাতে থাকা ছেলেটি ডাম্বেলের তলার দিকে আঙুল তুলে কাতর মুখে দেখায়।",
+   "voiceover": "বডি না ভাই, ডাম্বেলটার নিচে আমার দশ টাকার কয়েন!",
+   "durationSec": 4.4,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "দশ",
+    "কয়েন"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "boy",
+     "mood": "excited",
+     "pose": "point"
+    },
+    {
+     "who": "trainer",
+     "mood": "shock",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "boy",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "stage",
+    "time": "day",
+    "palette": {
+     "main": "#f8fafc",
+     "second": "#e2e8f0",
+     "accent": "#ef4444"
+    },
+    "detail": "Bright studio gym with clean floor line"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "মেঝে থেকে ব্যথায় গোঙাতে গোঙাতে একবারে সোজা ও নিরীহ গলায়",
+   "narrated": false,
+   "sounds": [
+    {
+     "name": "coin clink",
+     "at": 0.7,
+     "volume": 0.6,
+     "layers": [
+      {
+       "source": "sine",
+       "from": 2400,
+       "to": 2400,
+       "filter": "none",
+       "cutoff": 3000,
+       "attack": 0.005,
+       "decay": 0.35,
        "wobble": 0,
        "depth": 0,
        "repeat": 1,
@@ -1848,118 +1278,12 @@
        "delay": 0
       }
      ],
-     "url": "http://localhost:3000/demo/sfx/1eoqi4n.wav"
+     "url": "http://localhost:3000/demo/sfx/2xs0wo.wav"
     }
    ],
    "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/25b21d84-d0b9-4d44-b36f-2ea8318a7c59/s_mxppgiv1_y_f39c-17474df497.wav",
-   "audioDurationSec": 5.17,
-   "words": null
-  },
-  {
-   "id": "s_mxppgiv2_z_v40f",
-   "headline": "পুরনো ইনজুরি!",
-   "subtext": "",
-   "voiceover": "ওটা… ইনজুরি ভাই! কিন্তু ট্রফিটা আমারই ছিল।",
-   "durationSec": 3.5,
-   "kpi": null,
-   "data": [],
-   "locations": [],
-   "year": "",
-   "compare": null,
-   "emphasis": [
-    "ইনজুরি"
-   ],
-   "setting": "village",
-   "cast": [
-    {
-     "who": "rafiq",
-     "mood": "scared",
-     "pose": "shrug"
-    },
-    {
-     "who": "imran",
-     "mood": "neutral",
-     "pose": "hips"
-    }
-   ],
-   "speaker": "rafiq",
-   "doodle": "bulb",
-   "chat": null,
-   "rank": null,
-   "place": {
-    "kind": "shop",
-    "time": "day",
-    "palette": {
-     "main": "#2a2b36",
-     "second": "#1a1b24",
-     "accent": "#ff0055"
-    },
-    "detail": "Bench press area"
-   },
-   "shots": [],
-   "actions": [],
-   "props": [],
-   "cards": [],
-   "delivery": "আমতা আমতা করে, ধরা পড়ে যাওয়ার ভয়ে",
-   "narrated": false,
-   "sounds": [],
-   "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/25b21d84-d0b9-4d44-b36f-2ea8318a7c59/s_mxppgiv2_z_v40f-0b60d1bb54.wav",
-   "audioDurationSec": 4.83,
-   "words": null
-  },
-  {
-   "id": "s_mxppgiv2_10_8wwy",
-   "headline": "ট্রফির আসল রহস্য",
-   "subtext": "",
-   "voiceover": "জানি, ট্রফিটা তিনশো টাকায় আমার কাছেই বেচছিলেন!",
-   "durationSec": 3.5,
-   "kpi": null,
-   "data": [],
-   "locations": [],
-   "year": "",
-   "compare": null,
-   "emphasis": [
-    "ট্রফির"
-   ],
-   "setting": "village",
-   "cast": [
-    {
-     "who": "imran",
-     "mood": "sly",
-     "pose": "point"
-    },
-    {
-     "who": "rafiq",
-     "mood": "shock",
-     "pose": "scared"
-    }
-   ],
-   "speaker": "imran",
-   "doodle": "bulb",
-   "chat": null,
-   "rank": null,
-   "place": {
-    "kind": "shop",
-    "time": "day",
-    "palette": {
-     "main": "#2a2b36",
-     "second": "#1a1b24",
-     "accent": "#ffe600"
-    },
-    "detail": "Gym reception"
-   },
-   "shots": [],
-   "actions": [],
-   "props": [],
-   "cards": [],
-   "delivery": "একদম শান্ত মুখে শেষ ধাক্কা দেওয়া",
-   "narrated": false,
-   "sounds": [],
-   "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/25b21d84-d0b9-4d44-b36f-2ea8318a7c59/s_mxppgiv2_10_8wwy-76db431c74.wav",
-   "audioDurationSec": 3.37,
+   "audioUrl": "http://localhost:3000/demo/audio/8e8f5210-f331-484d-8dbc-af793614a598/s_mxq5am1n_m_22hy-6b25ed431a.wav",
+   "audioDurationSec": 4.17,
    "words": null
   }
  ]

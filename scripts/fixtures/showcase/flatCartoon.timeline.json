@@ -1,160 +1,46 @@
 {
  "version": 1,
- "title": "পরীক্ষার আগের রাত",
+ "title": "ঘুমন্ত ইলিশের দরদাম",
  "language": "bn",
  "template": "flatCartoon",
  "aspectRatio": "9:16",
  "fps": 30,
  "theme": {
-  "primary": "#ffb703",
-  "secondary": "#023047",
-  "accent": "#fb8500",
-  "background": "#1a1d24"
+  "primary": "#1b75bc",
+  "secondary": "#e67e22",
+  "accent": "#e74c3c",
+  "background": "#eef6fb"
  },
  "voice": {
   "provider": "edge",
-  "voiceId": "bn-BD-NabanitaNeural"
+  "voiceId": "bn-BD-PradeepNeural"
  },
  "sfx": true,
  "writer": "ai",
  "characters": [
   {
-   "id": "mother",
-   "name": "শিরীন",
-   "gender": "female",
+   "id": "kreta",
+   "name": "ক্রেতা",
+   "gender": "male",
    "age": "adult",
    "skin": "#c98f62",
-   "hair": "bun",
-   "hairColor": "#3b2618",
-   "top": "kameez",
-   "topColor": "#d64545",
-   "bottom": "salwar",
-   "bottomColor": "#2a2a2e",
-   "outer": null,
-   "extras": [
-    "glasses"
-   ],
-   "build": "average",
-   "look": "A strict mother with a tight bun, round glasses and a red kameez, always ready with a lecture or a stern look.",
-   "look2": {
-    "says": "A strict mother with a tight bun, round glasses and a red kameez, always ready with a lecture or a stern look.",
-    "height": 0.95,
-    "weight": 0.1,
-    "skin": "#c98f62",
-    "hair": [
-     {
-      "shape": "blob",
-      "at": [
-       -0.55,
-       -0.45
-      ],
-      "size": [
-       0.8,
-       0.8
-      ],
-      "color": "#3b2618",
-      "behind": true
-     },
-     {
-      "shape": "blob",
-      "at": [
-       -0.1,
-       -0.55
-      ],
-      "size": [
-       2.1,
-       0.9
-      ],
-      "color": "#3b2618"
-     }
-    ],
-    "face": [
-     {
-      "shape": "line",
-      "at": [
-       0.12,
-       -0.36
-      ],
-      "size": [
-       0.4,
-       0.08
-      ],
-      "color": "#1f1612"
-     }
-    ],
-    "top": {
-     "color": "#d64545",
-     "pattern": "plain",
-     "length": "knee",
-     "sleeves": "long",
-     "cut": "straight"
-    },
-    "bottom": {
-     "color": "#2a2a2e",
-     "pattern": "plain",
-     "length": "ankle",
-     "cut": "fitted"
-    },
-    "shoes": "#2a2a2e",
-    "extras": [
-     {
-      "on": "head",
-      "what": "round glasses",
-      "marks": [
-       {
-        "shape": "ring",
-        "at": [
-         0.12,
-         -0.1
-        ],
-        "size": [
-         0.47,
-         0.47
-        ],
-        "color": "#2a2a2e"
-       },
-       {
-        "shape": "ring",
-        "at": [
-         0.62,
-         -0.1
-        ],
-        "size": [
-         0.47,
-         0.47
-        ],
-        "color": "#2a2a2e"
-       }
-      ]
-     }
-    ]
-   },
-   "voice": "An adult Bangladeshi woman with a mid-range voice, stern and firm, speaking at an easy pace. Crisp and controlled, with a sharp edge that softens only when she thinks no one notices"
-  },
-  {
-   "id": "rony",
-   "name": "রনি",
-   "gender": "male",
-   "age": "young",
-   "skin": "#d9a77e",
    "hair": "short",
    "hairColor": "#1f1612",
    "top": "tshirt",
-   "topColor": "#2f7fbf",
+   "topColor": "#d64545",
    "bottom": "pants",
-   "bottomColor": "#b7a57a",
+   "bottomColor": "#2a2a2e",
    "outer": null,
    "extras": [
-    "glasses",
-    "watch"
+    "moustache"
    ],
-   "build": "slim",
-   "look": "A teenage son in a blue t-shirt and khaki trousers, with round glasses and a quick, sly grin.",
+   "build": "average",
+   "look": "A stingy bargain-hunter in a red shirt and dark trousers, with a narrowed sly squint and a pencil moustache, always leaning in to inspect.",
    "look2": {
-    "says": "A teenage son in a blue t-shirt and khaki trousers, with round glasses and a quick, sly grin.",
-    "height": 0.92,
-    "weight": -0.1,
-    "skin": "#d9a77e",
+    "says": "A stingy bargain-hunter in a red shirt and dark trousers, with a narrowed sly squint and a pencil moustache, always leaning in to inspect.",
+    "height": 1,
+    "weight": 0.1,
+    "skin": "#c98f62",
     "hair": [
      {
       "shape": "blob",
@@ -163,36 +49,93 @@
        -0.5
       ],
       "size": [
-       2.1,
-       1.2
+       2,
+       1.1
       ],
       "color": "#1f1612"
      }
     ],
     "face": [
      {
-      "shape": "ring",
+      "shape": "line",
       "at": [
-       0.12,
-       -0.1
+       0.42,
+       0.33
       ],
       "size": [
-       0.47,
-       0.47
+       0.6,
+       0.11
       ],
-      "color": "#2a2a2e"
-     },
+      "color": "#1f1612"
+     }
+    ],
+    "top": {
+     "color": "#d64545",
+     "pattern": "plain",
+     "length": "hip",
+     "sleeves": "short",
+     "cut": "fitted"
+    },
+    "bottom": {
+     "color": "#2a2a2e",
+     "pattern": "plain",
+     "length": "ankle",
+     "cut": "straight"
+    },
+    "shoes": "#6b4226",
+    "extras": []
+   },
+   "voice": "An adult Bangladeshi man with a mid-range voice, nervous and a little breathless, speaking quickly"
+  },
+  {
+   "id": "byapari",
+   "name": "ব্যাপারী",
+   "gender": "male",
+   "age": "adult",
+   "skin": "#b97a50",
+   "hair": "bald",
+   "hairColor": "#3b2618",
+   "top": "tshirt",
+   "topColor": "#2f7fbf",
+   "bottom": "lungi",
+   "bottomColor": "#7d2b33",
+   "outer": null,
+   "extras": [
+    "moustache"
+   ],
+   "build": "average",
+   "look": "A grown fishmonger: a tall, sturdy man with a bare head, a thick moustache, a blue shirt over a lungi, rolled sleeves and a calm, unbothered face.",
+   "look2": {
+    "says": "A grown fishmonger: a tall, sturdy man with a bare head, a thick moustache, a blue shirt over a lungi, rolled sleeves and a calm, unbothered face.",
+    "height": 1,
+    "weight": 0.3,
+    "skin": "#b97a50",
+    "hair": [
      {
-      "shape": "ring",
+      "shape": "blob",
       "at": [
-       0.62,
-       -0.1
+       -0.42,
+       -0.05
       ],
       "size": [
-       0.47,
-       0.47
+       1,
+       1.3
       ],
-      "color": "#2a2a2e"
+      "color": "#3b2618"
+     }
+    ],
+    "face": [
+     {
+      "shape": "line",
+      "at": [
+       0.42,
+       0.33
+      ],
+      "size": [
+       0.6,
+       0.12
+      ],
+      "color": "#1f1612"
      }
     ],
     "top": {
@@ -203,56 +146,38 @@
      "cut": "straight"
     },
     "bottom": {
-     "color": "#b7a57a",
-     "pattern": "plain",
+     "color": "#7d2b33",
+     "color2": "#2a2a2e",
+     "pattern": "checks",
      "length": "ankle",
-     "cut": "straight"
+     "cut": "draped"
     },
     "shoes": "#2a2a2e",
-    "extras": [
-     {
-      "on": "handFar",
-      "what": "wristwatch",
-      "marks": [
-       {
-        "shape": "ring",
-        "at": [
-         0,
-         0
-        ],
-        "size": [
-         0.3,
-         0.3
-        ],
-        "color": "#b8c0c8"
-       }
-      ]
-     }
-    ]
+    "extras": []
    },
-   "voice": "A young Bangladeshi man with a mid-range voice, lively and bright, speaking quickly. Quick and cheeky, talking fast to dodge every scolding and turn it back around"
+   "voice": "An adult Bangladeshi man with a mid-range voice, calm and even, speaking slowly and deliberately"
   }
  ],
  "staging": {
   "sets": [
    {
-    "place": "room",
-    "light": "night",
-    "wall": "#c5dcee",
-    "floor": "#9a7458",
-    "backdrop": "none",
+    "place": "outdoor",
+    "light": "day",
+    "wall": "#f3e6c8",
+    "floor": "#c9a36a",
+    "backdrop": "market",
     "pieces": [
      {
-      "id": "bed",
+      "id": "fishstall",
       "kind": "built",
-      "build": "bed",
-      "x": 20
+      "build": "fishstall",
+      "x": 50
      },
      {
-      "id": "studydesk",
+      "id": "icecrate",
       "kind": "built",
-      "build": "studydesk",
-      "x": 50
+      "build": "icecrate",
+      "x": 80
      }
     ]
    }
@@ -267,116 +192,54 @@
       "angle": "eye"
      },
      {
-      "t": 0.4,
+      "t": 0.45,
       "size": "medium",
-      "on": "mother",
+      "on": "kreta",
       "cut": false,
-      "angle": "eye"
-     }
-    ],
-    "actors": {
-     "rony": [
-      {
-       "t": 0,
-       "at": "bed.sit",
-       "walk": false,
-       "pose": "sitPhone",
-       "mood": "happy",
-       "hold": "phone",
-       "look": [
-        0.2,
-        0.7
-       ]
-      },
-      {
-       "t": 0.1,
-       "pose": "sitStartled",
-       "mood": "shock",
-       "emote": "surprise",
-       "look": [
-        0.6,
-        0
-       ]
-      }
-     ],
-     "mother": [
-      {
-       "t": 0,
-       "at": "offLeft",
-       "walk": false,
-       "pose": "stand",
-       "mood": "stern",
-       "face": 1,
-       "look": [
-        0.6,
-        0
-       ]
-      },
-      {
-       "t": 0.2,
-       "at": "left",
-       "walk": true,
-       "pose": "handsHips",
-       "mood": "stern",
-       "face": 1,
-       "look": [
-        0.6,
-        0
-       ]
-      }
-     ]
-    },
-    "setKeys": [],
-    "say": "mother",
-    "fx": []
-   },
-   {
-    "set": 0,
-    "cam": [
-     {
-      "t": 0,
-      "size": "close",
-      "on": "rony",
       "angle": "eye"
      },
      {
-      "t": 0.5,
-      "size": "two",
+      "t": 0.7,
+      "size": "insert",
+      "on": "fishstall",
       "cut": true,
       "angle": "eye"
      }
     ],
     "actors": {
-     "rony": [
+     "byapari": [
       {
        "t": 0,
-       "at": "studydesk.front",
-       "walk": true,
-       "pose": "read",
-       "mood": "nervous",
-       "hold": "book",
-       "face": -1,
+       "at": "fishstall.behind",
+       "walk": false,
+       "pose": "stand",
+       "mood": "deadpan",
+       "face": 1,
        "look": [
-        0.2,
-        0.7
+        0.6,
+        0
        ]
       },
       {
-       "t": 0.05,
-       "emote": "sweat",
-       "face": -1,
+       "t": 0.6,
+       "pose": "stand",
+       "mood": "deadpan",
+       "face": 1,
        "look": [
         0.6,
         0
        ]
       }
      ],
-     "mother": [
+     "kreta": [
       {
        "t": 0,
-       "pose": "armsCrossed",
+       "at": "left",
+       "walk": false,
+       "pose": "point",
        "mood": "stern",
-       "face": 1,
+       "emote": "question",
+       "face": -1,
        "look": [
         0.6,
         0
@@ -385,7 +248,7 @@
      ]
     },
     "setKeys": [],
-    "say": "rony",
+    "say": "kreta",
     "fx": []
    },
    {
@@ -393,31 +256,30 @@
     "cam": [
      {
       "t": 0,
-      "size": "insert",
-      "on": "studydesk",
+      "size": "two",
       "angle": "eye"
      },
      {
-      "t": 0.3,
+      "t": 0.4,
       "size": "medium",
-      "on": "mother",
+      "on": "byapari",
       "cut": true,
       "angle": "low"
      },
      {
-      "t": 0.75,
-      "size": "close",
-      "on": "rony",
+      "t": 0.55,
+      "size": "wide",
+      "on": "hilsa-fish",
       "cut": true,
-      "angle": "high"
+      "angle": "eye"
      }
     ],
     "actors": {
-     "mother": [
+     "byapari": [
       {
        "t": 0,
-       "pose": "point",
-       "mood": "stern",
+       "pose": "leanIn",
+       "mood": "deadpan",
        "face": 1,
        "look": [
         0.6,
@@ -425,8 +287,9 @@
        ]
       },
       {
-       "t": 0.1,
-       "emote": "question",
+       "t": 0.55,
+       "pose": "point",
+       "mood": "deadpan",
        "face": 1,
        "look": [
         0.6,
@@ -434,13 +297,12 @@
        ]
       }
      ],
-     "rony": [
+     "kreta": [
       {
-       "t": 0.6,
-       "pose": "hide",
+       "t": 0.05,
+       "pose": "think",
        "mood": "nervous",
        "emote": "sweat",
-       "hold": "phone",
        "face": -1,
        "look": [
         0.6,
@@ -450,7 +312,7 @@
      ]
     },
     "setKeys": [],
-    "say": "mother",
+    "say": "byapari",
     "fx": []
    },
    {
@@ -458,23 +320,32 @@
     "cam": [
      {
       "t": 0,
-      "size": "two",
-      "angle": "eye"
+      "size": "medium",
+      "on": "kreta",
+      "angle": "side"
      },
      {
       "t": 0.5,
       "size": "medium",
-      "on": "mother",
+      "on": "byapari",
+      "cut": true,
+      "angle": "low"
+     },
+     {
+      "t": 0.8,
+      "size": "close",
+      "on": "kreta",
       "cut": true,
       "angle": "eye"
      }
     ],
     "actors": {
-     "rony": [
+     "kreta": [
       {
        "t": 0,
        "pose": "shrug",
-       "mood": "deadpan",
+       "mood": "shock",
+       "emote": "question",
        "face": -1,
        "look": [
         0.6,
@@ -482,11 +353,11 @@
        ]
       }
      ],
-     "mother": [
+     "byapari": [
       {
-       "t": 0,
-       "pose": "armsCrossed",
-       "mood": "stern",
+       "t": 0.05,
+       "pose": "stand",
+       "mood": "deadpan",
        "face": 1,
        "look": [
         0.6,
@@ -494,10 +365,9 @@
        ]
       },
       {
-       "t": 0.6,
-       "pose": "startled",
-       "mood": "shock",
-       "emote": "anger",
+       "t": 0.5,
+       "pose": "laugh",
+       "mood": "deadpan",
        "face": 1,
        "look": [
         0.6,
@@ -507,7 +377,7 @@
      ]
     },
     "setKeys": [],
-    "say": "rony",
+    "say": "kreta",
     "fx": []
    },
    {
@@ -515,30 +385,32 @@
     "cam": [
      {
       "t": 0,
-      "size": "two",
+      "size": "medium",
+      "on": "kreta",
       "angle": "eye"
      },
      {
-      "t": 0.25,
-      "size": "medium",
-      "on": "mother",
+      "t": 0.35,
+      "size": "close",
+      "on": "byapari",
       "cut": true,
       "angle": "eye"
      },
      {
-      "t": 0.45,
-      "size": "medium",
-      "on": "rony",
+      "t": 0.85,
+      "size": "close",
+      "on": "kreta",
       "cut": true,
       "angle": "eye"
      }
     ],
     "actors": {
-     "mother": [
+     "byapari": [
       {
        "t": 0,
-       "pose": "point",
-       "mood": "stern",
+       "pose": "handsHips",
+       "mood": "deadpan",
+       "emote": "music",
        "face": 1,
        "look": [
         0.6,
@@ -546,8 +418,9 @@
        ]
       },
       {
-       "t": 0.1,
-       "emote": "idea",
+       "t": 0.6,
+       "pose": "clap",
+       "mood": "deadpan",
        "face": 1,
        "look": [
         0.6,
@@ -555,9 +428,9 @@
        ]
       }
      ],
-     "rony": [
+     "kreta": [
       {
-       "t": 0.55,
+       "t": 0.05,
        "pose": "startled",
        "mood": "shock",
        "emote": "surprise",
@@ -570,164 +443,354 @@
      ]
     },
     "setKeys": [],
-    "say": "mother",
-    "fx": []
+    "say": "byapari",
+    "fx": [
+     {
+      "t": 0.6,
+      "text": "ঘুম পাড়াই!",
+      "at": "icecrate"
+     }
+    ]
    }
   ]
  },
- "things": [],
- "builds": [
+ "things": [
   {
-   "id": "bed",
-   "what": "single bed with a thin blanket",
-   "use": "bed",
-   "size": [
-    191,
-    90,
-    88
-   ],
-   "places": 1,
-   "seatHeight": 54,
-   "seatX": [
-    -40.5
-   ],
+   "id": "hilsa-fish",
+   "what": "a silver hilsa fish lying on an ice crate",
+   "look": "A long, deep-bodied silver hilsa lying flat on a bed of crushed ice, its body about three times as long as it is tall, with a sharp forked tail on the right and a tall dorsal fin on its back. Its scales are pale blue-silver with darker blue-grey edges, and its belly is creamy white. The head is on the left with one closed, sleepy eye drawn as a thin dark line and a gill curve behind it. It sits on a blue plastic fish crate with a bright orange tag on its front.",
+   "height": 0.26,
+   "motion": "still",
+   "seeThrough": 0,
+   "glow": null,
    "parts": [
     {
-     "shape": "box",
-     "at": [
-      -0.5,
-      45,
-      4
-     ],
-     "size": [
-      190,
-      90,
-      8
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
+     "shape": "rect",
+     "role": "body",
+     "x": 50,
+     "y": 76,
+     "w": 92,
+     "h": 12,
+     "rot": 0,
+     "color": "#e8f6fb",
+     "opacity": 1,
+     "round": 0.4
     },
     {
-     "shape": "box",
-     "at": [
-      -0.5,
-      20,
-      46
-     ],
-     "size": [
-      190,
-      40,
-      84
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
+     "shape": "triangle",
+     "role": "detail",
+     "x": 88,
+     "y": 64,
+     "w": 24,
+     "h": 22,
+     "rot": 90,
+     "color": "#7f93aa",
+     "opacity": 1
     },
     {
-     "shape": "box",
-     "at": [
-      -0.5,
-      47,
-      46
-     ],
-     "size": [
-      184,
-      14,
-      80
-     ],
-     "color": "#f4f1ea",
-     "round": 0.2,
-     "finish": "cloth"
+     "shape": "triangle",
+     "role": "detail",
+     "x": 50,
+     "y": 52,
+     "w": 22,
+     "h": 12,
+     "rot": 0,
+     "color": "#7f93aa",
+     "opacity": 1
     },
     {
-     "shape": "box",
-     "at": [
-      -72.5,
-      62,
-      30
-     ],
-     "size": [
-      40,
-      14,
-      50
-     ],
-     "color": "#f4f1ea",
-     "round": 0.4,
-     "finish": "cloth"
+     "shape": "lens",
+     "role": "body",
+     "x": 46,
+     "y": 66,
+     "w": 82,
+     "h": 24,
+     "rot": 0,
+     "color": "#b9c8d6",
+     "opacity": 1,
+     "color2": "#8195ab",
+     "pattern": "scales",
+     "count": 7
     },
     {
-     "shape": "box",
-     "at": [
-      47.5,
-      58,
-      50
-     ],
-     "size": [
-      96,
-      8,
-      76
-     ],
-     "color": "#2f7fbf",
-     "round": 0.3,
-     "finish": "cloth"
+     "shape": "ellipse",
+     "role": "detail",
+     "x": 46,
+     "y": 74,
+     "w": 82,
+     "h": 12,
+     "rot": 0,
+     "color": "#eef3f6",
+     "opacity": 1,
+     "clip": true
     },
     {
-     "shape": "box",
-     "at": [
-      -88.5,
-      6,
-      84
-     ],
-     "size": [
-      8,
-      12,
-      8
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
+     "shape": "arc",
+     "role": "detail",
+     "x": 24,
+     "y": 64,
+     "w": 12,
+     "h": 8,
+     "rot": -90,
+     "color": "#6c8097",
+     "opacity": 1,
+     "thick": 1.6
     },
     {
-     "shape": "box",
-     "at": [
-      87.5,
-      6,
-      84
-     ],
-     "size": [
-      8,
-      12,
-      8
-     ],
-     "color": "#7a4e2d",
-     "finish": "wood"
+     "shape": "arc",
+     "role": "detail",
+     "x": 14,
+     "y": 61,
+     "w": 8,
+     "h": 3,
+     "rot": 0,
+     "color": "#15161c",
+     "opacity": 1,
+     "thick": 1.4
+    },
+    {
+     "shape": "rect",
+     "role": "body",
+     "x": 50,
+     "y": 92,
+     "w": 92,
+     "h": 16,
+     "rot": 0,
+     "color": "#3f7fb5",
+     "opacity": 1,
+     "round": 0.1
+    },
+    {
+     "shape": "rect",
+     "role": "detail",
+     "x": 50,
+     "y": 90,
+     "w": 24,
+     "h": 9,
+     "rot": 0,
+     "color": "#ef7d22",
+     "opacity": 1
     }
-   ]
-  },
+   ],
+   "voice": ""
+  }
+ ],
+ "builds": [
   {
-   "id": "studydesk",
-   "what": "study desk with a table lamp",
-   "use": "table",
+   "id": "fishstall",
+   "what": "wooden fish stall counter with scale",
+   "use": "counter",
    "size": [
-    110,
-    128,
-    51
+    164,
+    201,
+    52
    ],
    "places": 1,
-   "seatHeight": 75,
-   "seatX": [
-    0
-   ],
    "parts": [
     {
      "shape": "box",
      "at": [
       0,
-      73,
-      25
+      45,
+      30
      ],
      "size": [
-      110,
-      4,
-      50
+      160,
+      90,
+      40
+     ],
+     "color": "#7a4e2d",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      92,
+      30
+     ],
+     "size": [
+      164,
+      6,
+      44
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      20,
+      18
+     ],
+     "size": [
+      150,
+      12,
+      4
+     ],
+     "color": "#5b616b"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -60,
+      135,
+      4
+     ],
+     "size": [
+      6,
+      130,
+      6
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      60,
+      135,
+      4
+     ],
+     "size": [
+      6,
+      130,
+      6
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      150,
+      4
+     ],
+     "size": [
+      130,
+      10,
+      8
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      190,
+      4
+     ],
+     "size": [
+      150,
+      22,
+      4
+     ],
+     "color": "#f4f1ea",
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -20,
+      114,
+      28
+     ],
+     "size": [
+      60,
+      30,
+      14
+     ],
+     "color": "#ef7d22",
+     "round": 0.2,
+     "label": "মাছ",
+     "finish": "plain"
+    },
+    {
+     "shape": "box",
+     "at": [
+      45,
+      108,
+      30
+     ],
+     "size": [
+      36,
+      20,
+      20
+     ],
+     "color": "#b8c0c8",
+     "finish": "metal"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      45,
+      126,
+      30
+     ],
+     "size": [
+      30,
+      30,
+      4
+     ],
+     "color": "#f4f1ea"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      45,
+      126,
+      33
+     ],
+     "size": [
+      10,
+      10,
+      3
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -54,
+      108,
+      28
+     ],
+     "size": [
+      14,
+      6,
+      6
+     ],
+     "color": "#2e9e6b",
+     "finish": "leaf"
+    }
+   ]
+  },
+  {
+   "id": "icecrate",
+   "what": "wide ice-filled wooden crate",
+   "use": "decor",
+   "size": [
+    121,
+    49,
+    46
+   ],
+   "places": 0,
+   "parts": [
+    {
+     "shape": "box",
+     "at": [
+      0,
+      22,
+      23
+     ],
+     "size": [
+      120,
+      44,
+      40
      ],
      "color": "#c99a66",
      "round": 0.1,
@@ -736,361 +799,302 @@
     {
      "shape": "box",
      "at": [
-      -50,
-      35.5,
-      6
-     ],
-     "size": [
-      4,
-      71,
-      4
-     ],
-     "color": "#7a4e2d"
-    },
-    {
-     "shape": "box",
-     "at": [
-      50,
-      35.5,
-      6
-     ],
-     "size": [
-      4,
-      71,
-      4
-     ],
-     "color": "#7a4e2d"
-    },
-    {
-     "shape": "box",
-     "at": [
-      -50,
-      35.5,
-      44
-     ],
-     "size": [
-      4,
-      71,
-      4
-     ],
-     "color": "#7a4e2d"
-    },
-    {
-     "shape": "box",
-     "at": [
-      50,
-      35.5,
-      44
-     ],
-     "size": [
-      4,
-      71,
-      4
-     ],
-     "color": "#7a4e2d"
-    },
-    {
-     "shape": "box",
-     "at": [
-      35,
-      29,
-      25
-     ],
-     "size": [
+      0,
       36,
-      58,
-      46
+      23
+     ],
+     "size": [
+      112,
+      10,
+      32
+     ],
+     "color": "#f4f1ea",
+     "round": 0.4,
+     "finish": "plain"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      46,
+      3
+     ],
+     "size": [
+      120,
+      6,
+      6
      ],
      "color": "#7a4e2d",
-     "round": 0.1,
      "finish": "wood"
     },
     {
      "shape": "box",
      "at": [
-      -12,
-      85,
-      20
+      0,
+      46,
+      43
      ],
      "size": [
-      36,
-      20,
-      26
+      120,
+      6,
+      6
      ],
-     "color": "#2f7fbf",
-     "round": 0.1,
-     "finish": "cloth"
+     "color": "#7a4e2d",
+     "finish": "wood"
     },
     {
      "shape": "box",
      "at": [
-      15,
-      76.5,
-      22
+      -58,
+      22,
+      23
+     ],
+     "size": [
+      5,
+      44,
+      40
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      58,
+      22,
+      23
+     ],
+     "size": [
+      5,
+      44,
+      40
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -22,
+      42,
+      23
      ],
      "size": [
       26,
-      3,
-      20
-     ],
-     "color": "#f4f1ea"
-    },
-    {
-     "shape": "cyl",
-     "at": [
-      42,
-      84,
+      8,
       12
      ],
-     "size": [
-      10,
-      18,
-      10
-     ],
-     "color": "#5b616b"
-    },
-    {
-     "shape": "cyl",
-     "at": [
-      -42,
-      77,
-      38
-     ],
-     "size": [
-      14,
-      4,
-      14
-     ],
-     "color": "#2a2a2e"
-    },
-    {
-     "shape": "cyl",
-     "at": [
-      -42,
-      91.5,
-      38
-     ],
-     "size": [
-      3,
-      25,
-      3
-     ],
-     "color": "#b8c0c8",
+     "color": "#9aa0a8",
+     "round": 0.5,
      "finish": "metal"
     },
     {
-     "shape": "ball",
+     "shape": "box",
      "at": [
-      -42,
-      103,
-      38
+      14,
+      42,
+      27
      ],
      "size": [
-      10,
-      10,
-      10
+      30,
+      8,
+      14
      ],
-     "color": "#efe2c4",
-     "glow": true
+     "color": "#2f7fbf",
+     "round": 0.5
     },
     {
-     "shape": "cone",
+     "shape": "box",
      "at": [
-      -42,
-      118,
-      38
+      0,
+      40,
+      13
      ],
      "size": [
-      26,
-      20,
-      26
+      22,
+      6,
+      10
      ],
-     "color": "#f2c81e",
-     "finish": "cloth"
+     "color": "#9aa0a8",
+     "round": 0.5
     }
    ]
   }
  ],
  "production": {
-  "understood": "A night-before-exam reel: a strict mother finds her son awake with his phone, he turns her lectures back on her, and the last line reveals she will be the invigilator in his exam hall tomorrow.",
+  "understood": "A hilarious 15-second fish market bargaining sketch where a customer uses ridiculous excuses and the fishmonger outsmarts him with deadpan absurd logic.",
   "input": "idea",
   "keepWords": false,
   "genre": [
-   "comedy",
-   "family"
+   "comedy"
   ],
-  "tone": "warm, sharp, quick back-and-forth",
-  "audience": "students and parents in Bangladesh, Facebook Reels and TikTok viewers",
-  "logline": "A strict mother catches her son awake before his exam, and he turns her own sleep lectures back on her until she reveals she is the invigilator in his hall.",
+  "tone": "deadpan funny",
+  "audience": "Bangla social media comedy reel audience",
+  "logline": "When a stingy buyer mocks a fish for looking asleep to cut its price, the fishmonger charges double for singing it to sleep.",
   "format": "story",
   "people": "cast",
   "facts": [],
   "hooks": [
-   "এত রাতে জেগে? কাল পরীক্ষা, এখনই ঘুমা!",
-   "তুই এখনো জেগে? কাল পরীক্ষা না?",
-   "রাত দুইটা, মোবাইল হাতে? বই কই?"
+   "মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে?",
+   "বারোশো টাকার ইলিশে এত ঘুম কেন মামা?",
+   "মাছ কি ঘুমায় মামা, এত দাম চান কেন?"
   ],
-  "hook": "এত রাতে জেগে? কাল পরীক্ষা, এখনই ঘুমা!",
+  "hook": "মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে?",
   "beats": [
-   "মা: এত রাতে জেগে? কাল পরীক্ষা, এখনই ঘুমা!",
-   "রনি: ঘুমালে কী হয় জানো? সকালে মাথা খালি থাকে।",
-   "মা: ও তাই? তাহলে মোবাইলে কী দেখছিস, বল।",
-   "রনি: ইয়ে… গণিতের সূত্র। ডিস্টার্ব কোরো না।",
-   "মা: সূত্রে এত হাসি? তুই তো ফেসবুকের মজা দেখছিস।",
-   "রনি: তুমি তো বলো, রাত জাগলে কেউ পাস করে না, আম্মা।",
-   "মা: ঠিকই বলেছিস। কাল সকাল আটটায় আমার হলে আসিস।"
+   "kreta: মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে? দাম কমান!",
+   "byapari: একদম খাটি ঘুমন্ত ইলিশ! এর দাম তো ডাবল হবে ভাই।",
+   "byapari: আধঘণ্টা ঘুমপাড়ানি গান গেয়ে অরে ঘুম পাড়াইছি মামা!"
   ],
-  "ending": "কাল সকাল আটটায় হলে তোর ইনভিজিলেটর আমি।",
+  "ending": "আধঘণ্টা ঘুমপাড়ানি গান গেয়ে অরে ঘুম পাড়াইছি মামা!",
   "cast": [
    {
-    "id": "mother",
-    "role": "strict mother and exam invigilator",
-    "personality": "wants her son to sleep and secretly wants him to succeed; flaw: nosy and rigid, cannot stop lecturing",
-    "delivery": "sharp, short, teacher-like tone with a sly pause before the last line"
+    "id": "kreta",
+    "role": "Stingy bargain-hunting customer",
+    "personality": "Wants top-grade fish for cheap, acts overly critical and sly",
+    "delivery": "Fast, skeptical, bargaining tone"
    },
    {
-    "id": "rony",
-    "role": "exam-bound son",
-    "personality": "wants to stay on his phone; flaw: lazy and slippery, quick to turn his mother's words back on her",
-    "delivery": "fast, cheeky, Dhaka street rhythm, stalling with ইয়ে"
+    "id": "byapari",
+    "role": "Deadpan fishmonger",
+    "personality": "Unflappable, matches ridiculous bargaining with calm absurd logic",
+    "delivery": "Cool, serious face, totally deadpan"
    }
   ],
   "places": [
    {
-    "name": "home bedroom",
-    "look": "small tiled room at night, study desk with a lamp, phone glowing"
+    "name": "মাছের বাজার",
+    "look": "Vibrant bustling wet market with ice baskets and silver hilsa"
    }
   ],
-  "look": "warm night lamp light in a tidy tiled home, soft yellows and blues",
+  "look": "Bright lively wet market with clean cartoon colors and vibrant fish displays",
   "narrator": null,
-  "music": "light tabla loop that drops quiet at the punchline",
-  "pacing": "quick cuts, each line short, a pause before the last line"
+  "music": "Bouncy funny acoustic plucks with quick comedic timing",
+  "pacing": "Snappy, brisk 3-scene comic exchange"
  },
  "brief": {
-  "logline": "A strict mother catches her son awake before his exam, and he turns her own sleep lectures back on her until she reveals she is the invigilator in his hall.",
+  "logline": "When a stingy buyer mocks a fish for looking asleep to cut its price, the fishmonger charges double for singing it to sleep.",
   "genre": [
-   "comedy",
-   "family"
+   "comedy"
   ],
-  "tone": "warm, sharp, quick back-and-forth",
+  "tone": "deadpan funny",
   "format": "story",
   "people": "cast",
   "style": "flatCartoon",
   "scenes": [
    {
-    "line": "পরীক্ষার আগের রাতে মোবাইলে হাসির নাটক চলছে কেন?",
-    "speaker": "mother",
+    "line": "মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে?",
+    "speaker": "kreta",
     "narrated": false,
     "place": 0,
     "present": [
-     "mother",
-     "rony"
+     "kreta",
+     "byapari"
     ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
     "emotion": "stern",
     "beat": "hook",
-    "focus": "mother",
-    "event": "enter"
-   },
-   {
-    "line": "ঘুমালে মাথা খালি হয়ে যাবে আম্মা, একটু পড়ছি!",
-    "speaker": "rony",
-    "narrated": false,
-    "place": 0,
-    "present": [
-     "rony",
-     "mother"
-    ],
-    "emotion": "nervous",
-    "beat": "build",
-    "focus": "rony",
+    "focus": "hilsa-fish",
     "event": "none"
    },
    {
-    "line": "ও তাই? পড়ার টেবিলে মোবাইলে হাসির ভিডিও কীসের?",
-    "speaker": "mother",
+    "line": "ঘুমাচ্ছে মামা! এর দাম কিন্তু ডাবল, দুই হাজার।",
+    "speaker": "byapari",
     "narrated": false,
     "place": 0,
     "present": [
-     "mother",
-     "rony"
+     "byapari",
+     "kreta"
     ],
-    "emotion": "stern",
-    "beat": "turn",
-    "focus": "studydesk",
-    "event": "none"
-   },
-   {
-    "line": "তুমিই তো বলো আম্মা, শেষ রাতে একটু রিভিশন দরকার!",
-    "speaker": "rony",
-    "narrated": false,
-    "place": 0,
-    "present": [
-     "rony",
-     "mother"
+    "watchers": [],
+    "happens": [],
+    "reacts": [
+     {
+      "who": "kreta",
+      "how": "worry"
+     }
     ],
     "emotion": "deadpan",
     "beat": "build",
-    "focus": "rony",
+    "focus": "hilsa-fish",
     "event": "none"
    },
    {
-    "line": "কাল সকাল আটটায় হলে তোর ইনভিজিলেটর আমি।",
-    "speaker": "mother",
+    "line": "ঘুমন্ত মাছের এত দাম কেন শুনি?",
+    "speaker": "kreta",
     "narrated": false,
     "place": 0,
     "present": [
-     "mother",
-     "rony"
+     "kreta",
+     "byapari"
     ],
-    "emotion": "stern",
+    "watchers": [],
+    "happens": [],
+    "reacts": [
+     {
+      "who": "byapari",
+      "how": "jeer"
+     }
+    ],
+    "emotion": "shock",
+    "beat": "turn",
+    "focus": "kreta",
+    "event": "none"
+   },
+   {
+    "line": "আধঘণ্টা ঘুমপাড়ানি গান গেয়ে অরে ঘুম পাড়াইছি মামা!",
+    "speaker": "byapari",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "byapari",
+     "kreta"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [
+     {
+      "who": "kreta",
+      "how": "shock"
+     }
+    ],
+    "emotion": "deadpan",
     "beat": "payoff",
-    "focus": "mother",
-    "event": "reveal"
+    "focus": "hilsa-fish",
+    "event": "none"
    }
   ],
   "places": [
    {
     "id": "p1",
-    "name": "home bedroom",
-    "kind": "bedroom",
-    "indoor": true,
-    "time": "night",
-    "backdrop": "none",
+    "name": "bustling fish market",
+    "kind": "market",
+    "indoor": false,
+    "time": "day",
+    "backdrop": "market",
     "pieces": [
      {
-      "id": "bed",
-      "what": "single bed with a thin blanket",
-      "use": "bed",
-      "size": "medium",
-      "usedBy": [
-       0,
-       1,
-       2,
-       3,
-       4
-      ]
-     },
-     {
-      "id": "studydesk",
-      "what": "study desk with a table lamp",
-      "use": "table",
-      "size": "medium",
-      "usedBy": [
-       0,
-       1,
-       2,
-       3,
-       4
-      ]
-     },
-     {
-      "id": "bedroomdoor",
-      "what": "wooden bedroom door",
-      "use": "doorway",
+      "id": "fishstall",
+      "what": "wooden fish stall counter with scale",
+      "use": "counter",
       "size": "large",
       "usedBy": [
        0,
-       4
+       1,
+       2,
+       3
+      ]
+     },
+     {
+      "id": "icecrate",
+      "what": "wide ice-filled wooden crate",
+      "use": "decor",
+      "size": "medium",
+      "usedBy": [
+       0,
+       1,
+       2
       ]
      }
     ]
@@ -1098,25 +1102,31 @@
   ],
   "roster": [
    {
-    "id": "mother",
+    "id": "kreta",
     "kind": "lead",
-    "role": "strict mother and exam invigilator (শিরীন)",
-    "relation": "rony's mother"
+    "role": "stingy bargain-hunting customer",
+    "relation": ""
    },
    {
-    "id": "rony",
+    "id": "byapari",
     "kind": "lead",
-    "role": "exam-bound son (রনি)",
-    "relation": "shirin's son"
+    "role": "deadpan fishmonger",
+    "relation": "fish seller to the customer"
+   },
+   {
+    "id": "hilsa-fish",
+    "kind": "prop",
+    "role": "a glossy silver hilsa fish lying on an ice crate",
+    "relation": ""
    }
   ],
   "carried": [],
   "look": {
    "palette": "tv-classic",
-   "why": "A warm family skit set in one bedroom at night: a cheerful, clear palette suits the everyday mother-son banter, and sparse sets keep the focus on the quick back-and-forth.",
+   "why": "A bright daytime fish market with a dry, deadpan joke; the warm, everyday tv-classic look suits the cheerful comedy and keeps the absurd twist grounded.",
    "warmth": "warm",
-   "density": "sparse",
-   "maxPieces": 3,
+   "density": "normal",
+   "maxPieces": 4,
    "clothes": [
     "#d64545",
     "#2f7fbf",
@@ -1133,86 +1143,80 @@
    "accent": "#ef7d22",
    "places": [
     {
-     "wall": "#c5dcee",
-     "floor": "#9a7458"
+     "wall": "#f3e6c8",
+     "floor": "#c9a36a"
     }
    ]
   },
   "cast": [
    {
-    "id": "mother",
+    "id": "kreta",
     "slot": "c1",
-    "says": "A strict mother with a tight bun, round glasses and a red kameez, always ready with a lecture or a stern look.",
-    "voice": "An adult Bangladeshi woman with a mid-range voice, stern and firm, speaking at an easy pace. Crisp and controlled, with a sharp edge that softens only when she thinks no one notices"
+    "says": "A stingy bargain-hunter in a red shirt and dark trousers, with a narrowed sly squint and a pencil moustache, always leaning in to inspect.",
+    "voice": "An adult Bangladeshi man with a mid-range voice, nervous and a little breathless, speaking quickly"
    },
    {
-    "id": "rony",
+    "id": "byapari",
     "slot": "c2",
-    "says": "A teenage son in a blue t-shirt and khaki trousers, with round glasses and a quick, sly grin.",
-    "voice": "A young Bangladeshi man with a mid-range voice, lively and bright, speaking quickly. Quick and cheeky, talking fast to dodge every scolding and turn it back around"
+    "says": "A grown fishmonger: a tall, sturdy man with a bare head, a thick moustache, a blue shirt over a lungi, rolled sleeves and a calm, unbothered face.",
+    "voice": "An adult Bangladeshi man with a mid-range voice, calm and even, speaking slowly and deliberately"
    }
   ],
   "sets": [
    {
     "place": "p1",
-    "look": "A small, cluttered bedroom at night, lit only by the study table lamp and the glow of a phone screen.",
+    "look": "A busy outdoor fish market in bright daylight, with a wooden fish stall and ice-filled crates set up for the vendor and customer.",
     "pieces": [
-     "bed",
-     "studydesk"
+     "fishstall",
+     "icecrate"
     ]
    }
   ],
   "blocking": [
    {
     "present": [
-     "rony",
-     "mother"
+     "byapari",
+     "kreta"
     ]
    },
    {
     "present": [
-     "rony",
-     "mother"
+     "byapari",
+     "kreta"
     ]
    },
    {
     "present": [
-     "rony",
-     "mother"
+     "byapari",
+     "kreta"
     ]
    },
    {
     "present": [
-     "rony",
-     "mother"
-    ]
-   },
-   {
-    "present": [
-     "rony",
-     "mother"
+     "byapari",
+     "kreta"
     ]
    }
   ],
   "sources": {
    "brief": "ai",
    "art": "ai",
-   "casting:mother": "ai",
-   "casting:rony": "ai",
-   "build:bed": "ai",
-   "build:studydesk": "ai",
-   "build:bedroomdoor": "ai",
+   "casting:kreta": "ai",
+   "casting:byapari": "ai",
+   "build:fishstall": "ai",
+   "build:icecrate": "ai",
    "sets:p1": "ai",
-   "director:1-5": "ai",
+   "creature:hilsa-fish": "ai",
+   "director:1-4": "ai",
    "camera": "ai"
   }
  },
  "scenes": [
   {
-   "id": "s_mxpp7o72_u_goon",
-   "headline": "পরীক্ষার আগের রাত",
-   "subtext": "",
-   "voiceover": "পরীক্ষার আগের রাতে মোবাইলে হাসির নাটক চলছে কেন?",
+   "id": "s_mxq57igc_k_dv5y",
+   "headline": "মরা না ঘুমন্ত?",
+   "subtext": "ক্রেতা বরফের ডালায় রাখা ইলিশ মাছ নেড়েচেড়ে ব্যাপারীকে সন্দেহভরে জিজ্ঞেস করে।",
+   "voiceover": "মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে?",
    "durationSec": 3.9,
    "kpi": null,
    "data": [],
@@ -1220,280 +1224,254 @@
    "year": "",
    "compare": null,
    "emphasis": [
-    "পরীক্ষা"
+    "মরা",
+    "ঘুমাচ্ছে"
    ],
    "setting": "village",
    "cast": [
     {
-     "who": "mother",
-     "mood": "angry",
-     "pose": "hips"
-    },
-    {
-     "who": "rony",
-     "mood": "scared",
-     "pose": "hold"
-    }
-   ],
-   "speaker": "mother",
-   "doodle": "bulb",
-   "chat": null,
-   "rank": null,
-   "place": {
-    "kind": "home",
-    "time": "night",
-    "palette": {
-     "main": "#1d2440",
-     "second": "#f2c14e",
-     "accent": "#2e6fb7"
-    },
-    "detail": "study desk with lamp, phone glow, wall clock"
-   },
-   "shots": [],
-   "actions": [],
-   "props": [],
-   "cards": [],
-   "delivery": "কড়া গলায় ধমক দিয়ে, একদম হঠাৎ শুরু",
-   "sounds": [
-    {
-     "name": "clock tick",
-     "at": 0.1,
-     "volume": 0.6,
-     "layers": [
-      {
-       "source": "square",
-       "from": 1200,
-       "to": 1200,
-       "filter": "highpass",
-       "cutoff": 800,
-       "attack": 0.001,
-       "decay": 0.03,
-       "wobble": 0,
-       "depth": 0,
-       "repeat": 1,
-       "gap": 1,
-       "volume": 0.3,
-       "delay": 0
-      }
-     ],
-     "url": "http://localhost:3000/demo/sfx/15184yb.wav"
-    }
-   ],
-   "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o72_u_goon-485e6ecea6.wav",
-   "audioDurationSec": 2.67,
-   "words": null
-  },
-  {
-   "id": "s_mxpp7o73_v_sglt",
-   "headline": "মাথা ঠান্ডা রাখছি!",
-   "subtext": "",
-   "voiceover": "ঘুমালে মাথা খালি হয়ে যাবে আম্মা, একটু পড়ছি!",
-   "durationSec": 3.9,
-   "kpi": null,
-   "data": [],
-   "locations": [],
-   "year": "",
-   "compare": null,
-   "emphasis": [
-    "মাথা",
-    "পড়ছি"
-   ],
-   "setting": "village",
-   "cast": [
-    {
-     "who": "rony",
-     "mood": "sly",
-     "pose": "shrug"
-    },
-    {
-     "who": "mother",
-     "mood": "neutral",
-     "pose": "idle"
-    }
-   ],
-   "speaker": "rony",
-   "doodle": "bulb",
-   "chat": null,
-   "rank": null,
-   "place": {
-    "kind": "home",
-    "time": "night",
-    "palette": {
-     "main": "#1d2440",
-     "second": "#f2c14e",
-     "accent": "#2e6fb7"
-    },
-    "detail": "study desk with lamp, phone glow, wall clock"
-   },
-   "shots": [],
-   "actions": [],
-   "props": [],
-   "cards": [],
-   "delivery": "আমতা আমতা করে চালাকি ভরা মিষ্টি গলায়",
-   "sounds": [],
-   "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o73_v_sglt-c570332b23.wav",
-   "audioDurationSec": 3.17,
-   "words": null
-  },
-  {
-   "id": "s_mxpp7o73_w_84fl",
-   "headline": "পড়া নাকি মোবাইল?",
-   "subtext": "",
-   "voiceover": "ও তাই? পড়ার টেবিলে মোবাইলে হাসির ভিডিও কীসের?",
-   "durationSec": 3.9,
-   "kpi": null,
-   "data": [],
-   "locations": [],
-   "year": "",
-   "compare": null,
-   "emphasis": [
-    "মোবাইলে",
-    "ভিডিও"
-   ],
-   "setting": "village",
-   "cast": [
-    {
-     "who": "mother",
+     "who": "kreta",
      "mood": "sly",
      "pose": "point"
     },
     {
-     "who": "rony",
-     "mood": "shock",
-     "pose": "hold"
-    }
-   ],
-   "speaker": "mother",
-   "doodle": "bulb",
-   "chat": null,
-   "rank": null,
-   "place": {
-    "kind": "home",
-    "time": "night",
-    "palette": {
-     "main": "#1d2440",
-     "second": "#f2c14e",
-     "accent": "#2e6fb7"
-    },
-    "detail": "study desk with lamp, phone glow, wall clock"
-   },
-   "shots": [],
-   "actions": [],
-   "props": [],
-   "cards": [],
-   "delivery": "চোখ ছোট করে সন্দেহী আর তীক্ষ্ণ গলায়",
-   "sounds": [],
-   "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o73_w_84fl-1d384ebf88.wav",
-   "audioDurationSec": 3.7,
-   "words": null
-  },
-  {
-   "id": "s_mxpp7o73_x_13u3",
-   "headline": "শেষ রাতের রিভিশন!",
-   "subtext": "",
-   "voiceover": "তুমিই তো বলো আম্মা, শেষ রাতে একটু রিভিশন দরকার!",
-   "durationSec": 4.4,
-   "kpi": null,
-   "data": [],
-   "locations": [],
-   "year": "",
-   "compare": null,
-   "emphasis": [
-    "রিভিশন",
-    "দরকার"
-   ],
-   "setting": "village",
-   "cast": [
-    {
-     "who": "rony",
-     "mood": "happy",
-     "pose": "armsup"
-    },
-    {
-     "who": "mother",
+     "who": "byapari",
      "mood": "neutral",
      "pose": "idle"
     }
    ],
-   "speaker": "rony",
+   "speaker": "kreta",
    "doodle": "bulb",
    "chat": null,
    "rank": null,
    "place": {
-    "kind": "home",
-    "time": "night",
+    "kind": "market",
+    "time": "day",
     "palette": {
-     "main": "#1d2440",
-     "second": "#f2c14e",
-     "accent": "#2e6fb7"
+     "main": "#2980b9",
+     "second": "#bdc3c7",
+     "accent": "#e67e22"
     },
-    "detail": "study desk with lamp, phone glow, wall clock"
+    "detail": "Wooden stalls with fresh fish on chipped ice beds"
    },
    "shots": [],
    "actions": [],
    "props": [],
    "cards": [],
-   "delivery": "আত্মবিশ্বাসী ভাব নিয়ে মায়ের কথাই ফিরিয়ে দিয়ে",
+   "delivery": "কৌতূহলী এবং চালাক সুরে দ্রুত প্রশ্ন করা",
+   "narrated": false,
    "sounds": [],
    "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o73_x_13u3-f047967a28.wav",
-   "audioDurationSec": 2.6,
+   "audioUrl": "http://localhost:3000/demo/audio/7efdadf7-4511-4991-a832-9745d1f2e416/s_mxq57igc_k_dv5y-71dcd2505a.wav",
+   "audioDurationSec": 3.03,
    "words": null
   },
   {
-   "id": "s_mxpp7o73_y_4fn1",
-   "headline": "আসল খবর শোন!",
-   "subtext": "",
-   "voiceover": "কাল সকাল আটটায় হলে তোর ইনভিজিলেটর আমি।",
-   "durationSec": 3.5,
+   "id": "s_mxq57igc_l_j7f8",
+   "headline": "ডাবল দাম!",
+   "subtext": "ব্যাপারী গম্ভীর মুখে বড় ইলিশ মাছটি হাতে তুলে দুই আঙুল দেখায়।",
+   "voiceover": "ঘুমাচ্ছে মামা! এর দাম কিন্তু ডাবল, দুই হাজার।",
+   "durationSec": 3.9,
    "kpi": null,
    "data": [],
    "locations": [],
    "year": "",
    "compare": null,
    "emphasis": [
-    "ইনভিজিলেটর",
-    "আমি"
+    "ডাবল",
+    "দুই হাজার"
    ],
    "setting": "village",
    "cast": [
     {
-     "who": "mother",
+     "who": "byapari",
      "mood": "sly",
-     "pose": "hips"
+     "pose": "hold"
     },
     {
-     "who": "rony",
+     "who": "kreta",
      "mood": "shock",
-     "pose": "scared"
+     "pose": "idle"
     }
    ],
-   "speaker": "mother",
+   "speaker": "byapari",
    "doodle": "bulb",
    "chat": null,
    "rank": null,
    "place": {
-    "kind": "home",
-    "time": "night",
+    "kind": "market",
+    "time": "day",
     "palette": {
-     "main": "#1d2440",
-     "second": "#f2c14e",
-     "accent": "#2e6fb7"
+     "main": "#2980b9",
+     "second": "#bdc3c7",
+     "accent": "#e67e22"
     },
-    "detail": "study desk with lamp, phone glow, wall clock"
+    "detail": "Wooden stalls with fresh fish on chipped ice beds"
    },
    "shots": [],
    "actions": [],
    "props": [],
    "cards": [],
-   "delivery": "ধীরস্থির ঠান্ডা গলায়, একদম শেষ চমক দিয়ে",
+   "delivery": "একদম ভাবলেশহীন শান্ত কিন্তু আত্মবিশ্বাসী গলা",
+   "narrated": false,
+   "sounds": [
+    {
+     "name": "slap fish",
+     "at": 0.2,
+     "volume": 0.6,
+     "layers": [
+      {
+       "source": "noise",
+       "from": 220,
+       "to": 220,
+       "filter": "lowpass",
+       "cutoff": 600,
+       "attack": 0.01,
+       "decay": 0.15,
+       "wobble": 0,
+       "depth": 0,
+       "repeat": 1,
+       "gap": 0.3,
+       "volume": 0.7,
+       "delay": 0
+      }
+     ],
+     "url": "http://localhost:3000/demo/sfx/k5n6b9.wav"
+    }
+   ],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7efdadf7-4511-4991-a832-9745d1f2e416/s_mxq57igc_l_j7f8-834c1b39e8.wav",
+   "audioDurationSec": 4.1,
+   "words": null
+  },
+  {
+   "id": "s_mxq57igc_m_e6t4",
+   "headline": "এত দাম কেন?",
+   "subtext": "ক্রেতা মাথায় হাত দিয়ে অবাক হয়ে ব্যাপারীর মুখের দিকে তাকিয়ে থাকে।",
+   "voiceover": "ঘুমন্ত মাছের এত দাম কেন শুনি?",
+   "durationSec": 3.1,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "এত দাম"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "kreta",
+     "mood": "angry",
+     "pose": "shrug"
+    },
+    {
+     "who": "byapari",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "kreta",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "market",
+    "time": "day",
+    "palette": {
+     "main": "#2980b9",
+     "second": "#bdc3c7",
+     "accent": "#e67e22"
+    },
+    "detail": "Wooden stalls with fresh fish on chipped ice beds"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "হতবাক ও চড়া গলায় তর্ক করার ভঙ্গি",
+   "narrated": false,
    "sounds": [],
    "duel": null,
-   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o73_y_4fn1-0df9869bef.wav",
-   "audioDurationSec": 3.23,
+   "audioUrl": "http://localhost:3000/demo/audio/7efdadf7-4511-4991-a832-9745d1f2e416/s_mxq57igc_m_e6t4-87590cc6ce.wav",
+   "audioDurationSec": 1.74,
+   "words": null
+  },
+  {
+   "id": "s_mxq57igc_n_sdki",
+   "headline": "ঘুমপাড়ানি গান!",
+   "subtext": "ব্যাপারী মাছটিকে কোলের কাছে জড়িয়ে শিশুর মতো আলতো করে দোলাতে থাকে।",
+   "voiceover": "আধঘণ্টা ঘুমপাড়ানি গান গেয়ে অরে ঘুম পাড়াইছি মামা!",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "ঘুমপাড়ানি গান"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "byapari",
+     "mood": "happy",
+     "pose": "hold"
+    },
+    {
+     "who": "kreta",
+     "mood": "shock",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "byapari",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "market",
+    "time": "day",
+    "palette": {
+     "main": "#2980b9",
+     "second": "#bdc3c7",
+     "accent": "#e67e22"
+    },
+    "detail": "Wooden stalls with fresh fish on chipped ice beds"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "অত্যন্ত নির্লিপ্ত এবং গর্বিত হাসির সাথে পাঞ্চলাইন দেওয়া",
+   "narrated": false,
+   "sounds": [
+    {
+     "name": "cash register ding",
+     "at": 0.8,
+     "volume": 0.6,
+     "layers": [
+      {
+       "source": "sine",
+       "from": 1200,
+       "to": 1200,
+       "filter": "highpass",
+       "cutoff": 800,
+       "attack": 0.01,
+       "decay": 0.4,
+       "wobble": 0,
+       "depth": 0,
+       "repeat": 1,
+       "gap": 0.3,
+       "volume": 0.6,
+       "delay": 0
+      }
+     ],
+     "url": "http://localhost:3000/demo/sfx/zln7ej.wav"
+    }
+   ],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7efdadf7-4511-4991-a832-9745d1f2e416/s_mxq57igc_n_sdki-7a741ddf9a.wav",
+   "audioDurationSec": 4.11,
    "words": null
   }
  ]

@@ -65,7 +65,15 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     })();
     // what somebody holds is a thing: it joins the story's own, to be drawn by the creature and prop designer
     const held = (brief.carried ?? []).filter((c) => !(t0.things ?? []).some((x) => x.id === c.id)).map((c) => ThingSchema.parse({ id: c.id, what: c.what, height: 0.22, motion: "still", parts: [] }));
-    const t: SceneTimeline = held.length ? { ...t0, things: [...(t0.things ?? []), ...held] } : t0;
+    // what gets kicked at, thrown at or knocked down is a thing too, not furniture: a thing's parts fly apart one by one
+    // (a stack of cans, a pile of boxes), where a built piece can only tip over whole
+    const people0 = new Set((t0.characters ?? []).map((c) => c.id));
+    const struck = new Set(brief.scenes.flatMap((sc) => (sc.happens ?? []).filter((h) => (h.kind === "kick" || h.kind === "throw" || h.kind === "hit") && h.to && !people0.has(h.to)).map((h) => pieceId(h.to!))));
+    const knocked = brief.places.flatMap((pl) => pl.pieces).filter((o, i, l) => struck.has(o.id) && o.use === "decor" && o.size !== "large" && l.findIndex((x) => x.id === o.id) === i)
+      .filter((o) => ![...(t0.things ?? []), ...held].some((x) => pieceId(x.id) === o.id))
+      .map((o) => ThingSchema.parse({ id: o.id, what: o.what, height: o.size === "small" ? 0.3 : 0.42, motion: "still", parts: [] }));
+    const extra = [...held, ...knocked];
+    const t: SceneTimeline = extra.length ? { ...t0, things: [...(t0.things ?? []), ...extra] } : t0;
     // a designed thing placed in a set is found by its piece id (letters and digits only)
     const thingOf = new Map((t.things ?? []).map((x) => [pieceId(x.id), x.id]));
     // what something is aimed at must be standing there: a target that is a designed thing is placed in its scene's set
@@ -87,7 +95,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, deadline, t.language));
     }
     const placedThings = [...orders.keys()].flatMap((id) => (thingOf.has(id) ? [thingOf.get(id)!] : []));
-    const toDesign = [...alive, ...held.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)];
+    const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)];
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
       none || !(t.characters ?? []).length || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, deadline),

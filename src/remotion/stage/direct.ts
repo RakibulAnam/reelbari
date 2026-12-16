@@ -84,9 +84,15 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
   for (const sh of d.shots) for (const a of sh.actors) void a;
   // something kicked, thrown, given or dropped travels: it is not furniture. What it is aimed AT stays standing.
   for (const sh of d.shots) for (const ac of sh.actions ?? []) if (ac.thing && things.has(ac.thing) && ["kick", "throw", "give", "drop"].includes(ac.kind ?? "")) moving.add(ac.thing);
+  // what a kick, a throw or a blow is aimed AT is part of the place: nobody carries it off, even when a later line
+  // has somebody "holding" it (the stack of cans stays where it fell)
+  const plainId = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const aimedAt = new Set(d.shots.flatMap((sh) => (sh.actions ?? []).filter((ac) => ["kick", "throw", "hit"].includes(ac.kind ?? "") && ac.to).map((ac) => plainId(ac.to!))));
+  for (const id of [...moving]) if (aimedAt.has(plainId(id))) moving.delete(id);
+  for (const sh of d.shots) for (const a of sh.actors) if (a.hold && aimedAt.has(plainId(a.hold))) a.hold = undefined;
   const sets = sets0.map((st) => ({ ...st, pieces: st.pieces.filter((p) => !(p.kind === "thing" && p.thing && moving.has(p.thing))) }));
   // a piece that is kicked or thrown at: the set keeps it in clear view of the camera
-  sets.forEach((st, si) => { const hit = d.shots.filter((sh) => (sh.set ?? 0) === si).flatMap((sh) => sh.actions ?? []).map((ac) => ac.to).find((to) => to && st.pieces.some((p) => p.id === to || p.thing === to || p.id === to.toLowerCase().replace(/[^a-z0-9]/g, ""))); const pc = hit ? st.pieces.find((p) => p.id === hit || p.thing === hit || p.id === hit.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined; if (pc) { (st as SetPlan).aim = pc.id; pc.x = (pc.x ?? 50) >= 50 ? 86 : 14; } });
+  sets.forEach((st, si) => { const hit = d.shots.filter((sh) => (sh.set ?? 0) === si).flatMap((sh) => sh.actions ?? []).map((ac) => ac.to).find((to) => to && st.pieces.some((p) => p.id === to || p.thing === to || p.id === to.toLowerCase().replace(/[^a-z0-9]/g, ""))); const pc = hit ? st.pieces.find((p) => p.id === hit || p.thing === hit || p.id === hit.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined; if (pc) { (st as SetPlan).aim = pc.id; const edge = timeline.template === "toonWorld" ? 22 : 14; pc.x = (pc.x ?? 50) >= 50 ? 100 - edge : edge; } });
   if (!sets.length) { sets.push({ place: "room", light: "day", wall: "#bfe0d2", floor: "#b9644c", backdrop: "none", pieces: [{ id: "window", kind: "window", x: 30 }, { id: "door", kind: "door", x: 85 }] }); notes.push("no set given: a plain room was used"); }
   const layouts: Layout[] = sets.map((s) => layoutSet(s, Object.fromEntries(things), builds));
   const cast = new Set([...(timeline.characters ?? []).map((c) => c.id), ...things.keys()]);
@@ -266,6 +272,8 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
       let result: Action["result"] = ac.result === "miss" || ac.result === "catch" ? ac.result : "hit";
       if (kind === "give" && (!to || !present.has(to))) continue;
       if ((kind === "kick" || kind === "throw") && !to) { to = "off"; result = "miss"; }
+      // somebody falling down: "who" falls (no target needed)
+      if (kind === "fall" && !to && who) { actions.push({ t: Math.max(0.1, Math.min(0.9, t01(ac.at ?? 0.5))), kind, who }); continue; }
       if ((kind === "hit" || kind === "fall") && !to) continue;
       if (result === "catch" && !(to && present.has(to))) result = "hit";
       actions.push({ t: Math.max(0.1, Math.min(0.9, t01(ac.at ?? 0.5))), kind, who, thing, to, result, count: ac.count ? Math.max(1, Math.min(5, Math.round(ac.count))) : undefined });

@@ -223,7 +223,14 @@ export function layoutSet(plan: SetPlan, thingHeights: Record<string, number> = 
   // (designed pieces are real sizes and the stage is only about 3.2 m wide: they may stand closer before one is left out)
   const widths = () => back.reduce((s, p) => s + p.w, 0);
   const tight = back.some((p) => p.build);
-  while (back.length > 1 && widths() + (tight ? 36 : 70) * (back.length - 1) > W - 20) back.pop();
+  // what a scene's action is aimed at (plan.aim) is never the piece left out
+  const aimId = (plan.aim ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  while (back.length > 1 && widths() + (tight ? 36 : 70) * (back.length - 1) > W - 20) {
+    let drop = back.length - 1;
+    while (drop > 0 && aimId && back[drop].id === aimId) drop--;
+    if (aimId && back[drop].id === aimId) break;
+    back.splice(drop, 1);
+  }
   const GAP = tight && back.length > 1 ? Math.max(36, Math.min(70, Math.floor((W - 20 - widths()) / (back.length - 1)))) : 70;
   back.sort((a, b) => a.x - b.x);
   for (let pass = 0; pass < 30; pass++) {

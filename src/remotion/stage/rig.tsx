@@ -49,6 +49,8 @@ const BASE_POSES = {
   give: { lean: 6, head: 0, armN: [62, 96], armF: [-6, 4], legN: [6, 0], legF: [-6, 0], hip: STAND_HIP },
   drink: { lean: -2, head: -10, armN: [40, 158], armF: [-6, 4], legN: [3, 0], legF: [-4, 0], hip: STAND_HIP },
   cry: { lean: 10, head: 18, armN: [56, 166], armF: [62, 170], legN: [3, 0], legF: [-4, 0], hip: STAND_HIP - 4 },
+  // flat on the floor after a fall, arms flung forward
+  fallen: { lean: 86, head: -24, armN: [160, 176], armF: [146, 168], legN: [-4, 2], legF: [6, -2], hip: 30 },
   // a kick: the leg swings back while the arms go out, then right through
   kickBack: { lean: 10, head: 4, armN: [-46, -30], armF: [70, 96], legN: [-52, -96], legF: [6, 0], hip: STAND_HIP - 4 },
   kick: { lean: -16, head: -6, armN: [96, 110], armF: [-60, -36], legN: [84, 8], legF: [-10, 0], hip: STAND_HIP + 4 },

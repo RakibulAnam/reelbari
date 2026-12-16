@@ -23,8 +23,8 @@ const only = process.argv.slice(2);
       const timeline = SceneTimelineSchema.parse({ ...raw, template: style });
       const name = `${style}${v ? `-v${v + 1}` : ""}-9x16`;
       const mp4 = path.join(out, `${name}.mp4`);
-      await renderTimelineToFile({ timeline, watermark: false, maxDurationSec: 14, outputPath: mp4 });
-      execFileSync("ffmpeg", ["-y", "-v", "error", "-ss", "7", "-i", mp4, "-frames:v", "1", "-vf", "scale=540:-1", "-q:v", "3", path.join(out, `${name}.jpg`)]);
+      await renderTimelineToFile({ timeline, watermark: false, maxDurationSec: 16, outputPath: mp4 });
+      execFileSync("ffmpeg", ["-y", "-v", "error", "-ss", "2", "-i", mp4, "-frames:v", "1", "-vf", "scale=540:-1", "-q:v", "3", path.join(out, `${name}.jpg`)]);
       console.log("made", name);
     }
   }

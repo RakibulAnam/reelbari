@@ -289,6 +289,9 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
       // aimed at a person, at a piece of the place, or at a designed thing (which is then stood in the place as a piece)
       const aimedThing = toRaw && things.some((x) => pieceId(x) === pieceId(toRaw)) && pieceId(toRaw) !== pieceId(obj);
       const to = people.includes(toRaw) && toRaw !== doer ? toRaw : pieceIds.has(pieceId(toRaw)) || aimedThing ? pieceId(toRaw) : kind === "kick" || kind === "throw" ? "off" : "";
+      // a person who falls down is a fall with nobody else involved
+      if (kind === "fall" && !to && doer) { happens.push({ kind, who: doer }); if (happens.length >= 3) break; continue; }
+      if (kind === "fall" && people.includes(toRaw)) { happens.push({ kind, who: toRaw }); if (happens.length >= 3) break; continue; }
       if ((kind === "give" && !people.includes(to)) || ((kind === "hit" || kind === "fall") && !to)) continue;
       const result = kind === "kick" || kind === "throw" ? pick(["hit", "miss", "catch"] as const, h.result, to === "off" ? "miss" : "hit") : undefined;
       happens.push({ kind, ...(doer ? { who: doer } : {}), ...(obj ? { thing: obj } : {}), ...(to ? { to: result === "miss" && !to ? "off" : to } : {}), ...(result ? { result: result === "catch" && !people.includes(to) ? "hit" : result } : {}), ...(h.count !== undefined && h.count >= 1 ? { count: Math.max(1, Math.min(5, Math.round(h.count))) } : {}) });

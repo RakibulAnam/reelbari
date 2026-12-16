@@ -46,7 +46,7 @@ You do NOT decide: the camera, the set, who is in a scene (given as "seen"), cos
   emote: a comic mark by the head for a beat: ${EMOTES.join(" | ")}.
 - pieces: what the set does: { at, piece, open (0..1), knock (1), on (0 or 1) }. A door opens before anyone comes through it.
 - fx: at most one written sound { at, text, on: piece id }, max 2 words, in the script's language.
-- actions: what PHYSICALLY happens: { at, kind: kick | throw | give | drop | hit | fall, who, thing, to, result: hit | miss | catch, count }. The engine plays it out: the wind-up, the strike on "at", the thing flying, the target going down. Every item listed under HAPPENS for a scene is written as an action, with "at" between 0.3 and 0.6 so there is time to see it coming and time to react.
+- actions: what PHYSICALLY happens: { at, kind: kick | throw | give | drop | hit | fall, who, thing, to, result: hit | miss | catch, count }. The engine plays it out: the wind-up, the strike on "at", the thing flying, the target going down. A person who falls down is { kind: "fall", who: that person } and lies flat for a moment before getting up. Every item listed under HAPPENS for a scene is written as an action, with "at" between 0.3 and 0.6 so there is time to see it coming and time to react.
 
 RULES
 - SHOW IT. If the story says something happens, it happens ON SCREEN as an action. The line is what people say around it. A scene with HAPPENS and no action is wrong.

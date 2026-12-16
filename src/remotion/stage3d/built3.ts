@@ -28,7 +28,10 @@ export function place3(b: Build): Place3 {
   const hit = places.get(b);
   if (hit) return hit;
   const f = frameOf(b), u = (f.k / 100) * BIG;
-  const zs = Math.min(1, (b.use === "vehicle" ? 3.4 : 3.3) / (f.d * u));
+  // what only dresses the place (a canopy, a stall, a goal, a shelf) stays behind the back row of people, so it never
+  // comes forward over their heads; what people use keeps its real depth
+  const deep = b.use === "vehicle" ? 3.4 : b.use === "decor" || b.use === "light" || b.use === "screen" ? 1.6 : 3.3;
+  const zs = Math.min(1, deep / (f.d * u));
   const dz = f.d * u * zs;
   let z0 = 0.12, lift = 0;
   if (f.wall) { z0 = 0.02; lift = (-f.base / 100) * BIG; }

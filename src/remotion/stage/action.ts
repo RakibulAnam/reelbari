@@ -63,7 +63,22 @@ export function playActions(list: (Action & { f: number })[], g: number, bodies:
       const ax = toBody || toPiece ? aim.x : doer.x + dir * 420;
       out.focus = { x0: Math.min(doer.x, ax) - 60, x1: Math.max(doer.x, ax) + 60, top: Math.min(doer.y - 560 * doer.scale, aim.y - 160), bottom: doer.y + 60 };
     };
-    if (ac.kind === "fall") { knock(ac.f); continue; }
+    if (ac.kind === "fall") {
+      // a PERSON who falls goes down flat (a slip, a faint, a dumbbell too heavy) and stays down for a beat or two
+      const faller = toBody ?? doer;
+      if (faller && !toPiece) {
+        const t = g - ac.f;
+        if (t >= -4 && t < 70) {
+          const w = t < 0 ? 0 : t < 7 ? (t / 7) ** 2 : t > 58 ? Math.max(0, (70 - t) / 12) : 1;
+          if (t < 0) out.pose[faller.who] = { name: "startled", w: (t + 4) / 4 };
+          else out.pose[faller.who] = { name: "fallen", w };
+          impact(ac.f + 6, faller.x + faller.face * 60, faller.y - 30);
+        }
+        if (g >= ac.f - 14 && g <= ac.f + 40) out.focus = { x0: faller.x - 260, x1: faller.x + 260, top: faller.y - 560 * faller.scale, bottom: faller.y + 60 };
+        continue;
+      }
+      knock(ac.f); continue;
+    }
     if (!doer) continue;
     if (ac.kind === "hit") {
       out.pose[ac.who!] = d < 0 ? { name: "swing", w: clamp((d + WINDUP) / WINDUP), face: dir } : { name: "give", w: clamp(1 - d / FOLLOW), face: dir };
