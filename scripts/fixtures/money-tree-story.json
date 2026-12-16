@@ -1,0 +1,17 @@
+{
+  "title": "টাকার গাছ",
+  "template": "notebookDoodle",
+  "language": "bn",
+  "theme": { "primary": "#2f5fc6", "secondary": "#e8434b", "accent": "#ffd23f", "background": "#fbf6ea" },
+  "production": { "understood": "a funny lesson about saving: a boy plants a coin hoping it grows into a money tree", "input": "idea", "format": "story", "people": "cast", "genre": ["comedy", "lesson"], "tone": "warm, playful, a gentle twist", "look": "ballpoint on a notebook page, yellow and green marker" },
+  "characters": [
+    { "id": "rafi", "name": "রাফি", "gender": "male", "age": "child", "skin": "#c98e62", "hair": "short", "top": "tshirt", "topColor": "#e2453c", "bottom": "shorts", "bottomColor": "#2a3a7a" },
+    { "id": "dadi", "name": "দাদি", "gender": "female", "age": "old", "skin": "#b8835a", "hair": "grey", "top": "saree", "topColor": "#f1ece0", "bottom": "skirt", "bottomColor": "#5fcf7a", "extras": ["glasses"] }
+  ],
+  "scenes": [
+    { "headline": "টাকার বীজ", "voiceover": "রাফি শুনেছে, মাটিতে টাকা পুঁতলে টাকার গাছ হয়।", "narrated": true, "speaker": "rafi", "cast": [{ "who": "rafi", "mood": "excited", "pose": "hold" }], "place": { "kind": "field", "time": "day" }, "props": [{ "id": "c", "kind": "coins", "at": "hand:rafi" }], "delivery": "playful, a little mischievous" },
+    { "headline": "রোজ পানি", "voiceover": "সে রোজ পানি দেয়, আর গুনে গুনে অপেক্ষা করে। এক দিন, দুই দিন, সাত দিন!", "narrated": true, "speaker": "rafi", "cast": [{ "who": "rafi", "mood": "think", "pose": "hold" }], "place": { "kind": "field", "time": "day" }, "delivery": "counting, getting impatient" },
+    { "headline": "গাছ কই?", "voiceover": "দাদি, আমার টাকার গাছ তো হলো না!", "speaker": "rafi", "narrated": false, "cast": [{ "who": "rafi", "mood": "sad", "pose": "shrug" }, { "who": "dadi", "mood": "happy", "pose": "idle" }], "place": { "kind": "home", "time": "golden" }, "delivery": "whiny, disappointed" },
+    { "headline": "আসল টাকার গাছ", "voiceover": "দাদি হেসে একটা মাটির ব্যাংক দিলেন। টাকার গাছ এখানেই গজায়, রোজ একটু একটু করে।", "narrated": true, "speaker": "dadi", "cast": [{ "who": "dadi", "mood": "happy", "pose": "hold" }, { "who": "rafi", "mood": "excited", "pose": "armsup" }], "place": { "kind": "home", "time": "golden" }, "delivery": "warm, wise, a smile in the voice" }
+  ]
+}

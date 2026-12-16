@@ -1,0 +1,217 @@
+import { z } from "zod";
+import type { SceneTimeline } from "../../remotion/schema";
+import { ACTS, HOLDS, MOODS, type Mood } from "../../remotion/stage/rig";
+import { EMOTES } from "../../remotion/stage/types";
+import { arr, ask, bool, num, str, type Caller, type Source } from "./ask";
+import type { Brief, BriefScene } from "./brief";
+import type { BuiltPiece } from "./builds";
+import { STAFF } from "./staff";
+
+/**
+ * The Director: blocks the actors for one run of scenes that play in the same built set: where each person
+ * is, what they do, what the set does. No camera (the Cameraman's), no sets, no designing. One call per run,
+ * all runs at once. The answer is put right in code (only the people the brief lists are on stage, never more
+ * than two unless the line needs a third, nobody still), and the stage's own validator checks every spot.
+ */
+export type ShotOut = { set: number; say: string | null; camera: Record<string, unknown>[]; actors: Record<string, unknown>[]; pieces: Record<string, unknown>[]; fx: Record<string, unknown>[]; actions?: Record<string, unknown>[] };
+export type RunContext = {
+  set: number;
+  /** scene indexes of the run, in order */
+  scenes: number[];
+  pieces: BuiltPiece[];
+  /** spot names this set really offers (from the engine's layout when it knows the pieces, else by the contract) */
+  spots: { name: string; kind: string }[];
+  /** pieces to switch on as the run starts (a TV, a lamp at night) */
+  practicals: string[];
+};
+
+const EXAMPLE = {
+  shots: [
+    { n: 1, actors: [{ who: "rafi", at: 0, spot: "bed.lie", act: "phone", mood: "happy" }, { who: "rafi", at: 0.6, act: "startled", mood: "shock", emote: "surprise" }], pieces: [{ at: 0.55, piece: "door", knock: 1 }], fx: [{ at: 0.55, text: "ঠক ঠক!", on: "door" }] },
+    { n: 2, actors: [{ who: "ma", at: 0, spot: "door.outside" }, { who: "ma", at: 0.15, spot: "door.in", act: "handsHips", mood: "stern" }, { who: "rafi", at: 0.05, act: "hide", mood: "nervous", emote: "sweat" }], pieces: [{ at: 0.1, piece: "door", open: 1 }], fx: [] },
+  ],
+};
+
+export function directorSystem(): string {
+  return `${STAFF.director.opening}
+You block the actors for a run of scenes that all play in ONE set that is already built: where each person is, what they do with body and face, what the set does. A stage engine draws and animates it from your blocking.
+You do NOT decide: the camera, the set, who is in a scene (given as "seen"), costumes, colours.
+
+"shots": exactly one per scene, in order. A shot is { n, actors, pieces, fx }:
+- actors: only what CHANGES in this scene: { who, at, spot, act, mood, hold, emote }. "at" is when, 0 (start) to 1. Everything carries over to the next scene; give each person a spot the first time they are seen.
+  spot: one of the set's spots listed in the brief (a seat, a bed, behind a counter, in a doorway, in front of a piece), or the open floor: left | center | right, or out of frame: offLeft | offRight.
+  act: ${ACTS.join(" | ")}. The engine picks the standing, seated or lying version from the spot.
+  mood: ${MOODS.join(" | ")}.
+  hold: ${HOLDS.join(" | ")} | none, or the id of a listed thing they carry. An object the story is about is HELD and shown.
+  emote: a comic mark by the head for a beat: ${EMOTES.join(" | ")}.
+- pieces: what the set does: { at, piece, open (0..1), knock (1), on (0 or 1) }. A door opens before anyone comes through it.
+- fx: at most one written sound { at, text, on: piece id }, max 2 words, in the script's language.
+- actions: what PHYSICALLY happens: { at, kind: kick | throw | give | drop | hit | fall, who, thing, to, result: hit | miss | catch, count }. The engine plays it out: the wind-up, the strike on "at", the thing flying, the target going down. Every item listed under HAPPENS for a scene is written as an action, with "at" between 0.3 and 0.6 so there is time to see it coming and time to react.
+
+RULES
+- SHOW IT. If the story says something happens, it happens ON SCREEN as an action. The line is what people say around it. A scene with HAPPENS and no action is wrong.
+- WHO IS ON STAGE. The people listed as "seen" play the scene in the front (left | center | right, or a piece's spot), at most 3, a spot apart, facing each other. The people "watching from the back row" are placed and made to react by the engine: write NOTHING for them (no actors entries), unless one of them steps forward or speaks. Whoever kicks or throws stands on the open floor on the far side from the target; nobody stands between them.
+- THE FRONT ROW REACTS. After an action, and on every punch word, each "seen" person changes act and mood, a beat apart and NOT the same as each other. Keep each scene to at most 6 actors entries: short answers are better than long ones.
+- EVERY LINE IS ILLUSTRATED: what does the viewer SEE that makes this line clear or funny? If the line is about a piece or a thing, somebody is using it or holding it.
+- THE REACTION LANDS JUST BEFORE THE WORD: put the change of act, mood or emote at 0 to 0.1; a second change on the punch word (0.5 to 0.7) is the laugh.
+- NOTHING IS STILL: in every scene somebody changes act or mood, or moves, or the set does something.
+- A HIT SHAKES THE FRAME: a knock, a slam, a fall, a shout is written as an fx sound at that moment.
+- PEOPLE USE THE SET: they lie in the bed, sit on the bench, stand behind the counter, ride the rickshaw. Entrances are real: through a doorway (start at <id>.outside, open it, move to <id>.in) or walking in from offLeft / offRight.
+- The last scene ends on the face that reacts.
+
+Example (set: bed with spots bed.lie, bed.front; door with spots door.in, door.outside, door.front. Scene 1 seen: rafi. Scene 2 seen: ma, rafi):
+${JSON.stringify(EXAMPLE)}
+
+Return ONLY JSON: { "shots": [ ... ] }`;
+}
+
+export function directorUser(t: SceneTimeline, brief: Brief, run: RunContext): string {
+  const place = brief.places[brief.scenes[run.scenes[0]].place];
+  const seen = new Set(run.scenes.flatMap((i) => brief.scenes[i].present));
+  const cast = [...seen].map((id) => {
+    const c = (t.characters ?? []).find((x) => x.id === id);
+    const r = brief.roster.find((x) => x.id === id);
+    return c ? `${id} (${c.name || id}: ${c.age} ${c.gender}${r?.role ? `, ${r.role}` : ""})` : `${id} (a creature: ${r?.role ?? ""}; it stands or floats, it has no acts and holds nothing)`;
+  }).join("; ");
+  const carried = (t.things ?? []).filter((x) => !seen.has(x.id) && !run.pieces.some((p) => p.order.id === x.id.replace(/-/g, "")) && ((x.height ?? 1) <= 0.7 || (brief.carried ?? []).some((c) => c.id === x.id))).map((x) => `${x.id} (${x.what})`).join("; ");
+  const pieces = run.pieces.map((p) => { const own = run.spots.filter((s) => s.name.startsWith(`${p.order.id}.`)); return `- ${p.order.id}: ${p.order.what} (${p.order.use})${own.length ? `. Spots: ${own.map((s) => `${s.name} (${s.kind})`).join(", ")}` : ". On the wall, no spots"}`; }).join("\n");
+  const scenes = run.scenes.map((i, n) => {
+    const s = brief.scenes[i], sc = t.scenes[i];
+    return `${n + 1}. [${(sc.audioDurationSec ?? sc.durationSec ?? 4).toFixed(1)} s] ${s.narrated || !s.speaker ? "NARRATION" : `${s.speaker} speaks`} | seen: ${s.present.join(", ") || "nobody"}${s.watchers?.length ? ` | watching from the back row: ${s.watchers.join(", ")}` : ""}${s.happens?.length ? ` | HAPPENS: ${s.happens.map((h) => `${h.who ?? ""} ${h.kind}${h.thing ? ` ${h.thing}` : ""}${h.to ? ` -> ${h.to}` : ""} (${h.result ?? "hit"}${h.count ? `, ${h.count} go down` : ""})`).join("; ")}` : ""}${s.reacts?.length ? ` | reactions: ${s.reacts.map((r) => `${r.who} ${r.how}`).join(", ")}` : ""} | mood ${s.emotion}, ${s.beat}${s.event !== "none" ? `, event: ${s.event}` : ""}${s.focus ? `, about: ${s.focus}` : ""} | "${s.line}"`;
+  }).join("\n");
+  return `Story: ${brief.logline}
+Tone: ${brief.tone || "light"}
+THE SET: ${place.name} (${place.indoor ? "indoors" : "outdoors"}, ${place.time}).
+${pieces || "- no pieces: an open place"}
+Open floor: left, center, right. Out of frame: offLeft, offRight.
+Cast in these scenes: ${cast || "nobody"}${carried ? `\nThings that can be held: ${carried}` : ""}
+
+The scenes (${run.scenes.length}, so ${run.scenes.length} shots):
+${scenes}
+
+Block them. Return the JSON now.`;
+}
+
+export const BlockingSchema = z.object({
+  shots: arr(z.object({
+    n: num,
+    actors: arr(z.object({ who: str(24), at: num, spot: str(40), act: str(16), mood: str(12), hold: str(24), face: str(8), walk: bool, emote: str(10) }), 12),
+    pieces: arr(z.object({ at: num, piece: str(24), open: num, knock: num, value: num, on: num, over: num }), 6),
+    fx: arr(z.object({ at: num, text: str(16), on: str(24) }), 2),
+    actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(40), to: str(40), result: str(8), count: num }), 4),
+  }), 10),
+});
+export type BlockingRaw = z.infer<typeof BlockingSchema>;
+
+const ACT_FOR: Record<Mood, string> = { happy: "cheer", sad: "slump", angry: "handsHips", shock: "startled", nervous: "think", stern: "armsCrossed", deadpan: "shrug", sleepy: "slump", neutral: "point" };
+const OFF = (spot: string | undefined) => !!spot && /^off/i.test(spot);
+
+/**
+ * The blocking of one run, safe to stage, whoever wrote it (pass no shots for the code's own blocking):
+ * one shot per scene; only the people the brief lists act; the stage never holds more than two people unless
+ * the brief lists a third; everybody seen has a place; every scene has something happening in it.
+ */
+export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunContext, cast: Set<string>, alive: Set<string>, language: "bn" | "en" = "bn"): ShotOut[] {
+  const stage = new Map<string, string>();
+  const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
+  const door = run.pieces.find((p) => p.order.use === "doorway")?.order.id;
+  const has = (name: string) => run.spots.some((s) => s.name === name);
+  /** where somebody goes when nobody said: on the piece the line is about when it takes people, else an open side */
+  const home = (who: string, s: BriefScene, sceneIdx: number): string => {
+    const taken = new Set(stage.values());
+    if (!alive.has(who)) for (const p of run.pieces) {
+      if (!(s.focus === p.order.id || p.order.usedBy.includes(sceneIdx))) continue;
+      // lying or sitting on it, riding it (a passenger before the driver), or standing behind it
+      const rank = (n: string) => (n.endsWith(".lie") ? 0 : n.endsWith(".seat") ? 1 : /\.sit\d*$/.test(n) ? 2 : n.endsWith(".behind") ? 3 : n.endsWith(".driver") ? 4 : 9);
+      const own = run.spots.map((sp) => sp.name).filter((n) => n.startsWith(`${p.order.id}.`) && rank(n) < 9 && !taken.has(n)).sort((x, y) => rank(x) - rank(y))[0];
+      if (own && who === (s.present[0] ?? who)) return own;
+    }
+    // onlookers keep to the back row
+    if ((s.watchers ?? []).includes(who)) { const back = ["backLeft", "backRight", "backCenter", "backFarLeft", "backFarRight"].find((n) => has(n) && !taken.has(n)); if (back) return back; }
+    return ["left", "right", "center"].find((n) => !taken.has(n)) ?? ["backLeft", "backRight", "backCenter", "backFarLeft", "backFarRight"].find((n) => has(n) && !taken.has(n)) ?? "center";
+  };
+  return run.scenes.map((sceneIdx, j) => {
+    const s = brief.scenes[sceneIdx];
+    const given = numbered ? raw.find((x) => Math.round(x.n!) === j + 1) : raw[j];
+    const watchers = (s.watchers ?? []).filter((w) => cast.has(w) && !s.present.includes(w));
+    const present = [...s.present.filter((w) => cast.has(w)), ...watchers];
+    const limit = Math.max(2, Math.min(6, present.length));
+    const actors: Record<string, unknown>[] = [];
+    const before = new Map(stage);
+    const placed = new Set(stage.keys());
+    for (const a of [...(given?.actors ?? [])].sort((x, y) => (x.at ?? 0) - (y.at ?? 0))) {
+      const who = (a.who ?? "").toLowerCase();
+      if (!cast.has(who)) continue;
+      const leaving = OFF(a.spot);
+      // somebody the brief does not list in this scene may only leave
+      if (!present.includes(who)) { if (stage.has(who) && leaving) { actors.push({ who, at: a.at ?? 0, spot: a.spot }); stage.delete(who); } continue; }
+      if (actors.filter((x) => x.who === who).length >= 4) continue;
+      const key: Record<string, unknown> = { ...a, who };
+      if (!stage.has(who) && !a.spot) key.spot = home(who, s, sceneIdx);
+      if (typeof key.spot === "string") { if (leaving) stage.delete(who); else { stage.set(who, key.spot); placed.add(who); } }
+      if (alive.has(who)) { delete key.act; delete key.hold; }
+      actors.push(key);
+    }
+    // everybody seen is somewhere; a new arrival walks in when the scene is an entrance
+    for (const who of present) {
+      if (placed.has(who)) continue;
+      const spot = home(who, s, sceneIdx);
+      const arrives = (s.event === "enter" || j > 0) && !before.has(who) && !alive.has(who);
+      if (arrives && door && has(`${door}.outside`) && has(`${door}.in`)) actors.push({ who, at: 0, spot: `${door}.outside` }, { who, at: 0.12, spot: `${door}.in` });
+      else if (arrives) actors.push({ who, at: 0, spot: spot === "left" ? "offLeft" : "offRight" }, { who, at: 0.08, spot });
+      else actors.push({ who, at: 0, spot });
+      stage.set(who, arrives && door && has(`${door}.in`) ? `${door}.in` : spot);
+    }
+    // the stage is never crowded: whoever the line is not about steps out
+    const on = () => [...stage].filter(([, sp]) => !OFF(sp) && !sp.endsWith(".outside")).map(([w]) => w);
+    for (const who of on().filter((w) => !present.includes(w))) {
+      if (on().length <= limit) break;
+      actors.push({ who, at: 0, spot: /right/i.test(stage.get(who) ?? "") ? "offRight" : "offLeft" });
+      stage.delete(who);
+    }
+    // nothing is still: the one the line belongs to reacts as it starts, the listener on the punch word
+    const lead = present.includes(s.speaker) ? s.speaker : present[0];
+    const moves = actors.some((a) => present.includes(a.who as string) && (a.act || a.mood || a.emote));
+    if (lead && !moves) {
+      actors.push({ who: lead, at: 0.05, mood: s.emotion, ...(alive.has(lead) ? {} : { act: ACT_FOR[s.emotion] ?? "point" }) });
+      const other = present.find((w) => w !== lead);
+      if (other) actors.push({ who: other, at: 0.55, mood: s.emotion === "angry" || s.emotion === "stern" ? "nervous" : s.emotion === "happy" ? "happy" : "shock", ...(alive.has(other) ? {} : { act: "leanIn" }) });
+    }
+    const pieces: Record<string, unknown>[] = (given?.pieces ?? []).filter((p) => p.piece && run.pieces.some((x) => x.order.id === p.piece!.toLowerCase())).map((p) => ({ ...p, piece: p.piece!.toLowerCase() }));
+    const fx: Record<string, unknown>[] = (given?.fx ?? []).filter((x) => x.text && x.on).slice(0, 1).map((x) => ({ ...x, on: x.on!.toLowerCase() }));
+    if (s.event === "knock" && door && !pieces.some((p) => p.knock)) { pieces.push({ at: 0.12, piece: door, knock: 1 }); if (!fx.length) fx.push({ at: 0.12, text: language === "bn" ? "ঠক ঠক!" : "KNOCK!", on: door }); }
+    if (j === 0) for (const id of run.practicals) if (!pieces.some((p) => p.piece === id && p.on !== undefined)) pieces.push({ at: 0, piece: id, on: 1 });
+    // what happens is played: the director's own actions, or else what the brief says happens here
+    const want = (s.happens ?? []);
+    const written = (given?.actions ?? []).filter((x) => x.kind && (x.who || x.kind === "fall"));
+    const actions: Record<string, unknown>[] = written.length >= want.length && written.length ? written.map((x) => ({ ...x, at: x.at ?? 0.45 })) : want.map((h, k) => ({ ...h, at: Math.min(0.75, 0.38 + k * 0.22) }));
+    // and everybody takes it: each in their own way, a beat apart, unless the director already had them react after it
+    const firstAt = actions.length ? Number(actions[0].at ?? 0.45) : -1;
+    if (firstAt >= 0) {
+      const HOW: Record<string, [string, string, string?]> = { laugh: ["laugh", "happy"], shock: ["startled", "shock", "surprise"], cheer: ["cheer", "happy"], facepalm: ["facepalm", "sad"], jeer: ["point", "happy"], clap: ["clap", "happy"], worry: ["think", "nervous", "sweat"], cry: ["cry", "sad"], angry: ["handsHips", "angry", "anger"] };
+      const order = ["shock", "laugh", "cheer", "facepalm", "clap", "jeer"];
+      const doers = new Set(actions.map((x) => String(x.who ?? "")));
+      on().filter((w) => !doers.has(w) && !alive.has(w)).forEach((who, k) => {
+        if (actors.some((x) => x.who === who && Number(x.at ?? 0) > firstAt && (x.act || x.mood))) return;
+        const how = (s.reacts ?? []).find((r) => r.who === who)?.how ?? order[k % order.length];
+        const [act, mood, emote] = HOW[how] ?? HOW.shock;
+        actors.push({ who, at: Math.min(0.95, firstAt + 0.14 + k * 0.03), act, mood, ...(emote && k < 2 ? { emote } : {}) });
+      });
+    }
+    actors.sort((x, y) => Number(x.at ?? 0) - Number(y.at ?? 0));
+    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}) };
+  });
+}
+
+export async function blockRun(call: Caller | null, t: SceneTimeline, brief: Brief, run: RunContext, cast: Set<string>, alive: Set<string>, deadline?: number): Promise<{ shots: ShotOut[]; source: Source | "code" }> {
+  // nobody is seen in this run: there is nobody to block
+  if (!run.scenes.some((i) => brief.scenes[i].present.length)) return { shots: repairRun([], brief, run, cast, alive, t.language), source: "code" };
+  const { value, source } = await ask(call, "director", {
+    system: directorSystem(), user: directorUser(t, brief, run), schema: BlockingSchema,
+    // a blocking that moves nobody is no blocking
+    repair: (raw) => (raw.shots.some((s) => s.actors.some((a) => cast.has((a.who ?? "").toLowerCase()))) ? repairRun(raw.shots, brief, run, cast, alive, t.language) : null),
+    fallback: () => repairRun([], brief, run, cast, alive, t.language),
+    maxTokens: STAFF.director.maxTokens, temperature: STAFF.director.temperature, timeoutMs: STAFF.director.timeoutMs, deadline, label: `director (scenes ${run.scenes[0] + 1}-${run.scenes[run.scenes.length - 1] + 1})`,
+  });
+  return { shots: value, source };
+}

@@ -1,0 +1,94 @@
+"use client";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { makeWithHref, type CatalogItem } from "@/lib/catalog";
+import { cn } from "@/lib/utils";
+
+const TILTS = ["-rotate-[1.5deg]", "rotate-[1deg]", "-rotate-[1deg]", "rotate-[1.5deg]", "-rotate-[0.5deg]", "rotate-[0.75deg]"];
+
+/** A shelf of sticker cards. Each card plays its reel on hover or focus and straightens up. */
+export function Row({ title, items, startHref }: { title: string; items: CatalogItem[]; wide?: boolean; startHref: string }) {
+  const scroller = useRef<HTMLUListElement>(null);
+  const scroll = (dir: number) => scroller.current?.scrollBy({ left: dir * scroller.current.clientWidth * 0.8, behavior: "smooth" });
+  return (
+    <section className="mt-12 first:mt-0">
+      <div className="mx-auto flex max-w-[1400px] items-end justify-between gap-4 px-5 sm:px-10">
+        <h2 className="text-[clamp(28px,3vw,40px)] font-extrabold leading-none text-ink">{title}</h2>
+        <div className="hidden gap-2 sm:flex">
+          <button onClick={() => scroll(-1)} aria-label={`Scroll ${title} left`} className="press grid h-10 w-10 place-items-center rounded-xl border-[3px] border-ink bg-card">
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button onClick={() => scroll(1)} aria-label={`Scroll ${title} right`} className="press grid h-10 w-10 place-items-center rounded-xl border-[3px] border-ink bg-card">
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+      <ul ref={scroller} className="no-scrollbar flex snap-x gap-6 overflow-x-auto px-5 pb-8 pt-6 sm:px-[max(40px,calc((100vw-1400px)/2+40px))]">
+        {items.map((it, i) => (
+          <Tile key={`${title}-${it.id}`} item={it} tilt={TILTS[i % TILTS.length]} startHref={startHref} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Tile({ item, tilt, startHref }: { item: CatalogItem; tilt: string; startHref: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [active, setActive] = useState(false);
+  const start = () => {
+    setActive(true);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) void video.current?.play().catch(() => undefined);
+  };
+  const stop = () => {
+    setActive(false);
+    video.current?.pause();
+  };
+  return (
+    <li
+      className={cn("w-[min(62vw,240px)] shrink-0 snap-start transition-transform duration-200", active ? "-translate-y-1.5 rotate-0" : tilt)}
+      onMouseEnter={start}
+      onMouseLeave={stop}
+      onFocus={start}
+      onBlur={stop}
+    >
+      <div className="rounded-[24px] border-[3px] border-ink bg-card p-2" style={{ boxShadow: `${active ? 9 : 6}px ${active ? 9 : 6}px 0 ${item.color}` }}>
+        <Link href={`/templates/${item.id}`} className="block overflow-hidden rounded-[16px] border-2 border-ink bg-ink">
+          <video
+            ref={video}
+            className="aspect-[9/16] w-full object-cover"
+            src={`/showcase/${item.id}-9x16.mp4`}
+            poster={`/showcase/${item.id}-9x16.jpg`}
+            muted
+            loop
+            playsInline
+            preload="none"
+            aria-label={`${item.name} sample reel`}
+          />
+        </Link>
+        <div className="flex items-center justify-between gap-2 px-1.5 pb-1 pt-2.5">
+          <div className="min-w-0">
+            <p className="truncate text-[20px] font-extrabold leading-tight text-ink">{item.nameBn}</p>
+            <p className="truncate text-[13px] font-semibold text-muted-foreground">{item.name}</p>
+          </div>
+          <Link
+            href={`/templates/${item.id}`}
+            aria-label={`Play ${item.name}`}
+            className="press grid h-10 w-10 shrink-0 place-items-center rounded-full border-[3px] border-ink text-white"
+            style={{ background: item.color }}
+          >
+            <Play className="h-4 w-4 fill-current" />
+          </Link>
+        </div>
+        <div className={cn("grid transition-[grid-template-rows] duration-300", active ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+          <div className="overflow-hidden">
+            <p className="px-1.5 text-[14px] leading-snug text-secondary">{item.description}</p>
+            <Link href={makeWithHref(startHref, item.id)} className="press mx-1.5 mb-1.5 mt-2.5 flex h-10 items-center justify-center rounded-xl border-[3px] border-ink bg-marigold text-[15px] font-bold text-ink">
+              Make with this
+            </Link>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}

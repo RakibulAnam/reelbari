@@ -1,0 +1,324 @@
+import React from "react";
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { LogoMark } from "../brand/LogoMark";
+import { FONT_STACK } from "../fonts";
+import type { Language, Scene, Theme } from "../schema";
+import { hexToRgba, isEmphasized } from "../utils";
+
+/** Dark cinematic backdrop behind the transparent WebGL canvas. */
+export const Backdrop: React.FC<{ theme: Theme; variant?: "radial" | "studio" | "space" }> = ({ theme, variant = "radial" }) => {
+  const frame = useCurrentFrame();
+  const shift = Math.sin(frame / 90) * 8;
+  const bg =
+    variant === "studio"
+      ? `radial-gradient(ellipse at 50% ${30 + shift}%, ${hexToRgba(theme.primary, 0.18)} 0%, ${theme.background} 55%, #000 100%)`
+      : variant === "space"
+        ? `radial-gradient(circle at 50% 50%, ${hexToRgba(theme.secondary, 0.22)} 0%, ${theme.background} 60%), ${theme.background}`
+        : `radial-gradient(circle at ${50 + shift}% 35%, ${hexToRgba(theme.primary, 0.22)} 0%, transparent 55%), radial-gradient(circle at ${40 - shift}% 85%, ${hexToRgba(theme.secondary, 0.25)} 0%, transparent 50%), ${theme.background}`;
+  return <AbsoluteFill style={{ background: bg }} />;
+};
+
+/** Kinetic headline: words rise in with staggered springs; emphasis words get the accent color. */
+export const Headline: React.FC<{
+  text: string;
+  subtext?: string;
+  theme: Theme;
+  emphasis?: string[];
+  top?: string;
+  size?: number;
+  delay?: number;
+}> = ({ text, subtext, theme, emphasis = [], top, size, delay = 0 }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const vertical = height > width;
+  const fontSize = size ?? (vertical ? 76 : 72);
+  const words = text.split(/\s+/).filter(Boolean);
+  const subIn = spring({ frame: frame - delay - words.length * 3 - 6, fps, config: { damping: 200 } });
+  return (
+    <AbsoluteFill
+      style={{
+        top: top ?? (vertical ? "7%" : "6%"),
+        alignItems: "center",
+        justifyContent: "flex-start",
+        padding: vertical ? "0 70px" : "0 160px",
+        fontFamily: FONT_STACK,
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: `0 ${fontSize * 0.28}px`,
+          fontSize,
+          fontWeight: 700,
+          lineHeight: 1.25,
+          color: "#fff",
+          textAlign: "center",
+          textShadow: "0 6px 30px rgba(0,0,0,0.65)",
+        }}
+      >
+        {words.map((w, i) => {
+          const s = spring({ frame: frame - delay - i * 3, fps, config: { damping: 14, mass: 0.6 } });
+          const hot = isEmphasized(w, emphasis);
+          return (
+            <span
+              key={`${w}-${i}`}
+              style={{
+                display: "inline-block",
+                transform: `translateY(${(1 - s) * 60}px) scale(${0.85 + s * 0.15})`,
+                opacity: s,
+                color: hot ? theme.accent : "#fff",
+              }}
+            >
+              {w}
+            </span>
+          );
+        })}
+      </div>
+      {subtext ? (
+        <div
+          style={{
+            marginTop: 18,
+            fontSize: fontSize * 0.48,
+            fontWeight: 400,
+            color: "rgba(255,255,255,0.82)",
+            textAlign: "center",
+            opacity: subIn,
+            transform: `translateY(${(1 - subIn) * 20}px)`,
+            maxWidth: vertical ? 900 : 1400,
+          }}
+        >
+          {subtext}
+        </div>
+      ) : null}
+    </AbsoluteFill>
+  );
+};
+
+type Word = { text: string; start: number; end: number };
+
+/** Fallback timing when TTS gave no word boundaries: weight words by length across the audio. */
+export function estimateWordTimings(text: string, totalSec: number): Word[] {
+  const tokens = text.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [];
+  const weights = tokens.map((t) => t.length + 2);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const usable = Math.max(0.5, totalSec - 0.15);
+  let cursor = 0.1;
+  return tokens.map((t, i) => {
+    const d = (weights[i] / sum) * usable;
+    const w = { text: t, start: cursor, end: cursor + d };
+    cursor += d;
+    return w;
+  });
+}
+
+/** Word-by-word highlighted captions, synced to TTS word boundaries or the audio duration. */
+export const Captions: React.FC<{ scene: Scene; theme: Theme; language: Language; durationInFrames: number; variant?: "dark" | "paper" }> = ({
+  scene,
+  theme,
+  durationInFrames,
+  variant = "dark",
+}) => {
+  const paper = variant === "paper";
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  if (!scene.voiceover.trim()) return null;
+  const vertical = height > width;
+  const t = frame / fps;
+  const totalSec = scene.audioDurationSec ?? (durationInFrames / fps) * 0.92;
+  const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(scene.voiceover, totalSec);
+  if (words.length === 0) return null;
+
+  // Short-form rule: 1-3 words on screen at a time (the paper style can hold a few more).
+  const chunkSize = paper ? 4 : vertical ? 3 : 5;
+  // Current word = last word that has started (stays lit through the small gaps between words).
+  let current = 0;
+  for (let i = 0; i < words.length; i++) if (t >= words[i].start) current = i;
+  const chunkStart = Math.floor(current / chunkSize) * chunkSize;
+  const chunk = words.slice(chunkStart, chunkStart + chunkSize);
+  const chunkAppear = spring({ frame: frame - Math.round(words[chunkStart].start * fps), fps, config: { damping: 18 } });
+  const fontSize = vertical ? 64 : 54;
+
+  if (!paper) {
+    // Bold white words with a dark outline, no box, centred near 72% of the height.
+    return (
+      <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: vertical ? "128%" : "40%", fontFamily: FONT_STACK, pointerEvents: "none" }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            gap: "4px 22px",
+            maxWidth: vertical ? 960 : 1500,
+            transform: `translateY(-50%) scale(${0.9 + chunkAppear * 0.1})`,
+            opacity: chunkAppear,
+          }}
+        >
+          {chunk.map((w, i) => {
+            const idx = chunkStart + i;
+            const active = idx === current && t >= w.start - 0.05;
+            const hot = active || isEmphasized(w.text, scene.emphasis);
+            const pop = active ? spring({ frame: frame - Math.round(w.start * fps), fps, config: { damping: 10, mass: 0.4 } }) : 0;
+            return (
+              <span
+                key={`${idx}-${w.text}`}
+                style={{
+                  fontSize: vertical ? 78 : 62,
+                  fontWeight: 700,
+                  lineHeight: 1.25,
+                  color: hot ? theme.accent : "#ffffff",
+                  WebkitTextStroke: `${vertical ? 10 : 8}px #0b0b0f`,
+                  paintOrder: "stroke fill",
+                  textShadow: "0 8px 24px rgba(0,0,0,0.55)",
+                  transform: `scale(${1 + pop * 0.1})`,
+                  display: "inline-block",
+                }}
+              >
+                {w.text}
+              </span>
+            );
+          })}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+
+  return (
+    <AbsoluteFill
+      style={{
+        justifyContent: "flex-end",
+        alignItems: "center",
+        paddingBottom: vertical ? "15%" : "6%",
+        fontFamily: FONT_STACK,
+        pointerEvents: "none",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: "10px 14px",
+          maxWidth: vertical ? 940 : 1500,
+          padding: "18px 28px",
+          borderRadius: 28,
+          background: paper ? "#fffdf6" : "rgba(0,0,0,0.55)",
+          border: paper ? "5px solid #23201a" : undefined,
+          boxShadow: paper ? "8px 8px 0 rgba(35,32,26,.25)" : undefined,
+          backdropFilter: paper ? undefined : "blur(8px)",
+          transform: `scale(${0.92 + chunkAppear * 0.08}) rotate(${paper ? -1 : 0}deg)`,
+          opacity: chunkAppear,
+        }}
+      >
+        {chunk.map((w, i) => {
+          const idx = chunkStart + i;
+          const active = idx === current && t >= w.start - 0.05;
+          const past = idx < current;
+          const pop = active ? spring({ frame: frame - Math.round(w.start * fps), fps, config: { damping: 10, mass: 0.4 } }) : 0;
+          return (
+            <span
+              key={`${idx}-${w.text}`}
+              style={{
+                fontSize,
+                fontWeight: 700,
+                lineHeight: 1.3,
+                padding: "2px 12px",
+                borderRadius: 14,
+                color: paper ? "#23201a" : active ? "#0a0a0a" : past ? "#ffffff" : "rgba(255,255,255,0.55)",
+                opacity: paper && !active && !past ? 0.45 : 1,
+                background: active ? (paper ? "#ffd23f" : theme.accent) : "transparent",
+                transform: `scale(${1 + pop * 0.08})`,
+                display: "inline-block",
+              }}
+            >
+              {w.text}
+            </span>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** "Made with APP" watermark for free/trial renders: corner badge + faint center mark. */
+export const Watermark: React.FC<{ appName: string }> = ({ appName }) => {
+  const { width, height } = useVideoConfig();
+  const frame = useCurrentFrame();
+  const vertical = height > width;
+  const pulse = interpolate(Math.sin(frame / 20), [-1, 1], [0.75, 0.95]);
+  return (
+    <AbsoluteFill style={{ fontFamily: FONT_STACK, pointerEvents: "none" }}>
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+        <div
+          style={{
+            fontSize: vertical ? 64 : 72,
+            fontWeight: 700,
+            color: "rgba(255,255,255,0.10)",
+            transform: "rotate(-24deg)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {appName}
+        </div>
+      </AbsoluteFill>
+      <div
+        style={{
+          position: "absolute",
+          right: vertical ? 36 : 48,
+          top: vertical ? 48 : 36,
+          padding: "12px 22px",
+          borderRadius: 999,
+          background: "rgba(0,0,0,0.6)",
+          border: "2px solid rgba(255,255,255,0.25)",
+          color: "#fff",
+          fontSize: vertical ? 32 : 28,
+          fontWeight: 600,
+          opacity: pulse,
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+        }}
+      >
+        <LogoMark size={vertical ? 40 : 34} title="" />
+        Made with {appName}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** One big word at a time (story style): white with a thick ink outline, popping on each word. */
+export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string }> = ({ scene, durationInFrames, top }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const vertical = height > width;
+  const t = frame / fps;
+  const text = scene.voiceover.trim() || scene.headline;
+  const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(text, scene.audioDurationSec ?? (durationInFrames / fps) * 0.9);
+  if (words.length === 0) return null;
+  let current = 0;
+  for (let i = 0; i < words.length; i++) if (t >= words[i].start) current = i;
+  const w = words[current];
+  if (t > w.end + 0.6) return null;
+  const pop = spring({ frame: frame - Math.round(w.start * fps), fps, config: { damping: 9, mass: 0.35 } });
+  const size = vertical ? 118 : 96;
+  return (
+    <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: FONT_STACK, pointerEvents: "none" }}>
+      <div
+        style={{
+          fontSize: size,
+          fontWeight: 700,
+          color: "#ffffff",
+          WebkitTextStroke: `${Math.round(size * 0.12)}px #1c1020`,
+          paintOrder: "stroke fill",
+          textShadow: "0 8px 0 rgba(0,0,0,.35)",
+          transform: `scale(${0.7 + pop * 0.3}) rotate(${(current % 2 === 0 ? -1 : 1) * 2}deg)`,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {w.text.replace(/[।,.!?]+$/u, "")}
+      </div>
+    </AbsoluteFill>
+  );
+};

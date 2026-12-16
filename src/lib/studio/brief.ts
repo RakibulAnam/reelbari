@@ -1,0 +1,365 @@
+import { z } from "zod";
+import type { SceneTimeline, TemplateId } from "../../remotion/schema";
+import { BACKDROPS, PIECES } from "../../remotion/stage/catalog";
+import { USES } from "../../remotion/stage/design";
+import { MOODS, type Mood } from "../../remotion/stage/rig";
+import { ACTION_KINDS, type ActionKind } from "../../remotion/stage/types";
+import { arr, bool, num, pick, slug, str, words, type Source } from "./ask";
+import { MAX_PIECES, PLACE_KINDS, type PlaceKind } from "./palettes";
+
+/**
+ * The production brief: the one sheet every department of the studio works from. The Script Supervisor fills
+ * in where each scene happens, who is seen and which set pieces the script uses; the Art Director adds the
+ * look; the builders, the designers and the director add their work. It is stored on the timeline (`brief`).
+ *
+ * Nothing is picked from a menu: a place's `pieces` are ordered in words ("treadmill", "hospital bed with a
+ * drip stand") and each is built for this script (builds.ts).
+ */
+export const BEATS = ["hook", "build", "turn", "payoff"] as const;
+export const EVENTS = ["none", "knock", "enter", "exit", "handover", "reveal"] as const;
+export const SIZES = ["small", "medium", "large"] as const;
+export const ROSTER_KINDS = ["lead", "support", "extra", "creature", "prop"] as const;
+export type Use = (typeof USES)[number];
+/** how somebody who watches takes what happens */
+export const REACTIONS = ["laugh", "shock", "cheer", "facepalm", "jeer", "clap", "worry", "cry", "angry"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+/**
+ * Something that physically HAPPENS in a scene (the engine's Action, without its timing: the Director sets `t`):
+ * who does it, with which designed thing, to whom or what, and how it ends.
+ */
+export type Happen = { kind: ActionKind; who?: string; thing?: string; to?: string; result?: "hit" | "miss" | "catch"; count?: number };
+/** the most people a scene puts in the front row; everybody else who is there stands in the back row and reacts */
+export const FRONT_ROW = 3, ON_STAGE = 6;
+
+/** a set piece ordered for a place: what it is, what it is for, and the scenes that use it */
+export type BriefPiece = { id: string; what: string; use: Use; size: (typeof SIZES)[number]; usedBy: number[] };
+export type BriefPlace = { id: string; name: string; kind: PlaceKind; indoor: boolean; time: "day" | "evening" | "night"; backdrop: (typeof BACKDROPS)[number]; pieces: BriefPiece[] };
+export type BriefScene = {
+  line: string; speaker: string; narrated: boolean;
+  /** index into places */
+  place: number;
+  /** the people the line is between (the front row): the speaker and who they talk to or act on, at most three */
+  present: string[]; emotion: Mood; beat: (typeof BEATS)[number]; focus: string; event: (typeof EVENTS)[number];
+  /** everybody else who is there and watches (the back row) */
+  watchers?: string[];
+  /** what physically happens in this scene, in order: the story is shown, not only said */
+  happens?: Happen[];
+  /** how the others on stage take it */
+  reacts?: { who: string; how: Reaction }[];
+};
+export type Roster = { id: string; kind: (typeof ROSTER_KINDS)[number]; role: string; relation: string };
+export type Look = { palette: string; why: string; warmth: "warm" | "neutral" | "cool"; density: "sparse" | "normal"; maxPieces: number; clothes: string[]; bottoms: string[]; accent: string; places: { wall: string; floor: string }[] };
+export type Brief = {
+  logline: string; genre: string[]; tone: string; format: string; people: "cast" | "guide" | "none"; style: TemplateId;
+  scenes: BriefScene[]; places: BriefPlace[]; roster: Roster[];
+  /** small objects the story is about that somebody holds (a fish, a marksheet): drawn as things, never set pieces */
+  carried?: { id: string; what: string }[];
+  look?: Look;
+  cast?: { id: string; slot: string; says: string; voice: string }[];
+  sets?: { place: string; look: string; pieces: string[] }[];
+  blocking?: { present: string[] }[];
+  /** who did each job: the model, the model on a second try, or the code fallback */
+  sources?: Record<string, Source>;
+  /** the studio's own record of the run: each role's time, and why a role fell back to code */
+  notes?: string[];
+};
+
+/** a set piece's id: lowercase letters and digits only, the way the engine's layout names pieces and their spots */
+export const pieceId = (v: string | undefined) => slug(v).replace(/-/g, "").slice(0, 22);
+/** the most pieces one place and one reel may order (each is one Set Builder call) */
+export const PLACE_PIECES = 4, REEL_PIECES = 8;
+
+// ───────────── what kind of place, read from words (the fallback, and a check on the model) ─────────────
+const KIND: Record<PlaceKind, { indoor: boolean | null; backdrop: (typeof BACKDROPS)[number]; must: string[]; words: RegExp }> = {
+  gym: { indoor: true, backdrop: "none", must: ["dumbbell-rack"], words: /\bgym\b|fitness|জিম|ব্যায়াম/i },
+  hospital: { indoor: true, backdrop: "none", must: ["hospital-bed"], words: /hospital|clinic|হাসপাতাল|ক্লিনিক|চেম্বার/i },
+  classroom: { indoor: true, backdrop: "none", must: ["blackboard"], words: /class|school|স্কুল|ক্লাস|পাঠশালা|coaching|কোচিং|মাদ্রাসা/i },
+  office: { indoor: true, backdrop: "none", must: ["desk"], words: /office|অফিস|\bbank\b|ব্যাংক/i },
+  restaurant: { indoor: true, backdrop: "none", must: ["table"], words: /restaurant|cafe|রেস্টুরেন্ট|রেস্তোরাঁ|ক্যাফে|খাবার হোটেল/i },
+  kitchen: { indoor: true, backdrop: "none", must: ["stove"], words: /kitchen|রান্নাঘর/i },
+  bedroom: { indoor: true, backdrop: "none", must: ["bed"], words: /bedroom|শোবার|বিছানা|ঘুমা/i },
+  rooftop: { indoor: false, backdrop: "city", must: [], words: /roof|ছাদ/i },
+  river: { indoor: false, backdrop: "river", must: [], words: /river|ghat|নদী|ঘাট|pond|পুকুর|নৌকা|\bboat\b|\bsea\b|সমুদ্র/i },
+  field: { indoor: false, backdrop: "field", must: [], words: /\bfield\b|মাঠ|ক্ষেত|cricket|ক্রিকেট|football|ফুটবল|playground|\bfarm\b/i },
+  market: { indoor: false, backdrop: "market", must: [], words: /market|bazar|bazaar|বাজার|হাট|আড়ত/i },
+  street: { indoor: false, backdrop: "city", must: [], words: /street|\broad\b|রাস্তা|সড়ক|জ্যাম|traffic|ফুটপাত|bus ?stand|বাসস্ট্যান্ড|মোড়|রিকশা|rickshaw|highway/i },
+  shop: { indoor: true, backdrop: "none", must: ["counter"], words: /\bshop\b|\bstore\b|দোকান|pharmacy|ফার্মেসি/i },
+  village: { indoor: false, backdrop: "village", must: [], words: /village|গ্রাম|উঠান|উঠোন|\byard\b|courtyard/i },
+  park: { indoor: false, backdrop: "field", must: [], words: /\bpark\b|পার্ক|garden|বাগান|forest|জঙ্গল|বটতলা/i },
+  living: { indoor: true, backdrop: "none", must: [], words: /living|sitting room|drawing room|বসার ঘর|\bhome\b|house|বাড়ি|বাসা|ঘরে/i },
+  other: { indoor: null, backdrop: "village", must: [], words: /$^/ },
+};
+export function guessKind(text: string): PlaceKind {
+  for (const [k, v] of Object.entries(KIND)) if (v.words.test(text)) return k as PlaceKind;
+  return "other";
+}
+
+/**
+ * Pieces the code can order by itself from the words of a line (Bangla and English): the Supervisor's
+ * fallback. `kit` names the old kit piece that can stand in when the Set Builder cannot be reached.
+ */
+export const KNOWN: Record<string, { what: string; use: Use; size: BriefPiece["size"]; words: RegExp; kit?: string; outdoor?: boolean }> = {
+  bed: { what: "bed with pillow and blanket", use: "bed", size: "large", words: /\bbed\b|বিছানা|খাট|ঘুম/i, kit: "bed" },
+  door: { what: "wooden room door", use: "doorway", size: "large", words: /\bdoor\b|দরজা|knock|টোকা|কড়া নাড়|ঠক ঠক/i, kit: "door" },
+  window: { what: "grilled window with curtains", use: "wall", size: "medium", words: /window|জানালা/i, kit: "window" },
+  clock: { what: "round wall clock", use: "wall", size: "small", words: /clock|ঘড়ি|টা বাজ|বারোটা/i, kit: "clock" },
+  tv: { what: "flat wall television", use: "screen", size: "medium", words: /\btv\b|টিভি|television/i, kit: "tv" },
+  sofa: { what: "two-seat sofa", use: "seat", size: "large", words: /sofa|সোফা/i, kit: "sofa" },
+  desk: { what: "study desk with a chair", use: "table", size: "medium", words: /\bdesk\b|ডেস্ক|পড়ার টেবিল/i, kit: "desk" },
+  table: { what: "dining table with two chairs", use: "table", size: "medium", words: /\btable\b|টেবিল/i, kit: "table" },
+  chair: { what: "wooden chair", use: "seat", size: "small", words: /chair|চেয়ার/i, kit: "chair" },
+  bench: { what: "wooden bench for two", use: "seat", size: "medium", words: /bench|বেঞ্চ/i, kit: "bench" },
+  almirah: { what: "steel almirah wardrobe", use: "decor", size: "large", words: /almirah|wardrobe|আলমারি/i, kit: "almirah" },
+  fridge: { what: "kitchen fridge", use: "decor", size: "large", words: /fridge|ফ্রিজ/i, kit: "fridge" },
+  counter: { what: "shop counter", use: "counter", size: "medium", words: /counter|কাউন্টার|ক্যাশ/i, kit: "counter" },
+  stall: { what: "roadside tea stall with awning", use: "counter", size: "large", words: /\bstall\b|চায়ের দোকান|টং/i, kit: "stall", outdoor: true },
+  tree: { what: "big shady tree", use: "decor", size: "large", words: /\btree\b|গাছ/i, kit: "tree", outdoor: true },
+  rickshaw: { what: "cycle rickshaw", use: "vehicle", size: "large", words: /rickshaw|রিকশা|রিক্সা/i, kit: "rickshaw", outdoor: true },
+  blackboard: { what: "classroom blackboard", use: "wall", size: "large", words: /blackboard|ব্ল্যাকবোর্ড/i, kit: "blackboard" },
+  bus: { what: "colourful local city bus", use: "vehicle", size: "large", words: /\bbus\b|বাসে |বাসের/i, outdoor: true },
+  boat: { what: "small wooden country boat", use: "vehicle", size: "large", words: /নৌকা|\bboat\b/i, outdoor: true },
+  treadmill: { what: "gym treadmill running machine", use: "decor", size: "medium", words: /treadmill|ট্রেডমিল/i },
+  "dumbbell-rack": { what: "dumbbell rack with weights", use: "decor", size: "medium", words: /dumbbell|ডাম্বেল/i },
+  "hospital-bed": { what: "hospital bed with a drip stand", use: "bed", size: "large", words: /hospital bed|স্যালাইন|হাসপাতালের বেড/i },
+  stumps: { what: "three cricket stumps with bails", use: "decor", size: "small", words: /cricket|ক্রিকেট|stumps|উইকেট/i, outdoor: true },
+  goalpost: { what: "football goalpost with a net", use: "decor", size: "large", words: /football|ফুটবল|goal ?post|গোলপোস্ট/i, outdoor: true },
+  stove: { what: "kitchen stove with a pot", use: "decor", size: "medium", words: /stove|চুলা|রান্না করছ/i },
+};
+/** the old kit piece that can stand in for an ordered piece, by its id or its words (the safety net only) */
+export function kitFor(piece: { id: string; what: string }, indoor: boolean): string | null {
+  const ok = (k: string) => !!PIECES[k] && k !== "thing" && (PIECES[k].where === "any" || PIECES[k].where === (indoor ? "room" : "outdoor"));
+  const text = `${piece.id} ${piece.what}`.toLowerCase();
+  for (const k of Object.keys(PIECES)) if (ok(k) && new RegExp(`\\b${k}\\b`).test(text.replace(/-/g, " "))) return k;
+  for (const [id, v] of Object.entries(KNOWN)) if (v.kit && ok(v.kit) && (piece.id === pieceId(id) || v.words.test(text))) return v.kit;
+  return null;
+}
+
+const MOOD_OF: Record<string, Mood> = { happy: "happy", excited: "happy", proud: "happy", laugh: "happy", sly: "deadpan", sad: "sad", crying: "sad", pain: "sad", angry: "angry", scared: "nervous", nervous: "nervous", worried: "nervous", surprised: "shock", shocked: "shock", shock: "shock", sleepy: "sleepy", tired: "sleepy", bored: "deadpan", smug: "deadpan", think: "neutral", thinking: "neutral", neutral: "neutral" };
+const beatAt = (i: number, n: number): BriefScene["beat"] => (i === 0 ? "hook" : i === n - 1 ? "payoff" : i === n - 2 && n > 3 ? "turn" : "build");
+const timeOf = (t: string | undefined): BriefPlace["time"] => (t === "night" ? "night" : t === "golden" || t === "evening" ? "evening" : "day");
+
+const BALL = /ball|বল\b|ফুটবল|football|cricket|ক্রিকেট|stone|ঢিল|পাথর|shoe|জুতা|জুতো|চটি|স্যান্ডেল/i;
+/**
+ * What a line plainly says happens, read from its words (the fallback only: the Supervisor reads the story). It
+ * needs a designed object to act with, so a script with no ball in its things gives nothing.
+ */
+export function happensFromWords(line: string, who: string, t: SceneTimeline): Happen[] {
+  const things = (t.things ?? []).filter((x) => !x.voice && (x.height ?? 1) <= 0.7);
+  const ball = things.find((x) => BALL.test(`${x.id} ${x.what}`));
+  if (!ball || !who || !(t.characters ?? []).some((c) => c.id === who)) return [];
+  const kick = /kick|shoot|শট|কিক|লাথি/i.test(line), thrown = /throw|ছুড়|ছুঁড়|ঢিল মার/i.test(line);
+  if (!kick && !thrown) return [];
+  const miss = /miss|মিস|লাগল না|লাগলো না|লাগেনি|বাইরে|ফসকা/i.test(line);
+  const target = things.find((x) => x.id !== ball.id);
+  return [{ kind: kick ? "kick" : "throw", who, thing: ball.id, to: miss || !target ? "off" : pieceId(target.id), result: miss ? "miss" : "hit" }];
+}
+
+/** everybody who can be on screen: the designed people, and the designed things */
+export const castIds = (t: SceneTimeline) => ({ people: (t.characters ?? []).map((c) => c.id), things: (t.things ?? []).map((x) => x.id) });
+
+/**
+ * L0: the brief the code can write by itself from the script (the writer's place notes, cast lists and the
+ * words of each line). It is what every role falls back on, so it is always complete and valid.
+ */
+export function seedBrief(t: SceneTimeline): Brief {
+  const p = t.production;
+  const { people, things } = castIds(t);
+  const known = new Set([...people, ...things]);
+  const none = p?.people === "none" || !known.size;
+  const script = t.scenes.map((s) => s.voiceover).join(" ");
+  const places: BriefPlace[] = [];
+  const keys: string[] = [];
+  const where: number[] = [];
+  for (const s of t.scenes) {
+    const note = s.place ? `${s.place.kind} ${s.place.detail ?? ""}` : "";
+    const key = s.place ? `${s.place.kind}|${timeOf(String(s.place.time))}` : "";
+    let idx = key ? keys.indexOf(key) : where.length ? where[where.length - 1] : -1;
+    if (idx < 0 && places.length < 3) {
+      const wide = `${(p?.places ?? []).map((x) => `${x.name} ${x.look}`).join(" ")} ${script}`;
+      // the writer's own place word first; the whole script settles what the note leaves open
+      const kind = note && guessKind(note) !== "other" ? guessKind(note) : guessKind(wide);
+      const k = KIND[kind];
+      const indoor = k.indoor ?? !/outdoor|outside|বাইরে|আকাশ/i.test(`${note} ${wide}`);
+      places.push({ id: `p${places.length + 1}`, name: p?.places?.[places.length]?.name ?? (s.place?.kind ? String(s.place.kind) : kind), kind, indoor, time: timeOf(String(s.place?.time ?? "day")), backdrop: indoor ? "none" : k.backdrop === "none" ? "village" : k.backdrop, pieces: [] });
+      keys.push(key);
+      idx = places.length - 1;
+    }
+    where.push(Math.max(0, idx < 0 ? places.length - 1 : idx));
+  }
+  const scenes: BriefScene[] = t.scenes.map((s, i) => {
+    const present = none ? [] : [...new Set([...(s.speaker ? [s.speaker] : []), ...(s.cast ?? []).map((c) => c.who)])].filter((w) => known.has(w)).slice(0, 2);
+    const mood = String((s.cast ?? []).find((c) => c.who === s.speaker)?.mood ?? s.cast?.[0]?.mood ?? "neutral");
+    // a story with a group in it: whoever the line is not between is still there, watching
+    const watchers = none || people.length <= FRONT_ROW ? [] : people.filter((w) => !present.includes(w)).slice(0, ON_STAGE - present.length);
+    return { line: s.voiceover, speaker: s.speaker ?? "", narrated: s.narrated === true, place: where[i], present, watchers, happens: happensFromWords(s.voiceover, s.speaker ?? present[0] ?? "", t), reacts: [], emotion: MOOD_OF[mood] ?? "neutral", beat: beatAt(i, t.scenes.length), focus: present[0] ?? "", event: /knock|টোকা|কড়া নাড়|ঠক ঠক/i.test(s.voiceover) ? "knock" : "none" };
+  });
+  // what the lines name, and what a place of this kind cannot be recognised without
+  for (const [i, pl] of places.entries()) {
+    const here = scenes.map((s, n) => ({ s, n })).filter((x) => x.s.place === i);
+    const add = (id: string, usedBy: number[]) => { const k = KNOWN[id]; if (k && !pl.pieces.some((x) => x.id === pieceId(id)) && !known.has(id)) pl.pieces.push({ id: pieceId(id), what: k.what, use: k.use, size: k.size, usedBy }); };
+    for (const [id, k] of Object.entries(KNOWN)) {
+      if (k.outdoor !== undefined ? k.outdoor === pl.indoor : !!k.kit && !pl.indoor && PIECES[k.kit]?.where === "room") continue;
+      const usedBy = here.filter((x) => k.words.test(x.s.line)).map((x) => x.n);
+      if (usedBy.length) add(id, usedBy);
+    }
+    for (const id of KIND[pl.kind].must) add(id, []);
+  }
+  const roster: Roster[] = [
+    ...(t.characters ?? []).map((c, i) => ({ id: c.id, kind: (i === 0 ? "lead" : "support") as Roster["kind"], role: p?.cast?.find((x) => x.id === c.id)?.role ?? "", relation: "" })),
+    ...(t.things ?? []).map((x) => ({ id: x.id, kind: (x.voice || scenes.some((s) => s.speaker === x.id || s.present.includes(x.id)) || ["walk", "hop", "fly", "crawl", "swim", "float"].includes(x.motion) ? "creature" : "prop") as Roster["kind"], role: x.what ?? "", relation: "" })),
+  ];
+  // the writer's own designed objects stand in the place they are spoken of
+  for (const r of roster) if (r.kind === "prop") {
+    const used = scenes.flatMap((s, i) => (s.line.toLowerCase().includes(r.id) ? [i] : []));
+    places[scenes[used[0] ?? 0]?.place ?? 0]?.pieces.unshift({ id: pieceId(r.id), what: r.role || r.id, use: "decor", size: "medium", usedBy: used.length ? used : [0] });
+  }
+  return settle({ logline: p?.logline || t.title, genre: p?.genre ?? [], tone: p?.tone ?? "", format: p?.format ?? "story", people: (none ? "none" : (p?.people ?? "cast")) as Brief["people"], style: t.template, scenes, places, roster }, t);
+}
+
+// ───────────── the Script Supervisor's answer, and putting it right ─────────────
+const sceneNumbers = z.preprocess((v) => (Array.isArray(v) ? v : v == null ? [] : [v]).map(Number).filter(Number.isFinite), z.array(z.number()));
+export const SupervisorSchema = z.object({
+  places: arr(z.object({ id: str(12), name: str(60), kind: str(16), indoor: bool, time: str(10), backdrop: str(12), pieces: arr(z.object({ id: str(40), what: str(90), use: str(10), size: str(8), usedBy: sceneNumbers }), 8) }), 4),
+  roster: arr(z.object({ id: str(24), kind: str(10), role: str(80), relation: str(100) }), 12),
+  carried: arr(z.object({ id: str(40), what: str(90) }), 5),
+  scenes: arr(z.object({
+    n: num, place: str(12), present: words(6), watchers: words(6), emotion: str(12), beat: str(8), focus: str(40), event: str(10),
+    happens: arr(z.object({ kind: str(8), who: str(24), thing: str(40), to: str(40), result: str(8), count: num }), 4),
+    reacts: arr(z.object({ who: str(24), how: str(10) }), 8),
+  }), 10),
+});
+export type SupervisorRaw = z.infer<typeof SupervisorSchema>;
+
+/**
+ * Makes the Supervisor's answer safe to build on: one brief scene per script scene, only ids that exist, the
+ * speaker in the scene, at most three places, outdoors where the kind of place is outdoors, and pieces within
+ * budget. Returns null when the answer has nothing to build on.
+ */
+export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): Brief | null {
+  if (!raw.places.length || !raw.scenes.length) return null;
+  const { people, things } = castIds(t);
+  const known = new Set([...people, ...things]);
+  const none = seed.people === "none";
+  const places: BriefPlace[] = raw.places.slice(0, 3).map((pl, i) => {
+    const said = pick(PLACE_KINDS, pl.kind, "other");
+    const kind = said === "other" ? guessKind(`${pl.kind ?? ""} ${pl.name ?? ""}`) : said;
+    const k = KIND[kind];
+    // a road, a field, a ghat or a rooftop is outdoors whatever was ticked; a gym is indoors
+    const indoor = k.indoor ?? pl.indoor ?? true;
+    const time = pick(["day", "evening", "night"] as const, pl.time === "golden" ? "evening" : pl.time, "day");
+    const back = pick(BACKDROPS, pl.backdrop, k.backdrop);
+    const pieces: BriefPiece[] = [];
+    for (const c of pl.pieces) {
+      const id = pieceId(c.id || c.what);
+      // a person is never a set piece
+      if (!id || people.includes(id) || pieces.some((x) => x.id === id)) continue;
+      pieces.push({ id, what: (c.what || id.replace(/-/g, " ")).slice(0, 80), use: pick(USES, c.use, Object.entries(KNOWN).find(([k]) => pieceId(k) === id)?.[1].use ?? "decor"), size: pick(SIZES, c.size, "medium"), usedBy: [...new Set(c.usedBy.map((n) => Math.round(n) - 1).filter((n) => n >= 0 && n < t.scenes.length))] });
+    }
+    return { id: (pl.id || `p${i + 1}`).toLowerCase(), name: pl.name || kind, kind, indoor, time, backdrop: indoor ? "none" : back === "none" ? (k.backdrop === "none" ? "village" : k.backdrop) : back, pieces };
+  });
+  // what is held in the hand, kicked or thrown is a thing, not furniture (the rig already has a phone, a book, a cup, money and a bag)
+  const carried = raw.carried.map((c) => ({ id: pieceId(c.id || c.what), what: (c.what || c.id || "").slice(0, 80) })).filter((c, i, l) => c.id && c.what && !known.has(c.id) && !things.some((x) => pieceId(x) === c.id) && !/^(phone|book|cup|money|bag)$/.test(c.id) && l.findIndex((x) => x.id === c.id) === i).slice(0, 4);
+  const carriedIds = new Map(carried.map((c) => [c.id, c.id]));
+  for (const pl of places) pl.pieces = pl.pieces.filter((x) => !carried.some((c) => c.id === x.id));
+  const byId = new Map(places.map((pl, i) => [pl.id, i]));
+  // scenes by their number when the model gave one, else in order
+  const numbered = raw.scenes.every((s) => s.n !== undefined) && new Set(raw.scenes.map((s) => Math.round(s.n!))).size === raw.scenes.length;
+  let last = 0;
+  const scenes: BriefScene[] = t.scenes.map((_, i) => {
+    const s = numbered ? raw.scenes.find((x) => Math.round(x.n!) === i + 1) : raw.scenes[i];
+    const base = seed.scenes[i];
+    if (!s) return { ...base, place: Math.min(last, places.length - 1) };
+    const place = byId.get((s.place ?? "").toLowerCase()) ?? (/^\d+$/.test(s.place ?? "") && places[Number(s.place) - 1] ? Number(s.place) - 1 : last);
+    last = place;
+    const pieceIds = new Set(places[place].pieces.map((c) => c.id));
+    let present = none ? [] : [...new Set(s.present.map((w) => w.toLowerCase()))].filter((w) => known.has(w));
+    // whoever speaks is seen; a third face only when the Supervisor itself put three in the line
+    if (!none && base.speaker && known.has(base.speaker) && !present.includes(base.speaker)) present = [base.speaker, ...present];
+    // what happens: only with ids that exist; an object named here that nobody ordered is ordered now (carried)
+    const idOf = (v: string | undefined) => { const w = (v ?? "").toLowerCase().trim(); return known.has(w) ? w : things.find((x) => pieceId(x) === pieceId(w)) ?? w; };
+    const happens: Happen[] = [];
+    for (const h of s.happens) {
+      const kind = pick(ACTION_KINDS, h.kind === "shoot" ? "kick" : h.kind === "strike" || h.kind === "slap" || h.kind === "push" ? "hit" : h.kind === "pass" || h.kind === "hand" ? "give" : h.kind, "" as ActionKind);
+      if (!kind) continue;
+      const who = idOf(h.who), thing = idOf(h.thing), toRaw = idOf(h.to);
+      const doer = people.includes(who) ? who : "";
+      if (kind !== "fall" && !doer) continue;
+      const obj = things.includes(thing) ? thing : carriedIds.get(pieceId(thing)) ?? "";
+      if ((kind === "kick" || kind === "throw" || kind === "give" || kind === "drop") && !obj) continue;
+      // aimed at a person, at a piece of the place, or at a designed thing (which is then stood in the place as a piece)
+      const aimedThing = toRaw && things.some((x) => pieceId(x) === pieceId(toRaw)) && pieceId(toRaw) !== pieceId(obj);
+      const to = people.includes(toRaw) && toRaw !== doer ? toRaw : pieceIds.has(pieceId(toRaw)) || aimedThing ? pieceId(toRaw) : kind === "kick" || kind === "throw" ? "off" : "";
+      if ((kind === "give" && !people.includes(to)) || ((kind === "hit" || kind === "fall") && !to)) continue;
+      const result = kind === "kick" || kind === "throw" ? pick(["hit", "miss", "catch"] as const, h.result, to === "off" ? "miss" : "hit") : undefined;
+      happens.push({ kind, ...(doer ? { who: doer } : {}), ...(obj ? { thing: obj } : {}), ...(to ? { to: result === "miss" && !to ? "off" : to } : {}), ...(result ? { result: result === "catch" && !people.includes(to) ? "hit" : result } : {}), ...(h.count !== undefined && h.count >= 1 ? { count: Math.max(1, Math.min(5, Math.round(h.count))) } : {}) });
+      if (happens.length >= 3) break;
+    }
+    // whoever acts is in the front row; everybody else the Supervisor saw is in the back row
+    for (const h of happens) for (const w of [h.who, people.includes(h.to ?? "") ? h.to : undefined]) if (w && !present.includes(w)) present.push(w);
+    const asked = none ? [] : [...new Set(s.watchers.map((w) => w.toLowerCase()))].filter((w) => people.includes(w));
+    const lead = [base.speaker, ...happens.flatMap((h) => [h.who ?? "", h.to ?? ""])].filter((w) => present.includes(w));
+    const front = [...new Set([...lead, ...present.filter((w) => !asked.includes(w) || lead.includes(w))])].slice(0, FRONT_ROW);
+    const watchers = [...new Set([...present, ...asked])].filter((w) => !front.includes(w) && people.includes(w)).slice(0, ON_STAGE - front.length);
+    const here = new Set([...front, ...watchers]);
+    const reacts = s.reacts.map((r) => ({ who: (r.who ?? "").toLowerCase(), how: pick(REACTIONS, r.how === "gasp" || r.how === "shocked" || r.how === "surprise" ? "shock" : r.how === "mock" || r.how === "taunt" ? "jeer" : r.how, "" as Reaction) })).filter((r, k, l) => r.how && here.has(r.who) && people.includes(r.who) && l.findIndex((x) => x.who === r.who) === k);
+    const focus = (s.focus ?? "").toLowerCase();
+    return { ...base, place, present: front, watchers, happens, reacts, emotion: pick(MOODS, s.emotion, base.emotion), beat: pick(BEATS, s.beat, base.beat), focus: known.has(focus) ? focus : pieceIds.has(pieceId(focus)) ? pieceId(focus) : front[0] ?? "", event: pick(EVENTS, s.event, base.event) };
+  });
+  const roster: Roster[] = seed.roster.map((r) => {
+    const m = raw.roster.find((x) => (x.id ?? "").toLowerCase() === r.id);
+    // a designed thing stays a thing and a person a person, whatever the list says
+    const said = pick(ROSTER_KINDS, m?.kind, r.kind);
+    const isThing = said === "creature" || said === "prop";
+    const kind = things.includes(r.id) ? (r.kind === "creature" || !isThing ? r.kind : said) : isThing ? r.kind : said;
+    return { id: r.id, kind, role: m?.role || r.role, relation: m?.relation || r.relation };
+  });
+  // a carried thing nothing ever happens with, beyond the two a reel has room for, is left out
+  const acted = new Set(scenes.flatMap((sc) => (sc.happens ?? []).map((h) => h.thing)));
+  const kept = carried.filter((c, i) => acted.has(c.id) || carried.slice(0, i + 1).filter((x) => !acted.has(x.id)).length <= 2).slice(0, 3);
+  return settle({ ...seed, scenes, places, roster, carried: kept }, t);
+}
+
+/**
+ * The rules every brief keeps, whoever wrote it: places nobody plays in are dropped; a place holds only what
+ * the script uses, the pieces the scenes use first, within the art style's piece budget and the reel's; a
+ * thing that acts is not also furniture; where somebody knocks there is a door.
+ */
+export function settle(b: Brief, t: SceneTimeline): Brief {
+  const max = Math.min(PLACE_PIECES, b.look?.maxPieces ?? MAX_PIECES[b.style] ?? 4);
+  const usedPlaces = [...new Set(b.scenes.map((s) => s.place))].filter((i) => b.places[i]).sort((x, y) => x - y);
+  const places = usedPlaces.map((i) => ({ ...b.places[i], pieces: b.places[i].pieces.map((c) => ({ ...c })) }));
+  const scenes = b.scenes.map((s) => ({ ...s, place: Math.max(0, usedPlaces.indexOf(s.place)) }));
+  const acting = new Set(scenes.flatMap((s) => s.present));
+  const people = new Set((t.characters ?? []).map((c) => c.id));
+  const things = new Set((t.things ?? []).map((x) => pieceId(x.id)));
+  let budget = REEL_PIECES;
+  const whats = new Map<string, string>();
+  for (const [i, pl] of places.entries()) {
+    const here = scenes.map((s, n) => ({ s, n })).filter((x) => x.s.place === i);
+    const mine = new Set(here.map((x) => x.n));
+    // the engine hangs wall pieces only on a room's wall: outdoors there is none
+    let list = pl.pieces.filter((c) => !acting.has(c.id) && !people.has(c.id) && (pl.indoor || c.use !== "wall"));
+    for (const c of list) {
+      c.usedBy = [...new Set([...c.usedBy.filter((n) => mine.has(n)), ...here.filter((x) => x.s.focus === c.id).map((x) => x.n)])].sort((x, y) => x - y);
+      // the same word for a different object in another place gets its own design
+      if (whats.has(c.id) && whats.get(c.id) !== c.what) { const old = c.id; c.id = `${old.slice(0, 22)}${i + 1}`; for (const x of here) if (x.s.focus === old) x.s.focus = c.id; }
+      whats.set(c.id, c.what);
+    }
+    const knock = here.find((x) => x.s.event === "knock");
+    if (knock && !list.some((c) => c.use === "doorway")) list.unshift({ id: whats.has("door") && whats.get("door") !== KNOWN.door.what ? `door${i + 1}` : "door", what: KNOWN.door.what, use: "doorway", size: "large", usedBy: [knock.n] });
+    // what the scenes use comes first, so that is what stays when the place is over budget
+    list = list.map((c, n) => ({ c, n })).sort((x, y) => Number(y.c.usedBy.length > 0) - Number(x.c.usedBy.length > 0) || x.n - y.n).map((x) => x.c);
+    pl.pieces = list.slice(0, max).slice(0, Math.max(0, budget));
+    budget -= pl.pieces.length;
+    const kept = new Set(pl.pieces.map((c) => c.id));
+    for (const x of here) if (x.s.focus && !kept.has(x.s.focus) && !acting.has(x.s.focus) && !people.has(x.s.focus) && !things.has(pieceId(x.s.focus)) && !(b.carried ?? []).some((c) => c.id === x.s.focus)) x.s.focus = x.s.present[0] ?? "";
+  }
+  return { ...b, scenes, places };
+}
+
+/** Consecutive scenes in the same place: the director is asked about one run at a time. */
+export function runsOf(b: Brief): { place: number; from: number; to: number }[] {
+  const runs: { place: number; from: number; to: number }[] = [];
+  b.scenes.forEach((s, i) => { const r = runs[runs.length - 1]; if (r && r.place === s.place) r.to = i; else runs.push({ place: s.place, from: i, to: i }); });
+  return runs;
+}

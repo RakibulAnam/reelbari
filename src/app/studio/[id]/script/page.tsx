@@ -1,0 +1,28 @@
+import { notFound, redirect } from "next/navigation";
+import { isDemo } from "@/lib/demo";
+import { loadProject } from "@/lib/projects";
+import { MAX_REWRITES } from "@/lib/script";
+import { getCurrentSession } from "@/lib/session";
+import { ScriptReview } from "./script-review";
+
+export const dynamic = "force-dynamic";
+
+export default async function ScriptPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const session = await getCurrentSession();
+  if (!session) redirect(`/login?next=/studio/${id}/script`);
+  const project = await loadProject(id, session.user.id);
+  if (!project) notFound();
+  if (project.stage === "approved") redirect(`/studio/${id}`);
+  return (
+    <ScriptReview
+      projectId={project.id}
+      topic={project.prompt}
+      initialTimeline={project.timeline}
+      initialRewritesLeft={Math.max(0, MAX_REWRITES - project.rewrites)}
+      demo={isDemo()}
+      credits={session.profile?.credits ?? 0}
+      trialAvailable={session.profile ? !session.profile.free_trial_used : true}
+    />
+  );
+}

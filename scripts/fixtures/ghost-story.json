@@ -1,0 +1,78 @@
+{
+  "title": "বটতলার বউ",
+  "template": "stickman",
+  "language": "bn",
+  "theme": { "primary": "#1d1b1a", "secondary": "#b0302a", "accent": "#ffb23c", "background": "#f7f2e6" },
+  "characters": [
+    { "id": "rafi", "name": "রাফি", "gender": "male", "age": "young", "skin": "#c98e62", "hair": "short", "hairColor": "#1f1612", "top": "tshirt", "topColor": "#3f6fb5", "bottom": "pants", "bottomColor": "#3b3f52" }
+  ],
+  "things": [
+    { "id": "bride-ghost", "what": "a sad village bride ghost in a pale sari, long hair over her face", "height": 1.1, "motion": "float", "seeThrough": 0.2, "glow": "#cfe8ff",
+      "voice": "a thin, cold woman's whisper, slow, with an echo",
+      "parts": [
+        { "shape": "ellipse", "role": "glow", "x": 50, "y": 55, "w": 84, "h": 96, "color": "#cfe8ff" },
+        { "shape": "rect", "role": "arm", "x": 27, "y": 50, "w": 8, "h": 30, "rot": 18, "color": "#f1ece4" },
+        { "shape": "rect", "role": "arm", "x": 73, "y": 50, "w": 8, "h": 30, "rot": -18, "color": "#f1ece4" },
+        { "shape": "sheet", "role": "body", "x": 50, "y": 62, "w": 50, "h": 74, "color": "#f1ece4" },
+        { "shape": "rect", "role": "detail", "x": 50, "y": 52, "w": 50, "h": 4, "color": "#b0302a" },
+        { "shape": "ellipse", "role": "head", "x": 50, "y": 20, "w": 26, "h": 28, "color": "#e9e4dc" },
+        { "shape": "round", "role": "hair", "x": 50, "y": 30, "w": 30, "h": 44, "color": "#1b1a22" },
+        { "shape": "ellipse", "role": "eye", "x": 45, "y": 25, "w": 4, "h": 3, "color": "#ff4d4d" },
+        { "shape": "ellipse", "role": "eye", "x": 55, "y": 25, "w": 4, "h": 3, "color": "#ff4d4d" }
+      ] },
+    { "id": "banyan", "what": "an old banyan tree with hanging roots", "height": 2.2, "motion": "sway",
+      "parts": [
+        { "shape": "rect", "role": "body", "x": 50, "y": 74, "w": 18, "h": 52, "color": "#5b3a24" },
+        { "shape": "line", "role": "hair", "x": 28, "y": 70, "w": 1, "h": 30, "color": "#5b3a24" },
+        { "shape": "line", "role": "hair", "x": 72, "y": 68, "w": 1, "h": 34, "color": "#5b3a24" },
+        { "shape": "blob", "role": "leaf", "x": 50, "y": 34, "w": 96, "h": 56, "color": "#2f5a2c" },
+        { "shape": "blob", "role": "leaf", "x": 30, "y": 44, "w": 50, "h": 34, "color": "#3a6b35" },
+        { "shape": "blob", "role": "leaf", "x": 70, "y": 40, "w": 48, "h": 32, "color": "#3a6b35" }
+      ] },
+    { "id": "old-house", "what": "a crumbling zamindar house with one lit window", "height": 2.4, "motion": "still",
+      "parts": [
+        { "shape": "rect", "role": "body", "x": 50, "y": 70, "w": 82, "h": 60, "color": "#8d7d6c" },
+        { "shape": "triangle", "role": "roof", "x": 50, "y": 30, "w": 92, "h": 22, "color": "#5a3c32" },
+        { "shape": "rect", "role": "detail", "x": 18, "y": 72, "w": 5, "h": 56, "color": "#d6cbbd" },
+        { "shape": "rect", "role": "detail", "x": 82, "y": 72, "w": 5, "h": 56, "color": "#d6cbbd" },
+        { "shape": "rect", "role": "window", "x": 32, "y": 60, "w": 13, "h": 18, "color": "#f5d36b" },
+        { "shape": "rect", "role": "window", "x": 68, "y": 60, "w": 13, "h": 18, "color": "#2a2430" },
+        { "shape": "round", "role": "door", "x": 50, "y": 86, "w": 15, "h": 28, "color": "#3b2a22" },
+        { "shape": "line", "role": "detail", "x": 62, "y": 80, "w": 8, "h": 12, "color": "#3b2a22" }
+      ] },
+    { "id": "lantern", "what": "a hurricane lantern", "height": 0.25, "motion": "still",
+      "parts": [
+        { "shape": "ellipse", "role": "glow", "x": 50, "y": 62, "w": 70, "h": 70, "color": "#ffcf6b" },
+        { "shape": "arc", "role": "detail", "x": 50, "y": 30, "w": 26, "h": 14, "color": "#5a4a3a", "rot": 180 },
+        { "shape": "round", "role": "body", "x": 50, "y": 62, "w": 32, "h": 44, "color": "#b9832f" },
+        { "shape": "drop", "role": "flame", "x": 50, "y": 62, "w": 12, "h": 20, "color": "#ffb23c" }
+      ] },
+    { "id": "owl", "what": "a watching owl", "height": 0.35, "motion": "sway",
+      "parts": [
+        { "shape": "triangle", "role": "ear", "x": 36, "y": 26, "w": 10, "h": 14, "color": "#7a5a3a" },
+        { "shape": "triangle", "role": "ear", "x": 64, "y": 26, "w": 10, "h": 14, "color": "#7a5a3a" },
+        { "shape": "ellipse", "role": "wing", "x": 26, "y": 64, "w": 16, "h": 40, "color": "#5e4329" },
+        { "shape": "ellipse", "role": "wing", "x": 74, "y": 64, "w": 16, "h": 40, "color": "#5e4329" },
+        { "shape": "ellipse", "role": "body", "x": 50, "y": 60, "w": 50, "h": 64, "color": "#7a5a3a" },
+        { "shape": "ellipse", "role": "eye", "x": 40, "y": 46, "w": 16, "h": 16, "color": "#fff2a8" },
+        { "shape": "ellipse", "role": "eye", "x": 60, "y": 46, "w": 16, "h": 16, "color": "#fff2a8" },
+        { "shape": "ellipse", "role": "pupil", "x": 40, "y": 46, "w": 6, "h": 6, "color": "#111111" },
+        { "shape": "ellipse", "role": "pupil", "x": 60, "y": 46, "w": 6, "h": 6, "color": "#111111" },
+        { "shape": "triangle", "role": "nose", "x": 50, "y": 56, "w": 8, "h": 8, "rot": 180, "color": "#e0a030" }
+      ] }
+  ],
+  "scenes": [
+    { "headline": "বটতলায় কে?", "voiceover": "রাত বারোটা, রাফি লণ্ঠন হাতে বটতলা দিয়ে ফিরছিল।", "speaker": "rafi",
+      "cast": [{ "who": "rafi", "mood": "worried", "pose": "hold" }],
+      "place": { "kind": "village", "time": "night", "build": { "sky": ["#1a2340", "#3a4a6a"], "ground": "#3d4a34", "horizon": 0.6, "dark": 0.3,
+        "items": [{ "thing": "old-house", "x": 72, "depth": "far" }, { "thing": "banyan", "x": 18, "depth": "mid" }, { "thing": "banyan", "x": 95, "depth": "far", "size": 0.8 }] } },
+      "props": [{ "id": "l1", "thing": "lantern", "at": "hand:rafi" }, { "id": "o1", "thing": "owl", "at": "back" }],
+      "actions": [{ "who": "rafi", "do": "walk-to", "to": "center" }] },
+    { "headline": "সাদা শাড়ি", "voiceover": "হঠাৎ গাছের নিচে ভেসে উঠল সাদা শাড়ির এক বউ।", "speaker": "bride-ghost", "delivery": "a cold whisper, slow, long pause before the last word",
+      "cast": [{ "who": "rafi", "mood": "scared", "pose": "scared" }],
+      "place": { "kind": "village", "time": "night", "build": { "sky": ["#1a2340", "#3a4a6a"], "ground": "#3d4a34", "horizon": 0.6, "dark": 0.3,
+        "items": [{ "thing": "banyan", "x": 60, "depth": "mid", "size": 1.2 }] } },
+      "props": [{ "id": "g1", "thing": "bride-ghost", "at": "right" }, { "id": "l2", "thing": "lantern", "at": "hand:rafi" }],
+      "actions": [{ "who": "rafi", "do": "react" }] }
+  ]
+}

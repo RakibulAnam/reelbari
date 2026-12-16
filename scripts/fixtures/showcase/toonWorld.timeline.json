@@ -1,0 +1,1895 @@
+{
+ "version": 1,
+ "title": "দুবাই পাত্রের রিকশার হর্ন",
+ "language": "bn",
+ "template": "toonWorld",
+ "aspectRatio": "9:16",
+ "fps": 30,
+ "theme": {
+  "primary": "#ff4d6d",
+  "secondary": "#00b4d8",
+  "accent": "#ffd166",
+  "background": "#1a1423"
+ },
+ "voice": {
+  "provider": "edge",
+  "voiceId": "bn-BD-PradeepNeural"
+ },
+ "sfx": true,
+ "writer": "ai",
+ "characters": [
+  {
+   "id": "ghotok",
+   "name": "রহমান ঘটক",
+   "gender": "male",
+   "age": "adult",
+   "skin": "#c98f62",
+   "hair": "short",
+   "hairColor": "#1f1612",
+   "top": "panjabi",
+   "topColor": "#d64545",
+   "bottom": "pants",
+   "bottomColor": "#b7a57a",
+   "outer": null,
+   "extras": [
+    "moustache",
+    "bag"
+   ],
+   "build": "average",
+   "look": "A matchmaker in a red panjabi with a thin moustache, a slick grin, and a leather bag always in hand.",
+   "look2": {
+    "says": "A matchmaker in a red panjabi with a thin moustache, a slick grin, and a leather bag always in hand.",
+    "height": 1,
+    "weight": 0.3,
+    "skin": "#c98f62",
+    "hair": [
+     {
+      "shape": "blob",
+      "at": [
+       -0.1,
+       -0.55
+      ],
+      "size": [
+       2,
+       0.9
+      ],
+      "color": "#1f1612"
+     },
+     {
+      "shape": "blob",
+      "at": [
+       -0.72,
+       -0.15
+      ],
+      "size": [
+       0.3,
+       0.5
+      ],
+      "color": "#1f1612"
+     }
+    ],
+    "face": [
+     {
+      "shape": "line",
+      "at": [
+       0.42,
+       0.33
+      ],
+      "size": [
+       0.62,
+       0.11
+      ],
+      "color": "#1f1612"
+     }
+    ],
+    "top": {
+     "color": "#d64545",
+     "pattern": "plain",
+     "length": "knee",
+     "sleeves": "long",
+     "cut": "straight"
+    },
+    "bottom": {
+     "color": "#b7a57a",
+     "pattern": "plain",
+     "length": "ankle",
+     "cut": "straight"
+    },
+    "shoes": "#2a2a2e",
+    "extras": [
+     {
+      "on": "handNear",
+      "what": "leather briefcase",
+      "marks": [
+       {
+        "shape": "blob",
+        "at": [
+         0,
+         0.35
+        ],
+        "size": [
+         0.9,
+         0.6
+        ],
+        "color": "#7a4e2d"
+       },
+       {
+        "shape": "line",
+        "at": [
+         0,
+         0.04
+        ],
+        "size": [
+         0.4,
+         0.08
+        ],
+        "color": "#2a2a2e"
+       }
+      ]
+     },
+     {
+      "on": "chest",
+      "what": "gold watch",
+      "marks": [
+       {
+        "shape": "ring",
+        "at": [
+         0.2,
+         0.5
+        ],
+        "size": [
+         0.3,
+         0.3
+        ],
+        "color": "#d4a12a"
+       }
+      ]
+     }
+    ]
+   },
+   "voice": "An adult Bangladeshi man with a mid-range voice, lively and bright, speaking quickly. Smooth, quick, and overconfident, with a sweet sales-pitch rhythm that rushes past any doubt"
+  },
+  {
+   "id": "mother",
+   "name": "শিরিন আপা",
+   "gender": "female",
+   "age": "adult",
+   "skin": "#d9a77e",
+   "hair": "bun",
+   "hairColor": "#3b2618",
+   "top": "kameez",
+   "topColor": "#2f7fbf",
+   "bottom": "salwar",
+   "bottomColor": "#efe2c4",
+   "outer": null,
+   "extras": [
+    "glasses",
+    "scarf"
+   ],
+   "build": "average",
+   "look": "A composed mother in a blue kameez with a tidy bun and thin reading glasses, who misses nothing.",
+   "look2": {
+    "says": "A composed mother in a blue kameez with a tidy bun and thin reading glasses, who misses nothing.",
+    "height": 1,
+    "weight": 0.1,
+    "skin": "#d9a77e",
+    "hair": [
+     {
+      "shape": "blob",
+      "at": [
+       -0.55,
+       -0.35
+      ],
+      "size": [
+       0.9,
+       0.9
+      ],
+      "color": "#3b2618",
+      "behind": true
+     },
+     {
+      "shape": "blob",
+      "at": [
+       -0.1,
+       -0.5
+      ],
+      "size": [
+       2.05,
+       1.25
+      ],
+      "color": "#3b2618"
+     }
+    ],
+    "face": [],
+    "top": {
+     "color": "#2f7fbf",
+     "pattern": "plain",
+     "length": "knee",
+     "sleeves": "long",
+     "cut": "straight"
+    },
+    "bottom": {
+     "color": "#efe2c4",
+     "pattern": "plain",
+     "length": "ankle",
+     "cut": "fitted"
+    },
+    "shoes": "#2a2a2e",
+    "extras": [
+     {
+      "on": "head",
+      "what": "thin reading glasses",
+      "marks": [
+       {
+        "shape": "ring",
+        "at": [
+         0.12,
+         -0.1
+        ],
+        "size": [
+         0.47,
+         0.47
+        ],
+        "color": "#2a2a2e"
+       },
+       {
+        "shape": "ring",
+        "at": [
+         0.62,
+         -0.1
+        ],
+        "size": [
+         0.47,
+         0.47
+        ],
+        "color": "#2a2a2e"
+       },
+       {
+        "shape": "line",
+        "at": [
+         0.37,
+         -0.12
+        ],
+        "size": [
+         0.2,
+         0.05
+        ],
+        "color": "#2a2a2e"
+       }
+      ]
+     },
+     {
+      "on": "neck",
+      "what": "thin cotton scarf (orna) draped over the",
+      "marks": [
+       {
+        "shape": "rect",
+        "at": [
+         0,
+         0.55
+        ],
+        "size": [
+         1.3,
+         0.3
+        ],
+        "color": "#7d2b33"
+       },
+       {
+        "shape": "rect",
+        "at": [
+         -0.5,
+         1.05
+        ],
+        "size": [
+         0.3,
+         0.9
+        ],
+        "color": "#7d2b33"
+       }
+      ]
+     }
+    ]
+   },
+   "voice": "An adult Bangladeshi woman with a mid-range voice, stern and firm, speaking at an easy pace. Calm and measured, with short pauses that make every question land like a verdict"
+  }
+ ],
+ "staging": {
+  "sets": [
+   {
+    "place": "room",
+    "light": "day",
+    "wall": "#f3e6c8",
+    "floor": "#b9744c",
+    "backdrop": "none",
+    "pieces": [
+     {
+      "id": "window",
+      "kind": "built",
+      "build": "window",
+      "x": 20
+     },
+     {
+      "id": "woodsofa",
+      "kind": "built",
+      "build": "woodsofa",
+      "x": 50
+     },
+     {
+      "id": "wallclock",
+      "kind": "built",
+      "build": "wallclock",
+      "x": 80
+     }
+    ]
+   }
+  ],
+  "shots": [
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     },
+     {
+      "t": 0.5,
+      "size": "medium",
+      "on": "mother",
+      "cut": false,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "mother": [
+      {
+       "t": 0,
+       "at": "woodsofa.sit",
+       "walk": false,
+       "pose": "sit:point",
+       "mood": "stern",
+       "hold": "phone",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "sit:point",
+       "mood": "stern",
+       "emote": "question",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "ghotok": [
+      {
+       "t": 0,
+       "at": "woodsofa.front",
+       "walk": false,
+       "pose": "stand",
+       "mood": "nervous",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.05,
+       "pose": "startled",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "mother",
+    "fx": [
+     {
+      "t": 0.3,
+      "text": "পিপ পিপ!",
+      "at": "window"
+     }
+    ]
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "medium",
+      "on": "ghotok",
+      "angle": "side"
+     }
+    ],
+    "actors": {
+     "ghotok": [
+      {
+       "t": 0,
+       "pose": "shrug",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "wave",
+       "mood": "happy",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "mother": [
+      {
+       "t": 0,
+       "pose": "sit:armsCrossed",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "ghotok",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "two",
+      "on": "ghotok",
+      "angle": "eye"
+     },
+     {
+      "t": 0.5,
+      "size": "medium",
+      "on": "ghotok",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "ghotok": [
+      {
+       "t": 0,
+       "pose": "point",
+       "mood": "happy",
+       "emote": "sparkle",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "cheer",
+       "mood": "happy",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "mother": [
+      {
+       "t": 0.1,
+       "pose": "sit:armsCrossed",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "ghotok",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "medium",
+      "on": "mother",
+      "angle": "low"
+     },
+     {
+      "t": 0.6,
+      "size": "close",
+      "on": "ghotok",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "mother": [
+      {
+       "t": 0,
+       "pose": "sit:think",
+       "mood": "stern",
+       "emote": "question",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.55,
+       "pose": "sit:point",
+       "mood": "angry",
+       "emote": "anger",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "ghotok": [
+      {
+       "t": 0,
+       "pose": "shrug",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "mother",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "medium",
+      "on": "ghotok",
+      "angle": "eye"
+     },
+     {
+      "t": 0.6,
+      "size": "close",
+      "on": "mother",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "ghotok": [
+      {
+       "t": 0,
+       "pose": "hide",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "startled",
+       "mood": "shock",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "mother": [
+      {
+       "t": 0.5,
+       "pose": "sitStartled",
+       "mood": "shock",
+       "emote": "surprise",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "ghotok",
+    "fx": [
+     {
+      "t": 0.6,
+      "text": "ধপ!",
+      "at": "woodsofa"
+     }
+    ]
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "two",
+      "on": "mother",
+      "angle": "eye"
+     },
+     {
+      "t": 0.55,
+      "size": "close",
+      "on": "ghotok",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "mother": [
+      {
+       "t": 0,
+       "pose": "sit:handsHips",
+       "mood": "angry",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.5,
+       "pose": "sit:fingerUp",
+       "mood": "angry",
+       "emote": "anger",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "ghotok": [
+      {
+       "t": 0,
+       "pose": "slump",
+       "mood": "sad",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.7,
+       "pose": "startled",
+       "mood": "shock",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "mother",
+    "fx": []
+   }
+  ]
+ },
+ "things": [],
+ "builds": [
+  {
+   "id": "window",
+   "what": "window letting in afternoon light",
+   "use": "wall",
+   "size": [
+    200,
+    140,
+    22
+   ],
+   "places": 0,
+   "hangs": 150,
+   "parts": [
+    {
+     "shape": "box",
+     "at": [
+      0,
+      126,
+      5
+     ],
+     "size": [
+      158,
+      8,
+      10
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      4,
+      5
+     ],
+     "size": [
+      158,
+      8,
+      10
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -75,
+      65,
+      5
+     ],
+     "size": [
+      8,
+      122,
+      10
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      75,
+      65,
+      5
+     ],
+     "size": [
+      8,
+      122,
+      10
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "panel",
+     "at": [
+      0,
+      65,
+      4
+     ],
+     "size": [
+      142,
+      122,
+      2
+     ],
+     "color": "#bfe3f2",
+     "glow": true,
+     "finish": "glass"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      65,
+      5
+     ],
+     "size": [
+      4,
+      122,
+      6
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      65,
+      5
+     ],
+     "size": [
+      142,
+      4,
+      6
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      2,
+      12
+     ],
+     "size": [
+      168,
+      4,
+      20
+     ],
+     "color": "#efe2c4",
+     "round": 0.2,
+     "finish": "plain"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -88,
+      70,
+      14
+     ],
+     "size": [
+      24,
+      140,
+      4
+     ],
+     "color": "#d9b85c",
+     "round": 0.3,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      88,
+      70,
+      14
+     ],
+     "size": [
+      24,
+      140,
+      4
+     ],
+     "color": "#d9b85c",
+     "round": 0.3,
+     "finish": "cloth"
+    }
+   ]
+  },
+  {
+   "id": "woodsofa",
+   "what": "wooden sofa with cushions",
+   "use": "seat",
+   "size": [
+    172,
+    85,
+    74
+   ],
+   "places": 3,
+   "seatHeight": 45,
+   "seatX": [
+    -60,
+    0,
+    60
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "at": [
+      0,
+      12.5,
+      37
+     ],
+     "size": [
+      170,
+      25,
+      72
+     ],
+     "color": "#7a4e2d",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      55,
+      7
+     ],
+     "size": [
+      170,
+      60,
+      12
+     ],
+     "color": "#7a4e2d",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -77,
+      31,
+      37
+     ],
+     "size": [
+      16,
+      62,
+      72
+     ],
+     "color": "#7a4e2d",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      77,
+      31,
+      37
+     ],
+     "size": [
+      16,
+      62,
+      72
+     ],
+     "color": "#7a4e2d",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -77,
+      64,
+      37
+     ],
+     "size": [
+      18,
+      4,
+      74
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      77,
+      64,
+      37
+     ],
+     "size": [
+      18,
+      4,
+      74
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -56,
+      35,
+      41
+     ],
+     "size": [
+      42,
+      20,
+      58
+     ],
+     "color": "#2f7fbf",
+     "round": 0.3,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      35,
+      41
+     ],
+     "size": [
+      42,
+      20,
+      58
+     ],
+     "color": "#2f7fbf",
+     "round": 0.3,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      56,
+      35,
+      41
+     ],
+     "size": [
+      42,
+      20,
+      58
+     ],
+     "color": "#2f7fbf",
+     "round": 0.3,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -56,
+      64,
+      15
+     ],
+     "size": [
+      42,
+      38,
+      10
+     ],
+     "color": "#f2c81e",
+     "round": 0.4,
+     "tilt": -8,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      64,
+      15
+     ],
+     "size": [
+      42,
+      38,
+      10
+     ],
+     "color": "#f2c81e",
+     "round": 0.4,
+     "tilt": -8,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      56,
+      64,
+      15
+     ],
+     "size": [
+      42,
+      38,
+      10
+     ],
+     "color": "#f2c81e",
+     "round": 0.4,
+     "tilt": -8,
+     "finish": "cloth"
+    }
+   ]
+  },
+  {
+   "id": "wallclock",
+   "what": "round clock hanging on white wall",
+   "use": "wall",
+   "size": [
+    40,
+    40,
+    11
+   ],
+   "places": 0,
+   "hangs": 160,
+   "parts": [
+    {
+     "shape": "ball",
+     "at": [
+      0,
+      20,
+      3
+     ],
+     "size": [
+      40,
+      40,
+      4
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      0,
+      20,
+      5.5
+     ],
+     "size": [
+      34,
+      34,
+      4
+     ],
+     "color": "#efe2c4",
+     "finish": "plain"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      0,
+      36,
+      8
+     ],
+     "size": [
+      4,
+      4,
+      4
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      0,
+      4,
+      8
+     ],
+     "size": [
+      4,
+      4,
+      4
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      16,
+      20,
+      8
+     ],
+     "size": [
+      4,
+      4,
+      4
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      -16,
+      20,
+      8
+     ],
+     "size": [
+      4,
+      4,
+      4
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      0,
+      20,
+      9
+     ],
+     "size": [
+      4,
+      4,
+      4
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      28,
+      9
+     ],
+     "size": [
+      3,
+      16,
+      4
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "box",
+     "at": [
+      4,
+      20,
+      9
+     ],
+     "size": [
+      12,
+      3,
+      4
+     ],
+     "color": "#2a2a2e",
+     "tilt": -60
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      20,
+      2
+     ],
+     "size": [
+      4,
+      6,
+      4
+     ],
+     "color": "#b8c0c8",
+     "finish": "metal"
+    }
+   ]
+  }
+ ],
+ "production": {
+  "understood": "বিয়ের ঘটকের মজার গল্প: ঘটক বড় বড় মিথ্যা বলে পাত্রের প্রশংসা করে, আর শেষে মিথ্যার জালে তাকেই ধরা পড়তে হয়।",
+  "input": "idea",
+  "keepWords": false,
+  "genre": [
+   "comedy",
+   "lesson"
+  ],
+  "tone": "হালকা, ব্যঙ্গাত্মক, দ্রুত",
+  "audience": "বাংলাদেশের তরুণ-তরুণী ও পরিবার, যারা বিয়ের ঘটকালির মজা বোঝে",
+  "logline": "মেয়ের মায়ের কাছে দুবাই-ফেরত পাত্রের গল্প বেচতে গিয়ে ঘটক নিজের মিথ্যাতেই ধরা পড়ে।",
+  "format": "story",
+  "people": "cast",
+  "facts": [],
+  "hooks": [
+   "ছেলে দুবাইয়ে? তাহলে ফোনে রিকশার হর্ন কেন?",
+   "ছেলের বেতন এক লাখ, বলেছেন তো ঘটক সাহেব?",
+   "ঘটক সাহেব, ছেলের বাবা আসলে কী করেন?"
+  ],
+  "hook": "ছেলে দুবাইয়ে? তাহলে ফোনে রিকশার হর্ন কেন?",
+  "beats": [
+   "ছেলে দুবাইয়ে? তাহলে ফোনে রিকশার হর্ন কেন?",
+   "ওটা… দুবাইয়ের জ্যামের হর্ন আপা।",
+   "আচ্ছা। ছেলের বাবা কী করেন?",
+   "বড় ব্যবসায়ী। ঢাকায় তিনটা রিকশার গ্যারেজ।",
+   "গ্যারেজ? আমার দেবর তো ওই গ্যারেজেই কাজ করে।",
+   "ওই… সে তো আমার ভাগ্নে আপা!",
+   "তাহলে আপনার ভাগ্নেকে বলেন, রিকশার হর্নটা এবার বন্ধ করতে।"
+  ],
+  "ending": "তাহলে আপনার ভাগ্নেকে বলেন, রিকশার হর্নটা এবার বন্ধ করতে।",
+  "cast": [
+   {
+    "id": "ghotok",
+    "role": "ঘটক, মিথ্যা বলে কমিশন আদায় করতে চায়",
+    "personality": "চালাক, কথার জাদুকর; চায় বড় কমিশন; দোষ: বেশি বানিয়ে বলে; অভ্যাস: 'আপা, একদম নিশ্চিত' বলা",
+    "delivery": "দ্রুত, আত্মবিশ্বাসী, মাঝে মাঝে ঢোক গেলে"
+   },
+   {
+    "id": "mother",
+    "role": "মেয়ের মা, সন্দেহপ্রবণ, শেষে জাল ছিঁড়ে দেয়",
+    "personality": "শান্ত, তীক্ষ্ণ নজর; চায় মেয়ের ভালো পাত্র; দোষ: একটু কড়া; অভ্যাস: প্রশ্নের পর ছোট বিরতি নেওয়া",
+    "delivery": "ধীরে, ঠান্ডা, শেষ লাইনে ব্যঙ্গের সুরে"
+   }
+  ],
+  "places": [
+   {
+    "name": "মেয়ের মায়ের ড্রয়িংরুম",
+    "look": "সাদা দেয়াল, কাঠের সোফা, দেয়ালে ঘড়ি, জানালায় বিকেলের আলো"
+   }
+  ],
+  "look": "উষ্ণ বিকেলের আলো, ঘরোয়া রং, হাসির মধ্যেও একটু টানটান উত্তেজনা",
+  "narrator": null,
+  "music": "হালকা সেতার-ধাঁচের ব্যাকগ্রাউন্ড, শেষে এক মুহূর্তের নীরবতা",
+  "pacing": "দ্রুত লাইন, প্রতিটি লাইন আগেরটার চেয়ে ভারী"
+ },
+ "brief": {
+  "logline": "মেয়ের মায়ের কাছে দুবাই-ফেরত পাত্রের গল্প বেচতে গিয়ে ঘটক নিজের মিথ্যাতেই ধরা পড়ে।",
+  "genre": [
+   "comedy",
+   "lesson"
+  ],
+  "tone": "হালকা, ব্যঙ্গাত্মক, দ্রুত",
+  "format": "story",
+  "people": "cast",
+  "style": "toonWorld",
+  "scenes": [
+   {
+    "line": "ছেলে দুবাইয়ে? তাহলে ফোনে রিকশার হর্ন বাজছে কেন?",
+    "speaker": "mother",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "mother",
+     "ghotok"
+    ],
+    "emotion": "stern",
+    "beat": "hook",
+    "focus": "mother",
+    "event": "none"
+   },
+   {
+    "line": "আরে আপা, ওটা দুবাইয়ের শেখদের স্পেশাল জ্যামের হর্ন!",
+    "speaker": "ghotok",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "ghotok",
+     "mother"
+    ],
+    "emotion": "nervous",
+    "beat": "build",
+    "focus": "ghotok",
+    "event": "none"
+   },
+   {
+    "line": "ছেলের বাবাও বিশাল ব্যবসায়ী, ঢাকায় তিনটা রিকশার গ্যারেজ!",
+    "speaker": "ghotok",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "ghotok",
+     "mother"
+    ],
+    "emotion": "happy",
+    "beat": "build",
+    "focus": "ghotok",
+    "event": "none"
+   },
+   {
+    "line": "গ্যারেজ? আমার ছোট দেবর তো ওই গ্যারেজেরই মেকানিক!",
+    "speaker": "mother",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "mother",
+     "ghotok"
+    ],
+    "emotion": "stern",
+    "beat": "turn",
+    "focus": "mother",
+    "event": "none"
+   },
+   {
+    "line": "ইয়ে… পাত্র তো আসলে আমার নিজের ভাগ্নে আপা!",
+    "speaker": "ghotok",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "ghotok",
+     "mother"
+    ],
+    "emotion": "nervous",
+    "beat": "turn",
+    "focus": "ghotok",
+    "event": "reveal"
+   },
+   {
+    "line": "তাহলে ভাগ্নেকে বলেন, রিকশার প্যাডেল থামিয়ে হর্নটা বন্ধ করতে।",
+    "speaker": "mother",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "mother",
+     "ghotok"
+    ],
+    "emotion": "angry",
+    "beat": "payoff",
+    "focus": "mother",
+    "event": "none"
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "mother's drawing room",
+    "kind": "living",
+    "indoor": true,
+    "time": "day",
+    "backdrop": "none",
+    "pieces": [
+     {
+      "id": "woodsofa",
+      "what": "wooden sofa with cushions",
+      "use": "seat",
+      "size": "large",
+      "usedBy": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     },
+     {
+      "id": "wallclock",
+      "what": "round clock hanging on white wall",
+      "use": "wall",
+      "size": "small",
+      "usedBy": [
+       0
+      ]
+     },
+     {
+      "id": "window",
+      "what": "window letting in afternoon light",
+      "use": "wall",
+      "size": "large",
+      "usedBy": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     }
+    ]
+   }
+  ],
+  "roster": [
+   {
+    "id": "ghotok",
+    "kind": "lead",
+    "role": "Rahman Ghotok, a matchmaker who lies for his commission",
+    "relation": "matchmaker for the daughter's proposal, and the groom's maternal uncle"
+   },
+   {
+    "id": "mother",
+    "kind": "lead",
+    "role": "suspicious daughter's mother, Shirin Apa, who ends the lie",
+    "relation": "the daughter's mother"
+   }
+  ],
+  "carried": [],
+  "look": {
+   "palette": "sunny-home",
+   "why": "A daytime drawing-room comedy where the matchmaker's lie gets caught; warm sunny colours keep the satire light, and a sparse room keeps the rickshaw-horn punchline easy to read on a phone.",
+   "warmth": "warm",
+   "density": "sparse",
+   "maxPieces": 3,
+   "clothes": [
+    "#d64545",
+    "#2f7fbf",
+    "#f2c81e",
+    "#2e9e6b",
+    "#8455c7",
+    "#ef7d22"
+   ],
+   "bottoms": [
+    "#3b3f52",
+    "#5a4a3f",
+    "#e9e2d0"
+   ],
+   "accent": "#f2c81e",
+   "places": [
+    {
+     "wall": "#f3e6c8",
+     "floor": "#b9744c"
+    }
+   ]
+  },
+  "cast": [
+   {
+    "id": "ghotok",
+    "slot": "c1",
+    "says": "A matchmaker in a red panjabi with a thin moustache, a slick grin, and a leather bag always in hand.",
+    "voice": "An adult Bangladeshi man with a mid-range voice, lively and bright, speaking quickly. Smooth, quick, and overconfident, with a sweet sales-pitch rhythm that rushes past any doubt"
+   },
+   {
+    "id": "mother",
+    "slot": "c2",
+    "says": "A composed mother in a blue kameez with a tidy bun and thin reading glasses, who misses nothing.",
+    "voice": "An adult Bangladeshi woman with a mid-range voice, stern and firm, speaking at an easy pace. Calm and measured, with short pauses that make every question land like a verdict"
+   }
+  ],
+  "sets": [
+   {
+    "place": "p1",
+    "look": "A tidy Bangladeshi drawing room in the afternoon, with light from the window falling on a wooden sofa and a round clock on the white wall.",
+    "pieces": [
+     "window",
+     "woodsofa",
+     "wallclock"
+    ]
+   }
+  ],
+  "blocking": [
+   {
+    "present": [
+     "mother",
+     "ghotok"
+    ]
+   },
+   {
+    "present": [
+     "mother",
+     "ghotok"
+    ]
+   },
+   {
+    "present": [
+     "mother",
+     "ghotok"
+    ]
+   },
+   {
+    "present": [
+     "mother",
+     "ghotok"
+    ]
+   },
+   {
+    "present": [
+     "mother",
+     "ghotok"
+    ]
+   },
+   {
+    "present": [
+     "mother",
+     "ghotok"
+    ]
+   }
+  ],
+  "sources": {
+   "brief": "ai",
+   "art": "ai",
+   "casting:ghotok": "ai",
+   "casting:mother": "ai",
+   "build:woodsofa": "ai",
+   "build:wallclock": "ai",
+   "build:window": "ai",
+   "sets:p1": "ai",
+   "director:1-6": "ai",
+   "camera": "ai"
+  }
+ },
+ "scenes": [
+  {
+   "id": "s_mxpp3xsj_p_xu29",
+   "headline": "দুবাইয়ে রিকশার হর্ন?",
+   "subtext": "",
+   "voiceover": "ছেলে দুবাইয়ে? তাহলে ফোনে রিকশার হর্ন বাজছে কেন?",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "দুবাইয়ে",
+    "রিকশার হর্ন"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "mother",
+     "mood": "angry",
+     "pose": "hips"
+    },
+    {
+     "who": "ghotok",
+     "mood": "worried",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "mother",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "day",
+    "palette": {
+     "main": "#f7efe3",
+     "second": "#8b5e3c",
+     "accent": "#f2b705"
+    },
+    "detail": "সোফা ও চায়ের টেবিল"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "কড়া ও তীক্ষ্ণ গলায়, ভুরু কুঁচকে সরাসরি প্রশ্ন",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/1965f7bb-fbb2-4ed5-8268-d12664b213dd/s_mxpp3xsj_p_xu29-51b01c7e3b.wav",
+   "audioDurationSec": 3.46,
+   "words": null
+  },
+  {
+   "id": "s_mxpp3xsk_q_f3r3",
+   "headline": "দুবাইয়ের ট্রাফিক জ্যাম!",
+   "subtext": "",
+   "voiceover": "আরে আপা, ওটা দুবাইয়ের শেখদের স্পেশাল জ্যামের হর্ন!",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "শেখদের",
+    "জ্যামের হর্ন"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "ghotok",
+     "mood": "sly",
+     "pose": "point"
+    },
+    {
+     "who": "mother",
+     "mood": "think",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "ghotok",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "day",
+    "palette": {
+     "main": "#f7efe3",
+     "second": "#8b5e3c",
+     "accent": "#f2b705"
+    },
+    "detail": "সোফা ও চায়ের টেবিল"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "দ্রুত ঢোক গিলে, বাড়িয়ে বানিয়ে বলার মতো আত্মবিশ্বাসী গলা",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/1965f7bb-fbb2-4ed5-8268-d12664b213dd/s_mxpp3xsk_q_f3r3-c9e8e2f100.wav",
+   "audioDurationSec": 3.1,
+   "words": null
+  },
+  {
+   "id": "s_mxpp3xsk_r_mdrq",
+   "headline": "তিনটা গ্যারেজের মালিক",
+   "subtext": "",
+   "voiceover": "ছেলের বাবাও বিশাল ব্যবসায়ী, ঢাকায় তিনটা রিকশার গ্যারেজ!",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "তিনটা",
+    "গ্যারেজ"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "ghotok",
+     "mood": "excited",
+     "pose": "armsup"
+    },
+    {
+     "who": "mother",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "ghotok",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "day",
+    "palette": {
+     "main": "#f7efe3",
+     "second": "#8b5e3c",
+     "accent": "#f2b705"
+    },
+    "detail": "সোফা ও চায়ের টেবিল"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "গর্বভরে বুক ফুলিয়ে, সুর চড়িয়ে বলা",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/1965f7bb-fbb2-4ed5-8268-d12664b213dd/s_mxpp3xsk_r_mdrq-baf15c600d.wav",
+   "audioDurationSec": 3.66,
+   "words": null
+  },
+  {
+   "id": "s_mxpp3xsk_s_ra7d",
+   "headline": "দেবর কাজ করে ওখানে!",
+   "subtext": "",
+   "voiceover": "গ্যারেজ? আমার ছোট দেবর তো ওই গ্যারেজেরই মেকানিক!",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "ছোট দেবর",
+    "মেকানিক"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "mother",
+     "mood": "sly",
+     "pose": "point"
+    },
+    {
+     "who": "ghotok",
+     "mood": "shock",
+     "pose": "scared"
+    }
+   ],
+   "speaker": "mother",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "day",
+    "palette": {
+     "main": "#f7efe3",
+     "second": "#8b5e3c",
+     "accent": "#f2b705"
+    },
+    "detail": "সোফা ও চায়ের টেবিল"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "শান্ত, রহস্যময় হাসি দিয়ে ঠান্ডা গলায়",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/1965f7bb-fbb2-4ed5-8268-d12664b213dd/s_mxpp3xsk_s_ra7d-f6580afa7b.wav",
+   "audioDurationSec": 4.23,
+   "words": null
+  },
+  {
+   "id": "s_mxpp3xsk_t_0w7y",
+   "headline": "নিজের ভাগ্নে ফাঁস",
+   "subtext": "",
+   "voiceover": "ইয়ে… পাত্র তো আসলে আমার নিজের ভাগ্নে আপা!",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "নিজের ভাগ্নে"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "ghotok",
+     "mood": "scared",
+     "pose": "shrug"
+    },
+    {
+     "who": "mother",
+     "mood": "angry",
+     "pose": "hips"
+    }
+   ],
+   "speaker": "ghotok",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "day",
+    "palette": {
+     "main": "#f7efe3",
+     "second": "#8b5e3c",
+     "accent": "#f2b705"
+    },
+    "detail": "সোফা ও চায়ের টেবিল"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "তোতলানো স্বরে, কাঁচুমাচু হয়ে ভয় পাওয়া গলায়",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/1965f7bb-fbb2-4ed5-8268-d12664b213dd/s_mxpp3xsk_t_0w7y-e747b6c645.wav",
+   "audioDurationSec": 4.49,
+   "words": null
+  },
+  {
+   "id": "s_mxpp3xsk_u_uuxd",
+   "headline": "হর্ন বন্ধ করতে বলেন",
+   "subtext": "",
+   "voiceover": "তাহলে ভাগ্নেকে বলেন, রিকশার প্যাডেল থামিয়ে হর্নটা বন্ধ করতে।",
+   "durationSec": 4.4,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "প্যাডেল থামিয়ে",
+    "হর্নটা বন্ধ"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "mother",
+     "mood": "laugh",
+     "pose": "point"
+    },
+    {
+     "who": "ghotok",
+     "mood": "pain",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "mother",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "day",
+    "palette": {
+     "main": "#f7efe3",
+     "second": "#8b5e3c",
+     "accent": "#f2b705"
+    },
+    "detail": "সোফা ও চায়ের টেবিল"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "কড়া ব্যঙ্গাত্মক হাসি দিয়ে শেষ মোক্ষম আঘাত",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/1965f7bb-fbb2-4ed5-8268-d12664b213dd/s_mxpp3xsk_u_uuxd-23c9e0e27f.wav",
+   "audioDurationSec": 3.75,
+   "words": null
+  }
+ ]
+}

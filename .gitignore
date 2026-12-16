@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+/tmp-renders
+/.demo
+
+# local test output, backups and demo data (never pushed)
+/test-videos
+/backups
+/public/demo
+/.claude
+.DS_Store
+*.log

@@ -1,0 +1,255 @@
+import React from "react";
+import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { OneWordCaption } from "../components/Overlays";
+import { FONT_STACK } from "../fonts";
+import { scatterPieces } from "../stage2d/draw";
+import { ThingView } from "../stage2d/thing";
+import type { TemplateSceneProps } from "../templates/types";
+import { BASE, FLOOR, H, W, type Layout } from "./catalog";
+import { ART, type PP } from "./pieces";
+import { restyle } from "./restyle";
+import { DEFAULT_CHAR, clamp, easeBack, headOf, mix, playScene, pointOf, type ActorNow } from "./play";
+import { Life } from "./life";
+import { EmoteMark } from "./emote";
+import { DIM, HOLDS, solve, type Held } from "./rig";
+import { artStyle } from "./styles";
+import type { CamKey, Light } from "./types";
+
+/**
+ * The stage: plays a staging (types.ts) in an art style (styles/). The stage knows where everything is and
+ * what happens next; it draws nothing itself. People, the world, each set piece, the night and the speech
+ * are all handed to the art style, so two art styles never look like the same drawing recoloured.
+ */
+type Box = { cx: number; cy: number; h: number };
+function frameFor(k: CamKey, actors: ActorNow[], marks: Layout["marks"], headK = 1): Box {
+  const seen = actors.filter((a) => a.x > -60 && a.x < W + 60 && !a.spot.endsWith(".outside"));
+  if (k.size === "insert" && k.on && marks[k.on]) { const m = marks[k.on]; return { cx: m.x, cy: m.y, h: m.h }; }
+  if (k.size === "two" && seen.length >= 2) {
+    const hs = seen.map(headOf);
+    const x0 = Math.min(...hs.map((h) => h.x)), x1 = Math.max(...hs.map((h) => h.x));
+    const y = hs.reduce((s, h) => s + h.y, 0) / hs.length;
+    // room at each side for a whole head and an arm, whatever size this art style draws heads
+    return { cx: (x0 + x1) / 2, cy: y + 190, h: Math.max(1000, (x1 - x0 + 2 * (180 + 74 * headK * 1.25)) * (H / W)) };
+  }
+  const a = seen.find((x) => x.who === k.on) ?? (k.size === "wide" ? undefined : seen[0]);
+  if (!a || k.size === "wide") return { cx: 540, cy: 960, h: 1920 };
+  const hd = headOf(a), hp = pointOf(a, "hip");
+  if (a.thingPx) return { cx: hd.x, cy: a.y - a.thingPx * 0.5, h: Math.max(700, a.thingPx * (k.size === "close" ? 1.5 : 2.3)) };
+  // a close-up of a big-headed style stands further back, so the bubble has room above the head
+  if (k.size === "close" && seen.length < 4) return { cx: hd.x + a.face * 20 * a.scale, cy: hd.y + 60 - (headK - 1) * 120, h: 760 * a.scale * (1 + (headK - 1) * 0.9) };
+  // a medium shot is one person: a neighbour is either wholly in it or wholly out of it, never cut by the edge
+  const h = 1120 * a.scale, halfW = (h * (W / H)) / 2, headW = 74 * headK * a.scale + 60;
+  let cx = (hd.x + hp.x) / 2 + a.face * 40;
+  const near = seen.filter((o) => o !== a).map((o) => headOf(o)).filter((o) => Math.abs(o.x - cx) < halfW + headW);
+  const beside = near.filter((o) => Math.abs(o.x - hd.x) < 400).sort((p, q) => Math.abs(p.x - hd.x) - Math.abs(q.x - hd.x))[0];
+  if (beside) { const x0 = Math.min(hd.x, beside.x), x1 = Math.max(hd.x, beside.x); return { cx: (x0 + x1) / 2, cy: (hd.y + hp.y) / 2 + 60, h: Math.max(h, (x1 - x0 + 2 * (150 + 74 * headK * 1.25)) * (H / W)) }; }
+  for (const o of near) cx += (hd.x > o.x ? 1 : -1) * Math.min(110, halfW + headW - Math.abs(o.x - cx));
+  return { cx, cy: (hd.y + hp.y) / 2 + 60, h };
+}
+function view(b: Box, focusY: number) {
+  const s = Math.max(1, H / b.h);
+  return { s, tx: clamp(W / 2 - b.cx * s, W - W * s, 0), ty: clamp(H * focusY - b.cy * s, H - H * s, 0) };
+}
+
+/**
+ * One scene of a staged video. Every scene in the same place looks at the same world: the set and the actors
+ * carry on from the scene before, and only the camera cuts.
+ */
+export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timeline, durationInFrames, from }) => {
+  const frame = useCurrentFrame();
+  const pl = playScene(timeline, scene, index, frame, durationInFrames, from);
+  const { g, shot, plan, layout, things, actors, dark, night, speaker, talking, talk, screen, chars } = pl;
+  const rigHeld = (h: string | null): Held => ((HOLDS as readonly string[]).includes(h ?? "") ? (h as Held) : null);
+  const style = artStyle(timeline.template);
+  // a style that draws its own night (chalk on black) is told; the others are darkened or washed over
+  const ownDark = dark && style.night.mode === "own";
+  const pps: PP[] = pl.pieces.map(({ p, st }) => ({ p, st, frame: g, night, dark, room: plan.place === "room" }));
+  const ctx = { dark: ownDark, uid: `st${index}` };
+
+  // camera: cut to this scene's first framing, then move or cut between its keys
+  let box = frameFor(pl.cam, actors, layout.marks, style.head);
+  if (pl.camFrom && pl.glide < 1) {
+    const a = frameFor(pl.camFrom, actors, layout.marks, style.head);
+    box = { cx: mix(a.cx, box.cx, pl.glide), cy: mix(a.cy, box.cy, pl.glide), h: mix(a.h, box.h, pl.glide) };
+  }
+  box = { ...box, h: box.h / pl.push };
+  // something is happening: the picture holds whoever does it and what it is done to, whatever the shot was
+  if (pl.act.focus) { const f = pl.act.focus, cx = (f.x0 + f.x1) / 2, need = Math.max(1150, (f.x1 - f.x0 + 420) * (H / W)); if (Math.abs(box.cx - cx) + (f.x1 - f.x0) / 2 + 150 > (box.h * (W / H)) / 2) box = { cx, cy: (f.top + f.bottom) / 2 + 40, h: need }; }
+  // an explainer scene shows a board in the top half: the people play below it, and the line is captioned
+  const board = !!scene.visual;
+  if (board) { const who = speaker ?? actors[0]; box = who ? frameFor({ t: 0, size: "medium", on: who.who }, actors, layout.marks, style.head) : box; box = { ...box, h: Math.min(1920, box.h * 1.45) }; }
+  const v = board ? view(box, 0.8) : view(box, pl.cam.size === "wide" || pl.cam.size === "insert" ? 0.5 : pl.cam.size === "close" ? 0.54 + (style.head - 1) * 0.2 : 0.47 + (style.head - 1) * 0.1);
+  // the director's camera angle, on a flat stage: the whole picture tips a little, as if the camera stood low, high or to one side
+  const tip = (k?: { angle?: string; on?: string }): [number, number] => k?.angle === "low" ? [6.5, 0] : k?.angle === "high" ? [-7, 0] : k?.angle === "side" ? [0, (actors.find((x) => x.who === k.on)?.face ?? 1) * -9] : [0, 0];
+  const tipNow = tip(pl.cam), tipFrom = pl.camFrom && pl.glide < 1 ? tip(pl.camFrom) : tipNow;
+  const tiltX = board ? 0 : mix(tipFrom[0], tipNow[0], pl.glide), tiltY = board ? 0 : mix(tipFrom[1], tipNow[1], pl.glide);
+  const toScreen = (p: { x: number; y: number }) => ({ x: p.x * v.s + v.tx, y: p.y * v.s + v.ty });
+
+  // light
+  const lights: Light[] = pps.flatMap((pp) => ART[pp.p.kind]?.lights?.(pp) ?? []);
+  for (const a of actors) if (a.held === "phone") { const h = pointOf(a, "haN"); lights.push({ kind: "spot", x: h.x, y: h.y - 30, r: 300 + Math.sin(g / 3) * 10, strength: 0.92, color: screen }); }
+  const uid = `st${index}`;
+
+  const drawActor = (a: ActorNow) => {
+    // a speaker who is only standing or sitting talks with their hands
+    const speaking = speaker?.who === a.who && talking;
+    const idle = a.pose.armN[1] < 70 && a.pose.lean > -40;
+    const pose = speaking && idle ? { ...a.pose, armN: [a.pose.armN[0] + 22 + Math.sin(frame / 5) * 8, a.pose.armN[1] + 62 + Math.sin(frame / 4) * 16] as [number, number], head: a.pose.head + Math.sin(frame / 6) * 3 } : a.pose;
+    const th = a.thingPx ? things.get(a.who) : undefined;
+    const body = th ? (
+      <g transform={`translate(${a.x} ${a.y})`}><ThingView thing={th} medium={style.thing} px={a.thingPx!} f={g} facing={a.face} talk={speaking ? talk : null} /></g>
+    ) : (
+      <g transform={`translate(${a.x} ${a.y}) scale(${a.face * a.scale} ${a.scale})`}>
+        <style.Actor d={{ char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: a.mood, talk: speaking ? talk : 0, look: a.look, blink: (g + a.who.length * 31) % 96 < 4, held: rigHeld(a.held), screen, frame: g, dark: ownDark }} />
+        {/* a raised finger (the one big gesture that needs it), in the character's own skin and no thicker than a hand.
+            A stick figure's straight arm already is the gesture, so it gets none; an ordinary point gets none either. */}
+        {(() => { const f = pose.finger ?? 0; if (f < 0.7 || style.head < 0.9 || style.ownFinger || rigHeld(a.held) || a.held) return null; const j = solve(pose); if (j.haN.y > j.neck.y) return null;
+          const dx = j.haN.x - j.elN.x, dy = j.haN.y - j.elN.y, l = Math.hypot(dx, dy) || 1, len = 30, x2 = j.haN.x + (dx / l) * len, y2 = j.haN.y + (dy / l) * len;
+          const who = chars.find((c) => c.id === a.who) as { look2?: { skin?: string } } | undefined;
+          return <g><line x1={j.haN.x} y1={j.haN.y} x2={x2} y2={y2} stroke="#2b2a3a" strokeWidth={13} strokeLinecap="round" /><line x1={j.haN.x} y1={j.haN.y} x2={x2} y2={y2} stroke={who?.look2?.skin ?? "#e8b48a"} strokeWidth={7.5} strokeLinecap="round" /></g>; })()}
+        {/* a designed thing carried in the hand (the fish, the marksheet), small and in the style's own hand */}
+        {(() => { const carried = a.held && !rigHeld(a.held) ? things.get(a.held) : undefined; if (!carried) return null; const hand = solve(pose).haN; return <g transform={`translate(${hand.x + 26} ${hand.y + 60})`}><ThingView thing={carried} medium={style.thing} px={Math.min(250, Math.max(130, (carried.height ?? 0.3) * 520))} f={g} shadow={false} /></g>; })()}
+      </g>
+    );
+    if (!a.clip) return <g key={a.who}>{body}</g>;
+    const id = `${uid}c${a.who}`;
+    return <g key={a.who}><clipPath id={id}><rect x={a.clip.x} y={a.clip.y - 400} width={a.clip.w} height={a.clip.h + 400} /></clipPath><g clipPath={`url(#${id})`}>{body}</g></g>;
+  };
+  // a piece that has been knocked over lies where it fell, turned about the foot of its far side
+  const toppled = (p: PP["p"]) => { const t = pl.act.topple[p.id]; if (!t) return undefined; if (p.kind === "thing" && (things.get(p.thing ?? "")?.parts.length ?? 0) >= 3) return undefined; const base = FLOOR + BASE - 30, px = t.angle > 0 ? p.x + p.w * 0.8 : p.x + p.w * 0.2; return `translate(${t.slide} 0) rotate(${t.angle} ${px} ${base})`; };
+  const piece = (pp: PP, part: "Back" | "Over", i: number) => {
+    const { p } = pp;
+    if (p.kind === "thing") {
+      const th = p.thing ? things.get(p.thing) : undefined;
+      if (part !== "Back" || !th) return null;
+      const px = Math.min(900, (th.height ?? 1) * 640), hit = pl.act.topple[p.id];
+      // a stack that is hit comes apart: each can flies off whole (a sub-object), or, in a thing drawn as loose
+      // parts, what was on top flies off piece by piece; what it stood on stays
+      if (hit && th.parts.length >= 3) {
+        const u = Math.min(1, Math.abs(hit.angle) / 86), dir = hit.angle >= 0 ? 1 : -1, k = px / 100;
+        const { staying, flying } = scatterPieces(th);
+        return (
+          <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}>
+            {staying.length ? <ThingView thing={{ ...th, repeat: null, parts: staying }} medium={style.thing} px={px} f={g} /> : null}
+            {flying.map((q, n) => { const far = 60 + ((n * 53) % 150), lowest = Math.max(...q.parts.map((x) => x.y + x.h / 2)), drop = Math.max(0, (100 - lowest) * k - 4), hop = Math.sin(Math.PI * Math.min(1, u * 1.15)) * (50 + ((n * 31) % 70));
+              // a whole can ends lying on its side; a loose part tumbles
+              const turn = q.parts.length > 1 ? 90 + ((n * 67) % 3) * 90 : 140 + ((n * 67) % 200);
+              return <g key={n} transform={`translate(${dir * far * u} ${drop * u * u - hop}) rotate(${dir * u * turn} ${(q.x - 50) * k} ${(q.y - 100) * k})`}><ThingView thing={{ ...th, repeat: null, parts: q.parts }} medium={style.thing} px={px} f={g} shadow={false} /></g>; })}
+          </g>
+        );
+      }
+      return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}><ThingView thing={th} medium={style.thing} px={px} f={g} /></g>;
+    }
+    const C = ART[p.kind]?.[part];
+    if (!C) return null;
+    // the piece says what is there; the art style draws each of its shapes in its own hand, and may lean it
+    const drawn = style.paint ? restyle(<C {...pp} />, style.paint, ctx, p.id + part) : <C {...pp} />;
+    const lean = style.tilt && p.def.row === "back" && !p.def.spots ? ` rotate(${style.tilt(i)} ${p.w / 2} ${BASE})` : "";
+    return <g key={p.id + part} transform={(p.flip ? `translate(${p.x + p.w} ${FLOOR}) scale(-1 1)` : `translate(${p.x} ${FLOOR})`) + lean}>{drawn}</g>;
+  };
+  const row = (r: string) => pps.filter((pp) => pp.p.def.row === r);
+
+  // speech: the bubble goes where it covers nobody's face
+  let bubble: React.ReactNode = null;
+  const said = scene.voiceover.trim();
+  if (speaker && said && !board) {
+    const faces = actors.filter((a) => a.x > -80 && a.x < W + 80 && !a.spot.endsWith(".outside")).map((a) => {
+      const c = toScreen(headOf(a)), r = (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s;
+      return { who: a.who, x: c.x, y: c.y, r };
+    }).filter((f) => f.x > -f.r && f.x < W + f.r && f.y > -f.r && f.y < H + f.r);
+    const me = faces.find((f) => f.who === speaker.who);
+    // a long line gets smaller type and a wider box, never a wall of text
+    const zoom = said.length > 70 ? 0.74 : said.length > 44 ? 0.86 : 1, cw = 30 * zoom;
+    const bw = Math.max(300, Math.min(800, 170 + said.length * cw)) / zoom;
+    const bh = (Math.ceil((said.length * cw) / (bw * zoom - 80)) * 68 * zoom + 84);
+    const hx = me ? me.x : speaker.x < W / 2 ? 0 : W;
+    const xs = [hx - bw / 2 + speaker.face * 50, hx - bw / 2 - 220, hx - bw / 2 + 220, 36, W - bw - 36].map((x) => clamp(x, 30, W - bw - 30));
+    const ys = me ? [me.y - me.r - bh - 64, me.y - me.r - bh - 170, 90, 230, 400, me.y + me.r + 80] : [90, 230];
+    let best = { x: xs[0], y: ys[0], cost: Infinity, down: true };
+    for (const y of ys) for (const x of xs) {
+      if (y < 60 || y + bh > 1560) continue;
+      // how much of any face (with a margin) the box would hide
+      let cover = 0;
+      for (const f of faces) {
+        const m = f.r * 1.08;
+        const ox = Math.min(x + bw, f.x + m) - Math.max(x, f.x - m), oy = Math.min(y + bh, f.y + m) - Math.max(y, f.y - m);
+        if (ox > 0 && oy > 0) cover += ox * oy;
+      }
+      const down = !me || y + bh / 2 < me.y;
+      // near the speaker is best; over their body (below the face) is the last resort
+      const far = me ? Math.abs(x + bw / 2 - me.x) * 0.5 + Math.abs((down ? y + bh : y) - (down ? me.y - me.r : me.y + me.r)) * 0.4 : 0;
+      const cost = cover * 0.5 + far + (down ? 0 : 1200);
+      if (cost < best.cost) best = { x, y, cost, down };
+    }
+    const pop = easeBack(clamp((frame - 2) / 9));
+    bubble = (
+      <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop * zoom})`, transformOrigin: `${clamp(hx - best.x, 0, bw)}px ${best.down ? "100%" : "0%"}`, opacity: clamp(frame / 3) }}>
+        <style.Bubble text={said} tailX={clamp(hx - best.x, 70, bw - 70)} tailDown={best.down} width={bw} pop={pop} />
+      </div>
+    );
+  }
+
+  const nm = style.night;
+  return (
+    <AbsoluteFill style={{ background: "#0b0e1e" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, transformOrigin: "50% 55%", transform: [pl.shake ? `translate(${pl.shake * 16}px, ${-pl.shake * 10}px) scale(1.02)` : "", tiltX || tiltY ? `perspective(2300px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${(1 + Math.max(Math.abs(tiltX), Math.abs(tiltY)) * 0.018).toFixed(3)})` : ""].join(" ").trim() || undefined }}>
+        <defs>
+          <mask id={`${uid}dark`} maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}>
+            <rect width={W} height={H} fill="#fff" />
+            {lights.map((l, i) => l.kind === "poly" ? <path key={i} d={l.d} fill="#000" opacity={l.strength} style={{ filter: "blur(34px)" }} /> : <circle key={i} cx={l.x} cy={l.y} r={l.r} fill={`url(#${uid}hole)`} opacity={l.strength} />)}
+          </mask>
+          <radialGradient id={`${uid}hole`}><stop offset="0" stopColor="#000" /><stop offset="0.45" stopColor="#000" stopOpacity={0.75} /><stop offset="1" stopColor="#000" stopOpacity={0} /></radialGradient>
+          {lights.map((l, i) => l.kind === "spot" ? <radialGradient key={i} id={`${uid}g${i}`}><stop offset="0" stopColor={l.color} stopOpacity={0.5} /><stop offset="1" stopColor={l.color} stopOpacity={0} /></radialGradient> : null)}
+          {style.defs?.(uid)}
+          {/* a hand-drawn line wobbles along its length, but holds still from frame to frame */}
+          {style.wobble ? <filter id={`${uid}wob`} filterUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}><feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves={2} seed={11} result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale={style.wobble} xChannelSelector="R" yChannelSelector="G" /></filter> : null}
+        </defs>
+        <g transform={`translate(${v.tx} ${v.ty}) scale(${v.s})`}>
+          <style.Shell plan={plan} frame={g} uid={uid} dark={ownDark} night={night} />
+          {style.paint ? restyle(<Life plan={plan} frame={g} night={night} />, style.paint, ctx, "life") : <Life plan={plan} frame={g} night={night} />}
+          <g filter={style.wobble ? `url(#${uid}wob)` : undefined}>
+            {row("wall").map((pp, i) => piece(pp, "Back", i))}
+            {row("back").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => (
+              <g key={pp.p.id} transform={toppled(pp.p)}>
+                {piece(pp, "Back", i)}
+                {actors.filter((a) => a.layer === pp.p.id).map(drawActor)}
+                {piece(pp, "Over", i)}
+              </g>
+            ))}
+            {row("floor").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}</g>)}
+            {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
+            {actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
+            {pps.filter((pp) => pl.targets.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}{piece(pp, "Over", i)}</g>)}
+            {actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
+            {/* what is in the air or has come to rest on the ground: the ball, the shoe, the dropped glass */}
+            {pl.act.loose.map((l) => { const th = things.get(l.id); if (!th) return null; const px = Math.min(260, Math.max(140, (th.height ?? 0.3) * 540));
+              return <g key={l.id}><ellipse cx={l.x} cy={l.y + 6} rx={px * 0.34 * Math.max(0.4, 1 - l.lift / 700)} ry={12} fill="#000" opacity={0.2} /><g transform={`translate(${l.x} ${l.y - l.lift}) rotate(${l.rot} 0 ${-px * 0.42})`}><ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} /></g></g>; })}
+            {/* the moment of impact */}
+            {pl.act.bursts.map((b, i) => { const r = 60 + b.age * 16, pts = Array.from({ length: 16 }, (_, k) => { const a2 = (k / 16) * Math.PI * 2 + i, rr = k % 2 ? r * 0.45 : r; return `${b.x + Math.cos(a2) * rr},${b.y + Math.sin(a2) * rr}`; }).join(" ");
+              return <polygon key={i} points={pts} fill="#ffe14d" stroke="#1d1b2e" strokeWidth={9} strokeLinejoin="round" opacity={1 - b.age / 9} />; })}
+          </g>
+          {plan.light === "evening" && nm.mode === "dark" ? <rect width={W} height={H} fill="#ffcf9e" style={{ mixBlendMode: "multiply" }} opacity={0.55} /> : null}
+          {dark && nm.mode !== "own" ? <rect width={W} height={H} fill={nm.mode === "dark" && plan.place === "outdoor" && nm.deep > 0.1 ? "#7c8cc8" : nm.color} mask={`url(#${uid}dark)`} style={{ mixBlendMode: "multiply" }} /> : null}
+          {dark && nm.deep > 0 ? <rect width={W} height={H} fill="#0a0d24" opacity={plan.place === "outdoor" ? nm.deep * 0.4 : nm.deep} mask={`url(#${uid}dark)`} /> : null}
+          {dark && nm.glow > 0 ? lights.map((l, i) => l.kind === "spot"
+            ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.9} fill={`url(#${uid}g${i})`} style={{ mixBlendMode: "screen" }} opacity={Math.min(1, nm.glow)} />
+            : <path key={i} d={l.d} fill={l.color} opacity={l.strength * 0.14 * nm.glow} style={{ mixBlendMode: "screen", filter: "blur(30px)" }} />) : null}
+          {/* on paper a light is a swipe of yellow highlighter */}
+          {dark && nm.mode === "wash" ? lights.map((l, i) => l.kind === "spot" ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.5} fill="#ffe45c" opacity={0.4} style={{ mixBlendMode: "multiply", filter: "blur(8px)" }} /> : null) : null}
+        </g>
+      </svg>
+      {(shot.fx ?? []).map((x, i) => {
+        const f0 = x.t * durationInFrames;
+        if (frame < f0 || frame > f0 + 26 || !layout.marks[x.at]) return null;
+        const p = toScreen(layout.marks[x.at]);
+        const pop = easeBack(clamp((frame - f0) / 7));
+        return <div key={i} style={{ position: "absolute", left: clamp(p.x - 300, 20, W - 620), top: clamp(p.y - 60, 200, 1300), width: 600, textAlign: "center", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 104, color: style.caption.color, WebkitTextStroke: `12px ${style.caption.stroke}`, paintOrder: "stroke fill", transform: `scale(${pop}) rotate(${i % 2 ? 7 : -8}deg)` }}>{x.text}</div>;
+      })}
+      {bubble}
+      {actors.filter((a) => a.emote).map((a) => { const hd = toScreen(headOf(a)); const r = (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s; return <EmoteMark key={a.who} kind={a.emote!} x={hd.x + a.face * r * 0.9} y={hd.y - r * 1.05} size={Math.max(0.7, Math.min(1.25, r / 110))} age={a.emoteAge} />; })}
+      {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
+      {pl.flash > 0 ? <AbsoluteFill style={{ background: "#ffffff", opacity: pl.flash }} /> : null}
+      {!speaker || board ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={board ? "86%" : "76%"} /> : null}
+    </AbsoluteFill>
+  );
+};

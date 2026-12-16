@@ -1,0 +1,248 @@
+import { groupIntoScenes, splitSentences } from "./brief";
+
+/**
+ * The plan of a script, in numbers and in kind. Two things here are decided by code and never by a model:
+ *  - how much fits in the chosen length (the budget: scenes, spoken words, speaking characters, shown events);
+ *  - whether the user pasted a script with speaker labels (then its words are kept exactly).
+ * Pure (no server imports): the analysis, the writer, the repair pass, the script page and the checks share it.
+ * The research behind the numbers is in docs/SCRIPT_ENGINE.md.
+ */
+
+/**
+ * Bangla words per second of our voices, measured on the recorded scenes of test-videos/round-17 and round-18
+ * (11 reels, 66 scenes: 528 words in 233.6 s = 2.26; per-scene median 2.36).
+ */
+export const SPOKEN_WPS = 2.3;
+/** The breath the player leaves after every line (src/remotion/meta.ts adds 0.5 s to each scene's audio). */
+export const SCENE_GAP = 0.5;
+/** No scene is on screen for less than this (a picture needs time to be read). */
+export const MIN_SCENE_SEC = 2.5;
+
+/** How a video is told. The analysis picks one; everything after it follows that choice. */
+export const MODES = ["narrated-story", "dialogue-sketch", "explainer", "monologue", "pasted-script"] as const;
+export type Mode = (typeof MODES)[number];
+
+const isWord = (w: string) => /[\p{L}\p{N}]/u.test(w);
+/** Spoken words: tokens that hold a letter or a digit (a lone "…" or "-" is a pause, not a word). */
+export const countWords = (s: string) => s.split(/\s+/).filter(isWord).length;
+
+/** Seconds a list of lines takes on screen: the words at the measured speed, a breath after each, no scene under 2.5 s. */
+export const spokenSeconds = (lines: string[]) => lines.reduce((sum, l) => sum + Math.max(MIN_SCENE_SEC, countWords(l) / SPOKEN_WPS + SCENE_GAP), 0);
+
+export type Budget = {
+  seconds: number;
+  /** fewest, intended and most scenes */
+  scenes: [number, number, number];
+  /** the most spoken words in the whole script (hard: the code cuts what is over) */
+  words: number;
+  /** what the writer aims for (a tenth under the ceiling) */
+  aimWords: number;
+  /** fewer words than this and the reel is noticeably shorter than the length the user chose */
+  minWords: number;
+  /** the longest one line may be */
+  lineWords: number;
+  /** how many characters may have lines */
+  speakers: number;
+  /** how many separate events can be SHOWN (a kick and its reaction needs about 3 s on screen) */
+  events: number;
+};
+
+/**
+ * What fits in a reel of this length. 15 s → 3 scenes, 31 words, 2 voices, 2 shown events;
+ * 30 s → 6 scenes, 62 words, 3 voices, 4 events; 60 s → 8 scenes, 128 words, 4 voices, 6 events.
+ * (A timeline holds at most 8 scenes, so past 40 s the lines get longer rather than more.)
+ */
+export function lengthBudget(targetSeconds: number, styleMaxWords = 22): Budget {
+  const T = Math.min(90, Math.max(10, Math.round(Number(targetSeconds) || 30)));
+  const aim = Math.min(8, Math.max(3, Math.round(T / 5)));
+  const min = T <= 20 ? aim : aim - 1;
+  const max = Math.min(8, aim + 1);
+  const words = Math.floor((T - SCENE_GAP * aim) * SPOKEN_WPS);
+  return {
+    seconds: T,
+    scenes: [min, aim, max],
+    words,
+    aimWords: Math.round(words * 0.9),
+    minWords: Math.round(words * 0.72),
+    lineWords: Math.min(styleMaxWords, Math.max(12, Math.ceil((words / aim) * 1.4))),
+    speakers: T <= 20 ? 2 : T <= 45 ? 3 : 4,
+    events: T <= 20 ? 2 : T <= 45 ? 4 : 6,
+  };
+}
+
+/** What a reel of this length can be, said to a model in one paragraph. */
+export function shapeFor(b: Budget): string {
+  if (b.seconds <= 20) return `A ${b.seconds}-second reel is ONE situation and ONE turn, complete in itself: scene 1 hooks and says who and where in the same breath, scene 2 pushes it one step, the last scene is the turn. No backstory, no second place, no subplot. It is a whole tiny story, never the first part of a longer one.`;
+  if (b.seconds <= 45) return `A ${b.seconds}-second reel is a set-up, two steps that make it worse, the turn and the payoff: the first one or two scenes say who, where and what is at stake; every scene after them moves the story.`;
+  return `A ${b.seconds}-second reel is a full small arc: hook, set-up (who, where, what is at stake), three steps each bigger than the last, the turn, the payoff. With ${b.scenes[2]} scenes at most, a narrated scene may hold two short sentences.`;
+}
+
+/** The budget as an instruction. */
+export function budgetBrief(b: Budget): string {
+  return `LENGTH BUDGET for ${b.seconds} seconds (measured: our voices speak ${SPOKEN_WPS} Bangla words a second and every scene adds a ${SCENE_GAP} s breath; the code cuts whatever is over, so write to it): ${b.scenes[0] === b.scenes[2] ? b.scenes[0] : `${b.scenes[0]}-${b.scenes[2]}`} scenes (aim ${b.scenes[1]}); at most ${b.words} spoken words in the WHOLE script, at least ${b.minWords} (aim ${b.aimWords}: the user chose ${b.seconds} seconds, so fill them; about ${Math.round(b.aimWords / b.scenes[1])} words a scene); at most ${b.lineWords} words in one line; at most ${b.speakers} characters have lines (others may be seen); at most ${b.events} separate events are shown. ${shapeFor(b)}`;
+}
+
+// ───────────── fitting a written script to the budget ─────────────
+
+type Line = { voiceover?: unknown; spare?: unknown };
+const lineOf = (s: Line) => (typeof s.voiceover === "string" ? s.voiceover : "");
+export const totalWords = (scenes: Line[]) => scenes.reduce((n, s) => n + countWords(lineOf(s)), 0);
+
+/**
+ * Cuts a script down to its budget by dropping whole scenes: first the ones the writer marked `spare`, then
+ * middle scenes. Never the first scene (the hook and set-up) and never the last two (the set-up line and the
+ * payoff). It stops at the fewest scenes the length allows; what is still over is left for the writer.
+ */
+export function fitScenes<T extends Line>(scenes: T[], b: Budget): { scenes: T[]; dropped: number[] } {
+  const kept = scenes.map((s, i) => ({ s, i }));
+  const dropped: number[] = [];
+  const total = () => kept.reduce((n, x) => n + countWords(lineOf(x.s)), 0);
+  while ((kept.length > b.scenes[2] || total() > b.words) && kept.length > Math.max(3, b.scenes[0])) {
+    const over = total() - b.words;
+    const middle = kept.slice(1, -2);
+    if (!middle.length) break;
+    const spare = middle.filter((x) => x.s.spare === true);
+    const pool = spare.length ? spare : middle;
+    // the smallest scene whose removal is enough; if none is, the largest
+    const size = (x: (typeof kept)[number]) => countWords(lineOf(x.s));
+    const enough = pool.filter((x) => size(x) >= over).sort((a, c) => size(a) - size(c) || c.i - a.i)[0];
+    const pick = enough ?? pool.slice().sort((a, c) => size(c) - size(a) || c.i - a.i)[0];
+    kept.splice(kept.indexOf(pick), 1);
+    dropped.push(pick.i + 1);
+  }
+  return { scenes: kept.map((x) => x.s), dropped: dropped.sort((a, c) => a - c) };
+}
+
+// ───────────── reading what the user pasted ─────────────
+
+export type ScriptLine = { n: number; label: string; narration: boolean; text: string };
+export type Reading = {
+  /** script: lines written to be spoken (speaker labels, scene headings, quoted lines). prose: an idea, an outline or unlabelled writing; the analysis decides which */
+  kind: "script" | "prose";
+  /** how many lines carry a speaker label */
+  labelled: number;
+  lines: ScriptLine[];
+  words: number;
+  /** the text talks ABOUT a video ("there should be 5 characters", "ভিডিও বানাও"): a brief, never a script */
+  brief: boolean;
+  why: string;
+};
+
+const NARRATOR_LABEL = /^(narrator|narration|v\.?o\.?|voice\s?over|ন্যারেটর|ন্যারেশন|বর্ণনা|বর্ণনাকারী|কথক|ভয়েস\s?ওভার|নেপথ্য|নেপথ্যে|নেপথ্য কণ্ঠ)$/iu;
+const HEADING = /^(?:scene|shot|দৃশ্য|সিন|শট)\s*[-#]?\s*[0-9০-৯]{0,2}\s*[:：.)\-–—]*\s*(.*)$/iu;
+const LABEL = /^([\p{L}\p{M}][\p{L}\p{M}\p{N}.'’ ]{0,28}?)\s*(?:\([^)]{0,40}\))?\s*[:：]\s*(\S.*)$/u;
+const DASH_LABEL = /^([\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?)\s+[-–—]\s+(\S.*)$/u;
+const BRIEF_WORDS = /\b(should|there (?:should|must|will) be|make (?:a|me)|create a|video (?:about|on|of)|characters?|at ?least)\b|ভিডিও (?:বানা|চাই|দাও|কর|তৈরি)|বানিয়ে দা|গল্প (?:চাই|বানা|লিখ|দাও)|নিয়ে (?:একটা |একটি )?(?:ভিডিও|গল্প|রিল)|চরিত্র থাকবে|ক্যারেক্টার|মজার ভিডিও|থাকতে হবে/iu;
+
+/** The words said out loud in a pasted line: no quotes around it, no bracketed stage directions. */
+const spokenPart = (t: string) => t.replace(/\([^)]*\)|\[[^\]]*\]|\*[^*]*\*/g, " ").replace(/^[\s"“”'‘’«»]+|[\s"“”'‘’«»]+$/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * Reads the user's text for the shape of a script. Speaker labels ("বস: …", "মা - …", "Narrator: …"), scene
+ * headings ("Scene 1", "দৃশ্য ২") and lines of quoted speech are things only a script has; they are found here,
+ * in code, so a labelled script is recognised every time, whatever a model thinks.
+ */
+export function readPasted(input: string): Reading {
+  // labels that follow each other on one line ("বস: … রাফি: …") are put on lines of their own
+  const text = input.replace(/\r/g, "").replace(/([।!?.…”"])\s+(?=[\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?\s*[:：]\s*\S)/gu, "$1\n").trim();
+  const rows = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const lines: ScriptLine[] = [];
+  let headings = 0, labelled = 0, quoted = 0;
+  for (const row of rows) {
+    let l = row.replace(/^(?:[-–—•*]+\s+|\(?[0-9০-৯]{1,2}[.)।]\s+)/u, "");
+    const dashStart = /^[-–—]\s+/.test(row);
+    const h = l.match(HEADING);
+    if (h && /^(?:scene|shot|দৃশ্য|সিন|শট)/iu.test(l)) {
+      headings++;
+      // "Scene 1: অফিস, সকাল" names a place; "Scene 1: বস: কাল ছুটি নাই" still holds a line
+      if (!LABEL.test(h[1] ?? "")) continue;
+      l = h[1];
+    }
+    if (!spokenPart(l)) continue; // a line that is only a stage direction
+    const m = l.match(LABEL) ?? l.match(DASH_LABEL);
+    const label = m && countWords(m[1]) <= 3 && !/^https?$/i.test(m[1].trim()) ? m[1].trim() : "";
+    const said = spokenPart(label ? m![2] : l);
+    if (!said) continue;
+    if (label) labelled++;
+    if (dashStart || /^["“«]/.test(l)) quoted++;
+    const narration = label ? NARRATOR_LABEL.test(label) : false;
+    lines.push({ n: lines.length + 1, label: narration ? "" : label, narration, text: said });
+  }
+  const words = lines.reduce((n, l) => n + countWords(l.text), 0);
+  const brief = BRIEF_WORDS.test(text);
+  const base = { labelled, lines, words, brief };
+  if (labelled >= 2 && labelled >= lines.length / 2) return { ...base, kind: "script", why: `${labelled} of ${lines.length} lines start with a speaker label` };
+  if (headings >= 2 && lines.length >= 2) return { ...base, kind: "script", why: `${headings} scene headings` };
+  if (quoted >= 3 && quoted >= lines.length * 0.6) return { ...base, kind: "script", why: `${quoted} lines of quoted speech` };
+  // prose: the sentences, in case the analysis reads it as an unlabelled script
+  const sentences = splitSentences(text).map((s, i) => ({ n: i + 1, label: "", narration: false, text: spokenPart(s) })).filter((s) => s.text);
+  return { kind: "prose", labelled, lines: sentences, words: countWords(text), brief, why: brief ? "it describes the video that is wanted" : "no speaker labels, scene headings or quoted lines" };
+}
+
+export type Unit = { line: number; label: string; narration: boolean; text: string };
+export type Layout = { units: Unit[]; dropped: ScriptLine[]; seconds: number; fullSeconds: number; fits: boolean };
+
+/**
+ * A pasted script laid out for a length WITHOUT changing a word: one scene per line (a long line is split at a
+ * sentence end), and when it runs longer than the reel, whole lines are left out, the ones named in `cutFirst`
+ * first (the analysis' reading of which matter least), never the first line and never the last.
+ */
+export function layoutPasted(reading: Reading, b: Budget, cutFirst: number[] = []): Layout {
+  const all: Unit[] = reading.lines.flatMap((l) => {
+    const parts = countWords(l.text) > b.lineWords ? groupIntoScenes(splitSentences(l.text), 8, b.lineWords) : [l.text];
+    return parts.map((text) => ({ line: l.n, label: l.label, narration: l.narration, text }));
+  });
+  // unlabelled prose: sentences that belong together share a scene
+  const units = reading.kind === "prose"
+    ? groupIntoScenes(all.map((u) => u.text), 8, b.lineWords).map((text, i) => ({ line: i + 1, label: "", narration: false, text }))
+    : all;
+  const limit = b.seconds * 1.05;
+  const secs = () => spokenSeconds(units.map((u) => u.text));
+  const fullSeconds = secs();
+  const gone = new Set<number>();
+  const order = cutFirst.filter((n) => Number.isInteger(n));
+  while ((secs() > limit || units.length > 8) && units.length > 2) {
+    const middle = units.slice(1, -1);
+    const over = secs() - limit;
+    const cost = (u: Unit) => Math.max(MIN_SCENE_SEC, countWords(u.text) / SPOKEN_WPS + SCENE_GAP);
+    // the analysis may name any line but the last (a narrator's scene-setting opening can go); code alone keeps the first too
+    const named = order.map((n) => units.slice(0, -1).find((u) => u.line === n)).find(Boolean);
+    // else the smallest line whose loss is enough, else the largest; of equals, the later one (set-ups come early)
+    const pick = named ?? middle.filter((u) => cost(u) >= over).sort((a, c) => cost(a) - cost(c) || c.line - a.line)[0] ?? middle.slice().sort((a, c) => cost(c) - cost(a) || c.line - a.line)[0];
+    units.splice(units.indexOf(pick), 1);
+    gone.add(pick.line);
+  }
+  const still = new Set(units.map((u) => u.line));
+  const source = reading.kind === "prose" ? [] : reading.lines;
+  return { units, dropped: source.filter((l) => gone.has(l.n) && !still.has(l.n)), seconds: secs(), fullSeconds, fits: secs() <= limit };
+}
+
+const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !/[0-9০-৯]/.test(w));
+
+/**
+ * The honest note for the script page when the user pasted a script and not all of it is in the reel: which of
+ * their lines were left out to fit the length. Worked out from the prompt and the script, so it is always true
+ * of what is on the page. Null when everything they wrote is there (or they did not paste a script).
+ */
+export function lengthNote(prompt: string, timeline: { scenes: { voiceover: string }[]; production?: { input?: string; keepWords?: boolean } | null }): string | null {
+  const reading = readPasted(prompt);
+  const script = reading.kind === "script" || timeline.production?.input === "script";
+  if (!script || !reading.lines.length) return null;
+  const said = new Set(timeline.scenes.flatMap((s) => norm(s.voiceover)));
+  const missing = reading.lines.filter((l) => { const w = norm(l.text); return w.length > 0 && w.filter((x) => said.has(x)).length / w.length < 0.7; });
+  if (!missing.length) return null;
+  const full = Math.round(spokenSeconds(reading.lines.map((l) => l.text)));
+  const now = Math.round(spokenSeconds(timeline.scenes.map((s) => s.voiceover)));
+  if (timeline.production?.keepWords === false) return `Your script would run about ${full} seconds spoken, far more than this reel's ${now}. It was shortened to fit: the story and the ending are yours, but not every line. Choose a longer length to keep more of your words.`;
+  const quote = (t: string) => `"${t.length > 60 ? `${t.slice(0, 57)}…` : t}"`;
+  return `Your script would run about ${full} seconds spoken; this reel is about ${now}. Your words are kept exactly as you wrote them, and ${missing.length === 1 ? "one line was" : `${missing.length} lines were`} left out to fit: ${missing.slice(0, 4).map((l) => quote(l.text)).join(", ")}${missing.length > 4 ? "…" : ""}. Choose a longer length to keep everything.`;
+}
+
+/** Offline, with no analysis: the mode guessed from the words alone. */
+export function guessMode(text: string): Mode {
+  const r = readPasted(text);
+  if (r.kind === "script") return "pasted-script";
+  if (/কেন|কীভাবে|কিভাবে|কী করে|কি করে|উপায়|টিপস|রহস্য|ইতিহাস|তথ্য|\b(why|how|what is|tips|facts?|history|top \d+)\b/iu.test(text)) return "explainer";
+  if (/গল্প|একদিন|এক দিন|একবার|রূপকথা|কাহিনি|কাহিনী|ঘটনা|\b(story|tale|fable|once)\b/iu.test(text) || r.words >= 40) return "narrated-story";
+  return "dialogue-sketch";
+}

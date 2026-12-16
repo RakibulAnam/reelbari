@@ -1,0 +1,141 @@
+import { z } from "zod";
+import type { SetPlan } from "../../remotion/stage/catalog";
+import type { Build } from "../../remotion/stage/design";
+import { arr, ask, pick, str, type Caller, type Source } from "./ask";
+import { pieceId, type Brief, type BriefPlace, type BriefScene, type Look, type Use } from "./brief";
+import type { BuiltPiece } from "./builds";
+import { STAFF } from "./staff";
+
+/**
+ * The Set Designer: puts a place's built pieces where the action needs them (left, centre or right), and says
+ * in a sentence what the place looks like. It adds nothing: a set holds only what the Supervisor ordered.
+ * Walls and floor come from the Art Director; the light comes from the time of day (lightFor, no model).
+ */
+export const SLOTS = ["left", "center", "right"] as const;
+export type Slot = (typeof SLOTS)[number];
+export type Placement = { look: string; pieces: { build: string; slot: Slot }[] };
+export const PlacementSchema = z.object({ look: str(300), pieces: arr(z.object({ build: str(40), id: str(40), slot: str(8) }), 8) });
+
+export function setDesignerSystem(): string {
+  return `${STAFF.sets.opening}
+You place the pieces that were built for ONE place of the script, so the viewer reads the place at a glance and the actors have room to act in front. You also describe the place in one sentence.
+You do NOT decide: which pieces exist (use exactly the ones listed, add none, drop none), colours, acting, camera.
+
+slot: left | center | right. The stage is narrow (a phone screen):
+- The piece the action uses most goes in the center or where the scene's main person will be.
+- A doorway goes to one side (people enter from there). A counter or stall goes to one side so the customer has room.
+- Spread the pieces; two big pieces never share a slot. Pieces that hang on the wall may share a slot with low furniture.
+
+Example place: a bedroom at night. Pieces: bed (bed, large), window (wall, medium), door (doorway, large). Action: a boy lies in bed with his phone; his mother knocks and comes in.
+Example answer: {"look":"A small tidy bedroom lit only by the window and the boy's phone.","pieces":[{"build":"bed","slot":"left"},{"build":"window","slot":"center"},{"build":"door","slot":"right"}]}
+
+Return ONLY JSON: { "look", "pieces": [ { "build", "slot" } ] }`;
+}
+
+/** where a piece goes when nobody said: by what it is for */
+const HOME: Record<Use, Slot[]> = { doorway: ["right", "left", "center"], counter: ["right", "left", "center"], bed: ["left", "center", "right"], seat: ["center", "left", "right"], table: ["center", "left", "right"], vehicle: ["center", "right", "left"], screen: ["center", "left", "right"], light: ["left", "right", "center"], wall: ["center", "left", "right"], decor: ["left", "right", "center"] };
+
+/** Every ordered piece gets a slot: the designer's where it is usable, big pieces never two to a slot while a slot is free. */
+export function repairPlacement(raw: PlacementRaw | null, place: BriefPlace, built: BuiltPiece[]): Placement {
+  const hung = (b: BuiltPiece) => b.build?.hangs !== undefined || b.order.use === "wall";
+  const taken = new Map<Slot, number>();
+  const out: Placement["pieces"] = [];
+  const put = (b: BuiltPiece, want?: Slot) => {
+    const order = [...(want ? [want] : []), ...HOME[b.order.use]].filter((s, i, l) => l.indexOf(s) === i);
+    const slot = hung(b) ? order[0] : order.find((s) => !taken.has(s)) ?? [...SLOTS].sort((x, y) => (taken.get(x) ?? 0) - (taken.get(y) ?? 0))[0];
+    if (!hung(b)) taken.set(slot, (taken.get(slot) ?? 0) + 1);
+    out.push({ build: b.order.id, slot });
+  };
+  const asked = (raw?.pieces ?? []).map((p) => ({ id: pieceId(p.build || p.id), slot: (SLOTS as readonly string[]).includes((p.slot ?? "").toLowerCase()) ? ((p.slot ?? "").toLowerCase() as Slot) : pick(SLOTS, p.slot === "centre" || p.slot === "middle" ? "center" : p.slot, "center") }));
+  for (const a of asked) { const b = built.find((x) => x.order.id === a.id); if (b && !out.some((o) => o.build === a.id)) put(b, a.slot); }
+  // what the scenes use is placed before what only dresses the place
+  for (const b of [...built].sort((x, y) => y.order.usedBy.length - x.order.usedBy.length)) if (!out.some((o) => o.build === b.order.id)) put(b);
+  return { look: (raw?.look ?? "").slice(0, 300) || `${place.name}: ${built.map((b) => b.order.what).join(", ")}`.slice(0, 300), pieces: out };
+}
+
+export type PlacementRaw = { look?: string; pieces: { build?: string; id?: string; slot?: string }[] };
+/**
+ * Asks where the place's pieces go. It works from the orders alone, so it runs beside the Set Builder; the
+ * answer is settled by repairPlacement once the pieces are built. Null = nobody answered (the code places them).
+ */
+export async function designSet(call: Caller | null, brief: Brief, pi: number, deadline?: number): Promise<{ raw: PlacementRaw | null; source: Source | "code" }> {
+  const place = brief.places[pi];
+  // one piece, or none: there is nothing to decide
+  if (place.pieces.length < 2) return { raw: null, source: "code" };
+  const lines = brief.scenes.filter((s) => s.place === pi).map((s) => `- ${s.line}${s.focus ? ` (about: ${s.focus})` : ""}${s.event !== "none" ? ` [${s.event}]` : ""}`).join("\n");
+  const { value, source } = await ask<PlacementRaw, PlacementRaw | null>(call, "sets", {
+    system: setDesignerSystem(),
+    user: `Place: ${place.name} (${place.kind}, ${place.indoor ? "indoors" : "outdoors"}, ${place.time}).\nPieces: ${place.pieces.map((c) => `${c.id} (${c.use}, ${c.size}: ${c.what})`).join("; ")}\nAction here:\n${lines}\n\nPlace them. Return the JSON now.`,
+    schema: PlacementSchema,
+    repair: (raw) => (raw.pieces.some((p) => place.pieces.some((c) => c.id === pieceId(p.build || p.id))) ? raw : null),
+    fallback: () => null,
+    maxTokens: STAFF.sets.maxTokens, temperature: STAFF.sets.temperature, timeoutMs: STAFF.sets.timeoutMs, deadline, label: `set designer (${place.name})`,
+  });
+  return { raw: value, source };
+}
+
+/**
+ * Lighting, in code: the time of day, and whether the room's own lights are on. A night scene somebody
+ * sleeps or hides in is dark (the moon, a phone, a screen light it); any other night indoors is lit.
+ * `practicals` are pieces to switch on at the start (a TV, a lamp).
+ */
+export function lightFor(place: BriefPlace, scenes: BriefScene[], built: BuiltPiece[] = []): { light: SetPlan["light"]; practicals: string[] } {
+  const text = scenes.map((s) => s.line).join(" ");
+  const dark = /ঘুম|অন্ধকার|লুকি|চুপিচুপি|ভূত|sleep|dark|asleep|secret|ghost|hid(e|ing)/i.test(text) || scenes.filter((s) => s.emotion === "sleepy").length * 2 > scenes.length;
+  const light: SetPlan["light"] = place.time === "day" ? "day" : place.time === "evening" ? "evening" : place.indoor && !dark ? "lit" : "night";
+  const practicals = light === "day" ? [] : built.filter((b) => b.order.use === "screen" || b.order.use === "light" || b.kit === "tv").map((b) => b.order.id);
+  return { light, practicals };
+}
+
+/** the stage is about 320 cm wide in the builds' own centimetres, and the engine keeps 11 cm between pieces */
+const STAGE_CM = 320, GAP_CM = 11;
+const SLOT_X: Record<Slot, number> = { left: 20, center: 50, right: 80 };
+/** a kit piece's width on the same scale (catalog.ts draws 3.3 px per cm) */
+const widthOf = (b: BuiltPiece) => b.build?.size[0] ?? 150;
+/** a build made narrower (x only: heights, and so where people sit, stay true) */
+function narrowed(b: Build, k: number): Build {
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return { ...b, size: [r(Math.max(10, b.size[0] * k)), b.size[1], b.size[2]], ...(b.seatX ? { seatX: b.seatX.map((x) => r(x * k)) } : {}), parts: b.parts.map((p) => ({ ...p, at: [r(p.at[0] * k), p.at[1], p.at[2]] as Build["parts"][number]["at"], size: [r(Math.max(1, p.size[0] * k)), p.size[1], p.size[2]] as Build["parts"][number]["size"] })) };
+}
+
+/**
+ * The set the engine plays in: wall and floor from the Art Director, light from lightFor, and each piece as
+ * `{ kind: "built", build }` (or the kit's piece, or a designed thing) at the x its slot gives. Pieces that
+ * stand on the floor must fit across the stage: when they do not, what no scene uses is left out first.
+ */
+export function planSet(place: BriefPlace, look: Look, pi: number, placement: Placement, built: BuiltPiece[], scenes: BriefScene[], things: Map<string, string>): { plan: SetPlan; builds: Build[]; pieces: BuiltPiece[] } {
+  const hung = (b: BuiltPiece) => b.build?.hangs !== undefined;
+  let keep = placement.pieces.flatMap((p) => { const b = built.find((x) => x.order.id === p.build); return b ? [{ b, slot: p.slot }] : []; });
+  const floorOf = () => keep.filter((k) => !hung(k.b));
+  // what something is kicked, thrown or swung AT is the point of its scene: it is the last thing ever left out
+  const aimedAt = new Set(scenes.flatMap((sc) => (sc.happens ?? []).map((h) => h.to ?? "")));
+  const spare = (list: typeof keep) => { const free = list.filter((k) => !aimedAt.has(k.b.order.id)); return free.length ? free : list; };
+  const over = () => floorOf().reduce((s, k) => s + widthOf(k.b), 0) + GAP_CM * Math.max(0, floorOf().length - 1) - STAGE_CM;
+  // too much for the stage: what no scene uses goes first; then everything is made a little narrower; then the least used goes
+  while (over() > 0 && floorOf().length > 1 && floorOf().some((k) => !k.b.order.usedBy.length)) {
+    const drop = spare(floorOf().filter((k) => !k.b.order.usedBy.length)).sort((x, y) => widthOf(y.b) - widthOf(x.b))[0];
+    keep = keep.filter((k) => k !== drop);
+  }
+  for (let pass = 0; pass < 4 && over() > 0; pass++) {
+    const total = floorOf().reduce((s, k) => s + widthOf(k.b), 0);
+    const k = (total - over()) / total;
+    if (k >= 0.72) { keep = keep.map((x) => (hung(x.b) || !x.b.build ? x : { ...x, b: { ...x.b, build: narrowed(x.b.build, k - 0.01) } })); if (floorOf().every((x) => x.b.build)) break; }
+    if (over() > 0 && floorOf().length > 1) { const drop = spare([...floorOf()]).sort((x, y) => x.b.order.usedBy.length - y.b.order.usedBy.length || widthOf(y.b) - widthOf(x.b))[0]; keep = keep.filter((x) => x !== drop); }
+  }
+  const rank = (s: Slot) => SLOTS.indexOf(s);
+  const floor = keep.filter((k) => !hung(k.b)).sort((x, y) => rank(x.slot) - rank(y.slot));
+  const crowded = floor.length > 3 || new Set(floor.map((k) => k.slot)).size < floor.length;
+  const xOf = new Map<string, number>();
+  floor.forEach((k, i) => xOf.set(k.b.order.id, crowded ? Math.round(((i + 0.5) / floor.length) * 100) : SLOT_X[k.slot]));
+  for (const k of keep) if (hung(k.b)) xOf.set(k.b.order.id, SLOT_X[k.slot]);
+  const { light } = lightFor(place, scenes, built);
+  const surf = look.places[pi] ?? look.places[0] ?? { wall: "#bfe0d2", floor: "#b9644c" };
+  const pieces = keep.map(({ b }) => {
+    const x = xOf.get(b.order.id) ?? 50;
+    if (things.has(b.order.id)) return { id: b.order.id, kind: "thing", thing: things.get(b.order.id), x };
+    if (b.kit) return { id: b.order.id, kind: b.kit, x };
+    return { id: b.order.id, kind: "built", build: b.order.id, x };
+  });
+  const plan = { place: place.indoor ? "room" : "outdoor", light, wall: surf.wall, floor: surf.floor, backdrop: place.indoor ? "none" : place.backdrop === "none" ? "village" : place.backdrop, pieces } as SetPlan;
+  return { plan, builds: keep.flatMap((k) => (k.b.build && !things.has(k.b.order.id) ? [k.b.build] : [])), pieces: keep.map((k) => k.b) };
+}

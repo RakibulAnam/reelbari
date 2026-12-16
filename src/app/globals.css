@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+/* Baloo Da 2 (OFL): rounded, friendly Bangla + Latin for the Festival Pop look. */
+@font-face {
+  font-family: "Baloo Da 2";
+  src: url("/fonts/baloo-da-2-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Baloo Da 2";
+  src: url("/fonts/baloo-da-2-bengali-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+@font-face {
+  font-family: "Baloo Da 2";
+  src: url("/fonts/baloo-da-2-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Baloo Da 2";
+  src: url("/fonts/baloo-da-2-bengali-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+@font-face {
+  font-family: "Baloo Da 2";
+  src: url("/fonts/baloo-da-2-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Baloo Da 2";
+  src: url("/fonts/baloo-da-2-bengali-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+@font-face {
+  font-family: "Baloo Da 2";
+  src: url("/fonts/baloo-da-2-latin-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Baloo Da 2";
+  src: url("/fonts/baloo-da-2-bengali-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+
+@theme {
+  --font-sans: "Baloo Da 2", ui-sans-serif, system-ui, sans-serif;
+  /* Festival Pop: rickshaw-art palette. Cream paper, ink outlines, marigold, pink, leaf, sky. */
+  --color-background: #fff4d6;
+  --color-foreground: #1a1033;
+  --color-card: #ffffff;
+  --color-muted: #ffe9b3;
+  --color-muted-foreground: #5b5270;
+  --color-border: #e8d29d;
+  --color-primary: #e5007e;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #3a3152;
+  --color-accent: #ffc21a;
+  --color-destructive: #d92d20;
+  --color-screen: #000000;
+  --color-ink: #1a1033;
+  --color-marigold: #ffc21a;
+  --color-pink: #e5007e;
+  --color-leaf: #2bb24c;
+  --color-sky: #3aa7ff;
+  --color-rose: #ff3d57;
+}
+
+html {
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.45;
+}
+::selection {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@keyframes billboard-in {
+  from { opacity: 0; transform: scale(1.04); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes billboard-text {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+@keyframes billboard-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+/* Sticker treatment: ink outline + hard offset shadow, the signature of the Festival Pop look. */
+.sticker {
+  border: 3px solid var(--color-ink);
+  box-shadow: 6px 6px 0 var(--color-ink);
+}
+.press {
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.press:hover {
+  transform: translate(-2px, -2px);
+}
+.press:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--color-ink) !important;
+}
+@keyframes wave {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(1); }
+}
+@keyframes sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}

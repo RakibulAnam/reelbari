@@ -1,0 +1,97 @@
+import type { SceneTimeline } from "../../remotion/schema";
+import { USES } from "../../remotion/stage/design";
+import { MOODS } from "../../remotion/stage/rig";
+import { ask, type Caller, type Source } from "./ask";
+import { BEATS, EVENTS, REACTIONS, repairBrief, SupervisorSchema, type Brief } from "./brief";
+import { PLACE_KINDS } from "./palettes";
+import { STAFF } from "./staff";
+
+/**
+ * The Script Supervisor: reads the finished script and writes where each scene happens, who is seen in it and
+ * what the action uses. Everything else in the studio works from this. It decides no colours, spots or camera.
+ */
+const EXAMPLE_IN = `Cast: rafi (a lazy young man), coach (a strict gym trainer)
+1. [rafi speaks] আজ থেকে জিম শুরু, সিক্স প্যাক চাই!
+2. [NARRATION] ট্রেডমিলে উঠেই রাফি হাঁপিয়ে গেল।
+3. [coach speaks] মাত্র দশ সেকেন্ড হয়েছে! বেঞ্চে বসো।
+4. [NARRATION] বাড়ি ফেরার পথে রাফি রিকশায় ঘুমিয়ে পড়ল।`;
+const EXAMPLE_OUT = {
+  why: "A gym is known by its machines; the ride home is a road with only the rickshaw the line names.",
+  places: [
+    { id: "p1", name: "neighbourhood gym", kind: "gym", indoor: true, time: "day", backdrop: "none", pieces: [
+      { id: "treadmill", what: "gym treadmill running machine", use: "decor", size: "medium", usedBy: [2, 3] },
+      { id: "dumbbellrack", what: "dumbbell rack with weights", use: "decor", size: "medium", usedBy: [1] },
+      { id: "gymbench", what: "flat padded gym bench", use: "seat", size: "medium", usedBy: [3] },
+    ] },
+    { id: "p2", name: "road home", kind: "street", indoor: false, time: "evening", backdrop: "city", pieces: [{ id: "rickshaw", what: "cycle rickshaw with a hood", use: "vehicle", size: "large", usedBy: [4] }] },
+  ],
+  carried: [],
+  roster: [{ id: "rafi", kind: "lead", role: "lazy young man who wants a six pack", relation: "" }, { id: "coach", kind: "support", role: "strict gym trainer", relation: "rafi's trainer" }],
+  scenes: [
+    { n: 1, place: "p1", present: ["rafi"], emotion: "happy", beat: "hook", focus: "rafi", event: "enter" },
+    { n: 2, place: "p1", present: ["rafi"], emotion: "nervous", beat: "build", focus: "treadmill", event: "none" },
+    { n: 3, place: "p1", present: ["coach", "rafi"], emotion: "stern", beat: "turn", focus: "coach", event: "none" },
+    { n: 4, place: "p2", present: ["rafi"], emotion: "sleepy", beat: "payoff", focus: "rickshaw", event: "none" },
+  ],
+};
+
+export function supervisorSystem(): string {
+  return `${STAFF.brief.opening}
+You read the finished script and write the production brief every department works from: WHERE each scene happens, WHO is seen in it, and WHICH set pieces the script uses. Every piece you order is designed and built for THIS script, so order exactly what is needed and nothing more.
+You do NOT decide: colours, where people stand, acting, camera.
+
+"places" (1 to 3; a new place only when the script really goes somewhere else):
+- kind: ${PLACE_KINDS.join(" | ")}
+- indoor: true or false. A road, a traffic jam, a market, a cricket or football field, a river ghat, a village yard, a rooftop, a park are OUTDOOR: never put them in a room.
+- time: day | evening | night. backdrop (outdoor only): village | city | field | river | market.
+- pieces: ONLY what the script uses or names, plus what this place cannot be recognised without. Each { id: one short lowercase ascii word, what: 3 to 8 English words saying exactly what to build, use, size: small | medium | large, usedBy: [scene numbers] }.
+  use = what people do with it: ${USES.join(" | ")}. seat = sat on (chair, bench, sofa). bed = lain on. table = sat or stood at. counter = someone stands behind it (shop counter, tea stall). doorway = people come through it (door, gate, hut entrance). vehicle = ridden (rickshaw, bus, boat). screen = TV, monitor. light = lamp. wall = hangs on the wall (window, clock, blackboard, signboard). decor = everything else.
+  A place must be recognisable from 1 to 3 pieces that belong only to that kind of place: a gym is a treadmill and a dumbbell rack, NOT a room with a sign; a hospital is a hospital bed with a drip stand; a bedroom at night is a bed, a window, a door; a road is the rickshaw the line names and nothing else. NEVER decorate: no tea stall beside a rickshaw unless a line uses it. At most 4 per place, 8 in all; fewer is better.
+  Every piece STANDS ON THE FLOOR or hangs on the wall, and is at least knee high. Something small that lies on furniture is ordered together with what it stands on, as ONE piece ("clay piggy bank on a wooden stool", "dining table with a brass plate", "desk with an open ledger and a calculator"), never by itself.
+  People and creatures in the cast are never pieces. An already designed OBJECT may be placed by its own id.
+
+"carried" (0 to 2): a small object the story is ABOUT that somebody holds in the hand (a fish, a marksheet, a water bottle, a cricket bat): { id, what }. Never list it as a piece. A phone, book, cup, money and bag already exist: do not order them.
+
+"roster": everyone in the cast list: { id, kind: lead | support | extra | creature | prop, role, relation }.
+
+"scenes": one per script line, same order:
+- n, place (a place id).
+- present: the ids the line is BETWEEN (the front row): the speaker, who they talk to, who does something. At most 3. Everybody else who is there goes in watchers. A creature from the cast list that the line shows doing something (the cat that runs off with the fish) IS seen in that scene.
+- emotion: ${MOODS.join(" | ")}. beat: ${BEATS.join(" | ")}. event: ${EVENTS.join(" | ")}.
+- focus: the id (a person or a piece) this line is about.
+- watchers: everybody else who is at this place and looks on (a group of friends, colleagues, a crowd): they stay on stage in the back row for the whole sequence. A story about a group keeps the group visible.
+- happens: what PHYSICALLY happens in this scene, in order, even when the line only talks around it. The writer's SEEN note after a line says what the viewer sees: turn every kick, throw, hand-over, drop, blow and fall in it into an item here. The story is shown, not said. Each { kind: kick | throw | give | drop | hit | fall, who, thing (a carried object id), to (a person id, a piece id, or "off"), result: hit | miss | catch, count }.
+  A boast before a shot that misses is a kick with result miss. "He knocked down three cans" is a kick at the cans piece with result hit, count 3. Someone handing over money is a give. A glass slipping from a shocked hand is a drop. A slap is a hit. A chair that tips over is a fall.
+  The object acted WITH (ball, stone, shoe, plate) must be in "carried"; what it is aimed AT (stacked cans, a window, a mango on a tree) must be a piece of that place. Order both if they are missing.
+- reacts: how each other person on stage takes it: { who, how: ${REACTIONS.join(" | ")} }. People in a group do not all react the same way.
+
+Example script:
+${EXAMPLE_IN}
+Example answer:
+${JSON.stringify(EXAMPLE_OUT)}
+
+Return ONLY JSON: { "why", "places", "carried", "roster", "scenes" }`;
+}
+
+export function supervisorUser(t: SceneTimeline, seed: Brief): string {
+  const p = t.production;
+  const cast = (t.characters ?? []).map((c) => `${c.id} (${[c.name, p?.cast?.find((x) => x.id === c.id)?.role].filter(Boolean).join(", ") || c.gender})`).join("; ");
+  const things = (t.things ?? []).map((x) => `${x.id} (${seed.roster.find((r) => r.id === x.id)?.kind === "creature" ? "a creature that acts" : "a designed OBJECT"}: ${x.what})`).join("; ");
+  const lines = t.scenes.map((s, i) => `${i + 1}. [${s.narrated === true || !s.speaker ? "NARRATION" : `${s.speaker} speaks`}] ${s.voiceover}${s.subtext ? `  (SEEN: ${s.subtext})` : ""}${s.place?.kind ? `  (writer's place note: ${s.place.kind}, ${s.place.time})` : ""}`).join("\n");
+  return `Story: ${seed.logline}
+Tone: ${seed.tone || "light"}${p?.places?.length ? `\nPlaces the writer imagined: ${p.places.map((x) => `${x.name}: ${x.look}`).join(" / ")}` : ""}
+Cast: ${seed.people === "none" ? "nobody is seen (a narrator tells it): present is always []" : cast || "none"}${things ? `\nAlready designed: ${things}` : ""}
+The script (${t.scenes.length} lines, so ${t.scenes.length} scenes):
+${lines}
+
+Write the brief. Return the JSON now.`;
+}
+
+export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ brief: Brief; source: Source }> {
+  const { value, source } = await ask(call, "brief", {
+    system: supervisorSystem(), user: supervisorUser(t, seed), schema: SupervisorSchema,
+    repair: (raw) => repairBrief(raw, seed, t), fallback: () => seed,
+    maxTokens: STAFF.brief.maxTokens, temperature: STAFF.brief.temperature, timeoutMs: STAFF.brief.timeoutMs, deadline, label: "script supervisor",
+  });
+  return { brief: value, source };
+}

@@ -1,0 +1,1500 @@
+{
+ "version": 1,
+ "title": "পরীক্ষার আগের রাত",
+ "language": "bn",
+ "template": "flatCartoon",
+ "aspectRatio": "9:16",
+ "fps": 30,
+ "theme": {
+  "primary": "#ffb703",
+  "secondary": "#023047",
+  "accent": "#fb8500",
+  "background": "#1a1d24"
+ },
+ "voice": {
+  "provider": "edge",
+  "voiceId": "bn-BD-NabanitaNeural"
+ },
+ "sfx": true,
+ "writer": "ai",
+ "characters": [
+  {
+   "id": "mother",
+   "name": "শিরীন",
+   "gender": "female",
+   "age": "adult",
+   "skin": "#c98f62",
+   "hair": "bun",
+   "hairColor": "#3b2618",
+   "top": "kameez",
+   "topColor": "#d64545",
+   "bottom": "salwar",
+   "bottomColor": "#2a2a2e",
+   "outer": null,
+   "extras": [
+    "glasses"
+   ],
+   "build": "average",
+   "look": "A strict mother with a tight bun, round glasses and a red kameez, always ready with a lecture or a stern look.",
+   "look2": {
+    "says": "A strict mother with a tight bun, round glasses and a red kameez, always ready with a lecture or a stern look.",
+    "height": 0.95,
+    "weight": 0.1,
+    "skin": "#c98f62",
+    "hair": [
+     {
+      "shape": "blob",
+      "at": [
+       -0.55,
+       -0.45
+      ],
+      "size": [
+       0.8,
+       0.8
+      ],
+      "color": "#3b2618",
+      "behind": true
+     },
+     {
+      "shape": "blob",
+      "at": [
+       -0.1,
+       -0.55
+      ],
+      "size": [
+       2.1,
+       0.9
+      ],
+      "color": "#3b2618"
+     }
+    ],
+    "face": [
+     {
+      "shape": "line",
+      "at": [
+       0.12,
+       -0.36
+      ],
+      "size": [
+       0.4,
+       0.08
+      ],
+      "color": "#1f1612"
+     }
+    ],
+    "top": {
+     "color": "#d64545",
+     "pattern": "plain",
+     "length": "knee",
+     "sleeves": "long",
+     "cut": "straight"
+    },
+    "bottom": {
+     "color": "#2a2a2e",
+     "pattern": "plain",
+     "length": "ankle",
+     "cut": "fitted"
+    },
+    "shoes": "#2a2a2e",
+    "extras": [
+     {
+      "on": "head",
+      "what": "round glasses",
+      "marks": [
+       {
+        "shape": "ring",
+        "at": [
+         0.12,
+         -0.1
+        ],
+        "size": [
+         0.47,
+         0.47
+        ],
+        "color": "#2a2a2e"
+       },
+       {
+        "shape": "ring",
+        "at": [
+         0.62,
+         -0.1
+        ],
+        "size": [
+         0.47,
+         0.47
+        ],
+        "color": "#2a2a2e"
+       }
+      ]
+     }
+    ]
+   },
+   "voice": "An adult Bangladeshi woman with a mid-range voice, stern and firm, speaking at an easy pace. Crisp and controlled, with a sharp edge that softens only when she thinks no one notices"
+  },
+  {
+   "id": "rony",
+   "name": "রনি",
+   "gender": "male",
+   "age": "young",
+   "skin": "#d9a77e",
+   "hair": "short",
+   "hairColor": "#1f1612",
+   "top": "tshirt",
+   "topColor": "#2f7fbf",
+   "bottom": "pants",
+   "bottomColor": "#b7a57a",
+   "outer": null,
+   "extras": [
+    "glasses",
+    "watch"
+   ],
+   "build": "slim",
+   "look": "A teenage son in a blue t-shirt and khaki trousers, with round glasses and a quick, sly grin.",
+   "look2": {
+    "says": "A teenage son in a blue t-shirt and khaki trousers, with round glasses and a quick, sly grin.",
+    "height": 0.92,
+    "weight": -0.1,
+    "skin": "#d9a77e",
+    "hair": [
+     {
+      "shape": "blob",
+      "at": [
+       -0.1,
+       -0.5
+      ],
+      "size": [
+       2.1,
+       1.2
+      ],
+      "color": "#1f1612"
+     }
+    ],
+    "face": [
+     {
+      "shape": "ring",
+      "at": [
+       0.12,
+       -0.1
+      ],
+      "size": [
+       0.47,
+       0.47
+      ],
+      "color": "#2a2a2e"
+     },
+     {
+      "shape": "ring",
+      "at": [
+       0.62,
+       -0.1
+      ],
+      "size": [
+       0.47,
+       0.47
+      ],
+      "color": "#2a2a2e"
+     }
+    ],
+    "top": {
+     "color": "#2f7fbf",
+     "pattern": "plain",
+     "length": "hip",
+     "sleeves": "short",
+     "cut": "straight"
+    },
+    "bottom": {
+     "color": "#b7a57a",
+     "pattern": "plain",
+     "length": "ankle",
+     "cut": "straight"
+    },
+    "shoes": "#2a2a2e",
+    "extras": [
+     {
+      "on": "handFar",
+      "what": "wristwatch",
+      "marks": [
+       {
+        "shape": "ring",
+        "at": [
+         0,
+         0
+        ],
+        "size": [
+         0.3,
+         0.3
+        ],
+        "color": "#b8c0c8"
+       }
+      ]
+     }
+    ]
+   },
+   "voice": "A young Bangladeshi man with a mid-range voice, lively and bright, speaking quickly. Quick and cheeky, talking fast to dodge every scolding and turn it back around"
+  }
+ ],
+ "staging": {
+  "sets": [
+   {
+    "place": "room",
+    "light": "night",
+    "wall": "#c5dcee",
+    "floor": "#9a7458",
+    "backdrop": "none",
+    "pieces": [
+     {
+      "id": "bed",
+      "kind": "built",
+      "build": "bed",
+      "x": 20
+     },
+     {
+      "id": "studydesk",
+      "kind": "built",
+      "build": "studydesk",
+      "x": 50
+     }
+    ]
+   }
+  ],
+  "shots": [
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     },
+     {
+      "t": 0.4,
+      "size": "medium",
+      "on": "mother",
+      "cut": false,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "rony": [
+      {
+       "t": 0,
+       "at": "bed.sit",
+       "walk": false,
+       "pose": "sitPhone",
+       "mood": "happy",
+       "hold": "phone",
+       "look": [
+        0.2,
+        0.7
+       ]
+      },
+      {
+       "t": 0.1,
+       "pose": "sitStartled",
+       "mood": "shock",
+       "emote": "surprise",
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "mother": [
+      {
+       "t": 0,
+       "at": "offLeft",
+       "walk": false,
+       "pose": "stand",
+       "mood": "stern",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.2,
+       "at": "left",
+       "walk": true,
+       "pose": "handsHips",
+       "mood": "stern",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "mother",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "close",
+      "on": "rony",
+      "angle": "eye"
+     },
+     {
+      "t": 0.5,
+      "size": "two",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "rony": [
+      {
+       "t": 0,
+       "at": "studydesk.front",
+       "walk": true,
+       "pose": "read",
+       "mood": "nervous",
+       "hold": "book",
+       "face": -1,
+       "look": [
+        0.2,
+        0.7
+       ]
+      },
+      {
+       "t": 0.05,
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "mother": [
+      {
+       "t": 0,
+       "pose": "armsCrossed",
+       "mood": "stern",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "rony",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "insert",
+      "on": "studydesk",
+      "angle": "eye"
+     },
+     {
+      "t": 0.3,
+      "size": "medium",
+      "on": "mother",
+      "cut": true,
+      "angle": "low"
+     },
+     {
+      "t": 0.75,
+      "size": "close",
+      "on": "rony",
+      "cut": true,
+      "angle": "high"
+     }
+    ],
+    "actors": {
+     "mother": [
+      {
+       "t": 0,
+       "pose": "point",
+       "mood": "stern",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.1,
+       "emote": "question",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "rony": [
+      {
+       "t": 0.6,
+       "pose": "hide",
+       "mood": "nervous",
+       "emote": "sweat",
+       "hold": "phone",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "mother",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "two",
+      "angle": "eye"
+     },
+     {
+      "t": 0.5,
+      "size": "medium",
+      "on": "mother",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "rony": [
+      {
+       "t": 0,
+       "pose": "shrug",
+       "mood": "deadpan",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "mother": [
+      {
+       "t": 0,
+       "pose": "armsCrossed",
+       "mood": "stern",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "startled",
+       "mood": "shock",
+       "emote": "anger",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "rony",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "two",
+      "angle": "eye"
+     },
+     {
+      "t": 0.25,
+      "size": "medium",
+      "on": "mother",
+      "cut": true,
+      "angle": "eye"
+     },
+     {
+      "t": 0.45,
+      "size": "medium",
+      "on": "rony",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "mother": [
+      {
+       "t": 0,
+       "pose": "point",
+       "mood": "stern",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.1,
+       "emote": "idea",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "rony": [
+      {
+       "t": 0.55,
+       "pose": "startled",
+       "mood": "shock",
+       "emote": "surprise",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "mother",
+    "fx": []
+   }
+  ]
+ },
+ "things": [],
+ "builds": [
+  {
+   "id": "bed",
+   "what": "single bed with a thin blanket",
+   "use": "bed",
+   "size": [
+    191,
+    90,
+    88
+   ],
+   "places": 1,
+   "seatHeight": 54,
+   "seatX": [
+    -40.5
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "at": [
+      -0.5,
+      45,
+      4
+     ],
+     "size": [
+      190,
+      90,
+      8
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -0.5,
+      20,
+      46
+     ],
+     "size": [
+      190,
+      40,
+      84
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -0.5,
+      47,
+      46
+     ],
+     "size": [
+      184,
+      14,
+      80
+     ],
+     "color": "#f4f1ea",
+     "round": 0.2,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -72.5,
+      62,
+      30
+     ],
+     "size": [
+      40,
+      14,
+      50
+     ],
+     "color": "#f4f1ea",
+     "round": 0.4,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      47.5,
+      58,
+      50
+     ],
+     "size": [
+      96,
+      8,
+      76
+     ],
+     "color": "#2f7fbf",
+     "round": 0.3,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -88.5,
+      6,
+      84
+     ],
+     "size": [
+      8,
+      12,
+      8
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      87.5,
+      6,
+      84
+     ],
+     "size": [
+      8,
+      12,
+      8
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    }
+   ]
+  },
+  {
+   "id": "studydesk",
+   "what": "study desk with a table lamp",
+   "use": "table",
+   "size": [
+    110,
+    128,
+    51
+   ],
+   "places": 1,
+   "seatHeight": 75,
+   "seatX": [
+    0
+   ],
+   "parts": [
+    {
+     "shape": "box",
+     "at": [
+      0,
+      73,
+      25
+     ],
+     "size": [
+      110,
+      4,
+      50
+     ],
+     "color": "#c99a66",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -50,
+      35.5,
+      6
+     ],
+     "size": [
+      4,
+      71,
+      4
+     ],
+     "color": "#7a4e2d"
+    },
+    {
+     "shape": "box",
+     "at": [
+      50,
+      35.5,
+      6
+     ],
+     "size": [
+      4,
+      71,
+      4
+     ],
+     "color": "#7a4e2d"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -50,
+      35.5,
+      44
+     ],
+     "size": [
+      4,
+      71,
+      4
+     ],
+     "color": "#7a4e2d"
+    },
+    {
+     "shape": "box",
+     "at": [
+      50,
+      35.5,
+      44
+     ],
+     "size": [
+      4,
+      71,
+      4
+     ],
+     "color": "#7a4e2d"
+    },
+    {
+     "shape": "box",
+     "at": [
+      35,
+      29,
+      25
+     ],
+     "size": [
+      36,
+      58,
+      46
+     ],
+     "color": "#7a4e2d",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -12,
+      85,
+      20
+     ],
+     "size": [
+      36,
+      20,
+      26
+     ],
+     "color": "#2f7fbf",
+     "round": 0.1,
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      15,
+      76.5,
+      22
+     ],
+     "size": [
+      26,
+      3,
+      20
+     ],
+     "color": "#f4f1ea"
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      42,
+      84,
+      12
+     ],
+     "size": [
+      10,
+      18,
+      10
+     ],
+     "color": "#5b616b"
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      -42,
+      77,
+      38
+     ],
+     "size": [
+      14,
+      4,
+      14
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "cyl",
+     "at": [
+      -42,
+      91.5,
+      38
+     ],
+     "size": [
+      3,
+      25,
+      3
+     ],
+     "color": "#b8c0c8",
+     "finish": "metal"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      -42,
+      103,
+      38
+     ],
+     "size": [
+      10,
+      10,
+      10
+     ],
+     "color": "#efe2c4",
+     "glow": true
+    },
+    {
+     "shape": "cone",
+     "at": [
+      -42,
+      118,
+      38
+     ],
+     "size": [
+      26,
+      20,
+      26
+     ],
+     "color": "#f2c81e",
+     "finish": "cloth"
+    }
+   ]
+  }
+ ],
+ "production": {
+  "understood": "A night-before-exam reel: a strict mother finds her son awake with his phone, he turns her lectures back on her, and the last line reveals she will be the invigilator in his exam hall tomorrow.",
+  "input": "idea",
+  "keepWords": false,
+  "genre": [
+   "comedy",
+   "family"
+  ],
+  "tone": "warm, sharp, quick back-and-forth",
+  "audience": "students and parents in Bangladesh, Facebook Reels and TikTok viewers",
+  "logline": "A strict mother catches her son awake before his exam, and he turns her own sleep lectures back on her until she reveals she is the invigilator in his hall.",
+  "format": "story",
+  "people": "cast",
+  "facts": [],
+  "hooks": [
+   "এত রাতে জেগে? কাল পরীক্ষা, এখনই ঘুমা!",
+   "তুই এখনো জেগে? কাল পরীক্ষা না?",
+   "রাত দুইটা, মোবাইল হাতে? বই কই?"
+  ],
+  "hook": "এত রাতে জেগে? কাল পরীক্ষা, এখনই ঘুমা!",
+  "beats": [
+   "মা: এত রাতে জেগে? কাল পরীক্ষা, এখনই ঘুমা!",
+   "রনি: ঘুমালে কী হয় জানো? সকালে মাথা খালি থাকে।",
+   "মা: ও তাই? তাহলে মোবাইলে কী দেখছিস, বল।",
+   "রনি: ইয়ে… গণিতের সূত্র। ডিস্টার্ব কোরো না।",
+   "মা: সূত্রে এত হাসি? তুই তো ফেসবুকের মজা দেখছিস।",
+   "রনি: তুমি তো বলো, রাত জাগলে কেউ পাস করে না, আম্মা।",
+   "মা: ঠিকই বলেছিস। কাল সকাল আটটায় আমার হলে আসিস।"
+  ],
+  "ending": "কাল সকাল আটটায় হলে তোর ইনভিজিলেটর আমি।",
+  "cast": [
+   {
+    "id": "mother",
+    "role": "strict mother and exam invigilator",
+    "personality": "wants her son to sleep and secretly wants him to succeed; flaw: nosy and rigid, cannot stop lecturing",
+    "delivery": "sharp, short, teacher-like tone with a sly pause before the last line"
+   },
+   {
+    "id": "rony",
+    "role": "exam-bound son",
+    "personality": "wants to stay on his phone; flaw: lazy and slippery, quick to turn his mother's words back on her",
+    "delivery": "fast, cheeky, Dhaka street rhythm, stalling with ইয়ে"
+   }
+  ],
+  "places": [
+   {
+    "name": "home bedroom",
+    "look": "small tiled room at night, study desk with a lamp, phone glowing"
+   }
+  ],
+  "look": "warm night lamp light in a tidy tiled home, soft yellows and blues",
+  "narrator": null,
+  "music": "light tabla loop that drops quiet at the punchline",
+  "pacing": "quick cuts, each line short, a pause before the last line"
+ },
+ "brief": {
+  "logline": "A strict mother catches her son awake before his exam, and he turns her own sleep lectures back on her until she reveals she is the invigilator in his hall.",
+  "genre": [
+   "comedy",
+   "family"
+  ],
+  "tone": "warm, sharp, quick back-and-forth",
+  "format": "story",
+  "people": "cast",
+  "style": "flatCartoon",
+  "scenes": [
+   {
+    "line": "পরীক্ষার আগের রাতে মোবাইলে হাসির নাটক চলছে কেন?",
+    "speaker": "mother",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "mother",
+     "rony"
+    ],
+    "emotion": "stern",
+    "beat": "hook",
+    "focus": "mother",
+    "event": "enter"
+   },
+   {
+    "line": "ঘুমালে মাথা খালি হয়ে যাবে আম্মা, একটু পড়ছি!",
+    "speaker": "rony",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "rony",
+     "mother"
+    ],
+    "emotion": "nervous",
+    "beat": "build",
+    "focus": "rony",
+    "event": "none"
+   },
+   {
+    "line": "ও তাই? পড়ার টেবিলে মোবাইলে হাসির ভিডিও কীসের?",
+    "speaker": "mother",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "mother",
+     "rony"
+    ],
+    "emotion": "stern",
+    "beat": "turn",
+    "focus": "studydesk",
+    "event": "none"
+   },
+   {
+    "line": "তুমিই তো বলো আম্মা, শেষ রাতে একটু রিভিশন দরকার!",
+    "speaker": "rony",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "rony",
+     "mother"
+    ],
+    "emotion": "deadpan",
+    "beat": "build",
+    "focus": "rony",
+    "event": "none"
+   },
+   {
+    "line": "কাল সকাল আটটায় হলে তোর ইনভিজিলেটর আমি।",
+    "speaker": "mother",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "mother",
+     "rony"
+    ],
+    "emotion": "stern",
+    "beat": "payoff",
+    "focus": "mother",
+    "event": "reveal"
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "home bedroom",
+    "kind": "bedroom",
+    "indoor": true,
+    "time": "night",
+    "backdrop": "none",
+    "pieces": [
+     {
+      "id": "bed",
+      "what": "single bed with a thin blanket",
+      "use": "bed",
+      "size": "medium",
+      "usedBy": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ]
+     },
+     {
+      "id": "studydesk",
+      "what": "study desk with a table lamp",
+      "use": "table",
+      "size": "medium",
+      "usedBy": [
+       0,
+       1,
+       2,
+       3,
+       4
+      ]
+     },
+     {
+      "id": "bedroomdoor",
+      "what": "wooden bedroom door",
+      "use": "doorway",
+      "size": "large",
+      "usedBy": [
+       0,
+       4
+      ]
+     }
+    ]
+   }
+  ],
+  "roster": [
+   {
+    "id": "mother",
+    "kind": "lead",
+    "role": "strict mother and exam invigilator (শিরীন)",
+    "relation": "rony's mother"
+   },
+   {
+    "id": "rony",
+    "kind": "lead",
+    "role": "exam-bound son (রনি)",
+    "relation": "shirin's son"
+   }
+  ],
+  "carried": [],
+  "look": {
+   "palette": "tv-classic",
+   "why": "A warm family skit set in one bedroom at night: a cheerful, clear palette suits the everyday mother-son banter, and sparse sets keep the focus on the quick back-and-forth.",
+   "warmth": "warm",
+   "density": "sparse",
+   "maxPieces": 3,
+   "clothes": [
+    "#d64545",
+    "#2f7fbf",
+    "#f2c81e",
+    "#2e9e6b",
+    "#8455c7",
+    "#ef7d22"
+   ],
+   "bottoms": [
+    "#3b3f52",
+    "#5a4a3f",
+    "#e9e2d0"
+   ],
+   "accent": "#ef7d22",
+   "places": [
+    {
+     "wall": "#c5dcee",
+     "floor": "#9a7458"
+    }
+   ]
+  },
+  "cast": [
+   {
+    "id": "mother",
+    "slot": "c1",
+    "says": "A strict mother with a tight bun, round glasses and a red kameez, always ready with a lecture or a stern look.",
+    "voice": "An adult Bangladeshi woman with a mid-range voice, stern and firm, speaking at an easy pace. Crisp and controlled, with a sharp edge that softens only when she thinks no one notices"
+   },
+   {
+    "id": "rony",
+    "slot": "c2",
+    "says": "A teenage son in a blue t-shirt and khaki trousers, with round glasses and a quick, sly grin.",
+    "voice": "A young Bangladeshi man with a mid-range voice, lively and bright, speaking quickly. Quick and cheeky, talking fast to dodge every scolding and turn it back around"
+   }
+  ],
+  "sets": [
+   {
+    "place": "p1",
+    "look": "A small, cluttered bedroom at night, lit only by the study table lamp and the glow of a phone screen.",
+    "pieces": [
+     "bed",
+     "studydesk"
+    ]
+   }
+  ],
+  "blocking": [
+   {
+    "present": [
+     "rony",
+     "mother"
+    ]
+   },
+   {
+    "present": [
+     "rony",
+     "mother"
+    ]
+   },
+   {
+    "present": [
+     "rony",
+     "mother"
+    ]
+   },
+   {
+    "present": [
+     "rony",
+     "mother"
+    ]
+   },
+   {
+    "present": [
+     "rony",
+     "mother"
+    ]
+   }
+  ],
+  "sources": {
+   "brief": "ai",
+   "art": "ai",
+   "casting:mother": "ai",
+   "casting:rony": "ai",
+   "build:bed": "ai",
+   "build:studydesk": "ai",
+   "build:bedroomdoor": "ai",
+   "sets:p1": "ai",
+   "director:1-5": "ai",
+   "camera": "ai"
+  }
+ },
+ "scenes": [
+  {
+   "id": "s_mxpp7o72_u_goon",
+   "headline": "পরীক্ষার আগের রাত",
+   "subtext": "",
+   "voiceover": "পরীক্ষার আগের রাতে মোবাইলে হাসির নাটক চলছে কেন?",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "পরীক্ষা"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "mother",
+     "mood": "angry",
+     "pose": "hips"
+    },
+    {
+     "who": "rony",
+     "mood": "scared",
+     "pose": "hold"
+    }
+   ],
+   "speaker": "mother",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "night",
+    "palette": {
+     "main": "#1d2440",
+     "second": "#f2c14e",
+     "accent": "#2e6fb7"
+    },
+    "detail": "study desk with lamp, phone glow, wall clock"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "কড়া গলায় ধমক দিয়ে, একদম হঠাৎ শুরু",
+   "sounds": [
+    {
+     "name": "clock tick",
+     "at": 0.1,
+     "volume": 0.6,
+     "layers": [
+      {
+       "source": "square",
+       "from": 1200,
+       "to": 1200,
+       "filter": "highpass",
+       "cutoff": 800,
+       "attack": 0.001,
+       "decay": 0.03,
+       "wobble": 0,
+       "depth": 0,
+       "repeat": 1,
+       "gap": 1,
+       "volume": 0.3,
+       "delay": 0
+      }
+     ],
+     "url": "http://localhost:3000/demo/sfx/15184yb.wav"
+    }
+   ],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o72_u_goon-485e6ecea6.wav",
+   "audioDurationSec": 2.67,
+   "words": null
+  },
+  {
+   "id": "s_mxpp7o73_v_sglt",
+   "headline": "মাথা ঠান্ডা রাখছি!",
+   "subtext": "",
+   "voiceover": "ঘুমালে মাথা খালি হয়ে যাবে আম্মা, একটু পড়ছি!",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "মাথা",
+    "পড়ছি"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rony",
+     "mood": "sly",
+     "pose": "shrug"
+    },
+    {
+     "who": "mother",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "rony",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "night",
+    "palette": {
+     "main": "#1d2440",
+     "second": "#f2c14e",
+     "accent": "#2e6fb7"
+    },
+    "detail": "study desk with lamp, phone glow, wall clock"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "আমতা আমতা করে চালাকি ভরা মিষ্টি গলায়",
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o73_v_sglt-c570332b23.wav",
+   "audioDurationSec": 3.17,
+   "words": null
+  },
+  {
+   "id": "s_mxpp7o73_w_84fl",
+   "headline": "পড়া নাকি মোবাইল?",
+   "subtext": "",
+   "voiceover": "ও তাই? পড়ার টেবিলে মোবাইলে হাসির ভিডিও কীসের?",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "মোবাইলে",
+    "ভিডিও"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "mother",
+     "mood": "sly",
+     "pose": "point"
+    },
+    {
+     "who": "rony",
+     "mood": "shock",
+     "pose": "hold"
+    }
+   ],
+   "speaker": "mother",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "night",
+    "palette": {
+     "main": "#1d2440",
+     "second": "#f2c14e",
+     "accent": "#2e6fb7"
+    },
+    "detail": "study desk with lamp, phone glow, wall clock"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "চোখ ছোট করে সন্দেহী আর তীক্ষ্ণ গলায়",
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o73_w_84fl-1d384ebf88.wav",
+   "audioDurationSec": 3.7,
+   "words": null
+  },
+  {
+   "id": "s_mxpp7o73_x_13u3",
+   "headline": "শেষ রাতের রিভিশন!",
+   "subtext": "",
+   "voiceover": "তুমিই তো বলো আম্মা, শেষ রাতে একটু রিভিশন দরকার!",
+   "durationSec": 4.4,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "রিভিশন",
+    "দরকার"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rony",
+     "mood": "happy",
+     "pose": "armsup"
+    },
+    {
+     "who": "mother",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "rony",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "night",
+    "palette": {
+     "main": "#1d2440",
+     "second": "#f2c14e",
+     "accent": "#2e6fb7"
+    },
+    "detail": "study desk with lamp, phone glow, wall clock"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "আত্মবিশ্বাসী ভাব নিয়ে মায়ের কথাই ফিরিয়ে দিয়ে",
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o73_x_13u3-f047967a28.wav",
+   "audioDurationSec": 2.6,
+   "words": null
+  },
+  {
+   "id": "s_mxpp7o73_y_4fn1",
+   "headline": "আসল খবর শোন!",
+   "subtext": "",
+   "voiceover": "কাল সকাল আটটায় হলে তোর ইনভিজিলেটর আমি।",
+   "durationSec": 3.5,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "ইনভিজিলেটর",
+    "আমি"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "mother",
+     "mood": "sly",
+     "pose": "hips"
+    },
+    {
+     "who": "rony",
+     "mood": "shock",
+     "pose": "scared"
+    }
+   ],
+   "speaker": "mother",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "night",
+    "palette": {
+     "main": "#1d2440",
+     "second": "#f2c14e",
+     "accent": "#2e6fb7"
+    },
+    "detail": "study desk with lamp, phone glow, wall clock"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "ধীরস্থির ঠান্ডা গলায়, একদম শেষ চমক দিয়ে",
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7d288d49-b5ea-4e9b-827d-84cbff15e7bb/s_mxpp7o73_y_4fn1-0df9869bef.wav",
+   "audioDurationSec": 3.23,
+   "words": null
+  }
+ ]
+}

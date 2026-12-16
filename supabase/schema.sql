@@ -1,0 +1,481 @@
+-- ════════════════════════════════════════════════════════════════════
+--  Reelbari — Supabase schema (idempotent: safe to run repeatedly)
+--  Run in Supabase SQL Editor, or: supabase db push (after copying to
+--  supabase/migrations/<timestamp>_init.sql), or psql "$DATABASE_URL" -f supabase/schema.sql
+-- ════════════════════════════════════════════════════════════════════
+
+create extension if not exists pgcrypto;
+
+-- ───────────────────────── Tables ─────────────────────────
+
+create table if not exists public.profiles (
+  id               uuid primary key references auth.users (id) on delete cascade,
+  email            text,
+  full_name        text,
+  plan             text not null default 'free'
+                   check (plan in ('free', 'starter', 'creator', 'agency')),
+  credits          integer not null default 0 check (credits >= 0),
+  free_trial_used  boolean not null default false,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+create table if not exists public.projects (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references public.profiles (id) on delete cascade,
+  title         text not null default 'Untitled video',
+  prompt        text not null default '',
+  template      text not null check (template in
+                ('3DDataExplainer', '3DMapStoryteller', '3DTypographyHook', '3DTimelineHistory', '3DComparisonVS', '2DCartoonExplainer', '3DToonStory', '2DSketchbook', '3DChatStory', '3DTop5', '3DPopInfographic', '2DTwoPaths', 'toonWorld', 'flatCartoon', 'notebookDoodle', 'spotlightStage', 'streetDebate', 'bouncyToon', 'voxelCraft', 'blockAvatar', 'stickman', 'clayPop')),
+  aspect_ratio  text not null default '9:16' check (aspect_ratio in ('9:16', '16:9')),
+  language      text not null default 'bn' check (language in ('bn', 'en')),
+  timeline      jsonb not null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+-- Keep the template list current on databases created before new templates were added.
+alter table public.projects drop constraint if exists projects_template_check;
+alter table public.projects add constraint projects_template_check check (template in
+  ('3DDataExplainer', '3DMapStoryteller', '3DTypographyHook', '3DTimelineHistory', '3DComparisonVS', '2DCartoonExplainer', '3DToonStory', '2DSketchbook', '3DChatStory', '3DTop5', '3DPopInfographic', '2DTwoPaths', 'toonWorld', 'flatCartoon', 'notebookDoodle', 'spotlightStage', 'streetDebate', 'bouncyToon', 'voxelCraft', 'blockAvatar', 'stickman', 'clayPop'));
+create index if not exists projects_user_idx on public.projects (user_id, updated_at desc);
+-- Flow: a new project is a script draft ('script') until the user approves it ('approved') and it becomes a reel.
+alter table public.projects add column if not exists stage text not null default 'approved';
+alter table public.projects drop constraint if exists projects_stage_check;
+alter table public.projects add constraint projects_stage_check check (stage in ('script', 'approved'));
+alter table public.projects add column if not exists rewrites int not null default 0;
+
+create table if not exists public.renders (
+  id            uuid primary key default gen_random_uuid(),
+  project_id    uuid not null references public.projects (id) on delete cascade,
+  user_id       uuid not null references public.profiles (id) on delete cascade,
+  status        text not null default 'queued'
+                check (status in ('queued', 'rendering', 'uploading', 'done', 'failed')),
+  progress      numeric(5, 4) not null default 0,
+  charge_type   text not null check (charge_type in ('credit', 'trial')),
+  watermark     boolean not null default false,
+  refunded      boolean not null default false,
+  video_url     text,
+  storage_path  text,
+  error         text,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create index if not exists renders_user_idx on public.renders (user_id, created_at desc);
+
+create table if not exists public.payments (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null references public.profiles (id) on delete cascade,
+  pack_id         text not null check (pack_id in ('starter', 'creator', 'agency')),
+  amount_bdt      numeric(10, 2) not null check (amount_bdt > 0),
+  credits         integer not null check (credits > 0),
+  provider        text not null check (provider in ('uddoktapay', 'mock')),
+  invoice_id      text unique,
+  status          text not null default 'pending' check (status in ('pending', 'completed', 'failed')),
+  payment_method  text,
+  transaction_id  text,
+  raw             jsonb,
+  created_at      timestamptz not null default now(),
+  completed_at    timestamptz
+);
+create index if not exists payments_user_idx on public.payments (user_id, created_at desc);
+
+create table if not exists public.credit_ledger (
+  id          bigserial primary key,
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  delta       integer not null,
+  reason      text not null check (reason in ('purchase', 'render', 'refund', 'trial', 'trial_refund', 'admin')),
+  ref_id      uuid,
+  created_at  timestamptz not null default now()
+);
+create index if not exists credit_ledger_user_idx on public.credit_ledger (user_id, created_at desc);
+
+-- ───────────────────────── updated_at triggers ─────────────────────────
+
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_touch on public.profiles;
+create trigger profiles_touch before update on public.profiles
+  for each row execute function public.touch_updated_at();
+drop trigger if exists projects_touch on public.projects;
+create trigger projects_touch before update on public.projects
+  for each row execute function public.touch_updated_at();
+drop trigger if exists renders_touch on public.renders;
+create trigger renders_touch before update on public.renders
+  for each row execute function public.touch_updated_at();
+
+-- ───────────────────────── New-user profile ─────────────────────────
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, full_name)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1)))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Backfill profiles for users created before this schema existed.
+insert into public.profiles (id, email, full_name)
+select u.id, u.email, split_part(u.email, '@', 1) from auth.users u
+on conflict (id) do nothing;
+
+-- ───────────────────────── Row Level Security ─────────────────────────
+
+alter table public.profiles      enable row level security;
+alter table public.projects      enable row level security;
+alter table public.renders       enable row level security;
+alter table public.payments      enable row level security;
+alter table public.credit_ledger enable row level security;
+
+-- profiles: owners can read; only full_name is user-editable (credits/plan are server-only).
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own" on public.profiles
+  for select to authenticated using ((select auth.uid()) = id);
+
+revoke update on public.profiles from authenticated, anon;
+grant update (full_name) on public.profiles to authenticated;
+drop policy if exists "profiles_update_own_name" on public.profiles;
+create policy "profiles_update_own_name" on public.profiles
+  for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
+
+-- projects: full CRUD for the owner.
+drop policy if exists "projects_select_own" on public.projects;
+create policy "projects_select_own" on public.projects
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "projects_insert_own" on public.projects;
+create policy "projects_insert_own" on public.projects
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "projects_update_own" on public.projects;
+create policy "projects_update_own" on public.projects
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+-- stage and rewrites are server-owned (approve / rewrite routes use the service role).
+revoke update on public.projects from authenticated, anon;
+grant update (title, prompt, template, aspect_ratio, language, timeline, updated_at) on public.projects to authenticated;
+drop policy if exists "projects_delete_own" on public.projects;
+create policy "projects_delete_own" on public.projects
+  for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- renders / payments / ledger: read-only for owners; writes happen via service role + RPCs.
+drop policy if exists "renders_select_own" on public.renders;
+create policy "renders_select_own" on public.renders
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "payments_select_own" on public.payments;
+create policy "payments_select_own" on public.payments
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "ledger_select_own" on public.credit_ledger;
+create policy "ledger_select_own" on public.credit_ledger
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+-- ───────────────────────── Atomic credit RPCs (service role only) ─────────────────────────
+
+-- Reserve one render: spends 1 credit, or the one-time free trial (watermarked, ≤15s).
+-- Row lock on the profile makes concurrent exports safe (no double spend).
+create or replace function public.consume_render_credit(p_user_id uuid, p_project_id uuid)
+returns table (render_id uuid, charge_type text, watermark boolean, credits_left integer)
+language plpgsql security definer set search_path = public as $$
+declare
+  v_profile public.profiles%rowtype;
+  v_render_id uuid;
+  v_charge text;
+  v_watermark boolean;
+begin
+  select * into v_profile from public.profiles where id = p_user_id for update;
+  if not found then
+    raise exception 'PROFILE_NOT_FOUND' using errcode = 'P0002';
+  end if;
+
+  if not exists (select 1 from public.projects where id = p_project_id and user_id = p_user_id) then
+    raise exception 'PROJECT_NOT_FOUND' using errcode = 'P0002';
+  end if;
+
+  if v_profile.credits >= 1 then
+    update public.profiles set credits = credits - 1 where id = p_user_id;
+    v_charge := 'credit';
+    v_watermark := (v_profile.plan = 'free');
+  elsif not v_profile.free_trial_used then
+    update public.profiles set free_trial_used = true where id = p_user_id;
+    v_charge := 'trial';
+    v_watermark := true;
+  else
+    raise exception 'INSUFFICIENT_CREDITS' using errcode = 'P0001';
+  end if;
+
+  insert into public.renders (project_id, user_id, charge_type, watermark)
+  values (p_project_id, p_user_id, v_charge, v_watermark)
+  returning id into v_render_id;
+
+  insert into public.credit_ledger (user_id, delta, reason, ref_id)
+  values (p_user_id, case when v_charge = 'credit' then -1 else 0 end,
+          case when v_charge = 'credit' then 'render' else 'trial' end, v_render_id);
+
+  return query
+    select v_render_id, v_charge, v_watermark,
+           (select p.credits from public.profiles p where p.id = p_user_id);
+end;
+$$;
+
+-- Refund a failed render exactly once.
+create or replace function public.refund_render(p_render_id uuid)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  v_render public.renders%rowtype;
+begin
+  select * into v_render from public.renders where id = p_render_id for update;
+  if not found or v_render.refunded then
+    return false;
+  end if;
+
+  if v_render.charge_type = 'credit' then
+    update public.profiles set credits = credits + 1 where id = v_render.user_id;
+    insert into public.credit_ledger (user_id, delta, reason, ref_id)
+    values (v_render.user_id, 1, 'refund', p_render_id);
+  else
+    update public.profiles set free_trial_used = false where id = v_render.user_id;
+    insert into public.credit_ledger (user_id, delta, reason, ref_id)
+    values (v_render.user_id, 0, 'trial_refund', p_render_id);
+  end if;
+
+  update public.renders set refunded = true where id = p_render_id;
+  return true;
+end;
+$$;
+
+-- Idempotently complete a payment: adds credits and upgrades plan (never downgrades).
+-- Returns true only the first time the payment transitions to completed.
+create or replace function public.complete_payment(
+  p_payment_id uuid,
+  p_transaction_id text,
+  p_payment_method text,
+  p_raw jsonb
+)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  v_payment public.payments%rowtype;
+  v_rank_new int;
+  v_rank_old int;
+  v_old_plan text;
+begin
+  select * into v_payment from public.payments where id = p_payment_id for update;
+  if not found then
+    raise exception 'PAYMENT_NOT_FOUND' using errcode = 'P0002';
+  end if;
+  if v_payment.status = 'completed' then
+    return false;
+  end if;
+
+  update public.payments
+     set status = 'completed',
+         transaction_id = p_transaction_id,
+         payment_method = p_payment_method,
+         raw = p_raw,
+         completed_at = now()
+   where id = p_payment_id;
+
+  select plan into v_old_plan from public.profiles where id = v_payment.user_id for update;
+  v_rank_old := array_position(array['free', 'starter', 'creator', 'agency'], v_old_plan);
+  v_rank_new := array_position(array['free', 'starter', 'creator', 'agency'], v_payment.pack_id);
+
+  update public.profiles
+     set credits = credits + v_payment.credits,
+         plan = case when v_rank_new > v_rank_old then v_payment.pack_id else plan end
+   where id = v_payment.user_id;
+
+  insert into public.credit_ledger (user_id, delta, reason, ref_id)
+  values (v_payment.user_id, v_payment.credits, 'purchase', p_payment_id);
+
+  return true;
+end;
+$$;
+
+create or replace function public.fail_payment(p_payment_id uuid, p_raw jsonb)
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.payments set status = 'failed', raw = p_raw
+   where id = p_payment_id and status = 'pending';
+end;
+$$;
+
+revoke all on function public.consume_render_credit(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.refund_render(uuid) from public, anon, authenticated;
+revoke all on function public.complete_payment(uuid, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.fail_payment(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.consume_render_credit(uuid, uuid) to service_role;
+grant execute on function public.refund_render(uuid) to service_role;
+grant execute on function public.complete_payment(uuid, text, text, jsonb) to service_role;
+grant execute on function public.fail_payment(uuid, jsonb) to service_role;
+
+-- ───────────────────────── Storage (MP4 renders + TTS audio) ─────────────────────────
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('renders', 'renders', true, 524288000, array['video/mp4']),
+  ('audio',   'audio',   true, 20971520,  array['audio/mpeg', 'audio/wav'])
+on conflict (id) do update set public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+-- Public read (files live under unguessable <user_id>/<uuid> paths); writes use the service role only.
+drop policy if exists "public_read_renders_audio" on storage.objects;
+create policy "public_read_renders_audio" on storage.objects
+  for select to anon, authenticated using (bucket_id in ('renders', 'audio'));
+
+-- Designed Gemini voices (one per character / narrator brief), reused across reels. Server-only.
+create table if not exists public.voice_designs (
+  key        text primary key,
+  voice_id   text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.voice_designs enable row level security;
+revoke all on public.voice_designs from anon, authenticated;
+
+
+-- AI calls per account (analysis, drafts, rewrites), for the daily limit. Server-only.
+create table if not exists public.ai_calls (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  kind       text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_calls_user_idx on public.ai_calls (user_id, created_at desc);
+alter table public.ai_calls enable row level security;
+revoke all on public.ai_calls from anon, authenticated;
+
+-- ───────────── a render queue any number of workers can share ─────────────
+-- Renders are heavy (a browser and an encoder per reel), so they are queued in this table and taken by
+-- workers: the web server itself, or any number of machines running scripts/render-worker.ts. A worker
+-- claims one job at a time; a job whose worker died is taken again; a job fails for good after 3 tries.
+alter table public.renders add column if not exists attempts   integer not null default 0;
+alter table public.renders add column if not exists claimed_by text;
+alter table public.renders add column if not exists claimed_at timestamptz;
+create index if not exists renders_queue_idx on public.renders (status, created_at) where status in ('queued', 'rendering');
+
+create or replace function public.claim_render(p_worker text)
+returns table (render_id uuid, project_id uuid, user_id uuid, charge_type text, watermark boolean, attempts integer)
+language plpgsql security definer set search_path = public as $$
+begin
+  return query
+  with next as (
+    select r.id from public.renders r
+    where (r.status = 'queued' or (r.status = 'rendering' and r.claimed_at < now() - interval '8 minutes'))
+      and r.attempts < 3
+    order by r.created_at
+    for update skip locked
+    limit 1
+  )
+  update public.renders r
+     set status = 'rendering', progress = 0, claimed_by = p_worker, claimed_at = now(), attempts = r.attempts + 1, updated_at = now()
+    from next where r.id = next.id
+  returning r.id, r.project_id, r.user_id, r.charge_type, r.watermark, r.attempts;
+end $$;
+
+-- how many reels are ahead of this one
+create or replace function public.render_queue_position(p_render_id uuid)
+returns integer language sql security definer set search_path = public as $$
+  select count(*)::int from public.renders r, public.renders me
+  where me.id = p_render_id and r.status = 'queued' and r.created_at < me.created_at;
+$$;
+revoke all on function public.claim_render(text) from public, anon, authenticated;
+
+-- ───────────────────────── Reels: charged when generated, with versions ─────────────────────────
+-- (2026-12-16) The credit is charged when the video is GENERATED (the script is approved), not at download.
+-- A reel may be made again twice from the user's change requests: `versions` holds up to three
+-- ({ n, timeline, feedback, scope, created_at, render_id }); `keep` is the one the user chose; 24 hours after the
+-- newest version the others are removed (src/lib/versions.ts, src/lib/reels.ts). `charge` is what was taken.
+alter table public.projects add column if not exists versions jsonb not null default '[]'::jsonb;
+alter table public.projects add column if not exists keep integer;
+alter table public.projects add column if not exists charge jsonb;
+alter table public.renders add column if not exists version integer;
+
+-- Takes one credit (or the one-time free trial) for generating a reel. Row lock on the profile: no double spend.
+create or replace function public.charge_reel(p_user_id uuid, p_project_id uuid)
+returns table (charge_type text, credits_left integer)
+language plpgsql security definer set search_path = public as $$
+declare
+  v_profile public.profiles%rowtype;
+  v_charge text;
+begin
+  select * into v_profile from public.profiles where id = p_user_id for update;
+  if not found then raise exception 'PROFILE_NOT_FOUND' using errcode = 'P0002'; end if;
+  if not exists (select 1 from public.projects where id = p_project_id and user_id = p_user_id) then
+    raise exception 'PROJECT_NOT_FOUND' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.projects where id = p_project_id and charge is not null) then
+    raise exception 'ALREADY_CHARGED' using errcode = 'P0001';
+  end if;
+  if v_profile.credits >= 1 then
+    update public.profiles set credits = credits - 1 where id = p_user_id;
+    v_charge := 'credit';
+  elsif not v_profile.free_trial_used then
+    update public.profiles set free_trial_used = true where id = p_user_id;
+    v_charge := 'trial';
+  else
+    raise exception 'INSUFFICIENT_CREDITS' using errcode = 'P0001';
+  end if;
+  update public.projects set charge = jsonb_build_object('type', v_charge, 'at', now()) where id = p_project_id;
+  insert into public.credit_ledger (user_id, delta, reason, ref_id)
+  values (p_user_id, case when v_charge = 'credit' then -1 else 0 end, case when v_charge = 'credit' then 'reel' else 'trial' end, p_project_id);
+  return query select v_charge, (select p.credits from public.profiles p where p.id = p_user_id);
+end;
+$$;
+
+-- Gives the charge back when the reel could not be made.
+create or replace function public.refund_reel(p_user_id uuid, p_project_id uuid)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  v_charge jsonb;
+begin
+  select charge into v_charge from public.projects where id = p_project_id and user_id = p_user_id for update;
+  if v_charge is null then return false; end if;
+  if v_charge->>'type' = 'credit' then
+    update public.profiles set credits = credits + 1 where id = p_user_id;
+    insert into public.credit_ledger (user_id, delta, reason, ref_id) values (p_user_id, 1, 'refund', p_project_id);
+  else
+    update public.profiles set free_trial_used = false where id = p_user_id;
+    insert into public.credit_ledger (user_id, delta, reason, ref_id) values (p_user_id, 0, 'trial_refund', p_project_id);
+  end if;
+  update public.projects set charge = null where id = p_project_id;
+  return true;
+end;
+$$;
+
+-- A download of a reel that was already paid for when it was generated: a render row, no charge.
+create or replace function public.start_paid_render(p_user_id uuid, p_project_id uuid, p_version integer)
+returns table (render_id uuid, charge_type text, watermark boolean, credits_left integer)
+language plpgsql security definer set search_path = public as $$
+declare
+  v_profile public.profiles%rowtype;
+  v_charge text;
+  v_render_id uuid;
+  v_watermark boolean;
+begin
+  select * into v_profile from public.profiles where id = p_user_id;
+  select charge->>'type' into v_charge from public.projects where id = p_project_id and user_id = p_user_id;
+  if v_charge is null then raise exception 'NOT_CHARGED' using errcode = 'P0001'; end if;
+  v_watermark := (v_charge = 'trial' or v_profile.plan = 'free');
+  insert into public.renders (project_id, user_id, charge_type, watermark, version)
+  values (p_project_id, p_user_id, v_charge, v_watermark, p_version) returning id into v_render_id;
+  return query select v_render_id, v_charge, v_watermark, v_profile.credits;
+end;
+$$;
+
+revoke all on function public.charge_reel(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.refund_reel(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.start_paid_render(uuid, uuid, integer) from public, anon, authenticated;
+grant execute on function public.charge_reel(uuid, uuid) to service_role;
+grant execute on function public.refund_reel(uuid, uuid) to service_role;
+grant execute on function public.start_paid_render(uuid, uuid, integer) to service_role;

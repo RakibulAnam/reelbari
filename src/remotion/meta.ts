@@ -1,0 +1,33 @@
+/**
+ * Pure timing/dimension helpers with NO React/Remotion imports,
+ * so server routes (credit checks, render jobs) can use them safely.
+ */
+import type { AspectRatio, Scene, SceneTimeline } from "./schema";
+
+export const FPS = 30;
+export const TRIAL_MAX_SEC = 15;
+const TAIL_PADDING_SEC = 0.5;
+
+export function getDimensions(aspect: AspectRatio) {
+  return aspect === "9:16" ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 };
+}
+
+/** A scene lasts as long as its voiceover (+ breathing room) or its configured duration, whichever is longer. */
+export function sceneDurationInFrames(scene: Scene, fps = FPS): number {
+  const audio = scene.audioDurationSec ? scene.audioDurationSec + TAIL_PADDING_SEC : 0;
+  return Math.max(Math.round(fps * 2), Math.round(Math.max(scene.durationSec, audio) * fps));
+}
+
+export function computeTimelineMeta(timeline: SceneTimeline, maxDurationSec: number | null) {
+  const fps = timeline.fps ?? FPS;
+  const sceneFrames = timeline.scenes.map((s) => sceneDurationInFrames(s, fps));
+  const total = sceneFrames.reduce((a, b) => a + b, 0);
+  const cap = maxDurationSec ? Math.round(maxDurationSec * fps) : Infinity;
+  return {
+    ...getDimensions(timeline.aspectRatio),
+    fps,
+    sceneFrames,
+    durationInFrames: Math.max(1, Math.min(total, cap)),
+  };
+}
+

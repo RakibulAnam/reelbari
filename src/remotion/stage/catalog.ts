@@ -1,0 +1,324 @@
+/**
+ * The set kit: what a place can be built from, and where everything ends up.
+ *
+ * No place is prebuilt. A set is a shell (a room, or the outdoors with a backdrop) plus pieces chosen for the
+ * story and put along the back of the stage. Each piece brings its own spots (where an actor can lie, sit or
+ * stand in it) and its own behaviour (a door opens, a clock runs, a lamp lights). A story that needs something
+ * the kit does not have designs it as a "thing" (parts on a 100 x 100 canvas, schema.ts) and it becomes a piece
+ * like any other. This file is pure data and layout: the server reads it to check a direction, the renderer to
+ * draw it.
+ */
+import type { Build, Solid } from "./design";
+
+export const W = 1080, H = 1920;
+/** where the back wall (or the horizon) meets the floor */
+export const FLOOR = 1240;
+/** furniture stands this far in front of the wall line */
+export const BASE = 222;
+
+export type SpotKind = "stand" | "sit" | "lie";
+export type SpotDef = { dx: number; dy: number; scale: number; kind: SpotKind; layer: "piece" | "floor"; face?: 1 | -1; clip?: boolean };
+export type PieceDef = {
+  w: number;
+  row: "wall" | "back" | "floor";
+  /** reaches up the wall, so nothing can hang above it */
+  tall?: boolean;
+  /** drawn mirrored when it stands on the right half */
+  mirror?: boolean;
+  where: "room" | "outdoor" | "any";
+  /** centre height for wall pieces */
+  wallY?: number;
+  spots?: Record<string, SpotDef>;
+  /** what the camera frames for an insert: offset from the piece's left edge and the floor line, and box height */
+  mark: { dx: number; dy: number; h: number };
+  /** what it can do, for the director: open (0..1), knock (0..1), value, on (0..1) */
+  can?: ("open" | "knock" | "value" | "on")[];
+  /** one line for the director */
+  says: string;
+};
+
+const sit = (dx: number, face: 1 | -1, layer: "piece" | "floor" = "floor"): SpotDef => ({ dx, dy: 94, scale: 1.2, kind: "sit", layer, face });
+const stand = (dx: number, dy = 8, scale = 1.1, layer: "piece" | "floor" = "piece", clip = false): SpotDef => ({ dx, dy, scale, kind: "stand", layer, clip });
+
+export const PIECES: Record<string, PieceDef> = {
+  // on the wall
+  window: { w: 392, row: "wall", where: "room", wallY: 520, mark: { dx: 196, dy: -720, h: 820 }, says: "grilled window with curtains; shows the sky (moon at night)" },
+  clock: { w: 160, row: "wall", where: "room", wallY: 310, mark: { dx: 60, dy: -870, h: 640 }, can: ["value"], says: "wall clock; value = time in minutes since 12:00 (2:00 = 120), can run forward" },
+  calendar: { w: 130, row: "wall", where: "room", wallY: 610, mark: { dx: 65, dy: -630, h: 600 }, says: "wall calendar" },
+  picture: { w: 200, row: "wall", where: "room", wallY: 500, mark: { dx: 100, dy: -740, h: 640 }, says: "framed picture" },
+  blackboard: { w: 560, row: "wall", where: "room", wallY: 600, mark: { dx: 280, dy: -640, h: 900 }, says: "classroom blackboard; label = what is written on it" },
+  sign: { w: 460, row: "wall", where: "any", wallY: 330, mark: { dx: 230, dy: -910, h: 620 }, says: "signboard; label = its words (shop name, office name)" },
+  tv: { w: 360, row: "wall", where: "room", wallY: 640, mark: { dx: 180, dy: -600, h: 760 }, can: ["on"], says: "wall TV; on = 1 lights the room with its glow" },
+  // against the back
+  door: { w: 306, row: "back", tall: true, where: "room", spots: { in: stand(153, 8, 1.1, "piece", true), outside: stand(430, 8, 1.1, "piece", true) }, mark: { dx: 113, dy: -345, h: 1000 }, can: ["open", "knock"], says: "door to the next room. Someone arriving starts at door.outside (unseen), and walks to door.in when it opens" },
+  bed: { w: 660, row: "back", mirror: true, where: "room", spots: { lie: { dx: 342, dy: 90, scale: 1.2, kind: "lie", layer: "piece", face: 1 }, sit: sit(570, 1) }, mark: { dx: 330, dy: 10, h: 900 }, says: "bed with pillow and blanket (the blanket covers whoever lies in it)" },
+  sofa: { w: 560, row: "back", where: "room", spots: { sitL: sit(170, 1), sitR: sit(390, -1) }, mark: { dx: 280, dy: -20, h: 900 }, says: "two-seat sofa; the two sit facing each other" },
+  desk: { w: 470, row: "back", mirror: true, where: "room", spots: { sit: sit(120, 1, "piece") }, mark: { dx: 250, dy: -40, h: 900 }, says: "study or office desk with a chair, books and a lamp" },
+  table: { w: 540, row: "back", where: "room", spots: { sitL: sit(86, 1, "piece"), sitR: sit(454, -1, "piece") }, mark: { dx: 270, dy: -20, h: 900 }, says: "dining table with a chair at each end" },
+  chair: { w: 200, row: "back", mirror: true, where: "any", spots: { sit: sit(92, 1) }, mark: { dx: 100, dy: -20, h: 800 }, says: "a chair" },
+  bench: { w: 460, row: "back", where: "any", spots: { sitL: sit(130, 1), sitR: sit(330, -1) }, mark: { dx: 230, dy: 0, h: 860 }, says: "wooden bench for two" },
+  almirah: { w: 270, row: "back", tall: true, where: "room", mark: { dx: 135, dy: -260, h: 1000 }, says: "steel almirah (wardrobe)" },
+  shelf: { w: 260, row: "back", tall: true, where: "room", mark: { dx: 130, dy: -260, h: 1000 }, says: "bookshelf" },
+  fridge: { w: 220, row: "back", tall: true, where: "room", mark: { dx: 110, dy: -200, h: 900 }, can: ["open"], says: "fridge" },
+  counter: { w: 520, row: "back", where: "any", spots: { behind: stand(260, 120, 1.15) }, mark: { dx: 260, dy: -80, h: 900 }, says: "shop or office counter; the keeper stands at counter.behind" },
+  stall: { w: 600, row: "back", tall: true, where: "outdoor", spots: { behind: stand(300, 120, 1.15) }, mark: { dx: 300, dy: -160, h: 1000 }, says: "roadside tea stall with awning, kettle and jars; the seller stands at stall.behind; label = its name" },
+  hut: { w: 580, row: "back", tall: true, where: "outdoor", spots: { in: stand(290, 8, 1.1, "piece", true), outside: stand(560, 8, 1.1, "piece", true) }, mark: { dx: 290, dy: -240, h: 1100 }, can: ["open", "knock"], says: "village house with a tin roof and a door (hut.in, hut.outside work like a door)" },
+  building: { w: 520, row: "back", tall: true, where: "outdoor", spots: { in: stand(260, 8, 1.1, "piece", true), outside: stand(520, 8, 1.1, "piece", true) }, mark: { dx: 260, dy: -340, h: 1200 }, can: ["open", "knock"], says: "town building front with a door and windows; label = name on it (school, office, bank)" },
+  tree: { w: 380, row: "back", tall: true, where: "outdoor", mark: { dx: 190, dy: -300, h: 1100 }, says: "big shady tree" },
+  lamp: { w: 110, row: "back", tall: true, where: "outdoor", mark: { dx: 55, dy: -380, h: 1100 }, says: "street lamp; lights a pool on the ground at night" },
+  rickshaw: { w: 470, row: "back", mirror: true, where: "outdoor", spots: { seat: { dx: 150, dy: 60, scale: 1.1, kind: "sit", layer: "piece", face: 1 }, driver: { dx: 372, dy: 20, scale: 1.1, kind: "sit", layer: "piece", face: 1 } }, mark: { dx: 235, dy: -60, h: 900 }, says: "cycle rickshaw; a passenger sits at rickshaw.seat and the puller at rickshaw.driver" },
+  plant: { w: 150, row: "back", where: "any", mark: { dx: 75, dy: -60, h: 700 }, says: "potted plant" },
+  // a thing designed for this story (see `thing` on the piece)
+  thing: { w: 300, row: "back", where: "any", mark: { dx: 150, dy: -120, h: 900 }, says: "anything else the story needs, designed in parts: give thing = the id of a designed thing" },
+  // on the floor
+  rug: { w: 700, row: "floor", where: "room", mark: { dx: 350, dy: 450, h: 800 }, says: "floor rug" },
+};
+export type PieceKind = keyof typeof PIECES;
+
+export const BACKDROPS = ["village", "city", "field", "river", "market", "none"] as const;
+export const LIGHTS = ["day", "evening", "night", "lit"] as const;
+export type SetPlan = {
+  place: "room" | "outdoor";
+  /** day, evening (warm), night (dark: only lamps, screens, the moon and open doors light it), lit (night outside, lights on inside) */
+  light: (typeof LIGHTS)[number];
+  wall: string;
+  floor: string;
+  backdrop: (typeof BACKDROPS)[number];
+  /** a piece something is kicked or thrown at in this place: the back row leaves it in clear view */
+  aim?: string;
+  /** kind "built" = a piece designed for this script: `build` is the id of a Build (design.ts) on the timeline */
+  pieces: { id: string; kind: string; x: number; color?: string; label?: string; thing?: string; height?: number; build?: string }[];
+};
+
+export type Placed = { id: string; kind: string; x: number; w: number; flip: boolean; def: PieceDef; color?: string; label?: string; thing?: string; build?: Build };
+export type Spot = { x: number; y: number; scale: number; kind: SpotKind; layer: string; face?: 1 | -1; clip?: { x: number; y: number; w: number; h: number } };
+export type Layout = { plan: SetPlan; placed: Placed[]; spots: Record<string, Spot>; marks: Record<string, { x: number; y: number; h: number }> };
+
+/** Door openings actors are clipped to, by piece kind: [dx, top (dy), width] */
+export const OPENINGS: Record<string, [number, number, number]> = { door: [22, -770, 262], hut: [190, -560, 200], building: [160, -620, 200] };
+
+// ───────────── made-to-order pieces (design.ts) ─────────────
+/** Stage pixels per centimetre of a designed piece. The rig's body (hip to floor, seated shin) is what furniture
+ *  has to fit, so the scale comes from it: a 45 cm seat is where a seated hip is, a 200 cm door clears a head. */
+export const CM = 3.3;
+export type BuildFrame = {
+  /** the piece's real bounds in cm, taken from its parts (ox, oy, oz: what to subtract from a part's `at`) */
+  w: number; h: number; d: number; ox: number; oy: number; oz: number;
+  /** px per cm for this piece (CM, less when it had to be shrunk to fit the stage) */
+  k: number;
+  /** on the stage: width and height in px, and the y (from the floor line) its bottom stands on */
+  wpx: number; hpx: number; base: number;
+  /** px a part moves up the picture for each cm it stands further back (the flat stage looks slightly down) */
+  ok: number;
+  wall: boolean;
+};
+const frames = new WeakMap<object, BuildFrame>();
+/** Where a designed piece really is: its parts decide, not the size it claims. It is centred, and stood on the floor. */
+export function frameOf(b: Build): BuildFrame {
+  const hit = frames.get(b);
+  if (hit) return hit;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const s of b.parts) {
+    x0 = Math.min(x0, s.at[0] - s.size[0] / 2); x1 = Math.max(x1, s.at[0] + s.size[0] / 2);
+    y0 = Math.min(y0, s.at[1] - s.size[1] / 2); y1 = Math.max(y1, s.at[1] + s.size[1] / 2);
+    z0 = Math.min(z0, s.at[2] - s.size[2] / 2); z1 = Math.max(z1, s.at[2] + s.size[2] / 2);
+  }
+  const w = Math.max(10, x1 - x0), h = Math.max(5, y1 - y0), d = Math.max(2, z1 - z0);
+  const wall = b.use === "wall" || b.hangs !== undefined;
+  const k = CM * Math.min(1, 860 / (w * CM), 1100 / (h * CM));
+  const hpx = h * k;
+  // on the wall: its bottom edge at `hangs`; a doorway stands in the wall; everything else on the furniture line
+  const hangs = wall ? b.hangs ?? (h > 200 ? 0 : 150) : 0;
+  const base = wall ? -Math.min(hangs * CM, FLOOR - 60 - hpx) : b.use === "doorway" ? 4 : BASE;
+  const ok = wall || b.use === "doorway" ? 0 : Math.min(0.22 * k, 120 / d);
+  const f: BuildFrame = { w, h, d, ox: (x0 + x1) / 2, oy: y0, oz: z0, k, wpx: Math.max(60, w * k), hpx, base, ok, wall };
+  frames.set(b, f);
+  return f;
+}
+/** A part's centre in the piece's own cm (x from the middle, y from its bottom, z from its back). */
+export const partAt = (s: Solid, f: BuildFrame): [number, number, number] => [s.at[0] - f.ox, s.at[1] - f.oy, s.at[2] - f.oz];
+const SEAT_CM: Record<string, number> = { seat: 45, bed: 50, vehicle: 60 };
+/** How high people sit or lie on it, in the piece's own cm. */
+export const seatCm = (b: Build, f = frameOf(b)) => Math.max(8, Math.min(f.h, (b.seatHeight ?? SEAT_CM[b.use] ?? 45) - f.oy));
+/** The x (cm from the middle) of each place on it. */
+export function seatsCm(b: Build, f = frameOf(b)): number[] {
+  const n = Math.max(1, Math.min(3, b.places || b.seatX?.length || (b.use === "vehicle" ? 2 : 1)));
+  const lim = Math.max(0, f.w / 2 - 22);
+  const even = n === 1 ? [0] : n === 2 ? [-f.w / 4, f.w / 4] : [-f.w / 3, 0, f.w / 3];
+  return even.map((x, i) => Math.max(-lim, Math.min(lim, b.seatX?.[i] !== undefined ? b.seatX[i] - f.ox : x)));
+}
+/** Which parts stand nearer than the person using the piece, so they are drawn over that person (a counter's
+ *  front, a bed's blanket and near rail, the near side of a vehicle). */
+export function partOver(b: Build, s: Solid, f = frameOf(b)): boolean {
+  const [x, y, z] = partAt(s, f);
+  if (b.use === "counter") return z >= f.d * 0.4;
+  if (b.use === "vehicle") return z > f.d * 0.55;
+  if (b.use === "bed") {
+    if (z - s.size[2] / 2 > f.d * 0.5) return true;
+    // what lies on the mattress from the chest down: a blanket, not the pillow
+    const top = seatCm(b, f);
+    return y - s.size[1] / 2 >= top - 4 && s.size[1] < 40 && s.size[0] > 40 && x > bedHip(b, f) - 25;
+  }
+  return false;
+}
+/** where the hip rests on a bed (head to the left): the body is longer above the hip than below it */
+function bedHip(b: Build, f: BuildFrame): number {
+  if (b.seatX?.[0] !== undefined) return b.seatX[0] - f.ox;
+  // the mattress is the widest thing whose top is where people lie
+  const top = seatCm(b, f);
+  const m = b.parts.filter((s) => Math.abs(partAt(s, f)[1] + s.size[1] / 2 - top) < 12).sort((p, q) => q.size[0] - p.size[0])[0];
+  return Math.min((m ? partAt(m, f)[0] : 0) + 40, f.w / 2 - 70);
+}
+const defs = new WeakMap<object, PieceDef>();
+/** A designed piece as a piece of the kit: how wide it is, where it goes, and the spots people use on it. */
+export function builtDef(b: Build): PieceDef {
+  const hit = defs.get(b);
+  if (hit) return hit;
+  const f = frameOf(b), { k } = f, cx = f.wpx / 2;
+  const py = (y: number, z: number) => f.base - y * k - (f.d - z) * f.ok;
+  const top = seatCm(b, f), xs = seatsCm(b, f);
+  const spots: Record<string, SpotDef> = {};
+  if (b.use === "seat") xs.forEach((x, i) => { spots[i ? `sit${i + 1}` : "sit"] = { dx: cx + x * k, dy: py(top, f.d * 0.8), scale: 1.2, kind: "sit", layer: "floor" }; });
+  else if (b.use === "bed") {
+    spots.lie = { dx: cx + bedHip(b, f) * k, dy: py(top, f.d * 0.5), scale: 1.2, kind: "lie", layer: "piece", face: 1 };
+    spots.sit = { dx: cx + (f.w / 2 - 28) * k, dy: py(top, f.d), scale: 1.2, kind: "sit", layer: "floor", face: 1 };
+  } else if (b.use === "counter") spots.behind = stand(cx + (b.seatX?.[0] !== undefined ? b.seatX[0] - f.ox : 0) * k, f.base - 100, 1.15);
+  else if (b.use === "doorway") { spots.in = stand(cx, 8, 1.1, "piece", true); spots.outside = stand(f.wpx + 124, 8, 1.1, "piece", true); }
+  else if (b.use === "vehicle") {
+    // it faces right: whoever drives sits furthest forward
+    const order = [...xs].sort((p, q) => q - p);
+    order.forEach((x, i) => { spots[i === 0 ? "driver" : i === 1 ? "seat" : `seat${i}`] = { dx: cx + x * k, dy: py(top, f.d * 0.5), scale: 1.1, kind: "sit", layer: "piece", face: 1 }; });
+  }
+  const def: PieceDef = {
+    w: f.wpx, row: f.wall ? "wall" : "back", tall: f.h > 150, where: "any",
+    wallY: f.wall ? FLOOR + f.base - f.hpx / 2 : undefined,
+    spots: Object.keys(spots).length ? spots : undefined,
+    mark: { dx: cx, dy: f.base - f.hpx / 2 - (f.d * f.ok) / 2, h: Math.max(700, Math.min(1500, f.hpx * 2.2)) },
+    says: b.what,
+  };
+  defs.set(b, def);
+  return def;
+}
+
+/** Places every piece: nothing overlaps, nothing hangs above a tall piece, everything stays on the stage. */
+export function layoutSet(plan: SetPlan, thingHeights: Record<string, number> = {}, builds: Record<string, Build> | Build[] = {}): Layout {
+  const byId: Record<string, Build> = Array.isArray(builds) ? Object.fromEntries(builds.map((b) => [b.id, b])) : builds;
+  const buildOf = (p: SetPlan["pieces"][number]) => (p.kind === "built" && p.build ? byId[p.build] : undefined);
+  // a designed piece brings its own definition; a kit piece has one in PIECES
+  const defOf = (p: SetPlan["pieces"][number]): PieceDef | undefined => { if (p.kind === "built") { const b = buildOf(p); return b ? builtDef(b) : undefined; } return PIECES[p.kind]; };
+  const ok = plan.pieces.filter((p) => { const d = defOf(p); return !!d && (d.where === "any" || d.where === plan.place); });
+  const used = new Set<string>();
+  const mk = (p: SetPlan["pieces"][number]): Placed => {
+    const def = defOf(p)!;
+    let id = (p.id || p.kind).toLowerCase().replace(/[^a-z0-9]/g, "") || p.kind;
+    while (used.has(id)) id += "2";
+    used.add(id);
+    const w = p.kind === "thing" ? Math.max(120, Math.min(700, (thingHeights[p.thing ?? ""] ?? 1) * 560)) : def.w;
+    const cx = (Math.max(0, Math.min(100, p.x)) / 100) * W;
+    return { id, kind: p.kind, x: cx - w / 2, w, flip: !!def.mirror && cx > W / 2, def, color: p.color, label: p.label, thing: p.thing, build: buildOf(p) };
+  };
+  // the back row: keep what fits, left to right, then push apart
+  let back = ok.filter((p) => defOf(p)!.row === "back").map(mk);
+  // pieces never touch: what does not fit across the stage with a clear gap between each is left out
+  // (designed pieces are real sizes and the stage is only about 3.2 m wide: they may stand closer before one is left out)
+  const widths = () => back.reduce((s, p) => s + p.w, 0);
+  const tight = back.some((p) => p.build);
+  while (back.length > 1 && widths() + (tight ? 36 : 70) * (back.length - 1) > W - 20) back.pop();
+  const GAP = tight && back.length > 1 ? Math.max(36, Math.min(70, Math.floor((W - 20 - widths()) / (back.length - 1)))) : 70;
+  back.sort((a, b) => a.x - b.x);
+  for (let pass = 0; pass < 30; pass++) {
+    for (let i = 0; i < back.length - 1; i++) {
+      const a = back[i], b = back[i + 1], over = a.x + a.w + GAP - b.x;
+      if (over > 0) { a.x -= over / 2; b.x += over / 2; }
+    }
+    const first = back[0], last = back[back.length - 1];
+    if (first && first.x < 10) first.x = 10;
+    if (last && last.x + last.w > W - 10) last.x = W - 10 - last.w;
+  }
+  for (const p of back) p.flip = !!p.def.mirror && p.x + p.w / 2 > W / 2;
+  // the wall: free of tall pieces and of each other
+  const walls: Placed[] = [];
+  // things hang on a wall, and only a room has one
+  if (plan.place === "room") {
+    for (const p of ok.filter((q) => defOf(q)!.row === "wall").map(mk)) {
+      // a designed piece knows how high it reaches: something may hang above it if it clears its top
+      const topOf = (b: Placed) => { const f = frameOf(b.build!); return FLOOR + f.base - f.hpx - f.d * f.ok; };
+      const bottom = p.build ? FLOOR + frameOf(p.build).base : (p.def.wallY ?? 0) + 160;
+      const blocked = (x: number) => x < 10 || x + p.w > W - 10
+        || back.some((b) => (b.build ? topOf(b) < bottom + 20 : b.def.tall) && x < b.x + b.w + 16 && x + p.w > b.x - 16)
+        || walls.some((o) => x < o.x + o.w + 24 && x + p.w > o.x - 24 && Math.abs((o.def.wallY ?? 0) - (p.def.wallY ?? 0)) < 330);
+      let best: number | null = null;
+      for (let d = 0; d <= W && best === null; d += 20) for (const x of [p.x - d, p.x + d]) if (!blocked(x)) { best = x; break; }
+      if (best !== null) walls.push({ ...p, x: best });
+    }
+  }
+  const floor = ok.filter((p) => defOf(p)!.row === "floor").map(mk);
+  const placed = [...walls, ...back, ...floor];
+  const spots: Layout["spots"] = {
+    left: { x: 170, y: FLOOR + 370, scale: 1.25, kind: "stand", layer: "floor" },
+    center: { x: 540, y: FLOOR + 400, scale: 1.25, kind: "stand", layer: "floor" },
+    right: { x: 910, y: FLOOR + 370, scale: 1.25, kind: "stand", layer: "floor" },
+    // the back row: onlookers stand here, a little smaller, shoulder to shoulder behind whoever the scene is about.
+    // Five of them fit across, so a crowd of six is one in front and five watching.
+    backLeft: { x: 305, y: FLOOR + 222, scale: 0.86, kind: "stand", layer: "floor" },
+    backRight: { x: 675, y: FLOOR + 222, scale: 0.86, kind: "stand", layer: "floor" },
+    backCenter: { x: 490, y: FLOOR + 222, scale: 0.86, kind: "stand", layer: "floor" },
+    backFarLeft: { x: 120, y: FLOOR + 222, scale: 0.86, kind: "stand", layer: "floor" },
+    backFarRight: { x: 860, y: FLOOR + 222, scale: 0.86, kind: "stand", layer: "floor" },
+    offLeft: { x: -220, y: FLOOR + 370, scale: 1.25, kind: "stand", layer: "floor" },
+    offRight: { x: W + 220, y: FLOOR + 370, scale: 1.25, kind: "stand", layer: "floor" },
+  };
+  // when something here is a target, the onlookers' row gathers on the open side of it
+  const aimed = plan.aim ? placed.find((p) => p.id === plan.aim) : undefined;
+  if (aimed) {
+    const tx = aimed.x + aimed.w / 2, leftSide = tx > W / 2, x0 = leftSide ? 95 : Math.min(W - 95, tx + 200), x1 = leftSide ? Math.max(95, tx - 200) : W - 95;
+    ["backFarLeft", "backLeft", "backCenter", "backRight", "backFarRight"].forEach((n, i) => { spots[n] = { ...spots[n], x: x0 + ((x1 - x0) * i) / 4, scale: 0.84 }; });
+  }
+  const marks: Layout["marks"] = { room: { x: W / 2, y: H / 2, h: H } };
+  for (const p of placed) {
+    const lx = (dx: number) => (p.flip ? p.x + p.w - dx : p.x + dx);
+    // a designed thing can be any size: the camera frames the thing itself, with room around it
+    const tall = p.kind === "thing" ? Math.min(900, (thingHeights[p.thing ?? ""] ?? 1) * 640) : 0;
+    marks[p.id] = p.kind === "thing" ? { x: p.x + p.w / 2, y: FLOOR + BASE - 30 - tall / 2, h: Math.max(760, tall * 2.4) } : { x: lx(p.def.mark.dx), y: FLOOR + p.def.mark.dy, h: p.def.mark.h };
+    // a designed doorway is its own opening
+    const op: [number, number, number] | undefined = p.build ? [0, frameOf(p.build).base - frameOf(p.build).hpx, p.w] : OPENINGS[p.kind];
+    for (const [name, s] of Object.entries(p.def.spots ?? {})) {
+      spots[`${p.id}.${name}`] = {
+        x: lx(s.dx), y: FLOOR + s.dy, scale: s.scale, kind: s.kind, layer: s.layer === "piece" ? p.id : "floor",
+        face: s.face ? ((p.flip ? -s.face : s.face) as 1 | -1) : undefined,
+        clip: s.clip && op ? { x: p.flip ? p.x + p.w - op[0] - op[2] : p.x + op[0], y: FLOOR + op[1], w: op[2], h: -op[1] + 40 } : undefined,
+      };
+    }
+    // in front of any back piece
+    // in front of any back piece; a customer stands to one side so the keeper behind stays in view
+    if (p.def.row === "back") {
+      // beside a piece somebody sits, lies or serves at (towards the middle of the stage), so nobody stands in front of them
+      // (and beside anything designed for this story, so it stays in view)
+      const manned = !!p.build || (!!p.def.spots && Object.values(p.def.spots).some((q) => q.kind !== "stand" || q === p.def.spots!.behind));
+      const mid = p.x + p.w / 2 > W / 2;
+      const side = manned ? (mid ? p.x - 110 : p.x + p.w + 110) : p.x + p.w / 2;
+      const inward = manned ? (mid ? p.x + 30 : p.x + p.w - 30) : side;
+      spots[`${p.id}.front`] = { x: Math.max(130, Math.min(W - 130, side < 130 || side > W - 130 ? inward : side)), y: FLOOR + 360, scale: 1.25, kind: "stand", layer: "floor" };
+    }
+  }
+  // nobody on the open floor stands right in front of a low piece (a table, a chair, a bench): from the front that
+  // reads as standing ON it. The floor spot moves to the nearer free side.
+  for (const g of ["left", "center", "right"]) {
+    const sp = spots[g];
+    for (const p of placed) {
+      if (p.def.row !== "back" || p.def.tall || p.w > 520) continue;
+      const c = p.x + p.w / 2, reach = p.w / 2 + 90;
+      if (Math.abs(sp.x - c) < reach) sp.x = Math.max(120, Math.min(W - 120, sp.x >= c ? c + reach : c - reach));
+    }
+  }
+  // nobody on the open floor stands in front of the person behind a counter: they step to the side
+  for (const [name, b] of Object.entries(spots)) {
+    if (!name.endsWith(".behind")) continue;
+    for (const g of ["left", "center", "right"]) {
+      const sp = spots[g];
+      if (Math.abs(sp.x - b.x) < 190) sp.x = b.x > W / 2 ? b.x - 250 : b.x + 250;
+      if (sp.x < 130 || sp.x > W - 130) sp.x = b.x > W / 2 ? Math.max(130, b.x - 250) : Math.min(W - 130, b.x + 250);
+    }
+  }
+  return { plan, placed, spots, marks };
+}

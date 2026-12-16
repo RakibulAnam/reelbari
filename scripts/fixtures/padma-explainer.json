@@ -1,0 +1,31 @@
+{
+  "title": "পদ্মা সেতুর গল্প",
+  "template": "stickman",
+  "language": "bn",
+  "theme": { "primary": "#1f6f5c", "secondary": "#e2453c", "accent": "#f2b430", "background": "#0b0f1a" },
+  "characters": [],
+  "production": { "understood": "a data and history explainer about the Padma bridge", "input": "idea", "format": "timeline", "people": "none",
+    "facts": [
+      { "claim": "Length of the Padma Bridge", "value": 6.15, "unit": "km", "year": "2022", "source": "Bridges Division", "sure": true },
+      { "claim": "Cost", "value": 30193, "unit": "কোটি টাকা", "year": "2022", "source": "Bridges Division", "sure": true },
+      { "claim": "Districts connected in the south-west", "value": 21, "unit": "", "year": "2022", "source": "Bridges Division", "sure": true }
+    ] },
+  "scenes": [
+    { "headline": "৬.১৫ কিলোমিটার", "voiceover": "পদ্মা সেতু, লম্বায় ছয় দশমিক এক পাঁচ কিলোমিটার।", "narrated": true,
+      "visual": { "kind": "number", "title": "দেশের দীর্ঘতম সেতু", "value": 6.15, "decimals": 2, "unit": "কিমি", "icon": "flag", "source": "সেতু বিভাগ", "items": [{ "label": "পদ্মা সেতুর দৈর্ঘ্য" }] } },
+    { "headline": "স্বপ্ন থেকে সেতু", "voiceover": "দুই হাজার নয়ে নকশা, দুই হাজার পনেরোয় কাজ শুরু, দুই হাজার বাইশে উদ্বোধন।", "narrated": true,
+      "visual": { "kind": "timeline", "title": "যেভাবে তৈরি হলো", "items": [{ "label": "২০০৯", "note": "নকশা চূড়ান্ত" }, { "label": "২০১৫", "note": "মূল কাজ শুরু" }, { "label": "২০২০", "note": "শেষ স্প্যান বসল" }, { "label": "২০২২", "note": "উদ্বোধন" }] } },
+    { "headline": "খরচ কত?", "voiceover": "মোট খরচ প্রায় ত্রিশ হাজার কোটি টাকা।", "narrated": true,
+      "visual": { "kind": "bars", "title": "খরচের ভাগ (কোটি টাকা)", "unit": "", "source": "সেতু বিভাগ", "items": [{ "label": "মূল সেতু", "value": 12133 }, { "label": "নদী শাসন", "value": 8707 }, { "label": "সংযোগ সড়ক", "value": 1907 }, { "label": "অন্যান্য", "value": 7446 }] } },
+    { "headline": "সময় বাঁচল", "voiceover": "ঢাকা থেকে খুলনা, আগে ফেরিতে দশ ঘণ্টা, এখন চার ঘণ্টা।", "narrated": true,
+      "visual": { "kind": "versus", "title": "ঢাকা থেকে খুলনা", "left": "আগে", "right": "এখন", "rounds": [{ "label": "সময় (ঘণ্টা)", "left": 10, "right": 4, "unit": "" }, { "label": "ফেরির অপেক্ষা (ঘণ্টা)", "left": 5, "right": 0, "unit": "" }] } },
+    { "headline": "২১ জেলা", "voiceover": "দক্ষিণ-পশ্চিমের একুশ জেলা এক সুতোয় বাঁধা পড়ল।", "narrated": true,
+      "visual": { "kind": "pictogram", "title": "সরাসরি সংযুক্ত জেলা", "value": 21, "max": 64, "icon": "house", "source": "সেতু বিভাগ" } },
+    { "headline": "যেভাবে চলে", "voiceover": "রেল নিচে, সড়ক ওপরে, দুই তলায় চলে সেতু।", "narrated": true,
+      "visual": { "kind": "process", "title": "দোতলা সেতু", "items": [{ "label": "ওপরে চার লেনের সড়ক" }, { "label": "নিচে রেললাইন" }, { "label": "৪২টি পিলার" }] } },
+    { "headline": "জিডিপি বাড়বে", "voiceover": "অর্থনীতিবিদদের হিসাবে জিডিপি বাড়তে পারে এক শতাংশের কাছাকাছি।", "narrated": true,
+      "visual": { "kind": "line", "title": "সম্ভাব্য প্রবৃদ্ধি", "unit": "%", "decimals": 1, "approx": true, "source": "বিশ্বব্যাংক অনুমান", "points": [{ "x": "২০২২", "y": 0.2 }, { "x": "২০২৪", "y": 0.5 }, { "x": "২০২৬", "y": 0.8 }, { "x": "২০২৮", "y": 1.2 }] } },
+    { "headline": "নিজের টাকায়", "voiceover": "সবচেয়ে বড় কথা, পুরোটা নিজের টাকায়।", "narrated": true,
+      "visual": { "kind": "text", "title": "পুরোটাই নিজের টাকায়" } }
+  ]
+}

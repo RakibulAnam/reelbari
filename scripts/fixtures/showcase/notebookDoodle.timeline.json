@@ -1,0 +1,756 @@
+{
+ "version": 1,
+ "title": "চা কেন ঘুম তাড়ায়? আসল রহস্য",
+ "language": "bn",
+ "template": "notebookDoodle",
+ "aspectRatio": "9:16",
+ "fps": 30,
+ "theme": {
+  "primary": "#1d4ed8",
+  "secondary": "#b91c1c",
+  "accent": "#facc15",
+  "background": "#fefae0"
+ },
+ "voice": {
+  "provider": "edge",
+  "voiceId": "bn-BD-PradeepNeural"
+ },
+ "sfx": true,
+ "writer": "ai",
+ "characters": [],
+ "staging": {
+  "sets": [
+   {
+    "place": "room",
+    "light": "night",
+    "wall": "#d6e6f5",
+    "floor": "#a9b8c9",
+    "backdrop": "none",
+    "pieces": []
+   }
+  ],
+  "shots": [
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     }
+    ],
+    "actors": {},
+    "setKeys": [],
+    "say": null,
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     }
+    ],
+    "actors": {},
+    "setKeys": [],
+    "say": null,
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     }
+    ],
+    "actors": {},
+    "setKeys": [],
+    "say": null,
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     }
+    ],
+    "actors": {},
+    "setKeys": [],
+    "say": null,
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     }
+    ],
+    "actors": {},
+    "setKeys": [],
+    "say": null,
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     }
+    ],
+    "actors": {},
+    "setKeys": [],
+    "say": null,
+    "fx": []
+   }
+  ]
+ },
+ "things": [],
+ "builds": [],
+ "production": {
+  "understood": "চা কেন ঘুম তাড়ায়, এই প্রশ্নের বৈজ্ঞানিক ব্যাখ্যা। ক্যাফেইন ঘুমের সংকেত আটকে রাখে, মুছে দেয় না।",
+  "input": "idea",
+  "keepWords": false,
+  "genre": [
+   "explainer"
+  ],
+  "tone": "কৌতূহলী, হালকা, মজার",
+  "audience": "চা খান এমন সাধারণ দর্শক, বিশেষ করে যাঁরা রাতে ঘুমাতে পারেন না",
+  "logline": "চা আপনাকে জাগায় না, ও শুধু ঘুমের বিল জমিয়ে রাখে, আর সেই বিল একদিন একসাথে আসে।",
+  "format": "explainer",
+  "people": "none",
+  "facts": [
+   {
+    "claim": "ক্যাফেইন মস্তিষ্কের অ্যাডিনোসিন রিসেপ্টর আটকায়",
+    "unit": "",
+    "year": "",
+    "source": "Wikipedia (Caffeine)",
+    "sure": true
+   },
+   {
+    "claim": "ক্যাফেইনের অর্ধায়ু প্রায় ৫ ঘণ্টা",
+    "value": 5,
+    "unit": "ঘণ্টা",
+    "year": "",
+    "source": "Wikipedia (Caffeine)",
+    "sure": true
+   },
+   {
+    "claim": "এক কাপ চায়ে ক্যাফেইন প্রায় ৪০ মিলিগ্রাম, চায়ের ধরন ও বানানোর ওপর নির্ভর করে",
+    "value": 40,
+    "unit": "mg",
+    "year": "",
+    "source": "Wikipedia (Tea)",
+    "sure": false
+   }
+  ],
+  "hooks": [
+   "চা আপনাকে জাগায় না। ঘুমটাকে আটকায়।",
+   "আপনি ভাবেন চা জাগায়? ভুল ভাবছেন।",
+   "চা খেলে ঘুম কমে, এই ধারণাটাই ভুল।"
+  ],
+  "hook": "চা আপনাকে জাগায় না। ঘুমটাকে আটকায়।",
+  "beats": [
+   "চা আপনাকে জাগায় না। ঘুমটাকে আটকায়।",
+   "আপনার মস্তিষ্কে দিনভর জমে অ্যাডিনোসিন নামের ঘুমের সংকেত।",
+   "এই সংকেত বলে, এবার ঘুমাও। যত জমে, তত ঘুম পায়।",
+   "চায়ের ক্যাফেইন ওই সংকেতের জায়গায় গিয়ে বসে।",
+   "মস্তিষ্ক ভাবে সংকেত আসেনি, তাই আপনি টান টান লাগেন।",
+   "কিন্তু সংকেতটা মুছে যায় না, শুধু পড়ে থাকে আর জমতে থাকে।",
+   "ক্যাফেইন নেমে গেলে জমা সংকেত একসাথে ধাক্কা দেয়।",
+   "চা ঘুম আটকায় না। শুধু বিলটা জমায়।"
+  ],
+  "ending": "চা ঘুম আটকায় না। শুধু বিলটা জমায়।",
+  "cast": [],
+  "places": [],
+  "look": "নোটবুকের পেছনের পাতার মতো, নীল বলপেনের রেখা, হলুদ হাইলাইটারের আলতো ছোপ, রুল টানা কাগজের পটভূমি, নরম দিনের আলো।",
+  "narrator": {
+   "gender": "male",
+   "voice": "মাঝবয়সী, শান্ত, সামান্য কৌতুকভরা গলা, স্পষ্ট ঢাকাইয়া উচ্চারণে"
+  },
+  "music": "হালকা পিয়ানো আর টিকটিক ঘড়ির মৃদু শব্দ",
+  "pacing": "প্রতি লাইনে এক ধাপ, দ্রুত ও পরিষ্কার"
+ },
+ "brief": {
+  "logline": "চা আপনাকে জাগায় না, ও শুধু ঘুমের বিল জমিয়ে রাখে, আর সেই বিল একদিন একসাথে আসে।",
+  "genre": [
+   "explainer"
+  ],
+  "tone": "কৌতূহলী, হালকা, মজার",
+  "format": "explainer",
+  "people": "none",
+  "style": "notebookDoodle",
+  "scenes": [
+   {
+    "line": "চা আপনাকে জাগায় না। ঘুমটাকে আটকে রাখে।",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [],
+    "emotion": "neutral",
+    "beat": "hook",
+    "focus": "bed",
+    "event": "none"
+   },
+   {
+    "line": "এক কাপ চায়ে থাকে প্রায় চল্লিশ মিলিগ্রাম ক্যাফেইন।",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [],
+    "emotion": "deadpan",
+    "beat": "build",
+    "focus": "teacounter",
+    "event": "none"
+   },
+   {
+    "line": "মস্তিষ্কে জমে থাকা ঘুমের সংকেতকে ক্যাফেইন আটকে দেয়।",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [],
+    "emotion": "neutral",
+    "beat": "build",
+    "focus": "desk",
+    "event": "none"
+   },
+   {
+    "line": "রক্তে এই ক্যাফেইনের অর্ধায়ু থাকে প্রায় পাঁচ ঘণ্টা।",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [],
+    "emotion": "nervous",
+    "beat": "build",
+    "focus": "wallclock",
+    "event": "none"
+   },
+   {
+    "line": "ক্যাফেইনের প্রভাব কমলেই সেই সংকেত একসাথে ধাক্কা মারে।",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [],
+    "emotion": "shock",
+    "beat": "turn",
+    "focus": "bed",
+    "event": "none"
+   },
+   {
+    "line": "চা ঘুম আটকায় না। শুধু বিলটা জমায়।",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [],
+    "emotion": "deadpan",
+    "beat": "payoff",
+    "focus": "",
+    "event": "none"
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "bedroom at night",
+    "kind": "bedroom",
+    "indoor": true,
+    "time": "night",
+    "backdrop": "none",
+    "pieces": []
+   }
+  ],
+  "roster": [],
+  "carried": [],
+  "look": {
+   "palette": "highlighter",
+   "why": "An explainer about tea and sleep debt, told in a curious, light, funny tone across home, shop and classroom; the explainer genre and school-like settings suit the classic notebook look.",
+   "warmth": "warm",
+   "density": "sparse",
+   "maxPieces": 3,
+   "clothes": [
+    "#e8488a",
+    "#f28c28",
+    "#e6b800",
+    "#3aa655",
+    "#2d7dd2",
+    "#8e44ad"
+   ],
+   "bottoms": [
+    "#3b3f52",
+    "#5a4a3f",
+    "#e9e2d0"
+   ],
+   "accent": "#e6b800",
+   "places": [
+    {
+     "wall": "#d6e6f5",
+     "floor": "#a9b8c9"
+    },
+    {
+     "wall": "#efe0bd",
+     "floor": "#c2a878"
+    },
+    {
+     "wall": "#e3e5e8",
+     "floor": "#9aa3ad"
+    }
+   ]
+  },
+  "cast": [],
+  "sets": [
+   {
+    "place": "p1",
+    "look": "bedroom at night: ",
+    "pieces": []
+   }
+  ],
+  "blocking": [
+   {
+    "present": []
+   },
+   {
+    "present": []
+   },
+   {
+    "present": []
+   },
+   {
+    "present": []
+   },
+   {
+    "present": []
+   },
+   {
+    "present": []
+   }
+  ],
+  "sources": {
+   "brief": "ai",
+   "art": "ai",
+   "sets:p1": "code",
+   "director:1-6": "code",
+   "camera": "code"
+  }
+ },
+ "scenes": [
+  {
+   "id": "s_mxppn5ik_p_4mha",
+   "headline": "ঘুম তাড়ায় না, আটকায়",
+   "subtext": "",
+   "voiceover": "চা আপনাকে জাগায় না। ঘুমটাকে আটকে রাখে।",
+   "durationSec": 3.5,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": {
+    "leftName": "চা",
+    "rightName": "ঘুমের চাপ",
+    "stats": [
+     {
+      "label": "প্রভাব",
+      "left": 1,
+      "right": 0
+     }
+    ]
+   },
+   "emphasis": [
+    "আটকায়"
+   ],
+   "setting": "village",
+   "cast": [],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "day",
+    "palette": null,
+    "detail": ""
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "দৃঢ়, কৌতূহলোদ্দীপক সুর, স্বাভাবিক গতি",
+   "visual": {
+    "kind": "versus",
+    "title": "চা বনাম ঘুম",
+    "prefix": "",
+    "unit": "",
+    "decimals": 0,
+    "items": [],
+    "points": [],
+    "left": "চা",
+    "right": "ঘুমের চাপ",
+    "rounds": [
+     {
+      "label": "প্রভাব",
+      "left": 1,
+      "right": 0,
+      "unit": ""
+     }
+    ],
+    "icon": "",
+    "source": "Wikipedia (Caffeine)",
+    "approx": true
+   },
+   "narrated": true,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/2ac4c3ae-3cdc-433a-9605-51336a450b38/s_mxppn5ik_p_4mha-95abf3b47e.wav",
+   "audioDurationSec": 2.74,
+   "words": null
+  },
+  {
+   "id": "s_mxppn5im_q_1fw8",
+   "headline": "এক কাপে ৪০ মিলিগ্রাম",
+   "subtext": "",
+   "voiceover": "এক কাপ চায়ে থাকে প্রায় চল্লিশ মিলিগ্রাম ক্যাফেইন।",
+   "durationSec": 3.9,
+   "kpi": {
+    "label": "এক কাপ চায়ে ক্যাফেইন",
+    "value": 40,
+    "prefix": "",
+    "suffix": "mg"
+   },
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "চল্লিশ"
+   ],
+   "setting": "village",
+   "cast": [],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "shop",
+    "time": "day",
+    "palette": null,
+    "detail": ""
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "তথ্যপূর্ণ, শান্ত ও স্পষ্ট উচ্চারণ",
+   "visual": {
+    "kind": "number",
+    "title": "এক কাপ চায়ে ক্যাফেইন",
+    "value": 40,
+    "prefix": "",
+    "unit": "mg",
+    "decimals": 0,
+    "items": [],
+    "points": [],
+    "left": "",
+    "right": "",
+    "rounds": [],
+    "icon": "",
+    "source": "Wikipedia (Tea)",
+    "approx": true
+   },
+   "narrated": true,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/2ac4c3ae-3cdc-433a-9605-51336a450b38/s_mxppn5im_q_1fw8-191194128b.wav",
+   "audioDurationSec": 3.51,
+   "words": null
+  },
+  {
+   "id": "s_mxppn5im_r_jenz",
+   "headline": "সংকেতের পথ বন্ধ",
+   "subtext": "",
+   "voiceover": "মস্তিষ্কে জমে থাকা ঘুমের সংকেতকে ক্যাফেইন আটকে দেয়।",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "সংকেত"
+   ],
+   "setting": "village",
+   "cast": [],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "classroom",
+    "time": "day",
+    "palette": null,
+    "detail": ""
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "সহজভাবে বোঝানোর ভঙ্গি, কিছুটা রহস্যময়",
+   "visual": {
+    "kind": "process",
+    "title": "ক্যাফেইনের কাজের ধাপ",
+    "prefix": "",
+    "unit": "",
+    "decimals": 0,
+    "items": [
+     {
+      "label": "অ্যাডিনোসিন জমা",
+      "value": 0,
+      "icon": "",
+      "note": ""
+     },
+     {
+      "label": "ক্যাফেইন দ্বারা ব্লকিং",
+      "value": 0,
+      "icon": "",
+      "note": ""
+     },
+     {
+      "label": "ঘুম না লাগা",
+      "value": 0,
+      "icon": "",
+      "note": ""
+     }
+    ],
+    "points": [],
+    "left": "",
+    "right": "",
+    "rounds": [],
+    "icon": "",
+    "source": "",
+    "approx": false
+   },
+   "narrated": true,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/2ac4c3ae-3cdc-433a-9605-51336a450b38/s_mxppn5im_r_jenz-cc11dd6d13.wav",
+   "audioDurationSec": 3.4,
+   "words": null
+  },
+  {
+   "id": "s_mxppn5im_s_xhae",
+   "headline": "পাঁচ ঘণ্টার খেলা",
+   "subtext": "",
+   "voiceover": "রক্তে এই ক্যাফেইনের অর্ধায়ু থাকে প্রায় পাঁচ ঘণ্টা।",
+   "durationSec": 3.9,
+   "kpi": {
+    "label": "ক্যাফেইনের অর্ধায়ু",
+    "value": 5,
+    "prefix": "",
+    "suffix": "ঘণ্টা"
+   },
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "পাঁচ"
+   ],
+   "setting": "village",
+   "cast": [],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "office",
+    "time": "day",
+    "palette": null,
+    "detail": ""
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "একটু সতর্ক করার মতো স্বর, সামান্য বিরতি দিয়ে",
+   "visual": {
+    "kind": "number",
+    "title": "ক্যাফেইনের অর্ধায়ু",
+    "value": 5,
+    "prefix": "",
+    "unit": "ঘণ্টা",
+    "decimals": 0,
+    "items": [],
+    "points": [],
+    "left": "",
+    "right": "",
+    "rounds": [],
+    "icon": "",
+    "source": "Wikipedia (Caffeine)",
+    "approx": false
+   },
+   "narrated": true,
+   "sounds": [
+    {
+     "name": "টিকটিক ঘড়ি",
+     "at": 0.3,
+     "volume": 0.6,
+     "layers": [
+      {
+       "source": "square",
+       "from": 1800,
+       "to": 1800,
+       "filter": "highpass",
+       "cutoff": 1200,
+       "attack": 0.001,
+       "decay": 0.03,
+       "wobble": 0,
+       "depth": 0,
+       "repeat": 2,
+       "gap": 0.5,
+       "volume": 0.25,
+       "delay": 0
+      }
+     ],
+     "url": "http://localhost:3000/demo/sfx/153qx8t.wav"
+    }
+   ],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/2ac4c3ae-3cdc-433a-9605-51336a450b38/s_mxppn5im_s_xhae-ded10dea53.wav",
+   "audioDurationSec": 3.33,
+   "words": null
+  },
+  {
+   "id": "s_mxppn5im_t_o55e",
+   "headline": "একসাথে ধাক্কা",
+   "subtext": "",
+   "voiceover": "ক্যাফেইনের প্রভাব কমলেই সেই সংকেত একসাথে ধাক্কা মারে।",
+   "durationSec": 3.9,
+   "kpi": {
+    "label": "ক্যাফেইন",
+    "value": 10,
+    "prefix": "",
+    "suffix": ""
+   },
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "ধাক্কা"
+   ],
+   "setting": "village",
+   "cast": [],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "night",
+    "palette": null,
+    "detail": ""
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "নাটকীয় উত্থান, ভারী ও চমকপ্রদ সুর",
+   "visual": {
+    "kind": "scale",
+    "title": "জমে থাকা ঘুমের চাপ",
+    "prefix": "",
+    "unit": "",
+    "decimals": 0,
+    "items": [
+     {
+      "label": "ক্যাফেইন",
+      "value": 10,
+      "icon": "",
+      "note": ""
+     },
+     {
+      "label": "জমা ক্লান্তি",
+      "value": 90,
+      "icon": "",
+      "note": ""
+     }
+    ],
+    "points": [],
+    "left": "",
+    "right": "",
+    "rounds": [],
+    "icon": "",
+    "source": "Wikipedia (Caffeine)",
+    "approx": true
+   },
+   "narrated": true,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/2ac4c3ae-3cdc-433a-9605-51336a450b38/s_mxppn5im_t_o55e-bc73a595db.wav",
+   "audioDurationSec": 4.26,
+   "words": null
+  },
+  {
+   "id": "s_mxppn5im_u_8cdz",
+   "headline": "শুধু বিল জমায়",
+   "subtext": "",
+   "voiceover": "চা ঘুম আটকায় না। শুধু বিলটা জমায়।",
+   "durationSec": 3.5,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "বিল"
+   ],
+   "setting": "village",
+   "cast": [],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "home",
+    "time": "night",
+    "palette": null,
+    "detail": ""
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "ধীর, আত্মবিশ্বাসী এবং মজাদার সমাপ্তি",
+   "visual": {
+    "kind": "text",
+    "title": "চা ঘুম আটকায় না। শুধু বিলটা জমায়।",
+    "prefix": "",
+    "unit": "",
+    "decimals": 0,
+    "items": [],
+    "points": [],
+    "left": "",
+    "right": "",
+    "rounds": [],
+    "icon": "",
+    "source": "",
+    "approx": false
+   },
+   "narrated": true,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/2ac4c3ae-3cdc-433a-9605-51336a450b38/s_mxppn5im_u_8cdz-45d734354f.wav",
+   "audioDurationSec": 3.09,
+   "words": null
+  }
+ ]
+}

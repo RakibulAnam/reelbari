@@ -1,0 +1,155 @@
+import { ThingSchema, type SceneTimeline, type Thing } from "../../remotion/schema";
+import { layoutSet, type SetPlan } from "../../remotion/stage/catalog";
+import type { Build } from "../../remotion/stage/design";
+import { mergeCamera, plainStaging, toStaging } from "../../remotion/stage/direct";
+import type { Caller, Source } from "./ask";
+import { chooseLook, resolveLook } from "./art";
+import { blockRun, repairRun, type RunContext, type ShotOut } from "./blocking";
+import { pieceId, runsOf, seedBrief, settle, type Brief } from "./brief";
+import { buildPiece, type BuiltPiece } from "./builds";
+import { cameraContext, repairCamera, shootReel } from "./camera";
+import { creaturesOutOfTheCast, designCast, type Cast } from "./casting";
+import { designSet, lightFor, planSet, repairPlacement } from "./sets";
+import { superviseScript } from "./supervisor";
+import { designThings, withStandIns } from "./things";
+
+/**
+ * The studio: turns an approved script into a staged reel. Small roles share one production brief, each with
+ * a short prompt, a repair pass in code and a deterministic fallback, so a cheap model cannot sink a reel:
+ *
+ *   L0 (code)      seedBrief: what the script itself says
+ *   L1 (parallel)  Script Supervisor | Art Director
+ *   L2 (parallel)  Casting x people | Set Builder x pieces | Set Designer x places | Creature designer x things
+ *                  then code: lighting, the set plans, the engine's layout
+ *   L3 (parallel)  Director x runs of scenes in one set  -> the stage validator (toStaging)
+ *   L4             Cameraman                              -> the stage validator again
+ *
+ * It never throws and never reports failure because a provider was down or answered junk: the worst case is
+ * every role's fallback, which is still a complete staging. `sources` says who did each job.
+ */
+export type StudioResult = { timeline: SceneTimeline; notes: string[]; ok: boolean; sources: Record<string, Source | "code">; seconds: number };
+export type StudioOptions = {
+  /** a new version of a reel that was already made: keep the cast's looks and the pieces already built, where they still fit */
+  reuse?: boolean; /** the whole studio's time limit; roles still running at the limit fall back (default 70 s) */ budgetMs?: number };
+
+const FLOOR_SPOTS = new Set(["left", "center", "right", "offLeft", "offRight"]);
+
+export async function runStudio(input: SceneTimeline, call: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
+  const start = Date.now();
+  const budget = opts.budgetMs ?? 130_000;
+  const deadline = start + budget;
+  const sources: Record<string, Source | "code"> = {};
+  try {
+    // L0
+    const t0 = creaturesOutOfTheCast(input);
+    const seed = seedBrief(t0);
+
+    // L1: what happens where, and the look
+    const [sup, art] = await Promise.all([superviseScript(call, t0, seed, deadline), chooseLook(call, t0, seed, deadline)]);
+    sources.brief = sup.source; sources.art = art.source;
+    const look = resolveLook(sup.brief, art.art);
+    const settled: Brief = settle({ ...sup.brief, look }, t0);
+    const none = settled.people === "none";
+    // an explainer with nobody in it is the board and a clean page: one place, at most one piece that is the subject
+    // itself, never furniture for nobody to use
+    const brief: Brief = !none || !settled.places.length ? settled : (() => {
+      const first = settled.places[0];
+      const subject = settled.places.flatMap((pl) => pl.pieces).find((o) => o.use === "decor");
+      return { ...settled, places: [{ ...first, pieces: subject ? [subject] : [] }], scenes: settled.scenes.map((sc) => ({ ...sc, place: 0 })) };
+    })();
+    // what somebody holds is a thing: it joins the story's own, to be drawn by the creature and prop designer
+    const held = (brief.carried ?? []).filter((c) => !(t0.things ?? []).some((x) => x.id === c.id)).map((c) => ThingSchema.parse({ id: c.id, what: c.what, height: 0.22, motion: "still", parts: [] }));
+    const t: SceneTimeline = held.length ? { ...t0, things: [...(t0.things ?? []), ...held] } : t0;
+    // a designed thing placed in a set is found by its piece id (letters and digits only)
+    const thingOf = new Map((t.things ?? []).map((x) => [pieceId(x.id), x.id]));
+    // what something is aimed at must be standing there: a target that is a designed thing is placed in its scene's set
+    brief.scenes.forEach((sc, n) => (sc.happens ?? []).forEach((h) => {
+      const id = h.to ? pieceId(h.to) : "", pl = brief.places[sc.place];
+      if (!id || !pl || !thingOf.has(id) || (t.characters ?? []).some((c) => c.id === h.to)) return;
+      const there = pl.pieces.find((x) => x.id === id);
+      if (there) { if (!there.usedBy.includes(n)) there.usedBy.push(n); }
+      else pl.pieces.unshift({ id, what: (t.things ?? []).find((x) => x.id === thingOf.get(id))?.what ?? id, use: "decor", size: "small", usedBy: [n] });
+    }));
+    const thingIds = new Set(thingOf.keys());
+    const alive = new Set(brief.scenes.flatMap((s) => s.present).filter((w) => (t.things ?? []).some((x) => x.id === w)));
+    // L2: everybody designs at once
+    const orders = new Map<string, Promise<BuiltPiece>>();
+    for (const pl of brief.places) for (const o of pl.pieces) {
+      if (orders.has(o.id)) continue;
+      // an object already designed as a thing stands in the set as it is
+      const had = opts.reuse ? (t.builds ?? []).find((b) => b.id === o.id) : undefined;
+      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, deadline, t.language));
+    }
+    const placedThings = [...orders.keys()].flatMap((id) => (thingOf.has(id) ? [thingOf.get(id)!] : []));
+    const toDesign = [...alive, ...held.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)];
+    const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
+    const [cast, built, placements, things] = await Promise.all([
+      none || !(t.characters ?? []).length || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, deadline),
+      Promise.all([...orders.values()]),
+      Promise.all(brief.places.map((_, i) => designSet(call, brief, i, deadline))),
+      toDesign.length ? designThings(call, t, toDesign, alive, look, deadline) : Promise.resolve({ things: withStandIns(t.things ?? [], alive, look.accent), sources: {} as Record<string, Source> }),
+    ]);
+    cast.cast.characters.forEach((c, i) => { if (cast.sources[i]) sources[`casting:${c.id}`] = cast.sources[i]; });
+    for (const b of built) if (!thingIds.has(b.order.id)) sources[`build:${b.order.id}`] = b.source;
+    placements.forEach((p, i) => { sources[`sets:${brief.places[i].id}`] = p.source; });
+    for (const [id, s] of Object.entries(things.sources)) sources[`creature:${id}`] = s;
+
+    // code: the sets the engine plays in
+    const byId = new Map(built.map((b) => [b.order.id, b]));
+    const sets = brief.places.map((pl, i) => {
+      const mine = pl.pieces.flatMap((o) => (byId.get(o.id) ? [{ ...byId.get(o.id)!, order: o }] : []));
+      const here = brief.scenes.filter((s) => s.place === i);
+      const placement = repairPlacement(placements[i].raw, pl, mine);
+      return { ...planSet(pl, look, i, placement, mine, here, thingOf), look: placement.look, practicals: lightFor(pl, here, mine).practicals };
+    });
+    const plans: SetPlan[] = sets.map((s) => s.plan);
+    const builds: Build[] = [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, b])).values()];
+    // a creature that acts beside people is kept near their size, so it never fills the frame or hides them
+    const allThings: Thing[] = things.things.map((x) => (alive.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x));
+    const production = t.production ? { ...t.production, cast: t.production.cast.map((c) => (c.delivery?.trim() || !cast.cast.delivery[c.id] ? c : { ...c, delivery: cast.cast.delivery[c.id] })) } : t.production;
+    const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: allThings, builds, production };
+    const heights = Object.fromEntries(allThings.map((x) => [x.id, x.height ?? 1]));
+    const layouts = plans.map((p) => layoutSet(p, heights, builds));
+
+    // L3: the director blocks each run of scenes in one set
+    const people = new Set([...cast.cast.characters.map((c) => c.id), ...alive]);
+    const runs: RunContext[] = runsOf(brief).map((r) => ({
+      set: r.place, scenes: Array.from({ length: r.to - r.from + 1 }, (_, n) => r.from + n), pieces: sets[r.place].pieces,
+      spots: Object.entries(layouts[r.place].spots).filter(([n]) => !FLOOR_SPOTS.has(n)).map(([name, s]) => ({ name, kind: s.kind })),
+      practicals: sets[r.place].practicals.filter((id) => layouts[r.place].placed.some((p) => p.id === id)),
+    }));
+    const blocked = await Promise.all(runs.map((run) => (none ? Promise.resolve({ shots: repairRun([], brief, run, people, alive, t.language), source: "code" as const }) : blockRun(call, staged, brief, run, people, alive, deadline))));
+    blocked.forEach((b, i) => { sources[`director:${runs[i].scenes[0] + 1}-${runs[i].scenes[runs[i].scenes.length - 1] + 1}`] = b.source; });
+    const shots: ShotOut[] = blocked.flatMap((b) => b.shots);
+    const direction = { sets: [], shots: shots as unknown as Record<string, unknown>[] };
+    const first = toStaging(direction, staged, plans);
+
+    // L4: the camera, on the blocking as the stage will really play it
+    const ctx = cameraContext(first.staging, brief);
+    const late = Date.now() - start > budget * 0.8;
+    const cam = none || late || !ctx.some((c) => c.onStage.length) ? { camera: repairCamera([], ctx), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline);
+    sources.camera = cam.source;
+    if (late && !none) console.warn(`[studio] ${Math.round((Date.now() - start) / 1000)} s gone: the camera was set by rule`);
+    const final = toStaging(mergeCamera(direction, cam.camera as unknown as Record<string, unknown>[][]), staged, plans);
+
+    const sheet: Brief = {
+      ...brief, cast: cast.cast.sheet,
+      sets: sets.map((s, i) => ({ place: brief.places[i].id, look: s.look, pieces: s.plan.pieces.map((p) => p.id) })),
+      blocking: ctx.map((c) => ({ present: c.onStage })), sources: sources as Brief["sources"],
+    };
+    const seconds = (Date.now() - start) / 1000;
+    const count = (k: string) => Object.values(sources).filter((s) => s === k).length;
+    console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${final.staging.shots.length} shots, ${final.notes.length} note(s) in ${seconds.toFixed(1)} s (ai ${count("ai")}, retry ${count("retry")}, fallback ${count("fallback")})`);
+    return { timeline: { ...staged, staging: final.staging, brief: sheet }, notes: final.notes, ok: true, sources, seconds };
+  } catch (err) {
+    // a bug of ours, not a provider's: the reel still plays, on the plain staging
+    console.error(`[studio] failed, using the plain staging: ${err instanceof Error ? err.stack ?? err.message : err}`);
+    const seconds = (Date.now() - start) / 1000;
+    try { return { timeline: { ...input, staging: plainStaging(input) }, notes: ["the studio failed: a plain staging was used"], ok: true, sources: { ...sources, studio: "fallback" }, seconds }; }
+    catch { return { timeline: input, notes: ["the studio failed"], ok: false, sources: { ...sources, studio: "fallback" }, seconds }; }
+  }
+}
+
+export { STAFF } from "./staff";
+export type { Caller, Source, StudioRole } from "./ask";
+export type { Brief } from "./brief";

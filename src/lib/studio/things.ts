@@ -1,0 +1,123 @@
+import { z } from "zod";
+import { ThingSchema, type SceneTimeline, type Thing } from "../../remotion/schema";
+import { creatureSystem, creatureUser } from "../director/creature";
+import { PROP_EXAMPLES } from "../director/prop-examples";
+import { thingBounds } from "../../remotion/stage2d/draw";
+import { ask, type Caller, type Source } from "./ask";
+import type { Look } from "./brief";
+import { STAFF } from "./staff";
+
+/**
+ * The creature and prop designer (prompt in src/lib/director/creature.ts): anything alive that acts (a ghost,
+ * an alien, a goat) or an object somebody carries is described, then drawn from simple parts. One call per
+ * thing, all at once. Every design is fitted to its canvas and checked in code (judgeDesign): one that is almost
+ * all white, has too few real parts or makes no shape is sent back once with what is wrong. A design that does
+ * not hold up keeps the one it replaces; a thing nobody managed to draw is still seen, as a stand-in.
+ */
+const STAND_IN_CREATURE = [
+  { shape: "blob", role: "body", x: 50, y: 62, w: 56, h: 70, rot: 0, color: "#8fdcb0", opacity: 1 },
+  { shape: "ellipse", role: "eye", x: 40, y: 48, w: 12, h: 14, rot: 0, color: "#ffffff", opacity: 1 }, { shape: "ellipse", role: "eye", x: 60, y: 48, w: 12, h: 14, rot: 0, color: "#ffffff", opacity: 1 },
+  { shape: "ellipse", role: "pupil", x: 41, y: 49, w: 5, h: 6, rot: 0, color: "#15161c", opacity: 1 }, { shape: "ellipse", role: "pupil", x: 61, y: 49, w: 5, h: 6, rot: 0, color: "#15161c", opacity: 1 },
+  { shape: "arc", role: "mouth", x: 50, y: 64, w: 14, h: 5, rot: 0, color: "#15161c", opacity: 1 },
+];
+const standInProp = (accent: string) => [
+  { shape: "round", role: "body", x: 50, y: 66, w: 66, h: 64, round: 0.2, rot: 0, color: "#c99a66", opacity: 1, pattern: "ribbon", color2: accent },
+  { shape: "rect", role: "detail", x: 50, y: 34, w: 72, h: 10, round: 0.4, rot: 0, color: "#a9794a", opacity: 1 },
+];
+/** a prop nobody managed to draw is one of the hand-drawn ones when its name says what it is, else a plain parcel */
+const KNOWN: [RegExp, string][] = [[/foot.?ball|soccer|ফুটবল|\bball\b|বল/i, "football"], [/\bcans?\b|cola|coke|soda|ক্যান|কোলা/i, "cola-cans"], [/gift|prize|present|hamper|উপহার|পুরস্কার|গিফট/i, "gift-box"], [/\bpot\b|dekchi|handi|হাঁড়ি|ডেকচি|পাতিল/i, "cooking-pot"], [/fish|hilsa|ilish|ইলিশ|মাছ/i, "hilsa"], [/phone|mobile|ফোন|মোবাইল/i, "phone"], [/\bbat\b|ব্যাট/i, "cricket-bat"], [/\bcup\b|\btea\b|cha\b|চা|কাপ/i, "tea-cup"]];
+function standInFor(t: Thing, accent: string): unknown {
+  const said = `${t.id} ${t.what}`, hit = KNOWN.find(([re]) => re.test(said)), ex = hit && PROP_EXAMPLES.find((e) => e.id === hit[1]);
+  if (!ex) return { ...t, parts: standInProp(accent) };
+  const several = /\b(two|three|four|five|six|stack|pile|row|pyramid)\b|তিন|দুই|চার|পাঁচ/i.test(said);
+  return { ...t, height: ex.height, motion: ex.motion, parts: ex.parts, repeat: "repeat" in ex && several ? ex.repeat : null };
+}
+/** a thing with nothing drawn gets a stand-in: a friendly blob if it is alive; an object, a known one by its name or a plain parcel */
+export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c81e"): Thing[] {
+  return things.map((t) => (t.parts.length ? t : ThingSchema.parse(alive.has(t.id) || t.voice ? { ...t, parts: STAND_IN_CREATURE } : standInFor(t, accent))));
+}
+
+// ───────────── a design is checked before it is used ─────────────
+const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+/** white or nearly: it vanishes on a pale sky and on a page */
+const pale = (c: string) => Math.min(...rgb(c)) >= 0xec;
+const FLOATS = new Set(["float", "fly", "drift", "swim"]);
+/**
+ * Puts a design right where code can: an object loses a face it was given by mistake, and a drawing that sits
+ * small in the middle of its canvas, hangs above the ground or runs off the edge is moved and scaled to fill
+ * it (its longer side 94 of the 100 units, its lowest part on the ground).
+ */
+export function fitDesign(thing: Thing, alive: boolean): Thing {
+  let parts = thing.parts;
+  if (!alive) parts = parts.map((p) => (["eye", "pupil", "mouth", "nose"].includes(p.role) ? { ...p, role: "detail" } : p));
+  const b = thingBounds(parts), w = b.x1 - b.x0, h = b.y1 - b.y0, span = Math.max(w, h);
+  if (!parts.length || span < 1) return { ...thing, parts };
+  const floats = FLOATS.has(thing.motion);
+  const off = b.x0 < -1 || b.x1 > 101 || b.y0 < -1 || b.y1 > 101, small = span < 80, hangs = !floats && b.y1 < 94, aside = Math.abs((b.x0 + b.x1) / 2 - 50) > 8;
+  if (!off && !small && !hangs && !aside) return { ...thing, parts };
+  const s = small || off ? Math.min(94 / w, (floats ? 94 : 96) / h, 5) : 1;
+  const cx = (b.x0 + b.x1) / 2, bottom = floats && !off && !small ? b.y1 : floats ? 50 + (h * s) / 2 : 99;
+  return { ...thing, parts: parts.map((p) => ({ ...p, x: 50 + (p.x - cx) * s, y: bottom + (p.y - b.y1) * s, w: p.w * s, h: p.h * s, ...(p.thick ? { thick: p.thick * s } : {}) })) };
+}
+/**
+ * What is wrong with a design, in words the designer can act on (nothing = it holds up): too few real parts,
+ * a drawing that is almost all white, or one that does not make a shape on its canvas.
+ */
+export function judgeDesign(thing: Thing, alive: boolean): string[] {
+  const why: string[] = [];
+  const parts = thing.parts.filter((p) => p.role !== "glow");
+  const area = (p: Thing["parts"][number]) => (p.shape === "line" || p.shape === "arc" ? Math.max(p.w, p.h) * (p.thick ?? Math.max(1.5, Math.min(p.w, p.h))) : p.shape === "text" ? p.w * p.h * 0.4 : p.w * p.h * (p.shape === "rect" || p.shape === "round" || p.shape === "cylinder" ? 1 : 0.75));
+  // a real part is one you can see at the size a prop is shown; a pattern, a label and a repeat do the work of several
+  const real = parts.filter((p) => area(p) >= 10);
+  const worth = real.length + real.filter((p) => p.pattern).length * 2 + ((thing.repeat?.count ?? 1) > 1 ? 2 : 0);
+  if (alive ? real.length < 6 : worth < 3) why.push(alive ? `only ${real.length} parts that can be seen: a creature needs a body, a head, limbs and a face (10 to 24 parts)` : `only ${real.length} part(s) that can be seen: draw the object's body and its two or three telling features (3 to 9 parts, or a pattern)`);
+  if (parts.length) {
+    const b = thingBounds(parts), w = b.x1 - b.x0, h = b.y1 - b.y0;
+    if (Math.max(w, h) < 40 || Math.min(w, h) < 6) why.push(`the drawing is ${Math.round(w)} x ${Math.round(h)} on a 100 x 100 canvas: make it fill the canvas`);
+    // how much of it is white: by area, a pattern or a clipped label counting for the part it is on
+    let total = 0, white = 0;
+    for (const p of real) { if (p.clip) continue; const a = area(p); total += a; white += a * (pale(p.color) ? (p.pattern ? (pale(p.color2 ?? "#000000") ? 1 : 0.45) : 1) : 0); }
+    for (const p of real) if (p.clip && !pale(p.color)) white -= Math.min(white, area(p) * 0.6);
+    if (total > 0 && white / total > 0.7) why.push("it is almost all white, so it disappears on a pale sky or a page: give its body the object's real colour (a white thing is drawn off-white #f3ecdd with a coloured band, rim or pattern)");
+    const colours = new Set(real.flatMap((p) => [p.color, ...(p.pattern && p.color2 ? [p.color2] : [])]));
+    if (real.length >= 3 && colours.size < 2) why.push("everything is one colour: use 2 to 4 colours so its features can be told apart");
+  }
+  return why;
+}
+
+/**
+ * Designs the listed things (at most six: every call costs a little, and a reel shows only so much).
+ * `alive` are the ones that act as characters; the rest are objects and get no face.
+ */
+export async function designThings(call: Caller | null, t: SceneTimeline, ids: string[], alive: Set<string>, look?: Look, deadline?: number): Promise<{ things: Thing[]; sources: Record<string, Source> }> {
+  const out = [...(t.things ?? [])];
+  const sources: Record<string, Source> = {};
+  const system = creatureSystem(t.template);
+  await Promise.all([...new Set(ids)].slice(0, 6).map(async (id) => {
+    const i = out.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const was = out[i];
+    const order = [
+      alive.has(id) ? "It is ALIVE and acts in the story like a character: give it a face." : "It is an OBJECT: no eyes, no mouth.",
+      look ? `The reel's accent colour is ${look.accent}: use it for one detail where it fits.` : "",
+    ].filter(Boolean).join(" ");
+    // a design that parses but does not hold up is sent back with what is wrong; the best one seen is kept in case nothing better comes
+    let spare: Thing | null = null;
+    const { value, source } = await ask<Record<string, unknown>, Thing | null>(call, "creature", {
+      system, user: creatureUser(t, was, order), schema: z.record(z.string(), z.unknown()),
+      repair: (raw) => {
+        const p = ThingSchema.safeParse({ ...raw, id, voice: was.voice });
+        if (!p.success || !p.data.parts.length) return null;
+        const fit = fitDesign(p.data, alive.has(id)), why = judgeDesign(fit, alive.has(id));
+        if (!why.length) return fit;
+        if (fit.parts.length >= 2 && (!spare || fit.parts.length > spare.parts.length)) spare = fit;
+        throw new Error(why.join("; "));
+      },
+      fallback: () => spare,
+      maxTokens: STAFF.creature.maxTokens, temperature: STAFF.creature.temperature, timeoutMs: STAFF.creature.timeoutMs, deadline, label: `creature designer (${id})`,
+    });
+    sources[id] = source;
+    if (value) { out[i] = value; console.info(`[studio] ${id}: ${value.parts.length} parts. ${value.look?.slice(0, 90) ?? ""}`); }
+  }));
+  return { things: withStandIns(out, alive, look?.accent), sources };
+}
