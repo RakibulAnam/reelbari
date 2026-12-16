@@ -30,6 +30,15 @@ before is in `backups/before-cleanup-2026-12-15.tgz`. `SYSTEM_AUDIT.md` is the o
 > wider than the flat one with people at different depths (`world.ts` `SPREAD`, `spot3`), and both cameras keep a
 > neighbour wholly in or wholly out of a medium shot. New acts with big gestures and a drawn finger are in `rig.tsx`.
 
+> Update 2026-12-16 (fourth pass): Bouncy Toon was retired (four art styles). The stage plays physical ACTIONS
+> (`stage/action.ts`: kick, throw, give, drop, hit, fall; `Shot.actions` in `stage/types.ts`), holds up to six
+> people (a front row and a back row of onlookers), and keeps a target in clear view. The script engine decides
+> a MODE first (narrated story, dialogue sketch, explainer, monologue, pasted script) and a length budget for
+> 15/30/60 s in code (`src/lib/director/plan.ts`, `docs/SCRIPT_ENGINE.md`). Props have a richer drawing
+> vocabulary and engine-side shading (`stage2d/draw.ts`, `src/lib/director/prop-examples.ts`). Every staff call
+> has its hidden reasoning capped per role (`routerReasoning` in `src/lib/llm.ts`): uncapped, it emptied the
+> director's and cameraman's answers.
+
 ## The art styles
 
 | Id | Name | Stage | What it is |

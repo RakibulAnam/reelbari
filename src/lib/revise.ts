@@ -43,6 +43,7 @@ export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: 
     return { timeline: (await directStage(carried, { note: feedback, reuse: true })).timeline, scope };
   }
   // the words stay: the same scenes and voices, staged again
-  const base = SceneTimelineSchema.parse({ ...prev, staging: undefined, brief: undefined });
+  // a change of action or camera keeps the place as it was (the brief is reused); a change of look designs it again
+  const base = SceneTimelineSchema.parse({ ...prev, staging: undefined, ...(scope === "direction" ? {} : { brief: undefined }) });
   return { timeline: (await directStage(base, { note: feedback, reuse: scope === "direction" })).timeline, scope };
 }

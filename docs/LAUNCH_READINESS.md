@@ -48,6 +48,18 @@ Same idea, three line-ups (AI only, one reel):
 > prompt is sent twice (about 7,000 input tokens each: about $0.011 a reel); a voice is designed afresh for most
 > characters (about $0.008 a reel) where a saved library of voices could be reused.
 
+> Update 2026-12-16 (money): the credit is charged when the video is GENERATED (script approved), refunded if
+> generation fails; each reel includes two regenerations from the user's written change request; all versions can
+> be downloaded; the user picks one to keep and the others are deleted 24 hours after the newest
+> (`src/lib/versions.ts`, `src/lib/revise.ts`, `src/lib/demo/api.ts`, live mode `src/lib/reels.ts` + the "Reels"
+> block in `supabase/schema.sql`, which has NOT been run against a real database). A regeneration makes again
+> only what the change touches. Measured on the football idea at 15 s (free trial): script $0.024, studio $0.011,
+> voices $0.007 = $0.042; a direction-only regeneration $0.005 and 20 s. Voices are now designed from fixed
+> choices plus a timbre and reused across reels. Free accounts: six scripts and one built reel a day
+> (`FREE_DAILY_AI_CALLS`). `scripts/flow-test.ts` walks the paid flow end to end and prints each step's cost.
+> Margins at ৳122 per dollar and about $0.05 a 30 s reel: Starter 75%, Creator 69%, Agency 65%, before gateway
+> fees and render servers (not measured).
+
 ## What a reel costs
 
 | Part | Cost |
