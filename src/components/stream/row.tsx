@@ -1,8 +1,9 @@
 "use client";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { makeWithHref, type CatalogItem } from "@/lib/catalog";
+import { playSample, useSound } from "@/lib/sound-pref";
 import { cn } from "@/lib/utils";
 
 const TILTS = ["-rotate-[1.5deg]", "rotate-[1deg]", "-rotate-[1deg]", "rotate-[1.5deg]", "-rotate-[0.5deg]", "rotate-[0.75deg]"];
@@ -36,9 +37,10 @@ export function Row({ title, items, startHref }: { title: string; items: Catalog
 function Tile({ item, tilt, startHref }: { item: CatalogItem; tilt: string; startHref: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState(false);
+  const [sound, toggleSound] = useSound();
   const start = () => {
     setActive(true);
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) void video.current?.play().catch(() => undefined);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) playSample(video.current, sound);
   };
   const stop = () => {
     setActive(false);
@@ -52,7 +54,7 @@ function Tile({ item, tilt, startHref }: { item: CatalogItem; tilt: string; star
       onFocus={start}
       onBlur={stop}
     >
-      <div className="rounded-[24px] border-[3px] border-ink bg-card p-2" style={{ boxShadow: `${active ? 9 : 6}px ${active ? 9 : 6}px 0 ${item.color}` }}>
+      <div className="relative rounded-[24px] border-[3px] border-ink bg-card p-2" style={{ boxShadow: `${active ? 9 : 6}px ${active ? 9 : 6}px 0 ${item.color}` }}>
         <Link href={`/templates/${item.id}`} className="block overflow-hidden rounded-[16px] border-2 border-ink bg-ink">
           <video
             ref={video}
@@ -66,6 +68,12 @@ function Tile({ item, tilt, startHref }: { item: CatalogItem; tilt: string; star
             aria-label={`${item.name} sample reel`}
           />
         </Link>
+        {active ? (
+          <button type="button" onClick={() => { toggleSound(); if (video.current) video.current.muted = sound; }} aria-label={sound ? "Turn sound off" : "Turn sound on"}
+            className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border-[3px] border-ink bg-card">
+            {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
+        ) : null}
         <div className="flex items-center justify-between gap-2 px-1.5 pb-1 pt-2.5">
           <div className="min-w-0">
             <p className="truncate text-[20px] font-extrabold leading-tight text-ink">{item.nameBn}</p>

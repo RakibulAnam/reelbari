@@ -1,4 +1,5 @@
 "use client";
+import { playSample, useSound } from "@/lib/sound-pref";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +14,9 @@ const ROTATE_S = 10;
  */
 export function Billboard({ items, startHref }: { items: CatalogItem[]; startHref: string }) {
   const [index, setIndex] = useState(0);
-  const [muted, setMuted] = useState(true);
+  // one sound setting for every sample on the site (src/lib/sound-pref.ts)
+  const [sound, toggleSound] = useSound();
+  const muted = !sound;
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
@@ -25,10 +28,9 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    v.muted = muted;
-    if (!reduced && !paused) void v.play().catch(() => undefined);
-    else v.pause();
-  }, [index, muted, paused, reduced]);
+    if (!reduced && !paused) playSample(v, sound);
+    else { v.muted = muted; v.pause(); }
+  }, [index, muted, sound, paused, reduced]);
 
   return (
     <section className="relative overflow-hidden border-b-4 border-ink bg-marigold">
@@ -122,7 +124,7 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
               <button onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play" : "Pause"} className="grid h-9 w-9 place-items-center rounded-full border-2 border-white/80 bg-ink/60 text-white backdrop-blur">
                 {paused ? <Play className="h-4 w-4 fill-current" /> : <Pause className="h-4 w-4 fill-current" />}
               </button>
-              <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"} className="grid h-9 w-9 place-items-center rounded-full border-2 border-white/80 bg-ink/60 text-white backdrop-blur">
+              <button onClick={toggleSound} aria-label={muted ? "Turn sound on" : "Turn sound off"} className="grid h-9 w-9 place-items-center rounded-full border-2 border-white/80 bg-ink/60 text-white backdrop-blur">
                 {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </button>
             </div>

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ArrowRight, BookOpen, Loader2, MessageCircle, MessagesSquare, PencilLine, Sparkles, Smile, Box, Gamepad2, PersonStanding } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Loader2, MessageCircle, MessagesSquare, PencilLine, Sparkles, Smile, Box, Gamepad2, PersonStanding, Volume2, VolumeX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthSheet } from "@/components/auth/auth-sheet";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label, Select, Textarea } from "@/components/ui/input";
 import { checkIdea } from "@/lib/guard";
 import { STARTERS } from "@/lib/starters";
+import { playSample, useSound } from "@/lib/sound-pref";
 import { cn } from "@/lib/utils";
 import { canonicalTemplate, LAUNCH_TEMPLATES, TEMPLATE_INFO, type AspectRatio, type Language } from "@/remotion/schema";
 
@@ -72,6 +73,9 @@ export function NewVideoForm({
 
   const [reduceMotion, setReduceMotion] = useState(false);
   const [variant, setVariant] = useState(0);
+  // the sample reel plays with sound once the visitor turns it on (one setting for the whole site)
+  const [sound, toggleSound] = useSound();
+  const sample = useRef<HTMLVideoElement | null>(null);
   useEffect(() => setVariant(0), [template]);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -280,10 +284,10 @@ export function NewVideoForm({
               ) : (
                 <video
                   key={`${template}-${variant}`}
+                  ref={(el) => { sample.current = el; if (el) playSample(el, sound); }}
                   src={showcaseSrc(template, variant, "mp4")}
                   poster={showcaseSrc(template, variant, "jpg")}
-                  autoPlay
-                  muted
+                  muted={!sound}
                   playsInline
                   onEnded={() => setVariant((v) => (v + 1) % SHOWCASE_COUNT)}
                   aria-hidden="true"
@@ -291,6 +295,15 @@ export function NewVideoForm({
                 />
               )}
             </div>
+            {reduceMotion ? null : (
+              <div className="mt-3 flex justify-center">
+                <button type="button" onClick={() => { toggleSound(); if (sample.current) sample.current.muted = sound; }} aria-pressed={sound}
+                  className="flex items-center gap-2 rounded-full border-[3px] border-ink bg-white px-4 py-1.5 text-[15px] font-bold text-ink">
+                  {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                  {sound ? "Sound is on" : "Turn sound on"}
+                </button>
+              </div>
+            )}
             {/* every style is a look, not one video: the examples differ in story, place, colours and characters */}
             <div className="mt-3 flex justify-center gap-2">
               {Array.from({ length: SHOWCASE_COUNT }, (_, i) => (
