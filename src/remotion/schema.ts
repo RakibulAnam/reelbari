@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BuildSchema, LookSchema } from "./stage/design";
 import { cleanLook } from "./stage/lookclean";
+import { WEATHERS } from "./stage/types";
 import {
   ACTION_VOCAB, BOTTOM_VOCAB, EXTRA_VOCAB, HAIR_VOCAB, ICON_VOCAB, MOOD_VOCAB, PLACE_VOCAB, POSE_VOCAB, PROP_VOCAB, TIME_VOCAB, TOP_VOCAB,
   ACTIONS, BOTTOMS, CARD_KINDS, EXTRAS, HAIRS, ICONS, MOODS, PLACES, POSES, PROP_KINDS, TIMES, TOPS, resolve, knows, toHex, type Vocab,
@@ -588,6 +589,10 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   /** the user's own description of what is seen in this scene (a storyboard's "Visual:"), word for word: the
    * studio stages it as written */
   shot: nullish(shortText(600).optional()),
+  /** words shown on screen in this shot as a title card (the script's "Text on Screen") */
+  onscreen: nullish(shortText(80).optional()),
+  /** the weather the script names here (null = none named: the place's weather carries on) */
+  weather: nullish(z.preprocess((v) => ((WEATHERS as readonly unknown[]).includes(v) ? v : null), z.enum(WEATHERS).nullable()).optional()),
   // Two Paths: lane labels and the day counter (read from the first scene)
   duel: nullish(
     z
@@ -659,7 +664,7 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   direction: nullish(shortText(600).optional()),
   /** the studio's production brief the reel was staged from (src/lib/studio/brief.ts): places, pieces, who is seen, the look */
   brief: z.any().optional(),
-  scenes: list(SceneSchema, 12).refine((a) => a.length >= 1, "At least one scene"),
+  scenes: list(SceneSchema, 20).refine((a) => a.length >= 1, "At least one scene"),
 }));
 export type SceneTimeline = z.infer<typeof SceneTimelineSchema>;
 

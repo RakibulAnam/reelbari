@@ -249,11 +249,12 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
   const out: Scene[] = [];
   scenes.forEach((s, i) => {
     const n = i + 1;
-    if (!s.voiceover.trim()) ask(n, `Scene ${n} has no voiceover. Write the line that is said in this scene.`);
+    // a shot from a timed script may be silent (the action, a sound); a written scene always has a line
+    if (!s.voiceover.trim() && !s.shot) ask(n, `Scene ${n} has no voiceover. Write the line that is said in this scene.`);
     if (input.language === "bn" && s.voiceover && banglaShare(s.voiceover) < 0.6) ask(n, `Scene ${n}'s voiceover is not in Bangla script. Write it in Bangla.`);
     const w = words(s.voiceover);
     // a line too long for one picture: split it at a sentence end into two scenes with the same staging
-    if (w.length > lineWords && out.length + (scenes.length - i) < maxScenes) {
+    if (w.length > lineWords && !s.shot && out.length + (scenes.length - i) < maxScenes) {
       const parts = s.voiceover.match(/[^।.!?]+[।.!?]*/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
       if (parts.length >= 2) {
         let cut = 0, count = 0;
@@ -272,7 +273,8 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
     }
     out.push(s);
   });
-  scenes = out.slice(0, 8);
+  // a timed script is cut into up to 20 shots in code; a written script holds its budget's scenes
+  scenes = out.slice(0, opts.keep ? 20 : Math.max(8, maxScenes));
   const b = opts.budget;
   const minScenes = opts.keep ? 1 : b ? b.scenes[0] : 2;
   if (scenes.length < minScenes) ask(null, b ? `Only ${scenes.length} scenes; a ${b.seconds}-second reel needs ${b.scenes[0]} to ${b.scenes[2]}.` : `Only ${scenes.length} scene; a reel needs at least ${minScenes}.`);

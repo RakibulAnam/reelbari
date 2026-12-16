@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { SceneTimeline } from "../schema";
 import { BACKDROPS, FLOOR, LIGHTS, PIECES, layoutSet, type Layout, type SetPlan } from "./catalog";
 import { ACTS, HOLDS, MOODS, poseFor, type Act, type Held, type Mood } from "./rig";
-import { ACTION_KINDS, EMOTES, type Action, type ActorKey, type CamKey, type Emote, type SetKey, type Shot, type Staging } from "./types";
+import { ACTION_KINDS, EMOTES, VFX_KINDS, WEATHERS, type Action, type ActorKey, type CamKey, type Emote, type SetKey, type Shot, type Staging, type Vfx, type VfxKind, type Weather } from "./types";
 
 /**
  * What a director hands in (the AI, or a person), and the check that turns it into a staging the engine can
@@ -28,7 +28,11 @@ export const DirectionSchema = z.object({
     pieces: arr(z.object({ at: num, piece: str(20), open: num, knock: num, value: num, on: num, over: num }), 6),
     fx: arr(z.object({ at: num, text: str(16), on: str(20) }), 2),
     actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(24), to: str(40), result: str(8), count: num }), 4),
-  }), 8),
+    // light and energy: written { at, kind, from, to, color } like the other keys ("t" and "d" are taken too)
+    vfx: arr(z.object({ at: num, t: num, d: num, kind: str(16), from: str(40), to: str(40), color: str(20) }), 10),
+    weather: z.preprocess((v) => (v && typeof v === "object" ? (v as { kind?: unknown }).kind : v), str(24)),
+    title: z.preprocess((v) => (typeof v === "string" ? { text: v } : v && typeof v === "object" ? v : undefined), z.object({ at: num, t: num, text: str(200) }).optional()),
+  }), 20),
 });
 export type Direction = z.infer<typeof DirectionSchema>;
 
@@ -36,6 +40,24 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const hex = (v: string | undefined, d: string) => (v && HEX.test(v) ? v.toLowerCase() : d);
 const pick = <T extends string>(list: readonly T[], v: string | undefined, d: T): T => (list as readonly string[]).includes(v ?? "") ? (v as T) : d;
 const t01 = (v: number | undefined) => Math.max(0, Math.min(0.95, v ?? 0));
+const clampN = (v: number | undefined, a: number, b: number, d: number) => (v === undefined || !Number.isFinite(v) ? d : Math.max(a, Math.min(b, v)));
+/** what a director may call an effect, a colour or the weather, in its own words */
+const VFX_ALIAS: Record<string, VfxKind> = { spell: "bolt", zap: "bolt", blast: "bolt", magic: "sparks", sparkle: "sparks", spark: "sparks", explosion: "burst", explode: "burst", boom: "burst", impact: "burst", ray: "beam", laser: "beam", flames: "fire", flame: "fire", aura: "glow", light: "glow", barrier: "shield", bubble: "shield", mist: "smoke", puff: "smoke", vapour: "steam", vapor: "steam", thunder: "lightning", dizzy: "stars", rune: "runes", glyphs: "runes", star: "stars", streak: "trail" };
+const WEATHER_ALIAS: Record<string, Weather> = { rainy: "rain", raining: "rain", drizzle: "rain", thunderstorm: "storm", thunder: "storm", stormy: "storm", snowy: "snow", snowing: "snow", mist: "fog", misty: "fog", foggy: "fog", haze: "fog", windy: "wind", breeze: "wind", dusty: "dust", sandstorm: "dust", autumn: "leaves", leaf: "leaves" };
+const COLOR_NAMES: Record<string, string> = { red: "#ff3b3b", orange: "#ff8a1f", yellow: "#ffe14d", gold: "#ffcf3a", golden: "#ffcf3a", green: "#3ee07a", lime: "#a6f04a", teal: "#2fd6c3", cyan: "#4fe3ff", blue: "#3d8bff", navy: "#2a3d8f", purple: "#a35cff", violet: "#a35cff", magenta: "#ff4fd8", pink: "#ff7ab8", white: "#ffffff", silver: "#d8dde6", grey: "#8a8f99", gray: "#8a8f99", black: "#1d1b26", dark: "#2a2236", brown: "#8a5a3a" };
+/** a colour as #rrggbb: a hex code, or a plain name ("dark purple" is the darker purple) */
+function colorOf(v: string | undefined): string | undefined {
+  if (!v) return undefined;
+  const c = v.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(c)) return c;
+  if (/^#[0-9a-f]{3}$/.test(c)) return `#${[...c.slice(1)].map((x) => x + x).join("")}`;
+  const words = c.split(/[\s_-]+/), base = [...words].reverse().find((w) => COLOR_NAMES[w]);
+  if (!base) return undefined;
+  const hex = COLOR_NAMES[base];
+  if (!words.includes("dark") || base === "dark") return hex;
+  const n = parseInt(hex.slice(1), 16);
+  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => Math.round(x * 0.45).toString(16).padStart(2, "0")).join("")}`;
+}
 
 /** Colours are given as they look in daylight (the engine does the night): one too dark to read is lifted. */
 function daylight(c: string): string {
@@ -75,6 +97,8 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
     for (const a of sh.actors) if (a.spot?.includes(".")) needed.add(a.spot.split(".")[0]);
     for (const k of sh.pieces) if (k.piece) needed.add(k.piece);
     for (const c of sh.camera) if (c.shot === "insert" && c.on) needed.add(c.on);
+    for (const ac of sh.actions ?? []) if (ac.kind === "lift" && ac.to) needed.add(ac.to);
+    for (const e of sh.vfx ?? []) for (const n of [e.from, e.to]) if (n) needed.add(n);
   }
   const builds = Object.fromEntries((timeline.builds ?? []).map((b) => [b.id, b]));
   const sets0 = built?.length ? [...built] : d.sets.map((s) => cleanSet(s, new Set(things.keys()), needed, new Set(Object.keys(builds))));
@@ -92,7 +116,7 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
   for (const sh of d.shots) for (const a of sh.actors) if (a.hold && aimedAt.has(plainId(a.hold))) a.hold = undefined;
   const sets = sets0.map((st) => ({ ...st, pieces: st.pieces.filter((p) => !(p.kind === "thing" && p.thing && moving.has(p.thing))) }));
   // a piece that is kicked or thrown at: the set keeps it in clear view of the camera
-  sets.forEach((st, si) => { const hit = d.shots.filter((sh) => (sh.set ?? 0) === si).flatMap((sh) => sh.actions ?? []).map((ac) => ac.to).find((to) => to && st.pieces.some((p) => p.id === to || p.thing === to || p.id === to.toLowerCase().replace(/[^a-z0-9]/g, ""))); const pc = hit ? st.pieces.find((p) => p.id === hit || p.thing === hit || p.id === hit.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined; if (pc) { (st as SetPlan).aim = pc.id; const edge = timeline.template === "toonWorld" ? 22 : 14; pc.x = (pc.x ?? 50) >= 50 ? 100 - edge : edge; } });
+  sets.forEach((st, si) => { const hit = d.shots.filter((sh) => (sh.set ?? 0) === si).flatMap((sh) => sh.actions ?? []).filter((ac) => ac.kind !== "lift").map((ac) => ac.to).find((to) => to && st.pieces.some((p) => p.id === to || p.thing === to || p.id === to.toLowerCase().replace(/[^a-z0-9]/g, ""))); const pc = hit ? st.pieces.find((p) => p.id === hit || p.thing === hit || p.id === hit.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined; if (pc) { (st as SetPlan).aim = pc.id; const edge = timeline.template === "toonWorld" ? 22 : 14; pc.x = (pc.x ?? 50) >= 50 ? 100 - edge : edge; } });
   if (!sets.length) { sets.push({ place: "room", light: "day", wall: "#bfe0d2", floor: "#b9644c", backdrop: "none", pieces: [{ id: "window", kind: "window", x: 30 }, { id: "door", kind: "door", x: 85 }] }); notes.push("no set given: a plain room was used"); }
   const layouts: Layout[] = sets.map((s) => layoutSet(s, Object.fromEntries(things), builds));
   const cast = new Set([...(timeline.characters ?? []).map((c) => c.id), ...things.keys()]);
@@ -264,6 +288,14 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
       const kind = (ACTION_KINDS as readonly string[]).includes(ac.kind ?? "") ? (ac.kind as Action["kind"]) : undefined;
       if (!kind || actions.length >= 3) continue;
       const who = ac.who && present.has(ac.who.toLowerCase()) ? ac.who.toLowerCase() : undefined;
+      if (kind === "lift") {
+        // a piece or a thing takes off (with whoever rides it), or a person floats up by themselves
+        const t = Math.max(0.05, Math.min(0.9, t01(ac.at ?? 0.5))), pc = pieceOf(ac.to), body = ac.to && present.has(ac.to.toLowerCase()) ? ac.to.toLowerCase() : undefined;
+        if (pc) actions.push({ t, kind, to: pc, ...(who ? { who } : {}) });
+        else if (body ?? who) actions.push({ t, kind, who: body ?? who });
+        else notes.push(`scene ${i + 1}: a lift of something that is not there was left out`);
+        continue;
+      }
       if (kind !== "fall" && !who) { notes.push(`scene ${i + 1}: an action by somebody who is not there was left out`); continue; }
       const thing = ac.thing && things.has(ac.thing) ? ac.thing : undefined;
       if ((kind === "kick" || kind === "throw" || kind === "give" || kind === "drop") && !thing) continue;
@@ -304,7 +336,35 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
         if (to) move(w2, to, 0);
       }
     }
-    return { set: setIdx, cam, actors, setKeys, say, fx, ...(actions.length ? { actions } : {}) };
+    // light, energy, smoke, weather and words on screen: only what names somebody or something in this scene
+    const nameOf = (id?: string): string | undefined => {
+      if (!id) return undefined;
+      const low = id.trim().toLowerCase();
+      if (low === "sky") return "sky";
+      if (present.has(low) || (actors[low] && cast.has(low))) return low;
+      return pieceOf(id) ?? (things.has(id) ? id : things.has(low) ? low : undefined);
+    };
+    const vfx: Vfx[] = [];
+    for (const e of [...(s.vfx ?? [])].sort((x, y) => (x.at ?? x.t ?? 0) - (y.at ?? y.t ?? 0))) {
+      const word = (e.kind ?? "").toLowerCase().trim();
+      let kind = (VFX_KINDS as readonly string[]).includes(word) ? (word as VfxKind) : VFX_ALIAS[word];
+      if (!kind) { if (word) notes.push(`scene ${i + 1}: an unknown effect "${word}" was left out`); continue; }
+      let from = nameOf(e.from), to = nameOf(e.to);
+      if (e.from && !from) notes.push(`scene ${i + 1}: a ${kind} from "${e.from}", who is not there`);
+      // a bolt or a beam needs something to strike: without one it is sparks where it starts
+      if ((kind === "bolt" || kind === "beam") && (!to || to === from)) { kind = "sparks"; to = undefined; }
+      if (to === "sky" && kind !== "bolt" && kind !== "beam" && kind !== "lightning") to = undefined;
+      // a spell with nobody named to cast it is cast by whoever speaks
+      if (!from && ["bolt", "beam", "sparks", "glow", "shield", "runes"].includes(kind) && s.say && present.has(s.say)) from = s.say;
+      const color = colorOf(e.color);
+      vfx.push({ t: clampN(e.at ?? e.t, 0, 1, 0.3), d: clampN(e.d, 0.05, 1, 0.25), kind, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(color ? { color } : {}) });
+      if (vfx.length >= 6) break;
+    }
+    const wword = (s.weather ?? "").toLowerCase().trim();
+    const weather = (WEATHERS as readonly string[]).includes(wword) ? (wword as Weather) : WEATHER_ALIAS[wword];
+    const ttext = (s.title?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const title = ttext ? { t: clampN(s.title?.at ?? s.title?.t, 0, 0.9, 0), text: ttext } : undefined;
+    return { set: setIdx, cam, actors, setKeys, say, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(weather ? { weather } : {}), ...(title ? { title } : {}) };
   });
   return { staging: { sets, shots }, notes };
 }

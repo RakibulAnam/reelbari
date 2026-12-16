@@ -235,7 +235,7 @@ export const SupervisorSchema = z.object({
     n: num, place: str(12), present: words(6), watchers: words(6), emotion: str(12), beat: str(8), focus: str(40), event: str(10),
     happens: arr(z.object({ kind: str(8), who: str(24), thing: str(40), to: str(40), result: str(8), count: num }), 4),
     reacts: arr(z.object({ who: str(24), how: str(10) }), 8),
-  }), 10),
+  }), 20),
 });
 export type SupervisorRaw = z.infer<typeof SupervisorSchema>;
 
@@ -358,6 +358,10 @@ export function settle(b: Brief, t: SceneTimeline): Brief {
   for (const [i, pl] of places.entries()) {
     const here = scenes.map((s, n) => ({ s, n })).filter((x) => x.s.place === i);
     const mine = new Set(here.map((x) => x.n));
+    // the hour the script itself names wins over a guess: a place it calls night (neon, the moon, the night sky) is night
+    const said = here.map((x) => `${x.s.seen ?? ""} ${x.s.line}`).join(" ");
+    const hour = timeNamed(said);
+    if (hour) pl.time = hour;
     // the engine hangs wall pieces only on a room's wall: outdoors there is none
     let list = pl.pieces.filter((c) => !acting.has(c.id) && !people.has(c.id) && (pl.indoor || c.use !== "wall"));
     for (const c of list) {
@@ -376,6 +380,16 @@ export function settle(b: Brief, t: SceneTimeline): Brief {
     for (const x of here) if (x.s.focus && !kept.has(x.s.focus) && !acting.has(x.s.focus) && !people.has(x.s.focus) && !things.has(pieceId(x.s.focus)) && !(b.carried ?? []).some((c) => c.id === x.s.focus)) x.s.focus = x.s.present[0] ?? "";
   }
   return { ...b, scenes, places };
+}
+
+/** The time of day a script's words name (null = none): the most named wins, night before evening before day. */
+export function timeNamed(text: string): BriefPlace["time"] | null {
+  const n = (re: RegExp) => (text.match(re) ?? []).length;
+  const night = n(/\b(?:night\w*|midnight|moon\w*|neon|starry|stars? above|after dark|nocturnal)\b|রাত|মধ্যরাত|চাঁদ|নিয়ন|জোছনা/gi);
+  const evening = n(/\b(?:evening|dusk|sunset|twilight|golden hour)\b|সন্ধ্যা|গোধূলি|সূর্যাস্ত|বিকেল/gi);
+  const day = n(/\b(?:morning|noon|midday|sunny|sunlight|daylight|afternoon)\b|সকাল|দুপুর|রোদ/gi);
+  if (!night && !evening && !day) return null;
+  return night >= evening && night >= day ? "night" : evening >= day ? "evening" : "day";
 }
 
 /** Consecutive scenes in the same place: the director is asked about one run at a time. */

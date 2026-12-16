@@ -12,6 +12,8 @@ import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { BASE, CM, FLOOR, PIECES, frameOf, layoutSet, partOver, W } from "../src/remotion/stage/catalog";
 import { DEMO_BUILDS } from "./demo-builds";
 import { plainStaging, toStaging } from "../src/remotion/stage/direct";
+import { playScene } from "../src/remotion/stage/play";
+import { computeTimelineMeta } from "../src/remotion/utils";
 import { ART } from "../src/remotion/stage/pieces";
 import { POSES } from "../src/remotion/stage/rig";
 import { ART_STYLES } from "../src/remotion/stage/styles";
@@ -156,6 +158,32 @@ ok(vl.length <= 200 && !/\b(child|years old|\d)\b/i.test(vl) && voiceLine({ pitc
 // the Supervisor's brief is put right
 const story = SceneTimelineSchema.parse({ ...Object.values(SAMPLE_TIMELINES).find((t) => (t.characters ?? []).length >= 2)!, template: "stickman" });
 const [c1, c2] = story.characters.map((c) => c.id);
+// light, energy, weather, words on screen and a lift: written the Director's way ("at"), repaired, and played
+{
+  const { staging: fx } = toStaging({
+    sets: [{ place: "outdoor", light: "night", pieces: [{ id: "rickshaw", kind: "rickshaw", x: 25 }, { id: "lamp", kind: "lamp", x: 85 }] }],
+    shots: story.scenes.map((_, i) => i ? { set: 0, camera: [{ at: 0, shot: "wide" }] } : {
+      set: 0, say: c2, camera: [{ at: 0, shot: "wide" }],
+      actors: [{ who: c1, at: 0, spot: "rickshaw.seat" }, { who: c2, at: 0, spot: "right" }],
+      actions: [{ at: 0.5, kind: "lift", to: "rickshaw" }, { at: 0.6, kind: "lift", to: "nothing-here" }],
+      vfx: [{ at: 0.2, kind: "bolt", from: c2, to: c1, color: "dark purple" }, { at: 0.3, kind: "beam", from: c2 }, { at: -0.5, d: 9, kind: "shield", from: c1, to: "ghost" }, { at: 0.4, kind: "confetti" }, { at: 0.5, kind: "steam", from: "lamp" }, ...Array.from({ length: 5 }, () => ({ at: 0.9, kind: "sparks", from: c2 }))],
+      weather: "thunderstorm", title: { at: 2, text: "x".repeat(120) },
+    }),
+  }, story);
+  const sh = fx.shots[0], v = sh.vfx ?? [];
+  ok(v.length === 6 && v[1].kind === "bolt" && v[1].t === 0.2 && v[1].color === "#492973", "effects written with \"at\" are kept in order, at most six, with a named colour");
+  ok(v.find((e) => e.kind === "shield")?.t === 0 && v.find((e) => e.kind === "shield")?.d === 1 && !v.find((e) => e.kind === "shield")?.to, "an effect's time and length are clamped, and a name nobody has is dropped");
+  ok(v[2].kind === "sparks" && !v[2].to, "a beam with nothing to strike becomes sparks where it starts");
+  ok(!v.some((e) => (e.kind as string) === "confetti") && v.some((e) => e.kind === "steam" && e.from === "lamp"), "an unknown effect is left out; one at a set piece is kept");
+  ok(sh.weather === "storm" && sh.title?.t === 0.9 && sh.title.text.length === 80, "the weather is read in plain words; a title is trimmed and shown before the end");
+  ok(sh.actions?.length === 1 && sh.actions[0].kind === "lift" && sh.actions[0].to === "rickshaw", "a lift of a piece is kept; a lift of nothing is left out");
+  const tl = { ...story, staging: fx };
+  const dur = computeTimelineMeta(tl, null).sceneFrames[0];
+  const before = playScene(tl, tl.scenes[0], 0, Math.round(dur * 0.4), dur, 0), after = playScene(tl, tl.scenes[0], 0, dur - 1, dur, 0);
+  const rider0 = before.actors.find((a) => a.who === c1)!, rider1 = after.actors.find((a) => a.who === c1)!, other = after.actors.find((a) => a.who === c2)!;
+  ok(!before.act.lifted.rickshaw && after.act.lifted.rickshaw?.dy > 2000 && Math.abs(rider0.y - rider1.y - after.act.lifted.rickshaw.dy) < 1 && !other.lift, "a piece that lifts is out of the top of the picture by the end, its rider with it, nobody else");
+  ok(!after.targets.has("rickshaw"), "a piece that lifts is not a target the people step back from");
+}
 const gymRaw = {
   places: [{ id: "p1", name: "gym", kind: "gym", indoor: false, time: "day", pieces: [
     { id: "wall poster", what: "motivation poster", use: "wall", usedBy: [] }, { id: "plant", what: "potted plant", use: "decor", usedBy: [] },

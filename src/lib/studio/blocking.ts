@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { SceneTimeline } from "../../remotion/schema";
 import { ACTS, HOLDS, MOODS, type Mood } from "../../remotion/stage/rig";
-import { EMOTES } from "../../remotion/stage/types";
+import { EMOTES, VFX_KINDS } from "../../remotion/stage/types";
 import { arr, ask, bool, num, str, type Caller, type Source } from "./ask";
 import type { Brief, BriefScene } from "./brief";
 import type { BuiltPiece } from "./builds";
+import { effectsFromWords } from "./effects";
 import { STAFF } from "./staff";
 
 /**
@@ -13,7 +14,7 @@ import { STAFF } from "./staff";
  * all runs at once. The answer is put right in code (only the people the brief lists are on stage, never more
  * than two unless the line needs a third, nobody still), and the stage's own validator checks every spot.
  */
-export type ShotOut = { set: number; say: string | null; camera: Record<string, unknown>[]; actors: Record<string, unknown>[]; pieces: Record<string, unknown>[]; fx: Record<string, unknown>[]; actions?: Record<string, unknown>[] };
+export type ShotOut = { set: number; say: string | null; camera: Record<string, unknown>[]; actors: Record<string, unknown>[]; pieces: Record<string, unknown>[]; fx: Record<string, unknown>[]; actions?: Record<string, unknown>[]; vfx?: Record<string, unknown>[]; weather?: string; title?: { t: number; text: string } };
 export type RunContext = {
   set: number;
   /** scene indexes of the run, in order */
@@ -46,7 +47,8 @@ You do NOT decide: the camera, the set, who is in a scene (given as "seen"), cos
   emote: a comic mark by the head for a beat: ${EMOTES.join(" | ")}.
 - pieces: what the set does: { at, piece, open (0..1), knock (1), on (0 or 1) }. A door opens before anyone comes through it.
 - fx: at most one written sound { at, text, on: piece id }, max 2 words, in the script's language (an English reel: English words like "BOOM!", "DING!"; a Bangla reel: Bangla words).
-- actions: what PHYSICALLY happens: { at, kind: kick | throw | give | drop | hit | fall, who, thing, to, result: hit | miss | catch, count }. The engine plays it out: the wind-up, the strike on "at", the thing flying, the target going down. A person who falls down is { kind: "fall", who: that person } and lies flat for a moment before getting up. Every item listed under HAPPENS for a scene is written as an action, with "at" between 0.3 and 0.6 so there is time to see it coming and time to react.
+- actions: what PHYSICALLY happens: { at, kind: kick | throw | give | drop | hit | fall | lift, who, thing, to, result: hit | miss | catch, count }. The engine plays it out: the wind-up, the strike on "at", the thing flying, the target going down. A person who falls down is { kind: "fall", who: that person } and lies flat for a moment before getting up. Something that takes off and flies up out of the picture (a rickshaw, a broom, a balloon) is { kind: "lift", to: its piece or thing id }: everybody sitting on it goes up with it; a person who floats up is { kind: "lift", who }. Every item listed under HAPPENS for a scene is written as an action, with "at" between 0.3 and 0.6 so there is time to see it coming and time to react.
+- vfx: light, energy, smoke, steam, fire and magic, drawn over the picture: { at, kind, from, to, color } with kind ${VFX_KINDS.join(" | ")}. from / to: a person's id, a piece id, a thing id, or "sky". A spell or blast sent at somebody is a bolt (or beam) from the one who sends it to its target; sent back, it is a second bolt the other way. Whatever THE SHOT says glows, sparks, steams, smokes, burns, shields or bursts gets its vfx at that moment, on who or what it is. color: a hex colour when the shot names one ("emerald" #2ecc71, "marigold" #f5a623). At most 4 per shot.
 
 RULES
 - SHOW IT. If the story says something happens, it happens ON SCREEN as an action. The line is what people say around it. A scene with HAPPENS and no action is wrong.
@@ -99,7 +101,8 @@ export const BlockingSchema = z.object({
     pieces: arr(z.object({ at: num, piece: str(24), open: num, knock: num, value: num, on: num, over: num }), 6),
     fx: arr(z.object({ at: num, text: str(16), on: str(24) }), 2),
     actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(40), to: str(40), result: str(8), count: num }), 4),
-  }), 10),
+    vfx: arr(z.object({ at: num, kind: str(12), from: str(40), to: str(40), color: str(12) }), 4),
+  }), 12),
 });
 export type BlockingRaw = z.infer<typeof BlockingSchema>;
 
@@ -111,8 +114,10 @@ const OFF = (spot: string | undefined) => !!spot && /^off/i.test(spot);
  * one shot per scene; only the people the brief lists act; the stage never holds more than two people unless
  * the brief lists a third; everybody seen has a place; every scene has something happening in it.
  */
-export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunContext, cast: Set<string>, alive: Set<string>, language: "bn" | "en" = "bn"): ShotOut[] {
-  const stage = new Map<string, string>();
+export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunContext, cast: Set<string>, alive: Set<string>, language: "bn" | "en" = "bn", carry?: Map<string, string>): ShotOut[] {
+  // a run cut into several calls carries on where the call before it left everybody
+  const stage = carry ?? new Map<string, string>();
+  const continued = stage.size > 0;
   const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
   const door = run.pieces.find((p) => p.order.use === "doorway")?.order.id;
   const has = (name: string) => run.spots.some((s) => s.name === name);
@@ -156,7 +161,7 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     for (const who of present) {
       if (placed.has(who)) continue;
       const spot = home(who, s, sceneIdx);
-      const arrives = (s.event === "enter" || j > 0) && !before.has(who) && !alive.has(who);
+      const arrives = (s.event === "enter" || j > 0 || continued) && !before.has(who) && !alive.has(who);
       if (arrives && door && has(`${door}.outside`) && has(`${door}.in`)) actors.push({ who, at: 0, spot: `${door}.outside` }, { who, at: 0.12, spot: `${door}.in` });
       else if (arrives) actors.push({ who, at: 0, spot: spot === "left" ? "offLeft" : "offRight" }, { who, at: 0.08, spot });
       else actors.push({ who, at: 0, spot });
@@ -185,7 +190,7 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     if (j === 0) for (const id of run.practicals) if (!pieces.some((p) => p.piece === id && p.on !== undefined)) pieces.push({ at: 0, piece: id, on: 1 });
     // what happens is played: the director's own actions, or else what the brief says happens here
     const want = (s.happens ?? []);
-    const written = (given?.actions ?? []).filter((x) => x.kind && (x.who || x.kind === "fall"));
+    const written = (given?.actions ?? []).filter((x) => x.kind && (x.who || x.kind === "fall" || (x.kind === "lift" && x.to)));
     const actions: Record<string, unknown>[] = written.length >= want.length && written.length ? written.map((x) => ({ ...x, at: x.at ?? 0.45 })) : want.map((h, k) => ({ ...h, at: Math.min(0.75, 0.38 + k * 0.22) }));
     // and everybody takes it: each in their own way, a beat apart, unless the director already had them react after it
     const firstAt = actions.length ? Number(actions[0].at ?? 0.45) : -1;
@@ -200,20 +205,32 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
         actors.push({ who, at: Math.min(0.95, firstAt + 0.14 + k * 0.03), act, mood, ...(emote && k < 2 ? { emote } : {}) });
       });
     }
+    // light, energy, smoke and magic: the director's own, or else what the shot's words name
+    const known = new Set([...cast, ...run.pieces.map((p) => p.order.id), "sky"]);
+    let vfx: Record<string, unknown>[] = (given?.vfx ?? []).filter((v) => v.kind && (VFX_KINDS as readonly string[]).includes(v.kind) && (!v.from || known.has(v.from.toLowerCase()) || cast.has(v.from))).map((v) => ({ ...v, from: v.from?.toLowerCase(), to: v.to?.toLowerCase(), at: v.at ?? 0.4 }));
+    const words = s.seen ?? "";
+    if (words) {
+      const doer = present.includes(s.speaker) ? s.speaker : present[0];
+      const read = effectsFromWords(words, doer, present.find((w) => w !== doer), run.pieces.map((p) => ({ id: p.order.id, what: p.order.what })));
+      if (!vfx.length) vfx = read.vfx;
+      if (read.lift && !actions.some((a) => a.kind === "lift")) actions.push({ kind: "lift", at: 0.3, ...read.lift });
+    }
     actors.sort((x, y) => Number(x.at ?? 0) - Number(y.at ?? 0));
-    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}) };
+    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}) };
   });
 }
 
-export async function blockRun(call: Caller | null, t: SceneTimeline, brief: Brief, run: RunContext, cast: Set<string>, alive: Set<string>, deadline?: number): Promise<{ shots: ShotOut[]; source: Source | "code" }> {
+export async function blockRun(call: Caller | null, t: SceneTimeline, brief: Brief, run: RunContext, cast: Set<string>, alive: Set<string>, deadline?: number): Promise<{ shots: ShotOut[]; raw: BlockingRaw["shots"]; source: Source | "code" }> {
   // nobody is seen in this run: there is nobody to block
-  if (!run.scenes.some((i) => brief.scenes[i].present.length)) return { shots: repairRun([], brief, run, cast, alive, t.language), source: "code" };
+  if (!run.scenes.some((i) => brief.scenes[i].present.length)) return { shots: repairRun([], brief, run, cast, alive, t.language), raw: [], source: "code" };
+  // the director's own answer is kept, so a run cut into several calls can be put right in order (who is where carries on)
+  let kept: BlockingRaw["shots"] = [];
   const { value, source } = await ask(call, "director", {
     system: directorSystem(), user: directorUser(t, brief, run), schema: BlockingSchema,
     // a blocking that moves nobody is no blocking
-    repair: (raw) => (raw.shots.some((s) => s.actors.some((a) => cast.has((a.who ?? "").toLowerCase()))) ? repairRun(raw.shots, brief, run, cast, alive, t.language) : null),
-    fallback: () => repairRun([], brief, run, cast, alive, t.language),
+    repair: (raw) => { if (!raw.shots.some((s) => s.actors.some((a) => cast.has((a.who ?? "").toLowerCase())))) return null; kept = raw.shots; return repairRun(raw.shots, brief, run, cast, alive, t.language); },
+    fallback: () => { kept = []; return repairRun([], brief, run, cast, alive, t.language); },
     maxTokens: STAFF.director.maxTokens, temperature: STAFF.director.temperature, timeoutMs: STAFF.director.timeoutMs, deadline, label: `director (scenes ${run.scenes[0] + 1}-${run.scenes[run.scenes.length - 1] + 1})`,
   });
-  return { shots: value, source };
+  return { shots: value, raw: kept, source };
 }

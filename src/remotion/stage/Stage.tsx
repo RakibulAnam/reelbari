@@ -8,7 +8,8 @@ import type { TemplateSceneProps } from "../templates/types";
 import { BASE, FLOOR, H, W, type Layout } from "./catalog";
 import { ART, type PP } from "./pieces";
 import { restyle } from "./restyle";
-import { DEFAULT_CHAR, clamp, easeBack, headOf, mix, playScene, pointOf, type ActorNow } from "./play";
+import { DEFAULT_CHAR, clamp, easeBack, headOf, mix, playScene, pointOf, type ActorNow, type Play } from "./play";
+import { CENTRE, SKY, TitleCard, VfxLayer, WeatherLayer, bubbleFade, type Anchor, type Pt } from "./vfx";
 import { Life } from "./life";
 import { EmoteMark } from "./emote";
 import { DIM, HOLDS, solve, type Held } from "./rig";
@@ -55,6 +56,26 @@ function view(b: Box, focusY: number) {
  * One scene of a staged video. Every scene in the same place looks at the same world: the set and the actors
  * carry on from the scene before, and only the camera cuts.
  */
+/** Somebody who is going up with a piece (or flying) as they were before it: the camera does not follow a lift. */
+const unlift = (a: ActorNow): ActorNow => (a.lift ? { ...a, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a);
+/** Where a name is on the stage (stage px) in one frame: a person, a set piece, or a designed thing loose or in a hand. */
+function placeOf(pl: Play, id: string, headK: number): { c: Pt; r: number; kind: Anchor["kind"]; hand?: Pt; head?: Pt; top?: Pt; base?: Pt; face?: 1 | -1 } | null {
+  const a = pl.actors.find((x) => x.who === id);
+  if (a) { const hd = headOf(a), r = a.thingPx ? a.thingPx * 0.34 : 74 * a.scale * headK; return { c: pointOf(a, "chest"), r, kind: "actor", hand: pointOf(a, "haN"), head: hd, top: { x: hd.x, y: hd.y - r }, base: { x: a.x, y: a.y }, face: a.face }; }
+  const p = pl.layout.placed.find((q) => q.id === id) ?? pl.layout.placed.find((q) => q.thing === id);
+  const m = p && pl.layout.marks[p.id];
+  if (p && m) {
+    const l = pl.act.lifted[p.id], dx = l?.dx ?? 0, dy = l?.dy ?? 0;
+    const tall = p.kind === "thing" ? (FLOOR + BASE - 30 - m.y) * 2 : m.h * 0.45;
+    return { c: { x: m.x + dx, y: m.y - dy }, r: clamp(tall * 0.22, 50, 160), kind: "piece", top: { x: m.x + dx, y: m.y - dy - tall * 0.5 } };
+  }
+  const loose = pl.act.loose.find((x) => x.id === id);
+  if (loose) return { c: { x: loose.x, y: loose.y - loose.lift - 60 }, r: 50, kind: "thing" };
+  const holder = pl.actors.find((x) => x.held === id);
+  if (holder) { const h = pointOf(holder, "haN"); return { c: h, r: 50, kind: "thing", hand: h }; }
+  return null;
+}
+
 export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timeline, durationInFrames, from }) => {
   const frame = useCurrentFrame();
   const pl = playScene(timeline, scene, index, frame, durationInFrames, from);
@@ -67,9 +88,11 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const ctx = { dark: ownDark, uid: `st${index}` };
 
   // camera: cut to this scene's first framing, then move or cut between its keys
-  let box = frameFor(pl.cam, actors, layout.marks, style.head);
+  // a lift carries people up and out of the picture: the camera stays where it was
+  const camActors = actors.some((a) => a.lift) ? actors.map(unlift) : actors;
+  let box = frameFor(pl.cam, camActors, layout.marks, style.head);
   if (pl.camFrom && pl.glide < 1) {
-    const a = frameFor(pl.camFrom, actors, layout.marks, style.head);
+    const a = frameFor(pl.camFrom, camActors, layout.marks, style.head);
     box = { cx: mix(a.cx, box.cx, pl.glide), cy: mix(a.cy, box.cy, pl.glide), h: mix(a.h, box.h, pl.glide) };
   }
   box = { ...box, h: box.h / pl.push };
@@ -77,7 +100,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   if (pl.act.focus) { const f = pl.act.focus, cx = (f.x0 + f.x1) / 2, need = Math.max(1150, (f.x1 - f.x0 + 420) * (H / W)); if (Math.abs(box.cx - cx) + (f.x1 - f.x0) / 2 + 150 > (box.h * (W / H)) / 2) box = { cx, cy: (f.top + f.bottom) / 2 + 40, h: need }; }
   // an explainer scene shows a board in the top half: the people play below it, and the line is captioned
   const board = !!scene.visual;
-  if (board) { const who = speaker ?? actors[0]; box = who ? frameFor({ t: 0, size: "medium", on: who.who }, actors, layout.marks, style.head) : box; box = { ...box, h: Math.min(1920, box.h * 1.45) }; }
+  if (board) { const who = speaker ?? actors[0]; box = who ? frameFor({ t: 0, size: "medium", on: who.who }, camActors, layout.marks, style.head) : box; box = { ...box, h: Math.min(1920, box.h * 1.45) }; }
   const v = board ? view(box, 0.8) : view(box, pl.cam.size === "wide" || pl.cam.size === "insert" ? 0.5 : pl.cam.size === "close" ? 0.54 + (style.head - 1) * 0.2 : 0.47 + (style.head - 1) * 0.1);
   // the director's camera angle, on a flat stage: the whole picture tips a little, as if the camera stood low, high or to one side
   const tip = (k?: { angle?: string; on?: string }): [number, number] => k?.angle === "low" ? [6.5, 0] : k?.angle === "high" ? [-7, 0] : k?.angle === "side" ? [0, (actors.find((x) => x.who === k.on)?.face ?? 1) * -9] : [0, 0];
@@ -116,7 +139,11 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     return <g key={a.who}><clipPath id={id}><rect x={a.clip.x} y={a.clip.y - 400} width={a.clip.w} height={a.clip.h + 400} /></clipPath><g clipPath={`url(#${id})`}>{body}</g></g>;
   };
   // a piece that has been knocked over lies where it fell, turned about the foot of its far side
-  const toppled = (p: PP["p"]) => { const t = pl.act.topple[p.id]; if (!t) return undefined; if (p.kind === "thing" && (things.get(p.thing ?? "")?.parts.length ?? 0) >= 3) return undefined; const base = FLOOR + BASE - 30, px = t.angle > 0 ? p.x + p.w * 0.8 : p.x + p.w * 0.2; return `translate(${t.slide} 0) rotate(${t.angle} ${px} ${base})`; };
+  const toppled = (p: PP["p"]) => {
+    // a piece taking off rises, drifts and tilts about its middle; whoever rides it is drawn inside it
+    const l = pl.act.lifted[p.id];
+    if (l) return `translate(${l.dx.toFixed(1)} ${(-l.dy).toFixed(1)}) rotate(${l.rot.toFixed(2)} ${p.x + p.w / 2} ${FLOOR + BASE - 160})`;
+    const t = pl.act.topple[p.id]; if (!t) return undefined; if (p.kind === "thing" && (things.get(p.thing ?? "")?.parts.length ?? 0) >= 3) return undefined; const base = FLOOR + BASE - 30, px = t.angle > 0 ? p.x + p.w * 0.8 : p.x + p.w * 0.2; return `translate(${t.slide} 0) rotate(${t.angle} ${px} ${base})`; };
   const piece = (pp: PP, part: "Back" | "Over", i: number) => {
     const { p } = pp;
     if (p.kind === "thing") {
@@ -152,7 +179,9 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   // speech: the bubble goes where it covers nobody's face
   let bubble: React.ReactNode = null;
   const said = scene.voiceover.trim();
-  if (speaker && said && !board) {
+  // the bubble goes once the line has been said
+  const fade = bubbleFade(scene.audioDurationSec, frame, timeline.fps);
+  if (speaker && said && !board && fade > 0) {
     const faces = actors.filter((a) => a.x > -80 && a.x < W + 80 && !a.spot.endsWith(".outside")).map((a) => {
       const c = toScreen(headOf(a)), r = (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s;
       return { who: a.who, x: c.x, y: c.y, r };
@@ -183,11 +212,33 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     }
     const pop = easeBack(clamp((frame - 2) / 9));
     bubble = (
-      <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop * zoom})`, transformOrigin: `${clamp(hx - best.x, 0, bw)}px ${best.down ? "100%" : "0%"}`, opacity: clamp(frame / 3) }}>
+      <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop * zoom})`, transformOrigin: `${clamp(hx - best.x, 0, bw)}px ${best.down ? "100%" : "0%"}`, opacity: clamp(frame / 3) * fade }}>
         <style.Bubble text={said} tailX={clamp(hx - best.x, 70, bw - 70)} tailDown={best.down} width={bw} pop={pop} />
       </div>
     );
   }
+
+  // light, energy and weather: anchored where people and things are on screen now
+  const anchorIn = (p: Play, id: string | undefined): Anchor => {
+    if (!id) return CENTRE;
+    if (id === "sky") return SKY();
+    const at = placeOf(p, id, style.head);
+    if (!at) return CENTRE;
+    const sc = (q?: Pt) => (q ? toScreen(q) : undefined);
+    return { ...toScreen(at.c), r: at.r * v.s, kind: at.kind, hand: sc(at.hand), head: sc(at.head), top: sc(at.top), base: sc(at.base), face: at.face };
+  };
+  // a trail follows where its thing has just been (seen through this frame's camera)
+  const trailOf = (id: string | undefined): Pt[] => {
+    if (!id) return [];
+    const pts: Pt[] = [];
+    for (let k = 7; k >= 1; k--) { const f = frame - k * 2; if (f < 0) continue; const at = anchorIn(playScene(timeline, scene, index, f, durationInFrames, from), id); if (at.kind !== "none") pts.push(at.kind === "actor" ? { x: at.x, y: at.y } : at); }
+    const now = anchorIn(pl, id);
+    return now.kind === "none" ? pts : [...pts, { x: now.x, y: now.y }];
+  };
+  const faceBoxes = actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => { const c = toScreen(headOf(a)); return { x: c.x, y: c.y, r: (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s }; });
+  // words on screen push the spoken caption down to the bottom of the picture
+  const titled = !!shot.title && frame >= shot.title.t * durationInFrames;
+  const captioned = !speaker || board;
 
   const nm = style.night;
   return (
@@ -212,7 +263,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {row("back").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => (
               <g key={pp.p.id} transform={toppled(pp.p)}>
                 {piece(pp, "Back", i)}
-                {actors.filter((a) => a.layer === pp.p.id).map(drawActor)}
+                {actors.filter((a) => a.layer === pp.p.id).map((a) => drawActor(a.lift?.piece === pp.p.id ? unlift(a) : a))}
                 {piece(pp, "Over", i)}
               </g>
             ))}
@@ -238,6 +289,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           {dark && nm.mode === "wash" ? lights.map((l, i) => l.kind === "spot" ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.5} fill="#ffe45c" opacity={0.4} style={{ mixBlendMode: "multiply", filter: "blur(8px)" }} /> : null) : null}
         </g>
       </svg>
+      <WeatherLayer kind={shot.weather} frame={frame + from} seed={(shot.set ?? 0) + 1} uid={`${uid}w`} />
+      <VfxLayer vfx={shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`${uid}v`} trailOf={trailOf} />
       {(shot.fx ?? []).map((x, i) => {
         const f0 = x.t * durationInFrames;
         if (frame < f0 || frame > f0 + 26 || !layout.marks[x.at]) return null;
@@ -249,7 +302,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       {actors.filter((a) => a.emote).map((a) => { const hd = toScreen(headOf(a)); const r = (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s; return <EmoteMark key={a.who} kind={a.emote!} x={hd.x + a.face * r * 0.9} y={hd.y - r * 1.05} size={Math.max(0.7, Math.min(1.25, r / 110))} age={a.emoteAge} />; })}
       {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
       {pl.flash > 0 ? <AbsoluteFill style={{ background: "#ffffff", opacity: pl.flash }} /> : null}
-      {!speaker || board ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={board ? "86%" : "76%"} /> : null}
+      {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={board || titled ? "86%" : "76%"} /> : null}
+      {shot.title ? <TitleCard text={shot.title.text} frame={frame} f0={Math.round(shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[1600, 1800]] : []} /> : null}
     </AbsoluteFill>
   );
 };

@@ -68,8 +68,20 @@ export function actor3(a: ActorNow, layout: Layout): { pos: THREE.Vector3; yaw: 
   // people turn well towards the camera, so a face is a face and not a profile
   let yaw = lying ? (a.face > 0 ? -0.25 : Math.PI + 0.25) : a.face > 0 ? -0.95 : Math.PI + 0.95;
   if (a.walking) { const d = to.clone().sub(from); if (d.lengthSq() > 0.01) yaw = Math.atan2(-d.z, d.x); }
+  // going up with a piece that takes off, or flying by themselves
+  if (a.lift) pos.add(lift3(a.lift));
   return { pos, yaw };
 }
+/** Where a set piece's middle is in the world, before anything happens to it (for effects drawn at it). */
+export function piece3(id: string, layout: Layout, targets?: Set<string>): THREE.Vector3 | null {
+  const p = layout.placed.find((q) => q.id === id), m = layout.marks[id];
+  if (!p || !m) return null;
+  const x = x3(p.x + p.w / 2, layout, p.build ? p.id : undefined);
+  const z = p.kind === "thing" ? (targets?.has(id) ? 3.2 : 1.4) + 0.3 : p.kind === "rickshaw" ? ROAD + 1.5 : p.def.row === "wall" ? 0.2 : 1.2;
+  return V(x, Math.max(1.2, (FLOOR - m.y) / 100), z);
+}
+/** A lift (stage px across and up) as a move in the world. */
+export const lift3 = (l: { dx: number; dy: number }) => V((l.dx * SPREAD) / U, (l.dy / U) * 1.15, 0);
 /** A rig joint (stage pixels, facing right, y down) as a point in the actor's own space. */
 const J = (p: { x: number; y: number }, z = 0) => V((p.x / U) * S, (-p.y / U) * S, z);
 export function head3(a: ActorNow, layout: Layout, things: Map<string, Thing>, flatPeople = false): THREE.Vector3 {
@@ -78,6 +90,14 @@ export function head3(a: ActorNow, layout: Layout, things: Map<string, Thing>, f
   if (th) return pos.clone().add(V(0, (th.height ?? 1) * 6.9 * 0.78, 0));
   const h = J(solve(a.pose).head);
   return (flatPeople ? V(h.x * a.face, h.y, 0) : h.applyAxisAngle(V(0, 1, 0), yaw)).add(pos);
+}
+/** Any joint of the rig (a hand, the chest) in the world, the way head3 finds the head. */
+export function joint3(a: ActorNow, layout: Layout, things: Map<string, Thing>, key: "haN" | "chest" | "hip" | "head", flatPeople = false): THREE.Vector3 {
+  const { pos, yaw } = actor3(a, layout);
+  const th = things.get(a.who);
+  if (th) return pos.clone().add(V(0, (th.height ?? 1) * 6.9 * (key === "head" ? 0.78 : 0.45), 0));
+  const h = J(solve(a.pose)[key], key === "haN" ? 0.25 : 0);
+  return (flatPeople ? V(h.x * a.face, h.y, h.z) : h.applyAxisAngle(V(0, 1, 0), yaw)).add(pos);
 }
 
 // ───────────── set pieces ─────────────
@@ -375,6 +395,21 @@ export class World3D {
       b.g.position.x = this.stood.get(p.id)! + (t ? (t.slide / U) * SPREAD : 0);
     }
   }
+
+  /** pieces taking off rise out of the picture (a lift); the rest stand on the ground */
+  private ground = new Map<string, number>();
+  lift(map: Record<string, { dx: number; dy: number; rot: number }>) {
+    for (const { p, b } of this.built) {
+      if (!this.ground.has(p.id)) this.ground.set(p.id, b.g.position.y);
+      const l = map[p.id];
+      b.g.position.y = this.ground.get(p.id)! + (l ? lift3(l).y : 0);
+      if (!l) continue;
+      b.g.position.x = (this.stood.get(p.id) ?? b.g.position.x) + lift3(l).x;
+      b.g.rotation.z = (-l.rot * Math.PI) / 180;
+    }
+  }
+  /** where a piece stands in the world now (its base), for effects drawn at it */
+  pieceAt(id: string): THREE.Vector3 | null { const b = this.built.find((x) => x.p.id === id); return b ? b.b.g.position.clone() : null; }
 
   constructor(public k: Kit, public plan: SetPlan, layout: Layout, chars: Character[], ids: string[], things: Map<string, Thing>) {
     this.things = things;

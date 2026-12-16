@@ -1,0 +1,92 @@
+import type { VfxKind } from "../../remotion/stage/types";
+
+/**
+ * What a shot's own words ask to SEE beyond people and furniture: light, energy, smoke, fire, magic, something
+ * that flies off. The Director writes these as vfx and lift actions; this is the code's reading of the same
+ * words, used when the Director wrote none for a shot that names them, and by the coverage check. English and
+ * Bangla. Every rule is about words any script may use, never about one story.
+ */
+export type VfxOut = { at: number; kind: VfxKind; from?: string; to?: string; color?: string };
+export type Cue = { kind: VfxKind; re: RegExp; /** sent at somebody (a bolt): from the doer to the other */ aimed?: boolean; /** where it is: the doer, the other one, a piece the words name, or the sky */ on: "doer" | "other" | "piece" | "sky" };
+
+export const CUES: Cue[] = [
+  { kind: "bolt", aimed: true, on: "doer", re: /\b(?:bolts?|blasts? of|zaps?|zapp\w*|curses?|hex\w*|fires? (?:a|an|the) (?:spell|curse|bolt|blast|ray)|shoots? (?:a |an )?(?:spell|bolt|blast|ray|fireball)|fireballs?|spell (?:hits|flies|strikes))\b|অভিশাপ|জাদুর গোলা|মন্ত্র ছুঁ/i },
+  { kind: "beam", aimed: true, on: "doer", re: /\b(?:beams?|rays?|lasers?)\b|রশ্মি/i },
+  { kind: "shield", on: "doer", re: /\b(?:shields?|barriers?|force[- ]?fields?|protective dome)\b|ঢাল|বর্ম|সুরক্ষা বলয়/i },
+  { kind: "runes", on: "piece", re: /\b(?:runes?|glyphs?|glowing (?:letters|script|symbols)|letters of light)\b|লিপি|জাদুকরী অক্ষর/i },
+  { kind: "sparks", on: "doer", re: /\b(?:sparks?|sparkl\w*|crackl\w*|embers?)\b|স্ফুলিঙ্গ|ফুলকি/i },
+  { kind: "burst", on: "other", re: /\b(?:explo\w*|bursts?|blows? up|shockwave)\b|বিস্ফোরণ|ফেটে/i },
+  { kind: "steam", on: "piece", re: /\b(?:steam\w*|vapou?r|kettle whistles)\b|বাষ্প|ভাপ/i },
+  { kind: "smoke", on: "piece", re: /\b(?:smoke|smoky|smoking|puff of)\b|ধোঁয়া/i },
+  { kind: "fire", on: "piece", re: /\b(?:fire|flames?|burning|ablaze|blaz\w*)\b|আগুন|দাউদাউ/i },
+  { kind: "lightning", on: "sky", re: /\b(?:lightning|thunderbolt)\b|বজ্রপাত|বিদ্যুৎ চমক/i },
+  { kind: "glow", on: "piece", re: /\b(?:glow\w*|shimmer\w*|ignit\w*|lights? up|lit up|luminous|radiant|gleam\w*|magic light)\b|জ্বলজ্বল|জ্বলে ওঠ|ঝলমল|আলো ছড়া/i },
+  { kind: "stars", on: "other", re: /\b(?:dizzy|seeing stars|knocked (?:out|backward|back)|stunned|dazed)\b|মাথা ঘুর|ছিটকে/i },
+];
+
+/** Something takes off: a vehicle, a broom, a person flying up. */
+export const LIFT = /\b(?:lifts? off|takes? off|flies? (?:up|away|off|into|over)|flying (?:up|away|into|over)|soars?|soaring|floats? up|levitat\w*|rises? (?:into|up into) the (?:air|sky)|into the (?:night |stormy )?sky)\b|উড়ে|উড়াল|আকাশে উঠ|আকাশের দিকে|ভেসে ওঠ|শূন্যে/i;
+const VEHICLE = /\b(?:rickshaws?|cars?|bus|buses|taxi|truck|boats?|bikes?|bicycles?|cycles?|scooters?|brooms?|carpets?|balloons?|ships?|planes?|cart)\b|রিকশা|গাড়ি|বাস|নৌকা|সাইকেল|ঝাড়ু|বেলুন|ভ্যান/i;
+
+/** The effects the words of a shot name, in order of first mention. */
+export function cuesIn(text: string): Cue[] {
+  return CUES.map((c) => ({ c, at: text.search(c.re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.c);
+}
+
+/** Steam, smoke and dust also "fly up" (Bangla উড়ে): a sentence about them is no take-off. */
+const AIRBORNE = /\b(?:steam|smoke|dust|sparks?|leaves|feathers?|papers?|birds?|crows?|pigeons?)\b|ধোঁয়া|ভাপ|বাষ্প|ধুলো|স্ফুলিঙ্গ|পাতা|পাখি|কাক|কবুতর|কাগজ/i;
+const sentencesOf = (t: string) => t.match(/[^.!?।]+[.!?।]*/g) ?? [t];
+
+/** The sentence that says something takes off, when one does: its subject comes before the verb ("the rickshaw lifts off"). */
+function liftSentence(text: string, rides = false): string | null {
+  for (const s of sentencesOf(text)) {
+    const at = s.search(LIFT);
+    if (at < 0 || AIRBORNE.test(s)) continue;
+    if (!rides) return s;
+    const v = s.search(VEHICLE);
+    if (v >= 0 && v < at) return s;
+  }
+  return null;
+}
+
+/** True when the words say something takes off or flies up. */
+export const liftsIn = (text: string) => liftSentence(text) !== null;
+
+/**
+ * The code's own vfx for a shot that names effects: anchored on who does it (the speaker, else the first person
+ * seen), who it is aimed at (the next person seen), or the piece the words name (by its id or what it is).
+ */
+export function effectsFromWords(text: string, doer: string | undefined, other: string | undefined, pieces: { id: string; what: string }[]): { vfx: VfxOut[]; lift: { to?: string; who?: string } | null } {
+  const named = pieceNamed(text, pieces);
+  const vfx: VfxOut[] = [];
+  cuesIn(text).slice(0, 4).forEach((c, k) => {
+    const at = Math.min(0.8, 0.25 + k * 0.17);
+    const where = c.on === "sky" ? "sky" : c.on === "piece" ? named ?? doer : c.on === "other" ? other ?? named ?? doer : doer ?? named;
+    if (!where) return;
+    if (c.aimed) { const to = other ?? named; if (to && to !== where) { vfx.push({ at, kind: c.kind, from: where, to }); return; } vfx.push({ at, kind: "sparks", from: where }); return; }
+    vfx.push({ at, kind: c.kind, from: where });
+  });
+  let lift: { to?: string; who?: string } | null = null;
+  const going = liftSentence(text, true);
+  if (going) {
+    const said = pieceNamed(going, pieces);
+    const ride = pieces.find((p) => VEHICLE.test(`${p.id} ${p.what}`) && (said === p.id || !said)) ?? (said ? pieces.find((p) => p.id === said) : undefined);
+    // only a ride the set really has is sent up by the code: a person who flies is the Director's call
+    lift = ride ? { to: ride.id } : null;
+    if (lift && !vfx.some((v) => v.kind === "trail")) vfx.push({ at: 0.35, kind: "trail", from: lift.to ?? lift.who });
+  }
+  return { vfx: vfx.slice(0, 5), lift };
+}
+
+const COMMON = new Set(["with", "from", "that", "this", "into", "onto", "over", "under", "small", "large", "little", "wooden", "metal", "plastic", "old", "worn", "tall", "short", "long", "wide", "round", "square", "painted", "bright", "dark", "light", "white", "black", "blue", "green", "yellow", "orange", "brown", "red", "pink", "grey", "gray", "colorful", "colourful", "heavy", "empty", "full", "front", "back", "side", "pile", "stack", "piece", "made", "some", "their", "there", "where", "which"]);
+
+/** The set piece the words name: its id, or the first word of what it is, written in the text. */
+export function pieceNamed(text: string, pieces: { id: string; what: string }[]): string | undefined {
+  const t = text.toLowerCase();
+  const hit = pieces.map((p) => {
+    const words = [p.id, ...p.what.toLowerCase().split(/[^\p{L}\p{M}]+/u).filter((w) => w.length > 3 && !COMMON.has(w))].map((w) => w.toLowerCase());
+    const at = Math.min(...words.map((w) => { const i = t.indexOf(w); return i < 0 ? Infinity : i; }));
+    return { id: p.id, at };
+  }).filter((x) => Number.isFinite(x.at)).sort((a, b) => a.at - b.at)[0];
+  return hit?.id;
+}

@@ -3,7 +3,7 @@ import { computeTimelineMeta } from "../utils";
 import { layoutSet, type Layout, type Placed, type SetPlan, type Spot } from "./catalog";
 import { heightOf } from "./look";
 import { POSES, blendPose, solve, walkPose, type Held, type Mood, type Pose, type PoseName } from "./rig";
-import { playActions } from "./action";
+import { playActions, type Lift } from "./action";
 import type { ActorKey, CamKey, Shot, Staging } from "./types";
 
 /**
@@ -33,7 +33,9 @@ function layoutOf(plan: SetPlan, things: Map<string, Thing>, builds: SceneTimeli
 }
 
 // ───────────── actors ─────────────
-export type ActorNow = { who: string; x: number; y: number; scale: number; layer: string; clip?: Spot["clip"]; thingPx?: number; face: 1 | -1; pose: Pose; mood: Mood; held: Held | string; emote: string | null; emoteAge: number; look: [number, number]; spot: string; from: string | null; moveT: number; walking: boolean };
+export type ActorNow = { who: string; x: number; y: number; scale: number; layer: string; clip?: Spot["clip"]; thingPx?: number; face: 1 | -1; pose: Pose; mood: Mood; held: Held | string; emote: string | null; emoteAge: number; look: [number, number]; spot: string; from: string | null; moveT: number; walking: boolean;
+  /** going up with a piece that takes off, or flying up by themselves: already added to x and y */
+  lift?: Lift & { piece?: string } };
 
 /** Where an actor is and what they are doing at a global frame, from every key up to it. */
 export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: number, spots: Layout["spots"]): ActorNow | null {
@@ -132,15 +134,19 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   }).filter((a): a is ActorNow => !!a);
 
   // what happens: actions from every scene played in this place so far (a can knocked down stays down)
-  const acts = run.flatMap(({ sh, i }) => (sh.actions ?? []).map((ac) => ({ ...ac, f: Math.round(starts[i] + ac.t * meta.sceneFrames[i]) })));
+  const acts = run.flatMap(({ sh, i }) => (sh.actions ?? []).map((ac) => ({ ...ac, f: Math.round(starts[i] + ac.t * meta.sceneFrames[i]), end: starts[i] + meta.sceneFrames[i] })));
   /** pieces something is aimed at: they must stay in view, in front of the people watching */
-  const targets = new Set(acts.map((a) => a.to).filter((x): x is string => !!x && layout.placed.some((p) => p.id === x)));
+  const targets = new Set(acts.filter((a) => a.kind !== "lift").map((a) => a.to).filter((x): x is string => !!x && layout.placed.some((p) => p.id === x)));
   const act = playActions(acts, g, actors0.map((a) => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face })), layout, (id) => things.get(id)?.height ?? 0.3);
   // an action pulls its people into the wind-up, the strike, the stagger, and moves things between hands
   const actors: ActorNow[] = actors0.map((a) => {
     const pz = act.pose[a.who], held = a.who in act.held ? act.held[a.who] : acts.length && typeof a.held === "string" && act.loose.some((l) => l.id === a.held) ? null : a.held;
     const pose = pz && POSES[pz.name] && pz.w > 0.01 ? blendPose(a.pose, POSES[pz.name], Math.min(1, pz.w)) : a.pose;
-    return { ...a, pose, held, face: pz?.face && pz.w > 0.3 ? pz.face : a.face, x: a.x + (act.stagger[a.who] ?? 0) };
+    const out = { ...a, pose, held, face: pz?.face && pz.w > 0.3 ? pz.face : a.face, x: a.x + (act.stagger[a.who] ?? 0) };
+    // whoever sits or stands on a piece that takes off goes up with it; a person can fly up by themselves
+    const piece = a.spot.includes(".") ? a.spot.split(".")[0] : undefined;
+    const l = piece && act.lifted[piece] && a.moveT >= 1 ? { ...act.lifted[piece], piece } : act.flying[a.who];
+    return l ? { ...out, x: out.x + l.dx, y: out.y - l.dy, clip: undefined, lift: l } : out;
   });
 
   // what each piece is doing: every value eases to its newest key

@@ -15,6 +15,8 @@ export type Msg = { role: "system" | "user" | "assistant"; content: string };
  * role's first model; 1, 2… ask the next model of the role's chain (the other provider), because the one
  * before it failed or was too slow.
  */
+/** LLM_TIMEOUT_SCALE stretches every role's time limit (local testing through a slower stand-in provider; 1 in production). */
+export const TIME_SCALE = Math.max(1, Number(process.env.LLM_TIMEOUT_SCALE) || 1);
 export type CallRequest = { messages: Msg[]; temperature: number; maxTokens: number; timeoutMs?: number; step?: number };
 /** What a role did, for the reel's own record (`brief.notes`): who answered, how long it took, and why when it fell back. */
 export type RoleReport = { name: string; role: StudioRole; source: Source; seconds: number; calls: number; why?: string };
@@ -90,7 +92,7 @@ export async function ask<R, T>(call: Caller | null, role: StudioRole, o: AskOpt
   for (let attempt = 0; attempt < 3; attempt++) {
     const left = until - Date.now();
     if (left < WORTH) { whys.push(attempt ? "no time left for another try" : "no time left"); break; }
-    const limit = Math.min(o.timeoutMs, left);
+    const limit = Math.min(o.timeoutMs * TIME_SCALE, left);
     calls++;
     const started = Date.now();
     let timer: ReturnType<typeof setTimeout> | undefined;

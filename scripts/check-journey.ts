@@ -129,13 +129,16 @@ console.log("review of the sample:", review(base).issues);
   ok(/PRODUCTION REPORT/.test(seen.writerPrompt ?? "") && /TIMED SHOT LIST/.test(seen.writerPrompt ?? ""), "the writer is given the report and the timed format");
   ok(timeline.production?.genre.includes("horror") === true, "the report rides along hidden in the timeline");
   ok(timeline.script?.sections.length === 4 && timeline.script.sections[3].end === 30 && timeline.script.sections[0].start === 0, "the script is kept as written: timed sections from 0 to the reel's length");
-  ok(timeline.scenes.length === 4 && timeline.scenes[2].voiceover === "" && /দৌড় দেয়/.test(timeline.scenes[2].shot ?? ""), "scenes are worked out from it: one per line, a section with no line is a silent shot carrying its action");
+  const voiced = timeline.scenes.filter((sc) => sc.voiceover);
+  const run = timeline.scenes.find((sc) => /দৌড় দেয়/.test(sc.shot ?? ""));
+  ok(voiced.length === 3 && timeline.scenes.length >= 5 && timeline.scenes.length <= 9 && run?.voiceover === "" && Math.abs(timeline.scenes.reduce((a, sc) => a + sc.durationSec, 0) - 30) < 2, "scenes are worked out from it: shots of a few seconds cut at its moments, a moment with no line is a silent shot carrying its action, and the reel keeps its 30 s");
   ok(timeline.scenes.every((sc) => sc.place?.build?.items.length), "set names became built places");
-  ok(timeline.scenes[1].speaker === "bride-ghost" && timeline.scenes[1].narrated === false, "the ghost speaks its own line");
+  ok(voiced[1].speaker === "bride-ghost" && voiced[1].narrated === false, "the ghost speaks its own line");
   ok((timeline.scenes[0].sounds?.[0]?.layers.length ?? 0) > 0, "a cued sound got its recipe");
   ok(timeline.characters.length === 1 && timeline.characters[0].id === "rafi", "the designed cast is used as designed");
   ok(/WRITERS' ROOM/.test(seen.analysis ?? "") && /COMIC ENGINE/.test(seen.writerPrompt ?? ""), "the analysis develops the idea and the writer is given the craft");
-  ok(timeline.scenes[0].narrated === true && timeline.scenes[3].narrated === true, "narrator lines stay the narrator's");
+  ok(voiced[0].narrated === true && voiced[2].narrated === true, "narrator lines stay the narrator's");
+  ok(timeline.scenes.some((sc) => sc.weather === null || sc.weather === undefined) && !timeline.scenes.some((sc) => sc.weather === "rain"), "no weather is drawn that the script does not name");
 
   // the doctor's answer is checked in code: anything out of shape keeps the draft (it still serves explainers)
   const { applyDoctor } = await import("../src/lib/director/doctor");
@@ -156,8 +159,9 @@ console.log("review of the sample:", review(base).issues);
   const kept = await generateTimeline({ ...input, topic: pasted, analysis: (await analyzeRequest({ ...input, topic: pasted })).analysis });
   const { keptShare } = await import("../src/lib/llm");
   ok(/WITHOUT rewriting/.test(seen.writerPrompt ?? "") && !/COMIC ENGINE/.test(seen.writerPrompt ?? ""), "a pasted script: the writer converts it, without the craft that would rewrite it");
-  ok(keptShare(kept.timeline, pasted) === 1 && kept.timeline.scenes.map((sc) => sc.voiceover).join("|") === "কাল ছুটি নাই।|স্যার, কাল তো শুক্রবার!|তাই তো অফিস ফাঁকা, কাজ ভালো হবে।", "a pasted labelled script is kept word for word");
-  ok(kept.timeline.scenes[0].speaker === kept.timeline.scenes[2].speaker && kept.timeline.scenes[0].speaker !== kept.timeline.scenes[1].speaker && kept.timeline.scenes.every((sc) => sc.narrated === false), "its speakers stay its speakers, and a new one (the boss) is cast");
+  ok(keptShare(kept.timeline, pasted) === 1 && kept.timeline.scenes.filter((sc) => sc.voiceover).map((sc) => sc.voiceover).join("|") === "কাল ছুটি নাই।|স্যার, কাল তো শুক্রবার!|তাই তো অফিস ফাঁকা, কাজ ভালো হবে।", "a pasted labelled script is kept word for word");
+  const keptSaid = kept.timeline.scenes.filter((sc) => sc.voiceover);
+  ok(keptSaid[0].speaker === keptSaid[2].speaker && keptSaid[0].speaker !== keptSaid[1].speaker && kept.timeline.scenes.every((sc) => sc.narrated === false), "its speakers stay its speakers, and a new one (the boss) is cast");
   ok(kept.timeline.production?.input === "script" && kept.timeline.production.keepWords === true, "code recognises the labelled script whatever the analysis answered");
 
   // the length: a 15-second idea is cut to its words in code, whatever the writer returns; first and last lines stay

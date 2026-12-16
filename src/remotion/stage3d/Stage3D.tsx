@@ -17,7 +17,8 @@ import { KITS, type Kit } from "./kit";
 import { GRADES, GRADE_STRENGTH, GradeEffect, gradeFor } from "./post/grade";
 import { InkPass, NOINK, noInkFallback } from "./post/ink";
 import { LensBlur } from "./post/lensblur";
-import { World3D, actor3, head3, x3 } from "./world";
+import { World3D, actor3, head3, joint3, lift3, piece3, x3 } from "./world";
+import { CENTRE, SKY, TitleCard, VfxLayer, WeatherLayer, bubbleFade, type Anchor, type Pt } from "../stage/vfx";
 import { builtMidY } from "./built3";
 
 /** half a head, in world units: how far the top of a head is above its centre */
@@ -147,6 +148,7 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[] }> = ({ pl, 
   world.hideCarried();
   // what happens: knocked pieces lie where they fell; a kicked or thrown thing is in the air or on the ground
   world.topple(pl.act.topple, pl.targets);
+  world.lift(pl.act.lifted);
   world.hideLoose();
   for (const l of pl.act.loose) {
     const card = world.loose(l.id);
@@ -219,12 +221,14 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   const setIdx = pl.shot.set ?? 0;
   // everybody who is ever in this place, so the world is built once for the whole run of scenes
   const ids = useMemo(() => [...new Set(staging.shots.filter((s) => (s.set ?? 0) === setIdx).flatMap((s) => Object.keys(s.actors ?? {})))], [staging, setIdx]);
-  let cam = cameraFor(pl, kit.id === "toon");
+  // a lift carries people up and out of the picture: the camera stays where it was
+  const still: Play = pl.actors.some((a) => a.lift) ? { ...pl, actors: pl.actors.map((a) => (a.lift ? { ...a, lift: undefined, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a)) } : pl;
+  let cam = cameraFor(still, kit.id === "toon");
   // an explainer scene shows a board in the top half: the camera pulls back and looks above the people,
   // so they play in the lower part of the frame, and the line is captioned instead of put in a bubble
   const board = !!scene.visual;
   if (board) {
-    const who = pl.speaker ?? pl.actors[0];
+    const who = still.actors.find((a) => a.who === pl.speaker?.who) ?? still.actors[0];
     const at = who ? head3(who, pl.layout, pl.things, kit.id === "toon") : new THREE.Vector3(0, 5, 2);
     const look = at.clone().add(new THREE.Vector3(0, 4.6, 0));
     cam = { pos: look.clone().add(new THREE.Vector3(0, 0.6, 15 / TAN / 2 * 1.35)), look };
@@ -240,7 +244,9 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   };
   let bubble: React.ReactNode = null;
   const said = scene.voiceover.trim();
-  if (pl.speaker && said && !board) {
+  // the bubble goes once the line has been said
+  const fade = bubbleFade(scene.audioDurationSec, frame, timeline.fps);
+  if (pl.speaker && said && !board && fade > 0) {
     const faces = pl.actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => faceOf(a, pl.layout)).filter((f) => f.front && f.x > -f.r && f.x < W + f.r && f.y > -f.r && f.y < H + f.r);
     const me = faces.find((f) => f.who === pl.speaker!.who);
     // a long line gets smaller type and a wider box, never a wall of text
@@ -262,7 +268,7 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
     const tail = clamp(hx - best.x, 60, bw - 60);
     const st = BUBBLE[kit.id](said);
     bubble = (
-      <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop})`, transformOrigin: `${tail}px 100%`, opacity: clamp(frame / 3) }}>
+      <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop})`, transformOrigin: `${tail}px 100%`, opacity: clamp(frame / 3) * fade }}>
         {kit.id === "avatar" && pl.chars.some((c) => c.id === pl.speaker!.who) ? <div style={{ position: "absolute", left: 22, top: -34, padding: "2px 16px", borderRadius: 12, background: "#1f6feb", color: "#fff", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 30 }}>{pl.chars.find((c) => c.id === pl.speaker!.who)?.name || pl.speaker.who}</div> : null}
         <div style={{ padding: "22px 30px 26px", fontFamily: FONT_STACK, fontWeight: 700, fontSize: fs, lineHeight: 1.28, textAlign: "center", ...st }}>{said}</div>
         {me && kit.id !== "voxel" ? <svg width={60} height={46} style={{ position: "absolute", left: tail - 30, bottom: -36 }}><path d="M4 0 L30 40 L56 0" fill="#fff" stroke={kit.id === "toon" ? "#2a1f3d" : "#1f6feb"} strokeWidth={kit.id === "toon" ? 7 : 5} strokeLinejoin="round" /><rect x={7} y={-6} width={46} height={10} fill="#fff" /></svg> : null}
@@ -270,12 +276,52 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
       </div>
     );
   }
+  // light, energy and weather: anchored where people and things are on screen now
+  const flat = kit.id === "toon";
+  const scr = (v: THREE.Vector3): Pt => { const p = toScreen(v); return { x: p.x, y: p.y }; };
+  const anchorIn = (p: Play, id: string | undefined): Anchor => {
+    if (!id) return CENTRE;
+    if (id === "sky") return SKY();
+    const a = p.actors.find((x) => x.who === id);
+    if (a) {
+      const f = faceOf(a, p.layout), hd = head3(a, p.layout, p.things, flat);
+      return { ...scr(joint3(a, p.layout, p.things, "chest", flat)), r: f.r, kind: "actor", hand: scr(joint3(a, p.layout, p.things, "haN", flat)), head: { x: f.x, y: f.y }, top: scr(hd.clone().add(new THREE.Vector3(0, HEAD_R, 0))), base: scr(actor3(a, p.layout).pos), face: a.face };
+    }
+    const pc = p.layout.placed.find((q) => q.id === id) ?? p.layout.placed.find((q) => q.thing === id);
+    const at = pc && piece3(pc.id, p.layout, p.targets);
+    if (pc && at) {
+      const l = p.act.lifted[pc.id];
+      if (l) at.add(lift3(l));
+      const c = scr(at), up = scr(at.clone().add(new THREE.Vector3(0, 1.4, 0)));
+      const r = Math.abs(c.y - up.y);
+      return { ...c, r: clamp(r * 0.9, 40, 200), kind: "piece", top: { x: up.x, y: c.y - r * 1.3 } };
+    }
+    const loose = p.act.loose.find((x) => x.id === id);
+    if (loose) return { ...scr(new THREE.Vector3(x3(loose.x), Math.max(0, (loose.lift / 100) * 1.1) + 0.4, Math.max(1.5, Math.min(6, 3.3 + (loose.y - FLOOR - 360) / 60)) + 0.15)), r: 50, kind: "thing" };
+    const holder = p.actors.find((x) => x.held === id);
+    if (holder) { const h = scr(joint3(holder, p.layout, p.things, "haN", flat)); return { ...h, r: 50, kind: "thing", hand: h }; }
+    return CENTRE;
+  };
+  // a trail follows where its thing has just been (seen through this frame's camera)
+  const trailOf = (id: string | undefined): Pt[] => {
+    if (!id) return [];
+    const pts: Pt[] = [];
+    for (let k = 7; k >= 1; k--) { const f = frame - k * 2; if (f < 0) continue; const at = anchorIn(playScene(timeline, scene, index, f, durationInFrames, from), id); if (at.kind !== "none") pts.push({ x: at.x, y: at.y }); }
+    const now = anchorIn(pl, id);
+    return now.kind === "none" ? pts : [...pts, { x: now.x, y: now.y }];
+  };
+  const faceBoxes = pl.actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => faceOf(a, pl.layout)).filter((f) => f.front);
+  // words on screen push the spoken caption down to the bottom of the picture
+  const titled = !!pl.shot.title && frame >= pl.shot.title.t * durationInFrames;
+  const captioned = !pl.speaker || board;
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>
       <ThreeCanvas width={width} height={height} shadows gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0, preserveDrawingBuffer: true }} camera={{ fov: FOV, near: 0.3, far: 1500 }}>
         <Inner pl={pl} kit={kit} cam={cam} ids={ids} />
         <FirstDraw />
       </ThreeCanvas>
+      <WeatherLayer kind={pl.shot.weather} frame={pl.g} seed={setIdx + 1} uid={`w3${index}`} />
+      <VfxLayer vfx={pl.shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`v3${index}`} trailOf={trailOf} />
       {(pl.shot.fx ?? []).map((x, i) => {
         const f0 = x.t * durationInFrames, m = pl.layout.marks[x.at];
         if (frame < f0 || frame > f0 + 26 || !m) return null;
@@ -286,7 +332,8 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
       {bubble}
       {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
       {pl.flash > 0 ? <AbsoluteFill style={{ background: "#ffffff", opacity: pl.flash }} /> : null}
-      {!pl.speaker || board ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={board ? "86%" : "76%"} /> : null}
+      {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={board || titled ? "86%" : "76%"} /> : null}
+      {pl.shot.title ? <TitleCard text={pl.shot.title.text} frame={frame} f0={Math.round(pl.shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[1600, 1800]] : []} /> : null}
     </AbsoluteFill>
   );
 };

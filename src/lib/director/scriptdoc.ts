@@ -12,6 +12,7 @@
  * code: one scene per spoken line, a silent scene for a section where nobody speaks, every section's own seconds.
  */
 import { DOC_ITEM_KINDS, ScriptDocSchema, type DocItem, type DocSection, type ScriptDoc } from "@/remotion/schema";
+import type { Weather } from "@/remotion/stage/types";
 import type { Budget } from "./plan";
 import { countWords, SPOKEN_WPS } from "./plan";
 import type { Storyboard } from "./storyboard";
@@ -208,54 +209,45 @@ export function keptLines(doc: ScriptDoc, theirs: string[]): number {
 export type DerivedScene = {
   headline: string; subtext: string; voiceover: string; speaker: string; narrated: boolean; delivery: string;
   durationSec: number; shot: string; sounds: { name: string; at: number; layers: unknown[] }[];
+  /** the script's "Text on Screen" in this shot ("" = none) */
+  onscreen: string;
+  /** the weather the script names for this section (null = it names none: the place's weather carries on) */
+  weather: Weather | null;
 };
 
+/** The longest a shot is held before the picture cuts: a reel cuts every few seconds. */
+const SHOT_SEC = 4;
+/** The most shots a reel is cut into (the timeline holds this many scenes). */
+export const MAX_SHOTS = 20;
+
+/** The weather a piece of a script names, in English or Bangla (null = none named). */
+export function weatherOf(text: string): Weather | null {
+  const t = text.toLowerCase();
+  if (/\b(?:storm|stormy|thunder\w*|lightning|monsoon|cyclone)\b|ঝড়|বজ্র|বিদ্যুৎ চমক|কালবৈশাখী/.test(t)) return "storm";
+  if (/\b(?:rain\w*|drizzl\w*|downpour|pouring|wet street|puddles?|umbrella)\b|বৃষ্টি|ঝুম|বর্ষা/.test(t)) return "rain";
+  if (/\b(?:snow\w*|blizzard|sleet)\b|তুষার/.test(t)) return "snow";
+  if (/\b(?:fog\w*|mist\w*|haze|hazy)\b|কুয়াশা/.test(t)) return "fog";
+  if (/\b(?:dust\w*|sandstorm)\b|ধুলো|ধুলা/.test(t)) return "dust";
+  if (/\b(?:falling leaves|autumn leaves|leaves blow\w*)\b|ঝরা পাতা/.test(t)) return "leaves";
+  if (/\b(?:windy|gust\w*|wind howls|blowing wind)\b|দমকা হাওয়া/.test(t)) return "wind";
+  return null;
+}
+
+const sentences = (t: string) => (t.match(/[^.!?।]+[.!?।]*/g) ?? [t]).map((x) => x.trim()).filter(Boolean);
+
 /**
- * The engine's scenes, worked out from the script in code: one scene per spoken line, with what is seen and done
- * up to that line as its shot; a section where nobody speaks is one silent scene. Every section keeps its seconds:
- * a line gets the time it takes to say, and the rest of the section goes to the scenes with the most to show.
+ * The engine's scenes, worked out from the script in code. A scene is a SHOT: the picture between two cuts. Each
+ * section is cut at its moments (what is seen, each thing somebody does, each line said) into shots of about four
+ * seconds, so a long section with a fight in it is several shots and never one long held picture. A shot says at
+ * most one line (one voice); sounds and on-screen words go with the moment they follow. Every section keeps its
+ * seconds: a line gets the time it takes to say, and the rest goes to the shots with the most to show.
  */
-export function scenesFromDoc(doc: ScriptDoc, sounds: Map<string, unknown[]>, maxScenes = 12): DerivedScene[] {
-  const out: DerivedScene[] = [];
-  for (const s of doc.sections) {
-    const dur = Math.max(2, s.end - s.start);
-    const visual = s.items.filter((i) => i.kind === "visual").map((i) => i.text).join(" ");
-    // split at each line: what comes before it (and after the last line) belongs to its scene
-    type Part = { said: DocItem | null; seen: string[]; sfx: DocItem[]; text: string[] };
-    const parts: Part[] = [];
-    let cur: Part = { said: null, seen: [], sfx: [], text: [] };
-    for (const it of s.items) {
-      if (it.kind === "line") { cur.said = it; parts.push(cur); cur = { said: null, seen: [], sfx: [], text: [] }; continue; }
-      if (it.kind === "action") cur.seen.push(it.text);
-      else if (it.kind === "sfx") cur.sfx.push(it);
-      else if (it.kind === "text") cur.text.push(it.text);
-    }
-    if (!parts.length) parts.push(cur);
-    else if (cur.seen.length || cur.sfx.length || cur.text.length) {
-      const last = parts[parts.length - 1];
-      last.seen.push(...cur.seen); last.sfx.push(...cur.sfx); last.text.push(...cur.text);
-    }
-    const talk = parts.map((p) => (p.said ? countWords(p.said.text) / SPOKEN_WPS + 0.5 : 0));
-    const weight = parts.map((p) => 1 + p.seen.join(" ").length / 60);
-    const spare = Math.max(0, dur - talk.reduce((a, b) => a + b, 0));
-    const wsum = weight.reduce((a, b) => a + b, 0) || 1;
-    parts.forEach((p, k) => {
-      const shot = [k === 0 ? visual : `(${s.name}) ${visual.split(/(?<=[.!?])\s/)[0] ?? ""}`, ...p.seen, ...p.text.map((t) => `On screen: "${t}"`)].filter(Boolean).join(" ");
-      const said = p.said;
-      out.push({
-        headline: parts.length > 1 ? `${s.name} ${k + 1}` : s.name,
-        subtext: (p.seen[0] ?? visual).slice(0, 200),
-        voiceover: said?.text ?? "",
-        speaker: said && said.who !== "narrator" ? said.who ?? "" : "",
-        narrated: Boolean(said && said.who === "narrator"),
-        delivery: said?.how ?? "",
-        durationSec: Math.round(Math.min(15, Math.max(2, talk[k] + (spare * weight[k]) / wsum)) * 10) / 10,
-        shot: shot.slice(0, 600),
-        sounds: p.sfx.slice(0, 3).map((x, j) => ({ name: (x.sound || x.text).slice(0, 60), at: Math.min(0.85, 0.1 + j * 0.35), layers: (x.sound && sounds.get(x.sound)) || recipeFromWords(x.text) })),
-      });
-    });
-  }
-  // more scenes than the engine holds: neighbours without words share one first, then two lines of the same voice
+export function scenesFromDoc(doc: ScriptDoc, sounds: Map<string, unknown[]>, maxScenes = MAX_SHOTS): DerivedScene[] {
+  let target = SHOT_SEC;
+  let out = cut(doc, sounds, target);
+  // a long reel with many moments: longer shots before any are merged
+  while (out.length > maxScenes && target < 12) { target += 1; out = cut(doc, sounds, target); }
+  // still too many: neighbours without words share one first, then two lines of the same voice
   while (out.length > maxScenes) {
     let best = -1;
     for (let i = 0; i < out.length - 1 && best < 0; i++) if (!out[i].voiceover || !out[i + 1].voiceover) best = i;
@@ -264,7 +256,82 @@ export function scenesFromDoc(doc: ScriptDoc, sounds: Map<string, unknown[]>, ma
     const a = out[best], b = out[best + 1];
     const said = a.voiceover && b.voiceover ? `${a.voiceover} ${b.voiceover}` : a.voiceover || b.voiceover;
     const from = a.voiceover ? a : b;
-    out.splice(best, 2, { ...from, headline: a.headline, voiceover: said, durationSec: Math.min(15, a.durationSec + b.durationSec), shot: `${a.shot} ${b.shot}`.slice(0, 600), sounds: [...a.sounds, ...b.sounds].slice(0, 3) });
+    out.splice(best, 2, { ...from, headline: a.headline, voiceover: said, durationSec: Math.min(15, a.durationSec + b.durationSec), shot: `${a.shot} ${b.shot}`.slice(0, 600), sounds: [...a.sounds, ...b.sounds].slice(0, 3), onscreen: a.onscreen || b.onscreen, weather: a.weather ?? b.weather });
+  }
+  return out;
+}
+
+type Moment = { kind: "visual" | "action" | "line"; text: string; item: DocItem; sfx: DocItem[]; text2: string[] };
+
+function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): DerivedScene[] {
+  const out: DerivedScene[] = [];
+  for (const s of doc.sections) {
+    const dur = Math.max(2, s.end - s.start);
+    const setting = s.items.filter((i) => i.kind === "visual").map((i) => i.text).join(" ");
+    const weather = weatherOf(s.items.filter((i) => i.kind !== "line").map((i) => i.text).join(" ") + " " + s.items.filter((i) => i.kind === "line").map((i) => i.how).join(" "));
+    // the moments, in order: a visual and an action can hold several sentences, each a moment of its own
+    const moments: Moment[] = [];
+    const orphan: { sfx: DocItem[]; text: string[] } = { sfx: [], text: [] };
+    for (const it of s.items) {
+      if (it.kind === "sfx" || it.kind === "text") {
+        const last = moments[moments.length - 1];
+        if (it.kind === "sfx") (last ? last.sfx : orphan.sfx).push(it); else (last ? last.text2 : orphan.text).push(it.text);
+        continue;
+      }
+      if (it.kind === "line") { moments.push({ kind: "line", text: it.text, item: it, sfx: [], text2: [] }); continue; }
+      // a camera note ("Wide shot from below.") is not a moment of its own: it goes with the sentence after it
+      const parts = sentences(it.text).reduce<string[]>((a, x) => { const l = a.length - 1; if (l >= 0 && (countWords(a[l]) <= 4 || /\b(?:shot|camera|angle|cut to|close[- ]?up)\b|শট|ক্যামেরা/i.test(a[l]) && countWords(a[l]) <= 8)) a[l] = `${a[l]} ${x}`; else a.push(x); return a; }, []);
+      for (const p of parts) moments.push({ kind: it.kind === "visual" ? "visual" : "action", text: p, item: it, sfx: [], text2: [] });
+    }
+    if (!moments.length) moments.push({ kind: "visual", text: s.name, item: { kind: "visual", text: s.name, who: "", how: "", sound: "" }, sfx: [], text2: [] });
+    moments[0].sfx.unshift(...orphan.sfx); moments[0].text2.unshift(...orphan.text);
+    const talkOf = (m: Moment) => (m.kind === "line" ? countWords(m.text) / SPOKEN_WPS + 0.5 : 0);
+    const weightOf = (m: Moment) => (m.kind === "line" ? talkOf(m) : 1 + m.text.length / 90);
+    const lines = moments.filter((m) => m.kind === "line").length;
+    // how many shots: about one per `target` seconds, never fewer than its lines, never more than its moments
+    const n = Math.max(1, lines, Math.min(moments.length, Math.round(dur / target)));
+    // cut the moments into n groups of about equal weight; two lines never share a shot
+    const total = moments.reduce((a, m) => a + weightOf(m), 0);
+    const groups: Moment[][] = [];
+    let cur: Moment[] = [], acc = 0;
+    moments.forEach((m, k) => {
+      const left = moments.length - k, need = n - groups.length - 1;
+      const full = cur.length > 0 && (acc >= (total / n) * 0.85 || left <= need);
+      const second = m.kind === "line" && cur.some((x) => x.kind === "line");
+      // a line said while something is done stays with that doing: an action right before a line keeps it
+      const keep = m.kind === "line" && cur.length > 0 && cur[cur.length - 1].kind === "action" && !cur.some((x) => x.kind === "line") && left > need;
+      if (cur.length && groups.length < n - 1 && (second || (full && !keep))) { groups.push(cur); cur = []; acc = 0; }
+      else if (second) { groups.push(cur); cur = []; acc = 0; }
+      cur.push(m); acc += weightOf(m);
+    });
+    if (cur.length) groups.push(cur);
+    const talk = groups.map((g) => g.reduce((a, m) => a + talkOf(m), 0));
+    const weight = groups.map((g) => g.reduce((a, m) => a + (m.kind === "line" ? 0.4 : weightOf(m)), 0));
+    const spare = Math.max(0, dur - talk.reduce((a, b) => a + b, 0));
+    const wsum = weight.reduce((a, b) => a + b, 0) || 1;
+    groups.forEach((g, k) => {
+      const said = g.find((m) => m.kind === "line")?.item;
+      const seen = g.filter((m) => m.kind !== "line").map((m) => m.text);
+      const sfx = g.flatMap((m) => m.sfx);
+      const onscreen = g.flatMap((m) => m.text2).join(" ").slice(0, 80);
+      // a later shot of the section keeps the place in view: its first sentence, then what this shot shows
+      const where = k === 0 || g[0].kind === "visual" ? "" : `(${s.name}: ${sentences(setting)[0] ?? ""})`;
+      const heard = sfx.map((x) => x.text).filter(Boolean);
+      const shot = [where, ...seen, ...(heard.length ? [`Heard: ${heard.join("; ")}`] : []), ...(onscreen ? [`On screen: "${onscreen}"`] : [])].filter(Boolean).join(" ");
+      out.push({
+        headline: groups.length > 1 ? `${s.name} ${k + 1}` : s.name,
+        subtext: (seen[0] ?? setting).slice(0, 200),
+        voiceover: said?.text ?? "",
+        speaker: said && said.who !== "narrator" ? said.who ?? "" : "",
+        narrated: Boolean(said && said.who === "narrator"),
+        delivery: said?.how ?? "",
+        durationSec: Math.round(Math.min(15, Math.max(2, talk[k] + (spare * weight[k]) / wsum)) * 10) / 10,
+        shot: shot.slice(0, 600),
+        sounds: sfx.slice(0, 3).map((x, j) => ({ name: (x.sound || x.text).slice(0, 60), at: Math.min(0.85, 0.1 + j * 0.35), layers: (x.sound && sounds.get(x.sound)) || recipeFromWords(x.text) })),
+        onscreen,
+        weather,
+      });
+    });
   }
   return out;
 }

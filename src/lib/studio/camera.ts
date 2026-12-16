@@ -86,7 +86,7 @@ Example answer: {"shots":[{"n":1,"camera":[{"at":0,"shot":"wide"},{"at":0.45,"sh
 Return ONLY JSON: { "shots": [ ... ] }`;
 }
 
-export const CameraSchema = z.object({ shots: arr(z.object({ n: num, camera: arr(z.object({ at: num, shot: str(10), on: str(24), angle: str(6) }), 4) }), 10) });
+export const CameraSchema = z.object({ shots: arr(z.object({ n: num, camera: arr(z.object({ at: num, shot: str(10), on: str(24), angle: str(6) }), 4) }), 20) });
 export type CameraRaw = z.infer<typeof CameraSchema>;
 
 /**

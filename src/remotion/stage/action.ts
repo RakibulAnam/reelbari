@@ -26,7 +26,30 @@ export type ActionNow = {
   shake: number;
   /** when something is happening: the stretch of the stage the camera must show (stage px) */
   focus: { x0: number; x1: number; top: number; bottom: number } | null;
+  /** set pieces that are taking off (a lift): how far they have moved (stage px; dy is UP) and their tilt (degrees) */
+  lifted: Record<string, Lift>;
+  /** people (or acting things) who float or fly up by themselves */
+  flying: Record<string, Lift>;
 };
+/** a lift under way: dx across, dy up (stage px), rot (degrees, + leans clockwise) */
+export type Lift = { dx: number; dy: number; rot: number };
+/** how far a lift carries a piece or a person: far enough to clear the top of any framing (stage px) */
+export const LIFT_PIECE = 2500, LIFT_PERSON = 2200;
+/** how high something that took off in an earlier shot cruises (stage px above where it stood) */
+export const CRUISE = 820;
+/** Where a lift is at global frame g: it eases in (slow at first, then away), tilts as it goes and bobs a little. */
+export function liftAt(f0: number, end: number, g: number, far: number, dir: 1 | -1): Lift | null {
+  const d = g - f0;
+  if (d < 0) return null;
+  // after the shot it took off in, it is up there in every later shot of the place: cruising high in the
+  // picture with a slow drift and bob (the climax and the end card show it in the sky, not an empty street)
+  if (g >= end) { const c = g - end; return { dx: dir * (240 + Math.sin(c / 40) * 60), dy: CRUISE + Math.sin(c / 9) * 22, rot: dir * (-5 + Math.sin(c / 11) * 2) }; }
+  const T = Math.max(18, end - f0), u = clamp(d / T), e = Math.pow(u, 2.1);
+  // a little hop before it really goes: it lifts a few pixels and settles, then rises
+  const hop = Math.sin(Math.min(1, d / 10) * Math.PI) * 26;
+  const bob = Math.sin(d / 5.5) * 14 * (1 - u * 0.6) * clamp(d / 8);
+  return { dx: dir * 190 * e, dy: far * e + hop * (1 - u) + bob, rot: dir * (-7 * clamp(d / 14) + Math.sin(d / 7.5) * 2.4) };
+}
 type Body = { who: string; x: number; y: number; scale: number; face: 1 | -1 };
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -34,8 +57,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const fallen = (t: number) => { const u = clamp(t); return u < 0.72 ? (u / 0.72) ** 2 : 1 - 0.12 * Math.sin(((u - 0.72) / 0.28) * Math.PI); };
 
 export const WINDUP = 8, FOLLOW = 10;
-export function playActions(list: (Action & { f: number })[], g: number, bodies: Body[], layout: Layout, thingTall: (id: string) => number): ActionNow {
-  const out: ActionNow = { loose: [], topple: {}, pose: {}, held: {}, stagger: {}, bursts: [], shake: 0, focus: null };
+export function playActions(list: (Action & { f: number; end?: number })[], g: number, bodies: Body[], layout: Layout, thingTall: (id: string) => number): ActionNow {
+  const out: ActionNow = { loose: [], topple: {}, pose: {}, held: {}, stagger: {}, bursts: [], shake: 0, focus: null, lifted: {}, flying: {} };
   const rest = new Map<string, Loose | null>(); // where each travelling thing is now (null = gone from the picture)
   const body = (id?: string) => bodies.find((b) => b.who === id);
   const piece = (id?: string) => layout.placed.find((p) => p.id === id);
@@ -63,6 +86,14 @@ export function playActions(list: (Action & { f: number })[], g: number, bodies:
       const ax = toBody || toPiece ? aim.x : doer.x + dir * 420;
       out.focus = { x0: Math.min(doer.x, ax) - 60, x1: Math.max(doer.x, ax) + 60, top: Math.min(doer.y - 560 * doer.scale, aim.y - 160), bottom: doer.y + 60 };
     };
+    if (ac.kind === "lift") {
+      // a piece (and whoever rides it) takes off; a person with nobody to carry them floats up by themselves
+      const end = ac.end ?? ac.f + 90;
+      if (toPiece) { const l = liftAt(ac.f, end, g, LIFT_PIECE, toPiece.flip ? -1 : 1); if (l) out.lifted[toPiece.id] = l; continue; }
+      const flier = toBody ?? doer;
+      if (flier) { const l = liftAt(ac.f, end, g, LIFT_PERSON, flier.face); if (l) out.flying[flier.who] = { ...l, dx: l.dx * 0.3, rot: l.rot * 0.5 }; }
+      continue;
+    }
     if (ac.kind === "fall") {
       // a PERSON who falls goes down flat (a slip, a faint, a dumbbell too heavy) and stays down for a beat or two
       const faller = toBody ?? doer;

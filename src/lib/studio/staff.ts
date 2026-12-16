@@ -7,7 +7,7 @@ import { CREATURE_OPENING } from "../director/creature";
  * example, and "Return ONLY JSON." last.
  */
 export const STAFF = {
-  brief: { opening: "You are the Script Supervisor of a short Bangla cartoon reel.", role: "brief", temperature: 0.3, maxTokens: 3200, timeoutMs: 20_000 },
+  brief: { opening: "You are the Script Supervisor of a short Bangla cartoon reel.", role: "brief", temperature: 0.3, maxTokens: 6000, timeoutMs: 32_000 },
   art: { opening: "You are the Art Director of a short Bangla cartoon reel.", role: "art", temperature: 0.6, maxTokens: 400, timeoutMs: 14_000 },
   casting: { opening: "You are the Casting Director of a short Bangla cartoon reel.", role: "characters", temperature: 0.6, maxTokens: 3000, timeoutMs: 24_000 },
   build: { opening: "You are the Set Builder of a short Bangla cartoon reel.", role: "sets", temperature: 0.5, maxTokens: 3000, timeoutMs: 24_000 },

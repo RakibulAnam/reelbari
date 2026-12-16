@@ -2,9 +2,10 @@ import { ThingSchema, type SceneTimeline, type Thing } from "../../remotion/sche
 import { layoutSet, type SetPlan } from "../../remotion/stage/catalog";
 import type { Build } from "../../remotion/stage/design";
 import { mergeCamera, plainStaging, toStaging } from "../../remotion/stage/direct";
-import type { Caller, Source } from "./ask";
+import { TIME_SCALE, type Caller, type Source } from "./ask";
 import { chooseLook, resolveLook } from "./art";
 import { blockRun, repairRun, type RunContext, type ShotOut } from "./blocking";
+import { cuesIn, liftsIn } from "./effects";
 import { pieceId, runsOf, seedBrief, settle, type Brief } from "./brief";
 import { buildPiece, type BuiltPiece } from "./builds";
 import { cameraContext, repairCamera, shootReel } from "./camera";
@@ -34,10 +35,12 @@ export type StudioOptions = {
   reuse?: boolean; /** the whole studio's time limit; roles still running at the limit fall back (default 70 s) */ budgetMs?: number };
 
 const FLOOR_SPOTS = new Set(["left", "center", "right", "offLeft", "offRight"]);
+/** the most shots one Director call blocks */
+const RUN_SHOTS = 6;
 
 export async function runStudio(input: SceneTimeline, call: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
   const start = Date.now();
-  const budget = opts.budgetMs ?? 130_000;
+  const budget = (opts.budgetMs ?? 130_000) * TIME_SCALE;
   const deadline = start + budget;
   const sources: Record<string, Source | "code"> = {};
   try {
@@ -128,18 +131,51 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
 
     // L3: the director blocks each run of scenes in one set
     const people = new Set([...cast.cast.characters.map((c) => c.id), ...alive]);
-    const runs: RunContext[] = runsOf(brief).map((r) => ({
-      set: r.place, scenes: Array.from({ length: r.to - r.from + 1 }, (_, n) => r.from + n), pieces: sets[r.place].pieces,
-      spots: Object.entries(layouts[r.place].spots).filter(([n]) => !FLOOR_SPOTS.has(n)).map(([name, s]) => ({ name, kind: s.kind })),
-      practicals: sets[r.place].practicals.filter((id) => layouts[r.place].placed.some((p) => p.id === id)),
-    }));
+    // a long run in one set is blocked in parts of at most RUN_SHOTS shots, all at once; each part carries on from
+    // where the one before left everybody
+    const runs: (RunContext & { cont: boolean })[] = runsOf(brief).flatMap((r) => {
+      const all = Array.from({ length: r.to - r.from + 1 }, (_, n) => r.from + n);
+      const parts = Math.ceil(all.length / RUN_SHOTS), size = Math.ceil(all.length / parts);
+      return Array.from({ length: parts }, (_, k) => ({
+        set: r.place, scenes: all.slice(k * size, (k + 1) * size), pieces: sets[r.place].pieces, cont: k > 0,
+        spots: Object.entries(layouts[r.place].spots).filter(([n]) => !FLOOR_SPOTS.has(n)).map(([name, s]) => ({ name, kind: s.kind })),
+        practicals: k > 0 ? [] : sets[r.place].practicals.filter((id) => layouts[r.place].placed.some((p) => p.id === id)),
+      }));
+    });
     // the Screen Designer works beside the Director: what is on a screen the story cuts to
     const screening = designScreens(call, t, brief.scenes.map((sc) => sc.seen ?? ""), deadline);
     const blocked = await Promise.all(runs.map((run) => (none ? Promise.resolve({ shots: repairRun([], brief, run, people, alive, t.language), source: "code" as const }) : blockRun(call, staged, brief, run, people, alive, deadline))));
     const screened = await screening;
     if (screened.screens.size) sources.screens = screened.source as Source;
     blocked.forEach((b, i) => { sources[`director:${runs[i].scenes[0] + 1}-${runs[i].scenes[runs[i].scenes.length - 1] + 1}`] = b.source; });
-    const shots: ShotOut[] = blocked.flatMap((b) => b.shots);
+    // put right in order, so who is where carries across the parts of a run
+    let carry = new Map<string, string>();
+    const blockedShots: ShotOut[] = blocked.flatMap((b, i) => {
+      if (!runs[i].cont) carry = new Map();
+      return none ? b.shots : repairRun("raw" in b ? b.raw : [], brief, runs[i], people, alive, t.language, carry);
+    });
+    // the weather the script names carries on through its place until it names another; indoors there is none;
+    // the script's on-screen words are a title card in their shot
+    // something takes off where the script says it does: a lift the Director put in a shot whose words do not say so
+    // is moved to the later shot that does (once off the ground it stays up, so an early take-off empties the scene)
+    const saysLift = brief.scenes.map((sc) => liftsIn(sc.seen ?? ""));
+    blockedShots.forEach((sh, i) => {
+      const lifts = (sh.actions ?? []).filter((a) => a.kind === "lift");
+      const later = saysLift.findIndex((v, k) => v && k > i && blockedShots[k]?.set === sh.set);
+      if (!lifts.length || saysLift[i] || later < 0) return;
+      sh.actions = (sh.actions ?? []).filter((a) => a.kind !== "lift");
+      const there = blockedShots[later];
+      for (const l of lifts) if (!(there.actions ?? []).some((a) => a.kind === "lift" && a.to === l.to && a.who === l.who)) there.actions = [...(there.actions ?? []), { ...l, at: 0.3 }];
+    });
+    const weatherOf = new Map<number, string>();
+    const shots: ShotOut[] = blockedShots.map((sh, i) => {
+      const sc = staged.scenes[i], place = brief.places[brief.scenes[i]?.place ?? 0];
+      const named = sc?.weather ?? null;
+      if (named) weatherOf.set(brief.scenes[i]?.place ?? 0, named);
+      const weather = place && !place.indoor ? named ?? weatherOf.get(brief.scenes[i]?.place ?? 0) : undefined;
+      const title = sc?.onscreen?.trim() ? { t: 0.15, text: sc.onscreen.trim() } : undefined;
+      return { ...sh, ...(weather ? { weather } : {}), ...(title ? { title } : {}) };
+    });
     const direction = { sets: [], shots: shots as unknown as Record<string, unknown>[] };
     const first = toStaging(direction, staged, plans);
 
@@ -149,7 +185,12 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const cam = none || late || !ctx.some((c) => c.onStage.length) ? { camera: repairCamera([], ctx), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline);
     sources.camera = cam.source;
     if (late && !none) console.warn(`[studio] ${Math.round((Date.now() - start) / 1000)} s gone: the camera was set by rule`);
-    const final = toStaging(mergeCamera(direction, cam.camera as unknown as Record<string, unknown>[][]), staged, plans);
+    // once something has taken off, the shots of its place look up at it, wide and from below: a close framing
+    // would show the empty street where it stood
+    const aloft = new Set<number>();
+    shots.forEach((sh, i) => { if ((sh.actions ?? []).some((a) => a.kind === "lift")) for (let k = i; k < shots.length && shots[k].set === sh.set; k++) aloft.add(k); });
+    const framed = (cam.camera as unknown as Record<string, unknown>[][]).map((c, i) => (aloft.has(i) ? [{ at: 0, shot: "wide", angle: "low" }] : c));
+    const final = toStaging(mergeCamera(direction, framed), staged, plans);
 
     const sheet: Brief = {
       ...brief, cast: cast.cast.sheet,
@@ -169,6 +210,10 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const acts = new Set((final.staging.shots[i]?.actions ?? []).map((a) => a.kind));
       if (/\b(?:collapses?|falls? (?:down|over|onto)|faints?|trips?)\b|আছাড়|পড়ে গেল/i.test(seen) && !acts.has("fall")) missing.push(`scene ${i + 1}: somebody falls in the script and does not on screen`);
       if (/\b(?:drops?|slips? (?:from|out of))\b/i.test(seen) && !acts.has("drop")) missing.push(`scene ${i + 1}: something is dropped in the script and not on screen`);
+      const drawn = new Set((final.staging.shots[i]?.vfx ?? []).map((v) => v.kind));
+      const lost = cuesIn(seen).filter((c) => !drawn.has(c.kind) && !(c.aimed && drawn.has("sparks"))).map((c) => c.kind);
+      if (lost.length) missing.push(`scene ${i + 1}: the script shows ${lost.join(", ")} and the picture does not`);
+      if (liftsIn(seen) && !acts.has("lift")) missing.push(`scene ${i + 1}: something takes off in the script and stays on the ground`);
     });
     if (missing.length) console.warn(`[studio] not shown: ${missing.join("; ")}`);
     return { timeline: { ...staged, scenes: scenesOut, staging: final.staging, brief: sheet }, notes: [...final.notes, ...missing], ok: true, sources, seconds };

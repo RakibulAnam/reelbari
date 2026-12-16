@@ -386,7 +386,7 @@ function clientFor(spec: string): { ai: OpenAI; model: string } | null {
   const key = direct ? env.gemini().apiKey : cfg.apiKey;
   if (!key) return null;
   const id = direct ? "direct" : "router";
-  if (!clients.has(id)) clients.set(id, new OpenAI({ apiKey: key, baseURL: direct ? (process.env.GEMINI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai/") : cfg.baseURL, timeout: 75_000, maxRetries: 0 }));
+  if (!clients.has(id)) clients.set(id, new OpenAI({ apiKey: key, baseURL: direct ? (process.env.GEMINI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai/") : cfg.baseURL, timeout: 75_000 * Math.max(1, Number(process.env.LLM_TIMEOUT_SCALE) || 1), maxRetries: 0 }));
   return { ai: clients.get(id)!, model: direct ? spec.slice(7) : spec };
 }
 /** Something truthy when at least one provider has a key (call sites only test it). */

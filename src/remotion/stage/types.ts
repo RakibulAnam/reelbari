@@ -31,7 +31,29 @@ export type SetKey = { t: number; piece: string; open?: number; knock?: number; 
  * hit (it lands; the target is knocked: a piece topples or scatters, a person staggers), miss (it sails past and
  * out), catch (a person catches and holds it). `count` (1 to 5) is how many of a stacked target go down.
  */
-export const ACTION_KINDS = ["kick", "throw", "give", "drop", "hit", "fall"] as const;
+export const ACTION_KINDS = ["kick", "throw", "give", "drop", "hit", "fall", "lift"] as const;
+// lift: the piece or thing `to` rises off the ground and flies up and out of the top of the picture (a rickshaw
+// takes off, a broom, a balloon), from `t` to the end of the scene, with everybody who sits or stands on one of
+// its spots going up with it. A person with `who` and no `to` lifts by themself (they float or fly up).
+
+/**
+ * A visual effect: light, energy, smoke, steam or fire for a moment, drawn over the picture by the engine and
+ * anchored to who or what it comes from and goes to. `from` / `to` are a person's id, a set piece's id or a
+ * designed thing's id (or "sky" for above the picture). `d` is how long it lasts, as a share of the scene.
+ *  - bolt: a crackling streak from `from` to `to` (a spell, a zap)     - beam: a steady ray from `from` to `to`
+ *  - sparks: a shower of sparks around `from`                        - burst: a ring of light and sparks bursting at `from`
+ *  - smoke: a puff or cloud of smoke at `from`                       - steam: a jet of steam rising from `from`
+ *  - glow: `from` glows (a wand, a phone, runes on wheels)           - shield: a glowing dome in front of `from`
+ *  - trail: a trail of sparks following `from` as it moves           - lightning: a lightning flash across the sky
+ *  - fire: flames at `from`                                          - flash: the whole picture flashes `color`
+ *  - runes: glowing letters swirl around `from`                      - stars: little stars circle `from` (dizzy)
+ */
+export const VFX_KINDS = ["bolt", "beam", "sparks", "burst", "smoke", "steam", "glow", "shield", "trail", "lightning", "fire", "flash", "runes", "stars"] as const;
+export type VfxKind = (typeof VFX_KINDS)[number];
+export type Vfx = { t: number; d?: number; kind: VfxKind; from?: string; to?: string; color?: string };
+/** the weather of a scene, drawn over the whole picture: falling rain or snow, drifting fog, dust or leaves */
+export const WEATHERS = ["rain", "storm", "snow", "fog", "wind", "dust", "leaves"] as const;
+export type Weather = (typeof WEATHERS)[number];
 export type ActionKind = (typeof ACTION_KINDS)[number];
 export type Action = { t: number; kind: ActionKind; who?: string; thing?: string; to?: string; result?: "hit" | "miss" | "catch"; count?: number };
 export type Shot = {
@@ -48,5 +70,11 @@ export type Shot = {
   fx?: { t: number; text: string; at: string }[];
   /** moments something hits: the picture shakes for a few frames */
   shakes?: number[];
+  /** light, energy, smoke and fire, in order (at most 6) */
+  vfx?: Vfx[];
+  /** the weather in this scene (none when absent) */
+  weather?: Weather;
+  /** words shown on screen as a title card (the script's "Text on Screen"), from `t` to the end of the scene */
+  title?: { t: number; text: string };
 };
 export type Staging = { sets: SetPlan[]; shots: Shot[] };
