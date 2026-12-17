@@ -1,9 +1,9 @@
-# MASTER kit map · version 3
+# MASTER kit map · version 3.1
 
-This file merges research files 01–11 and the four audits (rounds 1 and 2, Bangla and world) into one map an
+This file merges research files 01–12 and the four audits (rounds 1 and 2, Bangla and world) into one map an
 engineering team can build from. It is research only: nothing here is implemented. Where sources disagree, this file
 makes the call and marks it **Decision**. Long tables stay in the detail files, cited by section ("05 §10d", "10 A6",
-"AUDIT-2-world H5"). Items marked **pending 12** wait on research file 12 (soft objects and recorded foley).
+"AUDIT-2-world H5"). v3.1 folds in file 12 (voices, singing, recorded sound, cloth hands, listener tests); no **pending** marks remain.
 
 **Priority:** P0 needed for most Bangla reels, or for a P0 season (§3.2) · P1 common · P2 niche. **Size:** S ≈ 1–2
 engineer-weeks, M ≈ 2–4, L ≈ 4–8 (one engineer with Claude). **Art styles (four):** 3D Toon World, Flat Cartoon,
@@ -14,17 +14,19 @@ the Phase-0 staging contract even if its solver ships later.
 
 ## CHANGELOG
 
-**v2 → v3 (2026-12-17).** Inputs: AUDIT-2-bangla (B01–B25) and AUDIT-2-world (N1–N25), each re-scoring round 1's
-weakest.
+**v3 → v3.1 (2026-12-17).** Input: 12 (prices checked 2026-12-17). **Voice (§2.8):** licensed suppliers with voice
+counts and cost per reel (Azure = Edge's 4; Chirp 3 HD and Gemini 30, bn-IN accent; Sarvam 37; Parler 6, Apache);
+Polly and PlayHT dropped; six-man casting recipe; **V6 tightened**; chain limits; conversion ethics; the
+**native-listener test is a Phase-1 gate (V13)**. **Singing:** an owned recorded phrase library; Nazrul barred.
+**Sound:** green, amber and red source tiers; Meta Rights Manager rules; one kitchen session. **Cloth:** `cloth_action`
+(§1.7.9). **§3, §7:** licence table, rules 21 and 34; D1 and D4 costed; **D10** (Kolkata accent); file-12 open items
+carried; **§8 Research status** added.
 
-| Area | Change |
-|---|---|
-| Diagnosis | Items held (Bangla 6.2% missing, world 8%) but **beats** failed: 2 of 25 Bangla, 7 of 25 world. The misses are **combinations** (crowds × carriers, overlays × actors, body × body), **the world moving** (a ship listing, many eras), **performance audio** (singing, foley), **tone mixes** (ghost comedy, heroic war) and **identity outside the Bengali mainstream**. |
-| §1 | §1.7: ten Phase-0 contract changes with fields and JSON (`eras`, `setMotion`, grapples, `routine` and performer tiers, stage overlays and `handoff`, crowd posture/levels/carriers/vehicles, `paints[]` + text effects + `transform_set`, **tone as two axes**, soft objects, sound tiers). New abilities A17–A20. §1.8 ability-pair matrix. |
-| §2 | Seated, ghost and vehicle crowds; 2D reflections and horror limits P0; cyclone shelter, post office, jatra, Ijtema; round-1 dropped items restored; 8 non-European era packs; modern moods and song form; timbre chains; recorded foley. Baul moved out of "beggar". |
-| §3 | Rule 29 rewritten; rules **43–50** (advice, flags, refugees, communal violence, Baul and Sufi, indigenous peoples, **community packs: reviewed or refuse**, world cultures); amendments to 10, 22, 33, 38, 39, 41; calendar slots added. |
-| §5 | **Coverage by beats and phases**, headline "works at P0 / by Phase N / never / refused". Bangla key beats working at P0: 4 → 7 of 25; by Phase 8: 11 → 21. World key beats working by Phase 8: 12 → 24. |
-| §6–§7 | New items in the build order, Phase-0 schema items marked; ≈ 105–235 engineer-weeks for Phases 0–7. Seven questions closed; **owner decisions** listed (D1–D9). |
+**v2 → v3.** Inputs: AUDIT-2-bangla and AUDIT-2-world. Items held but **beats** failed (2 of 25 Bangla, 7 of 25
+world) on combinations, a moving world, performance audio, tone mixes and identity outside the Bengali mainstream.
+Added ten Phase-0 contract changes (§1.7), A17–A20, the pair matrix, seated, ghost and vehicle crowds, 8
+non-European era packs, song form, rules 43–50, coverage by beats and phases (Bangla key beats at P0: 4 → 7 of 25;
+world by Phase 8: 12 → 24), new build items (≈ 105–235 engineer-weeks) and owner decisions D1–D9.
 
 **v1 → v2.** Added abilities A1–A16, Voice as System 11, `timeless` parts and 23 world packs, the calendar track,
 respect rules 22–42, technical rules T1–T12, and re-scored the top 20.
@@ -92,7 +94,7 @@ drawing pass per stage family and a validator. A1–A16 are designed in 10; v3 e
 | A16 | style layers; horror limits (**P0**); cloth and states; gravity; tracked subject (Ph 4); gobos; era columns; roles; `cut`; contact bus | mixed | S each |
 | **A17** | **Set motion** | contract P0; P1 | M |
 | **A18** | **Choreography + performer tiers** | contract P0; P1 | M |
-| **A19** | **Soft objects in hands** (pending 12) | contract P0; P1 | M |
+| **A19** | **Soft objects in hands** (`cloth_action`, step sets) | contract P0; P1 | M |
 | **A20** | **World scale** | P2 | S |
 
 ### 1.4 The data flow
@@ -353,7 +355,7 @@ a tear-jerker; never grave → comic in a reel tagged `tragedy`).
 worship force `{warm, grave}` × 0; minors cap adult contact at 0; creatures ≤ 1 except documentary predation as a
 cut-away.
 
-#### 1.7.9 Soft objects in hands (A19; world H12–H13) · pending 12
+#### 1.7.9 Soft objects in hands (A19; world H12–H13; 12 §4)
 
 N20 (tie a tie) failed: cloth had four static states and hands had no wrap, loop or tuck. Sari, gamcha, lungi, dough,
 knots and gift wrap fail the same way. A catalogue **step set** holds 6–10 drawn states per task per style, each with
@@ -370,12 +372,28 @@ whip to the end state). A13 verbs gain `wrap`, `loop`, `tuck`, `tighten`, `fold`
            { "t": 0.7, "hand": "both", "verb": "tighten", "on": "tie.knot", "step": "s7" } ]
 ```
 
-**Provisional decision:** tutorials require `steps`; skits may use `cutaway` or `result`. P1 tasks: tie, gamcha head
-and waist ties, lungi knot, sari pleat and drape, roti and pitha dough, shoelace, rope knot, folding clothes, gift
-wrap, braid. **Pending 12:** step-set cost in four styles, spring cloth in 3D, task order. Viscous matter (batter
-ribbon, honey) is a P2 particle chain. Contract P0; P1 in Phase 4; M.
+**`cloth_action` (v3.1, 12 §4.5): the cheap default.** Most soft actions need three beats, not a step set:
 
-#### 1.7.10 Sound as the product (Sys 9; world H28) · pending 12
+```
+cloth_action { id: sari_wrap | tie_tie | fold | knead | roll | knot | wring | hang | tear,
+  beats: [start_pose, cover_beat, result_state],
+  cover_beat: smear | morph | loop | cutaway | occlude | sprite_seq | baked_seq,
+  loop_frames?: 6..12, sprite_seq?: {angle: front | 3q | side, frames: 8..24},
+  result_state → cloth/prop state (folded, on_hanger, on_line, torn, draped), sfx: contact-bus names }
+```
+
+**Decision:** `cover_beat` defaults to `smear` (2D) or a shape-key `morph` (3D);
+`cutaway` past 2 s; 6–12 frame loops for knead, roll, wring and a clothes line. **Step sets** (`soft.mode: steps`,
+6–10 states) only for **tutorial-format** tasks (N20). **`baked_seq`** (Blender cloth baked to toon-lined frames; our
+output) only for **5–8 hero actions** (sari pleats, dupatta, sheet on a line, flag, mosquito net, mattress cover) at
+3 fixed angles; the camera solver matches an angle or falls back to `cutaway`. Every action emits contact-bus SFX:
+sound does half the selling. **Respect:** dressing (sari, burqa) only on adults, never undressing; the cover beat
+hides the body; sari uses the Bengali **aat-poure** drape unless the costume reviewer says otherwise. **Cost:** 2D keys
+and loops 10–14 actions × 1–2 h; bakes 5–8 × 2–4 h (12 §4.4). Order: fold, knead, roll, knot, hang (Phase 4); then
+tie, sari, wring, tear; then tutorials (tie, gamcha, lungi, shoelace, braid, gift wrap). Viscous matter
+(batter ribbon, honey) is a P2 particle chain. Contract P0; P1 in Phase 4; M.
+
+#### 1.7.10 Sound as the product (Sys 9; world H28; 12 §3)
 
 N25 (ASMR beguni) works as a picture and fails as a product: synthesis reads fake at close-mic level.
 
@@ -385,9 +403,13 @@ N25 (ASMR beguni) works as a picture and fails as a product: synthesis reads fak
 
 Tiers: `procedural` (default; ZzFX, jsfxr, Tone.js); **`recorded`** (curated CC0 and our own recordings, catalogued with
 licence, `mic` close/room/field, loudness and sync points); `owned_music` (sung material, D1). `foley_first` drops
-music, lifts contact SFX, normalises loudness and forbids sudden loud transients. **Pending 12:** CC0 close-mic pass
-rate; first Bangladesh recordings (boti chop, karahi sizzle, muri crunch, tea pour, rain on tin, pitha steam). Field P0;
-tier P1 (plumbing Phase 1, library on the pipeline track).
+music, lifts contact SFX, normalises loudness and forbids sudden loud transients.
+
+**Recorded tier (v3.1).** Generic layers: ~200 curated **Freesound CC0** files (390,114 CC0 sounds), each with a
+receipt. Bangla sounds have no CC0 source, so **one owned kitchen session** (~2 h, a phone, ~60 takes): boti chop,
+shil-pata, phoron in mustard oil, karahi fry, pressure-cooker whistles, tea pulled from a height, muri crunch.
+Sources: §3.4; close-mic quality is a build-audit question (§8). Field P0; tier P1 (plumbing Phase 1, library on the
+pipeline track).
 
 #### 1.7.11 Smaller additions reserved in the same pass
 
@@ -464,7 +486,8 @@ kits; six speech modes; Shobhajatra puppets P0 by mid-March. **(v3):** card pool
 ~160 P0, ~265 P1, ~170 P2 props; 25 base and ~40 `timeless` parts; 15 states (+ `painting`, `write-on` P1); v2's P0
 list stands (05 §10d plus cricket kit, placards, banners, balloons, laundry line, ring light, delivery box, cloth
 states; brush and pot P0 by mid-January). **(v3) P1:** signal-flag set, megaphone (`device` voice), projector with
-beam, latai, petromax lamp, tea basket, fire-warden kit, talk-show desk, soft step sets (§1.7.9); toon explosive charge
+beam, latai, petromax lamp, tea basket, fire-warden kit, talk-show desk, `cloth_action` keys and loops, 5–8 baked
+hero cloth sequences, tutorial step sets (§1.7.9); toon explosive charge
 (war71, gated, `heroic_solemn` only). **(v3) P2:** lunar lander, rover, submersible (a sci-fi vehicle family that also
 gives interior shells), championship belt, wrestling masks, foil blanket, dew drop, time device, dial safe, music box.
 
@@ -497,7 +520,7 @@ plucking, police hand signals, jatra gestures, fire-breathing (P1); stunts (P2);
 |---|---|---|
 | Effects (~65 P0) | v2's set, variants by **register**; **breath fog** in winter | **v3:** lens flare, visor fog, petal shower, glitch (P1); volleys, viscous, material spread, world scale (P2) |
 | Lighting | 7 times + monsoon + load-shedding; light ladder | gobos, non-blue horror light, indoor weather, recap grade; **moving spotlights and lasers** within rule 24 |
-| SFX | ~150 + contact bus; **events `slam`, `set_creak`, `slide`, `paint_stroke`** | sport and world foley; **recorded tier** |
+| SFX | ~150 + contact bus; **events `slam`, `set_creak`, `slide`, `paint_stroke`** | sport and world foley; **recorded tier: ~200 CC0 files + one owned kitchen session (§1.7.10)** |
 | Beds and music | 7 beds + walla; 6 Bangla moods | v2's P1 set; **jam horns, storm shelter, mela; song form, modern moods** |
 
 **Song form (v3).** A procedural track exposes `{bpm, bars, sections (intro, verse, pre, chorus, drop, bridge,
@@ -518,14 +541,60 @@ distinctness, mimic, dialect, narrators, singing, creature voices, canon lock; 0
 | # | Change | Pri |
 |---|---|---|
 | V2 | chains for megaphone, loudspeaker PA, projector room | P1 |
-| V6 | **timbre chains** (formant, breathiness, nasal EQ, rasp, age filter) as distinctness axes: cast differ on base voice or ≥ 2 axes; ≤ 6 speakers. B01 showed only ~2 male and ~2 female bn base voices per supplier | **P0** (Phase 1) |
+| V6 | **timbre chains** (formant, breathiness, nasal EQ, rasp, age filter). **v3.1 distinctness:** two cast members must differ by **base voice**, or by **formant ≥ 6% and pitch ≥ 2 semitones and rate ≥ 8%** together; listener test B sets the final numbers. v2's "pitch within 5%" is void: pitch alone sounds like the same man. ≤ 6 speakers | **P0** (Phase 1) |
 | V7 | director rule: the mimicked voice must be heard genuinely earlier | P0 |
 | V8 | **language policy:** where no licensed voice exists (Rohingya, Chakma, Sadri), native recordings with Bangla captions, or a Bangla voice tagged "speaks X"; never accent imitation; reviewed packs only (rule 49) | P2, gated |
 | V9 | `declaim` register with a PA chain for jatra and stage | P1, winter |
-| V10 | singing: owner decision D1 (chant only, owned sung-phrase library, or licensed synthesis) | — |
+| V10 | **singing = owned recorded phrase library** (below); no AI singing of Bangla words; budget is D1 | P1 |
+| V13 | **native-listener gate** (below): no preset is frozen or used in a paid reel until it passes | **P0** (Phase 1) |
 
-**Supplier (unchanged):** Edge TTS has no commercial licence: drafts and free tiers only; paid reels through a
-licensed supplier (Azure Speech first, Google Chirp 3 HD bn-IN second). The cut-over date is owner decision D4.
+**Licensed suppliers (v3.1, 12 §1; prices 2026-12-17).** One reel ≈ 1,000 billable characters or 60 s (to measure).
+
+| Supplier | Bangla voices | Accent | Cost per reel | Free allowance | Role |
+|---|---|---|---|---|---|
+| Azure Neural | **4, the same as Edge**: Pradeep M, Nabanita F (bn-BD); Bashkar M, Tanishaa F (bn-IN) | BD, IN | $0.015 | ~500 reels/month | narrator; only native BD male |
+| Google Chirp 3 HD | **30** (16 M, 14 F) | IN | $0.03 | ~1,000 | ensembles (only licensed 6+ men) |
+| Google WaveNet, Standard | 4 + 4 | IN | $0.004 | ~4,000 | cheap fallback |
+| Gemini 3.8 Flash TTS | the same **30**; style prompts; ≤ 2 speakers per call | IN | ≈ $0.014 (≈ $0.027 from 2027) | free tier trains on data: paid only | prompted age and mood (untested) |
+| Sarvam Bulbul | **37** (3 Bengali-recommended + v4 personas) | IN | ≈ $0.023 | — | candidate; terms unread |
+| Indic Parler-TTS | 6, prompt-described | IN | ≈ $0.001–0.005 self-hosted | — | **Apache-2.0**, gated |
+| ElevenLabs v3/v4 | library, voice design | varies | $0.08 | — | canon heroes only, if at all |
+
+Dropped: Polly (no Bengali), PlayHT (closed). Drafts only: Edge TTS (no commercial licence), Piper `bn_BD`,
+AI4Bharat. Every row but ElevenLabs is free to ~500 reels a month. Mix and cut-over date: owner decision D4.
+
+**Six men in one reel (casting recipe, P0).** Narrator: Azure `bn-BD-Pradeep`. Hero and villain: two Chirp men far
+apart in depth. Father and grandfather: one Chirp voice, the grandfather with an age chain (−1.5 st, formant −4%,
+slower, slight tremolo). Kolkata cousin: Azure `bn-IN-Bashkar`. Boy: always from a **female** base (+1–2 st, formant
++6–8%, faster; a male base gives a chipmunk), short lines. Six men from 4–5 base timbres and 1–2 chains. Chirp reads
+Indian Bengali, hence D10; if listeners refuse it, use Gemini, Parler or Sarvam, or **owned timbres**: 8
+Bangladeshi actors × 15 min with AI consent (≈ $400–800 once), converted with RVC so TTS supplies only words and
+prosody (P1).
+
+**Chain limits (12 §1.4).** Resample (pitch + formant): ±2 st for people, ±5–8 for ghosts and creatures. Rubber Band
+with formant preserved: ±3–4 st before it smears খ, ঘ, ঠ. Formant alone: ±8–10%. Chains add no emotion; that comes
+from the supplier. Child voices are the weakest output (owned child library with guardian consent: P2).
+
+**Voice-conversion ethics (rule 34).** RVC and IndicF5 targets only from voices we commission with written consent
+naming "AI voice model, synthetic speech, commercial social video, unlimited term" (an IP assignment covers the
+recording, not the likeness); the consent PDF sits beside the model hash, and a preset without one fails validation;
+never a celebrity, politician, reciter, sound-alike or a viewer's voice.
+
+**Listener gate (V13, 12 §5).** 16 native listeners (8 Dhaka, 3 Chattogram, 2 Sylhet, 3 Kolkata or diaspora), ~25
+min on phone earphones, paid by bKash: **≈ $70–140**; hidden human reference and low anchor. Pass: **A** MOS ≥ 3.5
+and within 0.4 of the raw base; **B** ≥ 85% "different" on every intended-different pair; **C** intended age and
+gender top answer ≥ 60%; **D** for Dhaka characters, Bangladesh ≥ 60% or "OK for Dhaka" ≥ 70%; **E** each red flag
+(robotic, chipmunk, foreign, mocking) < 10%. A free pre-screen (ASR round-trip, speaker embeddings) halves the clips.
+Re-run when a supplier changes model version.
+
+**Singing (V10, 12 §2).** No synthesiser sings Bengali; Udio disabled downloads; Suno Pro output is usable but
+probably not ownable, so never for canon themes. **Decision:** an **owned phrase library**: `baul_phrases` (30 × 2
+tempi), `kids_songs` (8 originals), `wedding` (12), `lullaby` (6), `bhatiyali` (6), `chant` (12 originals),
+`nonverbal` (40: la-la, alap, hum, ulu-dhvani); dry stems tagged with tempo and key, under a release covering
+recording, composition and AI processing; fit by ±2 st and ±10% tempo, else record more. AI music only for one-off
+instrumental beds, with a receipt. **Repertoire:** Lalon, Tagore and anonymous folk are public domain (new recordings
+only); **Kazi Nazrul Islam is protected until about 2036: never use Nazrul**; "Amar bhaiyer rokte ranga" is
+protected: write an original chant.
 
 ### 2.9 Text and type
 
@@ -556,8 +625,7 @@ Columns follow 11 §1.1, merged (motions and ambience per 11 §1.24, §6); verif
 | **Khmer / Angkor** `angkor` (802–1431) · P2 | sampot wrap, sbai shawl, tiered crowns for dancers and royals, collar jewellery, rank parasols | temple-mountain with lotus-bud towers, moat and naga causeway, relief gallery, baray, stilt houses, paddies | palm-leaf manuscripts, gong, ox-cart, howdah; elephant, macaque, buffalo, naga as carving only | sandstone, jungle green, saffron, humid gold haze; pinpeat ensemble (roneat, kong vong, sralai, skor); Moul, Noto Serif Khmer | living Buddhist site and on Cambodia's flag: never comic destruction (rules 2, 44); classical dance never parodied |
 | **Polynesia** `polynesia` (voyaging, c. 1000–1800) · P2 | tapa wraps, pareu, lei, shell and bone necklaces, fibre skirts; chiefs' feather cloaks display-only | double-hulled voyaging canoe at sea (A17 `rock`), outrigger, atoll lagoon, volcanic island, houses on stone platforms, marae (rule 4) | paddle, matting sail, bone fishhooks, poi pounder, coconut; turtle, humpback, frigatebird, reef school (pig P2, rule 19) | lagoon turquoise, black sand, star-field nights; pahu and slit-log drums, ipu, nose flute; chant sacred, so instrumental only | tatau and moko are personal: never decoration; haka never comic or performed by outsiders; imitate no famous film |
 
-Joseon is the first P1 candidate because K-drama reach among young Bangladeshi viewers is high and sageuk parody needs
-only this pack plus existing comedy kits; promote it if analytics confirm (§7.2 #4).
+Joseon is the first P1 candidate (K-drama reach; sageuk parody needs only this pack); promote it if analytics confirm.
 
 ---
 
@@ -631,7 +699,7 @@ Each rule is data (a tag, flag or validator), not only prompt text. Rules 1–42
 | 9, 28 | Skin never encodes good or bad; class by setting; no religion as villain; dialect never the joke; no caste insults; social issues never punchlines; hijra characters with dignity | critic + checks |
 | 10 | **(amended)** Indigenous and minority dress, script, language and music only from **reviewed community packs** (rule 49) | culture gate |
 | 11 | 1971 and 1952: silhouettes, no gore, faceless army; symbols and maps accurate, never comic or stood on | era lock + caps |
-| 12–21 | Fictional politicians, parties, channels, brands, clubs; generic landmarks where misuse is possible; weapon detail by intensity; no realistic blood; cigarettes villain-only P2; disabled characters in everyday roles; pig P2; PIN dots only; festival and national songs never reproduced | filters, params |
+| 12–21 | Fictional politicians, parties, channels, brands, clubs; generic landmarks where misuse is possible; weapon detail by intensity; no realistic blood; cigarettes villain-only P2; disabled characters in everyday roles; pig P2; PIN dots only; festival and national songs never reproduced; **(v3.1) no Nazrul or post-1966 composers' songs without a licence** | filters, params |
 | 22 | **Children (amended):** `minor:true`; adults never strike a minor; no child victims in horror, possessed children, drowning or injurious falls; bullying only when resolved; no child-marriage, dowry, body or skin jokes. **v3:** an unharmed child in wartime danger is allowed at `grave` or `heroic`; never in water peril in disasters; never on train roofs or truck tops; adults may carry, never throw, slam or tackle a minor | shot validator |
 | 23–25 | No under-13 targeting; flashes ≤ 2/s by our margin, no full-screen red, glitch ≤ 2/s; captions burned in, never red vs green alone | publish step, linter |
 | 26–27 | Living people never drawn or named; historical figures only in history formats, reviewed; world rulers generic; no regime insignia | blocklists |
@@ -639,7 +707,7 @@ Each rule is data (a tag, flag or validator), not only prompt text. Rules 1–42
 | 30–31 | Signage filter on every string **and painted image**; sacred text only verified, never on the floor, in comedy, erased, particle-ised **or text-effected** | pre-render check |
 | 32 | No disputed border as fact; Bangladesh and 1971 maps accurate and reviewed | map review |
 | 33 | **(amended)** Charts use script data with a source line; a pushed chart moves only to script values unless `illustrative` and labelled | overlay validator |
-| 34–35 | Voices: no cloning, ±6 semitones, no synthetic recitation, ≤ 2 intelligible at once, **mimicked voice heard first**; possession: one controller, ≤ 2 per shot, never a minor or in worship | voice, A2 validators |
+| 34–35 | Voices: no cloning of real people, ±6 semitones for people (ghosts and creatures ±8), no synthetic recitation, ≤ 2 intelligible at once, **mimicked voice heard first**; **(v3.1) conversion targets only commissioned voices with written AI consent stored with the model (§2.8)**; possession: one controller, ≤ 2 per shot, never a minor or in worship | voice, A2 validators |
 | 36–37 | Canon and pack designs original, imitating no broadcast cartoon or famous film; Bangla romance uses the tender set | review, templates |
 | 38 | **Disasters (amended):** `grave`; no comic floating; drowning by absence; **capsize, sinking and quake shots end before people are in the water or under debris; real launch and factory disasters only as unnamed `tragedy`** | A6, A17 + tone |
 | 39 | **Sacred crowds (amended):** jamaat, puja, funeral, Ijtema, 1971, protest review-gated; no laughs or stings; prayer rows and **seated congregations** from behind or wide | crowd validator |
@@ -666,7 +734,19 @@ tests) → `reviewed` → `revoked`. Building any is owner decision D2; first ca
 3. No share-alike, GPL art or non-commercial sources in the core kit; recheck at download.
 4. Voices are assets: a supplier without a commercial right serves drafts only.
 5. Music is procedural or owned; third-party tracks P2 and logged.
-6. **(v3)** Recorded foley is CC0 or our own, with licence and `mic` per file. Singing is owned or licensed (D1).
+6. **(v3.1)** Recorded sound comes from green-tier sources or our own recordings, with a **receipt** per file
+   (source URL, licence, date, sound ID) and `mic`. Singing is owned (V10).
+7. **(v3.1) Meta Rights Manager** can block, monitor or claim ad earnings on a match. The risk is music (a
+   registered song containing the same CC0 sound), not short SFX. So: keep receipts; layer and EQ every SFX; prefer
+   sources that forbid registering (Mixkit) or unregistered pro libraries (Sonniss, Kenney); no Pixabay music; never BBC.
+8. **(v3.1)** GPL audio tools (Rubber Band, SoX, Praat) run on our server only; shipping them in an app would need
+   source release or Rubber Band's commercial licence.
+
+| Sound tier | Sources |
+|---|---|
+| **Green** (default) | Freesound CC0 (filter), Sonniss GDC bundles (licence v2.0: commercial, no credit; **no resale, no AI training**), Kenney audio, **Mixkit SFX** (commercial; registering forbidden), OpenGameArt CC0, Free Firearm Sound Library, our own recordings |
+| **Amber** (receipt and check) | Pixabay SFX (shield icon), 99Sounds (formal licence unread), ZapSplat (credit line or paid plan) |
+| **Red** | BBC Sound Effects (RemArc: non-commercial), Freesound CC BY-NC, YouTube Audio Library off-platform, ripped TV and film sound, Pixabay music |
 
 | Source | Status |
 |---|---|
@@ -676,13 +756,15 @@ tests) → `reviewed` → `revoked`. Building any is owner decision D2; first ca
 | Humaaans (**verify** CC0 vs CC BY-NC) | CC0 if confirmed |
 | Fluent and Noto Emoji, Iconify sets; libraries (DragonBones, three-vrm, gltf-transform, vtracer, rough.js, perfect-freehand, simplex-noise, culori, Tone.js, ZzFX, jsfxr, Rhubarb; harfbuzzjs **verify**) | MIT / ISC / OFL / Apache |
 | Blender, Rigify, potrace, MPFB2 | GPL tools; our output is ours |
-| Mixamo, CMU, Sonniss (**verify** each), Synty, Pixabay SFX | baked or server-side only; never to the browser |
+| Mixamo, CMU (**verify** each), Synty, Sonniss, Pixabay SFX | baked or server-side only; never to the browser |
 | **Remotion** | free for ≤ 3 people; else $0.01 per render, $100/month minimum (D3) |
 | **Fonts:** Noto Bengali, Hind Siliguri, Anek, Tiro, Atma, Mina, Baloo Da 2, Galada; world scripts; **(v3)** Noto Sans Chakma, Myanmar, Mongolian, Mayan Numerals; Moul, Noto Serif Khmer; Nanum Brush Script, Gowun Batang; Amiri (**verify** each) | OFL (some Apache) |
-| **Voices:** Azure Speech (**verify** price), Google Chirp 3 HD, Gemini Flash TTS, OpenAI TTS (English); Indic Parler-TTS (Apache-2.0); Piper, AI4Bharat (**verify**); **Edge TTS drafts only** | commercial terms per supplier |
-| **Singing (v3):** no synthesis supplier with Bangla and commercial terms verified; commissioned recordings bought outright | D1 |
+| **Voices:** Azure Speech ($15/1M), Google Chirp 3 HD / WaveNet / Standard, Gemini Flash TTS (paid tier), Sarvam Bulbul (**verify** terms), ElevenLabs v3/v4, OpenAI TTS (English); Indic Parler-TTS (Apache-2.0, gated) | commercial terms per supplier |
+| **Voice tools:** RVC (MIT code; VCTK base **verify**), IndicF5 (MIT, cloner): consented targets only (rule 34); Rubber Band (GPL or commercial), ffmpeg, SoX, Praat | server-side only |
+| **Drafts only:** Edge TTS; Piper `bn_BD` (CC BY-SA training data); AI4Bharat Indic-TTS (checkpoints unlicensed) | never in a paid reel |
+| **Singing (v3.1):** commissioned recordings bought outright with a written release; Suno Pro/Premier and Eleven Music Starter+ for instrumental beds only, with receipts (copyright may not vest) | V10, D1 |
 | Music fallbacks: HoliznaCC0, Kenney, CC0 chiptune; Incompetech, FMA, ccMixter (CC BY) | P2 only |
-| **Do not use:** OpenMoji, LPC, AMASS/HumanML3D/BABEL/Motion-X, MB-Lab data, Human Generator, Spine examples, BBC RemArc, YouTube Audio Library on Facebook, Pixabay music, MMS-TTS, XTTS-v2, Li fonts; SolaimanLipi unless OFL; Mixkit until verified | share-alike, NC or unclear |
+| **Do not use:** OpenMoji, LPC, AMASS/HumanML3D/BABEL/Motion-X, MB-Lab data, Human Generator, Spine examples, BBC RemArc, YouTube Audio Library on Facebook, Pixabay music, MMS-TTS, XTTS-v2, Li fonts; SolaimanLipi unless OFL; **Udio** (downloads disabled); Amazon Polly and PlayHT (no Bengali, closed) | share-alike, NC or unclear |
 
 ### 3.5 Technical rules
 
@@ -727,7 +809,7 @@ Rules (v2's, with v3 changes in bold): distance weights palette + light 0.3, her
 as a move**; no `(place_family, palette, light)` repeat in 10 and no horror place-family repeat; format differs from
 the previous 2; take, sting, grade, light preset not reused in 5; non-canon looks not reused in 30; **intensity 3 in
 ≤ 3 of 10 reels, `spooky_comic` plus horror ≤ 4 of 10**; cast pairwise different on 2 of 4 look levers **and on voice
-or 2 timbre axes**; canon fields exempt; series parts compared with earlier parts. **Re-roll order:** light → palette
+or V6's timbre offsets**; canon fields exempt; series parts compared with earlier parts. **Re-roll order:** light → palette
 → framer and camera → dressing → crowd pool and posture → module → place family. **Target:** < 5% of simulated reels
 share palette + light + place with one of the last 10.
 
@@ -762,11 +844,9 @@ anything: world reels averaged 92% items while 7 of 25 key beats failed; N24 mis
 | World N1–N25, **v2** map | 0 | 0 | 0 | 3 | 9 | 12 | 13 | — |
 | World N1–N25, **v3** map | 0 (by design) | 0 | 3 | 7 | 15 | **24** | 1 (N24, singing) | 0 (N4 gated on a reviewer) |
 
-Phase columns count reels whose key beat works, cumulatively; "At P0" is a scope, not a date. v2 rows restate the
-audits' own verdicts and Ready columns; v3 rows apply
-this map's contract, promotions (seated crowds, ghost pool, 2D reflections, horror limits, timbre chains, tone axes)
-and build order. **Reading:** v3 nearly doubles what a P0 launch can say in Bangla, doubles the world key beats that work by
-some phase, and gives every world reel but one a phase. What remains is two owner decisions (singing, community reels), not architecture.
+Columns are cumulative; "At P0" is a scope, not a date. v2 rows restate the audits; v3 rows apply this map's
+contract, promotions and build order. **Reading:** v3 nearly doubles what a P0 launch can say in Bangla and gives every
+world reel but one a phase; what remains is owner decisions (singing, community reels), not architecture.
 
 ### 5.3 Bangla bank, reel by reel
 
@@ -821,12 +901,12 @@ some phase, and gives every world reel but one a phase. What remains is two owne
 | N17 Wrestling | Ph 8 | grapples; arena and belt P2 |
 | N18 Marathon | Ph 7 | foil blanket |
 | N19 K-pop formation | Ph 7 (dance); song needs singing | `routine`, talk tier, pop mood |
-| N20 Tie tutorial | Ph 4 (pending 12) | A19 steps |
+| N20 Tie tutorial | Ph 4 | A19 tutorial step set; `cloth_action` for the tug |
 | N21 Stock explainer | Ph 5 | stage overlays, candlestick, rule 43 |
 | N22 Weather parody | Ph 5 | `handoff` |
 | N23 Boss fight | Ph 7 | HUD curves |
 | N24 Musical | **Never** until singing | — |
-| N25 ASMR beguni | Ph 4 (pending 12) | recorded tier, `foley_first` |
+| N25 ASMR beguni | Ph 4 (sound on the pipeline track) | recorded tier, `foley_first`, owned kitchen session |
 
 No world reel works at P0: world content is P1/P2 by design (§2.10).
 
@@ -877,7 +957,7 @@ Principle unchanged: variation on today's kit, then the Bangla core, then breadt
 | 9 | 0 | Render benchmark (both GL backends) **+ 8 talk-tier performers, VAT on a rolling carrier**; preview-then-render | T8, T14 | — | S |
 | 10 | **1 Feel and voice** | P0 moves, transitions, contact bus, comic symbols, sound words | A16j | — | M |
 | 11 | 1 | Procedural SFX, beds, 6 moods, stings; **song form; recorded-tier plumbing** | Sys 9 | — | M + S |
-| 12 | 1 | Voice V1–V7, V9, V11, licensed supplier; **timbre chains (P0); megaphone and PA chains** | Sys 11 | — | M + S |
+| 12 | 1 | Voice V1–V7, V9, V11, licensed supplier mix (Azure + Chirp); **timbre chains (P0); megaphone and PA chains; listener gate V13 (≈ $100) before presets freeze** | Sys 11 | — | M + S |
 | 13 | 1 | Alive layers, blends, place bridges | — | — | S |
 | 14 | 1 | Mask write-on, letters as particles; **text effects; `paints[]` (alpana by mid-March)** | A5 | — | S–M + M |
 | 15 | **2 Places** | Layer stack, recipes, modifiers, ~120 P0 parts, framers, strips | — | — | L |
@@ -894,7 +974,7 @@ Principle unchanged: variation on today's kit, then the Bangla core, then breadt
 | 26 | 3 | Canon loader, exemption, folk canon, series document | A15 | — | S |
 | 27 | **4 Props** | Base parts, families, states, sockets, ~160 P0 props | — | — | L |
 | 28 | 4 | Fill/count/condition, `cut`; **2D events (collapse, grow, time-lapse, `transform_set`, `erode`); tracked subject** | A7, A16e, A16i | — | M + M |
-| 29 | 4 | FP hands 2D **+ ~20 verbs, soft step sets (pending 12)** | A13, A19 | — | M + M |
+| 29 | 4 | FP hands 2D **+ ~20 verbs, `cloth_action` (smear, loop, cutaway), tutorial step sets** | A13, A19 | — | M + M |
 | 30 | **5 Screens, formats** | UI atoms, screen kits, POVs, formats **+ tutorial, music video, ASMR, heist, trailer** | — | — | M + S |
 | 31 | 5 | Feeds, show-in-show (**+ talk show, projector**), CCTV grid, panels | A3 | — | M + S |
 | 32 | 5 | Overlays and maps **+ stage layer, `handoff`, candlestick, HUD curves** | A11 | — | M + M |
@@ -906,7 +986,7 @@ Principle unchanged: variation on today's kit, then the Bangla core, then breadt
 | 38 | 7 | 3D crowds, underwater, reflections; **3D talk tier, routine, set motion**; morph, growth, 3D collapse and transform | A1, A6, A7, A12, A17, A18 | — | M + M + M |
 | 39 | **8 Long tail** | x-ray, cutaway, pixel layer, gravity, dialect, singing (if D1), 3D FP hands; P2 eras and sports; **8 non-European packs after reviewers; stunts, volleys, siege kit, material spread, world scale, viscous chains, telegraphs, two-person cloth, relay**; community packs (if D2); 500-story bank | A11, A16, A20 | — | ongoing |
 | — | **Calendar track** | §3.2 (v3 rows: jatra, Shakrain, Ijtema, deck crowds, alpana paints, cyclone packs, erosion) | — | — | ~S per pack |
-| — | **Pipeline track** | CC0 import and restyle, baked clips, Blender generators, CI style check, own SFX and lettering; **stroke-ordered paint art, soft step sets, recorded foley (pending 12)** | 08 | — | 2–8 h per generator |
+| — | **Pipeline track** | CC0 import and restyle, baked clips, Blender generators, CI style check, own SFX and lettering; **stroke-ordered paint art, cloth keys and 5–8 Blender cloth bakes, ~200 CC0 sounds with receipts, one kitchen session, singing phrase library (if D1)** | 08 | — | 2–8 h per generator |
 
 **Rough totals:** Phase 0 ≈ 10–28 engineer-weeks, 1 ≈ 11–24, 2 ≈ 17–38, 3 ≈ 12–31, 4 ≈ 11–22, 5 ≈ 12–24,
 6 ≈ 8–16, 7 ≈ 24–52: about **105–235** for Phases 0–7 (v3 adds 25–55, mostly in Phases 2, 5 and 7).
@@ -926,10 +1006,11 @@ Only the owner can answer these; each blocks named work.
 
 | # | Decision | Options | Blocks | Default if unanswered |
 |---|---|---|---|---|
-| D1 | **Singing budget** | (a) no singing: chant on a beat grid and instrumentals with karaoke captions; (b) commission an owned sung-phrase library (Baul, folk, kids, wedding, jatra bibek); (c) license a singing-synthesis supplier once one with Bangla and commercial terms is verified | B15, B22, N19 (song), N24; any kids' or music page | (a) |
+| D1 | **Singing budget** | (a) no singing: chant on a beat grid and instrumentals with karaoke captions; (b) **commission the owned phrase library (§2.8 V10): ≈ 7 sessions × $50–150 = $350–1,000 one-off**, quotes pending; (c) synthesis: **not available**, no supplier sings Bengali (12 §2) | B15, B22, N19 (song), N24; any kids' or music page | (a); research recommends (b) |
 | D2 | **Community reels: yes or no** | (a) no: rule 49 refuses Rohingya, CHT, tea-garden and similar reels; (b) yes: fund reviewed packs, starting with tea-garden communities and Chakma, each with a named reviewer | B05, B06, B07's dialect; Biju calendar slot | (a) |
 | D3 | **Team size for the Remotion licence** | ≤ 3 people (counting contractors): free; more: $0.01 per render, $100/month minimum | render cost per reel; regeneration policy | assume > 3 and budget $100/month |
-| D4 | **When to leave Edge TTS** | at the first monetised reel; at launch; at a revenue threshold. Also: may series voices change audibly at cut-over? | Phase 1 supplier choice; canon voice locks | first monetised reel |
+| D4 | **Licensed voice mix and when to leave Edge TTS** | (a) Azure only, $0.015/reel: native BD but 2 men; (b) **Azure + Chirp 3 HD**, $0.015–0.03: +16 men, bn-IN accent; (c) + Gemini ≈ $0.014–0.027 for prompted age and mood; (d) + owned timbres, $400–800 once; (e) ElevenLabs $0.08 for canon heroes. All but (e) free to ~500 reels/month. When: first monetised reel, launch or a revenue threshold; may series voices change at cut-over? | Phase 1 supplier choice; canon voice locks | (b), at the first monetised reel |
+| D10 | **Kolkata accent for Dhaka characters** | (a) accept Chirp/Gemini bn-IN voices for any role; (b) accept only for minor roles and Kolkata characters; (c) refuse: Dhaka leads only from Azure bn-BD, owned timbres or a voice that passes test D | casting recipe; D4 | decide after listener test D; until then (b) |
 | D5 | **Calendar slots** | confirm Shakrain (mid-Dec), Bishwa Ijtema (gated, Dec), cyclone packs (April, September), jatra (winter), launch-deck crowds for Eid ul-Fitr; drop the rest knowingly | §3.2 | ship only v2's slots plus cyclone |
 | D6 | **Series at launch** | yes makes canon (A15) P0 | B21, S-series | no |
 | D7 | **Child-safety table sign-off** (rule 22 and its v3 amendments) | approve as written or edit | enforcement of rule 22 | enforce as written, flag for review |
@@ -944,14 +1025,17 @@ Only the owner can answer these; each blocks named work.
    `future` ↔ `cyberpunk` merges.
 3. **Anti-repeat thresholds**, incl. the intensity and spooky windows, tuned on simulated pages.
 4. **Genre ranking** against the page's Facebook analytics; it also ranks Joseon and Ottoman/Safavid for P1.
-5. **Licences:** Humaaans, Mixamo video, Sonniss, CMU in the browser, Quaternius and KayKit extras, Mixkit, e5/bge-m3,
+5. **Licences:** Humaaans, Mixamo video, CMU in the browser, Quaternius and KayKit extras, 99Sounds, e5/bge-m3,
    every v3 pack font.
 6. **Render time and 3D ensembles:** Phase-0 item 9 measures 8 talk-tier performers, VAT crowds on rolling carriers
    and set motion on SwiftShader and Lambda.
 7. **Director cost** with the larger v3 schema (v2 estimate ~20–30 k tokens per reel).
-8. **Voices for ensembles:** bn-BD and bn-IN base voices per licensed supplier; timbre chains tested for six speakers
-   with native listeners.
-9. **Pending 12:** soft-object approach and step-set cost; CC0 close-mic pass rate; first Bangladesh recordings.
+8. **Voices (from 12 §7):** billable Bangla characters per supplier (measure 20 scripts); Gemini age and emotion
+   prompting in Bangla; Sarvam terms and BD accent; VCTK licence (RVC base); DiffSinger vocoder licence from OpenVPI;
+   Synthesizer V and VOCALOID7 language lists and EULAs.
+9. **Sound and music (from 12 §7):** Bangladesh copyright term under the Copyright Act 2023 (Nazrul, Ekushe song);
+   Meta Rights Manager wording on CC and public-domain reference files; Dhaka studio and singer quotes (ask 3);
+   counts for Pixabay, Mixkit, ZapSplat and OpenGameArt CC0 audio.
 10. **Pair matrix:** fill the 20 × 20 table with benchmark shots.
 11. Smaller: Stick and Doodle redraw list; map base data; canon originality check; lettering subset; layer styles
     exempt from CI; tone preset per format (34) and whether users may raise intensity; catalogue-first vs Set Builder;
@@ -959,10 +1043,8 @@ Only the owner can answer these; each blocks named work.
 
 ### 7.3 Unverified facts
 
-Piper `bn_BD` and AI4Bharat model licences; Azure neural price and Microsoft's terms on the Edge endpoint;
-SolaimanLipi OFL copy; troika-three-text with Bangla; cloth, hair and water in 3D; regional accents by prompt;
-Meta's wording on AI labels, stylised violence **and financial or health advice** (rule 43); singing models with
-commercial terms and Bangla; harfbuzzjs licence text; VCSL sitar and tabla; Musopen tracks; the Shobhajatra rename;
+Microsoft's terms on the Edge endpoint; gender of four Parler and the Gemini voices; Narakeet prices; SolaimanLipi OFL copy; troika-three-text with Bangla; cloth, hair and water in 3D; regional accents by prompt;
+Meta's wording on AI labels, stylised violence **and financial or health advice** (rule 43); harfbuzzjs licence text; VCSL sitar and tabla; Musopen tracks; the Shobhajatra rename;
 **2027 Ijtema and SSC dates; every §2.10 font**.
 
 ### 7.4 Closed by round 2
@@ -971,6 +1053,33 @@ Round 1's six Bangla failures all work on paper (§5.5; S08 gated on D8). The pl
 25, twelve re-scored). Tone (two axes, §1.7.8), crowd postures and terrain (§1.7.6, §1.7.11), multi-era reels
 (§1.7.1), respect for crises and minorities (rules 43–50) and the coverage metric (§5.1) are decided.
 
-**Next audit: a build audit.** Paper coverage no longer predicts what a viewer sees. Render the reels that work by
-Phase 5 (B19, B20, B23, N8, N12, N15, N21, N22, N25's picture) from the real engine and judge them on a phone; run
-the Bangla bank in Stick and Doodle; add 25 English and diaspora reels and a six-speaker voice test.
+**Closed by file 12 (v3.1):** voices per licensed supplier and Azure's price; Piper and AI4Bharat status (drafts
+only); singing synthesis with Bangla (none); the soft-object approach and cost; safe foley sources and first
+recordings; how to test timbre-shifted voices (V13). The next audit is the build audit (§8).
+
+---
+
+## 8. Research status
+
+**Complete on paper.** Twelve research files and four audits (100 reels, plus round 1's twelve re-scored) are merged
+here. Every system and ability has a contract and a phase; every Bangla key beat has a phase except two held by
+singing (D1) and two refused until community packs exist (D2); every world reel but one has a phase. Respect rules,
+licence tiers, the voice mix and costs, and the singing, foley and cloth plans are decided. What remains is owner
+decisions D1–D10 and the vendor facts in §7.2–7.3; none changes the architecture.
+
+**Only learnable by building (the build audit).** Whether looks are distinct on a phone in 2 seconds; render time
+and 3D budgets (8 talk-tier performers, VAT crowds on a rolling carrier, set motion) on SwiftShader and Lambda; the
+pair matrix; director token cost; anti-repeat thresholds; whether chains pass the listener gate and Chirp passes test
+D (D10); CC0 quality at close-mic level; real costs of step sets, cloth keys and bakes; Stick and Doodle redraws. The
+audit renders the Phase-5 reels (B19, B20, B23, N8, N12, N15, N21, N22, N25) and judges them on a phone, runs the
+Bangla bank in Stick and Doodle, adds 25 English and diaspora reels, and plays a six-speaker cast to the panel.
+
+**Recommendation: what to build first.** Build Phase 0 as §6 lists it, every v3 field reserved and the set transform
+as the scene root, and run its render benchmark first: the talk-tier, crowd and set-motion budgets decide how much of
+Phases 5 and 7 is real. In parallel, spend the small money that unblocks Phase 1: the listener test (≈ $100; it
+answers D4 and D10), ~200 CC0 sounds and one kitchen session, and get the owner's D1, D3 and D5. Then build a thin
+**2D Flat vertical slice** through Phases 1–3 (voice with chains, procedural sound, layer-stack places, seated and
+ghost crowds, 2D reflections, tone axes, the existing rig with horror limits) aimed at the Bangla reels that work
+earliest (B01 in 2D, B02, B08, B18), render them end to end and judge them on a phone before widening to props,
+screens, other styles or 3D. That slice tests this map's riskiest claim, that kits plus a seeded director make every
+reel feel fresh, at the lowest cost.
