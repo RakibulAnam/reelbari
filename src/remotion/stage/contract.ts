@@ -2,6 +2,8 @@ import { readKeyed, readKeys } from "./curves";
 import { readEras } from "./eras";
 import { hash32 } from "./seed";
 import { readTone } from "./tone";
+import { readPropPath, readTravel } from "./travel";
+import { readSurfaces } from "./surfaces";
 import {
   BIND_KINDS, BRIDGE_KINDS, CARRIED_POSES, CHART_KINDS, CLOTH_ACTIONS, COVER_BEATS, CROWD_KINDS, CROWD_STATES, FORMATIONS, FRAME_SURFACES, GHOST_SHOWS,
   GRAPPLE_KINDS, GRIPS, HANDOFF_TARGETS, LENS_STATES, LINK_KINDS, LINK_VARY, MOUNT_PRESETS, OVERLAY_KINDS, PAINT_MEDIA, PAINT_ORDERS, PAINT_THEN, PANEL_LAYOUTS,
@@ -110,9 +112,9 @@ export function readTextFx(v: unknown): TextFx[] {
 
 // ───────────── the shot ─────────────
 /** the v2 keys a direction's shot may carry (and the spellings a model may use for them) */
-export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year"] as const;
+export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting"] as const;
 /** the keys of the cleaned ShotV2 (what a stored staging may hold) */
-export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines"] as const;
+export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting"] as const;
 
 /** A shot's id: lower case, unique in the reel (a duplicate is dropped by readShotIds). */
 export const shotId = (v: unknown) => { const s = str(v, 24)?.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, ""); return s || undefined; };
@@ -189,6 +191,33 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
       const flow = optN(w.flow, -1, 1);
       if (flow !== undefined) wp.flow = flow;
       if (col) wp.color = col;
+      // Phase 2 (A6): what the water is and where it lies; regions and floats for a richer plan (waterplan.ts)
+      const kind = pick(["river", "pond", "flood", "sea", "bath"] as const, w.kind), place = pick(["all", "front", "back", "left", "right", "pool"] as const, w.place ?? w.region);
+      if (kind) wp.kind = kind;
+      if (place) wp.place = place;
+      const regions = objs(w.regions).slice(0, 4).map((g) => {
+        const reg: NonNullable<WaterPlan["regions"]>[number] = {};
+        const id = ident(g.id, 24), k = pick(["river", "pond", "flood", "sea", "bath"] as const, g.kind), pl = pick(["all", "front", "back", "left", "right", "pool"] as const, g.place ?? g.region), cl = pick(["clear", "muddy", "dark", "night"] as const, g.colour ?? g.color);
+        if (id) reg.id = id;
+        if (k) reg.kind = k;
+        if (pl) reg.place = pl;
+        if (cl) reg.colour = cl;
+        for (const f of ["level", "flow", "x", "y", "w", "h", "bank", "shelf"] as const) { const n = f === "flow" ? optN(g[f], -1, 1) : f === "level" ? optN(g[f], 0, 1) : optN(g[f], -2000, 4000); if (n !== undefined) reg[f] = n; }
+        return reg;
+      }).filter((g) => Object.keys(g).length > 0);
+      if (regions.length) wp.regions = regions;
+      const floats = objs(w.floats).slice(0, 6).map((g) => {
+        const kind = ident(g.kind ?? g.what, 16);
+        if (!kind) return undefined;
+        const fl: NonNullable<WaterPlan["floats"]>[number] = { kind };
+        for (const f of ["x", "y", "size"] as const) { const n = optN(g[f], -2000, 4000); if (n !== undefined) fl[f] = n; }
+        const st = pick(["bob", "drift", "sink"] as const, g.state);
+        if (st) fl.state = st;
+        const sa = optN(g.sinkAt ?? g.sink_at, 0, 1);
+        if (sa !== undefined) fl.sinkAt = sa;
+        return fl;
+      }).filter((g): g is NonNullable<WaterPlan["floats"]>[number] => !!g);
+      if (floats.length) wp.floats = floats;
       out.water = wp;
     }
   }
@@ -608,6 +637,32 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
     lines.push(line);
   }
   if (lines.length) out.lines = lines;
+
+  // ── Phase 2, A10: a ride (the world scrolls past a carrier), and props moving on paths ──
+  if (has("travel") || has("ride")) {
+    const tr = readTravel(r.travel ?? r.ride);
+    if (tr) out.travel = tr;
+    else say(c, "a ride with no carrier the engine knows was left out");
+  }
+  const paths = list(r.paths ?? r.along_path, 3).map((p, i) => readPropPath(p, i)).filter((p): p is NonNullable<ReturnType<typeof readPropPath>> => !!p);
+  if (paths.length) out.paths = paths;
+  // ── Phase 2, A1/A9: surfaces people sit, stand and climb on ──
+  if (has("surfaces")) {
+    const sf = readSurfaces(r.surfaces, c.notes).slice(0, 4);
+    if (sf.length) out.surfaces = sf;
+  }
+  // ── Phase 2, A12: how the shot is lit (shadows through a window or a jali, a horror light, a leak, weather at the window) ──
+  if (has("lighting")) {
+    const lt = typeof r.lighting === "string" ? { gobo: r.lighting } : obj(r.lighting) ?? {};
+    const gobo = pick(["window", "blinds", "bars", "jali", "leaves", "fan", "caustics"] as const, lt.gobo), horror = pick(["flicker", "under", "bulb", "sodium", "tube", "emergency"] as const, lt.horror ?? lt.gobo);
+    const win = pick(["rain", "storm", "wind", "snow"] as const, lt.window), leak = optN(lt.leak, 0, 1);
+    const li: NonNullable<ShotV2["lighting"]> = {};
+    if (gobo) li.gobo = gobo;
+    if (horror) li.horror = horror;
+    if (win) li.window = win;
+    if (leak !== undefined && leak > 0) li.leak = leak;
+    if (Object.keys(li).length) out.lighting = li;
+  }
 
   // ── a shot may name its own era (sugar over the reel's era track) ──
   const era = ident(r.era, 24);

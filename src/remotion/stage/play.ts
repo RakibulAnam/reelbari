@@ -177,7 +177,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const acts = run.flatMap(({ sh, i }) => (sh.actions ?? []).map((ac) => ({ ...ac, f: Math.round(starts[i] + ac.t * meta.sceneFrames[i]), end: starts[i] + meta.sceneFrames[i] })));
   /** pieces something is aimed at: they must stay in view, in front of the people watching */
   const targets = new Set(acts.filter((a) => a.kind !== "lift").map((a) => a.to).filter((x): x is string => !!x && layout.placed.some((p) => p.id === x)));
-  const act = playActions(acts, g, actors0.map((a) => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face })), layout, (id) => things.get(id)?.height ?? 0.3);
+  const act = playActions(acts, g, actors0.map((a) => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face })), layout, (id) => things.get(id)?.height ?? 0.3, (id) => things.get(id)?.motion === "float");
   // an action pulls its people into the wind-up, the strike, the stagger, and moves things between hands
   const actors: ActorNow[] = actors0.map((a) => {
     const pz = act.pose[a.who], held = a.who in act.held ? act.held[a.who] : acts.length && typeof a.held === "string" && act.loose.some((l) => l.id === a.held) ? null : a.held;

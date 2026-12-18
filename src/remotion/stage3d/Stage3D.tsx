@@ -23,6 +23,7 @@ import { LensBlur } from "./post/lensblur";
 import { World3D, actor3, head3, joint3, lift3, piece3, x3 } from "./world";
 import { CENTRE, SKY, TitleCard, VfxLayer, WeatherLayer, bubbleFade, type Anchor, type Pt } from "../stage/vfx";
 import { builtMidY } from "./built3";
+import { Phase2World, place3, placeSky } from "./phase2";
 
 /** half a head, in world units: how far the top of a head is above its centre */
 const HEAD_R = 0.85;
@@ -169,8 +170,11 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
   const v2 = aliveOn(pl.staging, pl.shot), tod = hasTimeOfDay(pl), outdoor = pl.plan.place === "outdoor";
   const skyNow = tod ? skyAt(pl.timeOfDay) : null, tilt = skyTilt(pl.set);
   const dim = hasWeatherIntensity(pl) ? weatherDim(pl.shot.weather, pl.weatherIntensity) : 0;
-  const skyCols = skyNow ?? kit.sky(pl.plan.light);
-  scene.background = skyNow || tilt ? sky(skyCols.top, skyCols.bottom, tilt) : world.background();
+  // Phase 2: a set composed from a place recipe brings its own sky (the hour's colours of that place); the ride,
+  // paths, surfaces and lighting are 2D-only for now and Toon World plays those shots as before
+  const place = place3(pl), pSky = skyNow ? null : placeSky(place, pl.timeOfDay, pl.shot.weather ? pl.weatherIntensity : undefined);
+  const skyCols = skyNow ?? pSky ?? kit.sky(pl.plan.light);
+  scene.background = skyNow || tilt || pSky ? sky(skyCols.top, skyCols.bottom, tilt) : world.background();
   // haze gives the far side of a street its distance; rain and fog bring it closer
   scene.fog = kit.id === "toon" && outdoor ? new THREE.Fog(skyCols.bottom, 40 - 26 * dim, 130 - 80 * dim) : outdoor && dim > 0 ? new THREE.Fog(skyCols.bottom, 30, 110 - 60 * dim) : null;
   world.relight(skyNow || dim > 0 || pl.set.lightsOff ? { ...(skyNow ? { day: skyNow.day, sun: skyNow.sun } : {}), dim, off: pl.set.lightsOff } : null);
@@ -256,6 +260,7 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
   return (
     <>
       <primitive object={setRoot} dispose={null} />
+      {place || pl.shot.water || pl.shot.crowds?.length ? <Phase2World pl={pl} place={place} /> : null}
       {post}
     </>
   );

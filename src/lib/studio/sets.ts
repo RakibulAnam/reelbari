@@ -5,6 +5,11 @@ import { arr, ask, pick, str, type Caller, type Source } from "./ask";
 import { pieceId, type Brief, type BriefPlace, type BriefScene, type Look, type Use } from "./brief";
 import type { BuiltPiece } from "./builds";
 import { STAFF } from "./staff";
+import { matchRecipe, modsFromText } from "../../remotion/place/words";
+import { recipeOf } from "../../remotion/place/recipes";
+import { CONDITIONS, CROWDS, PLACE_WEATHERS, SEASONS, WEALTHS } from "../../remotion/place/types";
+import { ERA_YEARS } from "../../remotion/kit/era";
+import type { PlaceRecipeRaw } from "./supervisor";
 
 /**
  * The Set Designer: puts a place's built pieces where the action needs them (left, centre or right), and says
@@ -89,6 +94,40 @@ export function lightFor(place: BriefPlace, scenes: BriefScene[], built: BuiltPi
   return { light, practicals };
 }
 
+/**
+ * The place recipe a set is built from (MASTER item 15; src/remotion/place): chosen in code from the place's name,
+ * kind and what its scenes say, never asked of a model. The planner's own kind decides when the words say nothing
+ * (a "bedroom" with no other clue is a city bedroom, a "village" a homestead yard). The modifiers the words imply
+ * (a rainy night, winter fog, Eid) ride along. The stage draws the set from the recipe once it reads the field;
+ * until then the field is carried and ignored, so nothing about today's render changes.
+ */
+const KIND_RECIPE: Record<string, string> = {
+  bedroom: "bedroom_city", living: "living_room", kitchen: "kitchen_modern", classroom: "classroom", office: "office", shop: "grocery_shop",
+  hospital: "hospital_ward", restaurant: "tea_stall_inside", street: "dhaka_street", market: "bazaar", village: "village_yard", field: "field",
+  river: "river", rooftop: "rooftop", park: "field", gym: "office", other: "village_yard",
+};
+const TIME_HOUR: Record<BriefPlace["time"], number> = { day: 12, evening: 18.3, night: 22 };
+/** the modifiers a role may name, each checked against the place system's own lists */
+const MOD_LISTS: Record<string, readonly string[]> = { season: SEASONS, weather: PLACE_WEATHERS, condition: CONDITIONS, wealth: WEALTHS, crowd: CROWDS, era: Object.keys(ERA_YEARS) };
+export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: PlaceRecipeRaw): { id: string; time: number; [k: string]: string | number } {
+  const said = scenes.map((s) => `${s.seen ?? ""}`).join(" ");
+  const named = matchRecipe(place.name);
+  // the place's own name decides first; its scenes only when the name says nothing
+  const m = named.score > 0 ? named : matchRecipe(`${place.name} ${said}`);
+  const byKind = KIND_RECIPE[place.kind] ?? (place.indoor ? "bedroom_city" : "village_yard");
+  // a match that contradicts indoors/outdoors is not trusted (a "river" mentioned in a bedroom scene)
+  const fits = (r: { group: string; outdoor: boolean }) => !(r.group === "interior" && !place.indoor) && !(r.outdoor && place.indoor && r.group !== "vehicle");
+  // the Supervisor's recipe, when it is one of ours and fits indoors or outdoors; else what the words match; else the kind's
+  const told = ai?.recipe ? recipeOf(ai.recipe.trim().toLowerCase().replace(/[\s-]+/g, "_")) : undefined;
+  const id = told && told.id !== "memory_flashback" && fits(told) ? told.id : m.score >= 4 && fits(m.recipe) ? m.recipe.id : byKind;
+  const mods = modsFromText(`${place.name} ${said}`);
+  const out: { id: string; time: number; [k: string]: string | number } = { id, time: TIME_HOUR[place.time] ?? 12 };
+  for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = mods[k]; if (typeof v === "string") out[k] = v; }
+  // a modifier the Supervisor named wins over the words' guess, when it is a real one
+  for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = ai?.[k]?.trim().toLowerCase().replace(/[\s-]+/g, "_"); if (v && MOD_LISTS[k].includes(v)) out[k] = v; }
+  return out;
+}
+
 /** the stage is about 320 cm wide in the builds' own centimetres, and the engine keeps 11 cm between pieces */
 const STAGE_CM = 320, GAP_CM = 11;
 const SLOT_X: Record<Slot, number> = { left: 20, center: 50, right: 80 };
@@ -105,7 +144,7 @@ function narrowed(b: Build, k: number): Build {
  * `{ kind: "built", build }` (or the kit's piece, or a designed thing) at the x its slot gives. Pieces that
  * stand on the floor must fit across the stage: when they do not, what no scene uses is left out first.
  */
-export function planSet(place: BriefPlace, look: Look, pi: number, placement: Placement, built: BuiltPiece[], scenes: BriefScene[], things: Map<string, string>): { plan: SetPlan; builds: Build[]; pieces: BuiltPiece[] } {
+export function planSet(place: BriefPlace, look: Look, pi: number, placement: Placement, built: BuiltPiece[], scenes: BriefScene[], things: Map<string, string>, recipe?: PlaceRecipeRaw): { plan: SetPlan; builds: Build[]; pieces: BuiltPiece[] } {
   const hung = (b: BuiltPiece) => b.build?.hangs !== undefined;
   let keep = placement.pieces.flatMap((p) => { const b = built.find((x) => x.order.id === p.build); return b ? [{ b, slot: p.slot }] : []; });
   const floorOf = () => keep.filter((k) => !hung(k.b));
@@ -134,6 +173,15 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     if (over() > 0 && floorOf().filter(furniture).length === 1 && floorOf().length === 1) { keep = keep.map((x) => (hung(x.b) || !x.b.build ? x : { ...x, b: { ...x.b, build: narrowed(x.b.build, (STAGE_CM - 10) / widthOf(x.b)) } })); break; }
     if (over() > 0 && floorOf().length > 1) { const drop = spare([...floorOf()]).sort((x, y) => x.b.order.usedBy.length - y.b.order.usedBy.length || widthOf(y.b) - widthOf(x.b))[0]; keep = keep.filter((x) => x !== drop); }
   }
+  // an outdoor place composed from a recipe draws its own trees, banana plants and bushes (place/parts/veg.tsx):
+  // a box-built stand-in for them would stand in front of the real ones, so greenery that is only decor is left out
+  const placeRecipe = recipeFor(place, scenes, recipe);
+  if (!place.indoor) {
+    const green = /\b(?:trees?|banana|palms?|bamboo|bush(?:es)?|shrubs?|plants?|grass|flowers?|hedge|foliage|leaves)\b|গাছ|কলা|বাঁশ|ঝোপ/i;
+    const decorGreen = (k: (typeof keep)[number]) => !k.b.kit && !things.has(k.b.order.id) && !aimedAt.has(k.b.order.id) && k.b.order.use === "decor" && green.test(`${k.b.order.id} ${k.b.order.what ?? ""}`);
+    // even when that leaves the set bare: the composed place itself is the set (it has its own trees and plants)
+    keep = keep.filter((k) => !decorGreen(k));
+  }
   const rank = (s: Slot) => SLOTS.indexOf(s);
   const floor = keep.filter((k) => !hung(k.b)).sort((x, y) => rank(x.slot) - rank(y.slot));
   const crowded = floor.length > 3 || new Set(floor.map((k) => k.slot)).size < floor.length;
@@ -148,6 +196,6 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     if (b.kit) return { id: b.order.id, kind: b.kit, x };
     return { id: b.order.id, kind: "built", build: b.order.id, x };
   });
-  const plan = { place: place.indoor ? "room" : "outdoor", light, wall: surf.wall, floor: surf.floor, backdrop: place.indoor ? "none" : place.backdrop === "none" ? "village" : place.backdrop, pieces } as SetPlan;
+  const plan = { place: place.indoor ? "room" : "outdoor", light, wall: surf.wall, floor: surf.floor, backdrop: place.indoor ? "none" : place.backdrop === "none" ? "village" : place.backdrop, pieces, recipe: placeRecipe } as SetPlan;
   return { plan, builds: keep.flatMap((k) => (k.b.build && !things.has(k.b.order.id) ? [k.b.build] : [])), pieces: keep.map((k) => k.b) };
 }

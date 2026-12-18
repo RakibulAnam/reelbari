@@ -13,7 +13,9 @@ import { MOVE_GUIDE, TRANSITION_GUIDE, directMoves, directTransitions, type CamS
 export type Framing = { at: number; shot: "wide" | "medium" | "close" | "two" | "insert"; on?: string; angle?: "eye" | "low" | "high" | "side" };
 /** acts that ARE the moment: when somebody does one, the camera is on them */
 const BIG_ACTS = /fingerUp|point|throw|swing|give|stop|beg|cheer|facepalm|startled|laugh|cry|run/;
-export type CameraContext = { seen?: string; action?: string; onStage: string[]; say: string | null; beat: string; focus: string; event: string; emotion: string; inserts: string[]; line: string; newPlace: boolean }[];
+export type CameraContext = { seen?: string; action?: string; onStage: string[]; say: string | null; beat: string; focus: string; event: string; emotion: string; inserts: string[]; line: string; newPlace: boolean;
+  /** Phase 2: a crowd has gathered (shown once wide when it first appears), a ride (what carries them), water people stand in */
+  crowd?: boolean; ride?: string; water?: boolean }[];
 const SHOTS = ["wide", "medium", "close", "two", "insert"] as const, ANGLES = ["eye", "low", "high", "side"] as const;
 
 /** Who is on stage in each scene, and what can be shown in an insert, read back from a validated staging. */
@@ -33,7 +35,8 @@ export function cameraContext(staging: Staging, brief: Brief): CameraContext {
     }
     const s = brief.scenes[i];
     const big = entries.filter(({ k }) => k.pose && BIG_ACTS.test(k.pose) && k.t > 0.02).sort((x, y) => y.k.t - x.k.t)[0];
-    return { seen: s?.seen, action: big ? `${big.who} ${String(big.k.pose).replace(/^sit:/, "")} at ${big.k.t.toFixed(2)}` : undefined, onStage: [...during], say: sh.say ?? null, beat: s?.beat ?? "build", focus: s?.focus ?? "", event: s?.event ?? "none", emotion: s?.emotion ?? "neutral", inserts: (staging.sets[set]?.pieces ?? []).map((p) => p.id), line: s?.line ?? "", newPlace };
+    return { seen: s?.seen, action: big ? `${big.who} ${String(big.k.pose).replace(/^sit:/, "")} at ${big.k.t.toFixed(2)}` : undefined, onStage: [...during], say: sh.say ?? null, beat: s?.beat ?? "build", focus: s?.focus ?? "", event: s?.event ?? "none", emotion: s?.emotion ?? "neutral", inserts: (staging.sets[set]?.pieces ?? []).map((p) => p.id), line: s?.line ?? "", newPlace,
+      ...(sh.crowds?.length ? { crowd: true } : {}), ...(sh.travel ? { ride: `${sh.travel.carrier}${sh.travel.view === "window" ? " (inside)" : ""}` } : {}), ...(sh.water ? { water: true } : {}) };
   });
 }
 
@@ -70,6 +73,7 @@ You do NOT decide: where anybody stands, what they do, the set.
 
 RULES
 - Scene 1 and every scene marked NEW PLACE open on a wide, then go in.
+- A scene marked CROWD shows the gathering wide the first time it appears; a RIDE scene opens wide on the vehicle moving through the world (or inside it), then goes in; IN WATER keeps people at least medium so the water line is seen.
 - KEY ACTION (who does what, and when): at that moment the camera is a medium on that person, starting just before it, so the gesture is seen whole. Never a close (it cuts the arm off) and never on somebody else.
 - 2 or 3 framings for most lines; 1 for a very short line.
 - Never the same shot and angle twice in a row, within a scene or from one scene to the next.
@@ -114,6 +118,13 @@ export function repairCamera(raw: CameraRaw["shots"], ctx: CameraContext): Frami
     list[0].at = 0;
     // a new place is understood before anybody is looked at
     if (c.newPlace && list[0].shot !== "wide") list = [{ at: 0, shot: "wide" } as Framing, ...list.map((f, n) => ({ ...f, at: Math.max(n === 0 ? 0.35 : 0.5, f.at) }))].slice(0, 3);
+    // Phase 2: a crowd seen for the first time, or a ride, is shown whole before anybody is looked at; people in water
+    // are never framed so close that the water line is out of the picture
+    const fresh = (c.crowd && !ctx[i - 1]?.crowd) || (!!c.ride && ctx[i - 1]?.ride !== c.ride);
+    if (fresh && !c.newPlace && list[0].shot !== "wide") list = [{ at: 0, shot: "wide" } as Framing, ...list.map((f, n) => ({ ...f, at: Math.max(n === 0 ? 0.35 : 0.5, f.at) }))].slice(0, 3);
+    if (c.water) for (const f of list) if (f.shot === "close") f.shot = "medium";
+    // on a ride the set's pieces stay home (the vehicle is drawn by the ride itself): an insert becomes the rider
+    if (c.ride) for (const f of list) if (f.shot === "insert") { const who = c.say && c.onStage.includes(c.say) ? c.say : c.onStage[0]; if (who) { f.shot = "medium"; f.on = who; } else { f.shot = "wide"; delete f.on; } }
     // a framing nobody could tell from the one before it is changed
     const first = list[0];
     if (prev && first.shot === prev.shot && (first.on ?? "") === (prev.on ?? "") && (first.angle ?? "eye") === (prev.angle ?? "eye")) {
@@ -158,7 +169,7 @@ export function cameraKit(ctx: CameraContext, camera: Framing[][], style: CamSty
 }
 
 export async function shootReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number, style: CamStyle = { register: "comic", preset: "comic" }): Promise<Shooting> {
-  const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
+  const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}${c.crowd ? "CROWD | " : ""}${c.ride ? `RIDE: ${c.ride} | ` : ""}${c.water ? "IN WATER | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
   let kept: CameraRaw["shots"] = [];
   const { value, source } = await ask(call, "camera", {
     system: cameraSystem(), user: `Story: ${story}\nThe reel's tone: ${style.preset} (${style.register}).\nThe scenes (${ctx.length}, so ${ctx.length} shots):\n${scenes}\n\nFrame them. Return the JSON now.`, schema: CameraSchema,

@@ -19,6 +19,15 @@ import { DIM, HOLDS, solve, type Held } from "./rig";
 import { artStyle } from "./styles";
 import type { CamKey, Light } from "./types";
 import { MadeLayer, type SurfaceBox } from "../text/MadeLayer";
+import { PlaceLayer } from "../place/PlaceLayer";
+import { CrowdLayer } from "../crowd/CrowdLayer";
+import { SurfaceLayer } from "../crowd/supports";
+import { styleOf as crowdStyleOf } from "../crowd/CrowdLayer";
+import { placeDecl } from "./surfaces";
+import { Floaters, WaterBody, WaterCut, Reflection, actorCut, reflectionClip } from "./water";
+import { CastShadow, Gobo, HorrorLight, RoofLeak, WetGround, WindowWeather } from "./light2d";
+import { PathPropView, TravelCarrier, TravelWorld, VehicleWindow, rideTransform, travelLookFor } from "./travelview";
+import { actorBoxes, crowdContacts, footed, looseTransform, phase2Of, seatRiders } from "./phase2";
 
 /**
  * The stage: plays a staging (types.ts) in an art style (styles/). The stage knows where everything is and
@@ -82,7 +91,13 @@ function placeOf(pl: Play, id: string, headK: number): { c: Pt; r: number; kind:
 
 export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timeline, durationInFrames, from }) => {
   const frame = useCurrentFrame();
-  const pl = playScene(timeline, scene, index, frame, durationInFrames, from);
+  const pl0 = playScene(timeline, scene, index, frame, durationInFrames, from);
+  // ───── Phase 2 (place, water, ride, moving set): only what the staging asks for; an old reel gets none of it ─────
+  const p2 = phase2Of(pl0, timeline.template, timeline.fps, durationInFrames, pl0.dark);
+  // on a ride everybody takes a seat on the carrier; on a moving set they lean against the roll
+  const seated = p2.travel && p2.travelNow ? seatRiders(pl0.actors, p2.travel, p2.travelNow) : pl0.actors;
+  const footing = footed(seated, pl0, p2.sec);
+  const pl: Play = footing === pl0.actors ? pl0 : { ...pl0, actors: footing };
   const { g, shot, plan, layout, things, actors, speaker, talking, talk, screen, chars } = pl;
   const rigHeld = (h: string | null): Held => ((HOLDS as readonly string[]).includes(h ?? "") ? (h as Held) : null);
   const style = artStyle(timeline.template);
@@ -106,9 +121,11 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   // camera: cut to this scene's first framing, then move or cut between its keys
   // a lift carries people up and out of the picture: the camera stays where it was
   const camActors = actors.some((a) => a.lift) ? actors.map(unlift) : actors;
-  let box = frameFor(pl.cam, camActors, layout.marks, style.head);
+  // on a ride the set's pieces are not drawn: an insert on one looks at the whole ride instead
+  const rideCam = (k: CamKey): CamKey => (p2.travel && k.size === "insert" ? { ...k, size: "wide" } : k);
+  let box = frameFor(rideCam(pl.cam), camActors, layout.marks, style.head);
   if (pl.camFrom && pl.glide < 1) {
-    const a = frameFor(pl.camFrom, camActors, layout.marks, style.head);
+    const a = frameFor(rideCam(pl.camFrom), camActors, layout.marks, style.head);
     box = { cx: mix(a.cx, box.cx, pl.glide), cy: mix(a.cy, box.cy, pl.glide), h: mix(a.h, box.h, pl.glide) };
   }
   box = { ...box, h: box.h / pl.push };
@@ -157,8 +174,15 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       </g>
     );
     const placed = !a.clip ? body : (() => { const id = `${uid}c${a.who}`; return <><clipPath id={id}><rect x={a.clip.x} y={a.clip.y - 400} width={a.clip.w} height={a.clip.h + 400} /></clipPath><g clipPath={`url(#${id})`}>{body}</g></>; })();
-    if (!a.tune && !a.variant) return <g key={a.who}>{placed}</g>;
-    return <g key={a.who}>{tuned(a, placed)}</g>;
+    if (!a.tune && !a.variant && !p2.regions.length && !p2.sun) return <g key={a.who}>{placed}</g>;
+    // Phase 2: a composed place casts the sun's shadow of everybody standing on the floor (light2d.tsx), and water
+    // a reflection of whoever stands on its bank (water.tsx); the body is the same drawing, flattened or mirrored
+    const wet = p2.regions.length ? actorCut(p2.regions, a, g) : null;
+    const seen = a.variant !== "none" && a.variant !== "hidden" && a.variant !== "eyes";
+    const shadow = p2.sun && seen && a.layer === "floor" && !a.lift && !wet?.region ? <CastShadow foot={{ x: a.x, y: a.y }} sun={p2.sun} footW={(a.thingPx ? a.thingPx * 0.22 : 90 * a.scale)}>{body}</CastShadow> : null;
+    const bank = seen && !wet?.region ? p2.regions.find((r) => r.place !== "all" && !r.container && a.x > r.x0 && a.x < r.x1 && a.y <= r.y0 + 12 && a.y >= r.y0 - 160) : undefined;
+    const mirror = bank ? <Reflection uid={`${uid}rf${a.who}`} axis={a.y} frame={g} clipD={reflectionClip(bank, g)} tint={bank.palette.tint}>{body}</Reflection> : null;
+    return <g key={a.who}>{shadow}{mirror}{tuned(a, placed)}</g>;
   };
   /**
    * Contract v2 per-actor numbers, drawn: wading (the body is cut at the water line, with a ripple round it), a turn
@@ -170,7 +194,12 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const tall = a.thingPx ?? 540 * a.scale;
     let out = inner;
     const depth = typeof t.depth === "number" && Number.isFinite(t.depth) ? clamp(t.depth) : 0;
-    if (depth > 0.01) {
+    // Phase 2: standing in a water region, the body is cut by its real surface and sunk into the bed (water.tsx);
+    // with no region the Phase-1 per-actor depth below draws exactly as before
+    const cut = p2.regions.length ? actorCut(p2.regions, a, g) : null;
+    if (cut?.region) {
+      out = <WaterCut uid={`${uid}wc${a.who}`} lineY={cut.lineY} sink={cut.sink} x={a.x} w={a.thingPx ? a.thingPx * 0.4 : 150 * a.scale} frame={g + a.who.length * 7} palette={cut.region.palette} style={skey} moving={a.walking} dark={ownDark}>{out}</WaterCut>;
+    } else if (depth > 0.01) {
       const wy = a.y - depth * tall * 1.04, w = (a.thingPx ? a.thingPx * 0.4 : 150 * a.scale), id = `${uid}d${a.who}`;
       out = <><clipPath id={id}><rect x={a.x - 2000} y={wy - 4000} width={4000} height={4000} /></clipPath><g clipPath={`url(#${id})`}>{out}</g>{waterCut(a.x, wy, w, g + a.who.length * 7)}</>;
     }
@@ -201,7 +230,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     // a piece taking off rises, drifts and tilts about its middle; whoever rides it is drawn inside it
     const l = pl.act.lifted[p.id];
     if (l) return `translate(${l.dx.toFixed(1)} ${(-l.dy).toFixed(1)}) rotate(${l.rot.toFixed(2)} ${p.x + p.w / 2} ${FLOOR + BASE - 160})`;
-    const t = pl.act.topple[p.id]; if (!t) return undefined; if (p.kind === "thing" && (things.get(p.thing ?? "")?.parts.length ?? 0) >= 3) return undefined; const base = FLOOR + BASE - 30, px = t.angle > 0 ? p.x + p.w * 0.8 : p.x + p.w * 0.2; return `translate(${t.slide} 0) rotate(${t.angle} ${px} ${base})`; };
+    const t = pl.act.topple[p.id]; if (!t) return p.def.row === "floor" || p.kind === "thing" ? looseTransform(pl, p2.sec, p, FLOOR + BASE - 30) : undefined; if (p.kind === "thing" && (things.get(p.thing ?? "")?.parts.length ?? 0) >= 3) return undefined; const base = FLOOR + BASE - 30, px = t.angle > 0 ? p.x + p.w * 0.8 : p.x + p.w * 0.2; return `translate(${t.slide} 0) rotate(${t.angle} ${px} ${base})`; };
   const piece = (pp: PP, part: "Back" | "Over", i: number) => {
     const { p } = pp;
     if (p.kind === "thing") {
@@ -304,7 +333,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const shell = day
     ? <>{shellOf(day.shell[0], "")}{day.shell[2] > 0.004 ? <g opacity={day.shell[2]}>{shellOf(day.shell[1], "b")}</g> : null}</>
     : <style.Shell plan={plan} frame={g} uid={uid} dark={ownDark} night={night} />;
-  const life = style.paint ? restyle(<Life plan={plan} frame={g} night={night} />, style.paint, ctx, "life") : <Life plan={plan} frame={g} night={night} />;
+  const life = p2.place ? null : style.paint ? restyle(<Life plan={plan} frame={g} night={night} />, style.paint, ctx, "life") : <Life plan={plan} frame={g} night={night} />;
   // the room is part of the set (it rocks with it); an outdoor backdrop is the world
   const room = plan.place !== "outdoor";
   const wrap = (t: string, n: React.ReactNode) => (t ? <g transform={t}>{n}</g> : n);
@@ -348,6 +377,34 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     if (id === "wall" && plan.place !== "outdoor") return onScreen(toScreen({ x: W / 2, y: FLOOR - 560 }), 760 * v.s, 0.64);
     return null;
   };
+  // ───── Phase 2, drawn ─────
+  // the camera's centre off the stage centre (stage px): a composed place's far layers move less than the set
+  const pan = { x: (W / 2 - v.tx) / v.s - W / 2, y: (H / 2 - v.ty) / v.s - H / 2 };
+  const tr = p2.travel, trNow = p2.travelNow, inside = !!tr && (tr.view === "window" || tr.carrier === "plane");
+  const trLook = travelLookFor(timeline.template);
+  const placeBack = p2.place && !tr ? <PlaceLayer plan={p2.place} frame={g} part="back" style={timeline.template} pan={pan} hour={pl.timeOfDay} weatherK={shot.weather ? pl.weatherIntensity : undefined} setT={setT} worldT={worldT} ownLight={false} uid={`${uid}pl`} /> : null;
+  const placeFront = p2.place && !tr ? <PlaceLayer plan={p2.place} frame={g} part="front" style={timeline.template} pan={pan} hour={pl.timeOfDay} weatherK={shot.weather ? pl.weatherIntensity : undefined} ownLight={false} uid={`${uid}pf`} /> : null;
+  const rainy = /rain|storm/.test(shot.weather ?? "");
+  const open = p2.regions.find((r) => !r.container) ?? p2.regions[0];
+  const water = p2.regions.length ? <>
+    <WaterBody regions={p2.regions} frame={g} uid={`${uid}wa`} style={skey} rain={rainy ? pl.weatherIntensity : 0} seed={pl.seed} dark={ownDark} />
+    {open && shot.water?.floats?.length ? <Floaters uid={`${uid}fl`} region={open} items={shot.water.floats} frame={g} shotT={pl.shotT} seed={pl.seed} style={skey} dark={ownDark} /> : null}
+  </> : null;
+  const wetGround = p2.place?.outdoor && rainy && !p2.regions.some((r) => r.place === "all") ? <WetGround y0={FLOOR} frame={g} uid={`${uid}wg`} strength={0.4 + 0.5 * pl.weatherIntensity} seed={pl.seed} /> : null;
+  // crowds: the people behind the front row are drawn before it, the rest after it; they keep out of the named actors' way
+  // the people behind the leads go out of focus as the camera closes in, so a medium or a close-up stays readable
+  const crowdSoft = Math.max(0, Math.min(1, (v.s - 1.35) / 1.0));
+  const crowdIn = (z: [number, number], n: number) => (shot.crowds?.length ? <CrowdLayer soft={crowdSoft} crowds={shot.crowds} layout={layout} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} style={timeline.template} dark={ownDark} zoom={v.s} contacts={crowdContacts(pl)} avoid={actorBoxes(actors)} pointOf={(id) => placeOf(pl, id, style.head)?.c ?? null} surfaces={shot.surfaces} backdrop={plan.backdrop} zRange={z} uid={`${uid}cr${n}`} /> : null);
+  const benches = shot.surfaces?.length && !shot.crowds?.length ? <SurfaceLayer surfaces={shot.surfaces.map(placeDecl)} style={crowdStyleOf(timeline.template)} dark={ownDark} /> : null;
+  const paths = (shot.paths ?? []).map((sp, i) => <PathPropView key={`pp${i}`} spec={sp} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} light={dark ? "night" : plan.light === "evening" ? "evening" : "day"} groundY={FLOOR + 300} />);
+  // the shot's own light: a window's or a jali's pattern on the floor, a leak, the weather at the window, a horror light
+  const lit = shot.lighting;
+  const win = lit?.window ? layout.placed.find((q) => q.kind === "window") : undefined, winM = win ? layout.marks[win.id] : undefined;
+  const lighting = lit ? <>
+    {lit.gobo ? <Gobo kind={lit.gobo} x={W * 0.14} y={FLOOR + 40} w={W * 0.6} h={420} skew={-16 * (p2.sun?.side ?? 0.4)} frame={g} strength={dark ? 0.35 : 0.55} uid={`${uid}gb`} seed={pl.seed} /> : null}
+    {lit.leak && plan.place === "room" ? <RoofLeak x={W * 0.64} ceilingY={140} floorY={FLOOR + 260} frame={g} intensity={lit.leak} shotT={pl.shotT} seed={pl.seed} uid={`${uid}lk`} /> : null}
+    {lit.window && win && winM ? <WindowWeather x={win.x + win.w * 0.12} y={winM.y - winM.h * 0.4} w={win.w * 0.76} h={winM.h * 0.8} kind={lit.window} frame={g} intensity={pl.weatherIntensity || 0.8} seed={pl.seed} uid={`${uid}ww`} /> : null}
+  </> : null;
   const fxTitle = !!shot.title?.fx?.length;
   const cts = contactsOf(pl as unknown as Record<string, unknown>);
   const contacts = live ? [...cts.bus, ...cts.written] : cts.written;
@@ -367,8 +424,19 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           {tl.vignette > 0 ? <radialGradient id={`${uid}vig`} cx="50%" cy="48%" r="72%"><stop offset="0.55" stopColor="#000" stopOpacity={0} /><stop offset="1" stopColor="#000" stopOpacity={tl.vignette} /></radialGradient> : null}
         </defs>
         <g transform={`translate(${v.tx} ${v.ty}) scale(${v.s})`}>
-          {wrap(worldT, <>{room ? null : shell}{life}</>)}
-          {wrap(setT, <>{room ? shell : null}
+          {tr && trNow ? (
+            // a ride: the world scrolls past the carrier, or past the windows from inside; the set's own pieces stay home
+            <g filter={style.wobble ? `url(#${uid}wob)` : undefined}>
+              {inside ? <VehicleWindow travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tr`} /> : <><TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tr`} part="back" overcast={/rain|storm|fog|mist|cloud/.test(shot.weather ?? "")} /><TravelCarrier travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} /></>}
+              {/* on a ride only a crowd seated on the carrier rides along; a crowd planned for standing ground would hang in the air */}
+              {(() => { const aboard = (shot.crowds ?? []).filter((c) => c && (c.kind === "vehicles" || /^on\(/.test(String(c.region ?? "")))); return aboard.length ? <CrowdLayer soft={crowdSoft} crowds={aboard} layout={layout} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} style={timeline.template} dark={ownDark} zoom={v.s} contacts={crowdContacts(pl)} avoid={actorBoxes(actors)} pointOf={(id) => placeOf(pl, id, style.head)?.c ?? null} surfaces={shot.surfaces} backdrop={plan.backdrop} uid={`${uid}cr0`} /> : null; })()}
+              <g transform={inside ? undefined : rideTransform(tr, trNow)}>{[...actors].sort((a, b) => a.y - b.y).map(drawActor)}</g>
+              {paths}
+              {inside ? null : <TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tf`} part="front" />}
+            </g>
+          ) : <>
+          {placeBack ?? wrap(worldT, <>{room ? null : shell}{life}</>)}
+          {wrap(setT, <>{room && !p2.place ? shell : null}
           <g filter={style.wobble ? `url(#${uid}wob)` : undefined}>
             {row("wall").map((pp, i) => piece(pp, "Back", i))}
             {row("back").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => (
@@ -379,18 +447,25 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
               </g>
             ))}
             {row("floor").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}</g>)}
+            {wetGround}{water}{benches}
+            {crowdIn([-1e9, FLOOR + 300], 0)}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
             {actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
             {/* whoever rides or sits at an aimed-at piece (the rickshaw's passenger and puller) is drawn inside it, as in the back row */}
             {pps.filter((pp) => pl.targets.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}{actors.filter((a) => a.layer === pp.p.id).map((a) => drawActor(a.lift?.piece === pp.p.id ? unlift(a) : a))}{piece(pp, "Over", i)}</g>)}
+            {crowdIn([FLOOR + 300, 1e9], 1)}
             {actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
+            {paths}
             {/* what is in the air or has come to rest on the ground: the ball, the shoe, the dropped glass */}
             {pl.act.loose.map((l) => { const th = things.get(l.id); if (!th) return null; const px = Math.min(260, Math.max(140, (th.height ?? 0.3) * 540));
               return <g key={l.id}><ellipse cx={l.x} cy={l.y + 6} rx={px * 0.34 * Math.max(0.4, 1 - l.lift / 700)} ry={12} fill="#000" opacity={0.2} /><g transform={`translate(${l.x} ${l.y - l.lift}) rotate(${l.rot} 0 ${-px * 0.42})`}><ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} /></g></g>; })}
             {/* the moment of impact */}
             {(live && cts.bus.length ? [] : pl.act.bursts).map((b, i) => { const r = 60 + b.age * 16, pts = Array.from({ length: 16 }, (_, k) => { const a2 = (k / 16) * Math.PI * 2 + i, rr = k % 2 ? r * 0.45 : r; return `${b.x + Math.cos(a2) * rr},${b.y + Math.sin(a2) * rr}`; }).join(" ");
               return <polygon key={i} points={pts} fill="#ffe14d" stroke="#1d1b2e" strokeWidth={9} strokeLinejoin="round" opacity={1 - b.age / 9} />; })}
+            {lighting}
           </g></>)}
+          {placeFront ? wrap(p2.place?.outdoor ? worldT : setT, placeFront) : null}
+          </>}
           {day ? (
             <>
               {/* a continuous night: the same layers as a night set, each faded in with how dark the hour is */}
@@ -403,7 +478,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
               {dk > 0.3 && nm.mode === "wash" ? lightsIn(lights.map((l, i) => l.kind === "spot" ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.5} fill="#ffe45c" opacity={0.4 * dk} style={{ mixBlendMode: "multiply", filter: "blur(8px)" }} /> : null)) : null}
             </>
           ) : <>
-          {plan.light === "evening" && nm.mode === "dark" ? <rect width={W} height={H} fill="#ffcf9e" style={{ mixBlendMode: "multiply" }} opacity={0.55} /> : null}
+          {/* a composed place already colours itself for its hour and weather (place/light.ts): only a touch of the warm light, for the people */}
+          {plan.light === "evening" && nm.mode === "dark" ? <rect width={W} height={H} fill="#ffcf9e" style={{ mixBlendMode: "multiply" }} opacity={p2.place ? (/rain|storm/.test(shot.weather ?? p2.place.mods.weather ?? "") ? 0.12 : 0.25) : 0.55} /> : null}
           {dark && nm.mode !== "own" ? <rect width={W} height={H} fill={nm.mode === "dark" && plan.place === "outdoor" && nm.deep > 0.1 ? "#7c8cc8" : nm.color} mask={`url(#${uid}dark)`} style={{ mixBlendMode: "multiply" }} /> : null}
           {dark && nm.deep > 0 ? <rect width={W} height={H} fill="#0a0d24" opacity={plan.place === "outdoor" ? nm.deep * 0.4 : nm.deep} mask={`url(#${uid}dark)`} /> : null}
           {dark && nm.glow > 0 ? lights.map((l, i) => l.kind === "spot"
@@ -413,6 +489,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           {dark && nm.mode === "wash" ? lights.map((l, i) => l.kind === "spot" ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.5} fill="#ffe45c" opacity={0.4} style={{ mixBlendMode: "multiply", filter: "blur(8px)" }} /> : null) : null}
           </>}
         </g>
+        {lit?.horror ? <HorrorLight kind={lit.horror} frame={g} uid={`${uid}hl`} seed={pl.seed} x={W / 2} y={0} floorY={FLOOR + 300} /> : null}
         {/* the hour's colour and the tone's, laid over the whole picture */}
         {day && day.tintOp > 0.005 ? <rect width={W} height={H} fill={day.tint} opacity={day.tintOp * GRADE_K[skey].tint} style={{ mixBlendMode: "multiply" }} /> : null}
         {tl.tintOp > 0 ? <rect width={W} height={H} fill={tl.tint} opacity={tl.tintOp} style={{ mixBlendMode: "multiply" }} /> : null}

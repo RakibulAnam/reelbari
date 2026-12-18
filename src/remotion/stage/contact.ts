@@ -2,6 +2,9 @@ import type { SceneTimeline } from "../schema";
 import { actionContacts, type Body } from "./action";
 import { castAt, type ActorNow } from "./play";
 import type { Staging } from "./types";
+import { setMotionCues } from "./setmotion";
+import { pathContacts } from "./travel";
+import { shotSeed } from "./seed";
 
 /**
  * The CONTACT BUS (MASTER A16j, 07 §7.2 "coupled events"): every frame where something LANDS, with where and how
@@ -156,6 +159,17 @@ function compute(tl: SceneTimeline, st: Staging, fps: number): Contact[] {
       const near = mine().filter((c) => c.source !== "walk" && Math.abs(c.f - f) <= 4).sort((a, b) => Math.abs(a.f - f) - Math.abs(b.f - f))[0];
       if (near) { if (!near.text && typeof x.text === "string") near.text = x.text; continue; }
       push({ f, shot: i, kind: "bang", x: m?.x ?? 540, y: m?.y ?? 1300, strength: 0.7, ...(m ? { on: x.at } : {}), ...(typeof x.text === "string" ? { text: x.text } : {}), source: "fx" });
+    }
+    // ── Phase 2: a moving set (a quake's jolt, a stumble on a rocking deck, a cup sliding into the rail) and a prop
+    //    on a path landing (a ball's bounces). Only shots that carry setMotion or paths get any. ──
+    if (shot.setMotion) {
+      const sec = len / fps, seed = shotSeed(st, i);
+      const actors = here.actors0.map((a) => ({ who: a.who, x: a.x, y: a.y }));
+      const loose = layout.placed.filter((p) => p.def.row === "floor" || p.kind === "thing").map((p) => ({ id: p.id, x: p.x + p.w / 2, w: p.w }));
+      for (const c of setMotionCues(shot.setMotion, sec, seed, { actors, loose })) push({ f: s0 + c.t * len, shot: i, kind: c.kind, x: c.x, y: c.y, strength: c.strength, ...(c.by ? { by: c.by } : {}), ...(c.on ? { on: c.on } : {}), source: "set" });
+    }
+    for (const p of Array.isArray(shot.paths) ? shot.paths : []) {
+      for (const c of pathContacts(p)) push({ f: s0 + clamp(c.t) * len, shot: i, kind: "land", x: c.x, y: c.y, strength: c.strength, thing: p.id, source: "action" });
     }
     // ── a scripted shake is something landing hard, unless a contact already explains it ──
     for (const t of Array.isArray(shot.shakes) ? shot.shakes : []) {

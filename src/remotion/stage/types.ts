@@ -301,7 +301,13 @@ export type Line = { who: string; text?: string; t?: number; flow?: LineFlow; sa
 /** a direction, keyable; "set_down" makes the room the world (roll past ±30° in set frame needs it) */
 export type Gravity = { dir: Vec3 | "set_down"; magnitude?: number; keys?: { t: number; dir: Vec3 }[] };
 /** the water line of the shot: `level` 0 (floor) .. 1 (top of the set), keyable */
-export type WaterPlan = { level: Keyed; flow?: number; color?: string };
+export type WaterPlan = { level: Keyed; flow?: number; color?: string;
+  /** Phase 2 (A6): what the water is and where it lies on the floor (waterplan.ts reads them; left out, it is guessed from the set) */
+  kind?: "river" | "pond" | "flood" | "sea" | "bath"; place?: "all" | "front" | "back" | "left" | "right" | "pool";
+  /** Phase 2 (A6): a richer plan: up to 4 regions (one open waterline, plus small vessels) */
+  regions?: { id?: string; kind?: string; place?: string; level?: number; flow?: number; colour?: string; x?: number; y?: number; w?: number; h?: number; bank?: number; shelf?: number }[];
+  /** Phase 2 (A6): what floats on it (a slipper, a pot, a paper boat...), at most 6 */
+  floats?: { kind: string; x?: number; y?: number; size?: number; state?: "bob" | "drift" | "sink"; sinkAt?: number }[] };
 
 export type ShotV2 = {
   /** a name other shots can link to */
@@ -332,6 +338,14 @@ export type ShotV2 = {
   type?: TypeTrack;
   frame?: FramePlan;
   lines?: Line[];
+  /** Phase 2 (A10): the shot is a ride: the world scrolls past a carrier (travel.ts readTravel) */
+  travel?: import("./travel").Travel;
+  /** Phase 2 (A10 S4): props moving on paths: a ball bouncing, a kite, a paper boat (travel.ts readPropPath), at most 3 */
+  paths?: import("./travel").PropPath[];
+  /** Phase 2 (A1/A9): surfaces people sit, stand or climb on (surfaces.ts readSurfaces), at most 4 */
+  surfaces?: import("./surfaces").SurfaceDecl[];
+  /** Phase 2 (A12): a light the shot is lit by: window or jali shadows, a swinging bulb, a roof leak */
+  lighting?: { gobo?: "window" | "blinds" | "bars" | "jali" | "leaves" | "fan" | "caustics"; horror?: "flicker" | "under" | "bulb" | "sodium" | "tube" | "emergency"; leak?: number; window?: "rain" | "storm" | "wind" | "snow" };
 };
 export type StagingV2 = {
   /** the reel's seed (hash of page and reel); every seeded draw hashes it with the shot's seedKey */

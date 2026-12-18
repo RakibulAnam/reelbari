@@ -147,7 +147,7 @@ export function actionContacts(ac: Action, bodies: Body[], layout: Layout, thing
   return out;
 }
 
-export function playActions(list: (Action & { f: number; end?: number })[], g: number, bodies: Body[], layout: Layout, thingTall: (id: string) => number): ActionNow {
+export function playActions(list: (Action & { f: number; end?: number })[], g: number, bodies: Body[], layout: Layout, thingTall: (id: string) => number, fades?: (id: string) => boolean): ActionNow {
   const out: ActionNow = { loose: [], topple: {}, pose: {}, held: {}, stagger: {}, bursts: [], shake: 0, focus: null, lifted: {}, flying: {} };
   const rest = new Map<string, Loose | null>(); // where each travelling thing is now (null = gone from the picture)
   for (const ac of [...list].sort((a, b) => a.f - b.f)) {
@@ -244,7 +244,10 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
     if (ac.result === "catch" && toBody) { out.held[toBody.who] = id; rest.set(id, null); out.pose[toBody.who] = { name: "give", w: clamp(1 - (d - T) / 10) }; continue; }
     // it lands: the target goes down, the thing bounces off and comes to rest beside it
     knock(ac.f + T);
-    const t2 = d - T, back = -dir * Math.min(t2 * 9, 150);
+    const t2 = d - T;
+    // a spell, a puff of smoke or a ball of light (a thing that floats) bursts on impact; it does not lie on the road for the rest of the scene
+    if (fades?.(id)) { rest.set(id, t2 < 3 ? { id, x: aim.x, y: aim.ground, lift: aim.ground - aim.y, rot: 0 } : null); continue; }
+    const back = -dir * Math.min(t2 * 9, 150);
     rest.set(id, { id, x: aim.x + back, y: aim.ground, lift: Math.max(0, (aim.ground - aim.y) * (1 - clamp(t2 / 7)) ** 2 + Math.abs(Math.sin(t2 / 3.2)) * 44 * Math.exp(-t2 / 7)), rot: t2 < 24 ? (T + t2) * 30 * -dir : 700 });
   }
   for (const [id, l] of rest) if (l && !Object.values(out.held).includes(id)) out.loose.push(l);

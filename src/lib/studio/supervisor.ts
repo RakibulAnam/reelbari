@@ -7,6 +7,21 @@ import { PLACE_KINDS } from "./palettes";
 import { KitReelSchema, TONE_GUIDE, type KitReelRaw } from "./kit";
 import { PRESET_IDS } from "../voice/presets";
 import { STAFF } from "./staff";
+import { z } from "zod";
+import { arr, str } from "./ask";
+import { RECIPES } from "../../remotion/place/recipes";
+import { CONDITIONS, CROWDS, PLACE_WEATHERS, SEASONS, WEALTHS } from "../../remotion/place/types";
+import { ERA_YEARS } from "../../remotion/kit/era";
+
+/**
+ * Phase 2 (MASTER item 15): the Supervisor also names, for each place, the place RECIPE the set is composed from and
+ * the modifiers the script implies (season, weather, condition, era, wealth, crowd). sets.ts recipeFor keeps a
+ * named recipe only when it is one of ours and fits indoors or outdoors; else it reads the words itself.
+ */
+export type PlaceRecipeRaw = { place?: string; recipe?: string; season?: string; weather?: string; condition?: string; era?: string; wealth?: string; crowd?: string };
+const RecipesSchema = { recipes: arr(z.object({ place: str(12), recipe: str(32), season: str(12), weather: str(12), condition: str(16), era: str(16), wealth: str(10), crowd: str(10) }), 4) };
+/** the recipe menu, one line each (pure: from recipes.ts, no drawing code) */
+export const recipeLines = () => RECIPES.filter((r) => r.id !== "memory_flashback").map((r) => `${r.id} (${r.outdoor ? "outdoor" : "indoor"}: ${r.name.en})`).join(", ");
 
 /**
  * The Script Supervisor: reads the finished script and writes where each scene happens, who is seen in it and
@@ -74,11 +89,14 @@ ${EXAMPLE_IN}
 Example answer:
 ${JSON.stringify(EXAMPLE_OUT)}
 
+"recipes": one per place: { place: its id, recipe, season, weather, condition, era, wealth, crowd }. The recipe is the KIND of place the set is composed from (sky, river, trees, buildings, room) so every place looks like itself: ${recipeLines()}.
+  Only add a modifier the script implies: season: ${SEASONS.join(" | ")}; weather: ${PLACE_WEATHERS.join(" | ")}; condition: ${CONDITIONS.join(" | ")}; era: ${Object.keys(ERA_YEARS).join(" | ")}; wealth: ${WEALTHS.join(" | ")}; crowd: ${CROWDS.join(" | ")}.
+
 "tone": the one preset the whole reel is told in: ${TONE_GUIDE}.
 "music": the reel's music mood: comic | tense | sad | warm | heroic | spooky | none.
 "voices": one per cast id who speaks: { id, voice } with voice one of: ${PRESET_IDS.join(" | ")}. Match the person's age and sex (a grandmother is grandmother, a schoolboy is boy) and give two people of the same age and sex different presets.
 
-Return ONLY JSON: { "why", "places", "carried", "roster", "scenes", "tone", "music", "voices" }`;
+Return ONLY JSON: { "why", "places", "carried", "roster", "scenes", "recipes", "tone", "music", "voices" }`;
 }
 
 export function supervisorUser(t: SceneTimeline, seed: Brief): string {
@@ -96,17 +114,17 @@ Write the brief. Return the JSON now.`;
 }
 
 /** the brief's schema with the kit's reel-wide fields (tone, music, voices): the brief itself is read as before */
-const SupervisorKitSchema = SupervisorSchema.extend(KitReelSchema);
+const SupervisorKitSchema = SupervisorSchema.extend({ ...KitReelSchema, ...RecipesSchema });
 
 /**
  * The brief, and the kit's reel-wide choices the Supervisor made alongside it (`kit`, empty when it fell back:
  * the code then reads them from the script's words, src/lib/studio/kit.ts).
  */
-export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw }> {
-  let kit: KitReelRaw = {};
+export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[] } }> {
+  let kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[] } = {};
   const { value, source } = await ask(call, "brief", {
     system: supervisorSystem(), user: supervisorUser(t, seed), schema: SupervisorKitSchema,
-    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, voices: raw.voices } : {}; return b; },
+    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, voices: raw.voices, recipes: raw.places.slice(0, 3).map((p) => raw.recipes.find((r) => r.place && p.id && r.place.toLowerCase() === p.id.toLowerCase())) } : {}; return b; },
     fallback: () => { kit = {}; return seed; },
     maxTokens: STAFF.brief.maxTokens, temperature: STAFF.brief.temperature, timeoutMs: STAFF.brief.timeoutMs, deadline, label: "script supervisor",
   });

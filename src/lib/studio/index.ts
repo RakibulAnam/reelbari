@@ -18,6 +18,7 @@ import { designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { applySafety } from "../safety";
 import { designThings, withStandIns } from "./things";
+import { shotKit2 } from "./kit2";
 
 /**
  * The studio: turns an approved script into a staged reel. Small roles share one production brief, each with
@@ -126,7 +127,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const mine = pl.pieces.flatMap((o) => (byId.get(o.id) ? [{ ...byId.get(o.id)!, order: o }] : []));
       const here = brief.scenes.filter((s) => s.place === i);
       const placement = repairPlacement(placements[i].raw, pl, mine);
-      return { ...planSet(pl, look, i, placement, mine, here, thingOf), look: placement.look, practicals: lightFor(pl, here, mine).practicals };
+      return { ...planSet(pl, look, i, placement, mine, here, thingOf, ("recipes" in sup.kit ? sup.kit.recipes : undefined)?.[i]), look: placement.look, practicals: lightFor(pl, here, mine).practicals };
     });
     const plans: SetPlan[] = sets.map((s) => s.plan);
     const builds: Build[] = [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, b])).values()];
@@ -192,14 +193,19 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const voices = had?.cast?.length ? { cast: had.cast, notes: [] as string[], source: "code" as const } : castFor(staged, brief, sup.kit.voices);
     sources.tone = tone.source; sources.voices = voices.source;
     // and per shot: the hour, the rain's strength, writing and painting, only where the shot's words ask for them
+    // Phase 2 per shot: water, crowds, a ride, a moving set, surfaces, the shot's light, props on paths (kit2.ts),
+    // with a reel-wide budget so no reel becomes a crowd or a ride in every shot
+    const budget2 = { crowds: 0, rides: 0, water: 0 };
     const kitted = shots.map((sh, i) => {
-      const { kit, ...rest } = sh;
+      const { kit, kit2, ...rest } = sh;
       const bs = brief.scenes[i], sc = staged.scenes[i];
       // what is SEEN, and a narrator's words (a line somebody speaks may mention last night without it being night)
       const words = [bs?.seen, bs?.narrated || !bs?.speaker ? sc?.voiceover : ""].filter(Boolean).join(" \n ");
       const doer = bs ? (bs.present.includes(bs.speaker) ? bs.speaker : bs.present[0]) : undefined;
       const extra = shotKit({ index: i, scene: bs, words, raw: kit, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what })), cast: people, names: (staged.characters ?? []).map((c) => ({ id: c.id, name: c.name })), doer, seed: seedN, language: t.language === "en" ? "en" : "bn" });
-      return { ...rest, ...extra };
+      const set = plans[rest.set] as (SetPlan & { recipe?: { id?: string; crowd?: string } }) | undefined;
+      const phase2 = shotKit2({ index: i, words, raw: kit2, scene: bs, place: brief.places[bs?.place ?? 0], recipe: set?.recipe?.id, crowdMod: set?.recipe?.crowd, light: set?.light, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what, use: p.order.use })), budget: budget2 });
+      return { ...rest, ...extra, ...phase2 };
     });
     const direction = { sets: [], shots: kitted as unknown as Record<string, unknown>[], seed: seedN, tone: tone.tone, sound, cast: voices.cast };
     const first = toStaging(direction, staged, plans);

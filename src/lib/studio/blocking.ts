@@ -7,6 +7,7 @@ import type { Brief, BriefScene } from "./brief";
 import type { BuiltPiece } from "./builds";
 import { effectsFromWords } from "./effects";
 import { KitShotSchema, type KitShotRaw } from "./kit";
+import { KIT2_PROMPT, Kit2ShotSchema, type Kit2ShotRaw } from "./kit2";
 import { STAFF } from "./staff";
 
 /**
@@ -17,7 +18,9 @@ import { STAFF } from "./staff";
  */
 export type ShotOut = { set: number; say: string | null; camera: Record<string, unknown>[]; actors: Record<string, unknown>[]; pieces: Record<string, unknown>[]; fx: Record<string, unknown>[]; actions?: Record<string, unknown>[]; vfx?: Record<string, unknown>[]; weather?: string; title?: { t: number; text: string };
   /** the kit fields the Director wrote for this shot (hour, rain, writes, paints), read and checked by kit.ts */
-  kit?: KitShotRaw };
+  kit?: KitShotRaw;
+  /** the Phase 2 fields the Director wrote (water, crowd, ride, rock, sit, lighting, paths), read and checked by kit2.ts */
+  kit2?: Kit2ShotRaw };
 export type RunContext = {
   set: number;
   /** scene indexes of the run, in order */
@@ -55,6 +58,7 @@ You do NOT decide: the camera, the set, who is in a scene (given as "seen"), cos
 - rain: ONLY when it rains, storms, snows or is foggy: how strong, 0 to 1, or { from, to } when it builds or stops.
 - writes: ONLY when somebody writes, or words appear written, in this scene: [{ at, on: a piece id or the writer's id (paper in the hand), text: the exact words written (at most 6 words, in the script's language), medium: pen | chalk | marker | spray | brush | neon | sand | steam | carve | print, by: who writes }].
 - paints: ONLY when somebody paints or draws alpana, mehndi, a mural or rickshaw art: [{ at, on: floor | wall | hand | a piece id, image: alpana | mehndi | mural | rickshaw, medium: brush | chalk | rice_paste | mehndi | spray | ink | crayon, by }].
+${KIT2_PROMPT}
 - vfx: light, energy, smoke, steam, fire and magic, drawn over the picture: { at, kind, from, to, color } with kind ${VFX_KINDS.join(" | ")}. from / to: a person's id, a piece id, a thing id, or "sky". A spell or blast sent at somebody is a bolt (or beam) from the one who sends it to its target; sent back, it is a second bolt the other way. Whatever THE SHOT says glows, sparks, steams, smokes, burns, shields or bursts gets its vfx at that moment, on who or what it is. color: a hex colour when the shot names one ("emerald" #2ecc71, "marigold" #f5a623). At most 4 per shot.
 
 RULES
@@ -110,6 +114,7 @@ export const BlockingSchema = z.object({
     actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(40), to: str(40), result: str(8), count: num }), 4),
     vfx: arr(z.object({ at: num, kind: str(12), from: str(40), to: str(40), color: str(12) }), 4),
     ...KitShotSchema,
+    ...Kit2ShotSchema,
   }), 12),
 });
 export type BlockingRaw = z.infer<typeof BlockingSchema>;
@@ -227,7 +232,10 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     // the kit fields are carried as written: kit.ts keeps them only where the shot's words ask for them
     const kit: KitShotRaw = given ? { hour: given.hour, rain: given.rain, writes: given.writes, paints: given.paints } : {};
     const hasKit = kit.hour !== undefined || kit.rain !== undefined || !!kit.writes?.length || !!kit.paints?.length;
-    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}) };
+    // the Phase 2 fields too: kit2.ts keeps them only where the shot's words ask for them
+    const kit2: Kit2ShotRaw = {};
+    if (given) for (const k of Object.keys(Kit2ShotSchema) as (keyof Kit2ShotRaw)[]) { const v = (given as Record<string, unknown>)[k]; if (v !== undefined) kit2[k] = v; }
+    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}), ...(Object.keys(kit2).length ? { kit2 } : {}) };
   });
 }
 
