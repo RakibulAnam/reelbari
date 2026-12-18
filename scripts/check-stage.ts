@@ -17,6 +17,12 @@ import { computeTimelineMeta } from "../src/remotion/utils";
 import { ART } from "../src/remotion/stage/pieces";
 import { POSES } from "../src/remotion/stage/rig";
 import { ART_STYLES } from "../src/remotion/stage/styles";
+import nodeOs from "node:os";
+import nodePath from "node:path";
+
+// the studio checks below run freshness; keep its page memory in a scratch file, not the real .demo memory,
+// so this check never changes what later reels see (and earlier runs never change what this check sees)
+process.env.FRESHNESS_FILE ??= nodePath.join(nodeOs.tmpdir(), `check-stage-freshness-${process.pid}.json`);
 import { CharacterSchema } from "../src/remotion/schema";
 import { BuildSchema, LookSchema, USES } from "../src/remotion/stage/design";
 import { runStudio, STAFF, type Caller } from "../src/lib/studio";
@@ -28,6 +34,7 @@ import { codeCamera, repairCamera } from "../src/lib/studio/camera";
 import { assignSlots, CastingSchema, lookFromCharacter, repairLook, SKIN_TONES, voiceLine } from "../src/lib/studio/casting";
 import { MAX_PIECES, PALETTES, surfacesFor, WALLS } from "../src/lib/studio/palettes";
 import { lightFor, repairPlacement } from "../src/lib/studio/sets";
+import { checkContractV2 } from "./check-stage-v2";
 
 let failed = 0;
 const ok = (cond: unknown, what: string) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); if (!cond) failed++; };
@@ -218,6 +225,9 @@ const staged = (r: Awaited<ReturnType<typeof runStudio>>, t: typeof base) => {
 };
 const onStageMax = (r: Awaited<ReturnType<typeof runStudio>>) => Math.max(0, ...((r.timeline.brief as { blocking?: { present: string[] }[] }).blocking ?? []).map((b) => b.present.length));
 const supervisorAnswer = JSON.stringify(gymRaw);
+
+// the staging contract v2: back-compat, every reserved field, seeds, curves, the set transform, views, tone
+checkContractV2(ok);
 
 (async () => {
   const quiet = [console.warn, console.info, console.error];

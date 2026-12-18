@@ -3,6 +3,8 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import { LogoMark } from "../brand/LogoMark";
 import { FONT_STACK } from "../fonts";
 import type { Language, Scene, Theme } from "../schema";
+import { SafeCaption } from "../text/Caption";
+import { clusterCount } from "../text/graphemes";
 import { hexToRgba, isEmphasized } from "../utils";
 
 /** Dark cinematic backdrop behind the transparent WebGL canvas. */
@@ -114,10 +116,15 @@ export function estimateWordTimings(text: string, totalSec: number): Word[] {
   });
 }
 
-/** Word-by-word highlighted captions, synced to TTS word boundaries or the audio duration. */
-export const Captions: React.FC<{ scene: Scene; theme: Theme; language: Language; durationInFrames: number; variant?: "dark" | "paper" }> = ({
+/**
+ * Word-by-word highlighted captions, synced to TTS word boundaries or the audio duration.
+ * "dark" and "paper" are the original looks and render exactly as before. "safe" is the research caption spec
+ * (two lines, 54–64 px Bangla, inside the platform safe zone; see src/remotion/text/Caption.tsx).
+ */
+export const Captions: React.FC<{ scene: Scene; theme: Theme; language: Language; durationInFrames: number; variant?: "dark" | "paper" | "safe" }> = ({
   scene,
   theme,
+  language,
   durationInFrames,
   variant = "dark",
 }) => {
@@ -125,6 +132,11 @@ export const Captions: React.FC<{ scene: Scene; theme: Theme; language: Language
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   if (!scene.voiceover.trim()) return null;
+  if (variant === "safe") {
+    const total = scene.audioDurationSec ?? (durationInFrames / fps) * 0.92;
+    const timed: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(scene.voiceover, total);
+    return <SafeCaption words={timed} lang={language} accent={theme.accent} />;
+  }
   const vertical = height > width;
   const t = frame / fps;
   const totalSec = scene.audioDurationSec ?? (durationInFrames / fps) * 0.92;
@@ -302,7 +314,12 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
   const w = words[current];
   if (t > w.end + 0.6) return null;
   const pop = spring({ frame: frame - Math.round(w.start * fps), fps, config: { damping: 9, mass: 0.35 } });
-  const size = vertical ? 118 : 96;
+  const shown = w.text.replace(/[।,.!?]+$/u, "");
+  // A very long word (a compound, a name) would run off a nowrap line: shrink only when it cannot fit about 90% of
+  // the width (≈ 0.62 em per Bangla cluster). Ordinary words keep the original size, so old reels look the same.
+  const base = vertical ? 118 : 96;
+  const room = (width * 0.9) / Math.max(1, clusterCount(shown) * 0.62);
+  const size = room < base ? Math.max(48, Math.floor(room)) : base;
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: FONT_STACK, pointerEvents: "none" }}>
       <div
@@ -317,7 +334,7 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
           whiteSpace: "nowrap",
         }}
       >
-        {w.text.replace(/[।,.!?]+$/u, "")}
+        {shown}
       </div>
     </AbsoluteFill>
   );

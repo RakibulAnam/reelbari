@@ -13,6 +13,7 @@ import { creaturesOutOfTheCast, designCast, type Cast } from "./casting";
 import { designScreens, needsScreen } from "./screens";
 import { designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
+import { applySafety } from "../safety";
 import { designThings, withStandIns } from "./things";
 
 /**
@@ -201,6 +202,8 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const count = (k: string) => Object.values(sources).filter((s) => s === k).length;
     console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${final.staging.shots.length} shots, ${final.notes.length} note(s) in ${seconds.toFixed(1)} s (ai ${count("ai")}, retry ${count("retry")}, fallback ${count("fallback")})`);
     const scenesOut = staged.scenes.map((sc, i) => (screened.screens.has(i) ? { ...sc, screen: screened.screens.get(i)! } : sc.screen ? { ...sc, screen: null } : sc));
+    // freshness (src/lib/freshness): steer the light and opening framing away from this page's recent reels, and remember this one
+    ({ staging: final.staging, notes: final.notes } = await (await import("../freshness")).freshen({ timeline: staged, staging: final.staging, notes: final.notes, brief, reuse: opts.reuse }));
     // coverage: what the script asks to SEE that the reel does not show is said out loud, never swapped in silence
     const missing: string[] = [];
     brief.scenes.forEach((sc, i) => {
@@ -216,7 +219,9 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       if (liftsIn(seen) && !acts.has("lift")) missing.push(`scene ${i + 1}: something takes off in the script and stays on the ground`);
     });
     if (missing.length) console.warn(`[studio] not shown: ${missing.join("; ")}`);
-    return { timeline: { ...staged, scenes: scenesOut, staging: final.staging, brief: sheet }, notes: [...final.notes, ...missing], ok: true, sources, seconds };
+    // the safety validators (src/lib/safety) run last on the finished reel: safe repairs applied, the rest noted
+    const safe = applySafety({ ...staged, scenes: scenesOut, staging: final.staging, brief: sheet });
+    return { timeline: safe.timeline, notes: [...final.notes, ...missing, ...safe.notes], ok: true, sources, seconds };
   } catch (err) {
     // a bug of ours, not a provider's: the reel still plays, on the plain staging
     console.error(`[studio] failed, using the plain staging: ${err instanceof Error ? err.stack ?? err.message : err}`);

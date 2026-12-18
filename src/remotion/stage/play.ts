@@ -4,7 +4,14 @@ import { layoutSet, type Layout, type Placed, type SetPlan, type Spot } from "./
 import { heightOf } from "./look";
 import { POSES, blendPose, solve, walkPose, type Held, type Mood, type Pose, type PoseName } from "./rig";
 import { playActions, type Lift } from "./action";
-import type { ActorKey, CamKey, Shot, Staging } from "./types";
+import type { ActorKey, CamKey, Register, Shot, Staging, Vec3 } from "./types";
+import { curvesAt, curvesFor, valueAt } from "./curves";
+import { rand, shotSeed, shotSeedKey } from "./seed";
+import { setAt } from "./setmotion";
+import { viewOf, viewStateAt } from "./views";
+import { toneAt } from "./tone";
+import { eraAt } from "./eras";
+import { minorsOf } from "./contract";
 
 /**
  * Plays a staging: for one frame of one scene, where everybody is, what pose they are in, what every set
@@ -35,7 +42,20 @@ function layoutOf(plan: SetPlan, things: Map<string, Thing>, builds: SceneTimeli
 // ───────────── actors ─────────────
 export type ActorNow = { who: string; x: number; y: number; scale: number; layer: string; clip?: Spot["clip"]; thingPx?: number; face: 1 | -1; pose: Pose; mood: Mood; held: Held | string; emote: string | null; emoteAge: number; look: [number, number]; spot: string; from: string | null; moveT: number; walking: boolean;
   /** going up with a piece that takes off, or flying up by themselves: already added to x and y */
-  lift?: Lift & { piece?: string } };
+  lift?: Lift & { piece?: string };
+  /** contract v2, views: drawn as this variant in the main view (a shadow, a double); moved by somebody else */
+  variant?: string; controlledBy?: string;
+  /** contract v2, curves and keys: numbers a renderer may use (scale, dx and dy are already applied to x, y and scale) */
+  tune?: { alpha?: number; rot?: number; age?: number; depth?: number; swim?: boolean; float?: boolean; on?: string } };
+
+/** the newest value of a v2 field on an actor's keys up to global frame g */
+function latest<K extends "scale" | "age" | "depth" | "swim" | "float" | "on">(keys: readonly (ActorKey & { f: number })[], g: number, k: K): ActorKey[K] | undefined {
+  let v: ActorKey[K] | undefined;
+  for (const key of keys) { if (key.f > g) break; if (key[k] !== undefined) v = key[k]; }
+  return v;
+}
+/** the hour a set's light stands for, when a shot gives no time of day */
+const HOUR_OF: Record<string, number> = { day: 12, evening: 18, night: 23, lit: 21 };
 
 /** Where an actor is and what they are doing at a global frame, from every key up to it. */
 export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: number, spots: Layout["spots"]): ActorNow | null {
@@ -120,10 +140,16 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const dark = plan.light === "night";
   const night = dark || plan.light === "lit";
 
+  // contract v2: the shot's seed (keyed only on its seedKey) and its curves at this moment of the shot
+  const shotT = durationInFrames > 0 ? clamp(frame / durationInFrames) : 0;
+  const seedKey = shotSeedKey(staging, index), seed = shotSeed(staging, index);
+  const curves = curvesAt(shot.curves, shotT);
+
   // actors
   const ids = [...new Set(run.flatMap(({ sh }) => Object.keys(sh.actors ?? {})))];
+  const keysOf = new Map(ids.map((who) => [who, run.flatMap(({ sh, i }) => (sh.actors?.[who] ?? []).map((k) => ({ ...k, f: Math.round(starts[i] + k.t * meta.sceneFrames[i]) }))).sort((a, b) => a.f - b.f)]));
   const actors0 = ids.map((who) => {
-    const keys = run.flatMap(({ sh, i }) => (sh.actors?.[who] ?? []).map((k) => ({ ...k, f: Math.round(starts[i] + k.t * meta.sceneFrames[i]) }))).sort((a, b) => a.f - b.f);
+    const keys = keysOf.get(who)!;
     const a = actorAt(who, keys, g, layout.spots);
     // a designed thing (a ghost, a goat) can act too: it takes spots, moves and speaks, drawn from its parts
     const th = things.get(who);
@@ -165,14 +191,16 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     st.blanket = Math.max(0, ...actors.map((a) => (a.spot === `${p.id}.lie` ? a.moveT : a.from === `${p.id}.lie` ? 1 - a.moveT : 0)));
     return st;
   };
-  const pieces = layout.placed.map((p) => ({ p, st: stateOf(p) }));
+  // a curve on a piece sets that parameter outright (open, value, fill, burn ...)
+  const pieces = layout.placed.map((p) => { const st = stateOf(p); const cv = shot.curves ? curvesFor(curves, p.id) : null; return { p, st: cv && Object.keys(cv).length ? { ...st, ...cv } : st }; });
 
   // camera: this scene's live framing, and the one it came from when it glides
   const cams: CamKey[] = shot.cam.length ? shot.cam : [{ t: 0, size: "wide" }];
   let ci = 0;
   cams.forEach((c, i) => { if (frame >= c.t * durationInFrames) ci = i; });
   const glide = ci > 0 && !cams[ci].cut ? easeInOut(clamp((frame - cams[ci].t * durationInFrames) / 16)) : 1;
-  const push = 1 + (cams[ci].push ?? 0.05) * (frame / durationInFrames);
+  // a push curve on the shot replaces the camera's slow push-in
+  const push = curves["shot.push"] !== undefined ? 1 + curves["shot.push"] : 1 + (cams[ci].push ?? 0.05) * (frame / durationInFrames);
 
   // speech
   const speaker = shot.say ? actors.find((a) => a.who === shot.say) : undefined;
@@ -187,5 +215,45 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const prevSet = index > 0 ? staging.shots[index - 1]?.set ?? 0 : setIdx;
   const dip = prevSet !== setIdx && frame < 7 ? 1 - frame / 7 : 0;
   const flash = index === 1 && frame < 4 ? [0.85, 0.6, 0.35, 0.15][frame] : 0;
-  return { act, targets, shake, dip, flash, g, staging, shot, plan, layout, things, actors, pieces, dark, night, cam: cams[ci], camFrom: ci > 0 ? cams[ci - 1] : null, glide, push, speaker, talking, talk, screen, chars: timeline.characters ?? [] };
+
+  // ───── contract v2 ─────
+  // per-actor numbers (keys and curves) and who the main camera sees: an actor not visible in this view is
+  // moved to `hidden` (still physically there: actions and blankets count them), so renderers simply skip it
+  const view = viewOf(cams[ci]);
+  const shown: ActorNow[] = [], hidden: ActorNow[] = [];
+  for (const a of actors) {
+    const keys = keysOf.get(a.who) ?? [];
+    const cv = shot.curves ? curvesFor(curves, a.who) : {};
+    const k = latest(keys, g, "scale");
+    const scale = (typeof k === "number" ? k : 1) * (cv.scale ?? 1);
+    const age = cv.age ?? latest(keys, g, "age"), depth = cv.depth ?? latest(keys, g, "depth"), swim = latest(keys, g, "swim"), float = latest(keys, g, "float"), on = latest(keys, g, "on");
+    const tune = { ...(cv.alpha !== undefined ? { alpha: cv.alpha } : {}), ...(cv.rot !== undefined ? { rot: cv.rot } : {}), ...(age !== undefined ? { age } : {}), ...(depth !== undefined ? { depth } : {}), ...(swim !== undefined ? { swim } : {}), ...(float !== undefined ? { float } : {}), ...(on !== undefined ? { on } : {}) };
+    const vs = viewStateAt(keys, g, view);
+    let b = a;
+    if (scale !== 1 || cv.dx || cv.dy) b = { ...b, scale: b.scale * scale, x: b.x + (cv.dx ?? 0), y: b.y + (cv.dy ?? 0) };
+    if (Object.keys(tune).length) b = { ...b, tune };
+    if (vs.variant || vs.controlledBy) b = { ...b, ...(vs.variant ? { variant: vs.variant } : {}), ...(vs.controlledBy ? { controlledBy: vs.controlledBy } : {}) };
+    (vs.visible ? shown : hidden).push(b);
+  }
+  // the set is the root of the scene: its transform this frame (identity with no setMotion)
+  const sec = durationInFrames / (timeline.fps || 30);
+  const set = setAt(shot.setMotion, shotT, sec, seed, shot.curves ? curvesFor(curves, "set") : {});
+  // numbers that may be curves: time of day, weather, water
+  const timeOfDay = curves["shot.timeOfDay"] ?? valueAt(shot.timeOfDay, shotT, HOUR_OF[plan.light] ?? 12);
+  const weatherIntensity = clamp(curves["shot.weatherIntensity"] ?? valueAt(shot.weatherIntensity, shotT, shot.weather ? 1 : 0));
+  const waterLevel = curves["shot.waterLevel"] ?? (shot.water ? clamp(valueAt(shot.water.level, shotT, 0)) : null);
+  // the era and the tone of this shot (locks from the era and from any child on screen)
+  const era = eraAt(staging.eras, index, shotT);
+  const minors = minorsOf(timeline.characters, staging.cast);
+  const prevRegisters: Register[] = Array.isArray(staging.tone?.tags) && staging.tone!.tags.includes("tragedy") ? staging.shots.slice(0, index).map((_, j) => toneAt(staging.tone, j, eraAt(staging.eras, j).era).register) : [];
+  const tone = toneAt(staging.tone, index, era.era, actors.some((a) => minors.has(a.who)), prevRegisters);
+  // gravity: its direction now (each key holds until the next); "set_down" is the set's own floor
+  const isVec = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  const gr = shot.gravity && typeof shot.gravity === "object" ? shot.gravity : undefined;
+  const gk = (Array.isArray(gr?.keys) ? gr!.keys : []).filter((k) => k && k.t <= shotT && isVec(k.dir)).pop();
+  const gravity: Vec3 | "set_down" = gk?.dir ?? (gr?.dir === "set_down" || isVec(gr?.dir) ? gr!.dir : [0, -1, 0]);
+  return { act, targets, shake, dip, flash, g, staging, shot, plan, layout, things, actors: shown, pieces, dark, night, cam: cams[ci], camFrom: ci > 0 ? cams[ci - 1] : null, glide, push, speaker, talking, talk, screen, chars: timeline.characters ?? [],
+    /** contract v2 (see types.ts): the shot's seed and a seeded draw, its time, its curves and what they resolve to */
+    seedKey, seed, rand: (salt: string | number) => rand(seed, salt), shotT, curves, timeOfDay, weatherIntensity, waterLevel,
+    set, view, hidden, era, tone, gravity };
 }

@@ -14,9 +14,9 @@ export type Light = { kind: "poly"; d: string; strength: number; color: string }
 export const EMOTES = ["sweat", "anger", "question", "surprise", "love", "sleep", "music", "sparkle", "idea"] as const;
 export type Emote = (typeof EMOTES)[number];
 /** `hold` is one of the rig's own items, or the id of a designed thing (the fish, the marksheet): it is carried in the hand */
-export type ActorKey = { t: number; at?: string; pose?: PoseName; mood?: Mood; face?: 1 | -1; hold?: Held | string; look?: [number, number]; walk?: boolean; emote?: Emote | null };
+export type ActorKey = { t: number; at?: string; pose?: PoseName; mood?: Mood; face?: 1 | -1; hold?: Held | string; look?: [number, number]; walk?: boolean; emote?: Emote | null } & ActorKeyV2;
 /** angle (3D): eye level, low (looking up, for drama), high (looking down), side (a profile two-shot) */
-export type CamKey = { t: number; size: "wide" | "medium" | "close" | "two" | "insert"; on?: string; cut?: boolean; push?: number; angle?: "eye" | "low" | "high" | "side" };
+export type CamKey = { t: number; size: "wide" | "medium" | "close" | "two" | "insert"; on?: string; cut?: boolean; push?: number; angle?: "eye" | "low" | "high" | "side" } & CamKeyV2;
 /** something a piece does: a door opens (0..1) or is knocked on, a clock is set or runs to a value, a TV turns on */
 export type SetKey = { t: number; piece: string; open?: number; knock?: number; value?: number; on?: number; over?: number };
 /**
@@ -75,6 +75,269 @@ export type Shot = {
   /** the weather in this scene (none when absent) */
   weather?: Weather;
   /** words shown on screen as a title card (the script's "Text on Screen"), from `t` to the end of the scene */
-  title?: { t: number; text: string };
+  title?: { t: number; text: string; fx?: TextFx[] };
+} & ShotV2;
+export type Staging = { sets: SetPlan[]; shots: Shot[] } & StagingV2;
+
+// ═════════════════════════════ STAGING CONTRACT v2 ═════════════════════════════
+// Every field below is optional and additive (MASTER T4): a staging written before v2 has none of them and plays
+// exactly as before. Most fields are RESERVED: the validator (contract.ts) accepts and cleans them now so the
+// director can write them and later renderers are written against the final shape, but nothing draws them yet.
+// Four mechanisms already WORK in play.ts: seeds keyed on `seedKey` (seed.ts), curves (curves.ts), the set
+// transform as the scene root (setmotion.ts), per-view visibility (views.ts), and tone resolved to defaults (tone.ts).
+// MASTER §1.7 and §1.9 are the design; the § next to each type says where.
+
+/** a point or direction in 3D (x right, y up, z towards the camera) */
+export type Vec3 = [number, number, number];
+
+// ───────────── curves (A7, §1.7.11): any number can change within a shot ─────────────
+export const EASES = ["linear", "in", "out", "inOut", "hold", "back"] as const;
+export type Ease = (typeof EASES)[number];
+/** one key of a curve: at shot time `t` (0..1) the value is `v`; `ease` shapes the way IN to this key */
+export type CurveKey = { t: number; v: number; ease?: Ease };
+/** a number that is either fixed, or a curve over the shot */
+export type Keyed = number | CurveKey[];
+/**
+ * A curve on something in the shot. `target` is "shot" (the shot's own numbers: timeOfDay, weatherIntensity,
+ * waterLevel, push), an actor id (scale, dx, dy, alpha, rot, age, depth), a set piece id (any parameter the piece
+ * has: open, value, fill, burn ...), "set" (roll, pitch, heave, sink, shake: sugar over setMotion) or "ui.<atom>"
+ * (HUD bars, Phase 5). `step` holds each value until the next key (a counter, a light switched).
+ */
+export type Curve = { target: string; param: string; keys: CurveKey[]; step?: boolean };
+
+// ───────────── eras (§1.7.1, §1.9.4): an era per shot, up to six per reel ─────────────
+export const ERA_BRIDGES = ["time_skip", "date_card", "portal", "memory", "match_cut"] as const;
+export type EraBridge = (typeof ERA_BRIDGES)[number];
+/** one change of era inside a shot: up to four named pieces dissolve between `from_t` and `to_t` while the grade blends */
+export type EraChange = { to: string; year?: number; from_t: number; to_t: number; swap: string[]; grade?: "blend" | "cut" };
+/** shots `shots[0]`..`shots[1]` (inclusive, by index) play in `era`; `in_shot` is a list (≤ 6), a lone object is a list of one */
+export type EraSpan = { shots: [number, number]; era: string; year?: number; in_shot?: EraChange[] };
+export type EraTrack = { list: string[]; default: string; track: EraSpan[]; bridges?: Record<string, EraBridge>; hold?: string[] };
+
+// ───────────── tone as two axes (§1.7.8) ─────────────
+export const REGISTERS = ["warm", "comic", "tense", "heroic", "grave"] as const;
+export type Register = (typeof REGISTERS)[number];
+/** 0 none · 1 slapstick · 2 impact, no injury · 3 decisive, implied */
+export type Intensity = 0 | 1 | 2 | 3;
+export const TONE_PRESETS = ["gentle", "comic", "adventure", "stylised", "solemn", "spooky_comic", "heroic_solemn"] as const;
+export type TonePreset = (typeof TONE_PRESETS)[number];
+/** per-target ceilings on intensity, set by locks (an era, a sacred place, a minor) */
+export type ToneCap = { people: Intensity; creatures: Intensity; objects: Intensity };
+/** `shots` keys are shot indexes as strings; a shot may lower intensity or turn register, never raise intensity */
+export type Tone = { preset: TonePreset; register: Register; intensity: Intensity; cap: ToneCap; tags?: string[]; shots?: Record<string, { register?: Register; intensity?: Intensity }> };
+
+// ───────────── sound (§1.7.10) ─────────────
+export const SOUND_TIERS = ["procedural", "recorded", "owned_music"] as const;
+export type SoundTier = (typeof SOUND_TIERS)[number];
+export type SoundPlan = { mix: "normal" | "foley_first"; music?: string; tier?: { contact?: SoundTier; beds?: SoundTier; fallback?: "procedural" | "procedural_flagged" | "silent" } };
+
+/** who is who in the reel, beyond their looks (A4, A15, A16h); the performer tier is NOT here: it is chosen by projected height (T14) */
+export type CastRecord = { id: string; role?: string; voice?: string; timbre?: string; dialect?: string; minor?: boolean; canon?: string };
+
+// ───────────── shot links and seeds (A-1, §1.9.1) ─────────────
+export const LINK_KINDS = ["repeat", "variant", "branch"] as const;
+export const LINK_VARY = ["cam", "time", "actors", "props"] as const;
+/** a shot that is the same moment again (repeat), the same layout rewritten (variant) or another continuation (branch) of shot `of` (a shot id) */
+export type ShotLink = { kind: (typeof LINK_KINDS)[number]; of: string; vary: (typeof LINK_VARY)[number][] };
+
+// ───────────── bridges and stitched takes (A-2, §1.9.2) ─────────────
+export const BRIDGE_KINDS = ["cut", "stitch", ...ERA_BRIDGES] as const;
+export const STITCH_VIA = ["whip", "pass_behind", "dark", "door", "push_through"] as const;
+/** how this shot is entered from the one before; a `stitch` continues the camera of the take `run` across the seam */
+export type Bridge = { kind: (typeof BRIDGE_KINDS)[number]; via?: (typeof STITCH_VIA)[number]; run?: string };
+
+// ───────────── camera as a body (A-3, §1.9.3), views (A2), water (A6) ─────────────
+export const MOUNT_PRESETS = ["gopro", "dash", "object", "set", "free"] as const;
+/** the camera rides `to` (an actor socket "skier.head", a prop, a carrier, or "free"), offset in the mount's frame */
+export type CamMount = { to: string; offset?: Vec3; preset?: (typeof MOUNT_PRESETS)[number] };
+export type CamKeyV2 = {
+  mount?: CamMount;
+  /** "prev_end": carry position, heading and speed over from where the previous shot's camera ended (a stitched take) */
+  from?: "prev_end";
+  /** a named point of view (GOPRO, DASH, TOP, FP ...): presets of `mount` and the shot axes */
+  pov?: string;
+  /** the view this camera key films: "main" (default), or a named view (cctv, phone, mirror, replay ...) */
+  view?: string;
+  /** where the camera sits against the water line */
+  waterline?: "above" | "split" | "below";
+  /** a camera move from the move list (06); travel moves for journeys (A10) */
+  move?: string;
 };
-export type Staging = { sets: SetPlan[]; shots: Shot[] };
+
+// ───────────── actors: views, water, per-actor numbers ─────────────
+export const GHOST_SHOWS = ["none", "double", "shadow", "eyes"] as const;
+export type ActorKeyV2 = {
+  /** the views this actor is seen in (absent: every view); "main" is the camera's own picture */
+  visibleIn?: string[];
+  /** in a named view the actor is drawn as a variant (a ghost is only a shadow in the mirror) */
+  lookIn?: Record<string, string>;
+  /** a body moved by somebody else (possession, A2); null hands it back */
+  controlledBy?: string | null;
+  ghostShow?: (typeof GHOST_SHOWS)[number];
+  /** how deep in water (0 dry .. 1 under); swim and float are pose families (A6) */
+  depth?: number;
+  swim?: boolean;
+  float?: boolean;
+  /** a size multiplier and an age in years: keyable through curves (A7) */
+  scale?: number;
+  age?: number;
+  /** a surface the actor uses instead of a spot: "frame.right" (A-6), a set or carrier surface (A9) */
+  on?: string;
+};
+
+// ───────────── the place moves (A17, §1.7.2) ─────────────
+export const SET_EVENTS = ["capsize", "upend", "quake", "breach", "lights_fail"] as const;
+export type SetMotionKey = { t: number; roll?: number; pitch?: number; heave?: number; shake?: number; sink?: number; ease?: Ease };
+export type SetMotion = {
+  /** world: the camera stays level and the set tilts; set: the camera is bolted to the set and the world tilts */
+  frame: "world" | "set";
+  pivot: "keel" | "centre" | { x: number; y: number };
+  /** a periodic swell: seconds per cycle, degrees of roll and pitch */
+  rock?: { period: number; roll: number; pitch: number };
+  keys: SetMotionKey[];
+  loose?: "slide" | "topple" | "float" | "fixed";
+  actors?: "brace" | "stagger" | "slide";
+  events?: { t: number; kind: (typeof SET_EVENTS)[number]; opening?: string }[];
+};
+
+// ───────────── grapples, binds and combat (A8, §1.7.3) ─────────────
+export const GRAPPLE_KINDS = ["shoulder_ride", "piggyback", "hug_lift", "cradle_carry", "fireman_carry", "drag", "lift", "carry", "throw", "slam", "tackle", "pin", "ankle_hold", "chain_tackle"] as const;
+export type GrappleKind = (typeof GRAPPLE_KINDS)[number];
+export const GRIPS = ["waist", "thigh", "shoulder", "ankle", "back", "under_arms"] as const;
+export const CARRIED_POSES = ["limp", "struggle", "stiff", "flail_comic", "cheer"] as const;
+export type Grapple = { kind: GrappleKind; grip?: (typeof GRIPS)[number][]; lift?: number; arc?: string; land?: string; pose?: (typeof CARRIED_POSES)[number] };
+export const BIND_KINDS = ["carry_person", "carry", "tug", "push", "pull", "hold", "lift", "lean", "ride", "lead"] as const;
+/** bodies acting on one thing together: `who` (≤ 6) on `on` (a person, a piece, "price.line@0.6", "bridge.progress") */
+export type Bind = { kind: (typeof BIND_KINDS)[number]; who: string[]; on: string; t: number; d: number; grapple?: GrappleKind; win?: string; value?: number };
+export type CombatBeat = { by: string; move: string; result?: string; grapple?: Grapple };
+export type Combat = { fighters: string[]; t: number; d: number; weapon?: string; beats: CombatBeat[] };
+
+// ───────────── routines (A18, §1.7.4) ─────────────
+export const ROUTINE_SHAPES = ["v", "line", "rows2", "circle", "wedge", "diamond", "column", "slots"] as const;
+export const ROUTINE_TRANSITIONS = ["slide", "weave", "swap_pairs", "spiral", "burst"] as const;
+export type RoutineFormation = { bar: number; shape: (typeof ROUTINE_SHAPES)[number]; lead?: string; transition?: (typeof ROUTINE_TRANSITIONS)[number]; slots?: [number, number][] };
+export type RoutineMove = { bar: number; beat: number; who: "all" | "odd" | "even" | string[]; move: string; others?: "hold" | "continue"; stagger?: number; mirror?: "all" | "odd" | "even" };
+export type Routine = { performers: string[]; grid: { bpm: number; beatsPerBar: number; startBar: number; song?: string }; formations: RoutineFormation[]; moves: RoutineMove[] };
+
+// ───────────── overlays the cast can touch (A11, §1.7.5, §1.9.6) ─────────────
+export const OVERLAY_KINDS = ["label", "arrow", "flow", "callout", "chart", "xray", "cutaway", "scale_zoom", "icon", "caption", "lower_third", "map"] as const;
+export const CHART_KINDS = ["line", "bar", "pie", "candlestick"] as const;
+export type OverlayItem = {
+  id: string; kind: (typeof OVERLAY_KINDS)[number];
+  /** overlay: drawn over the picture; stage: drawn in the set's depth order, with sockets the cast can use */
+  layer: "overlay" | "stage";
+  chart?: (typeof CHART_KINDS)[number]; data?: string; anchor?: string; illustrative?: boolean; sockets?: string[];
+  icon?: string; text?: string; on?: string; along?: string; t?: number; d?: number;
+};
+
+// ───────────── events within a shot (A7, A11, A-3) ─────────────
+export const EVENT_KINDS = ["handoff", "transform_set", "erode", "collapse", "morph", "grow", "timelapse", "cam_detach", "cam_contact"] as const;
+export const HANDOFF_TARGETS = ["prop", "weather", "creature", "crowd", "text", "icon"] as const;
+export const LENS_STATES = ["crack", "fog", "smear", "wet", "lick"] as const;
+export type ShotEvent =
+  | { t: number; kind: "handoff"; from: string; to: { kind: (typeof HANDOFF_TARGETS)[number]; preset?: string; over?: string; id?: string }; style: "pop_out" | "drop" | "morph" }
+  | { t: number; kind: "transform_set"; to: string; from?: string; style: "spread" | "dissolve" | "fold" | "stretch" | "slide"; origin?: string; d: number }
+  | { t: number; kind: "erode"; region: string; into: string; d: number }
+  | { t: number; kind: "collapse" | "morph" | "grow" | "timelapse"; on: string; to?: string; d: number }
+  | { t: number; kind: "cam_detach"; arc: string; land?: string }
+  | { t: number; kind: "cam_contact"; by?: string; lens: (typeof LENS_STATES)[number] };
+
+// ───────────── crowds (A1, §1.7.6) ─────────────
+export const CROWD_KINDS = ["people", "vehicles", "animals"] as const;
+export const POSTURES = ["stand", "sit_ground", "sit_chair", "sit_bench", "squat", "kneel_rows", "mixed_seated"] as const;
+export const CROWD_STATES = ["idle", "walk", "cheer", "gather", "flee", "seated", "seated_cheer", "seated_sway", "rise", "sit_down", "row", "ascend", "descend", "jam", "creep", "honk", "stream", "relay"] as const;
+export const FORMATIONS = ["cluster", "rows", "lanes", "line", "ring", "scatter"] as const;
+export type CrowdKey = { t: number; state: (typeof CROWD_STATES)[number]; speed?: number; ripple?: { from: string; ms: number } };
+export type Crowd = {
+  id: string; kind: (typeof CROWD_KINDS)[number]; pool: string; count: number;
+  posture?: (typeof POSTURES)[number];
+  /** where: "on(surfaceId)" rides a set or carrier surface and inherits its motion, incl. setMotion */
+  region?: string; formation?: (typeof FORMATIONS)[number]; lanes?: number; nav?: string; queue?: "per_flight";
+  keys: CrowdKey[];
+};
+
+// ───────────── made in the world: paints and text effects (A5, §1.7.7) ─────────────
+export const PAINT_MEDIA = ["brush", "chalk", "rice_paste", "mehndi", "spray", "ink", "crayon"] as const;
+export const PAINT_ORDERS = ["strokes", "radial", "scan", "fill_regions", "dots"] as const;
+export const PAINT_THEN = ["dry", "drip", "smudge", "wash_away"] as const;
+export type Paint = { id: string; on: string; image: string; medium: (typeof PAINT_MEDIA)[number]; order: (typeof PAINT_ORDERS)[number]; by?: string; t: number; d: number; then?: (typeof PAINT_THEN)[number] };
+export const TEXT_FX = ["scramble", "glitch", "melt", "shuffle", "redact", "counter", "flicker"] as const;
+/** an effect on written words, played on grapheme clusters (T7); glitch at most 2 per second */
+export type TextFx = { t: number; kind: (typeof TEXT_FX)[number]; rate?: number; d?: number };
+export const WRITE_MEDIA = ["pen", "print", "chalk", "brush", "spray", "neon", "carve", "sand", "steam", "marker"] as const;
+export type Write = { on: string; text: string; medium: (typeof WRITE_MEDIA)[number]; t: number; d?: number; by?: string; then?: (typeof PAINT_THEN)[number]; fx?: TextFx[] };
+
+// ───────────── soft objects in hands (A19, §1.7.9) ─────────────
+export const CLOTH_ACTIONS = ["sari_wrap", "tie_tie", "fold", "knead", "roll", "knot", "wring", "hang", "tear"] as const;
+export const COVER_BEATS = ["smear", "morph", "loop", "cutaway", "occlude", "sprite_seq", "baked_seq"] as const;
+export type ClothAction = {
+  action: (typeof CLOTH_ACTIONS)[number]; by: string; on?: string; t: number; d: number;
+  /** what hides the hard middle of the action: a smear frame (2D default), a shape-key morph (3D), a loop, a cutaway ... */
+  cover: (typeof COVER_BEATS)[number];
+  loopFrames?: number; spriteSeq?: { angle: "front" | "3q" | "side"; frames: number };
+  /** the cloth or prop state it ends in (folded, on_hanger, on_line, torn, draped ...) */
+  result?: string; sfx?: string[];
+};
+
+// ───────────── panels with their own era (A-4), kinetic type (A-5), the frame (A-6) ─────────────
+export const PANEL_LAYOUTS = ["split_v", "split_h", "grid3", "pip"] as const;
+/** a panel is a sub-shot with the full per-shot context: era, year, grade and tone register */
+export type PanelItem = { set?: number; era?: string; year?: number; grade?: string; tone?: { register?: Register; intensity?: Intensity }; on?: string };
+export type Panels = { layout: (typeof PANEL_LAYOUTS)[number]; merge?: { t: number; style: "dissolve" | "slide" | "wipe" }; items: PanelItem[] };
+export const TYPE_ENTRANCES = ["pop", "fly_in", "type_on", "drop"] as const;
+export const TYPE_EXITS = ["particles", "fall", "fade"] as const;
+/** words that arrive one by one; counts as one overlay and zero curves; `layout` is stack | cascade | orbit | path:<id> | on:<surface> */
+export type TypeTrack = { source: string; unit: "word" | "grapheme_cluster"; layout: string; entrance: (typeof TYPE_ENTRANCES)[number]; emphasis?: "stress" | "beat"; exit: (typeof TYPE_EXITS)[number] };
+export const FRAME_SURFACES = ["left", "right", "top", "bottom"] as const;
+export type FramePlan = { surfaces: (typeof FRAME_SURFACES)[number][] };
+
+// ───────────── lines: beat-locked speech (A-7) and sign (A-8) ─────────────
+export type LineFlow = { grid: "song"; bars?: [number, number]; syllablesPerBeat: number; swing: number; anchor: "downbeat" | "upbeat" };
+export type SayMode = { mode: "speech" | "sign"; lang?: string; gloss?: string[]; d?: number };
+/** a sign line is silent, has its own length `say.d` (seconds) and must carry a caption */
+export type Line = { who: string; text?: string; t?: number; flow?: LineFlow; say?: SayMode; caption?: string; face?: { brows?: string; mouth?: string } };
+
+// ───────────── gravity (A-9), water (A6) ─────────────
+/** a direction, keyable; "set_down" makes the room the world (roll past ±30° in set frame needs it) */
+export type Gravity = { dir: Vec3 | "set_down"; magnitude?: number; keys?: { t: number; dir: Vec3 }[] };
+/** the water line of the shot: `level` 0 (floor) .. 1 (top of the set), keyable */
+export type WaterPlan = { level: Keyed; flow?: number; color?: string };
+
+export type ShotV2 = {
+  /** a name other shots can link to */
+  id?: string;
+  /** the ONLY seed source of this shot (default: the shot index as a string); a linked shot inherits its source's */
+  seedKey?: string;
+  link?: ShotLink;
+  /** a replay's clock: 0.25 is slow motion */
+  time?: { speed: number };
+  bridge?: Bridge;
+  /** hours 0..24 and 0..1: fixed or a curve over the shot */
+  timeOfDay?: Keyed;
+  weatherIntensity?: Keyed;
+  water?: WaterPlan;
+  curves?: Curve[];
+  setMotion?: SetMotion;
+  gravity?: Gravity;
+  crowds?: Crowd[];
+  binds?: Bind[];
+  combat?: Combat;
+  routine?: Routine;
+  overlay?: OverlayItem[];
+  events?: ShotEvent[];
+  paints?: Paint[];
+  writes?: Write[];
+  cloth?: ClothAction[];
+  panels?: Panels;
+  type?: TypeTrack;
+  frame?: FramePlan;
+  lines?: Line[];
+};
+export type StagingV2 = {
+  /** the reel's seed (hash of page and reel); every seeded draw hashes it with the shot's seedKey */
+  seed?: number;
+  eras?: EraTrack;
+  tone?: Tone;
+  sound?: SoundPlan;
+  cast?: CastRecord[];
+};

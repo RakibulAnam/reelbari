@@ -2,7 +2,10 @@ import { z } from "zod";
 import type { SceneTimeline } from "../schema";
 import { BACKDROPS, FLOOR, LIGHTS, PIECES, layoutSet, type Layout, type SetPlan } from "./catalog";
 import { ACTS, HOLDS, MOODS, poseFor, type Act, type Held, type Mood } from "./rig";
-import { ACTION_KINDS, EMOTES, VFX_KINDS, WEATHERS, type Action, type ActorKey, type CamKey, type Emote, type SetKey, type Shot, type Staging, type Vfx, type VfxKind, type Weather } from "./types";
+import { ACTION_KINDS, EMOTES, VFX_KINDS, WEATHERS, type Action, type ActorKey, type CamKey, type Curve, type Emote, type Intensity, type SetKey, type Shot, type Staging, type Vfx, type VfxKind, type Weather } from "./types";
+import { ACTOR_V2_KEYS, CAM_V2_KEYS, SHOT_V2_KEYS, STAGING_V2_KEYS, cleanStaging, minorsOf, readActorV2, readCamV2, readShotIds, readShotV2, readStagingV2, readTextFx, type ShotCtx } from "./contract";
+import { readEras } from "./eras";
+import { PRESETS, DEFAULT_PRESET } from "./tone";
 
 /**
  * What a director hands in (the AI, or a person), and the check that turns it into a staging the engine can
@@ -14,6 +17,8 @@ const str = (max: number) => z.preprocess((v) => (v == null ? undefined : String
 const num = z.preprocess((v) => { const n = typeof v === "string" ? parseFloat(v) : v; return typeof n === "number" && Number.isFinite(n) ? n : undefined; }, z.number().optional());
 const arr = <T extends z.ZodTypeAny>(item: T, max: number) => z.preprocess((v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object").slice(0, max) : []), z.array(item));
 const bool = z.preprocess((v) => (typeof v === "boolean" ? v : v === "true" ? true : v === "false" ? false : undefined), z.boolean().optional());
+/** contract v2 fields pass through the schema as they are; contract.ts reads and repairs them */
+const loose = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, z.unknown().optional()])) as { [P in K]: z.ZodOptional<z.ZodUnknown> };
 
 export const DirectionSchema = z.object({
   sets: arr(z.object({
@@ -23,16 +28,18 @@ export const DirectionSchema = z.object({
   shots: arr(z.object({
     set: num,
     say: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null), z.string().nullable()),
-    camera: arr(z.object({ at: num, shot: str(10), on: str(24), cut: bool, angle: str(6) }), 3),
-    actors: arr(z.object({ who: str(24), at: num, spot: str(40), act: str(16), mood: str(12), hold: str(24), face: str(8), walk: bool, emote: str(10) }), 12),
+    camera: arr(z.object({ at: num, shot: str(10), on: str(24), cut: bool, angle: str(6), ...loose(CAM_V2_KEYS) }), 3),
+    actors: arr(z.object({ who: str(24), at: num, spot: str(40), act: str(16), mood: str(12), hold: str(24), face: str(8), walk: bool, emote: str(10), ...loose(ACTOR_V2_KEYS) }), 12),
     pieces: arr(z.object({ at: num, piece: str(20), open: num, knock: num, value: num, on: num, over: num }), 6),
     fx: arr(z.object({ at: num, text: str(16), on: str(20) }), 2),
     actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(24), to: str(40), result: str(8), count: num }), 4),
     // light and energy: written { at, kind, from, to, color } like the other keys ("t" and "d" are taken too)
     vfx: arr(z.object({ at: num, t: num, d: num, kind: str(16), from: str(40), to: str(40), color: str(20) }), 10),
     weather: z.preprocess((v) => (v && typeof v === "object" ? (v as { kind?: unknown }).kind : v), str(24)),
-    title: z.preprocess((v) => (typeof v === "string" ? { text: v } : v && typeof v === "object" ? v : undefined), z.object({ at: num, t: num, text: str(200) }).optional()),
+    title: z.preprocess((v) => (typeof v === "string" ? { text: v } : v && typeof v === "object" ? v : undefined), z.object({ at: num, t: num, text: str(200), fx: z.unknown().optional() }).optional()),
+    ...loose(SHOT_V2_KEYS),
   }), 20),
+  ...loose(STAGING_V2_KEYS),
 });
 export type Direction = z.infer<typeof DirectionSchema>;
 
@@ -120,6 +127,13 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
   if (!sets.length) { sets.push({ place: "room", light: "day", wall: "#bfe0d2", floor: "#b9644c", backdrop: "none", pieces: [{ id: "window", kind: "window", x: 30 }, { id: "door", kind: "door", x: 85 }] }); notes.push("no set given: a plain room was used"); }
   const layouts: Layout[] = sets.map((s) => layoutSet(s, Object.fromEntries(things), builds));
   const cast = new Set([...(timeline.characters ?? []).map((c) => c.id), ...things.keys()]);
+  // contract v2: the reel's seed, eras, tone, sound and cast record, and every shot's id (links need them all first)
+  const castIds = new Set([...cast].map((c) => c.toLowerCase()));
+  const reel = readStagingV2(raw, timeline.scenes.length, castIds, notes);
+  const shotIds = readShotIds(timeline.scenes.map((_, i) => d.shots[i]), notes);
+  const minors = minorsOf(timeline.characters, reel.cast);
+  const peopleIntensity: Intensity = reel.tone?.cap.people ?? PRESETS[DEFAULT_PRESET].cap.people;
+  const shotEras: { i: number; era: string; year?: number }[] = [];
 
   // where everybody is, carried from scene to scene while the place stays the same
   let here = new Map<string, string>();
@@ -128,6 +142,7 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
     const s = d.shots[i];
     const setIdx = Math.max(0, Math.min(sets.length - 1, Math.round(s?.set ?? (lastSet < 0 ? 0 : lastSet))));
     if (setIdx !== lastSet) here = new Map();
+    const prevSetIdx = lastSet;
     lastSet = setIdx;
     const L = layouts[setIdx];
     if (!s) { notes.push(`scene ${i + 1}: no direction, held on a wide shot`); return { set: setIdx, cam: [{ t: 0, size: "wide" }], say: null }; }
@@ -169,6 +184,8 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
     };
 
     const actors: Record<string, ActorKey[]> = {};
+    const ctx: ShotCtx = { index: i, shotCount: timeline.scenes.length, shotIds, who: castIds, pieces: new Set(L.placed.flatMap((p) => [p.id, p.thing].filter((x): x is string => !!x))), minors, peopleIntensity, set: setIdx, prevSet: i > 0 ? prevSetIdx : null, notes };
+    const actorCurves: Curve[] = [];
     for (const a of [...s.actors].sort((x, y) => (x.at ?? 0) - (y.at ?? 0))) {
       const who = (a.who ?? "").toLowerCase();
       if (!who || (cast.size && !cast.has(who))) { if (who) notes.push(`scene ${i + 1}: "${who}" is not in the cast`); continue; }
@@ -211,6 +228,10 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
         else if (!others.length && !now.face && key.at) key.face = now.x > 560 ? -1 : 1;
       }
       key.look = act === "phone" || act === "read" ? (now.kind === "lie" ? [0.2, -0.8] : [0.2, 0.7]) : [0.6, 0];
+      // contract v2: views, water, per-actor numbers (a number written as a curve becomes a curve on the actor)
+      const v2 = readActorV2(a, who, ctx);
+      Object.assign(key, v2.key);
+      actorCurves.push(...v2.curves);
       (actors[who] ??= []).push(key);
     }
 
@@ -239,9 +260,15 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
         if (!on) size = "wide";
       }
       const prev = cam[cam.length - 1];
-      if (prev && prev.size === size && prev.on === on) continue;
-      cam.push({ t: cam.length ? Math.max(0.2, t01(c.at)) : 0, size, on, cut: c.cut ?? (prev ? prev.size !== "wide" : undefined), angle: pick(["eye", "low", "high", "side"] as const, c.angle, "eye") });
+      const v2 = readCamV2(c, ctx);
+      if (prev && prev.size === size && prev.on === on && !Object.keys(v2).length) continue;
+      cam.push({ t: cam.length ? Math.max(0.2, t01(c.at)) : 0, size, on, cut: c.cut ?? (prev ? prev.size !== "wide" : undefined), angle: pick(["eye", "low", "high", "side"] as const, c.angle, "eye"), ...v2 });
     }
+    // one camera mount per shot (T8); only the opening framing can carry the camera over from the shot before
+    cam.forEach((c, k) => {
+      if (c.mount && cam.findIndex((x) => x.mount) !== k) { delete c.mount; notes.push(`scene ${i + 1}: one camera mount per shot; a second was dropped`); }
+      if (c.from && k > 0) delete c.from;
+    });
     if (!cam.length) cam.push(onStage.length ? { t: 0, size: "medium", on: say ?? onStage[0] } : { t: 0, size: "wide" });
     // whoever speaks is on screen while they speak: a cut-away (a prop, the listener) may open the scene or
     // close it as a reaction, but the speaker is in frame by a third of the way in
@@ -363,10 +390,23 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
     const wword = (s.weather ?? "").toLowerCase().trim();
     const weather = (WEATHERS as readonly string[]).includes(wword) ? (wword as Weather) : WEATHER_ALIAS[wword];
     const ttext = (s.title?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-    const title = ttext ? { t: clampN(s.title?.at ?? s.title?.t, 0, 0.9, 0), text: ttext } : undefined;
-    return { set: setIdx, cam, actors, setKeys, say, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(weather ? { weather } : {}), ...(title ? { title } : {}) };
+    const titleFx = s.title?.fx !== undefined ? readTextFx(s.title.fx) : [];
+    const title = ttext ? { t: clampN(s.title?.at ?? s.title?.t, 0, 0.9, 0), text: ttext, ...(titleFx.length ? { fx: titleFx } : {}) } : undefined;
+    // contract v2: every reserved field of the shot, read leniently; a shot with none gets nothing added
+    const { era, year, ...v2 } = readShotV2(s, ctx, actorCurves);
+    if (era) shotEras.push({ i, era, ...(year !== undefined ? { year } : {}) });
+    // the camera carries over from the shot before only across a stitch, or within one place
+    if (cam[0]?.from && !(v2.bridge?.kind === "stitch" || (i > 0 && prevSetIdx === setIdx))) { delete cam[0].from; notes.push(`scene ${i + 1}: the camera can only carry over across a stitch or within one place`); }
+    return { set: setIdx, cam, actors, setKeys, say, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(weather ? { weather } : {}), ...(title ? { title } : {}), ...v2 };
   });
-  return { staging: { sets, shots }, notes };
+  // a shot that names its own era adds a span to the reel's era track (the track's own spans win)
+  if (shotEras.length) {
+    const t0 = reel.eras;
+    const covered = (i: number) => !!t0?.track.some((s) => i >= s.shots[0] && i <= s.shots[1]);
+    const eras = readEras({ ...(t0 ?? {}), list: [...(t0?.list ?? []), ...shotEras.map((e) => e.era)], default: t0?.default ?? shotEras[0].era, track: [...(t0?.track ?? []), ...shotEras.filter((e) => !covered(e.i)).map((e) => ({ shots: [e.i, e.i], era: e.era, year: e.year }))] }, timeline.scenes.length, notes);
+    if (eras) reel.eras = eras;
+  }
+  return { staging: { sets, shots, ...reel }, notes };
 }
 
 /**
@@ -430,8 +470,15 @@ const stagedCache = new WeakMap<object, SceneTimeline>();
 /** The timeline with a staging: its own, or a plain one. */
 export function ensureStaging(t: SceneTimeline): SceneTimeline {
   const st = t.staging as Staging | undefined;
-  if (st?.sets?.length && st.shots?.length === t.scenes.length) return t;
   let out = stagedCache.get(t);
+  if (out) return out;
+  if (st?.sets?.length && st.shots?.length === t.scenes.length) {
+    // a stored staging's v2 fields are checked again before they are played; one without any is left untouched
+    const clean = cleanStaging(st, t.characters).staging;
+    out = clean === st ? t : { ...t, staging: clean };
+    stagedCache.set(t, out);
+    return out;
+  }
   if (!out) { out = { ...t, staging: plainStaging(t) }; stagedCache.set(t, out); }
   return out;
 }
