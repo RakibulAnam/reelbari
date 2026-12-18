@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isDemo } from "@/lib/demo";
 import { demoTts } from "@/lib/demo/api";
 import { withSoundFiles } from "@/lib/sound/store";
+import { withReelSound } from "@/lib/sound/reel";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getProfile, handleRouteError, HttpError, requireUser } from "@/lib/auth";
@@ -80,7 +81,9 @@ export async function POST(req: Request) {
     });
 
     // the sound effects the analysis designed, synthesised once and stored with the voices
-    const next = await withSoundFiles(SceneTimelineSchema.parse({ ...timeline, scenes: updatedScenes }), user.id, project.id);
+    const cued = await withSoundFiles(SceneTimelineSchema.parse({ ...timeline, scenes: updatedScenes }), user.id, project.id);
+    // the sound layer (beds, music, contact sounds) is planned now that every line has its length
+    const next = await withReelSound(cued, user.id);
     // the voiced timeline is also the current version's (the one whose timeline was on show)
     const { data: vrow } = await supabase.from("projects").select("versions").eq("id", project.id).maybeSingle();
     const list = ((vrow?.versions ?? []) as { n: number; timeline: unknown }[]);

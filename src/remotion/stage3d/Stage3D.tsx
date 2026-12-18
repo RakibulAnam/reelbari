@@ -15,6 +15,9 @@ import { thingMotion } from "../stage2d/thing";
 import type { TemplateSceneProps } from "../templates/types";
 import { KITS, type Kit } from "./kit";
 import { GRADES, GRADE_STRENGTH, GradeEffect, gradeFor } from "./post/grade";
+import { blinkAt, breathAt, contactShake, contactsOf, gradeAtHour, gradeKey, hasTimeOfDay, hasTone, hasWeatherIntensity, aliveOn, saccadeAt, setMatrix3, skyAt, skyTilt, stagePoint3, swayAt, toneGrade, tuneOf, weatherDim, weatherGrade, type ContactNow } from "./phase1";
+import { ContactLayer } from "./contacts";
+import { MadeLayer, type SurfaceBox } from "../text/MadeLayer";
 import { InkPass, NOINK, noInkFallback } from "./post/ink";
 import { LensBlur } from "./post/lensblur";
 import { World3D, actor3, head3, joint3, lift3, piece3, x3 } from "./world";
@@ -113,9 +116,34 @@ function cameraFor(pl: Play, pl2d: boolean): Cam {
   return out;
 }
 
-const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[] }> = ({ pl, kit, cam, ids }) => {
+/** a sky of our own for a v2 shot: redrawn only when its colours change, and turned when the camera rides a rolling set */
+function useSky() {
+  return useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4; canvas.height = 256;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.center.set(0.5, 0.5);
+    let key = "";
+    return (top: string, bottom: string, tilt: number) => {
+      if (key !== top + bottom) {
+        const g = canvas.getContext("2d")!, gr = g.createLinearGradient(0, 0, 0, 256);
+        gr.addColorStop(0, top); gr.addColorStop(1, bottom); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+        tex.needsUpdate = true; key = top + bottom;
+      }
+      tex.rotation = tilt;
+      return tex;
+    };
+  }, []);
+}
+
+const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: number; fps: number; setM: THREE.Matrix4; contacts: ContactNow[] }> = ({ pl, kit, cam, ids, frame, fps, setM, contacts }) => {
   const { camera, scene, gl } = useThree();
   const world = useMemo(() => new World3D(kit, pl.plan, pl.layout, pl.chars, ids, pl.things), [kit, pl.plan, pl.layout, pl.chars, ids.join(","), pl.things]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the set transform is the root of the scene (contract v2): everything built, and everyone on the set, rides it
+  const setRoot = useMemo(() => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.add(world.root); return g; }, [world]);
+  const sky = useSky();
+  const gradeTag = React.useRef("");
   // The look (after github.com/mromidev/claude-animated-shorts): black ink lines on the 3D world only, a
   // thin-lens blur behind whoever is in focus on closer shots, a little bloom on real light sources, neutral
   // tone mapping and a colour grade. The flat people carry their own ink and are never outlined by the world's.
@@ -137,9 +165,18 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[] }> = ({ pl, 
       <primitive object={fx.grade} dispose={null} />
     </EffectComposer>
   ), [fx]);
-  scene.background = world.background();
-  // haze gives the far side of a street its distance
-  scene.fog = kit.id === "toon" && pl.plan.place === "outdoor" ? new THREE.Fog(kit.sky(pl.plan.light).bottom, 40, 130) : null;
+  // ── contract v2: the hour, the weather, the tone and the set's own motion (each only when the shot asks) ──
+  const v2 = aliveOn(pl.staging, pl.shot), tod = hasTimeOfDay(pl), outdoor = pl.plan.place === "outdoor";
+  const skyNow = tod ? skyAt(pl.timeOfDay) : null, tilt = skyTilt(pl.set);
+  const dim = hasWeatherIntensity(pl) ? weatherDim(pl.shot.weather, pl.weatherIntensity) : 0;
+  const skyCols = skyNow ?? kit.sky(pl.plan.light);
+  scene.background = skyNow || tilt ? sky(skyCols.top, skyCols.bottom, tilt) : world.background();
+  // haze gives the far side of a street its distance; rain and fog bring it closer
+  scene.fog = kit.id === "toon" && outdoor ? new THREE.Fog(skyCols.bottom, 40 - 26 * dim, 130 - 80 * dim) : outdoor && dim > 0 ? new THREE.Fog(skyCols.bottom, 30, 110 - 60 * dim) : null;
+  world.relight(skyNow || dim > 0 || pl.set.lightsOff ? { ...(skyNow ? { day: skyNow.day, sun: skyNow.sun } : {}), dim, off: pl.set.lightsOff } : null);
+  setRoot.matrix.copy(setM);
+  setRoot.matrixWorldNeedsUpdate = true;
+  if (pl.set.active) setRoot.updateMatrixWorld(true);
   gl.shadowMap.type = kit.id === "voxel" ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
   const c = camera as THREE.PerspectiveCamera;
   c.position.copy(cam.pos); c.up.set(0, 1, 0); c.lookAt(cam.look);
@@ -159,6 +196,9 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[] }> = ({ pl, 
     card.traverse((o) => o.layers.enable(NOINK));
   }
   if (pl.shake) { c.position.x += pl.shake * 0.22; c.position.y -= pl.shake * 0.14; c.updateMatrixWorld(); }
+  // a contact kicks the picture for a few frames (render only; the play state is untouched)
+  const kick = contacts.length ? contactShake(contacts, frame, pl.tone.register) : 0;
+  if (kick) { c.position.x += kick * 0.18; c.position.y -= kick * 0.1; c.updateMatrixWorld(); }
   for (const id of ids) {
     const a = pl.actors.find((x) => x.who === id);
     const body = world.actors.get(id), thing = world.thingActors.get(id);
@@ -175,10 +215,17 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[] }> = ({ pl, 
       // a speaker who is only standing or sitting talks with their hands
       const idle = a.pose.armN[1] < 70 && a.pose.lean > -40;
       const pose = speaking && idle ? { ...a.pose, armN: [a.pose.armN[0] + 22 + Math.sin(pl.g / 5) * 8, a.pose.armN[1] + 62 + Math.sin(pl.g / 4) * 16] as [number, number], head: a.pose.head + Math.sin(pl.g / 6) * 3 } : a.pose;
-      body.update({ ...a, pose }, pos, yaw, { talk: speaking ? pl.talk : 0, blink: (pl.g + id.length * 31) % 96 < 4, frame: pl.g, screen: pl.screen, dark: pl.dark, cam: cam.pos });
+      // the alive layers (v2 reels): seeded blinks, eye jumps, breath by mood and a weight shift when idle;
+      // an old reel keeps its regular blink every 96 frames
+      const blink = v2 ? blinkAt(pl.seed, id, frame, fps, a.mood) : (pl.g + id.length * 31) % 96 < 4;
+      const look: [number, number] = v2 ? [a.look[0] + saccadeAt(pl.seed, id, frame, fps), a.look[1]] : a.look;
+      body.update({ ...a, pose, look }, pos, yaw, { talk: speaking ? pl.talk : 0, blink, frame: pl.g, screen: pl.screen, dark: pl.dark, cam: cam.pos });
+      const still = !a.walking && a.moveT >= 1 && a.pose.lean > -20 && !a.lift && !speaking;
+      const tune = tuneOf(pl, a, pl.chars.find((ch) => ch.id === id)?.age as string | undefined);
+      body.style({ ...tune, breath: v2 ? breathAt(id, frame, fps, a.mood) : 0, sway: v2 && still ? swayAt(pl.seed, id, frame, fps) : 0 });
       // a designed thing in the hand: its own small card, held at the near hand
       const carried = a.held && world.carry(a.held);
-      if (carried) { carried.visible = true; body.root.updateMatrixWorld(true); carried.position.copy(body.root.localToWorld(body.hand.clone().add(new THREE.Vector3(0.1, -0.5, 0.06)))); carried.rotation.y = body.root.rotation.y; }
+      if (carried) { carried.visible = true; body.root.updateMatrixWorld(true); carried.position.copy(world.root.worldToLocal(body.root.localToWorld(body.hand.clone().add(new THREE.Vector3(0.1, -0.5, 0.06))))); carried.rotation.y = body.root.rotation.y; }
     } else if (thing) {
       const th = pl.things.get(id)!, m = thingMotion(th, pl.g);
       thing.position.copy(pos).add(new THREE.Vector3(m.dx * 0.04, -m.dy * 0.04, 0));
@@ -196,10 +243,19 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[] }> = ({ pl, 
   const fwd = new THREE.Vector3(); c.getWorldDirection(fwd);
   fx.lens.focus = Math.max(1, cam.look.clone().sub(c.position).dot(fwd) - 1.5);
   fx.lens.cInf = size === "close" ? 13 : size === "medium" || size === "insert" ? 9 : size === "two" ? 5 : 0;
-  gradeFor(fx.grade, pl.plan.light === "evening" ? "golden" : "day");
+  // the grade: the hour's (or the set light's), greyed by weather, then the tone's look; an old reel keeps its preset
+  if (skyNow || dim > 0 || hasTone(pl)) {
+    const base = skyNow ? gradeAtHour(skyNow) : GRADES[pl.plan.light === "evening" ? "golden" : "day"];
+    const p = hasTone(pl) ? toneGrade(weatherGrade(base, dim), pl.tone) : weatherGrade(base, dim), key = gradeKey(p);
+    if (gradeTag.current !== key) { fx.grade.set(p); gradeTag.current = key; (fx.grade as unknown as { _light?: string })._light = undefined; }
+    fx.grade.amount = 1;
+  } else {
+    gradeTag.current = "";
+    gradeFor(fx.grade, pl.plan.light === "evening" ? "golden" : "day");
+  }
   return (
     <>
-      <primitive object={world.root} dispose={null} />
+      <primitive object={setRoot} dispose={null} />
       {post}
     </>
   );
@@ -237,7 +293,10 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   // project heads to the screen for the speech box
   const proj = useMemo(() => new THREE.PerspectiveCamera(FOV, W / H, 0.1, 300), []);
   proj.position.copy(cam.pos); proj.up.set(0, 1, 0); proj.lookAt(cam.look); proj.updateMatrixWorld(); proj.updateProjectionMatrix();
-  const toScreen = (v: THREE.Vector3) => { const p = v.clone().project(proj); return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, front: p.z < 1 }; };
+  // the set transform moves everyone on the set: speech boxes, effects and marks follow them on screen
+  const setM = useMemo(() => new THREE.Matrix4(), []);
+  setMatrix3(pl.set, setM);
+  const toScreen = (v: THREE.Vector3) => { const p = (pl.set.active ? v.clone().applyMatrix4(setM) : v.clone()).project(proj); return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, front: p.z < 1 }; };
   const faceOf = (a: ActorNow, layout: Layout) => {
     const hd = head3(a, layout, pl.things, kit.id === "toon"), c = toScreen(hd), top = toScreen(hd.clone().add(new THREE.Vector3(0, 1.05, 0)));
     return { who: a.who, x: c.x, y: c.y, r: Math.abs(c.y - top.y) * 1.05, front: c.front };
@@ -310,18 +369,32 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
     const now = anchorIn(pl, id);
     return now.kind === "none" ? pts : [...pts, { x: now.x, y: now.y }];
   };
+  // contacts (the contact bus): sound words and comic symbols; and the weather's strength when the shot gives one
+  const contacts = contactsOf(pl, durationInFrames, aliveOn(staging, pl.shot));
+  const weatherOn = hasWeatherIntensity(pl) && !!pl.shot.weather;
   const faceBoxes = pl.actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => faceOf(a, pl.layout)).filter((f) => f.front);
   // words on screen push the spoken caption down to the bottom of the picture
   const titled = !!pl.shot.title && frame >= pl.shot.title.t * durationInFrames;
   const captioned = !pl.speaker || board;
+  // writing and painting in the world (item 14), drawn over the picture where its surface is on screen (a piece,
+  // a hand); a surface the 3D set does not have gets MadeLayer's own board, paper, floor or wall
+  const surfaceOf = (on: string): SurfaceBox | null => {
+    const id = on.toLowerCase();
+    const at = anchorIn(pl, id);
+    if (at.kind === "piece") { const w = clamp(at.r * 4.2, 260, 860), h = w * 0.45; return { x: clamp(at.x - w / 2, 10, W - w - 10), y: clamp(at.y - h / 2, 80, 1500), w, h, backing: "none", ground: false }; }
+    if (at.kind === "actor" && at.hand) { const w = clamp(at.r * 3.4, 220, 700); return { x: clamp(at.hand.x - w / 2, 20, W - w - 20), y: clamp(at.hand.y - w * 0.72, 120, 1400), w, h: w * 0.6, backing: "paper", ground: true }; }
+    return null;
+  };
+  const fxTitle = !!pl.shot.title?.fx?.length;
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>
       <ThreeCanvas width={width} height={height} shadows gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0, preserveDrawingBuffer: true }} camera={{ fov: FOV, near: 0.3, far: 1500 }}>
-        <Inner pl={pl} kit={kit} cam={cam} ids={ids} />
+        <Inner pl={pl} kit={kit} cam={cam} ids={ids} frame={frame} fps={timeline.fps || 30} setM={setM} contacts={contacts} />
         <FirstDraw />
       </ThreeCanvas>
-      <WeatherLayer kind={pl.shot.weather} frame={pl.g} seed={setIdx + 1} uid={`w3${index}`} />
+      <WeatherLayer kind={pl.shot.weather} frame={pl.g} seed={setIdx + 1} uid={`w3${index}`} intensity={weatherOn ? pl.weatherIntensity : undefined} />
       <VfxLayer vfx={pl.shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`v3${index}`} trailOf={trailOf} />
+      <ContactLayer contacts={contacts} frame={frame} seed={pl.seed} lang={timeline.language} tone={pl.tone} resolve={(c) => (typeof c.at === "object" ? { ...scr(stagePoint3(c.at)), r: 70, kind: "none" } : !c.at ? CENTRE : (() => { const at = anchorIn(pl, c.at); return at.kind === "none" ? null : at; })())} />
       {(pl.shot.fx ?? []).map((x, i) => {
         const f0 = x.t * durationInFrames, m = pl.layout.marks[x.at];
         if (frame < f0 || frame > f0 + 26 || !m) return null;
@@ -329,11 +402,12 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
         return <div key={i} style={{ position: "absolute", left: clamp(p.x - 300, 20, W - 620), top: clamp(p.y - 60, 200, 1300), width: 600, textAlign: "center", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 104, color: "#ffe14d", WebkitTextStroke: "12px #1d1b2e", paintOrder: "stroke fill", transform: `scale(${easeBack(clamp((frame - f0) / 7))}) rotate(${i % 2 ? 7 : -8}deg)` }}>{x.text}</div>;
       })}
       {pl.actors.filter((a) => a.emote && !a.spot.endsWith(".outside")).map((a) => { const f = faceOf(a, pl.layout); return f.front ? <EmoteMark key={a.who} kind={a.emote!} x={f.x + a.face * f.r * 0.9} y={f.y - f.r * 1.05} size={Math.max(0.7, Math.min(1.25, f.r / 110))} age={a.emoteAge} /> : null; })}
+      <MadeLayer writes={pl.shot.writes} paints={pl.shot.paints} title={fxTitle ? pl.shot.title : null} frame={frame} dur={durationInFrames} fps={timeline.fps || 30} seed={pl.seed} surface={surfaceOf} />
       {bubble}
       {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
       {pl.flash > 0 ? <AbsoluteFill style={{ background: "#ffffff", opacity: pl.flash }} /> : null}
       {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={board || titled ? "86%" : "76%"} /> : null}
-      {pl.shot.title ? <TitleCard text={pl.shot.title.text} frame={frame} f0={Math.round(pl.shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[1600, 1800]] : []} /> : null}
+      {pl.shot.title && !fxTitle ? <TitleCard text={pl.shot.title.text} frame={frame} f0={Math.round(pl.shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[1600, 1800]] : []} /> : null}
     </AbsoluteFill>
   );
 };

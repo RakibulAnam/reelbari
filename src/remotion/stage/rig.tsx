@@ -2,6 +2,7 @@ import React from "react";
 import type { Character } from "../schema";
 import { bodyOf, lookOf, wear, type Cloth, type Garment } from "./look";
 import { ClothArt, bodyArt, headArt, uidOf, withHeadExtras, type MarkPen } from "./lookdraw";
+import { AgeMarks } from "./styles/common";
 
 /**
  * The actor rig of the stage engine: one jointed cartoon body that can stand, sit, lie down, walk and act.
@@ -168,6 +169,8 @@ export type ActorDraw = {
   dark?: boolean;
   /** how this art style draws a body */
   body?: BodyLook;
+  /** contract v2 `age`: 0..1 how grey the hair has gone (alive.ts ageLook); absent or 0 draws as before */
+  grey?: number;
 };
 /** stick: line limbs and a white head; head: head size; line: outline weight */
 export type BodyLook = { stick?: boolean; head?: number; line?: number };
@@ -176,6 +179,12 @@ const INK = "#1d1b2e";
 const shade = (hex: string, k: number) => {
   const n = parseInt(hex.slice(1), 16);
   const f = (v: number) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
+  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+};
+/** a hair colour gone `k` (0..1) of the way to silver; a colour it cannot read is treated as black */
+const greyHair = (hex: string, k: number) => {
+  const n = /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : 0x1f1612;
+  const f = (v: number) => Math.round(v + (214 - v) * Math.max(0, Math.min(1, k)));
   return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
 };
 const pts = (...p: P[]) => p.map((q, i) => `${i ? "L" : "M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(" ");
@@ -210,7 +219,9 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
   const lk = lookOf(char);
   const art = lk ? headArt(withHeadExtras(lk), { o: { x: 4, y: 0 }, rot: 0, u: R }, FLAT_PEN, lk.skin) : null;
   const skin = lk?.skin ?? char.skin ?? "#d9a77e";
-  const hair = char.hairColor ?? "#1f1612";
+  const grey = d.grey ?? 0;
+  // greying hair blends the character's own hair colour towards silver
+  const hair = grey > 0 ? greyHair(char.hairColor ?? "#1f1612", grey) : char.hairColor ?? "#1f1612";
   const female = !lk && char.gender === "female";
   const old = !lk && char.age === "old";
   const lx = d.look[0] * 6, ly = d.look[1] * 5;
@@ -279,6 +290,7 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
       ) : null}
       <path d="M68 10 Q76 18 66 22" fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" />
       {mouth}
+      {grey > 0 ? <AgeMarks grey={grey} ink={INK} hair="#e4e2dc" ex={70} ey={-8} fx0={-6} fx1={62} fy={-50} top={-R + 6} /> : null}
       {art?.top}
       {female ? <circle cx={30} cy={-44} r={5} fill="#b3122f" /> : null}
       {mood === "nervous" || mood === "happy" ? <ellipse cx={-6} cy={26} rx={13} ry={8} fill="#f08a7a" opacity={0.45} /> : null}

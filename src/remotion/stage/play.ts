@@ -1,5 +1,6 @@
 import type { Character, Scene, SceneTimeline, Thing } from "../schema";
-import { computeTimelineMeta } from "../utils";
+// from meta (not utils): utils imports remotion, which must not load on the server (the sound plan reads the contact bus)
+import { computeTimelineMeta } from "../meta";
 import { layoutSet, type Layout, type Placed, type SetPlan, type Spot } from "./catalog";
 import { heightOf } from "./look";
 import { POSES, blendPose, solve, walkPose, type Held, type Mood, type Pose, type PoseName } from "./rig";
@@ -12,6 +13,8 @@ import { viewOf, viewStateAt } from "./views";
 import { toneAt } from "./tone";
 import { eraAt } from "./eras";
 import { minorsOf } from "./contract";
+import { camMoveAt } from "./camera2";
+import { contactsFor, contactsNear } from "./contact";
 
 /**
  * Plays a staging: for one frame of one scene, where everybody is, what pose they are in, what every set
@@ -121,8 +124,12 @@ export const pointOf = (a: ActorNow, key: "haN" | "hip" | "chest") => { if (a.th
 
 
 export type Play = ReturnType<typeof playScene>;
-export function playScene(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number) {
-  const g = from + frame;
+/**
+ * Who is where at global frame g in shot `index`, before any action pulls them about: the set, its layout, the
+ * scene timing, the run of shots in this place and every actor's keys. playScene draws from it, and the contact
+ * bus (contact.ts) asks it where the people stand at the frame an action happens.
+ */
+export function castAt(timeline: SceneTimeline, index: number, g: number) {
   const staging = timeline.staging as Staging;
   const shot: Shot = staging.shots[index] ?? { cam: [{ t: 0, size: "wide" }] };
   const setIdx = shot.set ?? 0;
@@ -137,13 +144,6 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   while (first > 0 && (staging.shots[first - 1]?.set ?? 0) === setIdx) first--;
   const run = staging.shots.map((sh, i) => ({ sh, i })).filter(({ i }) => i >= first && (staging.shots.slice(first, i + 1).every((s) => (s.set ?? 0) === setIdx)));
 
-  const dark = plan.light === "night";
-  const night = dark || plan.light === "lit";
-
-  // contract v2: the shot's seed (keyed only on its seedKey) and its curves at this moment of the shot
-  const shotT = durationInFrames > 0 ? clamp(frame / durationInFrames) : 0;
-  const seedKey = shotSeedKey(staging, index), seed = shotSeed(staging, index);
-  const curves = curvesAt(shot.curves, shotT);
 
   // actors
   const ids = [...new Set(run.flatMap(({ sh }) => Object.keys(sh.actors ?? {})))];
@@ -158,6 +158,20 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     const tall = a ? heightOf((timeline.characters ?? []).find((c) => c.id === who)) : 1;
     return a && tall !== 1 ? { ...a, scale: a.scale * tall } : a;
   }).filter((a): a is ActorNow => !!a);
+  return { staging, shot, setIdx, plan, things, layout, meta, starts, run, keysOf, actors0 };
+}
+
+export function playScene(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number) {
+  const g = from + frame;
+  const { staging, shot, setIdx, plan, things, layout, meta, starts, run, keysOf, actors0 } = castAt(timeline, index, g);
+
+  const dark = plan.light === "night";
+  const night = dark || plan.light === "lit";
+
+  // contract v2: the shot's seed (keyed only on its seedKey) and its curves at this moment of the shot
+  const shotT = durationInFrames > 0 ? clamp(frame / durationInFrames) : 0;
+  const seedKey = shotSeedKey(staging, index), seed = shotSeed(staging, index);
+  const curves = curvesAt(shot.curves, shotT);
 
   // what happens: actions from every scene played in this place so far (a can knocked down stays down)
   const acts = run.flatMap(({ sh, i }) => (sh.actions ?? []).map((ac) => ({ ...ac, f: Math.round(starts[i] + ac.t * meta.sceneFrames[i]), end: starts[i] + meta.sceneFrames[i] })));
@@ -202,6 +216,17 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   // a push curve on the shot replaces the camera's slow push-in
   const push = curves["shot.push"] !== undefined ? 1 + curves["shot.push"] : 1 + (cams[ci].push ?? 0.05) * (frame / durationInFrames);
 
+  // contract v2, camera moves (camera2.ts): a move resolves into the push, the framing glide and the shake both
+  // stages already draw; what they have no channel for (offset, roll, blur) is `camMove.post`, applied by MainVideo.
+  // A shot with no move gives null here and every number above stands exactly as it was.
+  const camMove = camMoveAt(cams, ci, frame, durationInFrames, seed, timeline.fps || 30, actors.map((a) => a.who));
+  let cam = cams[ci], camFrom: CamKey | null = ci > 0 ? cams[ci - 1] : null, glideNow = glide, pushNow = push;
+  if (camMove) {
+    pushNow = push * camMove.zoom;
+    if (camMove.arriveFrom && glide < 1) camFrom = camMove.arriveFrom;
+    else if (camMove.framing && glide >= 1) { camFrom = camMove.framing.from; cam = camMove.framing.to; glideNow = camMove.framing.glide; }
+  }
+
   // speech
   const speaker = shot.say ? actors.find((a) => a.who === shot.say) : undefined;
   const audio = (scene.audioDurationSec ?? durationInFrames / timeline.fps) * timeline.fps;
@@ -211,6 +236,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   // an impact shakes the picture: it flips sign every frame and dies away over 7 frames
   let shake = act.shake;
   for (const t of [...(shot.shakes ?? []), ...(shot.fx ?? []).map((x) => x.t)]) { const d = frame - Math.round(t * durationInFrames); if (d >= 0 && d < 7) shake = (d % 2 ? -1 : 1) * (1 - d / 7); }
+  if (camMove?.shake && !shake) shake = camMove.shake;
   // a new place dips in from black; the hook ends on a short white flash
   const prevSet = index > 0 ? staging.shots[index - 1]?.set ?? 0 : setIdx;
   const dip = prevSet !== setIdx && frame < 7 ? 1 - frame / 7 : 0;
@@ -252,8 +278,12 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const gr = shot.gravity && typeof shot.gravity === "object" ? shot.gravity : undefined;
   const gk = (Array.isArray(gr?.keys) ? gr!.keys : []).filter((k) => k && k.t <= shotT && isVec(k.dir)).pop();
   const gravity: Vec3 | "set_down" = gk?.dir ?? (gr?.dir === "set_down" || isVec(gr?.dir) ? gr!.dir : [0, -1, 0]);
-  return { act, targets, shake, dip, flash, g, staging, shot, plan, layout, things, actors: shown, pieces, dark, night, cam: cams[ci], camFrom: ci > 0 ? cams[ci - 1] : null, glide, push, speaker, talking, talk, screen, chars: timeline.characters ?? [],
+  return { act, targets, shake, dip, flash, g, staging, shot, plan, layout, things, actors: shown, pieces, dark, night, cam, camFrom, glide: glideNow, push: pushNow, speaker, talking, talk, screen, chars: timeline.characters ?? [],
     /** contract v2 (see types.ts): the shot's seed and a seeded draw, its time, its curves and what they resolve to */
     seedKey, seed, rand: (salt: string | number) => rand(seed, salt), shotT, curves, timeOfDay, weatherIntensity, waterLevel,
-    set, view, hidden, era, tone, gravity };
+    set, view, hidden, era, tone, gravity,
+    /** the live camera move (null: none); its `post` is the picture transform MainVideo applies */
+    camMove,
+    /** the contact bus (contact.ts): this shot's contacts, `age` frames since each landed (draw a symbol while 0 ≤ age < ~9) */
+    contacts: contactsNear(contactsFor(staging, timeline), index, g) };
 }

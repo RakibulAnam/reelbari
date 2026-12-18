@@ -50,34 +50,115 @@ export function liftAt(f0: number, end: number, g: number, far: number, dir: 1 |
   const bob = Math.sin(d / 5.5) * 14 * (1 - u * 0.6) * clamp(d / 8);
   return { dx: dir * 190 * e, dy: far * e + hop * (1 - u) + bob, rot: dir * (-7 * clamp(d / 14) + Math.sin(d / 7.5) * 2.4) };
 }
-type Body = { who: string; x: number; y: number; scale: number; face: 1 | -1 };
+export type Body = { who: string; x: number; y: number; scale: number; face: 1 | -1 };
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** falls over and settles with one small bounce */
 const fallen = (t: number) => { const u = clamp(t); return u < 0.72 ? (u / 0.72) ** 2 : 1 - 0.12 * Math.sin(((u - 0.72) / 0.28) * Math.PI); };
 
 export const WINDUP = 8, FOLLOW = 10;
+/** frames after the strike: a knocked piece lands (fallen() reaches the floor at 0.72 of its 12 frames), a falling
+ *  person hits the floor, a dropped thing hits the ground, a thing that hit something bounces to rest */
+export const TOPPLE_LAND = 9, BODY_LAND = 6, DROP_LAND = 8, BOUNCE_LAND = 7;
+const groundOf = (p: { x: number; w: number }) => ({ x: p.x + p.w / 2, y: FLOOR + BASE - 30 });
+/**
+ * Who does an action, to whom or what, and where it is aimed: a person's chest, the upper part of a piece, or out
+ * of the picture. Shared by playActions (the picture) and actionContacts (the contact bus), so a sound and a
+ * symbol land on exactly the frame and the place the picture shows the hit.
+ */
+export function aimOf(ac: Action, bodies: Body[], layout: Layout, thingTall: (id: string) => number) {
+  const body = (id?: string) => bodies.find((b) => b.who === id);
+  const piece = (id?: string) => layout.placed.find((p) => p.id === id);
+  const doer = body(ac.who), toBody = body(ac.to), toPiece = toBody ? undefined : piece(ac.to);
+  const tall = toPiece?.kind === "thing" && toPiece.thing ? Math.min(900, thingTall(toPiece.thing) * 640) : toPiece ? 420 : 0;
+  const aim = toBody ? { x: toBody.x, y: toBody.y - 330 * toBody.scale, ground: toBody.y }
+    : toPiece ? { x: groundOf(toPiece).x, y: groundOf(toPiece).y - tall * 0.6, ground: groundOf(toPiece).y + 46 }
+    : doer ? { x: doer.x + doer.face * 1500, y: doer.y - 520, ground: doer.y } : null;
+  const dir: 1 | -1 = doer && aim ? (aim.x >= doer.x ? 1 : -1) : 1;
+  return { doer, toBody, toPiece, tall, aim, dir };
+}
+/**
+ * A piece people ride or sit at (a rickshaw, a built vehicle, a desk with its chair), or one that is part of the
+ * place (a wall, a doorway, a shop counter, a house front, anything built taller than a person): a blow from a
+ * hand or a spell rings off it, but does not knock it over the way it knocks over a can or a crate stack.
+ */
+const FIRM_USES = new Set(["vehicle", "wall", "doorway", "counter"]);
+const FIRM_KINDS = new Set(["rickshaw", "door", "hut", "building"]);
+export function standsFirm(p: Layout["placed"][number] | undefined): boolean {
+  if (!p) return false;
+  const b = p.build as { use?: string; size?: unknown } | undefined;
+  if (FIRM_KINDS.has(p.kind) || (b?.use && FIRM_USES.has(b.use))) return true;
+  const tallCm = Array.isArray(b?.size) && typeof b.size[1] === "number" ? b.size[1] : 0;
+  if (tallCm >= 220) return true;
+  const spots = (p.def as { spots?: Record<string, { kind?: string; layer?: string }> } | undefined)?.spots;
+  return !!spots && Object.values(spots).some((sp) => sp && sp.kind === "sit" && sp.layer === "piece");
+}
+/** where a kicked or thrown thing leaves from (the foot or the hand) and how many frames it flies */
+export function flightOf(kind: Action["kind"], doer: Body, dir: 1 | -1, aim: { x: number; y: number }) {
+  const hand = { x: doer.x + dir * 62 * doer.scale, y: doer.y - 300 * doer.scale }, feet = { x: doer.x + dir * 58 * doer.scale, y: doer.y - 4 };
+  const from = kind === "kick" ? feet : hand;
+  const dist = Math.hypot(aim.x - from.x, aim.y - from.y), T = Math.round(clamp(dist / 46, 9, 16));
+  return { hand, feet, from, dist, T };
+}
+
+/** one moment something lands, relative to its action's frame (see contact.ts) */
+export type ActionContact = { d: number; kind: "hit" | "strike" | "fall" | "drop" | "land" | "catch"; x: number; y: number; strength: number; on?: string; thing?: string };
+/**
+ * The moments an action makes contact, in the picture's own timing (the same frames playActions bursts and shakes
+ * on): a hit, a kick's foot on the ball, a thrown thing arriving, a piece toppling to the floor, a body hitting the
+ * floor, a dropped thing hitting the ground, a catch. A give or a lift touches nothing hard and has none.
+ */
+export function actionContacts(ac: Action, bodies: Body[], layout: Layout, thingTall: (id: string) => number): ActionContact[] {
+  const out: ActionContact[] = [];
+  const { doer, toBody, toPiece, tall, aim, dir } = aimOf(ac, bodies, layout, thingTall);
+  const weight = (id?: string) => clamp(0.3 + (id ? thingTall(id) : 0.3) * 0.6, 0.25, 0.8);
+  const topple = (d: number) => { if (toPiece) { const gr = groundOf(toPiece); out.push({ d: d + TOPPLE_LAND, kind: "fall", x: gr.x + dir * 70, y: gr.y, strength: clamp(0.45 + tall / 1400, 0.45, 1), on: toPiece.id }); } };
+  if (ac.kind === "lift" || ac.kind === "give") return out;
+  if (ac.kind === "fall") {
+    const faller = toBody ?? doer;
+    if (faller && !toPiece) { out.push({ d: BODY_LAND, kind: "fall", x: faller.x + faller.face * 60, y: faller.y - 30, strength: 0.85, on: faller.who }); return out; }
+    topple(0);
+    return out;
+  }
+  if (!doer) return out;
+  if (ac.kind === "hit") {
+    if (!aim || (!toBody && !toPiece)) return out;
+    out.push({ d: 0, kind: "hit", x: aim.x, y: aim.y, strength: 0.8, on: ac.to });
+    if (!standsFirm(toPiece)) topple(0);
+    return out;
+  }
+  const id = ac.thing;
+  const fl = aim ? flightOf(ac.kind, doer, dir, aim) : null;
+  if (ac.kind === "drop") {
+    const feet = fl?.feet ?? { x: doer.x + dir * 58 * doer.scale, y: doer.y - 4 };
+    out.push({ d: DROP_LAND, kind: "drop", x: feet.x, y: doer.y - 10, strength: weight(id), ...(id ? { thing: id } : {}) });
+    return out;
+  }
+  if (!aim || !fl) return out;
+  // kick or throw: the foot meets the ball on the action's frame; a throw leaves the hand without a sound
+  if (ac.kind === "kick") out.push({ d: 0, kind: "strike", x: fl.from.x, y: fl.from.y, strength: 0.5, ...(id ? { thing: id } : {}) });
+  const miss = ac.result === "miss" || (!toBody && !toPiece);
+  if (miss) return out;
+  if (ac.result === "catch" && toBody) { out.push({ d: fl.T, kind: "catch", x: aim.x, y: aim.y, strength: 0.35, on: toBody.who, ...(id ? { thing: id } : {}) }); return out; }
+  out.push({ d: fl.T, kind: "hit", x: aim.x, y: aim.y, strength: ac.kind === "kick" ? 0.85 : 0.7, ...(ac.to ? { on: ac.to } : {}), ...(id ? { thing: id } : {}) });
+  topple(fl.T);
+  // the thing bounces off and hits the ground beside the target
+  out.push({ d: fl.T + BOUNCE_LAND, kind: "land", x: aim.x - dir * 63, y: aim.ground, strength: weight(id) * 0.5, ...(id ? { thing: id } : {}) });
+  return out;
+}
+
 export function playActions(list: (Action & { f: number; end?: number })[], g: number, bodies: Body[], layout: Layout, thingTall: (id: string) => number): ActionNow {
   const out: ActionNow = { loose: [], topple: {}, pose: {}, held: {}, stagger: {}, bursts: [], shake: 0, focus: null, lifted: {}, flying: {} };
   const rest = new Map<string, Loose | null>(); // where each travelling thing is now (null = gone from the picture)
-  const body = (id?: string) => bodies.find((b) => b.who === id);
-  const piece = (id?: string) => layout.placed.find((p) => p.id === id);
-  const groundOf = (p: { x: number; w: number }) => ({ x: p.x + p.w / 2, y: FLOOR + BASE - 30 });
   for (const ac of [...list].sort((a, b) => a.f - b.f)) {
     const d = g - ac.f;
     if (d < -26) continue;
-    const doer = body(ac.who), toBody = body(ac.to), toPiece = toBody ? undefined : piece(ac.to);
-    const tall = toPiece?.kind === "thing" && toPiece.thing ? Math.min(900, thingTall(toPiece.thing) * 640) : toPiece ? 420 : 0;
-    // where it is aimed: a person's chest, the upper part of a piece, or out of the picture
-    const aim = toBody ? { x: toBody.x, y: toBody.y - 330 * toBody.scale, ground: toBody.y }
-      : toPiece ? { x: groundOf(toPiece).x, y: groundOf(toPiece).y - tall * 0.6, ground: groundOf(toPiece).y + 46 }
-      : doer ? { x: doer.x + doer.face * 1500, y: doer.y - 520, ground: doer.y } : null;
-    const dir: 1 | -1 = doer && aim ? (aim.x >= doer.x ? 1 : -1) : 1;
+    const { doer, toBody, toPiece, aim, dir } = aimOf(ac, bodies, layout, thingTall);
     const impact = (at: number, x: number, y: number) => { const t = g - at; if (t >= 0 && t < 9) out.bursts.push({ x, y, age: t }); if (t >= 0 && t < 7) out.shake = (t % 2 ? -1 : 1) * (1 - t / 7); };
     const knock = (at: number) => {
       const t = g - at;
       if (t < 0) return;
-      if (toPiece) out.topple[toPiece.id] = { angle: dir * 86 * fallen(t / 12), slide: dir * 70 * clamp(t / 12) };
+      if (toPiece) { if (!(ac.kind === "hit" && standsFirm(toPiece))) out.topple[toPiece.id] = { angle: dir * 86 * fallen(t / 12), slide: dir * 70 * clamp(t / 12) }; }
       else if (toBody) { out.stagger[toBody.who] = dir * 46 * clamp(t / 6); if (t < 22) out.pose[toBody.who] = { name: "startled", w: clamp(t / 3) * clamp((22 - t) / 6) }; }
       if (aim) impact(at, aim.x, aim.y);
     };
@@ -103,7 +184,7 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
           const w = t < 0 ? 0 : t < 7 ? (t / 7) ** 2 : t > 58 ? Math.max(0, (70 - t) / 12) : 1;
           if (t < 0) out.pose[faller.who] = { name: "startled", w: (t + 4) / 4 };
           else out.pose[faller.who] = { name: "fallen", w };
-          impact(ac.f + 6, faller.x + faller.face * 60, faller.y - 30);
+          impact(ac.f + BODY_LAND, faller.x + faller.face * 60, faller.y - 30);
         }
         if (g >= ac.f - 14 && g <= ac.f + 40) out.focus = { x0: faller.x - 260, x1: faller.x + 260, top: faller.y - 560 * faller.scale, bottom: faller.y + 60 };
         continue;
@@ -117,7 +198,7 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
       continue;
     }
     const id = ac.thing!;
-    const hand = { x: doer.x + dir * 62 * doer.scale, y: doer.y - 300 * doer.scale }, feet = { x: doer.x + dir * 58 * doer.scale, y: doer.y - 4 };
+    const { hand, feet } = flightOf(ac.kind, doer, dir, aim ?? { x: doer.x, y: doer.y });
     if (ac.kind === "give") {
       if (d < 4) { out.held[ac.who!] = id; } else { out.held[ac.who!] = null; if (toBody) out.held[toBody.who] = id; }
       rest.set(id, null);
@@ -130,13 +211,12 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
       const t = clamp(d / 8), bounce = d > 8 ? Math.abs(Math.sin((d - 8) / 3)) * 26 * Math.exp(-(d - 8) / 5) : 0;
       rest.set(id, { id, x: feet.x, y: doer.y - 4, lift: lerp(300 * doer.scale, 0, t * t) + bounce, rot: d < 14 ? d * 22 : 310 });
       if (d < 16) out.pose[ac.who!] = { name: "startled", w: clamp(d / 3) * clamp((16 - d) / 6) };
-      impact(ac.f + 8, feet.x, doer.y - 10);
+      impact(ac.f + DROP_LAND, feet.x, doer.y - 10);
       continue;
     }
     // kick or throw
     if (!aim) continue;
-    const from = ac.kind === "kick" ? feet : hand;
-    const dist = Math.hypot(aim.x - from.x, aim.y - from.y), T = Math.round(clamp(dist / 46, 9, 16));
+    const { from, dist, T } = flightOf(ac.kind, doer, dir, aim);
     watch(ac.f + T + 18);
     if (d < 0) {
       // getting ready: the thing is at the foot or in the hand, the body winds up

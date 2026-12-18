@@ -5,7 +5,7 @@ import { hsl, lum, num, parse, type Paint } from "../restyle";
 import { bodyOf, lookOf, wear, type Cloth, type Garment } from "../look";
 import { ClothArt, bodyArt, bonePart, headArt, uidOf, withHeadExtras, type MarkPen } from "../lookdraw";
 import { DIM, heldItem, solve, type ActorDraw } from "../rig";
-import { BROW, LID, isDress, line, mouth, wears, type ArtStyle, type BubbleProps, type P, type ShellProps } from "./common";
+import { AgeMarks, BROW, LID, isDress, line, mouth, wears, type ArtStyle, type BubbleProps, type P, type ShellProps } from "./common";
 
 /**
  * Notebook Doodle: drawn in the back of an exercise book. Blue ballpoint outlines with nothing painted in,
@@ -83,6 +83,7 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
       {!lk && wears(c, "glasses") ? <path d="M-14 -8 a24 22 0 1 0 48 0 a24 22 0 1 0 -48 0 M30 -8 a22 21 0 1 0 44 0 a22 21 0 1 0 -44 0 M-14 -8 L-38 -4" {...pen} strokeWidth={4} /> : null}
       <path d="M64 8 q10 10 -2 16" {...pen} strokeWidth={4} />
       <path d={m.d} fill={m.open ? PEN : "none"} stroke={PEN} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fillOpacity={0.85} />
+      {d.grey ? <AgeMarks grey={d.grey} ink={PEN} hair="#b9c0d6" ex={66} ey={-8} fx0={-4} fx1={60} fy={-50} top={-R + 4} /> : null}
       {art?.top}
       {d.mood === "nervous" || d.mood === "happy" ? <path d="M-14 22 l8 -10 M-4 26 l8 -10 M6 28 l8 -10" stroke="#ff6f91" strokeWidth={4} strokeLinecap="round" /> : null}
       {d.mood === "nervous" ? <path d={`M-30 ${-60 + ((d.frame * 1.6) % 30)} q-8 12 0 18 q8 -6 0 -18 Z`} {...pen} strokeWidth={4} /> : null}

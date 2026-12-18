@@ -15,3 +15,4 @@ next-env.d.ts
 /.claude
 .DS_Store
 *.log
+public/sound-cache

@@ -6,7 +6,7 @@ import { bodyOf, lookOf, wear, type Cloth, type FaceMap, type Garment } from "..
 import type { Look } from "../design";
 import { ClothArt, bodyArt, headArt, uidOf, withHeadExtras, type MarkPen } from "../lookdraw";
 import { DIM, heldItem, solve, type ActorDraw } from "../rig";
-import { BROW, LID, isDress, line, mouth, wears, type ArtStyle, type BubbleProps, type P, type ShellProps } from "./common";
+import { AgeMarks, BROW, LID, isDress, line, mouth, wears, type ArtStyle, type BubbleProps, type P, type ShellProps } from "./common";
 
 /**
  * Stickman: almost nothing, on purpose. People are a circle and five lines, each in their own colour so you
@@ -86,6 +86,7 @@ const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
         {emotive ? <path d={`M-22 ${-28 - br[1]} L-2 ${-28 - br[0]} M20 ${-28 - br[0]} L42 ${-28 - br[1]}`} stroke={col} strokeWidth={5} strokeLinecap="round" /> : null}
         {!lk && wears(c, "glasses") ? <path d="M-26 -22 h30 v26 h-30 Z M14 -22 h30 v26 h-30 Z M4 -10 h10" fill="none" stroke={col} strokeWidth={4} strokeLinejoin="round" /> : null}
         <path d={m.d} fill={m.open ? col : "none"} stroke={col} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+        {d.grey ? <AgeMarks grey={d.grey} ink={col} hair={dark ? "#9da0ab" : "#a9a9a4"} ex={48} ey={-10} fx0={-24} fx1={44} fy={-40} top={-R - 4} w={3.5} /> : null}
         {art?.top}
         {d.mood === "nervous" ? <path d={`M-40 ${-50 + ((d.frame * 1.6) % 26)} q-7 10 0 16 q7 -6 0 -16 Z`} fill="none" stroke={col} strokeWidth={4} /> : null}
       </g>

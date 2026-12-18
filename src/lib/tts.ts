@@ -101,6 +101,52 @@ export async function openaiTts(text: string, voice: string): Promise<TtsResult>
   return { audio, durationSec: await mp3Duration(audio), words: null, mime: "audio/mpeg" };
 }
 
+/**
+ * Azure Neural TTS (licensed; the same four Bangla voices as Edge, 12 F1). Dormant unless AZURE_SPEECH_KEY is set.
+ * REST returns no word timings; the caller estimates them when it needs captions.
+ */
+export async function azureTts(text: string, voice: string, opts: { key: string; region: string; timeoutMs?: number }): Promise<TtsResult> {
+  const lang = /^[a-z]{2}-[A-Z]{2}/.exec(voice)?.[0] ?? "bn-BD";
+  const ssml = `<speak version="1.0" xml:lang="${lang}"><voice name="${escapeXml(voice)}">${escapeXml(text)}</voice></speak>`;
+  const r = await fetch(`https://${encodeURIComponent(opts.region)}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: "POST",
+    headers: { "Ocp-Apim-Subscription-Key": opts.key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm", "User-Agent": "reelbari-voice" },
+    body: ssml,
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 25_000),
+  });
+  if (!r.ok) throw new Error(`Azure TTS ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
+  const audio = Buffer.from(await r.arrayBuffer());
+  if (audio.length <= 44) throw new Error("Azure TTS returned empty audio");
+  return { audio, durationSec: Math.max(0, (audio.length - 44) / 48000), words: null, mime: "audio/wav" };
+}
+
+/** Google Cloud TTS, Chirp 3 HD (licensed; 16 men and 14 women in bn-IN, 12 F2). Dormant unless GOOGLE_TTS_API_KEY. */
+export async function chirpTts(text: string, voice: string, opts: { key: string; timeoutMs?: number }): Promise<TtsResult> {
+  const languageCode = /^[a-z]{2}-[A-Z]{2}/.exec(voice)?.[0] ?? "bn-IN";
+  // the key goes in a header, never in the URL
+  const r = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
+    method: "POST",
+    headers: { "x-goog-api-key": opts.key, "content-type": "application/json" },
+    body: JSON.stringify({ input: { text }, voice: { languageCode, name: voice }, audioConfig: { audioEncoding: "LINEAR16", sampleRateHertz: 24000 } }),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 25_000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { audioContent?: string; error?: { message?: string } };
+  if (!r.ok || !j.audioContent) throw new Error(`Chirp TTS ${r.status}: ${j.error?.message ?? "no audio"}`.slice(0, 240));
+  const audio = Buffer.from(j.audioContent, "base64");
+  return { audio, durationSec: Math.max(0, (audio.length - 44) / 48000), words: null, mime: "audio/wav" };
+}
+
+/**
+ * One line of speech. A `voice` of the form "preset:<id>[+effect,...]" (e.g. "preset:grandfather+phone") goes
+ * through the voice-preset system (src/lib/voice/line.ts): supplier mix with fallback, then the timbre chain.
+ * Raw supplier voice names behave exactly as before.
+ */
 export async function synthesize(text: string, provider: "edge" | "openai", voice: string): Promise<TtsResult> {
+  if (provider !== "openai" && voice.startsWith("preset:")) {
+    const [presetId, fx = ""] = voice.slice("preset:".length).split("+");
+    const { voiceLine } = await import("./voice/line");
+    const r = await voiceLine(text, presetId, { effects: fx.split(",").filter(Boolean), lang: /[\u0980-\u09FF]/.test(text) ? "bn" : "en" });
+    return { audio: r.audio, durationSec: r.durationSec, words: r.words, mime: r.mime };
+  }
   return provider === "openai" ? openaiTts(text, voice) : edgeTts(text, voice);
 }

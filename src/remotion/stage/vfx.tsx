@@ -376,8 +376,13 @@ export const VfxLayer: React.FC<{ vfx: Vfx[] | undefined; frame: number; dur: nu
 
 // ───────────── weather ─────────────
 /** The weather over the whole picture: it is the same at every frame of the scene, whatever the camera does. */
-export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; seed?: number; uid: string }> = ({ kind, frame: f, seed = 1, uid }) => {
+export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; seed?: number; uid: string; intensity?: number }> = ({ kind, frame: f, seed = 1, uid, intensity }) => {
   if (!kind) return null;
+  // contract v2 weatherIntensity (0..1, may be a curve): fewer drops and a lighter veil as it eases off. Absent: full,
+  // drawn exactly as before.
+  const k = intensity === undefined || !Number.isFinite(intensity) ? 1 : clamp(intensity);
+  if (k < 0.01) return null;
+  const cnt = (c: number) => (k === 1 ? c : Math.round(c * k));
   const S = seed * 17;
   const rain = (n: number, heavy: boolean) => Array.from({ length: n }, (_, i) => {
     const sp = (heavy ? 78 : 62) + rnd(S + i) * 30, len = (heavy ? 90 : 70) + rnd(S + i * 3) * 50, slant = heavy ? 0.32 : 0.2;
@@ -399,18 +404,18 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
     const bx = 160 + rnd(S + n) * 760;
     body = (
       <>
-        <rect width={W} height={H} fill="#1d2a48" opacity={storm ? 0.34 : 0.2} />
-        {rain(storm ? 190 : 120, storm)}
-        {splashes(storm ? 26 : 16)}
-        {flash ? <rect width={W} height={H} fill="#eaf2ff" opacity={flash} /> : null}
-        {flash > 0.4 ? <polyline points={poly(jag({ x: bx, y: -40 }, { x: bx + (rnd(S + n * 3) - 0.5) * 400, y: 760 }, 12, 90, S + n))} fill="none" stroke="#ffffff" strokeWidth={10} strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 18px #bcd6ff)" }} /> : null}
+        <rect width={W} height={H} fill="#1d2a48" opacity={(storm ? 0.34 : 0.2) * k} />
+        {rain(cnt(storm ? 190 : 120), storm)}
+        {splashes(cnt(storm ? 26 : 16))}
+        {flash && k > 0.4 ? <rect width={W} height={H} fill="#eaf2ff" opacity={flash * k} /> : null}
+        {flash > 0.4 && k > 0.6 ? <polyline points={poly(jag({ x: bx, y: -40 }, { x: bx + (rnd(S + n * 3) - 0.5) * 400, y: 760 }, 12, 90, S + n))} fill="none" stroke="#ffffff" strokeWidth={10} strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 18px #bcd6ff)" }} /> : null}
       </>
     );
   } else if (kind === "snow") {
     body = (
       <>
-        <rect width={W} height={H} fill="#dfe9ff" opacity={0.12} />
-        {Array.from({ length: 120 }, (_, i) => {
+        <rect width={W} height={H} fill="#dfe9ff" opacity={0.12 * k} />
+        {Array.from({ length: cnt(120) }, (_, i) => {
           const r = 4 + rnd(S + i) * 9, sp = 2.2 + r * 0.42, y = ((rnd(S + i * 7) * 2100 + f * sp) % 2100) - 80, x = (rnd(S + i * 3) * W + Math.sin(f / 26 + i) * 34 + 1200) % 1200 - 60;
           return <circle key={i} cx={x} cy={y} r={r} fill="#ffffff" opacity={0.6 + rnd(S + i * 5) * 0.35} filter={r > 10 ? `url(#${uid}wb)` : undefined} />;
         })}
@@ -431,14 +436,14 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
     const dust = kind === "dust";
     body = (
       <>
-        {dust ? <rect width={W} height={H} fill="#d9a35f" opacity={0.22} /> : null}
+        {dust ? <rect width={W} height={H} fill="#d9a35f" opacity={0.22 * k} /> : null}
         {dust ? Array.from({ length: 5 }, (_, i) => { const x = ((rnd(S + i) * 2000 + f * 9) % 2600) - 800; return <ellipse key={`h${i}`} cx={x} cy={900 + i * 220} rx={520} ry={150} fill="#e8c08a" opacity={0.35} filter={`url(#${uid}wf)`} />; }) : null}
-        {Array.from({ length: dust ? 26 : 16 }, (_, i) => {
+        {Array.from({ length: cnt(dust ? 26 : 16) }, (_, i) => {
           // gusts: curling streaks that blow across
           const sp = 30 + rnd(S + i) * 26, x = ((rnd(S + i * 3) * 2400 + f * sp) % 2400) - 600, y = 200 + rnd(S + i * 5) * 1600 + Math.sin(f / 10 + i) * 20, l = 160 + rnd(S + i * 7) * 220;
           return <path key={i} d={`M${x - l} ${y} Q${x - l / 2} ${y - 26} ${x} ${y} T${x + l * 0.35} ${y - 30}`} fill="none" stroke={dust ? "#f3d9b0" : "#ffffff"} strokeWidth={dust ? 4 : 5} strokeLinecap="round" opacity={dust ? 0.5 : 0.6} />;
         })}
-        {Array.from({ length: dust ? 90 : 20 }, (_, i) => {
+        {Array.from({ length: cnt(dust ? 90 : 20) }, (_, i) => {
           const sp = 14 + rnd(S + i) * 20, x = ((rnd(S + i * 3) * 1300 + f * sp) % 1300) - 110, y = (rnd(S + i * 5) * H + Math.sin(f / 8 + i) * 30 + f * 0.6) % H;
           return <circle key={`m${i}`} cx={x} cy={y} r={2 + rnd(S + i * 9) * 4} fill={dust ? "#c58a4a" : "#ffffff"} opacity={0.6} />;
         })}
@@ -448,7 +453,7 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
     const cols = ["#e0782f", "#c9462c", "#e9b13b", "#8a9a3a", "#b85a24"];
     body = (
       <>
-        {Array.from({ length: 28 }, (_, i) => {
+        {Array.from({ length: cnt(28) }, (_, i) => {
           const sp = 3 + rnd(S + i) * 3.5, y = ((rnd(S + i * 7) * 2200 + f * sp) % 2200) - 120, x = ((rnd(S + i * 3) * 1300 + f * (2 + rnd(S + i) * 3) + Math.sin(f / 18 + i) * 60) % 1300) - 110;
           const s = 0.8 + rnd(S + i * 5) * 0.9, rot = f * (3 + rnd(S + i * 2) * 5) * (i % 2 ? 1 : -1), flip = Math.cos(f / 9 + i);
           return (
@@ -467,7 +472,7 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
         <filter id={`${uid}wb`} x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation={2} /></filter>
         <filter id={`${uid}wf`} filterUnits="userSpaceOnUse" x={-1200} y={-400} width={W + 2400} height={H + 800}><feGaussianBlur stdDeviation={50} /></filter>
       </defs>
-      {body}
+      {k === 1 || kind !== "fog" ? body : <g opacity={k}>{body}</g>}
     </svg>
   );
 };
@@ -508,8 +513,14 @@ export const TitleCard: React.FC<{ text: string; frame: number; f0: number; look
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       <div style={{ position: "absolute", left: 60, right: 60, top: best + bob, display: "flex", justifyContent: "center", opacity: clamp(age / 3), transform: `scale(${pop}) rotate(${L.rotate}deg)`, transformOrigin: "50% 50%" }}>
         <div style={{ position: "relative", maxWidth: 960, textAlign: "center", ...(L.box ?? {}) }}>
-          {L.under ? <div style={{ position: "absolute", left: -24, right: -24, top: "28%", bottom: "8%", background: L.under, opacity: 0.85, borderRadius: 18, transform: "rotate(1.5deg) skewX(-8deg)" }} /> : null}
-          <div style={{ position: "relative", fontFamily: FONT_STACK, fontWeight: 700, fontSize: fs, lineHeight: 1.28, color: L.fill, letterSpacing: n <= 22 ? 2 : 0, whiteSpace: "normal", overflowWrap: "anywhere", textWrap: "balance" as React.CSSProperties["textWrap"], ...(L.stroke ? { WebkitTextStroke: `${Math.round(fs * 0.1)}px ${L.stroke}`, paintOrder: "stroke fill" } : {}), textShadow: L.shadow }}>{text}</div>
+          {/* the highlighter band sits under the lower part of the text; a title that wraps gets a band under each line
+              (one band under the whole block would leave the first line half outside it) */}
+          {L.under && lines <= 1 ? <div style={{ position: "absolute", left: -24, right: -24, top: "28%", bottom: "8%", background: L.under, opacity: 0.85, borderRadius: 18, transform: "rotate(1.5deg) skewX(-8deg)" }} /> : null}
+          <div style={{ position: "relative", fontFamily: FONT_STACK, fontWeight: 700, fontSize: fs, lineHeight: 1.28, color: L.fill, letterSpacing: n <= 22 ? 2 : 0, whiteSpace: "normal", overflowWrap: "anywhere", textWrap: "balance" as React.CSSProperties["textWrap"], ...(L.stroke ? { WebkitTextStroke: `${Math.round(fs * 0.1)}px ${L.stroke}`, paintOrder: "stroke fill" } : {}), textShadow: L.shadow }}>
+            {L.under && lines > 1
+              ? <span style={{ backgroundImage: `linear-gradient(${L.under}, ${L.under})`, backgroundSize: "100% 62%", backgroundPosition: "0 78%", backgroundRepeat: "no-repeat", padding: "0 20px", borderRadius: 14, WebkitBoxDecorationBreak: "clone", boxDecorationBreak: "clone" }}>{text}</span>
+              : text}
+          </div>
         </div>
       </div>
     </AbsoluteFill>

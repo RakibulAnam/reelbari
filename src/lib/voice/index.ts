@@ -3,11 +3,88 @@ import type { Scene, SceneTimeline } from "../../remotion/schema";
 import { voiceForScene } from "../director";
 import { env } from "../env";
 import { synthesize, type TtsResult } from "../tts";
-import { voiceBrief } from "./casting";
+import { lineSpeaker, soundsFemale, voiceBrief } from "./casting";
+import { castVoices, type CastInput, type CastVoice } from "./cast";
 import { designVoice, geminiSpeak } from "./gemini";
+import { voiceLine } from "./line";
+import { readPresetId } from "./presets";
 import { getVoiceRef, setVoiceRef, voiceKey } from "./store";
 
 export { voiceBrief } from "./casting";
+export { castVoices, clashes, distinct, resolveBase, soloVoice, DISTINCT, VARIANTS, type CastInput, type CastVoice } from "./cast";
+export { BASE_VOICES, VOICE_PRESETS, PRESET_IDS, getPreset, presetFor, readPresetId, type BaseVoice, type Timbre, type VoicePreset, type SupplierId } from "./presets";
+export { EFFECTS, EFFECT_IDS, buildGraph, readEffects } from "./chains";
+export { supplierOrder } from "./config";
+export { mixLines, speakTogether, voiceLine, type VoicedLine } from "./line";
+export { speakerSignal } from "./wav";
+
+type RawCast = { id?: unknown; voice?: unknown; timbre?: unknown; role?: unknown; canon?: unknown };
+
+/** The staging's cast records (MASTER §1.7, cast `voice` = a preset id), read leniently. */
+function stagingCast(timeline: SceneTimeline): RawCast[] {
+  const st = timeline.staging as { cast?: unknown } | undefined;
+  return Array.isArray(st?.cast) ? (st.cast.filter((c) => c && typeof c === "object") as RawCast[]) : [];
+}
+
+const reelCasts = new Map<string, { voices: Record<string, CastVoice>; notes: string[] }>();
+
+/**
+ * The reel's voices when its staging names voice presets (new behaviour only then: old reels keep their voices).
+ * Everyone who speaks is cast together, so no two sound alike (V6).
+ */
+export function reelVoices(timeline: SceneTimeline): { voices: Record<string, CastVoice>; notes: string[] } | null {
+  const records = stagingCast(timeline);
+  if (!records.some((r) => readPresetId(r.voice))) return null;
+  const byId = new Map(records.map((r) => [String(r.id ?? "").trim().toLowerCase(), r]));
+  const members: CastInput[] = [];
+  for (const c of timeline.characters ?? []) {
+    const r = byId.get(c.id.toLowerCase());
+    members.push({ id: c.id, gender: c.gender, age: c.age, voice: r?.voice, timbre: r?.timbre, role: r?.role, canon: r?.canon });
+  }
+  for (const t of timeline.things ?? []) {
+    if (!t.voice) continue;
+    const r = byId.get(t.id.toLowerCase());
+    members.push({ id: t.id, gender: soundsFemale(`${t.voice} ${t.what}`) ? "female" : "male", age: "adult", voice: r?.voice, timbre: r?.timbre, canon: r?.canon });
+  }
+  const n = byId.get("narrator");
+  const nGender = timeline.production?.narrator?.gender ?? (/Nabanita|Tanishaa|Aria|Sonia|Neerja/.test(timeline.voice.voiceId) ? "female" : "male");
+  members.push({ id: "narrator", role: "narrator", gender: nGender, voice: n?.voice, timbre: n?.timbre, canon: n?.canon });
+  // any other cast record (a speaking extra) joins too
+  for (const [id, r] of byId) if (id && !members.some((m) => m.id.toLowerCase() === id)) members.push({ id, voice: r.voice, timbre: r.timbre, role: r.role, canon: r.canon });
+  const key = JSON.stringify([timeline.language, members]);
+  const hit = reelCasts.get(key);
+  if (hit) return hit;
+  const cast = castVoices(members, { lang: timeline.language === "en" ? "en" : "bn" });
+  if (cast.notes.length) console.info("[voice] casting:", cast.notes.join("; "));
+  reelCasts.set(key, cast);
+  if (reelCasts.size > 50) reelCasts.delete(reelCasts.keys().next().value as string);
+  return cast;
+}
+
+/**
+ * The device or delivery a line is heard through, read from what the scene shows and says (V3): a line said into a
+ * phone, whispered, shouted, thought, or heard on the radio or a TV. Only a character's line: the narrator is never
+ * put through a device. At most two, and only words that clearly say so; anything else is the plain voice.
+ */
+const LINE_FX: [RegExp, string][] = [
+  [/\b(?:on the phone|over the phone|phone call|calls? (?:him|her|them|home)|into the phone|on a call)\b|ফোনে|ফোন করে|মোবাইলে/i, "phone"],
+  [/\b(?:whispers?|whispering|under (?:his|her) breath)\b|ফিসফিস|কানে কানে/i, "whisper"],
+  [/\b(?:shouts?|shouting|yells?|yelling|screams?|screaming)\b|চিৎকার|চেঁচিয়ে|চেঁচা/i, "shout"],
+  [/\b(?:thinks? to (?:himself|herself)|inner voice|in (?:his|her) head|thought bubble)\b|মনে মনে/i, "inner"],
+  [/\b(?:megaphone|loudspeaker|microphone|on the mic)\b|মাইকে|মাইক/i, "megaphone"],
+  [/\bradio\b|রেডিও/i, "radio"],
+  [/\b(?:on tv|on the tv|television|news anchor)\b|টিভিতে/i, "tv"],
+  [/\b(?:echo(?:es|ing)?|in a cave|down the well)\b|গুহা|প্রতিধ্বনি/i, "echo"],
+];
+export function lineEffects(scene: Scene, narrator: boolean): string[] {
+  if (narrator) return [];
+  const words = [scene.shot, scene.subtext].filter((x) => typeof x === "string").join(" ");
+  const out: string[] = [];
+  for (const [re, fx] of LINE_FX) if (re.test(words) && !out.includes(fx)) out.push(fx);
+  // a whisper and a shout cancel out; thinking is never also through a device
+  const clean = out.includes("whisper") && out.includes("shout") ? out.filter((x) => x !== "shout") : out;
+  return (clean.includes("inner") ? ["inner"] : clean).slice(0, 2);
+}
 
 const designing = new Map<string, Promise<string>>();
 /** the last voice that was designed without trouble, per gender and language */
@@ -23,11 +100,23 @@ async function wavDuration(buf: Buffer): Promise<number> {
  * The voice for one scene. Production: Gemini designed voice acting (characters keep their own voice, the
  * narrator keeps one voice across reels), with Edge TTS as the fallback. Pro (OpenAI) voices stay as chosen.
  */
-export async function voiceScene(timeline: SceneTimeline, scene: Scene): Promise<TtsResult & { engine: "gemini" | "edge" | "openai"; ref: string }> {
+export async function voiceScene(timeline: SceneTimeline, scene: Scene): Promise<TtsResult & { engine: "gemini" | "edge" | "openai" | "preset"; ref: string }> {
   const text = scene.voiceover.trim();
   if (timeline.voice.provider === "openai") {
     const r = await synthesize(text, "openai", timeline.voice.voiceId);
     return { ...r, engine: "openai", ref: `openai:${timeline.voice.voiceId}` };
+  }
+  // voice presets (System 11): only when the staging's cast names them
+  const reel = reelVoices(timeline);
+  if (reel) {
+    const sp = lineSpeaker(timeline, scene);
+    const who = sp.kind === "narrator" ? "narrator" : sp.id.toLowerCase();
+    const v = reel.voices[who] ?? reel.voices.narrator;
+    if (v) {
+      const r = await voiceLine(text, v, { lang: timeline.language === "en" ? "en" : "bn", effects: lineEffects(scene, sp.kind === "narrator") });
+      const engine = r.supplier === "edge" || r.supplier === "none" ? "edge" : r.supplier === "gemini" ? "gemini" : "preset";
+      return { audio: r.audio, durationSec: r.durationSec, words: r.words, mime: r.mime, engine, ref: `preset:${r.ref}` };
+    }
   }
   if (env.gemini().apiKey) {
     try {

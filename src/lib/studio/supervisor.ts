@@ -4,6 +4,8 @@ import { MOODS } from "../../remotion/stage/rig";
 import { ask, type Caller, type Source } from "./ask";
 import { BEATS, EVENTS, REACTIONS, repairBrief, SupervisorSchema, type Brief } from "./brief";
 import { PLACE_KINDS } from "./palettes";
+import { KitReelSchema, TONE_GUIDE, type KitReelRaw } from "./kit";
+import { PRESET_IDS } from "../voice/presets";
 import { STAFF } from "./staff";
 
 /**
@@ -72,7 +74,11 @@ ${EXAMPLE_IN}
 Example answer:
 ${JSON.stringify(EXAMPLE_OUT)}
 
-Return ONLY JSON: { "why", "places", "carried", "roster", "scenes" }`;
+"tone": the one preset the whole reel is told in: ${TONE_GUIDE}.
+"music": the reel's music mood: comic | tense | sad | warm | heroic | spooky | none.
+"voices": one per cast id who speaks: { id, voice } with voice one of: ${PRESET_IDS.join(" | ")}. Match the person's age and sex (a grandmother is grandmother, a schoolboy is boy) and give two people of the same age and sex different presets.
+
+Return ONLY JSON: { "why", "places", "carried", "roster", "scenes", "tone", "music", "voices" }`;
 }
 
 export function supervisorUser(t: SceneTimeline, seed: Brief): string {
@@ -89,11 +95,20 @@ ${lines}
 Write the brief. Return the JSON now.`;
 }
 
-export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ brief: Brief; source: Source }> {
+/** the brief's schema with the kit's reel-wide fields (tone, music, voices): the brief itself is read as before */
+const SupervisorKitSchema = SupervisorSchema.extend(KitReelSchema);
+
+/**
+ * The brief, and the kit's reel-wide choices the Supervisor made alongside it (`kit`, empty when it fell back:
+ * the code then reads them from the script's words, src/lib/studio/kit.ts).
+ */
+export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw }> {
+  let kit: KitReelRaw = {};
   const { value, source } = await ask(call, "brief", {
-    system: supervisorSystem(), user: supervisorUser(t, seed), schema: SupervisorSchema,
-    repair: (raw) => repairBrief(raw, seed, t), fallback: () => seed,
+    system: supervisorSystem(), user: supervisorUser(t, seed), schema: SupervisorKitSchema,
+    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, voices: raw.voices } : {}; return b; },
+    fallback: () => { kit = {}; return seed; },
     maxTokens: STAFF.brief.maxTokens, temperature: STAFF.brief.temperature, timeoutMs: STAFF.brief.timeoutMs, deadline, label: "script supervisor",
   });
-  return { brief: value, source };
+  return { brief: value, source, kit };
 }

@@ -422,7 +422,15 @@ export class World3D {
     sun.target.position.set(0, 2, 2);
     if (L.shadow) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 14, bottom: -6, near: 1, far: 60 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04; }
     this.root.add(hemi, sun, sun.target);
-    if (room && !dark) { const fill = new THREE.PointLight("#ffe6c0", 30, 26, 1.4); fill.position.set(0, 9, 5); this.root.add(fill); }
+    let fill: THREE.PointLight | null = null;
+    if (room && !dark) { fill = new THREE.PointLight("#ffe6c0", 30, 26, 1.4); fill.position.set(0, 9, 5); this.root.add(fill); }
+    // the light as built, and what a full day and a full night would be, for an hour of the day (relight)
+    this.lit = {
+      hemi, sun, fill, fillI: fill?.intensity ?? 0,
+      built: { hemiI: hemi.intensity, sunI: sun.intensity, sky: hemi.color.clone(), ground: hemi.groundColor.clone(), sunCol: sun.color.clone() },
+      day: { hemiI: L.hemi, sunI: L.sun, sky: new THREE.Color("#ffffff"), ground: new THREE.Color(room ? "#b9a898" : "#9fb88a") },
+      night: { hemiI: room ? (k.id === "toon" ? 0.95 : k.id === "voxel" ? 1.9 : 1.25) : k.id === "toon" ? 0.5 : k.id === "voxel" ? 1.6 : 1.15, sunI: room ? (k.id === "toon" ? 0.9 : 1.2) : k.id === "toon" ? 0.7 : 1.1, sky: new THREE.Color(k.id === "voxel" ? "#aab6ff" : "#5b6bc0"), ground: new THREE.Color("#1a1c30") },
+    };
     // shell
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 90), k.floor(plan.floor, !room));
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 35); floor.receiveShadow = true;
@@ -544,6 +552,48 @@ export class World3D {
     for (const live of this.life) live(frame);
   }
   background(): THREE.Texture { const s = this.k.sky(this.plan.light); return skyTexture(s.top, s.bottom); }
+
+  /** the set's lights: as built, and their full-day and full-night values */
+  private lit!: {
+    hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.PointLight | null; fillI: number;
+    built: { hemiI: number; sunI: number; sky: THREE.Color; ground: THREE.Color; sunCol: THREE.Color };
+    day: { hemiI: number; sunI: number; sky: THREE.Color; ground: THREE.Color };
+    night: { hemiI: number; sunI: number; sky: THREE.Color; ground: THREE.Color };
+  };
+  private relit = false;
+  /**
+   * Contract v2: the light of an hour, a weather and a lights-out event, over the set as built. `day` is 0 (deep
+   * night) .. 1 (full day), `sun` the sun's colour, `dim` 0..1 how much weather takes away, `off` the lights have
+   * failed. null puts the light back exactly as built (a reel without these fields never calls it with values).
+   */
+  relight(o: { day?: number; sun?: string; dim?: number; off?: boolean } | null) {
+    const L = this.lit;
+    if (!L) return;
+    if (!o) {
+      if (!this.relit) return;
+      L.hemi.intensity = L.built.hemiI; L.sun.intensity = L.built.sunI; L.hemi.color.copy(L.built.sky); L.hemi.groundColor.copy(L.built.ground); L.sun.color.copy(L.built.sunCol);
+      if (L.fill) L.fill.intensity = L.fillI;
+      this.relit = false;
+      return;
+    }
+    this.relit = true;
+    const fin = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+    const d = Math.max(0, Math.min(1, fin(o.day, -1)));
+    const hasDay = typeof o.day === "number" && Number.isFinite(o.day);
+    const keep = Math.max(0, 1 - Math.max(0, Math.min(1, fin(o.dim, 0)))) * (o.off ? 0.22 : 1);
+    if (hasDay) {
+      L.hemi.intensity = (L.night.hemiI + (L.day.hemiI - L.night.hemiI) * d) * keep;
+      L.sun.intensity = (L.night.sunI + (L.day.sunI - L.night.sunI) * d) * keep * (o.off ? 0.5 : 1);
+      L.hemi.color.copy(L.night.sky).lerp(L.day.sky, d);
+      L.hemi.groundColor.copy(L.night.ground).lerp(L.day.ground, d);
+      L.sun.color.set(o.sun ?? "#fff4e0");
+    } else {
+      L.hemi.intensity = L.built.hemiI * keep; L.sun.intensity = L.built.sunI * keep * (o.off ? 0.5 : 1);
+      L.hemi.color.copy(L.built.sky); L.hemi.groundColor.copy(L.built.ground); L.sun.color.copy(L.built.sunCol);
+    }
+    // a room's warm fill is a lamp: it is on in the evening and at night unless the lights have failed
+    if (L.fill) L.fill.intensity = o.off ? 0 : L.fillI * keep;
+  }
 }
 
 /** A designed thing (a ghost, a goat) as solid parts in the kit's shapes. */

@@ -1,4 +1,4 @@
-import type React from "react";
+import React from "react";
 import type { Medium } from "../../stage2d/thing";
 import type { SetPlan } from "../catalog";
 import type { Paint } from "../restyle";
@@ -61,3 +61,28 @@ export const line = (...p: P[]) => p.map((q, i) => `${i ? "L" : "M"}${q.x.toFixe
 export const curve = (a: P, b: P, c: P) => `M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${b.x.toFixed(1)} ${b.y.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`;
 export const isDress = (c: ActorDraw["char"]) => ["saree", "sari", "kameez", "burqa"].includes(String(c.top)) || String(c.bottom) === "skirt";
 export const wears = (c: ActorDraw["char"], what: string) => (c.extras ?? []).includes(what as never);
+
+/**
+ * What age does to a face (contract v2 `age`, alive.ts ageLook): grey strands over the hair and, older still, lines
+ * at the eye corner and across the forehead. Each art style places it on its own head (eye corner `ex, ey`,
+ * forehead `fx0..fx1` at `fy`, top of the head `top`) and draws it in its own ink. grey 0 draws nothing.
+ */
+export const AgeMarks: React.FC<{ grey: number; ink: string; hair: string; ex: number; ey: number; fx0: number; fx1: number; fy: number; top: number; w?: number }> = ({ grey, ink, hair, ex, ey, fx0, fx1, fy, top, w = 4 }) => {
+  if (!(grey > 0.02)) return null;
+  const strands = Math.min(1, grey * 1.3), lines = Math.max(0, Math.min(1, (grey - 0.3) * 2));
+  const mid = (fx0 + fx1) / 2, span = fx1 - fx0;
+  return (
+    <g fill="none" strokeLinecap="round">
+      <g stroke={hair} strokeWidth={w * 1.5} opacity={strands}>
+        <path d={`M${fx0 - span * 0.1} ${top + 18} Q${mid - span * 0.25} ${top - 4} ${mid} ${top + 8}`} />
+        <path d={`M${mid - span * 0.15} ${top + 4} Q${mid + span * 0.15} ${top - 8} ${fx1 + span * 0.05} ${top + 14}`} />
+        <path d={`M${fx0 + span * 0.15} ${top + 30} Q${mid} ${top + 16} ${fx1 - span * 0.1} ${top + 30}`} />
+      </g>
+      {lines > 0 ? <g stroke={ink} strokeWidth={w * 0.75} opacity={lines}>
+        <path d={`M${ex} ${ey - 4} l${w * 2.6} ${-w * 1.4} M${ex + 1} ${ey + 3} l${w * 2.8} ${w * 0.2} M${ex} ${ey + 9} l${w * 2.4} ${w * 1.5}`} />
+        <path d={`M${fx0 + span * 0.12} ${fy} Q${mid} ${fy - 6} ${fx1 - span * 0.12} ${fy}`} />
+        <path d={`M${fx0 + span * 0.22} ${fy + 9} Q${mid} ${fy + 4} ${fx1 - span * 0.22} ${fy + 9}`} />
+      </g> : null}
+    </g>
+  );
+};

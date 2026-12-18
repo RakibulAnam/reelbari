@@ -664,6 +664,8 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   direction: nullish(shortText(600).optional()),
   /** the studio's production brief the reel was staged from (src/lib/studio/brief.ts): places, pieces, who is seen, the look */
   brief: z.any().optional(),
+  /** the reel's planned and rendered sound (src/lib/sound: beds, music, contact sounds), made with the voices; read by SoundLayer */
+  soundMix: z.any().optional(),
   scenes: list(SceneSchema, 20).refine((a) => a.length >= 1, "At least one scene"),
 }));
 export type SceneTimeline = z.infer<typeof SceneTimelineSchema>;

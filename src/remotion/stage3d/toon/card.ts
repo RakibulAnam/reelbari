@@ -143,6 +143,32 @@ export class ActorCard {
     this.finish(a, o, ha);
   }
 
+  /**
+   * Contract v2 on top of the drawing, called after update() every frame of a v2 reel (identity values put the
+   * card back exactly as it was built, so a card reused across frames never keeps an old look):
+   *  - alpha: see-through (a ghost fading); the alpha test follows so the outline fades with the fill;
+   *  - rot: degrees, + leans clockwise as in the 2D stage, about the feet;
+   *  - scale: a size change (keys, curves, age), about the feet; dx, dy: world units;
+   *  - breath: the chest's rise 0..1 (a tiny stretch up from the feet); sway: weight from foot to foot -1..1;
+   *  - variant: "shadow" (a dark shape), "double" (half there), "eyes" (almost nothing).
+   */
+  style(o: { alpha?: number; rot?: number; scale?: number; dx?: number; dy?: number; breath?: number; sway?: number; variant?: string } = {}) {
+    const m = this.mesh.material as THREE.MeshLambertMaterial;
+    const v = o.variant, fin = (x: unknown, d: number) => (typeof x === "number" && Number.isFinite(x) ? x : d);
+    const alpha = Math.max(0, Math.min(1, fin(o.alpha, 1) * (v === "double" ? 0.5 : v === "eyes" ? 0.14 : v === "shadow" ? 0.82 : 1)));
+    m.opacity = alpha;
+    m.alphaTest = Math.max(0.02, 0.35 * alpha);
+    m.color.set(v === "shadow" ? "#1c1a26" : "#ffffff");
+    m.emissive.set(v === "shadow" ? "#000000" : "#ffffff");
+    this.mesh.castShadow = alpha > 0.5;
+    this.mesh.visible = alpha > 0.01;
+    const s = Math.max(0.05, fin(o.scale, 1)), breath = fin(o.breath, 0), sway = fin(o.sway, 0);
+    this.root.scale.set(s, s * (1 + breath * 0.008), s);
+    this.root.position.x += fin(o.dx, 0) + sway * 0.05;
+    this.root.position.y += fin(o.dy, 0);
+    this.root.rotation.z = (-fin(o.rot, 0) * Math.PI) / 180 + sway * 0.012;
+  }
+
   /** what the near hand holds (the rig's own items) */
   private hold(a: ActorNow, o: { screen: string }, ha: P2, u: number) {
     const p = this.pen, lying = a.pose.lean < -45;

@@ -8,7 +8,10 @@ import { blockRun, repairRun, type RunContext, type ShotOut } from "./blocking";
 import { cuesIn, liftsIn } from "./effects";
 import { pieceId, runsOf, seedBrief, settle, type Brief } from "./brief";
 import { buildPiece, type BuiltPiece } from "./builds";
-import { cameraContext, repairCamera, shootReel } from "./camera";
+import { cameraContext, cameraKit, repairCamera, shootReel } from "./camera";
+import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
+import type { Staging } from "../../remotion/stage/types";
+import type { ShotWithTransition } from "../../remotion/transitions/plan";
 import { creaturesOutOfTheCast, designCast, type Cast } from "./casting";
 import { designScreens, needsScreen } from "./screens";
 import { designSet, lightFor, planSet, repairPlacement } from "./sets";
@@ -26,6 +29,10 @@ import { designThings, withStandIns } from "./things";
  *                  then code: lighting, the set plans, the engine's layout
  *   L3 (parallel)  Director x runs of scenes in one set  -> the stage validator (toStaging)
  *   L4             Cameraman                              -> the stage validator again
+ *
+ * The Phase 1 kit (kit.ts) rides on the same roles: the Supervisor also names the tone, the music and a voice
+ * preset per person; the Director an hour, the rain's strength, words written and pictures painted; the Cameraman
+ * moves and transitions. Each is put right in code, with a fallback read from the script's own words.
  *
  * It never throws and never reports failure because a provider was down or answered junk: the worst case is
  * every role's fallback, which is still a complete staging. `sources` says who did each job.
@@ -55,7 +62,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const prior = opts.reuse ? (input.brief as Brief | undefined) : undefined;
     const same = !!prior && Array.isArray(prior.scenes) && prior.scenes.length === t0.scenes.length && !!prior.look && Array.isArray(prior.places) && prior.places.length > 0;
     const [sup, art] = same
-      ? [{ brief: prior!, source: "code" as const }, null]
+      ? [{ brief: prior!, source: "code" as const, kit: {} as KitReelRaw }, null]
       : await Promise.all([superviseScript(call, t0, seed, deadline), chooseLook(call, t0, seed, deadline)]);
     sources.brief = sup.source; if (art) sources.art = art.source;
     const look = art ? resolveLook(sup.brief, art.art) : prior!.look!;
@@ -177,14 +184,32 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const title = sc?.onscreen?.trim() ? { t: 0.15, text: sc.onscreen.trim() } : undefined;
       return { ...sh, ...(weather ? { weather } : {}), ...(title ? { title } : {}) };
     });
-    const direction = { sets: [], shots: shots as unknown as Record<string, unknown>[] };
+    // the Phase 1 kit, reel-wide: tone, seed, sound and voices. A new version keeps what the reel already had.
+    const had = opts.reuse ? (input.staging as Staging | undefined) : undefined;
+    const tone = had?.tone ? { tone: had.tone, source: "code" as const } : toneFor(brief, staged, sup.kit.tone);
+    const seedN = reelSeed(staged, had?.seed);
+    const sound = had?.sound ?? soundFor(staged, sup.kit.music, tone.tone.register);
+    const voices = had?.cast?.length ? { cast: had.cast, notes: [] as string[], source: "code" as const } : castFor(staged, brief, sup.kit.voices);
+    sources.tone = tone.source; sources.voices = voices.source;
+    // and per shot: the hour, the rain's strength, writing and painting, only where the shot's words ask for them
+    const kitted = shots.map((sh, i) => {
+      const { kit, ...rest } = sh;
+      const bs = brief.scenes[i], sc = staged.scenes[i];
+      // what is SEEN, and a narrator's words (a line somebody speaks may mention last night without it being night)
+      const words = [bs?.seen, bs?.narrated || !bs?.speaker ? sc?.voiceover : ""].filter(Boolean).join(" \n ");
+      const doer = bs ? (bs.present.includes(bs.speaker) ? bs.speaker : bs.present[0]) : undefined;
+      const extra = shotKit({ index: i, scene: bs, words, raw: kit, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what })), cast: people, names: (staged.characters ?? []).map((c) => ({ id: c.id, name: c.name })), doer, seed: seedN, language: t.language === "en" ? "en" : "bn" });
+      return { ...rest, ...extra };
+    });
+    const direction = { sets: [], shots: kitted as unknown as Record<string, unknown>[], seed: seedN, tone: tone.tone, sound, cast: voices.cast };
     const first = toStaging(direction, staged, plans);
 
     // L4: the camera, on the blocking as the stage will really play it
     const ctx = cameraContext(first.staging, brief);
     const late = Date.now() - start > budget * 0.8;
-    const cam = none || late || !ctx.some((c) => c.onStage.length) ? { camera: repairCamera([], ctx), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline);
-    sources.camera = cam.source;
+    const style = camStyleOf(first.staging);
+    const cam = none || late || !ctx.some((c) => c.onStage.length) ? { ...cameraKit(ctx, repairCamera([], ctx), style), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline, style);
+    sources.camera = cam.source; sources.moves = cam.kit.moves; sources.transitions = cam.kit.cuts;
     if (late && !none) console.warn(`[studio] ${Math.round((Date.now() - start) / 1000)} s gone: the camera was set by rule`);
     // once something has taken off, the shots of its place look up at it, wide and from below: a close framing
     // would show the empty street where it stood
@@ -192,6 +217,9 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     shots.forEach((sh, i) => { if ((sh.actions ?? []).some((a) => a.kind === "lift")) for (let k = i; k < shots.length && shots[k].set === sh.set; k++) aloft.add(k); });
     const framed = (cam.camera as unknown as Record<string, unknown>[][]).map((c, i) => (aloft.has(i) ? [{ at: 0, shot: "wide", angle: "low" }] : c));
     const final = toStaging(mergeCamera(direction, framed), staged, plans);
+    // the way into each shot (transitions/plan.ts reads `shot.transition`; the stage validator has no field for it)
+    cam.transitions.forEach((w, i) => { const sh = final.staging.shots[i] as ShotWithTransition | undefined; if (w && sh) sh.transition = w; });
+    final.notes.push(...voices.notes);
 
     const sheet: Brief = {
       ...brief, cast: cast.cast.sheet,

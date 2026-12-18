@@ -310,7 +310,10 @@ export async function voiceDemoTimeline(timeline: SceneTimeline, projectId: stri
       return { ...s, audioUrl: silent, audioDurationSec: Number(dur.toFixed(2)), words };
     }
   });
-  return withSoundFiles(SceneTimelineSchema.parse({ ...timeline, scenes }), "demo", projectId);
+  const cued = await withSoundFiles(SceneTimelineSchema.parse({ ...timeline, scenes }), "demo", projectId);
+  // the sound layer (beds, music, contact sounds), planned now that every line has its length
+  const { withReelSound } = await import("../sound/reel");
+  return withReelSound(cued, "demo");
 }
 
 // ───────────── render ─────────────

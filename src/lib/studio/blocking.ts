@@ -6,6 +6,7 @@ import { arr, ask, bool, num, str, type Caller, type Source } from "./ask";
 import type { Brief, BriefScene } from "./brief";
 import type { BuiltPiece } from "./builds";
 import { effectsFromWords } from "./effects";
+import { KitShotSchema, type KitShotRaw } from "./kit";
 import { STAFF } from "./staff";
 
 /**
@@ -14,7 +15,9 @@ import { STAFF } from "./staff";
  * all runs at once. The answer is put right in code (only the people the brief lists are on stage, never more
  * than two unless the line needs a third, nobody still), and the stage's own validator checks every spot.
  */
-export type ShotOut = { set: number; say: string | null; camera: Record<string, unknown>[]; actors: Record<string, unknown>[]; pieces: Record<string, unknown>[]; fx: Record<string, unknown>[]; actions?: Record<string, unknown>[]; vfx?: Record<string, unknown>[]; weather?: string; title?: { t: number; text: string } };
+export type ShotOut = { set: number; say: string | null; camera: Record<string, unknown>[]; actors: Record<string, unknown>[]; pieces: Record<string, unknown>[]; fx: Record<string, unknown>[]; actions?: Record<string, unknown>[]; vfx?: Record<string, unknown>[]; weather?: string; title?: { t: number; text: string };
+  /** the kit fields the Director wrote for this shot (hour, rain, writes, paints), read and checked by kit.ts */
+  kit?: KitShotRaw };
 export type RunContext = {
   set: number;
   /** scene indexes of the run, in order */
@@ -48,6 +51,10 @@ You do NOT decide: the camera, the set, who is in a scene (given as "seen"), cos
 - pieces: what the set does: { at, piece, open (0..1), knock (1), on (0 or 1) }. A door opens before anyone comes through it.
 - fx: at most one written sound { at, text, on: piece id }, max 2 words, in the script's language (an English reel: English words like "BOOM!", "DING!"; a Bangla reel: Bangla words).
 - actions: what PHYSICALLY happens: { at, kind: kick | throw | give | drop | hit | fall | lift, who, thing, to, result: hit | miss | catch, count }. The engine plays it out: the wind-up, the strike on "at", the thing flying, the target going down. A person who falls down is { kind: "fall", who: that person } and lies flat for a moment before getting up. Something that takes off and flies up out of the picture (a rickshaw, a broom, a balloon) is { kind: "lift", to: its piece or thing id }: everybody sitting on it goes up with it; a person who floats up is { kind: "lift", who }. Every item listed under HAPPENS for a scene is written as an action, with "at" between 0.3 and 0.6 so there is time to see it coming and time to react.
+- hour: ONLY when THE SHOT or the line names the time of day or its change: an hour 0 to 24 (dawn 6, noon 13, sunset 18, night 22), or { from, to } when it changes during the scene ("the sun goes down": { from: 17, to: 20 }).
+- rain: ONLY when it rains, storms, snows or is foggy: how strong, 0 to 1, or { from, to } when it builds or stops.
+- writes: ONLY when somebody writes, or words appear written, in this scene: [{ at, on: a piece id or the writer's id (paper in the hand), text: the exact words written (at most 6 words, in the script's language), medium: pen | chalk | marker | spray | brush | neon | sand | steam | carve | print, by: who writes }].
+- paints: ONLY when somebody paints or draws alpana, mehndi, a mural or rickshaw art: [{ at, on: floor | wall | hand | a piece id, image: alpana | mehndi | mural | rickshaw, medium: brush | chalk | rice_paste | mehndi | spray | ink | crayon, by }].
 - vfx: light, energy, smoke, steam, fire and magic, drawn over the picture: { at, kind, from, to, color } with kind ${VFX_KINDS.join(" | ")}. from / to: a person's id, a piece id, a thing id, or "sky". A spell or blast sent at somebody is a bolt (or beam) from the one who sends it to its target; sent back, it is a second bolt the other way. Whatever THE SHOT says glows, sparks, steams, smokes, burns, shields or bursts gets its vfx at that moment, on who or what it is. color: a hex colour when the shot names one ("emerald" #2ecc71, "marigold" #f5a623). At most 4 per shot.
 
 RULES
@@ -102,6 +109,7 @@ export const BlockingSchema = z.object({
     fx: arr(z.object({ at: num, text: str(16), on: str(24) }), 2),
     actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(40), to: str(40), result: str(8), count: num }), 4),
     vfx: arr(z.object({ at: num, kind: str(12), from: str(40), to: str(40), color: str(12) }), 4),
+    ...KitShotSchema,
   }), 12),
 });
 export type BlockingRaw = z.infer<typeof BlockingSchema>;
@@ -216,7 +224,10 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
       if (read.lift && !actions.some((a) => a.kind === "lift")) actions.push({ kind: "lift", at: 0.3, ...read.lift });
     }
     actors.sort((x, y) => Number(x.at ?? 0) - Number(y.at ?? 0));
-    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}) };
+    // the kit fields are carried as written: kit.ts keeps them only where the shot's words ask for them
+    const kit: KitShotRaw = given ? { hour: given.hour, rain: given.rain, writes: given.writes, paints: given.paints } : {};
+    const hasKit = kit.hour !== undefined || kit.rain !== undefined || !!kit.writes?.length || !!kit.paints?.length;
+    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}) };
   });
 }
 

@@ -3,6 +3,7 @@ import type { Staging } from "../../remotion/stage/types";
 import { arr, ask, num, pick, str, type Caller, type Source } from "./ask";
 import type { Brief } from "./brief";
 import { STAFF } from "./staff";
+import { MOVE_GUIDE, TRANSITION_GUIDE, directMoves, directTransitions, type CamStyle } from "./kit";
 
 /**
  * The Cameraman: frames every scene after the blocking is settled, so it only ever frames people who are
@@ -78,6 +79,10 @@ RULES
 - When the line is about a piece, show it with an insert, then the person.
 - "two" only when two people are on stage. Never frame someone who is not on stage.
 
+MOVES AND CUTS (optional, use them sparingly: a still frame is the default):
+- A framing may carry "move": ${MOVE_GUIDE}. <id> is somebody on stage. At most one framing in two moves; never the same move to open two scenes in a row.
+- A scene may carry "transition", the way INTO it from the scene before: ${TRANSITION_GUIDE}. Leave it out for a plain cut; at most one scene in three has one.
+
 Example scenes:
 1. NEW PLACE | on stage: rafi | speaker: narrator | hook | about: bed | pieces: bed, door
 2. on stage: rafi, ma | speaker: ma | turn, angry | event: enter | pieces: bed, door
@@ -86,7 +91,7 @@ Example answer: {"shots":[{"n":1,"camera":[{"at":0,"shot":"wide"},{"at":0.45,"sh
 Return ONLY JSON: { "shots": [ ... ] }`;
 }
 
-export const CameraSchema = z.object({ shots: arr(z.object({ n: num, camera: arr(z.object({ at: num, shot: str(10), on: str(24), angle: str(6) }), 4) }), 20) });
+export const CameraSchema = z.object({ shots: arr(z.object({ n: num, transition: str(24), camera: arr(z.object({ at: num, shot: str(10), on: str(24), angle: str(6), move: str(28) }), 4) }), 20) });
 export type CameraRaw = z.infer<typeof CameraSchema>;
 
 /**
@@ -124,13 +129,45 @@ export function repairCamera(raw: CameraRaw["shots"], ctx: CameraContext): Frami
   });
 }
 
-export async function shootReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number): Promise<{ camera: Framing[][]; source: Source }> {
+/** a framing with its camera move (kit.ts), as the stage validator reads it */
+export type MovingFraming = Framing & { move?: string };
+export type Shooting = { camera: MovingFraming[][]; transitions: (string | undefined)[]; source: Source; kit: { moves: "ai" | "code"; cuts: "ai" | "code" } };
+
+/** the Cameraman's move words lined up with the framings that were kept (a repaired list may add a wide or reorder) */
+function movesOf(raw: CameraRaw["shots"], ctx: CameraContext, camera: Framing[][]): (string | undefined)[][] {
+  const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
+  return camera.map((list, i) => {
+    const given = [...((numbered ? raw.find((x) => Math.round(x.n!) === i + 1) : raw[i])?.camera ?? [])];
+    return list.map((f) => {
+      const k = given.findIndex((g) => pick(SHOTS, g.shot, "medium") === f.shot && ((g.on ?? "").toLowerCase() || undefined) === (f.shot === "wide" ? undefined : f.on));
+      if (k < 0) return undefined;
+      const [g] = given.splice(k, 1);
+      return g.move;
+    });
+  });
+}
+function transitionsOf(raw: CameraRaw["shots"], n: number): (string | undefined)[] {
+  const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
+  return Array.from({ length: n }, (_, i) => (numbered ? raw.find((x) => Math.round(x.n!) === i + 1) : raw[i])?.transition);
+}
+
+/** Moves and transitions for framings nobody asked a model about (the code's camera): kit.ts by rule. */
+export function cameraKit(ctx: CameraContext, camera: Framing[][], style: CamStyle): Pick<Shooting, "camera" | "transitions" | "kit"> {
+  const m = directMoves(ctx, camera, null, style), t = directTransitions(ctx, null, style);
+  return { camera: m.camera, transitions: t.list, kit: { moves: m.source, cuts: t.source } };
+}
+
+export async function shootReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number, style: CamStyle = { register: "comic", preset: "comic" }): Promise<Shooting> {
   const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
+  let kept: CameraRaw["shots"] = [];
   const { value, source } = await ask(call, "camera", {
-    system: cameraSystem(), user: `Story: ${story}\nThe scenes (${ctx.length}, so ${ctx.length} shots):\n${scenes}\n\nFrame them. Return the JSON now.`, schema: CameraSchema,
-    repair: (raw) => (raw.shots.some((s) => s.camera.length) ? repairCamera(raw.shots, ctx) : null),
-    fallback: () => repairCamera([], ctx),
+    system: cameraSystem(), user: `Story: ${story}\nThe reel's tone: ${style.preset} (${style.register}).\nThe scenes (${ctx.length}, so ${ctx.length} shots):\n${scenes}\n\nFrame them. Return the JSON now.`, schema: CameraSchema,
+    repair: (raw) => { if (!raw.shots.some((s) => s.camera.length)) return null; kept = raw.shots; return repairCamera(raw.shots, ctx); },
+    fallback: () => { kept = []; return repairCamera([], ctx); },
     maxTokens: STAFF.camera.maxTokens, temperature: STAFF.camera.temperature, timeoutMs: STAFF.camera.timeoutMs, deadline, label: "cameraman",
   });
-  return { camera: value, source };
+  // the moves and cuts the Cameraman wrote, put right by the variety rules; none written: the code's own
+  const m = directMoves(ctx, value, kept.length ? movesOf(kept, ctx, value) : null, style);
+  const t = directTransitions(ctx, kept.length ? transitionsOf(kept, ctx.length) : null, style);
+  return { camera: m.camera, transitions: t.list, source, kit: { moves: m.source, cuts: t.source } };
 }

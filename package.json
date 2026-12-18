@@ -13,12 +13,16 @@
     "db:push": "supabase db push",
     "check:journey": "tsx --conditions=react-server scripts/check-journey.ts",
     "check:stage": "tsx scripts/check-stage.ts",
+    "check:camera": "tsx scripts/check-camera.ts",
     "check:safety": "tsx scripts/check-safety.ts",
     "lint:flashes": "tsx scripts/lint-flashes.ts",
     "check:freshness": "tsx scripts/check-freshness.ts",
     "check:text": "tsx scripts/check-text.ts",
     "bench:render": "tsx scripts/bench-render.ts",
-    "check:kit": "tsx scripts/check-kit.ts"
+    "check:kit": "tsx scripts/check-kit.ts",
+    "check:sound": "tsx scripts/check-sound.ts",
+    "check:voice": "tsx --conditions=react-server scripts/check-voice.ts",
+    "listener:test": "tsx --conditions=react-server scripts/listener-test.ts"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",
