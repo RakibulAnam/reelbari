@@ -70,9 +70,14 @@ const Txt: React.FC<{ x: number; y: number; size: number; fill: string; children
 );
 
 export const VisualView: React.FC<{ v: Visual; n: number; dur: number; look: VisualLook; box: Box }> = ({ v, n, dur, look: L, box }) => {
+  // a chart with no numbers at all (every bar 0) would be an empty grid: its title says the point as a headline card
+  if ((v.kind === "bars" || v.kind === "rank" || v.kind === "line" || v.kind === "donut" || v.kind === "pictogram") && v.title && v.items.length && v.items.every((it) => !it.value) && !(v.points ?? []).some((p) => !!p)) {
+    return <VisualView v={{ ...v, kind: "text", items: [] }} n={n} dur={dur} look={L} box={box} />;
+  }
   const { x, y, w, h } = box;
   const fmt = (val: number) => `${v.prefix}${formatNumber(val, L.language, v.decimals)}${v.unit ? ` ${v.unit}` : ""}`;
-  const approx = v.approx ? "≈ " : "";
+  // a prefix that already hedges the number (">", "<", "~", "প্রায়") needs no second "≈"
+  const approx = v.approx && !/^\s*(?:[<>≈~≥≤]|প্রায়|about|over|under)/i.test(v.prefix ?? "") ? "≈ " : "";
   const titleH = v.title ? 120 : 0;
   const footH = v.source ? 70 : 0;
   const inner = { x: x + 40, y: y + titleH + 30, w: w - 80, h: h - titleH - footH - 60 };
@@ -233,10 +238,25 @@ export const VisualView: React.FC<{ v: Visual; n: number; dur: number; look: Vis
       const rounds = v.rounds.length ? v.rounds : items.map((it) => ({ label: it.label, left: it.value ?? 0, right: Number(it.note) || 0, unit: v.unit }));
       const mid = inner.x + inner.w / 2;
       const row = Math.min(190, (inner.h - 140) / Math.max(1, rounds.length));
+      // a side's name shrinks to its own half of the card, clear of the VS between them (about 0.56 em a letter)
+      const sideFs = (t: string) => Math.max(30, Math.min(64, (inner.w * 0.4) / Math.max(1, String(t ?? "").length * 0.56)));
+      if (!rounds.length) {
+        // two sides and nothing to measure: each side large, one above the other, VS between (no empty card)
+        const big = (t: string) => Math.max(40, Math.min(96, (inner.w * 0.9) / Math.max(1, String(t ?? "").length * 0.56)));
+        const cy = inner.y + inner.h / 2;
+        body = (
+          <g>
+            <g opacity={at(n, 4, 8)}><Txt x={mid} y={cy - inner.h * 0.2} size={big(v.left)} fill={L.accent} weight={900}>{v.left}</Txt></g>
+            <g opacity={at(n, 10, 8)}><Txt x={mid} y={cy + 16} size={56} fill={L.text} opacity={0.7}>VS</Txt></g>
+            <g opacity={at(n, 16, 8)}><Txt x={mid} y={cy + inner.h * 0.26} size={big(v.right)} fill={L.accent2} weight={900}>{v.right}</Txt></g>
+          </g>
+        );
+        break;
+      }
       body = (
         <g>
-          <Txt x={inner.x + inner.w * 0.25} y={inner.y + 60} size={64} fill={L.accent} weight={900}>{v.left}</Txt>
-          <Txt x={inner.x + inner.w * 0.75} y={inner.y + 60} size={64} fill={L.accent2} weight={900}>{v.right}</Txt>
+          <Txt x={inner.x + inner.w * 0.25} y={inner.y + 60} size={sideFs(v.left)} fill={L.accent} weight={900}>{v.left}</Txt>
+          <Txt x={inner.x + inner.w * 0.75} y={inner.y + 60} size={sideFs(v.right)} fill={L.accent2} weight={900}>{v.right}</Txt>
           <Txt x={mid} y={inner.y + 60} size={44} fill={L.text} opacity={0.7}>VS</Txt>
           {rounds.map((r, i) => {
             const ry = inner.y + 130 + i * row;

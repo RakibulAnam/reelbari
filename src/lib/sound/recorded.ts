@@ -2,6 +2,7 @@ import { ENGINE_LICENCE, MICS, STYLE_IDS, readRecord, type KitRecord, type Mic }
 import type { SoundPlan, SoundTier } from "../../remotion/stage/types";
 import { BEDS, BED_IDS } from "./beds";
 import { MUSIC_MOODS, MOODS } from "./music";
+import { MODERN_MOODS, MOODS2 } from "./moods2";
 import { SFX, SFX_IDS, isSfx } from "./sfx";
 
 /**
@@ -64,7 +65,7 @@ const ID = /^[a-z0-9][a-z0-9_.:\-]{0,79}$/;
 /** Is this id something the procedural kit can render? ("door_creak", "bed:rain_tin", "music:sad") */
 export function proceduralExists(ref: string): boolean {
   if (ref.startsWith("bed:")) return (BED_IDS as string[]).includes(ref.slice(4));
-  if (ref.startsWith("music:")) return (MUSIC_MOODS as readonly string[]).includes(ref.slice(6));
+  if (ref.startsWith("music:")) return (MUSIC_MOODS as readonly string[]).includes(ref.slice(6)) || (MODERN_MOODS as readonly string[]).includes(ref.slice(6));
   return isSfx(ref);
 }
 
@@ -162,6 +163,7 @@ export function soundRecords(manifest: readonly RecordedSound[] = []): KitRecord
   const raws: unknown[] = [
     ...SFX_IDS.map((id) => { const d = SFX[id]; return { id: `sfx.${id}`, kind: "sfx", ref: id, name: d.name, family: d.family, tags: d.tags, licence: ENGINE_LICENCE("lib/sound/sfx.ts"), sound: { tier: "procedural" }, priority: "P0", says: d.says }; }),
     ...BED_IDS.map((id) => ({ id: `sfx.bed.${id}`, kind: "sfx", ref: `bed:${id}`, name: BEDS[id].name, family: "bed", tags: ["bed", "ambience", "loop"], licence: ENGINE_LICENCE("lib/sound/beds.ts"), sound: { tier: "procedural" }, priority: "P0", says: BEDS[id].says })),
+    ...MODERN_MOODS.map((m) => ({ id: `music.${m}`, kind: "music", ref: `music:${m}`, name: { en: `${m.replace("_", " ")} music` }, family: "mood", tags: ["music", "modern", m], licence: ENGINE_LICENCE("lib/sound/moods2.ts"), sound: { tier: "procedural" }, priority: "P0", says: MOODS2[m].says })),
     ...MUSIC_MOODS.map((m) => ({ id: `music.${m}`, kind: "music", ref: `music:${m}`, name: { en: `${m} music` }, family: "mood", tags: ["music", m], licence: ENGINE_LICENCE("lib/sound/music.ts"), sound: { tier: "procedural" }, priority: "P0", says: MOODS[m].says })),
     ...manifest.map((e) => ({ id: e.id, kind: "sfx", ref: e.replaces, name: { en: `${e.replaces} (recorded)` }, family: "recorded", tags: e.tags, licence: { source: e.receipt.source, url: e.receipt.url, licence: e.receipt.licence.toLowerCase() === "cc0" ? "cc0" : e.receipt.licence.toLowerCase() === "own" ? "own" : "per_file", attribution: e.receipt.attribution, commercial: e.ok, browser_ok: e.ok }, sound: { tier: "recorded", mic: e.mic }, priority: "P1", says: `a recording of ${e.replaces}` })),
   ];

@@ -42,6 +42,7 @@ import { DRESSINGS, PieceStates, ShotEvents, TransformDressing, TransformView, s
 import { readSubject, subjectWhere, trackAt, trackBox } from "./subject";
 import { castAt } from "./play";
 import type { Thing } from "../schema";
+import { OverlayLayer, StageOverlayGroup, TypeLayer, captionOverlay, carryInto, danceActors, overlayDataOf, shotOverlays, stampOn } from "./phase5";
 
 /** another set's layout, for a place that becomes another inside a shot (transform_set): made once per set plan */
 const otherLayouts = new WeakMap<object, ReturnType<typeof layoutSet>>();
@@ -118,7 +119,9 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   // Phase 3: bodies acting on each other (holding hands, a carry, a shove, a fight's grapples); a shot with no
   // binds and no combat hands the very same actors back
   const links = linksForPlay(pl1, frame, durationInFrames, timeline.fps);
-  const bound = liftComposed(applyBinds(pl1.actors, links), links);
+  const bound0 = liftComposed(applyBinds(pl1.actors, links), links);
+  // Phase 5 (A18): a dance routine puts its performers in their formation slot, in their move, on the beat
+  const bound = pl1.shot.routine ? danceActors(bound0, pl1.shot.routine, frame / (timeline.fps || 30)) : bound0;
   const pl: Play = bound === pl1.actors ? pl1 : { ...pl1, actors: bound };
   const { g, shot, plan, layout, things, actors, speaker, talking, talk, screen, chars } = pl;
   const rigHeld = (h: string | null): Held => ((HOLDS as readonly string[]).includes(h ?? "") ? (h as Held) : null);
@@ -372,9 +375,11 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const hx = me ? me.x : speaker.x < W / 2 ? 0 : W;
     const xs = [hx - bw / 2 + speaker.face * 50, hx - bw / 2 - 220, hx - bw / 2 + 220, 36, W - bw - 36].map((x) => clamp(x, 30, W - bw - 30));
     const ys = me ? [me.y - me.r - bh - 64, me.y - me.r - bh - 170, 90, 230, 400, me.y + me.r + 80] : [90, 230];
-    let best = { x: xs[0], y: ys[0], cost: Infinity, down: true };
+    // a day-in-the-life time stamp (A18) owns the top of the frame: the bubble starts below its pill
+    const topMin = stampOn(shot) ? 310 : 60;
+    let best = { x: xs[0], y: topMin > 60 ? Math.max(topMin, ys[0]) : ys[0], cost: Infinity, down: true };
     for (const y of ys) for (const x of xs) {
-      if (y < 60 || y + bh > 1560) continue;
+      if (y < topMin || y + bh > 1560) continue;
       // how much of any face (with a margin) the box would hide
       let cover = 0;
       for (const f of faces) {
@@ -416,7 +421,9 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const faceBoxes = actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => { const c = toScreen(headOf(a)); return { x: c.x, y: c.y, r: (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s }; });
   // words on screen push the spoken caption down to the bottom of the picture
   const titled = !!shot.title && frame >= shot.title.t * durationInFrames;
-  const captioned = !speaker || board;
+  // a kinetic type track (A-5) is the line's words on screen: the one-word caption would say them twice
+  // …and a caption overlay (A11) sits in the same bottom band: the one-word caption would be drawn across it
+  const captioned = (!speaker || board) && !(shot.type && !(shot as { show?: unknown }).show) && !captionOverlay(shot);
 
   const nm = style.night;
   // the painted world: with a time of day, the two nearest skies cross-fade (each drawn as its own light)
@@ -528,6 +535,20 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     return nodes.length ? <g>{nodes}</g> : null;
   })();
   const fxTitle = !!shot.title?.fx?.length;
+  // Phase 5 (A11): overlays. The stage layer is drawn in the set's depth (stage px), the rest over the picture (frame
+  // px); both find people and pieces by name. A shot with no overlay items draws nothing here.
+  const ovSpecs = shotOverlays(shot, overlayDataOf(pl.staging ?? undefined));
+  const ovAnchors = (screen: boolean): Record<string, { x: number; y: number }> => {
+    const out: Record<string, { x: number; y: number }> = {};
+    const at = (p: { x: number; y: number }) => (screen ? toScreen(p) : p);
+    for (const [id, m] of Object.entries(layout.marks)) out[id] = at({ x: m.x, y: m.y });
+    for (const p of layout.placed) if (p.thing && layout.marks[p.id]) out[p.thing] = at(layout.marks[p.id]);
+    for (const a of actors) { out[a.who] = at(pointOf(a, "chest")); out[`${a.who}.head`] = at(headOf(a)); out[`${a.who}.hand`] = at(pointOf(a, "haN")); out[`${a.who}.feet`] = at({ x: a.x, y: a.y }); }
+    return out;
+  };
+  const ovT = clamp(frame / Math.max(1, durationInFrames)), ovSec = durationInFrames / (timeline.fps || 30);
+  const ovLang = timeline.language === "en" ? "en" : "bn";
+  const ovCarry = ovSpecs.length ? carryInto(pl.staging ?? undefined, index) : {};
   const cts = contactsOf(pl as unknown as Record<string, unknown>);
   const contacts = live ? [...cts.bus, ...cts.written] : cts.written;
   return (
@@ -571,6 +592,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             ))}
             {row("floor").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}</g>)}
             {phase4Set}
+            {ovSpecs.some((s) => s.layer === "stage") ? <StageOverlayGroup specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(false)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} uid={`${uid}sov`} fps={timeline.fps} /> : null}
             {wetGround}{water}{benches}
             {crowdIn([-1e9, FLOOR + 300], 0)}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
@@ -632,6 +654,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
         return <div key={i} style={{ position: "absolute", left: clamp(p.x - 300, 20, W - 620), top: clamp(p.y - 60, 200, 1300), width: 600, textAlign: "center", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 104, color: style.caption.color, WebkitTextStroke: `12px ${style.caption.stroke}`, paintOrder: "stroke fill", transform: `scale(${pop}) rotate(${i % 2 ? 7 : -8}deg)` }}>{x.text}</div>;
       })}
       <MadeLayer writes={shot.writes} paints={shot.paints} title={fxTitle ? shot.title : null} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} surface={surfaceOf} />
+      {ovSpecs.length ? <OverlayLayer specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(true)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} {...ovCarry} uid={`${uid}ov`} fps={timeline.fps} /> : null}
+      {shot.type && !(shot as { show?: unknown }).show ? <TypeLayer shot={shot} scene={scene} frame={frame} fps={timeline.fps || 30} durationInFrames={durationInFrames} fill={style.caption.color} stroke={style.caption.stroke} seed={pl.seed} low={board || ovSpecs.some((s) => s.kind === "map" || s.kind === "chart")} /> : null}
       {bubble}
       {actors.filter((a) => a.emote).map((a) => { const hd = toScreen(headOf(a)); const r = (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s; return <EmoteMark key={a.who} kind={a.emote!} x={hd.x + a.face * r * 0.9} y={hd.y - r * 1.05} size={Math.max(0.7, Math.min(1.25, r / 110))} age={a.emoteAge} pen={live ? comicPen(skey, ownDark) : undefined} />; })}
       {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}

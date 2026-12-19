@@ -41,9 +41,11 @@ export type KitShotRaw = { hour?: unknown; rain?: unknown; writes?: { at?: numbe
 export const KitReelSchema = {
   tone: str(24),
   music: str(16),
+  /** the reel's format (src/lib/formats): the Supervisor may name one; code reads it from the idea when it does not */
+  format: str(24),
   voices: arr(z.object({ id: str(24), voice: str(24) }), 16),
 };
-export type KitReelRaw = { tone?: string; music?: string; voices?: { id?: string; voice?: string }[] };
+export type KitReelRaw = { tone?: string; music?: string; format?: string; voices?: { id?: string; voice?: string }[] };
 
 const fin = (v: unknown): number | undefined => { const n = typeof v === "string" ? parseFloat(v) : v; return typeof n === "number" && Number.isFinite(n) ? n : undefined; };
 const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -249,7 +251,8 @@ export function shotKit(o: {
 }
 
 // ───────────── sound ─────────────
-const MOODS = ["comic", "tense", "sad", "warm", "heroic", "spooky", "none"] as const;
+// the six older moods (music.ts) and the six modern ones (moods2.ts: song form with a verse, a chorus and a drop)
+const MOODS = ["comic", "tense", "sad", "warm", "heroic", "spooky", "lofi", "chill", "hype", "cinematic", "romantic", "upbeat_pop", "none"] as const;
 /** The reel's sound plan: normal mix with the Supervisor's music mood (else the tone decides), or foley first when the user asked for no music. */
 export function soundFor(t: SceneTimeline, ai?: string, register?: string): SoundPlan {
   if (/\b(?:no|without) music\b|গান ছাড়া|মিউজিক ছাড়া|বাজনা ছাড়া/i.test(t.direction ?? "")) return { mix: "foley_first", music: "none" };
@@ -257,7 +260,7 @@ export function soundFor(t: SceneTimeline, ai?: string, register?: string): Soun
   if (!(MOODS as readonly string[]).includes(m)) return { mix: "normal" };
   // a mood that fights the reel's register is dropped and the tone decides: a bouncy comic tune under a tense duel
   // or a grave scene, or a sad or spooky one under a comic reel, plays against the picture
-  const clash = (register === "tense" || register === "grave") ? m === "comic" : register === "comic" ? m === "sad" : register === "warm" ? m === "spooky" || m === "tense" : false;
+  const clash = (register === "tense" || register === "grave") ? m === "comic" || m === "upbeat_pop" || (register === "grave" && m === "hype") : register === "comic" ? m === "sad" || m === "cinematic" : register === "warm" ? m === "spooky" || m === "tense" || m === "hype" : false;
   return clash ? { mix: "normal" } : { mix: "normal", music: m };
 }
 
@@ -323,7 +326,8 @@ export const MOVE_GUIDE = "push | pull | creep (a slow push while a moment holds
 /** moves that the stages draw themselves (the rest are a post transform that may crop an edge caption, so they are rationed) */
 const STAGE_MOVES = new Set<CamMoveKind>(["push", "pull", "creep", "punch", "crash", "pan", "whip", "rack", "truck", "crane", "orbit", "static"]);
 const ZOOMS = new Set<CamMoveKind>(["push", "pull", "creep", "punch"]);
-export type CamStyle = { register: Register; preset: TonePreset };
+/** `format`: the reel's format (src/lib/formats), whose shot grammar the Cameraman is told */
+export type CamStyle = { register: Register; preset: TonePreset; format?: string };
 const uneasy = (s: CamStyle) => s.register === "tense" || s.preset === "spooky_comic" || s.preset === "adventure" || s.preset === "stylised";
 
 /** the moves the code gives a reel nobody else moved: a creep on each new place, a punch or crash on the punch line */

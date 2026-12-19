@@ -19,3 +19,4 @@ export * from "./recorded";
 export { musicFor, planReelSound, speechSpans, type PlanOpts } from "./plan";
 export { renderRef, type Rendered } from "./render";
 export { fillMix, loadManifestFile, writeMixFiles, type BankOpts } from "./files";
+export { MODERN_MOODS, MOODS2, NEAREST_OLD, asSongForm, isModernMood, modernMoodOf, renderMusic2, songForm2, type ModernMood, type SongForm2 } from "./moods2";

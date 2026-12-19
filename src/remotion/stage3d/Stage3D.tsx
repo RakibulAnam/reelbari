@@ -6,6 +6,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, continueRender, delayRender, useCurrentFrame, useVideoConfig } from "remotion";
 import { OneWordCaption } from "../components/Overlays";
+import { captionOverlay } from "../stage/phase5";
 import { FONT_STACK } from "../fonts";
 import { FLOOR, type Layout } from "../stage/catalog";
 import { EmoteMark } from "../stage/emote";
@@ -402,7 +403,8 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   const faceBoxes = pl.actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => faceOf(a, pl.layout)).filter((f) => f.front);
   // words on screen push the spoken caption down to the bottom of the picture
   const titled = !!pl.shot.title && frame >= pl.shot.title.t * durationInFrames;
-  const captioned = !pl.speaker || board;
+  // a kinetic type track (A-5, drawn over the picture by MainVideo) is the line's words: the caption would say them twice
+  const captioned = (!pl.speaker || board) && !((pl.shot as { type?: unknown }).type && !(pl.shot as { show?: unknown }).show) && !captionOverlay(pl.shot);
   // writing and painting in the world (item 14), drawn over the picture where its surface is on screen (a piece,
   // a hand); a surface the 3D set does not have gets MadeLayer's own board, paper, floor or wall
   const surfaceOf = (on: string): SurfaceBox | null => {

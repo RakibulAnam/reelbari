@@ -1,7 +1,8 @@
 import { soundKey, type SoundRef } from "../../remotion/sound/mix";
 import { RATE, bufOf, fin, lufs, peakOf, type Buf } from "./dsp";
 import { renderBed } from "./beds";
-import { renderMusic, type SongForm } from "./music";
+import { isMood, renderMusic, type SongForm } from "./music";
+import { asSongForm, isModernMood, renderMusic2 } from "./moods2";
 import { renderSfx } from "./sfx";
 
 /**
@@ -16,6 +17,10 @@ export function renderRef(ref: SoundRef): Rendered {
   try {
     let samples: Buf, form: SongForm | undefined, ok = true;
     if (ref.kind === "bed") samples = renderBed(ref.id, fin(ref.seconds, 30), fin(ref.seed, 1)).samples;
+    else if (ref.kind === "music" && !isMood(ref.mood) && isModernMood(ref.mood)) {
+      // a modern mood (moods2.ts); lofi brings its own soft rain
+      const m = renderMusic2(ref.mood, { seconds: ref.seconds, seed: ref.seed, loop: ref.loop }); samples = m.samples; form = asSongForm(m.form);
+    }
     else if (ref.kind === "music") { const m = renderMusic(ref.mood, { seconds: ref.seconds, seed: ref.seed, loop: ref.loop }); samples = m.samples; form = m.form; }
     else { const s = renderSfx(ref.id, { seed: ref.seed, strength: ref.strength, variant: ref.variant, seconds: ref.seconds }); samples = s.samples; ok = s.known; }
     return { key, samples, rate: RATE, seconds: samples.length / RATE, peak: peakOf(samples), lufs: lufs(samples), ok, ...(form ? { form } : {}) };

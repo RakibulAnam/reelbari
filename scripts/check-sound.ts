@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  BED_IDS, BED_LUFS, MUSIC_LUFS, MUSIC_MOODS, SFX, SFX_IDS, SURFACES, bedFor, dbToGain, fingerprint, fromWav, isSfx, lufs, peakOf, readManifest, renderBed, renderMusic,
+  BED_IDS, BED_LUFS, MODERN_MOODS, MUSIC_LUFS, MUSIC_MOODS, SFX, SFX_IDS, SURFACES, bedFor, dbToGain, fingerprint, fromWav, isSfx, lufs, peakOf, readManifest, renderBed, renderMusic,
   renderRef, renderSfx, resolveSound, rmsOf, snapToMarker, songForm, soundRecords, toWav, writeMixFiles, planReelSound, RATE,
 } from "../src/lib/sound";
 import { recordProblems } from "../src/remotion/kit/record";
@@ -172,7 +172,9 @@ for (const id of ["rain", "crickets", "birds", "crowd_murmur", "traffic", "sea",
   check("resolve: silent when the plan says so", resolveSound("bed:rain_tin", "recorded", m, "silent").tier === "silent");
   check("resolve: quiet fallback", resolveSound("door_slam", "recorded", m, "procedural").tier === "procedural" && !(resolveSound("door_slam", "recorded", m, "procedural") as { flagged: boolean }).flagged);
   const recs = soundRecords(m);
-  check("catalogue: a record per sound, bed and mood, plus the recordings", recs.length === SFX_IDS.length + BED_IDS.length + MUSIC_MOODS.length + m.length, recs.length);
+  check("catalogue: a record per sound, bed and mood, plus the recordings", recs.length === SFX_IDS.length + BED_IDS.length + MUSIC_MOODS.length + MODERN_MOODS.length + m.length, recs.length);
+  // Phase 5: the modern moods are planned and rendered like the old ones (plan.ts musicFor, render.ts renderRef)
+  check("modern moods: planned by their exact names, rendered on their own song form", MODERN_MOODS.every((md) => { const r = renderRef({ kind: "music", mood: md, seconds: 8, seed: 3 }); return r.ok && r.seconds > 6 && r.peak < 1 && !!r.form; }));
   const probs = recs.filter((x) => x.sound?.tier === "procedural").flatMap(recordProblems);
   check("catalogue: procedural sound records pass the kit's CI rules", probs.length === 0, probs.slice(0, 5));
   check("catalogue: recordings carry tier and mic", recs.filter((x) => x.sound?.tier === "recorded").every((x) => !!x.sound?.mic));

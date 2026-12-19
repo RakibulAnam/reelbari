@@ -38,6 +38,15 @@
     "check:events": "tsx scripts/check-events.ts",
     "check:edit": "tsx scripts/check-edit.ts",
     "check:phase4": "tsx scripts/check-phase4.ts",
+    "check:overlays": "tsx scripts/check-overlays.ts",
+    "check:routine": "tsx scripts/check-routine.ts",
+    "sheet:overlays": "tsx scripts/sheet-overlays.ts",
+    "check:screens": "tsx scripts/check-screens.ts",
+    "sheet:screens": "tsx scripts/sheet-screens.ts",
+    "check:formats": "tsx scripts/check-formats.ts",
+    "sheet:kinetic": "tsx scripts/sheet-kinetic.ts",
+    "check:feeds": "tsx scripts/check-feeds.ts",
+    "check:phase5": "tsx scripts/check-phase5.ts",
     "listener:test": "tsx --conditions=react-server scripts/listener-test.ts"
   },
   "dependencies": {

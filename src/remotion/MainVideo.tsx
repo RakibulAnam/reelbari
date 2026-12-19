@@ -17,6 +17,8 @@ import { contactsFor } from "./stage/contact";
 import { EditFrame, planEdits, withoutStitched } from "./edit";
 import { FpShot, fpPlanOf } from "./fp/FpShot";
 import type { SceneTimeline } from "./schema";
+import { FeedShot } from "./feed/FeedShot";
+import { KitFrame, PovFrame, RigPost, ScreenSpaceLayers } from "./stage/phase5";
 
 /** The art styles that play on the 3D stage; the others play on the 2D stage. */
 const THREE_D: ReadonlySet<TemplateId> = new Set(["toonWorld"]);
@@ -87,15 +89,33 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
     // a first-person shot is the POV person's hands, not the stage (any art style; Toon World borrows the flat pen)
     const fp = tl === timeline ? fpPlans[index] : st?.shots?.[index]?.fp ? fpPlanOf(tl, index, duration / (tl.fps || 30)) : null;
     if (fp) return <FpShot plan={fp} scene={scene} template={tl.template} durationInFrames={duration} />;
+    const shot = st?.shots?.[index], seed = shotSeed(st, index), lang = tl.language === "en" ? "en" : "bn";
+    // Phase 5, each layer only for a shot that asks for it (otherwise it hands its children back untouched):
+    //  KitFrame   a made-up app the shot holds (full screen, in a hand, over a shoulder, a card), the stage behind it
+    //  RigPost    the camera's body: a phone in a hand, a drone, a helmet, a car mount, a selfie stick, a tripod
+    //  PovFrame   a point of view: selfie, CCTV, dashcam, bodycam, binoculars, keyhole
+    //  FeedShot   feeds on the set's screens, show-in-show graphics, a CCTV console, a comic page, split panels (A-4)
     return (
       <>
-        <CamPost shot={st?.shots?.[index]} seed={shotSeed(st, index)} fps={tl.fps} durationInFrames={duration} uid={`cp${index}`}>
-          <Scene scene={scene} index={index} timeline={tl} durationInFrames={duration} from={starts[index]} totalFrames={meta.durationInFrames} />
-        </CamPost>
+        <KitFrame shot={shot} template={tl.template} durationInFrames={duration} fps={tl.fps} uid={`kf${index}`}>
+          <RigPost shot={shot} seed={seed} fps={tl.fps} durationInFrames={duration}>
+            <CamPost shot={shot} seed={seed} fps={tl.fps} durationInFrames={duration} uid={`cp${index}`}>
+              <PovFrame shot={shot} template={tl.template} fps={tl.fps} seed={seed} lang={lang} uid={`pv${index}`}>
+                <FeedShot timeline={tl} index={index} durationInFrames={duration} from={starts[index]}>
+                  <Scene scene={scene} index={index} timeline={tl} durationInFrames={duration} from={starts[index]} totalFrames={meta.durationInFrames} />
+                </FeedShot>
+              </PovFrame>
+            </CamPost>
+          </RigPost>
+        </KitFrame>
+        {/* Toon World has no 2D stage to draw them in: its overlays and kinetic type sit over the picture */}
+        {Scene === Stage3DScene ? <ScreenSpaceLayers shot={shot} scene={scene} staging={st} index={index} durationInFrames={duration} fps={tl.fps} template={tl.template} lang={lang} /> : null}
         {/* a close-up of a phone / laptop / TV screen the story cuts to */}
-        <ScreenLayer scene={scene} timeline={tl} durationInFrames={duration} />
+        {/* (not over a shot that is a screen already: a CCTV console, a comic page or split panels fill the frame) */}
+        {shot && ((shot as { cctv?: unknown }).cctv || (shot as { comic?: unknown }).comic || shot.panels) ? null : <ScreenLayer scene={scene} timeline={tl} durationInFrames={duration} />}
         {/* explainer visuals (numbers, charts, timelines…) sit over the stage */}
-        <VisualLayer scene={scene} timeline={tl} durationInFrames={duration} />
+        {/* a shot with its own map or chart overlay shows that instead: both fill the upper half of the frame */}
+        {Array.isArray(shot?.overlay) && shot.overlay.some((o) => o && (o.kind === "map" || o.kind === "chart")) ? null : <VisualLayer scene={scene} timeline={tl} durationInFrames={duration} />}
       </>
     );
   };

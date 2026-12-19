@@ -11,6 +11,8 @@ import { KIT2_PROMPT, Kit2ShotSchema, type Kit2ShotRaw } from "./kit2";
 import { STAFF } from "./staff";
 import { KIT3_PROMPT, Kit3ActorSchema, Kit3ShotSchema, type Kit3ShotRaw } from "./kit3";
 import { KIT4_PROMPT, Kit4ShotSchema, type Kit4ShotRaw } from "./kit4";
+import { KIT5_PROMPT, Kit5ShotSchema, formatDirectorLines, type Kit5ShotRaw } from "./kit5";
+import { readFormatId } from "../formats";
 
 /**
  * The Director: blocks the actors for one run of scenes that play in the same built set: where each person
@@ -26,7 +28,9 @@ export type ShotOut = { set: number; say: string | null; camera: Record<string, 
   /** the Phase 3 fields the Director wrote (binds, combat), read and checked by kit3.ts */
   kit3?: Kit3ShotRaw;
   /** the Phase 4 fields the Director wrote (prop states, events, a follow, a replay, first-person hands), checked by kit4.ts */
-  kit4?: Kit4ShotRaw };
+  kit4?: Kit4ShotRaw;
+  /** the Phase 5 fields the Director wrote (overlays, type, panels, feeds, a show, CCTV, a comic page, the camera's body, a dance), checked by kit5.ts */
+  kit5?: Kit5ShotRaw };
 export type RunContext = {
   set: number;
   /** scene indexes of the run, in order */
@@ -68,6 +72,8 @@ ${KIT2_PROMPT}
 ${KIT3_PROMPT}
 ${KIT4_PROMPT}
   (replay.of counts in the numbered list of scenes below.)
+${KIT5_PROMPT}
+  (feed.scene counts in the numbered list of scenes below. The reel's FORMAT, when one is given, says which of these it uses.)
 - vfx: light, energy, smoke, steam, fire and magic, drawn over the picture: { at, kind, from, to, color } with kind ${VFX_KINDS.join(" | ")}. from / to: a person's id, a piece id, a thing id, or "sky". A spell or blast sent at somebody is a bolt (or beam) from the one who sends it to its target; sent back, it is a second bolt the other way. Whatever THE SHOT says glows, sparks, steams, smokes, burns, shields or bursts gets its vfx at that moment, on who or what it is. color: a hex colour when the shot names one ("emerald" #2ecc71, "marigold" #f5a623). At most 4 per shot.
 
 RULES
@@ -101,8 +107,10 @@ export function directorUser(t: SceneTimeline, brief: Brief, run: RunContext): s
     const s = brief.scenes[i], sc = t.scenes[i];
     return `${n + 1}. [${(sc.audioDurationSec ?? sc.durationSec ?? 4).toFixed(1)} s] ${s.narrated || !s.speaker ? (s.line ? "NARRATION" : "SILENT SHOT") : `${s.speaker} speaks`} | seen: ${s.present.join(", ") || "nobody"}${s.seen ? ` | THE SHOT (stage exactly this: every pose, move and thing it names): ${s.seen}` : ""}${s.watchers?.length ? ` | watching from the back row: ${s.watchers.join(", ")}` : ""}${s.happens?.length ? ` | HAPPENS: ${s.happens.map((h) => `${h.who ?? ""} ${h.kind}${h.thing ? ` ${h.thing}` : ""}${h.to ? ` -> ${h.to}` : ""} (${h.result ?? "hit"}${h.count ? `, ${h.count} go down` : ""})`).join("; ")}` : ""}${s.reacts?.length ? ` | reactions: ${s.reacts.map((r) => `${r.who} ${r.how}`).join(", ")}` : ""} | mood ${s.emotion}, ${s.beat}${s.event !== "none" ? `, event: ${s.event}` : ""}${s.focus ? `, about: ${s.focus}` : ""} | "${s.line}"`;
   }).join("\n");
+  // the reel's format (src/lib/formats): its beats, pacing, shot grammar and words on screen guide the blocking
+  const fmt = formatDirectorLines(readFormatId((brief as { reelFormat?: unknown }).reelFormat), "en");
   return `Story: ${brief.logline}
-Tone: ${brief.tone || "light"}
+Tone: ${brief.tone || "light"}${fmt ? `\n${fmt}` : ""}
 THE SET: ${place.name} (${place.indoor ? "indoors" : "outdoors"}, ${place.time}).
 ${pieces || "- no pieces: an open place"}
 Open floor: left, center, right. Out of frame: offLeft, offRight.
@@ -126,6 +134,7 @@ export const BlockingSchema = z.object({
     ...Kit2ShotSchema,
     ...Kit3ShotSchema,
     ...Kit4ShotSchema,
+    ...Kit5ShotSchema,
   }), 12),
 });
 export type BlockingRaw = z.infer<typeof BlockingSchema>;
@@ -266,7 +275,15 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     const kit4: Kit4ShotRaw = {};
     for (const k of Object.keys(Kit4ShotSchema) as (keyof Kit4ShotRaw)[]) if (g4[k] !== undefined && g4[k] !== null) kit4[k] = g4[k];
     if (kit4.replay && typeof kit4.replay === "object") { const of = Number((kit4.replay as { of?: unknown }).of); kit4.replay = { ...(kit4.replay as object), of: Number.isFinite(of) && run.scenes[Math.round(of) - 1] !== undefined ? run.scenes[Math.round(of) - 1] + 1 : undefined }; }
-    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}), ...(Object.keys(kit2).length ? { kit2 } : {}), ...(hasKit3 ? { kit3 } : {}), ...(Object.keys(kit4).length ? { kit4 } : {}) };
+    // and the Phase 5 fields: kit5.ts keeps them only where the shot's words or the reel's format call for them; a
+    // feed's scene number is made the reel's own, like a replay's
+    const kit5: Kit5ShotRaw = {};
+    for (const k of Object.keys(Kit5ShotSchema) as (keyof Kit5ShotRaw)[]) if (g4[k] !== undefined && g4[k] !== null) kit5[k] = g4[k];
+    const own = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && run.scenes[Math.round(n) - 1] !== undefined ? run.scenes[Math.round(n) - 1] + 1 : undefined; };
+    if (kit5.feed && typeof kit5.feed === "object") kit5.feed = { ...(kit5.feed as object), scene: own((kit5.feed as { scene?: unknown }).scene) };
+    const tiles = kit5.cctv && typeof kit5.cctv === "object" ? (kit5.cctv as { tiles?: unknown }).tiles : undefined;
+    if (Array.isArray(tiles)) kit5.cctv = { ...(kit5.cctv as object), tiles: tiles.map((x) => (x && typeof x === "object" && "scene" in x ? { ...x, scene: own((x as { scene?: unknown }).scene) } : x)) };
+    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}), ...(Object.keys(kit2).length ? { kit2 } : {}), ...(hasKit3 ? { kit3 } : {}), ...(Object.keys(kit4).length ? { kit4 } : {}), ...(Object.keys(kit5).length ? { kit5 } : {}) };
   });
 }
 

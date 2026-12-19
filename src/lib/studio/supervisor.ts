@@ -1,4 +1,5 @@
 import type { SceneTimeline } from "../../remotion/schema";
+import { formatMenu } from "../formats";
 import { USES } from "../../remotion/stage/design";
 import { MOODS } from "../../remotion/stage/rig";
 import { ask, type Caller, type Source } from "./ask";
@@ -97,10 +98,13 @@ ${JSON.stringify(EXAMPLE_OUT)}
   Only add a modifier the script implies: season: ${SEASONS.join(" | ")}; weather: ${PLACE_WEATHERS.join(" | ")}; condition: ${CONDITIONS.join(" | ")}; era: ${Object.keys(ERA_YEARS).join(" | ")}; wealth: ${WEALTHS.join(" | ")}; crowd: ${CROWDS.join(" | ")}.
 
 "tone": the one preset the whole reel is told in: ${TONE_GUIDE}.
-"music": the reel's music mood: comic | tense | sad | warm | heroic | spooky | none.
+"music": the reel's music mood: comic | tense | sad | warm | heroic | spooky, or a modern song with a verse, a chorus and a drop: lofi (study, rain, nostalgia) | chill (vlog, easy) | hype (sport, gym, a reveal) | cinematic (trailer, epic) | romantic | upbeat_pop (dance, celebration) | none.
 "voices": one per cast id who speaks: { id, voice } with voice one of: ${PRESET_IDS.join(" | ")}. Match the person's age and sex (a grandmother is grandmother, a schoolboy is boy) and give two people of the same age and sex different presets.
 
-Return ONLY JSON: { "why", "places", "carried", "roster", "people", "scenes", "recipes", "tone", "music", "voices" }`;
+"format": the kind of reel this idea is, one of:
+${formatMenu("en")}
+
+Return ONLY JSON: { "why", "places", "carried", "roster", "people", "scenes", "recipes", "tone", "music", "format", "voices" }`;
 }
 
 export function supervisorUser(t: SceneTimeline, seed: Brief): string {
@@ -128,7 +132,7 @@ export async function superviseScript(call: Caller | null, t: SceneTimeline, see
   let kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[] } = {};
   const { value, source } = await ask(call, "brief", {
     system: supervisorSystem(), user: supervisorUser(t, seed), schema: SupervisorKitSchema,
-    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, voices: raw.voices, people: raw.people, recipes: raw.places.slice(0, 3).map((p) => raw.recipes.find((r) => r.place && p.id && r.place.toLowerCase() === p.id.toLowerCase())) } : {}; return b; },
+    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, format: raw.format, voices: raw.voices, people: raw.people, recipes: raw.places.slice(0, 3).map((p) => raw.recipes.find((r) => r.place && p.id && r.place.toLowerCase() === p.id.toLowerCase())) } : {}; return b; },
     fallback: () => { kit = {}; return seed; },
     maxTokens: STAFF.brief.maxTokens, temperature: STAFF.brief.temperature, timeoutMs: STAFF.brief.timeoutMs, deadline, label: "script supervisor",
   });

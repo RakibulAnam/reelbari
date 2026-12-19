@@ -7,6 +7,7 @@ import type { SoundPlan, Staging } from "../../remotion/stage/types";
 import { contactRef, mergeSpans, soundKey, type BedRef, type MixBed, type MixHit, type MusicRef, type SfxRef, type SoundMix, type SoundRef, type Span } from "../../remotion/sound/mix";
 import { BED_SECONDS, bedFor, type BedId } from "./beds";
 import { isMood, songForm, type MusicMood } from "./music";
+import { asSongForm, isModernMood, songForm2, type ModernMood } from "./moods2";
 import { parseMove } from "../../remotion/stage/camera2";
 import { transitionInto } from "../../remotion/transitions/plan";
 
@@ -43,12 +44,15 @@ const fin = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 
 /** the music a reel plays: the staging's own word, else the tone's register over most of its shots */
-export function musicFor(sound: SoundPlan | undefined, registers: readonly string[], preset?: string, fallback?: MusicMood | "none"): MusicMood | "none" {
+export function musicFor(sound: SoundPlan | undefined, registers: readonly string[], preset?: string, fallback?: MusicMood | "none"): MusicMood | ModernMood | "none" {
   if (sound?.mix === "foley_first") return "none";
   const named = sound?.music?.toLowerCase();
   if (named === "none" || named === "off") return "none";
   if (isMood(named)) return named;
   if (named && MOOD_WORDS[named]) return MOOD_WORDS[named];
+  // the modern moods (moods2.ts: lofi, chill, hype, cinematic, romantic, upbeat_pop), only by their exact names: a
+  // loose word an older staging wrote ("epic", "romance") keeps the meaning it always had
+  if (isModernMood(named)) return named;
   if (fallback) return fallback;
   if (preset === "spooky_comic") return "spooky";
   const count = new Map<string, number>();
@@ -171,7 +175,8 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
     let music: SoundMix["music"];
     if (mood !== "none") {
       const ref: MusicRef = { kind: "music", mood, seconds: Math.round((total / fps) * 10) / 10, seed };
-      const f = songForm(mood, ref.seconds!);
+      // a modern mood keeps its own form (verse, chorus, a drop), handed on in the old shape the edit reads
+      const f = isMood(mood) ? songForm(mood, ref.seconds!) : asSongForm(songForm2(mood, ref.seconds!));
       music = { from: 0, ref, key: soundKey(ref), gainDb: 0, form: { bpm: f.bpm, barSec: f.barSec, bars: f.bars, sections: f.sections.map((s) => ({ kind: s.kind, startSec: s.startSec, endSec: s.endSec })), markers: f.markers } };
     }
 

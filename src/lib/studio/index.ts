@@ -1,4 +1,4 @@
-import { ThingSchema, type SceneTimeline, type Thing } from "../../remotion/schema";
+import { ThingSchema, type SceneTimeline, type Screen, type Thing } from "../../remotion/schema";
 import { layoutSet, type SetPlan } from "../../remotion/stage/catalog";
 import type { Build } from "../../remotion/stage/design";
 import { mergeCamera, plainStaging, toStaging } from "../../remotion/stage/direct";
@@ -13,7 +13,9 @@ import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReel
 import type { Staging } from "../../remotion/stage/types";
 import type { ShotWithTransition } from "../../remotion/transitions/plan";
 import { creaturesOutOfTheCast, designCast, peopleOutOfTheThings, type Cast } from "./casting";
-import { designScreens, needsScreen } from "./screens";
+import { designScreenKits, designScreens, needsScreen } from "./screens";
+import { clockIn, isDayInLife, kit5Budget, shotKit5 } from "./kit5";
+import { formatFor, formatNotes, formatSound, readFormatId, type FormatId } from "../formats";
 import { designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { applySafety } from "../safety";
@@ -23,6 +25,14 @@ import { shotKit2 } from "./kit2";
 import { checkStaging3, shotKit3, type Kit3Budget, type PersonRaw } from "./kit3";
 import { CharacterSchema, type Character } from "../../remotion/schema";
 import { applyCanon, checkCanonUse, readSeries } from "../canon";
+
+/** a modern music mood the idea names in words (English or Bangla), else nothing */
+const NAMED_MUSIC: [RegExp, string][] = [
+  [/\blo-?fi\b|লো-?ফাই|লোফাই/i, "lofi"], [/\bchill(?:hop| music| beats?)\b|চিল মিউজিক/i, "chill"], [/\b(?:hype|edm|trap) (?:music|beat|track)\b|হাইপ মিউজিক/i, "hype"],
+  [/\b(?:cinematic|epic) (?:music|score|soundtrack)\b|সিনেমাটিক (?:মিউজিক|সুর)/i, "cinematic"], [/\bromantic (?:music|song|tune)\b|রোমান্টিক (?:গান|সুর|মিউজিক)/i, "romantic"],
+  [/\b(?:upbeat|pop) (?:music|song|track)\b|পপ (?:গান|মিউজিক)/i, "upbeat_pop"],
+];
+const namedMusic = (text: string): string | undefined => NAMED_MUSIC.find(([re]) => re.test(text))?.[1];
 
 /**
  * The studio: turns an approved script into a staged reel. Small roles share one production brief, each with
@@ -42,6 +52,7 @@ import { applyCanon, checkCanonUse, readSeries } from "../canon";
  * It never throws and never reports failure because a provider was down or answered junk: the worst case is
  * every role's fallback, which is still a complete staging. `sources` says who did each job.
  */
+
 export type StudioResult = { timeline: SceneTimeline; notes: string[]; ok: boolean; sources: Record<string, Source | "code">; seconds: number };
 export type StudioOptions = {
   /** a new version of a reel that was already made: keep the cast's looks and the pieces already built, where they still fit */
@@ -85,6 +96,12 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const subject = settled.places.flatMap((pl) => pl.pieces).find((o) => o.use === "decor");
       return { ...settled, places: [{ ...first, pieces: subject ? [subject] : [] }], scenes: settled.scenes.map((sc) => ({ ...sc, place: 0 })) };
     })();
+    // Phase 5: the reel's FORMAT (src/lib/formats): the Supervisor's word when it named one the formats know, else
+    // read from the idea itself (title, logline, the user's direction, the lines). A plain story is the default.
+    const idea = [t0.title, brief.logline, t0.direction ?? "", ...t0.scenes.map((sc) => `${sc.voiceover ?? ""} ${sc.shot ?? sc.subtext ?? ""}`)].join(" \n ");
+    const reelFormat: FormatId = readFormatId((brief as { reelFormat?: unknown }).reelFormat) ?? readFormatId(sup.kit.format) ?? formatFor(idea, { lang: t0.language }).id;
+    (brief as Brief & { reelFormat?: FormatId }).reelFormat = reelFormat;
+    sources.format = readFormatId(sup.kit.format) ? sup.source : "code";
     // what somebody holds is a thing: it joins the story's own, to be drawn by the creature and prop designer
     const held = (brief.carried ?? []).filter((c) => !(t0.things ?? []).some((x) => x.id === c.id)).map((c) => ThingSchema.parse({ id: c.id, what: c.what, height: 0.22, motion: "still", parts: [] }));
     // what gets kicked at, thrown at or knocked down is a thing too, not furniture: a thing's parts fly apart one by one
@@ -167,9 +184,13 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     });
     // the Screen Designer works beside the Director: what is on a screen the story cuts to
     const screening = designScreens(call, t, brief.scenes.map((sc) => sc.seen ?? ""), deadline);
+    // and, beside it, whole made-up apps a scene shows (a chat, a call, a feed, a news channel, a payment): screen kits
+    const kitting = designScreenKits(call, t, brief.scenes.map((sc) => sc.seen ?? ""), deadline);
     const blocked = await Promise.all(runs.map((run) => (none ? Promise.resolve({ shots: repairRun([], brief, run, people, alive, t.language), source: "code" as const }) : blockRun(call, staged, brief, run, people, alive, deadline))));
     const screened = await screening;
     if (screened.screens.size) sources.screens = screened.source as Source;
+    const kitted5 = await kitting;
+    if (kitted5.kits.size) sources.screenKits = kitted5.source as Source;
     blocked.forEach((b, i) => { sources[`director:${runs[i].scenes[0] + 1}-${runs[i].scenes[runs[i].scenes.length - 1] + 1}`] = b.source; });
     // put right in order, so who is where carries across the parts of a run
     let carry = new Map<string, string>();
@@ -203,7 +224,13 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const had = opts.reuse ? (input.staging as Staging | undefined) : undefined;
     const tone = had?.tone ? { tone: had.tone, source: "code" as const } : toneFor(brief, staged, sup.kit.tone);
     const seedN = reelSeed(staged, had?.seed);
-    const sound = had?.sound ?? soundFor(staged, sup.kit.music, tone.tone.register);
+    // the music: the Supervisor's mood, else the format's own (a music video plays a song, an ASMR reel none), else the tone
+    const fs = formatSound(reelFormat);
+    // …but music the idea names outright ("lo-fi music", "লো-ফাই") is what the user asked for, whatever the Supervisor said
+    // (the analysis keeps the user's own music words in production.music: "lo-fi beats with soft piano")
+    const prod = (t0 as { production?: { understood?: string | null; music?: string | null } }).production;
+    const asked = namedMusic(`${prod?.music ?? ""} \n ${idea} \n ${prod?.understood ?? ""}`);
+    const sound = had?.sound ?? (asked ? soundFor(staged, asked, tone.tone.register) : sup.kit.music || reelFormat === "story" ? soundFor(staged, sup.kit.music, tone.tone.register) : fs.mix === "foley_first" ? fs : soundFor(staged, fs.music, tone.tone.register));
     const voices = had?.cast?.length ? { cast: had.cast, notes: [] as string[], source: "code" as const } : castFor(staged, brief, sup.kit.voices, persons, tone.tone.preset);
     // the user's series: its characters keep their locked look and voice (a canon look replaces the composed one)
     const series = opts.series ? readSeries(opts.series) : null;
@@ -234,8 +261,15 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const budget4 = kit4Budget();
     const howTo = W4.howTo.test(`${brief.logline} ${(t as { title?: string }).title ?? ""}`);
     const libIds = new Set(allThings.filter((x) => x.prop).map((x) => pieceId(x.id)));
+    // Phase 5 per shot: overlays, type, panels, a dance (contract fields), and feeds, a show, CCTV, a comic page, the
+    // camera's body (put on the staged shot after the validator), with a reel-wide budget
+    const budget5 = kit5Budget();
+    const names5 = new Map((staged.characters ?? []).map((c) => [c.id, c.name || c.id]));
+    // a day in the life: the idea says so, or the lines keep the time (three or more scenes name a clock)
+    const dayInLife = isDayInLife(`${idea} \n ${(t0 as { production?: { understood?: string | null } }).production?.understood ?? ""}`) || staged.scenes.filter((sc) => clockIn(`${sc.voiceover ?? ""} ${sc.onscreen ?? ""}`)).length >= 3;
+    const post5: Record<string, unknown>[] = [];
     const kitted = shots.map((sh, i) => {
-      const { kit, kit2, kit3, kit4, ...rest } = sh;
+      const { kit, kit2, kit3, kit4, kit5, ...rest } = sh;
       const bs = brief.scenes[i], sc = staged.scenes[i];
       // what is SEEN, and a narrator's words (a line somebody speaks may mention last night without it being night)
       const words = [bs?.seen, bs?.narrated || !bs?.speaker ? sc?.voiceover : ""].filter(Boolean).join(" \n ");
@@ -249,7 +283,22 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const had4 = { ...rest, ...extra, ...phase2, ...phase3 } as Record<string, unknown>;
       const curves4 = p4.curves?.length ? { curves: [...(Array.isArray(had4.curves) ? had4.curves : []), ...p4.curves] } : {};
       const events4 = p4.events?.length ? { events: [...(Array.isArray(had4.events) ? had4.events : []), ...p4.events] } : {};
-      return { ...had4, ...curves4, ...events4, ...(p4.subject ? { subject: p4.subject } : {}), ...(p4.fp ? { fp: p4.fp } : {}), ...(p4.replay ? { replay4: p4.replay } : {}) };
+      // a first-person shot is the maker's hands: no dance, split screen or feed on top of it
+      const p5 = p4.fp ? { v2: {}, post: {}, notes: [] } : shotKit5({ index: i, words, said: sc?.voiceover ?? "", onscreen: sc?.onscreen ?? undefined, raw: kit5, present: bs?.present ?? [], speaker: bs && !bs.narrated && bs.speaker ? bs.speaker : null, cast: peopleIds, names: names5, minors: minors3, format: reelFormat, lang: t.language === "en" ? "en" : "bn", shotCount: shots.length, dayInLife, budget: budget5, sets: shots.map((x) => x.set), pieces: (sets[rest.set]?.pieces ?? []).map((p) => p.order.id) });
+      post5[i] = p5.post;
+      // a caption that says what the shot's title card already says would put the same words on screen twice
+      const titled = String((had4.title as { text?: unknown } | undefined)?.text ?? "").replace(/[\s।.!?]+/g, "");
+      // and a scene with its own explainer board (scene.visual) already explains: a chart or a map overlay would sit
+      // in the same upper half of the frame, one over the other
+      const board = !!(sc as { visual?: unknown } | undefined)?.visual;
+      const ov5 = (p5.v2 as { overlay?: unknown[] }).overlay?.filter((o) => {
+        const kind = (o as { kind?: unknown })?.kind;
+        if (board && (kind === "chart" || kind === "map")) { p5.notes.push(`scene ${i + 1}: a ${kind} overlay was left out; the scene's explainer board shows it`); return false; }
+        return !(titled && kind === "caption" && String((o as { text?: unknown }).text ?? "").replace(/[\s।.!?]+/g, "") === titled);
+      });
+      if (ov5 && !ov5.length) delete (p5.v2 as { overlay?: unknown }).overlay;
+      const v25 = ov5?.length ? { ...p5.v2, overlay: [...(Array.isArray(had4.overlay) ? (had4.overlay as unknown[]) : []), ...ov5] } : p5.v2;
+      return { ...had4, ...curves4, ...events4, ...(p4.subject ? { subject: p4.subject } : {}), ...(p4.fp ? { fp: p4.fp } : {}), ...(p4.replay ? { replay4: p4.replay } : {}), ...v25 };
     });
     // a replay links to the shot it replays: that shot gets an id, the replay a link and its mode (edit layer, A-1)
     kitted.forEach((sh, i) => {
@@ -267,7 +316,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     // L4: the camera, on the blocking as the stage will really play it
     const ctx = cameraContext(first.staging, brief);
     const late = Date.now() - start > budget * 0.8;
-    const style = camStyleOf(first.staging);
+    const style = { ...camStyleOf(first.staging), format: reelFormat };
     const cam = none || late || !ctx.some((c) => c.onStage.length) ? { ...cameraKit(ctx, repairCamera([], ctx), style), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline, style);
     sources.camera = cam.source; sources.moves = cam.kit.moves; sources.transitions = cam.kit.cuts;
     if (late && !none) console.warn(`[studio] ${Math.round((Date.now() - start) / 1000)} s gone: the camera was set by rule`);
@@ -279,6 +328,39 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const final = toStaging(mergeCamera(direction, framed), staged, plans);
     // the way into each shot (transitions/plan.ts reads `shot.transition`; the stage validator has no field for it)
     cam.transitions.forEach((w, i) => { const sh = final.staging.shots[i] as ShotWithTransition | undefined; if (w && sh) sh.transition = w; });
+    // Phase 5 fields the stage validator has no key for, put on the staged shots the same way: feeds, a show, a CCTV
+    // console, a comic page, the camera's body or point of view (their own readers check them at render), and the
+    // screen kit a scene holds (it replaces that scene's plain screen close-up below)
+    post5.forEach((p, i) => { const sh = final.staging.shots[i] as unknown as Record<string, unknown> | undefined; if (sh && p && Object.keys(p).length) Object.assign(sh, p); });
+    // A reel is not a slideshow of one app: at most two shots in a row hold the same kit (a third would repeat the
+    // same screen), and a kit's shot drops its kinetic type, which would only show blurred behind the phone.
+    let runKit = "", run = 0;
+    final.staging.shots.forEach((_, i) => {
+      const k = kitted5.kits.get(i);
+      const sh = final.staging.shots[i] as unknown as Record<string, unknown> | undefined;
+      if (!k || !sh || sh.fp || sh.feed || sh.cctv || sh.show || sh.comic || sh.panels) { runKit = ""; run = 0; return; }
+      // a CCTV screen is better as the console of live tiles (feed/cctv.tsx), each watching the stage itself, than
+      // as a kit's drawn stand-in corridors: the cameras show this place, its people and its pieces
+      if (k.kit.kit === "cctv") {
+        // one console is enough in a row: after one (or two in the reel), this shot is one camera's own footage
+        const prev = final.staging.shots[i - 1] as unknown as Record<string, unknown> | undefined;
+        const grids = final.staging.shots.filter((x) => (x as unknown as Record<string, unknown>).cctv).length;
+        if (prev?.cctv || grids >= 2) { sh.rig = { pov: "cctv" }; runKit = ""; run = 0; return; }
+        const pcs = (sets[(sh as { set?: number }).set ?? 0]?.pieces ?? []).map((p) => p.order.id);
+        const here = (sh as { set?: number }).set ?? 0;
+        const hm = clockIn(`${brief.scenes[i]?.seen ?? ""} ${staged.scenes[i]?.voiceover ?? ""}`);
+        sh.cctv = { tiles: Array.from({ length: 4 }, (_, j) => ({ set: here, size: j % 2 ? "wide" : "medium", ...(j < pcs.length ? { on: pcs[j], size: "insert" } : {}) })), clock: hm ? `${hm}:07` : "23:41:07" };
+        if ((sh.rig as { pov?: unknown } | undefined)?.pov === "cctv") delete sh.rig;
+        delete sh.type;
+        runKit = ""; run = 0;
+        return;
+      }
+      run = k.kit.kit === runKit ? run + 1 : 1; runKit = k.kit.kit;
+      if (run > 2) { final.notes.push(`scene ${i + 1}: a third ${k.kit.kit} screen in a row was left out; the scene plays on the stage`); runKit = ""; run = 0; return; }
+      sh.screenKit = { kit: k.kit, presentation: k.presentation, from: k.from, to: k.to };
+      if (k.from <= 0.05 && k.to >= 0.95) delete sh.type;
+    });
+    for (const [i, sh] of final.staging.shots.entries()) for (const n of formatNotes(reelFormat, sh)) final.notes.push(`scene ${i + 1}: ${n}`);
     final.notes.push(...voices.notes);
     // Phase 3: possession checked once more on the finished reel (rule 35), and a series' canon rules
     const p3 = checkStaging3(final.staging, staged);
@@ -293,7 +375,14 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const seconds = (Date.now() - start) / 1000;
     const count = (k: string) => Object.values(sources).filter((s) => s === k).length;
     console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${final.staging.shots.length} shots, ${final.notes.length} note(s) in ${seconds.toFixed(1)} s (ai ${count("ai")}, retry ${count("retry")}, fallback ${count("fallback")})`);
-    const scenesOut = staged.scenes.map((sc, i) => (screened.screens.has(i) ? { ...sc, screen: screened.screens.get(i)! } : sc.screen ? { ...sc, screen: null } : sc));
+    // a scene that holds a screen kit shows the app itself: the plain close-up of the same screen would say it twice
+    const kitShot = (i: number) => !!(final.staging.shots[i] as { screenKit?: unknown } | undefined)?.screenKit;
+    // …and a shot that IS a screen already (a CCTV console, a comic page, split panels, a feed, a broadcast, a camera
+    // point of view such as CCTV footage) would be
+    // covered by a close-up drawn over the whole frame; a close-up with nothing on it (no words, no icon) says nothing
+    const fullScreen = (i: number) => { const sh = final.staging.shots[i] as unknown as Record<string, unknown> | undefined; return !!(sh && (sh.cctv || sh.comic || sh.panels || sh.feed || sh.show || (sh.rig as { pov?: unknown } | undefined)?.pov)); };
+    const blank = (sc: Screen) => sc.items.every((it) => (it.kind === "text" || it.kind === "title" || it.kind === "notification") && !it.label.trim() && !it.icon);
+    const scenesOut = staged.scenes.map((sc, i) => (screened.screens.has(i) && !kitShot(i) && !fullScreen(i) && !blank(screened.screens.get(i)!) ? { ...sc, screen: screened.screens.get(i)! } : sc.screen ? { ...sc, screen: null } : sc));
     // freshness (src/lib/freshness): steer the light and opening framing away from this page's recent reels, and remember this one
     ({ staging: final.staging, notes: final.notes } = await (await import("../freshness")).freshen({ timeline: staged, staging: final.staging, notes: final.notes, brief, reuse: opts.reuse }));
     // coverage: what the script asks to SEE that the reel does not show is said out loud, never swapped in silence
@@ -301,7 +390,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     brief.scenes.forEach((sc, i) => {
       const seen = sc.seen ?? "";
       if (!seen) return;
-      if (needsScreen(seen) && !scenesOut[i].screen) missing.push(`scene ${i + 1}: a screen close-up was asked for and is not shown`);
+      if (needsScreen(seen) && !scenesOut[i].screen && !kitShot(i) && !fullScreen(i)) missing.push(`scene ${i + 1}: a screen close-up was asked for and is not shown`);
       const acts = new Set((final.staging.shots[i]?.actions ?? []).map((a) => a.kind));
       if (/\b(?:collapses?|falls? (?:down|over|onto)|faints?|trips?)\b|আছাড়|পড়ে গেল/i.test(seen) && !acts.has("fall")) missing.push(`scene ${i + 1}: somebody falls in the script and does not on screen`);
       if (/\b(?:drops?|slips? (?:from|out of))\b/i.test(seen) && !acts.has("drop")) missing.push(`scene ${i + 1}: something is dropped in the script and not on screen`);

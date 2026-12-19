@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { formatCameraLines } from "./kit5";
+import { readFormatId } from "../formats";
 import type { Staging } from "../../remotion/stage/types";
 import { arr, ask, num, pick, str, type Caller, type Source } from "./ask";
 import type { Brief } from "./brief";
@@ -182,8 +184,10 @@ export function cameraKit(ctx: CameraContext, camera: Framing[][], style: CamSty
 export async function shootReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number, style: CamStyle = { register: "comic", preset: "comic" }): Promise<Shooting> {
   const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}${c.crowd ? "CROWD | " : ""}${c.ride ? `RIDE: ${c.ride} | ` : ""}${c.water ? "IN WATER | " : ""}${c.follow ? `FOLLOW ${c.follow} | ` : ""}${c.happening ? `PLACE EVENT: ${c.happening} | ` : ""}${c.replay ? "REPLAY | " : ""}${c.fp ? "FIRST PERSON | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
   let kept: CameraRaw["shots"] = [];
+  // the format's shot grammar (sizes, moves, transitions, what it never does), for a reel that is not a plain story
+  const grammar = formatCameraLines(readFormatId(style.format), "en");
   const { value, source } = await ask(call, "camera", {
-    system: cameraSystem(), user: `Story: ${story}\nThe reel's tone: ${style.preset} (${style.register}).\nThe scenes (${ctx.length}, so ${ctx.length} shots):\n${scenes}\n\nFrame them. Return the JSON now.`, schema: CameraSchema,
+    system: cameraSystem(), user: `Story: ${story}\nThe reel's tone: ${style.preset} (${style.register}).${grammar ? `\nThe reel's format and its shot grammar (frame within it):\n${grammar}` : ""}\nThe scenes (${ctx.length}, so ${ctx.length} shots):\n${scenes}\n\nFrame them. Return the JSON now.`, schema: CameraSchema,
     repair: (raw) => { if (!raw.shots.some((s) => s.camera.length)) return null; kept = raw.shots; return repairCamera(raw.shots, ctx); },
     fallback: () => { kept = []; return repairCamera([], ctx); },
     maxTokens: STAFF.camera.maxTokens, temperature: STAFF.camera.temperature, timeoutMs: STAFF.camera.timeoutMs, deadline, label: "cameraman",
