@@ -8,6 +8,7 @@ import { matchProp, normWords, planToThing, propFor, stateFromWords } from "../.
 import { ask, type Caller, type Source } from "./ask";
 import type { Look } from "./brief";
 import { STAFF } from "./staff";
+import { kitCreatureOf } from "../../remotion/creature/stagewire";
 
 /**
  * The creature and prop designer (prompt in src/lib/director/creature.ts): anything alive that acts (a ghost,
@@ -82,7 +83,27 @@ function stateWords(said: string): string {
 
 /** a thing with nothing drawn gets a stand-in: a friendly blob if it is alive; an object, a known one by its name or a plain parcel */
 export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c81e"): Thing[] {
-  return things.map((t) => (t.parts.length ? t : ThingSchema.parse(alive.has(t.id) || t.voice ? { ...t, parts: STAND_IN_CREATURE } : standInFor(t, accent))));
+  // (an object the hand-drawn examples know, a hilsa for the pot, stays an object; any other animal is a kit creature)
+  const objectWord = (t: Thing) => KNOWN.some(([re]) => re.test(`${t.id} ${t.what}`));
+  return things.map((t) => (t.parts.length ? t : alive.has(t.id) || t.voice || t.creature ? kitCreatureThing(t)?.thing ?? ThingSchema.parse({ ...t, parts: STAND_IN_CREATURE }) : (!objectWord(t) ? kitCreatureThing(t)?.thing : null) ?? ThingSchema.parse(standInFor(t, accent))));
+}
+
+// ───────────── the creature kit (src/remotion/creature, MASTER item 34) ─────────────
+/**
+ * A living thing the creature kit has (any animal or creature in the script, by its id or what it is: a goat, কাক,
+ * a sheet ghost) is drawn by the kit: `creature` set, its height the species' own against a grown-up, and flat
+ * stand-in parts kept for anything that only knows parts. Null when the kit has nothing that is it (an alien, a jinn,
+ * a made-up monster: the AI designer draws those). `solid` says Toon World builds it as a 3D animal (four-legged,
+ * bird, fish); insects, robots and ghosts still want a designed card there.
+ */
+export function kitCreatureThing(th: Thing, seed = 0): { thing: Thing; solid: boolean } | null {
+  try {
+    const hit = kitCreatureOf({ id: th.id, what: th.what ?? "", look: th.look ?? null }, hash32(`${seed}|${th.id}`));
+    if (!hit) return null;
+    const parsed = ThingSchema.safeParse({ ...th, creature: th.creature ?? hit.creature, height: hit.height, motion: th.motion === "still" ? "walk" : th.motion, parts: th.parts.length ? th.parts : STAND_IN_CREATURE });
+    if (!parsed.success) return null;
+    return { thing: parsed.data, solid: hit.plan === "Q4" || hit.plan === "BW" || (hit.plan === "FS" && !/snake|croc|worm/.test(hit.id)) };
+  } catch { return null; }
 }
 
 // ───────────── a design is checked before it is used ─────────────
@@ -145,10 +166,21 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
     const i = out.findIndex((x) => x.id === id);
     if (i < 0) return;
     const was = out[i];
+    // a living thing the creature kit has is drawn by its rigs: free, instant, seeded, and it walks, flies and talks.
+    // A four-legged animal, a bird or a fish needs nothing more (Toon World builds it solid); an insect, a robot or a
+    // ghost still gets a designed card for 3D, with the kit drawing it on the 2D stages
+    if (alive.has(id) || was.voice) {
+      const kit = kitCreatureThing(was, hash32(t.title ?? ""));
+      if (kit?.solid) { out[i] = kit.thing; sources[id] = "fallback"; console.info(`[studio] ${id}: from the creature kit (${kit.thing.creature?.words})`); return; }
+      if (kit) out[i] = { ...was, creature: kit.thing.creature, height: kit.thing.height };
+    }
     // an object the prop library names exactly is drawn from the library: free, instant, and varied by seed
     if (!alive.has(id) && !was.voice) {
       const lib = libraryThing(was, true);
       if (lib && judgeDesign(lib, false).length === 0) { out[i] = lib; sources[id] = "fallback"; console.info(`[studio] ${id}: from the prop library (${lib.parts.length} parts)`); return; }
+      // not an object the library knows, but an animal the creature kit has (a goat standing in the yard)
+      const kit = kitCreatureThing(was, hash32(t.title ?? ""));
+      if (kit?.solid) { out[i] = kit.thing; sources[id] = "fallback"; console.info(`[studio] ${id}: from the creature kit (${kit.thing.creature?.words})`); return; }
     }
     const order = [
       alive.has(id) ? "It is ALIVE and acts in the story like a character: give it a face." : "It is an OBJECT: no eyes, no mouth.",
@@ -170,7 +202,7 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
       maxTokens: STAFF.creature.maxTokens, temperature: STAFF.creature.temperature, timeoutMs: STAFF.creature.timeoutMs, deadline, label: `creature designer (${id})`,
     });
     sources[id] = source;
-    if (value) { out[i] = value; console.info(`[studio] ${id}: ${value.parts.length} parts. ${value.look?.slice(0, 90) ?? ""}`); }
+    if (value) { out[i] = out[i].creature ? { ...value, creature: out[i].creature, height: out[i].height } : value; console.info(`[studio] ${id}: ${value.parts.length} parts. ${value.look?.slice(0, 90) ?? ""}`); }
   }));
   return { things: withStandIns(out, alive, look?.accent), sources };
 }

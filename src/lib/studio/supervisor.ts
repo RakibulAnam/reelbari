@@ -11,6 +11,9 @@ import { STAFF } from "./staff";
 import { z } from "zod";
 import { arr, str } from "./ask";
 import { RECIPES } from "../../remotion/place/recipes";
+import { REGION_IDS } from "../../remotion/packs/regiondata";
+import { creatureMenu } from "../../remotion/creature/plan";
+import { packLines } from "./kit6";
 import { CONDITIONS, CROWDS, PLACE_WEATHERS, SEASONS, WEALTHS } from "../../remotion/place/types";
 import { ERA_YEARS } from "../../remotion/kit/era";
 import { PEOPLE_PROMPT, PeopleSchema, type PersonRaw } from "./kit3";
@@ -20,8 +23,8 @@ import { PEOPLE_PROMPT, PeopleSchema, type PersonRaw } from "./kit3";
  * the modifiers the script implies (season, weather, condition, era, wealth, crowd). sets.ts recipeFor keeps a
  * named recipe only when it is one of ours and fits indoors or outdoors; else it reads the words itself.
  */
-export type PlaceRecipeRaw = { place?: string; recipe?: string; season?: string; weather?: string; condition?: string; era?: string; wealth?: string; crowd?: string };
-const RecipesSchema = { recipes: arr(z.object({ place: str(12), recipe: str(32), season: str(12), weather: str(12), condition: str(16), era: str(16), wealth: str(10), crowd: str(10) }), 4) };
+export type PlaceRecipeRaw = { place?: string; recipe?: string; season?: string; weather?: string; condition?: string; era?: string; wealth?: string; crowd?: string; region?: string };
+const RecipesSchema = { recipes: arr(z.object({ place: str(12), recipe: str(32), season: str(12), weather: str(12), condition: str(16), era: str(16), wealth: str(10), crowd: str(10), region: str(24) }), 4) };
 /** the recipe menu, one line each (pure: from recipes.ts, no drawing code) */
 export const recipeLines = () => RECIPES.filter((r) => r.id !== "memory_flashback").map((r) => `${r.id} (${r.outdoor ? "outdoor" : "indoor"}: ${r.name.en})`).join(", ");
 
@@ -74,6 +77,7 @@ You do NOT decide: colours, where people stand, acting, camera.
 
 "carried" (0 to 2): a small object the story is ABOUT that somebody holds in the hand (a fish, a marksheet, a water bottle, a cricket bat): { id, what }. Never list it as a piece. A phone, book, cup, money and bag already exist: do not order them, UNLESS one is dropped, thrown or handed over (then it is carried, and the happens item names it).
 
+Any animal, bird, fish, insect or ghost the script SHOWS acting (the goat that eats the letter, the crow on the wall, a talking cat) is a creature (kind creature in the roster): a creature kit draws them, Bangladesh first (${creatureMenu().slice(0, 40).map((l) => l.split(" — ")[0]).join(", ")}); flocks, bees, fireflies and herds are drawn from the words, never as pieces.
 "roster": everyone in the cast list: { id, kind: lead | support | extra | creature | prop, role, relation }.
 
 ${PEOPLE_PROMPT}
@@ -95,6 +99,8 @@ Example answer:
 ${JSON.stringify(EXAMPLE_OUT)}
 
 "recipes": one per place: { place: its id, recipe, season, weather, condition, era, wealth, crowd }. The recipe is the KIND of place the set is composed from (sky, river, trees, buildings, room) so every place looks like itself: ${recipeLines()}.
+  A story set in another time, a special workplace or another country uses a PACK recipe instead (its id in recipe), only when the script is set there: ${packLines()}.
+  region (outdoor places only, only when the script names the area): ${REGION_IDS.join(" | ")}.
   Only add a modifier the script implies: season: ${SEASONS.join(" | ")}; weather: ${PLACE_WEATHERS.join(" | ")}; condition: ${CONDITIONS.join(" | ")}; era: ${Object.keys(ERA_YEARS).join(" | ")}; wealth: ${WEALTHS.join(" | ")}; crowd: ${CROWDS.join(" | ")}.
 
 "tone": the one preset the whole reel is told in: ${TONE_GUIDE}.

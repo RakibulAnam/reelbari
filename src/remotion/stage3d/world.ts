@@ -7,7 +7,9 @@ import { easeInOut } from "../stage/play";
 import { solve, type Mood } from "../stage/rig";
 import { BROW, LID } from "../stage/styles/common";
 import { scatterCard, thingCard } from "./flat";
-import { ActorCard } from "./toon/card";
+import { ActorCard, type CardTier } from "./toon/card";
+import { Creature3, creatureLikeFromPlan } from "./creature3";
+import { creaturePlanOfThing } from "../creature/stagewire";
 import { cloudSprite, facadeMat, labelPlane, skyTexture, type Kit } from "./kit";
 import { BIG, builtGroup, builtSpot, place3 } from "./built3";
 import { frameOf } from "../stage/catalog";
@@ -411,7 +413,27 @@ export class World3D {
   /** where a piece stands in the world now (its base), for effects drawn at it */
   pieceAt(id: string): THREE.Vector3 | null { const b = this.built.find((x) => x.p.id === id); return b ? b.b.g.position.clone() : null; }
 
-  constructor(public k: Kit, public plan: SetPlan, layout: Layout, chars: Character[], ids: string[], things: Map<string, Thing>) {
+  /**
+   * Phase 6/7: kit creatures built solid in Toon World (stage3d/creature3.ts), by actor id and by `piece:<id>` for one
+   * standing in the set. Their groups are also the thing actors / pieces, so everything that moves those moves them.
+   */
+  creatures = new Map<string, Creature3>();
+  /** a thing that is a kit creature with a 3D body plan (four-legged, bird, fish): its solid body, else null */
+  private creatureFor(th: Thing | undefined): Creature3 | null {
+    try {
+      if (this.k.id !== "toon" || !th?.creature) return null;
+      const plan = creaturePlanOfThing(th, "toonWorld");
+      // snakes, crocodiles and worms are FS in 2D but not fish: they keep their flat card, as do insects, robots and ghosts
+      if (!plan || /snake|cobra|croc|worm|eel/.test(plan.id)) return null;
+      const like = creatureLikeFromPlan(plan);
+      if (!like) return null;
+      return new Creature3({ ...like, size: Math.max(0.05, Math.min(2, th.height ?? like.size ?? 0.5)) }, th.creature.seed);
+    } catch { return null; }
+  }
+  /** set pieces hidden this frame (a collapse turned them to shards): everything else is shown */
+  hidePieces(ids: ReadonlySet<string> | null) { for (const { p, b } of this.built) b.g.visible = !ids?.has(p.id); }
+
+  constructor(public k: Kit, public plan: SetPlan, layout: Layout, chars: Character[], ids: string[], things: Map<string, Thing>, opts: { tiers?: ReadonlyMap<string, CardTier> } = {}) {
     this.things = things;
     const dark = plan.light === "night", night = dark || plan.light === "lit", room = plan.place === "room";
     // light
@@ -435,12 +457,13 @@ export class World3D {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 90), k.floor(plan.floor, !room));
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 35); floor.receiveShadow = true;
     this.root.add(floor);
+    this.floorMesh = floor;
     if (room) {
       // the back wall, with a gap wherever a door stands
       const gaps = layout.placed.filter((p) => p.kind === "door" || p.build?.use === "doorway").map((p) => (p.build ? { x: x3(p.x + p.w / 2, layout, p.id), w: frameOf(p.build).w * place3(p.build).u, h: frameOf(p.build).h * place3(p.build).u } : { x: x3(p.x + p.w / 2), w: 2.62, h: 7.7 })).sort((a, b) => a.x - b.x);
       const wm = k.id === "toon" ? wallpaper(k.color(plan.wall)) : k.wall(plan.wall), H3 = 17;
       let x0 = -13;
-      const wallSeg = (a: number, b: number, y0: number, y1: number) => { if (b - a < 0.02) return; const mw = new THREE.Mesh(new THREE.BoxGeometry(b - a, y1 - y0, 0.3), wm); mw.position.set((a + b) / 2, (y0 + y1) / 2, -0.15); mw.receiveShadow = true; this.root.add(mw); };
+      const wallSeg = (a: number, b: number, y0: number, y1: number) => { if (b - a < 0.02) return; const mw = new THREE.Mesh(new THREE.BoxGeometry(b - a, y1 - y0, 0.3), wm); mw.position.set((a + b) / 2, (y0 + y1) / 2, -0.15); mw.receiveShadow = true; this.root.add(mw); this.wallMeshes.push(mw); };
       for (const g of gaps) { wallSeg(x0, g.x - g.w / 2, 0, H3); wallSeg(g.x - g.w / 2, g.x + g.w / 2, g.h, H3); x0 = g.x + g.w / 2; }
       wallSeg(x0, 13, 0, H3);
       // side walls are seen only from inside: a camera that swings out past one looks straight through it
@@ -453,13 +476,21 @@ export class World3D {
       else if (k.id === "voxel") { const lamp = k.box(1, 1, 1, "#ffe9a8", { glow: night ? "#ffe08a" : "#fff2c0" }); lamp.position.set(0, 11.5, 3.5); this.root.add(lamp); const chain = k.box(0.25, 1.5, 0.25, "#4a4d5c"); chain.position.set(0, 12.6, 3.5); this.root.add(chain); }
       else { const bar = k.box(7, 0.3, 0.6, "#ffffff", { glow: dark ? "#333" : "#ffffff" }); bar.position.set(0, 12.2, 4); this.root.add(bar); const stripe = k.box(12.8, 0.9, 0.06, plan.floor, { r: 0.02 }); stripe.position.set(0, 3.4, 0.04); if (!gaps.length) this.root.add(stripe); }
     } else {
+      // the outdoors behind the stage goes in its own group, so a composed place (place3.ts) can stand in for it
+      const before = new Set(this.root.children);
       this.backdrop(night);
+      for (const o of [...this.root.children]) if (!before.has(o)) this.backdropRoot.add(o);
+      this.root.add(this.backdropRoot);
     }
     // pieces
     for (const p of layout.placed) {
       const cx = x3(p.x + p.w / 2, layout, p.build ? p.id : undefined);
       let b: Built;
-      if (p.kind === "thing") { b = { g: thingGroup(k, p.thing ? things.get(p.thing) : undefined, true) }; b.g.position.z = 1.4; }
+      // (a kit creature that also performs in this place is built once, as the performer)
+      if (p.kind === "thing" && p.thing && things.get(p.thing)?.creature && ids.includes(p.thing)) continue;
+      const cr = p.kind === "thing" ? this.creatureFor(p.thing ? things.get(p.thing) : undefined) : null;
+      if (cr) { const g = new THREE.Group(); g.add(cr.root); cr.root.rotation.y = (p.flip ? Math.PI : 0) + (p.flip ? 0.4 : -0.4); this.creatures.set(`piece:${p.id}`, cr); b = { g, update: (_st, frame) => cr.update(frame, {}) }; b.g.position.z = 1.4; }
+      else if (p.kind === "thing") { b = { g: thingGroup(k, p.thing ? things.get(p.thing) : undefined, true) }; b.g.position.z = 1.4; }
       else if (p.build) b = { g: builtGroup(k, p.build, { night, dark, room }) };
       else if (k.id === "toon" && TOON3[p.kind]) b = TOON3[p.kind]({ k, p, m: p.flip ? -1 : 1, night, dark });
       else if (PIECE3[p.kind]) b = PIECE3[p.kind]({ k, p, m: p.flip ? -1 : 1, night, dark });
@@ -471,10 +502,13 @@ export class World3D {
     }
     for (const id of ids) {
       const th = things.get(id);
+      const cr = th ? this.creatureFor(th) : null;
+      if (th && cr) { const g = new THREE.Group(); g.add(cr.root); this.creatures.set(id, cr); this.thingActors.set(id, g); this.root.add(g); continue; }
       if (th) { const g = thingGroup(k, th); this.thingActors.set(id, g); this.root.add(g); continue; }
       const who = chars.find((c) => c.id === id) ?? ({ id, name: id, gender: "male", age: "adult", skin: "#d9a77e", hair: "short", hairColor: "#1f1612", top: "shirt", topColor: "#3f6fb5", bottom: "pants", bottomColor: "#3b3f52", extras: [] } as unknown as Character);
       // Toon World is 2D people in a 3D world; the block styles build solid bodies
-      const a = new ActorCard(who);
+      const tier = opts.tiers?.get(id);
+      const a = tier ? new ActorCard(who, { tier }) : new ActorCard(who);
       this.actors.set(id, a);
       this.root.add(a.root);
     }
@@ -542,6 +576,32 @@ export class World3D {
     }
     if (!night) for (let i = 0; i < 6; i++) { const c = cloudSprite(); c.scale.set(22 + (i % 3) * 8, 9 + (i % 2) * 3, 1); add(c, -36 + i * 15, 26 + (i % 3) * 5, -40 - (i % 2) * 10); const x0 = -36 + i * 15; this.life.push((f) => { c.position.x = ((x0 + f * 0.012 + 60) % 120) - 60; }); }
     const orb = k.ball(night ? 2 : 2.6, night ? "#fff6c9" : "#fff3a6", { glow: night ? "#fff2b0" : "#fff3a6" }); add(orb, 12, 34, -48);
+  }
+
+  /** the shell's floor, the back wall's pieces and the outdoor backdrop, kept for usePlace */
+  private floorMesh: THREE.Mesh | null = null;
+  private wallMeshes: THREE.Mesh[] = [];
+  /** the style's own outdoors (street, countryside, hills); empty indoors */
+  backdropRoot = new THREE.Group();
+  private placeWall: { mat: THREE.Material[]; own: THREE.Material } | null = null;
+  /**
+   * MASTER item 38: a set composed from a place recipe brings its own world in 3D (place3.ts placeWorld3): its sky,
+   * ground and parts stand in for the style's own backdrop and floor. `hideBackdrop` hides the outdoors this class
+   * built, `hideFloor` its floor, `wall` recolours a room's back wall (its door gaps stay). null puts everything back
+   * exactly as built, so an old reel (no recipe) never sees a change.
+   */
+  usePlace(o: { hideBackdrop?: boolean; hideFloor?: boolean; wall?: string | null } | null) {
+    this.backdropRoot.visible = !o?.hideBackdrop;
+    if (this.floorMesh) this.floorMesh.visible = !o?.hideFloor;
+    if (o?.wall && this.wallMeshes.length) {
+      if (!this.placeWall) this.placeWall = { mat: this.wallMeshes.map((m) => m.material as THREE.Material), own: new THREE.MeshStandardMaterial({ roughness: 0.92 }) };
+      (this.placeWall.own as THREE.MeshStandardMaterial).color.set(this.k.color(o.wall));
+      for (const m of this.wallMeshes) m.material = this.placeWall.own;
+    } else if (this.placeWall) {
+      this.wallMeshes.forEach((m, i) => { m.material = this.placeWall!.mat[i]; });
+      this.placeWall.own.dispose();
+      this.placeWall = null;
+    }
   }
 
   update(pieces: { p: Placed; st: Record<string, number> }[], frame: number) {

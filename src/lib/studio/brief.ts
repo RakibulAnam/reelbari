@@ -244,6 +244,12 @@ export type SupervisorRaw = z.infer<typeof SupervisorSchema>;
  * speaker in the scene, at most three places, outdoors where the kind of place is outdoors, and pieces within
  * budget. Returns null when the answer has nothing to build on.
  */
+/** the carried examples the Supervisor's prompt gives, and the words a script uses when it really has one */
+const PROMPT_EXAMPLES: [RegExp, RegExp][] = [
+  [/cricket|\bbat\b/i, /cricket|\bbat\b|ক্রিকেট|ব্যাট/i], [/marksheet|mark sheet|report card/i, /mark ?sheet|report card|result|মার্কশিট|রেজাল্ট|ফলাফল/i],
+  [/water bottle/i, /bottle|বোতল/i],
+];
+
 export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): Brief | null {
   if (!raw.places.length || !raw.scenes.length) return null;
   const { people, things } = castIds(t);
@@ -267,7 +273,11 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
     return { id: (pl.id || `p${i + 1}`).toLowerCase(), name: pl.name || kind, kind, indoor, time, backdrop: indoor ? "none" : back === "none" ? (k.backdrop === "none" ? "village" : k.backdrop) : back, pieces };
   });
   // what is held in the hand, kicked or thrown is a thing, not furniture (the rig already has a phone, a book, a cup, money and a bag)
-  const carried = raw.carried.map((c) => ({ id: pieceId(c.id || c.what), what: (c.what || c.id || "").slice(0, 80) })).filter((c, i, l) => c.id && c.what && !known.has(c.id) && !things.some((x) => pieceId(x) === c.id) && !/^(phone|book|cup|money|bag)$/.test(c.id) && l.findIndex((x) => x.id === c.id) === i).slice(0, 4);
+  // (a cheap model echoes the prompt's own examples: a cricket bat in a kabaddi match. An example object is kept only
+  // when the script itself names it)
+  const told = [t.title ?? "", t.direction ?? "", ...t.scenes.map((s) => s.voiceover ?? ""), (() => { try { return JSON.stringify(t.script ?? ""); } catch { return ""; } })()].join(" ");
+  const echoed = (what: string) => PROMPT_EXAMPLES.some(([re, said]) => re.test(what) && !said.test(told));
+  const carried = raw.carried.map((c) => ({ id: pieceId(c.id || c.what), what: (c.what || c.id || "").slice(0, 80) })).filter((c, i, l) => c.id && c.what && !known.has(c.id) && !things.some((x) => pieceId(x) === c.id) && !/^(phone|book|cup|money|bag)$/.test(c.id) && !echoed(`${c.id} ${c.what}`) && l.findIndex((x) => x.id === c.id) === i).slice(0, 4);
   const carriedIds = new Map(carried.map((c) => [c.id, c.id]));
   for (const pl of places) pl.pieces = pl.pieces.filter((x) => !carried.some((c) => c.id === x.id));
   const byId = new Map(places.map((pl, i) => [pl.id, i]));
@@ -336,7 +346,8 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
   });
   // a carried thing nothing ever happens with, beyond the two a reel has room for, is left out
   const acted = new Set(scenes.flatMap((sc) => (sc.happens ?? []).map((h) => h.thing)));
-  const kept = carried.filter((c, i) => acted.has(c.id) || carried.slice(0, i + 1).filter((x) => !acted.has(x.id)).length <= 2).slice(0, 3);
+  // (an example object a "happens" item named is checked against the script too)
+  const kept = carried.filter((c) => !echoed(`${c.id} ${c.what}`)).filter((c, i, all) => acted.has(c.id) || all.slice(0, i + 1).filter((x) => !acted.has(x.id)).length <= 2).slice(0, 3);
   return settle({ ...seed, scenes, places, roster, carried: kept }, t);
 }
 

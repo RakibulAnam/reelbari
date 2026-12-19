@@ -4,6 +4,7 @@ import { ask, pick, str, type Caller, type Source } from "./ask";
 import type { Brief, Look } from "./brief";
 import { MAX_PIECES, palettesFor, surfacesFor } from "./palettes";
 import { STAFF } from "./staff";
+import { reelPackOf } from "./kit6";
 
 /**
  * The Art Director: picks the reel's palette by name and how full its sets are. Code turns the name into
@@ -41,9 +42,12 @@ export const artFallback = (style: TemplateId): ArtChoice => ({ why: "the style'
 
 export async function chooseLook(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ art: ArtChoice; source: Source }> {
   const list = palettesFor(t.template);
+  // Phases 6–7: a reel set in a pack's world (a 1920s city, a tea garden, an Edo village) is told the pack's own colours
+  const reel = reelPackOf(t, seed);
+  const packLine = reel.pack ? `\nSet in: ${reel.pack.name.en} (${reel.pack.era}); its colours: ${reel.pack.palette.swatches.slice(0, 6).join(", ")}. Choose the palette nearest them.` : "";
   const { value, source } = await ask(call, "art", {
     system: artSystem(t.template),
-    user: `Story: ${seed.logline}\nTone: ${seed.tone || "light"}\nGenre: ${seed.genre.join(", ") || "not said"}\nWhere and when: ${seed.places.map((p) => `${p.name} (${p.time})`).join("; ")}\nFirst line: ${t.scenes[0]?.voiceover ?? ""}\nLast line: ${t.scenes[t.scenes.length - 1]?.voiceover ?? ""}\n\nChoose. Return the JSON now.`,
+    user: `Story: ${seed.logline}\nTone: ${seed.tone || "light"}\nGenre: ${seed.genre.join(", ") || "not said"}\nWhere and when: ${seed.places.map((p) => `${p.name} (${p.time})`).join("; ")}\nFirst line: ${t.scenes[0]?.voiceover ?? ""}\nLast line: ${t.scenes[t.scenes.length - 1]?.voiceover ?? ""}${packLine}\n\nChoose. Return the JSON now.`,
     schema: ArtSchema,
     // a palette that is not on the list is the answer that cannot be used
     repair: (raw): ArtChoice | null => (list.some((p) => p.id === (raw.palette ?? "").toLowerCase()) ? { why: raw.why ?? "", palette: raw.palette!.toLowerCase(), warmth: pick(["warm", "neutral", "cool"] as const, raw.warmth, "neutral"), density: pick(["sparse", "normal"] as const, raw.density, "sparse") } : null),

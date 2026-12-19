@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { placePlanForSet } from "../place/contract";
+import { packPlacePlanForSet as placePlanForSet } from "../packs/stage";
 import { placeLight } from "../place/light";
 import type { PlacePlan } from "../place/types";
 import type { Play } from "../stage/play";

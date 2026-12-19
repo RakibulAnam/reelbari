@@ -27,6 +27,12 @@ import { builtMidY } from "./built3";
 import { Phase2World, place3, placeSky } from "./phase2";
 import { applyBinds } from "../stage/bind";
 import { linksForPlay } from "../stage/grapple";
+import { usePhase7 } from "./phase7";
+import { SwarmDraw } from "../creature";
+import { holdProp3, prop3Cached } from "./props3";
+import { planOfThing } from "../stage/propwire";
+import { performerTiers } from "./toon/tiers";
+import type { CardTier } from "./toon/card";
 
 /** half a head, in world units: how far the top of a head is above its centre */
 const HEAD_R = 0.85;
@@ -141,12 +147,14 @@ function useSky() {
   }, []);
 }
 
-const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: number; fps: number; setM: THREE.Matrix4; contacts: ContactNow[]; moved?: Map<string, { x0: number; on?: string }> }> = ({ pl, kit, cam, ids, frame, fps, setM, contacts, moved }) => {
+const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: number; fps: number; setM: THREE.Matrix4; contacts: ContactNow[]; moved?: Map<string, { x0: number; on?: string }>; tiers?: Map<string, CardTier>; dur: number }> = ({ pl, kit, cam, ids, frame, fps, setM, contacts, moved, tiers, dur }) => {
   const { camera, scene, gl } = useThree();
-  const world = useMemo(() => new World3D(kit, pl.plan, pl.layout, pl.chars, ids, pl.things), [kit, pl.plan, pl.layout, pl.chars, ids.join(","), pl.things]); // eslint-disable-line react-hooks/exhaustive-deps
+  const world = useMemo(() => new World3D(kit, pl.plan, pl.layout, pl.chars, ids, pl.things, tiers ? { tiers } : {}), [kit, pl.plan, pl.layout, pl.chars, ids.join(","), pl.things, tiers]); // eslint-disable-line react-hooks/exhaustive-deps
   // the set transform is the root of the scene (contract v2): everything built, and everyone on the set, rides it
   const setRoot = useMemo(() => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.add(world.root); return g; }, [world]);
   const sky = useSky();
+  // solid library props shown in a hand last frame (hidden again when nobody holds them)
+  const shownProps = useMemo(() => new Set<THREE.Object3D>(), []);
   const gradeTag = React.useRef("");
   // The look (after github.com/mromidev/claude-animated-shorts): black ink lines on the 3D world only, a
   // thin-lens blur behind whoever is in focus on closer shots, a little bloom on real light sources, neutral
@@ -176,6 +184,8 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
   // Phase 2: a set composed from a place recipe brings its own sky (the hour's colours of that place); the ride,
   // paths, surfaces and lighting are 2D-only for now and Toon World plays those shots as before
   const place = place3(pl), pSky = skyNow ? null : placeSky(place, pl.timeOfDay, pl.shot.weather ? pl.weatherIntensity : undefined);
+  // Phase 7 (item 38): the composed place, water, crowds, the set's motion and the shot's events, solid in 3D
+  const p7 = usePhase7(pl, kit, world, setRoot, place, gl, dur, fps);
   const skyCols = skyNow ?? pSky ?? kit.sky(pl.plan.light);
   scene.background = skyNow || tilt || pSky ? sky(skyCols.top, skyCols.bottom, tilt) : world.background();
   // haze gives the far side of a street its distance; rain and fog bring it closer
@@ -206,6 +216,7 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
   // a contact kicks the picture for a few frames (render only; the play state is untouched)
   const kick = contacts.length ? contactShake(contacts, frame, pl.tone.register) : 0;
   if (kick) { c.position.x += kick * 0.18; c.position.y -= kick * 0.1; c.updateMatrixWorld(); }
+  const heldNow = new Set<THREE.Object3D>();
   for (const id of ids) {
     const a = pl.actors.find((x) => x.who === id);
     const body = world.actors.get(id), thing = world.thingActors.get(id);
@@ -241,8 +252,12 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
       const still = !a.walking && a.moveT >= 1 && a.pose.lean > -20 && !a.lift && !speaking;
       const tune = tuneOf(pl, a, pl.chars.find((ch) => ch.id === id)?.age as string | undefined);
       body.style({ ...tune, breath: v2 ? breathAt(id, frame, fps, a.mood) : 0, sway: v2 && still ? swayAt(pl.seed, id, frame, fps) : 0 });
+      // a library prop in the hand (thing.prop) is built solid, in its state, its grip at the hand (toon only)
+      const heldTh = a.held && kit.id === "toon" ? pl.things.get(a.held) : undefined;
+      const solid = heldTh?.prop ? prop3Cached(planOfThing(heldTh, "flatCartoon"), `${id}:${a.held}`) : null;
+      if (solid) { if (!solid.root.parent) world.root.add(solid.root); solid.root.visible = true; body.root.updateMatrixWorld(true); holdProp3(solid, body, world.root, { face: a.face }); solid.animate(pl.g); heldNow.add(solid.root); }
       // a designed thing in the hand: its own small card, held at the near hand
-      const carried = a.held && world.carry(a.held);
+      const carried = !solid && a.held && world.carry(a.held);
       if (carried) { carried.visible = true; body.root.updateMatrixWorld(true); carried.position.copy(world.root.worldToLocal(body.root.localToWorld(body.hand.clone().add(new THREE.Vector3(0.1, -0.5, 0.06))))); carried.rotation.y = body.root.rotation.y; }
     } else if (thing) {
       const th = pl.things.get(id)!, m = thingMotion(th, pl.g);
@@ -250,11 +265,26 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
       thing.rotation.y = Math.atan2(cam.pos.x - pos.x, cam.pos.z - pos.z) * 0.85;
       thing.scale.x = a.face;
       thing.rotation.z = (-m.rot * Math.PI) / 180;
+      // a kit creature is a solid animal: it turns the way it faces (three-quarters to the camera), walks, flies, talks
+      const cr = world.creatures.get(id);
+      if (cr) {
+        thing.rotation.set(0, 0, 0); thing.scale.set(1, 1, 1);
+        cr.root.rotation.y = a.face < 0 ? Math.PI + 0.4 : -0.4;
+        cr.update(pl.g, { walk: a.walking ? 1 : 0, talk: speaking ? pl.talk : 0, fly: !!a.lift });
+      }
     }
+    // in water: a body sinks to its depth and is cut at the waterline (unless the camera is under the surface)
+    // (whoever sits or stands on a piece, a boat's rider, is carried by it and never wades)
+    if (p7.water && !(a?.spot ?? "").includes(".")) p7.wade(node, node.position.x, node.position.z, frame, c);
   }
+  for (const o of shownProps) if (!heldNow.has(o)) o.visible = false;
+  shownProps.clear(); for (const o of heldNow) shownProps.add(o);
+  // Phase 7: the place, water, crowds, the set's motion and the events, live this frame
+  p7.update(frame, { camera: c, hour: pl.timeOfDay, ...(pl.shot.weather ? { weatherK: pl.weatherIntensity } : {}) });
   // people and creature cards are never inked by the world pass
   for (const a of world.actors.values()) a.root.traverse((o) => { if (o.layers.mask !== 1 << NOINK) o.layers.set(NOINK); });
-  for (const t of world.thingActors.values()) t.traverse((o) => o.layers.set(NOINK));
+  // (a solid kit creature is part of the world: it keeps its ink outline)
+  for (const [id, t] of world.thingActors) if (!world.creatures.has(id)) t.traverse((o) => o.layers.set(NOINK));
   noInkFallback(world.root);
   // focus on whoever the shot is about; wides stay sharp, closer shots blur what is behind
   const size = pl.cam.size;
@@ -274,7 +304,7 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
   return (
     <>
       <primitive object={setRoot} dispose={null} />
-      {place || pl.shot.water || pl.shot.crowds?.length ? <Phase2World pl={pl} place={place} /> : null}
+      {kit.id === "toon" ? p7.outside : place || pl.shot.water || pl.shot.crowds?.length ? <Phase2World pl={pl} place={place} /> : null}
       {post}
     </>
   );
@@ -305,6 +335,21 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   const setIdx = pl.shot.set ?? 0;
   // everybody who is ever in this place, so the world is built once for the whole run of scenes
   const ids = useMemo(() => [...new Set(staging.shots.filter((s) => (s.set ?? 0) === setIdx).flatMap((s) => Object.keys(s.actors ?? {})))], [staging, setIdx]);
+  // performer tiers (T8/T14): with more than four people in a place, the four who speak most or are shot most stay
+  // hero cards and the rest are talk cards (half-size textures redrawn only when they change). Four or fewer: all heroes,
+  // exactly as before
+  const tiers = useMemo(() => {
+    const people = ids.filter((id) => !timeline.things?.some((t) => t.id === id));
+    if (kit.id !== "toon" || people.length <= 4) return undefined;
+    const n = new Map<string, number>(), all = staging.shots.length || 1;
+    staging.shots.forEach((s, i) => {
+      if ((s.set ?? 0) !== setIdx) return;
+      const sp = timeline.scenes[i]?.speaker; if (sp) n.set(sp, (n.get(sp) ?? 0) + 2);
+      for (const k of s.cam ?? []) if (k.on) n.set(k.on, (n.get(k.on) ?? 0) + 1);
+    });
+    const top = new Set([...people].sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0) || a.localeCompare(b)).slice(0, 4));
+    return performerTiers(people.map((id) => ({ id, frac: Math.min(1, (n.get(id) ?? 0) / all), focus: top.has(id) })), { hero: 4 });
+  }, [ids, staging, setIdx, kit.id, timeline.scenes, timeline.things]);
   // a lift carries people up and out of the picture: the camera stays where it was
   const still: Play = pl.actors.some((a) => a.lift) ? { ...pl, actors: pl.actors.map((a) => (a.lift ? { ...a, lift: undefined, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a)) } : pl;
   let cam = cameraFor(still, kit.id === "toon");
@@ -418,9 +463,11 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>
       <ThreeCanvas width={width} height={height} shadows gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0, preserveDrawingBuffer: true }} camera={{ fov: FOV, near: 0.3, far: 1500 }}>
-        <Inner pl={pl} kit={kit} cam={cam} ids={ids} frame={frame} fps={timeline.fps || 30} setM={setM} contacts={contacts} {...(moved.size ? { moved } : {})} />
+        <Inner pl={pl} kit={kit} cam={cam} ids={ids} frame={frame} fps={timeline.fps || 30} setM={setM} contacts={contacts} dur={durationInFrames} {...(moved.size ? { moved } : {})} {...(tiers ? { tiers } : {})} />
         <FirstDraw />
       </ThreeCanvas>
+      {/* Phase 6: a flock, a swarm or fireflies fly over the picture in the creature kit's flat drawing (a herd on the ground is 2D-only for now) */}
+      {pl.shot.swarms?.length ? <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0 }}>{pl.shot.swarms.slice(0, 2).map((sw, n) => <SwarmDraw key={n} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style="flatCartoon" uid={`s3${index}${n}`} />)}</svg> : null}
       <WeatherLayer kind={pl.shot.weather} frame={pl.g} seed={setIdx + 1} uid={`w3${index}`} intensity={weatherOn ? pl.weatherIntensity : undefined} />
       <VfxLayer vfx={pl.shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`v3${index}`} trailOf={trailOf} />
       <ContactLayer contacts={contacts} frame={frame} seed={pl.seed} lang={timeline.language} tone={pl.tone} resolve={(c) => (typeof c.at === "object" ? { ...scr(stagePoint3(c.at)), r: 70, kind: "none" } : !c.at ? CENTRE : (() => { const at = anchorIn(pl, c.at); return at.kind === "none" ? null : at; })())} />

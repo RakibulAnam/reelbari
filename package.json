@@ -47,6 +47,12 @@
     "sheet:kinetic": "tsx scripts/sheet-kinetic.ts",
     "check:feeds": "tsx scripts/check-feeds.ts",
     "check:phase5": "tsx scripts/check-phase5.ts",
+    "check:creatures": "tsx scripts/check-creatures.ts",
+    "sheet:creatures": "tsx scripts/sheet-creatures.ts",
+    "check:packs": "tsx scripts/check-packs.ts",
+    "sheet:packs": "tsx scripts/sheet-packs.ts",
+    "check:combat": "tsx scripts/check-combat.ts",
+    "check:sports": "tsx scripts/check-sports.ts",
     "listener:test": "tsx --conditions=react-server scripts/listener-test.ts"
   },
   "dependencies": {

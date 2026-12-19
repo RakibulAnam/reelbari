@@ -19,7 +19,9 @@ export type CameraContext = { seen?: string; action?: string; onStage: string[];
   /** Phase 2: a crowd has gathered (shown once wide when it first appears), a ride (what carries them), water people stand in */
   crowd?: boolean; ride?: string; water?: boolean;
   /** Phase 4: the engine follows this subject (a chase); a place event to be seen whole; the shot replays another; first person */
-  follow?: string; happening?: string; replay?: boolean; fp?: boolean }[];
+  follow?: string; happening?: string; replay?: boolean; fp?: boolean;
+  /** Phases 6–7: a fight (both fighters must stay in frame), a kit creature acting in the shot, a flock or a herd */
+  fight?: string[]; creature?: string; flock?: boolean }[];
 const SHOTS = ["wide", "medium", "close", "two", "insert"] as const, ANGLES = ["eye", "low", "high", "side"] as const;
 
 /** Who is on stage in each scene, and what can be shown in an insert, read back from a validated staging. */
@@ -42,7 +44,9 @@ export function cameraContext(staging: Staging, brief: Brief): CameraContext {
     return { seen: s?.seen, action: big ? `${big.who} ${String(big.k.pose).replace(/^sit:/, "")} at ${big.k.t.toFixed(2)}` : undefined, onStage: [...during], say: sh.say ?? null, beat: s?.beat ?? "build", focus: s?.focus ?? "", event: s?.event ?? "none", emotion: s?.emotion ?? "neutral", inserts: (staging.sets[set]?.pieces ?? []).map((p) => p.id), line: s?.line ?? "", newPlace,
       ...(sh.crowds?.length ? { crowd: true } : {}), ...(sh.travel ? { ride: `${sh.travel.carrier}${sh.travel.view === "window" ? " (inside)" : ""}` } : {}), ...(sh.water ? { water: true } : {}),
       ...(sh.subject ? { follow: sh.subject.id } : {}), ...(sh.events?.some((e) => e.kind === "collapse" || e.kind === "grow" || e.kind === "erode" || e.kind === "timelapse" || e.kind === "transform_set") ? { happening: sh.events.map((e) => e.kind).join(", ") } : {}),
-      ...(sh.link ? { replay: true } : {}), ...(sh.fp ? { fp: true } : {}) };
+      ...(sh.link ? { replay: true } : {}), ...(sh.fp ? { fp: true } : {}),
+      ...(sh.combat?.fighters?.length ? { fight: sh.combat.fighters.slice(0, 2) } : {}), ...(sh.swarms?.length || sh.herds?.length ? { flock: true } : {}),
+      ...(() => { const c = [...during].find((w) => (brief.roster.find((r) => r.id === w)?.kind === "creature")); return c ? { creature: c } : {}; })() };
   });
 }
 
@@ -58,6 +62,10 @@ export function codeCamera(ctx: CameraContext): Framing[][] {
     const angle: Framing["angle"] = c.emotion === "angry" || c.emotion === "stern" ? "low" : c.emotion === "sad" ? "high" : "eye";
     // nobody on stage (an explainer): the place, then what the line is about, never the same way twice running
     if (!main) { const show = piece ?? c.inserts[i % Math.max(1, c.inserts.length)]; return !show ? [{ at: 0, shot: "wide" }] : c.newPlace || i % 3 === 0 ? [{ at: 0, shot: "wide" }, { at: 0.45, shot: "insert", on: show }] : i % 3 === 1 ? [{ at: 0, shot: "insert", on: show }] : [{ at: 0, shot: "insert", on: show }, { at: 0.5, shot: "wide" }]; }
+    // a fight: both fighters whole in a two-shot, then wide for the end of it (never a close-up that loses a body)
+    if (c.fight && c.fight.length >= 2) return [{ at: 0, shot: "two", on: c.fight[0] }, { at: 0.7, shot: "wide" }];
+    // a flock or a herd crossing is seen wide first
+    if (c.flock && c.newPlace) return [{ at: 0, shot: "wide" }, { at: 0.55, shot: "medium", on: main }];
     if (c.newPlace) return [{ at: 0, shot: "wide" }, { at: 0.4, shot: "medium", on: main }];
     if (piece) return [{ at: 0, shot: "insert", on: piece }, { at: 0.35, shot: "medium", on: main }];
     if (c.beat === "payoff") return [{ at: 0, shot: other ? "two" : "medium", on: main }, { at: 0.55, shot: "close", on: other && c.say === main ? other : main }];
@@ -182,7 +190,7 @@ export function cameraKit(ctx: CameraContext, camera: Framing[][], style: CamSty
 }
 
 export async function shootReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number, style: CamStyle = { register: "comic", preset: "comic" }): Promise<Shooting> {
-  const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}${c.crowd ? "CROWD | " : ""}${c.ride ? `RIDE: ${c.ride} | ` : ""}${c.water ? "IN WATER | " : ""}${c.follow ? `FOLLOW ${c.follow} | ` : ""}${c.happening ? `PLACE EVENT: ${c.happening} | ` : ""}${c.replay ? "REPLAY | " : ""}${c.fp ? "FIRST PERSON | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
+  const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}${c.crowd ? "CROWD | " : ""}${c.ride ? `RIDE: ${c.ride} | ` : ""}${c.water ? "IN WATER | " : ""}${c.follow ? `FOLLOW ${c.follow} | ` : ""}${c.happening ? `PLACE EVENT: ${c.happening} | ` : ""}${c.replay ? "REPLAY | " : ""}${c.fp ? "FIRST PERSON | " : ""}${c.fight ? `FIGHT: ${c.fight.join(" vs ")} (keep both whole: two or wide) | ` : ""}${c.creature ? `CREATURE: ${c.creature} | ` : ""}${c.flock ? "FLOCK OR HERD (show it wide once) | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
   let kept: CameraRaw["shots"] = [];
   // the format's shot grammar (sizes, moves, transitions, what it never does), for a reel that is not a plain story
   const grammar = formatCameraLines(readFormatId(style.format), "en");

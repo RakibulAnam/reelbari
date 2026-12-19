@@ -10,6 +10,7 @@ import { recipeOf } from "../../remotion/place/recipes";
 import { CONDITIONS, CROWDS, PLACE_WEATHERS, SEASONS, WEALTHS } from "../../remotion/place/types";
 import { ERA_YEARS } from "../../remotion/kit/era";
 import type { PlaceRecipeRaw } from "./supervisor";
+import { withPackRecipe, type ReelPack } from "./kit6";
 
 /**
  * The Set Designer: puts a place's built pieces where the action needs them (left, centre or right), and says
@@ -144,7 +145,7 @@ function narrowed(b: Build, k: number): Build {
  * `{ kind: "built", build }` (or the kit's piece, or a designed thing) at the x its slot gives. Pieces that
  * stand on the floor must fit across the stage: when they do not, what no scene uses is left out first.
  */
-export function planSet(place: BriefPlace, look: Look, pi: number, placement: Placement, built: BuiltPiece[], scenes: BriefScene[], things: Map<string, string>, recipe?: PlaceRecipeRaw): { plan: SetPlan; builds: Build[]; pieces: BuiltPiece[] } {
+export function planSet(place: BriefPlace, look: Look, pi: number, placement: Placement, built: BuiltPiece[], scenes: BriefScene[], things: Map<string, string>, recipe?: PlaceRecipeRaw, reel?: ReelPack): { plan: SetPlan; builds: Build[]; pieces: BuiltPiece[] } {
   const hung = (b: BuiltPiece) => b.build?.hangs !== undefined;
   let keep = placement.pieces.flatMap((p) => { const b = built.find((x) => x.order.id === p.build); return b ? [{ b, slot: p.slot }] : []; });
   const floorOf = () => keep.filter((k) => !hung(k.b));
@@ -175,7 +176,9 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
   }
   // an outdoor place composed from a recipe draws its own trees, banana plants and bushes (place/parts/veg.tsx):
   // a box-built stand-in for them would stand in front of the real ones, so greenery that is only decor is left out
-  const placeRecipe = recipeFor(place, scenes, recipe);
+  // Phase 6–7: a reel set in a pack's world (a tea garden, 1920s Calcutta, an Edo village) composes its places from the
+  // pack's own recipes where the words fit, and an outdoor place takes the region it is in (kit6.ts)
+  const placeRecipe = reel ? withPackRecipe(recipeFor(place, scenes, recipe), place, scenes, recipe, reel) : recipeFor(place, scenes, recipe);
   if (!place.indoor) {
     const green = /\b(?:trees?|banana|palms?|bamboo|bush(?:es)?|shrubs?|plants?|grass|flowers?|hedge|foliage|leaves)\b|গাছ|কলা|বাঁশ|ঝোপ/i;
     const decorGreen = (k: (typeof keep)[number]) => !k.b.kit && !things.has(k.b.order.id) && !aimedAt.has(k.b.order.id) && k.b.order.use === "decor" && green.test(`${k.b.order.id} ${k.b.order.what ?? ""}`);

@@ -1,4 +1,4 @@
-import { placePlanForSet } from "../place/contract";
+import { packPlacePlanForSet as placePlanForSet } from "../packs/stage";
 import type { PlacePlan } from "../place/types";
 import { BASE, FLOOR, W } from "./catalog";
 import type { ActorNow, Play } from "./play";
@@ -110,8 +110,14 @@ export function seatRiders(actors: ActorNow[], tr: Travel, now: TravelNow): Acto
   if (tr.view === "window" || tr.carrier === "plane") return actors;
   const a = carrierAnchor(tr);
   const seats = tr.carrier === "feet" ? [] : a.seats;
-  const order = [...actors].sort((p, q) => p.x - q.x);
+  // somebody who has left the picture (gone off at the side in an earlier shot, a tiger back into the forest) stays
+  // gone: a ride never pulls them back onto a seat
+  // An animal or a creature (a designed thing) rides only when it was put on the carrier itself ("boat.seat"); one
+  // blocked on the bank or the road keeps its own place beside the ride (on foot, everybody walks together).
+  const gone = (x: ActorNow) => (/^off/.test(x.spot ?? "") && x.moveT >= 1) || (tr.carrier !== "feet" && !!x.thingPx && !(x.spot ?? "").includes("."));
+  const order = actors.filter((x) => !gone(x)).sort((p, q) => p.x - q.x);
   return actors.map((x) => {
+    if (gone(x)) return x;
     const i = order.indexOf(x);
     const seat = seats[i];
     if (seat) {

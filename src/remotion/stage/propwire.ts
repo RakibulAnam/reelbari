@@ -1,3 +1,4 @@
+import { packPropFor } from "../packs/props";
 import type { Thing } from "../schema";
 import { propDef, propFor, readState, type PropPlan, type PropState } from "../prop";
 import { BASE, FLOOR, type Layout } from "./catalog";
@@ -26,7 +27,11 @@ export function planOfThing(th: Thing | undefined | null, style: string, state?:
     const key = `${ref.words}|${ref.seed}|${style}|${JSON.stringify(st)}|${ref.tint ?? ""}|${ref.text ?? ""}|${era ?? ""}`;
     const hit = cache.get(key);
     if (hit) return hit;
-    const plan = propFor(ref.words, { seed: ref.seed, style, state: st, ...(ref.tint ? { tint: ref.tint } : {}), ...(ref.text ? { text: ref.text } : {}), ...(era !== undefined ? { era } : {}) });
+    const o = { seed: ref.seed, style, state: st, ...(ref.tint ? { tint: ref.tint } : {}), ...(ref.text ? { text: ref.text } : {}), ...(era !== undefined ? { era } : {}) };
+    let plan = propFor(ref.words, o);
+    // a pack prop (a court's gavel, a tea picker's basket, an Edo lantern) is drawn by the catalogue builder it is
+    // based on; the catalogue's own words always win, so this only reaches words the catalogue does not know
+    if (plan?.matched === "fallback") { try { plan = packPropFor(ref.words, o); } catch { /* keep the catalogue's answer */ } }
     if (!plan || plan.matched === "fallback" || !Array.isArray(plan.prims) || !plan.prims.length) return null;
     // a long reel asks for a few hundred states at most; a runaway cache is cleared rather than grown
     if (cache.size > 600) cache.clear();

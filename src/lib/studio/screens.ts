@@ -142,7 +142,7 @@ const notType = (s: string) => (s ?? "").replace(/\b(?:(?:the |big |bold |on-?sc
 /** a scene whose words describe a screen kit (a chat, a call, a feed, a news channel, a payment …) */
 export function needsScreenKit(seen0: string): boolean {
   const seen = notType(seen0);
-  return !!seen && kitForWords(seen) != null && /\b(?:screen|phone|laptop|tv|television|app|chat|message|text|call|news|feed|post|search|inbox|e-?mail|cctv|game|nokia|keypad|notification|live|reel)s?\b|ফোন|স্ক্রিন|মেসেজ|কল|খবর|পোস্ট|ল্যাপটপ|টিভি/i.test(seen);
+  return !!seen && kitForWords(seen) != null && /\b(?:screen|phone|laptop|tv|television|app|chat|message|text|call|news|feed|post|search|inbox|e-?mail|cctv|game|nokia|keypad|notification|live|reel)s?\b|ফোন|স্ক্রিন|মেসেজ|কল(?=$|[\s,.!?।]|টা|টি|ের|এ|ে(?!জ))|খবর|পোস্ট|ল্যাপটপ|টিভি/i.test(seen);
 }
 
 const KitEventRaw = z.object({ t: num, kind: str(16), who: str(40), text: str(240), name: str(16), to: num, d: num, state: str(10), target: str(40) });

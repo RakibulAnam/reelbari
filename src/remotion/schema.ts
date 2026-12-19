@@ -242,6 +242,20 @@ export const ThingSchema = z.object({
     tint: z.preprocess((v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : undefined), z.string().optional()),
     text: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 24) : undefined), z.string().optional()),
   }).optional()),
+  /**
+   * Phase 6 (item 34): the creature kit entry this living thing is drawn from (src/remotion/creature): the words it
+   * was named by ("কালো ছাগল", "a huge elephant"), the seed that chose its colours and proportions, and optionally a
+   * tint, a size word and a starting gait. A 2D stage draws such a thing with the creature rigs (gaits, lip-sync,
+   * each art style's pen) and Toon World builds it in 3D where it can; `parts` stay as the flat stand-in for anything
+   * that knows only parts. Absent on every older thing, which is drawn exactly as before.
+   */
+  creature: z.preprocess((v) => (v && typeof v === "object" && !Array.isArray(v) && typeof (v as { words?: unknown }).words === "string" && (v as { words: string }).words.trim() ? v : undefined), z.object({
+    words: shortText(120),
+    seed: z.preprocess((v) => (typeof v === "number" && Number.isFinite(v) ? Math.abs(Math.round(v)) % 4294967296 : 0), z.number()),
+    tint: z.preprocess((v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : undefined), z.string().optional()),
+    size: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 16) : typeof v === "number" && Number.isFinite(v) ? Math.max(0.3, Math.min(3, v)) : undefined), z.union([z.string(), z.number()]).optional()),
+    gait: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 16) : undefined), z.string().optional()),
+  }).optional()),
 });
 export type ThingPart = z.infer<typeof ThingPartSchema>;
 export type Thing = z.infer<typeof ThingSchema>;

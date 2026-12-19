@@ -99,7 +99,9 @@ export function directorUser(t: SceneTimeline, brief: Brief, run: RunContext): s
   const cast = [...seen].map((id) => {
     const c = (t.characters ?? []).find((x) => x.id === id);
     const r = brief.roster.find((x) => x.id === id);
-    return c ? `${id} (${c.name || id}: ${c.age === "child" ? "a CHILD" : c.age} ${c.gender}${r?.role ? `, ${r.role}` : ""})` : `${id} (a creature: ${r?.role ?? ""}; it stands or floats, it has no acts and holds nothing)`;
+    const kit = (t.things ?? []).find((x) => x.id === id)?.creature;
+    // a kit creature (a goat, a crow, a sheet ghost) walks, flies or swims to a spot like anyone, and its mouth moves with its lines
+    return c ? `${id} (${c.name || id}: ${c.age === "child" ? "a CHILD" : c.age} ${c.gender}${r?.role ? `, ${r.role}` : ""})` : kit ? `${id} (a creature, ${kit.words}: ${r?.role ?? ""}; it walks, runs, flies or swims to a spot like anyone (walk: true), it has no acts and holds nothing)` : `${id} (a creature: ${r?.role ?? ""}; it stands or floats, it has no acts and holds nothing)`;
   }).join("; ");
   const carried = (t.things ?? []).filter((x) => !seen.has(x.id) && !run.pieces.some((p) => p.order.id === x.id.replace(/-/g, "")) && ((x.height ?? 1) <= 0.7 || (brief.carried ?? []).some((c) => c.id === x.id))).map((x) => `${x.id} (${x.what})`).join("; ");
   const pieces = run.pieces.map((p) => { const own = run.spots.filter((s) => s.name.startsWith(`${p.order.id}.`)); return `- ${p.order.id}: ${p.order.what} (${p.order.use})${own.length ? `. Spots: ${own.map((s) => `${s.name} (${s.kind})`).join(", ")}` : ". On the wall, no spots"}`; }).join("\n");

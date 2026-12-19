@@ -1,3 +1,4 @@
+import { headPhrase } from "../../remotion/creature/plan";
 import { z } from "zod";
 import { BOTTOMS, CharacterSchema, EXTRAS, HAIRS, TOPS, type Character, type SceneTimeline, type TemplateId } from "../../remotion/schema";
 import { ANCHORS, LookSchema, type Look as Look2, type Mark } from "../../remotion/stage/design";
@@ -11,6 +12,9 @@ import { STAFF } from "./staff";
 import { castLooks, lookBrief, oldFields, toLook2, withColour, type LookRecord } from "../../remotion/character/look";
 import { hash32 } from "../../remotion/stage/seed";
 import { figureFromLook } from "../../remotion/character/wire";
+import { packLooks } from "../../remotion/packs/costume";
+import { installPackLooks } from "../../remotion/packs/lookinstall";
+import { reelPackOf } from "./kit6";
 import { ageOfPerson, eraOfPeople, personText, type PersonRaw } from "./kit3";
 
 /**
@@ -47,7 +51,10 @@ export function creaturesOutOfTheCast(t: SceneTimeline): SceneTimeline {
   const moved = (t.characters ?? []).filter((c) => {
     const h = hue(c.skin ?? "#d9a77e");
     const role = t.production?.cast?.find((x) => x.id === c.id)?.role ?? "";
-    return !have.has(c.id) && ((h !== null && h > 65 && h < 330) || CREATURE.test(`${c.id} ${c.name} ${role}`));
+    // what they ARE is the role's head: "a village girl | herding a cow" is a girl, not a cow
+    const head = headPhrase(role);
+    if (PERSON_WORDS.test(`${c.id} ${c.name} ${head}`) && !NOT_A_PERSON.test(`${c.id} ${c.name} ${head}`)) return false;
+    return !have.has(c.id) && ((h !== null && h > 65 && h < 330) || CREATURE.test(`${c.id} ${c.name} ${head}`));
   });
   if (!moved.length) return t;
   const things = [...(t.things ?? []), ...moved.map((c) => ({ id: c.id, what: `${c.name || c.id}: ${t.production?.cast?.find((x) => x.id === c.id)?.role ?? "a creature in this story"}`.slice(0, 118), height: 0.9, motion: "float" as const, seeThrough: 0, glow: null, parts: [], voice: c.voice ?? "" }))];
@@ -76,7 +83,11 @@ export function peopleOutOfTheThings(t: SceneTimeline): SceneTimeline {
       // and a person is the first thing named ("a policeman with a cap" is a man; "an umbrella for the policeman" is not)
       const what = x.what ?? "", pi = what.search(PERSON_WORDS), oi = what.search(OBJECT_WORDS);
       const personFirst = pi >= 0 ? oi < 0 || pi < oi : PERSON_WORDS.test(x.id.replace(/[-_]/g, " "));
-      return !have.has(x.id) && !x.glow && !(x.seeThrough > 0.2) && PERSON_WORDS.test(words) && !NOT_A_PERSON.test(words) && personFirst && !OBJECT_WORDS.test(x.id.replace(/[-_]/g, " ")) && !/\w['’]s\b/.test(what);
+      // what it IS is said at the head ("Mina: a little girl | who leads the cow away", "a bold girl | with a torch"):
+      // an animal or a torch mentioned after it does not make a person a cow or a glowing spirit
+      const head = `${x.id.replace(/[-_]/g, " ")} ${headPhrase(what)}`;
+      const plainPerson = PERSON_WORDS.test(head) && !NOT_A_PERSON.test(head);
+      return !have.has(x.id) && ((!x.glow && !(x.seeThrough > 0.2)) || plainPerson) && PERSON_WORDS.test(words) && !NOT_A_PERSON.test(head) && personFirst && !OBJECT_WORDS.test(x.id.replace(/[-_]/g, " ")) && !/\w['’]s\b/.test(what);
     });
     if (!moved.length) return t;
     const people = moved.map((x) => {
@@ -357,7 +368,13 @@ export function kitCast(t: SceneTimeline, brief: Brief, chars: readonly Characte
     const of = (c: Character) => (people ?? []).find((p) => (p.id ?? "").toLowerCase() === c.id);
     // the reel schema has no teen or middle age: the Supervisor's finer band wins where it agrees with the reel's
     const ageOf = (c: Character) => { const a = ageOfPerson(of(c)); return a && (c.age === "young" ? a === "teen" || a === "young" : c.age === "adult" ? a === "adult" || a === "middle" || a === "young" : false) ? a : c.age; };
-    return castLooks(chars.map((c) => ({ id: c.id, text: people?.length ? personText(c, of(c), brief, t) : kitText(t, brief, c), gender: c.gender, age: ageOf(c), role: role(c) })), { seed: hash32(`${t.title ?? ""}|${brief.logline}`), era: reelEra(t) ?? eraOfPeople(people) });
+    const list = chars.map((c) => ({ id: c.id, text: people?.length ? personText(c, of(c), brief, t) : kitText(t, brief, c), gender: c.gender, age: ageOf(c), role: role(c) }));
+    const seed = hash32(`${t.title ?? ""}|${brief.logline}`);
+    // Phase 6–7: a reel set in a pack's world dresses its people from the pack (the postman in khaki, an Edo villager,
+    // a tea picker); named roles get the pack's costume, ordinary people its everyday clothes, children never a worker's
+    const reel = reelPackOf(t, brief);
+    if (reel.pack) { installPackLooks(); return packLooks(list, reel.pack.id, { seed }); }
+    return castLooks(list, { seed, era: reelEra(t) ?? eraOfPeople(people) });
   } catch { return []; }
 }
 

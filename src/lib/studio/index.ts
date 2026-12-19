@@ -19,7 +19,9 @@ import { formatFor, formatNotes, formatSound, readFormatId, type FormatId } from
 import { designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { applySafety } from "../safety";
-import { designThings, libraryProp, withStandIns } from "./things";
+import { hash32 } from "../../remotion/stage/seed";
+import { designThings, kitCreatureThing, libraryProp, withStandIns } from "./things";
+import { creaturePiecesOf, fightsAndSports, kit6Budget, reelPackOf, swarmsAndHerds, wildOffPieces } from "./kit6";
 import { W4, kit4Budget, shotKit4 } from "./kit4";
 import { shotKit2 } from "./kit2";
 import { checkStaging3, shotKit3, type Kit3Budget, type PersonRaw } from "./kit3";
@@ -116,7 +118,13 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const fromLibrary = brief.places.flatMap((pl) => pl.pieces).filter((o, i, l) => o.use === "decor" && o.size !== "large" && l.findIndex((x) => x.id === o.id) === i)
       .filter((o) => ![...(t0.things ?? []), ...held, ...knocked].some((x) => pieceId(x.id) === o.id) && !!libraryProp({ id: o.id, what: o.what }, true))
       .map((o) => ThingSchema.parse({ id: o.id, what: o.what, motion: "still", parts: [] }));
-    const extra = [...held, ...knocked, ...fromLibrary];
+    // Phase 6: an animal the script puts in a place (a cow tied to the post, a cat on the wall) is a kit creature
+    // standing in the set, never a box-built piece
+    const fromKit = creaturePiecesOf(brief, [...(t0.things ?? []), ...held, ...knocked, ...fromLibrary], reelSeed(t0));
+    const extra = [...held, ...knocked, ...fromLibrary, ...fromKit];
+    // the era and region pack the script is set in (a tea garden, a 1920s city, Sylhet's hills), for sets and looks
+    const reel = reelPackOf(t0, brief);
+    if (reel.pack || reel.region) sources.pack = "code";
     const t: SceneTimeline = extra.length ? { ...t0, things: [...(t0.things ?? []), ...extra] } : t0;
     // a designed thing placed in a set is found by its piece id (letters and digits only)
     const thingOf = new Map((t.things ?? []).map((x) => [pieceId(x.id), x.id]));
@@ -139,7 +147,9 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, deadline, t.language));
     }
     const placedThings = [...orders.keys()].flatMap((id) => (thingOf.has(id) ? [thingOf.get(id)!] : []));
-    const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)];
+    // (a kit creature is drawn by the creature kit: nobody designs it)
+    const kitMade = new Set((t.things ?? []).filter((x) => x.creature).map((x) => x.id));
+    const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)].filter((id) => !kitMade.has(id));
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
       none || !(t.characters ?? []).length || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, deadline, persons),
@@ -158,12 +168,17 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const mine = pl.pieces.flatMap((o) => (byId.get(o.id) ? [{ ...byId.get(o.id)!, order: o }] : []));
       const here = brief.scenes.filter((s) => s.place === i);
       const placement = repairPlacement(placements[i].raw, pl, mine);
-      return { ...planSet(pl, look, i, placement, mine, here, thingOf, ("recipes" in sup.kit ? sup.kit.recipes : undefined)?.[i]), look: placement.look, practicals: lightFor(pl, here, mine).practicals };
+      return { ...planSet(pl, look, i, placement, mine, here, thingOf, ("recipes" in sup.kit ? sup.kit.recipes : undefined)?.[i], reel), look: placement.look, practicals: lightFor(pl, here, mine).practicals };
     });
     const plans: SetPlan[] = sets.map((s) => s.plan);
     const builds: Build[] = [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, b])).values()];
     // a creature that acts beside people is kept near their size, so it never fills the frame or hides them
-    const allThings: Thing[] = things.things.map((x) => (alive.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x));
+    // (a kit creature keeps its species' own size against people, a crow small and an elephant big, within reason)
+    // (a living thing the writer already drew from parts, a crow on the fence, is still the creature kit's when the
+    // kit has it: its parts stay for anything that only knows parts)
+    const kitTitle = hash32(t.title ?? "");
+    const withKit = (x: Thing): Thing => (!x.creature && (alive.has(x.id) || brief.roster.some((r) => r.id === x.id && r.kind === "creature")) ? kitCreatureThing(x, kitTitle)?.thing ?? x : x);
+    const allThings: Thing[] = things.things.map(withKit).map((x) => (x.creature ? { ...x, height: Math.max(0.12, Math.min(1.3, x.height ?? 1)) } : alive.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x));
     const production = t.production ? { ...t.production, cast: t.production.cast.map((c) => (c.delivery?.trim() || !cast.cast.delivery[c.id] ? c : { ...c, delivery: cast.cast.delivery[c.id] })) } : t.production;
     const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: allThings, builds, production };
     const heights = Object.fromEntries(allThings.map((x) => [x.id, x.height ?? 1]));
@@ -339,6 +354,8 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const k = kitted5.kits.get(i);
       const sh = final.staging.shots[i] as unknown as Record<string, unknown> | undefined;
       if (!k || !sh || sh.fp || sh.feed || sh.cctv || sh.show || sh.comic || sh.panels) { runKit = ""; run = 0; return; }
+      // a reel set before screens existed (a Mughal court, a 1920s city) never cuts to an app or a phone
+      if (reel.pack && reel.pack.years.to < 1950) { final.notes.push(`scene ${i + 1}: no ${k.kit.kit} screen in a reel set in ${reel.pack.name.en}`); runKit = ""; run = 0; return; }
       // a CCTV screen is better as the console of live tiles (feed/cctv.tsx), each watching the stage itself, than
       // as a kit's drawn stand-in corridors: the cameras show this place, its people and its pieces
       if (k.kit.kit === "cctv") {
@@ -359,6 +376,17 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       if (run > 2) { final.notes.push(`scene ${i + 1}: a third ${k.kit.kit} screen in a row was left out; the scene plays on the stage`); runKit = ""; run = 0; return; }
       sh.screenKit = { kit: k.kit, presentation: k.presentation, from: k.from, to: k.to };
       if (k.from <= 0.05 && k.to >= 0.95) delete sh.type;
+    });
+    // Phases 6–7, on the finished blocking and camera: a fight planned by intensity (capped by the tone), sports beats
+    // from their planners, and the flocks, swarms and herds the words show (fields the stage validator has no key for)
+    const budget6 = kit6Budget();
+    final.notes.push(...fightsAndSports(final.staging, staged, brief, allThings, budget6));
+    final.notes.push(...wildOffPieces(final.staging, allThings));
+    final.staging.shots.forEach((sh, i) => {
+      const bs = brief.scenes[i], pl6 = brief.places[bs?.place ?? 0], setL = plans[sh.set ?? 0]?.light;
+      const words = `${bs?.seen ?? ""} \n ${staged.scenes[i]?.voiceover ?? ""}`;
+      const sw = swarmsAndHerds(words, { indoor: !!pl6?.indoor, night: setL === "night" || setL === "evening", seed: seedN + i, budget: budget6 });
+      if (sw.swarms || sw.herds) Object.assign(sh, sw);
     });
     for (const [i, sh] of final.staging.shots.entries()) for (const n of formatNotes(reelFormat, sh)) final.notes.push(`scene ${i + 1}: ${n}`);
     final.notes.push(...voices.notes);

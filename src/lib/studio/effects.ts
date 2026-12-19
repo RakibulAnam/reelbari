@@ -10,12 +10,13 @@ export type VfxOut = { at: number; kind: VfxKind; from?: string; to?: string; co
 export type Cue = { kind: VfxKind; re: RegExp; /** sent at somebody (a bolt): from the doer to the other */ aimed?: boolean; /** where it is: the doer, the other one, a piece the words name, or the sky */ on: "doer" | "other" | "piece" | "sky" };
 
 // Bangla words are matched as whole words where a longer word shares the start: ঢাল is a shield, ঢালছেন is pouring
-// tea; ছিটকে পড়া is being thrown off your feet, কাদা ছিটকে is only mud splashing
+// tea; ছিটকে পড়া is being thrown off your feet, কাদা ছিটকে is only mud splashing; লিপি alone is any writing (a
+// scribe is a লিপিকর), so runes need জাদুর লিপি
 export const CUES: Cue[] = [
   { kind: "bolt", aimed: true, on: "doer", re: /\b(?:bolts?|blasts? of|zaps?|zapp\w*|curses?|hex\w*|fires? (?:a|an|the) (?:spell|curse|bolt|blast|ray)|shoots? (?:a |an )?(?:spell|bolt|blast|ray|fireball)|fireballs?|spell (?:hits|flies|strikes))\b|অভিশাপ|জাদুর গোলা|মন্ত্র ছুঁ/i },
   { kind: "beam", aimed: true, on: "doer", re: /\b(?:beams?|rays?|lasers?)\b|রশ্মি/i },
   { kind: "shield", on: "doer", re: /\b(?:shields?|barriers?|force[- ]?fields?|protective dome)\b|ঢাল(?![\u0980-\u09FF])|বর্ম|সুরক্ষা বলয়/i },
-  { kind: "runes", on: "piece", re: /\b(?:runes?|glyphs?|glowing (?:letters|script|symbols)|letters of light)\b|লিপি|জাদুকরী অক্ষর/i },
+  { kind: "runes", on: "piece", re: /\b(?:runes?|glyphs?|glowing (?:letters|script|symbols)|letters of light)\b|জাদুর লিপি|আলোর লিপি|জাদুকরী অক্ষর/i },
   { kind: "sparks", on: "doer", re: /\b(?:sparks?|sparkl\w*|crackl\w*|embers?)\b|স্ফুলিঙ্গ|ফুলকি/i },
   { kind: "burst", on: "other", re: /\b(?:explo\w*|bursts?|blows? up|shockwave)\b|বিস্ফোরণ|ফেটে/i },
   { kind: "steam", on: "piece", re: /\b(?:steam\w*|vapou?r|kettle whistles)\b|বাষ্প|ভাপ/i },

@@ -112,13 +112,18 @@ const MAX_W = 250, MAX_H = 380, MAX_D = 100;
  */
 export function repairBuild(raw: BuilderRaw, order: BriefPiece, allowed: string[]): Build | null {
   let parts: Solid[] = [];
+  // a label is a sign's own words ("চা", "PHARMACY"); one that only names the piece itself ("সিংহাসন" painted on a
+  // throne, "TABLE" on a table) is a model writing its caption onto the art, and is dropped
+  const own = `${order.id} ${order.what}`.toLowerCase();
+  const signy = /sign|board|banner|poster|shop|store|stall|plaque|signboard|নাম|সাইন|ব্যানার|দোকান|বোর্ড/i.test(own);
+  const caption = (l: string) => { const w = l.trim().toLowerCase(); return !signy && (!!w && (own.includes(w) || /[\u0980-\u09ff]/.test(w) && w.length >= 3 && !/\d/.test(w))); };
   for (const p of raw.parts) {
     const shape = pick(SOLIDS, SHAPE_OF[(p.shape ?? "").toLowerCase()] ?? p.shape, "box");
     if (!p.at || !p.size || p.size.some((v) => !(v > 0))) continue;
     parts.push({
       shape, at: [p.at[0], p.at[1], p.at[2]], size: [p.size[0], p.size[1], p.size[2]], color: snapColour(p.color, allowed),
       ...(p.round !== undefined ? { round: clamp(p.round, 0, 1) } : {}), ...(p.tilt ? { tilt: clamp(p.tilt, -90, 90) } : {}), ...(p.lie ? { lie: true } : {}),
-      ...(p.label ? { label: p.label.slice(0, 24) } : {}), ...(p.glow ? { glow: true } : {}), ...(p.finish && (FINISHES as readonly string[]).includes(p.finish) ? { finish: p.finish as Solid["finish"] } : {}),
+      ...(p.label && !caption(p.label) ? { label: p.label.slice(0, 24) } : {}), ...(p.glow ? { glow: true } : {}), ...(p.finish && (FINISHES as readonly string[]).includes(p.finish) ? { finish: p.finish as Solid["finish"] } : {}),
     });
   }
   parts = parts.slice(0, 20);

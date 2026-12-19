@@ -34,6 +34,7 @@ import { minorsOf } from "./contract";
 import { AgePoof, liftComposed, motionOf, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
 import { layoutSet, type SetPlan } from "./catalog";
 import { PropDraw, type PropPlan } from "../prop";
+import { CreatureDraw, HerdDraw, SwarmDraw, creatureGaitNow, creaturePlanOfThing, creatureScaleFor } from "../creature";
 import { heldScale, pieceScale, planOfThing, propShows, propStateOf } from "./propwire";
 import { gripFor, placeProp } from "../character/hands/grips";
 import { BASE as BASE_BODY, dimsOf, solveFig } from "../character/body/proportions";
@@ -204,6 +205,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const replaced = evs ? replacedPieces(shot, pl.shotT, kindOf) : null;
   const tf = evs ? shotTransform(shot, pl.shotT, pl.seed, (id) => layout.marks[id] ?? null) : null;
 
+  // Phase 6: how a kit creature may look in this shot (a tense tone lets a ghost be eerie; a child on screen never)
+  const crCtx = { tone: pl.staging?.tone?.preset === "spooky_comic" ? "spooky_comic" : pl.tone?.register, intensity: pl.tone?.cap?.creatures ?? pl.tone?.intensity, minor: actors.some((a) => minors.has(a.who)), ...(eraNow !== undefined ? { era: eraNow } : {}) };
   const drawActor = (a: ActorNow) => {
     // a speaker who is only standing or sitting talks with their hands
     const speaking = speaker?.who === a.who && talking;
@@ -223,7 +226,12 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const sc = a.scale * (p3?.scaleK ?? 1);
     const motion = p3?.motion ?? motionOf(a, from);
     const blink = p3?.blink === false ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
-    const body = th ? (
+    // Phase 6: a kit creature (thing.creature) is drawn by the creature rigs in this art style: it walks, flies or
+    // swims as its species does and its mouth follows the line; a plain designed thing keeps its parts
+    const cPlan = th?.creature ? creaturePlanOfThing(th, timeline.template, crCtx) : null;
+    const body = th && cPlan ? (
+      <CreatureDraw plan={cPlan} frame={g} fps={timeline.fps || 30} gait={creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait })} mood={a.mood} talk={speaking ? talk : 0} x={a.x} y={a.y} scale={creatureScaleFor(cPlan, a.thingPx!)} flip={a.face < 0} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, creatureScaleFor(cPlan, a.thingPx!))))} uid={`${uid}cr${a.who}`} opacity={th.seeThrough ? 1 - th.seeThrough : undefined} />
+    ) : th ? (
       <g transform={`translate(${a.x} ${a.y})`}><ThingView thing={th} medium={style.thing} px={a.thingPx!} f={g} facing={a.face} talk={speaking ? talk : null} /></g>
     ) : p3 && p3.hide >= 1 ? (
       // an ageing stage change happens behind a puff of smoke
@@ -328,6 +336,9 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     if (p.kind === "thing") {
       const th = p.thing ? things.get(p.thing) : undefined;
       if (part !== "Back" || !th) return null;
+      // a living thing that also acts in this place (the ghost the set designer hung in the tree, then blocked as a
+      // performer) is drawn once, as the performer
+      if (th.creature && actors.some((a) => a.who === p.thing)) return null;
       const px = Math.min(900, (th.height ?? 1) * 640), hit = pl.act.topple[p.id];
       // a stack that is hit comes apart: each can flies off whole (a sub-object), or, in a thing drawn as loose
       // parts, what was on top flies off piece by piece; what it stood on stays
@@ -346,6 +357,9 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       }
       const plan = propOf(th, p.id);
       if (plan) return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}>{propArt(plan, pieceScale(plan, th), p.id)}</g>;
+      // a kit creature standing in the set (a cow in the yard, a crow on the wall) idles in its own rest gait
+      const cp = th.creature ? creaturePlanOfThing(th, timeline.template, crCtx) : null;
+      if (cp) { const k = creatureScaleFor(cp, px); return <CreatureDraw key={p.id} plan={cp} frame={g} fps={timeline.fps || 30} gait={creatureGaitNow(cp, { asked: th.creature?.gait })} phase={(p.id.length * 0.137) % 1} x={p.x + p.w / 2} y={FLOOR + BASE - 30} scale={k} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, k)))} uid={`${uid}cp${p.id}`} />; }
       return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}><ThingView thing={th} medium={style.thing} px={px} f={g} /></g>;
     }
     const C = ART[p.kind]?.[part];
@@ -595,6 +609,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {ovSpecs.some((s) => s.layer === "stage") ? <StageOverlayGroup specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(false)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} uid={`${uid}sov`} fps={timeline.fps} /> : null}
             {wetGround}{water}{benches}
             {crowdIn([-1e9, FLOOR + 300], 0)}
+            {/* Phase 6: a herd walking its path (cows home at dusk, ducklings behind their mother), sized by how far back it walks */}
+            {shot.herds?.length ? shot.herds.slice(0, 2).map((h, n) => <HerdDraw key={`hd${n}`} spec={{ seed: pl.seed + n, ...h }} frame={frame} fps={timeline.fps || 30} style={timeline.template} scale={(y: number) => clamp(0.55 + ((y - FLOOR) / 370) * 0.5, 0.35, 1.1)} uid={`${uid}hd${n}`} />) : null}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
             {actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
             {/* whoever rides or sits at an aimed-at piece (the rickshaw's passenger and puller) is drawn inside it, as in the back row */}
@@ -602,6 +618,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {crowdIn([FLOOR + 300, 1e9], 1)}
             {actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
             {paths}
+            {/* Phase 6: a flock, a swarm or fireflies, in the air in front of the set */}
+            {shot.swarms?.length ? shot.swarms.slice(0, 2).map((sw, n) => <SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />) : null}
             {/* what is in the air or has come to rest on the ground: the ball, the shoe, the dropped glass */}
             {pl.act.loose.map((l) => { const th = things.get(l.id); if (!th) return null; const px = Math.min(260, Math.max(140, (th.height ?? 0.3) * 540));
               const plan = propOf(th);

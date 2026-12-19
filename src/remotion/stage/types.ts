@@ -352,6 +352,9 @@ export type ShotV2 = {
   replay?: ReplayPlan;
   /** Phase 4 (A13): the shot is seen through somebody's eyes: their hands do the work (src/remotion/fp readFpShot) */
   fp?: FpShotPlan;
+  /** Phase 6 (item 34): flocks and swarms (boids, the same at any frame) and herds walking a path, drawn by the creature kit */
+  swarms?: import("../creature/swarm").SwarmSpec[];
+  herds?: import("../creature/herd").HerdSpec[];
 };
 export const REPLAY_WORDS = ["plain", "replay", "instant", "slowmo", "rewind", "freeze"] as const;
 export type ReplayPlan = { mode: (typeof REPLAY_WORDS)[number]; speed?: number; from?: number; to?: number; at?: number; badge?: boolean | string; marker?: "rewind" | "split" | "none"; focus?: number };

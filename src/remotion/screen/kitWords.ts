@@ -9,7 +9,8 @@ import { typeTime } from "./kitState";
  */
 
 type Rule = { kit: ScreenKitId; re: RegExp };
-/** most specific first: a "video call" is not a "call", a "news ticker" is not a "message" */
+/** most specific first: a "video call" is not a "call", a "news ticker" is not a "message"; Bangla কল is a call, never
+ *  কলম (a pen), কলা, কলেজ or কলকাতা */
 const RULES: Rule[] = [
   { kit: "keypad", re: /\b(?:nokia|keypad|feature phone|button phone|old phone|t9|snake game)\b|বাটন ফোন|পুরনো ফোন|নোকিয়া/i },
   { kit: "video_call", re: /\b(?:video ?call|facetime|online class|zoom call|webcam)\b|ভিডিও কল|অনলাইন ক্লাস/i },
@@ -21,7 +22,7 @@ const RULES: Rule[] = [
   { kit: "game_hud", re: /\b(?:game|level up|game over|health bar|high score|quest)\b|গেম|লেভেল আপ/i },
   { kit: "short_feed", re: /\b(?:reels?|shorts|short video|goes live|livestream|live stream|scrolls? (?:through )?videos)\b|রিল|লাইভে/i },
   { kit: "feed_post", re: /\b(?:posts?|viral|likes|comments?|status update|feed|shared)\b|পোস্ট|ভাইরাল|লাইক|কমেন্ট/i },
-  { kit: "call", re: /\b(?:calls?|calling|ringing|rings|incoming call|missed call|picks? up)\b|কল|ফোন করে|ফোন আসে|রিং/i },
+  { kit: "call", re: /\b(?:calls?|calling|ringing|rings|incoming call|missed call|picks? up)\b|কল(?=$|[\s,.!?।]|টা|টি|ের|এ|ে(?!জ))|ফোন করে|ফোন আসে|রিং(?=$|[\s,.!?।]|টোন|টা|ের|এ|ে)/i },
   { kit: "desktop", re: /\b(?:laptop|computer|desktop|folder|error message|blue screen)\b|ল্যাপটপ|কম্পিউটার/i },
   { kit: "notifications", re: /\b(?:notifications?|lock ?screen|buzz(?:es|ing)|phone (?:keeps )?vibrat)\b|নোটিফিকেশন/i },
   { kit: "chat", re: /\b(?:texts?|texting|messages?|chats?|group chat|typing|whatsapp|messenger|sms|replies|dm)\b|মেসেজ|টেক্সট|চ্যাট|লিখে পাঠা|উত্তর দেয়/i },
