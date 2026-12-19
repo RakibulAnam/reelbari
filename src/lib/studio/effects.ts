@@ -9,10 +9,12 @@ import type { VfxKind } from "../../remotion/stage/types";
 export type VfxOut = { at: number; kind: VfxKind; from?: string; to?: string; color?: string };
 export type Cue = { kind: VfxKind; re: RegExp; /** sent at somebody (a bolt): from the doer to the other */ aimed?: boolean; /** where it is: the doer, the other one, a piece the words name, or the sky */ on: "doer" | "other" | "piece" | "sky" };
 
+// Bangla words are matched as whole words where a longer word shares the start: ঢাল is a shield, ঢালছেন is pouring
+// tea; ছিটকে পড়া is being thrown off your feet, কাদা ছিটকে is only mud splashing
 export const CUES: Cue[] = [
   { kind: "bolt", aimed: true, on: "doer", re: /\b(?:bolts?|blasts? of|zaps?|zapp\w*|curses?|hex\w*|fires? (?:a|an|the) (?:spell|curse|bolt|blast|ray)|shoots? (?:a |an )?(?:spell|bolt|blast|ray|fireball)|fireballs?|spell (?:hits|flies|strikes))\b|অভিশাপ|জাদুর গোলা|মন্ত্র ছুঁ/i },
   { kind: "beam", aimed: true, on: "doer", re: /\b(?:beams?|rays?|lasers?)\b|রশ্মি/i },
-  { kind: "shield", on: "doer", re: /\b(?:shields?|barriers?|force[- ]?fields?|protective dome)\b|ঢাল|বর্ম|সুরক্ষা বলয়/i },
+  { kind: "shield", on: "doer", re: /\b(?:shields?|barriers?|force[- ]?fields?|protective dome)\b|ঢাল(?![\u0980-\u09FF])|বর্ম|সুরক্ষা বলয়/i },
   { kind: "runes", on: "piece", re: /\b(?:runes?|glyphs?|glowing (?:letters|script|symbols)|letters of light)\b|লিপি|জাদুকরী অক্ষর/i },
   { kind: "sparks", on: "doer", re: /\b(?:sparks?|sparkl\w*|crackl\w*|embers?)\b|স্ফুলিঙ্গ|ফুলকি/i },
   { kind: "burst", on: "other", re: /\b(?:explo\w*|bursts?|blows? up|shockwave)\b|বিস্ফোরণ|ফেটে/i },
@@ -21,7 +23,7 @@ export const CUES: Cue[] = [
   { kind: "fire", on: "piece", re: /\b(?:fire|flames?|burning|ablaze|blaz\w*)\b|আগুন|দাউদাউ/i },
   { kind: "lightning", on: "sky", re: /\b(?:lightning|thunderbolt)\b|বজ্রপাত|বিদ্যুৎ চমক/i },
   { kind: "glow", on: "piece", re: /\b(?:glow\w*|shimmer\w*|ignit\w*|lights? up|lit up|luminous|radiant|gleam\w*|magic light)\b|জ্বলজ্বল|জ্বলে ওঠ|ঝলমল|আলো ছড়া/i },
-  { kind: "stars", on: "other", re: /\b(?:dizzy|seeing stars|knocked (?:out|backward|back)|stunned|dazed)\b|মাথা ঘুর|ছিটকে/i },
+  { kind: "stars", on: "other", re: /\b(?:dizzy|seeing stars|knocked (?:out|backward|back)|stunned|dazed)\b|মাথা ঘুর|ছিটকে পড়/i },
 ];
 
 /** Something takes off: a vehicle, a broom, a person flying up. */

@@ -66,7 +66,23 @@ export type CastInput = {
   locale?: unknown;
   /** from series canon: this voice is locked (V12), cast it first and never move it */
   canon?: unknown;
+  /**
+   * the person's composed look (src/remotion/character/look LookRecord, or just its `voice` part: { preset, gender,
+   * age }). When present, look and voice agree: its gender and age fill in what the member lacks, its preset is used
+   * when none was named, and a named preset of the other gender or a grown-up preset on a child is replaced.
+   */
+  look?: unknown;
 };
+
+/** The look's voice facts, read leniently from a LookRecord or its `voice` part. */
+function lookVoice(look: unknown): { preset?: string; gender?: "male" | "female"; age?: string } | null {
+  if (!look || typeof look !== "object") return null;
+  const o = look as Record<string, unknown>;
+  const v = (o.voice && typeof o.voice === "object" ? o.voice : o) as Record<string, unknown>;
+  const gender = v.gender === "male" || v.gender === "female" ? v.gender : o.gender === "male" || o.gender === "female" ? (o.gender as "male" | "female") : undefined;
+  const age = typeof v.age === "string" ? v.age : typeof o.age === "string" ? (o.age === "middle" ? "adult" : (o.age as string)) : undefined;
+  return { preset: readPresetId(v.preset), gender, age };
+}
 
 /** The base that will really be heard: the first active supplier offering it, else its stand-in (recursively). */
 export function resolveBase(baseId: string, active: readonly SupplierId[] = supplierOrder()): { base: string; supplier: SupplierId; voice: string } | null {
@@ -143,7 +159,18 @@ export function castVoices(members: readonly CastInput[] | unknown, opts: { lang
   // 1. every member's options, best first: preset bases in order (each heard base once), variants nearest first
   type Member = { id: string; preset: VoicePreset; options: CastVoice[] };
   const notes: string[] = [];
-  const people: Member[] = ordered.map((m) => {
+  const people: Member[] = ordered.map((m0) => {
+    // a composed look settles gender and age; a preset that contradicts it is dropped (never a man's voice on a girl)
+    const lv = lookVoice(m0.look);
+    let m = m0;
+    if (lv) {
+      const gender = m0.gender ?? lv.gender, age = m0.age ?? lv.age;
+      const asked = readPresetId(m0.voice);
+      const meta = asked ? VOICE_PRESETS[asked] : undefined;
+      const wrong = !!meta && !m0.canon && meta.role === "character" && ((gender && meta.gender !== gender) || ((age === "child") !== (meta.age === "child")));
+      if (wrong) notes.push(`${m0.id}: preset ${asked} does not match the look (${gender ?? "?"}, ${age ?? "?"}); used the look's voice`);
+      m = { ...m0, gender, age, voice: !asked || wrong ? lv.preset ?? undefined : m0.voice };
+    }
     const id = m.id.trim().toLowerCase();
     const role = id === "narrator" ? "narrator" : m.role;
     const presetId = readPresetId(m.voice) ?? presetFor({ gender: m.gender, age: m.age, role, locale: m.locale });

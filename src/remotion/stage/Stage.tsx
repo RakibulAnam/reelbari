@@ -15,7 +15,7 @@ import { EmoteMark, comicPen } from "./emote";
 import { ComicLayer, contactsOf, type Contact, type Draw } from "./comic";
 import { aliveOn, alive, ageLook, stoopPose } from "./alive";
 import { GRADE_K, dayGrade, setPoint, styleKeyOf, timeOfDayOn, toneLook, weatherIntensityOn } from "./grade";
-import { DIM, HOLDS, solve, type Held } from "./rig";
+import { DIM, HOLDS, solve, type Held, type Pose } from "./rig";
 import { artStyle } from "./styles";
 import type { CamKey, Light } from "./types";
 import { MadeLayer, type SurfaceBox } from "../text/MadeLayer";
@@ -28,6 +28,10 @@ import { Floaters, WaterBody, WaterCut, Reflection, actorCut, reflectionClip } f
 import { CastShadow, Gobo, HorrorLight, RoofLeak, WetGround, WindowWeather } from "./light2d";
 import { PathPropView, TravelCarrier, TravelWorld, VehicleWindow, rideTransform, travelLookFor } from "./travelview";
 import { actorBoxes, crowdContacts, footed, looseTransform, phase2Of, seatRiders } from "./phase2";
+import { applyBinds, lensOf } from "./bind";
+import { linksForPlay } from "./grapple";
+import { minorsOf } from "./contract";
+import { AgePoof, liftComposed, motionOf, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
 
 /**
  * The stage: plays a staging (types.ts) in an art style (styles/). The stage knows where everything is and
@@ -97,7 +101,12 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   // on a ride everybody takes a seat on the carrier; on a moving set they lean against the roll
   const seated = p2.travel && p2.travelNow ? seatRiders(pl0.actors, p2.travel, p2.travelNow) : pl0.actors;
   const footing = footed(seated, pl0, p2.sec);
-  const pl: Play = footing === pl0.actors ? pl0 : { ...pl0, actors: footing };
+  const pl1: Play = footing === pl0.actors ? pl0 : { ...pl0, actors: footing };
+  // Phase 3: bodies acting on each other (holding hands, a carry, a shove, a fight's grapples); a shot with no
+  // binds and no combat hands the very same actors back
+  const links = linksForPlay(pl1, frame, durationInFrames, timeline.fps);
+  const bound = liftComposed(applyBinds(pl1.actors, links), links);
+  const pl: Play = bound === pl1.actors ? pl1 : { ...pl1, actors: bound };
   const { g, shot, plan, layout, things, actors, speaker, talking, talk, screen, chars } = pl;
   const rigHeld = (h: string | null): Held => ((HOLDS as readonly string[]).includes(h ?? "") ? (h as Held) : null);
   const style = artStyle(timeline.template);
@@ -146,23 +155,40 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const lights: Light[] = pps.flatMap((pp) => ART[pp.p.kind]?.lights?.(pp) ?? []);
   for (const a of actors) if (a.held === "phone") { const h = pointOf(a, "haN"); lights.push({ kind: "spot", x: h.x, y: h.y - 30, r: 300 + Math.sin(g / 3) * 10, strength: 0.92, color: screen }); }
   const uid = `st${index}`;
+  // Phase 3 per actor: a role's idle and props, shaped hands, persistent states, possession and ageing (stagewire.tsx)
+  const minors = minorsOf(chars, pl.staging?.cast);
+  const p3ctx: Phase3Ctx = { staging: pl.staging, chars, shot: index, frame, dur: durationInFrames, fps: timeline.fps || 30, template: timeline.template, headK: style.head, tone: pl.staging?.tone ? pl.tone : null, minors, seed: pl.seed, from };
+  const prep = statesPrepOf(pl.staging, chars, minors);
 
   const drawActor = (a: ActorNow) => {
     // a speaker who is only standing or sitting talks with their hands
     const speaking = speaker?.who === a.who && talking;
-    const idle = a.pose.armN[1] < 70 && a.pose.lean > -40;
+    // a body a bind holds (a carrier's hands on the child on his shoulders, the child holding on) keeps the bind's
+    // arms: no talking hands, no breathing sway, no role idle or role props on top of it
+    const boundW = links.bodies[a.who]?.w ?? 0;
+    const idle = a.pose.armN[1] < 70 && a.pose.lean > -40 && boundW < 0.5;
     // contract v2: an age greys the hair and bends the back; the alive layers breathe, shift weight, blink and glance
     const aged = ageLook(a.tune?.age);
     const stooped = stoopPose(a.pose, aged.stoop);
     const al = live && !a.thingPx ? alive({ seed: pl.seed, who: a.who, g, fps: timeline.fps, mood: a.mood, pose: stooped, look: a.look, walking: a.walking, speakerAhead: speaker && speaker.who !== a.who && talking ? (speaker.x - a.x) * a.face : undefined }) : null;
-    const pose0 = al ? al.pose : stooped;
-    const pose = speaking && idle ? { ...pose0, armN: [pose0.armN[0] + 22 + Math.sin(frame / 5) * 8, pose0.armN[1] + 62 + Math.sin(frame / 4) * 16] as [number, number], head: pose0.head + Math.sin(frame / 6) * 3 } : pose0;
+    const pose0 = al && boundW < 0.5 ? al.pose : stooped;
+    const poseS = speaking && idle ? { ...pose0, armN: [pose0.armN[0] + 22 + Math.sin(frame / 5) * 8, pose0.armN[1] + 62 + Math.sin(frame / 4) * 16] as [number, number], head: pose0.head + Math.sin(frame / 6) * 3 } : pose0;
+    const p3 = phase3Actor(p3ctx, a, poseS, prep, boundW);
+    const pose = p3 ? p3.pose : poseS;
     const th = a.thingPx ? things.get(a.who) : undefined;
+    const sc = a.scale * (p3?.scaleK ?? 1);
+    const motion = p3?.motion ?? motionOf(a, from);
+    const blink = p3?.blink === false ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
     const body = th ? (
       <g transform={`translate(${a.x} ${a.y})`}><ThingView thing={th} medium={style.thing} px={a.thingPx!} f={g} facing={a.face} talk={speaking ? talk : null} /></g>
+    ) : p3 && p3.hide >= 1 ? (
+      // an ageing stage change happens behind a puff of smoke
+      (() => { const hd = headOf(a); return <AgePoof x={a.x} y={(hd.y + a.y) / 2} r={170 * a.scale} frame={g} />; })()
     ) : (
-      <g transform={`translate(${a.x} ${a.y}) scale(${a.face * a.scale} ${a.scale})`}>
-        <style.Actor d={{ char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: a.mood, talk: speaking ? talk : 0, look: al ? al.look : a.look, blink: al ? al.blink : (g + a.who.length * 31) % 96 < 4, held: rigHeld(a.held), screen, frame: g, dark: ownDark, ...(aged.grey > 0 ? { grey: aged.grey } : {}) }} />
+      <g transform={`translate(${a.x} ${a.y}) scale(${a.face * sc} ${sc})`}>
+        {p3?.behind}
+        <style.Actor d={{ char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: a.mood, talk: speaking ? talk : 0, look: al ? al.look : a.look, blink, held: p3?.holdsNear || boundW >= 0.5 ? null : rigHeld(a.held), screen, frame: g, dark: ownDark, ...(aged.grey > 0 ? { grey: aged.grey } : {}), ...(p3?.figure ? { figure: p3.figure } : {}), ...(motion ? { motion } : {}) }} />
+        {p3?.front}
         {/* a raised finger (the one big gesture that needs it), in the character's own skin and no thicker than a hand.
             A stick figure's straight arm already is the gesture, so it gets none; an ordinary point gets none either. */}
         {(() => { const f = pose.finger ?? 0; if (f < 0.7 || style.head < 0.9 || style.ownFinger || rigHeld(a.held) || a.held) return null; const j = solve(pose); if (j.haN.y > j.neck.y) return null;
@@ -170,7 +196,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           const who = chars.find((c) => c.id === a.who) as { look2?: { skin?: string } } | undefined;
           return <g><line x1={j.haN.x} y1={j.haN.y} x2={x2} y2={y2} stroke="#2b2a3a" strokeWidth={13} strokeLinecap="round" /><line x1={j.haN.x} y1={j.haN.y} x2={x2} y2={y2} stroke={who?.look2?.skin ?? "#e8b48a"} strokeWidth={7.5} strokeLinecap="round" /></g>; })()}
         {/* a designed thing carried in the hand (the fish, the marksheet), small and in the style's own hand */}
-        {(() => { const carried = a.held && !rigHeld(a.held) ? things.get(a.held) : undefined; if (!carried) return null; const hand = solve(pose).haN; return <g transform={`translate(${hand.x + 26} ${hand.y + 60})`}><ThingView thing={carried} medium={style.thing} px={Math.min(250, Math.max(130, (carried.height ?? 0.3) * 520))} f={g} shadow={false} /></g>; })()}
+        {(() => { const carried = a.held && boundW < 0.5 && !rigHeld(a.held) ? things.get(a.held) : undefined; if (!carried) return null; const hand = solve(pose).haN; return <g transform={`translate(${hand.x + 26} ${hand.y + 60})`}><ThingView thing={carried} medium={style.thing} px={Math.min(250, Math.max(130, (carried.height ?? 0.3) * 520))} f={g} shadow={false} /></g>; })()}
       </g>
     );
     const placed = !a.clip ? body : (() => { const id = `${uid}c${a.who}`; return <><clipPath id={id}><rect x={a.clip.x} y={a.clip.y - 400} width={a.clip.w} height={a.clip.h + 400} /></clipPath><g clipPath={`url(#${id})`}>{body}</g></>; })();
@@ -182,7 +208,18 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const shadow = p2.sun && seen && a.layer === "floor" && !a.lift && !wet?.region ? <CastShadow foot={{ x: a.x, y: a.y }} sun={p2.sun} footW={(a.thingPx ? a.thingPx * 0.22 : 90 * a.scale)}>{body}</CastShadow> : null;
     const bank = seen && !wet?.region ? p2.regions.find((r) => r.place !== "all" && !r.container && a.x > r.x0 && a.x < r.x1 && a.y <= r.y0 + 12 && a.y >= r.y0 - 160) : undefined;
     const mirror = bank ? <Reflection uid={`${uid}rf${a.who}`} axis={a.y} frame={g} clipD={reflectionClip(bank, g)} tint={bank.palette.tint}>{body}</Reflection> : null;
-    return <g key={a.who}>{shadow}{mirror}{tuned(a, placed)}</g>;
+    return <g key={a.who}>{shadow}{mirror}{tuned(a, placed)}{ridersLegs(a, pose)}</g>;
+  };
+  /**
+   * A child on somebody's shoulders sits behind their head, so her legs would be lost behind his body: the rider is
+   * drawn once more over the carrier, cut below the carrier's neck, so her shins hang down his chest where his hands
+   * hold them. Only a composed rider (Phase 3) in a shoulder ride; nothing otherwise.
+   */
+  const ridersLegs = (a: ActorNow, pose: Pose): React.ReactNode => {
+    const rider = actors.find((r) => r.fig && r.who !== a.who && links.bodies[r.who]?.on === a.who && links.bodies[r.who]!.w > 0.5 && links.bodies[r.who]!.by === "shoulder_ride");
+    if (!rider) return null;
+    const neck = lensOf(a).solve(pose).neck, cy = a.y + (neck.y + 8) * a.scale, id = `${uid}legs${rider.who}`;
+    return <g key={`legs${rider.who}`}><clipPath id={id}><rect x={a.x - 2000} y={cy} width={4000} height={4000} /></clipPath><g clipPath={`url(#${id})`}>{drawActor(rider)}</g></g>;
   };
   /**
    * Contract v2 per-actor numbers, drawn: wading (the body is cut at the water line, with a ripple round it), a turn
@@ -497,7 +534,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       </svg>
       <WeatherLayer kind={shot.weather} frame={frame + from} seed={(shot.set ?? 0) + 1} uid={`${uid}w`} intensity={weatherIntensityOn(shot) ? pl.weatherIntensity : undefined} />
       <VfxLayer vfx={shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`${uid}v`} trailOf={trailOf} />
-      <ComicLayer contacts={contacts} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} place={comicAt} style={skey} dark={ownDark} lang={timeline.language === "en" ? "en" : "bn"} quiet={!!pl.staging?.tone && pl.tone.register === "grave"} />
+      <ComicLayer contacts={contacts} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} place={comicAt} style={skey} dark={ownDark} lang={timeline.language === "en" ? "en" : "bn"} quiet={!!pl.staging?.tone && pl.tone.register === "grave"} {...(rainy && (p2.place ? p2.place.outdoor : plan.place === "outdoor") ? { wet: true } : {})} />
       {(shot.fx ?? []).map((x, i) => {
         const f0 = x.t * durationInFrames;
         if (frame < f0 || frame > f0 + 26 || !layout.marks[x.at]) return null;

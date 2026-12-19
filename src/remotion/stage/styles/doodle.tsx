@@ -4,7 +4,8 @@ import { FLOOR, H, W } from "../catalog";
 import { hsl, lum, num, parse, type Paint } from "../restyle";
 import { bodyOf, lookOf, wear, type Cloth, type Garment } from "../look";
 import { ClothArt, bodyArt, bonePart, headArt, uidOf, withHeadExtras, type MarkPen } from "../lookdraw";
-import { DIM, heldItem, solve, type ActorDraw } from "../rig";
+import { DIM, bareFace, figureOf, heldItem, solve, type ActorDraw } from "../rig";
+import { FigureBody, type BodyHand, type HeadLayers } from "../../character/body";
 import { AgeMarks, BROW, LID, isDress, line, mouth, wears, type ArtStyle, type BubbleProps, type P, type ShellProps } from "./common";
 
 /**
@@ -54,7 +55,7 @@ const doodlePen = (hatch: string): MarkPen => ({
 const skinInk = (skin: string) => { const rgb = parse(skin) ?? [200, 150, 110]; const l = lum(rgb); return l > 0.8 ? "#ffe6cf" : l > 0.62 ? "#f7c9a0" : l > 0.45 ? "#e3a878" : "#c98e62"; };
 
 // ── people: line drawings with a highlighter shirt ──
-const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
+const Face: React.FC<{ d: ActorDraw; layers?: HeadLayers; tone?: string }> = ({ d, layers, tone }) => {
   const c = d.char, R = DIM.headR;
   const lk = lookOf(c);
   const art = lk ? headArt(withHeadExtras(lk), { o: { x: 4, y: 0 }, rot: 0, u: R }, doodlePen(uidOf(c.id) + "hx"), (p) => <g><path d={p} fill={PAPER} /><path d={p} fill={skinInk(lk.skin)} opacity={0.6} style={{ mixBlendMode: "multiply" }} /></g>) : null;
@@ -70,12 +71,15 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
   return (
     <g>
       {art?.behind}
+      {layers?.behind}
       {hairStyle === "bun" ? <g><circle cx={-44} cy={-64} r={26} fill={PAPER} stroke={PEN} strokeWidth={5} /><path d="M-60 -70 q16 -14 30 0 M-58 -56 q16 -12 28 2" {...pen} strokeWidth={4} /></g> : null}
       {["long", "ponytail", "braid"].includes(hairStyle) ? <path d={`M-56 -30 Q-92 40 -64 ${R + 40} M-44 -20 Q-74 40 -50 ${R + 30} M-30 -10 Q-56 40 -38 ${R + 20}`} {...pen} strokeWidth={5} /> : null}
       <ellipse cx={4} cy={0} rx={R - 4} ry={R} fill={PAPER} stroke={PEN} strokeWidth={6} />
       {lk ? <ellipse cx={4} cy={0} rx={R - 4} ry={R} fill={skinInk(lk.skin)} opacity={0.6} transform="translate(7 5)" style={{ mixBlendMode: "multiply" }} /> : null}
+      {tone ? <ellipse cx={4} cy={0} rx={R - 4} ry={R} fill={skinInk(tone)} opacity={0.6} transform="translate(7 5)" style={{ mixBlendMode: "multiply" }} /> : null}
       <path d="M-40 -6 q-16 12 -2 28" {...pen} strokeWidth={5} />
       {art?.over}
+      {layers?.over}
       {hairStyle === "bald" ? null : <path d={scribble} {...pen} strokeWidth={5} />}
       {!lk && c.gender === "female" ? <path d={`M${-R + 8} -10 Q-40 -64 30 -58 Q70 -54 ${R - 4} -24`} {...pen} strokeWidth={5} /> : null}
       {eye(10, 0)}{eye(46, 1)}
@@ -85,6 +89,7 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
       <path d={m.d} fill={m.open ? PEN : "none"} stroke={PEN} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" fillOpacity={0.85} />
       {d.grey ? <AgeMarks grey={d.grey} ink={PEN} hair="#b9c0d6" ex={66} ey={-8} fx0={-4} fx1={60} fy={-50} top={-R + 4} /> : null}
       {art?.top}
+      {layers?.top}
       {d.mood === "nervous" || d.mood === "happy" ? <path d="M-14 22 l8 -10 M-4 26 l8 -10 M6 28 l8 -10" stroke="#ff6f91" strokeWidth={4} strokeLinecap="round" /> : null}
       {d.mood === "nervous" ? <path d={`M-30 ${-60 + ((d.frame * 1.6) % 30)} q-8 12 0 18 q8 -6 0 -18 Z`} {...pen} strokeWidth={4} /> : null}
     </g>
@@ -137,7 +142,45 @@ const LookActor: React.FC<{ d: ActorDraw }> = ({ d }) => {
   );
 };
 
+/**
+ * The notebook's hand for a composed figure (character/body): see-through ballpoint tubes with a swipe of marker
+ * for skin and cloth, clothes as outlines with highlighter, its own scribbled face.
+ */
+const doodleHand = (id: string): BodyHand => {
+  const tube = (a: P, e: P, h: P, wd: number, sk: string, clothCol: string | null, reach: number, key: string) => (
+    <g key={key} fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d={line(a, e, h)} stroke={PEN} strokeWidth={wd + 8} /><path d={line(a, e, h)} stroke={PAPER} strokeWidth={wd} />
+      <path d={line(a, e, h)} stroke={sk} strokeWidth={wd - 4} opacity={0.55} transform="translate(4 3)" style={{ mixBlendMode: "multiply" }} />
+      {reach > 0 ? <path d={bonePart(a, e, h, reach)} stroke={PAPER} strokeWidth={wd} strokeLinecap="butt" /> : null}
+      {reach > 0 && clothCol ? <path d={bonePart(a, e, h, reach)} stroke={clothCol} strokeWidth={wd - 2} opacity={0.75} transform="translate(5 4)" strokeLinecap="butt" style={{ mixBlendMode: "multiply" }} /> : null}
+    </g>
+  );
+  const mk = (c: string | null) => { if (!c) return null; const m = swipe(c); return m === "ink" ? "#b9c0d6" : m; };
+  return {
+    pen: doodlePen(id + "hx"),
+    ink: PEN,
+    skin: (hex) => skinInk(hex),
+    limb: (a, b, c, w, skin, cloth, reach, _far, key) => tube(a, b, c, w, skin, mk(cloth), cloth ? reach : 0, key),
+    hand: (p, skin, _r, _far, key) => <g key={key}><circle cx={p.x} cy={p.y} r={15} fill={PAPER} stroke={PEN} strokeWidth={4} /><circle cx={p.x + 3} cy={p.y + 2} r={12} fill={skin} opacity={0.55} style={{ mixBlendMode: "multiply" }} /></g>,
+    foot: (p, ang, kind, color, skin, _far, k, key) => (
+      <g key={key} transform={`translate(${p.x} ${p.y}) rotate(${-ang}) scale(${k})`}>
+        {kind === "boots" ? <path d="M-14 -28 h26 v20 q18 0 22 12 q2 8 -8 8 h-36 q-8 0 -6 -12 Z" fill={swipe(color) === "ink" ? `url(#${id}hx)` : PAPER} stroke={PEN} strokeWidth={4} strokeLinejoin="round" />
+          : kind === "shoes" ? <path d="M-12 -8 q-6 20 10 20 h30 q12 -2 6 -12 q-10 -10 -28 -10 Z" fill={swipe(color) === "ink" ? `url(#${id}hx)` : PAPER} stroke={PEN} strokeWidth={4} strokeLinejoin="round" />
+          : <g><path d="M-12 -6 q-6 18 10 18 h26 q10 -2 5 -10 q-9 -9 -25 -8 Z" fill={PAPER} stroke={PEN} strokeWidth={4} strokeLinejoin="round" /><path d="M-10 -4 q-4 14 8 14 h22 q8 -2 4 -8 q-8 -7 -20 -6 Z" fill={skin} opacity={0.55} style={{ mixBlendMode: "multiply" }} />{kind === "sandal" ? <path d="M-14 14 H32 M6 -4 L14 12" {...pen} strokeWidth={4} /> : null}</g>}
+      </g>
+    ),
+    neck: (a, b) => <g><path d={`M${a.x} ${a.y} L${b.x} ${b.y}`} stroke={PEN} strokeWidth={28} strokeLinecap="round" /><path d={`M${a.x} ${a.y} L${b.x} ${b.y}`} stroke={PAPER} strokeWidth={20} strokeLinecap="round" /></g>,
+    head: { frame: { cx: 4, cy: 0, rx: 70, ry: 74, eyes: [{ x: 10, y: -8 }, { x: 46, y: -8 }], mouth: { x: 28, y: 36 } }, draw: (d, layers) => <Face d={{ ...d, char: bareFace(d.char) }} layers={layers} tone={figureOf(d)?.skin} /> },
+    held: (at, d) => heldItem(at, d.held, d),
+    fold: PEN,
+    limbK: 0.62,
+    torsoK: 0.92,
+    defs: (uid) => <defs><pattern id={`${uid}hx`} width={11} height={11} patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 3 H11 M0 8.5 H11" stroke={PEN} strokeWidth={2.6} /></pattern></defs>,
+  };
+};
 const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
+  const fig = figureOf(d);
+  if (fig) { const id = uidOf(d.char.id); return <FigureBody d={d} fig={fig} hand={doodleHand(id)} id={id} />; }
   if (lookOf(d.char)) return <LookActor d={d} />;
   const s = solve(d.pose), c = d.char;
   const top = marker(c.topColor ?? "#3f6fb5") ?? "#8fc8ff", bottom = marker(c.bottomColor ?? "#3b3f52") ?? "#dfe2ec";

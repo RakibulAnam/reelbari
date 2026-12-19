@@ -12,6 +12,7 @@ import { arr, str } from "./ask";
 import { RECIPES } from "../../remotion/place/recipes";
 import { CONDITIONS, CROWDS, PLACE_WEATHERS, SEASONS, WEALTHS } from "../../remotion/place/types";
 import { ERA_YEARS } from "../../remotion/kit/era";
+import { PEOPLE_PROMPT, PeopleSchema, type PersonRaw } from "./kit3";
 
 /**
  * Phase 2 (MASTER item 15): the Supervisor also names, for each place, the place RECIPE the set is composed from and
@@ -73,6 +74,8 @@ You do NOT decide: colours, where people stand, acting, camera.
 
 "roster": everyone in the cast list: { id, kind: lead | support | extra | creature | prop, role, relation }.
 
+${PEOPLE_PROMPT}
+
 "scenes": one per script line, same order:
 - n, place (a place id).
 - present: the ids the line is BETWEEN (the front row): the speaker, who they talk to, who does something. At most 3. Everybody else who is there goes in watchers. A creature from the cast list that the line shows doing something (the cat that runs off with the fish) IS seen in that scene.
@@ -96,7 +99,7 @@ ${JSON.stringify(EXAMPLE_OUT)}
 "music": the reel's music mood: comic | tense | sad | warm | heroic | spooky | none.
 "voices": one per cast id who speaks: { id, voice } with voice one of: ${PRESET_IDS.join(" | ")}. Match the person's age and sex (a grandmother is grandmother, a schoolboy is boy) and give two people of the same age and sex different presets.
 
-Return ONLY JSON: { "why", "places", "carried", "roster", "scenes", "recipes", "tone", "music", "voices" }`;
+Return ONLY JSON: { "why", "places", "carried", "roster", "people", "scenes", "recipes", "tone", "music", "voices" }`;
 }
 
 export function supervisorUser(t: SceneTimeline, seed: Brief): string {
@@ -114,17 +117,17 @@ Write the brief. Return the JSON now.`;
 }
 
 /** the brief's schema with the kit's reel-wide fields (tone, music, voices): the brief itself is read as before */
-const SupervisorKitSchema = SupervisorSchema.extend({ ...KitReelSchema, ...RecipesSchema });
+const SupervisorKitSchema = SupervisorSchema.extend({ ...KitReelSchema, ...RecipesSchema, ...PeopleSchema });
 
 /**
  * The brief, and the kit's reel-wide choices the Supervisor made alongside it (`kit`, empty when it fell back:
  * the code then reads them from the script's words, src/lib/studio/kit.ts).
  */
-export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[] } }> {
-  let kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[] } = {};
+export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[] } }> {
+  let kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[] } = {};
   const { value, source } = await ask(call, "brief", {
     system: supervisorSystem(), user: supervisorUser(t, seed), schema: SupervisorKitSchema,
-    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, voices: raw.voices, recipes: raw.places.slice(0, 3).map((p) => raw.recipes.find((r) => r.place && p.id && r.place.toLowerCase() === p.id.toLowerCase())) } : {}; return b; },
+    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, voices: raw.voices, people: raw.people, recipes: raw.places.slice(0, 3).map((p) => raw.recipes.find((r) => r.place && p.id && r.place.toLowerCase() === p.id.toLowerCase())) } : {}; return b; },
     fallback: () => { kit = {}; return seed; },
     maxTokens: STAFF.brief.maxTokens, temperature: STAFF.brief.temperature, timeoutMs: STAFF.brief.timeoutMs, deadline, label: "script supervisor",
   });

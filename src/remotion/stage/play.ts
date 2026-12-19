@@ -3,7 +3,10 @@ import type { Character, Scene, SceneTimeline, Thing } from "../schema";
 import { computeTimelineMeta } from "../meta";
 import { layoutSet, type Layout, type Placed, type SetPlan, type Spot } from "./catalog";
 import { heightOf } from "./look";
-import { POSES, blendPose, solve, walkPose, type Held, type Mood, type Pose, type PoseName } from "./rig";
+import { POSES, blendPose, figureOf, solve, walkPose, type Held, type Mood, type Pose, type PoseName } from "./rig";
+import type { Figure, Gait } from "../character/body/types";
+import { dimsOf, solveFig } from "../character/body/proportions";
+import { gaitFor, gaitPhase, gaitPose } from "../character/body/gait";
 import { playActions, type Lift } from "./action";
 import type { ActorKey, CamKey, Register, Shot, Staging, Vec3 } from "./types";
 import { curvesAt, curvesFor, valueAt } from "./curves";
@@ -49,7 +52,11 @@ export type ActorNow = { who: string; x: number; y: number; scale: number; layer
   /** contract v2, views: drawn as this variant in the main view (a shadow, a double); moved by somebody else */
   variant?: string; controlledBy?: string;
   /** contract v2, curves and keys: numbers a renderer may use (scale, dx and dy are already applied to x, y and scale) */
-  tune?: { alpha?: number; rot?: number; age?: number; depth?: number; swim?: boolean; float?: boolean; on?: string } };
+  tune?: { alpha?: number; rot?: number; age?: number; depth?: number; swim?: boolean; float?: boolean; on?: string };
+  /** Phase 3: the composed body this actor is drawn as (character/body), present only when the character carries one */
+  fig?: Figure;
+  /** Phase 3: while a composed body walks, its gait, the stage px it covers per frame and where it is in the cycle */
+  stride?: { gait: Gait; vx: number; phase: number } };
 
 /** the newest value of a v2 field on an actor's keys up to global frame g */
 function latest<K extends "scale" | "age" | "depth" | "swim" | "float" | "on">(keys: readonly (ActorKey & { f: number })[], g: number, k: K): ActorKey[K] | undefined {
@@ -61,7 +68,7 @@ function latest<K extends "scale" | "age" | "depth" | "swim" | "float" | "on">(k
 const HOUR_OF: Record<string, number> = { day: 12, evening: 18, night: 23, lit: 21 };
 
 /** Where an actor is and what they are doing at a global frame, from every key up to it. */
-export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: number, spots: Layout["spots"]): ActorNow | null {
+export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: number, spots: Layout["spots"], fig?: Figure | null): ActorNow | null {
   let spot: string | null = null, fromSpot: string | null = null, poseName: PoseName = "stand", prevPose: PoseName = "stand", mood: Mood = "neutral", face: 1 | -1 = 1, held: Held | string = null, emote: string | null = null, emoteAt = 0, look: [number, number] = [0, 0];
   let move: { from: { x: number; y: number; scale: number }; to: { x: number; y: number; scale: number }; f0: number; f1: number; walk: boolean } | null = null;
   let poseAt = -999;
@@ -101,7 +108,15 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
   // a seat or a bed faces one way
   if (arrived && dest.face) face = dest.face;
   let pose: Pose;
-  if (move.walk && !arrived) {
+  let stride: ActorNow["stride"];
+  if (move.walk && !arrived && fig) {
+    // a composed body walks its own gait (a child bounces, an old man shuffles, a saree shortens the step); the
+    // time the walk takes is the same as anybody's, so footfalls and contacts keep their frames
+    const dist = Math.hypot(move.to.x - move.from.x, move.to.y - move.from.y);
+    const gait = gaitFor(fig, mood), phase = gaitPhase(gait, p.t * dist, dimsOf(fig), fig);
+    pose = blendPose(POSES[prevPose] ?? POSES.stand, gaitPose(gait, phase, fig), clamp((g - move.f0) / 5));
+    stride = { gait, vx: dist / Math.max(1, move.f1 - move.f0), phase };
+  } else if (move.walk && !arrived) {
     const dist = Math.hypot(move.to.x - move.from.x, move.to.y - move.from.y);
     pose = blendPose(POSES[prevPose] ?? POSES.stand, walkPose(p.t * (dist / 150)), clamp((g - move.f0) / 5));
   } else {
@@ -116,11 +131,15 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
   const same = !src || src.layer === dest.layer;
   const layer = arrived || same ? dest.layer : "floor";
   const clip = arrived ? dest.clip : same && src?.clip && dest.clip ? dest.clip : !same ? undefined : dest.clip;
-  return { who, x: p.x, y: p.y, scale: p.scale, layer, clip, face, pose, mood, held, emote: emote && g - emoteAt < 48 ? emote : null, emoteAge: g - emoteAt, look, spot, from: fromSpot, moveT: p.t, walking: move.walk && !arrived };
+  const out: ActorNow = { who, x: p.x, y: p.y, scale: p.scale, layer, clip, face, pose, mood, held, emote: emote && g - emoteAt < 48 ? emote : null, emoteAge: g - emoteAt, look, spot, from: fromSpot, moveT: p.t, walking: move.walk && !arrived };
+  if (fig) { out.fig = fig; if (stride) out.stride = stride; }
+  return out;
 }
 
-export const headOf = (a: ActorNow) => { if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.72 }; const s = solve(a.pose); return { x: a.x + s.head.x * a.face * a.scale, y: a.y + s.head.y * a.scale }; };
-export const pointOf = (a: ActorNow, key: "haN" | "hip" | "chest") => { if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.36 }; const s = solve(a.pose); return { x: a.x + s[key].x * a.face * a.scale, y: a.y + s[key].y * a.scale }; };
+/** the joints of an actor's pose, on their own body's lengths (a composed child's head is lower than a grown-up's) */
+const jointsOf = (a: ActorNow) => (a.fig ? solveFig(a.pose, dimsOf(a.fig)) : solve(a.pose));
+export const headOf = (a: ActorNow) => { if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.72 }; const s = jointsOf(a); return { x: a.x + s.head.x * a.face * a.scale, y: a.y + s.head.y * a.scale }; };
+export const pointOf = (a: ActorNow, key: "haN" | "hip" | "chest") => { if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.36 }; const s = jointsOf(a); return { x: a.x + s[key].x * a.face * a.scale, y: a.y + s[key].y * a.scale }; };
 
 
 export type Play = ReturnType<typeof playScene>;
@@ -150,12 +169,15 @@ export function castAt(timeline: SceneTimeline, index: number, g: number) {
   const keysOf = new Map(ids.map((who) => [who, run.flatMap(({ sh, i }) => (sh.actors?.[who] ?? []).map((k) => ({ ...k, f: Math.round(starts[i] + k.t * meta.sceneFrames[i]) }))).sort((a, b) => a.f - b.f)]));
   const actors0 = ids.map((who) => {
     const keys = keysOf.get(who)!;
-    const a = actorAt(who, keys, g, layout.spots);
-    // a designed thing (a ghost, a goat) can act too: it takes spots, moves and speaks, drawn from its parts
+    const char = (timeline.characters ?? []).find((c) => c.id === who);
     const th = things.get(who);
+    // Phase 3: a character with a composed body walks its own gait; its proportions already carry its height
+    const fig = !th && char ? figureOf({ char }) : null;
+    const a = actorAt(who, keys, g, layout.spots, fig);
+    // a designed thing (a ghost, a goat) can act too: it takes spots, moves and speaks, drawn from its parts
     if (a && th) return { ...a, thingPx: Math.min(780, (th.height ?? 1) * 600) };
     // a designed character has its own height: a child is small wherever it stands, sits or lies
-    const tall = a ? heightOf((timeline.characters ?? []).find((c) => c.id === who)) : 1;
+    const tall = a && !fig ? heightOf(char) : 1;
     return a && tall !== 1 ? { ...a, scale: a.scale * tall } : a;
   }).filter((a): a is ActorNow => !!a);
   return { staging, shot, setIdx, plan, things, layout, meta, starts, run, keysOf, actors0 };

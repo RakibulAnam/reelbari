@@ -101,7 +101,9 @@ export const ComicLayer: React.FC<{
   /** grave shots draw no comic marks (tone.ts: implied death is never a laugh) */
   quiet?: boolean;
   W?: number; H?: number;
-}> = ({ contacts, frame, dur, fps = 30, seed, place, style, dark, lang, quiet, W = 1080, H = 1920 }) => {
+  /** rain on open ground: a fall or a stamp throws up mud and water, not a dry dust cloud */
+  wet?: boolean;
+}> = ({ contacts, frame, dur, fps = 30, seed, place, style, dark, lang, quiet, W = 1080, H = 1920, wet }) => {
   if (quiet || !contacts.length) return null;
   const pen = comicPen(style, !!dark), sp = fps / 30;
   const items: React.ReactNode[] = [];
@@ -169,7 +171,7 @@ export const ComicLayer: React.FC<{
     const sd = (s: string) => rand(seed, `contact.${i}.${s}`);
     const key = `c${i}`;
     if (draw === "impact" && age <= LIFE.impact) items.push(<Impact key={key} x={at.x} y={at.y} k={k} age={age} pen={pen} rot={sd("rot") * Math.PI} />);
-    if (draw === "dust" && age <= LIFE.dust) items.push(<Dust key={key} x={at.x} y={at.y} k={k} age={age} pen={pen} seed={seed + i} />);
+    if (draw === "dust" && age <= LIFE.dust) items.push(wet ? <Splash key={key} x={at.x} y={at.y} k={k} age={age} pen={pen} seed={seed + i} /> : <Dust key={key} x={at.x} y={at.y} k={k} age={age} pen={pen} seed={seed + i} />);
     if (draw === "speed" && age <= LIFE.speed) items.push(<Speed key={key} x={at.x} y={at.y} k={k} age={age} pen={pen} dir={c.dir} seed={seed + i} />);
     if (draw === "symbol" && age <= LIFE.symbol) {
       const s = easeBack(age / 6) * k, out = clamp((LIFE.symbol - age) / 6);
@@ -220,6 +222,24 @@ const Dust: React.FC<{ x: number; y: number; k: number; age: number; pen: ComicP
         const r = (24 + n * 6 + rand(seed, `r${i}`) * 10) * k * (0.6 + u * 0.7);
         return <Shape key={i} d={circle(r)} color={pen.key === "flat" ? "#e9dcc4" : "#cdb79a"} pen={pen} w={5} transform={`translate(${(side * spread).toFixed(1)} ${(-r * 0.5 - u * 26 * k - n * 6).toFixed(1)})`} />;
       })}
+    </g>
+  );
+};
+
+/** a muddy splash at the feet in the rain: a low brown spray and drops thrown up and out, falling back as they fade */
+const Splash: React.FC<{ x: number; y: number; k: number; age: number; pen: ComicPen; seed: number }> = ({ x, y, k, age, pen, seed }) => {
+  const u = clamp(age / LIFE.dust), out = 1 - u * u;
+  const mud = pen.key === "flat" ? "#8c7353" : "#7a6650", water = pen.key === "flat" ? "#b9d3e3" : "#9fb8c8";
+  return (
+    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} opacity={out}>
+      {Array.from({ length: 8 }, (_, i) => {
+        const side = i % 2 ? 1 : -1, n = Math.floor(i / 2), sp = (30 + n * 34 + rand(seed, `s${i}`) * 18) * k * (0.5 + u);
+        // each drop flies up and out on a little arc and falls back down
+        const hgt = (50 + rand(seed, `h${i}`) * 60) * k, yy = -hgt * 4 * u * (1 - u) - 6 * k;
+        const r = (7 + rand(seed, `r${i}`) * 6) * k * (1 - u * 0.4);
+        return <Shape key={i} d={circle(r)} color={i % 3 === 0 ? water : mud} pen={pen} w={3} transform={`translate(${(side * sp).toFixed(1)} ${yy.toFixed(1)})`} />;
+      })}
+      <ellipse cx={0} cy={0} rx={(70 + u * 60) * k} ry={(10 + u * 4) * k} fill={mud} opacity={0.55} />
     </g>
   );
 };

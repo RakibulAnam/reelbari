@@ -10,6 +10,7 @@ import { presetFor, readPresetId, PRESET_IDS } from "../voice/presets";
 import { arr, num, str } from "./ask";
 import type { Brief, BriefScene } from "./brief";
 import type { CameraContext, Framing } from "./camera";
+import { roleFor, type PersonRaw } from "./kit3";
 
 /**
  * The Phase 1 kit, directed (MASTER §6 items 10–14): the reel-wide and per-shot choices the new engine layers read —
@@ -276,7 +277,7 @@ function creatureTimbre(words: string, female: boolean): string | undefined {
  * gender and role words; creatures get a timbre (a ghost's reversed echo, a jinn's depth). The voice system's own
  * casting (castVoices) is run once here so the reel's notes say when two people could not be told apart.
  */
-export function castFor(t: SceneTimeline, brief: Brief, ai: { id?: string; voice?: string }[] = []): { cast: CastRecord[]; notes: string[]; source: "ai" | "code" } {
+export function castFor(t: SceneTimeline, brief: Brief, ai: { id?: string; voice?: string }[] = [], people: readonly PersonRaw[] = [], preset?: TonePreset): { cast: CastRecord[]; notes: string[]; source: "ai" | "code" } {
   const notes: string[] = [];
   const asked = new Map(ai.filter((v) => v && v.id && v.voice).map((v) => [v.id!.toLowerCase(), readPresetId(v.voice)]));
   let fromAi = 0;
@@ -289,9 +290,14 @@ export function castFor(t: SceneTimeline, brief: Brief, ai: { id?: string; voice
     const female = c.gender === "female";
     const fits = (p?: string) => !!p && !(female && /man|father|boy|grandfather|kolkata_man/.test(p) && !/woman/.test(p)) && !(!female && /woman|mother|girl|grandmother/.test(p)) && !(c.age === "child" && !/boy|girl/.test(p));
     const pick = asked.get(id);
-    const voice = fits(pick) ? pick! : fits(roleWord) && c.age !== "child" ? roleWord! : presetFor({ gender: c.gender, age: c.age });
+    // Phase 3: the composed body's age band (a teen is drawn as a teen, so is heard as one)
+    const figAge = (c as { figure?: { age?: string } }).figure?.age;
+    const teen = figAge === "teen" && c.age !== "child";
+    const voice = teen && !(pick && /teen/.test(pick)) ? presetFor({ gender: c.gender, age: "teen" }) : fits(pick) ? pick! : fits(roleWord) && c.age !== "child" ? roleWord! : presetFor({ gender: c.gender, age: c.age });
     if (fits(pick)) fromAi++;
-    cast.push({ id, voice, ...(c.age === "child" ? { minor: true } : {}) });
+    // the person's role (tea seller, rickshaw puller, Baul ...) drives their idle, their props and signature action
+    const role = roleFor(c, people.find((p) => (p.id ?? "").toLowerCase() === id), brief, preset);
+    cast.push({ id, voice, ...(role ? { role } : {}), ...(c.age === "child" ? { minor: true } : {}) });
   }
   for (const x of t.things ?? []) {
     if (!x.voice) continue;
@@ -303,7 +309,7 @@ export function castFor(t: SceneTimeline, brief: Brief, ai: { id?: string; voice
     cast.push({ id, voice: pick && PRESET_IDS.includes(pick) ? pick : presetFor({ gender: female ? "female" : "male", age: "adult" }), ...(timbre ? { timbre } : {}) });
   }
   try {
-    const members: CastInput[] = cast.map((r) => { const c = (t.characters ?? []).find((x) => x.id.toLowerCase() === r.id); return { id: r.id, voice: r.voice, timbre: r.timbre, gender: c?.gender, age: c?.age }; });
+    const members: CastInput[] = cast.map((r) => { const c = (t.characters ?? []).find((x) => x.id.toLowerCase() === r.id); const fa = (c as { figure?: { age?: string } } | undefined)?.figure?.age; return { id: r.id, voice: r.voice, timbre: r.timbre, gender: c?.gender, age: c?.age, ...(c && fa ? { look: { gender: c.gender, age: fa } } : {}) }; });
     members.push({ id: "narrator", role: "narrator", gender: t.production?.narrator?.gender ?? (/Nabanita|Tanishaa|Aria|Sonia|Neerja/.test(t.voice?.voiceId ?? "") ? "female" : "male") });
     const done = castVoices(members, { lang: t.language === "en" ? "en" : "bn" });
     notes.push(...done.notes.slice(0, 6).map((n) => `voices: ${n}`));

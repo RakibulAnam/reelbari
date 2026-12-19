@@ -8,6 +8,10 @@ import type { Brief, Look } from "./brief";
 import { NEUTRALS, snapColour } from "./builds";
 import { colourName } from "./palettes";
 import { STAFF } from "./staff";
+import { castLooks, lookBrief, oldFields, toLook2, withColour, type LookRecord } from "../../remotion/character/look";
+import { hash32 } from "../../remotion/stage/seed";
+import { figureFromLook } from "../../remotion/character/wire";
+import { ageOfPerson, eraOfPeople, personText, type PersonRaw } from "./kit3";
 
 /**
  * Casting: how each person looks and sounds, designed for this story. One call per character, all at once.
@@ -36,7 +40,8 @@ export function naturalSkin<T extends { skin?: string | null; id: string }>(c: T
  * their id, name, lines and voice.
  */
 export function creaturesOutOfTheCast(t: SceneTimeline): SceneTimeline {
-  const CREATURE = /alien|এলিয়েন|ভূত|ghost|jinn|জ্বীন|জিন|robot|রোবট|monster|দানব|রাক্ষস|পেত্নী|শাকচুন্নি|dragon|animal|bird|cat|dog|goat|cow|tiger|crow|বিড়াল|কুকুর|ছাগল|গরু|বাঘ|কাক|পাখি/i;
+  // whole words: "cat" is not in "education", কাক (a crow) is not কাকু or কাকা (an uncle), জিন is not জিনিস (a thing)
+  const CREATURE = /\b(?:aliens?|ghosts?|jinns?|robots?|monsters?|dragons?|animals?|birds?|cats?|dogs?|goats?|cows?|tigers?|crows?)\b|এলিয়েন|ভূত|জ্বীন|জিন(?!িস)|রোবট|দানব|রাক্ষস|পেত্নী|শাকচুন্নি|বিড়াল|কুকুর|ছাগল|গরু|বাঘ|কাক(?![ুাি])|পাখি/i;
   const hue = (hex: string) => { const n = parseInt(hex.slice(1), 16), r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < 0.18) return null; return ((mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60); };
   const have = new Set((t.things ?? []).map((x) => x.id));
   const moved = (t.characters ?? []).filter((c) => {
@@ -48,6 +53,41 @@ export function creaturesOutOfTheCast(t: SceneTimeline): SceneTimeline {
   const things = [...(t.things ?? []), ...moved.map((c) => ({ id: c.id, what: `${c.name || c.id}: ${t.production?.cast?.find((x) => x.id === c.id)?.role ?? "a creature in this story"}`.slice(0, 118), height: 0.9, motion: "float" as const, seeThrough: 0, glow: null, parts: [], voice: c.voice ?? "" }))];
   console.info(`[studio] not human, to be designed as creatures: ${moved.map((c) => c.id).join(", ")}`);
   return { ...t, characters: (t.characters ?? []).filter((c) => !moved.includes(c)), things } as SceneTimeline;
+}
+
+/**
+ * The other way round: a writer sometimes lists a plain person as a designed thing ("police: a cheerful policeman
+ * uncle with a cap"). A thing is drawn from shapes, so the policeman came out as a blue box with a face, and he got
+ * no body, no costume, no hands and no role. Anybody among the things who is plainly a human being, and not a ghost,
+ * a statue, a toy or a picture of one, joins the cast as a person, keeping their id, lines and voice. Pure, never
+ * throws; the same timeline comes back when nobody moves.
+ */
+const PERSON_WORDS = /\b(police(?:man|woman)?|constable|officer|guard|soldier|man|woman|men|women|boy|girl|uncle|aunt(?:y|ie)?|mother|father|mom|mum|dad|grand(?:mother|father|ma|pa)|granny|farmer|seller|vendor|shopkeeper|hawker|teacher|doctor|nurse|driver|puller|fisherman|boatman|child|kid|baby|person|lady|gentleman|neighbou?r|beggar|student|chacha|mama|khala|kaku|dadi|nani|nana)\b|পুলিশ|কনস্টেবল|কাকু|চাচা|মামা|খালা|ফুপু|দাদি|দাদা|নানি|নানা|লোক|মহিলা|ছেলে|মেয়ে|শিক্ষক|ডাক্তার|কৃষক|দোকানদার|বিক্রেতা|ড্রাইভার|মাঝি|রিকশাওয়ালা/i;
+const NOT_A_PERSON = /\b(ghost|spirit|jinn|djinn|alien|robot|statue|doll|toy|puppet|scarecrow|mannequin|poster|photo|picture|painting|portrait|figurine|sculpture|cut-?out|car|van|jeep|truck|bus|box|sign|board|shadow|skeleton|zombie|monster|demon|creature|animal|bird|cat|dog|goat|cow|tiger|crow|snake|fish|rat|mouse)\b|ভূত|জ্বীন|জিন|রোবট|দানব|রাক্ষস|পেত্নী|শাকচুন্নি|পুতুল|মূর্তি|ছবি|ছায়া|বিড়াল|কুকুর|ছাগল|গরু|বাঘ|কাক(?![ুাি])|পাখি|সাপ|মাছ/i;
+/** things people carry, wear or ride: a thing named by one of these is the object, whoever it belongs to */
+const OBJECT_WORDS = /\b(umbrellas?|bags?|satchel|hats?|caps?|helmet|turban|uniform|badge|shoes?|sandals?|stick|lathi|baton|whistle|cups?|glass|kettle|bell|wand|book|phone|bicycle|bike|rickshaw|cart|boat|basket|pot|jar|tray|lamp|lantern|letter|parcel|box|kite|ball|bat|flag|sign|board|chair|bench|table|bed|door|clothes|shirt|saree|sari|lungi|scarf|gamchha)\b|ছাতা|ব্যাগ|টুপি|লাঠি|বাঁশি|কাপ|কেতলি|ঘণ্টা|বই|ফোন|সাইকেল|রিকশা|নৌকা|ঝুড়ি|হাঁড়ি|কলসি|প্রদীপ|চিঠি|বাক্স|ঘুড়ি|বল|পতাকা|চেয়ার|বেঞ্চ|টেবিল/i;
+export function peopleOutOfTheThings(t: SceneTimeline): SceneTimeline {
+  try {
+    const have = new Set((t.characters ?? []).map((c) => c.id));
+    const moved = (t.things ?? []).filter((x) => {
+      const words = `${x.id.replace(/[-_]/g, " ")} ${x.what ?? ""}`;
+      // a thing the designer already drew from parts that glows or is see-through is meant to be uncanny: left alone
+      // "a police constable's umbrella" is the umbrella: a person word owned by something ('s) names an object
+      // and a person is the first thing named ("a policeman with a cap" is a man; "an umbrella for the policeman" is not)
+      const what = x.what ?? "", pi = what.search(PERSON_WORDS), oi = what.search(OBJECT_WORDS);
+      const personFirst = pi >= 0 ? oi < 0 || pi < oi : PERSON_WORDS.test(x.id.replace(/[-_]/g, " "));
+      return !have.has(x.id) && !x.glow && !(x.seeThrough > 0.2) && PERSON_WORDS.test(words) && !NOT_A_PERSON.test(words) && personFirst && !OBJECT_WORDS.test(x.id.replace(/[-_]/g, " ")) && !/\w['’]s\b/.test(what);
+    });
+    if (!moved.length) return t;
+    const people = moved.map((x) => {
+      const w = `${x.id} ${x.what ?? ""}`;
+      const female = /\b(woman|women|girl|aunt(?:y|ie)?|mother|mom|mum|grandmother|grandma|granny|lady|nurse|policewoman|khala|dadi|nani)\b|মহিলা|মেয়ে|খালা|ফুপু|দাদি|নানি/i.test(w);
+      const age = /\b(child|kid|baby|boy|girl)\b|ছেলে|মেয়ে/i.test(w) ? "child" : /\b(grand(?:mother|father|ma|pa)|granny|old|elderly)\b|দাদি|দাদা|নানি|নানা|বৃদ্ধ/i.test(w) ? "old" : "adult";
+      return CharacterSchema.parse({ id: x.id, name: "", gender: female ? "female" : "male", age, look: x.what ?? "", voice: x.voice ?? "" });
+    });
+    console.info(`[studio] people listed as things, cast as people: ${moved.map((x) => x.id).join(", ")}`);
+    return { ...t, characters: [...(t.characters ?? []), ...people], things: (t.things ?? []).filter((x) => !moved.includes(x)) } as SceneTimeline;
+  } catch { return t; }
 }
 
 // ───────────── voices ─────────────
@@ -239,8 +279,10 @@ export function repairLook(raw: unknown, base: Character, says: string, own: str
 export type Cast = { characters: Character[]; sheet: NonNullable<Brief["cast"]>; delivery: Record<string, string> };
 
 /** One character, finished: the drawn look in its slot colour, the old fields beside it, the voice sentence. */
-export function finishCharacter(base: Character, raw: CastingRaw | null, slot: number, index: number, look: Look): { character: Character; voice: VoiceSpec } {
+export function finishCharacter(base: Character, raw: CastingRaw | null, slot: number, index: number, look: Look, kit?: { look: LookRecord; style?: string }): { character: Character; voice: VoiceSpec } {
   const topColor = look.clothes[slot % look.clothes.length];
+  // nobody could design them: the look kit composes them (a seeded, distinct person, not one fixed puppet)
+  if (!raw && kit?.look) return finishFromKit(base, kit.look, topColor, kit.style);
   const vd = voiceDefault(base);
   const voice: VoiceSpec = raw ? { pitch: pick(PITCHES, raw.voice.pitch, vd.pitch), pace: pick(PACES, raw.voice.pace, vd.pace), energy: pick(ENERGIES, raw.voice.energy, vd.energy), brief: raw.voice.brief ?? "" } : vd;
   // the old fields, at their nearest values (CharacterSchema maps synonyms and leaves out what it does not know)
@@ -259,7 +301,83 @@ export function finishCharacter(base: Character, raw: CastingRaw | null, slot: n
   return { character, voice };
 }
 
-export function castingUser(t: SceneTimeline, brief: Brief, c: Character, suggested: number, look: Look): string {
+/** a voice that agrees with the kit's look: the preset's age and gender, said in the casting director's words */
+const KIT_VOICE: Record<string, Omit<VoiceSpec, "brief">> = {
+  boy: { pitch: "high", pace: "fast", energy: "lively" }, girl: { pitch: "high", pace: "fast", energy: "lively" },
+  teen_boy: { pitch: "mid", pace: "fast", energy: "lively" }, teen_girl: { pitch: "high", pace: "medium", energy: "lively" },
+  young_man: { pitch: "mid", pace: "medium", energy: "lively" }, young_woman: { pitch: "high", pace: "medium", energy: "warm" },
+  adult_man: { pitch: "mid", pace: "medium", energy: "calm" }, adult_woman: { pitch: "mid", pace: "medium", energy: "calm" },
+  father: { pitch: "low", pace: "medium", energy: "stern" }, mother: { pitch: "mid", pace: "medium", energy: "warm" },
+  grandfather: { pitch: "low", pace: "slow", energy: "warm" }, grandmother: { pitch: "low", pace: "slow", energy: "warm" },
+  heavy_man: { pitch: "low", pace: "slow", energy: "gruff" },
+};
+
+/**
+ * A person composed by the look kit (src/remotion/character/look), painted in their palette slot. The kit kept the
+ * reel's gender and age, so the old fields, the drawing and the voice all agree.
+ */
+export function finishFromKit(base: Character, kit: LookRecord, topColor: string, style?: string): { character: Character; voice: VoiceSpec } {
+  const rec = withColour(kit, topColor);
+  const o = oldFields(rec);
+  const look2 = toLook2(rec, { style });
+  const voice: VoiceSpec = { ...(KIT_VOICE[rec.voice.preset] ?? voiceDefault(base)), brief: "" };
+  const old = CharacterSchema.safeParse({ ...base, build: o.build, hair: o.hair, top: o.top, bottom: o.bottom, extras: o.extras, id: base.id, name: base.name, gender: base.gender, age: base.age });
+  const c0 = old.success ? old.data : base;
+  const character: Character = {
+    ...c0, skin: look2.skin, topColor, bottomColor: o.bottomColor, hairColor: o.hairColor,
+    look: (base.look?.trim() || rec.says).slice(0, 700),
+    voice: base.voice?.trim() ? base.voice : voiceLine(voice, base.gender, base.age),
+    ...({ look2 } as object),
+  } as Character;
+  return { character, voice };
+}
+
+/** what the kit reads about each person: their name, role, personality, relation and any description */
+function kitText(t: SceneTimeline, brief: Brief, c: Character): string {
+  const role = t.production?.cast?.find((x) => x.id === c.id);
+  const r = brief.roster.find((x) => x.id === c.id);
+  return [c.name, r?.role || role?.role, role?.personality, r?.relation, c.look].filter(Boolean).join(". ").slice(0, 600);
+}
+/** the reel's era as the staging wrote it (a key, a list, or the full track), else now */
+function reelEra(t: SceneTimeline): string | undefined {
+  const e = (t as { staging?: { eras?: unknown } }).staging?.eras;
+  if (typeof e === "string") return e;
+  if (Array.isArray(e) && typeof e[0] === "string") return e[0];
+  if (e && typeof e === "object") { const o = e as { default?: unknown; list?: unknown[] }; if (typeof o.default === "string") return o.default; if (Array.isArray(o.list) && typeof o.list[0] === "string") return o.list[0]; }
+  return undefined;
+}
+/**
+ * The whole cast composed by the look kit, distinct from each other, seeded by the reel (same script, same people).
+ * `people` is the Supervisor's description of each person (looks, job, era, culture, age): it goes first in what the
+ * kit reads, so the looks are true to the script; without it the kit reads the cast list's own words.
+ */
+export function kitCast(t: SceneTimeline, brief: Brief, chars: readonly Character[], people?: readonly PersonRaw[]): LookRecord[] {
+  try {
+    const role = (c: Character) => { const w = `${t.production?.cast?.find((x) => x.id === c.id)?.role ?? ""} ${brief.roster.find((x) => x.id === c.id)?.role ?? ""}`.toLowerCase(); return /villain|ভিলেন|খলনায়ক/.test(w) ? "villain" : /\bhero(ine)?\b|নায়ক|নায়িকা/.test(w) ? "hero" : undefined; };
+    const of = (c: Character) => (people ?? []).find((p) => (p.id ?? "").toLowerCase() === c.id);
+    // the reel schema has no teen or middle age: the Supervisor's finer band wins where it agrees with the reel's
+    const ageOf = (c: Character) => { const a = ageOfPerson(of(c)); return a && (c.age === "young" ? a === "teen" || a === "young" : c.age === "adult" ? a === "adult" || a === "middle" || a === "young" : false) ? a : c.age; };
+    return castLooks(chars.map((c) => ({ id: c.id, text: people?.length ? personText(c, of(c), brief, t) : kitText(t, brief, c), gender: c.gender, age: ageOf(c), role: role(c) })), { seed: hash32(`${t.title ?? ""}|${brief.logline}`), era: reelEra(t) ?? eraOfPeople(people) });
+  } catch { return []; }
+}
+
+/**
+ * The composed body for a finished character (MASTER item 22): built from the kit's record so look and body agree,
+ * painted in the character's final colour and skin. The 2D styles draw it (skirt legs, gaits, swinging hair).
+ */
+export function withFigure(c: Character, rec: LookRecord | undefined, seed: number, designed = false): Character {
+  if (!rec) return c;
+  try {
+    // a designer who dressed them differently from the kit (a saree where the kit had a kameez) keeps their design
+    if (designed && String(c.top) !== oldFields(rec).top) return c;
+    const fig = figureFromLook(withColour(rec, c.topColor ?? rec.colour), seed);
+    if (!fig) return c;
+    const skin = c.look2?.skin ?? c.skin ?? fig.skin;
+    return { ...c, figure: { ...fig, skin } } as Character;
+  } catch { return c; }
+}
+
+export function castingUser(t: SceneTimeline, brief: Brief, c: Character, suggested: number, look: Look, kit?: LookRecord): string {
   const role = t.production?.cast?.find((x) => x.id === c.id);
   const r = brief.roster.find((x) => x.id === c.id);
   const others = (t.characters ?? []).filter((o) => o.id !== c.id).map((o) => `${o.id} (${o.age} ${o.gender}${t.production?.cast?.find((x) => x.id === o.id)?.role ? `, ${t.production.cast.find((x) => x.id === o.id)!.role}` : ""})`).join("; ");
@@ -268,7 +386,7 @@ export function castingUser(t: SceneTimeline, brief: Brief, c: Character, sugges
 Tone: ${brief.tone || "light"}. Where: ${brief.places.map((p) => p.name).join(", ")}.
 Design: id "${c.id}" (${c.name || c.id}), ${c.age} ${c.gender}. ${[r?.role || role?.role, role?.personality, r?.relation].filter(Boolean).join("; ") || "a person in this story"}
 Suggested clothes slot: c${suggested + 1} (${colourName(look.clothes[suggested])}).
-The rest of the cast (look different from them): ${others || "nobody else"}${lines.length ? `\nTheir lines: ${lines.join(" / ")}` : ""}
+The rest of the cast (look different from them): ${others || "nobody else"}${lines.length ? `\nTheir lines: ${lines.join(" / ")}` : ""}${kit ? `\nA starting point from the costume kit, already made distinct from the rest of the cast (keep it unless the story needs otherwise): ${lookBrief(kit)}` : ""}
 
 Design them. Return the JSON now. Keep the id "${c.id}".`;
 }
@@ -335,22 +453,23 @@ export function diversify(cast: Character[]): Character[] {
  * Designs the whole cast, one call per person, side by side. A person nobody answered for keeps the writer's
  * design in a palette slot. No two people share a top colour.
  */
-export async function designCast(call: Caller | null, t: SceneTimeline, brief: Brief, look: Look, deadline?: number): Promise<{ cast: Cast; sources: Source[] }> {
+export async function designCast(call: Caller | null, t: SceneTimeline, brief: Brief, look: Look, deadline?: number, people?: readonly PersonRaw[]): Promise<{ cast: Cast; sources: Source[] }> {
   const cap = CONTRACT[t.template]?.characters[1] ?? 4;
   const speaks = new Set(t.scenes.map((s) => s.speaker));
   // more people than the art style shows well: those with lines stay
   const all = t.characters ?? [];
   const chars = all.length > cap ? [...all].sort((x, y) => Number(speaks.has(y.id)) - Number(speaks.has(x.id))).slice(0, cap).sort((x, y) => all.indexOf(x) - all.indexOf(y)) : all;
   const system = castingSystem(t.template, look);
+  const kit = kitCast(t, brief, chars, people);
   const answers = await Promise.all(chars.map((c, i) => ask<CastingRaw, CastingRaw | null>(call, "characters", {
-    system, user: castingUser(t, brief, c, i % look.clothes.length, look), schema: CastingSchema,
+    system, user: castingUser(t, brief, c, i % look.clothes.length, look, kit[i]), schema: CastingSchema,
     // an answer with neither a drawing nor the plain words has nothing in it
     repair: (raw) => (cleanLook(raw.look2) || raw.hair || raw.top ? raw : null),
     fallback: () => null,
     maxTokens: STAFF.casting.maxTokens, temperature: STAFF.casting.temperature, timeoutMs: STAFF.casting.timeoutMs, deadline, label: `casting (${c.id})`,
   })));
   const slots = assignSlots(answers.map((a, i) => a.value?.clothes ?? `c${(i % look.clothes.length) + 1}`), look.clothes.length);
-  const done0 = chars.map((c, i) => finishCharacter(c, answers[i].value, slots[i], i, look));
+  const done0 = chars.map((c, i) => finishCharacter(c, answers[i].value, slots[i], i, look, kit[i] ? { look: kit[i], style: t.template } : undefined));
   const varied = diversify(done0.map((d) => d.character));
   // no two people in a cast share a voice: a second person of the same kind gets the next timbre
   const heard = new Set<string>();
@@ -362,7 +481,9 @@ export async function designCast(call: Caller | null, t: SceneTimeline, brief: B
       heard.add(line);
       c = { ...c, voice: line };
     }
-    return { ...d, character: c };
+    // the composed body, from the same record the look came from (a person the designer drew keeps the kit's body
+    // and the designer's colours)
+    return { ...d, character: withFigure(c, kit[i], hash32(`${t.title ?? ""}|${c.id}`), !!answers[i]?.value) };
   });
   const delivery = Object.fromEntries(done.map((d) => [d.character.id, `${ENERGY_WORD[d.voice.energy]}, speaking ${PACE_WORD[d.voice.pace]}`]));
   console.info(`[studio] cast: ${done.map((d, i) => `${d.character.id} c${slots[i] + 1} ${colourName(d.character.topColor ?? "#888888")} ${d.character.top}, ${d.character.hair}`).join(" | ")}`);

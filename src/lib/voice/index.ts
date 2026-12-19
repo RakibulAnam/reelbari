@@ -17,6 +17,11 @@ export { EFFECTS, EFFECT_IDS, buildGraph, readEffects } from "./chains";
 export { supplierOrder } from "./config";
 export { mixLines, speakTogether, voiceLine, type VoicedLine } from "./line";
 export { speakerSignal } from "./wav";
+import { possessedVoice, possessionAt, type PossessionKey } from "../../remotion/character/states/possession";
+import { minorsOf } from "../../remotion/stage/contract";
+import { toneAt } from "../../remotion/stage/tone";
+import { eraAt } from "../../remotion/stage/eras";
+import type { Staging } from "../../remotion/stage/types";
 
 type RawCast = { id?: unknown; voice?: unknown; timbre?: unknown; role?: unknown; canon?: unknown };
 
@@ -39,7 +44,9 @@ export function reelVoices(timeline: SceneTimeline): { voices: Record<string, Ca
   const members: CastInput[] = [];
   for (const c of timeline.characters ?? []) {
     const r = byId.get(c.id.toLowerCase());
-    members.push({ id: c.id, gender: c.gender, age: c.age, voice: r?.voice, timbre: r?.timbre, role: r?.role, canon: r?.canon });
+    // a composed body's age band (a teen drawn as a teen) is the voice's too
+    const fa = (c as { figure?: { age?: string } }).figure?.age;
+    members.push({ id: c.id, gender: c.gender, age: c.age, voice: r?.voice, timbre: r?.timbre, role: r?.role, canon: r?.canon, ...(fa ? { look: { gender: c.gender, age: fa } } : {}) });
   }
   for (const t of timeline.things ?? []) {
     if (!t.voice) continue;
@@ -97,6 +104,23 @@ async function wavDuration(buf: Buffer): Promise<number> {
 }
 
 /**
+ * Whether the speaker of a scene is possessed while the line is said (the scene's shot carries `controlledBy` on
+ * them), and whose voice and which effect chain the line then takes (character/states possessedVoice). Null when
+ * nobody controls them, or on any error: the line is then the speaker's own.
+ */
+function possessedLine(timeline: SceneTimeline, scene: Scene, who: string, effects: string[]): { voiceOf: string; effects: string[]; switched: boolean } | null {
+  try {
+    const st = timeline.staging as Staging | undefined;
+    const i = timeline.scenes.indexOf(scene);
+    const keys = st?.shots?.[i]?.actors?.[who];
+    if (!Array.isArray(keys) || !keys.some((k) => k && typeof k.controlledBy === "string" && k.controlledBy)) return null;
+    const minor = minorsOf(timeline.characters, st?.cast).has(who);
+    const p = possessionAt(who, keys as unknown as PossessionKey[], 0.6, { tone: st?.tone ? toneAt(st.tone, i, eraAt(st.eras, i).era) : null, minor, cast: st?.cast, sec: scene.audioDurationSec ?? scene.durationSec ?? 4 });
+    return possessedVoice(who, p, effects);
+  } catch { return null; }
+}
+
+/**
  * The voice for one scene. Production: Gemini designed voice acting (characters keep their own voice, the
  * narrator keeps one voice across reels), with Edge TTS as the fallback. Pro (OpenAI) voices stay as chosen.
  */
@@ -111,9 +135,11 @@ export async function voiceScene(timeline: SceneTimeline, scene: Scene): Promise
   if (reel) {
     const sp = lineSpeaker(timeline, scene);
     const who = sp.kind === "narrator" ? "narrator" : sp.id.toLowerCase();
-    const v = reel.voices[who] ?? reel.voices.narrator;
+    // Phase 3 (A2): a possessed speaker's line is heard in the spirit's voice chain once the spirit is in
+    const held = sp.kind === "narrator" ? null : possessedLine(timeline, scene, who, lineEffects(scene, false));
+    const v = (held?.switched ? reel.voices[held.voiceOf] : undefined) ?? reel.voices[who] ?? reel.voices.narrator;
     if (v) {
-      const r = await voiceLine(text, v, { lang: timeline.language === "en" ? "en" : "bn", effects: lineEffects(scene, sp.kind === "narrator") });
+      const r = await voiceLine(text, v, { lang: timeline.language === "en" ? "en" : "bn", effects: held?.switched ? held.effects : lineEffects(scene, sp.kind === "narrator") });
       const engine = r.supplier === "edge" || r.supplier === "none" ? "edge" : r.supplier === "gemini" ? "gemini" : "preset";
       return { audio: r.audio, durationSec: r.durationSec, words: r.words, mime: r.mime, engine, ref: `preset:${r.ref}` };
     }

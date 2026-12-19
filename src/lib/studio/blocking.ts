@@ -5,10 +5,11 @@ import { EMOTES, VFX_KINDS } from "../../remotion/stage/types";
 import { arr, ask, bool, num, str, type Caller, type Source } from "./ask";
 import type { Brief, BriefScene } from "./brief";
 import type { BuiltPiece } from "./builds";
-import { effectsFromWords } from "./effects";
+import { cuesIn, effectsFromWords } from "./effects";
 import { KitShotSchema, type KitShotRaw } from "./kit";
 import { KIT2_PROMPT, Kit2ShotSchema, type Kit2ShotRaw } from "./kit2";
 import { STAFF } from "./staff";
+import { KIT3_PROMPT, Kit3ActorSchema, Kit3ShotSchema, type Kit3ShotRaw } from "./kit3";
 
 /**
  * The Director: blocks the actors for one run of scenes that play in the same built set: where each person
@@ -20,7 +21,9 @@ export type ShotOut = { set: number; say: string | null; camera: Record<string, 
   /** the kit fields the Director wrote for this shot (hour, rain, writes, paints), read and checked by kit.ts */
   kit?: KitShotRaw;
   /** the Phase 2 fields the Director wrote (water, crowd, ride, rock, sit, lighting, paths), read and checked by kit2.ts */
-  kit2?: Kit2ShotRaw };
+  kit2?: Kit2ShotRaw;
+  /** the Phase 3 fields the Director wrote (binds, combat), read and checked by kit3.ts */
+  kit3?: Kit3ShotRaw };
 export type RunContext = {
   set: number;
   /** scene indexes of the run, in order */
@@ -59,6 +62,7 @@ You do NOT decide: the camera, the set, who is in a scene (given as "seen"), cos
 - writes: ONLY when somebody writes, or words appear written, in this scene: [{ at, on: a piece id or the writer's id (paper in the hand), text: the exact words written (at most 6 words, in the script's language), medium: pen | chalk | marker | spray | brush | neon | sand | steam | carve | print, by: who writes }].
 - paints: ONLY when somebody paints or draws alpana, mehndi, a mural or rickshaw art: [{ at, on: floor | wall | hand | a piece id, image: alpana | mehndi | mural | rickshaw, medium: brush | chalk | rice_paste | mehndi | spray | ink | crayon, by }].
 ${KIT2_PROMPT}
+${KIT3_PROMPT}
 - vfx: light, energy, smoke, steam, fire and magic, drawn over the picture: { at, kind, from, to, color } with kind ${VFX_KINDS.join(" | ")}. from / to: a person's id, a piece id, a thing id, or "sky". A spell or blast sent at somebody is a bolt (or beam) from the one who sends it to its target; sent back, it is a second bolt the other way. Whatever THE SHOT says glows, sparks, steams, smokes, burns, shields or bursts gets its vfx at that moment, on who or what it is. color: a hex colour when the shot names one ("emerald" #2ecc71, "marigold" #f5a623). At most 4 per shot.
 
 RULES
@@ -84,7 +88,7 @@ export function directorUser(t: SceneTimeline, brief: Brief, run: RunContext): s
   const cast = [...seen].map((id) => {
     const c = (t.characters ?? []).find((x) => x.id === id);
     const r = brief.roster.find((x) => x.id === id);
-    return c ? `${id} (${c.name || id}: ${c.age} ${c.gender}${r?.role ? `, ${r.role}` : ""})` : `${id} (a creature: ${r?.role ?? ""}; it stands or floats, it has no acts and holds nothing)`;
+    return c ? `${id} (${c.name || id}: ${c.age === "child" ? "a CHILD" : c.age} ${c.gender}${r?.role ? `, ${r.role}` : ""})` : `${id} (a creature: ${r?.role ?? ""}; it stands or floats, it has no acts and holds nothing)`;
   }).join("; ");
   const carried = (t.things ?? []).filter((x) => !seen.has(x.id) && !run.pieces.some((p) => p.order.id === x.id.replace(/-/g, "")) && ((x.height ?? 1) <= 0.7 || (brief.carried ?? []).some((c) => c.id === x.id))).map((x) => `${x.id} (${x.what})`).join("; ");
   const pieces = run.pieces.map((p) => { const own = run.spots.filter((s) => s.name.startsWith(`${p.order.id}.`)); return `- ${p.order.id}: ${p.order.what} (${p.order.use})${own.length ? `. Spots: ${own.map((s) => `${s.name} (${s.kind})`).join(", ")}` : ". On the wall, no spots"}`; }).join("\n");
@@ -108,17 +112,21 @@ Block them. Return the JSON now.`;
 export const BlockingSchema = z.object({
   shots: arr(z.object({
     n: num,
-    actors: arr(z.object({ who: str(24), at: num, spot: str(40), act: str(16), mood: str(12), hold: str(24), face: str(8), walk: bool, emote: str(10) }), 12),
+    actors: arr(z.object({ who: str(24), at: num, spot: str(40), act: str(16), mood: str(12), hold: str(24), face: str(8), walk: bool, emote: str(10), ...Kit3ActorSchema }), 12),
     pieces: arr(z.object({ at: num, piece: str(24), open: num, knock: num, value: num, on: num, over: num }), 6),
     fx: arr(z.object({ at: num, text: str(16), on: str(24) }), 2),
     actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(40), to: str(40), result: str(8), count: num }), 4),
     vfx: arr(z.object({ at: num, kind: str(12), from: str(40), to: str(40), color: str(12) }), 4),
     ...KitShotSchema,
     ...Kit2ShotSchema,
+    ...Kit3ShotSchema,
   }), 12),
 });
 export type BlockingRaw = z.infer<typeof BlockingSchema>;
 
+/** effects that are magic, not weather or cooking: kept only in a story that has magic in it */
+const SPELL_KINDS = new Set(["bolt", "beam", "shield", "runes"]);
+const MAGIC_WORDS = /\b(?:magic\w*|spells?|wands?|wizards?|witch\w*|sorcer\w*|enchant\w*|curses?|jinn|djinn|genie|ghosts?|spirits?|superhero\w*|super ?powers?|magical powers?|laser|robots?|aliens?|sci-?fi|fantasy|jadu)\b|জাদু|যাদু|মন্ত্র|জাদুকর|ডাইনি|জ্বীন|জিন|ভূত|অভিশাপ|তন্ত্র|অলৌকিক|সুপারহিরো/i;
 const ACT_FOR: Record<Mood, string> = { happy: "cheer", sad: "slump", angry: "handsHips", shock: "startled", nervous: "think", stern: "armsCrossed", deadpan: "shrug", sleepy: "slump", neutral: "point" };
 const OFF = (spot: string | undefined) => !!spot && /^off/i.test(spot);
 
@@ -128,6 +136,7 @@ const OFF = (spot: string | undefined) => !!spot && /^off/i.test(spot);
  * the brief lists a third; everybody seen has a place; every scene has something happening in it.
  */
 export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunContext, cast: Set<string>, alive: Set<string>, language: "bn" | "en" = "bn", carry?: Map<string, string>): ShotOut[] {
+  const storyMagic = MAGIC_WORDS.test([brief.logline, brief.genre, ...(brief.scenes ?? []).map((x) => x.seen)].filter((x) => typeof x === "string").join(" "));
   // a run cut into several calls carries on where the call before it left everybody
   const stage = carry ?? new Map<string, string>();
   const continued = stage.size > 0;
@@ -167,7 +176,10 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
       const key: Record<string, unknown> = { ...a, who };
       if (!stage.has(who) && !a.spot) key.spot = home(who, s, sceneIdx);
       if (typeof key.spot === "string") { if (leaving) stage.delete(who); else { stage.set(who, key.spot); placed.add(who); } }
-      if (alive.has(who)) { delete key.act; delete key.hold; }
+      // a creature has no acts, holds nothing, plays no job and keeps no body state (Phase 3 fields are for people)
+      if (alive.has(who)) { delete key.act; delete key.hold; delete key.do; delete key.state; delete key.age; }
+      // a body is only taken over by somebody in the cast (a ghost the story designed); rule 35 is checked later
+      if (typeof key.controlledBy === "string" && !cast.has(key.controlledBy.toLowerCase())) delete key.controlledBy;
       actors.push(key);
     }
     // everybody seen is somewhere; a new arrival walks in when the scene is an entrance
@@ -222,6 +234,10 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     const known = new Set([...cast, ...run.pieces.map((p) => p.order.id), "sky"]);
     let vfx: Record<string, unknown>[] = (given?.vfx ?? []).filter((v) => v.kind && (VFX_KINDS as readonly string[]).includes(v.kind) && (!v.from || known.has(v.from.toLowerCase()) || cast.has(v.from))).map((v) => ({ ...v, from: v.from?.toLowerCase(), to: v.to?.toLowerCase(), at: v.at ?? 0.4 }));
     const words = s.seen ?? "";
+    // spell light (a bolt, a beam, a shield, runes) only in a story with magic in it, or where the shot's words name
+    // that very effect: a director once put a glowing shield round a girl on her father's shoulders in a rain story
+    const spelled = storyMagic || MAGIC_WORDS.test(words), named = new Set(cuesIn(words).map((c) => c.kind));
+    vfx = vfx.filter((v) => !SPELL_KINDS.has(String(v.kind)) || spelled || named.has(v.kind as never));
     if (words) {
       const doer = present.includes(s.speaker) ? s.speaker : present[0];
       const read = effectsFromWords(words, doer, present.find((w) => w !== doer), run.pieces.map((p) => ({ id: p.order.id, what: p.order.what })));
@@ -235,7 +251,10 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     // the Phase 2 fields too: kit2.ts keeps them only where the shot's words ask for them
     const kit2: Kit2ShotRaw = {};
     if (given) for (const k of Object.keys(Kit2ShotSchema) as (keyof Kit2ShotRaw)[]) { const v = (given as Record<string, unknown>)[k]; if (v !== undefined) kit2[k] = v; }
-    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}), ...(Object.keys(kit2).length ? { kit2 } : {}) };
+    // and the Phase 3 fields: kit3.ts keeps binds and a fight only where the shot's words show them
+    const kit3: Kit3ShotRaw = given ? { binds: (given as Record<string, unknown>).binds, combat: (given as Record<string, unknown>).combat } : {};
+    const hasKit3 = kit3.binds !== undefined || kit3.combat !== undefined;
+    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}), ...(Object.keys(kit2).length ? { kit2 } : {}), ...(hasKit3 ? { kit3 } : {}) };
   });
 }
 

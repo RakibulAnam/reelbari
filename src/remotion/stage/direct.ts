@@ -6,6 +6,12 @@ import { ACTION_KINDS, EMOTES, VFX_KINDS, WEATHERS, type Action, type ActorKey, 
 import { ACTOR_V2_KEYS, CAM_V2_KEYS, SHOT_V2_KEYS, STAGING_V2_KEYS, cleanStaging, minorsOf, readActorV2, readCamV2, readShotIds, readShotV2, readStagingV2, readTextFx, type ShotCtx } from "./contract";
 import { readEras } from "./eras";
 import { PRESETS, DEFAULT_PRESET } from "./tone";
+import { readDelta } from "../character/states/persistent";
+import { readMotion } from "../character/roles/motion";
+import { PROP_GRIPS, readProp } from "../character/hands/grips";
+
+/** props the role kit can draw (roles/props.tsx PROP_ART), named here so this file stays free of drawing code */
+const PROP_ART_IDS = new Set(["kettle", "tea_glass", "chalk", "pen", "cane", "lathi", "baton", "register", "file", "clipboard", "whistle", "walkie", "stethoscope", "ektara", "staff", "tasbih", "net", "oar", "pole", "sickle", "plough", "basket", "trunk", "gamchha", "umbrella", "broom", "kolshi", "tray", "gavel", "mic", "ladle", "dhak", "trumpet", "flask", "camera", "scissors", "tape", "wrench", "letters", "fishing_rod", "school_bag", "hand_bell", "lamp", "card"]);
 
 /**
  * What a director hands in (the AI, or a person), and the check that turns it into a staging the engine can
@@ -20,6 +26,9 @@ const bool = z.preprocess((v) => (typeof v === "boolean" ? v : v === "true" ? tr
 /** contract v2 fields pass through the schema as they are; contract.ts reads and repairs them */
 const loose = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, z.unknown().optional()])) as { [P in K]: z.ZodOptional<z.ZodUnknown> };
 
+/** Phase 3 actor fields (read by readActorP3 below) */
+const ACTOR_P3_KEYS = ["state", "states", "limits", "do"] as const;
+
 export const DirectionSchema = z.object({
   sets: arr(z.object({
     place: str(12), light: str(12), wall: str(9), floor: str(9), backdrop: str(12),
@@ -29,7 +38,7 @@ export const DirectionSchema = z.object({
     set: num,
     say: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null), z.string().nullable()),
     camera: arr(z.object({ at: num, shot: str(10), on: str(24), cut: bool, angle: str(6), ...loose(CAM_V2_KEYS) }), 3),
-    actors: arr(z.object({ who: str(24), at: num, spot: str(40), act: str(16), mood: str(12), hold: str(24), face: str(8), walk: bool, emote: str(10), ...loose(ACTOR_V2_KEYS) }), 12),
+    actors: arr(z.object({ who: str(24), at: num, spot: str(40), act: str(16), mood: str(12), hold: str(24), face: str(8), walk: bool, emote: str(10), ...loose(ACTOR_V2_KEYS), ...loose(ACTOR_P3_KEYS) }), 12),
     pieces: arr(z.object({ at: num, piece: str(20), open: num, knock: num, value: num, on: num, over: num }), 6),
     fx: arr(z.object({ at: num, text: str(16), on: str(20) }), 2),
     actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(24), to: str(40), result: str(8), count: num }), 4),
@@ -42,6 +51,28 @@ export const DirectionSchema = z.object({
   ...loose(STAGING_V2_KEYS),
 });
 export type Direction = z.infer<typeof DirectionSchema>;
+
+/**
+ * Phase 3 fields on an actor key, read leniently: `state` (persistent body states: "wet", "bandaged:head",
+ * { add, remove, for }), `limits` (a horror range for a ghost body), `do` (a role's signature action, or a named
+ * action from the motion list). Unknown values are left out with a note; nothing else changes.
+ */
+function readActorP3(a: Record<string, unknown>, who: string, i: number, notes: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const st = a.state ?? a.states;
+  if (st !== undefined && st !== null && st !== "") {
+    const clean = typeof st === "string" ? st.trim().slice(0, 80) : Array.isArray(st) ? st.filter((x) => typeof x === "string").slice(0, 8).map((x) => (x as string).trim().slice(0, 40)) : st && typeof st === "object" ? st : undefined;
+    if (clean !== undefined && readDelta(clean)) out.state = clean;
+    else notes.push(`scene ${i + 1}: ${who}'s state "${String(st).slice(0, 40)}" is not one the engine knows; left out`);
+  }
+  if (typeof a.limits === "string" && a.limits.trim()) out.limits = a.limits.trim().toLowerCase().slice(0, 16);
+  if (a.do !== undefined && a.do !== null && a.do !== "") {
+    const d = a.do === true ? "signature" : typeof a.do === "string" ? a.do.trim().toLowerCase().replace(/[\s-]+/g, "_").slice(0, 24) : "";
+    if (d === "signature" || readMotion(d)) out.do = d;
+    else notes.push(`scene ${i + 1}: ${who}'s action "${String(a.do).slice(0, 24)}" is not in the motion list; left out`);
+  }
+  return out;
+}
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const hex = (v: string | undefined, d: string) => (v && HEX.test(v) ? v.toLowerCase() : d);
@@ -214,7 +245,9 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
       if (a.act || key.at) key.pose = poseFor(act, now.kind);
       if (a.mood) key.mood = pick(MOODS, a.mood, "neutral") as Mood;
       // a hand holds one of the rig's own items, or a thing designed for this story (and never itself)
-      const hold = a.hold === "none" || a.hold === "null" ? null : (HOLDS as readonly string[]).includes(a.hold ?? "") ? (a.hold as Held) : a.hold && things.has(a.hold) && a.hold !== who ? a.hold : undefined;
+      // Phase 3: a prop the grip table knows (an umbrella, a kettle, a broom) is held too, drawn in a shaped hand
+      const gripProp = a.hold ? readProp(a.hold) : "";
+      const hold = a.hold === "none" || a.hold === "null" ? null : (HOLDS as readonly string[]).includes(a.hold ?? "") ? (a.hold as Held) : a.hold && things.has(a.hold) && a.hold !== who ? a.hold : gripProp && (PROP_GRIPS[gripProp] || PROP_ART_IDS.has(gripProp)) && !things.has(who) ? gripProp : undefined;
       if (a.emote) key.emote = (EMOTES as readonly string[]).includes(a.emote) ? (a.emote as Emote) : undefined;
       if (hold !== undefined) key.hold = hold;
       else if (act === "phone") key.hold = "phone";
@@ -231,6 +264,7 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
       // contract v2: views, water, per-actor numbers (a number written as a curve becomes a curve on the actor)
       const v2 = readActorV2(a, who, ctx);
       Object.assign(key, v2.key);
+      if (!things.has(who)) Object.assign(key, readActorP3(a as Record<string, unknown>, who, i, notes));
       actorCurves.push(...v2.curves);
       (actors[who] ??= []).push(key);
     }

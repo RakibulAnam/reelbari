@@ -24,6 +24,8 @@ import { World3D, actor3, head3, joint3, lift3, piece3, x3 } from "./world";
 import { CENTRE, SKY, TitleCard, VfxLayer, WeatherLayer, bubbleFade, type Anchor, type Pt } from "../stage/vfx";
 import { builtMidY } from "./built3";
 import { Phase2World, place3, placeSky } from "./phase2";
+import { applyBinds } from "../stage/bind";
+import { linksForPlay } from "../stage/grapple";
 
 /** half a head, in world units: how far the top of a head is above its centre */
 const HEAD_R = 0.85;
@@ -138,7 +140,7 @@ function useSky() {
   }, []);
 }
 
-const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: number; fps: number; setM: THREE.Matrix4; contacts: ContactNow[] }> = ({ pl, kit, cam, ids, frame, fps, setM, contacts }) => {
+const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: number; fps: number; setM: THREE.Matrix4; contacts: ContactNow[]; moved?: Map<string, { x0: number; on?: string }> }> = ({ pl, kit, cam, ids, frame, fps, setM, contacts, moved }) => {
   const { camera, scene, gl } = useThree();
   const world = useMemo(() => new World3D(kit, pl.plan, pl.layout, pl.chars, ids, pl.things), [kit, pl.plan, pl.layout, pl.chars, ids.join(","), pl.things]); // eslint-disable-line react-hooks/exhaustive-deps
   // the set transform is the root of the scene (contract v2): everything built, and everyone on the set, rides it
@@ -214,6 +216,12 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
     node.visible = !!a && !wallInsert;
     if (!a) continue;
     const { pos, yaw } = actor3(a, pl.layout);
+    const mv = moved?.get(id);
+    if (mv) {
+      const carrier = mv.on ? pl.actors.find((x) => x.who === mv.on) : undefined;
+      if (carrier) { const cp = actor3(carrier, pl.layout).pos; pos.set(cp.x + x3(a.x) - x3(carrier.x), cp.y, cp.z - 0.04); }
+      else pos.x += x3(a.x) - x3(mv.x0);
+    }
     const speaking = pl.speaker?.who === id && pl.talking;
     if (body) {
       // a speaker who is only standing or sitting talks with their hands
@@ -223,7 +231,12 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
       // an old reel keeps its regular blink every 96 frames
       const blink = v2 ? blinkAt(pl.seed, id, frame, fps, a.mood) : (pl.g + id.length * 31) % 96 < 4;
       const look: [number, number] = v2 ? [a.look[0] + saccadeAt(pl.seed, id, frame, fps), a.look[1]] : a.look;
-      body.update({ ...a, pose, look }, pos, yaw, { talk: speaking ? pl.talk : 0, blink, frame: pl.g, screen: pl.screen, dark: pl.dark, cam: cam.pos });
+      // a carried child: the card draws a child's body smaller about its feet, so the bind's hip height (the carrier's
+      // shoulders) is asked for that much higher
+      const ch = mv?.on ? pl.chars.find((x) => x.id === id) : undefined;
+      const kidK = ch && (ch.age === "child" || (ch as { figure?: { age?: string } }).figure?.age === "child") ? 0.86 : 1;
+      const poseB = kidK !== 1 ? { ...pose, hip: pose.hip / kidK } : pose;
+      body.update({ ...a, pose: poseB, look }, pos, yaw, { talk: speaking ? pl.talk : 0, blink, frame: pl.g, screen: pl.screen, dark: pl.dark, cam: cam.pos });
       const still = !a.walking && a.moveT >= 1 && a.pose.lean > -20 && !a.lift && !speaking;
       const tune = tuneOf(pl, a, pl.chars.find((ch) => ch.id === id)?.age as string | undefined);
       body.style({ ...tune, breath: v2 ? breathAt(id, frame, fps, a.mood) : 0, sway: v2 && still ? swayAt(pl.seed, id, frame, fps) : 0 });
@@ -277,7 +290,16 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const kit = KITS[timeline.template] ?? KITS.toonWorld;
-  const pl = playScene(timeline, scene, index, frame, durationInFrames, from);
+  const pl0 = playScene(timeline, scene, index, frame, durationInFrames, from);
+  // Phase 3: binds and grapples move the bodies the same way as on the 2D stage (the same actors when a shot has none)
+  // the toon cards draw every body on the rig's own lengths, so the binds are solved on them too (no composed lengths)
+  const links = linksForPlay(pl0.actors.some((a) => a.fig) ? { ...pl0, actors: pl0.actors.map((a) => (a.fig ? { ...a, fig: undefined } : a)) } : pl0, frame, durationInFrames, timeline.fps);
+  const bound = applyBinds(pl0.actors, links);
+  const pl: Play = bound === pl0.actors ? pl0 : { ...pl0, actors: bound };
+  // the world places a body by its spot, not by its stage x: a bound body's move (stepping in to hold hands, a child
+  // lifted onto her father's shoulders) is carried over as a shift, and a carried body stands where its carrier does
+  const moved = new Map<string, { x0: number; on?: string }>();
+  if (bound !== pl0.actors) bound.forEach((a, i) => { const a0 = pl0.actors[i]; const b = links.bodies[a.who]; if (a0 && a !== a0 && b) moved.set(a.who, { x0: a0.x, ...(b.on && b.w >= 0.5 ? { on: b.on } : {}) }); });
   const staging = timeline.staging as Staging;
   const setIdx = pl.shot.set ?? 0;
   // everybody who is ever in this place, so the world is built once for the whole run of scenes
@@ -394,7 +416,7 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>
       <ThreeCanvas width={width} height={height} shadows gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0, preserveDrawingBuffer: true }} camera={{ fov: FOV, near: 0.3, far: 1500 }}>
-        <Inner pl={pl} kit={kit} cam={cam} ids={ids} frame={frame} fps={timeline.fps || 30} setM={setM} contacts={contacts} />
+        <Inner pl={pl} kit={kit} cam={cam} ids={ids} frame={frame} fps={timeline.fps || 30} setM={setM} contacts={contacts} {...(moved.size ? { moved } : {})} />
         <FirstDraw />
       </ThreeCanvas>
       <WeatherLayer kind={pl.shot.weather} frame={pl.g} seed={setIdx + 1} uid={`w3${index}`} intensity={weatherOn ? pl.weatherIntensity : undefined} />

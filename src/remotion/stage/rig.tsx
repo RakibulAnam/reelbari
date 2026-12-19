@@ -3,6 +3,8 @@ import type { Character } from "../schema";
 import { bodyOf, lookOf, wear, type Cloth, type Garment } from "./look";
 import { ClothArt, bodyArt, headArt, uidOf, withHeadExtras, type MarkPen } from "./lookdraw";
 import { AgeMarks } from "./styles/common";
+import { cleanLook } from "./lookclean";
+import { FigureBody, readFigure, type BodyHand, type BodyMotion, type Figure, type HeadLayers } from "../character/body";
 
 /**
  * The actor rig of the stage engine: one jointed cartoon body that can stand, sit, lie down, walk and act.
@@ -171,6 +173,39 @@ export type ActorDraw = {
   body?: BodyLook;
   /** contract v2 `age`: 0..1 how grey the hair has gone (alive.ts ageLook); absent or 0 draws as before */
   grey?: number;
+  /**
+   * The composed body (character/body): slots, proportions, skirt legs, swinging hair and cloth. Given here or
+   * carried on the character as `figure`; absent, the actor is drawn exactly as before.
+   */
+  figure?: Figure | Record<string, unknown>;
+  /** how the body is moving, for what swings (hair, orna, anchal); absent, it stands and only the air moves */
+  motion?: BodyMotion;
+};
+const figCache = new WeakMap<object, Figure | null>();
+/** the figure an actor is drawn as, if any: read leniently once per stored object, never throws */
+export function figureOf(d: Pick<ActorDraw, "figure" | "char">): Figure | null {
+  const raw = d.figure ?? (d.char as { figure?: unknown } | undefined)?.figure;
+  if (!raw || typeof raw !== "object") return null;
+  let f = figCache.get(raw);
+  if (f === undefined) { f = readFigure(raw); figCache.set(raw, f); }
+  return f;
+}
+const markCache = new WeakMap<object, Character["look2"] | null>();
+/**
+ * The character a style's own face is drawn from under a composed figure: no hair, beard or marks of its own (the
+ * figure brings them). A figure composed from the look kit carries its face-kit marks (a tip, kajal, a mole, a nose,
+ * age lines, a crown the figure's head slots cannot draw): they come back as a face-only design, so the style's own
+ * Face draws them in its own hand, exactly where the kit placed them.
+ */
+export const bareFace = (c: Character): Character => {
+  const f = (c as { figure?: { marks?: unknown; skin?: unknown } }).figure;
+  let look2: Character["look2"] | undefined;
+  if (f && typeof f === "object" && Array.isArray(f.marks) && f.marks.length) {
+    let l = markCache.get(f);
+    if (l === undefined) { l = cleanLook({ says: "", skin: typeof f.skin === "string" ? f.skin : c.skin, hair: [], face: f.marks, top: { color: "#808080", length: "hip" } }) ?? null; markCache.set(f, l); }
+    look2 = l ?? undefined;
+  }
+  return { ...c, gender: "male", hair: "bald" as Character["hair"], age: "adult", extras: [], look2 } as Character;
 };
 /** stick: line limbs and a white head; head: head size; line: outline weight */
 export type BodyLook = { stick?: boolean; head?: number; line?: number };
@@ -212,7 +247,7 @@ const Shoe: React.FC<{ at: P; ang: number; color: string }> = ({ at, ang, color 
 
 const Hand: React.FC<{ at: P; skin: string }> = ({ at, skin }) => <circle cx={at.x} cy={at.y} r={19} fill={skin} stroke={INK} strokeWidth={5} />;
 
-const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
+const Face: React.FC<{ d: ActorDraw; layers?: HeadLayers }> = ({ d, layers }) => {
   const { char, mood, talk, blink } = d;
   const R = DIM.headR;
   // a designed character: the engine keeps the head and its expressions, the design brings everything on it
@@ -263,6 +298,7 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
   return (
     <g>
       {art?.behind}
+      {layers?.behind}
       {/* hair behind the head */}
       {hairStyle === "bun" ? <circle cx={-46} cy={-58} r={30} fill={hair} stroke={INK} strokeWidth={5} /> : null}
       {hairStyle === "long" || hairStyle === "ponytail" || hairStyle === "braid" ? <path d={`M-58 -30 Q-96 40 -66 ${R + 44} Q-40 ${R + 20} -30 30 Z`} fill={hair} stroke={INK} strokeWidth={5} strokeLinejoin="round" /> : null}
@@ -276,6 +312,7 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
         <path d={`M${-R + 4} 2 Q${-R - 4} -76 4 -${R + 8} Q60 -${R + 10} 78 -30 Q60 -46 30 -42 L20 -56 L4 -40 L-8 -54 L-20 -36 Q-44 -30 -46 -4 Q-56 -4 -60 14 Z`} fill={hair} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
       )}
       {art?.over}
+      {layers?.over}
       {old ? <path d="M-10 -52 Q20 -62 54 -46" fill="none" stroke="#e8e6e0" strokeWidth={5} strokeLinecap="round" /> : null}
       {eye(10, 0)}
       {eye(48, 1)}
@@ -292,6 +329,7 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
       {mouth}
       {grey > 0 ? <AgeMarks grey={grey} ink={INK} hair="#e4e2dc" ex={70} ey={-8} fx0={-6} fx1={62} fy={-50} top={-R + 6} /> : null}
       {art?.top}
+      {layers?.top}
       {female ? <circle cx={30} cy={-44} r={5} fill="#b3122f" /> : null}
       {mood === "nervous" || mood === "happy" ? <ellipse cx={-6} cy={26} rx={13} ry={8} fill="#f08a7a" opacity={0.45} /> : null}
       {mood === "nervous" ? <path d={`M-30 ${-58 + ((d.frame * 1.6) % 34)} q-9 14 0 20 q9 -6 0 -20 Z`} fill="#8fd3ff" stroke={INK} strokeWidth={3} /> : null}
@@ -302,6 +340,8 @@ const Face: React.FC<{ d: ActorDraw }> = ({ d }) => {
 /** The actor, drawn facing right around the spot it stands, sits or lies on. */
 export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
   if (d.body?.stick) return <StickActor d={d} />;
+  const fig = figureOf(d);
+  if (fig) return <FigureBody d={d} fig={fig} hand={FLAT_HAND} id={uidOf(d.char.id)} />;
   if (lookOf(d.char)) return <LookActor d={d} />;
   const s = solve(d.pose);
   const c = d.char;
@@ -366,6 +406,35 @@ const FLAT_PEN: MarkPen = {
   edge: (d, key, size) => <path key={key} d={d} fill="none" stroke={INK} strokeWidth={Math.max(2.5, Math.min(5, size * 0.3))} strokeLinejoin="round" />,
   line: (d, color, w, key) => <g key={key} fill="none" strokeLinecap="round" strokeLinejoin="round">{w > 9 ? <path d={d} stroke={INK} strokeWidth={w + 8} /> : null}<path d={d} stroke={color} strokeWidth={w} /></g>,
   tint: (c) => c,
+};
+
+/** A foot as the flat cartoon draws it: a shoe or boot in its colour, a sandal under a bare foot, or a bare foot. */
+const FlatFoot: React.FC<{ at: P; ang: number; kind: string; color: string; skin: string; k: number }> = ({ at, ang, kind, color, skin, k }) => {
+  const bare = "M-16 -4 Q-18 12 -2 12 L30 12 Q38 10 34 2 Q26 -6 6 -6 Z";
+  return (
+    <g transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) rotate(${-ang}) scale(${k.toFixed(3)})`}>
+      {kind === "boots" ? <path d="M-18 -30 L14 -30 L12 -6 Q30 -8 40 4 Q44 14 34 15 L-4 15 Q-22 14 -20 -6 Z" fill={color} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+        : kind === "shoes" ? <path d="M-20 -6 Q-22 14 -4 15 L34 15 Q44 14 40 4 Q30 -8 8 -9 Z" fill={color} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+        : <g>
+            {kind === "sandal" ? <path d="M-18 10 L36 10 Q42 14 36 17 L-16 17 Q-22 14 -18 10 Z" fill={color} stroke={INK} strokeWidth={4} strokeLinejoin="round" /> : null}
+            <path d={bare} fill={skin} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+            {kind === "sandal" ? <path d="M8 -5 L18 11" stroke={color} strokeWidth={5} strokeLinecap="round" /> : null}
+          </g>}
+    </g>
+  );
+};
+/** The flat cartoon's hand for a composed figure: ink-outlined skin limbs with cloth over them, its own face. */
+const FLAT_HAND: BodyHand = {
+  pen: FLAT_PEN as MarkPen,
+  ink: INK,
+  skin: (hex) => hex,
+  limb: (a, b, c, w, skin, cloth, reach, _far, key) => <Limb key={key} a={a} b={b} c={c} w={w} skin={skin} cloth={cloth ?? skin} reach={cloth ? reach : 0} />,
+  hand: (p, skin, r, _far, key) => <circle key={key} cx={p.x} cy={p.y} r={Math.max(12, r)} fill={skin} stroke={INK} strokeWidth={5} />,
+  foot: (p, ang, kind, color, skin, _far, k, key) => <FlatFoot key={key} at={p} ang={ang} kind={kind} color={color} skin={skin} k={k} />,
+  neck: (a, b, w, skin) => <g><path d={`M${a.x} ${a.y} L${b.x} ${b.y}`} stroke={INK} strokeWidth={w + 9} strokeLinecap="round" /><path d={`M${a.x} ${a.y} L${b.x} ${b.y}`} stroke={skin} strokeWidth={w} strokeLinecap="round" /></g>,
+  head: { frame: { cx: 4, cy: 0, rx: 71, ry: 74, eyes: [{ x: 10, y: -6 }, { x: 48, y: -6 }], mouth: { x: 30, y: 36 } }, draw: (d, layers) => <Face d={{ ...d, char: { ...bareFace(d.char), skin: (figureOf(d)?.skin ?? d.char.skin) as Character["skin"] } }} layers={layers} /> },
+  held: (at, d) => heldItem(at, d.held, d),
+  fold: INK,
 };
 
 /** A designed character on the flat cartoon's body: same joints, same face, dressed from the design. */

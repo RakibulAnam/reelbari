@@ -12,13 +12,16 @@ import { cameraContext, cameraKit, repairCamera, shootReel } from "./camera";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
 import type { Staging } from "../../remotion/stage/types";
 import type { ShotWithTransition } from "../../remotion/transitions/plan";
-import { creaturesOutOfTheCast, designCast, type Cast } from "./casting";
+import { creaturesOutOfTheCast, designCast, peopleOutOfTheThings, type Cast } from "./casting";
 import { designScreens, needsScreen } from "./screens";
 import { designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { applySafety } from "../safety";
 import { designThings, withStandIns } from "./things";
 import { shotKit2 } from "./kit2";
+import { checkStaging3, shotKit3, type Kit3Budget, type PersonRaw } from "./kit3";
+import { CharacterSchema, type Character } from "../../remotion/schema";
+import { applyCanon, checkCanonUse, readSeries } from "../canon";
 
 /**
  * The studio: turns an approved script into a staged reel. Small roles share one production brief, each with
@@ -41,7 +44,9 @@ import { shotKit2 } from "./kit2";
 export type StudioResult = { timeline: SceneTimeline; notes: string[]; ok: boolean; sources: Record<string, Source | "code">; seconds: number };
 export type StudioOptions = {
   /** a new version of a reel that was already made: keep the cast's looks and the pieces already built, where they still fit */
-  reuse?: boolean; /** the whole studio's time limit; roles still running at the limit fall back (default 70 s) */ budgetMs?: number };
+  reuse?: boolean; /** the whole studio's time limit; roles still running at the limit fall back (default 70 s) */ budgetMs?: number;
+  /** the user's series document (src/lib/canon), when they have one: its characters keep their locked look and voice */
+  series?: unknown };
 
 const FLOOR_SPOTS = new Set(["left", "center", "right", "offLeft", "offRight"]);
 /** the most shots one Director call blocks */
@@ -54,7 +59,8 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
   const sources: Record<string, Source | "code"> = {};
   try {
     // L0
-    const t0 = creaturesOutOfTheCast(input);
+    // a person the writer listed as a thing joins the cast; then anybody in the cast who is not human leaves it
+    const t0 = creaturesOutOfTheCast(peopleOutOfTheThings(input));
     const seed = seedBrief(t0);
 
     // L1: what happens where, and the look
@@ -67,6 +73,8 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       : await Promise.all([superviseScript(call, t0, seed, deadline), chooseLook(call, t0, seed, deadline)]);
     sources.brief = sup.source; if (art) sources.art = art.source;
     const look = art ? resolveLook(sup.brief, art.art) : prior!.look!;
+    // Phase 3: the Supervisor's description of each person (looks, job, era, culture, age) for the look kit and roles
+    const persons: PersonRaw[] = ("people" in sup.kit && Array.isArray(sup.kit.people) ? sup.kit.people : []) as PersonRaw[];
     const settled: Brief = settle({ ...sup.brief, look }, t0);
     const none = settled.people === "none";
     // an explainer with nobody in it is the board and a clean page: one place, at most one piece that is the subject
@@ -111,7 +119,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)];
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
-      none || !(t.characters ?? []).length || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, deadline),
+      none || !(t.characters ?? []).length || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, deadline, persons),
       Promise.all([...orders.values()]),
       Promise.all(brief.places.map((_, i) => designSet(call, brief, i, deadline))),
       toDesign.length ? designThings(call, t, toDesign, alive, look, deadline) : Promise.resolve({ things: withStandIns(t.things ?? [], alive, look.accent), sources: {} as Record<string, Source> }),
@@ -190,14 +198,34 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const tone = had?.tone ? { tone: had.tone, source: "code" as const } : toneFor(brief, staged, sup.kit.tone);
     const seedN = reelSeed(staged, had?.seed);
     const sound = had?.sound ?? soundFor(staged, sup.kit.music, tone.tone.register);
-    const voices = had?.cast?.length ? { cast: had.cast, notes: [] as string[], source: "code" as const } : castFor(staged, brief, sup.kit.voices);
+    const voices = had?.cast?.length ? { cast: had.cast, notes: [] as string[], source: "code" as const } : castFor(staged, brief, sup.kit.voices, persons, tone.tone.preset);
+    // the user's series: its characters keep their locked look and voice (a canon look replaces the composed one)
+    const series = opts.series ? readSeries(opts.series) : null;
+    if (series && !had?.cast?.length) {
+      try {
+        const ap = applyCanon((staged.characters ?? []) as unknown as Record<string, unknown>[], voices.cast, series, seedN);
+        const chars: Character[] = ap.characters.map((ch, i) => {
+          const canon = typeof ch.id === "string" && ap.exempt[ch.id.toLowerCase()];
+          const parsed = CharacterSchema.safeParse(canon ? { ...ch, figure: undefined } : ch);
+          return parsed.success ? parsed.data : (staged.characters ?? [])[i];
+        });
+        (staged as { characters: Character[] }).characters = chars;
+        voices.cast = ap.cast;
+        voices.notes.push(...ap.notes);
+      } catch (e) { console.warn(`[studio] series canon skipped: ${e instanceof Error ? e.message : e}`); }
+    }
     sources.tone = tone.source; sources.voices = voices.source;
     // and per shot: the hour, the rain's strength, writing and painting, only where the shot's words ask for them
     // Phase 2 per shot: water, crowds, a ride, a moving set, surfaces, the shot's light, props on paths (kit2.ts),
     // with a reel-wide budget so no reel becomes a crowd or a ride in every shot
     const budget2 = { crowds: 0, rides: 0, water: 0 };
+    // Phase 3 per shot: binds, a fight, states, a role's signature, possession (kit3.ts), with a reel-wide budget
+    const budget3: Kit3Budget = { binds: 0, fights: 0, states: 0, does: new Set() };
+    const roles3 = new Map(voices.cast.filter((r) => r.role).map((r) => [r.id, r.role!]));
+    const minors3 = new Set([...(staged.characters ?? []).filter((c) => c.age === "child").map((c) => c.id), ...voices.cast.filter((r) => r.minor).map((r) => r.id)]);
+    const peopleIds = new Set((staged.characters ?? []).map((c) => c.id));
     const kitted = shots.map((sh, i) => {
-      const { kit, kit2, ...rest } = sh;
+      const { kit, kit2, kit3, ...rest } = sh;
       const bs = brief.scenes[i], sc = staged.scenes[i];
       // what is SEEN, and a narrator's words (a line somebody speaks may mention last night without it being night)
       const words = [bs?.seen, bs?.narrated || !bs?.speaker ? sc?.voiceover : ""].filter(Boolean).join(" \n ");
@@ -205,7 +233,9 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const extra = shotKit({ index: i, scene: bs, words, raw: kit, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what })), cast: people, names: (staged.characters ?? []).map((c) => ({ id: c.id, name: c.name })), doer, seed: seedN, language: t.language === "en" ? "en" : "bn" });
       const set = plans[rest.set] as (SetPlan & { recipe?: { id?: string; crowd?: string } }) | undefined;
       const phase2 = shotKit2({ index: i, words, raw: kit2, scene: bs, place: brief.places[bs?.place ?? 0], recipe: set?.recipe?.id, crowdMod: set?.recipe?.crowd, light: set?.light, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what, use: p.order.use })), budget: budget2 });
-      return { ...rest, ...extra, ...phase2 };
+      const p3 = shotKit3({ index: i, words, raw: kit3, scene: bs, people: peopleIds, alive, minors: minors3, tone: tone.tone.preset, roles: roles3, actors: rest.actors, budget: budget3 });
+      const phase3 = { ...(p3.binds ? { binds: p3.binds } : {}), ...(p3.combat ? { combat: p3.combat } : {}), ...(p3.actors.length ? { actors: [...rest.actors, ...p3.actors] } : {}) };
+      return { ...rest, ...extra, ...phase2, ...phase3 };
     });
     const direction = { sets: [], shots: kitted as unknown as Record<string, unknown>[], seed: seedN, tone: tone.tone, sound, cast: voices.cast };
     const first = toStaging(direction, staged, plans);
@@ -226,6 +256,10 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     // the way into each shot (transitions/plan.ts reads `shot.transition`; the stage validator has no field for it)
     cam.transitions.forEach((w, i) => { const sh = final.staging.shots[i] as ShotWithTransition | undefined; if (w && sh) sh.transition = w; });
     final.notes.push(...voices.notes);
+    // Phase 3: possession checked once more on the finished reel (rule 35), and a series' canon rules
+    const p3 = checkStaging3(final.staging, staged);
+    final.staging = p3.staging; final.notes.push(...p3.notes);
+    if (series) final.notes.push(...checkCanonUse(final.staging, series, staged.scenes.map((sc) => sc.voiceover)));
 
     const sheet: Brief = {
       ...brief, cast: cast.cast.sheet,

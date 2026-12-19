@@ -188,7 +188,9 @@ export const demoApprove = guard(async (id: string) => {
   const charge = chargeFor(u.id, id);
   if (!charge) return err(402, "You have no credits left. Buy a credit pack to make this reel.");
   try {
-    timeline = (await directStage(timeline)).timeline;
+    // the user's series, when this script's cast belongs to one (A15)
+    const series = await (async () => { try { const { listSeries } = await import("../canon/store"); const { pickSeries } = await import("../canon/pick"); return pickSeries(await listSeries(u.id), timeline); } catch { return null; } })();
+    timeline = (await directStage(timeline, series ? { series } : {})).timeline;
   } catch (e) {
     refund(u.id, id, charge.type);
     throw e;

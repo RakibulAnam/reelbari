@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BuildSchema, LookSchema } from "./stage/design";
 import { cleanLook } from "./stage/lookclean";
+import { readFigure } from "./character/body/types";
 import { WEATHERS } from "./stage/types";
 import {
   ACTION_VOCAB, BOTTOM_VOCAB, EXTRA_VOCAB, HAIR_VOCAB, ICON_VOCAB, MOOD_VOCAB, PLACE_VOCAB, POSE_VOCAB, PROP_VOCAB, TIME_VOCAB, TOP_VOCAB,
@@ -330,6 +331,12 @@ export const CharacterSchema = z.object({
   look: nullish(shortText(700).optional()),
   /** the character as designed for this story (stage/design.ts → Look): when present, every art style draws this instead of the menu above */
   look2: z.preprocess(cleanLook, LookSchema.optional()),
+  /**
+   * The composed body (src/remotion/character/body): age, build, height, skin and every clothing slot, plus face-kit
+   * marks. When present, the 2D styles draw the person from it (skirt legs, gaits, swinging hair); absent, as before.
+   * Read leniently: anything that is not an object is dropped, every slot falls back to its default.
+   */
+  figure: z.preprocess((v) => { const f = readFigure(v); if (!f) return undefined; const marks = (v as { marks?: unknown }).marks; return Array.isArray(marks) ? { ...f, marks: marks.slice(0, 8) } : f; }, z.record(z.string(), z.unknown()).optional()),
   /** how they sound, for designing their voice ("warm young woman, quick and playful") */
   voice: nullish(shortText(200).default("")),
 });

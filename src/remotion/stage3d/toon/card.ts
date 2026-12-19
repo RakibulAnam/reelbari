@@ -4,6 +4,7 @@ import type { Look, Mark } from "../../stage/design";
 import { bodyFrames, bodyOf, color2Of, headLayers, lookOf, markGeo, patternOf, wear, withHeadExtras, type Cloth, type Frame, type Garment, type P } from "../../stage/look";
 import type { ActorNow } from "../../stage/play";
 import { solve, type Mood } from "../../stage/rig";
+import { readFigure } from "../../character/body/types";
 import { DEF_LIGHT, INK, Pen, SH_CLOTH, SH_SKIN, blobPts, curve, faceFront, hatOn, headBlob, mix, mul, shade, thickAngle, type Blob, type Expr, type Outfit, type P2 } from "./toon";
 
 /**
@@ -66,6 +67,19 @@ export class ActorCard {
       moustache: (c.extras ?? []).some((e) => String(e) === "moustache" || String(e) === "beard") ? (c.age === "old" ? "#8d877f" : "#3a2418") : undefined,
       build: c.age === "child" ? "kid" : c.build === "stout" ? "stout" : "adult", dress: dress ? c.topColor ?? "#c25a7a" : undefined,
     };
+    // Phase 3: a composed body (character/body) with no designed look is mapped onto the card as far as it goes:
+    // its garment colours, a saree, skirt, lungi or burqa as the card's dress, a child's or a heavy build, its hair
+    const fig = readFigure((c as { figure?: unknown }).figure);
+    if (fig && !this.look) {
+      const long = fig.lower.kind === "saree" || fig.lower.kind === "skirt" || fig.lower.kind === "lungi" || fig.upper.kind === "burqa";
+      this.outfit = {
+        ...this.outfit, jacket: fig.upper.kind === "blouse" ? fig.lower.color : fig.upper.color, pants: fig.lower.kind === "none" ? fig.upper.color : fig.lower.color,
+        build: fig.age === "child" ? "kid" : fig.build === "heavy" ? "stout" : "adult", dress: long ? (fig.upper.kind === "burqa" ? fig.upper.color : fig.lower.color) : undefined,
+        hat: fig.head === "hijab" || fig.head === "cap" || fig.head === "topi" ? "cap" : fig.hair === "bald" ? null : "hair",
+        cap: fig.head !== "none" ? fig.headColor : this.outfit.cap, hair: fig.hairColor,
+        moustache: fig.facial === "none" || fig.facial === "stubble" ? undefined : fig.hairColor,
+      };
+    }
   }
 
   update(a: ActorNow, pos: THREE.Vector3, _yaw: number, o: { talk: number; blink: boolean; frame: number; screen: string; dark: boolean; cam: THREE.Vector3 }) {

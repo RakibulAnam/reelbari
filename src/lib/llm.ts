@@ -1055,13 +1055,13 @@ export async function designThings(timeline: SceneTimeline, ids: string[]): Prom
  * asked for: every member of staff is shown it and applies it where it concerns their job; with `reuse` the cast's
  * looks and the pieces already built are kept, so only what the change touches is made again.
  */
-export async function directStage(timeline: SceneTimeline, opts: { note?: string; reuse?: boolean } = {}): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
+export async function directStage(timeline: SceneTimeline, opts: { note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown } = {}): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
   if (!getClient()) return { timeline, notes: ["no AI key: not directed"], ok: false };
   const { runStudio } = await import("./studio");
   const note = opts.note?.trim();
   const call: typeof studioCall = note
     ? (role, req) => studioCall(role, { ...req, messages: req.messages.map((m, i) => (i === req.messages.length - 1 && m.role === "user" ? { ...m, content: `${m.content}\n\nTHE CLIENT WATCHED THE FIRST VERSION AND ASKED FOR THIS CHANGE (apply it wherever it concerns your job; ignore it otherwise; keep everything else as it was): "${note.slice(0, 500)}"` } : m)) })
     : studioCall;
-  const { timeline: staged, notes, ok } = await runStudio(timeline, call, { reuse: opts.reuse });
+  const { timeline: staged, notes, ok } = await runStudio(timeline, call, { reuse: opts.reuse, ...(opts.series ? { series: opts.series } : {}) });
   return { timeline: staged, notes, ok };
 }

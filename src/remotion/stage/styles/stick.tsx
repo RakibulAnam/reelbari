@@ -5,7 +5,8 @@ import { fromHsl, hsl, lum, num, parse, type Paint } from "../restyle";
 import { bodyOf, lookOf, wear, type Cloth, type FaceMap, type Garment } from "../look";
 import type { Look } from "../design";
 import { ClothArt, bodyArt, headArt, uidOf, withHeadExtras, type MarkPen } from "../lookdraw";
-import { DIM, heldItem, solve, type ActorDraw } from "../rig";
+import { DIM, figureOf, heldItem, solve, type ActorDraw } from "../rig";
+import { FigureBody, type BodyHand, type Figure, type HeadLayers } from "../../character/body";
 import { AgeMarks, BROW, LID, isDress, line, mouth, wears, type ArtStyle, type BubbleProps, type P, type ShellProps } from "./common";
 
 /**
@@ -42,6 +43,8 @@ const stickPen = (col: string, paper: string): MarkPen => ({
 const FACE: FaceMap = { ax: 1.38, bx: -0.34, by: -0.04 };
 
 const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
+  const fig = figureOf(d);
+  if (fig) return <FigureBody d={d} fig={fig} hand={stickHand(d, fig)} id={uidOf(d.char.id)} />;
   const s = solve(d.pose), c = d.char, dark = !!d.dark;
   const lk = lookOf(c), b = lk ? bodyOf(lk) : null;
   const col = own(lk ? ownColor(lk, c.id) : c.topColor, dark), paper = page(dark);
@@ -55,12 +58,6 @@ const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
   const thick = b ? b.wide : 1;
   const st = { fill: "none", stroke: col, strokeWidth: 12, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const foot = (f: P, shin: number) => { const a = (shin * Math.PI) / 180; return `M${f.x} ${f.y} l${Math.cos(a) * 28} ${-Math.sin(a) * 28}`; };
-  const lid = d.blink ? 1 : LID[d.mood];
-  const br = BROW[d.mood], emotive = d.mood !== "neutral" && d.mood !== "happy";
-  const m = mouth(d.mood, d.talk, 10, 24, 13);
-  const eye = (cx: number, k: number) => lid >= 0.4
-    ? <path key={k} d={`M${cx - 8} -8 h16`} stroke={col} strokeWidth={5} strokeLinecap="round" />
-    : d.mood === "shock" ? <circle key={k} cx={cx} cy={-8} r={9} fill={paper} stroke={col} strokeWidth={4} /> : <circle key={k} cx={cx + d.look[0] * 3} cy={-8 + d.look[1] * 3} r={6} fill={col} />;
   const hair = lk ? "bald" : String(c.hair ?? "short");
   const hem = Math.max(s.ftN.y, s.ftF.y) - 34;
   return (
@@ -76,19 +73,7 @@ const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
       <path d={line(s.hip, s.neck)} {...st} strokeWidth={14 * thick * thick} />
       {ex?.waist}{ex?.chest}{ex?.neck}
       <g transform={`translate(${s.head.x} ${s.head.y + 8 - (R - 58) * 0.7}) rotate(${s.headRot})`}>
-        {art?.behind}
-        <circle r={R} fill={lk ? blend(paper, lk.skin, 0.32) : paper} stroke={col} strokeWidth={11} />
-        {art?.over}
-        {hair === "bun" ? <circle cx={-34} cy={-56} r={20} fill={paper} stroke={col} strokeWidth={9} /> : null}
-        {["long", "ponytail", "braid"].includes(hair) ? <path d={`M-50 -28 Q-84 30 -60 70`} {...st} strokeWidth={9} /> : null}
-        {!lk && c.gender !== "female" && hair !== "bald" ? <path d={`M-16 ${-R + 2} l-6 -22 M4 ${-R} l2 -26 M24 ${-R + 4} l10 -20`} {...st} strokeWidth={8} /> : null}
-        {eye(-10, 0)}{eye(30, 1)}
-        {emotive ? <path d={`M-22 ${-28 - br[1]} L-2 ${-28 - br[0]} M20 ${-28 - br[0]} L42 ${-28 - br[1]}`} stroke={col} strokeWidth={5} strokeLinecap="round" /> : null}
-        {!lk && wears(c, "glasses") ? <path d="M-26 -22 h30 v26 h-30 Z M14 -22 h30 v26 h-30 Z M4 -10 h10" fill="none" stroke={col} strokeWidth={4} strokeLinejoin="round" /> : null}
-        <path d={m.d} fill={m.open ? col : "none"} stroke={col} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
-        {d.grey ? <AgeMarks grey={d.grey} ink={col} hair={dark ? "#9da0ab" : "#a9a9a4"} ex={48} ey={-10} fx0={-24} fx1={44} fy={-40} top={-R - 4} w={3.5} /> : null}
-        {art?.top}
-        {d.mood === "nervous" ? <path d={`M-40 ${-50 + ((d.frame * 1.6) % 26)} q-7 10 0 16 q7 -6 0 -16 Z`} fill="none" stroke={col} strokeWidth={4} /> : null}
+        <StickHead d={d} col={col} paper={paper} R={R} fill={lk ? blend(paper, lk.skin, 0.32) : paper} art={art} hair={hair} plain={!lk} />
       </g>
       {heldItem(s.haN, d.held, d)}
       <path d={line(s.shN, s.elN, s.haN)} {...st} />
@@ -96,6 +81,68 @@ const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
       <circle cx={s.haN.x} cy={s.haN.y} r={9} fill={col} />
     </g>
   );
+};
+
+/** The stick head: a circle, dot eyes, a line mouth; hair, glasses and a design's marks in the person's own colour. */
+const StickHead: React.FC<{ d: ActorDraw; col: string; paper: string; R: number; fill: string; art: { behind: React.ReactNode; over: React.ReactNode; top: React.ReactNode } | null; hair: string; plain: boolean; layers?: HeadLayers }> = ({ d, col, paper, R, fill, art, hair, plain, layers }) => {
+  const c = d.char, dark = !!d.dark;
+  const st = { fill: "none", stroke: col, strokeWidth: 12, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const lid = d.blink ? 1 : LID[d.mood];
+  const br = BROW[d.mood], emotive = d.mood !== "neutral" && d.mood !== "happy";
+  const m = mouth(d.mood, d.talk, 10, 24, 13);
+  const eye = (cx: number, k: number) => lid >= 0.4
+    ? <path key={k} d={`M${cx - 8} -8 h16`} stroke={col} strokeWidth={5} strokeLinecap="round" />
+    : d.mood === "shock" ? <circle key={k} cx={cx} cy={-8} r={9} fill={paper} stroke={col} strokeWidth={4} /> : <circle key={k} cx={cx + d.look[0] * 3} cy={-8 + d.look[1] * 3} r={6} fill={col} />;
+  return (
+    <>
+      {art?.behind}
+      {layers?.behind}
+      <circle r={R} fill={fill} stroke={col} strokeWidth={11} />
+      {art?.over}
+      {layers?.over}
+      {hair === "bun" ? <circle cx={-34} cy={-56} r={20} fill={paper} stroke={col} strokeWidth={9} /> : null}
+      {["long", "ponytail", "braid"].includes(hair) ? <path d={`M-50 -28 Q-84 30 -60 70`} {...st} strokeWidth={9} /> : null}
+      {plain && c.gender !== "female" && hair !== "bald" ? <path d={`M-16 ${-R + 2} l-6 -22 M4 ${-R} l2 -26 M24 ${-R + 4} l10 -20`} {...st} strokeWidth={8} /> : null}
+      {eye(-10, 0)}{eye(30, 1)}
+      {emotive ? <path d={`M-22 ${-28 - br[1]} L-2 ${-28 - br[0]} M20 ${-28 - br[0]} L42 ${-28 - br[1]}`} stroke={col} strokeWidth={5} strokeLinecap="round" /> : null}
+      {plain && wears(c, "glasses") ? <path d="M-26 -22 h30 v26 h-30 Z M14 -22 h30 v26 h-30 Z M4 -10 h10" fill="none" stroke={col} strokeWidth={4} strokeLinejoin="round" /> : null}
+      <path d={m.d} fill={m.open ? col : "none"} stroke={col} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+      {d.grey ? <AgeMarks grey={d.grey} ink={col} hair={dark ? "#9da0ab" : "#a9a9a4"} ex={48} ey={-10} fx0={-24} fx1={44} fy={-40} top={-R - 4} w={3.5} /> : null}
+      {art?.top}
+      {layers?.top}
+      {d.mood === "nervous" ? <path d={`M-40 ${-50 + ((d.frame * 1.6) % 26)} q-7 10 0 16 q7 -6 0 -16 Z`} fill="none" stroke={col} strokeWidth={4} /> : null}
+    </>
+  );
+};
+/** the one colour a composed figure is drawn in on the page: the most colourful thing they wear */
+const figColor = (f: Figure, id: string): string => {
+  const sat = (c?: string) => { const rgb = c ? parse(c) : null; if (!rgb) return 0; const [, s, l] = hsl(rgb); return l > 0.9 || l < 0.08 ? 0 : s; };
+  const picks = [f.upper.kind === "blouse" || f.upper.kind === "vest" ? f.lower.color : f.upper.color, f.lower.color, f.drape !== "none" ? f.drapeColor : undefined, f.head !== "none" ? f.headColor : undefined, f.upper.color];
+  return picks.find((c) => sat(c) >= 0.3) ?? fromHsl(([...id].reduce((a, ch) => a + ch.charCodeAt(0) * 37, 0) % 12) * 30, 0.7, 0.45);
+};
+/**
+ * Stickman's hand for a composed figure (character/body): five lines in the person's own colour; the clothes that
+ * change the outline (a lungi tube, a saree, a burqa, a hijab, long hair, an orna) as outlines on paper; no skin.
+ */
+const stickHand = (d: ActorDraw, f: Figure): BodyHand => {
+  const dark = !!d.dark, col = own(figColor(f, d.char.id), dark), paper = page(dark);
+  const st = { fill: "none", stroke: col, strokeWidth: 12, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return {
+    pen: stickPen(col, paper),
+    ink: col,
+    skin: () => paper,
+    limb: (a, b, c, _w, _skin, _cloth, _reach, far, key) => <path key={key} d={line(a, b, c)} {...st} opacity={far ? 0.6 : 1} />,
+    hand: (p, _skin, _r, far, key) => <circle key={key} cx={p.x} cy={p.y} r={9} fill={col} opacity={far ? 0.6 : 1} />,
+    foot: (p, shin, _kind, _color, _skin, far, k, key) => { const a = (shin * Math.PI) / 180; return <path key={key} d={`M${p.x} ${p.y} l${Math.cos(a) * 28 * k} ${-Math.sin(a) * 28 * k}`} {...st} opacity={far ? 0.6 : 1} />; },
+    neck: () => null,
+    spine: (hip, neck, w) => <path d={line(hip, neck)} {...st} strokeWidth={14 * w * w} />,
+    head: { frame: { cx: 0, cy: 0, rx: 58, ry: 58, eyes: [{ x: -10, y: -8 }, { x: 30, y: -8 }], mouth: { x: 10, y: 24 } }, dy: 8, draw: (dd, layers) => <g transform="translate(0 8)"><StickHead d={dd} col={col} paper={paper} R={58} fill={blend(paper, f.skin, 0.32)} art={null} hair="bald" plain={false} layers={layers} /></g> },
+    held: (at, dd) => heldItem(at, dd.held, dd),
+    sparse: true,
+    fold: col,
+    limbK: 0.42,
+    torsoK: 0.5,
+  };
 };
 
 const Shell: React.FC<ShellProps> = ({ plan, frame, dark, night }) => {

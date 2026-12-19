@@ -1,5 +1,9 @@
 import type { SceneTimeline } from "../schema";
-import { actionContacts, type Body } from "./action";
+import { actionContacts, linkBusContacts, type Body } from "./action";
+import { ctxOfPlay } from "./grapple";
+import { toneAt } from "./tone";
+import { eraAt } from "./eras";
+import { minorsOf } from "./contract";
 import { castAt, type ActorNow } from "./play";
 import type { Staging } from "./types";
 import { setMotionCues } from "./setmotion";
@@ -104,6 +108,17 @@ function compute(tl: SceneTimeline, st: Staging, fps: number): Contact[] {
       for (const c of actionContacts(ac, bodies, layout, thingTall)) {
         push({ f: f + c.d, shot: i, kind: c.kind, x: c.x, y: c.y, strength: c.strength, ...(ac.who ? { by: ac.who } : {}), ...(c.on ? { on: c.on } : {}), ...(c.thing ? { thing: c.thing } : {}), source: "action" });
       }
+    }
+
+    // ── Phase 3: binds and grapples land where the picture shows them (a shove, a throw, a tackle, a tug's loser).
+    //    Only shots that carry binds or a fight get any. ──
+    if ((Array.isArray(shot.binds) && shot.binds.length) || shot.combat) {
+      try {
+        const minors = minorsOf(tl.characters, st.cast);
+        const tone = toneAt(st.tone, i, eraAt(st.eras, i).era, here.actors0.some((a) => minors.has(a.who)));
+        const ctx = ctxOfPlay({ chars: tl.characters ?? [], staging: st, tone, seed: shotSeed(st, i) });
+        for (const c of linkBusContacts(shot, s0, (f) => castAt(tl, i, s0 + f).actors0, len, fps, ctx)) push({ ...c, shot: i });
+      } catch { /* a broken fight plan makes no contacts; the picture still plays */ }
     }
 
     // ── the set: a knock (three raps) and a door or lid slammed shut ──
