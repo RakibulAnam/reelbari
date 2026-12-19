@@ -10,7 +10,6 @@
  *   npx tsx scripts/check-events.ts [outDir]          (default test-videos/events-sheet)
  */
 import fs from "node:fs";
-import path from "node:path";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import { toStaging } from "../src/remotion/stage/direct";
 import { castAt } from "../src/remotion/stage/play";

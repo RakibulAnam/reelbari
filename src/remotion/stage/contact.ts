@@ -6,11 +6,14 @@ import { ctxOfPlay } from "./grapple";
 import { toneAt } from "./tone";
 import { eraAt } from "./eras";
 import { minorsOf } from "./contract";
+// play.ts imports this module too (contactsFor, contactsNear): the cycle is safe only because both sides use the
+// other's exports inside function bodies. Keep it that way: no top-level call of castAt here, nor of contactsFor there.
 import { castAt, type ActorNow } from "./play";
 import type { Staging } from "./types";
 import { setMotionCues } from "./setmotion";
 import { pathContacts } from "./travel";
 import { shotSeed } from "./seed";
+import { airborne } from "./airborne";
 
 /**
  * The CONTACT BUS (MASTER A16j, 07 §7.2 "coupled events"): every frame where something LANDS, with where and how
@@ -150,6 +153,10 @@ function compute(tl: SceneTimeline, st: Staging, fps: number): Contact[] {
 
     // ── walks: a footfall every half stride (the walk cycle in rig.ts: one stride per 150 stage px) ──
     for (const [who, list] of here.keysOf) {
+      // a bird flies in and a ghost floats: no footfalls. A STOMP! is a person's, or a big creature's on the ground
+      const th = things.get(who);
+      if (th && airborne(th)) continue;
+      const heavy = !th || (th.height ?? 1) >= 0.9;
       let spot: string | null = null, mood = "neutral";
       for (const k of list) {
         if (k.mood) mood = k.mood;
@@ -160,7 +167,7 @@ function compute(tl: SceneTimeline, st: Staging, fps: number): Contact[] {
         if (!to || !from || !k.walk || k.f < s0 || k.f >= s0 + len) continue;
         const dist = Math.hypot(to.x - from.x, to.y - from.y), dur = Math.max(10, dist / 11);
         if (dist < 40) continue;
-        const every = (dur * 75) / dist, stomp = STOMP_MOODS.has(mood);
+        const every = (dur * 75) / dist, stomp = heavy && STOMP_MOODS.has(mood);
         for (let u = every; u < dur - 1; u += every) {
           const e = u / dur;
           push({ f: k.f + u, shot: i, kind: stomp ? "stomp" : "step", x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, strength: (stomp ? 0.45 : 0.15) * Math.max(0.6, to.scale), by: who, source: "walk" });

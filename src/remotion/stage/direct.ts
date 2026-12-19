@@ -1,3 +1,4 @@
+import { cleanStagingV1 } from "./v1clean";
 import { z } from "zod";
 import type { SceneTimeline } from "../schema";
 import { BACKDROPS, FLOOR, LIGHTS, PIECES, layoutSet, type Layout, type SetPlan } from "./catalog";
@@ -462,6 +463,8 @@ export function kitForDirector(): string {
 
 // ───────────── a direction without a director ─────────────
 const ROOMS = new Set(["home", "office", "shop", "school", "classroom", "hospital", "cafe", "restaurant", "kitchen", "bedroom", "room", "mosque", "station"]);
+/** a map's own value for a key (never an inherited one such as "toString") */
+const own = <V>(m: Record<string, V>, k: unknown): V | undefined => (typeof k === "string" && Object.hasOwn(m, k) ? m[k] : undefined);
 const MOOD_OF: Record<string, Mood> = { happy: "happy", excited: "happy", proud: "happy", sad: "sad", crying: "sad", angry: "angry", scared: "nervous", nervous: "nervous", worried: "nervous", surprised: "shock", shocked: "shock", sleepy: "sleepy", tired: "sleepy", bored: "deadpan", smug: "deadpan", thinking: "neutral", neutral: "neutral" };
 const ACT_OF: Record<string, Act> = { point: "point", wave: "wave", think: "think", shrug: "shrug", cheer: "cheer", facepalm: "facepalm", phone: "phone", read: "read", sit: "idle", cry: "cry", hands: "handsHips", arms: "armsCrossed" };
 
@@ -489,7 +492,7 @@ export function plainStaging(timeline: SceneTimeline): Staging {
       const entry = (s.cast ?? []).find((c) => c.who === w);
       const first = !placed.has(w);
       if (first) placed.set(w, spots[placed.size % 3]);
-      return { who: w, at: 0, spot: first ? placed.get(w) : undefined, act: ACT_OF[String(entry?.pose ?? "")] ?? "idle", mood: MOOD_OF[String(entry?.mood ?? "neutral")] ?? "neutral" };
+      return { who: w, at: 0, spot: first ? placed.get(w) : undefined, act: own(ACT_OF, entry?.pose) ?? "idle", mood: own(MOOD_OF, entry?.mood ?? "neutral") ?? "neutral" };
     });
     const say = !s.narrated && s.speaker && cast.has(s.speaker) ? s.speaker : null;
     const camera = i === 0 ? [{ at: 0, shot: "wide" }, ...(say ?? who[0] ? [{ at: 0.45, shot: "medium", on: say ?? who[0] }] : [])]
@@ -503,13 +506,14 @@ export function plainStaging(timeline: SceneTimeline): Staging {
 const stagedCache = new WeakMap<object, SceneTimeline>();
 /** The timeline with a staging: its own, or a plain one. */
 export function ensureStaging(t: SceneTimeline): SceneTimeline {
-  const st = t.staging as Staging | undefined;
   let out = stagedCache.get(t);
   if (out) return out;
+  // the v1 fields made safe to play first (a bad AI staging or a client edit must not crash every frame)
+  const st = t.staging === undefined ? undefined : cleanStagingV1<Staging>(t.staging);
   if (st?.sets?.length && st.shots?.length === t.scenes.length) {
     // a stored staging's v2 fields are checked again before they are played; one without any is left untouched
     const clean = cleanStaging(st, t.characters).staging;
-    out = clean === st ? t : { ...t, staging: clean };
+    out = clean === t.staging ? t : { ...t, staging: clean };
     stagedCache.set(t, out);
     return out;
   }

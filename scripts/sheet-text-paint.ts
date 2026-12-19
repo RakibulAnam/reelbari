@@ -13,6 +13,7 @@ import { clusterLook, readKineticFx } from "../src/remotion/text/fx";
 import { writeHead, writeTiming } from "../src/remotion/text/WriteSvg";
 import { paintArt, scheduleStrokes } from "../src/remotion/paint/art";
 import { paintHead } from "../src/remotion/paint/PaintSvg";
+import { bundleFixture } from "../src/lib/render/remotion";
 
 const args = process.argv.slice(2);
 const [outArg, ...only] = args.filter((a) => !a.startsWith("--"));
@@ -60,9 +61,8 @@ const ph = paintHead({ id: "p", on: "f", image: "alpana_01", medium: "rice_paste
 check("paint head is inside the box while painting", ph.active && ph.x >= 0 && ph.x <= 500 && ph.y >= 0 && ph.y <= 500, ph);
 
 async function render() {
-  const { bundle } = await import("@remotion/bundler");
   const { renderStill, selectComposition } = await import("@remotion/renderer");
-  const serveUrl = await bundle({ entryPoint: path.join(process.cwd(), "src", "remotion", "paint", "sheet-entry.ts"), onProgress: () => undefined });
+  const serveUrl = await bundleFixture(path.join(process.cwd(), "src", "remotion", "paint", "sheet-entry.ts"));
   fs.mkdirSync(outDir, { recursive: true });
   for (const page of pages) {
     const inputProps = { page };

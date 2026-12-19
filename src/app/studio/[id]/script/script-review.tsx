@@ -9,7 +9,7 @@ import { Steps } from "@/components/studio/steps";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label, Textarea } from "@/components/ui/input";
-import { lengthNote, readPasted } from "@/lib/director/plan";
+import { approvalBlock, lengthNote, readPasted } from "@/lib/director/plan";
 import { review } from "@/lib/director/direct";
 import { MAX_REWRITES } from "@/lib/script";
 import { cn } from "@/lib/utils";
@@ -46,13 +46,14 @@ export function ScriptReview({
   const pasted = readPasted(topic).kind === "script" || timeline.production?.input === "script";
   // a pasted script longer than the reel: say exactly which of their lines were left out
   const fitNote = useMemo(() => (timeline.writer === "ai" ? lengthNote(topic, timeline) : null), [topic, timeline]);
+  const blocked = approvalBlock(timeline, topic);
   const writerNote =
     timeline.writer === "fallback"
       ? pasted
         ? "The AI writer did not answer, so the built-in writer staged your lines. Rewrite the script to try the AI again. It does not use up a free rewrite."
-        : `The AI writer did not answer, so this is a starter draft: the ${styleName} sample story with your topic as the first line. Rewrite the script to try the AI again. It does not use up a free rewrite.`
+        : `The AI writer did not answer, so this is a starter draft: the ${styleName} sample story. Rewrite the script to try the AI again. It does not use up a free rewrite.`
       : timeline.writer === "offline" && !pasted
-        ? `No AI writer is connected, so this draft is the ${styleName} sample story with your topic as the first line. Set LLM_API_KEY to get a script written about your topic.`
+        ? `No AI writer is connected, so this draft is the ${styleName} sample story. Set LLM_API_KEY to get a script written about your topic.`
         : null;
   // the analysis found a format another style shows better: suggest it (the chosen style still works)
   const format = timeline.production?.format;
@@ -153,7 +154,7 @@ export function ScriptReview({
                   : "You have no credits left. Buy a pack to make this reel."}
             </p>
             {credits > 0 || trialAvailable ? (
-              <Button size="lg" className="mt-4 w-full" onClick={makeReel} disabled={busy !== null}>
+              <Button size="lg" className="mt-4 w-full" onClick={makeReel} disabled={busy !== null || blocked !== null} title={blocked ?? undefined}>
                 {busy === "make" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                 {credits > 0 ? "Make my reel for 1 credit" : "Make my free reel"}
               </Button>

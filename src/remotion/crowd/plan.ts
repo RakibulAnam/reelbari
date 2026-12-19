@@ -6,7 +6,7 @@ import { autoSurface, depthScale, findSurface, placeDecl, readSurfaces, slotsOn,
 import type { Crowd, CrowdKey } from "../stage/types";
 import { fromHsl, hsl, parse } from "../stage/restyle";
 import { EDGE_POSES, FRAMES, VEHICLE_LEN, type Pose, type Vehicle } from "./cards";
-import { BODY, BODY_TYPES, POOLS, poolPick, type BodyType, type Outfit, type Pool } from "./pools";
+import { BODY_TYPES, POOLS, poolPick, type BodyType, type Outfit, type Pool } from "./pools";
 
 /**
  * The CROWD PLANNER (A1, §1.7.6, MASTER §6 item 17): a crowd is one group actor with many bodies. Planning is

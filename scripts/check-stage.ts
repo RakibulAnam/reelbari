@@ -205,6 +205,19 @@ const gym = repairBrief(SupervisorSchema.parse(gymRaw), seedS, story)!;
 ok(gym.places.length === 1 && gym.places[0].indoor && gym.scenes.length === story.scenes.length, "repairBrief: unused places go, a gym is indoors, one brief scene per script scene");
 ok(gym.places[0].pieces.length <= MAX_PIECES.stickman && ["dumbbellrack", "treadmill"].every((id) => gym.places[0].pieces.some((p) => p.id === id)) && !gym.places[0].pieces.some((p) => p.id === c1), "repairBrief: pieces within the style's budget, what the scenes use kept first, a person is never a piece");
 ok(gym.places[0].pieces.some((p) => p.use === "doorway"), "repairBrief: where somebody knocks there is a door");
+{
+  const { outdoorsWhereNamed, guessKind } = await import("../src/lib/studio/brief");
+  const pc = (id: string, what: string) => ({ id, what, use: "decor" as const, size: "large" as const, usedBy: [0] });
+  const rock = outdoorsWhereNamed({ id: "p1", name: "lighthouse rock", kind: "living", indoor: true, time: "evening", backdrop: "none", pieces: [pc("lighthouse", "tall lighthouse on a rock"), pc("jetty", "wooden jetty"), { ...pc("clock", "wall clock"), use: "wall" }] });
+  ok(!rock.indoor && rock.kind === "river" && rock.backdrop !== "none" && !rock.pieces.some((c) => c.use === "wall"), `a "lighthouse rock" the brief called a living room is an outdoor water place (${rock.kind})`);
+  ok(guessKind("lighthouse rock") !== "living", "a lighthouse is not a house: the living-room words need the whole word");
+  const inside = outdoorsWhereNamed({ id: "p1", name: "inside the lighthouse", kind: "living", indoor: true, time: "night", backdrop: "none", pieces: [pc("lamp", "the great lamp")] });
+  ok(inside.indoor, "inside the lighthouse stays a room");
+  const room = outdoorsWhereNamed({ id: "p1", name: "Mina's sitting room", kind: "living", indoor: true, time: "day", backdrop: "none", pieces: [pc("painting", "a painting of the sea")] });
+  ok(room.indoor && room.kind === "living", "a sitting room with a painting of the sea stays a sitting room");
+  const meadow = outdoorsWhereNamed({ id: "p1", name: "the hill meadow", kind: "other", indoor: true, time: "day", backdrop: "none", pieces: [] });
+  ok(!meadow.indoor && meadow.kind === "field", "a hill meadow left indoors is a field");
+}
 ok(gym.scenes.every((s) => s.present.length <= 3 && s.present.every((w) => [c1, c2].includes(w)) && (!s.speaker || !story.characters.some((c) => c.id === s.speaker) || s.present.includes(s.speaker))), "repairBrief: only the cast is seen, and the speaker is in the scene");
 ok(gym.roster.find((r) => r.id === c1)?.kind !== "prop" && repairBrief(SupervisorSchema.parse({ places: "x", scenes: [] }), seedS, story) === null, "repairBrief: a person stays a person; an empty answer is refused");
 const roadSeed = seedBrief(SceneTimelineSchema.parse({ ...story, production: undefined, scenes: story.scenes.map((s) => ({ ...s, place: null, voiceover: "জ্যামে রিকশায় বসে আছি।" })) }));
@@ -217,6 +230,21 @@ ok(placed.pieces.length === builtGym.length && placed.pieces[0].build === "tread
 const crowd = repairRun(BlockingSchema.parse({ shots: [{ actors: [{ who: c1, spot: "left" }, { who: c2, spot: "right" }, { who: "stranger", spot: "center" }] }, { actors: [] }] }).shots,
   { ...gym, scenes: gym.scenes.map((s, i) => ({ ...s, present: i === 0 ? [c1, c2] : [c1], speaker: c1, narrated: false })) }, { set: 0, scenes: [0, 1], pieces: builtGym, spots: [], practicals: [] }, new Set([c1, c2]), new Set());
 ok(crowd.length === 2 && !crowd[0].actors.some((a) => a.who === "stranger") && crowd[1].actors.some((a) => a.who === c1 && (a.act || a.mood)), "repairRun: nobody outside the cast, and nothing is still");
+{
+  // the scene's subject is seen from the start of its beat: a gull the director only brings on at 0.7 comes in at once
+  const gullBrief = { ...gym, scenes: [{ ...gym.scenes[0], present: ["seagull", c1], speaker: "", narrated: true, line: "The gull carried a warning through the storm.", seen: "" }] };
+  const late = repairRun(BlockingSchema.parse({ shots: [{ actors: [{ who: "seagull", at: 0, spot: "offLeft" }, { who: "seagull", at: 0.7, spot: "left", walk: true }, { who: c1, at: 0, spot: "right" }] }] }).shots,
+    gullBrief, { set: 0, scenes: [0], pieces: builtGym, spots: [], practicals: [] }, new Set(["seagull", c1]), new Set(["seagull"]));
+  const enters = late[0].actors.find((a) => a.who === "seagull" && a.spot === "left");
+  ok(!!enters && Number(enters.at) <= 0.15, `repairRun: the subject the line names is on screen early in its beat (enters at ${enters?.at})`);
+  const { airborne } = await import("../src/remotion/stage/airborne");
+  ok(airborne({ id: "seagull", what: "a clumsy seagull with a letter bag", motion: "walk" }) && airborne({ id: "crow", what: "a crow", motion: "still" }) && !airborne({ id: "hen", what: "a brown hen", motion: "walk" }) && !airborne({ id: "cage", what: "a bird cage", motion: "still" }) && !airborne({ id: "goat", what: "a goat", motion: "walk" }), "airborne: a gull or a crow flies; a hen, a bird cage and a goat do not");
+  const { happensFromWords } = await import("../src/lib/studio/brief");
+  const tl = SceneTimelineSchema.parse({ ...story, things: [{ id: "letter", what: "a folded letter", height: 0.2, parts: [] }, { id: "seagull", what: "a seagull", height: 0.4, motion: "fly", parts: [] }] });
+  const fell = happensFromWords("The first letters fell into the sea.", "seagull", tl, { dropsBy: "anyone" });
+  ok(fell.length === 1 && fell[0].kind === "drop" && fell[0].thing === "letter", "a letter that falls into the sea is seen falling (dropped by the gull carrying it)");
+  ok(happensFromWords("The gull flew over the sea.", "seagull", tl, { dropsBy: "anyone" }).length === 0, "a line where nothing falls drops nothing");
+}
 
 // every role's fallback: whatever the provider does, a valid staging comes out
 const staged = (r: Awaited<ReturnType<typeof runStudio>>, t: typeof base) => {
@@ -244,7 +272,7 @@ checkContractV2(ok);
     for (const [id, t] of Object.entries(SAMPLE_TIMELINES)) {
       const tl = SceneTimelineSchema.parse(t);
       const r = await runStudio(tl, call, { budgetMs: name.includes("never") ? 2500 : 20000 });
-      results.push([`${id}, ${name}: a complete staging from the fallbacks (${Object.values(r.sources).filter((s) => s === "fallback").length} fallback(s))`, staged(r, tl) && onStageMax(r) <= 3]);
+      results.push([`${id}, ${name}: a complete staging from the fallbacks (${Object.values(r.sources).filter((s) => s === "fallback").length} fallback(s))`, staged(r, tl) && onStageMax(r) <= 3 && r.degraded === (call !== null)]);
       if (name.includes("never")) break;
     }
   }

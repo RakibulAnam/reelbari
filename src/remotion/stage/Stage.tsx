@@ -179,7 +179,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const uid = `st${index}`;
   // Phase 3 per actor: a role's idle and props, shaped hands, persistent states, possession and ageing (stagewire.tsx)
   const minors = minorsOf(chars, pl.staging?.cast);
-  const p3ctx: Phase3Ctx = { staging: pl.staging, chars, shot: index, frame, dur: durationInFrames, fps: timeline.fps || 30, template: timeline.template, headK: style.head, tone: pl.staging?.tone ? pl.tone : null, minors, seed: pl.seed, from };
+  const p3ctx: Phase3Ctx = { staging: pl.staging, chars, shot: index, frame, dur: durationInFrames, fps: timeline.fps || 30, template: timeline.template, headK: style.head, tone: pl.staging?.tone ? pl.tone : null, minors, seed: pl.seed, from, things: new Set(things.keys()) };
   const prep = statesPrepOf(pl.staging, chars, minors);
   // ───── Phase 4: library props drawn by the prop system; events and prop states; another place for a transform ─────
   // a parameter counts as set when the shot keys it (open and on start at 0 for every piece)
@@ -339,6 +339,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       // a living thing that also acts in this place (the ghost the set designer hung in the tree, then blocked as a
       // performer) is drawn once, as the performer
       if (th.creature && actors.some((a) => a.who === p.thing)) return null;
+      // a thing somebody has in hand now is drawn once, in the hand, not also where it stood in the set
+      if (actors.some((a) => a.held === p.thing)) return null;
       const px = Math.min(900, (th.height ?? 1) * 640), hit = pl.act.topple[p.id];
       // a stack that is hit comes apart: each can flies off whole (a sub-object), or, in a thing drawn as loose
       // parts, what was on top flies off piece by piece; what it stood on stays

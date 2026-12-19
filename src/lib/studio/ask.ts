@@ -1,3 +1,4 @@
+import { firstJsonObject } from "../json";
 import { z } from "zod";
 
 /**
@@ -15,8 +16,9 @@ export type Msg = { role: "system" | "user" | "assistant"; content: string };
  * role's first model; 1, 2… ask the next model of the role's chain (the other provider), because the one
  * before it failed or was too slow.
  */
-/** LLM_TIMEOUT_SCALE stretches every role's time limit (local testing through a slower stand-in provider; 1 in production). */
-export const TIME_SCALE = Math.max(1, Number(process.env.LLM_TIMEOUT_SCALE) || 1);
+/** LLM_TIMEOUT_SCALE stretches every role's time limit (local testing through a slower stand-in provider; 1 in
+ *  production). Capped at 4; a route's own work() deadline still bounds the whole studio whatever the scale. */
+export const TIME_SCALE = Math.min(4, Math.max(1, Number(process.env.LLM_TIMEOUT_SCALE) || 1));
 export type CallRequest = { messages: Msg[]; temperature: number; maxTokens: number; timeoutMs?: number; step?: number };
 /** What a role did, for the reel's own record (`brief.notes`): who answered, how long it took, and why when it fell back. */
 export type RoleReport = { name: string; role: StudioRole; source: Source; seconds: number; calls: number; why?: string };
@@ -25,14 +27,7 @@ export type Source = "ai" | "retry" | "fallback";
 
 /** JSON out of a model's answer: bare, fenced, or with words around it. */
 export function parseJson(text: string): unknown {
-  const cleaned = String(text ?? "").replace(/^\s*```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
-  try {
-    return JSON.parse(cleaned);
-  } catch {
-    const start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
-    if (start >= 0 && end > start) return JSON.parse(cleaned.slice(start, end + 1));
-    throw new Error("the answer was not JSON");
-  }
+  return firstJsonObject(text);
 }
 
 // ───────────── lenient fields: a model's slip never throws a whole answer away ─────────────

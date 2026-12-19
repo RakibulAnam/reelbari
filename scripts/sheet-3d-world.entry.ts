@@ -10,7 +10,7 @@ import { RECIPE_IDS } from "../src/remotion/place/recipes";
 import { placeLight } from "../src/remotion/place/light";
 import { layoutSet, type SetPlan } from "../src/remotion/stage/catalog";
 import { setMatrix3 } from "../src/remotion/stage3d/phase1";
-import { placeWorld3, type Live3, type PlaceWorld3 } from "../src/remotion/stage3d/place3";
+import { placeWorld3, type Live3 } from "../src/remotion/stage3d/place3";
 import { water3, enableWaterClipping } from "../src/remotion/stage3d/water3";
 import { crowd3 } from "../src/remotion/stage3d/crowd3";
 import { setMotion3 } from "../src/remotion/stage3d/motion3";
@@ -35,7 +35,6 @@ type Case = {
 };
 const WIDE: Cam = { look: [0, 6.2, 2.6], height: 26, el: 0.1 };
 const ROOMW: Cam = { look: [0, 6.2, 2.6], height: 23, el: 0.1 };
-const MED: Cam = { look: [0, 4.2, 4.4], height: 12.6, el: 0.12 };
 const trio = [{ x: -5, z: 4.4 }, { x: 0, z: 5.7 }, { x: 5, z: 4.9 }];
 
 export const CASES: Case[] = [

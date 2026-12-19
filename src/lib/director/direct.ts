@@ -196,6 +196,15 @@ const FEMALE_VOICES = new Set(["bn-BD-NabanitaNeural", "bn-IN-TanishaaNeural", "
  * shares a gender with the first speaker, that speaker takes the other voice.
  */
 export function voiceForScene(timeline: SceneTimeline, scene: Scene): string {
+  const v = voiceForSceneByRole(timeline, scene);
+  // an English voice cannot read Bangla script (Edge returns nothing and the line would be silent): a line written
+  // in Bangla is read by the Bangla voice of the same gender
+  const bn = (scene.voiceover.match(/[\u0980-\u09FF]/g) ?? []).length, latin = (scene.voiceover.match(/[A-Za-z]/g) ?? []).length;
+  if (bn > latin && !v.startsWith("bn-")) return FEMALE_VOICES.has(v) ? "bn-BD-NabanitaNeural" : "bn-BD-PradeepNeural";
+  return v;
+}
+
+function voiceForSceneByRole(timeline: SceneTimeline, scene: Scene): string {
   const chosen = timeline.voice.voiceId;
   if (timeline.voice.provider !== "edge") return chosen;
   const sp = lineSpeaker(timeline, scene);

@@ -24,7 +24,6 @@ export function planBoatRace(beat: BoatRaceBeat = {}, ctx: SportCtx = {}): Sport
   const events: SportPlan["events"] = [];
   try {
     const n = clamp(Math.round(fin(beat?.boats, 3)), 2, 3), win = clamp(Math.round(fin(beat?.winner, 0)), 0, n - 1);
-    const len = lenOf(ctx), T = (f: number) => at(f, len);
     const names = Array.from({ length: n }, (_, i) => (Array.isArray(beat?.names) && typeof beat.names[i] === "string" ? beat.names[i].slice(0, 14) : say(ctx.lang, ["সোনার তরী", "ময়ূরপঙ্খী", "মধুমতি"][i], ["Golden Boat", "Peacock", "River Honey"][i])));
     // lanes: far, middle, near; the near boat is biggest
     const lanes = [STAGE.back - 120, STAGE.back - 30, STAGE.mid + 40].slice(3 - n);

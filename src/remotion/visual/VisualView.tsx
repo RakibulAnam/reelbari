@@ -27,7 +27,6 @@ export type VisualLook = {
 };
 
 type Box = { x: number; y: number; w: number; h: number };
-const FPS = 30;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const expo = (u: number) => (u >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(u)));
 const back = (u: number) => { const c = 1.6, x = clamp(u) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };

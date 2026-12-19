@@ -1,4 +1,4 @@
-import { ADULTS, ALL, F, FOG, G, GROWN, IN_DEPTH, S, SHELL, SKY, far, ground, near, prop, recipe, row, wallBits } from "./kit";
+import { ADULTS, ALL, F, FOG, G, GROWN, IN_DEPTH, S, SHELL, SKY, far, ground, near, prop, recipe, row } from "./kit";
 import type { Pack, PackReview } from "./types";
 
 /**

@@ -1,4 +1,5 @@
 import "server-only";
+import { ledger } from "./ledger";
 import { createHash } from "node:crypto";
 
 /**
@@ -29,9 +30,9 @@ const CACHES: Map<string, Entry> = ((globalThis as { __promptCaches?: Map<string
 
 /** what was stored and for how long, for the bill (storage is charged by the token-hour) */
 export type CacheUse = { model: string; tokens: number; seconds: number; at: number };
-const STORED: CacheUse[] = ((globalThis as { __promptCacheStored?: CacheUse[] }).__promptCacheStored ??= []);
-export const cacheMark = () => STORED.length;
-export const cacheSince = (from = 0) => STORED.slice(from);
+const STORED = ledger<CacheUse>("__promptCacheLedger");
+export const cacheMark = () => STORED.mark();
+export const cacheSince = (from = 0) => STORED.since(from);
 
 const keyOf = () => process.env.GEMINI_API_KEY ?? "";
 const on = () => (process.env.PROMPT_CACHE ?? "on").trim().toLowerCase() !== "off" && !!keyOf() && !process.env.GEMINI_BASE_URL;
@@ -69,6 +70,7 @@ export async function cachedSystem(model: string, system: string): Promise<strin
   // a prompt that could not be cached is not tried again for five minutes
   if (e?.failedAt && now - e.failedAt < 300_000) return null;
   e = { name: null, expires: 0, tokens: 0 };
+  prune(now);
   CACHES.set(key, e);
   const entry = e;
   entry.making = make(model, system).then((m) => {
@@ -79,6 +81,14 @@ export async function cachedSystem(model: string, system: string): Promise<strin
     return m.name;
   }).catch((err) => { entry.making = undefined; entry.failedAt = Date.now(); console.warn("[prompt cache]", err instanceof Error ? err.message : err); return null; });
   return entry.making;
+}
+
+/** the most entries kept: a long-running server never grows the map without bound */
+const MAX_ENTRIES = 200;
+/** expired caches, and failures older than their five-minute pause, are dropped; past the cap the oldest go */
+function prune(now: number) {
+  for (const [k, e] of CACHES) if (!e.making && ((e.name && e.expires <= now) || (!e.name && (!e.failedAt || now - e.failedAt >= 300_000)))) CACHES.delete(k);
+  while (CACHES.size >= MAX_ENTRIES) { const first = CACHES.keys().next().value; if (first === undefined) break; CACHES.delete(first); }
 }
 
 /** a cache the provider no longer has (or would not accept) is forgotten, so the next call makes a new one */

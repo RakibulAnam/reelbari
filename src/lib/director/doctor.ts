@@ -90,6 +90,7 @@ export function applyDoctor(scenes: RawScene[], answer: unknown, opts: { maxWord
     if (line === before.trim()) continue;
     if (words(line).length > lineLimit(n - 1, before, opts.maxWords)) return null;
     if (opts.language === "bn" && banglaShare(line) < 0.6) return null;
+    if (opts.language === "en" && banglaShare(line) > 0.5) return null;
     // a speaker label ("রনি: …"), a bracketed stage direction or a line break means the one-voice rule was broken
     if (/^[^\s:：]{1,24}\s*[:：]\s/.test(line) || /[[\](){}]/.test(line) || /\n/.test(line)) return null;
     const headline = typeof f.headline === "string" && f.headline.trim() && words(f.headline).length <= 8 ? f.headline.trim() : headlineFrom(line, 5);

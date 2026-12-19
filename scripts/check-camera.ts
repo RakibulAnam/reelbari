@@ -11,7 +11,7 @@
  */
 import { readFileSync } from "node:fs";
 import type { SceneTimeline } from "../src/remotion/schema";
-import { ARRIVE, CAM_MOVES, camMoveAt, camPostAt, coverFor, parseMove, postTransform, shotHasMoves } from "../src/remotion/stage/camera2";
+import { ARRIVE, CAM_MOVES, camPostAt, coverFor, parseMove, postTransform, shotHasMoves } from "../src/remotion/stage/camera2";
 import { CONTACT_KINDS, contactsFor } from "../src/remotion/stage/contact";
 import { playScene } from "../src/remotion/stage/play";
 import type { CamKey, Staging } from "../src/remotion/stage/types";

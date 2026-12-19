@@ -1,6 +1,6 @@
 import { FOUNDING_FIGURES, HISTORICAL_PEOPLE, LIVING_PEOPLE } from "./lists";
 import { findAll, matcher, replaceAll } from "./match";
-import { arr, isObj, prodOf, reelText, runCheck, str, textSlots, type SafetyCheck } from "./types";
+import { arr, prodOf, reelText, runCheck, str, textSlots, type SafetyCheck } from "./types";
 
 /**
  * Real people (MASTER rules 26–27, 34; 09 §8.1).

@@ -127,8 +127,16 @@ function possessedLine(timeline: SceneTimeline, scene: Scene, who: string, effec
 export async function voiceScene(timeline: SceneTimeline, scene: Scene): Promise<TtsResult & { engine: "gemini" | "edge" | "openai" | "preset"; ref: string }> {
   const text = scene.voiceover.trim();
   if (timeline.voice.provider === "openai") {
-    const r = await synthesize(text, "openai", timeline.voice.voiceId);
-    return { ...r, engine: "openai", ref: `openai:${timeline.voice.voiceId}` };
+    try {
+      const r = await synthesize(text, "openai", timeline.voice.voiceId);
+      return { ...r, engine: "openai", ref: `openai:${timeline.voice.voiceId}` };
+    } catch (err) {
+      // a Pro voice that fails still gets the line voiced: the free Edge voice of the same language
+      console.warn("[voice] OpenAI failed, using Edge:", err instanceof Error ? err.message : err);
+      const edgeVoice = /[\u0980-\u09FF]/.test(text) ? "bn-BD-NabanitaNeural" : "en-US-AriaNeural";
+      const r = await synthesize(text, "edge", edgeVoice);
+      return { ...r, engine: "edge", ref: `edge:${edgeVoice}` };
+    }
   }
   // voice presets (System 11): only when the staging's cast names them
   const reel = reelVoices(timeline);
@@ -145,37 +153,49 @@ export async function voiceScene(timeline: SceneTimeline, scene: Scene): Promise
     }
   }
   if (env.gemini().apiKey) {
+    // the Gemini step as a whole is held to 25 s (design included), so Edge always gets a turn inside one route try
+    // …and when the 25 s run out, its requests are cancelled too, so no Gemini audio is still being made (and paid
+    // for) in the background after Edge has voiced the line
+    let geminiTimer: ReturnType<typeof setTimeout> | undefined;
+    const stepCtrl = new AbortController();
     try {
-      const brief = voiceBrief(timeline, scene);
-      const key = voiceKey(brief.key);
-      let voice = await getVoiceRef(key);
-      if (!voice) {
-        // lines are voiced side by side: a character's voice is designed once, and the other lines wait for it
-        let job = designing.get(key);
-        if (!job) { job = designVoice(brief.design, brief.gender, brief.language)
-          // The safety filter refuses some descriptions (it dislikes words for young characters, and now and
-          // then flags its own generated sample). Two plainer descriptions are tried, then a voice already
-          // designed for this gender is reused, so a character never drops to a different voice engine.
-          .catch(async (e) => {
-            if (!/safety|blocked|flagged/i.test(String(e instanceof Error ? e.message : e))) throw e;
-            const lang = brief.language === "bn" ? "natural standard Bangladeshi Bangla" : "clear English";
-            for (const plain of [`A bright, lively ${brief.gender === "female" ? "woman's" : "man's"} voice with a quick, friendly delivery, speaking ${lang}.`, `A clear, warm adult ${brief.gender} voice, speaking ${lang}.`]) {
-              try { return await designVoice(plain, brief.gender, brief.language); } catch { /* try the next */ }
-            }
-            const spare = good.get(`${brief.gender}|${brief.language}`);
-            if (spare) return spare;
-            throw e;
-          })
-          .then(async (v) => { await setVoiceRef(key, v); good.set(`${brief.gender}|${brief.language}`, v); return v; }).finally(() => designing.delete(key)); designing.set(key, job); }
-        voice = await job;
-      }
-      const audio = await geminiSpeak(text, voice, brief.style);
-      return { audio, durationSec: await wavDuration(audio), words: null, mime: "audio/wav" as TtsResult["mime"], engine: "gemini", ref: `gemini:${voice}:${brief.style}` };
+      return await Promise.race([geminiStep(timeline, scene, text, stepCtrl.signal), new Promise<never>((_, rej) => { geminiTimer = setTimeout(() => { stepCtrl.abort(); rej(new Error("Gemini did not answer in 25 s")); }, 25_000); })]);
     } catch (err) {
+      stepCtrl.abort();
       console.warn("[voice] Gemini failed, using Edge:", err instanceof Error ? err.message : err);
-    }
+    } finally { clearTimeout(geminiTimer); }
   }
   const edgeVoice = voiceForScene(timeline, scene);
   const r = await synthesize(text, "edge", edgeVoice);
   return { ...r, engine: "edge", ref: `edge:${edgeVoice}` };
+}
+
+async function geminiStep(timeline: SceneTimeline, scene: Scene, text: string, signal?: AbortSignal): Promise<TtsResult & { engine: "gemini"; ref: string }> {
+  const brief = voiceBrief(timeline, scene);
+  const key = voiceKey(brief.key);
+  let voice = await getVoiceRef(key);
+  if (!voice) {
+    // lines are voiced side by side: a character's voice is designed once, and the other lines wait for it
+    let job = designing.get(key);
+    if (!job) { job = designVoice(brief.design, brief.gender, brief.language)
+      // The safety filter refuses some descriptions (it dislikes words for young characters, and now and
+      // then flags its own generated sample). Two plainer descriptions are tried, then a voice already
+      // designed for this gender is reused, so a character never drops to a different voice engine.
+      .catch(async (e) => {
+        if (!/safety|blocked|flagged/i.test(String(e instanceof Error ? e.message : e))) throw e;
+        const lang = brief.language === "bn" ? "natural standard Bangladeshi Bangla" : "clear English";
+        for (const plain of [`A bright, lively ${brief.gender === "female" ? "woman's" : "man's"} voice with a quick, friendly delivery, speaking ${lang}.`, `A clear, warm adult ${brief.gender} voice, speaking ${lang}.`]) {
+          try { return await designVoice(plain, brief.gender, brief.language); } catch { /* try the next */ }
+        }
+        const spare = good.get(`${brief.gender}|${brief.language}`);
+        if (spare) return spare;
+        throw e;
+      })
+      .then(async (v) => { await setVoiceRef(key, v); good.set(`${brief.gender}|${brief.language}`, v); return v; }).finally(() => designing.delete(key)); designing.set(key, job); }
+    // the design is shared by every line of this voice, so one line's cancel does not stop it (it has its own limits)
+    voice = await job;
+  }
+  if (signal?.aborted) throw new Error("Gemini step cancelled");
+  const audio = await geminiSpeak(text, voice, brief.style, { signal });
+  return { audio, durationSec: await wavDuration(audio), words: null, mime: "audio/wav" as TtsResult["mime"], engine: "gemini", ref: `gemini:${voice}:${brief.style}` };
 }

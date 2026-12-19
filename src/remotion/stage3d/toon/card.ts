@@ -182,7 +182,7 @@ export class ActorCard {
     p.inkRing(hpts, ow, thick);
     hatOn(p, ot, hpts, H, hx, hy, light, this.seed, 1, false);
     const talking = o.talk > 0.45;
-    const expr = EXPR[a.mood][talking ? 1 : 0];
+    const expr = (Object.hasOwn(EXPR, a.mood) ? EXPR[a.mood] : EXPR.neutral)[talking ? 1 : 0];
     faceFront(p, hx, hy + 0.08 * H.b, W, expr, 1, Math.max(-1, Math.min(1, a.look[0])), o.blink ? 1 : 0, false, ot.skin!, ot.moustache, ot.build === "stout");
     if ((c.extras ?? []).some((e) => String(e) === "glasses")) { const fx = hx + 7 * u; for (const sd of [-1, 1]) p.ell(fx + sd * 13.5 * u, hy + 0.08 * H.b, 10.5 * u, 10.5 * u, null, 2.6 * u); p.stroke([[fx - 3 * u, hy + 0.06 * H.b], [fx + 3 * u, hy + 0.06 * H.b]], 2.2 * u); }
     if (c.gender === "female") p.dot(hx + 7 * u, hy - 0.42 * H.b, 2.4 * u, "#c81e4a");
@@ -333,7 +333,7 @@ export class ActorCard {
     if (L.patch) p.poly(markGeo(L.patch, hf).pts.map(same), paper, 0);
     marks(L.lower, hf, same, 1);
     if (L.lips) p.poly(markGeo(L.lips, hf).pts.map(same), paper, 0);
-    const expr = EXPR[a.mood][o.talk > 0.45 ? 1 : 0];
+    const expr = (Object.hasOwn(EXPR, a.mood) ? EXPR[a.mood] : EXPR.neutral)[o.talk > 0.45 ? 1 : 0];
     faceFront(p, hx, hy + 0.08 * H.b, W, expr, 1, Math.max(-1, Math.min(1, a.look[0])), o.blink ? 1 : 0, false, paper, undefined, look.weight > 0.45);
     marks(L.lines, hf, same, 1);
     p.rot = null;

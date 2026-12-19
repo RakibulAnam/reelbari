@@ -5,7 +5,7 @@ Topic → AI storyboard (SceneTimeline JSON) → live Three.js preview with free
 ## Phase 1 · Inception (AI-DLC)
 
 1. **Core flow:** Prompt/topic → template pick → LLM writes a strict `SceneTimeline` JSON (validated with zod, retried with the error fed back) → live `@remotion/player` 3D preview with free editing (autosave) → Edge/OpenAI TTS per scene, with real word-boundary timings → atomic credit deduction (`consume_render_credit` RPC) → headless Remotion + FFmpeg 1080p MP4 → Supabase Storage.
-2. **Unit economics:** no GPUs anywhere. Gemini 2.5 Flash / DeepSeek only produce JSON, never code. Edge-TTS is free; OpenAI TTS is Pro only. Rendering is deterministic WebGL in headless Chrome on CPU (`angle`/`swangle`) plus FFmpeg. One in-process render queue per server.
+2. **Unit economics:** no GPUs anywhere. Gemini 2.5 Flash / DeepSeek only produce JSON, never code. Edge-TTS is free; OpenAI TTS is Pro only. Rendering is deterministic headless Chrome plus FFmpeg; it needs a GPU (`angle`) to run near real time, and is 12 to 40 times slower on CPU-only SwiftShader (`swangle`). One in-process render queue per server.
 3. **Monetization (BDT, one-time):** free trial = 1 watermarked export of up to 15s. Starter ৳249 / 10 credits, Creator ৳599 / 30 credits ("Most Popular — Save 20%"), Agency ৳1,299 / 75 credits. Payment is UddoktaPay (bKash, Nagad, Rocket, Upay), with a local mock mode. Credits are granted idempotently via `complete_payment`. The plan only goes up, which removes the watermark.
 4. **Guardrails:** RLS on every table. Credits, plan and payments can be written only by the service role. Webhooks are authenticated by header and re-verified server to server, with an amount check. Failed renders are refunded automatically. Audio URLs are server-owned and can't be injected by the client.
 
@@ -97,6 +97,11 @@ npm run dev
 
 ## Self-verification checklist
 
+`npm run check` runs the type check and every `check:*` script (CI runs the same, with check:voice offline). There is
+deliberately no ESLint step: the project relies on `tsc --strict` and the check scripts, and `next build` only type-checks.
+Adding `eslint` + `eslint-config-next` (`next/core-web-vitals`, for the React hooks rules) is the one gap to close if the
+studio and player client code grows further.
+
 - [ ] `npm run build` passes (type check + production build).
 - [ ] `npm run render:sample` produces 5 MP4s at 1080×1920 or 1920×1080, and Bangla text renders with correct conjuncts.
 - [ ] Sign up → the `profiles` row is created automatically with `credits = 0` and `free_trial_used = false`.
@@ -117,7 +122,7 @@ curl -X POST http://localhost:3000/api/webhooks/payment -H "content-type: applic
 ## Deployment notes
 
 - Rendering needs a Node server that can launch Chrome, such as a VPS, Railway, Render or Fly.io. Serverless functions like Vercel can't run it. For heavy load, move `runRenderJob` into a separate worker, or use `@remotion/lambda`.
-- On Linux servers without a GPU, set `REMOTION_GL=swangle`. Rendering costs roughly 0.5–2× real time per CPU core.
+- Render on a host with a GPU for production (`REMOTION_GL=angle`, or `egl`/`vulkan` on a Linux GPU host). Without one the app falls back to `swangle` (CPU SwiftShader) on Linux, which is slow for every style: measured on a 4 s clip of a real reel, about 12 s of render per video second for the 2D styles (a 60 s reel takes about 12 minutes) and about 40 s per video second for Toon World (about 40 minutes), against 0.7 to 1.5 s on a GPU. The renderer logs a warning when it runs on SwiftShader. See docs/kit-research/BENCH.md.
 - Remotion is free for individuals and companies of up to 3 people. Larger companies need a company license (https://remotion.dev/license).
 - Edge TTS uses Microsoft's public read-aloud endpoint, which has no SLA. Keep OpenAI TTS configured as the Pro or fallback option for production.
 

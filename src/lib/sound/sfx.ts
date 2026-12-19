@@ -1,6 +1,6 @@
-import { Biquad, RATE, bufOf, clamp, dbToGain, fadeEdges, fin, highpass, mixInto, reverb, scale, seeded, toPeak, type Buf } from "./dsp";
+import { Biquad, RATE, bufOf, clamp, fadeEdges, fin, highpass, reverb, seeded, toPeak, type Buf } from "./dsp";
 import { texture, type TextureId } from "./textures";
-import { BELL, GONG, bell, fm, membrane, noise, pluck, tone } from "./voices";
+import { BELL, GONG, bell, fm, membrane, noise, tone } from "./voices";
 
 /**
  * The procedural SFX library (MASTER §2.7 SFX P0, 07 §6.1 and §6.4, item 11): every effect is a recipe of the

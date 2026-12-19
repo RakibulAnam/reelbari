@@ -2,6 +2,7 @@ import { LAUNCH_TEMPLATES, SceneTimelineSchema, type SceneTimeline } from "../..
 import { cleanSpoken } from "./direct";
 import { speakNumbers } from "./numbers";
 import { repair } from "./repair";
+import { cleanStagingV1 } from "../../remotion/stage/v1clean";
 
 export type CheckedEdit = { ok: true; timeline: SceneTimeline; open: string[] } | { ok: false; error: string };
 
@@ -34,12 +35,18 @@ export function checkEdit(prev: SceneTimeline | null, incoming: SceneTimeline): 
     const old = prevScenes.get(s.id);
     // scene code is server-owned like audio: it comes from the stored scene, never from the request
     const code = { codeSrc: old?.codeSrc, code: old?.code };
-    if (voiceChanged || !old || old.voiceover !== s.voiceover) return { ...s, ...code, audioUrl: null, audioDurationSec: null, words: null };
-    return { ...s, ...code, audioUrl: old.audioUrl, audioDurationSec: old.audioDurationSec, words: old.words };
+    // a sound cue's file is server-owned too: the stored cue of the same name keeps its file, any other is made again
+    const oldCues = new Map((old?.sounds ?? []).map((c) => [c.name, c.url ?? null]));
+    const sounds = s.sounds?.map((c) => ({ ...c, url: oldCues.get(c.name) ?? null }));
+    if (voiceChanged || !old || old.voiceover !== s.voiceover) return { ...s, ...code, ...(sounds ? { sounds } : {}), audioUrl: null, audioDurationSec: null, words: null };
+    return { ...s, ...code, ...(sounds ? { sounds } : {}), audioUrl: old.audioUrl, audioDurationSec: old.audioDurationSec, words: old.words };
   });
+  // the sound layer (file URLs included) is planned by the server when the lines are voiced, never sent by the client
+  const soundMix = (prev as { soundMix?: unknown } | null)?.soundMix;
   return {
     ok: true,
-    timeline: SceneTimelineSchema.parse({ ...timeline, scenes }),
+    // a staging sent with the edit is held to the stage contract before it is saved (it is played on every render)
+    timeline: SceneTimelineSchema.parse({ ...timeline, scenes, soundMix, staging: timeline.staging === undefined ? undefined : cleanStagingV1(timeline.staging) }),
     open: problems.filter((p) => !p.fixed).map((p) => p.text),
   };
 }

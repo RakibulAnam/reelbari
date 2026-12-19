@@ -2,13 +2,13 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthPanel } from "@/components/auth/auth-panel";
 import { ReelStub } from "@/components/auth/reel-stub";
+import { safeNext } from "@/lib/safe-next";
 
 /** Standalone sign-in, same "Reel ticket" look as the sheet in the make-a-reel flow. */
 export function LoginTicket({ demo }: { demo: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
-  const raw = params.get("next") ?? "/dashboard";
-  const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
+  const next = safeNext(params.get("next"), "/dashboard");
   return (
     <div className="flex w-full max-w-[820px] flex-col overflow-hidden rounded-[28px] border-4 border-ink bg-card shadow-[10px_10px_0_#1a1033] sm:flex-row">
       <ReelStub summary={{ templateId: "flatCartoon", topic: "আপনার প্রথম রিল ফ্রি", templateName: "Toon World, cartoon skits, doodles and stickmen" }} />

@@ -27,6 +27,7 @@ import {
   FEED_BUDGET, FeedShot, bboxOf, comicLayout, feedPlansOf, gridRects, innerFrame, innerSpecOf, readFeedPlan, readGrid, readShow, revealTimes, splitRects, words, coverFit,
 } from "../src/remotion/feed";
 import { FEED_DEMO_SHOTS, feedDemoTimeline } from "../src/remotion/feed/samples";
+import { bundleFixture } from "../src/lib/render/remotion";
 
 let passed = 0, failed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -158,9 +159,8 @@ console.log(`\n${passed} passed, ${failed} failed`);
 async function stills() {
   const outDir = "test-videos/feeds";
   fs.mkdirSync(outDir, { recursive: true });
-  const { bundle } = await import("@remotion/bundler");
   const { renderStill, renderMedia, selectComposition } = await import("@remotion/renderer");
-  const serveUrl = await bundle({ entryPoint: path.join(process.cwd(), "src", "remotion", "feed", "sheet-entry.ts"), onProgress: () => undefined });
+  const serveUrl = await bundleFixture(path.join(process.cwd(), "src", "remotion", "feed", "sheet-entry.ts"));
   const chromiumOptions = { gl: (process.platform === "darwin" ? "angle" : "swangle") as "angle" | "swangle" };
   // the moment each shot is worth a look at
   const AT: Record<string, number[]> = { tv_news: [0.5], news_studio: [0.4], talk_show: [0.45, 0.8], projector: [0.5], market_phone: [0.6], cctv_2x2: [0.7], cctv_3x3: [0.5], comic_4: [0.95], comic_6: [0.95], game_show: [0.5, 0.85], cooking_show: [0.6], cinema: [0.5], split_years: [0.4, 0.92], tv_push: [0.15, 0.95] };

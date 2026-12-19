@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { readJson } from "@/lib/body";
 import { isDemo } from "@/lib/demo";
-import { demoCheckout } from "@/lib/demo/api";
+import { demoCheckout } from "@/lib/demo/payments";
 import { handleRouteError, HttpError, requireUser } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { createUddoktaCheckout } from "@/lib/payments/uddoktapay";
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
   if (isDemo()) return demoCheckout(req);
   try {
     const user = await requireUser();
-    const body = (await req.json().catch(() => null)) as { packId?: unknown } | null;
+    const body = (await readJson(req, 16 * 1024)) as { packId?: unknown } | null;
     if (!isPackId(body?.packId)) throw new HttpError(400, "Unknown credit pack");
     const pack = CREDIT_PACKS[body.packId];
     const mode = env.paymentMode();

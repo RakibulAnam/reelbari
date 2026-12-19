@@ -153,15 +153,18 @@ create policy "profiles_update_own_name" on public.profiles
 drop policy if exists "projects_select_own" on public.projects;
 create policy "projects_select_own" on public.projects
   for select to authenticated using ((select auth.uid()) = user_id);
+-- New projects are created by the server only (POST /api/generate uses the service role): a row inserted straight
+-- through PostgREST could otherwise carry its own charge, stage, versions or timeline and skip charge_reel.
 drop policy if exists "projects_insert_own" on public.projects;
-create policy "projects_insert_own" on public.projects
-  for insert to authenticated with check ((select auth.uid()) = user_id);
+revoke insert on public.projects from authenticated, anon;
+-- Every column is server-owned: stage and rewrites (approve / rewrite routes), the timeline (PATCH
+-- /api/projects/[id], where checkEdit keeps audio and sound URLs server-made, so a client can never point the render
+-- worker at an arbitrary URL), and the prompt, which the server trusts (it decides whether a starter draft may be
+-- approved and is the topic of every rewrite), so it is never changed after /api/generate checked it. Every write
+-- goes through a server route with the service role; signed-in users have no UPDATE on projects at all.
 drop policy if exists "projects_update_own" on public.projects;
-create policy "projects_update_own" on public.projects
-  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
--- stage and rewrites are server-owned (approve / rewrite routes use the service role).
 revoke update on public.projects from authenticated, anon;
-grant update (title, prompt, template, aspect_ratio, language, timeline, updated_at) on public.projects to authenticated;
+revoke update (title, prompt, updated_at, timeline) on public.projects from authenticated, anon;
 drop policy if exists "projects_delete_own" on public.projects;
 create policy "projects_delete_own" on public.projects
   for delete to authenticated using ((select auth.uid()) = user_id);
@@ -328,10 +331,10 @@ on conflict (id) do update set public = excluded.public,
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
--- Public read (files live under unguessable <user_id>/<uuid> paths); writes use the service role only.
+-- Public buckets serve /storage/v1/object/public/... URLs without any policy. A SELECT policy here would only
+-- add LISTING, which would let anyone with the anon key enumerate every user's files, so there is none.
+-- (Writes use the service role only.)
 drop policy if exists "public_read_renders_audio" on storage.objects;
-create policy "public_read_renders_audio" on storage.objects
-  for select to anon, authenticated using (bucket_id in ('renders', 'audio'));
 
 -- Designed Gemini voices (one per character / narrator brief), reused across reels. Server-only.
 create table if not exists public.voice_designs (
@@ -353,6 +356,24 @@ create table if not exists public.ai_calls (
 create index if not exists ai_calls_user_idx on public.ai_calls (user_id, created_at desc);
 alter table public.ai_calls enable row level security;
 revoke all on public.ai_calls from anon, authenticated;
+
+-- The daily allowance, checked and recorded in one step under a per-account lock, so parallel requests cannot all
+-- pass the same count (src/lib/usage.ts). p_kinds: count only these kinds; else every kind except p_exclude.
+create or replace function public.spend_ai_call(p_user uuid, p_kind text, p_limit integer, p_kinds text[] default null, p_exclude text[] default null)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare used integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('ai_calls:' || p_user::text));
+  select count(*) into used from public.ai_calls
+   where user_id = p_user and created_at >= now() - interval '24 hours'
+     and (p_kinds is null or kind = any (p_kinds))
+     and (p_exclude is null or not (kind = any (p_exclude)));
+  if used >= p_limit then return false; end if;
+  insert into public.ai_calls (user_id, kind) values (p_user, p_kind);
+  return true;
+end $$;
+revoke all on function public.spend_ai_call(uuid, text, integer, text[], text[]) from public, anon, authenticated;
+grant execute on function public.spend_ai_call(uuid, text, integer, text[], text[]) to service_role;
 
 -- ───────────── a render queue any number of workers can share ─────────────
 -- Renders are heavy (a browser and an encoder per reel), so they are queued in this table and taken by
@@ -389,6 +410,9 @@ returns integer language sql security definer set search_path = public as $$
   where me.id = p_render_id and r.status = 'queued' and r.created_at < me.created_at;
 $$;
 revoke all on function public.claim_render(text) from public, anon, authenticated;
+-- not called by the app; never callable with the anon key (it reads every user's renders)
+revoke all on function public.render_queue_position(uuid) from public, anon, authenticated;
+grant execute on function public.render_queue_position(uuid) to service_role;
 
 -- ───────────────────────── Reels: charged when generated, with versions ─────────────────────────
 -- (2026-12-16) The credit is charged when the video is GENERATED (the script is approved), not at download.
@@ -463,9 +487,27 @@ declare
   v_render_id uuid;
   v_watermark boolean;
 begin
+  -- one account's render requests are serialised, so the limits below cannot be raced
+  perform pg_advisory_xact_lock(hashtext('renders:' || p_user_id::text));
   select * into v_profile from public.profiles where id = p_user_id;
   select charge->>'type' into v_charge from public.projects where id = p_project_id and user_id = p_user_id;
   if v_charge is null then raise exception 'NOT_CHARGED' using errcode = 'P0001'; end if;
+  -- this version is already queued, rendering or made: the same render, not a second full render
+  select r.id into v_render_id from public.renders r
+   where r.project_id = p_project_id and r.user_id = p_user_id and r.version is not distinct from p_version
+     and r.status in ('queued', 'rendering', 'uploading', 'done')
+   order by r.created_at desc limit 1;
+  if v_render_id is not null then
+    return query select r.id, r.charge_type, r.watermark, v_profile.credits from public.renders r where r.id = v_render_id;
+    return;
+  end if;
+  -- the shared queue is protected from one account: a few at a time, and a daily ceiling
+  if (select count(*) from public.renders where user_id = p_user_id and status in ('queued', 'rendering', 'uploading')) >= 3 then
+    raise exception 'RENDER_BUSY' using errcode = 'P0001';
+  end if;
+  if (select count(*) from public.renders where user_id = p_user_id and created_at >= now() - interval '24 hours') >= 40 then
+    raise exception 'RENDER_LIMIT' using errcode = 'P0001';
+  end if;
   v_watermark := (v_charge = 'trial' or v_profile.plan = 'free');
   insert into public.renders (project_id, user_id, charge_type, watermark, version)
   values (p_project_id, p_user_id, v_charge, v_watermark, p_version) returning id into v_render_id;

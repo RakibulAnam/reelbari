@@ -88,7 +88,7 @@ const KIND: Record<PlaceKind, { indoor: boolean | null; backdrop: (typeof BACKDR
   shop: { indoor: true, backdrop: "none", must: ["counter"], words: /\bshop\b|\bstore\b|দোকান|pharmacy|ফার্মেসি/i },
   village: { indoor: false, backdrop: "village", must: [], words: /village|গ্রাম|উঠান|উঠোন|\byard\b|courtyard/i },
   park: { indoor: false, backdrop: "field", must: [], words: /\bpark\b|পার্ক|garden|বাগান|forest|জঙ্গল|বটতলা/i },
-  living: { indoor: true, backdrop: "none", must: [], words: /living|sitting room|drawing room|বসার ঘর|\bhome\b|house|বাড়ি|বাসা|ঘরে/i },
+  living: { indoor: true, backdrop: "none", must: [], words: /living|sitting room|drawing room|বসার ঘর|\bhome\b|\bhouses?\b|বাড়ি|বাসা|ঘরে/i },
   other: { indoor: null, backdrop: "village", must: [], words: /$^/ },
 };
 export function guessKind(text: string): PlaceKind {
@@ -140,18 +140,34 @@ const MOOD_OF: Record<string, Mood> = { happy: "happy", excited: "happy", proud:
 const beatAt = (i: number, n: number): BriefScene["beat"] => (i === 0 ? "hook" : i === n - 1 ? "payoff" : i === n - 2 && n > 3 ? "turn" : "build");
 const timeOf = (t: string | undefined): BriefPlace["time"] => (t === "night" ? "night" : t === "golden" || t === "evening" ? "evening" : "day");
 
+/** getting into, onto or riding a vehicle, in English or Bangla */
+const BOARDS = /\b(?:climb\w*|gets? (?:in|on|into|onto)|got (?:in|on|into|onto)|getting (?:in|on|into|onto)|board\w*|hops? (?:in|on|into|onto)|rides?|riding|rode|sits? (?:in|on)|sat (?:in|on)|seat(?:ed)?)\b|উঠ|বস|চড়|চাপ/i;
+/** a sentence of `text` that names the vehicle (its words) and getting into it or riding it */
+export function boards(text: string, vehicle: RegExp): boolean {
+  return (text.match(/[^.!?।]+[.!?।]*/g) ?? [text]).some((x) => vehicle.test(x) && BOARDS.test(x));
+}
+/** words that say somebody (or something) falls, in English or Bangla */
+const FALL_WORDS = /\b(?:collaps\w*|faint\w*|fall(?:s|en|ing)?|fell|slump\w*|trip(?:s|ped|ping)?|tumbl\w*|keels? over|knock\w* (?:down|over|out|flat)|topple\w*|slips?|slipped|sprawl\w*)\b|আছাড়|লুটিয়ে|পড়ে|অজ্ঞান|ধপাস|উল্টে/i;
+/** something that falls or is dropped into the water ("the first letters fell into the sea") */
+const INTO_WATER = /\b(?:fell|falls?|falling|fallen|dropped|drops?|tumbled?|sank|sinks?|splash\w*)\s+(?:\w+\s+){0,2}(?:into|in)\s+(?:the\s+)?(?:sea|water|river|waves|ocean|pond|lake|bay)\b|(?:পানিতে|জলে|সমুদ্রে|নদীতে|পুকুরে)\s*(?:পড়ে|পড়ল|পড়লো|ডুবে)/i;
 const BALL = /ball|বল\b|ফুটবল|football|cricket|ক্রিকেট|stone|ঢিল|পাথর|shoe|জুতা|জুতো|চটি|স্যান্ডেল/i;
 /**
  * What a line plainly says happens, read from its words (the fallback only: the Supervisor reads the story). It
  * needs a designed object to act with, so a script with no ball in its things gives nothing.
  */
-export function happensFromWords(line: string, who: string, t: SceneTimeline): Happen[] {
-  const things = (t.things ?? []).filter((x) => !x.voice && (x.height ?? 1) <= 0.7);
-  if (!who || !(t.characters ?? []).some((c) => c.id === who)) return [];
+export function happensFromWords(line: string, who: string, t: SceneTimeline, opts: { dropsBy?: "anyone" } = {}): Happen[] {
+  const things = (t.things ?? []).filter((x) => !x.voice && (x.height ?? 1) <= 0.7 && x.id !== who);
+  if (!who) return [];
+  // a creature (a gull with a letter bag) may let something fall; everything else here is a person's
+  if (!(t.characters ?? []).some((c) => c.id === who)) {
+    if (opts.dropsBy !== "anyone" || !(t.things ?? []).some((x) => x.id === who)) return [];
+    const it = INTO_WATER.test(line) || /\b(?:drops?|dropped|lets? go of)\b|ফেলে দে/i.test(line) ? things.find((x) => [x.id, ...(x.what ?? "").toLowerCase().split(/[^\p{L}]+/u)].some((w) => w.length >= 3 && !/^(?:the|and|with|small|big|tiny|old|new|glowing)$/.test(w) && new RegExp(`\\b${w}`, "iu").test(line))) : undefined;
+    return it ? [{ kind: "drop", who, thing: it.id }] : [];
+  }
   // falling down and dropping something are named in so many words; the Supervisor sees them too, this is the floor
   const out: Happen[] = [];
   const named = (x: { id: string; what: string }) => [x.id, ...x.what.toLowerCase().split(/[^\p{L}]+/u)].some((w) => w.length >= 3 && !/^(?:the|and|with|small|big|tiny|old|new|glowing)$/.test(w) && new RegExp(`\\b${w}`, "iu").test(line));
-  const dropped = /\b(?:drops?|dropped|slips? (?:out of|from)|falls? (?:out of|from) (?:his|her|their) hands?|lets? go of|fumbles?)\b|হাত থেকে (?:পড়ে|ফস্কে)|ফেলে দে/i.test(line) ? things.find(named) : undefined;
+  const dropped = (/\b(?:drops?|dropped|slips? (?:out of|from)|falls? (?:out of|from) (?:his|her|their) hands?|lets? go of|fumbles?)\b|হাত থেকে (?:পড়ে|ফস্কে)|ফেলে দে/i.test(line) || INTO_WATER.test(line)) ? things.find(named) : undefined;
   if (/\b(?:collapses?|collapsed|faints?|fainted|falls? (?:down|over|flat|onto|to the (?:floor|ground))|slumps? (?:to|onto) the floor|trips?|tripped|keels over)\b|আছাড়|লুটিয়ে পড়|পড়ে গেল|পড়ে যায়|অজ্ঞান/i.test(line)) out.push({ kind: "fall", who });
   if (dropped) out.push({ kind: "drop", who, thing: dropped.id });
   const ball = things.find((x) => BALL.test(`${x.id} ${x.what}`));
@@ -174,8 +190,20 @@ export function seedBrief(t: SceneTimeline): Brief {
   const p = t.production;
   const { people, things } = castIds(t);
   const known = new Set([...people, ...things]);
-  const none = p?.people === "none" || !known.size;
+  // "nobody on screen" is for an explainer with no cast. A story with a designed character, or a designed thing with
+  // a voice (a robot, a talking cat), has somebody to show, whatever the analysis' `people` said (a robot-and-cat
+  // story was once read as "none" and staged as an empty room)
+  const living = people.length > 0 || (t.things ?? []).some((x) => !!x.voice?.trim());
+  const none = (p?.people === "none" && !living) || !known.size;
   const script = t.scenes.map((s) => s.voiceover).join(" ");
+  // who a line or its shot names: a character by id or name, a designed thing by the words of its id
+  const named = (s: SceneTimeline["scenes"][number]) => {
+    const text = `${s.voiceover ?? ""} ${s.shot ?? ""} ${s.subtext ?? ""}`.toLowerCase();
+    const has = (w: string) => !!w && w.length >= 2 && (/[a-z]/.test(w) ? new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text) : text.includes(w));
+    const who = (t.characters ?? []).filter((c) => has(c.id.toLowerCase()) || has((c.name ?? "").toLowerCase())).map((c) => c.id);
+    const what = (t.things ?? []).filter((x) => x.voice?.trim() || /\b(?:cat|dog|robot|cow|goat|bird|ghost|alien|monster|creature|animal)s?\b/i.test(x.what ?? "")).filter((x) => has(x.id.replace(/[-_]/g, " ").toLowerCase())).map((x) => x.id);
+    return [...who, ...what];
+  };
   const places: BriefPlace[] = [];
   const keys: string[] = [];
   const where: number[] = [];
@@ -196,7 +224,9 @@ export function seedBrief(t: SceneTimeline): Brief {
     where.push(Math.max(0, idx < 0 ? places.length - 1 : idx));
   }
   const scenes: BriefScene[] = t.scenes.map((s, i) => {
-    const present = none ? [] : [...new Set([...(s.speaker ? [s.speaker] : []), ...(s.cast ?? []).map((c) => c.who)])].filter((w) => known.has(w)).slice(0, 2);
+    const given = none ? [] : [...new Set([...(s.speaker ? [s.speaker] : []), ...(s.cast ?? []).map((c) => c.who)])].filter((w) => known.has(w)).slice(0, 2);
+    // a scene the writer gave nobody: whoever its line or shot names (a narrated story told over its own people)
+    const present = given.length || none ? given : [...new Set(named(s))].filter((w) => known.has(w)).slice(0, 2);
     const mood = String((s.cast ?? []).find((c) => c.who === s.speaker)?.mood ?? s.cast?.[0]?.mood ?? "neutral");
     // a story with a group in it: whoever the line is not between is still there, watching
     const watchers = none || people.length <= FRONT_ROW ? [] : people.filter((w) => !present.includes(w)).slice(0, ON_STAGE - present.length);
@@ -222,7 +252,7 @@ export function seedBrief(t: SceneTimeline): Brief {
     const used = scenes.flatMap((s, i) => (s.line.toLowerCase().includes(r.id) ? [i] : []));
     places[scenes[used[0] ?? 0]?.place ?? 0]?.pieces.unshift({ id: pieceId(r.id), what: r.role || r.id, use: "decor", size: "medium", usedBy: used.length ? used : [0] });
   }
-  return settle({ logline: p?.logline || t.title, genre: p?.genre ?? [], tone: p?.tone ?? "", format: p?.format ?? "story", people: (none ? "none" : (p?.people ?? "cast")) as Brief["people"], style: t.template, scenes, places, roster }, t);
+  return settle({ logline: p?.logline || t.title, genre: p?.genre ?? [], tone: p?.tone ?? "", format: p?.format ?? "story", people: (none ? "none" : p?.people && p.people !== "none" ? p.people : "cast") as Brief["people"], style: t.template, scenes, places, roster }, t);
 }
 
 // ───────────── the Script Supervisor's answer, and putting it right ─────────────
@@ -297,9 +327,13 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
     // what happens: only with ids that exist; an object named here that nobody ordered is ordered now (carried)
     const idOf = (v: string | undefined) => { const w = (v ?? "").toLowerCase().trim(); return known.has(w) ? w : things.find((x) => pieceId(x) === pieceId(w)) ?? w; };
     const happens: Happen[] = [];
+    const sc = t.scenes[i];
+    const words = `${sc?.voiceover ?? ""} ${sc?.shot ?? ""} ${sc?.subtext ?? ""}`;
     for (const h of s.happens) {
       const kind = pick(ACTION_KINDS, h.kind === "shoot" ? "kick" : h.kind === "strike" || h.kind === "slap" || h.kind === "push" ? "hit" : h.kind === "pass" || h.kind === "hand" ? "give" : h.kind, "" as ActionKind);
       if (!kind) continue;
+      // nobody falls unless the script says so (a cheap model reads "he brakes beside her" as a fall)
+      if (kind === "fall" && !FALL_WORDS.test(words)) continue;
       const who = idOf(h.who), thing = idOf(h.thing), toRaw = idOf(h.to);
       const doer = people.includes(who) ? who : "";
       if (kind !== "fall" && !doer) continue;
@@ -357,10 +391,20 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
  * thing that acts is not also furniture; where somebody knocks there is a door.
  */
 export function settle(b: Brief, t: SceneTimeline): Brief {
+  b = { ...b, places: b.places.map(outdoorsWhereNamed) };
   const max = Math.min(PLACE_PIECES, b.look?.maxPieces ?? MAX_PIECES[b.style] ?? 4);
   const usedPlaces = [...new Set(b.scenes.map((s) => s.place))].filter((i) => b.places[i]).sort((x, y) => x - y);
   const places = usedPlaces.map((i) => ({ ...b.places[i], pieces: b.places[i].pieces.map((c) => ({ ...c })) }));
   const scenes = b.scenes.map((s) => ({ ...s, place: Math.max(0, usedPlaces.indexOf(s.place)) }));
+  // a thing the line says is dropped or falls into the water is SEEN falling, whatever the Supervisor listed: the
+  // first person on stage lets it go (a story beat "the first letters fell into the sea" is not only said)
+  const people0 = new Set((t.characters ?? []).map((c) => c.id));
+  for (const [n, sc] of scenes.entries()) {
+    const doer = people0.has(sc.speaker) && sc.present.includes(sc.speaker) ? sc.speaker : sc.present.find((w) => people0.has(w)) ?? sc.present[0];
+    if (!doer) continue;
+    const drops = happensFromWords(`${sc.line} ${sc.seen ?? ""}`, doer, t, { dropsBy: "anyone" }).filter((h) => h.kind === "drop" && h.thing && !(sc.happens ?? []).some((x) => x.thing === h.thing));
+    if (drops.length) scenes[n] = { ...sc, happens: [...(sc.happens ?? []), ...drops].slice(0, 4) };
+  }
   const acting = new Set(scenes.flatMap((s) => s.present));
   const people = new Set((t.characters ?? []).map((c) => c.id));
   const things = new Set((t.things ?? []).map((x) => pieceId(x.id)));
@@ -373,6 +417,15 @@ export function settle(b: Brief, t: SceneTimeline): Brief {
     const said = here.map((x) => `${x.s.seen ?? ""} ${x.s.line}`).join(" ");
     const hour = timeNamed(said);
     if (hour) pl.time = hour;
+    // a vehicle somebody gets into or rides in this place is there to get into ("দাদি রিকশায় উঠে বসল"), whatever was ordered
+    if (!pl.indoor) for (const [id, k] of Object.entries(KNOWN)) {
+      if (k.use !== "vehicle" || k.outdoor === false) continue;
+      const usedBy = here.filter((x) => boards(`${x.s.seen ?? ""} ${x.s.line}`, k.words)).map((x) => x.n);
+      if (!usedBy.length) continue;
+      const has = pl.pieces.find((c) => c.use === "vehicle" && (c.id === pieceId(id) || k.words.test(`${c.id} ${c.what}`)));
+      if (has) has.usedBy = [...new Set([...has.usedBy, ...usedBy])];
+      else pl.pieces.unshift({ id: pieceId(id), what: k.what, use: "vehicle", size: k.size, usedBy });
+    }
     // the engine hangs wall pieces only on a room's wall: outdoors there is none
     let list = pl.pieces.filter((c) => !acting.has(c.id) && !people.has(c.id) && (pl.indoor || c.use !== "wall"));
     for (const c of list) {
@@ -391,6 +444,30 @@ export function settle(b: Brief, t: SceneTimeline): Brief {
     for (const x of here) if (x.s.focus && !kept.has(x.s.focus) && !acting.has(x.s.focus) && !people.has(x.s.focus) && !things.has(pieceId(x.s.focus)) && !(b.carried ?? []).some((c) => c.id === x.s.focus)) x.s.focus = x.s.present[0] ?? "";
   }
   return { ...b, scenes, places };
+}
+
+/** a place whose name is an outdoor landmark (a lighthouse rock, a jetty, the shore, a field, a hill) */
+const OUTDOOR_NAME = /\b(?:lighthouses?|rocks?|jett(?:y|ies)|piers?|shores?|seashore|beach(?:es)?|coast\w*|cliffs?|harbou?rs?|docks?|islands?|sea|seas|ocean|waves|bay|river\w*|lakes?|ponds?|ghats?|fields?|meadows?|paddy|hills?|hilltop|mountains?|desert|forest|woods|jungle|garden|courtyard|yard)\b|সমুদ্র|সৈকত|নদী|দ্বীপ|ঘাট|মাঠ|ক্ষেত|পাহাড়|বাতিঘর|জেটি|উঠান|বাগান|জঙ্গল/i;
+/** a set piece only the outdoors has, whatever the place is called */
+const OUTDOOR_PIECE = /\b(?:lighthouses?|jett(?:y|ies)|piers?|cliffs?|wharf)\b|বাতিঘর|জেটি/i;
+/** words that do put a place indoors ("inside the lighthouse", "the keeper's room") */
+const INSIDE_NAME = /\b(?:inside|interior|indoors?|rooms?|cabin|hall|kitchen|bedroom|office|corridor|stairs?|stairwell|lobby|shop|store|classroom|ward)\b|ভেতর|ভিতর|ঘর|কক্ষ/i;
+const WATER = /\b(?:lighthouses?|rocks?|jett(?:y|ies)|piers?|shores?|seashore|beach(?:es)?|coast\w*|cliffs?|harbou?rs?|docks?|islands?|sea|seas|ocean|waves|bay|river\w*|lakes?|ponds?|ghats?|wharf)\b|সমুদ্র|সৈকত|নদী|দ্বীপ|ঘাট|বাতিঘর|জেটি/i;
+const GREEN = /\b(?:forest|woods|jungle|garden)\b|বাগান|জঙ্গল/i;
+/**
+ * A place the brief put indoors as a generic room (living, other) while its name, or a piece only the outdoors has,
+ * says outdoors (a "lighthouse rock" with a jetty is not a drawing room with a ceiling fan): it is made an outdoor
+ * place of the kind the words name. A named room ("inside the lighthouse") and the specific rooms keep their walls.
+ */
+export function outdoorsWhereNamed(pl: BriefPlace): BriefPlace {
+  if (!pl.indoor || (pl.kind !== "living" && pl.kind !== "other")) return pl;
+  if (INSIDE_NAME.test(pl.name)) return pl;
+  const pieceSaysOut = pl.pieces.some((c) => c.use !== "wall" && OUTDOOR_PIECE.test(`${c.id.replace(/-/g, " ")} ${c.what}`));
+  if (!OUTDOOR_NAME.test(pl.name) && !pieceSaysOut) return pl;
+  const words = `${pl.name} ${pl.pieces.map((c) => `${c.id.replace(/-/g, " ")} ${c.what}`).join(" ")}`;
+  const guessed = guessKind(pl.name);
+  const kind: PlaceKind = guessed !== "other" && guessed !== "living" && KIND[guessed].indoor === false ? guessed : WATER.test(words) ? "river" : GREEN.test(words) ? "park" : "field";
+  return { ...pl, kind, indoor: false, backdrop: KIND[kind].backdrop, pieces: pl.pieces.filter((c) => c.use !== "wall") };
 }
 
 /** The time of day a script's words name (null = none): the most named wins, night before evening before day. */

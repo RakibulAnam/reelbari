@@ -1,6 +1,6 @@
 import React from "react";
 import { rand } from "../stage/seed";
-import { Badge, Box, Button, dg, Glyph, LivePill, MapPin, ol, pf, say, Spinner, Txt, type Ctx } from "./atoms";
+import { Badge, Box, Button, dg, Glyph, LivePill, MapPin, ol, pf, say, Spinner, Txt } from "./atoms";
 import { CctvRoom, Portrait, Static } from "./kitArt";
 import { fictionalBrand } from "./handles";
 import { clockAt } from "./kitState";

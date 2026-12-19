@@ -2,11 +2,12 @@ import { ThingSchema, type SceneTimeline, type Screen, type Thing } from "../../
 import { layoutSet, type SetPlan } from "../../remotion/stage/catalog";
 import type { Build } from "../../remotion/stage/design";
 import { mergeCamera, plainStaging, toStaging } from "../../remotion/stage/direct";
+import { fliesByName } from "../../remotion/stage/airborne";
 import { TIME_SCALE, type Caller, type Source } from "./ask";
 import { chooseLook, resolveLook } from "./art";
 import { blockRun, repairRun, type RunContext, type ShotOut } from "./blocking";
 import { cuesIn, liftsIn } from "./effects";
-import { pieceId, runsOf, seedBrief, settle, type Brief } from "./brief";
+import { boards, KNOWN, pieceId, runsOf, seedBrief, settle, type Brief } from "./brief";
 import { buildPiece, type BuiltPiece } from "./builds";
 import { cameraContext, cameraKit, repairCamera, shootReel } from "./camera";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
@@ -55,12 +56,20 @@ const namedMusic = (text: string): string | undefined => NAMED_MUSIC.find(([re])
  * every role's fallback, which is still a complete staging. `sources` says who did each job.
  */
 
-export type StudioResult = { timeline: SceneTimeline; notes: string[]; ok: boolean; sources: Record<string, Source | "code">; seconds: number };
+/**
+ * `ok` false only when even the plain staging failed. `degraded` true when a model was there to ask but no role's
+ * work came from it (every role fell back to code): the reel still plays, and the caller should log or say so.
+ */
+export type StudioResult = { timeline: SceneTimeline; notes: string[]; ok: boolean; degraded: boolean; sources: Record<string, Source | "code">; seconds: number };
 export type StudioOptions = {
   /** a new version of a reel that was already made: keep the cast's looks and the pieces already built, where they still fit */
   reuse?: boolean; /** the whole studio's time limit; roles still running at the limit fall back (default 70 s) */ budgetMs?: number;
+  /** an absolute time (ms since epoch) the studio must be done by, whatever budgetMs says: the caller's own deadline */
+  until?: number;
   /** the user's series document (src/lib/canon), when they have one: its characters keep their locked look and voice */
-  series?: unknown };
+  series?: unknown;
+  /** where the page's freshness memory is kept (default: the app's store); scripts and checks pass memoryStore() */
+  freshness?: import("../freshness/memory").LookStore };
 
 const FLOOR_SPOTS = new Set(["left", "center", "right", "offLeft", "offRight"]);
 /** the most shots one Director call blocks */
@@ -69,12 +78,16 @@ const RUN_SHOTS = 6;
 export async function runStudio(input: SceneTimeline, call: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
   const start = Date.now();
   const budget = (opts.budgetMs ?? 130_000) * TIME_SCALE;
-  const deadline = start + budget;
+  // never past the caller's deadline (a route's work() budget), so the code fallbacks still run before the route's limit
+  const deadline = Math.min(start + budget, opts.until ?? Infinity);
   const sources: Record<string, Source | "code"> = {};
   try {
     // L0
     // a person the writer listed as a thing joins the cast; then anybody in the cast who is not human leaves it
-    const t0 = creaturesOutOfTheCast(peopleOutOfTheThings(input));
+    const t1 = creaturesOutOfTheCast(peopleOutOfTheThings(input));
+    // a gull, a crow or a butterfly the writer set walking flies in (it would stomp across a sea set otherwise)
+    const t0: SceneTimeline = (t1.things ?? []).some((x) => (x.motion === "walk" || x.motion === "hop") && fliesByName(x))
+      ? { ...t1, things: (t1.things ?? []).map((x) => ((x.motion === "walk" || x.motion === "hop") && fliesByName(x) ? { ...x, motion: "fly" as const } : x)) } : t1;
     const seed = seedBrief(t0);
 
     // L1: what happens where, and the look
@@ -230,8 +243,10 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const shots: ShotOut[] = blockedShots.map((sh, i) => {
       const sc = staged.scenes[i], place = brief.places[brief.scenes[i]?.place ?? 0];
       const named = sc?.weather ?? null;
-      if (named) weatherOf.set(brief.scenes[i]?.place ?? 0, named);
-      const weather = place && !place.indoor ? named ?? weatherOf.get(brief.scenes[i]?.place ?? 0) : undefined;
+      // "clear": the script moved on (the next morning, the sun out), so the place's rain stops here
+      if (named === "clear") weatherOf.delete(brief.scenes[i]?.place ?? 0);
+      else if (named) weatherOf.set(brief.scenes[i]?.place ?? 0, named);
+      const weather = place && !place.indoor && named !== "clear" ? named ?? weatherOf.get(brief.scenes[i]?.place ?? 0) : undefined;
       const title = sc?.onscreen?.trim() ? { t: 0.15, text: sc.onscreen.trim() } : undefined;
       return { ...sh, ...(weather ? { weather } : {}), ...(title ? { title } : {}) };
     });
@@ -412,7 +427,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const blank = (sc: Screen) => sc.items.every((it) => (it.kind === "text" || it.kind === "title" || it.kind === "notification") && !it.label.trim() && !it.icon);
     const scenesOut = staged.scenes.map((sc, i) => (screened.screens.has(i) && !kitShot(i) && !fullScreen(i) && !blank(screened.screens.get(i)!) ? { ...sc, screen: screened.screens.get(i)! } : sc.screen ? { ...sc, screen: null } : sc));
     // freshness (src/lib/freshness): steer the light and opening framing away from this page's recent reels, and remember this one
-    ({ staging: final.staging, notes: final.notes } = await (await import("../freshness")).freshen({ timeline: staged, staging: final.staging, notes: final.notes, brief, reuse: opts.reuse }));
+    ({ staging: final.staging, notes: final.notes } = await (await import("../freshness")).freshen({ timeline: staged, staging: final.staging, notes: final.notes, brief, reuse: opts.reuse, ...(opts.freshness ? { store: opts.freshness } : {}) }));
     // coverage: what the script asks to SEE that the reel does not show is said out loud, never swapped in silence
     const missing: string[] = [];
     brief.scenes.forEach((sc, i) => {
@@ -425,19 +440,77 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const drawn = new Set((final.staging.shots[i]?.vfx ?? []).map((v) => v.kind));
       const lost = cuesIn(seen).filter((c) => !drawn.has(c.kind) && !(c.aimed && drawn.has("sparks"))).map((c) => c.kind);
       if (lost.length) missing.push(`scene ${i + 1}: the script shows ${lost.join(", ")} and the picture does not`);
+      const setHere = final.staging.sets[final.staging.shots[i]?.set ?? 0];
+      for (const [id, k] of Object.entries(KNOWN)) if (k.use === "vehicle" && boards(`${seen} ${sc.line ?? ""}`, k.words) && !(setHere?.pieces ?? []).some((p) => k.words.test(`${p.id} ${(p as { build?: string }).build ?? ""} ${(p as { what?: string }).what ?? ""}`))) missing.push(`scene ${i + 1}: somebody gets into the ${id} in the script and there is no ${id} in the shot`);
       if (liftsIn(seen) && !acts.has("lift")) missing.push(`scene ${i + 1}: something takes off in the script and stays on the ground`);
+      missing.push(...heldAndShared(i, `${seen} ${sc.line ?? ""}`, final.staging.shots as unknown as ShotLike[], allThings));
     });
+    missing.push(...namedOffStage(brief.scenes.map((sc) => sc.seen ?? ""), staged.characters ?? []));
+    // a story with a cast where nobody is on stage in any shot is the worst failure a reel can have: said out loud
+    const empty = final.staging.shots.filter((sh) => !Object.keys((sh as { actors?: Record<string, unknown> }).actors ?? {}).length).length;
+    if (!none && empty === final.staging.shots.length && final.staging.shots.length) missing.push(`nobody is on stage in any of the ${empty} shots, although the story has a cast`);
     if (missing.length) console.warn(`[studio] not shown: ${missing.join("; ")}`);
     // the safety validators (src/lib/safety) run last on the finished reel: safe repairs applied, the rest noted
     const safe = applySafety({ ...staged, scenes: scenesOut, staging: final.staging, brief: sheet });
-    return { timeline: safe.timeline, notes: [...final.notes, ...missing, ...safe.notes], ok: true, sources, seconds };
+    // every role fell back although a model was there to ask: said, so the caller can log it and warn
+    const degraded = !!call && !Object.values(sources).some((s) => s === "ai" || s === "retry");
+    const said = degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : [];
+    return { timeline: safe.timeline, notes: [...said, ...final.notes, ...missing, ...safe.notes], ok: true, degraded, sources, seconds };
   } catch (err) {
     // a bug of ours, not a provider's: the reel still plays, on the plain staging
     console.error(`[studio] failed, using the plain staging: ${err instanceof Error ? err.stack ?? err.message : err}`);
     const seconds = (Date.now() - start) / 1000;
-    try { return { timeline: { ...input, staging: plainStaging(input) }, notes: ["the studio failed: a plain staging was used"], ok: true, sources: { ...sources, studio: "fallback" }, seconds }; }
-    catch { return { timeline: input, notes: ["the studio failed"], ok: false, sources: { ...sources, studio: "fallback" }, seconds }; }
+    try { return { timeline: { ...input, staging: plainStaging(input) }, notes: ["the studio failed: a plain staging was used"], ok: true, degraded: true, sources: { ...sources, studio: "fallback" }, seconds }; }
+    catch { return { timeline: input, notes: ["the studio failed"], ok: false, degraded: true, sources: { ...sources, studio: "fallback" }, seconds }; }
   }
+}
+
+type ShotLike = { set?: number; actors?: Record<string, { t?: number; at?: string; hold?: unknown }[]> };
+
+const SHARED = /\b(?:shar(?:e|es|ed|ing)|together under|under (?:one|the same|a single|the))\b/i;
+const IN_HAND = /\b(?:hold(?:s|ing)?|carr(?:y|ies|ying)|hands?|gives?|gave|tilts?|grabs?|shar(?:e|es|ed|ing)|under (?:one|the same|a single|the))\b/i;
+
+/**
+ * Fidelity of held and shared things: a designed thing the script puts in somebody's hand (or over two people's
+ * heads) that nobody holds in the shot, and a shared one whose sharers stand at opposite sides, are said out loud.
+ */
+export function heldAndShared(i: number, text: string, shots: readonly ShotLike[], things: readonly Thing[]): string[] {
+  if (!text.trim() || !IN_HAND.test(text)) return [];
+  const out: string[] = [];
+  const shot = shots[i];
+  const actors = Object.entries(shot?.actors ?? {});
+  // where each person ends up standing in this shot: a shot that does not move them keeps them where the last shot
+  // in the same set left them
+  const at = new Map<string, string>();
+  for (let j = 0; j <= i; j++) {
+    if (j > 0 && shots[j]?.set !== shots[j - 1]?.set) at.clear();
+    for (const [who, keys] of Object.entries(shots[j]?.actors ?? {})) for (const k of keys) if (k.at) at.set(who, k.at);
+  }
+  for (const th of things) {
+    if (th.creature) continue;
+    const word = th.id.replace(/[_-]+/g, " ").toLowerCase();
+    if (!word || !new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?\\b`, "i").test(text)) continue;
+    const holders = actors.filter(([, keys]) => keys.some((k) => typeof k.hold === "string" && k.hold.toLowerCase() === th.id.toLowerCase()));
+    if (!holders.length) { out.push(`scene ${i + 1}: the script has the ${word} in hand and nobody holds it`); continue; }
+    if (!SHARED.test(text) || actors.length < 2) continue;
+    const where = new Set(actors.map(([who]) => at.get(who) ?? "").filter(Boolean));
+    if (where.size > 1 && (where.has("left") && where.has("right") || [...where].some((w) => w.startsWith("off")) || !where.has("center"))) out.push(`scene ${i + 1}: the ${word} is shared in the script and the people under it stand apart`);
+  }
+  return out;
+}
+
+/** A person the script NAMES in a screenplay's capitals (MISS RUMANA) who is not in the cast: on screen nobody plays them. */
+export function namedOffStage(seen: readonly string[], cast: readonly { id: string; name?: string }[]): string[] {
+  const known = cast.flatMap((c) => [c.id, c.name ?? ""]).map((x) => x.toLowerCase()).filter(Boolean);
+  const named = new Set<string>();
+  for (const text of seen) for (const m of text.matchAll(/\b([A-Z][A-Z'’.]{2,}(?:\s+[A-Z][A-Z'’.]{1,})*)\b/g)) {
+    const name = m[1].trim();
+    const words = name.toLowerCase().split(/\s+/);
+    if (/^(?:POV|CCTV|TV|OK|SMS|ATM|USA|UK|BBC|CNN|NASA|FIFA|EXT|INT|CUT|FADE|CLOSE|WIDE|SFX|VO|OS)$/.test(name)) continue;
+    if (words.some((w) => known.some((k) => k === w || k.includes(w) || w.includes(k)))) continue;
+    named.add(name);
+  }
+  return [...named].slice(0, 4).map((n) => `${n} is named in the script but not on stage (not in the cast)`);
 }
 
 export { STAFF } from "./staff";

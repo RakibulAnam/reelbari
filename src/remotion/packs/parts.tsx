@@ -2,7 +2,6 @@ import React from "react";
 import { FONT_STACK } from "../fonts";
 import { mix, shade } from "../place/light";
 import { f1, ol, optN, optS, pickOf, poly, ri, rv, sway, words, type Ctx, type PartDef } from "../place/parts/kit";
-import { outside } from "../place/parts/room";
 import type { PartUse } from "../place/types";
 
 /**

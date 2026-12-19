@@ -16,7 +16,7 @@ import React, { useId, useMemo } from "react";
 import { rand } from "../stage/seed";
 import type { Paint } from "../stage/types";
 import { WriteTool, type ToolKind } from "../text/WriteSvg";
-import { paintArt, pointAlong, scheduleStrokes, smoothPath, type PaintArt, type PaintStroke, type Pt, type StrokeSlot } from "./art";
+import { paintArt, pointAlong, scheduleStrokes, smoothPath, type PaintArt, type Pt, type StrokeSlot } from "./art";
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeOutBack = (v: number) => {

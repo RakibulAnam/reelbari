@@ -9,6 +9,12 @@ import { NEEDS_CREDIT, PRIORITIES, readRecord, recordProblems, type KitKind, typ
  * filter" and "lexical" layers; the semantic layer and the AI Set Builder fallback come later). A query is a hard
  * filter first (kind, era, culture, style, licence, review status) and a soft rank second (text and tags), and it
  * returns a short list, never the whole catalogue: the LLM should see 5–10 candidates, not 500.
+ *
+ * STATUS (December 2026): tooling only. The app does not call it yet: the studio's roles pick parts from their own
+ * prompts and the stage's catalogues (src/lib/studio, src/remotion/stage/catalog.ts). It is used by the catalogue
+ * checks (scripts/check-kit.ts, scripts/check-props.ts) to keep every record valid and licensed. Wiring queryForShot
+ * into the Director's prompt (MASTER 08 §5.2) is the planned next step; nothing here ships in the player or the
+ * server routes until then.
  */
 export type KitQuery = {
   kind?: KitKind | KitKind[];

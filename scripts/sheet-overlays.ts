@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { OVERLAY_SHEET_PAGES } from "../src/remotion/overlay/sheet";
 import { ROUTINE_SHEET_PAGES } from "../src/remotion/routine/sheet";
+import { bundleFixture } from "../src/lib/render/remotion";
 
 const args = process.argv.slice(2);
 const style = args.find((a) => a.startsWith("--style="))?.slice("--style=".length) ?? "flatCartoon";
@@ -17,13 +18,12 @@ const all = [...OVERLAY_SHEET_PAGES, ...ROUTINE_SHEET_PAGES] as string[];
 const pages = only.length ? only.filter((p) => all.includes(p)) : all;
 
 async function render() {
-  const { bundle } = await import("@remotion/bundler");
   const { renderStill, selectComposition } = await import("@remotion/renderer");
   fs.mkdirSync(outDir, { recursive: true });
   for (const [entry, id, list] of [["overlay", "OverlaySheet", OVERLAY_SHEET_PAGES], ["routine", "RoutineSheet", ROUTINE_SHEET_PAGES]] as const) {
     const mine = pages.filter((p) => (list as readonly string[]).includes(p));
     if (!mine.length) continue;
-    const serveUrl = await bundle({ entryPoint: path.join(process.cwd(), "src", "remotion", entry, "sheet-entry.ts"), onProgress: () => undefined });
+    const serveUrl = await bundleFixture(path.join(process.cwd(), "src", "remotion", entry, "sheet-entry.ts"));
     for (const page of mine) {
       const inputProps = { page, style };
       const composition = await selectComposition({ serveUrl, id, inputProps, timeoutInMilliseconds: 120_000 });

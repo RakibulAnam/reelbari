@@ -133,7 +133,6 @@ export function poseQ4(lk: Q4Look, seed: number, gait: Gait, t: number, face: Fa
     const span = L * (flying ? 0.95 : 0.55) * (near ? 1 : 0.92);
     const col = near ? lk.mark : darker(lk.mark, 0.22);
     const dir = flying ? -Math.PI / 2 - 0.5 - a : -2.35 + Math.sin(t * 1.2) * 0.04;
-    const elbow = add(root, [Math.cos(dir) * span * 0.45, Math.sin(dir) * span * 0.45]);
     const tip = add(root, [Math.cos(dir - 0.35) * span, Math.sin(dir - 0.35) * span]);
     const back0 = B(-0.25, -0.7);
     if (lk.wings === "membrane") return membraneWing(root, dir - 0.2, span, back0, col, darker(col, 0.35), Math.max(2, lk.legW * 0.22));

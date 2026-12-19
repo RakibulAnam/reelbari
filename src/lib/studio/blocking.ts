@@ -146,6 +146,13 @@ const SPELL_KINDS = new Set(["bolt", "beam", "shield", "runes"]);
 const MAGIC_WORDS = /\b(?:magic\w*|spells?|wands?|wizards?|witch\w*|sorcer\w*|enchant\w*|curses?|jinn|djinn|genie|ghosts?|spirits?|superhero\w*|super ?powers?|magical powers?|laser|robots?|aliens?|sci-?fi|fantasy|jadu)\b|জাদু|যাদু|মন্ত্র|জাদুকর|ডাইনি|জ্বীন|জিন|ভূত|অভিশাপ|তন্ত্র|অলৌকিক|সুপারহিরো/i;
 const ACT_FOR: Record<Mood, string> = { happy: "cheer", sad: "slump", angry: "handsHips", shock: "startled", nervous: "think", stern: "armsCrossed", deadpan: "shrug", sleepy: "slump", neutral: "point" };
 const OFF = (spot: string | undefined) => !!spot && /^off/i.test(spot);
+/** who a scene is about: its speaker, and whoever on stage its line or its shot names ("gull" names a seagull) */
+export function subjectsOf(s: Pick<BriefScene, "line" | "seen" | "speaker">, present: string[]): string[] {
+  const text = `${s.line ?? ""} ${s.seen ?? ""}`.toLowerCase();
+  const words = text.split(/[^\p{L}\p{M}]+/u).filter((w) => w.length >= 4);
+  const named = (who: string) => { const id = who.toLowerCase().replace(/[-_]+/g, " ").trim(), flat = id.replace(/ /g, ""); return (id.length >= 3 && text.includes(id)) || words.some((w) => flat.endsWith(w) || flat.endsWith(w.replace(/s$/, ""))); };
+  return present.filter((w) => w === s.speaker || named(w));
+}
 
 /**
  * The blocking of one run, safe to stage, whoever wrote it (pass no shots for the code's own blocking):
@@ -260,6 +267,16 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
       const read = effectsFromWords(words, doer, present.find((w) => w !== doer), run.pieces.map((p) => ({ id: p.order.id, what: p.order.what })));
       if (!vfx.length) vfx = read.vfx;
       if (read.lift && !actions.some((a) => a.kind === "lift")) actions.push({ kind: "lift", at: 0.3, ...read.lift });
+    }
+    actors.sort((x, y) => Number(x.at ?? 0) - Number(y.at ?? 0));
+    // the one the line is about is seen from the start of it: a subject kept off stage until late in its own beat (a
+    // gull that only arrives at 0.7 of "the gull carried a warning through the storm") comes in at once
+    for (const who of subjectsOf(s, present)) {
+      const spots = actors.filter((a) => a.who === who && typeof a.spot === "string");
+      const first = spots[0];
+      if (!first || !OFF(first.spot as string) || Number(first.at ?? 0) > 0.1) continue;
+      const enter = spots.find((a) => !OFF(a.spot as string));
+      if (enter && Number(enter.at ?? 0) > 0.2) enter.at = Math.max(0.08, Number(first.at ?? 0) + 0.06);
     }
     actors.sort((x, y) => Number(x.at ?? 0) - Number(y.at ?? 0));
     // the kit fields are carried as written: kit.ts keeps them only where the shot's words ask for them

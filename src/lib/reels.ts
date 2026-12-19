@@ -1,6 +1,7 @@
 import "server-only";
 import { HttpError } from "./auth";
 import { reviseReel } from "./revise";
+import { screenChange } from "./drafting";
 import { createAdminClient } from "./supabase/admin";
 import { spendAiCall } from "./usage";
 import { MAX_REGENERATIONS, MAX_VERSIONS, settle, versionsView, type ReelCharge, type ReelVersion } from "./versions";
@@ -55,6 +56,8 @@ export async function regenerateReel(userId: string, id: string, feedbackRaw: st
   if (feedback.length < 4) throw new HttpError(400, "Say what should change, in a few words.");
   const versions = row.versions?.length ? row.versions : [{ n: 1, timeline: row.timeline, feedback: null, created_at: new Date().toISOString() }];
   if (versions.length >= MAX_VERSIONS) throw new HttpError(429, `A reel can be made again ${MAX_REGENERATIONS} times. You have used both.`);
+  // the change text gets the same free harm guard as the topic, before the AI call is spent
+  screenChange(feedback);
   await spendAiCall(userId, "regen");
   const { timeline, scope } = await reviseReel(SceneTimelineSchema.parse(row.timeline), row.prompt ?? "", feedback, row.charge?.type === "trial");
   const n = Math.max(...versions.map((v) => v.n)) + 1;

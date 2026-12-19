@@ -1,3 +1,4 @@
+import { ledger } from "./ledger";
 /**
  * What a reel costs, measured: every model call and every voice call is counted where it is made, and priced here.
  * Prices are USD per million tokens [input, output] as listed by the providers in December 2026; hidden reasoning is
@@ -14,10 +15,10 @@ export const PRICE: Record<string, [number, number]> = {
 export const VOICE_PER_SECOND = 0.000225, VOICE_DESIGN = 0.002;
 
 export type VoiceUse = { kind: "design" | "speak"; model: string; chars: number; seconds: number; ms: number; ok: boolean };
-const VOICE: VoiceUse[] = ((globalThis as { __voiceUsage?: VoiceUse[] }).__voiceUsage ??= []);
+const VOICE = ledger<VoiceUse>("__voiceLedger");
 export const voiceUsed = (u: VoiceUse) => { VOICE.push(u); };
-export const voiceMark = () => VOICE.length;
-export const voiceSince = (from = 0) => VOICE.slice(from);
+export const voiceMark = () => VOICE.mark();
+export const voiceSince = (from = 0) => VOICE.since(from);
 
 /** `cached`: input tokens the provider read from its cache; they cost a tenth of the input price */
 export type LlmUse = { role: string; model: string; inTok: number; outTok: number; ms: number; cached?: number };

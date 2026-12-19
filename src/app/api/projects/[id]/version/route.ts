@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readJson } from "@/lib/body";
 import { isDemo } from "@/lib/demo";
 import { demoVersion } from "@/lib/demo/api";
 import { chooseVersion } from "@/lib/reels";
@@ -12,7 +13,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (isDemo()) return demoVersion(req, id);
   try {
     const user = await requireUser();
-    const body = (await req.json().catch(() => ({}))) as { show?: unknown; keep?: unknown };
+    const body = (((await readJson(req, 16 * 1024)) ?? {})) as { show?: unknown; keep?: unknown };
     return NextResponse.json(await chooseVersion(user.id, id, body));
   } catch (err) {
     return handleRouteError(err);

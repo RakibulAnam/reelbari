@@ -3,7 +3,7 @@ import type { Character, Scene, SceneTimeline, Thing } from "../schema";
 import { computeTimelineMeta } from "../meta";
 import { layoutSet, type Layout, type Placed, type SetPlan, type Spot } from "./catalog";
 import { heightOf } from "./look";
-import { POSES, blendPose, figureOf, solve, walkPose, type Held, type Mood, type Pose, type PoseName } from "./rig";
+import { MOODS, POSES, blendPose, figureOf, solve, walkPose, type Held, type Mood, type Pose, type PoseName } from "./rig";
 import type { Figure, Gait } from "../character/body/types";
 import { dimsOf, solveFig } from "../character/body/proportions";
 import { gaitFor, gaitPhase, gaitPose } from "../character/body/gait";
@@ -80,7 +80,7 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
   };
   for (const k of keys) {
     if (k.f > g) break;
-    if (k.mood) mood = k.mood;
+    if (k.mood && (MOODS as readonly string[]).includes(k.mood)) mood = k.mood;
     if (k.face) face = k.face;
     if (k.hold !== undefined) held = k.hold;
     if (k.emote !== undefined) { emote = k.emote; emoteAt = k.f; }
@@ -99,7 +99,7 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
       fromSpot = spot;
       spot = k.at;
     }
-    if (k.pose && k.pose !== poseName && POSES[k.pose]) { prevPose = poseName; poseName = k.pose; poseAt = arrive; }
+    if (k.pose && k.pose !== poseName && Object.hasOwn(POSES, k.pose)) { prevPose = poseName; poseName = k.pose; poseAt = arrive; }
   }
   if (!spot || !move) return null;
   const p = where(g)!;
@@ -203,7 +203,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   // an action pulls its people into the wind-up, the strike, the stagger, and moves things between hands
   const actors: ActorNow[] = actors0.map((a) => {
     const pz = act.pose[a.who], held = a.who in act.held ? act.held[a.who] : acts.length && typeof a.held === "string" && act.loose.some((l) => l.id === a.held) ? null : a.held;
-    const pose = pz && POSES[pz.name] && pz.w > 0.01 ? blendPose(a.pose, POSES[pz.name], Math.min(1, pz.w)) : a.pose;
+    const pose = pz && Object.hasOwn(POSES, pz.name) && pz.w > 0.01 ? blendPose(a.pose, POSES[pz.name], Math.min(1, pz.w)) : a.pose;
     const out = { ...a, pose, held, face: pz?.face && pz.w > 0.3 ? pz.face : a.face, x: a.x + (act.stagger[a.who] ?? 0) };
     // whoever sits or stands on a piece that takes off goes up with it; a person can fly up by themselves
     const piece = a.spot.includes(".") ? a.spot.split(".")[0] : undefined;

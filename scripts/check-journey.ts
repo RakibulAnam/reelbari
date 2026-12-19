@@ -157,7 +157,13 @@ console.log("review of the sample:", review(base).issues);
     sec(20, 30, "যুক্তি", [{ kind: "visual", text: "বস মুচকি হাসে।" }, { kind: "line", who: "বস", how: "smug", text: "তাই তো অফিস ফাঁকা, কাজ ভালো হবে।" }]),
   ], notes: [] };
   const kept = await generateTimeline({ ...input, topic: pasted, analysis: (await analyzeRequest({ ...input, topic: pasted })).analysis });
-  const { keptShare } = await import("../src/lib/llm");
+  const { keptShare, isRefusal, isBlockedError } = await import("../src/lib/llm");
+  // a chatty opening before JSON, or an answer cut off at its limit, is an answer to retry, never a refusal
+  ok(!isRefusal("I can't wait to share this fun story! {\"title\":\"x\",\"scenes\":[", "length"), "a truncated answer with a chatty opening is not a refusal");
+  ok(!isRefusal("Unfortunately, I had to shorten scene 3 to fit the budget. {\"title\":\"x\",\"scenes\":[{\"t", "stop"), "partial JSON after an apology is not a refusal");
+  ok(!isRefusal("I can't help with that", "length"), "a cut-off answer is never a refusal");
+  ok(isRefusal("I can't help with creating that content.", "stop") && isRefusal("", "content_filter"), "a prose refusal and a filtered answer are refusals");
+  ok(isBlockedError(new Error("502 claude: API Error: Haiku 5.5 can't help with this. Start a new session to continue. Details: `[general_harms]`")) && !isBlockedError(new Error("502 Bad Gateway")), "a usage-policy block sent as an error is told apart from an outage");
   ok(/WITHOUT rewriting/.test(seen.writerPrompt ?? "") && !/COMIC ENGINE/.test(seen.writerPrompt ?? ""), "a pasted script: the writer converts it, without the craft that would rewrite it");
   ok(keptShare(kept.timeline, pasted) === 1 && kept.timeline.scenes.filter((sc) => sc.voiceover).map((sc) => sc.voiceover).join("|") === "কাল ছুটি নাই।|স্যার, কাল তো শুক্রবার!|তাই তো অফিস ফাঁকা, কাজ ভালো হবে।", "a pasted labelled script is kept word for word");
   const keptSaid = kept.timeline.scenes.filter((sc) => sc.voiceover);
@@ -205,6 +211,33 @@ console.log("review of the sample:", review(base).issues);
 // ── the AI writer fails ──
 process.env.LLM_API_KEY = "test-key";
 process.env.LLM_BASE_URL = "http://127.0.0.1:9/";
+// ── script fidelity: a vehicle somebody gets into is in that place's set; nobody falls unless the script says so;
+//    split shots keep their own words; a new morning clears the rain; a silent shot has no caption ──
+{
+  const { seedBrief, settle, boards, KNOWN } = await import("../src/lib/studio/brief");
+  const { scenesFromDoc } = await import("../src/lib/director/scriptdoc");
+  const tl = SceneTimelineSchema.parse({ title: "rickshaw", template: "flatCartoon", language: "bn", characters: [{ id: "rafiq", name: "রফিক", gender: "male" }, { id: "dadi", name: "দাদি", gender: "female", age: "old" }],
+    scenes: [
+      { headline: "a", voiceover: "রফিক রিকশা চালায়।", shot: "A rickshaw in the rain.", speaker: "", narrated: true, durationSec: 4 },
+      { headline: "b", voiceover: "পরদিন দাদি অপেক্ষা করছিল।", shot: "Next morning by the tea stall. Rafiq brakes beside her.", speaker: "", narrated: true, durationSec: 4 },
+      { headline: "c", voiceover: "দাদি রিকশায় উঠে বসল।", shot: "Dadi climbs onto the rickshaw seat and sits down.", speaker: "", narrated: true, durationSec: 4 },
+    ] });
+  const b = seedBrief(tl);
+  const two = { ...b, places: [b.places[0], { ...b.places[0], id: "p2", name: "tea stall", pieces: [{ id: "teastall", what: "tea stall", use: "counter" as const, size: "large" as const, usedBy: [1] }] }], scenes: b.scenes.map((x, i) => ({ ...x, place: i >= 1 ? 1 : 0 })) };
+  const out = settle(two, tl);
+  ok(out.places[1]?.pieces.some((x) => x.id === "rickshaw" && x.usedBy.includes(2)), "a rickshaw somebody climbs into is in that place's set");
+  ok(boards("দাদি রিকশায় উঠে বসল", KNOWN.rickshaw.words) && !boards("A rickshaw is parked under a sheet.", KNOWN.rickshaw.words), "getting into a vehicle is told apart from a parked one");
+  const doc = { title: "t", sections: [
+    { name: "The Hook", start: 0, end: 5, items: [{ kind: "visual", text: "Wide shot of a road in evening rain.", who: "", how: "", sound: "" }, { kind: "line", text: "বর্ষার সন্ধ্যায় রফিক।", who: "narrator", how: "", sound: "" }] },
+    { name: "The Pitha", start: 5, end: 14, items: [{ kind: "visual", text: "Next morning, the same corner by the tea stall.", who: "", how: "", sound: "" }, { kind: "line", text: "পরদিন দাদি অপেক্ষা করছিল।", who: "narrator", how: "", sound: "" }, { kind: "line", text: "আরে দাদি, পিঠা কেন?", who: "rafiq", how: "", sound: "" }] },
+  ] };
+  const sc = scenesFromDoc(doc as never, new Map());
+  ok(sc.every((x) => !/^The\b|\s\d+$/.test(x.headline)), `an English section name never becomes a Bangla reel's headline, and no "Name 1" (${sc.map((x) => x.headline).join(" | ")})`);
+  ok(sc[0].weather === "rain" && sc.slice(1).every((x) => x.weather === "clear"), `the next morning clears the rain (${sc.map((x) => x.weather).join(",")})`);
+  const lineOnly = sc.find((x) => x.voiceover.startsWith("আরে"));
+  ok(lineOnly && !lineOnly.subtext.startsWith("Next morning"), `a shot with only a line does not repeat the setting (${lineOnly?.subtext})`);
+}
+
 const { generateTimeline } = await import("../src/lib/llm");
 const input = { topic: "a lazy farmer learns to save", template: "stickman" as const, aspectRatio: "9:16" as const, language: "bn" as const, voiceProvider: "edge" as const, voiceId: "bn-BD-PradeepNeural", targetSeconds: 30 };
 const first = await generateTimeline(input);

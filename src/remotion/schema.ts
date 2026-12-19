@@ -301,6 +301,14 @@ export const PlaceSchema = z.object({
 export const PartSchema = z.object({ shape: oneOf(SHAPES, "box"), size: vec3, pos: vec3, color: hexDef("#cccccc") });
 /** Colour hints for objects a synonym folds into a broader kind ("mango" → fruit, coloured mango-yellow). */
 const KIND_COLOR: Record<string, string> = { mango: "#f2b430", "আম": "#f2b430", apple: "#d83a3a", banana: "#f2d040", "কলা": "#f2d040", orange: "#f08a2c", tea: "#c8894a", coffee: "#6a4a2c", bus: "#d8503a", taxi: "#f2c230", cng: "#3fa04a", medicine: "#f4f2ec" };
+/** a short, stable number from a prop's JSON (FNV-1a), for a prop that came without an id */
+function propHash(raw: unknown): number {
+  let h = 0x811c9dc5;
+  let text = "";
+  try { text = JSON.stringify(raw) ?? ""; } catch { /* a cycle: the kind alone */ }
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h % 1000;
+}
 export const PropSchema = z.preprocess((raw) => {
   if (!raw || typeof raw !== "object") return raw;
   const o = { ...(raw as Record<string, unknown>) };
@@ -310,7 +318,9 @@ export const PropSchema = z.preprocess((raw) => {
   else if (Array.isArray(o.parts) && o.parts.length && !knows(PROP_VOCAB, said)) o.kind = "custom";
   else o.kind = resolve(PROP_VOCAB, said);
   if (o.color == null && KIND_COLOR[said]) o.color = KIND_COLOR[said];
-  if (typeof o.id !== "string" || !o.id.trim()) o.id = `${o.kind}${Math.floor(Math.random() * 1000)}`;
+  // no id: one made from the prop itself, so the same answer parses to the same id every time (a scene's list
+  // numbers its id-less props first, so two alike in one scene still differ: see propList)
+  if (typeof o.id !== "string" || !o.id.trim()) o.id = `${o.kind}${propHash(raw)}`;
   return o;
 }, z.object({
   id: shortText(24),
@@ -335,6 +345,19 @@ export type Shot = z.infer<typeof ShotSchema>;
 export type Action = z.infer<typeof ActionSchema>;
 export type Place = z.infer<typeof PlaceSchema>;
 export type Prop = z.infer<typeof PropSchema>;
+/** a scene's props: one without an id is given its kind and place in the list ("cup2"), never an id already used */
+function propList(v: unknown): unknown {
+  if (!Array.isArray(v)) return v;
+  const used = new Set(v.flatMap((x) => (x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string" && (x as { id: string }).id.trim() ? [(x as { id: string }).id.trim()] : [])));
+  return v.map((x, i) => {
+    if (!x || typeof x !== "object" || (typeof (x as { id?: unknown }).id === "string" && (x as { id: string }).id.trim())) return x;
+    const kind = String((x as { kind?: unknown }).kind ?? "prop").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || "prop";
+    let id = `${kind}${i + 1}`;
+    for (let n = 2; used.has(id); n++) id = `${kind}${i + 1}x${n}`;
+    used.add(id);
+    return { ...(x as object), id };
+  });
+}
 export type Card = z.infer<typeof CardSchema>;
 
 /** A character designed for this script: the engine draws them, the voice is designed from `voice`. */
@@ -608,7 +631,7 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   place: nullish(PlaceSchema.nullable().default(null)),
   shots: nullish(list(ShotSchema, 8).default([])),
   actions: nullish(list(ActionSchema, 10).default([])),
-  props: nullish(list(PropSchema, 8).default([])),
+  props: nullish(z.preprocess(propList, list(PropSchema, 8)).default([])),
   cards: nullish(list(CardSchema, 4).default([])),
   /** how the line is spoken: emotion, speed, where to pause ("whispering, scared, a long pause before the last word") */
   delivery: nullish(shortText(200).optional()),
@@ -625,8 +648,8 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   shot: nullish(shortText(600).optional()),
   /** words shown on screen in this shot as a title card (the script's "Text on Screen") */
   onscreen: nullish(shortText(80).optional()),
-  /** the weather the script names here (null = none named: the place's weather carries on) */
-  weather: nullish(z.preprocess((v) => ((WEATHERS as readonly unknown[]).includes(v) ? v : null), z.enum(WEATHERS).nullable()).optional()),
+  /** the weather the script names here (null = none named: the place's weather carries on; "clear" = it has cleared) */
+  weather: nullish(z.preprocess((v) => ((WEATHERS as readonly unknown[]).includes(v) || v === "clear" ? v : null), z.enum([...WEATHERS, "clear"]).nullable()).optional()),
   // Two Paths: lane labels and the day counter (read from the first scene)
   duel: nullish(
     z

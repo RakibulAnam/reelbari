@@ -21,6 +21,7 @@ import { __test, clusterCount, clusterPrefix, graphemes, hasBangla, toBanglaDigi
 import { CAPTION_RULES, EM_PER_CLUSTER, captionLang, captionSpec, fitFontSize, pageAt, pageWords, readTimeSec, wrapLines } from "../src/remotion/text/layout";
 import { drawCanvasText, textSurfaceFor, wrapForCanvas } from "../src/remotion/text/surface";
 import { revealCount, writeProgress } from "../src/remotion/text/WriteOn";
+import { bundleFixture } from "../src/lib/render/remotion";
 
 const args = new Set(process.argv.slice(2));
 const WRITE = args.has("--write");
@@ -258,11 +259,18 @@ type Report = {
 };
 
 async function renderFixtures() {
-  const { bundle } = await import("@remotion/bundler");
   const { renderStill, selectComposition } = await import("@remotion/renderer");
-  const serveUrl = await bundle({ entryPoint: path.join(process.cwd(), "src", "remotion", "text", "fixture-entry.ts"), onProgress: () => undefined });
+  const serveUrl = await bundleFixture(path.join(process.cwd(), "src", "remotion", "text", "fixture-entry.ts"));
   fs.mkdirSync(REF_DIR, { recursive: true });
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "reelbari-text-"));
+  try { await renderInto(serveUrl, outDir, renderStill, selectComposition); }
+  finally {
+    // the stills are kept only when a comparison failed and names them ("see …"); otherwise removed
+    if (!failures.some((f) => f.includes(outDir))) fs.rmSync(outDir, { recursive: true, force: true });
+  }
+}
+
+async function renderInto(serveUrl: string, outDir: string, renderStill: typeof import("@remotion/renderer").renderStill, selectComposition: typeof import("@remotion/renderer").selectComposition) {
   const nodeClusters = graphemes(SHAPING_TEXT);
   for (const font of FONT_KEYS) {
     const inputProps = { font };

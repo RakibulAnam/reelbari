@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
+import { draftBodyProblem, readJson } from "@/lib/body";
 import { isDemo } from "@/lib/demo";
 import { demoGenerate } from "@/lib/demo/api";
 import { z } from "zod";
 import { getProfile, handleRouteError, HttpError, requireUser } from "@/lib/auth";
 import { writeDraft } from "@/lib/drafting";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { LANGUAGES, LAUNCH_TEMPLATES } from "@/remotion/schema";
 import { TRIAL_MAX_SEC } from "@/remotion/meta";
 
 export const runtime = "nodejs";
-export const maxDuration = 90;
+export const maxDuration = 300;
 
 const BodySchema = z.object({
   topic: z.string().trim().max(4000).default(""),
@@ -27,22 +28,26 @@ export async function POST(req: Request) {
   if (isDemo()) return demoGenerate(req);
   try {
     const user = await requireUser();
-    const parsed = BodySchema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) throw new HttpError(400, z.prettifyError(parsed.error));
+    const parsed = BodySchema.safeParse(await readJson(req, 32 * 1024));
+    if (!parsed.success) throw new HttpError(400, draftBodyProblem(parsed.error.issues));
     const body = parsed.data;
 
     const profile = await getProfile(user.id);
     // Trial users only get a 15s export, so script for 15s.
     const targetSeconds = profile.credits === 0 ? TRIAL_MAX_SEC : body.targetSeconds;
 
-    const draft = await writeDraft(user.id, { topic: body.topic, template: body.template, language: body.language, targetSeconds });
+    // the project's id is chosen first, so the draft's model calls are tagged with it (llm.ts work)
+    const id = crypto.randomUUID();
+    const draft = await writeDraft(user.id, { topic: body.topic, template: body.template, language: body.language, targetSeconds }, { tag: id });
     if (draft.kind === "question") return NextResponse.json({ question: draft.question }, { status: 422 });
     const { timeline, source } = draft;
 
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    // inserted by the server: users have no INSERT grant on projects (supabase/schema.sql), so a row can never be
+    // created with its own charge, stage or versions straight through the API
+    const { data, error } = await createAdminClient()
       .from("projects")
       .insert({
+        id,
         user_id: user.id,
         title: timeline.title,
         prompt: body.topic,

@@ -1,3 +1,4 @@
+import { fliesByName } from "../../remotion/stage/airborne";
 import { CAST_IDS, CharacterSchema, type Character, type Scene, type SceneTimeline, type Thing } from "../../remotion/schema";
 import { CONTRACT } from "./contract";
 import type { Budget, Mode } from "./plan";
@@ -60,6 +61,16 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
   const fix = (scene: number | null, text: string) => problems.push({ scene, fixed: true, text });
   const ask = (scene: number | null, text: string) => problems.push({ scene, fixed: false, text });
   let characters = input.characters.map((ch) => ({ ...ch }));
+  // an English reel shows its people's names in Latin letters (a name tag, an edit prompt): a name written in Bangla
+  // script becomes the cast id, capitalised (মায়া -> Maya when the id is "maya")
+  if (input.language === "en") characters = characters.map((ch) => {
+    const name = ch.name ?? "";
+    const bn = (name.match(/[\u0980-\u09FF]/g) ?? []).length, latin = (name.match(/[A-Za-z]/g) ?? []).length;
+    if (bn <= latin) return ch;
+    const fromId = ch.id.split(/[-_]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+    fix(null, `${ch.id}'s name was in Bangla script in an English reel; shown as "${fromId}".`);
+    return { ...ch, name: fromId };
+  });
   let scenes: Scene[] = input.scenes.map((s) => ({ ...s, cast: [...s.cast], actions: [...s.actions], props: [...s.props], cards: [...s.cards] }));
 
   // ── designed things (the open drawing grammar) ──
@@ -69,6 +80,8 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
     thingSeen.add(t.id);
     return true;
   }).map((t) => {
+    // a gull, a crow or a butterfly the writer set walking flies (it would stomp across a sea set otherwise)
+    if ((t.motion === "walk" || t.motion === "hop") && fliesByName(t)) { fix(null, `"${t.id}" flies rather than walks.`); t = { ...t, motion: "fly" }; }
     const parts = t.parts.filter((p) => p.w >= 1 && p.h >= 1);
     if (parts.length >= 1) return { ...t, parts };
     // a design with nothing drawable: a soft body with eyes, so the story still shows something there
@@ -168,7 +181,11 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
       // the narrator's scene: told, not spoken. Its speaker (if any) is only who the line is about, and stays as written
       const told = !thingSpeaks && (s.narrated === true || (narratorMode && !s.speaker && s.narrated !== false));
       if (opts.mode) next.narrated = told;
-      if (!thingSpeaks && !told && (!next.speaker || !ids.includes(next.speaker))) {
+      // a shot with nothing said (made from the script's actions and pictures only) has no speaker: one would make
+      // the stage play talking cues while nobody speaks
+      const silent = !String(s.voiceover ?? "").trim();
+      if (silent && !thingSpeaks) next.speaker = "";
+      else if (!thingSpeaks && !told && (!next.speaker || !ids.includes(next.speaker))) {
         next.speaker = next.cast[0]?.who ?? ids[i % Math.max(1, ids.length)] ?? "";
         if (c.spokenByCast) fix(n, `No speaker; gave the line to ${next.speaker}.`);
       }
@@ -177,7 +194,7 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
           next.cast = lastCast.length ? lastCast.map((a) => ({ ...a })) : ids.slice(0, 2).map((who) => ({ who, mood: "neutral" as const, pose: "idle" as const }));
           fix(n, "Nobody was on screen; brought the cast in.");
         }
-        if (!thingSpeaks && !told && !next.cast.some((a) => a.who === next.speaker)) {
+        if (!thingSpeaks && !told && next.speaker && !next.cast.some((a) => a.who === next.speaker)) {
           next.cast = [{ who: next.speaker, mood: "neutral" as const, pose: "idle" as const }, ...next.cast].slice(0, 3);
           fix(n, `${next.speaker} speaks but was not on screen; added them.`);
         }
@@ -252,6 +269,7 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
     // a shot from a timed script may be silent (the action, a sound); a written scene always has a line
     if (!s.voiceover.trim() && !s.shot) ask(n, `Scene ${n} has no voiceover. Write the line that is said in this scene.`);
     if (input.language === "bn" && s.voiceover && banglaShare(s.voiceover) < 0.6) ask(n, `Scene ${n}'s voiceover is not in Bangla script. Write it in Bangla.`);
+    if (input.language === "en" && s.voiceover && banglaShare(s.voiceover) > 0.5) ask(n, `Scene ${n}'s voiceover is in Bangla script, but the reel is in English. Write it in English.`);
     const w = words(s.voiceover);
     // a line too long for one picture: split it at a sentence end into two scenes with the same staging
     if (w.length > lineWords && !s.shot && out.length + (scenes.length - i) < maxScenes) {

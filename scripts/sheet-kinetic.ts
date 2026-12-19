@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { KINETIC_SHEET_PAGES } from "../src/remotion/kinetic/sheet";
+import { bundleFixture } from "../src/lib/render/remotion";
 
 const args = process.argv.slice(2);
 const reel = args.find((a) => a.startsWith("--reel="))?.slice("--reel=".length);
@@ -16,9 +17,8 @@ const outDir = outArg || "test-videos/kinetic";
 const pages = only.length ? only.filter((p) => (KINETIC_SHEET_PAGES as readonly string[]).includes(p)) : [...KINETIC_SHEET_PAGES];
 
 async function render() {
-  const { bundle } = await import("@remotion/bundler");
   const { renderMedia, renderStill, selectComposition } = await import("@remotion/renderer");
-  const serveUrl = await bundle({ entryPoint: path.join(process.cwd(), "src", "remotion", "kinetic", "sheet-entry.ts"), onProgress: () => undefined });
+  const serveUrl = await bundleFixture(path.join(process.cwd(), "src", "remotion", "kinetic", "sheet-entry.ts"));
   fs.mkdirSync(outDir, { recursive: true });
   if (reel) {
     const inputProps = { what: reel };

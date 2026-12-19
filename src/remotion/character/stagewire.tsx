@@ -45,6 +45,8 @@ export type Phase3Ctx = {
   seed: number;
   /** the global frame the shot starts on (nothing swings from before it) */
   from: number;
+  /** the story's designed things: one held is drawn by the stage itself, so the grip table draws no second copy */
+  things?: ReadonlySet<string>;
 };
 export type Phase3Actor = {
   pose: Pose;
@@ -89,6 +91,18 @@ function roleOf(c: Phase3Ctx, who: string, char: Character | undefined): RoleIns
 }
 
 /** the newest value of a raw key field on an actor's keys in this shot, up to shot time t, with its time */
+/** Whether anybody but `who` holds `prop` (by its grip-table name) at time t of this shot. */
+function heldByOther(staging: Staging | null | undefined, shot: number, who: string, t: number, prop: string): boolean {
+  const actors = (staging?.shots?.[shot] as { actors?: Record<string, { t?: number; hold?: unknown }[]> } | undefined)?.actors ?? {};
+  for (const [other, keys] of Object.entries(actors)) {
+    if (other === who || !Array.isArray(keys)) continue;
+    let hold: unknown = undefined;
+    for (const k of keys) if ((k.t ?? 0) <= t + 1e-6 && k.hold !== undefined) hold = k.hold;
+    if (typeof hold === "string" && hold && readProp(hold) === prop) return true;
+  }
+  return false;
+}
+
 function lastKey(staging: Staging | null | undefined, shot: number, who: string, t: number, field: string): { v: unknown; t: number } | null {
   const ks = staging?.shots?.[shot]?.actors?.[who];
   if (!Array.isArray(ks)) return null;
@@ -131,9 +145,14 @@ export function phase3Actor(c: Phase3Ctx, a: ActorNow, pose: Pose, prep: StatesP
     const hasStates = Object.keys(now.states).length > 0;
     // ── a role, a prop in the hand the rig cannot draw, a held state ──
     const inst = roleOf(c, who, char);
-    const heldName = typeof a.held === "string" && a.held && !["phone", "book", "bookUpside", "cup", "money", "bag"].includes(a.held) ? readProp(a.held) : "";
+    const designed = typeof a.held === "string" && !!c.things?.has(a.held);
+    const heldName = typeof a.held === "string" && a.held && !designed && !["phone", "book", "bookUpside", "cup", "money", "bag"].includes(a.held) ? readProp(a.held) : "";
     const heldGrip = heldName && (PROP_GRIPS[heldName] || PROP_ART[heldName]) ? gripFor(heldName, inst?.role) : null;
-    const stateGrip = now.states.holding ? gripFor(now.states.holding, inst?.role) : null;
+    // a held state (an umbrella carried all day) is one object: not drawn when this hand already holds it, or when
+    // somebody else in the shot has it in hand now (the umbrella handed over is not still floating by its first owner)
+    const stateProp = now.states.holding ? readProp(now.states.holding) : "";
+    const heldElsewhere = !!stateProp && (readProp(a.held ?? "") === stateProp || heldByOther(c.staging, c.shot, who, shotT, stateProp));
+    const stateGrip = now.states.holding && !heldElsewhere ? gripFor(now.states.holding, inst?.role) : null;
     const doKey = lastKey(c.staging, c.shot, who, shotT, "do");
     if (!inst && !heldGrip && !stateGrip && !hasStates && !now.possession && !now.age && now.limits.name === "normal") return null;
 

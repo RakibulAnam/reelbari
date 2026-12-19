@@ -1,7 +1,7 @@
 import React from "react";
 import { FONT_STACK } from "../../fonts";
 import { mix, shade } from "../light";
-import { f1, ol, optS, pickOf, poly, ri, rv, words, type Ctx, type PartDef } from "./kit";
+import { f1, ol, pickOf, poly, ri, rv, words, type Ctx, type PartDef } from "./kit";
 import type { PartUse } from "../types";
 
 /**

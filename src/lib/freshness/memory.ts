@@ -103,7 +103,11 @@ export function defaultStore(): LookStore {
   const demo = process.env.DEMO_MODE === "1" || !env.supabaseConfigured();
   // FRESHNESS_FILE lets the checks point the memory at a scratch file, so a test run never fills the real page memory
   const file = process.env.FRESHNESS_FILE?.trim();
-  return demo ? (file ? fileStore(file) : fileStore()) : supabaseStore();
+  if (file) return fileStore(file);
+  // outside the Next server (scripts, checks, fault runs) the demo's page memory is never touched: a run there would
+  // change what the next real reel's look avoids (Next defines NEXT_RUNTIME in its server code; tsx scripts do not)
+  if (demo && !process.env.NEXT_RUNTIME) return memoryStore();
+  return demo ? fileStore() : supabaseStore();
 }
 
 export const MEMORY = WINDOW.memory;

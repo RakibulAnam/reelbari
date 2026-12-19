@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
     "music-metadata",
   ],
   images: { unoptimized: true },
+  // generated data the server reads by path at run time is never copied into a route's traced files
+  // (the demo's audio and sound cache alone were 700 MB in every route's trace)
+  outputFileTracingExcludes: {
+    "*": ["public/demo/**", "public/sound-cache/**", "public/showcase/**", ".sound-cache/**", ".remotion-bundle/**", ".demo/**", "test-videos/**", "backups/**"],
+  },
 };
 
 export default nextConfig;

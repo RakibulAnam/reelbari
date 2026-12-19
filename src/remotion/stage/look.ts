@@ -1,7 +1,8 @@
 import type { ANCHORS, Look, Mark } from "./design";
 import { cleanLook } from "./lookclean";
 import { lum, parse } from "./restyle";
-import { DIM, type Pose, type Solved } from "./rig";
+import type { Pose, Solved } from "./rig";
+import { DIM } from "./dims";
 
 /**
  * A designed character (design.ts → Look) as pure geometry, shared by every art style, SVG or canvas.

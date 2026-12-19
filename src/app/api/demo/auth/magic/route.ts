@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDemo } from "@/lib/demo";
+import { safeNext } from "@/lib/safe-next";
 import { read, tx } from "@/lib/demo/store";
 import { createDemoUser, setSession } from "@/lib/demo/auth";
 
@@ -17,6 +18,6 @@ export async function GET(req: Request) {
   });
   const existing = read((db) => db.users.find((u) => u.email === magic.email) ?? null);
   const id = existing?.id ?? createDemoUser(magic.email, magic.email.split("@")[0], null);
-  const next = existing ? magic.next : "/dashboard?welcome=1";
+  const next = existing ? safeNext(magic.next, "/dashboard") : "/dashboard?welcome=1";
   return setSession(NextResponse.redirect(new URL(next, url)), id);
 }

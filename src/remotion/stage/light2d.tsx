@@ -61,7 +61,7 @@ export function sunAt(hour: unknown, opts: { place?: string; backlit?: boolean; 
  * about the foot line. Points above the foot move by (dx, dy) per unit of height. Returns an SVG matrix().
  */
 export function shadowMatrix(foot: { x: number; y: number }, sun: Pick<SunNow, "dx" | "dy">): string {
-  const fx = fin(foot.x, 0), fy = fin(foot.y, 0);
+  const fy = fin(foot.y, 0);
   const shx = -fin(sun.dx, 0), sy = -fin(sun.dy, -0.3);
   // x' = x + shx (y - fy), y' = fy + sy (y - fy)
   return `matrix(1 0 ${f1(shx * 1000) / 1000} ${f1(sy * 1000) / 1000} ${f1(-shx * fy)} ${f1(fy * (1 - sy))})`;

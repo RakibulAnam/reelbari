@@ -7,6 +7,10 @@
  *   then start the app with: LLM_BASE_URL=http://127.0.0.1:8787/ LLM_API_KEY=local LLM_MODEL=haiku
  *                            LLM_CODER_MODEL=haiku GEMINI_API_KEY= npm run dev   (see the "next-dev-haiku" launch entry)
  *
+ * It answers only this machine's tools: requests must carry `Authorization: Bearer <PROXY_TOKEN>` (default "local",
+ * which is what LLM_API_KEY=local sends), must not come from a browser page (no Origin header), must be addressed
+ * to 127.0.0.1/localhost on its port, and are capped at 8 MB.
+ *
  * Testing only: never point a deployed app at it.
  */
 import http from "node:http";
@@ -54,11 +58,27 @@ function jsonOnly(s: string): string {
   return Number.isFinite(a) && b > a ? t.slice(a, b + 1) : t;
 }
 
+/** The token the app must send as its LLM_API_KEY (PROXY_TOKEN, default "local"): a request without it is refused. */
+const TOKEN = process.env.PROXY_TOKEN || "local";
+const MAX_BODY = 8 * 1024 * 1024;
+
 http.createServer((req, res) => {
+  // only this machine's own tools: a browser page (it sends Origin) or a rebound DNS name (wrong Host) is refused,
+  // and so is a request without the shared token
+  const host = (req.headers.host ?? "").toLowerCase();
+  const okHost = host === `127.0.0.1:${PORT}` || host === `localhost:${PORT}`;
+  const okAuth = (req.headers.authorization ?? "") === `Bearer ${TOKEN}`;
+  if (req.headers.origin || !okHost || !okAuth) { res.writeHead(403).end(); req.resume(); return; }
   let body = "";
-  req.on("data", (c) => (body += c));
+  let size = 0;
+  req.on("data", (c: Buffer) => {
+    size += c.length;
+    if (size > MAX_BODY) { res.writeHead(413).end(); req.destroy(); return; }
+    body += c;
+  });
   req.on("end", async () => {
     const t0 = Date.now();
+    if (res.headersSent) return;
     if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
     try {
       const j = JSON.parse(body) as { messages: Msg[]; response_format?: { type: string; json_schema?: { schema?: unknown } } };
@@ -75,6 +95,12 @@ http.createServer((req, res) => {
       res.end(JSON.stringify({ id: `local-${t0}`, object: "chat.completion", created: Math.floor(t0 / 1000), model: MODEL, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content } }], usage: { prompt_tokens: r.inTok, completion_tokens: r.outTok, total_tokens: r.inTok + r.outTok } }));
     } catch (e) {
       console.warn(`failed after ${((Date.now() - t0) / 1000).toFixed(1)} s: ${e instanceof Error ? e.message : e}`);
+      // the model's usage-policy block is an answer, not an outage: sent the way a real provider sends one (a filtered choice)
+      if (/can(?:no|')?t help with this|usage polic|legal\/aup|general_harms/i.test(e instanceof Error ? e.message : String(e))) {
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ id: `local-${t0}`, object: "chat.completion", created: Math.floor(t0 / 1000), model: MODEL, choices: [{ index: 0, finish_reason: "content_filter", message: { role: "assistant", content: "" } }], usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } }));
+        return;
+      }
       res.writeHead(502, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: e instanceof Error ? e.message : String(e) } }));
     }
   });

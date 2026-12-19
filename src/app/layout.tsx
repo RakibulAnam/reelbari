@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DemoBadge } from "@/components/demo-badge";
 import { SiteHeader } from "@/components/site-header";
 import { env } from "@/lib/env";
+import { getCurrentSession } from "@/lib/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +11,8 @@ export const metadata: Metadata = {
   description: "Type a topic in Bangla or English and get a 1080p 3D video with voiceover and captions for Reels, TikTok and YouTube.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const session = await getCurrentSession();
   return (
     <html lang="bn">
       <body className="min-h-screen">
@@ -25,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav className="flex gap-5">
               <Link href="/#rows" className="hover:text-pink">Art styles</Link>
               <Link href="/pricing" className="hover:text-pink">Pricing</Link>
-              <Link href="/login" className="hover:text-pink">Sign in</Link>
+              {session ? <Link href="/dashboard" className="hover:text-pink">My videos</Link> : <Link href="/login" className="hover:text-pink">Sign in</Link>}
             </nav>
           </div>
         </footer>

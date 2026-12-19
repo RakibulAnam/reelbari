@@ -5,7 +5,7 @@ import { fromHsl, hsl, lum, num, parse, type Paint } from "../restyle";
 import { bodyOf, lookOf, wear, type Cloth, type FaceMap, type Garment } from "../look";
 import type { Look } from "../design";
 import { ClothArt, bodyArt, headArt, uidOf, withHeadExtras, type MarkPen } from "../lookdraw";
-import { DIM, figureOf, heldItem, solve, type ActorDraw } from "../rig";
+import { figureOf, heldItem, solve, type ActorDraw } from "../rig";
 import { FigureBody, type BodyHand, type Figure, type HeadLayers } from "../../character/body";
 import { AgeMarks, BROW, LID, isDress, line, mouth, wears, type ArtStyle, type BubbleProps, type P, type ShellProps } from "./common";
 

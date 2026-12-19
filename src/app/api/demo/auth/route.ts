@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { safeNext } from "@/lib/safe-next";
+import { readJson } from "@/lib/body";
+import { HttpError } from "@/lib/auth";
 import { z } from "zod";
-import { DEMO_COOKIE, isDemo, wait } from "@/lib/demo";
+import { isDemo, wait } from "@/lib/demo";
 import { createDemoUser, setSession } from "@/lib/demo/auth";
 import { hashPassword, newId, now, read, tx } from "@/lib/demo/store";
 
@@ -14,12 +17,13 @@ const Body = z.object({
   next: z.string().optional(),
 });
 
-const safeNext = (n: string | undefined, fallback: string) => (n && n.startsWith("/") && !n.startsWith("//") ? n : fallback);
 
 /** Demo-only auth: accounts live in the local demo store; nothing is emailed. */
 export async function POST(req: Request) {
   if (!isDemo()) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const raw = await readJson(req, 16 * 1024).catch((e: unknown) => (e instanceof HttpError ? e : null));
+  if (raw instanceof HttpError) return NextResponse.json({ error: raw.message }, { status: raw.status });
+  const parsed = Body.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
   const { mode, password, name } = parsed.data;
   await wait(700);

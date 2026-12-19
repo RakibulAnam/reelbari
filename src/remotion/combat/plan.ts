@@ -123,7 +123,7 @@ export function planFight(ask: FightAsk, ctx: FightCtx = {}): FightPlan {
     if (real) return empty(`${real} is a real person: real people are never drawn fighting (rule 26)`);
     if (fighters.length > 2) b.note(`a fight plays two fighters at a time; ${fighters.slice(2).join(", ")} watch`);
     const [A, B] = fighters;
-    const len = Math.max(20, Math.round(fin(ctx.len, 90))), fps = Math.max(1, fin(ctx.fps, 30));
+    const len = Math.max(20, Math.round(fin(ctx.len, 90)));
     const seed = ctx.seed ?? `${A}:${B}`;
     const register: Register = ctx.tone?.register ?? "comic";
     const comic = register === "comic";

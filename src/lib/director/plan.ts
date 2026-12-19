@@ -268,3 +268,15 @@ export function guessMode(text: string): Mode {
   if (/গল্প|একদিন|এক দিন|একবার|রূপকথা|কাহিনি|কাহিনী|ঘটনা|\b(story|tale|fable|once)\b/iu.test(text) || r.words >= 40) return "narrated-story";
   return "dialogue-sketch";
 }
+
+/**
+ * Why a draft may not be made into a reel yet, or null. A starter draft the offline writer made after the AI writer
+ * failed is the style's sample story, not the user's topic: charging a credit for it would sell a reel nobody asked
+ * for, so it must be rewritten first (a rewrite of it is free). Pasted lines staged by the offline writer are the
+ * user's own words and may be made.
+ */
+export function approvalBlock(t: { writer?: string; production?: { input?: string } }, topic: string): string | null {
+  if (t.writer !== "fallback") return null;
+  if (t.production?.input === "script" || readPasted(topic).kind === "script") return null;
+  return "This is a starter draft (the AI writer did not answer). Rewrite the script to get one about your topic before making the reel. The rewrite is free.";
+}

@@ -201,7 +201,7 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
       continue;
     }
     const id = ac.thing!;
-    const { hand, feet } = flightOf(ac.kind, doer, dir, aim ?? { x: doer.x, y: doer.y });
+    const { feet } = flightOf(ac.kind, doer, dir, aim ?? { x: doer.x, y: doer.y });
     if (ac.kind === "give") {
       if (d < 4) { out.held[ac.who!] = id; } else { out.held[ac.who!] = null; if (toBody) out.held[toBody.who] = id; }
       rest.set(id, null);

@@ -1,4 +1,5 @@
 import React from "react";
+import { DIM } from "./dims";
 import type { Character } from "../schema";
 import { bodyOf, lookOf, wear, type Cloth, type Garment } from "./look";
 import { ClothArt, bodyArt, headArt, uidOf, withHeadExtras, type MarkPen } from "./lookdraw";
@@ -30,7 +31,7 @@ export type Pose = {
   finger?: number;
 };
 
-export const DIM = { headR: 74, neck: 12, torso: 162, upper: 80, fore: 76, thigh: 104, shin: 104, foot: 16, arm: 30, leg: 38 };
+export { DIM };
 const STAND_HIP = DIM.thigh + DIM.shin + DIM.foot;
 
 const BASE_POSES = {

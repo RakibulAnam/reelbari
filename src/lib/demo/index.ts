@@ -1,13 +1,14 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { env } from "../env";
+import { demoMode } from "./mode";
 import { read, tx, type DemoProfile, type DemoUser } from "./store";
 
 export const DEMO_COOKIE = "rb_demo_session";
 
-/** Demo mode: on whenever Supabase isn't configured, or forced with DEMO_MODE=1. */
+/** Demo mode (see ./mode.ts): in development when Supabase isn't configured or DEMO_MODE=1; in production only
+ *  when explicitly allowed. A misconfigured production server is not a demo (the middleware answers 503). */
 export function isDemo() {
-  return process.env.DEMO_MODE === "1" || !env.supabaseConfigured();
+  return demoMode() === "on";
 }
 
 export type AppUser = { id: string; email?: string | null; user_metadata?: Record<string, unknown> };

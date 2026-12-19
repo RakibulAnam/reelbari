@@ -50,10 +50,22 @@ export async function getProfile(userId: string): Promise<Profile> {
   return data as Profile;
 }
 
-/** Uniform JSON error responses for route handlers. */
+/**
+ * Uniform JSON error responses for route handlers. An HttpError (or an error that marks itself `expose` with a 4xx
+ * status, like the AI's refusal) is shown as it is; anything else is logged with a reference and the user gets a
+ * generic message, so database, provider and configuration details never reach the browser (in development the
+ * real message is still shown).
+ */
 export function handleRouteError(err: unknown) {
   if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });
-  console.error(err);
-  const message = err instanceof Error ? err.message : "Unexpected error";
-  return NextResponse.json({ error: message }, { status: 500 });
+  const e = err as { status?: unknown; expose?: unknown; message?: unknown } | null;
+  if (e && e.expose === true && typeof e.status === "number" && e.status >= 400 && e.status < 500 && typeof e.message === "string") {
+    return NextResponse.json({ error: e.message }, { status: e.status });
+  }
+  const ref = Math.random().toString(36).slice(2, 8);
+  console.error(`[error ${ref}]`, err);
+  const message = process.env.NODE_ENV === "production"
+    ? `Something went wrong on our side (ref ${ref}). Please try again.`
+    : err instanceof Error ? err.message : "Unexpected error";
+  return NextResponse.json({ error: message, ref }, { status: 500 });
 }

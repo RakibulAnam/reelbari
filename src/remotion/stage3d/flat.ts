@@ -1,60 +1,14 @@
 import * as THREE from "three";
-import type { Character, Thing, ThingPart } from "../schema";
+import type { Thing, ThingPart } from "../schema";
 import { drawThing, expandThing, partOutline, scatterPieces, type Medium } from "../stage2d/draw";
-import type { ActorNow } from "../stage/play";
-import { solve, type Mood } from "../stage/rig";
-import { BROW, LID } from "../stage/styles/common";
 
 /**
- * A 2D person in a 3D world (Toon World). The look: a big cream paper-white head with a thick, warm, dark
- * outline; a few small features gathered in the middle of the face; thin dark line limbs with nothing filled
- * in; a small bean of a body in the colour of the clothes. The cut-out stands in real space, turns to face the
- * camera, is shaded by the room's own light and throws a flat shadow. Who is who comes from hair, clothes,
- * glasses and a bindi, not from skin: everybody's head is the same warm paper.
+ * Designed creatures and objects in a 3D world (Toon World) as flat painted cut-outs: a card that stands in real
+ * space, painted from the thing's 2D design (stage2d/draw), that can fly apart in pieces when it is struck.
  */
-const S = 1.2, U = 100;
-const BROWN = "#3a2418";
-const INK = new THREE.MeshBasicMaterial({ color: BROWN, side: THREE.DoubleSide });
-const QUAD = new THREE.PlaneGeometry(1, 1);
-const DISC = new THREE.CircleGeometry(0.5, 40);
-const T = 0.1; // ink thickness
-// lit by the scene, but never lost in the dark
-const paint = (c: string, map?: THREE.Texture) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.5, map: map ?? null, emissiveMap: map ?? null, side: THREE.DoubleSide });
-const flat = (c: string) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
-const m = (g: THREE.BufferGeometry, mat: THREE.Material, shadow = true) => { const o = new THREE.Mesh(g, mat); o.castShadow = shadow; return o; };
-const P = (p: { x: number; y: number }) => new THREE.Vector2((p.x / U) * S, (-p.y / U) * S);
-/** soft shading painted into a shape: lighter top-left, a shade deeper at the bottom edge */
-let shadeTex: THREE.Texture | null = null;
-const shading = () => {
-  if (!shadeTex) {
-    const c = document.createElement("canvas"); c.width = c.height = 256;
-    const g = c.getContext("2d")!;
-    const gr = g.createRadialGradient(100, 92, 20, 128, 128, 150);
-    gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.62, "#f2efe9"); gr.addColorStop(1, "#cfc8bc");
-    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-    shadeTex = new THREE.CanvasTexture(c); shadeTex.colorSpace = THREE.SRGBColorSpace;
-  }
-  return shadeTex;
-};
 
-/** A flat bar between two points with round ends; `t` is the ink line round it (0 = the bar is the line). */
-class Bar {
-  g = new THREE.Group();
-  private parts: THREE.Mesh[];
-  constructor(private w: number, mat: THREE.Material, z: number, private t = T) {
-    this.parts = [m(QUAD, INK), m(DISC, INK), m(DISC, INK), m(QUAD, mat, false), m(DISC, mat, false), m(DISC, mat, false)];
-    this.parts.forEach((p, i) => { p.position.z = i < 3 ? -0.004 : 0; this.g.add(p); });
-    this.g.position.z = z;
-  }
-  set(a: THREE.Vector2, b: THREE.Vector2) {
-    const d = b.clone().sub(a), len = Math.max(0.001, d.length()), ang = Math.atan2(d.y, d.x), mid = a.clone().add(b).multiplyScalar(0.5);
-    [0, 3].forEach((i) => { const p = this.parts[i], w = this.w + (i ? 0 : this.t * 2); p.position.x = mid.x; p.position.y = mid.y; p.rotation.z = ang; p.scale.set(len, w, 1); });
-    [[1, a], [2, b], [4, a], [5, b]].forEach(([i, q]) => { const p = this.parts[i as number], w = this.w + ((i as number) < 3 ? this.t * 2 : 0); p.position.x = (q as THREE.Vector2).x; p.position.y = (q as THREE.Vector2).y; p.scale.set(w, w, 1); });
-  }
-}
-const disc = (r: number, mat: THREE.Material, t = T) => { const g = new THREE.Group(); if (t > 0) { const i = m(DISC, INK); i.scale.set(r * 2 + t * 2, r * 2 + t * 2, 1); i.position.z = -0.004; g.add(i); } const f = m(DISC, mat, false); f.scale.set(r * 2, r * 2, 1); g.add(f); return g; };
-/** a short ink stroke (a brow, a closed eye, a mouth) */
-const stroke = (w: number, h: number) => { const g = new THREE.Group(); const q = m(QUAD, INK, false); q.scale.set(w, h, 1); const a = m(DISC, INK, false); a.scale.set(h, h, 1); a.position.x = -w / 2; const b = m(DISC, INK, false); b.scale.set(h, h, 1); b.position.x = w / 2; g.add(q, a, b); return g; };
+const BROWN = "#3a2418";
+const T = 0.1; // ink thickness
 
 // ───────────── a designed creature or object as a flat cut-out ─────────────
 const cards = new Map<string, THREE.Texture>();

@@ -13,7 +13,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   BD_OUTLINE, BD_PLACES, CALENDAR_IDS, CARRY_FRAMES, WORLD_PLACES, along, barGeom, calendarFor, candleGeom, carryBox, chartSocket, dressingRefused,
-  endState, findPlace, fitView, fromItem, handoffAt, hudValue, lerpView, lineGeom, niceRange, OverlayGroup, overlaySocket, pieGeom, planCarry, project,
+  endState, findPlace, fitView, handoffAt, hudValue, lerpView, lineGeom, niceRange, OverlayGroup, overlaySocket, pieGeom, planCarry, project,
   pushedSeries, readCandles, readOverlaySpec, readOverlaySpecs, readRoute, readSeries, resolveAnchor, safeChartTitle, specBox, specsFromShot, stampTime,
   StageOverlayGroup, type ChartSpec, type HudSpec, type LonLat, type OverlaySpec,
 } from "../src/remotion/overlay";

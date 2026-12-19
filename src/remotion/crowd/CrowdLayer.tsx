@@ -69,7 +69,7 @@ const outfitKey = (n: MemberNow) => `${n.m.outfit.top}.${n.m.outfit.bottom}.${n.
 const SEATED_POSES = new Set<Pose>(["sit_ground", "sit_edge", "sitg_cheer", "site_cheer", "squat", "kneel", "row"]);
 
 export const CrowdLayer: React.FC<CrowdLayerProps> = (props) => {
-  const { layout, frame, dur, fps, seed, dark = false, zoom = 1, contacts, zRange, setTransform, uid = "cr" } = props;
+  const { layout, frame, dur, fps, dark = false, zoom = 1, contacts, zRange, setTransform, uid = "cr" } = props;
   const soft = typeof props.soft === "number" && Number.isFinite(props.soft) ? Math.max(0, Math.min(1, props.soft)) : 0;
   if (props.crowds === undefined || props.crowds === null || !layout) return null;
   const style = styleOf(props.style);

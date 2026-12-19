@@ -2,6 +2,7 @@ import "server-only";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import OpenAI from "openai";
 import { env } from "./env";
+import { sleep, voiceSignal } from "./voice/abort";
 
 export type WordTiming = { text: string; start: number; end: number };
 export type TtsResult = { audio: Buffer; durationSec: number; words: WordTiming[] | null; mime: "audio/mpeg" | "audio/wav" };
@@ -55,47 +56,65 @@ async function mp3Duration(buf: Buffer): Promise<number> {
   return buf.length / 6000;
 }
 
-async function edgeTtsOnce(text: string, voice: string, rate: string): Promise<TtsResult> {
-  const tts = new MsEdgeTTS({ synthesisTimeoutMs: 45_000 });
+async function edgeTtsOnce(text: string, voice: string, rate: string, signal?: AbortSignal): Promise<TtsResult> {
+  const tts = new MsEdgeTTS({ synthesisTimeoutMs: 30_000 });
+  let onAbort: (() => void) | undefined;
   try {
-    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
-    const { audioStream, metadataStream } = tts.toStream(escapeXml(text), { rate });
-    // msedge-tts destroys (rather than ends) the metadata stream when audio finishes,
-    // so collect it with listeners instead of async iteration.
-    const metaChunks: string[] = [];
-    metadataStream?.on("data", (c: Buffer | string) => metaChunks.push(c.toString()));
-    metadataStream?.on("error", () => undefined);
-    // The library can destroy the stream with an error after we stop reading (socket closed late).
-    // Without a listener that would crash the process; a failure while reading still rejects below.
-    audioStream.on("error", () => undefined);
-    const audio = await collect(audioStream);
+    const work = (async () => {
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
+      const { audioStream, metadataStream } = tts.toStream(escapeXml(text), { rate });
+      // msedge-tts destroys (rather than ends) the metadata stream when audio finishes,
+      // so collect it with listeners instead of async iteration.
+      const metaChunks: string[] = [];
+      metadataStream?.on("data", (c: Buffer | string) => metaChunks.push(c.toString()));
+      metadataStream?.on("error", () => undefined);
+      // The library can destroy the stream with an error after we stop reading (socket closed late).
+      // Without a listener that would crash the process; a failure while reading still rejects below.
+      audioStream.on("error", () => undefined);
+      const audio = await collect(audioStream);
 
-    if (audio.length === 0) throw new Error("Edge TTS returned empty audio");
-    const words = parseWordBoundaries(metaChunks);
-    return { audio, durationSec: await mp3Duration(audio), words: words.length > 0 ? words : null, mime: "audio/mpeg" };
+      if (audio.length === 0) throw new Error("Edge TTS returned empty audio");
+      const words = parseWordBoundaries(metaChunks);
+      return { audio, durationSec: await mp3Duration(audio), words: words.length > 0 ? words : null, mime: "audio/mpeg" as const };
+    })();
+    if (!signal) return await work;
+    work.catch(() => undefined);
+    // cancelled from above: stop waiting at once (the socket is closed below)
+    return await Promise.race([work, new Promise<never>((_, rej) => {
+      onAbort = () => rej(new Error("Edge TTS try cancelled"));
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    })]);
   } finally {
+    if (onAbort) signal?.removeEventListener("abort", onAbort);
     tts.close();
   }
 }
 
-/** Edge's free endpoint sometimes drops the socket mid-sentence: retry a couple of times before failing. */
-export async function edgeTts(text: string, voice: string, rate = "+0%"): Promise<TtsResult> {
+/**
+ * Edge's free endpoint sometimes drops the socket mid-sentence: three tries with a short backoff (none after the last).
+ * Inside a voice try (voice/abort.ts) it stops as soon as that try is cancelled, so no retry loop outlives its caller.
+ */
+export async function edgeTts(text: string, voice: string, rate = "+0%", signal: AbortSignal | undefined = voiceSignal()): Promise<TtsResult> {
+  const ATTEMPTS = 3;
   let lastError: unknown;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (signal?.aborted) break;
     try {
-      return await edgeTtsOnce(text, voice, rate);
+      return await edgeTtsOnce(text, voice, rate, signal);
     } catch (err) {
       lastError = err;
-      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      if (attempt < ATTEMPTS - 1) await sleep(1500 * (attempt + 1), signal);
     }
   }
+  if (signal?.aborted) throw new Error("Edge TTS cancelled: the voice try ran out of time");
   throw lastError instanceof Error ? lastError : new Error("Edge TTS failed");
 }
 
 export async function openaiTts(text: string, voice: string): Promise<TtsResult> {
   const apiKey = env.openaiKey();
   if (!apiKey) throw new Error("OPENAI_API_KEY is not configured — Pro voices are unavailable.");
-  const ai = new OpenAI({ apiKey });
+  const ai = new OpenAI({ apiKey, timeout: 25_000, maxRetries: 1 });
   const res = await ai.audio.speech.create({ model: env.openaiTtsModel(), voice, input: text, response_format: "mp3" });
   const audio = Buffer.from(await res.arrayBuffer());
   return { audio, durationSec: await mp3Duration(audio), words: null, mime: "audio/mpeg" };

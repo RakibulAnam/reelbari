@@ -166,7 +166,8 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
       if (from >= total) return;
       const last = beds[beds.length - 1];
       if (last && last.ref.id === id && last.to === from) { last.to = to; return; }
-      const ref: BedRef = { kind: "bed", id, seconds: BED_SECONDS, seed };
+      // a bed is a loop: three takes per place are plenty, so files are shared between reels
+      const ref: BedRef = { kind: "bed", id, seconds: BED_SECONDS, seed: 1 + (seed % 3) };
       beds.push({ from, to, ref, key: soundKey(ref), gainDb: 0 });
     });
 
@@ -174,7 +175,9 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
     const mood = musicFor(sound, registers, typeof st?.tone === "object" ? st?.tone?.preset : undefined, opts.defaultMusic);
     let music: SoundMix["music"];
     if (mood !== "none") {
-      const ref: MusicRef = { kind: "music", mood, seconds: Math.round((total / fps) * 10) / 10, seed };
+      // the music is written for the reel's length rounded UP to 2 s (it fades with the reel), in one of three takes, so
+      // reels of about the same length and mood share one file instead of each writing a new 3 MB track
+      const ref: MusicRef = { kind: "music", mood, seconds: Math.max(2, Math.ceil(total / fps / 2) * 2), seed: 1 + (seed % 3) };
       // a modern mood keeps its own form (verse, chorus, a drop), handed on in the old shape the edit reads
       const f = isMood(mood) ? songForm(mood, ref.seconds!) : asSongForm(songForm2(mood, ref.seconds!));
       music = { from: 0, ref, key: soundKey(ref), gainDb: 0, form: { bpm: f.bpm, barSec: f.barSec, bars: f.bars, sections: f.sections.map((s) => ({ kind: s.kind, startSec: s.startSec, endSec: s.endSec })), markers: f.markers } };

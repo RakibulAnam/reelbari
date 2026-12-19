@@ -15,6 +15,7 @@ import { DOC_ITEM_KINDS, ScriptDocSchema, type DocItem, type DocSection, type Sc
 import type { Weather } from "@/remotion/stage/types";
 import type { Budget } from "./plan";
 import { countWords, SPOKEN_WPS } from "./plan";
+import { headlineFrom } from "./brief";
 import type { Storyboard } from "./storyboard";
 
 // ───────────── what the writer is asked for ─────────────
@@ -166,6 +167,11 @@ export function docProblems(doc: ScriptDoc, budget: Budget, lang: "bn" | "en", k
     const latin = lines.filter((l) => { const b = (l.text.match(/[ঀ-৿]/g) ?? []).length, a = (l.text.match(/[A-Za-z]/g) ?? []).length; return a > b; });
     if (latin.length && !keepWords) out.push(`These lines are not in Bangla script: ${latin.slice(0, 3).map((l) => `"${l.text.slice(0, 40)}"`).join(", ")}. Write every line in Bangla.`);
   }
+  if (lang === "en") {
+    // an English reel is voiced by an English voice: a line in Bangla script cannot be read by it
+    const bangla = lines.filter((l) => { const b = (l.text.match(/[ঀ-৿]/g) ?? []).length, a = (l.text.match(/[A-Za-z]/g) ?? []).length; return b > a; });
+    if (bangla.length) out.push(`The reel is in ENGLISH, but these lines are in Bangla script: ${bangla.slice(0, 3).map((l) => `"${l.text.slice(0, 40)}"`).join(", ")}. Write every spoken line, the title, the section names and the visuals in English (Latin letters); Bangladeshi names and places may stay, written in English letters.`);
+  }
   return out;
 }
 
@@ -211,9 +217,14 @@ export type DerivedScene = {
   durationSec: number; shot: string; sounds: { name: string; at: number; layers: unknown[] }[];
   /** the script's "Text on Screen" in this shot ("" = none) */
   onscreen: string;
-  /** the weather the script names for this section (null = it names none: the place's weather carries on) */
-  weather: Weather | null;
+  /** the weather the script names for this section (null = it names none: the place's weather carries on;
+   *  "clear" = it moves on to a new day or the rain stops, so the place's rain ends) */
+  weather: Weather | "clear" | null;
 };
+
+/** a section that moves on in time or says the rain is over: the place's earlier rain does not carry into it */
+const CLEARED = /\b(?:rain (?:has )?(?:stopped|stops|cleared|is over)|after the rain|sun(?:ny|shine|lit)?\b(?! ?set)|clear (?:sky|skies|day|morning)|next (?:morning|day)|the (?:morning|day) after|following (?:morning|day))\b|বৃষ্টি থেমে|বৃষ্টি থামল|রোদ|পরদিন|পরের দিন|পরদিন সকাল/i;
+const BANGLA = /[\u0980-\u09FF]/;
 
 /** The longest a shot is held before the picture cuts: a reel cuts every few seconds. */
 const SHOT_SEC = 4;
@@ -268,7 +279,13 @@ function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): De
   for (const s of doc.sections) {
     const dur = Math.max(2, s.end - s.start);
     const setting = s.items.filter((i) => i.kind === "visual").map((i) => i.text).join(" ");
-    const weather = weatherOf(s.items.filter((i) => i.kind !== "line").map((i) => i.text).join(" ") + " " + s.items.filter((i) => i.kind === "line").map((i) => i.how).join(" "));
+    const told = s.items.filter((i) => i.kind !== "line").map((i) => i.text).join(" ") + " " + s.items.filter((i) => i.kind === "line").map((i) => `${i.how} ${i.text}`).join(" ");
+    const stopped = /\b(?:rain (?:has )?(?:stopped|stops|cleared|is over)|after the rain)\b|বৃষ্টি থেমে|বৃষ্টি থামল/i.test(told);
+    const weather: DerivedScene["weather"] = stopped ? "clear" : weatherOf(s.items.filter((i) => i.kind !== "line").map((i) => i.text).join(" ") + " " + s.items.filter((i) => i.kind === "line").map((i) => i.how).join(" ")) ?? (CLEARED.test(told) ? "clear" : null);
+    // the section's name is the writer's label: it reaches the screen only when it is in the reel's own language
+    const bnReel = BANGLA.test(doc.sections.flatMap((x) => x.items.filter((i) => i.kind === "line").map((i) => i.text)).join(" "));
+    const nameFits = BANGLA.test(s.name) === bnReel;
+    const firstLine = s.items.find((i) => i.kind === "line")?.text ?? "";
     // the moments, in order: a visual and an action can hold several sentences, each a moment of its own
     const moments: Moment[] = [];
     const orphan: { sfx: DocItem[]; text: string[] } = { sfx: [], text: [] };
@@ -300,7 +317,9 @@ function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): De
       const second = m.kind === "line" && cur.some((x) => x.kind === "line");
       // a line said while something is done stays with that doing: an action right before a line keeps it
       const keep = m.kind === "line" && cur.length > 0 && cur[cur.length - 1].kind === "action" && !cur.some((x) => x.kind === "line") && left > need;
-      if (cur.length && groups.length < n - 1 && (second || (full && !keep))) { groups.push(cur); cur = []; acc = 0; }
+      // …and an action right after a line, with no line of its own after it, is what that line shows: it stays too
+      const after = m.kind === "action" && cur.length > 0 && cur[cur.length - 1].kind === "line" && moments[k + 1]?.kind !== "line" && left > need;
+      if (cur.length && groups.length < n - 1 && (second || (full && !keep && !after))) { groups.push(cur); cur = []; acc = 0; }
       else if (second) { groups.push(cur); cur = []; acc = 0; }
       cur.push(m); acc += weightOf(m);
     });
@@ -318,9 +337,16 @@ function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): De
       const where = k === 0 || g[0].kind === "visual" ? "" : `(${s.name}: ${sentences(setting)[0] ?? ""})`;
       const heard = sfx.map((x) => x.text).filter(Boolean);
       const shot = [where, ...seen, ...(heard.length ? [`Heard: ${heard.join("; ")}`] : []), ...(onscreen ? [`On screen: "${onscreen}"`] : [])].filter(Boolean).join(" ");
+      // what this shot shows: the doing that goes with its line, else its first picture, else the line itself (a
+      // shot with only a line never repeats the section's setting sentence)
+      const li = g.findIndex((m) => m.kind === "line");
+      let run = li - 1;
+      while (run > 0 && g[run - 1].kind === "action") run--;
+      const withLine = li < 0 ? undefined : (g[li - 1]?.kind === "action" ? g[run] : g[li + 1]?.kind === "action" ? g[li + 1] : undefined)?.text;
       out.push({
-        headline: groups.length > 1 ? `${s.name} ${k + 1}` : s.name,
-        subtext: (seen[0] ?? setting).slice(0, 200),
+        // never "Name 1", "Name 2": a headline can reach the screen; a label in another language is replaced by the line's words
+        headline: nameFits ? s.name : headlineFrom(said?.text || firstLine || s.name, 5) || s.name,
+        subtext: (withLine ?? seen[0] ?? said?.text ?? setting).slice(0, 200),
         voiceover: said?.text ?? "",
         speaker: said && said.who !== "narrator" ? said.who ?? "" : "",
         narrated: Boolean(said && said.who === "narrator"),

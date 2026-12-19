@@ -306,7 +306,9 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
   const { fps, width, height } = useVideoConfig();
   const vertical = height > width;
   const t = frame / fps;
-  const text = scene.voiceover.trim() || scene.headline;
+  // only what is said is captioned: a silent shot's headline is a label for the editor, not words for the viewer
+  const text = scene.voiceover.trim();
+  if (!text) return null;
   const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(text, scene.audioDurationSec ?? (durationInFrames / fps) * 0.9);
   if (words.length === 0) return null;
   let current = 0;

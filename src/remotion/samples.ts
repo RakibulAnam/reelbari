@@ -1,7 +1,6 @@
 import type { SceneTimeline, TemplateId } from "./schema";
 import { SceneTimelineSchema } from "./schema";
 
-const theme = { primary: "#22d3ee", secondary: "#a855f7", accent: "#facc15", background: "#05060f" };
 
 const raw: Record<TemplateId, unknown> = {
   "stickman": {"title": "এক টাকার জাদু", "language": "bn", "template": "stickman", "aspectRatio": "9:16", "theme": {"primary": "#e2453c", "secondary": "#3f7fd6", "accent": "#f2c230", "background": "#f7f2e6"}, "voice": {"provider": "edge", "voiceId": "bn-BD-PradeepNeural"}, "characters": [{"id": "rafi", "name": "রাফি", "gender": "male", "age": "child", "skin": "#c98a5e", "hair": "short", "hairColor": "#1d1b1a", "top": "tshirt", "topColor": "#e2453c", "bottom": "shorts", "bottomColor": "#3b3f52", "extras": [], "build": "average", "voice": "cheeky boy, fast"}, {"id": "tia", "name": "টিয়া", "gender": "female", "age": "child", "skin": "#e8bf98", "hair": "bob", "hairColor": "#1d1b1a", "top": "dress", "topColor": "#3f7fd6", "bottom": "skirt", "bottomColor": "#3f7fd6", "extras": [], "build": "slim", "voice": "calm clever girl"}], "scenes": [{"headline": "আজও চিপস!", "speaker": "rafi", "emphasis": ["চিপস"], "voiceover": "আজও টাকাটা দিয়ে চিপস কিনব!", "place": {"kind": "street", "time": "day"}, "cast": [{"who": "rafi", "mood": "excited", "pose": "hold"}, {"who": "tia", "mood": "neutral", "pose": "idle"}], "props": [{"id": "coin", "kind": "coins", "at": "hand:rafi"}], "actions": [{"who": "rafi", "do": "enter-left", "at": 0}, {"who": "rafi", "do": "jump", "at": 0.5}]}, {"headline": "এক টাকা রোজ", "speaker": "tia", "emphasis": ["রোজ"], "voiceover": "আমি রোজ এক টাকা বোতলে রাখি।", "place": {"kind": "home", "time": "night"}, "cast": [{"who": "tia", "mood": "happy", "pose": "hold"}], "props": [{"id": "jar", "kind": "bottle", "at": "hand:tia"}, {"id": "t", "kind": "table", "at": "right"}], "cards": [{"kind": "number", "text": "১ টাকা", "who": "tia", "at": 0.55}]}, {"headline": "মাত্র এক টাকা?", "speaker": "rafi", "emphasis": ["এক"], "voiceover": "মাত্র এক টাকায় কী হবে? হা হা!", "place": {"kind": "classroom", "time": "day"}, "cast": [{"who": "rafi", "mood": "laugh", "pose": "idle"}, {"who": "tia", "mood": "sly", "pose": "hips"}], "actions": [{"who": "rafi", "do": "cheer", "at": 0.4}]}, {"headline": "এক বছর পর", "speaker": "tia", "emphasis": ["বছর"], "voiceover": "এক বছর পর বোতলটা ভরে গেল।", "place": {"kind": "home", "time": "golden"}, "cast": [{"who": "tia", "mood": "excited", "pose": "armsup"}], "props": [{"id": "jar", "kind": "bottle", "at": "hand:tia", "size": 1.6}], "cards": [{"kind": "number", "text": "৩৬৫", "who": "tia", "at": 0.45}]}, {"headline": "মেলায় সাইকেল", "speaker": "rafi", "emphasis": ["সাইকেল"], "voiceover": "কী! তুই মেলা থেকে সাইকেল কিনেছিস?", "place": {"kind": "market", "time": "day"}, "cast": [{"who": "rafi", "mood": "shock", "pose": "scared"}, {"who": "tia", "mood": "happy", "pose": "idle"}], "props": [{"id": "bike", "kind": "bicycle", "at": "right"}], "actions": [{"who": "rafi", "do": "react", "at": 0.15}], "cards": [{"kind": "icon", "icon": "question", "who": "rafi", "at": 0.5}]}, {"headline": "চল, ঘুরি!", "speaker": "tia", "emphasis": ["ঘুরি"], "voiceover": "চিপস শেষ, সাইকেল রয়ে যায়। চল, একসাথে ঘুরি!", "place": {"kind": "park", "time": "golden"}, "cast": [{"who": "tia", "mood": "laugh", "pose": "wave"}, {"who": "rafi", "mood": "happy", "pose": "idle"}], "actions": [{"who": "rafi", "do": "run-to", "to": "tia", "at": 0.3}], "cards": [{"kind": "icon", "icon": "heart", "who": "rafi", "at": 0.6}]}]},
@@ -335,3 +334,50 @@ const raw: Record<TemplateId, unknown> = {
 export const SAMPLE_TIMELINES = Object.fromEntries(
   Object.entries(raw).map(([k, v]) => [k, SceneTimelineSchema.parse(v)]),
 ) as Record<TemplateId, SceneTimeline>;
+
+/**
+ * The samples in English, string for string (titles, names, headlines, lines, emphasis words and card text), so an
+ * English reel that falls back to its style's sample is spoken and captioned in English, not Bangla.
+ */
+const EN: Record<string, string> = {
+  "এক টাকার জাদু": "The One-Taka Trick", "রাফি": "Rafi", "টিয়া": "Tia",
+  "আজও চিপস!": "Chips again!", "চিপস": "chips", "আজও টাকাটা দিয়ে চিপস কিনব!": "I'm buying chips with my coin again today!",
+  "এক টাকা রোজ": "One taka a day", "রোজ": "every", "আমি রোজ এক টাকা বোতলে রাখি।": "I put one taka in a bottle every day.", "১ টাকা": "1 taka",
+  "মাত্র এক টাকা?": "Just one taka?", "এক": "one", "মাত্র এক টাকায় কী হবে? হা হা!": "What can one taka do? Ha ha!",
+  "এক বছর পর": "One year later", "বছর": "year", "এক বছর পর বোতলটা ভরে গেল।": "One year later, the bottle was full.", "৩৬৫": "365",
+  "মেলায় সাইকেল": "A bicycle at the fair", "সাইকেল": "bicycle", "কী! তুই মেলা থেকে সাইকেল কিনেছিস?": "What! You bought a bicycle at the fair?",
+  "চল, ঘুরি!": "Let's ride!", "ঘুরি": "ride", "চিপস শেষ, সাইকেল রয়ে যায়। চল, একসাথে ঘুরি!": "Chips run out, a bicycle stays. Come on, let's ride together!",
+  "রোজ বিশ মিনিট": "Twenty Minutes a Day", "মিনা": "Mina", "রাজু": "Raju",
+  "এক মাস বাকি": "A month to go", "মাস": "month", "পরীক্ষার এখনো এক মাস বাকি, এখন কে পড়ে!": "The exam is a month away, who studies now!",
+  "বিশ": "twenty", "আমি রোজ মাত্র বিশ মিনিট পড়ি, এর বেশি না।": "I study just twenty minutes every day, no more.", "২০ মিনিট": "20 minutes",
+  "শেষ রাতের পড়া": "The night before", "শেষ": "whole", "পরীক্ষার আগের রাতে পুরো বই একসাথে? মাথা ঘুরছে!": "The whole book the night before the exam? My head is spinning!",
+  "পরীক্ষার হল": "The exam hall", "সহজ": "easy", "প্রশ্ন দেখে মনে হলো, এ তো সহজ!": "One look at the questions: this is easy!",
+  "অল্প, কিন্তু রোজ": "A little, every day", "২০ মিনিট × ৩০ দিন = ১০ ঘণ্টা": "20 min × 30 days = 10 hours",
+  "অল্প অল্প করে রোজ পড়লে, এক মাসে দশ ঘণ্টা হয়ে যায়।": "A little every day adds up to ten hours in a month.",
+  "পিন চাইলেই সাবধান": "If They Ask for Your PIN", "করিম": "Karim", "শিলা": "Shila",
+  "অচেনা কল": "A strange call", "ব্লক": "blocked", "হ্যালো? আমার অ্যাকাউন্ট নাকি ব্লক হয়ে যাবে!": "Hello? My account is going to be blocked?",
+  "পিন চাইছে!": "They want the PIN!", "পিন": "PIN", "ওরা বলছে পিনটা বললেই ঠিক করে দেবে।": "They say they'll fix it if I tell them my PIN.",
+  "থামুন!": "Stop!", "কখনো": "never", "থামুন চাচা! কোম্পানি কখনো ফোনে পিন চায় না।": "Stop, uncle! The company never asks for your PIN on the phone.",
+  "কল কেটে দিন": "Hang up", "কেটে": "Hang", "কল কেটে দিন, আর হেল্পলাইনে নিজে ফোন করুন।": "Hang up, and call the helpline yourself.", "পিন = গোপন": "PIN = secret",
+  "টাকা বাঁচল": "Money saved", "বাঁচল": "saved", "বাঁচালে মা! আজ থেকে পিন শুধু আমার মাথায়।": "You saved me! From today my PIN stays in my head.",
+  "এক কাপ চায়ের চাকরি": "A Job Over a Cup of Tea", "রফিক": "Rafiq", "চাচা": "Chacha", "নাদিয়া": "Nadia",
+  "প্রতিদিন সকালে": "Every morning", "প্রতিদিন সকালে রফিক একই চায়ের দোকানে যায়।": "Every morning, Rafiq goes to the same tea stall.", "চাচার চা": "Chacha's tea",
+  "চাচার পরামর্শ": "Chacha's advice", "চাচা বললেন, চাকরি খুঁজছ? আগে নিজের সিভিটা ঠিক করো!": "Chacha said: looking for a job? Fix your CV first!", "সিভি ঠিক করো!": "Fix your CV!",
+  "ইন্টারভিউ": "The interview", "এক সপ্তাহ পর ইন্টারভিউ। নাদিয়া আপা সিভি দেখে অবাক।": "A week later, the interview. Nadia is amazed by the CV.",
+  "চাকরি হয়ে গেল!": "Got the job!", "আর সেই রাতে, চাচার দোকানে রফিক সবার জন্য চা কিনল।": "And that night, at Chacha's stall, Rafiq bought tea for everyone.", "চাকরি ✓": "Job ✓",
+};
+
+const BANGLA = /[ঀ-৿]/;
+function toEnglish(v: unknown): unknown {
+  if (typeof v === "string") return BANGLA.test(v) ? (EN[v] ?? v) : v;
+  if (Array.isArray(v)) return v.map(toEnglish);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "voiceId" ? x : toEnglish(x)]));
+  return v;
+}
+
+/** The style's sample story in the reel's language (the English version uses an English voice). */
+export function sampleFor(template: TemplateId, language: "bn" | "en"): SceneTimeline {
+  if (language !== "en") return SAMPLE_TIMELINES[template];
+  const t = toEnglish(SAMPLE_TIMELINES[template]) as SceneTimeline;
+  return { ...t, language: "en", voice: { ...t.voice, voiceId: /Nabanita/.test(t.voice.voiceId) ? "en-US-AriaNeural" : "en-US-GuyNeural" } };
+}

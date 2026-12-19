@@ -1,7 +1,7 @@
 import { headPhrase } from "../../remotion/creature/plan";
 import { z } from "zod";
 import { BOTTOMS, CharacterSchema, EXTRAS, HAIRS, TOPS, type Character, type SceneTimeline, type TemplateId } from "../../remotion/schema";
-import { ANCHORS, LookSchema, type Look as Look2, type Mark } from "../../remotion/stage/design";
+import { LookSchema, type Look as Look2, type Mark } from "../../remotion/stage/design";
 import { cleanLook } from "../../remotion/stage/lookclean";
 import { CONTRACT } from "../director/contract";
 import { ask, pick, str, words, type Caller, type Source } from "./ask";

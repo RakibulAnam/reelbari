@@ -22,6 +22,7 @@ import { bankUrl, contactRef, duckAmount, duckGain, readMix, soundKey, type Soun
 import { contactsFor } from "../src/remotion/stage/contact";
 import { ensureStaging } from "../src/remotion/stage/direct";
 import type { Staging } from "../src/remotion/stage/types";
+import { bundleFixture } from "../src/lib/render/remotion";
 
 const args = process.argv.slice(2);
 const QUICK = args.includes("--quick");
@@ -265,9 +266,8 @@ async function remotion() {
   // URLs relative to the public folder
   const rel = (u?: string) => u?.replace(/^\/+/, "");
   const mix: SoundMix = { ...filled, bank: Object.fromEntries(Object.entries(filled.bank).map(([k, v]) => [k, rel(v)!])), beds: filled.beds.map((b) => ({ ...b, url: rel(b.url) })), music: filled.music ? { ...filled.music, url: rel(filled.music.url) } : undefined };
-  const { bundle } = await import("@remotion/bundler");
   const { renderMedia, selectComposition } = await import("@remotion/renderer");
-  const serveUrl = await bundle({ entryPoint: path.join(process.cwd(), "src", "remotion", "sound", "fixture-entry.ts"), publicDir: pub, onProgress: () => undefined });
+  const serveUrl = await bundleFixture(path.join(process.cwd(), "src", "remotion", "sound", "fixture-entry.ts"), { publicDir: pub });
   const inputProps = { mix, contacts: [{ f: 110, kind: "hit", strength: 1, shot: 0 }] };
   const composition = await selectComposition({ serveUrl, id: "SoundMix", inputProps, timeoutInMilliseconds: 120_000 });
   const outFile = path.join(OUT, "remotion-mix.wav");

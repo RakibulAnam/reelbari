@@ -51,10 +51,12 @@ export function ReelView({ projectId, initialTimeline, initialReel, appName, acc
     setMessage(null);
     try {
       const res = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId }) });
-      const data = (await res.json()) as { timeline?: SceneTimeline; error?: string };
+      const data = (await res.json()) as { timeline?: SceneTimeline; error?: string; warning?: string };
       if (!res.ok || !data.timeline) throw new Error(data.error ?? "The voiceover could not be recorded.");
       setTimeline(data.timeline);
       setVoice("idle");
+      // some lines could not be voiced: they play silent with captions, and the user is told so
+      if (data.warning) setMessage(data.warning);
       return true;
     } catch (err) {
       setVoice("error");

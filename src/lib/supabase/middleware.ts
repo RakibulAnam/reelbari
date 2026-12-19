@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { demoMode } from "../demo/mode";
 
 const PROTECTED = ["/dashboard", "/studio", "/payment"];
 /** Anyone can configure a reel; sign-in is asked for at the last step. */
@@ -10,8 +11,13 @@ export async function updateSession(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   let response = NextResponse.next({ request });
   const path0 = request.nextUrl.pathname;
-  // Demo mode (no Supabase keys, or DEMO_MODE=1): protect pages with the demo session cookie.
-  if (process.env.DEMO_MODE === "1" || !url || !key || url.includes("YOUR_PROJECT") || key.startsWith("your-")) {
+  const mode = demoMode();
+  // a production server without Supabase and without an explicit demo switch serves nothing (fails closed)
+  if (mode === "misconfigured") {
+    return new NextResponse("This site is not configured yet (Supabase settings are missing).", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "300" } });
+  }
+  // Demo mode: protect pages with the demo session cookie.
+  if (mode === "on" || !url || !key) {
     if (!request.cookies.get("rb_demo_session") && isProtected(path0)) {
       const redirect = request.nextUrl.clone();
       redirect.pathname = "/login";

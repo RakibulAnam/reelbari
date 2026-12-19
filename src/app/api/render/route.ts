@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { readJson } from "@/lib/body";
 import { isDemo } from "@/lib/demo";
 import { demoStartRender } from "@/lib/demo/api";
 import { z } from "zod";
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
   if (isDemo()) return demoStartRender(req);
   try {
     const user = await requireUser();
-    const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+    const parsed = BodySchema.safeParse(await readJson(req, 16 * 1024));
     if (!parsed.success) throw new HttpError(400, "projectId is required");
 
     const supabase = await createClient();
@@ -38,6 +39,8 @@ export async function POST(req: Request) {
       if (rpcError.message.includes("INSUFFICIENT_CREDITS")) {
         throw new HttpError(402, "You have no credits left. Buy a credit pack to export more videos.");
       }
+      if (rpcError.message.includes("RENDER_BUSY")) throw new HttpError(429, "You already have reels rendering. Wait for one to finish, then try again.");
+      if (rpcError.message.includes("RENDER_LIMIT")) throw new HttpError(429, "You have exported many reels in the last 24 hours. Try again tomorrow.");
       throw new Error(rpcError.message);
     }
     const reservation = (Array.isArray(data) ? data[0] : data) as {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { readJson } from "@/lib/body";
 import { isDemo } from "@/lib/demo";
-import { demoCompletePayment } from "@/lib/demo/api";
+import { demoCompletePayment } from "@/lib/demo/payments";
 import { handleRouteError, HttpError, requireUser } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,7 +14,7 @@ export async function POST(req: Request) {
   try {
     if (env.paymentMode() !== "mock") throw new HttpError(404, "Not found");
     const user = await requireUser();
-    const body = (await req.json().catch(() => null)) as { paymentId?: unknown; method?: unknown } | null;
+    const body = (await readJson(req, 16 * 1024)) as { paymentId?: unknown; method?: unknown } | null;
     if (typeof body?.paymentId !== "string") throw new HttpError(400, "paymentId required");
     const method = typeof body.method === "string" ? body.method.slice(0, 20) : "bkash";
 

@@ -27,7 +27,6 @@ import type { Play } from "./play";
 
 const fin = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 const smooth = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
-const easeOut = (t: number) => 1 - (1 - clamp(t)) ** 2;
 const seg = (u: number, a: number, b: number) => clamp((u - a) / Math.max(1e-6, b - a));
 
 export const GMOVES = ["shove", "hold", "wrestle", "lift", "carry", "throw", "slam", "tackle", "pin", "ankle_hold", "threat"] as const;

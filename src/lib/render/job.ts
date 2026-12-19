@@ -1,4 +1,5 @@
 import "server-only";
+import { openAsBlob } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import { TRIAL_MAX_SEC } from "../../remotion/meta";
@@ -71,7 +72,22 @@ export async function drain(hint?: RenderJob): Promise<void> {
   }
 }
 
+/**
+ * A failure that will happen again on every try (the reel's own data cannot be drawn, a media file is gone, the file
+ * is too big to upload) fails at once instead of taking two more full renders. Timeouts, a crashed browser, a lost
+ * connection or a storage hiccup are tried again.
+ */
+export function isDeterministic(err: unknown): boolean {
+  const m = errorMessage(err);
+  if (/timed? ?out|timeout|ECONNRESET|ECONNREFUSED|EPIPE|socket hang up|Target closed|browser has disconnected|crashed|SIGKILL|out of memory|ENOMEM|5\d\d|rate limit|429/i.test(m)) return false;
+  return /status code of 4\d\d|\b40[0-9]\b|TypeError|ReferenceError|RangeError|SyntaxError|is not a function|Cannot read propert|is not iterable|non-finite|ZodError|Invalid input|too large|no longer exists|Unknown composition|Could not find composition/i.test(m);
+}
+
+/** The largest file the storage bucket takes (Supabase's free plan allows 50 MB per file). */
+const MAX_UPLOAD_BYTES = (Number(process.env.RENDER_MAX_UPLOAD_MB) || 50) * 1024 * 1024;
+
 async function failOrRetry(renderId: string, err: unknown, final: boolean) {
+  final = final || isDeterministic(err);
   const admin = createAdminClient();
   console.error(`[render] ${renderId} ${final ? "failed" : "failed, will be tried again"}:`, errorMessage(err));
   if (!final) { await admin.from("renders").update({ status: "queued", progress: 0, claimed_by: null, error: errorMessage(err).slice(0, 500) }).eq("id", renderId); return; }
@@ -107,7 +123,10 @@ export async function runRenderJob(job: RenderJob, final = true): Promise<void> 
     });
 
     await update({ status: "uploading", progress: 0.96 });
-    const bytes = await fs.readFile(file);
+    const { size } = await fs.stat(file);
+    if (size > MAX_UPLOAD_BYTES) throw new Error(`The video is too large to store (${(size / 1048576).toFixed(1)} MB, the limit is ${Math.round(MAX_UPLOAD_BYTES / 1048576)} MB). Make the reel shorter and try again.`);
+    // a file-backed Blob: the upload streams from disk instead of holding the whole video in memory
+    const bytes = await openAsBlob(file, { type: "video/mp4" });
     const storagePath = `${job.userId}/${job.renderId}.mp4`;
     const { error: uploadError } = await admin.storage.from("renders").upload(storagePath, bytes, {
       contentType: "video/mp4",

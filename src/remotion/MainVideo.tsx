@@ -3,9 +3,9 @@ import { AbsoluteFill, Audio, Freeze, Sequence, continueRender, delayRender } fr
 import { Watermark } from "./components/Overlays";
 import { waitForFonts } from "./fonts";
 import type { TemplateId, VideoProps } from "./schema";
-import { ensureStaging } from "./stage/direct";
+import { ensureStaging, plainStaging } from "./stage/direct";
 import { StageScene } from "./stage/Stage";
-import { Stage3DScene } from "./stage3d/Stage3D";
+import { LazyStage3DScene as Stage3DScene } from "./stage3d/lazy";
 import { ScreenLayer } from "./screen/ScreenLayer";
 import { VisualLayer } from "./visual/VisualLayer";
 import { computeTimelineMeta } from "./utils";
@@ -34,7 +34,8 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
 
   useEffect(() => {
     let cancelled = false;
-    waitForFonts().then(() => {
+    // the title and kids fonts too (tutorial cards, screen kits, prop art): a font that loads mid-reel would change look
+    waitForFonts(["anek", "baloo"]).then(() => {
       if (!cancelled) setFontsReady(true);
       continueRender(handle);
     });
@@ -44,6 +45,9 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
   }, [handle]);
 
   const timeline = useMemo(() => ensureStaging(timelineIn), [timelineIn]);
+  // only built if a shot fails to draw: the same reel with the plain staging every timeline can fall back to
+  const plainRef = React.useRef<SceneTimeline | null>(null);
+  const plainTimeline = () => (plainRef.current ??= { ...timeline, staging: plainStaging(timeline) });
   const meta = computeTimelineMeta(timeline, maxDurationSec);
   const Scene = THREE_D.has(timeline.template) ? Stage3DScene : StageScene;
   const staging = timeline.staging as Staging | undefined;
@@ -134,7 +138,10 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
             return (
               <Sequence key={scene.id} from={from} durationInFrames={duration} name={`Scene ${index + 1}`}>
                 <SceneFx into={into} out={out} durationInFrames={duration} uid={`tx${index}`}>
-                  {picture(index)}
+                  {/* a shot that throws while drawing is drawn again from a plain staging, so one bad shot never fails the reel */}
+                  <ShotBoundary fallback={() => <ShotBoundary fallback={() => null}>{draw(plainTimeline(), index)}</ShotBoundary>}>
+                    {picture(index)}
+                  </ShotBoundary>
                 </SceneFx>
                 {/* a dissolve, match cut or page turn: the last shot's final frame, held, goes away over this one's start */}
                 {into?.overlap && index > 0 ? (
@@ -158,3 +165,17 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
     </AbsoluteFill>
   );
 };
+
+/** Catches a shot that throws while it is drawn and shows the fallback instead (logged once per shot). */
+class ShotBoundary extends React.Component<{ fallback: () => React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err: unknown) {
+    console.error("[stage] a shot failed to draw and was drawn plainly:", err instanceof Error ? err.message : err);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback() : this.props.children;
+  }
+}

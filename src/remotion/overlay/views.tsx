@@ -2,7 +2,7 @@ import React from "react";
 import { CALENDAR } from "./calendar";
 import { along, arcPath, barGeom, candleGeom, lineGeom, partial, pieGeom, pushedSeries, type Pt } from "./charts";
 import { BD_ISLANDS, BD_OUTLINE, BD_PLACES, BD_RIVERS, BD_VIEW_PTS, WORLD_LAND, findPlace, fitView, lerpView, project, type Box, type GeoView, type LonLat, type Place } from "./geo";
-import { carryU, type CarryState } from "./handoff";
+import { type CarryState } from "./handoff";
 import { Icon } from "./icons";
 import { backOut, clamp, digits, easeInOut, easeOut, fmtNum, r1, span, type OverlayLook } from "./look";
 import type { CalloutSpec, ChartSpec, CounterSpec, DressingSpec, HudSpec, IconSpec, LowerThirdSpec, MapSpec } from "./spec";

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ArrowRight, BookOpen, Loader2, MessageCircle, MessagesSquare, PencilLine, Sparkles, Smile, Box, Gamepad2, PersonStanding, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Loader2, MessageCircle, PencilLine, Sparkles, PersonStanding, Volume2, VolumeX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthSheet } from "@/components/auth/auth-sheet";

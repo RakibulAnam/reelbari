@@ -46,7 +46,6 @@ const ADULTS: AgeBand[] = ["young", "adult", "middle", "old"];
 const GROWN: AgeBand[] = ["teen", "young", "adult", "middle", "old"];
 const ALL: AgeBand[] = ["child", "teen", "young", "adult", "middle", "old"];
 const KIDS: AgeBand[] = ["child", "teen"];
-const NOW: [number, number] = [2000, 2100];
 const MODERN: [number, number] = [1950, 2100];
 const ALWAYS: [number, number] = [-3000, 9999];
 const G = (length: Length, cut: Cut, color: Role, pattern: Pattern = "plain", sleeves?: Sleeves, color2?: Role): GarmentRow => ({ length, cut, color, pattern, ...(sleeves ? { sleeves } : {}), ...(color2 ? { color2 } : {}) });
