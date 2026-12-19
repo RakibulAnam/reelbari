@@ -1,4 +1,5 @@
 import { DIM, POSES, blendPose, solve, type Pose } from "./rig";
+import { propSocketsOf } from "./propwire";
 import { rand } from "./seed";
 import type { ContactKind } from "./contact";
 import type { Bind, Combat, Grapple, GrappleKind, Shot } from "./types";
@@ -326,9 +327,11 @@ export function ctxOfPlay(pl: Pick<Play, "chars" | "staging" | "tone" | "seed">)
   return { minors: minorsOf(pl.chars, pl.staging?.cast), peopleIntensity: (pl.tone?.cap?.people ?? 0) as BindCtx["peopleIntensity"], register: pl.tone?.register, builds: buildsOf(pl.chars), seed: pl.seed };
 }
 /** where props and pieces can be held: each piece's mark, each loose thing where it lies */
-export function propsOfPlay(pl: Pick<Play, "layout" | "act">): Record<string, V2> {
+export function propsOfPlay(pl: Pick<Play, "layout" | "act"> & { things?: Play["things"] }): Record<string, V2> {
   const out: Record<string, V2> = {};
   for (const [id, m] of Object.entries(pl.layout?.marks ?? {})) if (m && Number.isFinite(m.x) && Number.isFinite(m.y)) out[id] = { x: m.x, y: m.y };
+  // Phase 4: a library prop offers its sockets: hands on the kettle go to its handle (propwire.ts); none for older things
+  if (pl.things?.size) Object.assign(out, propSocketsOf(pl.layout, pl.things));
   for (const l of pl.act?.loose ?? []) out[l.id] = { x: l.x, y: l.y - l.lift };
   return out;
 }

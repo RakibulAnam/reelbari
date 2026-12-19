@@ -10,6 +10,7 @@ import { KitShotSchema, type KitShotRaw } from "./kit";
 import { KIT2_PROMPT, Kit2ShotSchema, type Kit2ShotRaw } from "./kit2";
 import { STAFF } from "./staff";
 import { KIT3_PROMPT, Kit3ActorSchema, Kit3ShotSchema, type Kit3ShotRaw } from "./kit3";
+import { KIT4_PROMPT, Kit4ShotSchema, type Kit4ShotRaw } from "./kit4";
 
 /**
  * The Director: blocks the actors for one run of scenes that play in the same built set: where each person
@@ -23,7 +24,9 @@ export type ShotOut = { set: number; say: string | null; camera: Record<string, 
   /** the Phase 2 fields the Director wrote (water, crowd, ride, rock, sit, lighting, paths), read and checked by kit2.ts */
   kit2?: Kit2ShotRaw;
   /** the Phase 3 fields the Director wrote (binds, combat), read and checked by kit3.ts */
-  kit3?: Kit3ShotRaw };
+  kit3?: Kit3ShotRaw;
+  /** the Phase 4 fields the Director wrote (prop states, events, a follow, a replay, first-person hands), checked by kit4.ts */
+  kit4?: Kit4ShotRaw };
 export type RunContext = {
   set: number;
   /** scene indexes of the run, in order */
@@ -63,6 +66,8 @@ You do NOT decide: the camera, the set, who is in a scene (given as "seen"), cos
 - paints: ONLY when somebody paints or draws alpana, mehndi, a mural or rickshaw art: [{ at, on: floor | wall | hand | a piece id, image: alpana | mehndi | mural | rickshaw, medium: brush | chalk | rice_paste | mehndi | spray | ink | crayon, by }].
 ${KIT2_PROMPT}
 ${KIT3_PROMPT}
+${KIT4_PROMPT}
+  (replay.of counts in the numbered list of scenes below.)
 - vfx: light, energy, smoke, steam, fire and magic, drawn over the picture: { at, kind, from, to, color } with kind ${VFX_KINDS.join(" | ")}. from / to: a person's id, a piece id, a thing id, or "sky". A spell or blast sent at somebody is a bolt (or beam) from the one who sends it to its target; sent back, it is a second bolt the other way. Whatever THE SHOT says glows, sparks, steams, smokes, burns, shields or bursts gets its vfx at that moment, on who or what it is. color: a hex colour when the shot names one ("emerald" #2ecc71, "marigold" #f5a623). At most 4 per shot.
 
 RULES
@@ -120,6 +125,7 @@ export const BlockingSchema = z.object({
     ...KitShotSchema,
     ...Kit2ShotSchema,
     ...Kit3ShotSchema,
+    ...Kit4ShotSchema,
   }), 12),
 });
 export type BlockingRaw = z.infer<typeof BlockingSchema>;
@@ -254,7 +260,13 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     // and the Phase 3 fields: kit3.ts keeps binds and a fight only where the shot's words show them
     const kit3: Kit3ShotRaw = given ? { binds: (given as Record<string, unknown>).binds, combat: (given as Record<string, unknown>).combat } : {};
     const hasKit3 = kit3.binds !== undefined || kit3.combat !== undefined;
-    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}), ...(Object.keys(kit2).length ? { kit2 } : {}), ...(hasKit3 ? { kit3 } : {}) };
+    // and the Phase 4 fields: kit4.ts keeps them only where the shot's words show them; a replay's scene number is
+    // made the reel's own (the Director counts in this run's list)
+    const g4 = (given ?? {}) as Record<string, unknown>;
+    const kit4: Kit4ShotRaw = {};
+    for (const k of Object.keys(Kit4ShotSchema) as (keyof Kit4ShotRaw)[]) if (g4[k] !== undefined && g4[k] !== null) kit4[k] = g4[k];
+    if (kit4.replay && typeof kit4.replay === "object") { const of = Number((kit4.replay as { of?: unknown }).of); kit4.replay = { ...(kit4.replay as object), of: Number.isFinite(of) && run.scenes[Math.round(of) - 1] !== undefined ? run.scenes[Math.round(of) - 1] + 1 : undefined }; }
+    return { set: run.set, say: s.narrated || !s.speaker ? null : s.speaker, camera: [], actors, pieces, fx, ...(actions.length ? { actions } : {}), ...(vfx.length ? { vfx } : {}), ...(hasKit ? { kit } : {}), ...(Object.keys(kit2).length ? { kit2 } : {}), ...(hasKit3 ? { kit3 } : {}), ...(Object.keys(kit4).length ? { kit4 } : {}) };
   });
 }
 

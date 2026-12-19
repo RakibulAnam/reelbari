@@ -3,6 +3,8 @@ import { ThingSchema, type SceneTimeline, type Thing } from "../../remotion/sche
 import { creatureSystem, creatureUser } from "../director/creature";
 import { PROP_EXAMPLES } from "../director/prop-examples";
 import { thingBounds } from "../../remotion/stage2d/draw";
+import { hash32 } from "../../remotion/stage/seed";
+import { matchProp, normWords, planToThing, propFor, stateFromWords } from "../../remotion/prop";
 import { ask, type Caller, type Source } from "./ask";
 import type { Look } from "./brief";
 import { STAFF } from "./staff";
@@ -24,14 +26,60 @@ const standInProp = (accent: string) => [
   { shape: "round", role: "body", x: 50, y: 66, w: 66, h: 64, round: 0.2, rot: 0, color: "#c99a66", opacity: 1, pattern: "ribbon", color2: accent },
   { shape: "rect", role: "detail", x: 50, y: 34, w: 72, h: 10, round: 0.4, rot: 0, color: "#a9794a", opacity: 1 },
 ];
-/** a prop nobody managed to draw is one of the hand-drawn ones when its name says what it is, else a plain parcel */
+/** a prop nobody managed to draw is one of the hand-drawn ones when its name says what it is, else a library prop, else a plain parcel */
 const KNOWN: [RegExp, string][] = [[/foot.?ball|soccer|ফুটবল|\bball\b|বল/i, "football"], [/\bcans?\b|cola|coke|soda|ক্যান|কোলা/i, "cola-cans"], [/gift|prize|present|hamper|উপহার|পুরস্কার|গিফট/i, "gift-box"], [/\bpot\b|dekchi|handi|হাঁড়ি|ডেকচি|পাতিল/i, "cooking-pot"], [/fish|hilsa|ilish|ইলিশ|মাছ/i, "hilsa"], [/phone|mobile|ফোন|মোবাইল/i, "phone"], [/\bbat\b|ব্যাট/i, "cricket-bat"], [/\bcup\b|\btea\b|cha\b|চা|কাপ/i, "tea-cup"]];
 function standInFor(t: Thing, accent: string): unknown {
   const said = `${t.id} ${t.what}`, hit = KNOWN.find(([re]) => re.test(said)), ex = hit && PROP_EXAMPLES.find((e) => e.id === hit[1]);
-  if (!ex) return { ...t, parts: standInProp(accent) };
+  // not one of the hand-drawn examples: the prop library (a kettle, a hand fan, a rickshaw, different in every reel), else a parcel
+  if (!ex) { const lib = libraryThing(t); return lib && judgeDesign(lib, false).length === 0 ? lib : { ...t, parts: standInProp(accent) }; }
   const several = /\b(two|three|four|five|six|stack|pile|row|pyramid)\b|তিন|দুই|চার|পাঁচ/i.test(said);
   return { ...t, height: ex.height, motion: ex.motion, parts: ex.parts, repeat: "repeat" in ex && several ? ex.repeat : null };
 }
+// ───────────── the prop library (src/remotion/prop) ─────────────
+/** words that only colour, age or describe an object: "an old red umbrella" is still exactly an umbrella */
+const MODIFIERS = /\b(a|an|the|one|small|big|large|little|old|new|broken|cracked|wet|dirty|empty|full|half|open|closed|lit|unlit|hot|steaming|burning|red|blue|green|yellow|black|white|pink|orange|purple|brown|golden|gold|silver|grey|gray|clay|brass|steel|plastic|wooden|tin|glass|of|tea|cha|hanging|aluminium|aluminum|metal|iron|bamboo|paper|cloth|shiny|rusty|dented|worn|tiny|huge|tall|short|round|square|simple|plain|traditional|village|family|his|her|their|its|hard|soft|leather|rubber|heavy|light|thin|thick|long|fine|neat|bright|dark|cheap|fancy|favourite|favorite|trusty|battered)\b|লাল|নীল|সবুজ|হলুদ|কালো|সাদা|পুরনো|নতুন|ভাঙা|ভেজা|খালি|ভরা|মাটির|একটা|একটি|ছোট|বড়/g;
+/**
+ * The library prop a thing's words name, or null. `exact`: only when the words are the prop's name plus describing
+ * words ("a red umbrella", "পুরনো ট্রাঙ্ক"), never a phrase that is about something else ("an umbrella-shaped ghost").
+ */
+export function libraryProp(t: Pick<Thing, "id" | "what">, exact = false): string | null {
+  const said = (t.what || t.id.replace(/-/g, " ")).slice(0, 120);
+  const m = matchProp(said);
+  if (!m.id && !m.group) return null;
+  if (!exact) return m.how === "none" ? null : said;
+  if (m.how === "id" || m.how === "name") return said;
+  // the object is named before any clause that only says where it is or who has it: "a hanging lantern on a hook",
+  // "a big black umbrella held by a constable", "a cup of milk tea". Cut there, drop describing words, and try the
+  // word as written and in the singular ("glass cups" is still a cup)
+  const head = normWords(said).split(/\s(?:held|carried|on|in|inside|with|from|for|that|which|by|near|under|at|of|beside|behind|over|to)\s/)[0];
+  const core = head.replace(MODIFIERS, " ").replace(/\s+/g, " ").trim();
+  const ok = (w: string) => { const c = matchProp(w); return !!w && (c.how === "id" || c.how === "name" || c.how === "group"); };
+  return ok(core) || (!/sses$/.test(core) && ok(core.replace(/(?<=[a-z]{2})(es|s)$/, ""))) || ok(core.replace(/(?<=[a-z]{2})s$/, "")) ? said : null;
+}
+/**
+ * A library prop as a Thing: drawn from the prop system's parts with a seed from the thing's id, so the same reel
+ * keeps the same kettle and the next reel draws another. Never throws; null when the words name no prop.
+ */
+export function libraryThing(t: Thing, exact = false): Thing | null {
+  try {
+    const said = libraryProp(t, exact);
+    if (!said) return null;
+    const seed = hash32(`${t.id}:${t.what}`);
+    const plan = propFor(said, { seed });
+    if (plan.matched === "fallback") return null;
+    const th = planToThing(plan, t.id, { height: t.height && t.height !== 1 ? t.height : undefined });
+    // the library reference rides with the parts: a 2D stage redraws it through the prop system (states, sockets,
+    // the style's pen); anything that knows only parts draws the parts, which are the same prop flattened
+    const words = stateWords(said);
+    return th.parts.length >= 1 ? { ...th, what: t.what || th.what, voice: t.voice, prop: { words: said, seed, ...(words ? { state: words } : {}) } } : null;
+  } catch { return null; }
+}
+
+/** the state words in a thing's description ("a broken cup", "a lit lantern", "ভাঙা কাপ"), kept as its starting state */
+function stateWords(said: string): string {
+  try { const st = stateFromWords(said); return Object.keys(st).length ? said.slice(0, 80) : ""; } catch { return ""; }
+}
+
 /** a thing with nothing drawn gets a stand-in: a friendly blob if it is alive; an object, a known one by its name or a plain parcel */
 export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c81e"): Thing[] {
   return things.map((t) => (t.parts.length ? t : ThingSchema.parse(alive.has(t.id) || t.voice ? { ...t, parts: STAND_IN_CREATURE } : standInFor(t, accent))));
@@ -97,6 +145,11 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
     const i = out.findIndex((x) => x.id === id);
     if (i < 0) return;
     const was = out[i];
+    // an object the prop library names exactly is drawn from the library: free, instant, and varied by seed
+    if (!alive.has(id) && !was.voice) {
+      const lib = libraryThing(was, true);
+      if (lib && judgeDesign(lib, false).length === 0) { out[i] = lib; sources[id] = "fallback"; console.info(`[studio] ${id}: from the prop library (${lib.parts.length} parts)`); return; }
+    }
     const order = [
       alive.has(id) ? "It is ALIVE and acts in the story like a character: give it a face." : "It is an OBJECT: no eyes, no mouth.",
       look ? `The reel's accent colour is ${look.accent}: use it for one detail where it fits.` : "",

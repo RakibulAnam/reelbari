@@ -32,6 +32,19 @@ import { applyBinds, lensOf } from "./bind";
 import { linksForPlay } from "./grapple";
 import { minorsOf } from "./contract";
 import { AgePoof, liftComposed, motionOf, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
+import { layoutSet, type SetPlan } from "./catalog";
+import { PropDraw, type PropPlan } from "../prop";
+import { heldScale, pieceScale, planOfThing, propShows, propStateOf } from "./propwire";
+import { gripFor, placeProp } from "../character/hands/grips";
+import { BASE as BASE_BODY, dimsOf, solveFig } from "../character/body/proportions";
+import { replacedPieces } from "./events";
+import { DRESSINGS, PieceStates, ShotEvents, TransformDressing, TransformView, shotTransform } from "./eventsview";
+import { readSubject, subjectWhere, trackAt, trackBox } from "./subject";
+import { castAt } from "./play";
+import type { Thing } from "../schema";
+
+/** another set's layout, for a place that becomes another inside a shot (transform_set): made once per set plan */
+const otherLayouts = new WeakMap<object, ReturnType<typeof layoutSet>>();
 
 /**
  * The stage: plays a staging (types.ts) in an art style (styles/). The stage knows where everything is and
@@ -138,8 +151,13 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     box = { cx: mix(a.cx, box.cx, pl.glide), cy: mix(a.cy, box.cy, pl.glide), h: mix(a.h, box.h, pl.glide) };
   }
   box = { ...box, h: box.h / pl.push };
+  // Phase 4 (A16e): a tracked subject: the camera follows it with lag and lead room, and keeps it in the frame
+  const subject = shot.subject ? readSubject(shot.subject) : null;
+  if (subject && !scene.visual) {
+    try { box = trackBox(box, trackAt(subject, subjectWhere(timeline, index, subject.id, castAt), frame, timeline.fps || 30), subject); } catch { /* the shot's own framing */ }
+  }
   // something is happening: the picture holds whoever does it and what it is done to, whatever the shot was
-  if (pl.act.focus) { const f = pl.act.focus, cx = (f.x0 + f.x1) / 2, need = Math.max(1150, (f.x1 - f.x0 + 420) * (H / W)); if (Math.abs(box.cx - cx) + (f.x1 - f.x0) / 2 + 150 > (box.h * (W / H)) / 2) box = { cx, cy: (f.top + f.bottom) / 2 + 40, h: need }; }
+  if (pl.act.focus && !subject) { const f = pl.act.focus, cx = (f.x0 + f.x1) / 2, need = Math.max(1150, (f.x1 - f.x0 + 420) * (H / W)); if (Math.abs(box.cx - cx) + (f.x1 - f.x0) / 2 + 150 > (box.h * (W / H)) / 2) box = { cx, cy: (f.top + f.bottom) / 2 + 40, h: need }; }
   // an explainer scene shows a board in the top half: the people play below it, and the line is captioned
   const board = !!scene.visual;
   if (board) { const who = speaker ?? actors[0]; box = who ? frameFor({ t: 0, size: "medium", on: who.who }, camActors, layout.marks, style.head) : box; box = { ...box, h: Math.min(1920, box.h * 1.45) }; }
@@ -159,6 +177,29 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const minors = minorsOf(chars, pl.staging?.cast);
   const p3ctx: Phase3Ctx = { staging: pl.staging, chars, shot: index, frame, dur: durationInFrames, fps: timeline.fps || 30, template: timeline.template, headK: style.head, tone: pl.staging?.tone ? pl.tone : null, minors, seed: pl.seed, from };
   const prep = statesPrepOf(pl.staging, chars, minors);
+  // ───── Phase 4: library props drawn by the prop system; events and prop states; another place for a transform ─────
+  // a parameter counts as set when the shot keys it (open and on start at 0 for every piece)
+  const keyedOf = (id: string): Set<string> => {
+    const out = new Set<string>();
+    for (const c of shot.curves ?? []) if (c && c.target === id) out.add(c.param);
+    for (const k of shot.setKeys ?? []) if (k && k.piece === id) for (const n of ["open", "on"] as const) if (k[n] !== undefined) out.add(n);
+    return out;
+  };
+  const eraNow = pl.era && pl.era.era !== "timeless" ? pl.era.year ?? pl.era.era : undefined;
+  const propOf = (th: Thing | undefined, pieceId?: string): PropPlan | null => {
+    if (!th?.prop) return null;
+    const st = pieceId ? pl.pieces.find((x) => x.p.id === pieceId)?.st : undefined;
+    return planOfThing(th, timeline.template, st ? propStateOf(st, keyedOf(pieceId!)) : undefined, eraNow);
+  };
+  /** a prop in this art style's own pen: the stage's pen redraws it, as it does every set piece */
+  const propArt = (plan: PropPlan, k: number, key: string, extra?: { anchor?: "base" | "grip" | "centre"; noUnder?: boolean }) => {
+    const d = <PropDraw plan={plan} frame={g} scale={k} style="flatCartoon" uid={`${uid}${key}`} lw={Math.max(2, Math.min(9, 5 / Math.max(0.1, k)))} anchor={extra?.anchor} noUnder={extra?.noUnder} />;
+    return style.paint ? restyle(d, style.paint, ctx, `${key}pr`) : d;
+  };
+  const kindOf = (id: string) => layout.placed.find((q) => q.id === id)?.kind;
+  const evs = Array.isArray(shot.events) && shot.events.length ? shot.events : null;
+  const replaced = evs ? replacedPieces(shot, pl.shotT, kindOf) : null;
+  const tf = evs ? shotTransform(shot, pl.shotT, pl.seed, (id) => layout.marks[id] ?? null) : null;
 
   const drawActor = (a: ActorNow) => {
     // a speaker who is only standing or sitting talks with their hands
@@ -196,7 +237,18 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           const who = chars.find((c) => c.id === a.who) as { look2?: { skin?: string } } | undefined;
           return <g><line x1={j.haN.x} y1={j.haN.y} x2={x2} y2={y2} stroke="#2b2a3a" strokeWidth={13} strokeLinecap="round" /><line x1={j.haN.x} y1={j.haN.y} x2={x2} y2={y2} stroke={who?.look2?.skin ?? "#e8b48a"} strokeWidth={7.5} strokeLinecap="round" /></g>; })()}
         {/* a designed thing carried in the hand (the fish, the marksheet), small and in the style's own hand */}
-        {(() => { const carried = a.held && boundW < 0.5 && !rigHeld(a.held) ? things.get(a.held) : undefined; if (!carried) return null; const hand = solve(pose).haN; return <g transform={`translate(${hand.x + 26} ${hand.y + 60})`}><ThingView thing={carried} medium={style.thing} px={Math.min(250, Math.max(130, (carried.height ?? 0.3) * 520))} f={g} shadow={false} /></g>; })()}
+        {(() => { const carried = a.held && boundW < 0.5 && !rigHeld(a.held) ? things.get(a.held) : undefined; if (!carried) return null;
+          // the hand where the body is really drawn: a composed figure (a child, a tall man) has its own limb lengths,
+          // so the rig's standard solve would put a child's bat or umbrella far above her hand
+          const joints = (a.fig ? solveFig(pose, dimsOf(a.fig)) : solve(pose)) as ReturnType<typeof solve>;
+          // a library prop is held at its own grip socket, the way the hand kit holds a prop (character/hands)
+          const plan = propOf(carried);
+          if (plan) { const q = placeProp(gripFor(plan.hold ?? "thing"), joints as never, pose, { hs: style.head }); return <g transform={`translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${(plan.hold ? q.rot : 0).toFixed(1)})`}>{propArt(plan, heldScale(plan) * q.scale, `h${a.who}`, { anchor: "grip", noUnder: true })}</g>; }
+          // a composed figure (Phase 3) carries it at the figure's own size: a child's ball is a child-sized hand's ball.
+          // A rig body (every older reel) keeps the size it always had.
+          const D = a.fig ? dimsOf(a.fig) : null, small = D ? Math.max(0.45, Math.min(1, (D.torso + D.thigh + D.shin) / (BASE_BODY.torso + BASE_BODY.thigh + BASE_BODY.shin))) : 1;
+          const hpx = D ? Math.min(250, Math.max(70, (carried.height ?? 0.3) * 520 * small)) : Math.min(250, Math.max(130, (carried.height ?? 0.3) * 520));
+          const hand = joints.haN; return <g transform={`translate(${hand.x + 26} ${hand.y + 60})`}><ThingView thing={carried} medium={style.thing} px={hpx} f={g} shadow={false} /></g>; })()}
       </g>
     );
     const placed = !a.clip ? body : (() => { const id = `${uid}c${a.who}`; return <><clipPath id={id}><rect x={a.clip.x} y={a.clip.y - 400} width={a.clip.w} height={a.clip.h + 400} /></clipPath><g clipPath={`url(#${id})`}>{body}</g></>; })();
@@ -289,6 +341,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           </g>
         );
       }
+      const plan = propOf(th, p.id);
+      if (plan) return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}>{propArt(plan, pieceScale(plan, th), p.id)}</g>;
       return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}><ThingView thing={th} medium={style.thing} px={px} f={g} /></g>;
     }
     const C = ART[p.kind]?.[part];
@@ -298,7 +352,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const lean = style.tilt && p.def.row === "back" && !p.def.spots ? ` rotate(${style.tilt(i)} ${p.w / 2} ${BASE})` : "";
     return <g key={p.id + part} transform={(p.flip ? `translate(${p.x + p.w} ${FLOOR}) scale(-1 1)` : `translate(${p.x} ${FLOOR})`) + lean}>{drawn}</g>;
   };
-  const row = (r: string) => pps.filter((pp) => pp.p.def.row === r);
+  const row = (r: string) => pps.filter((pp) => pp.p.def.row === r && !replaced?.has(pp.p.id));
 
   // speech: the bubble goes where it covers nobody's face
   let bubble: React.ReactNode = null;
@@ -442,6 +496,37 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     {lit.leak && plan.place === "room" ? <RoofLeak x={W * 0.64} ceilingY={140} floorY={FLOOR + 260} frame={g} intensity={lit.leak} shotT={pl.shotT} seed={pl.seed} uid={`${uid}lk`} /> : null}
     {lit.window && win && winM ? <WindowWeather x={win.x + win.w * 0.12} y={winM.y - winM.h * 0.4} w={win.w * 0.76} h={winM.h * 0.8} kind={lit.window} frame={g} intensity={pl.weatherIntensity || 0.8} seed={pl.seed} uid={`${uid}ww`} /> : null}
   </> : null;
+  // Phase 4, on the set: events (shards, growing plants, a rising building, an eroding bank), a place becoming another,
+  // and prop states (a glass filling, mangoes eaten, a wall cracking, a fruit cut). Nothing for a shot without them.
+  const phase4Set = (() => {
+    const nodes: React.ReactNode[] = [];
+    if (evs) {
+      const pieceArt = (id: string) => { const pp = pps.find((x) => x.p.id === id); return pp ? <>{piece(pp, "Back", 0)}{piece(pp, "Over", 0)}</> : null; };
+      nodes.push(<ShotEvents key="ev" shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="set" uid={`${uid}es`} paint={style.paint} dark={ownDark} penUid={uid} pieceArt={pieceArt} />);
+    }
+    if (tf && tf.started) {
+      const word = tf.to.toLowerCase();
+      const m = /^(?:set|place)?_?(\d)$/.exec(word);
+      const other = m ? (pl.staging?.sets?.[Number(m[1])] as SetPlan | undefined) : undefined;
+      let to: React.ReactNode = null;
+      if (other && other !== plan) {
+        let L2 = otherLayouts.get(other);
+        if (!L2) { L2 = layoutSet(other, Object.fromEntries([...things].map(([id, t]) => [id, t.height ?? 1])), timeline.builds ?? []); otherLayouts.set(other, L2); }
+        const pp2: PP[] = L2.placed.map((p) => ({ p, st: { open: 0, knock: 0, on: 0, value: 0, blanket: 0 }, frame: g, night, dark, room: other.place === "room" }));
+        to = <g><style.Shell plan={other} frame={g} uid={`${uid}tf2`} dark={ownDark} night={night} />{pp2.filter((x) => x.p.def.row !== "floor").map((x, i) => piece(x, "Back", i))}{pp2.filter((x) => x.p.def.row === "floor").map((x, i) => piece(x, "Back", i))}</g>;
+      } else if ((DRESSINGS as readonly string[]).includes(word) || ["festive", "wedding"].includes(word)) {
+        to = <TransformDressing to={word} frame={g} seed={pl.seed} uid={`${uid}td`} paint={style.paint} dark={ownDark} penUid={uid} />;
+      }
+      if (to) nodes.push(<TransformView key="tf" now={tf} uid={`${uid}tv`} from={<g />} to={to} />);
+    }
+    if (shot.curves?.length) {
+      // a prop that fills itself (a library cup, a kolshi) shows its own level: the generic vessel is not drawn over it
+      const own = (id: string) => { const p = layout.placed.find((q) => q.id === id); const th = p?.thing ? things.get(p.thing) : undefined; return propShows(propOf(th, id), "fill"); };
+      const curves = shot.curves.filter((c) => !(c.param === "fill" && own(c.target)));
+      nodes.push(<PieceStates key="ps" layout={layout} curves={curves} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} uid={`${uid}ps`} paint={style.paint} dark={ownDark} penUid={uid} />);
+    }
+    return nodes.length ? <g>{nodes}</g> : null;
+  })();
   const fxTitle = !!shot.title?.fx?.length;
   const cts = contactsOf(pl as unknown as Record<string, unknown>);
   const contacts = live ? [...cts.bus, ...cts.written] : cts.written;
@@ -473,6 +558,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             </g>
           ) : <>
           {placeBack ?? wrap(worldT, <>{room ? null : shell}{life}</>)}
+          {evs ? <ShotEvents shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="back" uid={`${uid}eb`} paint={style.paint} dark={ownDark} penUid={uid} /> : null}
           {wrap(setT, <>{room && !p2.place ? shell : null}
           <g filter={style.wobble ? `url(#${uid}wob)` : undefined}>
             {row("wall").map((pp, i) => piece(pp, "Back", i))}
@@ -484,22 +570,25 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
               </g>
             ))}
             {row("floor").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}</g>)}
+            {phase4Set}
             {wetGround}{water}{benches}
             {crowdIn([-1e9, FLOOR + 300], 0)}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
             {actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
             {/* whoever rides or sits at an aimed-at piece (the rickshaw's passenger and puller) is drawn inside it, as in the back row */}
-            {pps.filter((pp) => pl.targets.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}{actors.filter((a) => a.layer === pp.p.id).map((a) => drawActor(a.lift?.piece === pp.p.id ? unlift(a) : a))}{piece(pp, "Over", i)}</g>)}
+            {pps.filter((pp) => pl.targets.has(pp.p.id) && !replaced?.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}{actors.filter((a) => a.layer === pp.p.id).map((a) => drawActor(a.lift?.piece === pp.p.id ? unlift(a) : a))}{piece(pp, "Over", i)}</g>)}
             {crowdIn([FLOOR + 300, 1e9], 1)}
             {actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
             {paths}
             {/* what is in the air or has come to rest on the ground: the ball, the shoe, the dropped glass */}
             {pl.act.loose.map((l) => { const th = things.get(l.id); if (!th) return null; const px = Math.min(260, Math.max(140, (th.height ?? 0.3) * 540));
-              return <g key={l.id}><ellipse cx={l.x} cy={l.y + 6} rx={px * 0.34 * Math.max(0.4, 1 - l.lift / 700)} ry={12} fill="#000" opacity={0.2} /><g transform={`translate(${l.x} ${l.y - l.lift}) rotate(${l.rot} 0 ${-px * 0.42})`}><ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} /></g></g>; })}
+              const plan = propOf(th);
+              return <g key={l.id}><ellipse cx={l.x} cy={l.y + 6} rx={px * 0.34 * Math.max(0.4, 1 - l.lift / 700)} ry={12} fill="#000" opacity={0.2} /><g transform={`translate(${l.x} ${l.y - l.lift}) rotate(${l.rot} 0 ${-px * 0.42})`}>{plan ? propArt(plan, (px * 0.94) / Math.max(1, plan.w, plan.h), `l${l.id}`, { noUnder: true }) : <ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} />}</g></g>; })}
             {/* the moment of impact */}
             {(live && cts.bus.length ? [] : pl.act.bursts).map((b, i) => { const r = 60 + b.age * 16, pts = Array.from({ length: 16 }, (_, k) => { const a2 = (k / 16) * Math.PI * 2 + i, rr = k % 2 ? r * 0.45 : r; return `${b.x + Math.cos(a2) * rr},${b.y + Math.sin(a2) * rr}`; }).join(" ");
               return <polygon key={i} points={pts} fill="#ffe14d" stroke="#1d1b2e" strokeWidth={9} strokeLinejoin="round" opacity={1 - b.age / 9} />; })}
             {lighting}
+            {evs ? <ShotEvents shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="front" uid={`${uid}ef`} paint={style.paint} dark={ownDark} penUid={uid} /> : null}
           </g></>)}
           {placeFront ? wrap(p2.place?.outdoor ? worldT : setT, placeFront) : null}
           </>}

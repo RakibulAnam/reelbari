@@ -17,7 +17,8 @@ import { designScreens, needsScreen } from "./screens";
 import { designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { applySafety } from "../safety";
-import { designThings, withStandIns } from "./things";
+import { designThings, libraryProp, withStandIns } from "./things";
+import { W4, kit4Budget, shotKit4 } from "./kit4";
 import { shotKit2 } from "./kit2";
 import { checkStaging3, shotKit3, type Kit3Budget, type PersonRaw } from "./kit3";
 import { CharacterSchema, type Character } from "../../remotion/schema";
@@ -93,7 +94,12 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const knocked = brief.places.flatMap((pl) => pl.pieces).filter((o, i, l) => struck.has(o.id) && o.use === "decor" && o.size !== "large" && l.findIndex((x) => x.id === o.id) === i)
       .filter((o) => ![...(t0.things ?? []), ...held].some((x) => pieceId(x.id) === o.id))
       .map((o) => ThingSchema.parse({ id: o.id, what: o.what, height: o.size === "small" ? 0.3 : 0.42, motion: "still", parts: [] }));
-    const extra = [...held, ...knocked];
+    // Phase 4: a small object the script names that the prop library has (a hurricane lantern, a kolshi, a tin trunk)
+    // is a library thing, not a built piece: drawn from the prop system with its own seed, states and sockets
+    const fromLibrary = brief.places.flatMap((pl) => pl.pieces).filter((o, i, l) => o.use === "decor" && o.size !== "large" && l.findIndex((x) => x.id === o.id) === i)
+      .filter((o) => ![...(t0.things ?? []), ...held, ...knocked].some((x) => pieceId(x.id) === o.id) && !!libraryProp({ id: o.id, what: o.what }, true))
+      .map((o) => ThingSchema.parse({ id: o.id, what: o.what, motion: "still", parts: [] }));
+    const extra = [...held, ...knocked, ...fromLibrary];
     const t: SceneTimeline = extra.length ? { ...t0, things: [...(t0.things ?? []), ...extra] } : t0;
     // a designed thing placed in a set is found by its piece id (letters and digits only)
     const thingOf = new Map((t.things ?? []).map((x) => [pieceId(x.id), x.id]));
@@ -224,8 +230,12 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const roles3 = new Map(voices.cast.filter((r) => r.role).map((r) => [r.id, r.role!]));
     const minors3 = new Set([...(staged.characters ?? []).filter((c) => c.age === "child").map((c) => c.id), ...voices.cast.filter((r) => r.minor).map((r) => r.id)]);
     const peopleIds = new Set((staged.characters ?? []).map((c) => c.id));
+    // Phase 4 per shot: prop states, events, a follow, a replay, first-person hands (kit4.ts), with a reel-wide budget
+    const budget4 = kit4Budget();
+    const howTo = W4.howTo.test(`${brief.logline} ${(t as { title?: string }).title ?? ""}`);
+    const libIds = new Set(allThings.filter((x) => x.prop).map((x) => pieceId(x.id)));
     const kitted = shots.map((sh, i) => {
-      const { kit, kit2, kit3, ...rest } = sh;
+      const { kit, kit2, kit3, kit4, ...rest } = sh;
       const bs = brief.scenes[i], sc = staged.scenes[i];
       // what is SEEN, and a narrator's words (a line somebody speaks may mention last night without it being night)
       const words = [bs?.seen, bs?.narrated || !bs?.speaker ? sc?.voiceover : ""].filter(Boolean).join(" \n ");
@@ -235,7 +245,21 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       const phase2 = shotKit2({ index: i, words, raw: kit2, scene: bs, place: brief.places[bs?.place ?? 0], recipe: set?.recipe?.id, crowdMod: set?.recipe?.crowd, light: set?.light, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what, use: p.order.use })), budget: budget2 });
       const p3 = shotKit3({ index: i, words, raw: kit3, scene: bs, people: peopleIds, alive, minors: minors3, tone: tone.tone.preset, roles: roles3, actors: rest.actors, budget: budget3 });
       const phase3 = { ...(p3.binds ? { binds: p3.binds } : {}), ...(p3.combat ? { combat: p3.combat } : {}), ...(p3.actors.length ? { actors: [...rest.actors, ...p3.actors] } : {}) };
-      return { ...rest, ...extra, ...phase2, ...phase3 };
+      const p4 = shotKit4({ index: i, words, raw: kit4, scene: bs, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what, lib: libIds.has(p.order.id) })), people: peopleIds, minors: minors3, paths: ((phase2 as { paths?: { id?: string }[] }).paths ?? []).map((x) => String(x?.id ?? "")).filter(Boolean), earlier: shots.slice(0, i).map((x, j) => ({ words: brief.scenes[j]?.seen ?? "", acts: (x.actions ?? []).map((a) => String(a.kind ?? "")) })), howTo, tone: tone.tone.preset, budget: budget4 });
+      const had4 = { ...rest, ...extra, ...phase2, ...phase3 } as Record<string, unknown>;
+      const curves4 = p4.curves?.length ? { curves: [...(Array.isArray(had4.curves) ? had4.curves : []), ...p4.curves] } : {};
+      const events4 = p4.events?.length ? { events: [...(Array.isArray(had4.events) ? had4.events : []), ...p4.events] } : {};
+      return { ...had4, ...curves4, ...events4, ...(p4.subject ? { subject: p4.subject } : {}), ...(p4.fp ? { fp: p4.fp } : {}), ...(p4.replay ? { replay4: p4.replay } : {}) };
+    });
+    // a replay links to the shot it replays: that shot gets an id, the replay a link and its mode (edit layer, A-1)
+    kitted.forEach((sh, i) => {
+      const r = (sh as { replay4?: { of: number; mode: string } }).replay4;
+      delete (sh as { replay4?: unknown }).replay4;
+      const src = r ? (kitted[r.of] as Record<string, unknown> | undefined) : undefined;
+      if (!r || !src || r.of >= i) return;
+      const id = typeof src.id === "string" && src.id ? src.id : `shot${r.of + 1}`;
+      src.id = id;
+      Object.assign(sh, { link: { kind: "repeat", of: id }, replay: { mode: r.mode } });
     });
     const direction = { sets: [], shots: kitted as unknown as Record<string, unknown>[], seed: seedN, tone: tone.tone, sound, cast: voices.cast };
     const first = toStaging(direction, staged, plans);

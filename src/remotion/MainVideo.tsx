@@ -14,6 +14,9 @@ import type { Staging } from "./stage/types";
 import { CamPost, SceneFx, TransitionOverlap, transitionInto } from "./transitions";
 import { SoundLayer, readMix } from "./sound";
 import { contactsFor } from "./stage/contact";
+import { EditFrame, planEdits, withoutStitched } from "./edit";
+import { FpShot, fpPlanOf } from "./fp/FpShot";
+import type { SceneTimeline } from "./schema";
 
 /** The art styles that play on the 3D stage; the others play on the 2D stage. */
 const THREE_D: ReadonlySet<TemplateId> = new Set(["toonWorld"]);
@@ -42,8 +45,13 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
   const meta = computeTimelineMeta(timeline, maxDurationSec);
   const Scene = THREE_D.has(timeline.template) ? Stage3DScene : StageScene;
   const staging = timeline.staging as Staging | undefined;
-  // the transition INTO each shot (null: a hard cut, as every reel before transitions); it never moves a frame
-  const plans = timeline.scenes.map((_, i) => transitionInto(staging, i, timeline.fps, meta.sceneFrames));
+  // the edit layer (A-1 replays, variants, branches; A-2 stitched takes): an empty plan for a reel with no link or stitch
+  const sceneFramesKey = meta.sceneFrames.join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const edit = useMemo(() => planEdits(timeline, meta.sceneFrames, timeline.fps), [timeline, sceneFramesKey]);
+  // the transition INTO each shot (null: a hard cut, as every reel before transitions); it never moves a frame.
+  // A stitched seam is hidden by the edit layer itself, so its generic wipe is left out.
+  const plans = withoutStitched(timeline.scenes.map((_, i) => transitionInto(staging, i, timeline.fps, meta.sceneFrames)), edit);
   // the reel's sound layer (beds, music, contact sounds), planned when the voices were made. It is only played
   // while it still fits the reel: a mix planned for other line lengths would duck the music in the wrong places.
   const mix = useMemo(() => {
@@ -63,24 +71,37 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
     } catch { return null; }
   }, [mix, staging, timeline]);
   const doubled = (shot: number, at: number) => !!contactFrames?.some((c) => c.shot === shot && Math.abs(c.at - at) <= Math.round(timeline.fps * 0.35));
+  // first-person shots (A13): planned once per reel; a reel with none gets a list of nulls and draws as before
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fpPlans = useMemo(() => timeline.scenes.map((_, i) => fpPlanOf(timeline, i, (meta.sceneFrames[i] ?? 0) / (timeline.fps || 30))), [timeline, sceneFramesKey]);
   const starts: number[] = [];
   timeline.scenes.reduce((acc, _, i) => { starts[i] = acc; return acc + (meta.sceneFrames[i] ?? 0); }, 0);
 
-  /** one shot's picture (the stage under its camera post move, any screen close-up and explainer visual), no sound */
-  const picture = (index: number) => {
-    const scene = timeline.scenes[index], duration = meta.sceneFrames[index];
+  /**
+   * one shot's picture (the stage under its camera post move, any screen close-up and explainer visual), no sound,
+   * drawn from `tl`: the reel's own timeline, or a re-staged copy the edit layer hands in for a replay or a branch
+   */
+  const draw = (tl: SceneTimeline, index: number) => {
+    const scene = tl.scenes[index], duration = meta.sceneFrames[index];
+    const st = tl.staging as Staging | undefined;
+    // a first-person shot is the POV person's hands, not the stage (any art style; Toon World borrows the flat pen)
+    const fp = tl === timeline ? fpPlans[index] : st?.shots?.[index]?.fp ? fpPlanOf(tl, index, duration / (tl.fps || 30)) : null;
+    if (fp) return <FpShot plan={fp} scene={scene} template={tl.template} durationInFrames={duration} />;
     return (
       <>
-        <CamPost shot={staging?.shots?.[index]} seed={shotSeed(staging, index)} fps={timeline.fps} durationInFrames={duration} uid={`cp${index}`}>
-          <Scene scene={scene} index={index} timeline={timeline} durationInFrames={duration} from={starts[index]} totalFrames={meta.durationInFrames} />
+        <CamPost shot={st?.shots?.[index]} seed={shotSeed(st, index)} fps={tl.fps} durationInFrames={duration} uid={`cp${index}`}>
+          <Scene scene={scene} index={index} timeline={tl} durationInFrames={duration} from={starts[index]} totalFrames={meta.durationInFrames} />
         </CamPost>
         {/* a close-up of a phone / laptop / TV screen the story cuts to */}
-        <ScreenLayer scene={scene} timeline={timeline} durationInFrames={duration} />
+        <ScreenLayer scene={scene} timeline={tl} durationInFrames={duration} />
         {/* explainer visuals (numbers, charts, timelines…) sit over the stage */}
-        <VisualLayer scene={scene} timeline={timeline} durationInFrames={duration} />
+        <VisualLayer scene={scene} timeline={tl} durationInFrames={duration} />
       </>
     );
   };
+  /** a shot as the reel shows it: a replay, variant, branch or part of a stitched take through the edit layer, else drawn as it always was */
+  const picture = (index: number) =>
+    edit.any ? <EditFrame edit={edit} index={index} timeline={timeline} draw={draw} durationInFrames={meta.sceneFrames[index]} uid={`ed${index}`} /> : draw(timeline, index);
 
   return (
     <AbsoluteFill style={{ backgroundColor: timeline.theme.background }}>

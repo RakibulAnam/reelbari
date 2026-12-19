@@ -1,4 +1,6 @@
 import type { SceneTimeline } from "../schema";
+import { eventContacts, pieceBox } from "./events";
+import { fpContacts, fpPlanOf } from "../fp/reel";
 import { actionContacts, linkBusContacts, type Body } from "./action";
 import { ctxOfPlay } from "./grapple";
 import { toneAt } from "./tone";
@@ -185,6 +187,15 @@ function compute(tl: SceneTimeline, st: Staging, fps: number): Contact[] {
     }
     for (const p of Array.isArray(shot.paths) ? shot.paths : []) {
       for (const c of pathContacts(p)) push({ f: s0 + clamp(c.t) * len, shot: i, kind: "land", x: c.x, y: c.y, strength: c.strength, thing: p.id, source: "action" });
+    }
+    // ── Phase 4: a collapse's shards, an eroding bank's chunks, a cut's halves (events.ts), and a first-person shot's
+    //    own impacts (a cup set down, a knock, a chop). Only shots that carry events, a cut curve or `fp` get any. ──
+    if ((Array.isArray(shot.events) && shot.events.length) || (Array.isArray(shot.curves) && shot.curves.some((c) => c && c.param === "cut"))) {
+      const kindOf = (id: string) => layout.placed.find((p) => p.id === id)?.kind;
+      for (const c of eventContacts(shot, { shot: i, s0, len, fps, seed: shotSeed(st, i), boxOf: (id) => pieceBox(layout, id), kindOf })) push({ ...c, f: c.f, source: c.source });
+    }
+    if (shot.fp) {
+      for (const c of fpContacts(fpPlanOf(tl, i, len / fps))) push({ f: s0 + c.sec * fps, shot: i, kind: c.kind, x: 540, y: 1200, strength: c.kind === "strike" ? 0.4 : 0.3, source: "action" });
     }
     // ── a scripted shake is something landing hard, unless a contact already explains it ──
     for (const t of Array.isArray(shot.shakes) ? shot.shakes : []) {

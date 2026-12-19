@@ -229,6 +229,19 @@ export const ThingSchema = z.object({
   repeat: nullish(ThingRepeatSchema.nullable().optional()),
   /** if it speaks: how its voice sounds */
   voice: nullish(shortText(200).default("")),
+  /**
+   * Phase 4 (item 27): the prop library entry this thing was drawn from (src/remotion/prop): the words it was asked
+   * for, the seed that chose its look, and optional state words, colour and painted text. A 2D stage redraws such a
+   * thing through the prop system (states, sockets, its art style's pen); everything else keeps using `parts`, which
+   * are the same prop flattened, so a stage that knows nothing of props still draws it. Absent on every older thing.
+   */
+  prop: z.preprocess((v) => (v && typeof v === "object" && !Array.isArray(v) && typeof (v as { words?: unknown }).words === "string" && (v as { words: string }).words.trim() ? v : undefined), z.object({
+    words: shortText(120),
+    seed: z.preprocess((v) => (typeof v === "number" && Number.isFinite(v) ? Math.abs(Math.round(v)) % 4294967296 : 0), z.number()),
+    state: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : undefined), z.string().optional()),
+    tint: z.preprocess((v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : undefined), z.string().optional()),
+    text: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 24) : undefined), z.string().optional()),
+  }).optional()),
 });
 export type ThingPart = z.infer<typeof ThingPartSchema>;
 export type Thing = z.infer<typeof ThingSchema>;

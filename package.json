@@ -32,6 +32,12 @@
     "check:states": "tsx scripts/check-states.ts",
     "check:canon": "tsx scripts/check-canon.ts",
     "check:wire": "tsx scripts/check-wire.ts",
+    "check:props": "tsx scripts/check-props.ts",
+    "sheet:props": "tsx scripts/sheet-props.ts",
+    "check:fp": "tsx scripts/check-fp.ts",
+    "check:events": "tsx scripts/check-events.ts",
+    "check:edit": "tsx scripts/check-edit.ts",
+    "check:phase4": "tsx scripts/check-phase4.ts",
     "listener:test": "tsx --conditions=react-server scripts/listener-test.ts"
   },
   "dependencies": {

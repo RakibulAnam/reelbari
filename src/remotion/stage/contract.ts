@@ -4,6 +4,7 @@ import { hash32 } from "./seed";
 import { readTone } from "./tone";
 import { readPropPath, readTravel } from "./travel";
 import { readSurfaces } from "./surfaces";
+import { readSubject } from "./subject";
 import {
   BIND_KINDS, BRIDGE_KINDS, CARRIED_POSES, CHART_KINDS, CLOTH_ACTIONS, COVER_BEATS, CROWD_KINDS, CROWD_STATES, FORMATIONS, FRAME_SURFACES, GHOST_SHOWS,
   GRAPPLE_KINDS, GRIPS, HANDOFF_TARGETS, LENS_STATES, LINK_KINDS, LINK_VARY, MOUNT_PRESETS, OVERLAY_KINDS, PAINT_MEDIA, PAINT_ORDERS, PAINT_THEN, PANEL_LAYOUTS,
@@ -11,7 +12,7 @@ import {
   type ActorKey, type ActorKeyV2, type Bind, type Bridge, type CamKey, type CamKeyV2, type CastRecord, type ClothAction, type Combat, type CombatBeat, type Crowd,
   type Curve, type FramePlan, type Grapple, type GrappleKind, type Gravity, type Intensity, type Line, type OverlayItem, type Paint, type PanelItem, type Panels,
   type Routine, type SetMotion, type SetMotionKey, type Shot, type ShotEvent, type ShotLink, type ShotV2, type SoundPlan, type Staging, type StagingV2,
-  type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write,
+  type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan,
 } from "./types";
 
 /**
@@ -112,9 +113,9 @@ export function readTextFx(v: unknown): TextFx[] {
 
 // ───────────── the shot ─────────────
 /** the v2 keys a direction's shot may carry (and the spellings a model may use for them) */
-export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting"] as const;
+export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial"] as const;
 /** the keys of the cleaned ShotV2 (what a stored staging may hold) */
-export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting"] as const;
+export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp"] as const;
 
 /** A shot's id: lower case, unique in the reel (a duplicate is dropped by readShotIds). */
 export const shotId = (v: unknown) => { const s = str(v, 24)?.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, ""); return s || undefined; };
@@ -509,9 +510,12 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
         if (!region || !into) { say(c, "an erosion with no region or nothing to erode into was left out"); continue; }
         events.push({ t, kind: "erode", region, into, d: clampN(e.d, 0.05, 1, 0.5) });
       } else {
-        const on = ident(e.on ?? e.to, 32);
-        if (!on || !known(on)) { say(c, `a ${kind} of something not in the shot was left out`); continue; }
-        events.push({ t, kind: kind as "collapse", on, ...(ident(e.into, 32) ? { to: ident(e.into, 32)! } : {}), d: clampN(e.d, 0.05, 1, 0.3) });
+        const on = kind === "timelapse" ? ident(e.on, 32) ?? "sky" : ident(e.on ?? e.to, 32);
+        // a time-lapse may be of the sky alone (the sun arcs, the shadows sweep): it needs no piece
+        if (!on || !(known(on) || (kind === "timelapse" && on === "sky"))) { say(c, `a ${kind} of something not in the shot was left out`); continue; }
+        // grow's `into` is kept as `to` (what the views read); a time-lapse's `to` is where the clock runs to (dusk, night...)
+        const to = ident(e.into, 32) ?? (kind === "timelapse" || kind === "grow" ? ident(e.to, 32) : undefined);
+        events.push({ t, kind: kind as "collapse", on, ...(to ? { to } : {}), d: clampN(e.d, 0.05, 1, 0.3) });
       }
       general++;
     } else if (kind) say(c, `an unknown event "${kind}" was left out`);
@@ -662,6 +666,65 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
     if (win) li.window = win;
     if (leak !== undefined && leak > 0) li.leak = leak;
     if (Object.keys(li).length) out.lighting = li;
+  }
+
+  // ── Phase 4 (A16e): a tracked subject: an actor, a piece, or a prop on one of this shot's paths ──
+  if (has("subject")) {
+    const pathIds = new Set((out.paths ?? []).map((p) => (p as { id?: string }).id).filter((x): x is string => !!x));
+    const sub = readSubject(r.subject, (id) => known(id.toLowerCase()) || pathIds.has(id.toLowerCase()));
+    if (sub) out.subject = { ...sub, id: sub.id.toLowerCase() };
+    else say(c, "a subject to follow that is not in the shot was left out");
+  }
+  // ── Phase 4 (A-1): a replay's richer form; only a linked shot can be a replay ──
+  if (has("replay")) {
+    const rp = typeof r.replay === "string" ? { mode: r.replay } : obj(r.replay) ?? {};
+    const raw = typeof rp.mode === "string" ? rp.mode.trim().toLowerCase().replace(/[\s-]+/g, "_") : "";
+    const word = raw.split("@")[0];
+    const mode = (REPLAY_WORDS as readonly string[]).includes(word) ? word as ReplayPlan["mode"] : /slow/.test(word) ? "slowmo" : /instant/.test(word) ? "instant" : /rewind|reverse/.test(word) ? "rewind" : /freeze|pause/.test(word) ? "freeze" : /replay/.test(word) ? "replay" : undefined;
+    if (!out.link) say(c, "a replay needs a link to the shot it replays; left out");
+    else if (mode) {
+      const rpl: ReplayPlan = { mode };
+      const speed = optN(rp.speed ?? (raw.includes("@") ? raw.split("@")[1] : undefined), -8, 8), from = optN(rp.from, 0, 1), to = optN(rp.to, 0, 1), at = optN(rp.at, 0, 1), focus = optN(rp.focus, 0.25, 0.75);
+      if (speed !== undefined && speed !== 0) rpl.speed = speed;
+      if (from !== undefined) rpl.from = from;
+      if (to !== undefined) rpl.to = to;
+      if (at !== undefined) rpl.at = at;
+      if (focus !== undefined) rpl.focus = focus;
+      if (typeof rp.badge === "boolean") rpl.badge = rp.badge; else if (str(rp.badge, 18)) rpl.badge = str(rp.badge, 18)!;
+      const marker = pick(["rewind", "split", "none"] as const, rp.marker);
+      if (marker) rpl.marker = marker;
+      out.replay = rpl;
+    } else say(c, `an unknown replay mode "${raw}" was left out`);
+  }
+  // ── Phase 4 (A13): a first-person shot: the hands of whoever's eyes we see through do the work ──
+  {
+    const f = obj(r.fp) ?? {};
+    const cams = Array.isArray(r.camera) ? r.camera : Array.isArray(r.cam) ? r.cam : [];
+    const isFp = String(r.pov ?? f.pov ?? "").toLowerCase() === "fp" || r.fp === true || has("tutorial") || has("hands") || !!f.tutorial || Array.isArray(f.hands) || cams.some((k) => String(obj(k)?.pov ?? "").toLowerCase() === "fp");
+    if (isFp) {
+      const fp: FpShotPlan = { pov: "fp" };
+      const who = ident(r.povWho ?? r.pov_who ?? f.povWho ?? f.who, 24);
+      if (who && c.who.has(who)) fp.povWho = who;
+      const tut = typeof (r.tutorial ?? f.tutorial) === "string" ? ident(r.tutorial ?? f.tutorial, 24) : ident(obj(r.tutorial ?? f.tutorial)?.id, 24);
+      if (tut) fp.tutorial = tut;
+      const hands = objs(r.hands ?? f.hands).slice(0, 24).flatMap((k) => {
+        const verb = ident(k.verb, 20);
+        if (!verb) return [];
+        const hand = pick(["L", "R", "both"] as const, typeof k.hand === "string" ? (k.hand.toLowerCase() === "both" ? "both" : k.hand.toUpperCase()) : undefined, "R");
+        const key: NonNullable<FpShotPlan["hands"]>[number] = { t: t01(k.t ?? k.at, 0.1), d: clampN(k.d, 0.03, 1, 0.3), verb, hand };
+        for (const n of ["on", "with", "to"] as const) { const v = ident(k[n], 24); if (v) key[n] = v; }
+        const text = str(k.text, 40); if (text) key.text = text;
+        const n = optN(k.n, 1, 12); if (n !== undefined) key.n = Math.round(n);
+        return [key];
+      });
+      if (hands.length) fp.hands = hands;
+      const props = objs(f.props).slice(0, 10).flatMap((p) => { const id = ident(p.id, 24), kind = ident(p.kind, 20); return id && kind ? [{ id, kind }] : []; });
+      if (props.length) fp.props = props;
+      const surface = pick(["table", "floor", "door", "lap"] as const, f.surface ?? r.surface);
+      if (surface) fp.surface = surface;
+      if (fp.tutorial || fp.hands?.length || out.cloth?.length) out.fp = fp;
+      else say(c, "a first-person shot with no hands, tutorial or cloth action to show was left out");
+    }
   }
 
   // ── a shot may name its own era (sugar over the reel's era track) ──

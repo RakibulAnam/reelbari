@@ -346,7 +346,17 @@ export type ShotV2 = {
   surfaces?: import("./surfaces").SurfaceDecl[];
   /** Phase 2 (A12): a light the shot is lit by: window or jali shadows, a swinging bulb, a roof leak */
   lighting?: { gobo?: "window" | "blinds" | "bars" | "jali" | "leaves" | "fan" | "caustics"; horror?: "flicker" | "under" | "bulb" | "sodium" | "tube" | "emergency"; leak?: number; window?: "rain" | "storm" | "wind" | "snow" };
+  /** Phase 4 (A16e): the camera keeps this actor, piece or path prop framed for the whole shot (subject.ts) */
+  subject?: import("./subject").Subject;
+  /** Phase 4 (A-1): how a linked repeat is shown (edit/contract.ts readEdit): a mode word and its numbers */
+  replay?: ReplayPlan;
+  /** Phase 4 (A13): the shot is seen through somebody's eyes: their hands do the work (src/remotion/fp readFpShot) */
+  fp?: FpShotPlan;
 };
+export const REPLAY_WORDS = ["plain", "replay", "instant", "slowmo", "rewind", "freeze"] as const;
+export type ReplayPlan = { mode: (typeof REPLAY_WORDS)[number]; speed?: number; from?: number; to?: number; at?: number; badge?: boolean | string; marker?: "rewind" | "split" | "none"; focus?: number };
+/** a first-person shot as the director wrote it: whose eyes, the hands' keys (≤ 24), a built-in tutorial, extra props */
+export type FpShotPlan = { pov: "fp"; povWho?: string; tutorial?: string; hands?: { t: number; d: number; verb: string; hand: string; on?: string; with?: string; to?: string; text?: string; n?: number }[]; props?: { id: string; kind: string }[]; surface?: "table" | "floor" | "door" | "lap" };
 export type StagingV2 = {
   /** the reel's seed (hash of page and reel); every seeded draw hashes it with the shot's seedKey */
   seed?: number;
