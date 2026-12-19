@@ -66,7 +66,7 @@ export function roleFor(c: Character, p: PersonRaw | undefined, brief: Brief, pr
 
 // ───────────── the Director: binds, fights, states, roles, possession, age ─────────────
 export const KIT3_PROMPT = `- binds: ONLY when people touch, hold or carry each other (or one thing together) in this scene; at most 2: [{ at, d (how long, 0.1 to 1), kind, who: [ids], on }].
-  kind: hold (holding hands: on the other person; a pat: on "<id>.shoulder"; an arm round them: on "<id>.waist") | lead (pulls them along by the hand) | push | pull | lean (head on a shoulder) | carry_person (carrying a person: grapple shoulder_ride | piggyback | hug_lift | cradle_carry | fireman_carry) | ride (sitting on someone: on "<id>.lap" or "<id>.back") | carry | lift | tug (both on one thing: on a piece id, win: who wins).
+  kind: hold (holding hands: on the other person; a pat: on "<id>.shoulder"; an arm round them: on "<id>.waist") | lead (pulls them along by the hand) | push | pull | lean (head on a shoulder) | carry_person (carrying a person: grapple shoulder_ride | piggyback | hug_lift | cradle_carry | fireman_carry) | ride (sitting on someone: on "<id>.lap" or "<id>.back"; riding an animal: on "<horse or elephant id>", sat astride its back) | carry | lift | tug (both on one thing: on a piece id, win: who wins).
   A father with his son on his shoulders: { kind: "carry_person", who: ["father"], on: "son", grapple: "shoulder_ride" }. A child never carries a grown-up.
 - combat: ONLY for a scuffle or fight THE SHOT shows, never with a child and never in a gentle story: { at, d, fighters: [a, b], beats: [{ by, move: shove | grab | wrestle | grapple, grapple: { kind: throw | slam | tackle | pin | lift } }] }, at most 4 beats. No weapons, no blood.
 - On an actors entry, only when the script says so:
@@ -88,6 +88,8 @@ const W = {
   holdHands: /\bhold(?:s|ing)? hands?\b|hand in hand|takes? (?:his|her|their) hand|হাত ধর|হাতে হাত/i,
   shoulders: /\bon(?:to)? (?:his|her|their|my) shoulders|shoulder ride|কাঁধে (?:তুল|চড়|বস)/i,
   piggyback: /piggy ?back|on (?:his|her) back|পিঠে (?:তুল|চড়)/i,
+  // astride an animal: the rider sits on its back (mount.ts), never on a person's shoulders
+  mount: /\b(?:rid(?:es|ing|e)|mounts?|astride|sits? on)\b.{0,20}\b(?:horse|pony|elephant|buffalo|cow|ox|camel|donkey|mule)\b|\bon (?:horse|elephant|camel)back\b|ঘোড়ায় (?:চড়|চেপে|বস)|হাতির পিঠে|মহিষের পিঠে|গরুর পিঠে|উটের পিঠে|গাধার পিঠে/i,
   lap: /on (?:his|her|grand\w*'s|mother's|father's) lap|in (?:his|her) lap|কোলে (?:বস|নি|তুল)/i,
   carry: /\bcarr(?:y|ies|ied|ying) (?:him|her|the child|the boy|the girl|the baby)|picks? (?:him|her) up|lifts? (?:him|her) up|কোলে তুলে|তুলে নি/i,
   pat: /\bpats? (?:him|her|his|her)?.{0,12}(?:shoulder|back)|পিঠ চাপড়|কাঁধে হাত/i,
@@ -95,19 +97,24 @@ const W = {
   push: /\b(?:[Pp]ush(?:es|ed)?|[Ss]hove[sd]?) (?:him|her|them)\b(?! (?:the |his |her )?(?:hand|umbrella|cup|bag))|\b(?:[Pp]ush(?:es|ed)?|[Ss]hove[sd]?) [A-Z]\w+ (?:away|back|aside|over|down|out)\b|ধাক্কা (?:দেয়|দিল|দিলো)/,
   pull: /\bpull(?:s|ed)? (?:him|her) (?:along|away|out)|drags? (?:him|her)|টেনে (?:নিয়ে|আন)/i,
   hug: /\bhug(?:s|ged)?\b|embrace[sd]?|জড়িয়ে ধর/i,
+  // close together under one umbrella, or an arm round somebody: side by side, one arm round the other
+  share: /\bunder (?:one|the same|a single|the|his|her|their) (?:big |black |red |small )?umbrella|shar(?:e|es|ed|ing) (?:the|his|her|an|one|their) umbrella|\barms? (?:around|round) (?:\w+'s |his |her )?(?:shoulders?|waist|back)|এক ছাতার নিচে|একই ছাতা/i,
   fight: /\b(?:fight(?:s|ing)?|wrestl\w*|scuffle\w*|brawl\w*|grapple\w*)\b|মারামারি|ধস্তাধস্তি|কুস্তি/i,
   throwPerson: /\bthrows? (?:him|her) (?:down|over|to the ground)|আছাড় (?:দেয়|দিল)/i,
 };
 const STATE_WORDS: [RegExp, string][] = [
   [/\b(?:soaked|drenched|gets? wet|got wet|wet through|falls? (?:in|into) the (?:water|pond|river|puddle|lake))\b|ভিজে (?:গেল|যায়|একাকার)|ভিজল|পুকুরে পড়/i, "wet"],
   [/\b(?:covered in mud|muddy|in the mud)\b|কাদায় (?:মাখা|পড়)|কাদা মেখে/i, "muddy"],
-  [/\b(?:tears? (?:his|her) (?:shirt|clothes|sleeve)|torn|ripped)\b|ছিঁড়ে (?:গেল|যায়)/i, "torn"],
+  // torn CLOTHES, never a torn umbrella, a torn letter or a torn poster
+  [/\b(?:tears? (?:his|her|their) (?:shirt|clothes|sleeve|kurta|panjabi|lungi|dress|trousers)|(?:torn|ripped|tattered) (?:shirt|clothes|sleeve|kurta|panjabi|lungi|dress|trousers|saree|frock|uniform)|(?:shirt|clothes|sleeve|kurta|panjabi|lungi|dress|trousers|saree|frock|uniform)s? (?:is |are |gets? |got )?(?:torn|ripped))\b|(?:জামা|শার্ট|পাঞ্জাবি|লুঙ্গি|শাড়ি)(?:টা)? ছিঁড়ে (?:গেল|যায়)|ছেঁড়া (?:জামা|শার্ট|পাঞ্জাবি|লুঙ্গি|শাড়ি)/i, "torn"],
   [/\b(?:bandage[sd]?|plaster on)\b|ব্যান্ডেজ/i, "bandaged"],
   [/\b(?:exhausted|worn out|too tired|out of breath)\b|ক্লান্ত|হাঁপিয়ে/i, "tired"],
   [/\b(?:limps?|limping)\b|খুঁড়িয়ে|খোঁড়া/i, "limp"],
   [/gaye holud|turmeric|গায়ে হলুদ|হলুদ মাখ/i, "holud"],
   [/\b(?:dries? off|changed into dry|dry clothes)\b|শুকিয়ে/i, "dry"],
 ];
+/** a person at work in the shot's words: pedalling, pouring, rowing, sweeping, writing, mending, selling, cooking… */
+const WORK_WORDS = /\b(?:pedal\w*|pours?|pouring|rows?|rowing|sweeps?|sweeping|writes?|writing|hammers?|mends?|fixes|fixing|repairs?|sells?|selling|calls? out|hawks?|cooks?|cooking|stirs?|sews?|sewing|ploughs?|casts? (?:the|a|his) net|plays? (?:the|his|her)|sings?|singing|works?|working|serves?|serving|cuts?|measures?|salutes?|marches?|delivers?|teaches|teaching|examines?|checks? (?:the|his|her) pulse|shoots?|photographs?|films?|preaches|prays?|harvests?|drums?|carries (?:the|a) (?:load|basket|trunk))\b|প্যাডেল|ঢাল|বৈঠা|ঝাড়ু|লেখ|হাতুড়ি|বিক্রি|হাঁক|রান্না|নাড়|সেলাই|চাষ|জাল|বাজা|গান গা|কাজ কর|পরিবেশন|কাট|মাপ|স্যালুট|পড়া(?:চ্ছ|য়)|ফসল|ঢোল|বোঝা/i;
 const POSSESS = /\b(?:possess(?:es|ed)?|takes? over (?:his|her) body)\b|ভর (?:করে|করল|করেছে)|আছর|ভূতে (?:ধরে|ধরেছে|পেয়েছে)|জ্বিনে ধর/i;
 
 export type Kit3Budget = { binds: number; fights: number; states: number; does: Set<string> };
@@ -153,7 +160,15 @@ export function shotKit3(k: Kit3In): Kit3Out {
     if (k.budget.binds < 6) {
       const given = objs(k.raw?.binds).filter((b) => { const who = (Array.isArray(b.who) ? b.who : [b.who]).map(idOf); return who.some((w) => k.people.has(w)) && (k.people.has(idOf(b.on)) || typeof b.on === "string"); }).slice(0, 2);
       let binds = touches ? given : [];
-      if (!binds.length && lead && other) binds = bindsFromWords(words, lead, other, k.minors);
+      // riding an animal in the shot: the lead (or whoever is named) sits on its back
+      const animal = (k.scene?.present ?? []).map((w) => w.toLowerCase()).find((w) => !k.people.has(w) && /horse|pony|elephant|buffalo|cow|ox|camel|donkey|mule|ghora|hati|mohish|goru/.test(w));
+      if (!binds.length && lead && animal && W.mount.test(words)) binds = [{ kind: "ride", who: [lead], on: animal, at: 0.05, d: 0.9 }];
+      if (!binds.length && lead && other) {
+        // under one umbrella: whoever holds it in this shot keeps that hand; the other one's arm goes round them
+        const held = k.actors.find((a) => typeof a.hold === "string" && /umbrella|ছাতা/i.test(a.hold) && present.includes(idOf(a.who)));
+        const holder = held ? idOf(held.who) : lead;
+        binds = W.share.test(words) && !W.shoulders.test(words) && !W.carry.test(words) ? [{ kind: "hold", who: [holder === lead ? other : lead], on: `${holder}.waist`, at: 0.1, d: 0.85 }] : bindsFromWords(words, lead, other, k.minors);
+      }
       // rule 22: a grown-up never pushes, pulls or drags a child (a carry, a held hand, a pat are kind and stay)
       binds = binds.filter((b) => { const on = idOf(b.on); const who = (Array.isArray(b.who) ? b.who : [b.who]).map(idOf); return !((b.kind === "push" || b.kind === "pull" || b.kind === "tug") && k.minors.has(on) && who.some((w) => !k.minors.has(w))); });
       if (binds.length) { out.binds = binds; k.budget.binds++; }
@@ -168,13 +183,25 @@ export function shotKit3(k: Kit3In): Kit3Out {
     }
     // ── states the words name, on whoever the line is about ──
     const wrote = (who: string, f: string) => k.actors.some((a) => idOf(a.who) === who && a[f] !== undefined && a[f] !== null && a[f] !== "");
-    if (lead && k.budget.states < 6 && !wrote(lead, "state")) {
-      const found = STATE_WORDS.filter(([re]) => re.test(words)).map(([, s]) => s).filter((s) => !(k.minors.has(lead) && (s === "limp" || s === "black_eye")));
-      const st = found.filter((s) => readDelta(s)).slice(0, 2);
-      if (st.length) { out.actors.push({ who: lead, at: 0.55, state: st.join(",") }); k.budget.states++; }
+    // …on the person the sentence with the word is about: "the dadi is soaked" wets the dadi, not the puller beside her
+    if (lead && k.budget.states < 6) {
+      const sentences = words.match(/[^.!?।\n]+[.!?।]*/g) ?? [words];
+      const per = new Map<string, string[]>();
+      for (const [re, st] of STATE_WORDS) for (const sn of sentences) {
+        if (!re.test(sn)) continue;
+        const at = sn.search(re);
+        const named = present.map((w) => ({ w, i: sn.toLowerCase().search(new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[-_]+/g, "[ _-]?")}`)) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i);
+        const by = named.filter((x) => x.i <= at).pop()?.w ?? named[0]?.w ?? lead;
+        if (k.minors.has(by) && (st === "limp" || st === "black_eye")) continue;
+        if (!readDelta(st) || wrote(by, "state")) continue;
+        per.set(by, [...new Set([...(per.get(by) ?? []), st])].slice(0, 2));
+        break;
+      }
+      for (const [who, st] of per) { if (k.budget.states >= 6) break; out.actors.push({ who, at: 0.55, state: st.join(",") }); k.budget.states++; }
     }
     // ── a person with a job shows it the first time they are the one the line is about ──
-    if (lead && k.roles.has(lead) && !k.budget.does.has(lead) && !wrote(lead, "do") && !(k.actors.some((a) => idOf(a.who) === lead && a.walk))) {
+    // (only where the shot shows the work: an argument on a bus is no moment for a student's signature)
+    if (lead && k.roles.has(lead) && !k.budget.does.has(lead) && (WORK_WORDS.test(words) || new RegExp(`\\b${k.roles.get(lead)!.replace(/[_-]+/g, " ")}`, "i").test(words)) && !wrote(lead, "do") && !(k.actors.some((a) => idOf(a.who) === lead && a.walk))) {
       out.actors.push({ who: lead, at: 0.25, do: "signature" });
       k.budget.does.add(lead);
     }
@@ -199,6 +226,8 @@ function bindsFromWords(words: string, a: string, b: string, minors: Set<string>
   if (W.lap.test(words)) return [{ kind: "ride", who: [rider], on: `${carrier}.lap`, at: 0.2, d: 0.7 }];
   if (W.carry.test(words) && !minors.has(carrier)) return [{ kind: "carry_person", who: [carrier], on: rider, grapple: minors.has(rider) ? "hug_lift" : "cradle_carry", at: 0.3, d: 0.6 }];
   if (W.hug.test(words)) return [{ kind: "hold", who: [a], on: `${b}.waist`, at: 0.3, d: 0.5 }];
+  // the one who holds the umbrella keeps a hand free: the other's arm goes round them, the whole shot long
+  if (W.share.test(words)) return [{ kind: "hold", who: [b], on: `${a}.waist`, at: 0.1, d: 0.85 }];
   if (W.pat.test(words)) return [{ kind: "hold", who: [a], on: `${b}.shoulder`, at: 0.35, d: 0.4 }];
   if (W.pull.test(words)) return [{ kind: "pull", who: [a], on: b, at: 0.3, d: 0.5 }];
   if (W.push.test(words)) return [{ kind: "push", who: [a], on: b, at: 0.4, d: 0.3 }];

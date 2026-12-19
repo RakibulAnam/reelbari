@@ -4,6 +4,7 @@ import type { Build } from "../../remotion/stage/design";
 import { mergeCamera, plainStaging, toStaging } from "../../remotion/stage/direct";
 import { fliesByName } from "../../remotion/stage/airborne";
 import { TIME_SCALE, type Caller, type Source } from "./ask";
+import { STAFF } from "./staff";
 import { chooseLook, resolveLook } from "./art";
 import { blockRun, repairRun, type RunContext, type ShotOut } from "./blocking";
 import { cuesIn, liftsIn } from "./effects";
@@ -75,11 +76,47 @@ const FLOOR_SPOTS = new Set(["left", "center", "right", "offLeft", "offRight"]);
 /** the most shots one Director call blocks */
 const RUN_SHOTS = 6;
 
-export async function runStudio(input: SceneTimeline, call: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
+/**
+ * Each layer's share of the studio's time. The roles that decide what a viewer sees (the Director and the Cameraman)
+ * keep their own minimum whatever happens before them; the brief and the designers (whose code fallbacks are cheap
+ * and whose kits are deterministic) shrink first when the time is short. Ends are ms since epoch.
+ */
+export function layerDeadlines(start: number, deadline: number): { l1: number; l2: number; director: number; camera: number; briefTries: number } {
+  const T = Math.max(0, deadline - start);
+  const camMin = STAFF.camera.timeoutMs * TIME_SCALE + 2000;
+  const dirMin = STAFF.director.timeoutMs * TIME_SCALE + 2000;
+  const l2Min = 0.5 * STAFF.casting.timeoutMs * TIME_SCALE;
+  const l1Min = STAFF.brief.timeoutMs * TIME_SCALE;
+  let l1: number, l2: number, director: number;
+  if (T - camMin - dirMin >= 0.3 * T) {
+    // enough time: the Director and the Cameraman keep their whole minimum; the brief gets at most 30 %
+    director = deadline - camMin;
+    l2 = director - dirMin;
+    l1 = Math.max(start, Math.min(start + 0.3 * T, l2 - l2Min));
+  } else {
+    // too little for every minimum (a short route deadline, a slow stand-in provider): each layer keeps a share in
+    // proportion to its minimum, so no layer is left with nothing
+    const sum = l1Min + l2Min + dirMin + camMin, f = T / sum;
+    l1 = start + l1Min * f; l2 = l1 + l2Min * f; director = l2 + dirMin * f;
+  }
+  // a supervisor with less than two of its own time limits gets two tries, not three
+  const briefTries = l1 - start < 2 * STAFF.brief.timeoutMs * TIME_SCALE ? 2 : 3;
+  return { l1, l2, director, camera: deadline, briefTries };
+}
+
+/** what the script may call somebody by their job: the role's last word ("rickshaw puller" -> puller, "the teacher") */
+const roleWord = (role: string | undefined): string[] => { const w = (role ?? "").split(/[,(;]/)[0].trim().split(/\s+/).pop() ?? ""; return w.length >= 4 ? [w] : []; };
+
+export async function runStudio(input: SceneTimeline, call0: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
   const start = Date.now();
   const budget = (opts.budgetMs ?? 130_000) * TIME_SCALE;
   // never past the caller's deadline (a route's work() budget), so the code fallbacks still run before the route's limit
   const deadline = Math.min(start + budget, opts.until ?? Infinity);
+  const ends = layerDeadlines(start, deadline);
+  // every call the studio makes is cancelled when the studio stops waiting (it returned, or a bug threw): none keeps
+  // running for nobody and holding a provider slot the next reel needs
+  const quit = new AbortController();
+  const call: Caller | null = call0 ? Object.assign((role: Parameters<Caller>[0], req: Parameters<Caller>[1]) => call0(role, { ...req, signal: req.signal ? AbortSignal.any([req.signal, quit.signal]) : quit.signal }), { report: call0.report }) : null;
   const sources: Record<string, Source | "code"> = {};
   try {
     // L0
@@ -97,7 +134,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const same = !!prior && Array.isArray(prior.scenes) && prior.scenes.length === t0.scenes.length && !!prior.look && Array.isArray(prior.places) && prior.places.length > 0;
     const [sup, art] = same
       ? [{ brief: prior!, source: "code" as const, kit: {} as KitReelRaw }, null]
-      : await Promise.all([superviseScript(call, t0, seed, deadline), chooseLook(call, t0, seed, deadline)]);
+      : await Promise.all([superviseScript(call, t0, seed, ends.l1, ends.briefTries), chooseLook(call, t0, seed, ends.l1)]);
     sources.brief = sup.source; if (art) sources.art = art.source;
     const look = art ? resolveLook(sup.brief, art.art) : prior!.look!;
     // Phase 3: the Supervisor's description of each person (looks, job, era, culture, age) for the look kit and roles
@@ -157,7 +194,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       if (orders.has(o.id)) continue;
       // an object already designed as a thing stands in the set as it is
       const had = opts.reuse ? (t.builds ?? []).find((b) => b.id === o.id) : undefined;
-      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, deadline, t.language));
+      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, ends.l2, t.language));
     }
     const placedThings = [...orders.keys()].flatMap((id) => (thingOf.has(id) ? [thingOf.get(id)!] : []));
     // (a kit creature is drawn by the creature kit: nobody designs it)
@@ -165,10 +202,10 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)].filter((id) => !kitMade.has(id));
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
-      none || !(t.characters ?? []).length || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, deadline, persons),
+      none || !(t.characters ?? []).length || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, ends.l2, persons),
       Promise.all([...orders.values()]),
-      Promise.all(brief.places.map((_, i) => designSet(call, brief, i, deadline))),
-      toDesign.length ? designThings(call, t, toDesign, alive, look, deadline) : Promise.resolve({ things: withStandIns(t.things ?? [], alive, look.accent), sources: {} as Record<string, Source> }),
+      Promise.all(brief.places.map((_, i) => designSet(call, brief, i, ends.l2))),
+      toDesign.length ? designThings(call, t, toDesign, alive, look, ends.l2) : Promise.resolve({ things: withStandIns(t.things ?? [], alive, look.accent), sources: {} as Record<string, Source> }),
     ]);
     cast.cast.characters.forEach((c, i) => { if (cast.sources[i]) sources[`casting:${c.id}`] = cast.sources[i]; });
     for (const b of built) if (!thingIds.has(b.order.id)) sources[`build:${b.order.id}`] = b.source;
@@ -199,6 +236,10 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
 
     // L3: the director blocks each run of scenes in one set
     const people = new Set([...cast.cast.characters.map((c) => c.id), ...alive]);
+    // who the words may name: a name is never read as an effect (a boy called Bolt fires no bolt)
+    const castAliases: Record<string, string[]> = Object.fromEntries([...cast.cast.characters.map((c) => [c.id, [c.name ?? "", ...roleWord(brief.roster.find((r) => r.id === c.id)?.role)].filter(Boolean)] as const), ...[...alive].map((id) => [id, [id.replace(/[-_]+/g, " "), ...(allThings.find((x) => x.id === id)?.what ? [allThings.find((x) => x.id === id)!.what.split(/[,.]/)[0]] : [])]] as const)]);
+    const holdable = allThings.filter((x) => !alive.has(x.id) && !x.creature && ((x.height ?? 1) <= 0.7 || (brief.carried ?? []).some((c) => c.id === x.id))).map((x) => x.id);
+    const castNames = [...cast.cast.characters.flatMap((c) => [c.id, c.name ?? ""]), ...allThings.filter((x) => alive.has(x.id) || x.voice).map((x) => x.id), ...brief.roster.map((r) => r.id)].filter(Boolean);
     // a long run in one set is blocked in parts of at most RUN_SHOTS shots, all at once; each part carries on from
     // where the one before left everybody
     const runs: (RunContext & { cont: boolean })[] = runsOf(brief).flatMap((r) => {
@@ -208,13 +249,14 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
         set: r.place, scenes: all.slice(k * size, (k + 1) * size), pieces: sets[r.place].pieces, cont: k > 0,
         spots: Object.entries(layouts[r.place].spots).filter(([n]) => !FLOOR_SPOTS.has(n)).map(([name, s]) => ({ name, kind: s.kind })),
         practicals: k > 0 ? [] : sets[r.place].practicals.filter((id) => layouts[r.place].placed.some((p) => p.id === id)),
+        names: castNames, aliases: castAliases, things: holdable,
       }));
     });
     // the Screen Designer works beside the Director: what is on a screen the story cuts to
-    const screening = designScreens(call, t, brief.scenes.map((sc) => sc.seen ?? ""), deadline);
+    const screening = designScreens(call, t, brief.scenes.map((sc) => sc.seen ?? ""), ends.director);
     // and, beside it, whole made-up apps a scene shows (a chat, a call, a feed, a news channel, a payment): screen kits
-    const kitting = designScreenKits(call, t, brief.scenes.map((sc) => sc.seen ?? ""), deadline);
-    const blocked = await Promise.all(runs.map((run) => (none ? Promise.resolve({ shots: repairRun([], brief, run, people, alive, t.language), source: "code" as const }) : blockRun(call, staged, brief, run, people, alive, deadline))));
+    const kitting = designScreenKits(call, t, brief.scenes.map((sc) => sc.seen ?? ""), ends.director);
+    const blocked = await Promise.all(runs.map((run) => (none ? Promise.resolve({ shots: repairRun([], brief, run, people, alive, t.language), source: "code" as const }) : blockRun(call, staged, brief, run, people, alive, ends.director))));
     const screened = await screening;
     if (screened.screens.size) sources.screens = screened.source as Source;
     const kitted5 = await kitting;
@@ -345,11 +387,13 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
 
     // L4: the camera, on the blocking as the stage will really play it
     const ctx = cameraContext(first.staging, brief);
-    const late = Date.now() - start > budget * 0.8;
+    // late: too little of the real deadline is left for one camera call worth making
+    const left = deadline - Date.now();
+    const late = left < STAFF.camera.timeoutMs * TIME_SCALE * 0.5;
     const style = { ...camStyleOf(first.staging), format: reelFormat };
     const cam = none || late || !ctx.some((c) => c.onStage.length) ? { ...cameraKit(ctx, repairCamera([], ctx), style), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline, style);
     sources.camera = cam.source; sources.moves = cam.kit.moves; sources.transitions = cam.kit.cuts;
-    if (late && !none) console.warn(`[studio] ${Math.round((Date.now() - start) / 1000)} s gone: the camera was set by rule`);
+    if (late && !none) console.warn(`[studio] ${Math.round((Date.now() - start) / 1000)} s gone, ${Math.max(0, Math.round(left / 1000))} s left to the deadline: the camera was set by rule`);
     // once something has taken off, the shots of its place look up at it, wide and from below: a close framing
     // would show the empty street where it stood
     const aloft = new Set<number>();
@@ -438,7 +482,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
       if (/\b(?:collapses?|falls? (?:down|over|onto)|faints?|trips?)\b|আছাড়|পড়ে গেল/i.test(seen) && !acts.has("fall")) missing.push(`scene ${i + 1}: somebody falls in the script and does not on screen`);
       if (/\b(?:drops?|slips? (?:from|out of))\b/i.test(seen) && !acts.has("drop")) missing.push(`scene ${i + 1}: something is dropped in the script and not on screen`);
       const drawn = new Set((final.staging.shots[i]?.vfx ?? []).map((v) => v.kind));
-      const lost = cuesIn(seen).filter((c) => !drawn.has(c.kind) && !(c.aimed && drawn.has("sparks"))).map((c) => c.kind);
+      const lost = cuesIn(seen, castNames).filter((c) => !drawn.has(c.kind) && !(c.aimed && drawn.has("sparks"))).map((c) => c.kind);
       if (lost.length) missing.push(`scene ${i + 1}: the script shows ${lost.join(", ")} and the picture does not`);
       const setHere = final.staging.sets[final.staging.shots[i]?.set ?? 0];
       for (const [id, k] of Object.entries(KNOWN)) if (k.use === "vehicle" && boards(`${seen} ${sc.line ?? ""}`, k.words) && !(setHere?.pieces ?? []).some((p) => k.words.test(`${p.id} ${(p as { build?: string }).build ?? ""} ${(p as { what?: string }).what ?? ""}`))) missing.push(`scene ${i + 1}: somebody gets into the ${id} in the script and there is no ${id} in the shot`);
@@ -453,8 +497,14 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     // the safety validators (src/lib/safety) run last on the finished reel: safe repairs applied, the rest noted
     const safe = applySafety({ ...staged, scenes: scenesOut, staging: final.staging, brief: sheet });
     // every role fell back although a model was there to ask: said, so the caller can log it and warn
-    const degraded = !!call && !Object.values(sources).some((s) => s === "ai" || s === "retry");
-    const said = degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : [];
+    // …and when the roles a viewer sees (every Director run and the Cameraman) fell back although the brief answered:
+    // the blocking and framing are code-made, said in the reel's notes and to the caller
+    const ai = (s: Source | "code" | undefined) => s === "ai" || s === "retry";
+    const allDown = !!call && !Object.values(sources).some(ai);
+    const dirKeys = Object.keys(sources).filter((k) => k.startsWith("director:"));
+    const staffDown = !!call && !none && dirKeys.length > 0 && !dirKeys.some((k) => ai(sources[k])) && !ai(sources.camera);
+    const degraded = allDown || staffDown;
+    const said = allDown ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : staffDown ? ["the Director and the Cameraman fell back to code: the blocking and framing of this staging were made without a model"] : [];
     return { timeline: safe.timeline, notes: [...said, ...final.notes, ...missing, ...safe.notes], ok: true, degraded, sources, seconds };
   } catch (err) {
     // a bug of ours, not a provider's: the reel still plays, on the plain staging
@@ -462,7 +512,7 @@ export async function runStudio(input: SceneTimeline, call: Caller | null, opts:
     const seconds = (Date.now() - start) / 1000;
     try { return { timeline: { ...input, staging: plainStaging(input) }, notes: ["the studio failed: a plain staging was used"], ok: true, degraded: true, sources: { ...sources, studio: "fallback" }, seconds }; }
     catch { return { timeline: input, notes: ["the studio failed"], ok: false, degraded: true, sources: { ...sources, studio: "fallback" }, seconds }; }
-  }
+  } finally { quit.abort(); }
 }
 
 type ShotLike = { set?: number; actors?: Record<string, { t?: number; at?: string; hold?: unknown }[]> };

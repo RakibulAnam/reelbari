@@ -57,7 +57,10 @@
     "check:body": "tsx scripts/check-body.ts",
     "check:fuzz": "tsx scripts/check-fuzz.ts",
     "check:bundle": "tsx scripts/check-bundle.ts",
-    "listener:test": "tsx --conditions=react-server scripts/listener-test.ts"
+    "listener:test": "tsx --conditions=react-server scripts/listener-test.ts",
+    "check:framing": "tsx scripts/check-framing.ts",
+    "check:poses": "tsx scripts/check-poses.ts",
+    "check:overlap": "tsx scripts/check-overlap.ts"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

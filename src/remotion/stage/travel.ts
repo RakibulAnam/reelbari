@@ -1,3 +1,4 @@
+import type { RideGeo } from "./ride";
 import { FLOOR, H, W } from "./catalog";
 import { eased } from "./curves";
 import { noise, rand } from "./seed";
@@ -311,22 +312,41 @@ export const BED_PERIOD: Record<Bed, number> = { road: 240, path: 180, rail: 90,
 export const bedPhase = (now: TravelNow, bed: Bed) => ((now.offset.bed % BED_PERIOD[bed]) + BED_PERIOD[bed]) % BED_PERIOD[bed];
 
 // ───────────── the carrier: where it stands and where people sit on it ─────────────
-export type Seat = { x: number; y: number; kind: "sit" | "stand" | "drive"; scale: number; face: 1 | -1 };
+export type Seat = { x: number; y: number; kind: "sit" | "stand" | "drive"; scale: number; face: 1 | -1;
+  /** the driver's seat: where the hip, hands and feet go (ride.ts), in the vehicle's own px from the anchor, facing right */
+  ride?: RideGeo };
+/**
+ * Where each vehicle's driver rides, in the vehicle's own drawing (travelview.tsx drawVehicle, facing right, base at
+ * 0,0): the saddle, the handlebar grip and the crank of a cycle and a rickshaw (drawn there with their pedals), a
+ * CNG's handlebar and footboard, a car's and a bus's steering wheel, the boatman's steering oar.
+ */
+export const CARRIER_RIDE: Partial<Record<Carrier, RideGeo>> = {
+  rickshaw: { kind: "pedal", hip: { x: 175, y: -240 }, bar: { x: 258, y: -276 }, crank: { x: 150, y: -102, r: 28 }, lean: 16 },
+  cycle: { kind: "pedal", hip: { x: -60, y: -237 }, bar: { x: 92, y: -256 }, crank: { x: -10, y: -88, r: 30 }, lean: 24 },
+  cng: { kind: "drive", hip: { x: 112, y: -150 }, bar: { x: 196, y: -196 }, rest: { x: 196, y: -70 }, lean: 10 },
+  car: { kind: "drive", hip: { x: 92, y: -122 }, bar: { x: 162, y: -176 }, rest: { x: 186, y: -72 }, lean: 6 },
+  bus: { kind: "drive", hip: { x: 262, y: -268 }, bar: { x: 332, y: -306 }, rest: { x: 350, y: -192 }, lean: 6 },
+  boat: { kind: "row", hip: { x: -236, y: -290 }, bar: { x: -205, y: -322 }, bar2: { x: -220, y: -295 }, lean: -4, stand: true },
+};
 /**
  * Where the carrier is drawn (stage px: the centre of its base) and the seats actors can take on it, for the side
  * view. The wiring agent puts actors on these (they inherit the ride's bob and sway). Facing follows `dir`.
+ * The driver's seat (kind "drive", or the boat's oar) is placed under its ride's hip; a second passenger sits a
+ * little behind and higher (further back in depth, smaller), never 80 px beside the first on the same bench.
  */
 export function carrierAnchor(tr: Travel): { x: number; y: number; seats: Seat[] } {
   const d = tr.dir, cx = W / 2, y = bedOf(tr) === "water" ? GROUND_Y - 10 : GROUND_Y;
   const at = (dx: number, dy: number, kind: Seat["kind"], scale = 1.05): Seat => ({ x: cx + dx * d, y: y + dy, kind, scale, face: d });
+  // the driver's spot: under the ride's hip by a seated hip's height (the fit puts the hip exactly on the seat)
+  const drive = (c: Carrier, scale = 1): Seat => { const g = CARRIER_RIDE[c]!; return { ...at(g.hip.x, g.hip.y + (g.stand ? 224 : 20) * scale, g.stand ? "stand" : "drive", scale), ride: g }; };
   switch (tr.carrier) {
-    case "rickshaw": return { x: cx, y, seats: [at(-90, -175, "sit"), at(-10, -175, "sit"), at(170, -215, "drive", 1)] };
-    case "cycle": return { x: cx, y, seats: [at(10, -225, "drive", 1), at(-110, -170, "sit", 0.95)] };
-    case "cng": return { x: cx, y, seats: [at(-80, -150, "sit"), at(120, -160, "drive", 1)] };
-    case "car": return { x: cx, y, seats: [at(-120, -140, "sit", 0.9), at(110, -140, "drive", 0.9)] };
-    case "bus": return { x: cx, y, seats: [at(-260, -250, "sit", 0.85), at(-40, -250, "sit", 0.85), at(250, -250, "drive", 0.85)] };
+    case "rickshaw": return { x: cx, y, seats: [at(-30, -175, "sit"), at(-104, -188, "sit", 0.95), drive("rickshaw")] };
+    case "cycle": return { x: cx, y, seats: [drive("cycle"), at(-150, -138, "sit", 0.95)] };
+    case "cng": return { x: cx, y, seats: [at(-70, -150, "sit"), at(-122, -160, "sit", 0.96), drive("cng")] };
+    case "car": return { x: cx, y, seats: [at(-110, -140, "sit", 0.9), drive("car", 0.9)] };
+    case "bus": return { x: cx, y, seats: [at(-260, -250, "sit", 0.85), at(-40, -250, "sit", 0.85), drive("bus", 0.85)] };
     case "train": return { x: cx, y, seats: [at(-200, -290, "sit", 0.8), at(150, -290, "sit", 0.8)] };
-    case "boat": return { x: cx, y, seats: [at(-150, -60, "sit"), at(40, -60, "sit"), at(240, -40, "stand", 1)] };
+    case "boat": return { x: cx, y, seats: [at(-60, -60, "sit"), at(90, -60, "sit"), drive("boat")] };
     case "launch": return { x: cx, y, seats: [at(-240, -150, "stand", 0.85), at(0, -150, "stand", 0.85), at(200, -150, "stand", 0.85)] };
     default: return { x: cx, y, seats: [at(0, 0, "stand", 1.25)] };
   }

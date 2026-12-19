@@ -9,6 +9,7 @@
  * draw it.
  */
 import type { Build, Solid } from "./design";
+import type { RideGeo } from "./ride";
 
 export const W = 1080, H = 1920;
 /** where the back wall (or the horizon) meets the floor */
@@ -17,7 +18,11 @@ export const FLOOR = 1240;
 export const BASE = 222;
 
 export type SpotKind = "stand" | "sit" | "lie";
-export type SpotDef = { dx: number; dy: number; scale: number; kind: SpotKind; layer: "piece" | "floor"; face?: 1 | -1; clip?: boolean };
+export type SpotDef = { dx: number; dy: number; scale: number; kind: SpotKind; layer: "piece" | "floor"; face?: 1 | -1; clip?: boolean;
+  /** a driver's seat: the saddle, handlebar and pedals in stage px from the spot, facing the piece's way (ride.ts) */
+  ride?: RideGeo;
+  /** a seat on the floor itself (a mat): sitting there is cross-legged */
+  ground?: boolean };
 export type PieceDef = {
   w: number;
   row: "wall" | "back" | "floor";
@@ -38,6 +43,7 @@ export type PieceDef = {
 };
 
 const sit = (dx: number, face: 1 | -1, layer: "piece" | "floor" = "floor"): SpotDef => ({ dx, dy: 94, scale: 1.2, kind: "sit", layer, face });
+const ground = (dx: number, face: 1 | -1): SpotDef => ({ dx, dy: 430, scale: 1.2, kind: "sit", layer: "floor", face, ground: true });
 const stand = (dx: number, dy = 8, scale = 1.1, layer: "piece" | "floor" = "piece", clip = false): SpotDef => ({ dx, dy, scale, kind: "stand", layer, clip });
 
 export const PIECES: Record<string, PieceDef> = {
@@ -66,12 +72,13 @@ export const PIECES: Record<string, PieceDef> = {
   building: { w: 520, row: "back", tall: true, where: "outdoor", spots: { in: stand(260, 8, 1.1, "piece", true), outside: stand(520, 8, 1.1, "piece", true) }, mark: { dx: 260, dy: -340, h: 1200 }, can: ["open", "knock"], says: "town building front with a door and windows; label = name on it (school, office, bank)" },
   tree: { w: 380, row: "back", tall: true, where: "outdoor", mark: { dx: 190, dy: -300, h: 1100 }, says: "big shady tree" },
   lamp: { w: 110, row: "back", tall: true, where: "outdoor", mark: { dx: 55, dy: -380, h: 1100 }, says: "street lamp; lights a pool on the ground at night" },
-  rickshaw: { w: 470, row: "back", mirror: true, where: "outdoor", spots: { seat: { dx: 150, dy: 60, scale: 1.1, kind: "sit", layer: "piece", face: 1 }, driver: { dx: 372, dy: 20, scale: 1.1, kind: "sit", layer: "piece", face: 1 } }, mark: { dx: 235, dy: -60, h: 900 }, says: "cycle rickshaw; a passenger sits at rickshaw.seat and the puller at rickshaw.driver" },
+  rickshaw: { w: 470, row: "back", mirror: true, where: "outdoor", spots: { seat: { dx: 150, dy: 60, scale: 1.1, kind: "sit", layer: "piece", face: 1 }, driver: { dx: 347, dy: -32, scale: 1.1, kind: "sit", layer: "piece", face: 1, ride: { kind: "pedal", hip: { x: 0, y: -28 }, bar: { x: 67, y: -59 }, crank: { x: -42, y: 147, r: 26 }, lean: 16 } } }, mark: { dx: 235, dy: -60, h: 900 }, says: "cycle rickshaw; a passenger sits at rickshaw.seat and the puller at rickshaw.driver" },
   plant: { w: 150, row: "back", where: "any", mark: { dx: 75, dy: -60, h: 700 }, says: "potted plant" },
   // a thing designed for this story (see `thing` on the piece)
   thing: { w: 300, row: "back", where: "any", mark: { dx: 150, dy: -120, h: 900 }, says: "anything else the story needs, designed in parts: give thing = the id of a designed thing" },
   // on the floor
-  rug: { w: 700, row: "floor", where: "room", mark: { dx: 350, dy: 450, h: 800 }, says: "floor rug" },
+  rug: { w: 700, row: "floor", where: "room", spots: { sitL: ground(170, 1), sitR: ground(530, -1) }, mark: { dx: 350, dy: 450, h: 800 }, says: "floor rug; two can sit on it cross-legged (rug.sitL, rug.sitR)" },
+  mat: { w: 620, row: "floor", where: "any", spots: { sitL: ground(150, 1), sitR: ground(470, -1) }, mark: { dx: 310, dy: 430, h: 760 }, says: "a woven mat (pati) on the floor or the ground; people sit on it cross-legged (mat.sitL, mat.sitR): a meal, a prayer, an evening chat" },
 };
 export type PieceKind = keyof typeof PIECES;
 
@@ -91,7 +98,9 @@ export type SetPlan = {
 };
 
 export type Placed = { id: string; kind: string; x: number; w: number; flip: boolean; def: PieceDef; color?: string; label?: string; thing?: string; build?: Build };
-export type Spot = { x: number; y: number; scale: number; kind: SpotKind; layer: string; face?: 1 | -1; clip?: { x: number; y: number; w: number; h: number } };
+export type Spot = { x: number; y: number; scale: number; kind: SpotKind; layer: string; face?: 1 | -1; clip?: { x: number; y: number; w: number; h: number }; ground?: boolean;
+  /** a driver's seat (SpotDef.ride), in stage px from the spot, facing the spot's way */
+  ride?: RideGeo };
 export type Layout = { plan: SetPlan; placed: Placed[]; spots: Record<string, Spot>; marks: Record<string, { x: number; y: number; h: number }> };
 
 /** Door openings actors are clipped to, by piece kind: [dx, top (dy), width] */
@@ -154,7 +163,9 @@ export function seatsCm(b: Build, f = frameOf(b)): number[] {
 export function partOver(b: Build, s: Solid, f = frameOf(b)): boolean {
   const [x, y, z] = partAt(s, f);
   if (b.use === "counter") return z >= f.d * 0.4;
-  if (b.use === "vehicle") return z > f.d * 0.55;
+  // a vehicle's near side covers its riders' legs; a small thing up at the handlebar (a bell, a lamp) is behind the
+  // driver's hands, never over a face
+  if (b.use === "vehicle") return z > f.d * 0.55 && !(Math.max(s.size[0], s.size[1]) < 32 && y > seatCm(b, f) + 20);
   if (b.use === "bed") {
     if (z - s.size[2] / 2 > f.d * 0.5) return true;
     // what lies on the mattress from the chest down: a blanket, not the pillow
@@ -170,6 +181,35 @@ function bedHip(b: Build, f: BuildFrame): number {
   const top = seatCm(b, f);
   const m = b.parts.filter((s) => Math.abs(partAt(s, f)[1] + s.size[1] / 2 - top) < 12).sort((p, q) => q.size[0] - p.size[0])[0];
   return Math.min((m ? partAt(m, f)[0] : 0) + 40, f.w / 2 - 70);
+}
+/**
+ * The driver's place on a designed vehicle: the build's own `drive` (saddle, handlebar, pedals) when it gives one, else
+ * read from its parts: a small part right under the driver a little higher than the bench is the saddle, the most
+ * forward part between the saddle and a metre above it is the handlebar. Feet rest forward, low, on the frame.
+ */
+function builtDriver(b: Build, f: BuildFrame, sp: SpotDef, x: number, top: number, py: (y: number, z: number) => number): SpotDef {
+  const { k } = f, cx = f.wpx / 2, z = f.d * 0.5;
+  const at = (xc: number, yc: number) => ({ x: cx + xc * k, y: py(yc, z) });
+  let seat = { x, y: top }, bar: { x: number; y: number } | null = null, crank: { x: number; y: number } | null = null;
+  if (b.drive) {
+    seat = { x: b.drive.seat[0] - f.ox, y: b.drive.seat[1] - f.oy };
+    bar = { x: b.drive.bar[0] - f.ox, y: b.drive.bar[1] - f.oy };
+    if (b.drive.pedals) crank = { x: b.drive.pedals[0] - f.ox, y: b.drive.pedals[1] - f.oy };
+  } else {
+    const parts = b.parts.map((s) => { const [px, py0] = partAt(s, f); return { x: px, top: py0 + s.size[1] / 2, y: py0, w: s.size[0], h: s.size[1] }; });
+    const saddle = parts.filter((q) => Math.abs(q.x - x) < 30 && q.w < 50 && q.top > top + 6 && q.top < top + 45).sort((p, q) => q.top - p.top)[0];
+    if (saddle) seat = { x: saddle.x, y: saddle.top };
+    const ahead = parts.filter((q) => q.x > seat.x + 8 && q.y > seat.y + 20 && q.y < seat.y + 100 && q.w < 40).sort((p, q) => q.x - p.x || q.y - p.y)[0];
+    bar = ahead ? { x: ahead.x, y: ahead.y } : { x: seat.x + 32, y: seat.y + 52 };
+  }
+  const s0 = at(seat.x, seat.y), hip = { x: s0.x, y: s0.y };
+  const spot = { x: hip.x, y: hip.y + 20 * sp.scale };
+  const rel = (p: { x: number; y: number }) => ({ x: p.x - spot.x, y: p.y - spot.y });
+  const b1 = at(bar.x, bar.y);
+  const ride: RideGeo = crank
+    ? { kind: "pedal", hip: rel(hip), bar: rel(b1), crank: { ...rel(at(crank.x, crank.y)), r: 15 * k }, lean: 16 }
+    : { kind: "drive", hip: rel(hip), bar: rel(b1), rest: rel(at(seat.x + 26, Math.max(8, seat.y - 48))), lean: 12 };
+  return { ...sp, dx: spot.x, dy: spot.y, ride };
 }
 const defs = new WeakMap<object, PieceDef>();
 /** A designed piece as a piece of the kit: how wide it is, where it goes, and the spots people use on it. */
@@ -187,9 +227,10 @@ export function builtDef(b: Build): PieceDef {
   } else if (b.use === "counter") spots.behind = stand(cx + (b.seatX?.[0] !== undefined ? b.seatX[0] - f.ox : 0) * k, f.base - 100, 1.15);
   else if (b.use === "doorway") { spots.in = stand(cx, 8, 1.1, "piece", true); spots.outside = stand(f.wpx + 124, 8, 1.1, "piece", true); }
   else if (b.use === "vehicle") {
-    // it faces right: whoever drives sits furthest forward
+    // it faces right: whoever drives sits furthest forward, on the saddle or driver's seat, hands on the bar
     const order = [...xs].sort((p, q) => q - p);
     order.forEach((x, i) => { spots[i === 0 ? "driver" : i === 1 ? "seat" : `seat${i}`] = { dx: cx + x * k, dy: py(top, f.d * 0.5), scale: 1.1, kind: "sit", layer: "piece", face: 1 }; });
+    if (spots.driver) spots.driver = builtDriver(b, f, spots.driver, order[0] ?? 0, top, py);
   }
   const def: PieceDef = {
     w: f.wpx, row: f.wall ? "wall" : "back", tall: f.h > 150, where: "any",
@@ -296,6 +337,7 @@ export function layoutSet(plan: SetPlan, thingHeights: Record<string, number> = 
         x: lx(s.dx), y: FLOOR + s.dy, scale: s.scale, kind: s.kind, layer: s.layer === "piece" ? p.id : "floor",
         face: s.face ? ((p.flip ? -s.face : s.face) as 1 | -1) : undefined,
         clip: s.clip && op ? { x: p.flip ? p.x + p.w - op[0] - op[2] : p.x + op[0], y: FLOOR + op[1], w: op[2], h: -op[1] + 40 } : undefined,
+        ...(s.ride ? { ride: s.ride } : {}), ...(s.ground ? { ground: true } : {}),
       };
     }
     // in front of any back piece

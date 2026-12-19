@@ -6,8 +6,10 @@ import { POSES, blendPose, walkPose } from "./rig";
 import { footingAt, looseAt, type LooseNow } from "./setmotion";
 import { sunAt, type SunNow } from "./light2d";
 import { carrierAnchor, travelAt, type Travel, type TravelNow } from "./travel";
+import { busyArm, crankPhase, dimsFor, fitRide, rigFor, type RideRig } from "./ride";
 import { waterRegions, type WaterRegion } from "./waterplan";
 import type { Shot } from "./types";
+import { minorsOf } from "./contract";
 
 /**
  * Phase 2 on the 2D stage (MASTER §6 items 15–21), worked out once per frame so Stage.tsx only has to mount it:
@@ -101,12 +103,24 @@ export function onTheBank(place: PlacePlan): PlacePlan {
   return out;
 }
 
+/** who, on a ride, is somebody who drives or pulls it (a role or a name that says so) */
+const DRIVER_ROLE = /puller|driver|rickshaw|chalak|chaalak|boatman|majhi|maajhi|rower|cyclist|rider|conductor_driver|bus_driver/;
+export type RideCtx = {
+  /** each actor's role id (staging.cast), lowercase */
+  roles?: Record<string, string>;
+  /** the children in the reel: they never drive while a grown-up rides */
+  minors?: Set<string>;
+};
 /**
- * The people on a ride: everybody is put on the carrier's seats (sitting, driving or standing at the rail), in the
- * order they stand on the set from left to right; anyone more walks or stands beside it. In the window view they
- * keep their own spots (the interior is drawn behind them). On foot, they walk in step with the distance covered.
+ * The people on a ride: everybody the blocking puts on the carrier, or on the open floor, takes a seat on it. The
+ * driver's seat goes by role first (whoever is at `*.driver`, then a puller or driver by role, then a grown-up), the
+ * passengers fill the benches in the order they stand from left to right, the second one a little behind the first.
+ * A driver is fitted to the saddle, handlebar and pedals (ride.ts); a passenger sits with the act's upper body.
+ * Somebody the director placed by another piece (waiting at `rickshaw.front`, under `streetlamp.front`), or who walks
+ * off to one during the shot, keeps their own blocking. Anyone more walks or stands beside it. In the window view they keep their
+ * own spots (the interior is drawn behind them). On foot, they walk in step with the distance covered.
  */
-export function seatRiders(actors: ActorNow[], tr: Travel, now: TravelNow): ActorNow[] {
+export function seatRiders(actors: ActorNow[], tr: Travel, now: TravelNow, ctx: RideCtx = {}): ActorNow[] {
   if (tr.view === "window" || tr.carrier === "plane") return actors;
   const a = carrierAnchor(tr);
   const seats = tr.carrier === "feet" ? [] : a.seats;
@@ -115,21 +129,64 @@ export function seatRiders(actors: ActorNow[], tr: Travel, now: TravelNow): Acto
   // An animal or a creature (a designed thing) rides only when it was put on the carrier itself ("boat.seat"); one
   // blocked on the bank or the road keeps its own place beside the ride (on foot, everybody walks together).
   const gone = (x: ActorNow) => (/^off/.test(x.spot ?? "") && x.moveT >= 1) || (tr.carrier !== "feet" && !!x.thingPx && !(x.spot ?? "").includes("."));
-  const order = actors.filter((x) => !gone(x)).sort((p, q) => p.x - q.x);
+  // placed by a piece that is not the carrier (waiting at the rickshaw's front, under the lamp): not on the ride
+  const onCarrier = (sp: string) => { const [piece, part] = sp.split("."); return !part || /seat|sit|driver|ride|board|deck|in$/.test(part) || piece.includes(tr.carrier); };
+  const off = (x: ActorNow) => tr.carrier !== "feet" && !!x.spot && (!onCarrier(x.spot) || /\.front$|\.behind$|\.outside$/.test(x.spot));
+  const riders = actors.filter((x) => !gone(x) && !off(x)).sort((p, q) => p.x - q.x);
+  const child = (x: ActorNow) => !!ctx.minors?.has(x.who) || x.fig?.age === "child" || (x.tall ?? 1) < 0.8;
+  const drives = (x: ActorNow) => (x.spot ?? "").endsWith(".driver") ? 3 : DRIVER_ROLE.test(ctx.roles?.[x.who] ?? "") ? 2 : 0;
+  // who takes which seat
+  const driveSeat = seats.find((q) => q.ride);
+  const passSeats = seats.filter((q) => q !== driveSeat);
+  const seatOf = new Map<ActorNow, (typeof seats)[number]>();
+  if (driveSeat) {
+    const want = [...riders].sort((p, q) => drives(q) - drives(p) || Number(child(p)) - Number(child(q)) || q.x - p.x);
+    const best = want[0];
+    // a cycle needs its rider; a rickshaw, a CNG or a car needs its driver when the passengers fill the benches; a
+    // boat's oar and a bus's wheel are taken only by somebody who is there to do it
+    const needed = best && (drives(best) > 0 || tr.carrier === "cycle" || (/rickshaw|cng|car/.test(tr.carrier) && riders.length > passSeats.length));
+    if (best && needed && !(child(best) && riders.some((x) => !child(x)) && drives(best) === 0)) seatOf.set(best, driveSeat);
+  }
+  let k = 0;
+  for (const x of riders) { if (seatOf.has(x)) continue; const s = passSeats[k++]; if (s) seatOf.set(x, s); }
+  const left = riders.filter((x) => !seatOf.has(x));
+  const phase = crankPhase(now.dist);
   return actors.map((x) => {
-    if (gone(x)) return x;
-    const i = order.indexOf(x);
-    const seat = seats[i];
+    if (gone(x) || !riders.includes(x)) return x;
+    const seat = seatOf.get(x);
     if (seat) {
-      const pose = seat.kind === "stand" ? x.pose : blendPose(x.pose, POSES.sit, 1);
-      return { ...x, x: seat.x, y: seat.y, scale: seat.scale, face: seat.face, pose, layer: "floor", clip: undefined, walking: false };
+      const scale = seat.scale * (x.tall ?? 1);
+      const base = { ...x, x: seat.x, y: seat.y, scale, face: seat.face, layer: "floor", clip: undefined, walking: false };
+      if (seat.ride) {
+        const ride: RideRig = { ...rigFor(seat.ride, { x: a.x, y: a.y }, tr.dir, { x: seat.x, y: seat.y }, scale, seat.face, phase), keepNear: busyArm(x.pose) && !x.walking };
+        const D = dimsFor(x.fig);
+        const p0 = seat.kind === "stand" ? x.pose : blendPose(x.pose, POSES.sit, 1);
+        return { ...base, ride, pose: fitRide(x.walking ? POSES.sit : p0, ride, D) };
+      }
+      // a passenger sits with the act's upper body (a wave, a point), legs on the seat
+      const sitP = POSES.sit, up = x.walking ? sitP : x.pose;
+      const pose = seat.kind === "stand" ? x.pose : { ...up, lean: x.walking ? sitP.lean : up.lean * 0.6 + 2, legN: sitP.legN, legF: sitP.legF, hip: sitP.hip };
+      return { ...base, pose };
     }
     // beside the carrier (or the whole cast, on foot): spaced along the road, walking at the ride's pace
-    const k = i - seats.length, n = Math.max(1, order.length - seats.length);
-    const span = Math.min(720, 260 * n), x0 = W / 2 - span / 2 + (n > 1 ? (span / (n - 1)) * k : span / 2);
-    const walk = tr.carrier === "feet" ? walkPose(now.dist / 150 + k * 0.5) : x.pose;
-    return { ...x, x: x0, y: a.y + 40, scale: 1.05, face: tr.dir, pose: walk, layer: "floor", clip: undefined, walking: tr.carrier === "feet" };
+    const i = left.indexOf(x), n = Math.max(1, left.length);
+    const span = Math.min(720, 260 * n), x0 = W / 2 - span / 2 + (n > 1 ? (span / (n - 1)) * i : span / 2);
+    const walk = tr.carrier === "feet" ? walkPose(now.dist / 150 + i * 0.5) : x.pose;
+    // nobody stands in front of the carrier: beside a vehicle they walk behind it on the far side of the road
+    const y = tr.carrier === "feet" ? a.y + 40 : a.y - 120;
+    return { ...x, x: x0, y, scale: tr.carrier === "feet" ? 1.05 : 0.8 * (x.tall ?? 1), face: tr.dir, pose: walk, layer: "floor", clip: undefined, walking: tr.carrier === "feet" };
   });
+}
+
+/** what a ride needs to know about the cast of a shot: roles from the staging's cast, and who is a child */
+export function rideCtxOf(pl: Pick<Play, "staging" | "chars">): RideCtx {
+  const roles: Record<string, string> = {};
+  try {
+    for (const c of (Array.isArray(pl.staging?.cast) ? pl.staging!.cast : []) as { id?: unknown; role?: unknown }[]) if (c && typeof c.id === "string" && typeof c.role === "string") roles[c.id.toLowerCase()] = c.role.toLowerCase();
+  } catch { /* no roles */ }
+  let minors: Set<string> | undefined;
+  try { minors = minorsOf(pl.chars, pl.staging?.cast); } catch { minors = undefined; }
+  return { roles, minors };
 }
 
 /** People on a moving set lean against the roll and shuffle (setmotion.ts footingAt); nothing changes with no set motion. */

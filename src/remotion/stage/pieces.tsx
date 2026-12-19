@@ -370,8 +370,12 @@ const Rickshaw: React.FC<PP> = ({ p }) => (
   <g>
     <circle cx={120} cy={130} r={90} fill="none" stroke={INK} strokeWidth={12} /><circle cx={120} cy={130} r={8} fill={INK} />
     {[0, 45, 90, 135].map((a) => <path key={a} transform={`rotate(${a} 120 130)`} d="M34 130 H206" stroke={INK} strokeWidth={3} />)}
-    <circle cx={400} cy={150} r={70} fill="none" stroke={INK} strokeWidth={12} /><circle cx={400} cy={150} r={7} fill={INK} />
-    <path d="M120 130 L300 130 L400 150 M300 130 L340 -40 M320 -44 h60" fill="none" stroke={INK} strokeWidth={10} strokeLinecap="round" />
+    <circle cx={412} cy={150} r={70} fill="none" stroke={INK} strokeWidth={12} /><circle cx={412} cy={150} r={7} fill={INK} />
+    {/* the puller's bicycle front: crank and pedals under the saddle, a fork to the front wheel, a handlebar to hold */}
+    <path d="M120 130 L305 115 L338 -34 M305 115 L426 -34 M338 -30 L426 -40 L412 150 M426 -40 L432 -96 L410 -90" fill="none" stroke={INK} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M318 -52 h58" stroke={INK} strokeWidth={13} strokeLinecap="round" />
+    <circle cx={305} cy={115} r={15} fill="none" stroke={INK} strokeWidth={5} />
+    <path d="M279 115 H331" stroke={INK} strokeWidth={7} strokeLinecap="round" /><path d="M267 115 h22 M321 115 h22" stroke={INK} strokeWidth={9} strokeLinecap="round" />
     <path d="M30 60 H250 V110 H30 Z" fill={p.color ?? "#d2382d"} {...o} /><rect x={50} y={36} width={170} height={30} rx={10} fill="#3f7fbf" {...o} />
     <path d="M20 60 Q0 -150 110 -190 Q230 -200 262 -90 L250 -80 Q220 -150 120 -150 Q50 -130 56 60 Z" fill={GOLD} {...o} />
     <path d="M70 -120 q60 -50 150 -10" stroke="#d2382d" strokeWidth={7} fill="none" />
@@ -392,6 +396,15 @@ const Rug: React.FC<PP> = ({ p }) => (
   </g>
 );
 
+/** a woven pati: straw with coloured bands, lying on the floor in front of the furniture */
+const Mat: React.FC<PP> = ({ p }) => (
+  <g>
+    <path d="M20 400 L600 400 L620 470 L0 470 Z" fill={p.color ?? "#e6c27a"} {...o} />
+    {[0, 1, 2].map((j) => <path key={j} d={`M${8 + j * 2} ${418 + j * 18} H${612 - j * 2}`} stroke={["#c0392b", "#2e8b57", "#c0392b"][j]} strokeWidth={6} />)}
+    {[...Array(14)].map((_, j) => <path key={`v${j}`} d={`M${60 + j * 38} 402 l-4 66`} stroke="#b8954a" strokeWidth={2} />)}
+  </g>
+);
+
 export const ART: Record<string, PieceArt> = {
   window: { Back: Window, lights: ({ p, night }) => (night ? [{ kind: "poly", d: `M${p.x + 16} ${FLOOR - 940} h360 L${p.x + 760} ${FLOOR + 430} H${p.x + 140} Z`, strength: 0.2, color: "#9db8ff" }] : []) },
   clock: { Back: Clock }, calendar: { Back: Calendar }, picture: { Back: Picture }, blackboard: { Back: Blackboard }, sign: { Back: Sign },
@@ -405,7 +418,7 @@ export const ART: Record<string, PieceArt> = {
   building: { Back: BuildingBack, Over: BuildingOver, lights: (pp) => doorLight(pp, 160, -620, 200) },
   tree: { Back: Tree },
   lamp: { Back: Lamp, lights: ({ p, dark }) => (dark ? [{ kind: "poly", d: `M${p.x + 80} ${FLOOR - 740} h100 L${p.x + 520} ${FLOOR + 520} H${p.x - 280} Z`, strength: 0.7, color: "#ffe9a8" }] : []) },
-  rickshaw: { Back: Rickshaw }, plant: { Back: Plant }, rug: { Back: Rug },
+  rickshaw: { Back: Rickshaw }, plant: { Back: Plant }, rug: { Back: Rug }, mat: { Back: Mat },
   // a piece designed for this script (design.ts): drawn from its own solids
   built: BuiltArt,
 };

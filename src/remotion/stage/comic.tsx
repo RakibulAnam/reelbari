@@ -88,6 +88,84 @@ const burst = (w: number, h: number, seed: number) => Array.from({ length: 22 },
 
 export type ComicPoint = { x: number; y: number; k: number };
 
+type Box = { x0: number; y0: number; x1: number; y1: number };
+const SIZE = 92;
+const overlapOf = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+/** does a contact print a sound word, which, and from which frame to which */
+function wordOf(c: Contact, dur: number, sp: number, lang: "bn" | "en") {
+  const draw = KIND[c.kind];
+  if (!draw || c.strength < (MIN[c.kind] ?? 0)) return null;
+  const hasWord = !c.walk && (draw === "word" || (!!(c.word || WORDS[c.kind]) && ((draw === "impact" && (c.kind !== "drop" || c.strength >= 0.35)) || ((draw === "dust" || draw === "speed") && c.strength >= 0.45))));
+  const text = hasWord ? c.word ?? WORDS[c.kind]?.[lang === "en" ? 1 : 0] : undefined;
+  if (!text) return null;
+  const f0 = c.f !== undefined ? c.f : clamp(c.t) * dur;
+  return { text, draw, f0, end: f0 + Math.max(LIFE[draw], LIFE.word) * sp };
+}
+/**
+ * Where each sound word sits this frame (shared by ComicLayer and scripts/check-overlap.ts). A word goes beside and
+ * above the hit, on its seeded side. Two words whose lives overlap (a hit and the fall right after it) must not print
+ * on top of each other, so a later word steps up (or down, near the top) clear of every earlier word that shares any
+ * of its life; the set it steps around is fixed by timing alone, so a word never jumps when an earlier one fades out.
+ * A word that would still land on a face, the bubble or an emote mark (`avoid`) moves to the other side, or higher.
+ */
+export function comicWordSpots(contacts: Contact[], dur: number, fps: number, seed: number, place: (at: Contact["at"], draw: Draw) => ComicPoint | null, lang: "bn" | "en", W = 1080, H = 1920, avoid: readonly Box[] = []) {
+  const sp = fps / 30;
+  const spots = new Map<number, { x: number; y: number; hw: number; hh: number } | null>();
+  const wordSpot = (i: number): { x: number; y: number; hw: number; hh: number } | null => {
+    if (spots.has(i)) return spots.get(i)!;
+    spots.set(i, null);
+    const c = contacts[i], wd = c ? wordOf(c, dur, sp, lang) : null;
+    const at = wd ? place(c.at, wd.draw) : null;
+    if (!c || !wd || !at) return null;
+    const k = (0.6 + 0.8 * c.strength) * clamp(at.k, 0.6, 1.8);
+    const sd = (s: string) => rand(seed, `contact.${i}.${s}`);
+    const w = Math.max(130, wd.text.length * SIZE * (lang === "en" ? 0.34 : 0.3)) + 30;
+    // the margin covers the burst's full half-width (0.62 w), the pop's overshoot, the tilt and a handheld or dutch
+    // camera post's overscan, so the word is never cut by the frame edge
+    const half = w * k * 0.74 + 40, hh = SIZE * k * 0.95;
+    const side = sd("side") < 0.5 ? -1 : 1;
+    const X = (s: number, dx = 150) => clamp(at.x + s * dx * k, Math.min(W / 2, half), Math.max(W / 2, W - half));
+    const Y = (dy: number) => clamp(at.y - dy * k, 160, H - 260);
+    const x0 = X(side);
+    let y = Y(150);
+    // the earlier words whose lives overlap this one
+    const earlier: { x: number; y: number; hw: number; hh: number }[] = [];
+    for (let j = 0; j < i; j++) {
+      const o = contacts[j], od = o ? wordOf(o, dur, sp, lang) : null;
+      if (!od || od.end < wd.f0 || od.f0 > wd.end) continue;
+      const b = wordSpot(j);
+      if (b) earlier.push(b);
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const b of earlier) {
+        if (Math.abs(b.x - x0) >= b.hw + half - 40 || Math.abs(b.y - y) >= b.hh + hh) continue;
+        const up = b.y - b.hh - hh - 10, down = b.y + b.hh + hh + 10;
+        y = up >= 160 ? up : Math.min(H - 260, down);
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    const boxAt = (x: number, yy: number): Box => ({ x0: x - (half - 40), x1: x + (half - 40), y0: yy - hh, y1: yy + hh });
+    const cost = (x: number, yy: number) => {
+      const b = boxAt(x, yy);
+      return avoid.reduce((n, a) => n + overlapOf(b, a), 0) + earlier.reduce((n, e) => n + 2 * overlapOf(b, { x0: e.x - e.hw, x1: e.x + e.hw, y0: e.y - e.hh, y1: e.y + e.hh }), 0);
+    };
+    let best = { x: x0, y }, bc = cost(x0, y);
+    if (bc > 0) {
+      for (const [x, yy] of [[X(-side), y], [x0, Y(300)], [X(-side), Y(300)], [X(side, 330), Y(150)], [X(-side, 330), Y(150)], [x0, Y(450)], [X(side, 330), Y(-40)], [X(-side, 330), Y(-40)]]) {
+        const c2 = cost(x, yy);
+        if (c2 < bc - 1) { best = { x, y: yy }; bc = c2; }
+        if (bc <= 0) break;
+      }
+    }
+    const spot = { x: best.x, y: best.y, hw: half - 40, hh };
+    spots.set(i, spot);
+    return spot;
+  };
+  return wordSpot;
+}
+
 export const ComicLayer: React.FC<{
   contacts: Contact[];
   frame: number; dur: number; fps?: number;
@@ -103,58 +181,14 @@ export const ComicLayer: React.FC<{
   W?: number; H?: number;
   /** rain on open ground: a fall or a stamp throws up mud and water, not a dry dust cloud */
   wet?: boolean;
-}> = ({ contacts, frame, dur, fps = 30, seed, place, style, dark, lang, quiet, W = 1080, H = 1920, wet }) => {
+  /** screen boxes a sound word keeps off (faces, the speech bubble, emote marks) */
+  avoid?: readonly Box[];
+}> = ({ contacts, frame, dur, fps = 30, seed, place, style, dark, lang, quiet, W = 1080, H = 1920, wet, avoid = [] }) => {
   if (quiet || !contacts.length) return null;
   const pen = comicPen(style, !!dark), sp = fps / 30;
   const items: React.ReactNode[] = [];
   const size = 92;
-  /** does contact i print a sound word, and from which frame to which */
-  const wordOf = (c: Contact) => {
-    const draw = KIND[c.kind];
-    if (!draw || c.strength < (MIN[c.kind] ?? 0)) return null;
-    const hasWord = !c.walk && (draw === "word" || (!!(c.word || WORDS[c.kind]) && ((draw === "impact" && (c.kind !== "drop" || c.strength >= 0.35)) || ((draw === "dust" || draw === "speed") && c.strength >= 0.45))));
-    const text = hasWord ? c.word ?? WORDS[c.kind]?.[lang === "en" ? 1 : 0] : undefined;
-    if (!text) return null;
-    const f0 = c.f !== undefined ? c.f : clamp(c.t) * dur;
-    return { text, draw, f0, end: f0 + Math.max(LIFE[draw], LIFE.word) * sp };
-  };
-  // Where each sound word sits this frame. Two words whose lives overlap (a hit and the fall right after it) must
-  // not print on top of each other, so a later word steps up (or down, near the top) clear of every earlier word
-  // that shares any of its life. The set it steps around is fixed by timing alone, so a word never jumps when an
-  // earlier one fades out.
-  const spots = new Map<number, { x: number; y: number; hw: number; hh: number } | null>();
-  const wordSpot = (i: number): { x: number; y: number; hw: number; hh: number } | null => {
-    if (spots.has(i)) return spots.get(i)!;
-    spots.set(i, null);
-    const c = contacts[i], wd = c ? wordOf(c) : null;
-    const at = wd ? place(c.at, wd.draw) : null;
-    if (!c || !wd || !at) return null;
-    const k = (0.6 + 0.8 * c.strength) * clamp(at.k, 0.6, 1.8);
-    const sd = (s: string) => rand(seed, `contact.${i}.${s}`);
-    const w = Math.max(130, wd.text.length * size * (lang === "en" ? 0.34 : 0.3)) + 30;
-    // beside and above the hit, so it never sits square on the face it landed on. The margin covers the burst's
-    // full half-width (0.62 w), the pop's overshoot, the tilt and a handheld or dutch camera post's overscan, so
-    // the word is never cut by the frame edge
-    const half = w * k * 0.74 + 40, hh = size * k * 0.95;
-    const x = clamp(at.x + (sd("side") < 0.5 ? -1 : 1) * 150 * k, Math.min(W / 2, half), Math.max(W / 2, W - half));
-    let y = clamp(at.y - 150 * k, 160, H - 260);
-    for (let pass = 0; pass < 3; pass++) {
-      let moved = false;
-      for (let j = 0; j < i; j++) {
-        const o = contacts[j], od = o ? wordOf(o) : null;
-        if (!od || od.end < wd.f0 || od.f0 > wd.end) continue;
-        const b = wordSpot(j);
-        if (!b || Math.abs(b.x - x) >= b.hw + half - 40 || Math.abs(b.y - y) >= b.hh + hh) continue;
-        const up = b.y - b.hh - hh - 10, down = b.y + b.hh + hh + 10;
-        y = up >= 160 ? up : Math.min(H - 260, down);
-        moved = true;
-      }
-      if (!moved) break;
-    }
-    const spot = { x, y, hw: half - 40, hh };
-    spots.set(i, spot);
-    return spot;
-  };
+  const wordSpot = comicWordSpots(contacts, dur, fps, seed, place, lang, W, H, avoid);
   contacts.forEach((c, i) => {
     if (c.walk) return;
     const draw = KIND[c.kind];

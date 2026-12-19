@@ -31,9 +31,44 @@ export const CUES: Cue[] = [
 export const LIFT = /\b(?:lifts? off|takes? off|flies? (?:up|away|off|into|over)|flying (?:up|away|into|over)|soars?|soaring|floats? up|levitat\w*|rises? (?:into|up into) the (?:air|sky)|into the (?:night |stormy )?sky)\b|উড়ে|উড়াল|আকাশে উঠ|আকাশের দিকে|ভেসে ওঠ|শূন্যে/i;
 const VEHICLE = /\b(?:rickshaws?|cars?|bus|buses|taxi|truck|boats?|bikes?|bicycles?|cycles?|scooters?|brooms?|carpets?|balloons?|ships?|planes?|cart)\b|রিকশা|গাড়ি|বাস|নৌকা|সাইকেল|ঝাড়ু|বেলুন|ভ্যান/i;
 
-/** The effects the words of a shot name, in order of first mention. */
-export function cuesIn(text: string): Cue[] {
-  return CUES.map((c) => ({ c, at: text.search(c.re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.c);
+const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * The cast's names taken out of the words before they are read for effects: a boy called Bolt, a girl called রশ্মি
+ * (Roshmi, "ray") or Blaze is a person, never a zap, a beam or a fire. Latin names match as whole words; Bangla
+ * names where no Bangla letter follows (রশ্মির is still her). Ids are read with their dashes as spaces too.
+ */
+export function maskNames(text: string, names: readonly string[] = []): string {
+  let out = text;
+  const list = [...new Set(names.flatMap((n) => [n, n.replace(/[-_]+/g, " ")]).map((n) => n.trim()).filter((n) => n.length >= 2))].sort((a, b) => b.length - a.length);
+  for (const n of list) {
+    const bn = /[\u0980-\u09FF]/.test(n);
+    // a Bangla name keeps its case endings (রশ্মির, রশ্মিকে): only a following letter of a longer word stops it
+    const re = bn ? new RegExp(`(?<![\u0980-\u09FF])${esc(n)}(?=র|কে|ও|ই|দের|[^\u0980-\u09FF]|$)`, "g") : new RegExp(`\\b${esc(n)}(?:'s|’s)?\\b`, "gi");
+    out = out.replace(re, bn ? "সে" : "someone");
+  }
+  return out;
+}
+
+/**
+ * Everyday senses of the effect words, read as what they are before the cues: a door bolted, a boy who bolts off,
+ * a mother who beams with pride, a man who curses under his breath, rays of morning sun (warm light: a glow).
+ */
+const NOT_CUES: [RegExp, string][] = [
+  [/\bbolt(?:s|ed|ing)? (?:the |a |his |her |their )?(?:door|gate|window|shutter|latch)s?\b/gi, "shuts the door"],
+  [/\bbolt(?:s|ed|ing)? (?:out|off|down|up|upright|for|away|from|into|across|through|to|toward|towards|past|home|back)\b/gi, "runs off"],
+  [/\bbeam(?:s|ed|ing)? (?:with|at|proudly|happily|brightly|widely|back)\b/gi, "smiles at"],
+  [/\bcurs(?:es|ed|ing|e) (?:under|at|loudly|softly|quietly|his|her|their|himself|herself|the)\b/gi, "mutters"],
+  [/\b(?:rays? of (?:the )?(?:morning |evening |early |warm |golden |afternoon )?(?:sun|sunlight|light|morning|evening|dawn|hope)|sun ?rays?|sun'?s rays?|x-?rays?)\b/gi, "a warm glow"],
+  [/(?:সূর্যের|আলোর|রোদের|ভোরের) রশ্মি/g, "আলো ছড়া"],
+];
+export function plainSense(text: string): string {
+  return NOT_CUES.reduce((t, [re, to]) => t.replace(re, to), text);
+}
+
+/** The effects the words of a shot name, in order of first mention (the cast's names and everyday senses left out). */
+export function cuesIn(text: string, names: readonly string[] = []): Cue[] {
+  const t = plainSense(maskNames(text, names));
+  return CUES.map((c) => ({ c, at: t.search(c.re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.c);
 }
 
 /** Steam, smoke and dust also "fly up" (Bangla উড়ে): a sentence about them is no take-off. */
@@ -59,10 +94,10 @@ export const liftsIn = (text: string) => liftSentence(text) !== null;
  * The code's own vfx for a shot that names effects: anchored on who does it (the speaker, else the first person
  * seen), who it is aimed at (the next person seen), or the piece the words name (by its id or what it is).
  */
-export function effectsFromWords(text: string, doer: string | undefined, other: string | undefined, pieces: { id: string; what: string }[]): { vfx: VfxOut[]; lift: { to?: string; who?: string } | null } {
+export function effectsFromWords(text: string, doer: string | undefined, other: string | undefined, pieces: { id: string; what: string }[], names: readonly string[] = []): { vfx: VfxOut[]; lift: { to?: string; who?: string } | null } {
   const named = pieceNamed(text, pieces);
   const vfx: VfxOut[] = [];
-  cuesIn(text).slice(0, 4).forEach((c, k) => {
+  cuesIn(text, names).slice(0, 4).forEach((c, k) => {
     const at = Math.min(0.8, 0.25 + k * 0.17);
     const where = c.on === "sky" ? "sky" : c.on === "piece" ? named ?? doer : c.on === "other" ? other ?? named ?? doer : doer ?? named;
     if (!where) return;

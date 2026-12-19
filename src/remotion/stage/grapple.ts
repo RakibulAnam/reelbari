@@ -1,3 +1,4 @@
+import { isMountBind } from "./mount";
 import { DIM, POSES, blendPose, solve, type Pose } from "./rig";
 import { propSocketsOf } from "./propwire";
 import { rand } from "./seed";
@@ -343,7 +344,9 @@ export function linksForPlay(pl: Play, frame: number, durationInFrames: number, 
   try {
     const shot = pl?.shot as Shot | undefined;
     if (!shot || (!shot.binds?.length && !shot.combat)) return emptyLinks();
-    return linksAt({ shot, bodies: pl.actors, frame, len: durationInFrames, fps, ctx: ctxOfPlay(pl), props: propsOfPlay(pl) });
+    // riding an animal is not a person's shoulder ride: mount.ts puts the rider on its back
+    const own = shot.binds?.some((b) => isMountBind(b, pl.actors)) ? { ...shot, binds: shot.binds!.filter((b) => !isMountBind(b, pl.actors)) } : shot;
+    return linksAt({ shot: own, bodies: pl.actors, frame, len: durationInFrames, fps, ctx: ctxOfPlay(pl), props: propsOfPlay(pl) });
   } catch { return emptyLinks(); }
 }
 /** the play's actors with this frame's links applied (the same actors when the shot has none) */

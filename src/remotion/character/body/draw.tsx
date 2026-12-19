@@ -182,7 +182,9 @@ export const FigureBody: React.FC<{ d: ActorDraw; fig: Figure; hand: BodyHand; i
   // ── the cloth over the legs ──
   const skirts: React.ReactNode[] = [];
   if (sk) {
-    const shape = skirtShape(s, D, sk.reach, sk.flare, { legW, margin: sk.kind === "tube" ? 6 : 10 });
+    // riding a saddle, a lungi is hitched up to the knee (as every rickshaw-puller ties it) and a long skirt gathered
+    const reach = d.riding ? Math.min(sk.reach, lo.kind === "lungi" ? 1.02 : 1.45) : sk.reach;
+    const shape = skirtShape(s, D, reach, d.riding ? Math.min(sk.flare, 8) : sk.flare, { legW, margin: sk.kind === "tube" ? 6 : 10 });
     skirts.push(cloth({ ...shape, folds: sk.kind === "drape" ? shape.folds : undefined }, lo, "skirt"));
     if (lo.kind === "lungi") {
       // the knot of a lungi at the front of the waist

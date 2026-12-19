@@ -183,8 +183,8 @@ export const MOTIONS: Record<string, Motion> = Object.fromEntries([
     { t: 0.35, prop: { tilt: 0.55, pour: 1 } }, { t: 0.75, armN: [112, 122], prop: { tilt: 0.55, pour: 1 } },
     { t: 0.85, prop: { tilt: 0.1, pour: 0 } }, { t: 1, armN: [40, 110], armF: [30, 88], head: 0, prop: { tilt: 0, pour: 0 } },
   ], { holds: [{ prop: "kettle", socket: "hand.r" }, { prop: "tea_glass", socket: "hand.l" }], events: [{ t: 0.35, kind: "sound", id: "tea_pour", at: "prop" }, { t: 0.92, kind: "sound", id: "cup_clink", at: "hand.l" }, { t: 0.4, kind: "vfx", id: "steam", at: "hand.l" }] }),
-  M("pedal", "pedals the rickshaw, standing into the stroke", 0.8, true, [
-    { t: 0, lean: 16, head: -6, hip: 200, armN: [72, 82], armF: [66, 76], legN: [85, 30], legF: [35, 25], hands: ["grip_cylinder", "grip_cylinder"] },
+  M("pedal", "pedals the rickshaw on its saddle", 0.8, true, [
+    { t: 0, lean: 16, head: -6, armN: [72, 82], armF: [66, 76], legN: [85, 30], legF: [35, 25], hands: ["grip_cylinder", "grip_cylinder"] },
     { t: 0.25, legN: [60, -5], legF: [60, 60] }, { t: 0.5, legN: [35, 25], legF: [85, 30] }, { t: 0.75, legN: [60, 60], legF: [60, -5] },
   ], { base: "sit" }),
   M("write_board", "writes on the blackboard, chalk squeaking", 1.6, true, [

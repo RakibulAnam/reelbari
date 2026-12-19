@@ -50,10 +50,11 @@ const examples = (look: Look) => {
       { shape: "box", at: [34, 104, 57], size: [44, 5, 5], color: DARK }, { shape: "box", at: [56, 126, 31], size: [26, 18, 60], color: DARK, round: 0.3 },
       { shape: "panel", at: [56, 127, 62], size: [18, 11, 1], color: look.accent, glow: true },
     ] },
-    { id: "rickshaw", what: "cycle rickshaw with a hood", think: "Three wheels as discs with hubs, a frame and handlebar at the front (+x), a padded seat and back behind, a hood on two rods.", use: "vehicle", places: 2, seatHeight: 62, seatX: [-52, 42], parts: [
+    { id: "rickshaw", what: "cycle rickshaw with a hood", think: "Three wheels as discs with hubs, a frame and handlebar at the front (+x), a padded seat and back behind, a hood on two rods.", use: "vehicle", places: 2, seatHeight: 62, seatX: [-52, 42], drive: { seat: [42, 91], bar: [72, 114], pedals: [32, 36] }, parts: [
       { shape: "ball", at: [-52, 34, 4], size: [68, 68, 5], color: DARK }, { shape: "ball", at: [84, 34, 48], size: [68, 68, 5], color: DARK }, { shape: "ball", at: [84, 34, 51], size: [16, 16, 4], color: ST },
       { shape: "cyl", at: [22, 50, 48], size: [120, 5, 5], color: c3, finish: "metal", lie: true }, { shape: "box", at: [-4, 34, 48], size: [44, 5, 70], color: c3 },
-      { shape: "box", at: [84, 82, 48], size: [5, 62, 5], color: ST, finish: "metal", tilt: -14 }, { shape: "box", at: [70, 112, 48], size: [8, 8, 46], color: DARK, round: 0.6 }, { shape: "box", at: [42, 58, 48], size: [22, 8, 18], color: DARK, round: 0.6 },
+      { shape: "box", at: [84, 82, 48], size: [5, 62, 5], color: ST, finish: "metal", tilt: -14 }, { shape: "box", at: [72, 114, 48], size: [8, 8, 46], color: DARK, round: 0.6 },
+      { shape: "box", at: [40, 62, 48], size: [5, 44, 5], color: ST, finish: "metal" }, { shape: "box", at: [42, 87, 48], size: [24, 8, 18], color: DARK, round: 0.6 }, { shape: "ball", at: [32, 36, 52], size: [22, 22, 4], color: ST, finish: "metal" },
       { shape: "box", at: [-52, 55, 48], size: [78, 14, 80], color: c1, finish: "cloth", round: 0.3 }, { shape: "box", at: [-88, 92, 48], size: [9, 62, 80], color: c1, finish: "cloth", round: 0.4, tilt: -8 },
       { shape: "box", at: [-94, 138, 6], size: [4, 96, 4], color: DARK }, { shape: "box", at: [-94, 138, 90], size: [4, 96, 4], color: DARK }, { shape: "box", at: [-56, 188, 48], size: [92, 8, 90], color: c2, finish: "cloth", round: 0.7 },
       { shape: "box", at: [-52, 50, 92], size: [80, 30, 4], color: look.accent, round: 0.3 }, { shape: "ball", at: [-52, 34, 94], size: [68, 68, 5], color: DARK }, { shape: "ball", at: [-52, 34, 97], size: [16, 16, 4], color: ST },
@@ -79,7 +80,7 @@ HOW A PIECE IS BUILT
 - use: ${USES.join(" | ")} (given in the order; keep it). It decides how people use the piece, so make it true:
   seat, table, vehicle, bed: "places" = how many people it takes (1 to 3), "seatHeight" = the height in cm of the top of the surface they sit or lie on (a chair 46, a bed 54, a rickshaw seat 62), "seatX" = the x of each place, at least 60 apart, inside the piece. There must be a real part whose top is at that height.
   bed: the pillow at the LEFT end (-x), the mattress top = seatHeight, a blanket under 40 thick over the right half.
-  vehicle: it faces RIGHT (+x); the driver's place is the front-most seatX.
+  vehicle: it faces RIGHT (+x); the driver's place is the front-most seatX. A vehicle somebody pedals or steers also gives "drive": { "seat": [x, top of the saddle or driver's seat], "bar": [x, height of the handlebar or wheel grip], "pedals": [x, height of the crank centre] (pedalled only) }. A rickshaw's or cycle's saddle is about 25 higher than the passengers' seat, the handlebar about 25 above the saddle and 30 in front of it, the crank low under the saddle; draw a part at each.
   counter: about 90 high; the block people are served over is in the FRONT of the depth, shelves or a back wall behind it; the keeper stands between.
   doorway: an opening 90 wide and at least 205 high that a person walks through: two posts and a lintel, an open door leaf at the side if you like. NO solid panel across the opening.
   wall, or a screen that hangs: build it from its own bottom edge (y = 0) and give "hangs" = how many cm above the floor its bottom is, 150 or more.
@@ -87,12 +88,13 @@ HOW A PIECE IS BUILT
 
 ${ex.map((e) => `Example order: ${e.id}, "${e.what}", use ${e.use}\nExample answer: ${JSON.stringify(e)}`).join("\n")}
 
-Return ONLY JSON: { "id", "what", "think" (one sentence: its main parts and sizes), "use", "places", "seatHeight", "seatX", "hangs", "parts": [...] }`;
+Return ONLY JSON: { "id", "what", "think" (one sentence: its main parts and sizes), "use", "places", "seatHeight", "seatX", "drive", "hangs", "parts": [...] }`;
 }
 
 const triple = z.preprocess((v) => (Array.isArray(v) ? v.slice(0, 3).map((x) => (typeof x === "string" ? parseFloat(x) : x)) : undefined), z.array(z.number()).length(3).optional().catch(undefined));
 export const BuilderSchema = z.object({
   use: str(10), places: num, seatHeight: num, hangs: num,
+  drive: z.preprocess((v) => (v && typeof v === "object" ? v : undefined), z.object({ seat: z.array(z.coerce.number()).min(2).optional().catch(undefined), bar: z.array(z.coerce.number()).min(2).optional().catch(undefined), pedals: z.array(z.coerce.number()).min(2).optional().catch(undefined) }).optional().catch(undefined)),
   seatX: z.preprocess((v) => (Array.isArray(v) ? v.map(Number).filter(Number.isFinite).slice(0, 3) : typeof v === "number" ? [v] : []), z.array(z.number())),
   parts: arr(z.object({ shape: str(10), at: triple, size: triple, color: str(9), round: num, tilt: num, lie: bool, label: str(24), glow: bool, finish: str(8) }), 28),
 });
@@ -167,7 +169,11 @@ export function repairBuild(raw: BuilderRaw, order: BriefPiece, allowed: string[
     const step = Math.max(60, Math.min(90, w / places));
     seatX = (given.length === places && apart ? given : Array.from({ length: places }, (_, i) => (i - (places - 1) / 2) * step)).map(r1);
   }
-  const out = BuildSchema.safeParse({ id: order.id.slice(0, 24), what: order.what.slice(0, 80), use, size, places, ...(seatHeight !== undefined ? { seatHeight, seatX } : {}), ...(hangs !== undefined ? { hangs: r1(hangs) } : {}), parts });
+  // a driven vehicle's saddle, handlebar and pedals, in the piece's own cm like its parts
+  const pt = (q: number[] | undefined): [number, number] | undefined => (q && Number.isFinite(q[0]) && Number.isFinite(q[1]) ? [r1(clamp((q[0] - cx) * k, -400, 400)), r1(clamp(q[1] * k, 0, 300))] : undefined);
+  const dSeat = pt(raw.drive?.seat), dBar = pt(raw.drive?.bar), dPed = pt(raw.drive?.pedals);
+  const drive = use === "vehicle" && dSeat && dBar ? { seat: dSeat, bar: dBar, ...(dPed ? { pedals: dPed } : {}) } : undefined;
+  const out = BuildSchema.safeParse({ id: order.id.slice(0, 24), what: order.what.slice(0, 80), use, size, places, ...(seatHeight !== undefined ? { seatHeight, seatX } : {}), ...(hangs !== undefined ? { hangs: r1(hangs) } : {}), ...(drive ? { drive } : {}), parts });
   return out.success ? out.data : null;
 }
 

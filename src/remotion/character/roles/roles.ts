@@ -172,8 +172,10 @@ export function roleFrame(inst: RoleInstance, sec: number, opts: { fps?: number;
   const a = opts.action;
   if (a && Number.isFinite(a.start)) {
     const m = inst.action, local = t - a.start;
+    // a seated motion (pedalling) plays only on a seat: on the floor the body keeps its stance and its idle
+    const seated = (opts.base ?? stance).hip < 120;
     const dur = a.dur !== undefined && Number.isFinite(a.dur) ? a.dur : m.loop ? Infinity : m.sec;
-    if (local >= 0 && local <= dur + 0.25) {
+    if (local >= 0 && local <= dur + 0.25 && (m.base !== "sit" || seated || !opts.base)) {
       const fadeIn = Math.min(1, local / 0.25), fadeOut = dur === Infinity ? 1 : Math.min(1, Math.max(0, (dur + 0.25 - local) / 0.25));
       const w = Math.min(fadeIn, fadeOut);
       const af = motionAt(m, Math.min(local, dur));

@@ -31,14 +31,19 @@ const slot = async <T>(fn: () => Promise<T>): Promise<T> => {
 type Msg = { role: string; content: string | { type: string; text?: string }[] };
 const text = (c: Msg["content"]) => (typeof c === "string" ? c : c.map((p) => p.text ?? "").join("\n"));
 
-function ask(system: string, prompt: string): Promise<{ result: string; inTok: number; outTok: number }> {
+function ask(system: string, prompt: string, gone?: AbortSignal): Promise<{ result: string; inTok: number; outTok: number }> {
   return new Promise((resolve, reject) => {
+    if (gone?.aborted) return reject(new Error("the client went away"));
     const p = spawn("claude", ["-p", "--model", MODEL, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"] });
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
     p.on("error", reject);
+    // the app stopped waiting (it cancelled the request): the child is killed, so its slot goes to a call somebody wants
+    const kill = () => { p.kill("SIGTERM"); reject(new Error("the client went away")); };
+    gone?.addEventListener("abort", kill, { once: true });
     p.on("close", (code) => {
+      gone?.removeEventListener("abort", kill);
       try {
         const j = JSON.parse(out) as { result?: string; is_error?: boolean; usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number } };
         if (j.is_error || typeof j.result !== "string") return reject(new Error(`claude: ${j.result ?? err.slice(0, 300)}`));
@@ -76,6 +81,9 @@ http.createServer((req, res) => {
     if (size > MAX_BODY) { res.writeHead(413).end(); req.destroy(); return; }
     body += c;
   });
+  // the client hung up before the answer: whatever is still queued or running for it is stopped
+  const gone = new AbortController();
+  res.on("close", () => { if (!res.writableEnded) gone.abort(); });
   req.on("end", async () => {
     const t0 = Date.now();
     if (res.headersSent) return;
@@ -88,7 +96,7 @@ http.createServer((req, res) => {
       const wantsJson = j.response_format?.type === "json_schema" || j.response_format?.type === "json_object";
       if (j.response_format?.type === "json_schema" && j.response_format.json_schema?.schema) prompt += `\n\nAnswer with ONE JSON value that matches this JSON Schema, and nothing else (no prose, no code fences):\n${JSON.stringify(j.response_format.json_schema.schema)}`;
       else if (wantsJson) prompt += "\n\nAnswer with ONE JSON object and nothing else (no prose, no code fences).";
-      const r = await slot(() => ask(system, prompt));
+      const r = await slot(() => ask(system, prompt, gone.signal));
       const content = wantsJson ? jsonOnly(r.result) : r.result;
       console.log(`${new Date().toISOString().slice(11, 19)} ${((Date.now() - t0) / 1000).toFixed(1)} s  in ${r.inTok} out ${r.outTok}  ${system.split("\n")[0].slice(0, 70)}`);
       res.setHeader("content-type", "application/json");

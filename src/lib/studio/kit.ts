@@ -330,18 +330,22 @@ const ZOOMS = new Set<CamMoveKind>(["push", "pull", "creep", "punch"]);
 export type CamStyle = { register: Register; preset: TonePreset; format?: string };
 const uneasy = (s: CamStyle) => s.register === "tense" || s.preset === "spooky_comic" || s.preset === "adventure" || s.preset === "stylised";
 
-/** the moves the code gives a reel nobody else moved: a creep on each new place, a punch or crash on the punch line */
+/** the moves the code gives a reel nobody else moved: an opening wide held still or opening out, a small punch on the payoff close-up */
 function codeMoves(ctx: CameraContext, camera: Framing[][], s: CamStyle): (string | undefined)[][] {
   let crashes = 0;
   return camera.map((list, i) => {
     const c = ctx[i];
     return list.map((f, k): string | undefined => {
       const last = k === list.length - 1;
-      if (k === 0 && f.shot === "wide" && (c.newPlace || i === 0)) return i % 2 ? "pull@0.18" : "creep";
-      if (last && c.beat === "payoff" && (f.shot === "close" || f.shot === "medium")) return s.register === "comic" ? "punch" : "creep";
+      // an opening wide holds still (or opens out a touch): the place is read, never crept in on
+      if (k === 0 && f.shot === "wide" && (c.newPlace || i === 0)) return i % 2 ? "pull@0.08" : undefined;
+      // a punch only on the payoff's own close-up; a medium leans in gently
+      if (last && c.beat === "payoff" && f.shot === "close") return s.register === "comic" ? "punch@0.15" : "creep";
+      if (last && c.beat === "payoff" && f.shot === "medium") return "creep@0.05";
+      // a crash zoom only onto a close the camera already has (a crash makes a close-up of whatever it lands on)
       if (c.beat === "turn" && (c.emotion === "shock" || c.emotion === "angry") && f.on && c.onStage.includes(f.on) && (f.shot === "close" || f.shot === "medium")) {
-        if (s.register === "comic" && crashes < 2) { crashes++; return `crash:${f.on}`; }
-        return "push";
+        if (s.register === "comic" && crashes < 2 && f.shot === "close") { crashes++; return `crash:${f.on}`; }
+        return "push@0.1";
       }
       if (f.shot === "insert") return "creep";
       if (uneasy(s) && (c.emotion === "nervous" || c.emotion === "shock") && k === 0 && i % 3 === 1) return "handheld@1";
@@ -383,7 +387,11 @@ export function directMoves(ctx: CameraContext, camera: Framing[][], given: (str
       if (spec.kind === "handheld") { if (!uneasy(s) || handheld >= 2) return { ...f }; handheld++; spec = { kind: "handheld", amount: Math.min(1.5, Math.abs(spec.amount ?? 1)) }; }
       if (spec.kind === "shake") { if (shakes >= 2) return { ...f }; shakes++; }
       if (!STAGE_MOVES.has(spec.kind) && spec.kind !== "dutch" && spec.kind !== "handheld" && spec.kind !== "shake") return { ...f };
+      // a crash zoom makes a close-up of whatever it lands on: only from a close or a medium, never on a ride
+      if (spec.kind === "crash" && (c.ride || (f.shot !== "close" && f.shot !== "medium"))) spec = { kind: "push", amount: 0.1 };
       if (spec.kind === "crash") { if (crashes >= 2 || i - prevCrash <= 1) spec = { kind: "push" }; else { crashes++; prevCrash = i; } }
+      // an opening wide is read, not crept in on: it holds still (a pull, opening out, may stay)
+      if (k === 0 && f.shot === "wide" && (c.newPlace || i === 0) && (spec.kind === "creep" || spec.kind === "push" || spec.kind === "punch")) return { ...f };
       // variety: two moving framings a shot at most, about half the reel, and never the same opening move twice running
       if (inShot >= 2 || moving >= cap) return { ...f };
       if (k === 0 && spec.kind === prevFirst) return { ...f };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ownWords } from "./beats";
 import { readPropPath, readTravel, type Travel } from "../../remotion/stage/travel";
 import { readSurfaces } from "../../remotion/stage/surfaces";
 import type { BriefPlace, BriefScene } from "./brief";
@@ -68,6 +69,10 @@ const VEHICLE: [RegExp, string][] = [
 ];
 const W_MOVING = /\b(?:rides?|riding|travel(?:s|ling|ing)?|journey|on the way|heads? (?:home|to|for)|goes? (?:home|to)|going (?:home|to)|drives?|driving|speeds?|sails?|rows?|rowing|pedal(?:s|ling)?|commut|set(?:s)? off|leaves for|passes)\b|যাচ্ছে|চলছে|চলেছে|ফেরার পথে|পথে|যাত্রা|রওনা|চড়ে|চেপে|চালাচ্ছে|বাইছে|ভেসে চল/i;
 const W_WINDOW = /out of the window|through the window|window seat|জানালা দিয়ে|জানালার পাশে/i;
+/** getting off a ride: the shot is not a ride any more */
+const W_GET_OFF = /\b(?:climbs? (?:down|off|out)|clambers? (?:down|off|out)|gets? (?:off|out|down)|steps? (?:down|off|out)|jumps? (?:down|off|out)|hops? (?:down|off|out)|alights?|dismounts?|arriv\w+ at)\b|নেমে|নামে(?!র)|নামল|নামলেন|পৌঁছ/i;
+/** a ride that stops in the shot */
+const W_HALT = /\b(?:stops?|stopped|brakes?|braked|halts?|pulls? up|parks?)\b|থামে|থামল|থেমে|ব্রেক/i;
 const W_ON_FOOT = /\bwalk(?:s|ing)? (?:home|to|along|down|through)|on foot|হেঁটে (?:যাচ্ছে|চল|বাড়ি)|হাঁটতে হাঁটতে/i;
 
 const W_QUAKE = /earthquake|quake|tremor|ground shakes|everything shakes|ভূমিকম্প|কেঁপে উঠ|মাটি কাঁপ/i;
@@ -215,9 +220,18 @@ export function shotKit2(o: {
   const busy = o.crowdMod;
 
   // ── the ride first: on a ride the set's own pieces stay home, so it must be what the words really say ──
+  // (the shot's OWN words: a section heading in brackets, "(The Ride: rickshaw splashing…)", is another beat's)
+  const own = ownWords(words);
   const aiRide = readTravel(raw.ride ?? raw.travel);
-  const wordRide = rideFromWords(words, recipe, place, light);
-  const ride = aiRide && (wordRide || VEHICLE.some(([re]) => re.test(words))) ? { ...aiRide, light: aiRide.light === "day" ? (light as Travel["light"]) : aiRide.light } : wordRide;
+  const wordRide = rideFromWords(own, recipe, place, light);
+  let ride = aiRide && (wordRide || (VEHICLE.some(([re]) => re.test(own)) && W_MOVING.test(own))) ? { ...aiRide, light: aiRide.light === "day" ? (light as Travel["light"]) : aiRide.light } : wordRide;
+  // somebody climbs down or gets off: the ride is over in this shot (they cannot step off a rolling rickshaw); a ride
+  // that stops slows to a halt where the words say it does
+  if (ride && W_GET_OFF.test(own)) ride = null;
+  else if (ride && ride.carrier !== "feet") {
+    const at = own.search(W_HALT);
+    if (at >= 0) { const t = Math.max(0.2, Math.min(0.85, at / Math.max(1, own.length))); ride = { ...ride, speedKeys: [{ t: 0, v: 1 }, { t: Math.max(0.05, t - 0.15), v: 1 }, { t, v: 0, ease: "out" as const }, { t: 1, v: 0 }] }; }
+  }
   if (ride && o.budget.rides < 6) { out.travel = ride; o.budget.rides++; }
 
   // ── water: only where somebody is in it, or the place floods ──

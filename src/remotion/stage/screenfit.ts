@@ -1,0 +1,117 @@
+import { H, W } from "./catalog";
+import { CAPTION_LOW, CAPTION_TOP } from "./frame2d";
+
+/**
+ * Where the words and marks laid over the picture go (screen px, 1080×1920), so none of them sits on a face:
+ * the speech bubble, the one-word caption, a shot's fx word, a comic sound word and an emote mark. Pure numbers,
+ * shared by Stage.tsx (which draws them) and scripts/check-overlap.ts (which measures them), so the check sees
+ * exactly what is drawn.
+ */
+export type FaceBox = { who: string; x: number; y: number; r: number };
+export type Rect = { x0: number; y0: number; x1: number; y1: number };
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const rectArea = (b: Rect) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0);
+export const overlapArea = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+/** how far (in face radii) a sound or fx word keeps from a face: a drawn head's hair and ears reach past its radius */
+export const WORD_FACE_MARGIN = 1.25;
+/** a face as a box, `m` times its radius each way */
+export const faceRect = (f: { x: number; y: number; r: number }, m = 1): Rect => ({ x0: f.x - f.r * m, y0: f.y - f.r * m, x1: f.x + f.r * m, y1: f.y + f.r * m });
+/** how much of the faces (with a margin) a box hides, in px² */
+export const faceCover = (b: Rect, faces: readonly FaceBox[], m = 1.08) => faces.reduce((s, f) => s + overlapArea(b, faceRect(f, m)), 0);
+
+// ───────────── emote marks ─────────────
+/** an emote mark's drawn half-size for a face of radius r (EmoteMark: a 160 px box scaled by `size`) */
+export const emoteSize = (r: number) => Math.max(0.7, Math.min(1.25, r / 110));
+/**
+ * Where a person's emote mark goes: beside the top of their head on the side they face, kept wholly inside the
+ * frame; when that side is under the speech bubble or on somebody else's face it goes to the other side, or level
+ * with the face.
+ */
+export function emoteSpot(f: FaceBox, face: 1 | -1, faces: readonly FaceBox[], avoid: readonly Rect[] = []): { x: number; y: number; size: number; box: Rect } {
+  const size = emoteSize(f.r), half = 80 * size * 0.9;
+  const at = (side: number, low = false) => {
+    const x = clamp(f.x + side * f.r * (low ? 1.0 + half / Math.max(1, f.r) : 0.9), half + 8, W - half - 8), y = clamp(low ? f.y - f.r * 0.2 : f.y - f.r * 1.05, half + 8, H - half - 8);
+    const box = { x0: x - half, y0: y - half, x1: x + half, y1: y + half };
+    const bad = avoid.reduce((s, b) => s + overlapArea(box, b), 0) + faceCover(box, faces.filter((o) => o.who !== f.who), 0.9);
+    return { x, y, size, box, bad };
+  };
+  const a = at(face);
+  if (a.bad <= 0) return a;
+  // the other side, then level with the face on either side (out from under a bubble above the head)
+  let best = a;
+  for (const c of [at(-face), at(face, true), at(-face, true)]) { if (c.bad < best.bad - 1) best = c; if (best.bad <= 0) break; }
+  return best;
+}
+
+// ───────────── the speech bubble ─────────────
+export type BubbleSpot = { x: number; y: number; bw: number; bh: number; zoom: number; hx: number; down: boolean; cost: number; me: FaceBox | undefined; box: Rect };
+/**
+ * The speech bubble goes where it covers nobody's face (nor an emote mark), near its speaker, above the face when it
+ * can. `speakerX`/`face`: the speaker on the stage, for a speaker the picture does not show (the tail points to
+ * their side). `topMin`: a time stamp owns the top of the frame.
+ */
+export function bubbleSpot(said: string, speaker: { who: string; x: number; face: 1 | -1 }, faces: readonly FaceBox[], topMin = 60, avoid: readonly Rect[] = []): BubbleSpot {
+  const me = faces.find((f) => f.who === speaker.who);
+  // a long line gets smaller type and a wider box, never a wall of text
+  const zoom = said.length > 70 ? 0.74 : said.length > 44 ? 0.86 : 1, cw = 30 * zoom;
+  const bw = Math.max(300, Math.min(800, 170 + said.length * cw)) / zoom;
+  const bh = Math.ceil((said.length * cw) / (bw * zoom - 80)) * 68 * zoom + 84;
+  const hx = me ? me.x : speaker.x < W / 2 ? 0 : W;
+  const xs = [hx - bw / 2 + speaker.face * 50, hx - bw / 2 - 220, hx - bw / 2 + 220, 36, W - bw - 36].map((x) => clamp(x, 30, W - bw - 30));
+  const ys = me ? [me.y - me.r - bh - 64, me.y - me.r - bh - 170, 90, 230, 400, me.y + me.r + 80] : [90, 230];
+  // the box as drawn: scaled by `zoom` about the tail point
+  const drawn = (x: number, y: number, down: boolean): Rect => {
+    const ox = clamp(hx - x, 0, bw), oy = down ? bh : 0;
+    return { x0: x + ox * (1 - zoom), y0: y + oy * (1 - zoom), x1: x + ox * (1 - zoom) + bw * zoom, y1: y + oy * (1 - zoom) + bh * zoom };
+  };
+  let best = { x: xs[0], y: topMin > 60 ? Math.max(topMin, ys[0]) : ys[0], cost: Infinity, down: true };
+  for (const y of ys) for (const x of xs) {
+    if (y < topMin || y + bh > 1560) continue;
+    const down = !me || y + bh / 2 < me.y;
+    const r = drawn(x, y, down);
+    // how much of any face (with a margin) or emote mark the box would hide
+    const cover = faceCover(r, faces) + avoid.reduce((s, b) => s + overlapArea(r, b), 0);
+    // near the speaker is best; over their body (below the face) is the last resort
+    const far = me ? Math.abs(x + bw / 2 - me.x) * 0.5 + Math.abs((down ? y + bh : y) - (down ? me.y - me.r : me.y + me.r)) * 0.4 : 0;
+    const cost = cover * 0.5 + far + (down ? 0 : 1200);
+    if (cost < best.cost) best = { x, y, cost, down };
+  }
+  return { ...best, bw, bh, zoom, hx, me, box: drawn(best.x, best.y, best.down) };
+}
+
+// ───────────── the one-word caption ─────────────
+/** the band a one-word caption at `top` (share of the frame height) covers, screen px */
+export const captionBand = (top: number): Rect => ({ x0: 120, x1: W - 120, y0: top * H - 12, y1: top * H + 160 });
+/**
+ * Where the one-word caption goes (share of the frame height): the usual band low in the picture, or the bottom
+ * when words are on screen; when a face is in that band (a small creature, somebody fallen, a low wide) it moves to
+ * the first band clear of every face: the bottom, then above the people, then the top.
+ */
+export function captionTop(faces: readonly FaceBox[], low: boolean, avoid: readonly Rect[] = []): number {
+  const order = low ? [CAPTION_LOW, CAPTION_TOP, 0.6, 0.2] : [CAPTION_TOP, CAPTION_LOW, 0.6, 0.2];
+  const cost = (t: number) => faceCover(captionBand(t), faces, 0.95) + avoid.reduce((s, b) => s + overlapArea(captionBand(t), b), 0);
+  let best = order[0], bc = cost(best);
+  for (const t of order) { if (bc <= 0) break; const c = cost(t); if (c < bc - 1) { best = t; bc = c; } }
+  return best;
+}
+
+// ───────────── a shot's fx word ─────────────
+/** the box an fx word (104 px type in a 600 px wide box) fills, left/top being the box's corner */
+export const fxRect = (text: string, left: number, top: number): Rect => { const tw = Math.min(600, text.length * 58 + 60); return { x0: left + (600 - tw) / 2, x1: left + (600 - tw) / 2 + tw, y0: top, y1: top + 135 }; };
+/**
+ * Where a shot's fx word (a written sound: "আজান", "FIZZ!") goes: at the piece it comes from, or, when that would
+ * print it on a face or the bubble, just above it, beside it or below it, wherever is clear.
+ */
+export function fxSpot(text: string, at: { x: number; y: number }, faces: readonly FaceBox[], avoid: readonly Rect[] = []): { left: number; top: number } {
+  const L = (x: number) => clamp(x - 300, 20, W - 620), T = (y: number) => clamp(y, 200, 1300);
+  const tries = [[at.x, at.y - 60], [at.x, at.y - 260], [at.x - 330, at.y - 60], [at.x + 330, at.y - 60], [at.x, at.y + 140], [at.x, at.y - 460], [at.x - 330, at.y - 300], [at.x + 330, at.y - 300]];
+  let best = { left: L(tries[0][0]), top: T(tries[0][1]) }, bc = Infinity;
+  for (const [x, y] of tries) {
+    const s = { left: L(x), top: T(y) }, r = fxRect(text, s.left, s.top);
+    const c = faceCover(r, faces, WORD_FACE_MARGIN) + avoid.reduce((n, b) => n + overlapArea(r, b), 0);
+    if (c < bc - 1) { best = s; bc = c; }
+    if (bc <= 0) break;
+  }
+  return best;
+}

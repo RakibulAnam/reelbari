@@ -55,6 +55,9 @@ export const BuildSchema = z.object({
   seatX: z.array(n(-400, 400)).max(3).optional(),
   /** hangs on the wall (a clock, a picture, a window): its bottom edge in cm above the floor */
   hangs: n(0, 300).optional(),
+  /** a vehicle's driver (cm, like `at`, x and height): the saddle or driver's seat top, the handlebar or wheel grip,
+   *  and the pedal crank's centre when it is pedalled. A saddle sits higher than the passengers' bench. */
+  drive: z.object({ seat: z.tuple([n(-400, 400), n(0, 300)]), bar: z.tuple([n(-400, 400), n(0, 300)]), pedals: z.tuple([n(-400, 400), n(0, 300)]).optional() }).optional(),
   parts: z.array(SolidSchema).min(1).max(28),
 });
 export type Build = z.infer<typeof BuildSchema>;

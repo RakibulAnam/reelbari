@@ -400,8 +400,15 @@ function getClient(): true | null {
 const LIMIT = { direct: Number(process.env.LLM_DIRECT_CONCURRENCY) || 120, router: Number(process.env.LLM_ROUTER_CONCURRENCY) || 60 };
 const running = { direct: 0, router: 0 };
 const waiting: Record<"direct" | "router", (() => void)[]> = { direct: [], router: [] };
-async function slot<T>(lane: "direct" | "router", fn: () => Promise<T>): Promise<T> {
-  if (running[lane] >= LIMIT[lane]) await new Promise<void>((r) => waiting[lane].push(r));
+async function slot<T>(lane: "direct" | "router", fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) throw new DOMException("the caller stopped waiting", "AbortError");
+  // a caller that stops waiting while in the queue leaves it: its turn is never taken by nobody
+  if (running[lane] >= LIMIT[lane]) await new Promise<void>((r, no) => {
+    const go = () => { signal?.removeEventListener("abort", quit); r(); };
+    const quit = () => { const i = waiting[lane].indexOf(go); if (i >= 0) waiting[lane].splice(i, 1); no(new DOMException("the caller stopped waiting", "AbortError")); };
+    signal?.addEventListener("abort", quit, { once: true });
+    waiting[lane].push(go);
+  });
   running[lane]++;
   try { return await fn(); } finally { running[lane]--; waiting[lane].shift()?.(); }
 }
@@ -479,8 +486,10 @@ const routerReasoning = (role: Role): Record<string, unknown> | undefined => {
   const v = (process.env.LLM_ROUTER_REASONING ?? (role === "director" || role === "brief" || role === "analysis" || role === "creature" ? "low" : "off")).trim().toLowerCase();
   return v === "default" ? undefined : v === "off" ? { enabled: false } : { effort: v === "medium" || v === "high" ? v : "low", exclude: true };
 };
-export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
   const now = Date.now();
+  const signal = opts.signal;
+  if (signal?.aborted) throw new DOMException("the caller stopped waiting", "AbortError");
   const all = env.llm().roles[role].filter((m) => clientFor(m));
   if (!all.length) throw new Error("No AI provider is configured");
   // a model that just kept failing is left alone for a few minutes: the next call goes straight to the next one
@@ -511,17 +520,17 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
         const cacheName = spec.startsWith("direct:") && head?.role === "system" && typeof head.content === "string" ? await cachedSystem(model, head.content) : null;
         const whole = params;
         const lean = cacheName ? ({ ...params, messages: params.messages.slice(1), extra_body: { google: { cached_content: cacheName } } } as typeof params) : params;
-        const send0 = (p: typeof params, reasoning: Record<string, unknown> | undefined) => slot(spec.startsWith("direct:") ? "direct" : "router", () => ai.chat.completions.create({ ...p, model, ...(spec.startsWith("direct:") ? { reasoning_effort: thinking ?? "low" } : {}), ...(!spec.startsWith("direct:") ? ({ reasoning } as object) : {}) }, { timeout }));
+        const send0 = (p: typeof params, reasoning: Record<string, unknown> | undefined) => slot(spec.startsWith("direct:") ? "direct" : "router", () => ai.chat.completions.create({ ...p, model, ...(spec.startsWith("direct:") ? { reasoning_effort: thinking ?? "low" } : {}), ...(!spec.startsWith("direct:") ? ({ reasoning } as object) : {}) }, { timeout, ...(signal ? { signal } : {}) }), signal);
         const send = (reasoning: Record<string, unknown> | undefined) => (cacheName ? send0(lean, reasoning).catch((err) => {
           // only a problem with the cache itself (expired, deleted, not accepted) sends the request whole; any other error is the caller's
-          if (!(err instanceof Error) || !/cach/i.test(err.message)) throw err;
+          if (!(err instanceof Error) || !/cach/i.test(err.message) || signal?.aborted) throw err;
           forgetCache(cacheName); console.warn(`[prompt cache] not used for this call: ${err.message.slice(0, 120)}`);
           return send0(whole, reasoning);
         }) : send0(whole, reasoning));
         // some router models cannot have their reasoning switched off (they answer 400): those think a little, and are remembered
         const LOW = { effort: "low", exclude: true };
         const res = await send(MUST_REASON.has(spec) && routerReasoning(role)?.enabled === false ? LOW : routerReasoning(role)).catch((err) => {
-          if (err instanceof OpenAI.APIError && err.status === 400 && /reasoning is mandatory/i.test(err.message)) { MUST_REASON.add(spec); return send(LOW); }
+          if (err instanceof OpenAI.APIError && err.status === 400 && /reasoning is mandatory/i.test(err.message)) { MUST_REASON.add(spec); if (signal?.aborted) throw err; return send(LOW); }
           throw err;
         });
         // a router can answer 200 with an empty choice when its upstream failed (a filtered answer is the caller's: a refusal)
@@ -536,6 +545,8 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
       } catch (err) {
         // the model's safety block, sent as an error: the same answer from every retry, so none is made
         if (isBlockedError(err)) throw new RefusalError();
+        // the caller stopped waiting: no retry, no next model, nobody marked down for it
+        if (signal?.aborted) throw err;
         last = err;
         const status = err instanceof OpenAI.APIError ? err.status : undefined;
         if (status === 400) {
@@ -1135,12 +1146,12 @@ function scriptTimeline(input: GenerateInput, layout: Layout): SceneTimeline {
 // the token limit, which cost 10-15 s a call and timed the director and the cameraman out. The prompts say
 // "JSON only" and the answers are read leniently.
 export const studioCall: import("./studio").Caller = async (role, req) => {
-  const ask = (strict: boolean) => chat(role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0 });
+  const ask = (strict: boolean) => chat(role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.signal ? { signal: req.signal } : {}) });
   try {
     return (await ask(true)).choices[0]?.message?.content ?? "";
   } catch (err) {
     // a provider that rejects the JSON mode or the token limit is asked plainly (the prompt already says JSON only)
-    if (err instanceof OpenAI.APIError && err.status === 400) return (await ask(false)).choices[0]?.message?.content ?? "";
+    if (err instanceof OpenAI.APIError && err.status === 400 && !req.signal?.aborted) return (await ask(false)).choices[0]?.message?.content ?? "";
     throw err;
   }
 };
@@ -1178,6 +1189,6 @@ export async function directStage(timeline: SceneTimeline, opts: { note?: string
   const left = timeLeft();
   const until = Number.isFinite(left) ? Date.now() + left - 10_000 : undefined;
   const { timeline: staged, notes, ok, degraded } = await runStudio(timeline, call, { reuse: opts.reuse, ...(until !== undefined ? { until } : {}), ...(opts.series ? { series: opts.series } : {}) });
-  if (degraded) console.warn(`[studio] degraded: no AI role answered for "${timeline.title.slice(0, 60)}"; the staging is code-made`);
+  if (degraded) console.warn(`[studio] degraded: the director and camera (or every role) fell back for "${timeline.title.slice(0, 60)}"; the staging is code-made`);
   return { timeline: staged, notes, ok: ok && !degraded };
 }

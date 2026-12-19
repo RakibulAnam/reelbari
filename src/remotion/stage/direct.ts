@@ -1,8 +1,8 @@
 import { cleanStagingV1 } from "./v1clean";
 import { z } from "zod";
 import type { SceneTimeline } from "../schema";
-import { BACKDROPS, FLOOR, LIGHTS, PIECES, layoutSet, type Layout, type SetPlan } from "./catalog";
-import { ACTS, HOLDS, MOODS, poseFor, type Act, type Held, type Mood } from "./rig";
+import { BACKDROPS, FLOOR, LIGHTS, PIECES, W, layoutSet, type Layout, type SetPlan } from "./catalog";
+import { ACTS, HOLDS, MOODS, groundPoseFor, poseFor, type Act, type Held, type Mood } from "./rig";
 import { ACTION_KINDS, EMOTES, VFX_KINDS, WEATHERS, type Action, type ActorKey, type CamKey, type Curve, type Emote, type Intensity, type SetKey, type Shot, type Staging, type Vfx, type VfxKind, type Weather } from "./types";
 import { ACTOR_V2_KEYS, CAM_V2_KEYS, SHOT_V2_KEYS, STAGING_V2_KEYS, cleanStaging, minorsOf, readActorV2, readCamV2, readShotIds, readShotV2, readStagingV2, readTextFx, type ShotCtx } from "./contract";
 import { readEras } from "./eras";
@@ -127,6 +127,9 @@ export function cleanSet(s: Direction["sets"][number], things: Set<string>, need
 }
 
 /** Turns a direction into a staging for this timeline. `notes` say what had to be put right. */
+/** acts a body cannot do sitting down: a seated actor given one stands up first */
+const STAND_UP = new Set<Act>(["run", "tiptoe", "throw", "swing", "cheer", "handsHips"]);
+
 export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan[]): { staging: Staging; notes: string[] } {
   const d = DirectionSchema.parse(raw);
   const notes: string[] = [];
@@ -185,7 +188,8 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
       const taken = new Set([...here].filter(([w]) => w !== who).map(([, sp]) => sp));
       // two people never stand on top of each other: a standing spot must be clear of everybody else
       const others = [...here].filter(([w, sp]) => w !== who && L.spots[sp] && !sp.endsWith(".outside") && !sp.startsWith("off")).map(([, sp]) => L.spots[sp]);
-      const crowded = (n: string) => { const s = L.spots[n]; return s.kind === "stand" && !n.startsWith("off") && !n.endsWith(".outside") && others.some((o) => o.kind !== "lie" && (o.kind !== "stand" ? Math.abs(o.y - s.y) < 440 && Math.abs(o.x - s.x) < MIN : Math.abs(o.y - s.y) < 60 && Math.abs(o.x - s.x) < (s.y < FLOOR + 300 ? 170 : MIN))); };
+      // …nor in another row straight behind (or in front of) somebody, where one head would hide the other
+      const crowded = (n: string) => { const s = L.spots[n]; return s.kind === "stand" && !n.startsWith("off") && !n.endsWith(".outside") && others.some((o) => o.kind !== "lie" && (o.kind !== "stand" ? Math.abs(o.y - s.y) < 440 && Math.abs(o.x - s.x) < MIN : Math.abs(o.y - s.y) < 60 ? Math.abs(o.x - s.x) < (s.y < FLOOR + 300 ? 170 : MIN) : Math.abs(o.y - s.y) < 300 && Math.abs(o.x - s.x) < 200 * Math.max(1, (o.scale + s.scale) / 2))); };
       if (L.spots[want] && !taken.has(want) && !crowded(want)) return want;
       const near = L.spots[want] ?? L.spots.center;
       const open = Object.entries(L.spots).filter(([n, sp]) => !taken.has(n) && sp.kind === "stand" && !n.startsWith("off") && !n.endsWith(".outside") && !n.endsWith(".behind") && !n.endsWith(".in"));
@@ -223,7 +227,14 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
       if (!who || (cast.size && !cast.has(who))) { if (who) notes.push(`scene ${i + 1}: "${who}" is not in the cast`); continue; }
       const key: ActorKey = { t: t01(a.at) };
       let spot = resolveSpot(a.spot, who);
-      const was = here.get(who);
+      let was = here.get(who);
+      // somebody walking on comes in from the side nearer where they are going, not across the whole stage
+      // (through whoever stands in the middle)
+      if (was && spot && /^off(Left|Right)$/.test(was) && L.spots[spot] && !spot.startsWith("off")) {
+        const nearer = L.spots[spot].x > W / 2 ? "offRight" : "offLeft";
+        const k0 = (actors[who] ?? []).filter((k) => k.at === was).pop();
+        if (nearer !== was && L.spots[nearer] && k0) { k0.at = nearer; here.set(who, nearer); was = nearer; }
+      }
       if (!spot && !was) spot = free("center", who);
       if (spot === "off") { key.at = "off"; here.delete(who); (actors[who] ??= []).push(key); continue; }
       if (spot && spot !== was) {
@@ -241,9 +252,16 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
           if (to !== sp2) { here.set(w2, to); (actors[w2] ??= []).push({ t: key.t, at: to, walk: true }); }
         }
       }
-      const now = L.spots[here.get(who)!];
+      let now = L.spots[here.get(who)!];
       const act = things.has(who) ? "idle" : (pick(ACTS, a.act, "idle") as Act);
-      if (a.act || key.at) key.pose = poseFor(act, now.kind);
+      // somebody seated who is now asked to run, creep, throw, swing, cheer or stand akimbo gets up first: to the
+      // front of the piece they sat on (or the open floor), never "running" from a chair
+      if (now?.kind === "sit" && !key.at && STAND_UP.has(act)) {
+        const cur = here.get(who)!, pid = cur.split(".")[0];
+        const up = free(L.spots[`${pid}.front`] ? `${pid}.front` : "center", who);
+        if (up && up !== cur && L.spots[up]) { key.at = up; key.walk = false; here.set(who, up); now = L.spots[up]; notes.push(`scene ${i + 1}: ${who} gets up from ${cur} to ${act}`); }
+      }
+      if (a.act || key.at) key.pose = now.ground && now.kind === "sit" ? groundPoseFor(act) : poseFor(act, now.kind);
       if (a.mood) key.mood = pick(MOODS, a.mood, "neutral") as Mood;
       // a hand holds one of the rig's own items, or a thing designed for this story (and never itself)
       // Phase 3: a prop the grip table knows (an umbrella, a kettle, a broom) is held too, drawn in a shaped hand

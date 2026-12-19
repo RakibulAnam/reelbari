@@ -5,7 +5,8 @@ import { EMOTES, VFX_KINDS } from "../../remotion/stage/types";
 import { arr, ask, bool, num, str, type Caller, type Source } from "./ask";
 import type { Brief, BriefScene } from "./brief";
 import type { BuiltPiece } from "./builds";
-import { cuesIn, effectsFromWords } from "./effects";
+import { cuesIn, effectsFromWords, maskNames } from "./effects";
+import { beatsFromWords, DRIVER_WORDS, FALL_WORDS, ownWords, sitsIn, STANDS, type Beat } from "./beats";
 import { KitShotSchema, type KitShotRaw } from "./kit";
 import { KIT2_PROMPT, Kit2ShotSchema, type Kit2ShotRaw } from "./kit2";
 import { STAFF } from "./staff";
@@ -40,6 +41,12 @@ export type RunContext = {
   spots: { name: string; kind: string }[];
   /** pieces to switch on as the run starts (a TV, a lamp at night) */
   practicals: string[];
+  /** the cast's ids and names (and the designed things'), taken out of the words before effects are read from them */
+  names?: string[];
+  /** id -> the names the script calls them by, for reading who does what in the words */
+  aliases?: Record<string, string[]>;
+  /** small designed things that can be held (ids) */
+  things?: string[];
 };
 
 const EXAMPLE = {
@@ -55,7 +62,7 @@ You block the actors for a run of scenes that all play in ONE set that is alread
 You do NOT decide: the camera, the set, who is in a scene (given as "seen"), costumes, colours.
 
 "shots": exactly one per scene, in order. A shot is { n, actors, pieces, fx }:
-- actors: only what CHANGES in this scene: { who, at, spot, act, mood, hold, emote }. "at" is when, 0 (start) to 1. Everything carries over to the next scene; give each person a spot the first time they are seen.
+- actors: only what CHANGES in this scene: { who, at, spot, act, mood, hold, emote }. "at" is when, 0 (start) to 1. Everything carries over to the next scene; give each person a spot the first time they are seen. Somebody seated stays seated until you give them a new spot: when they get up, get off, or walk away, give the spot they go to (a piece's ".front", or "left"/"center"/"right"). The puller or driver of a vehicle takes its ".driver" spot, the passengers its ".seat".
   spot: one of the set's spots listed in the brief (a seat, a bed, behind a counter, in a doorway, in front of a piece), or the open floor: left | center | right, or out of frame: offLeft | offRight.
   act: ${ACTS.join(" | ")}. The engine picks the standing, seated or lying version from the spot.
   mood: ${MOODS.join(" | ")}.
@@ -143,7 +150,7 @@ export type BlockingRaw = z.infer<typeof BlockingSchema>;
 
 /** effects that are magic, not weather or cooking: kept only in a story that has magic in it */
 const SPELL_KINDS = new Set(["bolt", "beam", "shield", "runes"]);
-const MAGIC_WORDS = /\b(?:magic\w*|spells?|wands?|wizards?|witch\w*|sorcer\w*|enchant\w*|curses?|jinn|djinn|genie|ghosts?|spirits?|superhero\w*|super ?powers?|magical powers?|laser|robots?|aliens?|sci-?fi|fantasy|jadu)\b|জাদু|যাদু|মন্ত্র|জাদুকর|ডাইনি|জ্বীন|জিন|ভূত|অভিশাপ|তন্ত্র|অলৌকিক|সুপারহিরো/i;
+const MAGIC_WORDS = /\b(?:magic\w*|spells?|wands?|wizards?|witch\w*|sorcer\w*|enchant\w*|curses?|jinn|djinn|genie|ghosts?|spirits?|superhero\w*|super ?powers?|magical powers?|lasers?|aliens?|sci-?fi|fantasy|jadu)\b|জাদু|যাদু|মন্ত্র|জাদুকর|ডাইনি|জ্বীন|জিন|ভূত|অভিশাপ|তন্ত্র|অলৌকিক|সুপারহিরো/i;
 const ACT_FOR: Record<Mood, string> = { happy: "cheer", sad: "slump", angry: "handsHips", shock: "startled", nervous: "think", stern: "armsCrossed", deadpan: "shrug", sleepy: "slump", neutral: "point" };
 const OFF = (spot: string | undefined) => !!spot && /^off/i.test(spot);
 /** who a scene is about: its speaker, and whoever on stage its line or its shot names ("gull" names a seagull) */
@@ -160,22 +167,35 @@ export function subjectsOf(s: Pick<BriefScene, "line" | "seen" | "speaker">, pre
  * the brief lists a third; everybody seen has a place; every scene has something happening in it.
  */
 export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunContext, cast: Set<string>, alive: Set<string>, language: "bn" | "en" = "bn", carry?: Map<string, string>): ShotOut[] {
-  const storyMagic = MAGIC_WORDS.test([brief.logline, brief.genre, ...(brief.scenes ?? []).map((x) => x.seen)].filter((x) => typeof x === "string").join(" "));
+  // (a name is no magic: a boy called Bolt, a girl called Jinn)
+  const names = [...(run.names ?? []), ...cast];
+  const storyMagic = MAGIC_WORDS.test(maskNames([brief.logline, brief.genre, ...(brief.scenes ?? []).map((x) => x.seen)].filter((x) => typeof x === "string").join(" "), names));
   // a run cut into several calls carries on where the call before it left everybody
   const stage = carry ?? new Map<string, string>();
+  // who holds each designed thing now: one thing is in one hand (an umbrella handed over leaves the giver's hand)
+  const holder = new Map<string, string>();
   const continued = stage.size > 0;
   const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
   const door = run.pieces.find((p) => p.order.use === "doorway")?.order.id;
   const has = (name: string) => run.spots.some((s) => s.name === name);
   /** where somebody goes when nobody said: on the piece the line is about when it takes people, else an open side */
-  const home = (who: string, s: BriefScene, sceneIdx: number): string => {
+  const home = (who: string, s: BriefScene, sceneIdx: number, start?: string): string => {
     const taken = new Set(stage.values());
+    // where the words have them as the shot starts (on the seat they climb down from, at the handlebars they pedal)
+    if (start && has(start) && !taken.has(start)) return start;
+    // a seat, a bed or a ride only when the shot's own words seat somebody, and never for one the words keep on their
+    // feet: a scene about a bench is not everybody sitting down; whoever pulls or drives sits at the front
+    const words = ownWords(s.seen ?? "");
+    const seated = sitsIn(words) && !(STANDS.test(words) && !/\b(?:sits?|sitting|seated|lies?|lying)\b|বসে|শুয়ে/i.test(words));
+    const drives = DRIVER_WORDS.test(`${who} ${(run.aliases?.[who] ?? []).join(" ")}`);
     if (!alive.has(who)) for (const p of run.pieces) {
       if (!(s.focus === p.order.id || p.order.usedBy.includes(sceneIdx))) continue;
-      // lying or sitting on it, riding it (a passenger before the driver), or standing behind it
-      const rank = (n: string) => (n.endsWith(".lie") ? 0 : n.endsWith(".seat") ? 1 : /\.sit\d*$/.test(n) ? 2 : n.endsWith(".behind") ? 3 : n.endsWith(".driver") ? 4 : 9);
+      // lying or sitting on it, riding it (a passenger in the seat, the puller at the front), or standing behind it
+      const rank = (n: string) => (drives && n.endsWith(".driver") ? -1 : seated && n.endsWith(".lie") ? 0 : seated && n.endsWith(".seat") ? 1 : seated && /\.sit\d*$/.test(n) ? 2 : n.endsWith(".behind") ? 3 : seated && n.endsWith(".driver") ? 4 : 9);
       const own = run.spots.map((sp) => sp.name).filter((n) => n.startsWith(`${p.order.id}.`) && rank(n) < 9 && !taken.has(n)).sort((x, y) => rank(x) - rank(y))[0];
-      if (own && who === (s.present[0] ?? who)) return own;
+      // a ride takes its passengers too: when the words seat people on a vehicle, the second rider sits beside the first
+      const ride = seated && (p.order.use === "vehicle" || /rickshaw|van|cart|boat|cycle|bike/i.test(p.order.id)) && /\.(?:seat\d*|sit\d*)$/.test(own ?? "");
+      if (own && (who === (s.present[0] ?? who) || rank(own) < 0 || ride)) return own;
     }
     // onlookers keep to the back row
     if ((s.watchers ?? []).includes(who)) { const back = ["backLeft", "backRight", "backCenter", "backFarLeft", "backFarRight"].find((n) => has(n) && !taken.has(n)); if (back) return back; }
@@ -190,6 +210,17 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     const actors: Record<string, unknown>[] = [];
     const before = new Map(stage);
     const placed = new Set(stage.keys());
+    // the script's verbs for this shot, read in code (beats.ts): what each person does, as blocking
+    const beats: Beat[] = beatsFromWords(s.seen ?? "", { present, aliases: run.aliases ?? {}, pieces: run.pieces.map((p) => ({ id: p.order.id, what: p.order.what })), spots: run.spots, things: run.things, alive, at: new Map(stage) });
+    // where a beat needs somebody to start: on the seat of what they climb down from or stand up off, at the driver's
+    // spot of what they pedal, on the seat of a ride they are already riding when first seen
+    const startOf = new Map<string, string>();
+    for (const b of beats) {
+      if (startOf.has(b.who) || stage.has(b.who)) continue;
+      const k = b.keys.find((x) => x.who === b.who);
+      if (b.kind === "climbOff") { const veh = String(k?.spot ?? "").split(".")[0]; const seat = run.spots.find((x) => x.name === `${veh}.seat` || (x.name.startsWith(`${veh}.`) && x.kind === "sit" && !x.name.endsWith(".driver")))?.name; if (seat) startOf.set(b.who, seat); }
+      else if ((b.kind === "ride" || b.kind === "sitDown") && typeof k?.spot === "string") { startOf.set(b.who, k.spot); delete k.spot; delete k.walk; }
+    }
     for (const a of [...(given?.actors ?? [])].sort((x, y) => (x.at ?? 0) - (y.at ?? 0))) {
       const who = (a.who ?? "").toLowerCase();
       if (!cast.has(who)) continue;
@@ -198,7 +229,7 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
       if (!present.includes(who)) { if (stage.has(who) && leaving) { actors.push({ who, at: a.at ?? 0, spot: a.spot }); stage.delete(who); } continue; }
       if (actors.filter((x) => x.who === who).length >= 4) continue;
       const key: Record<string, unknown> = { ...a, who };
-      if (!stage.has(who) && !a.spot) key.spot = home(who, s, sceneIdx);
+      if (!stage.has(who) && !a.spot) key.spot = home(who, s, sceneIdx, startOf.get(who));
       if (typeof key.spot === "string") { if (leaving) stage.delete(who); else { stage.set(who, key.spot); placed.add(who); } }
       // a creature has no acts, holds nothing, plays no job and keeps no body state (Phase 3 fields are for people)
       if (alive.has(who)) { delete key.act; delete key.hold; delete key.do; delete key.state; delete key.age; }
@@ -209,12 +240,54 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     // everybody seen is somewhere; a new arrival walks in when the scene is an entrance
     for (const who of present) {
       if (placed.has(who)) continue;
-      const spot = home(who, s, sceneIdx);
+      const spot = home(who, s, sceneIdx, startOf.get(who));
       const arrives = (s.event === "enter" || j > 0 || continued) && !before.has(who) && !alive.has(who);
       if (arrives && door && has(`${door}.outside`) && has(`${door}.in`)) actors.push({ who, at: 0, spot: `${door}.outside` }, { who, at: 0.12, spot: `${door}.in` });
       else if (arrives) actors.push({ who, at: 0, spot: spot === "left" ? "offLeft" : "offRight" }, { who, at: 0.08, spot });
       else actors.push({ who, at: 0, spot });
       stage.set(who, arrives && door && has(`${door}.in`) ? `${door}.in` : spot);
+    }
+    // every scripted beat is performed: what the Director left out of a person's blocking is put in from the words
+    // (a move where the words move them, an act where they act); a creature only moves
+    const wrote = new Map<string, Record<string, unknown>[]>();
+    for (const a of given?.actors ?? []) { const w = (a.who ?? "").toLowerCase(); wrote.set(w, [...(wrote.get(w) ?? []), a as Record<string, unknown>]); }
+    for (const b of beats) {
+      const mine = wrote.get(b.who) ?? [];
+      for (const k0 of b.keys) {
+        const who = String(k0.who);
+        if (!present.includes(who)) continue;
+        const k: Record<string, unknown> = { ...k0 };
+        if (alive.has(who)) { delete k.act; delete k.hold; delete k.do; }
+        const theirs = who === b.who ? mine : wrote.get(who) ?? [];
+        const moves = typeof k.spot === "string";
+        // the Director already moved them (or set what this beat sets): theirs stands
+        if (moves && theirs.some((a) => typeof a.spot === "string" && Number(a.at ?? 0) > 0.02 && a.spot !== stage.get(who))) delete k.spot, delete k.walk;
+        if (k.act && theirs.some((a) => a.act && Number(a.at ?? 0) >= Number(k.at ?? 0) - 0.2)) delete k.act;
+        if (k.hold && theirs.some((a) => a.hold)) delete k.hold;
+        if (k.do && theirs.some((a) => a.do)) delete k.do;
+        if (Object.keys(k).filter((x) => x !== "who" && x !== "at").length === 0) continue;
+        if (typeof k.spot === "string") { if (k.spot === stage.get(who)) { delete k.spot; delete k.walk; if (Object.keys(k).length <= 2) continue; } else if (OFF(k.spot)) stage.delete(who); else stage.set(who, k.spot); }
+        actors.push(k);
+      }
+    }
+    // a seat the words contradict ("both kids hold the seat back", "stands in the rain") is taken away: they stand,
+    // whether the seat was given in this shot or carried over from the last
+    if (STANDS.test(ownWords(s.seen ?? "")) && !sitsIn(s.seen ?? "")) for (const who of present) {
+      const cur = stage.get(who) ?? "";
+      if (alive.has(who) || !/\.(?:seat|sit\d*|lie)$/.test(cur)) continue;
+      const free = ["left", "right", "center"].find((n) => ![...stage.values()].includes(n));
+      if (!free) continue;
+      const mine = actors.find((a) => a.who === who && a.spot === cur && Number(a.at ?? 0) <= 0.02);
+      if (mine) mine.spot = free; else actors.push({ who, at: 0, spot: free });
+      stage.set(who, free);
+    }
+    // one thing, one hand: whoever takes a designed thing takes it from whoever had it
+    for (const a of [...actors].sort((x, y) => Number(x.at ?? 0) - Number(y.at ?? 0))) {
+      const th = typeof a.hold === "string" ? a.hold.toLowerCase() : "";
+      if (!th || th === "none" || th === "null" || !(run.things ?? []).includes(th)) continue;
+      const had = holder.get(th);
+      if (had && had !== a.who && stage.has(had)) actors.push({ who: had, at: Math.max(0, Number(a.at ?? 0) - 0.02), hold: "none" });
+      holder.set(th, String(a.who));
     }
     // the stage is never crowded: whoever the line is not about steps out
     const on = () => [...stage].filter(([, sp]) => !OFF(sp) && !sp.endsWith(".outside")).map(([w]) => w);
@@ -239,7 +312,9 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     if (j === 0) for (const id of run.practicals) if (!pieces.some((p) => p.piece === id && p.on !== undefined)) pieces.push({ at: 0, piece: id, on: 1 });
     // what happens is played: the director's own actions, or else what the brief says happens here
     const want = (s.happens ?? []);
-    const written = (given?.actions ?? []).filter((x) => x.kind && (x.who || x.kind === "fall" || (x.kind === "lift" && x.to)));
+    // a fall the Director made up is not played: somebody falls only where the words say so
+    const falls = FALL_WORDS.test(`${s.seen ?? ""} ${s.line ?? ""}`) || want.some((h) => h.kind === "fall");
+    const written = (given?.actions ?? []).filter((x) => x.kind && (x.who || x.kind === "fall" || (x.kind === "lift" && x.to)) && (x.kind !== "fall" || falls));
     const actions: Record<string, unknown>[] = written.length >= want.length && written.length ? written.map((x) => ({ ...x, at: x.at ?? 0.45 })) : want.map((h, k) => ({ ...h, at: Math.min(0.75, 0.38 + k * 0.22) }));
     // and everybody takes it: each in their own way, a beat apart, unless the director already had them react after it
     const firstAt = actions.length ? Number(actions[0].at ?? 0.45) : -1;
@@ -260,12 +335,13 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     const words = s.seen ?? "";
     // spell light (a bolt, a beam, a shield, runes) only in a story with magic in it, or where the shot's words name
     // that very effect: a director once put a glowing shield round a girl on her father's shoulders in a rain story
-    const spelled = storyMagic || MAGIC_WORDS.test(words), named = new Set(cuesIn(words).map((c) => c.kind));
+    const spelled = storyMagic || MAGIC_WORDS.test(maskNames(words, names)), named = new Set(cuesIn(words, names).map((c) => c.kind));
     vfx = vfx.filter((v) => !SPELL_KINDS.has(String(v.kind)) || spelled || named.has(v.kind as never));
     if (words) {
       const doer = present.includes(s.speaker) ? s.speaker : present[0];
-      const read = effectsFromWords(words, doer, present.find((w) => w !== doer), run.pieces.map((p) => ({ id: p.order.id, what: p.order.what })));
-      if (!vfx.length) vfx = read.vfx;
+      const read = effectsFromWords(words, doer, present.find((w) => w !== doer), run.pieces.map((p) => ({ id: p.order.id, what: p.order.what })), names);
+      // the code's own reading is gated like the Director's: spell light only in a story or a shot with magic in it
+      if (!vfx.length) vfx = read.vfx.filter((v) => !SPELL_KINDS.has(v.kind) || spelled);
       if (read.lift && !actions.some((a) => a.kind === "lift")) actions.push({ kind: "lift", at: 0.3, ...read.lift });
     }
     actors.sort((x, y) => Number(x.at ?? 0) - Number(y.at ?? 0));

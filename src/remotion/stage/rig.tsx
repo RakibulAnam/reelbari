@@ -104,6 +104,19 @@ export function poseFor(act: Act, kind: "stand" | "sit" | "lie"): PoseName {
   return name;
 }
 for (const a of ACTS) poseFor(a, "sit");
+/** cross-legged on the floor, a mat or a pati: the spot is the floor under the hip */
+const GROUND_LEGS = { legN: [80, -96] as [number, number], legF: [78, -100] as [number, number], hip: 20 };
+/**
+ * What an actor is doing on the floor (a mat, a pati, the ground at a prayer or a picnic): the act's upper body over
+ * crossed legs. Registered as `ground:<act>` so a stored staging names it like any other pose.
+ */
+export function groundPoseFor(act: Act): PoseName {
+  if (act === "sleep") return "lie";
+  const name = `ground:${act}`;
+  if (!POSES[name]) { const up = POSES[poseFor(act, "sit")] ?? POSES.sit; POSES[name] = { ...up, lean: up.lean + 4, ...GROUND_LEGS }; }
+  return name;
+}
+for (const a of ACTS) groundPoseFor(a);
 
 /** A step of the walk cycle (phase 0..1). */
 export function walkPose(phase: number): Pose {
@@ -181,6 +194,8 @@ export type ActorDraw = {
   figure?: Figure | Record<string, unknown>;
   /** how the body is moving, for what swings (hair, orna, anchal); absent, it stands and only the air moves */
   motion?: BodyMotion;
+  /** astride a saddle or at a vehicle's wheel (ride.ts): a lungi is hitched up to the knee, a long skirt gathered */
+  riding?: boolean;
 };
 const figCache = new WeakMap<object, Figure | null>();
 /** the figure an actor is drawn as, if any: read leniently once per stored object, never throws */

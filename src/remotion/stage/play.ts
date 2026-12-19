@@ -17,6 +17,8 @@ import { toneAt } from "./tone";
 import { eraAt } from "./eras";
 import { minorsOf } from "./contract";
 import { camMoveAt } from "./camera2";
+import { busyArm, dimsFor, fitRide, rigFor } from "./ride";
+import type { RideRig } from "./ride";
 import { contactsFor, contactsNear } from "./contact";
 
 /**
@@ -56,7 +58,11 @@ export type ActorNow = { who: string; x: number; y: number; scale: number; layer
   /** Phase 3: the composed body this actor is drawn as (character/body), present only when the character carries one */
   fig?: Figure;
   /** Phase 3: while a composed body walks, its gait, the stage px it covers per frame and where it is in the cycle */
-  stride?: { gait: Gait; vx: number; phase: number } };
+  stride?: { gait: Gait; vx: number; phase: number };
+  /** riding: the seat's handlebar, pedals and saddle in this body's own frame (ride.ts); the pose is fitted to it last */
+  ride?: RideRig;
+  /** a designed character's own height (1 an average grown-up), already in `scale`: a seat that sets the scale keeps it */
+  tall?: number };
 
 /** the newest value of a v2 field on an actor's keys up to global frame g */
 function latest<K extends "scale" | "age" | "depth" | "swim" | "float" | "on">(keys: readonly (ActorKey & { f: number })[], g: number, k: K): ActorKey[K] | undefined {
@@ -142,6 +148,124 @@ export const headOf = (a: ActorNow) => { if (a.thingPx) return { x: a.x, y: a.y 
 export const pointOf = (a: ActorNow, key: "haN" | "hip" | "chest") => { if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.36 }; const s = jointsOf(a); return { x: a.x + s[key].x * a.face * a.scale, y: a.y + s[key].y * a.scale }; };
 
 
+/**
+ * Somebody who has arrived on a driver's seat (a rickshaw's saddle): their pose is fitted to it, the hip on the saddle,
+ * feet on the pedals and hands on the handlebar (ride.ts). A seated act keeps its near arm (a wave); anybody walking
+ * there or lying down is left as they are.
+ */
+function onRide(a: ActorNow, sp: Spot | undefined, fig: Figure | null): ActorNow {
+  if (!sp?.ride || a.walking || a.moveT < 1 || a.lift || a.pose.lean < -45) return a;
+  try {
+    const face = (sp.face ?? a.face) as 1 | -1;
+    const ride = { ...rigFor(sp.ride, { x: sp.x, y: sp.y }, face, { x: a.x, y: a.y }, a.scale, a.face, 0), keepNear: busyArm(a.pose) };
+    return { ...a, ride, pose: fitRide(a.pose, ride, dimsFor(fig)) };
+  } catch { return a; }
+}
+
+/**
+ * Nobody's head hides behind somebody else's: a person standing in the back row straight behind somebody in front
+ * (an onlooker put behind the lead, somebody in front of the puller on a parked rickshaw, two put on one spot) steps
+ * aside, away from the other, just far enough that both faces show. Whoever stands on the open floor further back
+ * moves; somebody seated on a piece never does (the one standing in front of them moves instead). The step fades
+ * out while either of them is in the middle of a walk, so nobody jumps.
+ */
+export function makeRoom(actors: ActorNow[]): ActorNow[] {
+  const people = actors.filter((a) => !a.lift && !a.thingPx && !a.spot.startsWith("off") && !a.spot.endsWith(".outside"));
+  if (people.length < 2) return actors;
+  const movable = (a: ActorNow) => a.layer === "floor" && (!a.spot.includes(".") || /\.(front|behind)$/.test(a.spot));
+  const settled = (a: ActorNow) => (a.walking ? clamp((Math.abs(a.moveT - 0.5) - 0.35) / 0.15) : 1);
+  const dx = new Map<string, number>(people.map((a) => [a.who, 0]));
+  const headNow = (a: ActorNow) => { const h = headOf(a); return { x: h.x + dx.get(a.who)!, y: h.y }; };
+  /** how much a head at x (for person m) would overlap everybody else's */
+  const clash = (m: ActorNow, x: number) => {
+    const hy = headOf(m).y;
+    let n = 0;
+    for (const o of people) { if (o === m || Math.abs(o.y - m.y) > 420) continue; const ho = headNow(o), rr = DIM_HEAD * (m.scale + o.scale) * 1.05; if (Math.abs(ho.y - hy) < rr) n += Math.max(0, rr - Math.abs(ho.x - x)) * settled(o); }
+    return n + (x < 90 ? 90 - x : x > 990 ? x - 990 : 0) * 2;
+  };
+  // a few passes, each settling one clash at a time against where everybody already is, so two people moving out of
+  // one clash never walk into each other
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
+      const p = people[i], q = people[j];
+      const w = Math.min(settled(p), settled(q));
+      if (w <= 0 || Math.abs(p.y - q.y) > 420) continue;
+      const hp = headNow(p), hq = headNow(q), rr = DIM_HEAD * (p.scale + q.scale) * 1.05;
+      if (Math.abs(hp.y - hq.y) > rr) continue;
+      const gap = Math.abs(hp.x - hq.x);
+      if (gap >= rr - 1) continue;
+      // the one further back moves when they stand on the floor, else the one in front (either, when that one has
+      // no room); a step aside, never a walk across the stage: at most about a body's width
+      const first = Math.abs(p.y - q.y) <= 40 ? (movable(q) ? q : p) : p.y < q.y ? (movable(p) ? p : q) : movable(q) ? q : p;
+      const tryStep = (m: ActorNow) => {
+        if (!movable(m)) return null;
+        const o = m === p ? q : p, hm = headNow(m), ho = headNow(o);
+        const away = hm.x !== ho.x ? Math.sign(hm.x - ho.x) : m.x < 540 ? -1 : 1, cap = 190 * m.scale;
+        // to whichever side of the other is clear (away from them first)
+        const opts = [away, -away].map((sd) => clamp(ho.x + sd * rr - (hm.x - dx.get(m.who)!), -cap, cap));
+        const pick = opts.map((d) => ({ d, c: clash(m, headOf(m).x + d) })).sort((x, y) => x.c - y.c || Math.abs(x.d) - Math.abs(y.d))[0];
+        // a crowded row with no room anywhere: stay (stepping into the next head is no better)
+        return pick.c <= clash(m, hm.x) * 0.6 && Math.abs(pick.d * w - dx.get(m.who)!) >= 0.5 ? { m, d: pick.d } : null;
+      };
+      const step = tryStep(first) ?? tryStep(first === p ? q : p);
+      if (!step) continue;
+      // the full step, scaled by how settled both are (so the step grows and fades with their walks)
+      dx.set(step.m.who, step.d * w);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  if (![...dx.values()].some((d) => Math.abs(d) > 0.5)) return actors;
+  return actors.map((a) => (dx.get(a.who) ? { ...a, x: clamp(a.x + dx.get(a.who)!, 70, 1010) } : a));
+}
+const DIM_HEAD = 74;
+
+/** how far upstage (stage px at scale 1) a walker steps to pass behind somebody, and how much smaller they get there */
+export const PASS_UP = 170, PASS_SHRINK = 0.1;
+/**
+ * Nobody walks through anybody. A walk across the floor that passes somebody standing (or walking slower, or going
+ * the other way) on about the same line bends upstage around them: the walker steps back and a little smaller
+ * as they near the other, passes behind (the stage draws the nearer one in front), and comes back down to the
+ * line after. The bend grows and dies with the distance between the two and is nothing at either end of the
+ * walk, so the walk starts and ends on its spots. Two walkers crossing: the one further upstage, else the one
+ * named later, goes behind.
+ */
+export function passBehind(actors: ActorNow[], spots: Layout["spots"]): ActorNow[] {
+  const walkers = actors.filter((a) => a.walking && a.layer === "floor" && !a.lift);
+  if (!walkers.length || actors.length < 2) return actors;
+  const bent = new Map<string, number>();
+  for (const a of walkers) {
+    const src = a.from ? spots[a.from] : undefined, dest = spots[a.spot];
+    if (!src || !dest) continue;
+    const lo = Math.min(src.x, dest.x), hi = Math.max(src.x, dest.x);
+    if (hi - lo < 120) continue;
+    let up = 0;
+    for (const o of actors) {
+      if (o === a || o.layer !== "floor" || o.lift || o.thingPx && o.thingPx < 260) continue;
+      // two walkers: one of them goes behind
+      if (o.walking && walkers.includes(o)) {
+        const oy = o.y, ay = a.y;
+        if (Math.abs(oy - ay) < 1 ? o.who > a.who : oy < ay) continue;
+      }
+      if (Math.abs(o.y - a.y) > 90 * Math.max(a.scale, o.scale)) continue;
+      // only somebody the walk goes past, not somebody standing at either end of it
+      if (o.x <= lo + 60 || o.x >= hi - 60) continue;
+      const reach = (o.thingPx ? o.thingPx * 0.45 : 150 * o.scale) + 150 * a.scale;
+      const near = clamp(1 - Math.abs(a.x - o.x) / reach);
+      up = Math.max(up, near * near * (3 - 2 * near));
+    }
+    // nothing at either end of the walk
+    const ends = clamp(Math.min(a.moveT, 1 - a.moveT) / 0.12);
+    if (up * ends > 0.001) bent.set(a.who, up * ends);
+  }
+  if (!bent.size) return actors;
+  return actors.map((a) => {
+    const k = bent.get(a.who);
+    return k ? { ...a, y: a.y - PASS_UP * a.scale * k, scale: a.scale * (1 - PASS_SHRINK * k) } : a;
+  });
+}
+
 export type Play = ReturnType<typeof playScene>;
 /**
  * Who is where at global frame g in shot `index`, before any action pulls them about: the set, its layout, the
@@ -178,9 +302,10 @@ export function castAt(timeline: SceneTimeline, index: number, g: number) {
     if (a && th) return { ...a, thingPx: Math.min(780, (th.height ?? 1) * 600) };
     // a designed character has its own height: a child is small wherever it stands, sits or lies
     const tall = a && !fig ? heightOf(char) : 1;
-    return a && tall !== 1 ? { ...a, scale: a.scale * tall } : a;
+    const b = a && tall !== 1 ? { ...a, scale: a.scale * tall, tall } : a;
+    return b ? onRide(b, layout.spots[b.spot], fig) : b;
   }).filter((a): a is ActorNow => !!a);
-  return { staging, shot, setIdx, plan, things, layout, meta, starts, run, keysOf, actors0 };
+  return { staging, shot, setIdx, plan, things, layout, meta, starts, run, keysOf, actors0: passBehind(actors0, layout.spots) };
 }
 
 export function playScene(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number) {
@@ -201,7 +326,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const targets = new Set(acts.filter((a) => a.kind !== "lift").map((a) => a.to).filter((x): x is string => !!x && layout.placed.some((p) => p.id === x)));
   const act = playActions(acts, g, actors0.map((a) => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face })), layout, (id) => things.get(id)?.height ?? 0.3, (id) => things.get(id)?.motion === "float");
   // an action pulls its people into the wind-up, the strike, the stagger, and moves things between hands
-  const actors: ActorNow[] = actors0.map((a) => {
+  const acted: ActorNow[] = actors0.map((a) => {
     const pz = act.pose[a.who], held = a.who in act.held ? act.held[a.who] : acts.length && typeof a.held === "string" && act.loose.some((l) => l.id === a.held) ? null : a.held;
     const pose = pz && Object.hasOwn(POSES, pz.name) && pz.w > 0.01 ? blendPose(a.pose, POSES[pz.name], Math.min(1, pz.w)) : a.pose;
     const out = { ...a, pose, held, face: pz?.face && pz.w > 0.3 ? pz.face : a.face, x: a.x + (act.stagger[a.who] ?? 0) };
@@ -210,6 +335,8 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     const l = piece && act.lifted[piece] && a.moveT >= 1 ? { ...act.lifted[piece], piece } : act.flying[a.who];
     return l ? { ...out, x: out.x + l.dx, y: out.y - l.dy, clip: undefined, lift: l } : out;
   });
+  // somebody in the back row whose head the one in front (or their lean) would hide steps aside
+  const actors = makeRoom(acted);
 
   // what each piece is doing: every value eases to its newest key
   const stateOf = (p: Placed): Record<string, number> => {
@@ -235,8 +362,10 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   let ci = 0;
   cams.forEach((c, i) => { if (frame >= c.t * durationInFrames) ci = i; });
   const glide = ci > 0 && !cams[ci].cut ? easeInOut(clamp((frame - cams[ci].t * durationInFrames) / 16)) : 1;
-  // a push curve on the shot replaces the camera's slow push-in
-  const push = curves["shot.push"] !== undefined ? 1 + curves["shot.push"] : 1 + (cams[ci].push ?? 0.05) * (frame / durationInFrames);
+  // a push curve on the shot replaces the camera's slow push-in; with none written a wide holds still and the
+  // others lean in only a little (the frame is tall and narrow: an always-on push crowded every shot)
+  const PUSH_DEFAULT = cams[ci].size === "wide" ? 0 : cams[ci].size === "two" ? 0.02 : 0.03;
+  const push = curves["shot.push"] !== undefined ? 1 + curves["shot.push"] : 1 + (cams[ci].push ?? PUSH_DEFAULT) * (frame / durationInFrames);
 
   // contract v2, camera moves (camera2.ts): a move resolves into the push, the framing glide and the shake both
   // stages already draw; what they have no channel for (offset, roll, blur) is `camMove.post`, applied by MainVideo.

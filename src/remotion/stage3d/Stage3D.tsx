@@ -11,7 +11,7 @@ import { FONT_STACK } from "../fonts";
 import { FLOOR, type Layout } from "../stage/catalog";
 import { EmoteMark } from "../stage/emote";
 import { clamp, easeBack, playScene, type ActorNow, type Play } from "../stage/play";
-import type { CamKey, Staging } from "../stage/types";
+import type { Staging } from "../stage/types";
 import { thingMotion } from "../stage2d/thing";
 import type { TemplateSceneProps } from "../templates/types";
 import { KITS, type Kit } from "./kit";
@@ -23,11 +23,12 @@ import { InkPass, NOINK, noInkFallback } from "./post/ink";
 import { LensBlur } from "./post/lensblur";
 import { World3D, actor3, head3, joint3, lift3, piece3, x3 } from "./world";
 import { CENTRE, SKY, TitleCard, VfxLayer, WeatherLayer, bubbleFade, type Anchor, type Pt } from "../stage/vfx";
-import { builtMidY } from "./built3";
+import { FOV, TAN, cameraFor3, type Cam } from "./camera3";
 import { Phase2World, place3, placeSky } from "./phase2";
 import { applyBinds } from "../stage/bind";
 import { linksForPlay } from "../stage/grapple";
 import { usePhase7 } from "./phase7";
+import { mountSpot, mounts3, riders3 } from "./ride3";
 import { SwarmDraw } from "../creature";
 import { holdProp3, prop3Cached } from "./props3";
 import { planOfThing } from "../stage/propwire";
@@ -42,9 +43,7 @@ const HEAD_R = 0.85;
  * people walk through it, a phone is a light in a dark room, and the camera moves in depth. The art style
  * (toon, voxel, toy avatar) is a kit that builds every shape in its own way.
  */
-const W = 1080, H = 1920, FOV = 30;
-const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-type Cam = { pos: THREE.Vector3; look: THREE.Vector3 };
+const W = 1080, H = 1920;
 
 /** Where the camera stands for a framing: what it looks at, how much height it shows, and from what side. */
 /** A scene's canvas is new when the scene starts: the frame is not taken until the world has really been drawn. */
@@ -59,73 +58,6 @@ function FirstDraw() {
   }, [handle, advance]);
   return null;
 }
-function frame3(k: CamKey, pl: Play, pl2d: boolean): Cam {
-  const { actors, layout, things } = pl;
-  const seen = actors.filter((a) => !a.spot.endsWith(".outside") && !a.spot.startsWith("off"));
-  // the angle the director asked for: low looks up at people (drama), high looks down, side is a profile
-  const tilt = k.angle === "low" ? -0.14 : k.angle === "high" ? 0.28 : 0, swing = k.angle === "side" ? (seen.length >= 2 ? 0.28 : 0.45) : 0;
-  const at = (look: THREE.Vector3, height: number, az0: number, el0: number): Cam => {
-    const az = az0 + (az0 < 0 ? -swing : swing), el = el0 + tilt;
-    const dist = height / 2 / TAN;
-    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    return { pos: look.clone().addScaledVector(dir, dist), look };
-  };
-  const mark = k.on ? layout.marks[k.on] : undefined;
-  // an insert looks at a piece from in front of the people, so nobody's head fills the frame
-  if (k.size === "insert" && mark) return at(new THREE.Vector3(x3(mark.x, layout, k.on), Math.max(1.2, builtMidY(layout.placed.find((p) => p.id === k.on)?.build) ?? (FLOOR - mark.y) / 100), 0.4), Math.min(7.5, Math.max(5, mark.h / 100) * 0.8), 0.12, 0.04);
-  const heads = seen.map((x) => ({ a: x, h: head3(x, layout, things, pl2d) }));
-  const one = heads.find((x) => x.a.who === k.on) ?? (k.size === "wide" ? undefined : heads[0]);
-  /** frames a group whole: everybody fits across with room at the sides, heads a third of the way down, floor below */
-  const group = (hs: typeof heads, minH: number, top = 0.3) => {
-    const xs = hs.map((x) => x.h.x), span = Math.max(...xs) - Math.min(...xs);
-    const height = Math.max(minH, (span + 4.2) * 1.06 * (H / W));
-    const headTop = Math.max(...hs.map((x) => x.h.y)) + HEAD_R;
-    const z = hs.reduce((q, x) => q + x.h.z, 0) / hs.length;
-    return at(new THREE.Vector3((Math.max(...xs) + Math.min(...xs)) / 2, headTop - (0.5 - top) * height, z), height, 0, 0.13);
-  };
-  // the establishing shot: the whole place, the people small in it
-  if (!one || k.size === "wide") {
-    const cx = heads.length ? heads.reduce((q, x) => q + x.h.x, 0) / heads.length : 0;
-    return at(new THREE.Vector3(cx * 0.5, 6.2, 2.6), pl.plan.place === "room" ? 23 : 26, 0, 0.1);
-  }
-  if (k.size === "two" && heads.length >= 2) {
-    // the two (at most three) nearest the one the shot is on
-    const near = [...heads].sort((p, q) => Math.abs(p.h.x - one.h.x) - Math.abs(q.h.x - one.h.x)).slice(0, 3);
-    return group(near, 12.5);
-  }
-  const a = one.a, hd = one.h;
-  // a designed creature is framed whole: it can be any size
-  const th = things.get(a.who);
-  if (th) { const tall = (th.height ?? 1) * 6.9; return at(new THREE.Vector3(hd.x, tall * 0.55, hd.z), Math.max(8, tall * (k.size === "close" ? 1.7 : 2.4)), a.face * 0.12, 0.05); }
-  // a little to the side the actor faces, so there is depth in the shot
-  const side = a.face * (a.pose.lean < -45 ? 0.05 : 0.16);
-  if (k.size === "close") return at(hd.clone().add(new THREE.Vector3(0, -0.9, 0)), 8.6, side, 0.03);
-  // a medium shot is one person. A neighbour is either wholly in it or wholly out of it, never cut by the edge
-  const height = 12.6, halfW = (height * (W / H)) / 2;
-  const others = heads.filter((x) => x !== one && Math.abs(x.h.x - hd.x) < halfW + 1.6);
-  const close2 = others.filter((x) => Math.abs(x.h.x - hd.x) <= 3.8);
-  if (close2.length) return group([one, ...close2.slice(0, 1)], height);
-  let lx = hd.x + a.face * 0.3;
-  for (const o of others) lx += (hd.x > o.h.x ? 1 : -1) * Math.min(1.1, halfW + 1.6 - Math.abs(o.h.x - hd.x));
-  return at(new THREE.Vector3(lx, hd.y + HEAD_R - 0.2 * height, hd.z), height, side, 0.12);
-}
-function cameraFor(pl: Play, pl2d: boolean): Cam {
-  // something is happening: the camera holds whoever does it and what it is done to, whatever the shot was
-  if (pl.act.focus) {
-    const f = pl.act.focus, xa = x3(f.x0 + 60), xb = x3(f.x1 - 60), height = Math.max(13.5, (Math.abs(xb - xa) + 5.4) * 1.06 * (H / W)), dist = height / 2 / TAN, el = 0.13;
-    const look = new THREE.Vector3((xa + xb) / 2, 3.3 + height * 0.08, 3.4);
-    return { pos: look.clone().add(new THREE.Vector3(0, Math.sin(el) * dist, Math.cos(el) * dist)), look };
-  }
-  let c = frame3(pl.cam, pl, pl2d);
-  if (pl.camFrom && pl.glide < 1) { const f = frame3(pl.camFrom, pl, pl2d); c = { pos: f.pos.lerp(c.pos, pl.glide), look: f.look.lerp(c.look, pl.glide) }; }
-  // the slow push in
-  const d = c.pos.clone().sub(c.look);
-  const out = { pos: c.look.clone().addScaledVector(d, 1 / pl.push), look: c.look };
-  // with flat people the camera stands lower, nearer eye level, and drifts a little like a hand-held shot
-  if (pl2d) { out.pos.y = Math.max(2.2, out.pos.y - d.length() * 0.015); const loose = pl.cam.size === "wide" || pl.cam.size === "two" ? 0.3 : 1; out.pos.x += Math.sin(pl.g / 70) * 0.4 * loose; out.pos.y += Math.sin(pl.g / 53) * 0.15 * loose; }
-  return out;
-}
-
 /** a sky of our own for a v2 shot: redrawn only when its colours change, and turned when the camera rides a rolling set */
 function useSky() {
   return useMemo(() => {
@@ -217,8 +149,16 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
   const kick = contacts.length ? contactShake(contacts, frame, pl.tone.register) : 0;
   if (kick) { c.position.x += kick * 0.18; c.position.y -= kick * 0.1; c.updateMatrixWorld(); }
   const heldNow = new Set<THREE.Object3D>();
+  // a ride on a rickshaw (shot.travel): the rickshaw stands in the road and its riders take its seats (ride3.ts)
+  const tr = (pl.shot as { travel?: { carrier?: string; view?: string; dir?: number } }).travel;
+  const carrierOn = !!world.carrier(tr && tr.view !== "window" ? tr.carrier ?? null : null, tr?.dir === -1 ? -1 : 1);
+  const rides = riders3(pl, pl.layout, carrierOn, dur, fps);
+  const mounted = mounts3(pl, dur);
+  for (const [who, m] of mounted) { const a = pl.actors.find((x) => x.who === who); if (a) rides.set(who, { pos: actor3(a, pl.layout).pos, pose: m.pose, face: pl.actors.find((x) => x.who === m.on)?.face ?? a.face }); }
   for (const id of ids) {
-    const a = pl.actors.find((x) => x.who === id);
+    const a0 = pl.actors.find((x) => x.who === id);
+    const r3 = a0 ? rides.get(id) : undefined;
+    const a = a0 && r3 ? { ...a0, pose: r3.pose, face: r3.face } : a0;
     const body = world.actors.get(id), thing = world.thingActors.get(id);
     const node = body?.root ?? thing;
     if (!node) continue;
@@ -228,6 +168,7 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
     node.visible = !!a && !wallInsert;
     if (!a) continue;
     const { pos, yaw } = actor3(a, pl.layout);
+    if (r3) pos.copy(r3.pos);
     const mv = moved?.get(id);
     if (mv) {
       const carrier = mv.on ? pl.actors.find((x) => x.who === mv.on) : undefined;
@@ -276,6 +217,13 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
     // in water: a body sinks to its depth and is cut at the waterline (unless the camera is under the surface)
     // (whoever sits or stands on a piece, a boat's rider, is carried by it and never wades)
     if (p7.water && !(a?.spot ?? "").includes(".")) p7.wade(node, node.position.x, node.position.z, frame, c);
+  }
+  // a rider of an animal sits on its back, wherever its walk has taken it this frame
+  for (const [who, m] of mounted) {
+    const cr = world.creatures.get(m.on), card = world.actors.get(who);
+    if (!cr || !card) continue;
+    cr.root.updateWorldMatrix(true, false);
+    card.root.position.copy(mountSpot(world.root.worldToLocal(cr.root.localToWorld(cr.back.clone()))));
   }
   for (const o of shownProps) if (!heldNow.has(o)) o.visible = false;
   shownProps.clear(); for (const o of heldNow) shownProps.add(o);
@@ -352,7 +300,7 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   }, [ids, staging, setIdx, kit.id, timeline.scenes, timeline.things]);
   // a lift carries people up and out of the picture: the camera stays where it was
   const still: Play = pl.actors.some((a) => a.lift) ? { ...pl, actors: pl.actors.map((a) => (a.lift ? { ...a, lift: undefined, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a)) } : pl;
-  let cam = cameraFor(still, kit.id === "toon");
+  let cam = cameraFor3(still, kit.id === "toon");
   // an explainer scene shows a board in the top half: the camera pulls back and looks above the people,
   // so they play in the lower part of the frame, and the line is captioned instead of put in a bubble
   const board = !!scene.visual;

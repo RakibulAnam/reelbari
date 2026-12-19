@@ -51,8 +51,10 @@ export function cameraContext(staging: Staging, brief: Brief): CameraContext {
 }
 
 /**
- * The camera by rule, for when nobody could be asked: open each new place wide, then go in on whoever speaks;
- * an insert when the line is about a piece; a two-shot for the turn; a close on the face for the payoff.
+ * The camera by rule, for when nobody could be asked. Wide by default: each new place opens wide and holds it;
+ * people who share the stage are framed together head to toe (a two); a medium only for somebody alone or the
+ * one the line is about; an insert when the line is about a piece; a single close, on the face that reacts, only
+ * at the payoff; a ride frames the whole vehicle.
  */
 export function codeCamera(ctx: CameraContext): Framing[][] {
   return ctx.map((c, i) => {
@@ -60,17 +62,23 @@ export function codeCamera(ctx: CameraContext): Framing[][] {
     const other = c.onStage.find((w) => w !== main);
     const piece = c.inserts.includes(c.focus) ? c.focus : undefined;
     const angle: Framing["angle"] = c.emotion === "angry" || c.emotion === "stern" ? "low" : c.emotion === "sad" ? "high" : "eye";
+    // everybody on stage, whole: a two when people share the stage, a medium on somebody alone
+    const all = (on = main): Framing => (other ? { at: 0, shot: "two", on } : { at: 0, shot: "medium", on });
     // nobody on stage (an explainer): the place, then what the line is about, never the same way twice running
     if (!main) { const show = piece ?? c.inserts[i % Math.max(1, c.inserts.length)]; return !show ? [{ at: 0, shot: "wide" }] : c.newPlace || i % 3 === 0 ? [{ at: 0, shot: "wide" }, { at: 0.45, shot: "insert", on: show }] : i % 3 === 1 ? [{ at: 0, shot: "insert", on: show }] : [{ at: 0, shot: "insert", on: show }, { at: 0.5, shot: "wide" }]; }
     // a fight: both fighters whole in a two-shot, then wide for the end of it (never a close-up that loses a body)
     if (c.fight && c.fight.length >= 2) return [{ at: 0, shot: "two", on: c.fight[0] }, { at: 0.7, shot: "wide" }];
+    // a ride: the vehicle moving through the world, then the vehicle and everybody on it
+    if (c.ride) return c.newPlace || i % 2 === 0 ? [{ at: 0, shot: "wide" }, { ...all(), at: 0.45 }] : [all()];
     // a flock or a herd crossing is seen wide first
-    if (c.flock && c.newPlace) return [{ at: 0, shot: "wide" }, { at: 0.55, shot: "medium", on: main }];
-    if (c.newPlace) return [{ at: 0, shot: "wide" }, { at: 0.4, shot: "medium", on: main }];
-    if (piece) return [{ at: 0, shot: "insert", on: piece }, { at: 0.35, shot: "medium", on: main }];
-    if (c.beat === "payoff") return [{ at: 0, shot: other ? "two" : "medium", on: main }, { at: 0.55, shot: "close", on: other && c.say === main ? other : main }];
-    if (c.beat === "turn") return [{ at: 0, shot: "medium", on: main, angle }, ...(other ? [{ at: 0.6, shot: "close" as const, on: other }] : [{ at: 0.6, shot: "close" as const, on: main }])];
-    return i % 2 ? [{ at: 0, shot: "medium", on: main, angle: angle === "eye" && other ? "side" : angle }] : [{ at: 0, shot: other ? "two" : "close", on: main }, { at: 0.5, shot: "medium", on: main }];
+    if (c.flock && c.newPlace) return [{ at: 0, shot: "wide" }, { ...all(), at: 0.55 }];
+    if (c.newPlace) return [{ at: 0, shot: "wide" }, { ...all(), at: 0.45 }];
+    if (piece) return [{ at: 0, shot: "insert", on: piece }, { ...all(), at: 0.35 }];
+    // the payoff: everybody, then the one close-up of the reel's moment, on the face that reacts
+    if (c.beat === "payoff") return [{ ...all(), at: 0 }, { at: 0.6, shot: "close", on: other && c.say === main ? other : main }];
+    // the turn: everybody (at the scene's angle), then the one it happens to, still whole
+    if (c.beat === "turn") return other ? [{ ...all(), angle }, { at: 0.55, shot: "medium", on: other }] : [{ at: 0, shot: "medium", on: main, angle }];
+    return i % 3 === 2 ? [{ at: 0, shot: "wide" }, { at: 0.5, shot: "medium", on: main, angle }] : i % 2 ? [{ at: 0, shot: "medium", on: main, angle: angle === "eye" && other ? "side" : angle }] : [{ ...all(), at: 0 }, { at: 0.55, shot: "medium", on: main }];
   });
 }
 
@@ -81,22 +89,28 @@ You do NOT decide: where anybody stands, what they do, the set.
 
 "shots": exactly one per scene, in order: { n, camera: [ 1 to 3 framings { at, shot, on, angle } ] }.
 - at: when in the scene the framing starts, 0 to 1. The first is at 0.
-- shot: wide (the whole place) | medium (one person, waist up) | close (one face) | two (both people) | insert (a set piece).
+- shot: what the viewer sees:
+  wide = the whole place and everybody in it, people small (the default: the viewer always knows where they are);
+  two = everybody on stage, head to toe, with room around them (the default while people talk to each other);
+  medium = one person head to toe with room around them (somebody alone, or the one the moment is about);
+  close = head and shoulders (ONLY the reaction at a turn or the payoff);
+  insert = a set piece.
 - on: the id of a person ON STAGE in that scene (medium, close), or a piece id (insert). Not needed for wide and two.
 - angle: eye | low (looking up: power, menace, pride) | high (looking down: small, caught, defeated) | side (a profile, for a face-off).
 
-RULES
-- Scene 1 and every scene marked NEW PLACE open on a wide, then go in.
-- A scene marked CROWD shows the gathering wide the first time it appears; a RIDE scene opens wide on the vehicle moving through the world (or inside it), then goes in; IN WATER keeps people at least medium so the water line is seen.
+RULES (the picture is tall and narrow: give people room, do not crowd the frame)
+- Scene 1 and every scene marked NEW PLACE open on a wide and HOLD it for at least the first third of the scene (the next framing at 0.35 or later).
+- Come back out to a wide or a two at least every third scene.
+- A scene marked CROWD shows the gathering wide the first time it appears; a RIDE scene shows the whole vehicle: a wide on it moving through the world, then a two (the vehicle and everybody on it). Never a close or an insert on a ride. IN WATER keeps people at least medium so the water line is seen.
 - FOLLOW <id>: the engine follows them through the chase: one framing, medium on them (or wide). PLACE EVENT (a collapse, a growth, the day passing): open wide so it is seen whole. REPLAY or FIRST PERSON: one framing; the engine draws it.
-- KEY ACTION (who does what, and when): at that moment the camera is a medium on that person, starting just before it, so the gesture is seen whole. Never a close (it cuts the arm off) and never on somebody else.
-- 2 or 3 framings for most lines; 1 for a very short line.
+- KEY ACTION (who does what, and when): at that moment the camera is a medium on that person (or a two), starting just before it, so the gesture is seen whole. Never a close (it cuts the arm off) and never on somebody else.
+- 1 or 2 framings for most lines; 3 only for a long line.
 - Never the same shot and angle twice in a row, within a scene or from one scene to the next.
-- Whoever speaks is on screen while they speak (medium or close on them, or a two).
-- At the punch (beat turn or payoff), end on a close of the face that REACTS.
+- Whoever speaks is on screen while they speak: a two or a wide when others are on stage with them, a medium when they are alone.
+- Close-ups are rare: at most ONE in a scene, only at the payoff (or a big turn), on the face that REACTS, and never two scenes running. All close-ups and inserts together are under a fifth of the reel.
 - About 4 framings in 5 are at eye level; low or high only for power or defeat.
-- When the line is about a piece, show it with an insert, then the person.
-- "two" only when two people are on stage. Never frame someone who is not on stage.
+- When the line is about a piece, show it with an insert, then the people.
+- "two" only when two or more people are on stage. Never frame someone who is not on stage.
 
 MOVES AND CUTS (optional, use them sparingly: a still frame is the default):
 - A framing may carry "move": ${MOVE_GUIDE}. <id> is somebody on stage. At most one framing in two moves; never the same move to open two scenes in a row.
@@ -105,7 +119,8 @@ MOVES AND CUTS (optional, use them sparingly: a still frame is the default):
 Example scenes:
 1. NEW PLACE | on stage: rafi | speaker: narrator | hook | about: bed | pieces: bed, door
 2. on stage: rafi, ma | speaker: ma | turn, angry | event: enter | pieces: bed, door
-Example answer: {"shots":[{"n":1,"camera":[{"at":0,"shot":"wide"},{"at":0.45,"shot":"medium","on":"rafi"}]},{"n":2,"camera":[{"at":0,"shot":"insert","on":"door"},{"at":0.25,"shot":"medium","on":"ma","angle":"low"},{"at":0.7,"shot":"close","on":"rafi","angle":"high"}]}]}
+3. on stage: rafi, ma | speaker: rafi | payoff, happy | pieces: bed, door
+Example answer: {"shots":[{"n":1,"camera":[{"at":0,"shot":"wide"},{"at":0.45,"shot":"medium","on":"rafi"}]},{"n":2,"camera":[{"at":0,"shot":"insert","on":"door"},{"at":0.3,"shot":"two","on":"ma","angle":"low"}]},{"n":3,"camera":[{"at":0,"shot":"two","on":"rafi"},{"at":0.65,"shot":"close","on":"ma"}]}]}
 
 Return ONLY JSON: { "shots": [ ... ] }`;
 }
@@ -120,9 +135,7 @@ export type CameraRaw = z.infer<typeof CameraSchema>;
 export function repairCamera(raw: CameraRaw["shots"], ctx: CameraContext): Framing[][] {
   const own = codeCamera(ctx);
   const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
-  let prev: Framing | undefined;
-  let odd = 0, total = 0;
-  return ctx.map((c, i) => {
+  const lists = ctx.map((c, i) => {
     const given = (numbered ? raw.find((x) => Math.round(x.n!) === i + 1) : raw[i])?.camera ?? [];
     let list: Framing[] = given.filter((f) => (SHOTS as readonly string[]).includes((f.shot ?? "").toLowerCase())).map((f) => {
       const shot = pick(SHOTS, f.shot, "medium");
@@ -146,19 +159,101 @@ export function repairCamera(raw: CameraRaw["shots"], ctx: CameraContext): Frami
     if (c.replay || c.fp) list = [list[0]];
     // on a ride the set's pieces stay home (the vehicle is drawn by the ride itself): an insert becomes the rider
     if (c.ride) for (const f of list) if (f.shot === "insert") { const who = c.say && c.onStage.includes(c.say) ? c.say : c.onStage[0]; if (who) { f.shot = "medium"; f.on = who; } else { f.shot = "wide"; delete f.on; } }
-    // a framing nobody could tell from the one before it is changed
-    const first = list[0];
-    if (prev && first.shot === prev.shot && (first.on ?? "") === (prev.on ?? "") && (first.angle ?? "eye") === (prev.angle ?? "eye")) {
-      if (first.shot === "medium") first.shot = "close";
-      else if (first.shot === "close") first.shot = "medium";
-      else if (first.shot === "wide" && c.onStage.length) { first.shot = c.onStage.length > 1 ? "two" : "medium"; if (first.shot === "medium") first.on = c.say && c.onStage.includes(c.say) ? c.say : c.onStage[0]; }
-      else if (first.shot === "two") first.angle = first.angle === "side" ? "eye" : "side";
-    }
-    // mostly eye level: low and high are kept for the few moments that earn them
-    for (const f of list) { total++; if (f.angle === "low" || f.angle === "high") { odd++; if (odd > Math.max(2, total / 4)) { f.angle = "eye"; odd--; } } }
-    prev = list[list.length - 1];
     return list;
   });
+  return grammar(lists, ctx);
+}
+
+/** how long each framing of a scene holds (shares of the scene) */
+const spans = (l: Framing[]) => l.map((f, k) => Math.max(0, (l[k + 1]?.at ?? 1) - f.at));
+/** the share of a reel (scenes weighed alike) spent in close-ups and inserts */
+export function tightShare(cam: Framing[][]): number {
+  let tot = 0, tight = 0;
+  for (const l of cam) spans(l).forEach((d, k) => { tot += d; if (l[k].shot === "close" || l[k].shot === "insert") tight += d; });
+  return tot ? tight / tot : 0;
+}
+/** the most of a reel that close-ups and inserts may take */
+export const TIGHT_BUDGET = 0.18;
+
+/**
+ * The framing grammar over the whole reel, after each scene is repaired on its own: the picture is tall and
+ * narrow, so the camera stays out and only goes in for a reason.
+ *  - a ride frames the whole vehicle: never a close or an insert, and everybody on it together;
+ *  - a close only on a reaction (turn or payoff, or the shot as written asks for one), one a scene, never two
+ *    running; close-ups and inserts together within TIGHT_BUDGET of the reel (the least needed go first);
+ *  - an opening wide is held at least a third of the scene; a wide or a two at least every third scene;
+ *  - a framing nobody could tell from the one before it is changed by loosening it (close to medium, medium to a
+ *    two or a wide), never by going in;
+ *  - whoever speaks stays on screen while they speak: a medium or close on a listener during the line becomes a two;
+ *  - mostly eye level: low and high are kept for the few moments that earn them.
+ */
+function grammar(lists: Framing[][], ctx: CameraContext): Framing[][] {
+  const speakerOf = (c: CameraContext[number]) => (c.say && c.onStage.includes(c.say) ? c.say : c.onStage[0]);
+  const together = (c: CameraContext[number], f: Framing) => { if (c.onStage.length >= 2) { f.shot = "two"; f.on = f.on && c.onStage.includes(f.on) ? f.on : speakerOf(c); } else if (c.onStage.length) { f.shot = "medium"; f.on = c.onStage[0]; } else { f.shot = "wide"; delete f.on; } };
+  const asked = (c: CameraContext[number]) => /close|extreme/i.test(c.seen ?? "");
+  lists.forEach((list, i) => {
+    const c = ctx[i];
+    // a ride: the vehicle whole
+    if (c.ride) for (const f of list) if (f.shot === "close" || f.shot === "insert" || (f.shot === "medium" && c.onStage.length >= 2)) together(c, f);
+    // a close only where a face reacts, and one a scene
+    let closes = 0;
+    for (const f of list) {
+      if (f.shot !== "close") continue;
+      if ((c.beat !== "turn" && c.beat !== "payoff" && !asked(c)) || ++closes > 1 || c.fight) { f.shot = "medium"; }
+    }
+    // an opening wide is held long enough to be read
+    if (list[0].shot === "wide" && list[1] && list[1].at < 0.35 && (c.newPlace || i === 0)) list[1].at = 0.35;
+  });
+  // never two closes running (within a scene or across a cut)
+  let prevClose = false;
+  for (const list of lists) for (const f of list) { if (f.shot === "close" && prevClose) f.shot = "medium"; prevClose = f.shot === "close"; }
+  // the budget: the close-ups and inserts least needed are loosened first (a close away from the payoff, then a
+  // later insert), until the reel is within it
+  const rank = (i: number, f: Framing) => (f.shot === "close" ? (ctx[i].beat === "payoff" ? 3 : asked(ctx[i]) ? 2 : 1) : f.shot === "insert" ? (ctx[i].inserts.includes(ctx[i].focus) && f.on === ctx[i].focus ? 4 : 2) : 9);
+  for (let guard = 0; guard < 40 && tightShare(lists) > TIGHT_BUDGET + 1e-9; guard++) {
+    let best: { i: number; k: number; r: number; d: number } | null = null;
+    lists.forEach((l, i) => spans(l).forEach((d, k) => { const r = rank(i, l[k]); if (r < 9 && (!best || r < best.r || (r === best.r && d > best.d))) best = { i, k, r, d }; }));
+    if (!best) break;
+    const { i, k } = best as { i: number; k: number }, f = lists[i][k], c = ctx[i];
+    if (f.shot === "close") f.shot = "medium";
+    else if (c.onStage.length) together(c, f);
+    else { f.shot = "wide"; delete f.on; }
+  }
+  // out to a wide or a two at least every third scene
+  let since = 0;
+  lists.forEach((list, i) => {
+    const c = ctx[i];
+    if (list.some((f) => f.shot === "wide" || (f.shot === "two" && c.onStage.length >= 2))) { since = 0; return; }
+    if (since >= 2) { const f = list[0]; if (c.onStage.length >= 2) together(c, f); else { f.shot = "wide"; delete f.on; } since = 0; return; }
+    since++;
+  });
+  // whoever speaks is on screen while they speak: a medium or a close on somebody else during the line (it runs
+  // nearly the whole scene) takes the speaker in too, as a two, so the bubble's tail points at somebody
+  lists.forEach((list, i) => {
+    const c = ctx[i];
+    if (!c.say || !c.onStage.includes(c.say) || c.onStage.length < 2) return;
+    for (const f of list) if ((f.shot === "medium" || f.shot === "close") && f.on && f.on !== c.say && f.at < 0.85) { f.shot = "two"; f.on = c.say; }
+  });
+  // within a scene, a framing that became the same as the one before it is dropped (the earlier one holds on)
+  const same = (x: Framing, y: Framing) => x.shot === y.shot && (x.shot === "wide" || x.shot === "two" || (x.on ?? "") === (y.on ?? "")) && (x.angle ?? "eye") === (y.angle ?? "eye");
+  lists.forEach((list, i) => { lists[i] = list.filter((f, k) => k === 0 || !same(f, list[k - 1])); });
+  // a framing nobody could tell from the one before it is loosened
+  let prev: Framing | undefined;
+  lists.forEach((list, i) => {
+    const c = ctx[i], first = list[0];
+    if (prev && first.shot === prev.shot && (first.on ?? "") === (prev.on ?? "") && (first.angle ?? "eye") === (prev.angle ?? "eye")) {
+      if (first.shot === "close") first.shot = "medium";
+      else if (first.shot === "medium") { if (c.onStage.length >= 2) together(c, first); else { first.shot = "wide"; delete first.on; } }
+      else if (first.shot === "two") { first.shot = "wide"; delete first.on; }
+      else if (first.shot === "wide" && c.onStage.length) together(c, first);
+      else if (first.shot === "insert") first.angle = first.angle === "high" ? "eye" : "high";
+    }
+    prev = list[list.length - 1];
+  });
+  // mostly eye level: low and high are kept for the few moments that earn them
+  let odd = 0, total = 0;
+  for (const list of lists) for (const f of list) { total++; if (f.angle === "low" || f.angle === "high") { odd++; if (odd > Math.max(2, total / 4)) { f.angle = "eye"; odd--; } } }
+  return lists;
 }
 
 /** a framing with its camera move (kit.ts), as the stage validator reads it */

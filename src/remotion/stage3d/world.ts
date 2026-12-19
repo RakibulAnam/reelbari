@@ -25,7 +25,7 @@ export const SEAT = 1.45;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // ───────────── where spots are in depth ─────────────
-const ROAD = 3.2;
+export const ROAD = 3.2;
 /** The 3D stage is wider than the flat one: pieces keep their own size, and the room between them grows. */
 export const SPREAD = 1.45;
 /** A stage x as a world x. Something that belongs to a piece (a spot on it, its mark) keeps its place on the piece. */
@@ -44,6 +44,8 @@ export function spot3(name: string, sp: Spot, layout?: Layout): THREE.Vector3 {
   const own = made && !name.endsWith(".front") ? builtSpot(made, name, sp.kind) : null;
   if (own) return V(x, own.y, own.z);
   if (sp.kind === "lie") return V(x, SEAT, 1.45);
+  // on a mat or a rug on the floor, cross-legged
+  if (sp.ground) return V(x, 0, 4.3);
   // a rickshaw stands out on the road, in front of whatever lines the back
   if (name.endsWith(".driver")) return V(x, 2.5, 1.5 + ROAD);
   if (name.endsWith(".seat")) return V(x, SEAT, 1.5 + ROAD);
@@ -334,6 +336,7 @@ const PIECE3: Record<string, (c: Ctx) => Built> = {
     for (let i = 0; i < 4; i++) { const l = put(g, k.box(0.3, 2.0, 0.12, i % 2 ? "#5fae62" : "#4f9a56", { r: 0.45 }), (i - 1.5) * 0.22, 1.7, 1.2); l.rotation.z = -(i - 1.5) * 0.3; }
     return { g };
   },
+  mat: ({ k, p }) => { const g = new THREE.Group(); put(g, k.box(6.2, 0.05, 1.6, p.color ?? "#e6c27a"), 0, 0.025, 4.3); for (const [dz, c] of [[-0.5, "#c0392b"], [0, "#2e8b57"], [0.5, "#c0392b"]] as const) put(g, k.box(6.2, 0.055, 0.12, c), 0, 0.03, 4.3 + dz); return { g }; },
   rug: ({ k, p }) => { const g = new THREE.Group(); const r = put(g, k.cyl(3.3, 0.06, p.color ?? "#2e8b8b"), 0, 0.03, 4.3); r.scale.z = 0.5; const i = put(g, k.cyl(2.6, 0.07, GOLD), 0, 0.035, 4.3); i.scale.z = 0.5; const j = put(g, k.cyl(2.4, 0.08, p.color ?? "#2e8b8b"), 0, 0.04, 4.3); j.scale.z = 0.5; return { g }; },
 };
 function chair(k: Kit, g: THREE.Group, x: number, m: number) {
@@ -428,6 +431,25 @@ export class World3D {
       if (!like) return null;
       return new Creature3({ ...like, size: Math.max(0.05, Math.min(2, th.height ?? like.size ?? 0.5)) }, th.creature.seed);
     } catch { return null; }
+  }
+  private rideRickshaw: THREE.Group | null = null;
+  /**
+   * The rickshaw a ride (shot.travel) is taken on, standing in the middle of the road; hidden in every other shot.
+   * Built once per world, the same model as the rickshaw piece (riders are put on it by ride3.ts).
+   */
+  carrier(kind: string | null, dir: 1 | -1 = 1): THREE.Group | null {
+    if (kind !== "rickshaw") { if (this.rideRickshaw) this.rideRickshaw.visible = false; return null; }
+    if (!this.rideRickshaw) {
+      try {
+        const b = PIECE3.rickshaw({ k: this.k, p: { id: "ride", kind: "rickshaw", x: 0, w: 470, flip: false, def: { w: 470, row: "back", where: "outdoor", mark: { dx: 0, dy: 0, h: 0 }, says: "" } } as Placed, m: 1, night: false, dark: false });
+        b.g.position.set(0, 0, ROAD);
+        this.rideRickshaw = b.g;
+        this.root.add(b.g);
+      } catch { return null; }
+    }
+    this.rideRickshaw.visible = true;
+    this.rideRickshaw.scale.x = dir;
+    return this.rideRickshaw;
   }
   /** set pieces hidden this frame (a collapse turned them to shards): everything else is shown */
   hidePieces(ids: ReadonlySet<string> | null) { for (const { p, b } of this.built) b.g.visible = !ids?.has(p.id); }

@@ -476,7 +476,9 @@ export const RECIPES: Recipe[] = [
       far: [S("wall_plaster", { x: [0.5, 0.5], y: F, w: 1800, o: { col: "#d8dde0" } }), S("ceiling_concrete", { x: [0.5, 0.5], y: F, w: 1800 })],
       mid: [S("bus_windows", { x: [0.5, 0.5], y: F - 300, w: 1080, o: { travel: 9, view: "trees" } })],
       ground: [ground(["floor_tile"])],
-      near: [S("bus_seats", { x: [0.5, 0.5], y: F + 620, w: 1080, s: [1, 1] })],
+      // the near row of seat backs stands in front of the standing passengers' feet (their spots are at F + 370..400),
+      // never under them: from its top down it is the edge of the picture
+      near: [S("bus_seats", { x: [0.5, 0.5], y: F + 790, w: 1080, s: [1, 1] })],
     },
     pal: { floor: ["#7a7e86", "#8a8478"] },
   },

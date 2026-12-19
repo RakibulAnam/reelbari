@@ -19,7 +19,9 @@ export type Msg = { role: "system" | "user" | "assistant"; content: string };
 /** LLM_TIMEOUT_SCALE stretches every role's time limit (local testing through a slower stand-in provider; 1 in
  *  production). Capped at 4; a route's own work() deadline still bounds the whole studio whatever the scale. */
 export const TIME_SCALE = Math.min(4, Math.max(1, Number(process.env.LLM_TIMEOUT_SCALE) || 1));
-export type CallRequest = { messages: Msg[]; temperature: number; maxTokens: number; timeoutMs?: number; step?: number };
+/** `signal`: aborted when the role stops waiting for this call (its time limit, its layer's deadline, the studio's end),
+ *  so the provider request is cancelled and its concurrency slot freed, never left running for nobody. */
+export type CallRequest = { messages: Msg[]; temperature: number; maxTokens: number; timeoutMs?: number; step?: number; signal?: AbortSignal };
 /** What a role did, for the reel's own record (`brief.notes`): who answered, how long it took, and why when it fell back. */
 export type RoleReport = { name: string; role: StudioRole; source: Source; seconds: number; calls: number; why?: string };
 export type Caller = ((role: StudioRole, req: CallRequest) => Promise<string>) & { report?: (r: RoleReport) => void };
@@ -55,6 +57,10 @@ export type AskOptions<R, T> = {
   deadline?: number;
   /** for the log */
   label?: string;
+  /** the most calls this role may make (default 3): a role whose layer has little time gets fewer */
+  maxAttempts?: number;
+  /** aborted when the whole studio stops waiting (its deadline, or it returned): any call still running is cancelled */
+  signal?: AbortSignal;
 };
 
 /** the least time worth starting a call with */
@@ -84,7 +90,9 @@ export async function ask<R, T>(call: Caller | null, role: StudioRole, o: AskOpt
   const COMPACT = "\n\nFORMAT: minified JSON on ONE line. No indentation, no line breaks, no spaces after commas or colons, no comments. Leave out any field you are not setting (never write null, \"\" or [] for it).";
   const messages: Msg[] = [{ role: "system", content: o.system + COMPACT }, { role: "user", content: o.user }];
   let step = 0;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  const tries = Math.max(1, Math.min(3, o.maxAttempts ?? 3));
+  for (let attempt = 0; attempt < tries; attempt++) {
+    if (o.signal?.aborted) { whys.push("the studio stopped waiting"); break; }
     const left = until - Date.now();
     if (left < WORTH) { whys.push(attempt ? "no time left for another try" : "no time left"); break; }
     const limit = Math.min(o.timeoutMs * TIME_SCALE, left);
@@ -92,17 +100,25 @@ export async function ask<R, T>(call: Caller | null, role: StudioRole, o: AskOpt
     const started = Date.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let content: string | null = null;
+    // one controller per call: aborted when this call is given up (its own timer, the studio's stop) and always once
+    // it is over, so a call ask() stopped waiting for never keeps running and holding a slot
+    const ac = new AbortController();
+    const stop = () => ac.abort();
+    o.signal?.addEventListener("abort", stop, { once: true });
     try {
       content = await Promise.race([
-        call(role, { messages, temperature: o.temperature, maxTokens: o.maxTokens, timeoutMs: limit, step }),
-        new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`no answer in ${Math.round(limit / 1000)} s`)), limit + 250); }),
+        call(role, { messages, temperature: o.temperature, maxTokens: o.maxTokens, timeoutMs: limit, step, signal: ac.signal }),
+        new Promise<never>((_, no) => {
+          timer = setTimeout(() => { ac.abort(); no(new Error(`no answer in ${Math.round(limit / 1000)} s`)); }, limit + 250);
+          ac.signal.addEventListener("abort", () => no(new Error(o.signal?.aborted ? "the studio stopped waiting" : "cancelled")), { once: true });
+        }),
       ]);
     } catch (err) {
       // a model that failed or was too slow is not asked again: the next one of the chain is
       whys.push(`model ${step + 1}: ${short(err, 120)} after ${((Date.now() - started) / 1000).toFixed(1)} s`);
       step++;
       continue;
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); o.signal?.removeEventListener("abort", stop); ac.abort(); }
     try {
       const value = o.repair(o.schema.parse(parseJson(content)));
       if (value == null) throw new Error("the answer was empty or left out what was asked for");

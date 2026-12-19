@@ -164,7 +164,10 @@ export function phase3Actor(c: Phase3Ctx, a: ActorNow, pose: Pose, prep: StatesP
     // nor while a bind holds the body: a father with his daughter on his shoulders has his hands on her knees, so his
     // role's basket or kettle is put down until the carry ends
     const inBind = bound >= 0.5;
-    const free = !inBind && !a.walking && !a.lift && Math.abs(pose.lean) < 45;
+    // a rider's hands and feet belong to the handlebar and pedals (the stage fits them last): the role's idle does not
+    // move them, and nothing is held in a hand that grips the bar
+    const riding = !!a.ride && !inBind;
+    const free = !inBind && !riding && !a.walking && !a.lift && Math.abs(pose.lean) < 45;
     if (inst) {
       // `do` names an action from the motion list, or "signature" (true) for the role's own
       const action = doKey ? { start: doKey.t * shotSec } : null;
@@ -180,6 +183,7 @@ export function phase3Actor(c: Phase3Ctx, a: ActorNow, pose: Pose, prep: StatesP
     else if (typeof a.held === "string" && a.held) holds = holds.filter((g) => !busy(g));
     if (stateGrip && !holds.some((g) => g.prop === stateGrip.prop)) holds = [...holds.filter((g) => g.socket !== stateGrip.socket), stateGrip];
     if (inBind) holds = [];
+    if (riding) { holds = holds.filter((g) => !busy(g) && g.socket !== "hand.l"); hands = [a.ride!.keepNear ? hands[0] : "grip_cylinder", "grip_cylinder"]; }
     for (const g of holds) { const gh = gripHands(g); hands = [hands[0] ?? gh[0], hands[1] ?? gh[1]]; }
     // the states' pose (tired, limp), possession's posture; the stage's own age look already bends the back
     if (!inBind) p = dressPose(p, { ...now, age: null }, sec, a.stride?.phase, c.seed);

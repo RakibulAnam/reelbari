@@ -5,7 +5,7 @@ import { FONT_STACK } from "../fonts";
 import { scatterPieces } from "../stage2d/draw";
 import { ThingView } from "../stage2d/thing";
 import type { TemplateSceneProps } from "../templates/types";
-import { BASE, FLOOR, H, W, type Layout } from "./catalog";
+import { BASE, FLOOR, H, W } from "./catalog";
 import { ART, type PP } from "./pieces";
 import { restyle } from "./restyle";
 import { DEFAULT_CHAR, clamp, easeBack, headOf, mix, playScene, pointOf, type ActorNow, type Play } from "./play";
@@ -14,10 +14,13 @@ import { Life } from "./life";
 import { EmoteMark, comicPen } from "./emote";
 import { ComicLayer, contactsOf, type Contact, type Draw } from "./comic";
 import { aliveOn, alive, ageLook, stoopPose } from "./alive";
-import { GRADE_K, dayGrade, setPoint, styleKeyOf, timeOfDayOn, toneLook, weatherIntensityOn } from "./grade";
-import { DIM, HOLDS, solve, type Held, type Pose } from "./rig";
+import { GRADE_K, dayGrade, styleKeyOf, timeOfDayOn, toneLook, weatherIntensityOn } from "./grade";
+import { HOLDS, solve, type Held, type Pose } from "./rig";
+import { CAPTION_TOP } from "./frame2d";
+import { shotFrame } from "./shotframe";
+import { WORD_FACE_MARGIN, bubbleSpot, captionTop, emoteSpot, faceRect, fxSpot, type Rect } from "./screenfit";
 import { artStyle } from "./styles";
-import type { CamKey, Light } from "./types";
+import type { Light } from "./types";
 import { MadeLayer, type SurfaceBox } from "../text/MadeLayer";
 import { PlaceLayer } from "../place/PlaceLayer";
 import { CrowdLayer } from "../crowd/CrowdLayer";
@@ -27,11 +30,11 @@ import { placeDecl } from "./surfaces";
 import { Floaters, WaterBody, WaterCut, Reflection, actorCut, reflectionClip } from "./water";
 import { CastShadow, Gobo, HorrorLight, RoofLeak, WetGround, WindowWeather } from "./light2d";
 import { PathPropView, TravelCarrier, TravelWorld, VehicleWindow, rideTransform, travelLookFor } from "./travelview";
-import { actorBoxes, crowdContacts, footed, looseTransform, phase2Of, seatRiders } from "./phase2";
-import { applyBinds, lensOf } from "./bind";
-import { linksForPlay } from "./grapple";
+import { actorBoxes, crowdContacts, looseTransform } from "./phase2";
+import { dimsFor, fitRide } from "./ride";
+import { lensOf } from "./bind";
 import { minorsOf } from "./contract";
-import { AgePoof, liftComposed, motionOf, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
+import { AgePoof, motionOf, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
 import { layoutSet, type SetPlan } from "./catalog";
 import { PropDraw, type PropPlan } from "../prop";
 import { CreatureDraw, HerdDraw, SwarmDraw, creatureGaitNow, creaturePlanOfThing, creatureScaleFor } from "../creature";
@@ -40,10 +43,8 @@ import { gripFor, placeProp } from "../character/hands/grips";
 import { BASE as BASE_BODY, dimsOf, solveFig } from "../character/body/proportions";
 import { replacedPieces } from "./events";
 import { DRESSINGS, PieceStates, ShotEvents, TransformDressing, TransformView, shotTransform } from "./eventsview";
-import { readSubject, subjectWhere, trackAt, trackBox } from "./subject";
-import { castAt } from "./play";
 import type { Thing } from "../schema";
-import { OverlayLayer, StageOverlayGroup, TypeLayer, captionOverlay, carryInto, danceActors, overlayDataOf, shotOverlays, stampOn } from "./phase5";
+import { OverlayLayer, StageOverlayGroup, TypeLayer, captionOverlay, carryInto, overlayDataOf, shotOverlays, stampOn } from "./phase5";
 
 /** another set's layout, for a place that becomes another inside a shot (transform_set): made once per set plan */
 const otherLayouts = new WeakMap<object, ReturnType<typeof layoutSet>>();
@@ -53,37 +54,6 @@ const otherLayouts = new WeakMap<object, ReturnType<typeof layoutSet>>();
  * what happens next; it draws nothing itself. People, the world, each set piece, the night and the speech
  * are all handed to the art style, so two art styles never look like the same drawing recoloured.
  */
-type Box = { cx: number; cy: number; h: number };
-function frameFor(k: CamKey, actors: ActorNow[], marks: Layout["marks"], headK = 1): Box {
-  const seen = actors.filter((a) => a.x > -60 && a.x < W + 60 && !a.spot.endsWith(".outside"));
-  if (k.size === "insert" && k.on && marks[k.on]) { const m = marks[k.on]; return { cx: m.x, cy: m.y, h: m.h }; }
-  if (k.size === "two" && seen.length >= 2) {
-    const hs = seen.map(headOf);
-    const x0 = Math.min(...hs.map((h) => h.x)), x1 = Math.max(...hs.map((h) => h.x));
-    const y = hs.reduce((s, h) => s + h.y, 0) / hs.length;
-    // room at each side for a whole head and an arm, whatever size this art style draws heads
-    return { cx: (x0 + x1) / 2, cy: y + 190, h: Math.max(1000, (x1 - x0 + 2 * (180 + 74 * headK * 1.25)) * (H / W)) };
-  }
-  const a = seen.find((x) => x.who === k.on) ?? (k.size === "wide" ? undefined : seen[0]);
-  if (!a || k.size === "wide") return { cx: 540, cy: 960, h: 1920 };
-  const hd = headOf(a), hp = pointOf(a, "hip");
-  if (a.thingPx) return { cx: hd.x, cy: a.y - a.thingPx * 0.5, h: Math.max(700, a.thingPx * (k.size === "close" ? 1.5 : 2.3)) };
-  // a close-up of a big-headed style stands further back, so the bubble has room above the head
-  if (k.size === "close" && seen.length < 4) return { cx: hd.x + a.face * 20 * a.scale, cy: hd.y + 60 - (headK - 1) * 120, h: 760 * a.scale * (1 + (headK - 1) * 0.9) };
-  // a medium shot is one person: a neighbour is either wholly in it or wholly out of it, never cut by the edge
-  const h = 1120 * a.scale, halfW = (h * (W / H)) / 2, headW = 74 * headK * a.scale + 60;
-  let cx = (hd.x + hp.x) / 2 + a.face * 40;
-  const near = seen.filter((o) => o !== a).map((o) => headOf(o)).filter((o) => Math.abs(o.x - cx) < halfW + headW);
-  const beside = near.filter((o) => Math.abs(o.x - hd.x) < 400).sort((p, q) => Math.abs(p.x - hd.x) - Math.abs(q.x - hd.x))[0];
-  if (beside) { const x0 = Math.min(hd.x, beside.x), x1 = Math.max(hd.x, beside.x); return { cx: (x0 + x1) / 2, cy: (hd.y + hp.y) / 2 + 60, h: Math.max(h, (x1 - x0 + 2 * (150 + 74 * headK * 1.25)) * (H / W)) }; }
-  for (const o of near) cx += (hd.x > o.x ? 1 : -1) * Math.min(110, halfW + headW - Math.abs(o.x - cx));
-  return { cx, cy: (hd.y + hp.y) / 2 + 60, h };
-}
-function view(b: Box, focusY: number) {
-  const s = Math.max(1, H / b.h);
-  return { s, tx: clamp(W / 2 - b.cx * s, W - W * s, 0), ty: clamp(H * focusY - b.cy * s, H - H * s, 0) };
-}
-
 /**
  * One scene of a staged video. Every scene in the same place looks at the same world: the set and the actors
  * carry on from the scene before, and only the camera cuts.
@@ -110,23 +80,12 @@ function placeOf(pl: Play, id: string, headK: number): { c: Pt; r: number; kind:
 
 export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timeline, durationInFrames, from }) => {
   const frame = useCurrentFrame();
-  const pl0 = playScene(timeline, scene, index, frame, durationInFrames, from);
-  // ───── Phase 2 (place, water, ride, moving set): only what the staging asks for; an old reel gets none of it ─────
-  const p2 = phase2Of(pl0, timeline.template, timeline.fps, durationInFrames, pl0.dark);
-  // on a ride everybody takes a seat on the carrier; on a moving set they lean against the roll
-  const seated = p2.travel && p2.travelNow ? seatRiders(pl0.actors, p2.travel, p2.travelNow) : pl0.actors;
-  const footing = footed(seated, pl0, p2.sec);
-  const pl1: Play = footing === pl0.actors ? pl0 : { ...pl0, actors: footing };
-  // Phase 3: bodies acting on each other (holding hands, a carry, a shove, a fight's grapples); a shot with no
-  // binds and no combat hands the very same actors back
-  const links = linksForPlay(pl1, frame, durationInFrames, timeline.fps);
-  const bound0 = liftComposed(applyBinds(pl1.actors, links), links);
-  // Phase 5 (A18): a dance routine puts its performers in their formation slot, in their move, on the beat
-  const bound = pl1.shot.routine ? danceActors(bound0, pl1.shot.routine, frame / (timeline.fps || 30)) : bound0;
-  const pl: Play = bound === pl1.actors ? pl1 : { ...pl1, actors: bound };
+  const style = artStyle(timeline.template);
+  // who is where and the camera's picture of it (shotframe.ts, shared with scripts/check-overlap.ts)
+  const sf = shotFrame(timeline, scene, index, frame, durationInFrames, from, style.head);
+  const { pl, p2, links, board, v, toScreen } = sf;
   const { g, shot, plan, layout, things, actors, speaker, talking, talk, screen, chars } = pl;
   const rigHeld = (h: string | null): Held => ((HOLDS as readonly string[]).includes(h ?? "") ? (h as Held) : null);
-  const style = artStyle(timeline.template);
   const skey = styleKeyOf(timeline.template);
   // ───── contract v2, drawn (each only when the shot or reel asks for it: an old reel draws exactly as before) ─────
   // time of day as a continuous grade: the painted sky cross-fades between its nearest two, and night deepens smoothly
@@ -144,34 +103,10 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const pps: PP[] = pl.pieces.map(({ p, st }) => ({ p, st, frame: g, night, dark, room: plan.place === "room" }));
   const ctx = { dark: ownDark, uid: `st${index}` };
 
-  // camera: cut to this scene's first framing, then move or cut between its keys
-  // a lift carries people up and out of the picture: the camera stays where it was
-  const camActors = actors.some((a) => a.lift) ? actors.map(unlift) : actors;
-  // on a ride the set's pieces are not drawn: an insert on one looks at the whole ride instead
-  const rideCam = (k: CamKey): CamKey => (p2.travel && k.size === "insert" ? { ...k, size: "wide" } : k);
-  let box = frameFor(rideCam(pl.cam), camActors, layout.marks, style.head);
-  if (pl.camFrom && pl.glide < 1) {
-    const a = frameFor(rideCam(pl.camFrom), camActors, layout.marks, style.head);
-    box = { cx: mix(a.cx, box.cx, pl.glide), cy: mix(a.cy, box.cy, pl.glide), h: mix(a.h, box.h, pl.glide) };
-  }
-  box = { ...box, h: box.h / pl.push };
-  // Phase 4 (A16e): a tracked subject: the camera follows it with lag and lead room, and keeps it in the frame
-  const subject = shot.subject ? readSubject(shot.subject) : null;
-  if (subject && !scene.visual) {
-    try { box = trackBox(box, trackAt(subject, subjectWhere(timeline, index, subject.id, castAt), frame, timeline.fps || 30), subject); } catch { /* the shot's own framing */ }
-  }
-  // something is happening: the picture holds whoever does it and what it is done to, whatever the shot was
-  if (pl.act.focus && !subject) { const f = pl.act.focus, cx = (f.x0 + f.x1) / 2, need = Math.max(1150, (f.x1 - f.x0 + 420) * (H / W)); if (Math.abs(box.cx - cx) + (f.x1 - f.x0) / 2 + 150 > (box.h * (W / H)) / 2) box = { cx, cy: (f.top + f.bottom) / 2 + 40, h: need }; }
-  // an explainer scene shows a board in the top half: the people play below it, and the line is captioned
-  const board = !!scene.visual;
-  if (board) { const who = speaker ?? actors[0]; box = who ? frameFor({ t: 0, size: "medium", on: who.who }, camActors, layout.marks, style.head) : box; box = { ...box, h: Math.min(1920, box.h * 1.45) }; }
-  const v = board ? view(box, 0.8) : view(box, pl.cam.size === "wide" || pl.cam.size === "insert" ? 0.5 : pl.cam.size === "close" ? 0.54 + (style.head - 1) * 0.2 : 0.47 + (style.head - 1) * 0.1);
   // the director's camera angle, on a flat stage: the whole picture tips a little, as if the camera stood low, high or to one side
   const tip = (k?: { angle?: string; on?: string }): [number, number] => k?.angle === "low" ? [6.5, 0] : k?.angle === "high" ? [-7, 0] : k?.angle === "side" ? [0, (actors.find((x) => x.who === k.on)?.face ?? 1) * -9] : [0, 0];
   const tipNow = tip(pl.cam), tipFrom = pl.camFrom && pl.glide < 1 ? tip(pl.camFrom) : tipNow;
   const tiltX = board ? 0 : mix(tipFrom[0], tipNow[0], pl.glide), tiltY = board ? 0 : mix(tipFrom[1], tipNow[1], pl.glide);
-  // a point on the set is carried by the set transform first (identity when the set holds still)
-  const toScreen = (p0: { x: number; y: number }) => { const p = setPoint(pl.set, p0); return { x: p.x * v.s + v.tx, y: p.y * v.s + v.ty }; };
 
   // light
   const lights: Light[] = pps.flatMap((pp) => ART[pp.p.kind]?.lights?.(pp) ?? []);
@@ -220,8 +155,11 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const al = live && !a.thingPx ? alive({ seed: pl.seed, who: a.who, g, fps: timeline.fps, mood: a.mood, pose: stooped, look: a.look, walking: a.walking, speakerAhead: speaker && speaker.who !== a.who && talking ? (speaker.x - a.x) * a.face : undefined }) : null;
     const pose0 = al && boundW < 0.5 ? al.pose : stooped;
     const poseS = speaking && idle ? { ...pose0, armN: [pose0.armN[0] + 22 + Math.sin(frame / 5) * 8, pose0.armN[1] + 62 + Math.sin(frame / 4) * 16] as [number, number], head: pose0.head + Math.sin(frame / 6) * 3 } : pose0;
-    const p3 = phase3Actor(p3ctx, a, poseS, prep, boundW);
-    const pose = p3 ? p3.pose : poseS;
+    // a rider's hands stay on the handlebar and feet on the pedals whatever the layers above did (ride.ts)
+    const D = a.ride ? dimsFor(a.fig) : null;
+    const poseR = a.ride && boundW < 0.5 ? fitRide(poseS, a.ride, D!) : poseS;
+    const p3 = phase3Actor(p3ctx, a, poseR, prep, boundW);
+    const pose = a.ride && boundW < 0.5 ? fitRide(p3 ? p3.pose : poseR, a.ride, D!) : p3 ? p3.pose : poseR;
     const th = a.thingPx ? things.get(a.who) : undefined;
     const sc = a.scale * (p3?.scaleK ?? 1);
     const motion = p3?.motion ?? motionOf(a, from);
@@ -239,7 +177,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     ) : (
       <g transform={`translate(${a.x} ${a.y}) scale(${a.face * sc} ${sc})`}>
         {p3?.behind}
-        <style.Actor d={{ char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: a.mood, talk: speaking ? talk : 0, look: al ? al.look : a.look, blink, held: p3?.holdsNear || boundW >= 0.5 ? null : rigHeld(a.held), screen, frame: g, dark: ownDark, ...(aged.grey > 0 ? { grey: aged.grey } : {}), ...(p3?.figure ? { figure: p3.figure } : {}), ...(motion ? { motion } : {}) }} />
+        <style.Actor d={{ char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: a.mood, talk: speaking ? talk : 0, look: al ? al.look : a.look, blink, held: p3?.holdsNear || boundW >= 0.5 ? null : rigHeld(a.held), screen, frame: g, dark: ownDark, ...(aged.grey > 0 ? { grey: aged.grey } : {}), ...(p3?.figure ? { figure: p3.figure } : {}), ...(motion ? { motion } : {}), ...(a.ride ? { riding: true } : {}) }} />
         {p3?.front}
         {/* a raised finger (the one big gesture that needs it), in the character's own skin and no thicker than a hand.
             A stick figure's straight arm already is the gesture, so it gets none; an ordinary point gets none either. */}
@@ -373,42 +311,21 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   };
   const row = (r: string) => pps.filter((pp) => pp.p.def.row === r && !replaced?.has(pp.p.id));
 
-  // speech: the bubble goes where it covers nobody's face
+  // marks and words laid over the picture keep off every face (screenfit.ts, shared with scripts/check-overlap.ts)
+  const faceBoxes = sf.faces;
+  const emoteFaces = actors.filter((a) => a.emote).map((a) => ({ a, f: sf.faceOf(a) }));
+  // speech: the bubble goes where it covers nobody's face (nor an emote mark)
   let bubble: React.ReactNode = null;
+  let bubbleBox: Rect | null = null;
   const said = scene.voiceover.trim();
   // the bubble goes once the line has been said
   const fade = bubbleFade(scene.audioDurationSec, frame, timeline.fps);
   if (speaker && said && !board && fade > 0) {
-    const faces = actors.filter((a) => a.x > -80 && a.x < W + 80 && !a.spot.endsWith(".outside")).map((a) => {
-      const c = toScreen(headOf(a)), r = (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s;
-      return { who: a.who, x: c.x, y: c.y, r };
-    }).filter((f) => f.x > -f.r && f.x < W + f.r && f.y > -f.r && f.y < H + f.r);
-    const me = faces.find((f) => f.who === speaker.who);
-    // a long line gets smaller type and a wider box, never a wall of text
-    const zoom = said.length > 70 ? 0.74 : said.length > 44 ? 0.86 : 1, cw = 30 * zoom;
-    const bw = Math.max(300, Math.min(800, 170 + said.length * cw)) / zoom;
-    const bh = (Math.ceil((said.length * cw) / (bw * zoom - 80)) * 68 * zoom + 84);
-    const hx = me ? me.x : speaker.x < W / 2 ? 0 : W;
-    const xs = [hx - bw / 2 + speaker.face * 50, hx - bw / 2 - 220, hx - bw / 2 + 220, 36, W - bw - 36].map((x) => clamp(x, 30, W - bw - 30));
-    const ys = me ? [me.y - me.r - bh - 64, me.y - me.r - bh - 170, 90, 230, 400, me.y + me.r + 80] : [90, 230];
     // a day-in-the-life time stamp (A18) owns the top of the frame: the bubble starts below its pill
-    const topMin = stampOn(shot) ? 310 : 60;
-    let best = { x: xs[0], y: topMin > 60 ? Math.max(topMin, ys[0]) : ys[0], cost: Infinity, down: true };
-    for (const y of ys) for (const x of xs) {
-      if (y < topMin || y + bh > 1560) continue;
-      // how much of any face (with a margin) the box would hide
-      let cover = 0;
-      for (const f of faces) {
-        const m = f.r * 1.08;
-        const ox = Math.min(x + bw, f.x + m) - Math.max(x, f.x - m), oy = Math.min(y + bh, f.y + m) - Math.max(y, f.y - m);
-        if (ox > 0 && oy > 0) cover += ox * oy;
-      }
-      const down = !me || y + bh / 2 < me.y;
-      // near the speaker is best; over their body (below the face) is the last resort
-      const far = me ? Math.abs(x + bw / 2 - me.x) * 0.5 + Math.abs((down ? y + bh : y) - (down ? me.y - me.r : me.y + me.r)) * 0.4 : 0;
-      const cost = cover * 0.5 + far + (down ? 0 : 1200);
-      if (cost < best.cost) best = { x, y, cost, down };
-    }
+    const spot0 = emoteFaces.map(({ a, f }) => emoteSpot(f, a.face, faceBoxes).box);
+    const best = bubbleSpot(said, speaker, faceBoxes.filter((f) => f.x > -f.r && f.x < W + f.r), stampOn(shot) ? 310 : 60, spot0);
+    bubbleBox = best.box;
+    const { bw, zoom, hx } = best;
     const pop = easeBack(clamp((frame - 2) / 9));
     bubble = (
       <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop * zoom})`, transformOrigin: `${clamp(hx - best.x, 0, bw)}px ${best.down ? "100%" : "0%"}`, opacity: clamp(frame / 3) * fade }}>
@@ -416,6 +333,9 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       </div>
     );
   }
+  // an emote mark stays in the frame, and off the bubble and other faces
+  const emotes = emoteFaces.map(({ a, f }) => ({ a, at: emoteSpot(f, a.face, faceBoxes, bubbleBox ? [bubbleBox] : []) }));
+  const overBoxes: Rect[] = [...(bubbleBox ? [bubbleBox] : []), ...emotes.map((e) => e.at.box)];
 
   // light, energy and weather: anchored where people and things are on screen now
   const anchorIn = (p: Play, id: string | undefined): Anchor => {
@@ -434,12 +354,13 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const now = anchorIn(pl, id);
     return now.kind === "none" ? pts : [...pts, { x: now.x, y: now.y }];
   };
-  const faceBoxes = actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => { const c = toScreen(headOf(a)); return { x: c.x, y: c.y, r: (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s }; });
   // words on screen push the spoken caption down to the bottom of the picture
   const titled = !!shot.title && frame >= shot.title.t * durationInFrames;
   // a kinetic type track (A-5) is the line's words on screen: the one-word caption would say them twice
   // …and a caption overlay (A11) sits in the same bottom band: the one-word caption would be drawn across it
   const captioned = (!speaker || board) && !(shot.type && !(shot as { show?: unknown }).show) && !captionOverlay(shot);
+  // the caption's band is the first one clear of every face (a small creature, somebody fallen, a low wide)
+  const capTop = captioned ? captionTop(faceBoxes, board || titled, emotes.map((e) => e.at.box)) : CAPTION_TOP;
 
   const nm = style.night;
   // the painted world: with a time of day, the two nearest skies cross-fade (each drawn as its own light)
@@ -665,23 +586,24 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       </svg>
       <WeatherLayer kind={shot.weather} frame={frame + from} seed={(shot.set ?? 0) + 1} uid={`${uid}w`} intensity={weatherIntensityOn(shot) ? pl.weatherIntensity : undefined} />
       <VfxLayer vfx={shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`${uid}v`} trailOf={trailOf} />
-      <ComicLayer contacts={contacts} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} place={comicAt} style={skey} dark={ownDark} lang={timeline.language === "en" ? "en" : "bn"} quiet={!!pl.staging?.tone && pl.tone.register === "grave"} {...(rainy && (p2.place ? p2.place.outdoor : plan.place === "outdoor") ? { wet: true } : {})} />
+      <ComicLayer contacts={contacts} avoid={[...faceBoxes.map((f) => faceRect(f, WORD_FACE_MARGIN)), ...overBoxes]} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} place={comicAt} style={skey} dark={ownDark} lang={timeline.language === "en" ? "en" : "bn"} quiet={!!pl.staging?.tone && pl.tone.register === "grave"} {...(rainy && (p2.place ? p2.place.outdoor : plan.place === "outdoor") ? { wet: true } : {})} />
       {(shot.fx ?? []).map((x, i) => {
         const f0 = x.t * durationInFrames;
         if (frame < f0 || frame > f0 + 26 || !layout.marks[x.at]) return null;
-        const p = toScreen(layout.marks[x.at]);
+        // at the piece it comes from, moved off any face or the bubble
+        const p = fxSpot(x.text, toScreen(layout.marks[x.at]), faceBoxes, overBoxes);
         const pop = easeBack(clamp((frame - f0) / 7));
-        return <div key={i} style={{ position: "absolute", left: clamp(p.x - 300, 20, W - 620), top: clamp(p.y - 60, 200, 1300), width: 600, textAlign: "center", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 104, color: style.caption.color, WebkitTextStroke: `12px ${style.caption.stroke}`, paintOrder: "stroke fill", transform: `scale(${pop}) rotate(${i % 2 ? 7 : -8}deg)` }}>{x.text}</div>;
+        return <div key={i} style={{ position: "absolute", left: p.left, top: p.top, width: 600, textAlign: "center", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 104, color: style.caption.color, WebkitTextStroke: `12px ${style.caption.stroke}`, paintOrder: "stroke fill", transform: `scale(${pop}) rotate(${i % 2 ? 7 : -8}deg)` }}>{x.text}</div>;
       })}
       <MadeLayer writes={shot.writes} paints={shot.paints} title={fxTitle ? shot.title : null} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} surface={surfaceOf} />
       {ovSpecs.length ? <OverlayLayer specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(true)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} {...ovCarry} uid={`${uid}ov`} fps={timeline.fps} /> : null}
       {shot.type && !(shot as { show?: unknown }).show ? <TypeLayer shot={shot} scene={scene} frame={frame} fps={timeline.fps || 30} durationInFrames={durationInFrames} fill={style.caption.color} stroke={style.caption.stroke} seed={pl.seed} low={board || ovSpecs.some((s) => s.kind === "map" || s.kind === "chart")} /> : null}
       {bubble}
-      {actors.filter((a) => a.emote).map((a) => { const hd = toScreen(headOf(a)); const r = (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * style.head) * v.s; return <EmoteMark key={a.who} kind={a.emote!} x={hd.x + a.face * r * 0.9} y={hd.y - r * 1.05} size={Math.max(0.7, Math.min(1.25, r / 110))} age={a.emoteAge} pen={live ? comicPen(skey, ownDark) : undefined} />; })}
+      {emotes.map(({ a, at }) => <EmoteMark key={a.who} kind={a.emote!} x={at.x} y={at.y} size={at.size} age={a.emoteAge} pen={live ? comicPen(skey, ownDark) : undefined} />)}
       {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
       {pl.flash > 0 ? <AbsoluteFill style={{ background: "#ffffff", opacity: pl.flash }} /> : null}
-      {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={board || titled ? "86%" : "76%"} /> : null}
-      {shot.title && !fxTitle ? <TitleCard text={shot.title.text} frame={frame} f0={Math.round(shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[1600, 1800]] : []} /> : null}
+      {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={`${capTop * 100}%`} /> : null}
+      {shot.title && !fxTitle ? <TitleCard text={shot.title.text} frame={frame} f0={Math.round(shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[capTop * H - 50, capTop * H + 150]] : []} /> : null}
     </AbsoluteFill>
   );
 };

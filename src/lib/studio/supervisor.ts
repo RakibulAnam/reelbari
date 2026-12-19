@@ -134,13 +134,13 @@ const SupervisorKitSchema = SupervisorSchema.extend({ ...KitReelSchema, ...Recip
  * The brief, and the kit's reel-wide choices the Supervisor made alongside it (`kit`, empty when it fell back:
  * the code then reads them from the script's words, src/lib/studio/kit.ts).
  */
-export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[] } }> {
+export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number, maxAttempts?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[] } }> {
   let kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[] } = {};
   const { value, source } = await ask(call, "brief", {
     system: supervisorSystem(), user: supervisorUser(t, seed), schema: SupervisorKitSchema,
     repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, format: raw.format, voices: raw.voices, people: raw.people, recipes: raw.places.slice(0, 3).map((p) => raw.recipes.find((r) => r.place && p.id && r.place.toLowerCase() === p.id.toLowerCase())) } : {}; return b; },
     fallback: () => { kit = {}; return seed; },
-    maxTokens: STAFF.brief.maxTokens, temperature: STAFF.brief.temperature, timeoutMs: STAFF.brief.timeoutMs, deadline, label: "script supervisor",
+    maxTokens: STAFF.brief.maxTokens, temperature: STAFF.brief.temperature, timeoutMs: STAFF.brief.timeoutMs, deadline, maxAttempts, label: "script supervisor",
   });
   return { brief: value, source, kit };
 }

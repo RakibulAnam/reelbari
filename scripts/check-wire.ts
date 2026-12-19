@@ -27,7 +27,9 @@ import { ART_STYLES, artStyle } from "../src/remotion/stage/styles";
 import { POSES } from "../src/remotion/stage/rig";
 import { frameCarries, shotKit3, type Kit3Budget } from "../src/lib/studio/kit3";
 import { creaturesOutOfTheCast, peopleOutOfTheThings, withFigure } from "../src/lib/studio/casting";
-import { effectsFromWords } from "../src/lib/studio/effects";
+import { cuesIn, effectsFromWords } from "../src/lib/studio/effects";
+import { beatsFromWords } from "../src/lib/studio/beats";
+import { layerDeadlines, STAFF } from "../src/lib/studio";
 import { carryFrame, lensOf } from "../src/remotion/stage/bind";
 import { castFor } from "../src/lib/studio/kit";
 import { seedBrief } from "../src/lib/studio/brief";
@@ -248,6 +250,26 @@ const dur0 = meta.sceneFrames[0];
   // pouring tea (ঢালছেন) is no shield (ঢাল); mud splashing (কাদা ছিটকে) is no dizzy stars
   ok(!effectsFromWords("রহিম চাচা কেতলি থেকে গরম চা ঢালছেন। কাদা ছিটকে গেল।", "a", "b", []).vfx.length, "Bangla words that share a start with an effect word draw no effect");
   ok(effectsFromWords("সে ঢাল তুলে ধরে", "a", "b", []).vfx.some((v) => v.kind === "shield"), "a shield (ঢাল) still draws a shield");
+  // a name or an everyday verb is no effect: a boy called Bolt, a girl called রশ্মি, a door bolted, a proud smile
+  const names = ["bolt", "Bolt", "roshmi", "রশ্মি", "Ray", "Blaze"];
+  const quiet: [string, string][] = [["Bolt waves at Rina from the rickshaw.", "bolt"], ["Karim bolts the door and sits down.", "bolt"], ["রশ্মি বাবার দিকে তাকায়।", "beam"], ["Ray beams with pride.", "beam"], ["Rays of morning sun fall on the field.", "beam"], ["He curses under his breath at the traffic.", "bolt"], ["Blaze runs to the shop.", "fire"]];
+  for (const [text, kind] of quiet) ok(!cuesIn(text, names).some((c) => c.kind === kind) && !effectsFromWords(text, "a", "b", [], names).vfx.some((v) => v.kind === kind), `no ${kind} from "${text}"`);
+  ok(cuesIn("The wizard fires a bolt at the dragon.", ["roshmi"]).some((c) => c.kind === "bolt"), "a real spell bolt is still a bolt");
+  ok(cuesIn("Rays of morning sun fall on the field.").some((c) => c.kind === "glow"), "rays of sun are warm light (a glow)");
+  // the studio's time: the Director and the Cameraman keep their minimum, the brief gets at most 30 %
+  { const t0 = 1_000_000, d = layerDeadlines(t0, t0 + 130_000);
+    ok(d.camera - d.director >= STAFF.camera.timeoutMs && d.director - d.l2 >= STAFF.director.timeoutMs && d.l1 - t0 <= 0.3 * 130_000 + 1 && d.l1 <= d.l2 && d.briefTries === 2, "the studio's time is split: the director and camera keep theirs, the brief at most 30 % with 2 tries");
+    const short = layerDeadlines(t0, t0 + 60_000);
+    ok(short.l1 > t0 && short.l2 > short.l1 && short.director > short.l2 && short.camera === t0 + 60_000, "a short deadline still leaves every layer a share"); }
+  // the script's verbs become blocking: a rider climbs down, a puller pedals at the front, two share an umbrella
+  const world = { present: ["dadi", "rafiq"], aliases: { rafiq: ["puller"] }, pieces: [{ id: "rickshaw", what: "a cycle rickshaw" }], spots: [{ name: "rickshaw.seat", kind: "sit" }, { name: "rickshaw.driver", kind: "sit" }, { name: "rickshaw.front", kind: "stand" }], things: ["umbrella"] };
+  const off = beatsFromWords("(The Ride: rickshaw splashing down a lane.) The dadi climbs down and grips his wrist.", world);
+  ok(off.some((b) => b.kind === "climbOff" && b.who === "dadi" && b.keys.some((k) => k.spot === "rickshaw.front" && k.walk)), "\"climbs down\" walks the rider off the seat");
+  ok(beatsFromWords("Rafiq pedals hard through the rain.", world).some((b) => b.who === "rafiq" && b.keys.some((k) => k.spot === "rickshaw.driver" && k.do === "pedal")), "the puller pedals at the driver's spot");
+  ok(beatsFromWords("রিকশা থেকে নামে দাদি।", { ...world, aliases: { dadi: ["দাদি"] } }).some((b) => b.kind === "climbOff" && b.who === "dadi"), "Bangla: নামে gets the rider down");
+  ok(!beatsFromWords("The window seat sits empty behind her.", world).length, "a seat that \"sits empty\" seats nobody");
+  ok(!beatsFromWords("Miss Rumana hands the umbrella to Dadi and Rafiq, then walks off.", world).some((b) => b.kind === "exit"), "the people a verb is done TO do not walk off");
+  ok(beatsFromWords("Dadi and Rafiq walk home under one umbrella.", world).some((b) => b.kind === "share" && b.keys.some((k) => k.hold === "umbrella")), "two under one umbrella: one holds it, both side by side");
   // a carry: a composed child sits on the shoulders as the father is drawn, holding his head, his hands on her legs
   const dad = { who: "dad", x: 500, y: 1500, scale: 1, face: 1 as const, pose: POSES.stand, fig: readFigure({ age: "adult", height: "short", build: "thin" })! };
   const kid = { who: "kid", x: 560, y: 1500, scale: 1, face: 1 as const, pose: POSES.stand, fig: readFigure({ age: "child" })! };

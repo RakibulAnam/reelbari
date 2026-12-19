@@ -1,6 +1,7 @@
 import React from "react";
 import { FLOOR, H, W } from "./catalog";
 import { rand } from "./seed";
+import { crankPhase, pedalsAt } from "./ride";
 import {
   BED_PERIOD, bedPhase, carrierAnchor, regionOfCell, GROUND_Y, HORIZON, LANE_Y, LAYERS, pathAt, travelAt,
   type Bed, type LayerName, type OtherVehicle, type PropPath, type Travel, type TravelItem, type TravelLight, type TravelNow,
@@ -279,7 +280,8 @@ function drawItem(it: TravelItem, k: Ctx): React.ReactNode {
     case "boat": return smallBoat(k, it.v, 0.7);
     case "launch": return smallLaunch(k, 0.55);
     case "netpole": return <g><path d="M-40 10 V-160 M40 10 V-160" stroke={k.c(k.P.trunk)} strokeWidth={8} /><path d="M-40 -150 Q0 -60 40 -150" fill="none" stroke={k.look.ink} strokeWidth={2} strokeDasharray="6 6" /></g>;
-    case "pole": return it.layer === "front" ? <rect x={-34} y={-H} width={68} height={H} fill={k.c(k.P.metal)} /> : poleShape(k);
+    // a pole flashing past right in front of the lens: thin and half seen, so it never hides the riders
+    case "pole": return it.layer === "front" ? <rect x={-11} y={-H} width={22} height={H} fill={k.c(k.P.metal)} opacity={0.5} /> : poleShape(k);
     case "stall": return stallShape(k, it.v);
     case "lamp": return lampShape(k);
     case "sign": return signShape(k, it.v);
@@ -308,27 +310,45 @@ const wheel = (k: Ctx, x: number, y: number, r: number, turn: number) => (
     <circle r={r * 0.14} fill={k.look.ink} />
   </g>
 );
+/** a crank with its chainring, two arms and two pedals, turned with the distance rolled (ride.ts crankPhase) */
+const crank = (k: Ctx, x: number, y: number, r: number, turn: number) => {
+  const [n, f] = pedalsAt({ x, y, r }, crankPhase(turn));
+  const pedal = (p: { x: number; y: number }, key: string) => <rect key={key} x={p.x - 13} y={p.y - 4} width={26} height={8} rx={3} fill={k.c("#2b2b33")} {...(k.st as React.SVGProps<SVGRectElement>)} />;
+  return (
+    <g>
+      <path d={`M${f.x} ${f.y} L${x} ${y}`} stroke={k.c(k.P.metal)} strokeWidth={7} strokeLinecap="round" />{pedal(f, "f")}
+      <circle cx={x} cy={y} r={r * 0.62} fill="none" stroke={k.look.ink} strokeWidth={5} />
+      <path d={`M${x} ${y} L${n.x} ${n.y}`} stroke={k.c(k.P.metal)} strokeWidth={8} strokeLinecap="round" />{pedal(n, "n")}
+    </g>
+  );
+};
 const BUS_COLS = ["#2f8f6b", "#d94a4a", "#2f6fb0", "#e39a2f"];
 /** a vehicle facing right, base (ground) at 0,0; `turn` is the distance rolled (wheels spin by it) */
 export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5): React.ReactNode {
   switch (kind) {
     case "rickshaw": return (
       <g>
-        {wheel(k, -60, -95, 95, turn)}{wheel(k, 230, -70, 70, turn)}
+        {wheel(k, -60, -95, 95, turn)}{wheel(k, 285, -70, 70, turn)}
         <path d="M-150 -170 H40 L60 -140 H-140 Z" fill={k.c("#3fa3d8")} {...S(k.st)} />
         <path d="M-150 -170 L-160 -260 H20 L40 -170" fill={k.c("#e45b5b")} {...S(k.st)} />
         <path d="M-170 -260 Q-150 -420 10 -400 Q60 -380 70 -300 L20 -260 Z" fill={k.c("#2f2f6a")} {...S(k.st)} />
         {[0, 1, 2].map((j) => <path key={j} d={`M${-150 + j * 18} ${-280 - j * 30} Q${-50} ${-330 - j * 28} ${40 - j * 6} ${-300 - j * 12}`} fill="none" stroke={k.c(["#f2c14e", "#5bbf7a", "#ffffff"][j])} strokeWidth={6} />)}
         <circle cx={-100} cy={-215} r={16} fill={k.c("#f2c14e")} {...(k.st as React.SVGProps<SVGCircleElement>)} />
-        <path d="M40 -150 L190 -160 L230 -70 M190 -160 L175 -225 M150 -228 H205 M190 -160 L220 -250 L250 -250" fill="none" stroke={k.c("#2b2b33")} strokeWidth={10} strokeLinecap="round" />
+        {/* the chain from the crank back to the axle, then the puller's bicycle front: frame, saddle, fork, handlebar */}
+        <path d="M150 -102 L-60 -95" stroke={k.look.ink} strokeWidth={3} strokeDasharray="7 5" />
+        <path d="M40 -150 L150 -102 L172 -226 M150 -102 L262 -222 M172 -218 L262 -226 L285 -70 M262 -226 L268 -282 L246 -277" fill="none" stroke={k.c("#2b2b33")} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M146 -234 H202" stroke={k.look.ink} strokeWidth={13} strokeLinecap="round" />
+        {crank(k, 150, -102, 28, turn)}
       </g>
     );
     case "cycle": return (
       <g>
         {wheel(k, -110, -85, 85, turn)}{wheel(k, 150, -85, 85, turn)}
-        <path d="M-110 -85 L-10 -85 L60 -200 L-50 -200 Z M-50 -200 L-110 -85 M60 -200 L150 -85 M-50 -200 L-60 -225 M60 -200 L70 -250 L100 -250" fill="none" stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
-        <path d="M-85 -230 h50" stroke={k.look.ink} strokeWidth={12} strokeLinecap="round" />
+        <path d="M-110 -85 L-10 -88 L60 -200 L-50 -200 Z M-50 -200 L-110 -85 M60 -200 L150 -85 M-50 -200 L-60 -225 M60 -200 L68 -258 L96 -256" fill="none" stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
+        <path d="M-85 -232 h50" stroke={k.look.ink} strokeWidth={12} strokeLinecap="round" />
         <path d="M-190 -150 H-110" stroke={k.c(k.P.metal)} strokeWidth={8} />
+        <path d="M-10 -88 L-110 -85" stroke={k.look.ink} strokeWidth={3} strokeDasharray="7 5" />
+        {crank(k, -10, -88, 30, turn)}
       </g>
     );
     case "cng": return (
@@ -392,7 +412,7 @@ export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5): React.
         <path d="M-200 -52 Q-160 -250 30 -250 Q140 -250 160 -52 Z" fill={k.c(k.P.thatch)} {...S(k.st)} />
         {[-140, -80, -20, 40, 100].map((x) => <path key={x} d={`M${x} -60 Q${x + 10} -200 ${x + 30} -240`} fill="none" stroke={k.c(k.P.trunk)} strokeWidth={3} />)}
         {/* the steering oar trails at the stern */}
-        <path d="M-300 -100 L-430 60" stroke={k.c(k.P.trunk)} strokeWidth={10} strokeLinecap="round" />
+        <path d="M-200 -330 L-430 70" stroke={k.c(k.P.trunk)} strokeWidth={10} strokeLinecap="round" />
       </g>
     );
     case "launch": return (
