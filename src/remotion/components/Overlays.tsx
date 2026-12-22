@@ -300,7 +300,25 @@ export const Watermark: React.FC<{ appName: string }> = ({ appName }) => {
   );
 };
 
-/** One big word at a time (story style): white with a thick ink outline, popping on each word. */
+/**
+ * A line as phrases of 3 to 6 words: broken where the sentence breathes when it can, never leaving one or two words
+ * alone (unless the whole line is that short). Returns [first, last] word indexes.
+ */
+export function captionPhrases(words: readonly { text: string }[]): [number, number][] {
+  const n = words.length, out: [number, number][] = [];
+  const stop = (i: number) => (/[।.!?…]+["'”’]*$/u.test(words[i].text) ? 3 : /[,;:—–-]+["'”’]*$/u.test(words[i].text) ? 2 : 0);
+  for (let i = 0; i < n; ) {
+    const left = n - i;
+    if (left <= 6 && !(left === 6 && stop(i + 2))) { out.push([i, n - 1]); break; }
+    let best = 4, score = -Infinity;
+    for (let k = 3; k <= 6; k++) { const rest = left - k; if (rest > 0 && rest < 3) continue; const v = stop(i + k - 1) * 2 - Math.abs(k - 4.4) * 0.6; if (v > score) { score = v; best = k; } }
+    out.push([i, i + best - 1]);
+    i += best;
+  }
+  return out;
+}
+
+/** The spoken line a phrase at a time (story style): white with a thick ink outline, the word being said in yellow. */
 export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string }> = ({ scene, durationInFrames, top }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -313,30 +331,32 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
   if (words.length === 0) return null;
   let current = 0;
   for (let i = 0; i < words.length; i++) if (t >= words[i].start) current = i;
-  const w = words[current];
-  if (t > w.end + 0.6) return null;
-  const pop = spring({ frame: frame - Math.round(w.start * fps), fps, config: { damping: 9, mass: 0.35 } });
-  const shown = w.text.replace(/[।,.!?]+$/u, "");
-  // A very long word (a compound, a name) would run off a nowrap line: shrink only when it cannot fit about 90% of
-  // the width (≈ 0.62 em per Bangla cluster). Ordinary words keep the original size, so old reels look the same.
-  const base = vertical ? 118 : 96;
-  const room = (width * 0.9) / Math.max(1, clusterCount(shown) * 0.62);
-  const size = room < base ? Math.max(48, Math.floor(room)) : base;
+  if (t > words[current].end + 0.6) return null;
+  const phrases = captionPhrases(words), at = phrases.findIndex(([a, b]) => current >= a && current <= b), [a, b] = phrases[Math.max(0, at)];
+  const pop = spring({ frame: frame - Math.round(words[a].start * fps), fps, config: { damping: 11, mass: 0.35 } });
+  const shown = words.slice(a, b + 1).map((w) => w.text.replace(/।+$/u, ""));
+  // one line while it stays easy to read, else two; about 0.78 em to a Bangla cluster, 88% of the width
+  const len = clusterCount(shown.join(" ")), one = (width * 0.88) / Math.max(1, len * 0.78), min = vertical ? 60 : 52, max = vertical ? 92 : 76;
+  const size = Math.floor(one >= min ? Math.min(max, one) : Math.min(vertical ? 70 : 60, one * 1.75));
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: FONT_STACK, pointerEvents: "none" }}>
       <div
         style={{
           fontSize: size,
+          lineHeight: 1.22,
+          maxWidth: width * 0.92,
+          textAlign: "center",
+          textWrap: "balance",
           fontWeight: 700,
           color: "#ffffff",
-          WebkitTextStroke: `${Math.round(size * 0.12)}px #1c1020`,
+          WebkitTextStroke: `${Math.round(size * 0.14)}px #1c1020`,
           paintOrder: "stroke fill",
-          textShadow: "0 8px 0 rgba(0,0,0,.35)",
-          transform: `scale(${0.7 + pop * 0.3}) rotate(${(current % 2 === 0 ? -1 : 1) * 2}deg)`,
-          whiteSpace: "nowrap",
+          textShadow: "0 6px 0 rgba(0,0,0,.35)",
+          transform: `scale(${0.86 + pop * 0.14})`,
+          whiteSpace: one >= min ? "nowrap" : "normal",
         }}
       >
-        {shown}
+        {shown.map((w, i) => <React.Fragment key={i}>{i ? " " : ""}<span style={{ color: a + i === current ? "#ffd84a" : "#ffffff" }}>{w}</span></React.Fragment>)}
       </div>
     </AbsoluteFill>
   );

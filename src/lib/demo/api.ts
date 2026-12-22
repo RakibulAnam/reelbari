@@ -2,29 +2,26 @@ import "server-only";
 import { draftBodyProblem, readJson } from "../body";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { HttpError } from "../auth";
 import { checkEdit } from "../director";
-import { env } from "../env";
-import { APPROVE_BUDGET_MS, DRAFT_BUDGET_MS, screenChange, writeDraft } from "../drafting";
-import { VOICE_BUDGET_MS, silentLine, silentWarning, voiceWithRetry } from "../voice/reel";
-import { directStage, generateTimeline, work } from "../llm";
+import { DRAFT_BUDGET_MS, screenChange, writeDraft } from "../drafting";
+import { generateTimeline, work } from "../llm";
 import { ahead } from "../draft-queue";
 import { spendAiCall } from "../usage";
-import { approvalBlock } from "../director/plan";
-import { mapLimit } from "../limit";
-
-/** how many voice lines the whole server asks for at once */
-import { withSoundFiles } from "../sound/store";
 import { dhakaDayStart, FREE_DAY_FULL, freeReelsPerDay } from "../plans";
 import { expiresAt, VIDEO_EXPIRED, visibleRender } from "../render/expiry";
-import { fitVoicedLength } from "../voice/fit";
+import { NO_SERVER, serverRenders } from "../render/concurrency";
+import { deviceView } from "./device";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { createHash } from "node:crypto";
 import { canonicalTemplate, SceneTimelineSchema, LANGUAGES, LAUNCH_TEMPLATES, type SceneTimeline } from "../../remotion/schema";
 import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "../../remotion/meta";
+import { dropDemoJobs } from "../jobs/store";
 import { MAX_REWRITES, rewriteInput } from "../script";
-import { MAX_REGENERATIONS, MAX_VERSIONS, settle, versionsView, type ReelVersion } from "../versions";
+import { ALREADY_REEL, saveDraft } from "../draft-save";
+import { anotherAsk, linkStock, StockBody, storyFor } from "../stock";
+import { MAX_REGENERATIONS, MAX_VERSIONS, NOT_MADE, REEL_BUSY, settle, VERSION_GONE, versionsMade, versionsView } from "../versions";
 import { wait } from "./index";
 import { newId, now, read, tx, type DemoProject, type DemoRender } from "./store";
 
@@ -86,20 +83,37 @@ export const demoGenerate = guard(async (req: Request) => {
   return NextResponse.json({ id, source: "demo" });
 });
 
+/** A story for a user without a script (src/app/api/stock/route.ts), or another one in the same draft. */
+export const demoStock = guard(async (req: Request) => {
+  const u = await me();
+  const parsed = StockBody.safeParse(await readJson(req, 32 * 1024));
+  if (!parsed.success) return err(400, "We could not read your choice. Reload the page and try again.");
+  const b = parsed.data, credits = read((db) => db.profiles.find((p) => p.id === u.id)!).credits;
+  const old = b.projectId ? ownProject(u.id, b.projectId) : null, id = old?.id ?? newId(), ask = anotherAsk(old, b);
+  if (typeof ask === "string") return err(409, ask);
+  const { timeline, prompt, source, scriptId } = await storyFor(u.id, ask, { credits, tag: id, ticket: b.ticket ? `${u.id}:${b.ticket}` : undefined });
+  const fields = { title: timeline.title, prompt, template: timeline.template, aspect_ratio: timeline.aspectRatio, language: timeline.language, timeline, rewrites: 0 };
+  if (old) await saveDraft(u.id, id, fields);
+  else tx((db) => { db.projects.push({ id, user_id: u.id, stage: "script", ...fields, created_at: now(), updated_at: now() }); });
+  await linkStock(u.id, id, scriptId);
+  return NextResponse.json({ id, source, timeline });
+});
+
 // ───────────── projects/[id] ─────────────
 /** After the deadline only the version the user chose (or the newest) remains; the others and their files go. */
 export function settleDemoProject(id: string): void {
   const dropped = tx((db) => {
     const p = db.projects.find((x) => x.id === id);
-    if (!p) return [] as ReelVersion[];
+    if (!p) return [] as string[];
     const r = settle(p);
     if (!r.dropped.length) return [];
     const kept = r.next.versions![0];
-    Object.assign(p, { versions: r.next.versions, keep: r.next.keep, timeline: kept.timeline, updated_at: now() });
-    db.renders = db.renders.filter((x) => !(x.project_id === id && r.dropped.some((d) => d.render_id === x.id)));
-    return r.dropped;
+    Object.assign(p, { versions: r.next.versions, keep: r.next.keep, versions_made: r.next.versions_made, timeline: kept.timeline, updated_at: now() });
+    const gone = db.renders.filter((x) => x.project_id === id && r.dropped.some((d) => d.render_id === x.id || d.n === x.version)).map((x) => x.id);
+    db.renders = db.renders.filter((x) => !gone.includes(x.id));
+    return gone;
   });
-  for (const d of dropped) if (d.render_id) void fs.rm(renderFile(d.render_id), { force: true }).catch(() => {});
+  for (const r of dropped) void fs.rm(renderFile(r), { force: true }).catch(() => {});
 }
 
 export const demoGetProject = guard(async (id: string) => {
@@ -115,6 +129,8 @@ export const demoPatchProject = guard(async (req: Request, id: string) => {
   const parsed = SceneTimelineSchema.safeParse(body?.timeline);
   if (!parsed.success) return err(400, parsed.error.issues[0]?.message ?? "Invalid timeline");
   const project = ownProject(u.id, id);
+  // paid for and being made into a reel: the script stays the one that was approved
+  if (project.stage === "script" && project.charge) return err(409, ALREADY_REEL);
   const prev = SceneTimelineSchema.safeParse(project.timeline);
   const checked = checkEdit(prev.success ? prev.data : null, parsed.data);
   if (!checked.ok) return err(400, checked.error);
@@ -132,7 +148,7 @@ export const demoRewrite = guard(async (req: Request, id: string) => {
   const body = (((await readJson(req, 512 * 1024)) ?? {})) as { feedback?: unknown };
   const feedback = typeof body.feedback === "string" ? body.feedback.trim().slice(0, 600) : "";
   const project = ownProject(u.id, id);
-  if ((project.stage ?? "approved") !== "script") return err(409, "This script is already a reel.");
+  if ((project.stage ?? "approved") !== "script" || project.charge) return err(409, ALREADY_REEL);
   const used = project.rewrites ?? 0;
   if (used >= MAX_REWRITES) return err(429, `You have used all ${MAX_REWRITES} rewrites for this script.`);
   // the change text gets the same free harm guard as the topic, before the AI call is spent
@@ -144,17 +160,17 @@ export const demoRewrite = guard(async (req: Request, id: string) => {
   if (src === "mock") await wait(1500);
   // a draft the AI failed to write does not use up a free rewrite
   const rewrites = prevTimeline.writer === "fallback" ? used : used + 1;
-  tx((db) => {
-    const p = db.projects.find((x) => x.id === id)!;
-    Object.assign(p, { timeline, title: timeline.title, rewrites, updated_at: now() });
-  });
+  // the reel may have been ordered, or the draft replaced, while the AI wrote: then this rewrite is dropped and not counted
+  await saveDraft(u.id, id, { timeline, title: timeline.title, rewrites }, project.timeline);
   return NextResponse.json({ timeline, rewritesLeft: MAX_REWRITES - rewrites });
 });
 
 /** Takes the credit (or the free trial) for a reel. Null when the account has neither, "full" when the day's free reels are gone. */
 function chargeFor(userId: string, projectId: string): { type: "credit" | "trial"; creditsLeft: number } | "full" | null {
   return tx((db) => {
-    const p = db.profiles.find((x) => x.id === userId)!;
+    const p = db.profiles.find((x) => x.id === userId)!, reel = db.projects.find((x) => x.id === projectId)!;
+    // charged already (the button was pressed twice): the same charge
+    if (reel.charge) return { type: reel.charge.type, creditsLeft: p.credits };
     let type: "credit" | "trial";
     if (p.credits >= 1) { p.credits -= 1; type = "credit"; }
     else if (!p.free_trial_used) {
@@ -165,46 +181,29 @@ function chargeFor(userId: string, projectId: string): { type: "credit" | "trial
     }
     else return null;
     db.ledger.push({ user_id: userId, delta: type === "credit" ? -1 : 0, reason: type === "credit" ? "reel" : "trial", ref_id: projectId, created_at: now() });
+    reel.charge = { type, at: now() };
     return { type, creditsLeft: p.credits };
   });
 }
-function refund(userId: string, projectId: string, type: "credit" | "trial") {
-  tx((db) => {
-    const p = db.profiles.find((x) => x.id === userId)!;
+/** Gives a reel's charge back, once. Used when it could not be made (src/lib/jobs, src/lib/demo/device.ts). */
+export function refundDemoReel(userId: string, projectId: string, reason = "refund: the reel could not be made"): boolean {
+  return tx((db) => {
+    const p = db.profiles.find((x) => x.id === userId)!, reel = db.projects.find((x) => x.id === projectId), type = reel?.charge?.type;
+    if (!type) return false;
     if (type === "credit") p.credits += 1; else p.free_trial_used = false;
-    db.ledger.push({ user_id: userId, delta: type === "credit" ? 1 : 0, reason: "refund: the reel could not be made", ref_id: projectId, created_at: now() });
+    reel!.charge = null;
+    db.ledger.push({ user_id: userId, delta: type === "credit" ? 1 : 0, reason, ref_id: projectId, created_at: now() });
+    return true;
   });
 }
 
-/**
- * The user accepted the script: the reel is GENERATED now, and this is where the credit is charged (it is where
- * the money is spent). If the reel cannot be made, the credit comes back.
- */
-export const demoApprove = guard(async (id: string) => {
-  const u = await me();
-  const project = ownProject(u.id, id);
-  let timeline = SceneTimelineSchema.parse(project.timeline);
-  if ((project.stage ?? "approved") !== "script") { await wait(400); return NextResponse.json({ ok: true }); }
-  const blocked = approvalBlock(timeline, project.prompt ?? "");
-  if (blocked) return err(409, blocked);
-  await spendAiCall(u.id, "code");
-  const charge = chargeFor(u.id, id);
-  if (!charge) return err(402, "You have no credits left. Buy a credit pack to make this reel.");
-  if (charge === "full") return err(429, FREE_DAY_FULL);
-  try {
-    // the user's series, when this script's cast belongs to one (A15)
-    const series = await (async () => { try { const { listSeries } = await import("../canon/store"); const { pickSeries } = await import("../canon/pick"); return pickSeries(await listSeries(u.id), timeline); } catch { return null; } })();
-    timeline = (await work({ budgetMs: APPROVE_BUDGET_MS, tag: id }, () => directStage(timeline, series ? { series } : {}))).timeline;
-  } catch (e) {
-    refund(u.id, id, charge.type);
-    throw e;
-  }
-  tx((db) => {
-    const p = db.projects.find((x) => x.id === id)!;
-    Object.assign(p, { timeline, stage: "approved", charge: { type: charge.type, at: now() }, versions: [{ n: 1, timeline, feedback: null, created_at: now() }], keep: null, updated_at: now() });
-  });
-  return NextResponse.json({ ok: true, chargeType: charge.type, creditsLeft: charge.creditsLeft });
-});
+/** Takes the credit (or the one free reel) when a reel is GENERATED: that is when the money is spent. */
+export function chargeDemoReel(userId: string, projectId: string): { type: "credit" | "trial"; creditsLeft: number } {
+  const c = chargeFor(userId, projectId);
+  if (!c) throw new HttpError(402, "You have no credits left. Buy a credit pack to make this reel.");
+  if (c === "full") throw new HttpError(429, FREE_DAY_FULL);
+  return c;
+}
 
 /**
  * A new version from what the user asked to change. Two per reel, already paid for by the reel's credit. Only
@@ -218,8 +217,8 @@ export const demoRegenerate = guard(async (req: Request, id: string) => {
   const project = ownProject(u.id, id);
   if ((project.stage ?? "approved") === "script") return err(409, "Make the reel first.");
   if (feedback.length < 4) return err(400, "Say what should change, in a few words.");
-  const versions = project.versions?.length ? project.versions : [{ n: 1, timeline: project.timeline, feedback: null, created_at: project.updated_at }];
-  if (versions.length >= MAX_VERSIONS) return err(429, `A reel can be made again ${MAX_REGENERATIONS} times. You have used both.`);
+  const full = `A reel can be made again ${MAX_REGENERATIONS} times. You have used both.`;
+  if (versionsMade(project) >= MAX_VERSIONS) return err(429, full);
   // the change text gets the same free harm guard as the topic, before the AI call is spent
   screenChange(feedback);
   await spendAiCall(u.id, "regen");
@@ -227,11 +226,15 @@ export const demoRegenerate = guard(async (req: Request, id: string) => {
   const onTrial = project.charge ? project.charge.type === "trial" : profile.credits === 0;
   const { reviseReel } = await import("../revise");
   const { timeline, scope } = await work({ budgetMs: DRAFT_BUDGET_MS, tag: id }, () => reviseReel(SceneTimelineSchema.parse(project.timeline), project.prompt, feedback, onTrial));
-  const n = Math.max(...versions.map((v) => v.n)) + 1;
-  tx((db) => {
-    const p = db.projects.find((x) => x.id === id)!;
-    Object.assign(p, { timeline, title: timeline.title, versions: [...versions, { n, timeline, feedback, scope, created_at: now() }], updated_at: now() });
+  // added to what is there now: the change took a minute or more (src/lib/reels.ts)
+  const n = tx((db) => {
+    const p = db.projects.find((x) => x.id === id);
+    if (!p || versionsMade(p) >= MAX_VERSIONS) return null;
+    const had = p.versions?.length ? p.versions : [{ n: 1, timeline: p.timeline, feedback: null, created_at: p.updated_at }], made = versionsMade(p) + 1;
+    Object.assign(p, { timeline, title: timeline.title, versions: [...had, { n: made, timeline, feedback, scope, created_at: now() }], versions_made: made, updated_at: now() });
+    return made;
   });
+  if (!n) return err(429, full);
   const fresh = ownProject(u.id, id);
   return NextResponse.json({ timeline, version: n, scope, ...versionsView(fresh) });
 });
@@ -245,7 +248,7 @@ export const demoVersion = guard(async (req: Request, id: string) => {
   const list = project.versions ?? [];
   const pick = (v: unknown) => list.find((x) => x.n === Number(v));
   const show = body.show !== undefined ? pick(body.show) : undefined, keep = body.keep !== undefined ? pick(body.keep) : undefined;
-  if ((body.show !== undefined && !show) || (body.keep !== undefined && !keep)) return err(404, "That version is no longer here.");
+  if ((body.show !== undefined && !show) || (body.keep !== undefined && !keep)) return err(404, VERSION_GONE);
   tx((db) => {
     const p = db.projects.find((x) => x.id === id)!;
     if (keep) p.keep = keep.n;
@@ -258,71 +261,19 @@ export const demoVersion = guard(async (req: Request, id: string) => {
 
 export const demoDeleteProject = guard(async (id: string) => {
   const u = await me();
-  ownProject(u.id, id);
-  tx((db) => {
+  const project = ownProject(u.id, id);
+  // the same rules as delete_project in the database
+  if (!dropDemoJobs(id)) return err(409, REEL_BUSY);
+  if (project.stage === "script" && project.charge) refundDemoReel(u.id, id);
+  const files = tx((db) => {
+    const mine = db.renders.filter((r) => r.project_id === id).map((r) => r.id);
     db.projects = db.projects.filter((p) => p.id !== id);
+    db.renders = db.renders.filter((r) => r.project_id !== id);
+    return mine;
   });
+  for (const r of files) void fs.rm(renderFile(r), { force: true }).catch(() => {});
   return NextResponse.json({ ok: true });
 });
-
-// ───────────── tts ─────────────
-/**
- * Real voices in demo mode: each line is voiced (Gemini designed voices when GEMINI_API_KEY is set, else the free
- * Edge voices) and saved under public/demo/audio, so demo reels sound like real ones. If voicing fails, the line
- * gets a silent track with timings estimated from the text, so captions and scene lengths still behave.
- */
-export const demoTts = guard(async (req: Request) => {
-  const u = await me();
-  const body = (await readJson(req, 512 * 1024)) as { projectId?: string } | null;
-  if (!body?.projectId) return err(400, "Send { projectId }.");
-  const project = ownProject(u.id, body.projectId);
-  const timeline = SceneTimelineSchema.parse(project.timeline);
-  const voiced = await voiceDemoTimeline(timeline, project.id);
-  const { silentLines, ...next } = voiced;
-  tx((db) => {
-    const p = db.projects.find((x) => x.id === project.id)!;
-    // the version being voiced is the one whose timeline is current
-    const was = JSON.stringify(project.timeline);
-    const cur = (p.versions ?? []).find((v) => JSON.stringify(v.timeline) === was) ?? (p.versions ?? []).at(-1);
-    if (cur) cur.timeline = next;
-    p.timeline = next;
-    p.updated_at = now();
-  });
-  return NextResponse.json({ timeline: next, ...(silentLines ? { silentLines, warning: silentWarning(silentLines) } : {}) });
-});
-
-export async function voiceDemoTimeline(timeline: SceneTimeline, projectId: string): Promise<SceneTimeline & { silentLines?: number }> {
-  const silent = `${env.appUrl()}/demo/voice-silence.mp4`;
-  const dir = path.join(process.cwd(), "public", "demo", "audio", projectId);
-  await fs.mkdir(dir, { recursive: true });
-  const deadline = Date.now() + VOICE_BUDGET_MS;
-  let silentLines = 0;
-  // lines are voiced three at a time; the voice service is shared by every reel being made (VOICE gate)
-  const scenes = await mapLimit(timeline.scenes, 3, async (s) => {
-    const text = s.voiceover.trim();
-    if (!text) { return { ...s, audioUrl: null, audioDurationSec: null, words: null }; }
-    if (s.audioUrl && !s.audioUrl.endsWith("voice-silence.mp4")) { return s; }
-    try {
-      // the free voice service drops a stream now and then: a line is tried three times before it goes silent
-      const { result: r, error } = await voiceWithRetry(timeline, s, deadline);
-      if (!r) throw error;
-      const ext = r.mime === "audio/wav" ? "wav" : "mp3";
-      const file = `${s.id}-${createHash("sha1").update(`${r.ref}:${text}`).digest("hex").slice(0, 10)}.${ext}`;
-      await fs.writeFile(path.join(dir, file), r.audio);
-      return { ...s, audioUrl: `${env.appUrl()}/demo/audio/${projectId}/${file}`, audioDurationSec: Number(r.durationSec.toFixed(3)), words: r.words };
-    } catch (e) {
-      console.warn("[demo voice] falling back to silence:", e instanceof Error ? e.message : e);
-      silentLines++;
-      return { ...s, audioUrl: silent, ...silentLine(text) };
-    }
-  });
-  // the reel is held to its planned length where silent time allows (voice/fit.ts)
-  const cued = await withSoundFiles(fitVoicedLength(SceneTimelineSchema.parse({ ...timeline, scenes })), "demo", projectId);
-  // the sound layer (beds, music, contact sounds), planned now that every line has its length
-  const { withReelSound } = await import("../sound/reel");
-  const out = await withReelSound(cued, "demo");
-  return silentLines ? Object.assign(out, { silentLines }) : out;
-}
 
 // ───────────── render ─────────────
 const RENDER_SECONDS = 9;
@@ -334,7 +285,7 @@ const RENDER_SECONDS = 9;
  */
 type Job = { status: "queued" | "rendering" | "done" | "failed"; progress: number; error?: string };
 const JOBS: Map<string, Job> = ((globalThis as { __demoRenders?: Map<string, Job> }).__demoRenders ??= new Map());
-const renderFile = (id: string) => path.join(process.cwd(), "public", "demo", "renders", `${id}.mp4`);
+export const renderFile = (id: string) => path.join(process.cwd(), "public", "demo", "renders", `${id}.mp4`);
 async function renderForReal(r: DemoRender, timeline: SceneTimeline) {
   const job: Job = { status: "queued", progress: 0 };
   JOBS.set(r.id, job);
@@ -351,6 +302,7 @@ async function renderForReal(r: DemoRender, timeline: SceneTimeline) {
 }
 
 export function renderView(r: DemoRender) {
+  if (r.device) return deviceView(r);
   const job = JOBS.get(r.id);
   const onDisk = existsSync(renderFile(r.id));
   let status: string, progress: number, video_url: string | null = null, error: string | null = null;
@@ -369,31 +321,36 @@ export function renderView(r: DemoRender) {
 
 export const demoStartRender = guard(async (req: Request) => {
   const u = await me();
-  const body = (await readJson(req, 512 * 1024)) as { projectId?: string; version?: number } | null;
+  const body = (await readJson(req, 512 * 1024)) as { projectId?: string; version?: number; where?: "device" | "server" } | null;
   if (!body?.projectId) return err(400, "projectId is required");
+  const onDevice = body.where === "device";
+  if (!onDevice && !serverRenders()) return err(409, NO_SERVER);
   settleDemoProject(body.projectId);
   const project = ownProject(u.id, body.projectId);
+  if (project.stage === "script") return err(409, NOT_MADE);
   await wait(300);
+  if (body.version && project.versions?.length && !project.versions.some((v) => v.n === Number(body.version))) return err(404, VERSION_GONE);
   const ver = (project.versions ?? []).find((v) => v.n === Number(body.version)) ?? (project.versions ?? []).find((v) => JSON.stringify(v.timeline) === JSON.stringify(project.timeline)) ?? (project.versions ?? []).at(-1);
   // this version was rendered before: the same file
-  if (ver?.render_id) { const had = read((db) => db.renders.find((x) => x.id === ver.render_id) ?? null); if (had && renderView(had).status === "expired") return err(410, VIDEO_EXPIRED); if (had && renderView(had).status !== "failed") return NextResponse.json({ renderId: had.id, chargeType: had.charge_type, watermark: had.watermark, creditsLeft: read((db) => db.profiles.find((x) => x.id === u.id)!.credits), queuePosition: 0 }); }
+  if (ver?.render_id) { const had = read((db) => db.renders.find((x) => x.id === ver.render_id) ?? null); if (had && renderView(had).status === "expired") return err(410, VIDEO_EXPIRED); if (had && renderView(had).status !== "failed") {
+    // begun on a device: it goes on there, or our server takes it over. The same render, no second charge
+    if (had.device && !onDevice && renderView(had).status === "device") { tx((db) => { delete db.renders.find((x) => x.id === had.id)!.device; }); void renderForReal(had, SceneTimelineSchema.parse(ver.timeline)); }
+    return NextResponse.json({ renderId: had.id, status: renderView(had).status, chargeType: had.charge_type, watermark: had.watermark, creditsLeft: read((db) => db.profiles.find((x) => x.id === u.id)!.credits), queuePosition: 0 }); } }
+  // paid for when it was generated: the download is part of it. A reel without a charge (an old one, or one whose
+  // charge was given back) is paid for now, as a reel, like start_render in the database
+  const paid = chargeFor(u.id, project.id);
+  if (!paid) return err(402, "You have no credits left. Buy a credit pack to export more reels.");
+  if (paid === "full") return err(429, FREE_DAY_FULL);
   const result = tx((db) => {
-    const p = db.profiles.find((x) => x.id === u.id)!;
-    let charge: "credit" | "trial";
-    // a reel made under the new rule was paid for when it was generated: the download is part of it
-    if (project.charge) charge = project.charge.type;
-    else if (p.credits >= 1) { p.credits -= 1; charge = "credit"; db.ledger.push({ user_id: u.id, delta: -1, reason: "render", ref_id: project.id, created_at: now() }); }
-    else if (!p.free_trial_used) { p.free_trial_used = true; charge = "trial"; }
-    else return null;
-    const render: DemoRender = { id: newId(), project_id: project.id, user_id: u.id, template: project.template, charge_type: charge, watermark: charge === "trial" || p.plan === "free", version: ver?.n, created_at: now() };
+    const p = db.profiles.find((x) => x.id === u.id)!, charge = paid.type;
+    const render: DemoRender = { id: newId(), project_id: project.id, user_id: u.id, template: project.template, charge_type: charge, watermark: charge === "trial" || p.plan === "free", version: ver?.n, created_at: now(), ...(onDevice ? { device: { progress: 0, tries: 0 } } : {}) };
     db.renders.push(render);
     const pv = db.projects.find((x) => x.id === project.id)?.versions?.find((v) => v.n === ver?.n);
     if (pv) pv.render_id = render.id;
     return { render, creditsLeft: p.credits };
   });
-  if (!result) return err(402, "You have no credits left. Buy a credit pack to export more reels.");
-  void renderForReal(result.render, SceneTimelineSchema.parse(ver?.timeline ?? project.timeline));
-  return NextResponse.json({ renderId: result.render.id, chargeType: result.render.charge_type, watermark: result.render.watermark, creditsLeft: result.creditsLeft, queuePosition: 0 });
+  if (!onDevice) void renderForReal(result.render, SceneTimelineSchema.parse(ver?.timeline ?? project.timeline));
+  return NextResponse.json({ renderId: result.render.id, status: renderView(result.render).status, chargeType: result.render.charge_type, watermark: result.render.watermark, creditsLeft: result.creditsLeft, queuePosition: 0 });
 });
 
 export const demoGetRender = guard(async (id: string) => {

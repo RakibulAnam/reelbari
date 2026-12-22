@@ -43,6 +43,14 @@ export function ScriptReading({ reading, fit, limit, language, onSwitch, onLangu
           <button type="button" className="font-bold underline underline-offset-2" onClick={() => onLanguage(bn ? "en" : "bn")}>{bn ? "ভাষা ইংরেজি করুন" : "Make the video Bangla"}</button>
         </p>
       ) : null}
+      {script && reading.unsaid.length ? (
+        <div className="mt-3 text-[14px] leading-snug text-ink">
+          <p>{bn ? "এগুলো নির্দেশনা বা দৃশ্যের নাম, তাই মুখে বলা হবে না। বাকি সব কথা হুবহু থাকবে।" : "These read as directions or scene names, so nobody says them. Every other word stays."}</p>
+          <ul className="mt-1.5 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+            {[...new Set(reading.unsaid)].map((u) => <li key={u} className="rounded-full border-2 border-ink/25 px-2.5 py-0.5 text-muted-foreground [overflow-wrap:anywhere]">{u}</li>)}
+          </ul>
+        </div>
+      ) : null}
       {script && fit?.tooManyPeople ? (
         <p className="mt-3 text-[15px] font-semibold text-destructive">{bn ? "এক ভিডিওতে সর্বোচ্চ ৬ জন কথা বলতে পারে। কিছু লাইন বর্ণনাকারীকে দিন।" : "At most 6 people can speak in one reel. Give some lines to the narrator."}</p>
       ) : script && fit && !fit.fits ? (

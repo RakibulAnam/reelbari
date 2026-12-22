@@ -88,7 +88,7 @@ export function withColour(l: LookRecord, hex: string): LookRecord {
 
 /** The reel's older fields for the same person (renderers and the 3D toon that read hair/top/bottom/extras). */
 export function oldFields(l: LookRecord): { hair: string; top: string; bottom: string; extras: string[]; build: "slim" | "average" | "stout"; skin: string; hairColor: string; topColor: string; bottomColor: string } {
-  const row = COSTUME_BY_ID[l.costume.id];
+  const row = { old: l.costume.old ?? COSTUME_BY_ID[l.costume.id]?.old };
   const hw = l.headwear.id;
   const hair = hw === "hijab" || hw === "burqa_hood" || hw === "ghutra" ? "hijab" : hw === "turban" ? "turban" : hw === "cap" || hw === "school_cap" || hw === "police_cap" || hw === "beret" ? "cap" : l.age === "old" && HAIR_INFO[l.hair.style]?.old !== "bald" ? "grey" : HAIR_INFO[l.hair.style]?.old ?? "short";
   const extras: string[] = [];
@@ -98,7 +98,7 @@ export function oldFields(l: LookRecord): { hair: string; top: string; bottom: s
   if (l.costume.back === "school_bag" || l.costume.back === "backpack") extras.push("bag");
   if (l.costume.id === "office_tie") extras.push("tie");
   const bottom = l.costume.bottom?.color ?? NEUTRAL.charcoal;
-  return { hair, top: row?.old.top ?? "shirt", bottom: row?.old.bottom ?? "pants", extras: extras.slice(0, 4), build: l.body.build, skin: l.skin, hairColor: l.hair.color, topColor: l.colour, bottomColor: bottom === l.colour ? NEUTRAL.charcoal : bottom };
+  return { hair, top: row.old?.top ?? "shirt", bottom: row.old?.bottom ?? "pants", extras: extras.slice(0, 4), build: l.body.build, skin: l.skin, hairColor: l.hair.color, topColor: l.colour, bottomColor: bottom === l.colour ? NEUTRAL.charcoal : bottom };
 }
 
 /** A few English words a designer can start from (the studio puts them in the casting prompt). */

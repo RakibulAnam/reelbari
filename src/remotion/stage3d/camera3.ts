@@ -39,7 +39,10 @@ export function frame3(k: CamKey, pl: Play, pl2d: boolean): Cam {
     const az = az0 + (az0 < 0 ? -swing : swing), el = el0 + tilt;
     const dist = height / 2 / TAN;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    return { pos: look.clone().addScaledVector(dir, dist), look };
+    const pos = look.clone().addScaledVector(dir, dist);
+    // a room has a ceiling: looking down from above it would show only its far side
+    if (pl.plan.place === "room" && k.angle === "high") pos.y = Math.min(pos.y, 15.5);
+    return { pos, look };
   };
   const mark = k.on ? layout.marks[k.on] : undefined;
   // an insert looks at a piece from in front of the people, so nobody's head fills the frame

@@ -26,5 +26,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts/|api/webhooks|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2|mp4|mp3)$).*)"],
+  // (api/render/<id>/file takes a whole video in the demo: a body that passes through here is cut at 10 MB)
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts/|api/webhooks|api/render/[^/]+/file|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2|mp4|mp3)$).*)"],
 };

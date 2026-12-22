@@ -3,7 +3,7 @@ import { CharacterSchema, type Character } from "../../schema";
 import { solve, type ActorDraw } from "../../stage/rig";
 import { fromHsl, hsl, parse } from "../../stage/restyle";
 import { rand } from "../../stage/seed";
-import { artStyle } from "../../stage/styles";
+import { artStyle } from "../../stage/styles/registry";
 import { HandArt, handFrame } from "../hands/draw";
 import { placeProp, type Grip, type Placed } from "../hands/grips";
 import { handShape, readHandStyle, type HandKind, type HandStyle } from "../hands/shapes";

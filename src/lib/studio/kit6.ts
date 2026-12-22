@@ -65,7 +65,8 @@ const lower = (s: string) => s.toLowerCase();
 export function withPackRecipe<R extends { id: string; [k: string]: string | number }>(base: R, place: BriefPlace, scenes: BriefScene[], ai: PlaceRecipeRaw | undefined, reel: ReelPack): R {
   try {
     const fits = (r: { outdoor: boolean; group: string }) => (place.indoor ? !r.outdoor || r.group === "vehicle" : r.outdoor);
-    const said = lower(`${place.name} ${scenes.map((s) => s.seen ?? "").join(" ")}`);
+    // (a writer who said which place it is has said it: a retired judge's bedroom is no court)
+    const said = lower(place.detail ? `${place.name} ${place.detail}` : `${place.name} ${scenes.map((s) => s.seen ?? "").join(" ")}`);
     const told = ai?.recipe ? PACK_RECIPES.get(ai.recipe.trim().toLowerCase().replace(/[\s-]+/g, "_")) : undefined;
     // (the Supervisor's recipe from another pack loses to the reel's own world: "a royal court" in a Mughal story is
     // the darbar, never a modern courtroom)
@@ -73,7 +74,7 @@ export function withPackRecipe<R extends { id: string; [k: string]: string | num
     if (!pick && reel.pack) {
       const own = reel.pack.places.filter(fits);
       pick = own.map((r) => ({ r, p: reel.pack!, s: r.words.reduce((n, w) => n + (said.includes(lower(w)) ? w.length : 0), 0) })).sort((a, b) => b.s - a.s).find((x) => x.s > 0)
-        ?? (reel.score >= PACK_MIN * 2 && own[0] ? { r: own[0], p: reel.pack } : undefined);
+        ?? (reel.score >= PACK_MIN * 2 && own[0] && !place.detail ? { r: own[0], p: reel.pack } : undefined);
     }
     const regionAsked = ai?.region?.trim() ? matchRegion(ai.region) : undefined;
     const region = regionAsked ?? reel.region;

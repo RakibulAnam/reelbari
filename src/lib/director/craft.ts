@@ -1,3 +1,4 @@
+import { GENRES, type Genre } from "../stock/genres";
 import type { Budget, Mode } from "./plan";
 import { budgetBrief } from "./plan";
 
@@ -22,6 +23,42 @@ const ENGINES = `COMIC ENGINE (choose ONE; it drives every line):
 - role-swap: the child talks like the parent, the ghost is scared of the tenant, the patient treats the doctor.
 - surprise-fact (explainers): the viewer believes X; the truth is Y; one everyday comparison makes Y obvious.`;
 
+export { GENRES, type Genre };
+/** What each kind needs in the middle and at the end: a comic engine and a punchline are right only for the first. */
+const GENRE_CRAFT: Record<Genre, { middle: string; end: string }> = {
+  comedy: { middle: "one funny idea that gets worse with every line. Everybody plays it seriously; nobody knows they are funny.", end: "the punchline turns something the viewer already knows, and its surprise is in its last words." },
+  romance: { middle: "two people and something unsaid. Love is a small act the viewer SEES (an umbrella held a little too far to one side, a tea made the right way), never the word \"ভালোবাসি\". Something small stands between them.", end: "warm, with a small surprise: the unsaid thing shows in an act or an object, not in a confession." },
+  horror: { middle: "something ordinary is slightly wrong, then more wrong. Few words, quiet, dark; leave silent moments. Nobody explains what it is. No blood.", end: "stop on the chilling fact, said flat or simply seen. Not a scream, not a monster jumping out, not \"it was a dream\"." },
+  drama: { middle: "one hard choice, or one truth that somebody keeps not saying. Hold back: people talk about small things around the big one.", end: "the truth comes out in the quietest line, and that is where it hurts. No speech, no crowd in tears." },
+  mystery: { middle: "one clear question. The clue is in the PICTURE early, where everyone can see it and nobody looks. Each line rules something out or makes it stranger.", end: "the answer, and it is fair: the viewer could have known it from the clue they saw." },
+  action: { middle: "a clear goal, a clock running out, and a plan that breaks. Mostly doing: an action in every section, very few words, short lines said on the move.", end: "the goal is reached or lost by ONE thing somebody does, using something seen earlier." },
+  family: { middle: "love hidden inside annoyance, a sacrifice or a small lie. They quarrel about something everyday.", end: "the viewer understands what the annoying one was really doing; nobody says thank you or sorry in a speech." },
+  folktale: { middle: "a teller's voice, one magic rule said plainly near the start, and somebody who breaks it. Things may happen in threes.", end: "the rule itself catches the one who broke it, in a way nobody saw coming." },
+  fantasy: { middle: "ONE impossible thing in a normal life, and everybody takes it seriously. It has a cost or a limit.", end: "the impossible thing changes something ordinary for good, or asks its price." },
+  "life-lesson": { middle: "somebody makes a small mistake or is shown a small kindness, and it comes back to them step by step.", end: "they pay for it or are changed by it, and the viewer SEES that. The viewer works out the lesson; nobody says it." },
+};
+const GENRE_WORDS: [Genre, RegExp][] = [
+  ["comedy", /comed|funny|humou?r|satire|sketch|কমেডি|মজা|হাসি|রম্য/i], ["romance", /roman|love|রোমা|প্রেম|ভালোবাসা/i], ["horror", /horror|scary|ghost|spook|creepy|হরর|ভয়|ভূত|ভৌতিক/i], ["mystery", /myster|detective|thriller|suspense|crime|রহস্য|থ্রিলার|গোয়েন্দা/i],
+  ["action", /action|adventure|chase|sport|heroic|অ্যাকশন|অভিযান/i], ["folktale", /folk|fable|fairy|legend|রূপকথা|লোককথা|উপকথা/i], ["fantasy", /fantas|magic|sci-?fi|science fiction|surreal|কল্পনা|ফ্যান্টাসি|জাদু/i], ["family", /famil|পরিবার|পারিবারিক/i],
+  ["life-lesson", /lesson|moral|inspir|motivat|শিক্ষা|অনুপ্রে/i], ["drama", /drama|sad|emotion|tragic|tragedy|নাটক|ড্রামা|আবেগ|কষ্ট|দুঃখ/i],
+];
+/** The kinds a report or a user names, as ours, most important first ("dark comedy", "ভূতের গল্প"). */
+export const genresOf = (said: readonly string[] | undefined): Genre[] => [...new Set((said ?? []).flatMap((g) => { const w = g.normalize("NFC"); return (GENRES as readonly string[]).includes(w) ? [w as Genre] : GENRE_WORDS.filter(([, re]) => new RegExp(re.source.normalize("NFC"), "i").test(w)).map(([id]) => id); }))].slice(0, 3);
+/** A story runs on the comic rules when comedy leads it, or when nobody said what it is (as before). */
+export const isComic = (genres: readonly Genre[]) => !genres.length || genres[0] === "comedy";
+/** The rules of the story's own kinds, for the writer's message: the first decides the ending, the next gives the flavour. */
+export function genreCraft(genres: readonly Genre[]): string {
+  if (!genres.length) return "";
+  const [first, ...rest] = genres;
+  return [`THIS IS ${/^[aeiou]/.test(first) ? "AN" : "A"} ${first.toUpperCase()} STORY. What it needs:`, `- the middle: ${GENRE_CRAFT[first].middle}`, `- the ending: ${GENRE_CRAFT[first].end}`,
+    ...rest.map((g) => `- with the flavour of ${g} (in the middle, never the ending): ${GENRE_CRAFT[g].middle}`)].join("\n");
+}
+const GENRE_MENU = `WHAT EACH KIND OF STORY NEEDS (the first genre decides the ending, a second only gives the flavour):\n${GENRES.map((g) => `- ${g}: ${GENRE_CRAFT[g].middle} Ending: ${GENRE_CRAFT[g].end}`).join("\n")}`;
+
+/** the rule for the last line, in a comedy and in every other kind of story */
+const COMIC_END = `- THE PUNCHLINE IS THE LAST LINE, AND ITS SURPRISE IS ITS LAST WORDS. One idea, plain words, at most 10 words, understood on first hearing. It is a TURN, not the conclusion everyone saw coming and never a recap of what the viewer just watched ("আমি তো চোখ বন্ধ করেই জিতে গেলাম!"); it turns something the viewer ALREADY knows. Nothing comes after it: no reaction, no lesson, no "শিক্ষা:", no like/share request.`;
+const STORY_END = `- THE LAST LINE LANDS THE STORY, AND WHAT IT CHANGES IS IN ITS LAST WORDS. One idea, plain words, at most 10 words, understood on first hearing. It makes the viewer see the first line differently. It is not a joke (this is not a comedy), not a recap, and it never explains the meaning or names the feeling. The turn itself is SEEN: somebody does something. After the last line at most one silent action or reaction: no lesson, no "শিক্ষা:", no like/share request.`;
+
 /** Rules every script follows, however it is told. */
 const COMMON = `STORY CRAFT (the script is the product; follow every rule):
 - THE STRANGER TEST. This rule beats every other. The viewer has NOT read the user's idea: they hear these lines once, cold. After scene 2 a stranger must know WHO these people are, WHERE they are and WHAT is being tried or wanted. Never open in the middle of something only the idea explains: "তুই পারবি? আমরা তিনজনই তো পারলাম না!" means nothing to someone who was never told what the contest is. Say the story to yourself in one plain sentence first: "X wants A, but B, so C, until D." If you cannot, it is too clever: make it simpler. Cause, then effect. Nothing appears in the last line that was not shown or said earlier.
@@ -30,7 +67,7 @@ const COMMON = `STORY CRAFT (the script is the product; follow every rule):
 - SPOKEN BANGLA WITH RHYTHM: Dhaka colloquial the way people really talk and tell stories, short sentences, interjections where natural (আরে, ধুর, মানে কী, ইয়ে…). Never bookish words (যাহা, অতঃপর, তথাপি), never English sentences.
 - SPECIFIC BEATS GENERIC: a number, a price, a place, a name or an object in most lines (৳৩০-এর চা, তিন তলার আন্টি, রাত ২টার লোডশেডিং). Brands stay generic.
 - EVERY SCENE MOVES IT: each scene tells the next thing that happens, raises the stakes or flips who is winning. A scene that only agrees, repeats, explains or reacts ("কী বলছ!") is cut.
-- THE PUNCHLINE IS THE LAST LINE, AND ITS SURPRISE IS ITS LAST WORDS. One idea, plain words, at most 10 words, understood on first hearing. It is a TURN, not the conclusion everyone saw coming and never a recap of what the viewer just watched ("আমি তো চোখ বন্ধ করেই জিতে গেলাম!"); it turns something the viewer ALREADY knows. Nothing comes after it: no reaction, no lesson, no "শিক্ষা:", no like/share request.
+${COMIC_END}
 - CALLBACK: the last line brings back a word, object or phrase planted in the first two scenes, with its meaning turned over.
 - IT FITS ITS LENGTH, AND USES IT: the LENGTH BUDGET below is hard, and its aim is the target. A short reel is a small complete story, never a long one with the end cut off; a script far under its aim has left out set-up the stranger needed or a line worth hearing.`;
 
@@ -138,10 +175,16 @@ export const KEEP_WORDS_CRAFT = `THE USER WROTE THIS SCRIPT. It is theirs: you a
 - Your work is everything around the words: a short \`headline\`, the \`subtext\` (what is SEEN while the line is said), who is on screen, where, and the \`delivery\`.
 - ONE VOICE PER SCENE: a scene's line is either narration or one character's own words, never both.`;
 
+/** How the rules and examples below (written for comedy first) are read for another kind of story. */
+const NOT_COMIC = `THIS STORY IS NOT A COMEDY. Its own kind (told in the message) decides its middle and its ending. In the rules and examples below, "punchline" means the last line and "makes it worse" means more is at stake; learn their SHAPE and pace, never their jokes or their tone. Do not add jokes. Two endings in the right spirit (never reuse them):
+- horror: a night guard hears a child behind a locked door asking for water. He unlocks it and carries a glass in; the room is empty, and the door shuts behind him. Last line, the child's voice, now from outside: "চাচা, এবার আপনি পানি চাইবেন।"
+- family: a girl is angry that her father comes to school every day in the rain with the big torn umbrella; the picture shows whose side the hole is on. Last line: "আব্বা, কাল থেকে ছাতাটা আমি ধরব।"`;
+
 /** The craft for one mode at one length: the engines, the common rules, that mode's rules and example, the budget. */
-export function craftFor(mode: Mode, budget?: Budget): string {
+export function craftFor(mode: Mode, budget?: Budget, comic = true): string {
   if (mode === "pasted-script") return KEEP_WORDS_CRAFT;
   const [rules, examples] = MODE_CRAFT[mode];
+  if (!comic && mode !== "explainer") return [NOT_COMIC, COMMON.replace(COMIC_END, STORY_END), rules, budget ? budgetBrief(budget) : "", examples].filter(Boolean).join("\n");
   return [mode === "explainer" ? "" : ENGINES, COMMON, rules, budget ? budgetBrief(budget) : "", examples].filter(Boolean).join("\n");
 }
 
@@ -156,9 +199,9 @@ export const MODE_SUMMARY = `HOW A VIDEO CAN BE TOLD (the modes):
 /** The whole craft with no mode chosen (the dialogue sketch's): kept for code that has no plan. */
 export const STORY_CRAFT = craftFor("dialogue-sketch");
 /** What the analysis reads: the engines, the common rules and the modes in short. */
-export const ANALYSIS_CRAFT = [ENGINES, `WHAT EVERY SCRIPT MUST DO (you plan for it; the writer writes it):
+export const ANALYSIS_CRAFT = [`${ENGINES}\nThe engines are for COMEDY (and surprise-fact for explainers). For any other kind of story set the engine to "none" and develop it from what its own kind needs, below.`, GENRE_MENU, `WHAT EVERY SCRIPT MUST DO (you plan for it; the writer writes it):
 - THE STRANGER TEST: the viewer has NOT read the user's idea and hears the lines once. After scene 2 they must know WHO these people are, WHERE they are and WHAT is being tried or wanted. The whole story fits one plain sentence: "X wants A, but B, so C, until D."
-- THE PUNCHLINE IS THE LAST LINE: one idea, at most 10 plain words, a turn on something the viewer already knows, never a recap, a lesson or a reconciliation. It brings back a word or object planted in the first two scenes.
+- THE LAST LINE CARRIES THE SURPRISE: one idea, at most 10 plain words, a turn on something the viewer already knows (a punchline in a comedy; in any other kind, what its ending above asks for), never a recap or a lesson. It brings back a word or object planted in the first two scenes.
 - IT FITS ITS LENGTH: a short reel is a small complete story, never a long one with the end cut off.`, MODE_SUMMARY].join("\n");
 /** The rules alone, for the script doctor (it judges a draft; it does not need the examples). */
 export const CRAFT_RULES = COMMON;

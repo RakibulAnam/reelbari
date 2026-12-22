@@ -1,4 +1,5 @@
 import React from "react";
+import { handOf } from "../looks";
 import type { Layout } from "../stage/catalog";
 import type { Pt } from "../stage/surfaces";
 import type { Crowd } from "../stage/types";
@@ -53,7 +54,7 @@ export type CrowdLayerProps = {
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
-export const styleOf = (s: string | undefined): StyleKey => (s === "stick" || s === "stickman" ? "stick" : s === "doodle" || s === "notebookDoodle" ? "doodle" : "flat");
+export const styleOf = (s: string | undefined): StyleKey => handOf(s);
 /** far ring below this many px tall on screen */
 export const FAR_PX = 150;
 

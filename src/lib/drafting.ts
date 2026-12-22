@@ -2,6 +2,7 @@ import "server-only";
 import type { Analysis } from "./director/analysis";
 import { HttpError } from "./auth";
 import OpenAI from "openai";
+import type { Genre } from "./director/craft";
 import { checkHarm, checkIdea, looksSensitive } from "./guard";
 import { readInput, scriptFit, scriptSeconds, type InputAs } from "./director/plan";
 import { inLine, queueFull } from "./draft-queue";
@@ -10,7 +11,7 @@ import { spendAiCall } from "./usage";
 import type { Language, SceneTimeline, TemplateId } from "../remotion/schema";
 
 /** Edge voices for the narrator, by language and the gender the analysis chose (the fallback when Gemini is off). */
-const NARRATOR: Record<Language, Record<"male" | "female", string>> = {
+export const NARRATOR: Record<Language, Record<"male" | "female", string>> = {
   bn: { female: "bn-BD-NabanitaNeural", male: "bn-BD-PradeepNeural" },
   en: { female: "en-US-AriaNeural", male: "en-US-GuyNeural" },
 };
@@ -80,11 +81,11 @@ export async function writeDraft(userId: string, input: DraftInput, opts: { tag?
 }
 
 /** The AI part of a draft: in line, then with its own clock, which starts when its turn comes. */
-export function composeDraft(input: { topic: string; template: TemplateId; language: Language; targetSeconds: number; as: InputAs }, opts: { tag?: string; ticket?: string } = {}): Promise<DraftResult> {
+export function composeDraft(input: { topic: string; template: TemplateId; language: Language; targetSeconds: number; as: InputAs; genres?: Genre[] }, opts: { tag?: string; ticket?: string } = {}): Promise<DraftResult> {
   return inLine(opts.ticket ?? crypto.randomUUID(), () => work({ budgetMs: DRAFT_BUDGET_MS, tag: opts.tag }, () => draft(input)));
 }
 
-async function draft(input: { topic: string; template: TemplateId; language: Language; targetSeconds: number; as: InputAs }): Promise<DraftResult> {
+async function draft(input: { topic: string; template: TemplateId; language: Language; targetSeconds: number; as: InputAs; genres?: Genre[] }): Promise<DraftResult> {
   const notFilmed = () => looksSensitive(input.topic)
     // A sensitive topic the model would not take is a "can't make", the same answer as a refusal, not "say it again".
     ? new HttpError(422, "We can't make a video about this. Describe a different story or topic.")

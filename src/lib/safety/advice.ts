@@ -29,8 +29,9 @@ const CARD_SEC = 2.5;
 /** which advice topics a reel is about: tagged, named in its genre, or (in an explainer) said at least twice */
 export function adviceTopics(tl: Parameters<typeof reelText>[0], tags: readonly string[] = []): AdviceTopic[] {
   const p = prodOf(tl);
-  const genre = [...arr<string>(p.genre), str(p.understood)].join(" ");
   const explainer = str(p.format) !== "" && str(p.format) !== "story";
+  // a story that has a doctor or some money in it advises nobody: only its genre counts, not a summary of what happens
+  const genre = [...arr<string>(p.genre), ...(explainer ? [str(p.understood)] : [])].join(" ");
   const text = reelText(tl);
   return (Object.keys(ADVICE_TOPICS) as AdviceTopic[]).filter((k) => tags.includes(k) || GENRE_WORDS[k].test(genre) || (explainer && findAll(TOPIC_MATCH[k], text).length >= 2));
 }

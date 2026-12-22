@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TemplateId } from "../../remotion/schema";
+import { WRITING } from "../looks";
 import { BuildSchema, SOLIDS, SolidSchema, USES, type Build, type Solid } from "../../remotion/stage/design";
 import { arr, ask, bool, num, pick, str, type Caller, type Source } from "./ask";
 import { kitFor, type BriefPiece, type BriefPlace, type Look, type Use } from "./brief";
@@ -25,13 +26,6 @@ export function snapColour(v: string | undefined, allowed: string[], d = NEUTRAL
   for (const a of allowed) { const q = rgb(a), dist = (c[0] - q[0]) ** 2 + (c[1] - q[1]) ** 2 + (c[2] - q[2]) ** 2; if (dist < bd) { bd = dist; best = a; } }
   return best.toLowerCase();
 }
-
-const STYLE_NOTE: Record<TemplateId, string> = {
-  toonWorld: "It is built as real 3D: give every part a true depth.",
-  flatCartoon: "It is drawn front-on as a flat cartoon: a clear silhouette matters most.",
-  notebookDoodle: "It is drawn front-on as a ballpoint outline: few, bold parts (6 to 9).",
-  stickman: "It is drawn front-on as a simple diagram: few, bold parts (5 to 8).",
-};
 
 const W = NEUTRALS["light wood"], DW = NEUTRALS["dark wood"], ST = NEUTRALS.steel, DARK = NEUTRALS.black;
 /** worked examples, in the reel's own colours (the shapes follow scripts/demo-builds.ts, which the engine is tested on) */
@@ -84,7 +78,7 @@ HOW A PIECE IS BUILT
   counter: about 90 high; the block people are served over is in the FRONT of the depth, shelves or a back wall behind it; the keeper stands between.
   doorway: an opening 90 wide and at least 205 high that a person walks through: two posts and a lintel, an open door leaf at the side if you like. NO solid panel across the opening.
   wall, or a screen that hangs: build it from its own bottom edge (y = 0) and give "hangs" = how many cm above the floor its bottom is, 150 or more.
-- ${STYLE_NOTE[style] ?? STYLE_NOTE.flatCartoon}
+- ${(WRITING[style] ?? WRITING.flatCartoon).build}
 
 ${ex.map((e) => `Example order: ${e.id}, "${e.what}", use ${e.use}\nExample answer: ${JSON.stringify(e)}`).join("\n")}
 

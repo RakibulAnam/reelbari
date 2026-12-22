@@ -9,7 +9,7 @@ import { AbsoluteFill, Composition, Freeze, Sequence } from "remotion";
 import { waitForFonts } from "../fonts";
 import type { SceneTimeline } from "../schema";
 import { StageScene } from "../stage/Stage";
-import { Stage3DScene } from "../stage3d/Stage3D";
+import { scene3D } from "../stage3d/lazy";
 import { computeTimelineMeta } from "../utils";
 import { ensureStaging } from "../stage/direct";
 import { FeedShot } from "./FeedShot";
@@ -22,7 +22,7 @@ const startsOf = (tl: SceneTimeline) => { const m = computeTimelineMeta(tl, null
 
 /** one shot's picture as the reel would draw it, at its own frame `f` */
 const Shot: React.FC<{ tl: SceneTimeline; index: number; dur: number; from: number; total: number; bare?: boolean }> = ({ tl, index, dur, from, total, bare }) => {
-  const Scene = tl.template === "toonWorld" ? Stage3DScene : StageScene;
+  const Scene = scene3D(tl.template) ?? StageScene;
   if (bare) return <Scene scene={tl.scenes[index]} index={index} timeline={tl} durationInFrames={dur} from={from} totalFrames={total} />;
   return <FeedShot timeline={tl} index={index} durationInFrames={dur} from={from}><Scene scene={tl.scenes[index]} index={index} timeline={tl} durationInFrames={dur} from={from} totalFrames={total} /></FeedShot>;
 };

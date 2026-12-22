@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SceneTimeline, TemplateId } from "../../remotion/schema";
+import { WRITING } from "../looks";
 import { ask, pick, str, type Caller, type Source } from "./ask";
 import type { Brief, Look } from "./brief";
 import { MAX_PIECES, palettesFor, surfacesFor } from "./palettes";
@@ -11,12 +12,6 @@ import { reelPackOf } from "./kit6";
  * colours (palettes.ts): no model writes a hex, each place gets one dominant hue, and every person a clothes
  * colour nobody else has.
  */
-const STYLE_NOTE: Record<TemplateId, string> = {
-  toonWorld: "flat cut-out people in a lit 3D world",
-  flatCartoon: "a flat 90s TV cartoon with dark outlines",
-  notebookDoodle: "ballpoint and highlighter on a notebook page",
-  stickman: "stick figures on a grey diagram; colour is only an accent",
-};
 export const ArtSchema = z.object({ why: str(240), palette: str(24), warmth: str(8), density: str(8) });
 export type ArtChoice = { why: string; palette: string; warmth: Look["warmth"]; density: Look["density"] };
 
@@ -26,7 +21,7 @@ export function artSystem(style: TemplateId): string {
 You choose the ONE palette the whole reel is painted in, so every scene looks like the same film and fits the story's mood. You also say how full the sets are.
 You do NOT decide: any colour code, who wears what, what is in a set, camera.
 
-Art style: ${STYLE_NOTE[style] ?? STYLE_NOTE.flatCartoon}.
+Art style: ${(WRITING[style] ?? WRITING.flatCartoon).art}.
 palette, one of:
 ${list.map((p) => `- ${p.id}: ${p.note}`).join("\n")}
 warmth: warm | neutral | cool (the feeling of the rooms).

@@ -483,6 +483,18 @@ export const RECIPES: Recipe[] = [
     pal: { floor: ["#7a7e86", "#8a8478"] },
   },
   {
+    id: "train_inside", name: { en: "inside a train", bn: "ট্রেনের কামরা" }, group: "vehicle", outdoor: false, tags: ["train", "travel", "journey", "vehicle"],
+    words: ["train", "train carriage", "railway carriage", "train compartment", "inside train", "ট্রেন", "ট্রেনের", "ট্রেনের কামরা", "রেলগাড়ি", "কামরা"],
+    says: "inside a railway carriage: wooden walls, a row of windows with the dark country sliding past, a yellow lamp, wooden benches",
+    travel: 8, depth: { sky: 0.95, far: 0.95, mid: 0.97, ground: 1, near: 1, framers: 1.1 },
+    layers: {
+      far: [S("wall_wood", { x: [0.5, 0.5], y: F, w: 1800 }), S("ceiling_concrete", { x: [0.5, 0.5], y: F, w: 1800 })],
+      mid: [S("bus_windows", { x: [0.5, 0.5], y: F - 300, w: 1080, o: { travel: 8, view: "trees" } }), S("tube_light", { x: [0.5, 0.5], y: F - 990 })],
+      ground: [ground(["floor_deck"])],
+    },
+    pal: { floor: ["#7a5a3e", "#6d4f36"] },
+  },
+  {
     id: "rickshaw_ride", name: { en: "riding a rickshaw", bn: "রিকশায় চড়া" }, group: "vehicle", outdoor: true, tags: ["rickshaw", "travel", "romance", "city"],
     words: ["rickshaw", "riksha", "rickshaw ride", "রিকশা", "রিক্সা", "রিকশায়"],
     says: "the street sliding past behind a rickshaw's passengers, framed by the painted hood and its fringe",

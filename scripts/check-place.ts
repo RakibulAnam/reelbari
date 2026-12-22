@@ -1,6 +1,6 @@
 /**
  * Checks the place system (MASTER item 15, src/remotion/place) without a browser:
- *  - the 38 P0 recipes and the memory filter exist, in the planned groups, and name only parts that exist;
+ *  - the 39 P0 recipes and the memory filter exist, in the planned groups, and name only parts that exist;
  *  - ~120+ art parts across classes A–L, each drawing in all three 2D styles at several hours without throwing;
  *  - plans are deterministic per seed, differ between seeds, and keep their layout when a modifier changes;
  *  - era, culture, season, weather and condition modifiers swap and add the right parts;
@@ -28,8 +28,8 @@ const where = (p: PlacePlan, id: string) => p.layers.flatMap((l) => l.items).fil
 
 // ───────────── 1. recipes and parts ─────────────
 const groups = RECIPES.reduce<Record<string, number>>((m, r) => ({ ...m, [r.group]: (m[r.group] ?? 0) + 1 }), {});
-ok(RECIPES.filter((r) => r.group !== "filter").length === 38, `38 P0 recipes (${RECIPES.length - 1})`);
-ok(groups.natural === 4 && groups.built === 11 && groups.interior === 15 && groups.vehicle === 4 && groups.fantasy === 4 && groups.filter === 1, `groups 4/11/15/4/4 + filter: ${JSON.stringify(groups)}`);
+ok(RECIPES.filter((r) => r.group !== "filter").length === 39, `39 P0 recipes (${RECIPES.length - 1})`);
+ok(groups.natural === 4 && groups.built === 11 && groups.interior === 15 && groups.vehicle === 5 && groups.fantasy === 4 && groups.filter === 1, `groups 4/11/15/5/4 + filter: ${JSON.stringify(groups)}`);
 for (const must of ["river", "beach", "forest", "field", "village_yard", "dhaka_street", "tea_stall", "bazaar", "school_yard", "ghat", "lockup", "launch_cabin", "classroom", "office", "kitchen_village", "kitchen_modern", "bedroom_city", "bedroom_village", "memory_flashback"]) ok(RECIPES.some((r) => r.id === must), `recipe ${must}`);
 ok(new Set(RECIPES.map((r) => r.id)).size === RECIPES.length, "recipe ids are unique");
 const unknown = RECIPES.flatMap((r) => Object.values(r.layers).flatMap((sl) => (sl ?? []).flatMap((s) => s.from))).filter((id) => !PARTS[id]);
@@ -118,7 +118,7 @@ const recs = placeRecords(notes);
 ok(notes.length === 0, `place records read with no repairs${notes.length ? `: ${notes.slice(0, 2).join(" | ")}` : ""}`);
 ok(recs.length === RECIPES.length + PART_LIST.length && placeKit().size === recs.length, `one record per recipe and part (${recs.length})`);
 const probs = recs.flatMap(recordProblems);
-ok(probs.every((p) => /missing styles toonWorld$/.test(p)), `the only catalogue gap is the known Toon World one (${probs.length} parts)${probs.find((p) => !/toonWorld$/.test(p)) ? `: ${probs.find((p) => !/toonWorld$/.test(p))}` : ""}`);
+ok(probs.every((p) => /missing styles toonWorld(, clay, retro3d)?$/.test(p)), `the only catalogue gap is the known Toon World one (${probs.length} parts)${probs.find((p) => !/missing styles toonWorld(, clay, retro3d)?$/.test(p)) ? `: ${probs.find((p) => !/missing styles toonWorld(, clay, retro3d)?$/.test(p))}` : ""}`);
 ok(placeKit().query({ kind: "place", text: "tea" })[0]?.ref === "tea_stall", "the place kit answers 'tea'");
 ok(!placeKit().query({ kind: "decal", era: "folk_timeless" }).some((r) => r.ref === "cng_parked"), "the era filter keeps the CNG out of folk tales");
 

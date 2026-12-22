@@ -45,7 +45,7 @@ export function figureFromLook(rec: LookRecord | null | undefined, seed = 0): (F
     const row = COSTUME_BY_ID[rec.costume.id];
     const id = rec.costume.id ?? "";
     const top = rec.costume.top, bottom = rec.costume.bottom;
-    const oldTop = row?.old.top ?? "shirt", oldBottom = row?.old.bottom ?? "pants";
+    const old = rec.costume.old ?? row?.old, oldTop = old?.top ?? "shirt", oldBottom = old?.bottom ?? "pants";
     const female = rec.gender === "female";
     const age = AGE[rec.age] ?? "adult";
     // the body: build and a height band (a child's and a teen's height come from their age, not the band)
@@ -61,8 +61,9 @@ export function figureFromLook(rec: LookRecord | null | undefined, seed = 0): (F
     if (oldTop === "saree" || rec.costume.silhouette === "saree") {
       // the costume's "top" is the saree itself: it wraps the legs and its anchal goes over the shoulder
       upper = "blouse"; lower = "saree"; drape = "anchal";
-      lColor = top?.color ?? rec.colour; lColor2 = top?.color2 ?? bottom?.color2; lPattern = top?.pattern === "plain" ? "border" : top?.pattern ?? "border";
-      uColor = bottom?.color && bottom.color !== lColor ? bottom.color : shadeHex(lColor, -0.25); uColor2 = undefined; uPattern = "plain";
+      const cloth = bottom?.cut === "draped" ? bottom : top, blouse = cloth === bottom ? top : bottom;
+      lColor = cloth?.color ?? rec.colour; lColor2 = cloth?.color2 ?? blouse?.color2; lPattern = cloth?.pattern === "plain" ? "border" : cloth?.pattern ?? "border";
+      uColor = blouse?.color && blouse.color !== lColor ? blouse.color : shadeHex(lColor, -0.25); uColor2 = undefined; uPattern = "plain";
     } else if (id === "burqa") {
       upper = "burqa"; lower = "none";
     } else if (oldTop === "dress") {
@@ -92,6 +93,11 @@ export function figureFromLook(rec: LookRecord | null | undefined, seed = 0): (F
     if (upper === "uniform" || /office|police|army|guard/.test(id)) acc.push("belt");
     if (female && (lower === "saree" || upper === "kameez") && age !== "child" && rand(hash32(rec.id), "bangles") < 0.5) acc.push("bangles");
     if (/cane|stick|lathi/.test(rec.prop ?? "") && age === "old") acc.push("cane");
+    // what the script lists them wearing besides
+    const more = rec.wear?.extras ?? [];
+    if (more.includes("watch")) acc.push("watch");
+    if (more.includes("bag") && !acc.includes("schoolbag")) acc.push("schoolbag");
+    if (more.includes("scarf") && drape === "none") drape = female ? "scarf" : "gamchha";
     const fh = rec.face?.facialHair ?? "clean";
     const facial = fh === "stubble" ? "stubble" : fh === "beard_long" ? "longBeard" : fh === "beard_short" || fh === "goatee" ? "beard" : fh === "clean" ? "none" : "moustache";
     const fig = readFigure({

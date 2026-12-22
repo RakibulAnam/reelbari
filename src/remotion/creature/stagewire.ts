@@ -79,10 +79,11 @@ const PERSON = /\b(girl|boy|man|woman|men|women|child|children|kid|kids|person|p
 export function kitCreatureOf(t: Pick<Thing, "id" | "what"> & { look?: string | null }, seed: number): { creature: NonNullable<Thing["creature"]>; height: number; plan: CreaturePlan["plan"]; id: string } | null {
   try {
     const said = `${t.what ?? ""}`.trim();
-    const words = (said || t.id.replace(/[-_]+/g, " ")).slice(0, 120);
+    // "a fox lady", "a crow uncle" of a fable is the animal: only its sex or its age is said
+    const words = (said || t.id.replace(/[-_]+/g, " ")).slice(0, 120).replace(/\b([a-z]+) (lady|gentleman|mother|father|grandmother|grandfather|grandma|grandpa|uncle|aunt|king|queen|prince|princess)\b/gi, (all, a: string) => (matchCreature(a).how === "none" ? all : a));
     if (SACRED.test(`${t.id} ${words}`)) return null;
     // an object that holds or shows an animal is still an object (a basket of hilsa, a fish curry, a goat statue)
-    if (OBJECT.test(words)) return null;
+    if (OBJECT.test(words.split(/\bwith\b|\bwearing\b|\bcarrying\b|,/i)[0])) return null;
     // a person who is with an animal is a person: the designer draws them, never the kit's cow
     const head = headPhrase(words);
     if (PERSON.test(head) || PERSON.test(t.id.replace(/[-_]+/g, " "))) return null;

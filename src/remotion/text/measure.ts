@@ -12,7 +12,7 @@
  * drawing it alone gives the same glyphs as drawing it inside the line.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { continueRender, delayRender } from "remotion";
+import { useDelayRender } from "remotion";
 import { FONTS, fontStack, waitForFonts, type FontKey } from "../fonts";
 import { graphemes, hasBangla, wordsOf } from "./graphemes";
 
@@ -215,6 +215,7 @@ export function useTextLayout(text: unknown, style?: TextStyleSpec, maxWidth?: n
     }
   };
   const [ready, setReady] = useState(initiallyReady);
+  const { delayRender, continueRender } = useDelayRender();
   const handle = useRef<number | null>(null);
   if (!ready && handle.current === null && typeof document !== "undefined") handle.current = delayRender(`text layout: ${key}`);
 
@@ -237,7 +238,7 @@ export function useTextLayout(text: unknown, style?: TextStyleSpec, maxWidth?: n
       continueRender(handle.current);
       handle.current = null;
     }
-  }, [ready]);
+  }, [ready, continueRender]);
   // a component unmounted while its font was loading must not hold the render forever
   useEffect(
     () => () => {
@@ -246,7 +247,7 @@ export function useTextLayout(text: unknown, style?: TextStyleSpec, maxWidth?: n
         handle.current = null;
       }
     },
-    [],
+    [continueRender],
   );
 
   return useMemo(

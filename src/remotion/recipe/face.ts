@@ -1,0 +1,44 @@
+import { add, at, clamp, cross, mix, mul, unit, way, type P3 } from "./math";
+import type { Frame } from "./solve";
+
+/**
+ * The face of a frame as marks on the head's own surface, in body space: a style may draw them as they are (project
+ * each point, or make a thin shape of it) or make its own eyes and mouth from `frame.body.face` and `frame.face`.
+ * A mark whose `n` points away from the viewer is not to be drawn.
+ */
+export type Mark = { id: string; what: "white" | "pupil" | "glint" | "lid" | "brow" | "mouth" | "teeth" | "tongue" | "visor"; pts: P3[]; closed: boolean; /** a line's thickness, body units */ w?: number; color: string; n: P3; c: P3 };
+export function faceMarks(f: Frame): Mark[] {
+  const b = f.body, r = b.recipe, H = f.bones.head, S = f.face, out: Mark[] = [], h = b.head.h, ink = "#1d1513", onDark = "#f3ece0";
+  const lum = (c: string) => { const v = parseInt(c.slice(1), 16); return (0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) / 255; }, dark = lum(r.colors.skin) < 0.2, lineCol = dark ? onDark : ink;
+  const base = (p: P3, n0: P3) => { const n = unit(way(H, n0)), up = unit(way(H, [0, 1, 0])), x = unit(cross(up, n)), y = cross(n, x), c = at(H, p); return { c, n, on: (u: number, v: number, o = 0): P3 => add(c, add(add(mul(x, u), mul(y, v)), mul(n, o))) }; };
+  const oval = (q: ReturnType<typeof base>, rx: number, ry: number, o: number, dx = 0, dy = 0, from = 0, to = 1): P3[] => Array.from({ length: 22 }, (_, i) => { const a = mix(from, to, i / (to - from >= 1 ? 22 : 21)) * Math.PI * 2; return q.on(dx + Math.cos(a) * rx, dy + Math.sin(a) * ry, o); });
+  const kind = r.face.eyes.kind, col = r.face.eyes.color;
+  for (const e of b.face.eyes) {
+    const q = base(e.at, e.n), R = e.r * S.wide, id = `eye${e.side}`, lid = S.lid;
+    if (kind === "visor") { const w = b.head.rx * 0.72; const face = (x: number, y: number) => at(H, [x, e.at[1] + y, b.front(x, e.at[1]) + 0.02 * h]); out.push({ id, what: "visor", pts: Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return face(Math.cos(a) * w, Math.sin(a) * e.r * 0.8 * (1 - lid * 0.8)); }), closed: true, color: col === "#241a16" ? "#ffcf3a" : col, n: q.n, c: q.c }); continue; }
+    if (kind === "dot" || kind === "button") { if (lid > 0.85) out.push({ id, what: "lid", pts: [-1, -0.5, 0, 0.5, 1].map((u) => q.on(u * R * 1.1, -Math.cos(u * 1.4) * R * 0.3, 0.01 * h)), closed: false, w: 0.045 * h, color: lineCol, n: q.n, c: q.c }); else { out.push({ id, what: "pupil", pts: oval(q, R, R * (1 - lid * 0.55), 0.01 * h, S.look[0] * R * 0.3, S.look[1] * R * 0.3), closed: true, color: dark ? onDark : col, n: q.n, c: q.c }); if (kind === "button") out.push({ id: `${id}g`, what: "glint", pts: oval(q, R * 0.3, R * 0.3, 0.02 * h, R * 0.3, R * 0.35), closed: true, color: "#fff", n: q.n, c: q.c }); } continue; }
+    const ry = R * (kind === "oval" ? 1.3 : kind === "almond" ? 0.72 : 1), rx = R * (kind === "oval" ? 0.86 : kind === "almond" ? 1.18 : 1);
+    if (lid > 0.9) { out.push({ id: `${id}l`, what: "lid", pts: [-1, -0.6, -0.2, 0.2, 0.6, 1].map((u) => q.on(u * rx, -Math.cos(u * 1.4) * ry * 0.35, 0.02 * h)), closed: false, w: 0.045 * h, color: lineCol, n: q.n, c: q.c }); continue; }
+    out.push({ id, what: "white", pts: oval(q, rx, ry, 0.012 * h), closed: true, color: "#fffaf0", n: q.n, c: q.c });
+    const pr = R * (S.wide > 1.2 ? 0.34 : 0.5), lx = S.look[0] * (rx - pr) * 0.8, ly = clamp(S.look[1] * (ry - pr) * 0.8 - lid * ry * 0.35, -(ry - pr), ry - pr);
+    out.push({ id: `${id}p`, what: "pupil", pts: oval(q, pr, pr, 0.02 * h, lx, ly), closed: true, color: col, n: q.n, c: q.c });
+    out.push({ id: `${id}g`, what: "glint", pts: oval(q, pr * 0.32, pr * 0.32, 0.026 * h, lx + pr * 0.35, ly + pr * 0.4), closed: true, color: "#ffffff", n: q.n, c: q.c });
+    if (lid > 0.03) { // the lid comes down over the top of the eye
+      const y0 = mix(1, -1, lid), a0 = Math.asin(clamp(y0, -1, 1)), top = Array.from({ length: 12 }, (_, i) => { const a = mix(a0, Math.PI - a0, i / 11); return q.on(Math.cos(a) * rx * 1.05, Math.sin(a) * ry * 1.05, 0.03 * h); });
+      out.push({ id: `${id}l`, what: "lid", pts: top, closed: true, color: r.colors.skin, n: q.n, c: q.c });
+    }
+  }
+  for (const w of b.face.brows) { const lift = (S.raise * 0.16 + (S.wide - 1) * 0.4) * h, t = S.brow * 0.15 * h, a = add(w.inner, [0, lift - t, 0]), c = add(w.outer, [0, lift + (w.side ? t * 0.7 : -t), 0]), m: P3 = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 0.05 * h, Math.max(a[2], c[2])]; if (!w.side) { m[1] = (a[1] + c[1]) / 2 - S.brow * 0.12 * h; } out.push({ id: `brow${w.side}`, what: "brow", pts: [a, m, c].map((p) => at(H, p)), closed: false, w: w.thick, color: r.hair.style === "bald" || r.plan !== "biped" ? (dark ? onDark : r.hair.color) : r.hair.color, n: unit(way(H, [w.side * 0.35, 0, 1])), c: at(H, m) }); }
+  const mk = r.face.mouth.kind, M = b.face.mouth, q = base(M.at, M.n), W = M.w * S.stretch * (S.open > 0.5 && S.mood === "shock" ? 0.6 : 1), beak = r.face.nose.kind === "beak" || mk === "beak";
+  if (mk === "none") return out;
+  const curve = clamp(S.smile + (mk === "smile" ? 0.25 : mk === "frown" ? -0.45 : 0), -1, 1), line = (o: number): P3[] => Array.from({ length: 9 }, (_, i) => { const u = i / 4 - 1; return q.on((u * W) / 1, (u * u - 0.5) * curve * W * 0.42 + o, 0.015 * h); });
+  if (mk === "grille") { for (let i = -2; i <= 2; i++) out.push({ id: `grille${i}`, what: "mouth", pts: [q.on(i * W * 0.4, W * 0.28 * (1 + S.open * 0.5), 0.015 * h), q.on(i * W * 0.4, -W * 0.28 * (1 + S.open * 0.5), 0.015 * h)], closed: false, w: 0.06 * h, color: lineCol, n: q.n, c: q.c }); return out; }
+  if (beak) { if (S.open > 0.08) { const g = S.open * 0.35 * h, t = b.face.nose, k = r.face.nose.color ?? "#e8a33a", root: P3 = [0, M.at[1] - 0.1 * h, b.front(0, M.at[1])], tip: P3 = [0, t[1] - g, t[2] * 0.93]; out.push({ id: "beak", what: "mouth", pts: ([[0.12 * h, root[1], root[2]], [0, tip[1], tip[2]], [-0.12 * h, root[1], root[2]], [0, root[1] - 0.16 * h, root[2]]] as P3[]).map((p) => at(H, p)), closed: true, color: k, n: unit(way(H, [0, 0, 1])), c: q.c }); } return out; }
+  const open = Math.max(S.open, mk === "open" ? 0.3 : 0);
+  if (open > 0.06) {
+    const top = line(0), d = open * (S.mood === "shock" ? 1.5 : 0.95) * W, low = Array.from({ length: 9 }, (_, i) => { const u = 1 - i / 4; return q.on(u * W * 0.94, (u * u - 0.5) * curve * W * 0.42 - Math.sqrt(Math.max(0, 1 - u * u)) * d, 0.015 * h); });
+    out.push({ id: "mouth", what: "mouth", pts: [...top, ...low], closed: true, color: "#4a1a1c", n: q.n, c: q.c });
+    if (open > 0.35) out.push({ id: "tongue", what: "tongue", pts: oval(q, W * 0.45, d * 0.28, 0.02 * h, 0, -curve * W * 0.2 - d * 0.62), closed: true, color: "#d9606a", n: q.n, c: q.c });
+  } else out.push({ id: "mouth", what: "mouth", pts: line(0), closed: false, w: 0.055 * h, color: lineCol, n: q.n, c: q.c });
+  return out;
+}

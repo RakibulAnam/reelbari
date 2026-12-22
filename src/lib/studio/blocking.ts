@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { SceneTimeline } from "../../remotion/schema";
 import { ACTS, HOLDS, MOODS, type Mood } from "../../remotion/stage/rig";
-import { EMOTES, VFX_KINDS } from "../../remotion/stage/types";
+import { EMOTES, STEP_KINDS, VFX_KINDS } from "../../remotion/stage/types";
 import { arr, ask, bool, num, str, type Caller, type Source } from "./ask";
 import type { Brief, BriefScene } from "./brief";
 import type { BuiltPiece } from "./builds";
@@ -71,6 +71,7 @@ You do NOT decide: the camera, the set, who is in a scene (given as "seen"), cos
 - pieces: what the set does: { at, piece, open (0..1), knock (1), on (0 or 1) }. A door opens before anyone comes through it.
 - fx: at most one written sound { at, text, on: piece id }, max 2 words, in the script's language (an English reel: English words like "BOOM!", "DING!"; a Bangla reel: Bangla words).
 - actions: what PHYSICALLY happens: { at, kind: kick | throw | give | drop | hit | fall | lift, who, thing, to, result: hit | miss | catch, count }. The engine plays it out: the wind-up, the strike on "at", the thing flying, the target going down. A person who falls down is { kind: "fall", who: that person } and lies flat for a moment before getting up. Something that takes off and flies up out of the picture (a rickshaw, a broom, a balloon) is { kind: "lift", to: its piece or thing id }: everybody sitting on it goes up with it; a person who floats up is { kind: "lift", who }. Every item listed under HAPPENS for a scene is written as an action, with "at" between 0.3 and 0.6 so there is time to see it coming and time to react.
+- steps: ONLY for an action no "act" and no "kind" above covers, done with the hands on something (a jar unscrewed, a drawer searched): 2 to 6 small steps in order, { at, for (how long, 0.05 to 0.4), who, do: ${STEP_KINDS.join(" | ")}, target: a piece id, a thing id, "<person>.hand | shoulder | head | pocket", or "self.mouth | front" }.
 - hour: ONLY when THE SHOT or the line names the time of day or its change: an hour 0 to 24 (dawn 6, noon 13, sunset 18, night 22), or { from, to } when it changes during the scene ("the sun goes down": { from: 17, to: 20 }).
 - rain: ONLY when it rains, storms, snows or is foggy: how strong, 0 to 1, or { from, to } when it builds or stops.
 - writes: ONLY when somebody writes, or words appear written, in this scene: [{ at, on: a piece id or the writer's id (paper in the hand), text: the exact words written (at most 6 words, in the script's language), medium: pen | chalk | marker | spray | brush | neon | sand | steam | carve | print, by: who writes }].
@@ -139,6 +140,7 @@ export const BlockingSchema = z.object({
     fx: arr(z.object({ at: num, text: str(16), on: str(24) }), 2),
     actions: arr(z.object({ at: num, kind: str(10), who: str(24), thing: str(40), to: str(40), result: str(8), count: num }), 4),
     vfx: arr(z.object({ at: num, kind: str(12), from: str(40), to: str(40), color: str(12) }), 4),
+    steps: arr(z.object({ at: num, for: num, who: str(24), do: str(12), target: str(40) }), 8),
     ...KitShotSchema,
     ...Kit2ShotSchema,
     ...Kit3ShotSchema,

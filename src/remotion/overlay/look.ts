@@ -1,4 +1,5 @@
 import { FONT_STACK, fontStack } from "../fonts";
+import { styleLook } from "../looks";
 import { toBanglaDigits } from "../text/graphemes";
 
 /**
@@ -44,10 +45,8 @@ const BASE: Omit<OverlayLook, "style" | "lang"> = {
 export function overlayLook(style: unknown, lang: unknown = "bn"): OverlayLook {
   const s = typeof style === "string" ? style : "flatCartoon";
   const l: "bn" | "en" = lang === "en" ? "en" : "bn";
-  if (s === "notebookDoodle") return { ...BASE, style: s, lang: l, ink: "#23408e", card: "#fdfcf6", cardInk: "#23408e", accent: "#d2433a", accent2: "#23408e", up: "#23408e", down: "#d2433a", land: "#fdfcf6", water: "#e6eefb", line: 4, doodle: true, title: fontStack("baloo") };
-  if (s === "stickman") return { ...BASE, style: s, lang: l, ink: "#141414", card: "#ffffff", cardInk: "#141414", accent: "#e8432e", accent2: "#5a5a5a", up: "#3a3a3a", down: "#e8432e", muted: "#a8a8a8", land: "#ececec", water: "#d6d6d6", line: 5 };
-  if (s === "toonWorld" || s === "toon3d") return { ...BASE, style: s, lang: l, card: "#fff6e6", land: "#f1d9a6", water: "#9fd3ea" };
-  return { ...BASE, style: s, lang: l };
+  const { titleFont, ...own } = styleLook(s).overlay;
+  return { ...BASE, style: s, lang: l, ...own, ...(titleFont ? { title: fontStack(titleFont) } : {}) };
 }
 
 /** a number as the reel's language writes it (Bangla digits in Bangla reels), with grouping */

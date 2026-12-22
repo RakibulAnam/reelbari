@@ -54,7 +54,7 @@ export async function withSoundBank(timeline: SceneTimeline, userId: string, opt
         urlOf: (key) => `${base}/sounds/${key}.${ext.get(key) ?? "mp3"}`,
         put: async (key, wav) => { const { body, ext: e } = await encode(key, wav); return fs.writeFile(path.join(dir, `${key}.${e}`), body).then(() => true, () => false); },
       });
-      void pruneSoundCache(dir);
+      void pruneSoundCache(dir).then(() => pruneLegacySounds());
       return { ...out, flags: [...out.flags, ...notes].slice(0, 50) };
     }
     const admin = createAdminClient();
@@ -88,11 +88,11 @@ export async function withSoundBank(timeline: SceneTimeline, userId: string, opt
 /** Where the demo's sound files live: outside public/, so Next's file tracing never copies them into a build. */
 export const soundCacheDir = () => path.join(process.cwd(), ".sound-cache");
 
-let pruning = false;
+const pruning = new Set<string>();
 /** Holds the demo sound cache to SOUND_CACHE_MAX_MB (default 300): the least recently used files go first. */
 export async function pruneSoundCache(dir = soundCacheDir(), maxBytes = (Number(process.env.SOUND_CACHE_MAX_MB) || 300) * 1024 * 1024): Promise<{ removed: number; bytes: number }> {
-  if (pruning) return { removed: 0, bytes: 0 };
-  pruning = true;
+  if (pruning.has(dir)) return { removed: 0, bytes: 0 };
+  pruning.add(dir);
   try {
     const names = await fs.readdir(dir).catch(() => [] as string[]);
     const files = (await Promise.all(names.filter((n) => /\.(mp3|wav)$/.test(n)).map(async (n) => {
@@ -110,5 +110,15 @@ export async function pruneSoundCache(dir = soundCacheDir(), maxBytes = (Number(
       total -= f.size; removed++;
     }
     return { removed, bytes: total };
-  } finally { pruning = false; }
+  } finally { pruning.delete(dir); }
+}
+
+/**
+ * public/sound-cache is where these files lived before (reels made then still play from it, and nothing is written to
+ * it any more). It gets a cap of its own, oldest first, but only once SOUND_CACHE_LEGACY_MAX_MB is set: a file removed
+ * here goes silent in the old reels that use it, so that is the owner's decision.
+ */
+export async function pruneLegacySounds(dir = path.join(process.cwd(), "public", "sound-cache"), mb = process.env.SOUND_CACHE_LEGACY_MAX_MB): Promise<{ removed: number; bytes: number } | null> {
+  const max = Number(mb);
+  return mb?.trim() && Number.isFinite(max) && max >= 0 ? pruneSoundCache(dir, max * 1024 * 1024) : null;
 }

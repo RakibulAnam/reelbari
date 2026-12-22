@@ -1,4 +1,5 @@
 import { ERA_YEARS } from "../kit/era";
+import { isThreeD, styleIdOf } from "../looks";
 import { hash32 } from "../stage/seed";
 import { BUILDERS } from "./build";
 import { ERA_GROUPS, PROPS, propDef } from "./catalog";
@@ -20,15 +21,7 @@ import { Vary } from "./vary";
  * Era swaps (MASTER §3.1): a prop asked for outside its years is swapped for what stood in its place (a mobile
  * phone in 1971 becomes a landline, a ceiling fan in 1900 a hand fan), with a note saying so.
  */
-const STYLE_IDS = ["flatCartoon", "stickman", "notebookDoodle", "toonWorld"] as const;
-const readStyle = (s: unknown): PropPlan["style"] => {
-  if (typeof s !== "string") return "flatCartoon";
-  const k = s.trim().toLowerCase();
-  if (k === "stickman" || k === "stick") return "stickman";
-  if (k === "notebookdoodle" || k === "doodle" || k === "notebook") return "notebookDoodle";
-  if (k === "toonworld" || k === "toon" || k === "3d") return "toonWorld";
-  return (STYLE_IDS as readonly string[]).includes(s) ? (s as PropPlan["style"]) : "flatCartoon";
-};
+const readStyle = (s: unknown): PropPlan["style"] => styleIdOf(s) ?? "flatCartoon";
 
 // ───────────── words ─────────────
 /** lower case, punctuation to spaces; Bangla letters and signs kept */
@@ -132,7 +125,7 @@ export function propFor(what: unknown, opts: PropOpts = {}): PropPlan {
   let year: number | undefined;
   try { year = yearOf(o.era); } catch { year = undefined; }
   const text = typeof what === "string" ? what : typeof what === "number" ? String(what) : "";
-  if (style === "toonWorld") notes.push("prop: Toon World has no 3D prop builder yet; the 2D Flat Cartoon drawing is used");
+  if (isThreeD(style)) notes.push("prop: Toon World has no 3D prop builder yet; the 2D Flat Cartoon drawing is used");
 
   // 1. what it is
   const m = matchProp(text);

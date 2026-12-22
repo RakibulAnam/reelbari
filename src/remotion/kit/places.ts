@@ -1,5 +1,6 @@
 import { PART_LIST, RECIPES } from "../place";
-import { ENGINE_LICENCE, readRecord, type KitRecord } from "./record";
+import { LOOKS } from "../looks";
+import { ENGINE_LICENCE, STYLE_IDS, readRecord, type KitRecord } from "./record";
 import { KitRegistry } from "./registry";
 
 /**
@@ -11,7 +12,7 @@ import { KitRegistry } from "./registry";
  * Notebook Doodle through their pens); Toon World has no 3D builder for them yet (MASTER §7.6 — later phase), so
  * a P0 part reports that gap through recordProblems, and check:place lists it as the known 3D gap.
  */
-const STYLES_2D = ["flatCartoon", "stickman", "notebookDoodle"];
+const STYLES_2D = STYLE_IDS.filter((s) => !LOOKS[s].threeD);
 const yearsOf = (y?: { from?: number; to?: number }) => (y && (y.from !== undefined || y.to !== undefined) ? { from: y.from, to: y.to ?? null } : undefined);
 
 export function placeRecords(notes: string[] = []): KitRecord[] {

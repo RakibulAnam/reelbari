@@ -136,7 +136,7 @@ console.log("review of the sample:", review(base).issues);
   ok(voiced[1].speaker === "bride-ghost" && voiced[1].narrated === false, "the ghost speaks its own line");
   ok((timeline.scenes[0].sounds?.[0]?.layers.length ?? 0) > 0, "a cued sound got its recipe");
   ok(timeline.characters.length === 1 && timeline.characters[0].id === "rafi", "the designed cast is used as designed");
-  ok(/WRITERS' ROOM/.test(seen.analysis ?? "") && /COMIC ENGINE/.test(seen.writerPrompt ?? ""), "the analysis develops the idea and the writer is given the craft");
+  ok(/WRITERS' ROOM/.test(seen.analysis ?? "") && /NOT A COMEDY/.test(seen.writerPrompt ?? "") && /HORROR STORY/.test(seen.writerPrompt ?? ""), "the analysis develops the idea and the writer is given the craft of its kind (a horror story: no comic engines)");
   ok(voiced[0].narrated === true && voiced[2].narrated === true, "narrator lines stay the narrator's");
   ok(timeline.scenes.some((sc) => sc.weather === null || sc.weather === undefined) && !timeline.scenes.some((sc) => sc.weather === "rain"), "no weather is drawn that the script does not name");
 

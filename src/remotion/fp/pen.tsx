@@ -1,4 +1,5 @@
 import React from "react";
+import { handOf, styleLook } from "../looks";
 import type { FpStyle } from "./types";
 
 /**
@@ -29,15 +30,9 @@ export const PENS: Record<FpStyle, Pen> = {
   stick: { uid: "fp", style: "stick", ink: "#15161c", ow: 6, paper: "#f3f2ee", ground: "#f3f2ee", wall: "#f3f2ee" },
 };
 
-/** Any style name (stage ids too: flatCartoon, notebookDoodle, stickman, toonWorld) to an FP pen style. */
-export function readFpStyle(raw: unknown): FpStyle {
-  const w = typeof raw === "string" ? raw.toLowerCase() : "";
-  if (w === "notebookdoodle" || w === "doodle") return "doodle";
-  if (w === "stickman" || w === "stick") return "stick";
-  // flatCartoon, and Toon World until FP 3D lands (its people are flat cut-outs, so the flat hand belongs there)
-  return "flat";
-}
-export const penOf = (style: unknown, uid = "fp"): Pen => ({ ...PENS[readFpStyle(style)], uid });
+/** Any style name (a stage id, a short key) to an FP pen style. A 3D style draws with the flat hand. */
+export const readFpStyle = (raw: unknown): FpStyle => handOf(raw);
+export const penOf = (style: unknown, uid = "fp"): Pen => ({ ...PENS[readFpStyle(style)], ...styleLook(style).fp, uid });
 
 // ── colour helpers (lenient: a bad colour is a mid grey, never a throw) ──
 export function rgbOf(c: string): [number, number, number] {

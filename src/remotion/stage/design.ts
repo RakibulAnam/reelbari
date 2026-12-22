@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod"; // the namespace form: the player then leaves zod's 50 languages out
 
 /**
  * Made-to-order design: nothing in a reel is picked from a fixed menu.

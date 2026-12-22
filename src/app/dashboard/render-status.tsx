@@ -52,6 +52,9 @@ export function RenderStatus({ initial, title }: { initial: RenderInfo; title: s
           </>
         ) : render.status === "expired" ? (
           <Badge variant="muted">Expired: deleted after {VIDEO_KEEP_HOURS} hours</Badge>
+        ) : render.status === "device" ? (
+          // made on the customer's own phone or computer: the reel page goes on with it
+          <Badge variant="muted">Being made on your device. Open the reel to continue.</Badge>
         ) : (
           <Badge variant="destructive" title={render.error ?? undefined}>
             Failed. Your credit was refunded.

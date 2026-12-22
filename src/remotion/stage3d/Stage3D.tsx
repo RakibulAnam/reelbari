@@ -4,11 +4,12 @@ import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "
 import { ThreeCanvas } from "@remotion/three";
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { AbsoluteFill, continueRender, delayRender, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, useCurrentFrame, useDelayRender, useVideoConfig } from "remotion";
 import { OneWordCaption } from "../components/Overlays";
 import { captionOverlay } from "../stage/phase5";
 import { FONT_STACK } from "../fonts";
 import { FLOOR, type Layout } from "../stage/catalog";
+import { Blackout, glowsOf } from "../stage/blackout";
 import { EmoteMark } from "../stage/emote";
 import { clamp, easeBack, playScene, type ActorNow, type Play } from "../stage/play";
 import type { Staging } from "../stage/types";
@@ -49,13 +50,14 @@ const W = 1080, H = 1920;
 /** A scene's canvas is new when the scene starts: the frame is not taken until the world has really been drawn. */
 function FirstDraw() {
   const advance = useThree((st) => st.advance);
+  const { delayRender, continueRender } = useDelayRender();
   const [handle] = React.useState(() => delayRender("Drawing the 3D stage"));
   React.useEffect(() => {
     let n = 0, id = 0;
     const tick = () => { advance(performance.now()); if (++n >= 3) continueRender(handle); else id = requestAnimationFrame(tick); };
     id = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(id); continueRender(handle); };
-  }, [handle, advance]);
+  }, [handle, advance, continueRender]);
   return null;
 }
 /** a sky of our own for a v2 shot: redrawn only when its colours change, and turned when the camera rides a rolling set */
@@ -140,7 +142,7 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
     const card = world.loose(l.id);
     if (!card) continue;
     card.visible = true;
-    card.position.set(x3(l.x), Math.max(0, (l.lift / 100) * 1.1), Math.max(1.5, Math.min(6, 3.3 + (l.y - FLOOR - 360) / 60)) + 0.15);
+    card.position.set(x3(l.x), Math.max(0, (l.lift / 100) * 1.1), l.back ? 1.1 : Math.max(1.5, Math.min(6, 3.3 + (l.y - FLOOR - 360) / 60)) + 0.15);
     card.rotation.set(0, 0, (-l.rot * Math.PI) / 180);
     card.traverse((o) => o.layers.enable(NOINK));
   }
@@ -182,7 +184,7 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
       const pose = speaking && idle ? { ...a.pose, armN: [a.pose.armN[0] + 22 + Math.sin(pl.g / 5) * 8, a.pose.armN[1] + 62 + Math.sin(pl.g / 4) * 16] as [number, number], head: a.pose.head + Math.sin(pl.g / 6) * 3 } : a.pose;
       // the alive layers (v2 reels): seeded blinks, eye jumps, breath by mood and a weight shift when idle;
       // an old reel keeps its regular blink every 96 frames
-      const blink = v2 ? blinkAt(pl.seed, id, frame, fps, a.mood) : (pl.g + id.length * 31) % 96 < 4;
+      const blink = a.mood === "sleepy" && a.pose.lean < -45 ? true : v2 ? blinkAt(pl.seed, id, frame, fps, a.mood) : (pl.g + id.length * 31) % 96 < 4;
       const look: [number, number] = v2 ? [a.look[0] + saccadeAt(pl.seed, id, frame, fps), a.look[1]] : a.look;
       // a carried child: the card draws a child's body smaller about its feet, so the bind's hip height (the carrier's
       // shoulders) is asked for that much higher
@@ -215,6 +217,9 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
         cr.root.rotation.y = a.face < 0 ? Math.PI + 0.4 : -0.4;
         cr.update(pl.g, { walk: a.walking ? 1 : 0, talk: speaking ? pl.talk : 0, fly: !!a.lift });
       }
+      // what a creature has is seen: its card in front of it, where its mouth or its hand is
+      const has = a.held && world.carry(a.held);
+      if (has) { const tall = (th.height ?? 1) * 6.9; has.visible = true; has.position.set(pos.x + a.face * tall * 0.34, pos.y + tall * 0.36, pos.z + 0.35); has.rotation.y = 0; }
     }
     // in water: a body sinks to its depth and is cut at the waterline (unless the camera is under the surface)
     // (whoever sits or stands on a piece, a boat's rider, is carried by it and never wades)
@@ -432,6 +437,8 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
       })}
       {pl.actors.filter((a) => a.emote && !a.spot.endsWith(".outside")).map((a) => { const f = faceOf(a, pl.layout); return f.front ? <EmoteMark key={a.who} kind={a.emote!} x={f.x + a.face * f.r * 0.9} y={f.y - f.r * 1.05} size={Math.max(0.7, Math.min(1.25, f.r / 110))} age={a.emoteAge} /> : null; })}
       <MadeLayer writes={pl.shot.writes} paints={pl.shot.paints} title={fxTitle ? pl.shot.title : null} frame={frame} dur={durationInFrames} fps={timeline.fps || 30} seed={pl.seed} surface={surfaceOf} />
+      {/* the lights go off and on in 3D too: the same dark layer the 2D stage lays, with its glows at whoever or whatever holds the light */}
+      {pl.blackout > 0 ? <Blackout k={pl.blackout} frame={pl.g} uid={`b3${index}`} glows={glowsOf(pl, { hand: (who) => anchorIn(pl, who), loose: (id) => anchorIn(pl, id), piece: (id) => anchorIn(pl, id) })} /> : null}
       {bubble}
       {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
       {pl.flash > 0 ? <AbsoluteFill style={{ background: "#ffffff", opacity: pl.flash }} /> : null}

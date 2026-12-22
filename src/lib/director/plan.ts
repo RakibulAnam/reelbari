@@ -116,6 +116,7 @@ export function fitScenes<T extends Line>(scenes: T[], b: Budget): { scenes: T[]
 
 // ───────────── reading what the user pasted ─────────────
 
+import { headingOf, labelOf, listRows, spokenOf } from "./spoken";
 import { beatScenes, readStoryboard, type Storyboard } from "./storyboard";
 
 export type ScriptLine = { n: number; label: string; narration: boolean; text: string };
@@ -129,18 +130,43 @@ export type Reading = {
   /** the text talks ABOUT a video ("there should be 5 characters", "ভিডিও বানাও"): a brief, never a script */
   brief: boolean;
   why: string;
+  /** what of a script will NOT be said: stage directions and scene headings, in the user's words. Shown to them, so no word goes missing unseen */
+  unsaid: string[];
   /** a script written shot by shot (timecodes, "Visual:", "SFX:"): its beats are the scenes (./storyboard.ts) */
   storyboard?: Storyboard;
 };
 
 const NARRATOR_LABEL = /^(narrator|narration|v\.?o\.?|voice\s?over|ন্যারেটর|ন্যারেশন|বর্ণনা|বর্ণনাকারী|কথক|ভয়েস\s?ওভার|নেপথ্য|নেপথ্যে|নেপথ্য কণ্ঠ)$/iu;
-const HEADING = /^(?:scene|shot|দৃশ্য|সিন|শট)\s*[-#]?\s*[0-9০-৯]{0,2}\s*[:：.)\-–—]*\s*(.*)$/iu;
-const LABEL = /^([\p{L}\p{M}][\p{L}\p{M}\p{N}.'’ ]{0,28}?)\s*(?:\([^)]{0,40}\))?\s*[:：]\s*(\S.*)$/u;
-const DASH_LABEL = /^([\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?)\s+[-–—]\s+(\S.*)$/u;
 const BRIEF_WORDS = /\b(should|there (?:should|must|will) be|make (?:a|me)|create a|video (?:about|on|of)|characters?|at ?least)\b|ভিডিও (?:বানা|চাই|দাও|কর|তৈরি)|বানিয়ে দা|গল্প (?:চাই|বানা|লিখ|দাও)|নিয়ে (?:একটা |একটি )?(?:ভিডিও|গল্প|রিল)|চরিত্র থাকবে|ক্যারেক্টার|মজার ভিডিও|থাকতে হবে/iu;
 
-/** The words said out loud in a pasted line: no quotes around it, no bracketed stage directions. */
-const spokenPart = (t: string) => t.replace(/\([^)]*\)|\[[^\]]*\]|\*[^*]*\*/g, " ").replace(/^[\s"“”'‘’«»]+|[\s"“”'‘’«»]+$/g, "").replace(/\s+/g, " ").trim();
+type Rows = { lines: ScriptLine[]; unsaid: string[]; headings: number; labelled: number; quoted: number };
+/** Every row of the text as a line that is said, a heading or a direction. The one reader of rows: a word of the user's is in `lines` or in `unsaid`. */
+function readRows(text: string, dashes: boolean): Rows {
+  // labels that follow each other on one line ("বস: … রাফি: …") are put on lines of their own
+  const split = text.replace(/([।!?.…”"])\s+(?=[\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?\s*[:：]\s*\S)/gu, (all: string, mark: string, at: number) => (labelOf(text.slice(at + all.length).split("\n")[0]) ? `${mark}\n` : all));
+  const rows = listRows(split).map(({ row, dash }) => {
+    const h = headingOf(row);
+    // "Scene 1: অফিস, সকাল" names a place; "Scene 1: বস: কাল ছুটি নাই" still holds a line
+    return { row: h ? (labelOf(h.rest) ? h.rest : "") : row, head: h && !labelOf(h.rest) ? row : "", rest: h?.rest ?? "", heading: !!h, dash };
+  });
+  const headings = rows.filter((r) => r.heading).length;
+  // a script told in its headings ("Scene 1: আমি তখন ছোট।" and nothing under them): what stands after them is what is said
+  if (headings >= 2 && !rows.some((r) => r.row)) for (const r of rows) { r.row = r.rest; r.head = r.rest ? "" : r.head; }
+  const out: Rows = { lines: [], unsaid: [], headings, labelled: 0, quoted: 0 };
+  for (const r of rows) {
+    if (r.head) out.unsaid.push(r.head);
+    if (!r.row) continue;
+    const m = labelOf(r.row, dashes), { said, left } = spokenOf(m ? m.rest : r.row, !!m);
+    if (m?.how) out.unsaid.push(m.how);
+    out.unsaid.push(...left);
+    if (!said) continue; // a line that is only a stage direction
+    if (m) out.labelled++;
+    if (r.dash || /^["“«]/.test(r.row)) out.quoted++;
+    const narration = m ? NARRATOR_LABEL.test(m.label) : false;
+    out.lines.push({ n: out.lines.length + 1, label: narration || !m ? "" : m.label, narration, text: said });
+  }
+  return out;
+}
 
 /**
  * Reads the user's text for the shape of a script. Speaker labels ("বস: …", "মা - …", "Narrator: …"), scene
@@ -152,42 +178,19 @@ export function readPasted(input: string): Reading {
   const sb = readStoryboard(input);
   if (sb) {
     const lines = sb.beats.flatMap((b) => b.lines.filter((l) => l.text)).map((l, i) => ({ n: i + 1, label: l.narration ? "" : l.label, narration: l.narration, text: l.text }));
-    return { kind: "script", labelled: lines.filter((l) => l.label).length, lines, words: lines.reduce((n, l) => n + countWords(l.text), 0), brief: false, why: `a storyboard: ${sb.why}`, storyboard: sb };
+    return { kind: "script", labelled: lines.filter((l) => l.label).length, lines, words: lines.reduce((n, l) => n + countWords(l.text), 0), brief: false, unsaid: [], why: `a storyboard: ${sb.why}`, storyboard: sb };
   }
-  // labels that follow each other on one line ("বস: … রাফি: …") are put on lines of their own
-  const text = input.replace(/\r/g, "").replace(/([।!?.…”"])\s+(?=[\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?\s*[:：]\s*\S)/gu, "$1\n").trim();
-  const rows = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
-  const lines: ScriptLine[] = [];
-  let headings = 0, labelled = 0, quoted = 0;
-  for (const row of rows) {
-    let l = row.replace(/^(?:[-–—•*]+\s+|\(?[0-9০-৯]{1,2}[.)।]\s+)/u, "");
-    const dashStart = /^[-–—]\s+/.test(row);
-    const h = l.match(HEADING);
-    if (h && /^(?:scene|shot|দৃশ্য|সিন|শট)/iu.test(l)) {
-      headings++;
-      // "Scene 1: অফিস, সকাল" names a place; "Scene 1: বস: কাল ছুটি নাই" still holds a line
-      if (!LABEL.test(h[1] ?? "")) continue;
-      l = h[1];
-    }
-    if (!spokenPart(l)) continue; // a line that is only a stage direction
-    const m = l.match(LABEL) ?? l.match(DASH_LABEL);
-    const label = m && countWords(m[1]) <= 3 && !/^https?$/i.test(m[1].trim()) ? m[1].trim() : "";
-    const said = spokenPart(label ? m![2] : l);
-    if (!said) continue;
-    if (label) labelled++;
-    if (dashStart || /^["“«]/.test(l)) quoted++;
-    const narration = label ? NARRATOR_LABEL.test(label) : false;
-    lines.push({ n: lines.length + 1, label: narration ? "" : label, narration, text: said });
-  }
+  const text = input.replace(/\r/g, "").trim();
+  const { lines, unsaid, headings, labelled, quoted } = readRows(text, true);
   const words = lines.reduce((n, l) => n + countWords(l.text), 0);
   const brief = BRIEF_WORDS.test(text);
-  const base = { labelled, lines, words, brief };
+  const base = { labelled, lines, words, brief, unsaid };
   if (labelled >= 2 && labelled >= lines.length / 2) return { ...base, kind: "script", why: `${labelled} of ${lines.length} lines start with a speaker label` };
   if (headings >= 2 && lines.length >= 2) return { ...base, kind: "script", why: `${headings} scene headings` };
   if (quoted >= 3 && quoted >= lines.length * 0.6) return { ...base, kind: "script", why: `${quoted} lines of quoted speech` };
   // prose: the sentences, in case the analysis reads it as an unlabelled script
-  const sentences = splitSentences(text).map((s, i) => ({ n: i + 1, label: "", narration: false, text: spokenPart(s) })).filter((s) => s.text);
-  return { kind: "prose", labelled, lines: sentences, words: countWords(text), brief, why: brief ? "it describes the video that is wanted" : "no speaker labels, scene headings or quoted lines" };
+  const sentences = splitSentences(text).map((s, i) => ({ n: i + 1, label: "", narration: false, text: spokenOf(s).said })).filter((s) => s.text);
+  return { kind: "prose", labelled, lines: sentences, words: countWords(text), brief, unsaid, why: brief ? "it describes the video that is wanted" : "no speaker labels, scene headings or quoted lines" };
 }
 
 /** What the user says their text is (the switch under the box): their own script, or an idea to be written. */
@@ -201,17 +204,13 @@ export type InputAs = "script" | "idea";
  */
 export function readInput(input: string, as?: InputAs): Reading {
   const r = readPasted(input.slice(0, 4000));
-  const rows = input.replace(/\r/g, "").split(/\n+/).map((l) => spokenPart(l.trim().replace(/^(?:[-–—•*]+\s+|\(?[0-9০-৯]{1,2}[.)।]\s+)/u, ""))).filter((l) => countWords(l) > 0);
+  // plain lines: every row is a line of theirs, nothing re-cut (a single paragraph is cut at its sentences by scriptFit)
+  const plain = readRows(input.slice(0, 4000).trim(), false), rows = plain.lines;
   const script = as ? as === "script" : r.kind === "script" || (!r.brief && ((rows.length >= 3 && r.words >= 12) || (r.lines.length >= 3 && r.words >= 20) || r.words >= 45));
   if (!script) return r.kind === "prose" ? r : { ...r, kind: "prose", storyboard: undefined, labelled: 0, brief: true, why: "the user said it is an idea, not a script" };
   if (r.kind === "script") return { ...r, lines: r.lines.filter((l) => countWords(l.text) > 0).map((l, i) => ({ ...l, n: i + 1 })) };
-  // plain lines: every row is a line of theirs, nothing re-cut (a single paragraph is cut at its sentences by scriptFit)
-  const lines = rows.map((text, i) => {
-    const m = text.match(LABEL), label = m && countWords(m[1]) <= 3 && !/^https?$/i.test(m[1].trim()) ? m[1].trim() : "";
-    const narration = label ? NARRATOR_LABEL.test(label) : false;
-    return { n: i + 1, label: narration ? "" : label, narration, text: label ? spokenPart(m![2]) : text };
-  }).filter((l) => l.text);
-  return { kind: "script", labelled: lines.filter((l) => l.label).length, lines, words: lines.reduce((n, l) => n + countWords(l.text), 0), brief: false, why: as ? "the user said it is their script" : "plain lines long enough to be read aloud as they are" };
+  const lines = plain.lines;
+  return { kind: "script", labelled: lines.filter((l) => l.label).length, lines, words: lines.reduce((n, l) => n + countWords(l.text), 0), brief: false, unsaid: plain.unsaid, why: as ? "the user said it is their script" : "plain lines long enough to be read aloud as they are" };
 }
 
 /** The most words one shot carries (about 12 s of speech; a shot holds at most 15 s), and the most shots with a line. */

@@ -13,21 +13,14 @@
  * ghost may look, and a minor on screen keeps every creature friendly. Teeth are blunt, nothing bleeds.
  */
 import { hash32 } from "../stage/seed";
+import { isThreeD, styleIdOf } from "../looks";
 import { normWords, tintFromWords, yearOf } from "../prop/plan";
 import { Vary } from "../prop/vary";
 import { CRITTER, SPECIES, speciesDef } from "./species";
 import type { CreatureLook, CreatureOpts, CreaturePlan, Gait, SpeciesDef } from "./types";
 import { gaitFor } from "./pose";
 
-const STYLE_IDS = ["flatCartoon", "stickman", "notebookDoodle", "toonWorld"] as const;
-export function readStyle(s: unknown): CreaturePlan["style"] {
-  if (typeof s !== "string") return "flatCartoon";
-  const k = s.trim().toLowerCase();
-  if (k === "stickman" || k === "stick") return "stickman";
-  if (k === "notebookdoodle" || k === "doodle" || k === "notebook") return "notebookDoodle";
-  if (k === "toonworld" || k === "toon" || k === "3d") return "toonWorld";
-  return (STYLE_IDS as readonly string[]).includes(s) ? (s as CreaturePlan["style"]) : "flatCartoon";
-}
+export const readStyle = (s: unknown): CreaturePlan["style"] => styleIdOf(s) ?? "flatCartoon";
 
 // ───────────── words ─────────────
 const isLatin = (s: string) => /^[\x00-\x7f]+$/.test(s);
@@ -147,7 +140,7 @@ export function creatureFor(what: unknown, opts: CreatureOpts = {}): CreaturePla
   const style = readStyle(o.style);
   const text = typeof what === "string" ? what.slice(0, 300) : typeof what === "number" ? String(what) : "";
   const words = normWords(text);
-  if (style === "toonWorld") notes.push("creature: Toon World has no 3D creature rig yet; the 2D Flat Cartoon drawing is used");
+  if (isThreeD(style)) notes.push("creature: Toon World has no 3D creature rig yet; the 2D Flat Cartoon drawing is used");
 
   // 1. what it is
   let def: SpeciesDef | undefined;

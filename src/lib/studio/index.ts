@@ -14,13 +14,14 @@ import { cameraContext, cameraKit, repairCamera, shootReel } from "./camera";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
 import type { Staging } from "../../remotion/stage/types";
 import type { ShotWithTransition } from "../../remotion/transitions/plan";
-import { creaturesOutOfTheCast, designCast, peopleOutOfTheThings, type Cast } from "./casting";
+import { creaturesOutOfTheCast, designCast, livingThings, peopleOutOfTheThings, usesRecipes, type Cast } from "./casting";
 import { designScreenKits, designScreens, needsScreen } from "./screens";
 import { clockIn, isDayInLife, kit5Budget, shotKit5 } from "./kit5";
 import { formatFor, formatNotes, formatSound, readFormatId, type FormatId } from "../formats";
 import { designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { applySafety } from "../safety";
+import { stageActs, type ToldStep } from "./acts";
 import { hash32 } from "../../remotion/stage/seed";
 import { designThings, kitCreatureThing, libraryProp, withStandIns } from "./things";
 import { creaturePiecesOf, fightsAndSports, kit6Budget, reelPackOf, swarmsAndHerds, wildOffPieces } from "./kit6";
@@ -201,9 +202,11 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // (a kit creature is drawn by the creature kit: nobody designs it)
     const kitMade = new Set((t.things ?? []).filter((x) => x.creature).map((x) => x.id));
     const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)].filter((id) => !kitMade.has(id));
+    // a reel of animals only still has a cast to design, in a style that builds from recipes
+    const recipeZoo = usesRecipes(t.template) && !(t.characters ?? []).length && livingThings(t, brief).length > 0 && !(opts.reuse && (t.things ?? []).some((x) => x.recipe));
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
-      none || !(t.characters ?? []).length || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, ends.l2, persons),
+      (none && !recipeZoo) || (!(t.characters ?? []).length && !recipeZoo) || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, ends.l2, persons),
       Promise.all([...orders.values()]),
       Promise.all(brief.places.map((_, i) => designSet(call, brief, i, ends.l2))),
       toDesign.length ? designThings(call, t, toDesign, alive, look, ends.l2) : Promise.resolve({ things: withStandIns(t.things ?? [], alive, look.accent), sources: {} as Record<string, Source> }),
@@ -229,7 +232,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // kit has it: its parts stay for anything that only knows parts)
     const kitTitle = hash32(t.title ?? "");
     const withKit = (x: Thing): Thing => (!x.creature && (alive.has(x.id) || brief.roster.some((r) => r.id === x.id && r.kind === "creature")) ? kitCreatureThing(x, kitTitle)?.thing ?? x : x);
-    const allThings: Thing[] = things.things.map(withKit).map((x) => (x.creature ? { ...x, height: Math.max(0.12, Math.min(1.3, x.height ?? 1)) } : alive.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x));
+    const allThings: Thing[] = things.things.map(withKit).map((x) => (x.creature ? { ...x, height: Math.max(0.12, Math.min(1.3, x.height ?? 1)) } : alive.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x)).map((x) => (cast.cast.recipes?.[x.id] ? { ...x, recipe: cast.cast.recipes[x.id], height: Math.max(0.15, Math.min(1.5, cast.cast.recipes[x.id].height)) } : x));
     const production = t.production ? { ...t.production, cast: t.production.cast.map((c) => (c.delivery?.trim() || !cast.cast.delivery[c.id] ? c : { ...c, delivery: cast.cast.delivery[c.id] })) } : t.production;
     const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: allThings, builds, production };
     const heights = Object.fromEntries(allThings.map((x) => [x.id, x.height ?? 1]));
@@ -263,6 +266,9 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const kitted5 = await kitting;
     if (kitted5.kits.size) sources.screenKits = kitted5.source as Source;
     blocked.forEach((b, i) => { sources[`director:${runs[i].scenes[0] + 1}-${runs[i].scenes[runs[i].scenes.length - 1] + 1}`] = b.source; });
+    // the director's own small steps, by scene: played when no rule fits a scripted action (acts.ts)
+    const steps = new Map<number, ToldStep[]>();
+    blocked.forEach((b, i) => ("raw" in b ? b.raw : []).forEach((s, k) => { const at = runs[i].scenes[(s.n ?? k + 1) - 1]; if (at !== undefined && s.steps?.length) steps.set(at, s.steps as ToldStep[]); }));
     // put right in order, so who is where carries across the parts of a run
     let carry = new Map<string, string>();
     const blockedShots: ShotOut[] = blocked.flatMap((b, i) => {
@@ -385,6 +391,8 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     });
     const direction = { sets: [], shots: kitted as unknown as Record<string, unknown>[], seed: seedN, tone: tone.tone, sound, cast: voices.cast };
     const first = toStaging(direction, staged, plans);
+    // a script that says what people do is staged from those actions (acts.ts), before the camera looks at it
+    first.staging = stageActs(first.staging, staged, { dry: true, steps }).staging;
 
     // L4: the camera, on the blocking as the stage will really play it
     const ctx = cameraContext(first.staging, brief);
@@ -401,6 +409,8 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     shots.forEach((sh, i) => { if ((sh.actions ?? []).some((a) => a.kind === "lift")) for (let k = i; k < shots.length && shots[k].set === sh.set; k++) aloft.add(k); });
     const framed = (cam.camera as unknown as Record<string, unknown>[][]).map((c, i) => (aloft.has(i) ? [{ at: 0, shot: "wide", angle: "low" }] : c));
     const final = toStaging(mergeCamera(direction, framed), staged, plans);
+    const acted = stageActs(final.staging, staged, { steps });
+    final.staging = acted.staging; final.notes.push(...acted.gaps.map((g) => `scene ${g.scene + 1}: ${g.who} ${g.do}: ${g.why}; a close-up stands in`));
     // the way into each shot (transitions/plan.ts reads `shot.transition`; the stage validator has no field for it)
     cam.transitions.forEach((w, i) => { const sh = final.staging.shots[i] as ShotWithTransition | undefined; if (w && sh) sh.transition = w; });
     // Phase 5 fields the stage validator has no key for, put on the staged shots the same way: feeds, a show, a CCTV
@@ -434,6 +444,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       }
       run = k.kit.kit === runKit ? run + 1 : 1; runKit = k.kit.kit;
       if (run > 2) { final.notes.push(`scene ${i + 1}: a third ${k.kit.kit} screen in a row was left out; the scene plays on the stage`); runKit = ""; run = 0; return; }
+      if (staged.scenes.some((s) => s.acts?.length)) return; // a script that says what people do is acted, not shown on a screen
       sh.screenKit = { kit: k.kit, presentation: k.presentation, from: k.from, to: k.to };
       if (k.from <= 0.05 && k.to >= 0.95) delete sh.type;
     });
@@ -496,7 +507,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     if (!none && empty === final.staging.shots.length && final.staging.shots.length) missing.push(`nobody is on stage in any of the ${empty} shots, although the story has a cast`);
     if (missing.length) console.warn(`[studio] not shown: ${missing.join("; ")}`);
     // the safety validators (src/lib/safety) run last on the finished reel: safe repairs applied, the rest noted
-    const safe = applySafety({ ...staged, scenes: scenesOut, staging: final.staging, brief: sheet });
+    const safe = applySafety({ ...staged, ...(acted.things.length ? { things: acted.things } : {}), ...(acted.gaps.length ? { gaps: acted.gaps } : {}), scenes: scenesOut, staging: final.staging, brief: sheet });
     // every role fell back although a model was there to ask: said, so the caller can log it and warn
     // …and when the roles a viewer sees (every Director run and the Cameraman) fell back although the brief answered:
     // the blocking and framing are code-made, said in the reel's notes and to the caller

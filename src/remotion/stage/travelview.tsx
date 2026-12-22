@@ -1,4 +1,5 @@
 import React from "react";
+import { handOf } from "../looks";
 import { FLOOR, H, W } from "./catalog";
 import { rand } from "./seed";
 import { crankPhase, pedalsAt } from "./ride";
@@ -29,7 +30,7 @@ export const TRAVEL_LOOKS: Record<"flat" | "stick" | "doodle", TravelLook> = {
   doodle: { ink: "#2b2b55", line: 3.5, fill: "pale", paper: "#fdf8ea" },
 };
 /** the look for an art style key (flatCartoon, stickman, notebookDoodle…); unknown keys draw flat */
-export const travelLookFor = (style: string | undefined): TravelLook => (/stick/i.test(style ?? "") ? TRAVEL_LOOKS.stick : /doodle|notebook/i.test(style ?? "") ? TRAVEL_LOOKS.doodle : TRAVEL_LOOKS.flat);
+export const travelLookFor = (style: string | undefined): TravelLook => TRAVEL_LOOKS[handOf(style)];
 
 type Pal = Record<"sky0" | "sky1" | "far" | "mid" | "leaf" | "leaf2" | "trunk" | "wall" | "wall2" | "roof" | "thatch" | "road" | "dash" | "verge" | "soil" | "water" | "water2" | "cloud" | "win" | "metal" | "sun" | "paddy", string>;
 const PAL: Record<TravelLight, Pal> = {

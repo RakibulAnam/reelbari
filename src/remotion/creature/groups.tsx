@@ -1,6 +1,6 @@
 import React from "react";
 import { restyle } from "../stage/restyle";
-import { artStyle } from "../stage/styles";
+import { propPen } from "../stage/styles/registry";
 import { ellD, f } from "./geom";
 import { herdAt, type HerdSpec } from "./herd";
 import { creatureFor } from "./plan";
@@ -26,7 +26,7 @@ function variant(species: string, seed: number, k: number, style: string): Creat
 }
 const ok = (n: unknown, d: number) => (typeof n === "number" && Number.isFinite(n) ? n : d);
 function penned(nodes: React.ReactNode, style: string, uid: string): React.ReactNode {
-  const pen = style === "stickman" || style === "notebookDoodle" ? artStyle(style) : null;
+  const pen = propPen(style);
   if (!pen?.paint) return nodes;
   return <>{pen.defs ? <defs>{pen.defs(uid)}</defs> : null}{restyle(<g>{nodes}</g>, pen.paint, { dark: false, uid }, `${uid}rs`)}</>;
 }

@@ -12,12 +12,12 @@ import { FORMAT_RESIDUE } from "./scriptdoc";
 export type Slot = { kind: "line" | "see" | "how" | "sound" | "screen" | "name"; who?: string; text: string; set: (t: string) => void };
 export type Person = { id: string; name?: string; gender?: string; age?: string; role?: string };
 
-export const RETELL_SYSTEM = `You write the spoken lines of short animated comedy reels for viewers in Bangladesh. You get a finished story in English and tell it again in Bangla.
+export const RETELL_SYSTEM = `You write the spoken lines of short animated reels for viewers in Bangladesh. You get a finished story in English and tell it again in Bangla.
 RETELL, never translate word for word. For every line ask: what would this person really say in Bangladesh, out loud, in this moment?
 - Natural spoken Bangladeshi Bangla (চলিত, as people talk in Dhaka or a village), not book Bangla and not Kolkata Bangla (পানি, not জল; গোসল, not স্নান).
 - Choose তুই / তুমি / আপনি from the relationship and keep it the same all through.
-- Keep the story, the order, who speaks, and the joke. If a joke or idiom does not work in Bangla, use one that does and lands the same point.
-- The last line is the punchline: make it the sharpest line.
+- Keep the story, the order, who speaks, and its feeling (genre says which: a horror stays quiet and cold, a romance never says "ভালোবাসি", a comedy keeps its joke). If a joke or idiom does not work in Bangla, use one that does and lands the same point.
+- The last line carries the surprise: make it the sharpest line, the surprise in its last words.
 - Everyday English words Bangladeshis use (অফিস, মোবাইল, বস) are fine, in Bangla letters. Numbers as words.
 - Each line must be sayable in the same time as the English one: at most as many words as the English line, never more than 14.
 The items, in the order they happen, by kind:
@@ -26,8 +26,8 @@ The items, in the order they happen, by kind:
 - how: how the next line is said, at most 5 words. sound: a sound we hear, at most 6 words. screen: words shown on screen. name: the name of a part of the story, at most 4 words.
 Return ONLY minified JSON: {"title":"…","names":{"<person id>":"name in Bangla"},"items":[{"i":0,"text":"…"}]} with every item, in order, by its number i.`;
 
-export const retellUser = (title: string, story: { premise?: string; twist?: string }, people: Person[], slots: Slot[]) =>
-  JSON.stringify({ title, premise: story.premise, twist: story.twist, people, items: slots.map((s, i) => ({ i, kind: s.kind, ...(s.who ? { who: s.who } : {}), text: s.text })) });
+export const retellUser = (title: string, story: { premise?: string; twist?: string; genre?: string[] }, people: Person[], slots: Slot[]) =>
+  JSON.stringify({ title, premise: story.premise, twist: story.twist, ...(story.genre?.length ? { genre: story.genre } : {}), people, items: slots.map((s, i) => ({ i, kind: s.kind, ...(s.who ? { who: s.who } : {}), text: s.text })) });
 
 export type Retold = { title: string; names: Record<string, string>; items: string[] };
 const bangla = (t: string) => { const b = (t.match(/[\u0980-\u09FF]/g) ?? []).length, a = (t.match(/[A-Za-z]/g) ?? []).length; return b > a; };

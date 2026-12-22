@@ -1,3 +1,5 @@
+import type { TemplateId } from "../schema";
+
 /**
  * The prop system's data (MASTER §2.4, item 27; research 05 §10): a prop is a PLAN, plain data that says what to
  * draw, where people hold, sit on, open or pour from it, and what state it is in. Nothing here draws; draw.tsx turns
@@ -155,7 +157,7 @@ export type PropPlan = {
   family: PropFamily;
   kind: string;
   seed: number;
-  style: "flatCartoon" | "stickman" | "notebookDoodle" | "toonWorld";
+  style: TemplateId;
   /** the year it was asked for (undefined: timeless) */
   year?: number;
   state: PropState;

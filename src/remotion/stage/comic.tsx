@@ -117,6 +117,8 @@ export function comicWordSpots(contacts: Contact[], dur: number, fps: number, se
     const c = contacts[i], wd = c ? wordOf(c, dur, sp, lang) : null;
     const at = wd ? place(c.at, wd.draw) : null;
     if (!c || !wd || !at) return null;
+    // (three raps in a row are one "knock knock", not three on top of each other)
+    if (contacts.some((o, j) => { const od = j < i ? wordOf(o, dur, sp, lang) : null; return !!od && od.text === wd.text && od.end > wd.f0; })) return null;
     const k = (0.6 + 0.8 * c.strength) * clamp(at.k, 0.6, 1.8);
     const sd = (s: string) => rand(seed, `contact.${i}.${s}`);
     const w = Math.max(130, wd.text.length * SIZE * (lang === "en" ? 0.34 : 0.3)) + 30;

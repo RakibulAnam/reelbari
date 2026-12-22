@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AbsoluteFill, Audio, Freeze, Sequence, continueRender, delayRender } from "remotion";
+import { AbsoluteFill, Audio, Freeze, Sequence, useDelayRender } from "remotion";
 import { Watermark } from "./components/Overlays";
 import { waitForFonts } from "./fonts";
-import type { TemplateId, VideoProps } from "./schema";
+import type { VideoProps } from "./schema";
 import { ensureStaging, plainStaging } from "./stage/direct";
 import { StageScene } from "./stage/Stage";
-import { LazyStage3DScene as Stage3DScene } from "./stage3d/lazy";
+import { loadStyle } from "./stage/styles/lazy";
+import { scene3D } from "./stage3d/lazy";
+import { isThreeD } from "./looks";
 import { ScreenLayer } from "./screen/ScreenLayer";
 import { VisualLayer } from "./visual/VisualLayer";
 import { computeTimelineMeta } from "./utils";
@@ -20,36 +22,38 @@ import type { SceneTimeline } from "./schema";
 import { FeedShot } from "./feed/FeedShot";
 import { KitFrame, PovFrame, RigPost, ScreenSpaceLayers } from "./stage/phase5";
 
-/** The art styles that play on the 3D stage; the others play on the 2D stage. */
-const THREE_D: ReadonlySet<TemplateId> = new Set(["toonWorld"]);
-
 /**
  * Renders a timeline as a video: every scene on the stage engine (src/remotion/stage, src/remotion/stage3d)
  * in the timeline's art style, with its voice, its sounds, any explainer visual over the top, and the
  * watermark. A timeline that was never directed gets a plain staging, so there is one way a video is made.
  */
 export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermark, appName, maxDurationSec }) => {
-  const [fontsReady, setFontsReady] = useState(false);
-  const [handle] = useState(() => delayRender("Loading Bangla fonts"));
+  // the fonts, and the art style of this reel (each page downloads only the style it plays)
+  const [readyFor, setReadyFor] = useState<string | null>(null);
+  const style = timelineIn.template, fontsReady = readyFor === style;
+  // the hook, not the global delayRender: only its waits are seen when the video is made in a browser (web renderer)
+  const { delayRender, continueRender, cancelRender } = useDelayRender();
+  const [handle] = useState(() => delayRender("Loading Bangla fonts and the art style"));
 
   useEffect(() => {
     let cancelled = false;
     // the title and kids fonts too (tutorial cards, screen kits, prop art): a font that loads mid-reel would change look
-    waitForFonts(["anek", "baloo"]).then(() => {
-      if (!cancelled) setFontsReady(true);
-      continueRender(handle);
-    });
+    Promise.all([waitForFonts(["anek", "baloo"]), loadStyle(style)]).then(() => {
+      if (!cancelled) setReadyFor(style);
+    }).catch((err) => { if (!cancelled) cancelRender(err); });
     return () => {
       cancelled = true;
     };
-  }, [handle]);
+  }, [cancelRender, style]);
+  // let go only once the reel itself is on the page: a frame taken in between would be blank
+  useEffect(() => { if (fontsReady) continueRender(handle); }, [continueRender, fontsReady, handle]);
 
   const timeline = useMemo(() => ensureStaging(timelineIn), [timelineIn]);
   // only built if a shot fails to draw: the same reel with the plain staging every timeline can fall back to
   const plainRef = React.useRef<SceneTimeline | null>(null);
   const plainTimeline = () => (plainRef.current ??= { ...timeline, staging: plainStaging(timeline) });
   const meta = computeTimelineMeta(timeline, maxDurationSec);
-  const Scene = THREE_D.has(timeline.template) ? Stage3DScene : StageScene;
+  const Scene = scene3D(timeline.template) ?? StageScene;
   const staging = timeline.staging as Staging | undefined;
   // the edit layer (A-1 replays, variants, branches; A-2 stitched takes): an empty plan for a reel with no link or stitch
   const sceneFramesKey = meta.sceneFrames.join(",");
@@ -112,8 +116,8 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
             </CamPost>
           </RigPost>
         </KitFrame>
-        {/* Toon World has no 2D stage to draw them in: its overlays and kinetic type sit over the picture */}
-        {Scene === Stage3DScene ? <ScreenSpaceLayers shot={shot} scene={scene} staging={st} index={index} durationInFrames={duration} fps={tl.fps} template={tl.template} lang={lang} /> : null}
+        {/* a 3D style has no 2D stage to draw them in: its overlays and kinetic type sit over the picture */}
+        {isThreeD(tl.template) ? <ScreenSpaceLayers shot={shot} scene={scene} staging={st} index={index} durationInFrames={duration} fps={tl.fps} template={tl.template} lang={lang} /> : null}
         {/* a close-up of a phone / laptop / TV screen the story cuts to */}
         {/* (not over a shot that is a screen already: a CCTV console, a comic page or split panels fill the frame) */}
         {shot && ((shot as { cctv?: unknown }).cctv || (shot as { comic?: unknown }).comic || shot.panels) ? null : <ScreenLayer scene={scene} timeline={tl} durationInFrames={duration} />}

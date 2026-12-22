@@ -60,7 +60,7 @@ export const PIECES: Record<string, PieceDef> = {
   bed: { w: 660, row: "back", mirror: true, where: "room", spots: { lie: { dx: 342, dy: 90, scale: 1.2, kind: "lie", layer: "piece", face: 1 }, sit: sit(570, 1) }, mark: { dx: 330, dy: 10, h: 900 }, says: "bed with pillow and blanket (the blanket covers whoever lies in it)" },
   sofa: { w: 560, row: "back", where: "room", spots: { sitL: sit(170, 1), sitR: sit(390, -1) }, mark: { dx: 280, dy: -20, h: 900 }, says: "two-seat sofa; the two sit facing each other" },
   desk: { w: 470, row: "back", mirror: true, where: "room", spots: { sit: sit(120, 1, "piece") }, mark: { dx: 250, dy: -40, h: 900 }, says: "study or office desk with a chair, books and a lamp" },
-  table: { w: 540, row: "back", where: "room", spots: { sitL: sit(86, 1, "piece"), sitR: sit(454, -1, "piece") }, mark: { dx: 270, dy: -20, h: 900 }, says: "dining table with a chair at each end" },
+  table: { w: 540, row: "back", where: "any", spots: { sitL: sit(86, 1, "piece"), sitR: sit(454, -1, "piece") }, mark: { dx: 270, dy: -20, h: 900 }, says: "dining table with a chair at each end" },
   chair: { w: 200, row: "back", mirror: true, where: "any", spots: { sit: sit(92, 1) }, mark: { dx: 100, dy: -20, h: 800 }, says: "a chair" },
   bench: { w: 460, row: "back", where: "any", spots: { sitL: sit(130, 1), sitR: sit(330, -1) }, mark: { dx: 230, dy: 0, h: 860 }, says: "wooden bench for two" },
   almirah: { w: 270, row: "back", tall: true, where: "room", mark: { dx: 135, dy: -260, h: 1000 }, says: "steel almirah (wardrobe)" },
@@ -452,5 +452,47 @@ export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> =
       if (to !== null) sp.x = to;
     }
   }
+  moreSpots(spots, placed);
   return { plan, placed, spots, marks };
+}
+
+/** where the top of a kit piece is (from its left edge, from the floor line), for whoever climbs onto it or what lies on it */
+const TOPS: Record<string, [number, number]> = { table: [270, 14], desk: [335, 16], bench: [230, 86], chair: [92, 94], bed: [420, 88], sofa: [280, 94], counter: [260, -168], stall: [300, -158], fridge: [110, -430], almirah: [135, -520] };
+/** the top of any placed piece, stage px; null for what hangs on a wall or has no top to speak of */
+export function topOf(p: Placed): { x: number; y: number } | null {
+  if (p.kind === "thing" && p.thing === "stonesteps") return { x: p.x + p.w / 2, y: FLOOR + BASE - 30 - 200 };
+  if (p.def.row !== "back" || p.kind === "thing") return null;
+  if (p.build) { const f = frameOf(p.build), seat = p.build.use === "seat" || p.build.use === "bed"; return p.build.use === "doorway" ? null : { x: p.x + p.w / 2, y: FLOOR + f.base - (seat ? seatCm(p.build, f) * f.k : f.hpx) - f.d * f.ok * 0.5 }; }
+  const t = TOPS[p.kind];
+  return t ? { x: p.flip ? p.x + p.w - t[0] : p.x + t[0], y: FLOOR + t[1] } : null;
+}
+/** a point of the open floor written as a spot name, smaller the further back it is; null for any other name */
+export function floorSpot(n: string): Spot | null {
+  const m = /^@(-?\d+),(-?\d+)(:g)?$/.exec(n);
+  if (!m) return null;
+  const x = Number(m[1]), y = Number(m[2]), scale = Math.max(0.8, Math.min(1.3, 0.86 + ((y - FLOOR - BASE) / 148) * 0.39));
+  return m[3] ? { x, y, scale: Math.min(1.2, scale), kind: "sit", layer: "floor", ground: true } : { x, y, scale, kind: "stand", layer: "floor" };
+}
+const FREE = new Proxy({}, { get: (_, k) => (typeof k === "string" && k[0] === "@" ? floorSpot(k) ?? undefined : undefined), has: (_, k) => typeof k === "string" && k[0] === "@" && !!floorSpot(k) });
+/** the limb somebody sits on in the kit's tree (from the tree's left edge, from the floor line) */
+export const BRANCH = { dx: 330, dy: -330 };
+/**
+ * Spots a script's actions need and no list offers (they do not enumerate, so what the director is shown and every
+ * stored reel stay as they were): `table.top` to climb onto, `tree.branch`, `hut.roof`, `<piece>.hide` half behind it,
+ * `table.under`; and any point of the open floor by its place: `@420,1610` standing there, `@420,1610:g` sitting on
+ * the ground there (floorSpot).
+ */
+function moreSpots(spots: Record<string, Spot>, placed: Placed[]): void {
+  const put = (n: string, s: Spot) => { if (!(n in spots)) Object.defineProperty(spots, n, { value: s, enumerable: false }); };
+  for (const p of placed) {
+    const top = topOf(p), mid = p.x + p.w / 2;
+    if (top) put(`${p.id}.top`, { ...top, scale: 1.08, kind: "stand", layer: "floor" });
+    if (p.kind === "tree") put(`${p.id}.branch`, { x: p.flip ? p.x + p.w - BRANCH.dx : p.x + BRANCH.dx, y: FLOOR + BRANCH.dy, scale: 0.98, kind: "sit", layer: "floor", face: p.flip ? -1 : 1 });
+    // …with room for a second one nearer the trunk
+    if (p.kind === "tree") put(`${p.id}.branch2`, { x: p.flip ? p.x + p.w - BRANCH.dx - 175 : p.x + BRANCH.dx + 175, y: FLOOR + BRANCH.dy - 6, scale: 0.98, kind: "sit", layer: "floor", face: p.flip ? -1 : 1 });
+    if (p.kind === "hut") put(`${p.id}.roof`, { x: p.x + 290, y: FLOOR - 846, scale: 0.8, kind: "stand", layer: "floor" });
+    if (p.def.row === "back" && (p.def.tall || p.kind === "thing" || p.def.w < 360)) put(`${p.id}.hide`, { x: Math.max(110, Math.min(W - 110, mid > W / 2 ? p.x + 14 : p.x + p.w - 14)), y: FLOOR + 170, scale: 1.05, kind: "stand", layer: `behind:${p.id}` });
+    if (top && /table|desk/.test(`${p.kind} ${p.id}`)) put(`${p.id}.under`, { x: top.x, y: FLOOR + BASE - 6, scale: 1, kind: "stand", layer: p.id });
+  }
+  Object.setPrototypeOf(spots, FREE);
 }

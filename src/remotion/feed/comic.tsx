@@ -1,6 +1,7 @@
 import React from "react";
 import type { SceneTimeline } from "../schema";
 import { penOf } from "../edit/pen";
+import { styleLook } from "../looks";
 import { FONT_STACK } from "../fonts";
 import { localizeDigits } from "../utils";
 import type { Lang } from "./chrome";
@@ -87,12 +88,9 @@ export function revealTimes(comic: ComicPlan): number[] {
   return comic.panels.map((p, i) => p.at ?? (comic.reveal === "all" ? 0 : (0.75 * i) / n));
 }
 
-/** the page colour of each art style: comics are printed on paper */
-const PAGE: Record<string, string> = { flatCartoon: "#fff4dc", notebookDoodle: "#fdf8e6", stickman: "#ffffff", toonWorld: "#f4f1ea" };
-
 export const ComicPage: React.FC<{ comic: ComicPlan; specs: InnerSpec[]; timeline: SceneTimeline; f: number; dur: number; fps: number; lang: Lang; slot0: number; livePanels: number; uid: string }> = ({ comic, specs, timeline, f, dur, slot0, livePanels }) => {
   const pen = penOf(timeline.template);
-  const paper = comic.paper ?? PAGE[timeline.template] ?? PAGE.flatCartoon;
+  const paper = comic.paper ?? styleLook(timeline.template).comicPage;
   const top = comic.title ? 250 : 150;
   const polys = comicLayout(comic.panels.length, comic.gutter, comic.slant, top, 1650);
   const at = revealTimes(comic).map((t) => Math.round(t * dur));

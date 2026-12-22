@@ -12,7 +12,7 @@ import {
   type ActorKey, type ActorKeyV2, type Bind, type Bridge, type CamKey, type CamKeyV2, type CastRecord, type ClothAction, type Combat, type CombatBeat, type Crowd,
   type Curve, type FramePlan, type Grapple, type GrappleKind, type Gravity, type Intensity, type Line, type OverlayItem, type Paint, type PanelItem, type Panels,
   type Routine, type SetMotion, type SetMotionKey, type Shot, type ShotEvent, type ShotLink, type ShotV2, type SoundPlan, type Staging, type StagingV2,
-  type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan,
+  STEP_KINDS, STEP_PARTS, EASES, type Step, type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan,
 } from "./types";
 
 /**
@@ -73,7 +73,7 @@ export type ShotCtx = {
 const say = (c: ShotCtx, m: string) => c.notes.push(`scene ${c.index + 1}: ${m}`);
 
 // budgets per shot (T8)
-export const BUDGET = { curves: 4, crowds: 2, crowdCount: 200, onCarrier: 60, binds: 2, bindWho: 6, beats: 8, performers: 8, overlays: 6, stageOverlays: 2, handoffs: 2, events: 2, paints: 1, writes: 4, writeChars: 40, cloth: 2, panels: 3, lines: 8, inShot: 6, setKeys: 12, setEvents: 4 } as const;
+export const BUDGET = { curves: 4, crowds: 2, crowdCount: 200, onCarrier: 60, binds: 2, bindWho: 6, beats: 8, performers: 8, overlays: 6, stageOverlays: 2, handoffs: 2, events: 2, paints: 1, writes: 4, writeChars: 40, cloth: 2, panels: 3, lines: 8, inShot: 6, setKeys: 12, setEvents: 4, steps: 24, stepPath: 8 } as const;
 
 /** sensible ranges for curve values, by parameter; anything else is kept within ±10000 */
 const RANGE: Record<string, [number, number]> = {
@@ -113,9 +113,9 @@ export function readTextFx(v: unknown): TextFx[] {
 
 // ───────────── the shot ─────────────
 /** the v2 keys a direction's shot may carry (and the spellings a model may use for them) */
-export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial"] as const;
+export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps"] as const;
 /** the keys of the cleaned ShotV2 (what a stored staging may hold) */
-export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp"] as const;
+export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps"] as const;
 
 /** A shot's id: lower case, unique in the reel (a duplicate is dropped by readShotIds). */
 export const shotId = (v: unknown) => { const s = str(v, 24)?.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, ""); return s || undefined; };
@@ -725,6 +725,28 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
       if (fp.tutorial || fp.hands?.length || out.cloth?.length) out.fp = fp;
       else say(c, "a first-person shot with no hands, tutorial or cloth action to show was left out");
     }
+  }
+
+  // ── the small steps of an acted beat: only for somebody in the cast, in time order ──
+  if (has("steps")) {
+    const steps: Step[] = [];
+    for (const k of objs(r.steps)) {
+      const who = ident(k.who ?? k.by, 24), kind = pick(STEP_KINDS, k.do ?? k.kind);
+      if (!who || !c.who.has(who)) { say(c, `a step by "${String(k.who ?? k.by)}", who is not in the cast, was left out`); continue; }
+      if (!kind) { say(c, `an unknown step "${String(k.do ?? k.kind)}" was left out`); continue; }
+      const step: Step = { t: t01(k.t ?? k.at), d: clampN(k.d, 0.01, 1, 0.12), who, do: kind };
+      const target = ident(k.target ?? k.to, 40), held = ident(k.with ?? k.thing, 40), part = pick(STEP_PARTS, k.part), amount = optN(k.amount, -1, 1), ease = EASES.find((e) => e === k.ease);
+      if (target) step.target = target;
+      if (held) step.with = held;
+      if (part) step.part = part;
+      const path = list(k.path, BUDGET.stepPath).flatMap((p): [number, number][] => (Array.isArray(p) && num(p[0]) !== undefined && num(p[1]) !== undefined ? [[clampN(p[0], -2000, 2000, 0), clampN(p[1], -2000, 2000, 0)]] : []));
+      if (path.length) step.path = path;
+      if (amount !== undefined) step.amount = amount;
+      if (ease) step.ease = ease;
+      steps.push(step);
+    }
+    if (steps.length > BUDGET.steps) say(c, `more than ${BUDGET.steps} steps; the last ones were left out`);
+    if (steps.length) out.steps = steps.slice(0, BUDGET.steps).sort((a, b) => a.t - b.t);
   }
 
   // ── a shot may name its own era (sugar over the reel's era track) ──

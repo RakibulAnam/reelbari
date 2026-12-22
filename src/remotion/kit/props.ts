@@ -1,6 +1,7 @@
 import { PROPS } from "../prop/catalog";
 import { propFor } from "../prop/plan";
-import { ENGINE_LICENCE, readRecord, type KitRecord } from "./record";
+import { LOOKS } from "../looks";
+import { ENGINE_LICENCE, STYLE_IDS, readRecord, type KitRecord } from "./record";
 import { KitRegistry } from "./registry";
 
 /**
@@ -13,7 +14,7 @@ import { KitRegistry } from "./registry";
  * Doodle through their pens); Toon World has no 3D prop builder yet, so a P0 prop reports that gap through
  * recordProblems and check:props lists it as the known 3D gap.
  */
-const STYLES_2D = ["flatCartoon", "stickman", "notebookDoodle"];
+const STYLES_2D = STYLE_IDS.filter((s) => !LOOKS[s].threeD);
 /** the sockets each prop exposes, as the kit names them (grip, seat_1, top...) — read from a plan of seed 0 */
 export function propRecords(notes: string[] = [], socketsOf?: (id: string) => string[]): KitRecord[] {
   const out: KitRecord[] = [];

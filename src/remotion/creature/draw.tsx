@@ -2,7 +2,8 @@ import React from "react";
 import { INK } from "../prop/geom";
 import type { Prim } from "../prop/types";
 import { restyle } from "../stage/restyle";
-import { artStyle } from "../stage/styles";
+import { isThreeD } from "../looks";
+import { propPen } from "../stage/styles/registry";
 import { f } from "./geom";
 import { mouthAtFrame } from "./mouth";
 import { poseCreature } from "./pose";
@@ -74,7 +75,7 @@ export function primsToSvg(prims: Prim[], lw: number, uid: string, keyBase: stri
 
 /** one posed creature as SVG in its pen, at the origin (no placement): the shared body of CreatureDraw and the swarms */
 export function creatureNode(fr: CreatureFrame, o: { style: string; lw: number; uid: string; noShadow?: boolean }): React.ReactNode {
-  const pen = o.style === "stickman" || o.style === "notebookDoodle" ? artStyle(o.style) : null;
+  const pen = propPen(o.style);
   let body: React.ReactNode = (
     <g>
       {!o.noShadow && fr.under.length ? <g>{primsToSvg(fr.under, o.lw, `${o.uid}u`, "u")}</g> : null}
@@ -91,7 +92,7 @@ export const CreatureDraw: React.FC<CreatureDrawProps> = ({ plan, frame = 0, fps
   let t = ok(talk, 0), shape: "A" | "E" | "O" | "M" = "A";
   if (speech && typeof speech.text === "string") { const m = mouthAtFrame(speech.text, fr0, ok(speech.start, 0), speech.end, ok(fps, 30)); t = Math.max(t, m.open); shape = m.shape; }
   const fr = poseCreature(plan, { frame: fr0, fps, gait: gait ?? plan.gait, speed, phase, mood, talk: t, shape });
-  const st = style ?? (plan.style === "toonWorld" ? "flatCartoon" : plan.style);
+  const st = style ?? (isThreeD(plan.style) ? "flatCartoon" : plan.style);
   const id = `${uid.replace(/[^a-zA-Z0-9_]/g, "")}k`;
   const k = ok(scale, 1);
   const outer = `translate(${f(ok(x, 0))} ${f(ok(y, 0))})${ok(rotate, 0) ? ` rotate(${f(rotate)})` : ""} scale(${f(flip ? -k : k)} ${f(k)})`;

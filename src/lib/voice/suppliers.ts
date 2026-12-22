@@ -4,6 +4,7 @@
  * script text goes out. Azure and Chirp stay dormant until their keys are set (config.ts); Edge is the free draft
  * voice and the last resort. Server and scripts only.
  */
+import { VoiceDayLimit } from "./gemini";
 import { azureTts, chirpTts, edgeTts, type TtsResult } from "../tts";
 import { BASE_VOICES, VOICE_PRESETS, type SupplierId } from "./presets";
 import { supplierKeys, supplierOrder } from "./config";
@@ -85,6 +86,8 @@ export async function rawSpeech(text: string, v: Pick<CastVoice, "base" | "suppl
         const r = await withTimeout(callSupplier(a.supplier, text, a.voice, a.base, timeoutMs), timeoutMs + 5_000, `${a.supplier} TTS`);
         return { ...r, supplier: a.supplier, supplierVoice: a.voice, base: a.base, fellBack: i > 0 };
       } catch (e) {
+        // the day's Gemini requests are gone: the reel waits, it does not change voices half-way
+        if (e instanceof VoiceDayLimit) throw e;
         const msg = e instanceof Error ? e.message : String(e);
         errors.push(`${a.supplier}:${a.voice}: ${msg.slice(0, 120)}`);
         // auth and bad-request errors will not get better on a retry

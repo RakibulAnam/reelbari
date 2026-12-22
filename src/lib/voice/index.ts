@@ -5,7 +5,8 @@ import { env } from "../env";
 import { synthesize, type TtsResult } from "../tts";
 import { lineSpeaker, soundsFemale, voiceBrief } from "./casting";
 import { castVoices, type CastInput, type CastVoice } from "./cast";
-import { designVoice, geminiSpeak } from "./gemini";
+import { designVoice, geminiSpeak, geminiSpeakParts, VoiceDayLimit } from "./gemini";
+import { splitLines } from "./together";
 import { voiceLine } from "./line";
 import { readPresetId } from "./presets";
 import { getVoiceRef, setVoiceRef, voiceKey } from "./store";
@@ -162,6 +163,8 @@ export async function voiceScene(timeline: SceneTimeline, scene: Scene): Promise
       return await Promise.race([geminiStep(timeline, scene, text, stepCtrl.signal), new Promise<never>((_, rej) => { geminiTimer = setTimeout(() => { stepCtrl.abort(); rej(new Error("Gemini did not answer in 25 s")); }, 25_000); })]);
     } catch (err) {
       stepCtrl.abort();
+      // the day's requests are gone: the reel waits for its voices (making.ts) instead of changing to another voice
+      if (err instanceof VoiceDayLimit) throw err;
       console.warn("[voice] Gemini failed, using Edge:", err instanceof Error ? err.message : err);
     } finally { clearTimeout(geminiTimer); }
   }
@@ -172,6 +175,14 @@ export async function voiceScene(timeline: SceneTimeline, scene: Scene): Promise
 
 async function geminiStep(timeline: SceneTimeline, scene: Scene, text: string, signal?: AbortSignal): Promise<TtsResult & { engine: "gemini"; ref: string }> {
   const brief = voiceBrief(timeline, scene);
+  const voice = await designedVoice(brief);
+  if (signal?.aborted) throw new Error("Gemini step cancelled");
+  const audio = await geminiSpeak(text, voice, brief.style, { signal });
+  return { audio, durationSec: await wavDuration(audio), words: null, mime: "audio/wav" as TtsResult["mime"], engine: "gemini", ref: `gemini:${voice}:${brief.style}` };
+}
+
+/** The designed voice of a brief: designed once, then reused by every line and every reel with the same brief. */
+async function designedVoice(brief: ReturnType<typeof voiceBrief>): Promise<string> {
   const key = voiceKey(brief.key);
   let voice = await getVoiceRef(key);
   if (!voice) {
@@ -195,7 +206,31 @@ async function geminiStep(timeline: SceneTimeline, scene: Scene, text: string, s
     // the design is shared by every line of this voice, so one line's cancel does not stop it (it has its own limits)
     voice = await job;
   }
-  if (signal?.aborted) throw new Error("Gemini step cancelled");
-  const audio = await geminiSpeak(text, voice, brief.style, { signal });
-  return { audio, durationSec: await wavDuration(audio), words: null, mime: "audio/wav" as TtsResult["mime"], engine: "gemini", ref: `gemini:${voice}:${brief.style}` };
+  return voice;
+}
+
+/**
+ * Fewer requests: the lines of one voice are asked for together and the recording is cut between them. Only what could
+ * be cut with certainty is returned; every other line is voiced on its own as always. Off until the owner has heard
+ * it (VOICE_TOGETHER=1): one recording of several lines may act each of them less.
+ */
+export async function voiceTogether(timeline: SceneTimeline, scenes: readonly Scene[]): Promise<Map<string, Awaited<ReturnType<typeof voiceScene>>>> {
+  const out = new Map<string, Awaited<ReturnType<typeof voiceScene>>>();
+  if (process.env.VOICE_TOGETHER !== "1" || !env.gemini().apiKey || timeline.voice.provider === "openai" || reelVoices(timeline)) return out;
+  const groups = new Map<string, { brief: ReturnType<typeof voiceBrief>; scene: Scene }[]>();
+  for (const scene of scenes) { const brief = voiceBrief(timeline, scene); groups.set(brief.key, [...(groups.get(brief.key) ?? []), { brief, scene }]); }
+  await Promise.all([...groups.values()].filter((g) => g.length > 1).map(async (all) => {
+    // a long recording drifts, and one bad cut would cost all of it: at most six lines at a time
+    for (let i = 0; i < all.length; i += 6) {
+      const g = all.slice(i, i + 6);
+      if (g.length < 2) continue;
+      try {
+        const voice = await designedVoice(g[0].brief), texts = g.map((x) => x.scene.voiceover.trim());
+        const parts = splitLines(await geminiSpeakParts(g.map((x, k) => ({ text: texts[k], style: x.brief.style })), voice, { budgetMs: 60_000 }), texts);
+        if (!parts) { console.warn(`[voice] ${g.length} lines came back in one piece that could not be cut: voiced one by one`); continue; }
+        for (const [k, x] of g.entries()) out.set(x.scene.id, { audio: parts[k], durationSec: await wavDuration(parts[k]), words: null, mime: "audio/wav" as TtsResult["mime"], engine: "gemini", ref: `gemini:${voice}:${x.brief.style}` });
+      } catch (e) { if (e instanceof VoiceDayLimit) throw e; console.warn("[voice] lines together failed, voiced one by one:", e instanceof Error ? e.message : e); }
+    }
+  }));
+  return out;
 }

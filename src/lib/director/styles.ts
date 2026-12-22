@@ -1,4 +1,5 @@
 import type { TemplateId } from "../../remotion/schema";
+import { mapWriting } from "../looks";
 
 /**
  * The house style for every reel, written down once so the AI, the offline generator and a human
@@ -80,59 +81,8 @@ export type StyleGuide = {
   scenes: [number, number];
 };
 
-export const STYLE_GUIDE: Partial<Record<TemplateId, StyleGuide>> = {
-  "stickman": {
-    hook: "A one-line situation or question that makes the viewer need the next line (\"Rafi spent his coin on chips again.\").",
-    structure: ["Hook: the situation", "The choice or problem", "What happens over time", "The turn", "Payoff or lesson"],
-    tone: "A friendly storyteller: simple words, light humour, a warm point.",
-    ending: "A payoff that flips the opening, or a one-line lesson shown through what the characters do.",
-    staging: [
-      "Every scene has someone on screen doing something: enter, walk-to, jump, fall, react, point, cheer, sit.",
-      "Show what the line names as props (a coin, a bottle, a phone, a bicycle) and move place when the story moves.",
-      "Use a number card for amounts and time jumps, an icon at the turn, a heart or check at the payoff.",
-    ],
-    scenes: [4, 7],
-  },
-  "flatCartoon": {
-    hook: "A 'why' or 'what if' question the viewer has wondered about, asked by a character.",
-    structure: ["Hook question", "One main character runs into the problem", "The surprising answer, explained through what the characters do", "Payoff line"],
-    tone: "Friendly, quick and a little funny, like two friends explaining something at a tea stall.",
-    ending: "A surprising payoff line or a practical tip the viewer can use today.",
-    staging: [
-      "A character's line is shown in their speech bubble, so write it as that character talking, in first person (\"আমার ফোনে কল এলো\", not \"রো-এর ফোনে কল এলো\"). A narrator's line (`narrated` true) has no bubble.",
-      "Pick the `place` that matches what the line is about (shop for a tea-stall chat, office for work, home at night for secrets, market, street, village for everyday life) and move when the story moves.",
-      "Keep the same one to three characters through the whole reel; show the objects the line names as props.",
-      "Change the speaker's `mood` and `pose` on every line: worried or shock at the problem, think while working it out, happy or excited at the answer.",
-      "When two characters talk, alternate the `speaker`.",
-    ],
-    scenes: [4, 6],
-  },
-  "toonWorld": {
-    hook: "A dramatic first line in the present tense that drops us into the moment, or a rule of the world (\"In this village, nobody ever …\").",
-    structure: ["Hook: the situation or the rule", "A first moment that breaks it", "A bigger second moment", "The biggest third moment", "Twist that calls back to the first line"],
-    tone: "A storyteller by the fire: present tense, simple words, rising tension.",
-    ending: "A twist or a one-line moral that calls back to the opening line.",
-    staging: [
-      "Open on a wide establishing scene of the place.",
-      "Change the `setting` only when the story moves; keep the cast the same.",
-      "Each of the three moments is bigger than the last: show it with stronger moods (worried, then scared, then shock).",
-      "The headline is the one word or short phrase that carries the beat.",
-    ],
-    scenes: [4, 6],
-  },
-  "notebookDoodle": {
-    hook: "A question or a moment the viewer recognises, written at the top of the first page (\"One month left. Who studies now?\").",
-    structure: ["Hook page", "The situation or idea", "What happens / the steps", "The turn or the surprising part", "The lesson or takeaway page"],
-    tone: "A friend's notebook: warm, clear, a little funny. A good teacher, not a lecturer.",
-    ending: "A page that lands the point: a lesson doodle, a number, or a punchline.",
-    staging: [
-      "Story pages: people on the page (cast, mood, actions, the objects the line names, a card at the key moment).",
-      "Explainer pages: no cast; one `doodle` that pictures the line literally (clock for time, money for cost, bulb for an idea) and a short `subtext` note.",
-      "Headlines are handwritten notes: at most 6 words, key word in `emphasis` (it gets the highlighter).",
-    ],
-    scenes: [3, 7],
-  },
-};
+/** Each style's is written in src/lib/looks/<id>.ts. */
+export const STYLE_GUIDE: Record<TemplateId, StyleGuide> = mapWriting((w) => w.guide);
 
 /** The writing and staging brief for one template, as plain text for a model or a human writer. */
 export function styleBrief(template: TemplateId): string {

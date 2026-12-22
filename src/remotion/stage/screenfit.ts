@@ -81,8 +81,8 @@ export function bubbleSpot(said: string, speaker: { who: string; x: number; face
 }
 
 // ───────────── the one-word caption ─────────────
-/** the band a one-word caption at `top` (share of the frame height) covers, screen px */
-export const captionBand = (top: number): Rect => ({ x0: 120, x1: W - 120, y0: top * H - 12, y1: top * H + 160 });
+/** the band the caption (a phrase on one or two lines) at `top` (share of the frame height) covers, screen px */
+export const captionBand = (top: number): Rect => ({ x0: 60, x1: W - 60, y0: top * H - 12, y1: top * H + 184 });
 /**
  * Where the one-word caption goes (share of the frame height): the usual band low in the picture, or the bottom
  * when words are on screen; when a face is in that band (a small creature, somebody fallen, a low wide) it moves to

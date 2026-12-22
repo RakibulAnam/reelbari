@@ -183,7 +183,11 @@ export type ActorKeyV2 = {
   age?: number;
   /** a surface the actor uses instead of a spot: "frame.right" (A-6), a set or carrier surface (A9) */
   on?: string;
+  /** how a move to a new spot is made: at a run, backwards (still facing where they were), climbing, in one leap, or
+   *  pulled up by somebody's hand; absent, a plain walk (or a step, without `walk`) */
+  by?: (typeof MOVES_BY)[number];
 };
+export const MOVES_BY = ["run", "back", "climb", "leap", "pulled", "cut"] as const;
 
 // ───────────── the place moves (A17, §1.7.2) ─────────────
 export const SET_EVENTS = ["capsize", "upend", "quake", "breach", "lights_fail"] as const;
@@ -309,7 +313,44 @@ export type WaterPlan = { level: Keyed; flow?: number; color?: string;
   /** Phase 2 (A6): what floats on it (a slipper, a pot, a paper boat...), at most 6 */
   floats?: { kind: string; x?: number; y?: number; size?: number; state?: "bob" | "drift" | "sink"; sinkAt?: number }[] };
 
+// ───────────── steps: the small moves an acted beat is made of ─────────────
+export const STEP_KINDS = ["reach", "grip", "move", "turn", "press", "release", "lean", "kneel", "climb", "look", "hold", "wipe", "pull", "push", "tear", "open", "close", "jump"] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
+/** the part of the body that does it: a role every body plan has (src/remotion/recipe/joints.ts), never a bone */
+export const STEP_PARTS = ["head", "mouth", "grasper", "grasper2", "graspers", "foot", "seat", "back"] as const;
+export type StepPart = (typeof STEP_PARTS)[number];
+/**
+ * One small step: who does what, from `t`, for `d` (both 0..1 of the shot). A row of them builds an action nobody drew
+ * beforehand (reach the drawer, grip the handle, pull, look, take the letter, close). The named actions stay as they
+ * are; steps are for what they do not cover. Played by steps.ts on the pose itself, so every art style shows them.
+ */
+export type Step = {
+  t: number; d: number; who: string; do: StepKind;
+  /** what it is done to: a person ("mina", "mina.head"), a set piece ("cupboard.handle"), a thing, or a stage direction word */
+  target?: string;
+  /** what is in the grip or carried along by it (a thing's id) */
+  with?: string;
+  part?: StepPart;
+  /** the way the part (or the thing) goes: stage px relative to where it starts, x along the stage, y down; none = straight to the target */
+  path?: [number, number][];
+  /** how far: a drawer's 0..1, a lean's or a turn's share of full */
+  amount?: number;
+  ease?: Ease;
+};
+
+/** something worn that comes off, goes on or changes head from this moment on, for the rest of the reel */
+export type WearKey = { t: number; who: string; /** a worn kind (worn.ts) */ kind: string; on: boolean; /** the thing it is in a hand or on the floor */ thing?: string };
+/** the lights of the place at this moment: out or back on; a flame or a torch still lights its own circle */
+export type LightKey = { t: number; on: boolean; /** how dark it gets (1: only shapes are left) */ k?: number; /** only this flame or torch goes out or is lit; the place stays as it is */ source?: string };
+/** a thing lying somewhere from this moment on: on a piece, on the floor at a spot, or on the wall; null takes it away */
+export type LayKey = { t: number; thing: string; at: string | null; dx?: number; wall?: boolean; /** in the air, turning in the wind of a fan */ fly?: boolean };
+
 export type ShotV2 = {
+  wears?: WearKey[];
+  lights?: LightKey[];
+  lays?: LayKey[];
+  /** the shot's small steps, in time order, at most 24 (cleaned by contract.ts) */
+  steps?: Step[];
   /** a name other shots can link to */
   id?: string;
   /** the ONLY seed source of this shot (default: the shot index as a string); a linked shot inherits its source's */

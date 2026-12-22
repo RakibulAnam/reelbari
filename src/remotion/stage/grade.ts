@@ -1,4 +1,5 @@
 import type { SetPlan } from "./catalog";
+import { handOf } from "../looks";
 import { SET_HEIGHT, type SetNow } from "./setmotion";
 import type { ToneNow } from "./tone";
 
@@ -74,7 +75,7 @@ export function weatherIntensityOn(shot: { weatherIntensity?: unknown; curves?: 
 
 /** which hand draws the picture: the 2D styles each take a grade or a tone in their own way */
 export type StyleKey = "flat" | "stick" | "doodle";
-export const styleKeyOf = (template: string | undefined): StyleKey => (template === "stickman" ? "stick" : template === "notebookDoodle" ? "doodle" : "flat");
+export const styleKeyOf = (template: string | undefined): StyleKey => handOf(template);
 /** how strongly each style takes a colour grade: paint takes it fully, a page of pen lines only a little */
 export const GRADE_K: Record<StyleKey, { tint: number; dark: number }> = { flat: { tint: 1, dark: 1 }, doodle: { tint: 0.7, dark: 0.75 }, stick: { tint: 0.55, dark: 0.85 } };
 
@@ -97,6 +98,8 @@ export function toneLook(tone: ToneNow | undefined, named: boolean, style: Style
   if (!named || !tone) return NO_TONE;
   const k = style === "flat" ? 1 : style === "doodle" ? 0.8 : 0.6;
   const f = (sat: number, con = 1, bri = 1, sep = 0) => [Math.abs(sat - 1) > 0.005 ? `saturate(${(1 + (sat - 1) * k).toFixed(3)})` : "", Math.abs(con - 1) > 0.005 ? `contrast(${(1 + (con - 1) * k).toFixed(3)})` : "", Math.abs(bri - 1) > 0.005 ? `brightness(${(1 + (bri - 1) * k).toFixed(3)})` : "", sep ? `sepia(${(sep * k).toFixed(3)})` : ""].filter(Boolean).join(" ");
+  // a ghost comedy is still a comedy: its colours and faces stay readable
+  if (tone.horror && tone.register === "comic") return { filter: f(0.78, 1.05, 1.04), tint: style === "stick" ? "#9aa3b5" : "#4a5a86", tintOp: style === "stick" ? 0.2 : 0.08, vignette: 0.32 };
   if (tone.horror) return { filter: f(0.42, 1.1, 0.9), tint: style === "stick" ? "#9aa3b5" : "#4a5a86", tintOp: style === "stick" ? 0.35 : 0.2, vignette: 0.6 };
   switch (tone.register) {
     case "comic": return { filter: f(1.3, 1.04), tint: "#ffffff", tintOp: 0, vignette: 0 };

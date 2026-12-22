@@ -33,7 +33,7 @@ export const FRONT_ROW = 3, ON_STAGE = 6;
 
 /** a set piece ordered for a place: what it is, what it is for, and the scenes that use it */
 export type BriefPiece = { id: string; what: string; use: Use; size: (typeof SIZES)[number]; usedBy: number[] };
-export type BriefPlace = { id: string; name: string; kind: PlaceKind; indoor: boolean; time: "day" | "evening" | "night"; backdrop: (typeof BACKDROPS)[number]; pieces: BriefPiece[] };
+export type BriefPlace = { id: string; name: string; kind: PlaceKind; indoor: boolean; time: "day" | "evening" | "night"; backdrop: (typeof BACKDROPS)[number]; pieces: BriefPiece[]; /** the writer's own words for the place, when the script has them */ detail?: string };
 export type BriefScene = {
   line: string; speaker: string; narrated: boolean;
   /** what is SEEN: the user's own shot description when they wrote one (a storyboard), else the writer's */
@@ -66,6 +66,8 @@ export type Brief = {
   notes?: string[];
 };
 
+/** may this person be drawn in the scene? No when the script lists who is in its picture and leaves them out: they have gone, or are only heard */
+const inView = (s: { present?: string[] } | undefined, w: string) => !s?.present || s.present.includes(w);
 /** a set piece's id: lowercase letters and digits only, the way the engine's layout names pieces and their spots */
 export const pieceId = (v: string | undefined) => slug(v).replace(/-/g, "").slice(0, 22);
 /** the most pieces one place and one reel may order (each is one Set Builder call) */
@@ -92,6 +94,9 @@ const KIND: Record<PlaceKind, { indoor: boolean | null; backdrop: (typeof BACKDR
   other: { indoor: null, backdrop: "village", must: [], words: /$^/ },
 };
 export function guessKind(text: string): PlaceKind {
+  // a ready script names its kind outright ("ghat river: …", src/lib/stock/timeline.ts): its words are not searched
+  const own = text.match(/^[a-z]+ ([a-z]+): /)?.[1];
+  if (own && Object.hasOwn(KIND, own)) return own as PlaceKind;
   for (const [k, v] of Object.entries(KIND)) if (v.words.test(text)) return k as PlaceKind;
   return "other";
 }
@@ -125,7 +130,7 @@ export const KNOWN: Record<string, { what: string; use: Use; size: BriefPiece["s
   "hospital-bed": { what: "hospital bed with a drip stand", use: "bed", size: "large", words: /hospital bed|স্যালাইন|হাসপাতালের বেড/i },
   stumps: { what: "three cricket stumps with bails", use: "decor", size: "small", words: /cricket|ক্রিকেট|stumps|উইকেট/i, outdoor: true },
   goalpost: { what: "football goalpost with a net", use: "decor", size: "large", words: /football|ফুটবল|goal ?post|গোলপোস্ট/i, outdoor: true },
-  stove: { what: "kitchen stove with a pot", use: "decor", size: "medium", words: /stove|চুলা|রান্না করছ/i },
+  stove: { what: "kitchen stove with a pot", use: "decor", size: "medium", words: /stove|(?<!পর)চুলা|রান্না করছ/i },
 };
 /** the old kit piece that can stand in for an ordered piece, by its id or its words (the safety net only) */
 export function kitFor(piece: { id: string; what: string }, indoor: boolean): string | null {
@@ -216,20 +221,21 @@ export function seedBrief(t: SceneTimeline): Brief {
       // the writer's own place word first; the whole script settles what the note leaves open
       const kind = note && guessKind(note) !== "other" ? guessKind(note) : guessKind(wide);
       const k = KIND[kind];
-      const indoor = k.indoor ?? !/outdoor|outside|বাইরে|আকাশ/i.test(`${note} ${wide}`);
-      places.push({ id: `p${places.length + 1}`, name: p?.places?.[places.length]?.name ?? (s.place?.kind ? String(s.place.kind) : kind), kind, indoor, time: timeOf(String(s.place?.time ?? "day")), backdrop: indoor ? "none" : k.backdrop === "none" ? "village" : k.backdrop, pieces: [] });
+      // a carriage, a lift, a cabin is a room whatever the rest of the story says about outside
+      const indoor = k.indoor ?? (/কামরা|ভেতর|ভিতর|কেবিন|লিফট|carriage|compartment|cabin|elevator|\b(?:inside|room|lift)\b/i.test(note) || !/outdoor|outside|বাইরে|আকাশ/i.test(`${note} ${wide}`));
+      places.push({ id: `p${places.length + 1}`, name: p?.places?.[places.length]?.name ?? (s.place?.kind ? String(s.place.kind) : kind), kind, indoor, time: timeOf(String(s.place?.time ?? "day")), backdrop: indoor ? "none" : k.backdrop === "none" || (kind === "street" && /গ্রাম|মেঠো|বটগাছ|ধানক্ষেত|village|\blane through|rural/i.test(note)) ? "village" : k.backdrop, pieces: [], ...(s.place?.detail ? { detail: String(s.place.detail) } : {}) });
       keys.push(key);
       idx = places.length - 1;
     }
     where.push(Math.max(0, idx < 0 ? places.length - 1 : idx));
   }
   const scenes: BriefScene[] = t.scenes.map((s, i) => {
-    const given = none ? [] : [...new Set([...(s.speaker ? [s.speaker] : []), ...(s.cast ?? []).map((c) => c.who)])].filter((w) => known.has(w)).slice(0, 2);
+    const given = none ? [] : [...new Set([...(s.speaker ? [s.speaker] : []), ...(s.cast ?? []).map((c) => c.who), ...(s.present ?? [])])].filter((w) => known.has(w) && inView(s, w)).slice(0, 2);
     // a scene the writer gave nobody: whoever its line or shot names (a narrated story told over its own people)
     const present = given.length || none ? given : [...new Set(named(s))].filter((w) => known.has(w)).slice(0, 2);
     const mood = String((s.cast ?? []).find((c) => c.who === s.speaker)?.mood ?? s.cast?.[0]?.mood ?? "neutral");
     // a story with a group in it: whoever the line is not between is still there, watching
-    const watchers = none || people.length <= FRONT_ROW ? [] : people.filter((w) => !present.includes(w)).slice(0, ON_STAGE - present.length);
+    const watchers = none || (people.length <= FRONT_ROW && !s.present) ? [] : people.filter((w) => !present.includes(w) && inView(s, w)).slice(0, ON_STAGE - present.length);
     return { line: s.voiceover, seen: (s.shot || s.subtext || "").slice(0, 600), speaker: s.speaker ?? "", narrated: s.narrated === true, place: where[i], present, watchers, happens: happensFromWords(`${s.voiceover} ${s.shot ?? ""}`, s.speaker ?? present[0] ?? "", t), reacts: [], emotion: MOOD_OF[mood] ?? "neutral", beat: beatAt(i, t.scenes.length), focus: present[0] ?? "", event: /knock|টোকা|কড়া নাড়|ঠক ঠক/i.test(s.voiceover) ? "knock" : "none" };
   });
   // what the lines name, and what a place of this kind cannot be recognised without
@@ -321,9 +327,9 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
     const place = byId.get((s.place ?? "").toLowerCase()) ?? (/^\d+$/.test(s.place ?? "") && places[Number(s.place) - 1] ? Number(s.place) - 1 : last);
     last = place;
     const pieceIds = new Set(places[place].pieces.map((c) => c.id));
-    let present = none ? [] : [...new Set(s.present.map((w) => w.toLowerCase()))].filter((w) => known.has(w));
+    let present = none ? [] : [...new Set(s.present.map((w) => w.toLowerCase()))].filter((w) => known.has(w) && inView(t.scenes[i], w));
     // whoever speaks is seen; a third face only when the Supervisor itself put three in the line
-    if (!none && base.speaker && known.has(base.speaker) && !present.includes(base.speaker)) present = [base.speaker, ...present];
+    if (!none && base.speaker && known.has(base.speaker) && inView(t.scenes[i], base.speaker) && !present.includes(base.speaker)) present = [base.speaker, ...present];
     // what happens: only with ids that exist; an object named here that nobody ordered is ordered now (carried)
     const idOf = (v: string | undefined) => { const w = (v ?? "").toLowerCase().trim(); return known.has(w) ? w : things.find((x) => pieceId(x) === pieceId(w)) ?? w; };
     const happens: Happen[] = [];
@@ -361,7 +367,7 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
     }
     // whoever acts is in the front row; everybody else the Supervisor saw is in the back row
     for (const h of happens) for (const w of [h.who, people.includes(h.to ?? "") ? h.to : undefined]) if (w && !present.includes(w)) present.push(w);
-    const asked = none ? [] : [...new Set(s.watchers.map((w) => w.toLowerCase()))].filter((w) => people.includes(w));
+    const asked = none ? [] : [...new Set(s.watchers.map((w) => w.toLowerCase()))].filter((w) => people.includes(w) && inView(t.scenes[i], w));
     const lead = [base.speaker, ...happens.flatMap((h) => [h.who ?? "", h.to ?? ""])].filter((w) => present.includes(w));
     const front = [...new Set([...lead, ...present.filter((w) => !asked.includes(w) || lead.includes(w))])].slice(0, FRONT_ROW);
     const watchers = [...new Set([...present, ...asked])].filter((w) => !front.includes(w) && people.includes(w)).slice(0, ON_STAGE - front.length);
@@ -415,7 +421,9 @@ export function settle(b: Brief, t: SceneTimeline): Brief {
     const mine = new Set(here.map((x) => x.n));
     // the hour the script itself names wins over a guess: a place it calls night (neon, the moon, the night sky) is night
     const said = here.map((x) => `${x.s.seen ?? ""} ${x.s.line}`).join(" ");
-    const hour = timeNamed(said);
+    // (a ready script gives every place its hour outright, "living: …" as in guessKind above: that is not guessed at)
+    const own = here.map((x) => t.scenes[x.n]?.place).find((p) => p && Object.hasOwn(KIND, (p.detail ?? "").match(/^([a-z]+): /)?.[1] ?? ""));
+    const hour = own ? timeOf(String(own.time)) : timeNamed(said);
     if (hour) pl.time = hour;
     // a vehicle somebody gets into or rides in this place is there to get into ("দাদি রিকশায় উঠে বসল"), whatever was ordered
     if (!pl.indoor) for (const [id, k] of Object.entries(KNOWN)) {

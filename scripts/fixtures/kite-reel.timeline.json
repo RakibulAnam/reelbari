@@ -1,0 +1,2566 @@
+{
+ "version": 1,
+ "title": "The Kite Up the Mango Tree",
+ "language": "en",
+ "template": "flatCartoon",
+ "aspectRatio": "9:16",
+ "fps": 30,
+ "theme": {
+  "primary": "#e0302a",
+  "secondary": "#2f6fd1",
+  "accent": "#ffd23f",
+  "background": "#f6d58e"
+ },
+ "voice": {
+  "provider": "edge",
+  "voiceId": "en-US-GuyNeural"
+ },
+ "sfx": true,
+ "writer": "ai",
+ "characters": [
+  {
+   "id": "rafiq",
+   "name": "Rafiq",
+   "gender": "male",
+   "age": "child",
+   "skin": "#d9a77e",
+   "hair": "short",
+   "hairColor": "#1f1612",
+   "top": "panjabi",
+   "topColor": "#d64545",
+   "bottom": "salwar",
+   "bottomColor": "#f7f5ef",
+   "outer": null,
+   "extras": [],
+   "build": "average",
+   "look": "child: child boy, in panjabi with pajama, crew hair",
+   "look2": {
+    "says": "child: child boy, in panjabi with pajama, crew hair",
+    "height": 0.65,
+    "weight": 0.1,
+    "skin": "#d9a77e",
+    "hair": [
+     {
+      "shape": "blob",
+      "at": [
+       -0.08,
+       -0.56
+      ],
+      "size": [
+       1.96,
+       1.04
+      ],
+      "color": "#1f1612"
+     }
+    ],
+    "face": [
+     {
+      "shape": "blob",
+      "at": [
+       0.94,
+       0.16
+      ],
+      "size": [
+       0.2,
+       0.18
+      ],
+      "color": "#cc9d76"
+     }
+    ],
+    "top": {
+     "color": "#d64545",
+     "pattern": "plain",
+     "length": "knee",
+     "sleeves": "long",
+     "cut": "straight"
+    },
+    "bottom": {
+     "color": "#f7f5ef",
+     "pattern": "plain",
+     "length": "ankle",
+     "cut": "fitted"
+    },
+    "shoes": "#7a4a2a",
+    "extras": []
+   },
+   "figure": {
+    "v": 1,
+    "age": "child",
+    "build": "average",
+    "height": "medium",
+    "skin": "#d9a77e",
+    "hair": "crew",
+    "hairColor": "#1f1612",
+    "facial": "none",
+    "head": "none",
+    "headColor": "#ffc928",
+    "upper": {
+     "kind": "panjabi",
+     "color": "#d64545",
+     "pattern": "plain",
+     "length": "knee",
+     "sleeves": "long"
+    },
+    "lower": {
+     "kind": "pajama",
+     "color": "#f7f5ef",
+     "pattern": "plain"
+    },
+    "drape": "none",
+    "drapeColor": "#d64545",
+    "feet": "sandal",
+    "footColor": "#7a4a2a",
+    "acc": [],
+    "gait": "auto",
+    "tail": null,
+    "jitter": 0.3231153613887727,
+    "marks": [
+     {
+      "shape": "blob",
+      "at": [
+       0.94,
+       0.16
+      ],
+      "size": [
+       0.2,
+       0.18
+      ],
+      "color": "#cc9d76"
+     }
+    ]
+   },
+   "voice": "a loud, cocky boy's voice, fast, bragging, then small and shaky when scared"
+  },
+  {
+   "id": "jamal",
+   "name": "Jamal",
+   "gender": "male",
+   "age": "child",
+   "skin": "#8a5a3a",
+   "hair": "short",
+   "hairColor": "#3b2618",
+   "top": "tshirt",
+   "topColor": "#2f7fbf",
+   "bottom": "jeans",
+   "bottomColor": "#3b5a7d",
+   "outer": null,
+   "extras": [],
+   "build": "stout",
+   "look": "friend / sidekick: stout child boy, in T-shirt and jeans, curly hair",
+   "look2": {
+    "says": "friend / sidekick: stout child boy, in T-shirt and jeans, curly hair",
+    "height": 0.64,
+    "weight": 0.5,
+    "skin": "#8a5a3a",
+    "hair": [
+     {
+      "shape": "blob",
+      "at": [
+       -0.55,
+       -0.6
+      ],
+      "size": [
+       1.15,
+       1.15
+      ],
+      "color": "#3b2618"
+     },
+     {
+      "shape": "blob",
+      "at": [
+       0.05,
+       -0.85
+      ],
+      "size": [
+       1.25,
+       1.1
+      ],
+      "color": "#3b2618"
+     },
+     {
+      "shape": "blob",
+      "at": [
+       0.62,
+       -0.56
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "color": "#3b2618"
+     }
+    ],
+    "face": [
+     {
+      "shape": "blob",
+      "at": [
+       0.94,
+       0.16
+      ],
+      "size": [
+       0.2,
+       0.18
+      ],
+      "color": "#825537"
+     }
+    ],
+    "top": {
+     "color": "#2f7fbf",
+     "pattern": "plain",
+     "length": "hip",
+     "sleeves": "short",
+     "cut": "fitted"
+    },
+    "bottom": {
+     "color": "#3b5a7d",
+     "pattern": "plain",
+     "length": "ankle",
+     "cut": "fitted"
+    },
+    "shoes": "#5a3b2a",
+    "extras": []
+   },
+   "figure": {
+    "v": 1,
+    "age": "child",
+    "build": "heavy",
+    "height": "medium",
+    "skin": "#8a5a3a",
+    "hair": "curly",
+    "hairColor": "#3b2618",
+    "facial": "none",
+    "head": "none",
+    "headColor": "#ff5fa2",
+    "upper": {
+     "kind": "tshirt",
+     "color": "#2f7fbf",
+     "pattern": "plain",
+     "length": "hip",
+     "sleeves": "short"
+    },
+    "lower": {
+     "kind": "jeans",
+     "color": "#3b5a7d",
+     "pattern": "plain"
+    },
+    "drape": "none",
+    "drapeColor": "#2f7fbf",
+    "feet": "shoes",
+    "footColor": "#5a3b2a",
+    "acc": [],
+    "gait": "auto",
+    "tail": null,
+    "jitter": 0.09080610005185008,
+    "marks": [
+     {
+      "shape": "blob",
+      "at": [
+       0.94,
+       0.16
+      ],
+      "size": [
+       0.2,
+       0.18
+      ],
+      "color": "#825537"
+     }
+    ]
+   },
+   "voice": "a soft, careful boy's voice, nervous at first, then calm and bossy from the tree"
+  }
+ ],
+ "staging": {
+  "sets": [
+   {
+    "place": "outdoor",
+    "light": "day",
+    "wall": "#f3e6c8",
+    "floor": "#8fbf6a",
+    "backdrop": "field",
+    "pieces": [
+     {
+      "id": "tree",
+      "kind": "tree",
+      "x": 20
+     }
+    ],
+    "recipe": {
+     "id": "field",
+     "time": 12
+    }
+   }
+  ],
+  "shots": [
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     },
+     {
+      "t": 0.5,
+      "size": "medium",
+      "on": "rafiq",
+      "cut": false,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "rafiq": [
+      {
+       "t": 0,
+       "at": "left",
+       "walk": false,
+       "pose": "handsHips",
+       "mood": "happy",
+       "hold": "kite",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "cheer",
+       "mood": "happy",
+       "emote": "sparkle",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "jamal": [
+      {
+       "t": 0,
+       "at": "right",
+       "walk": false,
+       "pose": "stand",
+       "mood": "nervous",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "slump",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": null,
+    "fx": [],
+    "timeOfDay": 16
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     },
+     {
+      "t": 0.4,
+      "size": "medium",
+      "on": "jamal",
+      "cut": false,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "rafiq": [
+      {
+       "t": 0,
+       "at": "center",
+       "walk": true,
+       "pose": "holdUp",
+       "mood": "happy",
+       "hold": "kite",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.45,
+       "pose": "run",
+       "mood": "shock",
+       "emote": "surprise",
+       "hold": null,
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "jamal": [
+      {
+       "t": 0,
+       "pose": "stand",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.5,
+       "pose": "run",
+       "mood": "nervous",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": null,
+    "fx": [
+     {
+      "t": 0.35,
+      "text": "WHOOSH!",
+      "at": "tree"
+     }
+    ],
+    "actions": [
+     {
+      "t": 0.4,
+      "kind": "drop",
+      "who": "rafiq",
+      "thing": "kite",
+      "result": "hit"
+     }
+    ],
+    "weather": "wind",
+    "paths": [
+     {
+      "id": "path1",
+      "prop": "kite",
+      "path": "kite",
+      "from": {
+       "x": 160,
+       "y": 1620
+      },
+      "to": {
+       "x": 920,
+       "y": 1620
+      },
+      "t0": 0,
+      "t1": 1,
+      "height": 60,
+      "scale": 1
+     }
+    ]
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "medium",
+      "on": "rafiq",
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "rafiq": [
+      {
+       "t": 0,
+       "pose": "run",
+       "mood": "neutral",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "point",
+       "mood": "stern",
+       "emote": "anger",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "jamal": [
+      {
+       "t": 0,
+       "pose": "run",
+       "mood": "nervous",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "slump",
+       "mood": "sad",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": null,
+    "fx": [],
+    "weather": "wind",
+    "paths": [
+     {
+      "id": "path1",
+      "prop": "kite",
+      "path": "kite",
+      "from": {
+       "x": 160,
+       "y": 1620
+      },
+      "to": {
+       "x": 920,
+       "y": 1620
+      },
+      "t0": 0,
+      "t1": 1,
+      "height": 60,
+      "scale": 1
+     }
+    ],
+    "subject": {
+     "id": "rafiq",
+     "tight": 1,
+     "lead": 0.6,
+     "zone": 0.2,
+     "lag": 0.4
+    }
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "insert",
+      "on": "tree",
+      "angle": "eye",
+      "move": "creep"
+     },
+     {
+      "t": 0.4,
+      "size": "medium",
+      "on": "jamal",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "jamal": [
+      {
+       "t": 0,
+       "at": "tree.front",
+       "walk": true,
+       "pose": "leanIn",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.5,
+       "pose": "point",
+       "mood": "happy",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "rafiq": [
+      {
+       "t": 0,
+       "pose": "stand",
+       "mood": "neutral",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.4,
+       "pose": "startled",
+       "mood": "shock",
+       "emote": "surprise",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": null,
+    "fx": [],
+    "weather": "wind",
+    "paths": [
+     {
+      "id": "path1",
+      "prop": "kite",
+      "path": "kite",
+      "from": {
+       "x": 260,
+       "y": 1500
+      },
+      "to": {
+       "x": 760,
+       "y": 420
+      },
+      "t0": 0,
+      "t1": 1,
+      "height": 60,
+      "scale": 1,
+      "loop": true
+     }
+    ]
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "two",
+      "angle": "eye"
+     },
+     {
+      "t": 0.2,
+      "size": "medium",
+      "on": "rafiq",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "rafiq": [
+      {
+       "t": 0,
+       "pose": "startled",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.24,
+       "pose": "beg",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "jamal": [
+      {
+       "t": 0,
+       "at": "right",
+       "walk": true,
+       "pose": "stand",
+       "mood": "neutral",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.55,
+       "pose": "shrug",
+       "mood": "deadpan",
+       "emote": "question",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "rafiq",
+    "fx": [],
+    "weather": "wind"
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     },
+     {
+      "t": 0.4,
+      "size": "medium",
+      "on": "rafiq",
+      "cut": false,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "jamal": [
+      {
+       "t": 0,
+       "pose": "facepalm",
+       "mood": "deadpan",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "rafiq": [
+      {
+       "t": 0.3,
+       "pose": "hide",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": null,
+    "fx": [],
+    "weather": "wind"
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     },
+     {
+      "t": 0.5,
+      "size": "medium",
+      "on": "jamal",
+      "cut": false,
+      "angle": "low"
+     }
+    ],
+    "actors": {
+     "rafiq": [
+      {
+       "t": 0,
+       "at": "left",
+       "walk": true,
+       "pose": "startled",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "jamal": [
+      {
+       "t": 0,
+       "at": "center",
+       "walk": true,
+       "pose": "holdUp",
+       "mood": "happy",
+       "emote": "sparkle",
+       "hold": "kite",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": null,
+    "fx": [],
+    "weather": "wind",
+    "paths": [
+     {
+      "id": "path1",
+      "prop": "kite",
+      "path": "kite",
+      "from": {
+       "x": 260,
+       "y": 1500
+      },
+      "to": {
+       "x": 760,
+       "y": 420
+      },
+      "t0": 0,
+      "t1": 1,
+      "height": 60,
+      "scale": 1,
+      "loop": true
+     }
+    ]
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "two",
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "jamal": [
+      {
+       "t": 0,
+       "pose": "leanIn",
+       "mood": "sad",
+       "hold": "kite",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "rafiq": [
+      {
+       "t": 0.2,
+       "pose": "startled",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "jamal",
+    "fx": [],
+    "weather": "wind"
+   }
+  ],
+  "seed": 3761834005,
+  "tone": {
+   "preset": "comic",
+   "register": "comic",
+   "intensity": 1,
+   "cap": {
+    "people": 1,
+    "creatures": 1,
+    "objects": 1
+   }
+  },
+  "sound": {
+   "mix": "normal"
+  },
+  "cast": [
+   {
+    "id": "rafiq",
+    "voice": "boy",
+    "minor": true
+   },
+   {
+    "id": "jamal",
+    "voice": "boy",
+    "minor": true
+   }
+  ]
+ },
+ "things": [
+  {
+   "id": "kite",
+   "what": "a red paper diamond kite with a yellow stripe and a long tail",
+   "height": 0.6,
+   "motion": "float",
+   "seeThrough": 0,
+   "glow": null,
+   "parts": [
+    {
+     "shape": "rect",
+     "role": "body",
+     "x": 50,
+     "y": 40,
+     "w": 40,
+     "h": 40,
+     "rot": 45,
+     "color": "#e0302a",
+     "opacity": 1
+    },
+    {
+     "shape": "rect",
+     "role": "detail",
+     "x": 50,
+     "y": 40,
+     "w": 4,
+     "h": 56,
+     "rot": 45,
+     "color": "#ffd23f",
+     "opacity": 1
+    },
+    {
+     "shape": "line",
+     "role": "tail",
+     "x": 50,
+     "y": 78,
+     "w": 2,
+     "h": 40,
+     "rot": 0,
+     "color": "#3a2e2a",
+     "opacity": 1
+    },
+    {
+     "shape": "ellipse",
+     "role": "tail",
+     "x": 46,
+     "y": 92,
+     "w": 8,
+     "h": 8,
+     "rot": 0,
+     "color": "#ffd23f",
+     "opacity": 1
+    }
+   ],
+   "voice": ""
+  }
+ ],
+ "builds": [],
+ "production": {
+  "understood": "Two friends chase a runaway kite across a field and climb a tree to get it back. A comic story with a role swap: the boaster freezes and the timid friend saves the day.",
+  "input": "outline",
+  "keepWords": false,
+  "genre": [
+   "comedy"
+  ],
+  "tone": "light, funny, warm",
+  "audience": "general audience, friends and families who share short reels",
+  "logline": "A boaster who fears nothing loses his kite up a tree, and his scared friend has to save him.",
+  "format": "story",
+  "people": "cast",
+  "facts": [],
+  "hooks": [
+   "Rafiq swore he feared nothing, not even heights.",
+   "Rafiq's brand-new kite was about to expose his big talk.",
+   "The kite broke loose, and Rafiq's courage went up the mango tree."
+  ],
+  "hook": "Rafiq swore he feared nothing, not even heights.",
+  "beats": [
+   "NARRATOR: Rafiq swore he feared nothing, not even heights.",
+   "NARRATOR: The kite snapped loose and ran across the field.",
+   "NARRATOR: Both friends chased it, shouting, tripping over cows.",
+   "NARRATOR: It caught high in a mango tree, so Jamal climbed up for it.",
+   "NARRATOR: Rafiq stayed below, eyes squeezed shut, unable to climb one branch.",
+   "JAMAL: Don't look down, big man. I've got the kite."
+  ],
+  "ending": "Don't look down, big man. I've got the kite.",
+  "cast": [
+   {
+    "id": "rafiq",
+    "role": "the boaster who swears he fears nothing; he chases the kite and then freezes at",
+    "personality": "loud, proud and fast to brag; wants to look brave; flaw is that his bravery is only words; signature habit is claiming he is never scared",
+    "delivery": "loud and cocky at first, then small and shaky once frozen at the tree"
+   },
+   {
+    "id": "jamal",
+    "role": "the timid friend who climbs the tree for the kite",
+    "personality": "careful, quiet and easily scared; wants to be included; his hidden strength is calm nerve when it matters; signature habit is checking where his feet go",
+    "delivery": "soft and nervous at the start, then calm and bossy from the top of the tree"
+   }
+  ],
+  "places": [
+   {
+    "name": "mango tree field",
+    "look": "open golden field with cows and one tall mango tree at the edge"
+   }
+  ],
+  "look": "warm golden afternoon light, bright sky, soft long shadows across the grass",
+  "narrator": {
+   "gender": "male",
+   "voice": "dry and amused, deadpan storyteller"
+  },
+  "music": "light playful plucked strings with a gentle wind feel",
+  "pacing": "quick cuts, one beat per scene, a short pause before the final line"
+ },
+ "script": {
+  "title": "The Kite Up the Mango Tree",
+  "format": "30-second vertical reel (9:16)",
+  "sections": [
+   {
+    "start": 0,
+    "end": 5,
+    "name": "The Hook",
+    "items": [
+     {
+      "kind": "visual",
+      "who": "",
+      "how": "",
+      "text": "Golden afternoon in an open field. A tall mango tree stands at the far edge. RAFIQ, bold and grinning, puffs out his chest beside a flat grass patch.",
+      "sound": ""
+     },
+     {
+      "kind": "line",
+      "who": "narrator",
+      "how": "dry, deadpan, storyteller",
+      "text": "Rafiq swore he feared nothing, not even heights.",
+      "sound": ""
+     }
+    ]
+   },
+   {
+    "start": 5,
+    "end": 12,
+    "name": "The Chase",
+    "items": [
+     {
+      "kind": "visual",
+      "who": "",
+      "how": "",
+      "text": "Wide shot. A red paper diamond kite with a yellow stripe and a long tail tears loose and sails across the grass.",
+      "sound": ""
+     },
+     {
+      "kind": "sfx",
+      "who": "",
+      "how": "",
+      "text": "A sudden gust rips the string free.",
+      "sound": "wind gust"
+     },
+     {
+      "kind": "action",
+      "who": "",
+      "how": "",
+      "text": "Rafiq and JAMAL, thin and wearing big glasses, sprint after the kite, dodging two cows wandering across the field.",
+      "sound": ""
+     },
+     {
+      "kind": "line",
+      "who": "narrator",
+      "how": "dry, deadpan, storyteller",
+      "text": "The kite snapped loose and ran across the field.",
+      "sound": ""
+     }
+    ]
+   },
+   {
+    "start": 12,
+    "end": 21,
+    "name": "The Climb",
+    "items": [
+     {
+      "kind": "visual",
+      "who": "",
+      "how": "",
+      "text": "Close-up at the base of the mango tree. The kite is wedged high in the branches above them.",
+      "sound": ""
+     },
+     {
+      "kind": "action",
+      "who": "",
+      "how": "",
+      "text": "Jamal scrambles up the trunk, glasses bouncing, and climbs toward the kite.",
+      "sound": ""
+     },
+     {
+      "kind": "line",
+      "who": "narrator",
+      "how": "dry, deadpan, storyteller",
+      "text": "It caught high in a mango tree. Jamal climbed up for it.",
+      "sound": ""
+     },
+     {
+      "kind": "line",
+      "who": "rafiq",
+      "how": "loud, bluffing, arms crossed",
+      "text": "I'm not scared. I'm guarding the cows.",
+      "sound": ""
+     },
+     {
+      "kind": "action",
+      "who": "",
+      "how": "",
+      "text": "Rafiq gets one foot on the lowest branch, freezes, then grips the trunk with both arms, eyes squeezed shut.",
+      "sound": ""
+     },
+     {
+      "kind": "line",
+      "who": "narrator",
+      "how": "dry, deadpan, storyteller",
+      "text": "Rafiq stayed below, eyes squeezed shut, unable to climb one branch.",
+      "sound": ""
+     }
+    ]
+   },
+   {
+    "start": 21,
+    "end": 30,
+    "name": "The Payoff",
+    "items": [
+     {
+      "kind": "visual",
+      "who": "",
+      "how": "",
+      "text": "Wide shot up the trunk. Jamal balances on a high branch, the red kite in one hand, looking down at Rafiq clinging below.",
+      "sound": ""
+     },
+     {
+      "kind": "action",
+      "who": "",
+      "how": "",
+      "text": "Jamal tugs the kite free from the branch and holds it up in the golden light.",
+      "sound": ""
+     },
+     {
+      "kind": "line",
+      "who": "jamal",
+      "how": "calm, bossy, looking down",
+      "text": "Don't look down, big man. I've got the kite.",
+      "sound": ""
+     }
+    ]
+   }
+  ],
+  "notes": [
+   {
+    "label": "Pacing",
+    "text": "Quick cuts, one beat per scene; hold a short pause before Jamal's final line so the reversal lands."
+   },
+   {
+    "label": "Look",
+    "text": "Keep the golden afternoon light and long soft shadows across the grass throughout; the cows stay in the background for the chase."
+   }
+  ]
+ },
+ "brief": {
+  "logline": "A boaster who fears nothing loses his kite up a tree, and his scared friend has to save him.",
+  "genre": [
+   "comedy"
+  ],
+  "tone": "light, funny, warm",
+  "format": "story",
+  "people": "cast",
+  "style": "flatCartoon",
+  "scenes": [
+   {
+    "line": "Rafiq swore he feared nothing, not even heights.",
+    "seen": "Golden afternoon in an open field. A tall mango tree stands at the far edge. RAFIQ, bold and grinning, puffs out his chest beside a flat grass patch.",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [
+     "rafiq",
+     "jamal"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "happy",
+    "beat": "hook",
+    "focus": "rafiq",
+    "event": "none"
+   },
+   {
+    "line": "",
+    "seen": "Wide shot. A red paper diamond kite with a yellow stripe and a long tail tears loose and sails across the grass. Rafiq and JAMAL, thin and wearing big glasses, sprint after the kite, dodging two cows wandering across the field. Heard: A sudden gust rips the string free.",
+    "speaker": "",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "rafiq",
+     "jamal"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "neutral",
+    "beat": "build",
+    "focus": "rafiq",
+    "event": "none"
+   },
+   {
+    "line": "The kite snapped loose and ran across the field.",
+    "seen": "(The Chase: Wide shot.)",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [
+     "rafiq",
+     "jamal"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "deadpan",
+    "beat": "build",
+    "focus": "rafiq",
+    "event": "none"
+   },
+   {
+    "line": "It caught high in a mango tree. Jamal climbed up for it.",
+    "seen": "Close-up at the base of the mango tree. The kite is wedged high in the branches above them. Jamal scrambles up the trunk, glasses bouncing, and climbs toward the kite.",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [
+     "rafiq",
+     "jamal"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "happy",
+    "beat": "build",
+    "focus": "rafiq",
+    "event": "none"
+   },
+   {
+    "line": "I'm not scared. I'm guarding the cows.",
+    "seen": "(The Climb: Close-up at the base of the mango tree.) Rafiq gets one foot on the lowest branch, freezes, then grips the trunk with both arms, eyes squeezed shut.",
+    "speaker": "rafiq",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "rafiq",
+     "jamal"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "nervous",
+    "beat": "build",
+    "focus": "rafiq",
+    "event": "none"
+   },
+   {
+    "line": "Rafiq stayed below, eyes squeezed shut, unable to climb one branch.",
+    "seen": "(The Climb: Close-up at the base of the mango tree.)",
+    "speaker": "",
+    "narrated": true,
+    "place": 0,
+    "present": [
+     "rafiq",
+     "jamal"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "deadpan",
+    "beat": "build",
+    "focus": "rafiq",
+    "event": "none"
+   },
+   {
+    "line": "",
+    "seen": "Wide shot up the trunk. Jamal balances on a high branch, the red kite in one hand, looking down at Rafiq clinging below. Jamal tugs the kite free from the branch and holds it up in the golden light.",
+    "speaker": "",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "rafiq",
+     "jamal"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "happy",
+    "beat": "turn",
+    "focus": "rafiq",
+    "event": "none"
+   },
+   {
+    "line": "Don't look down, big man. I've got the kite.",
+    "seen": "(The Payoff: Wide shot up the trunk.)",
+    "speaker": "jamal",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "jamal",
+     "rafiq"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "sad",
+    "beat": "payoff",
+    "focus": "jamal",
+    "event": "none"
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "mango tree field",
+    "kind": "field",
+    "indoor": false,
+    "time": "day",
+    "backdrop": "field",
+    "pieces": [
+     {
+      "id": "tree",
+      "what": "big shady tree",
+      "use": "decor",
+      "size": "large",
+      "usedBy": [
+       3
+      ]
+     }
+    ]
+   }
+  ],
+  "roster": [
+   {
+    "id": "rafiq",
+    "kind": "lead",
+    "role": "the boaster who swears he fears nothing; he chases the kite and then freezes at",
+    "relation": ""
+   },
+   {
+    "id": "jamal",
+    "kind": "support",
+    "role": "the timid friend who climbs the tree for the kite",
+    "relation": ""
+   },
+   {
+    "id": "kite",
+    "kind": "creature",
+    "role": "a red paper diamond kite with a yellow stripe and a long tail",
+    "relation": ""
+   }
+  ],
+  "look": {
+   "palette": "tv-classic",
+   "why": "A boastful, fearful-of-nothing friend and a scared rescuer in a bright daytime mango field is a light, warm slapstick comedy, so the everyday cheerful tv-classic look fits best with a warm feel and sparse sets so the tree and the two charac",
+   "warmth": "warm",
+   "density": "sparse",
+   "maxPieces": 3,
+   "clothes": [
+    "#d64545",
+    "#2f7fbf",
+    "#f2c81e",
+    "#2e9e6b",
+    "#8455c7",
+    "#ef7d22"
+   ],
+   "bottoms": [
+    "#3b3f52",
+    "#5a4a3f",
+    "#e9e2d0"
+   ],
+   "accent": "#ef7d22",
+   "places": [
+    {
+     "wall": "#f3e6c8",
+     "floor": "#8fbf6a"
+    }
+   ]
+  },
+  "reelFormat": "story",
+  "cast": [
+   {
+    "id": "rafiq",
+    "slot": "c1",
+    "says": "child: child boy, in panjabi with pajama, crew hair",
+    "voice": "a loud, cocky boy's voice, fast, bragging, then small and shaky when scared"
+   },
+   {
+    "id": "jamal",
+    "slot": "c2",
+    "says": "friend / sidekick: stout child boy, in T-shirt and jeans, curly hair",
+    "voice": "a soft, careful boy's voice, nervous at first, then calm and bossy from the tree"
+   }
+  ],
+  "sets": [
+   {
+    "place": "p1",
+    "look": "mango tree field: big shady tree",
+    "pieces": [
+     "tree"
+    ]
+   }
+  ],
+  "blocking": [
+   {
+    "present": [
+     "rafiq",
+     "jamal"
+    ]
+   },
+   {
+    "present": [
+     "rafiq",
+     "jamal"
+    ]
+   },
+   {
+    "present": [
+     "rafiq",
+     "jamal"
+    ]
+   },
+   {
+    "present": [
+     "rafiq",
+     "jamal"
+    ]
+   },
+   {
+    "present": [
+     "rafiq",
+     "jamal"
+    ]
+   },
+   {
+    "present": [
+     "rafiq",
+     "jamal"
+    ]
+   },
+   {
+    "present": [
+     "rafiq",
+     "jamal"
+    ]
+   },
+   {
+    "present": [
+     "rafiq",
+     "jamal"
+    ]
+   }
+  ],
+  "sources": {
+   "brief": "fallback",
+   "art": "ai",
+   "format": "code",
+   "casting:rafiq": "fallback",
+   "casting:jamal": "fallback",
+   "build:tree": "fallback",
+   "sets:p1": "code",
+   "creature:kite": "fallback",
+   "director:1-4": "ai",
+   "director:5-8": "ai",
+   "tone": "code",
+   "voices": "code",
+   "camera": "ai",
+   "moves": "code",
+   "transitions": "code"
+  }
+ },
+ "soundMix": {
+  "version": 1,
+  "enabled": true,
+  "mix": "normal",
+  "fps": 30,
+  "totalFrames": 981,
+  "beds": [
+   {
+    "from": 0,
+    "to": 132,
+    "ref": {
+     "kind": "bed",
+     "id": "field",
+     "seconds": 30,
+     "seed": 2
+    },
+    "key": "bed-field-1oruc06",
+    "gainDb": 0,
+    "url": "http://localhost:3000/sounds/bed-field-1oruc06.mp3"
+   },
+   {
+    "from": 132,
+    "to": 981,
+    "ref": {
+     "kind": "bed",
+     "id": "village_evening",
+     "seconds": 30,
+     "seed": 2
+    },
+    "key": "bed-village_evening-ithy7",
+    "gainDb": 0,
+    "url": "http://localhost:3000/sounds/bed-village_evening-ithy7.mp3"
+   }
+  ],
+  "music": {
+   "from": 0,
+   "ref": {
+    "kind": "music",
+    "mood": "comic",
+    "seconds": 34,
+    "seed": 2
+   },
+   "key": "music-comic-1sy51c",
+   "gainDb": 0,
+   "form": {
+    "bpm": 124,
+    "barSec": 1.935483870967742,
+    "bars": 18,
+    "sections": [
+     {
+      "kind": "intro",
+      "startSec": 0,
+      "endSec": 3.870967741935484
+     },
+     {
+      "kind": "A",
+      "startSec": 3.870967741935484,
+      "endSec": 11.612903225806452
+     },
+     {
+      "kind": "B",
+      "startSec": 11.612903225806452,
+      "endSec": 19.35483870967742
+     },
+     {
+      "kind": "A",
+      "startSec": 19.35483870967742,
+      "endSec": 27.096774193548388
+     },
+     {
+      "kind": "B",
+      "startSec": 27.096774193548388,
+      "endSec": 30.967741935483872
+     },
+     {
+      "kind": "outro",
+      "startSec": 30.967741935483872,
+      "endSec": 34.83870967741936
+     }
+    ],
+    "markers": [
+     0,
+     1.9355,
+     3.871,
+     5.8065,
+     7.7419,
+     9.6774,
+     11.6129,
+     13.5484,
+     15.4839,
+     17.4194,
+     19.3548,
+     21.2903,
+     23.2258,
+     25.1613,
+     27.0968,
+     29.0323,
+     30.9677,
+     32.9032
+    ]
+   },
+   "url": "http://localhost:3000/sounds/music-comic-1sy51c.mp3"
+  },
+  "hits": [],
+  "speech": [
+   {
+    "from": 3,
+    "to": 91
+   },
+   {
+    "from": 195,
+    "to": 271
+   },
+   {
+    "from": 314,
+    "to": 368
+   },
+   {
+    "from": 394,
+    "to": 443
+   },
+   {
+    "from": 487,
+    "to": 517
+   },
+   {
+    "from": 539,
+    "to": 575
+   },
+   {
+    "from": 615,
+    "to": 736
+   },
+   {
+    "from": 840,
+    "to": 891
+   },
+   {
+    "from": 913,
+    "to": 944
+   }
+  ],
+  "bank": {
+   "bed-field-1oruc06": "http://localhost:3000/sounds/bed-field-1oruc06.mp3",
+   "bed-village_evening-ithy7": "http://localhost:3000/sounds/bed-village_evening-ithy7.mp3",
+   "music-comic-1sy51c": "http://localhost:3000/sounds/music-comic-1sy51c.mp3",
+   "sfx-step-1mokxc8": "http://localhost:3000/sounds/sfx-step-1mokxc8.mp3",
+   "sfx-step-1mobgub": "http://localhost:3000/sounds/sfx-step-1mobgub.mp3",
+   "sfx-whoosh-jrjms": "http://localhost:3000/sounds/sfx-whoosh-jrjms.mp3",
+   "sfx-impact-j9fbo0": "http://localhost:3000/sounds/sfx-impact-j9fbo0.mp3",
+   "sfx-impact-1kmwhvt": "http://localhost:3000/sounds/sfx-impact-1kmwhvt.mp3",
+   "sfx-impact-1gomouz": "http://localhost:3000/sounds/sfx-impact-1gomouz.mp3",
+   "sfx-impact-j93nkb": "http://localhost:3000/sounds/sfx-impact-j93nkb.mp3",
+   "sfx-impact-17rfa18": "http://localhost:3000/sounds/sfx-impact-17rfa18.mp3",
+   "sfx-step-17cxasb": "http://localhost:3000/sounds/sfx-step-17cxasb.mp3",
+   "sfx-step-rmm0tm": "http://localhost:3000/sounds/sfx-step-rmm0tm.mp3"
+  },
+  "surfaces": [
+   "grass",
+   "dirt",
+   "dirt",
+   "dirt",
+   "dirt",
+   "dirt",
+   "dirt",
+   "dirt"
+  ],
+  "registers": [
+   "comic",
+   "comic",
+   "comic",
+   "comic",
+   "comic",
+   "comic",
+   "comic",
+   "comic"
+  ],
+  "flags": []
+ },
+ "scenes": [
+  {
+   "id": "s_mxyhyvld_k_27e6",
+   "headline": "The Hook",
+   "subtext": "Golden afternoon in an open field.",
+   "voiceover": "Rafiq swore he feared nothing, not even heights.",
+   "durationSec": 4.4,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "Hook"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rafiq",
+     "mood": "happy",
+     "pose": "point"
+    },
+    {
+     "who": "jamal",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "field",
+    "time": "golden",
+    "palette": {
+     "main": "#f6d58e",
+     "second": "#7fb35a",
+     "accent": "#ffd23f"
+    },
+    "detail": "open grass field with cows and one tall mango tree at the edge",
+    "build": {
+     "sky": [
+      "#8fd3f4",
+      "#f6d58e"
+     ],
+     "ground": "#7fb35a",
+     "horizon": 0.6,
+     "dark": 0,
+     "items": [
+      {
+       "thing": "kite",
+       "x": 40,
+       "depth": "near",
+       "size": 0.6
+      }
+     ]
+    }
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "dry, deadpan, storyteller",
+   "narrated": true,
+   "sounds": [],
+   "shot": "Golden afternoon in an open field. A tall mango tree stands at the far edge. RAFIQ, bold and grinning, puffs out his chest beside a flat grass patch.",
+   "onscreen": "",
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/aea98b33-a617-410b-b4d2-7f396fc11722/s_mxyhyvld_k_27e6-126e2bb609.wav",
+   "audioDurationSec": 3.9,
+   "words": [
+    {
+     "text": "Rafiq",
+     "start": 0.104,
+     "end": 0.534
+    },
+    {
+     "text": "swore",
+     "start": 0.547,
+     "end": 0.872
+    },
+    {
+     "text": "he",
+     "start": 0.898,
+     "end": 1.029
+    },
+    {
+     "text": "feared",
+     "start": 1.055,
+     "end": 1.38
+    },
+    {
+     "text": "nothing",
+     "start": 1.406,
+     "end": 1.771
+    },
+    {
+     "text": "not",
+     "start": 2.018,
+     "end": 2.214
+    },
+    {
+     "text": "even",
+     "start": 2.24,
+     "end": 2.461
+    },
+    {
+     "text": "heights",
+     "start": 2.487,
+     "end": 2.969
+    }
+   ]
+  },
+  {
+   "id": "s_mxyhyvlx_l_vs4y",
+   "headline": "The Chase",
+   "subtext": "Wide shot. A red paper diamond kite with a yellow stripe and a long tail tears loose and sails across the grass.",
+   "voiceover": "",
+   "durationSec": 2,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "Chase"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rafiq",
+     "mood": "neutral",
+     "pose": "shrug"
+    },
+    {
+     "who": "jamal",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "field",
+    "time": "golden",
+    "palette": {
+     "main": "#f6d58e",
+     "second": "#7fb35a",
+     "accent": "#ffd23f"
+    },
+    "detail": "open grass field with cows and one tall mango tree at the edge",
+    "build": {
+     "sky": [
+      "#8fd3f4",
+      "#f6d58e"
+     ],
+     "ground": "#7fb35a",
+     "horizon": 0.6,
+     "dark": 0,
+     "items": [
+      {
+       "thing": "kite",
+       "x": 40,
+       "depth": "near",
+       "size": 0.6
+      }
+     ]
+    }
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "",
+   "narrated": false,
+   "sounds": [
+    {
+     "name": "wind gust",
+     "at": 0.1,
+     "volume": 0.6,
+     "layers": [
+      {
+       "source": "noise",
+       "from": 220,
+       "to": 220,
+       "filter": "bandpass",
+       "cutoff": 900,
+       "attack": 0.2,
+       "decay": 1.2,
+       "wobble": 0,
+       "depth": 0,
+       "repeat": 1,
+       "gap": 0.3,
+       "volume": 0.4,
+       "delay": 0
+      }
+     ],
+     "url": "http://localhost:3000/demo/sfx/1nmldca.wav"
+    }
+   ],
+   "shot": "Wide shot. A red paper diamond kite with a yellow stripe and a long tail tears loose and sails across the grass. Rafiq and JAMAL, thin and wearing big glasses, sprint after the kite, dodging two cows wandering across the field. Heard: A sudden gust rips the string free.",
+   "onscreen": "",
+   "weather": "wind",
+   "duel": null,
+   "audioUrl": null,
+   "audioDurationSec": null,
+   "words": null
+  },
+  {
+   "id": "s_mxyhyvmd_m_xuql",
+   "headline": "The Chase",
+   "subtext": "The kite snapped loose and ran across the field.",
+   "voiceover": "The kite snapped loose and ran across the field.",
+   "durationSec": 3.98,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "Chase"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rafiq",
+     "mood": "sly",
+     "pose": "wave"
+    },
+    {
+     "who": "jamal",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "field",
+    "time": "golden",
+    "palette": {
+     "main": "#f6d58e",
+     "second": "#7fb35a",
+     "accent": "#ffd23f"
+    },
+    "detail": "open grass field with cows and one tall mango tree at the edge",
+    "build": {
+     "sky": [
+      "#8fd3f4",
+      "#f6d58e"
+     ],
+     "ground": "#7fb35a",
+     "horizon": 0.6,
+     "dark": 0,
+     "items": [
+      {
+       "thing": "kite",
+       "x": 40,
+       "depth": "near",
+       "size": 0.6
+      }
+     ]
+    }
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "dry, deadpan, storyteller",
+   "narrated": true,
+   "sounds": [],
+   "shot": "(The Chase: Wide shot.)",
+   "onscreen": "",
+   "weather": "wind",
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/aea98b33-a617-410b-b4d2-7f396fc11722/s_mxyhyvmd_m_xuql-0293ad79c7.wav",
+   "audioDurationSec": 3.475,
+   "words": [
+    {
+     "text": "The",
+     "start": 0.104,
+     "end": 0.247
+    },
+    {
+     "text": "kite",
+     "start": 0.273,
+     "end": 0.508
+    },
+    {
+     "text": "snapped",
+     "start": 0.521,
+     "end": 0.885
+    },
+    {
+     "text": "loose",
+     "start": 0.911,
+     "end": 1.224
+    },
+    {
+     "text": "and",
+     "start": 1.237,
+     "end": 1.38
+    },
+    {
+     "text": "ran",
+     "start": 1.406,
+     "end": 1.589
+    },
+    {
+     "text": "across",
+     "start": 1.615,
+     "end": 1.966
+    },
+    {
+     "text": "the",
+     "start": 1.992,
+     "end": 2.083
+    },
+    {
+     "text": "field",
+     "start": 2.096,
+     "end": 2.552
+    }
+   ]
+  },
+  {
+   "id": "s_mxyhyvmi_n_9it8",
+   "headline": "The Climb",
+   "subtext": "Jamal scrambles up the trunk, glasses bouncing, and climbs toward the kite.",
+   "voiceover": "It caught high in a mango tree. Jamal climbed up for it.",
+   "durationSec": 5.7,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "Climb"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rafiq",
+     "mood": "happy",
+     "pose": "hips"
+    },
+    {
+     "who": "jamal",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "field",
+    "time": "golden",
+    "palette": {
+     "main": "#f6d58e",
+     "second": "#7fb35a",
+     "accent": "#ffd23f"
+    },
+    "detail": "open grass field with cows and one tall mango tree at the edge",
+    "build": {
+     "sky": [
+      "#8fd3f4",
+      "#f6d58e"
+     ],
+     "ground": "#7fb35a",
+     "horizon": 0.6,
+     "dark": 0,
+     "items": [
+      {
+       "thing": "kite",
+       "x": 40,
+       "depth": "near",
+       "size": 0.6
+      }
+     ]
+    }
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "dry, deadpan, storyteller",
+   "narrated": true,
+   "sounds": [],
+   "shot": "Close-up at the base of the mango tree. The kite is wedged high in the branches above them. Jamal scrambles up the trunk, glasses bouncing, and climbs toward the kite.",
+   "onscreen": "",
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/aea98b33-a617-410b-b4d2-7f396fc11722/s_mxyhyvmi_n_9it8-026c9a630a.wav",
+   "audioDurationSec": 5.275,
+   "words": [
+    {
+     "text": "It",
+     "start": 0.104,
+     "end": 0.299
+    },
+    {
+     "text": "caught",
+     "start": 0.326,
+     "end": 0.56
+    },
+    {
+     "text": "high",
+     "start": 0.586,
+     "end": 0.833
+    },
+    {
+     "text": "in",
+     "start": 0.859,
+     "end": 0.99
+    },
+    {
+     "text": "a",
+     "start": 1.016,
+     "end": 1.068
+    },
+    {
+     "text": "mango",
+     "start": 1.081,
+     "end": 1.445
+    },
+    {
+     "text": "tree",
+     "start": 1.471,
+     "end": 1.849
+    },
+    {
+     "text": "Jamal",
+     "start": 2.773,
+     "end": 3.307
+    },
+    {
+     "text": "climbed",
+     "start": 3.333,
+     "end": 3.698
+    },
+    {
+     "text": "up",
+     "start": 3.724,
+     "end": 3.854
+    },
+    {
+     "text": "for",
+     "start": 3.88,
+     "end": 4.128
+    },
+    {
+     "text": "it",
+     "start": 4.141,
+     "end": 4.349
+    }
+   ]
+  },
+  {
+   "id": "s_mxyhyvmi_o_bwn5",
+   "headline": "The Climb",
+   "subtext": "Rafiq gets one foot on the lowest branch, freezes, then grips the trunk with both arms, eyes squeezed shut.",
+   "voiceover": "I'm not scared. I'm guarding the cows.",
+   "durationSec": 3.5,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "Climb"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rafiq",
+     "mood": "worried",
+     "pose": "point"
+    },
+    {
+     "who": "jamal",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "rafiq",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "field",
+    "time": "golden",
+    "palette": {
+     "main": "#f6d58e",
+     "second": "#7fb35a",
+     "accent": "#ffd23f"
+    },
+    "detail": "open grass field with cows and one tall mango tree at the edge",
+    "build": {
+     "sky": [
+      "#8fd3f4",
+      "#f6d58e"
+     ],
+     "ground": "#7fb35a",
+     "horizon": 0.6,
+     "dark": 0,
+     "items": [
+      {
+       "thing": "kite",
+       "x": 40,
+       "depth": "near",
+       "size": 0.6
+      }
+     ]
+    }
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "loud, bluffing, arms crossed",
+   "narrated": false,
+   "sounds": [],
+   "shot": "(The Climb: Close-up at the base of the mango tree.) Rafiq gets one foot on the lowest branch, freezes, then grips the trunk with both arms, eyes squeezed shut.",
+   "onscreen": "",
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/aea98b33-a617-410b-b4d2-7f396fc11722/s_mxyhyvmi_o_bwn5-7456c5cad8.wav",
+   "audioDurationSec": 3.775,
+   "words": [
+    {
+     "text": "I'm",
+     "start": 0.091,
+     "end": 0.284
+    },
+    {
+     "text": "not",
+     "start": 0.295,
+     "end": 0.523
+    },
+    {
+     "text": "scared",
+     "start": 0.534,
+     "end": 1.046
+    },
+    {
+     "text": "I'm",
+     "start": 1.83,
+     "end": 2.012
+    },
+    {
+     "text": "guarding",
+     "start": 2.023,
+     "end": 2.353
+    },
+    {
+     "text": "the",
+     "start": 2.364,
+     "end": 2.443
+    },
+    {
+     "text": "cows",
+     "start": 2.455,
+     "end": 2.978
+    }
+   ]
+  },
+  {
+   "id": "s_mxyhyvnh_p_xy48",
+   "headline": "The Climb",
+   "subtext": "Rafiq stayed below, eyes squeezed shut, unable to climb one branch.",
+   "voiceover": "Rafiq stayed below, eyes squeezed shut, unable to climb one branch.",
+   "durationSec": 5.3,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "Climb"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rafiq",
+     "mood": "sly",
+     "pose": "shrug"
+    },
+    {
+     "who": "jamal",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "field",
+    "time": "golden",
+    "palette": {
+     "main": "#f6d58e",
+     "second": "#7fb35a",
+     "accent": "#ffd23f"
+    },
+    "detail": "open grass field with cows and one tall mango tree at the edge",
+    "build": {
+     "sky": [
+      "#8fd3f4",
+      "#f6d58e"
+     ],
+     "ground": "#7fb35a",
+     "horizon": 0.6,
+     "dark": 0,
+     "items": [
+      {
+       "thing": "kite",
+       "x": 40,
+       "depth": "near",
+       "size": 0.6
+      }
+     ]
+    }
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "dry, deadpan, storyteller",
+   "narrated": true,
+   "sounds": [],
+   "shot": "(The Climb: Close-up at the base of the mango tree.)",
+   "onscreen": "",
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/aea98b33-a617-410b-b4d2-7f396fc11722/s_mxyhyvnh_p_xy48-455e0cb4f5.wav",
+   "audioDurationSec": 5,
+   "words": [
+    {
+     "text": "Rafiq",
+     "start": 0.104,
+     "end": 0.521
+    },
+    {
+     "text": "stayed",
+     "start": 0.547,
+     "end": 0.82
+    },
+    {
+     "text": "below",
+     "start": 0.833,
+     "end": 1.237
+    },
+    {
+     "text": "eyes",
+     "start": 1.497,
+     "end": 1.745
+    },
+    {
+     "text": "squeezed",
+     "start": 1.758,
+     "end": 2.109
+    },
+    {
+     "text": "shut",
+     "start": 2.122,
+     "end": 2.435
+    },
+    {
+     "text": "unable",
+     "start": 2.617,
+     "end": 2.956
+    },
+    {
+     "text": "to",
+     "start": 2.982,
+     "end": 3.086
+    },
+    {
+     "text": "climb",
+     "start": 3.112,
+     "end": 3.411
+    },
+    {
+     "text": "one",
+     "start": 3.438,
+     "end": 3.633
+    },
+    {
+     "text": "branch",
+     "start": 3.646,
+     "end": 4.076
+    }
+   ]
+  },
+  {
+   "id": "s_mxyhyvnq_q_38wv",
+   "headline": "The Payoff",
+   "subtext": "Wide shot up the trunk. Jamal balances on a high branch, the red kite in one hand, looking down at Rafiq clinging below.",
+   "voiceover": "",
+   "durationSec": 2,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "Payoff"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rafiq",
+     "mood": "happy",
+     "pose": "wave"
+    },
+    {
+     "who": "jamal",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "field",
+    "time": "golden",
+    "palette": {
+     "main": "#f6d58e",
+     "second": "#7fb35a",
+     "accent": "#ffd23f"
+    },
+    "detail": "open grass field with cows and one tall mango tree at the edge",
+    "build": {
+     "sky": [
+      "#8fd3f4",
+      "#f6d58e"
+     ],
+     "ground": "#7fb35a",
+     "horizon": 0.6,
+     "dark": 0,
+     "items": [
+      {
+       "thing": "kite",
+       "x": 40,
+       "depth": "near",
+       "size": 0.6
+      }
+     ]
+    }
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "",
+   "narrated": false,
+   "sounds": [],
+   "shot": "Wide shot up the trunk. Jamal balances on a high branch, the red kite in one hand, looking down at Rafiq clinging below. Jamal tugs the kite free from the branch and holds it up in the golden light.",
+   "onscreen": "",
+   "duel": null,
+   "audioUrl": null,
+   "audioDurationSec": null,
+   "words": null
+  },
+  {
+   "id": "s_mxyhyvnq_r_xwar",
+   "headline": "The Payoff",
+   "subtext": "Don't look down, big man. I've got the kite.",
+   "voiceover": "Don't look down, big man. I've got the kite.",
+   "durationSec": 4.8,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "Payoff"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "rafiq",
+     "mood": "neutral",
+     "pose": "idle"
+    },
+    {
+     "who": "jamal",
+     "mood": "sad",
+     "pose": "hips"
+    }
+   ],
+   "speaker": "jamal",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "field",
+    "time": "golden",
+    "palette": {
+     "main": "#f6d58e",
+     "second": "#7fb35a",
+     "accent": "#ffd23f"
+    },
+    "detail": "open grass field with cows and one tall mango tree at the edge",
+    "build": {
+     "sky": [
+      "#8fd3f4",
+      "#f6d58e"
+     ],
+     "ground": "#7fb35a",
+     "horizon": 0.6,
+     "dark": 0,
+     "items": [
+      {
+       "thing": "kite",
+       "x": 40,
+       "depth": "near",
+       "size": 0.6
+      }
+     ]
+    }
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "calm, bossy, looking down",
+   "narrated": false,
+   "sounds": [],
+   "shot": "(The Payoff: Wide shot up the trunk.)",
+   "onscreen": "",
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/aea98b33-a617-410b-b4d2-7f396fc11722/s_mxyhyvnq_r_xwar-923a8126ad.wav",
+   "audioDurationSec": 4.298,
+   "words": [
+    {
+     "text": "Don't",
+     "start": 0.091,
+     "end": 0.341
+    },
+    {
+     "text": "look",
+     "start": 0.352,
+     "end": 0.545
+    },
+    {
+     "text": "down",
+     "start": 0.557,
+     "end": 0.909
+    },
+    {
+     "text": "big",
+     "start": 1.114,
+     "end": 1.329
+    },
+    {
+     "text": "man",
+     "start": 1.341,
+     "end": 1.739
+    },
+    {
+     "text": "I've",
+     "start": 2.534,
+     "end": 2.716
+    },
+    {
+     "text": "got",
+     "start": 2.727,
+     "end": 2.909
+    },
+    {
+     "text": "the",
+     "start": 2.92,
+     "end": 3.011
+    },
+    {
+     "text": "kite",
+     "start": 3.023,
+     "end": 3.5
+    }
+   ]
+  }
+ ]
+}

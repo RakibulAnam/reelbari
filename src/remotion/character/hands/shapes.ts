@@ -13,6 +13,7 @@
  *
  * Everything here is pure and lenient: an unknown shape name becomes "relaxed", never an error.
  */
+import { handOf } from "../../looks";
 
 export const HAND_KINDS = [
   // the shapes the task and 11 §5 P0 ask for
@@ -98,12 +99,7 @@ export function readHandKind(raw: unknown): HandKind {
   if ((HAND_KINDS as readonly string[]).includes(w)) return w as HandKind;
   return ALIAS[w] ?? "relaxed";
 }
-export const readHandStyle = (raw: unknown): HandStyle => {
-  const w = typeof raw === "string" ? raw.toLowerCase() : "";
-  if (w === "notebookdoodle" || w === "doodle") return "doodle";
-  if (w === "stickman" || w === "stick") return "stick";
-  return "flat";
-};
+export const readHandStyle = (raw: unknown): HandStyle => handOf(raw);
 
 /** The curl of [thumb, index, middle, ring, little], 0..1, for a 3D five-finger rig (Toon World) to bend its bones by. */
 export function fingerCurls(kind: HandKind | string): [number, number, number, number, number] {

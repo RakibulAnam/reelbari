@@ -1,4 +1,5 @@
-import { CAST_IDS, type TemplateId } from "../../remotion/schema";
+import type { TemplateId } from "../../remotion/schema";
+import { mapWriting } from "../looks";
 
 /**
  * What each art style needs from a script: which scene fields it reads, who its people are and where a scene is
@@ -28,15 +29,5 @@ export type Contract = {
   builtins?: readonly string[];
 };
 
-// The stage engine stages every scene itself (the design team and the director decide actions, props and
-// shots after the script is approved), so the writer only writes what a script is: the line, who says it,
-// who is in the scene and where. Fewer fields is a cheaper script and one a small model follows better.
-// `subtext` is the stage direction: what the viewer SEES happen in the scene (the studio turns it into action)
-const ACTING: SceneField[] = ["headline", "subtext", "voiceover", "emphasis", "speaker", "cast", "place"];
-
-export const CONTRACT: Record<TemplateId, Contract> = {
-  toonWorld: { people: "designed", characters: [1, 6], fields: ACTING, spokenByCast: false, defaultPlace: { kind: "village", time: "day" }, maxWords: 22 },
-  stickman: { people: "designed", characters: [1, 6], fields: ACTING, spokenByCast: false, defaultPlace: { kind: "park", time: "day" }, maxWords: 18 },
-  flatCartoon: { people: "designed", characters: [1, 6], fields: ACTING, spokenByCast: true, defaultPlace: { kind: "village", time: "day" }, maxWords: 18, builtins: CAST_IDS },
-  notebookDoodle: { people: "designed", characters: [0, 3], fields: ACTING, spokenByCast: false, defaultPlace: null, maxWords: 20 },
-};
+/** Each style's is written in src/lib/looks/<id>.ts. */
+export const CONTRACT: Record<TemplateId, Contract> = mapWriting((w) => w.contract);

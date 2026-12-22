@@ -42,9 +42,11 @@ function levelOf(v: unknown): number | { t: number; v: number; ease?: string }[]
 }
 
 // ───────────── what the words say (English and Bangla) ─────────────
-const W_FLOOD = /\bflood(?:s|ed|ing|water)?\b|water (?:is )?(?:rising|rises|comes in|pours in|up to)|knee[- ]deep|waist[- ]deep|বন্যা|পানি (?:উঠ|ঢুক|বাড়)|জল (?:উঠ|ঢুক)|হাঁটু পানি|কোমর পানি|জলমগ্ন|ডুবে গেছে/i;
+const W_FLOOD = /\bflood(?:s|ed|ing|water)?\b|water (?:is )?(?:rising|rises|comes in|pours in|up to)|knee[- ]deep|waist[- ]deep|বন্যা|(?:পানি|জল) (?:উঠ|ঢুক|বাড়|বাড়|গড়ি|গড়ি)|নদী\S*(?:\s+\S+){0,3}\s+ঢুক|(?:গোড়ালি|গোড়ালি|হাঁটু|কোমর|বুক|গলা)\S*(?:\s+(?:সমান|পর্যন্ত|অবধি|ছুঁই ছুঁই))?\s+(?:পানি|জল)|জলমগ্ন|(?:পানিতে|জলে|বানে|ঘর|গ্রাম|রাস্তা) (?:\S+ )?ডুবে গেছে/i;
+/** a flood that has only started to come in */
+const W_SEEPS = /(?:পানি|জল) গড়ি|(?:পানি|জল) গড়ি|water (?:seeps|trickles|creeps)/i;
 const W_RISING = /rising|rises|comes in|pours in|higher|উঠছে|বাড়ছে|ঢুকছে/i;
-const W_WADE = /\b(?:wad(?:e|es|ing)|swim(?:s|ming)?|bath(?:e|es|ing)|dives?|jumps? into the (?:river|pond|water|lake|sea)|in the (?:river|pond|water|lake|sea)|splash(?:es|ing)?|fishing net|casts? (?:a|the) net)\b|সাঁতার|ডুব|গোসল|স্নান|নদীতে নাম|পুকুরে নাম|পানিতে নাম|জলে নাম|জাল ফেল/i;
+const W_WADE = /\b(?:wad(?:e|es|ing)|swim(?:s|ming)?|bath(?:e|es|ing)|dives?|jumps? into the (?:river|pond|water|lake|sea)|in the (?:river|pond|water|lake|sea)|splash(?:es|ing)?|fishing net|casts? (?:a|the) net)\b|সাঁতার|(?<!সূর্য\S*\s|চাঁদ\S*\s|বেলা\s|দিন\s)ডুব(?:\s|দ|\u09bf|সাঁতার|ে (?:যাচ্ছে মান|ম(?:রা|র)|গোসল))|গোসল|স্নান|নদীতে নাম|পুকুরে নাম|পানিতে নাম|জলে নাম|জাল ফেল/i;
 const W_SEA = /\bsea\b|\bbeach\b|ocean|waves?\b|সমুদ্র|সাগর|সৈকত|ঢেউ/i;
 const W_RIVER = /\briver\b|\bghat\b|নদী|ঘাট|খাল/i;
 const W_POND = /\bpond\b|\blake\b|পুকুর|দিঘি|বিল|হ্রদ/i;
@@ -128,14 +130,14 @@ function waterFromWords(words: string, recipe: string, place: BriefPlace | undef
   const floats = W_FLOATS.test(words) ? [{ kind: /paper boat|কাগজের নৌকা/i.test(words) ? "boat" : /slipper|sandal|চপ্পল|স্যান্ডেল/i.test(words) ? "slipper" : /bottle|বোতল/i.test(words) ? "bottle" : /pot|হাঁড়ি|কলসি/i.test(words) ? "pot" : "leaf" }, { kind: "hyacinth" }] : undefined;
   if (W_FLOOD.test(words)) {
     const rising = W_RISING.test(words);
-    return { kind: "flood", place: "all", level: rising ? [{ t: 0, v: 0.08 }, { t: 1, v: 0.32, ease: "inOut" }] : /waist|কোমর/i.test(words) ? 0.36 : 0.2, color: undefined, flow: 0.15, ...(floats ? { floats } : {}) };
+    return { kind: "flood", place: "all", level: /waist|কোমর/i.test(words) ? 0.21 : W_SEEPS.test(words) ? [{ t: 0, v: 0.02 }, { t: 1, v: 0.1, ease: "inOut" }] : rising ? [{ t: 0, v: 0.06 }, { t: 1, v: 0.2, ease: "inOut" }] : 0.14, color: undefined, flow: 0.15, ...(floats ? { floats } : {}) };
   }
   if (W_BATH.test(words) && /bath|tub|bucket|গোসল|গামলা|বালতি/i.test(words)) return { kind: "bath", place: "pool", level: 0.6 };
   if (!W_WADE.test(words)) return null;
   const outdoor = !place?.indoor;
   if (!outdoor) return null;
   const kind = W_SEA.test(words) || /beach/.test(recipe) ? "sea" : W_POND.test(words) || /pond|ghat/.test(recipe) && !W_RIVER.test(words) ? "pond" : "river";
-  const deep = /swim|dives?|সাঁতার|ডুব/i.test(words);
+  const deep = /swim|dives?|সাঁতার|ডুব\s|ডুবসাঁতার/i.test(words);
   return { kind, place: kind === "pond" ? "pool" : kind === "sea" ? "back" : "front", level: deep ? 0.45 : 0.25, flow: kind === "river" ? 0.5 : 0, ...(floats ? { floats } : {}) };
 }
 

@@ -34,7 +34,7 @@ const fp = (p: PlacePlan) => JSON.stringify(p.layers);
 const before = { recipes: RECIPES.length, parts: PART_LIST.length, costumes: COSTUMES.length, joseon: "joseon" in ERA_YEARS };
 const lookBefore = ["a farmer", "a young woman in the city", "the old grandmother", "a police officer"].map((t, i) => JSON.stringify(castLook(t, { seed: 40 + i })));
 const yardBefore = fp(placeFor("village_yard", { seed: 9 }));
-ok(before.recipes === 39 && !RECIPES.some((r) => r.id === "court_room"), `importing the packs registers nothing (${before.recipes} recipes)`);
+ok(before.recipes === 40 && !RECIPES.some((r) => r.id === "court_room"), `importing the packs registers nothing (${before.recipes} recipes)`);
 
 // ───────────── 1. the pack data ─────────────
 ok(BANGLA_PACKS.length >= 10, `Bangla P1 packs: ${BANGLA_PACKS.length} (${BANGLA_PACKS.map((p) => p.id).join(", ")})`);

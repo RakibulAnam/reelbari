@@ -1,5 +1,7 @@
 import { MOODS, POSES, SceneTimelineSchema, type Scene, type SceneTimeline } from "../../remotion/schema";
 import { MAX_REEL_SEC } from "../../remotion/meta";
+import { isThreeD } from "../../remotion/looks";
+import { WRITING } from "../looks";
 import { speakNumbers } from "./numbers";
 import { repair } from "./repair";
 import { lineSpeaker, soundsFemale } from "../voice/casting";
@@ -14,7 +16,7 @@ import { lineSpeaker, soundsFemale } from "../voice/casting";
 export const WORDS_PER_SECOND = 2.4;
 
 /** Styles where every line is acted by people (Sketchbook is not: a page without cast is an explainer page). */
-const STORY = new Set(["flatCartoon", "toonWorld", "stickman"]);
+const STORY = new Set(Object.entries(WRITING).filter(([, w]) => w.acted).map(([id]) => id));
 /** Templates whose picture needs a little longer than the words alone. */
 const MIN_SCENE_SEC: Record<string, number> = { "spotlightStage": 4.5, "3DChatStory": 3, "clayPop": 3.5 };
 
@@ -136,7 +138,8 @@ export function review(timeline: SceneTimeline): Review {
       for (const l of sec.items.filter((x) => x.kind === "line")) {
         const secs = words(l.text).length / WORDS_PER_SECOND;
         if (secs > 7) issues.push(`A line in "${sec.name}" runs about ${Math.round(secs)} seconds. Shorter lines land harder.`);
-        if (/[0-9০-৯]/.test(l.text)) issues.push(`A line in "${sec.name}" has numbers as digits. The voice reads them better as words.`);
+        // their own script stays as they typed it: the digits are read as words when the line is voiced
+        if (!timeline.production?.keepWords && /[0-9০-৯]/.test(l.text)) issues.push(`A line in "${sec.name}" has numbers as digits. The voice reads them better as words.`);
       }
     });
     if (!doc.sections.some((x) => x.items.some((i) => i.kind === "action"))) issues.push("Nothing physically happens. A reel is watched: write what the people do.");
@@ -152,9 +155,9 @@ export function review(timeline: SceneTimeline): Review {
     const secs = words(s.voiceover).length / WORDS_PER_SECOND;
     if (secs > 8) issues.push(`Scene ${i + 1}'s line runs about ${Math.round(secs)} seconds. Splitting it lets the picture change more often.`);
     if (words(s.headline).length > 8) issues.push(`Scene ${i + 1}'s headline is longer than 8 words.`);
-    if (/[0-9০-৯]/.test(s.voiceover)) issues.push(`Scene ${i + 1}'s line has numbers written as digits. The voice reads them better as words.`);
+    if (!timeline.production?.keepWords && /[0-9০-৯]/.test(s.voiceover)) issues.push(`Scene ${i + 1}'s line has numbers written as digits. The voice reads them better as words.`);
   });
-  if (timeline.template === "toonWorld") {
+  if (isThreeD(timeline.template)) {
     const designed = new Set(timeline.characters.map((c) => c.id));
     const used = new Set(timeline.scenes.flatMap((s) => s.cast.map((c) => c.who)));
     for (const id of used) if (!designed.has(id)) issues.push(`"${id}" appears in a scene but has no design yet.`);

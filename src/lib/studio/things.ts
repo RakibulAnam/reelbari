@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { usesRecipes } from "./casting";
 import { ThingSchema, type SceneTimeline, type Thing } from "../../remotion/schema";
 import { creatureSystem, creatureUser } from "../director/creature";
 import { PROP_EXAMPLES } from "../director/prop-examples";
@@ -23,6 +24,21 @@ const STAND_IN_CREATURE = [
   { shape: "ellipse", role: "pupil", x: 41, y: 49, w: 5, h: 6, rot: 0, color: "#15161c", opacity: 1 }, { shape: "ellipse", role: "pupil", x: 61, y: 49, w: 5, h: 6, rot: 0, color: "#15161c", opacity: 1 },
   { shape: "arc", role: "mouth", x: 50, y: 64, w: 14, h: 5, rot: 0, color: "#15161c", opacity: 1 },
 ];
+/** a turtle, side on and facing right: the one common fable animal the creature kit has no body for. A postman's cap and bag when the words give it them */
+const TURTLE_WORDS = /\b(?:turtle|tortoise)s?\b|কচ্ছপ|কাছিম/i;
+const turtle = (said: string) => {
+  const e = (shape: string, role: string, x: number, y: number, w: number, h: number, color: string, more: object = {}) => ({ shape, role, x, y, w, h, rot: 0, color, opacity: 1, ...more }), skin = "#9cb35c", dark = "#7c9445", shell = "#6e5a33";
+  return [
+    e("ellipse", "detail", 9, 84, 14, 7, dark, { rot: -24 }), e("round", "detail", 27, 90, 13, 20, dark, { round: 0.5 }), e("round", "detail", 62, 90, 13, 20, dark, { round: 0.5 }),
+    e("round", "detail", 78, 56, 13, 42, skin, { round: 0.6, rot: 16 }),
+    e("dome", "body", 44, 57, 70, 50, shell, { pattern: "patches", color2: "#8f7846", count: 6 }), e("round", "body", 45, 82, 76, 9, "#a98c52", { round: 0.9 }),
+    e("round", "detail", 35, 92, 14, 17, skin, { round: 0.5 }), e("round", "detail", 70, 92, 14, 17, skin, { round: 0.5 }),
+    e("ellipse", "body", 85, 35, 27, 25, skin), e("ellipse", "eye", 88, 31, 9, 10, "#ffffff"), e("ellipse", "pupil", 90, 32, 4.4, 5.4, "#15161c"), e("arc", "mouth", 92, 42, 10, 4, "#3c4a20"),
+    ...(/\bcap\b|টুপি/i.test(said) ? [e("dome", "detail", 83, 22, 25, 13, "#b79a5b"), e("round", "detail", 94, 27, 17, 4, "#8d733d", { round: 0.8 })] : []),
+    ...(/\bbag\b|ব্যাগ/i.test(said) ? [e("line", "detail", 45, 57, 62, 3, "#5b3f22", { rot: 32, thick: 3 }), e("round", "detail", 24, 72, 22, 17, "#8a5f33", { round: 0.2 }), e("round", "detail", 24, 67, 22, 8, "#6d4824", { round: 0.3 })] : []),
+  ];
+};
+const standInAlive = (t: Pick<Thing, "id" | "what" | "look">) => { const said = `${t.id} ${t.what ?? ""} ${t.look ?? ""}`; return TURTLE_WORDS.test(said) ? turtle(said) : STAND_IN_CREATURE; };
 const standInProp = (accent: string) => [
   { shape: "round", role: "body", x: 50, y: 66, w: 66, h: 64, round: 0.2, rot: 0, color: "#c99a66", opacity: 1, pattern: "ribbon", color2: accent },
   { shape: "rect", role: "detail", x: 50, y: 34, w: 72, h: 10, round: 0.4, rot: 0, color: "#a9794a", opacity: 1 },
@@ -82,10 +98,13 @@ function stateWords(said: string): string {
 }
 
 /** a thing with nothing drawn gets a stand-in: a friendly blob if it is alive; an object, a known one by its name or a plain parcel */
+/** the grey blob with eyes the repair desk gives a thing that came without a drawing (director/repair.ts): not a drawing */
+export const isBlank = (t: Pick<Thing, "parts">) => t.parts.length === 3 && t.parts[0].shape === "blob" && t.parts[0].color === "#9a9a9a" && t.parts[1].role === "eye" && t.parts[2].role === "eye";
 export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c81e"): Thing[] {
+  things = things.map((t) => (isBlank(t) ? { ...t, parts: [] } : t));
   // (an object the hand-drawn examples know, a hilsa for the pot, stays an object; any other animal is a kit creature)
   const objectWord = (t: Thing) => KNOWN.some(([re]) => re.test(`${t.id} ${t.what}`));
-  return things.map((t) => (t.parts.length ? t : alive.has(t.id) || t.voice || t.creature ? kitCreatureThing(t)?.thing ?? ThingSchema.parse({ ...t, parts: STAND_IN_CREATURE }) : (!objectWord(t) ? kitCreatureThing(t)?.thing : null) ?? ThingSchema.parse(standInFor(t, accent))));
+  return things.map((t) => (t.parts.length ? t : alive.has(t.id) || t.voice || t.creature ? kitCreatureThing(t)?.thing ?? ThingSchema.parse({ ...t, parts: standInAlive(t) }) : (!objectWord(t) ? kitCreatureThing(t)?.thing : null) ?? ThingSchema.parse(standInFor(t, accent))));
 }
 
 // ───────────── the creature kit (src/remotion/creature, MASTER item 34) ─────────────
@@ -188,7 +207,8 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
     ].filter(Boolean).join(" ");
     // a design that parses but does not hold up is sent back with what is wrong; the best one seen is kept in case nothing better comes
     let spare: Thing | null = null;
-    const { value, source } = await ask<Record<string, unknown>, Thing | null>(call, "creature", {
+    // (in a style that builds from recipes, whoever is alive is designed with the cast: no second drawing is asked for)
+    const { value, source } = await ask<Record<string, unknown>, Thing | null>(usesRecipes(t.template) && (alive.has(id) || !!was.voice) ? null : call, "creature", {
       system, user: creatureUser(t, was, order), schema: z.record(z.string(), z.unknown()),
       repair: (raw) => {
         const p = ThingSchema.safeParse({ ...raw, id, voice: was.voice });

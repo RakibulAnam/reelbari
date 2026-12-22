@@ -1,3 +1,4 @@
+import { Filtered } from "../stage/filtered";
 import React from "react";
 import { AbsoluteFill, Freeze, useCurrentFrame } from "remotion";
 import type { SceneTimeline } from "../schema";
@@ -149,19 +150,19 @@ const Occluder: React.FC<{ cx: number; pick: number; pen: EditPen }> = ({ cx, pi
   const w = 1500, x = cx - w / 2;
   if (pick < 0.5) {
     return (
-      <svg width={W} height={H} style={{ position: "absolute", inset: 0, pointerEvents: "none", filter: "blur(5px)" }}>
+      <Filtered filter="blur(5px)"><svg width={W} height={H} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
         <rect x={x} y={-40} width={w} height={H + 80} rx={pen.wobble ? 30 : 0} fill={pen.shade} />
         <rect x={x + w * 0.18} y={-40} width={w * 0.07} height={H + 80} fill="#ffffff" opacity={0.07} />
-      </svg>
+      </svg></Filtered>
     );
   }
   // shoulders and a head, so close to the lens they fill the frame
   const top = H * 0.16;
   return (
-    <svg width={W} height={H} style={{ position: "absolute", inset: 0, pointerEvents: "none", filter: "blur(7px)" }}>
+    <Filtered filter="blur(7px)"><svg width={W} height={H} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
       <circle cx={cx} cy={top + 60} r={360} fill={pen.shade} />
       <path d={`M${x},${H + 40}L${x},${top + 760}Q${x + 40},${top + 420} ${cx},${top + 400}Q${x + w - 40},${top + 420} ${x + w},${top + 760}L${x + w},${H + 40}Z`} fill={pen.shade} />
-    </svg>
+    </svg></Filtered>
   );
 };
 

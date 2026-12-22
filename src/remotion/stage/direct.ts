@@ -1,6 +1,7 @@
 import { cleanStagingV1 } from "./v1clean";
-import { z } from "zod";
+import * as z from "zod"; // the namespace form: the player then leaves zod's 50 languages out
 import type { SceneTimeline } from "../schema";
+import { isThreeD } from "../looks";
 import { BACKDROPS, FLOOR, LIGHTS, PIECES, W, layoutSet, type Layout, type SetPlan } from "./catalog";
 import { ACTS, HOLDS, MOODS, groundPoseFor, poseFor, type Act, type Held, type Mood } from "./rig";
 import { ACTION_KINDS, EMOTES, VFX_KINDS, WEATHERS, type Action, type ActorKey, type CamKey, type Curve, type Emote, type Intensity, type SetKey, type Shot, type Staging, type Vfx, type VfxKind, type Weather } from "./types";
@@ -183,7 +184,7 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
     if (!s) { notes.push(`scene ${i + 1}: no direction, held on a wide shot`); return { set: setIdx, cam: [{ t: 0, size: "wide" }], say: null }; }
 
     // how far apart two people stand: the bigger the art style draws heads, the more room each needs
-    const MIN = timeline.template === "toonWorld" ? 250 : 300;
+    const MIN = isThreeD(timeline.template) ? 250 : 300;
     const free = (want: string, who: string): string => {
       const taken = new Set([...here].filter(([w]) => w !== who).map(([, sp]) => sp));
       // two people never stand on top of each other: a standing spot must be clear of everybody else

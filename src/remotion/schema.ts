@@ -1,8 +1,10 @@
-import { z } from "zod";
+import * as z from "zod"; // the namespace form: the player then leaves zod's 50 languages out
 import { BuildSchema, LookSchema } from "./stage/design";
 import { cleanLook } from "./stage/lookclean";
 import { readFigure } from "./character/body/types";
 import { WEATHERS } from "./stage/types";
+import { LOOKS, mapLooks, READY, type FormatId } from "./looks";
+import { readRecipe, type Recipe } from "./recipe/schema";
 import {
   ACTION_VOCAB, BOTTOM_VOCAB, EXTRA_VOCAB, HAIR_VOCAB, ICON_VOCAB, MOOD_VOCAB, PLACE_VOCAB, POSE_VOCAB, PROP_VOCAB, TIME_VOCAB, TOP_VOCAB,
   ACTIONS, BOTTOMS, CARD_KINDS, EXTRAS, HAIRS, ICONS, MOODS, PLACES, POSES, PROP_KINDS, TIMES, TOPS, resolve, knows, toHex, type Vocab,
@@ -18,12 +20,13 @@ export { ACTIONS, BOTTOMS, CARD_KINDS, EXTRAS, HAIRS, ICONS, MOODS, PLACES, POSE
  * Remotion bundler can build them without Next.js path aliases.
  */
 
-export const TEMPLATE_IDS = ["toonWorld", "stickman", "flatCartoon", "notebookDoodle"] as const;
+/** Every art style that can be rendered. Each one is described in its own file: src/remotion/looks/<id>.ts. */
+export const TEMPLATE_IDS = ["toonWorld", "stickman", "flatCartoon", "notebookDoodle", "clay", "lightShadow", "nakshiKantha", "rubberHose", "halftoneComic", "retro3d"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
-/** The art styles offered at launch. A style is a look, not a story format: characters, places, colours and props
+/** The art styles on offer (looks/ready.ts decides which, and in what order). A style is a look, not a story format: characters, places, colours and props
  *  always come from the script. Older templates stay renderable for existing projects. */
-export const LAUNCH_TEMPLATES = ["toonWorld", "stickman", "flatCartoon", "notebookDoodle"] as const satisfies readonly TemplateId[];
+export const LAUNCH_TEMPLATES = READY;
 export type ArtStyle = (typeof LAUNCH_TEMPLATES)[number];
 
 /** Ids used before the art-style rename, kept so stored projects still open. */
@@ -256,6 +259,8 @@ export const ThingSchema = z.object({
     size: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 16) : typeof v === "number" && Number.isFinite(v) ? Math.max(0.3, Math.min(3, v)) : undefined), z.union([z.string(), z.number()]).optional()),
     gait: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 16) : undefined), z.string().optional()),
   }).optional()),
+  /** the body itself, designed with the rest of the cast (src/remotion/recipe): used by the styles that build characters from a recipe */
+  recipe: z.preprocess(readRecipe, z.custom<Recipe>().optional()),
 });
 export type ThingPart = z.infer<typeof ThingPartSchema>;
 export type Thing = z.infer<typeof ThingSchema>;
@@ -387,6 +392,8 @@ export const CharacterSchema = z.object({
    * Read leniently: anything that is not an object is dropped, every slot falls back to its default.
    */
   figure: z.preprocess((v) => { const f = readFigure(v); if (!f) return undefined; const marks = (v as { marks?: unknown }).marks; return Array.isArray(marks) ? { ...f, marks: marks.slice(0, 8) } : f; }, z.record(z.string(), z.unknown()).optional()),
+  /** the body itself, designed for this story (src/remotion/recipe): when present, the styles that build characters from a recipe use it */
+  recipe: z.preprocess(readRecipe, z.custom<Recipe>().optional()),
   /** how they sound, for designing their voice ("warm young woman, quick and playful") */
   voice: nullish(shortText(200).default("")),
 });
@@ -484,22 +491,80 @@ export type Screen = z.infer<typeof ScreenSchema>;
  * what is HEARD (sfx) and words SHOWN on screen (text). Production notes close it. The engine's scenes are worked
  * out from it in code (src/lib/director/scriptdoc.ts).
  */
-export const DOC_ITEM_KINDS = ["visual", "action", "line", "sfx", "text"] as const;
-export const DocItemSchema = z.object({
+export const DOC_ITEM_KINDS = ["visual", "action", "line", "sfx", "text", "react"] as const;
+/** what an `action` item has somebody do ("other": the words say it, no staged action fits) */
+export const DOC_DOS = ["enter", "exit", "walk", "run", "sit", "stand", "jump", "fall", "give", "throw", "drop", "hit", "kick", "pick-up", "hold", "point", "wave", "look", "hide", "knock", "eat", "drink", "type", "call", "dance", "hug", "other"] as const;
+export type DocDo = (typeof DOC_DOS)[number];
+/** how a `react` item has somebody take it */
+export const DOC_REACTS = ["laugh", "shock", "cheer", "facepalm", "jeer", "clap", "worry", "cry", "angry"] as const;
+export type DocReact = (typeof DOC_REACTS)[number];
+/** a listed word as anybody may write it ("Pick up", "pick_up"); undefined when it is not on the list */
+const listed = <T extends string>(all: readonly T[], v: unknown): T | undefined => {
+  const s = typeof v === "string" ? v.trim().toLowerCase().replace(/[\s_]+/g, "-") : "";
+  return (all as readonly string[]).includes(s) ? (s as T) : undefined;
+};
+/** the `do` of an action: a word not on the list is "other", so the action itself is never lost */
+const readDo = (v: unknown): DocDo | undefined => listed(DOC_DOS, v) ?? (typeof v === "string" && v.trim() ? "other" : undefined);
+/** optional short words: absent, empty or unreadable is simply left out, so a script written before the field stays as it was */
+const optText = (max: number) => z.preprocess((v) => { const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim().slice(0, max) : ""; return s || undefined; }, z.string().optional());
+/** an optional list of short words ("a, b" is read too); empty is left out */
+const optTexts = (max: number, len: number) => z.preprocess((v) => {
+  const a = (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []).flatMap((x) => (typeof x === "string" && x.trim() ? [x.trim().slice(0, len)] : [])).slice(0, max);
+  return a.length ? a : undefined;
+}, z.array(z.string()).optional());
+const docItem = z.object({
   kind: oneOf(DOC_ITEM_KINDS, "visual"),
-  /** line: the cast id who speaks, or "narrator" */
+  /** line: the cast id who speaks, or "narrator"; action, react: the cast id who does it */
   who: nullish(shortText(30).default("")),
   /** line: how it is said ("whispering", "shouting over the rain") */
   how: nullish(shortText(60).default("")),
   text: shortText(500),
   /** sfx: the name of a designed sound */
   sound: nullish(shortText(60).default("")),
+  /** action: one of DOC_DOS; react: one of DOC_REACTS. The script's own word for what happens: staged as given, never guessed from `text` */
+  do: z.preprocess((v) => listed([...DOC_DOS, ...DOC_REACTS], v) ?? readDo(v), z.enum([...DOC_DOS, ...DOC_REACTS]).optional()),
+  /** action: what is given, thrown, held, eaten… (a designed thing's id or its plain name) */
+  thing: optText(40),
+  /** action: towards whom or what (a cast id, a thing, a place in the set) */
+  to: optText(40),
+  /** visual: the cast ids who are in the picture */
+  present: optTexts(8, 30),
+  /** line: how the speaker feels (a mood word) */
+  mood: optText(24),
 });
+/** a react's `do` is a reaction and an action's is an action; a word of the other kind sets the item right */
+export const DocItemSchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const o = raw as Record<string, unknown>, kind = typeof o.kind === "string" ? o.kind.trim().toLowerCase() : "";
+  if (o.do == null || (kind !== "action" && kind !== "react")) return o;
+  const re = listed(DOC_REACTS, o.do), act = listed(DOC_DOS, o.do);
+  if (kind === "action" && re) return { ...o, kind: "react" };
+  if (kind === "react" && !re) return act && act !== "other" ? { ...o, kind: "action" } : { ...o, do: undefined };
+  return o;
+}, docItem);
 export type DocItem = z.infer<typeof DocItemSchema>;
+/** a named thing or place of the script: { id, name, look }; a bare word is read as its name */
+export const DocRefSchema = z.object({ id: z.string(), name: shortText(60), look: optText(240) });
+export type DocRef = z.infer<typeof DocRefSchema>;
+const docRefs = (max: number) => z.preprocess((v) => {
+  const used = new Set<string>();
+  const a = (Array.isArray(v) ? v : []).flatMap((x) => {
+    const o = (typeof x === "string" ? { name: x } : x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const word = (k: string) => (typeof o[k] === "string" ? (o[k] as string).trim() : "");
+    const name = word("name") || word("what") || word("id");
+    const id = (word("id") || name).toLowerCase().replace(/\s+/g, "-").slice(0, 24);
+    if (!name || used.has(id)) return [];
+    used.add(id);
+    return [{ id, name, look: word("look") || word("detail") }];
+  }).slice(0, max);
+  return a.length ? a : undefined;
+}, z.array(DocRefSchema).optional());
 export const DocSectionSchema = z.object({
   start: clampNum(0, 600).default(0),
   end: clampNum(0, 600).default(5),
   name: shortText(60).default(""),
+  /** where it happens: the id of one of the script's `places`, or a few plain words */
+  place: optText(60),
   items: list(DocItemSchema, 16).default([]),
 });
 export type DocSection = z.infer<typeof DocSectionSchema>;
@@ -509,6 +574,15 @@ export const ScriptDocSchema = z.object({
   format: nullish(shortText(80).default("")),
   sections: list(DocSectionSchema, 10).default([]),
   notes: nullish(list(z.object({ label: shortText(30), text: shortText(300) }), 5).default([])),
+  /** the music it is played to, in a few words ("slow flute, then a dhol at the chase") */
+  music: optText(160),
+  /** story kinds, most important first ("comedy", "folk tale") */
+  genres: optTexts(4, 30),
+  /** how it is told: a story mode id (src/lib/director/craft.ts) */
+  mode: optText(40),
+  /** the things that matter in it, and its places: an id the items use, and what it is */
+  props: docRefs(12),
+  places: docRefs(6),
 });
 export type ScriptDoc = z.infer<typeof ScriptDocSchema>;
 
@@ -585,6 +659,34 @@ export const ProductionSchema = z.object({
 });
 export type Production = z.infer<typeof ProductionSchema>;
 
+// ───────────── what the script says people do, as data ─────────────
+/**
+ * One action or reaction of a scene, taken straight from the script. The Supervisor and the director stage these as
+ * given and only fill the gaps: what somebody does is never guessed from words when it was written down.
+ */
+export const SceneActSchema = z.object({
+  who: z.string(),
+  do: z.enum(DOC_DOS),
+  /** what it is done with (a thing's id or plain name) */
+  thing: optText(40),
+  /** towards whom or what */
+  to: optText(40),
+  /** the script's own sentence for it */
+  text: nullish(shortText(500).default("")),
+});
+export type SceneAct = z.infer<typeof SceneActSchema>;
+export const SceneReactSchema = z.object({ who: z.string(), do: z.enum(DOC_REACTS), text: nullish(shortText(500).default("")) });
+export type SceneReact = z.infer<typeof SceneReactSchema>;
+/** a list whose unreadable entries are dropped; an empty one is left out */
+const actList = <T extends z.ZodTypeAny>(item: T, max: number, fix: (o: Record<string, unknown>) => unknown) => z.preprocess((v) => {
+  const a = (Array.isArray(v) ? v : []).flatMap((x) => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Record<string, unknown>, who = typeof o.who === "string" ? o.who.trim().toLowerCase().slice(0, 24) : "", did = fix(o);
+    return who && did ? [{ ...o, who, do: did }] : [];
+  }).slice(0, max);
+  return a.length ? a : undefined;
+}, z.array(item).optional());
+
 let idCounter = 0;
 const makeId = () =>
   `s_${Date.now().toString(36)}_${(idCounter++).toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -643,6 +745,11 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   sounds: nullish(list(SoundCueSchema, 3).optional()),
   /** a close-up of a screen the story cuts to in this scene */
   screen: nullish(ScreenSchema.nullable().optional()),
+  /** what the script has people do here, in order, and how they take it (see SceneActSchema) */
+  acts: actList(SceneActSchema, 12, (o) => readDo(o.do)),
+  reacts: actList(SceneReactSchema, 8, (o) => listed(DOC_REACTS, o.do)),
+  /** everybody who can be seen here, when the script says (absent: it does not). A speaker who is not in it is only heard */
+  present: optTexts(8, 30),
   /** the user's own description of what is seen in this scene (a storyboard's "Visual:"), word for word: the
    * studio stages it as written */
   shot: nullish(shortText(600).optional()),
@@ -709,6 +816,8 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   characters: nullish(list(CharacterSchema, 6).default([])),
   /** the stage engine's direction: set, blocking, camera (src/remotion/stage/types.ts) */
   staging: z.any().optional(),
+  /** actions of the script the stage could not play as written: a close-up stood in for each (src/lib/studio/acts.ts) */
+  gaps: z.array(z.object({ scene: z.number(), who: z.string(), do: z.string(), why: z.string() })).optional(),
   /** creatures, objects and set pieces designed for this story (the open drawing grammar) */
   things: nullish(list(ThingSchema, 16).optional()),
   /** set pieces designed for this script as small models of simple solids (src/remotion/stage/design.ts) */
@@ -735,35 +844,7 @@ export type VideoProps = {
   maxDurationSec: number | null;
 };
 
-export const TEMPLATE_INFO: Record<
-  TemplateId,
-  { name: string; nameBn: string; description: string; bestFor: string }
-> = {
-  "flatCartoon": {
-    name: "Flat Cartoon",
-    nameBn: "ফ্ল্যাট কার্টুন",
-    description: "Clean TV-cartoon paint: solid colours and an even dark outline, people with big round eyes in a tidy tiled room or under a painted sky. The AI designs the cast, builds the set and directs every scene.",
-    bestFor: "Stories, comedy, tips",
-  },
-  "toonWorld": {
-    name: "Toon World",
-    nameBn: "টুন ওয়ার্ল্ড",
-    description: "Flat 2D cut-out people (cream heads, thick outline, thin line limbs) acting in a detailed, soft-lit 3D world: real rooms with wallpaper and wooden furniture, streets with buildings, and a low, moving camera.",
-    bestFor: "Stories, kids, moral tales",
-  },
-  "notebookDoodle": {
-    name: "Notebook Doodle",
-    nameBn: "নোটবুক ডুডল",
-    description: "Drawn in the back of an exercise book: blue ballpoint outlines, a swipe of highlighter that never quite stays inside the lines, pen hatching for shade, and the ruled page as the world.",
-    bestFor: "Explainers, facts and data, study tips"
-  },
-  "stickman": {
-    name: "Stickman",
-    nameBn: "স্টিকম্যান",
-    description: "Almost nothing, on purpose: a circle and five lines per person, each in their own colour, on an empty page with a horizon and thin grey furniture. Night turns the page black and the lines to chalk.",
-    bestFor: "Explainers, life lessons, stories",
-  },
-};
+export const TEMPLATE_INFO: Record<TemplateId, { name: string; nameBn: string; description: string; bestFor: string }> = mapLooks((l) => l.info);
 
 export const EDGE_VOICES = [
   { id: "bn-BD-NabanitaNeural", label: "Nabanita (বাংলা, Female)", language: "bn" },
@@ -791,16 +872,8 @@ export function parseTimeline(input: unknown): SceneTimeline {
 /**
  * Which art styles show each kind of video best (the analysis decides the format; the script page suggests a
  * better-suited style when the chosen one is not among these). Every style can still make any format.
+ * Only styles on offer are suggested; each says what it suits in its own file (looks/<id>.ts `suits`).
  */
-export const FORMAT_STYLES: Record<string, readonly (typeof LAUNCH_TEMPLATES)[number][]> = {
-  story: ["toonWorld", "flatCartoon", "stickman"],
-  explainer: ["notebookDoodle", "stickman", "toonWorld"],
-  process: ["notebookDoodle", "stickman"],
-  data: ["notebookDoodle", "stickman"],
-  fact: ["notebookDoodle", "stickman"],
-  ranking: ["notebookDoodle", "stickman"],
-  comparison: ["notebookDoodle", "stickman"],
-  timeline: ["notebookDoodle", "stickman", "toonWorld"],
-  map: ["notebookDoodle", "stickman"],
-  myth: ["notebookDoodle", "stickman"],
-};
+const FORMAT_IDS: FormatId[] = ["story", "explainer", "process", "data", "fact", "ranking", "comparison", "timeline", "map", "myth"];
+export const FORMAT_STYLES: Record<string, readonly TemplateId[]> = Object.fromEntries(FORMAT_IDS.map((f) =>
+  [f, LAUNCH_TEMPLATES.filter((id) => LOOKS[id].suits[f]).sort((a, b) => LOOKS[a].suits[f]! - LOOKS[b].suits[f]!)]));

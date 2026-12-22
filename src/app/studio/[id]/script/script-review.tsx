@@ -1,6 +1,6 @@
 "use client";
 import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
-import { Info, ListChecks, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { Info, ListChecks, Loader2, RotateCcw, Shuffle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Label, Textarea } from "@/components/ui/input";
 import { approvalBlock, lengthNote, readPasted } from "@/lib/director/plan";
 import { review } from "@/lib/director/direct";
-import { MAX_REWRITES } from "@/lib/script";
+import { MAX_REWRITES, saidBy } from "@/lib/script";
+import { readGenrePrompt } from "@/lib/stock/genres";
 import { cn } from "@/lib/utils";
 import { FORMAT_STYLES, TEMPLATE_INFO, type SceneTimeline } from "@/remotion/schema";
 
@@ -34,10 +35,12 @@ export function ScriptReview({
   demo: boolean;
 }) {
   const router = useRouter();
+  const say = (bn: string, en: string) => (initialTimeline.language === "bn" ? bn : en);
   const [timeline, setTimeline] = useState(initialTimeline);
   const [rewritesLeft, setRewritesLeft] = useState(initialRewritesLeft);
   const [feedback, setFeedback] = useState("");
-  const [busy, setBusy] = useState<null | "rewrite" | "make">(null);
+  const [busy, setBusy] = useState<null | "rewrite" | "make" | "another">(null);
+  const [storyNote, setStoryNote] = useState<{ type: "error" | "ok"; text: string } | null>(null);
   const [message, setMessage] = useState<{ type: "error" | "ok"; text: string } | null>(null);
 
   const seconds = Math.round(timeline.scenes.reduce((sum, s) => sum + s.durationSec, 0));
@@ -47,6 +50,8 @@ export function ScriptReview({
   const pasted = timeline.production?.input ? timeline.production.input === "script" : readPasted(topic).kind === "script";
   // a pasted script longer than the reel: say exactly which of their lines were left out
   const fitNote = useMemo(() => (timeline.writer === "ai" ? lengthNote(topic, timeline) : null), [topic, timeline]);
+  // a story we gave them (they chose only its kind): they can ask for another one
+  const story = useMemo(() => readGenrePrompt(topic), [topic]);
   const blocked = approvalBlock(timeline, topic);
   const writerNote =
     timeline.writer === "fallback"
@@ -62,6 +67,8 @@ export function ScriptReview({
   const better = suited.length && !(suited as readonly string[]).includes(timeline.template) ? suited[0] : null;
   const FORMAT_NAME: Record<string, string> = { story: "a story", explainer: "an explainer", process: "a how-it-works explainer", data: "a data video", fact: "a single-fact video", ranking: "a ranking", comparison: "a comparison", timeline: "a history timeline", map: "a map story", myth: "a myth-vs-fact video" };
 
+  const reelStarted = () => fetch(`/api/projects/${projectId}/job`).then((r) => r.json()).then((d: { job?: { status?: string } | null }) => !!d.job && d.job.status !== "failed").catch(() => false);
+
   async function rewrite() {
     setBusy("rewrite");
     setMessage(null);
@@ -72,6 +79,8 @@ export function ScriptReview({
         body: JSON.stringify({ feedback }),
       });
       const data = (await res.json()) as { timeline?: SceneTimeline; rewritesLeft?: number; error?: string };
+      // made into a reel (in another tab) while it was being rewritten: that is the page to be on
+      if (res.status === 409 && (await reelStarted())) { router.push(`/studio/${projectId}`); return; }
       if (!res.ok || !data.timeline) throw new Error(data.error ?? "The rewrite failed. Try again.");
       setTimeline(data.timeline);
       if (typeof data.rewritesLeft === "number") setRewritesLeft(data.rewritesLeft);
@@ -85,11 +94,33 @@ export function ScriptReview({
     }
   }
 
+  async function another() {
+    setBusy("another");
+    setStoryNote(null);
+    setMessage(null);
+    const slow = setTimeout(() => setStoryNote({ type: "ok", text: say("আপনার জন্য নতুন একটা গল্প লেখা হচ্ছে। দুই-তিন মিনিট লাগতে পারে, পেজটা খোলা রাখুন।", "A new story is being written for you. It can take two or three minutes; keep this page open.") }), 5000);
+    try {
+      const res = await fetch("/api/stock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId }) });
+      const data = (await res.json()) as { timeline?: SceneTimeline; error?: string };
+      if (!res.ok || !data.timeline) throw new Error(data.error ?? "We could not get another story. Please try again.");
+      setTimeline(data.timeline);
+      setRewritesLeft(MAX_REWRITES);
+      setFeedback("");
+      setStoryNote(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setStoryNote({ type: "error", text: err instanceof Error ? err.message : "We could not get another story. Please try again." });
+    } finally {
+      clearTimeout(slow);
+      setBusy(null);
+    }
+  }
+
   async function makeReel() {
     setBusy("make");
     setMessage(null);
     try {
-      const res = await fetch(`/api/projects/${projectId}/approve`, { method: "POST" });
+      const res = await fetch(`/api/projects/${projectId}/approve?background=1`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ said: saidBy(timeline) }) });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? "Could not make the reel. Try again.");
       router.push(`/studio/${projectId}`);
@@ -118,7 +149,18 @@ export function ScriptReview({
             <Badge variant="muted">{timeline.script?.sections.length ? `${timeline.script.sections.length} sections` : `${timeline.scenes.length} scenes`}</Badge>
           </div>
           <h2 id="script-title" className="mt-4 text-[24px] font-bold leading-tight sm:text-[28px]">{timeline.title}</h2>
-          {topic && topic !== timeline.title ? <p className="mt-1 text-[15px] text-muted-foreground">From your {topic.length > 160 ? "script" : "topic"}: {topic.length > 160 ? `${topic.replace(/[*#_`]/g, "").replace(/\s+/g, " ").slice(0, 140).trim()}…` : topic}</p> : null}
+          {story ? (
+            <div className="mt-1">
+              <p className="text-[15px] text-muted-foreground">{topic}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Button variant="secondary" onClick={another} disabled={busy !== null}>
+                  {busy === "another" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Shuffle className="h-4 w-4" />} {busy === "another" ? say("গল্প আনছি…", "Getting a story…") : say("আরেকটা গল্প দেখান", "Show me another story")}
+                </Button>
+                <span className="text-[14px] text-muted-foreground">{say("ফ্রি। এই গল্পটা আর ফিরে আসবে না।", "Free. This story will not come back.")}</span>
+              </div>
+              {storyNote ? <p role={storyNote.type === "error" ? "alert" : "status"} className={cn("mt-2 text-[15px] font-semibold", storyNote.type === "error" ? "text-destructive" : "text-ink")}>{storyNote.text}</p> : null}
+            </div>
+          ) : topic && topic !== timeline.title ? <p className="mt-1 text-[15px] text-muted-foreground">From your {topic.length > 160 ? "script" : "topic"}: {topic.length > 160 ? `${topic.replace(/[*#_`]/g, "").replace(/\s+/g, " ").slice(0, 140).trim()}…` : topic}</p> : null}
           {writerNote ? (
             <p role="note" className="mt-5 flex gap-3 rounded-[16px] border-2 border-ink bg-marigold/30 p-4 text-[15px] leading-snug">
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
@@ -134,12 +176,12 @@ export function ScriptReview({
           {better ? (
             <p role="note" className="mt-4 rounded-[16px] border-2 border-dashed border-ink/30 p-4 text-[15px] leading-snug">
               This reads as {FORMAT_NAME[format!] ?? "an explainer"}. It will work in {styleName}, and {TEMPLATE_INFO[better].name.replace("3D ", "")} usually shows this kind of video best.{" "}
-              <Link href={`/studio/new?template=${better}`} onClick={() => { try { localStorage.setItem("reelbari:draft", JSON.stringify({ template: better, topic, language: timeline.language, aspectRatio: "9:16", seconds, savedAt: Date.now() })); } catch {} }} className="font-bold text-pink underline-offset-4 hover:underline">
+              <Link href={`/studio/new?template=${better}`} onClick={() => { try { localStorage.setItem("reelbari:draft", JSON.stringify({ template: better, ...(story ? { from: "genre", genres: story.genres, storySeconds: story.seconds } : { topic, seconds }), language: timeline.language, aspectRatio: "9:16", savedAt: Date.now() })); } catch {} }} className="font-bold text-pink underline-offset-4 hover:underline">
                 Make it in {TEMPLATE_INFO[better].name.replace("3D ", "")}
               </Link>
             </p>
           ) : null}
-          <div className={cn("relative mt-5 transition-opacity", busy === "rewrite" && "pointer-events-none opacity-40")} aria-busy={busy === "rewrite"}>
+          <div className={cn("relative mt-5 transition-opacity", (busy === "rewrite" || busy === "another") && "pointer-events-none opacity-40")} aria-busy={busy === "rewrite" || busy === "another"}>
             <ScriptScenes timeline={timeline} />
           </div>
         </section>

@@ -1,60 +1,61 @@
-import { NextResponse } from "next/server";
-import { handleRouteError, HttpError, requireUser } from "@/lib/auth";
+import { after, NextResponse } from "next/server";
+import { z } from "zod";
+import { getProfile, handleRouteError, HttpError, requireUser } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
-import { demoApprove } from "@/lib/demo/api";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
-import { directStage, work } from "@/lib/llm";
-import { chargeReel, refundReel } from "@/lib/reels";
-import { spendAiCall } from "@/lib/usage";
-import { SceneTimelineSchema, type SceneTimeline } from "@/remotion/schema";
-import { listSeries } from "@/lib/canon/store";
-import { pickSeries } from "@/lib/canon/pick";
+import { readJson } from "@/lib/body";
 import { approvalBlock } from "@/lib/director/plan";
-import { APPROVE_BUDGET_MS } from "@/lib/drafting";
-
-/** the user's series this script's cast belongs to; none (or a store error) is simply no series */
-async function seriesFor(user: string, t: SceneTimeline) {
-  try { return pickSeries(await listSeries(user), t); } catch { return null; }
-}
+import { giveBack, reelOf } from "@/lib/jobs/reel";
+import { kickJobs, waitForJob } from "@/lib/jobs/run";
+import { addJob, isActive, latestJob } from "@/lib/jobs/store";
+import { jobView } from "@/lib/jobs/view";
+import { chargeReel } from "@/lib/reels";
+import { saidBy } from "@/lib/script";
+import { allowBuild, spendVoice } from "@/lib/usage";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-/** The user accepted the script: the draft becomes a reel and is no longer rewritten. */
-export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+const Body = z.object({ said: z.array(z.string().max(2000)).max(60).optional() });
+const NOT_THIS_ONE = "This script has changed since you opened this page. Reload it, read the new one, and make the reel if you like it. No credit was used.";
+
+/**
+ * The user accepted the script: the credit is taken, and a job makes the reel (cast, sets, direction, then voices).
+ * The answer comes at once with ?background=1 (the page then polls /api/projects/[id]/job); without it the request
+ * waits until the reel is staged, as it always did (scripts). Either way a closed tab stops nothing.
+ * The page sends what the script on it says (`said`): a credit never buys a script the user has not read (a rewrite
+ * from another tab may have finished in between). Once charged, the draft cannot change (src/lib/draft-save.ts).
+ */
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  if (isDemo()) return demoApprove(id);
   try {
-    const user = await requireUser();
-    const { data: project } = await (await createClient()).from("projects").select("id,timeline,stage,prompt").eq("id", id).maybeSingle();
-    if (!project) throw new HttpError(404, "Project not found");
-    let timeline = SceneTimelineSchema.parse(project.timeline);
-    // the script is final: the design team and the director turn it into a staged reel
-    let versions: unknown[] | undefined;
-    if (project.stage === "script") {
-      const blocked = approvalBlock(timeline, project.prompt ?? "");
+    const user = await requireUser(), background = new URL(req.url).searchParams.get("background") === "1";
+    const who = { user_id: user.id, project_id: id };
+    const body = Body.safeParse((await readJson(req, 64 * 1024).catch(() => null)) ?? {}), read = body.success ? body.data.said : undefined;
+    const isRead = (t: Parameters<typeof saidBy>[0]) => !read || read.map((x) => x.trim()).join("\n") === saidBy(t).join("\n");
+    const reel = await reelOf(who);
+    if (reel.stage !== "script") return NextResponse.json({ ok: true });
+    let job = await latestJob(user.id, id), charge: { type: "credit" | "trial"; creditsLeft: number } | null = null;
+    if (!job || !isActive(job)) {
+      const blocked = approvalBlock(reel.timeline, reel.prompt);
       if (blocked) throw new HttpError(409, blocked);
-      await spendAiCall(user.id, "code");
-      // the reel is generated now: this is where the credit is charged; it comes back if the reel cannot be made
-      await chargeReel(user.id, id);
-      try {
-        // the user's series, when this script's cast belongs to one (A15): canon looks and voices stay locked
-        const series = await seriesFor(user.id, timeline);
-        timeline = (await work({ budgetMs: APPROVE_BUDGET_MS, tag: id }, () => directStage(timeline, series ? { series } : {}))).timeline;
-      } catch (e) {
-        await refundReel(user.id, id);
-        throw e;
-      }
-      versions = [{ n: 1, timeline, feedback: null, created_at: new Date().toISOString() }];
+      if (!isRead(reel.timeline)) throw new HttpError(409, NOT_THIS_ONE);
+      if (reel.timeline.voice.provider === "openai" && !isDemo() && (await getProfile(user.id)).plan === "free") throw new HttpError(403, "Pro voices require a paid pack. Switch to a free Edge voice.");
+      await allowBuild(user.id);
+      await spendVoice(user.id, "voice");
+      // the reel is generated now: this is where the credit is charged; the job gives it back if the reel cannot be made
+      charge = await chargeReel(user.id, id);
+      // a rewrite may have been saved in the moment before the charge closed the draft
+      if (!isRead((await reelOf(who)).timeline)) { await giveBack(who); throw new HttpError(409, NOT_THIS_ONE); }
+      try { job = await addJob(user.id, id, "make"); }
+      catch (e) { await giveBack(who); throw e; }
     }
-    const { error } = await createAdminClient()
-      .from("projects")
-      .update({ stage: "approved", timeline, ...(versions ? { versions, keep: null } : {}), updated_at: new Date().toISOString() })
-      .eq("id", id)
-      .eq("user_id", user.id);
-    if (error) throw new Error(error.message);
-    return NextResponse.json({ ok: true });
+    after(kickJobs);
+    const paid = charge ? { chargeType: charge.type, creditsLeft: charge.creditsLeft } : {};
+    if (background) return NextResponse.json({ ok: true, job: jobView(job), ...paid }, { status: 202 });
+    void kickJobs();
+    const end = await waitForJob(user.id, id, job.id, 290_000, true);
+    if (end?.status === "failed" && end.step !== "voice") throw new HttpError(end.data.code ?? 500, jobView(end).error ?? "The reel could not be made. Your credit was returned.");
+    return end ? NextResponse.json({ ok: true, ...paid }) : NextResponse.json({ ok: true, job: jobView(job), ...paid }, { status: 202 });
   } catch (err) {
     return handleRouteError(err);
   }

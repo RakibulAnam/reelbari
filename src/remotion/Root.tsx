@@ -1,5 +1,6 @@
 import React from "react";
 import { Composition, type CalculateMetadataFunction } from "remotion";
+import "./stage/styles"; // every art style is in the server's bundle
 import { MainVideo } from "./MainVideo";
 import { SAMPLE_TIMELINES } from "./samples";
 import { TEMPLATE_IDS, type VideoProps } from "./schema";

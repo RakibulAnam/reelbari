@@ -13,7 +13,11 @@ import type { PlanId } from "@/lib/plans";
 import type { VersionsView } from "@/lib/versions";
 import { cn } from "@/lib/utils";
 import { EDGE_VOICES, OPENAI_VOICES, TEMPLATE_INFO, type SceneTimeline } from "@/remotion/schema";
+import { bn } from "@/lib/render/device/plan";
 import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
+import type { JobView } from "@/lib/jobs/view";
+import { DeviceRender, note, noted } from "./device-render";
+import { pollJob } from "./making";
 import { computeTimelineMeta, TRIAL_MAX_SEC } from "@/remotion/utils";
 
 const VideoPreview = dynamic(() => import("@/components/video-preview").then((m) => m.VideoPreview), {
@@ -24,13 +28,17 @@ const VideoPreview = dynamic(() => import("@/components/video-preview").then((m)
 type Account = { plan: PlanId; credits: number; trialAvailable: boolean };
 
 /** The finished reel: watch it, download it, ask for a change (twice), and choose which version to keep. */
-export function ReelView({ projectId, initialTimeline, initialReel, appName, account }: { projectId: string; initialTimeline: SceneTimeline; initialReel: VersionsView; appName: string; account: Account }) {
+export function ReelView({ projectId, initialTimeline, initialReel, appName, serverRenders, account }: { projectId: string; initialTimeline: SceneTimeline; initialReel: VersionsView; appName: string; serverRenders: boolean; account: Account }) {
   const router = useRouter();
   const [timeline, setTimeline] = useState(initialTimeline);
+  const polling = useRef<AbortController | null>(null);
   const [voice, setVoice] = useState<"idle" | "recording" | "error">("idle");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [render, setRender] = useState<RenderInfo | null>(null);
+  // the video being made on this device: its render, or null
+  const [device, setDevice] = useState<string | null>(null);
+  const [job, setJob] = useState<JobView | null>(null);
   const [credits, setCredits] = useState(account.credits);
   const [trialAvailable, setTrialAvailable] = useState(account.trialAvailable);
   // the reel's versions: the first, and up to two made from the user's change requests
@@ -48,23 +56,39 @@ export function ReelView({ projectId, initialTimeline, initialReel, appName, acc
   const outOfCredits = !reel.paid && credits === 0 && !trialAvailable;
 
   const recordVoiceover = useCallback(async () => {
+    const ctl = (polling.current = new AbortController());
     setVoice("recording");
     setMessage(null);
     try {
-      const res = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId }) });
-      const data = (await res.json()) as { timeline?: SceneTimeline; error?: string; warning?: string };
-      if (!res.ok || !data.timeline) throw new Error(data.error ?? "The voiceover could not be recorded.");
+      const res = await fetch("/api/tts?background=1", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId }) });
+      let data = (await res.json()) as { job?: JobView; timeline?: SceneTimeline; error?: string; warning?: string };
+      if (!res.ok) throw new Error(data.error ?? "The voiceover could not be recorded.");
+      // the lines are recorded in the background: this page only watches, and may be closed
+      if (data.job) {
+        setJob(data.job);
+        const end = await pollJob(projectId, setJob, ctl.signal);
+        if (end.job?.status === "failed") throw new Error(end.job.error ?? "The voiceover could not be recorded.");
+        data = end as typeof data;
+      }
+      if (!data.timeline) throw new Error("The voiceover could not be recorded.");
       setTimeline(data.timeline);
       setVoice("idle");
       // some lines could not be voiced: they play silent with captions, and the user is told so
       if (data.warning) setMessage(data.warning);
       return true;
     } catch (err) {
+      if (ctl.signal.aborted) return false;
       setVoice("error");
       setMessage(err instanceof Error ? err.message : "The voiceover could not be recorded.");
       return false;
     }
   }, [projectId]);
+
+  useEffect(() => () => polling.current?.abort(), []);
+  // a video this browser was making when the page was closed or reloaded goes on
+  useEffect(() => { setDevice(noted(projectId, shown)); }, [projectId, shown]);
+  const closeDevice = useCallback(() => { note(projectId, shown, null); setDevice(null); }, [projectId, shown]);
+  const refunded = useCallback(() => { note(projectId, shown, null); setReel((r) => ({ ...r, paid: false })); router.refresh(); }, [projectId, shown, router]);
 
   // The reel needs its narration: record it as soon as the page opens.
   const started = useRef<number | null>(null);
@@ -97,7 +121,7 @@ export function ReelView({ projectId, initialTimeline, initialReel, appName, acc
     } finally { setRemaking(false); }
   }
   async function show(n: number) {
-    if (n === shown || remaking) return;
+    if (n === shown || remaking || device) return;
     setMessage(null); setRender(null);
     try { const d = await post("version", { show: n }); takeReel(d); if (d.timeline) setTimeline(d.timeline); setShown(n); }
     catch (err) { setMessage(err instanceof Error ? err.message : "That version could not be opened."); }
@@ -107,17 +131,19 @@ export function ReelView({ projectId, initialTimeline, initialReel, appName, acc
     catch (err) { setMessage(err instanceof Error ? err.message : "Could not save your choice."); }
   }
 
-  async function download() {
+  /** Makes the video: on this device, unless `where` says our server (offered only where that is switched on). */
+  async function download(where: "device" | "server" = "device") {
     if (missingAudio > 0 && !(await recordVoiceover())) return;
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch("/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId, version: shown }) });
-      const data = (await res.json()) as { renderId?: string; chargeType?: string; creditsLeft?: number; watermark?: boolean; error?: string };
+      const res = await fetch("/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId, version: shown, where }) });
+      const data = (await res.json()) as { renderId?: string; status?: string; chargeType?: string; creditsLeft?: number; watermark?: boolean; error?: string };
       if (!res.ok || !data.renderId) throw new Error(data.error ?? "The download could not start.");
       if (data.chargeType === "trial") setTrialAvailable(false);
       if (typeof data.creditsLeft === "number") setCredits(data.creditsLeft);
-      setRender({ id: data.renderId, status: "queued", progress: 0, video_url: null, watermark: Boolean(data.watermark), error: null, created_at: new Date().toISOString() });
+      if (data.status === "device") { note(projectId, shown, data.renderId); setRender(null); setDevice(data.renderId); }
+      else { note(projectId, shown, null); setDevice(null); setRender({ id: data.renderId, status: data.status ?? "queued", progress: 0, video_url: null, watermark: Boolean(data.watermark), error: null, created_at: new Date().toISOString() }); }
       router.refresh(); // header credit count
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "The download could not start.");
@@ -155,23 +181,26 @@ export function ReelView({ projectId, initialTimeline, initialReel, appName, acc
           </div>
 
           <div className="relative rounded-[24px] bg-screen p-3 sm:p-6">
-            <VideoPreview timeline={timeline} watermark={watermark} appName={appName} maxDurationSec={previewCap} />
+            {device ? <DeviceRender key={device} renderId={device} title={timeline.title} canAskServer={serverRenders} onServer={() => void download("server")} onClose={closeDevice} onRefunded={refunded} />
+              : <VideoPreview timeline={timeline} watermark={watermark} appName={appName} maxDurationSec={previewCap} />}
             {voice === "recording" ? (
               <div className="absolute inset-x-0 top-5 flex justify-center">
-                <span className="flex items-center gap-2 rounded-full bg-marigold px-4 py-2 text-[14px] font-bold text-ink shadow-[3px_3px_0_#1a1033]">
-                  <Mic className="h-4 w-4" /> Recording the voiceover…
+                <span lang="bn" data-voice-job={job?.status} className="mx-3 flex items-center gap-2 rounded-[18px] bg-marigold px-4 py-2 text-[15px] font-bold text-ink shadow-[3px_3px_0_#1a1033]">
+                  <Mic className="h-4 w-4 shrink-0" /> {job?.status === "waiting" && job.until
+                    ? `আজকের কণ্ঠ রেকর্ডের সীমা শেষ। রিল জমা আছে, ${new Date(job.until).toLocaleString("bn-BD", { weekday: "long", hour: "numeric", minute: "2-digit" })}-এর পর নিজে থেকেই রেকর্ড হবে। পাতাটি বন্ধ করতে পারেন।`
+                    : `${job?.step === "voice" && job.progress >= 1 ? "শব্দ আর মিউজিক বসানো হচ্ছে…" : `কণ্ঠ রেকর্ড হচ্ছে${job?.step === "voice" && job.progress > 0 ? ` ${bn(Math.round(job.progress * 100))}%` : "…"}`} পাতা বন্ধ করলেও কাজ চলবে।`}
                 </span>
               </div>
             ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {outOfCredits ? (
+            {device ? null : outOfCredits ? (
               <Link href="/pricing" className={buttonVariants({ variant: "ink", size: "lg" })}>
                 Buy credits to download
               </Link>
             ) : (
-              <Button size="lg" onClick={download} disabled={busy || remaking || voice === "recording"}>
+              <Button size="lg" onClick={() => void download()} disabled={busy || !!device || remaking || voice === "recording"}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                 {reel.paid ? (reel.versions.length > 1 ? `Download version ${shown}` : "Download MP4") : credits > 0 ? "Download MP4 for 1 credit" : "Download free trial MP4"}
               </Button>

@@ -87,9 +87,11 @@ export async function designSet(call: Caller | null, brief: Brief, pi: number, d
  */
 export function lightFor(place: BriefPlace, scenes: BriefScene[], built: BuiltPiece[] = []): { light: SetPlan["light"]; practicals: string[] } {
   const text = scenes.map((s) => `${s.line} ${s.seen ?? ""}`).join(" ");
-  const dark = /ঘুম|অন্ধকার|লুকি|চুপিচুপি|ভূত|sleep|dark|asleep|secret|ghost|hid(e|ing)/i.test(text) || scenes.filter((s) => s.emotion === "sleepy").length * 2 > scenes.length;
+  const dark = /ঘুমা|ঘুমি|ঘুমে|লুকিয়ে|লুকিয়ে|চুপিচুপি|ভূত|sleep|asleep|secret|ghost|hid(e|ing)/i.test(text) || scenes.filter((s) => s.emotion === "sleepy").length * 2 > scenes.length;
   // a room the script calls dark IS dark, whatever the hour: lit only by its screens and lamps
-  const blackout = place.indoor && /\b(dark|darkened|pitch[- ]black|lights? off|in the dark)\b|অন্ধকার/i.test(text);
+  // (dark stairs outside, a dark street through the window: the room itself is not dark; lights going out later is an event of its own)
+  const inside = (scenes[0]?.seen ?? "").split(/[,;।.]/).filter((x) => !/বাইরে|জানালা|রাস্তা|সিঁড়ি|সিঁড়ি|আকাশ|outside|window|street|stairs/i.test(x)).join(". ") + ` ${place.name}`.split(/[,;।]/).filter((x) => !/বাইরে|সিঁড়ি|সিঁড়ি|outside|stairs/i.test(x)).join(". ");
+  const blackout = place.indoor && /\b(dark|darkened|pitch[- ]black|lights? off|in the dark)\b|অন্ধকার/i.test(inside);
   const light: SetPlan["light"] = blackout ? "night" : place.time === "day" ? "day" : place.time === "evening" ? "evening" : place.indoor && !dark ? "lit" : "night";
   const practicals = light === "day" ? [] : built.filter((b) => b.order.use === "screen" || b.order.use === "light" || b.kit === "tv").map((b) => b.order.id);
   return { light, practicals };
@@ -116,14 +118,20 @@ const MOD_LISTS: Record<string, readonly string[]> = { season: SEASONS, weather:
 export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: PlaceRecipeRaw): { id: string; time: number; [k: string]: string | number } {
   const said = scenes.map((s) => `${s.seen ?? ""}`).join(" ");
   const named = matchRecipe(place.name);
-  // the place's own name decides first; its scenes only when the name says nothing
-  const m = named.score > 0 ? named : matchRecipe(`${place.name} ${said}`);
-  const byKind = KIND_RECIPE[place.kind] ?? (place.indoor ? "bedroom_city" : "village_yard");
+  // the writer's own words for the place pick among the recipes of its kind (a clay stove makes the kitchen a village one);
+  // a judge at home does not turn his bedroom into a court
+  const told0 = place.detail ? matchRecipe(place.detail) : null, sort = place.kind as string;
+  const ofKind = (r: { id: string; tags: readonly string[]; words: readonly string[] }) => sort === "other" || r.id === KIND_RECIPE[sort] || r.tags.includes(sort) || r.id.includes(sort) || r.words.some((w) => w === sort);
+  const detailed = told0 && told0.score > 0 && (ofKind(told0.recipe) || told0.recipe.group === "vehicle") ? told0 : null;
+  // the place's own name decides first; its scenes only when neither says anything
+  const m = detailed ?? (place.detail && sort !== "other" ? (named.score > 0 && ofKind(named.recipe) ? named : { ...named, score: 0 }) : named.score > 0 ? named : matchRecipe(`${place.name} ${said}`));
+  const lane = place.kind === "street" && place.backdrop === "village" ? (/বটগাছ|banyan/i.test(`${place.name} ${said}`) ? "banyan_spot" : "village_path") : undefined;
+  const byKind = lane ?? KIND_RECIPE[place.kind] ?? (place.indoor ? "bedroom_city" : "village_yard");
   // a match that contradicts indoors/outdoors is not trusted (a "river" mentioned in a bedroom scene)
   const fits = (r: { group: string; outdoor: boolean }) => !(r.group === "interior" && !place.indoor) && !(r.outdoor && place.indoor && r.group !== "vehicle");
   // the Supervisor's recipe, when it is one of ours and fits indoors or outdoors; else what the words match; else the kind's
   const told = ai?.recipe ? recipeOf(ai.recipe.trim().toLowerCase().replace(/[\s-]+/g, "_")) : undefined;
-  const id = told && told.id !== "memory_flashback" && fits(told) ? told.id : m.score >= 4 && fits(m.recipe) ? m.recipe.id : byKind;
+  const id = told && told.id !== "memory_flashback" && fits(told) ? told.id : m.score >= 4 && fits(m.recipe) && !(lane && m.recipe.id === "dhaka_street") ? m.recipe.id : byKind;
   const mods = modsFromText(`${place.name} ${said}`);
   const out: { id: string; time: number; [k: string]: string | number } = { id, time: TIME_HOUR[place.time] ?? 12 };
   for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = mods[k]; if (typeof v === "string") out[k] = v; }

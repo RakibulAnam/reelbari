@@ -1,7 +1,7 @@
 import React from "react";
 import { FONT_STACK } from "../fonts";
 import { restyle } from "../stage/restyle";
-import { artStyle } from "../stage/styles";
+import { propPen } from "../stage/styles/registry";
 import { f, INK } from "./geom";
 import type { Prim, PropPlan } from "./types";
 
@@ -97,7 +97,7 @@ export const PropDraw: React.FC<PropDrawProps> = ({ plan, frame = 0, x = 0, y = 
   if (!plan || !Array.isArray(plan.prims)) return null;
   const fr = ok(frame, 0), k = ok(scale, 1), w = ok(plan.w, 100), h = ok(plan.h, 100);
   const st = style ?? plan.style;
-  const pen = st === "stickman" || st === "notebookDoodle" ? artStyle(st) : null;
+  const pen = propPen(st);
   const id = `${uid.replace(/[^a-zA-Z0-9_]/g, "")}p`;
   // anchor: the base centre, the grip point, or the middle of the box goes to (x, y)
   const g = plan.sockets?.grip;

@@ -1,8 +1,9 @@
 import type { Scene, SceneTimeline } from "../schema";
+import { isThreeD } from "../looks";
 import { FLOOR, H, W, type Layout } from "../stage/catalog";
 import { setPoint } from "../stage/grade";
 import { clamp, headOf, mix, playScene, pointOf, type ActorNow } from "../stage/play";
-import { artStyle } from "../stage/styles";
+import { artStyle } from "../stage/styles/registry";
 import type { CamKey } from "../stage/types";
 
 /**
@@ -56,7 +57,7 @@ export function findPiece(layout: Layout, on: string) {
  */
 export function pieceScreenRect(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, on: string): Rect | null {
   try {
-    if (timeline.template === "toonWorld" || scene.visual) return null;
+    if (isThreeD(timeline.template) || scene.visual) return null;
     const pl = playScene(timeline, scene, index, frame, durationInFrames, from);
     if (pl.shot.subject || pl.shot.travel) return null;
     const p = findPiece(pl.layout, on);

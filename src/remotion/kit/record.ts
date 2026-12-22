@@ -1,4 +1,4 @@
-import { LAUNCH_TEMPLATES } from "../schema";
+import { TEMPLATE_IDS } from "../schema";
 import { SOUND_TIERS } from "../stage/types";
 
 /**
@@ -22,8 +22,8 @@ export const KIT_KINDS = [
 ] as const;
 export type KitKind = (typeof KIT_KINDS)[number];
 
-/** The four art styles a part may exist in (one source emits all four, MASTER §1.6). */
-export const STYLE_IDS = LAUNCH_TEMPLATES;
+/** The art styles a part may exist in: every one that renders, on offer or not (one source emits them all, MASTER §1.6). */
+export const STYLE_IDS = TEMPLATE_IDS;
 export type StyleId = (typeof STYLE_IDS)[number];
 
 /** Licence families (MASTER §3.4). `own` is anything we drew, generated or recorded ourselves. */

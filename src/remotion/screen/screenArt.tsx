@@ -1,4 +1,5 @@
 import React from "react";
+import { LOOKS, styleIdOf } from "../looks";
 
 /**
  * Drawing kit for the screen close-up (ScreenLayer): small maths, colour helpers, the per-style look, the status
@@ -51,18 +52,7 @@ export type Look = {
   light: string;
   dark: string;
 };
-export function lookOf(template: string): Look {
-  switch (template) {
-    case "stickman":
-      return { style: "stick", ink: "#1d1b1a", line: 5, paper: "#f7f2e6", light: "#fafaf7", dark: "#1d1b1a" };
-    case "notebookDoodle":
-      return { style: "ink", ink: "#2f5fc6", line: 4.5, paper: "#fbf6ea", light: "#fbf6ea", dark: "#1f3f9a" };
-    case "flatCartoon":
-      return { style: "flat", ink: "#2a1d14", line: 8, paper: "#f4ead8", light: "#ffffff", dark: "#1f1a2e" };
-    default:
-      return { style: "toon", ink: "#1d1b2e", line: 10, paper: "#fffaf0", light: "#ffffff", dark: "#1d1b2e" };
-  }
-}
+export const lookOf = (template: string): Look => LOOKS[styleIdOf(template) ?? "toonWorld"].screen;
 
 // ───────────── text ─────────────
 /** splits text into lines of about `max` characters (word wrap; a long word is cut) */

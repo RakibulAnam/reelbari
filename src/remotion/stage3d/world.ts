@@ -42,7 +42,11 @@ export function spot3(name: string, sp: Spot, layout?: Layout): THREE.Vector3 {
   // a piece designed for this script says itself how high its seat is and how deep it stands
   const made = name.includes(".") && layout ? layout.placed.find((q) => q.id === name.split(".")[0])?.build : undefined;
   const own = made && !name.endsWith(".front") ? builtSpot(made, name, sp.kind) : null;
+  // up on a table, a branch or a roof (the stage's own raised spots): as high as the flat stage puts them
+  if (/\.(?:top|branch2?|roof)$/.test(name)) return V(x, Math.max(0.6, (1610 - sp.y) / U), /branch/.test(name) ? 3.4 : 1.7); // (a branch: in front of the leaves)
   if (own) return V(x, own.y, own.z);
+  // a free place on the floor ("@x,y"): further down the picture is nearer
+  if (name.startsWith("@") && !sp.ground) return V(x, 0, Math.max(2.4, Math.min(5.7, 4.4 + (sp.y - 1610) / 75)));
   if (sp.kind === "lie") return V(x, SEAT, 1.45);
   // on a mat or a rug on the floor, cross-legged
   if (sp.ground) return V(x, 0, 4.3);

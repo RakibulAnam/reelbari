@@ -258,9 +258,12 @@ export function cutAt(regions: readonly WaterRegion[], x: number, y: number, f: 
  * The cut for one actor: true region-based when the shot has water and the actor stands in it; otherwise the
  * Phase-1 per-actor `depth` (0..1 of the body), kept so old timelines draw exactly as before (no sink).
  */
-export function actorCut(regions: readonly WaterRegion[], a: { x: number; y: number; scale: number; thingPx?: number; tune?: { depth?: number } }, f: number): { lineY: number; sink: number; depth: number; region: WaterRegion | null } | null {
+export function actorCut(regions: readonly WaterRegion[], a: { x: number; y: number; scale: number; thingPx?: number; tune?: { depth?: number }; spot?: string; layer?: string }, f: number): { lineY: number; sink: number; depth: number; region: WaterRegion | null } | null {
   const tall = a.thingPx ?? BODY_PX * a.scale;
-  const r = cutAt(regions ?? [], a.x, a.y, f, { scale: a.thingPx ? undefined : a.scale, height: tall });
+  // somebody on a chair or a table is lifted out of a flood by it: the water stands on the floor under the piece
+  const on = !!a.spot?.includes(".") && a.layer !== "floor" || /\.(?:top|branch2?|roof)$/.test(a.spot ?? ""), floorY = on ? Math.max(a.y, FLOOR + BASE) : a.y;
+  let r = cutAt(regions ?? [], a.x, floorY, f, { scale: a.thingPx ? undefined : a.scale, height: tall });
+  if (r && on && raised(r.region) && r.lineY > a.y + 60) r = null;
   if (r) return { lineY: r.lineY, sink: r.sink, depth: r.depth, region: r.region };
   const d = a.tune?.depth;
   if (typeof d === "number" && Number.isFinite(d) && d > 0.01) return { lineY: a.y - clamp(d) * tall * 1.04, sink: 0, depth: clamp(d), region: null };

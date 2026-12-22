@@ -1,0 +1,151 @@
+import type { Part, Shape } from "./body";
+import { at, clamp, join, mix, rad, turned, type P2, type P3 } from "./math";
+import { ringPoints, rounded } from "./mesh";
+import type { Frame } from "./solve";
+
+/**
+ * A frame seen flat, for the 2D styles: every part as convex pieces in the order they are painted, or a whole group
+ * melted into one outline. Units stay the body's (1 = a grown-up), x to the right of the picture and y DOWN, so a
+ * style only scales by its pixels per grown-up.
+ */
+export type View = {
+  /** how far the character is turned to the right of the picture: 0 faces the viewer, 90 is its right-facing profile */
+  yaw: number;
+  /** the camera looking down on it, in degrees */
+  pitch?: number;
+};
+/** how far a rider is turned: the vehicle under it is drawn from the side */
+export const RIDE_YAW = 66;
+/** the turn that shows this body best for what it does: people three-quarter, long animals nearly from the side, a sleeper from the side */
+export function viewOf(f: Frame, asked?: number): View {
+  if (asked !== undefined) return { yaw: asked };
+  // somebody who points, gives or walks is turned further, so the arm and the stride are seen
+  const b = f.body, side = b.form === "level" ? 62 : b.form === "bird" ? 58 : b.form === "fish" || b.form === "snake" ? 68 : b.barrel ? 56 : mix(30, 62, f.forward);
+  if (f.post === "lie" && !b.head.onBody && !b.barrel) return { yaw: mix(side, 82, f.settle), pitch: 6 * f.settle };
+  if ((f.post === "sit" || f.post === "ride") && b.form === "upright") return { yaw: mix(side, f.post === "ride" ? RIDE_YAW : 42, f.settle) };
+  return { yaw: side };
+}
+/** a body-space point in the picture; `z` grows towards the viewer */
+export function project(p: P3, v: View): { x: number; y: number; z: number } {
+  const c = Math.cos(rad(v.yaw)), s = Math.sin(rad(v.yaw)), x = p[0] * c + p[2] * s, z = -p[0] * s + p[2] * c;
+  if (!v.pitch) return { x, y: -p[1], z };
+  const cp = Math.cos(rad(v.pitch)), sp = Math.sin(rad(v.pitch)); return { x, y: -(p[1] * cp - z * sp), z: p[1] * sp + z * cp };
+}
+/** the smallest convex outline round some points */
+export function hull(pts: P2[]): P2[] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;
+  const side = (o: P2, a: P2, b: P2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (list: P2[]) => { const h: P2[] = []; for (const q of list) { while (h.length > 1 && side(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); } h.pop(); return h; };
+  return [...half(p), ...half(p.reverse())];
+}
+export type Piece = { part: Part; polys: P2[][]; /** towards the viewer */ z: number; /** the far side of open cloth or back hair: painted before the body it goes round */ behind?: boolean };
+const TURN = Array.from({ length: 20 }, (_, i) => (i / 20) * Math.PI * 2);
+function piecesOf(shape: Shape, f: Frame, v: View): { polys: P2[][]; z: number; behind?: P2[][] } {
+  const flat = (p: P3): P2 => { const q = project(p, v); return [q.x, q.y]; };
+  if (shape.kind === "loft") {
+    const rings = shape.rings, rows: P2[][] = []; let z = 0, n = 0;
+    if (rings[0].dir) {
+      for (const r of rounded(rings)) { const b = f.bones[r.bone]; if (b) { rows.push(ringPoints(r, 12).map((p) => flat(at(b, p)))); } }
+      for (const r of rings) { const b = f.bones[r.bone]; if (b) { z += project(at(b, [r.cx ?? 0, r.y, r.cz ?? 0]), v).z; n++; } }
+      return { polys: [hull(rows.flat())], z: z / Math.max(1, n) };
+    }
+    if (rings.some((r) => r.arc)) {
+      // open cloth, back hair: the side that shows its outside is in front of the body, the side that shows its inside behind it
+      const pts: { p: P2; out: boolean }[][] = [], polys: P2[][] = [], behind: P2[][] = [];
+      for (const r of rings) { const b = f.bones[r.bone]; if (!b) continue; const c = project(at(b, [r.cx ?? 0, r.y, r.cz ?? 0]), v).z; pts.push(ringPoints({ ...r, arc: r.arc ?? [0, 360] }, 24).map((p) => { const q = project(at(b, p), v); z += q.z; n++; return { p: [q.x, q.y] as P2, out: q.z >= c }; })); }
+      for (let i = 1; i < pts.length; i++) { const A = pts[i - 1], B = pts[i]; let from = 0; const side = (j: number) => A[j].out && B[j].out; for (let j = 1; j <= 24; j++) { const s = side(j - 1) && side(j); if (j < 24 && s === (side(j) && side(j + 1))) continue; (s ? polys : behind).push(hull([...A.slice(from, j + 1), ...B.slice(from, j + 1)].map((q) => q.p))); from = j; } }
+      return { polys, behind, z: z / Math.max(1, n) };
+    }
+    for (const r of rings) { const b = f.bones[r.bone]; if (!b) continue; rows.push(ringPoints(r, 18).map((p) => { const q = project(at(b, p), v); z += q.z; n++; return [q.x, q.y] as P2; })); }
+    return { polys: rows.length < 2 ? rows.map(hull) : rows.slice(1).map((r, i) => hull([...rows[i], ...r])), z: z / Math.max(1, n) };
+  }
+  const b = f.bones[shape.bone]; if (!b) return { polys: [], z: 0 };
+  const m = join(b, turned(shape.at, shape.rot[0], shape.rot[1], shape.rot[2])), [X, Y, Z] = shape.size, z = project(m.p, v).z, P = (x: number, y: number, q: number) => flat(at(m, [x * X, y * Y, q * Z]));
+  const o = flat(m.p), axes = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as P3[]).map((a) => { const q = P(...a); return [q[0] - o[0], q[1] - o[1]] as P2; });
+  switch (shape.solid) {
+    case "box": case "sheet": return { polys: [hull([-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((q) => P(x, y, shape.solid === "sheet" ? q * 0.1 : q)))))], z };
+    case "cylinder": return { polys: [hull([-1, 1].flatMap((y) => TURN.map((a) => P(Math.sin(a), y, Math.cos(a)))))], z };
+    case "cone": return { polys: [hull([P(0, 1, 0), ...TURN.map((a) => P(Math.sin(a), -1, Math.cos(a)))])], z };
+    case "capsule": { const r = Math.min(1, Math.max(X, Z) / Math.max(1e-6, Y)); return { polys: [hull([-1, 1].flatMap((s) => [0, 0.5, 0.86, 1].flatMap((q) => TURN.map((a) => { const k = Math.sqrt(1 - q * q); return P(Math.sin(a) * k, s * (1 - r + r * q), Math.cos(a) * k); }))))], z }; }
+    case "ring": { const c = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return P(Math.sin(a), 0, Math.cos(a)); }); const disc = (q: P2): P2[] => TURN.filter((_, i) => i % 2 === 0).map((a) => [q[0] + Math.sin(a) * Y, q[1] + Math.cos(a) * Y]); return { polys: c.map((q, i) => hull([...disc(q), ...disc(c[(i + 1) % 24])])), z }; }
+    default: return { polys: [TURN.map((a) => { const d: P2 = [Math.cos(a), Math.sin(a)], w = axes.map((q) => q[0] * d[0] + q[1] * d[1]), l = Math.hypot(...w) || 1; return [o[0] + axes.reduce((s, q, i) => s + (q[0] * w[i]) / l, 0), o[1] + axes.reduce((s, q, i) => s + (q[1] * w[i]) / l, 0)] as P2; })], z };
+  }
+}
+export type Group = { name: string; pieces: Piece[]; z: number };
+/** Everything a frame shows, group by group from the back to the front; within a group from the skin outwards. The face goes on the "head" group (or "torso" when the body is the head). */
+export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
+  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright";
+  for (const part of b.parts) {
+    if (part.of?.list === "carried" && f.hidden.has(`carried${part.of.i}`)) continue;
+    const q = piecesOf(part.shape, f, v); if (!q.polys.length && !q.behind?.length) continue;
+    const g = part.group === "held" ? `held${part.shape.kind === "solid" ? part.shape.bone : part.shape.rings[0].bone}` : part.group;
+    const add = (name: string, p: Piece) => (m.get(name) ?? m.set(name, []).get(name)!).push(p);
+    if (q.behind?.length) add(g === "skirt" ? "skirt-behind" : g, { part, polys: q.behind, z: q.z, behind: true });
+    if (q.polys.length) add(g, { part, polys: q.polys, z: q.z });
+  }
+  const torso = project(f.bones[`s${Math.floor(b.spine.n / 2)}`].p, v).z, head = project(f.bones.head.p, v).z, size = b.girth(0.5);
+  // an arm that works below the chin is in front of the chest and behind the face, however short the neck
+  const faceZ = Math.max(head, torso + 0.001 * b.H) + (up ? 0.002 * b.H : 0), chin = f.bones.head.p[1] - b.head.h * 0.8, hands = (id: string) => { const l = b.limbs.find((q) => q.id === id)!; return Math.max(f.bones[`${id}.e`].p[1] + l.end * 0.6, f.bones[`${id}.1`]?.p[1] ?? -9); };
+  const rank = (name: string, ps: Piece[]): number => {
+    const z = ps.reduce((s, p) => s + p.z, 0) / ps.length;
+    if (name === "torso") return torso;
+    if (name === "head") return Math.max(head, torso + 0.001 * b.H) + (up ? 0.002 * b.H : 0);
+    if (name === "skirt-behind") return torso - 0.03 * b.H;
+    if (name === "skirt") return torso - 0.0015 * b.H + (f.settle > 0.5 ? 0.001 : 0);
+    if (name === "barrel") return torso - 0.05 * b.H;
+    if (name.startsWith("leg")) { if (b.barrel) return z > project(f.bones.barrel.p, v).z - b.barrel * 0.86 * Math.cos(rad(v.yaw)) * (Number(name.slice(3)) > 1 ? 1 : 0) ? torso - 0.03 * b.H : torso - 0.07 * b.H; if (!up) return z + (z > torso ? size.rx * 0.3 : -size.rx * 0.3); return b.limbs.some((l) => l.id === name && l.kind === "tentacle") ? (z > torso ? torso + 0.001 : torso - 0.01) : torso - 0.01 * b.H + clamp(z - torso, -1, 1) * 0.004; }
+    if (name.startsWith("arm")) { const l = b.limbs.find((q) => q.id === name)!, tip = project(f.bones[`${name}.e`].p, v).z, near = project(f.bones[`${name}.0`].p, v).z; const front = Math.max(tip, near); return l.kind === "wing" && !up ? (l.side < 0 ? torso + size.rx : torso - size.rx) : front > torso + size.rz * 0.35 ? (up && !b.head.onBody && hands(name) < chin ? torso + (faceZ - torso) * mix(0.5, 0.9, clamp((front - torso) / b.H)) : Math.max(front, head + 0.004 * b.H)) : Math.min(front, torso - 0.004 * b.H); }
+    if (name.startsWith("held")) { const i = name.endsWith(".1") ? 1 : name.endsWith(".0") ? 0 : -1; if (i < 0) return head + 0.02; const g = f.joints.graspers[Math.min(i, f.joints.graspers.length - 1)]; return Math.max(project(g.at, v).z, torso) + 0.003; }
+    if (name === "back") { const c = Math.cos(rad(v.yaw)); return c >= 0 ? torso - 0.02 * b.H - (up ? 0.03 : 0) : torso + size.rz; }
+    if (name === "tail") return z > torso + size.rx ? z : torso - 0.05 * b.H;
+    if (name.startsWith("wing")) return name === "wing0" && !up ? torso + size.rx * 1.2 : torso - 0.05 * b.H;
+    return z;
+  };
+  return [...m].map(([name, pieces]) => ({ name, pieces: pieces.sort((a, c) => Number(!!c.behind) - Number(!!a.behind) || a.part.layer - c.part.layer || (a.part.what === "hat" ? 1 : 0) - (c.part.what === "hat" ? 1 : 0)), z: rank(name, pieces) })).sort((a, c) => a.z - c.z);
+}
+/** the box round everything drawn, in the picture's units */
+export function boundsOf(gs: readonly Group[]): { x0: number; y0: number; x1: number; y1: number } {
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const g of gs) for (const p of g.pieces) for (const q of p.polys) for (const [x, y] of q) { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); }
+  return b;
+}
+const inside = (q: readonly P2[], x: number, y: number) => { let s = 0; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (c > 1e-12) { if (s < 0) return false; s = 1; } else if (c < -1e-12) { if (s > 0) return false; s = -1; } } return true; };
+export const covers = (p: Piece, x: number, y: number) => p.polys.some((q) => q.length > 2 && inside(q, x, y));
+/** how far a point is outside a convex outline (below 0: inside) */
+function away(q: readonly P2[], x: number, y: number): number {
+  let d = Infinity; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], ex = b[0] - a[0], ey = b[1] - a[1], wx = x - a[0], wy = y - a[1], t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey || 1)); d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t)); }
+  return inside(q, x, y) ? -d : d;
+}
+/**
+ * Convex pieces melted into one closed outline (or several, holes included: draw them with the even-odd rule). `blend`
+ * is how softly they run into one another and `grow` how far outside them the line goes, both in body units; `cells` is
+ * how finely the longer side is sampled. For ink, stitches, cut paper; plain fills do not need it.
+ */
+export function outlineOf(polys: readonly P2[][], o: { blend?: number; grow?: number; cells?: number } = {}): P2[][] {
+  const ps = polys.filter((q) => q.length > 2); if (!ps.length) return [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const boxes = ps.map((q) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of q) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); } x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); return [a, b, c, d]; });
+  const k = o.blend ?? 0, grow = o.grow ?? 0, cell = Math.max(x1 - x0, y1 - y0) / (o.cells ?? 56) || 1e-3, pad = grow + k + cell * 2; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  const nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1, v = new Float64Array(nx * ny), far = k * 1.5 + grow + cell * 2;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + i * cell, y = y0 + j * cell; let d = far;
+    for (let q = 0; q < ps.length; q++) { const b = boxes[q]; if (x < b[0] - far || x > b[2] + far || y < b[1] - far || y > b[3] + far) continue; const e = away(ps[q], x, y); if (k > 0) { const h = clamp(0.5 + (0.5 * (d - e)) / k); d = mix(d, e, h) - k * h * (1 - h) * 0.6; } else d = Math.min(d, e); }
+    v[j * nx + i] = d - grow;
+  }
+  // walk the zero line through the grid
+  const next = new Map<number, { to: number; p: P2 }>(), edge = (i: number, j: number, s: number): { id: number; p: P2 } => {
+    const [a, b, dx, dy] = s === 0 ? [j * nx + i, j * nx + i + 1, 1, 0] : s === 1 ? [j * nx + i + 1, (j + 1) * nx + i + 1, 0, 1] : s === 2 ? [(j + 1) * nx + i, (j + 1) * nx + i + 1, 1, 0] : [j * nx + i, (j + 1) * nx + i, 0, 1];
+    const t = v[a] / (v[a] - v[b]), ox = s === 1 ? 1 : 0, oy = s === 2 ? 1 : 0; return { id: (dx ? 0 : nx * ny) + a, p: [x0 + (i + ox + dx * t) * cell, y0 + (j + oy + dy * t) * cell] };
+  };
+  const WALK: Record<number, [number, number][]> = { 1: [[3, 0]], 2: [[0, 1]], 3: [[3, 1]], 4: [[1, 2]], 5: [[3, 0], [1, 2]], 6: [[0, 2]], 7: [[3, 2]], 8: [[2, 3]], 9: [[2, 0]], 10: [[0, 1], [2, 3]], 11: [[2, 1]], 12: [[1, 3]], 13: [[1, 0]], 14: [[0, 3]] };
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const c = (v[j * nx + i] < 0 ? 1 : 0) | (v[j * nx + i + 1] < 0 ? 2 : 0) | (v[(j + 1) * nx + i + 1] < 0 ? 4 : 0) | (v[(j + 1) * nx + i] < 0 ? 8 : 0); for (const [a, b] of WALK[c] ?? []) { const A = edge(i, j, a), B = edge(i, j, b); next.set(A.id, { to: B.id, p: A.p }); } }
+  const out: P2[][] = []; while (next.size) { const start = next.keys().next().value!; let id = start; const line: P2[] = []; for (;;) { const q = next.get(id); if (!q) break; line.push(q.p); next.delete(id); id = q.to; if (id === start) break; } if (line.length > 3) out.push(line); }
+  return out;
+}
+/** points as an SVG path, `k` pixels to the body's unit; `soft` draws curves through them */
+export function pathOf(line: readonly P2[], k = 1, soft = false, closed = true): string {
+  const n = (v: number) => (v * k).toFixed(1); if (!line.length) return "";
+  if (!soft || line.length < 4) return line.map((p, i) => `${i ? "L" : "M"}${n(p[0])} ${n(p[1])}`).join("") + (closed ? "Z" : "");
+  const N = line.length, at2 = (i: number) => line[closed ? (i + N) % N : clamp(i, 0, N - 1)]; let s = `M${n(line[0][0])} ${n(line[0][1])}`;
+  for (let i = 0; i < (closed ? N : N - 1); i++) { const a = at2(i - 1), b = at2(i), c = at2(i + 1), d = at2(i + 2); s += `C${n(b[0] + (c[0] - a[0]) / 6)} ${n(b[1] + (c[1] - a[1]) / 6)} ${n(c[0] - (d[0] - b[0]) / 6)} ${n(c[1] - (d[1] - b[1]) / 6)} ${n(c[0])} ${n(c[1])}`; }
+  return s + (closed ? "Z" : "");
+}

@@ -1,4 +1,5 @@
 import { rand } from "../stage/seed";
+import { styleLook } from "../looks";
 
 /**
  * The edit layer's marks (a replay badge, the split screen's divider, the occluder that hides a seam) are drawn in
@@ -22,15 +23,9 @@ export type EditPen = {
 };
 
 const FONT = `"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif`;
-const PENS: Record<string, EditPen> = {
-  flatCartoon: { ink: "#1f1b2e", paper: "#ffd84d", accent: "#e8433a", stroke: 0, radius: 22, wobble: 0, shade: "#231c2b", font: FONT },
-  stickman: { ink: "#111111", paper: "#ffffff", accent: "#111111", stroke: 5, radius: 4, wobble: 0, shade: "#151515", font: FONT },
-  notebookDoodle: { ink: "#22408a", paper: "#fdf8e6", accent: "#d23a3a", stroke: 4, radius: 10, wobble: 1, shade: "#1d2a4d", font: FONT },
-  toonWorld: { ink: "#14202e", paper: "#ffffff", accent: "#ff4f5e", stroke: 0, radius: 26, wobble: 0, shade: "#121a24", font: FONT },
-};
 
 /** the pen of an art style (Flat Cartoon's for any style it does not know) */
-export const penOf = (template: string | undefined): EditPen => PENS[template ?? ""] ?? PENS.flatCartoon;
+export const penOf = (template: string | undefined): EditPen => ({ ...styleLook(template).edit, font: FONT });
 
 /**
  * A rounded box as an SVG path; with wobble the edges are drawn by hand (seeded, so the same on every frame and

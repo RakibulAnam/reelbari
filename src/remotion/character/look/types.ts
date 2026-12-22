@@ -125,7 +125,9 @@ export type LookRecord = {
   hair: { style: HairStyle; color: string };
   headwear: { id: Headwear; color: string; color2?: string };
   face: FaceKit;
-  costume: { id: string; label: string; silhouette: Silhouette; top: Garment; bottom?: Garment; back: BackItem; shoes: Shoes; shoeColor: string };
+  /** what the script itself dressed this person in: kept whatever the seeded picker would have chosen */
+  wear?: Wear;
+  costume: { id: string; label: string; /** the older garment names when they are not the row's own (a bottom borrowed from another costume) */ old?: { top: string; bottom: string }; silhouette: Silhouette; top: Garment; bottom?: Garment; back: BackItem; shoes: Shoes; shoeColor: string };
   /** the colour a viewer remembers them by (their main garment) */
   colour: string;
   /** the one object that names the role (03 §5.1 lever 5), for the director; drawn by the props system, not the look */
@@ -137,7 +139,11 @@ export type LookRecord = {
 };
 
 /** Options for castLook. All optional; nothing here ever throws. */
+/** clothes, hair and extras in the reel schema's own words (vocab.ts HAIRS, TOPS, BOTTOMS, EXTRAS), and a main colour the script names */
+export type Wear = { hair?: string; top?: string; bottom?: string; extras?: readonly string[]; colour?: string };
 export type CastOpts = {
+  /** given clothes win over everything the picker would draw */
+  wear?: Wear;
   /** the reel's seed; with the id (or the text) it fixes every draw */
   seed?: number | string;
   /** a stable id for the person (the cast id); the seed is keyed on it so re-ordering the cast changes nothing */

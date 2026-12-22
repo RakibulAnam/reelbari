@@ -54,7 +54,7 @@ const BASE_POSES = {
   drink: { lean: -2, head: -10, armN: [40, 158], armF: [-6, 4], legN: [3, 0], legF: [-4, 0], hip: STAND_HIP },
   cry: { lean: 10, head: 18, armN: [56, 166], armF: [62, 170], legN: [3, 0], legF: [-4, 0], hip: STAND_HIP - 4 },
   // flat on the floor after a fall, arms flung forward
-  fallen: { lean: 86, head: -24, armN: [160, 176], armF: [146, 168], legN: [-4, 2], legF: [6, -2], hip: 30 },
+  fallen: { lean: 86, head: -24, armN: [160, 176], armF: [146, 168], legN: [-84, -88], legF: [-78, -92], hip: 30 },
   // a kick: the leg swings back while the arms go out, then right through
   kickBack: { lean: 10, head: 4, armN: [-46, -30], armF: [70, 96], legN: [-52, -96], legF: [6, 0], hip: STAND_HIP - 4 },
   kick: { lean: -16, head: -6, armN: [96, 110], armF: [-60, -36], legN: [84, 8], legF: [-10, 0], hip: STAND_HIP + 4 },
@@ -105,7 +105,7 @@ export function poseFor(act: Act, kind: "stand" | "sit" | "lie"): PoseName {
 }
 for (const a of ACTS) poseFor(a, "sit");
 /** cross-legged on the floor, a mat or a pati: the spot is the floor under the hip */
-const GROUND_LEGS = { legN: [80, -96] as [number, number], legF: [78, -100] as [number, number], hip: 20 };
+export const GROUND_LEGS = { legN: [80, -96] as [number, number], legF: [78, -100] as [number, number], hip: 20 };
 /**
  * What an actor is doing on the floor (a mat, a pati, the ground at a prayer or a picnic): the act's upper body over
  * crossed legs. Registered as `ground:<act>` so a stored staging names it like any other pose.

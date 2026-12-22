@@ -13,7 +13,7 @@ import type { ContactKind } from "./contact";
  * 9 to 16 by distance, a follow-through of 10, a topple of 12 with a bounce, an impact burst of 9, a shake of 7.
  */
 /** x, y: where it is on the stage (y is the ground line it is over or on); lift: how high above that ground */
-export type Loose = { id: string; x: number; y: number; lift: number; rot: number };
+export type Loose = { id: string; x: number; y: number; lift: number; rot: number; /** hung on the wall or lying on a piece of the back row: people on the floor are in front of it */ back?: true };
 export type ActionNow = {
   /** things in the air or lying on the ground (not in anybody's hand, not standing in the set) */
   loose: Loose[];
@@ -63,6 +63,10 @@ export const WINDUP = 8, FOLLOW = 10;
 /** frames after the strike: a knocked piece lands (fallen() reaches the floor at 0.72 of its 12 frames), a falling
  *  person hits the floor, a dropped thing hits the ground, a thing that hit something bounces to rest */
 export const TOPPLE_LAND = 9, BODY_LAND = 6, DROP_LAND = 8, BOUNCE_LAND = 7;
+/** the floor under the front row: what is let go of falls to it, however high the hand that let go was sitting */
+const REAL_FLOOR = FLOOR + BASE + 24;
+/** where a dropped thing ends: on the floor by the feet, and clear of the knees of somebody who is sitting up on something */
+const dropAt = (doer: Body, dir: 1 | -1) => { const up = doer.y < REAL_FLOOR - 60; return { x: clamp(doer.x + dir * (up ? 150 : 58) * doer.scale, 50, 1030), y: up ? REAL_FLOOR : doer.y - 4 }; };
 const groundOf = (p: { x: number; w: number }) => ({ x: p.x + p.w / 2, y: FLOOR + BASE - 30 });
 /**
  * Who does an action, to whom or what, and where it is aimed: a person's chest, the upper part of a piece, or out
@@ -131,12 +135,12 @@ export function actionContacts(ac: Action, bodies: Body[], layout: Layout, thing
     return out;
   }
   const id = ac.thing;
-  const fl = aim ? flightOf(ac.kind, doer, dir, aim) : null;
   if (ac.kind === "drop") {
-    const feet = fl?.feet ?? { x: doer.x + dir * 58 * doer.scale, y: doer.y - 4 };
-    out.push({ d: DROP_LAND, kind: "drop", x: feet.x, y: doer.y - 10, strength: weight(id), ...(id ? { thing: id } : {}) });
+    const land = dropAt(doer, dir);
+    out.push({ d: DROP_LAND, kind: "drop", x: land.x, y: land.y - 6, strength: weight(id), ...(id ? { thing: id } : {}) });
     return out;
   }
+  const fl = aim ? flightOf(ac.kind, doer, dir, aim) : null;
   if (!aim || !fl) return out;
   // kick or throw: the foot meets the ball on the action's frame; a throw leaves the hand without a sound
   if (ac.kind === "kick") out.push({ d: 0, kind: "strike", x: fl.from.x, y: fl.from.y, strength: 0.5, ...(id ? { thing: id } : {}) });
@@ -150,13 +154,15 @@ export function actionContacts(ac: Action, bodies: Body[], layout: Layout, thing
   return out;
 }
 
-export function playActions(list: (Action & { f: number; end?: number })[], g: number, bodies: Body[], layout: Layout, thingTall: (id: string) => number, fades?: (id: string) => boolean): ActionNow {
+export function playActions(list: (Action & { f: number; end?: number })[], g: number, bodies: Body[], layout: Layout, thingTall: (id: string) => number, fades?: (id: string) => boolean, bodiesAt?: (frame: number) => Body[]): ActionNow {
   const out: ActionNow = { loose: [], topple: {}, pose: {}, held: {}, stagger: {}, bursts: [], shake: 0, focus: null, lifted: {}, flying: {} };
   const rest = new Map<string, Loose | null>(); // where each travelling thing is now (null = gone from the picture)
   for (const ac of [...list].sort((a, b) => a.f - b.f)) {
     const d = g - ac.f;
     if (d < -26) continue;
-    const { doer, toBody, toPiece, aim, dir } = aimOf(ac, bodies, layout, thingTall);
+    // what has left the hand is on its own: it flies from, and lies, where people were at that frame, wherever they go after
+    const own = d >= 0 && bodiesAt && (ac.kind === "drop" || ac.kind === "kick" || ac.kind === "throw" || ac.kind === "hit");
+    const { doer, toBody, toPiece, aim, dir } = aimOf(ac, own ? bodiesAt(ac.f) : bodies, layout, thingTall);
     const impact = (at: number, x: number, y: number) => { const t = g - at; if (t >= 0 && t < 9) out.bursts.push({ x, y, age: t }); if (t >= 0 && t < 7) out.shake = (t % 2 ? -1 : 1) * (1 - t / 7); };
     const knock = (at: number) => {
       const t = g - at;
@@ -201,7 +207,6 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
       continue;
     }
     const id = ac.thing!;
-    const { feet } = flightOf(ac.kind, doer, dir, aim ?? { x: doer.x, y: doer.y });
     if (ac.kind === "give") {
       if (d < 4) { out.held[ac.who!] = id; } else { out.held[ac.who!] = null; if (toBody) out.held[toBody.who] = id; }
       rest.set(id, null);
@@ -211,10 +216,11 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
     if (ac.kind === "drop") {
       if (d < 0) { out.held[ac.who!] = id; rest.set(id, null); continue; }
       out.held[ac.who!] = null;
-      const t = clamp(d / 8), bounce = d > 8 ? Math.abs(Math.sin((d - 8) / 3)) * 26 * Math.exp(-(d - 8) / 5) : 0;
-      rest.set(id, { id, x: feet.x, y: doer.y - 4, lift: lerp(300 * doer.scale, 0, t * t) + bounce, rot: d < 14 ? d * 22 : 310 });
+      const t = clamp(d / 8), bounce = d > 8 ? Math.abs(Math.sin((d - 8) / 3)) * 26 * Math.exp(-(d - 8) / 5) : 0, land = dropAt(doer, dir), high = land.y - doer.y + 300 * doer.scale;
+      // it turns over once and comes to lie on its side, not standing on a corner
+      rest.set(id, { id, x: lerp(doer.x + dir * 58 * doer.scale, land.x, t), y: land.y, lift: lerp(high, 0, t * t) + bounce, rot: -dir * 270 * (1 - (1 - clamp(d / 15)) ** 2) });
       if (d < 16) out.pose[ac.who!] = { name: "startled", w: clamp(d / 3) * clamp((16 - d) / 6) };
-      impact(ac.f + DROP_LAND, feet.x, doer.y - 10);
+      impact(ac.f + DROP_LAND, land.x, land.y - 6);
       continue;
     }
     // kick or throw
@@ -251,7 +257,9 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
     // a spell, a puff of smoke or a ball of light (a thing that floats) bursts on impact; it does not lie on the road for the rest of the scene
     if (fades?.(id)) { rest.set(id, t2 < 3 ? { id, x: aim.x, y: aim.ground, lift: aim.ground - aim.y, rot: 0 } : null); continue; }
     const back = -dir * Math.min(t2 * 9, 150);
-    rest.set(id, { id, x: aim.x + back, y: aim.ground, lift: Math.max(0, (aim.ground - aim.y) * (1 - clamp(t2 / 7)) ** 2 + Math.abs(Math.sin(t2 / 3.2)) * 44 * Math.exp(-t2 / 7)), rot: t2 < 24 ? (T + t2) * 30 * -dir : 700 });
+    // it rolls on to the next quarter turn and lies there
+    const r0 = T * 30, r1 = (Math.ceil((r0 + 400) / 360) * 360 + 90);
+    rest.set(id, { id, x: aim.x + back, y: aim.ground, lift: Math.max(0, (aim.ground - aim.y) * (1 - clamp(t2 / 7)) ** 2 + Math.abs(Math.sin(t2 / 3.2)) * 44 * Math.exp(-t2 / 7)), rot: -dir * lerp(r0, r1, 1 - (1 - clamp(t2 / 24)) ** 2) });
   }
   for (const [id, l] of rest) if (l && !Object.values(out.held).includes(id)) out.loose.push(l);
   return out;

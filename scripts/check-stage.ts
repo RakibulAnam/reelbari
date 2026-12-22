@@ -7,7 +7,10 @@
  *  - the studio (src/lib/studio) repairs what its staff answer, and stages a reel whatever the provider does.
  *   npx tsx scripts/check-stage.ts
  */
-import { LAUNCH_TEMPLATES, SceneTimelineSchema } from "../src/remotion/schema";
+import { LAUNCH_TEMPLATES, SceneTimelineSchema, TEMPLATE_IDS, type TemplateId } from "../src/remotion/schema";
+import { LOOKS } from "../src/remotion/looks";
+import { scene3D } from "../src/remotion/stage3d/lazy";
+import { WRITING } from "../src/lib/looks";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { BASE, CM, FLOOR, PIECES, frameOf, layoutSet, partOver, W } from "../src/remotion/stage/catalog";
 import { DEMO_BUILDS } from "./demo-builds";
@@ -40,9 +43,11 @@ let failed = 0;
 const ok = (cond: unknown, what: string) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); if (!cond) failed++; };
 
 ok(Object.keys(PIECES).every((k) => k === "thing" || ART[k]), "every kit piece has a 2D drawing");
-const TWO_D = ["flatCartoon", "notebookDoodle", "stickman"], THREE_D = ["toonWorld"];
-ok(TWO_D.every((s) => ART_STYLES[s]), "every 2D art style has its own drawing style");
-ok(LAUNCH_TEMPLATES.every((s) => TWO_D.includes(s) || THREE_D.includes(s)), "every art style on offer plays on the stage");
+const ids = [...TEMPLATE_IDS] as TemplateId[];
+ok(ids.every((s) => LOOKS[s]?.id === s), "every art style is described in its own file, under its own id");
+ok(ids.every((s) => (LOOKS[s].threeD ? !!scene3D(s) && !ART_STYLES[s] : !!ART_STYLES[s] && !scene3D(s))), "every 2D art style has its own drawing style, every 3D one its own stage");
+ok(new Set(LAUNCH_TEMPLATES).size === LAUNCH_TEMPLATES.length && LAUNCH_TEMPLATES.every((s) => ids.includes(s)), "every art style on offer plays on the stage");
+ok(ids.every((s) => SAMPLE_TIMELINES[s].template === s && WRITING[s].palettes.length >= 3 && WRITING[s].guide.staging.length > 0), "every art style has a sample, palettes and a staging guide");
 
 const room = layoutSet({ place: "room", light: "night", wall: "#bfe0d2", floor: "#b9644c", backdrop: "none", pieces: [{ id: "bed", kind: "bed", x: 30 }, { id: "door", kind: "door", x: 86 }, { id: "sofa", kind: "sofa", x: 50 }, { id: "window", kind: "window", x: 84 }, { id: "clock", kind: "clock", x: 60 }] });
 const back = room.placed.filter((p) => p.def.row === "back").sort((a, b) => a.x - b.x);

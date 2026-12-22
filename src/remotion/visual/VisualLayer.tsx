@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import type { Scene, SceneTimeline, TemplateId } from "../schema";
+import type { Scene, SceneTimeline } from "../schema";
+import { LOOKS, type VisualCard } from "../looks";
 import { VisualView, type VisualLook } from "./VisualView";
 
 /**
@@ -17,17 +18,11 @@ const lum = (hex: string) => {
 };
 const contrast = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
-type Base = { ink: string; paper: string; line: number; text?: string };
-const BASES: Partial<Record<TemplateId, Base>> = {
-  stickman: { ink: "#1d1b1a", paper: "#f7f2e6", line: 5 },
-  notebookDoodle: { ink: "#2f5fc6", paper: "#fbf6ea", line: 5, text: "#1f2f5c" },
-  flatCartoon: { ink: "#2a1d14", paper: "#f4ead8", line: 4 },
-  toonWorld: { ink: "#1a1033", paper: "#fffaf0", line: 6 },
-};
+type Base = VisualCard;
 const DARK: Base = { ink: "#f4f1ea", paper: "#12141f", line: 4, text: "#f4f1ea" };
 
 export function lookFor(timeline: SceneTimeline): VisualLook {
-  const b = BASES[timeline.template] ?? DARK;
+  const b = LOOKS[timeline.template]?.visual ?? DARK;
   // the focus colour: the theme colour that reads best on this style's card; the second colour is the next best
   const pool = [timeline.theme.primary, timeline.theme.secondary, timeline.theme.accent, "#e2453c", "#2f8a5a", "#3f6fd6"];
   const ranked = [...new Set(pool)].sort((a, c) => contrast(c, b.paper) - contrast(a, b.paper)).filter((c) => contrast(c, b.paper) >= 2.6);

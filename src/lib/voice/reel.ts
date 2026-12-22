@@ -4,6 +4,7 @@ import type { SceneTimeline } from "../../remotion/schema";
 import { gate } from "../limit";
 import { voiceScene } from "./index";
 import { withVoiceSignal } from "./abort";
+import { VoiceDayLimit } from "./gemini";
 
 type Scene = SceneTimeline["scenes"][number];
 export type VoicedScene = Awaited<ReturnType<typeof voiceScene>>;
@@ -15,6 +16,7 @@ const TRY_MS = 40_000;
 /**
  * Voices one line with up to three tries, each started only while `deadline` leaves room for it. Returns null when
  * every try failed: the caller then gives the line a silent track (silentLine), so one bad line never fails the reel.
+ * Throws only VoiceDayLimit: today's requests are used up, and the reel's voices wait for tomorrow.
  */
 export async function voiceWithRetry(timeline: SceneTimeline, asWritten: Scene, deadline: number): Promise<{ result: VoicedScene | null; error?: unknown }> {
   // the user's own script is stored as they typed it; what the voice reads has its digits as words and no emoji
@@ -35,6 +37,7 @@ export async function voiceWithRetry(timeline: SceneTimeline, asWritten: Scene, 
       });
       return { result };
     } catch (e) {
+      if (e instanceof VoiceDayLimit) throw e;
       lastErr = e;
       if (attempt < 2) await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }

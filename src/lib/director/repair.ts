@@ -1,5 +1,6 @@
 import { fliesByName } from "../../remotion/stage/airborne";
 import { CAST_IDS, CharacterSchema, type Character, type Scene, type SceneTimeline, type Thing } from "../../remotion/schema";
+import { isThreeD } from "../../remotion/looks";
 import { CONTRACT } from "./contract";
 import type { Budget, Mode } from "./plan";
 
@@ -155,7 +156,9 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
         fix(null, `"${ref}" is not one of the characters; used ${characters[0].id}.`);
       }
     }
-    while (characters.length < c.characters[0] && input.production?.people !== "guide") {
+    // (a tale told by animals has its cast in its things: nobody is added to it)
+    const voiced = things.filter((t) => t.voice?.trim()).length;
+    while (characters.length + voiced < c.characters[0] && input.production?.people !== "guide") {
       const base = STAND_INS.find((x) => !characters.some((ch) => ch.id === x.id))!;
       characters.push(base);
       fix(null, `This style needs at least ${c.characters[0]} characters; added ${base.id}.`);
@@ -191,7 +194,8 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
         if (c.spokenByCast) fix(n, `No speaker; gave the line to ${next.speaker}.`);
       }
       if (c.spokenByCast) {
-        if (!next.cast.length) {
+        // a shot of the script's own with only a creature in it stays the creature's
+        if (!next.cast.length && !(s.shot && next.props.some((p) => things.some((t) => t.id === p.thing?.toLowerCase() && t.voice?.trim())))) {
           next.cast = lastCast.length ? lastCast.map((a) => ({ ...a })) : ids.slice(0, 2).map((who) => ({ who, mood: "neutral" as const, pose: "idle" as const }));
           fix(n, "Nobody was on screen; brought the cast in.");
         }
@@ -204,7 +208,7 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
       const targets = new Set([...ids, ...next.props.map((p) => p.id), "left", "right", "center", "centre"]);
       next.actions = s.actions
         .map((a) => ({ ...a, who: map(a.who), to: a.to && !targets.has(slug(a.to)) ? (byKey.get(slug(a.to)) ?? "") : a.to ? slug(a.to) : "" }))
-        .filter((a, k, arr) => (onScreen.has(a.who) || input.template === "toonWorld") && arr.findIndex((b) => b.who === a.who && b.do === a.do) === k);
+        .filter((a, k, arr) => (onScreen.has(a.who) || isThreeD(input.template)) && arr.findIndex((b) => b.who === a.who && b.do === a.do) === k);
       if (next.actions.length < s.actions.length) fix(n, "Dropped actions for people who are not in the scene.");
       next.props = s.props.map((p, k) => {
         let at = p.at ?? "center";

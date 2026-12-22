@@ -1,6 +1,7 @@
 import React from "react";
+import { handOf } from "../looks";
 import { restyle, type Paint } from "../stage/restyle";
-import { artStyle } from "../stage/styles";
+import { artStyle } from "../stage/styles/registry";
 import { clamp, mix, placeLight, seen, type PlaceLight } from "./light";
 import { partOf, type Ctx, type StyleKey } from "./parts";
 import type { LayerName, PartUse, PlacePlan, PlanLayer } from "./types";
@@ -39,7 +40,7 @@ const W = 1080, H = 1920;
 const INK = "#1d1b2e";
 const LINE: Record<LayerName, number> = { sky: 0, far: 0, mid: 3.2, ground: 3, near: 4, framers: 4.5 };
 const HAZE_SOFT: Record<LayerName, number> = { sky: 0, far: 0.35, mid: 0.12, ground: 0, near: 0, framers: 0 };
-const styleKey = (s?: string): StyleKey => (s === "stickman" ? "stick" : s === "notebookDoodle" ? "doodle" : "flat");
+const styleKey = (s?: string): StyleKey => handOf(s);
 const DOODLE_PAPER = "#fbf6e6", DOODLE_PEN = "#1f3aa0", STICK_PAGE = "#f3f2ee", STICK_NIGHT = "#14151c";
 
 /** the light indoors: at night the room's own lights are on unless the place is abandoned */

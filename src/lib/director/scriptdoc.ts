@@ -11,12 +11,17 @@
  * that add up, speakers that exist, a length that fits), and the engine's scenes are worked out from it here, in
  * code: one scene per spoken line, a silent scene for a section where nobody speaks, every section's own seconds.
  */
-import { DOC_ITEM_KINDS, ScriptDocSchema, type DocItem, type DocSection, type ScriptDoc } from "@/remotion/schema";
+import { DOC_DOS, DOC_ITEM_KINDS, DOC_REACTS, ScriptDocSchema, type DocItem, type DocReact, type DocSection, type SceneAct, type SceneReact, type ScriptDoc } from "@/remotion/schema";
 import type { Weather } from "@/remotion/stage/types";
 import type { Budget } from "./plan";
 import { countWords, SPOKEN_WPS } from "./plan";
 import { headlineFrom } from "./brief";
+import { FIXED_SOUNDS, recipeFromWords } from "./soundwords";
 import type { Storyboard } from "./storyboard";
+
+export { recipeFromWords } from "./soundwords";
+/** The faces a line can be said with, in the words the script uses (the stage's own nine). */
+export const DOC_MOODS = ["neutral", "happy", "sleepy", "shock", "nervous", "stern", "deadpan", "sad", "angry"] as const;
 
 // ───────────── what the writer is asked for ─────────────
 
@@ -34,11 +39,16 @@ export function docJsonSchema(seconds: number, soundNames: string[]): Record<str
   const item = {
     type: "object",
     properties: {
-      kind: { type: "string", description: `one of ${DOC_ITEM_KINDS.join(" | ")}: "visual = what the camera sees; action = what somebody physically does; line = somebody speaks; sfx = a sound; text = words shown on screen` },
-      who: { type: "string", description: "line only: the cast id who speaks, or \"narrator\"" },
+      kind: { type: "string", description: `one of ${DOC_ITEM_KINDS.join(" | ")}: visual = what the camera sees; action = what somebody physically does; line = somebody speaks; react = how somebody silent takes it; sfx = a sound; text = words shown on screen` },
+      who: { type: "string", description: "action, react, line: the cast id who does it or says it (a line may be \"narrator\")" },
+      do: { type: "string", description: `action: one of ${DOC_DOS.join(" | ")}. react: one of ${DOC_REACTS.join(" | ")}` },
+      thing: { type: "string", description: "action: the object it is done with, in 1 to 3 plain words, when there is one" },
+      to: { type: "string", description: "action: towards whom (a cast id) or what, when there is one" },
+      present: { type: "array", items: { type: "string" }, description: "visual: the cast ids who are in the picture, at most 3" },
+      mood: { type: "string", description: `line: the speaker's face, one of ${DOC_MOODS.join(" | ")}` },
       how: { type: "string", description: "line only: how it is said, in a few words (whispering, shouting over the rain)" },
       text: { type: "string", description: "the visual, the action, the exact spoken words, the sound, or the words on screen" },
-      ...(soundNames.length ? { sound: { type: "string", description: `sfx only: the designed sound that plays, one of: ${soundNames.join(" | ")}` } } : {}),
+      sound: { type: "string", description: `sfx only: the sound that plays, one of: ${[...soundNames, ...Object.keys(FIXED_SOUNDS)].join(" | ")}` },
     },
     required: ["kind", "text"],
   };
@@ -50,7 +60,7 @@ export function docJsonSchema(seconds: number, soundNames: string[]): Record<str
       sections: {
         // counts live in the prompt and the code: limits inside a schema make it too large for the provider to serve
         type: "array", description: `${shape.sections[0]} to ${shape.sections[1]} sections`,
-        items: { type: "object", properties: { start: { type: "number" }, end: { type: "number" }, name: { type: "string" }, items: { type: "array", items: item } }, required: ["start", "end", "name", "items"] },
+        items: { type: "object", properties: { start: { type: "number" }, end: { type: "number" }, name: { type: "string" }, place: { type: "string", description: "where it happens: a SET's name when sets are given, else 1 to 4 plain words" }, items: { type: "array", items: item } }, required: ["start", "end", "name", "items"] },
       },
       notes: { type: "array", items: { type: "object", properties: { label: { type: "string" }, text: { type: "string" } }, required: ["label", "text"] } },
     },
@@ -62,12 +72,13 @@ export function docJsonSchema(seconds: number, soundNames: string[]): Record<str
 export function docFormatRules(seconds: number, budget: Budget, lang: string): string {
   const shape = docShape(seconds);
   return `THE SCRIPT FORMAT. You write the reel as a TIMED SHOT LIST, the way a director writes a reel, never as a list of lines:
-- ${shape.sections[0]} to ${shape.sections[1]} SECTIONS. Each has a time range in seconds (start, end: the first starts at 0, each starts where the one before ended, the last ends at ${seconds}) and a short name for what it does in the story ("The Hook", "The Ambush", "The Twist", "The Payoff"), in ${lang}. A section is as long as what happens in it: a punchline section can be 4 seconds, a fight 15.
+- ${shape.sections[0]} to ${shape.sections[1]} SECTIONS. Each has a time range in seconds (start, end: the first starts at 0, each starts where the one before ended, the last ends at ${seconds}) and a short name for what it does in the story ("The Hook", "The Ambush", "The Twist", "The Payoff"), in ${lang}. A section is as long as what happens in it: a punchline section can be 4 seconds, a fight 15. place = where it happens; the same place keeps the same words.
 - Inside a section, ITEMS in the order they happen:
-  visual: what the camera SEES: the place, the light, who is there, how it is framed ("Wide shot", "Close-up on his hands"). Every section starts with one. Concrete and drawable: name the people, the objects, the weather, where things are.
-  action: ONE thing somebody physically does that the viewer must see ("He pulls a bamboo wand from his backpack", "The cans topple"). Real verbs, real objects. Several actions are several items.
-  line: somebody SPEAKS. who = the cast id (or "narrator" for a voice-over), how = how it is said in a few words, text = the exact words, in ${lang}. Short, punchy, in character: a line is said in one breath.
-  sfx: a sound the viewer hears ("A crisp whoosh and sizzle"). ${"Name the designed sound in `sound` when one fits."}
+  visual: what the camera SEES: the place, the light, who is there, how it is framed ("Wide shot", "Close-up on his hands"). Every section starts with one. Concrete and drawable: name the people, the objects, the weather, where things are. present = the cast ids of everybody in the picture (at most 3).
+  action: ONE thing ONE person physically does that the viewer must see ("He pulls a bamboo wand from his backpack"). Real verbs, real objects. Several actions are several items. EVERY action says who does it (who = the cast id; for an object that moves by itself, its plain name), what (do = one of ${DOC_DOS.join(", ")}), with which object (thing) and towards whom or what (to) when there is one. The animators draw it from these, not from the sentence.
+  line: somebody SPEAKS. who = the cast id (or "narrator" for a voice-over), mood = the face (${DOC_MOODS.join(", ")}; moods CHANGE through the story), how = how it is said in a few words, text = the exact words, in ${lang}. Short, punchy, in character: a line is said in one breath.
+  react: how somebody SILENT takes it: who, do = one of ${DOC_REACTS.join(", ")}, text = the same in a few words. Where it helps, 0 to 3 in a reel.
+  sfx: a sound the viewer hears ("A crisp whoosh and sizzle"). sound = the name of the designed or standard sound that fits.
   text: words shown on screen (a title card, a sign, a phone notification). Rarely.
 - SPOKEN WORDS for the whole reel: at most ${budget.words} (aim ${budget.aimWords}); at most ${shape.lines} lines. Talking takes ${SPOKEN_WPS} words a second, and the action needs time too: a section with a fight or a chase has few words, and a section may have none.
 - The story is SHOWN: what happens is an action the viewer sees, not something a line reports. A narrator line only bridges what cannot be shown.
@@ -79,21 +90,22 @@ export const DOC_EXAMPLE: ScriptDoc = ScriptDocSchema.parse({
   title: "The Last Bus",
   format: "15-second vertical reel (9:16)",
   sections: [
-    { start: 0, end: 4, name: "The Hook", items: [
-      { kind: "visual", text: "Night. A rain-soaked bus stop under one flickering tube light. RAFI (22), soaked, clutches a paper bag of jilapi." },
-      { kind: "action", text: "The last bus pulls away right in front of him." },
-      { kind: "sfx", text: "A long bus horn fading into the rain." },
+    { start: 0, end: 4, name: "The Hook", place: "bus stop", items: [
+      { kind: "visual", present: ["rafi"], text: "Night. A rain-soaked bus stop under one flickering tube light. RAFI (22), soaked, clutches a paper bag of jilapi." },
+      { kind: "action", who: "bus", do: "exit", text: "The last bus pulls away right in front of him." },
+      { kind: "sfx", sound: "car horn", text: "A long bus horn fading into the rain." },
     ] },
-    { start: 4, end: 10, name: "The Chase", items: [
-      { kind: "visual", text: "Wide shot down the street. Puddles everywhere." },
-      { kind: "action", text: "Rafi sprints after the bus, jilapi bag held high above the water." },
-      { kind: "line", who: "rafi", how: "panting, shouting", text: "Mama, stop! I have jilapi for everyone!" },
-      { kind: "action", text: "The bus brakes hard. The whole bus turns to look at him." },
+    { start: 4, end: 10, name: "The Chase", place: "road", items: [
+      { kind: "visual", present: ["rafi"], text: "Wide shot down the street. Puddles everywhere." },
+      { kind: "action", who: "rafi", do: "run", thing: "jilapi bag", to: "bus", text: "Rafi sprints after the bus, jilapi bag held high above the water." },
+      { kind: "line", who: "rafi", mood: "nervous", how: "panting, shouting", text: "Mama, stop! I have jilapi for everyone!" },
+      { kind: "action", who: "conductor", do: "look", to: "rafi", text: "The bus brakes hard. The conductor leans out and looks at him." },
     ] },
-    { start: 10, end: 15, name: "The Payoff", items: [
-      { kind: "visual", text: "Inside the bus. Every passenger holds out a hand." },
-      { kind: "line", who: "conductor", how: "deadpan", text: "Fare is one jilapi each." },
-      { kind: "action", text: "Rafi stares into his now-empty bag." },
+    { start: 10, end: 15, name: "The Payoff", place: "inside the bus", items: [
+      { kind: "visual", present: ["rafi", "conductor"], text: "Inside the bus. The conductor holds out an open hand." },
+      { kind: "line", who: "conductor", mood: "deadpan", how: "deadpan", text: "Fare is one jilapi each." },
+      { kind: "action", who: "rafi", do: "look", thing: "jilapi bag", text: "Rafi stares into his now-empty bag." },
+      { kind: "react", who: "conductor", do: "laugh", text: "The conductor laughs with his mouth full." },
     ] },
   ],
   notes: [{ label: "Pacing", text: "Let the rain and the horn carry the first four seconds; the joke lands on the empty bag." }],
@@ -121,6 +133,25 @@ export const FORMAT_RESIDUE = /[{}<>|\\]|\[[^\]]*\]|"\s*:|\b(?:kind|who|how|sfx|
 
 const NARRATOR = /^(?:narrator|narration|vo|v\.o\.?|voice ?over|voice-over|ন্যারেটর|বর্ণনাকারী|কথক)$/i;
 export type CastRef = { id: string; name?: string };
+
+const BANGLA = /[\u0980-\u09FF]/;
+/** a reaction written with no words of its own still reads as a sentence on the script page */
+const REACT_TEXT: Record<DocReact, [string, string]> = {
+  laugh: ["laughs out loud", "হেসে ওঠে"], shock: ["freezes in shock", "চমকে ওঠে"], cheer: ["cheers", "আনন্দে লাফিয়ে ওঠে"], facepalm: ["buries a face in one hand", "কপালে হাত দেয়"], jeer: ["jeers", "টিটকারি দেয়"],
+  clap: ["claps", "হাততালি দেয়"], worry: ["looks worried", "চিন্তায় পড়ে যায়"], cry: ["starts to cry", "কেঁদে ফেলে"], angry: ["gets angry", "রেগে যায়"],
+};
+/** The raw script with every reaction given its words (the format keeps no item without text). */
+function withReactText(raw: unknown, nameOf: (who: string) => string): unknown {
+  const o = raw as { sections?: unknown };
+  if (!o || typeof o !== "object" || !Array.isArray(o.sections)) return raw;
+  const said = (o.sections as { items?: { kind?: unknown; text?: unknown }[] }[]).flatMap((s) => (Array.isArray(s?.items) ? s.items : [])).map((i) => (i && i.kind === "line" ? String(i.text ?? "") : "")).join(" ");
+  const bn = BANGLA.test(said);
+  return { ...o, sections: (o.sections as { items?: unknown }[]).map((s) => (s && Array.isArray(s.items) ? { ...s, items: (s.items as Record<string, unknown>[]).map((i) => {
+    if (!i || typeof i !== "object" || i.kind !== "react" || (typeof i.text === "string" && i.text.trim())) return i;
+    const words = REACT_TEXT[String(i.do ?? "").trim().toLowerCase() as DocReact];
+    return words ? { ...i, text: `${nameOf(String(i.who ?? ""))} ${words[bn ? 1 : 0]}${bn ? "।" : "."}`.trim() } : i;
+  }) } : s)) };
+}
 export const slugId = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "").slice(0, 20);
 
 /**
@@ -129,9 +160,9 @@ export const slugId = (v: string) => v.toLowerCase().normalize("NFKD").replace(/
  * times start at 0, follow on, and end at the reel's length.
  */
 export function repairDoc(raw: unknown, seconds: number, cast: CastRef[]): { doc: ScriptDoc; added: { id: string; name: string }[] } {
-  const doc = ScriptDocSchema.parse(raw ?? {});
-  const added: { id: string; name: string }[] = [];
   const key = (v: string) => v.trim().toLowerCase();
+  const doc = ScriptDocSchema.parse(withReactText(raw, (w) => cast.find((c) => key(c.id) === key(w))?.name ?? w) ?? {});
+  const added: { id: string; name: string }[] = [];
   const idOf = (who: string): string => {
     const w = stripMd(who).replace(/\(.*?\)/g, "").trim();
     if (!w || NARRATOR.test(w)) return "narrator";
@@ -144,13 +175,35 @@ export function repairDoc(raw: unknown, seconds: number, cast: CastRef[]): { doc
     added.push({ id, name: w.slice(0, 24) });
     return id;
   };
+  // who does something: a cast member by id or name, else the words as written (a bus that drives off is nobody's
+  // new cast member, so nobody is added here)
+  const doerOf = (who: string): string => {
+    const w = stripMd(who).replace(/\(.*?\)/g, "").trim();
+    if (!w || NARRATOR.test(w)) return "";
+    const all = [...cast, ...added], parts = key(w).split(/[\s_-]+/);
+    return (all.find((c) => key(c.id) === key(w) || (c.name && key(c.name) === key(w))) ?? all.find((c) => parts.includes(key(c.id)) || (c.name && parts.includes(key(c.name)))))?.id ?? key(w).slice(0, 24);
+  };
+  // an action that forgot its doer but opens with a cast member's name ("রাফি ফাইলটা ফেলে দেয়") has one
+  const opens = (text: string): string => {
+    const t = key(text);
+    return [...cast, ...added].filter((c) => [c.name ?? "", c.id].some((n) => n.length > 1 && t.startsWith(key(n)) && !/^[\p{L}\p{M}\p{N}]/u.test(t.slice(key(n).length)))).sort((a, b) => (b.name ?? b.id).length - (a.name ?? a.id).length)[0]?.id ?? "";
+  };
+  // the speakers first: somebody who acts in section 1 and speaks in section 3 is one person
+  for (const s of doc.sections) for (const it of s.items) if (it.kind === "line") it.who = idOf(it.who ?? "");
   const names = doc.sections.map((s) => stripMd(s.name));
   const tidy = (t: string) => dropLabelTail(stripMd(t), names);
   let sections: DocSection[] = doc.sections
     .map((s) => ({
       ...s,
       name: stripMd(s.name) || "",
-      items: s.items.map((it) => ({ ...it, text: it.kind === "line" ? unquote(tidy(unquote(it.text))) : tidy(it.text), who: it.kind === "line" ? idOf(it.who ?? "") : "", how: it.kind === "line" ? stripMd(it.how ?? "").slice(0, 60) : "" })).filter((it) => it.text),
+      items: s.items.map((it) => {
+        const text = it.kind === "line" ? unquote(tidy(unquote(it.text))) : tidy(it.text), does = it.kind === "action" || it.kind === "react";
+        return {
+          ...it, text, who: it.kind === "line" ? it.who : does ? doerOf(it.who ?? "") || opens(text) : "", how: it.kind === "line" ? stripMd(it.how ?? "").slice(0, 60) : "",
+          do: does ? it.do : undefined, thing: does ? it.thing : undefined, to: does && it.to ? doerOf(it.to) || undefined : undefined, mood: it.kind === "line" ? it.mood?.toLowerCase() : undefined,
+          present: it.kind === "visual" && it.present ? [...new Set(it.present.map(doerOf).filter(Boolean))] : undefined,
+        };
+      }).filter((it) => it.text),
     }))
     .filter((s) => s.items.length);
   sections.sort((a, b) => a.start - b.start);
@@ -172,10 +225,30 @@ export function retime(sections: DocSection[], seconds: number): DocSection[] {
     const len = Math.round(((spans[i] * seconds) / total) * 2) / 2;
     const start = at;
     at = i === sections.length - 1 ? seconds : Math.min(seconds, at + Math.max(2, len));
-    return { ...s, start, end: at, name: s.name || `Part ${i + 1}` };
+    return { ...s, start, end: at, name: s.name || partName(i, sections.some((x) => x.items.some((it) => it.kind === "line" && BANGLA.test(it.text)))) };
   });
 }
+const bnDigits = (n: number) => String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
+const partName = (i: number, bn: boolean) => (bn ? `অংশ ${bnDigits(i + 1)}` : `Part ${i + 1}`);
 
+/** the writer's stock section names, and what a Bangla script page calls them */
+const NAMES_BN: [RegExp, string][] = [
+  [/hook|opening|\bstart|intro|beginning/i, "শুরু"], [/twist|\bturn|reveal|surprise/i, "মোড় ঘোরে"], [/payoff|punch ?line|ending|\bend\b|finale|conclusion|resolution|aftermath/i, "শেষ কথা"],
+  [/chase|escape|\brun/i, "ছুটোছুটি"], [/trouble|problem|conflict|crisis|clash|fight|ambush/i, "ঝামেলা"], [/build|rising|escalat|tension|stakes/i, "উত্তেজনা"], [/set ?-?up|scene/i, "পরিস্থিতি"], [/plan|decision|choice/i, "সিদ্ধান্ত"],
+];
+/** Section names in the reel's own language: a Bangla reel never shows "The Hook" (also a pasted script's own page). */
+export function nameSections(doc: ScriptDoc, lang: "bn" | "en"): void {
+  if (lang !== "bn") return;
+  const used = new Set<string>();
+  doc.sections.forEach((s, i) => {
+    if (!BANGLA.test(s.name)) { const hit = NAMES_BN.find(([re, bn]) => re.test(s.name) && !used.has(bn))?.[1]; s.name = hit ?? partName(i, true); }
+    used.add(s.name);
+  });
+}
+/** a section name that only says which part it is: fine on the script page, never shown on screen */
+const PLAIN_NAME = new RegExp(`^(?:(?:অংশ|Part)\\s*[\\d০-৯]+|${NAMES_BN.map(([, bn]) => bn).join("|")})$`);
+
+export const WHO_DOES = "These actions do not say who does what";
 /** What only a writer can put right in a script: told back to it once, in plain words. */
 export function docProblems(doc: ScriptDoc, budget: Budget, lang: "bn" | "en", keepWords: boolean): string[] {
   const out: string[] = [];
@@ -186,6 +259,10 @@ export function docProblems(doc: ScriptDoc, budget: Budget, lang: "bn" | "en", k
   if (!keepWords && lines.length > shape.lines + 2) out.push(`The script has ${lines.length} spoken lines; a ${budget.seconds}-second reel has room for ${shape.lines}. Merge or cut lines.`);
   doc.sections.forEach((s, i) => { if (!s.items.some((x) => x.kind === "visual")) out.push(`Section ${i + 1} ("${s.name}") has no visual: start it with what the camera sees.`); });
   if (!keepWords && !doc.sections.some((s) => s.items.some((x) => x.kind === "action"))) out.push("Nothing physically happens: the story must be SHOWN. Write the actions the viewer sees.");
+  // who does it is asked for once, by the writer: a guess here would be drawn as if the script had said it
+  const acts = doc.sections.flatMap((s) => s.items.filter((i) => i.kind === "action" || i.kind === "react"));
+  const nobody = acts.filter((i) => !i.who || !i.do);
+  if (nobody.length) out.push(`${WHO_DOES}: ${nobody.slice(0, 4).map((i) => `"${i.text.slice(0, 60)}"`).join(", ")}. Every action and react has \`who\` (a cast id, or the plain name of an object that moves by itself) and \`do\` (one of ${DOC_DOS.join(", ")}; a react: ${DOC_REACTS.join(", ")}), and \`thing\` and \`to\` when there is one.`);
   const stray = keepWords ? [] : lines.filter((l) => FORMAT_RESIDUE.test(l.text));
   if (stray.length) out.push(`These spoken lines contain formatting text that would be read aloud: ${stray.slice(0, 3).map((l) => `"${l.text.slice(0, 60)}"`).join(", ")}. A line's text is only the words the person says.`);
   if (lang === "bn") {
@@ -245,11 +322,23 @@ export type DerivedScene = {
   /** the weather the script names for this section (null = it names none: the place's weather carries on;
    *  "clear" = it moves on to a new day or the rain stops, so the place's rain ends) */
   weather: Weather | "clear" | null;
+  /** what people do here and how they take it, as the script says it (never worked out from words) */
+  acts: SceneAct[]; reacts: SceneReact[];
+  /** who is in the picture, the speaker first, each with the face the script gives them (absent: the script does not say) */
+  cast?: { who: string; mood: string; pose: string }[];
+  /** everybody who can be seen in this shot, when the script says who is in its pictures (absent: it does not say).
+   *  Whoever is not in it has left, is somewhere else, or is only heard. */
+  present?: string[];
+  /** the living things (an animal, a ghost) in the picture */
+  props?: { id: string; kind: "custom"; thing: string; at: string }[];
+  /** where it happens, in the script's words: a set's name, or a few plain words ("" = not said) */
+  set: string;
 };
+/** the script's faces in the words an actor's mood is kept in (vocab.ts MOODS) */
+const FACE: Record<string, string> = { sleepy: "sad", nervous: "worried", stern: "angry", deadpan: "neutral" };
 
 /** a section that moves on in time or says the rain is over: the place's earlier rain does not carry into it */
 const CLEARED = /\b(?:rain (?:has )?(?:stopped|stops|cleared|is over)|after the rain|sun(?:ny|shine|lit)?\b(?! ?set)|clear (?:sky|skies|day|morning)|next (?:morning|day)|the (?:morning|day) after|following (?:morning|day))\b|বৃষ্টি থেমে|বৃষ্টি থামল|রোদ|পরদিন|পরের দিন|পরদিন সকাল/i;
-const BANGLA = /[\u0980-\u09FF]/;
 
 /** The longest a shot is held before the picture cuts: a reel cuts every few seconds. */
 const SHOT_SEC = 4;
@@ -269,6 +358,50 @@ export function weatherOf(text: string): Weather | null {
   return null;
 }
 
+/** a line that comes from somewhere the picture does not show: through a speaker, a door, a phone, from above */
+const FROM_AWAY = /স্পিকার|মাইকে|ফোনে|দরজায় মুখ|দরজায় মুখ|ওপাশ|আড়াল থেকে|আড়াল থেকে|ভেতর থেকে|বাইরে থেকে|ওপর থেকে|উপর থেকে|নিচ থেকে|দূর থেকে|\b(?:off[- ]?screen|unseen|voice only|over the (?:phone|speaker|radio)|through the (?:door|wall|phone)|from (?:above|below|behind|inside|outside|the other side))\b/i;
+
+/**
+ * Who can be seen at each item of the script, from what the script says: the people its last picture names, with
+ * whoever has done something since, without whoever has gone out, and without whoever only comes in later. Somebody a
+ * tighter picture leaves out while the scene stays in the place ("close up: his hands") is still in the room, unless
+ * they are never seen there again or have to come in first. A speaker the picture does not name is only heard:
+ * always, when the script is known to list everybody (`exact`), else when the words say where the voice comes from.
+ */
+export function seenAt(doc: ScriptDoc, exact: boolean): (section: number, item: number) => { present?: string[]; heard: boolean } {
+  const secs = doc.sections.map((s) => {
+    let named: string[] | undefined; const gone = new Set<string>(), came = new Set<string>();
+    const first = new Map<string, string>(); s.items.forEach((i) => { if (i.kind === "action" && i.who && i.do && !first.has(i.who)) first.set(i.who, i.do); });
+    const did = new Set<string>();
+    return s.items.map((i) => {
+      if (i.kind === "visual" && i.present?.length) { named = i.present; gone.clear(); came.clear(); }
+      if (i.kind === "action" && i.who) { did.add(i.who); came.add(i.who); gone.delete(i.who); }
+      const now = named && [...new Set([...named.filter((w) => first.get(w) !== "enter" || did.has(w)), ...came])].filter((w) => !gone.has(w));
+      // whoever goes out is still seen going; from the next item on they are not there
+      if (i.kind === "action" && i.do === "exit" && i.who) { gone.add(i.who); came.delete(i.who); }
+      return now;
+    });
+  });
+  const firstDo = (k: number, w: string) => doc.sections[k].items.find((i) => i.kind === "action" && i.who === w && i.do)?.do;
+  // the room as it was left: who is in it although this section's picture does not name them
+  const kept: string[][] = [];
+  doc.sections.forEach((s, k) => {
+    const last = secs[k - 1]?.at(-1), prev = k && doc.sections[k - 1].place === s.place && last ? [...last, ...kept[k - 1]] : [];
+    const out = new Set(k ? doc.sections[k - 1].items.filter((i) => i.kind === "action" && i.do === "exit").map((i) => i.who) : []);
+    kept[k] = prev.filter((w, n, l) => {
+      if (out.has(w) || l.indexOf(w) !== n || secs[k][0]?.includes(w)) return false;
+      for (let j = k; j < doc.sections.length && doc.sections[j].place === s.place; j++) if (secs[j].some((x) => x?.includes(w))) return firstDo(j, w) !== "enter";
+      return false;
+    });
+  });
+  return (k, n) => {
+    const it = doc.sections[k]?.items[n], now = secs[k]?.[n]; if (!now) return { heard: false };
+    const all = [...new Set([...now, ...(kept[k] ?? [])])], who = it?.kind === "line" && it.who !== "narrator" ? it.who ?? "" : "";
+    const heard = !!who && !all.includes(who) && (exact || FROM_AWAY.test(it!.how ?? ""));
+    return { present: who && !heard && !all.includes(who) ? [who, ...all] : all, heard };
+  };
+}
+
 const sentences = (t: string) => (t.match(/[^.!?।]+[.!?।]*/g) ?? [t]).map((x) => x.trim()).filter(Boolean);
 
 /**
@@ -278,11 +411,11 @@ const sentences = (t: string) => (t.match(/[^.!?।]+[.!?।]*/g) ?? [t]).map((x
  * most one line (one voice); sounds and on-screen words go with the moment they follow. Every section keeps its
  * seconds: a line gets the time it takes to say, and the rest goes to the shots with the most to show.
  */
-export function scenesFromDoc(doc: ScriptDoc, sounds: Map<string, unknown[]>, maxScenes = MAX_SHOTS): DerivedScene[] {
+export function scenesFromDoc(doc: ScriptDoc, sounds: Map<string, unknown[]>, maxScenes = MAX_SHOTS, people?: Set<string>, alive?: Set<string>, exact = false): DerivedScene[] {
   let target = SHOT_SEC;
-  let out = cut(doc, sounds, target);
+  let out = cut(doc, sounds, target, people, alive, exact);
   // a long reel with many moments: longer shots before any are merged
-  while (out.length > maxScenes && target < 12) { target += 1; out = cut(doc, sounds, target); }
+  while (out.length > maxScenes && target < 12) { target += 1; out = cut(doc, sounds, target, people, alive, exact); }
   // still too many: neighbours without words share one first, then two lines of the same voice
   while (out.length > maxScenes) {
     let best = -1;
@@ -292,14 +425,16 @@ export function scenesFromDoc(doc: ScriptDoc, sounds: Map<string, unknown[]>, ma
     const a = out[best], b = out[best + 1];
     const said = a.voiceover && b.voiceover ? `${a.voiceover} ${b.voiceover}` : a.voiceover || b.voiceover;
     const from = a.voiceover ? a : b;
-    out.splice(best, 2, { ...from, headline: a.headline, voiceover: said, durationSec: Math.min(15, a.durationSec + b.durationSec), shot: `${a.shot} ${b.shot}`.slice(0, 600), sounds: [...a.sounds, ...b.sounds].slice(0, 3), onscreen: a.onscreen || b.onscreen, weather: a.weather ?? b.weather });
+    out.splice(best, 2, { ...from, headline: a.headline, voiceover: said, durationSec: Math.min(15, a.durationSec + b.durationSec), shot: `${a.shot} ${b.shot}`.slice(0, 600), sounds: [...a.sounds, ...b.sounds].slice(0, 3), onscreen: a.onscreen || b.onscreen, weather: a.weather ?? b.weather, acts: [...a.acts, ...b.acts], reacts: [...a.reacts, ...b.reacts], cast: a.cast || b.cast ? [...(from.cast ?? []), ...(from === a ? b : a).cast ?? []].filter((c, i, l) => l.findIndex((x) => x.who === c.who) === i).slice(0, 3) : undefined, ...(a.present || b.present ? { present: [...new Set([...(a.present ?? []), ...(b.present ?? [])])] } : {}), props: a.props || b.props ? [...(a.props ?? []), ...(b.props ?? [])].filter((p, i, l) => l.findIndex((x) => x.thing === p.thing) === i).slice(0, 3) : undefined });
   }
   return out;
 }
 
-type Moment = { kind: "visual" | "action" | "line"; text: string; item: DocItem; sfx: DocItem[]; text2: string[] };
+type Moment = { kind: "visual" | "action" | "line"; text: string; item: DocItem; sfx: DocItem[]; text2: string[]; reacts: DocItem[] };
 
-function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): DerivedScene[] {
+function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number, people?: Set<string>, alive?: Set<string>, exact = false): DerivedScene[] {
+  // the last face the script gave each person: a listener keeps theirs until they speak again
+  const faces = new Map<string, string>(), visible = seenAt(doc, exact);
   const out: DerivedScene[] = [];
   for (const s of doc.sections) {
     const dur = Math.max(2, s.end - s.start);
@@ -313,20 +448,22 @@ function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): De
     const firstLine = s.items.find((i) => i.kind === "line")?.text ?? "";
     // the moments, in order: a visual and an action can hold several sentences, each a moment of its own
     const moments: Moment[] = [];
-    const orphan: { sfx: DocItem[]; text: string[] } = { sfx: [], text: [] };
+    const orphan: { sfx: DocItem[]; text: string[]; reacts: DocItem[] } = { sfx: [], text: [], reacts: [] };
     for (const it of s.items) {
+      // a reaction belongs to the moment it answers: it is shown with it, never as a shot of its own
+      if (it.kind === "react") { (moments[moments.length - 1]?.reacts ?? orphan.reacts).push(it); continue; }
       if (it.kind === "sfx" || it.kind === "text") {
         const last = moments[moments.length - 1];
         if (it.kind === "sfx") (last ? last.sfx : orphan.sfx).push(it); else (last ? last.text2 : orphan.text).push(it.text);
         continue;
       }
-      if (it.kind === "line") { moments.push({ kind: "line", text: it.text, item: it, sfx: [], text2: [] }); continue; }
+      if (it.kind === "line") { moments.push({ kind: "line", text: it.text, item: it, sfx: [], text2: [], reacts: [] }); continue; }
       // a camera note ("Wide shot from below.") is not a moment of its own: it goes with the sentence after it
       const parts = sentences(it.text).reduce<string[]>((a, x) => { const l = a.length - 1; if (l >= 0 && (countWords(a[l]) <= 4 || /\b(?:shot|camera|angle|cut to|close[- ]?up)\b|শট|ক্যামেরা/i.test(a[l]) && countWords(a[l]) <= 8)) a[l] = `${a[l]} ${x}`; else a.push(x); return a; }, []);
-      for (const p of parts) moments.push({ kind: it.kind === "visual" ? "visual" : "action", text: p, item: it, sfx: [], text2: [] });
+      for (const p of parts) moments.push({ kind: it.kind === "visual" ? "visual" : "action", text: p, item: it, sfx: [], text2: [], reacts: [] });
     }
-    if (!moments.length) moments.push({ kind: "visual", text: s.name, item: { kind: "visual", text: s.name, who: "", how: "", sound: "" }, sfx: [], text2: [] });
-    moments[0].sfx.unshift(...orphan.sfx); moments[0].text2.unshift(...orphan.text);
+    if (!moments.length) moments.push({ kind: "visual", text: s.name, item: { kind: "visual", text: s.name, who: "", how: "", sound: "" }, sfx: [], text2: [], reacts: [] });
+    moments[0].sfx.unshift(...orphan.sfx); moments[0].text2.unshift(...orphan.text); moments[0].reacts.unshift(...orphan.reacts);
     const talkOf = (m: Moment) => (m.kind === "line" ? countWords(m.text) / SPOKEN_WPS + 0.5 : 0);
     const weightOf = (m: Moment) => (m.kind === "line" ? talkOf(m) : 1 + m.text.length / 90);
     const lines = moments.filter((m) => m.kind === "line").length;
@@ -355,7 +492,18 @@ function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): De
     const wsum = weight.reduce((a, b) => a + b, 0) || 1;
     groups.forEach((g, k) => {
       const said = g.find((m) => m.kind === "line")?.item;
-      const seen = g.filter((m) => m.kind !== "line").map((m) => m.text);
+      const reacts = g.flatMap((m) => m.reacts);
+      const seen = [...g.filter((m) => m.kind !== "line").map((m) => m.text), ...reacts.map((x) => x.text)];
+      // one action item can be several sentences, each a moment: it is one act, in the shot its first sentence is in
+      const acts = [...new Set(g.filter((m) => m.kind === "action").map((m) => m.item))].filter((it) => it.who && it.do && moments.find((m) => m.item === it) === g.find((m) => m.item === it));
+      if (said?.mood && said.who) faces.set(said.who, FACE[said.mood] ?? said.mood);
+      // who is in the picture: whoever speaks and does something here, then whom the picture says is there
+      const seenBy = s.items.slice(0, Math.max(0, s.items.indexOf(g[0].item)) + 1).filter((i) => i.kind === "visual" && i.present).at(-1)?.present ?? s.items.find((i) => i.kind === "visual" && i.present)?.present ?? [];
+      // everybody in the picture during this shot; a voice from elsewhere brings nobody into it
+      const at = g.map((m) => visible(doc.sections.indexOf(s), s.items.indexOf(m.item))), afar = at.some((x) => x.heard);
+      const present = at.some((x) => x.present) ? [...new Set(at.flatMap((x) => x.present ?? []))] : undefined;
+      const named = [...new Set([afar ? "" : said?.who ?? "", ...acts.map((x) => x.who ?? ""), ...reacts.map((x) => x.who ?? ""), ...acts.map((x) => x.to ?? ""), ...seenBy.filter((w) => !present || present.includes(w))])];
+      const inShot = named.filter((w) => people?.has(w)).slice(0, 3), beasts = named.filter((w) => alive?.has(w)).slice(0, 3);
       const sfx = g.flatMap((m) => m.sfx);
       const onscreen = g.flatMap((m) => m.text2).join(" ").slice(0, 80);
       // a later shot of the section keeps the place in view: its first sentence, then what this shot shows
@@ -370,7 +518,7 @@ function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): De
       const withLine = li < 0 ? undefined : (g[li - 1]?.kind === "action" ? g[run] : g[li + 1]?.kind === "action" ? g[li + 1] : undefined)?.text;
       out.push({
         // never "Name 1", "Name 2": a headline can reach the screen; a label in another language is replaced by the line's words
-        headline: nameFits ? s.name : headlineFrom(said?.text || firstLine || s.name, 5) || s.name,
+        headline: nameFits && !PLAIN_NAME.test(s.name) ? s.name : headlineFrom(said?.text || firstLine || s.name, 5) || s.name,
         subtext: (withLine ?? seen[0] ?? said?.text ?? setting).slice(0, 200),
         voiceover: said?.text ?? "",
         speaker: said && said.who !== "narrator" ? said.who ?? "" : "",
@@ -378,39 +526,30 @@ function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number): De
         delivery: said?.how ?? "",
         durationSec: Math.round(Math.min(15, Math.max(2, talk[k] + (spare * weight[k]) / wsum)) * 10) / 10,
         shot: shot.slice(0, 600),
-        sounds: sfx.slice(0, 3).map((x, j) => ({ name: (x.sound || x.text).slice(0, 60), at: Math.min(0.85, 0.1 + j * 0.35), layers: (x.sound && sounds.get(x.sound)) || recipeFromWords(x.text) })),
+        sounds: sfx.slice(0, 3).map((x, j) => ({ name: (x.sound || x.text).slice(0, 60), at: Math.min(0.85, 0.1 + j * 0.35), layers: (x.sound && (sounds.get(x.sound) || (Object.hasOwn(FIXED_SOUNDS, x.sound) && recipeFromWords(x.sound)))) || recipeFromWords(x.text) })),
         onscreen,
         weather,
+        acts: acts.map((x) => ({ who: x.who!, do: x.do as SceneAct["do"], thing: x.thing, to: x.to, text: x.text })),
+        reacts: reacts.filter((x) => x.who && x.do).map((x) => ({ who: x.who!, do: x.do as SceneReact["do"], text: x.text })),
+        ...(inShot.length ? { cast: inShot.map((who) => ({ who, mood: faces.get(who) ?? "neutral", pose: "idle" })) } : {}),
+        ...(present ? { present } : {}),
+        ...(beasts.length ? { props: beasts.map((thing, j) => ({ id: thing, kind: "custom" as const, thing, at: ["right", "left", "center"][j] })) } : {}),
+        set: s.place ?? "",
       });
     });
   }
   return out;
 }
 
-/** A sound recipe from its description, for a sound the analysis did not design (synthesised on the server). */
-export function recipeFromWords(text: string): unknown[] {
-  const t = text.toLowerCase();
-  const L = (o: Record<string, unknown>) => ({ source: "noise", from: 220, to: 220, filter: "none", cutoff: 1200, attack: 0.01, decay: 0.4, wobble: 0, depth: 0, repeat: 1, gap: 0.3, volume: 0.7, delay: 0, ...o });
-  if (/heart ?beat|thump|thud|boom|bass/.test(t)) return [L({ source: "sine", from: 70, to: 40, decay: 0.35, repeat: /heart/.test(t) ? 2 : 1, gap: 0.28, volume: 0.9 })];
-  if (/chime|ding|ting|bell|notification|ring/.test(t)) return [L({ source: "triangle", from: 1320, to: 1320, decay: 0.9, volume: 0.6 }), L({ source: "sine", from: 1980, to: 1980, decay: 0.7, volume: 0.35, delay: 0.08 })];
-  if (/whoosh|swoosh|swish|wind|zip/.test(t)) return [L({ filter: "bandpass", cutoff: 1400, attack: 0.12, decay: 0.45, volume: 0.6 })];
-  if (/sizzle|hiss|steam|spray|rain/.test(t)) return [L({ filter: "highpass", cutoff: 4200, attack: 0.05, decay: 1.2, wobble: 9, depth: 0.4, volume: 0.45 })];
-  if (/crunch|crack|shatter|snap|break|smash|crash|glass/.test(t)) return [L({ filter: "highpass", cutoff: 2600, decay: 0.22, repeat: 3, gap: 0.05, volume: 0.8 })];
-  if (/whine|rising|tension|siren|whistle|kettle/.test(t)) return [L({ source: "sine", from: 600, to: 1800, attack: 0.3, decay: 1.4, volume: 0.45 })];
-  if (/horn|honk|beep/.test(t)) return [L({ source: "square", from: 420, to: 420, filter: "lowpass", cutoff: 1600, attack: 0.02, decay: 0.6, volume: 0.45 })];
-  if (/laugh|cheer|crowd|applause|clap/.test(t)) return [L({ filter: "bandpass", cutoff: 1800, attack: 0.1, decay: 1.2, wobble: 7, depth: 0.6, volume: 0.5 })];
-  if (/tabla|drum|knock|bang|punch|hit|slap/.test(t)) return [L({ source: "sine", from: 180, to: 90, decay: 0.18, repeat: /tabla|drum/.test(t) ? 4 : 1, gap: 0.18, volume: 0.85 })];
-  if (/flute|bansuri|melody|music|swell/.test(t)) return [L({ source: "triangle", from: 880, to: 1175, attack: 0.25, decay: 1.6, wobble: 5, depth: 0.15, volume: 0.4 })];
-  return [L({ filter: "lowpass", cutoff: 900, decay: 0.3, volume: 0.6 })];
-}
-
 /** The script as plain text in the user's format (for a rewrite request and for logs). */
 export function docText(doc: ScriptDoc): string {
   const ts = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
-  const label: Record<string, string> = { visual: "Visual", action: "Action", sfx: "SFX", text: "Text on Screen" };
+  const label: Record<string, string> = { visual: "Visual", action: "Action", sfx: "SFX", text: "Text on Screen", react: "Reaction" };
+  // who does what with what stays on the page the model rewrites from, so a rewrite keeps it
+  const did = (i: DocItem) => (i.who && i.do ? ` [${[i.who, i.do, i.thing, i.to ? `to ${i.to}` : ""].filter(Boolean).join(" ")}]` : i.present?.length ? ` [in the picture: ${i.present.join(", ")}]` : "");
   return [
     `Title: ${doc.title}`, doc.format ? `Format: ${doc.format}` : "", "",
-    ...doc.sections.flatMap((s) => [`${ts(s.start)} – ${ts(s.end)} | ${s.name}`, ...s.items.map((i) => (i.kind === "line" ? `* ${i.who}${i.how ? ` (${i.how})` : ""}: "${i.text}"` : `* ${label[i.kind]}: ${i.text}`)), ""]),
+    ...doc.sections.flatMap((s) => [`${ts(s.start)} – ${ts(s.end)} | ${s.name}${s.place ? ` | ${s.place}` : ""}`, ...s.items.map((i) => (i.kind === "line" ? `* ${i.who}${i.how || i.mood ? ` (${[i.mood, i.how].filter(Boolean).join("; ")})` : ""}: "${i.text}"` : `* ${label[i.kind]}${did(i)}: ${i.text}`)), ""]),
     ...((doc.notes ?? []).length ? ["Production Notes:", ...(doc.notes ?? []).map((n) => `* ${n.label}: ${n.text}`)] : []),
   ].filter((l, i, a) => l || a[i - 1]).join("\n");
 }

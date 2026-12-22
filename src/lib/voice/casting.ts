@@ -1,4 +1,5 @@
 import type { Scene, SceneTimeline } from "../../remotion/schema";
+import { isThreeD } from "../../remotion/looks";
 import { CONTRACT } from "../director/contract";
 
 /**
@@ -47,7 +48,7 @@ export function lineSpeaker(timeline: SceneTimeline, scene: Scene): { kind: "nar
   const c = CONTRACT[timeline.template];
   const designed = timeline.characters.some((ch) => ch.id === who);
   // styles where every line is spoken on screen, or the writer said this line is theirs
-  if ((c?.spokenByCast || scene.narrated === false || timeline.template === "toonWorld") && (designed || c?.people === "builtin")) return { kind: "character", id: who };
+  if ((c?.spokenByCast || scene.narrated === false || isThreeD(timeline.template)) && (designed || c?.people === "builtin")) return { kind: "character", id: who };
   return { kind: "narrator" };
 }
 

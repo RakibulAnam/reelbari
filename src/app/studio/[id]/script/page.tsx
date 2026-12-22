@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { isDemo } from "@/lib/demo";
+import { isActive, latestJob } from "@/lib/jobs/store";
 import { loadProject } from "@/lib/projects";
 import { MAX_REWRITES } from "@/lib/script";
 import { getCurrentSession } from "@/lib/session";
@@ -13,7 +14,8 @@ export default async function ScriptPage({ params }: { params: Promise<{ id: str
   if (!session) redirect(`/login?next=/studio/${id}/script`);
   const project = await loadProject(id, session.user.id);
   if (!project) notFound();
-  if (project.stage === "approved") redirect(`/studio/${id}`);
+  // a reel, or one that is being made from this script right now
+  if (project.stage === "approved" || isActive(await latestJob(session.user.id, id).catch(() => null))) redirect(`/studio/${id}`);
   return (
     <ScriptReview
       projectId={project.id}

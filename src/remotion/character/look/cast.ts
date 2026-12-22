@@ -6,7 +6,7 @@ import { FAMILIES, HAIR, isHex, mix, NEUTRAL, SKIN_BD, SKIN_WORLD, UNIFORM, hueO
 import { COSTUMES, COSTUME_BY_ID, costumeFits, type CostumeRow, type GarmentRow, type Role } from "./costume";
 import { HAIR_INFO, HEADWEAR_INFO } from "./hair";
 import { matchArchetype, readText, type Reading } from "./read";
-import { AGE_BANDS, type AgeBand, type BackItem, type Brows, type CastOpts, type Eyes, type FaceKit, type FaceShape, type FacialHair, type Garment, type Gender, type Glasses, type HairStyle, type Headwear, type LookRecord, type Makeup, type Nose, type Signature } from "./types";
+import { AGE_BANDS, type AgeBand, type BackItem, type Wear, type Brows, type CastOpts, type Eyes, type FaceKit, type FaceShape, type FacialHair, type Garment, type Gender, type Glasses, type HairStyle, type Headwear, type LookRecord, type Makeup, type Nose, type Signature } from "./types";
 
 /**
  * castLook: a character description (English or Bangla) → a composed LookRecord. Pure and deterministic: the same
@@ -158,10 +158,30 @@ const DEFAULT_HAIR: Record<Gender, Partial<Record<AgeBand, HairStyle[]>>> = {
 const ADULT_HAIR: Record<Gender, HairStyle[]> = { male: ["side_part", "crew", "curly", "receding", "fade", "slick_back"], female: ["bun", "long_braid", "loose_long", "ponytail", "bob"] };
 const ERA_HAIR = (year: number, g: Gender): HairStyle[] => (g === "male" ? (year >= 1968 && year <= 1982 ? ["puffed_70s"] : year >= 1983 && year <= 1992 ? ["mullet_80s"] : year >= 1999 && year <= 2010 ? ["gel_spiky"] : []) : []);
 
-type Ctx = { eraGiven: boolean; r: Reading; a: Archetype; gender: Gender; age: AgeBand; minor: boolean; era: string; year: number; culture: string; id: string; seedKey: number; notes: string[]; side: LookRecord["side"]; avoidHues: Set<string> };
+type Ctx = { eraGiven: boolean; r: Reading; a: Archetype; gender: Gender; age: AgeBand; minor: boolean; era: string; year: number; culture: string; id: string; seedKey: number; notes: string[]; side: LookRecord["side"]; avoidHues: Set<string>; wear?: Wear };
+
+/** Costumes for clothes the script named: rows with that top, best first by the role's own, the right bottom and the time. */
+function dressedAs(c: Ctx, rnd: Rnd): CostumeRow | undefined {
+  const w = c.wear; if (!w?.top) return undefined;
+  const own = new Set(c.a.costumes[c.gender] ?? []), has = (x: string) => !!w.extras?.includes(x);
+  const score = (r: CostumeRow) => (r.old.bottom === w.bottom ? 5 : 0) + (own.has(r.id) ? 4 : 0) + (c.r.wants.costume === r.id ? 6 : 0) + (r.culture === c.culture ? 1 : 0) + (c.year >= r.years[0] && c.year <= r.years[1] ? 2 : 0)
+    + (r.id === "office_tie" ? (has("tie") ? 8 : -6) : 0) + (r.religious ? -4 : 0) + (/doctor_coat|lab_coat|lawyer|trench|army|police|gaye_holud|petni|rags|muktijoddha/.test(r.id) && !own.has(r.id) && c.r.wants.costume !== r.id ? -5 : 0) + (/^kameez$/.test(w.top!) && r.id === "salwar_kameez" ? 1 : 0);
+  const rows = COSTUMES.filter((r) => r.old.top === w.top && (r.who === "any" || r.who === c.gender) && r.ages.includes(c.age) && r.status !== "draft" && !GENRE.has(r.id) && !(r.religious && c.side === "bad"));
+  const all = rows.length ? rows : COSTUMES.filter((r) => r.old.top === w.top && (r.who === "any" || r.who === c.gender) && r.status !== "draft" && !GENRE.has(r.id));
+  if (!all.length) return undefined;
+  const best = Math.max(...all.map(score)), row = pickOf(all.filter((r) => score(r) >= best - 0.5), rnd("wear"));
+  // the right top on the wrong legs: the bottom comes from a costume that has it (a panjabi over a lungi)
+  if (!w.bottom || row.old.bottom === w.bottom || /^(?:saree|dress)$/.test(w.top)) return row;
+  const low = COSTUMES.filter((r) => r.old.bottom === w.bottom && r.bottom && (r.who === "any" || r.who === c.gender) && r.status !== "draft" && (!GENRE.has(r.id) || r.id === "pirate"));
+  if (!low.length) return row;
+  const d = pickOf(low, rnd("wear_low")), side = w.bottom === "lungi" ? "lungi" : w.bottom === "skirt" ? d.silhouette : row.silhouette;
+  return { ...row, bottom: d.id === "pirate" ? { ...d.bottom!, color: "denim" } : d.bottom, silhouette: side, shoes: w.bottom === "lungi" ? "sandal" : row.shoes, old: { top: w.top, bottom: w.bottom } };
+}
+const WEAR_HAIR = (c: Ctx, hair: string): HairStyle[] => (Object.keys(HAIR_INFO) as HairStyle[]).filter((h) => { const i = HAIR_INFO[h]; return i.old === hair && (i.who === "any" || i.who === c.gender) && (!i.kid || c.minor) && (!i.elder || c.age === "old" || c.age === "middle") && !["wild", "topknot", "puffed_70s", "mullet_80s"].includes(h); });
 
 function chooseCostume(c: Ctx, rnd: Rnd): CostumeRow {
   const who = { gender: c.gender, age: c.age, year: c.year, culture: c.culture };
+  const given = dressedAs(c, rnd); if (given) return given;
   const allowReligious = (row: CostumeRow) => !row.religious || c.r.wants.religious.includes(row.id) || ["imam", "fakir"].includes(c.a.id);
   const ok = (row: CostumeRow | undefined): row is CostumeRow => !!row && costumeFits(row, who) && cultureOk(row, c.culture) && allowReligious(row) && !(row.religious && c.side === "bad");
   const asked = c.r.wants.costume ? COSTUME_BY_ID[c.r.wants.costume] : undefined;
@@ -195,6 +215,14 @@ function chooseCostume(c: Ctx, rnd: Rnd): CostumeRow {
 }
 
 function chooseHeadwear(c: Ctx, costume: CostumeRow, rnd: Rnd): Headwear {
+  const cover = c.wear?.hair;
+  if (cover) {
+    const w = c.r.wants.headwear;
+    if (cover === "hijab") return w === "burqa_hood" ? w : "hijab"; if (cover === "turban") return "turban";
+    // a cap: the one the words or the uniform ask for, an old man's cap with panjabi or lungi, else a plain one
+    if (cover === "cap") return w && HEADWEAR_INFO[w]?.hides === "top" && w !== "turban" && !(HEADWEAR_INFO[w].religious && c.side === "bad") ? w : costume.uniform ? (costume.headwear ?? []).find((h) => /cap/.test(h)) ?? "cap" : c.age === "old" && c.gender === "male" && (/panjabi|kurta/.test(c.wear?.top ?? "") || c.wear?.bottom === "lungi") ? "jinnah_cap" : "cap";
+    return w && !HEADWEAR_INFO[w]?.religious ? w : "none";
+  }
   const allowed = (h: Headwear) => !HEADWEAR_INFO[h]?.religious || c.r.wants.religious.includes(h) || costume.religious || c.a.id === "imam";
   let want = c.r.wants.headwear;
   if (want && HEADWEAR_INFO[want]?.religious && c.side === "bad") { c.notes.push(`${want} left off a villain (rule 8: religious dress never marks villainy)`); want = undefined; }
@@ -212,7 +240,10 @@ function chooseHeadwear(c: Ctx, costume: CostumeRow, rnd: Rnd): Headwear {
 
 function chooseHair(c: Ctx, hw: Headwear, rnd: Rnd): { style: HairStyle; color: string } {
   const fit = (h: HairStyle) => { const i = HAIR_INFO[h]; return !!i && (i.who === "any" || i.who === c.gender) && (!i.kid || c.age === "child" || c.age === "teen") && (!i.elder || c.age === "old" || c.age === "middle"); };
-  const wanted = c.r.wants.hair && fit(c.r.wants.hair) ? c.r.wants.hair : undefined;
+  const said = c.wear?.hair && !["cap", "hijab", "turban"].includes(c.wear.hair) ? c.wear.hair : undefined, asGrey = c.gender === "female" ? "bun" : c.age === "old" ? "grey" : "short";
+  // the script's own cut: any style of that kind; "grey" is a colour on an ordinary cut
+  const cuts = said ? [...WEAR_HAIR(c, said === "grey" ? asGrey : said), ...(said === "short" && c.gender === "female" && !c.minor ? ["bob" as HairStyle] : []), ...(said === "grey" && c.gender === "male" ? WEAR_HAIR(c, "short").filter((h) => h !== "spiky" && h !== "gel_spiky" && h !== "curly") : [])] : [];
+  const wanted = cuts.length ? (c.r.wants.hair && cuts.includes(c.r.wants.hair) ? c.r.wants.hair : pickOf(cuts, rnd("wear_hair"))) : c.r.wants.hair && fit(c.r.wants.hair) ? c.r.wants.hair : undefined;
   const base = (c.a.hair?.[c.gender] ?? []).filter(fit);
   const byAge = (DEFAULT_HAIR[c.gender][c.age] ?? ADULT_HAIR[c.gender]).filter(fit);
   const era = (c.age === "young" || c.age === "teen" || c.age === "adult") ? ERA_HAIR(c.year, c.gender) : [];
@@ -221,7 +252,7 @@ function chooseHair(c: Ctx, hw: Headwear, rnd: Rnd): { style: HairStyle; color: 
   const style = wanted ?? (era.length && u < 0.4 ? era[0] : pickOf(list, u < 0.4 && era.length ? 0 : u));
   // colour: what was asked, else age, else the culture's spread (black most often in Bangladesh)
   const v = rnd("hair_colour");
-  let color: string = c.r.wants.hairColor ?? (c.age === "old" ? (v < 0.55 ? HAIR.white : v < 0.85 ? HAIR.grey : c.gender === "male" ? HAIR.henna : HAIR.grey) : c.age === "middle" && v < 0.25 ? HAIR.grey : "");
+  let color: string = said === "grey" ? (v < 0.5 ? HAIR.grey : HAIR.white) : c.r.wants.hairColor ?? (c.age === "old" ? (v < 0.55 ? HAIR.white : v < 0.85 ? HAIR.grey : c.gender === "male" ? HAIR.henna : HAIR.grey) : c.age === "middle" && v < 0.25 ? HAIR.grey : "");
   if (!color) color = c.culture === "bd" || c.culture === "south_asia" ? (v < 0.7 ? HAIR.black : v < 0.92 ? HAIR.darkBrown : HAIR.brown) : pickOf([HAIR.black, HAIR.darkBrown, HAIR.brown, HAIR.blonde, HAIR.auburn, HAIR.black], v);
   if (c.a.id === "influencer" && !c.r.wants.hairColor && v > 0.6) color = HAIR.blonde;
   if (HEADWEAR_INFO[hw]?.hides === "all") return { style: c.gender === "female" ? "bun" : "crew", color };
@@ -242,8 +273,14 @@ function chooseFace(c: Ctx, hairColor: string, rnd: Rnd): FaceKit {
     if (RELIGIOUS_FACE.includes(facialHair) && !c.r.wants.religious.includes(facialHair) && !(f.facialHair ?? []).includes(facialHair)) facialHair = "beard_short";
     if (facialHair === "beard_long" && c.side === "bad") { facialHair = "goatee"; c.notes.push("a long beard without moustache left off a villain (rule 8)"); }
   } else if (c.r.wants.facialHair && c.r.wants.facialHair !== "clean") c.notes.push(c.minor ? "no facial hair on a child (rule 22)" : "facial hair asked for a woman: left off");
+  // the script lists what is on the face: what it leaves out is not there
+  if (c.wear?.extras && adultMan) {
+    const x = c.wear.extras, m = x.includes("moustache"), b = x.includes("beard");
+    if (b && !/^(?:beard|goatee)/.test(facialHair)) facialHair = "beard_short"; else if (!b && m && !/^moustache|handlebar/.test(facialHair)) facialHair = pickOf<FacialHair>(["moustache_thick", "moustache_thin", "moustache_thick"], rnd("wear_m")); else if (!b && !m) facialHair = "clean";
+  }
   const facialHairColor = c.age === "old" && hairColor === HAIR.henna ? HAIR.henna : hairColor;
   let glasses: Glasses = c.r.wants.glasses ?? (f.glasses?.length && rnd("glasses") < (f.glassesChance ?? 0.3) ? pickOf(f.glasses, rnd("glasses_kind")) : rnd("glasses_any") < 0.08 && !c.minor ? "square" : "none");
+  if (c.wear?.extras) glasses = c.wear.extras.includes("glasses") ? (glasses === "none" ? pickOf<Glasses>(["round", "square"], rnd("wear_g")) : glasses) : "none";
   if (c.minor && glasses === "sun" && !c.r.wants.glasses) glasses = "none";
   let makeup: Makeup = "none";
   if (!c.minor && c.gender === "female") makeup = c.r.wants.makeup ?? (f.makeup?.length && rnd("makeup") < 0.6 ? pickOf(f.makeup, rnd("makeup_kind")) : "none");
@@ -284,13 +321,13 @@ function candidate(c: Ctx, k: number, skin: string): LookRecord {
   const face = chooseFace(cc, hair.color, rnd);
   const body = chooseBody(cc, rnd);
   const family: Family = c.side === "bad" ? "dark" : c.a.family;
-  const paint = paintFor(family, rnd, c.avoidHues, c.r.wants.colour, costume.uniform ? UNIFORM[costume.uniform] : undefined);
+  const paint = paintFor(family, rnd, c.avoidHues, c.wear?.colour ?? c.r.wants.colour, costume.uniform ? UNIFORM[costume.uniform] : undefined);
   const top = garmentOf(costume.top, paint);
   const bottom = costume.bottom ? garmentOf(costume.bottom, paint) : undefined;
   const main = mainGarmentOf(top, bottom);
   const colour = main === "bottom" && bottom ? bottom.color : top.color;
   const hwc = headwearColours(headwear, paint, costume, rnd);
-  const back: BackItem = c.r.wants.back && costume.back !== "delivery_box" ? (c.minor ? "school_bag" : "backpack") : costume.back ?? "none";
+  const back: BackItem = c.wear?.extras ? (c.wear.extras.includes("bag") ? (c.age === "child" ? "school_bag" : c.gender === "male" && c.wear.top !== "panjabi" ? "backpack" : "none") : "none") : c.r.wants.back && costume.back !== "delivery_box" ? (c.minor ? "school_bag" : "backpack") : costume.back ?? "none";
   // the voice agrees with the look's gender and age band (a child never gets a grown man's preset)
   const wantedPreset = c.a.voice[c.gender];
   const vAge = toVoiceAge(c.age);
@@ -299,7 +336,8 @@ function candidate(c: Ctx, k: number, skin: string): LookRecord {
   const rec: LookRecord = {
     v: 1, id: c.id, archetype: c.a.id, says: "", gender: c.gender, age: c.age, minor: c.minor, side: c.side, era: c.era, year: c.year, culture: c.culture,
     body, skin, hair, headwear: { id: headwear, ...hwc }, face,
-    costume: { id: costume.id, label: costume.label, silhouette: costume.silhouette, top, ...(bottom ? { bottom } : {}), back, shoes: costume.shoes, shoeColor: SHOE_COLOUR(costume.shoes, skin, rnd) },
+    ...(c.wear ? { wear: c.wear } : {}),
+    costume: { id: costume.id, label: costume.label, ...(costume.old !== COSTUME_BY_ID[costume.id]?.old ? { old: costume.old } : {}), silhouette: costume.silhouette, top, ...(bottom ? { bottom } : {}), back, shoes: costume.shoes, shoeColor: SHOE_COLOUR(costume.shoes, skin, rnd) },
     colour, prop: c.a.prop, voice: { preset, gender: c.gender, age: vAge },
     signature: { silhouette: "", colour: "dark", head: "", age: "" }, notes,
   };
@@ -348,7 +386,7 @@ export function castLook(text: unknown, opts: CastOpts = {}): LookRecord {
   if (r.gates.worldCulture.length) notes.push(`a world culture or living ritual is named (${r.gates.worldCulture.join(", ")}): needs a named reviewer before any art (rule 50)`);
   const used = (Array.isArray(opts.used) ? opts.used : []).filter((u): u is LookRecord => !!u && typeof u === "object" && !!(u as LookRecord).signature);
   const eraGiven = (typeof opts.era === "string" && !!opts.era.trim() && opts.era.trim().toLowerCase() !== "now") || typeof opts.year === "number" || (typeof opts.culture === "string" && !!opts.culture.trim());
-  const ctx: Ctx = { eraGiven, r, a, gender, age, minor, era, year, culture, id, seedKey, notes, side, avoidHues: new Set(used.map((u) => u.signature.colour)) };
+  const ctx: Ctx = { eraGiven, r, a, gender, age, minor, era, year, culture, id, seedKey, notes, side, avoidHues: new Set(used.map((u) => u.signature.colour)), ...(opts.wear && typeof opts.wear === "object" ? { wear: opts.wear } : {}) };
   // skin: the person's own seed only, the same in every candidate (rule 9)
   const skins = culture === "bd" || culture === "south_asia" ? SKIN_BD : SKIN_WORLD;
   const skin = skins[Math.floor(rand(seedKey, "skin") * skins.length)];
@@ -369,14 +407,14 @@ export function castLook(text: unknown, opts: CastOpts = {}): LookRecord {
   return out;
 }
 
-export type CastAsk = { id: string; text?: string; gender?: string; age?: string; role?: string };
+export type CastAsk = { id: string; text?: string; gender?: string; age?: string; role?: string; wear?: Wear };
 /** A whole cast, in order, each pushed apart from those before (03 §7.3). */
 export function castLooks(people: readonly CastAsk[] | unknown, opts: Omit<CastOpts, "id" | "gender" | "age" | "role"> = {}): LookRecord[] {
   const list = (Array.isArray(people) ? people : []).filter((p): p is CastAsk => !!p && typeof p === "object" && typeof (p as CastAsk).id === "string");
   const done: LookRecord[] = [...(Array.isArray(opts.used) ? opts.used : [])];
   const out: LookRecord[] = [];
   for (const p of list.slice(0, 24)) {
-    const rec = castLook(p.text ?? "", { ...opts, id: p.id, gender: p.gender, age: p.age, role: p.role, used: done });
+    const rec = castLook(p.text ?? "", { ...opts, id: p.id, gender: p.gender, age: p.age, role: p.role, wear: p.wear, used: done });
     done.push(rec); out.push(rec);
   }
   return out;

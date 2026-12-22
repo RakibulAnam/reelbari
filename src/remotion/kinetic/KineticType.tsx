@@ -11,7 +11,7 @@
  * Director's validator never asks for it, and this component draws whatever it is given.
  */
 import React, { useEffect, useId, useMemo, useState } from "react";
-import { continueRender, delayRender } from "remotion";
+import { useDelayRender } from "remotion";
 import { FONTS, fontStack, waitForFonts, type FontKey } from "../fonts";
 import { clusterPrefix, graphemes } from "../text/graphemes";
 import { letterFlight } from "../text/LetterParticles";
@@ -65,6 +65,7 @@ type WordGeo = { w: number; layout: TextLayout };
  */
 function useFontReady(key: FontKey): boolean {
   const [ready, setReady] = useState(() => typeof document === "undefined");
+  const { delayRender, continueRender } = useDelayRender();
   const [handle] = useState(() => (typeof document === "undefined" ? null : delayRender(`kinetic type font: ${key}`)));
   useEffect(() => {
     let live = true;
@@ -72,12 +73,14 @@ function useFontReady(key: FontKey): boolean {
       .catch(() => undefined)
       .then(() => {
         if (live) setReady(true);
-        if (handle !== null) continueRender(handle);
       });
     return () => {
       live = false;
     };
-  }, [key, handle]);
+  }, [key]);
+  // let go once the words are laid out with it, or when they go away before that
+  useEffect(() => { if (ready && handle !== null) continueRender(handle); }, [ready, handle, continueRender]);
+  useEffect(() => () => { if (handle !== null) continueRender(handle); }, [handle, continueRender]);
   return ready;
 }
 

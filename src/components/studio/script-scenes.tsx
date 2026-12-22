@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { SceneTimeline } from "@/remotion/schema";
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
-const LABEL: Record<string, string> = { visual: "Visual", action: "Action", sfx: "SFX", text: "Text on screen" };
+const LABEL: Record<string, string> = { visual: "Visual", action: "Action", sfx: "SFX", text: "Text on screen", react: "Reaction" };
 
 /** The script as it is written: timed sections, and in each what is seen, done, said and heard, then the notes. */
 function ScriptDocView({ timeline, compact }: { timeline: SceneTimeline; compact: boolean }) {

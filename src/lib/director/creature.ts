@@ -1,4 +1,6 @@
 import { PART_ROLES, THING_MOTIONS, type SceneTimeline, type Thing } from "../../remotion/schema";
+import { styleIdOf } from "../../remotion/looks";
+import { WRITING } from "../looks";
 import { PROP_EXAMPLES } from "./prop-examples";
 
 /**
@@ -7,15 +9,6 @@ import { PROP_EXAMPLES } from "./prop-examples";
  * would brief an illustrator (silhouette, colours, face, the one detail that makes it THIS ghost), then as a
  * drawing made of simple parts that every art style can draw.
  */
-const STYLE_NOTES: Record<string, string> = {
-  flatCartoon: "Flat TV cartoon: solid colours, a dark outline, a soft shade. Bright, saturated, real colours.",
-  notebookDoodle: "Ballpoint doodle on ruled paper: your shapes become pen outlines with a swipe of highlighter, so few, bold shapes read best.",
-  stickman: "Stickman world: ink line art on a pale page with pale washes of your colours. Few, bold shapes; let patterns and dark details carry it.",
-  toonWorld: "A flat 2D cut-out standing in a 3D world: bold silhouette, flat colours, a thick warm outline.",
-  voxelCraft: "Voxel cube world: everything becomes cubes, so design it from rectangles on a grid; eyes and mouth as small squares.",
-  blockAvatar: "Glossy toy figure world: chunky moulded-plastic shapes, bright colours, simple printed face.",
-};
-
 const EXAMPLE = {
   id: "tired-alien",
   look: "A short, pear-shaped alien, mint green, with a huge egg-shaped head twice as wide as its neck. Two enormous glossy black almond eyes tilted like it is always sleepy, a tiny line mouth, no nose. One bent antenna with a glowing yellow ball on the end. Thin arms, three stubby fingers, short legs in silver boots. It carries itself like a bored office worker. It floats a little when it walks.",
@@ -93,7 +86,7 @@ A CREATURE or anything that SPEAKS in the script
 
 Also give: what (max 12 words), height (how tall the whole canvas is next to a grown-up, a little larger than life so it reads: phone 0.25, tea cup 0.2, football 0.3, hilsa fish 0.26, gift box 0.35, cooking pot 0.4, cricket bat 0.5, umbrella 0.6, goat 0.55, child-size alien 0.75, a person 1, tree 2.5), motion (${THING_MOTIONS.join(", ")}; an object is "still", a ball is "roll"), seeThrough (0 solid .. 0.6 ghostly), glow (#RRGGBB or null).
 
-ART STYLE it will be drawn in: ${STYLE_NOTES[style] ?? STYLE_NOTES.flatCartoon}
+ART STYLE it will be drawn in: ${WRITING[styleIdOf(style) ?? "flatCartoon"].creature}
 
 Objects, drawn well (yours needs a "look" too):
 ${OBJECTS}

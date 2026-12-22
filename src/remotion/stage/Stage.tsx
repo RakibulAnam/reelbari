@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { OneWordCaption } from "../components/Overlays";
 import { FONT_STACK } from "../fonts";
-import { scatterPieces } from "../stage2d/draw";
+import { scatterPieces, thingBounds } from "../stage2d/draw";
 import { ThingView } from "../stage2d/thing";
 import type { TemplateSceneProps } from "../templates/types";
 import { BASE, FLOOR, H, W } from "./catalog";
@@ -19,7 +19,8 @@ import { HOLDS, solve, type Held, type Pose } from "./rig";
 import { CAPTION_TOP } from "./frame2d";
 import { shotFrame } from "./shotframe";
 import { WORD_FACE_MARGIN, bubbleSpot, captionTop, emoteSpot, faceRect, fxSpot, type Rect } from "./screenfit";
-import { artStyle } from "./styles";
+import { artStyle } from "./styles/registry";
+import { Filtered } from "./filtered";
 import type { Light } from "./types";
 import { MadeLayer, type SurfaceBox } from "../text/MadeLayer";
 import { PlaceLayer } from "../place/PlaceLayer";
@@ -33,11 +34,16 @@ import { PathPropView, TravelCarrier, TravelWorld, VehicleWindow, rideTransform,
 import { actorBoxes, crowdContacts, looseTransform } from "./phase2";
 import { dimsFor, fitRide } from "./ride";
 import { lensOf } from "./bind";
+import type { Loose } from "./action";
 import { minorsOf } from "./contract";
 import { AgePoof, motionOf, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
-import { layoutSet, type SetPlan } from "./catalog";
+import { BRANCH, layoutSet, type SetPlan } from "./catalog";
+import { Blackout, glowsOf } from "./blackout";
+import { wornParts, wornPlace } from "./worn";
+import { DIM } from "./dims";
 import { PropDraw, type PropPlan } from "../prop";
-import { CreatureDraw, HerdDraw, SwarmDraw, creatureGaitNow, creaturePlanOfThing, creatureScaleFor } from "../creature";
+import { partPoint } from "./steps";
+import { CreatureDraw, creatureSocket, HerdDraw, SwarmDraw, creatureGaitNow, creaturePlanOfThing, creatureScaleFor } from "../creature";
 import { heldScale, pieceScale, planOfThing, propShows, propStateOf } from "./propwire";
 import { gripFor, placeProp } from "../character/hands/grips";
 import { BASE as BASE_BODY, dimsOf, solveFig } from "../character/body/proportions";
@@ -163,11 +169,19 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const th = a.thingPx ? things.get(a.who) : undefined;
     const sc = a.scale * (p3?.scaleK ?? 1);
     const motion = p3?.motion ?? motionOf(a, from);
-    const blink = p3?.blink === false ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
+    const blink = a.mood === "sleepy" && a.pose.lean < -45 ? true : p3?.blink === false ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
     // Phase 6: a kit creature (thing.creature) is drawn by the creature rigs in this art style: it walks, flies or
     // swims as its species does and its mouth follows the line; a plain designed thing keeps its parts
     const cPlan = th?.creature ? creaturePlanOfThing(th, timeline.template, crCtx) : null;
-    const body = th && cPlan ? (
+    // what a creature has: a beast carries it in its mouth or beak, a ghost or a designed thing at the end of its arm
+    const beastHeld = th && a.held ? (() => {
+      const what = typeof a.held === "string" ? things.get(a.held) : undefined; if (!what) return null;
+      const gait = cPlan ? creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait }) : undefined, k = cPlan ? creatureScaleFor(cPlan, a.thingPx!) : 1;
+      const m = cPlan && ["Q4", "BW", "FS", "IN"].includes(cPlan.plan) ? creatureSocket(cPlan, "mouth", { frame: g, fps: timeline.fps || 30, gait, x: a.x, y: a.y, scale: k, flip: a.face < 0 }) : undefined, at = m ?? partPoint(a, "hand");
+      const px = Math.min(a.thingPx! * 0.62, Math.max(84, (what.height ?? 0.3) * 460)), plan = propOf(what), drop = m ? px * 0.3 : px * 0.5;
+      return <g transform={`translate(${(at.x + a.face * (m ? 6 : 10)).toFixed(1)} ${(at.y + drop).toFixed(1)}) rotate(${(a.heldRot ?? 0).toFixed(1)})`}>{plan ? propArt(plan, px / Math.max(1, plan.w, plan.h), `h${a.who}`, { noUnder: true }) : <ThingView thing={what} medium={style.thing} px={px} f={g} shadow={false} />}</g>;
+    })() : null;
+    const body0 = th && cPlan ? (
       <CreatureDraw plan={cPlan} frame={g} fps={timeline.fps || 30} gait={creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait })} mood={a.mood} talk={speaking ? talk : 0} x={a.x} y={a.y} scale={creatureScaleFor(cPlan, a.thingPx!)} flip={a.face < 0} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, creatureScaleFor(cPlan, a.thingPx!))))} uid={`${uid}cr${a.who}`} opacity={th.seeThrough ? 1 - th.seeThrough : undefined} />
     ) : th ? (
       <g transform={`translate(${a.x} ${a.y})`}><ThingView thing={th} medium={style.thing} px={a.thingPx!} f={g} facing={a.face} talk={speaking ? talk : null} /></g>
@@ -179,6 +193,12 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
         {p3?.behind}
         <style.Actor d={{ char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: a.mood, talk: speaking ? talk : 0, look: al ? al.look : a.look, blink, held: p3?.holdsNear || boundW >= 0.5 ? null : rigHeld(a.held), screen, frame: g, dark: ownDark, ...(aged.grey > 0 ? { grey: aged.grey } : {}), ...(p3?.figure ? { figure: p3.figure } : {}), ...(motion ? { motion } : {}), ...(a.ride ? { riding: true } : {}) }} />
         {p3?.front}
+        {/* what they wear on its own (a wig back on, a helmet somebody put on them): the thing itself, at its joint */}
+        {a.worn?.map((w) => {
+          const th2 = w.thing ? things.get(w.thing) : undefined, drawn = th2 ?? ({ id: w.kind, what: w.kind, motion: "still", seeThrough: 0, glow: null, repeat: null, voice: "", ...wornParts(w.kind, w.kind) } as unknown as Thing);
+          const j = (a.fig ? solveFig(pose, dimsOf(a.fig)) : solve(pose)) as ReturnType<typeof solve>, at = wornPlace(w, DIM.headR * style.head * (a.fig ? dimsOf(a.fig).headK : 1)), o = j[at.joint];
+          return <g key={w.kind} transform={`translate(${o.x.toFixed(1)} ${o.y.toFixed(1)}) rotate(${(at.turn ? j.headRot : 0).toFixed(1)}) translate(${at.dx.toFixed(1)} ${at.dy.toFixed(1)})`}><ThingView thing={drawn} medium={style.thing} px={at.px} f={g} shadow={false} /></g>;
+        })}
         {/* a raised finger (the one big gesture that needs it), in the character's own skin and no thicker than a hand.
             A stick figure's straight arm already is the gesture, so it gets none; an ordinary point gets none either. */}
         {(() => { const f = pose.finger ?? 0; if (f < 0.7 || style.head < 0.9 || style.ownFinger || rigHeld(a.held) || a.held) return null; const j = solve(pose); if (j.haN.y > j.neck.y) return null;
@@ -192,7 +212,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           const joints = (a.fig ? solveFig(pose, dimsOf(a.fig)) : solve(pose)) as ReturnType<typeof solve>;
           // a library prop is held at its own grip socket, the way the hand kit holds a prop (character/hands)
           const plan = propOf(carried);
-          if (plan) { const q = placeProp(gripFor(plan.hold ?? "thing"), joints as never, pose, { hs: style.head }); return <g transform={`translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${(plan.hold ? q.rot : 0).toFixed(1)})`}>{propArt(plan, heldScale(plan) * q.scale, `h${a.who}`, { anchor: "grip", noUnder: true })}</g>; }
+          if (plan) { const q = placeProp(gripFor(plan.hold ?? "thing"), joints as never, pose, { hs: style.head }); return <g transform={`translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${((plan.hold ? q.rot : 0) + (a.heldRot ?? 0)).toFixed(1)})`}>{propArt(plan, heldScale(plan) * q.scale, `h${a.who}`, { anchor: "grip", noUnder: true })}</g>; }
           // a composed figure (Phase 3) carries it at the figure's own size: a child's ball is a child-sized hand's ball.
           // A rig body (every older reel) keeps the size it always had.
           const D = a.fig ? dimsOf(a.fig) : null, small = D ? Math.max(0.45, Math.min(1, (D.torso + D.thigh + D.shin) / (BASE_BODY.torso + BASE_BODY.thigh + BASE_BODY.shin))) : 1;
@@ -200,6 +220,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           const hand = joints.haN; return <g transform={`translate(${hand.x + 26} ${hand.y + 60})`}><ThingView thing={carried} medium={style.thing} px={hpx} f={g} shadow={false} /></g>; })()}
       </g>
     );
+    const body = beastHeld ? <>{body0}{beastHeld}</> : body0;
     const placed = !a.clip ? body : (() => { const id = `${uid}c${a.who}`; return <><clipPath id={id}><rect x={a.clip.x} y={a.clip.y - 400} width={a.clip.w} height={a.clip.h + 400} /></clipPath><g clipPath={`url(#${id})`}>{body}</g></>; })();
     if (!a.tune && !a.variant && !p2.regions.length && !p2.sun) return <g key={a.who}>{placed}</g>;
     // Phase 2: a composed place casts the sun's shadow of everybody standing on the floor (light2d.tsx), and water
@@ -309,6 +330,20 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const lean = style.tilt && p.def.row === "back" && !p.def.spots ? ` rotate(${style.tilt(i)} ${p.w / 2} ${BASE})` : "";
     return <g key={p.id + part} transform={(p.flip ? `translate(${p.x + p.w} ${FLOOR}) scale(-1 1)` : `translate(${p.x} ${FLOOR})`) + lean}>{drawn}</g>;
   };
+  /** a thing nobody holds: in the air, on the ground, on a table or on the wall */
+  const lying = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = boat ? 560 : Math.min(l0.back ? 420 : 260, Math.max(140, (th.height ?? 0.3) * 540));
+              // a boat rides on a flood, its hull a little under
+              const flood = boat && !l0.lift ? actorCut(p2.regions, { x: l0.x, y: l0.y, scale: 1.2 }, g) : null, l = flood ? { ...l0, lift: Math.max(0, l0.y - flood.lineY - 46), rot: l0.rot + Math.sin(g / 24) * 1.6 } : l0;
+              const plan = propOf(th);
+              // turned on its side it rests on that side: lowered (or raised) from its middle to whatever is lowest now
+              const b0 = plan ? null : thingBounds(th.parts), k0 = plan ? (px * 0.94) / Math.max(1, plan.w, plan.h) : px / 100, tw = plan ? plan.w * k0 : (b0!.x1 - b0!.x0) * k0, tall = plan ? plan.h * k0 : (100 - b0!.y0) * k0, ra = (l.rot * Math.PI) / 180, sink = tall / 2 - (Math.abs(tall * Math.cos(ra)) + Math.abs(tw * Math.sin(ra))) / 2;
+              return <g key={l.id}>{l.back ? null : <ellipse cx={l.x} cy={l.y + 6} rx={px * 0.34 * Math.max(0.4, 1 - l.lift / 700)} ry={12} fill="#000" opacity={0.2} />}<g transform={`translate(${l.x} ${l.y - l.lift + sink}) rotate(${l.rot} 0 ${-tall / 2})`}>{plan ? propArt(plan, k0, `l${l.id}`, { noUnder: true }) : <ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} />}</g></g>; };
+  /** the limb somebody sits on: the kit's tree has none of its own to sit on */
+  const limb = (p: PP["p"]) => {
+    const x0 = p.x + p.w / 2, x1 = p.flip ? p.x + p.w - BRANCH.dx : p.x + BRANCH.dx, d = Math.sign(x1 - x0) || 1, y = FLOOR + BRANCH.dy + 8, end = x1 + d * 290;
+    const art = <g><path d={`M${x0} ${y + 74} Q${x0 + d * 60} ${y + 26} ${x1} ${y + 4} L${end} ${y - 16} L${end} ${y - 4} L${x1} ${y + 30} Q${x0 + d * 70} ${y + 62} ${x0} ${y + 128} Z`} fill="#7d5235" stroke="#1d1b2e" strokeWidth={6} strokeLinejoin="round" /><ellipse cx={end} cy={y - 22} rx={46} ry={26} fill="#5fa653" stroke="#1d1b2e" strokeWidth={6} /></g>;
+    return style.paint ? restyle(art, style.paint, ctx, `${p.id}limb`) : art;
+  };
   const row = (r: string) => pps.filter((pp) => pp.p.def.row === r && !replaced?.has(pp.p.id));
 
   // marks and words laid over the picture keep off every face (screenfit.ts, shared with scripts/check-overlap.ts)
@@ -374,6 +409,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const wrap = (t: string, n: React.ReactNode) => (t ? <g transform={t}>{n}</g> : n);
   // a continuous night (time of day): the night layers fade in with the dark, in each style's own strength
   const dk = darkK * GRADE_K[skey].dark;
+  // outdoors the sky is painted dark already: people and ground take a lighter share, or no face can be read
+  const outNight = plan.place === "outdoor" && nm.mode === "dark" ? (p2.place ? 0.3 : 0.6) : 1;
   const lightsIn = (n: React.ReactNode) => wrap(setT, n);
   const comicAt = (at: Contact["at"], draw: Draw) => {
     if (typeof at === "string") {
@@ -490,7 +527,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const contacts = live ? [...cts.bus, ...cts.written] : cts.written;
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, transformOrigin: "50% 55%", ...(tl.filter ? { filter: tl.filter } : {}), transform: [pl.shake ? `translate(${pl.shake * 16}px, ${-pl.shake * 10}px) scale(1.02)` : "", tiltX || tiltY ? `perspective(2300px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${(1 + Math.max(Math.abs(tiltX), Math.abs(tiltY)) * 0.018).toFixed(3)})` : ""].join(" ").trim() || undefined }}>
+      <Filtered filter={tl.filter}><svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, transformOrigin: "50% 55%", transform: [pl.shake ? `translate(${pl.shake * 16}px, ${-pl.shake * 10}px) scale(1.02)` : "", tiltX || tiltY ? `perspective(2300px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${(1 + Math.max(Math.abs(tiltX), Math.abs(tiltY)) * 0.018).toFixed(3)})` : ""].join(" ").trim() || undefined }}>
         <defs>
           <mask id={`${uid}dark`} maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}>
             <rect width={W} height={H} fill="#fff" />
@@ -522,7 +559,9 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {row("wall").map((pp, i) => piece(pp, "Back", i))}
             {row("back").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => (
               <g key={pp.p.id} transform={toppled(pp.p)}>
+                {actors.filter((a) => a.layer === `behind:${pp.p.id}`).map(drawActor)}
                 {piece(pp, "Back", i)}
+                {actors.some((a) => a.spot === `${pp.p.id}.branch` || a.from === `${pp.p.id}.branch`) ? limb(pp.p) : null}
                 {actors.filter((a) => a.layer === pp.p.id).map((a) => drawActor(a.lift?.piece === pp.p.id ? unlift(a) : a))}
                 {piece(pp, "Over", i)}
               </g>
@@ -535,6 +574,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {/* Phase 6: a herd walking its path (cows home at dusk, ducklings behind their mother), sized by how far back it walks */}
             {shot.herds?.length ? shot.herds.slice(0, 2).map((h, n) => <HerdDraw key={`hd${n}`} spec={{ seed: pl.seed + n, ...h }} frame={frame} fps={timeline.fps || 30} style={timeline.template} scale={(y: number) => clamp(0.55 + ((y - FLOOR) / 370) * 0.5, 0.35, 1.1)} uid={`${uid}hd${n}`} />) : null}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
+            {pl.act.loose.filter((l) => l.back).map(lying)}
             {actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort((a, b) => a.y - b.y).map(drawActor)}
             {/* whoever rides or sits at an aimed-at piece (the rickshaw's passenger and puller) is drawn inside it, as in the back row */}
             {pps.filter((pp) => pl.targets.has(pp.p.id) && !replaced?.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}{actors.filter((a) => a.layer === pp.p.id).map((a) => drawActor(a.lift?.piece === pp.p.id ? unlift(a) : a))}{piece(pp, "Over", i)}</g>)}
@@ -544,9 +584,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {/* Phase 6: a flock, a swarm or fireflies, in the air in front of the set */}
             {shot.swarms?.length ? shot.swarms.slice(0, 2).map((sw, n) => <SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />) : null}
             {/* what is in the air or has come to rest on the ground: the ball, the shoe, the dropped glass */}
-            {pl.act.loose.map((l) => { const th = things.get(l.id); if (!th) return null; const px = Math.min(260, Math.max(140, (th.height ?? 0.3) * 540));
-              const plan = propOf(th);
-              return <g key={l.id}><ellipse cx={l.x} cy={l.y + 6} rx={px * 0.34 * Math.max(0.4, 1 - l.lift / 700)} ry={12} fill="#000" opacity={0.2} /><g transform={`translate(${l.x} ${l.y - l.lift}) rotate(${l.rot} 0 ${-px * 0.42})`}>{plan ? propArt(plan, (px * 0.94) / Math.max(1, plan.w, plan.h), `l${l.id}`, { noUnder: true }) : <ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} />}</g></g>; })}
+            {pl.act.loose.filter((l) => !l.back).map(lying)}
             {/* the moment of impact */}
             {(live && cts.bus.length ? [] : pl.act.bursts).map((b, i) => { const r = 60 + b.age * 16, pts = Array.from({ length: 16 }, (_, k) => { const a2 = (k / 16) * Math.PI * 2 + i, rr = k % 2 ? r * 0.45 : r; return `${b.x + Math.cos(a2) * rr},${b.y + Math.sin(a2) * rr}`; }).join(" ");
               return <polygon key={i} points={pts} fill="#ffe14d" stroke="#1d1b2e" strokeWidth={9} strokeLinejoin="round" opacity={1 - b.age / 9} />; })}
@@ -558,7 +596,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           {day ? (
             <>
               {/* a continuous night: the same layers as a night set, each faded in with how dark the hour is */}
-              {dk > 0.01 && nm.mode !== "own" ? <rect width={W} height={H} fill={nm.mode === "dark" && plan.place === "outdoor" && nm.deep > 0.1 ? "#7c8cc8" : nm.color} mask={`url(#${uid}dark)`} style={{ mixBlendMode: "multiply" }} opacity={dk} /> : null}
+              {dk > 0.01 && nm.mode !== "own" ? <rect width={W} height={H} fill={nm.mode === "dark" && plan.place === "outdoor" && nm.deep > 0.1 ? "#7c8cc8" : nm.color} mask={`url(#${uid}dark)`} style={{ mixBlendMode: "multiply" }} opacity={dk * outNight} /> : null}
               {/* a style that draws its own night (chalk on a black page) gets its dark from the painted page alone */}
               {dk > 0.01 && nm.mode !== "own" ? <rect width={W} height={H} fill="#0a0d24" opacity={(nm.deep > 0 ? (plan.place === "outdoor" ? nm.deep * 0.4 : nm.deep) : 0.12) * dk} mask={`url(#${uid}dark)`} /> : null}
               {dk > 0.3 && nm.glow > 0 ? lightsIn(lights.map((l, i) => l.kind === "spot"
@@ -569,7 +607,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           ) : <>
           {/* a composed place already colours itself for its hour and weather (place/light.ts): only a touch of the warm light, for the people */}
           {plan.light === "evening" && nm.mode === "dark" ? <rect width={W} height={H} fill="#ffcf9e" style={{ mixBlendMode: "multiply" }} opacity={p2.place ? (/rain|storm/.test(shot.weather ?? p2.place.mods.weather ?? "") ? 0.12 : 0.25) : 0.55} /> : null}
-          {dark && nm.mode !== "own" ? <rect width={W} height={H} fill={nm.mode === "dark" && plan.place === "outdoor" && nm.deep > 0.1 ? "#7c8cc8" : nm.color} mask={`url(#${uid}dark)`} style={{ mixBlendMode: "multiply" }} /> : null}
+          {dark && nm.mode !== "own" ? <rect width={W} height={H} fill={nm.mode === "dark" && plan.place === "outdoor" && nm.deep > 0.1 ? "#7c8cc8" : nm.color} mask={`url(#${uid}dark)`} style={{ mixBlendMode: "multiply" }} opacity={outNight} /> : null}
           {dark && nm.deep > 0 ? <rect width={W} height={H} fill="#0a0d24" opacity={plan.place === "outdoor" ? nm.deep * 0.4 : nm.deep} mask={`url(#${uid}dark)`} /> : null}
           {dark && nm.glow > 0 ? lights.map((l, i) => l.kind === "spot"
             ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.9} fill={`url(#${uid}g${i})`} style={{ mixBlendMode: "screen" }} opacity={Math.min(1, nm.glow)} />
@@ -583,7 +621,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
         {day && day.tintOp > 0.005 ? <rect width={W} height={H} fill={day.tint} opacity={day.tintOp * GRADE_K[skey].tint} style={{ mixBlendMode: "multiply" }} /> : null}
         {tl.tintOp > 0 ? <rect width={W} height={H} fill={tl.tint} opacity={tl.tintOp} style={{ mixBlendMode: "multiply" }} /> : null}
         {tl.vignette > 0 ? <rect width={W} height={H} fill={`url(#${uid}vig)`} /> : null}
-      </svg>
+      </svg></Filtered>
+      {pl.blackout > 0 ? <Blackout k={pl.blackout} frame={g} uid={uid} glows={glowsOf(pl, { hand: (who) => toScreen(pointOf(actors.find((a) => a.who === who)!, "haN")), loose: (id) => { const l = pl.act.loose.find((q) => q.id === id); return l ? toScreen({ x: l.x, y: l.y - l.lift - 90 }) : null; }, piece: (id) => (layout.marks[id] ? toScreen(layout.marks[id]) : null) }, v.s)} /> : null}
       <WeatherLayer kind={shot.weather} frame={frame + from} seed={(shot.set ?? 0) + 1} uid={`${uid}w`} intensity={weatherIntensityOn(shot) ? pl.weatherIntensity : undefined} />
       <VfxLayer vfx={shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`${uid}v`} trailOf={trailOf} />
       <ComicLayer contacts={contacts} avoid={[...faceBoxes.map((f) => faceRect(f, WORD_FACE_MARGIN)), ...overBoxes]} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} place={comicAt} style={skey} dark={ownDark} lang={timeline.language === "en" ? "en" : "bn"} quiet={!!pl.staging?.tone && pl.tone.register === "grave"} {...(rainy && (p2.place ? p2.place.outdoor : plan.place === "outdoor") ? { wet: true } : {})} />

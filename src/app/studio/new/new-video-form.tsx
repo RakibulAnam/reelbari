@@ -1,16 +1,17 @@
 "use client";
-import { ArrowLeft, ArrowRight, BookOpen, Loader2, MessageCircle, PencilLine, Sparkles, PersonStanding, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Clapperboard, Flower2, Gamepad2, Loader2, MessageCircle, Moon, PencilLine, Sparkles, PersonStanding, Shapes, Volume2, VolumeX, Zap } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthSheet } from "@/components/auth/auth-sheet";
 import { FormatScreen } from "@/components/studio/format-screen";
 import { ScriptReading } from "@/components/studio/script-reading";
 import { Steps } from "@/components/studio/steps";
+import { StoryChoice, StoryFromToggle, type StoryFrom } from "@/components/studio/story-choice";
 import { Button } from "@/components/ui/button";
 import { Label, Select, Textarea } from "@/components/ui/input";
 import { readInput, scriptFit, type InputAs } from "@/lib/director/plan";
 import { checkIdea } from "@/lib/guard";
-import { STARTERS } from "@/lib/starters";
+import { GENRES, genrePrompt, type Genre, type StorySeconds } from "@/lib/stock/genres";
 import { playSample, useSound } from "@/lib/sound-pref";
 import { cn } from "@/lib/utils";
 import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "@/remotion/meta";
@@ -21,6 +22,12 @@ const ICONS: Record<(typeof LAUNCH_TEMPLATES)[number], typeof BookOpen> = {
   "toonWorld": BookOpen,
   "notebookDoodle": PencilLine,
   "stickman": PersonStanding,
+  "clay": Shapes,
+  "lightShadow": Moon,
+  "nakshiKantha": Flower2,
+  "rubberHose": Clapperboard,
+  "halftoneComic": Zap,
+  "retro3d": Gamepad2,
 };
 
 
@@ -28,7 +35,7 @@ const DRAFT_KEY = "reelbari:draft";
 /** Showcase reels per art style: the sample plus two variations (see src/remotion/showcase.ts). */
 const SHOWCASE_COUNT = 3;
 const showcaseSrc = (id: string, v: number, ext: "mp4" | "jpg") => `/showcase/${id}${v ? `-v${v + 1}` : ""}-9x16.${ext}`;
-type Draft = { template: string; topic: string; aspectRatio: AspectRatio; language: Language; seconds: number; as?: InputAs; savedAt: number };
+type Draft = { template: string; topic: string; aspectRatio: AspectRatio; language: Language; seconds: number; as?: InputAs; from?: StoryFrom; genres?: Genre[]; storySeconds?: StorySeconds; savedAt: number };
 
 export function NewVideoForm({
   onTrial,
@@ -49,13 +56,17 @@ export function NewVideoForm({
   const [authOpen, setAuthOpen] = useState(false);
   const [restored, setRestored] = useState(false);
   const [template, setTemplate] = useState<(typeof LAUNCH_TEMPLATES)[number]>(
-    (LAUNCH_TEMPLATES as readonly string[]).includes(canonicalTemplate(initialTemplate ?? "")) ? (canonicalTemplate(initialTemplate ?? "") as (typeof LAUNCH_TEMPLATES)[number]) : "toonWorld",
+    (LAUNCH_TEMPLATES as readonly string[]).includes(canonicalTemplate(initialTemplate ?? "")) ? (canonicalTemplate(initialTemplate ?? "") as (typeof LAUNCH_TEMPLATES)[number]) : LAUNCH_TEMPLATES[0],
   );
   const [topic, setTopic] = useState("");
   // Reels only: every video is tall 9:16.
   const aspectRatio: AspectRatio = "9:16";
   const [language, setLanguage] = useState<Language>("bn");
   const [seconds, setSeconds] = useState(30);
+  // their own script, or a story from us: then the kinds and the length are all we ask
+  const [from, setFrom] = useState<StoryFrom>("script");
+  const [genres, setGenres] = useState<Genre[]>([]);
+  const [storySeconds, setStorySeconds] = useState<StorySeconds>(30);
   const [step, setStep] = useState<"setup" | "review">("setup");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +124,9 @@ export function NewVideoForm({
         if (d.language === "bn" || d.language === "en") setLanguage(d.language);
         if (typeof d.seconds === "number") setSeconds(d.seconds);
         if (d.as === "script" || d.as === "idea") setAs(d.as);
+        if (d.from === "genre") setFrom("genre");
+        if (Array.isArray(d.genres)) setGenres(GENRES.filter((g) => d.genres!.includes(g)));
+        if (d.storySeconds === 70) setStorySeconds(70);
       }
     } catch {
       /* ignore a broken draft */
@@ -123,9 +137,9 @@ export function NewVideoForm({
   // Save only after the stored draft has been applied, so a first render with defaults can't overwrite it.
   useEffect(() => {
     if (!restored) return;
-    const d: Draft = { template, topic, aspectRatio, language, seconds, as, savedAt: Date.now() };
+    const d: Draft = { template, topic, aspectRatio, language, seconds, as, from, genres, storySeconds, savedAt: Date.now() };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-  }, [restored, template, topic, aspectRatio, language, seconds, as]);
+  }, [restored, template, topic, aspectRatio, language, seconds, as, from, genres, storySeconds]);
 
   function changeLanguage(l: Language) {
     setLanguage(l);
@@ -181,10 +195,31 @@ export function NewVideoForm({
     }
   }, [template, topic, aspectRatio, language, seconds, as, cutOk, router]);
 
+  // ── No script: one press gets a story (a ready one at once, or one written now) and opens its script page. ──
+  const [longWait, setLongWait] = useState(false);
+  const getStory = useCallback(async () => {
+    setLoading(true); setError(null); setLongWait(false);
+    const ticket = crypto.randomUUID(), slow = setTimeout(() => setLongWait(true), 5000);
+    const poll = setInterval(() => void fetch(`/api/generate?ticket=${ticket}`).then((r) => r.json()).then((d: { ahead?: number | null }) => setWaiting(d.ahead ?? null)).catch(() => undefined), 3000);
+    try {
+      const res = await fetch("/api/stock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ template, language, seconds: onTrial ? 30 : storySeconds, genres, ticket }) });
+      const data = (await res.json()) as { id?: string; error?: string };
+      if (res.status === 401) { setLoading(false); setSignedIn(false); setAuthOpen(true); return; }
+      if (!res.ok || !data.id) throw new Error(data.error ?? "We could not get a story. Please try again.");
+      localStorage.removeItem(DRAFT_KEY);
+      router.push(`/studio/${data.id}/script`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "We could not get a story. Please try again.");
+      setLoading(false);
+    } finally { clearInterval(poll); clearTimeout(slow); setWaiting(null); }
+  }, [template, language, onTrial, storySeconds, genres, router]);
+
   // Back from a magic link (or email confirmation): show the review step with the saved draft.
   useEffect(() => {
     if (!restored || !signedIn || params.get("resume") !== "1") return;
-    if (localStorage.getItem(DRAFT_KEY)) setStep("review");
+    // a story from us has no plan to check: they are back at their choice, one press away
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (raw && !/"from":"genre"/.test(raw)) setStep("review");
   }, [restored, signedIn, params]);
 
   function goTo(next: "setup" | "review") {
@@ -197,21 +232,22 @@ export function NewVideoForm({
     setAuthOpen(false);
     setSignedIn(true);
     router.refresh(); // header shows the account
-    goTo("review");
+    if (from === "genre") void getStory();
+    else goTo("review");
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!ready) return;
+    if (loading || (from === "script" && !ready)) return;
     if (!signedIn) {
       setAuthOpen(true);
       return;
     }
+    if (from === "genre") return void getStory();
     goTo("review");
   }
 
   const shownTopic = topic.trim();
-  const starters = STARTERS[template];
   const scriptLength = fit ? (fit.fits ? fit.fullSeconds : fit.seconds) : 0;
   const queueText = waiting ? t(`আপনার আগে ${String(waiting).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)])} জন আছেন`, `${waiting} ${waiting === 1 ? "person is" : "people are"} ahead of you`) : null;
 
@@ -270,12 +306,13 @@ export function NewVideoForm({
     <form onSubmit={submit} className="mt-10 space-y-8">
       <div>
         <Steps current={0} />
-        <h1 className="mt-8 text-[clamp(36px,4.6vw,56px)] font-semibold leading-[1.05] tracking-[-0.03em]">{t("স্ক্রিপ্ট পেস্ট করুন", "Paste your script")}</h1>
+        <div className="mt-7"><StoryFromToggle value={from} onChange={(v) => { setFrom(v); setError(null); }} bn={language === "bn"} /></div>
+        <h1 className="mt-7 text-[clamp(34px,4.6vw,56px)] font-semibold leading-[1.1] tracking-[-0.03em]">{from === "genre" ? t("গল্প আমরা দেব", "We bring the story") : t("স্ক্রিপ্ট পেস্ট করুন", "Paste your script")}</h1>
         <p className="mt-3 max-w-[36rem] text-[19px] text-muted-foreground">
-          {t("আপনার লেখা প্রতিটা কথা হুবহু থাকবে। স্ক্রিপ্ট নেই? এক লাইনের আইডিয়া লিখুন, গল্প আমরা লিখে দেব।", "Every word you wrote stays as it is. No script? Write your idea in one line and we write the story.")}
+          {from === "genre" ? t("কিছু লিখতে হবে না। বেছে নিন, গল্প পড়ুন, ভালো লাগলে রিল বানান।", "Nothing to type. Choose, read the story, and make the reel if you like it.") : t("আপনার লেখা প্রতিটা কথা হুবহু থাকবে। এক লাইনের আইডিয়া লিখলেও চলবে।", "Every word you wrote stays as it is. A one-line idea works too.")}
         </p>
       </div>
-      <div className="space-y-2">
+      {from === "genre" ? <StoryChoice genres={genres} onGenres={setGenres} seconds={storySeconds} onSeconds={setStorySeconds} onTrial={onTrial} bn={language === "bn"} /> : <div className="space-y-2">
         <Label htmlFor="topic">{t("আপনার স্ক্রিপ্ট", "Your script")}</Label>
         <Textarea
           id="topic"
@@ -297,25 +334,8 @@ export function NewVideoForm({
         <p id="topic-help" className={cn("text-[13px]", showIdeaProblem ? "font-semibold text-destructive" : "text-muted-foreground")}>
           {showIdeaProblem && !idea.ok ? idea.reason : t("কে বলছে তা লাইনের শুরুতে লিখুন, যেমন \"রাফি: …\"। নাম না থাকলেও চলবে।", "Start a line with who says it, like \"Rafi: …\". Lines without names work too.")}
         </p>
-        <div className="flex flex-wrap gap-2 pt-1" aria-label="Starter ideas">
-          <span className="w-full text-[13px] font-semibold text-ink/70">{t("স্ক্রিপ্ট নেই? এখান থেকে একটা আইডিয়া নিন:", "No script? Start from one of these ideas:")}</span>
-          {starters.map((st) => {
-            const text = language === "bn" ? st.bn : st.en;
-            return (
-              <button
-                key={st.en}
-                type="button"
-                onClick={() => { setTopic(text); setQuestion(null); setAs(undefined); }}
-                aria-pressed={topic.trim() === text}
-                className={cn("rounded-full border-2 border-ink px-3 py-1.5 text-left text-[14px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink", topic.trim() === text ? "bg-ink text-white" : "bg-card hover:bg-marigold/40")}
-              >
-                {text}
-              </button>
-            );
-          })}
-        </div>
         {!llmConfigured ? <p className="text-[13px] text-ink">No LLM_API_KEY is set, so you will get a demo storyboard.</p> : null}
-      </div>
+      </div>}
 
       <div className="space-y-3">
         <Label>Style</Label>
@@ -348,8 +368,9 @@ export function NewVideoForm({
             })}
           </div>
 
-          {/* The chosen style's demo, large, so the feel of the reel is clear before writing anything. */}
-          <div className="rounded-[24px] border-[3px] border-ink bg-marigold p-5 shadow-[6px_6px_0_#1a1033] lg:sticky lg:top-24" aria-live="polite">
+          {/* The chosen style's demo, large, so the feel of the reel is clear before writing anything. (On a phone, a
+              story from us is a few taps: the big sample would push the button a screen and a half down.) */}
+          <div className={cn("rounded-[24px] border-[3px] border-ink bg-marigold p-5 shadow-[6px_6px_0_#1a1033] lg:sticky lg:top-24", from === "genre" && "hidden lg:block")} aria-live="polite">
             <div className="mx-auto w-full max-w-[260px] overflow-hidden rounded-[26px] border-[4px] border-ink bg-screen">
               {reduceMotion ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -405,7 +426,7 @@ export function NewVideoForm({
             <option value="en">English</option>
           </Select>
         </div>
-        <div className="space-y-2">
+        {from === "genre" ? null : <div className="space-y-2">
           {isScript && idea.ok ? (
             <>
               <p className="text-[14px] font-bold text-foreground">Length</p>
@@ -417,14 +438,21 @@ export function NewVideoForm({
               <input id="secs" type="range" min={15} max={MAX_REEL_SEC} step={5} value={onTrial ? 15 : seconds} disabled={onTrial} onChange={(e) => setSeconds(Number(e.target.value))} className="h-11 w-full accent-primary" />
             </>
           )}
-        </div>
+        </div>}
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <Button type="submit" size="lg" disabled={!restored || !ready}>
-        Continue <ArrowRight className="h-4 w-4" />
-      </Button>
-      {!signedIn ? <p className="-mt-5 text-[14px] text-muted-foreground">Free to try. Next you sign in, then check your plan before the script is written.</p> : null}
+      {error ? <p role="alert" className="text-[15px] font-semibold text-destructive">{error}</p> : null}
+      {from === "genre" ? (
+        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={!restored || loading}>
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {loading ? queueText ?? t("গল্প আনছি…", "Getting a story…") : t("গল্প দেখান", "Show me a story")}
+        </Button>
+      ) : (
+        <Button type="submit" size="lg" disabled={!restored || !ready}>
+          Continue <ArrowRight className="h-4 w-4" />
+        </Button>
+      )}
+      {from === "genre" && loading && longWait ? <p role="status" className="-mt-4 text-[15px] font-semibold text-ink">{t("আপনার জন্য নতুন একটা গল্প লেখা হচ্ছে। দুই-তিন মিনিট লাগতে পারে, পেজটা খোলা রাখুন।", "A new story is being written for you. It can take two or three minutes; keep this page open.")}</p> : null}
+      {!signedIn ? <p className="-mt-5 text-[14px] text-muted-foreground">{from === "genre" ? t("আগে সাইন ইন করতে হবে। গল্প পড়া ফ্রি।", "You sign in first. Reading stories is free.") : "Free to try. Next you sign in, then check your plan before the script is written."}</p> : null}
       <AuthSheet
         open={authOpen}
         onClose={() => setAuthOpen(false)}
@@ -434,7 +462,7 @@ export function NewVideoForm({
         summary={{
           templateId: template,
           templateName: TEMPLATE_INFO[template].name,
-          topic: shownTopic,
+          topic: from === "genre" ? genrePrompt(genres, onTrial ? 30 : storySeconds, language) : shownTopic,
           meta: [TEMPLATE_INFO[template].name.replace("3D ", ""), aspectRatio].join(" · "),
         }}
       />

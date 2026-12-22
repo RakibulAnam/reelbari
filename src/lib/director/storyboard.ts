@@ -13,6 +13,8 @@
  * recognised every time, whatever a model thinks.
  */
 
+import { labelOf, unquote } from "./spoken";
+
 export type BeatLine = { label: string; narration: boolean; text: string };
 export type Beat = {
   n: number;
@@ -59,10 +61,9 @@ const seconds = (t: string): number => {
   return Number(s);
 };
 const clean = (t: string) => t.replace(/\*\*|__|`/g, "").replace(/^#+\s*/, "").trim();
-const unquote = (t: string) => t.replace(/^[\s"“”'‘’«»]+|[\s"“”'‘’«»]+$/g, "").trim();
 const join = (a: string, b: string) => (a ? `${a} ${b}` : b).replace(/\s+/g, " ").trim();
 /** "Dev: Come on!", "DEV (whispering): Come on" → a line said by someone, when the label is short and not a field */
-const SAID = /^([\p{L}\p{M}][\p{L}\p{M}\p{N}.'’ \-]{0,24}?)\s*(?:\([^)]{0,40}\))?\s*[:：]\s*(\S.*)$/u;
+const sayer = (t: string) => { const m = labelOf(t); return m && !fieldsOf(m.label) ? { label: m.label, narration: false, text: unquote(m.rest) } : null; };
 
 /**
  * The storyboard in the user's text, or null when it is not one. A storyboard has at least two beats (timecoded
@@ -71,7 +72,7 @@ const SAID = /^([\p{L}\p{M}][\p{L}\p{M}\p{N}.'’ \-]{0,24}?)\s*(?:\([^)]{0,40}\
 export function readStoryboard(input: string): Storyboard | null {
   const rows = input.replace(/\r/g, "").split("\n").map((r) => r.replace(/^\s*(?:[-–—•*>]+|\d{1,2}[.)])\s+/, "").trim());
   const beats: Beat[] = [];
-  let title = "", notes = "", timed = 0, seen = 0;
+  let title = "", notes = "", timed = 0, seen = 0, fields = 0;
   let cur: Beat | null = null;
   let field: Field | null = null;
   let inNotes = false;
@@ -105,6 +106,7 @@ export function readStoryboard(input: string): Storyboard | null {
     const m = row.match(/^([^:：]{1,40}?)\s*[:：]\s*(.*)$/u);
     const kinds = m ? fieldsOf(m[1].trim()) : null;
     if (m && kinds) {
+      fields++;
       const body = m[2].trim();
       if (kinds.includes("title") && !cur) { title = unquote(body).slice(0, 80); continue; }
       if (kinds.includes("note")) { inNotes = true; field = "note"; notes = join(notes, body); continue; }
@@ -115,11 +117,11 @@ export function readStoryboard(input: string): Storyboard | null {
       continue;
     }
     // "Animation Tips:" and the like close the beats: what follows is direction for the whole video
-    if (/[:：]$/.test(row) && beats.length && !SAID.test(row)) { inNotes = true; field = "note"; continue; }
+    if (/[:：]$/.test(row) && beats.length && !labelOf(row)) { inNotes = true; field = "note"; continue; }
     if (inNotes || !cur) { if (beats.length) notes = join(notes, row); continue; }
     // a line said by a character inside a beat
-    const said = row.match(SAID);
-    if (said && !fieldsOf(said[1]) && said[1].split(/\s+/).length <= 3) { (cur as Beat).lines.push({ label: said[1].trim(), narration: false, text: unquote(said[2]) }); field = "dialogue"; continue; }
+    const said = sayer(row);
+    if (said) { (cur as Beat).lines.push(said); field = "dialogue"; continue; }
     // a continuation of the field above
     if (field) add(cur, [field], row);
     else (cur as Beat).visual = join((cur as Beat).visual, row);
@@ -127,6 +129,8 @@ export function readStoryboard(input: string): Storyboard | null {
   // "[0-3s] wide shot of a market": a heading that is a description is what is seen
   for (const b of beats) if (!b.visual && b.title.split(/\s+/).length >= 4) b.visual = b.title;
   for (const b of beats) if (b.visual) seen++;
+  // "Scene 1" and plain sentences under it, no field, no time, nobody named: those sentences are the words of the reel, not its pictures
+  if (!fields && timed < 2 && !beats.some((b) => b.lines.length)) return null;
   if (beats.length < 2 || (!seen && timed < 2)) return null;
   // missing ends: up to the next beat's start
   beats.forEach((b, i) => { if (b.start != null && b.end == null && beats[i + 1]?.start != null) b.end = beats[i + 1].start; });
@@ -138,12 +142,11 @@ export function readStoryboard(input: string): Storyboard | null {
       else if (k === "sfx") b.sfx.push(body);
       else if (k === "text" && !kinds.includes("vo")) b.onscreen = join(b.onscreen, unquote(body));
       else if (k === "vo") {
-        const said = body.match(SAID);
-        if (said && !fieldsOf(said[1]) && said[1].split(/\s+/).length <= 3) b.lines.push({ label: said[1].trim(), narration: false, text: unquote(said[2]) });
+        const said = sayer(body);
+        if (said) b.lines.push(said);
         else { const last = b.lines[b.lines.length - 1]; if (last && last.narration && field === "vo" && kinds.length === 1 && !body.startsWith('"')) last.text = join(last.text, unquote(body)); else b.lines.push({ label: "", narration: true, text: unquote(body) }); }
       } else if (k === "dialogue") {
-        const said = body.match(SAID);
-        b.lines.push(said ? { label: said[1].trim(), narration: false, text: unquote(said[2]) } : { label: "", narration: false, text: unquote(body) });
+        b.lines.push(sayer(body) ?? { label: "", narration: false, text: unquote(body) });
       }
     }
   }

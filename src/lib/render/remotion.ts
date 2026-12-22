@@ -50,11 +50,39 @@ async function walk(dir: string, out: string[]) {
   }
 }
 
-/** A hash of everything the bundle is built from: the sources, the bundled public files and the lockfile. */
+const IMPORT = /(?:\bfrom|\bimport|\bimport\s*\(|\brequire\s*\(|\bnew\s+URL\s*\()\s*["'`]([^"'`\n]+)["'`]/g;
+const EXTS = ["", ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".json", "/index.ts", "/index.tsx", "/index.js"];
+
+/**
+ * Every file of ours the bundle can reach from `entry`, found by following the imports. Over-inclusive on purpose
+ * (type-only imports count, and so does an import written in a comment). Null when a local import leads nowhere or is
+ * worked out at run time: the caller then counts the whole of src/, which is always safe.
+ */
+export async function bundleSources(entry = path.join(process.cwd(), "src", "remotion", "index.ts")): Promise<string[] | null> {
+  const seen = new Set<string>([entry]);
+  for (const file of seen) {
+    const text = await fs.readFile(file, "utf8").catch(() => null);
+    if (text === null) return null;
+    if (/\b(?:import|require)\s*\(\s*(?:`[^`]*\$\{|[^"'`\s)/])/.test(text) || /\brequire\.context\b/.test(text)) return null;
+    for (const [, spec] of text.matchAll(IMPORT)) {
+      const base = spec.startsWith("@/") ? path.join(process.cwd(), "src", spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(file), spec) : null;
+      if (!base) continue;
+      const hit = EXTS.map((e) => base + e).find((p) => fsSync.statSync(p, { throwIfNoEntry: false })?.isFile());
+      if (!hit) return null;
+      seen.add(hit);
+    }
+  }
+  return [...seen];
+}
+
+/** A hash of everything the bundle is built from: the sources it imports, the bundled public files and the lockfile. */
 async function sourceHash(): Promise<string> {
   const root = process.cwd();
   const files: string[] = [];
-  await walk(path.join(root, "src"), files);
+  // only what the bundle imports: an edit to the server or the website does not rebuild it
+  const sources = await bundleSources();
+  if (sources) files.push(...sources);
+  else await walk(path.join(root, "src"), files);
   for (const p of BUNDLE_PUBLIC) {
     const full = path.join(root, "public", p);
     const st = await fs.stat(full).catch(() => null);
@@ -293,6 +321,9 @@ export async function renderTimelineToFile(opts: RenderOptions): Promise<string>
       encodingMaxRate: `${rate}k`,
       encodingBufferSize: `${rate * 2}k`,
       pixelFormat: "yuv420p",
+      // the colours every phone and player expects of an HD video, and what a browser's own encoder writes. Without it the
+      // file is made with the old TV matrix and says nothing about it, and reds and greens come out shifted
+      colorSpace: "bt709",
       audioCodec: "aac",
       outputLocation: outputPath,
       inputProps,

@@ -26,7 +26,7 @@ create table if not exists public.projects (
   title         text not null default 'Untitled video',
   prompt        text not null default '',
   template      text not null check (template in
-                ('3DDataExplainer', '3DMapStoryteller', '3DTypographyHook', '3DTimelineHistory', '3DComparisonVS', '2DCartoonExplainer', '3DToonStory', '2DSketchbook', '3DChatStory', '3DTop5', '3DPopInfographic', '2DTwoPaths', 'toonWorld', 'flatCartoon', 'notebookDoodle', 'spotlightStage', 'streetDebate', 'bouncyToon', 'voxelCraft', 'blockAvatar', 'stickman', 'clayPop')),
+                ('3DDataExplainer', '3DMapStoryteller', '3DTypographyHook', '3DTimelineHistory', '3DComparisonVS', '2DCartoonExplainer', '3DToonStory', '2DSketchbook', '3DChatStory', '3DTop5', '3DPopInfographic', '2DTwoPaths', 'toonWorld', 'flatCartoon', 'notebookDoodle', 'spotlightStage', 'streetDebate', 'bouncyToon', 'voxelCraft', 'blockAvatar', 'stickman', 'clayPop', 'clay', 'lightShadow', 'nakshiKantha', 'rubberHose', 'halftoneComic', 'retro3d')),
   aspect_ratio  text not null default '9:16' check (aspect_ratio in ('9:16', '16:9')),
   language      text not null default 'bn' check (language in ('bn', 'en')),
   timeline      jsonb not null,
@@ -36,7 +36,7 @@ create table if not exists public.projects (
 -- Keep the template list current on databases created before new templates were added.
 alter table public.projects drop constraint if exists projects_template_check;
 alter table public.projects add constraint projects_template_check check (template in
-  ('3DDataExplainer', '3DMapStoryteller', '3DTypographyHook', '3DTimelineHistory', '3DComparisonVS', '2DCartoonExplainer', '3DToonStory', '2DSketchbook', '3DChatStory', '3DTop5', '3DPopInfographic', '2DTwoPaths', 'toonWorld', 'flatCartoon', 'notebookDoodle', 'spotlightStage', 'streetDebate', 'bouncyToon', 'voxelCraft', 'blockAvatar', 'stickman', 'clayPop'));
+  ('3DDataExplainer', '3DMapStoryteller', '3DTypographyHook', '3DTimelineHistory', '3DComparisonVS', '2DCartoonExplainer', '3DToonStory', '2DSketchbook', '3DChatStory', '3DTop5', '3DPopInfographic', '2DTwoPaths', 'toonWorld', 'flatCartoon', 'notebookDoodle', 'spotlightStage', 'streetDebate', 'bouncyToon', 'voxelCraft', 'blockAvatar', 'stickman', 'clayPop', 'clay', 'lightShadow', 'nakshiKantha', 'rubberHose', 'halftoneComic', 'retro3d'));
 create index if not exists projects_user_idx on public.projects (user_id, updated_at desc);
 -- Flow: a new project is a script draft ('script') until the user approves it ('approved') and it becomes a reel.
 alter table public.projects add column if not exists stage text not null default 'approved';
@@ -166,8 +166,8 @@ drop policy if exists "projects_update_own" on public.projects;
 revoke update on public.projects from authenticated, anon;
 revoke update (title, prompt, updated_at, timeline) on public.projects from authenticated, anon;
 drop policy if exists "projects_delete_own" on public.projects;
-create policy "projects_delete_own" on public.projects
-  for delete to authenticated using ((select auth.uid()) = user_id);
+-- deleting too (delete_project below): a reel that is being made is not deleted under its worker, with its credit
+revoke delete on public.projects from authenticated, anon;
 
 -- renders / payments / ledger: read-only for owners; writes happen via service role + RPCs.
 drop policy if exists "renders_select_own" on public.renders;
@@ -433,8 +433,17 @@ alter table public.projects add column if not exists versions jsonb not null def
 alter table public.projects add column if not exists keep integer;
 alter table public.projects add column if not exists charge jsonb;
 alter table public.renders add column if not exists version integer;
+-- how many versions were ever made: a number is never given twice (renders are found by it), and the two regenerations
+-- do not start over when the unchosen versions are removed
+alter table public.projects add column if not exists versions_made integer not null default 0;
+update public.projects p set versions_made = greatest(
+    (select coalesce(max((v->>'n')::integer), 0) from jsonb_array_elements(p.versions) v),
+    (select coalesce(max(r.version), 0) from public.renders r where r.project_id = p.id))
+ where p.versions_made = 0 and p.versions <> '[]'::jsonb;
 
 -- Takes one credit (or the one-time free trial) for generating a reel. Row lock on the profile: no double spend.
+-- Every function here that touches money locks the account's row FIRST, then the reel, then its renders, so two of
+-- them never wait for each other.
 -- p_free_cap: free reels the whole app may give in one Dhaka day (null = no cap). Refunded ones do not count.
 drop function if exists public.charge_reel(uuid, uuid);
 create or replace function public.charge_reel(p_user_id uuid, p_project_id uuid, p_free_cap integer default null)
@@ -444,13 +453,14 @@ declare
   v_profile public.profiles%rowtype;
   v_charge text;
   v_given integer;
+  v_had jsonb;
 begin
   select * into v_profile from public.profiles where id = p_user_id for update;
   if not found then raise exception 'PROFILE_NOT_FOUND' using errcode = 'P0002'; end if;
-  if not exists (select 1 from public.projects where id = p_project_id and user_id = p_user_id) then
-    raise exception 'PROJECT_NOT_FOUND' using errcode = 'P0002';
-  end if;
-  if exists (select 1 from public.projects where id = p_project_id and charge is not null) then
+  -- locked: a reel that is being deleted at this moment is not paid for
+  select charge into v_had from public.projects where id = p_project_id and user_id = p_user_id for update;
+  if not found then raise exception 'PROJECT_NOT_FOUND' using errcode = 'P0002'; end if;
+  if v_had is not null then
     raise exception 'ALREADY_CHARGED' using errcode = 'P0001';
   end if;
   if v_profile.credits >= 1 then
@@ -488,6 +498,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_charge jsonb;
 begin
+  perform 1 from public.profiles where id = p_user_id for update;
   select charge into v_charge from public.projects where id = p_project_id and user_id = p_user_id for update;
   if v_charge is null then return false; end if;
   if v_charge->>'type' = 'credit' then
@@ -556,9 +567,11 @@ grant execute on function public.start_paid_render(uuid, uuid, integer) to servi
 -- ───────────────────────── Videos are kept for one day ─────────────────────────
 -- Only the MP4 goes: the script, the project and the voice files stay.
 alter table public.renders add column if not exists expires_at timestamptz;
+-- The whole list, once: a shorter one here would be refused by a database that already holds a 'device' render, and
+-- nothing below it would be applied. 'device': the video is being made on the customer's own phone or computer.
 alter table public.renders drop constraint if exists renders_status_check;
 alter table public.renders add constraint renders_status_check
-  check (status in ('queued', 'rendering', 'uploading', 'done', 'failed', 'expired'));
+  check (status in ('queued', 'rendering', 'uploading', 'done', 'failed', 'expired', 'device'));
 -- videos finished before this rule: a day from their last change
 update public.renders set expires_at = updated_at + interval '24 hours' where status = 'done' and expires_at is null;
 
@@ -589,3 +602,321 @@ begin
 end $$;
 revoke all on function public.expire_renders() from public, anon, authenticated;
 grant execute on function public.expire_renders() to service_role;
+
+-- ───────────────────────── Videos on the customer's device, and background jobs ─────────────────────────
+-- Videos made on the customer's device, and long work as background jobs (2026-12-22). Also in supabase/schema.sql.
+-- Apply this BEFORE deploying the app code of the same date.
+-- 1. renders.status 'device': the video is being made (or waits to be made) on the customer's own phone or computer.
+--    Render workers never take it (claim_render looks at 'queued' and 'rendering' only).
+-- 2. start_render: one door for a download, on the device or on our server. A version that is already begun is the
+--    same render, moved to the place asked for, so trying again or changing devices never costs a second credit.
+-- 3. refund_render: a reel paid for when it was generated gets that charge back, once, and only if no version of it
+--    was ever made. Before, the credit came back while the reel stayed "paid", so it could be made again for nothing.
+-- 4. fail_device_render: what happens when a device could not make the video.
+-- 5. jobs: approving a script and recording its voices run in the background, survive a closed tab and a restart.
+
+-- 6. charge_reel writes the reason 'reel', which the ledger's own check refused: every paid reel would have failed.
+alter table public.credit_ledger drop constraint if exists credit_ledger_reason_check;
+alter table public.credit_ledger add constraint credit_ledger_reason_check
+  check (reason in ('purchase', 'render', 'reel', 'refund', 'device_refund', 'trial', 'trial_refund', 'admin'));
+
+drop function if exists public.start_render(uuid, uuid, integer, boolean);
+create or replace function public.start_render(p_user_id uuid, p_project_id uuid, p_version integer, p_device boolean, p_free_cap integer default null)
+returns table (render_id uuid, charge_type text, watermark boolean, credits_left integer, status text)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  v_profile public.profiles%rowtype;
+  v_render public.renders%rowtype;
+  v_charge text;
+  v_stage text;
+  v_render_id uuid;
+begin
+  -- one account's render requests are serialised, so the limits below cannot be raced
+  perform pg_advisory_xact_lock(hashtext('renders:' || p_user_id::text));
+  select * into v_profile from public.profiles p where p.id = p_user_id;
+  if not found then raise exception 'PROFILE_NOT_FOUND' using errcode = 'P0002'; end if;
+  select p.charge->>'type', p.stage into v_charge, v_stage from public.projects p where p.id = p_project_id and p.user_id = p_user_id;
+  if not found then raise exception 'PROJECT_NOT_FOUND' using errcode = 'P0002'; end if;
+  -- a script is no reel yet: it is paid for when it is made (approve), and only there
+  if v_stage = 'script' then raise exception 'NOT_MADE' using errcode = 'P0001'; end if;
+  -- already begun (or made): the same render, whoever pays and wherever it is made
+  select * into v_render from public.renders r
+   where r.project_id = p_project_id and r.user_id = p_user_id and (r.version is not distinct from p_version or r.version is null)
+     and (r.status in ('queued', 'rendering', 'uploading', 'device') or (r.status = 'done' and r.expires_at > now()))
+   order by (r.status = 'done') desc, r.created_at desc limit 1
+   for update;
+  if found then
+    v_render_id := v_render.id;
+    -- waiting in the wrong place: moved. One our server is already working on stays there
+    if p_device and v_render.status = 'queued' then
+      update public.renders r set status = 'device', progress = 0 where r.id = v_render_id;
+    elsif not p_device and v_render.status = 'device' then
+      update public.renders r set status = 'queued', progress = 0, attempts = 0, error = null, claimed_by = null where r.id = v_render_id;
+    end if;
+  else
+    -- this version's video was made and its day is over. Making it again for free is not promised, so it is refused
+    if v_charge is not null and exists (select 1 from public.renders r where r.project_id = p_project_id and r.user_id = p_user_id
+                and r.version is not distinct from p_version
+                and (r.status = 'expired' or (r.status = 'done' and r.expires_at <= now()))) then
+      raise exception 'VIDEO_EXPIRED' using errcode = 'P0001';
+    end if;
+    -- the shared queue is protected from one account: a few at a time, and a daily ceiling
+    if not p_device and (select count(*) from public.renders r where r.user_id = p_user_id and r.status in ('queued', 'rendering', 'uploading')) >= 3 then
+      raise exception 'RENDER_BUSY' using errcode = 'P0001';
+    end if;
+    if (select count(*) from public.renders r where r.user_id = p_user_id and r.created_at >= now() - interval '24 hours') >= 40 then
+      raise exception 'RENDER_LIMIT' using errcode = 'P0001';
+    end if;
+    if v_charge is null then
+      -- a reel from before charging at generation, or one whose charge was given back: paid for now, as a reel, so its
+      -- other versions are part of it and the day's limit on free reels counts it
+      select c.charge_type into v_charge from public.charge_reel(p_user_id, p_project_id, p_free_cap) c;
+    end if;
+    insert into public.renders (project_id, user_id, charge_type, watermark, version, status)
+    values (p_project_id, p_user_id, v_charge, v_charge = 'trial' or v_profile.plan = 'free', p_version, case when p_device then 'device' else 'queued' end)
+    returning id into v_render_id;
+  end if;
+  return query select r.id, r.charge_type, r.watermark, (select p.credits from public.profiles p where p.id = p_user_id), r.status
+    from public.renders r where r.id = v_render_id;
+end;
+$$;
+revoke all on function public.start_render(uuid, uuid, integer, boolean, integer) from public, anon, authenticated;
+grant execute on function public.start_render(uuid, uuid, integer, boolean, integer) to service_role;
+
+create or replace function public.refund_render(p_render_id uuid)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  v_render public.renders%rowtype;
+  v_charge jsonb;
+begin
+  perform 1 from public.profiles p where p.id = (select r.user_id from public.renders r where r.id = p_render_id) for update;
+  select * into v_render from public.renders r where r.id = p_render_id for update;
+  if not found or v_render.refunded then return false; end if;
+  select p.charge into v_charge from public.projects p where p.id = v_render.project_id for update;
+  if v_charge is not null then
+    -- paid for as a reel: the charge comes back only when no version of it was made since it was paid for
+    if exists (select 1 from public.renders r where r.project_id = v_render.project_id and r.status in ('done', 'expired')
+                and r.created_at >= coalesce((v_charge->>'at')::timestamptz, '-infinity')) then return false; end if;
+    update public.projects p set charge = null where p.id = v_render.project_id;
+    -- its other versions belong to the same charge
+    update public.renders r set refunded = true where r.project_id = v_render.project_id;
+    update public.renders r set status = 'failed', error = 'the reel''s credit was given back' where r.project_id = v_render.project_id and r.status in ('device', 'queued');
+  end if;
+  if v_render.charge_type = 'credit' then
+    update public.profiles set credits = credits + 1 where id = v_render.user_id;
+    insert into public.credit_ledger (user_id, delta, reason, ref_id) values (v_render.user_id, 1, 'refund', p_render_id);
+  else
+    update public.profiles set free_trial_used = false where id = v_render.user_id;
+    insert into public.credit_ledger (user_id, delta, reason, ref_id) values (v_render.user_id, 0, 'trial_refund', p_render_id);
+  end if;
+  update public.renders set refunded = true where id = p_render_id;
+  return true;
+end;
+$$;
+revoke all on function public.refund_render(uuid) from public, anon, authenticated;
+grant execute on function public.refund_render(uuid) to service_role;
+
+-- A device says it could not make the video. 'retry': it can be tried again, here or on another device, at no cost.
+-- After p_tries failures on devices, when no server can make it either (p_last), the credit comes back: 'refunded'.
+-- The word of a customer's device cannot be checked, and by then it has the reel, so:
+--  - an account gets this by itself p_free times in 30 days, counted in the ledger, which deleting the reel does not
+--    empty. After that the reel is 'held' for a person to look at (it can still be tried again);
+--  - a free reel is never given back on a device's word: 'held', it stays there for another device. Otherwise one free
+--    reel would be three.
+create or replace function public.fail_device_render(p_user_id uuid, p_render_id uuid, p_error text, p_last boolean, p_tries integer default 3, p_free integer default 2)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  v_render public.renders%rowtype;
+begin
+  perform 1 from public.profiles p where p.id = p_user_id for update;
+  select * into v_render from public.renders r where r.id = p_render_id and r.user_id = p_user_id and r.status = 'device' for update;
+  if not found then return 'retry'; end if;
+  update public.renders r set attempts = r.attempts + 1, progress = 0, error = left(p_error, 500) where r.id = p_render_id;
+  if not p_last or v_render.attempts + 1 < p_tries then return 'retry'; end if;
+  if v_render.charge_type = 'trial' then return 'held'; end if;
+  if (select count(*) from public.credit_ledger l where l.user_id = p_user_id and l.reason = 'device_refund' and l.created_at >= now() - interval '30 days') >= p_free then
+    return 'held';
+  end if;
+  if not public.refund_render(p_render_id) then return 'held'; end if;
+  update public.credit_ledger l set reason = 'device_refund' where l.user_id = p_user_id and l.ref_id = p_render_id and l.reason = 'refund';
+  update public.renders r set status = 'failed', claimed_by = 'device', error = left(p_error, 500) where r.id = p_render_id;
+  return 'refunded';
+end;
+$$;
+revoke all on function public.fail_device_render(uuid, uuid, text, boolean, integer, integer) from public, anon, authenticated;
+grant execute on function public.fail_device_render(uuid, uuid, text, boolean, integer, integer) to service_role;
+
+-- ───────────── background jobs ─────────────
+-- 'make': an approved script becomes a staged reel, then its voices. 'voice': the voices of a reel (a new version).
+-- `data` keeps what is already done (voiced lines), so a job that starts again does not pay for it twice.
+create table if not exists public.jobs (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references public.profiles (id) on delete cascade,
+  project_id    uuid not null references public.projects (id) on delete cascade,
+  kind          text not null check (kind in ('make', 'voice')),
+  -- 'waiting': stopped until run_after (the day's voice limit), nothing is lost
+  status        text not null default 'queued' check (status in ('queued', 'running', 'waiting', 'done', 'failed')),
+  step          text not null default '',
+  progress      numeric(5, 4) not null default 0,
+  error         text,
+  data          jsonb not null default '{}'::jsonb,
+  attempts      integer not null default 0,
+  run_after     timestamptz not null default now(),
+  claimed_by    text,
+  heartbeat_at  timestamptz,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create index if not exists jobs_queue_idx on public.jobs (run_after) where status in ('queued', 'running', 'waiting');
+create index if not exists jobs_project_idx on public.jobs (project_id, created_at desc);
+-- one piece of work at a time on a reel: a second press of the button finds the first one's job
+create unique index if not exists jobs_one_active on public.jobs (project_id) where status in ('queued', 'running', 'waiting');
+alter table public.jobs enable row level security;
+revoke all on public.jobs from anon, authenticated;
+drop trigger if exists jobs_touch on public.jobs;
+create trigger jobs_touch before update on public.jobs for each row execute function public.touch_updated_at();
+
+-- One job per claim, safe with any number of servers. A running job that has been silent for two minutes lost its
+-- server (a restart, a crash) and is taken again.
+create or replace function public.claim_job(p_worker text)
+returns setof public.jobs
+language sql security definer set search_path = public as $$
+  update public.jobs j
+     set status = 'running', claimed_by = p_worker, heartbeat_at = now(), attempts = j.attempts + 1
+   where j.id = (
+     select q.id from public.jobs q
+      where (q.status in ('queued', 'waiting') and q.run_after <= now())
+         or (q.status = 'running' and q.heartbeat_at < now() - interval '2 minutes')
+      order by q.run_after, q.created_at
+      for update skip locked
+      limit 1)
+  returning j.*;
+$$;
+revoke all on function public.claim_job(text) from public, anon, authenticated;
+grant execute on function public.claim_job(text) to service_role;
+
+-- Deletes a reel with everything that belongs to it. Refused (REEL_BUSY) while a job is at work on it: the credit is
+-- taken and the reel is minutes away. A reel that was paid for and never made (its server stopped between the charge
+-- and the job) gives its credit back first. False: no such reel.
+create or replace function public.delete_project(p_user_id uuid, p_project_id uuid)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  v_stage text;
+  v_charge jsonb;
+begin
+  perform 1 from public.profiles where id = p_user_id for update;
+  -- locked: no job can be added to it from here on
+  select stage, charge into v_stage, v_charge from public.projects where id = p_project_id and user_id = p_user_id for update;
+  if not found then return false; end if;
+  if exists (select 1 from public.jobs where project_id = p_project_id and status in ('queued', 'running')) then
+    raise exception 'REEL_BUSY' using errcode = 'P0001';
+  end if;
+  if v_stage = 'script' and v_charge is not null then perform public.refund_reel(p_user_id, p_project_id); end if;
+  delete from public.projects where id = p_project_id;
+  return true;
+end;
+$$;
+revoke all on function public.delete_project(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.delete_project(uuid, uuid) to service_role;
+
+-- ───────────── the stock of ready scripts ─────────────
+-- Stories for users without a script (docs/RENDERING_AND_LAUNCH.md 5g to 5i).
+-- A user who has no script chooses genres and a length and gets one of these at random: one they have never been
+-- shown, those whose reels were made least often first. Different users may get the same script.
+-- Server-only: row level security is on and there is no policy, so nobody can read the stock through the API.
+create table if not exists public.script_stock (
+  id         text primary key check (id ~ '^S(30|70)-[0-9]{3,5}$'),
+  seconds    integer not null check (seconds in (30, 70)),
+  genres     text[] not null check (cardinality(genres) > 0),
+  script     jsonb not null,
+  -- how many reels were made from it, by everybody
+  reels_made integer not null default 0,
+  -- off: kept for the reels made from it, never handed out again
+  active     boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists script_stock_pick_idx on public.script_stock (seconds, reels_made) where active;
+create index if not exists script_stock_genres_idx on public.script_stock using gin (genres);
+alter table public.script_stock enable row level security;
+revoke all on public.script_stock from anon, authenticated;
+grant select, insert, update, delete on public.script_stock to service_role;
+drop trigger if exists script_stock_touch on public.script_stock;
+create trigger script_stock_touch before update on public.script_stock for each row execute function public.touch_updated_at();
+
+-- Who was shown which script: never the same one twice.
+create table if not exists public.stock_shown (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  script_id  text not null references public.script_stock (id) on delete cascade,
+  shown_at   timestamptz not null default now(),
+  -- the draft that holds it now (null again when "another one" took its place, or the draft was deleted)
+  project_id uuid references public.projects (id) on delete set null,
+  -- when a reel was made from it (counted once)
+  counted_at timestamptz,
+  unique (user_id, script_id)
+);
+create index if not exists stock_shown_user_idx on public.stock_shown (user_id, shown_at desc);
+create index if not exists stock_shown_script_idx on public.stock_shown (script_id);
+create index if not exists stock_shown_project_idx on public.stock_shown (project_id) where project_id is not null;
+alter table public.stock_shown enable row level security;
+revoke all on public.stock_shown from anon, authenticated;
+grant select, insert, update, delete on public.stock_shown to service_role;
+
+-- One script for this user, picked and written down in one step under a per-account lock: two tabs or a double tap
+-- never get the same one. Scripts with all the chosen genres first, then those with any of them; no genre chosen: any
+-- script. No row: nothing left. A user who picks too often (p_minute, p_day) gets the error STOCK_LIMIT.
+create or replace function public.pick_stock(p_user uuid, p_seconds integer, p_genres text[], p_minute integer, p_day integer)
+returns table (id text, script jsonb)
+language plpgsql security definer set search_path = public as $$
+declare
+  v_genres text[] := coalesce(p_genres, '{}');
+  v_id text;
+begin
+  perform pg_advisory_xact_lock(hashtext('stock:' || p_user::text));
+  if (select count(*) from public.stock_shown h where h.user_id = p_user and h.shown_at > now() - interval '1 minute') >= p_minute
+     or (select count(*) from public.stock_shown h where h.user_id = p_user and h.shown_at > now() - interval '24 hours') >= p_day then
+    raise exception 'STOCK_LIMIT' using errcode = 'P0001';
+  end if;
+  select s.id into v_id
+    from public.script_stock s
+   where s.active and s.seconds = p_seconds
+     and (cardinality(v_genres) = 0 or s.genres && v_genres)
+     and not exists (select 1 from public.stock_shown h where h.user_id = p_user and h.script_id = s.id)
+   order by (s.genres @> v_genres) desc, s.reels_made, random()
+   limit 1;
+  if v_id is null then return; end if;
+  insert into public.stock_shown (user_id, script_id) values (p_user, v_id);
+  return query select s.id, s.script from public.script_stock s where s.id = v_id;
+end $$;
+revoke all on function public.pick_stock(uuid, integer, text[], integer, integer) from public, anon, authenticated;
+grant execute on function public.pick_stock(uuid, integer, text[], integer, integer) to service_role;
+
+-- Which draft holds the script now. p_script null: none (a story written live took its place).
+create or replace function public.link_stock(p_user uuid, p_project uuid, p_script text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.stock_shown set project_id = null where user_id = p_user and project_id = p_project and script_id is distinct from p_script;
+  if p_script is not null then
+    update public.stock_shown set project_id = p_project where user_id = p_user and script_id = p_script;
+  end if;
+end $$;
+revoke all on function public.link_stock(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.link_stock(uuid, uuid, text) to service_role;
+
+-- A reel was made from the draft: its script counts one more, once per draft. A draft of another kind counts nothing.
+create or replace function public.count_stock_reel(p_project uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_script text;
+begin
+  update public.stock_shown set counted_at = now() where project_id = p_project and counted_at is null returning script_id into v_script;
+  if v_script is null then return false; end if;
+  update public.script_stock set reels_made = reels_made + 1 where id = v_script;
+  return true;
+end $$;
+revoke all on function public.count_stock_reel(uuid) from public, anon, authenticated;
+grant execute on function public.count_stock_reel(uuid) to service_role;

@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Freeze } from "remotion";
 import type { Scene, SceneTimeline } from "../schema";
+import { isThreeD } from "../looks";
 import { StageScene } from "../stage/Stage";
 import type { CamKey, Shot, Staging } from "../stage/types";
 import { computeTimelineMeta } from "../utils";
@@ -21,8 +22,6 @@ import type { FeedSrc, FeedSync } from "./contract";
 
 /** the slot the first inner shot of a shot takes; each further one takes the next */
 export const INNER_SLOT = 300;
-/** 2D art styles: a 3D reel's feeds are drawn in the flat style (no second WebGL context per feed) */
-const FLAT_FOR_3D: Record<string, string> = { toonWorld: "flatCartoon" };
 /** fields an inner shot never keeps: nothing nests, nothing links, no title or speech over a screen */
 const STRIP = ["feeds", "feed", "screens", "show", "cctv", "grid", "comic", "panels", "link", "replay", "fp", "pov", "povWho", "hands", "tutorial", "title", "say", "fx", "lines", "type", "frame", "subject"] as const;
 
@@ -60,7 +59,8 @@ export function innerSpecOf(timeline: SceneTimeline, src: FeedSrc, fallbackSet =
   }
   if (!Array.isArray(shot.cam) || !shot.cam.length) shot.cam = [{ t: 0, size: "wide" }];
   const want = src.style ?? timeline.template;
-  return { shot, seedKey, template: FLAT_FOR_3D[want] ?? want, srcFrames };
+  return { shot, seedKey, // a 3D reel's feeds are drawn in the flat style (no second WebGL context per feed)
+    template: isThreeD(want) ? "flatCartoon" : want, srcFrames };
 }
 
 /** the inner picture's own timeline: the reel with the inner shot alone at `slot`, behind empty shots in no set */

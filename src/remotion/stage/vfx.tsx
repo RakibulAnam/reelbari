@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill } from "remotion";
 import { FONT_STACK } from "../fonts";
+import { LOOKS, styleIdOf } from "../looks";
 import type { Vfx, VfxKind, Weather } from "./types";
 
 /**
@@ -478,14 +479,6 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
 };
 
 // ───────────── the title card ─────────────
-type CardLook = { fill: string; stroke?: string; box?: React.CSSProperties; shadow?: string; rotate: number; under?: string };
-/** each art style's own title card: a toon sticker, a flat poster banner, a stick-figure placard, a marker note */
-const CARD: Record<string, CardLook> = {
-  toonWorld: { fill: "#ffd84d", stroke: "#2a1f3d", shadow: "0 10px 0 rgba(42,31,61,.55)", box: { background: "rgba(42,31,61,.5)", borderRadius: 34, padding: "14px 34px 22px" }, rotate: -3 },
-  flatCartoon: { fill: "#ffffff", stroke: "#1c1020", box: { background: "#ff4f6d", border: "8px solid #1c1020", borderRadius: 30, boxShadow: "0 12px 0 rgba(28,16,32,.45)", padding: "18px 40px 24px" }, rotate: -2 },
-  stickman: { fill: "#15161c", box: { background: "#ffffff", border: "9px solid #15161c", borderRadius: 6, boxShadow: "12px 12px 0 #15161c", padding: "16px 38px 22px" }, rotate: 1.5 },
-  notebookDoodle: { fill: "#23308f", under: "#ffe45c", rotate: -2.5 },
-};
 /**
  * Words on screen (a title, "COMING SOON"): pops in at `f0` and stays to the end of the scene, bold, wrapped,
  * centred in the lower middle of the picture, and moved off any face it would cover.
@@ -493,7 +486,7 @@ const CARD: Record<string, CardLook> = {
 export const TitleCard: React.FC<{ text: string; frame: number; f0: number; look: string; faces?: { x: number; y: number; r: number }[]; avoid?: [number, number][] }> = ({ text, frame, f0, look, faces = [], avoid = [] }) => {
   const age = frame - f0;
   if (age < 0 || !text.trim()) return null;
-  const L = CARD[look] ?? CARD.toonWorld;
+  const L = LOOKS[styleIdOf(look) ?? "toonWorld"].title;
   const n = [...text].length;
   // a short title fits on one line as big as it can; a long one wraps, smaller
   const one = 860 / (n * 0.72);

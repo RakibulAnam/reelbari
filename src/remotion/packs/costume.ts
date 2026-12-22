@@ -1,7 +1,7 @@
 import { castLook, COSTUME_BY_ID, mainGarmentOf, signatureOf, type CastOpts, type LookRecord } from "../character/look";
 import { isHex, mix, NEUTRAL } from "../character/look/colour";
 import type { GarmentRow, Role } from "../character/look/costume";
-import type { Garment, Headwear } from "../character/look/types";
+import type { Garment, Headwear, Wear } from "../character/look/types";
 import { hash32, rand } from "../stage/seed";
 import { packOf } from "./registry";
 import type { Pack, PackCostume } from "./types";
@@ -96,6 +96,8 @@ export function packLook(text: unknown, packId: unknown, opts: PackLookOpts = {}
     let pick: PackCostume | undefined = asked ?? (byRole.length ? pickOf(byRole, rand(seed, "role")) : undefined);
     const ordinary = ORDINARY.has(rec.archetype) || outOfTime;
     if (!pick && everyday.length && (outOfTime || (ordinary && rand(seed, "everyday") < (typeof o.everyday === "number" ? Math.max(0, Math.min(1, o.everyday)) : 0.75)))) pick = pickOf(everyday, rand(seed, "everyday_id"));
+    // clothes the script names are worn as named, unless they are from another age than the pack
+    if (o.wear?.top && !outOfTime && !asked) pick = undefined;
     const notes = [...rec.notes];
     const tag = { pack: pack.id, ...(pack.review.status === "pending" ? { review: "reviewer sign-off pending" } : {}) };
     if (!pick) {
@@ -126,11 +128,11 @@ export function packLook(text: unknown, packId: unknown, opts: PackLookOpts = {}
 }
 
 /** Several people in one pack, each kept distinct from those before (the look kit's `used` rule). */
-export function packLooks(people: readonly { text: string; id?: string; gender?: string; age?: string; role?: string }[], packId: unknown, opts: Omit<PackLookOpts, "id" | "gender" | "age" | "role" | "used"> = {}): LookRecord[] {
+export function packLooks(people: readonly { text: string; id?: string; gender?: string; age?: string; role?: string; wear?: Wear }[], packId: unknown, opts: Omit<PackLookOpts, "id" | "gender" | "age" | "role" | "used"> = {}): LookRecord[] {
   const out: LookRecord[] = [];
   for (const p of Array.isArray(people) ? people.slice(0, 24) : []) {
     if (!p || typeof p !== "object") continue;
-    out.push(packLook(p.text, packId, { ...opts, id: p.id, gender: p.gender, age: p.age, role: p.role, used: out }));
+    out.push(packLook(p.text, packId, { ...opts, id: p.id, gender: p.gender, age: p.age, role: p.role, wear: p.wear, used: out }));
   }
   return out;
 }

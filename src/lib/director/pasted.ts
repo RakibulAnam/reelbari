@@ -70,7 +70,7 @@ export function speakersOf(lines: ScriptLine[], cast: CastRef[], votes: Map<stri
   return { idOf: (label) => ids.get(key(label)) ?? "narrator", added };
 }
 
-const lineItem = (l: ScriptLine, who: string, how = ""): DocItem => ({ kind: "line", who, how, text: l.text, sound: "" });
+const lineItem = (l: ScriptLine, who: string, how = "", mood?: string): DocItem => ({ kind: "line", who, how, text: l.text, sound: "", ...(mood ? { mood } : {}) });
 /** the most items the format keeps in one section (schema.ts DocSectionSchema): more would be cut off without a word */
 const SECTION_ITEMS = 16;
 
@@ -86,9 +86,10 @@ export function putLinesBack(doc: ScriptDoc, lines: ScriptLine[], cast: CastRef[
     const l = lines[i], there = said[home[i]];
     // the direction ("whispering") belongs to the first of the lines that stand here
     const how = there && !used.has(home[i]) ? there.how ?? "" : "";
+    const mood = there && !used.has(home[i]) ? there.mood : undefined;
     used.add(home[i]);
     // no label in the script: the model's reading of who says it, else the narrator
-    return lineItem(l, l.narration ? "narrator" : l.label ? idOf(l.label) : there?.who || "narrator", how);
+    return lineItem(l, l.narration ? "narrator" : l.label ? idOf(l.label) : there?.who || "narrator", how, mood);
   };
   let k = -1;
   let sections: DocSection[] = doc.sections.map((s, si) => {

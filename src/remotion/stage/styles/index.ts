@@ -1,9 +1,13 @@
-import type { ArtStyle } from "./common";
 import { doodle } from "./doodle";
-import { flat } from "./flat";
+import { halftoneComic } from "./halftoneComic";
+import { lightShadow } from "./lightShadow";
+import { nakshiKantha } from "./nakshiKantha";
+import { addStyles } from "./registry";
+import { rubberHose } from "./rubberHose";
 import { stick } from "./stick";
 
+// every 2D style at once, for scripts, checks and the server's bundle; the player loads one (./lazy.ts)
+addStyles({ notebookDoodle: doodle, stickman: stick, lightShadow, nakshiKantha, rubberHose, halftoneComic });
+
 export type { ArtStyle } from "./common";
-/** The art style of each stage style: who draws it. */
-export const ART_STYLES: Record<string, ArtStyle> = { flatCartoon: flat, notebookDoodle: doodle, stickman: stick };
-export const artStyle = (id: string): ArtStyle => ART_STYLES[id] ?? flat;
+export { ART_STYLES, artStyle, propPen } from "./registry";

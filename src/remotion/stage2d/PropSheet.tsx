@@ -4,6 +4,7 @@ import { waitForFonts } from "../fonts";
 import type { Character, Thing } from "../schema";
 import { POSES } from "../stage/rig";
 import { ART_STYLES } from "../stage/styles";
+import { isThreeD } from "../looks";
 import { paintCard } from "../stage3d/flat";
 import { ThingView } from "./thing";
 
@@ -33,7 +34,7 @@ const Card: React.FC<{ thing: Thing; px: number; worldSize: number; ready: boole
 export const PropSheet: React.FC<PropSheetProps> = ({ things, style, note }) => {
   const [ready, setReady] = useState(false);
   useEffect(() => { waitForFonts().then(() => setReady(true)); }, []);
-  const art = ART_STYLES[style], bg = BG[style] ?? BG.flatCartoon, toon = style === "toonWorld";
+  const art = ART_STYLES[style], toon = isThreeD(style), bg = BG[style] ?? (toon ? BG.toonWorld : BG.flatCartoon);
   const { cols, cw, ch, head } = SHEET;
   return (
     <AbsoluteFill style={{ background: bg.sky, fontFamily: `"Hind Siliguri", system-ui, sans-serif` }}>
