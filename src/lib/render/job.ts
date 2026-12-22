@@ -2,7 +2,7 @@ import "server-only";
 import { openAsBlob } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
-import { TRIAL_MAX_SEC } from "../../remotion/meta";
+import { trialCapSec } from "../../remotion/meta";
 import { SceneTimelineSchema, type SceneTimeline } from "../../remotion/schema";
 import { rowOrNull } from "../supabase/row";
 import { timelineOf } from "../versions";
@@ -69,7 +69,7 @@ export async function drain(hint?: RenderJob): Promise<void> {
         // the version that was asked for, which is not always the one on show
         const asked = await rowOrNull(admin.from("renders").select("version").eq("id", row.render_id).maybeSingle()), own = asked && timelineOf(project, asked.version);
         if (!own) throw new Error("The version of this render no longer exists");
-        await runRenderJob({ renderId: row.render_id, userId: row.user_id, timeline: SceneTimelineSchema.parse(own), watermark: row.watermark, maxDurationSec: row.charge_type === "trial" ? TRIAL_MAX_SEC : null }, row.attempts >= 3);
+        await runRenderJob({ renderId: row.render_id, userId: row.user_id, timeline: SceneTimelineSchema.parse(own), watermark: row.watermark, maxDurationSec: row.charge_type === "trial" ? trialCapSec(SceneTimelineSchema.parse(own)) : null }, row.attempts >= 3);
       } catch (err) {
         await failOrRetry(row.render_id, err, row.attempts >= 3);
       } finally {

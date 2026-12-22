@@ -55,7 +55,7 @@ export function StoryChoice({ genres, onGenres, seconds, onSeconds, onTrial, bn 
             );
           })}
         </div>
-        {onTrial ? <p className="mt-2 max-w-[34rem] text-[14px] text-muted-foreground">{bn ? "ফ্রি রিলে গল্পের প্রথম ১৫ সেকেন্ড থাকবে। পুরো গল্পের রিল বানাতে ক্রেডিট লাগবে।" : "Your free reel shows the first 15 seconds of the story. A reel of the whole story needs a credit."}</p> : null}
+        {onTrial ? <p className="mt-2 max-w-[34rem] text-[14px] text-muted-foreground">{bn ? "ফ্রি রিলে ৩০ সেকেন্ডের পুরো গল্পটাই থাকবে। ৭০ সেকেন্ডের গল্পে ক্রেডিট লাগবে।" : "Your free reel is a whole 30-second story. A 70-second story needs a credit."}</p> : null}
       </fieldset>
     </div>
   );

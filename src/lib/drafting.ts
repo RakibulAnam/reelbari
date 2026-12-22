@@ -47,7 +47,7 @@ export type DraftInput = {
   topic: string; template: TemplateId; language: Language; targetSeconds: number;
   /** script or idea, as the user saw it under the box and could switch */
   as?: InputAs;
-  /** the longest reel this account may have (15 s on the free trial) */
+  /** the longest reel this account may have (30 s on the free trial) */
   limit: number;
   /** the user agreed to leave out the lines they were shown, because the script is longer than `limit` */
   cutOk?: boolean;

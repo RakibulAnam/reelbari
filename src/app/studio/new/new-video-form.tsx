@@ -258,7 +258,7 @@ export function NewVideoForm({
       ["Language", language === "bn" ? "বাংলা (Bangla)" : "English"],
       ["Voices", "Cast by the AI for each character"],
       ["Your text", isScript ? (fit?.dropped.length ? `Your script, word for word, without the ${fit.dropped.length === 1 ? "line" : `${fit.dropped.length} lines`} you agreed to leave out` : "Your script, used word for word") : "An idea: we write the story"],
-      ["Length", isScript ? `About ${Math.max(10, Math.round(scriptLength))} seconds, as long as your script` : onTrial ? "15 seconds (free trial)" : `About ${seconds} seconds`],
+      ["Length", isScript ? `About ${Math.max(10, Math.round(scriptLength))} seconds, as long as your script` : onTrial ? "About 30 seconds (free trial)" : `About ${seconds} seconds`],
     ];
     return (
       <div className="mt-10">
@@ -434,8 +434,8 @@ export function NewVideoForm({
             </>
           ) : (
             <>
-              <Label htmlFor="secs">Length {onTrial ? "15 seconds on the free trial" : `about ${seconds} seconds`}</Label>
-              <input id="secs" type="range" min={15} max={MAX_REEL_SEC} step={5} value={onTrial ? 15 : seconds} disabled={onTrial} onChange={(e) => setSeconds(Number(e.target.value))} className="h-11 w-full accent-primary" />
+              <Label htmlFor="secs">Length {onTrial ? "about 30 seconds on the free trial" : `about ${seconds} seconds`}</Label>
+              <input id="secs" type="range" min={15} max={MAX_REEL_SEC} step={5} value={onTrial ? TRIAL_MAX_SEC : seconds} disabled={onTrial} onChange={(e) => setSeconds(Number(e.target.value))} className="h-11 w-full accent-primary" />
             </>
           )}
         </div>}

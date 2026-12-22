@@ -18,7 +18,7 @@ import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
 import type { JobView } from "@/lib/jobs/view";
 import { DeviceRender, note, noted } from "./device-render";
 import { pollJob } from "./making";
-import { computeTimelineMeta, TRIAL_MAX_SEC } from "@/remotion/utils";
+import { computeTimelineMeta, trialCapSec } from "@/remotion/utils";
 
 const VideoPreview = dynamic(() => import("@/components/video-preview").then((m) => m.VideoPreview), {
   ssr: false,
@@ -50,7 +50,7 @@ export function ReelView({ projectId, initialTimeline, initialReel, appName, ser
   // a reel paid for when it was generated: its own charge decides the trial limits, not today's balance
   const onTrial = reel.paid ? reel.chargeType === "trial" : credits === 0;
   const watermark = account.plan === "free" || onTrial;
-  const previewCap = onTrial ? TRIAL_MAX_SEC : null;
+  const previewCap = onTrial ? trialCapSec(timeline) : null;
   const meta = computeTimelineMeta(timeline, previewCap);
   const missingAudio = timeline.scenes.filter((s) => s.voiceover.trim() && !s.audioUrl).length;
   const outOfCredits = !reel.paid && credits === 0 && !trialAvailable;

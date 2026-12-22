@@ -10,7 +10,7 @@ import { env } from "../../env";
 import { createAdminClient } from "../../supabase/admin";
 import { rowOrNull } from "../../supabase/row";
 import { timelineOf, VERSION_GONE } from "../../versions";
-import { computeTimelineMeta, TRIAL_MAX_SEC } from "@/remotion/meta";
+import { computeTimelineMeta, trialCapSec } from "@/remotion/meta";
 import { SceneTimelineSchema, type SceneTimeline } from "@/remotion/schema";
 import { mixReelAudio } from "../audio";
 import { serverRenders } from "../concurrency";
@@ -75,7 +75,8 @@ async function mine(userId: string, id: string): Promise<DeviceRender & { timeli
   if (r.status === "expired") throw new HttpError(410, VIDEO_EXPIRED);
   if (r.status !== "device" && r.status !== "done") throw new HttpError(409, "This video is not being made on a device.");
   if (!r.timeline) throw new HttpError(410, VERSION_GONE);
-  return { ...r, timeline: SceneTimelineSchema.parse(r.timeline), maxDurationSec: r.trial ? TRIAL_MAX_SEC : null };
+  const timeline = SceneTimelineSchema.parse(r.timeline);
+  return { ...r, timeline, maxDurationSec: r.trial ? trialCapSec(timeline) : null };
 }
 
 /** the deployed build: pieces drawn by another version of the app are not joined with this one's */

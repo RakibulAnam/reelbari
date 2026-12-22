@@ -41,7 +41,7 @@ export function AuthPanel({
   resumePath,
   onAuthed,
   heading = "রিল বানাতে সাইন ইন করুন।",
-  subheading = "Sign in to write your script and keep your reels. Your first 15-second reel is free.",
+  subheading = "Sign in to write your script and keep your reels. Your first 30-second reel is free.",
   primaryCta = "Continue",
   headingId = "auth-heading",
   compact,

@@ -193,7 +193,7 @@ export function ScriptReview({
               {credits > 0
                 ? `Making the reel uses 1 credit (you have ${credits}). It includes the video and two more versions if you ask for changes.`
                 : trialAvailable
-                  ? "Your first reel is free: 15 seconds, with a watermark. You can ask for changes twice."
+                  ? "Your first reel is free: about 30 seconds, with a watermark. You can ask for changes twice."
                   : "You have no credits left. Buy a pack to make this reel."}
             </p>
             <p className="mt-2 text-[15px] font-semibold text-ink">Download within {VIDEO_KEEP_HOURS} hours: the video file is deleted after that. Your script stays.</p>

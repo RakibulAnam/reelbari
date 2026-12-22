@@ -20,7 +20,7 @@ export function LoginTicket({ demo }: { demo: boolean }) {
           demo={demo}
           resumePath={next}
           heading="স্বাগতম!"
-          subheading="Sign in or create an account. Your first 15-second reel is free."
+          subheading="Sign in or create an account. Your first 30-second reel is free."
           primaryCta="Create my account"
           onAuthed={() => {
             router.push(next === "/dashboard" ? "/dashboard" : next);

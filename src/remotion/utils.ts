@@ -1,7 +1,7 @@
 import { Easing, interpolate, random } from "remotion";
 import type { Language } from "./schema";
 
-export { FPS, TRIAL_MAX_SEC, computeTimelineMeta, getDimensions, sceneDurationInFrames } from "./meta";
+export { FPS, TRIAL_MAX_SEC, trialCapSec, computeTimelineMeta, getDimensions, sceneDurationInFrames } from "./meta";
 
 const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
 

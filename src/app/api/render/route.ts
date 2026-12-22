@@ -13,7 +13,7 @@ import { rowOrNull } from "@/lib/supabase/row";
 import { FREE_DAY_FULL, freeReelsPerDay } from "@/lib/plans";
 import { NOT_MADE, VERSION_GONE } from "@/lib/versions";
 import { SceneTimelineSchema } from "@/remotion/schema";
-import { TRIAL_MAX_SEC } from "@/remotion/meta";
+import { trialCapSec } from "@/remotion/meta";
 
 export const runtime = "nodejs";
 export const maxDuration = 800;
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
       userId: user.id,
       timeline,
       watermark: reservation.watermark,
-      maxDurationSec: reservation.charge_type === "trial" ? TRIAL_MAX_SEC : null,
+      maxDurationSec: reservation.charge_type === "trial" ? trialCapSec(timeline) : null,
     };
     const position = queueLength();
     if (reservation.status === "queued") after(() => enqueueRender(job));

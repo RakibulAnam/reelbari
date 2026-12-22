@@ -26,7 +26,7 @@ export default async function Home() {
       <section className="mx-auto max-w-[1400px] px-5 pt-20 sm:px-10">
         <h2 className="text-[clamp(40px,5vw,64px)] font-extrabold leading-[0.95] text-ink">টাকায় দাম, রিল প্রতি</h2>
         <p className="mt-3 max-w-[36rem] text-[19px] font-medium text-ink">
-          Your first 15-second reel is free. After that, buy credits once with bKash, Nagad or Rocket and use them whenever you like.
+          Your first 30-second reel is free. After that, buy credits once with bKash, Nagad or Rocket and use them whenever you like.
         </p>
         <PricingTable signedIn={Boolean(session)} />
       </section>

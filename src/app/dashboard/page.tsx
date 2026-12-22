@@ -53,7 +53,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <div>
             <p className="text-[clamp(30px,4vw,44px)] font-extrabold leading-none text-ink">স্বাগতম{firstName ? `, ${firstName}` : ""}!</p>
             <p className="mt-2 max-w-[34rem] text-[17px] font-medium text-ink">
-              Your first 15-second reel is on us. Pick an art style, write one line, and you will have a reel to download in about a minute.
+              Your first 30-second reel is on us. Pick an art style, write one line, and you will have a reel to download in about a minute.
             </p>
           </div>
           <Link href="/studio/new" className="press inline-flex h-14 items-center rounded-2xl border-[3px] border-ink bg-ink px-7 text-[19px] font-extrabold text-marigold shadow-[6px_6px_0_#e5007e]">
@@ -73,7 +73,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <h1 className="text-[clamp(36px,4.6vw,56px)] font-semibold leading-[1.05] tracking-[-0.03em]">Your videos</h1>
           <p className="mt-3 text-[19px] text-muted-foreground">
             {profile?.credits ?? 0} {profile?.credits === 1 ? "credit" : "credits"} left
-            {profile && !profile.free_trial_used && profile.credits === 0 ? ", plus one free 15-second video." : "."}{" "}
+            {profile && !profile.free_trial_used && profile.credits === 0 ? ", plus one free 30-second video." : "."}{" "}
             <Link href="/pricing" className="text-primary hover:underline underline-offset-4">
               Buy credits
             </Link>

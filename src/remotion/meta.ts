@@ -5,7 +5,15 @@
 import type { AspectRatio, Scene, SceneTimeline } from "./schema";
 
 export const FPS = 30;
-export const TRIAL_MAX_SEC = 15;
+/** The length a free reel is written for. */
+export const TRIAL_MAX_SEC = 30;
+/** Voices run slower than the estimate (a 30 s story measured up to 42 s), so a story written for a free reel may finish. */
+const TRIAL_FINISH_SEC = 45;
+/** Where a free reel stops: after its ending when it was written for a free reel, at 30 s when it is a longer story. */
+export function trialCapSec(t: SceneTimeline): number {
+  const planned = t.script?.sections?.at(-1)?.end || t.scenes.reduce((a, s) => a + s.durationSec, 0);
+  return planned <= TRIAL_MAX_SEC + 1 ? TRIAL_FINISH_SEC : TRIAL_MAX_SEC;
+}
 /** The longest reel anyone can ask for. Reels made before this limit still open and download at their own length. */
 export const MAX_REEL_SEC = 70;
 const TAIL_PADDING_SEC = 0.5;

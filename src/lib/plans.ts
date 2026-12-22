@@ -31,7 +31,7 @@ export const CREDIT_PACKS: Record<PackId, { id: PackId; name: string; nameBn: st
   },
 };
 
-export const FREE_TRIAL = { videos: 1, maxSeconds: 15, watermark: true };
+export const FREE_TRIAL = { videos: 1, maxSeconds: 30, watermark: true };
 
 /** Free reels the whole app gives away in one Dhaka day: each one costs real AI money (FREE_REELS_PER_DAY; 0 = none). */
 export function freeReelsPerDay(raw: string | undefined = process.env.FREE_REELS_PER_DAY): number {

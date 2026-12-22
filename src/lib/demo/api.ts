@@ -16,7 +16,7 @@ import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { canonicalTemplate, SceneTimelineSchema, LANGUAGES, LAUNCH_TEMPLATES, type SceneTimeline } from "../../remotion/schema";
-import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "../../remotion/meta";
+import { MAX_REEL_SEC, TRIAL_MAX_SEC, trialCapSec } from "../../remotion/meta";
 import { dropDemoJobs } from "../jobs/store";
 import { MAX_REWRITES, rewriteInput } from "../script";
 import { ALREADY_REEL, saveDraft } from "../draft-save";
@@ -293,7 +293,7 @@ async function renderForReal(r: DemoRender, timeline: SceneTimeline) {
     await fs.mkdir(path.dirname(renderFile(r.id)), { recursive: true });
     const { renderTimelineToFile } = await import("../render/remotion");
     job.status = "rendering";
-    await renderTimelineToFile({ timeline, watermark: r.watermark, maxDurationSec: r.charge_type === "trial" ? TRIAL_MAX_SEC : null, outputPath: renderFile(r.id), onProgress: (p) => { job.progress = Math.min(0.99, p); } });
+    await renderTimelineToFile({ timeline, watermark: r.watermark, maxDurationSec: r.charge_type === "trial" ? trialCapSec(timeline) : null, outputPath: renderFile(r.id), onProgress: (p) => { job.progress = Math.min(0.99, p); } });
     job.status = "done"; job.progress = 1;
   } catch (e) {
     job.status = "failed"; job.error = e instanceof Error ? e.message : String(e);

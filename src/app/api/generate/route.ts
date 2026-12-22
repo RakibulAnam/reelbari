@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     const body = parsed.data;
 
     const profile = await getProfile(user.id);
-    // Trial users only get a 15s export, so script for 15s.
+    // A free reel is written for its own length, so its ending is never cut off.
     const limit = profile.credits === 0 ? TRIAL_MAX_SEC : MAX_REEL_SEC;
 
     // the project's id is chosen first, so the draft's model calls are tagged with it (llm.ts work)

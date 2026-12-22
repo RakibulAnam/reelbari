@@ -23,6 +23,18 @@ let passed = 0, failed = 0;
 const ok = (name: string, pass: unknown, more: unknown = "") => { if (pass) passed++; else failed++; console.log(`${pass ? "ok  " : "FAIL"} ${name}${more !== "" && !pass ? `: ${JSON.stringify(more)}` : ""}`); };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** the free reel: a 30 s story keeps its ending even when its voices run slow; a longer story stops at 30 s */
+async function freeLength() {
+  const { computeTimelineMeta, trialCapSec, TRIAL_MAX_SEC } = await import("../src/remotion/meta"), { FREE_TRIAL } = await import("../src/lib/plans");
+  const t = JSON.parse(TL), scene = t.scenes[0];
+  const reel = (planned: number, voiced: number) => ({ ...t, fps: 30, script: { title: "t", sections: [{ start: 0, end: planned, name: "n", items: [] }] }, scenes: Array.from({ length: 6 }, () => ({ ...scene, durationSec: voiced / 6, audioDurationSec: undefined, audioUrl: undefined })) });
+  const sec = (r: ReturnType<typeof reel>, cap: number | null) => computeTimelineMeta(r, cap).durationInFrames / 30;
+  ok("the free reel's length says the same thing everywhere", FREE_TRIAL.maxSeconds === TRIAL_MAX_SEC && TRIAL_MAX_SEC === 30);
+  const slow = reel(30, 38), long = reel(70, 72);
+  ok("a 30 s free story voiced at 38 s plays to its end", sec(slow, trialCapSec(slow)) === sec(slow, null) && sec(slow, null) >= 38, sec(slow, trialCapSec(slow)));
+  ok("a 70 s story on a free reel stops at 30 s", sec(long, trialCapSec(long)) === 30, sec(long, trialCapSec(long)));
+}
+
 /** a mono 24 kHz recording: tones of these lengths with these pauses between them */
 function tones(parts: [sec: number, pauseAfter: number][]): Buffer {
   const rate = 24000, n = Math.round(parts.reduce((s, [a, b]) => s + a + b, 0.2) * rate), b = Buffer.alloc(44 + n * 2);
@@ -53,6 +65,7 @@ globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
 }) as typeof fetch;
 
 async function main() {
+  await freeLength();
   const { isDayLimit, nextQuotaDay, VoiceDayLimit } = await import("../src/lib/voice/gemini");
   const { addJob, claimJob, latestJob, saveJob } = await import("../src/lib/jobs/store");
   const { kickJobs } = await import("../src/lib/jobs/run");
