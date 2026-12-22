@@ -23,3 +23,14 @@ public/sound-cache
 
 # throwaway audit and verification scripts (scripts/.name.tmp.ts)
 scripts/.*.tmp.ts
+
+# private: costs and plans, competitor notes, the story stock and test stories (this repository is public)
+/private
+/docs/RENDERING_AND_LAUNCH.md
+/docs/COMPETITORS_AND_VISUAL_DIRECTION.md
+/docs/ENGINE_CAPABILITIES.md
+/docs/CHARACTER_SYSTEM.md
+/docs/script-stock
+/docs/story-test
+/docs/look-tests
+/docs/browser-render-test
