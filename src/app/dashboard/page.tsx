@@ -6,6 +6,7 @@ import { formatDay } from "@/lib/utils";
 import { isDemo } from "@/lib/demo";
 import { renderView } from "@/lib/demo/api";
 import { read } from "@/lib/demo/store";
+import { VIDEO_KEEP_HOURS, visibleRender } from "@/lib/render/expiry";
 import { createClient } from "@/lib/supabase/server";
 import { canonicalTemplate, TEMPLATE_INFO, type TemplateId } from "@/remotion/schema";
 import { RenderStatus } from "./render-status";
@@ -13,7 +14,7 @@ import { RenderStatus } from "./render-status";
 export const dynamic = "force-dynamic";
 
 type ProjectRow = { id: string; title: string; template: TemplateId; aspect_ratio: string; language: string; updated_at: string; stage: "script" | "approved" };
-type RenderRow = { id: string; project_id: string; status: string; progress: number; video_url: string | null; watermark: boolean; error: string | null; created_at: string };
+type RenderRow = { id: string; project_id: string; status: string; progress: number; video_url: string | null; watermark: boolean; error: string | null; created_at: string; expires_at?: string | null };
 
 async function loadData(userId: string): Promise<{ projects: ProjectRow[]; renders: RenderRow[] }> {
   if (isDemo()) {
@@ -31,9 +32,9 @@ async function loadData(userId: string): Promise<{ projects: ProjectRow[]; rende
   const supabase = await createClient();
   const [{ data: projects }, { data: renders }] = await Promise.all([
     supabase.from("projects").select("id,title,template,aspect_ratio,language,updated_at,stage").order("updated_at", { ascending: false }).limit(50),
-    supabase.from("renders").select("id,project_id,status,progress,video_url,watermark,error,created_at").order("created_at", { ascending: false }).limit(20),
+    supabase.from("renders").select("id,project_id,status,progress,video_url,watermark,error,created_at,expires_at").order("created_at", { ascending: false }).limit(20),
   ]);
-  return { projects: ((projects as ProjectRow[] | null) ?? []).map((p) => ({ ...p, template: canonicalTemplate(p.template) })), renders: (renders as RenderRow[] | null) ?? [] };
+  return { projects: ((projects as ProjectRow[] | null) ?? []).map((p) => ({ ...p, template: canonicalTemplate(p.template) })), renders: ((renders as RenderRow[] | null) ?? []).map((r) => visibleRender(r)) };
 }
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ paid?: string; welcome?: string }> }) {
@@ -120,6 +121,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {renders.length > 0 ? (
         <section className="mt-20">
           <h2 className="text-[28px] font-semibold tracking-[-0.02em]">Downloads</h2>
+          <p className="mt-2 text-[15px] text-muted-foreground">Each video file is deleted {VIDEO_KEEP_HOURS} hours after it is made. Your scripts stay.</p>
           <div className="mt-5 space-y-2">
             {renders.map((r) => (
               <RenderStatus key={r.id} initial={r} title={titles.get(r.project_id) ?? "Video"} />

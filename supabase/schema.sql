@@ -517,6 +517,12 @@ begin
   select * into v_profile from public.profiles where id = p_user_id;
   select charge->>'type' into v_charge from public.projects where id = p_project_id and user_id = p_user_id;
   if v_charge is null then raise exception 'NOT_CHARGED' using errcode = 'P0001'; end if;
+  -- this version's video was made and its day is over. Making it again for free is not promised, so it is refused
+  if exists (select 1 from public.renders r where r.project_id = p_project_id and r.user_id = p_user_id
+              and r.version is not distinct from p_version
+              and (r.status = 'expired' or (r.status = 'done' and r.expires_at <= now()))) then
+    raise exception 'VIDEO_EXPIRED' using errcode = 'P0001';
+  end if;
   -- this version is already queued, rendering or made: the same render, not a second full render
   select r.id into v_render_id from public.renders r
    where r.project_id = p_project_id and r.user_id = p_user_id and r.version is not distinct from p_version
@@ -546,3 +552,40 @@ revoke all on function public.start_paid_render(uuid, uuid, integer) from public
 grant execute on function public.charge_reel(uuid, uuid, integer) to service_role;
 grant execute on function public.refund_reel(uuid, uuid) to service_role;
 grant execute on function public.start_paid_render(uuid, uuid, integer) to service_role;
+
+-- ───────────────────────── Videos are kept for one day ─────────────────────────
+-- Only the MP4 goes: the script, the project and the voice files stay.
+alter table public.renders add column if not exists expires_at timestamptz;
+alter table public.renders drop constraint if exists renders_status_check;
+alter table public.renders add constraint renders_status_check
+  check (status in ('queued', 'rendering', 'uploading', 'done', 'failed', 'expired'));
+-- videos finished before this rule: a day from their last change
+update public.renders set expires_at = updated_at + interval '24 hours' where status = 'done' and expires_at is null;
+
+-- The video files that are a day old, oldest first. Read from storage itself, so a file whose render row is gone
+-- (a dropped version, a deleted project or account) is found too. The app deletes them through the Storage API:
+-- deleting the row in storage.objects alone would leave the file behind.
+create or replace function public.expired_video_files(p_limit integer default 100)
+returns table (path text)
+language sql security definer set search_path = public as $$
+  select o.name from storage.objects o
+   where o.bucket_id = 'renders' and coalesce(o.updated_at, o.created_at) < now() - interval '24 hours'
+   order by coalesce(o.updated_at, o.created_at)
+   limit least(greatest(p_limit, 1), 1000);
+$$;
+revoke all on function public.expired_video_files(integer) from public, anon, authenticated;
+grant execute on function public.expired_video_files(integer) to service_role;
+
+-- Marks finished renders whose day is over: no link is given out any more.
+create or replace function public.expire_renders()
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  update public.renders set status = 'expired', video_url = null
+   where status = 'done' and expires_at <= now();
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.expire_renders() from public, anon, authenticated;
+grant execute on function public.expire_renders() to service_role;

@@ -7,6 +7,7 @@ import { SceneTimelineSchema, type SceneTimeline } from "../../remotion/schema";
 import { env } from "../env";
 import { createAdminClient } from "../supabase/admin";
 import { errorMessage } from "../utils";
+import { expiresAt } from "./expiry";
 import { renderConcurrency } from "./concurrency";
 import { renderTimelineToFile } from "./remotion";
 
@@ -133,11 +134,12 @@ export async function runRenderJob(job: RenderJob, final = true): Promise<void> 
     const { error: uploadError } = await admin.storage.from("renders").upload(storagePath, bytes, {
       contentType: "video/mp4",
       upsert: true,
-      cacheControl: "31536000",
+      // short: a copy held by the CDN must not outlive the file, which is deleted after a day (expiry.ts)
+      cacheControl: "600",
     });
     if (uploadError) throw new Error(`Upload failed: ${uploadError.message}`);
     const { data } = admin.storage.from("renders").getPublicUrl(storagePath);
-    await update({ status: "done", progress: 1, video_url: data.publicUrl, storage_path: storagePath, error: null });
+    await update({ status: "done", progress: 1, video_url: data.publicUrl, storage_path: storagePath, error: null, expires_at: expiresAt(Date.now()) });
   } catch (err) {
     await failOrRetry(job.renderId, err, final);
   } finally {

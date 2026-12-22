@@ -1,4 +1,5 @@
 "use client";
+import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
 import { Info, ListChecks, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -153,6 +154,7 @@ export function ScriptReview({
                   ? "Your first reel is free: 15 seconds, with a watermark. You can ask for changes twice."
                   : "You have no credits left. Buy a pack to make this reel."}
             </p>
+            <p className="mt-2 text-[15px] font-semibold text-ink">Download within {VIDEO_KEEP_HOURS} hours: the video file is deleted after that. Your script stays.</p>
             {credits > 0 || trialAvailable ? (
               <Button size="lg" className="mt-4 w-full" onClick={makeReel} disabled={busy !== null || blocked !== null} title={blocked ?? undefined}>
                 {busy === "make" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}

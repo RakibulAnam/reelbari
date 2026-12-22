@@ -14,6 +14,7 @@ import { mapLimit } from "../limit";
 /** how many voice lines the whole server asks for at once */
 import { withSoundFiles } from "../sound/store";
 import { dhakaDayStart, FREE_DAY_FULL, freeReelsPerDay } from "../plans";
+import { expiresAt, VIDEO_EXPIRED, visibleRender } from "../render/expiry";
 import { fitVoicedLength } from "../voice/fit";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -354,7 +355,8 @@ export function renderView(r: DemoRender) {
     progress = status === "done" ? 1 : Math.min(0.95, t / RENDER_SECONDS);
     video_url = status === "done" ? `/showcase/${canonicalTemplate(r.template)}-9x16.mp4` : null;
   }
-  return { id: r.id, project_id: r.project_id, status, progress: Number(progress.toFixed(3)), video_url, watermark: r.watermark, charge_type: r.charge_type, error, created_at: r.created_at, updated_at: r.created_at };
+  // the demo hides a video after a day like the live app; its file on this machine is left for the owner to remove
+  return visibleRender({ id: r.id, project_id: r.project_id, status, progress: Number(progress.toFixed(3)), video_url, watermark: r.watermark, charge_type: r.charge_type, error, created_at: r.created_at, updated_at: r.created_at, expires_at: status === "done" ? expiresAt(r.created_at) : null });
 }
 
 export const demoStartRender = guard(async (req: Request) => {
@@ -366,7 +368,7 @@ export const demoStartRender = guard(async (req: Request) => {
   await wait(300);
   const ver = (project.versions ?? []).find((v) => v.n === Number(body.version)) ?? (project.versions ?? []).find((v) => JSON.stringify(v.timeline) === JSON.stringify(project.timeline)) ?? (project.versions ?? []).at(-1);
   // this version was rendered before: the same file
-  if (ver?.render_id) { const had = read((db) => db.renders.find((x) => x.id === ver.render_id) ?? null); if (had && renderView(had).status !== "failed") return NextResponse.json({ renderId: had.id, chargeType: had.charge_type, watermark: had.watermark, creditsLeft: read((db) => db.profiles.find((x) => x.id === u.id)!.credits), queuePosition: 0 }); }
+  if (ver?.render_id) { const had = read((db) => db.renders.find((x) => x.id === ver.render_id) ?? null); if (had && renderView(had).status === "expired") return err(410, VIDEO_EXPIRED); if (had && renderView(had).status !== "failed") return NextResponse.json({ renderId: had.id, chargeType: had.charge_type, watermark: had.watermark, creditsLeft: read((db) => db.profiles.find((x) => x.id === u.id)!.credits), queuePosition: 0 }); }
   const result = tx((db) => {
     const p = db.profiles.find((x) => x.id === u.id)!;
     let charge: "credit" | "trial";

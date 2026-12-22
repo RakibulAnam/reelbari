@@ -13,6 +13,7 @@ import type { PlanId } from "@/lib/plans";
 import type { VersionsView } from "@/lib/versions";
 import { cn } from "@/lib/utils";
 import { EDGE_VOICES, OPENAI_VOICES, TEMPLATE_INFO, type SceneTimeline } from "@/remotion/schema";
+import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
 import { computeTimelineMeta, TRIAL_MAX_SEC } from "@/remotion/utils";
 
 const VideoPreview = dynamic(() => import("@/components/video-preview").then((m) => m.VideoPreview), {
@@ -181,7 +182,7 @@ export function ReelView({ projectId, initialTimeline, initialReel, appName, acc
               </Button>
             ) : null}
             <span className="text-[15px] text-muted-foreground">
-              {reel.paid ? "Paid for when it was made: downloads are included." : `${credits} ${credits === 1 ? "credit" : "credits"} left`}
+              {reel.paid ? `Paid for when it was made. The video file is deleted ${VIDEO_KEEP_HOURS} hours after you make it, so save it to your device.` : `${credits} ${credits === 1 ? "credit" : "credits"} left`}
               {!reel.paid && onTrial && trialAvailable ? ". Your first download is free, with a watermark." : null}
             </span>
           </div>

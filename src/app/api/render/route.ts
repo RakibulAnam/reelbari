@@ -5,6 +5,7 @@ import { demoStartRender } from "@/lib/demo/api";
 import { z } from "zod";
 import { handleRouteError, HttpError, requireUser } from "@/lib/auth";
 import { enqueueRender, queueLength } from "@/lib/render/job";
+import { VIDEO_EXPIRED } from "@/lib/render/expiry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { SceneTimelineSchema } from "@/remotion/schema";
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
       if (rpcError.message.includes("INSUFFICIENT_CREDITS")) {
         throw new HttpError(402, "You have no credits left. Buy a credit pack to export more videos.");
       }
+      if (rpcError.message.includes("VIDEO_EXPIRED")) throw new HttpError(410, VIDEO_EXPIRED);
       if (rpcError.message.includes("RENDER_BUSY")) throw new HttpError(429, "You already have reels rendering. Wait for one to finish, then try again.");
       if (rpcError.message.includes("RENDER_LIMIT")) throw new HttpError(429, "You have exported many reels in the last 24 hours. Try again tomorrow.");
       throw new Error(rpcError.message);

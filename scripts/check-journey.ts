@@ -253,5 +253,12 @@ const { dhakaDayStart, freeReelsPerDay } = await import("../src/lib/plans");
 ok(freeReelsPerDay("0") === 0 && freeReelsPerDay("") === 50 && freeReelsPerDay("-1") === 50 && freeReelsPerDay("120") === 120, "FREE_REELS_PER_DAY: 0 is none, unset or unreadable is the default");
 ok(dhakaDayStart(Date.UTC(2026, 0, 1, 17, 59)) === Date.UTC(2025, 11, 31, 18) && dhakaDayStart(Date.UTC(2026, 0, 1, 18)) === Date.UTC(2026, 0, 1, 18), "the free day turns over at midnight in Dhaka");
 
+// a video is kept for a day, then it has no link and is swept
+const ex = await import("../src/lib/render/expiry");
+const made = Date.UTC(2026, 11, 22, 10), end = ex.expiresAt(made), done = { status: "done", video_url: "u", expires_at: end };
+ok(Date.parse(end) - made === 86_400_000 && ex.visibleRender(done, Date.parse(end) - 1).video_url === "u" && ex.visibleRender(done, Date.parse(end)).status === "expired" && ex.visibleRender(done, Date.parse(end)).video_url === null, "a video can be downloaded for exactly 24 hours, then it is expired and has no link");
+ok(ex.timeLeft(end, made) === "24 hours left" && ex.timeLeft(end, made + 1) === "23 hours left" && ex.timeLeft(end, Date.parse(end) - 60_000) === "1 minute left" && ex.timeLeft(end, Date.parse(end) - 1000) === "less than a minute left", "the time left is never overstated");
+ok(ex.isLeftoverVideo("reelbari-1797929649178-ab12cd.mp4") && !ex.isLeftoverVideo("holiday.mp4") && !ex.isLeftoverVideo("reelbari-text-1.mp4"), "the temp sweep only takes our own finished files");
+
 if (failed) { console.log(`\n${failed} check(s) failed`); process.exit(1); }
 console.log("\nAll journey checks passed");
