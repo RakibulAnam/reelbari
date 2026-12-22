@@ -34,3 +34,4 @@ scripts/.*.tmp.ts
 /docs/story-test
 /docs/look-tests
 /docs/browser-render-test
+/docs/LAUNCH_READINESS.md
