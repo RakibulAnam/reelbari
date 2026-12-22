@@ -6,6 +6,8 @@ import type { AspectRatio, Scene, SceneTimeline } from "./schema";
 
 export const FPS = 30;
 export const TRIAL_MAX_SEC = 15;
+/** The longest reel anyone can ask for. Reels made before this limit still open and download at their own length. */
+export const MAX_REEL_SEC = 70;
 const TAIL_PADDING_SEC = 0.5;
 
 export function getDimensions(aspect: AspectRatio) {

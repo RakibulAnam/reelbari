@@ -13,6 +13,10 @@
  *  - server markup of KineticType and PanelFrame: every drawn text is whole clusters.
  *   npx tsx scripts/check-formats.ts      (npm run check:formats)
  */
+import { MAX_REEL_SEC } from "../src/remotion/meta";
+import { lengthBudget } from "../src/lib/director/plan";
+import { fitVoicedLength, playedSeconds } from "../src/lib/voice/fit";
+import type { SceneTimeline } from "../src/remotion/schema";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FONTS } from "../src/remotion/fonts";
@@ -66,7 +70,7 @@ for (const id of FORMAT_IDS) {
   if (f.captions.type) ok(["stack", "cascade", "orbit"].includes(f.captions.type.layout) || /^(path|on):[\w.-]{1,32}$/.test(f.captions.type.layout), `${id}: type layout survives the contract's reader`);
   ok(f.sound.stings.every((s) => (STING_KINDS as readonly string[]).includes(s)), `${id}: stings are sound-kit stings`);
   ok(f.pacing.avgShot[0] <= f.pacing.avgShot[1] && f.pacing.avgShot[1] <= f.pacing.maxHoldSec && f.pacing.hookSec <= 3, `${id}: pacing sane`);
-  ok(f.pacing.reelSec[0] <= f.pacing.reelSec[1] && f.pacing.reelSec[1] <= f.pacing.reelSec[2] && f.pacing.reelSec[2] <= 90, `${id}: reel length a short-form length`);
+  ok(f.pacing.reelSec[0] <= f.pacing.reelSec[1] && f.pacing.reelSec[1] <= f.pacing.reelSec[2] && f.pacing.reelSec[2] <= MAX_REEL_SEC, `${id}: reel length a short-form length`);
   ok(/[ঀ-৿]/u.test(f.guide.bn) && f.guide.en.length > 40 && /[ঀ-৿]/u.test(f.name.bn), `${id}: Bangla and English guidance`);
   ok(f.rules.some((r) => String(r.n).startsWith("23")), `${id}: the caption and flash rule is on its checklist`);
   ok(f.cues.en.length > 0 && f.cues.bn.length > 0, `${id}: cue words in both languages`);
@@ -312,5 +316,12 @@ const BN = "আমার *স্বপ্ন* রাষ্ট্রের মত
 }
 ok(LAG_MAX <= 0.5, "the type never trails the voice by more than half a second");
 
+// the longest reel (MAX_REEL_SEC): asked for, planned, and after voicing; a reel planned longer before the limit is left alone
+{
+  const reel = (n: number, end: number) => ({ fps: 30, scenes: Array.from({ length: n }, () => ({ durationSec: 10, audioDurationSec: 6 })), script: { sections: [{ end }] } }) as unknown as SceneTimeline;
+  ok(MAX_REEL_SEC === 70 && lengthBudget(90).seconds === MAX_REEL_SEC, "no reel is planned past 70 s");
+  ok(playedSeconds(fitVoicedLength(reel(8, 70))) <= MAX_REEL_SEC + 0.2, "a voiced 70 s reel has its silence trimmed back to 70 s");
+  ok(playedSeconds(fitVoicedLength(reel(9, 90))) === 90, "an older 90 s reel keeps its length");
+}
 console.log(`check-formats: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

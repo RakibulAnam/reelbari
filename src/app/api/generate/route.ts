@@ -7,7 +7,7 @@ import { getProfile, handleRouteError, HttpError, requireUser } from "@/lib/auth
 import { writeDraft } from "@/lib/drafting";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LANGUAGES, LAUNCH_TEMPLATES } from "@/remotion/schema";
-import { TRIAL_MAX_SEC } from "@/remotion/meta";
+import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "@/remotion/meta";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -17,7 +17,7 @@ const BodySchema = z.object({
   // new reels can only use the art styles on offer (older ids still render for old projects)
   template: z.enum(LAUNCH_TEMPLATES),
   language: z.enum(LANGUAGES),
-  targetSeconds: z.number().int().min(10).max(90).default(30),
+  targetSeconds: z.number().int().min(10).max(MAX_REEL_SEC).default(30),
 });
 
 /**

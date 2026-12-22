@@ -11,6 +11,7 @@ import { checkIdea } from "@/lib/guard";
 import { STARTERS } from "@/lib/starters";
 import { playSample, useSound } from "@/lib/sound-pref";
 import { cn } from "@/lib/utils";
+import { MAX_REEL_SEC } from "@/remotion/meta";
 import { canonicalTemplate, LAUNCH_TEMPLATES, TEMPLATE_INFO, type AspectRatio, type Language } from "@/remotion/schema";
 
 const ICONS: Record<(typeof LAUNCH_TEMPLATES)[number], typeof BookOpen> = {
@@ -374,7 +375,7 @@ export function NewVideoForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="secs">Length {onTrial ? "15 seconds on the free trial" : `about ${seconds} seconds`}</Label>
-          <input id="secs" type="range" min={15} max={60} step={5} value={onTrial ? 15 : seconds} disabled={onTrial} onChange={(e) => setSeconds(Number(e.target.value))} className="h-11 w-full accent-primary" />
+          <input id="secs" type="range" min={15} max={MAX_REEL_SEC} step={5} value={onTrial ? 15 : seconds} disabled={onTrial} onChange={(e) => setSeconds(Number(e.target.value))} className="h-11 w-full accent-primary" />
         </div>
       </div>
 

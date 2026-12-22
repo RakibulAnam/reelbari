@@ -1,3 +1,4 @@
+import { MAX_REEL_SEC } from "../../remotion/meta";
 import { groupIntoScenes, splitSentences } from "./brief";
 
 /**
@@ -53,7 +54,7 @@ export type Budget = {
  * (A timeline holds at most 8 scenes, so past 40 s the lines get longer rather than more.)
  */
 export function lengthBudget(targetSeconds: number, styleMaxWords = 22): Budget {
-  const T = Math.min(90, Math.max(10, Math.round(Number(targetSeconds) || 30)));
+  const T = Math.min(MAX_REEL_SEC, Math.max(10, Math.round(Number(targetSeconds) || 30)));
   const aim = Math.min(8, Math.max(3, Math.round(T / 5)));
   const min = T <= 20 ? aim : aim - 1;
   const max = Math.min(8, aim + 1);

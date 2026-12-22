@@ -36,6 +36,12 @@ export const RICKSHAW3_RIG: RideRig = {
 export type Ride3 = { pos: THREE.Vector3; pose: Pose; face: 1 | -1 };
 const sitPose = (p: Pose): Pose => ({ ...p, lean: p.lean * 0.6 + 2, legN: POSES.sit.legN, legF: POSES.sit.legF, hip: POSES.sit.hip });
 
+/** is this shot a ride on a carrier the 3D world can build (today the rickshaw)? A view out of a window shows no carrier. */
+export function carrierShot(pl: Play): boolean {
+  const tr = (pl.shot as { travel?: { carrier?: string; view?: string } }).travel;
+  return !!tr && tr.view !== "window" && tr.carrier === "rickshaw";
+}
+
 /** where the riders of this frame are in the world, and their poses (empty when nobody rides) */
 export function riders3(pl: Play, layout: Layout, carrierOn: boolean, dur: number, fps: number): Map<string, Ride3> {
   const out = new Map<string, Ride3>();

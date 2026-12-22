@@ -1,4 +1,5 @@
 import { MOODS, POSES, SceneTimelineSchema, type Scene, type SceneTimeline } from "../../remotion/schema";
+import { MAX_REEL_SEC } from "../../remotion/meta";
 import { speakNumbers } from "./numbers";
 import { repair } from "./repair";
 import { lineSpeaker, soundsFemale } from "../voice/casting";
@@ -163,7 +164,7 @@ export function review(timeline: SceneTimeline): Review {
   }
   for (const p of repair(timeline).problems) if (!p.fixed) issues.push(p.text);
   if (seconds < 10) issues.push(`About ${Math.round(seconds)} seconds is too short to tell a story.`);
-  if (seconds > 75) issues.push(`About ${Math.round(seconds)} seconds is long for a reel. 15 to 60 seconds works best.`);
+  if (seconds > MAX_REEL_SEC) issues.push(`About ${Math.round(seconds)} seconds is long for a reel. 15 to 60 seconds works best.`);
   return { seconds: Math.round(seconds), issues };
 }
 

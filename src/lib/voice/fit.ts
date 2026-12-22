@@ -1,5 +1,5 @@
 import type { SceneTimeline } from "../../remotion/schema";
-import { sceneDurationInFrames } from "../../remotion/meta";
+import { MAX_REEL_SEC, sceneDurationInFrames } from "../../remotion/meta";
 
 /** How far over its planned length a voiced reel may run before its silent time is tightened. */
 const TOLERANCE = 1.05;
@@ -28,7 +28,8 @@ export function playedSeconds(t: SceneTimeline): number {
 export function fitVoicedLength(t: SceneTimeline, target = plannedSeconds(t)): SceneTimeline {
   if (!target) return t;
   const played = playedSeconds(t);
-  const over = played - target * TOLERANCE;
+  // the overrun allowance never takes a reel past the longest one allowed
+  const over = played - Math.min(target * TOLERANCE, Math.max(target, MAX_REEL_SEC));
   if (over <= 0.05) return t;
   const floorOf = (s: SceneTimeline["scenes"][number]) => Math.max(MIN_SCENE_SEC, s.audioDurationSec ? s.audioDurationSec + TAIL_SEC : 0);
   const slack = t.scenes.map((s) => Math.max(0, s.durationSec - floorOf(s)));

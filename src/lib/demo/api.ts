@@ -19,7 +19,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { canonicalTemplate, SceneTimelineSchema, LANGUAGES, LAUNCH_TEMPLATES, type SceneTimeline } from "../../remotion/schema";
-import { TRIAL_MAX_SEC } from "../../remotion/meta";
+import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "../../remotion/meta";
 import { MAX_REWRITES, rewriteInput } from "../script";
 import { MAX_REGENERATIONS, MAX_VERSIONS, settle, versionsView, type ReelVersion } from "../versions";
 import { wait } from "./index";
@@ -43,7 +43,7 @@ const GenerateBody = z.object({
   topic: z.string().trim().max(4000).default(""),
   template: z.enum(LAUNCH_TEMPLATES),
   language: z.enum(LANGUAGES),
-  targetSeconds: z.number().int().min(10).max(90).default(30),
+  targetSeconds: z.number().int().min(10).max(MAX_REEL_SEC).default(30),
 });
 
 export const demoGenerate = guard(async (req: Request) => {

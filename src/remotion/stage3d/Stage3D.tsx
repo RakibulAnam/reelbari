@@ -28,7 +28,7 @@ import { Phase2World, place3, placeSky } from "./phase2";
 import { applyBinds } from "../stage/bind";
 import { linksForPlay } from "../stage/grapple";
 import { usePhase7 } from "./phase7";
-import { mountSpot, mounts3, riders3 } from "./ride3";
+import { carrierShot, mountSpot, mounts3, riders3 } from "./ride3";
 import { SwarmDraw } from "../creature";
 import { holdProp3, prop3Cached } from "./props3";
 import { planOfThing } from "../stage/propwire";
@@ -303,7 +303,8 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
   // a lift carries people up and out of the picture: the camera stays where it was
   const still0: Play = pl.actors.some((a) => a.lift) ? { ...pl, actors: pl.actors.map((a) => (a.lift ? { ...a, lift: undefined, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a)) } : pl;
   // on a ride the camera frames the riders where they sit on the carrier, not where the blocking stood them
-  const still: Play = carrierOn && rides.size ? { ...still0, actors: still0.actors.map((a) => (rides.has(a.who) ? { ...a, pos3: { x: rides.get(a.who)!.pos.x, y: rides.get(a.who)!.pos.y, z: rides.get(a.who)!.pos.z }, pose: rides.get(a.who)!.pose } : a)) } : still0;
+  const onCarrier = carrierShot(pl), rides = onCarrier ? riders3(pl, pl.layout, true, durationInFrames, timeline.fps) : null;
+  const still: Play = rides?.size ? { ...still0, actors: still0.actors.map((a) => (rides.has(a.who) ? { ...a, pos3: { x: rides.get(a.who)!.pos.x, y: rides.get(a.who)!.pos.y, z: rides.get(a.who)!.pos.z }, pose: rides.get(a.who)!.pose } : a)) } : still0;
   let cam = cameraFor3(still, kit.id === "toon");
   // an explainer scene shows a board in the top half: the camera pulls back and looks above the people,
   // so they play in the lower part of the frame, and the line is captioned instead of put in a bubble

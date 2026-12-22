@@ -1,3 +1,4 @@
+import { MAX_REEL_SEC } from "../remotion/meta";
 import { HttpError } from "./auth";
 
 /**
@@ -35,6 +36,6 @@ export function draftBodyProblem(issues: readonly { path: PropertyKey[]; code: s
   if (field === "topic") return first.code === "too_big" ? `Keep your idea under ${typeof first.maximum === "number" || typeof first.maximum === "bigint" ? String(first.maximum) : "4000"} characters.` : "Describe your video in words.";
   if (field === "template") return "Pick one of the art styles on offer.";
   if (field === "language") return "Pick Bangla or English.";
-  if (field === "targetSeconds") return "Pick a length between 10 and 90 seconds.";
+  if (field === "targetSeconds") return `Pick a length between 10 and ${MAX_REEL_SEC} seconds.`;
   return "We could not read the request. Reload the page and try again.";
 }
