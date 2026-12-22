@@ -206,6 +206,8 @@ const Inner: React.FC<{ pl: Play; kit: Kit; cam: Cam; ids: string[]; frame: numb
       thing.rotation.y = Math.atan2(cam.pos.x - pos.x, cam.pos.z - pos.z) * 0.85;
       thing.scale.x = a.face;
       thing.rotation.z = (-m.rot * Math.PI) / 180;
+      // a thing that rolls over turns about its own middle, not about its foot (where the card is hung)
+      if (th.motion === "roll" && m.rot) { const half = ((th.height ?? 1) * 6.9) / 2; thing.position.x += Math.sin(thing.rotation.z) * half; thing.position.y += half - Math.cos(thing.rotation.z) * half; }
       // a kit creature is a solid animal: it turns the way it faces (three-quarters to the camera), walks, flies, talks
       const cr = world.creatures.get(id);
       if (cr) {
@@ -299,7 +301,9 @@ export const Stage3DScene: React.FC<TemplateSceneProps> = ({ scene, index, timel
     return performerTiers(people.map((id) => ({ id, frac: Math.min(1, (n.get(id) ?? 0) / all), focus: top.has(id) })), { hero: 4 });
   }, [ids, staging, setIdx, kit.id, timeline.scenes, timeline.things]);
   // a lift carries people up and out of the picture: the camera stays where it was
-  const still: Play = pl.actors.some((a) => a.lift) ? { ...pl, actors: pl.actors.map((a) => (a.lift ? { ...a, lift: undefined, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a)) } : pl;
+  const still0: Play = pl.actors.some((a) => a.lift) ? { ...pl, actors: pl.actors.map((a) => (a.lift ? { ...a, lift: undefined, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a)) } : pl;
+  // on a ride the camera frames the riders where they sit on the carrier, not where the blocking stood them
+  const still: Play = carrierOn && rides.size ? { ...still0, actors: still0.actors.map((a) => (rides.has(a.who) ? { ...a, pos3: { x: rides.get(a.who)!.pos.x, y: rides.get(a.who)!.pos.y, z: rides.get(a.who)!.pos.z }, pose: rides.get(a.who)!.pose } : a)) } : still0;
   let cam = cameraFor3(still, kit.id === "toon");
   // an explainer scene shows a board in the top half: the camera pulls back and looks above the people,
   // so they play in the lower part of the frame, and the line is captioned instead of put in a bubble

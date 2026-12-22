@@ -67,6 +67,10 @@ export function actor3(a: ActorNow, layout: Layout): { pos: THREE.Vector3; yaw: 
   const from = a.from && layout.spots[a.from] ? spot3(a.from, layout.spots[a.from], layout) : to;
   const t = a.walking ? a.moveT : easeInOut(a.moveT);
   const pos = from.clone().lerp(to, a.moveT >= 1 ? 1 : t);
+  // a walk up onto a seat (a rickshaw's saddle) goes along the ground and climbs at the end, not through the air
+  if (a.walking && a.moveT < 1 && to.y > from.y + 0.5) { const u = a.moveT < 0.75 ? 0 : (a.moveT - 0.75) / 0.25; pos.y = from.y + (to.y - from.y) * u; }
+  // on a ride the stage has already seated them on the carrier (ride3.ts): the camera and the effects see them there
+  if (a.pos3) return { pos: new THREE.Vector3(a.pos3.x, a.pos3.y, a.pos3.z), yaw: a.face > 0 ? -0.95 : Math.PI + 0.95 };
   const lying = a.pose.lean < -45;
   // people turn well towards the camera, so a face is a face and not a profile
   let yaw = lying ? (a.face > 0 ? -0.25 : Math.PI + 0.25) : a.face > 0 ? -0.95 : Math.PI + 0.95;

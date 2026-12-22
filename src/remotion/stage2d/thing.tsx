@@ -103,7 +103,9 @@ export function thingMotion(thing: Thing, f: number) {
     case "hop": return { dx: 0, dy: -Math.abs(Math.sin(t * 4 + ph)) * 12, rot: 0 };
     case "walk": case "crawl": return { dx: 0, dy: -Math.abs(Math.sin(t * 9 + ph)) * (thing.motion === "walk" ? 2.5 : 1), rot: 0 };
     case "swim": return { dx: Math.sin(t * 1.2 + ph) * 4, dy: Math.sin(t * 2.2 + ph) * 3, rot: Math.sin(t * 2.2 + ph) * 6 };
-    case "roll": return { dx: 0, dy: 0, rot: t * 120 };
+    // something on wheels (a cleaning robot, a toy car) rolls along on them and bobs a little; only a round thing with
+    // no wheels (a ball, a pumpkin) turns over as it rolls
+    case "roll": return (thing.parts ?? []).some((p) => p.role === "wheel") ? { dx: 0, dy: -Math.abs(Math.sin(t * 6 + ph)) * 1.2, rot: 0 } : { dx: 0, dy: 0, rot: t * 120 };
     case "sway": return { dx: 0, dy: 0, rot: Math.sin(t * 1.4 + ph) * 4 };
     case "shake": return { dx: Math.sin(t * 40 + ph) * 1.6, dy: 0, rot: Math.sin(t * 33) * 1.5 };
     case "drift": return { dx: Math.sin(t * 0.4 + ph) * 10, dy: Math.sin(t * 0.7 + ph) * 3, rot: 0 };

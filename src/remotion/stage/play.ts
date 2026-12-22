@@ -62,7 +62,9 @@ export type ActorNow = { who: string; x: number; y: number; scale: number; layer
   /** riding: the seat's handlebar, pedals and saddle in this body's own frame (ride.ts); the pose is fitted to it last */
   ride?: RideRig;
   /** a designed character's own height (1 an average grown-up), already in `scale`: a seat that sets the scale keeps it */
-  tall?: number };
+  tall?: number;
+  /** Toon World: where the 3D stage has seated them on a ride (world units), for the camera; absent on the 2D stage */
+  pos3?: { x: number; y: number; z: number } };
 
 /** the newest value of a v2 field on an actor's keys up to global frame g */
 function latest<K extends "scale" | "age" | "depth" | "swim" | "float" | "on">(keys: readonly (ActorKey & { f: number })[], g: number, k: K): ActorKey[K] | undefined {
@@ -82,7 +84,11 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     if (!move) return null;
     const t = move.f1 > move.f0 ? clamp((f - move.f0) / (move.f1 - move.f0)) : 1;
     const e = move.walk ? t : easeInOut(t);
-    return { x: mix(move.from.x, move.to.x, e), y: mix(move.from.y, move.to.y, e), scale: mix(move.from.scale, move.to.scale, e), t };
+    // a walk up onto something high (a rickshaw's saddle or bench, a stage) goes along the ground first and climbs at
+    // the end, instead of rising through the air in a straight line over whatever is in between
+    const up = move.walk && move.to.y < move.from.y - 150;
+    const ey = up ? (t < 0.75 ? (t / 0.75) * 0.35 : 0.35 + ((t - 0.75) / 0.25) * 0.65) : e;
+    return { x: mix(move.from.x, move.to.x, e), y: mix(move.from.y, move.to.y, ey), scale: mix(move.from.scale, move.to.scale, ey), t };
   };
   for (const k of keys) {
     if (k.f > g) break;

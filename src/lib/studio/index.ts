@@ -105,7 +105,8 @@ export function layerDeadlines(start: number, deadline: number): { l1: number; l
 }
 
 /** what the script may call somebody by their job: the role's last word ("rickshaw puller" -> puller, "the teacher") */
-const roleWord = (role: string | undefined): string[] => { const w = (role ?? "").split(/[,(;]/)[0].trim().split(/\s+/).pop() ?? ""; return w.length >= 4 ? [w] : []; };
+// (a Bangla name is short in letters: রনি, তুলি)
+const roleWord = (role: string | undefined): string[] => { const w = (role ?? "").split(/[,(;]/)[0].trim().split(/\s+/).pop() ?? ""; return w.length >= 4 || (/[\u0980-\u09FF]/.test(w) && w.length >= 3) ? [w] : []; };
 
 export async function runStudio(input: SceneTimeline, call0: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
   const start = Date.now();

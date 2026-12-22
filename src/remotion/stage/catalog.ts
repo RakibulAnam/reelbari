@@ -243,9 +243,18 @@ export function builtDef(b: Build): PieceDef {
   return def;
 }
 
+const RICKSHAW_WORDS = /\brickshaw\b|রিকশা|রিক্সা/i;
 /** Places every piece: nothing overlaps, nothing hangs above a tall piece, everything stays on the stage. */
-export function layoutSet(plan: SetPlan, thingHeights: Record<string, number> = {}, builds: Record<string, Build> | Build[] = {}): Layout {
+export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> = {}, builds: Record<string, Build> | Build[] = {}): Layout {
   const byId: Record<string, Build> = Array.isArray(builds) ? Object.fromEntries(builds.map((b) => [b.id, b])) : builds;
+  // a cycle rickshaw somebody designed for the story is drawn as the kit's own rickshaw outdoors: its saddle, bar and
+  // pedals are fitted to a rider and its size is right beside people (a designed one came out as a tall cart)
+  const kitRide = (p: SetPlan["pieces"][number]) => {
+    if (p.kind !== "built" || !p.build || plan0.place === "room") return false;
+    const b = byId[p.build], txt = `${p.build} ${b?.what ?? ""}`;
+    return RICKSHAW_WORDS.test(txt) && !/\b(?:auto|cng|e-?rickshaw|easy ?bike|toy|model|miniature)\b|অটো|সিএনজি|খেলনা/i.test(txt);
+  };
+  const plan: SetPlan = plan0.pieces.some(kitRide) ? { ...plan0, pieces: plan0.pieces.map((p) => (kitRide(p) ? { ...p, kind: "rickshaw", build: undefined } : p)) } : plan0;
   const buildOf = (p: SetPlan["pieces"][number]) => (p.kind === "built" && p.build ? byId[p.build] : undefined);
   // a designed piece brings its own definition; a kit piece has one in PIECES
   const defOf = (p: SetPlan["pieces"][number]): PieceDef | undefined => { if (p.kind === "built") { const b = buildOf(p); return b ? builtDef(b) : undefined; } return PIECES[p.kind]; };
@@ -347,6 +356,20 @@ export function layoutSet(plan: SetPlan, thingHeights: Record<string, number> = 
       // (and beside anything designed for this story, so it stays in view)
       const manned = !!p.build || (!!p.def.spots && Object.values(p.def.spots).some((q) => q.kind !== "stand" || q === p.def.spots!.behind));
       const mid = p.x + p.w / 2 > W / 2;
+      // beside a vehicle (anything with a saddle or a driver's seat) somebody stands clear of its wheels and bars,
+      // at the frame's edge when it fills the middle of the stage: never half inside the front wheel
+      const vehicle = Object.values(p.def.spots ?? {}).some((q) => !!q.ride);
+      if (vehicle) {
+        // on the side passengers board (the seat's end, away from the driver), else the other side
+        const seatDx = Object.values(p.def.spots ?? {}).find((q) => q.kind === "sit" && !q.ride)?.dx ?? p.w / 2;
+        const driverDx = Object.values(p.def.spots ?? {}).find((q) => !!q.ride)?.dx ?? p.w / 2;
+        const seatLeft = (seatDx < driverDx) !== !!p.flip;
+        const L = Math.max(110, p.x - 170), R = Math.min(W - 110, p.x + p.w + 170);
+        const okL = p.x - L >= 120, okR = R - (p.x + p.w) >= 120;
+        const x = seatLeft ? (okL ? L : okR ? R : L) : okR ? R : okL ? L : R;
+        spots[`${p.id}.front`] = { x, y: FLOOR + 360, scale: 1.25, kind: "stand", layer: "floor" };
+        continue;
+      }
       const side = manned ? (mid ? p.x - 110 : p.x + p.w + 110) : p.x + p.w / 2;
       const inward = manned ? (mid ? p.x + 30 : p.x + p.w - 30) : side;
       spots[`${p.id}.front`] = { x: Math.max(130, Math.min(W - 130, side < 130 || side > W - 130 ? inward : side)), y: FLOOR + 360, scale: 1.25, kind: "stand", layer: "floor" };
@@ -369,6 +392,64 @@ export function layoutSet(plan: SetPlan, thingHeights: Record<string, number> = 
       const sp = spots[g];
       if (Math.abs(sp.x - b.x) < 190) sp.x = b.x > W / 2 ? b.x - 250 : b.x + 250;
       if (sp.x < 130 || sp.x > W - 130) sp.x = b.x > W / 2 ? Math.max(130, b.x - 250) : Math.min(W - 130, b.x + 250);
+    }
+  }
+  // the rules above can stack two floor spots on one place (the side free of a counter is the same for "center" and
+  // "right"): the front row is spread back out, in its own order, at least a body and a half apart, so two people
+  // sent to different spots never stand inside each other. A set with a vehicle keeps its own sides (below).
+  if (!placed.some((p) => Object.values(p.def.spots ?? {}).some((q) => !!q.ride))) {
+    const row = Object.entries(spots).filter(([n, q]) => q.kind === "stand" && q.layer === "floor" && !n.startsWith("off") && !n.startsWith("back") && (["left", "center", "right"].includes(n) || n.endsWith(".front"))).map(([n, q]) => ({ n, q })).sort((a, b) => a.q.x - b.q.x || a.n.localeCompare(b.n));
+    if (row.length > 1) {
+      // nobody is spread into the column in front of whoever stands behind a counter
+      const keep = Object.entries(spots).filter(([n]) => n.endsWith(".behind")).map(([, b]) => [b.x - 130, b.x + 130] as const);
+      const banned = (x: number) => keep.find(([a, b]) => x > a && x < b);
+      const lo = 150, hi = W - 150;
+      const xs0 = row.map((r) => r.q.x);
+      const pack = (gap: number): number[] | null => {
+        const out: number[] = [];
+        for (const x of xs0) {
+          let p = Math.max(x, out.length ? out[out.length - 1] + gap : lo);
+          for (let k = 0, b = banned(p); b && k < 4; k++, b = banned(p)) p = b[1];
+          out.push(p);
+        }
+        // too far right: pull back from the right end, stepping over a counter's column the other way
+        for (let i = out.length - 1; i >= 0; i--) {
+          let p = Math.min(out[i], i === out.length - 1 ? hi : out[i + 1] - gap);
+          for (let k = 0, b = banned(p); b && k < 4; k++, b = banned(p)) p = b[0];
+          out[i] = p;
+        }
+        return out[0] >= lo - 1 && out.every((x, i) => i === 0 || x - out[i - 1] >= gap - 1) ? out : null;
+      };
+      if (xs0.some((x, i) => i > 0 && x - xs0[i - 1] < 200)) {
+        let xs: number[] | null = null;
+        for (let gap = 230; gap >= 160 && !xs; gap -= 10) xs = pack(gap);
+        if (xs) {
+          row.forEach((r, i) => { r.q.x = Math.round(xs![i]); });
+          // left, center and right keep their own order whatever the spread did
+          const lcr = ["left", "center", "right"].map((n) => spots[n]).filter(Boolean), sorted = lcr.map((q) => q.x).sort((a, b) => a - b);
+          lcr.forEach((q, i) => { q.x = sorted[i]; });
+        }
+      }
+    }
+  }
+  // and nobody stands on the open floor in front of a vehicle (a rickshaw parked mid-stage): standing spots in front
+  // of its wheels move clear to the nearer side with room, or stay where they are when there is none
+  for (const p of placed) {
+    if (!Object.values(p.def.spots ?? {}).some((q) => !!q.ride)) continue;
+    const lo = p.x - 150, hi = p.x + p.w + 150;
+    for (const [name, sp] of Object.entries(spots)) {
+      if (sp.kind !== "stand" || sp.layer !== "floor" || name.startsWith("off") || name.startsWith(`${p.id}.`)) continue;
+      if (sp.x <= lo || sp.x >= hi) continue;
+      const toL = lo >= 110 ? lo : null, toR = hi <= W - 110 ? hi : null;
+      // the side with fewer people standing there already, else the nearer one
+      const back = name.startsWith("back");
+      const floorX = Object.entries(spots).filter(([n, q]) => q !== sp && q.kind === "stand" && q.layer === "floor" && !n.startsWith("off") && n.startsWith("back") === back).map(([, q]) => q.x);
+      const nL = floorX.filter((x) => x <= lo).length, nR = floorX.filter((x) => x >= hi).length;
+      // a spot named for a side keeps to that side (a ripple "from the left" starts at the left): with no room there
+      // it stays where it was
+      if (/left/i.test(name) && toL === null || /right/i.test(name) && toR === null) continue;
+      const to = toL === null ? toR : toR === null ? toL : /left/i.test(name) ? toL : /right/i.test(name) ? toR : nL !== nR ? (nL < nR ? toL : toR) : sp.x - lo <= hi - sp.x ? toL : toR;
+      if (to !== null) sp.x = to;
     }
   }
   return { plan, placed, spots, marks };

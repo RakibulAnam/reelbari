@@ -64,7 +64,7 @@ const W_TRAFFIC = /traffic|jam\b|honk|যানজট|জ্যাম|হর্�
 
 const VEHICLE: [RegExp, string][] = [
   [/rickshaw|রিকশা|রিক্সা/i, "rickshaw"], [/\bcng\b|auto ?rickshaw|tempo|সিএনজি|টেম্পো/i, "cng"], [/\bbus\b|বাস(?:ে|ের|টা)?\b/i, "bus"],
-  [/\btrain\b|rail|ট্রেন|রেল/i, "train"], [/\blaunch\b|ferry|steamer|লঞ্চ|ফেরি|স্টিমার/i, "launch"], [/\bboat\b|নৌকা|নাও|ডিঙি/i, "boat"],
+  [/\btrains?\b|\brail(?:way|road)?s?\b|ট্রেন|রেলগাড়ি|রেলে/i, "train"], [/\blaunch\b|ferry|steamer|লঞ্চ|ফেরি|স্টিমার/i, "launch"], [/\bboats?\b|নৌকা|ডিঙি/i, "boat"],
   [/\b(?:car|taxi|jeep|microbus)\b|গাড়ি|ট্যাক্সি|মাইক্রো/i, "car"], [/\b(?:bicycle|cycle|bike)\b|সাইকেল/i, "cycle"], [/\b(?:plane|aeroplane|airplane|flight)\b|বিমান|প্লেন/i, "plane"],
 ];
 const W_MOVING = /\b(?:rides?|riding|travel(?:s|ling|ing)?|journey|on the way|heads? (?:home|to|for)|goes? (?:home|to)|going (?:home|to)|drives?|driving|speeds?|sails?|rows?|rowing|pedal(?:s|ling)?|commut|set(?:s)? off|leaves for|passes)\b|যাচ্ছে|চলছে|চলেছে|ফেরার পথে|পথে|যাত্রা|রওনা|চড়ে|চেপে|চালাচ্ছে|বাইছে|ভেসে চল/i;
@@ -113,7 +113,7 @@ function crowdFromWords(words: string, recipe: string, place: BriefPlace | undef
   const pool = poolFor(words, recipe, place);
   const seated = W_SEATED.test(words) || ["classroom", "jatra_audience", "waz", "iftar_rows", "cinema", "prayer"].includes(pool);
   // sixty people only when this shot's words say so; a packed place alone gives a fuller background, not a wall of people
-  const count = place?.indoor ? (seated ? 18 : 12) : /whole (?:village|market)|huge|hundreds|packed|stadium|সবাই|হাজার|শত শত/i.test(words) ? 60 : named ? (busy === "packed" ? 34 : 26) : busy === "packed" ? 20 : 14;
+  const count = place?.indoor ? (seated ? 18 : 12) : /whole (?:village|market)|huge|hundreds|packed|stadium|সবাই|হাজার|শত শত/i.test(words) ? 60 : named ? (busy === "packed" ? 34 : 26) : busy === "packed" ? 14 : 10;
   const state = W_FLEE.test(words) ? "flee" : W_CHEER.test(words) ? (seated ? "seated_cheer" : "cheer") : W_GATHER.test(words) ? "gather" : W_WALK.test(words) ? "walk" : seated ? "seated" : "idle";
   const out: Record<string, unknown> = { id: "crowd", kind: "people", pool, count, keys: [{ t: 0, state: state === "cheer" || state === "seated_cheer" || state === "flee" ? (seated ? "seated" : "idle") : state }, ...(state === "cheer" || state === "seated_cheer" || state === "flee" ? [{ t: 0.35, state }] : [])] };
   if (seated) { out.posture = pool === "prayer" ? "kneel_rows" : place?.indoor && pool !== "jatra_audience" && pool !== "waz" ? "sit_chair" : "sit_ground"; out.formation = "rows"; }

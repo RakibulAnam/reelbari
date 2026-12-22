@@ -6,7 +6,7 @@ import { arr, ask, bool, num, str, type Caller, type Source } from "./ask";
 import type { Brief, BriefScene } from "./brief";
 import type { BuiltPiece } from "./builds";
 import { cuesIn, effectsFromWords, maskNames } from "./effects";
-import { beatsFromWords, DRIVER_WORDS, FALL_WORDS, ownWords, sitsIn, STANDS, type Beat } from "./beats";
+import { beatsFromWords, DRIVER_WORDS, FALL_WORDS, mention, ownWords, sitsIn, STANDS, type Beat } from "./beats";
 import { KitShotSchema, type KitShotRaw } from "./kit";
 import { KIT2_PROMPT, Kit2ShotSchema, type Kit2ShotRaw } from "./kit2";
 import { STAFF } from "./staff";
@@ -153,6 +153,10 @@ const SPELL_KINDS = new Set(["bolt", "beam", "shield", "runes"]);
 const MAGIC_WORDS = /\b(?:magic\w*|spells?|wands?|wizards?|witch\w*|sorcer\w*|enchant\w*|curses?|jinn|djinn|genie|ghosts?|spirits?|superhero\w*|super ?powers?|magical powers?|lasers?|aliens?|sci-?fi|fantasy|jadu)\b|জাদু|যাদু|মন্ত্র|জাদুকর|ডাইনি|জ্বীন|জিন|ভূত|অভিশাপ|তন্ত্র|অলৌকিক|সুপারহিরো/i;
 const ACT_FOR: Record<Mood, string> = { happy: "cheer", sad: "slump", angry: "handsHips", shock: "startled", nervous: "think", stern: "armsCrossed", deadpan: "shrug", sleepy: "slump", neutral: "point" };
 const OFF = (spot: string | undefined) => !!spot && /^off/i.test(spot);
+/** the most people a shot keeps on stage (a 9:16 frame holds four side by side with room) */
+export const STAGE_MAX = 4;
+/** words just after a name that say they have gone ("the boy has left", "খোকা চলে গেছে") */
+const GONE = /^\S*\s*(?:has |had |is )?(?:gone|left|already gone)\b|^\S*\s*(?:চলে )?(?:গেছে|গেল|গিয়েছে)/i;
 /** who a scene is about: its speaker, and whoever on stage its line or its shot names ("gull" names a seagull) */
 export function subjectsOf(s: Pick<BriefScene, "line" | "seen" | "speaker">, present: string[]): string[] {
   const text = `${s.line ?? ""} ${s.seen ?? ""}`.toLowerCase();
@@ -204,9 +208,25 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
   return run.scenes.map((sceneIdx, j) => {
     const s = brief.scenes[sceneIdx];
     const given = numbered ? raw.find((x) => Math.round(x.n!) === j + 1) : raw[j];
+    // somebody the shot's own words name is in it, even when the brief forgot to list them (the child she gives the
+    // umbrella to), unless the words say they have gone
+    const said = `${ownWords(s.seen ?? "")} ${s.line ?? ""}`;
+    const namedIn = [...cast].filter((w) => {
+      if (s.present.includes(w) || (s.watchers ?? []).includes(w)) return false;
+      const i = mention(said, [w, w.replace(/[-_]+/g, " "), ...(run.aliases?.[w] ?? [])]);
+      return i < Infinity && !GONE.test(said.slice(i, i + 40));
+    });
+    // a rickshaw or a boat in the shot's words is pulled or rowed by the cast's own puller or boatman (a ride with an
+    // empty saddle rolls along by itself)
+    if (/rickshaw|রিকশা|রিক্সা|\bboats?\b|নৌকা|\bvan\b|ভ্যান/i.test(said)) for (const w of cast) {
+      if (s.present.includes(w) || namedIn.includes(w) || alive.has(w)) continue;
+      if (DRIVER_WORDS.test(`${w} ${(run.aliases?.[w] ?? []).join(" ")}`)) namedIn.push(w);
+    }
     const watchers = (s.watchers ?? []).filter((w) => cast.has(w) && !s.present.includes(w));
-    const present = [...s.present.filter((w) => cast.has(w)), ...watchers];
-    const limit = Math.max(2, Math.min(6, present.length));
+    const present = [...s.present.filter((w) => cast.has(w)), ...namedIn, ...watchers];
+    // a 9:16 frame holds four people side by side with room; more than that and bodies cover each other
+    const limit = Math.max(2, Math.min(STAGE_MAX, present.length));
+    const subjects = new Set(subjectsOf(s, present));
     const actors: Record<string, unknown>[] = [];
     const before = new Map(stage);
     const placed = new Set(stage.keys());
@@ -294,6 +314,17 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     for (const who of on().filter((w) => !present.includes(w))) {
       if (on().length <= limit) break;
       actors.push({ who, at: 0, spot: /right/i.test(stage.get(who) ?? "") ? "offRight" : "offLeft" });
+      stage.delete(who);
+    }
+    // still too many: whoever the shot is not about (not the speaker, not named, given nothing to do) steps out,
+    // a watcher first; the rest keep the stage
+    const busy = (w: string) => subjects.has(w) || actors.some((a) => a.who === w && Number(a.at ?? 0) > 0.02 && (a.act || a.do || a.hold || typeof a.spot === "string"));
+    for (const who of [...watchers, ...on().filter((w) => !watchers.includes(w))].filter((w) => !busy(w))) {
+      if (on().length <= STAGE_MAX) break;
+      if (!stage.has(who)) continue;
+      for (let k = actors.length - 1; k >= 0; k--) if (actors[k].who === who) actors.splice(k, 1);
+      // somebody already on stage walks off; somebody who was only about to be placed is simply not brought on
+      if (before.has(who)) actors.push({ who, at: 0, spot: /right/i.test(stage.get(who) ?? "") ? "offRight" : "offLeft" });
       stage.delete(who);
     }
     // nothing is still: the one the line belongs to reacts as it starts, the listener on the punch word

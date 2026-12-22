@@ -115,9 +115,19 @@ for (const carrier of Object.keys(CARRIER_RIDE) as Travel["carrier"][]) {
   ok(!!cyc[1].ride && !cyc[0].ride, "a cycle: the grown-up pedals, the child rides behind");
   const cng = seatRiders([actor("dadi", 170), actor("khuku", 540, { spot: "center" }), actor("rafiq", 910, { spot: "right" })], tr("cng"), now, { minors: new Set(["khuku"]) });
   ok(!cng[1].ride && cng.every((x) => x.pose.hip < 60 || !!x.ride), "a CNG: the child is a passenger and nobody is left standing in front of it");
-  // somebody waiting beside a piece is not pulled onto the ride
+  // somebody waiting beside the carrier is not left standing still beside a ride that rolls on (she would glide along
+  // the road at its speed): she is aboard. On a ride that comes to a halt in the shot, she waits where she was put.
   const wait = seatRiders([actor("rafiq", 700, { spot: "rickshaw.driver" }), actor("dadi", 300, { spot: "rickshaw.front", pose: { ...POSES.stand } })], t, now, {});
-  ok(wait[1].x === 300 && wait[1].pose.hip > 150, "waiting at rickshaw.front: stays standing where the blocking put her");
+  ok(!wait[1].ride && wait[1].pose.hip < 60 && wait[1].x !== 300, "waiting at rickshaw.front of a rolling ride: she is aboard, seated");
+  const halts = { ...t, speedKeys: [{ t: 0, v: 1 }, { t: 0.5, v: 0 }, { t: 1, v: 0 }] };
+  const wait2 = seatRiders([actor("rafiq", 700, { spot: "rickshaw.driver" }), actor("dadi", 300, { spot: "rickshaw.front", pose: { ...POSES.stand } })], halts, now, {});
+  ok(wait2[1].x === 300 && wait2[1].pose.hip > 150, "waiting at rickshaw.front of a ride that halts: stays standing where the blocking put her");
+  // somebody seated who is sent to a lamp during a rolling ride stays seated (nobody steps off a moving rickshaw)
+  const off = seatRiders([actor("rafiq", 700, { spot: "rickshaw.driver" }), actor("dadi", 300, { spot: "streetlamp.front", from: "rickshaw.seat", pose: { ...POSES.stand } } as never)], t, now, {});
+  ok(off[1].pose.hip < 60 && off[1].x !== 300, "sent off a rolling ride to the lamp: she stays in her seat");
+  // a child put on the saddle gives it up to the grown-up puller
+  const kid = seatRiders([actor("chele", 700, { spot: "rickshaw.driver" }), actor("rickshaw-puller", 300, { spot: "left" })], t, now, { minors: new Set(["chele"]) });
+  ok(!!kid[1].ride && !kid[0].ride, "a child at rickshaw.driver: the grown-up puller pedals, the child rides behind");
   // a short designed character keeps her height on a seat
   const short = seatRiders([actor("rafiq", 910, { spot: "rickshaw.driver" }), actor("mitu", 300, { tall: 0.7, scale: 1.25 * 0.7 })], t, now, {});
   const seat0 = carrierAnchor(t).seats[0];

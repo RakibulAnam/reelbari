@@ -107,6 +107,9 @@ const KIND_RECIPE: Record<string, string> = {
   hospital: "hospital_ward", restaurant: "tea_stall_inside", street: "dhaka_street", market: "bazaar", village: "village_yard", field: "field",
   river: "river", rooftop: "rooftop", park: "field", gym: "office", other: "village_yard",
 };
+/** places that are busy by nature, and words that say a place is thronged */
+const THRONG_PLACE = /bazaar|market|haat|station|terminal|ghat|fair|mela|stadium|bus_inside|train|launch|mosque|eid|puja|festival|wedding|rally|street/;
+const THRONG_WORDS = /\b(?:crowd(?:s|ed)?|busy|packed|thronged|bustling|rush|jam|queue|audience|spectators|everyone|whole (?:village|school|class)|people)\b|ভিড়|জনতা|লোকজন|মানুষ|দর্শক|গ্রামবাসী|সবাই|হাট|বাজার|মেলা/i;
 const TIME_HOUR: Record<BriefPlace["time"], number> = { day: 12, evening: 18.3, night: 22 };
 /** the modifiers a role may name, each checked against the place system's own lists */
 const MOD_LISTS: Record<string, readonly string[]> = { season: SEASONS, weather: PLACE_WEATHERS, condition: CONDITIONS, wealth: WEALTHS, crowd: CROWDS, era: Object.keys(ERA_YEARS) };
@@ -126,6 +129,11 @@ export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: Pla
   for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = mods[k]; if (typeof v === "string") out[k] = v; }
   // a modifier the Supervisor named wins over the words' guess, when it is a real one
   for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = ai?.[k]?.trim().toLowerCase().replace(/[\s-]+/g, "_"); if (v && MOD_LISTS[k].includes(v)) out[k] = v; }
+  // a busy or packed place fills the background with people (and a packed one frames the picture with heads): only
+  // where the words or the place itself say people throng (a bazaar, a station, a fair), never a quiet field or yard
+  if ((out.crowd === "busy" || out.crowd === "packed") && mods.crowd !== out.crowd && !THRONG_PLACE.test(id) && !THRONG_WORDS.test(`${place.name} ${said}`)) {
+    if (typeof mods.crowd === "string") out.crowd = mods.crowd; else delete out.crowd;
+  }
   return out;
 }
 

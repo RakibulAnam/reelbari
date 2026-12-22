@@ -1,6 +1,6 @@
 import { packPlacePlanForSet as placePlanForSet } from "../packs/stage";
 import type { PlacePlan } from "../place/types";
-import { BASE, FLOOR, W } from "./catalog";
+import { BASE, FLOOR, W, type Layout } from "./catalog";
 import type { ActorNow, Play } from "./play";
 import { POSES, blendPose, walkPose } from "./rig";
 import { footingAt, looseAt, type LooseNow } from "./setmotion";
@@ -131,10 +131,20 @@ export function seatRiders(actors: ActorNow[], tr: Travel, now: TravelNow, ctx: 
   const gone = (x: ActorNow) => (/^off/.test(x.spot ?? "") && x.moveT >= 1) || (tr.carrier !== "feet" && !!x.thingPx && !(x.spot ?? "").includes("."));
   // placed by a piece that is not the carrier (waiting at the rickshaw's front, under the lamp): not on the ride
   const onCarrier = (sp: string) => { const [piece, part] = sp.split("."); return !part || /seat|sit|driver|ride|board|deck|in$/.test(part) || piece.includes(tr.carrier); };
-  const off = (x: ActorNow) => tr.carrier !== "feet" && !!x.spot && (!onCarrier(x.spot) || /\.front$|\.behind$|\.outside$/.test(x.spot));
+  const seatSpot = (sp: string | null) => !!sp && onCarrier(sp) && !/\.front$|\.behind$|\.outside$/.test(sp) && !/^off/.test(sp);
+  // nobody steps off a rolling vehicle: somebody seated on it who is sent to another piece during the ride (under a
+  // lamp the ride has left behind) stays in their seat until the ride stops
+  const stays = (x: ActorNow) => tr.carrier !== "feet" && seatSpot(x.from) && !/^off/.test(x.spot ?? "") && !(tr.speedKeys?.length);
+  // and nobody stands still beside one that rolls on: whoever waits at the carrier's own front or back is aboard
+  const rolling = tr.carrier !== "feet" && !(tr.speedKeys?.length);
+  const atCarrier = (sp: string) => rolling && /\.front$|\.behind$/.test(sp) && sp.split(".")[0].includes(tr.carrier);
+  const off = (x: ActorNow) => tr.carrier !== "feet" && !!x.spot && (!onCarrier(x.spot) || (/\.front$|\.behind$|\.outside$/.test(x.spot) && !atCarrier(x.spot))) && !stays(x);
   const riders = actors.filter((x) => !gone(x) && !off(x)).sort((p, q) => p.x - q.x);
   const child = (x: ActorNow) => !!ctx.minors?.has(x.who) || x.fig?.age === "child" || (x.tall ?? 1) < 0.8;
-  const drives = (x: ActorNow) => (x.spot ?? "").endsWith(".driver") ? 3 : DRIVER_ROLE.test(ctx.roles?.[x.who] ?? "") ? 2 : 0;
+  // a grown-up whose role or name says they pull or drive it takes the saddle first (a child the blocking put there
+  // gives it up to the puller), then whoever was put at `*.driver`, then anybody whose role says so
+  const byRole = (x: ActorNow) => DRIVER_ROLE.test(`${ctx.roles?.[x.who] ?? ""} ${x.who.toLowerCase()}`);
+  const drives = (x: ActorNow) => (byRole(x) && !child(x) ? 4 : (x.spot ?? "").endsWith(".driver") ? 3 : byRole(x) ? 2 : 0);
   // who takes which seat
   const driveSeat = seats.find((q) => q.ride);
   const passSeats = seats.filter((q) => q !== driveSeat);
@@ -212,7 +222,15 @@ export function looseTransform(pl: Play, sec: number, p: { id: string; x: number
 }
 
 /** The boxes the named actors stand in (a crowd keeps out of them): x centre, y feet, w, h, stage px. */
-export const actorBoxes = (actors: ActorNow[]) => actors.map((a) => ({ x: a.x, y: a.y, w: (a.thingPx ? a.thingPx * 0.6 : 230) * (a.thingPx ? 1 : a.scale), h: a.thingPx ?? 560 * a.scale }));
+/**
+ * The named actors' boxes a crowd keeps clear of. Somebody walking counts where they are going (their spot), so the
+ * crowd is planned once for the walk and never shuffles frame by frame as they pass.
+ */
+export const actorBoxes = (actors: ActorNow[], spots?: Layout["spots"]) => actors.map((a) => {
+  const to = a.walking && spots ? spots[a.spot] : undefined;
+  const x = to ? to.x : a.x, y = to ? to.y : a.y;
+  return { x: Math.round(x), y: Math.round(y), w: Math.round((a.thingPx ? a.thingPx * 0.6 : 230) * (a.thingPx ? 1 : a.scale)), h: Math.round(a.thingPx ?? 560 * a.scale) };
+});
 
 /** The contact bus's contacts of this shot in the form the crowd planner takes. */
 export const crowdContacts = (pl: Play) => (Array.isArray(pl.contacts) ? pl.contacts : []).map((c) => ({ at: c.at, x: c.x, y: c.y, strength: c.strength, kind: c.kind }));

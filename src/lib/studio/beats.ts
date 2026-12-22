@@ -87,7 +87,8 @@ export const DRIVER_WORDS = /\b(?:puller|rickshaw[- ]?wala|rickshawala|driver|bo
 export const ownWords = (text: string) => text.replace(/^\s*\([^)]*\)\s*/, "").trim();
 const sentences = (t: string) => (t.match(/[^.!?।]+[.!?।]*/g) ?? [t]).map((s) => s.trim()).filter(Boolean);
 const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-function mention(s: string, words: string[]): number {
+/** where in `s` any of the words is first named (Infinity when none is) */
+export function mention(s: string, words: string[]): number {
   let best = Infinity;
   for (const w of words) {
     if (!w || w.length < 2) continue;

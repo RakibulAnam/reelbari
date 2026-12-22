@@ -336,15 +336,31 @@ function plan0(crowd: Crowd, ctx: CrowdCtx): CrowdPlan {
   // keep the named actors clear: nobody stands in front of them (a seated row may, it is low)
   const avoid = ctx.avoid ?? [];
   if (avoid.length && !surface) {
-    spots = spots.flatMap((s) => {
-      let x = s.x;
+    const kept: Spot[] = [];
+    for (const s of spots) {
+      let x = s.x, clash = false;
       for (const b of avoid) {
-        const u = unitAt(s.z), half = b.w / 2 + 14 * u;
-        if (s.z > b.y - 40 && s.z < b.y + 700 && Math.abs(x - b.x) < half) x = x < b.x ? b.x - half : b.x + half;
+        // the gap is the actor's half width plus a crowd member's own (arms and all)
+        const u = unitAt(s.z), half = b.w / 2 + 60 * u;
+        const inFront = s.z > b.y - 40 && s.z < b.y + 700 && Math.abs(x - b.x) < half;
+        // nor straight behind them: a background head poking out over a lead's shoulder reads as two bodies on top of
+        // each other, so the column behind each named actor stays clear (a smaller gap, the one behind is smaller)
+        const behind = !inFront && s.z <= b.y - 40 && s.z > b.y - 700 && Math.abs(x - b.x) < half * 0.85;
+        if (!inFront && !behind) continue;
+        const to = x < b.x ? b.x - (inFront ? half : half * 0.85) : b.x + (inFront ? half : half * 0.85);
+        // traffic moves aside; a person steps aside only to a free place, else stays out of this shot (a pile of
+        // people pushed to one edge is worse than a thinner crowd)
+        if (formation === "lanes") { x = to; continue; }
+        const u2 = unitAt(s.z);
+        if (kept.some((k) => Math.abs(k.x - to) < 70 * u2 && Math.abs(k.z - s.z) < 60)) { clash = true; break; }
+        x = to;
       }
-      if (formation !== "lanes" && (x < -40 || x > W + 40)) return [];
-      return [{ ...s, x }];
-    });
+      if (clash) continue;
+      if (formation !== "lanes" && (x < -40 || x > W + 40)) continue;
+      if (formation !== "lanes" && avoid.some((b) => { const u = unitAt(s.z), half = b.w / 2 + 60 * u; return Math.abs(x - b.x) < half * 0.8 && s.z > b.y - 700 && s.z < b.y + 700; })) continue;
+      kept.push({ ...s, x });
+    }
+    spots = kept;
   }
 
   // ── who: body, outfit, colours ──
