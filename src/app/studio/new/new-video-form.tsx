@@ -4,14 +4,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthSheet } from "@/components/auth/auth-sheet";
 import { FormatScreen } from "@/components/studio/format-screen";
+import { ScriptReading } from "@/components/studio/script-reading";
 import { Steps } from "@/components/studio/steps";
 import { Button } from "@/components/ui/button";
 import { Label, Select, Textarea } from "@/components/ui/input";
+import { readInput, scriptFit, type InputAs } from "@/lib/director/plan";
 import { checkIdea } from "@/lib/guard";
 import { STARTERS } from "@/lib/starters";
 import { playSample, useSound } from "@/lib/sound-pref";
 import { cn } from "@/lib/utils";
-import { MAX_REEL_SEC } from "@/remotion/meta";
+import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "@/remotion/meta";
 import { canonicalTemplate, LAUNCH_TEMPLATES, TEMPLATE_INFO, type AspectRatio, type Language } from "@/remotion/schema";
 
 const ICONS: Record<(typeof LAUNCH_TEMPLATES)[number], typeof BookOpen> = {
@@ -26,7 +28,7 @@ const DRAFT_KEY = "reelbari:draft";
 /** Showcase reels per art style: the sample plus two variations (see src/remotion/showcase.ts). */
 const SHOWCASE_COUNT = 3;
 const showcaseSrc = (id: string, v: number, ext: "mp4" | "jpg") => `/showcase/${id}${v ? `-v${v + 1}` : ""}-9x16.${ext}`;
-type Draft = { template: string; topic: string; aspectRatio: AspectRatio; language: Language; seconds: number; savedAt: number };
+type Draft = { template: string; topic: string; aspectRatio: AspectRatio; language: Language; seconds: number; as?: InputAs; savedAt: number };
 
 export function NewVideoForm({
   onTrial,
@@ -59,6 +61,19 @@ export function NewVideoForm({
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<string | null>(null);
   const idea = useMemo(() => checkIdea(topic), [topic]);
+  // how the text is read: by the same code as the server, unless the user switched it
+  const [as, setAs] = useState<InputAs | undefined>(undefined);
+  // the yes to leaving lines out belongs to the text it was given for
+  const [cutFor, setCutFor] = useState<string | null>(null);
+  const cutOk = cutFor === topic;
+  const limit = onTrial ? TRIAL_MAX_SEC : MAX_REEL_SEC;
+  const reading = useMemo(() => readInput(topic, as), [topic, as]);
+  const fit = useMemo(() => (reading.kind === "script" ? scriptFit(reading, limit) : null), [reading, limit]);
+  const isScript = reading.kind === "script";
+  const ready = idea.ok && (!fit || (reading.lines.length > 0 && !fit.tooManyPeople && (fit.fits || (fit.canCut && cutOk))));
+  const t = (bn: string, en: string) => (language === "bn" ? bn : en);
+  /** People ahead in line while the script waits for its turn (0 or null: it is being written). */
+  const [waiting, setWaiting] = useState<number | null>(null);
   // say what is wrong only once they have typed something; an empty box just keeps the button off
   const showIdeaProblem = !idea.ok && topic.trim().length > 0;
 
@@ -97,6 +112,7 @@ export function NewVideoForm({
         if (typeof d.topic === "string") setTopic(d.topic);
         if (d.language === "bn" || d.language === "en") setLanguage(d.language);
         if (typeof d.seconds === "number") setSeconds(d.seconds);
+        if (d.as === "script" || d.as === "idea") setAs(d.as);
       }
     } catch {
       /* ignore a broken draft */
@@ -107,17 +123,20 @@ export function NewVideoForm({
   // Save only after the stored draft has been applied, so a first render with defaults can't overwrite it.
   useEffect(() => {
     if (!restored) return;
-    const d: Draft = { template, topic, aspectRatio, language, seconds, savedAt: Date.now() };
+    const d: Draft = { template, topic, aspectRatio, language, seconds, as, savedAt: Date.now() };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-  }, [restored, template, topic, aspectRatio, language, seconds]);
+  }, [restored, template, topic, aspectRatio, language, seconds, as]);
 
   function changeLanguage(l: Language) {
     setLanguage(l);
   }
 
   const generate = useCallback(async (d?: Draft) => {
-    const cur: Draft = d ?? { template, topic, aspectRatio, language, seconds, savedAt: Date.now() };
+    const cur: Draft = d ?? { template, topic, aspectRatio, language, seconds, as, savedAt: Date.now() };
     setLoading(true);
+    // while the request runs, the page asks for its place in line and shows it
+    const ticket = crypto.randomUUID();
+    const poll = setInterval(() => void fetch(`/api/generate?ticket=${ticket}`).then((r) => r.json()).then((d: { ahead?: number | null }) => setWaiting(d.ahead ?? null)).catch(() => undefined), 3000);
     setError(null);
     setQuestion(null);
     try {
@@ -130,6 +149,10 @@ export function NewVideoForm({
           aspectRatio: "9:16",
           language: cur.language,
           targetSeconds: cur.seconds,
+          // exactly the reading that was on the screen, and the yes to leaving out the lines shown there
+          as: readInput(cur.topic, cur.as).kind === "script" ? "script" : "idea",
+          cutOk,
+          ticket,
         }),
       });
       const data = (await res.json()) as { id?: string; error?: string; question?: string };
@@ -152,8 +175,11 @@ export function NewVideoForm({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation failed");
       setLoading(false);
+    } finally {
+      clearInterval(poll);
+      setWaiting(null);
     }
-  }, [template, topic, aspectRatio, language, seconds, router]);
+  }, [template, topic, aspectRatio, language, seconds, as, cutOk, router]);
 
   // Back from a magic link (or email confirmation): show the review step with the saved draft.
   useEffect(() => {
@@ -176,7 +202,7 @@ export function NewVideoForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!idea.ok) return;
+    if (!ready) return;
     if (!signedIn) {
       setAuthOpen(true);
       return;
@@ -186,6 +212,8 @@ export function NewVideoForm({
 
   const shownTopic = topic.trim();
   const starters = STARTERS[template];
+  const scriptLength = fit ? (fit.fits ? fit.fullSeconds : fit.seconds) : 0;
+  const queueText = waiting ? t(`আপনার আগে ${String(waiting).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)])} জন আছেন`, `${waiting} ${waiting === 1 ? "person is" : "people are"} ahead of you`) : null;
 
   if (step === "review") {
     const rows: [string, string][] = [
@@ -193,14 +221,15 @@ export function NewVideoForm({
       ["Format", "Tall 9:16 for Reels, Shorts and TikTok"],
       ["Language", language === "bn" ? "বাংলা (Bangla)" : "English"],
       ["Voices", "Cast by the AI for each character"],
-      ["Length", onTrial ? "15 seconds (free trial)" : `About ${seconds} seconds`],
+      ["Your text", isScript ? (fit?.dropped.length ? `Your script, word for word, without the ${fit.dropped.length === 1 ? "line" : `${fit.dropped.length} lines`} you agreed to leave out` : "Your script, used word for word") : "An idea: we write the story"],
+      ["Length", isScript ? `About ${Math.max(10, Math.round(scriptLength))} seconds, as long as your script` : onTrial ? "15 seconds (free trial)" : `About ${seconds} seconds`],
     ];
     return (
       <div className="mt-10">
         <Steps current={1} />
         <h1 className="mt-8 text-[clamp(32px,4.2vw,50px)] font-semibold leading-[1.05] tracking-[-0.03em]">Check your reel plan</h1>
         <p className="mt-3 max-w-[36rem] text-[18px] text-muted-foreground">
-          Next, the AI writes a script from this plan. You read it before anything is made, and you can ask for changes.
+          {isScript ? "Next, the AI plans the pictures, the people and the sounds around your words. You read it before anything is made." : "Next, the AI writes a script from this plan. You read it before anything is made, and you can ask for changes."}
         </p>
 
         <div className="mt-8 grid overflow-hidden rounded-[28px] border-[3px] border-ink bg-card shadow-[6px_6px_0_#1a1033] md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
@@ -221,16 +250,17 @@ export function NewVideoForm({
           </div>
         </div>
 
-        {error ? <p className="mt-6 text-sm text-destructive">{error}</p> : null}
+        {error ? <p role="alert" className="mt-6 text-sm text-destructive">{error}</p> : null}
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Button size="lg" onClick={() => void generate()} disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {loading ? STAGES[stage] : "Write my script"}
+            {loading ? queueText ?? STAGES[stage] : isScript ? "Prepare my script" : "Write my script"}
           </Button>
           <Button size="lg" variant="secondary" onClick={() => goTo("setup")} disabled={loading}>
             <ArrowLeft className="h-4 w-4" /> Change something
           </Button>
         </div>
+        {queueText ? <p role="status" className="mt-4 text-[15px] font-semibold text-ink">{t("অনেকে একসাথে লিখছেন। আপনার পালা এলেই শুরু হবে, পেজটা খোলা রাখুন।", "Many people are writing right now. Yours starts when its turn comes; keep this page open.")}</p> : null}
         <p className="mt-4 text-[14px] text-muted-foreground">Writing and rewriting the script is free.</p>
       </div>
     );
@@ -240,11 +270,53 @@ export function NewVideoForm({
     <form onSubmit={submit} className="mt-10 space-y-8">
       <div>
         <Steps current={0} />
-        <h1 className="mt-8 text-[clamp(36px,4.6vw,56px)] font-semibold leading-[1.05] tracking-[-0.03em]">What is your video about?</h1>
+        <h1 className="mt-8 text-[clamp(36px,4.6vw,56px)] font-semibold leading-[1.05] tracking-[-0.03em]">{t("স্ক্রিপ্ট পেস্ট করুন", "Paste your script")}</h1>
         <p className="mt-3 max-w-[36rem] text-[19px] text-muted-foreground">
-          Describe your idea in a line, or paste a script you wrote. Pick a style, then check the plan and read the script before anything is made.
+          {t("আপনার লেখা প্রতিটা কথা হুবহু থাকবে। স্ক্রিপ্ট নেই? এক লাইনের আইডিয়া লিখুন, গল্প আমরা লিখে দেব।", "Every word you wrote stays as it is. No script? Write your idea in one line and we write the story.")}
         </p>
       </div>
+      <div className="space-y-2">
+        <Label htmlFor="topic">{t("আপনার স্ক্রিপ্ট", "Your script")}</Label>
+        <Textarea
+          id="topic"
+          rows={8}
+          className="text-[17px] leading-relaxed"
+          placeholder={t("বস: কাল কিন্তু ছুটি নাই।\nরাফি: স্যার, কাল তো শুক্রবার!\nবস: তাহলে অর্ধেক দিন আসো।", "Boss: No holiday tomorrow.\nRafi: Sir, tomorrow is Friday!\nBoss: Then come for half the day.")}
+          value={topic}
+          onChange={(e) => { setTopic(e.target.value); setQuestion(null); if (!e.target.value.trim()) setAs(undefined); }}
+          maxLength={4000}
+          aria-describedby="topic-help"
+          aria-invalid={showIdeaProblem || undefined}
+        />
+        {idea.ok ? <ScriptReading reading={reading} fit={fit} limit={limit} language={language} onSwitch={setAs} onLanguage={changeLanguage} cutOk={cutOk} onCutOk={(v) => setCutFor(v ? topic : null)} /> : null}
+        {question ? (
+          <p role="status" className="rounded-[14px] border-2 border-ink bg-marigold/30 px-3 py-2 text-[15px] text-ink">
+            <span className="font-bold">The AI needs one more thing: </span>{question} Add it to your text and continue.
+          </p>
+        ) : null}
+        <p id="topic-help" className={cn("text-[13px]", showIdeaProblem ? "font-semibold text-destructive" : "text-muted-foreground")}>
+          {showIdeaProblem && !idea.ok ? idea.reason : t("কে বলছে তা লাইনের শুরুতে লিখুন, যেমন \"রাফি: …\"। নাম না থাকলেও চলবে।", "Start a line with who says it, like \"Rafi: …\". Lines without names work too.")}
+        </p>
+        <div className="flex flex-wrap gap-2 pt-1" aria-label="Starter ideas">
+          <span className="w-full text-[13px] font-semibold text-ink/70">{t("স্ক্রিপ্ট নেই? এখান থেকে একটা আইডিয়া নিন:", "No script? Start from one of these ideas:")}</span>
+          {starters.map((st) => {
+            const text = language === "bn" ? st.bn : st.en;
+            return (
+              <button
+                key={st.en}
+                type="button"
+                onClick={() => { setTopic(text); setQuestion(null); setAs(undefined); }}
+                aria-pressed={topic.trim() === text}
+                className={cn("rounded-full border-2 border-ink px-3 py-1.5 text-left text-[14px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink", topic.trim() === text ? "bg-ink text-white" : "bg-card hover:bg-marigold/40")}
+              >
+                {text}
+              </button>
+            );
+          })}
+        </div>
+        {!llmConfigured ? <p className="text-[13px] text-ink">No LLM_API_KEY is set, so you will get a demo storyboard.</p> : null}
+      </div>
+
       <div className="space-y-3">
         <Label>Style</Label>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
@@ -325,46 +397,6 @@ export function NewVideoForm({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="topic">Your idea or script</Label>
-        <Textarea
-          id="topic"
-          rows={4}
-          placeholder={language === "bn" ? starters[0].bn : starters[0].en}
-          value={topic}
-          onChange={(e) => { setTopic(e.target.value); setQuestion(null); }}
-          maxLength={4000}
-          aria-describedby="topic-help"
-          aria-invalid={showIdeaProblem || undefined}
-        />
-        {question ? (
-          <p role="status" className="rounded-[14px] border-2 border-ink bg-marigold/30 px-3 py-2 text-[15px] text-ink">
-            <span className="font-bold">The AI needs one more thing: </span>{question} Add it to your text and continue.
-          </p>
-        ) : null}
-        <p id="topic-help" className={cn("text-[13px]", showIdeaProblem ? "font-semibold text-destructive" : "text-muted-foreground")}>
-          {showIdeaProblem && !idea.ok ? idea.reason : "A line, a feeling, or a full script. The AI reads it, works out the story, the characters and the voices, and keeps a finished script as it is."}
-        </p>
-        <div className="flex flex-wrap gap-2 pt-1" aria-label="Starter ideas">
-          <span className="w-full text-[13px] font-semibold text-ink/70">No idea yet? Start from one of these:</span>
-          {starters.map((st) => {
-            const text = language === "bn" ? st.bn : st.en;
-            return (
-              <button
-                key={st.en}
-                type="button"
-                onClick={() => { setTopic(text); setQuestion(null); }}
-                aria-pressed={topic.trim() === text}
-                className={cn("rounded-full border-2 border-ink px-3 py-1.5 text-left text-[14px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink", topic.trim() === text ? "bg-ink text-white" : "bg-card hover:bg-marigold/40")}
-              >
-                {text}
-              </button>
-            );
-          })}
-        </div>
-        {!llmConfigured ? <p className="text-[13px] text-ink">No LLM_API_KEY is set, so you will get a demo storyboard.</p> : null}
-      </div>
-
       <div className="grid gap-5 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="lang">Language</Label>
@@ -374,13 +406,22 @@ export function NewVideoForm({
           </Select>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="secs">Length {onTrial ? "15 seconds on the free trial" : `about ${seconds} seconds`}</Label>
-          <input id="secs" type="range" min={15} max={MAX_REEL_SEC} step={5} value={onTrial ? 15 : seconds} disabled={onTrial} onChange={(e) => setSeconds(Number(e.target.value))} className="h-11 w-full accent-primary" />
+          {isScript && idea.ok ? (
+            <>
+              <p className="text-[14px] font-bold text-foreground">Length</p>
+              <p className="flex h-11 items-center text-[16px] text-ink">About {Math.max(10, Math.round(scriptLength))} seconds, as long as your script</p>
+            </>
+          ) : (
+            <>
+              <Label htmlFor="secs">Length {onTrial ? "15 seconds on the free trial" : `about ${seconds} seconds`}</Label>
+              <input id="secs" type="range" min={15} max={MAX_REEL_SEC} step={5} value={onTrial ? 15 : seconds} disabled={onTrial} onChange={(e) => setSeconds(Number(e.target.value))} className="h-11 w-full accent-primary" />
+            </>
+          )}
         </div>
       </div>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <Button type="submit" size="lg" disabled={!restored || !idea.ok}>
+      <Button type="submit" size="lg" disabled={!restored || !ready}>
         Continue <ArrowRight className="h-4 w-4" />
       </Button>
       {!signedIn ? <p className="-mt-5 text-[14px] text-muted-foreground">Free to try. Next you sign in, then check your plan before the script is written.</p> : null}

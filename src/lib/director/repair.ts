@@ -139,7 +139,8 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
       if (byKey.has(ref)) continue;
       const near = characters.find((ch) => ch.id.startsWith(ref) || ref.startsWith(ch.id) || (ch.name && slug(ch.name).startsWith(ref)));
       if (near) { byKey.set(ref, near.id); continue; }
-      if (characters.length < c.characters[1]) {
+      // everybody who speaks in the user's own script is a person of their own, also in a style that plans for fewer
+      if (characters.length < (opts.keep ? 6 : c.characters[1])) {
         // a role word tells the gender ("girl", "মা"); the stand-in brings a real name and a look unlike the others
         const female = /girl|woman|mother|mom|^ma$|^amma|sister|apu|aunt|grand(ma|mother)|lady|wife|মা|মেয়ে|বোন|আপু|দাদি|নানি|খালা|ফুপু/.test(ref);
         const pool = STAND_INS.filter((x) => (x.gender === "female") === female && !characters.some((ch) => ch.id === x.id || similar(ch.topColor ?? "#888888", x.topColor ?? "#888888")));
@@ -272,7 +273,7 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
     if (input.language === "en" && s.voiceover && banglaShare(s.voiceover) > 0.5) ask(n, `Scene ${n}'s voiceover is in Bangla script, but the reel is in English. Write it in English.`);
     const w = words(s.voiceover);
     // a line too long for one picture: split it at a sentence end into two scenes with the same staging
-    if (w.length > lineWords && !s.shot && out.length + (scenes.length - i) < maxScenes) {
+    if (w.length > lineWords && !opts.keep && !s.shot && out.length + (scenes.length - i) < maxScenes) {
       const parts = s.voiceover.match(/[^।.!?]+[।.!?]*/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
       if (parts.length >= 2) {
         let cut = 0, count = 0;

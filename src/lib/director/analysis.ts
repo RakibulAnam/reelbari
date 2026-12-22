@@ -23,7 +23,7 @@ import {
 } from "../../remotion/schema";
 import { ANALYSIS_CRAFT, COMIC_ENGINES, KEEP_WORDS_CRAFT } from "./craft";
 import { CONTRACT } from "./contract";
-import { budgetBrief, guessMode, lengthBudget, MODES, readPasted, spokenSeconds, type Budget, type Mode } from "./plan";
+import { budgetBrief, guessMode, lengthBudget, MODES, readInput, type Budget, type InputAs, type Mode } from "./plan";
 
 /**
  * The analysis: the first AI call. It reads whatever the user wrote (one line, a feeling, an outline or a whole
@@ -260,14 +260,14 @@ export function analysisJsonSchema(template: TemplateId) {
 // ───────────── without an AI: a careful guess, so the product still works offline ─────────────
 
 /** The offline stand-in for the analysis: script or idea by its shape, the mode by its words, nothing designed. */
-export function offlineAnalysis(text: string, targetSeconds = 30, template: TemplateId = "flatCartoon"): Analysis {
-  const script = readPasted(text).kind === "script";
+export function offlineAnalysis(text: string, targetSeconds = 30, template: TemplateId = "flatCartoon", as?: InputAs): Analysis {
+  const script = readInput(text, as).kind === "script";
   return settlePlan(AnalysisSchema.parse({
     usable: true,
     question: "",
     title: "",
     production: { understood: text.slice(0, 280), input: script ? "script" : "idea", keepWords: script },
-  }), text, targetSeconds, template);
+  }), text, targetSeconds, template, undefined, as);
 }
 
 // ───────────── the plan, made consistent and fitted to the length (code, not a model) ─────────────
@@ -275,22 +275,22 @@ export function offlineAnalysis(text: string, targetSeconds = 30, template: Temp
 const NARRATOR_MODES = new Set<Mode>(["narrated-story", "explainer"]);
 /**
  * Settles the plan after the model answered (or did not): the budget for the chosen length is worked out here;
- * a script the code recognised is a script whatever the model said, and a brief that talks ABOUT a video never
- * is; a pasted script is kept word for word unless it is several times too long; the mode, the narrator, the
+ * script or idea is what the user was shown under the box, whatever the model said; a pasted script is always kept
+ * word for word; the mode, the narrator, the
  * speakers and the shown events are made to agree with each other and with the budget. Idempotent.
  */
-export function settlePlan(a: Analysis, topic: string, targetSeconds: number, template: TemplateId, hint?: Mode): Analysis {
+export function settlePlan(a: Analysis, topic: string, targetSeconds: number, template: TemplateId, hint?: Mode, as?: InputAs): Analysis {
   const budget = lengthBudget(targetSeconds, CONTRACT[template].maxWords);
-  const reading = readPasted(topic);
+  const reading = readInput(topic, as);
   const p = { ...a.production };
   const plan = { ...a.plan };
   if (reading.kind === "script") p.input = "script";
-  else if (p.input === "script" && reading.brief) p.input = "outline";
+  else if (p.input === "script") p.input = "outline";
   if (p.input === "script") {
     plan.mode = "pasted-script";
-    // kept word for word (lines left out to fit); only a script several times too long is cut down by the writer
-    // a storyboard is always kept: its spoken words are few, and its shots and timings are the user's
-    p.keepWords = Boolean(reading.storyboard) || spokenSeconds(reading.lines.map((l) => l.text)) <= budget.seconds * 2.5;
+    // always word for word. A script too long for the reel was shown to the user first, who shortened it or agreed to
+    // which whole lines are left out (plan.ts scriptFit); it is never cut down or rewritten by a model.
+    p.keepWords = true;
     if (!plan.why || reading.kind === "script") plan.why = `the user pasted the words to be spoken (${reading.why})`;
   } else {
     p.keepWords = false;

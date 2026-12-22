@@ -1,5 +1,6 @@
 import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "@/remotion/meta";
 import type { SceneTimeline } from "@/remotion/schema";
+import { readInput, scriptFit, scriptSeconds, type InputAs } from "./director/plan";
 import type { GenerateInput } from "./llm";
 
 /** A project is a script draft until the user approves it; then it is a reel. */
@@ -11,7 +12,13 @@ export const MAX_REWRITES = 3;
 /** Same settings as the first draft, plus the current script and what the user wants changed. */
 export function rewriteInput(prompt: string, timeline: SceneTimeline, onTrial: boolean, feedback: string): GenerateInput {
   const total = timeline.scenes.reduce((sum, s) => sum + s.durationSec, 0);
+  const topic = prompt || timeline.title, limit = onTrial ? TRIAL_MAX_SEC : MAX_REEL_SEC;
+  // the draft says what the text was read as, so a rewrite reads it the same way
+  const input = timeline.production?.input;
+  const as: InputAs | undefined = input === "script" ? "script" : input ? "idea" : undefined;
+  const reading = readInput(topic, as);
   return {
+    as,
     topic: prompt || timeline.title,
     template: timeline.template,
     aspectRatio: timeline.aspectRatio,
@@ -20,7 +27,8 @@ export function rewriteInput(prompt: string, timeline: SceneTimeline, onTrial: b
     voiceId: timeline.voice.voiceId,
     // the length the script was written for, not the seconds it happens to run (a 13 s script of a 15 s reel
     // must not be rewritten to a 13 s budget, and shrink with every rewrite): the nearest step of the length slider
-    targetSeconds: onTrial ? TRIAL_MAX_SEC : Math.min(MAX_REEL_SEC, Math.max(15, Math.round((total + 1) / 5) * 5)),
+    // (a pasted script's reel is as long as the script)
+    targetSeconds: reading.kind === "script" ? scriptSeconds(reading, scriptFit(reading, limit), limit) : onTrial ? TRIAL_MAX_SEC : Math.min(MAX_REEL_SEC, Math.max(15, Math.round((total + 1) / 5) * 5)),
     revise: { previous: timeline, feedback },
   };
 }

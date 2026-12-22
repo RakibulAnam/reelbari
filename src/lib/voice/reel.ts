@@ -1,4 +1,5 @@
 import "server-only";
+import { cleanSpoken, speakNumbers } from "../director";
 import type { SceneTimeline } from "../../remotion/schema";
 import { gate } from "../limit";
 import { voiceScene } from "./index";
@@ -15,7 +16,9 @@ const TRY_MS = 40_000;
  * Voices one line with up to three tries, each started only while `deadline` leaves room for it. Returns null when
  * every try failed: the caller then gives the line a silent track (silentLine), so one bad line never fails the reel.
  */
-export async function voiceWithRetry(timeline: SceneTimeline, scene: Scene, deadline: number): Promise<{ result: VoicedScene | null; error?: unknown }> {
+export async function voiceWithRetry(timeline: SceneTimeline, asWritten: Scene, deadline: number): Promise<{ result: VoicedScene | null; error?: unknown }> {
+  // the user's own script is stored as they typed it; what the voice reads has its digits as words and no emoji
+  const scene = timeline.production?.keepWords ? { ...asWritten, voiceover: speakNumbers(cleanSpoken(asWritten.voiceover), timeline.language) || asWritten.voiceover } : asWritten;
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (deadline - Date.now() < 5000) break;

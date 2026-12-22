@@ -7,6 +7,7 @@ import { env } from "../env";
 import { APPROVE_BUDGET_MS, DRAFT_BUDGET_MS, screenChange, writeDraft } from "../drafting";
 import { VOICE_BUDGET_MS, silentLine, silentWarning, voiceWithRetry } from "../voice/reel";
 import { directStage, generateTimeline, work } from "../llm";
+import { ahead } from "../draft-queue";
 import { spendAiCall } from "../usage";
 import { approvalBlock } from "../director/plan";
 import { mapLimit } from "../limit";
@@ -46,6 +47,13 @@ const GenerateBody = z.object({
   template: z.enum(LAUNCH_TEMPLATES),
   language: z.enum(LANGUAGES),
   targetSeconds: z.number().int().min(10).max(MAX_REEL_SEC).default(30),
+  as: z.enum(["script", "idea"]).optional(),
+  cutOk: z.boolean().default(false),
+  ticket: z.string().uuid().optional(),
+});
+export const demoQueue = guard(async (req: Request) => {
+  const u = await me();
+  return NextResponse.json({ ahead: ahead(`${u.id}:${new URL(req.url).searchParams.get("ticket") ?? ""}`) }, { headers: { "cache-control": "no-store" } });
 });
 
 export const demoGenerate = guard(async (req: Request) => {
@@ -55,7 +63,7 @@ export const demoGenerate = guard(async (req: Request) => {
   const profile = read((db) => db.profiles.find((p) => p.id === u.id)!);
   // the same path as the real app: guard, allowance, analysis (an AI model when a key is set, else offline), writer
   const id = newId();
-  const draft = await writeDraft(u.id, { ...parsed.data, targetSeconds: profile.credits === 0 ? TRIAL_MAX_SEC : parsed.data.targetSeconds }, { tag: id });
+  const draft = await writeDraft(u.id, { ...parsed.data, limit: profile.credits === 0 ? TRIAL_MAX_SEC : MAX_REEL_SEC }, { tag: id, ticket: parsed.data.ticket ? `${u.id}:${parsed.data.ticket}` : undefined });
   if (draft.kind === "question") return NextResponse.json({ question: draft.question }, { status: 422 });
   const { timeline, source } = draft;
   if (source === "mock") await wait(1800); // the offline writer is instant; let the "writing" step read

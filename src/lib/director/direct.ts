@@ -67,7 +67,8 @@ export function direct(timeline: SceneTimeline): SceneTimeline {
   const story = STORY.has(timeline.template) && timeline.production?.people !== "none";
   let prev: Scene | null = null;
   const scenes = timeline.scenes.map((s, i) => {
-    const voiceover = speakNumbers(cleanSpoken(s.voiceover), lang);
+    // the user's own script stays as they typed it, digits and all (they become words when the line is voiced)
+    const voiceover = timeline.production?.keepWords ? s.voiceover : speakNumbers(cleanSpoken(s.voiceover), lang);
     const next: Scene = { ...s, voiceover };
     // narration changed → any recorded audio no longer matches it
     if (voiceover !== s.voiceover) Object.assign(next, { audioUrl: null, audioDurationSec: null, words: null });

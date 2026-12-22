@@ -44,7 +44,7 @@ export function ScriptReview({
   // the director's checks on this draft (the same ones whoever wrote it)
   const issues = useMemo(() => review(timeline).issues, [timeline]);
   const styleName = TEMPLATE_INFO[timeline.template].name.replace("3D ", "");
-  const pasted = readPasted(topic).kind === "script" || timeline.production?.input === "script";
+  const pasted = timeline.production?.input ? timeline.production.input === "script" : readPasted(topic).kind === "script";
   // a pasted script longer than the reel: say exactly which of their lines were left out
   const fitNote = useMemo(() => (timeline.writer === "ai" ? lengthNote(topic, timeline) : null), [topic, timeline]);
   const blocked = approvalBlock(timeline, topic);

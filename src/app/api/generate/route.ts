@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { draftBodyProblem, readJson } from "@/lib/body";
 import { isDemo } from "@/lib/demo";
-import { demoGenerate } from "@/lib/demo/api";
+import { demoGenerate, demoQueue } from "@/lib/demo/api";
 import { z } from "zod";
 import { getProfile, handleRouteError, HttpError, requireUser } from "@/lib/auth";
+import { ahead } from "@/lib/draft-queue";
 import { writeDraft } from "@/lib/drafting";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LANGUAGES, LAUNCH_TEMPLATES } from "@/remotion/schema";
@@ -18,6 +19,11 @@ const BodySchema = z.object({
   template: z.enum(LAUNCH_TEMPLATES),
   language: z.enum(LANGUAGES),
   targetSeconds: z.number().int().min(10).max(MAX_REEL_SEC).default(30),
+  // what the user saw their text read as (and could switch), and their yes to leaving out the lines they were shown
+  as: z.enum(["script", "idea"]).optional(),
+  cutOk: z.boolean().default(false),
+  // this request's place in line (GET below asks for it)
+  ticket: z.string().uuid().optional(),
 });
 
 /**
@@ -34,11 +40,11 @@ export async function POST(req: Request) {
 
     const profile = await getProfile(user.id);
     // Trial users only get a 15s export, so script for 15s.
-    const targetSeconds = profile.credits === 0 ? TRIAL_MAX_SEC : body.targetSeconds;
+    const limit = profile.credits === 0 ? TRIAL_MAX_SEC : MAX_REEL_SEC;
 
     // the project's id is chosen first, so the draft's model calls are tagged with it (llm.ts work)
     const id = crypto.randomUUID();
-    const draft = await writeDraft(user.id, { topic: body.topic, template: body.template, language: body.language, targetSeconds }, { tag: id });
+    const draft = await writeDraft(user.id, { topic: body.topic, template: body.template, language: body.language, targetSeconds: body.targetSeconds, as: body.as, cutOk: body.cutOk, limit }, { tag: id, ticket: body.ticket ? `${user.id}:${body.ticket}` : undefined });
     if (draft.kind === "question") return NextResponse.json({ question: draft.question }, { status: 422 });
     const { timeline, source } = draft;
 
@@ -62,6 +68,17 @@ export async function POST(req: Request) {
     if (error || !data) throw new Error(error?.message ?? "Could not save project");
 
     return NextResponse.json({ id: data.id, source });
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
+/** GET ?ticket=…: how many people are ahead of this request (0: it is being written; null: not known here). */
+export async function GET(req: Request) {
+  if (isDemo()) return demoQueue(req);
+  try {
+    const user = await requireUser();
+    return NextResponse.json({ ahead: ahead(`${user.id}:${new URL(req.url).searchParams.get("ticket") ?? ""}`) }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
     return handleRouteError(err);
   }

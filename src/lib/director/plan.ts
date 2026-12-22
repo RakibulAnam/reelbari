@@ -190,6 +190,95 @@ export function readPasted(input: string): Reading {
   return { kind: "prose", labelled, lines: sentences, words: countWords(text), brief, why: brief ? "it describes the video that is wanted" : "no speaker labels, scene headings or quoted lines" };
 }
 
+/** What the user says their text is (the switch under the box): their own script, or an idea to be written. */
+export type InputAs = "script" | "idea";
+
+/**
+ * The reading the app acts on, the same in the browser (shown under the box) and on the server. What the user chose
+ * with the switch wins. Without a choice a labelled script is a script, and so is text long enough to be read aloud
+ * as it is (three lines, three full sentences, or 45 words) that does not talk ABOUT a video; the rest is an idea.
+ * No model decides this: the user has seen the answer before anything is written.
+ */
+export function readInput(input: string, as?: InputAs): Reading {
+  const r = readPasted(input.slice(0, 4000));
+  const rows = input.replace(/\r/g, "").split(/\n+/).map((l) => spokenPart(l.trim().replace(/^(?:[-–—•*]+\s+|\(?[0-9০-৯]{1,2}[.)।]\s+)/u, ""))).filter((l) => countWords(l) > 0);
+  const script = as ? as === "script" : r.kind === "script" || (!r.brief && ((rows.length >= 3 && r.words >= 12) || (r.lines.length >= 3 && r.words >= 20) || r.words >= 45));
+  if (!script) return r.kind === "prose" ? r : { ...r, kind: "prose", storyboard: undefined, labelled: 0, brief: true, why: "the user said it is an idea, not a script" };
+  if (r.kind === "script") return { ...r, lines: r.lines.filter((l) => countWords(l.text) > 0).map((l, i) => ({ ...l, n: i + 1 })) };
+  // plain lines: every row is a line of theirs, nothing re-cut (a single paragraph is cut at its sentences by scriptFit)
+  const lines = rows.map((text, i) => {
+    const m = text.match(LABEL), label = m && countWords(m[1]) <= 3 && !/^https?$/i.test(m[1].trim()) ? m[1].trim() : "";
+    const narration = label ? NARRATOR_LABEL.test(label) : false;
+    return { n: i + 1, label: narration ? "" : label, narration, text: label ? spokenPart(m![2]) : text };
+  }).filter((l) => l.text);
+  return { kind: "script", labelled: lines.filter((l) => l.label).length, lines, words: lines.reduce((n, l) => n + countWords(l.text), 0), brief: false, why: as ? "the user said it is their script" : "plain lines long enough to be read aloud as they are" };
+}
+
+/** The most words one shot carries (about 12 s of speech; a shot holds at most 15 s), and the most shots with a line. */
+const PIECE_WORDS = 28;
+export const MAX_SCRIPT_LINES = 20;
+/** A reel has at most this many people. */
+export const MAX_SPEAKERS = 6;
+
+/** A long line in pieces that joined with a space are the line again, mark for mark: at sentence ends, then commas, then words. */
+export function exactPieces(text: string, max = PIECE_WORDS): string[] {
+  if (countWords(text) <= max) return [text];
+  const pack = (parts: string[]) => parts.reduce<string[]>((a, p) => { const l = a.length - 1; if (l >= 0 && countWords(a[l]) + countWords(p) <= max) a[l] = `${a[l]} ${p}`; else a.push(p); return a; }, []);
+  const by = (t: string, re: RegExp) => t.split(re).filter(Boolean);
+  return pack(by(text, /(?<=[।!?.…]["”’']?)\s+/u).flatMap((s) => (countWords(s) <= max ? [s] : pack(by(s, /(?<=[,;:،—–])\s+/u).flatMap((c) => (countWords(c) <= max ? [c] : pack(c.split(/\s+/))))))));
+}
+
+export type ScriptFit = {
+  /** the lines the reel will say, in the user's order and exact words (a long line in pieces) */
+  lines: ScriptLine[];
+  /** the user's lines that do not fit, whole */
+  dropped: ScriptLine[];
+  /** how long the lines above take to say, and how long the whole script takes */
+  seconds: number; fullSeconds: number;
+  /** the whole script fits as it is */
+  fits: boolean;
+  /** it can be made to fit by leaving out whole lines (else the user has to shorten it) */
+  canCut: boolean;
+  /** more people speak than a reel can hold: nothing here can fix that */
+  tooManyPeople: boolean;
+};
+
+/**
+ * A script against the longest reel this user can have. Nothing is ever cut inside a line, and nothing is cut without
+ * being asked: the form shows `dropped`, and the server refuses a script that does not fit until the user agrees.
+ * Whole middle lines go, the smallest one that is enough first; never the first line and never the last. Pure, so
+ * what the user agreed to in the browser is exactly what the server does.
+ */
+export function scriptFit(reading: Reading, limit: number): ScriptFit {
+  type Item = { line: ScriptLine; pieces: ScriptLine[] };
+  const items: Item[] = reading.lines.map((line) => ({ line, pieces: exactPieces(line.text).map((text) => ({ ...line, text })) }));
+  const secs = (l: Item[]) => Math.round(spokenSeconds(l.flatMap((x) => x.pieces.map((p) => p.text))) * 10) / 10;
+  const count = (l: Item[]) => l.reduce((n, x) => n + x.pieces.length, 0);
+  const over = (l: Item[]) => secs(l) > limit || count(l) > MAX_SCRIPT_LINES;
+  const fullSeconds = secs(items), fits = !over(items);
+  const kept = items.slice(), dropped: Item[] = [];
+  while (over(kept) && kept.length > 2) {
+    const need = secs(kept) - limit, middle = kept.slice(1, -1);
+    const size = (x: Item) => secs([x]);
+    const pick = (need > 0 ? middle.filter((x) => size(x) >= need).sort((a, c) => size(a) - size(c) || c.line.n - a.line.n)[0] : middle.slice().sort((a, c) => size(a) - size(c) || c.line.n - a.line.n)[0])
+      ?? middle.slice().sort((a, c) => size(c) - size(a) || c.line.n - a.line.n)[0];
+    kept.splice(kept.indexOf(pick), 1);
+    dropped.push(pick);
+  }
+  return {
+    lines: kept.flatMap((x) => x.pieces), dropped: dropped.map((x) => x.line).sort((a, c) => a.n - c.n), seconds: secs(kept), fullSeconds, fits,
+    canCut: !fits && !over(kept), tooManyPeople: new Set(reading.lines.filter((l) => l.label).map((l) => l.label.toLowerCase())).size > MAX_SPEAKERS,
+  };
+}
+
+/** The reel's length for a script: its own (or its storyboard's timings), never the slider's, which is for ideas. */
+export const scriptSeconds = (reading: Reading, fit: ScriptFit, limit: number) =>
+  Math.min(limit, Math.max(10, Math.ceil(fit.seconds), ...(reading.storyboard?.beats.map((b) => Math.round(b.end ?? 0)) ?? [])));
+
+const flat = (t: string) => t.replace(/\s+/g, " ").trim();
+/** Whether the scenes say exactly these lines, in this order, and nothing else. */
+export const saysExactly = (scenes: { voiceover: string }[], lines: { text: string }[]) => flat(scenes.map((s) => s.voiceover).join(" ")) === flat(lines.map((l) => l.text).join(" "));
+
 export type Unit = {
   line: number; label: string; narration: boolean; text: string;
   /** from a storyboard: the scene's seconds, its beat's name, what is seen and heard, words shown on screen */
@@ -205,7 +294,7 @@ export type Layout = { units: Unit[]; dropped: ScriptLine[]; seconds: number; fu
 export function layoutPasted(reading: Reading, b: Budget, cutFirst: number[] = []): Layout {
   // a storyboard is laid out by its own beats and timings: nothing is left out, a silent beat is a silent scene
   if (reading.storyboard) {
-    const units: Unit[] = beatScenes(reading.storyboard, b.seconds).map((s, i) => ({ line: i + 1, label: s.line && !s.line.narration ? s.line.label : "", narration: s.line ? s.line.narration : false, text: s.line?.text ?? "", sec: s.sec, title: s.title, shot: s.shot, sfx: s.sfx, onscreen: s.onscreen }));
+    const units: Unit[] = beatScenes(reading.storyboard, b.seconds, MAX_SCRIPT_LINES).map((s, i) => ({ line: i + 1, label: s.line && !s.line.narration ? s.line.label : "", narration: s.line ? s.line.narration : false, text: s.line?.text ?? "", sec: s.sec, title: s.title, shot: s.shot, sfx: s.sfx, onscreen: s.onscreen }));
     const sec = units.reduce((n, u) => n + (u.sec ?? 0), 0);
     return { units, dropped: [], seconds: sec, fullSeconds: sec, fits: true };
   }
@@ -246,19 +335,22 @@ const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " 
  * of what is on the page. Null when everything they wrote is there (or they did not paste a script).
  */
 export function lengthNote(prompt: string, timeline: { scenes: { voiceover: string }[]; production?: { input?: string; keepWords?: boolean } | null; script?: unknown }): string | null {
-  // a timed script keeps the user's lines in its own sections (the writer is held to it in code)
-  if (timeline.script) return null;
-  const reading = readPasted(prompt);
-  const script = reading.kind === "script" || timeline.production?.input === "script";
-  if (!script || !reading.lines.length) return null;
+  const input = timeline.production?.input;
+  const reading = readInput(prompt, input === "script" ? "script" : input ? "idea" : undefined);
+  if (reading.kind !== "script" || !reading.lines.length) return null;
+  if (timeline.script) {
+    // every line said is one of theirs (a script the user had rewritten is no longer their words: no note)
+    const theirs = flat(reading.lines.map((l) => l.text).join(" ")), said = timeline.scenes.map((s) => flat(s.voiceover)).filter(Boolean);
+    if (!said.every((x) => theirs.includes(x))) return null;
+  }
   const said = new Set(timeline.scenes.flatMap((s) => norm(s.voiceover)));
   const missing = reading.lines.filter((l) => { const w = norm(l.text); return w.length > 0 && w.filter((x) => said.has(x)).length / w.length < 0.7; });
   if (!missing.length) return null;
   const full = Math.round(spokenSeconds(reading.lines.map((l) => l.text)));
   const now = Math.round(spokenSeconds(timeline.scenes.map((s) => s.voiceover)));
-  if (timeline.production?.keepWords === false) return `Your script would run about ${full} seconds spoken, far more than this reel's ${now}. It was shortened to fit: the story and the ending are yours, but not every line. Choose a longer length to keep more of your words.`;
+  if (timeline.production?.keepWords === false) return `Your script would run about ${full} seconds spoken, far more than this reel's ${now}. It was shortened to fit: the story and the ending are yours, but not every line.`;
   const quote = (t: string) => `"${t.length > 60 ? `${t.slice(0, 57)}…` : t}"`;
-  return `Your script would run about ${full} seconds spoken; this reel is about ${now}. Your words are kept exactly as you wrote them, and ${missing.length === 1 ? "one line was" : `${missing.length} lines were`} left out to fit: ${missing.slice(0, 4).map((l) => quote(l.text)).join(", ")}${missing.length > 4 ? "…" : ""}. Choose a longer length to keep everything.`;
+  return `Your script would run about ${full} seconds spoken; this reel is about ${now}. Your words are kept exactly as you wrote them, and ${missing.length === 1 ? "one line was" : `${missing.length} lines were`} left out to fit: ${missing.slice(0, 4).map((l) => quote(l.text)).join(", ")}${missing.length > 4 ? "…" : ""}.`;
 }
 
 /** Offline, with no analysis: the mode guessed from the words alone. */
@@ -278,6 +370,7 @@ export function guessMode(text: string): Mode {
  */
 export function approvalBlock(t: { writer?: string; production?: { input?: string } }, topic: string): string | null {
   if (t.writer !== "fallback") return null;
-  if (t.production?.input === "script" || readPasted(topic).kind === "script") return null;
+  // what the draft was made as is on the draft; an older one without it is read from its text
+  if (t.production?.input ? t.production.input === "script" : readPasted(topic).kind === "script") return null;
   return "This is a starter draft (the AI writer did not answer). Rewrite the script to get one about your topic before making the reel. The rewrite is free.";
 }

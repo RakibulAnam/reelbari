@@ -12,6 +12,8 @@
     "remotion:studio": "remotion studio src/remotion/index.ts",
     "showcase": "tsx scripts/render-showcase.ts",
     "db:push": "supabase db push",
+    "story:load": "tsx --conditions=react-server scripts/story-load.ts",
+    "check:story": "tsx --conditions=react-server scripts/check-story.ts",
     "check:journey": "tsx --conditions=react-server scripts/check-journey.ts",
     "check:stage": "tsx scripts/check-stage.ts",
     "check:look": "tsx scripts/check-look.ts",

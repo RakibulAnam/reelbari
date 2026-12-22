@@ -7,6 +7,7 @@ import { ledger } from "./ledger";
 export const PRICE: Record<string, [number, number]> = {
   "anthropic/claude-haiku-5.5": [0.1, 0.5],
   "anthropic/claude-sonnet-5.5": [2, 10],
+  "z-ai/glm-5.3-flash": [0.15, 0.5],
   "direct:gemini-3.8-flash": [0.75, 3.75],
   "direct:gemini-3.5-flash-lite": [0.3, 2.5],
   "google/gemini-3.8-flash": [0.825, 4.125],

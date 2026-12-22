@@ -1,8 +1,11 @@
 import "server-only";
+import type { Analysis } from "./director/analysis";
 import { HttpError } from "./auth";
 import OpenAI from "openai";
 import { checkHarm, checkIdea, looksSensitive } from "./guard";
-import { DeadlineError, RefusalError, analyzeRequest, generateTimeline, work } from "./llm";
+import { readInput, scriptFit, scriptSeconds, type InputAs } from "./director/plan";
+import { inLine, queueFull } from "./draft-queue";
+import { DeadlineError, RefusalError, analyzeRequest, generateTimeline, work, writeStory } from "./llm";
 import { spendAiCall } from "./usage";
 import type { Language, SceneTimeline, TemplateId } from "../remotion/schema";
 
@@ -39,17 +42,60 @@ export function screenChange(feedback: string): void {
   if (!harm.ok) throw new HttpError(422, harm.reason);
 }
 
-/** `tag`: the id the project will be saved under, so this draft's model calls and cost can be read apart from others'. */
-export function writeDraft(userId: string, input: { topic: string; template: TemplateId; language: Language; targetSeconds: number }, opts: { tag?: string } = {}): Promise<DraftResult> {
-  return work({ budgetMs: DRAFT_BUDGET_MS, tag: opts.tag }, () => draft(userId, input));
+export type DraftInput = {
+  topic: string; template: TemplateId; language: Language; targetSeconds: number;
+  /** script or idea, as the user saw it under the box and could switch */
+  as?: InputAs;
+  /** the longest reel this account may have (15 s on the free trial) */
+  limit: number;
+  /** the user agreed to leave out the lines they were shown, because the script is longer than `limit` */
+  cutOk?: boolean;
+};
+
+/**
+ * What the text is, and for a script how long its reel is. A script that does not fit is never shortened without a
+ * yes: the user is told its length and decides. Free, so it runs before anything is counted or spent.
+ */
+export function settleInput(input: DraftInput): { as: InputAs; targetSeconds: number } {
+  const reading = readInput(input.topic, input.as);
+  if (reading.kind !== "script") return { as: "idea", targetSeconds: Math.min(input.limit, input.targetSeconds) };
+  if (!reading.lines.length) throw new HttpError(422, "We found no spoken lines in this script. Write what is said, or choose \"This is an idea\".");
+  const fit = scriptFit(reading, input.limit);
+  if (fit.tooManyPeople) throw new HttpError(422, "More than 6 people speak in this script. A reel holds at most 6: give some lines to the narrator or to fewer people.");
+  if (!fit.fits && !(input.cutOk && fit.canCut)) throw new HttpError(409, `Your script takes about ${Math.round(fit.fullSeconds)} seconds to say, and this reel can be ${input.limit} seconds. ${fit.canCut ? "Shorten it, or agree to leave out the lines shown under the box." : "Please shorten it."}`);
+  return { as: "script", targetSeconds: scriptSeconds(reading, fit, input.limit) };
 }
 
-async function draft(userId: string, input: { topic: string; template: TemplateId; language: Language; targetSeconds: number }): Promise<DraftResult> {
+/** `tag`: the id the project will be saved under, so this draft's model calls and cost can be read apart from others'.
+ *  `ticket`: names this request's place in line, so the page can ask how many are ahead. */
+export async function writeDraft(userId: string, input: DraftInput, opts: { tag?: string; ticket?: string } = {}): Promise<DraftResult> {
   const idea = checkIdea(input.topic);
   if (!idea.ok) throw new HttpError(422, idea.reason);
   const harm = checkHarm(input.topic);
   if (!harm.ok) throw new HttpError(422, harm.reason);
+  const settled = settleInput(input);
+  if (queueFull()) throw new HttpError(503, "Very many people are writing scripts right now. Please try again in a few minutes.");
   await spendAiCall(userId, "draft");
+  return composeDraft({ ...input, ...settled }, opts);
+}
+
+/** The AI part of a draft: in line, then with its own clock, which starts when its turn comes. */
+export function composeDraft(input: { topic: string; template: TemplateId; language: Language; targetSeconds: number; as: InputAs }, opts: { tag?: string; ticket?: string } = {}): Promise<DraftResult> {
+  return inLine(opts.ticket ?? crypto.randomUUID(), () => work({ budgetMs: DRAFT_BUDGET_MS, tag: opts.tag }, () => draft(input)));
+}
+
+async function draft(input: { topic: string; template: TemplateId; language: Language; targetSeconds: number; as: InputAs }): Promise<DraftResult> {
+  const notFilmed = () => looksSensitive(input.topic)
+    // A sensitive topic the model would not take is a "can't make", the same answer as a refusal, not "say it again".
+    ? new HttpError(422, "We can't make a video about this. Describe a different story or topic.")
+    : new HttpError(422, "We could not make a video from this. Describe the story or the topic you want.");
+  // an idea goes to the cheap story models first; whatever they cannot do, the main models do from the start
+  const cheap = await writeStory({ ...input, aspectRatio: "9:16", voiceProvider: "edge", voiceId: NARRATOR[input.language].female }).catch((err: unknown) => {
+    if (err instanceof RefusalError) throw new HttpError(422, err.message);
+    throw err;
+  });
+  if (cheap && !cheap.timeline) throw notFilmed();
+  if (cheap?.timeline) return { kind: "draft", source: "llm", timeline: { ...cheap.timeline, voice: { ...cheap.timeline.voice, voiceId: NARRATOR[input.language][narratorGender(cheap.analysis)] } } };
 
   // The analysis is also the model's read of whether this can be filmed at all. A refusal is a 422; if no model
   // read the text (provider down, junk answers), no draft is made from it: an offline draft of unread text could
@@ -63,19 +109,15 @@ async function draft(userId: string, input: { topic: string; template: TemplateI
     if (looksSensitive(input.topic)) throw new HttpError(422, "We can't make a video about this. Describe a different story or topic.");
     throw new HttpError(422, "The AI writer could not work out a video from this. Describe the story or the topic in other words.");
   });
-  if (!analysis.usable) {
-    // A sensitive topic the model would not take is a "can't make", the same answer as a refusal, not "say it again".
-    if (looksSensitive(input.topic)) throw new HttpError(422, "We can't make a video about this. Describe a different story or topic.");
-    throw new HttpError(422, "We could not make a video from this. Describe the story or the topic you want.");
-  }
-  if (analysis.question) return { kind: "question", question: analysis.question };
+  if (!analysis.usable) throw notFilmed();
+  // a pasted script is made as it is: there is nothing to ask
+  if (analysis.question && input.as !== "script") return { kind: "question", question: analysis.question };
 
-  const gender: "male" | "female" = analysis.production.narrator?.gender === "male" || (!analysis.production.narrator && analysis.characters[0]?.gender === "male") ? "male" : "female";
   const { timeline, source } = await generateTimeline({
     ...input,
     aspectRatio: "9:16",
     voiceProvider: "edge",
-    voiceId: NARRATOR[input.language][gender],
+    voiceId: NARRATOR[input.language][narratorGender(analysis)],
     analysis,
   }).catch((err: unknown) => {
     if (err instanceof RefusalError) throw new HttpError(422, err.message);
@@ -84,10 +126,13 @@ async function draft(userId: string, input: { topic: string; template: TemplateI
   return { kind: "draft", timeline, source };
 }
 
+const narratorGender = (a: Analysis): "male" | "female" =>
+  a.production.narrator?.gender === "male" || (!a.production.narrator && a.characters[0]?.gender === "male") ? "male" : "female";
+
 /** The provider did not answer: no connection, a timeout, rate limited, or a server error (and no AI configured). */
 function isOutage(err: unknown): boolean {
   if (err instanceof DeadlineError || err instanceof OpenAI.APIConnectionError) return true;
-  if (err instanceof OpenAI.APIError) return err.status === undefined || err.status === 408 || err.status === 429 || err.status >= 500 || err.status === 401 || err.status === 403;
+  if (err instanceof OpenAI.APIError) return err.status === undefined || err.status === 408 || err.status === 429 || err.status === 402 || err.status >= 500 || err.status === 401 || err.status === 403;
   const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
-  return /abort|timed? ?out|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|socket|No AI provider/i.test(msg);
+  return /abort|timed? ?out|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|socket|No AI provider|is busy for/i.test(msg);
 }

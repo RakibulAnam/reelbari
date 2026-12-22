@@ -103,6 +103,22 @@ export const DOC_EXAMPLE: ScriptDoc = ScriptDocSchema.parse({
 
 const stripMd = (t: string) => t.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s.,!?)])/g, "$1$2").replace(/__([^_]+)__/g, "$1").replace(/`/g, "").replace(/\s+/g, " ").trim();
 const unquote = (t: string) => t.replace(/^[\s"“”'‘’«»]+|[\s"“”'‘’«»]+$/g, "").trim();
+/**
+ * Format text a cheap model leaves inside its strings: every string of one GLM story ended in its section's number and
+ * name ("jackpot! 1: The Hook"). The tail is taken off when it names a section of this very script.
+ */
+export function dropLabelTail(text: string, names: string[]): string {
+  let t = text;
+  for (const name of names) {
+    if (name.trim().length < 3) continue;
+    const esc = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    t = t.replace(new RegExp(String.raw`\s*(?:\b(?:section|scene|part)\s*)?(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*[:.|–—-]\s*${esc}\s*[.|]?\s*$`, "iu"), "");
+  }
+  return t.trim();
+}
+/** A spoken line that still carries format text (JSON, field names, a section number): it must not be voiced. */
+export const FORMAT_RESIDUE = /[{}<>|\\]|\[[^\]]*\]|"\s*:|\b(?:kind|who|how|sfx|visual|voiceover|section|scene)\s*\d*\s*[:=]|\b(?:\d{1,2}|one|two|three|four|five|six)\s*:\s*(?:The|A)\s+[A-Z]/i;
+
 const NARRATOR = /^(?:narrator|narration|vo|v\.o\.?|voice ?over|voice-over|ন্যারেটর|বর্ণনাকারী|কথক)$/i;
 export type CastRef = { id: string; name?: string };
 export const slugId = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "").slice(0, 20);
@@ -128,14 +144,22 @@ export function repairDoc(raw: unknown, seconds: number, cast: CastRef[]): { doc
     added.push({ id, name: w.slice(0, 24) });
     return id;
   };
+  const names = doc.sections.map((s) => stripMd(s.name));
+  const tidy = (t: string) => dropLabelTail(stripMd(t), names);
   let sections: DocSection[] = doc.sections
     .map((s) => ({
       ...s,
       name: stripMd(s.name) || "",
-      items: s.items.map((it) => ({ ...it, text: it.kind === "line" ? unquote(stripMd(it.text)) : stripMd(it.text), who: it.kind === "line" ? idOf(it.who ?? "") : "", how: it.kind === "line" ? stripMd(it.how ?? "").slice(0, 60) : "" })).filter((it) => it.text),
+      items: s.items.map((it) => ({ ...it, text: it.kind === "line" ? unquote(tidy(unquote(it.text))) : tidy(it.text), who: it.kind === "line" ? idOf(it.who ?? "") : "", how: it.kind === "line" ? stripMd(it.how ?? "").slice(0, 60) : "" })).filter((it) => it.text),
     }))
     .filter((s) => s.items.length);
   sections.sort((a, b) => a.start - b.start);
+  sections = retime(sections, seconds);
+  return { doc: { ...doc, title: stripMd(doc.title), sections, notes: (doc.notes ?? []).map((n) => ({ label: stripMd(n.label), text: stripMd(n.text) })).filter((n) => n.text) }, added };
+}
+
+/** Sections laid end to end from 0 to the reel's length, each keeping its own share. */
+export function retime(sections: DocSection[], seconds: number): DocSection[] {
   // times: each section's own share kept, laid end to end from 0, stretched or squeezed to the reel's length
   const spans = sections.map((s) => {
     const own = s.end - s.start;
@@ -144,13 +168,12 @@ export function repairDoc(raw: unknown, seconds: number, cast: CastRef[]): { doc
   });
   const total = spans.reduce((a, b) => a + b, 0) || 1;
   let at = 0;
-  sections = sections.map((s, i) => {
+  return sections.map((s, i) => {
     const len = Math.round(((spans[i] * seconds) / total) * 2) / 2;
     const start = at;
     at = i === sections.length - 1 ? seconds : Math.min(seconds, at + Math.max(2, len));
     return { ...s, start, end: at, name: s.name || `Part ${i + 1}` };
   });
-  return { doc: { ...doc, title: stripMd(doc.title), sections, notes: (doc.notes ?? []).map((n) => ({ label: stripMd(n.label), text: stripMd(n.text) })).filter((n) => n.text) }, added };
 }
 
 /** What only a writer can put right in a script: told back to it once, in plain words. */
@@ -160,14 +183,16 @@ export function docProblems(doc: ScriptDoc, budget: Budget, lang: "bn" | "en", k
   const words = lines.reduce((n, l) => n + countWords(l.text), 0);
   const shape = docShape(budget.seconds);
   if (!keepWords && words > budget.words) out.push(`The script has ${words} spoken words; a ${budget.seconds}-second reel holds at most ${budget.words} (aim ${budget.aimWords}). Cut lines to what must be said and let the actions carry the rest.`);
-  if (lines.length > shape.lines + 2) out.push(`The script has ${lines.length} spoken lines; a ${budget.seconds}-second reel has room for ${shape.lines}. Merge or cut lines.`);
+  if (!keepWords && lines.length > shape.lines + 2) out.push(`The script has ${lines.length} spoken lines; a ${budget.seconds}-second reel has room for ${shape.lines}. Merge or cut lines.`);
   doc.sections.forEach((s, i) => { if (!s.items.some((x) => x.kind === "visual")) out.push(`Section ${i + 1} ("${s.name}") has no visual: start it with what the camera sees.`); });
   if (!keepWords && !doc.sections.some((s) => s.items.some((x) => x.kind === "action"))) out.push("Nothing physically happens: the story must be SHOWN. Write the actions the viewer sees.");
+  const stray = keepWords ? [] : lines.filter((l) => FORMAT_RESIDUE.test(l.text));
+  if (stray.length) out.push(`These spoken lines contain formatting text that would be read aloud: ${stray.slice(0, 3).map((l) => `"${l.text.slice(0, 60)}"`).join(", ")}. A line's text is only the words the person says.`);
   if (lang === "bn") {
     const latin = lines.filter((l) => { const b = (l.text.match(/[ঀ-৿]/g) ?? []).length, a = (l.text.match(/[A-Za-z]/g) ?? []).length; return a > b; });
     if (latin.length && !keepWords) out.push(`These lines are not in Bangla script: ${latin.slice(0, 3).map((l) => `"${l.text.slice(0, 40)}"`).join(", ")}. Write every line in Bangla.`);
   }
-  if (lang === "en") {
+  if (lang === "en" && !keepWords) {
     // an English reel is voiced by an English voice: a line in Bangla script cannot be read by it
     const bangla = lines.filter((l) => { const b = (l.text.match(/[ঀ-৿]/g) ?? []).length, a = (l.text.match(/[A-Za-z]/g) ?? []).length; return b > a; });
     if (bangla.length) out.push(`The reel is in ENGLISH, but these lines are in Bangla script: ${bangla.slice(0, 3).map((l) => `"${l.text.slice(0, 40)}"`).join(", ")}. Write every spoken line, the title, the section names and the visuals in English (Latin letters); Bangladeshi names and places may stay, written in English letters.`);

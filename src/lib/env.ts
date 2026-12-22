@@ -45,16 +45,27 @@ export const env = {
       const a = direct ? [flash] : [], b = router ? [cheap, main] : [];
       const chain = (role: string, order: string[]) => (read(`LLM_ROLE_${role.toUpperCase()}`)?.split(",").map((m) => m.trim()).filter(Boolean) ?? order).filter((m, i, l) => l.indexOf(m) === i);
       const quality = [...a, ...b], value = [...b, ...a];
+      // An IDEA is written by a cheap story model in English, then retold in spoken Bangla by a better one (owner's
+      // decision, 2026-12-22: about 1 taka a story against 5.7). The story model has no fallback of its own: when it
+      // fails, the whole story goes to the writer below (llm.ts writeStory). Known only to OpenRouter, so any other
+      // router must name its own in LLM_STORY_MODEL; "off" sends ideas straight to the writer.
+      const named = read("LLM_STORY_MODEL");
+      const story = !router || named?.toLowerCase() === "off" ? [] : named ? [named] : /openrouter\.ai/i.test(read("LLM_BASE_URL") ?? "") ? ["z-ai/glm-5.3-flash"] : [];
       // The STORY is decided by two calls, and both get the best writer (Gemini): the analysis, which develops the idea
       // (who wants what, the twist), with reasoning capped low (uncapped it cost up to $0.03 a script), and the writer.
       // Everything else is structured work on the router's cheap models. Every reel's real cost is measured
       // (src/lib/cost.ts, /api/demo/usage); change this only with those numbers in hand.
       return { analysis: chain("analysis", quality), writer: chain("writer", quality),
+        storyAnalysis: story, storyWriter: story, retell: chain("retell", quality),
         // the script doctor is a second pass by the writer's own models (LLM_ROLE_DOCTOR overrides, else whatever the writer uses)
         doctor: chain("doctor", value), characters: chain("characters", value), sets: chain("sets", value), director: chain("director", value), creature: chain("creature", value),
         // the studio's other staff (src/lib/studio): the Script Supervisor, the Art Director and the Cameraman are structured work too
         brief: chain("brief", value), art: chain("art", value), camera: chain("camera", value) };
     })(),
+    /** one try of the story model gets this long before the main writer takes over */
+    storyTimeoutMs: (Number(read("LLM_STORY_TIMEOUT_MS")) || 45_000) * Math.max(1, Number(read("LLM_TIMEOUT_SCALE")) || 1),
+    /** a pasted script staged by the story model too (its words are the user's either way); off until its staging is judged */
+    storyStagesScripts: read("LLM_STORY_STAGES_SCRIPTS")?.toLowerCase() === "on",
     /** models that take over when the chosen one is down (comma separated); by default the other configured model */
     fallbackModels: (read("LLM_FALLBACK_MODELS") ?? [read("LLM_CODER_MODEL"), read("LLM_MODEL")].filter(Boolean).join(",")).split(",").map((m) => m.trim()).filter(Boolean),
     jsonMode: (read("LLM_JSON_MODE") === "json_object" ? "json_object" : "json_schema") as "json_object" | "json_schema",
