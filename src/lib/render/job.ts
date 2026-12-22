@@ -7,6 +7,7 @@ import { SceneTimelineSchema, type SceneTimeline } from "../../remotion/schema";
 import { env } from "../env";
 import { createAdminClient } from "../supabase/admin";
 import { errorMessage } from "../utils";
+import { renderConcurrency } from "./concurrency";
 import { renderTimelineToFile } from "./remotion";
 
 /**
@@ -15,14 +16,15 @@ import { renderTimelineToFile } from "./remotion";
  *
  * The queue is the `renders` table: a render is 'queued' until a worker claims it (claim_render in
  * supabase/schema.sql, one job per claim, safe with any number of workers). This server is a worker
- * (RENDER_CONCURRENCY reels at a time, default 1), and so is every machine running scripts/render-worker.ts,
+ * (RENDER_CONCURRENCY reels at a time, default 1; 0 switches rendering off here, and queued reels wait for a render
+ * machine), and so is every machine running scripts/render-worker.ts,
  * so capacity grows by adding machines. A job whose worker died is claimed again; one that fails is tried
  * again, and only after three tries is it marked failed and the credit refunded.
  *
  * If the database has no claim_render yet, jobs run in this process one after another, as before.
  */
 const WORKER = `${os.hostname()}-${process.pid}`;
-const CONCURRENCY = Math.max(1, Number(process.env.RENDER_CONCURRENCY) || 1);
+const CONCURRENCY = renderConcurrency();
 let active = 0;
 let waitingLocal = 0;
 let legacy: Promise<void> = Promise.resolve();

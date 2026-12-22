@@ -246,5 +246,12 @@ let threw = false;
 try { await generateTimeline({ ...input, revise: { previous: { ...first.timeline, writer: "ai" }, feedback: "" } }); } catch { threw = true; }
 ok(threw, "a failed rewrite errors and keeps the current script");
 
+// launch limits: rendering can be switched off on a server, and the app's free reels are capped per Dhaka day
+const { renderConcurrency } = await import("../src/lib/render/concurrency");
+ok(renderConcurrency("0") === 0 && renderConcurrency(undefined) === 1 && renderConcurrency("") === 1 && renderConcurrency("abc") === 1 && renderConcurrency("3") === 3, "RENDER_CONCURRENCY: 0 is off, unset or unreadable is 1");
+const { dhakaDayStart, freeReelsPerDay } = await import("../src/lib/plans");
+ok(freeReelsPerDay("0") === 0 && freeReelsPerDay("") === 50 && freeReelsPerDay("-1") === 50 && freeReelsPerDay("120") === 120, "FREE_REELS_PER_DAY: 0 is none, unset or unreadable is the default");
+ok(dhakaDayStart(Date.UTC(2026, 0, 1, 17, 59)) === Date.UTC(2025, 11, 31, 18) && dhakaDayStart(Date.UTC(2026, 0, 1, 18)) === Date.UTC(2026, 0, 1, 18), "the free day turns over at midnight in Dhaka");
+
 if (failed) { console.log(`\n${failed} check(s) failed`); process.exit(1); }
 console.log("\nAll journey checks passed");

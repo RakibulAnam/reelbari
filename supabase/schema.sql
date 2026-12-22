@@ -384,6 +384,8 @@ alter table public.renders add column if not exists claimed_by text;
 alter table public.renders add column if not exists claimed_at timestamptz;
 create index if not exists renders_queue_idx on public.renders (status, created_at) where status in ('queued', 'rendering');
 
+-- One job per claim, safe with any number of workers. A job that has waited half an hour goes to the front whatever
+-- it paid, so a busy day can delay a free reel but never starve it.
 create or replace function public.claim_render(p_worker text)
 returns table (render_id uuid, project_id uuid, user_id uuid, charge_type text, watermark boolean, attempts integer)
 language plpgsql security definer set search_path = public as $$
@@ -391,10 +393,18 @@ begin
   return query
   with next as (
     select r.id from public.renders r
+    left join public.profiles p on p.id = r.user_id
     where (r.status = 'queued' or (r.status = 'rendering' and r.claimed_at < now() - interval '8 minutes'))
       and r.attempts < 3
-    order by r.created_at
-    for update skip locked
+    order by
+      case
+        when r.created_at < now() - interval '30 minutes' then 0
+        when r.charge_type = 'trial' then 3
+        when p.plan in ('creator', 'agency') then 1
+        else 2
+      end,
+      r.created_at
+    for update of r skip locked
     limit 1
   )
   update public.renders r
@@ -425,12 +435,15 @@ alter table public.projects add column if not exists charge jsonb;
 alter table public.renders add column if not exists version integer;
 
 -- Takes one credit (or the one-time free trial) for generating a reel. Row lock on the profile: no double spend.
-create or replace function public.charge_reel(p_user_id uuid, p_project_id uuid)
+-- p_free_cap: free reels the whole app may give in one Dhaka day (null = no cap). Refunded ones do not count.
+drop function if exists public.charge_reel(uuid, uuid);
+create or replace function public.charge_reel(p_user_id uuid, p_project_id uuid, p_free_cap integer default null)
 returns table (charge_type text, credits_left integer)
 language plpgsql security definer set search_path = public as $$
 declare
   v_profile public.profiles%rowtype;
   v_charge text;
+  v_given integer;
 begin
   select * into v_profile from public.profiles where id = p_user_id for update;
   if not found then raise exception 'PROFILE_NOT_FOUND' using errcode = 'P0002'; end if;
@@ -444,6 +457,15 @@ begin
     update public.profiles set credits = credits - 1 where id = p_user_id;
     v_charge := 'credit';
   elsif not v_profile.free_trial_used then
+    if p_free_cap is not null then
+      -- free reels are counted one at a time, so two people cannot both take the day's last one
+      perform pg_advisory_xact_lock(hashtext('free-reels'));
+      select coalesce(sum(case l.reason when 'trial' then 1 when 'trial_refund' then -1 else 0 end), 0) into v_given
+        from public.credit_ledger l
+       where l.reason in ('trial', 'trial_refund')
+         and l.created_at >= date_trunc('day', now() at time zone 'Asia/Dhaka') at time zone 'Asia/Dhaka';
+      if v_given >= p_free_cap then raise exception 'FREE_DAILY_LIMIT' using errcode = 'P0001'; end if;
+    end if;
     update public.profiles set free_trial_used = true where id = p_user_id;
     v_charge := 'trial';
   else
@@ -455,6 +477,9 @@ begin
   return query select v_charge, (select p.credits from public.profiles p where p.id = p_user_id);
 end;
 $$;
+
+-- the day's free reels are counted on every free charge
+create index if not exists credit_ledger_trials on public.credit_ledger (created_at) where reason in ('trial', 'trial_refund');
 
 -- Gives the charge back when the reel could not be made.
 create or replace function public.refund_reel(p_user_id uuid, p_project_id uuid)
@@ -515,9 +540,9 @@ begin
 end;
 $$;
 
-revoke all on function public.charge_reel(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.charge_reel(uuid, uuid, integer) from public, anon, authenticated;
 revoke all on function public.refund_reel(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.start_paid_render(uuid, uuid, integer) from public, anon, authenticated;
-grant execute on function public.charge_reel(uuid, uuid) to service_role;
+grant execute on function public.charge_reel(uuid, uuid, integer) to service_role;
 grant execute on function public.refund_reel(uuid, uuid) to service_role;
 grant execute on function public.start_paid_render(uuid, uuid, integer) to service_role;

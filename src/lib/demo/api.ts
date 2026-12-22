@@ -13,6 +13,7 @@ import { mapLimit } from "../limit";
 
 /** how many voice lines the whole server asks for at once */
 import { withSoundFiles } from "../sound/store";
+import { dhakaDayStart, FREE_DAY_FULL, freeReelsPerDay } from "../plans";
 import { fitVoicedLength } from "../voice/fit";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -141,13 +142,18 @@ export const demoRewrite = guard(async (req: Request, id: string) => {
   return NextResponse.json({ timeline, rewritesLeft: MAX_REWRITES - rewrites });
 });
 
-/** Takes the credit (or the free trial) for a reel. Null when the account has neither. */
-function chargeFor(userId: string, projectId: string): { type: "credit" | "trial"; creditsLeft: number } | null {
+/** Takes the credit (or the free trial) for a reel. Null when the account has neither, "full" when the day's free reels are gone. */
+function chargeFor(userId: string, projectId: string): { type: "credit" | "trial"; creditsLeft: number } | "full" | null {
   return tx((db) => {
     const p = db.profiles.find((x) => x.id === userId)!;
     let type: "credit" | "trial";
     if (p.credits >= 1) { p.credits -= 1; type = "credit"; }
-    else if (!p.free_trial_used) { p.free_trial_used = true; type = "trial"; }
+    else if (!p.free_trial_used) {
+      const from = dhakaDayStart(), today = db.ledger.filter((l) => new Date(l.created_at).getTime() >= from);
+      const given = today.filter((l) => l.reason === "trial").length - today.filter((l) => l.delta === 0 && l.reason.startsWith("refund")).length;
+      if (given >= freeReelsPerDay()) return "full";
+      p.free_trial_used = true; type = "trial";
+    }
     else return null;
     db.ledger.push({ user_id: userId, delta: type === "credit" ? -1 : 0, reason: type === "credit" ? "reel" : "trial", ref_id: projectId, created_at: now() });
     return { type, creditsLeft: p.credits };
@@ -175,6 +181,7 @@ export const demoApprove = guard(async (id: string) => {
   await spendAiCall(u.id, "code");
   const charge = chargeFor(u.id, id);
   if (!charge) return err(402, "You have no credits left. Buy a credit pack to make this reel.");
+  if (charge === "full") return err(429, FREE_DAY_FULL);
   try {
     // the user's series, when this script's cast belongs to one (A15)
     const series = await (async () => { try { const { listSeries } = await import("../canon/store"); const { pickSeries } = await import("../canon/pick"); return pickSeries(await listSeries(u.id), timeline); } catch { return null; } })();

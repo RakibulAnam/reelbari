@@ -1,4 +1,5 @@
 import "server-only";
+import { FREE_DAY_FULL, freeReelsPerDay } from "./plans";
 import { HttpError } from "./auth";
 import { reviseReel } from "./revise";
 import { screenChange } from "./drafting";
@@ -36,8 +37,9 @@ export async function settleProject(userId: string, id: string): Promise<Row> {
 
 /** Takes the credit (or the free trial) for generating this reel. */
 export async function chargeReel(userId: string, projectId: string): Promise<{ type: "credit" | "trial"; creditsLeft: number }> {
-  const { data, error } = await createAdminClient().rpc("charge_reel", { p_user_id: userId, p_project_id: projectId });
+  const { data, error } = await createAdminClient().rpc("charge_reel", { p_user_id: userId, p_project_id: projectId, p_free_cap: freeReelsPerDay() });
   if (error) {
+    if (error.message.includes("FREE_DAILY_LIMIT")) throw new HttpError(429, FREE_DAY_FULL);
     if (error.message.includes("INSUFFICIENT_CREDITS")) throw new HttpError(402, "You have no credits left. Buy a credit pack to make this reel.");
     throw new Error(error.message);
   }
