@@ -1,0 +1,24 @@
+{
+ "staged": {
+  "commit": "c7fcdd09f353f25f2036c1e6f6fb51af16678715",
+  "how": "own invented stories; kantha-boat, hose-rickshaw-chase and clay-motorbike-rain staged without AI, the other five with a small local model",
+  "byHand": "after staging, one scene join each was set by hand so that more kinds are covered: hose-rickshaw-chase shot 4 dip, comic-office-drop shot 3 whip, doodle-class-sit shot 3 page, kantha-boat shot 5 dissolve, clay-kitchen-sit shot 4 iris (the engine turns it down without a portal: a plain cut)"
+ },
+ "commit": "994f39ea7f2787dbd2b31ed86922300a96e99ac5",
+ "frozen": [
+  {
+   "commit": "994f39ea7f2787dbd2b31ed86922300a96e99ac5",
+   "why": "first numbers, before the contracts",
+   "reels": [
+    "clay-kitchen-sit",
+    "clay-motorbike-rain",
+    "comic-office-drop",
+    "doodle-class-sit",
+    "hose-rickshaw-chase",
+    "kantha-boat",
+    "light-station-hug",
+    "retro-bicycle"
+   ]
+  }
+ ]
+}

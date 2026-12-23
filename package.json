@@ -69,6 +69,7 @@
     "check:framing": "tsx scripts/check-framing.ts",
     "check:poses": "tsx scripts/check-poses.ts",
     "check:overlap": "tsx scripts/check-overlap.ts",
+    "check:oldreels": "tsx scripts/check-oldreels.ts",
     "check:acting": "tsx scripts/check-acting.ts"
   },
   "dependencies": {
