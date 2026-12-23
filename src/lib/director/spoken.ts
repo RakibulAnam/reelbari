@@ -84,6 +84,20 @@ export function headingOf(row: string): { rest: string } | null {
   return (m[1] || marked) && wordCount(rest) <= 4 && !/[।!?.…]["”’]?$/u.test(rest) ? { rest } : null;
 }
 
+/** "(০-৫ সেকেন্ড)", "[0:00 – 0:03]", "0-5s": how long a part lasts, at the end or the start of its heading */
+const SPAN = String.raw`[(\[]?\s*(?:[0-9০-৯]{1,2}[:：][0-9০-৯]{2}|[0-9০-৯]{1,3})\s*(?:s|sec|secs|seconds?|সে\.?|সেকেন্ড)?\s*(?:[-–—~]|to|থেকে)\s*(?:[0-9০-৯]{1,2}[:：][0-9০-৯]{2}|[0-9০-৯]{1,3})\s*(?:s|sec|secs|seconds?|সে\.?|সেকেন্ডে?র?)?\s*[)\]]?`;
+const PART_END = new RegExp(`^(.{0,60}?)\\s*[:：|\\-–—]?\\s*${SPAN}\\s*[:：|]?$`, "iu"), PART_START = new RegExp(`^${SPAN}\\s*[:：|\\-–—]?\\s*(.{0,60})$`, "iu");
+const PART_NAME = /^(?:the )?(?:hook|intro|introduction|set-?up|opening|body|middle|conflict|problem|turn|twist|climax|payoff|punch ?line|ending|end|outro|cta|call to action|হুক|শুরু|ভূমিকা|সূচনা|মাঝখান|মাঝে|সমস্যা|মোড়|টুইস্ট|ক্লাইম্যাক্স|পাঞ্চ ?লাইন|সমাপ্তি|শেষ|উপসংহার)\s*[:：]?$/iu;
+/** The heading of a part of the reel: a name with its seconds ("হুক (০-৫ সেকেন্ড)", "0-3s: Hook"), or a part's usual name alone on its row. Never a sentence. */
+export function partOf(row: string): boolean {
+  const t = row.replace(/[*#_]+/gu, "").trim(); if (PART_NAME.test(t)) return true;
+  const m = (/[0-9০-৯]/u.test(t) && (t.match(PART_END) ?? t.match(PART_START))) || null; if (!m) return false;
+  // "১০-১৫" alone or "দাম ১০-১৫": seconds, minutes:seconds or brackets have to say that it is a time
+  return !/[।!?…,]/u.test(m[1]) && wordCount(m[1]) <= 6 && /[(\[]|[0-9০-৯][:：][0-9০-৯]{2}|[0-9০-৯]\s*(?:s|sec|secs|seconds?|সে\.?|সেকেন্ডে?র?)\s*[)\]]?\s*[:：|]?(?:\s|$)/iu.test(t.replace(m[1], " "));
+}
+
+const CAMERA = /(?<![\p{L}\p{M}])(?:(?:wide|close|medium|long|full|tracking|over[- ]the[- ]shoulder|aerial|drone|pov|establishing|low[- ]angle|high[- ]angle)[- ]?(?:up|shot|angle)?\s*(?:shot|on|of)?(?=\s*[।.,:—–-])|cut to|fade (?:in|out|to)|zoom (?:in|out)|camera\s|ক্যামেরা|ক্লোজ ?আপ|ওয়াইড শট|লং শট|মিড শট|জুম)/iu;
+
 /** openings of a sentence that end in a colon and name nobody ("মনে রাখবেন: পানিই জীবন।") */
 const NOT_A_NAME = /(?:^|\s)(?:কথা|কথাটা|মনে রাখবেন|মনে রাখুন|মনে রেখো|মনে রাখো|কারণ|যেমন|উদাহরণ|অর্থাৎ|মানে|উত্তর|প্রশ্ন|সমাধান|ফলাফল|ফল|টিপস|নিয়ম|উপায়|ধাপ|সময়|দাম|তারিখ|সাবধান|বিঃ? ?দ্রঃ?|https?|remember|note|answer|question|because|example|reason|result|solution|tip|tips|rule|step|lesson|moral|fact|warning|thing|truth|time|price)(?:\s+[0-9০-৯]{1,2})?$/iu;
 const LABEL = /^([\p{L}\p{M}][\p{L}\p{M}\p{N}.'’ \-]{0,28}?)\s*(\([^)]{0,40}\))?\s*[:：](?!\/\/)\s*(\S.*)$/u;
@@ -103,23 +117,33 @@ const ABOUT = /^(?:শিরোনাম|টাইটেল|(?:গল্পে�
 export const aboutScript = (label: string) => ABOUT.test(label.trim());
 
 const YOU_AND_I = /(?<![\p{L}\p{M}])(?:আমি|আমরা|আমার|আমাকে|আমাদের|তুমি|তোমার|তোমাকে|তোমরা|তুই|তোর|তোকে|তোরা|আপনি|আপনার|আপনাকে|আপনারা|I|I'm|my|me|we|our|you|your)(?![\p{L}\p{M}])/iu;
+/** nouns and describing words that end like a past-tense verb */
+const NO_VERB = /^(?:আলো|ভালো|কালো|ধুলো|মতো|জল|ফুল|সকাল|বিকাল|বিকেল|দল|লাল|নীল|মহল|স্কুল|মোবাইল|সাইকেল|হোটেল|হাসপাতাল|দেয়াল|রাত|হাত|ভাত|শীত|মাত|ছাত|পর্বত|জঙ্গল|হলুদ|গোল|বল|চাল|ডাল|তেল|মাল|খাল|বিল|ঝিল|কোলাহল|কল|ফল|শীতল|টেবিল|আঁচল|গাল|চুল|আঙুল|পুতুল|পাগল|চঞ্চল|উজ্জ্বল|শান্ত|ব্যস্ত|ক্লান্ত|ভীত|জীবন্ত|দ্রুত|হঠাৎ|মৃত|আহত|এত|কত|যত|তত)$/u;
 const NOW_BN = /(?:ে|য়|য়|ছে|ছেন|েন|ান|য়ে|নেই|আছে|আছেন)$/u, THEN_BN = /(?:ল|লো|লেন|লাম|ত|তো|তেন|বে|বেন|েছিল|েছিলেন)$/u;
 /**
  * A row nobody is named for, in a script whose lines name their speakers: does it tell what somebody DOES
  * ("রুমানা রিকশায় উঠে বসে।", "Rafi runs after the bus.")? Present tense is a stage direction, played and never said;
- * past tense is a story being told, by the narrator. Null: it is a line like any other.
+ * past tense is a story being told, by the narrator. Null: it is a line like any other. `opens`: the row stands at the
+ * start of a part, before anybody has spoken in it: there a script describes what is seen, whoever it names or not
+ * ("সকালের নরম আলো। রাস্তায় একটা রিকশা দাঁড়িয়ে আছে।").
  */
-export function deedOf(row: string, names: readonly string[]): "now" | "then" | null {
+export function deedOf(row: string, names: readonly string[], opens = false): "now" | "then" | null {
   const t = row.trim().normalize("NFC"); if (!t || /[?!:"“”«»]/u.test(t) || YOU_AND_I.test(t)) return null;
   const parts = t.split(/[।.;]+/u).map((s) => s.trim()).filter(isWord), first = parts[0]?.split(/\s+/).slice(0, 3).join(" ") ?? "";
   const named = names.some((n) => { const w = n.normalize("NFC").trim().split(/\s+/)[0]; return w.length > 1 && new RegExp(`(?<![\\p{L}\\p{M}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(first); });
-  if (!parts.length || !named && !/^(?:রিকশা|সাইকেল|বাস|ট্রেন|নৌকা|গাড়ি|সবাই|the (?:bus|train|rickshaw|boat|car)\b|everyone\b)/iu.test(first)) return null;
+  if (parts.length && CAMERA.test(t)) return "now";
+  if (!parts.length || !named && !opens && !/^(?:রিকশা|সাইকেল|বাস|ট্রেন|নৌকা|গাড়ি|সবাই|সে|তারা|ওরা|তিনি|he|she|they|the (?:bus|train|rickshaw|boat|car)\b|everyone\b)/iu.test(first)) return null;
   const tense = (s: string): "now" | "then" | null => {
     const w = s.split(/\s+/).filter(isWord), last = w[w.length - 1]?.replace(/[^\p{L}\p{M}]/gu, "") ?? "";
-    if (/[\u0980-\u09ff]/u.test(s)) return w.length < 3 ? null : THEN_BN.test(last) ? "then" : NOW_BN.test(last) ? "now" : null;
+    if (/[\u0980-\u09ff]/u.test(s)) return w.length < 3 ? null : THEN_BN.test(last) && !NO_VERB.test(last) ? "then" : NOW_BN.test(last) ? "now" : null;
+    if (/^they \w+/i.test(s)) return /^they (?:\w{2,}ed|were|had|ran|went|came|took|gave|sat|stood|said|got|fell|left|saw|did|could|would|will)\b/i.test(s) ? "then" : "now";
     return /^(?:\w+ ){1,3}?(?:is|are|has|(?!was|this|his)\w{2,}s)(?: |$)/i.test(`${s} `) && !/\b(?:was|were|had|\w{3,}ed)\b/i.test(s) ? "now" : /\b(?:was|were|had|\w{2,}ed|ran|went|came|took|gave|sat|stood)\b/i.test(s) ? "then" : null;
   };
-  const all = parts.map(tense); return all.every((x) => x === "now") ? "now" : all.every((x) => x === "then") ? "then" : null;
+  const all = parts.map(tense);
+  if (opens && !all.includes("then") && (all.includes("now") || parts.every((p) => wordCount(p) <= 6 || /(?:বসা|দাঁড়ানো|শোয়া|রাখা|ভরা|খোলা|বন্ধ)$/u.test(p)))) return "now";
+  // somebody named who is seen in a state ("মিতু পেছনের সিটে বসা।") beside what is done now
+  if (named && all.includes("now") && all.every((x, i) => x === "now" || /(?:বসা|দাঁড়ানো|শোয়া)$/u.test(parts[i]))) return "now";
+  return all.every((x) => x === "now") ? "now" : all.every((x) => x === "then") ? "then" : null;
 }
 
 const NUMBERED = /^\(?([0-9]{1,2}|[০-৯]{1,2})[.)।]\s+/u;

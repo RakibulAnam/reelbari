@@ -116,8 +116,8 @@ export function fitScenes<T extends Line>(scenes: T[], b: Budget): { scenes: T[]
 
 // ───────────── reading what the user pasted ─────────────
 
-import { aboutScript, deedOf, headingOf, labelOf, listRows, spokenOf } from "./spoken";
-import { beatScenes, readStoryboard, type Storyboard } from "./storyboard";
+import { aboutScript, deedOf, headingOf, labelOf, listRows, partOf, spokenOf } from "./spoken";
+import { beatScenes, fieldsOf, readStoryboard, type Storyboard } from "./storyboard";
 
 export type ScriptLine = { n: number; label: string; narration: boolean; text: string; /** the headings and directions that stand before it, for staging it when no model does; `scene`: a heading */ before?: { text: string; scene?: boolean }[]; /** the same after the very last line */ after?: { text: string; scene?: boolean }[] };
 export type Reading = {
@@ -139,6 +139,9 @@ export type Reading = {
 const NARRATOR_LABEL = /^(narrator|narration|v\.?o\.?|voice\s?over|ন্যারেটর|ন্যারেশন|বর্ণনা|বর্ণনাকারী|কথক|ভয়েস\s?ওভার|নেপথ্য|নেপথ্যে|নেপথ্য কণ্ঠ)$/iu;
 const BRIEF_WORDS = /\b(should|there (?:should|must|will) be|make (?:a|me)|create a|video (?:about|on|of)|characters?|at ?least)\b|ভিডিও (?:বানা|চাই|দাও|কর|তৈরি)|বানিয়ে দা|গল্প (?:চাই|বানা|লিখ|দাও)|নিয়ে (?:একটা |একটি )?(?:ভিডিও|গল্প|রিল)|চরিত্র থাকবে|ক্যারেক্টার|মজার ভিডিও|থাকতে হবে/iu;
 
+/** A label that names a part of the production, not a person: "স্ক্রিনে লেখা:", "SFX:", "Visual:". ("ছবি" is also a girl's name: she keeps it.) */
+const fieldOf = (label: string) => (/^ছবি$/u.test(label.trim()) || NARRATOR_LABEL.test(label) ? null : fieldsOf(label)?.[0] ?? null);
+
 type Rows = { lines: ScriptLine[]; unsaid: string[]; headings: number; labelled: number; quoted: number };
 /** Every row of the text as a line that is said, a heading or a direction. The one reader of rows: a word of the user's is in `lines` or in `unsaid`. */
 function readRows(text: string, dashes: boolean): Rows {
@@ -153,19 +156,25 @@ function readRows(text: string, dashes: boolean): Rows {
   // a script told in its headings ("Scene 1: আমি তখন ছোট।" and nothing under them): what stands after them is what is said
   if (headings >= 2 && !rows.some((r) => r.row)) for (const r of rows) { r.row = r.rest; r.head = r.rest ? "" : r.head; }
   const out: Rows = { lines: [], unsaid: [], headings, labelled: 0, quoted: 0 };
-  const names = [...new Set(rows.flatMap((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !NARRATOR_LABEL.test(m.label) ? [m.label] : []; }))], scripted = names.length > 0 && rows.filter((r) => r.row && labelOf(r.row, dashes)).length >= 2;
+  const names = [...new Set(rows.flatMap((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !fieldOf(m.label) && !NARRATOR_LABEL.test(m.label) ? [m.label] : []; }))], told = rows.some((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && NARRATOR_LABEL.test(m.label); }), scripted = (names.length > 0 || told) && rows.filter((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !fieldOf(m.label); }).length >= 2;
+  let opens = true; // nobody has spoken yet in this part
   let before: NonNullable<ScriptLine["before"]> = []; const leave = (text: string, scene = false) => { out.unsaid.push(text); before.push({ text: text.replace(/[([]\s*([^()[\]]*?)\s*[)\]]\s*$/u, "$1"), ...(scene ? { scene } : {}) }); };
   for (const r of rows) {
-    if (r.head) leave(r.head, true);
+    if (r.head) { leave(r.head, true); opens = true; }
     if (!r.row) continue;
+    if (!r.dash && partOf(r.row) && (scripted || /[0-9০-৯]/u.test(r.row))) { leave(r.row, true); opens = true; continue; }
     const m = labelOf(r.row, dashes);
     // the title and the cast list are nobody's words
     if (m && aboutScript(m.label)) { out.unsaid.push(r.row); continue; }
-    const deed = !m && scripted && !r.dash ? deedOf(spokenOf(r.row).said, names) : null; if (deed === "now") { leave(r.row); continue; }
+    // what is seen, heard or written on the screen is not said, and is nobody's name
+    const field = m && scripted ? fieldOf(m.label) : null;
+    if (m && field && field !== "dialogue" && field !== "vo") { if (field === "visual") leave(m.rest); else out.unsaid.push(r.row); continue; }
+    const deed = !m && scripted && !r.dash ? deedOf(spokenOf(r.row).said, names, opens) : null; if (deed === "now") { leave(r.row); continue; }
     const { said, left } = spokenOf(m ? m.rest : r.row, !!m);
     if (m?.how) out.unsaid.push(m.how);
     left.forEach((x) => leave(x));
     if (!said) continue; // a line that is only a stage direction
+    opens = false;
     if (m) out.labelled++;
     if (r.dash || /^["“«]/.test(r.row)) out.quoted++;
     const narration = m ? NARRATOR_LABEL.test(m.label) : deed === "then";

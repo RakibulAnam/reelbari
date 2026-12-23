@@ -77,6 +77,15 @@ const main = async () => {
     ["a storyboard's own quotes and times", "0:00-0:03 | Hook\nVisual: phone\nVoiceover: \"যাব\" বলল সে, \"থাকো\"।\n0:03-0:07 | End\nVisual: clock\nVO: এখন ১০:৩০ বাজে।", "\"যাব\" বলল সে, \"থাকো\"। | এখন ১০:৩০ বাজে।"],
   ];
   for (const [what, text, want] of exact) ok(reads(text, "script") === want, `${what} (${reads(text, "script")})`);
+  // a script as people really paste it: parts with their seconds, what is seen, what stands on the screen. None of that is spoken
+  const pasted = "শিরোনাম: \"ছাতা কার?\"\n\nহুক (০-৫ সেকেন্ড)\nবিকেলের নরম আলো। গলির মোড়ে একটা ছাতা পড়ে আছে। কালু চাচা দোকানের মালিক।\nস্ক্রিনে লেখা: \"ছাতা কার?\"\nনীলা দৌড়ে এসে ছাতা তোলে।\nনীলা (হাঁপিয়ে): চাচা, এটা কার ছাতা?\n\nমাঝখান (৫-১৫ সেকেন্ড)\nWide shot। নীলা দোকানের সামনে বসা। কালু চাচা চা বানাচ্ছেন।\nবর্ণনাকারী: কেউ জানে না ছাতাটা কোথা থেকে এলো।\nকালু চাচা: আমারটা তো হাতে!\nSFX: বৃষ্টির শব্দ\n\nশেষ (১৫-২০ সেকেন্ড)\nসবাই হেসে ওঠে।\nনীলা: তাহলে এটা আমার!";
+  ok(reads(pasted, "script") === "নীলা: চাচা, এটা কার ছাতা? | কেউ জানে না ছাতাটা কোথা থেকে এলো। | কালু চাচা: আমারটা তো হাতে! | নীলা: তাহলে এটা আমার!", `headings, scenes and screen text are not spoken (${reads(pasted, "script")})`);
+  ok(["হুক (০-৫ সেকেন্ড)", "স্ক্রিনে লেখা", "Wide shot", "SFX", "সবাই হেসে"].every((w) => plan.readInput(pasted, "script").unsaid.some((u) => u.includes(w))), "and every one of them is shown as not said");
+  const timedEn = "Hook (0-3s)\nA dark street. Rain is falling.\nOn screen: \"Who took the bus?\"\nRafi runs after the bus.\nRafi: Stop! Stop!\nSFX: brakes\n\nBody (3-12s)\nClose-up on the driver.\nDriver: You forgot your shoes.\nI told you so.\n\nEnding\nThey laugh.\nRafi (shy): Thanks, uncle.";
+  ok(reads(timedEn, "script") === "Rafi: Stop! Stop! | Driver: You forgot your shoes. | I told you so. | Rafi: Thanks, uncle.", `the same in English (${reads(timedEn, "script")})`);
+  ok(reads("মা: ভাত খেয়ে যা।\nরনি: দাম ১০-১৫ টাকা মা।\nপানি জীবন বাঁচায়।\nছবি: আমি আসছি!", "script") === "মা: ভাত খেয়ে যা। | রনি: দাম ১০-১৫ টাকা মা। | পানি জীবন বাঁচায়। | ছবি: আমি আসছি!", "a price is not a time, a line that goes on is a line, and Chhobi is a girl");
+  ok(reads("কাল দাম ছিল ১০-১৫ টাকা\nআজ হলো ৫০\nকাল কত হবে কে জানে", "script") === "কাল দাম ছিল ১০-১৫ টাকা | আজ হলো ৫০ | কাল কত হবে কে জানে", "plain lines with numbers stay lines");
+  ok(reads("Hook (0-3s)\nNarrator: Bees never sleep.\nMiddle (3-9s)\nNarrator: They dance to talk.", "script") === "Bees never sleep. | They dance to talk.", "a narrator alone, with timed parts");
   const directed = plan.readInput("দৃশ্য ১: অফিস, সকাল\nবস (রেগে): কাল ছুটি নাই। (হাসে)\nরাফি: [থেমে] স্যার, কাল তো শুক্রবার [কাশি]!\n(দরজায় টোকা পড়ে)\nবস: *হাসি* আসো।");
   ok(directed.lines.map((l) => l.text).join("|") === "কাল ছুটি নাই।|স্যার, কাল তো শুক্রবার!|আসো।" && directed.unsaid.join("|") === "দৃশ্য ১: অফিস, সকাল|রেগে|হাসে|থেমে|কাশি|দরজায় টোকা পড়ে|হাসি", `directions are not said, and every one is handed to the page (${directed.unsaid.join(", ")})`);
   {

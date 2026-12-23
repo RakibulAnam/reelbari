@@ -13,7 +13,7 @@
  * recognised every time, whatever a model thinks.
  */
 
-import { labelOf, unquote } from "./spoken";
+import { deedOf, labelOf, partOf, unquote } from "./spoken";
 
 export type BeatLine = { label: string; narration: boolean; text: string };
 export type Beat = {
@@ -38,13 +38,13 @@ const FIELDS: [RegExp, Field][] = [
   [/^(?:visuals?|image|picture|shot|camera|action|framing|setting|scene description|on[- ]?screen action|দৃশ্যপট|ভিজ্যুয়াল|ছবি|ক্যামেরা|অ্যাকশন)$/iu, "visual"],
   [/^(?:sfx|fx|sounds?|sound effects?|audio|music|bgm|soundtrack|শব্দ|সাউন্ড|আওয়াজ|মিউজিক|গান)$/iu, "sfx"],
   [/^(?:vo|v\.o\.?|voice ?over|voice-over|narration|narrator|ন্যারেশন|ন্যারেটর|ভয়েস ?ওভার|বর্ণনা|কথক)$/iu, "vo"],
-  [/^(?:text|text on screen|on[- ]?screen text|onscreen|caption|captions|title card|lower third|super|লেখা|ক্যাপশন|স্ক্রিনে লেখা)$/iu, "text"],
+  [/^(?:text|text on screen|on[- ]?screen text|onscreen|on[- ]?screen|caption|captions|title card|lower third|super|লেখা|ক্যাপশন|স্ক্রিনে লেখা)$/iu, "text"],
   [/^(?:dialogue|dialog|lines?|সংলাপ|ডায়লগ)$/iu, "dialogue"],
   [/^(?:notes?|direction|animation tips?|tips?|style|mood|tone|look|duration|time|timing)$/iu, "note"],
   [/^(?:title|name|working title|শিরোনাম)$/iu, "title"],
 ];
 /** "Voiceover / Text on Screen", "SFX & Music" → each part's kind; null when the label is not a storyboard field */
-function fieldsOf(label: string): Field[] | null {
+export function fieldsOf(label: string): Field[] | null {
   const parts = label.split(/\s*(?:\/|&|\+|,|\band\b)\s*/i).map((p) => p.trim()).filter(Boolean);
   const kinds = parts.map((p) => FIELDS.find(([re]) => re.test(p))?.[1]);
   return kinds.length && kinds.every(Boolean) ? (kinds as Field[]) : null;
@@ -122,6 +122,11 @@ export function readStoryboard(input: string): Storyboard | null {
     // a line said by a character inside a beat
     const said = sayer(row);
     if (said) { (cur as Beat).lines.push(said); field = "dialogue"; continue; }
+    // under a line somebody says: a part's heading starts a beat, and what people DO is seen, never said
+    if (field === "dialogue") {
+      if (partOf(row)) { open(null, null, row); continue; }
+      if (deedOf(row, beats.flatMap((b) => b.lines.map((l) => l.label)).filter(Boolean), false) === "now") { (cur as Beat).visual = join((cur as Beat).visual, row); continue; }
+    }
     // a continuation of the field above
     if (field) add(cur, [field], row);
     else (cur as Beat).visual = join((cur as Beat).visual, row);
