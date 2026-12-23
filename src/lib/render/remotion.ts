@@ -113,17 +113,16 @@ async function bundlePublicDir(hash: string): Promise<string> {
   return dir;
 }
 
-const DAY = 24 * 3600_000;
-
 /** Removes bundles and temp folders left behind by earlier processes (and by earlier versions of this code). */
 async function sweepStale(keep: string) {
   const now = Date.now();
-  // other source versions in .remotion-bundle: kept a day, in case a long-running process still serves one
+  // other source versions in .remotion-bundle (about 60 MB each): kept two hours, for a render that still reads one;
+  // a process that comes back to one that is gone builds it again (getServeUrl)
   for (const name of await fs.readdir(BUNDLE_ROOT()).catch(() => [] as string[])) {
     if (name === keep || name === `public-${keep}`) continue;
     const full = path.join(BUNDLE_ROOT(), name);
     const st = await fs.stat(full).catch(() => null);
-    if (st && now - st.mtimeMs > (name.includes(".tmp-") ? 3600_000 : DAY)) await fs.rm(full, { recursive: true, force: true }).catch(() => undefined);
+    if (st && now - st.mtimeMs > (name.includes(".tmp-") ? 3600_000 : 2 * 3600_000)) await fs.rm(full, { recursive: true, force: true }).catch(() => undefined);
   }
   // per-process webpack bundles and Remotion asset downloads in the temp folder, older than a few hours
   const tmp = os.tmpdir();
@@ -137,6 +136,8 @@ async function sweepStale(keep: string) {
 }
 
 export async function getServeUrl(): Promise<string> {
+  const had = bundlePromise && await bundlePromise.catch(() => null);
+  if (had && !(await fs.stat(path.join(had, "index.html")).catch(() => null))) bundlePromise = null;
   if (!bundlePromise) {
     bundlePromise = (async () => {
       const hash = await sourceHash();
