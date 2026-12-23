@@ -1011,6 +1011,8 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
       const keys = i === says ? [{ t: 0, v: comes ? 0 : 0.96 }, { t: 0.1, v: 1 }] : says < 0 ? (comes ? [{ t: 0, v: 0 }, { t: 0.7, v: 1 }] : null) : comes ? [{ t: 0, v: 0 }, { t: 0.15, v: 0 }, { t: 0.32, v: 0.96 }] : [{ t: 0, v: 0.96 }];
       if (keys) { sh.curves = [...(sh.curves ?? []).filter((q) => !(q.target === c.id && q.param === "alpha")), { target: c.id, param: "alpha", keys }]; if (i !== says) for (const k of ks) { delete k.mood; delete k.emote; if (k.pose && k.pose !== "sit") k.pose = "stand"; } } }); }
   if (!opts.dry) { frameActs(shots, sets, t, S, beats, badge, heights, faces); rideCams(shots, plans, t); }
+  // a ride has its own road: a crowd made for a room or a stage does not sit down beside a rolling wheel
+  shots.forEach((sh, i) => { const x = sh as { crowds?: { posture?: string }[] }; if (plans[i] && x.crowds) { x.crowds = plans[i]!.moving ? [] : x.crowds.filter((c) => c.posture !== "sit_ground"); if (!x.crowds.length) delete x.crowds; } });
   playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry);
   flameCurves(shots); keepHour(shots, sets, t);
   return { staging: { ...staging, sets, shots }, things: [...S.things.values()].slice(0, 16), gaps, framed: shots.filter((_, i) => beats.has(i) || plans[i]).length };

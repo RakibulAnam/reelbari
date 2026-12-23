@@ -351,7 +351,7 @@ function pastedLayout(input: GenerateInput): Layout {
   if (reading.storyboard) return layoutPasted(reading, budgetOf(input));
   const fit = scriptFit(reading, input.targetSeconds);
   // (their own directions are what is seen: the heading once, then what is done before the line)
-  let head = ""; const seen = (l: ScriptLine) => { for (const b of l.before ?? []) if (b.scene) head = b.text.replace(/^[^:：]*[:：]\s*/u, ""); return [l.before?.some((b) => b.scene) && !/^\S+$/.test(head) ? head : "", ...(l.before ?? []).filter((b) => !b.scene).map((b) => b.text)].filter(Boolean).map((x) => (/[।.!?]$/.test(x) ? x : `${x}।`)).join(" "); };
+  let head = ""; const seen = (l: ScriptLine) => { for (const b of l.before ?? []) if (b.scene) head = b.text.replace(/^[^:：]*[:：]\s*/u, ""); return [l.before?.some((b) => b.scene) && !/^\S+$/.test(head) ? head : "", ...[...(l.before ?? []), ...(l.after ?? [])].filter((b) => !b.scene).map((b) => b.text)].filter(Boolean).map((x) => (/[।.!?]$/.test(x) ? x : `${x}।`)).join(" "); };
   return { units: fit.lines.map((l) => { const shot = seen(l); return { line: l.n, label: l.label, narration: l.narration, text: l.text, ...(shot ? { shot } : {}) }; }), dropped: fit.dropped, seconds: fit.seconds, fullSeconds: fit.fullSeconds, fits: true };
 }
 

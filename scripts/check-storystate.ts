@@ -11,7 +11,7 @@ import fs from "node:fs";
 process.env.FRESHNESS_FILE ??= nodePath.join(nodeOs.tmpdir(), `check-storystate-${process.pid}.json`);
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import { readLedger, realWeather } from "../src/lib/studio/ledger";
-import { readInput } from "../src/lib/director/plan";
+import { readInput, scriptFit } from "../src/lib/director/plan";
 import { docFromLines } from "../src/lib/director/pasted";
 import type { Caller } from "../src/lib/studio/ask";
 
@@ -56,6 +56,11 @@ const STORIES: Story[] = [
     ["rahim", "চেইন পড়ে গেছে।", "রাস্তা। রিকশা থেমে আছে, মিতু রিকশায় বসে আছে, রহিম রিকশা চালাচ্ছিলেন। তুহিন সাইকেল নিয়ে পাশে দাঁড়িয়ে।", { moves: false }],
     ["tuhin", "আমার সাইকেলে ওঠো।", "মিতু রিকশা থেকে নেমে তুহিনের সাইকেলের পেছনে বসে।", { on: { mitu: "cycle.ride" } }],
     ["mitu", "এবার চলো!", "তুহিন সাইকেল চালাচ্ছে।", { on: { mitu: "cycle.ride", tuhin: "cycle.drive" }, moves: true }] ] },
+  // the same ending in other words: hands on the handlebar, and the old driver standing by the road stops nothing
+  { name: "handlebar", people: [["mitu", "মিতু", true], ["rahim", "রহিম"], ["tuhin", "তুহিন"]], scenes: [
+    ["rahim", "চেইন পড়ে গেছে।", "রাস্তা। রিকশা থেমে আছে, মিতু রিকশায় বসে আছে, রহিম রিকশা চালাচ্ছিলেন। তুহিন সাইকেল নিয়ে পাশে দাঁড়িয়ে।", { moves: false }],
+    ["mitu", "এবার চলো!", "রাস্তার মাঝখানে তুহিনের সাইকেল। মিতু এখন পেছনের সিটে বসেছে, তুহিন হ্যান্ডেল ধরে আছে। রহিম রাস্তার পাশে দাঁড়িয়ে আছেন।", { on: { mitu: "cycle.ride", tuhin: "cycle.drive" }, moves: true }],
+    ["mitu", "আরও জোরে!", "মিতু সাইকেলের পেছনের সিটে উঠে বসে। রহিম হাত নেড়ে বিদায় জানান।", { on: { mitu: "cycle.ride", tuhin: "cycle.drive" }, moves: true }] ] },
   { name: "carrying", people: [["jamal", "জামাল"], ["mina", "মিনা", true]], things: [["basket", "a basket of mangoes"]], scenes: [
     ["jamal", "আম নেবেন, আম!", "গ্রামের পথ। জামাল হাতে ঝুড়ি নিয়ে হাঁটছে।", { off: ["jamal"], has: { jamal: "basket" }, sky: null }],
     ["mina", "কত করে?", "জামাল ঝুড়ি হাতে দাঁড়ায়।", { has: { jamal: "basket" }, off: ["mina"] }] ] },
@@ -143,6 +148,9 @@ const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.
         for (const p of w.runs ?? []) ok(keys(p).some((k) => k.walk && (k as { by?: string }).by === "run"), `${tag}: ${p} runs (${JSON.stringify(keys(p)).slice(0, 200)})`);
         for (const p of w.bald ?? []) ok(wigOff(p), `${tag}: ${p} is bald`);
         for (const p of w.hair ?? []) ok(!wigOff(p), `${tag}: ${p} has hair`);
+        // whoever gets off stands beside their own seat: nobody flies over the others to the far side of the road
+        for (const p of Object.keys(h.actors)) { const l = keys(p).filter((k) => k.at), X = (k: Key) => Number(/^@(-?\d+)/.exec(k.at ?? "")?.[1]); l.forEach((k, n) => { if (n && l[n - 1].at!.includes(":on.") && !k.at!.includes(":on.") && Number.isFinite(X(k))) ok(Math.abs(X(k) - X(l[n - 1])) <= 420, `${tag}: ${p} gets off beside the seat (${l[n - 1].at} to ${k.at})`); }); }
+        if (h.travel && !h.travel.stands) ok(!(h.crowds as unknown[] | undefined)?.length, `${tag}: no crowd sits in the way of what rolls`);
         // nobody whose place is on a vehicle is given a bench or a chair
         if (w.on) for (const p of Object.keys(w.on)) ok(!/^(?:bench|chair|sofa|stool)/.test(endAt(p)), `${tag}: ${p} is not on furniture`);
       });
@@ -157,6 +165,8 @@ const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.
     ok(bn.unsaid.length === 4, "what is not said is shown to the customer as not said");
     const en = readInput("Title: The race\nCast: Rafi, Mina\nScene 1: A road\nRafi gets on the bicycle. Mina sits behind him.\nMina: Faster!\nRafi: Hold on!\nI told you so.", "script");
     ok(en.lines.map((l) => l.text).join("|") === "Faster!|Hold on!|I told you so.", `English: the same (${en.lines.map((l) => l.text).join("|")})`);
+    const late = readInput("Mina: Faster!\nRafi: Hold on!\nMina jumps off the bicycle.", "script"), fit = scriptFit(late, 60);
+    ok(late.lines.at(-1)?.after?.length === 1 && fit.seconds > scriptFit({ ...late, lines: late.lines.map((l) => ({ ...l, after: undefined })) }, 60).seconds, "what is done after the last line is kept, and its time is counted");
     const doc = docFromLines(en.lines, "The race", [{ id: "rafi", name: "Rafi" }, { id: "mina", name: "Mina" }], 20);
     ok(doc.doc.sections.some((x) => x.items.some((i) => i.kind !== "line" && /gets on the bicycle/.test(i.text))), "with no AI the actions are still staged");
     const plain = readInput("মিতু ভাত খায়।\nসে স্কুলে যায়।\nতারপর ঘুমায়।", "script");

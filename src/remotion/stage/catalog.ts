@@ -288,14 +288,17 @@ export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> =
   }
   const GAP = tight && back.length > 1 ? Math.max(36, Math.min(70, Math.floor((W - 20 - widths()) / (back.length - 1)))) : 70;
   back.sort((a, b) => a.x - b.x);
+  // somebody lying on a bed is seen from head to foot: the bed stands far enough in for the head, as far as there is room
+  const spare = Math.max(0, W - 20 - widths() - GAP * (back.length - 1)), headIn = (p: Placed | undefined, right: boolean) => { const lie = p?.def.spots?.lie; if (!p || !lie || (lie.face ?? 1) < 0) return 10; const flip = !!p.def.mirror && right; return flip === right ? Math.max(10, Math.min(10 + spare, 430 - lie.dx)) : 10; };
   for (let pass = 0; pass < 30; pass++) {
     for (let i = 0; i < back.length - 1; i++) {
       const a = back[i], b = back[i + 1], over = a.x + a.w + GAP - b.x;
       if (over > 0) { a.x -= over / 2; b.x += over / 2; }
     }
     const first = back[0], last = back[back.length - 1];
-    if (first && first.x < 10) first.x = 10;
-    if (last && last.x + last.w > W - 10) last.x = W - 10 - last.w;
+    const l0 = headIn(first, false), r0 = back.length > 1 || first?.def.mirror ? headIn(last, true) : 10;
+    if (first && first.x < l0) first.x = l0;
+    if (last && last.x + last.w > W - r0) last.x = Math.max(back.length > 1 ? -W : l0, W - r0 - last.w);
   }
   for (const p of back) p.flip = !!p.def.mirror && p.x + p.w / 2 > W / 2;
   // the wall: free of tall pieces and of each other

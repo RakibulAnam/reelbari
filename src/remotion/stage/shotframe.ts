@@ -14,6 +14,7 @@ import { setPoint } from "./grade";
 import type { CamKey } from "./types";
 import type { FaceBox } from "./screenfit";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
+import { perform } from "./perform";
 import { toldFleet, toldRow } from "./styles/figure/told";
 import { asides, gripped, stepped, type Aside } from "./aside";
 import { backOff, bow, embrace, fitRow, sideStep, spread, tooHigh, withSpots, recipeFor, spotsOf } from "./styles/figure/where";
@@ -28,7 +29,17 @@ export const unlift = (a: ActorNow): ActorNow => (a.lift ? { ...a, x: a.x - a.li
  */
 export function shotFrame(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number) {
   const one = framed(timeline, scene, index, frame, durationInFrames, from, headK), held = !one.carrier && !one.pl.act.focus ? steady(timeline, scene, index, durationInFrames, from, headK)?.[frame] : undefined;
-  return held && held.s !== one.v.s ? framed(timeline, scene, index, frame, durationInFrames, from, headK, held) : one;
+  return faced(held && held.s !== one.v.s ? framed(timeline, scene, index, frame, durationInFrames, from, headK, held) : one, timeline, scene, index, frame, durationInFrames, from);
+}
+/** Faces where they are drawn: the performance (perform.ts) leans and sways a body after the camera is set, and a bubble, a tail and an emote go by the head that is seen. */
+function faced<T extends ReturnType<typeof framed>>(q: T, t: SceneTimeline, scene: Scene, index: number, frame: number, dur: number, from: number): T & { /** without the sway: words over the picture are placed by these, or they would rock with the body */ still?: FaceBox[] } {
+  const sec = (from + frame) / (t.fps || 30), off = new Map<string, { x: number; y: number }>();
+  for (const a of q.pl.actors) {
+    if (!a.at || a.ride || a.thingPx || q.pl.actors.length > 8) continue; const r = recipeFor(t, a.who); if (!r) continue;
+    try { const p = perform(a, q.pl, { timeline: t, scene, index, dur, bound: q.links.bodies[a.who]?.w ?? 0 }); if (p.life === a.life && Math.abs(p.pose.lean - a.pose.lean) < 1.5) continue; const at = spotsOf({ ...a, pose: p.pose, life: p.life }, r, sec).head, b = spotsOf(a, r, sec).head; off.set(a.who, { x: (at.x - b.x) * q.v.s, y: (at.y - b.y) * q.v.s }); } catch { /* as the camera has it */ }
+  }
+  if (!off.size) return q; const put = (f: FaceBox): FaceBox => { const o = off.get(f.who); return o ? { ...f, x: f.x + o.x, y: f.y + o.y } : f; };
+  return { ...q, faceOf: (a: ActorNow) => put(q.faceOf(a)), faces: q.faces.map(put), still: q.faces };
 }
 type Eye = { s: number; tx: number; ty: number };
 const eyes = new WeakMap<SceneTimeline, Map<string, (Eye | undefined)[] | null>>();

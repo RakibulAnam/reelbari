@@ -66,7 +66,7 @@ export type Travel = {
    * (`@x,y:on.<id>.drive`, catalog.ts floorSpot), everybody else stands on the road. `with`: a second vehicle in the
    * same picture (a race, a chase), each at its own `cx`, `lane` px further back, `size` times as big as alone.
    */
-  told?: boolean; id?: string; cx?: number; lane?: number; size?: number; with?: Travel[];
+  told?: boolean; /** whose size a bicycle is cut to while nobody sits on it */ fit?: string; id?: string; cx?: number; lane?: number; size?: number; with?: Travel[];
   /** it stands still here: people get on and off, or it has broken down */
   stands?: boolean;
   /** by the road, and left behind as the ride goes on */
@@ -120,6 +120,7 @@ export function readTravel(raw: unknown): Travel | null {
       out.told = true;
       if (typeof r.id === "string" && /^[a-z]+\d*$/.test(r.id)) out.id = r.id;
       if (r.cx !== undefined) out.cx = clamp(fin(r.cx, W / 2), -200, W + 200);
+      if (typeof r.fit === "string") out.fit = r.fit;
       if (r.lane !== undefined) out.lane = clamp(fin(r.lane, 0), 0, 260);
       if (r.size !== undefined) out.size = clamp(fin(r.size, 1), 0.4, 1.2);
       if (r.stands === true) { out.stands = true; out.speedKeys = [{ t: 0, v: 0 }]; }
@@ -135,6 +136,8 @@ export function readTravel(raw: unknown): Travel | null {
 /** how many times its size a carrier is drawn alone in the picture, so that people of every width fit on it (figure/ride.ts ROOM) */
 export const RIDE_BIG: Partial<Record<Carrier, number>> = { rickshaw: 1.42, cycle: 1.24, motorbike: 1.3, cng: 1.75, car: 1.95, bus: 1.08, boat: 1.2, launch: 0.95, train: 1 };
 /** every vehicle of the picture, the one in front first */
+/** the seed a road is drawn from: where the story's vehicles stand still it is one place, the same at every cut */
+export const roadSeed = (tr: Travel, own: number, reel: number | undefined): number => (tr.told && tr.stands ? (reel ?? 0) + 7 : own);
 export const fleetOf = (tr: Travel): Travel[] => (tr.with?.length ? [tr, ...tr.with] : [tr]);
 export const bedOf = (tr: Pick<Travel, "carrier">): Bed => CARRIER_BED[tr.carrier] ?? "road";
 

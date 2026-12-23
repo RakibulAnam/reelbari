@@ -24,7 +24,7 @@ import { artStyle } from "./styles/registry";
 import { figNow, type FigDraw } from "./styles/figure/stage";
 import { handDown } from "./styles/common";
 import { glassOf, overRiders } from "./styles/figure/ride";
-import { carrierAnchor, fleetOf, type Travel } from "./travel";
+import { carrierAnchor, fleetOf, roadSeed, type Travel } from "./travel";
 import { onVehicle } from "./styles/figure/told";
 import { placeLight } from "../place/light";
 import type { PlacePlan } from "../place/types";
@@ -103,11 +103,15 @@ function placeOf(pl: Play, id: string, headK: number): { c: Pt; r: number; kind:
 const crowns = new WeakMap<object, Map<string, number | undefined>>();
 /** Which place beside the speaker the bubble takes for as long as the camera holds: the best over the whole hold, so it does not jump across the picture when somebody turns their head. */
 const bubbleSpots = new WeakMap<object, Map<string, number | undefined>>();
+/** the small things of the story that lie in the picture: a bubble does not stand on the telephone that rings */
+function thingBoxes(t: TemplateSceneProps["timeline"], q: ShotFrame): Rect[] {
+  return q.pl.act.loose.flatMap((l) => { const th = t.things?.find((x) => x.id === l.id); if (!th || (th.height ?? 0.3) > 0.5 || l.below) return []; const h = Math.max(90, (th.height ?? 0.3) * 640), a = q.toScreen({ x: l.x - h * 0.6, y: l.y - l.lift - h }), b = q.toScreen({ x: l.x + h * 0.6, y: l.y - l.lift }); return [{ x0: a.x, y0: a.y, x1: b.x, y1: b.y }]; });
+}
 function heldSpot(t: TemplateSceneProps["timeline"], scene: TemplateSceneProps["scene"], index: number, dur: number, from: number, style: ReturnType<typeof artStyle>, said: string, now: ShotFrame): number | undefined {
   const cam = now.pl.shot.cam ?? [], cuts = [0, ...cam.filter((k, i) => i > 0 && k.cut).map((k) => k.t), 1], c = cuts.findLastIndex((q, i) => i < cuts.length - 1 && q <= now.pl.shotT + 1e-6), who = now.pl.speaker?.who, k = `${index}|${c}|${who}`; let m = bubbleSpots.get(t); if (!m) bubbleSpots.set(t, (m = new Map()));
   if (!m.has(k)) {
     const sum: number[] = [], a = Math.ceil(cuts[Math.max(0, c)] * dur) + 1, b = Math.floor((cuts[c + 1] ?? 1) * dur) - 2; let seen = 0;
-    for (let i = 0; i < 6; i++) { try { const f = Math.round(a + (Math.max(0, b - a) * i) / 5), q = shotFrame(t, scene, index, f, dur, from, style.head ?? 1), sp = q.pl.speaker; if (!sp || sp.who !== who) continue; const faces = style.page?.at(q, dur, t.fps || 30)?.faces ?? q.faces, best = bubbleSpot(said, sp, faces.filter((x) => x.x > -x.r && x.x < W + x.r), stampOn(q.pl.shot) ? 310 : 60, q.pl.actors.filter((x) => x.emote).map((x) => emoteSpot(faces.find((y) => y.who === x.who) ?? q.faceOf(x), x.face, faces).box)); if (!best.me || !best.down) { m.set(k, undefined); return undefined; } best.costs.forEach((v, n) => { sum[n] = (sum[n] ?? 0) + v; }); seen++; } catch { /* the moment itself decides */ } }
+    for (let i = 0; i < 6; i++) { try { const f = Math.round(a + (Math.max(0, b - a) * i) / 5), q = shotFrame(t, scene, index, f, dur, from, style.head ?? 1), sp = q.pl.speaker; if (!sp || sp.who !== who) continue; const faces = style.page?.at(q, dur, t.fps || 30)?.faces ?? q.faces, best = bubbleSpot(said, sp, faces.filter((x) => x.x > -x.r && x.x < W + x.r), stampOn(q.pl.shot) ? 310 : 60, q.pl.actors.filter((x) => x.emote).map((x) => emoteSpot(faces.find((y) => y.who === x.who) ?? q.faceOf(x), x.face, faces).box).concat(thingBoxes(t, q))); if (!best.me || !best.down) { m.set(k, undefined); return undefined; } best.costs.forEach((v, n) => { sum[n] = (sum[n] ?? 0) + v; }); seen++; } catch { /* the moment itself decides */ } }
     const low = Math.min(...sum); m.set(k, seen > 1 && low < 1e7 ? sum.indexOf(low) : undefined);
   }
   return m.get(k);
@@ -436,7 +440,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const row = (r: string) => pps.filter((pp) => pp.p.def.row === r && !replaced?.has(pp.p.id));
 
   // marks and words laid over the picture keep off every face (screenfit.ts, shared with scripts/check-overlap.ts)
-  const faceBoxes = sf.faces;
+  const faceBoxes = sf.faces, calm = page ? faceBoxes : sf.still ?? faceBoxes;
   const emoteFaces = actors.filter((a) => a.emote).map((a) => ({ a, f: sf.faceOf(a) }));
   // speech: the bubble goes where it covers nobody's face (nor an emote mark)
   let bubble: React.ReactNode = null;
@@ -446,10 +450,10 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const fade = bubbleFade(scene.audioDurationSec, frame, timeline.fps);
   if (speaker && said && !board && fade > 0) {
     // a day-in-the-life time stamp (A18) owns the top of the frame: the bubble starts below its pill
-    const spot0 = emoteFaces.map(({ a, f }) => emoteSpot(f, a.face, faceBoxes).box);
-    const best = bubbleSpot(said, speaker, faceBoxes.filter((f) => f.x > -f.r && f.x < W + f.r), stampOn(shot) ? 310 : 60, spot0, 800, heldSpot(timeline, scene, index, durationInFrames, from, style, said, sf));
+    const spot0 = emoteFaces.map(({ a, f }) => emoteSpot(f, a.face, faceBoxes).box).concat(thingBoxes(timeline, sf));
+    const live = faceBoxes.find((f) => f.who === speaker.who), best = bubbleSpot(said, speaker, calm.filter((f) => f.x > -f.r && f.x < W + f.r), stampOn(shot) ? 310 : 60, spot0, 800, heldSpot(timeline, scene, index, durationInFrames, from, style, said, sf));
     bubbleBox = best.box;
-    const { bw, zoom, hx } = best;
+    const { bw, zoom } = best, hx = live && best.me ? live.x : best.hx;
     const pop = easeBack(clamp((frame - 2) / 9));
     bubble = (
       <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop * zoom})`, transformOrigin: `${clamp(hx - best.x, 0, bw)}px ${best.down ? "100%" : "0%"}`, opacity: clamp(frame / 3) * fade }}>
@@ -485,7 +489,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   // …and a caption overlay (A11) sits in the same bottom band: the one-word caption would be drawn across it
   const captioned = (!speaker || board) && !(shot.type && !(shot as { show?: unknown }).show) && !captionOverlay(shot);
   // the caption's band is the first one clear of every face (a small creature, somebody fallen, a low wide)
-  const capTop = captioned ? captionTop(faceBoxes, board || (titled && !(highCard && /^(?:nakshiKantha|rubberHose|retro3d|clay)$/.test(timeline.template ?? ""))), emotes.map((e) => e.at.box), page ? page.crown : phraseCrown(timeline, scene, index, frame, durationInFrames, from, style.head, sf.crown)) : CAPTION_TOP;
+  const capTop = captioned ? captionTop(calm, board || (titled && !(highCard && /^(?:nakshiKantha|rubberHose|retro3d|clay)$/.test(timeline.template ?? ""))), emotes.map((e) => e.at.box), page ? page.crown : phraseCrown(timeline, scene, index, frame, durationInFrames, from, style.head, sf.crown)) : CAPTION_TOP;
 
   const nm = style.night;
   // the painted world: with a time of day, the two nearest skies cross-fade (each drawn as its own light)
@@ -641,23 +645,23 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           {tr && trNow ? (
             // a ride: the world scrolls past the carrier, or past the windows from inside; the set's own pieces stay home
             <g>
-              {inside ? inHand(<VehicleWindow travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tr`} />, "vw") : <>{style.place?.ride ? style.place.page({ outdoor: true } as PlacePlan, placeLight({ mods: { hour: tr.light === "night" ? 22 : tr.light === "evening" ? 18.2 : 12, weather: "clear" } } as PlacePlan), { uid, frame, outdoor: true }) : null}{byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tr`} part="back" overcast={/rain|storm|fog|mist|cloud/.test(shot.weather ?? "")} />, "tw")}{tr.told ? null : byHand(<TravelCarrier travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} />, "tc")}</>}
+              {inside ? inHand(<VehicleWindow travel={tr} t={pl.shotT} durSec={p2.sec} seed={roadSeed(tr, pl.seed, pl.staging?.seed)} look={trLook} uid={`${uid}tr`} />, "vw") : <>{style.place?.ride ? style.place.page({ outdoor: true } as PlacePlan, placeLight({ mods: { hour: tr.light === "night" ? 22 : tr.light === "evening" ? 18.2 : 12, weather: "clear" } } as PlacePlan), { uid, frame, outdoor: true }) : null}{byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={roadSeed(tr, pl.seed, pl.staging?.seed)} look={trLook} uid={`${uid}tr`} part="back" overcast={/rain|storm|fog|mist|cloud/.test(shot.weather ?? "")} />, "tw")}{tr.told ? null : byHand(<TravelCarrier travel={tr} t={pl.shotT} durSec={p2.sec} seed={roadSeed(tr, pl.seed, pl.staging?.seed)} look={trLook} />, "tc")}</>}
               {/* on a ride only a crowd seated on the carrier rides along; a crowd planned for standing ground would hang in the air */}
               {(() => { const aboard = (shot.crowds ?? []).filter((c) => c && (c.kind === "vehicles" || /^on\(/.test(String(c.region ?? "")))); return aboard.length ? <CrowdLayer Card={style.Card} sew={style.paint?.tree ? inHand : undefined} soft={crowdSoft} crowds={aboard} layout={layout} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} style={timeline.template} dark={ownDark} zoom={v.s} contacts={crowdContacts(pl)} avoid={actorBoxes(actors, layout.spots)} pointOf={(id) => placeOf(pl, id, style.head)?.c ?? null} surfaces={shot.surfaces} backdrop={plan.backdrop} uid={`${uid}cr0`} /> : null; })()}
               {tr.told && !inside ? (() => {
                 // the story's own ride: each vehicle with its people on it, the far lane first; who stands on the road behind them before, the rest after
                 const base = carrierAnchor(tr).y, foot = actors.filter((a) => a.layer !== "ride").sort((a, b) => a.y - b.y), rides = (v: Travel) => actors.filter((a) => a.layer === "ride" && (onVehicle(a.spot) ?? onVehicle(a.from))?.v === (v.id ?? v.carrier)).sort((a, b) => a.y - b.y);
                 return <>{foot.filter((a) => a.y < base - 60).map(drawActor)}{[...fleetOf(tr)].sort((a, b) => (b.lane ?? 0) - (a.lane ?? 0)).map((v, i) => {
-                  const c = carrierAnchor(v), glass = glassOf(v), over = overRiders(v), key = `${uid}v${i}`, by = `${rideTransform(v, trNow)} translate(${c.x} ${c.y}) scale(${v.dir * (v.big ?? 1)} ${v.big ?? 1})`, art = (k: string) => byHand(<TravelCarrier travel={v} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} />, `${k}${i}`);
+                  const c = carrierAnchor(v), glass = glassOf(v), over = overRiders(v), key = `${uid}v${i}`, by = `${rideTransform(v, trNow)} translate(${c.x} ${c.y}) scale(${v.dir * (v.big ?? 1)} ${v.big ?? 1})`, art = (k: string) => byHand(<TravelCarrier travel={v} t={pl.shotT} durSec={p2.sec} seed={roadSeed(tr, pl.seed, pl.staging?.seed)} look={trLook} />, `${k}${i}`);
                   return <g key={key}>{art("tc")}{glass ? <clipPath id={`${key}g`}><path d={glass} transform={`translate(${c.x} ${c.y}) scale(${v.dir * (v.big ?? 1)} ${v.big ?? 1})`} /></clipPath> : null}<g transform={rideTransform(v, trNow)} clipPath={glass ? `url(#${key}g)` : undefined}>{rides(v).map(drawActor)}</g>{over ? <g><clipPath id={`${key}h`}><path clipRule="evenodd" d={over} transform={by} /></clipPath><g clipPath={`url(#${key}h)`}>{art("tc2")}</g></g> : null}</g>;
                 })}{foot.filter((a) => a.y >= base - 60).map(drawActor)}</>;
               })() : <>
               {!inside && tr.big && glassOf(tr) ? <clipPath id={`${uid}glass`}><path d={glassOf(tr)!} transform={`translate(${carrierAnchor(tr).x} ${carrierAnchor(tr).y}) scale(${tr.dir * tr.big} ${tr.big})`} /></clipPath> : null}
               <g transform={inside ? undefined : rideTransform(tr, trNow)} clipPath={!inside && tr.big && glassOf(tr) ? `url(#${uid}glass)` : undefined}>{[...actors].sort((a, b) => a.y - b.y).map(drawActor)}</g>
-              {(() => { const over = inside || !tr.big ? null : overRiders(tr); if (!over) return null; const c = carrierAnchor(tr); return <g><clipPath id={`${uid}hull`}><path clipRule="evenodd" d={over} transform={`${rideTransform(tr, trNow)} translate(${c.x} ${c.y}) scale(${tr.dir * tr.big!} ${tr.big})`} /></clipPath><g clipPath={`url(#${uid}hull)`}>{byHand(<TravelCarrier travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} />, "tc2")}</g></g>; })()}
+              {(() => { const over = inside || !tr.big ? null : overRiders(tr); if (!over) return null; const c = carrierAnchor(tr); return <g><clipPath id={`${uid}hull`}><path clipRule="evenodd" d={over} transform={`${rideTransform(tr, trNow)} translate(${c.x} ${c.y}) scale(${tr.dir * tr.big!} ${tr.big})`} /></clipPath><g clipPath={`url(#${uid}hull)`}>{byHand(<TravelCarrier travel={tr} t={pl.shotT} durSec={p2.sec} seed={roadSeed(tr, pl.seed, pl.staging?.seed)} look={trLook} />, "tc2")}</g></g>; })()}
               </>}
               {paths}
-              {inside || style.bare ? null : byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tf`} part="front" />, "tf")}
+              {inside || style.bare ? null : byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={roadSeed(tr, pl.seed, pl.staging?.seed)} look={trLook} uid={`${uid}tf`} part="front" />, "tf")}
             </g>
           ) : <>
           {placeBack ?? wrap(worldT, <>{room ? null : shell}{life}</>)}

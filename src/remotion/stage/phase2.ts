@@ -6,7 +6,7 @@ import { POSES, blendPose, walkPose } from "./rig";
 import { footingAt, looseAt, type LooseNow } from "./setmotion";
 import { sunAt, type SunNow } from "./light2d";
 import { roomier } from "./styles/figure/ride";
-import { carrierAnchor, travelAt, type Travel, type TravelNow } from "./travel";
+import { carrierAnchor, roadSeed, travelAt, type Travel, type TravelNow } from "./travel";
 import { busyArm, crankPhase, dimsFor, fitRide, rigFor, type RideRig } from "./ride";
 import { waterRegions, type WaterRegion } from "./waterplan";
 import type { Shot } from "./types";
@@ -58,7 +58,7 @@ export function phase2Of(pl: Play, template: string | undefined, fps: number, du
   }
   const travel0 = shot.travel && typeof shot.travel === "object" && typeof shot.travel.carrier === "string" ? shot.travel : null, travel = travel0 ? roomier(travel0) : travel0;
   let travelNow: TravelNow | null = null;
-  if (travel) { try { travelNow = travelAt(travel, pl.shotT, sec, pl.seed); } catch { travelNow = null; } }
+  if (travel) { try { travelNow = travelAt(travel, pl.shotT, sec, roadSeed(travel, pl.seed, pl.staging?.seed)); } catch { travelNow = null; } }
   const sun = place && !travel ? sunAt(pl.timeOfDay, { place: pl.plan.place }) : null;
   if (!place && !regions.length && !travel) return { ...NONE, sec };
   return { place, regions, travel: travelNow ? travel : null, travelNow, sun, sec };

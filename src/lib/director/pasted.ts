@@ -124,12 +124,13 @@ export function docFromLines(lines: ScriptLine[], title: string, cast: CastRef[]
   lines.forEach((l) => {
     const open = (name = "") => { cur = { start: sections.length, end: sections.length + 1, name, items: [] }; sections.push(cur); n = 0; };
     if (!cur || (!scenes && n >= per)) open();
-    for (const b of l.before ?? []) {
+    const stage = (l0: ScriptLine["before"]) => { for (const b of l0 ?? []) {
       if (b.scene) { if (cur!.items.length || !sections.length) open(); const place = headingOf(b.text)?.rest || b.text; cur!.items.push({ kind: "visual", who: "", how: "", text: place, sound: "" }); continue; }
       const who = doer(b.text); cur!.items.push(who && cur!.items.length ? { kind: "action", who: idOf(who), how: "", text: b.text, sound: "", do: "other" } : { kind: "visual", who: "", how: "", text: b.text, sound: "" });
-    }
+    } };
+    stage(l.before);
     if (cur!.items.length >= SECTION_ITEMS - 1) open();
-    cur!.items.push(lineItem(l, l.label ? idOf(l.label) : "narrator")); n++; cur!.end = cur!.start + cur!.items.reduce((k, x) => k + (x.kind === "line" ? countWords(x.text) / SPOKEN_WPS + 0.5 : 1), 0);
+    cur!.items.push(lineItem(l, l.label ? idOf(l.label) : "narrator")); n++; stage(l.after); cur!.end = cur!.start + cur!.items.reduce((k, x) => k + (x.kind === "line" ? countWords(x.text) / SPOKEN_WPS + 0.5 : 1), 0);
   });
   let at = 0; for (const q of sections) { const d = q.end - q.start; q.start = at; q.end = at += d; }
   return { doc: { title, format: `${seconds}-second vertical reel (9:16)`, sections: retime(sections, seconds), notes: [] }, added };

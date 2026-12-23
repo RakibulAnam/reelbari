@@ -231,6 +231,8 @@ function act(a: ActorNow, pl: Play, o: PerformIn): ActorNow {
     roll: fin((-x * 4 + slowly * 1.3) * body * (seated ? 0.8 : 1)), turn: fin((first.turn * (o.faceOnly ? 0.4 : 1) * (N.beast ? 2.3 : 1) + no + (plan.part === "talk" ? Math.sin(g / 31 + 1) * 5 : 0)) * head * (1 - walk) * (struck ? mix(0.2, 1, gone) : 1)), front: turned * (1 - bound),
   };
   // hands that carry something leave the talking to the other one
+  // two heads close together: the weight does not rock one into the other
+  if (a.at && life.x) { let gap = Infinity; for (const q of pl.actors) if (q.who !== a.who && q.at && !q.spot.startsWith("off") && Math.abs(q.y + q.at.head.y - a.y - a.at.head.y) < q.at.r + a.at.r) gap = Math.min(gap, Math.abs(q.x - a.x) - q.at.r - a.at.r); const k = clamp(gap / (a.at.r * 1.4)); if (k < 1) { life.x = fin(life.x * k); life.roll = fin((life.roll ?? 0) * k); } }
   const V = B.v, free0 = !a.held, tall = -(a.at?.top.y ?? -430 * a.scale), half = a.at?.half ?? 60 * a.scale;
   // ... and no gesture goes into the next person's face or out of the picture: with no room on that side the hand stays by
   // its own chest, and the other one, on the open side, takes the gesture over

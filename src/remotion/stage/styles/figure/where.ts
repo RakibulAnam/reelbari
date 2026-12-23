@@ -285,3 +285,22 @@ export function sideStep(v: { s: number; tx: number }, actors: readonly ActorNow
   // the page goes on a little past the stage, no further
   return Math.max(1080 - 1140 * v.s - v.tx, Math.min(60 * v.s - v.tx, step));
 }
+
+/**
+ * A thing that goes from one hand to another in this reel keeps one size: it is cut to the middle of the bodies that
+ * hold it, not to whoever has it now (a giant's hand does not make a wig grow). In body units, the same for everybody
+ * of a picture (recipe/act.ts unitPx); null: only one person ever holds it.
+ */
+const shared = new WeakMap<object, Map<string, { H: number; end: number; head: number } | null>>();
+export function sharedSize(t: SceneTimeline, thing: string): { H: number; end: number; head: number } | null {
+  let m = shared.get(t); if (!m) shared.set(t, (m = new Map())); const had = m.get(thing); if (had !== undefined) return had;
+  const who = new Set<string>(); for (const s of t.staging?.shots ?? []) { for (const [w, ks] of Object.entries((s.actors ?? {}) as Record<string, readonly { hold?: string | null }[]>)) if (ks.some((k) => k.hold === thing)) who.add(w); for (const a of s.actions ?? []) if (a.thing === thing && a.kind === "give") { who.add(a.who); if (a.to) who.add(a.to); } }
+  const bs = [...who].flatMap((w) => { const r = recipeFor(t, w), b = r && bodyOf(r); return b && b.form === "upright" ? [b] : []; }), mean = (f: (b: (typeof bs)[number]) => number) => bs.reduce((s, b) => s + f(b), 0) / bs.length;
+  const q = bs.length < 2 ? null : { H: mean((b) => b.H), end: mean((b) => b.limbs.find((l) => l.use === "arm")?.end ?? 0), head: mean((b) => b.head.rx) }; m.set(thing, q); return q;
+}
+/** somebody whose hands have work in this reel: the thing of their trade (a rag, a ladle) is not in the way of it */
+const works = new WeakMap<object, Set<string>>();
+export function handsOn(t: SceneTimeline, who: string): boolean {
+  let m = works.get(t); if (!m) { works.set(t, (m = new Set())); for (const s of t.staging?.shots ?? []) { for (const x of s.steps ?? []) if (/^(?:hold|press|grip|wipe)$/.test(x.do) && x.part !== "foot") m.add(x.who); for (const a of s.actions ?? []) if (a.kind === "give") { m.add(a.who); if (a.to) m.add(a.to); } } }
+  return m.has(who);
+}

@@ -518,7 +518,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const lost = cuesIn(seen, castNames).filter((c) => !drawn.has(c.kind) && !(c.aimed && drawn.has("sparks"))).map((c) => c.kind);
       if (lost.length) missing.push(`scene ${i + 1}: the script shows ${lost.join(", ")} and the picture does not`);
       const setHere = final.staging.sets[final.staging.shots[i]?.set ?? 0];
-      for (const [id, k] of Object.entries(KNOWN)) if (k.use === "vehicle" && boards(`${seen} ${sc.line ?? ""}`, k.words) && !(setHere?.pieces ?? []).some((p) => k.words.test(`${p.id} ${(p as { build?: string }).build ?? ""} ${(p as { what?: string }).what ?? ""}`))) missing.push(`scene ${i + 1}: somebody gets into the ${id} in the script and there is no ${id} in the shot`);
+      for (const [id, k] of Object.entries(KNOWN)) if (k.use === "vehicle" && !(final.staging.shots[i] as { travel?: { told?: boolean } } | undefined)?.travel?.told && boards(`${seen} ${sc.line ?? ""}`, k.words) && !(setHere?.pieces ?? []).some((p) => k.words.test(`${p.id} ${(p as { build?: string }).build ?? ""} ${(p as { what?: string }).what ?? ""}`))) missing.push(`scene ${i + 1}: somebody gets into the ${id} in the script and there is no ${id} in the shot`);
       if (liftsIn(seen) && !acts.has("lift")) missing.push(`scene ${i + 1}: something takes off in the script and stays on the ground`);
       missing.push(...heldAndShared(i, `${seen} ${sc.line ?? ""}`, final.staging.shots as unknown as ShotLike[], allThings));
     });

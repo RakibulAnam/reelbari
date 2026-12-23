@@ -119,7 +119,7 @@ export function fitScenes<T extends Line>(scenes: T[], b: Budget): { scenes: T[]
 import { aboutScript, deedOf, headingOf, labelOf, listRows, spokenOf } from "./spoken";
 import { beatScenes, readStoryboard, type Storyboard } from "./storyboard";
 
-export type ScriptLine = { n: number; label: string; narration: boolean; text: string; /** the headings and directions that stand before it, for staging it when no model does; `scene`: a heading */ before?: { text: string; scene?: boolean }[] };
+export type ScriptLine = { n: number; label: string; narration: boolean; text: string; /** the headings and directions that stand before it, for staging it when no model does; `scene`: a heading */ before?: { text: string; scene?: boolean }[]; /** the same after the very last line */ after?: { text: string; scene?: boolean }[] };
 export type Reading = {
   /** script: lines written to be spoken (speaker labels, scene headings, quoted lines). prose: an idea, an outline or unlabelled writing; the analysis decides which */
   kind: "script" | "prose";
@@ -171,6 +171,7 @@ function readRows(text: string, dashes: boolean): Rows {
     const narration = m ? NARRATOR_LABEL.test(m.label) : deed === "then";
     out.lines.push({ n: out.lines.length + 1, label: narration || !m ? "" : m.label, narration, text: said, ...(before.length ? { before } : {}) }); before = [];
   }
+  if (before.length && out.lines.length) out.lines[out.lines.length - 1].after = before;
   return out;
 }
 
@@ -256,8 +257,9 @@ export type ScriptFit = {
  */
 export function scriptFit(reading: Reading, limit: number): ScriptFit {
   type Item = { line: ScriptLine; pieces: ScriptLine[] };
-  const items: Item[] = reading.lines.map((line) => ({ line, pieces: exactPieces(line.text).map((text, i) => ({ ...line, text, ...(i ? { before: undefined } : {}) })) }));
-  const secs = (l: Item[]) => Math.round(spokenSeconds(l.flatMap((x) => x.pieces.map((p) => p.text))) * 10) / 10;
+  const items: Item[] = reading.lines.map((line) => ({ line, pieces: exactPieces(line.text).map((text, i, all) => ({ ...line, text, ...(i ? { before: undefined } : {}), ...(line.after && i < all.length - 1 ? { after: undefined } : {}) })) }));
+  // (what is done without a word takes about a second each, as pasted.ts gives it)
+  const quiet = (p: ScriptLine) => [...(p.before ?? []), ...(p.after ?? [])].filter((b) => !b.scene).length, secs = (l: Item[]) => Math.round((spokenSeconds(l.flatMap((x) => x.pieces.map((p) => p.text))) + l.reduce((n, x) => n + x.pieces.reduce((k, p) => k + quiet(p), 0), 0)) * 10) / 10;
   const count = (l: Item[]) => l.reduce((n, x) => n + x.pieces.length, 0);
   const over = (l: Item[]) => secs(l) > limit || count(l) > MAX_SCRIPT_LINES;
   const fullSeconds = secs(items), fits = !over(items);

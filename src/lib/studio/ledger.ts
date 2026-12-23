@@ -6,6 +6,19 @@ import type { SceneTimeline } from "../../remotion/schema";
  * what has changed on somebody's body and what the weather is. A thing stays true until the script changes it:
  * whoever got on a rickshaw is on it in every later shot until they get off. The stage takes this as fact
  * (ledger-stage.ts); the Director may add to it and never go against it. Pure data, Bangla and English.
+ *
+ * HOW TO USE IT
+ *   const L = readLedger(timeline)      once, before any staging; the same timeline always gives the same ledger
+ *   L.rides                             false: the story has no vehicle with somebody on it
+ *   L.scenes[i].start / .end            what is true as scene i opens and closes (State); `end` of i is `start` of i + 1
+ *   L.scenes[i].events                  what happens in between, in the order of the words (Ev): play these, invent none
+ *   L.scenes[i].moving / .parked        vehicle ids under way (the one in front first) / standing here; `.roadside`: people passed
+ *   ridesOn(state, who), roleOn(vehicle, who), aboardOf(vehicle)      who is on what, and who drives
+ *   namedIn(text, cast), thingNamed(text, things)                     the people and the thing some words are about
+ *   realWeather(text, names)            weather the words really have (a name or a figure of speech is none)
+ * A new kind of vehicle is a line in VEH, a new verb a word in its pattern (BOARD, ALIGHT, ...). A new kind of fact is a
+ * field of State, an Ev that changes it, and a story in scripts/check-storystate.ts. Where things are DRAWN is not
+ * decided here: cameras, sizes and spots belong to ledger-stage.ts (ridePlans, rideCams) and acts.ts.
  */
 export type VKind = "rickshaw" | "cycle" | "motorbike" | "cng" | "car" | "bus" | "truck" | "train" | "boat" | "launch" | "plane";
 export type Role = "drive" | "ride";
@@ -70,7 +83,7 @@ const LEARNS = re(/চালাতে\s+(?:শেখ|শিখ|পারে ন�
 const ALIGHT = re(/(?:থেকে|হতে)\s+(?:\S+\s+){0,3}(?:নাম(?!ে এক)|নেমে|লাফি)|\b(?:gets?|got|climb(?:s|ed)?|step(?:s|ped)?|jump(?:s|ed)?|hop(?:s|ped)?)\s+(?:down|off|out)\b|\bdismounts?\b|\balights?\b|\bleaves the (?:bus|train|rickshaw|car|boat)\b/i);
 const ALIGHT_BARE = re(/(?<!(?:বৃষ্টি|অন্ধকার|সন্ধ্যা|রাত)\s(?:\S+\s)?)(?:(?<![\u0980-\u09ff])নেমে(?=\s|,|$)|(?<![\u0980-\u09ff])নামে(?:ন)?(?=$|[,।])|নামল)/);
 const WAS_DRIVING = re(/চালাচ্ছিল|\bwas (?:driving|riding|pedall?ing)\b/i), WITH_IT = re(/(?:সাইকেল|বাইক|স্কুটার)(?:টা|টি)?\s(?:নিয়ে|ধরে)|\bwith (?:his|her|a|the) (?:bi)?(?:cycle|bike|motorbike|scooter)\b/i);
-const HALTED = re(/ঝুলে পড়া চেইন|চেইন\S*\sমাটিতে|থেমে (?:আছে|থাকে|রয়েছে)|থামা(?:\s|$)|থামানো|দাঁড়িয়ে (?:আছে|থাকে)|দাঁড় করা|পার্ক করা|চেইন\S*\s(?:\S+\s)?(?:পড়|ছিঁড়|খুল|ছেঁড়)|ছেঁড়া চেইন|পাংচার|বিকল|নষ্ট হয়ে|চাকা\S*\s(?:ফে|খুলে|বসে)|\bparked\b|\bstands? (?:still|by|at|beside|waiting|empty)\b|\bis stopped\b|\bhas stopped\b|\bbroken down\b|\bat a standstill\b|\bstuck\b|\bwaiting (?:at|by|for passengers)\b/i);
+const HALTED = re(/ঝুলে পড়া চেইন|চেইন\S*\sমাটিতে|থেমে (?:আছে|থাকে|রয়েছে)|থামা(?:\s|$)|থামানো|দাঁড়িয়ে (?:আছে|থাকে)(?!ন)|দাঁড় করা|পার্ক করা|চেইন\S*\s(?:\S+\s)?(?:পড়|ছিঁড়|খুল|ছেঁড়)|ছেঁড়া চেইন|পাংচার|বিকল|নষ্ট হয়ে|চাকা\S*\s(?:ফে|খুলে|বসে)|\bparked\b|\bstands? (?:still|by|at|beside|waiting|empty)\b|\bis stopped\b|\bhas stopped\b|\bbroken down\b|\bat a standstill\b|\bstuck\b|\bwaiting (?:at|by|for passengers)\b/i);
 const BROKEN = re(/ঝুলে পড়া চেইন|চেইন\S*\sমাটিতে|চেইন\S*\s(?:\S+\s)?(?:পড়|ছিঁড়|খুল|ছেঁড়)|ছেঁড়া চেইন|পাংচার|বিকল|নষ্ট|চাকা\S*\s(?:ফে|খুলে|বসে)|\bbr(?:eaks?|oke|oken) down\b|\bpunctur\w*|\bflat t[iy]re\b|\bchain (?:\w+ )?(?:comes?|came|falls?|fell|breaks?|broke|snaps?|snapped|slips?|is off|has come)\b|\bbroken chain\b|\bwon't (?:move|start)\b|\bstall(?:s|ed)\b/i);
 const STOP = re(/থামে(?! না)|থামিয়ে|থেমে (?:যায়|গেল|গেলেন|দাঁড়|পড়)|থামায়|থামান|থামাল|থামল|ব্রেক|(?:এসে|ঘাটে|স্টেশনে|ধারে) (?:দাঁড়া|থাম|ভেড়|ভিড়)|\bstop(?:s|ped)?\b|\bhalts?\b|\bbrakes?\b|\bpulls? (?:over|up|in)\b|\bcomes? to (?:a|the) (?:stop|halt)\b|\breach(?:es|ed)\b|\barrives?\b/i);
 const START = re(/ছুট(?:ছে|ে|তে|ল|লো|ছেন)|চলছে|চলতে (?:শুরু|থাকে)|চলে যাচ্ছে|চলল|এগিয়ে|ছেড়ে (?:দেয়|দিল|যায়|গেল)|(?<![\u0980-\u09ff])ছাড়ে|রওনা|যাচ্ছে|যাচ্ছেন|উড়ে চল|(?:রাস্তা|নদী|মাঠ|সেতু|গলি)\S* (?:দিয়ে|ধরে|বেয়ে|পার)|ভেসে (?:যায়|চল|যাচ্ছে)|\bspeed(?:s|ing)?\b|\brac(?:es|ing)\b|\brolls? (?:on|along|away|off)\b|\bmov(?:es|ing)\b|\bsets? off\b|\bpulls? (?:away|out)\b|\bdeparts?\b|\bstarts? (?:moving|off|again)\b|\bfl(?:ies|ying) (?:down|along|past)\b|\bhurtl\w+\b|\brush(?:es|ing)\b|\bglid(?:es|ing)\b|\bsails?\b|\bdrives? (?:off|away|on)\b|\brattl(?:es|ing)\b|\bbounc(?:es|ing) (?:down|along)\b|\bunder way\b|\bgo(?:es)? (?:down|along|through)\b/i);
@@ -78,7 +91,7 @@ const WALKS = re(/হেঁটে|হাঁট(?:ে|ছে|ছেন|েন|ল
 const REPAIRS = re(/(?:চেইন|চাকা|ইঞ্জিন)\S*\s(?:\S+\s){0,3}(?:ঠিক|সারা|লাগা|দেখে|দেখছ|তাকা|ধরে টান)|\b(?:fix(?:es|ing)?|repairs?|mends?|looks? at|checks?|kneels? (?:by|at)) (?:the |his |a |its )?(?:broken )?(?:chain|wheel|tyre|tire|engine)\b/i);
 const OVERTAKE = re(/ওভারটেক|(?:র|ের) (?:আগে|সামনে) (?:\S+ )?(?:চলে|ছুটে|বেরি|উঠে)|পাশ দিয়ে|\bpast\b|\bpasses\b|পাশ কাটিয়ে|পেছনে ফেলে|\bovertakes?\b|\bpulls? ahead\b/i);
 const CHASES = re(/পিছু (?:নে|নি|ধর)|ধাওয়া|তাড়া কর|(?:র|ের) (?:পেছনে|পিছনে) (?:\S+ )?(?:ছুট|ধাওয়া|আস|সাইকেল|চাল)|\bchas(?:es|ing)\b|\bfollow(?:s|ing)\b|\bpursu\w+|\bcatch(?:es|ing) up\b|\b(?:races|pedals|rides|speeds) after\b/i);
-const TWO = re(/দুজন|\b(?:both|the two)\b/i), NEVER_STOPS = re(/থামে না|\b(?:does not|doesn't|never|not) stop\b/i), UPRIGHT = re(/দাঁড়িয়ে|\bstand/i), GOING = re(/যাচ্ছে|চড়ে|করে|\b(?:rides?|riding|travel)/i), CRANKS = re(/প্যাডেল|বৈঠা|\bpedal|\brow|\bat the wheel/i), OARS = re(/বৈঠা|\brow|\bpaddl/i);
+const TWO = re(/দুজন|\b(?:both|the two)\b/i), NEVER_STOPS = re(/থামে না|\b(?:does not|doesn't|never|not) stop\b/i), UPRIGHT = re(/দাঁড়িয়ে|\bstand/i), GOING = re(/যাচ্ছে|চড়ে|করে|\b(?:rides?|riding|travel)/i), CRANKS = re(/প্যাডেল|বৈঠা|\bpedal|\brow|\bat the wheel/i), OARS = re(/বৈঠা|\brow|\bpaddl/i), GRIPS = re(/হ্যান্ডেল\S*\s(?:\S+\s){0,2}ধর|\b(?:holds?|holding|grips?|gripping|takes?)\s(?:\S+\s)?handlebars?\b/i);
 const BOTH = re(/দুজন|দুইজন|দু'জন|(?<![\u0980-\u09ff])(?:ওরা|তারা|সবাই|তিনজন)|\bboth\b|\bthey\b|\bthe two\b|\ball (?:of them|three)\b|\beveryone\b|\beverybody\b/i);
 const JOINS = re(/^\s*(?:আর|ও|এবং|,|and|&)?\s*$/i), SEAT_WORDS = re(/হুড|(?:পেছনের|পিছনের|পাশের) সিট|সিটে|\b(?:the hood|back seat|the seat|passenger seat)\b/i), OTHER_SEAT = re(/চেয়ার|বেঞ্চ|খাট|মাটিতে|মেঝে|ঘাস|গাছ|\b(?:chair|bench|ground|floor|bed|sofa|tree|table)\b/i), OFF_IT = re(/নেমে|ঝুঁকে|হাঁটু|\b(?:kneel\w*|crouch\w*|bend\w*)\b/i), STANDS_BY = re(/রাস্তার (?:পাশে|ধারে)|\b(?:by|at) the (?:road|side)|\broadside\b/i);
 const SHE_HE = re(/(?<![\u0980-\u09ff])(?:সে|তিনি)(?=\s|$)|\b(?:he|she)\b/gi);
@@ -266,6 +279,9 @@ function readOnce(t: Pick<SceneTimeline, "scenes" | "characters" | "things">, us
           else if (STOP.test(part) && !NEVER_STOPS.test(part)) { if (v.moving) { events.push({ do: "stop", v: v.id }); moves(v, false, false); halt = true; } }
           else if (START.test(part) && !boards && !WALKS.test(part.slice(0, V.at)) && !/^(?:beside|behind|from)$/.test(h.how)) { if (!still) moves(v, true); else { events.push({ do: "start", v: v.id }); moves(v, true, false); } if (v.driver || v.riders.length) rides = true; }
         } else if (drives && many.length && CRANKS.test(part)) { const v = ridesOn(end, many[0]) ?? lastV ?? Object.values(end.vehicles).filter((x) => x.here && !x.driver).at(-1) ?? vehicle({ kind: OARS.test(part) ? "boat" : "cycle", generic: false }, many[0]); found(many[0], v, "drive"); if (!HALTED.test(all)) moves(v, true); lastV = v; }
+        // hands on the handlebar of the bicycle just named: they ride it, and "on the back seat" said of it is its own back seat, not the one of the rickshaw left behind
+        else if (!no && !V && many.length && GRIPS.test(part) && lastV && SELF.test(lastV.kind)) { found(many[0], lastV, "drive"); if (!HALTED.test(all)) moves(lastV, true); }
+        else if (!no && !V && sitting && many.length && pillion && SEAT_WORDS.test(part) && SEATED.test(part) && !OTHER_SEAT.test(part) && lastV && SELF.test(lastV.kind) && lastV.id !== sitting.id) for (const w of many) found(w, lastV, "ride");
         else if (!no && !V && !sitting && many.length && SEATED.test(part) && !OTHER_SEAT.test(part) && (lastV && !SELF.test(lastV.kind) || SEAT_WORDS.test(part) && (lastV ??= Object.values(end.vehicles).filter((x) => x.here).at(-1)))) for (const w of many) found(w, lastV!, "ride");
         else if (!no && !V && !sitting && nom.length && pillion && !WALKS.test(part) && lastV && lastV.moving) for (const w of many) found(w, lastV, "ride");
         else if (!no && sitting && !V && many.length) {

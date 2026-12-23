@@ -64,7 +64,7 @@ type Part = Record<string, unknown>;
 const P = (shape: string, x: number, y: number, w: number, h: number, color: string, more: Part = {}): Part => ({ shape, role: "detail", x, y, w, h, color, ...more });
 const tone = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16), f = (v: number) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))); return `#${[n >> 16, (n >> 8) & 255, n & 255].map((v) => f(v).toString(16).padStart(2, "0")).join("")}`; };
 const COLOURS: [RegExp, string][] = [[/\bred\b|লাল/i, "#c8382c"], [/sky ?blue|আকাশি/i, "#5db6e8"], [/\bblue\b|নীল/i, "#2f62b0"], [/black|কালো/i, "#23222b"], [/yellow|হলুদ/i, "#eebb2e"], [/gold|সোনা/i, "#e0ab2c"], [/silver|steel|রুপা/i, "#b9c1ca"], [/green|সবুজ/i, "#3f8f55"], [/white|সাদা/i, "#f1ede2"], [/brown|বাদামি/i, "#7c5233"], [/pink|গোলাপি/i, "#e58aa6"]];
-export const colourIn = (words: string, d: string) => COLOURS.find(([re]) => re.test(words))?.[1] ?? d;
+export const colourIn = (words: string, d: string) => /* the colour named first is the thing's own (a black wig with a blue clip is black) */ COLOURS.map(([re, c]) => ({ at: words.search(re), c })).filter((q) => q.at >= 0).sort((a, b) => a.at - b.at)[0]?.c ?? d;
 /** The parts of a worn thing, coloured by its words. `h` is its canvas against a person's height, `k` its canvas in head radii when worn. */
 export function wornParts(kind: WornKind, what: string): { parts: Part[]; height: number } {
   const c = colourIn(what, kind === "wig" ? "#2b1d18" : kind === "helmet" ? "#c8382c" : kind === "ring" || kind === "medal" ? "#e0ab2c" : kind === "bag" ? "#8a5a34" : "#3b3f52"), d = tone(c, -0.3), l = tone(c, 0.35);

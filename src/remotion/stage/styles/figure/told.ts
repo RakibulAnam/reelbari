@@ -20,7 +20,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 /** each bicycle of the picture cut to its own rider, as big as the picture has room for */
 export function toldFleet(t: SceneTimeline, actors: ActorNow[], tr: Travel): Travel {
   const fit = (v: Travel): Travel => {
-    if (v.carrier !== "cycle" || !v.big) return v; const who = actors.find((a) => { const o = onVehicle(a.spot); return o?.v === idOf(v) && o.drives; }); if (!who) return v;
+    if (v.carrier !== "cycle" || !v.big) return v; /* (it does not change its size when they get off) */ const id = actors.find((a) => { const o = onVehicle(a.spot); return o?.v === idOf(v) && o.drives; })?.who ?? v.driver ?? v.fit; if (!id) return v; const who = actors.find((a) => a.who === id) ?? ({ who: id, tall: 1, scale: 1 } as ActorNow);
     const k = v.size ?? 1, q = fitted(t, [{ ...who, spot: "cycle.driver" }], { ...v, big: v.big / k, size: 1 }); return q?.big ? { ...v, big: Math.round(q.big * k * 100) / 100 } : v;
   };
   const head = fit(tr); return tr.with ? { ...head, with: tr.with.map(fit) } : head;
