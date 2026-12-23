@@ -19,6 +19,10 @@ export const RIDE_YAW = 66;
 /** the turn that shows this body best for what it does: people three-quarter, long animals nearly from the side, a sleeper from the side */
 export function viewOf(f: Frame, asked?: number): View {
   if (asked !== undefined) return { yaw: asked };
+  // half way through turning round they face us
+  const v = sideOf(f); return f.front ? { ...v, yaw: v.yaw * (1 - f.front) } : v;
+}
+function sideOf(f: Frame): View {
   // somebody who points, gives or walks is turned further, so the arm and the stride are seen
   const b = f.body, side = b.form === "level" ? 62 : b.form === "bird" ? 58 : b.form === "fish" || b.form === "snake" ? 68 : b.barrel ? 56 : mix(30, 62, f.kneels ? Math.max(0.75, f.forward) : f.forward);
   if (f.post === "lie" && !b.head.onBody && !b.barrel) return { yaw: mix(side, 82, f.settle), pitch: 6 * f.settle };

@@ -179,6 +179,14 @@ export function statesAt(track: StateTrack | null | undefined, shot: number, who
   return s;
 }
 
+/** the states somebody can SEE, as words for the body's recipe (recipe/body.ts draws them, in every style) */
+export function bodyMarks(s: StateSet, eye?: { color: string; strength: number } | null): string[] {
+  const out: string[] = [];
+  if (s.wet) out.push("wet"); if (s.muddy) out.push(`muddy:${s.muddy > 0.8 ? 1 : 0.5}`); if (s.torn) out.push(`torn:${s.torn}`); if (s.bandaged) out.push(`bandaged:${s.bandaged}`);
+  if (s.black_eye) out.push("black_eye"); if (s.holud) out.push("holud"); if (s.stained) out.push("stained"); if (eye && eye.strength > 0.3) out.push(`possessed:${eye.color}`);
+  return out;
+}
+
 /** How wet a body still looks `shotsSince` shots after it was soaked: dripping, then damp, then dry-looking. */
 export const dryAt = (shotsSince: number) => Math.max(0.25, 1 - Math.max(0, shotsSince) * 0.25);
 

@@ -74,6 +74,14 @@ PAINT ON A PART (what makes an object look finished with few parts)
 SEVERAL OF THE SAME (three cans, a row of bottles, a pile of fish, a stack of books)
 - Draw ONE of it filling the canvas, and add "repeat": { "count": 3, "layout": "pyramid" } (row = side by side, stack = one on another, pyramid, pile = a loose heap). The program arranges the copies, and each can flies off whole when the stack is hit. Never draw the copies yourself. The ONE you draw is the thing alone: whatever the pile stands on (a stool, a crate, a plank, a table) is NOT drawn, even when the description mentions it, or it would be repeated under every copy.
 
+PARTS THAT MOVE BY THEMSELVES (only when it really has one: a lid, a drawer, a door, a wheel, a fan's blade, a clock's hand, a crank)
+- Give that part "move": { "k", "x", "y", ... }, x and y the point it turns about, in canvas units. k is one of: swing (opens by "amount" degrees about that point: a lid on its hinge, a lever), hinge (opens like a door or a book cover, about the upright edge at x, "amount" 40 to 80), slide (opens by "dx", "dy": a drawer), spin (goes round and round, "rate" turns a second: a wheel, a clock hand), orbit (a ceiling fan's blade, drawn lying to the right of its pole), beat (to and fro by "amount" degrees, "rate" times a second: a pendulum, a needle), show / hide (there only while it is open / shut: what is inside a box).
+- Everything that moves together has the SAME "move". Draw it at rest: the lid shut, the drawer in.
+
+A PICTURE (a photo, a painting, a child's drawing, a map, chalk marks, a stain, a poster with words)
+- Do not draw it from parts. Answer with "picture": { "kind": photo | painting | drawing | map | worldmap | chalk | writing | stain | prints, "items": [...], "text"?, "back"? (words written on its back), "wrapped"? true, "faded"? true }.
+- Each item: { "what": "person" or one plain English noun (palm tree, pond, door, bench, boat, house, sun, bag), "who"?: the id of a person of the story who is in it, "x": 0..1 across, "y": 0..1 down to its foot, "size": 0..1 of the picture's height, "color"?, "young"?: true for a child or somebody shown as a child, "old"?, "female"?, "pose"?: sit | wave, "holds"?: a noun, "holdsColor"? }. 2 to 6 items; what the story turns on is big and clear. The program paints them, and gives the story's people their own faces and clothes.
+
 AN OBJECT (not alive)
 - Silhouette first: ONE or TWO big body parts with the object's real outline and proportions (a can is twice as tall as wide; a bat is long and thin; a plate seen from the side is a wide flat oval with the food heaped on it). Then its two or three telling features. 3 to 9 parts: every part must be something you could point at and name. No face, no eyes, no mouth.
 - Draw it from the side or the front, the way a child would know it at once, upright as it stands or is held.
@@ -93,7 +101,7 @@ ${OBJECTS}
 A creature, drawn well:
 ${compact(EXAMPLE)}
 
-Return ONLY JSON: { "id", "look", "what", "height", "motion", "seeThrough", "glow", "repeat"?, "parts": [...] }`;
+Return ONLY JSON: { "id", "look", "what", "height", "motion", "seeThrough", "glow", "repeat"?, "parts": [...], "picture"? }`;
 }
 
 /** `order`: what the studio asks of this design (a prop of a given size, the palette's accent colour). */

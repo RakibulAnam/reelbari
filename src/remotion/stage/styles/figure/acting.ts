@@ -12,6 +12,7 @@ export function actingFor(n: FigNow, body: Body, px: number): Acting {
   if (body.form === "level" && n.a.spot?.endsWith(".mouth")) { act.post = "sit"; act.settle = 1; act.walk = undefined; }
   if (n.held && act.hold?.[0]) act.hold = [{ ...act.hold[0], size: n.held.size / px }];
   if (n.held && !act.hold) act.hold = [{ what: "thing", size: n.held.size / px }];
+  if (n.by && act.hold) act.hold = act.hold.map((h) => ({ ...h, by: n.by! }));
   if (n.reach?.length && !act.ride) {
     // the body turns a little as an arm goes out, so the point is found on it as it will stand
     const probe = solve(body, act, n.sec), v = viewOf(probe);

@@ -8,7 +8,7 @@ import { eraAt } from "./eras";
 import { minorsOf } from "./contract";
 // play.ts imports this module too (contactsFor, contactsNear): the cycle is safe only because both sides use the
 // other's exports inside function bodies. Keep it that way: no top-level call of castAt here, nor of contactsFor there.
-import { castAt, type ActorNow } from "./play";
+import { castAt, paced, type ActorNow } from "./play";
 import type { Staging } from "./types";
 import { setMotionCues } from "./setmotion";
 import { pathContacts } from "./travel";
@@ -168,8 +168,9 @@ function compute(tl: SceneTimeline, st: Staging, fps: number): Contact[] {
         const dist = Math.hypot(to.x - from.x, to.y - from.y), dur = Math.max(10, dist / 11);
         if (dist < 40) continue;
         const every = (dur * 75) / dist, stomp = heavy && STOMP_MOODS.has(mood);
-        for (let u = every; u < dur - 1; u += every) {
-          const e = u / dur;
+        for (let u0 = every; u0 < dur - 1; u0 += every) {
+          // (a walk gets going and stops with weight: the foot falls when it has come that far)
+          const e = u0 / dur; let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (paced(mid, dur) < e) lo = mid; else hi = mid; } const u = lo * dur;
           push({ f: k.f + u, shot: i, kind: stomp ? "stomp" : "step", x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, strength: (stomp ? 0.45 : 0.15) * Math.max(0.6, to.scale), by: who, source: "walk" });
         }
       }

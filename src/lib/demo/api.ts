@@ -21,7 +21,7 @@ import { dropDemoJobs } from "../jobs/store";
 import { MAX_REWRITES, rewriteInput } from "../script";
 import { ALREADY_REEL, saveDraft } from "../draft-save";
 import { anotherAsk, linkStock, StockBody, storyFor } from "../stock";
-import { MAX_REGENERATIONS, MAX_VERSIONS, NOT_MADE, REEL_BUSY, settle, VERSION_GONE, versionsMade, versionsView } from "../versions";
+import { NOT_MADE, REEL_BUSY, settle, VERSION_GONE, versionsView } from "../versions";
 import { wait } from "./index";
 import { newId, now, read, tx, type DemoProject, type DemoRender } from "./store";
 
@@ -205,40 +205,6 @@ export function chargeDemoReel(userId: string, projectId: string): { type: "cred
   return c;
 }
 
-/**
- * A new version from what the user asked to change. Two per reel, already paid for by the reel's credit. Only
- * what the change touches is made again (src/lib/revise.ts).
- */
-export const demoRegenerate = guard(async (req: Request, id: string) => {
-  const u = await me();
-  const body = (((await readJson(req, 512 * 1024)) ?? {})) as { feedback?: unknown };
-  const feedback = typeof body.feedback === "string" ? body.feedback.trim().slice(0, 600) : "";
-  settleDemoProject(id);
-  const project = ownProject(u.id, id);
-  if ((project.stage ?? "approved") === "script") return err(409, "Make the reel first.");
-  if (feedback.length < 4) return err(400, "Say what should change, in a few words.");
-  const full = `A reel can be made again ${MAX_REGENERATIONS} times. You have used both.`;
-  if (versionsMade(project) >= MAX_VERSIONS) return err(429, full);
-  // the change text gets the same free harm guard as the topic, before the AI call is spent
-  screenChange(feedback);
-  await spendAiCall(u.id, "regen");
-  const profile = read((db) => db.profiles.find((p) => p.id === u.id)!);
-  const onTrial = project.charge ? project.charge.type === "trial" : profile.credits === 0;
-  const { reviseReel } = await import("../revise");
-  const { timeline, scope } = await work({ budgetMs: DRAFT_BUDGET_MS, tag: id }, () => reviseReel(SceneTimelineSchema.parse(project.timeline), project.prompt, feedback, onTrial));
-  // added to what is there now: the change took a minute or more (src/lib/reels.ts)
-  const n = tx((db) => {
-    const p = db.projects.find((x) => x.id === id);
-    if (!p || versionsMade(p) >= MAX_VERSIONS) return null;
-    const had = p.versions?.length ? p.versions : [{ n: 1, timeline: p.timeline, feedback: null, created_at: p.updated_at }], made = versionsMade(p) + 1;
-    Object.assign(p, { timeline, title: timeline.title, versions: [...had, { n: made, timeline, feedback, scope, created_at: now() }], versions_made: made, updated_at: now() });
-    return made;
-  });
-  if (!n) return err(429, full);
-  const fresh = ownProject(u.id, id);
-  return NextResponse.json({ timeline, version: n, scope, ...versionsView(fresh) });
-});
-
 /** The user looks at one of the versions, or says which one to keep. */
 export const demoVersion = guard(async (req: Request, id: string) => {
   const u = await me();
@@ -316,7 +282,7 @@ export function renderView(r: DemoRender) {
     video_url = status === "done" ? `/showcase/${canonicalTemplate(r.template)}-9x16.mp4` : null;
   }
   // the demo hides a video after a day like the live app; its file on this machine is left for the owner to remove
-  return visibleRender({ id: r.id, project_id: r.project_id, status, progress: Number(progress.toFixed(3)), video_url, watermark: r.watermark, charge_type: r.charge_type, error, created_at: r.created_at, updated_at: r.created_at, expires_at: status === "done" ? expiresAt(r.created_at) : null });
+  return visibleRender({ id: r.id, project_id: r.project_id, status, progress: Number(progress.toFixed(3)), video_url, watermark: r.watermark, charge_type: r.charge_type, refunded: false, error, created_at: r.created_at, updated_at: r.created_at, expires_at: status === "done" ? expiresAt(r.created_at) : null });
 }
 
 export const demoStartRender = guard(async (req: Request) => {

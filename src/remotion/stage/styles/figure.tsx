@@ -65,10 +65,14 @@ export type FigNow = {
   floorPx?: number;
   /** hands that touch something: a point of the stage, px, and how far they are on their way (0..1) */
   reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
+  /** the hand that holds (the near one, 0, when it is not said) */
+  by?: 0 | 1;
+  /** draw this limb alone: the near arm of whoever is behind in a hug, over the one they hold */
+  only?: string;
   /** what was spilled on their clothes stays there */
   stain?: boolean;
   /** the thing in the hand, drawn with its grip at (0, 0) and its top up, in stage px; `size` its longer side; `turn` extra degrees */
-  held?: { node: React.ReactNode; size: number; turn?: number } | null;
+  held?: { node: React.ReactNode; size: number; turn?: number; /** a picture is held level by its lower edge: what is on it is there to be seen */ level?: boolean } | null;
   /** worn on its own by now (a wig back on): drawn round (0, 0) for a head of 1 px radius times `r` */
   worn?: { key: string; joint: "head" | "neck" | "hand" | "shoulder"; node: (r: number) => React.ReactNode }[];
   /** a head is never turned further than this from the viewer, however far the body turns (degrees): a style whose faces only work in three-quarter view */
@@ -118,6 +122,7 @@ export const alone = (d: ActorDraw): FigNow => ({ recipe: recipeOf(d.char), sec:
 const recent = new Map<string, Fig>();
 /** The groups of one actor at one moment. Never throws on a recipe that was read by readRecipe. */
 export function figureAt(n: FigNow): Fig {
+  if (n.only) { const f = figureAt({ ...n, only: undefined }); return { ...f, shadow: null, groups: f.groups.filter((g) => g.name === n.only) }; }
   const body = bodyOf(n.recipe), px = unitPx(n.a, body), act = n.acting ?? actingFor(n, body, px);
   const key = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(2)}|${n.sec.toFixed(3)}|${n.held ? 1 : 0}|${n.worn?.length ?? 0}${n.stain ? "s" : ""}${n.headYaw ?? ""}|${JSON.stringify(act)}`, had = recent.get(key);
   // the drawing is the same; what is in the hand moves by itself
@@ -142,12 +147,32 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
     const call = n.reach?.some((q) => q.ear && q.by === h.grasper && q.k > 0.5) && !b0(n), dx = t.x - o.x, dy = t.y - o.y, l = Math.hypot(dx, dy), rot = call ? fig.head.rot - 14 : l < 0.12 ? 0 : (Math.atan2(dx, -dy) * 180) / Math.PI * Math.min(1, (l - 0.12) / 0.2);
     const arms = fig.frame.limbs.filter((q) => q.limb.use === "arm"), arm = g.by === "mouth" || g.by === "beak" ? null : arms.find((q) => { const e = q.points[q.points.length - 1]; return Math.hypot(e[0] - g.root[0], e[1] - g.root[1], e[2] - g.root[2]) >= 0 && q.points[0].every((c, i) => Math.abs(c - g.root[i]) < 1e-6); });
     const name = arm && groups.some((q) => q.name === arm.limb.id) ? arm.limb.id : groups.some((q) => q.name === "head") ? "head" : "torso";
-    heldOn.set(name, [{ node: n.held.node, x: p[0], y: p[1], rot: rot + (Math.max(-24, Math.min(24, rot)) - rot) * out + (n.held.turn ?? 0) }]);
+    // a phone at an ear lies along the jaw of the head as it is drawn: from the ear down, clear of the eyes, as long as that takes
+    if (call) { const R = fig.head.r, c = Math.cos((fig.head.rot * Math.PI) / 180), s = Math.sin((fig.head.rot * Math.PI) / 180), u = -0.5 * R, w = 0.42 * R, k = Math.max(0.6, Math.min(2.4, (1.2 * R) / Math.max(1, n.held.size))); heldOn.set(name, [{ node: <g transform={`scale(${k.toFixed(2)})`}>{n.held.node}</g>, x: fig.head.x + u * c - w * s, y: fig.head.y + u * s + w * c, rot: fig.head.rot }]); continue; }
+    let turn = rot + (Math.max(-24, Math.min(24, rot)) - rot) * out + (n.held.turn ?? 0), x = p[0], y = p[1];
+    // seen, not swallowed: what the fist would hide sticks out of it, on the side away from the forearm
+    const word = String(n.a.held ?? ""), limb = arm && fig.frame.limbs.find((q) => q.limb.id === arm.limb.id);
+    if (n.held.level) {
+      // by the corner nearest the arm that holds it, so that neither the sleeve nor the fist lies over what it shows
+      turn = Math.max(-7, Math.min(7, rot * 0.2)) + (n.held.turn ?? 0); if (limb) { const s = fig.at(limb.points[0]), e = fig.at(limb.points[limb.points.length - 2]), dx = fig.head.x - s[0], to = Math.abs(dx) > n.held.size * 0.1 ? dx : p[0] - e[0]; x += Math.sign(to || 1) * n.held.size * 0.36; }
+    }
+    // held out to somebody it stands upright over the hand, between the two
+    else if (limb && (n.reach ?? []).some((q) => !q.ear && q.by === h.grasper && q.k > 0.4) && !/bag|basket|case|bucket|lantern|cane|staff|stick|broom|pole|spear|lathi|oar/i.test(word)) { turn = Math.max(-8, Math.min(8, rot * 0.2)) + (n.held.turn ?? 0); { const e = limb.limb.end * fig.px; y -= e * Math.max(0.7, Math.min(1.7, 2.4 - (n.held.size / e) * 0.35)); /* (something small stands clear of both fists) */ } }
+    else if (limb && !call && !/bag|basket|case|bucket|lantern|cane|staff|stick|broom|pole|spear|lathi|oar/i.test(word) && n.held.size < 0.5 * fig.px * fig.frame.body.H) {
+      const e = fig.at(limb.points[limb.points.length - 1]), q = fig.at(limb.points[limb.points.length - 2]), R = limb.limb.end * fig.px * 1.5, S = n.held.size, back = (Math.atan2(q[0] - e[0], -(q[1] - e[1])) * 180) / Math.PI, near = Math.hypot(q[0] - e[0], q[1] - e[1]) / Math.max(1, R);
+      const d = ((turn - back + 540) % 360) - 180, want = 62 * Math.min(1, near); if (Math.abs(d) < want) turn = back + (d < 0 || (d < 8 && back > 0) ? -want : want);
+      // (nor lost behind a chin or a long beard: it leans out to the front there)
+      { const u = (turn * Math.PI) / 180, m = R * 0.6 + S * 0.4, dx = x + Math.sin(u) * m - fig.head.x, dy = y - Math.cos(u) * m - fig.head.y, r = fig.head.r * 1.45, w = Math.max(0, Math.min(1, (r - Math.hypot(dx, dy)) / (r * 0.35))); turn += (68 - turn) * w; }
+      const out2 = Math.max(0, Math.min(R * 0.95, R * 1.15 - S * 0.22)), u = (turn * Math.PI) / 180; x += Math.sin(u) * out2; y -= Math.cos(u) * out2;
+    }
+    heldOn.set(name, [{ node: n.held.node, x, y, rot: turn }]);
   }
   for (const w of n.worn ?? []) {
     const h = fig.head, j = fig.frame.joints, at: P2 = w.joint === "head" ? [h.x, h.y] : fig.at(w.joint === "hand" ? j.graspers[0].at : j.contacts.chin.at), name = w.joint === "hand" && groups.some((g) => g.name === "arm0") ? "arm0" : w.joint === "head" && groups.some((g) => g.name === "head") ? "head" : "torso";
     wornOn.set(name, [...(wornOn.get(name) ?? []), { key: w.key, x: at[0], y: at[1], rot: w.joint === "head" ? h.rot : 0, node: w.node(h.r) }]);
   }
+  // the far hand holds something out: that arm goes before the chest, or a stout body would hide what it is all about
+  if (n.held && n.by === 1 && (n.reach ?? []).some((q) => q.by === 1 && q.k > 0.3)) { const i = groups.findIndex((g) => g.name === "arm1"), j = groups.findIndex((g) => g.name === "torso"); if (i >= 0 && i < j) { const q = [...groups]; q.splice(j, 0, q.splice(i, 1)[0]); groups = q; } }
   return groups.map((g) => ({ ...g, held: heldOn.get(g.name) ?? [], worn: wornOn.get(g.name) ?? [] }));
 }
 

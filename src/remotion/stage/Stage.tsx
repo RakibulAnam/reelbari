@@ -13,9 +13,10 @@ import { CENTRE, SKY, TitleCard, VfxLayer, WeatherLayer, bubbleFade, type Anchor
 import { Life } from "./life";
 import { EmoteMark, comicPen } from "./emote";
 import { ComicLayer, contactsOf, type Contact, type Draw } from "./comic";
-import { aliveOn, alive, ageLook, stoopPose } from "./alive";
+import { aliveOn, alive, ageLook, dartAt, stoopPose } from "./alive";
+import { perform } from "./perform";
 import { GRADE_K, dayGrade, styleKeyOf, timeOfDayOn, toneLook, weatherIntensityOn } from "./grade";
-import { HOLDS, type ActorDraw, type Held, type Pose } from "./rig";
+import { HOLDS, POSES, type ActorDraw, type Held, type Pose } from "./rig";
 import { CAPTION_TOP } from "./frame2d";
 import { shotFrame, type ShotFrame } from "./shotframe";
 import { WORD_FACE_MARGIN, bubbleSpot, captionTop, emoteSpot, faceRect, fxSpot, type Rect } from "./screenfit";
@@ -27,7 +28,7 @@ import { carrierAnchor } from "./travel";
 import { placeLight } from "../place/light";
 import type { PlacePlan } from "../place/types";
 import { poseNow } from "./styles/figure/acting";
-import { recipeFor } from "./styles/figure/where";
+import { hugsIn, recipeFor } from "./styles/figure/where";
 import { acting, bodyOf } from "./styles/figure/late";
 import { Filtered } from "./filtered";
 import type { Light } from "./types";
@@ -48,11 +49,14 @@ import { minorsOf } from "./contract";
 import { AgePoof, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
 import { BRANCH, layoutSet, type SetPlan } from "./catalog";
 import { Blackout, glowsOf } from "./blackout";
+import { WALL_SHADE, before, mirrorPx, inGlass, isMirror, isScreen, shadeAct, shadeCast, shadeSlope, type GlassNow } from "./shades";
+import { GlassView, GroundShade, WallShade, paneBack, paneOf, type Pane } from "./shadesview";
 import { wornParts } from "./worn";
 import { PropDraw, type PropPlan } from "../prop";
 import { partPoint } from "./steps";
 import { CreatureDraw, creatureSocket, HerdDraw, SwarmDraw, creatureGaitNow, creaturePlanOfThing, creatureScaleFor } from "../creature";
-import { heldScale, pieceScale, planOfThing, propShows, propStateOf } from "./propwire";
+import { TV_SHOW } from "../prop/picture";
+import { heldScale, muralPx, pieceScale, planOfThing, propShows, propStateOf } from "./propwire";
 import { gripFor } from "../character/hands/grips";
 import { replacedPieces } from "./events";
 import { DRESSINGS, PieceStates, ShotEvents, TransformDressing, TransformView, shotTransform } from "./eventsview";
@@ -182,31 +186,36 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const crCtx = { tone: pl.staging?.tone?.preset === "spooky_comic" ? "spooky_comic" : pl.tone?.register, intensity: pl.tone?.cap?.creatures ?? pl.tone?.intensity, minor: actors.some((a) => minors.has(a.who)), ...(eraNow !== undefined ? { era: eraNow } : {}) };
   /** what only the stage can draw for people painted from their recipes (styles/figure.tsx) */
   const figDraw: FigDraw = {
-    thing: (id, px) => { const t0 = things.get(id); if (!t0) return null; const size = px(t0), plan = propOf(t0); if (plan) { const k = Math.min(heldScale(plan) * gripFor(plan.hold ?? "thing").scale, (size * 1.25) / Math.max(1, plan.w, plan.h)); return { node: propArt(plan, k, `h${id}`, { anchor: "grip", noUnder: true }), size: k * Math.max(plan.w, plan.h) }; } return { node: <g transform={`translate(0 ${(size * 0.3).toFixed(1)})`}><ThingView thing={t0} medium={style.thing} px={size} f={g} shadow={false} /></g>, size }; },
+    thing: (id, px) => { const t0 = things.get(id); if (!t0) return null; const size = px(t0), plan = propOf(t0); if (plan) { const k = Math.min(heldScale(plan) * gripFor(plan.hold ?? "thing").scale, (size * 1.25) / Math.max(1, plan.w, plan.h)); return { node: propArt(plan, k, `h${id}`, { anchor: "grip", noUnder: true }), size: k * Math.max(plan.w, plan.h) }; } return { node: <g transform={`translate(0 ${(size * (t0.picture ? 0.09 : 0.3)).toFixed(1)})`}><ThingView thing={t0} medium={style.thing} px={size} f={g} shadow={false} /></g>, size }; },
     worn: (id, kind, px) => <ThingView thing={(id ? things.get(id) : undefined) ?? ({ id: kind, what: kind, motion: "still", seeThrough: 0, glow: null, repeat: null, voice: "", ...wornParts(kind as Parameters<typeof wornParts>[0], kind) } as unknown as Thing)} medium={style.thing} px={px} f={g} shadow={false} />,
     repaint: (n, key) => (style.paint ? restyle(n, style.paint, ctx, key) : n),
   };
   // further back first; whoever holds something up to another one's face is in front of them, or the arm would be hidden
   const shows = (a: ActorNow) => { const c = recipeFor(timeline, a.who) ? pl.touch?.[a.who] : undefined, [id, part] = (c?.target ?? "").split("."); return c && (c.k ?? 0) > 0.02 && id !== "self" && /mouth|face|eyes|ear|cheek|forehead|front/.test(part ?? "") ? 60 : 0; };
   const nearer = (a: ActorNow, b: ActorNow) => a.y + shows(a) - b.y - shows(b);
+  /** somebody drawn a second time, as their own shadow or in a glass: the body alone, in `pose` when it does something its owner does not */
+  let copy: { pose?: Pose; only?: string } | null = null;
+  const drawCopy = (a: ActorNow, pose?: Pose) => { copy = { pose }; try { return drawActor({ ...a, clip: undefined, tune: undefined, variant: undefined, emote: null, ...(pose ? { pose, held: null } : {}) } as ActorNow); } finally { copy = null; } };
+  /** in a hug the near arm of whoever is behind goes round the one in front: that arm is drawn once more, over both */
+  const roundThem = () => [...hugsIn(pl.touch, actors)].flatMap(([w, h]) => { const a = actors.find((q) => q.who === w)!, b = actors.find((q) => q.who === h.with)!; if (h.k < 0.2 || nearer(a, b) > 0 || (nearer(a, b) === 0 && actors.indexOf(a) > actors.indexOf(b))) return []; try { copy = { only: "arm0" }; const arm = drawActor(a); /* (and never over the face of a small one) */ copy = { only: "head" }; return [<g key={`round${w}`}>{arm}{drawActor(b)}</g>]; } finally { copy = null; } });
   const drawActor = (a: ActorNow, zoom?: unknown) => {
-    // a speaker who is only standing or sitting talks with their hands
     const speaking = speaker?.who === a.who && talking;
     // a body a bind holds (a carrier's hands on the child on his shoulders, the child holding on) keeps the bind's
-    // arms: no talking hands, no breathing sway, no role idle or role props on top of it
+    // arms: no performance, no role idle or role props on top of it
     const boundW = links.bodies[a.who]?.w ?? 0;
-    const idle = !page && /* (a panel is a face: a hand that talks would cut across it) */ a.pose.armN[1] < 70 && a.pose.lean > -40 && boundW < 0.5;
     // contract v2: an age greys the hair and bends the back; the alive layers breathe, shift weight, blink and glance
     const aged = ageLook(a.tune?.age);
     const stooped = stoopPose(a.pose, aged.stoop);
     const al = live && !a.thingPx ? alive({ seed: pl.seed, who: a.who, g, fps: timeline.fps, mood: a.mood, pose: stooped, look: a.look, walking: a.walking, speakerAhead: speaker && speaker.who !== a.who && talking ? (speaker.x - a.x) * a.face : undefined }) : null;
-    const pose0 = al && boundW < 0.5 ? al.pose : stooped;
-    const poseS = speaking && idle ? { ...pose0, armN: [pose0.armN[0] + 22 + Math.sin(frame / 5) * 8, pose0.armN[1] + 62 + Math.sin(frame / 4) * 16] as [number, number], head: pose0.head + Math.sin(frame / 6) * 3 } : pose0;
+    const pose0 = stooped, dart = al ? dartAt(pl.seed, a.who, g, timeline.fps, a.mood) : [0, 0];
     // a rider's hands stay on the handlebar and feet on the pedals whatever the layers above did (ride.ts)
     const D = a.ride ? dimsFor(a.fig) : null;
-    const poseR = a.ride && boundW < 0.5 ? fitRide(poseS, a.ride, D!) : poseS;
+    const poseR = a.ride && boundW < 0.5 ? fitRide(pose0, a.ride, D!) : pose0;
     const p3 = phase3Actor(p3ctx, a, poseR, prep, boundW);
-    const pose = a.ride && boundW < 0.5 ? fitRide(p3 ? p3.pose : poseR, a.ride, D!) : p3 ? p3.pose : poseR;
+    // the performance over it all (perform.ts): gestures on the stressed words, nods, weight, small things to do
+    const work = p3 && !speaking ? p3.pose : poseR, atWork = work !== poseR && Math.abs(work.armN[0] - poseR.armN[0]) + Math.abs(work.armN[1] - poseR.armN[1]) + Math.abs(work.armF[0] - poseR.armF[0]) + Math.abs(work.armF[1] - poseR.armF[1]) > 24;
+    const lively = perform(a, pl, { timeline, scene, index, dur: durationInFrames, bound: boundW, faceOnly: !!page, pose: work, handsBusy: atWork });
+    const pose = copy?.pose ?? (a.ride && boundW < 0.5 ? fitRide(lively.pose, a.ride, D!) : lively.pose);
     const th = a.thingPx ? things.get(a.who) : undefined;
     const sc = a.scale * (p3?.scaleK ?? 1);
     const blink = a.mood === "sleepy" && a.pose.lean < -45 ? true : p3?.blink === false ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
@@ -221,10 +230,10 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       const px = Math.min(a.thingPx! * 0.62, Math.max(84, (what.height ?? 0.3) * 460)), plan = propOf(what), drop = m ? px * 0.3 : px * 0.5;
       return <g transform={`translate(${(at.x + a.face * (m ? 6 : 10)).toFixed(1)} ${(at.y + drop).toFixed(1)}) rotate(${(a.heldRot ?? 0).toFixed(1)})`}>{plan ? propArt(plan, px / Math.max(1, plan.w, plan.h), `h${a.who}`, { noUnder: true }) : <ThingView thing={what} medium={style.thing} px={px} f={g} shadow={false} />}</g>;
     })() : null;
-    const drawn: ActorDraw = { char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: a.mood, talk: speaking ? talk : 0, look: al ? al.look : a.look, blink, held: rigHeld(a.held), screen: style.hardCut ? "#8fe3ff" : screen, frame: g, dark: ownDark, zoom: typeof zoom === "number" && page ? zoom : v.s };
-    const fn = p3 && p3.hide >= 1 ? null : figNow(timeline, pl, a, drawn, { blink, talk: drawn.talk, bound: boundW, on: !!links.bodies[a.who]?.on, scale: sc, draw: { ...figDraw, role: p3?.held } });
+    const drawn: ActorDraw = { char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: lively.mood, talk: speaking ? talk : 0, look: al ? [clamp(lively.look[0] + dart[0], -1, 1), clamp(lively.look[1] + dart[1], -1, 1)] : lively.look, blink, held: rigHeld(a.held), screen: style.hardCut ? "#8fe3ff" : screen, frame: g, dark: ownDark, zoom: typeof zoom === "number" && page ? zoom : v.s };
+    const fn = p3 && p3.hide >= 1 ? null : figNow(timeline, copy?.pose ? { ...pl, touch: {} } : pl, { ...a, mood: lively.mood, life: lively.life }, drawn, { blink, talk: drawn.talk, bound: boundW, on: !!links.bodies[a.who]?.on, scale: sc, draw: { ...figDraw, role: p3?.held } });
     const body0 = fn ? (
-      <g transform={`translate(${a.x} ${fn.y}) scale(${a.face} 1)`} opacity={th?.seeThrough ? 1 - th.seeThrough : undefined}><style.Actor d={{ ...drawn, now: fn.now }} /></g>
+      <g transform={`translate(${a.x} ${fn.y}) scale(${a.face} 1)`} opacity={th?.seeThrough ? 1 - th.seeThrough : undefined}><style.Actor d={{ ...drawn, now: copy?.only ? { ...fn.now, only: copy.only } : fn.now }} /></g>
     ) : th && cPlan ? (
       <CreatureDraw plan={cPlan} frame={g} fps={timeline.fps || 30} gait={creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait })} mood={a.mood} talk={speaking ? talk : 0} x={a.x} y={a.y} scale={creatureScaleFor(cPlan, a.thingPx!)} flip={a.face < 0} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, creatureScaleFor(cPlan, a.thingPx!))))} uid={`${uid}cr${a.who}`} opacity={th.seeThrough ? 1 - th.seeThrough : undefined} />
     ) : th ? (
@@ -235,15 +244,52 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     ) : null;
     const body = beastHeld && !fn ? <>{body0}{beastHeld}</> : body0;
     const placed = !a.clip ? body : (() => { const id = `${uid}c${a.who}`; return <><clipPath id={id}><rect x={a.clip.x} y={a.clip.y - 400} width={a.clip.w} height={a.clip.h + 400} /></clipPath><g clipPath={`url(#${id})`}>{body}</g></>; })();
-    if (!a.tune && !a.variant && !p2.regions.length && !p2.sun) return <g key={a.who}>{placed}</g>;
+    if (copy || !a.tune && !a.variant && !p2.regions.length && !p2.sun) return <g key={a.who}>{placed}</g>;
     // Phase 2: a composed place casts the sun's shadow of everybody standing on the floor (light2d.tsx), and water
     // a reflection of whoever stands on its bank (water.tsx); the body is the same drawing, flattened or mirrored
     const wet = p2.regions.length ? actorCut(p2.regions, a, g) : null;
     const seen = a.variant !== "none" && a.variant !== "hidden" && a.variant !== "eyes";
-    const shadow = p2.sun && !style.bare && seen && a.layer === "floor" && !a.lift && !wet?.region ? <CastShadow foot={{ x: a.x, y: a.y }} sun={p2.sun} footW={(a.thingPx ? a.thingPx * 0.22 : 90 * a.scale)}>{body}</CastShadow> : null;
+    const shadow = p2.sun && !pl.shades && !style.bare && seen && a.layer === "floor" && !a.lift && !wet?.region ? <CastShadow foot={{ x: a.x, y: a.y }} sun={p2.sun} footW={(a.thingPx ? a.thingPx * 0.22 : 90 * a.scale)}>{body}</CastShadow> : null;
     const bank = seen && !wet?.region ? p2.regions.find((r) => r.place !== "all" && !r.container && a.x > r.x0 && a.x < r.x1 && a.y <= r.y0 + 12 && a.y >= r.y0 - 160) : undefined;
-    const mirror = bank ? <Reflection uid={`${uid}rf${a.who}`} axis={a.y} frame={g} clipD={reflectionClip(bank, g)} tint={bank.palette.tint}>{body}</Reflection> : null;
+    const inWater = pl.glass.get("water"), seenIn = bank && inWater ? glassBody(a, inWater) : null, body2 = inWater ? seenIn : body;
+    const mirror = bank && body2 ? <Reflection uid={`${uid}rf${a.who}`} axis={a.y} frame={g} clipD={reflectionClip(bank, g)} tint={bank.palette.tint}>{body2}</Reflection> : null;
     return <g key={a.who}>{shadow}{mirror}{tuned(a, placed)}{ridersLegs(a, pose)}</g>;
+  };
+  // ───── shadows and reflections of the story (shades.ts) ─────
+  const outside = p2.place ? p2.place.outdoor : plan.place === "outdoor", fps0 = timeline.fps || 30;
+  const shadeLayer = (() => {
+    if (!pl.shades || p2.travel) return null;
+    const cast = shadeCast(layout.placed, !outside), op = style.hardCut ? 0.78 : 0.6, soft = style.hardCut ? 0 : 2.5, by = new Map(pl.shades.filter((s) => s.who).map((s) => [s.who!, s]));
+    const one = (key: string, a: ActorNow, s: (typeof pl.shades)[number] | undefined, i: number, n: number, owned: boolean) => {
+      // the first of two is honest: it is the second that does what it likes
+      const act = shadeAct(s && (n < 2 || i === 1) ? s.does : "follow", s?.age ?? 0, fps0, a.pose), own = s && (n < 2 || i === 1) && s.does !== "follow" && s.does !== "grow" && s.does !== "turn", b = { ...a, ...(s?.like && (n < 2 || i === 1) ? { who: s.like } : {}), face: (a.face * act.turn) as 1 | -1 }, body = drawCopy(b, own ? act.pose : undefined);
+      if (cast.wall) { const d = (a.x >= cast.lamp ? 1 : -1) * (i ? -1 : 1), far = d > 0 ? W - 90 : 90, to = owned ? (d > 0 ? Math.min(far, a.x + WALL_SHADE.dx) : Math.max(far, a.x - WALL_SHADE.dx)) + d * act.dx : a.x + act.dx; return <WallShade key={key} x={a.x} y={(FLOOR + 370)} to={to} foot={WALL_SHADE.foot} k={WALL_SHADE.k * act.k} from={owned && act.dx < 30 && a.y > FLOOR + 200 ? a : undefined} opacity={op * 0.85} soft={soft}>{body}</WallShade>; }
+      const { sx, sy } = shadeSlope(cast, a.x, i, n); return <GroundShade key={key} x={a.x} y={a.y - 6} to={a.x + act.dx * Math.sign(sx)} sx={sx} sy={sy} k={act.k} opacity={op} soft={soft}>{body}</GroundShade>;
+    };
+    const stands = actors.filter((a) => a.layer === "floor" && !a.lift && !a.thingPx && a.variant !== "none" && a.variant !== "hidden" && !a.spot.startsWith("off") && (cast.wall || a.y > FLOOR + 150));
+    const free = pl.shades.filter((s) => !s.who), model = stands[0] ?? actors.find((a) => !a.thingPx);
+    return <g>{stands.flatMap((a) => { const s = by.get(a.who), n = s?.n ?? 1; return Array.from({ length: n }, (_, i) => one(`sh${a.who}${i}`, a, s, i, n, true)); })}
+      {/* nobody's: it stands where nobody does */}
+      {model ? free.map((s, i) => { const who = s.like ?? chars[0]?.id ?? model.who, x = s.x ?? [820, 260, 540, 960, 120].sort((p, q) => Math.min(...stands.map((a) => Math.abs(a.x - q)), 400) - Math.min(...stands.map((a) => Math.abs(a.x - p)), 400))[0]; return one(`shx${i}`, { ...model, who, x, y: (FLOOR + 370), spot: "center", pose: POSES.stand, held: null, face: x > 540 ? -1 : 1, layer: "floor" } as ActorNow, { ...s, does: s.does === "follow" ? "still" : s.does }, 0, 1, false); }) : null}</g>;
+  })();
+  /** somebody as a glass shows them: turned to face themselves, as old and in the mood the story says; null when the glass is empty */
+  function glassBody(a: ActorNow, q: GlassNow): React.ReactNode {
+    if (q.shows === "nobody") return null; const own = q.does && q.does !== "follow" ? shadeAct(q.does, q.since, fps0, a.pose) : null;
+    return drawCopy({ ...a, who: q.shows === "true" || q.shows === "back" ? a.who : q.shows, ...(q.mood ? { mood: q.mood } : {}), ...(q.age ? { marks: [...(a.marks ?? []), q.age] } : {}) } as ActorNow, own?.pose);
+  }
+  /** the glass of a thing or a piece, at (gx, gy) = the middle of its foot, turned and moved with it */
+  const glassOver = (id: string, th: Thing | undefined, pane: Pane | null, gx: number): React.ReactNode => {
+    const mirror = isMirror(th), now = pl.glass.get(id); if (!pane || !(mirror || (now && (!th || isScreen(th))))) return null;
+    if (now?.shows === "back") { const b = paneBack(pane); return style.paint ? restyle(b, style.paint, ctx, `gb${id}`) : b; }
+    const small = pane.ry < 150, who = inGlass(now, mirror, before(actors, gx + pane.cx, small));
+    const seen = who.map(({ a, as }, i) => {
+      const body = glassBody({ ...a, face: -a.face as 1 | -1 }, now ? { ...now, shows: as } : { in: id, shows: as, since: 0 }); if (!a.at || !body) return null;
+      // a small screen holds a face; a tall glass holds all of them, their feet on its floor
+      const r = a.at.r, k = small ? (pane.ry * 0.62) / r : (pane.ry * 1.72) / Math.max(420 * a.scale, -a.at.box.t), side = who.length > 1 ? (a.x === Math.min(...who.map((q) => q.a.x)) ? -1 : 1) * pane.rx * 0.4 : small ? 0 : clamp((a.x - gx - pane.cx) * 0.3, -pane.rx * 0.3, pane.rx * 0.3);
+      const [px, py, qx, qy] = small ? [a.x - a.at.head.x, a.y + a.at.head.y, pane.cx + side, pane.cy + pane.ry * 0.16] : [a.x, a.y, pane.cx + side, pane.cy + pane.ry * 0.9];
+      return <g key={i} transform={`translate(${qx.toFixed(1)} ${qy.toFixed(1)}) scale(${k.toFixed(3)}) translate(${(-px).toFixed(1)} ${(-py).toFixed(1)})`}>{body}</g>;
+    });
+    return <GlassView pane={pane} kind={mirror ? "mirror" : "screen"} dark={dark || pl.blackout > 0.3} uid={`${uid}gl${id}`}>{seen.some(Boolean) ? seen : null}</GlassView>;
   };
   /**
    * A child on somebody's shoulders sits behind their head, so her legs would be lost behind his body: the rider is
@@ -333,20 +379,22 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       const own = /rickshaw|রিকশা/i.test(`${th.id} ${th.what}`) && !/auto|cng|toy|অটো/i.test(th.what) ? style.place?.piece?.("rickshaw", frame, ctx.dark) : undefined;
       if (own !== undefined) return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30}) scale(1.2) translate(-246 -220)`}>{own}</g>;
       const plan = propOf(th, p.id);
-      if (plan) return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}>{propArt(plan, pieceScale(plan, th), p.id)}</g>;
+      if (plan) return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}>{propArt(plan, pieceScale(plan, th), p.id)}{glassOver(p.thing!, th, paneOf(th, plan, pieceScale(plan, th)), p.x + p.w / 2)}</g>;
       // a kit creature standing in the set (a cow in the yard, a crow on the wall) idles in its own rest gait
       const cp = th.creature ? creaturePlanOfThing(th, timeline.template, crCtx) : null;
       const rc = th.creature ? recipeFor(timeline, th.id) : undefined;
       if (rc) return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}><style.Actor d={{ char: DEFAULT_CHAR(th.id), now: poseNow(rc, px / bodyOf(rc).H, acting("idle", "stand"), { sec: g / (timeline.fps || 30) + p.id.length }) } as ActorDraw} /></g>;
       if (cp) { const k = creatureScaleFor(cp, px); return <CreatureDraw key={p.id} plan={cp} frame={g} fps={timeline.fps || 30} gait={creatureGaitNow(cp, { asked: th.creature?.gait })} phase={(p.id.length * 0.137) % 1} x={p.x + p.w / 2} y={FLOOR + BASE - 30} scale={k} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, k)))} uid={`${uid}cp${p.id}`} />; }
-      return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}><ThingView thing={th} medium={style.thing} px={px} f={g} /></g>;
+      return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}><ThingView thing={th} medium={style.thing} px={px} f={g} />{glassOver(p.thing!, th, paneOf(th, null, px / 100), p.x + p.w / 2)}</g>;
     }
     const C = ART[p.kind]?.[part];
     if (!C) return null;
     // the piece says what is there; the art style draws each of its shapes in its own hand, and may lean it
     const own = style.place?.piece?.(p.kind, frame, ctx.dark), drawn = own !== undefined ? own : style.paint ? restyle(style.bare ? handDown(<C {...pp} />) : <C {...pp} />, style.paint, ctx, p.id + part) : <C {...pp} />;
     const lean = style.tilt && p.def.row === "back" && !p.def.spots ? ` rotate(${style.tilt(i)} ${p.w / 2} ${BASE})` : "";
-    return <g key={p.id + part} transform={(p.flip ? `translate(${p.x + p.w} ${FLOOR}) scale(-1 1)` : `translate(${p.x} ${FLOOR})`) + lean}>{drawn}</g>;
+    // what the TV shows: the story's own picture on the glass
+    const show = p.kind === "tv" && part === "Back" && (pp.st.on ?? 0) > 0.5 ? <g><clipPath id={`${uid}scr${p.id}`}><rect x={14} y={-696} width={332} height={192} rx={6} /></clipPath><g clipPath={`url(#${uid}scr${p.id})`}><g transform="translate(180 -504)"><ThingView thing={(p.thing && things.get(p.thing)) || TV_SHOW} medium={style.thing} px={334} f={g} shadow={false} /></g><path d="M40 -696 h70 l-90 192 h-70 Z" fill="#ffffff" opacity={0.12} /></g></g> : null;
+    return <g key={p.id + part} transform={(p.flip ? `translate(${p.x + p.w} ${FLOOR}) scale(-1 1)` : `translate(${p.x} ${FLOOR})`) + lean}>{drawn}{show ?? (p.kind === "tv" && part === "Back" ? glassOver(p.id, undefined, { cx: 180, cy: -600, rx: 164, ry: 94, round: false }, p.x) : null)}</g>;
   };
   const lowBack = (l: Loose) => !!l.rest && !l.back && l.y < FLOOR + 300;
   /** a thing nobody holds: in the air, on the ground, on a table or on the wall */
@@ -355,7 +403,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
               const on = g % 40 < 26 ? 1 : 0, j = Math.sin(g * 2.6) * on, cy = l0.y - l0.lift - (l0.lift > 4 ? 46 : 8), k = on ? 0.75 + 0.25 * Math.sin(g * 0.9) : 0.4;
               return <g key={l0.id}><g fill="#5fc8ff"><ellipse cx={l0.x} cy={cy} rx={150} ry={l0.lift > 4 ? 120 : 74} opacity={0.16 * k} /><ellipse cx={l0.x} cy={cy} rx={104} ry={l0.lift > 4 ? 84 : 48} opacity={0.24 * k} /></g>{resting({ ...l0, x: l0.x + j * 5, y: l0.y - Math.abs(j) * 5, rot: l0.rot + j * 5 })}
                 {on ? <g fill="none" stroke="#bfeaff" strokeWidth={5} strokeLinecap="round" opacity={0.9}>{[-1, 1].map((s) => [58, 80].map((r) => <path key={`${s}${r}`} d={`M${l0.x + s * r} ${cy - r * 0.42}Q${l0.x + s * r * 1.24} ${cy} ${l0.x + s * r} ${cy + r * 0.42}`} />))}</g> : null}</g>; };
-  const resting = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = boat ? 560 : style.bare ? Math.min(l0.back ? 420 : 260, Math.max(84, (th.height ?? 0.3) * 400)) : Math.min(l0.back ? 420 : 260, Math.max(140, (th.height ?? 0.3) * 540));
+  const resting = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = muralPx(th, l0) ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : style.bare ? Math.min(l0.back ? 420 : 260, Math.max(84, (th.height ?? 0.3) * 400)) : Math.min(l0.back ? 420 : 260, Math.max(140, (th.height ?? 0.3) * 540)));
               // a boat rides on a flood, its hull a little under
               const flood = boat && !l0.lift ? actorCut(p2.regions, { x: l0.x, y: l0.y, scale: 1.2 }, g) : null, l = flood ? { ...l0, lift: Math.max(0, l0.y - flood.lineY - 46), rot: l0.rot + Math.sin(g / 24) * 1.6 } : l0;
               const plan = propOf(th);
@@ -367,7 +415,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
               // a cup that falls is the cup that was held; a phone, a letter or a photo left on the ground lies flat on it, with its shade
               if (style.spill?.up && /\bcup\b|কাপ/i.test(`${th.id} ${th.what}`)) return <g key={l.id} transform={`translate(${l.x} ${l.y - l.lift + sink}) rotate(${l.rot} 0 ${-px * 0.4})`}>{style.spill.up(px)}</g>;
               if (style.bare && (!l.back || (l as { under?: boolean }).under) && l.lift < 4 && Math.abs(l.rot) < 20 && /\b(?:phone|mobile|smartphone|letter|photo|picture|note|envelope|card|ticket)\b|ফোন|চিঠি|ছবি/i.test(`${th.id} ${th.what}`)) return <g key={l.id} transform={`translate(${l.x} ${l.y - 4}) scale(1.25 0.6)`}><ellipse cx={4} cy={9} rx={tall * 0.56} ry={tw * 0.62} fill="#2a1a10" opacity={style.hardCut ? 0.95 : 0.28} /><g transform={`rotate(${76 + l.rot} 0 0) translate(0 ${tall / 2})`}>{plan ? propArt(plan, k0, `l${l.id}`, { noUnder: true }) : <ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} />}</g></g>;
-              return <g key={l.id} opacity={style.nightRoom && th.id === "cobweb" ? 0.45 : undefined}>{l.back || style.bare ? null : <ellipse cx={l.x} cy={l.y + 6} rx={px * 0.34 * Math.max(0.4, 1 - l.lift / 700)} ry={12} fill="#000" opacity={0.2} />}<g transform={`translate(${l.x} ${l.y - l.lift + sink}) rotate(${l.rot} 0 ${-tall / 2})`}>{plan ? propArt(plan, k0, `l${l.id}`, { noUnder: true }) : <ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} />}</g></g>; };
+              return <g key={l.id} opacity={style.nightRoom && th.id === "cobweb" ? 0.45 : undefined}>{l.back || style.bare ? null : <ellipse cx={l.x} cy={l.y + 6} rx={px * 0.34 * Math.max(0.4, 1 - l.lift / 700)} ry={12} fill="#000" opacity={0.2} />}<g transform={`translate(${l.x} ${l.y - l.lift + sink}) rotate(${l.rot} 0 ${-tall / 2})`}>{plan ? propArt(plan, k0, `l${l.id}`, { noUnder: true }) : <ThingView thing={th} medium={style.thing} px={px} f={g} shadow={false} />}{glassOver(l.id, th, paneOf(th, plan, k0), l.x)}</g></g>; };
   /** what was in a cup, on its way from the hand that drops it to the shirt it stains */
   const splash = (() => {
     if (!style.spill) return null; const w = shot.wears?.find((q) => q.kind === "stain" && q.on !== false), d = w && shot.actions?.filter((q) => q.kind === "drop" && q.t <= w.t + 0.02).pop(); if (!w || !d) return null;
@@ -622,6 +670,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {crowdIn([-1e9, FLOOR + 300], 0)}
             {/* Phase 6: a herd walking its path (cows home at dusk, ducklings behind their mother), sized by how far back it walks */}
             {shot.herds?.length ? shot.herds.slice(0, 2).map((h, n) => <HerdDraw key={`hd${n}`} spec={{ seed: pl.seed + n, ...h }} frame={frame} fps={timeline.fps || 30} style={timeline.template} scale={(y: number) => clamp(0.55 + ((y - FLOOR) / 370) * 0.5, 0.35, 1.1)} uid={`${uid}hd${n}`} />) : null}
+            {shadeLayer}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
             {pl.act.loose.filter((l) => l.back).map(lying)}
             {actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort(nearer).map(drawActor)}
@@ -631,6 +680,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {pl.act.loose.filter(lowBack).map(lying)}
             {crowdIn([FLOOR + 300, 1e9], 1)}
             {actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300).sort(nearer).map(drawActor)}
+            {roundThem()}
             {paths}
             {/* Phase 6: a flock, a swarm or fireflies, in the air in front of the set */}
             {shot.swarms?.length ? shot.swarms.slice(0, 2).map((sw, n) => <SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />) : null}

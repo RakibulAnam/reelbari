@@ -8,15 +8,15 @@ import { createAdminClient } from "../supabase/admin";
 
 /**
  * Long work that must outlive the request that asked for it: making a reel from an approved script, and recording its
- * voices. Every job is a row (the `jobs` table; in the demo .demo/jobs.json) with its step and progress, so a closed
+ * voices, and making it again from what the user asked to change. Every job is a row (the `jobs` table; in the demo .demo/jobs.json) with its step and progress, so a closed
  * tab loses nothing and a restarted server takes it up again. run.ts does the work.
  */
-export type JobKind = "make" | "voice";
+export type JobKind = "make" | "voice" | "again";
 export type JobStatus = "queued" | "running" | "waiting" | "done" | "failed";
-export type JobData = { lines?: SavedLines; silentLines?: number; /** the HTTP status of the error, for a request that waited */ code?: number; refunded?: boolean };
+export type JobData = { lines?: SavedLines; silentLines?: number; /** the HTTP status of the error, for a request that waited */ code?: number; refunded?: boolean; /** "again": what the user asked to change, and the version that was made of it */ feedback?: string; version?: number; scope?: string };
 export type Job = {
   id: string; user_id: string; project_id: string; kind: JobKind; status: JobStatus;
-  /** "stage": cast, sets and direction are made; "voice": the lines are recorded */
+  /** "stage": cast, sets and direction are made; "voice": the lines are recorded; before them, for "again": "read" (what the change touches), "write" (the script) */
   step: string; progress: number; error: string | null; data: JobData; attempts: number;
   run_after: string; claimed_by: string | null; heartbeat_at: string | null; created_at: string; updated_at: string;
 };
@@ -40,11 +40,11 @@ function save(list: Job[]) {
 }
 
 /** Adds a job, or returns the one already at work on this reel (a second press of the button, a second tab). */
-export async function addJob(userId: string, projectId: string, kind: JobKind): Promise<Job> {
+export async function addJob(userId: string, projectId: string, kind: JobKind, about: JobData = {}): Promise<Job> {
   if (isDemo()) {
     const list = load(), had = list.find((j) => j.project_id === projectId && isActive(j));
     if (had) return had;
-    const t = now(), job: Job = { id: randomUUID(), user_id: userId, project_id: projectId, kind, status: "queued", step: "", progress: 0, error: null, data: {}, attempts: 0, run_after: t, claimed_by: null, heartbeat_at: null, created_at: t, updated_at: t };
+    const t = now(), job: Job = { id: randomUUID(), user_id: userId, project_id: projectId, kind, status: "queued", step: "", progress: 0, error: null, data: about, attempts: 0, run_after: t, claimed_by: null, heartbeat_at: null, created_at: t, updated_at: t };
     save([...list, job]);
     return job;
   }
@@ -52,7 +52,7 @@ export async function addJob(userId: string, projectId: string, kind: JobKind): 
   for (let i = 0; i < 2; i++) {
     const had = await latestJob(userId, projectId);
     if (had && isActive(had)) return had;
-    const { data, error } = await admin.from("jobs").insert({ user_id: userId, project_id: projectId, kind }).select("*").single();
+    const { data, error } = await admin.from("jobs").insert({ user_id: userId, project_id: projectId, kind, data: about }).select("*").single();
     if (data) return data as Job;
     // 23505: another request added one between the two lines above (jobs_one_active)
     if (error && error.code !== "23505") throw new Error(error.message);
@@ -66,6 +66,13 @@ export async function latestJob(userId: string, projectId: string): Promise<Job 
   const { data, error } = await createAdminClient().from("jobs").select("*").eq("project_id", projectId).eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
   return (data as Job | null) ?? null;
+}
+
+/** Which of this user's reels are being worked on right now (the dashboard says so on their cards). */
+export async function busyReels(userId: string): Promise<Map<string, JobKind>> {
+  const list = isDemo() ? load().filter((j) => j.user_id === userId && isActive(j))
+    : ((await createAdminClient().from("jobs").select("project_id,kind").eq("user_id", userId).in("status", [...ACTIVE])).data ?? []) as Pick<Job, "project_id" | "kind">[];
+  return new Map(list.map((j) => [j.project_id, j.kind]));
 }
 
 /** The demo's side of deleting a reel (delete_project in the database): its jobs go with it. False while one is at work. */

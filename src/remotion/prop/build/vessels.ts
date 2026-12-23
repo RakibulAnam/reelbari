@@ -8,7 +8,7 @@ import { PAL, Vary, dark, light } from "../vary";
  * Material is a seeded choice where life offers one (a kolshi in clay, brass, aluminium or plastic), and so are
  * proportions, handle shapes, patterns and what sits beside it (a cup with or without its saucer).
  */
-export type Ctx = { s: PropState; year?: number; text?: string };
+export type Ctx = { s: PropState; year?: number; text?: string; /** the phrase it was asked for by, for what no state says ("an old boxy television with a dark screen") */ words?: string };
 export type Builder = (v: Vary, c: Ctx) => Built;
 
 const TEA = "#b9743a", MILKTEA = "#c8925a", WATER = "#bfe2f2", MILK = "#fbfbf4", CURRY = "#d8901a", DAL = "#e8c040";

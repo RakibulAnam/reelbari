@@ -52,7 +52,7 @@ export const DEVICES: Record<string, Builder> = {
     return { prims: out, w: w + 20, h: h + 94, sockets: { grip: { x: 0, y: -h - 24 }, top: { x: 0, y: -h, w }, handle: { x: w * 0.18, y: -h * 0.3 } } };
   },
   tv: (v, c) => {
-    const crt = (c.year ?? 2020) < 2008 || (c.year === undefined ? false : (c.year ?? 0) < 2012 && v.yes("crt", 0.5)), on = isOn(c, true), u = c.s.broken ? "static" : ui(c, v.pick("ui", ["news", "video", "news"]) as "news");
+    const crt = (c.year ?? 2020) < 2008 || (c.year === undefined ? false : (c.year ?? 0) < 2012 && v.yes("crt", 0.5)) || /\bboxy\b|\bcrt\b|\bold(?:-fashioned)? (?:tv|television|set)|পুরনো|পুরোনো/i.test(c.words ?? ""), on = isOn(c, !/dark|black screen|blank|switched off|cut wire|\bdead\b|কালো পর্দা|বন্ধ/i.test(c.words ?? "")), u = c.s.broken ? "static" : ui(c, v.pick("ui", ["news", "video", "news"]) as "news");
     if (crt) {
       const col = v.main("c", ["#2b2d3a", "#8a6a4a", "#c9c4b8", "#3a3d48"]), w = v.n("w", 180, 220), h = w * 0.8;
       const out: Prim[] = [...box(0, 0, w, h, 70, col, { r: 12 }), ...screen(-w / 2 + 14, -h + 14, w * 0.72, h - 28, u as never, on), ellipse(w * 0.36, -h * 0.7, 9, 9, dark(col, 0.3)), ellipse(w * 0.36, -h * 0.45, 9, 9, dark(col, 0.3))];

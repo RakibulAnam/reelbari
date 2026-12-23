@@ -23,6 +23,7 @@ import { superviseScript } from "./supervisor";
 import { applySafety } from "../safety";
 import { stageActs, type ToldStep } from "./acts";
 import { hash32 } from "../../remotion/stage/seed";
+import { addDetails } from "./details";
 import { designThings, kitCreatureThing, libraryProp, withStandIns } from "./things";
 import { creaturePiecesOf, fightsAndSports, kit6Budget, reelPackOf, swarmsAndHerds, wildOffPieces } from "./kit6";
 import { W4, kit4Budget, shotKit4 } from "./kit4";
@@ -70,6 +71,8 @@ export type StudioOptions = {
   until?: number;
   /** the user's series document (src/lib/canon), when they have one: its characters keep their locked look and voice */
   series?: unknown;
+  /** the leading people of this customer's last reels: nobody new may look just like one of them */
+  known?: readonly import("../../remotion/recipe").Recipe[];
   /** where the page's freshness memory is kept (default: the app's store); scripts and checks pass memoryStore() */
   freshness?: import("../freshness/memory").LookStore };
 
@@ -206,7 +209,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const recipeZoo = !(t.characters ?? []).length && livingThings(t, brief).length > 0 && !(opts.reuse && (t.things ?? []).some((x) => x.recipe));
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
-      (none && !recipeZoo) || (!(t.characters ?? []).length && !recipeZoo) || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, ends.l2, persons),
+      (none && !recipeZoo) || (!(t.characters ?? []).length && !recipeZoo) || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, ends.l2, persons, opts.known),
       Promise.all([...orders.values()]),
       Promise.all(brief.places.map((_, i) => designSet(call, brief, i, ends.l2))),
       toDesign.length ? designThings(call, t, toDesign, alive, look, ends.l2) : Promise.resolve({ things: withStandIns(t.things ?? [], alive, look.accent), sources: {} as Record<string, Source> }),
@@ -410,7 +413,9 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     shots.forEach((sh, i) => { if ((sh.actions ?? []).some((a) => a.kind === "lift")) for (let k = i; k < shots.length && shots[k].set === sh.set; k++) aloft.add(k); });
     const framed = (cam.camera as unknown as Record<string, unknown>[][]).map((c, i) => (aloft.has(i) ? [{ at: 0, shot: "wide", angle: "low" }] : c));
     const final = toStaging(mergeCamera(direction, framed), staged, plans);
-    const acted = stageActs(final.staging, staged, { steps });
+    const acted0 = stageActs(final.staging, staged, { steps });
+    // the pictures, the parts that move on their own and the marks the words speak of (details.ts)
+    const detailed = addDetails(acted0.staging, { ...staged, things: acted0.things }, brief.scenes.map((sc) => sc.seen ?? "")), acted = { ...acted0, staging: detailed.staging, things: detailed.things }; final.notes.push(...detailed.notes);
     final.staging = acted.staging; final.notes.push(...acted.gaps.map((g) => `scene ${g.scene + 1}: ${g.who} ${g.do}: ${g.why}; a close-up stands in`));
     // the way into each shot (transitions/plan.ts reads `shot.transition`; the stage validator has no field for it)
     cam.transitions.forEach((w, i) => { const sh = final.staging.shots[i] as ShotWithTransition | undefined; if (w && sh) sh.transition = w; });

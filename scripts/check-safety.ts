@@ -419,7 +419,7 @@ section("the change text of a rewrite or a new version gets the harm guard too, 
   ok(before(src("src/lib/reels.ts"), "export async function regenerateReel", 'spendAiCall(userId, "regen")'), "regenerateReel screens the change before spending the call");
   const demo = src("src/lib/demo/api.ts");
   ok(before(demo, "export const demoRewrite", 'spendAiCall(u.id, "rewrite")'), "the demo rewrite screens the change before spending the call");
-  ok(before(demo, "export const demoRegenerate", 'spendAiCall(u.id, "regen")'), "the demo regenerate screens the change before spending the call");
+  ok(!/reviseReel|"regen"/.test(demo) && src("src/app/api/projects/[id]/regenerate/route.ts").includes("regenerateReel("), "the demo has no path of its own around that screen");
   ok(/export function screenChange[\s\S]{0,200}checkHarm\(feedback\)[\s\S]{0,120}HttpError\(422/.test(src("src/lib/drafting.ts")), "screenChange answers a 422 from the same harm guard");
 }
 

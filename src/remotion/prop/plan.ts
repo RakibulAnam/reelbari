@@ -161,7 +161,7 @@ export function propFor(what: unknown, opts: PropOpts = {}): PropPlan {
   const mat = materialFromWords(text);
   const v = new Vary(seed, def.id, tint, { ...(mat ? { mat } : {}), ...(def.p ?? {}) });
   let built: Built;
-  try { built = (BUILDERS[def.kind] ?? plainBox)(v, { s: state, year, text: typeof o.text === "string" && o.text.trim() ? o.text.trim().slice(0, 40) : undefined }); }
+  try { built = (BUILDERS[def.kind] ?? plainBox)(v, { s: state, year, words: text, text: typeof o.text === "string" && o.text.trim() ? o.text.trim().slice(0, 40) : undefined }); }
   catch (e) { notes.push(`prop: ${def.id} could not be drawn (${(e as Error).message}); a box stands in`); built = plainBox(); }
   if (!built || !Array.isArray(built.prims) || !(built.w > 0) || !(built.h > 0)) built = plainBox();
 

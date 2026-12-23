@@ -14,7 +14,7 @@ const file = (id: string) => path.join(process.cwd(), "public", "demo", "renders
 export function deviceView(r: DemoRender) {
   const d = r.device!, done = !!d.done_at && existsSync(file(r.id));
   const status = d.failed ? "failed" : done ? "done" : "device";
-  return visibleRender({ id: r.id, project_id: r.project_id, status, progress: done ? 1 : d.progress, video_url: done ? `/demo/renders/${r.id}.mp4` : null, watermark: r.watermark, charge_type: r.charge_type, error: d.error ?? null, created_at: r.created_at, updated_at: d.done_at ?? r.created_at, expires_at: done ? expiresAt(d.done_at!) : null });
+  return visibleRender({ id: r.id, project_id: r.project_id, status, progress: done ? 1 : d.progress, video_url: done ? `/demo/renders/${r.id}.mp4` : null, watermark: r.watermark, charge_type: r.charge_type, refunded: !!d.failed, error: d.error ?? null, created_at: r.created_at, updated_at: d.done_at ?? r.created_at, expires_at: done ? expiresAt(d.done_at!) : null });
 }
 const patch = (id: string, p: Partial<NonNullable<DemoRender["device"]>>) => tx((db) => { const r = db.renders.find((x) => x.id === id); if (r?.device) Object.assign(r.device, p); });
 

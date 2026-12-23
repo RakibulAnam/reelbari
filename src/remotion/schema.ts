@@ -5,6 +5,8 @@ import { readFigure } from "./character/body/types";
 import { WEATHERS } from "./stage/types";
 import { LOOKS, mapLooks, READY, TEMPLATE_ALIASES, type FormatId } from "./looks";
 import { readRecipe, type Recipe } from "./recipe/schema";
+import { readMove, type PartMove } from "./prop/moving";
+import { readPicture } from "./prop/readpicture";
 import {
   ACTION_VOCAB, BOTTOM_VOCAB, EXTRA_VOCAB, HAIR_VOCAB, ICON_VOCAB, MOOD_VOCAB, PLACE_VOCAB, POSE_VOCAB, PROP_VOCAB, TIME_VOCAB, TOP_VOCAB,
   ACTIONS, BOTTOMS, CARD_KINDS, EXTRAS, HAIRS, ICONS, MOODS, PLACES, POSES, PROP_KINDS, TIMES, TOPS, resolve, knows, toHex, type Vocab,
@@ -202,6 +204,8 @@ export const ThingPartSchema = z.object({
   text: z.preprocess((v) => (typeof v === "number" ? String(v) : typeof v === "string" && v.trim() ? v.trim().slice(0, 14) : undefined), z.string().optional()),
   /** which sub-object the part belongs to (0 = the thing itself): a sub-object flies off as one piece when the thing is hit */
   unit: optNum(0, 12),
+  /** it moves on its own (prop/moving.ts): a blade goes round, a lid swings up, a drawer slides out, a wrapping comes off */
+  move: z.preprocess(readMove, z.custom<PartMove>().optional()),
 });
 export const ThingRepeatSchema = z.preprocess((v) => (typeof v === "number" || typeof v === "string" ? { count: v } : v), z.object({
   count: nullish(clampNum(1, 10).default(1)),
@@ -220,7 +224,7 @@ export const ThingSchema = z.object({
   seeThrough: nullish(clampNum(0, 0.9).default(0)),
   /** a soft glow around it (null = none) */
   glow: nullish(hexOrNull.default(null)),
-  parts: list(ThingPartSchema, 32).default([]),
+  parts: list(ThingPartSchema, 72).default([]),
   /** the parts draw ONE of it; the engine shows `count` of them, arranged (three cans in a pyramid, a row of bottles) */
   repeat: nullish(ThingRepeatSchema.nullable().optional()),
   /** if it speaks: how its voice sounds */
@@ -254,6 +258,8 @@ export const ThingSchema = z.object({
   }).optional()),
   /** the body itself, designed with the rest of the cast (src/remotion/recipe): used by the styles that build characters from a recipe */
   recipe: z.preprocess(readRecipe, z.custom<Recipe>().optional()),
+  /** a photo, a painting, a drawing, a map, marks on a wall, what a TV shows: what is in it (prop/picture.ts makes its parts) */
+  picture: z.preprocess(readPicture, z.custom<import("./prop/picture").PictureSpec>().optional()),
 });
 export type ThingPart = z.infer<typeof ThingPartSchema>;
 export type Thing = z.infer<typeof ThingSchema>;
@@ -524,6 +530,8 @@ const docItem = z.object({
   present: optTexts(8, 30),
   /** line: how the speaker feels (a mood word) */
   mood: optText(24),
+  /** a shadow, a reflection or the light as part of the story: "shadow rina wave", "mirror nobody", "lights out" (lib/studio/lightwords.ts) */
+  effect: optText(60),
 });
 /** a react's `do` is a reaction and an action's is an action; a word of the other kind sets the item right */
 export const DocItemSchema = z.preprocess((raw) => {
@@ -741,6 +749,8 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   /** what the script has people do here, in order, and how they take it (see SceneActSchema) */
   acts: actList(SceneActSchema, 12, (o) => readDo(o.do)),
   reacts: actList(SceneReactSchema, 8, (o) => listed(DOC_REACTS, o.do)),
+  /** what shadows, glasses and lamps do here, as the script wrote it (see DocItem.effect) */
+  effects: optTexts(4, 60),
   /** everybody who can be seen here, when the script says (absent: it does not). A speaker who is not in it is only heard */
   present: optTexts(8, 30),
   /** the user's own description of what is seen in this scene (a storyboard's "Visual:"), word for word: the

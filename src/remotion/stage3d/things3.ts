@@ -5,6 +5,7 @@ import { expandThing } from "../stage2d/draw";
 import { Bench, label } from "./cast3";
 import type { Look3 } from "./look3";
 import { fin } from "./parts3";
+import { hasMoves } from "../prop/moving";
 
 /**
  * A DESIGNED THING IN THE ROUND. A thing is flat shapes on a 100 x 100 canvas, painted one on the other (schema.ts):
@@ -51,28 +52,29 @@ const level = (laid: Laid[], x: number, y: number): number => laid.reduce((m, l)
 }, -1e9);
 
 /** the thing with its foot at y 0, middle at x 0, facing +z, in canvas units / 100: scale it by its height in stage units */
-export function thingForm(th0: Thing, look: Look3, seed = 1, only?: (p: ThingPart) => boolean): THREE.Group {
-  const th = th0.repeat && (th0.repeat.count ?? 1) > 1 ? expandThing(th0) : th0, b = new Bench(look), laid: Laid[] = [], C = 0.01;
-  for (const p of th.parts) {
-    if (only && !only(p)) continue;
+export function thingForm(th0: Thing, look: Look3, seed = 1, only?: (p: ThingPart, i: number) => boolean): THREE.Group {
+  const th = th0.repeat && (th0.repeat.count ?? 1) > 1 ? expandThing(th0) : th0, b = new Bench(look), laid: Laid[] = [], C = 0.01, unseen = only ? new Bench(look) : b;
+  // (a part that is left out is still laid down, so what lies on it stays where it was: the moving parts are built on their own)
+  for (const [i, p] of th.parts.entries()) {
+    const bench = only && !only(p, i) ? unseen : b;
     const x = (fin(p.x, 50) - 50) * C, y = (100 - fin(p.y, 50)) * C, w = Math.max(0.6, p.w), h = Math.max(0.6, p.h), short = Math.min(w, h), rz = (-(p.rot ?? 0) * Math.PI) / 180, col = p.color ?? "#9a9a9a", s = GLOW.has(p.role) ? "glow" : (p.opacity ?? 1) < 0.62 ? "glass" : "matte";
     const under = level(laid, p.x, p.y), first = under < -1e8, bodily = p.role === "body" || p.role === "head";
-    const m = b.on(s), roll = p.thick ?? Math.max(2, h * 0.8);
+    const m = bench.on(s), roll = p.thick ?? Math.max(2, h * 0.8);
     const lay = (t: number, round: boolean): number => { const z = first ? 0 : under + t * (p.clip ? 0.1 : 0.2); laid.push({ p: { ...p, w, h }, z, t, round }); return z * C; };
-    if (p.shape === "text") { if (p.text) { const l = label(p.text, w * C, h * C, col); l.position.set(x, y, ((first ? 0 : under) + 1) * C); l.rotation.z = rz; b.put(l); } continue; }
+    if (p.shape === "text") { if (p.text) { const l = label(p.text, w * C, h * C, col); l.position.set(x, y, ((first ? 0 : under) + 1) * C); l.rotation.z = rz; bench.put(l); } continue; }
     if (p.shape === "line" || p.shape === "arc") {
-      const r = Math.max(0.9, roll / 2) * C, z = lay(roll, false) , c = Math.cos(rz), k = Math.sin(rz), at = (u: number, v: number): [number, number, number] => [x + (u * c - v * k) * C, y + (u * k + v * c) * C, z];
+      const r = Math.max(p.thick ? 0.4 : 0.9, roll / 2) * C, z = lay(roll, false) , c = Math.cos(rz), k = Math.sin(rz), at = (u: number, v: number): [number, number, number] => [x + (u * c - v * k) * C, y + (u * k + v * c) * C, z];
       if (p.shape === "line") m.stick(at(-w / 2, 0), at(w / 2, 0), r, col); else { const pts = Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (1 - i / 8); return at((Math.cos(a) * w) / 2, Math.sin(a) * h - h / 2); }); for (let i = 1; i < 9; i++) m.stick(pts[i - 1], pts[i], r, col); }
       continue;
     }
     const put = (g: THREE.BufferGeometry, z: number) => m.add(g, col, x, y, z, { rz });
-    if (p.shape === "ellipse") { const t = short * (bodily || first ? 0.86 : 0.5); put(look.shapes.ball((w / 2) * C, (h / 2) * C, (t / 2) * C), lay(t, true)); }
+    if (p.shape === "ellipse") { const t = p.thick ?? short * (bodily || first ? 0.86 : 0.5); put(look.shapes.ball((w / 2) * C, (h / 2) * C, (t / 2) * C), lay(t, true)); }
     else if (p.shape === "ring") { const t = Math.min(short * 0.42, p.thick ?? short * 0.18), z = lay(t, true); m.add(look.shapes.ring(((w - t) / 2) * C, (t / 2) * C), col, x, y, z, { rz, sy: (h - t) / Math.max(1, w - t) }); }
     else if (p.shape === "moon") { const z = lay(short * 0.3, true); for (let i = 1; i <= 8; i++) { const q = (j: number): [number, number, number] => { const a = Math.PI * (0.62 + (j / 8) * 0.76 + 0.0); return [x + Math.cos(a) * w * 0.42 * C + w * 0.12 * C, y + Math.sin(a) * h * 0.44 * C, z]; }; m.stick(q(i - 1), q(i), Math.max(1, short * 0.17 * Math.sin((Math.PI * (i - 0.1)) / 8.6)) * C, col); } }
     else if (p.shape === "cylinder") { const z = lay(w * 0.9, true); m.add(look.shapes.cyl((w / 2) * C, (w / 2) * C, h * C, 1, 0.9), col, x - Math.sin(-rz) * 0, y - (h / 2) * C, z, { rz }); if (p.color2) m.add(look.shapes.ball((w / 2.3) * C, 0.8 * C, (w / 2.5) * C), p.color2, x, y + (h / 2) * C, z); }
-    else if (p.shape === "dome") { const t = Math.min(w * 0.8, h * 1.5), z = lay(t, true); m.add(look.shapes.dome((w / 2) * C, h * C, (t / 2) * C), col, x + Math.sin(rz) * (h / 2) * C, y - Math.cos(rz) * (h / 2) * C, z, { rz }); }
-    else if (p.shape === "capsule" || p.shape === "round" || p.shape === "rect") { const t = bodily || first ? Math.min(short * 0.7, 34) : Math.min(short * 0.5, 9), z = lay(t, false); m.add(look.shapes.box(w * C, h * C, t * C), col, x + Math.sin(rz) * (h / 2) * C, y - Math.cos(rz) * (h / 2) * C, z, { rz }); }
-    else { const t = bodily || first ? short * 0.5 : Math.min(short * 0.45, 8); put(pillow(outline({ ...p, w, h } as ThingPart).map(([u, v]) => [u * C, v * C]), t * C), lay(t, false)); }
+    else if (p.shape === "dome") { const t = p.thick ? p.thick * 1.6 : Math.min(w * 0.8, h * 1.5), z = lay(t, true); m.add(look.shapes.dome((w / 2) * C, h * C, (t / 2) * C), col, x + Math.sin(rz) * (h / 2) * C, y - Math.cos(rz) * (h / 2) * C, z, { rz }); }
+    else if (p.shape === "capsule" || p.shape === "round" || p.shape === "rect") { const t = p.thick ?? (bodily || first ? Math.min(short * 0.7, 34) : Math.min(short * 0.5, 9)), z = lay(t, false); m.add(look.shapes.box(w * C, h * C, t * C), col, x + Math.sin(rz) * (h / 2) * C, y - Math.cos(rz) * (h / 2) * C, z, { rz }); }
+    else { const t = p.thick ?? (bodily || first ? short * 0.5 : Math.min(short * 0.45, 8)); put(pillow(outline({ ...p, w, h } as ThingPart).map(([u, v]) => [u * C, v * C]), t * C), lay(t, false)); }
     // its second colour, pressed on as strips or dots
     if (p.pattern && p.color2 && p.pattern !== "none" && s === "matte") {
       const L = laid[laid.length - 1], z = (L.z + L.t * 0.5) * C, n = Math.max(2, Math.min(6, Math.round(p.count ?? 4))), oval = p.shape !== "rect" && p.shape !== "round" && p.shape !== "capsule", c = Math.cos(rz), k = Math.sin(rz);
@@ -103,7 +105,7 @@ const MODELS: [RegExp, (words: string) => ThingPart[]][] = [
 ];
 const LINE_PHONE = /telephone|landline|rotary|payphone|box|case|cover|charger|booth/i, modelled = new WeakMap<Thing, Thing | null>();
 export function modelOf(th: Thing): Thing | null {
-  let m = modelled.get(th); if (m !== undefined) return m; const w = `${th.what ?? ""}`, hit = LINE_PHONE.test(w) ? undefined : MODELS.find(([re]) => re.test(w));
+  if (th.picture || hasMoves(th)) return null; let m = modelled.get(th); if (m !== undefined) return m; const w = `${th.what ?? ""}`, hit = LINE_PHONE.test(w) ? undefined : MODELS.find(([re]) => re.test(w));
   m = hit ? ({ ...th, repeat: null, prop: undefined, parts: hit[1](w) } as unknown as Thing) : null; modelled.set(th, m); return m;
 }
 export const isCup = (th: Thing | undefined): boolean => !!th && MODELS[0][0].test(`${th.what ?? ""}`);

@@ -1,5 +1,4 @@
 import { notFound, redirect } from "next/navigation";
-import { isDemo } from "@/lib/demo";
 import { isActive, latestJob } from "@/lib/jobs/store";
 import { loadProject } from "@/lib/projects";
 import { MAX_REWRITES } from "@/lib/script";
@@ -22,7 +21,6 @@ export default async function ScriptPage({ params }: { params: Promise<{ id: str
       topic={project.prompt}
       initialTimeline={project.timeline}
       initialRewritesLeft={Math.max(0, MAX_REWRITES - project.rewrites)}
-      demo={isDemo()}
       credits={session.profile?.credits ?? 0}
       trialAvailable={session.profile ? !session.profile.free_trial_used : true}
     />

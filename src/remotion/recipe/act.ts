@@ -6,7 +6,7 @@ import type { Body } from "./body";
 import { add, clamp, mix, rad, type P3 } from "./math";
 import { faceMarks } from "./face";
 import { hiddenFace } from "./repair";
-import { graspersAre, solve, STRETCH, TWIST, type Acting, type Frame, type Post } from "./solve";
+import { graspersAre, solve, strideOf, STRETCH, TWIST, type Acting, type Frame, type Post } from "./solve";
 import { boundsOf, covers, groupsOf, project, RIDE_YAW, type View } from "./view";
 
 /**
@@ -28,7 +28,10 @@ export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
   const out: Acting = { post, settle: post === "lie" ? smoothLie(p.lean) : post === "ride" ? 1 : post === "stand" ? 0 : settle, pose: p, mood: a.mood, look: a.look, talk: s.talk ?? 0, blink: s.blink };
   if (s.floorPx !== undefined) out.seat = Math.max(0, s.floorPx / u);
   if (a.walking) out.walk = { dist: (a.x * a.face) / u, k: clamp(Math.min(a.moveT * 10, (1 - a.moveT) * 10)), run: a.stride?.gait === "run" };
+  // two feet: a whole number of steps from where it begins to where it ends, so it leaves and arrives with both feet under it and no foot slides on the way
+  if (out.walk && a.way && b.form === "upright") { const s = strideOf(b) * (out.walk.run ? 1.5 : 0.9), far = Math.abs(a.way) / u, n = Math.max(1, Math.round((2 * far * (a.grown ?? 1)) / s)); const off = (((a.x - (a.wayX ?? a.x)) * a.face) / u) * (n / (2 * far)); out.walk.cyc = (Math.sign(a.way) * a.moveT * n) / 2 + off; if (Math.abs(off) > 0.01) out.walk.gather = mix(1, clamp((1 - a.moveT) * 9), clamp(Math.abs(off) * 6)); out.walk.stride = (2 * far) / n; }
   if (typeof a.held === "string" && a.held) out.hold = [{ what: a.held }];
+  if (a.life) out.life = a.life;
   if (a.lift?.dy) out.lift = 0; // the stage has already lifted the spot
   // (a deck is as high as the vehicle is big, not as somebody's legs are long: they stand on it, never in the air above)
   if (a.ride?.stand && p.hip > BASE_HIP) out.pose = { ...p, hip: BASE_HIP };

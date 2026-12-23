@@ -1,5 +1,6 @@
 import { packPropFor } from "../packs/props";
 import type { Thing } from "../schema";
+import { hasMoves } from "../prop/moving";
 import { propDef, propFor, readState, type PropPlan, type PropState } from "../prop";
 import { BASE, FLOOR, type Layout } from "./catalog";
 
@@ -99,3 +100,6 @@ export function propSocketsOf(layout: Pick<Layout, "placed"> | null | undefined,
   } catch { /* no sockets: binds use the piece's mark */ }
   return out;
 }
+
+/** what hangs on a wall or from the ceiling is as big as it really is: a world map, chalk marks up a wall, a fan. Null: any other loose thing. */
+export const muralPx = (th: Thing, l: { back?: true; hung?: true; under?: true }): number | null => (l.hung || (l.back && !l.under && (th.picture || hasMoves(th)) && (th.height ?? 0) > 0.4) ? Math.min(900, Math.max(200, (th.height ?? 0.5) * 640)) : null);

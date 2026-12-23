@@ -43,6 +43,8 @@ export function bitrateFor(seconds: number, size: Size, maxUploadMb: number): nu
 
 const BN = "০১২৩৪৫৬৭৮৯";
 export const bn = (n: number | string) => String(n).replace(/\d/g, (d) => BN[Number(d)]);
+/** the same in English */
+export const leftEn = (ms: number): string => (ms < 10_000 ? "A few more seconds" : ms < 55_000 ? `About ${Math.ceil(ms / 10_000) * 10} seconds left` : `About ${Math.ceil(ms / 60_000)} ${Math.ceil(ms / 60_000) === 1 ? "minute" : "minutes"} left`);
 /** "প্রায় ২ মিনিট বাকি": rounded up, so it is rarely shorter than the truth */
 export function leftBn(ms: number): string {
   if (ms < 10_000) return "আর কয়েক সেকেন্ড";

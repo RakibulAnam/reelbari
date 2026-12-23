@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { env } from "@/lib/env";
+import { getSay } from "@/lib/ui/server";
 import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
 import { bn } from "@/lib/render/device/plan";
 import { KEEP_HOURS } from "@/lib/versions";
 
-export const metadata = { title: "Privacy — Reelbari" };
+export const generateMetadata = async () => ({ title: (await getSay()).t("গোপনীয়তা: রিলবাড়ি", "Privacy: Reelbari") });
 
 type Row = [what: string, detail: string, until: string];
 
@@ -42,13 +43,14 @@ function Table({ rows, head }: { rows: Row[]; head: Row }) {
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="mt-10 text-[26px] font-bold leading-snug">{children}</h2>;
 const List = ({ children }: { children: React.ReactNode }) => <ul className="mt-3 list-disc space-y-2 pl-5 text-[16px]">{children}</ul>;
 
-export default function Page() {
+export default async function Page() {
+  const { bn: inBangla, t } = await getSay();
   const mail = process.env.SUPPORT_EMAIL?.trim(), app = env.appName();
   return (
     <div className="mx-auto max-w-[760px] px-5 py-14">
-      <article lang="bn">
+      {inBangla ? <article lang="bn">
         <h1 className="text-[clamp(34px,6vw,48px)] font-extrabold leading-tight">গোপনীয়তা</h1>
-        <p className="mt-3 text-[17px] text-muted-foreground">{app} কী রাখে, কত দিন রাখে, আর কার কাছে কী যায়। <a href="#english" className="font-bold text-pink" lang="en">In English</a></p>
+        <p className="mt-3 text-[17px] text-muted-foreground">{app} কী রাখে, কত দিন রাখে, আর কার কাছে কী যায়।</p>
         <H>আমরা কী রাখি, কত দিন</H>
         <Table rows={BN} head={["কী", "বিস্তারিত", "কত দিন"]} />
         <H>আপনার ডিভাইসে যা থাকে</H>
@@ -64,10 +66,8 @@ export default function Page() {
         <p className="mt-3 text-[16px]">স্ক্রিপ্টে নিজের বা অন্যের ব্যক্তিগত তথ্য, যেমন ফোন নম্বর বা ঠিকানা, লিখবেন না।</p>
         <H>মুছে ফেলা</H>
         <p className="mt-3 text-[16px]">রিল মুছলে তার স্ক্রিপ্ট, তথ্য আর কণ্ঠের ফাইল মুছে যায়; ভিডিওর কপি {bn(VIDEO_KEEP_HOURS)} ঘণ্টার মধ্যে। একটি রিলের বাড়তি সংস্করণ {bn(KEEP_HOURS)} ঘণ্টা পর মুছে যায়।{mail ? <> পুরো অ্যাকাউন্ট মুছতে লিখুন: <a className="font-bold text-pink" href={`mailto:${mail}`}>{mail}</a>।</> : null}</p>
-      </article>
-
-      <article lang="en" id="english" className="mt-16 border-t-[3px] border-dashed border-ink/20 pt-10">
-        <h2 className="text-[clamp(30px,5vw,42px)] font-extrabold leading-tight">Privacy</h2>
+      </article> : <article lang="en">
+        <h1 className="text-[clamp(34px,6vw,48px)] font-extrabold leading-tight">Privacy</h1>
         <p className="mt-3 text-[17px] text-muted-foreground">What {app} keeps, for how long, and who receives what.</p>
         <H>What we store, and for how long</H>
         <Table rows={EN} head={["What", "Detail", "Kept"]} />
@@ -84,8 +84,8 @@ export default function Page() {
         <p className="mt-3 text-[16px]">Please do not write private details in a script, such as phone numbers or addresses, yours or anybody else&apos;s.</p>
         <H>Deleting</H>
         <p className="mt-3 text-[16px]">Deleting a reel deletes its script, its data and its voice files; the copy of the video goes within {VIDEO_KEEP_HOURS} hours. Extra versions of a reel are deleted after {KEEP_HOURS} hours.{mail ? <> To delete your whole account, write to <a className="font-bold text-pink" href={`mailto:${mail}`}>{mail}</a>.</> : null}</p>
-      </article>
-      <Link href="/" className="mt-10 inline-block font-bold text-pink">Back to {app}</Link>
+      </article>}
+      <Link href="/" className="mt-10 inline-block font-bold text-pink">{t("প্রথম পাতায় ফিরুন", "Back to the first page")}</Link>
     </div>
   );
 }

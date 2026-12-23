@@ -172,6 +172,22 @@ export function repairBuild(raw: BuilderRaw, order: BriefPiece, allowed: string[
 }
 
 /** The plain stand-in: a labelled box of the right size and use (only when the kit has no version either). */
+/** a plain well-made one of the kinds a story sets down most, by the words: no label, no box */
+const PLAIN: [RegExp, (a: string, s: number) => Solid[]][] = (() => {
+  type O = Partial<Solid>; const S = (shape: Solid["shape"], at: number[], size: number[], color: string, o: O = {}) => ({ shape, at, size, color, ...o }) as Solid, N = NEUTRALS, k = (l: Solid[], s: number) => l.map((q) => ({ ...q, at: q.at.map((v) => v * s) as Solid["at"], size: q.size.map((v) => Math.max(1, v * s)) as Solid["size"] }));
+  return [
+    [/barrel|drum\b|tank|cistern|ড্রাম|ট্যাংক/i, (a, s) => k([S("cyl", [0, 50, 32], [62, 100, 62], a), ...[18, 50, 82].map((y) => S("cyl", [0, y, 32], [66, 5, 66], N["dark grey"])), S("cyl", [0, 101, 32], [54, 4, 54], N.black)], s)],
+    [/fountain|well\b|ফোয়ারা|কুয়া/i, (_a, s) => k([S("cyl", [0, 20, 60], [130, 40, 120], N.grey), S("cyl", [0, 41, 60], [112, 3, 102], "#6fb5d8", { finish: "water" }), S("cyl", [0, 62, 60], [18, 60, 18], N.grey), S("cone", [0, 96, 60], [60, 14, 60], N.steel), S("ball", [0, 108, 60], [16, 22, 16], "#9fd4ee")], s)],
+    [/statue|monument|idol|মূর্তি|ভাস্কর্য/i, (_a, s) => k([S("box", [0, 25, 30], [80, 50, 56], N.grey, { round: 0.1 }), S("box", [0, 53, 30], [90, 7, 62], N.steel), S("cone", [0, 98, 30], [52, 84, 40], "#c9b98a"), S("ball", [0, 152, 30], [32, 36, 32], "#c9b98a"), S("cyl", [-26, 118, 32], [11, 46, 11], "#c9b98a", { tilt: 28 }), S("cyl", [26, 134, 32], [11, 46, 11], "#c9b98a", { tilt: -34 })], s)],
+    [/plant|bush|flower|sapling|গাছ|টব|ফুল/i, (_a, s) => k([S("cone", [0, 20, 26], [44, 40, 44], "#b8673f"), S("cyl", [0, 40, 26], [48, 7, 48], "#a4552f"), S("cyl", [0, 62, 26], [6, 44, 6], N["dark wood"]), S("ball", [-18, 84, 26], [46, 42, 40], N.leaf), S("ball", [20, 88, 22], [48, 44, 40], "#5fae62"), S("ball", [0, 112, 26], [46, 44, 40], N.leaf)], s)],
+    [/machine|generator|engine|control|console|computer|vending|atm\b|মেশিন|যন্ত্র|জেনারেটর/i, (a, s) => k([S("box", [0, 72, 30], [92, 136, 58], N.steel, { round: 0.12, finish: "metal" }), S("box", [0, 142, 30], [98, 8, 62], a), S("panel", [0, 104, 61], [66, 36, 3], N.glass, { glow: true }), ...[-24, -8, 8, 24].map((x, i) => S("ball", [x, 74, 61], [10, 10, 5], ["#c8382c", "#e2b13a", "#5fbf6a", a][i])), S("box", [0, 34, 60], [58, 20, 4], N.black, { round: 0.2 }), S("box", [0, 3, 30], [84, 6, 50], N["dark grey"])], s)],
+    [/shelf|rack|cupboard|wardrobe|almirah|bookcase|তাক|আলমারি/i, (a, s) => k([S("box", [0, 85, 20], [104, 170, 38], N["dark wood"], { round: 0.06 }), ...[24, 62, 100, 138].flatMap((y, r) => [S("box", [0, y + 6, 36], [94, 32, 10], "#5a3a22"), ...[-30, -6, 20].map((x, i) => S("box", [x, y + 4, 41], [16 + ((i + r) % 3) * 4, 26 - ((i * 5 + r * 3) % 8), 6], [a, N.cream, "#3f7f8a", "#c8553c"][(i + r) % 4]))])], s)],
+    [/cart|trolley|wagon|stall|kiosk|ঠেলা|ভ্যান|দোকান/i, (a, s) => k([S("box", [0, 62, 40], [150, 40, 70], a, { round: 0.1 }), S("box", [0, 84, 40], [160, 6, 78], N["light wood"]), S("cyl", [-68, 130, 14], [6, 92, 6], N["dark wood"]), S("cyl", [68, 130, 14], [6, 92, 6], N["dark wood"]), S("box", [0, 180, 40], [176, 12, 92], N.cream, { round: 0.3 }), S("ball", [-46, 24, 78], [48, 48, 7], N.black), S("ball", [46, 24, 78], [48, 48, 7], N.black), S("ball", [-46, 24, 82], [14, 14, 4], N.steel), S("ball", [46, 24, 82], [14, 14, 4], N.steel)], s)],
+    [/stone|rock|boulder|পাথর/i, (_a, s) => k([S("ball", [0, 32, 34], [110, 70, 72], N.grey), S("ball", [-34, 22, 48], [62, 48, 50], "#8a8f97"), S("ball", [38, 18, 46], [48, 38, 42], "#a6abb2")], s)],
+    [/sign ?(?:post|board)|\bpole\b|milestone|সাইনবোর্ড|খুঁটি/i, (a, s) => k([S("cyl", [0, 85, 12], [9, 170, 9], N["dark wood"]), S("panel", [0, 146, 18], [92, 44, 5], a), S("panel", [0, 146, 21], [82, 34, 2], N.cream)], s)],
+    [/\b(?:tent|hut|shed|shelter)\b|তাঁবু|ছাউনি/i, (a, s) => k([S("cone", [0, 85, 70], [200, 170, 140], a, { finish: "cloth" }), S("cone", [0, 58, 136], [64, 116, 12], N.black)], s)],
+  ];
+})();
 export function boxBuild(order: BriefPiece, look: Look): Build {
   const s = order.size === "small" ? 0.6 : order.size === "large" ? 1.5 : 1;
   const [a, c] = [look.accent, NEUTRALS["light wood"]];
@@ -189,7 +205,7 @@ export function boxBuild(order: BriefPiece, look: Look): Build {
     wall: () => ({ hangs: 150, parts: [{ shape: "panel", at: [0, 45 * s, 3], size: [110 * s, 90 * s, 5], color: NEUTRALS.cream, label }, { shape: "panel", at: [0, 45 * s, 1], size: [118 * s, 98 * s, 2], color: NEUTRALS["dark wood"] }] }),
     decor: () => ({ parts: [B([0, 50 * s, 30 * s], [90 * s, 100 * s, 60 * s], c, { label }), B([0, 104 * s, 30 * s], [96 * s, 8 * s, 64 * s], a)] }),
   };
-  const d = by[order.use]();
+  const own = order.use === "decor" ? PLAIN.find(([re]) => re.test(order.what))?.[1](a, s) : undefined, d: Partial<Build> & { parts: Solid[] } = own ? { parts: own } : by[order.use]();
   const x0 = Math.min(...d.parts.map((p) => p.at[0] - p.size[0] / 2)), x1 = Math.max(...d.parts.map((p) => p.at[0] + p.size[0] / 2));
   const y1 = Math.max(...d.parts.map((p) => p.at[1] + p.size[1] / 2)), z1 = Math.max(...d.parts.map((p) => p.at[2] + p.size[2] / 2));
   const places = d.places ?? 0;

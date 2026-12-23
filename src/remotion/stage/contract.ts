@@ -5,6 +5,8 @@ import { readTone } from "./tone";
 import { readPropPath, readTravel } from "./travel";
 import { readSurfaces } from "./surfaces";
 import { readSubject } from "./subject";
+import { MOODS } from "./rig";
+import { SHADE_DOES } from "./shades";
 import {
   BIND_KINDS, BRIDGE_KINDS, CARRIED_POSES, CHART_KINDS, CLOTH_ACTIONS, COVER_BEATS, CROWD_KINDS, CROWD_STATES, FORMATIONS, FRAME_SURFACES, GHOST_SHOWS,
   GRAPPLE_KINDS, GRIPS, HANDOFF_TARGETS, LENS_STATES, LINK_KINDS, LINK_VARY, MOUNT_PRESETS, OVERLAY_KINDS, PAINT_MEDIA, PAINT_ORDERS, PAINT_THEN, PANEL_LAYOUTS,
@@ -12,7 +14,7 @@ import {
   type ActorKey, type ActorKeyV2, type Bind, type Bridge, type CamKey, type CamKeyV2, type CastRecord, type ClothAction, type Combat, type CombatBeat, type Crowd,
   type Curve, type FramePlan, type Grapple, type GrappleKind, type Gravity, type Intensity, type Line, type OverlayItem, type Paint, type PanelItem, type Panels,
   type Routine, type SetMotion, type SetMotionKey, type Shot, type ShotEvent, type ShotLink, type ShotV2, type SoundPlan, type Staging, type StagingV2,
-  STEP_KINDS, STEP_PARTS, EASES, type Step, type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan,
+  STEP_KINDS, STEP_PARTS, EASES, type Step, type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan, type GlassKey, type LightKey, type ShadeKey,
 } from "./types";
 
 /**
@@ -113,9 +115,9 @@ export function readTextFx(v: unknown): TextFx[] {
 
 // ───────────── the shot ─────────────
 /** the v2 keys a direction's shot may carry (and the spellings a model may use for them) */
-export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps"] as const;
+export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps", "shades", "shadows", "glass", "reflections", "lights"] as const;
 /** the keys of the cleaned ShotV2 (what a stored staging may hold) */
-export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps"] as const;
+export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps", "shades", "glass", "lights"] as const;
 
 /** A shot's id: lower case, unique in the reel (a duplicate is dropped by readShotIds). */
 export const shotId = (v: unknown) => { const s = str(v, 24)?.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, ""); return s || undefined; };
@@ -726,6 +728,22 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
       else say(c, "a first-person shot with no hands, tutorial or cloth action to show was left out");
     }
   }
+
+  // ── shadows, reflections and lights the story plays with (shades.ts, blackout.tsx) ──
+  const shades = objs(r.shades ?? r.shadows).slice(0, 6).flatMap((k): ShadeKey[] => {
+    const who = ident(k.who ?? k.of, 24), nobody = !who || /^(?:none|nobody|no_one|noone)$/i.test(who), n = optN(k.n ?? k.count, 0, 2), does = pick(SHADE_DOES, k.does ?? k.do), like = ident(k.like, 24), x = optN(k.x, 60, 1020);
+    if (!nobody && !c.who.has(who!)) { say(c, `a shadow of "${who}", who is not in the cast; left out`); return []; }
+    return [{ t: t01(k.t ?? k.at), ...(nobody ? {} : { who }), ...(n !== undefined ? { n: Math.round(n) } : {}), ...(does ? { does } : {}), ...(like && c.who.has(like) ? { like } : {}), ...(x !== undefined ? { x } : {}) }];
+  }).sort((a, b) => a.t - b.t);
+  if (shades.length) out.shades = shades;
+  const glass = objs(r.glass ?? r.reflections).slice(0, 6).flatMap((k): GlassKey[] => {
+    const where = ident(k.in ?? k.on, 40), s = ident(k.shows ?? k.show, 24), shows = !s || /^(?:true|self|real)$/i.test(s) ? "true" : /^(?:nobody|none|no_one|empty)$/i.test(s) ? "nobody" : s, age = pick(["older", "younger"] as const, k.age), mood = pick(MOODS, k.mood), does = pick(SHADE_DOES, k.does ?? k.do);
+    if (!where || (where !== "water" && !known(where)) || (shows !== "true" && shows !== "nobody" && shows !== "back" && !c.who.has(shows))) { say(c, `a reflection in "${String(k.in ?? k.on)}" was left out`); return []; }
+    return [{ t: t01(k.t ?? k.at), in: where, shows, ...(age ? { age } : {}), ...(mood ? { mood } : {}), ...(does ? { does } : {}) }];
+  }).sort((a, b) => a.t - b.t);
+  if (glass.length) out.glass = glass;
+  const lights = objs(r.lights).slice(0, 8).flatMap((k): LightKey[] => { const on = bool(k.on), dark = optN(k.k, 0, 1), source = ident(k.source, 40); return on === undefined || (source && !known(source)) ? [] : [{ t: t01(k.t ?? k.at), on, ...(dark !== undefined ? { k: dark } : {}), ...(source ? { source } : {}) }]; }).sort((a, b) => a.t - b.t);
+  if (lights.length) out.lights = lights;
 
   // ── the small steps of an acted beat: only for somebody in the cast, in time order ──
   if (has("steps")) {

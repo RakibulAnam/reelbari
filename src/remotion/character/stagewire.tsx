@@ -5,7 +5,8 @@ import { PROP_GRIPS, gripFor, readProp, type Grip } from "./hands/grips";
 import { readHandStyle } from "./hands/shapes";
 import { PROP_ART, RoleProp } from "./roles/props";
 import { castRole, checkRoleUse, readRole, roleFrame, withAction, type RoleInstance } from "./roles/roles";
-import { characterNow, dressPose, prepareStates, ageBody, baseYearsOf, type CharacterNow, type StatesPrep } from "./states";
+import { minorsOf } from "../stage/contract";
+import { bodyMarks, characterNow, dressPose, prepareStates, ageBody, baseYearsOf, type CharacterNow, type StatesPrep } from "./states";
 import type { ToneLike } from "./states/limits";
 import type { Pose } from "../stage/rig";
 import type { ActorNow } from "../stage/play";
@@ -170,6 +171,15 @@ export function phase3Actor(c: Phase3Ctx, a: ActorNow, pose: Pose, prep: StatesP
     const near = heldGrip ? undefined : holds.find(busy);
     return { pose: p, ...(now.possession && !now.possession.blink ? { blink: false } : {}), hide, scaleK, ...(near ? { held: { near: <g transform={`scale(${near.scale})`}><RoleProp id={near.prop} style={readHandStyle(c.template)} state={propState} /></g> } } : {}) };
   } catch { return null; }
+}
+
+/** Everybody of the frame with what the story has done to their bodies (recipe `state`): the same people when it has done nothing. */
+export function withMarks(timeline: { characters?: readonly Character[]; staging?: Staging | null }, actors: ActorNow[], c: { shot: number; t: number; sec: number; tone?: ToneLike | null }): ActorNow[] {
+  try {
+    const st = timeline.staging, chars = timeline.characters ?? []; if (!st) return actors; const minors = minorsOf(chars, st.cast), prep = statesPrepOf(st, chars, minors); let any = false;
+    const out = actors.map((a) => { const keys = st.shots?.[c.shot]?.actors?.[a.who], n = prep.track.shots[c.shot]?.[a.who] || keys?.some((k) => k?.controlledBy) ? characterNow(prep, { shot: c.shot, who: a.who, t: c.t, sec: c.sec, tone: c.tone, minor: minors.has(a.who), staging: st }) : null, marks = n ? bodyMarks(n.states, n.possession?.eye) : []; if (!marks.length) return a; any = true; return { ...a, marks }; });
+    return any ? out : actors;
+  } catch { return actors; }
 }
 
 /** A soft puff that hides a body while it changes age (a blink-and-it's-done cartoon cut). */

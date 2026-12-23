@@ -50,7 +50,7 @@ uniform vec3 uKeyDir,uKey,uSky,uGnd,uRim,uLampAt,uLamp;uniform vec2 uDots;
 const LIT = /* glsl */`
 #include <project_vertex>
 { vec3 N=normalize(transformedNormal),W=(viewMatrix*vec4(uLampAt,1.)).xyz-mvPosition.xyz;float d=length(W);
-  vLow=mix(uGnd,uSky,N.y*.5+.5)+uRim*max(0.,N.x*.75-N.z*.35+N.y*.2)+uLamp*(max(0.,dot(N,W/d))*.85+.15)*min(1.5,900./((d*d+12.)*(d*d+12.)));
+  vLow=mix(uGnd,uSky,N.y*.5+.5)+uRim*max(0.,N.x*.75-N.z*.35+N.y*.2)+uLamp*(max(0.,dot(N,W/d))*.85+.15)*(1.-.85*step(3.,uLamp.r)*smoothstep(.8,3.,-W.y))*min(1.5,900./((d*d+12.)*(d*d+12.)));
   vKeyL=uKey*max(0.,dot(N,uKeyDir));vTx=aTex;vNr=normal;vTile=aTile;vFar=-mvPosition.z; }
 `;
 const SNAP = "gl_Position.xy=floor(gl_Position.xy/gl_Position.w*uDots*.5+.5)/(uDots*.5)*gl_Position.w;";

@@ -750,13 +750,14 @@ revoke all on function public.fail_device_render(uuid, uuid, text, boolean, inte
 grant execute on function public.fail_device_render(uuid, uuid, text, boolean, integer, integer) to service_role;
 
 -- ───────────── background jobs ─────────────
--- 'make': an approved script becomes a staged reel, then its voices. 'voice': the voices of a reel (a new version).
+-- 'make': an approved script becomes a staged reel, then its voices. 'voice': the voices of a reel. 'again': a new
+-- version from what the user asked to change, then its voices.
 -- `data` keeps what is already done (voiced lines), so a job that starts again does not pay for it twice.
 create table if not exists public.jobs (
   id            uuid primary key default gen_random_uuid(),
   user_id       uuid not null references public.profiles (id) on delete cascade,
   project_id    uuid not null references public.projects (id) on delete cascade,
-  kind          text not null check (kind in ('make', 'voice')),
+  kind          text not null check (kind in ('make', 'voice', 'again')),
   -- 'waiting': stopped until run_after (the day's voice limit), nothing is lost
   status        text not null default 'queued' check (status in ('queued', 'running', 'waiting', 'done', 'failed')),
   step          text not null default '',
@@ -770,6 +771,8 @@ create table if not exists public.jobs (
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
+alter table public.jobs drop constraint if exists jobs_kind_check;
+alter table public.jobs add constraint jobs_kind_check check (kind in ('make', 'voice', 'again'));
 create index if not exists jobs_queue_idx on public.jobs (run_after) where status in ('queued', 'running', 'waiting');
 create index if not exists jobs_project_idx on public.jobs (project_id, created_at desc);
 -- one piece of work at a time on a reel: a second press of the button finds the first one's job

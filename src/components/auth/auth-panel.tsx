@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Input, Label } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
+import { useSay } from "@/components/lang";
 import { cn } from "@/lib/utils";
 
 /** The official multicolour "G" (Google's sign-in branding asks for this mark on a white button). */
@@ -26,7 +27,6 @@ type Props = {
   onAuthed: (next?: string) => void;
   heading?: string;
   subheading?: string;
-  primaryCta?: string;
   /** Element id for the heading, so a dialog can point aria-labelledby at it. */
   headingId?: string;
   compact?: boolean;
@@ -40,12 +40,12 @@ export function AuthPanel({
   demo,
   resumePath,
   onAuthed,
-  heading = "রিল বানাতে সাইন ইন করুন।",
-  subheading = "Sign in to write your script and keep your reels. Your first 30-second reel is free.",
-  primaryCta = "Continue",
+  heading,
+  subheading,
   headingId = "auth-heading",
   compact,
 }: Props) {
+  const { t, err: say } = useSay();
   const [view, setView] = useState<"choose" | "email" | "sent">("choose");
   const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [name, setName] = useState("");
@@ -61,7 +61,7 @@ export function AuthPanel({
   async function demoCall(body: Record<string, unknown>) {
     const res = await fetch("/api/demo/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, next: resumePath }) });
     const data = (await res.json()) as { error?: string; link?: string; next?: string };
-    if (!res.ok) throw new Error(data.error ?? "Something went wrong");
+    if (!res.ok) throw new Error(data.error);
     return data;
   }
 
@@ -78,7 +78,7 @@ export function AuthPanel({
       if (err) throw err;
       // The browser now leaves for Google; the callback brings the visitor back to resumePath.
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Google sign-in failed");
+      setError(say(err, t("Google দিয়ে ঢোকা গেল না। আবার চেষ্টা করুন, অথবা ইমেইল ব্যবহার করুন।", "Google sign-in did not work. Try again, or use your email.")));
       setLoading(null);
     }
   }
@@ -105,7 +105,7 @@ export function AuthPanel({
         else setView("sent");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(say(err));
     } finally {
       setLoading(null);
     }
@@ -113,7 +113,7 @@ export function AuthPanel({
 
   async function magic() {
     if (!email) {
-      setError("Enter your email first.");
+      setError(say("Enter your email first."));
       emailRef.current?.focus();
       return;
     }
@@ -129,7 +129,7 @@ export function AuthPanel({
       }
       setView("sent");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(say(err));
     } finally {
       setLoading(null);
     }
@@ -140,14 +140,14 @@ export function AuthPanel({
       <div className="py-2 text-center">
         <MailCheck className="mx-auto h-12 w-12 text-leaf" />
         <h2 id={headingId} className="mt-2 text-[26px] font-extrabold">
-          Check your inbox
+          {t("ইমেইল দেখুন", "Check your inbox")}
         </h2>
         <p className="mt-1 text-[16px] text-muted-foreground">
-          We sent a link to <b className="text-ink">{email}</b>. Open it on this device and you&apos;ll carry on right where you left off.
+          {t("লিংক পাঠিয়েছি এই ঠিকানায়: ", "We sent a link to ")}<b className="break-all text-ink">{email}</b>{t("। এই ডিভাইসেই খুলুন, যেখানে ছিলেন সেখান থেকেই চলবে।", ". Open it on this device and you carry on where you left off.")}
         </p>
         {magicLink ? (
           <a href={magicLink} className="press mt-5 flex h-12 items-center justify-center rounded-2xl border-[3px] border-ink bg-marigold text-[17px] font-bold text-ink">
-            Open the email and continue
+            {t("ইমেইল খুলে এগিয়ে যান", "Open the email and continue")}
           </a>
         ) : null}
         <button
@@ -157,7 +157,7 @@ export function AuthPanel({
             setMagicLink(null);
           }}
         >
-          Use a different email
+          {t("অন্য ইমেইল দিন", "Use a different email")}
         </button>
       </div>
     );
@@ -166,10 +166,10 @@ export function AuthPanel({
   return (
     <div className={cn("flex flex-col", compact ? "gap-3" : "gap-4")}>
       <div>
-        <h2 id={headingId} className={cn("font-extrabold leading-[1.05] text-ink", compact ? "text-[28px]" : "text-[34px]")}>
-          {heading}
+        <h2 id={headingId} className={cn("font-extrabold leading-[1.25] text-ink", compact ? "text-[25px] max-sm:pr-8" : "text-[32px]")}>
+          {heading ?? t("রিল বানাতে সাইন ইন করুন", "Sign in to make your reel")}
         </h2>
-        <p className="mt-1.5 text-[15px] text-muted-foreground sm:text-[16px]">{subheading}</p>
+        <p className="mt-1.5 text-[15px] text-muted-foreground sm:text-[16px]">{subheading ?? t("আপনার লেখা আর পছন্দ সব থাকবে। প্রথম রিল ফ্রি।", "What you wrote and chose stays. Your first reel is free.")}</p>
       </div>
 
       <button
@@ -179,13 +179,13 @@ export function AuthPanel({
         className="press flex h-[58px] items-center justify-center gap-3 rounded-2xl border-[3px] border-ink bg-white text-[18px] font-extrabold text-ink shadow-[5px_5px_0_#1a1033] disabled:opacity-60"
       >
         {loading === "google" ? <Loader2 className="h-5 w-5 animate-spin" /> : <GoogleG />}
-        {loading === "google" ? "Connecting to Google…" : "Continue with Google"}
+        {loading === "google" ? t("Google-এ যাচ্ছি…", "Connecting to Google…") : t("Google দিয়ে ঢুকুন", "Continue with Google")}
       </button>
-      {view === "choose" ? <p className="-mt-1 text-center text-[14px] text-muted-foreground">One tap, no password. We only receive your name and email.</p> : null}
+      {view === "choose" ? <p className="-mt-1 text-center text-[14px] text-muted-foreground">{t("পাসওয়ার্ড লাগবে না। আমরা শুধু আপনার নাম আর ইমেইল পাই।", "No password needed. We only receive your name and email.")}</p> : null}
 
       <div className="flex items-center gap-3 text-[14px] font-bold text-muted-foreground">
         <span className="h-0.5 flex-1 bg-border" />
-        or
+        {t("অথবা", "or")}
         <span className="h-0.5 flex-1 bg-border" />
       </div>
 
@@ -198,29 +198,29 @@ export function AuthPanel({
           }}
           className="press flex h-[50px] items-center justify-center gap-2.5 rounded-2xl border-[2.5px] border-ink bg-background text-[16px] font-bold text-ink"
         >
-          <Mail className="h-[18px] w-[18px]" /> Use email and password
+          <Mail className="h-[18px] w-[18px]" /> {t("ইমেইল আর পাসওয়ার্ড দিয়ে", "Use email and password")}
         </button>
       ) : (
         <form onSubmit={submit} className="flex animate-[billboard-text_300ms_ease-out] flex-col gap-3">
           {mode === "signup" ? (
             <div className="space-y-1.5">
-              <Label htmlFor="ap-name">Your name</Label>
+              <Label htmlFor="ap-name">{t("আপনার নাম", "Your name")}</Label>
               <Input id="ap-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="ap-email">Email</Label>
+            <Label htmlFor="ap-email">{t("ইমেইল", "Email")}</Label>
             <Input id="ap-email" ref={emailRef} type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ap-password">Password</Label>
+            <Label htmlFor="ap-password">{t("পাসওয়ার্ড", "Password")}</Label>
             <Input
               id="ap-password"
               type="password"
               required
               minLength={6}
               autoComplete={mode === "signin" ? "current-password" : "new-password"}
-              placeholder="At least 6 characters"
+              placeholder={t("অন্তত ৬টি অক্ষর", "At least 6 characters")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -231,41 +231,37 @@ export function AuthPanel({
             className="press flex h-[52px] items-center justify-center gap-2 rounded-2xl border-[3px] border-ink bg-ink text-[17px] font-extrabold text-marigold shadow-[5px_5px_0_#e5007e] disabled:opacity-60"
           >
             {loading === "form" ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
-            {mode === "signup" ? `${primaryCta} with email` : "Sign in with email"}
+            {mode === "signup" ? t("অ্যাকাউন্ট খুলুন", "Create my account") : t("সাইন ইন করুন", "Sign in")}
           </button>
           <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[14px] font-bold">
-            <button type="button" className="text-pink hover:underline" onClick={magic} disabled={loading !== null}>
-              {loading === "magic" ? "Sending…" : "Email me a link instead"}
+            <button type="button" className="min-h-9 cursor-pointer text-pink hover:underline" onClick={magic} disabled={loading !== null}>
+              {loading === "magic" ? t("পাঠাচ্ছি…", "Sending…") : t("পাসওয়ার্ড ছাড়া, ইমেইলে লিংক নিন", "Email me a link instead")}
             </button>
             <button
               type="button"
-              className="text-pink hover:underline"
+              className="min-h-9 cursor-pointer text-pink hover:underline"
               onClick={() => {
                 setMode(mode === "signup" ? "signin" : "signup");
                 setError(null);
               }}
             >
-              {mode === "signup" ? "I have an account" : "New here? Create account"}
+              {mode === "signup" ? t("অ্যাকাউন্ট আছে, সাইন ইন", "I have an account") : t("নতুন অ্যাকাউন্ট খুলুন", "New here? Create an account")}
             </button>
           </div>
           <button type="button" onClick={() => setView("choose")} className="flex items-center gap-1 self-start text-[14px] font-semibold text-muted-foreground hover:text-ink">
-            <ArrowLeft className="h-4 w-4" /> Back
+            <ArrowLeft className="h-4 w-4" /> {t("ফিরে যান", "Back")}
           </button>
         </form>
       )}
 
-      {error ? <p className="rounded-xl border-2 border-ink bg-rose/15 px-3 py-2 text-[15px] font-semibold text-ink">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-xl border-2 border-ink bg-rose/15 px-3 py-2 text-[15px] font-semibold text-ink">{error}</p> : null}
 
       <p className="text-[13px] leading-snug text-muted-foreground">
-        By continuing you agree to the{" "}
-        <Link href="/terms" className="font-semibold text-pink">
-          Terms
-        </Link>{" "}
-        and{" "}
-        <Link href="/privacy" className="font-semibold text-pink">
-          Privacy Policy
-        </Link>
-        .{demo ? " Demo mode: Google and email sign-in are simulated." : ""}
+        {t("এগিয়ে গেলে আপনি আমাদের ", "By continuing you agree to the ")}
+        <Link href="/terms" className="font-semibold text-pink">{t("শর্তাবলি", "Terms")}</Link>
+        {t(" আর ", " and ")}
+        <Link href="/privacy" className="font-semibold text-pink">{t("গোপনীয়তার নিয়ম", "Privacy Policy")}</Link>
+        {t(" মেনে নিচ্ছেন।", ".")}{demo ? t(" ডেমোতে Google আর ইমেইল দুটোই সাজানো।", " In the demo, Google and email sign-in are simulated.") : ""}
       </p>
     </div>
   );

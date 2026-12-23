@@ -39,6 +39,7 @@
     "check:canon": "tsx scripts/check-canon.ts",
     "check:wire": "tsx scripts/check-wire.ts",
     "check:props": "tsx scripts/check-props.ts",
+    "check:things": "tsx scripts/check-things.ts",
     "sheet:props": "tsx scripts/sheet-props.ts",
     "check:fp": "tsx scripts/check-fp.ts",
     "check:events": "tsx scripts/check-events.ts",
@@ -65,7 +66,8 @@
     "listener:test": "tsx --conditions=react-server scripts/listener-test.ts",
     "check:framing": "tsx scripts/check-framing.ts",
     "check:poses": "tsx scripts/check-poses.ts",
-    "check:overlap": "tsx scripts/check-overlap.ts"
+    "check:overlap": "tsx scripts/check-overlap.ts",
+    "check:acting": "tsx scripts/check-acting.ts"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

@@ -1,11 +1,10 @@
 "use client";
+import { useSay } from "@/components/lang";
 import { ArrowLeftRight, FileText, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { InputAs, Reading, ScriptFit } from "@/lib/director/plan";
 import { cn } from "@/lib/utils";
 import type { Language } from "@/remotion/schema";
-
-const digits = (n: number, bn: boolean) => (bn ? String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]) : String(n));
 
 /**
  * What the app read the text as, said before anything is written: the user's own script (used word for word) or an
@@ -16,13 +15,13 @@ export function ScriptReading({ reading, fit, limit, language, onSwitch, onLangu
   reading: Reading; fit: ScriptFit | null; limit: number; language: Language;
   onSwitch: (as: InputAs) => void; onLanguage: (l: Language) => void; cutOk: boolean; onCutOk: (v: boolean) => void;
 }) {
-  const bn = language === "bn", n = (x: number) => digits(Math.round(x), bn);
+  const { bn, n: digits } = useSay(), n = (x: number) => digits(Math.round(x));
   const script = reading.kind === "script";
   const Icon = script ? FileText : Lightbulb;
   const lines = reading.lines.length;
   const theirs = reading.lines.map((l) => l.text).join(" ");
   const letters = (theirs.match(/[A-Za-z]/g) ?? []).length, bangla = (theirs.match(/[\u0980-\u09FF]/g) ?? []).length;
-  const otherTongue = script && letters + bangla > 0 && (bn ? letters > bangla : bangla > letters);
+  const otherTongue = script && letters + bangla > 0 && (language === "bn" ? letters > bangla : bangla > letters);
   return (
     <div className="rounded-[18px] border-2 border-ink bg-card p-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -39,8 +38,10 @@ export function ScriptReading({ reading, fit, limit, language, onSwitch, onLangu
       </div>
       {otherTongue ? (
         <p className="mt-3 text-[14px] text-ink">
-          {bn ? "স্ক্রিপ্টটা ইংরেজি অক্ষরে লেখা, কিন্তু ভিডিওর ভাষা বাংলা। " : "The script is in Bangla letters, but the video's language is English. "}
-          <button type="button" className="font-bold underline underline-offset-2" onClick={() => onLanguage(bn ? "en" : "bn")}>{bn ? "ভাষা ইংরেজি করুন" : "Make the video Bangla"}</button>
+          {language === "bn"
+            ? bn ? "স্ক্রিপ্টটা ইংরেজি অক্ষরে লেখা, কিন্তু রিলের ভাষা বাংলা। " : "The script is in English letters, but the reel's language is Bangla. "
+            : bn ? "স্ক্রিপ্টটা বাংলায় লেখা, কিন্তু রিলের ভাষা ইংরেজি। " : "The script is in Bangla letters, but the reel's language is English. "}
+          <button type="button" className="font-bold underline underline-offset-2" onClick={() => onLanguage(language === "bn" ? "en" : "bn")}>{language === "bn" ? (bn ? "ভাষা ইংরেজি করুন" : "Make the reel English") : bn ? "ভাষা বাংলা করুন" : "Make the reel Bangla"}</button>
         </p>
       ) : null}
       {script && reading.unsaid.length ? (

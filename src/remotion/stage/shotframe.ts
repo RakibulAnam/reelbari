@@ -6,7 +6,7 @@ import { footed, phase2Of, rideCtxOf, seatRiders } from "./phase2";
 import { mountRiders } from "./mount";
 import { linksForPlay } from "./grapple";
 import { applyBinds } from "./bind";
-import { liftComposed } from "../character/stagewire";
+import { liftComposed, withMarks } from "../character/stagewire";
 import { danceActors } from "./phase5";
 import { capped, carrierExt, focusBox, frameFor, keepWhole, keyedBox, view } from "./frame2d";
 import { readSubject, subjectWhere, trackAt, trackBox } from "./subject";
@@ -14,7 +14,7 @@ import { setPoint } from "./grade";
 import type { CamKey } from "./types";
 import type { FaceBox } from "./screenfit";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
-import { bow, fitRow, sideStep, spread, tooHigh, withSpots } from "./styles/figure/where";
+import { bow, embrace, fitRow, sideStep, spread, tooHigh, withSpots } from "./styles/figure/where";
 
 /** Somebody who is going up with a piece (or flying) as they were before it: the camera does not follow a lift. */
 export const unlift = (a: ActorNow): ActorNow => (a.lift ? { ...a, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a);
@@ -57,7 +57,7 @@ function aloneIn(pl: Play, template?: string): boolean {
   return !shot.steps?.some((s) => meets(s.t, s.d) && s.target && cast.has(s.target.split(".")[0])) && !shot.actions?.some((x) => meets(x.t, 0.15)) && !shot.actors?.[on]?.some((k) => k.at && k.t > 0 && meets(k.t, 0.2));
 }
 function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number, held?: Eye) {
-  const pl0 = playScene(timeline, scene, index, frame, durationInFrames, from);
+  const play = playScene(timeline, scene, index, frame, durationInFrames, from), marked = withMarks(timeline, play.actors, { shot: index, t: play.shotT, sec: durationInFrames / (timeline.fps || 30), tone: play.staging?.tone ? play.tone : null }), pl0: Play = marked === play.actors ? play : { ...play, actors: marked };
   // ───── Phase 2 (place, water, ride, moving set): only what the staging asks for; an old reel gets none of it ─────
   const p20 = phase2Of(pl0, timeline.template, timeline.fps, durationInFrames, pl0.dark);
   // a bicycle is cut to its rider (figure/ride.ts)
@@ -74,12 +74,17 @@ function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: num
   const bound0 = liftComposed(applyBinds(pl1.actors, links), links);
   // Phase 5 (A18): a dance routine puts its performers in their formation slot, in their move, on the beat
   const bound = pl1.shot.routine ? danceActors(bound0, pl1.shot.routine, frame / (timeline.fps || 30)) : bound0;
-  // a thing handed over in a modelled world passes through the air between two whole bodies: they stand an arm apart
-  const gives = (a: string, b: string) => /^(?:clay|retro3d|lightShadow|notebookDoodle)$/.test(timeline.template ?? "") && !!pl1.shot.actions?.some((x) => x.kind === "give" && ((x.who === a && x.to === b) || (x.who === b && x.to === a)));
+  // a thing handed over passes through the air between two whole bodies: they stand an arm apart
+  const gives = (a: string, b: string) => !!pl1.shot.actions?.some((x) => x.kind === "give" && ((x.who === a && x.to === b) || (x.who === b && x.to === a)));
   // a hand on another one's hand or wrist takes an arm's length between them; only a hand on a face, a shoulder or in a hug brings the bodies together
-  const reaches = (a: string, b: string) => { const l = pl1.shot.steps?.filter((s) => (s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))); return !!l?.length && l.every((s) => /\.(?:hand|handF|sleeve|front)$/.test(s.target!)); };
-  const seen0 = withSpots(timeline, bound, (from + frame) / (timeline.fps || 30), pl1.layout.placed), seen = Object.keys(links.bodies).length || pl1.shot.routine ? seen0 : fitRow(timeline, seen0, pl1.shot.actors, pl1.layout.spots), placed = spread(timeline, seen, { spots: { ...pl1.layout.marks, ...pl1.layout.spots }, fixed: (a) => links.bodies[a.who]?.w ?? 0, apart: (a, b) => (gives(a, b) ? 96 : reaches(a, b) ? 34 : undefined), touching: (a, b) => !gives(a, b) && !reaches(a, b) && !!pl1.shot.steps?.some((s) => ((s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))) && !tooHigh(seen, s.who, s.target!)) });
-  const bowed = bow(timeline, placed, pl1.touch, (from + frame) / (timeline.fps || 30));
+  const reaches = (a: string, b: string) => { const l = pl1.shot.steps?.filter((s) => (s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))); return !!l?.length && l.every((s) => /\.(?:hand|handF|sleeve|front|hip)$/.test(s.target!)); };
+  // something held to another one's face (a cup, a phone) needs its own room between the two
+  /** a tall thing on the floor (a standing mirror) that somebody on a bed would sit behind: they sit clear of it, further along */
+  const blocks = pl1.act.loose.filter((l) => !l.back && !l.from && l.rest && (timeline.things?.find((q) => q.id === l.id)?.height ?? 0) > 0.7);
+  const clear = (l: ActorNow[]): ActorNow[] => (!blocks.length ? l : l.map((a) => { const bed = a.spot.endsWith(".sit") && !a.walking && a.at ? pl1.layout.placed.find((p) => p.kind === "bed" && a.spot === `${p.id}.sit`) : undefined, m = bed && blocks.find((q) => q.y > a.y && Math.abs(q.x - a.x) < 190 + a.at!.half); if (!bed || !m) return a; const need = 190 + a.at!.half, l0 = bed.x + 40, r0 = Math.min(1040, bed.x + bed.w - 20), to = [m.x + need, m.x - need].map((x) => Math.max(l0, Math.min(r0, x))).sort((p, q) => Math.abs(q - m.x) - Math.abs(p - m.x))[0]; return { ...a, x: to }; }));
+  const serves = (a: string, b: string) => !!pl1.shot.steps?.some((s) => ((s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))) && /\.(?:mouth|ear|face|cheek|eyes|nose)$/.test(s.target!) && !!pl1.actors.find((q) => q.who === s.who)?.held);
+  const seen0 = withSpots(timeline, bound, (from + frame) / (timeline.fps || 30), pl1.layout.placed), seen1 = clear(seen0), seen = Object.keys(links.bodies).length || pl1.shot.routine ? seen1 : fitRow(timeline, seen1, pl1.shot.actors, pl1.layout.spots), placed = spread(timeline, seen, { start: from, spots: { ...pl1.layout.marks, ...pl1.layout.spots }, fixed: (a) => links.bodies[a.who]?.w ?? 0, apart: (a, b) => (gives(a, b) ? 124 : reaches(a, b) ? 34 : serves(a, b) ? 60 : undefined), touching: (a, b) => !gives(a, b) && !reaches(a, b) && !serves(a, b) && !!pl1.shot.steps?.some((s) => ((s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))) && !tooHigh(seen, s.who, s.target!)) });
+  const bowed = embrace(timeline, bow(timeline, placed, pl1.touch, (from + frame) / (timeline.fps || 30)), pl1.touch, (from + frame) / (timeline.fps || 30));
   const pl2: Play = bowed === pl1.actors ? pl1 : { ...pl1, actors: bowed };
   // what slips out of a hand falls from that hand as it is drawn, not from where a narrower body would have had it
   const pl0c: Play = !pl2.act.loose.some((l) => l.from) ? pl2 : { ...pl2, act: { ...pl2.act, loose: pl2.act.loose.map((l) => { const a = l.from ? pl2.actors.find((q) => q.who === l.from) : undefined; if (!a?.at) return l; const u = l.fell ?? 1; return { ...l, x: l.x + (a.x + a.at.hand.x - l.x) * (1 - u), lift: l.lift + (l.y - (a.y + a.at.hand.y) - 24 - (l.y - a.y + 300 * a.scale)) * (1 - u) * (1 + u) }; }) } };

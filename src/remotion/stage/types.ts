@@ -18,7 +18,7 @@ export type ActorKey = { t: number; at?: string; pose?: PoseName; mood?: Mood; f
 /** angle (3D): eye level, low (looking up, for drama), high (looking down), side (a profile two-shot) */
 export type CamKey = { t: number; size: "wide" | "medium" | "close" | "two" | "insert"; on?: string; cut?: boolean; push?: number; angle?: "eye" | "low" | "high" | "side" } & CamKeyV2;
 /** something a piece does: a door opens (0..1) or is knocked on, a clock is set or runs to a value, a TV turns on */
-export type SetKey = { t: number; piece: string; open?: number; knock?: number; value?: number; on?: number; over?: number };
+export type SetKey = { t: number; piece: string; open?: number; knock?: number; value?: number; on?: number; /** which side of it is seen: a sheet turned over, a door from the side with no handle */ side?: number; over?: number };
 /**
  * Something that HAPPENS, so a story is shown and not only said. The engine plays each one out physically:
  * the doer winds up and strikes on `t`, the object travels on an arc, the target reacts.
@@ -343,10 +343,19 @@ export type WearKey = { t: number; who: string; /** a worn kind (worn.ts) */ kin
 /** the lights of the place at this moment: out or back on; a flame or a torch still lights its own circle */
 export type LightKey = { t: number; on: boolean; /** how dark it gets (1: only shapes are left) */ k?: number; /** only this flame or torch goes out or is lit; the place stays as it is */ source?: string };
 /** a thing lying somewhere from this moment on: on a piece, on the floor at a spot, or on the wall; null takes it away */
-export type LayKey = { t: number; thing: string; at: string | null; dx?: number; wall?: boolean; /** in the air, turning in the wind of a fan */ fly?: boolean; /** pushed under the piece it is at: on the floor between its legs */ under?: boolean; /** ringing: it shakes and lights up */ ring?: boolean; /** hung this high over the floor, px */ lift?: number };
+export type LayKey = { t: number; thing: string; at: string | null; dx?: number; wall?: boolean; /** in the air, turning in the wind of a fan */ fly?: boolean; /** pushed under the piece it is at: on the floor between its legs */ under?: boolean; /** ringing: it shakes and lights up */ ring?: boolean; /** hung this high over the floor, px */ lift?: number; /** half under the thing that stands there: a corner of it shows */ below?: boolean; /** it hangs from the ceiling, over everybody */ hung?: boolean };
+
+/** what a shadow does by itself: "follow" is what an honest shadow does */
+export type ShadeDoes = "follow" | "still" | "wave" | "point" | "reach" | "walk" | "dance" | "grow" | "turn" | "beckon";
+/** a shadow of the story from this moment on (shades.ts): how many somebody throws, what theirs does by itself, whose shape it has; without `who` it is nobody's and stands at x */
+export type ShadeKey = { t: number; who?: string; n?: number; does?: ShadeDoes; /** it has the outline of this person */ like?: string; x?: number };
+/** what a glass shows from this moment on: a thing or piece id, or "water"; "true" whoever stands before it, "nobody", "back" (it is turned round: its back is to us), or somebody's id */
+export type GlassKey = { t: number; in: string; shows: string; age?: "older" | "younger"; mood?: Mood; does?: ShadeDoes };
 
 export type ShotV2 = {
   wears?: WearKey[];
+  shades?: ShadeKey[];
+  glass?: GlassKey[];
   lights?: LightKey[];
   lays?: LayKey[];
   /** the shot's small steps, in time order, at most 24 (cleaned by contract.ts) */

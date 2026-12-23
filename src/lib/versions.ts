@@ -17,6 +17,8 @@ export type ReelVersion = {
   /** what was made again: "script" (lines changed), "direction", "look", or "all" */
   scope?: string;
   created_at: string;
+  /** the job that made it: one that starts again after a restart does not make a second version */
+  job?: string;
   /** its finished render, once downloaded */
   render_id?: string | null;
 };

@@ -10,6 +10,7 @@ import { createAdminClient } from "../supabase/admin";
 import { rowOrNull } from "../supabase/row";
 import type { ReelVersion } from "../versions";
 import { SceneTimelineSchema, type SceneTimeline } from "@/remotion/schema";
+import { readRecipe, type Recipe } from "@/remotion/recipe";
 import type { Job } from "./store";
 
 /** What a job reads and writes of a reel, in the demo's file and in the database: the same rules for both. */
@@ -31,11 +32,24 @@ export async function reelOf(j: Who): Promise<Reel> {
   return { stage: row.stage === "script" ? "script" : "approved", prompt: row.prompt ?? "", timeline: SceneTimelineSchema.parse(row.timeline) };
 }
 
+/**
+ * The people of this customer's last reels, two of each: the design team makes nobody who looks just like them. Read as
+ * plain data and never in the way: a reel that cannot be read counts as nobody.
+ */
+export async function knownPeople(j: Who): Promise<Recipe[]> {
+  try {
+    const rows: { timeline: unknown }[] = isDemo()
+      ? read((db) => db.projects.filter((p) => p.user_id === j.user_id && p.id !== j.project_id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 4))
+      : (await createAdminClient().from("projects").select("timeline").eq("user_id", j.user_id).neq("id", j.project_id).order("created_at", { ascending: false }).limit(4)).data ?? [];
+    return rows.flatMap((r) => { const c = (r.timeline as { characters?: { recipe?: unknown }[] } | null)?.characters; return (Array.isArray(c) ? c : []).slice(0, 2).flatMap((x) => { const q = x?.recipe ? readRecipe(x.recipe) : undefined; return q ? [q] : []; }); });
+  } catch { return []; }
+}
 /** The script is final: the design team and the director turn it into a staged reel. */
 export async function stageReel(j: Who, timeline: SceneTimeline): Promise<SceneTimeline> {
   // the user's series, when this script's cast belongs to one (A15): canon looks and voices stay locked
   const series = await listSeries(j.user_id).then((l) => pickSeries(l, timeline)).catch(() => null);
-  return (await work({ budgetMs: APPROVE_BUDGET_MS, tag: j.project_id }, () => directStage(timeline, series ? { series } : {}))).timeline;
+  const known = series ? [] : await knownPeople(j);
+  return (await work({ budgetMs: APPROVE_BUDGET_MS, tag: j.project_id }, () => directStage(timeline, { ...(series ? { series } : {}), ...(known.length ? { known } : {}) }))).timeline;
 }
 
 /** Only over the script it was staged from: when two servers staged the same reel, the first one stands (it may be voiced already). */

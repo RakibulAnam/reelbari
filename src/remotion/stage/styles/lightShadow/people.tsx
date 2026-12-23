@@ -106,7 +106,7 @@ function cutOf(key: string) {
 function face(fig: Fig, g: FigGroup, k: Ink): React.ReactNode {
   const b = fig.body, S = fig.frame.face, L = k.lamp, H = fig.frame.bones.head, o = fig.at(H.p), dir = (v: P3): P2 => { const p = fig.at(onBone(H, v)); return [p[0] - o[0], p[1] - o[1]]; }, fwd = dir([0, 0, 1]), side = Math.abs(fwd[0]) / (Math.hypot(...fwd) + Math.abs(project(H.z, fig.view).z) * fig.px * 0.6 || 1) > 0.72, rot = fig.head.rot, hr = b.head.h * fig.px, own = cutOf(b.key), out: React.ReactNode[] = [];
   const eyes = new Map<string, typeof g.marks>(); for (const m of g.marks) { const id = /^eye-?\d*/.exec(m.id)?.[0]; if (id) (eyes.get(id) ?? eyes.set(id, []).get(id)!).push(m); }
-  const visor = g.marks.find((m) => m.what === "visor"); if (visor) out.push(<path key="v" d={visor.d} fill={L.hole} stroke={L.black} strokeWidth={k.w} />);
+  for (const v of g.marks) if (v.what === "visor") out.push(<path key={`v${v.id}`} d={v.d} fill={b.recipe.state ? v.color : L.hole} stroke={L.black} strokeWidth={k.w} />); // (a visor, or a possessed one's burning eyes)
   for (const [id, ms] of eyes) {
     if (ms[0].what === "visor") continue;
     const R0 = b.face.eyes.find((e) => `eye${e.side}` === id)?.r ?? 0.1, R = clamp(R0 * fig.px, hr * 0.13, hr * 0.25) * (0.7 + 0.3 * S.wide), c = ms[0].c, shut = S.lid > 0.85, open = clamp(1 - S.lid * 0.95, 0.16, 1), rx = R * (side ? 1.42 : 1.2) * own.long, up = R * 0.92 * own.tall * open * S.wide, dn = R * 0.62;

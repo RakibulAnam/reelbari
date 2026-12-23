@@ -80,16 +80,18 @@ const file = () => process.env.DEMO_STORE || path.join(process.cwd(), ".demo", "
 const empty = (): DB => ({ users: [], profiles: [], projects: [], renders: [], payments: [], ledger: [], magic: [], ai_calls: [], stock_shown: [] });
 
 function load(): DB {
-  try {
-    return { ...empty(), ...(JSON.parse(fs.readFileSync(file(), "utf8")) as Partial<DB>) };
-  } catch {
-    return empty();
-  }
+  let text: string;
+  try { text = fs.readFileSync(file(), "utf8"); } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return empty(); throw e; }
+  // a file that is there but cannot be read is an error, never an empty store: the next write would wipe everything
+  return { ...empty(), ...(JSON.parse(text) as Partial<DB>) };
 }
 
 function save(db: DB) {
   fs.mkdirSync(path.dirname(file()), { recursive: true });
-  fs.writeFileSync(file(), JSON.stringify(db, null, 2));
+  // whole or not at all: another process never reads half a store
+  const part = `${file()}.${process.pid}.part`;
+  fs.writeFileSync(part, JSON.stringify(db, null, 2));
+  fs.renameSync(part, file());
 }
 
 /** Read-modify-write in one synchronous step (the dev server is single-process). */

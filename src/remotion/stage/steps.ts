@@ -64,12 +64,12 @@ export const underX = (p: Placed, by?: { x: number; face?: number }): number => 
 /** where a laid thing rests: on a piece's top, on the floor by a spot, or on the wall over it */
 export function layPoint(k: LayKey, layout: Layout): Loose | null {
   if (!k.at) return null;
-  const p = layout.placed.find((q) => q.id === k.at), ground = FLOOR + BASE + 40, more = { rest: true as const, ...(k.ring ? { ring: true as const } : {}) };
+  const p = layout.placed.find((q) => q.id === k.at), ground = FLOOR + BASE + 40, more = { rest: true as const, ...(k.ring ? { ring: true as const } : {}), ...(k.below ? { below: true as const } : {}), ...(k.hung ? { hung: true as const } : {}) }, tilt = k.below ? -13 * (Math.sign(k.dx ?? 1) || 1) : 0;
   if (p && k.under) return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), /* (between its feet, not out in front of them) */ y: FLOOR + BASE - 6, lift: 0, rot: 0, back: true, under: true, ...more };
-  if (k.wall) { const s = layout.spots[k.at], x = (p ? p.x + p.w / 2 : s?.x ?? 540) + (k.dx ?? 0); return { id: k.thing, x, y: ground, lift: ground - (FLOOR - 190), rot: 0, back: true, ...more }; }
-  if (p) { const t = topOf(p); if (t) return { id: k.thing, x: t.x + (k.dx ?? 0), y: ground, lift: ground - t.y - 2, rot: 0, back: true, ...more }; return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), y: ground, lift: 0, rot: 0, ...more }; }
+  if (k.wall) { const s = layout.spots[k.at], x = (p ? p.x + p.w / 2 : s?.x ?? 540) + (k.dx ?? 0); return { id: k.thing, x, y: ground, lift: ground - (FLOOR - 190), rot: 0, back: true, wall: true, ...more }; }
+  if (p) { const t = topOf(p); if (t) return { id: k.thing, x: t.x + (k.dx ?? 0), y: ground, lift: ground - t.y - 2, rot: tilt, back: true, ...more }; return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), y: ground, lift: 0, rot: 0, ...more }; }
   const s = layout.spots[k.at];
-  return s ? { id: k.thing, x: clamp(s.x + (k.dx ?? 0), 60, 1020), y: Math.max(ground, s.y), lift: k.lift ?? 0, rot: 0, ...more } : null;
+  return s ? { id: k.thing, x: clamp(s.x + (k.dx ?? 0), 60, 1020), y: Math.max(ground, s.y), lift: k.lift ?? 0, rot: tilt, ...(k.hung ? { back: true as const } : {}), ...more } : null;
 }
 
 export type StepCtx = { layout: Layout; loose: readonly Loose[]; /** where a thing now in a hand was last lying: a grip still comes from there */ lain?: ReadonlyMap<string, V2>; thingTall: (id: string) => number };

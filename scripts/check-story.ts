@@ -42,6 +42,12 @@ const main = async () => {
   console.info = quiet ? () => undefined : console.info; console.warn = quiet ? () => undefined : console.warn;
   console.error = (...a: unknown[]) => { const t = a.join(" "); if (t.includes("[owner alert]")) alerts.push(t); else if (!quiet) console.log(t); };
 
+  // ── a share of the time that is left is rarely a whole number of milliseconds ──
+  answer = () => ({ json: { ok: true } });
+  const { chat } = await import("../src/lib/llm");
+  ok(await chat("director", { messages: [{ role: "user", content: "x" }] }, { timeoutMs: 5000.25 }).then(() => true, () => false), "a call with a fraction of a millisecond in its time limit is sent");
+  answer = () => ({ status: 500 });
+
   // ── how the text is read ──
   const six = "কাল অফিসে গিয়ে দেখি কেউ নেই\nদারোয়ান ঘুমাচ্ছে চেয়ারে\nআমি বললাম ভাই আজ কি ছুটি\nসে চোখ না খুলেই বলল\nশুক্রবারে কে আসে ভাই\nআমি চুপচাপ বাসায় ফিরে গেলাম";
   const labelled = "বস: কাল ছুটি নাই।\nরাফি: স্যার, কাল তো শুক্রবার!\nবস: তাই তো অফিস ফাঁকা।";

@@ -1,6 +1,8 @@
 import type { Attach, BodyPlan, Garment, Recipe, RecipeSolid } from "./schema";
 import { add, clamp, drawOf, hashOf, mix, smooth, type P3 } from "./math";
 
+const blendHex = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
+
 /**
  * A recipe BUILT, once: bones, limbs and parts, in numbers. Nothing here moves and nothing here is a style. A part is a
  * shape that rides on one bone (a solid) or runs over several (a loft: rings, one after another, skinned like a sleeve),
@@ -565,6 +567,53 @@ function build(r: Recipe, key: string): Body {
       default: { const host = hostOf(e.at); ex({ kind: "solid", solid: "ball", bone: host.bone, at: add(host.at, [0, 0, 0]), size: [k * 0.3, k * 0.3, k * 0.3], rot: [0, 0, 0] }, { mat: "paint", layer: 3, group: host.bone === "head" ? "head" : "torso" }); }
     }
   });
+  /** what the story has done to this body (Recipe.state): water, mud, a bandage ..., as thin shapes on what is there, so every style shows it in its own material */
+  function weathered() {
+    const st = new Map((r.state ?? []).map((q) => { const [k, ...v] = q.split(":"); return [k, v.join(":")] as const; })), out = 0.006 * H, own = [...parts];
+    /** a splash on a loft: round `mid` degrees (0 the front), at share `t` of its rings, `tall` body units up and down, lifted `up` off it */
+    const splash = (p: Part, t: number, tall: number, mid: number, wide: number, color: string, id: string, up = out, mat: Material = p.mat) => {
+      if (p.shape.kind !== "loft" || p.shape.rings.length < 2) return; const R = p.shape.rings; let i = Math.min(R.length - 2, Math.max(0, Math.floor(t * (R.length - 1)))); while (i > 0 && R[i].bone !== R[i + 1].bone) i--; const a = R[i], b = R[i + 1]; if (a.bone !== b.bone || a.dir || b.dir) return;
+      const span = Math.abs(b.y - a.y) || 0.01 * H, k0 = clamp(t * (R.length - 1) - i), dk = tall / span, shape = [0.3, 0.8, 1, 0.85, 0.35];
+      put({ what: "mark", group: p.group, mat, color, layer: Math.min(3, p.layer + 1) as Part["layer"], shape: { kind: "loft", rings: shape.map((w, j) => { const k = k0 + (j / 4 - 0.5) * 2 * dk, q = clamp(k, -0.5, 1.5), f = wide * w * (0.86 + 0.28 * dr(`${id}${j}`)); return { bone: a.bone, y: mix(a.y, b.y, k), rx: mix(a.rx, b.rx, q) + up, rz: mix(a.rz, b.rz, q) + up, cx: mix(a.cx ?? 0, b.cx ?? 0, q), cz: mix(a.cz ?? 0, b.cz ?? 0, q), n: a.n, arc: [mid - f, mid + f] as [number, number] }; }) } }, id);
+    };
+    const cloth = own.filter((p) => p.what === "garment" || p.what === "sleeve" || p.what === "leg-cloth"), low = cloth.filter((p) => p.group === "skirt" || p.what === "leg-cloth"), tops = cloth.filter((p) => p.group === "torso" && p.shape.kind === "loft" && p.shape.rings.length > 4), trunk = tops[tops.length - 1] ?? own.find((p) => p.id === "body"), skull = own.find((p) => p.id === "head");
+    const shin = own.filter((p) => p.what === "limb" && /^leg/.test(p.group)), feet = own.filter((p) => p.what === "foot"), hands = own.filter((p) => p.what === "hand");
+    if (st.has("wet")) {
+      // soaked cloth and hair are darker, and drops stand on everything
+      for (const p of own) if (["cloth", "hair", "fur", "feather"].includes(p.mat)) { p.color = blendHex(p.color, "#16202c", p.mat === "hair" ? 0.4 : 0.24); if (p.color2) p.color2 = blendHex(p.color2, "#16202c", 0.24); }
+      const drop = "#cdeeff", k0 = 0.0085 * H; const bead = (bone: string, group: string, at: P3, q = 1, k = k0) => put({ what: "mark", group, mat: "glass", color: drop, layer: 3, shape: { kind: "solid", solid: "ball", bone, at, size: [k * q, k * 1.9 * q, k * 0.8 * q], rot: [0, 0, 0] } }, `drop${group}${at.map((v) => v.toFixed(2)).join()}`);
+      if (!onBody) for (const [x, y, q] of [[-0.5, 0.5, 0.8], [0.42, 0.62, 1], [0.7, -0.3, 1.15], [-0.74, -0.36, 1], [0.2, -0.96, 1.1]] as const) { const k = Math.min(k0, 0.05 * h), X = x * headAt(y * h).rx * 0.96; bead("head", "head", [X, y * h - (y < -0.9 ? k : 0), front(X, y * h) + k * 0.4], q, k); }
+      if (form === "upright") for (const [a, u, q] of [[-38, 0.84, 1.1], [24, 0.7, 1.3], [-14, 0.5, 1], [46, 0.4, 1.2], [-50, 0.32, 1], [8, 0.24, 1.3]] as const) { const g = trunk && trunk.id !== "body" ? 0.024 * H : 0, t = girth(u), z = (a * Math.PI) / 180, s = spot(u); bead(s.bone, "torso", [Math.sin(z) * (t.rx + g), s.y, t.cz + Math.cos(z) * (t.rz + g) + k0 * 0.5], q); }
+      for (const p of low) for (const [t, a] of [[0.4, -30], [0.62, 34], [0.9, 6], [0.86, -52]] as const) splash(p, t, 0.02 * H, a, 5, drop, `wet${p.id}${t}`, out * 1.6, "glass");
+      for (const l of limbs) if (l.use === "arm" && l.end) bead(`${l.id}.e`, l.id, [0, l.end * 2.1, l.end * 0.3], 1);
+    }
+    if (st.has("muddy")) {
+      const mud = "#5d3d22", deep = Number(st.get("muddy")) > 0.7;
+      for (const p of feet) p.color = blendHex(p.color, mud, 0.8);
+      for (const p of [...low, ...(low.length ? [] : shin)]) for (const [i, t, a, w, tl] of [[0, 0.95, 0, 74, 0.03], [1, 0.8, -44, 24, 0.03], [2, 0.72, 30, 20, 0.024], [3, 0.55, -8, 13, 0.018], [4, 0.9, 150, 60, 0.03]] as const) splash(p, t, tl * H, a, p.group === "skirt" ? w * 0.8 : w * 1.3, mud, `mud${p.id}${i}`);
+      if (trunk) for (const [i, t, a, w, tl] of [[0, 0.3, 30, 17, 0.035], [1, 0.46, -34, 13, 0.026], [2, 0.66, 12, 8, 0.016], ...(deep ? [[3, 0.72, -26, 18, 0.03]] as const : [])] as const) splash(trunk, t, tl * H, a, w, mud, `mudt${i}`);
+      if (skull) { splash(skull, 0.34, 0.1 * h, 52, 15, mud, "mudh0"); splash(skull, 0.72, 0.07 * h, -34, 12, mud, "mudh1"); }
+      for (const p of hands) p.color = blendHex(p.color, mud, 0.62);
+    }
+    if (st.has("holud")) { const y = "#f0b81e"; if (skull) for (const s of [-1, 1]) splash(skull, 0.36, 0.13 * h, s * 48, 17, y, `hol${s}`); if (skull) splash(skull, 0.72, 0.06 * h, 0, 14, y, "hol0"); for (const p of own) if (p.what === "limb" && /^arm/.test(p.group)) splash(p, 0.72, 0.03 * H, 20, 60, y, `hol${p.id}`); }
+    if (st.has("stained")) for (const p of hands) p.color = blendHex(p.color, "#7a3b1f", 0.6);
+    if (st.has("torn")) for (const p of cloth) if (st.get("torn") === "leg" ? low.includes(p) : p.what === "sleeve" && /0$/.test(p.group) || (p === trunk && !cloth.some((q) => q.what === "sleeve"))) splash(p, 0.7, 0.03 * H, st.get("torn") === "leg" ? 10 : 30, 40, skin, `torn${p.id}`, out * 0.8, skinMat);
+    if (st.has("black_eye") && eyes.length) { const e = eyes[eyes.length - 1]; put({ what: "mark", group: "head", mat: skinMat, color: blendHex(skin, "#5a3a72", 0.72), layer: 1, shape: { kind: "loft", rings: [-1.5, -0.8, 0, 0.8, 1.35].map((v, i) => { const y = e.at[1] + v * eyeR, g = headAt(y), a = (Math.asin(clamp(e.at[0] / Math.max(1e-6, g.rx), -0.9, 0.9)) * 180) / Math.PI, w = [0.5, 1.2, 1.5, 1.2, 0.5][i] * Math.min(26, (eyeR / g.rx) * 57); return { bone: "head", y, rx: g.rx + 0.008 * h, rz: g.rz + 0.008 * h, cz: g.cz, n: g.n, arc: [a - w, a + w] as [number, number] }; }) } }, "blackeye"); }
+    if (st.has("bandaged")) {
+      const gauze = "#f6f1e4", fold = "#d9cfba", at = st.get("bandaged") || "head";
+      const wrap = (bone: string, group: string, rings: Ring[]) => { put({ what: "worn", group, mat: "cloth", color: gauze, layer: 3, shape: { kind: "loft", rings } }, `gauze${bone}`); };
+      if (at === "head" && !onBody) {
+        // over the hair, clear of the eyes, slanting a little, tied over one ear
+        const y0 = Math.min(eyeTop + 0.08 * h, 0.5 * h), y1 = y0 + 0.3 * h, pad = hs === "bald" || hs === "none" ? 0.05 * h : vol + 0.05 * h; wrap("head", "head", headRings(y0, y1, pad, { steps: 4 }));
+        put({ what: "mark", group: "head", mat: "cloth", color: fold, layer: 3, shape: { kind: "loft", rings: headRings((y0 + y1) / 2 - 0.012 * h, (y0 + y1) / 2 + 0.018 * h, pad + 0.012 * h, { steps: 2, arc: [-100, 100] }) } }, "fold");
+        for (const [i, q] of [[0, -0.34], [1, 0.02]] as const) put({ what: "worn", group: "head", mat: "cloth", color: gauze, layer: 3, shape: { kind: "loft", rings: bar("head", [-headAt(y0).rx - pad * 0.9, (y0 + y1) / 2, 0.1 * h], [-headAt(y0).rx - pad - 0.26 * h, (y0 + y1) / 2 + q * h, -0.05 * h], 0.07 * h, 0.05 * h) } }, `tie${i}`);
+      } else for (const l of limbs) if (at === "leg" ? l.id === "leg0" : l.id === "arm0") {
+        const N = l.seg.length, bone = `${l.id}.${N - 1}`, s = l.seg[N - 1], pad = 0.012 * H + (low.some((p) => p.group === l.id) || cloth.some((p) => p.group === l.id) ? 0.022 * H : 0);
+        if (at === "hand") { const e = l.end; for (const p of own) if (p.group === l.id && p.what === "hand") p.color = gauze; wrap(bone, l.id, [0.8, 0.9, 1].map((t) => ({ bone, y: s * t, rx: l.r1 * 1.25 + 0.006 * H, rz: l.r1 * 1.25 + 0.006 * H }))); void e; }
+        else { wrap(bone, l.id, [0.22, 0.4, 0.58, 0.76].map((t) => ({ bone, y: s * t, rx: mix(l.r0, l.r1, 0.7) + pad, rz: mix(l.r0, l.r1, 0.7) + pad }))); for (const t of [0.36, 0.56]) put({ what: "mark", group: l.id, mat: "cloth", color: fold, layer: 3, shape: { kind: "loft", rings: [0, 0.05].map((d) => ({ bone, y: s * (t + d), rx: mix(l.r0, l.r1, 0.7) + pad * 1.15, rz: mix(l.r0, l.r1, 0.7) + pad * 1.15, arc: [-170, 170] as [number, number] })) } }, `fold${t}`); }
+      }
+    }
+  }
   let hand = 0;
   const carried: Body["carried"] = [];
   r.carried.forEach((c, i) => {
@@ -583,6 +632,7 @@ function build(r: Recipe, key: string): Body {
     else { cp(s("box", [0, k * 0.2, 0], [k * 0.42, k * 0.32, k * 0.26])); if (/television|\btv\b|radio|monitor|screen/.test(wh)) cp(s("box", [0, k * 0.2, k * 0.25], [k * 0.32, k * 0.23, k * 0.03]), "#cfe3ea", "plastic"); }
   });
   void hand;
+  if (r.state?.length) weathered();
   // a foot stands ON the ground with its own sole, whatever it is made of
   for (const l of limbs) {
     if (l.use === "tail" || l.use === "trunk" || l.kind === "wheel") continue;

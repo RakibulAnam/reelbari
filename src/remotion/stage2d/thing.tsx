@@ -120,6 +120,8 @@ export function thingMotion(thing: Thing, f: number) {
  * Its feet stay planted; float and fly lift it off the floor with a faint shadow left behind.
  */
 export const ThingView: React.FC<{ thing: Thing; medium: Medium; px: number; f: number; facing?: 1 | -1; talk?: number | null; dim?: number; shadow?: boolean }> = ({ thing, medium, px, f, facing = 1, talk = null, dim = 0, shadow = true }) => {
+  // chalk, ink, a stain, a print: marks on something, with no pen line round them
+  if (medium.outline && /^(?:chalk|writing|stain|prints)$/.test(thing.picture?.kind ?? "")) medium = { ...medium, outline: false };
   const k = px / 100;
   const m = thingMotion(thing, f);
   const lifted = m.dy < -5;

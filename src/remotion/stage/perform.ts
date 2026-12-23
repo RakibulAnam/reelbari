@@ -1,0 +1,236 @@
+import type { Scene, SceneTimeline } from "../schema";
+import type { P3 } from "../recipe";
+import { recipeFor } from "./styles/figure/where";
+import { POSES, blendPose, type Mood, type Pose } from "./rig";
+import { rand } from "./seed";
+import { STRUCK, letGo, outward, plainName, strikeLen } from "./strike";
+import type { ActorNow, Play } from "./play";
+
+/**
+ * The acting between the actions: what somebody does while a line or the narration plays. play.ts says where people are
+ * and which pose the direction gave them; this lays a performance over it, the way an animator would:
+ *  - the speaker strikes a gesture ON the stressed words (a small wind-up, the stroke, a hold, an easy way down) and
+ *    changes foot between phrases;
+ *  - a listener looks at the speaker, nods a moment after the stress, and takes what is said with face and body;
+ *  - somebody with nothing to do does one small thing at a time that suits their mood, their age and their work, never
+ *    the thing somebody else is doing just then;
+ *  - a pose that is an ACT (a point, a shrug, a cheer) is struck and let go, not held like a statue.
+ * One person carries the moment: the others move less. A young body is quick, a heavy or an old one slow.
+ *
+ * It is a plan made once for a shot (who does what from which frame) and read in closed form, so every frame is the same
+ * whichever was drawn before it. A hand that has work (a step, an action, a ride, a bind) is never touched, no gesture
+ * comes near a face, and the feet stay where they are: the weight moves over them (recipe/solve.ts `life`).
+ */
+/** what the body does that a pose cannot say, in body heights and degrees; recipe/solve.ts puts it under the pose */
+export type Life = { /** the hips over the feet: to its left, and forward */ x: number; z: number; /** and down */ dip: number; /** the trunk to its left */ roll: number; /** the head to its left */ turn: number; /** 0..1 the whole body turned to face us, in the middle of turning round */ front: number; /** 0..1 the body turned to the side for an arm held out: it turns once, however the arms get there */ side?: number; /** hands held clear of the body (Go), and how much of it */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next, 0..1: which hand does it is settled by the two of them */ strike?: { from: Pose; to: Pose; k: number } };
+
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
+const fin = (v: number) => (Number.isFinite(v) ? v : 0);
+/** a stroke: a little the other way first, there on time, a little past it and back */
+const stroke = (g: number, at: number, d: number) => { const u = (g - at + d) / d, t = g - at; return u <= 0 ? 0 : t <= 0 ? smooth(u) - 0.1 * Math.sin(Math.PI * clamp(u / 0.45)) : 1 + 0.09 * Math.exp(-t / 4.5) * Math.sin(t / 2.4); };
+
+// ───────────── when something is said ─────────────
+export type Stress = { f: number; big: boolean };
+const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+/** the words that carry a line, in frames of the shot: the ones the script marks first, then the long ones, never closer than a gesture takes */
+export function stressesOf(scene: Pick<Scene, "voiceover" | "words" | "emphasis" | "audioDurationSec">, dur: number, fps: number): Stress[] {
+  const said = Math.min(dur, (scene.audioDurationSec ?? dur / fps) * fps), text = (scene.voiceover ?? "").split(/\s+/).filter((w) => bare(w));
+  let list = (scene.words ?? []).filter((w) => bare(w.text)).map((w) => ({ text: w.text, f: w.start * fps }));
+  // no timing yet: every word takes the time its letters do
+  if (!list.length && text.length) { const all = text.reduce((n, w) => n + bare(w).length + 1.5, 0); let n = 0; list = text.map((w) => { const f = 5 + (n / all) * (said - 12); n += bare(w).length + 1.5; return { text: w, f }; }); }
+  const marks = (scene.emphasis ?? []).map(bare).filter(Boolean), last = said - 8;
+  const words = list.map((w, i) => { const t = bare(w.text), mark = marks.some((m) => t.startsWith(m) || (t.length > 3 && m.startsWith(t))); return { f: Math.max(9, Math.round(w.f + 2)), big: mark, k: (mark ? 20 : 0) + Math.min(9, t.length) + (/[!?]/.test(w.text) ? 2 : 0) + (i && /[,।.!?;:]$/.test(list[i - 1].text) ? 2 : 0) }; }).filter((w) => w.f < last);
+  const out: Stress[] = [], gap = 1.05 * fps;
+  for (const w of [...words].sort((a, b) => b.k - a.k || a.f - b.f)) if (out.every((o) => Math.abs(o.f - w.f) >= gap)) out.push({ f: w.f, big: w.big || (w.k >= 9 && !marks.length) });
+  return out.sort((a, b) => a.f - b.f);
+}
+
+// ───────────── the gestures (degrees, as rig.tsx) ─────────────
+/** a place the arms go to: the near one, the far one (none: it stays), what the back and the head do with it */
+type Go = { n?: [number, number]; f?: [number, number]; /** a hand held clear of the body so the gesture reads as a shape: out to its side, up from the shoulder, forward, in arm lengths. The far hand (F) is the one that goes to the listener, past the belly */ N?: P3; F?: P3; lean?: number; head?: number; turn?: number; finger?: number; dip?: number };
+/** none of them comes near the face, and the upper arm stays low: a straight arm would swing the whole body round (recipe/view.ts) */
+type Vec = { N: P3; F: P3; Nk: number; Fk: number };
+const G = {
+  open: { F: [0.66, -0.2, 0.5], head: -2 }, both: { N: [0.8, -0.26, 0.16], F: [0.7, -0.22, 0.42], head: -3 }, offer: { F: [0.52, -0.3, 0.72], lean: 4 },
+  chop: { F: [0.5, -0.06, 0.7], lean: 4, dip: 0.3 }, down: { F: [0.45, -0.52, 0.66], N: [0.72, -0.6, 0.1], lean: 6, head: 4, dip: 1 }, finger: { F: [0.62, 0.3, 0.4], n: [-42, 46], lean: 6, head: 2, dip: 0.5 }, fists: { n: [-8, 58], f: [-6, 52], lean: 7, head: -4, dip: 0.8 },
+  heart: { n: [9, 118], lean: 1, head: 5 }, sigh: { n: [8, 22], f: [2, 14], lean: 6, head: 12, dip: 1 }, wring: { n: [24, 92], f: [22, 90], lean: 3, head: 6 }, guard: { N: [0.6, 0.02, 0.4], F: [0.55, 0.02, 0.62], lean: -7, head: -3 },
+  shrug: { N: [0.84, -0.14, 0.12], F: [0.76, -0.14, 0.36], head: 7, dip: -0.4 }, flick: { F: [0.6, -0.46, 0.46], head: 3 }, up: { N: [0.84, 0.26, 0.05], F: [0.78, 0.32, 0.25], lean: -4, head: -5, dip: -0.6 },
+  hip: { n: [-42, 46], lean: -2, head: 2 }, hipF: { f: [44, -34], lean: -2, head: -2 }, clasp: { n: [16, 66], f: [13, 62], head: 2 }, behind: { f: [-34, 10], n: [-30, 6], lean: -3, head: -3 },
+  tug: { n: [12, 78], f: [6, 60], head: 14, lean: 3 }, brush: { f: [16, 96], head: 11, turn: -8 }, look1: { head: -2, turn: 34 }, look2: { head: -1, turn: -30 }, floor: { head: 13, turn: 12 }, sky: { head: -13, turn: 10, lean: -3 },
+  rub: { n: [22, 86], f: [20, 84], lean: 4, head: 3 }, stretch: { N: [0.86, 0.1, -0.2], F: [0.86, 0.14, 0], lean: -7, head: -8 }, swing: { n: [26, 40], f: [-28, -8], head: -2 }, ache: { f: [-38, 22], lean: -4, head: 4 }, wipe: { n: [30, 78], f: [10, 40], lean: 7, head: 11 }, peer: { lean: 9, head: -5, turn: 14 },
+} satisfies Record<string, Go>;
+type Name = keyof typeof G;
+const TALK: Record<Mood, { big: Name[]; small: Name[] }> = {
+  neutral: { big: ["both", "open"], small: ["open", "flick", "offer", "chop"] }, happy: { big: ["up", "both"], small: ["open", "offer", "both"] }, angry: { big: ["finger", "down"], small: ["chop", "fists", "down"] }, stern: { big: ["finger", "down"], small: ["chop", "hip", "down"] },
+  sad: { big: ["heart", "sigh"], small: ["heart", "flick", "wring"] }, nervous: { big: ["guard", "shrug"], small: ["wring", "open", "rub"] }, shock: { big: ["guard", "both"], small: ["open", "guard"] }, sleepy: { big: ["open"], small: ["flick", "sigh"] }, deadpan: { big: ["shrug"], small: ["flick", "open"] },
+};
+/** how somebody takes what a speaker in this mood says */
+const TAKES: Record<Mood, Name[]> = { neutral: ["clasp", "hip"], happy: ["clasp", "both"], angry: ["guard", "wring"], stern: ["clasp", "wring"], sad: ["heart", "clasp"], nervous: ["clasp", "heart"], shock: ["guard", "heart"], sleepy: ["hip"], deadpan: ["hip", "hipF"] };
+const IDLE: Record<Mood, Name[]> = {
+  neutral: ["look1", "tug", "look2", "clasp", "brush", "hip", "floor", "behind", "sky"], happy: ["swing", "look1", "clasp", "sky", "tug", "both", "look2", "hip"], angry: ["fists", "look2", "hip", "look1", "down"], stern: ["hip", "look1", "behind", "look2"],
+  sad: ["sigh", "floor", "heart", "wring", "look2"], nervous: ["look1", "wring", "look2", "rub", "floor"], shock: ["guard", "look1", "look2", "heart"], sleepy: ["stretch", "floor", "sigh", "ache"], deadpan: ["look1", "hipF", "look2", "behind"],
+};
+/** what a line of work leaves in the hands when they are free */
+const WORK: [RegExp, Name[]][] = [[/tea|stall|shop|cook|vendor|waiter|sells?|চা|দোকান|রাঁধ|বিক্রে/i, ["wipe", "rub"]], [/boat|farm|fish|rickshaw|porter|labou?r|মাঝি|কৃষক|জেলে|রিকশা/i, ["rub", "stretch"]], [/guard|police|soldier|teacher|master|doctor|officer|পুলিশ|দারোয়ান|শিক্ষক|মাস্টার|ডাক্তার/i, ["behind", "peer"]], [/thief|spy|detective|চোর|গোয়েন্দা/i, ["peer", "look2"]]];
+
+// ───────────── who they are ─────────────
+type Nature = { /** how long a movement takes against a grown-up's */ slow: number; /** how big it is */ size: number; heavy: number; young: boolean; old: boolean; work: Name[] };
+const natures = new WeakMap<object, Map<string, Nature>>();
+function natureOf(t: SceneTimeline, who: string): Nature {
+  let m = natures.get(t); if (!m) natures.set(t, (m = new Map())); const had = m.get(who); if (had) return had;
+  const c = t.characters?.find((x) => x.id === who), th = t.things?.find((x) => x.id === who), age = String(c?.age ?? ""), old = /old|elder|senior/.test(age), young = /child|kid|baby|toddler/.test(age);
+  let weight = c?.build === "heavy" ? 0.8 : 0.4, talk = "small"; try { const r = recipeFor(t, who); if (r) { weight = r.movement.weight; talk = r.movement.talk; } } catch { /* the plain ones do */ }
+  const says = `${c?.name ?? ""} ${(c as { look?: string } | undefined)?.look ?? ""} ${(c as { role?: string } | undefined)?.role ?? ""} ${th?.what ?? ""}`;
+  const n: Nature = { slow: (old ? 1.32 : young ? 0.8 : 1) * mix(0.9, 1.25, weight), size: (old ? 0.82 : young ? 1.08 : 1) * ({ small: 0.95, big: 1.15, stiff: 0.75, shy: 0.75, nervous: 0.9 }[talk] ?? 1), heavy: weight, young, old, work: WORK.find(([re]) => re.test(says))?.[1] ?? [] };
+  m.set(who, n); return n;
+}
+
+// ───────────── the plan of a shot ─────────────
+/** one thing somebody does: there at `f` after `d` frames on the way; `w` 0 is letting go */
+type Beat = { f: number; d: number; w: number; go: Go; name: Name | "rest"; /** only the head: the arms stay in what they do */ keep?: boolean };
+type Part = "talk" | "hear" | "lead" | "idle";
+type Plan = { beats: Beat[]; nods: { f: number; k: number; no?: boolean }[]; steps: { f: number; d: number; x: number }[]; bumps: number[]; part: Part; mood: Mood; takes?: { f: number; mood: Mood } };
+const plans = new WeakMap<object, Map<string, Map<string, Plan>>>();
+function planShot(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: number): Map<string, Plan> {
+  const sh = pl.shot as object; let m = plans.get(sh); if (!m) plans.set(sh, (m = new Map())); const key = `${index}|${dur}|${scene.audioDurationSec ?? ""}|${scene.words?.length ?? 0}`, had = m.get(key); if (had) return had;
+  const fps = t.fps || 30, seed = pl.seed, out = new Map<string, Plan>(), hits = stressesOf(scene, dur, fps), said = Math.min(dur, (scene.audioDurationSec ?? dur / fps) * fps), say = pl.shot.say;
+  const all = [...(t.characters ?? []).map((c) => c.id), ...(t.things ?? []).map((x) => x.id)], ids = [...new Set([...all, ...Object.keys(pl.shot.actors ?? {}), ...pl.actors.map((a) => a.who)])];
+  const moodOf = (who: string): Mood => { const own = pl.moodAt?.(who, Math.round(dur * 0.35)); return own ?? "neutral"; };
+  // who the narration is about: whoever acts, or the one the camera is on, or the first of them
+  const named = pl.shot.cam?.find((k) => k.on)?.on, lead = say ?? pl.shot.steps?.[0]?.who ?? pl.shot.actions?.find((a) => a.who)?.who ?? (named && ids.includes(named) ? named : undefined) ?? Object.keys(pl.shot.actors ?? {})[0] ?? pl.actors[0]?.who;
+  const taken: { a: number; b: number; name: string }[] = [], sayMood = say ? moodOf(say) : "neutral";
+  // the one who matters is planned first; the others keep out of what is going on already
+  for (const who of [...ids].sort((a, b) => Number(b === lead) - Number(a === lead))) {
+    const N = natureOf(t, who), R = (s: string) => rand(seed, `act.${who}.${s}`), mood = moodOf(who), part: Part = who === say ? "talk" : say ? "hear" : who === lead ? "lead" : "idle";
+    const p: Plan = { beats: [], nods: [], steps: [], bumps: [], part, mood }, d = Math.round(9 * N.slow);
+    const free = (name: Name, a: number, b: number) => !taken.some((q) => q.name === name && q.a < b && q.b > a), add = (name: Name, f: number, hold: number, w: number, quick = 1) => { p.beats.push({ f, d: Math.max(5, Math.round(d * quick)), w: Math.min(1.03, w * N.size), go: G[name], name }); taken.push({ a: f - d, b: f + hold, name }); };
+    const pick = (list: Name[], k: number, a: number, b: number, not?: string): Name => { for (let i = 0; i < list.length; i++) { const n = list[(k + i) % list.length]; if (n !== not && free(n, a, b)) return n; } return list[k % list.length]; };
+    const rest = (f: number) => p.beats.push({ f, d: Math.round(d * 1.35), w: 0, go: {}, name: "rest" });
+    if (part === "talk") {
+      const V = TALK[mood] ?? TALK.neutral; let k = Math.floor(R("first") * 5), was: string | undefined;
+      hits.forEach((h, i) => {
+        const next = hits[i + 1]?.f ?? said + 4, name = pick(h.big ? V.big : V.small, k++, h.f - d, h.f + 14, was); was = name; add(name, h.f, 14, h.big ? 1 : 0.86, h.big ? 0.8 : 1); p.bumps.push(h.f);
+        // the hand rides on the word, then comes half way down before the next one; it goes home when there is time to
+        const hold = Math.round((h.big ? 17 : 11) * N.slow), gap = next - h.f; if (gap > hold + d * 2.6) rest(h.f + hold + Math.round(d * 1.35)); else if (gap > 22) p.beats.push({ f: Math.round(h.f + gap * 0.52), d: Math.round(gap * 0.3), w: 0.62 * N.size, go: G[name], name });
+      });
+      for (let i = 0, x = R("foot") < 0.5 ? 1 : -1; i < hits.length; i++) if (i % 2 === 0) { p.steps.push({ f: hits[i].f + 4, d: Math.round(15 * N.slow), x }); x = -x; }
+      for (let f = said + 6, i = 0; f < dur; f += 44, i++) add(pick(["clasp", "look1", "hip"], i, f, f + 30), f + 10, 26, 0.7);
+    } else if (part === "hear") {
+      hits.forEach((h, i) => { const f = h.f + 7 + Math.round(R(`lag${i}`) * 7); if (sayMood === "angry" && /angry|stern/.test(mood)) p.nods.push({ f, k: 0.9, no: true }); else p.nods.push({ f, k: i % 3 === 1 ? 0.6 : 1 }); });
+      const hit = hits.find((h) => h.big) ?? hits[0], V = mood === "neutral" || mood === "happy" ? TAKES[sayMood] ?? TAKES.neutral : /angry|stern/.test(mood) ? (["fists", "hip"] as Name[]) : mood === "sad" ? (["sigh", "heart"] as Name[]) : (["wring", "guard"] as Name[]);
+      if (hit) { const f = hit.f + 10 + Math.round(R("take") * 6), hold = Math.round(40 * N.slow); add(pick(V, Math.floor(R("how") * 2), f, f + hold), f, hold, 0.85, 1.1); rest(f + hold + d); p.takes = { f: hit.f + 5, mood: ({ angry: "nervous", sad: "sad", shock: "shock", happy: "happy" } as Partial<Record<Mood, Mood>>)[sayMood] ?? mood };
+        for (let g = f + hold + d + 34, i = 0; g < dur - 6; g += 74, i++) { add(pick(V, i + 1, g, g + 34), g, 34, 0.7, 1.3); rest(g + 34 + d); } }
+      for (let f = 14 + Math.round(R("foot") * 34), x = R("side") < 0.5 ? 1 : -1; f < dur; f += Math.round((40 + R(`s${f}`) * 16) * Math.sqrt(N.slow))) { p.steps.push({ f, d: Math.round(17 * N.slow), x }); x = -x; }
+    } else {
+      // small things one after the other: the one the story is about does more of them, and bigger
+      const own = [...N.work, ...(N.old ? (["ache"] as Name[]) : N.young ? (["swing", "sky"] as Name[]) : []), ...(IDLE[mood] ?? IDLE.neutral)], every = (part === "lead" ? 47 : 60) * mix(1, N.slow, 0.6); let k = Math.floor(R("first") * own.length), was: string | undefined;
+      for (let f = Math.round(8 + (part === "lead" ? 0 : 12) + R("start") * 14), i = 0; f < dur + 20; i++) {
+        const hold = Math.round((17 + R(`h${i}`) * 12) * N.slow), name = pick(own, k++, f - d, f + hold, was); was = name; add(name, f, hold, part === "lead" ? 1 : 0.85, 1.15); if (i % 2) rest(f + hold + d); const on = Math.round(every * (0.85 + R(`e${i}`) * 0.3)), eye = f + Math.round(on * 0.55);
+        // the eyes go somewhere while the hands stay in what they do
+        if (on > 34) { const look = pick(["look1", "look2", "floor"], i + Math.floor(R("eye") * 3), eye - d, eye + 12, name); p.beats.push({ f: eye, d: Math.max(6, d), w: 0.8 * N.size, go: G[look], name: look, keep: true }); taken.push({ a: eye - d, b: eye + 12, name: look }); }
+        f += on;
+      }
+      for (let f = 22 + Math.round(R("foot") * 30), x = R("side") < 0.5 ? 1 : -1; f < dur; f += Math.round((46 + R(`s${f}`) * 22) * Math.sqrt(N.slow))) { p.steps.push({ f, d: Math.round(17 * N.slow), x }); x = -x; }
+    }
+    // nobody waits longer than a second for something to do: a look, with the hands left as they are
+    { const at = [0, ...p.beats.map((b) => b.f), ...p.nods.map((n) => n.f), dur].sort((a, b) => a - b); at.forEach((f, i) => { const n = i ? Math.floor((f - at[i - 1]) / 34) : 0; for (let j = 1; j <= n; j++) { const g = Math.round(at[i - 1] + ((f - at[i - 1]) * j) / (n + 1)), look = pick(j % 2 ? ["look1", "floor", "look2"] : ["look2", "look1", "floor"], Math.floor(R(`gap${g}`) * 3), g - d, g + 14); p.beats.push({ f: g, d: Math.max(6, d), w: (part === "hear" ? 0.45 : 0.75) * N.size, go: G[look], name: look, keep: true }); taken.push({ a: g - d, b: g + 14, name: look }); } }); }
+    p.beats.sort((a, b) => a.f - b.f); out.set(who, p);
+  }
+  if (m.size > 6) m.clear(); m.set(key, out); return out;
+}
+
+/** where the beats have the arms, the back and the head at frame g */
+function beatAt(list: readonly Beat[], g: number): { n: [number, number]; f: [number, number]; nk: number; fk: number; lean: number; head: number; turn: number; finger: number; dip: number; v: Vec } {
+  const o = { v: { N: [0, 0, 0], F: [0, 0, 0], Nk: 0, Fk: 0 } as Vec, n: [0, 0] as [number, number], f: [0, 0] as [number, number], nk: 0, fk: 0, lean: 0, head: 0, turn: 0, finger: 0, dip: 0 };
+  for (const b of list) {
+    if (g <= b.f - b.d) break; const e = stroke(g, b.f, b.d), w = b.w;
+    const arm = (at: [number, number], k: number, to?: [number, number]): [[number, number], number] => { if (b.keep) return [at, k]; if (!to || !w) return [at, mix(k, 0, clamp(e))]; if (k < 0.02) return [to, mix(k, w, e)]; return [[mix(at[0], to[0], e), mix(at[1], to[1], e)], mix(k, w, e)]; };
+    [o.n, o.nk] = arm(o.n, o.nk, b.go.n); [o.f, o.fk] = arm(o.f, o.fk, b.go.f);
+    if (!b.keep) for (const [h, k] of [["N", "Nk"], ["F", "Fk"]] as const) { const to = b.go[h]; if (!to || !w) o.v[k] = mix(o.v[k], 0, clamp(e)); else { if (o.v[k] < 0.02) o.v[h] = to; else o.v[h] = [0, 1, 2].map((i) => mix(o.v[h][i], to[i], e)) as P3; o.v[k] = mix(o.v[k], w, e); } }
+    if (!b.keep) o.lean = mix(o.lean, (b.go.lean ?? 0) * w, e); o.head = mix(o.head, (b.go.head ?? 0) * w, e); o.turn = mix(o.turn, (b.go.turn ?? 0) * w, e); o.finger = mix(o.finger, b.keep ? o.finger : w ? b.go.finger ?? 0 : 0, clamp(e)); if (!b.keep) o.dip = mix(o.dip, (b.go.dip ?? 0) * w, e);
+  }
+  return o;
+}
+
+/** hands that are busy with the pose itself */
+const KEEPS = /^(?:phone|read|drink|cry|holdUp|fingerUp|think|hide|beg|kneel|crouch|tiptoe|fallen|kick|kickBack|jumpUp|slump|frozen)$/;
+
+export type PerformIn = { timeline: SceneTimeline; scene: Scene; index: number; dur: number; /** 0..1 how much of the body a bind, a hug or a dance has */ bound?: number; /** a panel shows only a face: the arms keep still */ faceOnly?: boolean; /** the pose now, when something was laid over the actor's own (a role at its work, a stoop) */ pose?: Pose; /** that something works with the hands */ handsBusy?: boolean };
+/** Somebody as they act in this frame: the pose, the eyes, the face and the weight. The same actor back when nothing is free to act. Never throws. */
+export function perform(a: ActorNow, pl: Play, o: PerformIn): ActorNow {
+  try { return act(a, pl, o); } catch { return o.pose ? { ...a, pose: o.pose } : a; }
+}
+function act(a: ActorNow, pl: Play, o: PerformIn): ActorNow {
+  const p0 = o.pose ?? a.pose, still: ActorNow = o.pose ? { ...a, pose: p0 } : a, bound = o.bound ?? 0;
+  if (bound > 0.95 || a.lift || pl.shot.routine || pl.shot.combat || Math.abs(p0.lean) > 45 || a.spot.endsWith(".mouth")) return still;
+  const fps = o.timeline.fps || 30, frame = pl.g - pl.from, K = 30 / fps, plan = planShot(pl, o.timeline, o.scene, o.index, o.dur).get(a.who); if (!plan) return still;
+  const N = natureOf(o.timeline, a.who), g = frame, done = pl.act.pose[a.who]?.w ?? 0, T = pl.touch?.[a.who], hand = Math.max(T?.k ?? 0, clamp(done * 2)), walk = a.walking ? Math.min(clamp(a.moveT * 9), clamp((1 - a.moveT) * 9)) : 0, seated = p0.hip < 100, standing = p0.hip > 180;
+  const name = plainName(a.act?.name ?? "stand"), age = a.act ? (pl.g - a.act.at) * K : 999, struck = done > 0.02 ? undefined : STRUCK[name];
+  // ── the act they were given, struck and let go ──
+  let p: Pose = p0; const gone = struck ? letGo(name, age, N.slow) : 0;
+  if (struck && age < 200) {
+    const s = Math.sin, hot = 1 - gone;
+    if (name === "wave") p = { ...p, armN: [p.armN[0] + s(age / 3.2) * 4 * hot, p.armN[1] + s(age / 2.7) * 17 * hot] };
+    else if (name === "clap") { const c = (0.5 + 0.5 * s(age / 1.9)) * hot; p = { ...p, armN: [p.armN[0] - 6 * c, p.armN[1] - 34 * c], armF: [p.armF[0] + 4 * c, p.armF[1] + 14 * c] }; }
+    else if (name === "laugh") p = { ...p, lean: p.lean + s(age / 1.7) * 2.6 * hot, head: p.head + s(age / 1.7 + 0.8) * 3 * hot };
+    else if (name === "cheer") p = { ...p, armN: [p.armN[0] - (1 + s(age / 2.8)) * 7 * hot, p.armN[1]], armF: [p.armF[0] - (1 + s(age / 2.8 + 0.7)) * 7 * hot, p.armF[1]] };
+  }
+  if (gone > 0) { const rest = POSES[seated ? (p0.legN[1] < -40 ? "ground:idle" : "sit") : "stand"], q = blendPose(p, rest, gone * (1 - struck![1])); p = { ...q, legN: p.legN, legF: p.legF, hip: p.hip }; }
+  if (name === "fingerUp") p = { ...p, armN: [p.armN[0], p.armN[1] + Math.sin(g / 4.2) * 5] };
+  if (name === "cry") p = { ...p, lean: p.lean + Math.sin(g / 2.6) * 1.6 * (0.5 + 0.5 * Math.sin(g / 17)), head: p.head + Math.sin(g / 2.6 + 0.6) * 2 };
+  // ── before a new pose: a breath the other way; after it, the arms go on a little ──
+  const wait = a.act?.next !== undefined ? (a.act.next - pl.g) * K : 99, since = Math.min(age, a.walking && a.set !== undefined ? (pl.g - a.set) * K : 999), ant = hand < 0.1 ? (wait > 0 && wait < 7 ? Math.sin((Math.PI * (7 - wait)) / 7 * 0.5) : since >= 0 && since < 7 && !(a.act && a.went !== undefined && Math.abs(a.act.at - a.went) < 2) ? 1 - smooth(since / 7) : 0) * (1 - bound) : 0, settle = age >= 9 && age < 34 ? Math.exp(-(age - 9) / 6) * Math.sin((age - 9) / 2.4) : 0;
+  // ── what is free to act ──
+  const given = !struck && (KEEPS.test(name) || p0.armN[1] > 128), arms = (1 - bound) * (1 - clamp(hand * 1.6)) * (1 - walk) * (a.ride || o.faceOnly || o.handsBusy || given ? 0 : struck ? gone : 1) * (1 - ant), head = (1 - bound) * (T && /^self\.(?:ear|mouth|eyes|face|head|cheek|nose)/.test(T.target ?? "") ? 1 - (T.k ?? 0) : T?.kind === "look" ? 0.3 : 1) * (name === "facepalm" || name === "cry" ? gone : 1), body = (1 - bound) * (1 - walk) * (a.ride ? 0 : 1);
+  const B = beatAt(plan.beats, g), lag = beatAt(plan.beats, g - 2), first = beatAt(plan.beats, g + 2);
+  // hands that carry something: the free one talks
+  const swap = !!a.held && B.nk > 0 && !B.fk && !B.v.Fk, nk = swap ? 0 : B.nk, fk = swap ? B.nk : B.fk, fTo = swap ? B.n : B.f, fLag = swap ? lag.n : lag.f, own = a.held ? 0.25 : 1, sit = seated ? 14 : 0;
+  const put = (q: [number, number], to: [number, number], late: [number, number], k: number, k2: number): [number, number] => [mix(q[0], to[0], k * arms), mix(q[1], (k2 > 0.02 ? late[1] : to[1]) + sit, clamp(k2, 0, 1.12) * arms)];
+  // on a sofa a hip has no room for a hand
+  const armN = put(p.armN, seated && B.n[0] < 0 ? [14, 70] : B.n, seated && B.n[0] < 0 ? [14, 70] : lag.n, nk * own, (swap ? 0 : lag.nk) * own), armF = put(p.armF, seated && fTo[0] < 0 ? [10, 66] : fTo, seated && fTo[1] < 0 ? [10, 66] : fLag, fk, swap ? lag.nk : lag.fk);
+  // ── the head: it leads; a listener nods, somebody against it shakes it ──
+  let nod = 0, no = 0; for (const n of plan.nods) { const u = (g - n.f) / (20 * N.slow); if (u > 0 && u < 1) { const e = Math.sin(Math.PI * u) * n.k; if (n.no) no += Math.sin(u * Math.PI * 4) * 13 * e; else nod += (1 - Math.cos(u * Math.PI * 4)) * 4.6 * e; } }
+  // …the voice goes through the whole body of whoever speaks: down on the word, up after it
+  let bump = 0; for (const f of plan.bumps) { const u = (g - f + 5) / 16; if (u > 0 && u < 1) bump += Math.sin(Math.PI * u) * (1 - u * 0.5); }
+  const mood: Mood = a.mood === "neutral" && plan.takes && g >= plan.takes.f ? plan.takes.mood : a.mood, hang = (m: Mood): [number, number] => ({ sad: [4, 7], angry: [3, -1], stern: [0, 0], nervous: [-3, 3], shock: [-5, -3], happy: [-1.5, -2], sleepy: [4, 8] } as Partial<Record<Mood, [number, number]>>)[m] ?? [0, 0], plain = given ? 0.3 : struck ? mix(0.3, 1, gone) : 1;
+  // (a mood takes the body along over a few frames, the face alone changes at once)
+  let M: [number, number] = [0, 0]; for (let j = 0; j < 10; j++) { const own = g - j < 0 ? a.mood : pl.moodAt?.(a.who, g - j) ?? a.mood, h = hang(own === "neutral" && plan.takes && g - j >= plan.takes.f ? plan.takes.mood : own); M = [M[0] + h[0] / 10, M[1] + h[1] / 10]; }
+  const chuckle = mood === "happy" && plan.part !== "idle" ? Math.max(0, Math.sin(g / 23 + a.who.length)) ** 3 * Math.sin(g / 1.9) : 0;
+  // ── the weight ──
+  let x = 0, over = 0; for (const s of plan.steps) { const u = clamp((g - s.f + s.d) / s.d); if (!u) break; x = mix(x, s.x, smooth(u)); over = Math.sin(Math.PI * u); }
+  // whoever stops takes a moment to come to rest over their feet, whoever starts leans into it
+  const went = a.went !== undefined ? (pl.g - a.went) * K : -1, stop = went >= 0 && went < 24 && !a.walking ? Math.exp(-went / (5 * N.slow)) * Math.sin(went / (3.1 * N.slow)) * (1.2 + N.heavy) : 0, off = a.walking && a.moveT < 0.35 ? Math.sin(Math.PI * clamp(((pl.g - (a.set ?? pl.g)) * K) / 12)) : 0;
+  const slowly = Math.sin(g / (19 * N.slow) + rand(pl.seed, `s.${a.who}`) * 6.28), W = body * (standing ? 1 : 0), amp = 0.032 * (1 + N.heavy * 0.35) * (N.old ? 0.75 : 1);
+  const turned = pl.turnedAt?.(a.who, a.face) ?? 0;
+  // the turn to the side goes with the act, not with wherever the arms are on their way
+  const NP = POSES[a.act?.name ?? "stand"] ?? POSES.stand, WP = POSES[a.act?.was ?? "stand"] ?? POSES.stand, sideOf = (q: Pose, k: number) => outward(q) * (1 - k), sideNow = mix(sideOf(WP, a.act?.was ? letGo(a.act.was, (a.act.at - (a.act.wasAt ?? -999)) * K, N.slow) : 1), sideOf(NP, gone), smooth(age / (strikeLen(WP, NP) + 1)));
+  const life: Life = {
+    side: mix(sideNow, outward(p0), clamp(done)), ...(age < strikeLen(WP, NP) && WP !== NP && done < 0.02 ? { strike: { from: a.act?.was && letGo(a.act.was, (a.act.at - (a.act.wasAt ?? -999)) * K, N.slow) > 0.5 ? POSES.stand : WP, to: NP, k: age / strikeLen(WP, NP) } } : {}),
+    x: fin((x * amp + slowly * 0.004) * W), z: fin((stop * 0.03 - ant * 0.012 + (B.lean > 0 ? 0.0011 : 0.0006) * B.lean * arms) * W), dip: fin((over * 0.008 + 0.006 + bump * 0.011 * N.size + B.dip * 0.006 * arms + ant * 0.022 + Math.abs(stop) * 0.012 + chuckle * 0.004) * W),
+    roll: fin((-x * 3 + slowly * 1.1) * body * (seated ? 0.8 : 1)), turn: fin((first.turn * (o.faceOnly ? 0.4 : 1) + no + (plan.part === "talk" ? Math.sin(g / 31 + 1) * 5 : 0)) * head * (1 - walk) * (struck ? mix(0.2, 1, gone) : 1)), front: turned * (1 - bound),
+  };
+  // hands that carry something leave the talking to the other one
+  const V = B.v, free0 = !a.held, tall = -(a.at?.top.y ?? -430 * a.scale), half = a.at?.half ?? 60 * a.scale;
+  // ... and no gesture goes into the next person's face or out of the picture: with no room on that side the hand stays by
+  // its own chest, and the other one, on the open side, takes the gesture over
+  const roomTo = (side: number) => { let r = side > 0 ? 1080 + 40 - a.x : a.x + 40; for (const q of pl.actors) if (q.who !== a.who && !q.spot.startsWith("off") && (q.x - a.x) * side > 0 && Math.abs(q.y - a.y) < 220) r = Math.min(r, Math.abs(q.x - a.x) - (q.at?.half ?? 60) * 0.8); return clamp((r - half * 0.9) / (0.36 * tall)); };
+  const rF = roomTo(a.face), rN = roomTo(-a.face), over2 = V.Fk > 0.01 && V.Nk < 0.02 && free0 ? smooth((rN - rF) * 2.5 - 0.2) : 0, tight = (to: P3, r: number): P3 => [to[0] * mix(0.42, 1, r), to[1] * mix(to[1] > 0 ? 0.35 : 1, 1, r), to[2] * mix(0.62, 1, r)];
+  const NV: P3 = over2 ? [Math.max(0.74, V.F[0]), V.F[1], 0.16] : V.N, fits = (r: number) => smooth((r - 0.15) / 0.4), nF = fits(rF), nN = fits(rN), NK = (over2 ? [V.Fk * over2, lag.v.Fk * over2] : [V.Nk, lag.v.Nk]).map((k) => k * nN), FK = [V.Fk, lag.v.Fk].map((k) => k * (1 - over2) * nF);
+  life.hands = ([[0, tight(NV, rN), NK[0], NK[1]], [1, tight(V.F, rF), FK[0], FK[1]]] as const).flatMap(([by, to, k, k2]) => { const q = clamp(mix(k, k2, 0.4), -0.1, 1.08) * arms * (by || free0 ? 1 : 0.15); return Math.abs(q) > 0.004 ? [{ by, to: [to[0], to[1] * N.size, to[2]] as P3, k: fin(q) }] : []; });
+  // the standing feet are planted: a pose that sets them a little apart would drag them over the floor
+  // (…and a walk ends with both feet under them: no leg of the last step is brought in afterwards)
+  const flat = went >= 0 && went < 10 && !a.walking && standing && NP.hip > 200 && !NP.legN[1] && Math.abs(NP.legN[0]) < 17 || standing && !a.walking && [p.legN[0], p.legN[1], p.legF[0], p.legF[1]].every((v) => Math.abs(v) < 17) && p.hip < 246 && p.hip > 200, S = POSES.stand;
+  const lean = p.lean + (B.lean * arms + M[0] * plain + bump * 2.2 * N.size + slowly * 0.6 + chuckle * 1.3) * (1 - bound) * (a.ride ? 0.3 : 1) * (1 - walk) - ant * 5 + stop * 6 * body + off * 7 * (0.7 + N.heavy * 0.5) + settle * 1.8 * (1 - bound);
+  const pose: Pose = {
+    ...p, lean: fin(lean), head: fin(p.head + (first.head * arms + M[1] * plain + nod + bump * 3 * N.size + chuckle * 1.2) * head * (1 - 0.6 * walk) + ant * 5 - stop * 5 * body - off * 4),
+    armN: [fin(armN[0] - ant * 9 + settle * 5 * (1 - clamp(hand * 2)) * (a.ride ? 0 : 1) * (1 - bound)), fin(armN[1] - ant * 5 + (settle * 9 * (1 - clamp(hand * 2)) + stop * 12) * (a.ride ? 0 : 1) * (1 - bound))], armF: [fin(armF[0] - ant * 7 * (a.ride ? 0 : 1)), fin(armF[1] + (settle * 4 + stop * 12) * (a.ride ? 0 : 1) * (1 - bound))],
+    legN: flat ? S.legN : p.legN, legF: flat ? S.legF : p.legF, hip: flat ? S.hip : p.hip, ...(!swap && B.finger * arms > 0.05 ? { finger: Math.max(p.finger ?? 0, B.finger * arms) } : {}),
+  };
+  // ── the eyes: at the speaker, away for a thought, where the head is going ──
+  let look = a.look; if (!look[0] && !look[1]) {
+    const sp = pl.speaker && pl.speaker.who !== a.who ? pl.speaker : undefined, others = pl.actors.filter((q) => q.who !== a.who && !q.spot.startsWith("off")), to = sp ?? (plan.part === "talk" ? others.sort((q, r) => Math.abs(q.x - a.x) - Math.abs(r.x - a.x))[0] : undefined), away = plan.part === "talk" && rand(pl.seed, `eye.${a.who}.${Math.floor(g / 38)}`) < 0.28;
+    if (to && !away && Math.abs(first.turn) < 6) { const dy = (to.y + (to.at?.head.y ?? -430 * to.scale)) - (a.y + (a.at?.head.y ?? -430 * a.scale)); look = [clamp(((to.x - a.x) * a.face) / 260, -0.7, 0.7), clamp(dy / 420, -0.6, 0.6)]; }
+    else look = [clamp(first.turn / 40, -0.8, 0.8), clamp(first.head / 24, -0.6, 0.7)];
+  }
+  return { ...a, pose, mood, look, life };
+}

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { hasMoves } from "../prop/moving";
 import type { Thing, ThingPart } from "../schema";
 import { shade } from "../place/light";
 import { colourIn } from "../stage/worn";
@@ -161,6 +162,6 @@ const FORMS: [RegExp, (words: string) => Solid3][] = [
 ];
 const known = new WeakMap<Thing, Solid3 | null>();
 export function solidOf(th: Thing | undefined): Solid3 | null {
-  if (!th) return null; let s = known.get(th); if (s !== undefined) return s;
+  if (!th || th.picture || hasMoves(th)) return null; let s = known.get(th); if (s !== undefined) return s;
   const w = `${th.what ?? ""}`, hit = FORMS.find(([re]) => re.test(w)); s = hit ? hit[1](w) : null; known.set(th, s); return s;
 }

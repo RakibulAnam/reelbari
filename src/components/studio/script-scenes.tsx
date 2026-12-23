@@ -1,22 +1,29 @@
+"use client";
 import { Mic } from "lucide-react";
+import { useSay } from "@/components/lang";
 import { cn } from "@/lib/utils";
 import type { SceneTimeline } from "@/remotion/schema";
 
-const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
-const LABEL: Record<string, string> = { visual: "Visual", action: "Action", sfx: "SFX", text: "Text on screen", react: "Reaction" };
+const clock = (t: number) => { const s = Math.round(t); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const LABEL: Record<string, [bn: string, en: string]> = { visual: ["দৃশ্য", "Picture"], action: ["কাজ", "Action"], sfx: ["শব্দ", "Sound"], text: ["পর্দায় লেখা", "Text on screen"], react: ["প্রতিক্রিয়া", "Reaction"] };
+
+/** the writer's own words for a note, and for how a line is said, are shown in the reel's language only */
+const NOTE: [RegExp, string][] = [[/pac|rhythm|timing/i, "গতি"], [/look|visual|style|light|colou?r/i, "ছবি"], [/music/i, "মিউজিক"], [/sound|sfx|audio/i, "শব্দ"], [/camera|shot/i, "ক্যামেরা"], [/voice|deliver|acting|tone/i, "কণ্ঠ"]];
+const latin = (x: string) => /[A-Za-z]/.test(x) && !/[ঀ-৿]/.test(x);
 
 /** The script as it is written: timed sections, and in each what is seen, done, said and heard, then the notes. */
 function ScriptDocView({ timeline, compact }: { timeline: SceneTimeline; compact: boolean }) {
-  const doc = timeline.script!;
-  const nameOf = (id: string) => (id === "narrator" ? "Narrator" : timeline.characters.find((c) => c.id === id)?.name || id);
+  const doc = timeline.script!, { t, n } = useSay(), bnReel = timeline.language === "bn";
+  // the writer's times are its plan; the reel's own length, with its pauses, is what the page promises
+  const plan = doc.sections.at(-1)?.end ?? 0, k = plan > 0 ? timeline.scenes.reduce((sum, s) => sum + (s.durationSec || 0), 0) / plan || 1 : 1;
+  const nameOf = (id: string) => (id === "narrator" ? t("বর্ণনাকারী", "Narrator") : timeline.characters.find((c) => c.id === id)?.name || id);
   return (
     <div className={cn(compact ? "space-y-3" : "space-y-4")}>
-      {doc.format ? <p className="text-[14px] font-semibold text-muted-foreground">{doc.format}</p> : null}
       <ol className={cn(compact ? "space-y-3" : "space-y-4")}>
         {doc.sections.map((sec, i) => (
           <li key={i} className={cn("rounded-[18px] border-2 border-ink/10 bg-card", compact ? "p-3.5" : "p-4 sm:p-5")}>
             <p className={cn("font-bold leading-snug text-ink", compact ? "text-[16px]" : "text-[19px] sm:text-[21px]")}>
-              <span className="mr-2 font-extrabold tabular-nums text-pink">{clock(sec.start)} – {clock(sec.end)}</span>
+              <span className="mr-2 font-extrabold tabular-nums text-pink">{n(clock(sec.start * k))} – {n(clock(sec.end * k))}</span>
               <span className="text-ink/40">|</span> {sec.name}
             </p>
             <ul className={cn("mt-2.5 space-y-1.5", compact ? "text-[13px]" : "text-[15px] leading-relaxed")}>
@@ -26,12 +33,12 @@ function ScriptDocView({ timeline, compact }: { timeline: SceneTimeline; compact
                     <Mic className="mt-[3px] h-4 w-4 shrink-0 text-ink/50" aria-hidden />
                     <span>
                       <b>{nameOf(it.who ?? "")}</b>
-                      {it.how ? <span className="text-muted-foreground"> ({it.how})</span> : null}: “{it.text}”
+                      {it.how && !(bnReel && latin(it.how)) ? <span className="text-muted-foreground"> ({it.how})</span> : null}: “{it.text}”
                     </span>
                   </li>
                 ) : (
                   <li key={j} className="text-ink/85">
-                    <b className={cn(it.kind === "sfx" ? "text-sky" : it.kind === "action" ? "text-pink" : "text-ink")}>{LABEL[it.kind]}:</b> {it.text}
+                    <b className={cn(it.kind === "sfx" ? "text-[#0b68b5]" : it.kind === "action" ? "text-pink" : "text-ink")}>{LABEL[it.kind] ? t(...LABEL[it.kind]) : it.kind}:</b> {it.text}
                   </li>
                 ),
               )}
@@ -41,9 +48,9 @@ function ScriptDocView({ timeline, compact }: { timeline: SceneTimeline; compact
       </ol>
       {(doc.notes ?? []).length ? (
         <div className={cn("rounded-[18px] border-2 border-dashed border-ink/15", compact ? "p-3.5 text-[13px]" : "p-4 text-[15px]")}>
-          <p className="font-bold text-ink">Production notes</p>
+          <p className="font-bold text-ink">{t("বানানোর নোট", "Production notes")}</p>
           <ul className="mt-1.5 space-y-1 text-ink/80">
-            {(doc.notes ?? []).map((n, k) => <li key={k}><b>{n.label}:</b> {n.text}</li>)}
+            {(doc.notes ?? []).map((x, i) => { const label = latin(x.label) ? t(NOTE.find(([re]) => re.test(x.label))?.[1] ?? "", x.label) : x.label; return <li key={i}>{label ? <b>{label}: </b> : null}{x.text}</li>; })}
           </ul>
         </div>
       ) : null}
@@ -53,6 +60,7 @@ function ScriptDocView({ timeline, compact }: { timeline: SceneTimeline; compact
 
 /** The script, read-only: a timed script as written; an older reel's scenes one by one. */
 export function ScriptScenes({ timeline, compact = false }: { timeline: SceneTimeline; compact?: boolean }) {
+  const { t, n } = useSay();
   if (timeline.script?.sections.length) return <ScriptDocView timeline={timeline} compact={compact} />;
   return (
     <ol className={cn(compact ? "space-y-3" : "space-y-4")}>
@@ -60,9 +68,8 @@ export function ScriptScenes({ timeline, compact = false }: { timeline: SceneTim
         <li key={s.id} className={cn("rounded-[18px] border-2 border-ink/10 bg-card", compact ? "p-3.5" : "p-4 sm:p-5")}>
           <div className="flex items-baseline gap-3">
             <span className={cn("shrink-0 font-extrabold text-pink", compact ? "text-[14px]" : "text-[15px]")}>
-              {`Scene ${i + 1}`}
+              {t(`দৃশ্য ${n(i + 1)}`, `Scene ${i + 1}`)}
             </span>
-            
           </div>
           <p className={cn("mt-1 font-bold leading-snug text-ink", compact ? "text-[16px]" : "text-[19px] sm:text-[21px]")}>{s.headline}</p>
           {s.subtext ? <p className={cn("mt-0.5 text-muted-foreground", compact ? "text-[13px]" : "text-[15px]")}>{s.subtext}</p> : null}
@@ -83,12 +90,12 @@ export function ScriptScenes({ timeline, compact = false }: { timeline: SceneTim
           ) : null}
           {s.voiceover.trim() ? (
             <p className={cn("mt-3 flex gap-2 rounded-xl bg-background text-ink/85", compact ? "p-2.5 text-[13px]" : "p-3 text-[15px] leading-relaxed")}>
-              <Mic className="mt-[3px] h-4 w-4 shrink-0 text-ink/50" aria-label="Narration" />
+              <Mic className="mt-[3px] h-4 w-4 shrink-0 text-ink/50" aria-hidden />
               <span>{s.voiceover}</span>
             </p>
           ) : (
             <p className={cn("mt-3 rounded-xl border border-dashed border-ink/20 text-ink/60", compact ? "p-2.5 text-[13px]" : "p-3 text-[14px]")}>
-              No words in this shot{s.durationSec ? ` (${Math.round(s.durationSec)} s)` : ""}{(s.sounds ?? []).length ? `: sound only, ${(s.sounds ?? []).map((c) => c.name).join(", ")}` : ""}
+              {t("এই দৃশ্যে কেউ কথা বলে না", "Nobody speaks in this scene")}{s.durationSec ? t(` (${n(Math.round(s.durationSec))} সেকেন্ড)`, ` (${Math.round(s.durationSec)} seconds)`) : ""}
             </p>
           )}
         </li>

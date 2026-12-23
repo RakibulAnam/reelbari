@@ -47,7 +47,7 @@ async function main() {
     const at = () => js(`(()=>{const e=document.querySelector('[data-device]');return e?e.dataset.device+'|'+(e.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')??'')+'|'+e.innerText.slice(0,160).replace(/\\n+/g,' / '):''})()`) as Promise<string>;
     if (slow > 1) await send("Emulation.setCPUThrottlingRate", { rate: slow });
     await send("Page.navigate", { url: `${BASE}/studio/${id}` });
-    const press = `[...document.querySelectorAll('button')].find(b=>/Download/.test(b.textContent)&&!b.disabled)`;
+    const press = `document.querySelector('button[data-download]:not([disabled])')`;
     for (let i = 0; i < 90 && !(await js(`!!${press}&&document.readyState==='complete'`)); i++) await sleep(1000);
     await sleep(3000);
     await js(`${press}.click()`);

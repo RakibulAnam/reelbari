@@ -1,9 +1,10 @@
 "use client";
 import { Check, Copy, Download, Loader2, RotateCcw, Share2, Smartphone, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSay } from "@/components/lang";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
-import { bn, leftBn } from "@/lib/render/device/plan";
+import { leftBn, leftEn } from "@/lib/render/device/plan";
 import { make, type Source, type State } from "@/lib/render/device/make";
 
 /** Which render of a reel this browser was making: found again after a reload, whatever the server's list says. */
@@ -22,6 +23,7 @@ export function DeviceRender({ renderId, title, canAskServer, onServer, onClose,
   renderId: string; title: string; /** our own render machines are switched on */ canAskServer: boolean;
   onServer: () => void; onClose: () => void; onRefunded: () => void;
 }) {
+  const { t, n, err } = useSay();
   const [state, setState] = useState<State | { step: "load" } | { step: "gone"; message: string }>({ step: "load" });
   const [run, setRun] = useState(0);
   const [hidden, setHidden] = useState(false);
@@ -38,7 +40,7 @@ export function DeviceRender({ renderId, title, canAskServer, onServer, onClose,
       try {
         const res = await fetch(`/api/render/${renderId}/source`, { cache: "no-store", signal: ctl.signal });
         const src = (await res.json()) as Source & { status: string; error?: string };
-        if (!res.ok) { setState({ step: "gone", message: src.error ?? "রিলটি পাওয়া যায়নি।" }); return; }
+        if (!res.ok) { setState({ step: "gone", message: src.error ?? "Not found" }); return; }
         setTrial(src.trial);
         await make(src, (s) => { if (!ctl.signal.aborted || s.step === "stopped") setState(s); }, ctl.signal);
       } catch (e) {
@@ -82,46 +84,46 @@ export function DeviceRender({ renderId, title, canAskServer, onServer, onClose,
   async function copy() { try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* the address bar has it */ } }
 
   if (state.step === "ready" && url) return (
-    <div lang="bn" className="flex flex-col items-center gap-4 text-white" data-device="ready">
+    <div className="flex flex-col items-center gap-4 text-white" data-device="ready">
       <video src={url} controls playsInline className="max-h-[64vh] rounded-2xl bg-black" />
-      <p className="text-center text-[18px] font-bold">আপনার ভিডিও তৈরি। এখনই ডিভাইসে সেভ করে রাখুন।</p>
-      <div className="flex flex-wrap justify-center gap-3">
-        <a href={url} download={fileName(title)} className={buttonVariants({ size: "lg" })}><Download className="h-4 w-4" /> সেভ করুন</a>
-        {canShare ? <Button size="lg" variant="secondary" onClick={() => void share()}><Share2 className="h-4 w-4" /> শেয়ার করুন</Button> : null}
-        <Button size="lg" variant="secondary" onClick={onClose}><X className="h-4 w-4" /> বন্ধ করুন</Button>
+      <p className="text-center text-[18px] font-bold">{t("আপনার ভিডিও তৈরি। এখনই ডিভাইসে সেভ করে রাখুন।", "Your video is ready. Save it to your device now.")}</p>
+      <div className="flex w-full max-w-[18rem] flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:justify-center">
+        <a href={url} download={fileName(title)} className={buttonVariants({ size: "lg" })}><Download className="h-4 w-4" /> {t("সেভ করুন", "Save it")}</a>
+        {canShare ? <Button size="lg" variant="secondary" onClick={() => void share()}><Share2 className="h-4 w-4" /> {t("শেয়ার করুন", "Share")}</Button> : null}
+        <Button size="lg" variant="secondary" onClick={onClose}><X className="h-4 w-4" /> {t("বন্ধ করুন", "Close")}</Button>
       </div>
       {state.copyFailed ? (
         <div className="flex max-w-[34rem] flex-col items-center gap-2 text-center text-[15px]">
-          <p>আমাদের সার্ভারে কপি রাখা যায়নি, তাই ভিডিওটি শুধু এই ডিভাইসে আছে। আগে সেভ করুন।</p>
-          <Button size="sm" variant="secondary" onClick={again}><RotateCcw className="h-4 w-4" /> কপি আবার পাঠান</Button>
+          <p>{t("আমাদের সার্ভারে কপি রাখা যায়নি, তাই ভিডিওটি শুধু এই ডিভাইসে আছে। আগে সেভ করুন।", "We could not keep a copy, so the video is only on this device. Save it first.")}</p>
+          <Button size="sm" variant="secondary" onClick={again}><RotateCcw className="h-4 w-4" /> {t("কপি আবার পাঠান", "Send the copy again")}</Button>
         </div>
-      ) : <p className="max-w-[34rem] text-center text-[15px]">আমাদের কাছে একটি কপি {bn(VIDEO_KEEP_HOURS)} ঘণ্টা থাকবে, তারপর মুছে যাবে।</p>}
+      ) : <p className="max-w-[34rem] text-center text-[15px]">{t(`আমাদের কাছে একটা কপি ${n(VIDEO_KEEP_HOURS)} ঘণ্টা থাকবে, তারপর মুছে যাবে।`, `We keep a copy for ${VIDEO_KEEP_HOURS} hours, then it is deleted.`)}</p>}
     </div>
   );
 
   const progress = state.step === "draw" ? state.progress : state.step === "upload" ? state.progress : state.step === "sound" || state.step === "join" ? 1 : null;
   const [head, line] = ((): [string, string] => {
     switch (state.step) {
-      case "load": return ["রিল আনা হচ্ছে", ""];
-      case "test": return ["আপনার ডিভাইস পরীক্ষা হচ্ছে", "এক সেকেন্ডের ভিডিও বানিয়ে দেখা হচ্ছে কোন মানে ভালো হবে।"];
-      case "draw": return [`ভিডিও তৈরি হচ্ছে: ${bn(Math.floor(state.progress * 100))}%`, state.msLeft === null ? (state.resumed ? "যেখানে থেমেছিল সেখান থেকে চলছে।" : "") : leftBn(state.msLeft)];
-      case "sound": return ["শব্দ যোগ হচ্ছে", "কণ্ঠ, শব্দ আর মিউজিক এক করা হচ্ছে।"];
-      case "join": return ["ভিডিও জোড়া হচ্ছে", "আর কয়েক সেকেন্ড।"];
-      case "upload": return [`কপি রাখা হচ্ছে: ${bn(Math.floor(state.progress * 100))}%`, "ভিডিও তৈরি হয়ে গেছে। চাইলে এখনই সেভ করতে পারেন।"];
-      case "cannot": return ["এই ডিভাইসে ভিডিও বানানো যাচ্ছে না", state.why === "slow" ? "ডিভাইসটি এই কাজের জন্য ধীর। অন্য অ্যাপ বন্ধ করে আবার দেখুন, অথবা অন্য ফোন বা কম্পিউটারে খুলুন।" : "এই ব্রাউজার ভিডিও বানাতে পারে না। নতুন Chrome-এ খুলুন, অথবা অন্য ফোন বা কম্পিউটারে।"];
-      case "elsewhere": return ["অন্য ট্যাবে কাজ চলছে", "এই রিল আরেকটি ট্যাবে তৈরি হচ্ছে। সেই ট্যাব খোলা রাখুন।"];
-      case "stopped": return ["থামানো আছে", "যতটুকু হয়েছে তা এই ডিভাইসে রাখা আছে।"];
-      case "gone": return ["ভিডিও বানানো যাচ্ছে না", state.message];
-      case "failed": return state.outcome === "refunded" ? ["আপনার ক্রেডিট ফেরত দেওয়া হয়েছে", "এই রিলের ভিডিও বানানো যায়নি। স্ক্রিপ্ট আপনার কাছে আছে।"]
-        : state.outcome === "held" ? ["ভিডিও বানানো যায়নি", trial ? "এই ডিভাইসে হচ্ছে না। আপনার ফ্রি রিলটি জমা আছে, অন্য ফোন বা কম্পিউটারে খুলে বানাতে পারবেন।" : "ক্রেডিট নিজে থেকে ফেরত দেওয়া যায়নি। রিলটি জমা আছে, অন্য ডিভাইসে বানাতে নতুন ক্রেডিট লাগবে না।"]
-        : ["কাজ থেমে গেছে", "ইন্টারনেট দেখে আবার চেষ্টা করুন। যতটুকু হয়েছে সেখান থেকে চলবে। নতুন ক্রেডিট লাগবে না।"];
+      case "load": return [t("রিল আনা হচ্ছে", "Getting the reel"), ""];
+      case "test": return [t("আপনার ডিভাইস পরীক্ষা হচ্ছে", "Checking your device"), t("এক সেকেন্ডের ভিডিও বানিয়ে দেখা হচ্ছে কোন মানে ভালো হবে।", "Making one second of video to see which quality suits it.")];
+      case "draw": return [t(`ভিডিও তৈরি হচ্ছে: ${n(Math.floor(state.progress * 100))}%`, `Making the video: ${Math.floor(state.progress * 100)}%`), state.msLeft === null ? (state.resumed ? t("যেখানে থেমেছিল সেখান থেকে চলছে।", "Going on from where it stopped.") : "") : t(leftBn(state.msLeft), leftEn(state.msLeft))];
+      case "sound": return [t("শব্দ যোগ হচ্ছে", "Adding the sound"), t("কণ্ঠ, শব্দ আর মিউজিক এক করা হচ্ছে।", "Mixing the voices, sounds and music.")];
+      case "join": return [t("ভিডিও জোড়া হচ্ছে", "Joining the video"), t("আর কয়েক সেকেন্ড।", "A few more seconds.")];
+      case "upload": return [t(`কপি রাখা হচ্ছে: ${n(Math.floor(state.progress * 100))}%`, `Keeping a copy: ${Math.floor(state.progress * 100)}%`), t("ভিডিও তৈরি হয়ে গেছে। চাইলে এখনই সেভ করতে পারেন।", "The video is made. You can save it now.")];
+      case "cannot": return [t("এই ডিভাইসে ভিডিও বানানো যাচ্ছে না", "This device cannot make the video"), state.why === "slow" ? t("ডিভাইসটি এই কাজের জন্য ধীর। অন্য অ্যাপ বন্ধ করে আবার দেখুন, অথবা অন্য ফোন বা কম্পিউটারে খুলুন।", "It is too slow for this. Close other apps and try again, or open the reel on another phone or computer.") : t("এই ব্রাউজার ভিডিও বানাতে পারে না। নতুন Chrome-এ খুলুন, অথবা অন্য ফোন বা কম্পিউটারে।", "This browser cannot make videos. Open the reel in an up-to-date Chrome, or on another phone or computer.")];
+      case "elsewhere": return [t("অন্য ট্যাবে কাজ চলছে", "Another tab is making it"), t("এই রিল আরেকটি ট্যাবে তৈরি হচ্ছে। সেই ট্যাব খোলা রাখুন।", "This reel is being made in another tab. Keep that tab open.")];
+      case "stopped": return [t("থামানো আছে", "Paused"), t("যতটুকু হয়েছে তা এই ডিভাইসে রাখা আছে।", "What is done so far is kept on this device.")];
+      case "gone": return [t("ভিডিও বানানো যাচ্ছে না", "The video cannot be made"), err(state.message)];
+      case "failed": return state.outcome === "refunded" ? [t("আপনার ক্রেডিট ফেরত দেওয়া হয়েছে", "Your credit was returned"), t("এই রিলের ভিডিও বানানো যায়নি। স্ক্রিপ্ট আপনার কাছে আছে।", "The video of this reel could not be made. You still have the script.")]
+        : state.outcome === "held" ? [t("ভিডিও বানানো যায়নি", "The video could not be made"), trial ? t("এই ডিভাইসে হচ্ছে না। আপনার ফ্রি রিলটি জমা আছে, অন্য ফোন বা কম্পিউটারে খুলে বানাতে পারবেন।", "It does not work on this device. Your free reel is kept: open it on another phone or computer.") : t("ক্রেডিট নিজে থেকে ফেরত দেওয়া যায়নি। রিলটি জমা আছে, অন্য ডিভাইসে বানাতে নতুন ক্রেডিট লাগবে না।", "The credit could not be returned automatically. The reel is kept, and making it on another device takes no new credit.")]
+        : [t("কাজ থেমে গেছে", "The work stopped"), t("ইন্টারনেট দেখে আবার চেষ্টা করুন। যতটুকু হয়েছে সেখান থেকে চলবে। নতুন ক্রেডিট লাগবে না।", "Check the internet and try again. It goes on from where it was and takes no new credit.")];
       default: return ["", ""];
     }
   })();
   const stuck = state.step === "cannot" || (state.step === "failed" && state.outcome !== "refunded");
 
   return (
-    <div lang="bn" className="mx-auto flex min-h-[420px] max-w-[34rem] flex-col items-center justify-center gap-5 px-2 py-8 text-center text-white" data-device={state.step} role="status" aria-live="polite">
+    <div className="mx-auto flex min-h-[420px] max-w-[34rem] flex-col items-center justify-center gap-5 px-2 py-8 text-center text-white" data-device={state.step} role="status" aria-live="polite">
       {working ? <Loader2 className="h-9 w-9 animate-spin text-marigold" /> : <Smartphone className="h-9 w-9 text-marigold" />}
       <div>
         <p className="text-[22px] font-bold leading-snug">{head}</p>
@@ -134,22 +136,22 @@ export function DeviceRender({ renderId, title, canAskServer, onServer, onClose,
       ) : null}
       {working && state.step !== "upload" ? (
         <p className="rounded-[14px] bg-marigold px-4 py-2 text-[16px] font-bold text-ink">
-          এই পাতা খোলা রাখুন। {hidden ? "অন্য অ্যাপে গেলে কাজ ধীর হয় বা থেমে যায়।" : "ভিডিও আপনার ডিভাইসেই তৈরি হচ্ছে।"}
+          {t("এই পাতা খোলা রাখুন।", "Keep this page open.")} {hidden ? t("অন্য অ্যাপে গেলে কাজ ধীর হয় বা থেমে যায়।", "In another app the work slows down or stops.") : t("ভিডিও আপনার ডিভাইসেই তৈরি হচ্ছে।", "The video is being made on your device.")}
         </p>
       ) : null}
       <div className="flex flex-wrap justify-center gap-3">
-        {state.step === "upload" && url ? <a href={url} download={fileName(title)} className={buttonVariants({ size: "lg" })}><Download className="h-4 w-4" /> সেভ করুন</a> : null}
-        {state.step === "draw" ? <Button variant="secondary" onClick={() => stop.current?.abort()}>থামান</Button> : null}
-        {state.step === "stopped" ? <Button onClick={again}><RotateCcw className="h-4 w-4" /> চালিয়ে যান</Button> : null}
-        {stuck || state.step === "elsewhere" ? <Button onClick={again}><RotateCcw className="h-4 w-4" /> আবার চেষ্টা করুন</Button> : null}
-        {stuck ? <Button variant="secondary" onClick={() => void copy()}>{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "লিংক কপি হয়েছে" : "অন্য ডিভাইসের জন্য লিংক"}</Button> : null}
-        {stuck && canAskServer ? <Button variant="secondary" onClick={onServer}>আমাদের সার্ভারে বানান</Button> : null}
-        {!working ? <Button variant="secondary" onClick={onClose}><X className="h-4 w-4" /> প্রিভিউ দেখুন</Button> : null}
+        {state.step === "upload" && url ? <a href={url} download={fileName(title)} className={buttonVariants({ size: "lg" })}><Download className="h-4 w-4" /> {t("সেভ করুন", "Save it")}</a> : null}
+        {state.step === "draw" ? <Button variant="secondary" onClick={() => stop.current?.abort()}>{t("থামান", "Pause")}</Button> : null}
+        {state.step === "stopped" ? <Button onClick={again}><RotateCcw className="h-4 w-4" /> {t("চালিয়ে যান", "Go on")}</Button> : null}
+        {stuck || state.step === "elsewhere" ? <Button onClick={again}><RotateCcw className="h-4 w-4" /> {t("আবার চেষ্টা করুন", "Try again")}</Button> : null}
+        {stuck ? <Button variant="secondary" onClick={() => void copy()}>{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? t("লিংক কপি হয়েছে", "Link copied") : t("অন্য ডিভাইসের জন্য লিংক", "Link for another device")}</Button> : null}
+        {stuck && canAskServer ? <Button variant="secondary" onClick={onServer}>{t("আমাদের সার্ভারে বানান", "Make it on our server")}</Button> : null}
+        {!working ? <Button variant="secondary" onClick={onClose}><X className="h-4 w-4" /> {t("প্রিভিউ দেখুন", "Back to the preview")}</Button> : null}
       </div>
       {stuck ? (
         <p className="text-[15px] opacity-90">
-          অন্য ফোন বা কম্পিউটারে একই অ্যাকাউন্টে ঢুকে লিংকটি খুলুন। রিল জমা আছে, আবার ক্রেডিট কাটবে না।
-          {!trial && !canAskServer && !(state.step === "failed" && state.outcome === "held") ? " তিনবার চেষ্টা করেও ভিডিও না হলে ক্রেডিট ফেরত আসবে (৩০ দিনে সর্বোচ্চ ২ বার)।" : null}
+          {t("অন্য ফোন বা কম্পিউটারে একই অ্যাকাউন্টে ঢুকে লিংকটি খুলুন। রিল জমা আছে, আবার ক্রেডিট কাটবে না।", "Sign in to the same account on another phone or computer and open the link. The reel is kept and takes no new credit.")}
+          {!trial && !canAskServer && !(state.step === "failed" && state.outcome === "held") ? t(" তিনবার চেষ্টা করেও ভিডিও না হলে ক্রেডিট ফেরত আসবে (৩০ দিনে সর্বোচ্চ ২ বার)।", " If it still fails after three tries, the credit comes back (at most twice in 30 days).") : null}
         </p>
       ) : null}
     </div>

@@ -17,7 +17,7 @@ import { packLooks } from "../../remotion/packs/costume";
 import { installPackLooks } from "../../remotion/packs/lookinstall";
 import { reelPackOf } from "./kit6";
 import { ageOfPerson, eraOfPeople, personText, type PersonRaw } from "./kit3";
-import { ARM_KINDS, ATTACH, BEARD_KINDS, BODY_PLANS, BODY_TALK, BROW_KINDS, EAR_KINDS, EXTRA_KINDS, EYE_KINDS, GARMENT_SHAPES, GARMENT_SLOTS, HAIR_STYLES, HEAD_SHAPES, IDLES, LEG_KINDS, MOUSTACHE_KINDS, MOUTH_KINDS, NOSE_KINDS, PATTERNS, TORSO_SHAPES, WALKS, asAnimal, castApart, fieldsRecipe, readRecipe, repairRecipe, tooAlike, wordsOf, type CastFields, type Recipe } from "../../remotion/recipe/design";
+import { ARM_KINDS, ATTACH, BEARD_KINDS, BODY_PLANS, BODY_TALK, BROW_KINDS, EAR_KINDS, EXTRA_KINDS, EYE_KINDS, GARMENT_SHAPES, GARMENT_SLOTS, HAIR_STYLES, HEAD_SHAPES, IDLES, LEG_KINDS, MOUSTACHE_KINDS, MOUTH_KINDS, NOSE_KINDS, PATTERNS, TORSO_SHAPES, WALKS, asAnimal, castApart, fieldsRecipe, madeOf, readRecipe, repairRecipe, tooAlike, wordsOf, type CastFields, type Recipe } from "../../remotion/recipe/design";
 
 /**
  * Casting: how each person looks and sounds, designed for this story. One call per character, all at once.
@@ -487,7 +487,7 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
     const made = mine?.recipe ?? (c ? fieldsRecipe(fieldsOf(t, brief, c), i) : fieldsRecipe({ id, kind: "creature", look: [x?.what, x?.look].filter(Boolean).join(". "), voice: x?.voice }, i));
     if (c && worn.has(id)) { const own = fieldsRecipe({ ...fieldsOf(t, brief, c), topColor: worn.get(id)?.colour ?? c.topColor ?? look.clothes[i % look.clothes.length] }, i); return { id, recipe: ownThings(inTheirClothes(mine?.recipe ?? own, own, worn.get(id)), saidOf(id), plot) }; }
     // an animal that stands and dresses like a person is still that animal
-    return { id, recipe: ownThings(x && !c ? asAnimal(made, saidOf(id)) : made, saidOf(id), plot) };
+    return { id, recipe: madeOf(ownThings(x && !c ? asAnimal(made, saidOf(id)) : made, saidOf(id), plot), saidOf(id)) };
   }), { known: o.known });
   const n = ids.length;
   const mended: Caller | null = call && Object.assign(async (...a: Parameters<Caller>) => mendCast(await call(...a), ids), { report: call.report });
@@ -524,13 +524,13 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
  * Designs the whole cast. Their bodies come from one call that sees everybody together (designRecipes); the drawn look
  * beside each comes from the costume kit by code, for whatever still reads it. No two people share a top colour.
  */
-export async function designCast(call: Caller | null, t: SceneTimeline, brief: Brief, look: Look, deadline?: number, people?: readonly PersonRaw[]): Promise<{ cast: Cast; sources: Source[] }> {
+export async function designCast(call: Caller | null, t: SceneTimeline, brief: Brief, look: Look, deadline?: number, people?: readonly PersonRaw[], known?: readonly Recipe[]): Promise<{ cast: Cast; sources: Source[] }> {
   const speaks = new Set(t.scenes.flatMap((s) => [...(s.narrated ? [] : [s.speaker]), ...(s.acts ?? []).map((a) => a.who)]));
   // more people than the art style shows well: whoever has a line or does something is never cut from the story
   const cap = Math.min(6, Math.max(CONTRACT[t.template]?.characters[1] ?? 4, (t.characters ?? []).filter((c) => speaks.has(c.id)).length));
   const all = t.characters ?? [];
   const chars = all.length > cap ? [...all].sort((x, y) => Number(speaks.has(y.id)) - Number(speaks.has(x.id))).slice(0, cap).sort((x, y) => all.indexOf(x) - all.indexOf(y)) : all;
-  const kit = kitCast(t, brief, chars, people), bodies = await designRecipes(call, t, brief, look, { people: chars, deadline });
+  const kit = kitCast(t, brief, chars, people), bodies = await designRecipes(call, t, brief, look, { people: chars, deadline, ...(known?.length ? { known } : {}) });
   const slots = chars.map((_, i) => i % look.clothes.length);
   // a colour the script gives somebody's clothes is worn, whatever slot of the palette they were dealt
   const dressed = clothesSaid(t, chars), lookOf = (i: number): Look => { const own = dressed.get(chars[i].id)?.colour; return own ? { ...look, clothes: look.clothes.map((x, k) => (k === slots[i] % look.clothes.length ? own : x)) } : look; };

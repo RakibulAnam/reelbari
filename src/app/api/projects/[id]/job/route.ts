@@ -4,6 +4,7 @@ import { reelOf } from "@/lib/jobs/reel";
 import { jobWarning, kickJobs } from "@/lib/jobs/run";
 import { isActive, latestJob } from "@/lib/jobs/store";
 import { jobView } from "@/lib/jobs/view";
+import { reelVersions } from "@/lib/reels";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     // a page that asks also wakes the worker, in case this server has just been started
     if (isActive(job)) after(kickJobs);
     if (!job) return NextResponse.json({ job: null });
-    return NextResponse.json({ job: jobView(job), ...(isActive(job) ? {} : { timeline: (await reelOf({ user_id: user.id, project_id: id })).timeline, ...jobWarning(job) }) });
+    return NextResponse.json({ job: jobView(job), ...(isActive(job) ? {} : { timeline: (await reelOf({ user_id: user.id, project_id: id })).timeline, ...jobWarning(job), ...(job.kind === "again" ? { reel: await reelVersions(user.id, id), version: job.data.version } : {}) }) });
   } catch (err) {
     return handleRouteError(err);
   }

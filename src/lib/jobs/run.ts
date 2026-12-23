@@ -4,6 +4,7 @@ import { countStockReel } from "../stock/pick";
 import { VoiceDayLimit } from "../voice/gemini";
 import { recordReel } from "../voice/record";
 import { silentWarning } from "../voice/reel";
+import { makeVersion } from "../reels";
 import { noteFailedBuild } from "../usage";
 import { errorMessage } from "../utils";
 import { giveBack, isUnstaged, reelOf, saveStaged, saveVoiced, stageReel } from "./reel";
@@ -55,6 +56,13 @@ async function runJob(job: Job): Promise<void> {
       // from here the reel exists: a later failure is about its voices only, and nothing is given back
       await countStockReel(job.project_id); // a ready script's reels are counted, so the least used go out first
       await write({ step: "voice", progress: 0, attempts: 1 });
+      job.attempts = 1;
+    }
+    // a change the user asked for: the new version first (once: `step` says whether it is there), then its voices
+    if (job.kind === "again" && job.step !== "voice") {
+      const made = await makeVersion(job, (step) => write({ step, progress: 0 }));
+      job.data = { ...job.data, ...made };
+      await write({ step: "voice", progress: 0, attempts: 1, data: job.data });
       job.attempts = 1;
     }
     await voice(job, write);

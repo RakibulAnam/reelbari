@@ -139,6 +139,23 @@ async function main() {
   j = await until(u, c, ["done", "failed"]);
   ok("a job of a server that died is taken up and finished", j?.status === "done" && voiced(c) === lines, j?.status);
 
+  // ── making it again: a job like the first make (no writer here, so the change is one of camera and movement) ──
+  const { makeVersion, regenerateReel, reelVersions } = await import("../src/lib/reels");
+  const g = reel(u, "approved"), ask = await regenerateReel(u, g, "closer camera, let them run more");
+  ok("a change is a job, and the request ends at once", ask.kind === "again" && ask.status === "queued" && project(g).versions!.length === 1);
+  ok("asked twice, or in a second tab: the same job", (await regenerateReel(u, g, "something else entirely")).id === ask.id);
+  void kickJobs();
+  j = await until(u, g, ["done", "failed"]);
+  const vs = project(g).versions!;
+  ok("the new version is made with nobody watching, voices and all", j?.status === "done" && j.data.version === 2 && vs.length === 2 && vs[1].feedback === "closer camera, let them run more" && voiced(g) === lines, { s: j?.status, e: j?.error, n: vs.length, v: voiced(g) });
+  ok("the first version is untouched, and one change is left", JSON.stringify(vs[0].timeline) === JSON.stringify(timeline) && (await reelVersions(u, g)).regenerationsLeft === 1);
+  ok("a job taken up again after a restart does not make a second one", (await makeVersion(j!, async () => undefined)).version === 2 && project(g).versions!.length === 2);
+  const broken = reel(u, "approved", { nonsense: true });
+  await regenerateReel(u, broken, "closer camera please"); void kickJobs();
+  j = await until(u, broken, ["done", "failed"]);
+  ok("a change that fails is not counted, and nothing is given back that was not taken", j?.status === "failed" && !j.data.refunded && project(broken).versions!.length === 1 && credits(u) === 3, { s: j?.status, r: j?.data.refunded });
+  ok("a script that is not a reel yet cannot be made again", await regenerateReel(u, reel(u, "script"), "closer camera please").then(() => false, (e: { status?: number }) => e.status === 409));
+
   // ── credits ──
   const bad = reel(u, "script", { nonsense: true });
   ok("making a reel takes one credit", chargeDemoReel(u, bad).creditsLeft === 2 && credits(u) === 2);

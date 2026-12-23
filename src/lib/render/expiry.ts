@@ -13,12 +13,10 @@ export function isExpired(expires: string | null | undefined, now = Date.now()):
   return !!expires && Date.parse(expires) <= now;
 }
 
-/** "5 hours left", "12 minutes left": rounded down, so it never promises time that is not there. */
-export function timeLeft(expires: string, now = Date.now()): string {
+/** 5 hours, 12 minutes: rounded down, so it never promises time that is not there. "soon": under a minute. */
+export function expiresIn(expires: string, now = Date.now()): { n: number; unit: "hour" | "minute" | "soon" } {
   const min = Math.floor((Date.parse(expires) - now) / 60_000);
-  if (min < 1) return "less than a minute left";
-  const n = min >= 60 ? Math.floor(min / 60) : min, unit = min >= 60 ? "hour" : "minute";
-  return `${n} ${unit}${n === 1 ? "" : "s"} left`;
+  return min < 1 ? { n: 0, unit: "soon" } : min >= 60 ? { n: Math.floor(min / 60), unit: "hour" } : { n: min, unit: "minute" };
 }
 
 /** A render as the page may see it: once its day is over there is no link, even before the file has been swept. */

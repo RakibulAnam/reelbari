@@ -2,6 +2,7 @@
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useSay } from "@/components/lang";
 import { AuthPanel } from "./auth-panel";
 import { ReelStub } from "./reel-stub";
 
@@ -26,12 +27,13 @@ export function AuthSheet({
   demo: boolean;
   resumePath: string;
 }) {
+  const { t } = useSay();
   const dialog = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    const t = setTimeout(() => dialog.current?.querySelector<HTMLElement>("button[type=button]:not([aria-label=Close])")?.focus(), 60);
+    const timer = setTimeout(() => dialog.current?.querySelector<HTMLElement>("button[type=button]:not([data-close])")?.focus(), 60);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       if (e.key === "Tab" && dialog.current) {
@@ -51,7 +53,7 @@ export function AuthSheet({
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
       prev?.focus();
@@ -77,7 +79,8 @@ export function AuthSheet({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          data-close
+          aria-label={t("বন্ধ করুন", "Close")}
           className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full border-[3px] border-ink bg-card sm:right-4 sm:top-4"
         >
           <X className="h-4 w-4" />

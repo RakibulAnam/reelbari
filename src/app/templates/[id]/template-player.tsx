@@ -5,7 +5,7 @@ import type { TemplateId } from "@/remotion/schema";
 
 const VideoPreview = dynamic(() => import("@/components/video-preview").then((m) => m.VideoPreview), {
   ssr: false,
-  loading: () => <div className="aspect-[9/16] w-full rounded-[28px] bg-screen" />,
+  loading: () => <div className="aspect-[9/16] w-full animate-pulse rounded-[16px] bg-background/20" />,
 });
 
 export function TemplatePlayer({ id, appName }: { id: TemplateId; appName: string }) {

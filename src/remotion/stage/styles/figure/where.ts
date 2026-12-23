@@ -54,8 +54,13 @@ function settle(a: ActorNow, at: BodySpots): number {
   const gap = FLOOR + BASE + 16 - (a.y + at.foot.y); return gap > 6 && gap < 190 ? Math.min(gap, 84) : 0;
 }
 /** without what they have left behind this time (their cane): the same recipe, kept, so its body is only built once */
-const light = new WeakMap<Recipe, Recipe>();
-export function unladen(a: ActorNow, r: Recipe): Recipe {
+const light = new WeakMap<Recipe, Recipe>(), hurt = new WeakMap<Recipe, Map<string, Recipe>>();
+/** ... and with what the story has done to them: soaked, muddy, bandaged, somebody else's eyes. One recipe per state, so each body is built once */
+function marked(a: ActorNow, r: Recipe): Recipe {
+  if (!a.marks?.length) return r; const k = a.marks.join(); let m = hurt.get(r); if (!m) hurt.set(r, (m = new Map())); let q = m.get(k); if (!q) m.set(k, (q = { ...r, state: a.marks })); return q;
+}
+export const unladen = (a: ActorNow, r: Recipe): Recipe => marked(a, without(a, r));
+function without(a: ActorNow, r: Recipe): Recipe {
   if (!a.off?.includes("stick") || !r.carried.length) return r;
   let q = light.get(r); if (!q) light.set(r, (q = { ...r, carried: r.carried.filter((c) => !/cane|staff|stick|lathi/i.test(c.what)) })); return q;
 }
@@ -96,6 +101,39 @@ export function bow(t: SceneTimeline, actors: ActorNow[], touch: Record<string, 
   return out;
 }
 
+/** who has both arms round whom, and how far they are into it */
+export function hugsIn(touch: Record<string, { target?: string; part?: string; k?: number }> | undefined, l: readonly ActorNow[]): Map<string, { with: string; k: number }> {
+  const out = new Map<string, { with: string; k: number }>(); if (!touch) return out;
+  for (const a of l) { const t = touch[a.who], o = t?.part === "graspers" && t.target?.endsWith(".back") ? l.find((q) => q.who !== a.who && t.target === `${q.who}.back`) : undefined; if (!t || !o?.at || !a.at || out.has(a.who) || a.ride || o.ride) continue; const k = smooth(Math.max(t.k ?? 0, touch[o.who]?.k ?? 0)); if (k > 0.01) { out.set(a.who, { with: o.who, k }); out.set(o.who, { with: a.who, k }); } }
+  return out;
+}
+/** two who hug stop where their chests or heads meet; whoever is much taller goes down on a knee with a straight back; the smaller one is in front */
+export function embrace(t: SceneTimeline, actors: ActorNow[], touch: Parameters<typeof hugsIn>[0], sec: number): ActorNow[] {
+  if (MODELLED.has(t.template)) return actors; const hugs = hugsIn(touch, actors); if (!hugs.size) return actors;
+  const size = (a: ActorNow) => { const r = recipeFor(t, a.who); return r && bodyOf(r).form === "upright" ? { r, tall: bodyOf(r).H * pxOf(a, r), half: a.at!.half, head: a.at!.r } : null; }, mix = (u: number, v: number, k: number) => u + (v - u) * k;
+  const near = actors.map((a) => {
+    const h = hugs.get(a.who), o = h && actors.find((q) => q.who === h.with), A = h && size(a), B = o && size(o); if (!h || !o || !A || !B || Math.abs(a.pose.lean) > 60 || Math.abs(o.pose.lean) > 60) return a;
+    const d = o.x > a.x || (o.x === a.x && a.who < o.who) ? 1 : -1, k = h.k, stands = a.pose.hip > 150, low = stands && B.tall < A.tall * 0.86, p = a.pose, gap = Math.max((A.head + B.head) * 1.0, (A.half + B.half) * 0.7), mid = Math.max(A.half + gap / 2 + 20, Math.min(1060 - gap / 2 - A.half, (a.x + o.x) / 2)), q = (u: readonly [number, number], v: readonly [number, number]): [number, number] => [mix(u[0], v[0], k), mix(u[1], v[1], k)];
+    const c: ActorNow = { ...a, x: mix(a.x, mid - (d * gap) / 2, k), y: mix(a.y, (a.y + o.y) / 2 + (A.tall < B.tall || (A.tall === B.tall && a.who < o.who) ? 12 : -8), k), face: (k > 0.15 ? d : a.face) as 1 | -1, pose: { ...p, lean: mix(p.lean, 3, k), head: mix(p.head, 3, k), armN: q(p.armN, [40, 50]), armF: q(p.armF, [40, 50]), ...(low ? { legN: q(p.legN, [84, 2]), legF: q(p.legF, [6, -86]), hip: mix(p.hip, 128, k) } : stands ? { legN: q(p.legN, [4, 0]), legF: q(p.legF, [-5, 0]), hip: mix(p.hip, 224, k) } : {}) } };
+    try { return { ...c, at: spotsOf(c, A.r, sec) }; } catch { return a; }
+  });
+  // heads side by side, not one over the other's face
+  return near.map((a) => { const h = hugs.get(a.who), o = h && near.find((q) => q.who === h.with); if (!h || !o?.at || !a.at) return a; const dx = a.x + a.at.head.x - o.x - o.at.head.x, dy = Math.abs(a.y + a.at.head.y - o.y - o.at.head.y), R = a.at.r + o.at.r, need = dy < R ? Math.sqrt(R * R - dy * dy) * 1.2 : 0, over = need - Math.abs(dx) * (dx * (a.x - o.x) < 0 ? -1 : 1); return over > 0 ? { ...a, x: a.x + (Math.sign(a.x - o.x) || 1) * (over / 2) * h.k } : a; });
+}
+/**
+ * Where a hand meets somebody else's body: a thing goes over in the open between the two, as high as the shorter one's
+ * belly, so both hands get there and no sleeve crosses a face.
+ */
+export function meets(me: ActorNow, who: ActorNow, part: string | undefined): Pt | null {
+  const a = me.at, b = who.at; if (!a || !b || !/^(?:front|hand)$/.test(part ?? "") || Math.abs(me.pose.lean) > 45 || Math.abs(who.pose.lean) > 45) return null;
+  const s = who.x > me.x ? 1 : -1, l = me.x + s * a.half, r = who.x - s * b.half; const low = (q: ActorNow) => q.y + q.at!.hip.y - q.at!.top.y * 0.1; /* (no lower than the taller one's hand hangs: a child on the floor lifts theirs) */
+  return { x: (l + r) / 2, y: Math.min(Math.max(me.y + (a.belly.y * 2 + a.chest.y) / 3, who.y + (b.belly.y * 2 + b.chest.y) / 3), low(me), low(who)) };
+}
+/** a hand sent up to a thing over its owner's own chin (a switch, a map, a picture on the wall) is the far one too, for the same reason */
+export const upHigh = (a: ActorNow, q: { target?: string; at?: Pt; part?: string } | undefined): boolean => !!q?.at && !!a.at && !a.ride && !q.part?.match(/graspers|grasper2|foot/) && !/^self\.|^up$|\.(?:front|hand|back|hip)$/.test(q.target ?? "") && (q.at.x - a.x) * a.face > 0 && q.at.y < a.y + a.at.chin.y + a.at.r * 0.2;
+/** a hand on another one's face, ear or mouth is the far one, for as long as the scene lasts: the near arm would lie across its owner's own face */
+export const farHand = (t: SceneTimeline, a: ActorNow, steps: readonly { who: string; target?: string; part?: string }[] | undefined): boolean => !a.ride && !!steps?.some((s) => s.who === a.who && s.part !== "graspers" && UP_THERE.test(s.target ?? "") && !s.target!.startsWith("self.")) && (() => { const r = recipeFor(t, a.who); return !!r && bodyOf(r).form === "upright" && bodyOf(r).limbs.filter((l) => l.use === "arm").length > 1; })();
+
 /** half of what is really drawn of somebody who just stands there: arms that hang beside a round belly stick out further than the trunk */
 const outer = new WeakMap<Recipe, number>();
 const drawn = (a: ActorNow, r: Recipe): number => {
@@ -128,7 +166,21 @@ const smooth = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t 
  * the picture. Every weight here is a slope, never a switch, so nobody jumps when a pose, a walk or a touch begins; and
  * somebody whose walk goes past another simply passes.
  */
-export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a: ActorNow) => number; /** two who have a hand on each other in this shot stand closer than strangers do */ touching?: (a: string, b: string) => boolean; /** more room between these two than anybody needs, px: a thing goes from hand to hand there */ apart?: (a: string, b: string) => number | undefined; /** the layout's spots: where a walk starts and ends */ spots?: Record<string, { x: number } | undefined> } = {}): ActorNow[] {
+export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a: ActorNow) => number; /** two who have a hand on each other in this shot stand closer than strangers do */ touching?: (a: string, b: string) => boolean; /** more room between these two than anybody needs, px: a thing goes from hand to hand there */ apart?: (a: string, b: string) => number | undefined; /** the layout's spots: where a walk starts and ends */ spots?: Record<string, { x: number; y?: number } | undefined>; /** the frame the shot begins */ start?: number } = {}): ActorNow[] {
+  // whoever walks to a place from the first frame of a shot has that place kept free from the cut on: the others stand where
+  // they will stand and do not slide aside as the walker comes, and the walker goes at one pace to where there is room
+  const spotOf = (s: string) => { const m = /^@(-?[\d.]+),(-?[\d.]+)/.exec(s); return m ? { x: Number(m[1]), y: Number(m[2]) } : opts.spots?.[s]; };
+  const alone = actors.filter((a) => a.at && a.layer === "floor" && !a.spot.startsWith("off")).length < 2, early = new Map(opts.start === undefined ? [] : actors.flatMap((a) => { const e = a.at && a.walking && a.set !== undefined && (a.set <= opts.start! + 3 || alone) && a.layer === "floor" && !a.spot.startsWith("off") && !/\.(?:sit|lie|mouth|outside)/.test(a.spot) ? spotOf(a.spot) : undefined; return e ? [[a.who, e] as const] : []; }));
+  if (early.size) {
+    const there = spread(t, actors.map((a) => { const e = early.get(a.who); return e ? { ...a, x: e.x, y: e.y ?? a.y, walking: false, moveT: 1, pose: POSES.stand } : a; }), { ...opts, start: undefined }), to = new Map(there.map((a) => [a.who, a]));
+    // (where they were drawn before they set off)
+    const from0 = (a: ActorNow) => { const s = a.from && !a.from.startsWith("off") ? spotOf(a.from) : undefined; return s ? spread(t, [{ ...a, x: s.x, y: s.y ?? a.y, walking: false, moveT: 1, spot: a.from!, pose: POSES.stand }], { ...opts, start: undefined })[0].x - s.x : 0; };
+    return actors.map((a) => {
+      const e = early.get(a.who), q = to.get(a.who)!; if (!e) return q;
+      const d0 = from0(a), x = a.x + d0 + (q.x - e.x - d0) * a.moveT, x0 = q.x - (a.way ?? 0) * a.face, pass = Math.max(0, ...there.map((b) => (b.who === a.who || early.has(b.who) || !b.at || b.layer !== "floor" || Math.abs(b.y - a.y) > 200 || (x0 - b.x) * (q.x - b.x) >= 0 || Math.abs(q.x - b.x) <= 150 ? 0 : smooth(1.5 - Math.abs(x - b.x) / 330))));
+      return { ...a, x, y: a.y + (q.y - (e.y ?? a.y)) * a.moveT - pass * 74 };
+    });
+  }
   const who = actors.filter((a) => a.at && a.layer === "floor" && (!a.lift || a.lift.hop) && !a.ride && !a.spot.endsWith(".outside") && !(a.spot.startsWith("off") && a.moveT >= 0.4)); if (!who.length) return actors;
   const half = new Map(who.map((a) => { const r = recipeFor(t, a.who); return [a, r ? wide(a, r) : a.at!.half]; })), whole = new Map(who.map((a) => { const r = recipeFor(t, a.who); return [a, Math.max(half.get(a)!, r ? drawn(a, r) : 0)]; }));
   const end = (spot: string | null | undefined, a: ActorNow) => { if (!spot) return a.x; const m = /^@(-?[\d.]+)/.exec(spot); return m ? Number(m[1]) : spot.startsWith("off") ? (/right/i.test(spot) ? 1500 : -420) : opts.spots?.[spot]?.x ?? a.x; };
@@ -144,6 +196,7 @@ export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a:
   const near = who.filter((a) => a.y > ROW_Y - 200), count = near.reduce((n, a) => n + here(a), 0), spare = 1010 - near.reduce((n, a) => n + here(a) * (side(whole, a, 1) + side(whole, a, -1) + 26), 0), air = Math.max(0, Math.min(96, spare / Math.max(1.6, count)));
   // (what is only partly so counts for that part over all the passes together, not again in every one of them: else its slope is a step)
   const part = (w: number) => (w >= 0.999 ? 1 : 1 - (1 - Math.max(0, w)) ** (1 / 7));
+  const low = actors.filter((b) => b.at && !b.ride && !b.lift && !b.thingPx && (f.has(b) || !b.layer.startsWith("behind") && !/\.(?:top|branch2?|roof|outside)$/.test(b.spot)));
   for (let pass = 0; pass < 14; pass++) {
     let moved = false;
     for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) {
@@ -151,6 +204,8 @@ export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a:
       const close = opts.touching?.(a.who, b.who), push = ((close ? (side(half, a, 1) + side(half, b, -1)) * 1.06 : side(whole, a, 1) + side(whole, b, -1) + 26 + (opts.apart?.(a.who, b.who) ?? air)) - (x.get(b)! - x.get(a)!)) * part(w); if (push < 0.4) continue;
       const ma = f.get(a)!, mb = f.get(b)!, t = push / Math.max(1, ma + mb); x.set(a, x.get(a)! - t * ma); x.set(b, x.get(b)! + t * mb); moved = moved || ma + mb > 0.02;
     }
+    // somebody low or seated further back is not hidden behind the one who stands before them: whoever stands goes to the side
+    for (const a of order) for (const b of low) { const d = a.y - b.y, bx = x.get(b) ?? b.x; if (a === b || d < 24 || a.walking || b.walking || f.get(a)! < 0.5 || (f.get(b) ?? 0) > 0.5 || flat(b) > 0.3 || opts.touching?.(a.who, b.who)) continue; const hx = bx + b.at!.head.x, hy = b.y + b.at!.head.y; if (hy < a.y + a.at!.chin.y - b.at!.r * 1.2) continue; const need = half.get(a)! + b.at!.r * 1.1, off = x.get(a)! - hx, over = need - Math.abs(off); if (over < 1) continue; const to = off < 0 || (off === 0 && a.who < b.who) ? -1 : 1, room = to < 0 ? x.get(a)! - over > half.get(a)! + 20 : x.get(a)! + over < 1060 - half.get(a)!; x.set(a, x.get(a)! + (room ? to * over : 0) * smooth((d - 24) / 60)); moved = true; }
     for (const a of order) {
       const l = lies(a) * (a.walking ? 0 : 1); if (l > 0.01) { const b = a.at!.box, q = x.get(a)!, over = Math.max(0, q + b.r - 1050) - Math.max(0, 30 - q - b.l); x.set(a, q - Math.max(-110, Math.min(110, over)) * l * (pass ? 0 : 1)); continue; }
       // room for an elbow as well: somebody with a hand on the hip is not cut by the edge

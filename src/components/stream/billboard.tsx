@@ -3,16 +3,19 @@ import { playSample, useSound } from "@/lib/sound-pref";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useSay } from "@/components/lang";
 import type { CatalogItem } from "@/lib/catalog";
+import { styleName, styleText } from "@/lib/ui/styles";
 import { cn } from "@/lib/utils";
 
 const ROTATE_S = 10;
 
 /**
- * Festival Pop billboard: a marigold stage with rickshaw-art stickers. The featured template plays
+ * Festival Pop billboard: a marigold stage. The featured template plays
  * in the front sticker-phone, the next one waits tilted behind it, and coloured pills pick a reel.
  */
 export function Billboard({ items, startHref }: { items: CatalogItem[]; startHref: string }) {
+  const { t, lang } = useSay();
   const [index, setIndex] = useState(0);
   // one sound setting for every sample on the site (src/lib/sound-pref.ts)
   const [sound, toggleSound] = useSound();
@@ -22,6 +25,12 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
   const video = useRef<HTMLVideoElement>(null);
   const item = items[index];
   const nextItem = items[(index + 1) % items.length];
+  // one style after another, until the visitor stops it
+  useEffect(() => {
+    if (paused || reduced) return;
+    const next = setTimeout(() => setIndex((i) => (i + 1) % items.length), ROTATE_S * 1000);
+    return () => clearTimeout(next);
+  }, [index, paused, reduced, items.length]);
   const go = (i: number) => setIndex((i + items.length) % items.length);
 
   useEffect(() => setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
@@ -34,61 +43,38 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
 
   return (
     <section className="relative overflow-hidden border-b-4 border-ink bg-marigold">
-      {/* rickshaw-art stickers */}
-      <svg className="pointer-events-none absolute inset-0 hidden h-full w-full md:block" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden>
-        <circle cx="1240" cy="120" r="62" fill="#e5007e" stroke="#1a1033" strokeWidth="5" />
-        <circle cx="1240" cy="120" r="30" fill="#ffc21a" stroke="#1a1033" strokeWidth="5" />
-        <path d="M70 640 l44 -78 l44 78z" fill="#2bb24c" stroke="#1a1033" strokeWidth="5" strokeLinejoin="round" />
-        <rect x="1300" y="560" width="88" height="88" rx="20" fill="#3aa7ff" stroke="#1a1033" strokeWidth="5" transform="rotate(14 1344 604)" />
-        <path d="M640 70 q24 34 0 68 q-24 34 0 68" fill="none" stroke="#1a1033" strokeWidth="6" strokeLinecap="round" />
-        <g transform="translate(110 150)" stroke="#1a1033" strokeWidth="5" fill="#ff3d57">
-          <path d="M0 -34 L9 -10 L34 -10 L14 6 L22 32 L0 16 L-22 32 L-14 6 L-34 -10 L-9 -10Z" strokeLinejoin="round" />
-        </g>
-      </svg>
-
       <div className="relative mx-auto grid max-w-[1400px] items-center gap-10 px-5 pb-14 pt-10 sm:px-10 md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] md:pb-20 md:pt-16">
         <div>
-          <span className="inline-block rounded-full bg-ink px-4 py-1 text-[15px] font-bold text-marigold">Reels · Shorts · TikTok</span>
-          <h1 className="mt-4 text-[clamp(44px,6.6vw,100px)] font-extrabold leading-[0.95] tracking-[-0.02em] text-ink">
-            এক লাইন লিখুন,
+          <h1 className="text-[clamp(40px,5.8vw,86px)] font-extrabold leading-[1.15] text-ink">
+            {t("গল্প আপনার,", "Your story,")}
             <br />
-            রিল নিন।
+            {t("রিল বানাই আমরা।", "made into a reel.")}
           </h1>
           <p className="mt-5 max-w-[32rem] text-[clamp(18px,1.5vw,21px)] font-medium leading-snug text-ink">
-            Clay people, shadow puppets, embroidered quilts, printed comics and more: seven art styles. Every set and character is drawn for your story, with a Bangla voice for every character and captions. From one line of text.
+            {t("স্ক্রিপ্ট দিন, অথবা শুধু গল্পের ধরন বেছে নিন। মাটির পুতুল, ছায়াপুতুল, নকশি কাঁথা: সাতটা আর্ট স্টাইলে আপনার গল্পের চরিত্র আর দৃশ্য তৈরি হবে, প্রত্যেকের নিজের বাংলা কণ্ঠসহ।", "Paste a script, or just pick a kind of story. Clay people, shadow puppets, stitched quilts: seven art styles, with characters and places made for your story and a Bangla voice for each of them.")}
           </p>
           <div className="mt-7 flex flex-wrap gap-4">
             <Link href={startHref} className="press inline-flex h-14 items-center rounded-2xl border-[3px] border-ink bg-ink px-6 text-[18px] font-extrabold text-marigold shadow-[6px_6px_0_#e5007e] sm:px-7 sm:text-[19px]">
-              Make your first reel free
+              {t("প্রথম রিল ফ্রি বানান", "Make your first reel free")}
             </Link>
             <Link href="#rows" className="press inline-flex h-14 items-center rounded-2xl border-[3px] border-ink bg-background px-6 text-[18px] font-bold text-ink sm:px-7 sm:text-[19px]">
-              See art styles
+              {t("আর্ট স্টাইল দেখুন", "See the art styles")}
             </Link>
           </div>
 
           {/* template picker */}
-          <div className="mt-9 flex flex-wrap items-center gap-2" role="tablist" aria-label="Featured art styles">
+          <div className="mt-9 flex flex-wrap items-center gap-2" role="group" aria-label={t("আর্ট স্টাইল", "Art styles")}>
             {items.map((it, i) => (
               <button
                 key={it.id}
-                role="tab"
-                aria-selected={i === index}
+                aria-pressed={i === index}
                 onClick={() => go(i)}
                 className={cn(
-                  "press rounded-full border-[3px] border-ink px-3.5 py-1 text-[15px] font-bold",
-                  i === index ? "text-white shadow-[3px_3px_0_#1a1033]" : "bg-background text-ink",
+                  "press min-h-10 rounded-full border-[3px] border-ink px-3.5 text-[15px] font-bold",
+                  i === index ? "bg-ink text-marigold" : "bg-background text-ink",
                 )}
-                style={i === index ? { background: it.color } : undefined}
               >
-                {it.nameBn}
-                {i === index && !paused && !reduced ? (
-                  <span
-                    key={`${it.id}-bar`}
-                    className="mt-1 block h-1 rounded-full bg-white/80"
-                    style={{ animation: `billboard-progress ${ROTATE_S}s linear forwards` }}
-                    onAnimationEnd={() => go(index + 1)}
-                  />
-                ) : null}
+                {styleName(it.id, lang)}
               </button>
             ))}
           </div>
@@ -118,13 +104,13 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
               loop
               playsInline
               preload="auto"
-              aria-label={`${item.name} sample reel`}
+              aria-label={t(`${styleName(item.id, lang)} স্টাইলের নমুনা রিল`, `${item.name} sample reel`)}
             />
             <div className="absolute right-3 top-3 flex gap-2">
-              <button onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play" : "Pause"} className="grid h-9 w-9 place-items-center rounded-full border-2 border-white/80 bg-ink/60 text-white backdrop-blur">
+              <button onClick={() => setPaused((p) => !p)} aria-label={paused ? t("চালান", "Play") : t("থামান", "Pause")} className="grid h-10 w-10 place-items-center rounded-full border-2 border-white/80 bg-ink/60 text-white backdrop-blur">
                 {paused ? <Play className="h-4 w-4 fill-current" /> : <Pause className="h-4 w-4 fill-current" />}
               </button>
-              <button onClick={toggleSound} aria-label={muted ? "Turn sound on" : "Turn sound off"} className="grid h-9 w-9 place-items-center rounded-full border-2 border-white/80 bg-ink/60 text-white backdrop-blur">
+              <button onClick={toggleSound} aria-label={muted ? t("শব্দ চালু করুন", "Turn sound on") : t("শব্দ বন্ধ করুন", "Turn sound off")} className="grid h-10 w-10 place-items-center rounded-full border-2 border-white/80 bg-ink/60 text-white backdrop-blur">
                 {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </button>
             </div>
@@ -134,10 +120,8 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
             key={`label-${item.id}`}
             className="press absolute -bottom-3 left-0 -rotate-[4deg] min-[420px]:left-[12%] animate-[billboard-text_500ms_ease-out] rounded-2xl border-[3px] border-ink bg-background px-4 py-2 text-ink shadow-[5px_5px_0_#1a1033]"
           >
-            <span className="block text-[13px] font-bold" style={{ color: item.color }}>
-              {item.name}
-            </span>
-            <span className="block text-[22px] font-extrabold leading-tight">{item.nameBn}</span>
+            <span className="block text-[22px] font-extrabold leading-tight">{styleName(item.id, lang)}</span>
+            <span className="block text-[14px] font-semibold text-muted-foreground">{styleText(item.id, lang).bestFor}</span>
           </Link>
         </div>
       </div>

@@ -333,7 +333,7 @@ const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " 
  * their lines were left out to fit the length. Worked out from the prompt and the script, so it is always true
  * of what is on the page. Null when everything they wrote is there (or they did not paste a script).
  */
-export function lengthNote(prompt: string, timeline: { scenes: { voiceover: string }[]; production?: { input?: string; keepWords?: boolean } | null; script?: unknown }): string | null {
+export function leftOut(prompt: string, timeline: { scenes: { voiceover: string }[]; production?: { input?: string; keepWords?: boolean } | null; script?: unknown }): { full: number; now: number; exact: boolean; lines: string[] } | null {
   const input = timeline.production?.input;
   const reading = readInput(prompt, input === "script" ? "script" : input ? "idea" : undefined);
   if (reading.kind !== "script" || !reading.lines.length) return null;
@@ -347,9 +347,15 @@ export function lengthNote(prompt: string, timeline: { scenes: { voiceover: stri
   if (!missing.length) return null;
   const full = Math.round(spokenSeconds(reading.lines.map((l) => l.text)));
   const now = Math.round(spokenSeconds(timeline.scenes.map((s) => s.voiceover)));
-  if (timeline.production?.keepWords === false) return `Your script would run about ${full} seconds spoken, far more than this reel's ${now}. It was shortened to fit: the story and the ending are yours, but not every line.`;
+  return { full, now, exact: timeline.production?.keepWords !== false, lines: missing.map((l) => l.text) };
+}
+export function lengthNote(prompt: string, timeline: Parameters<typeof leftOut>[1]): string | null {
+  const cut = leftOut(prompt, timeline);
+  if (!cut) return null;
+  const { full, now, lines } = cut;
+  if (!cut.exact) return `Your script would run about ${full} seconds spoken, far more than this reel's ${now}. It was shortened to fit: the story and the ending are yours, but not every line.`;
   const quote = (t: string) => `"${t.length > 60 ? `${t.slice(0, 57)}…` : t}"`;
-  return `Your script would run about ${full} seconds spoken; this reel is about ${now}. Your words are kept exactly as you wrote them, and ${missing.length === 1 ? "one line was" : `${missing.length} lines were`} left out to fit: ${missing.slice(0, 4).map((l) => quote(l.text)).join(", ")}${missing.length > 4 ? "…" : ""}.`;
+  return `Your script would run about ${full} seconds spoken; this reel is about ${now}. Your words are kept exactly as you wrote them, and ${lines.length === 1 ? "one line was" : `${lines.length} lines were`} left out to fit: ${lines.slice(0, 4).map(quote).join(", ")}${lines.length > 4 ? "…" : ""}.`;
 }
 
 /** Offline, with no analysis: the mode guessed from the words alone. */

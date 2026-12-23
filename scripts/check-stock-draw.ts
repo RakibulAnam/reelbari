@@ -97,7 +97,7 @@ async function one(s: Stock, template: string): Promise<{ t: SceneTimeline; miss
       if (WEAR_WORDS.test(txt) && !(sh.wears?.length)) say(3, a.do, "something worn does not change");
       if (UP_WORDS.test(txt) && !Object.values(sh.actors ?? {}).flat().some((k) => /\.(top|branch|roof|step)$/.test(k.at ?? ""))) say(9, a.do, "nobody goes up");
     }
-    const seen = `${sc.shot !== t.scenes[i - 1]?.shot ? sc.shot ?? "" : ""} ${(sc.acts ?? []).map((a) => a.text).join(" ")}`;
+    const seen = `${/* (a picture that goes on is quoted in brackets) */ sc.shot !== t.scenes[i - 1]?.shot ? (sc.shot ?? "").replace(/^\([^)]*\)/, "") : ""} ${(sc.acts ?? []).map((a) => a.text).join(" ")}`;
     if (DARK_WORDS.test(seen) && !sh?.lights?.length) say(10, "light", "the light does not change");
     // hands really get there: at the end of every reach, the hand is at what it reaches for
     for (const k of sh?.steps ?? []) {

@@ -9,6 +9,8 @@ import { ask, type Caller, type Source } from "./ask";
 import type { Look } from "./brief";
 import { STAFF } from "./staff";
 import { kitCreatureOf } from "../../remotion/creature/stagewire";
+import { pictureKindOf, readyMade } from "./details";
+import { plainShape } from "../../remotion/prop/made";
 
 /**
  * The creature and prop designer (prompt in src/lib/director/creature.ts): anything alive that acts (a ghost,
@@ -38,16 +40,14 @@ const turtle = (said: string) => {
   ];
 };
 const standInAlive = (t: Pick<Thing, "id" | "what" | "look">) => { const said = `${t.id} ${t.what ?? ""} ${t.look ?? ""}`; return TURTLE_WORDS.test(said) ? turtle(said) : STAND_IN_CREATURE; };
-const standInProp = (accent: string) => [
-  { shape: "round", role: "body", x: 50, y: 66, w: 66, h: 64, round: 0.2, rot: 0, color: "#c99a66", opacity: 1, pattern: "ribbon", color2: accent },
-  { shape: "rect", role: "detail", x: 50, y: 34, w: 72, h: 10, round: 0.4, rot: 0, color: "#a9794a", opacity: 1 },
-];
-/** a prop nobody managed to draw is one of the hand-drawn ones when its name says what it is, else a library prop, else a plain parcel */
+/** a prop nobody managed to draw is one of the hand-drawn ones when its name says what it is, else a library prop, else a plain well-made thing of its kind (prop/made.ts) */
 const KNOWN: [RegExp, string][] = [[/foot.?ball|soccer|ফুটবল|\bball\b|বল/i, "football"], [/\bcans?\b|cola|coke|soda|ক্যান|কোলা/i, "cola-cans"], [/gift|prize|present|hamper|উপহার|পুরস্কার|গিফট/i, "gift-box"], [/\bpot\b|dekchi|handi|হাঁড়ি|ডেকচি|পাতিল/i, "cooking-pot"], [/fish|hilsa|ilish|ইলিশ|মাছ/i, "hilsa"], [/phone|mobile|ফোন|মোবাইল/i, "phone"], [/\bbat\b|ব্যাট/i, "cricket-bat"], [/\bcup\b|\btea\b|cha\b|চা|কাপ/i, "tea-cup"]];
 function standInFor(t: Thing, accent: string): unknown {
-  const said = `${t.id} ${t.what}`, hit = KNOWN.find(([re]) => re.test(said)), ex = hit && PROP_EXAMPLES.find((e) => e.id === hit[1]);
+  const made = readyMade(t); if (made) return made;
+  // (what it is, not what is on it: a school bag with a fish patch is a bag)
+  const said = `${t.id} ${t.what}`, itself = `${t.id} ${t.what.split(/\s(?:with|holding|showing|under|for)\s/)[0]}`, hit = KNOWN.find(([re]) => re.test(itself)), ex = hit && PROP_EXAMPLES.find((e) => e.id === hit[1]);
   // not one of the hand-drawn examples: the prop library (a kettle, a hand fan, a rickshaw, different in every reel), else a parcel
-  if (!ex) { const lib = libraryThing(t); /* (the library's props were drawn by hand: the designer's "three parts at least" would turn an umbrella or a letter into a parcel) */ return lib ? lib : { ...t, parts: standInProp(accent) }; }
+  if (!ex) { const lib = libraryThing(t); /* (the library's props were drawn by hand: the designer's "three parts at least" would turn an umbrella or a letter into a parcel) */ if (lib) return lib; const plain = plainShape(`${t.what || t.id.replace(/-/g, " ")}`, accent); return { ...t, height: t.height && t.height !== 1 ? t.height : plain.height, motion: "still", parts: plain.parts }; }
   const several = /\b(two|three|four|five|six|stack|pile|row|pyramid)\b|তিন|দুই|চার|পাঁচ/i.test(said);
   return { ...t, height: ex.height, motion: ex.motion, parts: ex.parts, repeat: "repeat" in ex && several ? ex.repeat : null };
 }
@@ -102,7 +102,7 @@ export const isBlank = (t: Pick<Thing, "parts">) => t.parts.length === 3 && t.pa
 export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c81e"): Thing[] {
   things = things.map((t) => (isBlank(t) ? { ...t, parts: [] } : t));
   // (an object the hand-drawn examples know, a hilsa for the pot, stays an object; any other animal is a kit creature)
-  const objectWord = (t: Thing) => KNOWN.some(([re]) => re.test(`${t.id} ${t.what}`));
+  const objectWord = (t: Thing) => KNOWN.some(([re]) => re.test(`${t.id} ${t.what}`)) || !!readyMade(t);
   return things.map((t) => (t.parts.length ? t : alive.has(t.id) || t.voice || t.creature ? kitCreatureThing(t)?.thing ?? ThingSchema.parse({ ...t, parts: standInAlive(t) }) : (!objectWord(t) ? kitCreatureThing(t)?.thing : null) ?? ThingSchema.parse(standInFor(t, accent))));
 }
 
@@ -194,14 +194,17 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
     }
     // an object the prop library names exactly is drawn from the library: free, instant, and varied by seed
     if (!alive.has(id) && !was.voice) {
-      const lib = libraryThing(was, true);
+      // a picture is said as data, a thing with parts that move is made in code: when its words say enough, nobody is asked
+      const made = readyMade(was), drawn = pictureKindOf(was.what || id);
+      if (made && (!call || !(drawn ? /^(?:photo|painting|drawing|map)$/.test(drawn) : (was.what ?? "").split(/\s+/).length > 7))) { out[i] = made; sources[id] = "fallback"; console.info(`[studio] ${id}: made in code (${made.parts.length} parts)`); return; }
+      const lib = drawn ? null : libraryThing(was, true);
       if (lib) { out[i] = lib; sources[id] = "fallback"; console.info(`[studio] ${id}: from the prop library (${lib.parts.length} parts)`); return; }
       // not an object the library knows, but an animal the creature kit has (a goat standing in the yard)
       const kit = kitCreatureThing(was, hash32(t.title ?? ""));
       if (kit?.solid) { out[i] = kit.thing; sources[id] = "fallback"; console.info(`[studio] ${id}: from the creature kit (${kit.thing.creature?.words})`); return; }
     }
     const order = [
-      alive.has(id) ? "It is ALIVE and acts in the story like a character: give it a face." : "It is an OBJECT: no eyes, no mouth.",
+      alive.has(id) ? "It is ALIVE and acts in the story like a character: give it a face." : pictureKindOf(was.what || id) ? `It is a PICTURE (${pictureKindOf(was.what || id)}): answer with "picture", saying what the story shows in it. No "parts" are needed. The people are: ${(t.characters ?? []).map((c) => `${c.id} (${c.name || c.id})`).join(", ") || "nobody"}.` : "It is an OBJECT: no eyes, no mouth.",
       look ? `The reel's accent colour is ${look.accent}: use it for one detail where it fits.` : "",
     ].filter(Boolean).join(" ");
     // a design that parses but does not hold up is sent back with what is wrong; the best one seen is kept in case nothing better comes
@@ -211,13 +214,15 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
       system, user: creatureUser(t, was, order), schema: z.record(z.string(), z.unknown()),
       repair: (raw) => {
         const p = ThingSchema.safeParse({ ...raw, id, voice: was.voice });
+        // a picture's parts are made from what is in it (details.ts gives its people their looks)
+        if (p.success && p.data.picture && !alive.has(id)) { const base = readyMade(was); return { ...p.data, prop: undefined, repeat: undefined, height: base?.height ?? p.data.height, parts: base?.parts ?? p.data.parts, picture: p.data.picture }; }
         if (!p.success || !p.data.parts.length) return null;
         const fit = fitDesign(p.data, alive.has(id)), why = judgeDesign(fit, alive.has(id));
         if (!why.length) return fit;
         if (fit.parts.length >= 2 && (!spare || fit.parts.length > spare.parts.length)) spare = fit;
         throw new Error(why.join("; "));
       },
-      fallback: () => spare,
+      fallback: () => spare ?? readyMade(was),
       maxTokens: STAFF.creature.maxTokens, temperature: STAFF.creature.temperature, timeoutMs: STAFF.creature.timeoutMs, deadline, label: `creature designer (${id})`,
     });
     sources[id] = source;

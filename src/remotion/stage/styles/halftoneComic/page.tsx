@@ -44,7 +44,7 @@ const calm = (a: ActorNow): ActorNow => { const out = ([u, l]: [number, number])
 /** the panels of this frame, or null for the plain picture */
 export const pageOf: StylePage["at"] = (sf, dur, fps) => {
   const { pl, p2 } = sf, shot = pl.shot, k = keyNow(sf); if (!k || !k.cut || !/^(two|medium|close)$/.test(k.size) || (k.end - k.t) * dur < fps * 0.9) return null;
-  if (p2.travel || sf.board || p2.regions.length || shot.binds?.length || shot.routine || shot.combat || shot.title || pl.blackout > 0 || pl.dip > 0) return null;
+  if (p2.travel || sf.board || p2.regions.length || shot.binds?.length || shot.routine || shot.combat || shot.title || pl.blackout > 0 || pl.shades || pl.glass.size || pl.dip > 0) return null;
   const busy = (t: number, d = 0) => t + d > k.t - 0.02 && t < k.end;
   if (shot.actions?.some((a) => busy(a.t, 0.25)) || shot.steps?.some((s) => busy(s.t, s.d)) || (shot as { vfx?: { t: number; d?: number }[] }).vfx?.some((v) => busy(v.t, v.d ?? 0.2))) return null;
   const good = (a: ActorNow | undefined): a is ActorNow => !!a?.at && !a.ride && !a.lift && !a.clip && !a.thingPx && !a.spot.startsWith("off") && Math.abs(a.pose.lean) < 45 && !(shot.actors?.[a.who] ?? []).some((q) => q.at !== undefined && q.by !== "cut" && busy(q.t, 0.12));

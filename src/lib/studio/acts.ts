@@ -10,6 +10,8 @@ import { underX } from "../../remotion/stage/steps";
 import { spiritOf } from "../../remotion/stage/spirit";
 import { closeOn, readPicture, stainedIn, type PicState } from "./picture";
 import { libraryThing } from "./things";
+import { STANDS, playShades } from "./shadeacts";
+import { FLAMELIT, FLAME_DIES, momentOf, readEffect } from "./lightwords";
 
 /**
  * Puts a written script's own actions on the stage: every scene.acts entry becomes keys, actions and steps with the
@@ -107,7 +109,7 @@ const TEMPLATES: { re: RegExp; any?: boolean; play: Do }[] = [
   // ── light ──
   { re: /সুইচ|\bswitch/i, any: true, play: ({ who, text, R }) => { const x = R.wallSwitch(); R.near(who, { x, y: FLOOR - 250 }, 196); R.step(who, 9, "reach", SWITCH.id); R.step(who, 14, "press", SWITCH.id); if (/মেইন|অন্ধকার|\boff\b|বন্ধ|নেভা|নিভ|dark/i.test(text)) R.light(false); else if (/আলো|জ্বাল|\bon\b/i.test(text)) R.light(true); R.wait(8); } },
   { re: /মোম\S*.*জ্বাল|জ্বাল\S*.*মোম|(?:lights?|relights?) (?:the |a )?(?:candle|lamp|lantern)/i, any: true, play: ({ who, thing, R }) => { const t = thing ?? R.thingIn("মোম candle"); if (!t) return false; R.source(t, false, true); R.nearThing(who, t); R.step(who, 14, "reach", t); R.step(who, 12, "hold", t); R.source(t, true); R.step(who, 8, "hold", t); } },
-  { re: /টর্চ|\btorch|flashlight/i, any: true, play: ({ who, thing, R }) => { const t = thing ?? R.thingIn("torch টর্চ ফোন মোবাইল"); R.light(false, 0.55, true); if (t) R.hold(who, t); R.step(who, 34, "hold", "ahead"); } },
+  { re: /টর্চ|\btorch|flashlight/i, any: true, play: ({ who, thing, R }) => { const t = thing ?? R.thingIn("torch টর্চ ফোন মোবাইল"); if (t) R.hold(who, t); R.step(who, 34, "hold", "ahead"); } },
   // ── feet, elbows ──
   { re: /পা ঘষ|পা মোছ|(?:wipes?|scrubs?) .*(?:feet|shoes)/i, any: true, play: ({ who, thing, R }) => { if (thing) { R.lay(thing, `@${Math.round(R.x(who) + 60)},${ROW}`); } R.step(who, 40, "wipe", thing ?? "floor", { part: "foot", amount: 1.2 }); } },
   { re: /পা দিয়ে|পা দিয়ে|with (?:his|her|a|the) foot/i, any: true, play: ({ who, thing, R }) => { if (!thing) return false; R.nearThing(who, thing); R.step(who, 10, "reach", thing, { part: "foot" }); R.step(who, 14, "push", thing, { part: "foot" }); R.nudge(thing, 70); R.wait(6); } },
@@ -157,6 +159,8 @@ const TEMPLATES: { re: RegExp; any?: boolean; play: Do }[] = [
 /** acts that are themselves about where somebody is: the picture does not put them there first */
 const MOVES_THEM = /^(?:enter|sit|jump|run|walk|hug|fall|hide|climb)$/, movesFirst = (l: readonly { who: string; do: string }[], who: string) => MOVES_THEM.test(l.find((a) => a.who === who)?.do ?? "") || l.some((a) => a.who === who && a.do === "sit");
 const SITW = /বস(?:ে|েন|া|লেন)|বসে প|পিঁড়ি|\bsits?\b|\bseated\b/i, FLOORW = /মেঝে|মাটি|ছাদে|ঘাসে|দেয়াল ঘেঁষ|দেয়াল ঘেঁষ|\bfloor\b|\bground\b/i;
+/** a thing that burns */
+const FLAMES = /candle|lantern|oil lamp|diya|kerosene|মোম|হারিকেন|প্রদীপ|কুপি/i;
 const DARKEN = /(?:হঠাৎ|সব|পুরো|ঘর|চারদিক)[^।]{0,18}অন্ধকার|আলো (?:নিভে|চলে)|লোডশেডিং|কারেন্ট (?:চলে|গেল)|lights? (?:go|goes|went) (?:out|off)|sudden(?:ly)? dark|blackout|power cut/i, RELIGHT = /আলো (?:জ্বল|ফির|আসে|এল)|কারেন্ট (?:আসে|এল)|lights? (?:come|comes|came|go|goes) (?:back )?on/i;
 /** how each reaction of the script looks, standing (seated people keep their seat and take the mood) */
 const REACT: Record<string, { pose: string; sit?: string; mood: ActorKey["mood"]; emote?: ActorKey["emote"] }> = {
@@ -240,15 +244,15 @@ class Run {
     if (Math.abs(this.x(who) - x) > 40) { this.up(who); this.go(who, `@${Math.round(x)},${ROW}`); } this.face(who, this.x(to));
   }
   nearPiece(who: string, id: string, by?: ActorKey["by"]) { const p = this.piece(id); if (!p) return; const t = topOf(p), wide = Math.min(p.w * 0.32, 150); this.near(who, { x: t?.x ?? p.x + p.w / 2, y: FLOOR }, Math.max(150, wide + 40) * (this.arm(who) < 1 ? 0.55 : 1), undefined, by); }
-  nearThing(who: string, id: string, by?: ActorKey["by"]) { const h = this.holder(id); if (h === who) return; if (h) { this.nearWho(who, h, ARM, by); return; } if (this.st.has(id)) { this.nearWho(who, id, ARM, by); return; } if (!this.where(id) && !this.piece(id)) this.lay(id, this.homeOf(id)); if (this.piece(id)) { this.nearPiece(who, id, by); return; } this.clearOf(id, who); this.near(who, this.pointOf(id), this.laid.get(id)?.wall && id !== SWITCH.id ? 150 : this.laid.get(id)?.at.startsWith("@") ? 120 : 165, undefined, by); }
+  nearThing(who: string, id: string, by?: ActorKey["by"]) { const h = this.holder(id); if (h === who) return; if (h) { this.nearWho(who, h, ARM, by); return; } if (this.st.has(id)) { this.nearWho(who, id, ARM, by); return; } if (!this.where(id) && !this.piece(id)) this.lay(id, this.homeOf(id)); if (this.piece(id)) { this.nearPiece(who, id, by); return; } this.clearOf(id, who); this.near(who, this.pointOf(id), this.laid.get(id)?.wall && id !== SWITCH.id ? 150 : this.laid.get(id)?.at.endsWith(`,${STANDS}`) ? 214 : this.laid.get(id)?.at.startsWith("@") ? 120 : 165, undefined, by); }
   face(who: string, x: number) { const s = this.st.get(who); if (!s || s.sit || s.high || Math.abs(x - this.x(who)) < 20) return; const f = x > this.x(who) ? 1 : -1; this.key(who, { face: f }); s.face = f; }
   // ── things ──
-  homeOf(t: string): string { const h = REAL.find((r) => r.re.test(this.wordsOf(t)))?.home; return h === "wall" ? "wall" : h === "floor" ? `@${this.freeX()},${ROW + 10}` : this.surface() ?? `@${this.freeX()},${ROW + 10}`; }
+  homeOf(t: string): string { const h = REAL.find((r) => r.re.test(this.wordsOf(t)))?.home; return h === "wall" ? "wall" : h === "floor" ? `@${this.freeX()},${ROW + 10}` : h === "stand" ? `@${this.freeX()},${STANDS}` : this.surface() ?? `@${this.freeX()},${ROW + 10}`; }
   freeX() { const o = this.others("").map((p) => p.x); return [540, 380, 700, 250, 830].sort((a, b) => Math.min(...o.map((x) => Math.abs(x - b)), 400) - Math.min(...o.map((x) => Math.abs(x - a)), 400))[0]; }
-  lay(t: string, at: string, f = this.g) { const n = [...this.laid.values()].filter((l) => l.at === at).length, dx = at.startsWith("@") ? 0 : [0, 120, -120][n % 3]; if (at === "wall") { const x = this.wallX(), k = `@${x},${ROW}`; this.laid.set(t, { at: k, dx: 0, wall: true }); this.lays.push({ f, k: { thing: t, at: k, wall: true } }); } else { this.laid.set(t, { at, dx }); this.lays.push({ f, k: { thing: t, at, ...(dx ? { dx } : {}) } }); } this.S.held.delete(t); }
+  lay(t: string, at: string, f = this.g) { const n = [...this.laid.values()].filter((l) => l.at === at).length, dx = at.startsWith("@") ? 0 : [0, 120, -120][n % 3]; if (at === "wall") { /* (a school's map hangs down over the board, in the middle of it) */ const x = /world ?map|wall chart/i.test(this.wordsOf(t)) && !this.piece("blackboard") ? 460 : this.wallX(), k = `@${x},${ROW}`; this.laid.set(t, { at: k, dx: 0, wall: true }); this.lays.push({ f, k: { thing: t, at: k, wall: true } }); } else { this.laid.set(t, { at, dx }); this.lays.push({ f, k: { thing: t, at, ...(dx ? { dx } : {}) } }); } this.S.held.delete(t); }
   wallX() { const taken = [...this.layout.placed.filter((p) => p.def.tall || p.def.row === "wall").map((p) => ({ x: p.x + p.w / 2, w: p.w / 2 })), ...[...this.laid.values()].filter((l) => l.at.startsWith("@")).map((l) => ({ x: this.spot(l.at)?.x ?? 0, w: 90 }))]; return [250, 830, 540, 400, 700, 120, 960].sort((a, b) => taken.reduce((n, t) => n + (Math.abs(t.x - a) < t.w + 110 ? 1 : 0), 0) - taken.reduce((n, t) => n + (Math.abs(t.x - b) < t.w + 110 ? 1 : 0), 0))[0]; }
   wallSwitch() { this.S.make(SWITCH); const l = this.laid.get(SWITCH.id); if (l) return this.spot(l.at)!.x; this.lay(SWITCH.id, "wall", this.lim0); return this.spot(this.laid.get(SWITCH.id)!.at)!.x; }
-  /** small things put away in a pocket: they are nowhere to be seen until they are used again */ pocketed = new Set<string>(); lim0 = 0; torch = false; missed: (who: string, why: string) => void = () => {};
+  /** small things put away in a pocket: they are nowhere to be seen until they are used again */ pocketed = new Set<string>(); lim0 = 0; torch = false; /** the lamps of the place are out */ dark = false; /** the flame it is lit by, and whether it burns */ flame?: string; burns = false; missed: (who: string, why: string) => void = () => {};
   nudge(t: string, by: number, to?: string) { const l = this.laid.get(t); if (!l) return; const dir = to ? Math.sign(this.x(to) - this.pointOf(t).x) || 1 : Math.sign(this.pointOf(t).x - 540) || 1, dx = Math.max(-190, Math.min(190, l.dx + dir * by)); l.dx = dx; for (let i = 1; i <= 4; i++) this.lays.push({ f: this.g - 12 + i * 3, k: { thing: t, at: l.at, dx: Math.round(dx - dir * by * (1 - i / 4)) } }); }
   /** pushed under a piece, at the edge next to whoever hides it */
   tuck(who: string, t: string, on: string) { const p = this.piece(on)!, cx = p.x + p.w / 2, h = this.half(who), at = Math.max(h + 100, Math.min(W - h - 100, this.x(who))), d = Math.sign(cx - at) || 1, /* (clear of a wide body, which would stand before it for the rest of the reel) */ x = Math.max(p.x + 50, Math.min(p.x + p.w - 50, d > 0 ? Math.max(underX(p, { x: at }), at + h + 60) : Math.min(underX(p, { x: at }), at - h - 60))), dx = Math.round(x - p.x - p.w / 2); this.S.held.delete(t); this.laid.set(t, { at: on, dx, under: true }); this.lays.push({ f: this.g, k: { thing: t, at: on, dx, under: true } }); return x; }
@@ -266,8 +270,9 @@ class Run {
   take(who: string, t: string) { if (this.holder(t) === who) return; if (this.st.get(who)?.high && this.laid.get(t)?.at.startsWith("@")) { const g = this.g; this.g = this.lim; this.hold(who, t); this.g = g; return; } /* (nobody climbs down for what they throw from up there) */ this.nearThing(who, t); this.step(who, 13, "grip", t); this.hold(who, t); this.g += 1; }
   putDown(who: string, t: string, on?: string) { const at = on ?? `@${Math.round(this.x(who) + (this.st.get(who)?.face ?? 1) * 100)},${ROW + 10}`; if (on) { this.nearPiece(who, on); } this.step(who, 12, "reach", on ?? "floor"); this.hold(who, null, t); this.lay(t, at); this.wait(4); }
   wear(who: string, t: string, on: boolean) { const kind = isWorn(t) ? t : wornKindOf(this.wordsOf(t)); if (!kind) return; this.wears.push({ f: this.g, k: { who, kind, on, ...(this.S.things.has(t) ? { thing: t } : {}) } }); if (on) this.S.worn.set(t, who); else this.S.worn.delete(t); }
-  light(on: boolean, k?: number, start = false) { this.lights.push({ f: start ? this.lim : this.g, k: { on, ...(k ? { k } : {}) } }); }
-  source(t: string, on: boolean, start = false) { this.lights.push({ f: start ? this.lim : this.g, k: { on, source: t } }); if (!on) this.lights.push({ f: this.lim, k: { on: false, k: 0.75 } }); else this.lights.push({ f: this.g, k: { on: false, k: 0.24 } }); }
+  light(on: boolean, k?: number, start = false) { this.dark = !on; this.lights.push({ f: start ? this.lim : this.g, k: { on, ...(k ? { k } : {}) } }); }
+  /** a flame goes out or is lit: the lamps of the place are out either way, the flame itself lights what is near it (blackout.tsx) */
+  source(t: string, on: boolean, start = false) { this.flame = t; this.burns = on; if (!this.dark) { this.dark = true; this.lights.push({ f: this.lim, k: { on: false, k: 0.75 } }); } this.lights.push({ f: start ? this.lim : this.g, k: { on, source: t } }); }
   open(id: string, v: number) { const p = this.piece(id); if (p?.def.can?.includes("open" as never)) this.sets.push({ f: this.g, k: { piece: id, open: v, ...(v ? {} : { over: 0.6 }) } }); }
   // ── coming, going, sitting ──
   side(who: string) { return this.x(who) > W / 2 ? "offRight" : "offLeft"; }
@@ -573,7 +578,7 @@ export function readSteps(raw: readonly ToldStep[] | undefined, known: (id: stri
 
 export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: boolean; steps?: Map<number, ToldStep[]> } = {}): { staging: Staging; things: Thing[]; gaps: Gap[] } {
   const had = t.scenes.some((s) => s.acts?.length || s.reacts?.length);
-  if (!had || !staging.shots.length) return { staging, things: t.things ?? [], gaps: [] };
+  if (!had || !staging.shots.length) { if (!staging.shots.length) return { staging, things: t.things ?? [], gaps: [] }; const S = new Studio(t, new Set()), n = S.things.size, shots = staging.shots.map((s) => ({ ...s })) as Shot[]; playShades(shots, staging.sets, t, S.things, (x) => S.make(x), !!opts.dry); return { staging: { ...staging, shots }, things: S.things.size > n ? [...S.things.values()] : t.things ?? [], gaps: [] }; }
   const own = (sh: Shot | undefined) => { const x = sh as unknown as Record<string, unknown> | undefined; return !!(x && (x.travel || x.fp || x.combat || x.comic || x.panels || x.feed || x.cctv)); };
   const acting = new Set(t.scenes.flatMap((s) => (s.acts ?? []).map((a) => a.who)));
   const S = new Studio(t, acting), gaps: Gap[] = [], meta = computeTimelineMeta(t, null), N = meta.sceneFrames, starts: number[] = [];
@@ -663,12 +668,12 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
     for (const i of run) {
       const sc = t.scenes[i], s0 = starts[i], n = N[i], acts = readActs(i), old = shots[i].actors ?? {}, seen = `${sc.shot ?? ""} ${sc.voiceover ?? ""}`;
       const save = { keys: R.keys.length, steps: R.steps.length, actions: R.actions.length, sets: R.sets.length, wears: R.wears.length, lights: R.lights.length, lays: R.lays.length, shakes: S.shakes.length, gaps: gaps.length };
-      const snap = () => ({ st: new Map([...R.st].map(([k, v]) => [k, { ...v }])), laid: new Map([...R.laid].map(([k, v]) => [k, { ...v }])), held: new Map(S.held), worn: new Map(S.worn), seen: new Set(S.seen) });
+      const snap = () => ({ st: new Map([...R.st].map(([k, v]) => [k, { ...v }])), laid: new Map([...R.laid].map(([k, v]) => [k, { ...v }])), held: new Map(S.held), worn: new Map(S.worn), seen: new Set(S.seen), torch: R.torch, dark: R.dark, flame: R.flame, burns: R.burns });
       const base = snap(), list: NonNullable<ReturnType<typeof beats.get>> = [];
       const play = (hurry: number, lead: number, air: number) => {
         for (const k of ["keys", "steps", "actions", "sets", "wears", "lights", "lays"] as const) (R[k] as unknown[]).length = save[k];
         S.shakes.length = save.shakes; gaps.length = save.gaps; list.length = 0; badge.delete(i);
-        R.st = new Map([...base.st].map(([k, v]) => [k, { ...v }])); R.laid = new Map([...base.laid].map(([k, v]) => [k, { ...v }])); S.held = new Map(base.held); S.worn = new Map(base.worn); S.seen = new Set(base.seen);
+        R.st = new Map([...base.st].map(([k, v]) => [k, { ...v }])); R.laid = new Map([...base.laid].map(([k, v]) => [k, { ...v }])); S.held = new Map(base.held); S.worn = new Map(base.worn); S.seen = new Set(base.seen); R.torch = base.torch; R.dark = base.dark; R.flame = base.flame; R.burns = base.burns;
         R.hurry = hurry; R.scene = i; R.lim = s0; R.till = s0 + n; R.g = s0; sceneNow = i;
         // who is here: the cast of the scene, whoever speaks or does something, and whoever was here before
         const enters = new Set(acts.filter((x) => x.do === "enter").map((x) => x.who)), here = new Set<string>();
@@ -696,6 +701,8 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
         // how the picture finds them, when it is a new picture
         for (const j of run) if (j > i && pics[j]) for (const x of pics[j]!) if (x.still && R.st.get(x.who) && !R.st.get(x.who)!.out && !R.st.get(x.who)!.sit && !sectionActs(i).some((a) => a.who === x.who && MOVES_THEM.test(a.do))) R.found({ who: x.who, pose: x.pose, at: x.at, text: "" }, true, undefined);
         const states = pics[i]; if (states) { for (const [w, q] of R.st) if (q.kneel && !states.some((x) => x.who === w && x.pose === "kneel")) q.kneel = false; for (const x of states) R.found(x, !movesFirst(x.pose === "climb" ? acts : sectionActs(i), x.who) || /^(?:lie|sleep)$/.test(x.pose ?? "") && !acts.some((a) => a.who === x.who) && sectionActs(i).find((a) => a.who === x.who && MOVES_THEM.test(a.do))?.do === "sit", acts.find((a) => a.who === x.who || a.to === x.who)); }
+        // nobody opens a scene on the bit of floor another one stands on: the second goes where there is most room
+        { const up = [...R.st].filter(([w, q]) => !q.out && !q.far && !q.sit && !q.high && !q.kneel && !q.lie && !S.beasts.has(w)).map(([w]) => w); for (let p = 1; p < up.length; p++) { const w = up[p], x = R.x(w); if (R.st.get(w)!.at.startsWith("off") || !up.slice(0, p).some((v) => Math.abs(R.x(v) - x) < 90)) continue; const o = [...R.st].filter(([v, q]) => v !== w && !q.out && !q.far).map(([v]) => ({ x: R.x(v), h: R.half(v) })), h = R.half(w), room = (v: number) => Math.min(120, ...o.map((q) => Math.abs(q.x - v) - q.h - h)) * 5 - Math.abs(v - x), to = [150, 250, 350, 450, 540, 630, 730, 830, 930].sort((a, b) => room(b) - room(a))[0]; if (room(to) > room(x)) R.shift(w, to, o.reduce((n, q) => n + q.x, 0) / o.length, s0); } }
         // what somebody gave back before they went down on a knee is seen going back, at the end of the scene before
         for (const b of S.returned.splice(0)) {
           const q = i > from ? (shots[i - 1] as Shot) : undefined, on = (w: string) => q?.actors?.[w] ?? [], free = q && !(q.actions ?? []).some((a) => a.t > 0.5) && !(q.steps ?? []).some((a) => a.t + a.d > 0.6 && (a.who === b.from || a.who === b.to)); if (!q || !free || !q.actors?.[b.from] || !q.actors?.[b.to]) continue;
@@ -731,15 +738,23 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
         // a thing somebody will use is in their hand from the start of the scene, unless they get it here
         const first = acts.find((x) => x.thing); if (first?.thing && !S.held.has(first.thing) && !S.worn.has(first.thing) && !R.laid.has(first.thing) && /^(?:give|drop|throw|hold|wave|look|call|exit|drink|eat)$/.test(first.do) && !/পকেট|pocket/i.test(first.text ?? "") && !layout.placed.some((p) => p.thing === first.thing) && R.st.get(first.who) && !R.st.get(first.who)!.out && !R.S.people.has(first.thing)) R.hold(first.who, first.thing);
         // a torch in the picture is what the scene is lit by, in the hand of whoever the words put it next to
-        if (/টর্চ|\btorch|flashlight/i.test((sc.shot ?? "") + acts.map((x) => x.text ?? "").join(" "))) {
+        const told = ((sc as { effects?: string[] }).effects ?? []).flatMap((w) => readEffect(w, S.people, () => undefined).lights);
+        if (told.includes("torch") || /টর্চ|\btorch|flashlight/i.test((sc.shot ?? "") + acts.map((x) => x.text ?? "").join(" "))) {
           const w = acts.find((x) => /টর্চ|torch/i.test(x.text ?? ""))?.who ?? [...R.st].filter(([p, q]) => !q.out && ![...S.held.values()].includes(p)).map(([p]) => p).sort((p, q) => Number(q === sp) - Number(p === sp) || Number(acts.some((x) => x.who === p)) - Number(acts.some((x) => x.who === q)))[0], tt = R.thingIn("টর্চ torch");
-          R.light(false, 0.6, true); if (w && tt && R.st.get(w)) R.hold(w, tt); R.torch = true;
-        } else if (R.torch) { R.torch = false; if (!/অন্ধকার|\bdark/i.test(seen)) R.lights.push({ f: s0, k: { on: true } }); }
-        if (DARKEN.test(seen) && !RELIGHT.test(seen) && !acts.some((x) => /সুইচ|switch/i.test(x.text ?? ""))) { R.g = s0 + Math.min(14, n >> 3); R.light(false); } else if (RELIGHT.test(seen)) { R.g = s0 + Math.min(14, n >> 3); R.light(true); }
+          // (in a lit room the lamps only step back a little, for as long as it is used)
+          if (!R.torch) R.lights.push({ f: s0, k: { on: false, k: R.dark || sets[shots[i].set ?? 0].light === "night" || /অন্ধকার|\bdark/i.test(seen) ? 0.75 : 0.34 } }); if (w && tt && R.st.get(w)) R.hold(w, tt); R.torch = true;
+        } else if (R.torch) { R.torch = false; R.lights.push({ f: s0, k: R.dark || /অন্ধকার|\bdark/i.test(seen) ? { on: false, k: 0.75 } : { on: true } }); }
+        // a place lit by a flame: its lamps are out from the start, and what goes dark later is the flame
+        const again = (sc.shot ?? "").startsWith("("), byFlame = told.includes("candle") || !again && FLAMELIT.test(sc.shot ?? "");
+        if (byFlame && !R.burns && !acts.some((x) => TEMPLATES[1].re.test(x.text ?? ""))) { if (!R.thingIn2("মোম") && ![...S.things.values()].some((x) => FLAMES.test(`${x.id} ${x.what}`))) S.make({ id: "candle", what: "a lit candle", height: 0.2 }); const c = [...S.things.values()].find((x) => FLAMES.test(`${x.id} ${x.what}`))?.id; if (c) { if (!R.where(c)) R.lay(c, R.homeOf(c), s0); R.source(c, true, true); } }
+        const dies = R.burns && (told.includes("candle-out") || !again && (FLAME_DIES.test(sc.shot ?? "") || DARKEN.test(sc.shot ?? "")) || sc.narrated && FLAME_DIES.test(sc.voiceover ?? ""));
+        if (dies) { R.g = s0 + Math.round(n * momentOf(sc.voiceover, /নিভে|নেভে|নিভিয়ে|নিভিয়ে|অন্ধকার|\bout\b|\bdies\b|\bdark\b/i, 0.5)); R.source(R.flame!, false); }
+        else if (!R.burns && (told.includes("out") || DARKEN.test(again ? sc.voiceover ?? "" : seen) && !RELIGHT.test(seen)) && !acts.some((x) => /সুইচ|switch/i.test(x.text ?? ""))) { if (!R.dark) { R.g = s0 + (DARKEN.test(sc.voiceover ?? "") ? Math.round(n * momentOf(sc.voiceover, DARKEN, 0.2)) : Math.min(14, n >> 3)); R.light(false); } }
+        else if (told.includes("on") || RELIGHT.test(again ? sc.voiceover ?? "" : seen)) { if (R.dark || !told.length) { R.g = s0 + (RELIGHT.test(sc.voiceover ?? "") ? Math.round(n * momentOf(sc.voiceover, RELIGHT, 0.1) * 0.6) : Math.min(14, n >> 3)); if (R.dark) R.light(true); R.burns = false; } }
         R.g = s0 + lead;
         // a candle the picture description has somebody light, when no action says it
         const lit = /মোম\S*.*জ্বাল|(?:lights?|relights?) (?:the |a )?(?:candle|lamp)/i;
-        if (lit.test(sc.shot ?? "") && !acts.some((x) => lit.test(x.text ?? "")) && sc.shot !== t.scenes[i - 1]?.shot) { const w = R.namedIn2(sc.shot!, ""), c = R.thingIn2("মোম"); if (w && c) { const f = R.g; TEMPLATES[1].play({ who: w, thing: c, text: sc.shot!, R }); list.push({ f, n: R.g - f, who: w, big: false, on: c }); } }
+        if (lit.test(sc.shot ?? "") && !again && !acts.some((x) => lit.test(x.text ?? "")) && sc.shot !== t.scenes[i - 1]?.shot) { const w = R.namedIn2(sc.shot!, ""), c = R.thingIn2("মোম"); if (w && c) { const f = R.g; TEMPLATES[1].play({ who: w, thing: c, text: sc.shot!, R }); list.push({ f, n: R.g - f, who: w, big: false, on: c }); } }
         acts.forEach((x, q) => {
           const text = x.text ?? "", f0 = R.g, c: Beat = { who: x.who, to: x.to && S.people.has(x.to) ? x.to : undefined, thing: x.thing, text, R };
           const mark = { steps: R.steps.length, keys: R.keys.length };
@@ -862,13 +877,14 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
   // a word for leaving is not a car: in a story of actions people are on foot unless somebody gets on or drives something
   shots.forEach((sh, i) => { const x = sh as unknown as { travel?: unknown }, words = `${t.scenes[i].shot ?? ""} ${textOf(i)}`; if (x.travel && !(x.travel as { goesOn?: boolean }).goesOn && !/(?:রিকশা|রিকসা|গাড়ি|গাড়ি|(?:^|\s)বাস|ট্রেন|সাইকেল|নৌকা|লঞ্চ|ভ্যান|সিএনজি)\S*\s(?:\S+\s){0,2}(?:চড়|চড়|চেপে|উঠে|বসে|চাল)|\b(?:rid(?:es?|ing)|driv(?:es?|ing)|on board|in the (?:car|bus|train|rickshaw|boat))\b/i.test(words)) delete x.travel; });
   // a room whose lights go out in the story has them on before that
-  shots.forEach((sh) => { const set = sets[sh.set ?? 0]; if (set.place === "room" && set.light === "night" && sh.lights?.some((l) => !l.on && !l.source && l.t > 0.02)) set.light = "lit"; });
+  shots.forEach((sh) => { const set = sets[sh.set ?? 0]; if (set.place === "room" && set.light === "night" && sh.lights?.some((l) => !l.on && !l.source)) set.light = "lit"; });
   // somebody made of rain, light or smoke gathers out of the air: seen whole and quiet until they speak, whole from their first word
   for (const c of S.cast) { if (!spiritOf(t.characters?.find((x) => x.id === c.id))) continue; const says = t.scenes.findIndex((s) => s.speaker === c.id && !s.narrated); let here = false;
     shots.forEach((sh, i) => { const ks = sh.actors?.[c.id]; if (!ks?.length) return; const comes = !here && ks.some((k) => k.at && k.at !== "off"); if (comes) here = true; if (says >= 0 && i > says) return;
       const keys = i === says ? [{ t: 0, v: comes ? 0 : 0.96 }, { t: 0.1, v: 1 }] : says < 0 ? (comes ? [{ t: 0, v: 0 }, { t: 0.7, v: 1 }] : null) : comes ? [{ t: 0, v: 0 }, { t: 0.15, v: 0 }, { t: 0.32, v: 0.96 }] : [{ t: 0, v: 0.96 }];
       if (keys) { sh.curves = [...(sh.curves ?? []).filter((q) => !(q.target === c.id && q.param === "alpha")), { target: c.id, param: "alpha", keys }]; if (i !== says) for (const k of ks) { delete k.mood; delete k.emote; if (k.pose && k.pose !== "sit") k.pose = "stand"; } } }); }
   if (!opts.dry) frameActs(shots, sets, t, S, beats, badge, heights, faces);
+  playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry);
   return { staging: { ...staging, sets, shots }, things: [...S.things.values()].slice(0, 16), gaps };
 }
 

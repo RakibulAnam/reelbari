@@ -70,19 +70,23 @@ export function keepTheirLines(prev: SceneTimeline, written: SceneTimeline, feed
 /** the most time a script-scope revision's rewrite may take (the studio needs the rest of the route's budget) */
 const REWRITE_BUDGET_MS = 110_000;
 
-export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: string, onTrial: boolean): Promise<{ timeline: SceneTimeline; scope: Scope }> {
+/** `onStep`: told when the script is being written again ("write") and when the reel is being staged ("stage"). */
+export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: string, onTrial: boolean, onStep: (step: "write" | "stage", scope: Scope) => Promise<void> | void = () => undefined): Promise<{ timeline: SceneTimeline; scope: Scope }> {
   const scope = await scopeOf(feedback, prev);
   if (scope === "script") {
+    await onStep("write", scope);
     // the rewrite gets its own share of the caller's time, so the studio after it still has time to stage the reel
     const { timeline: rewritten } = await work({ budgetMs: REWRITE_BUDGET_MS }, () => generateTimeline(rewriteInput(prompt, prev, onTrial, feedback)));
     const written = keepTheirLines(prev, rewritten, feedback);
     // a line that did not change keeps its recorded voice; the people keep their looks
     const before = new Map(prev.scenes.map((s) => [`${s.speaker ?? ""}|${s.voiceover.trim()}`, s]));
     const scenes = written.scenes.map((s) => { const same = before.get(`${s.speaker ?? ""}|${s.voiceover.trim()}`); return same?.audioUrl ? { ...s, audioUrl: same.audioUrl, audioDurationSec: same.audioDurationSec, words: same.words } : s; });
+    await onStep("stage", scope);
     const looks = new Map((prev.characters ?? []).map((c) => [c.id, c]));
     const carried = SceneTimelineSchema.parse({ ...written, scenes, characters: (written.characters ?? []).map((c) => (looks.has(c.id) ? { ...c, ...looks.get(c.id)! } : c)), builds: prev.builds, staging: undefined });
     return { timeline: (await directStage(carried, { note: feedback, reuse: true })).timeline, scope };
   }
+  await onStep("stage", scope);
   // the words stay: the same scenes and voices, staged again
   // a change of action or camera keeps the place as it was (the brief is reused); a change of look designs it again
   const base = SceneTimelineSchema.parse({ ...prev, staging: undefined, ...(scope === "direction" ? {} : { brief: undefined }) });

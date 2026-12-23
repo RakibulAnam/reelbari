@@ -48,7 +48,7 @@ export function fitted(t: SceneTimeline, actors: ActorNow[], tr: Travel | null):
 /** how big each rider is on this carrier (phase2.ts RideCtx.size) */
 export function rideSize(t: SceneTimeline, tr: Travel | null): ((a: ActorNow) => number) | undefined {
   const r = tr && tr.view !== "window" ? ROOM[tr.carrier] : undefined; if (!r) return undefined;
-  return (a) => { const rec = recipeFor(t, a.who); if (!rec) return r.body; const b = bodyOf(rec), px = unitPx({ ...a, scale: a.tall ?? 1 }, b), w = Math.max(b.girth(0.1).rx, b.girth(0.45).rx, b.head.rx) * px, glass = GLASS[tr!.carrier], see = glass ? (glass.h * r.big * 1.02) / (2 * Math.max(b.head.h, b.head.rx) * px) : 9; return Math.min(r.body, Math.max(0.36, Math.min(r.half / w, see))); };
+  return (a) => { const rec = recipeFor(t, a.who); if (!rec) return r.body; const b = bodyOf(rec), px = unitPx({ ...a, scale: a.tall ?? 1 }, b), w = Math.max(b.girth(0.1).rx, b.girth(0.45).rx, b.head.rx) * px, glass = GLASS[tr!.carrier], see = glass ? (glass.h * r.big * 1.02) / (2 * Math.max(b.head.h, b.head.rx) * px) : 9; return Math.min(r.body, Math.max(0.36, Math.min(Math.max(r.body * 0.94, r.half / w), see))); /* (a stout one is as tall on the seat as beside it: they fill it, they do not shrink to it) */ };
 }
 const DRIVES = /puller|driver|rickshaw|chalak|chaalak|boatman|majhi|maajhi|rower|cyclist/;
 /**

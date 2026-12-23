@@ -50,7 +50,7 @@ export type Acting = {
   /** the stage's pose, its upper body and head (rig.tsx): degrees, near = the character's right */
   pose?: Pose;
   /** walking: how far it has come, in grown-ups, along its way (feet stay planted on it), and 0..1 how much of a walk it is */
-  walk?: { dist: number; k?: number; run?: boolean };
+  walk?: { dist: number; k?: number; run?: boolean; /** steps so far (2 to one), and how far two of them go, when the whole way is known */ cyc?: number; stride?: number; /** 1..0 the feet come together at the end of a way that was not a whole number of steps */ gather?: number };
   mood?: Mood; /** 0..1 */ talk?: number; look?: [number, number]; blink?: boolean;
   hold?: Hold[];
   /** a grasper sent to a point of the body's space, `k` 0..1 of the way (hand-overs, steps: grasper 0 or 1) */
@@ -59,6 +59,8 @@ export type Acting = {
   lookAt?: P3;
   /** riding: feet on pedals or a footboard, in the body's space (the hands on the bar are `reach`), and how far back on the seat a big belly sits */
   ride?: { rests?: [P3, P3]; back?: number };
+  /** what the body does under the pose (stage/perform.ts), in body heights and degrees: the hips over the planted feet, the trunk to its left, the head to its left, how far it is turned to face us */
+  life?: { x: number; z: number; dip: number; roll: number; turn: number; front: number; side?: number; /** hands held clear of the body: out, up and forward from the shoulder in arm lengths */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next */ strike?: { from: Pose; to: Pose; k: number } };
   /** off the ground by this much */
   lift?: number;
 };
@@ -93,6 +95,8 @@ export type Frame = {
   forward: number;
   /** down on one knee: the leg whose foot is planted in front of the body */
   kneels?: string;
+  /** 0..1 turned to face us, half way round (view.ts) */
+  front?: number;
 };
 
 const ADULT = dimsOf({ age: "adult", build: "average", height: "medium", jitter: 0 });
@@ -117,6 +121,8 @@ export function strideOf(b: Body): number {
   const leg = b.limbs.find((l) => l.use === "leg"), L = leg ? leg.seg.reduce((a, c) => a + c, 0) : 0.35 * b.H;
   return Math.max(0.12, (leg?.kind === "tentacle" ? 0.8 : b.form === "level" && b.limbs.filter((l) => l.use === "leg").length > 4 ? 0.9 : 1.7) * L * GAIT[b.recipe.movement.walk].step);
 }
+/** how far somebody walking is turned to the side (view.ts at `forward` 1): a step is seen this much shorter */
+const WALK_YAW = 62;
 const root0 = (y: number): P3 => [0, y, 0];
 /** how much longer an arm gets when it reaches for something: a drawn arm gives a little, and nobody has to bow for it */
 export const STRETCH = 1.22;
@@ -147,14 +153,16 @@ function frame(b: Body, a: Acting, time: number): Frame {
   const roll = asked === "lie" && (b.head.onBody || b.barrel > 0 || b.limbs.some((l) => l.kind === "wheel")), post: Post = roll ? "ground" : asked;
   const seated = post === "sit" || post === "ride" ? K : 0, onGround = post === "ground" ? K : 0, lying = post === "lie" ? K : 0, down = Math.max(seated, onGround, lying);
   // a hand that carries its own thing keeps it: the free one does the waving
-  const armBusy = (q: readonly number[]) => Math.abs(q[0]) > 40 || Math.abs(q[1]) > 70, rests = 1 - smooth(12, 38, Math.max(Math.abs(posed.armF[0]), Math.abs(posed.armF[1]) - 24)), free = !a.hold?.length && !a.reach?.length && rests > 0;
+  const armBusy = (q: readonly number[]) => Math.max(smooth(24, 44, Math.abs(q[0])), smooth(46, 76, Math.abs(q[1]))), restsOf = (q: Pose) => 1 - smooth(12, 38, Math.max(Math.abs(q.armF[0]), Math.abs(q.armF[1]) - 24)), free = !a.hold?.length && !a.reach?.length;
   // ... and so does somebody too round for the near hand to come out in front of the belly: it points with the far one
-  const other = rests * (free && b.carried.some((c) => c.grasper === 0) && !b.carried.some((c) => c.grasper === 1) ? smooth(12, 46, Math.max(Math.abs(posed.armN[0]), Math.abs(posed.armN[1]) - 30)) : free && up && !b.carried.length && b.stout ? smooth(12, 46, posed.armN[0]) * (1 - smooth(112, 135, Math.max(...posed.armN))) : 0);
+  const otherOf = (posed: Pose) => { const rests = restsOf(posed); return rests * (free && b.carried.some((c) => c.grasper === 0) && !b.carried.some((c) => c.grasper === 1) ? smooth(12, 46, Math.max(Math.abs(posed.armN[0]), Math.abs(posed.armN[1]) - 30)) : free && up && !b.carried.length && b.stout ? smooth(12, 46, posed.armN[0]) * (1 - smooth(112, 135, Math.max(...posed.armN))) : 0); };
+  // (which hand it is goes with the act, not with where the arm is on its way: it never changes over in the middle)
+  const st = a.life?.strike, other = st ? mix(otherOf(st.from), otherOf(st.to), smooth(0, 1, st.k)) : otherOf(posed);
   const two2 = (p: readonly number[], q: readonly number[], k: number): [number, number] => [mix(p[0], q[0], k), mix(p[1], q[1], k)];
-  const keepsLow = (i: 0 | 1) => b.carried.some((c) => c.grasper === i) && !a.hold?.some((q) => (q.by ?? 0) === i), hang = (p: Pose): Pose => ({ ...p, armN: keepsLow(0) && armBusy(p.armN) ? STAND.armN : p.armN, armF: keepsLow(1) && armBusy(p.armF) ? STAND.armF : p.armF });
+  const keepsLow = (i: 0 | 1) => b.carried.some((c) => c.grasper === i) && !a.hold?.some((q) => (q.by ?? 0) === i), hang = (p: Pose): Pose => ({ ...p, armN: keepsLow(0) ? two2(p.armN, STAND.armN, armBusy(p.armN)) : p.armN, armF: keepsLow(1) ? two2(p.armF, STAND.armF, armBusy(p.armF)) : p.armF });
   const pose: Pose = hang(other ? { ...posed, armN: two2(posed.armN, STAND.armN, other), armF: two2(posed.armF, posed.armN, other) } : posed);
   const g = GAIT[r.movement.walk], stride = strideOf(b), wk = a.walk ? clamp(a.walk.k ?? 1) * (1 - down) : 0, run = a.walk?.run ? 1 : 0;
-  const cyc = a.walk ? a.walk.dist / (stride * (1 + 0.5 * run)) : 0, turn = Math.sin(cyc * Math.PI * 2);
+  const planned = a.walk?.cyc !== undefined && !!a.walk.stride, cyc = planned ? a.walk!.cyc! + (run ? 0.42 : g.duty) / 2 : a.walk ? a.walk.dist / (stride * (1 + 0.5 * run)) : 0, turn = Math.sin(cyc * Math.PI * 2);
   const seed = (r.seed % 97) / 9, tt = time * r.movement.speed;
   const idle = r.movement.idle, breath = Math.sin(tt * 2.1 + seed) * (idle === "still" ? 0.3 : 1);
   const swayI = (idle === "sway" ? 3 : idle === "fidget" || idle === "twitch" ? 1.5 : 0.6) * Math.sin(tt * 1.3 + seed * 2) * (1 - lying);
@@ -178,11 +186,13 @@ function frame(b: Body, a: Acting, time: number): Frame {
   if (two && wk) standY -= 0.012 * H * wk;
   const many = level && legs.length > 4, sitY = many ? b.spine.hip * 0.6 : b.barrel ? b.spine.hip * 0.62 : up ? Math.max(bottomR * 0.92, legR * 0.8) : level ? g0.rz * 0.72 : b.form === "bird" ? g0.rz * 0.55 : b.spine.hip;
   const lieY = up ? (r.plan === "blob" ? sitY : Math.max(b.girth(0.5).rz * 0.95, 0.04 * H)) : level ? b.girth(0.5).rz * 0.92 : b.form === "fish" ? b.girth(0.5).rz : g0.rz * 0.8;
-  const rootY = mix(mix(standY, sitY, Math.max(seated, onGround)), lieY, lying) + (a.lift ?? 0);
+  let rootY = mix(mix(standY, sitY, Math.max(seated, onGround)), lieY, lying) + (a.lift ?? 0);
+  // the weight: the hips go over one foot, both feet stay down
+  const life = a.life, onFeet = life ? (1 - down) * (1 - wk) : 0; if (life) rootY -= life.dip * H * onFeet;
   if (b.barrel) bones.barrel = turned(root0(rootY), 0);
   // ───── the spine ─────
   const hunch = r.torso.hunch * (1 - lieBack), gl = (g.lean + run * 9) * wk;
-  const leanK = up ? 1 : level ? 0.12 : b.form === "bird" ? 0.35 : 0.2, sway = (turn * g.sway * wk + swayI) * (up ? 1 : 0.4), stiff = r.plan === "object" || (r.plan === "machine" && r.torso.shape === "box");
+  const leanK = up ? 1 : level ? 0.12 : b.form === "bird" ? 0.35 : 0.2, sway = (turn * g.sway * wk + (life ? swayI * 0.5 + life.roll : swayI)) * (up ? 1 : 0.4), stiff = r.plan === "object" || (r.plan === "machine" && r.torso.shape === "box");
   const rest = b.spine.pitch, sitPitch = many ? rest - 6 : level ? 34 : b.form === "bird" ? 44 : rest, up0 = mix(rest, up ? (hunch > 0 ? 0 : hunch * 10) : sitPitch, level || b.form === "bird" ? Math.max(seated, onGround) : up ? 1 : 0);
   // what is out of an arm's reach is leaned to
   // ... first with the shoulder brought forward, then with the back; deep only for something low
@@ -191,6 +201,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
   const back = up ? mix(lean * (onGround ? 0.8 : 1), -84, lieBack) + gl + stoop : lean * leanK * (1 - down * 0.6);
   let root: P3 = [0, rootY, -(a.ride?.back ?? 0)];
   if (level || b.form === "bird") { const c = Math.sin(rad(rest)) * L * 0.5; root = [0, rootY, mix(-c, level ? -c * 0.55 : -c, Math.max(seated, onGround))]; }
+  if (life) root = [root[0] + life.x * H * onFeet, root[1], root[2] + life.z * H * onFeet];
   let p = root;
   if (b.form === "snake" || b.form === "fish") p = snakeSpine(b, bones, a, { cyc: a.walk?.dist ?? 0, wk, down, tt, seed, rootY, H });
   else for (let i = 0; i < b.spine.n; i++) {
@@ -201,7 +212,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
   }
   const spineEnd = p, last = bones[`s${b.spine.n - 1}`];
   // ───── neck and head: the head keeps itself nearly upright whatever the back does ─────
-  const tilt = pose.head + breath * 0.8 + (idle === "look-around" ? Math.sin(tt * 0.7 + seed) * 2 : 0), lk = a.look ?? [0, 0], lookYaw = clamp(-lk[0] * 0, -1, 1) + (idle === "look-around" ? Math.sin(tt * 0.55 + seed) * 14 : 0) + (idle === "twitch" ? Math.max(0, Math.sin(tt * 5 + seed) - 0.86) * 60 : 0);
+  const tilt = pose.head + breath * 0.8 + (idle === "look-around" ? Math.sin(tt * 0.7 + seed) * 2 : 0), lk = a.look ?? [0, 0], lookYaw = (life?.turn ?? 0) + (idle === "look-around" ? Math.sin(tt * 0.55 + seed) * 14 : 0) + (idle === "twitch" ? Math.max(0, Math.sin(tt * 5 + seed) - 0.86) * 60 : 0);
   const nod = (a.talk ?? 0) * 2.2 * Math.sin(tt * 9);
   let headX: Xf;
   const gazeAt = (o: P3): { yaw: number; pitch: number } | null => { if (!a.lookAt) return null; const d = sub(a.lookAt, o), yaw = clamp((Math.atan2(d[0], Math.max(0.02, d[2])) * 180) / Math.PI, -55, 55), pitch = clamp((-Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180) / Math.PI, -35, 35); return { yaw, pitch }; };
@@ -256,11 +267,12 @@ function frame(b: Body, a: Acting, time: number): Frame {
         if (kneel > 0.01) { const G = b.girth(0.2), front = pose.legF[1] < pose.legN[1] ? l.side < 0 : l.side > 0, s: P3 = front ? [l.side * Math.max(Math.abs(l.at[0]) * 1.25, l.r0), l.stand[1], Math.max(G.rz + G.cz + l.end * 0.9, total * 0.52)] : [l.stand[0], l.end * 0.7, -total * 0.5]; to = mix3(to, s, kneel); pole = mix3(pole, front ? [l.side * 0.35, 1, 0.7] : [l.side * 0.1, -1, 0.9], kneel); }
       }
       if (wk) {
-        const ph = wrap(cyc + l.phase), limp = r.movement.walk === "limp" && l.side > 0 ? 0.55 : 1, duty = run ? 0.42 : g.duty, half = (duty * stride * (1 + 0.5 * run)) / 2, both = r.movement.walk === "hop" && !skip;
+        const ph = wrap(cyc + l.phase), limp = r.movement.walk === "limp" && l.side > 0 ? 0.55 : 1, duty = run ? 0.42 : g.duty, half = ((planned ? duty * a.walk!.stride! : duty * stride * (1 + 0.5 * run)) / (many ? 1 : Math.sin(rad(WALK_YAW)))) / 2, both = r.movement.walk === "hop" && !skip;
         const q = both ? wrap(cyc) : ph, sw = q < duty ? 0 : (q - duty) / (1 - duty);
         const z = q < duty ? half - (q / duty) * half * 2 : -half + smooth(0, 1, sw) * half * 2, y = q < duty ? 0 : Math.sin(Math.PI * sw) * g.lift * (1 + run) * Math.max(b.spine.hip * 0.7, 0.1 * H) * limp;
         const wt: P3 = [l.stand[0] * (b.form === "bird" ? 0.6 : 1), l.stand[1] + y + (both ? hop * 0.12 * Math.min(H, 0.9) : 0), l.stand[2] + z];
-        to = mix3(to, wt, wk); toe = q < duty ? (q > duty * 0.75 ? ((q / duty - 0.75) / 0.25) * 28 : 0) : mix(34, -16, sw); toe *= wk;
+        // (the feet of a planned walk are under it at both ends: they are planted from the first frame, only the lift grows; as the body turns into the way and out of it the back foot is picked up and set down, not dragged round)
+        to = planned ? mix3(to, [wt[0], l.stand[1] + (wt[1] - l.stand[1]) * wk + (q < duty ? Math.sin(Math.PI * wk) * 0.035 * H * smooth(0.35 * duty, 0.7 * duty, q) : 0), wt[2]], (1 - down) * (a.walk!.gather ?? 1)) : mix3(to, wt, wk); toe = q < duty ? (q > duty * 0.75 ? ((q / duty - 0.75) / 0.25) * 28 : 0) : mix(34, -16, sw); toe *= wk;
       }
     }
     if (l.kind === "tentacle" && N > 2) {
@@ -299,13 +311,14 @@ function frame(b: Body, a: Acting, time: number): Frame {
   }
 
   // ───── what must not be walked through: the trunk and the head ─────
-  const outOf = (q: P3, pad: number, side: number): P3 => {
+  // (`hand`: one crossing before the trunk goes over it as it goes across, not round it in one frame as it passes the middle)
+  const outOf = (q: P3, pad: number, side: number, hand = false): P3 => {
     let v = q;
     if (b.form === "snake" || b.form === "fish") return v;
     for (let i = 0; i < b.spine.n; i++) {
       const f = bones[`s${i}`], c = into(f, v); if (c[1] < (i ? 0 : -0.1 * L) || c[1] > b.spine.seg * (i === b.spine.n - 1 ? 1.1 : 1)) continue;
       const gg = b.girth((i + c[1] / b.spine.seg) / b.spine.n), rx = gg.rx + pad, rz = gg.rz + pad, X = c[0], Z = c[2] - gg.cz, k = Math.hypot(X / rx, Z / rz);
-      if (k < 1) { const e = k < 0.05 ? [side * rx, 0] : [X / k, Z / k]; v = at(f, [e[0], c[1], e[1] + gg.cz]); }
+      if (k < 1) { const u = Math.min(1, Math.abs(X) / rx), round = hand ? smooth(-0.1, 0.3, Z / rz) : 0, r0 = Math.atan2(Z / rz, k < 0.05 ? 1 : Math.abs(X) / rx), r1 = mix(r0, Math.max(r0, Math.acos(u)), round), e = [Math.cos(r1) * rx * (Math.abs(X) < 1e-6 ? side : Math.sign(X)), Math.sin(r1) * rz]; v = at(f, [e[0], c[1], e[1] + gg.cz]); }
     }
     if (!b.head.onBody) { const c = into(headX, v), k = Math.hypot(c[0] / (b.head.rx + pad * 0.7), c[1] / (h + pad * 0.7), c[2] / (b.head.rz + pad * 0.7)); if (k < 1) v = at(headX, k < 0.05 ? [side * b.head.rx, 0, 0] : [c[0] / k, c[1] / k, c[2] / k]); }
     return v;
@@ -335,12 +348,13 @@ function frame(b: Body, a: Acting, time: number): Frame {
     const ho = near ? can.haF : can.haN, prop = up && near0 < 0.05 ? (1 - smooth(1.15, 1.9, Math.hypot(ho.x - can.head.x, ho.y - can.head.y) / HR)) * smooth(75, 95, A[1]) * (1 - smooth(115, 135, A[1])) * (1 - smooth(60, 80, A[0])) : 0;
     if (prop > 0) { const u = 0.55, G = b.girth(u), f = bones[`s${Math.min(b.spine.n - 1, Math.floor(u * b.spine.n))}`]; to = mix3(to, at(f, [-s * G.rx * 0.4, 0, G.cz + G.rz + l.end]), prop); pole = mix3(pole, [s, -0.8, 0.1], prop); }
     // hands on hips, arms folded: said by the forearms going the other way from the upper arms
-    const cross0 = Math.sign(Math.sin(rad(A[0]))) !== Math.sign(Math.sin(rad(A[1]))) && Math.abs(A[0]) > 25 && Math.abs(A[1]) > 25 && Math.abs(A[1]) < 100;
-    const folded = Math.abs(pose.armN[1]) > 55 && Math.abs(pose.armF[1]) > 55 && Math.sign(pose.armN[1]) !== Math.sign(pose.armF[1]);
-    if (folded && up) { const u = 0.62, G = b.girth(u), f = bones[`s${Math.min(b.spine.n - 1, Math.floor(u * b.spine.n))}`]; to = at(f, [-s * G.rx * 0.45, (u * b.spine.n % 1) * b.spine.seg + (near ? 0.03 : -0.01) * H, G.cz + G.rz + l.end]); pole = [s, -0.6, 0.1]; }
-    else if (cross0 && up) { const G = b.girth(0.12), f = bones.s0; to = at(f, [s * (G.rx + l.end * 0.4), 0.12 * L, G.cz * 0.5]); pole = [s, 0, -0.35]; }
+    // (by degrees: an arm on its way there or back never jumps)
+    const cross0 = Math.sign(Math.sin(rad(A[0]))) !== Math.sign(Math.sin(rad(A[1]))) ? smooth(8, 30, Math.abs(A[0])) * smooth(8, 30, Math.abs(A[1])) * (1 - smooth(90, 108, Math.abs(A[1]))) : 0;
+    const folded = Math.sign(pose.armN[1]) !== Math.sign(pose.armF[1]) ? smooth(12, 56, Math.abs(pose.armN[1])) * smooth(12, 56, Math.abs(pose.armF[1])) : 0;
+    if (cross0 && up) { const G = b.girth(0.12), f = bones.s0; to = mix3(to, at(f, [s * (G.rx + l.end * 0.4), 0.12 * L, G.cz * 0.5]), cross0 * (1 - folded)); pole = mix3(pole, [s, 0, -0.35], cross0 * (1 - folded)); }
+    if (folded && up) { const u = 0.62, G = b.girth(u), f = bones[`s${Math.min(b.spine.n - 1, Math.floor(u * b.spine.n))}`]; to = mix3(to, at(f, [-s * G.rx * 0.45, (u * b.spine.n % 1) * b.spine.seg + (near ? 0.03 : -0.01) * H, G.cz + G.rz + l.end]), folded); pole = mix3(pole, [s, -0.6, 0.1], folded); }
     // hands that meet, meet: a clap, a book held in both
-    const both = (1 - smooth(20, 62, Math.hypot(can.haN.x - can.haF.x, can.haN.y - can.haF.y))) * smooth(0.35, 0.75, busy) * (1 - near0); if (both > 0 && !folded) to = [mix(to[0], s * (l.end * 1.15), 0.92 * both), to[1], to[2]];
+    const both = (1 - smooth(20, 62, Math.hypot(can.haN.x - can.haF.x, can.haN.y - can.haF.y))) * smooth(0.15, 1, busy) * (1 - near0); if (both > 0) to = [mix(to[0], s * (l.end * 1.15), 0.92 * both * (1 - folded)), to[1], to[2]];
     return { to, pole, busy };
   };
   const swing = (l: Limb): P3 => [0, 0, Math.sin((cyc + (l.side < 0 ? 0.5 : 0)) * Math.PI * 2) * 0.42 * g.arms * (1 + 0.6 * run)];
@@ -360,7 +374,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
       const q = handFor(l, root); to = q.to; pole = q.pole; busy = q.busy;
       if (i >= 2) { to = add(root, [l.side * total * 0.55, -total * 0.62, total * 0.35 + Math.sin(tt * 2 + i) * 0.03 * H]); busy = 0; }
       if (wk) to = add(to, mul(swing(l), total * wk * (1 - busy)));
-      if (a.talk && busy < 0.3 && !wk) { const big = { small: 0.1, big: 0.34, stiff: 0.03, nervous: 0.16, proud: 0.2, shy: 0.05, sly: 0.14, warm: 0.2 }[r.movement.talk]; const k = (0.5 + 0.5 * Math.sin(tt * 3.1 + i * 1.9 + seed)) * big; to = add(to, [l.side * k * total * 0.4, k * total * 1.5, k * total * 1.5]); }
+      if (a.talk && busy < 0.3 && !wk && !life) { const big = { small: 0.1, big: 0.34, stiff: 0.03, nervous: 0.16, proud: 0.2, shy: 0.05, sly: 0.14, warm: 0.2 }[r.movement.talk]; const k = (0.5 + 0.5 * Math.sin(tt * 3.1 + i * 1.9 + seed)) * big; to = add(to, [l.side * k * total * 0.4, k * total * 1.5, k * total * 1.5]); }
       if ((seated || onGround) && busy < 0.75 && up) { const lap: P3 = [l.side * Math.max(Math.abs(l.at[0]) * 0.55, l.end), rootY + Math.max(legR, 0.02 * H) + l.end * 0.7, Math.min(g0.rz + total * 0.45, total * 0.8)]; to = mix3(to, lap, Math.max(seated, onGround) * (1 - smooth(0.55, 0.95, Math.max(0, ((l.side < 0 ? pose.armN[1] : pose.armF[1]) - 62) / 40)))); }
       if (lying && up) to = mix3(to, [l.side * (b.girth(0.5).rx + l.end), rootY, -L * 0.25], lying * (busy > 0.95 ? 0 : 1));
       if ((hold || b.carried.some((c) => c.grasper === i)) && busy < 0.5 && !want && !lying) {
@@ -372,16 +386,19 @@ function frame(b: Body, a: Acting, time: number): Frame {
       // what is held up to be looked at (a phone, a letter) stays under the chin and out in front; only a cup or a call goes to the face
       if (holds.length && up && !b.head.onBody && !want && !lying && i < 2) { const q2 = l.side < 0 ? pose.armN : pose.armF, w = smooth(40, 90, q2[1]) * (1 - smooth(132, 150, q2[1])) * (1 - smooth(60, 100, q2[0])); if (w > 0) { const size = hold?.size ?? holds[0].size ?? 0.15, chin = headX.p[1] - h, y = Math.max(chin - size * 1.05 - l.end * 0.5, rootY + Math.max(legR, 0.02 * H) + l.end), G = b.girth(0.4); to = mix3(to, [l.side * Math.min(Math.abs(l.at[0]) * 0.7, total * 0.35), Math.min(to[1], y), Math.max(to[2], G.cz + G.rz + l.end * 1.4, headX.p[2] + b.head.rz * 0.35)], w); pole = mix3(pole, [l.side * 0.5, -1, -0.5], w); } }
       // an arm thrown up goes up BESIDE the head, never across the face (a hand on the face is folded back much further)
-      const flung = (l.side < 0 ? pose.armN : pose.armF); if (up && !b.head.onBody && !want && !lying && i < 2) { const w = smooth(94, 126, flung[0]) * (1 - smooth(222, 240, flung[1])) * (1 - smooth(3.4, 5.4, dist(to, headX.p) / h)); const fin = l.side < 0 ? clamp(pose.finger ?? 0) * smooth(70, 95, flung[0]) : 0; if (w > 0 || fin > 0) { // (an open V: out past the head and the hair, as high as the arm goes; a bent old back raises them less)
+      const flung = (l.side < 0 ? pose.armN : pose.armF); if (up && !b.head.onBody && !want && !lying && i < 2) { const w = smooth(78, 140, flung[0]) * (1 - smooth(222, 240, flung[1])) * (1 - smooth(3.4, 5.4, dist(to, headX.p) / h)); const fin = l.side < 0 ? clamp(pose.finger ?? 0) * smooth(70, 95, flung[0]) : 0; if (w > 0 || fin > 0) { // (an open V: out past the head and the hair, as high as the arm goes; a bent old back raises them less)
         const vx = Math.max(b.head.rx * 1.35 + l.end * 1.8, Math.abs(root[0]) + total * 0.52), vy = Math.sqrt(Math.max(0.09 * total * total, (total * 0.95) ** 2 - (vx - Math.abs(root[0])) ** 2)) * (hunch > 0.12 ? 0.55 : 1); let side = at(beside, [l.side * vx, clamp(root[1] + vy - headX.p[1], -h * 1.2, h * 1.7), -b.head.rz * 0.1 + l.side * total * 0.5]); // (one a little behind, one before: turned to the side the V is still open, with no hand over the face)
         // one finger for all to see: as far out as clears the head, and from there as high as the arm goes
         if (fin > 0) { const x = headX.p[0] + l.side * (b.head.rx * 1.3 + l.end * 1.2), z = root[2] - b.head.rz * 0.35, far = Math.min(total * 1.12, Math.hypot(x - root[0], z - root[2]) + total * 0.8), up2 = Math.sqrt(Math.max(0.1 * total * total, far * far - (x - root[0]) ** 2 - (z - root[2]) ** 2)); side = mix3(side, [x, root[1] + up2, z], fin); } to = mix3(to, side, Math.max(w, fin)); pole = mix3(pole, [l.side, -0.5, -0.4], Math.max(w, fin)); } }
+      // a gesture in the air beside the body (stage/perform.ts); a hand that carries its own thing leaves it to the other
+      const airy = life?.hands, mine = i < 2 && !want && !lying && !b.carried.some((c) => c.grasper === i) ? airy?.find((q) => q.by === i) ?? (b.carried.some((c) => c.grasper === 1 - i) ? airy?.find((q) => q.by !== i) : undefined) : undefined;
+      if (mine) { const R0 = total * 0.96; to = mix3(to, [root[0] + l.side * Math.max(mine.to[0] * R0, l.end), root[1] + mine.to[1] * R0, root[2] + mine.to[2] * R0], mine.k); pole = mix3(pole, [l.side * 0.7, -0.9, -0.25], clamp(mine.k)); }
       // a face that is on the body stays free: its arms work at its sides
       if (b.head.onBody && up && i < 2) { const G = b.girth(0.4), x = G.rx + l.end * 1.2; to = [Math.abs(to[0]) < x ? l.side * x : to[0], to[1], Math.min(to[2], G.rz * 0.55)]; }
-      if (want?.ear && !b.head.onBody) { to = mix3(to, at(headX, want.ear === "mid" ? [l.side * (b.head.rx * 1.02 + l.end * 0.4), -h * 0.32, b.head.rz * 0.2] : holds.length ? /* (a call lies on the cheek, from the jaw up to the ear: never behind the head) */ [l.side * (b.head.rx * 1.08 + l.end * 0.55), -Math.min(h * 0.5 + l.end, h * 0.74 + l.end * 0.5), b.head.rz * 0.06] : [l.side * (b.head.rx * 1.02 + l.end * 0.5), -h * 0.12 - Math.max(0, l.end - h * 0.3) * 1.5, -b.head.rz * 0.12]), clamp(want.k ?? 1)); pole = [l.side, -1, 0.15]; }
+      if (want?.ear && !b.head.onBody) { to = mix3(to, at(headX, want.ear === "mid" ? [l.side * (b.head.rx * 1.02 + l.end * 0.4), -h * 0.32, b.head.rz * 0.2] : holds.length ? /* (a call lies on the cheek, from the jaw up to the ear: never behind the head) */ [l.side * (b.head.rx * 0.86 + l.end * 0.4), -h * 0.62 - l.end * 0.75, b.head.rz * 0.02] : [l.side * (b.head.rx * 1.02 + l.end * 0.5), -h * 0.12 - Math.max(0, l.end - h * 0.3) * 1.5, -b.head.rz * 0.12]), clamp(want.k ?? 1)); pole = [l.side, -1, 0.15]; }
       else if (want) { to = mix3(to, want.to, clamp(want.k ?? 1)); pole = [l.side, -0.9, -0.3]; }
       if (l.kind === "tentacle") to = add(to, [Math.sin(tt * 1.6 + i * 2) * 0.012 * H, Math.cos(tt * 1.3 + i) * 0.012 * H, 0]);
-      to = outOf(to, l.end * 0.8, l.side || -1);
+      to = outOf(to, l.end * 0.8, l.side || -1, true);
     }
     // never into the floor
     const floor = (seated ? -seat : 0) + (l.tip ?? l.end); if (to[1] < floor) to = [to[0], floor, to[2]];
@@ -477,7 +494,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
 
   const m = MOODS[a.mood ?? "neutral"] ?? MOODS.neutral, talk = clamp(a.talk ?? 0);
   const face: FaceState = { ...m, mood: a.mood ?? "neutral", look: [clamp(lk[0], -1, 1), clamp(-lk[1], -1, 1)], lid: a.blink ? 1 : clamp(Math.max(m.lid, r.face.eyes.lid * (m.wide > 1.05 ? 0.3 : 0.8))), open: talk > 0.05 ? talk : a.mood === "shock" ? 0.75 : a.mood === "happy" ? 0.28 : 0, brow: clamp(m.brow + r.face.brows.tilt * 0.6, -1.2, 1.2) };
-  return { body: b, bones, joints, limbs: limbsNow, face, held, hidden, post: K > 0.5 ? asked : "stand", settle: K, ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: up && graspersAre(b) === "limb" ? clamp(Math.max(wk * 0.75, ...(a.reach ?? []).map((q) => q.k ?? 1), smooth(0.55, 0.9, Math.sin(rad(clamp(pose.armN[0], 0, 180)))) * smooth(0.5, 0.9, Math.sin(rad(clamp(pose.armN[1], 0, 180))))) * (1 - down)) : 0 };
+  return { body: b, bones, joints, limbs: limbsNow, face, held, hidden, ...(life?.front ? { front: life.front } : {}), post: K > 0.5 ? asked : "stand", settle: K, ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: up && graspersAre(b) === "limb" ? clamp(Math.max(wk, ...(a.reach ?? []).map((q) => q.k ?? 1), life?.side ?? smooth(0.55, 0.9, Math.sin(rad(clamp(pose.armN[0], 0, 180)))) * smooth(0.5, 0.9, Math.sin(rad(clamp(pose.armN[1], 0, 180))))) * (1 - down)) : 0 };
 }
 
 /** which way a body takes things when it has no hands */

@@ -4,6 +4,7 @@ import { read } from "@/lib/demo/store";
 import { env } from "@/lib/env";
 import { CREDIT_PACKS, isPackId } from "@/lib/plans";
 import { getCurrentSession } from "@/lib/session";
+import { getSay } from "@/lib/ui/server";
 import { createClient } from "@/lib/supabase/server";
 import { MockPay } from "./mock-pay";
 
@@ -23,16 +24,15 @@ export default async function MockPaymentPage({ searchParams }: { searchParams: 
     ? read((db) => db.payments.find((p) => p.id === payment_id && p.user_id === session.user.id) ?? null)
     : ((await (await createClient()).from("payments").select("id,pack_id,amount_bdt,credits,status").eq("id", payment_id).maybeSingle()).data as Pay | null);
   if (!payment || !isPackId(payment.pack_id)) notFound();
-  const pack = CREDIT_PACKS[payment.pack_id];
+  const { t } = await getSay(), pack = CREDIT_PACKS[payment.pack_id];
   return (
     <div className="mx-auto max-w-[460px] px-4 py-10 sm:py-14">
       <MockPay
         paymentId={payment.id}
         done={payment.status === "completed"}
-        packName={pack.name}
+        packName={t(pack.nameBn, pack.name)}
         amount={Number(payment.amount_bdt)}
         credits={payment.credits}
-        badge={pack.badge}
       />
     </div>
   );

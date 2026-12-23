@@ -42,7 +42,7 @@ import { COMIC_ENGINES, craftFor, genreCraft, genresOf, isComic, type Genre } fr
 import { AnalysisSchema, analysisAnswerProblem, analysisJsonSchema, analysisPrompt, applyAnalysis, briefForWriter, offlineAnalysis, settlePlan, THING_STYLES, type Analysis } from "./director/analysis";
 import { countWords, fitScenes, layoutPasted, lengthBudget, readInput, saysExactly, scriptFit, totalWords, type Budget, type InputAs, type Layout, type Mode, type Reading, type ScriptLine } from "./director/plan";
 import { docFromLines, putLinesBack, speakersOf } from "./director/pasted";
-import { docFormatRules, dropLabelTail, FORMAT_RESIDUE, trimDoc, docJsonSchema, docProblems, WHO_DOES, docText, DOC_EXAMPLE, keptLines, MAX_SHOTS, nameSections, recipeFromWords, repairDoc, scenesFromDoc, type CastRef } from "./director/scriptdoc";
+import { docFormatRules, dropLabelTail, FORMAT_RESIDUE, trimDoc, docJsonSchema, docProblems, IN_BANGLA, WHO_DOES, docText, DOC_EXAMPLE, keptLines, MAX_SHOTS, nameSections, recipeFromWords, repairDoc, scenesFromDoc, type CastRef } from "./director/scriptdoc";
 import { isFixedSound } from "./director/soundwords";
 import type { ScriptDoc } from "../remotion/schema";
 import { alertOwner } from "./alert";
@@ -560,7 +560,8 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
         if (calls.n >= calls.max) throw new DeadlineError(`this job has made its ${calls.max} model calls: the ${role} uses its fallback`);
         calls.n++;
       }
-      const timeout = Math.min(baseTimeout, timeLeft() - 1000);
+      // whole milliseconds: the studio shares out what is left of its time in fractions, and the client refuses those
+      const timeout = Math.floor(Math.min(baseTimeout, timeLeft() - 1000));
       const t0 = Date.now();
       try {
         // Google's own models: the long instructions at the head of the request are read from a cache at a tenth of
@@ -926,8 +927,8 @@ async function writeDoc(input: GenerateInput): Promise<SceneTimeline> {
       // the user's words are put back by code below; an answer that lost most of them staged something else, and is asked again
       if (pasted && !prev && attempt === 0 && keptLines(fixed.doc, theirs.map((l) => l.text)) < 0.5) problems.push("Most of the user's own spoken lines are missing or changed. Use their lines, word for word, in their order, and stage those.");
       if (!best || problems.length < best.open) best = { ...fixed, open: problems.length };
-      // who does what is asked for once: a script that is otherwise right is not written a third time for it
-      if (!problems.length || attempt === 2 || (attempt === 1 && problems.every((x) => x.startsWith(WHO_DOES)))) break;
+      // who does what, and the language of the page, are asked for once: a script that is otherwise right is not written a third time for it
+      if (!problems.length || attempt === 2 || (attempt === 1 && problems.every((x) => x.startsWith(WHO_DOES) || x.startsWith(IN_BANGLA)))) break;
       messages.push({ role: "assistant", content }, { role: "user", content: `Fix these and return the complete script JSON again:\n- ${problems.join("\n- ")}` });
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
@@ -1379,7 +1380,7 @@ export async function designThings(timeline: SceneTimeline, ids: string[]): Prom
  * asked for: every member of staff is shown it and applies it where it concerns their job; with `reuse` the cast's
  * looks and the pieces already built are kept, so only what the change touches is made again.
  */
-export async function directStage(timeline: SceneTimeline, opts: { note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown } = {}): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
+export async function directStage(timeline: SceneTimeline, opts: { note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown; /** the people of their last reels, whom nobody new may look like */ known?: readonly import("../remotion/recipe").Recipe[] } = {}): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
   if (!getClient()) return { timeline, notes: ["no AI key: not directed"], ok: false };
   const { runStudio } = await import("./studio");
   const note = opts.note?.trim();
@@ -1389,7 +1390,7 @@ export async function directStage(timeline: SceneTimeline, opts: { note?: string
   // inside a work() with a deadline, the studio finishes 10 s before it, so the caller's own steps still fit
   const left = timeLeft();
   const until = Number.isFinite(left) ? Date.now() + left - 10_000 : undefined;
-  const { timeline: staged, notes, ok, degraded } = await runStudio(timeline, call, { reuse: opts.reuse, ...(until !== undefined ? { until } : {}), ...(opts.series ? { series: opts.series } : {}) });
+  const { timeline: staged, notes, ok, degraded } = await runStudio(timeline, call, { reuse: opts.reuse, ...(until !== undefined ? { until } : {}), ...(opts.series ? { series: opts.series } : {}), ...(opts.known?.length ? { known: opts.known } : {}) });
   if (degraded) console.warn(`[studio] degraded: the director and camera (or every role) fell back for "${timeline.title.slice(0, 60)}"; the staging is code-made`);
   return { timeline: staged, notes, ok: ok && !degraded };
 }

@@ -2,8 +2,11 @@ import "server-only";
 import { FREE_DAY_FULL, freeReelsPerDay } from "./plans";
 import { HttpError } from "./auth";
 import { isDemo } from "./demo";
+import { now, read, tx } from "./demo/store";
 import { reviseReel } from "./revise";
-import { screenChange } from "./drafting";
+import { DRAFT_BUDGET_MS, screenChange } from "./drafting";
+import { addJob, isActive, latestJob, type Job } from "./jobs/store";
+import { work } from "./llm";
 import { createAdminClient } from "./supabase/admin";
 import { spendAiCall } from "./usage";
 import { rowOrNull } from "./supabase/row";
@@ -64,27 +67,57 @@ export async function chargeReel(userId: string, projectId: string): Promise<{ t
   return { type: r.charge_type, creditsLeft: r.credits_left };
 }
 
-export async function regenerateReel(userId: string, id: string, feedbackRaw: string) {
-  const feedback = feedbackRaw.trim().slice(0, 600);
-  const row = await settleProject(userId, id);
+/** The reel as it is stored now, versions past their deadline removed: from the demo's file or the database. */
+async function current(userId: string, id: string): Promise<Pick<Row, "prompt" | "timeline" | "stage" | "versions" | "keep" | "charge" | "versions_made" | "updated_at">> {
+  if (!isDemo()) return settleProject(userId, id);
+  (await import("./demo/api")).settleDemoProject(id);
+  const p = read((db) => db.projects.find((x) => x.id === id && x.user_id === userId) ?? null);
+  if (!p) throw new HttpError(404, "Project not found");
+  return { prompt: p.prompt, timeline: p.timeline, stage: p.stage ?? "approved", versions: p.versions ?? [], keep: p.keep ?? null, charge: p.charge ?? null, versions_made: p.versions_made ?? 0, updated_at: p.updated_at };
+}
+const BOTH_USED = `A reel can be made again ${MAX_REGENERATIONS} times. You have used both.`;
+export const VOICES_FIRST = "The voices of this reel are still being recorded. Ask for the change when they are done.";
+
+/**
+ * The user asks for a change: checked here, made by a job (makeVersion), so a closed tab stops nothing. Two per reel,
+ * already paid for by the reel's credit. One that fails uses up neither of the two: only a version that exists counts.
+ */
+export async function regenerateReel(userId: string, id: string, feedbackRaw: string): Promise<Job> {
+  const feedback = feedbackRaw.trim().slice(0, 600), row = await current(userId, id);
   if (row.stage === "script") throw new HttpError(409, "Make the reel first.");
+  // pressed twice, or in a second tab: the change that is already being made
+  const busy = await latestJob(userId, id);
+  if (busy && isActive(busy)) { if (busy.kind === "again") return busy; throw new HttpError(409, VOICES_FIRST); }
   if (feedback.length < 4) throw new HttpError(400, "Say what should change, in a few words.");
-  const full = new HttpError(429, `A reel can be made again ${MAX_REGENERATIONS} times. You have used both.`);
-  if (versionsMade(row as Versioned) >= MAX_VERSIONS) throw full;
+  if (versionsMade(row as Versioned) >= MAX_VERSIONS) throw new HttpError(429, BOTH_USED);
   // the change text gets the same free harm guard as the topic, before the AI call is spent
   screenChange(feedback);
   await spendAiCall(userId, "regen");
-  const { timeline, scope } = await reviseReel(SceneTimelineSchema.parse(row.timeline), row.prompt ?? "", feedback, row.charge?.type === "trial");
-  // the change took a minute or more: it is added to what is there NOW, so voices saved meanwhile are kept and two
-  // changes asked for at once do not get the same number
+  const job = await addJob(userId, id, "again", { feedback });
+  if (job.kind !== "again") throw new HttpError(409, VOICES_FIRST);
+  return job;
+}
+
+/** The job's part: the new version, staged and saved (its voices come next). Only what the change touches is made again (revise.ts). */
+export async function makeVersion(job: Pick<Job, "id" | "user_id" | "project_id" | "data">, onStep: (step: string) => Promise<void>): Promise<{ version: number; scope?: string }> {
+  const { user_id: userId, project_id: id } = job, feedback = job.data.feedback ?? "", row = await current(userId, id);
+  // saved before the server stopped: not made a second time
+  const mine = (list: ReelVersion[] | null) => list?.find((v) => v.job === job.id);
+  const had = mine(row.versions);
+  if (had) return { version: had.n, scope: had.scope };
+  await onStep("read");
+  const { timeline, scope } = await work({ budgetMs: DRAFT_BUDGET_MS, tag: id }, () => reviseReel(SceneTimelineSchema.parse(row.timeline), row.prompt ?? "", feedback, row.charge?.type === "trial", onStep));
+  // the change took a minute or more: it is added to what is there NOW, so voices saved meanwhile are kept
   for (let i = 0; i < 4; i++) {
-    const cur = await load(userId, id), made = versionsMade(cur as Versioned);
-    if (made >= MAX_VERSIONS) throw full;
-    const had = cur.versions?.length ? cur.versions : [{ n: 1, timeline: cur.timeline, feedback: null, created_at: cur.updated_at }];
-    const next = [...had, { n: made + 1, timeline, feedback, scope, created_at: new Date().toISOString() }];
-    const { data, error } = await createAdminClient().from("projects").update({ timeline, title: timeline.title, versions: next, versions_made: made + 1 }).eq("id", id).eq("user_id", userId).eq("updated_at", cur.updated_at).select("id");
+    const cur = isDemo() ? await current(userId, id) : await load(userId, id), made = versionsMade(cur as Versioned);
+    if (made >= MAX_VERSIONS) throw new HttpError(429, BOTH_USED);
+    const before = cur.versions?.length ? cur.versions : [{ n: 1, timeline: cur.timeline, feedback: null, created_at: cur.updated_at }];
+    const next = [...before, { n: made + 1, timeline, feedback, scope, job: job.id, created_at: new Date().toISOString() }];
+    const patch = { timeline, title: timeline.title, versions: next, versions_made: made + 1 };
+    if (isDemo()) { tx((db) => { Object.assign(db.projects.find((x) => x.id === id)!, patch, { updated_at: now() }); }); return { version: made + 1, scope }; }
+    const { data, error } = await createAdminClient().from("projects").update(patch).eq("id", id).eq("user_id", userId).eq("updated_at", cur.updated_at).select("id");
     if (error) throw new Error(error.message);
-    if (data?.length) return { timeline, version: made + 1, scope, ...versionsView({ versions: next, keep: cur.keep, charge: cur.charge, versions_made: made + 1 }) };
+    if (data?.length) return { version: made + 1, scope };
   }
   throw new Error("the reel kept changing while the new version was saved");
 }
@@ -107,6 +140,6 @@ export async function chooseVersion(userId: string, id: string, body: { show?: u
 
 /** what the reel page needs about the versions */
 export async function reelVersions(userId: string, id: string) {
-  const row = await settleProject(userId, id);
+  const row = await current(userId, id);
   return versionsView({ versions: row.versions ?? [], keep: row.keep, charge: row.charge, versions_made: row.versions_made });
 }

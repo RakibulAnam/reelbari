@@ -26,6 +26,7 @@ export const VideoPreview = forwardRef<PlayerRef, Props>(function VideoPreview(
         compositionHeight={meta.height}
         fps={meta.fps}
         controls
+        acknowledgeRemotionLicense
         loop
         autoPlay={autoPlay}
         style={{ width: "100%", height: "100%", borderRadius: 16, overflow: "hidden", background: timeline.theme.background }}

@@ -19,6 +19,7 @@ export default async function NewVideoPage({ searchParams }: { searchParams: Pro
         initialTemplate={template}
         signedIn={Boolean(session)}
         demo={isDemo()}
+        spent={!!profile && profile.credits === 0 && profile.free_trial_used}
       />
       </Suspense>
     </div>

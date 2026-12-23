@@ -187,7 +187,8 @@ export const RecipeSchema = z.preprocess(withPlan, z.object({
   /** where and when the clothes come from: always the story's, never the style's */
   culture: group({ place: text(60), era: text(40) }),
 }));
-export type Recipe = z.infer<typeof RecipeSchema>;
+/** `state`: what the story has done to the body by this moment ("wet", "muddy:1", "bandaged:head", "possessed:#9ff7c8"); never written by a designer, put on by the stage (styles/figure/where.ts) */
+export type Recipe = z.infer<typeof RecipeSchema> & { state?: string[] };
 export type RecipeSolid = z.infer<typeof RecipeSolidSchema>;
 export type Garment = z.infer<typeof GarmentSchema>;
 export type Carried = z.infer<typeof CarriedSchema>;

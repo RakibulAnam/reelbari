@@ -1,5 +1,13 @@
 /** Retro 3D's own sample reel: a boy, his grandfather and a game that knows them. Read by samples.ts only, so a player that shows no samples never loads it. */
+import { pictureThing } from "../prop/picture";
+import type { Thing } from "../schema";
 const scene = (headline: string, emphasis: string, voiceover: string, speaker: string, cast: { who: string; mood: string; pose: string }[]) => ({ headline, emphasis: [emphasis], voiceover, speaker, narrated: !speaker, place: { kind: "home", time: "night" }, cast });
+/** what the game shows: this very room, with the boy, his grandfather, the door and the TV in it, so there is a room in the TV in the room */
+const room = pictureThing({ id: "onscreen", what: "what is on TV", height: 0.5, motion: "still", seeThrough: 0, glow: null, voice: "", parts: [] } as unknown as Thing, { kind: "screen", indoors: { wall: "#8f6f8a", floor: "#8a5a3c" }, items: [
+  { what: "door", x: 0.12, y: 0.8, size: 0.62 }, { what: "tv", x: 0.5, y: 0.64, size: 0.34 },
+  { what: "person", who: "nana", old: true, x: 0.33, y: 0.97, size: 0.66, look: { skin: "#c08a5e", hair: "#d8d4cc", hairStyle: "bald", top: "#2f8f7a", bottom: "#7a4a8a", long: true, glasses: true, beard: "#d8d4cc" } },
+  { what: "person", who: "rafi", young: true, x: 0.72, y: 0.97, size: 0.62, look: { skin: "#b97a50", hair: "#1f1612", hairStyle: "mop", top: "#d8432f", bottom: "#2f4f8a" } },
+] });
 const wide = [{ t: 0, size: "wide", angle: "eye", push: 0.05 }];
 const near = [{ t: 0, size: "medium", angle: "eye", push: 0.04 }];
 const on = [{ t: 0, piece: "tv", on: 1 }];
@@ -11,6 +19,7 @@ export const RETRO_SAMPLE = {
     { id: "rafi", name: "রাফি", gender: "male", age: "child", skin: "#b97a50", hair: "messy", hairColor: "#1f1612", top: "tshirt", topColor: "#d8432f", bottom: "shorts", bottomColor: "#2f4f8a", extras: [], build: "slim", voice: "small boy, whispering" },
     { id: "nana", name: "নানা", gender: "male", age: "old", skin: "#c08a5e", hair: "bald", hairColor: "#d8d4cc", top: "panjabi", topColor: "#2f8f7a", bottom: "lungi", bottomColor: "#7a4a8a", extras: ["glasses", "beard"], build: "average", voice: "old man, dry and calm" },
   ],
+  things: [room],
   scenes: [
     scene("রাত তিনটা", "তিনটায়", "রাত তিনটায় পুরনো গেমটা নিজে নিজেই চালু হলো।", "", [{ who: "rafi", mood: "worried", pose: "idle" }]),
     scene("এ তো আমাদের ঘর!", "আমাদের", "নানা! টিভির ভেতরে তো আমাদের এই ঘরটাই!", "rafi", [{ who: "rafi", mood: "shock", pose: "point" }]),
@@ -19,7 +28,7 @@ export const RETRO_SAMPLE = {
   ],
   staging: {
     seed: 8128,
-    sets: [{ place: "room", light: "lit", wall: "#8f6f8a", floor: "#8a5a3c", backdrop: "none", pieces: [{ id: "tv", kind: "tv", x: 50 }, { id: "door", kind: "door", x: 14 }], recipe: { id: "bedroom", time: 3 } }],
+    sets: [{ place: "room", light: "lit", wall: "#8f6f8a", floor: "#8a5a3c", backdrop: "none", pieces: [{ id: "tv", kind: "tv", x: 50, thing: "onscreen" }, { id: "door", kind: "door", x: 14 }], recipe: { id: "bedroom", time: 3 } }],
     shots: [
       { set: 0, cam: wide, setKeys: on, actors: { rafi: [{ t: 0, at: "@690,1620", pose: "stand", face: -1, mood: "worried", by: "cut" }, { t: 0.55, pose: "think" }] } },
       { set: 0, cam: near, setKeys: on, actors: { rafi: [{ t: 0, pose: "point", face: -1, mood: "shock" }] }, say: "rafi" },

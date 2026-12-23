@@ -6,7 +6,7 @@ import type { ActorNow, Play } from "../../play";
 import { heldItem, type ActorDraw, type Held } from "../../rig";
 import { wornPlace } from "../../worn";
 import type { FigNow } from "../figure";
-import { partAt, raised, recipeFor, tooHigh, unladen } from "./where";
+import { farHand, hugsIn, meets, partAt, raised, recipeFor, tooHigh, unladen, upHigh } from "./where";
 
 /**
  * The stage's side of figure.tsx: everything Stage.tsx knows about an actor in this frame, put together as a FigNow.
@@ -45,38 +45,52 @@ export function figNow(t: SceneTimeline, pl: Play, a0: ActorNow, d: ActorDraw, o
   // what is in the hand
   let held: FigNow["held"] = null;
   // nothing held is so small that the hand hides it
-  const palm = (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * px * 2.4;
+  const palm = (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * px * 3.3;
   // a mobile phone of the story is the phone every style draws well, its screen lit, not a small made-up box
   const mobile = typeof a.held === "string" && /\bmobile|smart ?phone|cell ?phone|\bphone\b|মোবাইল/i.test(`${a.held} ${t.things?.find((x) => x.id === a.held)?.what ?? ""}`) && !/old|black|receiver|land|tele|booth/i.test(`${t.things?.find((x) => x.id === a.held)?.what ?? ""}`);
   const word = mobile ? "phone" : typeof a.held === "string" ? a.held : null, most = Math.max(46, H * 0.5);
   if (o.bound < 0.5 && word) {
-    const k = Math.min(1.5, Math.max(0.5, Math.min(1.15, H / 520), palm / 100));
-    if (["phone", "book", "bookUpside", "cup", "money", "bag"].includes(word)) held = { node: <g transform={`scale(${k.toFixed(2)})`}>{o.draw.repaint(heldItem({ x: 0, y: 0 }, word as Held, { ...d, /* one calm light, the same in every cut */ screen: "#a9dcec", pose: { ...d.pose, lean: 0 } }), `hw${a.who}`)}</g>, size: (word === "bag" ? 96 : 100) * k };
-    else { const q = o.draw.thing(word, (th) => Math.min(most, Math.max(56 * k, palm, (th.height ?? 0.3) * 520 * Math.max(0.7, k), /\b(?:coins?|taka|notes?|money|cash)\b|টাকা/i.test(`${th.id} ${th.what}`) ? 104 : 0))); if (q) held = { ...q, turn: a.heldRot }; }
+    const k = Math.min(2.2, Math.max(0.5, Math.min(1.15, H / 520), palm / 100));
+    // (a story's own bag or cup, a school bag with a fish on it, a trophy, is that one and not the plain one)
+    if (["phone", "book", "bookUpside", "cup", "money", "bag"].includes(word) && (mobile || !t.things?.some((x) => x.id === word && x.parts.length))) held = { node: <g transform={`scale(${k.toFixed(2)})`}>{o.draw.repaint(heldItem({ x: 0, y: 0 }, word as Held, { ...d, /* one calm light, the same in every cut */ screen: "#a9dcec", pose: { ...d.pose, lean: 0 } }), `hw${a.who}`)}</g>, size: (word === "bag" ? 96 : 100) * k };
+    else { const q = o.draw.thing(word, (th) => th.picture ? Math.max(palm * 1.16, H * 0.39) : Math.min(most, Math.max(56 * k, palm, (th.height ?? 0.3) * 520 * Math.max(0.7, k), /\b(?:coins?|taka|notes?|money|cash)\b|টাকা/i.test(`${th.id} ${th.what}`) ? 104 : 0))); const pic = !!t.things?.find((x) => x.id === word)?.picture; const up = q && q.size < palm ? Math.min(2.6, palm / Math.max(8, q.size)) : 1; if (q) held = { ...q, ...(up > 1.02 ? { node: <g transform={`scale(${up.toFixed(2)})`}>{q.node}</g>, size: q.size * up } : {}), turn: a.heldRot, ...(pic ? { level: true } : {}) }; }
   } else if (o.bound < 0.5 && o.draw.role?.near && !body.carried.some((c) => c.grasper === 0)) held = { node: <g transform={`scale(${Math.min(1.1, H / 520).toFixed(2)})`}>{o.draw.role.near}</g>, size: 110 };
   // a hand at work goes to the point as it is drawn: somebody's own cheek, or a thing of the set
-  const touch = pl.touch?.[a.who], reach: FigNow["reach"] = [];
-  if (touch && (touch.k ?? 0) > 0.02 && touch.part !== "foot" && !a.ride && !(a.thingPx && body.form !== "upright") && !pl.shot.travel) {
-    const [id, part] = (touch.target ?? "").split("."), who = id === "self" ? a0 : pl.actors.find((q) => q.who === id), side = who && part === "hand" && who.at && who !== a0 && Math.abs(who.x + who.at.handF.x - a.x) < Math.abs(who.x + who.at.hand.x - a.x) ? "handF" : part, p = who && side ? (part === "hand" && who !== a0 ? workingHand(t, pl, who) : null) ?? partAt(who, side) : null;
+  // (a hand that is taken comes up to the one that takes it)
+  const taken = pl.touch?.[a.who] ? undefined : Object.entries(pl.touch ?? {}).find(([w, q]) => w !== a.who && q.target === `${a.who}.hand` && (q.k ?? 0) > 0.02 && !!pl.actors.find((x) => x.who === w && a0.at && meets(a0, x, "hand")));
+  const touch = pl.touch?.[a.who] ?? (taken ? { ...taken[1], target: `${taken[0]}.hand`, part: undefined } : undefined), reach: FigNow["reach"] = [];
+  const hug = o.bound < 0.5 ? hugsIn(pl.touch, pl.actors).get(a.who) : undefined, dear = hug && pl.actors.find((q) => q.who === hug.with), far1 = !hug && o.bound < 0.5 && farHand(t, a, pl.shot.steps);
+  // (the near arm hangs: the stage's own rig had sent that one)
+  const over = !far1 && o.bound < 0.5 && upHigh(a0, touch) && body.form === "upright" && body.limbs.filter((l) => l.use === "arm").length > 1;
+  if (far1 || over) a.pose = { ...a.pose, armN: [14, 22] };
+  if (hug && dear?.at) {
+    // both hands lie on the other one's back, as high as their own chest and never above the other's shoulders; what they held is out of the way
+    const y = Math.min(dear.y + dear.at.belly.y, Math.max(dear.y + dear.at.chest.y + dear.at.r * 0.25, a.y + (a0.at?.chest.y ?? -0.6 * H) + dear.at.r * 0.3)), x = dear.x + a.face * dear.at.half * 0.3; if (hug.k > 0.4) held = null;
+    reach.push({ by: 0, at: { x, y }, k: hug.k, long: 1.5 }, { by: 1, at: { x: x + a.face * 14, y: y + dear.at.r * 0.35 }, k: hug.k, long: 1.5 });
+  } else if (touch && (touch.k ?? 0) > 0.02 && touch.part !== "foot" && !a.ride && !(a.thingPx && body.form !== "upright") && !pl.shot.travel) {
+    let half: { x: number; y: number } | null = null; const [id, part0] = (touch.target ?? "").split("."), /* (two who reach for each other at the same time meet, whatever part was named) */ part = part0 === "hip" && pl.touch?.[id]?.target?.startsWith(`${a.who}.`) && (pl.touch[id].k ?? 0) > 0.02 ? "hand" : part0, who = id === "self" ? a0 : pl.actors.find((q) => q.who === id), side = who && part === "hand" && who.at && who !== a0 && Math.abs(who.x + who.at.handF.x - a.x) < Math.abs(who.x + who.at.hand.x - a.x) ? "handF" : part, p = who && side ? (half = who !== a0 && a0.at ? meets(a0, who, part) : null) ?? (part === "hand" && who !== a0 ? workingHand(t, pl, who) : null) ?? partAt(who, side) : null;
     // on another one's cheek the hand lies along the jaw, from their front: the eyes and the mouth stay free
-    if (p && who && who !== a0 && part === "cheek" && who.at && (a.x - who.x) * who.face > 0) { p.x += who.face * who.at.r * 0.3; p.y += who.at.r * 0.42; }
+    if (p && who && who !== a0 && /^(?:cheek|ear|face|earN)$/.test(part ?? "") && who.at && (a.x - who.x) * who.face > 0) { p.x = who.x + who.at.head.x + who.face * who.at.r * (held ? 1.3 : 1.05); p.y = who.y + who.at.head.y + who.at.r * 0.67; }
     // nobody dives after a point their arm is too short for: the hand goes that way, as far as it gets with a small lean
     const far = p ?? touch.at, sh = { x: a.x + (a0.at?.chest.x ?? 0), y: a.y + (a0.at?.chest.y ?? -0.7 * H) }, arm = body.limbs.find((l) => l.use === "arm"), long = Math.max(0.24 * H, (arm ? arm.seg.reduce((s, v) => s + v, 0) : 0.3) * px * 1.22), l = Math.hypot(far.x - sh.x, far.y - sh.y), q = Math.min(1, long / Math.max(1, l));
-    const at = who === a0 ? far : { x: sh.x + (far.x - sh.x) * q, y: sh.y + (far.y - sh.y) * q }, by = touch.part === "grasper2" ? (1 as const) : (0 as const);
+    const at = who === a0 || half ? { ...far } : { x: sh.x + (far.x - sh.x) * q, y: sh.y + (far.y - sh.y) * q }, by = touch.part === "grasper2" || far1 || over || /* (whoever takes a thing with something in their hand already takes it with the other one) */ (half && held && pl.shot.actions?.some((x) => x.kind === "give" && x.to === a.who)) ? (1 as const) : (0 as const);
     // held up high by somebody whose arm is shorter than their head is tall: straight up past the back of the head, as far as it takes to be over it
-    let long2: number | undefined; if (id === "up" && a0.at) { const top = { x: a.x + a0.at.head.x - a.face * a0.at.r * 0.45, y: a.y + a0.at.top.y - (held ? held.size * 0.2 : 8) }, need = Math.hypot(top.x - sh.x, top.y - sh.y), own = arm ? arm.seg.reduce((s, v) => s + v, 0) * px : long; if (own * 1.15 < need) { at.x = top.x; at.y = top.y; long2 = Math.min(2.1, need / own + 0.1); } }
+    let long2: number | undefined; const stretch = half ? 1.7 : far1 ? 1.5 : 0; if (stretch) { const own = arm ? arm.seg.reduce((s, v) => s + v, 0) * px : long, k = Math.min(1, (own * stretch) / Math.max(1, l)); at.x = sh.x + (far.x - sh.x) * k; at.y = sh.y + (far.y - sh.y) * k; if (l > own * 1.1) long2 = Math.min(1.8, l / own + 0.1); }
+    if (id === "up" && a0.at) { const top = { x: a.x + a0.at.head.x - a.face * a0.at.r * 0.45, y: a.y + a0.at.top.y - (held ? held.size * 0.2 : 8) }, need = Math.hypot(top.x - sh.x, top.y - sh.y), own = arm ? arm.seg.reduce((s, v) => s + v, 0) * px : long; if (own * 1.15 < need) { at.x = top.x; at.y = top.y; long2 = Math.min(2.1, need / own + 0.1); } }
     // a call: short arms on a big head stretch as far as the jaw, or the receiver would lie on the chest
     if (who === a0 && part === "ear" && a0.at) { const own = arm ? arm.seg.reduce((s, v) => s + v, 0) * px : long, need = Math.hypot(a.x + a0.at.head.x - sh.x, a.y + a0.at.head.y + a0.at.r * 0.5 - sh.y) + a0.at.r * 0.5; if (own * 1.15 < need) long2 = Math.min(2.1, need / own + 0.15); }
     // a face far above their own: the arm goes out in front, no higher than their own chin, and the tall one bends to it (where.ts bow)
-    if (who && who !== a0 && touch.target && tooHigh(pl.actors, a0.who, touch.target)) { const lid = a.y + (a0.at ? a0.at.mouth.y : -0.74 * H); if (at.y < lid) { at.y = lid; at.x = sh.x + (Math.sign(far.x - sh.x) || a.face) * Math.sqrt(Math.max(0, long ** 2 - (lid - sh.y) ** 2)); } }
+    if (who && who !== a0 && touch.target && tooHigh(pl.actors, a0.who, touch.target)) { const lid = a.y + (a0.at ? a0.at.chin.y + a0.at.r * 0.35 : -0.7 * H); if (at.y < lid) { at.y = lid; at.x = sh.x + (Math.sign(far.x - sh.x) || a.face) * Math.sqrt(Math.max(0, long ** 2 - (lid - sh.y) ** 2)); } }
     // on its way back the hand comes down past the point it touched to its own side, not up through the other one's face on the stage's straight arm
     const k0 = Math.min(1, touch.k ?? 1), k = who === a0 || !who ? k0 : Math.min(1, k0 * 6), low = who && who !== a0 && at.y > sh.y ? 1 - k0 : 0; if (low > 0) { at.x += (a.x + a.face * 0.16 * H - at.x) * low; at.y += (a.y - 0.4 * H - at.y) * low; }
     // what is shown to a face stops in front of it, where it can be seen
     // (a length of it before the face and no higher than the chin: never laid over an eye)
-    if (held && who && who !== a0 && /mouth|face|eyes|nose/.test(part ?? "")) { const to = Math.sign(at.x - a.x || a.face), g = who.at; if (g) { const edge = who.x + g.head.x - to * (g.r * 1.1 + held.size * 0.6 + 10), low = who.y + g.chin.y + held.size * 0.3; at.x += ((at.x - edge) * to > 0 ? edge - at.x : 0) * k; at.y += Math.max(0, low - at.y) * k; } else at.x -= to * (28 + held.size * 0.55) * k; }
+    // (and it is no bigger than the head of whoever it is for: a big man's phone before a tiny granny)
+    if (held && who?.at && who !== a0 && held.size > who.at.r * 2) { const q = Math.max(0.45, (who.at.r * 2) / held.size), s = 1 - (1 - q) * k; held = { ...held, node: <g transform={`scale(${s.toFixed(3)})`}>{held.node}</g>, size: held.size * s }; }
+    if (held && who && who !== a0 && /mouth|face|eyes|nose/.test(part ?? "")) { const to = Math.sign(at.x - a.x || a.face), g = who.at; if (g) { const edge = who.x + g.head.x - to * (g.r * 1.1 + held.size * 0.6 + 10), low = who.y + g.chin.y + held.size * 0.12; at.x += ((at.x - edge) * to > 0 ? edge - at.x : 0) * k; at.y += Math.max(0, low - at.y) * k; } else at.x -= to * (28 + held.size * 0.55) * k; }
     reach.push({ by, at, k, ...(long2 ? { long: long2 } : {}), ...(who === a0 && part === "ear" ? { ear: word && /handset|receiver/i.test(word) ? "mid" as const : true } : {}), ...(who && who !== a0 && /cheek|face|eyes|nose|chin|forehead/.test(part ?? "") ? { face: true } : {}), ...(who?.at && who !== a0 && part === "ear" ? { beside: { x: who.x + who.at.head.x + Math.sign(a.x - who.x) * who.at.r * 1.5, y: who.y + who.at.head.y + who.at.r * 0.8 } } : {}) }); if (touch.part === "graspers") reach.push({ by: 1, at: { x: at.x + a.face * 16, y: at.y + 10 }, k, ...(who === a0 && part === "ear" ? { ear: true } : {}) });
   }
   const stain = a0.worn?.some((w) => w.kind === "stain"), worn = a0.worn?.filter((w) => w.kind !== "stain").map((w) => ({ key: w.kind, joint: ({ head: "head", neck: "neck", haN: "hand", chest: "shoulder" } as const)[wornPlace(w, 1).joint], node: (r: number) => { const q = wornPlace(w, r); return <g transform={`translate(${q.dx.toFixed(1)} ${q.dy.toFixed(1)})`}>{o.draw.worn(w.thing, w.kind, q.px)}</g>; } }));
   const below = a.pose.hip < 100 && !a.ride ? Math.min(Math.max(0, GROUND - a.y), 0.26 * px) : undefined;
-  return { now: { recipe, a, talk: o.talk, blink: o.blink, sec: pl.g / fps, floorPx: below && below > 30 ? below : undefined, reach, held, worn, stain }, y: a.y };
+  return { now: { recipe, a, talk: o.talk, blink: o.blink, sec: pl.g / fps, ...(far1 ? { by: 1 as const } : {}), floorPx: below && below > 30 ? below : undefined, reach, held, worn, stain }, y: a.y };
 }
