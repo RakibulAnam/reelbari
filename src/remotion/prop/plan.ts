@@ -177,7 +177,7 @@ export function propFor(what: unknown, opts: PropOpts = {}): PropPlan {
   for (const [k, sk] of Object.entries(built.sockets ?? {})) if (sk && Number.isFinite(sk.x) && Number.isFinite(sk.y)) sockets[k] = sk;
   if (def.hold && !sockets.grip) sockets.grip = SOCK_HOLD_DEFAULT(built);
   const ov = applyStates(prims, state, { seed, id: def.id, w: built.w, h: built.h, foot: def.foot, inside: sockets.inside ?? sockets.mouth });
-  const under = [...(def.foot === "ground" || def.foot === "table" ? [floorShadow(built.w)] : []), ...ov.under];
+  const under = [...(def.foot === "ground" || def.foot === "table" ? [floorShadow(built.w)] : []), ...(built.under ?? []), ...ov.under];
 
   const params = v.params;
   const signature = `${def.id}:${hash32(stableJson({ ...params, ...Object.fromEntries(Object.entries(state).map(([k, x]) => [`s.${k}`, x])) })).toString(36)}`;

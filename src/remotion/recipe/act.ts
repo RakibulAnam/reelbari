@@ -22,26 +22,34 @@ export type Speech = { /** 0..1 */ talk?: number; blink?: boolean; /** seated: h
 /** What an actor of the stage is doing, for its body. Thrown together from numbers only; never throws. */
 export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
   const p = a.pose, u = unitPx(a, b), settle = clamp((BASE_HIP - p.hip) / (BASE_HIP - 20));
-  const post: Post = a.ride ? (a.ride.stand ? "stand" : "ride") : Math.abs(p.lean) > 55 ? "lie" : p.hip < BASE_HIP * 0.62 ? (p.legN[1] < -40 ? "ground" : "sit") : "stand";
+  // one shin back along the floor, the other foot planted: down on one knee, which the legs do standing (solve.ts)
+  const kneels = p.hip > BASE_HIP * 0.36 && p.legN[0] > 50 && p.legF[1] < -55;
+  const post: Post = a.ride ? (a.ride.stand ? "stand" : "ride") : Math.abs(p.lean) > 55 && !kneels ? "lie" : p.hip < BASE_HIP * 0.62 && !kneels ? (p.legN[1] < -40 ? "ground" : "sit") : "stand";
   const out: Acting = { post, settle: post === "lie" ? smoothLie(p.lean) : post === "ride" ? 1 : post === "stand" ? 0 : settle, pose: p, mood: a.mood, look: a.look, talk: s.talk ?? 0, blink: s.blink };
   if (s.floorPx !== undefined) out.seat = Math.max(0, s.floorPx / u);
   if (a.walking) out.walk = { dist: (a.x * a.face) / u, k: clamp(Math.min(a.moveT * 10, (1 - a.moveT) * 10)), run: a.stride?.gait === "run" };
   if (typeof a.held === "string" && a.held) out.hold = [{ what: a.held }];
   if (a.lift?.dy) out.lift = 0; // the stage has already lifted the spot
+  // (a deck is as high as the vehicle is big, not as somebody's legs are long: they stand on it, never in the air above)
+  if (a.ride?.stand && p.hip > BASE_HIP) out.pose = { ...p, hip: BASE_HIP };
   if (a.ride) {
     // the vehicle is drawn, so its bar and pedals are points of the picture: found again on the body as it is turned there.
     // Somebody standing at an oar stands on the deck; a seat may be a little higher than the spot
-    const r = a.ride, k = a.tall && a.tall > 0 ? a.tall / GROWNUP : 1 / GROWNUP, up = r.stand ? 0 : Math.max(0, (-r.hip.y - 20) * k), v: View = { yaw: r.stand ? 62 : RIDE_YAW };
+    const r = a.ride, k = a.tall && a.tall > 0 ? a.tall / GROWNUP : 1 / GROWNUP, up0 = r.stand ? 0 : Math.max(0, (-r.hip.y - 20) * k), v: View = { yaw: r.stand ? 62 : RIDE_YAW };
     const P = (q: { x: number; y: number }, x: number): P3 => fromPicture(q.x * k, -q.y * k, v, x), arm = b.limbs.find((l) => l.use === "arm"), wide = Math.min(0.09, Math.max(0.03, Math.abs(arm?.at[0] ?? 0) * 0.5));
+    // legs too short for the pedals: the rider slides forward off the saddle and down, towards the crank, until the lower
+    // pedal is within a leg (measured to the crank's lowest point, so nobody bobs as it turns), but never so far that the bar comes up before the face
+    const leg = b.limbs.find((l) => l.use === "leg" && l.seg.length === 2); let up = up0, slide = 0;
+    if (r.crank && leg && !r.stand) { const c = P({ x: r.crank.x, y: r.crank.y + r.crank.r }, leg.at[0]), y = up0 + b.spine.n * b.spine.seg * 0.09, long = (leg.seg[0] + leg.seg[1]) * STRETCH, dy = y - c[1], dz = c[2], d = Math.hypot(dy, dz), over = Math.min(d - long, 0.42 * b.H, r.bar ? (Math.max(0, up0 + b.spine.n * b.spine.seg * 0.62 - P(r.bar, 0)[1]) * d) / Math.max(0.05, dy) : 9); if (over > 0) { up = up0 - (over * dy) / d; slide = (over * dz) / d; } }
     const rests = r.crank ? pedalsAt(r.crank, r.phase) : r.rest ? [r.rest, { x: r.rest.x - 14, y: r.rest.y }] : null, on = (q: { x: number; y: number }, x: number): P3 => { const p = P(q, x); return [p[0], p[1] - up, p[2]]; };
     out.lift = up; if (!r.stand) out.seat = Math.max(0.05, rests ? -Math.min(on(rests[0], 0)[1], on(rests[1], 0)[1]) : 0.2);
-    out.ride = rests ? { rests: [on(rests[0], -0.04), on(rests[1], 0.04)] } : {};
+    out.ride = rests ? { rests: [on(rests[0], -0.04), on(rests[1], 0.04)], ...(slide ? { back: -slide } : {}) } : {};
     if (r.bar) {
       // an oar is long: somebody small holds it lower, in front of the chest and not of the face
       const low = (q: P3): P3 => (r.stand ? [q[0], Math.min(q[1], b.spine.hip + b.spine.n * b.spine.seg * 0.6), q[2]] : q), near = low(P(r.bar, -wide)), far = low(P(r.bar2 ?? r.bar, wide)), G = b.girth(0.35);
       out.reach = [...(r.keepNear ? [] : [{ by: 0 as const, to: near }]), { by: 1 as const, to: far }];
       // a big belly sits further back, so its hands still find the bar in front of it
-      out.ride.back = b.form === "upright" && !r.stand ? clamp(G.rz + G.cz + (arm?.end ?? 0) - Math.min(near[2], far[2]), 0, 0.24 * b.H) : 0;
+      out.ride.back = b.form === "upright" && !r.stand ? clamp(G.rz + G.cz + (arm?.end ?? 0) - Math.min(near[2], far[2]), 0, 0.24 * b.H) - slide : 0;
     }
   }
   return out;

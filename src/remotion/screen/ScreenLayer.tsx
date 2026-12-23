@@ -1,6 +1,8 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { FONT_STACK } from "../fonts";
+import { artStyle } from "../stage/styles/registry";
+import { styleLook } from "../looks";
 import type { Scene, SceneTimeline, Screen, ScreenItem } from "../schema";
 import { localizeDigits } from "../utils";
 import {
@@ -217,6 +219,10 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
     );
   })() : null;
 
+  // a style whose material is not paint (thread) lays its own cloth behind the device and sews the rest
+  const art = styleLook(timeline.template).threeD ? null : artStyle(timeline.template);
+  const inHand = (n: React.ReactNode) => (art?.paint?.tree ? art.paint.tree(n, { dark, uid }, "screen") : n);
+
   // ── the backdrop ──
   const cy = geo.cy;
   const theme = timeline.theme;
@@ -330,8 +336,9 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
           <clipPath id={`${uid}-clip`}><rect x={0} y={0} width={S.w} height={S.h} rx={S.rx} /></clipPath>
         </defs>
 
-        {backdrop}
-        {halo}
+        {art?.board ? art.board(uid, dark) : backdrop}
+        {inHand(<>
+        {art?.board ? null : halo}
         {desk}
 
         <g transform={`translate(${540 + tx} ${cy + ty}) rotate(${rot}) scale(${scale * (sc.device === "phone" ? 1.08 : 1)})`}>
@@ -385,6 +392,8 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
         {L.style !== "ink" ? <rect width={1080} height={1920} fill={`url(#${uid}-shade)`} /> : null}
         {bump > 0 && L.style !== "ink" ? <rect width={1080} height={1920} fill={fill} opacity={0.22 * bump} /> : null}
         {cracked && crackK < 5 ? <rect width={1080} height={1920} fill="#ffffff" opacity={0.5 * (1 - crackK / 5)} /> : null}
+        </>)}
+        {art?.board ? art.frame?.(dark) : null}
       </svg>
     </AbsoluteFill>
   );

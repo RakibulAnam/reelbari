@@ -23,7 +23,7 @@ import {
  */
 
 // ───────────── colour ─────────────
-export type TravelLook = { ink: string; line: number; fill: "solid" | "pale"; paper: string };
+export type TravelLook = { ink: string; line: number; fill: "solid" | "pale"; paper: string; /** a style that draws what goes by itself (styles/common.tsx roadItem) */ item?: (it: TravelItem) => React.ReactNode | undefined };
 export const TRAVEL_LOOKS: Record<"flat" | "stick" | "doodle", TravelLook> = {
   flat: { ink: "#1d1b2e", line: 4, fill: "solid", paper: "#ffffff" },
   stick: { ink: "#222222", line: 4, fill: "pale", paper: "#fbfaf5" },
@@ -256,6 +256,7 @@ function smallLaunch(k: Ctx, scale = 1): React.ReactNode {
 
 /** one item of a layer, drawn at its base point (the caller translates) */
 function drawItem(it: TravelItem, k: Ctx): React.ReactNode {
+  const own = k.look.item?.(it); if (own !== undefined) return <g data-own="1">{own}</g>;
   switch (it.kind) {
     // the far line: silhouettes only, pale with haze
     case "skyline": return <g>{[0, 1, 2].map((j) => { const w = 70 + rand(it.i, `w${j}`) * 60, h = 140 + rand(it.i, `h${j}`) * 260; return <rect key={j} x={-120 + j * 80} y={-h} width={w} height={h + 4} fill={k.c(j % 2 ? k.P.far : k.P.mid)} />; })}</g>;
@@ -330,6 +331,8 @@ export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5): React.
     case "rickshaw": return (
       <g>
         {wheel(k, -60, -95, 95, turn)}{wheel(k, 285, -70, 70, turn)}
+        {/* the footboard in front of the bench */}
+        <path d="M30 -158 L66 -108 H128 V-94 H52 L8 -146 Z" fill={k.c("#8a5a34")} {...S(k.st)} />
         <path d="M-150 -170 H40 L60 -140 H-140 Z" fill={k.c("#3fa3d8")} {...S(k.st)} />
         <path d="M-150 -170 L-160 -260 H20 L40 -170" fill={k.c("#e45b5b")} {...S(k.st)} />
         <path d="M-170 -260 Q-150 -420 10 -400 Q60 -380 70 -300 L20 -260 Z" fill={k.c("#2f2f6a")} {...S(k.st)} />
@@ -344,11 +347,15 @@ export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5): React.
     );
     case "cycle": return (
       <g>
-        {wheel(k, -110, -85, 85, turn)}{wheel(k, 150, -85, 85, turn)}
-        <path d="M-110 -85 L-10 -88 L60 -200 L-50 -200 Z M-50 -200 L-110 -85 M60 -200 L150 -85 M-50 -200 L-60 -225 M60 -200 L68 -258 L96 -256" fill="none" stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
+        {wheel(k, -126, -104, 104, turn)}{wheel(k, 176, -104, 104, turn)}
+        <path d="M-126 -104 L-10 -88 L72 -206 L-46 -196 Z M-46 -196 L-10 -88 M72 -206 L176 -104 M-46 -196 L-60 -225" fill="none" stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
+        {/* the stem goes up in front of the hands and the bar comes back through them, its grip sticking out behind: seen past a fist, however big */}
+        <path d="M72 -206 L118 -282" stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinecap="round" fill="none" /><path d="M118 -282 Q160 -296 156 -270 Q148 -250 56 -254" fill="none" stroke={k.c("#2b2b33")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" /><path d="M74 -254 H50" stroke={k.look.ink} strokeWidth={15} strokeLinecap="round" />
         <path d="M-85 -232 h50" stroke={k.look.ink} strokeWidth={12} strokeLinecap="round" />
-        <path d="M-190 -150 H-110" stroke={k.c(k.P.metal)} strokeWidth={8} />
-        <path d="M-10 -88 L-110 -85" stroke={k.look.ink} strokeWidth={3} strokeDasharray="7 5" />
+        {/* the rack over the back wheel, on its two stays: whoever comes along sits on it */}
+        <path d="M-226 -222 H-74 M-214 -220 L-126 -104 M-160 -220 L-126 -104" fill="none" stroke={k.c(k.P.metal)} strokeWidth={8} strokeLinecap="round" />
+        <path d="M-216 -229 H-116" stroke={k.look.ink} strokeWidth={11} strokeLinecap="round" />
+        <path d="M-10 -88 L-126 -104" stroke={k.look.ink} strokeWidth={3} strokeDasharray="7 5" />
         {crank(k, -10, -88, 30, turn)}
       </g>
     );
@@ -594,7 +601,7 @@ export const TravelCarrier: React.FC<TravelProps> = ({ travel, t, durSec, seed, 
   if (travel.carrier === "feet") return null;
   const a = carrierAnchor(travel), P = PAL[travel.light] ?? PAL.day;
   const k = ctxFor(P, look, "near", t * durSec, travel.light === "night");
-  return <g transform={`${rideTransform(travel, now)} translate(${a.x} ${a.y}) scale(${travel.dir} 1)`}>{drawVehicle(travel.carrier, k, now.dist, 0.4)}</g>;
+  return <g transform={`${rideTransform(travel, now)} translate(${a.x} ${a.y}) scale(${travel.dir * (travel.big ?? 1)} ${travel.big ?? 1})`}>{drawVehicle(travel.carrier, k, now.dist, 0.4)}</g>;
 };
 
 /** the SVG transform of the ride (bounce and sway about the carrier's base): wrap the carrier and its riders in it */

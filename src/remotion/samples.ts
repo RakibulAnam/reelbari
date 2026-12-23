@@ -1,6 +1,11 @@
 import type { SceneTimeline, TemplateId } from "./schema";
 import { SceneTimelineSchema } from "./schema";
 import { LOOKS } from "./looks";
+import { CLAY_SAMPLE } from "./looks/clay.sample";
+import { LIGHT_SHADOW_SAMPLE } from "./looks/lightShadow.sample";
+import { HALFTONE_COMIC_SAMPLE } from "./looks/halftoneComic.sample";
+import { RETRO_SAMPLE } from "./looks/retro3d.sample";
+import { RUBBER_SAMPLE } from "./looks/rubberHose.sample";
 
 
 const raw: Partial<Record<TemplateId, object>> = {
@@ -330,6 +335,11 @@ const raw: Partial<Record<TemplateId, object>> = {
       }
     ]
   },
+  clay: CLAY_SAMPLE,
+  lightShadow: LIGHT_SHADOW_SAMPLE,
+  halftoneComic: HALFTONE_COMIC_SAMPLE,
+  rubberHose: RUBBER_SAMPLE,
+  retro3d: RETRO_SAMPLE,
 };
 
 export const SAMPLE_TIMELINES = Object.fromEntries(
@@ -342,6 +352,8 @@ export const SAMPLE_TIMELINES = Object.fromEntries(
  * English reel that falls back to its style's sample is spoken and captioned in English, not Bangla.
  */
 const EN: Record<string, string> = {
+  // the quilt
+  "উড়ে যাওয়া পাখি": "The bird that flew away", "দাদি": "Grandma", "পুতুল": "Putul", "দাদির কাঁথা": "Grandma's quilt", "দাদি সারা শীত একটা কাঁথা সেলাই করলেন।": "Grandma stitched one quilt all winter.", "কাঁথা": "quilt", "পাখিটা কোথায়?": "Where is the bird?", "দাদি, কাঁথার লাল পাখিটা কোথায় গেল?": "Grandma, where did the red bird on the quilt go?", "পাখি": "bird", "ওই যে!": "There!", "ওই যে! শেষ ফোঁড়টা দিতে ভুলে গেছি।": "There it is! I forgot the last stitch.", "ওই": "There", "উড়তে দাও": "Let it fly", "থাক দাদি, ও উড়ুক।": "Leave it, Grandma. Let it fly.", "উড়তে": "fly",
   "এক টাকার জাদু": "The One-Taka Trick", "রাফি": "Rafi", "টিয়া": "Tia",
   "আজও চিপস!": "Chips again!", "চিপস": "chips", "আজও টাকাটা দিয়ে চিপস কিনব!": "I'm buying chips with my coin again today!",
   "এক টাকা রোজ": "One taka a day", "রোজ": "every", "আমি রোজ এক টাকা বোতলে রাখি।": "I put one taka in a bottle every day.", "১ টাকা": "1 taka",

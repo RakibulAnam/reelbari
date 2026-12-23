@@ -43,6 +43,8 @@ const CARRIER_HOME: Record<Carrier, Region[]> = { feet: ["village"], rickshaw: [
 
 export type Travel = {
   carrier: Carrier;
+  /** the carrier drawn this many times its size (phase2.ts sets it, for a style whose people have bodies of their own) */
+  big?: number;
   /** regions in the order they pass (at most 4); one region loops for the whole shot */
   through: Region[];
   /** ground speed, stage px per second (> 0) */
@@ -55,6 +57,10 @@ export type Travel = {
   traffic: number;
   /** a speed curve over the shot: multiplies `speed` (a bus pulling away, a launch slowing to the ghat) */
   speedKeys?: { t: number; v: number; ease?: Ease }[];
+  /** who rides or drives it, and everybody the words put on it (cast ids); left out, the seating decides (figure/ride.ts aboard) */
+  driver?: string; riders?: string[];
+  /** the ride of the shot before, going on while they talk */
+  goesOn?: boolean;
 };
 
 // ───────────── lenient reading ─────────────
@@ -97,6 +103,9 @@ export function readTravel(raw: unknown): Travel | null {
       const ks = r.speedKeys.filter((k): k is Record<string, unknown> => !!k && typeof k === "object").map((k) => ({ t: clamp(fin(k.t, 0), 0, 1), v: clamp(fin(k.v, 1), 0, 3) })).sort((a, b) => a.t - b.t).slice(0, 8);
       if (ks.length) out.speedKeys = ks;
     }
+    if (typeof r.driver === "string" && r.driver) out.driver = r.driver.slice(0, 40);
+    if (Array.isArray(r.riders) && r.riders.length) out.riders = r.riders.filter((x): x is string => typeof x === "string").slice(0, 6);
+    if (r.goesOn === true) out.goesOn = true;
     return out;
   } catch {
     return null;
@@ -335,13 +344,13 @@ export const CARRIER_RIDE: Partial<Record<Carrier, RideGeo>> = {
  * little behind and higher (further back in depth, smaller), never 80 px beside the first on the same bench.
  */
 export function carrierAnchor(tr: Travel): { x: number; y: number; seats: Seat[] } {
-  const d = tr.dir, cx = W / 2, y = bedOf(tr) === "water" ? GROUND_Y - 10 : GROUND_Y;
-  const at = (dx: number, dy: number, kind: Seat["kind"], scale = 1.05): Seat => ({ x: cx + dx * d, y: y + dy, kind, scale, face: d });
+  const d = tr.dir, cx = W / 2, y = bedOf(tr) === "water" ? GROUND_Y - 10 : GROUND_Y, B = tr.big ?? 1, p = (q: { x: number; y: number }) => ({ x: q.x * B, y: q.y * B });
+  const at = (dx: number, dy: number, kind: Seat["kind"], scale = 1.05): Seat => ({ x: cx + dx * d * B, y: y + dy * B, kind, scale, face: d });
   // the driver's spot: under the ride's hip by a seated hip's height (the fit puts the hip exactly on the seat)
-  const drive = (c: Carrier, scale = 1): Seat => { const g = CARRIER_RIDE[c]!; return { ...at(g.hip.x, g.hip.y + (g.stand ? 224 : 20) * scale, g.stand ? "stand" : "drive", scale), ride: g }; };
+  const drive = (c: Carrier, scale = 1): Seat => { const g0 = CARRIER_RIDE[c]!, g: RideGeo = B === 1 ? g0 : { ...g0, hip: p(g0.hip), ...(g0.bar ? { bar: p(g0.bar) } : {}), ...(g0.bar2 ? { bar2: p(g0.bar2) } : {}), ...(g0.rest ? { rest: p(g0.rest) } : {}), ...(g0.crank ? { crank: { ...p(g0.crank), r: g0.crank.r * B } } : {}) }; if (B !== 1) { const s = at(0, 0, g.stand ? "stand" : "drive", scale); return { ...s, x: cx + g.hip.x * d, y: y + g.hip.y + (g.stand ? 224 * B : 20) * scale, ride: g }; } return { ...at(g.hip.x, g.hip.y + (g.stand ? 224 : 20) * scale, g.stand ? "stand" : "drive", scale), ride: g }; };
   switch (tr.carrier) {
-    case "rickshaw": return { x: cx, y, seats: [at(-30, -175, "sit"), at(-104, -188, "sit", 0.95), drive("rickshaw")] };
-    case "cycle": return { x: cx, y, seats: [drive("cycle"), at(-150, -138, "sit", 0.95)] };
+    case "rickshaw": return { x: cx, y, seats: [at(-18, -176, "sit"), at(-112, -192, "sit", 0.95), drive("rickshaw")] };
+    case "cycle": return { x: cx, y, seats: [drive("cycle"), at(-164, -206, "sit", 0.95)] };
     case "cng": return { x: cx, y, seats: [at(-70, -150, "sit"), at(-122, -160, "sit", 0.96), drive("cng")] };
     case "car": return { x: cx, y, seats: [at(-110, -140, "sit", 0.9), drive("car", 0.9)] };
     case "bus": return { x: cx, y, seats: [at(-260, -250, "sit", 0.85), at(-40, -250, "sit", 0.85), drive("bus", 0.85)] };

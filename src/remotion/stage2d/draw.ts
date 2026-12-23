@@ -21,6 +21,8 @@ export type Medium = {
   paper: string;
   /** outlines in a darker shade of each part's own colour instead of ink */
   selfInk?: boolean;
+  /** a style whose material is not paint (thread) redraws the finished parts itself (thing.tsx); `k`: stage px to a canvas unit */
+  sew?: (drawing: unknown, k: number) => unknown;
 };
 
 const FONT = `"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif`;

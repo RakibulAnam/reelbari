@@ -21,6 +21,8 @@ import { containerDrop, floatAt, rainRings, rowScale, surfaceTop, waveAt, type F
 
 const f1 = (v: number) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
 /** the line colour of each 2D art style */
+/** the water of a dark place */
+const night = (p: WaterPalette) => { const m = /^#([0-9a-f]{6})$/i.exec(p.top), n = m ? parseInt(m[1], 16) : 0xffffff; return ((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255) < 260; };
 const ink = (style: StyleKey | undefined, p: WaterPalette, dark?: boolean) => (style === "doodle" ? "#1f3aa0" : style === "stick" ? (dark ? "#eceef6" : "#15161c") : p.line);
 
 /** the path of a region's outline at frame f, with a wavy edge on its bank (or its whole rim, for a pool) */
@@ -93,15 +95,15 @@ export const WaterBody: React.FC<WaterBodyProps> = ({ regions, frame: f, uid, st
             </defs>
             {/* a room flood leaves a wet stain on the wall just above the line */}
             {r.place === "all" ? <rect x={0} y={top - 26} width={W} height={30} fill={p.deep} opacity={0.16} /> : null}
-            <path d={d} fill={stick ? "#9fb6cc" : `url(#${id}g)`} opacity={stick ? 0.3 : doodle ? 0.55 : p.opacity} style={doodle ? { mixBlendMode: "multiply" } : undefined} />
+            {doodle ? <><path d={d} fill="#fbf5e4" /><path d={d} fill={night(p) ? "#8fa9dc" : "#a9d3f5"} opacity={0.5} /></> : <path d={d} fill={stick ? "#9fb6cc" : `url(#${id}g)`} opacity={stick ? 0.3 : p.opacity} />}
             <g clipPath={`url(#${id}c)`}>
               {/* a doodle hatches its water in pen; the others glint */}
-              {doodle ? Array.from({ length: Math.ceil((bot - top) / 34) }, (_, k) => <path key={k} d={`M${r.x0 - 20} ${f1(top + 20 + k * 34)} q60 -8 120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0`} transform={`translate(${f1(((f * r.flow * 1.5) % 120) - 60)} 0)`} stroke={line} strokeWidth={2.5} fill="none" opacity={0.35} />) : glints}
+              {doodle ? Array.from({ length: Math.min(22, Math.ceil(((bot - top) * (r.x1 - r.x0)) / 26000)) }, (_, k) => { const span = r.x1 - r.x0 + 160, y = top + 24 + rand(seed, `wy${i}.${k}`) * Math.max(10, bot - top - 40), s = rowScale(y), x = r.x0 - 80 + ((((rand(seed, `wx${i}.${k}`) * span + f * r.flow * 1.5) % span) + span) % span), q = `q${f1(14 * s)} ${f1(-13 * s)} ${f1(28 * s)} 0`; return <path key={k} d={`M${f1(x)} ${f1(y)}${q}${q}${k % 3 ? q : ""}`} stroke="#4a86cf" strokeWidth={3.6} fill="none" strokeLinecap="round" />; }) : glints}
               {rain > 0.01 ? rainRings(r, f, rain, seed).map((c, k) => <ellipse key={k} cx={f1(c.x)} cy={f1(c.y)} rx={f1(c.rx)} ry={f1(c.ry)} fill="none" stroke={p.foam} strokeWidth={2.5} opacity={c.op} />) : null}
               {foamY !== null ? <path d={`M${r.x0 - 20} ${f1(foamY)} ${Array.from({ length: Math.ceil((r.x1 - r.x0 + 40) / 54) }, (_, k) => `q14 ${k % 2 ? -7 : 7} 27 0 m27 0`).join(" ")}`} stroke={p.foam} strokeWidth={6} fill="none" strokeLinecap="round" opacity={0.75} transform={`translate(${f1(Math.sin(f / 19 + r.phase) * 10)} 0)`} /> : null}
             </g>
             {/* the bank line, in the style's own pen */}
-            <path d={d} fill="none" stroke={line} strokeWidth={style === "flat" ? 5 : 3.5} strokeLinejoin="round" opacity={r.container ? 0.9 : 0.55} />
+            <path d={d} fill="none" stroke={doodle ? "#40519b" : line} strokeWidth={doodle ? 4.4 : style === "flat" ? 5 : 3.5} strokeLinejoin="round" opacity={r.container || doodle ? 0.9 : 0.55} />
             {r.container ? <path d={regionPath({ ...r, level: 1, x0: r.x0 - 14, x1: r.x1 + 14, y0: r.y0 - 8, y1: r.y1 + 8 }, f)} fill="none" stroke={line} strokeWidth={style === "flat" ? 9 : 5} /> : null}
           </g>
         );
@@ -160,7 +162,7 @@ export const WaterCut: React.FC<WaterCutProps> = ({ uid, lineY, sink = 0, x, w, 
       </g>
       <use href={`#${src}`} clipPath={`url(#${uid}up)`} />
       {/* the surface right round the body, then the ring it pushes out */}
-      <ellipse cx={x} cy={lineY + 5} rx={rw} ry={rw * 0.18} fill={style === "stick" ? "none" : p.top} opacity={style === "doodle" ? 0.5 : 0.62} style={style === "doodle" ? { mixBlendMode: "multiply" } : undefined} />
+      <ellipse cx={x} cy={lineY + 5} rx={rw} ry={rw * 0.18} fill={style === "stick" ? "none" : style === "doodle" ? "#cfe6fa" : p.top} opacity={0.62} />
       <path d={`M${f1(x - rw)} ${f1(lineY)} q${f1(rw / 4)} ${f1(-8 - Math.sin(f / 7) * 3)} ${f1(rw / 2)} 0 t${f1(rw / 2)} 0 t${f1(rw / 2)} 0 t${f1(rw / 2)} 0`} fill="none" stroke={style === "flat" ? p.foam : line} strokeWidth={style === "flat" ? 6 : 4} strokeLinecap="round" />
       <ellipse cx={x} cy={lineY + 4} rx={f1(rw * (1 + grow * 0.5))} ry={f1(rw * (1 + grow * 0.5) * 0.17)} fill="none" stroke={style === "flat" ? p.foam : line} strokeWidth={style === "flat" ? 4 : 3} opacity={f1(0.8 * (1 - grow) * 100) / 100} />
     </g>

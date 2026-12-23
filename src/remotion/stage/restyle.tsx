@@ -7,21 +7,29 @@ import React from "react";
  * and returns how to draw it (or nothing, to leave a detail out; or several, to draw it in passes).
  */
 export type ShapeProps = Record<string, unknown> & { fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; transform?: string };
-export type Paint = (tag: string, props: ShapeProps, ctx: { dark: boolean; uid: string }) => ShapeProps | ShapeProps[] | null;
+export type Paint = {
+  (tag: string, props: ShapeProps, ctx: { dark: boolean; uid: string }): ShapeProps | ShapeProps[] | null;
+  /** a style whose material turns one shape into other elements (thread) takes the whole drawing itself */
+  tree?: (node: React.ReactNode, ctx: { dark: boolean; uid: string }, key: string) => React.ReactNode;
+};
 
 export function restyle(node: React.ReactNode, paint: Paint, ctx: { dark: boolean; uid: string }, key = "r"): React.ReactNode {
+  if (paint.tree) return paint.tree(node, ctx, key);
   if (Array.isArray(node)) return node.map((n, i) => restyle(n, paint, ctx, `${key}.${i}`));
   if (!React.isValidElement(node)) return node;
   const el = node as React.ReactElement<ShapeProps & { children?: React.ReactNode }>;
   if (typeof el.type === "function") return restyle((el.type as (p: unknown) => React.ReactNode)(el.props), paint, ctx, key);
   if (typeof el.type !== "string") return restyle(el.props.children, paint, ctx, key);
+  // drawn by the style itself already
+  if (el.props["data-own"]) return el;
   const { children, ...props } = el.props;
   const kids = el.type === "text" ? children : restyle(children, paint, ctx, key);
   if (el.type === "g" || el.type === "defs" || el.type === "clipPath") return React.createElement(el.type, { ...props, key: el.key ?? key }, kids);
   const out = paint(el.type, props, ctx);
   if (!out) return null;
   const list = Array.isArray(out) ? out : [out];
-  return list.map((p, i) => React.createElement(el.type as string, { ...p, key: `${el.key ?? key}/${i}` }, kids));
+  // (`as`: a style may answer a shape with another kind of shape, a rectangle with a path)
+  return list.map(({ as, ...p }, i) => React.createElement((as as string) ?? (el.type as string), { ...p, key: `${el.key ?? key}/${i}` }, kids));
 }
 
 // ── colour ──

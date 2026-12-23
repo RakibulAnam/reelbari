@@ -347,6 +347,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // a day in the life: the idea says so, or the lines keep the time (three or more scenes name a clock)
     const dayInLife = isDayInLife(`${idea} \n ${(t0 as { production?: { understood?: string | null } }).production?.understood ?? ""}`) || staged.scenes.filter((sc) => clockIn(`${sc.voiceover ?? ""} ${sc.onscreen ?? ""}`)).length >= 3;
     const post5: Record<string, unknown>[] = [];
+    const rides: unknown[] = [];
     const kitted = shots.map((sh, i) => {
       const { kit, kit2, kit3, kit4, kit5, ...rest } = sh;
       const bs = brief.scenes[i], sc = staged.scenes[i];
@@ -355,7 +356,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const doer = bs ? (bs.present.includes(bs.speaker) ? bs.speaker : bs.present[0]) : undefined;
       const extra = shotKit({ index: i, scene: bs, words, raw: kit, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what })), cast: people, names: (staged.characters ?? []).map((c) => ({ id: c.id, name: c.name })), doer, seed: seedN, language: t.language === "en" ? "en" : "bn" });
       const set = plans[rest.set] as (SetPlan & { recipe?: { id?: string; crowd?: string } }) | undefined;
-      const phase2 = shotKit2({ index: i, words, raw: kit2, scene: bs, place: brief.places[bs?.place ?? 0], recipe: set?.recipe?.id, crowdMod: set?.recipe?.crowd, light: set?.light, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what, use: p.order.use })), budget: budget2 });
+      const phase2 = shotKit2({ index: i, words, raw: kit2, scene: bs, place: brief.places[bs?.place ?? 0], recipe: set?.recipe?.id, crowdMod: set?.recipe?.crowd, light: set?.light, weather: rest.weather ?? null, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what, use: p.order.use })), names: names5, set: rest.set, before: i ? { travel: rides[i - 1], set: shots[i - 1].set, seen: brief.scenes[i - 1]?.seen ?? "" } : undefined, budget: budget2 }); rides[i] = phase2.travel;
       const p3 = shotKit3({ index: i, words, raw: kit3, scene: bs, people: peopleIds, alive, minors: minors3, tone: tone.tone.preset, roles: roles3, actors: rest.actors, budget: budget3 });
       const phase3 = { ...(p3.binds ? { binds: p3.binds } : {}), ...(p3.combat ? { combat: p3.combat } : {}), ...(p3.actors.length ? { actors: [...rest.actors, ...p3.actors] } : {}) };
       const p4 = shotKit4({ index: i, words, raw: kit4, scene: bs, pieces: (sets[rest.set]?.pieces ?? []).map((p) => ({ id: p.order.id, what: p.order.what, lib: libIds.has(p.order.id) })), people: peopleIds, minors: minors3, paths: ((phase2 as { paths?: { id?: string }[] }).paths ?? []).map((x) => String(x?.id ?? "")).filter(Boolean), earlier: shots.slice(0, i).map((x, j) => ({ words: brief.scenes[j]?.seen ?? "", acts: (x.actions ?? []).map((a) => String(a.kind ?? "")) })), howTo, tone: tone.tone.preset, budget: budget4 });

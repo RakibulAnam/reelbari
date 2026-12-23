@@ -338,19 +338,20 @@ export const RiseView: React.FC<RiseViewProps> = ({ box, rise, ink = INK, wall =
 
 // ═════════════════════════════ transform_set ═════════════════════════════
 
-export type TransformViewProps = { now: TransformNow; uid: string; from: React.ReactNode; to: React.ReactNode };
+export type TransformViewProps = { /** a style that is paint on paper: no hard-edged cells */ soft?: boolean; now: TransformNow; uid: string; from: React.ReactNode; to: React.ReactNode };
 /**
  * One place becoming another inside a shot: `from` and `to` are the two places drawn in stage px (the wiring draws
  * both sets; a decorated room is the same set with TransformDressing on top). Before the event only `from` shows,
  * after it only `to`; between, the new place shows through the growing mask.
  */
-export const TransformView: React.FC<TransformViewProps> = ({ now, uid, from, to }) => {
+export const TransformView: React.FC<TransformViewProps> = ({ now, uid, from, to, soft }) => {
   if (!now.started) return <>{from}</>;
   if (now.done) return <>{to}</>;
   const m = now.mask, id = `${uid}tf`;
   switch (m.kind) {
     case "circle": return <g>{from}<defs><clipPath id={id}><path d={spreadPath(m) || "M0 0 Z"} /></clipPath></defs><g clipPath={`url(#${id})`}>{to}</g></g>;
-    case "cells": return <g>{from}<defs><clipPath id={id}>{m.cells.length ? m.cells.map((c, i) => <rect key={i} x={c.x} y={c.y} width={c.w} height={c.h} />) : <rect x={0} y={0} width={0} height={0} />}</clipPath></defs><g clipPath={`url(#${id})`}>{to}</g></g>;
+    // the squares are a screen's trick: on paper, cloth or film the new light comes up softly over the old
+    case "cells": if (soft) return <g>{from}<g opacity={f1(now.p * 100) / 100}>{to}</g></g>; return <g>{from}<defs><clipPath id={id}>{m.cells.length ? m.cells.map((c, i) => <rect key={i} x={c.x} y={c.y} width={c.w} height={c.h} />) : <rect x={0} y={0} width={0} height={0} />}</clipPath></defs><g clipPath={`url(#${id})`}>{to}</g></g>;
     case "fold": { const k = m.k, sy = Math.max(0.001, Math.cos((k * Math.PI) / 2));
       // the old place folds up towards the top like a page turned up; its underside darkens as it goes
       return <g>{to}<g transform={`translate(0 0) scale(1 ${f1(sy * 1000) / 1000})`}>{from}<rect x={0} y={0} width={W} height={H} fill="#000" opacity={f1(k * 0.5 * 100) / 100} /></g></g>; }

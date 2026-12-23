@@ -141,6 +141,7 @@ export function kitFor(piece: { id: string; what: string }, indoor: boolean): st
   return null;
 }
 
+const GLAD = /হাস|হেসে|খুশি|আনন্দ|উল্লাস|নাচ|মজা|তালি|\b(?:laugh\w*|smil\w*|grin\w*|happ\w*|joy\w*|cheer\w*|danc\w*|celebrat\w*|delight\w*)\b/i;
 const MOOD_OF: Record<string, Mood> = { happy: "happy", excited: "happy", proud: "happy", laugh: "happy", sly: "deadpan", sad: "sad", crying: "sad", pain: "sad", angry: "angry", scared: "nervous", nervous: "nervous", worried: "nervous", surprised: "shock", shocked: "shock", shock: "shock", sleepy: "sleepy", tired: "sleepy", bored: "deadpan", smug: "deadpan", think: "neutral", thinking: "neutral", neutral: "neutral" };
 const beatAt = (i: number, n: number): BriefScene["beat"] => (i === 0 ? "hook" : i === n - 1 ? "payoff" : i === n - 2 && n > 3 ? "turn" : "build");
 const timeOf = (t: string | undefined): BriefPlace["time"] => (t === "night" ? "night" : t === "golden" || t === "evening" ? "evening" : "day");
@@ -233,7 +234,9 @@ export function seedBrief(t: SceneTimeline): Brief {
     const given = none ? [] : [...new Set([...(s.speaker ? [s.speaker] : []), ...(s.cast ?? []).map((c) => c.who), ...(s.present ?? [])])].filter((w) => known.has(w) && inView(s, w)).slice(0, 2);
     // a scene the writer gave nobody: whoever its line or shot names (a narrated story told over its own people)
     const present = given.length || none ? given : [...new Set(named(s))].filter((w) => known.has(w)).slice(0, 2);
-    const mood = String((s.cast ?? []).find((c) => c.who === s.speaker)?.mood ?? s.cast?.[0]?.mood ?? "neutral");
+    // the speaker's own mood; one the cast list leaves out gets nobody else's. Under a narrator's voice or in a silent shot nobody smiles unless the words themselves are glad
+    const told = !s.speaker || s.narrated === true, mood0 = String((s.cast ?? []).find((c) => c.who === s.speaker)?.mood ?? (told ? s.cast?.[0]?.mood : undefined) ?? "neutral");
+    const mood = told && MOOD_OF[mood0] === "happy" && !GLAD.test(`${s.voiceover} ${s.shot ?? ""}`) ? "neutral" : mood0;
     // a story with a group in it: whoever the line is not between is still there, watching
     const watchers = none || (people.length <= FRONT_ROW && !s.present) ? [] : people.filter((w) => !present.includes(w) && inView(s, w)).slice(0, ON_STAGE - present.length);
     return { line: s.voiceover, seen: (s.shot || s.subtext || "").slice(0, 600), speaker: s.speaker ?? "", narrated: s.narrated === true, place: where[i], present, watchers, happens: happensFromWords(`${s.voiceover} ${s.shot ?? ""}`, s.speaker ?? present[0] ?? "", t), reacts: [], emotion: MOOD_OF[mood] ?? "neutral", beat: beatAt(i, t.scenes.length), focus: present[0] ?? "", event: /knock|টোকা|কড়া নাড়|ঠক ঠক/i.test(s.voiceover) ? "knock" : "none" };

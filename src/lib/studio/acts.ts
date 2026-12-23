@@ -1,10 +1,14 @@
 import { computeTimelineMeta } from "../../remotion/meta";
 import type { SceneAct, SceneTimeline, Thing } from "../../remotion/schema";
-import { FLOOR, PIECES, W, layoutSet, topOf, type Layout, type SetPlan } from "../../remotion/stage/catalog";
+import { BASE, FLOOR, PIECES, W, layoutSet, topOf, type Layout, type SetPlan } from "../../remotion/stage/catalog";
 import { dressThing, isWorn, wornKindOf } from "../../remotion/stage/worn";
 import { STEP_KINDS } from "../../remotion/stage/types";
 import type { StepKind, ActorKey, CamKey, LayKey, LightKey, SetKey, Shot, Staging, Step, WearKey } from "../../remotion/stage/types";
-import { readPicture, type PicState } from "./picture";
+import { personRecipe, recipesOf } from "../../remotion/recipe/convert";
+import { bodyOf } from "../../remotion/recipe/body";
+import { underX } from "../../remotion/stage/steps";
+import { spiritOf } from "../../remotion/stage/spirit";
+import { closeOn, readPicture, stainedIn, type PicState } from "./picture";
 import { libraryThing } from "./things";
 
 /**
@@ -16,7 +20,7 @@ import { libraryThing } from "./things";
  */
 export type Gap = { scene: number; who: string; do: string; why: string };
 type P = { x: number; y: number };
-type St = { at: string; sit: boolean; face: 1 | -1; high?: boolean; out?: boolean; /** lying (sit is set too), asleep, or on their knees until they move */ lie?: boolean; asleep?: boolean; kneel?: boolean };
+type St = { at: string; sit: boolean; face: 1 | -1; high?: boolean; out?: boolean; /** lying (sit is set too), asleep, or on their knees until they move */ lie?: boolean; asleep?: boolean; kneel?: boolean; /** seen from afar: nobody makes room for them, and the scene's own person does not stand in front */ far?: boolean };
 const ROW = FLOOR + 370, ARM = 226;
 
 // ───────────── the words ─────────────
@@ -38,21 +42,31 @@ const IMPLIED: { id: string; re: RegExp; what: string; height: number; parts?: u
   { id: "schoolbag", re: /ব্যাগ|\bbag\b/i, what: "a cloth bag", height: 0.3 }, { id: "paper", re: /পাতা|কাগজ|\bpaper\b|\bpage\b/i, what: "a sheet of paper", height: 0.17, parts: [part("rect", 50, 56, 62, 78, "#f4ecd2", { role: "body", rot: 4 }), part("line", 50, 38, 42, 2, "#8a8372", { thick: 3, rot: 4 }), part("line", 49, 52, 42, 2, "#8a8372", { thick: 3, rot: 4 }), part("line", 48, 66, 42, 2, "#8a8372", { thick: 3, rot: 4 })] },
   { id: "sweets", re: /মিষ্টির (?:থালা|প্লেট|বাক্স)|plate of sweets/i, what: "a plate of sweets", height: 0.2, parts: [part("ellipse", 50, 80, 98, 20, "#c9d2da", { role: "body" }), part("ellipse", 50, 77, 80, 12, "#eef2f5"), ...[[30, 66], [50, 68], [70, 66], [40, 54], [60, 54], [50, 42]].map(([x, y]) => part("ellipse", x, y, 21, 17, y > 50 ? "#e8a03c" : "#f7ead0"))] },
   { id: "cashbox", re: /ক্যাশবাক্স|\bcash ?box\b/i, what: "an empty cash box, its lid hanging open", height: 0.26, parts: [part("rect", 50, 40, 88, 46, "#4f7f6a", { role: "body" }), part("rect", 50, 60, 76, 10, "#1f2b26"), part("rect", 50, 82, 88, 10, "#3d6655", { rot: 14 }), part("rect", 50, 38, 18, 12, "#e0ab2c")] },
+  { id: "cricketbat", re: /ক্রিকেট ব্যাট|ব্যাট(?:টা|টি|ে|টাকে)?(?=[\s,।]|$)|\bcricket bat\b/i, what: "a wooden cricket bat", height: 0.42 },
   { id: "envelope", re: /খাম|\benvelope\b/i, what: "a brown envelope", height: 0.17 }, { id: "torch", re: /টর্চ|\btorch\b|flashlight/i, what: "a torch", height: 0.16 }, { id: "receiver", re: /ফোন|মোবাইল|\bphone\b/i, what: "a mobile phone", height: 0.14 },
 ];
 /** what is lifted off a telephone and held to the ear; the telephone itself stays where it stands */
-const HANDSET = { id: "handset", what: "a black telephone receiver", height: 0.17, parts: [part("round", 50, 42, 88, 18, "#2b2a33", { role: "body", round: 0.5, rot: 90 }), part("round", 60, 12, 24, 20, "#3a3944", { round: 0.4 }), part("round", 60, 74, 24, 20, "#3a3944", { round: 0.4 })] };
+/** a thing held up over the head in what the picture shows */
+const UPHELD = /(?:আকাশে|উঁচু|ওপরে|উপরে|মাথার ওপর)\S*\s+(?:\S+\s+){0,2}(?:তুল|ধর)|\bhold\w* .{0,40}\b(?:up|high|overhead)\b/i;
+const HANDSET = { id: "handset", what: "a black telephone receiver", height: 0.3, parts: [part("round", 40, 36, 62, 15, "#7a2f22", { role: "body", round: 0.5, rot: 90 }), part("round", 52, 9, 34, 17, "#a8432e", { round: 0.4 }), part("round", 52, 63, 34, 17, "#a8432e", { round: 0.4 }), ...[74, 80, 86, 92, 98].map((y, i) => part("ring", 46 + (i % 2) * 5, y, 15, 9, "#8a8794", { thick: 4 }))] };
+/** old webs over somebody who has not moved for years: threads from corner to corner, and what hangs between them */
+const COBWEB = { id: "cobweb", what: "an old cobweb", height: 0.65, parts: [...[8, 41, 70, 104, 143].map((rot, i) => part("line", 50, 50, i % 2 ? 84 : 100, 2, "#d5dbe2", { thick: 1.1, rot, ...(i ? {} : { role: "body" }) })), ...[[22, 5], [42, 10], [64, 6]].map(([d, n]) => part("ring", 50 + (n - 7) * 0.4, 50, d, d * 0.86, "#d5dbe2", { thick: 1 }))] };
 const SWITCH = { id: "wallswitch", what: "a wall switch", height: 0.2, parts: [part("round", 50, 60, 62, 76, "#ece6d6", { role: "body", round: 0.12 }), part("round", 50, 60, 30, 46, "#c9c0a8", { round: 0.2 }), part("round", 50, 48, 22, 24, "#c8382c", { round: 0.3 })] };
 const STEPS3 = { id: "stonesteps", what: "stone steps", height: 0.36, parts: [part("rect", 50, 86, 100, 28, "#9b9488", { role: "body" }), part("rect", 60, 58, 80, 28, "#aaa396"), part("rect", 70, 30, 60, 28, "#bab3a5"), part("line", 50, 73, 98, 2, "#7d7669", { thick: 2 }), part("line", 60, 45, 78, 2, "#7d7669", { thick: 2 })] };
-const TANK = { id: "watertank", what: "a rooftop water tank", height: 1.05, parts: [part("round", 50, 60, 84, 78, "#2c3440", { role: "body", round: 0.14 }), part("rect", 50, 40, 86, 4, "#47525f"), part("rect", 50, 60, 86, 4, "#47525f"), part("rect", 50, 80, 86, 4, "#47525f"), part("dome", 50, 16, 60, 14, "#3a4452"), part("round", 50, 9, 24, 7, "#59646f", { round: 1 })] };
+/** a flight of stairs somebody runs up: from the floor on the left to the landing on the right */
+const STAIRS = { id: "stairs", what: "a flight of stairs", height: 0.8, parts: Array.from({ length: 7 }, (_, i) => part("rect", 50 + i * 7.15, 93 - i * 12, 100 - i * 14.3, 13, i % 2 ? "#b3aa9b" : "#c2b9aa", i ? {} : { role: "body" })) };
+const TANK = { id: "watertank", what: "a rooftop water tank, its mouth open", height: 0.7, parts: [part("round", 50, 60, 84, 78, "#2c3440", { role: "body", round: 0.14 }), part("rect", 50, 40, 86, 4, "#47525f"), part("rect", 50, 60, 86, 4, "#47525f"), part("rect", 50, 80, 86, 4, "#47525f"), part("round", 50, 23, 66, 9, "#59646f", { round: 1 }), part("dome", 91, 91, 18, 15, "#3a4452", { rot: 74 })] };
 /** drawings for story things no library has: the words, the drawing, its height against a person */
 const DRAWN: { re: RegExp; not?: RegExp; height: number; parts: unknown[] }[] = [
   { re: /door ?mat|পাপোশ/i, height: 0.24, parts: [part("ellipse", 50, 86, 98, 24, "#8a5a34", { role: "body" }), part("ellipse", 50, 85, 82, 18, "#c98d4e"), part("ellipse", 50, 85, 62, 13, "#8a5a34"), part("ellipse", 50, 85, 42, 8, "#e2b679")] },
   { re: /dictionar|অভিধান/i, height: 0.22, parts: [part("rect", 52, 60, 74, 74, "#f1e6c8"), part("rect", 47, 58, 74, 76, "#8c2f2a", { role: "body" }), part("rect", 14, 58, 9, 76, "#5e1d1a"), part("rect", 52, 42, 44, 12, "#e0ab2c"), part("rect", 52, 66, 34, 4, "#e0ab2c"), part("sheet", 84, 82, 18, 18, "#f1e6c8", { rot: 20 })] },
   { re: /\b(?:bent|crooked|old)\b.*\bstick\b/i, height: 0.5, parts: [part("round", 54, 56, 9, 88, "#8a5a34", { role: "body", rot: 4, round: 0.4 }), part("line", 55, 58, 3, 66, "#b98450", { thick: 3, rot: 4 }), part("arc", 44, 14, 30, 24, "#8a5a34", { thick: 9 }), part("ellipse", 52, 96, 12, 6, "#3a2a1c"), part("ellipse", 56, 44, 6, 8, "#5e3b20")] },
   { re: /\bbindi\b|টিপ/i, height: 0.06, parts: [part("ellipse", 50, 60, 60, 60, "#c8202c", { role: "body" }), part("ellipse", 42, 50, 16, 14, "#ef6b70")] },
-  { re: /panjabi|punjabi|পাঞ্জাবি/i, height: 0.24, parts: [part("round", 50, 64, 84, 56, "#f7f4ea", { role: "body", round: 0.12 }), part("rect", 50, 82, 84, 5, "#ddd6c4"), part("rect", 50, 70, 84, 3, "#ddd6c4"), part("arc", 50, 40, 30, 12, "#cbb98c", { thick: 4, rot: 180 }), part("line", 50, 54, 4, 26, "#cbb98c", { thick: 4 }), part("ellipse", 50, 50, 4, 4, "#8c6d2f"), part("ellipse", 50, 60, 4, 4, "#8c6d2f")] },
-  { re: /bun .*handkerchief|রুমাল/i, height: 0.18, parts: [part("blob", 50, 66, 74, 56, "#c8382c", { role: "body" }), part("triangle", 34, 32, 24, 26, "#dc5548", { rot: -30 }), part("triangle", 66, 32, 24, 26, "#dc5548", { rot: 30 }), part("ellipse", 50, 42, 18, 14, "#a52a21"), part("ellipse", 36, 66, 7, 7, "#f6dcd6"), part("ellipse", 60, 74, 7, 7, "#f6dcd6"), part("ellipse", 62, 56, 6, 6, "#f6dcd6")] },
+  // folded the way a shop folds it: a soft body of cloth with the hem turned under, a round collar with its short button strip, the sleeves folded in at the sides
+  { re: /panjabi|punjabi|পাঞ্জাবি/i, height: 0.34, parts: [part("round", 17, 40, 24, 46, "#dfe5ea", { round: 0.45, rot: 24 }), part("round", 83, 40, 24, 46, "#dfe5ea", { round: 0.45, rot: -24 }), part("round", 50, 80, 72, 26, "#cfd8df", { round: 0.5 }), part("round", 50, 52, 68, 70, "#fbf8ee", { role: "body", round: 0.34 }), part("line", 34, 66, 2, 26, "#c3ccd4", { thick: 2.2, rot: 14 }), part("line", 67, 64, 2, 30, "#c3ccd4", { thick: 2.2, rot: -12 }), part("ellipse", 50, 18, 34, 15, "#e4e8ec"), part("ellipse", 50, 17, 20, 7, "#a9b4bf"), part("line", 50, 38, 2, 30, "#c3ccd4", { thick: 2.6 }), part("ellipse", 50, 32, 4, 4, "#b98a3a"), part("ellipse", 50, 41, 4, 4, "#b98a3a"), part("ellipse", 50, 50, 4, 4, "#b98a3a")] },
+  // a tin plate as it is carried: a round of flat bread standing up over the rim and a full glass of milk beside it, so it reads from afar
+  { re: /plate .*(?:paratha|porota|ruti|roti|milk)|(?:পরোটা|দুধ)\S* .*থালা/i, height: 0.34, parts: [part("round", 73, 44, 27, 62, "#a9cfdd", { round: 0.16 }), part("round", 73, 51, 19, 44, "#fffdf6", { round: 0.14 }), part("ellipse", 73, 15, 27, 9, "#d9eef4"), part("ellipse", 36, 62, 58, 34, "#d99a4a"), part("ellipse", 35, 57, 58, 33, "#eec07a"), part("ellipse", 27, 54, 9, 6, "#b8712f"), part("ellipse", 42, 50, 10, 6, "#b8712f"), part("ellipse", 40, 63, 8, 5, "#b8712f"), part("ellipse", 50, 82, 100, 24, "#aeb6bf", { role: "body" }), part("ellipse", 50, 78, 82, 13, "#d3d9df")] },
+  { re: /bun .*handkerchief|রুমাল/i, height: 0.2, parts: [part("blob", 50, 66, 74, 56, "#c8382c", { role: "body" }), part("triangle", 34, 32, 24, 26, "#dc5548", { rot: -30 }), part("triangle", 66, 32, 24, 26, "#dc5548", { rot: 30 }), part("ellipse", 50, 42, 18, 14, "#a52a21"), part("ellipse", 36, 66, 7, 7, "#f6dcd6"), part("ellipse", 60, 74, 7, 7, "#f6dcd6"), part("ellipse", 62, 56, 6, 6, "#f6dcd6")] },
   { re: /painting|আঁকা ছবি/i, height: 0.34, parts: [part("rect", 50, 56, 88, 70, "#8a5a34", { role: "body" }), part("rect", 50, 56, 74, 56, "#a8d3e8"), part("ellipse", 66, 42, 14, 14, "#f2c64a"), part("triangle", 38, 64, 44, 36, "#4f8f5a"), part("rect", 50, 76, 74, 16, "#6fae66"), part("rect", 32, 56, 38, 70, "#e6dfcc", { rot: 0 }), part("line", 30, 42, 24, 2, "#9a9484", { thick: 3 }), part("line", 30, 54, 24, 2, "#9a9484", { thick: 3 }), part("line", 30, 66, 24, 2, "#9a9484", { thick: 3 })] },
   { re: /measuring tape|মাপার ফিতা|গজ ফিতা/i, height: 0.18, parts: [part("ring", 40, 54, 60, 60, "#eebb2e", { role: "body", thick: 16 }), part("rect", 74, 82, 46, 11, "#eebb2e", { rot: 6 }), part("line", 64, 81, 2, 8, "#23222b", { thick: 2 }), part("line", 74, 82, 2, 8, "#23222b", { thick: 2 }), part("line", 84, 83, 2, 8, "#23222b", { thick: 2 }), part("rect", 96, 84, 5, 14, "#8f979f")] },
   { re: /telephone|টেলিফোন/i, height: 0.24, parts: [part("trapezoid", 50, 72, 78, 38, "#2b2a33", { role: "body" }), part("ellipse", 50, 72, 30, 30, "#e9e2cf"), part("ellipse", 50, 72, 12, 12, "#2b2a33"), part("rect", 50, 50, 30, 10, "#2b2a33"), part("round", 50, 36, 92, 15, "#3a3944", { round: 0.5 }), part("round", 12, 44, 20, 22, "#2b2a33", { round: 0.4 }), part("round", 88, 44, 20, 22, "#2b2a33", { round: 0.4 }), part("arc", 96, 74, 16, 34, "#4b4a57", { thick: 4 })] },
@@ -74,9 +88,11 @@ const REAL: { re: RegExp; h: number; home?: "stand" | "wall" | "table" | "floor"
   { re: /trophy|ট্রফি/i, h: 0.32, home: "table" }, { re: /telephone|টেলিফোন/i, h: 0.24, home: "table" },
   { re: /standing mirror|tall .*mirror|আয়না/i, h: 0.98, home: "stand" }, { re: /door lying|wooden door|দরজা/i, h: 1.05, home: "stand" }, { re: /wall chart|world map|map on the wall|ম্যাপ/i, h: 0.62, home: "wall" }, { re: /old photo|framed old|photo of|ছবি/i, h: 0.34, home: "wall" }, { re: /chalk marks|height marks/i, h: 0.62, home: "wall" },
   { re: /television|\btv\b|টিভি/i, h: 0.42, home: "table" }, { re: /\bboat\b|নৌকা/i, h: 0.45, home: "floor" }, { re: /big .*pot|হাঁড়ি/i, h: 0.3, home: "table" }, { re: /pickle jar|বয়াম|glass jar/i, h: 0.26, home: "table" }, { re: /candle|মোমবাতি/i, h: 0.2, home: "table" }, { re: /telephone|landline/i, h: 0.2, home: "table" },
-  { re: /guitar|গিটার/i, h: 0.52 }, { re: /doormat|পাপোশ/i, h: 0.24, home: "floor" }, { re: /walking stick|\bcane\b|লাঠি/i, h: 0.5 }, { re: /phone|mobile|ফোন/i, h: 0.13 }, { re: /microphone/i, h: 0.2 }, { re: /\bkey\b|চাবি/i, h: 0.13 }, { re: /bulb|বাতি/i, h: 0.13 }, { re: /wallet|মানিব্যাগ/i, h: 0.13 }, { re: /letter|চিঠি|\bmap\b/i, h: 0.17 }, { re: /tea cup|\bcup\b/i, h: 0.12 }, { re: /exam papers|bundle/i, h: 0.2 }, { re: /basket/i, h: 0.27 }, { re: /plate|থালা/i, h: 0.2 }, { re: /\bbag\b/i, h: 0.32 },
+  { re: /guitar|গিটার/i, h: 0.52 }, { re: /doormat|পাপোশ/i, h: 0.24, home: "floor" }, { re: /walking stick|\bcane\b|লাঠি/i, h: 0.5 }, { re: /phone|mobile|ফোন/i, h: 0.13 }, { re: /microphone/i, h: 0.2 }, { re: /\bkey\b|চাবি/i, h: 0.13 }, { re: /bulb|বাতি/i, h: 0.13 }, { re: /wallet|মানিব্যাগ/i, h: 0.13 }, { re: /letter|চিঠি|\bmap\b/i, h: 0.17 }, { re: /tea cup|\bcup\b/i, h: 0.12 }, { re: /exam papers|bundle/i, h: 0.2 }, { re: /basket/i, h: 0.27 }, { re: /plate .*(?:paratha|porota|milk)/i, h: 0.34 }, { re: /plate|থালা/i, h: 0.2 }, { re: /\bbag\b/i, h: 0.32 },
 ];
 const SMALL = 0.7;
+/** the light a picture is said to be in, by the hour */
+const DAY_WORDS: [RegExp, number][] = [[/সকালের (?:রোদ|আলো)|ভোরের (?:রোদ|আলো)|morning (?:sun|light)|\bsunrise\b/i, 7.6], [/দুপুরের রোদ|midday sun|noon sun/i, 12.5], [/বিকেলের (?:রোদ|আলো)|শেষ বিকেল|afternoon (?:sun|light)|golden hour/i, 16.9], [/গোধূলি|সূর্যাস্ত|\bsunset\b/i, 17.8]];
 /** the words of a script's own props in Bangla text, by what the thing is (its id and look are English) */
 const THING_BN: [RegExp, RegExp][] = [[/helmet/i, /হেলমেট/], [/phone|mobile/i, /ফোন|মোবাইল|রিসিভার/], [/envelope/i, /খাম/], [/candle/i, /মোম/], [/basket/i, /ঝুড়ি|ঝুড়ি/], [/stick|cane/i, /লাঠি|বেত/], [/dictionary/i, /অভিধান/], [/map/i, /ম্যাপ|মানচিত্র|কাগজ/], [/mic/i, /মাইক/], [/key/i, /চাবি/], [/spoon/i, /চামচ/], [/bag/i, /ব্যাগ/], [/photo/i, /ছবি/], [/\btape/i, /ফিতা/], [/plate/i, /থালা/], [/bank ?note|taka/i, /নোট/], [/ring/i, /আংটি/], [/letter/i, /চিঠি/], [/guitar/i, /গিটার/], [/boat/i, /নৌকা/], [/mirror/i, /আয়না|আয়না/], [/\btv\b|televis/i, /টিভি/], [/jar/i, /বয়াম|বয়াম/], [/\bwig\b/i, /পরচুলা/], [/\bpot\b/i, /হাঁড়ি|হাঁড়ি/], [/\bcup\b/i, /কাপ/], [/medal/i, /মেডেল|পদক/], [/bulb/i, /বাতি/], [/painting/i, /ছবি/]];
 
@@ -150,11 +166,11 @@ const REACT: Record<string, { pose: string; sit?: string; mood: ActorKey["mood"]
 
 /** One stretch of shots in the same place, with everything that is where in it. */
 class Run {
-  g = 0; end = 0; lim = 0; hurry = 1; acts: SceneAct[] = [];
+  /** the scene that is being played */ scene = 0; g = 0; end = 0; lim = 0; /** where the scene ends */ till = 0; hurry = 1; acts: SceneAct[] = [];
   keys: { i: number; who: string; f: number; k: Omit<ActorKey, "t"> }[] = [];
   steps: (Omit<Step, "t" | "d"> & { f: number; n: number })[] = [];
   actions: { f: number; a: Record<string, unknown> }[] = []; sets: { f: number; k: Omit<SetKey, "t"> }[] = []; wears: { f: number; k: Omit<WearKey, "t"> }[] = []; lights: { f: number; k: Omit<LightKey, "t"> }[] = []; lays: { f: number; k: Omit<LayKey, "t"> }[] = [];
-  st = new Map<string, St>(); laid = new Map<string, { at: string; dx: number; wall?: boolean }>();
+  st = new Map<string, St>(); laid = new Map<string, { at: string; dx: number; wall?: boolean; /** pushed under that piece */ under?: boolean; ring?: boolean }>();
   constructor(readonly S: Studio, readonly layout: Layout, readonly shots: number[]) {}
   // ── who and what is where ──
   spot(n: string) { return this.layout.spots[n]; }
@@ -179,7 +195,7 @@ class Run {
   step(who: string, n: number, d: Step["do"], target?: string, more: Partial<Step> = {}) { const m = Math.max(6, Math.round(n * this.hurry)); if (target && target.endsWith(".hand") && this.st.get(target.split(".")[0])?.lie && target.split(".")[0] !== who) target = target.replace(".hand", ".shoulder"); this.steps.push({ f: this.g, n: m, who, do: d, ...(target ? { target } : {}), ...more }); this.g += m; }
   /** what this person is doing goes on while something else starts */
   back(n: number) { this.g = Math.max(this.lim, this.g - Math.round(n * this.hurry)); }
-  others(who: string, but?: string) { return [...this.st.entries()].filter(([w, s]) => w !== who && w !== but && !s.out).map(([w]) => ({ w, x: this.x(w), sit: this.st.get(w)!.sit })); }
+  others(who: string, but?: string) { return [...this.st.entries()].filter(([w, s]) => w !== who && w !== but && !s.out && !s.far).map(([w]) => ({ w, x: this.x(w), sit: this.st.get(w)!.sit })); }
   up(who: string) { const s = this.st.get(who); if (s) { if (s.asleep) this.key(who, { mood: "neutral", emote: null }); s.lie = s.asleep = s.kneel = false; } if (s?.sit || s?.high) { s.sit = false; if (!s.high) { this.key(who, { pose: "stand" }); this.wait(6); } } }
   /** walks (or runs, backs away, climbs) to a spot; the clock goes on to when they are there */
   go(who: string, at: string, by?: ActorKey["by"], pose = "stand") {
@@ -187,16 +203,18 @@ class Run {
     if (!s || s.out) { this.st.set(who, { at, sit: false, face: 1 }); this.key(who, { at, pose }); return; }
     if (s.at === at) return;
     const from = this.spot(s.at) ?? to, dist = Math.hypot(to.x - from.x, to.y - from.y), was = s.high;
-    if (was && by !== "climb") by = "leap"; else if (this.hurry < 0.8 && !by && dist > 260) by = "run";
-    const n = by === "leap" ? 20 : by === "climb" || by === "pulled" ? Math.max(24, Math.min(54, dist / 9)) : Math.max(10, dist / (by === "run" ? 21 : by === "back" ? 8 : 11));
+    if (was && by !== "climb" && !/^stairs/.test(s.at)) by = "leap"; else if (this.hurry < 0.8 && !by && dist > 260) by = "run";
+    const n = /^stairs\.top/.test(at) && by !== "leap" && by !== "climb" ? Math.max(48, dist / (by === "run" ? 21 : 11)) : by === "leap" ? 20 : by === "climb" || by === "pulled" ? Math.max(24, Math.min(54, dist / 9)) : Math.max(10, dist / (by === "run" ? 21 : by === "back" ? 8 : 11));
     this.key(who, { at, pose, walk: true, ...(by ? { by } : {}) }); s.lie = s.asleep = s.kneel = false;
-    s.face = to.x >= from.x ? 1 : -1; s.at = at; s.sit = false; s.high = /\.(?:top|branch2?|roof)$/.test(at);
+    s.face = to.x >= from.x ? 1 : -1; s.at = at; s.sit = s.far = false; s.high = /\.(?:top|branch2?|roof)$/.test(at);
     this.g += Math.round(n) + 2;
   }
   /** stands an arm away from a point, on the side with room and nobody in it, facing it */
   near(who: string, p: P, gap = ARM, but?: string, by?: ActorKey["by"]) {
-    const me = this.x(who), away = this.others(who, but), s = this.st.get(who); gap = Math.round(gap * this.arm(who)) + (this.S.beasts.has(who) || (but && this.S.beasts.has(but)) ? (this.S.beasts.has(who) && but && this.S.beasts.has(but) ? 190 : 90) : 0);
+    const me = this.x(who), away = this.others(who, but), s = this.st.get(who); gap = Math.round(gap * this.arm(who)) + (this.S.beasts.has(who) || (but && this.S.beasts.has(but)) ? (this.S.beasts.has(who) && but && this.S.beasts.has(but) ? 190 : but && this.st.get(but)?.at.endsWith(".mouth") ? 230 : 90) : 0);
     if (s && !s.out && !s.high && !s.sit && Math.abs(Math.abs(me - p.x) - gap) < 36 && !away.some((o) => Math.abs(o.x - me) < 210)) { this.face(who, p.x); return; }
+    // somebody on their knees before the other one stays there: they do not get up to take one step nearer
+    if (s?.kneel && !s.out && Math.abs(me - p.x) < gap + 110) { this.face(who, p.x); return; }
     const cost = (x: number) => Math.abs(x - me) + (x < 95 || x > W - 95 ? 9000 : 0) + away.reduce((n, o) => n + (Math.abs(o.x - x) < 285 ? (285 - Math.abs(o.x - x)) * 14 : 0), 0);
     const x = [p.x - gap, p.x + gap].sort((a, b) => cost(a) - cost(b))[0], at = `@${Math.round(Math.max(95, Math.min(W - 95, x)))},${ROW}`;
     // whoever stands where they are going makes room first
@@ -206,9 +224,11 @@ class Run {
   go2(who: string, from: number, but?: string) { const o = [from, ...this.others(who).filter((p) => p.w !== but).map((p) => p.x)], me = this.x(who), score = (x: number) => Math.min(300, ...o.map((q) => Math.abs(q - x))) * 4 - Math.abs(x - me), x = [110, 210, 330, 440, 540, 640, 750, 870, 970].sort((a, b) => score(b) - score(a))[0], g = this.g; this.go(who, `@${Math.round(x)},${ROW - 60}`); this.g = g + 4; }
   /** a hand goes to somebody sitting low: whoever reaches gets down beside them instead of folding over their head */
   /** both hands free: what they hold is put aside (at the cut, so nothing pops) */
-  free(who: string) { for (const [t, w] of [...this.S.held]) if (w === who) { this.key(who, { hold: null }, this.lim); this.S.held.delete(t); if ((this.S.things.get(t)?.height ?? 1) <= 0.2) { this.pocketed.add(t); continue; } this.lay(t, `@${Math.round(Math.max(70, Math.min(W - 70, this.x(who) + (this.x(who) > 540 ? 130 : -130))))},${ROW - 40}`, this.lim); } }
+  free(who: string) { for (const [t, w] of [...this.S.held]) if (w === who) { this.key(who, { hold: null }, this.lim); this.S.held.delete(t); if (this.handBack(who, t)) continue; if ((this.S.things.get(t)?.height ?? 1) <= 0.2) { this.pocketed.add(t); continue; } this.lay(t, this.aside(who), this.lim); } }
+  /** a gift nobody has a hand for goes back into the hands it came from, not onto the street */
+  handBack(who: string, t: string) { const o = this.S.gave.get(t), s = o && o !== who ? this.st.get(o) : undefined; if (!o || !s || s.out || [...this.S.held.values()].includes(o) || (this.S.things.get(t)?.height ?? 0) <= 0.2) return false; this.S.held.set(t, o); this.key(o, { hold: t }, this.lim); this.S.returned.push({ from: who, to: o, thing: t }); return true; }
   /** the other one's arm comes up to meet the hand that takes it, for n frames from now */
-  meet(o: string, who: string, n: number) { const s = this.st.get(o); if (!s || this.S.beasts.has(o)) return; if (!s.sit) this.face(o, this.x(who)); const target = s.sit || this.arm(o) < 1 || this.arm(who) < 1 ? `${who}.hip` : "self.front", up = Math.min(9, n); this.steps.push({ f: this.g, n: Math.round(up * this.hurry), who: o, do: "reach", target, amount: 0 }); if (n > up) this.steps.push({ f: this.g + Math.round(up * this.hurry), n: Math.round((n - up) * this.hurry), who: o, do: "hold", target, amount: 0 }); }
+  meet(o: string, who: string, n: number) { const s = this.st.get(o); if (!s || this.S.beasts.has(o)) return; if (!s.sit) this.face(o, this.x(who)); const target = !s.sit && this.arm(o) < 1 ? `${who}.front` : s.sit || this.arm(who) < 1 ? `${who}.hip` : "self.front", up = Math.min(9, n); this.steps.push({ f: this.g, n: Math.round(up * this.hurry), who: o, do: "reach", target, amount: 0 }); if (n > up) this.steps.push({ f: this.g + Math.round(up * this.hurry), n: Math.round((n - up) * this.hurry), who: o, do: "hold", target, amount: 0 }); }
   /** the hand-over is done: a step back, so two people do not stand nose to nose for the rest of the scene */
   apart(who: string, o: string) { const s = this.st.get(who); if (!s || s.sit || s.high || this.hurry < 0.6) return; const d = this.x(who) > this.x(o) ? 1 : -1, x = this.x(o) + d * 340; if (x < 100 || x > W - 100 || this.others(who, o).some((p) => Math.abs(p.x - x) < 240)) return; const g = this.g; this.go(who, `@${Math.round(x)},${ROW}`, "back"); this.g = g + 6; s.face = -d as 1 | -1; }
   low(who: string, to: string, n: number) { const a = this.st.get(to), b = this.st.get(who); if (a?.sit && !a.high && !b?.sit && (this.spot(a.at)?.ground || (this.spot(a.at)?.y ?? 0) > ROW)) { this.steps.push({ f: this.g - 4, n: Math.round(n * this.hurry) + 4, who, do: "kneel" }); return true; } return false; }
@@ -220,7 +240,7 @@ class Run {
     if (Math.abs(this.x(who) - x) > 40) { this.up(who); this.go(who, `@${Math.round(x)},${ROW}`); } this.face(who, this.x(to));
   }
   nearPiece(who: string, id: string, by?: ActorKey["by"]) { const p = this.piece(id); if (!p) return; const t = topOf(p), wide = Math.min(p.w * 0.32, 150); this.near(who, { x: t?.x ?? p.x + p.w / 2, y: FLOOR }, Math.max(150, wide + 40) * (this.arm(who) < 1 ? 0.55 : 1), undefined, by); }
-  nearThing(who: string, id: string, by?: ActorKey["by"]) { const h = this.holder(id); if (h === who) return; if (h) { this.nearWho(who, h, ARM, by); return; } if (this.st.has(id)) { this.nearWho(who, id, ARM, by); return; } if (!this.where(id) && !this.piece(id)) this.lay(id, this.homeOf(id)); if (this.piece(id)) { this.nearPiece(who, id, by); return; } this.near(who, this.pointOf(id), this.laid.get(id)?.wall && id !== SWITCH.id ? 150 : this.laid.get(id)?.at.startsWith("@") ? 120 : 165, undefined, by); }
+  nearThing(who: string, id: string, by?: ActorKey["by"]) { const h = this.holder(id); if (h === who) return; if (h) { this.nearWho(who, h, ARM, by); return; } if (this.st.has(id)) { this.nearWho(who, id, ARM, by); return; } if (!this.where(id) && !this.piece(id)) this.lay(id, this.homeOf(id)); if (this.piece(id)) { this.nearPiece(who, id, by); return; } this.clearOf(id, who); this.near(who, this.pointOf(id), this.laid.get(id)?.wall && id !== SWITCH.id ? 150 : this.laid.get(id)?.at.startsWith("@") ? 120 : 165, undefined, by); }
   face(who: string, x: number) { const s = this.st.get(who); if (!s || s.sit || s.high || Math.abs(x - this.x(who)) < 20) return; const f = x > this.x(who) ? 1 : -1; this.key(who, { face: f }); s.face = f; }
   // ── things ──
   homeOf(t: string): string { const h = REAL.find((r) => r.re.test(this.wordsOf(t)))?.home; return h === "wall" ? "wall" : h === "floor" ? `@${this.freeX()},${ROW + 10}` : this.surface() ?? `@${this.freeX()},${ROW + 10}`; }
@@ -230,9 +250,19 @@ class Run {
   wallSwitch() { this.S.make(SWITCH); const l = this.laid.get(SWITCH.id); if (l) return this.spot(l.at)!.x; this.lay(SWITCH.id, "wall", this.lim0); return this.spot(this.laid.get(SWITCH.id)!.at)!.x; }
   /** small things put away in a pocket: they are nowhere to be seen until they are used again */ pocketed = new Set<string>(); lim0 = 0; torch = false; missed: (who: string, why: string) => void = () => {};
   nudge(t: string, by: number, to?: string) { const l = this.laid.get(t); if (!l) return; const dir = to ? Math.sign(this.x(to) - this.pointOf(t).x) || 1 : Math.sign(this.pointOf(t).x - 540) || 1, dx = Math.max(-190, Math.min(190, l.dx + dir * by)); l.dx = dx; for (let i = 1; i <= 4; i++) this.lays.push({ f: this.g - 12 + i * 3, k: { thing: t, at: l.at, dx: Math.round(dx - dir * by * (1 - i / 4)) } }); }
+  /** pushed under a piece, at the edge next to whoever hides it */
+  tuck(who: string, t: string, on: string) { const p = this.piece(on)!, cx = p.x + p.w / 2, h = this.half(who), at = Math.max(h + 100, Math.min(W - h - 100, this.x(who))), d = Math.sign(cx - at) || 1, /* (clear of a wide body, which would stand before it for the rest of the reel) */ x = Math.max(p.x + 50, Math.min(p.x + p.w - 50, d > 0 ? Math.max(underX(p, { x: at }), at + h + 60) : Math.min(underX(p, { x: at }), at - h - 60))), dx = Math.round(x - p.x - p.w / 2); this.S.held.delete(t); this.laid.set(t, { at: on, dx, under: true }); this.lays.push({ f: this.g, k: { thing: t, at: on, dx, under: true } }); return x; }
+  /** a telephone or a mobile that lies about starts ringing, or stops */
+  rings(t: string, on: boolean, f = this.g) { const l = this.laid.get(t); if (!l || !!l.ring === on) return; l.ring = on; this.lays.push({ f, k: { thing: t, at: l.at, ...(l.dx ? { dx: l.dx } : {}), ...(l.wall ? { wall: true } : {}), ...(l.under ? { under: true } : {}), ...(on ? { ring: true } : {}) } }); }
+  /** half of what somebody takes up of the floor, px, from the body their recipe gives them */
+  half(who: string) { try { const r = (this.S.bodies ??= recipesOf({ characters: this.S.t.characters && [...this.S.t.characters], things: [...this.S.things.values()] })).get(who); if (r) { const b = bodyOf(r), th = this.S.things.get(who), px = th ? (Math.min(1.3, th.height) * 600) / b.H : 536, arm = b.limbs.find((l) => l.use === "arm"); return b.form === "upright" ? Math.max(b.head.rx, ...[0.1, 0.45, 0.8].map((u) => b.girth(u).rx), Math.abs(arm?.at[0] ?? 0) + (arm?.r0 ?? 0) * 1.6) * px : b.H * px * 0.6; } } catch { /* no recipe: the kit's narrow body */ } return 80; }
+  /** whoever stands in front of a thing that is about to be used gives it room, at the cut when the scene has only begun */
+  clearOf(t: string, who: string) { const l = this.laid.get(t); if (!l || l.at.startsWith("@") || l.wall) return; const x = this.pointOf(t).x, me = this.x(who) < x ? -1 : 1; for (const o of this.others(who)) { const need = this.half(o.w) + 110, q = this.st.get(o.w)!; if (o.sit || q.high || q.kneel || this.S.beasts.has(o.w) || Math.abs(o.x - x) >= need) continue; const to = Math.max(120, Math.min(W - 120, x - me * need)); if (this.g - this.lim < 40) this.shift(o.w, to, x, this.lim); else { const g = this.g; this.go(o.w, `@${Math.round(to)},${ROW}`, "back"); this.g = g; } } }
   /** how close a hand has to be to work on something: a child's arm is shorter */
   arm(who: string) { return this.S.t.characters?.find((c) => c.id === who)?.age === "child" ? 0.7 : 1; }
-  hold(who: string, t: string | null, was?: string) { const f = this.g; if (t === null) { this.key(who, { hold: null }, f); if (was) this.S.held.delete(was); return; } const h = this.holder(t); if (h === who) return; for (const [x, w] of [...this.S.held]) if (w === who) { this.S.held.delete(x); if (/candle|মোম/i.test(this.wordsOf(x))) this.lay(x, this.surface() ?? `@${this.freeX()},${ROW + 10}`); else if ((this.S.things.get(x)?.height ?? 0) > 0.2) this.lay(x, `@${Math.round(Math.max(70, Math.min(W - 70, this.x(who) + (this.x(who) > 540 ? 150 : -150))))},${ROW - 40}`); /* (something big in the hand is put down beside them, it does not vanish) */ } if (h) this.key(h, { hold: null }, f); this.S.held.set(t, who); this.laid.delete(t); this.key(who, { hold: t }, f); }
+  /** the bit of floor beside somebody where a big thing they let go of lies clear of everybody and of what lies there already: in front of the row of feet, never in the air behind them */
+  aside(who: string): string { const x = this.x(who), o = [...this.others(who).map((p) => p.x), ...[...this.laid.values()].filter((l) => l.at.startsWith("@") && !l.wall).map((l) => this.spot(l.at)?.x ?? 0)], room = (v: number) => Math.min(300, ...o.map((q) => Math.abs(q - v))); return `@${Math.round([x - 190, x + 190, x - 330, x + 330].filter((v) => v > 90 && v < W - 90).sort((a, b) => room(b) - room(a) || Math.abs(a - x) - Math.abs(b - x))[0] ?? this.freeX())},${ROW + 24}`; }
+  hold(who: string, t: string | null, was?: string) { const f = this.g; if (t === null) { this.key(who, { hold: null }, f); if (was) this.S.held.delete(was); return; } const h = this.holder(t); if (h === who) { /* (handed over in an earlier picture of another set: this one is told again) */ if (f - this.lim < 3) this.key(who, { hold: t }, f); return; } for (const [x, w] of [...this.S.held]) if (w === who) { this.S.held.delete(x); if (/candle|মোম/i.test(this.wordsOf(x))) this.lay(x, this.surface() ?? `@${this.freeX()},${ROW + 10}`); else if ((this.S.things.get(x)?.height ?? 0) > 0.2) this.lay(x, this.aside(who)); /* (something big in the hand is put down beside them, it does not vanish) */ } if (h) this.key(h, { hold: null }, f); this.S.held.set(t, who); this.laid.delete(t); this.key(who, { hold: t }, f); }
   take(who: string, t: string) { if (this.holder(t) === who) return; if (this.st.get(who)?.high && this.laid.get(t)?.at.startsWith("@")) { const g = this.g; this.g = this.lim; this.hold(who, t); this.g = g; return; } /* (nobody climbs down for what they throw from up there) */ this.nearThing(who, t); this.step(who, 13, "grip", t); this.hold(who, t); this.g += 1; }
   putDown(who: string, t: string, on?: string) { const at = on ?? `@${Math.round(this.x(who) + (this.st.get(who)?.face ?? 1) * 100)},${ROW + 10}`; if (on) { this.nearPiece(who, on); } this.step(who, 12, "reach", on ?? "floor"); this.hold(who, null, t); this.lay(t, at); this.wait(4); }
   wear(who: string, t: string, on: boolean) { const kind = isWorn(t) ? t : wornKindOf(this.wordsOf(t)); if (!kind) return; this.wears.push({ f: this.g, k: { who, kind, on, ...(this.S.things.has(t) ? { thing: t } : {}) } }); if (on) this.S.worn.set(t, who); else this.S.worn.delete(t); }
@@ -241,17 +271,29 @@ class Run {
   open(id: string, v: number) { const p = this.piece(id); if (p?.def.can?.includes("open" as never)) this.sets.push({ f: this.g, k: { piece: id, open: v, ...(v ? {} : { over: 0.6 }) } }); }
   // ── coming, going, sitting ──
   side(who: string) { return this.x(who) > W / 2 ? "offRight" : "offLeft"; }
-  home(who: string): string {
-    const o = this.others(who), n = o.length, want = n === 0 ? [540] : n === 1 ? [325, 755, 170, 910, 540] : [170, 910, 540, 330, 750];
-    const clear = (x: number) => Math.min(...o.map((p) => Math.abs(p.x - x)), 999), laid = (x: number) => [...this.laid.values()].some((l) => l.at.startsWith("@") && Math.abs((this.spot(l.at)?.x ?? -999) - x) < 90) ? 60 : 0;
+  /** `from`: where they come in (a door): nobody walks in behind the back of whoever stands there already, there is room on the door's side */
+  home(who: string, from?: number): string {
+    const o = this.others(who), n = o.length, mid = n === 2 ? o.find((p) => p.x === 540) : undefined; if (mid && this.next(who) === mid.w) { const x = o.find((p) => p !== mid)!.x > 540 ? 180 : 900; if (o.every((p) => Math.abs(p.x - x) > 300)) return `@${x},${ROW}`; }
+    const off = [...this.st].find(([w, q]) => q.far && !q.out && w !== who); if (off && n <= 1) { const right = this.x(off[0]) < 540, l = right ? [520, 880] : [560, 200], x = n === 0 ? l[0] : l.sort((p, q) => Math.abs(q - o[0].x) - Math.abs(p - o[0].x))[0]; return `@${x},${ROW}`; }
+    const want = n === 0 ? [540] : n === 1 ? [325, 755, 170, 910, 540] : [170, 910, 540, 330, 750];
+    const past = (x: number) => (from !== undefined && o.some((p) => (p.x - from) * (p.x - x) < 0) ? 130 : 0), clear = (x: number) => Math.min(...o.map((p) => Math.abs(p.x - x)), 999), laid = (x: number) => past(x) + ([...this.laid.values()].some((l) => l.at.startsWith("@") && Math.abs((this.spot(l.at)?.x ?? -999) - x) < 90) ? 60 : 0);
     const best = [...want].sort((a, b) => Math.min(330, clear(b)) - laid(b) - (Math.min(330, clear(a)) - laid(a)))[0];
     if (n >= 1 && clear(best) < 210) { const bk = ["backLeft", "backRight", "backCenter", "backFarRight", "backFarLeft"].filter((b) => !o.some((p) => this.st.get(p.w)!.at === b)).sort((a, b) => clear(this.spot(b)!.x) - clear(this.spot(a)!.x))[0]; if (bk) return bk; }
     return `@${best},${ROW + (best === 540 ? 24 : 0)}`;
   }
-  place(who: string) { const at = this.home(who); this.st.set(who, { at, sit: false, face: this.spot(at)!.x > 540 ? -1 : 1 }); this.key(who, { at, pose: "stand", face: this.spot(at)!.x > 540 ? -1 : 1 }, this.lim); }
+  place(who: string) { this.sides(who); const at = this.home(who); this.st.set(who, { at, sit: false, face: this.spot(at)!.x > 540 ? -1 : 1 }); this.key(who, { at, pose: "stand", face: this.spot(at)!.x > 540 ? -1 : 1 }, this.lim); }
+  /**
+   * Somebody new, and two who are there already: the newcomer's business is with one of them, so that one gets the
+   * middle and the newcomer the free side. Moved at the cut; without it they would walk right across the third.
+   */
+  sides(who: string) {
+    const to = this.next(who), o = this.others(who); if (!to || o.length !== 2 || this.g !== this.lim) return;
+    const a = o.find((p) => p.w === to), b = o.find((p) => p.w !== to); if (!a || !b || [a, b].some((p) => { const q = this.st.get(p.w)!; return q.sit || q.high || q.lie; })) return;
+    const s = b.x > a.x ? 1 : -1, at = (w: string, x: number) => { const k = `@${x},${ROW}`; this.st.get(w)!.at = k; this.key(w, { at: k, pose: "stand" }, this.lim); }; at(a.w, 540); at(b.w, s > 0 ? 900 : 180);
+  }
   enter(who: string, run = false, text = "") {
     const s = this.st.get(who), door = this.piece("door"); if (s && !s.out) this.st.delete(who);
-    const to = this.home(who), tx = this.spot(to)!.x, start = door && this.spot("door.outside") ? "door.outside" : tx > 540 ? "offRight" : "offLeft";
+    const to = this.home(who, door ? this.spot("door.in")?.x : undefined), tx = this.spot(to)!.x, start = door && this.spot("door.outside") ? "door.outside" : tx > 540 ? "offRight" : "offLeft";
     this.st.delete(who); this.key(who, { at: start, pose: "stand" }, this.lim); this.st.set(who, { at: start, sit: false, face: tx > (this.spot(start)?.x ?? 0) ? 1 : -1 });
     if (start === "door.outside") { this.open("door", 1); this.wait(5); this.go(who, "door.in"); }
     this.go(who, to, run ? "run" : undefined); if (start === "door.outside") this.open("door", 0);
@@ -264,18 +306,36 @@ class Run {
    * in their arms. At the cut, so nobody is seen getting there. `free`: false while something they do in this section is
    * itself about where they are, which then happens on the stage instead.
    */
+  /** who somebody deals with next: whoever comes in stands on the side of that one */ next: (who: string) => string | undefined = () => undefined;
+  /** a kneel, a plea: in front of this person, on the side where nobody is in between */
+  before(who: string, to: string, gap: number): number { const x = this.x(to), o = this.others(who, to), room = (s: number) => Math.min(...o.filter((p) => (p.x - x) * s > 0).map((p) => Math.abs(p.x - x)), s < 0 ? x : W - x), me = this.x(who) < x ? -1 : 1, side = room(me) > gap + 150 || room(me) >= room(-me) ? me : -me; return Math.max(150, Math.min(W - 150, x + side * gap)); }
   found(s: PicState, free: boolean, first: SceneAct | undefined) {
     const st = this.st.get(s.who), f = this.lim; if (!st || st.out) { if (s.hold && !s.hands && first?.who === s.who) this.finds(s.who, s.hold, first); return; } const beast = this.S.beasts.has(s.who);
-    const put = (at: string, sit: boolean, pose: string, more: Partial<St> = {}) => { const face = this.spot(at)?.face ?? st.face; Object.assign(st, { at, sit, high: false, lie: false, asleep: false, kneel: false, ...more }); this.key(s.who, { at, pose, ...(sit ? {} : { face }) }, f); };
+    const put = (at: string, sit: boolean, pose: string, more: Partial<St> = {}) => { const face = this.spot(at)?.face ?? st.face; Object.assign(st, { at, sit, high: false, lie: false, asleep: false, kneel: false, far: false, ...more }); this.key(s.who, { at, pose, ...(sit ? {} : { face }) }, f); };
     const taken = (n: string) => [...this.st].some(([w, q]) => w !== s.who && !q.out && q.at === n), clear = (from: number) => [from, from + 150, from - 150, from + 300, from - 300, from + 450, from - 450].filter((x) => x > 120 && x < W - 120).sort((a, b) => Math.min(...this.others(s.who).map((o) => Math.abs(o.x - b)), 240) - Math.min(...this.others(s.who).map((o) => Math.abs(o.x - a)), 240))[0] ?? from;
-    const piece = this.layout.placed.find((p) => p.id === s.at || p.kind === s.at), x = this.x(s.who);
+    const piece = this.layout.placed.find((p) => p.id === s.at || p.kind === s.at || p.thing === s.at), x = this.x(s.who);
+    if (s.sad) this.key(s.who, { mood: "sad", look: [0.3, 0.8] }, f);
+    if (s.without) this.wears.push({ f, k: { who: s.who, kind: s.without, on: false } });
+    // an animal is found where the picture says too: its head out of a tank, or at its ease on a mat
+    if (beast && s.pose === "inside" && this.spot("watertank.mouth")) { put("watertank.mouth", false, "stand"); st.high = true; }
+    if (beast && s.pose === "lie") { const at = `@${clear(x < 540 ? 330 : 750)},${ROW + 40}:g`; put(at, true, "sit"); if (s.mat) this.mats.push({ f, x: this.spot(at)!.x }); }
+    if (free && s.pose === "climb" && this.piece("stairs")) { const p = this.piece("stairs")!; const foot = `@${Math.round(Math.max(100, p.x - 40))},${ROW}`; put(foot, false, "stand"); const g = this.g; this.g = Math.max(this.g, f + 6); this.go(s.who, "stairs.top", "run"); /* (once, step by step at a pace the eye can follow, then a little dance up there while the words last: neither a statue at the top nor down and up again like a ball) */ if (!first) for (let q = 0, f1 = this.g + 2; f1 + 14 < this.till; q++, f1 += 16) this.key(s.who, { pose: ["cheer", "handsHips", "clap", "handsHips"][q % 4], ...(q ? {} : { mood: "happy", emote: "music" }) }, f1); this.g = g; }
+    if (free && !beast && s.far && !s.pose && !st.sit) {
+      const tree = s.at === "tree" && this.spot("tree.far") ? "tree.far" : undefined, back = ["backFarLeft", "backFarRight", "backLeft", "backRight"].filter((b) => !taken(b)).sort((a, b) => Math.min(...this.others(s.who).map((o) => Math.abs(o.x - this.spot(b)!.x)), 500) - Math.min(...this.others(s.who).map((o) => Math.abs(o.x - this.spot(a)!.x)), 500))[0];
+      if (tree ?? back) {
+        put((tree ?? back)!, false, "stand"); st.far = true;
+        // whoever the scene is about leaves that side of the picture open
+        const fx = this.x(s.who); for (const o of this.others(s.who)) { const q = this.st.get(o.w)!; if (q.sit || q.high || Math.abs(o.x - fx) > 300 || this.others("").length > 2) continue; const k = `@${fx < 540 ? 520 : 560},${ROW}`; q.at = k; this.key(o.w, { at: k, pose: "stand" }, f); }
+      }
+    }
     if (free && !beast) {
-      if ((s.pose === "sleep" || s.pose === "lie")) { const n = piece && this.spot(`${piece.id}.lie`) ? `${piece.id}.lie` : Object.keys(this.layout.spots).find((k) => k.endsWith(".lie") && !taken(k)); if (n) put(n, true, "lie", { lie: true, asleep: s.pose === "sleep" }); else { const at = `@${clear(x)},${ROW + 40}:g`; if (s.pose === "sleep") put(at, true, "lie", { lie: true, asleep: true }); } }
+      if ((s.pose === "sleep" || s.pose === "lie")) { const n = piece && this.spot(`${piece.id}.lie`) ? `${piece.id}.lie` : Object.keys(this.layout.spots).find((k) => k.endsWith(".lie") && !taken(k)); if (n) { put(n, true, "lie", { lie: true, asleep: s.pose === "sleep" }); const p = this.layout.placed.find((q) => n.startsWith(`${q.id}.`)); if (p) for (const o of this.others(s.who)) if (!o.sit && o.x > p.x - 60 && o.x < p.x + p.w + 60) this.shift(o.w, Math.max(110, Math.min(W - 110, p.flip ? p.x - 110 : p.x + p.w + 110)), x, f); } else { const at = `@${clear(x)},${ROW + 40}:g`; if (s.pose === "sleep") put(at, true, "lie", { lie: true, asleep: true }); } }
       else if (s.pose === "sit") {
         const seats = Object.keys(this.layout.spots).filter((n) => this.spot(n).kind === "sit" && !/driver|seat$/.test(n) && !taken(n)), n = s.at === "floor" ? undefined : (piece && seats.find((k) => k.startsWith(`${piece.id}.`))) ?? (s.at === "tree" ? undefined : seats[0]);
-        if (s.at === "tree" && this.spot("tree.branch")) { const full = [...this.st].some(([w, q]) => w !== s.who && !q.out && q.at === "tree.branch"); if (full) { put("tree.branch2", true, "sit", { high: true }); } else if (st.at !== "tree.branch2") put("tree.branch", true, "sit", { high: true }); } else if (st.sit && !st.lie && !n) { /* already sitting */ } else if (n) put(n, true, "sit"); else if (s.at !== "tree") put(`@${clear(x)},${ROW + 40}:g`, true, "sit");
+        if (s.at === "tree" && this.spot("tree.branch")) { const full = [...this.st].some(([w, q]) => w !== s.who && !q.out && q.at === "tree.branch"); if (full) { put("tree.branch2", true, "sit", { high: true }); } else if (st.at !== "tree.branch2") put("tree.branch", true, "sit", { high: true }); } else if (st.sit && !st.lie && !n) { /* already sitting */ } else if (n) { put(n, true, "sit"); const sx = this.x(s.who), l = sx - 400 > 150 || sx > 540; for (const o of this.others(s.who)) if (!o.sit && Math.abs(o.x - sx) < 400) this.shift(o.w, Math.max(190, Math.min(W - 190, sx + (l ? -400 : 400))), sx, f); } else if (s.at !== "tree") put(`@${clear(x)},${ROW + 40}:g`, true, "sit");
       } else if (s.pose === "up" && piece && this.spot(`${piece.id}.top`)) put(`${piece.id}.top`, false, "stand", { high: true });
       else if (s.pose === "under" && piece && this.spot(`${piece.id}.under`)) put(`${piece.id}.under`, false, "hide");
+      else if (s.pose === "kneel" && s.before && this.st.get(s.before) && !this.st.get(s.before)!.out) { for (const [t, w] of [...this.S.held]) if (w === s.who && !s.hold && (this.S.things.get(t)?.height ?? 0) > 0.2) { this.S.held.delete(t); if (this.handBack(s.who, t)) this.key(s.who, { hold: null }, f); else this.S.held.set(t, w); } put(`@${Math.round(this.before(s.who, s.before, 300))},${ROW}`, false, "stand", { kneel: true }); const o = this.st.get(s.before)!, d = this.x(s.who) > this.x(s.before) ? 1 : -1; if (!o.sit) { o.face = d; this.key(s.before, { face: d }, f); } st.face = -d as 1 | -1; this.key(s.who, { face: st.face }, f); }
       else if (s.pose === "kneel" && !st.kneel) { const o = this.others(s.who).filter((p) => Math.abs(p.x - x) < 420), away = [x, ...o.flatMap((p) => [p.x + 430, p.x - 430])].filter((v) => v > 130 && v < W - 130).sort((a, b) => Math.min(430, ...o.map((p) => Math.abs(p.x - b))) - Math.min(430, ...o.map((p) => Math.abs(p.x - a))))[0] ?? clear(x); if (st.sit || st.high || o.length) put(`@${Math.round(away)},${ROW}`, false, "stand"); st.kneel = true; }
     }
     if (free && !beast && (s.pose === "up" && !st.high || s.pose === "under" && !/\.under$/.test(st.at) || (s.pose === "sleep" || s.pose === "lie") && !st.lie)) this.missed(s.who, `the picture has them ${s.pose === "up" ? "standing on" : s.pose === "under" ? "under" : "lying on"} a ${s.at ?? "bed"} that is not there`);
@@ -286,6 +346,8 @@ class Run {
     if (s.hold && !s.hands) this.finds(s.who, s.hold, first);
     if (s.hands === "count") this.finds(s.who, "টাকা", first);
   }
+  /** somebody who stands about gives the one the picture is of their room: at the cut, and turned to them */
+  shift(who: string, x: number, to: number, f: number) { const q = this.st.get(who)!; if (q.high || q.kneel) return; q.at = `@${Math.round(x)},${ROW}`; q.face = to > x ? 1 : -1; this.key(who, { at: q.at, pose: "stand", face: q.face }, f); }
   /** a thing the picture puts in somebody's hand, unless the scene is about how it gets there */
   finds(who: string, words: string, first: SceneAct | undefined) {
     const t = this.thingIn(words); if (!t || this.S.people.has(t) || this.S.worn.has(t) || (this.S.things.get(t)?.height ?? 0) > 0.8) return;
@@ -293,9 +355,12 @@ class Run {
     if (this.holder(t) === who || this.layout.placed.some((p) => p.thing === t)) return;
     const g = this.g; this.g = this.lim; this.hold(who, t); this.g = g;
   }
+  mats: { f: number; x: number; eggs?: boolean }[] = [];
   hug(who: string, to: string, by?: ActorKey["by"]) { if (this.st.get(to)?.sit) { const x = this.x(to); this.up(to); this.go(to, `@${Math.round(Math.max(180, Math.min(W - 180, x)))},${ROW}`); } this.nearWho(who, to, 160, by); this.step(who, 12, "reach", `${to}.back`, { part: "graspers" }); this.back(10); this.step(to, 12, "reach", `${who}.back`, { part: "graspers" }); this.step(who, 34, "hold", `${to}.back`, { part: "graspers" }); this.back(33); this.step(to, 34, "hold", `${who}.back`, { part: "graspers" }); }
   sit(who: string, text: string) {
     const s = this.st.get(who); if (!s) { this.place(who); }
+    // from lying down: up on the edge of the same bed, the feet come down to the floor
+    if (s?.lie && s.at.endsWith(".lie")) { const edge = s.at.replace(/lie$/, "sit"); if (this.spot(edge) && ![...this.st].some(([w, q]) => w !== who && !q.out && q.at === edge)) { this.key(who, { at: edge, pose: "sit", mood: "neutral", emote: null }); Object.assign(s, { at: edge, sit: true, lie: false, asleep: false }); this.wait(20); return; } }
     const taken = new Set([...this.st.entries()].filter(([w, q]) => w !== who && !q.out).map(([, q]) => q.at)), me = this.x(who);
     const named = this.pieceIn(text), seats = Object.keys(this.layout.spots).filter((n) => this.spot(n).kind === "sit" && !/driver|seat$/.test(n) && !taken.has(n)).sort((a, b) => Number(!named || !a.startsWith(named)) - Number(!named || !b.startsWith(named)) || Math.abs(this.spot(a).x - me) - Math.abs(this.spot(b).x - me));
     const floor = FLOORW.test(text) || !seats.length || !!named && !/bed|bench|chair|table|sofa/.test(named) && !/চেয়ার|চেয়ার|বেঞ্চ|খাট|chair|bench|bed/i.test(text);
@@ -328,32 +393,39 @@ const VERBS: Record<string, Do> = {
     const p = R.pieceIn(text) ?? (/দরজা|door/i.test(text) ? R.thingIn("door") : undefined);
     if (p && /ওপর|উপর|\bon(?:to)?\b/i.test(text) && R.spot(`${p}.top`)) { R.nearPiece(who, p); R.go(who, `${p}.top`, "leap"); return; }
     if (/ভেতরে|নেমে যা|\binto\b|\bin\b/i.test(text)) { const q = p ?? "door", at = R.layout.placed.find((x) => x.id === q || x.thing === q); R.nearThing(who, q); R.step(who, 12, "pull", q); if (at) { R.open(at.id, 1); R.go(who, R.spot(`${at.id}.in`) ? `${at.id}.in` : `${at.id}.hide`, "leap"); } R.key(who, { at: "off" }, R.g + 6); const s = R.st.get(who); if (s) s.out = true; return; }
-    if (thing) R.hold(who, thing); else if (/ফোন|phone/i.test(text)) { const p2 = IMPLIED.find((x) => x.id === "receiver")!; R.S.make(p2); R.hold(who, p2.id); }
-    if (/হাত বাড়|হাত বাড়|উঁচু|\breach/i.test(text)) { R.step(who, 40, "jump", undefined, { amount: 1 }); R.back(38); R.step(who, 36, "hold", "up"); } else R.step(who, 44, "jump", undefined, { amount: 2 });
+    if (thing) R.hold(who, thing); else if (/ফোন|phone/i.test(text)) { const p2 = IMPLIED.find((x) => x.id === "receiver")!, g = R.g; R.S.make(p2); /* (it is in the hand when the picture opens) */ R.g = R.lim; R.hold(who, p2.id); R.g = g; }
+    // held up to something: the arm is up from the first moment, through every jump, and stays there
+    if (/উঁচু|\bup high\b|\bin the air\b/i.test(text) && [...R.S.held.values()].includes(who)) { R.steps.push({ f: R.lim, n: Math.max(30, R.till - R.lim), who, do: "hold", target: "up", amount: 0 }); R.S.raised.add(who); R.step(who, 44, "jump", undefined, { amount: 2 }); }
+    else if (/হাত বাড়|হাত বাড়|উঁচু|\breach/i.test(text)) { R.step(who, 40, "jump", undefined, { amount: 1 }); R.back(38); R.step(who, 36, "hold", "up"); } else R.step(who, 44, "jump", undefined, { amount: 2 });
   },
   fall: ({ who, text, R }) => {
-    if (/ঢলে|ঘুম|অজ্ঞান|asleep|faint|passes? out/i.test(text) && !R.S.beasts.has(who)) { const s = R.st.get(who); if (!s) return false; R.up(who); const x = Math.round(Math.max(330, Math.min(W - 330, R.x(who)))), at = `@${x},${ROW + 30}:g`; R.key(who, { at, pose: "lie", mood: "sleepy", emote: "sleep" }); Object.assign(s, { at, sit: true, lie: true, asleep: true }); R.wait(12); R.shake(); R.wait(20); return; }
+    if (/ঢলে|ঘুম|অজ্ঞান|asleep|faint|passes? out/i.test(text)) { const s = R.st.get(who); if (!s) return false; R.up(who); const x = Math.round(Math.max(330, Math.min(W - 330, R.x(who)))), at = `@${x},${ROW + 30}:g`; R.key(who, { at, pose: "lie", mood: "sleepy", emote: "sleep" }); Object.assign(s, { at, sit: true, lie: true, asleep: true }); if (/বালিশ|pillow/i.test(text)) { R.S.make(PILLOW); R.lay(PILLOW.id, `@${Math.round(x + (R.spot(at)?.face ?? s.face) * -205)},${ROW + 34}`); } R.wait(12); R.shake(); R.wait(20); return; }
  if (/হাত\S* .*টেবিল|hand .*table/i.test(text)) { const t = R.surface(); if (!t) return false; R.nearPiece(who, t); R.step(who, 12, "reach", t); R.step(who, 14, "press", t); R.shake(); R.wait(10); return; } const s = R.st.get(who); if (s?.sit || s?.high) R.up(who); R.wait(5); R.act("fall", { who, to: who }); R.wait(34); },
   give: ({ who, to, thing, text, R }) => {
     const t = thing ?? R.thingIn(text), other = to ?? R.namedIn(text, who); if (!t || !other) return false;
     const s = R.st.get(who), kneel = /হাঁটু|\bkneel/i.test(text);
     if (/পকেট|pocket/i.test(text)) R.step(who, 10, "reach", "self.pocket");
     if (R.laid.has(t) && !R.holder(t)) R.take(who, t); else R.hold(who, t);
+    // somebody who only looks out over the rim has no hand for a plate: it is put down on the lid before them, and they bend to it
+    const rim = R.st.get(other)?.at.endsWith(".mouth") ? R.piece(R.st.get(other)!.at.split(".")[0]) : undefined;
+    if (rim) {
+      R.nearWho(who, other); const d = R.x(who) > R.x(other) ? 1 : -1; const at = `${rim.id}.mouth`, dx = Math.round(d * Math.min(rim.w * 0.34, 135)); R.lays.push({ f: R.g + 14, k: { thing: t, at, dx, lift: FLOOR + BASE + 40 - (R.spot(at)?.y ?? ROW) + 178 } }); R.laid.set(t, { at, dx }); R.step(who, 14, "reach", at, { amount: 0 }); R.key(who, { hold: null }); R.S.held.delete(t);
+      R.steps.push({ f: R.g + 4, n: Math.max(30, R.till - R.g), who: other, do: "look", target: t }); R.key(other, { face: d as 1 | -1 }); R.S.fed.add(t); R.wait(20); return; }
     void s; R.nearWho(who, other, kneel ? ARM + 60 : 252); if (kneel) { R.step(who, 40, "kneel"); R.back(32); }
-    R.step(who, 12, "reach", `${other}.front`, { amount: 0 }); R.back(9); R.step(other, 11, "reach", `${who}.hand`, { amount: 0 }); R.act("give", { who, thing: t, to: other }); R.S.held.set(t, other); for (const [x, w] of [...R.S.held]) if (w === other && x !== t) R.S.held.delete(x); R.wait(9); R.apart(who, other);
+    R.step(who, 12, "reach", `${other}.front`, { amount: 0 }); R.back(9); R.step(other, 11, "reach", `${who}.hand`, { amount: 0 }); R.act("give", { who, thing: t, to: other }); R.S.held.set(t, other); R.S.gave.set(t, who); for (const [x, w] of [...R.S.held]) if (w === other && x !== t) R.S.held.delete(x); R.wait(9); R.apart(who, other);
   },
   throw: ({ who, to, thing, text, R }) => { const t = thing ?? R.thingIn(text); if (!t) return false; if (R.laid.has(t)) R.take(who, t); else R.hold(who, t); R.wait(4); if (/মেঝেতে|উল্টে|\bfloor\b/i.test(text)) { R.step(who, 12, "hold", "self.wave"); R.act("throw", { who, thing: t, to: "off", result: "miss" }); } else { const o = to ?? (/দিকে|\bat\b/i.test(text) ? R.namedIn(text, who) : undefined); if (o) R.face(who, R.x(o)); R.wait(10); R.act("throw", { who, thing: t, to: o ?? "off", result: o ? "hit" : "miss" }); } R.S.held.delete(t); R.wait(26); },
   drop: ({ who, thing, text, R }) => {
     const t = thing ?? R.thingIn(text); if (!t) return false;
     if (/রাখ|\bputs?\b|\bplaces?\b|\bsets?\b/i.test(text)) { R.hold(who, t); R.wait(6); R.putDown(who, t, R.pieceIn(text) ?? R.surface()); R.shake(); return; }
-    R.hold(who, t); R.wait(6); R.act("drop", { who, thing: t }); R.S.held.delete(t); R.wait(22); R.laid.set(t, { at: `@${Math.round(R.x(who) + (R.st.get(who)?.face ?? 1) * 72)},${ROW}`, dx: 0 });
+    const down = R.st.get(who)?.sit; R.hold(who, t); if (down && (R.S.things.get(t)?.height ?? 1) < 0.3) R.step(who, 14, "hold", "self.front"); /* (in a lap nobody sees what it is that falls) */ R.wait(6); R.act("drop", { who, thing: t }); R.S.held.delete(t); if (/\bcup\b|\bglass\b|কাপ|গ্লাস/i.test(R.wordsOf(t))) R.S.fell.set(t, R.scene); /* it slips out of the hand: nobody throws an arm up, they sag */ R.key(who, { pose: down ? "sitSlump" : "slump" }, R.g + 5); R.wait(22); R.laid.set(t, { at: `@${Math.round(Math.max(130, Math.min(W - 130, R.x(who) + (R.st.get(who)?.face ?? 1) * 72)))},${ROW}`, dx: 0 });
   },
   hit: ({ who, to, thing, text, R }) => { const t = to ?? R.pieceIn(text); if (thing) R.hold(who, thing); if (!t) return false; if (R.st.has(t)) R.nearWho(who, t); else R.nearPiece(who, t); R.step(who, 9, "hold", "self.wave"); R.step(who, 20, "press", R.st.has(t) ? `${t}.shoulder` : t, { amount: 2 }); R.shake(); if (thing && /ছিটকে|slips?|flies/i.test(text)) { R.act("drop", { who, thing }); R.S.held.delete(thing); R.wait(14); } },
   kick: ({ who, to, thing, R }) => { const t = thing ?? "football"; if (!thing) R.S.make({ id: "football", what: "a football", height: 0.22 }); if (R.laid.has(t)) R.near(who, R.pointOf(t), 90); R.wait(10); R.act("kick", { who, thing: t, to: to ?? "off", result: to ? "hit" : "miss" }); R.wait(26); },
   "pick-up": ({ who, thing, text, R }) => {
     const t = thing ?? R.thingIn(text); if (!t) return false; const on = R.S.worn.get(t);
     if (R.pocketed.delete(t)) { R.step(who, 11, "reach", "self.pocket"); R.hold(who, t); R.step(who, 22, "hold", "self.front"); return; }
-    if (/telephone|টেলিফোন/i.test(R.wordsOf(t)) && /রিসিভার|কানে|receiver|\bear\b/i.test(text)) { if (!R.where(t)) R.lay(t, R.homeOf(t), R.lim); R.nearThing(who, t); R.step(who, 13, "grip", t); R.S.make(HANDSET); R.hold(who, HANDSET.id); R.step(who, 12, "reach", "self.ear"); R.step(who, 30, "hold", "self.ear"); return; }
+    if (/telephone|টেলিফোন/i.test(R.wordsOf(t)) && /রিসিভার|কানে|receiver|\bear\b/i.test(text)) { if (!R.where(t)) R.lay(t, R.homeOf(t), R.lim); R.nearThing(who, t); R.step(who, 13, "grip", t); R.rings(t, false); R.S.make(HANDSET); R.hold(who, HANDSET.id); R.step(who, 12, "reach", "self.ear"); /* (at the ear for as long as the scene lasts) */ R.steps.push({ f: R.g, n: Math.max(30, R.till - R.g), who, do: "hold", target: "self.ear" }); R.g += Math.round(30 * R.hurry); return; }
     if (on && on !== who) { R.nearWho(who, on); R.step(who, 14, "grip", `${on}.hair`, { part: "graspers" }); R.wear(on, t, false); R.hold(who, t); R.step(who, 16, "pull", `${on}.hair`, { part: "graspers" }); return; }
     if (/পকেট|pocket/i.test(text)) { R.step(who, 11, "reach", "self.pocket"); R.hold(who, t); R.step(who, 22, "hold", "self.front"); return; }
     if (R.holder(t) === who) { R.step(who, 10, "reach", "self.front"); } else { if (!R.where(t)) R.lay(t, R.homeOf(t), R.lim); R.take(who, t); }
@@ -367,19 +439,28 @@ const VERBS: Record<string, Do> = {
       if (ms?.high && /টান|pull/i.test(text)) { R.near(o, { x: R.x(who), y: ROW }, 250, who); const f0 = R.g; R.steps.push({ f: f0 - 8, n: 34, who: o, do: "hold", target: "up", part: "grasper2", amount: 0 });
         // they scramble up a little, the hand catches theirs, and up they go
         R.go(o, R.piece("tree") ? "tree.branch2" : "tree.branch", "pulled", "sit"); const end = R.g; R.key(o, { face: R.x(who) < R.x(o) || R.x(who) > 540 ? -1 : 1 }, f0 + 1); R.g = f0 + Math.max(2, Math.round((end - f0) * 0.46 - 18 * R.hurry)); R.step(who, 18, "reach", `${o}.hand`); R.step(who, 16, "pull", `${o}.hand`); R.g = Math.max(end, R.g); const q = R.st.get(o); if (q) { q.sit = true; q.high = true; } return; }
+      // seized by the wrist, not held by the hand: they stay an arm apart, and whoever is caught leans back from it
+      if (/খপ|চেপে ধর|শক্ত করে ধর|পাকড়|পাকড়|\b(?:grabs?|seizes?|clamps?|catches)\b/i.test(text) && !/ওড়না|ওড়না|আঁচল/.test(text) && !os?.sit && !os?.high && !os?.lie) {
+        const small = [...R.S.held].filter(([t, w]) => (w === who) && (R.S.things.get(t)?.height ?? 0) > 0.05); if (small.length) R.free(who);
+        R.nearWho(who, o, Math.max(230, R.half(who) + R.half(o) + 110)); R.key(o, { mood: "nervous" }); R.step(who, 9, "reach", `${o}.hand`); const g = R.g, n = Math.max(40, Math.min(R.till - g - 4, 120)); R.steps.push({ f: g - 3, n, who: o, do: "lean", target: "ahead", amount: -0.55 }); R.steps.push({ f: g, n, who, do: "hold", target: `${o}.hand` }); /* (the caught arm is drawn out towards them, high enough that nobody has to bow for it) */ R.steps.push({ f: g - 9, n: 9, who: o, do: "reach", target: `${who}.front`, amount: 0 }); R.steps.push({ f: g, n, who: o, do: "hold", target: `${who}.front`, amount: 0 }); R.g += Math.round(Math.min(n, 60) * R.hurry); return; }
       if (!/টান|pull/i.test(text)) { R.free(who); R.free(o); } R.nearWho(who, o, 200); const part = /ওড়না|ওড়না|আঁচল|কোনা|sleeve|scarf/i.test(text) ? (R.arm(who) < 1 ? "hand" : "sleeve") : "hand";
       if (part === "hand" && !os?.high && !R.S.held.size || part === "hand" && ![...R.S.held.values()].includes(o)) R.meet(o, who, 46); R.step(who, 12, "reach", `${o}.${part}`); if (os?.high) { R.step(who, 12, "hold", `${o}.${part}`); R.go(o, `@${Math.round(R.x(who) + (R.x(who) > 540 ? -230 : 230))},${ROW}`, "leap"); R.face(o, R.x(who)); return; }
+      // somebody who sits is not bent over: down beside them, and the hand is kept for what is said next
+      if (os?.sit && !os.high && !ms?.sit && part === "hand") { R.steps.push({ f: R.g - 10, n: Math.max(30, R.till - R.g + 10), who, do: "kneel" }); const n = Math.max(30, R.till - R.g); R.steps.push({ f: R.g, n, who, do: "hold", target: `${o}.hand` }); for (const q of R.steps) if (q.who === o && q.do === "hold" && q.f + q.n >= R.g) q.n = Math.max(q.n, R.till - q.f); R.S.grips.set(who, { o, scene: R.scene }); R.g += Math.round(Math.min(n, 34) * R.hurry); return; }
       R.step(who, 34, "hold", `${o}.${part}`, /দুই হাত|both hands/i.test(text) ? { part: "graspers" } : {}); return;
     }
     const by = R.holder(t); if (by && by !== who) { R.nearWho(who, by, 200); R.step(who, 10, "grip", `${by}.hand`); } else if (!by && (R.laid.has(t) || R.layout.placed.some((p) => p.thing === t))) R.take(who, t);
     if (!R.S.worn.has(t)) R.hold(who, t);
     if (/বিছিয়ে|বিছিয়ে|\bspreads?\b/i.test(text)) { R.putDown(who, t); return; }
-    if (to && R.S.people.has(to)) { const at = /কান|\bear\b/i.test(text) ? "ear" : /মুখ|\bmouth\b|\bface\b/i.test(text) ? "mouth" : /চোখ|\beyes?\b/i.test(text) ? "eyes" : /গুঁজ|হাতে/.test(text) ? "hand" : "front"; R.nearWho(who, to); R.step(who, 14, "reach", `${to}.${at}`); if (at === "hand") { R.act("give", { who, thing: t, to }); R.S.held.set(t, to); R.wait(14); return; } R.step(who, 32, "hold", `${to}.${at}`); return; }
+    if (to && R.S.people.has(to)) { const at = /কান|\bear\b/i.test(text) ? "ear" : /মুখ|\bmouth\b|\bface\b/i.test(text) ? "mouth" : /চোখ|\beyes?\b/i.test(text) ? "eyes" : /গুঁজ|হাতে/.test(text) ? "hand" : "front"; R.nearWho(who, to); R.step(who, 14, "reach", `${to}.${at}`); if (at === "hand") { R.act("give", { who, thing: t, to }); R.S.held.set(t, to); R.wait(14); return; } if (at === "ear" && /phone|mobile|ফোন/i.test(R.wordsOf(t))) {
+        // it stays at the ear until the one who listens takes it, and never goes from the picture in between
+        const n = Math.max(24, Math.min(110, R.till - R.g - 26)); R.step(who, n / R.hurry, "hold", `${to}.ear`); R.back(8); R.step(to, 9, "reach", `${who}.hand`, { amount: 0 }); R.act("give", { who, thing: t, to }); R.S.held.set(t, to); R.S.gave.set(t, who); R.step(to, 40, "hold", "self.ear", { amount: 0 }); return; }
+      R.step(who, 32, "hold", `${to}.${at}`); return; }
     R.step(who, 12, "reach", /উঁচু|\bup\b|high/i.test(text) ? "up" : /দূরে|away/i.test(text) ? "ahead" : /বুকের|chest/i.test(text) ? "self.chest" : /মুখ ঢুকিয়ে|মুখ ঢুকিয়ে|\binside\b/i.test(text) ? "self.face" : "self.front");
     R.step(who, 30, "hold", /উঁচু|\bup\b|high/i.test(text) ? "up" : /দূরে|away/i.test(text) ? "ahead" : /বুকের|chest/i.test(text) ? "self.chest" : /মুখ ঢুকিয়ে|মুখ ঢুকিয়ে|\binside\b/i.test(text) ? "self.face" : "self.front");
   },
   point: ({ who, to, thing, text, R }) => { let t = to && R.S.people.has(to) ? `${to}.face` : thing ?? (R.namedIn2(text, who) ? `${R.namedIn2(text, who)}.face` : R.pieceIn(text)) ?? "ahead"; if (thing && !R.where(thing)) R.lay(thing, R.homeOf(thing), R.lim); if (/ফ্যান|ওপরে|উপরে|\bup\b/i.test(text)) t = "up"; const cane = /বেত|\bcane\b|stick/i.test(text); if (cane) { R.S.make({ id: "cane", what: "a thin cane", height: 0.4, parts: [part("line", 50, 50, 96, 4, "#a9713f", { thick: 6, rot: 90, role: "body" })] }); R.hold(who, "cane"); R.nearThing(who, thing ?? t); R.step(who, 10, "reach", t); R.step(who, 24, "press", t, { amount: 3 }); return; } R.step(who, 12, "reach", t, { amount: 0 }); R.step(who, 32, "reach", t, { amount: 0 }); },
-  wave: ({ who, thing, R }) => { if (thing) { R.hold(who, thing); R.step(who, 10, "reach", "self.wave"); R.step(who, 36, "wipe", "self.wave", { amount: 1.2 }); } else { R.key(who, { pose: "wave", mood: "happy" }); R.step(who, 40, "wipe", "self.wave", { amount: 0.8 }); R.key(who, { pose: "stand" }); } },
+  wave: ({ who, to, thing, R }) => { if (to && to !== who) R.face(who, R.x(to)); if (thing) { R.hold(who, thing); R.step(who, 10, "reach", "self.wave"); R.step(who, 36, "wipe", "self.wave", { amount: 1.2 }); } else { R.key(who, { pose: "wave", mood: "happy" }); R.step(who, 40, "wipe", "self.wave", { amount: 0.8 }); R.key(who, { pose: "stand" }); } },
   look: ({ who, to, thing, text, R }) => {
     if (/খালি আঙুল|নিজের .*(?:হাত|আঙুল)|ঘড়ি|ঘড়ি|own (?:hand|finger)|\bwatch\b/i.test(text)) { for (const [t, w] of [...R.S.worn]) if (w === who && wornKindOf(R.wordsOf(t)) === "ring" && /খালি|empty|bare/i.test(text)) R.wear(who, t, false); R.step(who, 12, "reach", "self.front"); R.step(who, 34, "hold", "self.front"); R.back(34); R.step(who, 34, "look", "self.front"); const o = R.others(who)[0]; if (o && /ছেড়ে|ছেড়ে|lets? go/i.test(text)) R.wait(4); return; }
     if (/ঝোপ|তলায়|তলায়|গর্ত|মাথা ঢুকি|উঁকি|\bunder\b|\binside\b|\bpeek/i.test(text)) { const p = R.pieceIn(text) ?? R.layout.placed.find((q) => q.def.row === "back")?.id; if (/হাঁটু|kneel/i.test(text)) { if (p) R.nearPiece(who, p); R.step(who, 40, "kneel"); R.back(34); R.step(who, 32, "look", p ? `${p}.under` : "down"); } else R.search(who, p); return; }
@@ -390,8 +471,12 @@ const VERBS: Record<string, Do> = {
     if (thing && t === thing && !R.where(thing)) R.lay(thing, R.homeOf(thing), R.lim); R.step(who, 40, "look", t);
   },
   hide: ({ who, thing, text, R }) => {
-    if (/কানে আঙুল|ears?\b/i.test(text)) { R.step(who, 10, "reach", "self.ear", { part: "graspers" }); R.step(who, 40, "hold", "self.ear", { part: "graspers" }); return; }
-    if (thing) { const h = R.holder(thing), sf = R.pieceIn(text) ?? R.surface(); if (h && h !== who) { R.nearWho(who, h, 200); R.meet(h, who, 12); R.step(who, 10, "grip", `${h}.hand`); R.hold(who, thing); } else R.take(who, thing); if (sf) { R.nearPiece(who, sf); R.step(who, 14, "reach", `${sf}.under`); R.hold(who, null, thing); R.lay(thing, `@${Math.round(R.pointOf(sf).x)},${FLOOR + 235}`); } else { R.step(who, 14, "reach", "self.back"); R.hold(who, null, thing); } R.wait(6); return; }
+    if (/কানে আঙুল|ears?\b/i.test(text)) { R.free(who); R.step(who, 10, "reach", "self.ear", { part: "graspers" }); R.step(who, 40, "hold", "self.ear", { part: "graspers" }); return; }
+    if (thing) { const h = R.holder(thing), sf = R.pieceIn(text) ?? R.surface(); if (h && h !== who) { R.nearWho(who, h, Math.max(200, R.half(who) + R.half(h) + 60)); R.meet(h, who, 12); R.step(who, 10, "grip", `${h}.hand`); R.hold(who, thing); } else R.take(who, thing); if (sf) {
+        // on their own side of it: a turn on the spot, down on a knee, and in under the near edge; whoever they took it from steps back
+        const p = R.piece(sf)!, mid = p.x + p.w / 2, me = R.x(who), far = Math.abs(me - mid) > p.w / 2 + 150; if (far) R.nearPiece(who, sf); R.face(who, mid);
+        const x = underX(p, { x: R.x(who), face: R.st.get(who)?.face }); if (h && h !== who) { const need = R.half(h) + 190, d = R.x(h) >= me ? 1 : -1; if ((R.x(h) - x) * d < need) { const g = R.g; R.go(h, `@${Math.round(Math.max(110, Math.min(W - 110, x + d * need)))},${ROW}`, "back"); R.face(h, me); R.g = g; } }
+        R.wait(h ? 24 : 4); R.step(who, 40, "kneel"); R.back(33); R.steps.push({ f: R.g, n: Math.round(30 * R.hurry), who, do: "look", target: "down" }); R.step(who, 16, "reach", `${sf}.under`); R.hold(who, null, thing); R.tuck(who, thing, sf); R.step(who, 12, "push", `${sf}.under`); } else { R.step(who, 14, "reach", "self.back"); R.hold(who, null, thing); } R.wait(6); return; }
     const p = R.pieceIn(text) ?? R.layout.placed.find((q) => R.spot(`${q.id}.hide`))?.id; if (p && R.spot(`${p}.hide`)) { R.up(who); R.go(who, `${p}.hide`, "run"); R.key(who, { pose: "leanIn" }); R.wait(10); return; }
     if (p && R.spot(`${p}.under`)) { R.go(who, `${p}.under`); R.key(who, { pose: "hide" }); return; } return false;
   },
@@ -400,10 +485,11 @@ const VERBS: Record<string, Do> = {
     R.nearThing(who, on); R.step(who, 10, "reach", on, /দুই হাত|both/i.test(text) ? { part: "graspers" } : {}); if (R.piece(on)?.def.can?.includes("knock" as never)) R.sets.push({ f: R.g + 3, k: { piece: on, knock: 1 } }); R.step(who, 30, "press", on, { amount: 3, ...(/দুই হাত|both/i.test(text) ? { part: "graspers" } : {}) });
   },
   eat: ({ who, thing, R }) => { if (thing) R.take(who, thing); R.step(who, 12, "reach", "self.mouth"); R.step(who, 16, "hold", "self.mouth"); R.step(who, 10, "reach", "self.front"); R.step(who, 12, "reach", "self.mouth"); R.step(who, 12, "hold", "self.mouth"); },
-  drink: ({ who, thing, text, R }) => { const t = thing ?? R.thingIn(text); if (t) R.hold(who, t); R.key(who, { mood: "happy" }); R.step(who, 14, "reach", "self.mouth"); R.step(who, 30, "hold", "self.mouth"); },
+  drink: ({ who, thing, text, R }) => { const t = thing ?? R.thingIn(text), own = !t && ![...R.S.held.values()].includes(who); if (t) R.hold(who, t); /* (nobody drinks from an empty hand) */ R.key(who, { mood: "happy", ...(own ? { hold: "cup" } : {}) }, own ? R.lim : R.g); R.step(who, 14, "reach", "self.mouth"); R.step(who, 30, "hold", "self.mouth"); if (own) R.key(who, { hold: null }, R.g + 24); },
   call: ({ who, thing, text, R }) => { const t = thing ?? R.thingIn(`${text} ফোন`); if (t) R.hold(who, t); R.step(who, 12, "reach", "self.ear"); R.step(who, 36, "hold", "self.ear"); },
   type: ({ who, thing, text, R }) => { const t = thing ?? R.thingIn(`${text} ফোন`); if (t) R.hold(who, t); R.step(who, 10, "reach", "self.front", { part: "graspers" }); R.step(who, 36, "press", "self.front", { part: "graspers", amount: 6 }); },
-  dance: ({ who, R }) => { for (let i = 0; i < 4; i++) { R.key(who, { pose: i % 2 ? "cheer" : "swing", mood: "happy", face: i % 2 ? 1 : -1 }); R.wait(13); } R.key(who, { pose: "stand" }); },
+  // a dance is hips and feet as much as hands: a small step to each side with every change of the arms
+  dance: ({ who, R }) => { const was = R.st.get(who); if (was?.sit && !was.high) { /* whoever sits gets up for it */ was.sit = false; R.key(who, { pose: "stand", at: `@${Math.round(Math.max(210, Math.min(W - 210, R.x(who))))},${ROW}` }); R.wait(8); } const st = R.st.get(who), x = Math.max(210, Math.min(W - 210, R.x(who))), foot = st && !st.sit && !st.high; for (let i = 0; i < 6; i++) { R.key(who, { pose: i % 2 ? "cheer" : "swing", mood: "happy", face: i % 2 ? 1 : -1, ...(foot ? { at: `@${Math.round(x + (i % 2 ? 34 : -34))},${ROW}`, walk: true } : {}) }); /* (a walk swings the arms down, so the hands go up by steps: first one, then the other) */ if (foot) R.steps.push({ f: R.g + 1, n: 13, who, do: "reach", target: "up", part: i % 2 ? "grasper" : "grasper2" }); R.wait(13); } R.key(who, { pose: "stand" }); if (foot) st.at = `@${Math.round(x + 34)},${ROW}`; },
   hug: ({ who, to, text, R }) => { const o = to ?? R.namedIn(text, who); if (!o) return false; R.hug(who, o); },
 };
 /** where a walk of somebody already in the scene starts: the free side of the stage, so a speaker stays in the picture; else from outside */
@@ -411,14 +497,23 @@ const fromSide = (R: Run, who: string, left: boolean) => { const x = left ? 110 
 function walkOff(who: string, to: string | undefined, text: string, R: Run, by?: ActorKey["by"]) {
   const k0 = R.keys.length;
   if (/পা টিপে|tiptoe|sneak/i.test(text)) R.key(who, { mood: "nervous" });
-  if (by === "back") { const o = R.others(who)[0]?.x ?? 540, steps = R.layout.placed.find((p) => p.thing === "stonesteps"); if (steps) { R.go(who, `${steps.id}.top`, "back"); return; } const x = o > R.x(who) ? Math.max(100, R.x(who) - 260) : Math.min(W - 100, R.x(who) + 260); R.go(who, `@${Math.round(x)},${ROW}`, "back"); return; }
+  if (by === "back") { const o = R.others(who)[0]?.x ?? 540, steps = R.layout.placed.find((p) => p.thing === "stonesteps"); if (steps) {
+      // up and away from the other one, looking at them: from the foot of the steps, with the other a body's width clear of it
+      const at = `${steps.id}.top`, top = R.spot(at)?.x ?? 540, d = o > top ? 1 : -1, w = Math.max(150, steps.w * 0.55), foot = top + d * w, n = R.others(who)[0]?.w;
+      if (R.g - R.lim < 40 && !R.st.get(who)?.sit && !R.st.get(who)?.high) { if (n && Math.abs(o - foot) < R.half(n) + R.half(who) + 70) R.shift(n, Math.max(110, Math.min(W - 110, foot + d * (R.half(n) + R.half(who) + 90))), top, R.lim); R.shift(who, foot, o, R.lim); }
+      R.go(who, at, "back"); R.key(who, { face: d as 1 | -1 }); const q = R.st.get(who); if (q) q.face = d as 1 | -1; R.steps.push({ f: R.g, n: 40, who, do: "lean", target: "ahead", amount: -0.4 }); return; } const x = o > R.x(who) ? Math.max(100, R.x(who) - 260) : Math.min(W - 100, R.x(who) + 260); R.go(who, `@${Math.round(x)},${ROW}`, "back"); return; }
   if (/পিছে|পেছন পেছন|বেরিয়ে|বেরিয়ে|সিঁড়ির দিকে|সিঁড়ির দিকে|\bafter (?:him|her|them)\b|\baway\b|\bout\b/i.test(text)) { R.exit(who, by === "run"); return; }
   if (/ঢোকে|ঢুকে|\binto the\b/i.test(text)) { R.enter(who, by === "run", text); return; }
-  const o = to && R.S.people.has(to) ? to : undefined, t = o ?? R.pieceIn(text) ?? (to ? R.thingIn(to) ?? R.pieceIn(to) : undefined) ?? R.namedIn2(text, who) ?? [R.thingIn2(text)].find((x) => x && R.holder(x) !== who);
+  // somebody storms in: at the one the scene is about, not to a free place beside everybody
+  const storm = by === "run" && !to && /তেড়ে|তেড়ে|ধেয়ে|ধেয়ে|\bcharg|\bstorm|\brush\w* at\b/i.test(text), front = storm ? R.others(who).filter((q) => !R.st.get(q.w)!.far && !R.S.beasts.has(q.w)).sort((a, b) => Math.abs(a.x - 540) - Math.abs(b.x - 540))[0]?.w : undefined;
+  const o = to && R.S.people.has(to) ? to : front, t = o ?? R.pieceIn(text) ?? (to ? R.thingIn(to) ?? R.pieceIn(to) : undefined) ?? R.namedIn2(text, who) ?? [R.thingIn2(text)].find((x) => x && R.holder(x) !== who);
   const s = R.st.get(who), fresh = !s || s.out || (R.g - R.lim < 14 && !R.S.seen.has(who));
-  if (fresh) { R.st.delete(who); const off = R.others(who).some((q) => q.x < 420) ? "offRight" : "offLeft"; R.key(who, { at: off, pose: "stand" }, R.lim); R.st.set(who, { at: off, sit: false, face: off === "offLeft" ? 1 : -1 }); }
+  if (fresh) {
+    R.st.delete(who);
+    // in from the side with nobody in between: a run never goes across the face of somebody who stands there
+    const goal = t ? (R.S.people.has(t) ? R.x(t) : R.pointOf(t).x) : R.spot(R.home(who))!.x, rest = [...R.others(who, t), ...[...R.st].filter(([w, q]) => w !== who && w !== t && q.far && !q.out).map(([w]) => ({ x: R.x(w) }))], l = rest.some((q) => q.x < goal - 40), r = rest.some((q) => q.x > goal + 40), off = l !== r ? (l ? "offRight" : "offLeft") : R.others(who).some((q) => q.x < 420) ? "offRight" : "offLeft"; R.key(who, { at: off, pose: "stand" }, R.lim); R.st.set(who, { at: off, sit: false, face: off === "offLeft" ? 1 : -1 }); }
   else if (t && !s.high && Math.abs(R.x(who) - (R.S.people.has(t) ? R.x(t) : R.pointOf(t).x)) < 420 && R.g - R.lim < 40) { const at = fromSide(R, who, (R.S.people.has(t) ? R.x(t) : R.pointOf(t).x) > 540); R.key(who, { at, pose: "stand" }, R.lim); s.at = at; s.sit = false; }
-  if (t && R.S.people.has(t)) R.nearWho(who, t, ARM, by); else if (t) R.nearThing(who, t, by);
+  if (t && R.S.people.has(t)) { /* (with a good arm of air between the two, however stout they are) */ R.nearWho(who, t, storm ? Math.max(390, R.half(who) + R.half(t) + 180) : ARM, by); if (storm) { R.key(who, { mood: "angry" }); /* (an arm that points at them, not one across his own face) */ R.steps.push({ f: R.g, n: 100, who, do: "hold", target: "ahead", amount: 0 }); R.step(who, 110, "lean", "ahead", { amount: 0.28 }); } } else if (t) R.nearThing(who, t, by);
   else { const x = fresh ? R.spot(R.home(who))!.x : R.x(who) > 540 ? 200 : 880; const o2 = R.others(who).some((p) => Math.abs(p.x - x) < 200); R.up(who); R.go(who, o2 ? R.home(who) : `@${Math.round(x)},${ROW}`, by); }
   if (!R.keys.slice(k0).some((k) => k.k.walk)) { const at = fromSide(R, who, !R.others(who).some((q) => q.x < R.x(who))), to2 = R.st.get(who)!.at; R.key(who, { at, pose: "stand" }, R.lim); R.st.get(who)!.at = at; R.go(who, to2, by); }
   if (/নাক ঠেক|\bnose\b/i.test(text)) R.step(who, 26, "lean", "ahead", { amount: 0.55 });
@@ -431,15 +526,24 @@ Run.prototype.namedIn2 = function (this: Run, text: string, not: string) { retur
 /** a thing of the story the words name, never one made up for them */
 Run.prototype.thingIn2 = function (this: Run, text: string) { return [...this.S.things.values()].find((th) => !th.creature && THING_BN.some(([en, bn]) => en.test(`${th.id} ${th.what}`) && bn.test(text)))?.id; };
 
+/** what a script in Bangla calls an animal whose id is an English or a Banglish word */
+const BEAST_BN: [RegExp, string][] = [[/\bfox|jackal|shi[iy]al|she[iy]al/i, "শিয়াল"], [/\bcat\b|kitten|biral|beral/i, "বিড়াল হুলো"], [/\bdog|puppy|kukur/i, "কুকুর"], [/\bcow|\bbull|goru/i, "গরু"], [/goat|chagol/i, "ছাগল"], [/\bcrow|kak\b/i, "কাক"], [/tiger|bagh/i, "বাঘ"], [/monkey|banor/i, "বানর"], [/parrot|tiya/i, "টিয়া"], [/\bduck|\bhash\b/i, "হাঁস"], [/\bhen\b|rooster|chicken|murgi/i, "মুরগি"], [/elephant|hati\b/i, "হাতি"], [/horse|ghora/i, "ঘোড়া"], [/\bfish|\bmach\b/i, "মাছ"]];
 /** What lasts over the whole reel: who holds and wears what, and the things made for the actions. */
+/** somebody asleep in the background whom the picture names but nobody cast: they sit at the back wall and sleep */
+const RINGS = /(?:ফোন|মোবাইল)\S*\s+(?:\S+\s+){0,2}(?:বাজ|কাঁপ|ভাইব্রে)|\b(?:phone|mobile)\b\s+(?:\S+\s+){0,2}(?:rings?|ringing|buzz\w*|vibrat\w*|shak\w*|trembl\w*)/i;
+const DOZER = /(?:ঘুমন্ত|ঘুমিয়ে থাকা)\s+(?:\S+\s+)?(?:খদ্দের|লোক|মানুষ|দারোয়ান|দারোয়ান|যাত্রী|পাহারাদার)|\b(?:sleeping|dozing) (?:old )?(?:customer|man|guard|passenger)\b/i;
+/** what somebody's head comes down on, when the words say so */
+const PILLOW = { id: "pillow", what: "a white pillow", height: 0.13, parts: [part("round", 50, 66, 150, 56, "#f4efe2", { role: "body", round: 0.8 }), part("line", 50, 80, 110, 3, "#cfc6b2", { thick: 2 })] };
+const SCAR = /(?:থুতনি|গাল|কপাল|মুখ|দাড়ি|দাড়ি|chin|cheek|forehead|face|beard)[^।.!?]{0,50}(?:দাগ(?!ি)|\bscar)|\bscar\w*[^.!?]{0,30}(?:chin|cheek|forehead|face)/i;
 class Studio {
-  /** whose head a wig came off */ wigOf = new Map<string, string>();
+  /** given back between two scenes (handBack): shown at the end of the earlier one */ returned: { from: string; to: string; thing: string }[] = [];
+  /** who holds something up high until they do something else */ raised = new Set<string>(); /** whose head a wig came off */ wigOf = new Map<string, string>(); /** who gave a thing to whoever has it now */ gave = new Map<string, string>(); /** cups and glasses dropped, by the scene it happened in */ fell = new Map<string, number>(); /** plates put before somebody who looks out of a tank */ fed = new Set<string>(); /** whose hand somebody holds, since which scene */ grips = new Map<string, { o: string; scene: number }>(); bodies?: ReturnType<typeof recipesOf>;
   held = new Map<string, string>(); worn = new Map<string, string>(); seen = new Set<string>(); shakes: number[] = [];
   things: Map<string, Thing>; people: Set<string>; beasts: Set<string>; cast: { id: string; name: string }[];
   constructor(readonly t: SceneTimeline, actors: Set<string>) {
     this.things = new Map((t.things ?? []).map((x) => [x.id, x]));
     this.beasts = new Set((t.things ?? []).filter((x) => x.creature || x.voice || actors.has(x.id)).map((x) => x.id));
-    this.cast = [...(t.characters ?? []).map((c) => ({ id: c.id, name: c.name || c.id })), ...[...this.beasts].map((id) => ({ id, name: id }))];
+    this.cast = [...(t.characters ?? []).map((c) => ({ id: c.id, name: c.name || c.id })), ...[...this.beasts].map((id) => ({ id, name: [id, BEAST_BN.find(([re]) => re.test(`${id} ${this.things.get(id)?.what ?? ""}`))?.[1]].filter(Boolean).join(" ") }))];
     this.people = new Set(this.cast.map((c) => c.id));
   }
   make(x: { id: string; what: string; height: number; parts?: unknown[] }) { if (this.things.has(x.id)) return; const base = { id: x.id, what: x.what, height: x.height, motion: "still", seeThrough: 0, glow: null, repeat: null, voice: "", parts: [] } as unknown as Thing; this.things.set(x.id, x.parts ? { ...base, parts: x.parts as Thing["parts"] } : { ...(libraryThing(base) ?? base), height: x.height }); }
@@ -450,7 +554,7 @@ function realThing(t: Thing): Thing {
   const worn = dressThing(t); if (worn !== t) return worn;
   if (t.creature || t.voice) return t;
   const w = `${t.id} ${t.what}`, r = REAL.find((x) => x.re.test(w)), d = DRAWN.find((x) => x.re.test(w) && !x.not?.test(w)), plain = !t.prop && t.parts.length <= 6;
-  const own = d && (plain || /trophy|measuring tape|iron rod|painting|paper note|taka|bank|bulb|telephone/i.test(w));
+  const own = d && (plain || /trophy|measuring tape|iron rod|painting|plate .*(?:paratha|milk)|paper note|taka|bank|bulb|telephone/i.test(w));
   return { ...t, height: r?.h ?? (own ? d.height : t.height > 0.29 && t.height < 0.35 ? 0.24 : t.height), ...(own ? { parts: d.parts as unknown as Thing["parts"], prop: undefined, repeat: undefined, height: r?.h ?? d.height } : {}) };
 }
 
@@ -478,12 +582,16 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
   // a news screen, a chat or a season's greeting nobody wrote would stand in front of a story that is acted out
   const shots = staging.shots.map((s) => { const x = { ...s } as Shot & { screenKit?: unknown; show?: unknown; overlay?: { id?: string }[] }; delete x.screenKit; delete x.show; if (x.overlay) { x.overlay = x.overlay.filter((o) => o.id !== "dress"); if (!x.overlay.length) delete x.overlay; } return x as Shot; }), sets = staging.sets.map((s) => ({ ...s, pieces: [...s.pieces] }));
   const thingOf = (v: string | undefined) => { if (!v) return undefined; const k = v.toLowerCase(); return S.things.has(v) ? v : S.things.has(k) ? k : [...S.things.values()].find((x) => x.what.toLowerCase().includes(k))?.id; };
+  // a scar the story turns on is on the face from the first picture, not only in the words
+  for (const s of t.scenes) for (const a of s.acts ?? []) { const w = `${a.text ?? ""}`, c = a.who && SCAR.test(w) ? t.characters?.find((x) => x.id === a.who) : undefined, r = c?.recipe as { face?: { marks?: string[] } } | undefined; if (r?.face && !r.face.marks?.some((m) => /scar/.test(m))) r.face.marks = [...(r.face.marks ?? []).slice(0, 3), `scar on the ${/থুতনি|দাড়ি|দাড়ি|chin|beard|jaw/i.test(w) ? "chin" : /কপাল|forehead|brow/i.test(w) ? "forehead" : "cheek"}`]; }
   const readActs = (i: number) => (t.scenes[i].acts ?? []).map((a) => ({ ...a, thing: thingOf(a.thing), to: a.to && S.people.has(a.to.toLowerCase()) ? a.to.toLowerCase() : a.to }));
   const textOf = (i: number) => (t.scenes[i].acts ?? []).map((a) => a.text ?? "").join(" ");
   // ── how each new picture finds its people ──
   const own1 = (i: number) => { let s = ` ${t.scenes[i].shot ?? ""} `; for (const a of t.scenes[i].acts ?? []) for (const x of (a.text ?? "").match(/[^।.!?]+[।.!?]*/g) ?? []) if (x.trim().length > 3) s = s.replace(x.trim(), " "); return s.replace(/Heard:.*$/s, "").replace(/On screen:.*$/s, ""); };
   const pics = t.scenes.map((sc, i) => { const s = own1(i).trim(); if (!s || s.startsWith("(")) return undefined; return readPicture(s, S.cast.map((c) => ({ ...c, age: t.characters?.find((x) => x.id === c.id)?.age })), sc.present ?? [...new Set([...(sc.cast ?? []).map((c) => c.who), ...(sc.acts ?? []).map((a) => a.who)])]); });
   /** what the last picture of the same section said, for a shot that goes on in it */
+  // what somebody is found holding where they sit, they hold from the first picture that finds them sitting there
+  pics.forEach((l, j) => { for (const x of l ?? []) if (x.hold && x.at && x.pose === "sit" && x.grip !== "ear") for (let k = j - 1; k >= 0 && t.scenes[k].place?.kind === t.scenes[j].place?.kind && !t.scenes.slice(k, j).some((s) => s.acts?.some((a) => a.who === x.who)); k--) { const y = pics[k]?.find((q) => q.who === x.who); if (!y) continue; if (y.hold || y.hands || y.at && y.at !== x.at && y.at !== "tree") break; if (y.pose === "sit" || y.at === x.at) { y.hold = x.hold; y.grip = x.grip; } } });
   const picAt = (i: number) => { for (let k = i; k >= 0; k--) { if (pics[k]) return pics[k]!.filter((x) => !t.scenes.slice(k, i).some((s) => s.acts?.some((a) => a.who === x.who || a.to === x.who))); if ((t.scenes[k].place?.kind ?? "") !== (t.scenes[Math.max(0, k - 1)].place?.kind ?? "")) return undefined; } return undefined; };
   const sectionActs = (i: number) => { const out = [...(t.scenes[i].acts ?? [])]; for (let k = i + 1; k < t.scenes.length && !pics[k]; k++) out.push(...(t.scenes[k].acts ?? [])); return out; };
   // ── the places: what the actions touch has to be there; things in a pocket or a hand do not stand on the floor ──
@@ -505,13 +613,15 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
     for (const th of S.things.values()) if (used.has(th.id) && REAL.find((r) => r.re.test(`${th.id} ${th.what}`))?.home === "stand") add(th.id, "thing", th.id);
     for (const n of NEEDS) { if (!n.re.test(text) || want.some((p) => p.id === n.id)) continue; const kind = fitting(n.kind) ? n.kind : n.out && fitting(n.out) ? n.out : undefined; const there = set.pieces.find((p) => p.kind === kind || p.id === n.id); if (there) want.push({ ...there, id: n.id }); else if (kind) add(n.id, kind); }
     if (set.place === "outdoor" && /ট্যাংক|\btank\b/i.test(seen)) { S.make(TANK); add(TANK.id, "thing", TANK.id); }
+    if (mine.some((i) => pics[i]?.some((x) => x.far && x.at === "tree")) && fitting("tree")) add("tree", "tree");
+    if (mine.some((i) => pics[i]?.some((x) => x.pose === "climb"))) { S.make(STAIRS); add(STAIRS.id, "thing", STAIRS.id); }
     if (/ধাপ|\bsteps\b/i.test(text)) { S.make(STEPS3); add(STEPS3.id, "thing", STEPS3.id); }
     if ([...used].some((u) => REAL.find((r) => r.re.test(`${u} ${S.things.get(u)?.what}`))?.home === "table") && !want.some((p) => /table|counter|bench|desk/.test(p.kind)) && !set.pieces.some((p) => /table|counter|bench|desk|stall/.test(p.kind))) add("table", fitting("table") ? "table" : "bench");
     if (!want.some((p) => /bed|bench|chair|table|sofa/.test(p.kind)) && mine.some((i) => (t.scenes[i].acts ?? []).some((a) => a.do === "sit" && !FLOORW.test(a.text ?? "")))) add("chair", "chair");
     // …and what the pictures find people on
     for (const i of mine) for (const x of pics[i] ?? []) { const k = x.pose === "sleep" && !x.at ? "bed" : x.at; if (!k || !["bed", "chair", "bench", "table"].includes(k) || (x.pose === "kneel")) continue; const alike = k === "chair" ? /bench|chair|sofa/ : new RegExp(k === "table" ? "table|counter|desk" : k); if (![...want, ...set.pieces].some((p) => alike.test(p.kind) || p.id === k)) { const n = NEEDS.find((q) => q.id === k)!; add(k, fitting(n.kind) ? n.kind : n.out && fitting(n.out) ? n.out : n.kind); } else { const p = set.pieces.find((q) => q.kind === k); if (p && !want.some((q) => q.id === p.id)) want.push(p); } }
     // the stage is about three metres wide: what is used most is kept when not everything fits
-    const uses = (p: { id: string; kind?: string; thing?: string }) => mine.reduce((n, i) => n + (pics[i] ?? []).filter((x) => x.pose !== "kneel" && (x.at === p.id || x.at === p.kind)).length * 3 + readActs(i).reduce((k, a) => { const w = NEEDS.find((x) => x.id === p.id)?.re; return k + (a.thing && a.thing === p.thing ? 2 : 0) + (w?.test(a.text ?? "") ? (/^(?:sit|jump|stand|hide)$/.test(a.do) ? 3 : 1) : 0); }, 0), p.id === "door" ? 0.5 : 0);
+    const uses = (p: { id: string; kind?: string; thing?: string }) => mine.reduce((n, i) => n + (pics[i] ?? []).filter((x) => x.pose !== "kneel" && (x.at === p.id || x.at === p.kind || x.at === "tank" && p.id === TANK.id)).length * 3 + readActs(i).reduce((k, a) => { const w = NEEDS.find((x) => x.id === p.id)?.re; return k + (a.thing && a.thing === p.thing ? 2 : 0) + (w?.test(a.text ?? "") ? (/^(?:sit|jump|stand|hide)$/.test(a.do) ? 3 : 1) : 0); }, 0), p.id === "door" ? 0.5 : 0);
     want.sort((p, q) => uses(q) - uses(p));
     const rest = set.pieces.filter((p) => !want.some((q) => q.id === p.id || (q.kind === p.kind && p.kind !== "thing")));
     const all = [...want, ...rest], back = all.filter((p) => (PIECES[p.kind]?.row ?? "back") === "back");
@@ -539,6 +649,7 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
     else if (first && /চোখে দে|পরে নে|puts? .*on/i.test(first.text)) wearStart.push({ t: 0, who: first.who, kind, on: false, thing: th.id });
   }
   // ── the runs of shots in one place ──
+  const stained = new Set<string>(), faces = new Map<number, string>(); pics.forEach((_, i) => { const w = closeOn(own1(i), S.cast); if (w) faces.set(i, w); });
   const badge = new Map<number, { size: CamKey["size"]; on?: string }>(), beats = new Map<number, { f: number; n: number; who: string; big: boolean; on?: string }[]>();
   for (let a = 0; a < shots.length; ) {
     let b = a; while (b + 1 < shots.length && (shots[b + 1].set ?? 0) === (shots[a].set ?? 0)) b++;
@@ -546,7 +657,7 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
     if (run.some((i) => own(shots[i])) && !run.some((i) => t.scenes[i].acts?.length)) continue;
     const layout = layoutSet(sets[shots[from].set ?? 0], heights, (t.builds ?? []) as never), R = new Run(S, layout, run);
     const up = run.map((i) => `${t.scenes[i].shot ?? ""} ${textOf(i)}`).join(" ");
-    R.lim0 = starts[from]; let sceneNow = from; R.missed = (who, why) => { gaps.push({ scene: sceneNow, who, do: "picture", why }); };
+    let night = false, saidHour: number | undefined, dozes = false; R.lim0 = starts[from]; let sceneNow = from; R.missed = (who, why) => { gaps.push({ scene: sceneNow, who, do: "picture", why }); };
     // things that live in this place are there from its first moment
     for (const i of run) for (const x of readActs(i)) if (x.thing && !S.held.has(x.thing) && !S.worn.has(x.thing) && !R.where(x.thing)) { const home = REAL.find((r) => r.re.test(R.wordsOf(x.thing!)))?.home, first = run.flatMap((j) => readActs(j)).find((y) => y.thing === x.thing)!; if (home === "wall" || home === "table" && !/^(?:drop|give|throw|hold|drink|exit|wave)$/.test(first.do) || first.do === "pick-up" && !/পকেট|pocket/i.test(first.text ?? "") || (home === "floor" && first.do !== "give")) { if (wornKindOf(R.wordsOf(x.thing)) === null || first.do === "pick-up" && !wearStart.some((w) => w.thing === x.thing && w.on)) R.lay(x.thing, R.homeOf(x.thing), starts[from]); } }
     for (const i of run) {
@@ -558,12 +669,13 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
         for (const k of ["keys", "steps", "actions", "sets", "wears", "lights", "lays"] as const) (R[k] as unknown[]).length = save[k];
         S.shakes.length = save.shakes; gaps.length = save.gaps; list.length = 0; badge.delete(i);
         R.st = new Map([...base.st].map(([k, v]) => [k, { ...v }])); R.laid = new Map([...base.laid].map(([k, v]) => [k, { ...v }])); S.held = new Map(base.held); S.worn = new Map(base.worn); S.seen = new Set(base.seen);
-        R.hurry = hurry; R.lim = s0; R.g = s0; sceneNow = i;
+        R.hurry = hurry; R.scene = i; R.lim = s0; R.till = s0 + n; R.g = s0; sceneNow = i;
         // who is here: the cast of the scene, whoever speaks or does something, and whoever was here before
         const enters = new Set(acts.filter((x) => x.do === "enter").map((x) => x.who)), here = new Set<string>();
         for (const x of acts) { here.add(x.who); if (x.to && S.people.has(x.to)) here.add(x.to); } const seenHere = sc.present; if (sc.speaker && S.people.has(sc.speaker) && !sc.narrated && (!seenHere || seenHere.includes(sc.speaker))) here.add(sc.speaker); for (const x of sc.reacts ?? []) if (!seenHere || seenHere.includes(x.who)) here.add(x.who);
         // the script's own list of who is in the picture, when it gives one: whoever is not on it has gone, or is only a voice
-        if (seenHere) { for (const w of seenHere) if (here.size < 5) here.add(w); } else { for (const c of sc.cast ?? []) if (here.size < 4) here.add(c.who); if (!here.size) for (const w of Object.keys(old)) here.add(w); }
+        if (seenHere) { for (const w of seenHere) if (here.size < 5) here.add(w); } if (seenHere) { const inIt = (j: number, w: string) => t.scenes[j].present?.includes(w) || S.cast.find((c) => c.id === w)?.name.split(/\s+/).some((x) => x.length > 2 && own1(j).includes(x)); /* an animal nobody sent away is still there while others talk, when it comes back later in the same place */ for (const w of S.beasts) if (here.size < 4 && (inIt(i, w) || R.st.get(w) && !R.st.get(w)!.out && run.some((j) => j > i && inIt(j, w)))) here.add(w); }
+        else { for (const c of sc.cast ?? []) if (here.size < 4) here.add(c.who); if (!here.size) for (const w of Object.keys(old)) here.add(w); }
         for (const [w, st] of R.st) if (!st.out && (seenHere || here.size >= 4) && !here.has(w)) { R.key(w, { at: "off" }, s0); st.out = true; }
         const outside = new Set(acts.filter((x) => /দরজার ওপাশ|লিফটে|other side of the door/i.test(x.text ?? "")).map((x) => x.who));
         for (const w of here) {
@@ -579,21 +691,43 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
         }
         // what they were carrying when the last place was left is still in their hands
         if (i === from) for (const [th, w] of S.held) if (R.st.get(w) && !R.st.get(w)!.out) R.key(w, { hold: th }, s0);
+        // whom each of them has to do with from here on, for where somebody new is put
+        R.next = (w) => { for (const j of run) if (j >= i && j < i + 4) for (const x of readActs(j)) { const o = x.who === w ? x.to : x.to === w ? x.who : undefined; if (o && S.people.has(o)) return o; } return undefined; };
         // how the picture finds them, when it is a new picture
         for (const j of run) if (j > i && pics[j]) for (const x of pics[j]!) if (x.still && R.st.get(x.who) && !R.st.get(x.who)!.out && !R.st.get(x.who)!.sit && !sectionActs(i).some((a) => a.who === x.who && MOVES_THEM.test(a.do))) R.found({ who: x.who, pose: x.pose, at: x.at, text: "" }, true, undefined);
-        const states = pics[i]; if (states) { for (const [w, q] of R.st) if (q.kneel && !states.some((x) => x.who === w && x.pose === "kneel")) q.kneel = false; for (const x of states) R.found(x, !movesFirst(sectionActs(i), x.who), acts.find((a) => a.who === x.who || a.to === x.who)); }
+        const states = pics[i]; if (states) { for (const [w, q] of R.st) if (q.kneel && !states.some((x) => x.who === w && x.pose === "kneel")) q.kneel = false; for (const x of states) R.found(x, !movesFirst(x.pose === "climb" ? acts : sectionActs(i), x.who) || /^(?:lie|sleep)$/.test(x.pose ?? "") && !acts.some((a) => a.who === x.who) && sectionActs(i).find((a) => a.who === x.who && MOVES_THEM.test(a.do))?.do === "sit", acts.find((a) => a.who === x.who || a.to === x.who)); }
+        // what somebody gave back before they went down on a knee is seen going back, at the end of the scene before
+        for (const b of S.returned.splice(0)) {
+          const q = i > from ? (shots[i - 1] as Shot) : undefined, on = (w: string) => q?.actors?.[w] ?? [], free = q && !(q.actions ?? []).some((a) => a.t > 0.5) && !(q.steps ?? []).some((a) => a.t + a.d > 0.6 && (a.who === b.from || a.who === b.to)); if (!q || !free || !q.actors?.[b.from] || !q.actors?.[b.to]) continue;
+          (q.actions ??= []).push({ t: 0.72, kind: "give", who: b.from, thing: b.thing, to: b.to } as never);
+          (q.steps ??= []).push({ t: 0.6, d: 0.14, who: b.from, do: "reach", target: `${b.to}.front`, amount: 0 }, { t: 0.62, d: 0.12, who: b.to, do: "reach", target: `${b.from}.hand`, amount: 0 });
+          for (const w of [b.from, b.to]) for (const k of on(w)) if (k.t > 0.45) { delete k.pose; if (k.mood === "shock") k.mood = "neutral"; }
+        }
         // a small thing that rolls out by itself in the picture (a ring out of a wallet, onto the counter)
         const rolls = states && (sc.shot ?? "").match(/((?:\S+\s+){1,3})(?:গড়িয়ে|গড়িয়ে)|\b(?:the |a )?(\w+) rolls? (?:out|onto|across)/i);
         if (rolls && !acts.some((x) => /গড়িয়ে|গড়িয়ে|rolls?/i.test(x.text ?? ""))) { const th = R.thingIn(rolls[1] ?? rolls[2] ?? ""), on = R.surface(); if (th && on && !S.people.has(th)) { const w = S.worn.get(th); if (w) R.wear(w, th, false); for (let q = 0; q <= 12; q++) { const u = 1 - (1 - q / 12) ** 2; R.lays.push({ f: s0 + 8 + q * 2, k: { thing: th, at: on, dx: Math.round(-120 + 200 * u) } }); } R.laid.set(th, { at: on, dx: 80 }); S.held.delete(th); } }
+        // a phone that lies about and rings: from the picture that says so until somebody picks it up or no picture of the place says so any more; "on the table" puts it back there first
+        for (const [th, l] of [...R.laid]) { if (!/\bphone\b|mobile|telephone|ফোন|মোবাইল/i.test(R.wordsOf(th))) continue; const says = (j: number) => RINGS.test(`${t.scenes[j].shot ?? ""} ${textOf(j)}`), now = says(i), sf = R.surface();
+          // (what somebody hid under it stays there: nobody has moved it, whatever the picture calls its place)
+          if (now && !l.under && l.at !== sf && !l.wall && sf && /টেবিলে(?!র)|on the table/i.test(sc.shot ?? "")) { R.laid.set(th, { at: sf, dx: 0 }); R.lays.push({ f: s0, k: { thing: th, at: sf } }); }
+          R.rings(th, ![...S.held.keys()].includes(HANDSET.id) && (now || !!l.ring && run.some((j) => j > i && says(j))), s0); }
+        // the plate an animal in a tank was fed from is cleared when the picture has moved on
+        for (const th of S.fed) if (R.laid.get(th)?.at.endsWith(".mouth") && s0 > R.lays.filter((l) => l.k.thing === th).at(-1)!.f) { R.laid.delete(th); R.lays.push({ f: s0, k: { thing: th, at: "" } }); }
+        // a cup or a glass somebody dropped lies there while the scene is about it; later somebody has picked it up
+        for (const [th, j] of S.fell) if (i > j + 1 && R.laid.get(th)?.at.startsWith("@") && !run.some((q) => q >= i && readActs(q).some((x) => x.thing === th))) { R.laid.delete(th); R.lays.push({ f: s0, k: { thing: th, at: "" } }); }
         // two who were close to each other to do something step apart again
-        for (const [w, q] of R.st) if (!q.out && !q.sit && !q.high && !q.kneel && !acts.some((x) => x.who === w || x.to === w)) { const o = R.others(w).find((p) => Math.abs(p.x - R.x(w)) < (S.beasts.has(w) || S.beasts.has(p.w) ? 320 : 250)); if (!o) continue; const d = R.x(w) > o.x || (R.x(w) === o.x && o.x < 540) ? 1 : -1, x = o.x + d * 330; if (x > 100 && x < W - 100 && !R.others(w).some((p) => p.w !== o.w && Math.abs(p.x - x) < 210)) { R.key(w, { at: `@${Math.round(x)},${ROW}`, pose: "stand", walk: true, by: "back" }, s0 + 3); q.at = `@${Math.round(x)},${ROW}`; } }
+        // …unless one still has the other's hand: that lasts through what is said next
+        const kept = new Set<string>(); for (const [w, h] of S.grips) { const q = R.st.get(w), o = R.st.get(h.o); if (i !== h.scene + 1 || !q || q.out || !o || o.out || !o.sit || acts.some((x) => [w, h.o].includes(x.who) || [w, h.o].includes(x.to ?? ""))) continue; kept.add(w); R.steps.push({ f: s0, n: n - 4, who: w, do: "kneel" }, { f: s0, n: n - 8, who: w, do: "hold", target: `${h.o}.hand` }, { f: s0, n: n - 8, who: h.o, do: "hold", target: `${w}.hip`, amount: 0 }); }
+        for (const [w, q] of R.st) if (!kept.has(w) && !q.out && !q.sit && !q.high && !q.kneel && !q.far && !acts.some((x) => x.who === w || x.to === w)) { const o = R.others(w).find((p) => Math.abs(p.x - R.x(w)) < (S.beasts.has(w) || S.beasts.has(p.w) ? 320 : 250)); if (!o) continue; const d = R.x(w) > o.x || (R.x(w) === o.x && o.x < 540) ? 1 : -1, x = o.x + d * 330; if (x > 100 && x < W - 100 && !R.others(w).some((p) => p.w !== o.w && Math.abs(p.x - x) < 210)) { R.key(w, { at: `@${Math.round(x)},${ROW}`, pose: "stand", walk: true, by: "back" }, s0 + 3); q.at = `@${Math.round(x)},${ROW}`; } }
+        // what was handed over in an earlier picture is still in the hand that took it when the next one opens
+        for (const [th, w] of S.held) if (S.gave.has(th) && R.st.get(w) && !R.st.get(w)!.out) R.key(w, { hold: th }, s0);
         // two who talk look at each other
-        const on = [...R.st].filter(([, q]) => !q.out && !q.sit && !q.high).map(([w]) => w), sp = sc.speaker && !sc.narrated && on.includes(sc.speaker) ? sc.speaker : undefined;
-        for (const w of on) { const o = sp && sp !== w ? sp : on.filter((x) => x !== w).sort((p, q) => Math.abs(R.x(p) - R.x(w)) - Math.abs(R.x(q) - R.x(w)))[0]; if (o) { const st = R.st.get(w)!; st.face = R.x(o) > R.x(w) ? 1 : -1; R.key(w, { face: st.face }, s0); } }
+        const on = [...R.st].filter(([, q]) => !q.out && !q.sit && !q.high).map(([w]) => w), all = [...R.st].filter(([, q]) => !q.out && !q.far && !q.asleep).map(([w]) => w), sp = sc.speaker && !sc.narrated && all.includes(sc.speaker) ? sc.speaker : undefined;
+        for (const w of on) { const o = sp && sp !== w ? sp : (on.length > 1 ? on : all).filter((x) => x !== w).sort((p, q) => Math.abs(R.x(p) - R.x(w)) - Math.abs(R.x(q) - R.x(w)))[0]; if (o) { const st = R.st.get(w)!; st.face = R.x(o) > R.x(w) ? 1 : -1; R.key(w, { face: st.face }, s0); } }
         for (const [w, q] of R.st) if (q.asleep && !q.out) R.key(w, { mood: "sleepy", emote: "sleep" }, s0);
         // what the blocker gave people who are not busy: a mood, a look, a standing pose
-        const busy = new Set(acts.flatMap((x) => [x.who, ...(x.to ? [x.to] : [])]));
-        for (const [w, ks] of Object.entries(old)) { const st = R.st.get(w); if (!st || st.out) continue; if (st.asleep) continue; for (const k of ks as ActorKey[]) { const out: Omit<ActorKey, "t"> = { ...(k.mood ? { mood: k.mood } : {}), ...(k.look ? { look: k.look } : {}), ...(k.emote ? { emote: k.emote } : {}), ...(!busy.has(w) && !st.sit && !st.high && k.pose && !/^(?:sit|lie|ground|hide|phone|read|drink|fallen)/.test(k.pose) && !(/think|facepalm|cry|shrug|cheer|clap/.test(k.pose) && [...S.held].some(([th, h]) => h === w && (S.things.get(th)?.height ?? 0) > 0.15)) ? { pose: k.pose } : {}) }; if (Object.keys(out).length) R.key(w, out, s0 + Math.round(k.t * n)); } }
+        const busy = new Set([...acts.flatMap((x) => [x.who, ...(x.to ? [x.to] : [])]), ...kept]);
+        for (const [w, ks] of Object.entries(old)) { const st = R.st.get(w); if (!st || st.out) continue; if (st.asleep) continue; for (const k of ks as ActorKey[]) { const out: Omit<ActorKey, "t"> = { ...(k.mood ? { mood: k.mood } : {}), ...(k.look ? { look: k.look } : {}), ...(k.emote ? { emote: k.emote } : {}), ...(!busy.has(w) && !st.sit && !st.high && k.pose && !/^(?:sit|lie|ground|hide|phone|read|drink|fallen)/.test(k.pose) && !(/point|fingerUp|think|facepalm|cry|shrug|cheer|clap|startled|stop|laugh/.test(k.pose) && [...S.held].some(([th, h]) => h === w && ((S.things.get(th)?.height ?? 0) > 0.15 || /phone|mobile|ফোন/i.test(R.wordsOf(th))))) ? { pose: k.pose } : {}) }; if (Object.keys(out).length) R.key(w, out, s0 + Math.round(k.t * n)); } }
         // a thing somebody will use is in their hand from the start of the scene, unless they get it here
         const first = acts.find((x) => x.thing); if (first?.thing && !S.held.has(first.thing) && !S.worn.has(first.thing) && !R.laid.has(first.thing) && /^(?:give|drop|throw|hold|wave|look|call|exit|drink|eat)$/.test(first.do) && !/পকেট|pocket/i.test(first.text ?? "") && !layout.placed.some((p) => p.thing === first.thing) && R.st.get(first.who) && !R.st.get(first.who)!.out && !R.S.people.has(first.thing)) R.hold(first.who, first.thing);
         // a torch in the picture is what the scene is lit by, in the hand of whoever the words put it next to
@@ -611,6 +745,9 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
           const mark = { steps: R.steps.length, keys: R.keys.length };
           if (!S.people.has(x.who)) { gaps.push({ scene: i, who: x.who, do: x.do, why: "nobody of that name is in the cast" }); return; }
           if (!R.st.has(x.who) && x.do !== "enter" && x.do !== "run" && x.do !== "walk") R.place(x.who);
+          // whoever comes "with the plate in hand" has it from the first step
+          const brings = /^(?:enter|run|walk|exit)$/.test(x.do) ? /((?:\S+\s+){0,2}\S+)\s+হাতে(?=\s|$)|\b(?:holding|carrying|with) ((?:\w+\s+){1,4}?)(?=in (?:his|her|their) hands?|[,.]|$)/i.exec(text) : null, bring = brings && R.thingIn(brings[1] ?? brings[2] ?? "");
+          if (bring && !S.people.has(bring) && !S.worn.has(bring) && !R.holder(bring) && (S.things.get(bring)?.height ?? 1) < 0.6) { R.g = R.lim; if (R.laid.has(bring)) R.lays.push({ f: R.lim, k: { thing: bring, at: "" } }); R.hold(x.who, bring); R.g = f0; }
           let ok: boolean | void = false;
           for (const T of TEMPLATES) if ((x.do === "other" || T.any) && T.re.test(text)) { if (x.do === "give" && /থেকে|from|out of/i.test(text)) break; ok = T.play(c); if (ok !== false) { ok = true; break; } }
           if (ok !== true) { ok = VERBS[x.do] ? VERBS[x.do](c) : false; if (ok !== false) ok = true; }
@@ -626,25 +763,34 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
           // …or that somebody picks up later: it blows off where its wearer was last busy
           for (const [th, w] of [...S.worn]) if (w === x.who && wornKindOf(R.wordsOf(th)) === "wig" && /ফ্যান|\bfan\b|হাওয়া|wind/i.test(text)) { R.wait(6); R.wear(w, th, false); const l = R.x(w); R.lay(th, `@${Math.round(l > 540 ? l - 230 : l + 230)},${ROW + 20}`); R.key(w, { mood: "shock" }); R.wait(10); }
           const hands = R.steps.slice(mark.steps).filter((s) => s.who === x.who && s.target), moved = R.keys.slice(mark.keys).some((k) => k.k.walk) || /jump|fall|throw|hug|kick/.test(x.do) || R.keys.slice(mark.keys).some((k) => k.k.by === "pulled" || k.k.by === "climb");
-          list.push({ f: hands[0]?.f ?? f0, n: R.g - (hands[0]?.f ?? f0), who: x.who, big: moved && !hands.length || R.keys.slice(mark.keys).some((k) => k.k.by === "pulled" || k.k.by === "climb") || /jump|fall|throw|hug|kick|enter|exit|run/.test(x.do), on: x.thing });
+          list.push({ f: hands[0]?.f ?? f0, n: R.g - (hands[0]?.f ?? f0), who: x.who, big: moved && !hands.length || R.keys.slice(mark.keys).some((k) => k.k.by === "pulled" || k.k.by === "climb") || /jump|fall|throw|hug|kick|enter|exit|run|dance/.test(x.do), on: x.thing });
           if (q < acts.length - 1) R.wait(6 + air);
         });
         // how it is taken, once the action has landed
-        (sc.reacts ?? []).forEach((r, q) => { const st = R.st.get(r.who), m = REACT[r.do ?? ""]; if (!st || st.out || st.asleep || !m) return; const f = Math.max(s0 + Math.round(n * 0.45), Math.min(s0 + n - 20, R.g + q * 6)); R.key(r.who, { mood: m.mood, ...(m.emote ? { emote: m.emote } : {}), ...(st.sit || st.high ? (m.sit ? { pose: m.sit } : {}) : { pose: m.pose }) }, f); });
+        (sc.reacts ?? []).forEach((r, q) => { const st = R.st.get(r.who), m = REACT[r.do ?? ""]; if (!st || st.out || st.asleep || !m) return; const f = Math.max(s0 + Math.round(n * 0.45), Math.min(s0 + n - 20, R.g + q * 6)); R.key(r.who, { mood: m.mood, ...(m.emote ? { emote: m.emote } : {}), ...(st.sit || st.high ? (m.sit ? { pose: m.sit } : {}) : { pose: m.pose }) }, f); /* (it is their last word on it: how a listener looks at the next sentence does not wipe the tears away) */ const own = R.keys[R.keys.length - 1]; for (const k of R.keys.slice(save.keys)) if (k !== own && k.who === r.who && k.f >= f) { delete k.k.mood; delete k.k.look; delete k.k.pose; delete k.k.emote; } });
         for (const [w, st] of R.st) if (st.asleep) { const l = R.keys.filter((q) => q.who === w && q.k.pose === "lie").pop(); if (l) for (const q of R.keys.slice(save.keys)) if (q.who === w && q !== l && q.f > l.f) { delete q.k.mood; delete q.k.look; delete q.k.pose; delete q.k.emote; } }
         // a pointing arm needs room: right in front of somebody it would lie across their face
         for (const q of R.keys.slice(save.keys)) if (/^(?:point|stop|give)$/.test(q.k.pose ?? "") && R.others(q.who).some((o) => Math.abs(o.x - R.x(q.who)) < 400)) q.k.pose = "stand";
         for (const [w, st] of R.st) if (!st.out) S.seen.add(w);
         // what the picture's people do with their hands, until they do something else
-        const till = (w: string) => Math.min(s0 + n, ...R.steps.slice(save.steps).filter((x) => x.who === w).map((x) => x.f - 2), ...R.keys.slice(save.keys).filter((x) => x.who === w && x.k.walk).map((x) => x.f));
+        const till = (w: string) => Math.min(s0 + n, ...R.steps.slice(save.steps).filter((x) => x.who === w).map((x) => x.f - 2), ...R.keys.slice(save.keys).filter((x) => x.who === w && x.k.walk).map((x) => x.f), ...R.actions.slice(save.actions).filter((x) => x.a.who === w && x.a.thing).map((x) => x.f + 2));
         const pose = states ?? picAt(i), hands: Omit<Step, "t" | "d">[] = [], put: { f: number; n: number }[] = [];
-        for (const x of pose ?? []) { const st = R.st.get(x.who); if (!st || st.out || S.beasts.has(x.who)) continue; const end = till(x.who), len = end - s0; if (len < 14) continue; const has = [...S.held].some(([, w]) => w === x.who) || base.held.size > 0 && [...base.held.values()].includes(x.who);
+        // what somebody holds up high stays up for as long as the picture goes on
+        for (const w of [...S.raised]) { const st = R.st.get(w), len = till(w) - s0; if (acts.some((a) => a.who === w)) { if (!R.steps.slice(save.steps).some((q) => q.who === w && q.target === "up")) S.raised.delete(w); } else if (!st || st.out || ![...S.held.values()].includes(w) || !UPHELD.test(sc.shot ?? "")) S.raised.delete(w); else if (len >= 14) { hands.push({ who: w, do: "hold", target: "up", amount: 0 }); put.push({ f: s0, n: len }); } }
+        for (const x of pose ?? []) { const st = R.st.get(x.who); if (!st || st.out || S.beasts.has(x.who)) continue;
+          // a finger held up stays up, whatever else was planned for somebody who only stands there
+          if (x.hands === "finger" && !st.sit && !acts.some((a) => a.who === x.who)) for (const q of R.keys.slice(save.keys)) if (q.who === x.who) { if (q.k.pose) q.k.pose = "fingerUp"; /* (and nobody turns round under a finger held up: they stand the way they end from the start) */ if (q.k.face) q.k.face = R.st.get(x.who)!.face; }
+          if (x.sad) for (const q of R.keys.slice(save.keys)) if (q.who === x.who && q.k.mood !== "shock") { if (q.f === s0 && q.k.pose) q.k.mood = "sad"; else if (q.k.mood) q.k.mood = "sad"; }
+          const end = till(x.who), len = end - s0; if (len < 14) continue; const has = [...S.held].some(([, w]) => w === x.who) || base.held.size > 0 && [...base.held.values()].includes(x.who);
           const add = (f: number, m: number, k: Omit<Step, "t" | "d">) => { hands.push(k); put.push({ f, n: Math.max(6, Math.round(m)) }); }, w = x.who, both = (at: string) => add(s0, len, { who: w, do: "hold", target: `self.${at}`, part: "graspers", amount: 0 });
           if (x.hands === "head") both("head"); else if (x.hands === "ears") both("ear"); else if (x.hands === "knees") both("knee"); else if (x.hands === "nose") add(s0, len, { who: w, do: "hold", target: "self.nose", amount: 0 });
+          else if (x.hands === "eyes") for (let f = s0; f < end - 20; f += 62) { const by: Pick<Step, "part"> = has ? { part: "grasper2" } : {}; add(f, 12, { who: w, do: "reach", target: "self.cheek", ...by }); add(f + 12, 28, { who: w, do: "wipe", target: "self.cheek", amount: 0.3, ...by }); }
           else if (x.hands === "count" && has) add(s0, len, { who: w, do: "press", target: "self.front", part: "grasper2", amount: Math.max(2, Math.round(len / 14)) });
           else if (x.hands === "search") for (let f = s0, q = 0; f < end - 10; f += 26, q++) add(f, 24, { who: w, do: "wipe", target: q % 2 ? "floor.far" : "floor", amount: 1 });
           else if (x.grip && has) { if (x.grip === "chest") both("chest"); else if (x.grip === "front") both("front"); else add(s0, len, { who: w, do: "hold", target: `self.${x.grip === "ear" ? "ear" : "mouth"}`, amount: 0 }); } }
         hands.forEach((k, q) => R.steps.push({ ...k, ...put[q] }));
+        // a grown-up whose hand goes to a child's face or pocket is down on one knee for it
+        { const low = new Map<string, [number, number]>(); for (const q of R.steps.slice(save.steps)) { const [c, part] = (q.target ?? "").split("."), st = R.st.get(q.who), cs = R.st.get(c); if (!st || !cs || c === q.who || st.kneel || st.sit || st.high || cs.sit || cs.high || R.arm(c) >= 1 || R.arm(q.who) < 1 || S.beasts.has(c) || !/^(?:cheek|face|eyes|forehead|pocket)$/.test(part ?? "")) continue; const had = low.get(q.who); low.set(q.who, [Math.min(had?.[0] ?? q.f, q.f), Math.max(had?.[1] ?? 0, q.f + q.n)]); } for (const [w, [a, b]] of low) R.steps.push({ f: a - 4, n: b - a + 18, who: w, do: "kneel" }); }
         for (const [w, st] of R.st) if (st.kneel && !st.out) { const end = Math.min(s0 + n, ...R.keys.slice(save.keys).filter((x) => x.who === w && x.k.walk).map((x) => x.f)); R.steps.push({ f: s0 - 1, n: end - s0, who: w, do: "kneel" }); }
         return R.g - s0;
       };
@@ -661,15 +807,24 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
       // where a scene opens with somebody somewhere else, the cut has put them there: nobody slides across the floor
       for (const l of Object.values(actors)) for (const q of l) if (q.t === 0 && q.at && !q.walk && !q.by) q.by = "cut";
       for (const l of Object.values(actors)) l.sort((p, q) => p.t - q.t);
-      const sh = shots[i] as Shot;
+      const sh = shots[i] as Shot, sc0 = t.scenes[i]; dozes ||= DOZER.test(sc0.shot ?? "") && ![...R.st.values()].some((q) => q.asleep && !q.out);
       const cut = <X,>(l: { f: number }[], fn: (x: never) => X): X[] => l.map((x) => fn(x as never));
       sh.actors = actors;
+      // the action says who dances: a chorus line of the whole front row (the routine a prompt asks for) would put the ones who watch in it and hold the dancer still
+      { const by = new Set((sc0.acts ?? []).filter((x) => x.do === "dance").map((x) => x.who)), ro = (sh as { routine?: { performers: string[] } }).routine; if (ro && by.size && by.size < 3) delete (sh as { routine?: unknown }).routine; }
       sh.steps = R.steps.slice(save.steps).map(({ f, n: m, ...x }) => ({ t: T(f), d: Math.max(0.01, Math.round(((m * k) / n) * 10000) / 10000), ...x })) as Step[]; if (!sh.steps.length) delete sh.steps;
       sh.actions = [...(sh.actions ?? []).filter((x) => x.kind === "lift"), ...cut(R.actions.slice(save.actions), (x: { f: number; a: object }) => ({ t: T(x.f), ...x.a }) as never)]; if (!sh.actions.length) delete sh.actions;
       const sk = cut(R.sets.slice(save.sets), (x: { f: number; k: object }) => ({ t: T(x.f), ...x.k }) as SetKey); sh.setKeys = [...(sh.setKeys ?? []).filter((x) => layout.placed.some((p) => p.id === x.piece) && !sk.some((y) => y.piece === x.piece)), ...sk]; if (!sh.setKeys.length) delete sh.setKeys;
       const ws = [...(i === 0 ? wearStart : []), ...cut(R.wears.slice(save.wears), (x: { f: number; k: object }) => ({ t: T(x.f), ...x.k }) as WearKey)]; if (ws.length) sh.wears = ws;
       const ls = cut(R.lights.slice(save.lights), (x: { f: number; k: object }) => ({ t: T(x.f), ...x.k }) as LightKey); if (ls.length) sh.lights = ls;
       const ly = cut(i === from ? R.lays.filter((x) => x.f >= s0) : R.lays.slice(save.lays), (x: { f: number; k: object }) => ({ t: T(x.f), ...x.k }) as LayKey); if (ly.length) sh.lays = ly;
+      // (nor a second staircase across a set that has its own)
+      if (pics[i]?.some((x) => x.pose === "climb") || (R.layout.placed.some((p) => /stair|steps/.test(p.id)) && (sh as { surfaces?: { support?: string }[] }).surfaces?.some((q) => q.support === "steps"))) delete (sh as { surfaces?: unknown }).surfaces;
+      if (R.mats.length) (sh as { surfaces?: unknown }).surfaces = R.mats.slice(-1).map((m) => ({ id: (m.eggs ||= /ডিম|\beggs?\b/i.test(own1(i))) ? "mat_eggs" : "mat", support: "mat", x: [Math.round((m.x - 235) / 10.8), Math.round((m.x + 235) / 10.8)], depth: 0.71 }));
+      // what was spilled on somebody's clothes is there for the rest of the reel
+      const wet = stainedIn(`${sc0.shot ?? ""}`, S.cast); if (wet && !stained.has(wet)) { stained.add(wet); const spill = R.actions.slice(save.actions).find((x) => /drop|throw/.test(String(x.a.kind))); (sh.wears ??= []).push({ t: spill ? Math.min(0.95, T(spill.f) + 6 / n) : 0, who: wet, kind: "stain", on: true }); sh.wears.sort((p, q) => p.t - q.t);
+        // whoever is hit by it looks down at their own chest, and then at who did it
+        const hit = spill ? sh.wears.find((x) => x.kind === "stain" && x.who === wet)!.t : 0; if (hit) { (sh.steps ??= []).push({ t: Math.min(0.95, hit + 2 / n), d: Math.min(0.4, 46 / n), who: wet, do: "look", target: "self.chest" }); const l = (actors[wet] ??= []); l.push({ t: Math.round(Math.min(0.95, hit + 2 / n) * 10000) / 10000, mood: "shock" }); l.sort((p, q) => p.t - q.t); } }
       const sk2 = S.shakes.slice(save.shakes).map(T); if (sk2.length) sh.shakes = sk2;
       delete sh.binds;
       if (sh.vfx) { const pot = R.surface(); sh.vfx = sh.vfx.flatMap((v) => (/smoke|dust|steam/.test(v.kind) && v.from && S.people.has(v.from) ? (pot && /হাঁড়ি|হাঁড়ি|কাপ|চুলা|কেটলি|\b(?:pot|cup|kettle|stove)\b/i.test(sc.shot ?? "") && !S.beasts.size ? [{ ...v, from: pot }] : []) : [v])); if (!sh.vfx.length) delete sh.vfx; }
@@ -677,16 +832,43 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
       delete (sh as unknown as { type?: unknown }).type;
       // the hour a line only mentions ("a kitchen at night") is the place's own light already: no jump between two shots of one room
       if (typeof sh.timeOfDay === "number") delete sh.timeOfDay;
+      // it already rains: the next picture of the place does not start dry again
+      const before = i > from ? (shots[i - 1] as Shot) : undefined; if (sh.weather && before?.weather === sh.weather) delete sh.weatherIntensity;
+      // night that falls in a scene is the hour going on (the sky, the lamp and every colour with it), and it stays night here
+      const falls = sets[sh.set ?? 0].place === "outdoor" ? sh.events?.find((e) => e.kind === "transform_set" && e.to === "night") : undefined;
+      if (falls) { sh.events = sh.events!.filter((e) => e !== falls); if (!sh.events.length) delete sh.events; const h = (sets[sh.set ?? 0] as { recipe?: { time?: unknown } }).recipe?.time, h0 = typeof h === "number" && h > 12 && h < 21 ? h : 18.3; if (!night) sh.timeOfDay = [{ t: 0, v: h0 }, { t: Math.max(0.05, falls.t), v: h0 }, { t: Math.min(1, falls.t + 0.45), v: 21.5 }] as Shot["timeOfDay"]; else sh.timeOfDay = 21.5; night = true; }
+      else if (night) sh.timeOfDay = 21.5;
+      // the script says the hour of this very picture ("the morning sun", "the light of the afternoon"): the sky and every colour go there, and stay until it says another; a sun it names comes out from behind the clouds
+      else if (sets[sh.set ?? 0].place === "outdoor") {
+        const rec = (sets[sh.set ?? 0] as { recipe?: { time?: unknown; weather?: string } }).recipe, own = (sc.shot ?? "").replace(/^\([^)]*\)/, ""), h = DAY_WORDS.find(([re]) => re.test(own))?.[1];
+        if (h !== undefined && rec && !(typeof rec.time === "number" && (rec.time < 6 || rec.time > 18))) { saidHour = Math.abs(h - (typeof rec.time === "number" ? rec.time : 12)) < 1.5 ? undefined : h; if (!sh.weather && !rec.weather) rec.weather = "clear"; }
+        if (saidHour !== undefined) sh.timeOfDay = saidHour;
+      }
       beats.set(i, list.map((x) => ({ ...x, f: T(x.f), n: (x.n * k) / n })));
       // the reel starts each place clean of the keys that name spots it no longer has
       sh.fx = sh.fx?.filter((x) => layout.placed.some((p) => p.id === x.at)); if (!sh.fx?.length) delete sh.fx;
     }
+    // somebody the picture only mentions, asleep at the back: small, sitting against the wall with the head down, under old cobwebs, in every scene of the place
+    if (dozes) {
+      if (!S.things.has("dozer")) { S.make({ id: "dozer", what: "an old customer with a grey beard", height: 0.7 }); S.things.set("dozer", { ...S.things.get("dozer")!, creature: { words: S.things.get("dozer")!.what, seed: 7 }, prop: undefined, parts: [], recipe: personRecipe({ id: "dozer", name: "dozer", age: "old", gender: "male", extras: ["beard"], topColor: "#8a5a34", bottomColor: "#4f6b8a" }) }); }
+      S.make(COBWEB);
+      // where the fewest people stand in front of him, and no door, table or shop front is
+      const busy = run.flatMap((i) => Object.entries(shots[i].actors ?? {}).flatMap(([w, ks]) => { const at = ks.filter((k) => k.at && !/^off/.test(k.at)).at(-1)?.at, x = at ? layout.spots[at]?.x : undefined, tall = (S.things.get(w)?.height ?? 1) > 0.7 ? 1 : 0.4; return x === undefined ? [] : [{ x, n: tall, r: R.half(w) + 110 }]; }));
+      const cost = (x: number) => busy.reduce((n, q) => n + Math.max(0, 1 - Math.abs(q.x - x) / q.r) * q.n, 0) + layout.placed.reduce((n, p) => n + (p.def.row !== "wall" && x > p.x - 90 && x < p.x + p.w + 90 ? 3 : 0), 0), x = [130, 210, 290, 370, 450, 540, 630, 710, 790, 870, 950].sort((p, q) => cost(p) - cost(q))[0], full = cost(x) >= 2, X = full ? [140, 940].sort((p, q) => busy.reduce((n, b) => n + Math.max(0, 1 - Math.abs(b.x - p) / b.r) * b.n, 0) - busy.reduce((n, b) => n + Math.max(0, 1 - Math.abs(b.x - q) / b.r) * b.n, 0))[0] : x, Y = full ? 268 : 96; // no free wall at all: in front of the furniture, at the edge of the picture
+      for (const i of run) { const sh = shots[i] as Shot; sh.actors = { ...sh.actors, dozer: [{ t: 0, at: `@${X},${FLOOR + Y}:g`, pose: "sitSlump", face: X > 540 ? -1 : 1, look: [0.2, 0.9], mood: "sleepy", emote: "sleep", by: "cut" }] }; }
+      (shots[from].lays ??= []).unshift({ t: 0, thing: COBWEB.id, at: `@${X + (X > 540 ? 26 : -26)},${FLOOR + (full ? 300 : 262)}`, lift: full ? 60 : 215 });
+    }
   }
   // a word for leaving is not a car: in a story of actions people are on foot unless somebody gets on or drives something
-  shots.forEach((sh, i) => { const x = sh as unknown as { travel?: unknown }, words = `${t.scenes[i].shot ?? ""} ${textOf(i)}`; if (x.travel && !/(?:রিকশা|রিকসা|গাড়ি|গাড়ি|(?:^|\s)বাস|ট্রেন|সাইকেল|নৌকা|লঞ্চ|ভ্যান|সিএনজি)\S*\s(?:\S+\s){0,2}(?:চড়|চড়|চেপে|উঠে|বসে|চাল)|\b(?:rid(?:es?|ing)|driv(?:es?|ing)|on board|in the (?:car|bus|train|rickshaw|boat))\b/i.test(words)) delete x.travel; });
+  shots.forEach((sh, i) => { const x = sh as unknown as { travel?: unknown }, words = `${t.scenes[i].shot ?? ""} ${textOf(i)}`; if (x.travel && !(x.travel as { goesOn?: boolean }).goesOn && !/(?:রিকশা|রিকসা|গাড়ি|গাড়ি|(?:^|\s)বাস|ট্রেন|সাইকেল|নৌকা|লঞ্চ|ভ্যান|সিএনজি)\S*\s(?:\S+\s){0,2}(?:চড়|চড়|চেপে|উঠে|বসে|চাল)|\b(?:rid(?:es?|ing)|driv(?:es?|ing)|on board|in the (?:car|bus|train|rickshaw|boat))\b/i.test(words)) delete x.travel; });
   // a room whose lights go out in the story has them on before that
   shots.forEach((sh) => { const set = sets[sh.set ?? 0]; if (set.place === "room" && set.light === "night" && sh.lights?.some((l) => !l.on && !l.source && l.t > 0.02)) set.light = "lit"; });
-  if (!opts.dry) frameActs(shots, sets, t, S, beats, badge, heights);
+  // somebody made of rain, light or smoke gathers out of the air: seen whole and quiet until they speak, whole from their first word
+  for (const c of S.cast) { if (!spiritOf(t.characters?.find((x) => x.id === c.id))) continue; const says = t.scenes.findIndex((s) => s.speaker === c.id && !s.narrated); let here = false;
+    shots.forEach((sh, i) => { const ks = sh.actors?.[c.id]; if (!ks?.length) return; const comes = !here && ks.some((k) => k.at && k.at !== "off"); if (comes) here = true; if (says >= 0 && i > says) return;
+      const keys = i === says ? [{ t: 0, v: comes ? 0 : 0.96 }, { t: 0.1, v: 1 }] : says < 0 ? (comes ? [{ t: 0, v: 0 }, { t: 0.7, v: 1 }] : null) : comes ? [{ t: 0, v: 0 }, { t: 0.15, v: 0 }, { t: 0.32, v: 0.96 }] : [{ t: 0, v: 0.96 }];
+      if (keys) { sh.curves = [...(sh.curves ?? []).filter((q) => !(q.target === c.id && q.param === "alpha")), { target: c.id, param: "alpha", keys }]; if (i !== says) for (const k of ks) { delete k.mood; delete k.emote; if (k.pose && k.pose !== "sit") k.pose = "stand"; } } }); }
+  if (!opts.dry) frameActs(shots, sets, t, S, beats, badge, heights, faces);
   return { staging: { ...staging, sets, shots }, things: [...S.things.values()].slice(0, 16), gaps };
 }
 
@@ -695,23 +877,31 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
  * throws) is always wide; a hand at work gets one cut in to the person or the two, and back out; the close-ups that
  * stand in for a gap are put here too. At least three different framings in a reel, never the same one three scenes running.
  */
-function frameActs(shots: Shot[], sets: SetPlan[], t: SceneTimeline, S: Studio, beats: Map<number, { f: number; n: number; who: string; big: boolean; on?: string }[]>, badge: Map<number, { size: CamKey["size"]; on?: string }>, heights: Record<string, number>) {
+function frameActs(shots: Shot[], sets: SetPlan[], t: SceneTimeline, S: Studio, beats: Map<number, { f: number; n: number; who: string; big: boolean; on?: string }[]>, badge: Map<number, { size: CamKey["size"]; on?: string }>, heights: Record<string, number>, faces: Map<number, string>) {
   void sets; void heights;
-  let small = 0;
+  let small = 0, talk = 0;
+  const peeps = new Set<string>(); // looking out of a tank: small in the wide picture, so the camera goes to them when they speak
   const up = new Set<string>(); // on a table, a branch, a roof: a tight frame there leaves no room for the head and the words
   shots.forEach((sh, i) => {
-    for (const [w, ks] of Object.entries(sh.actors ?? {})) for (const k of ks) if (k.at) { if (/\.(?:top|branch2?|roof)$/.test(k.at)) up.add(w); else up.delete(w); }
+    for (const [w, ks] of Object.entries(sh.actors ?? {})) for (const k of ks) if (k.at) { if (/\.(?:top|branch2?|roof)$/.test(k.at)) up.add(w); else up.delete(w); if (/\.mouth$/.test(k.at)) peeps.add(w); else peeps.delete(w); }
     const l = beats.get(i); if (!l || !sh.cam) return;
     const on = Object.entries(sh.actors ?? {}).filter(([, k]) => k.length).map(([w]) => w), sp = t.scenes[i].speaker, say = sp && !t.scenes[i].narrated && on.includes(sp) ? sp : undefined;
     const g = badge.get(i), look = sh.cam[0];
     const wide: CamKey = { t: 0, size: "wide", ...(look?.angle ? { angle: look.angle } : {}), push: 0.05 };
+    // the script asks for a face: that is what the scene opens on, and then everybody it is about
+    const ask = faces.get(i); if (ask && on.includes(ask) && !up.has(ask) && !g) { /* (somebody else who talks meanwhile is not cut in half by the edge) */ sh.cam = [{ t: 0, size: say && say !== ask ? "two" : "close", on: ask, push: 0.05 }, ...(on.length > 1 ? [{ t: l.length ? Math.max(0.3, l[0].f - 0.03) : 0.52, size: say && say !== ask || l.some((x) => x.big) ? "wide" : "two", ...(say && say !== ask ? {} : { on: ask }), cut: true } as CamKey] : [])]; return; }
+    // somebody down on a knee beside another one is as long as they are tall: both are seen whole, never pushed together for a tighter frame
+    if (on.length > 1 && !g && sh.steps?.some((s) => s.do === "kneel") && l.some((x) => !x.big)) { sh.cam = [wide]; return; }
     if (g) { sh.cam = [wide, { t: 0.45, size: g.size, on: g.on, cut: true, push: 0.05 }]; return; }
     const fine = l.find((x) => !x.big && x.n > 0.12);
     if (l.some((x) => x.big)) { sh.cam = fine && fine.f > 0.3 && !l.some((x) => x.big && x.f > fine.f) ? [wide, { t: Math.max(0.3, fine.f - 0.02), size: "two", cut: true }] : [wide]; return; }
-    if (fine) { const cut = Math.max(0.12, fine.f - 0.03), back = cut + Math.max(0.3, fine.n + 0.06); small++; sh.cam = [wide, { t: cut, size: small % 3 === 0 && on.length > 1 ? "two" : "medium", on: fine.who, cut: true, push: 0.04 }, ...(back < 0.8 ? [{ t: back, size: "wide", cut: true } as CamKey] : [])]; return; }
+    if (fine) { const cut = Math.max(0.12, fine.f - 0.03), back = cut + Math.max(0.3, fine.n + 0.06); small++; sh.cam = [wide, { t: cut, size: small % 4 === 0 && !up.has(fine.who) ? "close" : small % 2 === 0 && on.length > 1 ? "two" : "medium", on: fine.who, cut: true, push: 0.04 }, ...(back < 0.8 ? [{ t: back, size: "wide", cut: true } as CamKey] : [])]; return; }
     // nothing but talk: the speaker, the pair or the place, taking turns
-    const face = (t.scenes[i].reacts ?? [])[0]?.who ?? say, turn = i % 3;
-    sh.cam = face && on.includes(face) && !up.has(face) && turn !== 1 ? [turn || on.length < 2 ? wide : { t: 0, size: "two", on: face }, { t: 0.5, size: "medium", on: face, cut: true, push: 0.04 }] : [wide];
+    const face = (t.scenes[i].reacts ?? [])[0]?.who ?? say, turn = face ? talk++ % 4 : i % 3;
+    if (say && peeps.has(say)) { sh.cam = [wide, { t: 0.22, size: "close", on: say, cut: true, push: 0.04 }]; return; }
+    // (every fourth line is all face: a long talk in one place is not one picture)
+    if (turn === 3 && face && on.includes(face) && !up.has(face) && t.things?.every((x) => x.id !== face)) { sh.cam = [{ t: 0, size: "close", on: face, push: 0.05 }, { t: 0.55, size: "wide", cut: true }]; return; }
+    sh.cam = face && on.includes(face) && !up.has(face) && turn !== 1 ? [turn || on.length < 2 ? wide : { t: 0, size: "two", on: face }, { t: 0.5, size: "medium", on: face, cut: true, push: 0.04 }] : on.length > 1 ? [wide, { t: 0.55, size: "two", ...(face && on.includes(face) ? { on: face } : {}), cut: true, push: 0.04 }] : [wide];
   });
   const sizes = new Set(shots.flatMap((s) => (s.cam ?? []).map((k) => k.size)));
   if (sizes.size < 3) for (const want of ["two", "close", "medium"] as const) { if (sizes.size >= 3) break; if (sizes.has(want)) continue; const i = shots.findIndex((s, j) => beats.has(j) && s.cam?.length === 1 && Object.keys(s.actors ?? {}).length > (want === "two" ? 1 : 0)); if (i < 0) break; const who = (t.scenes[i].reacts ?? [])[0]?.who ?? beats.get(i)!.at(-1)?.who ?? Object.keys(shots[i].actors ?? {})[0]; shots[i].cam = [...shots[i].cam, { t: 0.68, size: want, ...(want === "two" ? {} : { on: who }), cut: true }]; sizes.add(want); }

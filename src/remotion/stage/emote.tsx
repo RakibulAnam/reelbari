@@ -29,6 +29,8 @@ export type ComicPen = {
   /** the paper colour (for shapes that are cut out of a stroke) */
   paper: string;
   font: number;
+  /** pressed out of clay (the 3D looks): no outline, a darker edge below and a lit one above */
+  soft?: boolean;
 };
 const DOODLE_PEN = "#1f3aa0", DOODLE_PAPER = "#fbf6e6";
 /** the nearest highlighter to a colour (doodle): pink, orange, yellow, green, blue or violet */
@@ -42,14 +44,21 @@ const marker = (c: string): string => {
   return deg < 25 || deg >= 335 ? "#ff8fa3" : deg < 45 ? "#ffb86b" : deg < 70 ? "#ffe45c" : deg < 170 ? "#9fe6a0" : deg < 260 ? "#8fc8ff" : "#c9a6ff";
 };
 /** the comic hand of each 2D art style; `dark` is a stickman night (chalk on a black page) */
-export function comicPen(key: "flat" | "stick" | "doodle", dark = false): ComicPen {
+export function comicPen(key: "flat" | "stick" | "doodle", dark = false, soft = false): ComicPen {
+  if (soft) return { key: "flat", ink: "#5a2c1a", fill: (c) => (c === "#ffffff" ? "#fff3dc" : c), w: (w) => w, hi: false, paper: "#fff3dc", font: 700, soft };
   if (key === "stick") { const ink = dark ? "#eceef6" : "#15161c", paper = dark ? "#14151c" : "#f3f2ee"; return { key, ink, fill: () => paper, w: (w) => Math.max(3, w * 0.8), hi: false, paper, font: 700 }; }
   if (key === "doodle") return { key, ink: DOODLE_PEN, fill: () => DOODLE_PAPER, w: (w) => Math.max(3, w * 0.75), hi: true, paper: DOODLE_PAPER, font: 600 };
   return { key: "flat", ink: INK, fill: (c) => c, w: (w) => w, hi: false, paper: "#ffffff", font: 700 };
 }
 
 /** one closed shape in the pen's hand: fill, outline, and the doodle's off-register highlighter */
-export const Shape: React.FC<{ d: string; color: string; pen: ComicPen; w?: number; transform?: string; opacity?: number }> = ({ d, color, pen, w = 6, transform, opacity }) => (
+export const Shape: React.FC<{ d: string; color: string; pen: ComicPen; w?: number; transform?: string; opacity?: number }> = ({ d, color, pen, w = 6, transform, opacity }) => pen.soft ? (
+  <g transform={transform} opacity={opacity} strokeLinejoin="round">
+    <path d={d} transform="translate(0 7)" fill={pen.fill(color)} stroke={pen.fill(color)} strokeWidth={pen.w(w)} style={{ filter: "brightness(.62)" }} />
+    <path d={d} fill={pen.fill(color)} stroke={pen.fill(color)} strokeWidth={pen.w(w)} />
+    <path d={d} fill="none" stroke="#ffffff" strokeWidth={pen.w(w) * 0.8} opacity={0.38} transform="translate(-2 -3) scale(.84)" />
+  </g>
+) : (
   <g transform={transform} opacity={opacity}>
     <path d={d} fill={pen.fill(color)} stroke={pen.ink} strokeWidth={pen.w(w)} strokeLinejoin="round" strokeLinecap="round" />
     {pen.hi ? <path d={d} fill={marker(color)} opacity={0.75} transform="translate(6 4)" style={{ mixBlendMode: "multiply" }} /> : null}
@@ -57,7 +66,8 @@ export const Shape: React.FC<{ d: string; color: string; pen: ComicPen; w?: numb
 );
 /** an open line in the pen's hand (a vein, a speed line): flat draws it in colour over a wider ink line */
 export const Stroke: React.FC<{ d: string; color: string; pen: ComicPen; w?: number; opacity?: number }> = ({ d, color, pen, w = 10, opacity }) => (
-  pen.key === "flat"
+  pen.soft ? <g opacity={opacity} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={color} strokeWidth={w + 5} transform="translate(0 5)" style={{ filter: "brightness(.6)" }} /><path d={d} stroke={color} strokeWidth={w + 5} /></g>
+  : pen.key === "flat"
     ? <g opacity={opacity} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={pen.ink} strokeWidth={w + 8} /><path d={d} stroke={color} strokeWidth={w} /></g>
     : <g opacity={opacity} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={pen.ink} strokeWidth={pen.w(w * 0.7)} />{pen.hi ? <path d={d} stroke={marker(color)} strokeWidth={w * 1.2} opacity={0.6} transform="translate(5 3)" style={{ mixBlendMode: "multiply" }} /> : null}</g>
 );

@@ -148,7 +148,7 @@ export type PropDef = {
 };
 
 /** What a builder makes. */
-export type Built = { prims: Prim[]; w: number; h: number; sockets?: { [name: string]: PropSocket | undefined } };
+export type Built = { prims: Prim[]; /** what it stands on when it is put down (a saucer): not in the hand, not in the air */ under?: Prim[]; w: number; h: number; sockets?: { [name: string]: PropSocket | undefined } };
 
 /** The plan: everything needed to draw and use one prop, pure data. */
 export type PropPlan = {

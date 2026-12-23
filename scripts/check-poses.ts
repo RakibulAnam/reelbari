@@ -13,9 +13,15 @@
  *  - the puller's signature (`pedal`) never lifts a standing body off the ground, and keeps a seated hip on the seat;
  *  - a rider on a horse or an elephant sits astride its own `ride` point, drawn in front of it, not on a person's
  *    shoulders; cross-legged on a mat, the hip is on the floor and nothing goes through it;
- *  - junk never throws or makes NaN.
+ *  - junk never throws or makes NaN;
+ *  - a pose, a side or the camera never leaves and comes back within six frames (a flash on the screen).
  *   npm run check:poses
  */
+import { readFileSync, readdirSync } from "node:fs";
+import { computeTimelineMeta } from "../src/remotion/meta";
+import { SAMPLE_TIMELINES } from "../src/remotion/samples";
+import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
+import { shotFrame } from "../src/remotion/stage/shotframe";
 import { POSES, groundPoseFor, solve, type Pose } from "../src/remotion/stage/rig";
 import { dimsOf, solveFig } from "../src/remotion/character/body/proportions";
 import { BASE_DIMS, crankPhase, dimsFor, fitRide, pedalsAt, rideMiss, rigFor, type RideRig } from "../src/remotion/stage/ride";
@@ -222,6 +228,37 @@ for (const carrier of Object.keys(CARRIER_RIDE) as Travel["carrier"][]) {
     void BASE_DIMS;
   } catch (e) { threw = true; console.log(e); }
   ok(!threw, "junk rides and binds never throw or make NaN");
+}
+
+// ───────────── a twitch: a body, a hand or the camera that is somewhere else for a few frames and comes straight back ─────────────
+type Pt3 = { x: number; y: number };
+/** where a jump away and the way back from it lie within `back` frames of each other */
+function twitches(path: (Pt3 | null)[], far: number, back = 6): number[] {
+  const out: number[] = [], d = (a: Pt3, b: Pt3) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (let f = 1; f < path.length; f++) { const a = path[f - 1], b = path[f]; if (!a || !b || d(a, b) < far) continue; for (let k = 1; k <= back; k++) { const c0 = path[f + k - 1], c = path[f + k]; if (!c0 || !c) break; if (d(c0, c) >= far * 0.8 && d(a, c) < d(a, c0) * 0.4) { out.push(f); f += k; break; } } }
+  return out;
+}
+{
+  ok(twitches([0, 0, 200, 200, 200, 0, 0].map((x) => ({ x, y: 0 })), 90).length === 1 && !twitches([0, 0, 200, 200, 200, 200, 200].map((x) => ({ x, y: 0 })), 90).length && !twitches([0, 60, 120, 60, 0].map((x) => ({ x, y: 0 })), 90).length, "the twitch finder knows a flash from a move and from a wave");
+  // the samples, a scene of two whose hands go to each other (the steps of one end before the other's), and any staged reels in a folder: -- --reels <dir>
+  const base = SAMPLE_TIMELINES[Object.keys(SAMPLE_TIMELINES)[0] as keyof typeof SAMPLE_TIMELINES], folder = process.argv.includes("--reels") ? process.argv[process.argv.indexOf("--reels") + 1] : null;
+  const reels: [string, SceneTimeline][] = Object.entries(SAMPLE_TIMELINES).filter(([, t]) => t.staging);
+  const two = (base.characters ?? []).slice(0, 2).map((c) => c.id);
+  if (two.length === 2 && base.staging) {
+    const [a, b] = two, n = computeTimelineMeta(base, null).sceneFrames[0], u = (f: number) => f / n;
+    reels.push(["two hands", { ...base, scenes: [base.scenes[0]], staging: { ...base.staging, shots: [{ set: 0, cam: [{ t: 0, size: "wide" }], actors: { [a]: [{ t: 0, at: "@296,1610", pose: "stand", face: 1 }], [b]: [{ t: 0, at: "@540,1610", pose: "stand", face: -1 }] }, steps: [{ t: u(8), d: u(8), who: a, do: "reach", target: `${b}.hand` }, { t: u(16), d: u(26), who: a, do: "hold", target: `${b}.hand` }, { t: u(10), d: u(8), who: b, do: "reach", target: `${a}.front`, amount: 0 }, { t: u(18), d: u(40), who: b, do: "hold", target: `${a}.front`, amount: 0 }] }] } } as unknown as SceneTimeline]);
+  }
+  if (folder) for (const f of readdirSync(folder).filter((x) => x.endsWith(".json"))) reels.push([f, SceneTimelineSchema.parse(JSON.parse(readFileSync(`${folder}/${f}`, "utf8")))]);
+  for (const [name, t0] of reels) {
+    const t = { ...t0, template: "nakshiKantha" } as SceneTimeline, n = computeTimelineMeta(t, null).sceneFrames, bad: string[] = []; let from = 0;
+    n.forEach((dur, i) => {
+      const paths = new Map<string, (Pt3 | null)[]>(), put = (k: string, f: number, p: Pt3) => { let l = paths.get(k); if (!l) paths.set(k, (l = Array(dur).fill(null))); l[f] = p; };
+      for (let f = 0; f < dur; f++) { const s = shotFrame(t, t.scenes[i], i, f, dur, from, 1); put("camera", f, s.toScreen({ x: 540, y: FLOOR })); for (const q of s.pl.actors) { if (!q.at || q.ride) continue; put(`${q.who}'s head`, f, { x: q.x + q.at.head.x, y: q.y + q.at.head.y }); put(`${q.who}'s side`, f, { x: q.face * 100, y: 0 }); put(`${q.who}'s spot`, f, { x: q.x, y: q.y }); } }
+      for (const [k, l] of paths) for (const f of twitches(l, 90)) bad.push(`scene ${i + 1} frame ${f}: ${k}`);
+      from += dur;
+    });
+    ok(!bad.length, `${name}: nobody and nothing leaves its place for a few frames and comes back (${bad.slice(0, 6).join("; ")})`);
+  }
 }
 
 console.log(`check:poses ${passed} passed, ${failed} failed`);

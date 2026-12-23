@@ -48,7 +48,7 @@ const KNOWN: [RegExp, string][] = [[/foot.?ball|soccer|ফুটবল|\bball\b|
 function standInFor(t: Thing, accent: string): unknown {
   const said = `${t.id} ${t.what}`, hit = KNOWN.find(([re]) => re.test(said)), ex = hit && PROP_EXAMPLES.find((e) => e.id === hit[1]);
   // not one of the hand-drawn examples: the prop library (a kettle, a hand fan, a rickshaw, different in every reel), else a parcel
-  if (!ex) { const lib = libraryThing(t); return lib && judgeDesign(lib, false).length === 0 ? lib : { ...t, parts: standInProp(accent) }; }
+  if (!ex) { const lib = libraryThing(t); /* (the library's props were drawn by hand: the designer's "three parts at least" would turn an umbrella or a letter into a parcel) */ return lib ? lib : { ...t, parts: standInProp(accent) }; }
   const several = /\b(two|three|four|five|six|stack|pile|row|pyramid)\b|তিন|দুই|চার|পাঁচ/i.test(said);
   return { ...t, height: ex.height, motion: ex.motion, parts: ex.parts, repeat: "repeat" in ex && several ? ex.repeat : null };
 }
@@ -196,7 +196,7 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
     // an object the prop library names exactly is drawn from the library: free, instant, and varied by seed
     if (!alive.has(id) && !was.voice) {
       const lib = libraryThing(was, true);
-      if (lib && judgeDesign(lib, false).length === 0) { out[i] = lib; sources[id] = "fallback"; console.info(`[studio] ${id}: from the prop library (${lib.parts.length} parts)`); return; }
+      if (lib) { out[i] = lib; sources[id] = "fallback"; console.info(`[studio] ${id}: from the prop library (${lib.parts.length} parts)`); return; }
       // not an object the library knows, but an animal the creature kit has (a goat standing in the yard)
       const kit = kitCreatureThing(was, hash32(t.title ?? ""));
       if (kit?.solid) { out[i] = kit.thing; sources[id] = "fallback"; console.info(`[studio] ${id}: from the creature kit (${kit.thing.creature?.words})`); return; }

@@ -14,7 +14,7 @@ import type { LayKey, Step } from "./types";
  */
 export type StepNow = Step & { f0: number; f1: number };
 /** what a hand is doing this frame, for the checks and for a style that shapes its hands */
-export type Touch = { at: V2; gap: number; kind: Step["do"]; target?: string; part: NonNullable<Step["part"]> };
+export type Touch = { at: V2; gap: number; kind: Step["do"]; target?: string; part: NonNullable<Step["part"]>; /** 0..1 how far the limb has gone from its rest to the work */ k?: number };
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -52,21 +52,24 @@ export function piecePoint(p: Placed, layout: Layout, part?: string, thingTall?:
   const m = layout.marks[p.id], cx = p.x + p.w / 2, ground = FLOOR + BASE - 30;
   if (p.kind === "thing") { const h = Math.min(900, (thingTall?.(p.thing ?? "") ?? 0.4) * 640); return { x: cx, y: part === "top" ? ground - h * 0.95 : Math.max(ground - h * 0.55, ground - 250) }; }
   const top = topOf(p);
-  if (part === "under") return { x: cx, y: FLOOR + BASE - 40 };
+  if (part === "under") return { x: underX(p, by), y: FLOOR + BASE - 40 };
   if (top && part !== "middle" && !p.def.tall) return { x: by && p.w > 260 ? clamp(by.x + (Math.abs(cx - by.x) > 70 ? Math.sign(cx - by.x) : by.face) * 150 * by.scale, p.x + 40, p.x + p.w - 40) : top.x, y: top.y - 6 };
   if (p.def.row === "wall") return { x: cx, y: m?.y ?? FLOOR - 500 };
   if (p.kind === "tree") return { x: cx, y: FLOOR - 120 };
   if (p.def.row === "floor") return { x: cx, y: FLOOR + 430 };
   return { x: p.build?.use === "doorway" || /door|hut|building/.test(p.kind) ? (p.kind === "door" ? p.x + (p.flip ? p.w - 60 : 60) + 40 : cx) : cx, y: FLOOR - 250 };
 }
+/** under a piece, at the edge nearest to whoever reaches: nobody crawls to the middle of it */
+export const underX = (p: Placed, by?: { x: number; face?: number }): number => { const cx = p.x + p.w / 2; return by && p.w > 180 ? clamp(by.x + (Math.sign(cx - by.x) || by.face || 1) * 250, p.x + 60, p.x + p.w - 60) : cx; };
 /** where a laid thing rests: on a piece's top, on the floor by a spot, or on the wall over it */
 export function layPoint(k: LayKey, layout: Layout): Loose | null {
   if (!k.at) return null;
-  const p = layout.placed.find((q) => q.id === k.at), ground = FLOOR + BASE + 40;
-  if (k.wall) { const s = layout.spots[k.at], x = (p ? p.x + p.w / 2 : s?.x ?? 540) + (k.dx ?? 0); return { id: k.thing, x, y: ground, lift: ground - (FLOOR - 190), rot: 0, back: true }; }
-  if (p) { const t = topOf(p); if (t) return { id: k.thing, x: t.x + (k.dx ?? 0), y: ground, lift: ground - t.y - 2, rot: 0, back: true }; return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), y: ground, lift: 0, rot: 0 }; }
+  const p = layout.placed.find((q) => q.id === k.at), ground = FLOOR + BASE + 40, more = { rest: true as const, ...(k.ring ? { ring: true as const } : {}) };
+  if (p && k.under) return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), /* (between its feet, not out in front of them) */ y: FLOOR + BASE - 6, lift: 0, rot: 0, back: true, under: true, ...more };
+  if (k.wall) { const s = layout.spots[k.at], x = (p ? p.x + p.w / 2 : s?.x ?? 540) + (k.dx ?? 0); return { id: k.thing, x, y: ground, lift: ground - (FLOOR - 190), rot: 0, back: true, ...more }; }
+  if (p) { const t = topOf(p); if (t) return { id: k.thing, x: t.x + (k.dx ?? 0), y: ground, lift: ground - t.y - 2, rot: 0, back: true, ...more }; return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), y: ground, lift: 0, rot: 0, ...more }; }
   const s = layout.spots[k.at];
-  return s ? { id: k.thing, x: clamp(s.x + (k.dx ?? 0), 60, 1020), y: Math.max(ground, s.y), lift: 0, rot: 0 } : null;
+  return s ? { id: k.thing, x: clamp(s.x + (k.dx ?? 0), 60, 1020), y: Math.max(ground, s.y), lift: k.lift ?? 0, rot: 0, ...more } : null;
 }
 
 export type StepCtx = { layout: Layout; loose: readonly Loose[]; /** where a thing now in a hand was last lying: a grip still comes from there */ lain?: ReadonlyMap<string, V2>; thingTall: (id: string) => number };
@@ -86,6 +89,8 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
     if (other && other !== me && /^(?:forehead|cheek|face|eyes|mouth|hair)$/.test(part ?? "") && Math.abs(other.pose.lean) < 45 && (me.x - other.x) * other.face < 0) return partPoint(other, "headB");
     if (other) return partPoint(other, part);
     const w = (x: number, y: number) => toWorld(bodyOf(me), { x, y });
+    // the rim of a tank somebody looks out of: the edge of its lid on the side of whoever reaches
+    const lid = part === "mouth" ? ctx.layout.spots[target!] : undefined; if (lid) return { x: lid.x + (Math.sign(me.x - lid.x) || 1) * 135, y: lid.y - 200 };
     if (id === "up") return w(260, -500);
     if (id === "down" || id === "floor") return { x: me.x + me.face * (part === "far" ? 190 : 110) * me.scale, y: me.y - 6 };
     if (id === "behind") return w(-420, -430);
@@ -103,10 +108,13 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
   };
   // whoever is worked on is posed first, so a hand meets the other's hand where it is drawn
   const onWhom = (s: StepNow) => { const id = s.target?.split(".")[0]; return id && !now.has(id) ? actors.find((x) => x.held === id)?.who : id; };
-  const order = [...new Set(live.map((s) => s.who))].sort((a, b) => Number(live.some((s) => s.who === a && onWhom(s) === b)) - Number(live.some((s) => s.who === b && onWhom(s) === a)));
+  // (two who reach for each other: the one after the other's very hand comes last, and the order never hangs on which step has just ended, or both would jump there)
+  const on = (a: string, b: string) => live.some((s) => s.who === a && onWhom(s) === b), hand = (a: string, b: string) => Number(live.some((s) => s.who === a && s.target === `${b}.hand`));
+  const order = actors.map((a) => a.who).filter((w) => live.some((s) => s.who === w)).sort((a, b) => Number(on(a, b)) - Number(on(b, a)) || (on(a, b) ? hand(a, b) - hand(b, a) : 0));
   for (const who of order) {
     let a = now.get(who);
     if (!a) continue;
+    const me0 = a;
     const mine = steps.filter((s) => s.who === who).sort((x, y) => x.f0 - y.f0);
     const env = (s: StepNow, next?: StepNow) => { if (g < s.f0) return 0; const till = next && next.f0 - s.f1 < BRIDGE ? next.f0 : s.f1; return smooth((g - s.f0) / 6) * (g <= till ? 1 : 1 - smooth((g - till) / HOME)); };
     let kneeling = false;
@@ -119,10 +127,10 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
         const n = Math.max(1, Math.round(s.amount ?? 1)), v = u >= 1 ? 1 : (u * n) % 1, air = clamp((v - 0.24) / 0.58), h: number = 4 * air * (1 - air) * 215 * a.scale;
         const down = v < 0.24 ? Math.sin((v / 0.24) * Math.PI * 0.9) : v > 0.82 ? Math.sin(((v - 0.82) / 0.18) * Math.PI) : 0;
         const pose: Pose = air > 0 && air < 1 ? blendPose(a.pose, JUMP_UP, smooth(Math.min(air, 1 - air) * 5)) : a.pose;
-        a = { ...a, pose: blendPose(pose, CROUCH, 0.6 * clamp(down)), lift: { dx: a.lift?.dx ?? 0, dy: (a.lift?.dy ?? 0) + h, rot: 0 }, y: a.y - h };
+        a = { ...a, pose: blendPose(pose, CROUCH, 0.6 * clamp(down)), lift: { ...(a.lift ? {} : { hop: true as const }), dx: a.lift?.dx ?? 0, dy: (a.lift?.dy ?? 0) + h, rot: 0 }, y: a.y - h };
       } else if (s.do === "kneel") { if (k > 0.2) kneeling = true; a = { ...a, pose: { ...blendPose(a.pose, KNEEL, k), armN: a.pose.armN, armF: a.pose.armF } }; }
       else if (s.do === "climb") a = { ...a, pose: blendPose(a.pose, climbPose((g - s.f0) / 7), k) };
-      else if (s.do === "lean") a = { ...a, pose: a.pose.hip < 60 ? { ...a.pose, lean: a.pose.lean + 30 * amt * k } : blendPose(a.pose, { ...PEEK, armN: a.pose.armN }, clamp(amt) * k) };
+      else if (s.do === "lean") a = { ...a, pose: a.pose.hip < 60 || amt < 0 /* (away from it: only the back) */ ? { ...a.pose, lean: a.pose.lean + 30 * amt * k } : blendPose(a.pose, { ...PEEK, armN: a.pose.armN }, clamp(amt) * k) };
       else if (s.do === "look") {
         const at = find(a, s.target), hd = partPoint(a, "eyes"), selfish = s.target?.startsWith("self") || s.target === "down";
         const face = (!selfish && k > 0.35 && Math.abs(at.x - a.x) > 40 && a.pose.lean > -45 && a.spot.indexOf(".sit") < 0 ? (at.x > a.x ? 1 : -1) : a.face) as 1 | -1;
@@ -146,11 +154,16 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
       const u = clamp((g - s.f0) / Math.max(1, s.f1 - s.f0));
       const other = limb === "grasper2", foot = limb === "foot";
       if (a.thingPx) { // a creature has no rig here: it leans its whole drawing at what it does
-        const at = find(a, s.target), dir: 1 | -1 = at.x >= a.x ? 1 : -1; a = { ...a, face: dir as 1 | -1, x: a.x + dir * 34 * Math.sin(Math.PI * u) }; continue;
+        const at = find(a, s.target), dir: 1 | -1 = at.x >= a.x ? 1 : -1; a = { ...a, face: dir as 1 | -1, x: a.x + dir * 34 * Math.sin(Math.PI * u) };
+        // (one drawn from a recipe with arms of its own does put its hand there: figure/stage.tsx)
+        if (!foot && (!touch[who] || limb === "grasper")) touch[who] = { at, gap: 0, kind: s.do, target: s.target, part: (s.part ?? "grasper"), k: w * (chained ? 1 : smooth(u * 2)) };
+        continue;
       }
       // turn to what the hand is sent to (somebody seated keeps their seat's side)
       const at0 = find(a, s.target), own = !s.target || s.target.startsWith("self") || /^(?:up|down|ahead|behind|away|floor)$/.test(s.target);
-      if (!own && a.pose.hip > 60 && Math.abs(at0.x - a.x) > 30) a = { ...a, face: at0.x > a.x ? 1 : -1 };
+      // (towards somebody: to where they stand, not to the point on them, which may cross over for a few frames when both lean in)
+      const them = actors.find((x) => x.who !== who && x.who === (s.target ?? "").split(".")[0]), tx: number = them && Math.abs(them.x - me0.x) > 30 ? them.x - me0.x : at0.x - a.x;
+      if (!own && a.pose.hip > 60 && Math.abs(tx) > 30) a = { ...a, face: tx > 0 ? 1 : -1 };
       const goalOf = (q: StepNow, v: number): V2 => {
         const t = find(a!, q.target), sh = partPoint(a!, "shoulder"), dx = sh.x - t.x, dy = sh.y - t.y, l = Math.hypot(dx, dy) || 1, back = { x: dx / l, y: dy / l };
         const side = (q.part === "graspers" || q.do === "tear") ? (other ? 1 : -1) : 0, base = side && /\.(?:head|ear)$/.test(q.target ?? "") && q.target!.startsWith("self") ? partPoint(a!, `${q.target!.split(".")[1]}${other ? "B" : "N"}`) : { x: t.x + a!.face * side * 20, y: t.y + side * 8 };
@@ -187,10 +200,10 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
           let best = most; for (let c = 0.1; c <= most; c += 0.08) if (gapNow({ ...blendPose(pose, CROUCH, c), armN: pose.armN, armF: pose.armF }) <= 0) { best = c; break; }
           pose = { ...blendPose(pose, CROUCH, best * kk), armN: pose.armN, armF: pose.armF };
         }
-        if (gapNow(pose) > 0) { const lean0 = pose.lean; const far = atFace ? 8 : kneeling && tl.y > -60 ? 72 : target.y < partPoint(a, "shoulder").y - 60 ? (now.has((s.target ?? "").split(".")[0]) ? 15 : 12) : /\.branch2?$/.test(a.spot) ? 66 : now.has((s.target ?? "").split(".")[0]) ? 18 : 34; let best = tl.x >= 0 ? far : -14; for (let d = 4; d <= far; d += 4) { const p = { ...pose, lean: lean0 + (tl.x >= 0 ? d : -d * 0.4) }; if (gapNow(p) <= 0) { best = tl.x >= 0 ? d : -d * 0.4; break; } } pose = { ...pose, lean: lean0 + best * kk, head: pose.head - best * 0.5 * kk }; }
+        if (gapNow(pose) > 0) { const lean0 = pose.lean; const far = atFace ? 8 : kneeling && tl.y > -60 ? 72 : target.y < partPoint(a, "shoulder").y - 60 ? (now.has((s.target ?? "").split(".")[0]) ? 15 : 12) : /\.branch2?$/.test(a.spot) ? mix(18, 66, clamp((target.y - partPoint(a, "shoulder").y) / 220)) /* (down to somebody below; less and less as they come up level) */ : now.has((s.target ?? "").split(".")[0]) ? 18 : 34; let best = tl.x >= 0 ? far : -14, least = Infinity; /* (just out of reach: as far as it helps, never thrown all the way forward for the frame or two in which the last inch is missing) */ for (let d = 4; d <= far; d += 4) { const p = { ...pose, lean: lean0 + (tl.x >= 0 ? d : -d * 0.4) }, q = gapNow(p); if (tl.x >= 0 && q < least - 1) { least = q; best = d; } if (q <= 0) { best = tl.x >= 0 ? d : -d * 0.4; break; } } pose = { ...pose, lean: lean0 + best * kk, head: pose.head - best * 0.5 * kk }; }
       }
       // still short: one step in towards it, with the front foot (somebody seated or up on something stays where they are)
-      if (!foot && !own && !kneeling && pose.hip > 60 && pose.lean > -45 && s.amount !== 0 && !/\.(?:top|branch2?|sit|lie|roof|under|hide)$/.test(a.spot)) {
+      if (!foot && !own && !kneeling && pose.hip > 60 && pose.lean > -45 && s.amount !== 0 && !/\.(?:top|branch2?|sit|lie|roof|under|hide|mouth)$/.test(a.spot)) {
         const tl2 = toLocal(bodyOf({ ...a, pose }), target), j2 = lens.solve(pose), sh = other ? j2.shF : j2.shN, dy = tl2.y - sh.y, can = Math.sqrt(Math.max(0, (reachLen * 0.97) ** 2 - dy * dy)), more: number = clamp(Math.abs(tl2.x - sh.x) - can, 0, atFace && theirs ? Math.max(0, Math.min(175, Math.abs(theirs.x - a.x) - 225)) : 175) * kk;
         if (more > 1) { const st: number = clamp(more / 120); a = { ...a, x: a.x + Math.sign(target.x - a.x) * more * a.scale }; pose = { ...pose, legN: [pose.legN[0] + 20 * st, pose.legN[1] + 4 * st], legF: [pose.legF[0] - 16 * st, pose.legF[1] - 20 * st] }; }
       }
@@ -206,7 +219,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
       if (!foot && !other) { const hd = partPoint(a, "eyes"), ang = clamp(Math.atan2(goal.y - hd.y, Math.max(60, Math.abs(goal.x - hd.x))) * R2D, -26, 34); if (!s.target?.startsWith("self")) { pose = { ...pose, head: pose.head + ang * 0.35 * kk }; a = { ...a, look: [mix(a.look[0], 0.8, kk), mix(a.look[1], clamp(ang / 30, -1, 1), kk)] }; } }
       a = { ...a, pose, ...(s.do === "turn" ? { heldRot: Math.sin(u * Math.PI * 2) * 38 * w } : {}) };
       const end = rest(a);
-      if (!touch[who] || limb === "grasper") touch[who] = { at: end, gap: Math.hypot(end.x - goal.x, end.y - goal.y), kind: s.do, target: s.target, part: (s.part ?? "grasper") };
+      if (!touch[who] || limb === "grasper") touch[who] = { at: end, gap: Math.hypot(end.x - goal.x, end.y - goal.y), kind: s.do, target: s.target, part: (s.part ?? "grasper"), k };
     }
     now.set(who, a);
   }

@@ -269,7 +269,7 @@ export function wildOffPieces(staging: Staging, things: readonly Thing[]): strin
     staging.shots.forEach((sh, i) => {
       for (const id of wild) for (const k of sh.actors?.[id] ?? []) {
         const at = (k as { at?: unknown }).at;
-        if (typeof at === "string" && at.includes(".")) { (k as { at?: string }).at = "right"; notes.push(`scene ${i + 1}: ${id} stays off ${at.split(".")[0]} (a wild animal keeps its distance)`); }
+        if (typeof at === "string" && at.includes(".") && !at.endsWith(".mouth")) { (k as { at?: string }).at = "right"; notes.push(`scene ${i + 1}: ${id} stays off ${at.split(".")[0]} (a wild animal keeps its distance)`); }
       }
     });
   } catch { /* as directed */ }

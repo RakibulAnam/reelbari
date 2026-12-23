@@ -338,7 +338,7 @@ export const RECIPES: Recipe[] = [
     depth: IN_DEPTH, defaults: { wealth: "poor" },
     layers: {
       ...SHELL(["wall_mud", "wall_bamboo"], ["floor_clay"], ["ceiling_thatch", "ceiling_tin"], [S("overlay_soot", { x: [0.25, 0.35], y: F, s: [1, 1] })]),
-      mid: [S("window_grille", { p: 0.6, x: [0.65, 0.85], y: F - 380, s: [0.7, 0.8], o: { view: "trees" } }), wallBits(["calendar"], [0, 1])],
+      mid: [S("window_grille", { p: 0.6, x: [0.65, 0.85], y: F - 380, s: [0.7, 0.8], o: { view: "trees" } }), wallBits(["calendar"], [0, 1]), S("shelf_pots", { x: [0.26, 0.36], y: F - 560, s: [1, 1.1] })],
       near: [S("clay_chula", { x: [0.22, 0.32], y: F + 220, s: [1, 1.1] }), near(["kolshi", "kupi", "sacks"], { n: [1, 2], x: [0.6, 0.98], edges: false })],
     },
   },

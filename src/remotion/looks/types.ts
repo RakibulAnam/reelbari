@@ -25,8 +25,8 @@ export type OverlayColours = Partial<{
 }>;
 /** a phone, laptop or TV close-up (screen/screenArt.tsx) */
 export type ScreenInk = { style: "toon" | "flat" | "stick" | "ink"; ink: string; line: number; paper: string; light: string; dark: string };
-/** hands seen through somebody's eyes (fp/pen.tsx) */
-export type FpInk = Partial<{ ink: string; ow: number; paper: string; ground: string; wall: string }>;
+/** hands seen through somebody's eyes (fp/pen.tsx); `own`: the style's `paint.tree` redraws the whole first-person picture (fp/FPLayer.tsx) */
+export type FpInk = Partial<{ ink: string; ow: number; paper: string; ground: string; wall: string; own: boolean }>;
 
 export type StyleLook = {
   id: TemplateId;

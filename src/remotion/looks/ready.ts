@@ -6,4 +6,4 @@ import type { TemplateId } from "../schema";
  * ones out as their replacements come in. The confirmed line-up (docs/CHARACTER_SYSTEM.md, section 1):
  *   clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle
  */
-export const READY: readonly [TemplateId, ...TemplateId[]] = ["toonWorld", "stickman", "flatCartoon", "notebookDoodle"];
+export const READY: readonly [TemplateId, ...TemplateId[]] = ["toonWorld", "stickman", "flatCartoon", "notebookDoodle", "clay", "halftoneComic", "lightShadow", "nakshiKantha", "rubberHose", "retro3d"];

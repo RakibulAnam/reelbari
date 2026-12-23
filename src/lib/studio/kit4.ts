@@ -94,7 +94,7 @@ export const W4 = {
   chase: /\b(?:chases?|chased|chasing|runs? after|ran after|races?|racing|pursu\w*|follows? the (?:ball|kite)|flies? (?:a|the|his|her) kite)\b|ধাওয়া|পিছু (?:নেয়|ছোট|ধাওয়া)|পিছনে ছুট|দৌড় (?:প্রতিযোগিতা)|ঘুড়ি ওড়া/i,
   replay: /\b(?:replay|replayed|slow[- ]?mo(?:tion)?|in slow motion|rewinds?|rewound|freeze[- ]frame|once more in|action replay)\b|রিপ্লে|স্লো মোশন|রিওয়াইন্ড|আবার দেখা(?:নো|য়)|ফ্রিজ/i,
   sports: /\b(?:goal|sixer|six!|wicket|bowled|header|penalty|scores?|catch(?:es)? it|out!)\b|গোল|ছক্কা|উইকেট|আউট|চার মার/i,
-  howTo: /\bhow to\b|\brecipe\b|step[- ]by[- ]step|\btutorial\b|\bfirst[- ]person\b|\bPOV\b|through (?:his|her|my|their) (?:own )?eyes|\bDIY\b|কীভাবে (?:বানা|তৈরি|করে)|বানানোর (?:নিয়ম|পদ্ধতি)|রেসিপি|ধাপে ধাপে|নিজের হাতে/i,
+  howTo: /\bhow to\b|\brecipe\b|step[- ]by[- ]step|\btutorial\b|\bfirst[- ]person\b|\bPOV\b|through (?:his|her|my|their) (?:own )?eyes|\bDIY\b|কীভাবে (?:বানা|তৈরি|করে)|বানানোর (?:নিয়ম|পদ্ধতি)|রেসিপি|ধাপে ধাপে|নিজের হাতে(?!র)[^।]{0,30}(?:বানা|তৈরি|রাঁধ|রান্না)/i,
 };
 const VESSEL = /\b(?:cup|glass|kolshi|kalshi|jug|bucket|bowl|mug|pot|hari|handi|lota|bottle|kettle|tiffin)\b|কাপ|গ্লাস|কলসি|জগ|বালতি|বাটি|হাঁড়ি|লোটা|বোতল|কেতলি/i;
 const RECEIVER = /\b(?:cup|glass|bowl|mug|kolshi|kalshi|bucket|lota|bottle)\b|কাপ|গ্লাস|বাটি|কলসি|বালতি|লোটা|বোতল/i;

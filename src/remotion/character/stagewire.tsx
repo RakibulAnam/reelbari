@@ -64,6 +64,8 @@ export type Phase3Actor = {
   front: React.ReactNode;
   /** the rig's own held item is replaced by a grip in the near hand */
   holdsNear: boolean;
+  /** the role's prop for the near hand, its grip at (0, 0): for a style that has bodies of its own (stage/styles/figure.tsx) */
+  held?: { near?: React.ReactNode };
 };
 
 const HAND_K: Record<HandStyle, number> = { flat: 1.25, doodle: 1.1, stick: 1.1 };
@@ -167,7 +169,8 @@ export function phase3Actor(c: Phase3Ctx, a: ActorNow, pose: Pose, prep: StatesP
     // a rider's hands and feet belong to the handlebar and pedals (the stage fits them last): the role's idle does not
     // move them, and nothing is held in a hand that grips the bar
     const riding = !!a.ride && !inBind;
-    const free = !inBind && !riding && !a.walking && !a.lift && Math.abs(pose.lean) < 45;
+    // (nor with something of the story in the hand: nobody wipes his brow with an umbrella)
+    const free = !inBind && !riding && !(typeof a.held === "string" && a.held) && !a.walking && !a.lift && Math.abs(pose.lean) < 45;
     if (inst) {
       // `do` names an action from the motion list, or "signature" (true) for the role's own
       const action = doKey ? { start: doKey.t * shotSec } : null;
@@ -239,6 +242,7 @@ export function phase3Actor(c: Phase3Ctx, a: ActorNow, pose: Pose, prep: StatesP
     return {
       pose: p, ...(now.possession && !now.possession.blink ? { blink: false } : {}), hide, scaleK, ...(figure && figure !== a.fig ? { figure } : {}), ...(motion ? { motion } : {}),
       behind: behindP.length ? <g>{behindP.map((x) => prop(x.g, x.p))}</g> : null, front, holdsNear: !!heldGrip,
+      ...((q) => (q && !heldGrip ? { held: { near: <g transform={`scale(${q.p.scale})`}><RoleProp id={q.g.prop} style={hs} state={propState} ink={ink} /></g> } } : {}))(inNear[0]),
     };
   } catch { return null; }
 }

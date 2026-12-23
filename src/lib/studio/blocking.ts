@@ -154,6 +154,11 @@ export type BlockingRaw = z.infer<typeof BlockingSchema>;
 const SPELL_KINDS = new Set(["bolt", "beam", "shield", "runes"]);
 const MAGIC_WORDS = /\b(?:magic\w*|spells?|wands?|wizards?|witch\w*|sorcer\w*|enchant\w*|curses?|jinn|djinn|genie|ghosts?|spirits?|superhero\w*|super ?powers?|magical powers?|lasers?|aliens?|sci-?fi|fantasy|jadu)\b|জাদু|যাদু|মন্ত্র|জাদুকর|ডাইনি|জ্বীন|জিন|ভূত|অভিশাপ|তন্ত্র|অলৌকিক|সুপারহিরো/i;
 const ACT_FOR: Record<Mood, string> = { happy: "cheer", sad: "slump", angry: "handsHips", shock: "startled", nervous: "think", stern: "armsCrossed", deadpan: "shrug", sleepy: "slump", neutral: "point" };
+/** the same feeling is not the same gesture every time: the shots of a reel walk round these, the first one the biggest */
+const ACTS_FOR: Partial<Record<Mood, string[]>> = { happy: ["cheer", "laugh", "handsHips", "clap", "stand"], shock: ["startled", "hide", "stop", "leanIn"], sad: ["slump", "think", "slump", "facepalm"], angry: ["handsHips", "point", "armsCrossed"], nervous: ["think", "hide", "shrug"] };
+/** a line said low: the body stays quiet too */
+const SOFTLY = /ফিসফিস|আস্তে|নরম|মৃদু|আদর|শান্ত|চুপ|\b(?:whisper\w*|soft\w*|gentl[ey]\w*|quiet\w*|murmur\w*|tender\w*)\b/i;
+const actFor = (m: Mood, n: number, quiet: boolean): string => { const l = ACTS_FOR[m]; if (!l) return ACT_FOR[m] ?? "point"; return quiet ? (m === "sad" ? "slump" : m === "nervous" ? "think" : "idle") : l[n % l.length].replace("stand", "idle"); };
 const OFF = (spot: string | undefined) => !!spot && /^off/i.test(spot);
 /** the most people a shot keeps on stage (a 9:16 frame holds four side by side with room) */
 export const STAGE_MAX = 4;
@@ -333,9 +338,9 @@ export function repairRun(raw: BlockingRaw["shots"], brief: Brief, run: RunConte
     const lead = present.includes(s.speaker) ? s.speaker : present[0];
     const moves = actors.some((a) => present.includes(a.who as string) && (a.act || a.mood || a.emote));
     if (lead && !moves) {
-      actors.push({ who: lead, at: 0.05, mood: s.emotion, ...(alive.has(lead) ? {} : { act: ACT_FOR[s.emotion] ?? "point" }) });
+      actors.push({ who: lead, at: 0.05, mood: s.emotion, ...(alive.has(lead) ? {} : { act: actFor(s.emotion, run.scenes[j] ?? j, SOFTLY.test(`${s.seen ?? ""}`)) }) });
       const other = present.find((w) => w !== lead);
-      if (other) actors.push({ who: other, at: 0.55, mood: s.emotion === "angry" || s.emotion === "stern" ? "nervous" : s.emotion === "happy" ? "happy" : "shock", ...(alive.has(other) ? {} : { act: "leanIn" }) });
+      if (other) actors.push({ who: other, at: 0.55, mood: s.emotion === "angry" || s.emotion === "stern" ? "nervous" : s.emotion === "happy" ? "happy" : /* (nobody gasps, or smiles, at a sad or a plain sentence of the narrator) */ s.emotion === "sad" ? "sad" : s.narrated && s.emotion === "neutral" ? "neutral" : "shock", ...(alive.has(other) ? {} : { act: "leanIn" }) });
     }
     const pieces: Record<string, unknown>[] = (given?.pieces ?? []).filter((p) => p.piece && run.pieces.some((x) => x.order.id === p.piece!.toLowerCase())).map((p) => ({ ...p, piece: p.piece!.toLowerCase() }));
     // a written sound is in the reel's own language: a Bangla word never lands in an English reel, or the other way

@@ -160,7 +160,7 @@ export const RecipeSchema = z.preprocess(withPlan, z.object({
     depth: num(0.4, 2.5, 0.95),
     jaw: num(0, 1.5, 0.5),
     chin: num(0, 1.5, 0.3),
-    ears: group({ kind: one(EAR_KINDS, "human"), size: num(0.2, 3, 1) }),
+    ears: group({ kind: one(EAR_KINDS, "human"), size: num(0.2, 3, 1), /** the colour of ONE ear, when it is not like the other */ odd: hexOpt }),
   }),
   face: group({
     eyes: group({ kind: one(EYE_KINDS, "round"), size: num(0.03, 1, 0.16), /** between the centres, as a share of the head's width */ gap: num(0, 1.2, 0.4), y: num(-0.8, 0.9, 0.1), /** 0 wide open .. 1 shut */ lid: num(0, 1, 0.15), color: hex("#241a16"), glasses: text(40) }),

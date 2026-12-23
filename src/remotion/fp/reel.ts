@@ -11,11 +11,14 @@ import type { FpScene } from "./types";
  * work, instead of the stage. Any art style: Toon World borrows the flat pen until FP 3D lands. The scene's line is
  * still captioned the way the stage captions a narrator. A shot without `fp` gives null: the stage draws it as before.
  */
+const MODELLED = new Set(["clay", "retro3d"]);
 export function fpSceneOf(timeline: SceneTimeline, index: number, sec: number): FpScene | null {
   try {
     const st = timeline?.staging as Staging | undefined;
     const shot = st?.shots?.[index];
     const fp = shot?.fp;
+    // the drawn hands are flat pen work: a modelled world stays on its own stage, with the thing in its people's hands
+    if (MODELLED.has(timeline.template ?? "")) return null;
     if (!fp || fp.pov !== "fp") return null;
     const raw = { pov: "fp", povWho: fp.povWho, hands: fp.hands, tutorial: fp.tutorial, fp: { props: fp.props, surface: fp.surface }, cloth: shot.cloth };
     // the same tutorial on several shots of the reel is one recipe told in parts: this shot's place among them, and

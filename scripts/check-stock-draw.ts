@@ -58,7 +58,7 @@ function drawn(a: SceneAct, sh: S2, sitting: boolean, had?: string | null): stri
     case "stand": return ks.some((k) => (k.at && k.t > 0.01) || (k.pose && k.t > 0.01 && !/^sit|^ground|^lie/.test(k.pose))) ? "stands" : null;
     case "jump": return step(/jump/) || ks.some((k) => k.by === "leap") ? "jumps" : null;
     case "fall": return ks.some((k) => k.pose === "lie") || act("fall", false) || step(/press/) ? "falls" : null;
-    case "give": { const g = (sh.actions ?? []).find((x) => x.kind === "give" && x.who === a.who && (!a.thing || x.thing === a.thing) && (!a.to || x.to === a.to)); return g ? "hands over" : steps.some((x) => a.to && x.target === `${a.to}.pocket`) ? "into their pocket" : null; }
+    case "give": { const g = (sh.actions ?? []).find((x) => x.kind === "give" && x.who === a.who && (!a.thing || x.thing === a.thing) && (!a.to || x.to === a.to)); return g ? "hands over" : ((sh as S3).lays as { thing: string; at?: string }[] | undefined)?.some((l) => l.thing === a.thing && !!l.at && !l.at.startsWith("@")) && steps.some((x) => !!x.target?.endsWith(".mouth")) ? "put before them" : steps.some((x) => a.to && x.target === `${a.to}.pocket`) ? "into their pocket" : null; }
     case "throw": return act("throw") ? "throws" : null;
     case "drop": return act("drop") || (step(/reach/) && (sh as S3).lays?.some((l) => l.thing === a.thing)) ? "drops" : null;
     case "kick": return act("kick") ? "kicks" : null;
@@ -115,7 +115,9 @@ async function one(s: Stock, template: string): Promise<{ t: SceneTimeline; miss
     if (sc.present && acts.length + (sc.present.length ?? 0)) {
       const cap = sc.present.slice(0, 5), busy = new Set(acts.flatMap((a) => [a.who, a.to ?? ""]));
       for (const w of cap) if (!seen.has(w)) say("present", `${w} should be in the picture`);
-      for (const w of seen) if (!sc.present.includes(w) && !busy.has(w) && sc.speaker !== w) say("present", `${w} is not in this picture`);
+      // two who may be there without being listed: an animal of the story that was in the picture before (it is only sent away when it never comes back), and the sleeper the words of the picture name
+      const stays = (w: string) => w === "dozer" || !!t.things?.some((x) => x.id === w) && t.scenes.slice(0, i).some((q) => q.present?.includes(w));
+      for (const w of seen) if (!sc.present.includes(w) && !stays(w) && !busy.has(w) && sc.speaker !== w) say("present", `${w} is not in this picture`);
     }
     for (const a of on.flat()) if (!a.thingPx && !a.walking && a.pose.legN[0] > 60 && a.pose.hip < 60 && !a.lift) { const sp = castAt(t, i, starts[i]).layout.spots[a.spot]; if (sp && sp.kind !== "sit" && !/:g$|\.lie$/.test(a.spot)) say("seat", `${a.who} sits on nothing`); }
     if (!sc.shot || sc.shot === t.scenes[i - 1]?.shot || sc.shot.startsWith("(")) return;

@@ -1,0 +1,261 @@
+import React from "react";
+import type { Recipe } from "../../recipe";
+import { bodyOf, faceMarks, groupsOf, project, solve, unitPx, viewOf, type Acting, type Body, type Frame, type Mark, type P2, type P3, type Part, type Piece, type View } from "../../recipe";
+import type { ActorNow } from "../play";
+import { actingFor } from "./figure/acting";
+import { melt, soft, straight } from "./figure/melt";
+
+/**
+ * PEOPLE FOR A 2D STYLE. A flat style never works out where a hand is: it asks `figureAt(now)` and paints what it gets.
+ *
+ *   const Actor = ({ d }) => { const fig = figureAt(d.now!); return <g>{fig.groups.map(paintOneGroup)}</g>; };
+ *
+ * Put the style's id in figure/uses.ts and the stage does the rest: `d.now` is filled in for EVERYBODY who acts, people
+ * and creatures alike (granny, king, octopus, fox, teapot: all from their recipe), and the bubble, the camera and the
+ * captions use the head as it is drawn.
+ *
+ * SPACE. Stage pixels, x to the right, y DOWN, the origin is the actor's spot (the floor under it, or the top of the
+ * seat). The figure always faces the RIGHT; the stage mirrors it. A line 6 px wide is 6 px wide on a child and on a giant.
+ *
+ * WHAT YOU GET (`Fig`)
+ *  groups   far to near; paint them in this order and hands, props and faces cover one another rightly. One group is one
+ *           lump of the body: torso, head, arm0 (the near one), arm1, leg0.., skirt, skirt-behind, back, tail, wing0.., held..
+ *    line     its outline: closed lines, everything melted together (even-odd). `d` is the same as a soft path. Fill it
+ *             with your ground colour first, so nothing behind shows through
+ *    ink      the outline as a pen draws it: the stretch where an arm grows out of the trunk, a neck out of a collar, is
+ *             left open, so limbs do not look stuck on. Stroke it LAST. `inkD` is it as a path
+ *    regions  what is in it, skin first: runs of one colour and one thing (a shirt, a beard, a stripe), each with its own
+ *             line, d, colour, material, pattern, layer, and `grain`: where it sits and how it is turned, so hatching or
+ *             a check pattern stays on the cloth when the arm moves (patternTransform). `mark`: stripes and spots, no line
+ *    marks    the face, on the group that carries it: white, pupil, glint, lid, brow, mouth, teeth, tongue, visor;
+ *             closed shapes, or lines with a width `w`. Paint them after the regions
+ *    held     what this arm's hand holds, to be painted BEFORE the group so the fingers lie over it: <Held of={g} />
+ *  shadow   the contact shadow's ellipse on the floor (null: in the air, or up on a seat)
+ *  head     middle, radius and turn of the head; `eyes`; `mouth`; `box` round everything
+ *  frame, body, view, px   the solved body itself, for a style that wants more (fig.at(p) is a body point in pixels)
+ *
+ * Partial occlusion, sitting, riding (hands on the bar, feet on the pedals), lying, carried things put away while a hand
+ * is busy: all of it is already in the groups and their order.
+ *
+ * Pen helpers for any style: `hatchIn(line, ...)` (strokes that start at an edge: shade), `scribbleIn` (filled in with a
+ * pen), `shaky` (an uneven hand), `soft`/`straight` (points to a path), `melt` (outlines of your own pieces).
+ *
+ * THE REST OF THE FOLDER. figure/where.ts: how big everybody is drawn, and keeping people apart and inside the picture;
+ * figure/ride.ts: seats and sizes on vehicles; figure/stage.tsx: hands that reach things; figure/acting.ts: the stage's
+ * actor as an Acting (kept apart: the player loads it up front, this file only with a style).
+ * Everything that is not a person goes through the hooks of `ArtStyle` in common.tsx: `place` (page, parts, pieces, rides),
+ * `weather`, `Card` (crowds), `words` (captions), `Bubble`, `bare`. styles/doodle.tsx is the worked example of all of them.
+ *
+ * SPEED. A figure is about 3 ms on a laptop; the same moment asked twice (a shadow, a reflection) is free. Nothing here
+ * uses an SVG filter or a clip path. Do not add either per figure: a phone makes the video.
+ */
+export { actingFor, poseNow } from "./figure/acting";
+export { melt, soft, straight, shaky, waver } from "./figure/melt";
+
+/** what the stage says about an actor for one frame (Stage.tsx fills it; tests may make one with `poseNow`) */
+export type FigNow = {
+  recipe: Recipe;
+  /** the actor with its last pose, look and mood */
+  a: ActorNow;
+  talk?: number; blink?: boolean;
+  /** seconds, for what sways by itself */
+  sec: number;
+  /** seated: how far below the spot the floor is, px */
+  floorPx?: number;
+  /** hands that touch something: a point of the stage, px, and how far they are on their way (0..1) */
+  reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
+  /** what was spilled on their clothes stays there */
+  stain?: boolean;
+  /** the thing in the hand, drawn with its grip at (0, 0) and its top up, in stage px; `size` its longer side; `turn` extra degrees */
+  held?: { node: React.ReactNode; size: number; turn?: number } | null;
+  /** worn on its own by now (a wig back on): drawn round (0, 0) for a head of 1 px radius times `r` */
+  worn?: { key: string; joint: "head" | "neck" | "hand" | "shoulder"; node: (r: number) => React.ReactNode }[];
+  /** a head is never turned further than this from the viewer, however far the body turns (degrees): a style whose faces only work in three-quarter view */
+  headYaw?: number;
+  /** an acting of one's own instead of the actor's (sheets) */
+  acting?: Acting;
+};
+export type Region = {
+  key: string; part: Part; color: string; behind: boolean; /** a stripe, a spot: no line round it */ mark: boolean;
+  line: P2[][]; d: string;
+  /** where it sits (px) and how far its up is turned from the picture's up (degrees), and the size of a body unit */
+  grain: { x: number; y: number; rot: number };
+  /** its longer side, px */ size: number;
+};
+export type FaceMark = { id: string; what: Mark["what"]; d: string; pts: P2[]; closed: boolean; color: string; w: number; c: P2 };
+export type FigGroup = {
+  name: string; kind: "torso" | "head" | "arm" | "leg" | "skirt" | "back" | "tail" | "wing" | "held" | "other";
+  line: P2[][]; d: string; ink: { pts: P2[]; closed: boolean }[]; inkD: string;
+  regions: Region[]; marks: FaceMark[];
+  held: { node: React.ReactNode; x: number; y: number; rot: number }[];
+  worn: { key: string; x: number; y: number; rot: number; node: React.ReactNode }[];
+  /** one finger held up or pointing: from the fist's middle, the way it points (degrees from up), its length and half width */
+  finger?: { x: number; y: number; rot: number; l: number; w: number; color: string };
+  /** a blot on the clothes: where on this group, and how big */
+  stain?: { x: number; y: number; r: number };
+  /** where it grows out of the trunk: no line and no shade within `r` of it, so the two read as one */
+  joint: { x: number; y: number; r: number } | null;
+};
+export type Fig = {
+  key: string; px: number; body: Body; frame: Frame; view: View;
+  groups: FigGroup[];
+  shadow: { x: number; y: number; rx: number; ry: number } | null;
+  head: { x: number; y: number; r: number; rot: number };
+  eyes: P2[]; mouth: P2;
+  box: { x0: number; y0: number; x1: number; y1: number };
+  at: (p: P3) => P2;
+};
+
+const KINDS: [RegExp, FigGroup["kind"]][] = [[/^torso/, "torso"], [/^head/, "head"], [/^arm/, "arm"], [/^leg/, "leg"], [/^skirt/, "skirt"], [/^(?:back|barrel)/, "back"], [/^(?:tail|pony|trunk)/, "tail"], [/^wing/, "wing"], [/^held/, "held"]];
+const within = (l: readonly P2[], x: number, y: number): boolean => { let s = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) s = !s; } return s; };
+/** is this point inside a shape (its lines, even-odd) */
+export const inShape = (ls: readonly (readonly P2[])[], x: number, y: number): boolean => ls.reduce((s, l) => (within(l, x, y) ? !s : s), false);
+
+const recent = new Map<string, Fig>();
+/** The groups of one actor at one moment. Never throws on a recipe that was read by readRecipe. */
+export function figureAt(n: FigNow): Fig {
+  const body = bodyOf(n.recipe), px = unitPx(n.a, body), act = n.acting ?? actingFor(n, body, px);
+  const key = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(2)}|${n.sec.toFixed(3)}|${n.held ? 1 : 0}|${n.worn?.length ?? 0}${n.stain ? "s" : ""}${n.headYaw ?? ""}|${JSON.stringify(act)}`, had = recent.get(key);
+  // the drawing is the same; what is in the hand moves by itself
+  if (had) return n.held || n.worn?.length ? { ...had, groups: dress(had.groups, n, had) } : had;
+  const fig = build(n, body, px, act, key);
+  if (recent.size > 40) recent.delete(recent.keys().next().value!);
+  recent.set(key, fig);
+  return fig;
+}
+
+/** a phone at an ear lies along the cheek, from the ear down to the mouth, whichever way the wrist is turned */
+const b0 = (n: FigNow) => bodyOf(n.recipe).head.onBody;
+type Look = Pick<Fig, "head" | "at" | "frame" | "view">;
+/** things in hands and on heads, put on their groups */
+function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigGroup[] {
+  const heldOn = new Map<string, FigGroup["held"]>(), wornOn = new Map<string, FigGroup["worn"]>(), v = fig.view;
+  if (n.held) for (const h of fig.frame.held.slice(0, 1)) {
+    const g = fig.frame.joints.graspers[h.grasper], p = fig.at(h.at.p), t = project([h.at.p[0] + h.at.y[0], h.at.p[1] + h.at.y[1], h.at.p[2] + h.at.y[2]], v), o = project(h.at.p, v);
+    // seen nearly end-on a thing would spin on a hair: it keeps upright then
+    // something long held out to somebody stands up in the hand, it is not a spear pointed at them
+    const out = n.held.size > 0.24 * fig.px ? Math.min(1, 2 * Math.max(0, ...(n.reach ?? []).map((q) => (!q.ear && q.by === h.grasper ? q.k : 0)))) : 0;
+    const call = n.reach?.some((q) => q.ear && q.by === h.grasper && q.k > 0.5) && !b0(n), dx = t.x - o.x, dy = t.y - o.y, l = Math.hypot(dx, dy), rot = call ? fig.head.rot - 14 : l < 0.12 ? 0 : (Math.atan2(dx, -dy) * 180) / Math.PI * Math.min(1, (l - 0.12) / 0.2);
+    const arms = fig.frame.limbs.filter((q) => q.limb.use === "arm"), arm = g.by === "mouth" || g.by === "beak" ? null : arms.find((q) => { const e = q.points[q.points.length - 1]; return Math.hypot(e[0] - g.root[0], e[1] - g.root[1], e[2] - g.root[2]) >= 0 && q.points[0].every((c, i) => Math.abs(c - g.root[i]) < 1e-6); });
+    const name = arm && groups.some((q) => q.name === arm.limb.id) ? arm.limb.id : groups.some((q) => q.name === "head") ? "head" : "torso";
+    heldOn.set(name, [{ node: n.held.node, x: p[0], y: p[1], rot: rot + (Math.max(-24, Math.min(24, rot)) - rot) * out + (n.held.turn ?? 0) }]);
+  }
+  for (const w of n.worn ?? []) {
+    const h = fig.head, j = fig.frame.joints, at: P2 = w.joint === "head" ? [h.x, h.y] : fig.at(w.joint === "hand" ? j.graspers[0].at : j.contacts.chin.at), name = w.joint === "hand" && groups.some((g) => g.name === "arm0") ? "arm0" : w.joint === "head" && groups.some((g) => g.name === "head") ? "head" : "torso";
+    wornOn.set(name, [...(wornOn.get(name) ?? []), { key: w.key, x: at[0], y: at[1], rot: w.joint === "head" ? h.rot : 0, node: w.node(h.r) }]);
+  }
+  return groups.map((g) => ({ ...g, held: heldOn.get(g.name) ?? [], worn: wornOn.get(g.name) ?? [] }));
+}
+
+/** hair, beards and fur run together softly; a hat's brim and a shoe keep their corners */
+const softness = (p: Part) => (p.what === "hair" || p.what === "beard" ? 0.022 : p.what === "limb" || p.what === "body" || p.what === "sleeve" || p.what === "leg-cloth" || p.what === "garment" ? 0.012 : 0.006);
+function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig {
+  const frame = solve(body, act, n.sec), view = viewOf(frame), H = body.H, turned = n.headYaw !== undefined && view.yaw > n.headYaw + 1 && body.form === "upright" && !body.head.onBody && !view.pitch, hv: View = turned ? { ...view, yaw: n.headYaw! } : view, all1 = groupsOf(frame, view), peeps = n.a.spot?.endsWith(".mouth") && body.form !== "upright";
+  // looking out of something: the rest of a long body is down inside it, not out at the back
+  const hp0 = project(frame.bones.head.p, view), hp1 = project(frame.bones.head.p, hv), sx = hp0.x - hp1.x, sy = hp0.y - hp1.y;
+  // the head as it looks from less far round, on the spot where the turned one was
+  const all0 = turned ? (() => { const h = groupsOf(frame, hv).find((g) => g.name === "head"); return h ? all1.map((g) => (g.name === "head" ? { ...h, pieces: h.pieces.map((p) => ({ ...p, polys: p.polys.map((q) => q.map(([x, y]) => [x + sx, y + sy] as P2)) })) } : g)) : all1; })() : all1;
+  const raw = peeps ? all0.filter((g) => (frame.post === "sit" ? !/^(?:tail|skirt|leg[2-9])/.test(g.name) : /^(?:head|held|arm)/.test(g.name))) : all0;
+  const atHead = (p: P3): P2 => { const q = project(p, hv); return [(q.x + sx) * px, (q.y + sy) * px]; };
+  const at = (p: P3): P2 => { const q = project(p, view); return [q.x * px, q.y * px]; };
+  const cell = Math.max(3.4, Math.min(6, H * px * 0.0105));
+  const big = (q: P2[][]) => q.map((l) => l.map(([x, y]) => [x * px, y * px] as P2));
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const groups: FigGroup[] = raw.map((g) => {
+    const kind = KINDS.find(([re]) => re.test(g.name))?.[1] ?? "other";
+    // runs of one colour of one thing
+    const runs = new Map<string, { p: Piece; polys: P2[][] }>();
+    for (const p of g.pieces) {
+      const q = p.part, k = `${p.behind ? "b" : ""}${q.layer}${q.what === "ear" || q.what === "nose" || q.what === "hand" || q.what === "foot" ? q.id : ""}|${q.of ? `${q.of.list}${q.of.i}` : q.what}|${q.color}`;
+      const had = runs.get(k), polys = big(p.polys); if (had) had.polys.push(...polys); else runs.set(k, { p, polys });
+    }
+    // (the rims of glasses stand out past a turned face: they are not part of its outline)
+    const all: P2[][] = []; for (const r of runs.values()) if (r.p.part.what !== "glasses" && (!r.p.behind || kind === "skirt" || g.pieces.length === 1)) for (const q of r.polys) all.push(q);
+    if (!all.length) for (const r of runs.values()) all.push(...r.polys);
+    const line = melt(all, { blend: 0.012 * H * px, cell });
+    for (const l of line) for (const [x, y] of l) { if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y; }
+    const regions: Region[] = [...runs].map(([k, r]) => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of r.polys) for (const [x, y] of q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const size = Math.max(x1 - x0, y1 - y0), mark = r.p.part.what === "mark", one = r.polys.length === 1, small = size < cell * 5;
+      const same = runs.size === 1; // the whole lump is one thing: its line is the outline
+      const l = same ? line : mark || one ? r.polys : melt(r.polys, { blend: softness(r.p.part) * H * px, cell: small ? 2.4 : cell });
+      const s = r.p.part.shape, bone = frame.bones[s.kind === "loft" ? s.rings[0].bone : s.bone], o = bone ? at(bone.p) : ([0, 0] as P2), t = bone ? at([bone.p[0] + bone.y[0], bone.p[1] + bone.y[1], bone.p[2] + bone.y[2]]) : ([0, -1] as P2);
+      return { key: k, part: r.p.part, color: r.p.part.color, behind: !!r.p.behind, mark, line: l, d: l.map((q) => (mark || (one && q.length < 7) ? straight(q) : soft(q))).join(""), grain: { x: o[0], y: o[1], rot: (Math.atan2(t[0] - o[0], -(t[1] - o[1])) * 180) / Math.PI }, size };
+    });
+    return { name: g.name, kind, line, d: line.map((q) => soft(q)).join(""), ink: line.map((pts) => ({ pts, closed: true })), inkD: "", regions, marks: [], held: [], worn: [], joint: null };
+  });
+  const torso = groups.find((g) => g.name === "torso"), skirt = groups.find((g) => g.name === "skirt"), order = (g?: FigGroup) => (g ? groups.indexOf(g) : -1);
+  // where a limb grows out of the trunk its line stays open
+  for (const g of groups) {
+    const limb = frame.limbs.find((q) => q.limb.id === g.name); let root: P2 | null = null, R = 0;
+    if (limb) { root = at(limb.points[0]); R = limb.limb.r0 * px * (g.kind === "leg" ? 1.9 : 1.75); }
+    else if (g.kind === "head" && !body.head.onBody) { const nk = frame.bones.n0?.p ?? frame.bones.head.p; root = at(nk); R = Math.max(body.neck.r, 0.02) * px * 1.7; }
+    if (root && torso && torso !== g) {
+      const host = [torso, ...(skirt && order(skirt) < order(g) ? [skirt] : [])].filter((h) => order(h) < order(g)); if (host.length) g.joint = { x: root[0], y: root[1], r: R }; if (host.length) g.ink = g.ink.flatMap((l) => openAt(l.pts, (p) => Math.hypot(p[0] - root![0], p[1] - root![1]) < R && host.some((h) => inShape(h.line, p[0], p[1]))));
+    }
+    g.inkD = g.ink.map((l) => soft(l.pts, l.closed)).join("");
+  }
+  // the face
+  const face = groups.find((g) => g.name === (body.head.onBody ? "torso" : "head")), eyes: P2[] = []; let mouth: P2 | null = null;
+  for (const m of faceMarks(frame)) {
+    const c = project(m.c, hv), nz = project([m.c[0] + m.n[0], m.c[1] + m.n[1], m.c[2] + m.n[2]], hv).z - c.z; if (nz < 0.12) continue;
+    const pts = m.pts.map((p) => atHead(p)), mc: P2 = [(c.x + sx) * px, (c.y + sy) * px];
+    if (m.what === "pupil" || m.what === "visor") eyes.push(mc); if (m.what === "mouth" && !mouth) mouth = mc;
+    face?.marks.push({ id: m.id, what: m.what, pts, closed: m.closed, d: soft(pts, m.closed), color: m.color, w: Math.max(1.5, (m.w ?? 0.01) * px), c: mc });
+  }
+  // a raised or pointing finger: said by the pose, drawn on the near hand
+  const fin = (act.pose?.finger ?? 0), a0 = frame.limbs.find((q) => q.limb.use === "arm"), onto = a0 && groups.find((g) => g.name === a0.limb.id);
+  if (fin > 0.55 && a0 && onto && !act.hold?.length) { const e = at(frame.joints.graspers[0].at), p = at(a0.points[a0.points.length - 2]), l = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1, w = Math.max(5, a0.limb.end * px * 0.36); onto.finger = { x: e[0], y: e[1], rot: (Math.atan2((e[0] - p[0]) / l, -(e[1] - p[1]) / l) * 180) / Math.PI * 0.6, l: a0.limb.end * px * 2.5 * fin, w, color: onto.regions.find((q) => q.part.what === "hand")?.color ?? n.recipe.colors.skin }; }
+  if (n.stain && torso) { /* on the chest, over the arms at rest, and broad: seen from the front, from the side and in a picture of the face */ const c = project(frame.joints.contacts.belly.at, view), n0 = frame.bones.n0?.p, top = n0 ? project(n0, view) : c, G = body.girth(0.6), r = Math.max(18, G.rx * px * 0.56), k = 0.52; torso.stain = { x: (c.x * 0.72 * (1 - k) + (top.x * 0.55 + c.x * 0.4) * k) * px, y: Math.max((c.y * (1 - k) + top.y * k) * px, top.y * px + r * 0.8), r }; }
+  const hp = at(frame.bones.head.p), up = at([frame.bones.head.p[0] + frame.bones.head.y[0], frame.bones.head.p[1] + frame.bones.head.y[1], frame.bones.head.p[2] + frame.bones.head.y[2]]);
+  const head = { x: hp[0], y: hp[1], r: Math.max(body.head.h, body.head.rx) * px, rot: (Math.atan2(up[0] - hp[0], -(up[1] - hp[1])) * 180) / Math.PI };
+  const low = [...frame.joints.feet.map((q) => at(q.at)), ...(frame.post === "ground" || frame.post === "lie" ? [[box.x0 * 0.8, 0] as P2, [box.x1 * 0.8, 0] as P2] : [])], xs = low.filter((p) => p[1] > -0.12 * H * px).map((p) => p[0]);
+  const wide = body.girth(0.3).rx * px, mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : (box.x0 + box.x1) / 2, rx = Math.max(wide * 1.25, xs.length ? (Math.max(...xs) - Math.min(...xs)) / 2 + wide * 0.7 : (box.x1 - box.x0) * 0.4);
+  const shadow = act.lift || n.a.lift || frame.post === "ride" || (frame.post === "sit" && frame.settle > 0.5) || body.form === "fish" ? null : { x: mid, y: 0, rx, ry: Math.min(rx * 0.2, 24) };
+  const look = { head, at, frame, view, px };
+  return { key, px, body, frame, view, groups: dress(groups, n, look), shadow, head, eyes, mouth: mouth ?? [head.x, head.y + head.r * 0.4], box, at };
+}
+/** a closed line without the points that `drop` names: what is left, in open pieces */
+function openAt(l: P2[], drop: (p: P2) => boolean): { pts: P2[]; closed: boolean }[] {
+  const cut = l.map(drop), N = l.length, first = cut.findIndex((c, i) => c && !cut[(i + 1) % N]);
+  if (first < 0) return cut[0] ? [] : [{ pts: l, closed: true }];
+  const out: { pts: P2[]; closed: boolean }[] = []; let cur: P2[] = [];
+  for (let k = 1; k <= N; k++) { const i = (first + k) % N; if (cut[i]) { if (cur.length > 2) out.push({ pts: cur, closed: false }); cur = []; } else cur.push(l[i]); }
+  if (cur.length > 2) out.push({ pts: cur, closed: false });
+  return out;
+}
+
+/** What a hand holds, in its place: paint it just before the group it belongs to. */
+export const Held: React.FC<{ of: FigGroup }> = ({ of }) => (of.held.length ? <>{of.held.map((h, i) => <g key={i} transform={`translate(${h.x.toFixed(1)} ${h.y.toFixed(1)}) rotate(${h.rot.toFixed(1)})`}>{h.node}</g>)}</> : null);
+/** What is worn on its own by now: paint it just after the group. */
+export const WornOn: React.FC<{ of: FigGroup }> = ({ of }) => (of.worn.length ? <>{of.worn.map((w) => <g key={w.key} transform={`translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) rotate(${w.rot.toFixed(1)})`}>{w.node}</g>)}</> : null);
+
+// ───────────── the pen ─────────────
+/** where lines at `angle` degrees, `gap` px apart, cross a shape: pairs of points, in and out. They are counted from (ox, oy), so they move with it */
+export function scan(ls: readonly (readonly P2[])[], angle: number, gap: number, ox = 0, oy = 0): [P2, P2][] {
+  const c = Math.cos((angle * Math.PI) / 180), s = Math.sin((angle * Math.PI) / 180), rows = new Map<number, number[]>();
+  for (const l of ls) for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+    const ax = l[j][0] - ox, ay = l[j][1] - oy, bx = l[i][0] - ox, by = l[i][1] - oy, u0 = ax * c + ay * s, v0 = -ax * s + ay * c, u1 = bx * c + by * s, v1 = -bx * s + by * c; if (v0 === v1) continue;
+    const lo = Math.min(v0, v1), hi = Math.max(v0, v1); for (let k = Math.ceil(lo / gap); k * gap < hi; k++) { const t = (k * gap - v0) / (v1 - v0); (rows.get(k) ?? rows.set(k, []).get(k)!).push(u0 + (u1 - u0) * t); }
+  }
+  const out: [P2, P2][] = [], P = (u: number, v: number): P2 => [ox + u * c - v * s, oy + u * s + v * c];
+  for (const k of [...rows.keys()].sort((a, b) => a - b)) { const r = rows.get(k)!.sort((a, b) => a - b); for (let i = 0; i + 1 < r.length; i += 2) out.push([P(r[i], k * gap), P(r[i + 1], k * gap)]); }
+  return out;
+}
+const f1 = (v: number) => v.toFixed(1), jog = (k: number) => { const q = Math.sin(k * 12.9898 + 4.1) * 43758.5453; return q - Math.floor(q); };
+/** Pen strokes for shade: they start at the edge that `angle` points to and end inside, no two as long (`deep` px at most). A path to stroke. */
+export function hatchIn(ls: readonly (readonly P2[])[], o: { angle?: number; gap?: number; deep?: number; x?: number; y?: number; inset?: number; /** none that start in here (a group's joint) */ skip?: { x: number; y: number; r: number } | null } = {}): string {
+  const { angle = -48, gap = 8, deep = 30, x = 0, y = 0, inset = 2, skip } = o; let d = "";
+  scan(ls, angle, gap, x, y).forEach(([a, b], i) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < gap * 0.8 || (skip && Math.hypot(b[0] - skip.x, b[1] - skip.y) < skip.r * 1.15)) return; const n = Math.min(l * 0.46, deep * (0.55 + 0.45 * jog(i))), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; d += `M${f1(b[0] - ux * inset)} ${f1(b[1] - uy * inset)}L${f1(b[0] - ux * (inset + n))} ${f1(b[1] - uy * (inset + n))}`; });
+  return d;
+}
+/** A shape filled in with one pen, to and fro without lifting it: dark hair, a black shoe. A path to stroke with about 0.7 of the gap. */
+export function scribbleIn(ls: readonly (readonly P2[])[], o: { angle?: number; gap?: number; x?: number; y?: number; inset?: number } = {}): string {
+  const { angle = -52, gap = 6, x = 0, y = 0, inset = 2.5 } = o; let d = "", last: P2 | null = null, flip = false;
+  for (const [a, b] of scan(ls, angle, gap, x, y)) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < inset * 2.4) { last = null; continue; }
+    const ux = ((b[0] - a[0]) / l) * inset, uy = ((b[1] - a[1]) / l) * inset, p: P2 = [a[0] + ux, a[1] + uy], q: P2 = [b[0] - ux, b[1] - uy], [s, e] = flip ? [q, p] : [p, q];
+    d += `${last && Math.hypot(last[0] - s[0], last[1] - s[1]) < gap * 2.6 ? "L" : "M"}${f1(s[0])} ${f1(s[1])}L${f1(e[0])} ${f1(e[1])}`; last = e; flip = !flip;
+  }
+  return d;
+}

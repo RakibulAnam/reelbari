@@ -1,10 +1,12 @@
 import React from "react";
 import type { TemplateSceneProps } from "../../templates/types";
-import { Stage3DScene } from "../Stage3D";
+import { StageScene } from "../../stage/Stage";
+import { addStyles } from "../../stage/styles/registry";
+import { clayStyle } from "./style";
 
 /**
- * Clay's own stage. TEMPORARY STAND-IN: the id, the data and the lazy loading are real, the picture is still Toon World's.
- * Everything clay goes in this folder; this component is handed one scene and draws all of it (world, people, speech
- * boxes, captions). It is loaded only when a reel is in clay (../lazy.tsx).
+ * Clay's stage, loaded only when a reel is in clay (../lazy.tsx): the shared stage with clay's world under it.
+ *   shapes.ts  the pressed forms   look.ts  noise, prints, surface, lamps   style.tsx  speech and words in clay
  */
-export const ClayScene: React.FC<TemplateSceneProps> = (props) => <Stage3DScene {...props} />;
+addStyles({ clay: clayStyle });
+export const ClayScene: React.FC<TemplateSceneProps> = (props) => <StageScene {...props} />;

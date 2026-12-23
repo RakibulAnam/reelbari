@@ -29,6 +29,10 @@ export type CrowdLayerProps = {
   seed: number;
   /** the art style: a style key, or a template id (flatCartoon, notebookDoodle, stickman) */
   style: StyleKey | string;
+  /** the art style's own drawing of one person (stage/styles/common.tsx) */
+  Card?: React.FC<{ body: MemberNow["m"]["body"]; outfit: MemberNow["m"]["outfit"]; pose: Pose; frame: number; back: boolean; ghost: boolean }>;
+  /** the art style redraws benches, vehicles and far shapes in its own material */
+  sew?: (n: React.ReactNode, key: string) => React.ReactNode;
   /** the style draws its own night (chalk on black) */
   dark?: boolean;
   /** the camera's scale (play/stage `v.s`): decides who is far enough to be a silhouette */
@@ -74,6 +78,7 @@ export const CrowdLayer: React.FC<CrowdLayerProps> = (props) => {
   const soft = typeof props.soft === "number" && Number.isFinite(props.soft) ? Math.max(0, Math.min(1, props.soft)) : 0;
   if (props.crowds === undefined || props.crowds === null || !layout) return null;
   const style = styleOf(props.style);
+  const by = (n: React.ReactNode, key: string) => (props.sew ? props.sew(n, key) : n);
   let plans: CrowdPlan[] = [];
   try { plans = crowdPlans(props); } catch { return null; }
   if (!plans.length) return null;
@@ -82,7 +87,7 @@ export const CrowdLayer: React.FC<CrowdLayerProps> = (props) => {
   const inRange = (z: number) => !zRange || (z >= zRange[0] && z < zRange[1]);
   const t = frame / (fps || 30);
   for (const plan of plans) {
-    for (const s of plan.supports) if (inRange(s.z)) items.push({ z: s.z, sub: s.sub, y: s.y ?? s.z, key: `${plan.id}.${s.key}`, node: () => <SupportArt key={`${plan.id}.${s.key}`} item={s as SupportItem} style={style} dark={dark} /> });
+    for (const s of plan.supports) if (inRange(s.z)) items.push({ z: s.z, sub: s.sub, y: s.y ?? s.z, key: `${plan.id}.${s.key}`, node: () => (props.sew ? <g key={`${plan.id}.${s.key}`}>{by(<SupportArt item={s as SupportItem} style={style} dark={dark} />, s.key)}</g> : <SupportArt key={`${plan.id}.${s.key}`} item={s as SupportItem} style={style} dark={dark} />) });
     const now = crowdAt(plan, frame, { fps, dur, contacts });
     for (const n of now) {
       if (!inRange(n.sortZ)) continue;
@@ -97,20 +102,20 @@ export const CrowdLayer: React.FC<CrowdLayerProps> = (props) => {
       let id: string, sx = n.unit, y = n.y, extra: React.ReactNode = null;
       if (m.vehicle) {
         id = `${uid}v${m.vehicle}${n.frame % 2}`;
-        if (!defs.has(id)) defs.set(id, <g id={id} key={id}><VehicleArt style={style} kind={m.vehicle} frame={n.frame % 2} dark={dark} /></g>);
+        if (!defs.has(id)) defs.set(id, <g id={id} key={id}>{by(<VehicleArt style={style} kind={m.vehicle} frame={n.frame % 2} dark={dark} />, id)}</g>);
         if (n.honk) extra = <path key="h" d={`M${n.x + n.face * 60 * n.unit} ${n.y - 70 * n.unit} l${n.face * 14 * n.unit} ${-10 * n.unit} M${n.x + n.face * 64 * n.unit} ${n.y - 58 * n.unit} l${n.face * 18 * n.unit} 0 M${n.x + n.face * 60 * n.unit} ${n.y - 46 * n.unit} l${n.face * 14 * n.unit} ${10 * n.unit}`} stroke={style === "doodle" ? "#1f3aa0" : dark ? "#eceef6" : "#1d1b2e"} strokeWidth={Math.max(2, 2.2 * n.unit)} strokeLinecap="round" />;
       } else if (BODY[m.body].h * n.unit * zoom < FAR_PX) {
         // far ring: one shape, a group bob instead of a walk cycle
         const seated = SEATED_POSES.has(n.pose);
         id = `${uid}s${seated ? 1 : 0}`;
-        if (!defs.has(id)) defs.set(id, <g id={id} key={id}><SilhouetteArt style={style} seated={seated} dark={dark} /></g>);
+        if (!defs.has(id)) defs.set(id, <g id={id} key={id}>{by(<SilhouetteArt style={style} seated={seated} dark={dark} />, id)}</g>);
         sx = n.unit * (BODY[m.body].h / 100);
         const lively = n.state === "cheer" || n.state === "walk" || n.state === "flee" ? 3 : 1;
         y -= Math.abs(Math.sin(t * (2 + lively) + m.phase * 6.28)) * lively * 1.5 * n.unit;
         if (EDGE_POSES.has(n.pose)) y += 20 * n.unit;
       } else {
         id = `${uid}c${m.body}.${outfitKey(n)}.${n.pose}.${n.frame}.${m.back ? 1 : 0}.${m.ghost ? 1 : 0}`.replace(/[^a-zA-Z0-9_.-]/g, "");
-        if (!defs.has(id)) defs.set(id, <g id={id} key={id}><CardArt style={style} body={m.body} outfit={m.outfit} pose={n.pose} frame={n.frame} back={m.back} dark={dark} ghost={m.ghost} /></g>);
+        if (!defs.has(id)) defs.set(id, <g id={id} key={id}>{props.Card ? <props.Card body={m.body} outfit={m.outfit} pose={n.pose} frame={n.frame} back={m.back} ghost={m.ghost} /> : <CardArt style={style} body={m.body} outfit={m.outfit} pose={n.pose} frame={n.frame} back={m.back} dark={dark} ghost={m.ghost} />}</g>);
       }
       const tr = `translate(${n.x.toFixed(1)} ${y.toFixed(1)})${n.rot ? ` rotate(${n.rot.toFixed(1)})` : ""} scale(${(n.face * sx).toFixed(3)} ${sx.toFixed(3)})`;
       const k = `${plan.id}.${m.i}`;

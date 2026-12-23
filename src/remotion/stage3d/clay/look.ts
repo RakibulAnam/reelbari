@@ -1,0 +1,129 @@
+import * as THREE from "three";
+import type { Hour3, Look3, Rig3, Surface } from "../look3";
+import { clayShapes } from "./shapes";
+import { stance, tailor } from "./tailor";
+
+/**
+ * CLAY: what it is made of. One small texture of thumb prints, dents and scratches, made once, is pressed into every
+ * surface from three sides; the geometry itself is lumpy; the light is a warm lamp from the upper left with a soft
+ * shadow, a cool sky and a cool edge from behind, as over a table in a studio.
+ */
+
+// ───────────── noise, the same for ever ─────────────
+const hash = (x: number, y: number, z: number): number => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+/** smooth value noise 0..1; `t` repeats it every t cells */
+export function noise(x: number, y: number, z: number, t = 0): number {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (v: number) => v * v * (3 - 2 * v), u = f(x - X), v = f(y - Y), w = f(z - Z), m = (a: number) => (t ? ((a % t) + t) % t : a);
+  const h = (a: number, b: number, c: number) => hash(m(X + a), m(Y + b), Z + c), l = (a: number, b: number, k: number) => a + (b - a) * k;
+  return l(l(l(h(0, 0, 0), h(1, 0, 0), u), l(h(0, 1, 0), h(1, 1, 0), u), v), l(l(h(0, 0, 1), h(1, 0, 1), u), l(h(0, 1, 1), h(1, 1, 1), u), v), w);
+}
+let prints: THREE.DataTexture | null = null;
+/** height of the clay's skin, tileable: soft dents and pores (red), and the same with a few thumb prints and their ridges (green) */
+function printTexture(): THREE.DataTexture {
+  if (prints) return prints;
+  const n = 512, d = new Uint8Array(n * n * 4), R = (i: number) => hash(i, 7, 3), thumbs = Array.from({ length: 3 }, (_, i) => ({ x: R(i) * n, y: R(i + 20) * n, r: 38 + R(i + 40) * 20, a: R(i + 60) * 3.14 }));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let h = 0.5 + (noise((x / n) * 6, (y / n) * 6, 1, 6) - 0.5) * 0.52 + (noise((x / n) * 17, (y / n) * 17, 2, 17) - 0.5) * 0.3 + (noise((x / n) * 64, (y / n) * 64, 3, 64) - 0.5) * 0.12, g = 0;
+    for (const t of thumbs) {
+      let dx = x - t.x, dy = y - t.y; if (dx > n / 2) dx -= n; if (dx < -n / 2) dx += n; if (dy > n / 2) dy -= n; if (dy < -n / 2) dy += n;
+      const c = Math.cos(t.a), s = Math.sin(t.a), u = dx * c + dy * s, v = (-dx * s + dy * c) * 0.74, l = Math.hypot(u, v + Math.sin(u / 17) * 4); if (l > t.r) continue;
+      const k = 1 - l / t.r, e = Math.min(1, k * 3); g += -0.16 * e + 0.034 * Math.sin(l * 0.95) * e;
+    }
+    const o = (y * n + x) * 4; d[o] = Math.max(0, Math.min(255, h * 255)); d[o + 1] = Math.max(0, Math.min(255, (h + g) * 255)); d[o + 2] = d[o]; d[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return (prints = t);
+}
+
+// ───────────── the last hand on a form ─────────────
+/** dents by hand: moves every vertex along its normal by a slow noise, turns the normal with it, and notes where the prints lie */
+function finish(g: THREE.BufferGeometry, o: { size: number; kind: string; seed: number }): THREE.BufferGeometry {
+  const p = g.getAttribute("position") as THREE.BufferAttribute, n = g.getAttribute("normal") as THREE.BufferAttribute, N = p.count, P = p.array as Float32Array, Q = n.array as Float32Array, pr = new Float32Array(N * 3), s = o.size, S = o.seed % 97;
+  const A = (o.kind === "body" ? 0.03 : o.kind === "far" ? 0.09 : o.kind === "small" ? 0.018 : 0.04) * s, fr = (o.kind === "far" ? 1.1 : o.kind === "small" ? 3.4 : 1.9) / s;
+  const h = (x: number, y: number, z: number) => noise(x * fr + S, y * fr, z * fr) + 0.45 * noise(x * fr * 2.3, y * fr * 2.3 + S, z * fr * 2.3) - 0.72, e = 0.12 / fr;
+  for (let i = 0; i < N; i++) {
+    const a = i * 3, x = P[a], y = P[a + 1], z = P[a + 2], h0 = h(x, y, z), k = A / e, gx = (h(x + e, y, z) - h0) * k, gy = (h(x, y + e, z) - h0) * k, gz = (h(x, y, z + e) - h0) * k;
+    let nx = Q[a], ny = Q[a + 1], nz = Q[a + 2]; const d = gx * nx + gy * ny + gz * nz;
+    P[a] = x + nx * h0 * A; P[a + 1] = y + ny * h0 * A; P[a + 2] = z + nz * h0 * A;
+    pr[a] = x / s + S * 0.37; pr[a + 1] = y / s + S * 0.11; pr[a + 2] = z / s;
+    nx -= gx - d * nx; ny -= gy - d * ny; nz -= gz - d * nz; const l = Math.hypot(nx, ny, nz) || 1; Q[a] = nx / l; Q[a + 1] = ny / l; Q[a + 2] = nz / l;
+  }
+  g.setAttribute("aPrint", new THREE.BufferAttribute(pr, 3)); p.needsUpdate = true; n.needsUpdate = true; return g;
+}
+
+// ───────────── the surface ─────────────
+const boil = { value: 0 };
+const made = new Map<string, THREE.Material>();
+function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): THREE.Material {
+  const key = `${kind}|${o.skinned ? 1 : 0}|${o.see ?? 1}`, had = made.get(key); if (had) return had;
+  if (kind === "glow") { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); made.set(key, m); return m; }
+  const rough = kind === "gloss" ? 0.16 : kind === "metal" ? 0.42 : kind === "glass" || kind === "water" ? 0.2 : 0.8;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: kind === "metal" ? 0.25 : 0, side: o.skinned ? THREE.DoubleSide : THREE.FrontSide, ...(kind === "glass" ? { transparent: true, opacity: 0.45, depthWrite: false } : {}), ...(o.see !== undefined && o.see < 1 ? { transparent: true, opacity: o.see } : {}) });
+  made.set(key, m);
+  if (kind === "gloss") return m;
+  // a floor and a wall are rolled out, not pressed: broad soft dents at two sizes, so the pattern never shows itself
+  const flat = kind === "ground" || kind === "water", deep = flat ? 0.16 : kind === "glass" ? 0.1 : 0.155, wide = flat ? 0.34 : 0.36;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uPrints = { value: printTexture() }; s.uniforms.uBoil = o.skinned ? boil : { value: 0 };
+    s.vertexShader = `attribute vec3 aPrint;varying vec3 vPr;varying vec3 vPn;\n${o.skinned ? "attribute vec3 aCol2;attribute vec3 aPat;varying vec3 vCol2;varying vec3 vPat;\n" : ""}` + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\nvPr=aPrint;vPn=normal;${o.skinned ? "vCol2=aCol2;vPat=aPat;" : ""}`);
+    s.fragmentShader = `varying vec3 vPr;varying vec3 vPn;uniform sampler2D uPrints;uniform float uBoil;\n${o.skinned ? "varying vec3 vCol2;varying vec3 vPat;\n" : ""}` + s.fragmentShader
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        ${o.skinned ? `if(vPat.z>.5){float k=0.;vec2 q=vPat.xy;
+          if(vPat.z<1.5)k=smoothstep(-.12,.12,sin(q.y*6.2832)-.15);
+          else if(vPat.z<2.5)k=max(smoothstep(.3,.42,sin(q.y*6.2832)),smoothstep(.3,.42,sin(q.x*6.2832)))*.85;
+          else if(vPat.z<3.5){vec2 c=vec2(q.x+.5*mod(floor(q.y),2.),q.y);k=1.-smoothstep(.24,.3,length(fract(c)-.5));}
+          else if(vPat.z<4.5){k=smoothstep(.52,.6,texture2D(uPrints,q*.11).r);}
+          else if(vPat.z<5.5){vec2 c=vec2(q.x+.5*mod(floor(q.y),2.),q.y);vec2 f=fract(c)-.5;float a=atan(f.y,f.x);k=1.-smoothstep(.2,.26,length(f)*(1.1-.32*cos(a*5.)));}
+          else if(vPat.z<6.5)k=smoothstep(.90,.93,q.y);
+          else {vec2 c=vec2(q.x+.5*mod(floor(q.y),2.),q.y);vec2 f=fract(c)-vec2(.5,1.);k=smoothstep(.62,.5,length(f))*smoothstep(.36,.5,length(f));}
+          diffuseColor.rgb=mix(diffuseColor.rgb,vCol2,k);}` : ""}
+        vec3 pw=pow(abs(normalize(vPn)),vec3(4.));pw/=pw.x+pw.y+pw.z;vec3 pq=vPr*${wide.toFixed(3)}+uBoil;
+        float pH=${flat ? "(texture2D(uPrints,pq.yz).r*pw.x+texture2D(uPrints,pq.xz).r*pw.y+texture2D(uPrints,pq.xy).r*pw.z)*.42+(texture2D(uPrints,pq.yz*.23+.3).r*pw.x+texture2D(uPrints,pq.zx*.23+.3).r*pw.y+texture2D(uPrints,pq.yx*.23+.3).r*pw.z)*1.1-.26" : "texture2D(uPrints,pq.yz).g*pw.x+texture2D(uPrints,pq.xz).g*pw.y+texture2D(uPrints,pq.xy).g*pw.z"};
+        diffuseColor.rgb*=.84+.32*pH;`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        {vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);float hx=dFdx(pH)*${deep.toFixed(4)},hy=dFdy(pH)*${deep.toFixed(4)};
+         vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(hx*r1+hy*r2);normal=normalize(abs(dt)*normal-gr);}`);
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+
+// ───────────── the lamps ─────────────
+const C = (h: string) => new THREE.Color(h);
+function light(): Rig3 {
+  const group = new THREE.Group(), hemi = new THREE.HemisphereLight("#c9d4ff", "#7a4a5c", 1.25), key = new THREE.DirectionalLight("#ffdcae", 2.8), rim = new THREE.DirectionalLight("#7fa8ff", 1.6), front = new THREE.DirectionalLight("#fff0e0", 0.5);
+  key.target.position.set(0, 2, -32); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
+  const c = key.shadow.camera; c.left = -10; c.right = 10; c.top = 12; c.bottom = -10; c.near = 1; c.far = 60; c.updateProjectionMatrix();
+  rim.position.set(9, 9, -52); rim.target = key.target; front.position.set(2, 8, 0); front.target = key.target;
+  group.add(hemi, key, rim, front, key.target);
+  const set = (h: Hour3) => {
+    const d = h.dark, sun = C("#ffe3bd").lerp(C("#ffab6a"), h.low * 0.8), from = h.indoor ? [-9, 17, -12] : [-13 - h.low * 5, 20 - h.low * 8, -14];
+    key.position.set(from[0], from[1], from[2]);
+    if (h.indoor) {
+      // a room at night has its lamp on; with the lights out a little blue comes in
+      const lamp = h.out ? 0 : 1;
+      key.color.copy(h.out ? C("#6f8dff") : C("#ffe0b4").lerp(C("#ffc98a"), d)); key.intensity = h.out ? 1.5 : 2.7 - d * 0.3;
+      hemi.color.copy(h.out ? C("#3446d0") : C("#d6dcff").lerp(C("#c0a8c8"), d)); hemi.groundColor.copy(h.out ? C("#1c1840") : C("#8a5a58")); hemi.intensity = h.out ? 0.6 : 1.35 - d * 0.3;
+      rim.color.copy(C("#8fb0ff")); rim.intensity = 1.1 * (lamp ? 1 : 1.2); front.intensity = h.out ? 0.25 : 0.55;
+    } else {
+      key.color.copy(sun).lerp(C("#a8bcff"), d); key.intensity = (2.8 - h.dull * 1.3) * (1 - d) + 1.9 * d;
+      hemi.color.copy(C("#cfdcff")).lerp(C(h.hor), 0.25 + h.low * 0.3).lerp(C("#5f74d8"), d * 0.85); hemi.groundColor.copy(C("#8a6a58")).lerp(C("#2c2350"), d); hemi.intensity = 1.35 * (1 - d) + 0.95 * d + h.dull * 0.3;
+      rim.color.copy(C("#9cc0ff")).lerp(C("#ffb27a"), h.low * 0.6).lerp(C("#7f9cff"), d); rim.intensity = 1.3 + d * 0.7 - h.dull * 0.6; front.color.copy(C("#fff0e0")).lerp(C("#ffcf9a"), d); front.intensity = 0.45 + d * 0.45;
+    }
+  };
+  return { group, set, key };
+}
+
+const hsl = { h: 0, s: 0, l: 0 }, T = new THREE.Color();
+export const clay: Look3 = {
+  id: "clay", poses: 12, round: { limb: 16, along: 3, small: 9 }, shapes: clayShapes, finish, material, light, tailor, stance,
+  // plasticine is rich: a grey story colour gets some life, black and white stay just off black and white
+  tint: (hex, what) => {
+    T.set(hex).getHSL(hsl, THREE.SRGBColorSpace); let { s, l } = hsl; const { h } = hsl;
+    if (what === "skin") { s = Math.min(0.85, s * 1.04); l = Math.max(0.16, Math.min(0.8, l)); }
+    else { s = s < 0.06 ? s + 0.03 : Math.min(0.9, s * 1.04 + 0.03); l = Math.max(0.1, Math.min(0.9, l)); }
+    return `#${T.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace)}`;
+  },
+  tone: { mapping: THREE.ACESFilmicToneMapping, exposure: 1.12 }, eyes: "bead", far: { blur: 7 }, shadow: { size: 2048, radius: 5 },
+  onPose: (n) => { boil.value = (((n * 7) % 5) + 5) % 5 * 0.013; },
+};

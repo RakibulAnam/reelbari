@@ -1,0 +1,181 @@
+import * as THREE from "three";
+import { at, bodyOf, matrixOf, meshOf, ringPoints, rounded, solve, type Body, type Frame, type P3, type Part, type Recipe, type Ring, type Xf } from "../recipe";
+import { CELL, lap3, PAT, sits } from "./lap3";
+import type { Look3 } from "./look3";
+
+/**
+ * A PERSON OR A CREATURE IN 3D, from its recipe. The figure is modelled ONCE, in its rest pose: every part of the body
+ * (recipe/body.ts) as a form of the look, cut finely enough to bend, all in one skinned mesh. After that a frame only
+ * moves bones (`pose`). Sleeves, trouser legs and tentacles run over several bones and bend softly between them.
+ *
+ * What a hand carries, and hats and other extras, are meshes of their own on the same bones, so they can be put away.
+ */
+export type Figure3 = {
+  root: THREE.Group; body: Body;
+  pose: (f: Frame) => void;
+  /** the skinned meshes, for shadows and see-through people */
+  meshes: THREE.SkinnedMesh[];
+};
+/** body units (1 is a grown-up) to one hand-sized unit of the stage: how big a thumb is on it */
+export const HAND = 0.19;
+type Lump = { p: number[]; n: Float32Array; i: number[]; bone: number[]; w: number[]; pat: number[]; part: Part };
+type Sculpt = { parts: Part[]; geos: { key: string; of: Part["of"]; gloss: boolean; g: THREE.BufferGeometry; /** the triangles of what hangs from the hip, and the rest of the figure without them */ hang?: THREE.BufferGeometry; rest?: THREE.BufferGeometry }[]; names: string[]; inverse: THREE.Matrix4[] };
+
+const normals = (p: number[], i: number[]): Float32Array => {
+  const n = new Float32Array(p.length);
+  for (let t = 0; t < i.length; t += 3) {
+    const a = i[t] * 3, b = i[t + 1] * 3, c = i[t + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    for (const k of [a, b, c]) { n[k] += x; n[k + 1] += y; n[k + 2] += z; }
+  }
+  return n;
+};
+const spline = (a: P3, b: P3, c: P3, d: P3, t: number): P3 => [0, 1, 2].map((i) => { const m0 = (c[i] - a[i]) / 2, m1 = (d[i] - b[i]) / 2, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b[i] + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * c[i] + (t3 - t2) * m1; }) as P3;
+
+/** one part in the rest pose, body space, every vertex on one bone or between two */
+function lump(part: Part, rest: Frame, boneAt: (n: string) => number, look: Look3): Lump | null {
+  const p: number[] = [], idx: number[] = [], bone: number[] = [], w: number[] = [], pat: number[] = [], kind = PAT[part.pattern ?? "none"] ?? 0, cell = CELL[part.pattern ?? ""] ?? 0.05;
+  const push = (v: P3, a: number, b: number, t: number, u: number, q: number) => { p.push(v[0], v[1], v[2]); bone.push(a, b); w.push(1 - t, t); pat.push(u, q, kind); return p.length / 3 - 1; };
+  if (part.shape.kind === "solid") {
+    const f = rest.bones[part.shape.bone]; if (!f) return null;
+    const size = Math.max(...part.shape.size), m = meshOf(part, size < 0.02 ? look.round.small - 1 : look.round.limb - 2), b = boneAt(part.shape.bone);
+    for (let i = 0; i < m.skin.length; i++) { const l: P3 = [m.local[i * 3], m.local[i * 3 + 1], m.local[i * 3 + 2]]; push(at(f, l), b, b, 0, l[0] / cell, l[1] / cell); }
+    return { p, n: normals(p, [...m.index]), i: [...m.index], bone, w, pat, part };
+  }
+  const rings = rounded(part.shape.rings).filter((r) => rest.bones[r.bone]); if (rings.length < 2) return null;
+  const open = rings.some((r) => r.arc), wide = Math.max(...rings.map((r) => Math.max(r.rx, r.rz))), K = wide < 0.022 ? look.round.small : look.round.limb, cols = K + 1;
+  // a sash or a sari's end is a flat strip in a recipe: here it lies round the chest it crosses, instead of standing off it like a board
+  const torso = rest.body, sash = part.what === "worn" && part.layer === 2 && (part.group === "torso" || part.group === "back") && rings.every((r) => !r.arc && r.rz < 0.02 * torso.H && r.rx > r.rz * 2.5 && /^s\d/.test(r.bone));
+  const laid = (v: P3, r: Ring): P3 => { if (!sash) return v; const n = torso.spine.n, g = torso.girth((Number(r.bone.slice(1)) + r.y / Math.max(1e-6, torso.spine.seg)) / n), c = r.cx ?? 0, s = part.group === "back" ? -1 : 1, on = (x: number) => g.rz * Math.sqrt(Math.max(0.02, 1 - Math.min(1, Math.abs(x) / (g.rx * 1.12)) ** 2)); return [v[0], v[1], v[2] + s * (on(v[0]) - on(c))]; };
+  const X0 = rest.bones[rings[rings.length - 1].bone].x;
+  // a skirt's bones point down, a spine's up: seen along the garment their left and right are swapped
+  const rows = rings.map((r) => { const q = ringPoints(open ? { ...r, arc: r.arc ?? [0, 360] } : r, K), x = rest.bones[r.bone].x, over = !open && x[0] * X0[0] + x[1] * X0[1] + x[2] * X0[2] < 0, ring = open ? q : [...q, q[0]], all = (over ? ring.reverse() : ring).map((v) => laid(v, r)); return all.map((v) => at(rest.bones[r.bone], v)); });
+  // a beard grows along the jaw: its upper edge falls away from the ears to under the lip, so the mouth and the cheeks stay clear
+  if (part.what === "beard" && open && rings.length > 3 && Math.abs(rings[0].arc?.[0] ?? 0) > 80) {
+    const h = rest.body.head.h, my = rest.body.face.mouth?.at[1] ?? -0.45 * h, H = rest.bones.head, yOf = (q: P3) => (q[0] - H.p[0]) * H.y[0] + (q[1] - H.p[1]) * H.y[1] + (q[2] - H.p[2]) * H.y[2], ys = rows.map((r) => yOf(r[0])), low = Math.min(...ys);
+    const surf = (c: number, y: number): P3 => { let i = 0; while (i < ys.length - 2 && (ys[0] > ys[ys.length - 1] ? ys[i + 1] > y : ys[i + 1] < y)) i++; const t = Math.max(0, Math.min(1, (y - ys[i]) / (ys[i + 1] - ys[i] || 1))); return [0, 1, 2].map((k) => rows0[i][c][k] + (rows0[i + 1][c][k] - rows0[i][c][k]) * t) as P3; }, rows0 = rows.map((r) => r.map((q) => [...q] as P3));
+    rows.forEach((r, n) => r.forEach((_, c) => { const a = Math.abs(((rings[n].arc![0] + ((rings[n].arc![1] - rings[n].arc![0]) * c) / K))), near = 1 - Math.min(1, Math.max(0, (a - 24) / 44)), e = near * near * (3 - 2 * near), edge = Math.min(ys[0], ys[ys.length - 1]) === ys[0] ? ys[ys.length - 1] : ys[0], top = edge + (Math.min(edge, my - 0.2 * h) - edge) * e, y = low + (ys[n] - low) * ((top - low) / (edge - low || 1)); r[c] = surf(c, y); }));
+  }
+  const about = Math.max(3, Math.round((Math.PI * 2 * wide) / cell)), mid = rows.map((r) => r.reduce((s, v) => [s[0] + v[0] / cols, s[1] + v[1] / cols, s[2] + v[2] / cols] as P3, [0, 0, 0] as P3));
+  let run = 0; const lens = mid.map((m, i) => (i ? (run += Math.hypot(m[0] - mid[i - 1][0], m[1] - mid[i - 1][1], m[2] - mid[i - 1][2])) : 0)), total = run || 1;
+  const v = (l: number) => (kind === 6 ? l / total : l / cell);
+  let n = 0; const N = rings.length;
+  const row = (pts: P3[], a: number, b: number, t: number, l: number) => { pts.forEach((q, i) => push(q, a, b, t, (i / K) * about, v(l))); n++; };
+  for (let r = 0; r < N; r++) {
+    const a = boneAt(rings[r].bone); row(rows[r], a, a, 0, lens[r]); if (r === N - 1) break;
+    const b = boneAt(rings[r + 1].bone), gap = lens[r + 1] - lens[r], cuts = gap < 0.012 ? 0 : Math.min(6, Math.max(a !== b ? look.round.along : 0, Math.round((gap / 0.06) * (look.round.along / 3))));
+    for (let c = 1; c <= cuts; c++) { const t = c / (cuts + 1); row(rows[r].map((_, i) => spline(rows[Math.max(0, r - 1)][i], rows[r][i], rows[r + 1][i], rows[Math.min(N - 1, r + 2)][i], t)), a, b, a === b ? 0 : t * t * (3 - 2 * t), lens[r] + gap * t); }
+  }
+  for (let r = 0; r < n - 1; r++) for (let a = 0; a < K; a++) { const o = r * cols, u = o + cols; idx.push(o + a, o + a + 1, u + a + 1, o + a, u + a + 1, u + a); }
+  // the ends are closed with a low dome, so a cut limb or a hem never shows a hole
+  if (!open) for (const [r, s] of [[0, -1], [n - 1, 1]] as const) {
+    const ring = rings[r ? N - 1 : 0]; if (ring.rx < 0.002) continue;
+    const m = mid[r ? N - 1 : 0], ax = mid[r ? N - 1 : 0], bx = mid[r ? N - 2 : 1], d = [ax[0] - bx[0], ax[1] - bx[1], ax[2] - bx[2]], l = Math.hypot(...d) || 1, /* (a belt is a band, not a plate: its ends stay flat) */ up = total < Math.min(ring.rx, ring.rz) * 0.5 ? 0 : Math.min(ring.rx, ring.rz) * 0.28, b = boneAt(ring.bone);
+    const c = push([m[0] + (d[0] / l) * up, m[1] + (d[1] / l) * up, m[2] + (d[2] / l) * up], b, b, 0, 0, v(lens[r ? N - 1 : 0]));
+    for (let a = 0; a < K; a++) idx.push(...(s < 0 ? [c, r * cols + a + 1, r * cols + a] : [c, r * cols + a, r * cols + a + 1]));
+  }
+  const nor = normals(p, idx);
+  // the seam: first and last column are one line
+  if (!open) for (let r = 0; r < n; r++) for (let k = 0; k < 3; k++) { const a = r * cols * 3 + k, b = (r * cols + K) * 3 + k, s = nor[a] + nor[b]; nor[a] = nor[b] = s; }
+  return { p, n: nor, i: idx, bone, w, pat, part };
+}
+
+/** how deep in a corner each vertex sits against the other parts: 1 in the open .. darker where clay meets clay */
+function corners(ls: Lump[]): Float32Array[] {
+  const R = 0.034, cells = new Map<number, number[]>(), key = (x: number, y: number, z: number) => Math.round(x / R) * 73856093 ^ Math.round(y / R) * 19349663 ^ Math.round(z / R) * 83492791, all: number[] = [];
+  ls.forEach((l, k) => { for (let i = 0; i < l.p.length; i += 3) { const c = key(l.p[i], l.p[i + 1], l.p[i + 2]); (cells.get(c) ?? cells.set(c, []).get(c)!).push(all.length); all.push(l.p[i], l.p[i + 1], l.p[i + 2], k); } });
+  return ls.map((l, k) => {
+    const out = new Float32Array(l.p.length / 3).fill(1);
+    for (let i = 0; i < out.length; i++) {
+      const a = i * 3, L = Math.hypot(l.n[a], l.n[a + 1], l.n[a + 2]) || 1, x = l.p[a] + (l.n[a] / L) * R * 0.55, y = l.p[a + 1] + (l.n[a + 1] / L) * R * 0.55, z = l.p[a + 2] + (l.n[a + 2] / L) * R * 0.55; let d = R;
+      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (let w = -1; w <= 1; w++) for (const q of cells.get(key(x + u * R, y + v * R, z + w * R)) ?? []) if (all[q + 3] !== k) d = Math.min(d, Math.hypot(all[q] - x, all[q + 1] - y, all[q + 2] - z));
+      out[i] = 1 - 0.42 * (1 - d / R);
+    }
+    return out;
+  });
+}
+
+/**
+ * A long garment is two parts in a recipe, a top to the hip and a skirt from it, each closed at its end. In clay that
+ * shows as a waist cut through with a wire, so the two are rolled out as one piece here: the top down to where it is
+ * widest, then the skirt, never narrower than the top where they meet.
+ */
+export function inOnePiece(parts: Part[]): Part[] {
+  const out = [...parts];
+  for (const s of parts) {
+    if (s.group !== "skirt" || s.shape.kind !== "loft" || s.shape.rings.some((r) => r.arc)) continue;
+    const t = out.find((p) => p !== s && p.group === "torso" && p.what === "garment" && p.shape.kind === "loft" && p.of?.i === s.of?.i && p.of?.list === s.of?.list && !(p.shape as { rings: Ring[] }).rings.some((r) => r.arc)); if (!t || t.shape.kind !== "loft") continue;
+    const up = t.shape.rings, low = Math.min(up.length - 2, Math.max(1, Math.round(up.length * 0.3))), keep = up.slice(low), k0 = keep[0], down = s.shape.rings.slice(1), n = down.length;
+    const hem = down.map((r, i) => { const w = Math.max(0, 1 - (i + 1) / Math.max(2, n * 0.8)); return { ...r, rx: Math.max(r.rx, k0.rx * (0.8 + 0.18 * w)), rz: Math.max(r.rz, k0.rz * (0.72 + 0.24 * w)), cz: (r.cz ?? 0) + (k0.cz ?? 0) * w * 0.7 }; });
+    out[out.indexOf(t)] = { ...t, shape: { kind: "loft", rings: [...hem.reverse(), ...keep] } }; out.splice(out.indexOf(s), 1);
+  }
+  return out;
+}
+
+/** the same points as two meshes, the skirt apart, so that a seated one can be put away and pressed anew (lap3.ts) */
+function parted(g: THREE.BufferGeometry, names: string[], split: boolean): { g: THREE.BufferGeometry; hang?: THREE.BufferGeometry; rest?: THREE.BufferGeometry } {
+  if (!split || !names.includes("k0")) return { g };
+  const si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), n = g.index ? g.index.count : si.count, own = (v: number) => names[sw.getX(v) >= 0.5 ? si.getX(v) : si.getY(v)][0] === "k", a: number[] = [], b: number[] = [];
+  for (let i = 0; i < n; i += 3) { const t = [0, 1, 2].map((k) => (g.index ? g.index.getX(i + k) : i + k)); (t.every(own) ? a : b).push(...t); }
+  if (!a.length) return { g };
+  const part = (idx: number[]) => { const q = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(g.attributes)) q.setAttribute(k, v); q.setIndex(idx); return q; };
+  return { g, hang: part(a), rest: part(b) };
+}
+
+/** black hair on a jaw reads as a mask: rolled from dark brown clay it is a beard */
+const beardHue = (c: string) => { const k = new THREE.Color(c), h = { h: 0, s: 0, l: 0 }; k.getHSL(h, THREE.SRGBColorSpace); return h.l < 0.2 ? `#${k.lerp(new THREE.Color("#8a4f2c"), 0.62).getHexString()}` : c; };
+const sculpted = new Map<string, Sculpt>();
+const mat4 = (x: Xf) => new THREE.Matrix4().fromArray(matrixOf(x));
+function sculpt(body: Body, look: Look3): Sculpt {
+  const k = `${look.id}|${look.round.limb}|${body.key}`, had = sculpted.get(k); if (had) return had;
+  const rest = solve(body, {}, 0), names = Object.keys(rest.bones), no = new Map(names.map((n, i) => [n, i])), boneAt = (n: string) => no.get(n) ?? 0;
+  const parts = look.tailor ? look.tailor(body) : inOnePiece(body.parts), lumps = parts.map((p) => { try { return lump(p, rest, boneAt, look); } catch { return null; } }).filter((l): l is Lump => !!l && l.i.length > 0), ao = corners(lumps);
+  const groups = new Map<string, number[]>();
+  lumps.forEach((l, i) => { const o = l.part.of, own = o && (o.list === "carried" || o.list === "extras" || l.part.what === "hat"), g = `${own ? `${o!.list}${o!.i}` : "body"}|${l.part.mat === "metal" || l.part.mat === "glass" || l.part.mat === "ceramic" ? 1 : 0}`; groups.set(g, [...(groups.get(g) ?? []), i]); });
+  const col = new THREE.Color(), c2 = new THREE.Color(), cloth = new THREE.Color();
+  // whoever wears a skirt, a lungi or a long shirt is that colour underneath to the waist: a fold that opens as they sit shows cloth
+  const wrap = body.parts.find((p) => p.group === "skirt" && p.what === "garment"); if (wrap) cloth.set(look.tint(wrap.color, "cloth"));
+  const geos = [...groups].map(([key, list]) => {
+    let nv = 0, ni = 0; for (const i of list) { nv += lumps[i].p.length / 3; ni += lumps[i].i.length; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), D = new Float32Array(nv * 3), T = new Float32Array(nv * 3), SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4), I = new Uint32Array(ni);
+    let v = 0, q = 0;
+    for (const i of list) {
+      const l = lumps[i], m = l.p.length / 3, what = l.part.what, skin = l.part.mat === "skin" || what === "hand"; col.set(look.tint(what === "beard" ? beardHue(l.part.color) : l.part.color, skin ? "skin" : "cloth")); c2.set(look.tint(l.part.color2 ?? l.part.color, "cloth"));
+      P.set(l.p, v * 3); T.set(l.pat, v * 3);
+      const under = wrap && skin && l.part.group === "torso" && l.part.id === "body"; let y0 = Infinity, y1 = -Infinity; if (under) for (let a = 0; a < m; a++) { y0 = Math.min(y0, l.p[a * 3 + 1]); y1 = Math.max(y1, l.p[a * 3 + 1]); }
+      for (let a = 0; a < m; a++) {
+        const o = v + a, L = Math.hypot(l.n[a * 3], l.n[a * 3 + 1], l.n[a * 3 + 2]) || 1, s = ao[i][a]; for (let b = 0; b < 3; b++) N[o * 3 + b] = l.n[a * 3 + b] / L;
+        const c = under && l.p[a * 3 + 1] < y0 + (y1 - y0) * 0.42 ? cloth : col; C[o * 3] = c.r * s; C[o * 3 + 1] = c.g * s; C[o * 3 + 2] = c.b * s; D[o * 3] = c2.r * s; D[o * 3 + 1] = c2.g * s; D[o * 3 + 2] = c2.b * s;
+        SI[o * 4] = l.bone[a * 2]; SI[o * 4 + 1] = l.bone[a * 2 + 1]; SW[o * 4] = l.w[a * 2]; SW[o * 4 + 1] = l.w[a * 2 + 1];
+      }
+      for (let a = 0; a < l.i.length; a++) I[q + a] = l.i[a] + v;
+      v += m; q += l.i.length;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); g.setAttribute("color", new THREE.BufferAttribute(C, 3));
+    g.setAttribute("aCol2", new THREE.BufferAttribute(D, 3)); g.setAttribute("aPat", new THREE.BufferAttribute(T, 3)); g.setAttribute("skinIndex", new THREE.BufferAttribute(SI, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(SW, 4)); g.setIndex(new THREE.BufferAttribute(I, 1));
+    let seed = 0; for (const ch of body.key) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    return { key, of: lumps[list[0]].part.of && key[0] !== "b" ? lumps[list[0]].part.of : undefined, gloss: key.endsWith("1"), ...parted(look.finish(g, { size: HAND, kind: "body", seed }), names, key.startsWith("body|0")) };
+  });
+  const out = { parts, geos, names, inverse: names.map((n) => mat4(rest.bones[n]).invert()) };
+  // enough for a cast and its crowd; a reel in the editor that changes its people for hours must not fill the card
+  if (sculpted.size > 60) { const [k0, s0] = sculpted.entries().next().value!; for (const g of s0.geos) g.g.dispose(); sculpted.delete(k0); }
+  sculpted.set(k, out); return out;
+}
+
+/** A figure to put in a scene, in body units, facing +z. `see` below 1: a ghost, a double. */
+export function figure3(recipe: Recipe, look: Look3, see = 1): Figure3 {
+  const body = bodyOf(recipe), s = sculpt(body, look), root = new THREE.Group();
+  const bones = s.names.map((n) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }), skeleton = new THREE.Skeleton(bones, s.inverse), id = new THREE.Matrix4();
+  const meshes = s.geos.map((q) => {
+    const m = new THREE.SkinnedMesh(q.g, look.material(q.gloss ? "metal" : "matte", { skinned: true, ...(see < 1 ? { see } : {}) }));
+    // bones are given in the figure's own space, not in the scene's
+    m.bindMode = THREE.DetachedBindMode; m.bind(skeleton, id); m.frustumCulled = false; m.castShadow = see >= 1; m.receiveShadow = true; m.userData.of = q.of; root.add(m); return m;
+  });
+  const lap = s.geos.some((q) => q.hang) ? lap3(body, look, see, s.parts) : null; if (lap) root.add(lap.mesh);
+  const pose = (f: Frame) => {
+    s.names.forEach((n, i) => { const x = f.bones[n]; if (x) bones[i].matrixWorld.fromArray(matrixOf(x)); });
+    if (lap) { const way = sits(f); lap.set(f, way); s.geos.forEach((q, i) => { if (q.rest) meshes[i].geometry = way ? q.rest : q.g; }); }
+    for (const m of meshes) { const o = m.userData.of as Part["of"]; m.visible = !(o && o.list === "carried" && f.hidden.has(`carried${o.i}`)); }
+  };
+  return { root, body, pose, meshes };
+}

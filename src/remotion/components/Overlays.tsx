@@ -318,8 +318,15 @@ export function captionPhrases(words: readonly { text: string }[]): [number, num
   return out;
 }
 
+/** the phrase captioned at a moment of the scene, and from when to when it stands there (seconds); null when nothing is said then */
+export function phraseSpan(scene: Scene, sec: number, total: number): [number, number] | null {
+  const text = scene.voiceover.trim(); if (!text) return null; const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(text, scene.audioDurationSec ?? total * 0.9); if (!words.length) return null;
+  let current = 0; for (let i = 0; i < words.length; i++) if (sec >= words[i].start) current = i;
+  const ps = captionPhrases(words), k = Math.max(0, ps.findIndex(([a, b]) => current >= a && current <= b)); return [k ? words[ps[k][0]].start : 0, ps[k + 1] ? words[ps[k + 1][0]].start : Math.min(total, words[ps[k][1]].end + 0.6)];
+}
+
 /** The spoken line a phrase at a time (story style): white with a thick ink outline, the word being said in yellow. */
-export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string }> = ({ scene, durationInFrames, top }) => {
+export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const vertical = height > width;
@@ -342,21 +349,22 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: FONT_STACK, pointerEvents: "none" }}>
       <div
         style={{
-          fontSize: size,
+          fontSize: look?.box ? Math.round(size * 0.88) : size,
           lineHeight: 1.22,
           maxWidth: width * 0.92,
           textAlign: "center",
           textWrap: "balance",
           fontWeight: 700,
-          color: "#ffffff",
-          WebkitTextStroke: `${Math.round(size * 0.14)}px #1c1020`,
+          color: look?.color ?? "#ffffff",
+          WebkitTextStroke: `${Math.round(size * (look?.line ?? 0.14))}px ${look?.stroke ?? "#1c1020"}`,
           paintOrder: "stroke fill",
-          textShadow: "0 6px 0 rgba(0,0,0,.35)",
+          textShadow: look ? look.shadow : "0 6px 0 rgba(0,0,0,.35)",
           transform: `scale(${0.86 + pop * 0.14})`,
+          ...(look?.box ? { background: look.box.paper, border: `7px solid ${look.box.edge}`, boxShadow: `9px 9px 0 ${look.box.edge}`, padding: "6px 30px 12px", maxWidth: width * 0.86 } : {}),
           whiteSpace: one >= min ? "nowrap" : "normal",
         }}
       >
-        {shown.map((w, i) => <React.Fragment key={i}>{i ? " " : ""}<span style={{ color: a + i === current ? "#ffd84a" : "#ffffff" }}>{w}</span></React.Fragment>)}
+        {shown.map((w, i) => <React.Fragment key={i}>{i ? " " : ""}<span style={{ color: a + i === current ? look?.said ?? "#ffd84a" : look?.color ?? "#ffffff", ...(look?.mark && a + i === current ? { background: `linear-gradient(transparent 28%, ${look.mark} 28%, ${look.mark} 84%, transparent 84%)`, borderRadius: "0.3em 0.1em" } : {}) }}>{w}</span></React.Fragment>)}
       </div>
     </AbsoluteFill>
   );

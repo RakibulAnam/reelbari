@@ -43,6 +43,7 @@ const CARRIER_EXT: Record<string, [number, number, number]> = {
 
 /** where a person's (or a designed thing's) body is on the stage: every joint, the head's own radius, the feet */
 export function extentOf(a: ActorNow, headK = 1): Ext {
+  if (a.at) return { l: a.x + a.at.box.l, r: a.x + a.at.box.r, t: a.y + a.at.box.t, b: a.y + a.at.box.b };
   if (a.thingPx) { const half = a.thingPx * 0.6; return { l: a.x - half, r: a.x + half, t: a.y - a.thingPx, b: a.y }; }
   const j = (a.fig ? solveFig(a.pose, dimsOf(a.fig)) : solve(a.pose)) as unknown as Record<string, unknown>;
   const hd = headOf(a), rr = DIM.headR * headK * a.scale * 1.05;
@@ -63,8 +64,8 @@ export function carrierExt(tr: Travel | null | undefined): Ext | null {
   if (!tr || tr.view === "window" || tr.carrier === "plane" || tr.carrier === "feet") return null;
   const e = CARRIER_EXT[tr.carrier];
   if (!e) return null;
-  const a = carrierAnchor(tr), x0 = a.x + e[0] * tr.dir, x1 = a.x + e[1] * tr.dir;
-  return { l: Math.min(x0, x1), r: Math.max(x0, x1), t: a.y + e[2], b: a.y + 10 };
+  const a = carrierAnchor(tr), B = tr.big ?? 1, x0 = a.x + e[0] * tr.dir * B, x1 = a.x + e[1] * tr.dir * B;
+  return { l: Math.min(x0, x1), r: Math.max(x0, x1), t: a.y + e[2] * B, b: a.y + 10 };
 }
 
 const union = (xs: Ext[]): Ext => ({ l: Math.min(...xs.map((e) => e.l)), r: Math.max(...xs.map((e) => e.r)), t: Math.min(...xs.map((e) => e.t)), b: Math.max(...xs.map((e) => e.b)) });
@@ -155,7 +156,7 @@ export function capped(b: Box, size: string, from?: string | null, glide = 1): B
  */
 export function keepWhole(b: Box, size: string, actors: ActorNow[], headK = 1, carrier: Ext | null = null): Box {
   if (size === "close" || size === "wide" || b.h >= H) return b;
-  const exts = actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => extentOf(a, headK)).filter((e) => e.l >= 0 && e.r <= W);
+  const exts = actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => { const e = extentOf(a, headK); return a.at && a.x > 60 && a.x < W - 60 ? { ...e, l: Math.max(0, e.l), r: Math.min(W, e.r) } : e; }).filter((e) => e.l >= 0 && e.r <= W);
   if (carrier && carrier.l >= 0 && carrier.r <= W) exts.push(carrier);
   let box = settle(b);
   for (let pass = 0; pass < 3; pass++) {

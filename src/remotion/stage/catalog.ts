@@ -460,6 +460,7 @@ export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> =
 const TOPS: Record<string, [number, number]> = { table: [270, 14], desk: [335, 16], bench: [230, 86], chair: [92, 94], bed: [420, 88], sofa: [280, 94], counter: [260, -168], stall: [300, -158], fridge: [110, -430], almirah: [135, -520] };
 /** the top of any placed piece, stage px; null for what hangs on a wall or has no top to speak of */
 export function topOf(p: Placed): { x: number; y: number } | null {
+  if (p.kind === "thing" && p.thing === "stairs") { const u = Math.min(0.92, Math.max(0.5, (930 - p.x) / p.w)); /* (the highest step that is still well inside the picture) */ return { x: p.x + p.w * u, y: FLOOR + BASE - 30 - p.w * 0.12 * (Math.min(6, Math.floor(u / 0.143)) + 1) }; }
   if (p.kind === "thing" && p.thing === "stonesteps") return { x: p.x + p.w / 2, y: FLOOR + BASE - 30 - 200 };
   if (p.def.row !== "back" || p.kind === "thing") return null;
   if (p.build) { const f = frameOf(p.build), seat = p.build.use === "seat" || p.build.use === "bed"; return p.build.use === "doorway" ? null : { x: p.x + p.w / 2, y: FLOOR + f.base - (seat ? seatCm(p.build, f) * f.k : f.hpx) - f.d * f.ok * 0.5 }; }
@@ -487,11 +488,15 @@ function moreSpots(spots: Record<string, Spot>, placed: Placed[]): void {
   for (const p of placed) {
     const top = topOf(p), mid = p.x + p.w / 2;
     if (top) put(`${p.id}.top`, { ...top, scale: 1.08, kind: "stand", layer: "floor" });
+    // beside its trunk, on the side away from the middle of the stage: somebody far off, half behind it
+    if (p.kind === "tree") put(`${p.id}.far`, { x: Math.max(100, Math.min(W - 100, mid > W / 2 ? p.x + p.w - 60 : p.x + 60)), y: FLOOR + 160, scale: 0.92, kind: "stand", layer: `behind:${p.id}` });
     if (p.kind === "tree") put(`${p.id}.branch`, { x: p.flip ? p.x + p.w - BRANCH.dx : p.x + BRANCH.dx, y: FLOOR + BRANCH.dy, scale: 0.98, kind: "sit", layer: "floor", face: p.flip ? -1 : 1 });
     // …with room for a second one nearer the trunk
     if (p.kind === "tree") put(`${p.id}.branch2`, { x: p.flip ? p.x + p.w - BRANCH.dx - 175 : p.x + BRANCH.dx + 175, y: FLOOR + BRANCH.dy - 6, scale: 0.98, kind: "sit", layer: "floor", face: p.flip ? -1 : 1 });
     if (p.kind === "hut") put(`${p.id}.roof`, { x: p.x + 290, y: FLOOR - 846, scale: 0.8, kind: "stand", layer: "floor" });
     if (p.def.row === "back" && (p.def.tall || p.kind === "thing" || p.def.w < 360)) put(`${p.id}.hide`, { x: Math.max(110, Math.min(W - 110, mid > W / 2 ? p.x + 14 : p.x + p.w - 14)), y: FLOOR + 170, scale: 1.05, kind: "stand", layer: `behind:${p.id}` });
+    // half out of the mouth of a big tank: the tank's own front hides the rest
+    if (p.kind === "thing" && p.thing === "watertank") put(`${p.id}.mouth`, { x: mid, y: FLOOR + BASE - 30 - p.w * 0.8 + 150, scale: 1, kind: "stand", layer: `behind:${p.id}`, face: mid > W / 2 ? -1 : 1 });
     if (top && /table|desk/.test(`${p.kind} ${p.id}`)) put(`${p.id}.under`, { x: top.x, y: FLOOR + BASE - 6, scale: 1, kind: "stand", layer: p.id });
   }
   Object.setPrototypeOf(spots, FREE);

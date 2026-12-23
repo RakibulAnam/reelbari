@@ -52,7 +52,7 @@ export const ThingParts: React.FC<{ thing: Thing; medium: Medium; f: number; tal
   const t = f / FPS;
   const moving = ["walk", "crawl", "fly", "swim", "roll", "hop"].includes(thing.motion);
   const L = lineFor(medium, px);
-  return (
+  const drawn = (
     <>
       {clipGroups(expandThing(thing).parts).map(({ lead: p, kids, i }) => {
         const seed = hash(`${thing.id}-${Math.round(p.w * 7 + p.h * 13)}`) * 1000;
@@ -92,6 +92,7 @@ export const ThingParts: React.FC<{ thing: Thing; medium: Medium; f: number; tal
       })}
     </>
   );
+  return medium.sew ? <>{medium.sew(drawn, px / 100) as React.ReactNode}</> : drawn;
 };
 
 /** Whole-thing motion: an offset and a turn, in canvas units, for this frame. */

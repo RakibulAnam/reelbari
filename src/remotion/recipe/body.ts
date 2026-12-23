@@ -7,6 +7,7 @@ import { add, clamp, drawOf, hashOf, mix, smooth, type P3 } from "./math";
  * so a 3D style makes its geometry once and only moves bones, and a 2D style projects the same parts every frame.
  * solve.ts says where the bones are; view.ts and mesh.ts turn parts into outlines and triangles.
  */
+const FOX = /\bfox|jackal|শিয়াল|শেয়াল/i, SOCK = "#3a2a2c";
 export type Ring = {
   bone: string;
   /** how far along the bone, and the ring's half width (x) and half depth (z) around the bone's axis, in body units */
@@ -171,7 +172,7 @@ function build(r: Recipe, key: string): Body {
     const c = clamp(u), belly = r.torso.belly * Math.exp(-(((c - 0.3) / 0.24) ** 2));
     if (form === "snake") { const k = smooth(0, 0.45, c) * (1 - 0.22 * smooth(0.6, 1, c)); return { rx: Math.max(0.12, k) * RX, rz: Math.max(0.12, k) * RZ, cz: 0, n: 2 }; }
     if (form === "fish") { const k = Math.sin(Math.PI * clamp(0.1 + c * 0.72)); return { rx: k * RX, rz: k * RZ, cz: 0, n: 2 }; }
-    if (form === "level") { const q = curve([0.94, 0.9, 1.02, 1], c), k = mix(curve(prof, c), 1, 0.45) * q, e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u - 0.495) / 0.605, 3.2)), 0.5); return { rx: RX * k * (1 + belly * 0.16) * e, rz: RZ * k * (1 + belly * 0.4) * e, cz: RZ * belly * 0.38, n: 2.2 }; }
+    if (form === "level") { const q = curve([0.94, 0.9, 1.02, 1], c), k = mix(curve(prof, c), 1, 0.45) * q, e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u - 0.495) / 0.605, 3.2)), 0.5); return { rx: RX * k * (1 + belly * 0.16) * e, rz: RZ * k * (1 + belly * 0.4) * e, /* (a back that arches a little: a cat or a fox is not a table) */ cz: RZ * belly * 0.38 - (r.legs.kind === "paw" && !belly && r.torso.width < 0.36 ? 0.34 * RZ * Math.sin(Math.PI * c) : 0), n: 2.2 }; }
     const k = curve(prof, c), cap = onBody && !r.form.length && boxy < 3 && u > 0.78 ? Math.sqrt(Math.max(0, 1 - ((u - 0.78) / 0.32) ** 2)) : u < 0 ? Math.sqrt(Math.max(0, 1 - (u / bottom) ** 2)) : u > 1 ? Math.sqrt(Math.max(0, 1 - ((u - 1) / 0.1) ** 2)) : 1;
     const e = boxy > 3 ? Math.max(cap, u <= -bottom || u >= 1.1 ? 0 : 0.86) : cap;
     return { rx: RX * k * (1 + belly * 0.16) * e, rz: RZ * (0.35 + 0.65 * k) * (1 + belly * 0.4) * e, cz: RZ * belly * 0.38, n: boxy };
@@ -225,6 +226,8 @@ function build(r: Recipe, key: string): Body {
     const t = i / (o.steps ?? 8), y = mix(y0, y1, t), g = headAt(y), p = typeof pad === "number" ? pad : pad(t);
     return { bone: "head", y, rx: Math.max(0.001, g.rx + p), rz: Math.max(0.001, g.rz + p), cz: g.cz + (o.dz ?? 0), n: g.n, ...(o.arc ? { arc: o.arc } : {}) };
   });
+  // a fox is a fox by five things: a long thin muzzle, white cheeks, big ears, dark socks and a thick tail
+  const foxy = form === "level" && FOX.test(`${r.says} ${r.signature.what}`);
   const muzzle = r.face.nose.kind === "snout" || (form === "level" && !["trunk", "beak"].includes(r.face.nose.kind));
   if (!onBody) {
     put({ what: "head", group: "head", mat: skinMat, color: skin, shape: { kind: "loft", rings: headRings(-h * 0.999, h * 0.999, 0, { steps: 14 }) } }, "head");
@@ -245,7 +248,7 @@ function build(r: Recipe, key: string): Body {
         : ek === "round" ? { kind: "solid", solid: "ball", bone: "head", at: [s * rx * 0.78, h * 0.8, -0.1 * rz], size: [0.36 * es, 0.36 * es, 0.14 * es], rot: [0, 0, 0] }
         : ek === "floppy" ? { kind: "solid", solid: "ball", bone: "head", at: [s * (rx * 0.96 + 0.08 * es), 0.02 * h, -0.05 * rz], size: [0.2 * es, 0.6 * es, 0.3 * es], rot: [0, 0, s * 14] }
         : { kind: "solid", solid: "ball", bone: "head", at: [s * (x + 0.04 * es), y, -0.04 * rz], size: [0.14 * es, 0.26 * es, 0.16 * es], rot: [0, 0, 0] };
-      put({ what: "ear", group: "head", mat: skinMat, color: ek === "big" ? second : skin, shape: e }, `ear${s}`);
+      put({ what: "ear", group: "head", mat: skinMat, color: s < 0 && r.head.ears.odd ? r.head.ears.odd : ek === "big" ? second : skin, shape: e }, `ear${s}`);
     }
   }
   // ───── the face: where everything on it is ─────
@@ -265,7 +268,8 @@ function build(r: Recipe, key: string): Body {
   const ball = (p: P3, s: P3, rot: P3 = [0, 0, 0]): Shape => ({ kind: "solid", solid: "ball", bone: "head", at: p, size: s, rot });
   if (muzzle) {
     // a muzzle is part of the head: the mouth is on it, a small nose at its tip
-    const k = Math.max(0.35, ns || 0.35) * h, my = Math.min(ny, -0.12 * h), mz = front(0, my), long = k * (nk === "snout" ? 1.25 : 0.95), w = rx * 0.62;
+    const k = Math.max(0.35, ns || 0.35) * h, my = Math.min(ny, -0.12 * h), mz = front(0, my), long = k * (foxy ? 1.75 : nk === "snout" ? 1.25 : 0.95), w = rx * (foxy ? 0.5 : 0.62);
+    if (foxy) put({ what: "head", group: "head", mat: skinMat, color: r.colors.second ?? "#fbeedd", layer: 1, shape: { kind: "loft", rings: headRings(-0.93 * h, -0.02 * h, (t) => 0.012 * H * Math.sin(Math.PI * clamp(t)), { arc: [-74, 74], steps: 8 }) } }, "cheeks");
     put({ what: "head", group: "head", mat: skinMat, color: r.colors.second ?? skin, layer: 1, shape: { kind: "loft", rings: [{ y: 0, a: 1 }, { y: 0.35, a: 0.96 }, { y: 0.8, a: 0.82 }, { y: 1.05, a: 0.52 }, { y: 1.12, a: 0.05 }].map(({ y, a }) => ({ bone: "muzzle", y: y * long, rx: w * a, rz: Math.min(0.5 * h, k * 0.75) * a })) } }, "muzzle");
     noseTip = [0, my + 0.16 * h, mz + long * 1.02];
     nose(ball(noseTip, [w * 0.34, w * 0.24, w * 0.24]), fc.nose.color ?? "#2a1c1a");
@@ -302,16 +306,19 @@ function build(r: Recipe, key: string): Body {
     const rings: Ring[] = Array.from({ length: 9 }, (_, i) => { const t = i / 8, y = mix(hs === "fringe-bald" ? 0.32 * h : line + 0.04 * h, down * h, t), g = headAt(Math.max(-0.45 * h, y)), p = hs === "bob" ? puff + 0.1 * h * t : puff; return { bone: "head", y, rx: g.rx + p, rz: g.rz + p, cz: -0.05 * h - (y < -0.8 * h ? 0.12 * h : 0), n: 2, arc: hs === "bob" || hs === "long" || hs === "locs" ? [62, 298] : [78, 282] }; });
     hairPart({ kind: "loft", rings });
     const top = h + puff * 0.8;
-    if (hs === "bun") hairPart(ball([0, h * (hatted ? 0.1 : 1.02), -rz * (hatted ? 1.1 : 0.5)], [0.36 * h, 0.32 * h, 0.36 * h]));
+    if (hs === "bun") { const k = clamp(0.4 + hair.volume, 1, 2); /* (a huge bun is huge) */ hairPart(ball([0, h * (hatted ? 0.1 : 1.02 + 0.2 * (k - 1)), -rz * (hatted ? 1.1 : 0.5)], [0.36 * h * k, 0.32 * h * k, 0.36 * h * k])); }
     if (hs === "mop" || hs === "curly") for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.42, k = 0.24 + 0.1 * dr(`curl${i}`); hairPart(ball([Math.sin(a) * rx * 0.95, line + (hatted ? 0 : 0.16 * h) + Math.cos(a * 1.4) * 0.16 * h, Math.cos(a) * rz * 0.78], [k * h, k * h * 0.9, k * h * 0.8])); }
-    if (hs === "spiky" && !hatted) for (let i = 0; i < 6; i++) { const a = (i - 2.5) * 0.44, k = (0.32 + 0.2 * hair.volume) * h * (0.8 + 0.4 * dr(`sp${i}`)); hairPart({ kind: "loft", rings: bar("head", [Math.sin(a) * rx * 0.75, Math.cos(a) * h * 0.86, 0], [Math.sin(a) * (rx * 0.9 + k * 0.7), Math.cos(a) * h * 0.9 + k, -0.05 * h], 0.2 * h, 0.02 * h) }); }
+    // (the tufts stand front to back as well as side to side: the same head of spikes from the side)
+    if (hs === "spiky" && !hatted) for (let i = 0; i < 6; i++) { const a = (i - 2.5) * 0.44, z = [0.1, -0.5, 0.52, -0.2, -0.78, 0.3][i], k = (0.32 + 0.2 * hair.volume) * h * (0.8 + 0.4 * dr(`sp${i}`)); hairPart({ kind: "loft", rings: bar("head", [Math.sin(a) * rx * 0.75, Math.cos(a) * h * 0.86, z * rz], [Math.sin(a) * (rx * 0.9 + k * 0.7), Math.cos(a) * h * 0.9 + k * (1 - 0.25 * Math.abs(z)), z * rz * 1.35 - 0.05 * h], 0.2 * h, 0.02 * h) }); }
     if (hs === "side-part") hairPart(ball([rx * 0.32, line + 0.14 * h, rz * 0.62], [rx * 0.7, 0.2 * h, 0.4 * rz], [0, 0, -14]));
     if (hs === "locs") for (let i = 0; i < 6; i++) { const a = 1.25 + (i / 5) * 3.78, y1 = down * h; hairPart({ kind: "loft", rings: bar("head", [Math.sin(a) * rx * 1.05, 0.1 * h, Math.cos(a) * rz], [Math.sin(a) * rx * 1.12, y1, Math.cos(a) * rz * 1.05], 0.1 * h, 0.07 * h) }); }
     void top;
   }
   if (fc.beard.kind !== "none" && !onBody) {
     const long = { stubble: 0, goatee: 0.35, short: 0.1, full: 0.5, long: 1.4, none: 0 }[fc.beard.kind] * h * (0.5 + fc.beard.length), my = mouthAt[1], pad = fc.beard.kind === "stubble" ? 0.012 * h : 0.075 * h;
-    if (fc.beard.kind !== "goatee") put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 1, shape: { kind: "loft", rings: headRings(Math.min(0, my + 0.2 * h), -h * 0.94, pad, { arc: [-98, 98], steps: 7 }) } });
+    if (fc.beard.kind !== "goatee")
+      // down both cheeks from the ears and round the chin: the mouth and the skin about it stay open
+      for (const [y, arc] of [[Math.min(-0.1 * h, my + 0.14 * h), [44, 98]], [Math.min(-0.1 * h, my + 0.14 * h), [-98, -44]], [my - 0.17 * h, [-62, 62]]] as [number, [number, number]][]) put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 1, shape: { kind: "loft", rings: headRings(y, -h * 0.94, pad, { arc, steps: 7 }) } });
     if (long > 0) { const w = fc.beard.kind === "goatee" ? 0.2 * h : headAt(-0.75 * h).rx * 0.82; put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 1, shape: { kind: "loft", rings: [0, 0.35, 0.7, 1].map((t) => ({ bone: "head", y: -0.72 * h - t * (long + 0.2 * h), rx: w * (1 - t * 0.85), rz: 0.3 * h * (1 - t * 0.7), cz: rz * 0.5 })) } }); }
   }
   if (fc.moustache.kind !== "none" && !onBody) { const k = fc.moustache.kind, y = mix(mouthAt[1], Math.min(ny, mouthAt[1] + 0.4 * h), 0.55), w = Math.min(rx * 0.9, fc.moustache.width * rx), t = { thin: 0.045, thick: 0.1, handlebar: 0.075, walrus: 0.14, none: 0 }[k] * h; for (const s of [-1, 1]) put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 2, shape: { kind: "loft", rings: bar("head", [s * 0.02 * h, y, front(0, y) + 0.06 * h], [s * w, y + (k === "handlebar" ? 0.16 : k === "walrus" ? -0.16 : -0.05) * h, front(w * 0.8, y) + 0.03 * h], t, t * 0.35) } }); }
@@ -360,9 +367,11 @@ function build(r: Recipe, key: string): Body {
     const hair2 = l.kind === "hair";
     // bird legs, rods and wheels' stems are thin all along; others are fuller at the root
     const lump = (t: number) => l.kind === "hair" && hs === "braid" ? 1 + 0.2 * Math.cos(t * Math.PI * 2 * 4) : l.kind === "leg" || l.kind === "arm" ? 1 + 0.08 * Math.sin(Math.PI * t) : 1;
+    /** a fox's brush: thin where it starts, as thick as its neck in the middle, pointed */
+    const brush = (t: number) => l.r0 * (0.55 + 1.35 * Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.86)));
     const per = N > 2 ? 2 : 4;
     const rings: Ring[] = [{ bone: `${l.id}.0`, y: -l.r0 * 0.7, rx: l.r0 * 0.6, rz: l.r0 * 0.6 }];
-    for (let i = 0; i < N; i++) for (let k = i ? 1 : 0; k <= per; k++) { const t = (i + k / per) / N, q = mix(l.r0, l.r1, t) * lump(t); rings.push({ bone: `${l.id}.${i}`, y: (k / per) * ln, rx: q, rz: q }); }
+    for (let i = 0; i < N; i++) for (let k = i ? 1 : 0; k <= per; k++) { const t = (i + k / per) / N, q = foxy && l.use === "tail" ? brush(t) : mix(l.r0, l.r1, t) * lump(t); rings.push({ bone: `${l.id}.${i}`, y: (k / per) * ln, rx: q, rz: q }); }
     const last = mix(l.r0, l.r1, 1); rings.push({ bone: `${l.id}.${N - 1}`, y: ln + last * 0.75, rx: last * 0.55, rz: last * 0.55 });
     put({ what: hair2 ? "hair" : "limb", group, mat, color: l.color, shape: { kind: "loft", rings }, ...(l.use === "tail" && !hair2 && l.id !== "tail99" ? { of: { list: "extras" as const, i: Number(l.id.slice(4)) } } : {}) }, l.id);
     const E = `${l.id}.e`, e = l.end;
@@ -382,10 +391,12 @@ function build(r: Recipe, key: string): Body {
       const c = boots >= 0 ? G0[boots].color : l.color, m: Material = boots >= 0 ? "leather" : mat;
       if (l.kind === "leg") end(eb([0, 0, e * 0.55], [e * 0.72, e * 0.55, e * 1.25]), c, m);
       else if (l.kind === "hoof") end(eb([0, 0, 0], [l.r1 * 1.2, e * 0.55, l.r1 * 1.25], [0, 0, 0], "cylinder"), "#4a3b33", "horn");
+      else if (l.kind === "paw" && foxy && boots < 0) { end(eb([0, 0, e * 0.25], [e * 0.85, e * 0.55, e]), SOCK); put({ what: "limb", group, mat, color: SOCK, layer: 1, shape: { kind: "loft", rings: [[0.38, 1.03], [0.55, 1.12], [1.04, 1.1]].map(([t, q]) => { const v = mix(l.r0, l.r1, (N - 1 + t) / N) * q; return { bone: `${l.id}.${N - 1}`, y: t * ln, rx: v, rz: v }; }) } }); }
       else if (l.kind === "paw") end(eb([0, 0, e * 0.25], [e * 0.85, e * 0.55, e]), c, m);
       else if (l.kind === "bird") for (const a of [-0.55, 0, 0.55, Math.PI]) end({ kind: "loft", rings: bar(E, [0, 0, 0], [Math.sin(a) * e * (a > 3 ? 1 : 2.2), -e * 0.2, Math.cos(a) * e * (a > 3 ? 1 : 2.2)], l.r1 * 0.9, l.r1 * 0.5) });
       else if (l.kind === "wheel") { end(eb([0, 0, 0], [e, l.r1 * 0.9, e], [0, 0, 90], "cylinder"), "#2c2e34", "plastic"); end(eb([0, 0, 0], [e * 0.5, l.r1 * 1.05, e * 0.5], [0, 0, 90], "cylinder"), r.colors.second ?? "#b9bfc6"); }
     } else if (l.id === "tail99") { if (r.mix.lower === "serpent" && !/naga|snake|serpent|নাগ/.test(`${r.says} ${r.signature.what}`.toLowerCase())) for (const s of [-1, 1]) end(eb([s * 0.055 * H, 0.03 * H, 0], [0.07 * H, 0.028 * H, 0.012 * H], [0, 0, s * 28]), r.colors.second ?? l.color, "scale", "extra"); }
+    else if (l.use === "tail" && !hair2 && foxy) end({ kind: "loft", rings: [[-0.55, 1.0], [-0.1, 0.98], [0.5, 0.62], [0.95, 0.1]].map(([y, q]) => ({ bone: E, y: y * l.r0 * 2.2, rx: l.r0 * q * 1.06, rz: l.r0 * q * 1.06 })) }, r.colors.second ?? "#fbeedd", mat, "extra");
     else if (l.use === "tail" && !hair2) end(eb([0, l.r1 * 0.6, 0], [l.r1 * 1.35, l.r1 * 2.2, l.r1 * 1.35]), second, mat, "extra");
   }
 

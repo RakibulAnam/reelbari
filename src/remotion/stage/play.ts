@@ -22,6 +22,7 @@ import type { RideRig } from "./ride";
 import { contactsFor, contactsNear } from "./contact";
 import { JUMP_UP, climbPose, layPoint, playSteps, type StepNow } from "./steps";
 import { charWithout, wornAt, type WornNow } from "./worn";
+import { paintsRecipes } from "./styles/figure/uses";
 
 /**
  * Plays a staging: for one frame of one scene, where everybody is, what pose they are in, what every set
@@ -32,6 +33,8 @@ export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export const easeBack = (t: number) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+/** lands on its own bottom when it is thrown or dropped */
+const FLAT_THING = /basket|tray|plate|\bbooks?\b|notebook|\bpapers?\b|খাতা|বই|\bbowl|crate|\bbox\b|ঝুড়ি|ঝুড়ি|ট্রে|থালা|বাটি/i;
 export const SCREENS = ["#8fe3ff", "#ff9ec4", "#ffe08a", "#a5f0b0", "#c9b3ff"];
 export const DEFAULT_CHAR = (id: string): Character => ({ id, name: id, gender: "male", age: "adult", skin: "#d9a77e", hair: "short", hairColor: "#1f1612", top: "shirt", topColor: "#3f6fb5", bottom: "pants", bottomColor: "#3b3f52", outer: null, extras: [], build: "average", voice: "" }) as unknown as Character;
 
@@ -52,7 +55,7 @@ function layoutOf(plan: SetPlan, things: Map<string, Thing>, builds: SceneTimeli
 // ───────────── actors ─────────────
 export type ActorNow = { who: string; x: number; y: number; scale: number; layer: string; clip?: Spot["clip"]; thingPx?: number; face: 1 | -1; pose: Pose; mood: Mood; held: Held | string; emote: string | null; emoteAge: number; look: [number, number]; spot: string; from: string | null; moveT: number; walking: boolean;
   /** going up with a piece that takes off, or flying up by themselves: already added to x and y */
-  lift?: Lift & { piece?: string };
+  lift?: Lift & { piece?: string; /** a jump on the spot: they still have their place on the floor */ hop?: true };
   /** contract v2, views: drawn as this variant in the main view (a shadow, a double); moved by somebody else */
   variant?: string; controlledBy?: string;
   /** contract v2, curves and keys: numbers a renderer may use (scale, dx and dy are already applied to x, y and scale) */
@@ -63,10 +66,14 @@ export type ActorNow = { who: string; x: number; y: number; scale: number; layer
   stride?: { gait: Gait; vx: number; phase: number };
   /** worn things drawn on their own by now (worn.ts): a wig back on, somebody else's helmet, a ring put on */
   worn?: WornNow[];
+  /** what of their own drawing they are without now ("stick": the cane stayed at home) */
+  off?: string[];
   /** degrees the held thing is turned by the hand (a key in a lock, a mirror swung round) */
   heldRot?: number;
   /** riding: the seat's handlebar, pedals and saddle in this body's own frame (ride.ts); the pose is fitted to it last */
   ride?: RideRig;
+  /** where the head and the hands are on a body drawn from its recipe (styles/figure/where.ts), from this spot; absent, the rig's */
+  at?: import("./styles/figure/where").BodySpots;
   /** a designed character's own height (1 an average grown-up), already in `scale`: a seat that sets the scale keeps it */
   tall?: number;
   /** Toon World: where the 3D stage has seated them on a ride (world units), for the camera; absent on the 2D stage */
@@ -84,7 +91,7 @@ const HOUR_OF: Record<string, number> = { day: 12, evening: 18, night: 23, lit: 
 /** Where an actor is and what they are doing at a global frame, from every key up to it. */
 export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: number, spots: Layout["spots"], fig?: Figure | null): ActorNow | null {
   let spot: string | null = null, fromSpot: string | null = null, poseName: PoseName = "stand", prevPose: PoseName = "stand", mood: Mood = "neutral", face: 1 | -1 = 1, held: Held | string = null, emote: string | null = null, emoteAt = 0, look: [number, number] = [0, 0];
-  let move: { from: { x: number; y: number; scale: number }; to: { x: number; y: number; scale: number }; f0: number; f1: number; walk: boolean; by?: ActorKey["by"] } | null = null;
+  let move: { from: { x: number; y: number; scale: number }; to: { x: number; y: number; scale: number }; f0: number; f1: number; walk: boolean; by?: ActorKey["by"]; /** the pose they set off from (not one they had long before: an arm would fly up for a moment) */ was?: PoseName } | null = null;
   let poseAt = -999;
   const where = (f: number) => {
     if (!move) return null;
@@ -100,7 +107,8 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     return { x: mix(move.from.x, move.to.x, e), y: mix(move.from.y, move.to.y, ey), scale: mix(move.from.scale, move.to.scale, ey), t };
   };
   for (const k of keys) {
-    if (k.f > g) break;
+    // (whoever has just walked up and is about to turn turns once: not back to an old side for a frame or two in between)
+    if (k.f > g) { if (fig && k.face && move?.walk && g >= move.f1 && k.f - move.f1 < 9 && Math.abs(move.to.x - move.from.x) > 20) face = ((move.to.x > move.from.x ? 1 : -1) * (move.by === "back" ? -1 : 1)) as 1 | -1; break; }
     if (k.mood && (MOODS as readonly string[]).includes(k.mood)) mood = k.mood;
     if (k.face) face = k.face;
     if (k.hold !== undefined) held = k.hold;
@@ -115,8 +123,8 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
       const from = spot ? where(k.f) ?? to : to;
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
       const special = k.by === "climb" || k.by === "leap" || k.by === "pulled";
-      const dur = !spot || k.by === "cut" ? 0 : k.by === "leap" ? 20 : special ? Math.max(24, Math.min(54, dist / 9)) : k.walk ? Math.max(10, dist / (k.by === "run" ? 21 : k.by === "back" ? 8 : 11)) : 11;
-      move = { from, to, f0: k.f, f1: k.f + dur, walk: !!k.walk && !!spot && !special, ...(k.by && spot ? { by: k.by } : {}) };
+      const dur = !spot || k.by === "cut" ? 0 : k.by === "leap" ? 20 : special ? Math.max(24, Math.min(54, dist / 9)) : k.walk ? Math.max(/^stairs\.top/.test(k.at) ? 48 : 10, dist / (k.by === "run" ? 21 : k.by === "back" ? 8 : 11)) : 11;
+      move = { from, to, f0: k.f, f1: k.f + dur, was: poseName, walk: !!k.walk && !!spot && !special, ...(k.by && spot ? { by: k.by } : {}) };
       if (move.walk || special && spot) { arrive = move.f1; if (Math.abs(to.x - from.x) > 20 && g < move.f1) face = ((to.x > from.x ? 1 : -1) * (k.by === "back" ? -1 : 1)) as 1 | -1; }
       fromSpot = spot;
       spot = k.at;
@@ -131,6 +139,8 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
   const arrived = p.t >= 1;
   // a seat or a bed faces one way
   if (arrived && dest.face) face = dest.face;
+  // from lying on a bed to sitting on its edge: the same way round all the time
+  else if (!arrived && !move.walk && dest.face && src?.face) face = src.face;
   let pose: Pose;
   let stride: ActorNow["stride"];
   if (move.walk && !arrived && fig) {
@@ -138,11 +148,11 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     // time the walk takes is the same as anybody's, so footfalls and contacts keep their frames
     const dist = Math.hypot(move.to.x - move.from.x, move.to.y - move.from.y);
     const gait = move.by === "run" ? "run" as Gait : gaitFor(fig, mood), phase = gaitPhase(gait, p.t * dist, dimsOf(fig), fig);
-    pose = blendPose(POSES[prevPose] ?? POSES.stand, gaitPose(gait, phase, fig), clamp((g - move.f0) / 5));
+    pose = blendPose(POSES[move.was ?? prevPose] ?? POSES.stand, gaitPose(gait, phase, fig), clamp((g - move.f0) / 5));
     stride = { gait, vx: dist / Math.max(1, move.f1 - move.f0), phase };
   } else if (move.walk && !arrived) {
     const dist = Math.hypot(move.to.x - move.from.x, move.to.y - move.from.y);
-    pose = blendPose(POSES[prevPose] ?? POSES.stand, walkPose(p.t * (dist / (move.by === "run" ? 230 : 150))), clamp((g - move.f0) / 5));
+    pose = blendPose(POSES[move.was ?? prevPose] ?? POSES.stand, walkPose(p.t * (dist / (move.by === "run" ? 230 : 150))), clamp((g - move.f0) / 5));
     if (move.by === "run") pose = { ...pose, lean: pose.lean + 12, armN: [pose.armN[0] * 1.4, pose.armN[1] * 1.2 + 62], armF: [pose.armF[0] * 1.4, pose.armF[1] * 1.2 + 62], legN: [pose.legN[0] * 1.45, pose.legN[1] * 1.5], legF: [pose.legF[0] * 1.45, pose.legF[1] * 1.5] };
   } else if (!arrived && (move.by === "climb" || move.by === "leap" || move.by === "pulled")) {
     const base = POSES[prevPose] ?? POSES.stand, end = POSES[poseName] ?? POSES.stand;
@@ -153,6 +163,8 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     const t = clamp((g - poseAt) / 11);
     const from = move.walk && poseAt === move.f1 ? walkPose(0) : POSES[prevPose] ?? POSES.stand;
     pose = t >= 1 ? POSES[poseName] : blendPose(from, POSES[poseName], easeBack(t));
+    // the last step of a walk eases into the stand: a run does not freeze upright between two frames
+    if (fig && move.walk && move.f1 > move.f0 && g < move.f1 + 9) { const dist = Math.hypot(move.to.x - move.from.x, move.to.y - move.from.y), gait = move.by === "run" ? "run" as Gait : gaitFor(fig, mood); pose = blendPose(gaitPose(gait, gaitPhase(gait, dist, dimsOf(fig), fig), fig), POSES[poseName], easeInOut(clamp((g - move.f1) / 9))); }
   }
   // on the bare ground or a mat nobody sits as on a chair: the legs are crossed under them, whatever the arms do
   if (dest.ground && pose.legN[0] > 40 && pose.hip < 90 && pose.lean > -45) { const k = arrived ? 1 : clamp((p.t - 0.7) / 0.3); pose = { ...pose, legN: [mix(pose.legN[0], GROUND_LEGS.legN[0], k), mix(pose.legN[1], GROUND_LEGS.legN[1], k)], legF: [mix(pose.legF[0], GROUND_LEGS.legF[0], k), mix(pose.legF[1], GROUND_LEGS.legF[1], k)] }; }
@@ -163,7 +175,11 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
   const same = !src || src.layer === dest.layer;
   const layer = arrived || same ? dest.layer : "floor";
   const clip = arrived ? dest.clip : same && src?.clip && dest.clip ? dest.clip : !same ? undefined : dest.clip;
-  const out: ActorNow = { who, x: p.x, y: p.y, scale: p.scale, layer, clip, face, pose, mood, held, emote: emote && g - emoteAt < 48 ? emote : null, emoteAge: g - emoteAt, look, spot, from: fromSpot, moveT: p.t, walking: move.walk && !arrived };
+  // whoever gets up from a chair stands on the floor in front of it, not on the seat, and walks off along the ground;
+  // whoever comes to sit walks up to it the same way (a climb or a leap onto it is meant)
+  const chair = (n: string | null) => { const q = n ? spots[n] : undefined; return q && /\.sit\d*$/.test(n!) && !q.ground && q.y > 1180 && q.y < 1500 ? Math.min(150 * p.scale, 1580 - q.y) : 0; };
+  const onto = move.by === "climb" || move.by === "leap" || move.by === "pulled", up = clamp((pose.hip - 60) / 130), off = onto || pose.lean < -45 || pose.lean > 60 ? 0 : up * mix(arrived ? chair(spot) : chair(fromSpot), chair(spot), arrived ? 1 : p.t);
+  const out: ActorNow = { who, x: p.x, y: p.y + off, scale: p.scale, layer, clip, face, pose, mood, held, emote: emote && g - emoteAt < 48 ? emote : null, emoteAge: g - emoteAt, look, spot, from: fromSpot, moveT: p.t, walking: move.walk && !arrived };
   if (fig) { out.fig = fig; if (stride) out.stride = stride; }
   return out;
 }
@@ -184,8 +200,8 @@ const smooth01 = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u)
 
 /** the joints of an actor's pose, on their own body's lengths (a composed child's head is lower than a grown-up's) */
 const jointsOf = (a: ActorNow) => (a.fig ? solveFig(a.pose, dimsOf(a.fig)) : solve(a.pose));
-export const headOf = (a: ActorNow) => { if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.72 }; const s = jointsOf(a); return { x: a.x + s.head.x * a.face * a.scale, y: a.y + s.head.y * a.scale }; };
-export const pointOf = (a: ActorNow, key: "haN" | "hip" | "chest") => { if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.36 }; const s = jointsOf(a); return { x: a.x + s[key].x * a.face * a.scale, y: a.y + s[key].y * a.scale }; };
+export const headOf = (a: ActorNow) => { if (a.at) return { x: a.x + a.at.head.x, y: a.y + a.at.head.y }; if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.72 }; const s = jointsOf(a); return { x: a.x + s.head.x * a.face * a.scale, y: a.y + s.head.y * a.scale }; };
+export const pointOf = (a: ActorNow, key: "haN" | "hip" | "chest") => { if (a.at) { const q = key === "haN" ? a.at.hand : key === "hip" ? a.at.hip : a.at.belly; return { x: a.x + q.x, y: a.y + q.y }; } if (a.thingPx) return { x: a.x, y: a.y - a.thingPx * 0.36 }; const s = jointsOf(a); return { x: a.x + s[key].x * a.face * a.scale, y: a.y + s[key].y * a.scale }; };
 
 
 /**
@@ -209,7 +225,7 @@ function onRide(a: ActorNow, sp: Spot | undefined, fig: Figure | null): ActorNow
  * moves; somebody seated on a piece never does (the one standing in front of them moves instead). The step fades
  * out while either of them is in the middle of a walk, so nobody jumps.
  */
-export function makeRoom(actors: ActorNow[]): ActorNow[] {
+export function makeRoom(actors: ActorNow[], /** drawn from recipes: two on one line are set apart by their real widths later (where.ts spread); done here as well, one of them jumped to the other's far side as a touch began */ rowLater = false): ActorNow[] {
   const people = actors.filter((a) => !a.lift && !a.thingPx && !a.spot.startsWith("off") && !a.spot.endsWith(".outside"));
   if (people.length < 2) return actors;
   const movable = (a: ActorNow) => a.layer === "floor" && (!a.spot.includes(".") || /\.(front|behind)$/.test(a.spot));
@@ -230,7 +246,7 @@ export function makeRoom(actors: ActorNow[]): ActorNow[] {
     for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
       const p = people[i], q = people[j];
       const w = Math.min(settled(p), settled(q));
-      if (w <= 0 || Math.abs(p.y - q.y) > 420) continue;
+      if (w <= 0 || Math.abs(p.y - q.y) > 420 || (rowLater && Math.abs(p.y - q.y) <= 40 && p.layer === "floor" && q.layer === "floor")) continue;
       const hp = headNow(p), hq = headNow(q), rr = DIM_HEAD * (p.scale + q.scale) * 1.05;
       if (Math.abs(hp.y - hq.y) > rr) continue;
       const gap = Math.abs(hp.x - hq.x);
@@ -293,7 +309,8 @@ export function passBehind(actors: ActorNow[], spots: Layout["spots"]): ActorNow
       if (o.x <= lo + 60 || o.x >= hi - 60) continue;
       const reach = (o.thingPx ? o.thingPx * 0.45 : 150 * o.scale) + 150 * a.scale;
       const near = clamp(1 - Math.abs(a.x - o.x) / reach);
-      up = Math.max(up, near * near * (3 - 2 * near));
+      // (somebody already further back, coming from a chair, has that much less to step back)
+      up = Math.max(up, near * near * (3 - 2 * near) * clamp(1 - Math.max(0, o.y - a.y) / (PASS_UP * a.scale)));
     }
     // nothing at either end of the walk
     const ends = clamp(Math.min(a.moveT, 1 - a.moveT) / 0.12);
@@ -372,9 +389,9 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const at = <T extends { t: number }>(list: (sh: Shot) => readonly T[] | undefined) => run.flatMap(({ sh, i }) => (list(sh) ?? []).map((k) => ({ ...k, f: Math.round(starts[i] + k.t * meta.sceneFrames[i]) })));
   /** pieces something is aimed at: they must stay in view, in front of the people watching */
   const targets = new Set(acts.filter((a) => a.kind !== "lift").map((a) => a.to).filter((x): x is string => !!x && layout.placed.some((p) => p.id === x)));
-  const bodyOfActor = (a: ActorNow) => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face });
+  const bodyOfActor = (a: ActorNow) => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face, ...(a.fig ? { shod: true } : {}) });
   const act = playActions(acts, g, actors0.map(bodyOfActor), layout, (id) => things.get(id)?.height ?? 0.3, (id) => things.get(id)?.motion === "float",
-    (f) => [...keysOf].flatMap(([who, keys]) => { const c = (timeline.characters ?? []).find((x) => x.id === who), th = things.get(who), fig = !th && c ? figureOf({ char: c }) : null, a = actorAt(who, keys, f, layout.spots, fig); return a ? [bodyOfActor(th || fig ? a : { ...a, scale: a.scale * heightOf(c) })] : []; }));
+    (f) => [...keysOf].flatMap(([who, keys]) => { const c = (timeline.characters ?? []).find((x) => x.id === who), th = things.get(who), fig = !th && c ? figureOf({ char: c }) : null, a = actorAt(who, keys, f, layout.spots, fig); return a ? [bodyOfActor(th || fig ? a : { ...a, scale: a.scale * heightOf(c) })] : []; }), (id) => FLAT_THING.test(`${id} ${things.get(id)?.what ?? ""}`));
   // an action pulls its people into the wind-up, the strike, the stagger, and moves things between hands
   const acted: ActorNow[] = actors0.map((a) => {
     // a hold written after the last hand-over wins over it (what was given is put away, something else is picked up)
@@ -405,7 +422,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   }
   if (heldNow.size && act.loose.length) act.loose = act.loose.filter((l) => !heldNow.has(l.id));
   // somebody in the back row whose head the one in front (or their lean) would hide steps aside
-  const roomy = makeRoom(acted);
+  const roomy = makeRoom(acted, paintsRecipes(timeline.template));
   // the small steps of what they do (steps.ts): hands sent to what they work on, bodies bent to reach it
   const stepList: StepNow[] = run.some(({ sh }) => sh.steps?.length) ? run.flatMap(({ sh, i }) => (sh.steps ?? []).map((k) => ({ ...k, /* (how a picture finds somebody, on their knees or with their hands on their head, is there at the cut: nobody is seen getting into it) */ f0: Math.round(starts[i] + k.t * meta.sceneFrames[i]) - (k.t === 0 && g >= starts[i] && (k.do === "kneel" || k.do === "hold" && k.target?.startsWith("self.")) ? 24 : 0), f1: Math.round(starts[i] + Math.min(1, k.t + k.d) * meta.sceneFrames[i]) }))) : [];
   const stepped = stepList.length ? playSteps(roomy, stepList, g, { layout, loose: act.loose, lain, thingTall: (id) => things.get(id)?.height ?? 0.4 }) : { actors: roomy, touch: {} };
@@ -413,8 +430,8 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const wearKeys = staging.shots.some((sh) => sh.wears?.length) ? staging.shots.flatMap((sh, i) => (sh.wears ?? []).map((k) => ({ ...k, f: Math.round(starts[i] + k.t * meta.sceneFrames[i]) }))).sort((a, b) => a.f - b.f) : [];
   const dressed = new Map<string, ReturnType<typeof wornAt>>();
   if (wearKeys.length) for (const c of timeline.characters ?? []) { const w = wornAt(c.id, wearKeys, g); if (w.off.length) dressed.set(c.id, w); }
-  const flatBody = !SOLID.has(timeline.template ?? ""), cleared = flatBody ? stepped.actors.map((a) => (a.thingPx || a.ride || stepped.touch[a.who] ? a : { ...a, pose: offFace(a.pose) })) : stepped.actors;
-  const actors = dressed.size ? cleared.map((a) => { const w = dressed.get(a.who); return w?.on.length ? { ...a, worn: w.on } : a; }) : cleared;
+  const flatBody = !SOLID.has(timeline.template ?? "") && !paintsRecipes(timeline.template), /* (a recipe's own body raises its arms beside its head, recipe/solve.ts) */ cleared = flatBody ? stepped.actors.map((a) => (a.thingPx || a.ride || stepped.touch[a.who] ? a : { ...a, pose: offFace(a.pose) })) : stepped.actors;
+  const actors = dressed.size ? cleared.map((a) => { const w = dressed.get(a.who); return w ? { ...a, off: w.off, ...(w.on.length ? { worn: w.on } : {}) } : a; }) : cleared;
   // the lights of the place: out or on again, a few frames of change
   let blackout = 0;
   const unlit = new Set<string>();

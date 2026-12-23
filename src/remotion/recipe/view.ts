@@ -20,7 +20,7 @@ export const RIDE_YAW = 66;
 export function viewOf(f: Frame, asked?: number): View {
   if (asked !== undefined) return { yaw: asked };
   // somebody who points, gives or walks is turned further, so the arm and the stride are seen
-  const b = f.body, side = b.form === "level" ? 62 : b.form === "bird" ? 58 : b.form === "fish" || b.form === "snake" ? 68 : b.barrel ? 56 : mix(30, 62, f.forward);
+  const b = f.body, side = b.form === "level" ? 62 : b.form === "bird" ? 58 : b.form === "fish" || b.form === "snake" ? 68 : b.barrel ? 56 : mix(30, 62, f.kneels ? Math.max(0.75, f.forward) : f.forward);
   if (f.post === "lie" && !b.head.onBody && !b.barrel) return { yaw: mix(side, 82, f.settle), pitch: 6 * f.settle };
   if ((f.post === "sit" || f.post === "ride") && b.form === "upright") return { yaw: mix(side, f.post === "ride" ? RIDE_YAW : 42, f.settle) };
   return { yaw: side };
@@ -92,7 +92,11 @@ export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
     if (name === "skirt-behind") return torso - 0.03 * b.H;
     if (name === "skirt") return torso - 0.0015 * b.H + (f.settle > 0.5 ? 0.001 : 0);
     if (name === "barrel") return torso - 0.05 * b.H;
-    if (name.startsWith("leg")) { if (b.barrel) return z > project(f.bones.barrel.p, v).z - b.barrel * 0.86 * Math.cos(rad(v.yaw)) * (Number(name.slice(3)) > 1 ? 1 : 0) ? torso - 0.03 * b.H : torso - 0.07 * b.H; if (!up) return z + (z > torso ? size.rx * 0.3 : -size.rx * 0.3); return b.limbs.some((l) => l.id === name && l.kind === "tentacle") ? (z > torso ? torso + 0.001 : torso - 0.01) : torso - 0.01 * b.H + clamp(z - torso, -1, 1) * 0.004; }
+    // the knee in front of somebody down on one knee is over the hem of what they wear, when it has trousers of its own
+    if (name === f.kneels && ps.some((p) => p.part.what === "leg-cloth")) return torso + 0.0005 * b.H;
+    if (name.startsWith("leg")) { // crossed on the floor, the shins lie in front of the belly
+      if (up && f.post === "ground" && !b.barrel && b.limbs.some((l) => l.id === name && l.kind === "leg")) return torso + (0.001 + clamp(z - torso, 0, 1) * 0.002) * b.H;
+      if (b.barrel) return z > project(f.bones.barrel.p, v).z - b.barrel * 0.86 * Math.cos(rad(v.yaw)) * (Number(name.slice(3)) > 1 ? 1 : 0) ? torso - 0.03 * b.H : torso - 0.07 * b.H; if (!up) return z + (z > torso ? size.rx * 0.3 : -size.rx * 0.3); return b.limbs.some((l) => l.id === name && l.kind === "tentacle") ? (z > torso ? torso + 0.001 : torso - 0.01) : torso - 0.01 * b.H + clamp(z - torso, -1, 1) * 0.004; }
     if (name.startsWith("arm")) { const l = b.limbs.find((q) => q.id === name)!, tip = project(f.bones[`${name}.e`].p, v).z, near = project(f.bones[`${name}.0`].p, v).z; const front = Math.max(tip, near); return l.kind === "wing" && !up ? (l.side < 0 ? torso + size.rx : torso - size.rx) : front > torso + size.rz * 0.35 ? (up && !b.head.onBody && hands(name) < chin ? torso + (faceZ - torso) * mix(0.5, 0.9, clamp((front - torso) / b.H)) : Math.max(front, head + 0.004 * b.H)) : Math.min(front, torso - 0.004 * b.H); }
     if (name.startsWith("held")) { const i = name.endsWith(".1") ? 1 : name.endsWith(".0") ? 0 : -1; if (i < 0) return head + 0.02; const g = f.joints.graspers[Math.min(i, f.joints.graspers.length - 1)]; return Math.max(project(g.at, v).z, torso) + 0.003; }
     if (name === "back") { const c = Math.cos(rad(v.yaw)); return c >= 0 ? torso - 0.02 * b.H - (up ? 0.03 : 0) : torso + size.rz; }

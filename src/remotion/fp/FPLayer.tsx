@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { FONT_STACK, fontStack } from "../fonts";
+import { styleLook } from "../looks";
+import { artStyle } from "../stage/styles/registry";
 import { ArmBody, FpHand, armFor } from "./arms";
 import { Ink, Line, PenDefs, mixC, penOf, shadeC, tintOf, type Pen } from "./pen";
 import { fpFrame, planFp, type FpFrame, type FpPlan, type HandNow, type PropNow } from "./plan";
@@ -246,7 +248,9 @@ export const FPLayerAt: React.FC<FPLayerProps & { sec: number; bare?: boolean; u
       </g>
     </svg>
   );
-  if (bare) return svg;
-  return <AbsoluteFill style={{ backgroundColor: pen.style === "flat" ? "#e9d8b8" : mixC(pen.paper, "#ffffff", 0) }}>{svg}</AbsoluteFill>;
+  // a style that draws in its own material redraws the whole first-person picture itself, as it does a screen
+  const look = styleLook(style), drawn = (look.fp?.own && artStyle(look.id).paint?.tree?.(svg, { dark: false, uid }, "fp")) || svg;
+  if (bare) return drawn as React.ReactElement;
+  return <AbsoluteFill style={{ backgroundColor: pen.style === "flat" ? "#e9d8b8" : mixC(pen.paper, "#ffffff", 0) }}>{drawn}</AbsoluteFill>;
 };
 

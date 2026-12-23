@@ -1,13 +1,15 @@
-import { toonWorld } from "./toonWorld";
 import type { StyleLook } from "./types";
 
 /**
- * How Clay looks and is introduced. Everything not written here is still toonWorld's.
+ * How Clay looks and is introduced.
  * Drawn in src/remotion/stage3d/clay/; its words for the writers and directors: src/lib/looks/clay.ts.
  */
 export const clay: StyleLook = {
-  ...toonWorld,
   id: "clay",
+  threeD: true,
+  hand: "flat",
+  ownPaint: false,
+  sampleOf: "clay",
   info: {
     name: "Clay",
     nameBn: "ক্লে",
@@ -21,9 +23,10 @@ export const clay: StyleLook = {
     { bn: "ছাগলটা একদিন ঠিক করল সে অফিসে যাবে", en: "The day the goat decided to go to the office" },
     { bn: "এক কেটলি আর এক কাপের ঝগড়া", en: "A kettle and a cup that cannot stand each other" },
   ],
-  edit: { ...toonWorld.edit, ink: "#4a2a1c", accent: "#e2553a", shade: "#2a1a14" },
+  edit: { ink: "#4a2a1c", paper: "#fbeedd", accent: "#e2553a", stroke: 0, radius: 30, wobble: 0, shade: "#2a1a14" },
   visual: { ink: "#4a2a1c", paper: "#fbeedd", line: 6 },
   title: { fill: "#fff3e0", stroke: "#4a2a1c", box: { background: "#d9582f", borderRadius: 40, padding: "16px 40px 22px" }, rotate: -2 },
   overlay: { card: "#fbeedd", cardInk: "#4a2a1c", ink: "#4a2a1c", land: "#e6c08a", water: "#8fc3cf" },
+  screen: { style: "toon", ink: "#4a2a1c", line: 10, paper: "#fbeedd", light: "#fff6e4", dark: "#4a2a1c" },
   comicPage: "#fbeedd",
 };

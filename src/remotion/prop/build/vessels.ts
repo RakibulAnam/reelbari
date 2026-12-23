@@ -36,13 +36,13 @@ export const VESSELS: Record<string, Builder> = {
     const w = v.n("w", 34, 42), h = v.n("h", 28, 36), col = v.main("c", ["#fbf8f0", "#f4efe2", "#e8f0f8", "#f8e8e0", "#3a6ab0", "#c8323a"]);
     const sauc = v.yes("saucer", 0.75), k = fillOf(c, 0.85), milk = v.yes("milk", 0.7);
     const y0 = sauc ? -6 : 0, out: Prim[] = [];
-    if (sauc) out.push(ellipse(0, -3, w * 0.85, 7, col, { role: "body" }));
     out.push(handleLoop(w * 0.42, y0 - h * 0.8, y0 - h * 0.3, w * 0.36, 1, col, 5));
     out.push(...cyl(0, y0, w * 0.72, w, h, col, dark(col, 0.25)));
     const band = v.pick("band", ["none", "band", "dots", "floral"]);
     if (band !== "none") out.push(...pattern(out[out.length - 2].d, band, v.col("b2", ["#c8323a", "#2f6fb8", "#e8b040", "#3aa060"]), { x: -w / 2, y: y0 - h, w, h }, 3));
     out.push(...surface(0, y0 - h, w / 2, milk ? MILKTEA : TEA, k));
-    return { prims: out, w: sauc ? w * 1.7 : w * 1.5, h: h + 10, sockets: { grip: { x: w * 0.6, y: y0 - h * 0.55 }, inside: { x: 0, y: y0 - h, w }, mouth: { x: -w * 0.3, y: y0 - h } } };
+    // (the saucer is under it: it stays on the table when the cup is in a hand, or falls)
+    return { prims: out, ...(sauc ? { under: [ellipse(0, -3, w * 0.85, 7, col, { role: "body" })] } : {}), w: sauc ? w * 1.7 : w * 1.5, h: h + 10, sockets: { grip: { x: w * 0.6, y: y0 - h * 0.55 }, inside: { x: 0, y: y0 - h, w }, mouth: { x: -w * 0.3, y: y0 - h } } };
   },
   tea_glass: (v, c) => {
     const w = v.n("w", 26, 32), h = v.n("h", 34, 42), k = fillOf(c, 0.85), milk = v.yes("milk", 0.6);

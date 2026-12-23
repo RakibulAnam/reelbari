@@ -252,7 +252,8 @@ export function shotKit5(k: Kit5In): Kit5Out {
         }
         // a game or device HUD the words name
         const hud = HUD.find(([re]) => re.test(all));
-        if (hud) ov.push({ id: hud[1], kind: "icon", icon: hud[1], t: 0.05 });
+        // a battery sign shows a charge: a story about an old phone's missing battery has none to show
+        if (hud && !(hud[1] === "battery" && !/[\d০-৯]+\s*(?:%|percent|per cent|শতাংশ|পার্সেন্ট)|low charge|low battery|চার্জ (?:শেষ|কম)|battery (?:is )?(?:low|dying|dead|full)/i.test(all))) ov.push({ id: hud[1], kind: "icon", icon: hud[1], t: 0.05 });
         // numbers the script compares: an illustrative bar chart (a source line only when the script gives one)
         const nums = numbersIn(all);
         if (W5.chart.test(all) && nums.length >= 2 && !c) ov.push({ id: "chart", kind: "chart", chart: "bar", data: nums.join(","), illustrative: !W5.source.test(all), text: (k.onscreen ?? "").slice(0, 40) || undefined, t: 0.1 });

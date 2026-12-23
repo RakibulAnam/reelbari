@@ -24,7 +24,7 @@ export const CUES: Cue[] = [
   { kind: "fire", on: "piece", re: /\b(?:fire|flames?|burning|ablaze|blaz\w*)\b|আগুন|দাউদাউ/i },
   { kind: "lightning", on: "sky", re: /\b(?:lightning|thunderbolt)\b|বজ্রপাত|বিদ্যুৎ চমক/i },
   { kind: "glow", on: "piece", re: /\b(?:glow\w*|shimmer\w*|ignit\w*|lights? up|lit up|luminous|radiant|gleam\w*|magic light)\b|জ্বলজ্বল|জ্বলে ওঠ|ঝলমল|আলো ছড়া/i },
-  { kind: "stars", on: "other", re: /\b(?:dizzy|seeing stars|knocked (?:out|backward|back)|stunned|dazed)\b|মাথা ঘুর|ছিটকে পড়/i },
+  { kind: "stars", on: "other", re: /\b(?:dizzy|seeing stars|knocked (?:out|backward|back)|stunned|dazed)\b|মাথা ঘুর|(?<!থেকে\s+(?:\S+\s+){0,3})ছিটকে পড়/i },
 ];
 
 /** Something takes off: a vehicle, a broom, a person flying up. */
@@ -66,9 +66,12 @@ export function plainSense(text: string): string {
 }
 
 /** The effects the words of a shot name, in order of first mention (the cast's names and everyday senses left out). */
+const SCREENLIGHT = /\b(?:phone|mobile|screen|laptop|tv|television|monitor|lamp|bulb|torch|flashlight|street ?lights?)\b|ফোন|মোবাইল|স্ক্রিন|পর্দা|বাতি|বাল্ব|টর্চ|ল্যাম্প/i;
 export function cuesIn(text: string, names: readonly string[] = []): Cue[] {
   const t = plainSense(maskNames(text, names));
-  return CUES.map((c) => ({ c, at: t.search(c.re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.c);
+  return CUES.map((c) => ({ c, at: t.search(c.re) }))
+    // a phone or a lamp that comes on is lit by itself: no cloud of magic round whoever holds it
+    .filter((x) => x.c.kind !== "glow" || x.at < 0 || !SCREENLIGHT.test((t.match(/[^.!?।]+/g) ?? [t]).find((s) => x.c.re.test(s)) ?? "")).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.c);
 }
 
 /** Steam, smoke and dust also "fly up" (Bangla উড়ে): a sentence about them is no take-off. */

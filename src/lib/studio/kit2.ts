@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ownWords } from "./beats";
+import { mention, ownWords } from "./beats";
 import { readPropPath, readTravel, type Travel } from "../../remotion/stage/travel";
 import { readSurfaces } from "../../remotion/stage/surfaces";
 import type { BriefPlace, BriefScene } from "./brief";
@@ -75,6 +75,8 @@ const W_WINDOW = /out of the window|through the window|window seat|জানা�
 const W_GET_OFF = /\b(?:climbs? (?:down|off|out)|clambers? (?:down|off|out)|gets? (?:off|out|down)|steps? (?:down|off|out)|jumps? (?:down|off|out)|hops? (?:down|off|out)|alights?|dismounts?|arriv\w+ at)\b|নেমে|নামে(?!র)|নামল|নামলেন|পৌঁছ/i;
 /** a ride that stops in the shot */
 const W_HALT = /\b(?:stops?|stopped|brakes?|braked|halts?|pulls? up|parks?)\b|থামে|থামল|থেমে|ব্রেক/i;
+/** somebody makes it go: the first one named is the driver */
+const W_DRIVES = /\b(?:drives?|driving|pedals?|pedalling|pulls?|pulling|rows?|rowing|steers?|steering)\b|চালা|টান(?:ছে|ে)|বাইছে|বাইতে/i;
 const W_ON_FOOT = /\bwalk(?:s|ing)? (?:home|to|along|down|through)|on foot|হেঁটে (?:যাচ্ছে|চল|বাড়ি)|হাঁটতে হাঁটতে/i;
 
 const W_QUAKE = /earthquake|quake|tremor|ground shakes|everything shakes|ভূমিকম্প|কেঁপে উঠ|মাটি কাঁপ/i;
@@ -151,7 +153,7 @@ function rideFromWords(words: string, recipe: string, place: BriefPlace | undefi
   const through: string[] = [];
   const add = (r: string) => { if (!through.includes(r)) through.push(r); };
   // the places the words pass through, in the order they are named; else the place's own kind
-  for (const [re, r] of [[/city|town|street|dhaka|শহর|ঢাকা|রাস্তা/i, "city"], [/village|গ্রাম/i, "village"], [/field|paddy|ক্ষেত|মাঠ/i, "field"], [/river|নদী/i, "river"], [/highway|motorway|মহাসড়ক|হাইওয়ে/i, "highway"], [/forest|jungle|বন|জঙ্গল/i, "forest"], [/sea|beach|সমুদ্র|সৈকত/i, "beach"]] as [RegExp, string][]) {
+  for (const [re, r] of [[/city|town|street|dhaka|শহর|ঢাকা/i, "city"], [/village|গ্রাম/i, "village"], [/field|paddy|ক্ষেত|মাঠ/i, "field"], [/river|নদী/i, "river"], [/highway|motorway|মহাসড়ক|হাইওয়ে/i, "highway"], [/forest|jungle|বন|জঙ্গল/i, "forest"], [/sea|beach|সমুদ্র|সৈকত/i, "beach"]] as [RegExp, string][]) {
     const m = re.exec(words); if (m) add(r);
   }
   if (!through.length) add(/river|ghat|launch|boat/.test(recipe) || carrier === "boat" || carrier === "launch" ? "river" : /village|field|path/.test(recipe) || place?.backdrop === "village" || place?.backdrop === "field" ? "village" : "city");
@@ -212,6 +214,10 @@ export function shotKit2(o: {
   /** the set's recipe crowd modifier (sets.ts recipeFor): a busy or packed place gets a background crowd */
   crowdMod?: string;
   pieces: { id: string; what: string; use?: string }[];
+  /** the people of the reel by id: whoever the words name with the vehicle rides it */
+  names?: ReadonlyMap<string, string>;
+  /** the shot before this one, for a ride that goes on while somebody speaks */
+  before?: { travel?: unknown; set?: number; seen: string }; set?: number;
   /** reel-wide counts so far (mutated): a reel never turns into a crowd or a ride in every shot */
   budget: { crowds: number; rides: number; water: number };
 }): Kit2Shot {
@@ -233,6 +239,14 @@ export function shotKit2(o: {
   else if (ride && ride.carrier !== "feet") {
     const at = own.search(W_HALT);
     if (at >= 0) { const t = Math.max(0.2, Math.min(0.85, at / Math.max(1, own.length))); ride = { ...ride, speedKeys: [{ t: 0, v: 1 }, { t: Math.max(0.05, t - 0.15), v: 1 }, { t, v: 0, ease: "out" as const }, { t: 1, v: 0 }] }; }
+  }
+  // the same scene goes on ("(The ride: ...)" is its heading) and nobody has got off: they talk on the road, not beside a parked rickshaw
+  const goesOn = readTravel(o.before?.travel), head = /^\s*\(([^:)]*):\s*([^)]*)\)\s*$/.exec(o.scene?.seen ?? "")?.[2]?.replace(/[\s…।.]+$/, "");
+  if (!ride && goesOn && !goesOn.speedKeys && o.before!.set === o.set && head && o.before!.seen.includes(head) && !W_GET_OFF.test(o.words ?? "")) ride = { ...goesOn, goesOn: true };
+  // who is on it, as the words say: whoever is named first beside the vehicle rides or drives it, the others named come along
+  if (ride && !ride.driver && o.names && ride.carrier !== "feet") {
+    const s = (own.match(/[^.!?।]+/g) ?? []).find((x) => VEHICLE.some(([re, k]) => k === ride!.carrier && re.test(x))) ?? "", at = (text: string) => [...o.names!].map(([id, n]) => ({ id, i: mention(text, [n, ...n.split(/\s+/).filter((q) => q.length > 2)]) })).filter((q) => q.i < Infinity).sort((p, q) => p.i - q.i).map((q) => q.id), on = at(s), by = at(s.split(/[,;]/).find((x) => W_DRIVES.test(x) && at(x).length) ?? "")[0]; // ("Grandma sits in the rickshaw, Ratan drives it": the one the driving word belongs to)
+    if (on.length && (ride.carrier === "cycle" || W_DRIVES.test(s))) ride = { ...ride, driver: by ?? on[0], riders: at(own) };
   }
   if (ride && o.budget.rides < 6) { out.travel = ride; o.budget.rides++; }
 

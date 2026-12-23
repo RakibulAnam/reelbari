@@ -120,7 +120,7 @@ export function measure(reel: string, tl: SceneTimeline, step = 0.25): { issues:
       const titled = !!pl.shot.title && frame >= pl.shot.title.t * dur;
       const captioned = (!speaker || board) && !(pl.shot.type && !(pl.shot as { show?: unknown }).show) && !captionOverlay(pl.shot);
       if (captioned && said) {
-        const band = captionBand(captionTop(faces, board || titled, emotes.map((e) => e.at.box)));
+        const band = captionBand(captionTop(faces, board || titled, emotes.map((e) => e.at.box), sf.crown));
         for (const A of acts) { const o = shareOf(band, A.face); if (o > 0.15) push("caption-over-face", `the caption covers ${(o * 100) | 0}% of ${A.a.who}'s face (${pl.cam.size}, zoom ${v.s.toFixed(2)})`); }
       }
       // comic sound words (as ComicLayer places them)

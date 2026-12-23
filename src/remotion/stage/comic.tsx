@@ -58,7 +58,7 @@ export function contactsOf(pl: { shot?: unknown } & Record<string, unknown>): { 
 
 /** what each contact kind draws */
 export type Draw = "impact" | "dust" | "speed" | "word" | "symbol";
-const KIND: Record<string, Draw> = {
+export const KIND: Record<string, Draw> = {
   impact: "impact", hit: "impact", strike: "impact", punch: "impact", kick: "impact", slap: "impact", bonk: "impact", bump: "impact", clash: "impact", crash: "impact", smash: "impact", star: "impact", slam: "impact", drop: "impact",
   dust: "dust", land: "dust", fall: "dust", thud: "dust", brake: "dust", skid: "dust", stomp: "dust",
   speed: "speed", speed_lines: "speed", whoosh: "speed", dash: "speed", zoom: "speed",
@@ -67,9 +67,9 @@ const KIND: Record<string, Draw> = {
   // a footstep, a catch and a bang (the stage already writes a bang's word) draw nothing of their own
 };
 /** below this strength a drop, a landing or a stamp is too small for a mark at all */
-const MIN: Record<string, number> = { drop: 0.3, land: 0.3, stomp: 0.3 };
+export const MIN: Record<string, number> = { drop: 0.3, land: 0.3, stomp: 0.3 };
 /** how long each lasts, in frames at 30 fps */
-const LIFE: Record<Draw, number> = { impact: 9, dust: 20, speed: 12, word: 26, symbol: 40 };
+export const LIFE: Record<Draw, number> = { impact: 9, dust: 20, speed: 12, word: 26, symbol: 40 };
 /** the sound word a kind makes, in Bangla and in English (07 §4.4) */
 const WORDS: Record<string, [string, string]> = {
   impact: ["ধুম!", "BAM!"], hit: ["ঢিশুম!", "POW!"], strike: ["ঢিশুম!", "POW!"], slam: ["ধড়াম!", "SLAM!"], knock: ["ঠক ঠক!", "KNOCK!"], drop: ["ঝনাৎ!", "CLANG!"], punch: ["ঢিশুম!", "POW!"], kick: ["ধুম!", "WHAM!"], slap: ["ঠাস!", "SLAP!"], bonk: ["ঠক!", "BONK!"], bump: ["ঠক!", "BONK!"],
@@ -78,7 +78,7 @@ const WORDS: Record<string, [string, string]> = {
   whoosh: ["সাঁই!", "WHOOSH!"], dash: ["সাঁই!", "ZOOM!"],
 };
 /** a symbol kind as emote.tsx names it */
-const SYMBOL: Record<string, string> = { hearts: "love", zzz: "sleep", exclaim: "surprise" };
+export const SYMBOL: Record<string, string> = { hearts: "love", zzz: "sleep", exclaim: "surprise" };
 
 const star = (n: number, r1: number, r2: number, rot: number) => Array.from({ length: n * 2 }, (_, k) => { const a = (k / (n * 2)) * Math.PI * 2 + rot, r = k % 2 ? r2 : r1; return `${k ? "L" : "M"}${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join(" ") + " Z";
 const circle = (r: number) => `M${-r} 0 a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
@@ -92,7 +92,7 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 const SIZE = 92;
 const overlapOf = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 /** does a contact print a sound word, which, and from which frame to which */
-function wordOf(c: Contact, dur: number, sp: number, lang: "bn" | "en") {
+export function wordOf(c: Contact, dur: number, sp: number, lang: "bn" | "en") {
   const draw = KIND[c.kind];
   if (!draw || c.strength < (MIN[c.kind] ?? 0)) return null;
   const hasWord = !c.walk && (draw === "word" || (!!(c.word || WORDS[c.kind]) && ((draw === "impact" && (c.kind !== "drop" || c.strength >= 0.35)) || ((draw === "dust" || draw === "speed") && c.strength >= 0.45))));
@@ -168,6 +168,8 @@ export function comicWordSpots(contacts: Contact[], dur: number, fps: number, se
   return wordSpot;
 }
 
+/** everything a mark needs to know; a style with marks of its own (ArtStyle.Marks) is given the same */
+export type MarksProps = React.ComponentProps<typeof ComicLayer>;
 export const ComicLayer: React.FC<{
   contacts: Contact[];
   frame: number; dur: number; fps?: number;
@@ -185,9 +187,11 @@ export const ComicLayer: React.FC<{
   wet?: boolean;
   /** screen boxes a sound word keeps off (faces, the speech bubble, emote marks) */
   avoid?: readonly Box[];
-}> = ({ contacts, frame, dur, fps = 30, seed, place, style, dark, lang, quiet, W = 1080, H = 1920, wet, avoid = [] }) => {
+  /** the marks are pressed out of clay (emote.tsx) */
+  soft?: boolean;
+}> = ({ soft, contacts, frame, dur, fps = 30, seed, place, style, dark, lang, quiet, W = 1080, H = 1920, wet, avoid = [] }) => {
   if (quiet || !contacts.length) return null;
-  const pen = comicPen(style, !!dark), sp = fps / 30;
+  const pen = comicPen(style, !!dark, soft), sp = fps / 30;
   const items: React.ReactNode[] = [];
   const size = 92;
   const wordSpot = comicWordSpots(contacts, dur, fps, seed, place, lang, W, H, avoid);
@@ -224,8 +228,8 @@ export const ComicLayer: React.FC<{
       const { x, y } = spot;
       items.push(
         <g key={`${key}w`} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${((sd("tilt") * 2 - 1) * 11).toFixed(1)}) scale(${s.toFixed(3)})`} opacity={out}>
-          <Shape d={burst(w * 0.62, size * 0.85, seed + i)} color={pen.key === "flat" ? "#ffffff" : "#ffe14d"} pen={pen} w={7} />
-          {pen.key === "flat" ? <path d={burst(w * 0.62, size * 0.85, seed + i)} fill="none" stroke="#e5383b" strokeWidth={5} transform="scale(.86)" strokeLinejoin="round" /> : null}
+          <Shape d={burst(w * 0.62, size * 0.85, seed + i)} color={pen.soft ? "#e4502e" : pen.key === "flat" ? "#ffffff" : "#ffe14d"} pen={pen} w={7} />
+          {pen.key === "flat" && !pen.soft ? <path d={burst(w * 0.62, size * 0.85, seed + i)} fill="none" stroke="#e5383b" strokeWidth={5} transform="scale(.86)" strokeLinejoin="round" /> : null}
           <Word text={text} color="#ffd23f" pen={pen} size={size} y={size * 0.34} stroke={14} />
         </g>,
       );
@@ -241,8 +245,8 @@ const Impact: React.FC<{ x: number; y: number; k: number; age: number; pen: Comi
   const hot = age < 3;
   return (
     <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} opacity={1 - Math.max(0, u - 0.6) / 0.4}>
-      <Shape d={star(8, r, r * 0.45, rot)} color={hot ? "#ffe14d" : "#ffffff"} pen={pen} w={8} />
-      {hot && pen.key === "flat" ? <path d={star(8, r * 0.55, r * 0.25, rot + 0.2)} fill="#ff6b4a" /> : null}
+      <Shape d={star(8, r, r * 0.45, rot)} color={hot || pen.soft ? "#ffce3a" : "#ffffff"} pen={pen} w={8} />
+      {(hot || pen.soft) && pen.key === "flat" ? <path d={star(8, r * 0.55, r * 0.25, rot + 0.2)} fill="#ff6b4a" /> : null}
       {Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2 + rot + 0.2, r0 = r * 1.15, r1 = r0 + 40 * k * (1 - u); return <path key={i} d={`M${(Math.cos(a) * r0).toFixed(1)} ${(Math.sin(a) * r0).toFixed(1)} L${(Math.cos(a) * r1).toFixed(1)} ${(Math.sin(a) * r1).toFixed(1)}`} stroke={pen.ink} strokeWidth={pen.w(7)} strokeLinecap="round" />; })}
     </g>
   );

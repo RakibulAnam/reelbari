@@ -22,9 +22,11 @@ export function povLook(ch: unknown, seed = 0): FpLook {
   const c = ch && typeof ch === "object" ? (ch as Record<string, unknown>) : {};
   const fig = c.figure && typeof c.figure === "object" ? (c.figure as Record<string, unknown>) : {};
   const look2 = c.look2 && typeof c.look2 === "object" ? (c.look2 as Record<string, unknown>) : {};
-  const skin = hexOk(fig.skin) ?? hexOk(look2.skin) ?? hexOk(c.skin) ?? DEFAULT_LOOK.skin;
+  // a style that draws people from their recipe: the same skin and the same sleeve as in every other shot
+  const rec = c.recipe && typeof c.recipe === "object" ? (c.recipe as { colors?: { skin?: unknown }; garments?: { slot?: string; color?: unknown }[] }) : null, worn = ["outer", "top", "full"].flatMap((s) => rec?.garments?.filter((g) => g.slot === s) ?? [])[0];
+  const skin = hexOk(rec?.colors?.skin) ?? hexOk(fig.skin) ?? hexOk(look2.skin) ?? hexOk(c.skin) ?? DEFAULT_LOOK.skin;
   const top = String(c.top ?? fig.top ?? "shirt").toLowerCase();
-  const colour = hexOk(c.topColor) ?? hexOk(fig.topColor) ?? DEFAULT_LOOK.sleeveColor;
+  const colour = hexOk(worn?.color) ?? hexOk(c.topColor) ?? hexOk(fig.topColor) ?? DEFAULT_LOOK.sleeveColor;
   const age = String(c.age ?? fig.age ?? "adult").toLowerCase();
   const female = String(c.gender ?? fig.gender ?? "").toLowerCase() === "female";
   const sleeve: FpLook["sleeve"] = NONE.has(top) ? "none" : SHORT.has(top) ? "short" : "long";

@@ -7,6 +7,7 @@
  *  - every prop draws to SVG in the three pens; the Thing conversion parses; the kit records pass their CI rules.
  *   npm run check:props   (or: npx tsx scripts/check-props.ts)
  */
+import { THING } from "../src/remotion/stage/styles/doodle/pen";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PROP_GRIPS, gripFor } from "../src/remotion/character/hands";
@@ -108,7 +109,7 @@ for (const p of PROPS) for (const style of STYLES) {
 }
 ok(!svgBad.length, `every prop draws in the three pens${svgBad.length ? `; ${svgBad.slice(0, 5).join(" | ")}` : ""}`);
 const doodle = renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PropDraw, { plan: propFor("kolshi", { style: "notebookDoodle" }), uid: "d" })));
-ok(doodle.includes("#1f3aa0") && doodle.includes("<pattern"), "Notebook Doodle draws in its ballpoint, with its hatch patterns");
+ok(doodle.includes(THING) && doodle.includes("<pattern"), "Notebook Doodle draws in its ballpoint, with its hatch patterns");
 const stick = renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PropDraw, { plan: propFor("kolshi", { style: "stickman" }), uid: "s" })));
 ok(!/#b5552e|#c0683a|#a84a2a|#c87a4a/.test(stick), "Stickman redraws colours as its greys");
 ok(renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PropDraw, { plan: null as never }))) === "<svg></svg>", "a missing plan draws nothing");

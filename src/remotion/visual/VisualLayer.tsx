@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import type { Scene, SceneTimeline } from "../schema";
 import { LOOKS, type VisualCard } from "../looks";
+import { artStyle } from "../stage/styles/registry";
 import { VisualView, type VisualLook } from "./VisualView";
 
 /**
@@ -42,10 +43,11 @@ export const VisualLayer: React.FC<{ scene: Scene; timeline: SceneTimeline; dura
   // a board below the title band and above the captions; a smaller panel when people act below it
   const box = people ? { x: 60, y: 130, w: 960, h: 700 } : { x: 60, y: 260, w: 960, h: 960 };
   const fade = Math.min(1, n / 6, (durationInFrames - n) / 6);
+  const view = <VisualView v={scene.visual} n={n} dur={durationInFrames} look={lookFor(timeline)} box={box} />, tree = LOOKS[timeline.template]?.threeD ? undefined : artStyle(timeline.template).paint?.tree;
   return (
     <AbsoluteFill style={{ opacity: Math.max(0, fade), pointerEvents: "none" }}>
       <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0 }}>
-        <VisualView v={scene.visual} n={n} dur={durationInFrames} look={lookFor(timeline)} box={box} />
+        {tree ? tree(view, { dark: false, uid: "visual" }, "visual") : view}
       </svg>
     </AbsoluteFill>
   );

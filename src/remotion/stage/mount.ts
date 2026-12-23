@@ -37,8 +37,8 @@ export function mountRiders(pl: Pick<Play, "shot" | "actors" | "things">, frame:
       if (frame < f0 || frame > f1) continue;
       const th = pl.things?.get(beast.who);
       const plan = th?.creature ? creaturePlanOfThing(th, template) : null;
-      let seat: { x: number; y: number } | null = null;
-      if (plan) {
+      let seat: { x: number; y: number } | null = beast.at ? { x: beast.x + beast.at.back.x, y: beast.y + beast.at.back.y } : null;
+      if (plan && !seat) {
         const sock = creatureSocket(plan, on.socket === "ride2" ? "ride2" : "ride", { frame: g, fps, gait: creatureGaitNow(plan, { walking: beast.walking, lifted: !!beast.lift, asked: th?.creature?.gait }), x: beast.x, y: beast.y, scale: creatureScaleFor(plan, beast.thingPx), flip: beast.face < 0 });
         if (sock) seat = { x: sock.x, y: sock.y };
       }

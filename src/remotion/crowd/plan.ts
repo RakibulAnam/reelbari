@@ -363,6 +363,11 @@ function plan0(crowd: Crowd, ctx: CrowdCtx): CrowdPlan {
     spots = kept;
   }
 
+  // nor small and far away in front of a stall or a house that stands nearer than they do: they would hang on its wall
+  if (!surface && formation !== "lanes") { const walls = ctx.layout.placed.filter((p) => /^(?:stall|hut|building)$/.test(p.kind)); if (walls.length) spots = spots.filter((s) => s.z > FLOOR + 130 || !walls.some((p) => s.x > p.x - 30 && s.x < p.x + p.w + 30));
+    // what is left beside it is a few people an arm's length apart, the nearest first, not a pile of heads behind each other
+    if (walls.length) { const kept: Spot[] = []; for (const s of [...spots].sort((a, b) => b.z - a.z)) if (!kept.some((k) => Math.abs(k.x - s.x) < 44 * unitAt(Math.max(k.z, s.z)))) kept.push(s); spots = kept; } }
+
   // ── who: body, outfit, colours ──
   const mixTotal = pool.mix.reduce((a, b) => a + b, 0);
   const backAll = !!(pool.back || pick.back || areaRaw.back || (surface && surface.facing === -1));

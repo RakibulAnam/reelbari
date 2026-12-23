@@ -282,7 +282,8 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     ),
     cues: {
       en: [[/\b(news|breaking|reporter|anchor|headline|bulletin|live from|press conference|newscast)\b/i, 2]],
-      bn: [[/সংবাদ|খবর|ব্রেকিং|প্রতিবেদক|উপস্থাপক|সরাসরি|শিরোনাম|বুলেটিন/, 2]],
+      // ("ছেলের খবর জানে" is about somebody, not from a studio)
+      bn: [[/সংবাদ|ব্রেকিং|প্রতিবেদক|উপস্থাপক|সরাসরি সম্প্রচার|শিরোনাম|বুলেটিন|^\s*খবর|(?:টিভি|টেলিভিশন|চ্যানেল|সন্ধ্যা|রাত|সকাল|আজকে|আজ|দেশ|তাজা|সদ্য)(?:র|ের|য়)?\s+খবর|খবর\s+(?:পড়|পড়|পাঠ)|খবরের\s+(?:চ্যানেল|স্টুডিও|মতো)/, 2]],
     },
   },
 

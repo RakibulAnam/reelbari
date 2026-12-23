@@ -1,8 +1,18 @@
 import React from "react";
 import type { Medium } from "../../stage2d/thing";
+import type { Scene, SceneTimeline } from "../../schema";
 import type { SetPlan } from "../catalog";
 import type { Paint } from "../restyle";
 import type { ActorDraw, Mood } from "../rig";
+import type { ShotFrame } from "../shotframe";
+import type { MarksProps } from "../comic";
+import type { ActorNow } from "../play";
+import type { FaceBox } from "../screenfit";
+import type { Pose } from "../../crowd/cards";
+import type { BodyType, Outfit } from "../../crowd/pools";
+import type { PlaceLight } from "../../place/light";
+import type { Ctx } from "../../place/parts/kit";
+import type { PartUse, PlacePlan } from "../../place/types";
 
 /**
  * An art style: everything about how a staged story LOOKS. The stage engine decides where things are and what
@@ -10,7 +20,26 @@ import type { ActorDraw, Mood } from "../rig";
  * words. Two art styles share no drawing code for any of those.
  */
 export type ShellProps = { plan: SetPlan; frame: number; uid: string; dark: boolean; night: boolean };
-export type BubbleProps = { text: string; tailX: number; tailDown: boolean; width: number; pop: number };
+export type BubbleProps = { text: string; tailX: number; tailDown: boolean; width: number; pop: number; /** the speaker's face from the box: across from its left edge, and how far below (or above) it, px */ tip?: { x: number; y: number } };
+/** one thing that goes by on a ride (stage/travel.ts TravelItem) */
+export type RoadItem = { kind: string; i: number; v: number; layer: string };
+/** How a style draws composed places (place/PlaceLayer.tsx) in its own material. What it leaves out is drawn as designed and repainted with `paint`. */
+export type PlaceHand = {
+  /** what is behind everything: the page, the cloth, a painted sky. `outdoor` false: the back of a room */
+  page: (plan: PlacePlan, L: PlaceLight, o: { uid: string; frame: number; outdoor: boolean }) => React.ReactNode;
+  /** a part this style draws from scratch (a cloud, a floor, a line of hills), base centre at (0, 0); undefined: it has none of its own; null: leave it out */
+  part?: (id: string, u: PartUse, c: Ctx) => React.ReactNode | undefined;
+  /** a set piece this style draws from scratch, in the piece's own box (stage/pieces.tsx), or undefined */
+  piece?: (kind: string, frame: number, dark?: boolean) => React.ReactNode | undefined;
+  /** the world going by on a ride, and the carrier, in this style's own hand (else as designed); `page` is laid under it */
+  ride?: Paint;
+  /** one thing that goes by on a ride, in this style's own hand, its foot at (0, 0); undefined: it has none of its own */
+  roadItem?: (it: RoadItem) => React.ReactNode | undefined;
+  /** how the shapes of every other part are drawn, by how far away they are */
+  paint?: (depth: "far" | "mid" | "near") => Paint;
+};
+/** the spoken words at the foot of the picture */
+export type WordsLook = { color: string; /** the word being said */ said: string; stroke: string; /** the outline's width, share of the letter size */ line?: number; shadow?: string; /** a colour swiped behind the word being said */ mark?: string; /** the words stand in a caption box: its paper and its edge */ box?: { paper: string; edge: string } };
 export type ArtStyle = {
   Actor: React.FC<{ d: ActorDraw }>;
   /** head radius on screen relative to the rig's, for placing speech */
@@ -18,6 +47,9 @@ export type ArtStyle = {
   /** the style draws a pointing hand itself (a glove), so the stage adds no raised finger of its own */
   ownFinger?: boolean;
   Shell: React.FC<ShellProps>;
+  /** a style that draws the whole world of a shot itself (the 3D looks, stage3d/world3.tsx): it takes the place of
+   *  everything the stage paints in stage px; speech, captions, marks and cards are still laid over it */
+  World?: React.FC<{ sf: ShotFrame; timeline: SceneTimeline; scene: Scene; index: number; frame: number; durationInFrames: number; from: number }>;
   /** how each shape of a set piece (and of anything held) is drawn; undefined = as designed */
   paint?: Paint;
   /** defs the paint needs (hatch patterns…) */
@@ -28,10 +60,45 @@ export type ArtStyle = {
   wobble?: number;
   /** night: darken everything but the lights; a light wash; or the style draws dark itself */
   night: { mode: "dark" | "wash" | "own"; color: string; deep: number; glow: number };
+  /** a dark room in the style's own hand, laid over the room and its furniture but behind the people, instead of the stage's wash over everything; `lamp`: the lit bulb hanging in it, stage px */
+  nightRoom?: (lamp: { x: number; y: number } | null) => React.ReactNode;
   thing: Medium;
   Bubble: React.FC<BubbleProps>;
   caption: { color: string; stroke: string };
+  words?: WordsLook;
+  place?: PlaceHand;
+  /** one person of a crowd, drawn once per clothes, pose and frame (crowd/CrowdLayer.tsx); without it: the cards the crowd comes with */
+  Card?: React.FC<{ body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }>;
+  /** rain, snow, wind and the rest in the style's own hand, over the picture (1080 x 1920); undefined for a kind: as designed */
+  weather?: (kind: string, frame: number, seed: number, k: number) => React.ReactNode | undefined;
+  /** where the rain hits the ground, in stage px: drawn on the floor of an outdoor place, behind everybody who stands on it */
+  splashes?: (frame: number, seed: number, k: number) => React.ReactNode;
+  /** impacts, dust, speed lines and sound words in the style's own hand (else stage/comic.tsx); mounted on every shot, hits or not */
+  Marks?: React.FC<MarksProps>;
+  /** laid over the whole picture and under every word: the wear of old film, the grain of a print (1080 x 1920) */
+  film?: (frame: number, uid: string) => React.ReactNode;
+  /** the picture is ink on paper (or thread on cloth): the stage adds no vignette, colour filter or soft cast shadow of its own */
+  bare?: boolean;
+  /** a light that shines from a thing (a phone in a pocket), in the style's own material; without it a soft halo */
+  glow?: (at: { x: number; y: number }, r: number, age: number) => React.ReactNode;
+  /** the empty page behind a screen close-up, when the style has a material of its own for it */
+  board?: (uid: string, dark: boolean) => React.ReactNode;
+  /** a style that cuts to pages of its own (comic panels) for a moment that is all face: Stage.tsx draws them in place of the set */
+  page?: StylePage;
+  /** a drink that is dropped: `arc` is the splash on its way to whoever it stains (k 0..1), `lies` the tipped cup in its puddle, on the floor at 0,0 */
+  spill?: { arc: (from: { x: number; y: number }, to: { x: number; y: number }, k: number) => React.ReactNode; lies: (px: number, color: string, dir: 1 | -1) => React.ReactNode; /** the same cup upright, about `px` high on 0,0, while it falls: then it is one cup from the hand to the ground */ up?: (px: number) => React.ReactNode };
+  /** a mobile phone nobody holds, the same one as in a hand: 92 px high, its foot on 0,0; `ring`: its screen flashes */
+  phone?: (ring: boolean, frame: number, uid: string) => React.ReactNode;
+  /** night falls in the middle of a shot: the dark and its moon in the style's own hand (else a blue wash with lamps) */
+  nightfall?: (frame: number, uid: string) => React.ReactNode;
+  /** its cuts are hard: no flash of white when the hook ends */
+  hardCut?: boolean;
+  /** something round every picture (the hem of a quilt), 1080 x 1920, drawn over the stage and under the words */
+  frame?: (dark: boolean) => React.ReactNode;
 };
+
+/** one frame's own page: where the faces are on it (the bubble and the marks go by them), and how it is drawn; `one` draws an actor seen at `zoom` */
+export type StylePage = { at: (sf: ShotFrame, durationInFrames: number, fps: number) => { faces: FaceBox[]; /** the top of the head the caption stands over */ crown?: number; draw: (one: (a: ActorNow, zoom: number) => React.ReactNode, uid: string) => React.ReactNode } | null };
 
 /** how far each brow is raised at its [inner, outer] end */
 export const BROW: Record<Mood, [number, number]> = { neutral: [0, 0], happy: [3, 2], sleepy: [-4, -2], shock: [16, 12], nervous: [14, 2], stern: [-9, 3], deadpan: [-3, -3], sad: [10, -4], angry: [-13, 5] };
@@ -86,3 +153,16 @@ export const AgeMarks: React.FC<{ grey: number; ink: string; hair: string; ex: n
     </g>
   );
 };
+
+const DOWN = ["fill", "stroke", "strokeWidth", "strokeLinecap", "strokeLinejoin"] as const;
+/** a drawing with every group's colours handed down to its shapes, so a pen that reads each shape's own fill sees them */
+export function handDown(node: React.ReactNode, from: Record<string, unknown> = {}): React.ReactNode {
+  if (Array.isArray(node)) return node.map((n, i) => { const q = handDown(n, from); return React.isValidElement(q) && q.key === null ? React.cloneElement(q, { key: i }) : q; });
+  if (!React.isValidElement(node)) return node;
+  const el = node as React.ReactElement<Record<string, unknown> & { children?: React.ReactNode }>;
+  if (typeof el.type === "function") return handDown((el.type as (p: unknown) => React.ReactNode)(el.props), from);
+  if (el.type === "g") { const { children, ...own } = el.props, next = { ...from }; for (const k of DOWN) if (own[k] !== undefined) { next[k] = own[k]; delete own[k]; } return React.createElement("g", { ...own, key: el.key ?? undefined }, handDown(children, next)); }
+  if (typeof el.type !== "string" || el.type === "defs" || el.type === "clipPath") return el;
+  const add: Record<string, unknown> = {}; for (const k of DOWN) if (el.props[k] === undefined && from[k] !== undefined) add[k] = from[k];
+  return Object.keys(add).length ? React.cloneElement(el, add) : el;
+}

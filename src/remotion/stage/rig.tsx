@@ -183,6 +183,8 @@ export type ActorDraw = {
   frame: number;
   /** a dark scene, for art styles that draw night in their own way */
   dark?: boolean;
+  /** how much the camera magnifies this body, for a style whose pen keeps its weight on the page */
+  zoom?: number;
   /** how this art style draws a body */
   body?: BodyLook;
   /** contract v2 `age`: 0..1 how grey the hair has gone (alive.ts ageLook); absent or 0 draws as before */
@@ -196,6 +198,8 @@ export type ActorDraw = {
   motion?: BodyMotion;
   /** astride a saddle or at a vehicle's wheel (ride.ts): a lungi is hitched up to the knee, a long skirt gathered */
   riding?: boolean;
+  /** the body itself, for a style that draws everybody from their recipe (styles/figure.tsx); the rest of this is then only a hint */
+  now?: import("./styles/figure").FigNow;
 };
 const figCache = new WeakMap<object, Figure | null>();
 /** the figure an actor is drawn as, if any: read leniently once per stored object, never throws */

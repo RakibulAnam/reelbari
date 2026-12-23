@@ -7,9 +7,9 @@ import type { WearKey } from "./types";
  * character; from the first moment the story touches it, the character is drawn without it and the thing itself is
  * drawn at the joint it sits on, in a hand, or on the floor: one drawing, in the open thing grammar, for every style.
  */
-export const WORN = ["wig", "helmet", "glasses", "hat", "ring", "bag", "medal", "scarf"] as const;
+export const WORN = ["wig", "helmet", "glasses", "hat", "ring", "bag", "medal", "scarf", "stain", "stick"] as const;
 export type WornKind = (typeof WORN)[number];
-export type WornSlot = "hair" | "eyes" | "head" | "hand" | "shoulder" | "neck";
+export type WornSlot = "hair" | "eyes" | "head" | "hand" | "shoulder" | "neck" | "chest";
 const WORDS: [WornKind, RegExp][] = [
   ["wig", /\bwigs?\b|toupee|hairpiece|পরচুলা/i], ["helmet", /helmet|হেলমেট/i], ["glasses", /glasses|spectacles|চশমা/i],
   ["medal", /medal|মেডেল|পদক|ribbon like a medal/i], ["ring", /\brings?\b|আংটি/i], ["hat", /\b(?:hat|cap|topi)\b|টুপি/i],
@@ -18,7 +18,7 @@ const WORDS: [WornKind, RegExp][] = [
 /** the worn thing some words name, or null ("a new sky blue scooter helmet" -> helmet) */
 export const wornKindOf = (words: string): WornKind | null => WORDS.find(([, re]) => re.test(words))?.[0] ?? null;
 export const isWorn = (k: unknown): k is WornKind => (WORN as readonly unknown[]).includes(k);
-export const SLOT: Record<WornKind, WornSlot> = { wig: "hair", helmet: "hair", glasses: "eyes", hat: "head", ring: "hand", bag: "shoulder", medal: "neck", scarf: "neck" };
+export const SLOT: Record<WornKind, WornSlot> = { wig: "hair", helmet: "hair", glasses: "eyes", hat: "head", ring: "hand", bag: "shoulder", medal: "neck", scarf: "neck", stain: "chest", stick: "hand" };
 
 type Fig = { hair?: string; head?: string; acc?: string[]; drape?: string } & Record<string, unknown>;
 const without = <T,>(l: T[] | undefined, re: RegExp): T[] | undefined => (l ? l.filter((x) => !re.test(String((x as { kind?: unknown })?.kind ?? x))) : l);
@@ -80,6 +80,8 @@ return { height: 0.27, parts: [P("round", 17, 72, 32, 54, c, { round: 0.6 }), P(
   if (kind === "ring") return { height: 0.1, parts: [P("ring", 50, 64, 56, 56, /silver|রুপা/i.test(what) ? "#b9c1ca" : "#e0ab2c", { thick: 11 }), P("poly", 50, 26, 34, 32, /red|লাল/i.test(what) ? "#c8202c" : "#f4fbff", { sides: 6 }), P("poly", 46, 22, 10, 9, "#ffffff", { sides: 4, opacity: 0.8 })] };
   if (kind === "hat") return { height: 0.2, parts: [P("dome", 48, 50, 74, 60, c, { role: "body" }), P("round", 66, 80, 66, 10, d, { round: 1 }), P("line", 48, 74, 72, 4, l, { thick: 5 })] };
   if (kind === "medal") return { height: 0.22, parts: [P("line", 36, 26, 54, 5, "#c8382c", { thick: 8, rot: 64 }), P("line", 64, 26, 54, 5, "#c8382c", { thick: 8, rot: -64 }), P("ellipse", 50, 74, 40, 40, c, { role: "body" }), P("ellipse", 50, 74, 26, 26, l), P("star", 50, 74, 20, 20, d)] };
+  // tea on a shirt: a big blot, two drops and a run (it is only ever put ON; a stick is only ever left behind)
+  if (kind === "stain") return { height: 0.2, parts: [P("blob", 48, 44, 74, 58, "#a8703f", { role: "body" }), P("blob", 50, 42, 46, 34, "#8a5a34"), P("ellipse", 86, 74, 13, 15, "#a8703f"), P("ellipse", 16, 78, 9, 11, "#a8703f"), P("round", 58, 78, 9, 34, "#a8703f", { round: 1 })] };
   if (kind === "bag") return { height: 0.32, parts: [P("arc", 50, 22, 40, 34, d, { thick: 6 }), P("round", 50, 62, 80, 66, c, { role: "body", round: 0.25 }), P("round", 50, 44, 82, 28, d, { round: 0.4 }), P("round", 50, 72, 44, 28, l, { round: 0.25 }), P("rect", 50, 58, 10, 8, "#e0ab2c")] };
   return { height: 0.3, parts: [P("round", 50, 40, 70, 22, c, { round: 0.9 }), P("round", 64, 68, 20, 56, c, { round: 0.3, rot: -8 }), P("rect", 66, 90, 20, 5, l, { rot: -8 }), P("rect", 62, 78, 20, 4, l, { rot: -8 })] };
 }
@@ -91,6 +93,7 @@ export function wornPlace(w: WornNow, headR: number): { joint: "head" | "neck" |
   if (w.kind === "hat") return { joint: "head", dx: 0, dy: -headR * 0.3, px: headR * 2.0, turn: true };
   if (w.kind === "ring") return { joint: "haN", dx: 2, dy: 12, px: 26, turn: false };
   if (w.kind === "bag") return { joint: "chest", dx: -34, dy: 190, px: 130, turn: false };
+  if (w.kind === "stain") return { joint: "chest", dx: 4, dy: 96, px: 118, turn: false };
   if (w.kind === "medal") return { joint: "neck", dx: 16, dy: 128, px: 104, turn: false };
   return { joint: "neck", dx: 10, dy: 92, px: 96, turn: false };
 }

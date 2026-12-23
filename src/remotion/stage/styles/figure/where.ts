@@ -1,0 +1,184 @@
+import type { SceneTimeline } from "../../../schema";
+import type { P3, Recipe } from "../../../recipe";
+import { bodyOf, project, readRecipe, recipesOf, solve, unitPx, viewOf } from "./late";
+import { BASE, FLOOR } from "../../catalog";
+import type { ActorNow } from "../../play";
+import { POSES } from "../../rig";
+import { actingFor } from "./acting";
+import { paintsRecipes } from "./uses";
+
+/**
+ * Where the parts of a recipe's body are on the stage, for everything that is not drawing: the camera, the bubble, an
+ * emote, a hand sent to somebody's cheek. The stage plans with its own rig; a granny half as tall has her head elsewhere.
+ */
+/** from the actor's spot, stage px, x as the picture has it */
+type Pt = { x: number; y: number };
+export type BodySpots = Record<"head" | "mouth" | "hand" | "handF" | "chest" | "belly" | "chin" | "back" | "hip" | "foot" | "top", Pt> & { /** the head's radius */ r: number; /** half as wide as the trunk or the head, as it is turned now */ half: number; /** round the whole body */ box: { l: number; r: number; t: number; b: number }; /** bending down to a hand (bow) */ bowed?: boolean };
+
+const FEW = 60;
+/** the puller or boatman of a ride nobody in the story drives (ride.ts aboard): a lungi, a vest and a gamcha, nobody in particular */
+export const DRIVER = "@driver";
+let crew: Recipe | undefined;
+const driver = () => (crew ??= readRecipe({ seed: 7, says: "a rickshaw puller", height: 0.98, heads: 4.6, torso: { shape: "bean", width: 0.24, depth: 0.17 }, head: { shape: "round", jaw: 0.6 }, face: { moustache: { kind: "thick", width: 0.5 }, nose: { kind: "wide", size: 0.22 } }, hair: { style: "short", color: "#1f1612" }, colors: { skin: "#9a6440" }, garments: [{ what: "vest", slot: "top", shape: "fitted", color: "#f1ede2", sleeve: 0 }, { what: "lungi", slot: "bottom", shape: "wrap", color: "#3d7a5e", pattern: "checks", length: 0.62 }, { what: "gamcha", slot: "neck", shape: "loose", color: "#c8443c", color2: "#f3eee2", pattern: "checks", length: 0.35 }] }));
+/** the recipe of somebody in this reel, when the reel's style draws from recipes */
+export function recipeFor(t: Pick<SceneTimeline, "template" | "characters" | "things">, who: string): Recipe | undefined {
+  if (!paintsRecipes(t.template)) return undefined;
+  if (who === DRIVER) return driver();
+  try { return recipesOf(t).get(who); } catch { return undefined; }
+}
+/**
+ * Somebody carried (on shoulders, on a back, in arms) is placed by a bind as a rig that floats at a hip height. A recipe's
+ * body sits on its spot, so the spot goes up to the seat it was given.
+ */
+export function raised(a: ActorNow, on: boolean): ActorNow {
+  if (!on || a.thingPx || a.pose.hip < 60) return a;
+  const up = (a.pose.hip - 20) * a.scale;
+  return { ...a, y: a.y - up, pose: { ...a.pose, hip: 20 } };
+}
+export function spotsOf(a: ActorNow, recipe: Recipe, sec: number): BodySpots {
+  const body = bodyOf(recipe), px = pxOf(a, recipe), f = solve(body, actingFor({ recipe, a, sec }, body, px), sec), v = viewOf(f), j = f.joints;
+  const at = (p: P3): Pt => { const q = project(p, v); return { x: q.x * px * a.face, y: q.y * px }; }, g = j.graspers;
+  const head = at(j.head.at), r = Math.max(body.head.h, body.head.rx) * px;
+  const c = Math.abs(Math.cos((v.yaw * Math.PI) / 180)), s = Math.abs(Math.sin((v.yaw * Math.PI) / 180)), turned = (rx: number, rz: number) => Math.hypot(rx * c, rz * s) * px;
+  const arm = body.limbs.find((l) => l.use === "arm"), half = body.form === "upright" ? Math.max(...[0.1, 0.45, 0.8].map((u) => { const q = body.girth(u); return turned(q.rx, q.rz); }), turned(body.head.rx, body.head.rz), turned(Math.abs(arm?.at[0] ?? 0) + (arm?.r0 ?? 0) * 1.6, 0)) : (body.H * px) * 0.5;
+  const box = { l: head.x - r, r: head.x + r, t: head.y - r, b: 6 }, take = (p: Pt, k: number) => { box.l = Math.min(box.l, p.x - k); box.r = Math.max(box.r, p.x + k); box.t = Math.min(box.t, p.y - k); };
+  for (const l of f.limbs) for (const p of l.points) take(at(p), Math.max(l.limb.r1, l.limb.end) * px);
+  for (let i = 0; i < body.spine.n; i++) take(at(f.bones[`s${i}`].p), (() => { const q = body.girth((i + 0.5) / body.spine.n); return turned(q.rx, q.rz); })());
+  return { half, box, head, r, mouth: at(j.mouth.at), hand: at(g[0].at), handF: at((g[1] ?? g[0]).at), chest: at(f.bones[`s${body.spine.n - 1}`].p), belly: at(j.contacts.belly.at), chin: at(j.contacts.chin.at), back: at(j.back.at), hip: at(j.contacts.hip.at), foot: at(j.feet[0]?.at ?? j.seat.at), top: { x: head.x, y: head.y - r } };
+}
+const pxOf = (a: ActorNow, r: Recipe) => unitPx(a, bodyOf(r));
+/** short legs that hang above the floor from a chair made for longer ones: the body sinks onto it until the feet nearly stand (a branch or a wall stays high) */
+function settle(a: ActorNow, at: BodySpots): number {
+  if (a.ride || a.lift || a.thingPx || a.pose.hip >= 100 || a.pose.hip < 1 || !a.spot.includes(".")) return 0;
+  const gap = FLOOR + BASE + 16 - (a.y + at.foot.y); return gap > 6 && gap < 190 ? Math.min(gap, 84) : 0;
+}
+/** without what they have left behind this time (their cane): the same recipe, kept, so its body is only built once */
+const light = new WeakMap<Recipe, Recipe>();
+export function unladen(a: ActorNow, r: Recipe): Recipe {
+  if (!a.off?.includes("stick") || !r.carried.length) return r;
+  let q = light.get(r); if (!q) light.set(r, (q = { ...r, carried: r.carried.filter((c) => !/cane|staff|stick|lathi/i.test(c.what)) })); return q;
+}
+/** in bed the head lies on the pillow, however long the body is; the feet end where they end */
+const pillow = (a: ActorNow, at: BodySpots): number => { if (a.spot.endsWith(".mouth")) return a.face * 30 - at.head.x; if (!a.spot.endsWith(".lie") || Math.abs(a.pose.lean) < 30) return 0; const w = Math.min(1, (Math.abs(a.pose.lean) - 30) / 40), s = Math.sign(at.head.x); return (s * 205 - at.head.x) * w; };
+/** somebody looking out of a tank: only the head is over the rim, however tall they are; an animal sits up in it, its chest and forepaws over the rim */
+const rim = (a: ActorNow, at: BodySpots): number => (a.spot.endsWith(".mouth") ? -186 - (at.head.y + at.r) - (a.thingPx ? at.r * 0.95 : 0) : 0);
+/** in a modelled world a seat has a top the body is put on (stage3d/seats3.ts), so nobody is let down through it; and a bed is sat on at the middle of its long open side, not at the footboard */
+const MODELLED = new Set<unknown>(["clay", "retro3d"]);
+const bedside = (a: ActorNow, placed?: readonly { id: string; kind: string; flip?: boolean }[]): number => { if (!a.spot.endsWith(".sit") || a.from === null && a.moveT < 1) return 0; const b = placed?.find((p) => p.kind === "bed" && a.spot === `${p.id}.sit`); return b ? (b.flip ? 195 : -195) * smooth(a.walking || a.from?.endsWith(".lie") ? a.moveT : 1) : 0; };
+/** Everybody in a frame, with the spots of the body that is drawn (`at`); the same list back for a style with bodies of its own. */
+export function withSpots(t: SceneTimeline, actors: ActorNow[], sec: number, placed?: readonly { id: string; kind: string; flip?: boolean }[]): ActorNow[] {
+  if (!paintsRecipes(t.template) || actors.length > FEW) return actors; const solid = MODELLED.has(t.template);
+  return actors.map((a) => { const r = recipeFor(t, a.who); if (!r) return a; try { const at = spotsOf(a, r, sec); return { ...a, x: a.x + pillow(a, at) + (solid ? bedside(a, placed) : 0), y: a.y + (solid ? 0 : settle(a, at)) + rim(a, at), at }; } catch { return a; } });
+}
+/** the point of somebody's body a step names ("cheek", "hand"), where it is really drawn */
+export function partAt(a: ActorNow, part: string | undefined): Pt | null {
+  const s = a.at; if (!s) return null; const p = part ?? "chest", face = a.face;
+  const q: Pt = /^(?:hand|sleeve)$/.test(p) ? s.hand : /^handF|sleeveF$/.test(p) ? s.handF : /mouth/.test(p) ? s.mouth : /^(?:head|hair)$/.test(p) ? { x: s.head.x, y: s.head.y - s.r * 0.8 } : /ear$|headB|nape/.test(p) ? { x: s.head.x - face * s.r * 0.6, y: s.head.y } : /cheek|face|nose|headN|earN/.test(p) ? { x: s.head.x + face * s.r * 0.75, y: s.head.y + s.r * 0.25 } : /eyes|forehead/.test(p) ? { x: s.head.x + face * s.r * 0.7, y: s.head.y - s.r * 0.35 } : /neck|chin/.test(p) ? s.chin : /back/.test(p) ? s.back : /shoulder/.test(p) ? s.chest : /hip|pocket|lap/.test(p) ? s.hip : p === "wave" ? { x: s.head.x + face * (s.r + 74), y: s.head.y - s.r * 0.35 } : /foot|knee/.test(p) ? s.foot : s.belly;
+  return { x: a.x + q.x, y: a.y + q.y };
+}
+
+const UP_THERE = /\.(?:ear|cheek|face|head|hair|mouth|eyes|nose|forehead|neck|chin)$/;
+/** a hand sent to a face that is far above the sender's own (a small man, a tall one's ear) */
+export function tooHigh(actors: readonly ActorNow[], who: string, target: string): boolean {
+  if (!UP_THERE.test(target)) return false; const a = actors.find((q) => q.who === who), b = actors.find((q) => q.who === target.split(".")[0]); if (!a?.at || !b?.at || a === b) return false;
+  return !!b.at.bowed || b.y + b.at.head.y < a.y + a.at.top.y;
+}
+/** ... and the tall one bends down to it, instead of a short arm stretched across its owner's own face */
+export function bow(t: SceneTimeline, actors: ActorNow[], touch: Record<string, { target?: string; k?: number }> | undefined, sec: number): ActorNow[] {
+  if (!touch || !paintsRecipes(t.template)) return actors; let out = actors;
+  for (const [who, q] of Object.entries(touch)) {
+    const k = Math.min(1, q.k ?? 1); if (k < 0.02 || !q.target || !tooHigh(actors, who, q.target)) continue; const b = actors.find((x) => x.who === q.target!.split(".")[0])!, r = recipeFor(t, b.who); if (!r || b.ride || b.lift || b.pose.hip < 60) continue;
+    const a0 = actors.find((x) => x.who === who)!, gap = a0.y + a0.at!.chin.y - b.y - b.at!.head.y, deep = Math.min(46, 24 + (Math.max(0, gap) / Math.max(1, -b.at!.top.y)) * 60); // the taller, the deeper
+    const c = { ...b, pose: { ...b.pose, lean: b.pose.lean + deep * k, head: b.pose.head + 8 * k }, look: [b.look[0], b.look[1] + (0.6 - b.look[1]) * k] as ActorNow["look"] };
+    try { const d = { ...c, at: { ...spotsOf(c, r, sec), bowed: true } }; out = out.map((x) => (x === b ? d : x)); } catch { /* stands as it did */ }
+  }
+  return out;
+}
+
+/** half of what is really drawn of somebody who just stands there: arms that hang beside a round belly stick out further than the trunk */
+const outer = new WeakMap<Recipe, number>();
+const drawn = (a: ActorNow, r: Recipe): number => {
+  let k = outer.get(r); if (k === undefined) { try { const b = spotsOf({ who: "", x: 0, y: 0, scale: 1, thingPx: bodyOf(r).H * 100, face: 1, pose: POSES.stand, look: [0, 0], mood: "neutral", moveT: 1, walking: false, spot: "" } as unknown as ActorNow, r, 0).box; k = (b.r - b.l) / 200; } catch { k = 0; } outer.set(r, k); }
+  return k * pxOf(a, r);
+};
+/** how wide somebody stands, half, stage px: the trunk, the head or the shoulders, whatever the pose is just now */
+const wide = (a: ActorNow, r: Recipe): number => { const b = bodyOf(r), px = pxOf(a, r), arm = b.limbs.find((l) => l.use === "arm"); return (b.form === "upright" ? Math.max(b.girth(0.1).rx, b.girth(0.45).rx, b.girth(0.8).rx, b.head.rx, Math.abs(arm?.at[0] ?? 0) + (arm?.r0 ?? 0) * 1.4) : b.H * 0.5) * px; };
+/** an animal is long: half of it is before its spot and more behind (its tail) */
+const long = (a: ActorNow, r: Recipe) => bodyOf(r).form !== "upright" && !!a.at;
+/**
+ * More people than the picture is wide: everybody in the row is drawn a little smaller, all by the same measure and for
+ * the whole shot (`spots`: where the shot's keys put them), so they stand beside each other and not in a lump.
+ */
+export function fitRow(t: SceneTimeline, actors: ActorNow[], keys: Record<string, readonly { at?: string }[]> | undefined, spots: Record<string, { y: number } | undefined>): ActorNow[] {
+  if (!paintsRecipes(t.template) || actors.length < 3 || actors.length > FEW || actors.some((a) => a.ride)) return actors;
+  const low = (s: string | null | undefined) => { if (!s || s.startsWith("off") || s.endsWith(".outside")) return false; const m = /^@-?[\d.]+,(-?[\d.]+)/.exec(s), y = m ? Number(m[1]) : spots[s]?.y; return y === undefined || y > ROW_Y - 200; };
+  let need = 40, n = 0;
+  for (const a of actors) { const r = recipeFor(t, a.who); if (!r || !a.at || !(keys?.[a.who]?.some((k) => low(k.at)) || low(a.spot))) continue; n++; need += (long(a, r) ? bodyOf(r).H * pxOf(a, r) * 1.95 : 2 * Math.max(wide(a, r), drawn(a, r))) + 70; }
+  const k = Math.max(0.78, Math.min(1, W0 / need)); if (n < 3 || k > 0.985) return actors;
+  const by = (p: Pt): Pt => ({ x: p.x * k, y: p.y * k });
+  return actors.map((a) => { const s = a.at; if (!s || a.lift || a.layer !== "floor") return a; const at = { ...s, r: s.r * k, half: s.half * k, box: { l: s.box.l * k, r: s.box.r * k, t: s.box.t * k, b: s.box.b } }; for (const q of ["head", "mouth", "hand", "handF", "chest", "belly", "chin", "back", "hip", "foot", "top"] as const) at[q] = by(s[q]); return { ...a, scale: a.scale * k, ...(a.thingPx ? { thingPx: a.thingPx * k } : {}), at }; });
+}
+const ROW_Y = 1610, W0 = 1080;
+const tall = (a: ActorNow) => Math.max(200, -(a.at?.top.y ?? -500));
+const smooth = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
+/**
+ * Nobody stands inside anybody. The stage spaces people by the rig's one narrow body; a recipe may be three times as
+ * wide. Two who overlap move apart, each by half (somebody seated or held by a bind stays), and nobody stands half out of
+ * the picture. Every weight here is a slope, never a switch, so nobody jumps when a pose, a walk or a touch begins; and
+ * somebody whose walk goes past another simply passes.
+ */
+export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a: ActorNow) => number; /** two who have a hand on each other in this shot stand closer than strangers do */ touching?: (a: string, b: string) => boolean; /** more room between these two than anybody needs, px: a thing goes from hand to hand there */ apart?: (a: string, b: string) => number | undefined; /** the layout's spots: where a walk starts and ends */ spots?: Record<string, { x: number } | undefined> } = {}): ActorNow[] {
+  if (!paintsRecipes(t.template)) return actors;
+  const who = actors.filter((a) => a.at && a.layer === "floor" && (!a.lift || a.lift.hop) && !a.ride && !a.spot.endsWith(".outside") && !(a.spot.startsWith("off") && a.moveT >= 0.4)); if (!who.length) return actors;
+  const half = new Map(who.map((a) => { const r = recipeFor(t, a.who); return [a, r ? wide(a, r) : a.at!.half]; })), whole = new Map(who.map((a) => { const r = recipeFor(t, a.who); return [a, Math.max(half.get(a)!, r ? drawn(a, r) : 0)]; }));
+  const end = (spot: string | null | undefined, a: ActorNow) => { if (!spot) return a.x; const m = /^@(-?[\d.]+)/.exec(spot); return m ? Number(m[1]) : spot.startsWith("off") ? (/right/i.test(spot) ? 1500 : -420) : opts.spots?.[spot]?.x ?? a.x; };
+  const from = (a: ActorNow) => (a.walking ? end(a.from, a) : a.x), to = (a: ActorNow) => (a.walking ? end(a.spot, a) : a.x);
+  const calm = (a: ActorNow) => (a.walking ? smooth((Math.abs(a.moveT - 0.5) - 0.12) / 0.38) : 1);
+  // standing on the floor 1, sitting or lying down 0; somebody going off gives up their place
+  // on all fours somebody is long, not lying: they take room before and behind them, and give way like anybody
+  const flat = (a: ActorNow) => smooth((Math.abs(a.pose.lean) - 30) / 35), fours = (a: ActorNow) => (a.pose.hip > 80 && a.pose.legN[0] > 50 && a.pose.legF[1] < -55 ? flat(a) : 0);
+  const side = (m: Map<ActorNow, number>, a: ActorNow, to: 1 | -1) => { const rec = recipeFor(t, a.who); if (rec && long(a, rec)) return Math.max(m.get(a)!, (to > 0 ? a.at!.box.r : -a.at!.box.l)); const k = fours(a), n = m.get(a)!, sits = m === whole && !a.walking ? smooth((90 - a.pose.hip) / 50) * (1 - flat(a)) : 0; /* (the knees of somebody seated want room too) */ if (sits) return n + Math.max(0, (to > 0 ? a.at!.box.r : -a.at!.box.l) - n) * sits; return k ? n + (Math.max(n * 0.5, to > 0 ? a.at!.box.r : -a.at!.box.l) - n) * k : n; };
+  const free = (a: ActorNow) => (/^bed\.sit/.test(a.spot) && !a.walking ? 1 : 0) + smooth((a.pose.hip - 50) / 90) * (1 - flat(a) + fours(a)) * (1 - Math.min(1, opts.fixed?.(a) ?? 0)), here = (a: ActorNow) => (a.spot.startsWith("off") ? 1 - smooth(a.moveT / 0.4) : 1);
+  const lies = (a: ActorNow) => flat(a) - fours(a), x = new Map(who.map((a) => [a, a.x])), order = [...who].sort((a, b) => a.x - b.x || (a.who < b.who ? -1 : 1)), f = new Map(who.map((a) => [a, free(a)]));
+  // air between people who have nothing to do with each other just now: as much as the picture has to spare, so nobody stands nose to back while half the floor is empty
+  const near = who.filter((a) => a.y > ROW_Y - 200), count = near.reduce((n, a) => n + here(a), 0), spare = 1010 - near.reduce((n, a) => n + here(a) * (side(whole, a, 1) + side(whole, a, -1) + 26), 0), air = Math.max(0, Math.min(96, spare / Math.max(1.6, count)));
+  // (what is only partly so counts for that part over all the passes together, not again in every one of them: else its slope is a step)
+  const part = (w: number) => (w >= 0.999 ? 1 : 1 - (1 - Math.max(0, w)) ** (1 / 7));
+  for (let pass = 0; pass < 14; pass++) {
+    let moved = false;
+    for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) {
+      const a = order[i], b = order[j], far = 1 - smooth((Math.abs(a.y + (a.lift?.dy ?? 0) - b.y - (b.lift?.dy ?? 0)) - 200) / 160), w = far * here(a) * here(b) * (1 - lies(a)) * (1 - lies(b)) * ((from(a) - from(b)) * (to(a) - to(b)) <= 0 ? Math.min(calm(a), calm(b)) : 1); if (w < 0.01) continue;
+      const close = opts.touching?.(a.who, b.who), push = ((close ? (side(half, a, 1) + side(half, b, -1)) * 1.06 : side(whole, a, 1) + side(whole, b, -1) + 26 + (opts.apart?.(a.who, b.who) ?? air)) - (x.get(b)! - x.get(a)!)) * part(w); if (push < 0.4) continue;
+      const ma = f.get(a)!, mb = f.get(b)!, t = push / Math.max(1, ma + mb); x.set(a, x.get(a)! - t * ma); x.set(b, x.get(b)! + t * mb); moved = moved || ma + mb > 0.02;
+    }
+    for (const a of order) {
+      const l = lies(a) * (a.walking ? 0 : 1); if (l > 0.01) { const b = a.at!.box, q = x.get(a)!, over = Math.max(0, q + b.r - 1050) - Math.max(0, 30 - q - b.l); x.set(a, q - Math.max(-110, Math.min(110, over)) * l * (pass ? 0 : 1)); continue; }
+      // room for an elbow as well: somebody with a hand on the hip is not cut by the edge
+      const h = Math.min(500, Math.max(whole.get(a)! + 20, Math.min(half.get(a)! * 1.05 + Math.max(44, 0.18 * tall(a)), whole.get(a)! * 1.12 + 44))), k = f.get(a)! * (a.walking && /^off/.test(`${a.from ?? ""}`) ? smooth((a.moveT - 0.45) / 0.55) : 1) * (a.spot.startsWith("off") ? 0 : 1); if (end(a.spot, a) < 0 || end(a.spot, a) > 1080) continue;
+      const rec = recipeFor(t, a.who), c = rec && long(a, rec) ? 1 : fours(a), hl = h + (30 - a.at!.box.l - h) * c, hr = h + (30 + a.at!.box.r - h) * c;
+      const d = (Math.min(1080 - hr, Math.max(hl, x.get(a)!)) - x.get(a)!) * (a.walking ? part(k) : k); if (Math.abs(d) > 0.4) { x.set(a, x.get(a)! + d); moved = true; }
+    }
+    if (!moved) break;
+  }
+  // somebody walking past another goes behind them, a little further up the floor, not through them
+  const past = (a: ActorNow) => (!a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || b.walking || lies(b) > 0.3) return 0; const p = x.get(b)!; return (from(a) - p) * (to(a) - p) < 0 && Math.abs(to(a) - p) > 150 ? smooth(1.5 - Math.abs(x.get(a)! - p) / 330) : 0; })));
+  // no room beside somebody lying on the floor: an animal stands behind them, further up the floor
+  const over = (a: ActorNow) => { const r = recipeFor(t, a.who); return !r || !long(a, r) || lies(a) > 0.3 || a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || lies(b) < 0.05 || Math.abs(a.y - b.y) > 90) return 0; const p = x.get(a)!, q = x.get(b)!; return smooth(Math.min(p + a.at!.box.r - q - b.at!.box.l, q + b.at!.box.r - p - a.at!.box.l) / 80) * lies(b); })); };
+  return actors.map((a) => { const q = x.get(a), up = q === undefined ? 0 : Math.max(past(a) * 74, over(a) * 150); return q !== undefined && (Math.abs(q - a.x) > 0.5 || up > 0.5) ? { ...a, x: q, y: a.y - up } : a; });
+}
+
+/**
+ * The edge of a closer picture never cuts somebody in half when a small step of the camera to the side would show all of
+ * them: how far it steps, screen px. It fades out where the step would be long, so a slow push never jumps, and whoever the
+ * picture is about stays whole.
+ */
+export function sideStep(v: { s: number; tx: number }, actors: readonly ActorNow[], on?: string): number {
+  if (v.s < 1.02) return 0;
+  const who = actors.filter((a) => a.at && !a.walking && !a.spot.startsWith("off") && Math.abs(a.pose.lean) < 40).map((a) => ({ who: a.who, l: (a.x + a.at!.box.l) * v.s + v.tx, r: (a.x + a.at!.box.r) * v.s + v.tx }));
+  let step = 0; const far = 150, ramp = (d: number) => d * Math.min(1, Math.max(0, (far - d) / 45));
+  for (const q of who) { const over = q.r - 1060, under = 20 - q.l; if (over > 0 && q.l < 1000) step = Math.min(step, -ramp(over)); else if (under > 0 && q.r > 80 && step >= 0) step = Math.max(step, ramp(under)); }
+  if (!step) return 0;
+  const main = who.find((q) => q.who === on); if (main) step = step < 0 ? Math.max(step, Math.min(0, 14 - main.l)) : Math.min(step, Math.max(0, 1066 - main.r));
+  // the page goes on a little past the stage, no further
+  return Math.max(1080 - 1140 * v.s - v.tx, Math.min(60 * v.s - v.tx, step));
+}

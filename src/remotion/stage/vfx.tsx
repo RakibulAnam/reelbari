@@ -16,6 +16,8 @@ import type { Vfx, VfxKind, Weather } from "./types";
 const W = 1080, H = 1920;
 export type Pt = { x: number; y: number };
 export type Anchor = Pt & {
+  /** the pocket of somebody with nothing in their hands: a light that comes from them shines there */
+  pocket?: Pt;
   /** how big the thing is on screen (a person's head radius, a piece's half height / 2): effects scale with it */
   r: number;
   kind: "actor" | "piece" | "thing" | "sky" | "none";
@@ -152,8 +154,10 @@ function shieldOf(v: Vfx, resolve: Resolve) {
   return { cx: from.x + dir * off, cy: from.y - R * 0.08, rx, ry: R, dir };
 }
 
+/** a style's own way to draw a light: at a point, `r` px round the thing itself, `age` in frames */
+export type GlowOwn = (at: Pt, r: number, age: number) => React.ReactNode;
 /** One effect, drawn. */
-function Effect({ v, i, frame, dur, resolve, uid, trail, block }: { v: Vfx; i: number; frame: number; dur: number; resolve: Resolve; uid: string; trail?: Pt[]; block?: { cx: number; cy: number; rx: number; ry: number } }) {
+function Effect({ v, i, frame, dur, resolve, uid, trail, block, glow }: { v: Vfx; i: number; frame: number; dur: number; resolve: Resolve; uid: string; trail?: Pt[]; block?: { cx: number; cy: number; rx: number; ry: number }; glow?: GlowOwn }) {
   const life = vfxLife(v, frame, dur);
   if (!life) return null;
   const { age, len, u, a } = life;
@@ -254,7 +258,8 @@ function Effect({ v, i, frame, dur, resolve, uid, trail, block }: { v: Vfx; i: n
       return <g opacity={a}>{puffs}</g>;
     }
     case "glow": {
-      const at = from.kind === "actor" ? hand : from;
+      const at = from.kind === "actor" ? from.pocket ?? hand : from;
+      if (glow) return <g opacity={a}>{glow(at, 46 * k, age)}</g>;
       const R = (100 + Math.sin(age / 3) * 12) * k;
       return (
         <g opacity={a}>
@@ -356,7 +361,7 @@ function Effect({ v, i, frame, dur, resolve, uid, trail, block }: { v: Vfx; i: n
 }
 
 /** Every effect of a scene, over the picture. `trailOf` gives the recent path of a moving thing (oldest first). */
-export const VfxLayer: React.FC<{ vfx: Vfx[] | undefined; frame: number; dur: number; resolve: Resolve; uid: string; trailOf?: (id: string | undefined) => Pt[] }> = ({ vfx, frame, dur, resolve, uid, trailOf }) => {
+export const VfxLayer: React.FC<{ vfx: Vfx[] | undefined; frame: number; dur: number; resolve: Resolve; uid: string; trailOf?: (id: string | undefined) => Pt[]; glow?: GlowOwn }> = ({ vfx, frame, dur, resolve, uid, trailOf, glow }) => {
   const live = (vfx ?? []).map((v, i) => ({ v, i })).filter(({ v }) => vfxLife(v, frame, dur));
   if (!live.length) return null;
   return (
@@ -369,7 +374,7 @@ export const VfxLayer: React.FC<{ vfx: Vfx[] | undefined; frame: number; dur: nu
       {live.map(({ v, i }) => {
         // a bolt or a beam at somebody who has a shield up ends on the shield
         const sh = (v.kind === "bolt" || v.kind === "beam") && v.to ? live.find(({ v: w }) => w.kind === "shield" && w.from === v.to && (vfxLife(w, frame, dur)?.age ?? 0) >= 3) : undefined;
-        return <Effect key={i} v={v} i={i} frame={frame} dur={dur} resolve={resolve} uid={uid} trail={v.kind === "trail" ? trailOf?.(v.from) : undefined} block={sh ? shieldOf(sh.v, resolve) : undefined} />;
+        return <Effect key={i} glow={glow} v={v} i={i} frame={frame} dur={dur} resolve={resolve} uid={uid} trail={v.kind === "trail" ? trailOf?.(v.from) : undefined} block={sh ? shieldOf(sh.v, resolve) : undefined} />;
       })}
     </svg>
   );
@@ -483,7 +488,7 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
  * Words on screen (a title, "COMING SOON"): pops in at `f0` and stays to the end of the scene, bold, wrapped,
  * centred in the lower middle of the picture, and moved off any face it would cover.
  */
-export const TitleCard: React.FC<{ text: string; frame: number; f0: number; look: string; faces?: { x: number; y: number; r: number }[]; avoid?: [number, number][] }> = ({ text, frame, f0, look, faces = [], avoid = [] }) => {
+export const TitleCard: React.FC<{ text: string; frame: number; f0: number; look: string; faces?: { x: number; y: number; r: number }[]; avoid?: [number, number][]; /** in the empty top of the picture, not at the waist of whoever stands in it */ high?: boolean }> = ({ text, frame, f0, look, faces = [], avoid = [], high }) => {
   const age = frame - f0;
   if (age < 0 || !text.trim()) return null;
   const L = LOOKS[styleIdOf(look) ?? "toonWorld"].title;
@@ -493,10 +498,10 @@ export const TitleCard: React.FC<{ text: string; frame: number; f0: number; look
   const fs = one >= 84 ? Math.min(124, Math.floor(one)) : n <= 22 ? 100 : n <= 40 ? 80 : 64;
   // a rough size of the card, to keep it off faces: lines of about 860px
   const perLine = Math.max(4, Math.floor(860 / (fs * 0.6))), lines = Math.ceil(n / perLine), h = lines * fs * 1.3 + (L.box ? 50 : 10);
-  const ys = [1240, 1180, 1300, 1120, 1380, 1060, 1460, 1000, 900, 800, 700, 250];
+  const ys = high ? [260, 200, 330, 400, 470, 150, 110, 580, 640, 1240, 1380] : [1240, 1180, 1300, 1120, 1380, 1060, 1460, 1000, 900, 800, 700, 250];
   let best = ys[0], cost = Infinity;
   for (const y of ys) {
-    let c = Math.abs(y - 1240) * 0.6;
+    let c = Math.abs(y - ys[0]) * 0.6;
     for (const f of faces) { const oy = Math.min(y + h, f.y + f.r * 1.1) - Math.max(y, f.y - f.r * 1.1), ox = Math.min(980, f.x + f.r) - Math.max(100, f.x - f.r); if (oy > 0 && ox > 0) c += oy * ox; }
     for (const [a, b] of avoid) { const o = Math.min(y + h, b) - Math.max(y, a); if (o > 0) c += o * 900; }
     if (c < cost) { cost = c; best = y; }

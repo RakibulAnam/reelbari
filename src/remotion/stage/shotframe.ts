@@ -13,6 +13,9 @@ import { readSubject, subjectWhere, trackAt, trackBox } from "./subject";
 import { setPoint } from "./grade";
 import type { CamKey } from "./types";
 import type { FaceBox } from "./screenfit";
+import { paintsRecipes } from "./styles/figure/uses";
+import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
+import { bow, fitRow, sideStep, spread, tooHigh, withSpots } from "./styles/figure/where";
 
 /** Somebody who is going up with a piece (or flying) as they were before it: the camera does not follow a lift. */
 export const unlift = (a: ActorNow): ActorNow => (a.lift ? { ...a, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a);
@@ -23,14 +26,48 @@ export const unlift = (a: ActorNow): ActorNow => (a.lift ? { ...a, x: a.x - a.li
  * Stage.tsx draws from this and scripts/check-overlap.ts measures it, so the check sees exactly what is drawn.
  */
 export function shotFrame(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number) {
+  const one = framed(timeline, scene, index, frame, durationInFrames, from, headK), held = paintsRecipes(timeline.template) && !one.carrier && !one.pl.act.focus ? steady(timeline, scene, index, durationInFrames, from, headK)?.[frame] : undefined;
+  return held && held.s !== one.v.s ? framed(timeline, scene, index, frame, durationInFrames, from, headK, held) : one;
+}
+type Eye = { s: number; tx: number; ty: number };
+const eyes = new WeakMap<SceneTimeline, Map<string, (Eye | undefined)[] | null>>();
+/**
+ * How close the camera stands is decided by who fits in, and somebody who leans or lifts an arm for a moment may tip that
+ * decision: the picture would jump back and return a few frames later. Between two cuts there is one decision: when it
+ * changes on the way, the widest one holds from cut to cut. Null: nothing jumps in this scene (nearly always).
+ */
+function steady(t: SceneTimeline, scene: Scene, index: number, dur: number, from: number, headK: number): (Eye | undefined)[] | null {
+  let m = eyes.get(t); if (!m) eyes.set(t, (m = new Map())); const key = `${index}|${dur}|${from}|${headK}`, had = m.get(key); if (had !== undefined) return had;
+  const v: Eye[] = [], cam: CamKey[] = []; for (let f = 0; f < dur; f++) { const q = framed(t, scene, index, f, dur, from, headK); v.push(q.v); cam.push(q.pl.cam); }
+  const same = (a: CamKey, b: CamKey) => a.t === b.t && a.size === b.size && a.on === b.on, out: (Eye | undefined)[] = []; let any = false;
+  for (let a = 0; a < dur; ) {
+    let b = a + 1; while (b < dur && same(cam[a], cam[b])) b++;
+    const runs: [number, number][] = [[a, a + 1]]; for (let f = a + 1; f < b; f++) { if (Math.abs(v[f].s / v[f - 1].s - 1) > 0.04) runs.push([f, f + 1]); else runs[runs.length - 1][1] = f + 1; }
+    if (runs.length > 1) {
+      any = true; const low = Math.min(...runs.map(([x]) => v[x].s)), wide = runs.filter(([x]) => v[x].s < low * 1.04);
+      for (let f = a; f < b; f++) { if (wide.some(([x, y]) => f >= x && f < y)) continue; const near = wide.flatMap(([x, y]) => [x, y - 1]).sort((p, q) => Math.abs(p - f) - Math.abs(q - f))[0]; out[f] = v[near]; }
+    }
+    a = b;
+  }
+  const r = any ? out : null; m.set(key, r); return r;
+}
+function aloneIn(pl: Play, template?: string): boolean {
+  const { cam, shot } = pl, on = cam.on; if (cam.size !== "close" || !on || !paintsRecipes(template) || shot.binds?.length || shot.routine || (shot.say && shot.say !== on) || !pl.actors.some((a) => a.at && !a.thingPx && a.who === on)) return false;
+  const i = shot.cam.findIndex((k) => k.t === cam.t && k.size === cam.size && k.on === on), next = shot.cam[i + 1]; if (i < 0 || (i > 0 && !shot.cam[i].cut) || (next && !next.cut)) return false;
+  const t0 = cam.t, t1 = next?.t ?? 1, meets = (t: number, d: number) => t < t1 && t + d > t0 - 0.05, cast = new Set(pl.actors.map((a) => a.who));
+  return !shot.steps?.some((s) => meets(s.t, s.d) && s.target && cast.has(s.target.split(".")[0])) && !shot.actions?.some((x) => meets(x.t, 0.15)) && !shot.actors?.[on]?.some((k) => k.at && k.t > 0 && meets(k.t, 0.2));
+}
+function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number, held?: Eye) {
   const pl0 = playScene(timeline, scene, index, frame, durationInFrames, from);
   // ───── Phase 2 (place, water, ride, moving set): only what the staging asks for; an old reel gets none of it ─────
-  const p2 = phase2Of(pl0, timeline.template, timeline.fps, durationInFrames, pl0.dark);
+  const p20 = phase2Of(pl0, timeline.template, timeline.fps, durationInFrames, pl0.dark);
+  // a bicycle is cut to its rider (figure/ride.ts)
+  const bike = p20.travel?.carrier === "cycle" ? fitted(timeline, aboard(timeline, pl0.actors, p20.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p20.travel) : p20.travel, p2 = bike === p20.travel ? p20 : { ...p20, travel: bike };
   // on a ride everybody takes a seat on the carrier; on a moving set they lean against the roll
-  const seated = p2.travel && p2.travelNow ? seatRiders(pl0.actors, p2.travel, p2.travelNow, rideCtxOf(pl0)) : pl0.actors;
+  const seated = p2.travel && p2.travelNow ? seatInside(timeline, seatRiders(aboard(timeline, pl0.actors, p2.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p2.travel, p2.travelNow, { ...rideCtxOf(pl0), size: rideSize(timeline, p2.travel) }), p2.travel, (from + frame) / (timeline.fps || 30)) : pl0.actors;
   const footing0 = footed(seated, pl0, p2.sec);
   // somebody riding a horse, an elephant or a buffalo sits astride its back (mount.ts)
-  const footing = mountRiders({ ...pl0, actors: footing0 }, frame, durationInFrames, timeline.fps || 30, timeline.template, from + frame);
+  const footing = mountRiders({ ...pl0, actors: pl0.shot.binds?.length ? withSpots(timeline, footing0, (from + frame) / (timeline.fps || 30)) : footing0 }, frame, durationInFrames, timeline.fps || 30, timeline.template, from + frame);
   const pl1: Play = footing === pl0.actors ? pl0 : { ...pl0, actors: footing };
   // Phase 3: bodies acting on each other (holding hands, a carry, a shove, a fight's grapples); a shot with no
   // binds and no combat hands the very same actors back
@@ -38,7 +75,20 @@ export function shotFrame(timeline: SceneTimeline, scene: Scene, index: number, 
   const bound0 = liftComposed(applyBinds(pl1.actors, links), links);
   // Phase 5 (A18): a dance routine puts its performers in their formation slot, in their move, on the beat
   const bound = pl1.shot.routine ? danceActors(bound0, pl1.shot.routine, frame / (timeline.fps || 30)) : bound0;
-  const pl: Play = bound === pl1.actors ? pl1 : { ...pl1, actors: bound };
+  // a thing handed over in a modelled world passes through the air between two whole bodies: they stand an arm apart
+  const gives = (a: string, b: string) => /^(?:clay|retro3d|lightShadow|notebookDoodle)$/.test(timeline.template ?? "") && !!pl1.shot.actions?.some((x) => x.kind === "give" && ((x.who === a && x.to === b) || (x.who === b && x.to === a)));
+  // a hand on another one's hand or wrist takes an arm's length between them; only a hand on a face, a shoulder or in a hug brings the bodies together
+  const reaches = (a: string, b: string) => { const l = pl1.shot.steps?.filter((s) => (s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))); return !!l?.length && l.every((s) => /\.(?:hand|handF|sleeve|front)$/.test(s.target!)); };
+  const seen0 = withSpots(timeline, bound, (from + frame) / (timeline.fps || 30), pl1.layout.placed), seen = Object.keys(links.bodies).length || pl1.shot.routine ? seen0 : fitRow(timeline, seen0, pl1.shot.actors, pl1.layout.spots), placed = spread(timeline, seen, { spots: { ...pl1.layout.marks, ...pl1.layout.spots }, fixed: (a) => links.bodies[a.who]?.w ?? 0, apart: (a, b) => (gives(a, b) ? 96 : reaches(a, b) ? 34 : undefined), touching: (a, b) => !gives(a, b) && !reaches(a, b) && !!pl1.shot.steps?.some((s) => ((s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))) && !tooHigh(seen, s.who, s.target!)) });
+  const bowed = bow(timeline, placed, pl1.touch, (from + frame) / (timeline.fps || 30));
+  const pl2: Play = bowed === pl1.actors ? pl1 : { ...pl1, actors: bowed };
+  // what slips out of a hand falls from that hand as it is drawn, not from where a narrower body would have had it
+  const pl0c: Play = !pl2.act.loose.some((l) => l.from) ? pl2 : { ...pl2, act: { ...pl2.act, loose: pl2.act.loose.map((l) => { const a = l.from ? pl2.actors.find((q) => q.who === l.from) : undefined; if (!a?.at) return l; const u = l.fell ?? 1; return { ...l, x: l.x + (a.x + a.at.hand.x - l.x) * (1 - u), lift: l.lift + (l.y - (a.y + a.at.hand.y) - 24 - (l.y - a.y + 300 * a.scale)) * (1 - u) * (1 + u) }; }) } };
+  // a close look at one face, cut to: somebody beside them who would be cut down the middle is left out of that one picture
+  // (as a film puts them out of the frame), unless they speak, touch or are touched
+  // (settled by what the shot has written down for that framing, never by this frame's pose: nobody comes and goes while it stands)
+  const solo = aloneIn(pl0c, timeline.template) && !p2.travel ? pl0c.cam.on! : null;
+  const pl: Play = solo ? { ...pl0c, actors: pl0c.actors.filter((a) => a.who === solo || a.layer !== "floor" || a.y < 1450) } : pl0c;
   const { shot, layout, actors, speaker } = pl;
 
   // camera: cut to this scene's first framing, then move or cut between its keys
@@ -48,7 +98,16 @@ export function shotFrame(timeline: SceneTimeline, scene: Scene, index: number, 
   const rideCam = (k: CamKey): CamKey => (p2.travel && k.size === "insert" ? { ...k, size: "wide" } : k);
   // the framing grammar (frame2d.ts): whole bodies, room around them, the vehicle whole on a ride
   const carrier = p2.travel && p2.travelNow ? carrierExt(p2.travel) : null;
-  let box = keyedBox(pl, camActors, headK, carrier, rideCam);
+  // a close look at somebody else while a line is said: the one who says it is in the picture too, not half of them at its edge
+  const heard = (k: CamKey): CamKey => {
+    // something handed over: both of them are in the picture, not a hand with an umbrella coming in at its edge
+    if ((k.size === "close" || k.size === "medium") && !carrier && k.on && shot.actions?.some((x) => x.kind === "give" && x.to && (x.who === k.on || x.to === k.on) && [x.who, x.to].every((w) => camActors.some((a) => a.who === w && a.at && !a.spot.startsWith("off"))))) return { ...k, size: "two" };
+    if (k.size !== "close" || carrier || !k.on || !camActors.some((a) => a.at && a.who === k.on)) return k;
+    if (shot.say && k.on !== shot.say && camActors.some((a) => a.who === shot.say && !a.spot.startsWith("off"))) return { ...k, size: "two" };
+    // (nor somebody beside a close one cut down the middle, with no room left over the head for the words: a step back)
+    const b = frameFor(k, camActors, layout.marks, headK), hw = (b.h * W) / H / 2; return camActors.some((a) => a.at && a.who !== k.on && a.layer === "floor" && a.x + a.at.box.r * 0.8 > b.cx - hw && a.x + a.at.box.l * 0.8 < b.cx + hw) ? { ...k, size: "medium" } : k;
+  };
+  let box = keyedBox(pl, camActors, headK, carrier, (k) => heard(rideCam(k)));
   // Phase 4 (A16e): a tracked subject: the camera follows it with lag and lead room, and keeps it in the frame
   const subject = shot.subject ? readSubject(shot.subject) : null;
   if (subject && !scene.visual) {
@@ -60,13 +119,16 @@ export function shotFrame(timeline: SceneTimeline, scene: Scene, index: number, 
   const board = !!scene.visual;
   if (board) { const who = speaker ?? actors[0]; box = who ? frameFor({ t: 0, size: "medium", on: who.who }, camActors, layout.marks, headK) : box; box = { ...box, h: Math.min(1920, box.h * 1.45) }; }
   // no push, focus or camera move tightens a framing past its size
-  const v = board ? view(box, 0.8) : view(keepWhole(capped(box, rideCam(pl.cam).size, pl.camFrom ? rideCam(pl.camFrom).size : null, pl.glide), rideCam(pl.cam).size, camActors, headK, carrier));
+  const v0 = board ? view(box, 0.8) : view(keepWhole(capped(box, heard(rideCam(pl.cam)).size, pl.camFrom ? heard(rideCam(pl.camFrom)).size : null, pl.glide), heard(rideCam(pl.cam)).size, camActors, headK, carrier));
+  const v = held ? { ...v0, ...held } : board || carrier || subject ? v0 : { ...v0, tx: v0.tx + sideStep(v0, camActors, rideCam(pl.cam).on) };
   // a point on the set is carried by the set transform first (identity when the set holds still)
   const toScreen = (p0: { x: number; y: number }) => { const p = setPoint(pl.set, p0); return { x: p.x * v.s + v.tx, y: p.y * v.s + v.ty }; };
   /** an actor's head on screen and its radius */
-  const faceOf = (a: ActorNow): FaceBox => { const c = toScreen(headOf(a)); return { who: a.who, x: c.x, y: c.y, r: (a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * headK) * v.s }; };
+  const faceOf = (a: ActorNow): FaceBox => { const c = toScreen(headOf(a)); return { who: a.who, x: c.x, y: c.y, r: (a.at ? a.at.r : a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * headK) * v.s }; };
   /** every face in the picture (somebody standing outside a window is not) */
   const faces = actors.filter((a) => !a.spot.endsWith(".outside") && a.variant !== "none" && a.variant !== "hidden").map(faceOf).filter((f) => f.x > -f.r && f.x < W + f.r && f.y > -f.r && f.y < H + f.r);
-  return { pl, p2, links, camActors, rideCam, carrier, board, v, toScreen, faceOf, faces };
+  /** the top of the tallest body in the picture, for a style whose bodies come from recipes */
+  const tops = actors.filter((a) => a.at && !a.spot.startsWith("off") && faces.some((f) => f.who === a.who)).map((a) => toScreen({ x: a.x, y: a.y + a.at!.box.t }).y), crown = tops.length ? Math.min(...tops) : undefined;
+  return { pl, p2, links, camActors, rideCam, carrier, board, v, toScreen, faceOf, faces, crown };
 }
 export type ShotFrame = ReturnType<typeof shotFrame>;
