@@ -1,12 +1,12 @@
 /**
  * Checks the place system (MASTER item 15, src/remotion/place) without a browser:
  *  - the 39 P0 recipes and the memory filter exist, in the planned groups, and name only parts that exist;
- *  - ~120+ art parts across classes A–L, each drawing in all three 2D styles at several hours without throwing;
+ *  - ~120+ art parts across classes A–L, each drawing in three pens at several hours without throwing;
  *  - plans are deterministic per seed, differ between seeds, and keep their layout when a modifier changes;
  *  - era, culture, season, weather and condition modifiers swap and add the right parts;
  *  - free words pick sensible recipes and modifiers, in English and Bangla;
  *  - the staging field (contract.ts) is read leniently, and old sets without it are untouched;
- *  - the catalogue records are clean (the only gap is the known Toon World one);
+ *  - the catalogue records are clean (the only gap is the known 3D one);
  *  - junk input never throws.
  *   npm run check:place   (or: npx tsx scripts/check-place.ts)
  */
@@ -100,7 +100,7 @@ ok(recipeFor({ id: "p", name: "Bedroom", kind: "bedroom", indoor: true, time: "n
 // ───────────── 6. drawing: every recipe × style × hour ─────────────
 let drawn = 0, bad: string[] = [];
 const quietErr = console.error; console.error = () => {};
-for (const r of RECIPES) for (const style of ["flatCartoon", "stickman", "notebookDoodle"]) for (const hour of [6.2, 12, 18.5, 23]) {
+for (const r of RECIPES) for (const style of ["plain", "lightShadow", "notebookDoodle"]) for (const hour of [6.2, 12, 18.5, 23]) {
   try {
     const plan = placeFor(r.id, { seed: 3, style, timeOfDay: hour });
     const svg = renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PlaceLayer, { plan, frame: 30, style, pan: { x: 40, y: -20 } })));
@@ -109,7 +109,7 @@ for (const r of RECIPES) for (const style of ["flatCartoon", "stickman", "notebo
 }
 console.error = quietErr;
 ok(bad.length === 0, `every recipe draws in 3 styles at 4 hours (${drawn} drawn)${bad.length ? `; bad: ${bad.slice(0, 4).join(" | ")}` : ""}`);
-const travelSvg = (f: number) => renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PlaceLayer, { plan: placeFor("rickshaw_ride", { seed: 2 }), frame: f, style: "flatCartoon" })));
+const travelSvg = (f: number) => renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PlaceLayer, { plan: placeFor("rickshaw_ride", { seed: 2 }), frame: f, style: "plain" })));
 ok(travelSvg(0) !== travelSvg(30), "a ride moves the street past");
 
 // ───────────── 7. catalogue records ─────────────
@@ -118,7 +118,7 @@ const recs = placeRecords(notes);
 ok(notes.length === 0, `place records read with no repairs${notes.length ? `: ${notes.slice(0, 2).join(" | ")}` : ""}`);
 ok(recs.length === RECIPES.length + PART_LIST.length && placeKit().size === recs.length, `one record per recipe and part (${recs.length})`);
 const probs = recs.flatMap(recordProblems);
-ok(probs.every((p) => /missing styles toonWorld(, clay, retro3d)?$/.test(p)), `the only catalogue gap is the known Toon World one (${probs.length} parts)${probs.find((p) => !/missing styles toonWorld(, clay, retro3d)?$/.test(p)) ? `: ${probs.find((p) => !/missing styles toonWorld(, clay, retro3d)?$/.test(p))}` : ""}`);
+ok(probs.every((p) => /missing styles clay, retro3d$/.test(p)), `the only catalogue gap is the known 3D one (${probs.length} parts)${probs.find((p) => !/missing styles clay, retro3d$/.test(p)) ? `: ${probs.find((p) => !/missing styles clay, retro3d$/.test(p))}` : ""}`);
 ok(placeKit().query({ kind: "place", text: "tea" })[0]?.ref === "tea_stall", "the place kit answers 'tea'");
 ok(!placeKit().query({ kind: "decal", era: "folk_timeless" }).some((r) => r.ref === "cng_parked"), "the era filter keeps the CNG out of folk tales");
 

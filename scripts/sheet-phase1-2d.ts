@@ -1,6 +1,6 @@
 /**
- * A look at what the 2D stage draws from Phase 0's contract and Phase 1's feel layers, in all three 2D art styles
- * (Flat Cartoon, Stickman, Notebook Doodle): a four-shot story on the showcase fixtures' cast, staged through
+ * A look at what the 2D stage draws from Phase 0's contract and Phase 1's feel layers, in three of the 2D art styles
+ * (Rubber Hose, Light and Shadow, Notebook Doodle): a four-shot story on the showcase fixtures' cast, staged through
  * toStaging (so the Director's lenient form is checked too), rendered as stills at chosen frames.
  *  1. dusk: a village from late afternoon into night in one shot (a timeOfDay curve, 16 → 22), rain easing in
  *     (weatherIntensity 0 → 1); an old man (age 78: grey, stooped) beside the hero; alive layers on (the reel has
@@ -22,12 +22,10 @@ import { toStaging } from "../src/remotion/stage/direct";
 const args = process.argv.slice(2);
 const [outArg, ...only] = args.filter((a) => !a.startsWith("--"));
 const outDir = outArg || "test-videos/phase1-2d";
-const styles = only.length ? only : ["flatCartoon", "stickman", "notebookDoodle"];
+const styles = only.length ? only : ["rubberHose", "lightShadow", "notebookDoodle"];
 
 function build(style: string): { timeline: SceneTimeline; notes: string[] } {
-  const raw = JSON.parse(fs.readFileSync(`scripts/fixtures/showcase/${style}.timeline.json`, "utf8"));
-  // a fixture with fewer than two people borrows the flat cartoon's cast
-  if ((raw.characters ?? []).length < 2) raw.characters = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8")).characters;
+  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
   const [hero, rival] = raw.characters.map((c: { id: string }) => c.id);
   // an old man: a plain character the director can age
   const elder = { ...raw.characters[0], id: "dadu", name: "Dadu", look2: undefined, hairColor: "#2a1f1a", topColor: "#e9e2cf", top: "panjabi", bottom: "lungi", bottomColor: "#4f6d8a", gender: "male", age: "adult" };

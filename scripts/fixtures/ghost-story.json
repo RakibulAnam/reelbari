@@ -1,6 +1,6 @@
 {
   "title": "বটতলার বউ",
-  "template": "stickman",
+  "template": "lightShadow",
   "language": "bn",
   "theme": { "primary": "#1d1b1a", "secondary": "#b0302a", "accent": "#ffb23c", "background": "#f7f2e6" },
   "characters": [

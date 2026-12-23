@@ -20,7 +20,7 @@ import { ThingSchema } from "../src/remotion/schema";
 let failed = 0;
 const ok = (cond: unknown, what: string) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); if (!cond) failed++; };
 const noThrow = (what: string, fn: () => unknown) => { try { fn(); ok(true, what); } catch (e) { ok(false, `${what} (threw ${(e as Error).message})`); } };
-const STYLES = ["flatCartoon", "stickman", "notebookDoodle"];
+const STYLES = ["plain", "lightShadow", "notebookDoodle"];
 
 // ───────────── 1. the catalogue ─────────────
 ok(PROPS.length >= 160, `at least 160 P0 props (${PROPS.length})`);
@@ -43,7 +43,7 @@ ok(!PROPS.some((p) => /hookah|cigar|gun\b|pistol(?!.*water)/i.test(`${p.id} ${p.
 const finite = (pl: PropPlan) => Number.isFinite(pl.w) && Number.isFinite(pl.h) && pl.w > 0 && pl.h > 0 && pl.prims.every((m) => typeof m.d === "string" && !/NaN|Infinity/.test(m.d)) && Object.values(pl.sockets).every((s) => Number.isFinite(s.x) && Number.isFinite(s.y));
 const broken: string[] = [], noted: string[] = [];
 for (const p of PROPS) for (const seed of [0, 1, 7, 42, 999]) for (const style of STYLES) {
-  try { const pl = propFor(p.id, { seed, style }); if (!finite(pl) || pl.id !== p.id || pl.prims.length < 1) broken.push(`${p.id}#${seed}`); if (pl.notes.length && seed === 0 && style === "flatCartoon") noted.push(`${p.id}: ${pl.notes[0]}`); }
+  try { const pl = propFor(p.id, { seed, style }); if (!finite(pl) || pl.id !== p.id || pl.prims.length < 1) broken.push(`${p.id}#${seed}`); if (pl.notes.length && seed === 0 && style === "plain") noted.push(`${p.id}: ${pl.notes[0]}`); }
   catch (e) { broken.push(`${p.id}#${seed} threw ${(e as Error).message}`); }
 }
 ok(!broken.length, `every prop builds with finite marks in 3 styles × 5 seeds${broken.length ? `; ${broken.slice(0, 6).join(" | ")}` : ""}`);
@@ -96,7 +96,7 @@ const miss = W.filter(([w, id]) => propFor(w).id !== id).map(([w, id]) => `${w}�
 ok(!miss.length, `words find their props (${W.length})${miss.length ? `; ${miss.join(" | ")}` : ""}`);
 ok(propFor("spaceship").matched === "fallback" && propFor("spaceship").notes.length > 0, "an unknown word gives a parcel with a note");
 ok(matchProp("prayer").id !== "jainamaz" && propFor("jainamaz").id === "jainamaz" && propFor("tasbih").id === "tasbih", "religious objects are drawn when named");
-ok(propFor("toonWorld test", { style: "toonWorld" }).notes.some((n) => n.includes("Toon World")), "Toon World says it falls back to the 2D drawing");
+ok(propFor("retro3d test", { style: "retro3d" }).notes.some((n) => n.includes("3D style")), "a 3D style is told it builds the prop itself");
 for (const junk of [null, undefined, 42, {}, [], "", "   ", "💥💥", "a".repeat(5000)]) noThrow(`junk words ${JSON.stringify(junk)?.slice(0, 20)}`, () => propFor(junk as never, { seed: NaN, style: 7 as never, era: { year: "x" } as never, state: { open: {} } as never, tint: "red" }));
 
 // ───────────── 7. drawing ─────────────
@@ -110,8 +110,8 @@ for (const p of PROPS) for (const style of STYLES) {
 ok(!svgBad.length, `every prop draws in the three pens${svgBad.length ? `; ${svgBad.slice(0, 5).join(" | ")}` : ""}`);
 const doodle = renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PropDraw, { plan: propFor("kolshi", { style: "notebookDoodle" }), uid: "d" })));
 ok(doodle.includes(THING) && doodle.includes("<pattern"), "Notebook Doodle draws in its ballpoint, with its hatch patterns");
-const stick = renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PropDraw, { plan: propFor("kolshi", { style: "stickman" }), uid: "s" })));
-ok(!/#b5552e|#c0683a|#a84a2a|#c87a4a/.test(stick), "Stickman redraws colours as its greys");
+const stick = renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PropDraw, { plan: propFor("kolshi", { style: "lightShadow" }), uid: "s" })));
+ok(!/#b5552e|#c0683a|#a84a2a|#c87a4a/.test(stick), "Light and Shadow redraws colours as its own");
 ok(renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PropDraw, { plan: null as never }))) === "<svg></svg>", "a missing plan draws nothing");
 
 // ───────────── 8. the studio Thing and the kit records ─────────────
@@ -123,9 +123,9 @@ const notes: string[] = [];
 const recs = propRecords(notes);
 ok(!notes.length && recs.length === PROPS.length, `kit records read cleanly (${recs.length})`);
 const probs = propKit().problems();
-const real = probs.filter((p) => !p.includes("missing styles toonWorld"));
-ok(!real.length, `kit records pass CI except the known Toon World gap${real.length ? `; ${real.slice(0, 3).join(" | ")}` : ""}`);
-console.log(`     known gap: ${probs.length} P0 props have no Toon World (3D) builder yet`);
+const real = probs.filter((p) => !p.includes("missing styles clay, retro3d"));
+ok(!real.length, `kit records pass CI except the known 3D gap${real.length ? `; ${real.slice(0, 3).join(" | ")}` : ""}`);
+console.log(`     known gap: ${probs.length} P0 props have no 3D builder yet`);
 ok(propKit().query({ kind: "vehicle" }).length >= 8 && propKit().query({ text: "kettle" })[0]?.ref === "kettle", "propKit answers kind and word queries");
 ok(propKit().query({ kind: "prop", era: "war71", text: "phone" }).every((r) => r.ref !== "smartphone"), "propKit's era filter keeps smartphones out of 1971");
 ok(recs.every((r) => !recordProblems(r).some((p) => p.includes("licence"))), "every record carries our own licence");

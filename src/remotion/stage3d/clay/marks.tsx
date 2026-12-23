@@ -8,7 +8,7 @@ import { rand } from "../../stage/seed";
  * Hits, dust, dashes and sound words as slabs of clay. Each piece is pressed out once: its outline becomes a rounded relief
  * with finger marks, lit from the upper left like the set, and is kept as a small picture; a frame only lays those down.
  */
-const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), PEN = comicPen("flat", false, true), Q = 0.75, PAD = 26, RES = 0.75;
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), PEN = comicPen("flat", true), Q = 0.75, PAD = 26, RES = 0.75;
 type Ctx = CanvasRenderingContext2D;
 /** one layer of clay: its colour, how round its edge is, and its outline drawn in black */
 type Layer = { color: string; round: number; draw: (c: Ctx) => void };

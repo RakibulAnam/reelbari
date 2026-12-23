@@ -15,7 +15,7 @@ import { deviceView } from "./device";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { canonicalTemplate, SceneTimelineSchema, LANGUAGES, LAUNCH_TEMPLATES, type SceneTimeline } from "../../remotion/schema";
+import { canonicalTemplate, SceneTimelineSchema, LANGUAGES, TemplateField, type SceneTimeline } from "../../remotion/schema";
 import { MAX_REEL_SEC, TRIAL_MAX_SEC, trialCapSec } from "../../remotion/meta";
 import { dropDemoJobs } from "../jobs/store";
 import { MAX_REWRITES, rewriteInput } from "../script";
@@ -41,7 +41,7 @@ function ownProject(userId: string, id: string): DemoProject {
 // ───────────── generate ─────────────
 const GenerateBody = z.object({
   topic: z.string().trim().max(4000).default(""),
-  template: z.enum(LAUNCH_TEMPLATES),
+  template: TemplateField,
   language: z.enum(LANGUAGES),
   targetSeconds: z.number().int().min(10).max(MAX_REEL_SEC).default(30),
   as: z.enum(["script", "idea"]).optional(),
@@ -256,7 +256,7 @@ export const demoVersion = guard(async (req: Request, id: string) => {
     if (cur) { p.timeline = cur.timeline; p.updated_at = now(); }
   });
   const fresh = ownProject(u.id, id);
-  return NextResponse.json({ timeline: fresh.timeline, ...versionsView(fresh) });
+  return NextResponse.json({ timeline: SceneTimelineSchema.parse(fresh.timeline), ...versionsView(fresh) });
 });
 
 export const demoDeleteProject = guard(async (id: string) => {

@@ -17,7 +17,6 @@
     "check:journey": "tsx --conditions=react-server scripts/check-journey.ts",
     "check:stage": "tsx scripts/check-stage.ts",
     "check:look": "tsx scripts/check-look.ts",
-    "sheet:looks": "tsx scripts/sheet-looks.ts",
     "check:bind": "tsx scripts/check-bind.ts",
     "check:camera": "tsx scripts/check-camera.ts",
     "check:crowd": "tsx scripts/check-crowd.ts",
@@ -71,7 +70,6 @@
   "dependencies": {
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
-    "@react-three/postprocessing": "^3.2.2",
     "@remotion/bundler": "4.0.549",
     "@remotion/cli": "4.0.549",
     "@remotion/player": "4.0.549",
@@ -89,7 +87,6 @@
     "music-metadata": "^11.0.0",
     "next": "15.5.29",
     "openai": "^7.71.0",
-    "postprocessing": "^6.39.6",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "remotion": "4.0.549",

@@ -6,7 +6,7 @@ import { fictionalBrand } from "./handles";
 import { clockAt } from "./kitState";
 import type { KitProps } from "./kitsPhone";
 import { clamp, Icon, mix } from "./screenArt";
-import { fit, STICK_ACCENT, textOn, textWidth, wrapPx } from "./uiLook";
+import { fit, textOn, textWidth, wrapPx } from "./uiLook";
 
 /**
  * The BROADCAST and DEVICE kits: a vertical news channel with a ticker, a game HUD, a CCTV wall, a laptop desktop
@@ -29,7 +29,7 @@ export const NewsKit: React.FC<KitProps> = ({ C, s, n, w, h }) => {
     <g>
       <rect x={0} y={0} width={w} height={h} fill={navy} />
       {/* studio: a backdrop of a city grid and a desk */}
-      <rect x={0} y={studioY} width={w} height={studioH} fill={mix(navy, "#3d6aa3", C.L.style === "stick" ? 0.2 : 0.45)} />
+      <rect x={0} y={studioY} width={w} height={studioH} fill={mix(navy, "#3d6aa3", 0.45)} />
       {Array.from({ length: 9 }, (_, i) => <rect key={i} x={40 + i * 115} y={studioY + 240 + (i % 3) * 40} width={80} height={studioH - 300} fill={mix(navy, "#000000", 0.15)} opacity={0.5} />)}
       <circle cx={w * 0.78} cy={studioY + 260} r={150} fill={gold} opacity={0.25} />
       <Portrait C={C} x={w / 2} y={studioY + studioH - 260} s={300} seed={anchorSeed} talk={n.sec} />
@@ -44,7 +44,7 @@ export const NewsKit: React.FC<KitProps> = ({ C, s, n, w, h }) => {
       <Txt x={w - 50} y={220} size={34} fill="#ffffff" anchor="end" weight={600}>{dg(C, clockAt(s.clock, n.sec))}</Txt>
       {/* breaking band + headline lower third */}
       <g transform={`translate(${(1 - bandIn) * -w} 0)`}>
-        <rect x={0} y={studioY + studioH} width={w} height={120} fill={breaking ? (C.L.style === "stick" ? STICK_ACCENT : red) : gold} />
+        <rect x={0} y={studioY + studioH} width={w} height={120} fill={breaking ? red : gold} />
         <Txt x={50} y={studioY + studioH + 84} size={64} fill={breaking ? "#ffffff" : textOn(C.L, gold)} weight={900} font={C.L.display}>{breaking ? say(C, "BREAKING NEWS", "ব্রেকিং নিউজ") : say(C, "TOP STORY", "প্রধান খবর")}</Txt>
       </g>
       <rect x={0} y={studioY + studioH + 120} width={w} height={300} fill="#ffffff" />
@@ -165,7 +165,7 @@ export const CctvKit: React.FC<KitProps> = ({ C, s, n, w, h, frame }) => {
   });
   const dead = n.frozen ? Math.floor(rand(s.seed, "dead") * 6) : -1;
   const labels = s.rows.length ? s.rows : [say(C, "Gate", "গেট"), say(C, "Stairs", "সিঁড়ি"), say(C, "Shop floor", "দোকান"), say(C, "Back door", "পেছনের দরজা"), say(C, "Corridor", "করিডোর"), say(C, "Roof", "ছাদ")];
-  const tint = C.L.style === "ink" ? C.L.paper : C.L.style === "stick" ? "#ffffff" : "#c9e8cf";
+  const tint = C.L.style === "ink" ? C.L.paper : "#c9e8cf";
   return (
     <g>
       <rect x={0} y={0} width={w} height={h} fill="#0b0f0c" />
@@ -186,7 +186,7 @@ export const CctvKit: React.FC<KitProps> = ({ C, s, n, w, h, frame }) => {
               {i === dead ? <Static x={x} y={y} w={tw} h={th} frame={fstep} cell={18} /> : <CctvRoom x={x} y={y} w={tw} h={th} seed={s.seed + i * 13} who={walk} ink="#26302a" />}
               {/* scan lines */}
               {Array.from({ length: Math.floor(th / 8) }, (_, k) => <rect key={k} x={x} y={y + k * 8} width={tw} height={2} fill="#000" opacity={0.18} />)}
-              {mAge != null && walk != null ? <rect x={x + tw * walk - th * 0.15} y={y + th * 0.4} width={th * 0.3} height={th * 0.55} fill="none" stroke={STICK_ACCENT} strokeWidth={4} opacity={Math.floor(n.sec * 4) % 2 ? 1 : 0.6} /> : null}
+              {mAge != null && walk != null ? <rect x={x + tw * walk - th * 0.15} y={y + th * 0.4} width={th * 0.3} height={th * 0.55} fill="none" stroke={"#d83a2e"} strokeWidth={4} opacity={Math.floor(n.sec * 4) % 2 ? 1 : 0.6} /> : null}
             </g>
             <rect x={x} y={y} width={tw} height={th} fill="none" stroke={tint} strokeWidth={3} opacity={0.6} />
             <Txt x={x + 16} y={y + 40} size={28} fill="#ffffff" weight={700} font="monospace">{`CAM ${String(i + 1).padStart(2, "0")}`}</Txt>
@@ -281,7 +281,7 @@ const keyFor = (ch: string) => Object.entries(T9).find(([, v]) => v.includes(ch.
 /** a candy-bar phone drawn whole (it is the picture in full frame); its little LCD shows the script */
 export const KeypadKit: React.FC<KitProps> = ({ C, s, n, w, h }) => {
   const body = pf(C, "#4b5d78");
-  const lcd = C.L.style === "stick" ? "#e6e6e0" : C.L.style === "ink" ? C.L.paper : "#a8c191";
+  const lcd = C.L.style === "ink" ? C.L.paper : "#a8c191";
   const px = C.L.style === "ink" ? C.L.ink : "#22301a";
   const pw = 640, ph = 1640, x0 = (w - pw) / 2, y0 = (h - ph) / 2 + 30;
   const sx = x0 + 80, sy = y0 + 230, sw = pw - 160, sh = 470;

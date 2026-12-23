@@ -56,7 +56,7 @@ function panel(W: number, H: number, seed: number, hit: number, open: number, fl
 }
 
 export const Marks: React.FC<MarksProps> = ({ contacts, frame, dur, fps = 30, seed, place, lang, quiet, W = 1080, H = 1920, wet, avoid = [] }) => {
-  const sp = fps / 30, pen = comicPen("flat", false), items: React.ReactNode[] = [], under: React.ReactNode[] = [], spot = comicWordSpots(contacts, dur, fps, seed, place, lang, W, H, avoid); let hit = 0, flash = false;
+  const sp = fps / 30, pen = comicPen("flat"), items: React.ReactNode[] = [], under: React.ReactNode[] = [], spot = comicWordSpots(contacts, dur, fps, seed, place, lang, W, H, avoid); let hit = 0, flash = false;
   if (!quiet) contacts.forEach((c, i) => {
     const draw = KIND[c.kind]; if (c.walk || !draw || c.strength < (MIN[c.kind] ?? 0)) return;
     const f0 = c.f !== undefined ? c.f : clamp(c.t) * dur, raw = (frame - f0) / sp, age = Math.floor(raw / 2) * 2; if (raw < 0 || raw > 44) return;

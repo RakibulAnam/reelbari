@@ -14,7 +14,7 @@ import { cameraContext, cameraKit, repairCamera, shootReel } from "./camera";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
 import type { Staging } from "../../remotion/stage/types";
 import type { ShotWithTransition } from "../../remotion/transitions/plan";
-import { creaturesOutOfTheCast, designCast, livingThings, peopleOutOfTheThings, usesRecipes, type Cast } from "./casting";
+import { creaturesOutOfTheCast, designCast, livingThings, peopleOutOfTheThings, type Cast } from "./casting";
 import { designScreenKits, designScreens, needsScreen } from "./screens";
 import { clockIn, isDayInLife, kit5Budget, shotKit5 } from "./kit5";
 import { formatFor, formatNotes, formatSound, readFormatId, type FormatId } from "../formats";
@@ -132,7 +132,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // L1: what happens where, and the look
     // A new version that keeps the words (the user asked for different action or camera) keeps the PLACE too: the
     // same brief, the same look, the same pieces. Only the blocking and the camera are made again.
-    const prior = opts.reuse ? (input.brief as Brief | undefined) : undefined;
+    const prior = opts.reuse && input.brief ? { ...(input.brief as Brief), style: input.template } : undefined; // a stored brief may name a retired style
     const same = !!prior && Array.isArray(prior.scenes) && prior.scenes.length === t0.scenes.length && !!prior.look && Array.isArray(prior.places) && prior.places.length > 0;
     const [sup, art] = same
       ? [{ brief: prior!, source: "code" as const, kit: {} as KitReelRaw }, null]
@@ -202,8 +202,8 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // (a kit creature is drawn by the creature kit: nobody designs it)
     const kitMade = new Set((t.things ?? []).filter((x) => x.creature).map((x) => x.id));
     const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)].filter((id) => !kitMade.has(id));
-    // a reel of animals only still has a cast to design, in a style that builds from recipes
-    const recipeZoo = usesRecipes(t.template) && !(t.characters ?? []).length && livingThings(t, brief).length > 0 && !(opts.reuse && (t.things ?? []).some((x) => x.recipe));
+    // a reel of animals only still has a cast to design
+    const recipeZoo = !(t.characters ?? []).length && livingThings(t, brief).length > 0 && !(opts.reuse && (t.things ?? []).some((x) => x.recipe));
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
       (none && !recipeZoo) || (!(t.characters ?? []).length && !recipeZoo) || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, ends.l2, persons),

@@ -1,7 +1,7 @@
 import React from "react";
 import type { ActorDraw } from "../../rig";
-import { recipeOf, type LimbNow, type P2 } from "../../../recipe";
-import { Held, WornOn, figureAt, inShape, scan, soft, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
+import { type LimbNow, type P2 } from "../../../recipe";
+import { alone, Held, WornOn, figureAt, inShape, scan, soft, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
 import { BONE, INK, beat, blend, dark, line, living, poster } from "./ink";
 import { Aura, Drip, OWN, Tresses, spiritOf } from "./spirit";
 
@@ -383,5 +383,3 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
 };
 
 export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const m = d.now ?? alone(d), sp = spiritOf(m.recipe), n: FigNow = { ...m, ...(sp ? { recipe: sp.recipe } : {}), headYaw: 32 }; return <FigArt fig={figureAt(n)} n={n} />; };
-/** drawn without a stage (a sheet, a picker): the character's recipe in the pose it was given */
-const alone = (d: ActorDraw): FigNow => ({ recipe: recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });

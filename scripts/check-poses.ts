@@ -35,7 +35,6 @@ import { MOTIONS } from "../src/remotion/character/roles/motion";
 import { castRole, readRole, roleFrame } from "../src/remotion/character/roles/roles";
 import { mountRiders, isMountBind } from "../src/remotion/stage/mount";
 import { creaturePlanOfThing, creatureScaleFor, creatureSocket } from "../src/remotion/creature";
-import { RICKSHAW3_RIG } from "../src/remotion/stage3d/ride3";
 
 let failed = 0, passed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -146,7 +145,7 @@ for (const carrier of Object.keys(CARRIER_RIDE) as Travel["carrier"][]) {
   ok(!!dw[0].ride?.keepNear && rideMiss(dw[0].pose, dw[0].ride!).handF <= TOL.hand, "a driver who waves keeps one hand on the handlebar");
 }
 
-// ───────────── the kit rickshaw piece, a designed rickshaw, the 3D rickshaw ─────────────
+// ───────────── the kit rickshaw piece, a designed rickshaw ─────────────
 {
   const def = PIECES.rickshaw.spots!.driver, g = def.ride!;
   const r = rigFor(g, { x: 0, y: 0 }, 1, { x: 0, y: 0 }, def.scale, 1, 0);
@@ -156,9 +155,6 @@ for (const carrier of Object.keys(CARRIER_RIDE) as Travel["carrier"][]) {
   const s = solve(p), hipX = def.dx + s.hip.x * def.scale, hipY = def.dy + s.hip.y * def.scale;
   ok(hipX > 318 && hipX < 376 && hipY <= -52 && hipY >= -66, `kit rickshaw: the hip is on the drawn saddle (${hipX.toFixed(0)}, ${hipY.toFixed(0)})`);
   for (const b of BODIES) { const D = dimsFor(b.fig), q = fitRide({ ...POSES.sit }, r, D); ok(rideMiss(q, r, D).hip <= TOL.hip, `kit rickshaw: ${b.name} on the saddle`); }
-  // the 3D model
-  const m3 = rideMiss(fitRide({ ...POSES.sit }, RICKSHAW3_RIG), RICKSHAW3_RIG);
-  ok(missOk(m3, RICKSHAW3_RIG), `Toon World rickshaw: on the saddle, hands on the grips, feet on the pedals (hands ${m3.handN.toFixed(1)}, feet ${m3.footN.toFixed(1)})`);
   // a designed rickshaw that gives its drive, and one that does not (read from its parts)
   const parts: Build["parts"] = [
     { shape: "ball", at: [-52, 34, 4], size: [68, 68, 5], color: "#222222" }, { shape: "ball", at: [84, 34, 48], size: [68, 68, 5], color: "#222222" },
@@ -195,8 +191,8 @@ for (const carrier of Object.keys(CARRIER_RIDE) as Travel["carrier"][]) {
     const th = things.get(id)!, beast = actor(id, 540, { thingPx: Math.min(780, th.height * 600) }), rider = actor("rafiq", 170, { spot: "left" });
     const bind = { kind: "ride", who: ["rafiq"], on: id, t: 0, d: 1 } as never;
     ok(isMountBind(bind, [beast, rider]), `${id}: a ride on it is a mount, not a shoulder ride`);
-    const out = mountRiders({ shot: { binds: [bind] } as never, actors: [beast, rider], things: things as never }, 30, 90, 30, "flatCartoon", 30);
-    const r = out[1], plan = creaturePlanOfThing(th as never, "flatCartoon")!;
+    const out = mountRiders({ shot: { binds: [bind] } as never, actors: [beast, rider], things: things as never }, 30, 90, 30, "plain", 30);
+    const r = out[1], plan = creaturePlanOfThing(th as never, "plain")!;
     const sock = creatureSocket(plan, "ride", { frame: 30, fps: 30, gait: "idle", x: beast.x, y: beast.y, scale: creatureScaleFor(plan, beast.thingPx!), flip: false })!;
     const s = solve(r.pose), hip = { x: r.x + s.hip.x * r.scale, y: r.y + s.hip.y * r.scale };
     ok(!!r.ride && Math.hypot(hip.x - sock.x, hip.y - sock.y) < 4, `${id}: the rider's hip is on its back (${Math.hypot(hip.x - sock.x, hip.y - sock.y).toFixed(1)} px)`);
@@ -224,7 +220,7 @@ for (const carrier of Object.keys(CARRIER_RIDE) as Travel["carrier"][]) {
     for (const j of junk) { const p = fitRide({ ...POSES.sit }, j); if (!p || !finite(p)) threw = true; }
     seatRiders([], tr("rickshaw"), travelAt(tr("rickshaw"), 0, 1, 1));
     mountRiders({ shot: { binds: [{ kind: "ride", who: ["x"], on: "nobody" }] } as never, actors: [], things: new Map() }, 0, 1, 30, "x");
-    solveFig(fitRide({ ...POSES.sit }, RICKSHAW3_RIG, dimsOf(fig({ age: "child" }))), dimsOf(fig({ age: "child" })));
+    solveFig(fitRide({ ...POSES.sit }, rigFor(PIECES.rickshaw.spots!.driver.ride!, { x: 0, y: 0 }, 1, { x: 0, y: 0 }, 1, 1, 0), dimsOf(fig({ age: "child" }))), dimsOf(fig({ age: "child" })));
     void BASE_DIMS;
   } catch (e) { threw = true; console.log(e); }
   ok(!threw, "junk rides and binds never throw or make NaN");

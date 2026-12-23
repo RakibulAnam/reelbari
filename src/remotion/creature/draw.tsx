@@ -10,9 +10,8 @@ import { poseCreature } from "./pose";
 import type { CreatureFrame, CreaturePlan } from "./types";
 
 /**
- * Draws a CreaturePlan as SVG at a frame, in its art style (or `style`). The marks are painted as Flat Cartoon paints
- * them (a fill and an even ink edge); Stickman and Notebook Doodle redraw every mark in their own pen through the
- * stage's restyle, the same pens as the people, places and props, so a creature never looks pasted in.
+ * Draws a CreaturePlan as SVG at a frame, in its art style (or `style`). The marks are painted plainly (a fill
+ * and an even ink edge); each art style redraws every mark in its own pen through the stage's restyle, the same pens as the people, places and props, so a creature never looks pasted in.
  *
  * Placement: the creature's ground point (between its feet) goes to (x, y); it faces right unless `flip`. Talking:
  * give `talk` (0..1) from the stage, or `speech` (the line's words and frames) and the mouth lip-syncs itself.
@@ -35,7 +34,7 @@ export type CreatureDrawProps = {
   flip?: boolean;
   rotate?: number;
   style?: string;
-  /** the ink line width in rig units (Flat Cartoon); default 4 */
+  /** the ink line width in rig units; default 4 */
   lw?: number;
   noShadow?: boolean;
   uid?: string;
@@ -92,7 +91,7 @@ export const CreatureDraw: React.FC<CreatureDrawProps> = ({ plan, frame = 0, fps
   let t = ok(talk, 0), shape: "A" | "E" | "O" | "M" = "A";
   if (speech && typeof speech.text === "string") { const m = mouthAtFrame(speech.text, fr0, ok(speech.start, 0), speech.end, ok(fps, 30)); t = Math.max(t, m.open); shape = m.shape; }
   const fr = poseCreature(plan, { frame: fr0, fps, gait: gait ?? plan.gait, speed, phase, mood, talk: t, shape });
-  const st = style ?? (isThreeD(plan.style) ? "flatCartoon" : plan.style);
+  const st = style ?? (isThreeD(plan.style) ? "plain" : plan.style);
   const id = `${uid.replace(/[^a-zA-Z0-9_]/g, "")}k`;
   const k = ok(scale, 1);
   const outer = `translate(${f(ok(x, 0))} ${f(ok(y, 0))})${ok(rotate, 0) ? ` rotate(${f(rotate)})` : ""} scale(${f(flip ? -k : k)} ${f(k)})`;

@@ -8,7 +8,7 @@
  *    cut by the frame;
  *  - on a ride, somebody blocked on the driver's seat who is not riding it (hands on the bar, feet on the pedals);
  *  - (reported, not failed) a face cut by the frame edge, feet cut, a speaker off screen.
- * It ignores crowds, VFX and overlays, and the 3D Toon World stage.
+ * It ignores crowds, VFX and overlays, and the 3D styles (their people stand at different depths).
  *   npm run check:overlap                         the showcase reels and the built-in cases must be clean
  *   npm run check:overlap -- <timeline.json>...   a report on saved timelines (every issue, by scene)
  *   npm run check:overlap -- --all                a report on every saved 2D timeline under test-videos/
@@ -17,6 +17,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
+import { isThreeD } from "../src/remotion/looks";
 import { computeTimelineMeta } from "../src/remotion/meta";
 import { artStyle } from "../src/remotion/stage/styles";
 import { DIM, solve } from "../src/remotion/stage/rig";
@@ -45,7 +46,7 @@ const shareOf = (a: Rect, of: Rect) => overlapArea(a, of) / Math.max(1, rectArea
 
 export function measure(reel: string, tl: SceneTimeline, step = 0.25): { issues: Issue[]; samples: number; zoom: number[] } {
   const issues: Issue[] = [], zoom: number[] = [];
-  if (!tl.staging || tl.template === "toonWorld") return { issues, samples: 0, zoom };
+  if (!tl.staging || isThreeD(tl.template)) return { issues, samples: 0, zoom };
   const style = artStyle(tl.template), headK = style.head, fps = tl.fps || 30;
   const meta = computeTimelineMeta(tl, null);
   let from = 0, samples = 0;
@@ -191,7 +192,7 @@ function cases() {
   for (const [who, a, b] of [["ma", "right", "left"], ["leo", "offLeft", "right"]] as const) {
     let tl: SceneTimeline | null = null;
     try {
-      tl = reelOf("flatCartoon", [{ cam: [{ t: 0, size: "wide" }], actors: { tania: [{ t: 0, at: "center" }], [who]: [{ t: 0, at: a }, { t: 0.1, at: b, walk: true }] } }]);
+      tl = reelOf("rubberHose", [{ cam: [{ t: 0, size: "wide" }], actors: { tania: [{ t: 0, at: "center" }], [who]: [{ t: 0, at: a }, { t: 0.1, at: b, walk: true }] } }]);
     } catch (e) { ok(false, `case walk ${a}->${b}: ${(e as Error).message}`); continue; }
     const m = measure(`case walk ${a}->${b}`, tl, 1 / 15);
     ok(!m.issues.some((x) => x.kind === "face-overlap"), `a walk ${a} -> ${b} past somebody at center keeps off their face: ${m.issues.filter((x) => x.kind === "face-overlap").map((x) => x.msg)[0] ?? ""}`);
@@ -217,7 +218,7 @@ if (files.length || args.includes("--all")) {
   for (const f of list) {
     let tl: SceneTimeline;
     try { tl = SceneTimelineSchema.parse(JSON.parse(readFileSync(f, "utf8"))); } catch { console.log(`# ${f}: not a timeline`); continue; }
-    if (!tl.staging || tl.template === "toonWorld") continue;
+    if (!tl.staging || isThreeD(tl.template)) continue;
     const m = measure(f, tl, step);
     report(f, m);
     all.push(...m.issues);

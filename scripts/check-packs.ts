@@ -70,7 +70,7 @@ ok(unknown.length === 0, `pack recipes name only real parts${unknown.length ? `:
 
 // ───────────── 3. plans and drawings ─────────────
 let quiet = 0, varied = 0, drawn = 0;
-const styles = ["flatCartoon", "stickman", "notebookDoodle"];
+const styles = ["plain", "lightShadow", "notebookDoodle"];
 for (const id of recipeIds) {
   const a = placeForPack(id, { seed: 1 }), b = placeForPack(id, { seed: 1 });
   if (fp(a) !== fp(b)) ok(false, `${id} is deterministic`);
@@ -97,7 +97,7 @@ for (const p of PACK_PARTS) {
   try {
     const plan = placeFor("abstract_void", { seed: 1 });
     plan.layers = [{ name: p.layer, depth: 1, items: [{ part: p.id, x: 540, y: 1240, s: 1, v: 0.37, ...(p.strip ? { w: 1080 } : {}) }] }];
-    const svg = renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PlaceLayer, { plan, frame: 10, style: "flatCartoon", uid: "p" })));
+    const svg = renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PlaceLayer, { plan, frame: 10, style: "plain", uid: "p" })));
     if (svg.length > 300) partsDrawn++; else console.log(`   part ${p.id} draws little`);
   } catch (e) { console.log(`   part ${p.id} threw ${(e as Error).message}`); }
 }
@@ -107,7 +107,7 @@ ok(partsDrawn === PACK_PARTS.length, `every pack art part draws (${partsDrawn}/$
 const po70 = placeFor("post_office", { seed: 3, year: 1975 }), po20 = placeFor("post_office", { seed: 3, year: 2022 });
 ok(partsOf(po70).includes("bulb_bare") && !partsOf(po70).includes("tube_light"), "post office 1975: a bare bulb, no tube light");
 ok(partsOf(po20).includes("tube_light") && !partsOf(po20).includes("bulb_bare"), "post office 2022: tube lights, no bare bulb");
-const draw = (p: PlacePlan) => renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PlaceLayer, { plan: p, frame: 30, style: "flatCartoon", uid: "e" })));
+const draw = (p: PlacePlan) => renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PlaceLayer, { plan: p, frame: 30, style: "plain", uid: "e" })));
 ok(draw(po70) !== draw({ ...po70, mods: { ...po70.mods, year: 2022 } }), "the post office counter itself redraws by year (grille → token screen)");
 ok(placeFor("post_office", { seed: 3 }).mods.year === 1978, "the post office defaults to the 1970s");
 ok(placeFor("medieval_village", { seed: 2 }).mods.year < 1500 && placeFor("medieval_village", { seed: 2 }).mods.culture === "global", "world packs plan in their era and draw no Bangla signs");
@@ -172,5 +172,5 @@ noThrow("packLook(junk)", () => { packLook(null, "court_room"); packLook("x", nu
 noThrow("packPropFor(junk)", () => { packPropFor(undefined); packPropFor({}, { packs: [1, 2] as unknown as string[] }); packPropFor("pack_papyrus", { state: { lit: "yes" } as never }); });
 
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nall pack checks passed");
-console.log("note: Toon World (3D) draws a pack's places through stage3d/place3.ts (usePhase7); the pack's grade, music and ambience are still data only.");
+console.log("note: a pack's grade, music and ambience are still data only.");
 process.exit(failed ? 1 : 0);

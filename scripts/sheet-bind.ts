@@ -2,7 +2,7 @@
  * A look at binds, carries and 2D grapples (MASTER §6 item 24): twenty small scenes per art style drawn with the
  * real art-style shell and actors, each body posed by the real solver (grapple.ts linksAt + bind.ts applyBinds),
  * with the contact bus's landings marked by a star. One PNG sheet per style, by the headless Chrome Remotion ships.
- *   npx tsx scripts/sheet-bind.ts [outDir] [flatCartoon|notebookDoodle|stickman …]
+ *   npx tsx scripts/sheet-bind.ts [outDir] [rubberHose|notebookDoodle|lightShadow …]
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -19,7 +19,7 @@ import type { Bind, Combat } from "../src/remotion/stage/types";
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const outDir = args[0] || "test-videos/bind";
-const templates = args.length > 1 ? args.slice(1) : ["flatCartoon", "notebookDoodle", "stickman"];
+const templates = args.length > 1 ? args.slice(1) : ["rubberHose", "notebookDoodle", "lightShadow"];
 
 // a cast that does not all look the same: builds, ages, lungi, saree, panjabi, hijab, school uniform
 const C = (id: string, o: Partial<Character>): Character => ({ id, name: id, gender: "male", age: "adult", skin: "#c98f62", hair: "short", hairColor: "#1f1612", top: "shirt", topColor: "#3f6fb5", bottom: "pants", bottomColor: "#3b3f52", outer: null, extras: [], build: "average", voice: "", ...o }) as Character;

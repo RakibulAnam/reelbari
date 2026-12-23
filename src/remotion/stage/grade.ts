@@ -74,10 +74,10 @@ export function weatherIntensityOn(shot: { weatherIntensity?: unknown; curves?: 
 }
 
 /** which hand draws the picture: the 2D styles each take a grade or a tone in their own way */
-export type StyleKey = "flat" | "stick" | "doodle";
+export type StyleKey = "flat" | "doodle";
 export const styleKeyOf = (template: string | undefined): StyleKey => handOf(template);
 /** how strongly each style takes a colour grade: paint takes it fully, a page of pen lines only a little */
-export const GRADE_K: Record<StyleKey, { tint: number; dark: number }> = { flat: { tint: 1, dark: 1 }, doodle: { tint: 0.7, dark: 0.75 }, stick: { tint: 0.55, dark: 0.85 } };
+export const GRADE_K: Record<StyleKey, { tint: number; dark: number }> = { flat: { tint: 1, dark: 1 }, doodle: { tint: 0.7, dark: 0.75 } };
 
 export type ToneLook = {
   /** a CSS filter for the picture ("" none) */
@@ -92,15 +92,15 @@ const NO_TONE: ToneLook = { filter: "", tint: "#ffffff", tintOp: 0, vignette: 0 
 /**
  * The tone's look hooks (MASTER §1.7.8): horror drains colour and closes in the edges; comedy turns the colour
  * up; grave is muted; warm is a touch golden. Only for a reel that names its tone: a reel with none was always
- * drawn plain, and stays that way. A stickman page has almost no colour to drain, so horror greys its paper instead.
+ * drawn plain, and stays that way.
  */
 export function toneLook(tone: ToneNow | undefined, named: boolean, style: StyleKey): ToneLook {
   if (!named || !tone) return NO_TONE;
-  const k = style === "flat" ? 1 : style === "doodle" ? 0.8 : 0.6;
+  const k = style === "flat" ? 1 : 0.8;
   const f = (sat: number, con = 1, bri = 1, sep = 0) => [Math.abs(sat - 1) > 0.005 ? `saturate(${(1 + (sat - 1) * k).toFixed(3)})` : "", Math.abs(con - 1) > 0.005 ? `contrast(${(1 + (con - 1) * k).toFixed(3)})` : "", Math.abs(bri - 1) > 0.005 ? `brightness(${(1 + (bri - 1) * k).toFixed(3)})` : "", sep ? `sepia(${(sep * k).toFixed(3)})` : ""].filter(Boolean).join(" ");
   // a ghost comedy is still a comedy: its colours and faces stay readable
-  if (tone.horror && tone.register === "comic") return { filter: f(0.78, 1.05, 1.04), tint: style === "stick" ? "#9aa3b5" : "#4a5a86", tintOp: style === "stick" ? 0.2 : 0.08, vignette: 0.32 };
-  if (tone.horror) return { filter: f(0.42, 1.1, 0.9), tint: style === "stick" ? "#9aa3b5" : "#4a5a86", tintOp: style === "stick" ? 0.35 : 0.2, vignette: 0.6 };
+  if (tone.horror && tone.register === "comic") return { filter: f(0.78, 1.05, 1.04), tint: "#4a5a86", tintOp: 0.08, vignette: 0.32 };
+  if (tone.horror) return { filter: f(0.42, 1.1, 0.9), tint: "#4a5a86", tintOp: 0.2, vignette: 0.6 };
   switch (tone.register) {
     case "comic": return { filter: f(1.3, 1.04), tint: "#ffffff", tintOp: 0, vignette: 0 };
     case "warm": return { filter: f(1.08, 1, 1.02, 0.14), tint: "#ffe2b8", tintOp: 0.08, vignette: 0.12 };

@@ -1,5 +1,5 @@
 import React from "react";
-import { LOOKS, styleIdOf } from "../looks";
+import { styleLook } from "../looks";
 
 /**
  * Drawing kit for the screen close-up (ScreenLayer): small maths, colour helpers, the per-style look, the status
@@ -37,10 +37,9 @@ export const lum = (hex: string) => {
   const c = rgb(hex).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
-export const grey = (hex: string) => { const [r, g, b] = rgb(hex); const v = 0.3 * r + 0.59 * g + 0.11 * b; return toHex([v, v, v]); };
 
 // ───────────── the look of each art style ─────────────
-export type Style = "toon" | "flat" | "stick" | "ink";
+export type Style = "toon" | "flat" | "ink";
 export type Look = {
   style: Style;
   /** outline colour and width */
@@ -52,7 +51,7 @@ export type Look = {
   light: string;
   dark: string;
 };
-export const lookOf = (template: string): Look => LOOKS[styleIdOf(template) ?? "toonWorld"].screen;
+export const lookOf = (template: string): Look => styleLook(template).screen;
 
 // ───────────── text ─────────────
 /** splits text into lines of about `max` characters (word wrap; a long word is cut) */

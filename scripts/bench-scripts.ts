@@ -19,16 +19,16 @@ const PRICE: Record<string, [number, number]> = {
   "google/gemini-3.8-flash": [0.825, 4.125],
 };
 export const IDEAS: [string, TemplateId][] = [
-  ["জামাই শ্বশুরবাড়ি গেছে মজার ভিডিও", "flatCartoon"],
-  ["অফিসের বস আর কর্মচারী", "flatCartoon"],
-  ["ভূতের গল্প হাসির", "toonWorld"],
-  ["পরীক্ষার আগের রাত", "stickman"],
-  ["বাজারে দরদাম", "flatCartoon"],
+  ["জামাই শ্বশুরবাড়ি গেছে মজার ভিডিও", "rubberHose"],
+  ["অফিসের বস আর কর্মচারী", "rubberHose"],
+  ["ভূতের গল্প হাসির", "retro3d"],
+  ["পরীক্ষার আগের রাত", "lightShadow"],
+  ["বাজারে দরদাম", "rubberHose"],
   ["চা কেন ঘুম তাড়ায়", "notebookDoodle"],
-  ["মোবাইল আসক্তি", "toonWorld"],
-  ["ঈদের সালামি", "flatCartoon"],
-  ["লোডশেডিং", "stickman"],
-  ["বিয়ের ঘটক", "flatCartoon"],
+  ["মোবাইল আসক্তি", "retro3d"],
+  ["ঈদের সালামি", "rubberHose"],
+  ["লোডশেডিং", "lightShadow"],
+  ["বিয়ের ঘটক", "rubberHose"],
 ];
 const cost = (us: Usage[]) => us.reduce((s, u) => s + (u.inTok * (PRICE[u.model]?.[0] ?? 0) + u.outTok * (PRICE[u.model]?.[1] ?? 0)) / 1e6, 0);
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;

@@ -3,7 +3,7 @@ import type { Thing, ThingPart } from "../schema";
 /**
  * How a designed thing is DRAWN, as plain data: for every part an outline, what is painted inside it (the
  * colour, a pattern, a soft shade, a highlight) and the pen that goes round it, in a style's own medium. The 2D
- * stage turns this into SVG and Toon World paints the same list onto a card, so a football is the same football
+ * stage turns this into SVG, so a football is the same football
  * in every art style and no style has a drawing of its own to keep up to date. No React, no DOM: pure numbers.
  */
 export type Medium = {
@@ -11,21 +11,18 @@ export type Medium = {
   ink: string;
   /** the heaviest outline, in stage px (a small prop gets a little less, so it never clogs) */
   line: number;
-  /** solid paint (cartoon), a swipe of highlighter under a pen line (notebook), or pale paper under an ink line (stickman) */
-  fill: "solid" | "tint" | "paper";
+  /** solid paint (cartoon) or a swipe of highlighter under a pen line (notebook) */
+  fill: "solid" | "tint";
   /** draw outlines */
   outline: boolean;
   /** (older styles) a highlight on round bodies; the shading below is automatic */
   shade: boolean;
   /** the page / paper colour */
   paper: string;
-  /** outlines in a darker shade of each part's own colour instead of ink */
-  selfInk?: boolean;
   /** a style whose material is not paint (thread) redraws the finished parts itself (thing.tsx); `k`: stage px to a canvas unit */
   sew?: (drawing: unknown, k: number) => unknown;
 };
 
-const FONT = `"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif`;
 const hexToRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 export const mix = (a: string, b: string, t: number) => {
   const A = hexToRgb(a), B = hexToRgb(b);
@@ -120,9 +117,6 @@ function outlineOf(p: ThingPart, seed: number): { path: Pth; evenodd?: boolean }
   }
 }
 
-/** The outline of a part as an SVG path (null for a line, an arc, a word). */
-export const partOutline = (p: ThingPart, seed = 0): string | null => outlineOf(p, seed)?.path.d() ?? null;
-
 export type Item =
   | { k: "path"; d: string; fill?: string; stroke?: string; sw?: number; op?: number; evenodd?: boolean; tx?: number; ty?: number }
   | { k: "text"; text: string; size: number; fill: string; stroke?: string; sw?: number; op?: number };
@@ -196,18 +190,18 @@ export function paintPart(p: ThingPart, medium: Medium, L: number, o: { seed?: n
   const light = lumOf(base);
   const c2raw = p.color2 ?? (light > 0.5 ? mix(base, "#000000", 0.4) : mix(base, "#ffffff", 0.5));
   const c2 = o.dim ? mix(c2raw, "#0b0d1a", o.dim) : c2raw;
-  const ink = medium.selfInk ? mix(base, "#000000", 0.45) : medium.ink;
+  const ink = medium.ink;
   const face = FACE.has(p.role), glow = p.role === "glow";
   // the pen: a little thinner on details, never thicker than a small part can carry
   const pen = Math.max(L * 0.35, Math.min(L * (p.role === "detail" || face ? 0.7 : 1), short * 0.2));
   const out: PartPaint = { clip: null, evenodd: false, under: [], inside: [], over: [] };
-  const paper = medium.fill === "paper", tint = medium.fill === "tint";
+  const tint = medium.fill === "tint";
   // what colour the paint is in this medium
-  const paintOf = (c: string) => (paper ? mix(c, medium.paper, lumOf(c) < 0.3 ? 0.3 : 0.62) : tint ? mix(c, medium.paper, lumOf(c) < 0.3 ? 0.25 : 0.42) : c);
+  const paintOf = (c: string) => (tint ? mix(c, medium.paper, lumOf(c) < 0.3 ? 0.25 : 0.42) : c);
 
   if (p.shape === "text") {
     const text = (p.text ?? "").trim();
-    if (text) out.over.push({ k: "text", text, size: Math.max(2, Math.min(h, (w / Math.max(1, [...text].length)) * 1.7)), fill: paper || tint ? mix(base, medium.ink, 0.5) : base });
+    if (text) out.over.push({ k: "text", text, size: Math.max(2, Math.min(h, (w / Math.max(1, [...text].length)) * 1.7)), fill: tint ? mix(base, medium.ink, 0.5) : base });
     return out;
   }
   if (OPEN.has(p.shape)) {
@@ -216,7 +210,7 @@ export function paintPart(p: ThingPart, medium: Medium, L: number, o: { seed?: n
     const thick = p.thick ?? (arc ? Math.max(1.2, L * 0.9) : Math.max(1.2, short));
     // a bar or a curved handle: its colour with the pen round it; too thin to fill, it is just a line
     if (medium.outline && !face && thick > L * 1.6) out.under.push({ k: "path", d, stroke: ink, sw: thick + pen * 2 }, { k: "path", d, stroke: paintOf(base), sw: thick });
-    else out.under.push({ k: "path", d, stroke: paper || tint ? ink : base, sw: Math.max(thick, L * 0.7) });
+    else out.under.push({ k: "path", d, stroke: tint ? ink : base, sw: Math.max(thick, L * 0.7) });
     return out;
   }
   const o2 = outlineOf(p, o.seed ?? 0);
@@ -224,21 +218,21 @@ export function paintPart(p: ThingPart, medium: Medium, L: number, o: { seed?: n
   const d = o2.path.d();
   out.clip = d; out.evenodd = !!o2.evenodd;
   if (glow) { out.under.push({ k: "path", d, fill: base, op: 0.4, evenodd: out.evenodd }); out.blur = Math.max(1, w * 0.12); return out; }
-  const tiny = short < 7, darkFace = p.role === "pupil" || p.role === "mouth" || p.role === "nose" || (p.role === "eye" && tiny);
-  const fill = paper ? (darkFace ? medium.ink : paintOf(base)) : tint ? (light > 0.9 ? medium.paper : paintOf(base)) : base;
+  const tiny = short < 7;
+  const fill = tint ? (light > 0.9 ? medium.paper : paintOf(base)) : base;
   // the paint: flat in a cartoon; on a notebook page the highlighter sits a little off the pen line
   if (tint && light <= 0.9 && !face) { out.under.push({ k: "path", d, fill: medium.paper, evenodd: out.evenodd }, { k: "path", d, fill, evenodd: out.evenodd, tx: Math.min(1.6, short * 0.08), ty: Math.min(1.2, short * 0.06), op: 0.9 }); }
   else out.under.push({ k: "path", d, fill, evenodd: out.evenodd });
   const solid = !o2.evenodd && !face && !tiny;
   if (solid) {
-    if (p.pattern && p.pattern !== "none") out.inside.push(...patternOf(p, paper || tint ? paintOf(mix(c2, "#000000", lumOf(c2) > 0.6 ? 0.25 : 0)) : c2, 1));
+    if (p.pattern && p.pattern !== "none") out.inside.push(...patternOf(p, tint ? paintOf(mix(c2, "#000000", lumOf(c2) > 0.6 ? 0.25 : 0)) : c2, 1));
     if (p.shape === "cylinder") {
       // the top of a can: a lighter disc, and a darker line where the side begins
       const e = rimOf(p), top = p.color2 && p.pattern === "none" ? paintOf(c2) : mix(fill, light > 0.6 ? "#000000" : "#ffffff", light > 0.6 ? 0.14 : 0.3);
       out.inside.push({ k: "path", d: new Pth().ellipse(w / 2, e, 0, -h / 2 + e).d(), fill: top, stroke: medium.outline ? ink : undefined, sw: pen * 0.7 });
     }
     const s = Math.min(7, Math.max(0.8, short * 0.13));
-    if (!paper && !tint && short >= 6) {
+    if (!tint && short >= 6) {
       // a soft shade down the lower right, a little light along the upper left
       out.inside.push({ k: "path", d: `M-300 -300H300V300H-300Z${o2.path.d(-s, -s)}`, fill: light < 0.25 ? "#000000" : mix(base, "#1a1030", 0.75), op: light < 0.25 ? 0.3 : 0.2, evenodd: true });
       if (short >= 10) out.inside.push({ k: "path", d: `M-300 -300H300V300H-300Z${o2.path.d(s * 0.55, s * 0.55)}`, fill: "#ffffff", op: light > 0.85 ? 0.5 : 0.16, evenodd: true });
@@ -250,13 +244,9 @@ export function paintPart(p: ThingPart, medium: Medium, L: number, o: { seed?: n
       for (let c = (w + h) * 0.66; c < w + h; c += step) hd += `M${n2(-w / 2 + c)} ${n2(-h / 2)}L${n2(-w / 2 + c - h)} ${n2(h / 2)}`;
       out.inside.push({ k: "path", d: hd, stroke: ink, sw: Math.max(0.35, L * 0.3), op: light < 0.3 ? 0.9 : 0.5 });
     }
-    if (!paper && !tint && short >= 12 && ROUNDED.has(p.shape)) {
+    if (!tint && short >= 12 && ROUNDED.has(p.shape)) {
       if (p.shape === "cylinder" || p.shape === "capsule" && h > w * 1.3) out.inside.push({ k: "path", d: new Pth().poly([[-w * 0.33, -h * 0.26], [-w * 0.22, -h * 0.26], [-w * 0.22, h * 0.3], [-w * 0.33, h * 0.3]], w * 0.05).d(), fill: "#ffffff", op: 0.32 });
       else { const hx = -w * 0.2, hy = -h * 0.23, a = -0.5, rx = w * 0.13, ry = h * 0.06, cs = Math.cos(a), sn = Math.sin(a); out.inside.push({ k: "path", d: `M${n2(hx - rx * cs)} ${n2(hy - rx * sn)}Q${n2(hx + ry * sn * 2)} ${n2(hy - ry * cs * 2)} ${n2(hx + rx * cs)} ${n2(hy + rx * sn)}Q${n2(hx - ry * sn * 2)} ${n2(hy + ry * cs * 2)} ${n2(hx - rx * cs)} ${n2(hy - rx * sn)}Z`, fill: "#ffffff", op: 0.38 }); }
-    }
-    if (paper && short >= 12 && light < 0.92) {
-      // line art: two short pen ticks where the light falls, instead of paint
-      out.inside.push({ k: "path", d: `M${n2(-w * 0.28)} ${n2(-h * 0.1)}L${n2(-w * 0.28)} ${n2(-h * 0.28)}M${n2(-w * 0.18)} ${n2(-h * 0.2)}L${n2(-w * 0.18)} ${n2(-h * 0.32)}`, stroke: "#ffffff", sw: Math.max(0.6, L * 0.6), op: 0.8 });
     }
   }
   if (medium.outline && !(p.role === "pupil")) {
@@ -343,53 +333,3 @@ export function scatterPieces(thing: Thing): { staying: ThingPart[]; flying: { p
   return { staying: some ? groups.filter((g) => !top(g)).flat() : [], flying: (some ? groups.filter(top) : groups).map(piece) };
 }
 
-// ───────────── a canvas (Toon World's cards) ─────────────
-type Ctx = CanvasRenderingContext2D;
-function drawItem(g: Ctx, it: Item, alpha: number) {
-  g.save();
-  g.globalAlpha = alpha * (it.op ?? 1);
-  if (it.k === "text") {
-    g.font = `700 ${it.size}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = it.fill; g.fillText(it.text, 0, it.size * 0.06);
-  } else {
-    if (it.tx || it.ty) g.translate(it.tx ?? 0, it.ty ?? 0);
-    const path = new Path2D(it.d);
-    if (it.fill) { g.fillStyle = it.fill; g.fill(path, it.evenodd ? "evenodd" : "nonzero"); }
-    if (it.stroke) { g.strokeStyle = it.stroke; g.lineWidth = it.sw ?? 1; g.stroke(path); }
-  }
-  g.restore();
-}
-/** Paints a thing's parts onto a canvas whose units are the thing's own (100 x 100, y down). */
-export function drawThing(g: Ctx, thing: Thing, medium: Medium, L: number, only?: (p: ThingPart) => boolean) {
-  const parts = expandThing(thing).parts;
-  g.lineJoin = "round"; g.lineCap = "round";
-  for (const { lead, kids } of clipGroups(parts)) {
-    if (only && !only(lead)) continue;
-    const place = (p: ThingPart) => { g.translate(p.x, p.y); g.rotate(((p.rot ?? 0) * Math.PI) / 180); };
-    const seed = hash(`${thing.id}-${Math.round(lead.w * 7 + lead.h * 13)}`) * 1000;
-    const pp = paintPart(lead, medium, L, { seed });
-    const alpha = lead.opacity ?? 1;
-    g.save(); place(lead);
-    if (pp.blur) g.filter = `blur(${pp.blur}px)`;
-    for (const it of pp.under) drawItem(g, it, alpha);
-    if (pp.clip && pp.inside.length) { g.save(); g.clip(new Path2D(pp.clip), pp.evenodd ? "evenodd" : "nonzero"); for (const it of pp.inside) drawItem(g, it, alpha); g.restore(); }
-    g.restore();
-    if (kids.length && pp.clip) {
-      // the clip is set in the lead's space, then the children are drawn in their own
-      g.save();
-      const was = g.getTransform();
-      place(lead); g.clip(new Path2D(pp.clip), pp.evenodd ? "evenodd" : "nonzero"); g.setTransform(was);
-      for (const kid of kids) {
-        const kp = paintPart(kid, medium, L, { seed });
-        g.save(); place(kid);
-        for (const it of kp.under) drawItem(g, it, kid.opacity ?? 1);
-        if (kp.clip && kp.inside.length) { g.save(); g.clip(new Path2D(kp.clip), kp.evenodd ? "evenodd" : "nonzero"); for (const it of kp.inside) drawItem(g, it, kid.opacity ?? 1); g.restore(); }
-        for (const it of kp.over) drawItem(g, it, kid.opacity ?? 1);
-        g.restore();
-      }
-      g.restore();
-    }
-    g.save(); place(lead);
-    for (const it of pp.over) drawItem(g, it, alpha);
-    g.restore();
-  }
-}

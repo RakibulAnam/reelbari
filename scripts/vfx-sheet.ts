@@ -1,6 +1,6 @@
 /**
- * A look at the stage's light, energy, weather, lifts and title cards (src/remotion/stage/vfx.tsx), in Toon World
- * and the flat cartoon: a small story built on the showcase fixtures' cast, staged through toStaging (so the
+ * A look at the stage's light, energy, weather, lifts and title cards (src/remotion/stage/vfx.tsx), in Retro 3D
+ * and the rubber hose cartoon: a small story built on the showcase fixtures' cast, staged through toStaging (so the
  * Director's lenient "at" form is checked too), rendered as stills at chosen frames.
  *  1. rain at a tea stall: steam from its counter, a dark-smoke bolt from the rival to the hero on the rickshaw,
  *     a shield raised against it, the rival's line in a bubble that goes when the line ends
@@ -20,12 +20,10 @@ const args = process.argv.slice(2);
 const video = args.includes("--video");
 const [outArg, ...only] = args.filter((a) => !a.startsWith("--"));
 const outDir = outArg || "test-videos/vfx-sheet";
-const styles = only.length ? only : ["toonWorld", "flatCartoon"];
+const styles = only.length ? only : ["retro3d", "rubberHose"];
 
 function build(style: string): { timeline: SceneTimeline; notes: string[] } {
-  const raw = JSON.parse(fs.readFileSync(`scripts/fixtures/showcase/${style}.timeline.json`, "utf8"));
-  // a fixture with no cast of its own borrows the flat cartoon's two
-  if ((raw.characters ?? []).length < 2) raw.characters = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8")).characters;
+  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
   const [hero, rival] = raw.characters.map((c: { id: string }) => c.id);
   const base = raw.scenes[0];
   const scene = (id: string, voiceover: string, sec: number, audio: number | null, speaker: string | null) => ({

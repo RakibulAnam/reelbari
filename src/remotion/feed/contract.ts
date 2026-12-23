@@ -26,7 +26,7 @@ export type ShowFormat = (typeof SHOW_FORMATS)[number];
 /** live: the inner clock runs with the outer one; offset: so many seconds ahead or behind; loop; still: one held frame */
 export const FEED_SYNCS = ["live", "offset", "loop", "still"] as const;
 /** a feed or panel may be drawn in another 2D art style than the reel's (a cartoon on the TV of a doodle reel) */
-export const LAYER_STYLES: Record<string, string> = { flat: "flatCartoon", flatcartoon: "flatCartoon", cartoon: "flatCartoon", doodle: "notebookDoodle", notebook: "notebookDoodle", notebookdoodle: "notebookDoodle", stick: "stickman", stickman: "stickman" };
+export const LAYER_STYLES: Record<string, string> = { flat: "plain", plain: "plain", cartoon: "plain", doodle: "notebookDoodle", notebook: "notebookDoodle", notebookdoodle: "notebookDoodle" };
 const CAM_SIZES = ["wide", "medium", "close", "two", "insert"] as const;
 const CAM_ANGLES = ["eye", "low", "high", "side"] as const;
 

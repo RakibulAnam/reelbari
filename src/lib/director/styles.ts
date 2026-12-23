@@ -22,7 +22,7 @@ export const UNIVERSAL_RULES = [
 
 /**
  * Formats: the shape of the story. Chosen from what the user asked for, independent of the art style
- * (a Flat Cartoon can tell a fact list, a Clay Pop reel can tell a story).
+ * (a Clay reel can tell a fact list, a Notebook Doodle can tell a story).
  */
 export type Format = { id: string; when: string; hook: string; structure: string[]; tone: string; ending: string };
 export const FORMATS: Format[] = [

@@ -1,8 +1,9 @@
 import React from "react";
-import type { Recipe } from "../../recipe";
-import { bodyOf, faceMarks, groupsOf, project, solve, unitPx, viewOf, type Acting, type Body, type Frame, type Mark, type P2, type P3, type Part, type Piece, type View } from "../../recipe";
+import type { Acting, Body, Frame, Mark, P2, P3, Part, Piece, Recipe, View } from "../../recipe";
 import type { ActorNow } from "../play";
+import type { ActorDraw } from "../rig";
 import { actingFor } from "./figure/acting";
+import { bodyOf, faceMarks, groupsOf, project, recipeOf, solve, unitPx, viewOf } from "./figure/late"; // the neutral pen is on every page, the recipe core is not
 import { melt, soft, straight } from "./figure/melt";
 
 /**
@@ -10,7 +11,7 @@ import { melt, soft, straight } from "./figure/melt";
  *
  *   const Actor = ({ d }) => { const fig = figureAt(d.now!); return <g>{fig.groups.map(paintOneGroup)}</g>; };
  *
- * Put the style's id in figure/uses.ts and the stage does the rest: `d.now` is filled in for EVERYBODY who acts, people
+ * The stage does the rest: `d.now` is filled in for EVERYBODY who acts, people
  * and creatures alike (granny, king, octopus, fox, teapot: all from their recipe), and the bubble, the camera and the
  * captions use the head as it is drawn.
  *
@@ -110,6 +111,9 @@ const KINDS: [RegExp, FigGroup["kind"]][] = [[/^torso/, "torso"], [/^head/, "hea
 const within = (l: readonly P2[], x: number, y: number): boolean => { let s = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) s = !s; } return s; };
 /** is this point inside a shape (its lines, even-odd) */
 export const inShape = (ls: readonly (readonly P2[])[], x: number, y: number): boolean => ls.reduce((s, l) => (within(l, x, y) ? !s : s), false);
+
+/** somebody drawn without a stage (a sheet, a picker): their recipe in the pose they were given */
+export const alone = (d: ActorDraw): FigNow => ({ recipe: recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });
 
 const recent = new Map<string, Fig>();
 /** The groups of one actor at one moment. Never throws on a recipe that was read by readRecipe. */

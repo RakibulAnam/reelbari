@@ -18,18 +18,17 @@ import {
  *   <TravelWorld part="front"/> → the poles and grass that whip past in front of everyone
  * or <VehicleWindow/> for the view from inside (the world drawn through the window holes of the interior), and
  * <PathPropView/> for a ball, a kite or a boat moving on a path in any set.
- * Every part is drawn from the same few shapes so it reads in the three 2D art styles; `look` picks the ink and
- * whether fills are solid (Flat Cartoon) or pale washes on paper (Stickman, Notebook Doodle).
+ * Every part is drawn from the same few shapes so it reads in every 2D art style; `look` picks the ink and
+ * whether fills are solid or pale washes on paper (Notebook Doodle).
  */
 
 // ───────────── colour ─────────────
 export type TravelLook = { ink: string; line: number; fill: "solid" | "pale"; paper: string; /** a style that draws what goes by itself (styles/common.tsx roadItem) */ item?: (it: TravelItem) => React.ReactNode | undefined };
-export const TRAVEL_LOOKS: Record<"flat" | "stick" | "doodle", TravelLook> = {
+export const TRAVEL_LOOKS: Record<"flat" | "doodle", TravelLook> = {
   flat: { ink: "#1d1b2e", line: 4, fill: "solid", paper: "#ffffff" },
-  stick: { ink: "#222222", line: 4, fill: "pale", paper: "#fbfaf5" },
   doodle: { ink: "#2b2b55", line: 3.5, fill: "pale", paper: "#fdf8ea" },
 };
-/** the look for an art style key (flatCartoon, stickman, notebookDoodle…); unknown keys draw flat */
+/** the look for an art style; unknown keys draw flat */
 export const travelLookFor = (style: string | undefined): TravelLook => TRAVEL_LOOKS[handOf(style)];
 
 type Pal = Record<"sky0" | "sky1" | "far" | "mid" | "leaf" | "leaf2" | "trunk" | "wall" | "wall2" | "roof" | "thatch" | "road" | "dash" | "verge" | "soil" | "water" | "water2" | "cloud" | "win" | "metal" | "sun" | "paddy", string>;

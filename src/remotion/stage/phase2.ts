@@ -6,7 +6,6 @@ import { POSES, blendPose, walkPose } from "./rig";
 import { footingAt, looseAt, type LooseNow } from "./setmotion";
 import { sunAt, type SunNow } from "./light2d";
 import { roomier } from "./styles/figure/ride";
-import { paintsRecipes } from "./styles/figure/uses";
 import { carrierAnchor, travelAt, type Travel, type TravelNow } from "./travel";
 import { busyArm, crankPhase, dimsFor, fitRide, rigFor, type RideRig } from "./ride";
 import { waterRegions, type WaterRegion } from "./waterplan";
@@ -57,7 +56,7 @@ export function phase2Of(pl: Play, template: string | undefined, fps: number, du
       regions = waterRegions(input, { level: lv, hint: { place: pl.plan.place, backdrop: place?.outdoor === false ? "none" : place && /river|ghat|beach|sea|pond/.test(place.recipe) ? (place.recipe.includes("beach") ? "sea" : "river") : pl.plan.backdrop, night: dark }, seed: pl.seed });
     } catch { regions = []; }
   }
-  const travel0 = shot.travel && typeof shot.travel === "object" && typeof shot.travel.carrier === "string" ? shot.travel : null, travel = travel0 && paintsRecipes(template) ? roomier(travel0) : travel0;
+  const travel0 = shot.travel && typeof shot.travel === "object" && typeof shot.travel.carrier === "string" ? shot.travel : null, travel = travel0 ? roomier(travel0) : travel0;
   let travelNow: TravelNow | null = null;
   if (travel) { try { travelNow = travelAt(travel, pl.shotT, sec, pl.seed); } catch { travelNow = null; } }
   const sun = place && !travel ? sunAt(pl.timeOfDay, { place: pl.plan.place }) : null;

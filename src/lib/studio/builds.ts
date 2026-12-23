@@ -78,7 +78,7 @@ HOW A PIECE IS BUILT
   counter: about 90 high; the block people are served over is in the FRONT of the depth, shelves or a back wall behind it; the keeper stands between.
   doorway: an opening 90 wide and at least 205 high that a person walks through: two posts and a lintel, an open door leaf at the side if you like. NO solid panel across the opening.
   wall, or a screen that hangs: build it from its own bottom edge (y = 0) and give "hangs" = how many cm above the floor its bottom is, 150 or more.
-- ${(WRITING[style] ?? WRITING.flatCartoon).build}
+- ${WRITING[style].build}
 
 ${ex.map((e) => `Example order: ${e.id}, "${e.what}", use ${e.use}\nExample answer: ${JSON.stringify(e)}`).join("\n")}
 

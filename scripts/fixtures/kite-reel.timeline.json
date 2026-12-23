@@ -2,7 +2,7 @@
  "version": 1,
  "title": "The Kite Up the Mango Tree",
  "language": "en",
- "template": "flatCartoon",
+ "template": "rubberHose",
  "aspectRatio": "9:16",
  "fps": 30,
  "theme": {
@@ -1187,7 +1187,7 @@
   "tone": "light, funny, warm",
   "format": "story",
   "people": "cast",
-  "style": "flatCartoon",
+  "style": "rubberHose",
   "scenes": [
    {
     "line": "Rafiq swore he feared nothing, not even heights.",

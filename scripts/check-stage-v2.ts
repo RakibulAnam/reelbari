@@ -44,7 +44,7 @@ export function checkContractV2(ok: Ok) {
   ok(Object.values(SAMPLE_TIMELINES).every((t) => noV2(plainStaging(SceneTimelineSchema.parse(t)))), "v2 back-compat: a direction without v2 fields gets none added");
 
   // ── a reel to direct: an adult and a young woman in a room ──
-  const tl = SceneTimelineSchema.parse(SAMPLE_TIMELINES.flatCartoon);
+  const tl = SceneTimelineSchema.parse(SAMPLE_TIMELINES.rubberHose);
   const [a, b] = tl.characters.map((c) => c.id);
   const room = { place: "room", light: "day", pieces: [{ id: "door", kind: "door", x: 86 }, { id: "sofa", kind: "sofa", x: 40 }, { id: "clock", kind: "clock", x: 60 }] };
   const base = (extra: Record<string, unknown>[] = [], top: Record<string, unknown> = {}) => ({
@@ -130,7 +130,7 @@ export function checkContractV2(ok: Ok) {
     ok(war.register === "heroic" && war.cap.people === 0 && war.locks.includes("era:war71") && kid.cap.people === 0 && kid.cap.objects === 2, "tone: a war71 shot and a child on screen cap what is shown on people, not how it feels");
     const def = playAll(tl, plain, 0).frames[0].tone;
     ok(def.preset === "comic" && def.register === "comic" && def.intensity === 1 && def.fx === "stars" && def.contact === "bounce", "tone: a reel with no tone plays comic × 1, with its defaults for effects and contact");
-    const kids = SceneTimelineSchema.parse(SAMPLE_TIMELINES.stickman);
+    const kids = SceneTimelineSchema.parse({ ...tl, characters: tl.characters.map((c) => ({ ...c, age: "child" })) });
     const ks = toStaging({ tone: "adventure", sets: [room], shots: kids.scenes.map(() => ({ set: 0, camera: [{ at: 0, shot: "wide" }], actors: [{ who: kids.characters[0].id, at: 0, spot: "left" }] })) }, kids).staging;
     ok(ks.tone?.preset === "adventure" && playAll(kids, ks, 0).frames[0].tone.cap.people === 0, "tone: the player caps a shot with a child in it");
   }
@@ -205,7 +205,7 @@ export function checkContractV2(ok: Ok) {
 
   // ── rules on grapples, minors and cloth ──
   {
-    const kids = SceneTimelineSchema.parse(SAMPLE_TIMELINES.stickman);
+    const kids = SceneTimelineSchema.parse({ ...tl, characters: tl.characters.map((c) => ({ ...c, age: "child" })) });
     const [k1, k2] = kids.characters.map((c) => c.id);
     const adultCast = { cast: [{ id: k1, minor: false }] };
     const dir = (top: Record<string, unknown>, shot: Record<string, unknown>) => ({ ...top, sets: [room], shots: kids.scenes.map((_, i) => ({ set: 0, camera: [{ at: 0, shot: "wide" }], actors: [{ who: k1, at: 0, spot: "left" }, { who: k2, at: 0, spot: "right" }], ...(i === 0 ? shot : {}) })) });

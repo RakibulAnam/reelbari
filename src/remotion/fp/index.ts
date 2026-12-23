@@ -4,7 +4,7 @@
  *   const plan = planFp({ sec: 4, props: [{ id: "cup", kind: "cup" }, { id: "kettle", kind: "kettle" }],
  *                         keys: [{ t: 0.1, d: 0.6, verb: "pour", hand: "R", with: "kettle", on: "cup" }],
  *                         look: povLook(character) });
- *   <FPLayer plan={plan} style="flatCartoon" />
+ *   <FPLayer plan={plan} style="plain" />
  *   <FPLayer scene={planTutorial("cha", { sec: 20 })} style="notebookDoodle" />
  *
  * Not yet wired into the stage (a shot with `pov: "fp"` and `hands` keys): the layer is ready for that, and

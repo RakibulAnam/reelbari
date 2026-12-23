@@ -14,7 +14,7 @@ let fails = 0;
 const ok = (cond: unknown, what: string) => { if (!cond) { fails++; console.error("FAIL", what); } };
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
-const styles = ["stickman", "flatCartoon", "notebookDoodle", "toonWorld"] as const;
+const styles = ["lightShadow", "rubberHose", "notebookDoodle", "retro3d"] as const;
 type Mut = [string, (st: Record<string, any>) => void];
 const muts: Mut[] = [
   ["sets:[{}]", (st) => { st.sets = [{}]; }],

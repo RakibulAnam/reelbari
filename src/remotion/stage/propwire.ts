@@ -83,7 +83,7 @@ export function heldScale(plan: PropPlan): number {
  * the socket a hand would use (its handle, else its grip, else its top). Binds and hands read these: a bind "on" the
  * kettle reaches for its handle, not the middle of the piece.
  */
-export function propSocketsOf(layout: Pick<Layout, "placed"> | null | undefined, things: ReadonlyMap<string, Thing> | undefined, style = "flatCartoon"): Record<string, { x: number; y: number }> {
+export function propSocketsOf(layout: Pick<Layout, "placed"> | null | undefined, things: ReadonlyMap<string, Thing> | undefined, style = "plain"): Record<string, { x: number; y: number }> {
   const out: Record<string, { x: number; y: number }> = {};
   try {
     for (const p of layout?.placed ?? []) {

@@ -8,8 +8,8 @@ import type { SupportItem } from "./plan";
  * What a declared surface stands on, drawn: a row of plastic chairs, a bench, a woven mat, a flight of ghat steps,
  * stadium stands, a launch deck with its railing, a bus or a train carriage under a roof full of people, a country
  * boat, a house under a roof, a bamboo bridge, a wall. A person is never drawn sitting on thin air (A9: the support
- * stays in frame). Drawn in stage px in each art style's own hand: flat colour with the dark outline, ballpoint and
- * highlighter on paper, or the stickman's thin grey diagram.
+ * stays in frame). Drawn in stage px in the shared kit's hands: flat colour with the dark outline, or ballpoint
+ * and highlighter on paper.
  */
 const FLAT_INK = "#1d1b2e", PEN = "#1f3aa0", PAPER = "#fbf6e6";
 type Pen = { shape: (d: string, col: string, key?: string | number) => React.ReactNode; line: (d: string, col: string, w: number, key?: string | number) => React.ReactNode; sw: number };
@@ -20,14 +20,6 @@ function penOf(style: StyleKey, dark: boolean, u: number): Pen {
     shape: (d, col, key) => <g key={key}><path d={d} fill={PAPER} stroke={PEN} strokeWidth={sw * 0.9} strokeLinejoin="round" /><path d={d} fill={col} opacity={0.42} transform={`translate(${(u * 1.2).toFixed(1)} ${(u * 0.9).toFixed(1)})`} style={{ mixBlendMode: "multiply" }} /></g>,
     line: (d, col, w, key) => <g key={key} fill="none" strokeLinecap="round"><path d={d} stroke={PEN} strokeWidth={w + sw * 1.4} /><path d={d} stroke={PAPER} strokeWidth={w} /><path d={d} stroke={col} strokeWidth={w} opacity={0.42} style={{ mixBlendMode: "multiply" }} /></g>,
   };
-  if (style === "stick") {
-    const grey = dark ? "#8f93a6" : "#8a8a92", page = dark ? "#14151c" : "#f3f2ee";
-    return {
-      sw,
-      shape: (d, _col, key) => <path key={key} d={d} fill={page} stroke={grey} strokeWidth={Math.max(2, sw * 0.8)} strokeLinejoin="round" />,
-      line: (d, _col, w, key) => <path key={key} d={d} fill="none" stroke={grey} strokeWidth={Math.max(2, Math.min(w, sw * 1.2))} strokeLinecap="round" />,
-    };
-  }
   return {
     sw,
     shape: (d, col, key) => <path key={key} d={d} fill={col} stroke={FLAT_INK} strokeWidth={sw} strokeLinejoin="round" />,
@@ -57,7 +49,7 @@ export function SupportArt({ item, style, dark }: { item: SupportItem; style: St
     case "mat": {
       const a = pointOn(s, 0, item.row), b = pointOn(s, 1, item.row), uu = a.unit, y = a.z, col = pickOf(s, ["#d9b25a", "#c9a24a", "#b8475a", "#5a8f6a"]);
       const x0 = a.x - 14 * uu, x1 = b.x + 14 * uu, d = 8 * uu;
-      const stripes = style === "stick" ? null : [...Array(Math.max(2, Math.round((x1 - x0) / (16 * uu))))].map((_, i, arr) => { const x = x0 + ((x1 - x0) * (i + 0.5)) / arr.length; return <path key={i} d={`M${f(x - 2 * uu)} ${f(y - d)} L${f(x + 2 * uu)} ${f(y + d)}`} stroke={style === "doodle" ? PEN : "#8a5a2a"} strokeWidth={Math.max(1.2, 0.8 * uu)} opacity={0.55} />; });
+      const stripes = [...Array(Math.max(2, Math.round((x1 - x0) / (16 * uu))))].map((_, i, arr) => { const x = x0 + ((x1 - x0) * (i + 0.5)) / arr.length; return <path key={i} d={`M${f(x - 2 * uu)} ${f(y - d)} L${f(x + 2 * uu)} ${f(y + d)}`} stroke={style === "doodle" ? PEN : "#8a5a2a"} strokeWidth={Math.max(1.2, 0.8 * uu)} opacity={0.55} />; });
       return <g>{P.shape(`M${f(x0 + 4 * uu)} ${f(y - d)} H${f(x1 - 4 * uu)} L${f(x1)} ${f(y + d)} H${f(x0)} Z`, col, "m")}{stripes}</g>;
     }
     case "steps": case "stands": {

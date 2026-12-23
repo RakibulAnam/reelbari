@@ -8,8 +8,8 @@ import { KitRegistry } from "./registry";
  * record per art part (family = its class A–L). They live in their own registry, `placeKit()`, so the engine
  * registry (`kit()`, whose count check:kit pins to the engine's own lists) is unchanged.
  *
- * Style claims are honest: every part draws in the three 2D styles (Flat Cartoon as painted, Stickman and
- * Notebook Doodle through their pens); Toon World has no 3D builder for them yet (MASTER §7.6 — later phase), so
+ * Style claims are honest: every part draws in every 2D style, through its pen; the 3D styles (stage3d/setting3.ts)
+ * build only the commonest parts, so
  * a P0 part reports that gap through recordProblems, and check:place lists it as the known 3D gap.
  */
 const STYLES_2D = STYLE_IDS.filter((s) => !LOOKS[s].threeD);

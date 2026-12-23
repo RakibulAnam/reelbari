@@ -3,7 +3,7 @@ import { SOUND_TIERS } from "../stage/types";
 
 /**
  * The catalogue record (MASTER §1.2 "Catalogue" spine, §1.5 contract 1, 08 §5.1): one record per thing in the kit,
- * so the director can ask "what is there for a 1971 village at night, in Flat Cartoon?" instead of reading a
+ * so the director can ask "what is there for a 1971 village at night, in Notebook Doodle?" instead of reading a
  * hard-coded list. A record never draws anything. It says what the part is, which eras and cultures it belongs to,
  * where people can use it (spots and sockets), which states it can be in, which art styles can draw it, and
  * under which licence it may be used and shown.

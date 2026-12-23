@@ -4,7 +4,7 @@ import { alongTrack, navTrack } from "../stage/nav";
 import { hash32, rand, rng } from "../stage/seed";
 import { autoSurface, depthScale, findSurface, placeDecl, readSurfaces, slotsOn, surfacesOf, unitAt, type Pt, type Support, type Surface, type SurfaceDecl } from "../stage/surfaces";
 import type { Crowd, CrowdKey } from "../stage/types";
-import { fromHsl, hsl, parse } from "../stage/restyle";
+import { hsl, parse } from "../stage/restyle";
 import { EDGE_POSES, FRAMES, VEHICLE_LEN, type Pose, type Vehicle } from "./cards";
 import { BODY_TYPES, POOLS, poolPick, type BodyType, type Outfit, type Pool } from "./pools";
 
@@ -98,12 +98,6 @@ const marker = (c: string): string => {
   if (s < 0.16) return l < 0.5 ? "#b9c0d6" : "#dfe2ec";
   return h < 25 || h >= 335 ? "#ff8fa3" : h < 45 ? "#ffb86b" : h < 70 ? "#ffe45c" : h < 170 ? "#9fe6a0" : h < 260 ? "#8fc8ff" : "#c9a6ff";
 };
-/** the stickman's one line colour per person: the most colourful thing they wear; pale clothes get a seeded hue, softly */
-const ownLine = (cs: string[], dark: boolean, hue: number) => {
-  const best = cs.map((c) => parse(c)).filter((x): x is [number, number, number] => !!x).map((rgb) => hsl(rgb)).sort((a, b) => b[1] - a[1])[0] ?? [hue, 0, 0.5];
-  const pale = best[1] < 0.18;
-  return fromHsl(pale ? hue : best[0], pale ? 0.32 : Math.max(0.5, Math.min(0.85, best[1] + 0.2)), dark ? 0.7 : 0.38);
-};
 const haze = (c: string, k: number, to: [number, number, number]) => {
   const rgb = parse(c) ?? [150, 150, 150];
   return `rgb(${rgb.map((v, i) => Math.round(v + (to[i] - v) * k)).join(",")})`;
@@ -111,11 +105,10 @@ const haze = (c: string, k: number, to: [number, number, number]) => {
 function colours(pool: Pool, seed: number, salt: string): Record<string, string> {
   const pk = (list: string[], w: string) => list[Math.floor(rand(seed, `${salt}.${w}`) * list.length) % list.length];
   const top = pk(pool.palette.top, "top"), bot = pk(pool.palette.bottom, "bot"), acc = pk(pool.palette.acc, "acc");
-  const skin = pk(pool.palette.skin, "skin"), hair = pk(pool.palette.hair, "hair"), hue = Math.floor(rand(seed, `${salt}.hue`) * 360);
+  const skin = pk(pool.palette.skin, "skin"), hair = pk(pool.palette.hair, "hair");
   return {
     "--top": top, "--bot": bot, "--acc": acc, "--skin": skin, "--hair": hair,
     "--htop": marker(top), "--hbot": marker(bot), "--hacc": marker(acc), "--hhair": "#b9c0d6",
-    "--ln": ownLine([top, acc, bot], false, hue), "--lnd": ownLine([top, acc, bot], true, hue),
     "--sil": haze(top, 0.62, [120, 134, 168]), "--sild": haze(top, 0.7, [40, 46, 70]),
   };
 }

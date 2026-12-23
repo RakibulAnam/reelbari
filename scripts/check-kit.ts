@@ -1,19 +1,18 @@
 /**
  * Checks the kit catalogue (src/remotion/kit) without drawing anything:
  *  - every part the engine can draw has exactly one record, and the record points back at the engine's own key;
- *  - the style claims are true (the 2D piece art and the Toon World builders cover every piece);
- *  - the catalogue passes its own CI rules (licence filled, credits for CC BY, P0 parts in all four styles);
+ *  - the style claims are true (the 2D piece art and the 3D builders cover every piece);
+ *  - the catalogue passes its own CI rules (licence filled, credits for CC BY, P0 parts in every style);
  *  - the era filter keeps generic parts in every era and modern things out of old stories, per shot;
  *  - culture, tag, text, licence and review-status queries do what the director expects;
  *  - junk records and junk queries are repaired or ignored, never thrown.
  *   npm run check:kit   (or: npx tsx scripts/check-kit.ts)
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { SCREEN_DEVICES, SCREEN_ITEMS } from "../src/remotion/schema";
 import { BACKDROPS, LIGHTS, PIECES } from "../src/remotion/stage/catalog";
 import { readEras } from "../src/remotion/stage/eras";
 import { ART } from "../src/remotion/stage/pieces";
+import { PIECES as PIECES3 } from "../src/remotion/stage3d/pieces3";
 import { ACTS, HOLDS, MOODS, POSES } from "../src/remotion/stage/rig";
 import { ACTION_KINDS, EMOTES, VFX_KINDS, WEATHERS, type Staging } from "../src/remotion/stage/types";
 import {
@@ -52,17 +51,12 @@ ok(K.get("PIECE.DOOR")?.id === "piece.door", "get() is case-insensitive");
 
 // ───────────── 2. the style claims are true ─────────────
 const art2d = new Set(Object.keys(ART));
-const world = readFileSync(join(process.cwd(), "src/remotion/stage3d/world.ts"), "utf8");
-const block = world.slice(world.indexOf("const PIECE3"), world.indexOf("\n};", world.indexOf("const PIECE3")));
-const art3d = new Set([...block.matchAll(/^ {2}([a-zA-Z]+): /gm)].map((m) => m[1]));
-ok(art3d.size >= 10, `found the Toon World piece builders (${art3d.size})`);
 for (const r of K.query({ kind: "piece" })) {
   // a designed "thing" is drawn from its own parts in every style, not from the fixed piece art
-  const in2d = r.ref === "thing" ? true : art2d.has(r.ref);
-  const in3d = r.ref === "thing" ? world.includes('"thing"') : art3d.has(r.ref);
+  const in2d = r.ref === "thing" || art2d.has(r.ref), in3d = r.ref === "thing" || r.ref in PIECES3;
   if (!(in2d && in3d) || r.styles.length !== STYLE_IDS.length) ok(false, `piece ${r.ref} is drawn in every style it claims (2D ${in2d}, 3D ${in3d})`);
 }
-ok(true, "every piece claiming four styles has 2D art and a Toon World builder");
+ok(true, "every piece has 2D art and a 3D builder");
 
 // ───────────── 3. CI rules ─────────────
 const probs = K.problems();
@@ -116,7 +110,7 @@ ok(K.query({ text: "riksha" })[0]?.id === "piece.rickshaw", "lexical: the alias 
 ok(K.query({ text: "রিকশা" })[0]?.id === "piece.rickshaw", "lexical: the Bangla name finds the rickshaw");
 ok(K.query({ text: "tea" }).some((r) => r.id === "piece.stall"), "lexical: 'tea' finds the tea stall by tag");
 ok(K.query({ text: "zzzqqq" }).length === 0, "lexical: nonsense finds nothing");
-ok(K.query({ style: "stickman" }).length === K.size, "every engine part is available in Stickman");
+ok(K.query({ style: "lightShadow" }).length === K.size, "every engine part is available in Light and Shadow");
 const sl = K.shortlist({ kind: "piece", culture: "bd", era: "war71", tags: ["outdoor"] }, 5);
 ok(sl.length === 5 && sl.every((l) => l.includes(" — ")), "shortlist gives at most n described lines");
 ok(K.shortlist({ kind: "piece", text: "door" }, 3)[0].startsWith("door — ") && K.shortlist({ text: "door" })[0].includes("can: open, knock"), "shortlist lines carry spots and what a piece can do");
@@ -144,7 +138,7 @@ ok(K.query({ era: { year: NaN } }).length === K.size, "a junk era ask admits eve
 const R = new KitRegistry(engineRecords());
 const rn: string[] = [];
 const added = R.register([
-  { id: "prop.hookah", kind: "prop", eras: ["sultanate_mughal"], tags: ["smoke"], culture: { regions: ["bd"], pack: "mughal_bengal", status: "reviewed" }, licence: { licence: "cc_by", source: "Poly Pizza", attribution: "Hookah by A. Maker (CC BY)" }, styles: ["toonWorld"] },
+  { id: "prop.hookah", kind: "prop", eras: ["sultanate_mughal"], tags: ["smoke"], culture: { regions: ["bd"], pack: "mughal_bengal", status: "reviewed" }, licence: { licence: "cc_by", source: "Poly Pizza", attribution: "Hookah by A. Maker (CC BY)" }, styles: ["retro3d"] },
   { id: "prop.draft_thing", kind: "prop", culture: { regions: ["bd"], pack: "new_pack", status: "draft" }, licence: { licence: "own", source: "t" } },
   { id: "prop.revoked_thing", kind: "prop", culture: { regions: ["bd"], pack: "old_pack", status: "revoked" }, licence: { licence: "own", source: "t" } },
   { id: "prop.nc_thing", kind: "prop", licence: { licence: "own", source: "t", commercial: false, browser_ok: false } },
@@ -161,10 +155,10 @@ ok(R.credits(["prop.hookah", "piece.door", "nope"]).join() === "Hookah by A. Mak
 const hp = recordProblems(R.get("prop.hookah")!);
 ok(hp.length === 0, "a P1 CC BY part with a credit passes CI");
 ok(recordProblems(readRecord({ id: "p.c", kind: "prop", licence: { licence: "cc_by", source: "t" } })!).some((p) => p.includes("credit")), "CI fails CC BY without a credit string");
-ok(recordProblems(readRecord({ id: "p.p0", kind: "prop", priority: "P0", styles: ["flatCartoon"], licence: { licence: "own", source: "t" } })!).some((p) => p.includes("missing styles")), "CI fails a P0 part missing styles");
+ok(recordProblems(readRecord({ id: "p.p0", kind: "prop", priority: "P0", styles: ["rubberHose"], licence: { licence: "own", source: "t" } })!).some((p) => p.includes("missing styles")), "CI fails a P0 part missing styles");
 ok(recordProblems(R.get("sfx.knock")!).some((p) => p.includes("mic")), "CI fails a recorded sound with no mic");
 ok(recordProblems(R.get("prop.draft_thing")!).length === 0 && recordProblems(readRecord({ id: "p.k", kind: "prop", culture: { pack: "x" }, licence: { licence: "own", source: "t" } })!).some((p) => p.includes("review status")), "CI fails a pack part with no review status");
-ok(R.get("prop.hookah")!.styles.join() === "toonWorld", "styles keep only real style ids");
+ok(R.get("prop.hookah")!.styles.join() === "retro3d", "styles keep only real style ids");
 
 if (failed) { console.log(`\n${failed} kit check(s) failed`); process.exit(1); }
 console.log(`\nAll kit checks passed (${K.size} records)`);

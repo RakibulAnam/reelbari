@@ -94,7 +94,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
   const draw = (tl: SceneTimeline, index: number) => {
     const scene = tl.scenes[index], duration = meta.sceneFrames[index];
     const st = tl.staging as Staging | undefined;
-    // a first-person shot is the POV person's hands, not the stage (any art style; Toon World borrows the flat pen)
+    // a first-person shot is the POV person's hands, not the stage (any art style; a 3D style borrows the flat pen)
     const fp = tl === timeline ? fpPlans[index] : st?.shots?.[index]?.fp ? fpPlanOf(tl, index, duration / (tl.fps || 30)) : null;
     if (fp) return <FpShot plan={fp} scene={scene} template={tl.template} durationInFrames={duration} />;
     const shot = st?.shots?.[index], seed = shotSeed(st, index), lang = tl.language === "en" ? "en" : "bn";

@@ -9,7 +9,7 @@
  *  5. a classroom in an earthquake (setMotion quake), a seated class, light through a jali
  *  6. the launch deck rocking on the river (set motion rock), seen from inside the cabin (travel, window view)
  * And, printed: what the studio's code fallback (kit2.ts, sets.ts recipeFor) picks from a handful of script lines.
- *   npx tsx scripts/sheet-phase2.ts [outDir] [style…]      (styles: flatCartoon stickman notebookDoodle toonWorld)
+ *   npx tsx scripts/sheet-phase2.ts [outDir] [style…]      (styles: rubberHose lightShadow notebookDoodle retro3d)
  *   npx tsx scripts/sheet-phase2.ts --timeline=<file.json> [outDir] [style…]   stills of a staged reel (one per shot)
  */
 import fs from "node:fs";
@@ -26,11 +26,10 @@ const args = process.argv.slice(2);
 const given = args.find((a) => a.startsWith("--timeline="))?.slice("--timeline=".length);
 const [outArg, ...only] = args.filter((a) => !a.startsWith("--"));
 const outDir = outArg || "test-videos/phase2";
-const styles = only.length ? only : ["flatCartoon", "stickman", "notebookDoodle", "toonWorld"];
+const styles = only.length ? only : ["rubberHose", "lightShadow", "notebookDoodle", "retro3d"];
 
 function build(style: string): { timeline: SceneTimeline; notes: string[] } {
-  const raw = JSON.parse(fs.readFileSync(`scripts/fixtures/showcase/${style}.timeline.json`, "utf8"));
-  if ((raw.characters ?? []).length < 2) raw.characters = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8")).characters;
+  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
   const [hero, rival] = raw.characters.map((c: { id: string }) => c.id);
   raw.characters = raw.characters.slice(0, 2);
   const base = raw.scenes[0];

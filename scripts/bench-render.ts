@@ -1,25 +1,26 @@
 /**
- * Render benchmark (MASTER §6 item 9, §8.2): renders the four fixed showcase timelines with the app's own
+ * Render benchmark (MASTER §6 item 9, §8.2): renders one fixed showcase timeline in every art style with the app's own
  * render function and measures, per render:
  *   - wall seconds per rendered second (bundle build excluded: it is timed once on its own),
  *   - peak memory of this process plus every child it spawns (headless Chrome, its GPU/renderer helpers, ffmpeg),
  *   - output file size.
- * The 3D style (toonWorld) is rendered on both GL backends this Mac has ("angle" = GPU, "swangle" = SwiftShader
+ * The 3D styles (clay, retro3d) are rendered on both GL backends this Mac has ("angle" = GPU, "swangle" = SwiftShader
  * on CPU, which is what a GPU-less server or Lambda would use). 2D styles do not touch WebGL, so they run once on
  * the default backend unless --all-gl is given.
  *
  *   npx tsx scripts/bench-render.ts             # run and print a table
  *   npx tsx scripts/bench-render.ts --write     # also write docs/kit-research/BENCH.md
- *   options: --sec=10 (rendered length per reel, capped at 12), --all-gl, --only=toonWorld,stickman
+ *   options: --sec=10 (rendered length per reel, capped at 12), --all-gl, --only=retro3d,lightShadow
  *
- * No AI or paid calls: the timelines are stored fixtures. Exits 1 if any render fails, so it doubles as a check.
+ * No AI or paid calls: the timeline is a stored fixture. Exits 1 if any render fails, so it doubles as a check.
  */
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { getServeUrl, renderTimelineToFile } from "../src/lib/render/remotion";
-import { SceneTimelineSchema } from "../src/remotion/schema";
+import { isThreeD } from "../src/remotion/looks";
+import { SceneTimelineSchema, TEMPLATE_IDS } from "../src/remotion/schema";
 
 type Gl = "angle" | "swangle";
 type Job = { style: string; gl: Gl };
@@ -34,8 +35,8 @@ type Result = Job & {
   frames: number;
 };
 
-const STYLES = ["flatCartoon", "notebookDoodle", "stickman", "toonWorld"] as const;
-const THREE_D = new Set(["toonWorld"]);
+const STYLES = TEMPLATE_IDS;
+const THREE_D = new Set<string>(STYLES.filter((s) => isThreeD(s)));
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
@@ -109,7 +110,7 @@ async function probeSec(file: string): Promise<number> {
 async function runOne(job: Job, outDir: string): Promise<Result> {
   const base: Result = { ...job, ok: false, wallSec: 0, videoSec: 0, secPerSec: 0, peakMb: 0, sizeKb: 0, frames: 0 };
   try {
-    const raw = JSON.parse(await fs.readFile(`scripts/fixtures/showcase/${job.style}.timeline.json`, "utf8"));
+    const raw = JSON.parse(await fs.readFile("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
     const timeline = SceneTimelineSchema.parse({ ...raw, template: job.style });
     // render.ts reads REMOTION_GL on every call, so switching it here picks the backend per render
     process.env.REMOTION_GL = job.gl;
@@ -196,14 +197,14 @@ const f2 = (n: number) => n.toFixed(2);
           : `| ${r.style} | ${THREE_D.has(r.style) ? "3D" : "2D"} | ${r.gl} | failed | | | | | ${r.error?.replace(/\|/g, "/")} |`,
       )
       .join("\n");
-    const tw = (gl: Gl) => results.find((r) => r.style === "toonWorld" && r.gl === gl && r.ok);
+    const tw = (gl: Gl) => results.find((r) => r.style === "clay" && r.gl === gl && r.ok);
     const a = tw("angle");
     const s = tw("swangle");
-    const ratio = a && s ? `SwiftShader (swangle) is **${f1(s.secPerSec / a.secPerSec)}×** the GPU (angle) time for the 3D style.` : "";
+    const ratio = a && s ? `SwiftShader (swangle) is **${f1(s.secPerSec / a.secPerSec)}×** the GPU (angle) time for the clay style.` : "";
     const md = `# Render benchmark (Phase 0, item 9)
 
 Measured by \`npm run bench:render -- --write\` (scripts/bench-render.ts) on ${new Date().toISOString().slice(0, 10)}.
-Each row renders a fixed showcase timeline (scripts/fixtures/showcase/<style>.timeline.json), trimmed to
+Each row renders one fixed showcase timeline (scripts/fixtures/showcase/fish-bargain.timeline.json) in a style, trimmed to
 ${SEC} s, through the app's own \`renderTimelineToFile\` (H.264, CRF 20, AAC, then loudness normalisation).
 
 ## Machine

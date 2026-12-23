@@ -9,7 +9,7 @@ import type { PartUse } from "../place/types";
  * each is a small function of a seed and the place's light: it draws plain flat shapes with an even outline, asks
  * `c.c()` for every colour the hour and weather should touch and `c.glow()` for lights, and takes its small
  * variations (how many tables, which windows are lit, which sign) from `rv(u, ...)`. The 2D styles restyle the
- * shapes in their own pen, so one part serves Flat Cartoon, Stickman and Notebook Doodle.
+ * shapes in their own pen, so one part serves every 2D style.
  *
  * Designs are generic: no real factory's, court's, palace's or brand's marks, no real emblems (rule 44), no
  * national insignia, no sacred buildings drawn as sets (rule 4: places of worship only as far silhouettes).

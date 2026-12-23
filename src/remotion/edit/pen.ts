@@ -3,8 +3,8 @@ import { styleLook } from "../looks";
 
 /**
  * The edit layer's marks (a replay badge, the split screen's divider, the occluder that hides a seam) are drawn in
- * each art style's own pen, so a replay in Notebook Doodle looks inked on the page and one in Stickman looks like
- * marker on white, never like a sports broadcast pasted over the drawing.
+ * each art style's own pen, so a replay in Notebook Doodle looks inked on the page and one in Halftone
+ * Comic looks printed, never like a sports broadcast pasted over the drawing.
  */
 export type EditPen = {
   /** the outline and text colour, and the badge's ground */
@@ -24,7 +24,7 @@ export type EditPen = {
 
 const FONT = `"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif`;
 
-/** the pen of an art style (Flat Cartoon's for any style it does not know) */
+/** the pen of an art style (the plain one for any style it does not know) */
 export const penOf = (template: string | undefined): EditPen => ({ ...styleLook(template).edit, font: FONT });
 
 /**

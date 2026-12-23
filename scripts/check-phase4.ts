@@ -38,7 +38,7 @@ const safe = <T,>(f: () => T): T | Error => { try { return f(); } catch (e) { re
 const SHEET = process.argv.includes("--sheet");
 
 // ───────────── the test reel ─────────────
-const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8"));
+const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
 const [hero, rival] = raw.characters.map((c: { id: string }) => c.id);
 const base = raw.scenes[0];
 const scene = (id: string, sec = 3) => ({ ...base, id, voiceover: "একটা ছোট্ট গল্প।", headline: id, durationSec: sec, audioUrl: null, audioDurationSec: null, words: null, sounds: [], visual: null, screen: undefined, speaker: null, narrated: true });
@@ -66,7 +66,7 @@ const direction = {
 };
 // the replay links to the collapse shot by id
 (direction.shots[1] as Record<string, unknown>).id = "hutfall";
-const t0 = SceneTimelineSchema.parse({ ...raw, staging: undefined, template: "flatCartoon", sfx: false });
+const t0 = SceneTimelineSchema.parse({ ...raw, staging: undefined, template: "rubberHose", sfx: false });
 const { staging, notes } = toStaging(direction, t0);
 const reel: SceneTimeline = { ...t0, staging };
 const st = staging as Staging;
@@ -124,7 +124,7 @@ const manager = { compositions: [comp], canvasContent: { type: "composition", co
 const hooks = (frame: number, el: React.ReactElement) => wrap(I.CompositionManager, manager, React.createElement(I.VideoProvider, null, wrap(I.CanUseRemotionHooks, true, wrap(I.TimelineContext, { frame: { p4: 0 }, playing: false, rootId: "", isInsideFreeze: false, imperativePlaying: { current: false }, audioAndVideoTags: { current: [] } }, wrap(I.AbsoluteTimeContext, { frame: {} }, wrap(I.PlaybackRateContext, 1,
   wrap(I.SequenceContext, { cumulatedFrom: 0, relativeFrom: -frame, parentFrom: 0, durationInFrames: 100000, id: "w", width: 1080, height: 1920, premounting: false, postmounting: false, premountDisplay: null, postmountDisplay: null, localFrameEnd: 100000 }, el)))))));
 const sheet: { file: string; svg: string }[] = [];
-for (const style of ["flatCartoon", "stickman", "notebookDoodle"]) {
+for (const style of ["rubberHose", "lightShadow", "notebookDoodle"]) {
   const tl = ensureStaging({ ...reel, template: style } as SceneTimeline);
   const m = computeTimelineMeta(tl, null);
   const starts: number[] = [];
@@ -141,7 +141,9 @@ for (const style of ["flatCartoon", "stickman", "notebookDoodle"]) {
   ok(frames["0-0.05"] !== frames["0-0.9"] && frames["0-0.9"].length > 2000, `${style}: the cup fills and the lantern lights over the shot`);
   ok(frames["1-0.05"] !== frames["1-0.9"], `${style}: the hut collapses`);
   ok(frames["2-0.05"] !== frames["2-0.9"], `${style}: the plant grows`);
-  ok(frames["4-0.9"].includes("#f6c23a") || frames["4-0.9"].includes("#f5a623") || style !== "flatCartoon", `${style}: the room is decorated`);
+  // each style paints the flags and the marigolds in its own colours, so count them: two strings of 14 flowers, at least
+  const shapes = (html: string) => (html.match(/<(circle|path|ellipse|rect)\b/g) ?? []).length;
+  ok(shapes(frames["4-0.9"]) >= shapes(frames["4-0.05"]) + 28, `${style}: the room is decorated (${shapes(frames["4-0.05"])} shapes, then ${shapes(frames["4-0.9"])})`);
   if (SHEET) for (const [k, html] of Object.entries(frames)) { const svg = /<svg[\s\S]*?<\/svg>/.exec(html)?.[0]; if (svg) sheet.push({ file: `${style}-${k}.png`, svg }); }
 }
 {

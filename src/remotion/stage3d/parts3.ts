@@ -12,7 +12,6 @@ import { rand } from "../stage/seed";
  * vertex. Without shapes of its own a Mold makes plain low-poly ones.
  */
 export const fin = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
-export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 // ───────────── the mould: shapes merged into one mesh, coloured per vertex ─────────────
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), P0 = new THREE.Vector3(), S0 = new THREE.Vector3(), MX = new THREE.Matrix4();
@@ -139,10 +138,6 @@ export class Mold {
     return g;
   }
 }
-/** the one look every merged part shares: matte, faceted, coloured per vertex */
-export const solidMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0.02 });
-/** what shines: windows at night, lamps; its colour scale is turned up after dark (bloom catches > 1) */
-export const glowMat = () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: true });
 
 // ───────────── the parts ─────────────
 export type BCtx = { plan: PlacePlan; L: PlaceLight; layer: LayerName; night: boolean; frame: number };
@@ -530,8 +525,6 @@ export const THINGS: Record<string, Builder> = {
 /** wall-hung things are drawn on the back wall; light sources that hang from a ceiling too */
 export const ON_WALL = new Set(["wall_clock", "calendar", "photo_frame", "blackboard", "notice_board", "tube_light", "window_grille", "window_glass", "door_wood", "door_steel", "shutter", "bars_cell", "arch", "porthole", "bus_windows", "shelf_wall", "shelf_pots"]);
 export const FLOATING = new Set(["boat_nouka", "hyacinth", "lotus"]);
-export const TALL_GRASS = new Set(["kash", "reeds", "tall_grass", "sugarcane", "bamboo_clump", "jute"]);
-export const BIG_BUILT = new Set(["apartment", "old_facade", "school_block", "mosque", "colonial_building", "glass_tower", "rajbari_ruin", "palace_fairy"]);
 
 /** Openings in a room's back wall (class F): frames, panes (lit by the hour's sky), bars, doors. */
 export const OPENINGS: Record<string, (m: Mold, u: PartUse, c: BCtx, pane: Mold) => void> = {

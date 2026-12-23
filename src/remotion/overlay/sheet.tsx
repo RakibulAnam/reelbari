@@ -90,7 +90,7 @@ function cellsFor(page: string): Cell[] {
     case "styles": {
       const sp = S([{ kind: "chart", chart: "bar", series: "A=12;B=19;C=9", title: "ভোট" }, { kind: "hud", id: "hp", hud: "health", value: 64 }, { kind: "callout", target: "rina.head", text: "রিনা", slot: "lower" }]);
       const mp = S([{ kind: "map", id: "m", data: "bd:dhaka>sylhet@bus", zoom: "route" }]);
-      return ["flatCartoon", "notebookDoodle", "stickman"].flatMap((style) => [{ label: `${style} chart`, t: 0.9, style, bg: "room" as const, specs: sp }, { label: `${style} map`, t: 0.8, style, bg: "dark" as const, specs: mp }]);
+      return ["plain", "notebookDoodle"].flatMap((style) => [{ label: `${style} chart`, t: 0.9, style, bg: "room" as const, specs: sp }, { label: `${style} map`, t: 0.8, style, bg: "dark" as const, specs: mp }]);
     }
     default: {
       // carry: shot A ends with the map and counter on screen; shot B has them in new slots and they glide
@@ -139,7 +139,7 @@ const Actors: React.FC<{ kind?: Cell["bg"] }> = ({ kind = "room" }) => {
 };
 const anchorsOf = () => Object.fromEntries(Object.entries(ACTORS).map(([k, v]) => [k, { x: v.x, y: v.y }]));
 
-const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "maps", style = "flatCartoon" }) => {
+const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "maps", style = "plain" }) => {
   const cells = cellsFor(page);
   return (
     <AbsoluteFill style={{ backgroundColor: "#202024", padding: 18, display: "flex", flexDirection: "column" }}>
@@ -167,5 +167,5 @@ const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "maps", sty
 waitForFonts(["anek", "baloo"]);
 
 export const OverlaySheetRoot: React.FC = () => (
-  <Composition id="OverlaySheet" component={Sheet as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={1} defaultProps={{ page: "maps", style: "flatCartoon" }} />
+  <Composition id="OverlaySheet" component={Sheet as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={1} defaultProps={{ page: "maps", style: "plain" }} />
 );

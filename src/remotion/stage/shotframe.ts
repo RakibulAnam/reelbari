@@ -13,7 +13,6 @@ import { readSubject, subjectWhere, trackAt, trackBox } from "./subject";
 import { setPoint } from "./grade";
 import type { CamKey } from "./types";
 import type { FaceBox } from "./screenfit";
-import { paintsRecipes } from "./styles/figure/uses";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
 import { bow, fitRow, sideStep, spread, tooHigh, withSpots } from "./styles/figure/where";
 
@@ -26,7 +25,7 @@ export const unlift = (a: ActorNow): ActorNow => (a.lift ? { ...a, x: a.x - a.li
  * Stage.tsx draws from this and scripts/check-overlap.ts measures it, so the check sees exactly what is drawn.
  */
 export function shotFrame(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number) {
-  const one = framed(timeline, scene, index, frame, durationInFrames, from, headK), held = paintsRecipes(timeline.template) && !one.carrier && !one.pl.act.focus ? steady(timeline, scene, index, durationInFrames, from, headK)?.[frame] : undefined;
+  const one = framed(timeline, scene, index, frame, durationInFrames, from, headK), held = !one.carrier && !one.pl.act.focus ? steady(timeline, scene, index, durationInFrames, from, headK)?.[frame] : undefined;
   return held && held.s !== one.v.s ? framed(timeline, scene, index, frame, durationInFrames, from, headK, held) : one;
 }
 type Eye = { s: number; tx: number; ty: number };
@@ -52,7 +51,7 @@ function steady(t: SceneTimeline, scene: Scene, index: number, dur: number, from
   const r = any ? out : null; m.set(key, r); return r;
 }
 function aloneIn(pl: Play, template?: string): boolean {
-  const { cam, shot } = pl, on = cam.on; if (cam.size !== "close" || !on || !paintsRecipes(template) || shot.binds?.length || shot.routine || (shot.say && shot.say !== on) || !pl.actors.some((a) => a.at && !a.thingPx && a.who === on)) return false;
+  const { cam, shot } = pl, on = cam.on; if (cam.size !== "close" || !on || shot.binds?.length || shot.routine || (shot.say && shot.say !== on) || !pl.actors.some((a) => a.at && !a.thingPx && a.who === on)) return false;
   const i = shot.cam.findIndex((k) => k.t === cam.t && k.size === cam.size && k.on === on), next = shot.cam[i + 1]; if (i < 0 || (i > 0 && !shot.cam[i].cut) || (next && !next.cut)) return false;
   const t0 = cam.t, t1 = next?.t ?? 1, meets = (t: number, d: number) => t < t1 && t + d > t0 - 0.05, cast = new Set(pl.actors.map((a) => a.who));
   return !shot.steps?.some((s) => meets(s.t, s.d) && s.target && cast.has(s.target.split(".")[0])) && !shot.actions?.some((x) => meets(x.t, 0.15)) && !shot.actors?.[on]?.some((k) => k.at && k.t > 0 && meets(k.t, 0.2));

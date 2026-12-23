@@ -11,4 +11,4 @@ export { faceKitMarks, faceShapeMarks } from "./face";
 export { HAIR_INFO, HEADWEAR_INFO, hairMarks, headwearMarks } from "./hair";
 export { readText, matchArchetype, readAge, readGender, gatesOf, type Reading } from "./read";
 export { castLook, castLooks, describeLook, distinctness, lookClashes, signatureOf, yearOf, mainGarmentOf, type CastAsk } from "./cast";
-export { toLook2, withColour, oldFields, lookBrief, backMarks } from "./compile";
+export { toLook2, withColour, oldFields, backMarks } from "./compile";

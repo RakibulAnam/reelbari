@@ -68,20 +68,12 @@ The app sends users back to `/auth/callback?next=…`, so a reel someone set up 
 ### 4. Offline render test (no keys needed)
 
 ```bash
-npm run render:sample
+npm run showcase -- clay
 ```
 
-This writes `out/<template>.mp4` for all 5 templates. To render a single template as a watermarked 15s trial:
+This renders the sample reel of one art style (or, with no name, of all seven) to `public/showcase/<style>-9x16.mp4`, with its poster.
 
-```bash
-npm run render:sample -- 3DTypographyHook --trial
-```
-
-The landing-page videos in `public/showcase/` are real renders from the engine. Regenerate them after changing a template or the samples:
-
-```bash
-npm run showcase
-```
+The landing-page videos in `public/showcase/` are these files: real renders of each art style's own sample (`src/remotion/samples.ts`). Make them again after changing a style or a sample.
 
 To open the visual composition editor:
 
@@ -103,7 +95,7 @@ Adding `eslint` + `eslint-config-next` (`next/core-web-vitals`, for the React ho
 studio and player client code grows further.
 
 - [ ] `npm run build` passes (type check + production build).
-- [ ] `npm run render:sample` produces 5 MP4s at 1080×1920 or 1920×1080, and Bangla text renders with correct conjuncts.
+- [ ] `npm run showcase` makes 7 MP4s, and Bangla text renders with correct conjuncts.
 - [ ] Sign up → the `profiles` row is created automatically with `credits = 0` and `free_trial_used = false`.
 - [ ] `/studio/new` → Generate → the editor opens with a live 3D preview. Editing headline, data or colors updates the preview instantly and autosaves.
 - [ ] "Generate voiceover" → MP3s appear in the `audio` bucket, and captions highlight word by word in sync.
@@ -122,16 +114,12 @@ curl -X POST http://localhost:3000/api/webhooks/payment -H "content-type: applic
 ## Deployment notes
 
 - Rendering needs a Node server that can launch Chrome, such as a VPS, Railway, Render or Fly.io. Serverless functions like Vercel can't run it. For heavy load, move `runRenderJob` into a separate worker, or use `@remotion/lambda`.
-- Render on a host with a GPU for production (`REMOTION_GL=angle`, or `egl`/`vulkan` on a Linux GPU host). Without one the app falls back to `swangle` (CPU SwiftShader) on Linux, which is slow for every style: measured on a 4 s clip of a real reel, about 12 s of render per video second for the 2D styles (a 60 s reel takes about 12 minutes) and about 40 s per video second for Toon World (about 40 minutes), against 0.7 to 1.5 s on a GPU. The renderer logs a warning when it runs on SwiftShader. See docs/kit-research/BENCH.md.
+- Render on a host with a GPU for production (`REMOTION_GL=angle`, or `egl`/`vulkan` on a Linux GPU host). Without one the app falls back to `swangle` (CPU SwiftShader) on Linux, which is slow for every style: measured on a 4 s clip of a real reel, about 12 s of render per video second for the 2D styles (a 60 s reel takes about 12 minutes) and about 40 s per video second for the 3D ones (about 40 minutes), against 0.7 to 1.5 s on a GPU. The renderer logs a warning when it runs on SwiftShader. See docs/kit-research/BENCH.md.
 - Remotion is free for individuals and companies of up to 3 people. Larger companies need a company license (https://remotion.dev/license).
 - Edge TTS uses Microsoft's public read-aloud endpoint, which has no SLA. Keep OpenAI TTS configured as the Pro or fallback option for production.
 
-## Story templates and credits
+## Credits
 
-Two character templates were ported from the TopCandidate `video-production` studio:
-
-- **2D Cartoon Explainer** (`src/remotion/cartoon/`): the puppet rig (10 original Bangladeshi characters plus a doel bird and a goat, with moods, poses, blinking and lip-sync) and the painted backdrops (village, night, cyber café, rooftop, office, interview board, paper). Dialogue appears in speech bubbles.
-- **3D Toon Story** (`src/remotion/toon/`): the bean-head character drawing (`toon.ts`) and painted textures (`paint.ts`), adapted from the `cas-studio` pipeline. That pipeline is based on [claude-animated-shorts](https://github.com/mromidev/claude-animated-shorts) (MIT, licence copied to `src/remotion/toon/`).
 - **3D models:** Kenney Nature Kit trees and plants (CC0) in `public/models/kenney/`.
 - **Sound effects:** `public/sfx/` holds synthesized effects generated locally with ffmpeg (`cas-studio/sfx/gen.sh`), so no third-party licence applies. Turn them off per video with the "Sound effects" switch.
 - **Fonts:** Hind Siliguri inside the videos and Anek Bangla in the interface, both under the SIL Open Font License.
@@ -162,15 +150,12 @@ Every script goes through `src/lib/director` before it is saved, whoever wrote i
 To check a template's look without a full render:
 
 ```bash
-npx tsx scripts/render-stills.ts 2DTwoPaths /tmp/stills
+npx tsx scripts/style-stills.ts sample /tmp/stills 3,8 notebookDoodle
 ```
 
 ## Art styles and QA
 
-The templates are art styles: `toonWorld`, `flatCartoon`, `notebookDoodle`, `spotlightStage` and `clayPop`. Each one is a look, not a story format. Characters, places, colours and props come from the script. See `docs/ART_STYLE_TACTICS.md`.
+The templates are art styles, in this order: `clay` (the default), `lightShadow`, `nakshiKantha`, `rubberHose`, `halftoneComic`, `retro3d` and `notebookDoodle`. Each one is a look, not a story format. Characters, places, colours and props come from the script. What a style looks like is in `src/remotion/looks/<id>.ts`, how it writes in `src/lib/looks/<id>.ts`, and how it draws in `src/remotion/stage/styles/` (2D) or `src/remotion/stage3d/` (clay and retro 3D).
 
-Check a rendered reel (black, white, frozen and pop frames, brightness, colour and loudness):
+Projects saved in a style that was retired still open and render: `src/remotion/looks/retired.ts` says which style each old id becomes.
 
-```bash
-npx tsx scripts/qa-video.ts test-videos/10-toonworld-tea.mp4
-```

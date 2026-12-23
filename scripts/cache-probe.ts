@@ -5,7 +5,7 @@ import { analysisPrompt } from "../src/lib/director/analysis";
 // client the app uses, referring to the cache. Prints the provider's usage. The key is never printed.
 (async () => {
   const key = process.env.GEMINI_API_KEY!;
-  const system = analysisPrompt("flatCartoon", "bn");
+  const system = analysisPrompt("rubberHose", "bn");
   const made = await fetch("https://generativelanguage.googleapis.com/v1beta/cachedContents", {
     method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" },
     body: JSON.stringify({ model: "models/gemini-3.8-flash", systemInstruction: { parts: [{ text: system }] }, ttl: "300s" }),

@@ -5,8 +5,7 @@ import { toBanglaDigits } from "../text/graphemes";
 /**
  * How overlays look in each art style (MASTER §1.6 style rule: one source, every style). Overlays are graphics laid
  * over (or into) the picture, so they do not go through a style's pen; instead each style gets a palette and a line:
- * Flat Cartoon paints solid cards, Notebook Doodle draws in ballpoint on paper with no fills, Stickman keeps to greys
- * with one accent, Toon World uses the flat look with a deeper card.
+ * Notebook Doodle draws in ballpoint on paper with no fills, most others paint solid cards in their own colours.
  *
  * The overlay palette never encodes good and bad by red versus green alone (rule 25): up candles are hollow, down
  * candles are filled; a health bar changes length as well as colour.
@@ -43,7 +42,7 @@ const BASE: Omit<OverlayLook, "style" | "lang"> = {
 
 /** the overlay look of an art style; unknown styles get the flat look */
 export function overlayLook(style: unknown, lang: unknown = "bn"): OverlayLook {
-  const s = typeof style === "string" ? style : "flatCartoon";
+  const s = typeof style === "string" ? style : "plain";
   const l: "bn" | "en" = lang === "en" ? "en" : "bn";
   const { titleFont, ...own } = styleLook(s).overlay;
   return { ...BASE, style: s, lang: l, ...own, ...(titleFont ? { title: fontStack(titleFont) } : {}) };

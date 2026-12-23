@@ -219,7 +219,7 @@ export const TypeLayer: React.FC<{ shot: Shot | undefined; scene: Scene; frame: 
 };
 
 /**
- * Overlays and type for a picture with no 2D stage behind it (Toon World): everything in screen space, a stage-layer
+ * Overlays and type for a picture with no 2D stage behind it (the 3D styles): everything in screen space, a stage-layer
  * overlay drawn over the picture like the rest, no actor anchors (callouts point at the named stage points).
  */
 export const ScreenSpaceLayers: React.FC<{ shot: Shot | undefined; scene: Scene; staging: Staging | undefined; index: number; durationInFrames: number; fps: number; template: string; lang: "bn" | "en" }> = ({ shot, scene, staging, index, durationInFrames, fps, template, lang }) => {

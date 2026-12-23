@@ -200,7 +200,7 @@ const bus = tr({ carrier: "bus", through: ["city", "highway", "village"], speed:
   ok(bad === 0 && n === CARRIERS.length * 8, `drawing: ${n} carrier × view × light × look scenes draw with no NaN`);
   const pp = ["ball", "kite", "boat", "paper_plane", "bird", "leaf", "rickshaw", "cow", "balloon"].map((p) => renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PathPropView, { spec: readPropPath({ prop: p })!, t: 0.5, durSec: 4, seed: 1 }))));
   ok(pp.every((s) => !/NaN/.test(s) && s.length > 100), "drawing: every prop on a path draws");
-  ok(travelLookFor("stickman") === TRAVEL_LOOKS.stick && travelLookFor("notebookDoodle") === TRAVEL_LOOKS.doodle && travelLookFor(undefined) === TRAVEL_LOOKS.flat, "drawing: each 2D art style has its look");
+  ok(travelLookFor("notebookDoodle") === TRAVEL_LOOKS.doodle && travelLookFor(undefined) === TRAVEL_LOOKS.flat, "drawing: the notebook goes by in pen, everything else in flat paint");
 }
 
 // ───────────── cost ─────────────

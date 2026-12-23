@@ -4,7 +4,7 @@ import * as z from "zod"; // the namespace form: the player then leaves zod's 50
  * Made-to-order design: nothing in a reel is picked from a fixed menu.
  *
  * A SET PIECE is designed for the script as a small model of simple solids with real sizes (centimetres; a grown
- * person is about 170 tall). The same design is built as true 3D in Toon World and drawn front-on, in each 2D art
+ * person is about 170 tall). The same design is built as true 3D in the 3D styles and drawn front-on, in each 2D art
  * style's own hand, on the flat stage. The designer also says what the piece is FOR, which is how people use it.
  *
  * A CHARACTER keeps the engine's skeleton (that is what walks, sits and gestures), but everything you see on it

@@ -10,7 +10,7 @@ import { noise } from "./seed";
  * The move plays from its key's `t` to the next key's `t` (or the end of the shot).
  *
  * Each move is resolved into three channels, so both stages show it without knowing about moves at all:
- *  - ZOOM: a multiplier on `pl.push`, which the 2D stage (box height) and Toon World (camera distance) already read.
+ *  - ZOOM: a multiplier on `pl.push`, which the 2D stage (box height) and the 3D stage (camera distance) already read.
  *    push, pull, creep (the slow push on a hold), crash zoom and punch-in are real camera moves in both.
  *  - FRAMING: a `camFrom` → `cam` glide the stages already draw: a pan or whip onto a named person, a rack-focus
  *    stand-in from one person to another, orbit-lite (eye level round to the side angle), crane (low ↔ high).

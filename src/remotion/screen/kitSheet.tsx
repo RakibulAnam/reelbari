@@ -42,7 +42,7 @@ const Grid: React.FC<{ title: string; children: React.ReactNode }> = ({ title, c
 
 const POV_KITS: Partial<Record<PovId, string>> = { phone_in_hand: "chat_bn", ots_screen: "desktop", screen_full: "news" };
 
-const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "kits1", style = "flatCartoon" }) => {
+const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "kits1", style = "plain" }) => {
   if (page === "atoms") return <AtomsPage style={style} />;
   if (page === "mounts") return <MountsPage style={style} />;
   if (page === "povs") {
@@ -157,7 +157,7 @@ const MountsPage: React.FC<{ style: string }> = ({ style }) => (
 waitForFonts(["anek", "baloo"]);
 
 /** one sample played over time (a kit by sample name, or a POV name) */
-const Reel: React.FC<{ what?: string; style?: string; presentation?: "full" | "hand" | "ots" | "pip" }> = ({ what = "chat_bn", style = "flatCartoon", presentation }) => {
+const Reel: React.FC<{ what?: string; style?: string; presentation?: "full" | "hand" | "ots" | "pip" }> = ({ what = "chat_bn", style = "plain", presentation }) => {
   const frame = useCurrentFrame();
   if ((POVS as readonly string[]).includes(what)) return <PovView pov={what} template={style} frame={frame} seed={7} kit={POV_KITS[what as PovId] ? KIT_SAMPLES[POV_KITS[what as PovId]!].kit : undefined} />;
   const s = KIT_SAMPLES[what] ?? KIT_SAMPLES.chat_bn;
@@ -170,10 +170,10 @@ const reelFrames = (what: unknown) => {
 
 export const ScreenSheetRoot: React.FC = () => (
   <>
-    <Composition id="ScreenSheet" component={Sheet as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={1} defaultProps={{ page: "kits1", style: "flatCartoon" }} />
+    <Composition id="ScreenSheet" component={Sheet as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={1} defaultProps={{ page: "kits1", style: "plain" }} />
     <Composition
       id="ScreenReel" component={Reel as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={150}
-      defaultProps={{ what: "chat_bn", style: "flatCartoon" }}
+      defaultProps={{ what: "chat_bn", style: "plain" }}
       calculateMetadata={({ props }) => ({ durationInFrames: reelFrames(props.what) })}
     />
   </>

@@ -10,9 +10,8 @@ import type { BasePalette, Culture, LayerName, PartUse, PlaceMods } from "../typ
  * negative, at the size it has on the stage at scale 1. It never picks a raw colour for anything the light
  * should touch: it asks `c.c(colour)`, which applies the hour, the weather and the depth haze of its layer.
  * Things that shine ask `c.glow`. It draws in plain flat shapes with an even outline; the 2D art styles redraw
- * those shapes in their own pen (restyle.tsx), so one part serves Flat Cartoon, Stickman and Notebook Doodle.
+ * those shapes in their own pen (restyle.tsx), so one part serves every 2D style.
  */
-export type StyleKey = "flat" | "stick" | "doodle";
 export type Ctx = {
   layer: LayerName;
   /** a colour as seen in this layer under this light */
@@ -26,7 +25,6 @@ export type Ctx = {
   /** the outline: colour and width for this layer (0 = none, as for far silhouettes) */
   ink: string;
   lw: number;
-  style: StyleKey;
   uid: string;
 };
 export const PART_CLASSES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"] as const;

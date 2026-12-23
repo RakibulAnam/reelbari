@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill } from "remotion";
 import { FONT_STACK } from "../fonts";
-import { LOOKS, styleIdOf } from "../looks";
+import { styleLook } from "../looks";
 import type { Vfx, VfxKind, Weather } from "./types";
 
 /**
@@ -491,7 +491,7 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
 export const TitleCard: React.FC<{ text: string; frame: number; f0: number; look: string; faces?: { x: number; y: number; r: number }[]; avoid?: [number, number][]; /** in the empty top of the picture, not at the waist of whoever stands in it */ high?: boolean }> = ({ text, frame, f0, look, faces = [], avoid = [], high }) => {
   const age = frame - f0;
   if (age < 0 || !text.trim()) return null;
-  const L = LOOKS[styleIdOf(look) ?? "toonWorld"].title;
+  const L = styleLook(look).title;
   const n = [...text].length;
   // a short title fits on one line as big as it can; a long one wraps, smaller
   const one = 860 / (n * 0.72);

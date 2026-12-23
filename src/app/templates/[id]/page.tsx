@@ -1,17 +1,17 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { env } from "@/lib/env";
-import { LAUNCH_TEMPLATES, TEMPLATE_INFO, type TemplateId } from "@/remotion/schema";
+import { canonicalTemplate, LAUNCH_TEMPLATES, TEMPLATE_INFO } from "@/remotion/schema";
 import { TemplatePlayer } from "./template-player";
 
 export const dynamic = "force-dynamic";
 
 export default async function TemplatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  // only the art styles on offer have a page (older styles still render existing projects)
-  if (!(LAUNCH_TEMPLATES as readonly string[]).includes(id)) notFound();
-  const tid = id as TemplateId;
+  const tid = canonicalTemplate(id);
+  if (!(LAUNCH_TEMPLATES as readonly string[]).includes(tid)) notFound();
+  if (tid !== id) redirect(`/templates/${tid}`); // an old link to a retired style
   const info = TEMPLATE_INFO[tid];
   return (
     <div className="mx-auto grid max-w-[1080px] items-center gap-12 px-5 py-16 md:grid-cols-[1fr_380px]">

@@ -6,7 +6,7 @@ import { styleLook } from "../looks";
 import type { Scene, SceneTimeline, Screen, ScreenItem } from "../schema";
 import { localizeDigits } from "../utils";
 import {
-  BatteryIcon, Icon, SignalIcon, WifiIcon, back, clamp, crackPaths, easeOutQuart, grey, hash, iconColor, isHex, lerp,
+  BatteryIcon, Icon, SignalIcon, WifiIcon, back, clamp, crackPaths, easeOutQuart, hash, iconColor, isHex, lerp,
   lookOf, lum, mix, wrap, type Look,
 } from "./screenArt";
 
@@ -63,7 +63,7 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
   const lang = timeline.language;
 
   // ── the screen's colour, and the flash ──
-  const baseFill = L.style === "stick" ? grey(sc.bg) : L.style === "ink" ? L.paper : sc.bg;
+  const baseFill = L.style === "ink" ? L.paper : sc.bg;
   const flashK = sc.flash ? f - F(sc.flash.at) : -1;
   const flashed = sc.flash && flashK >= 0;
   const fill = flashed ? (L.style === "ink" ? mix(sc.flash!.color, L.paper, 0.45) : sc.flash!.color) : baseFill;
@@ -71,7 +71,7 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
   const onDark = lum(fill) < 0.45 && L.style !== "ink";
   const fg = L.style === "ink" ? L.dark : onDark ? L.light : L.dark;
   const ghost = mix(fg, fill, 0.78);
-  const glowCol = L.style === "stick" ? mix(fill, "#ffffff", 0.5) : fill === "#000000" ? "#335" : mix(fill, "#ffffff", 0.15);
+  const glowCol = fill === "#000000" ? "#335" : mix(fill, "#ffffff", 0.15);
 
   // ── the crack ──
   const crackK = sc.crack != null ? f - F(sc.crack) : -1;
@@ -103,18 +103,18 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
   const ch = (timeline.characters ?? [])[0] as { skin?: unknown; topColor?: unknown } | undefined;
   const skin0 = isHex(ch?.skin) ? ch!.skin : "#d9a066";
   const sleeve0 = isHex(ch?.topColor) ? ch!.topColor : timeline.theme.primary;
-  const skin = L.style === "ink" ? L.paper : L.style === "stick" ? "#ffffff" : dark ? mix(skin0, "#0b0b12", 0.45) : skin0;
-  const sleeve = L.style === "ink" ? L.paper : L.style === "stick" ? "#ffffff" : dark ? mix(sleeve0, "#0b0b12", 0.5) : sleeve0;
+  const skin = L.style === "ink" ? L.paper : dark ? mix(skin0, "#0b0b12", 0.45) : skin0;
+  const sleeve = L.style === "ink" ? L.paper : dark ? mix(sleeve0, "#0b0b12", 0.5) : sleeve0;
 
   // ── device body colours ──
-  const body = L.style === "toon" ? "#343852" : L.style === "flat" ? timeline.theme.primary : L.style === "stick" ? "#ffffff" : L.paper;
+  const body = L.style === "toon" ? "#343852" : L.style === "flat" ? timeline.theme.primary : L.paper;
   const bodyFill = L.style === "ink" ? `url(#${uid}-hatch)` : L.style === "toon" ? `url(#${uid}-body)` : body;
   const glass = L.style === "toon" || L.style === "flat" ? "#0e0f16" : "none";
   const isSign = sc.device === "sign";
   const signWood = L.style === "toon" || L.style === "flat" ? "#a0673a" : bodyFill;
 
   const ink = L.ink, line = L.line;
-  const boil = L.style === "ink" || L.style === "stick" ? `url(#${uid}-boil)` : undefined;
+  const boil = L.style === "ink" ? `url(#${uid}-boil)` : undefined;
   const outlined = { stroke: ink, strokeWidth: line, strokeLinejoin: "round" as const };
 
   // ── capsules: an outline pass, a skin pass, and (dark rooms) the screen's light on them ──
@@ -132,7 +132,7 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
     const dx = c[2] - c[0], dy = c[3] - c[1], d = Math.hypot(dx, dy) || 1;
     const nx = c[2] + (dx / d) * c[4] * 0.12, ny = c[3] + (dy / d) * c[4] * 0.12;
     const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
-    return <ellipse key={`n${i}`} cx={nx} cy={ny} rx={c[4] * 0.3} ry={c[4] * 0.24} transform={`rotate(${ang} ${nx} ${ny})`} fill={L.style === "ink" || L.style === "stick" ? "none" : mix(skin, "#ffffff", 0.4)} stroke={ink} strokeWidth={line * 0.45} opacity={0.9} />;
+    return <ellipse key={`n${i}`} cx={nx} cy={ny} rx={c[4] * 0.3} ry={c[4] * 0.24} transform={`rotate(${ang} ${nx} ${ny})`} fill={L.style === "ink" ? "none" : mix(skin, "#ffffff", 0.4)} stroke={ink} strokeWidth={line * 0.45} opacity={0.9} />;
   });
 
   // ── the device itself ──
@@ -210,7 +210,7 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
       <g>
         {/* faint shards between the first rays */}
         {ray.slice(0, 11).map((d, i) => (i % 3 === 0 ? <path key={`sh${i}`} d={`${d.split(" L").slice(0, 2).join(" L")} L${P.x + Math.cos(i) * 60} ${P.y + Math.sin(i) * 60} Z`} fill={crackColor} opacity={0.12} /> : null))}
-        {L.style !== "ink" && L.style !== "stick" ? paths.map((d, i) => <path key={`u${i}`} d={d} stroke={onDark ? "#000000" : "#ffffff"} strokeWidth={7} opacity={0.35} fill="none" strokeLinejoin="round" strokeLinecap="round" />) : null}
+        {L.style !== "ink" ? paths.map((d, i) => <path key={`u${i}`} d={d} stroke={onDark ? "#000000" : "#ffffff"} strokeWidth={7} opacity={0.35} fill="none" strokeLinejoin="round" strokeLinecap="round" />) : null}
         {paths.map((d, i) => <path key={`c${i}`} d={d} stroke={crackColor} strokeWidth={i < 11 ? 3.6 : 2.4} fill="none" strokeLinejoin="round" strokeLinecap="round" />)}
         <circle cx={P.x} cy={P.y} r={22} fill={crackColor} opacity={0.55} />
         <circle cx={P.x} cy={P.y} r={44} fill="none" stroke={crackColor} strokeWidth={2.4} opacity={0.6} />
@@ -241,9 +241,8 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
       );
     }
     if (dark) {
-      return <rect width={1080} height={1920} fill={L.style === "stick" ? "#3b3b41" : "#06070c"} />;
+      return <rect width={1080} height={1920} fill="#06070c" />;
     }
-    if (L.style === "stick") return <rect width={1080} height={1920} fill={L.paper} />;
     const a = mix(theme.primary, "#ffffff", 0.6), b = mix(theme.secondary, "#ffffff", 0.62);
     const soft = (c: string) => (L.style === "flat" ? mix(c, "#ffffff", 0.45) : c);
     const dots: [number, number, number, string][] = [[150, 300, 170, soft(theme.accent)], [930, 420, 220, soft(theme.secondary)], [880, 1500, 260, soft(theme.primary)], [170, 1360, 200, "#ffffff"], [560, 120, 140, "#ffffff"], [980, 1060, 120, soft(theme.accent)]];
@@ -264,7 +263,7 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
   const deskY = ({ laptop: 450, monitor: 548, tv: 388 } as Record<string, number>)[sc.device];
   const desk = deskY != null ? (() => {
     const top = cy + deskY - 4;
-    const col = L.style === "ink" || L.style === "stick" ? L.paper : dark ? "#15161f" : mix(theme.secondary, "#8a5a3a", 0.6);
+    const col = L.style === "ink" ? L.paper : dark ? "#15161f" : mix(theme.secondary, "#8a5a3a", 0.6);
     return (
       <g>
         <rect x={-20} y={top} width={1120} height={1920 - top + 20} fill={col} />
@@ -369,7 +368,7 @@ const ScreenView: React.FC<ViewProps> = ({ sc, timeline, f, len, cutIn, cutOut, 
               <rect width={S.w} height={S.h} fill={fill} />
               {L.style === "ink" && (sc.dark || lum(sc.bg) < 0.2) && !flashed ? <rect width={S.w} height={S.h} fill={`url(#${uid}-hatchLight)`} /> : null}
               {/* the screen glows from its middle */}
-              {L.style !== "ink" && L.style !== "stick" ? <rect width={S.w} height={S.h} fill={`url(#${uid}-scr)`} /> : null}
+              {L.style !== "ink" ? <rect width={S.w} height={S.h} fill={`url(#${uid}-scr)`} /> : null}
               <defs>
                 <radialGradient id={`${uid}-scr`} cx="0.5" cy="0.42" r="0.75">
                   <stop offset="0" stopColor="#ffffff" stopOpacity={onDark ? 0.1 : 0.18} /><stop offset="1" stopColor="#000000" stopOpacity={onDark ? 0.2 : 0.06} />
@@ -423,7 +422,7 @@ const ScreenContent: React.FC<ContentProps> = ({ items, S, bar, device, f, t, le
   const big = (i: ScreenItem) => STATUS.has(i.kind) && (bar === 0 || stacked.length === 0 || i.to != null || !!i.flicker || !!i.shake || !!i.color);
   const main = items.filter((i) => (STATUS.has(i.kind) ? big(i) : i.kind !== "notification"));
   const alone = main.length === 1;
-  const outline = L.style === "toon" || L.style === "flat" ? L.ink : L.style === "stick" || L.style === "ink" ? L.ink : undefined;
+  const outline = L.ink;
   const glow = onDark && (L.style === "toon" || L.style === "flat");
   const appear = (it: ScreenItem) => (f - clamp(it.at ?? 0) * len);
   const tx = (s: string) => localizeDigits(s, lang);
@@ -498,7 +497,7 @@ const ScreenContent: React.FC<ContentProps> = ({ items, S, bar, device, f, t, le
             <clipPath id={`${uid}-pb${k}`}><rect x={bx} y={by} width={fw} height={bh} rx={bh / 2} /></clipPath>
             <g clipPath={`url(#${uid}-pb${k})`}>
               <rect x={bx} y={by} width={fw} height={bh} fill={L.style === "ink" ? `url(#${uid}-hatch)` : col} />
-              {L.style === "ink" || L.style === "stick" ? null : stripes}
+              {L.style === "ink" ? null : stripes}
               {L.style === "toon" ? <rect x={bx} y={by + bh * 0.14} width={fw} height={bh * 0.22} rx={bh * 0.11} fill="#ffffff" opacity={0.3} /> : null}
             </g>
             <rect x={bx} y={by} width={fw} height={bh} rx={bh / 2} fill="none" stroke={outline ?? "none"} strokeWidth={outline ? L.line * 0.6 : 0} />
@@ -511,14 +510,14 @@ const ScreenContent: React.FC<ContentProps> = ({ items, S, bar, device, f, t, le
         const lines = fitLines(it.label || "", it.kind === "title" ? 96 : 58);
         el = (
           <g transform={`translate(${cx} ${top + h / 2}) scale(${pop}) ${jitter(it, 8 * u, seed)}`}>
-            {lines.map((ln, i) => <Text key={i} x={0} y={(i - (lines.length - 1) / 2) * fs * 1.12 + fs * 0.36} size={fs} fill={it.color ?? fg} weight={it.kind === "title" ? 700 : 600} stroke={it.kind === "title" && L.style !== "ink" && L.style !== "stick" ? mix(fill, "#000000", 0.45) : undefined}>{ln}</Text>)}
+            {lines.map((ln, i) => <Text key={i} x={0} y={(i - (lines.length - 1) / 2) * fs * 1.12 + fs * 0.36} size={fs} fill={it.color ?? fg} weight={it.kind === "title" ? 700 : 600} stroke={it.kind === "title" && L.style !== "ink" ? mix(fill, "#000000", 0.45) : undefined}>{ln}</Text>)}
           </g>
         );
         break;
       }
       case "icon": {
         const size = h * 0.92;
-        const col = it.color ?? (L.style === "stick" ? mix(iconColor(it.icon || it.label || ""), "#ffffff", 0.2) : iconColor(it.icon || it.label || ""));
+        const col = it.color ?? iconColor(it.icon || it.label || "");
         el = <g transform={`translate(${cx} ${top + h / 2}) scale(${pop}) ${jitter(it, 10 * u, seed)}`}><Icon name={it.icon || it.label || ""} size={size} fill={L.style === "ink" ? mix(col, L.paper, 0.45) : col} ink={outline ?? "none"} line={L.line * 0.8} mark={L.style === "ink" ? L.ink : "#ffffff"} /></g>;
         break;
       }
@@ -536,7 +535,7 @@ const ScreenContent: React.FC<ContentProps> = ({ items, S, bar, device, f, t, le
       case "message": {
         const fs = 46 * u, lines = fitLines(it.label || "", 46);
         const bw = Math.min(W * 0.84, Math.max(...lines.map((l) => l.length)) * fs * 0.58 + 70 * u), bh = h - 10 * u;
-        const col = it.color ?? (L.style === "ink" ? L.paper : L.style === "stick" ? "#ffffff" : "#3b82f6");
+        const col = it.color ?? (L.style === "ink" ? L.paper : "#3b82f6");
         const tc = lum(col) < 0.45 ? "#ffffff" : L.dark;
         el = (
           <g transform={`translate(${cx - W * 0.04} ${top}) scale(${pop}) ${jitter(it, 6 * u, seed)}`}>
@@ -570,7 +569,7 @@ const ScreenContent: React.FC<ContentProps> = ({ items, S, bar, device, f, t, le
         <g transform={`translate(${W - 128 * sb} ${by})`}><WifiIcon S={56 * sb} bars={barsOf(wv, 3)} on={w ? flick(w, 93) : undefined} paint={p(w)} /></g>
         <g transform={`translate(${W - 66 * sb} ${by - 13 * sb})`}><BatteryIcon S={62 * sb} pct={bv} paint={p(b)} /></g>
         {/* the phone's camera island */}
-        {device === "phone" ? <rect x={W / 2 - 70} y={22} width={140} height={42} rx={21} fill={L.style === "ink" ? "none" : "#050507"} stroke={L.style === "ink" || L.style === "stick" ? L.ink : "none"} strokeWidth={L.line * 0.6} /> : null}
+        {device === "phone" ? <rect x={W / 2 - 70} y={22} width={140} height={42} rx={21} fill={L.style === "ink" ? "none" : "#050507"} stroke={L.style === "ink" ? L.ink : "none"} strokeWidth={L.line * 0.6} /> : null}
       </g>
     );
   })() : null;
@@ -586,7 +585,7 @@ const ScreenContent: React.FC<ContentProps> = ({ items, S, bar, device, f, t, le
     const lines = wrap(it.label || "", Math.floor((nw - 170) / (38 * 0.56)));
     return (
       <g key={`n${k}`} transform={`translate(${nx} ${ny})`}>
-        <rect x={0} y={0} width={nw} height={nh} rx={34} fill={card} stroke={L.style === "toon" || L.style === "flat" || L.style === "ink" || L.style === "stick" ? L.ink : "none"} strokeWidth={L.line * 0.6} opacity={0.97} />
+        <rect x={0} y={0} width={nw} height={nh} rx={34} fill={card} stroke={L.ink} strokeWidth={L.line * 0.6} opacity={0.97} />
         <g transform={`translate(${nh / 2 + 4} ${nh / 2})`}><Icon name={it.icon || "bell"} size={nh * 0.56} fill={L.style === "ink" ? mix(col, L.paper, 0.45) : col} ink={L.ink} line={L.line * 0.5} mark={L.style === "ink" ? L.ink : "#ffffff"} /></g>
         {lines.slice(0, 2).map((ln, i) => <Text key={i} x={nh + 10} y={nh / 2 + 13 + (i - (Math.min(2, lines.length) - 1) / 2) * 44} size={38} fill={L.dark} weight={700} anchor="start">{ln}</Text>)}
         <Text x={nw - 24} y={44} size={26} fill={mix(L.dark, card, 0.45)} weight={600} anchor="end">{lang === "bn" ? "এখন" : "now"}</Text>

@@ -9,7 +9,7 @@
  * RIGHT (+x); a flip mirrors it. A flying creature keeps the same origin: the caller lifts it into the air.
  */
 import type { Prim } from "../prop/types";
-import type { TemplateId } from "../schema";
+import type { DrawStyle } from "../looks/types";
 
 /** The six body-plan rigs (04 §4): four-legged, bird and winged, fish and serpent, insect, robot, ghost. */
 export const BODY_PLANS = ["Q4", "BW", "FS", "IN", "RB", "GH"] as const;
@@ -158,7 +158,7 @@ export type CreaturePlan = {
   name: { en: string; bn: string };
   plan: BodyPlan;
   seed: number;
-  style: TemplateId;
+  style: DrawStyle;
   look: CreatureLook;
   /** the seeded choices, written down (the freshness engine's signature input) */
   params: Record<string, number | string>;

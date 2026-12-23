@@ -2,7 +2,6 @@ import type { SceneTimeline } from "../../../schema";
 import { bodyOf, unitPx } from "./late";
 import type { ActorNow } from "../../play";
 import { POSES } from "../../rig";
-import { paintsRecipes } from "./uses";
 import { CARRIER_RIDE, carrierAnchor, type Carrier, type Travel } from "../../travel";
 import { DRIVER, recipeFor, spotsOf } from "./where";
 
@@ -59,7 +58,7 @@ const DRIVES = /puller|driver|rickshaw|chalak|chaalak|boatman|majhi|maajhi|rower
  * drives when they are more than the benches hold or when it is a bicycle, else a puller or a boatman who is nobody in particular.
  */
 export function aboard(t: SceneTimeline, actors: ActorNow[], tr: Travel | null | undefined, keys: Record<string, readonly { at?: string }[]> | undefined, roles: Record<string, string> = {}, minors?: Set<string>): ActorNow[] {
-  if (!tr || !tr.big || tr.view === "window" || !paintsRecipes(t.template) || tr.speedKeys?.length) return actors;
+  if (!tr || !tr.big || tr.view === "window" || tr.speedKeys?.length) return actors;
   const seats = carrierAnchor(tr).seats, drive = seats.find((s) => s.ride), benches = seats.length - (drive ? 1 : 0), inside = !!GLASS[tr.carrier];
   const comes = (a: ActorNow) => !a.spot.startsWith("off") || !!keys?.[a.who]?.some((k) => k.at && !k.at.startsWith("off")) || a.moveT < 1;
   const beast = (a: ActorNow) => !!t.things?.some((x) => x.id === a.who) && !(a.spot.includes(".") && /seat|deck|board/.test(a.spot));

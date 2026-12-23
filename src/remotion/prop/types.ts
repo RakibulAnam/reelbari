@@ -1,4 +1,4 @@
-import type { TemplateId } from "../schema";
+import type { DrawStyle } from "../looks/types";
 
 /**
  * The prop system's data (MASTER §2.4, item 27; research 05 §10): a prop is a PLAN, plain data that says what to
@@ -29,7 +29,7 @@ export type Hint = {
 export type PrimFx = { k: "flicker" | "drift" | "spin" | "sway" | "blink"; cx: number; cy: number; speed?: number; amp?: number; phase?: number };
 
 /**
- * One mark: an SVG path, filled (with an ink edge in Flat Cartoon) or stroked as a line. Drawn in list order.
+ * One mark: an SVG path, filled (with an ink edge in the plain pen) or stroked as a line. Drawn in list order.
  * `when` shows a mark only in one state (a bulb's glow only when lit); plan.ts filters those out.
  */
 export type Prim = {
@@ -157,7 +157,7 @@ export type PropPlan = {
   family: PropFamily;
   kind: string;
   seed: number;
-  style: TemplateId;
+  style: DrawStyle;
   /** the year it was asked for (undefined: timeless) */
   year?: number;
   state: PropState;

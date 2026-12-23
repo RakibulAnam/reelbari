@@ -262,7 +262,7 @@ export function analysisJsonSchema(template: TemplateId) {
 // ───────────── without an AI: a careful guess, so the product still works offline ─────────────
 
 /** The offline stand-in for the analysis: script or idea by its shape, the mode by its words, nothing designed. */
-export function offlineAnalysis(text: string, targetSeconds = 30, template: TemplateId = "flatCartoon", as?: InputAs): Analysis {
+export function offlineAnalysis(text: string, targetSeconds = 30, template: TemplateId = "clay", as?: InputAs): Analysis {
   const script = readInput(text, as).kind === "script";
   return settlePlan(AnalysisSchema.parse({
     usable: true,

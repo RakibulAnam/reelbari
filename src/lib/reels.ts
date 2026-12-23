@@ -101,7 +101,8 @@ export async function chooseVersion(userId: string, id: string, body: { show?: u
     const { error } = await createAdminClient().from("projects").update(patch).eq("id", id).eq("user_id", userId);
     if (error) throw new Error(error.message);
   }
-  return { timeline: cur?.timeline ?? row.timeline, ...versionsView({ versions: list, keep: keep ? keep.n : row.keep, charge: row.charge, versions_made: row.versions_made }) };
+  // read through the schema: an old version may still carry a retired style or field
+  return { timeline: SceneTimelineSchema.parse(cur?.timeline ?? row.timeline), ...versionsView({ versions: list, keep: keep ? keep.n : row.keep, charge: row.charge, versions_made: row.versions_made }) };
 }
 
 /** what the reel page needs about the versions */

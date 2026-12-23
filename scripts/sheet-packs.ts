@@ -2,7 +2,7 @@
  * Contact sheets of the era and region packs (MASTER items 35–36): pack places drawn by PlaceLayer, with pack people
  * (packLook → toLook2 → the art style's own Actor) standing in them, straight to SVG and rasterised with sharp.
  * Look at them: places must read at a glance, differ between seeds, change with the era, and people must belong.
- *   npx tsx scripts/sheet-packs.ts [--out test-videos/packs] [--only court_room,jatra_stage] [--styles flatCartoon,stickman]
+ *   npx tsx scripts/sheet-packs.ts [--out test-videos/packs] [--only court_room,jatra_stage] [--styles rubberHose,lightShadow]
  * Sheets written:
  *   places-<style>.png   every pack recipe once, with two or three of the pack's people
  *   seeds.png            six pack recipes × four seeds (the same pack place in four reels)
@@ -26,19 +26,19 @@ import { artStyle } from "../src/remotion/stage/styles";
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] ?? "" : undefined; };
 const out = arg("out") ?? "test-videos/packs";
 const only = arg("only")?.split(",").map((s) => s.trim()).filter(Boolean);
-const styles = arg("styles")?.split(",") ?? ["flatCartoon", "stickman", "notebookDoodle"];
+const styles = arg("styles")?.split(",") ?? ["rubberHose", "lightShadow", "notebookDoodle"];
 const CW = 270, CH = 480;
 let n = 0;
 installPacks();
 
-function charOf(l: LookRecord, style: string): Character {
+function charOf(l: LookRecord): Character {
   const o = oldFields(l);
-  return { id: l.id, name: l.id, gender: l.gender, age: l.age === "teen" ? "young" : l.age === "middle" ? "adult" : l.age, skin: o.skin, hair: o.hair, hairColor: o.hairColor, top: o.top, topColor: o.topColor, bottom: o.bottom, bottomColor: o.bottomColor, outer: null, extras: o.extras, build: o.build, look: l.says, look2: toLook2(l, { style }), voice: "" } as unknown as Character;
+  return { id: l.id, name: l.id, gender: l.gender, age: l.age === "teen" ? "young" : l.age === "middle" ? "adult" : l.age, skin: o.skin, hair: o.hair, hairColor: o.hairColor, top: o.top, topColor: o.topColor, bottom: o.bottom, bottomColor: o.bottomColor, outer: null, extras: o.extras, build: o.build, look: l.says, look2: toLook2(l), voice: "" } as unknown as Character;
 }
 /** a person standing on the stage at (x, floor y) at a scale, drawn by the style's actor */
 function person(l: LookRecord, style: string, x: number, y: number, s: number, face = 1): React.ReactElement {
   const st = artStyle(style);
-  const actor = React.createElement(st.Actor, { d: { char: charOf(l, style), pose: POSES.stand, mood: "neutral", talk: 0, look: [0.3 * face, 0], blink: false, held: null, frame: 0 } });
+  const actor = React.createElement(st.Actor, { d: { char: charOf(l), pose: POSES.stand, mood: "neutral", talk: 0, look: [0.3 * face, 0], blink: false, held: null, frame: 0 } });
   return React.createElement("g", { key: `${l.id}${x}`, transform: `translate(${x} ${y}) scale(${s * face} ${s})` }, actor);
 }
 function cell(plan: PlacePlan, style: string, label: string, people: LookRecord[] = []): string {
@@ -74,25 +74,25 @@ function castFor(recipeId: string, seed: number): LookRecord[] {
   for (const style of styles) await sheet(`places-${style}.png`, recipes.map((id) => cell(placeFor(id, { seed: 7, style }), style, id, castFor(id, 7))), 7);
   // 2. the same place in four reels
   const seedIds = (only ?? ["garment_factory", "tea_garden", "court_room", "jatra_stage", "medieval_village", "future_city"]).slice(0, 6);
-  await sheet("seeds.png", seedIds.flatMap((id) => [11, 22, 33, 44].map((seed) => cell(placeFor(id, { seed, style: "flatCartoon" }), "flatCartoon", `${id} #${seed}`))), 4);
+  await sheet("seeds.png", seedIds.flatMap((id) => [11, 22, 33, 44].map((seed) => cell(placeFor(id, { seed, style: "rubberHose" }), "rubberHose", `${id} #${seed}`))), 4);
   // 3. era swaps and the day
   const eras: [string, PlaceOpts, string][] = [
     ["post_office", { year: 1975 }, "post office 1975"], ["post_office", { year: 1998 }, "post office 1998"], ["post_office", { year: 2022 }, "post office 2022"], ["post_office", { year: 2022, timeOfDay: "night" }, "post office night"],
     ["city_1920s", { timeOfDay: "noon", weather: "clear" }, "1920s noon"], ["city_1920s", {}, "1920s rainy night"], ["city_1970s", {}, "1970s golden"], ["city_1970s", { timeOfDay: "night" }, "1970s night"],
     ["court_room", {}, "court day"], ["jatra_stage", {}, "jatra night"], ["cyclone_shelter", { weather: "storm" }, "shelter storm"], ["tea_garden", { season: "sheet", weather: "fog" }, "tea winter fog"],
   ];
-  await sheet("eras.png", eras.map(([id, o, label]) => cell(placeFor(id, { seed: 5, style: "flatCartoon", ...o }), "flatCartoon", label)), 4);
+  await sheet("eras.png", eras.map(([id, o, label]) => cell(placeFor(id, { seed: 5, style: "rubberHose", ...o }), "rubberHose", label)), 4);
   // 4. regions over P0 places
   const bases = ["village_yard", "field", "river"];
-  await sheet("regions.png", bases.flatMap((id) => [cell(placeFor(id, { seed: 8, style: "flatCartoon", timeOfDay: "morning" }), "flatCartoon", `${id} (none)`), ...REGIONS.map((r) => cell(withRegion(placeFor(id, { seed: 8, style: "flatCartoon", timeOfDay: "morning" }), r.id), "flatCartoon", `${id} ${r.id}`))]), 6);
+  await sheet("regions.png", bases.flatMap((id) => [cell(placeFor(id, { seed: 8, style: "rubberHose", timeOfDay: "morning" }), "rubberHose", `${id} (none)`), ...REGIONS.map((r) => cell(withRegion(placeFor(id, { seed: 8, style: "rubberHose", timeOfDay: "morning" }), r.id), "rubberHose", `${id} ${r.id}`))]), 6);
   // 5. people by role, alone on the pack's first place, blurred to its palette
   const roles: [string, string][] = [["the postman", "post_office"], ["a lawyer", "court_room"], ["the judge", "court_room"], ["a machine operator", "garment_factory"], ["a tea picker woman", "tea_garden"], ["the jatra king", "jatra"], ["a cyclone volunteer", "cyclone_shelter"], ["a honey collector", "sundarbans_edge"],
     ["the zamindar", "old_dhaka_zamindar"], ["a knight", "medieval_europe"], ["a villager", "medieval_europe"], ["the scribe", "ancient_egypt"], ["the badshah", "mughal_court"], ["a merchant", "ottoman_safavid"], ["a traveller", "edo_village"], ["a scholar", "joseon_village"],
     ["a cowgirl", "frontier_town"], ["a detective", "city_1920s"], ["a young man", "city_1970s"], ["a courier", "near_future_city"], ["the captain", "space_station"], ["an astronaut", "space_station"]];
   const people = roles.flatMap(([t, pack]) => [1, 2].map((seed) => {
     const l = packLook(t, pack, { seed });
-    const plan = placeFor(ALL_PACKS.find((p) => p.id === pack)!.places[0].id, { seed: 3, style: "flatCartoon" });
-    return cell(plan, "flatCartoon", `${t} #${seed}`.slice(0, 28), [l]);
+    const plan = placeFor(ALL_PACKS.find((p) => p.id === pack)!.places[0].id, { seed: 3, style: "rubberHose" });
+    return cell(plan, "rubberHose", `${t} #${seed}`.slice(0, 28), [l]);
   }));
   await sheet("people.png", people, 8);
   process.exit(0);

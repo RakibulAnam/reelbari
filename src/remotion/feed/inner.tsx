@@ -60,7 +60,7 @@ export function innerSpecOf(timeline: SceneTimeline, src: FeedSrc, fallbackSet =
   if (!Array.isArray(shot.cam) || !shot.cam.length) shot.cam = [{ t: 0, size: "wide" }];
   const want = src.style ?? timeline.template;
   return { shot, seedKey, // a 3D reel's feeds are drawn in the flat style (no second WebGL context per feed)
-    template: isThreeD(want) ? "flatCartoon" : want, srcFrames };
+    template: isThreeD(want) ? "plain" : want, srcFrames };
 }
 
 /** the inner picture's own timeline: the reel with the inner shot alone at `slot`, behind empty shots in no set */

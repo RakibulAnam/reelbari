@@ -9,7 +9,7 @@ import type { TemplateId } from "../schema";
  *
  * Pure data, no imports that run: schema.ts reads it.
  */
-export type HandKey = "flat" | "stick" | "doodle";
+export type HandKey = "flat" | "doodle";
 /** what kind of video this is (production.format) */
 export type FormatId = "story" | "explainer" | "data" | "ranking" | "comparison" | "timeline" | "map" | "process" | "fact" | "myth";
 /** the marks an edit draws on a picture: a replay badge, a rewind, what hides a seam (edit/pen.ts) */
@@ -24,7 +24,7 @@ export type OverlayColours = Partial<{
   land: string; water: string; line: number; doodle: boolean; titleFont: "anek" | "baloo";
 }>;
 /** a phone, laptop or TV close-up (screen/screenArt.tsx) */
-export type ScreenInk = { style: "toon" | "flat" | "stick" | "ink"; ink: string; line: number; paper: string; light: string; dark: string };
+export type ScreenInk = { style: "toon" | "flat" | "ink"; ink: string; line: number; paper: string; light: string; dark: string };
 /** hands seen through somebody's eyes (fp/pen.tsx); `own`: the style's `paint.tree` redraws the whole first-person picture (fp/FPLayer.tsx) */
 export type FpInk = Partial<{ ink: string; ow: number; paper: string; ground: string; wall: string; own: boolean }>;
 
@@ -32,7 +32,7 @@ export type StyleLook = {
   id: TemplateId;
   /** plays on a 3D stage (three.js, loaded only when a reel needs it) */
   threeD: boolean;
-  /** which of the shared kit's three hands draws what the style does not draw itself: places, crowds, hands, vehicles, emotes */
+  /** which of the shared kit's two hands draws what the style does not draw itself: places, crowds, hands, vehicles, emotes */
   hand: HandKey;
   /** 2D: props and creatures go through this style's own `paint` (stage/styles/<id>.tsx) instead of the flat painted look */
   ownPaint: boolean;
@@ -55,3 +55,8 @@ export type StyleLook = {
   comicPage: string;
   fp?: FpInk;
 };
+
+/** what a picture can be drawn in: an art style, or the neutral pen (plain.ts), which nobody chooses */
+export type DrawStyle = TemplateId | "plain";
+/** what the drawing code reads of either */
+export type DrawLook = Omit<StyleLook, "id" | "info" | "shelf" | "suits" | "starters" | "sampleOf" | "sample"> & { id: DrawStyle };

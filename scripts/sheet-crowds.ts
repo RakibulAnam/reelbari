@@ -1,11 +1,11 @@
 /**
- * A look at 2D crowds, surfaces and supports (MASTER §6 items 17–18) in all three 2D art styles: ten small scenes per
+ * A look at 2D crowds, surfaces and supports (MASTER §6 items 17–18) in three of the 2D art styles: ten small scenes per
  * style drawn with the real art-style shells and set pieces, the real CrowdLayer and SurfaceLayer, rendered to one
  * PNG sheet per style by the headless Chrome Remotion already ships (no Remotion bundle needed).
  *   haat (market cluster, cheer ripple) · stands (stadium rows cheering) · jatra (mixed seated audience from behind)
  *   bus (crowd on a bus roof over a traffic jam) · launch (deck crowd on a river) · prayer (kneeling rows, from behind)
  *   ghosts (night, floating) · panic (a hit, everyone runs) · classroom (benches) · ghat (people climbing the steps)
- *   npx tsx scripts/sheet-crowds.ts [outDir] [flatCartoon|notebookDoodle|stickman …]
+ *   npx tsx scripts/sheet-crowds.ts [outDir] [rubberHose|notebookDoodle|lightShadow …]
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -22,7 +22,7 @@ import { readShotSurfaces } from "../src/remotion/crowd/plan";
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const outDir = args[0] || "test-videos/crowds";
-const templates = args.length > 1 ? args.slice(1) : ["flatCartoon", "notebookDoodle", "stickman"];
+const templates = args.length > 1 ? args.slice(1) : ["rubberHose", "notebookDoodle", "lightShadow"];
 
 type Scene = { name: string; set: SetPlan; crowds: unknown[]; surfaces?: unknown[]; frame: number; dur?: number; contacts?: { at: number; x: number; y: number; strength: number }[] };
 const out = (backdrop: SetPlan["backdrop"], pieces: SetPlan["pieces"] = [], light: SetPlan["light"] = "day"): SetPlan => ({ place: "outdoor", light, wall: "#bfe0d2", floor: "#b9644c", backdrop, pieces });

@@ -132,36 +132,5 @@ export function composeFigure(h: FigureHints = {}, seed = 1): Figure {
 }
 const composeFigureFallback = (): Figure => readFigure({})!;
 
-/** The stage's old character menu (schema Character) as a composed figure: what the script said wins, the seed fills the rest. */
-export function figureFromCharacter(c: { id?: string; gender?: string; age?: string; build?: string; skin?: string | null; hair?: string; hairColor?: string | null; top?: string; topColor?: string | null; bottom?: string; bottomColor?: string | null; extras?: readonly string[] | null } | null | undefined, seed = 0): Figure {
-  const ch = c ?? {};
-  const S = (Number.isFinite(seed) ? seed : 0) ^ hash32(String(ch.id ?? "x"));
-  const r = (salt: string) => rand(S, `fc.${salt}`);
-  const gender: Gender = ch.gender === "female" ? "female" : "male";
-  const age: Age = ch.age === "child" ? "child" : ch.age === "old" ? "old" : ch.age === "young" ? (r("teen") < 0.35 ? "teen" : "adult") : "adult";
-  const build: Build | undefined = ch.build === "slim" ? "thin" : ch.build === "stout" ? "heavy" : ch.build === "average" ? "average" : undefined;
-  const top = String(ch.top ?? ""), bottom = String(ch.bottom ?? ""), ex = new Set((ch.extras ?? []).map(String));
-  const costume: CostumeId | undefined =
-    top === "saree" ? (age === "old" ? "sareeAnchal" : "saree") : top === "kameez" ? (ch.hair === "hijab" ? "hijabKameez" : "salwarKameez") : top === "panjabi" || top === "kurta" ? (bottom === "lungi" ? "lungiShirt" : "panjabi")
-    : top === "uniform" ? (age === "child" || age === "teen" ? (gender === "female" ? "schoolGirl" : "schoolBoy") : "police") : top === "hoodie" ? "hoodie" : top === "suit" ? "office"
-    : top === "dress" ? (age === "child" ? "frock" : "skirtTop") : bottom === "lungi" ? (top === "tshirt" ? "lungiVest" : "lungiShirt") : bottom === "skirt" ? (age === "child" ? "frock" : "skirtTop") : bottom === "shorts" ? "tshirtShorts"
-    : top === "tshirt" ? "tshirtJeans" : top === "shirt" ? "shirtPants" : undefined;
-  const hairMenu = String(ch.hair ?? "");
-  const hair: HairKind | undefined = hairMenu === "bald" ? "bald" : hairMenu === "bun" ? "bun" : hairMenu === "bob" ? "bob" : hairMenu === "grey" ? (gender === "female" ? "bun" : "receding")
-    : hairMenu === "long" ? (gender === "female" ? one(r("long"), ["long", "braid", "ponytail"] as HairKind[]) : "wavy") : hairMenu === "short" ? (gender === "female" ? "bob" : undefined) : undefined;
-  const facial: Facial | undefined = ex.has("beard") ? (age === "old" ? "longBeard" : "beard") : ex.has("moustache") ? "moustache" : gender === "male" && age === "adult" ? undefined : "none";
-  const acc: Acc[] = [...(ex.has("glasses") ? ["glasses" as const] : []), ...(ex.has("watch") ? ["watch" as const] : []), ...(ex.has("bag") ? ["schoolbag" as const] : [])];
-  const fig = composeFigure({
-    gender, age, build, costume, hair, facial, acc,
-    ...(ch.skin && /^#[0-9a-f]{6}$/i.test(ch.skin) ? { skin: ch.skin } : {}),
-    ...(hairMenu === "grey" ? { hairColor: "#b9b7b0" } : ch.hairColor && /^#[0-9a-f]{6}$/i.test(ch.hairColor) ? { hairColor: ch.hairColor } : {}),
-    ...(ch.topColor && /^#[0-9a-f]{6}$/i.test(ch.topColor) && top !== "saree" ? { upperColor: ch.topColor } : {}),
-    ...(ch.bottomColor && /^#[0-9a-f]{6}$/i.test(ch.bottomColor) ? { lowerColor: ch.bottomColor } : top === "saree" && ch.topColor ? { lowerColor: ch.topColor } : {}),
-  }, S);
-  // a cap or hijab written as a hairstyle is headwear; a scarf is a drape
-  const head: HeadWear | undefined = hairMenu === "hijab" ? "hijab" : hairMenu === "cap" ? "cap" : undefined;
-  return { ...fig, ...(head ? { head } : {}), ...(ex.has("scarf") && fig.drape === "none" ? { drape: "scarf" as const } : {}) };
-}
-
 /** a short seed from any key (a character id, a reel id) */
 export const figureSeed = (key: string | number) => (typeof key === "number" && Number.isFinite(key) ? Math.floor(key) : hash32(String(key)));

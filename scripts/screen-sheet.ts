@@ -57,7 +57,7 @@ const extras = process.argv.includes("--extras");
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
   for (const style of styles) {
-    const raw = JSON.parse(fs.readFileSync(`scripts/fixtures/showcase/${style}.timeline.json`, "utf8"));
+    const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
     const screens = extras ? EXTRAS : SCREENS;
     raw.scenes = screens.map((screen, i) => ({
       ...raw.scenes[i % raw.scenes.length], id: `screen_${i}`, screen, visual: null, durationSec: 3, audioUrl: null, audioDurationSec: null, words: null, sounds: [],

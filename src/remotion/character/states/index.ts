@@ -7,16 +7,14 @@ import { possessedPose, possessionAt, type PossessionKey, type PossessionNow } f
 import { statePose, statesAt, trackStates, type StateSet, type StateTrack } from "./persistent";
 
 /**
- * Character states (MASTER §6 item 25): possession with horror limits (A2, A16b), ageing (A7), persistent body
- * states (A16c) and cloth objects (A16c). Pure logic plus a few small SVG pieces (draw.tsx). A stage uses it in
- * three calls:
+ * Character states (MASTER §6 item 25): possession with horror limits (A2, A16b), ageing (A7) and persistent
+ * body states (A16c). Pure logic: nothing here draws. A stage uses it in three calls:
  *
  *   const prep = prepareStates(staging, characters);              // once per staging (memoised)
  *   const now = characterNow(prep, { shot, who, t, sec, tone, minor, sacred });   // per actor per frame
  *   const pose = dressPose(basePose, now, secIntoShot, walkPhase, seed);          // the pose with it all in
  *
- * then draws <StateMarks>, <PossessionEyes> (and <DoubleExposure> for a `double` show) in the actor's space, and
- * routes a possessed speaker's line through `possessedVoice`. A staging with no `state`, no `age`, no
+ * and routes a possessed speaker's line through `possessedVoice`. A staging with no `state`, no `age`, no
  * `controlledBy` and no age curve gives empty sets, null possession and null age everywhere, and `dressPose`
  * returns the very pose it was given: old reels draw exactly as before.
  */
@@ -25,7 +23,6 @@ export * from "./limits";
 export * from "./possession";
 export * from "./ageing";
 export * from "./persistent";
-export * from "./cloth";
 
 export type StatesPrep = { track: StateTrack; ages: AgeTrack; notes: string[] };
 const memo = new WeakMap<object, StatesPrep>();
@@ -84,5 +81,3 @@ export function dressPose(p: Pose, now: CharacterNow | null | undefined, sec: nu
   else if (now.limits.name !== "normal") out = clampPose(out, now.limits);
   return out;
 }
-
-export { StateMarks, PossessionEyes, DoubleExposure, ClothView } from "./draw";

@@ -27,7 +27,7 @@ export type CrowdLayerProps = {
   frame: number; dur: number; fps: number;
   /** the shot's seed (play.ts `seed`) */
   seed: number;
-  /** the art style: a style key, or a template id (flatCartoon, notebookDoodle, stickman) */
+  /** the art style: a hand (flat, doodle) or a template id */
   style: StyleKey | string;
   /** the art style's own drawing of one person (stage/styles/common.tsx) */
   Card?: React.FC<{ body: MemberNow["m"]["body"]; outfit: MemberNow["m"]["outfit"]; pose: Pose; frame: number; back: boolean; ghost: boolean }>;
@@ -98,7 +98,7 @@ export const CrowdLayer: React.FC<CrowdLayerProps> = (props) => {
       // on paper or in pen a half-faded person reads as a ghost: there they are either in the picture or not
       if (style !== "flat" && thin < 0.5) continue;
       const alpha = style === "flat" ? n.alpha * thin : n.alpha;
-      const vars: Record<string, string> = { ...m.vars, "--ln": dark ? m.vars["--lnd"] : m.vars["--ln"], "--sil": dark ? m.vars["--sild"] : m.vars["--sil"] };
+      const vars: Record<string, string> = { ...m.vars, "--sil": dark ? m.vars["--sild"] : m.vars["--sil"] };
       let id: string, sx = n.unit, y = n.y, extra: React.ReactNode = null;
       if (m.vehicle) {
         id = `${uid}v${m.vehicle}${n.frame % 2}`;
@@ -115,7 +115,7 @@ export const CrowdLayer: React.FC<CrowdLayerProps> = (props) => {
         if (EDGE_POSES.has(n.pose)) y += 20 * n.unit;
       } else {
         id = `${uid}c${m.body}.${outfitKey(n)}.${n.pose}.${n.frame}.${m.back ? 1 : 0}.${m.ghost ? 1 : 0}`.replace(/[^a-zA-Z0-9_.-]/g, "");
-        if (!defs.has(id)) defs.set(id, <g id={id} key={id}>{props.Card ? <props.Card body={m.body} outfit={m.outfit} pose={n.pose} frame={n.frame} back={m.back} ghost={m.ghost} /> : <CardArt style={style} body={m.body} outfit={m.outfit} pose={n.pose} frame={n.frame} back={m.back} dark={dark} ghost={m.ghost} />}</g>);
+        if (!defs.has(id)) defs.set(id, <g id={id} key={id}>{props.Card ? <props.Card body={m.body} outfit={m.outfit} pose={n.pose} frame={n.frame} back={m.back} ghost={m.ghost} /> : <CardArt style={style} body={m.body} outfit={m.outfit} pose={n.pose} frame={n.frame} back={m.back} ghost={m.ghost} />}</g>);
       }
       const tr = `translate(${n.x.toFixed(1)} ${y.toFixed(1)})${n.rot ? ` rotate(${n.rot.toFixed(1)})` : ""} scale(${(n.face * sx).toFixed(3)} ${sx.toFixed(3)})`;
       const k = `${plan.id}.${m.i}`;

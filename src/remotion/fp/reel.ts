@@ -8,7 +8,7 @@ import type { FpScene } from "./types";
 /**
  * A FIRST-PERSON SHOT on the reel (MASTER item 29, wiring): a shot the director marked `fp` (contract.ts reads
  * `pov: "fp"`, `povWho`, `hands`, `tutorial` into `shot.fp`) is drawn as the POV person's own two hands doing the
- * work, instead of the stage. Any art style: Toon World borrows the flat pen until FP 3D lands. The scene's line is
+ * work, instead of the stage. Any art style: a 3D one borrows the flat pen until FP 3D lands. The scene's line is
  * still captioned the way the stage captions a narrator. A shot without `fp` gives null: the stage draws it as before.
  */
 const MODELLED = new Set(["clay", "retro3d"]);

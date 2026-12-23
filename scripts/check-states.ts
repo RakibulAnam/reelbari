@@ -8,22 +8,18 @@
  *    hidden, a linked shot starts at its source's age, an aged look greys hair and keeps the skin;
  *  - persistent states: carried until removed, timed states run out, a branch restores its source's states, deep
  *    water soaks, a child gets no black eye or limp; statePose leaves an empty set alone;
- *  - cloth: deterministic in and out of order, finite, pinned where it should be, blown by the wind;
- *  - every drawn piece renders to static markup with no NaN;
  *  - back-compat: every showcase reel through prepareStates/characterNow/dressPose is unchanged, and the
  *    stage-golden fingerprint is the recorded one.
  *   npm run check:states
  */
 import { readFileSync } from "node:fs";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import {
-  CLOTH_KINDS, ClothView, DoubleExposure, NORMAL_LIMITS, PossessionEyes, StateMarks, ageAt, ageBody, ageTrack, agedLook, characterNow, checkPossession, clampPose,
-  clothAt, dressPose, limitsFor, possessedPose, possessedVoice, possessionAt, prepareStates, readDelta, resetClothCache, spiritKindOf, statePose, statesAt, trackStates,
+  NORMAL_LIMITS, ageAt, ageBody, ageTrack, agedLook, characterNow, checkPossession, clampPose,
+  dressPose, limitsFor, possessedPose, possessedVoice, possessionAt, prepareStates, readDelta, spiritKindOf, statePose, statesAt, trackStates,
 } from "../src/remotion/character/states";
 import { SceneTimelineSchema } from "../src/remotion/schema";
 import { plainStaging } from "../src/remotion/stage/direct";
-import { POSES, solve, type Pose } from "../src/remotion/stage/rig";
+import { POSES, type Pose } from "../src/remotion/stage/rig";
 import { readTone, toneAt } from "../src/remotion/stage/tone";
 import type { Staging } from "../src/remotion/stage/types";
 import { GOLDEN_FILE, fixtures, stageGolden } from "./stage-golden";
@@ -143,44 +139,6 @@ const tone = (preset: "comic" | "spooky_comic" | "stylised" | "gentle" | "solemn
   ok(!statesAt(tr, 0, "kid", 0.5).black_eye && statesAt(tr, 0, "kid", 0.5).tired && tr.notes.some((x) => x.includes("rule 22")), "a child gets no black eye");
   ok(statePose(POSES.stand, {}) === POSES.stand && statePose(POSES.stand, { wet: 1 }) === POSES.stand, "statePose leaves a pose alone with nothing to do");
   ok(finitePose(statePose(POSES.stand, { tired: true, limp: true, bandaged: "arm" }, 0.25)), "tired, limping, arm in a sling: finite");
-}
-
-// ───────────── cloth ─────────────
-{
-  resetClothCache();
-  for (const kind of CLOTH_KINDS) {
-    const spec = { kind, x: 300, y: 400, wind: 0.8, seed: 3 };
-    const seq = [0, 1, 2, 3, 30, 60].map((f) => clothAt(spec, f)!);
-    ok(seq.every((c) => c.pts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))), `${kind}: finite`);
-    resetClothCache();
-    const jump = clothAt(spec, 60)!;
-    ok(JSON.stringify(jump.pts) === JSON.stringify(seq[5].pts), `${kind}: the same frame in or out of order`);
-    ok(JSON.stringify(clothAt(spec, 30)!.pts) === JSON.stringify(seq[4].pts), `${kind}: scrubbing back replays the same`);
-  }
-  const flag = clothAt({ kind: "flag", x: 100, y: 100, wind: 1 }, 45)!;
-  ok(flag.pts[0].x === 100 && flag.pts[0].y === 100, "the flag is held at the pole");
-  ok(flag.pts[flag.cols - 1].x > 140, "wind blows the flag out");
-  const calm = clothAt({ kind: "towel", x: 100, y: 100, wind: 0, gust: 0 }, 45)!;
-  ok(calm.pts[calm.pts.length - 1].y > 180, "a towel in no wind hangs down");
-  const tail = clothAt({ kind: "kite_tail", x: 200, y: 200, move: [{ s: 0, x: 200, y: 200 }, { s: 2, x: 400, y: 150 }] }, 60)!;
-  ok(Math.abs(tail.pts[0].x - 400) < 1 && Math.abs(tail.pts[0].y - 150) < 1, "a kite tail follows its kite");
-  ok(clothAt({ kind: "carpet" }, 0) === null && clothAt(null, 0) === null && clothAt({ kind: "flag", x: "a" }, NaN) !== null, "junk specs never throw");
-}
-
-// ───────────── drawing ─────────────
-{
-  const s = solve(POSES.stand);
-  const all = { wet: 1, muddy: 1, torn: "sleeve" as const, bandaged: "head" as const, black_eye: true, tired: true, limp: true, holud: true, stained: true, holding: "umbrella" };
-  const pos = possessionAt("bou", [{ t: 0, controlledBy: "jinn" }], 0.9, { tone: tone("stylised"), sec: 6 });
-  const html = [
-    renderToStaticMarkup(React.createElement(StateMarks, { s, states: all, frame: 7, who: "rina", headScale: 1.2 })),
-    ...(["arm", "leg", "hand"] as const).map((b) => renderToStaticMarkup(React.createElement(StateMarks, { s, states: { bandaged: b, torn: "leg" }, frame: 0, who: "x" }))),
-    renderToStaticMarkup(React.createElement(PossessionEyes, { s, p: pos, frame: 3 })),
-    renderToStaticMarkup(React.createElement("svg", null, React.createElement(DoubleExposure, { amount: 0.8 }, React.createElement("circle", { r: 4 })))),
-    ...CLOTH_KINDS.map((kind) => renderToStaticMarkup(React.createElement(ClothView, { c: clothAt({ kind, x: 200, y: 200, pattern: "checks" }, 12) }))),
-  ];
-  ok(html.every((h) => h.length > 20 && !h.includes("NaN")), "every drawn piece renders without NaN");
-  ok(renderToStaticMarkup(React.createElement(StateMarks, { s, states: {}, frame: 0, who: "x" })) === "" && renderToStaticMarkup(React.createElement(PossessionEyes, { s, p: null, frame: 0 })) === "", "nothing to draw draws nothing");
 }
 
 // ───────────── back-compat ─────────────

@@ -69,8 +69,8 @@ ok([0, 1, 59, 60, 119, 120, 500, -3].every((f) => { try { postAt([{ t: 0, size: 
 
 // ───────────── moves on the stages' own channels ─────────────
 const fx = fixtures();
-const toon = fx.find((x) => x.name.startsWith("toonWorld"))!.timeline;
-const flat = fx.find((x) => x.name.startsWith("flatCartoon"))!.timeline;
+const toon = fx.find((x) => x.name.startsWith("picnic"))!.timeline;
+const flat = fx.find((x) => x.name.startsWith("fish"))!.timeline;
 const withCam = (tl: SceneTimeline, shot: number, cam: CamKey[]): SceneTimeline => { const t = clone(tl); (t.staging as Staging).shots[shot].cam = cam; return t; };
 const play = (tl: SceneTimeline, i: number, f: number) => { const m = computeTimelineMeta(tl, null); const from = m.sceneFrames.slice(0, i).reduce((a, b) => a + b, 0); return playScene(tl, tl.scenes[i], i, Math.min(f, m.sceneFrames[i] - 1), m.sceneFrames[i], from); };
 const lenOf = (tl: SceneTimeline, i: number) => computeTimelineMeta(tl, null).sceneFrames[i];
@@ -103,7 +103,7 @@ if (two.length >= 2) {
   // after a pan onto b, the next key glides on from b (not from where the pan began)
   const chain = withCam(flat, 0, [{ t: 0, size: "medium", on: a, move: `pan:${b}` }, { t: 0.6, size: "wide" }]);
   ok(play(chain, 0, Math.round(n0 * 0.6) + 2).camFrom?.on === b, "the key after a pan glides on from where the pan ended");
-} else ok(false, "flatCartoon has two people to pan between");
+} else ok(false, "rubberHose has two people to pan between");
 const orbit = withCam(flat, 0, [{ t: 0, size: "medium", move: "orbit" }]);
 ok(play(orbit, 0, n0 - 1).cam.angle === "side" && play(orbit, 0, 0).glide < 0.01, "orbit-lite: round to the side angle");
 const crane = withCam(flat, 0, [{ t: 0, size: "wide", move: "crane_up" }]);
@@ -145,16 +145,16 @@ for (const { name, timeline } of fx) {
   ok(contactsFor(timeline.staging as Staging, timeline) === list, `${name}: contacts are computed once per staging (cached)`);
 }
 const kicks = contactsFor(toon.staging as Staging, toon);
-ok(kicks.some((c) => c.kind === "strike") && kicks.some((c) => c.kind === "hit" && c.on === "cancrate"), "toonWorld: the kicks strike the ball and hit the crate");
+ok(kicks.some((c) => c.kind === "strike") && kicks.some((c) => c.kind === "hit" && c.on === "cancrate"), "retro3d: the kicks strike the ball and hit the crate");
 // the picture and the bus agree: on each hit's frame playActions bursts at the same place
 const meta = computeTimelineMeta(toon, null);
 const starts = meta.sceneFrames.map((_, i) => meta.sceneFrames.slice(0, i).reduce((a, b) => a + b, 0));
 // (the picture shows a flight's arrival frame as the last flight frame, so its burst is first drawn one frame on, aged 1)
 ok(kicks.some((c) => c.kind === "hit") && kicks.filter((c) => c.kind === "hit").every((c) => { const pl = playScene(toon, toon.scenes[c.shot], c.shot, c.f + 1 - starts[c.shot], meta.sceneFrames[c.shot], starts[c.shot]); return pl.act.bursts.some((b) => b.age === 1 && Math.abs(b.x - c.x) < 1 && Math.abs(b.y - c.y) < 1); }), "every hit lands on the frame and the spot the picture bursts on");
 ok(play(toon, kicks[0].shot, kicks[0].at).contacts.some((c) => c.age === 0), "the play state carries this shot's contacts with their age");
-const stick = fx.find((x) => x.name.startsWith("stickman"))!.timeline;
+const stick = fx.find((x) => x.name.startsWith("gym"))!.timeline;
 const falls = contactsFor(stick.staging as Staging, stick);
-ok(falls.some((c) => c.kind === "fall" && c.on === "boy"), "stickman: the boy's fall hits the floor");
+ok(falls.some((c) => c.kind === "fall" && c.on === "boy"), "lightShadow: the boy's fall hits the floor");
 ok(falls.some((c) => c.text === "ধপাস!"), "a sound word written at the moment names its contact");
 ok(contactsFor(toon.staging as Staging, toon, 60).every((c, i) => Math.abs(c.f - kicks[i].f * 2) <= 1), "contacts can be asked for in another frame rate");
 // the set: a knock and a slam

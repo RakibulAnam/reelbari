@@ -1,7 +1,7 @@
 import React from "react";
 import type { ActorDraw } from "../../rig";
-import { recipeOf, type P2 } from "../../../recipe";
-import { Held, WornOn, figureAt, inShape, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
+import { type P2 } from "../../../recipe";
+import { alone, Held, WornOn, figureAt, inShape, type Fig, type FigGroup, type Region } from "../figure";
 import { CLOTH, GOLD, INK, INDIGO, RED, along, hexMix, sew, sewAlong, threadOf, type Grain, type SewOptions, type Stitches } from "./thread";
 import { Outline, Threads } from "./sew";
 
@@ -175,5 +175,3 @@ function ground(s: NonNullable<Fig["shadow"]>, n: Needle): string {
 }
 
 export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const n = d.now ?? alone(d); return <FigArt fig={figureAt(n)} mood={n.a.mood} />; };
-/** drawn without a stage (a sheet, a picker): the character's recipe in the pose it was given */
-const alone = (d: ActorDraw): FigNow => ({ recipe: recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });

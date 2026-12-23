@@ -29,7 +29,7 @@ export const RemotionRoot: React.FC = () => (
       />
     ))}
     {/* a contact sheet of designed props in one art style (scripts/prop-sheet.ts); not a reel */}
-    <Composition id="propSheet" component={PropSheet} width={2280} height={1830} fps={30} durationInFrames={1} defaultProps={{ things: [], style: "flatCartoon" } as PropSheetProps}
+    <Composition id="propSheet" component={PropSheet} width={2280} height={1830} fps={30} durationInFrames={1} defaultProps={{ things: [], style: "plain" } as PropSheetProps}
       calculateMetadata={({ props }) => sheetSize(props.things.length)} />
   </>
 );

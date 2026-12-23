@@ -20,7 +20,7 @@ import { CRITTER, SPECIES, speciesDef } from "./species";
 import type { CreatureLook, CreatureOpts, CreaturePlan, Gait, SpeciesDef } from "./types";
 import { gaitFor } from "./pose";
 
-export const readStyle = (s: unknown): CreaturePlan["style"] => styleIdOf(s) ?? "flatCartoon";
+export const readStyle = (s: unknown): CreaturePlan["style"] => styleIdOf(s) ?? "plain";
 
 // ───────────── words ─────────────
 const isLatin = (s: string) => /^[\x00-\x7f]+$/.test(s);
@@ -140,7 +140,7 @@ export function creatureFor(what: unknown, opts: CreatureOpts = {}): CreaturePla
   const style = readStyle(o.style);
   const text = typeof what === "string" ? what.slice(0, 300) : typeof what === "number" ? String(what) : "";
   const words = normWords(text);
-  if (isThreeD(style)) notes.push("creature: Toon World has no 3D creature rig yet; the 2D Flat Cartoon drawing is used");
+  if (isThreeD(style)) notes.push("creature: a 3D style builds the animal from its recipe; the plain 2D drawing is planned");
 
   // 1. what it is
   let def: SpeciesDef | undefined;

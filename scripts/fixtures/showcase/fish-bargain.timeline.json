@@ -1,0 +1,1478 @@
+{
+ "version": 1,
+ "title": "ঘুমন্ত ইলিশের দরদাম",
+ "language": "bn",
+ "template": "rubberHose",
+ "aspectRatio": "9:16",
+ "fps": 30,
+ "theme": {
+  "primary": "#1b75bc",
+  "secondary": "#e67e22",
+  "accent": "#e74c3c",
+  "background": "#eef6fb"
+ },
+ "voice": {
+  "provider": "edge",
+  "voiceId": "bn-BD-PradeepNeural"
+ },
+ "sfx": true,
+ "writer": "ai",
+ "characters": [
+  {
+   "id": "kreta",
+   "name": "ক্রেতা",
+   "gender": "male",
+   "age": "adult",
+   "skin": "#c98f62",
+   "hair": "short",
+   "hairColor": "#1f1612",
+   "top": "tshirt",
+   "topColor": "#d64545",
+   "bottom": "pants",
+   "bottomColor": "#2a2a2e",
+   "outer": null,
+   "extras": [
+    "moustache"
+   ],
+   "build": "average",
+   "look": "A stingy bargain-hunter in a red shirt and dark trousers, with a narrowed sly squint and a pencil moustache, always leaning in to inspect.",
+   "look2": {
+    "says": "A stingy bargain-hunter in a red shirt and dark trousers, with a narrowed sly squint and a pencil moustache, always leaning in to inspect.",
+    "height": 1,
+    "weight": 0.1,
+    "skin": "#c98f62",
+    "hair": [
+     {
+      "shape": "blob",
+      "at": [
+       -0.1,
+       -0.5
+      ],
+      "size": [
+       2,
+       1.1
+      ],
+      "color": "#1f1612"
+     }
+    ],
+    "face": [
+     {
+      "shape": "line",
+      "at": [
+       0.42,
+       0.33
+      ],
+      "size": [
+       0.6,
+       0.11
+      ],
+      "color": "#1f1612"
+     }
+    ],
+    "top": {
+     "color": "#d64545",
+     "pattern": "plain",
+     "length": "hip",
+     "sleeves": "short",
+     "cut": "fitted"
+    },
+    "bottom": {
+     "color": "#2a2a2e",
+     "pattern": "plain",
+     "length": "ankle",
+     "cut": "straight"
+    },
+    "shoes": "#6b4226",
+    "extras": []
+   },
+   "voice": "An adult Bangladeshi man with a mid-range voice, nervous and a little breathless, speaking quickly"
+  },
+  {
+   "id": "byapari",
+   "name": "ব্যাপারী",
+   "gender": "male",
+   "age": "adult",
+   "skin": "#b97a50",
+   "hair": "bald",
+   "hairColor": "#3b2618",
+   "top": "tshirt",
+   "topColor": "#2f7fbf",
+   "bottom": "lungi",
+   "bottomColor": "#7d2b33",
+   "outer": null,
+   "extras": [
+    "moustache"
+   ],
+   "build": "average",
+   "look": "A grown fishmonger: a tall, sturdy man with a bare head, a thick moustache, a blue shirt over a lungi, rolled sleeves and a calm, unbothered face.",
+   "look2": {
+    "says": "A grown fishmonger: a tall, sturdy man with a bare head, a thick moustache, a blue shirt over a lungi, rolled sleeves and a calm, unbothered face.",
+    "height": 1,
+    "weight": 0.3,
+    "skin": "#b97a50",
+    "hair": [
+     {
+      "shape": "blob",
+      "at": [
+       -0.42,
+       -0.05
+      ],
+      "size": [
+       1,
+       1.3
+      ],
+      "color": "#3b2618"
+     }
+    ],
+    "face": [
+     {
+      "shape": "line",
+      "at": [
+       0.42,
+       0.33
+      ],
+      "size": [
+       0.6,
+       0.12
+      ],
+      "color": "#1f1612"
+     }
+    ],
+    "top": {
+     "color": "#2f7fbf",
+     "pattern": "plain",
+     "length": "hip",
+     "sleeves": "short",
+     "cut": "straight"
+    },
+    "bottom": {
+     "color": "#7d2b33",
+     "color2": "#2a2a2e",
+     "pattern": "checks",
+     "length": "ankle",
+     "cut": "draped"
+    },
+    "shoes": "#2a2a2e",
+    "extras": []
+   },
+   "voice": "An adult Bangladeshi man with a mid-range voice, calm and even, speaking slowly and deliberately"
+  }
+ ],
+ "staging": {
+  "sets": [
+   {
+    "place": "outdoor",
+    "light": "day",
+    "wall": "#f3e6c8",
+    "floor": "#c9a36a",
+    "backdrop": "market",
+    "pieces": [
+     {
+      "id": "fishstall",
+      "kind": "built",
+      "build": "fishstall",
+      "x": 50
+     },
+     {
+      "id": "icecrate",
+      "kind": "built",
+      "build": "icecrate",
+      "x": 80
+     }
+    ]
+   }
+  ],
+  "shots": [
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "wide",
+      "angle": "eye"
+     },
+     {
+      "t": 0.45,
+      "size": "medium",
+      "on": "kreta",
+      "cut": false,
+      "angle": "eye"
+     },
+     {
+      "t": 0.7,
+      "size": "insert",
+      "on": "fishstall",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "byapari": [
+      {
+       "t": 0,
+       "at": "fishstall.behind",
+       "walk": false,
+       "pose": "stand",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "stand",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "kreta": [
+      {
+       "t": 0,
+       "at": "left",
+       "walk": false,
+       "pose": "point",
+       "mood": "stern",
+       "emote": "question",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "kreta",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "two",
+      "angle": "eye"
+     },
+     {
+      "t": 0.4,
+      "size": "medium",
+      "on": "byapari",
+      "cut": true,
+      "angle": "low"
+     },
+     {
+      "t": 0.55,
+      "size": "wide",
+      "on": "hilsa-fish",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "byapari": [
+      {
+       "t": 0,
+       "pose": "leanIn",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.55,
+       "pose": "point",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "kreta": [
+      {
+       "t": 0.05,
+       "pose": "think",
+       "mood": "nervous",
+       "emote": "sweat",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "byapari",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "medium",
+      "on": "kreta",
+      "angle": "side"
+     },
+     {
+      "t": 0.5,
+      "size": "medium",
+      "on": "byapari",
+      "cut": true,
+      "angle": "low"
+     },
+     {
+      "t": 0.8,
+      "size": "close",
+      "on": "kreta",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "kreta": [
+      {
+       "t": 0,
+       "pose": "shrug",
+       "mood": "shock",
+       "emote": "question",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "byapari": [
+      {
+       "t": 0.05,
+       "pose": "stand",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.5,
+       "pose": "laugh",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "kreta",
+    "fx": []
+   },
+   {
+    "set": 0,
+    "cam": [
+     {
+      "t": 0,
+      "size": "medium",
+      "on": "kreta",
+      "angle": "eye"
+     },
+     {
+      "t": 0.35,
+      "size": "close",
+      "on": "byapari",
+      "cut": true,
+      "angle": "eye"
+     },
+     {
+      "t": 0.85,
+      "size": "close",
+      "on": "kreta",
+      "cut": true,
+      "angle": "eye"
+     }
+    ],
+    "actors": {
+     "byapari": [
+      {
+       "t": 0,
+       "pose": "handsHips",
+       "mood": "deadpan",
+       "emote": "music",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "clap",
+       "mood": "deadpan",
+       "face": 1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ],
+     "kreta": [
+      {
+       "t": 0.05,
+       "pose": "startled",
+       "mood": "shock",
+       "emote": "surprise",
+       "face": -1,
+       "look": [
+        0.6,
+        0
+       ]
+      }
+     ]
+    },
+    "setKeys": [],
+    "say": "byapari",
+    "fx": [
+     {
+      "t": 0.6,
+      "text": "ঘুম পাড়াই!",
+      "at": "icecrate"
+     }
+    ]
+   }
+  ]
+ },
+ "things": [
+  {
+   "id": "hilsa-fish",
+   "what": "a silver hilsa fish lying on an ice crate",
+   "look": "A long, deep-bodied silver hilsa lying flat on a bed of crushed ice, its body about three times as long as it is tall, with a sharp forked tail on the right and a tall dorsal fin on its back. Its scales are pale blue-silver with darker blue-grey edges, and its belly is creamy white. The head is on the left with one closed, sleepy eye drawn as a thin dark line and a gill curve behind it. It sits on a blue plastic fish crate with a bright orange tag on its front.",
+   "height": 0.26,
+   "motion": "still",
+   "seeThrough": 0,
+   "glow": null,
+   "parts": [
+    {
+     "shape": "rect",
+     "role": "body",
+     "x": 50,
+     "y": 76,
+     "w": 92,
+     "h": 12,
+     "rot": 0,
+     "color": "#e8f6fb",
+     "opacity": 1,
+     "round": 0.4
+    },
+    {
+     "shape": "triangle",
+     "role": "detail",
+     "x": 88,
+     "y": 64,
+     "w": 24,
+     "h": 22,
+     "rot": 90,
+     "color": "#7f93aa",
+     "opacity": 1
+    },
+    {
+     "shape": "triangle",
+     "role": "detail",
+     "x": 50,
+     "y": 52,
+     "w": 22,
+     "h": 12,
+     "rot": 0,
+     "color": "#7f93aa",
+     "opacity": 1
+    },
+    {
+     "shape": "lens",
+     "role": "body",
+     "x": 46,
+     "y": 66,
+     "w": 82,
+     "h": 24,
+     "rot": 0,
+     "color": "#b9c8d6",
+     "opacity": 1,
+     "color2": "#8195ab",
+     "pattern": "scales",
+     "count": 7
+    },
+    {
+     "shape": "ellipse",
+     "role": "detail",
+     "x": 46,
+     "y": 74,
+     "w": 82,
+     "h": 12,
+     "rot": 0,
+     "color": "#eef3f6",
+     "opacity": 1,
+     "clip": true
+    },
+    {
+     "shape": "arc",
+     "role": "detail",
+     "x": 24,
+     "y": 64,
+     "w": 12,
+     "h": 8,
+     "rot": -90,
+     "color": "#6c8097",
+     "opacity": 1,
+     "thick": 1.6
+    },
+    {
+     "shape": "arc",
+     "role": "detail",
+     "x": 14,
+     "y": 61,
+     "w": 8,
+     "h": 3,
+     "rot": 0,
+     "color": "#15161c",
+     "opacity": 1,
+     "thick": 1.4
+    },
+    {
+     "shape": "rect",
+     "role": "body",
+     "x": 50,
+     "y": 92,
+     "w": 92,
+     "h": 16,
+     "rot": 0,
+     "color": "#3f7fb5",
+     "opacity": 1,
+     "round": 0.1
+    },
+    {
+     "shape": "rect",
+     "role": "detail",
+     "x": 50,
+     "y": 90,
+     "w": 24,
+     "h": 9,
+     "rot": 0,
+     "color": "#ef7d22",
+     "opacity": 1
+    }
+   ],
+   "voice": ""
+  }
+ ],
+ "builds": [
+  {
+   "id": "fishstall",
+   "what": "wooden fish stall counter with scale",
+   "use": "counter",
+   "size": [
+    164,
+    201,
+    52
+   ],
+   "places": 1,
+   "parts": [
+    {
+     "shape": "box",
+     "at": [
+      0,
+      45,
+      30
+     ],
+     "size": [
+      160,
+      90,
+      40
+     ],
+     "color": "#7a4e2d",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      92,
+      30
+     ],
+     "size": [
+      164,
+      6,
+      44
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      20,
+      18
+     ],
+     "size": [
+      150,
+      12,
+      4
+     ],
+     "color": "#5b616b"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -60,
+      135,
+      4
+     ],
+     "size": [
+      6,
+      130,
+      6
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      60,
+      135,
+      4
+     ],
+     "size": [
+      6,
+      130,
+      6
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      150,
+      4
+     ],
+     "size": [
+      130,
+      10,
+      8
+     ],
+     "color": "#c99a66",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      190,
+      4
+     ],
+     "size": [
+      150,
+      22,
+      4
+     ],
+     "color": "#f4f1ea",
+     "finish": "cloth"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -20,
+      114,
+      28
+     ],
+     "size": [
+      60,
+      30,
+      14
+     ],
+     "color": "#ef7d22",
+     "round": 0.2,
+     "label": "মাছ",
+     "finish": "plain"
+    },
+    {
+     "shape": "box",
+     "at": [
+      45,
+      108,
+      30
+     ],
+     "size": [
+      36,
+      20,
+      20
+     ],
+     "color": "#b8c0c8",
+     "finish": "metal"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      45,
+      126,
+      30
+     ],
+     "size": [
+      30,
+      30,
+      4
+     ],
+     "color": "#f4f1ea"
+    },
+    {
+     "shape": "ball",
+     "at": [
+      45,
+      126,
+      33
+     ],
+     "size": [
+      10,
+      10,
+      3
+     ],
+     "color": "#2a2a2e"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -54,
+      108,
+      28
+     ],
+     "size": [
+      14,
+      6,
+      6
+     ],
+     "color": "#2e9e6b",
+     "finish": "leaf"
+    }
+   ]
+  },
+  {
+   "id": "icecrate",
+   "what": "wide ice-filled wooden crate",
+   "use": "decor",
+   "size": [
+    121,
+    49,
+    46
+   ],
+   "places": 0,
+   "parts": [
+    {
+     "shape": "box",
+     "at": [
+      0,
+      22,
+      23
+     ],
+     "size": [
+      120,
+      44,
+      40
+     ],
+     "color": "#c99a66",
+     "round": 0.1,
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      36,
+      23
+     ],
+     "size": [
+      112,
+      10,
+      32
+     ],
+     "color": "#f4f1ea",
+     "round": 0.4,
+     "finish": "plain"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      46,
+      3
+     ],
+     "size": [
+      120,
+      6,
+      6
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      46,
+      43
+     ],
+     "size": [
+      120,
+      6,
+      6
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -58,
+      22,
+      23
+     ],
+     "size": [
+      5,
+      44,
+      40
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      58,
+      22,
+      23
+     ],
+     "size": [
+      5,
+      44,
+      40
+     ],
+     "color": "#7a4e2d",
+     "finish": "wood"
+    },
+    {
+     "shape": "box",
+     "at": [
+      -22,
+      42,
+      23
+     ],
+     "size": [
+      26,
+      8,
+      12
+     ],
+     "color": "#9aa0a8",
+     "round": 0.5,
+     "finish": "metal"
+    },
+    {
+     "shape": "box",
+     "at": [
+      14,
+      42,
+      27
+     ],
+     "size": [
+      30,
+      8,
+      14
+     ],
+     "color": "#2f7fbf",
+     "round": 0.5
+    },
+    {
+     "shape": "box",
+     "at": [
+      0,
+      40,
+      13
+     ],
+     "size": [
+      22,
+      6,
+      10
+     ],
+     "color": "#9aa0a8",
+     "round": 0.5
+    }
+   ]
+  }
+ ],
+ "production": {
+  "understood": "A hilarious 15-second fish market bargaining sketch where a customer uses ridiculous excuses and the fishmonger outsmarts him with deadpan absurd logic.",
+  "input": "idea",
+  "keepWords": false,
+  "genre": [
+   "comedy"
+  ],
+  "tone": "deadpan funny",
+  "audience": "Bangla social media comedy reel audience",
+  "logline": "When a stingy buyer mocks a fish for looking asleep to cut its price, the fishmonger charges double for singing it to sleep.",
+  "format": "story",
+  "people": "cast",
+  "facts": [],
+  "hooks": [
+   "মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে?",
+   "বারোশো টাকার ইলিশে এত ঘুম কেন মামা?",
+   "মাছ কি ঘুমায় মামা, এত দাম চান কেন?"
+  ],
+  "hook": "মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে?",
+  "beats": [
+   "kreta: মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে? দাম কমান!",
+   "byapari: একদম খাটি ঘুমন্ত ইলিশ! এর দাম তো ডাবল হবে ভাই।",
+   "byapari: আধঘণ্টা ঘুমপাড়ানি গান গেয়ে অরে ঘুম পাড়াইছি মামা!"
+  ],
+  "ending": "আধঘণ্টা ঘুমপাড়ানি গান গেয়ে অরে ঘুম পাড়াইছি মামা!",
+  "cast": [
+   {
+    "id": "kreta",
+    "role": "Stingy bargain-hunting customer",
+    "personality": "Wants top-grade fish for cheap, acts overly critical and sly",
+    "delivery": "Fast, skeptical, bargaining tone"
+   },
+   {
+    "id": "byapari",
+    "role": "Deadpan fishmonger",
+    "personality": "Unflappable, matches ridiculous bargaining with calm absurd logic",
+    "delivery": "Cool, serious face, totally deadpan"
+   }
+  ],
+  "places": [
+   {
+    "name": "মাছের বাজার",
+    "look": "Vibrant bustling wet market with ice baskets and silver hilsa"
+   }
+  ],
+  "look": "Bright lively wet market with clean cartoon colors and vibrant fish displays",
+  "narrator": null,
+  "music": "Bouncy funny acoustic plucks with quick comedic timing",
+  "pacing": "Snappy, brisk 3-scene comic exchange"
+ },
+ "brief": {
+  "logline": "When a stingy buyer mocks a fish for looking asleep to cut its price, the fishmonger charges double for singing it to sleep.",
+  "genre": [
+   "comedy"
+  ],
+  "tone": "deadpan funny",
+  "format": "story",
+  "people": "cast",
+  "style": "rubberHose",
+  "scenes": [
+   {
+    "line": "মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে?",
+    "speaker": "kreta",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "kreta",
+     "byapari"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [],
+    "emotion": "stern",
+    "beat": "hook",
+    "focus": "hilsa-fish",
+    "event": "none"
+   },
+   {
+    "line": "ঘুমাচ্ছে মামা! এর দাম কিন্তু ডাবল, দুই হাজার।",
+    "speaker": "byapari",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "byapari",
+     "kreta"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [
+     {
+      "who": "kreta",
+      "how": "worry"
+     }
+    ],
+    "emotion": "deadpan",
+    "beat": "build",
+    "focus": "hilsa-fish",
+    "event": "none"
+   },
+   {
+    "line": "ঘুমন্ত মাছের এত দাম কেন শুনি?",
+    "speaker": "kreta",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "kreta",
+     "byapari"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [
+     {
+      "who": "byapari",
+      "how": "jeer"
+     }
+    ],
+    "emotion": "shock",
+    "beat": "turn",
+    "focus": "kreta",
+    "event": "none"
+   },
+   {
+    "line": "আধঘণ্টা ঘুমপাড়ানি গান গেয়ে অরে ঘুম পাড়াইছি মামা!",
+    "speaker": "byapari",
+    "narrated": false,
+    "place": 0,
+    "present": [
+     "byapari",
+     "kreta"
+    ],
+    "watchers": [],
+    "happens": [],
+    "reacts": [
+     {
+      "who": "kreta",
+      "how": "shock"
+     }
+    ],
+    "emotion": "deadpan",
+    "beat": "payoff",
+    "focus": "hilsa-fish",
+    "event": "none"
+   }
+  ],
+  "places": [
+   {
+    "id": "p1",
+    "name": "bustling fish market",
+    "kind": "market",
+    "indoor": false,
+    "time": "day",
+    "backdrop": "market",
+    "pieces": [
+     {
+      "id": "fishstall",
+      "what": "wooden fish stall counter with scale",
+      "use": "counter",
+      "size": "large",
+      "usedBy": [
+       0,
+       1,
+       2,
+       3
+      ]
+     },
+     {
+      "id": "icecrate",
+      "what": "wide ice-filled wooden crate",
+      "use": "decor",
+      "size": "medium",
+      "usedBy": [
+       0,
+       1,
+       2
+      ]
+     }
+    ]
+   }
+  ],
+  "roster": [
+   {
+    "id": "kreta",
+    "kind": "lead",
+    "role": "stingy bargain-hunting customer",
+    "relation": ""
+   },
+   {
+    "id": "byapari",
+    "kind": "lead",
+    "role": "deadpan fishmonger",
+    "relation": "fish seller to the customer"
+   },
+   {
+    "id": "hilsa-fish",
+    "kind": "prop",
+    "role": "a glossy silver hilsa fish lying on an ice crate",
+    "relation": ""
+   }
+  ],
+  "carried": [],
+  "look": {
+   "palette": "tv-classic",
+   "why": "A bright daytime fish market with a dry, deadpan joke; the warm, everyday tv-classic look suits the cheerful comedy and keeps the absurd twist grounded.",
+   "warmth": "warm",
+   "density": "normal",
+   "maxPieces": 4,
+   "clothes": [
+    "#d64545",
+    "#2f7fbf",
+    "#f2c81e",
+    "#2e9e6b",
+    "#8455c7",
+    "#ef7d22"
+   ],
+   "bottoms": [
+    "#3b3f52",
+    "#5a4a3f",
+    "#e9e2d0"
+   ],
+   "accent": "#ef7d22",
+   "places": [
+    {
+     "wall": "#f3e6c8",
+     "floor": "#c9a36a"
+    }
+   ]
+  },
+  "cast": [
+   {
+    "id": "kreta",
+    "slot": "c1",
+    "says": "A stingy bargain-hunter in a red shirt and dark trousers, with a narrowed sly squint and a pencil moustache, always leaning in to inspect.",
+    "voice": "An adult Bangladeshi man with a mid-range voice, nervous and a little breathless, speaking quickly"
+   },
+   {
+    "id": "byapari",
+    "slot": "c2",
+    "says": "A grown fishmonger: a tall, sturdy man with a bare head, a thick moustache, a blue shirt over a lungi, rolled sleeves and a calm, unbothered face.",
+    "voice": "An adult Bangladeshi man with a mid-range voice, calm and even, speaking slowly and deliberately"
+   }
+  ],
+  "sets": [
+   {
+    "place": "p1",
+    "look": "A busy outdoor fish market in bright daylight, with a wooden fish stall and ice-filled crates set up for the vendor and customer.",
+    "pieces": [
+     "fishstall",
+     "icecrate"
+    ]
+   }
+  ],
+  "blocking": [
+   {
+    "present": [
+     "byapari",
+     "kreta"
+    ]
+   },
+   {
+    "present": [
+     "byapari",
+     "kreta"
+    ]
+   },
+   {
+    "present": [
+     "byapari",
+     "kreta"
+    ]
+   },
+   {
+    "present": [
+     "byapari",
+     "kreta"
+    ]
+   }
+  ],
+  "sources": {
+   "brief": "ai",
+   "art": "ai",
+   "casting:kreta": "ai",
+   "casting:byapari": "ai",
+   "build:fishstall": "ai",
+   "build:icecrate": "ai",
+   "sets:p1": "ai",
+   "creature:hilsa-fish": "ai",
+   "director:1-4": "ai",
+   "camera": "ai"
+  }
+ },
+ "scenes": [
+  {
+   "id": "s_mxq57igc_k_dv5y",
+   "headline": "মরা না ঘুমন্ত?",
+   "subtext": "ক্রেতা বরফের ডালায় রাখা ইলিশ মাছ নেড়েচেড়ে ব্যাপারীকে সন্দেহভরে জিজ্ঞেস করে।",
+   "voiceover": "মামা, এই ইলিশ মাছ কি মরা নাকি ঘুমাচ্ছে?",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "মরা",
+    "ঘুমাচ্ছে"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "kreta",
+     "mood": "sly",
+     "pose": "point"
+    },
+    {
+     "who": "byapari",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "kreta",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "market",
+    "time": "day",
+    "palette": {
+     "main": "#2980b9",
+     "second": "#bdc3c7",
+     "accent": "#e67e22"
+    },
+    "detail": "Wooden stalls with fresh fish on chipped ice beds"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "কৌতূহলী এবং চালাক সুরে দ্রুত প্রশ্ন করা",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7efdadf7-4511-4991-a832-9745d1f2e416/s_mxq57igc_k_dv5y-71dcd2505a.wav",
+   "audioDurationSec": 3.03,
+   "words": null
+  },
+  {
+   "id": "s_mxq57igc_l_j7f8",
+   "headline": "ডাবল দাম!",
+   "subtext": "ব্যাপারী গম্ভীর মুখে বড় ইলিশ মাছটি হাতে তুলে দুই আঙুল দেখায়।",
+   "voiceover": "ঘুমাচ্ছে মামা! এর দাম কিন্তু ডাবল, দুই হাজার।",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "ডাবল",
+    "দুই হাজার"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "byapari",
+     "mood": "sly",
+     "pose": "hold"
+    },
+    {
+     "who": "kreta",
+     "mood": "shock",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "byapari",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "market",
+    "time": "day",
+    "palette": {
+     "main": "#2980b9",
+     "second": "#bdc3c7",
+     "accent": "#e67e22"
+    },
+    "detail": "Wooden stalls with fresh fish on chipped ice beds"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "একদম ভাবলেশহীন শান্ত কিন্তু আত্মবিশ্বাসী গলা",
+   "narrated": false,
+   "sounds": [
+    {
+     "name": "slap fish",
+     "at": 0.2,
+     "volume": 0.6,
+     "layers": [
+      {
+       "source": "noise",
+       "from": 220,
+       "to": 220,
+       "filter": "lowpass",
+       "cutoff": 600,
+       "attack": 0.01,
+       "decay": 0.15,
+       "wobble": 0,
+       "depth": 0,
+       "repeat": 1,
+       "gap": 0.3,
+       "volume": 0.7,
+       "delay": 0
+      }
+     ],
+     "url": "http://localhost:3000/demo/sfx/k5n6b9.wav"
+    }
+   ],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7efdadf7-4511-4991-a832-9745d1f2e416/s_mxq57igc_l_j7f8-834c1b39e8.wav",
+   "audioDurationSec": 4.1,
+   "words": null
+  },
+  {
+   "id": "s_mxq57igc_m_e6t4",
+   "headline": "এত দাম কেন?",
+   "subtext": "ক্রেতা মাথায় হাত দিয়ে অবাক হয়ে ব্যাপারীর মুখের দিকে তাকিয়ে থাকে।",
+   "voiceover": "ঘুমন্ত মাছের এত দাম কেন শুনি?",
+   "durationSec": 3.1,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "এত দাম"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "kreta",
+     "mood": "angry",
+     "pose": "shrug"
+    },
+    {
+     "who": "byapari",
+     "mood": "neutral",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "kreta",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "market",
+    "time": "day",
+    "palette": {
+     "main": "#2980b9",
+     "second": "#bdc3c7",
+     "accent": "#e67e22"
+    },
+    "detail": "Wooden stalls with fresh fish on chipped ice beds"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "হতবাক ও চড়া গলায় তর্ক করার ভঙ্গি",
+   "narrated": false,
+   "sounds": [],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7efdadf7-4511-4991-a832-9745d1f2e416/s_mxq57igc_m_e6t4-87590cc6ce.wav",
+   "audioDurationSec": 1.74,
+   "words": null
+  },
+  {
+   "id": "s_mxq57igc_n_sdki",
+   "headline": "ঘুমপাড়ানি গান!",
+   "subtext": "ব্যাপারী মাছটিকে কোলের কাছে জড়িয়ে শিশুর মতো আলতো করে দোলাতে থাকে।",
+   "voiceover": "আধঘণ্টা ঘুমপাড়ানি গান গেয়ে অরে ঘুম পাড়াইছি মামা!",
+   "durationSec": 3.9,
+   "kpi": null,
+   "data": [],
+   "locations": [],
+   "year": "",
+   "compare": null,
+   "emphasis": [
+    "ঘুমপাড়ানি গান"
+   ],
+   "setting": "village",
+   "cast": [
+    {
+     "who": "byapari",
+     "mood": "happy",
+     "pose": "hold"
+    },
+    {
+     "who": "kreta",
+     "mood": "shock",
+     "pose": "idle"
+    }
+   ],
+   "speaker": "byapari",
+   "doodle": "bulb",
+   "chat": null,
+   "rank": null,
+   "place": {
+    "kind": "market",
+    "time": "day",
+    "palette": {
+     "main": "#2980b9",
+     "second": "#bdc3c7",
+     "accent": "#e67e22"
+    },
+    "detail": "Wooden stalls with fresh fish on chipped ice beds"
+   },
+   "shots": [],
+   "actions": [],
+   "props": [],
+   "cards": [],
+   "delivery": "অত্যন্ত নির্লিপ্ত এবং গর্বিত হাসির সাথে পাঞ্চলাইন দেওয়া",
+   "narrated": false,
+   "sounds": [
+    {
+     "name": "cash register ding",
+     "at": 0.8,
+     "volume": 0.6,
+     "layers": [
+      {
+       "source": "sine",
+       "from": 1200,
+       "to": 1200,
+       "filter": "highpass",
+       "cutoff": 800,
+       "attack": 0.01,
+       "decay": 0.4,
+       "wobble": 0,
+       "depth": 0,
+       "repeat": 1,
+       "gap": 0.3,
+       "volume": 0.6,
+       "delay": 0
+      }
+     ],
+     "url": "http://localhost:3000/demo/sfx/zln7ej.wav"
+    }
+   ],
+   "duel": null,
+   "audioUrl": "http://localhost:3000/demo/audio/7efdadf7-4511-4991-a832-9745d1f2e416/s_mxq57igc_n_sdki-7a741ddf9a.wav",
+   "audioDurationSec": 4.11,
+   "words": null
+  }
+ ]
+}

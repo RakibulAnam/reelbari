@@ -10,14 +10,15 @@
  *  - STILLS (renderStill, skip with --fast): a contact sheet of every demo shot per art style, and the time each takes,
  *    written to test-videos/feeds/ (add --reel to also render the demo reel as an mp4).
  *
- *   npx tsx scripts/check-feeds.ts [--fast] [--reel] [--style=flatCartoon,notebookDoodle,stickman,toonWorld] [--lang=en]
+ *   npx tsx scripts/check-feeds.ts [--fast] [--reel] [--style=clay,rubberHose,…] [--lang=en]
  */
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Internals } from "remotion";
-import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
+import { isThreeD } from "../src/remotion/looks";
+import { SceneTimelineSchema, TEMPLATE_IDS, type SceneTimeline, type TemplateId } from "../src/remotion/schema";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { computeTimelineMeta } from "../src/remotion/utils";
 import { ensureStaging } from "../src/remotion/stage/direct";
@@ -38,10 +39,10 @@ const LANG = process.argv.find((a) => a.startsWith("--lang="))?.slice(7) === "en
 /** a closer look at a few demo shots (1-based numbers), bigger, with the browser's log */
 const BARE = process.argv.includes("--bare");
 const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",").map((x) => Number(x) - 1).filter((x) => x >= 0);
-const STYLES = (process.argv.find((a) => a.startsWith("--style="))?.slice(8) ?? "flatCartoon,notebookDoodle,stickman,toonWorld").split(",");
+const STYLES = (process.argv.find((a) => a.startsWith("--style="))?.slice(8) ?? TEMPLATE_IDS.join()).split(",");
 
 function demo(style: string): SceneTimeline {
-  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8"));
+  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
   const t0 = SceneTimelineSchema.parse({ ...raw, template: style, sfx: false });
   return ensureStaging(feedDemoTimeline(t0, LANG));
 }
@@ -115,7 +116,7 @@ const stage = (t: SceneTimeline, i: number, dur: number, from: number, total: nu
   for (const t0 of olds) {
     const t = ensureStaging(t0);
     if (feedPlansOf(t).plans.some((p) => p !== null)) none = false;
-    if (t.template === "toonWorld" || checked >= 6) continue;
+    if (isThreeD(t.template) || checked >= 6) continue;
     const { m, s } = startsOf(t);
     const a = safe(() => renderToStaticMarkup(hooks(12, stage(t, 0, m.sceneFrames[0], s[0], m.durationInFrames))));
     const b = safe(() => renderToStaticMarkup(hooks(12, React.createElement(FeedShot, { timeline: t, index: 0, durationInFrames: m.sceneFrames[0], from: s[0] }, stage(t, 0, m.sceneFrames[0], s[0], m.durationInFrames)))));
@@ -127,7 +128,7 @@ const stage = (t: SceneTimeline, i: number, dur: number, from: number, total: nu
 }
 
 // ───────────── 4. the demo reel through the real stage ─────────────
-for (const style of STYLES.filter((s) => s !== "toonWorld")) {
+for (const style of STYLES.filter((s) => !isThreeD(s as TemplateId))) {
   const t = demo(style);
   const { m, s } = startsOf(t);
   const { plans, notes } = feedPlansOf(t);
@@ -151,7 +152,7 @@ for (const style of STYLES.filter((s) => s !== "toonWorld")) {
   const sp2 = innerSpecOf(t, { set: 4, on: "x", size: "close" }, 0, m.sceneFrames);
   ok(sp2.shot.set === 4 && sp2.shot.cam.length === 1 && sp2.shot.cam[0].size === "close" && st.shots.indexOf(sp2.shot) < 0, `${style}: a set's first shot under the source's own camera (a copy)`);
 }
-ok(innerSpecOf(demo("toonWorld"), { set: 0 }).template === "flatCartoon", "a 3D reel's feeds are drawn on the flat 2D stage");
+for (const id of TEMPLATE_IDS.filter((s) => isThreeD(s))) ok(innerSpecOf(demo(id), { set: 0 }).template === "plain", `a ${id} reel's feeds are drawn on the 2D stage in the neutral pen`);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 
@@ -164,6 +165,8 @@ async function stills() {
   const chromiumOptions = { gl: (process.platform === "darwin" ? "angle" : "swangle") as "angle" | "swangle" };
   // the moment each shot is worth a look at
   const AT: Record<string, number[]> = { tv_news: [0.5], news_studio: [0.4], talk_show: [0.45, 0.8], projector: [0.5], market_phone: [0.6], cctv_2x2: [0.7], cctv_3x3: [0.5], comic_4: [0.95], comic_6: [0.95], game_show: [0.5, 0.85], cooking_show: [0.6], cinema: [0.5], split_years: [0.4, 0.92], tv_push: [0.15, 0.95] };
+  // a shot that fails to draw is caught by the page and logged: an error there is a failed check, not a line to scroll past
+  let errors = 0;
   for (const style of STYLES) {
     const timeline = demo(style);
     const cells = FEED_DEMO_SHOTS.flatMap((id, index) => (ONLY && !ONLY.includes(index) ? [] : (AT[id] ?? [0.5]).flatMap((at) => [{ index, at, label: `${index + 1}. ${id} @${at}` }, ...(BARE ? [{ index, at, label: `${index + 1}. bare stage`, bare: true }] : [])])));
@@ -171,7 +174,7 @@ async function stills() {
     const composition = await selectComposition({ serveUrl, id: "FeedSheet", inputProps, chromiumOptions, timeoutInMilliseconds: 180_000 });
     const out = path.join(outDir, `${style}-${LANG}-${ONLY ? `only${ONLY.map((i) => i + 1).join("_")}` : "sheet"}.png`);
     const t0 = Date.now();
-    await renderStill({ composition, serveUrl, inputProps, frame: 0, output: out, imageFormat: "png", chromiumOptions, timeoutInMilliseconds: 300_000, onBrowserLog: (l) => { if (ONLY || l.type === "error") console.log(`  [browser ${l.type}] ${l.text.slice(0, 400)}`); } });
+    await renderStill({ composition, serveUrl, inputProps, frame: 0, output: out, imageFormat: "png", chromiumOptions, timeoutInMilliseconds: 300_000, onBrowserLog: (l) => { if (l.type === "error") errors++; if (ONLY || l.type === "error") console.log(`  [browser ${l.type}] ${l.text.slice(0, 400)}`); } });
     console.log(`  ${out} (${cells.length} shots, ${Date.now() - t0} ms)`);
     if (REEL) {
       const rp = { timeline };
@@ -182,6 +185,7 @@ async function stills() {
       console.log(`  ${mp4} (${rc.durationInFrames} frames, ${Math.round((Date.now() - t1) / rc.durationInFrames)} ms/frame)`);
     }
   }
+  if (errors) throw new Error(`${errors} browser error(s) while the sheets were drawn`);
 }
 
 if (failed) process.exit(1);

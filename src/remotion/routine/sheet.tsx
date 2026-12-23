@@ -108,7 +108,7 @@ const FormationCells: React.FC = () => {
   })}</>;
 };
 
-const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "routine", style = "flatCartoon" }) => (
+const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "routine", style = "plain" }) => (
   <AbsoluteFill style={{ backgroundColor: "#202024", padding: 18, display: "flex", flexDirection: "column" }}>
     <div style={{ color: "#f2f2f2", fontFamily: "monospace", fontSize: 26, marginBottom: 10 }}>routine · {page} · {style}</div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, alignContent: "start" }}>
@@ -120,5 +120,5 @@ const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "routine", 
 waitForFonts(["anek", "baloo"]);
 
 export const RoutineSheetRoot: React.FC = () => (
-  <Composition id="RoutineSheet" component={Sheet as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={1} defaultProps={{ page: "routine", style: "flatCartoon" }} />
+  <Composition id="RoutineSheet" component={Sheet as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={1} defaultProps={{ page: "routine", style: "plain" }} />
 );

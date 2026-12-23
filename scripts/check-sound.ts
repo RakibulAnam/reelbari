@@ -193,7 +193,7 @@ for (const id of ["rain", "crickets", "birds", "crowd_murmur", "traffic", "sea",
 
 // ── 7. plans: back-compatible, then a reel that asks for sound ──
 async function plans() {
-  const base = ensureStaging(SAMPLE_TIMELINES.flatCartoon ?? Object.values(SAMPLE_TIMELINES)[0]);
+  const base = ensureStaging(SAMPLE_TIMELINES.rubberHose ?? Object.values(SAMPLE_TIMELINES)[0]);
   const old = planReelSound(base);
   check("plan: an old reel with no sound field gets a disabled mix (nothing new plays)", !old.mix.enabled && old.refs.length === 0);
   const st = base.staging as Staging;

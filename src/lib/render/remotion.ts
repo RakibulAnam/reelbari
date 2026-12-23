@@ -31,14 +31,14 @@ function glRenderer(): "angle" | "swangle" | "egl" | "swiftshader" | "vulkan" | 
 
 /**
  * swangle and swiftshader draw on the CPU (SwiftShader). Measured on cyclone-news (docs/kit-research/BENCH.md):
- * about 12 s of render per video second for the 2D styles and about 40 s for Toon World, so a 60 s reel takes
+ * about 12 s of render per video second for the 2D styles and about 40 s for the 3D ones, so a 60 s reel takes
  * roughly 12 and 40 minutes. Said once per process, so a GPU-less production host is never a silent surprise.
  */
 let warnedSoftwareGl = false;
 function warnIfSoftwareGl(gl: ReturnType<typeof glRenderer>) {
   if (warnedSoftwareGl || (gl !== "swangle" && gl !== "swiftshader")) return;
   warnedSoftwareGl = true;
-  console.warn(`[render] REMOTION_GL=${gl}: rendering on the CPU (SwiftShader) is slow, about 12x real time for the 2D styles and 40x for Toon World (a 60 s reel takes about 12 and 40 minutes). Use a GPU render host for production (REMOTION_GL=angle or egl/vulkan with a GPU).`);
+  console.warn(`[render] REMOTION_GL=${gl}: rendering on the CPU (SwiftShader) is slow, about 12x real time for the 2D styles and 40x for the 3D ones (a 60 s reel takes about 12 and 40 minutes). Use a GPU render host for production (REMOTION_GL=angle or egl/vulkan with a GPU).`);
 }
 
 async function walk(dir: string, out: string[]) {

@@ -1,11 +1,10 @@
 import type { SceneTimeline } from "../../../schema";
 import type { P3, Recipe } from "../../../recipe";
-import { bodyOf, project, readRecipe, recipesOf, solve, unitPx, viewOf } from "./late";
+import { bodyOf, project, readRecipe, recipeOf, recipesOf, solve, unitPx, viewOf } from "./late";
 import { BASE, FLOOR } from "../../catalog";
-import type { ActorNow } from "../../play";
+import { DEFAULT_CHAR, type ActorNow } from "../../play";
 import { POSES } from "../../rig";
 import { actingFor } from "./acting";
-import { paintsRecipes } from "./uses";
 
 /**
  * Where the parts of a recipe's body are on the stage, for everything that is not drawing: the camera, the bubble, an
@@ -20,11 +19,13 @@ const FEW = 60;
 export const DRIVER = "@driver";
 let crew: Recipe | undefined;
 const driver = () => (crew ??= readRecipe({ seed: 7, says: "a rickshaw puller", height: 0.98, heads: 4.6, torso: { shape: "bean", width: 0.24, depth: 0.17 }, head: { shape: "round", jaw: 0.6 }, face: { moustache: { kind: "thick", width: 0.5 }, nose: { kind: "wide", size: 0.22 } }, hair: { style: "short", color: "#1f1612" }, colors: { skin: "#9a6440" }, garments: [{ what: "vest", slot: "top", shape: "fitted", color: "#f1ede2", sleeve: 0 }, { what: "lungi", slot: "bottom", shape: "wrap", color: "#3d7a5e", pattern: "checks", length: 0.62 }, { what: "gamcha", slot: "neck", shape: "loose", color: "#c8443c", color2: "#f3eee2", pattern: "checks", length: 0.35 }] }));
-/** the recipe of somebody in this reel, when the reel's style draws from recipes */
+/** somebody a shot names and nobody designed: an ordinary person */
+const strangers = new Map<string, Recipe>();
+const stranger = (who: string) => { let r = strangers.get(who); if (!r) strangers.set(who, (r = recipeOf(DEFAULT_CHAR(who)))); return r; };
+/** the recipe of somebody in this reel; none for a thing that is not alive */
 export function recipeFor(t: Pick<SceneTimeline, "template" | "characters" | "things">, who: string): Recipe | undefined {
-  if (!paintsRecipes(t.template)) return undefined;
   if (who === DRIVER) return driver();
-  try { return recipesOf(t).get(who); } catch { return undefined; }
+  try { return recipesOf(t).get(who) ?? (t.things?.some((x) => x.id === who) ? undefined : stranger(who)); } catch { return undefined; }
 }
 /**
  * Somebody carried (on shoulders, on a back, in arms) is placed by a bind as a rig that floats at a hip height. A recipe's
@@ -65,9 +66,9 @@ const rim = (a: ActorNow, at: BodySpots): number => (a.spot.endsWith(".mouth") ?
 /** in a modelled world a seat has a top the body is put on (stage3d/seats3.ts), so nobody is let down through it; and a bed is sat on at the middle of its long open side, not at the footboard */
 const MODELLED = new Set<unknown>(["clay", "retro3d"]);
 const bedside = (a: ActorNow, placed?: readonly { id: string; kind: string; flip?: boolean }[]): number => { if (!a.spot.endsWith(".sit") || a.from === null && a.moveT < 1) return 0; const b = placed?.find((p) => p.kind === "bed" && a.spot === `${p.id}.sit`); return b ? (b.flip ? 195 : -195) * smooth(a.walking || a.from?.endsWith(".lie") ? a.moveT : 1) : 0; };
-/** Everybody in a frame, with the spots of the body that is drawn (`at`); the same list back for a style with bodies of its own. */
+/** Everybody in a frame, with the spots of the body that is drawn (`at`). */
 export function withSpots(t: SceneTimeline, actors: ActorNow[], sec: number, placed?: readonly { id: string; kind: string; flip?: boolean }[]): ActorNow[] {
-  if (!paintsRecipes(t.template) || actors.length > FEW) return actors; const solid = MODELLED.has(t.template);
+  if (actors.length > FEW) return actors; const solid = MODELLED.has(t.template);
   return actors.map((a) => { const r = recipeFor(t, a.who); if (!r) return a; try { const at = spotsOf(a, r, sec); return { ...a, x: a.x + pillow(a, at) + (solid ? bedside(a, placed) : 0), y: a.y + (solid ? 0 : settle(a, at)) + rim(a, at), at }; } catch { return a; } });
 }
 /** the point of somebody's body a step names ("cheek", "hand"), where it is really drawn */
@@ -85,7 +86,7 @@ export function tooHigh(actors: readonly ActorNow[], who: string, target: string
 }
 /** ... and the tall one bends down to it, instead of a short arm stretched across its owner's own face */
 export function bow(t: SceneTimeline, actors: ActorNow[], touch: Record<string, { target?: string; k?: number }> | undefined, sec: number): ActorNow[] {
-  if (!touch || !paintsRecipes(t.template)) return actors; let out = actors;
+  if (!touch) return actors; let out = actors;
   for (const [who, q] of Object.entries(touch)) {
     const k = Math.min(1, q.k ?? 1); if (k < 0.02 || !q.target || !tooHigh(actors, who, q.target)) continue; const b = actors.find((x) => x.who === q.target!.split(".")[0])!, r = recipeFor(t, b.who); if (!r || b.ride || b.lift || b.pose.hip < 60) continue;
     const a0 = actors.find((x) => x.who === who)!, gap = a0.y + a0.at!.chin.y - b.y - b.at!.head.y, deep = Math.min(46, 24 + (Math.max(0, gap) / Math.max(1, -b.at!.top.y)) * 60); // the taller, the deeper
@@ -110,7 +111,7 @@ const long = (a: ActorNow, r: Recipe) => bodyOf(r).form !== "upright" && !!a.at;
  * the whole shot (`spots`: where the shot's keys put them), so they stand beside each other and not in a lump.
  */
 export function fitRow(t: SceneTimeline, actors: ActorNow[], keys: Record<string, readonly { at?: string }[]> | undefined, spots: Record<string, { y: number } | undefined>): ActorNow[] {
-  if (!paintsRecipes(t.template) || actors.length < 3 || actors.length > FEW || actors.some((a) => a.ride)) return actors;
+  if (actors.length < 3 || actors.length > FEW || actors.some((a) => a.ride)) return actors;
   const low = (s: string | null | undefined) => { if (!s || s.startsWith("off") || s.endsWith(".outside")) return false; const m = /^@-?[\d.]+,(-?[\d.]+)/.exec(s), y = m ? Number(m[1]) : spots[s]?.y; return y === undefined || y > ROW_Y - 200; };
   let need = 40, n = 0;
   for (const a of actors) { const r = recipeFor(t, a.who); if (!r || !a.at || !(keys?.[a.who]?.some((k) => low(k.at)) || low(a.spot))) continue; n++; need += (long(a, r) ? bodyOf(r).H * pxOf(a, r) * 1.95 : 2 * Math.max(wide(a, r), drawn(a, r))) + 70; }
@@ -128,7 +129,6 @@ const smooth = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t 
  * somebody whose walk goes past another simply passes.
  */
 export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a: ActorNow) => number; /** two who have a hand on each other in this shot stand closer than strangers do */ touching?: (a: string, b: string) => boolean; /** more room between these two than anybody needs, px: a thing goes from hand to hand there */ apart?: (a: string, b: string) => number | undefined; /** the layout's spots: where a walk starts and ends */ spots?: Record<string, { x: number } | undefined> } = {}): ActorNow[] {
-  if (!paintsRecipes(t.template)) return actors;
   const who = actors.filter((a) => a.at && a.layer === "floor" && (!a.lift || a.lift.hop) && !a.ride && !a.spot.endsWith(".outside") && !(a.spot.startsWith("off") && a.moveT >= 0.4)); if (!who.length) return actors;
   const half = new Map(who.map((a) => { const r = recipeFor(t, a.who); return [a, r ? wide(a, r) : a.at!.half]; })), whole = new Map(who.map((a) => { const r = recipeFor(t, a.who); return [a, Math.max(half.get(a)!, r ? drawn(a, r) : 0)]; }));
   const end = (spot: string | null | undefined, a: ActorNow) => { if (!spot) return a.x; const m = /^@(-?[\d.]+)/.exec(spot); return m ? Number(m[1]) : spot.startsWith("off") ? (/right/i.test(spot) ? 1500 : -420) : opts.spots?.[spot]?.x ?? a.x; };

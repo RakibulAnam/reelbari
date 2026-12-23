@@ -32,7 +32,7 @@ function penned(nodes: React.ReactNode, style: string, uid: string): React.React
 }
 
 export type SwarmDrawProps = { spec: SwarmSpec; frame: number; fps?: number; style?: string; species?: string; scale?: number; lod?: "full" | "glyph"; uid?: string; lw?: number };
-export const SwarmDraw: React.FC<SwarmDrawProps> = ({ spec, frame, fps = 30, style = "flatCartoon", species, scale = 0.5, lod, uid = "sw", lw = 4 }) => {
+export const SwarmDraw: React.FC<SwarmDrawProps> = ({ spec, frame, fps = 30, style = "plain", species, scale = 0.5, lod, uid = "sw", lw = 4 }) => {
   const agents = swarmAt(spec, frame, fps);
   if (!agents.length) return null;
   const kind = typeof spec?.kind === "string" ? spec.kind : "birds";
@@ -69,7 +69,7 @@ export const SwarmDraw: React.FC<SwarmDrawProps> = ({ spec, frame, fps = 30, sty
 };
 
 export type HerdDrawProps = { spec: HerdSpec; frame: number; fps?: number; style?: string; scale?: number | ((y: number) => number); uid?: string; lw?: number };
-export const HerdDraw: React.FC<HerdDrawProps> = ({ spec, frame, fps = 30, style = "flatCartoon", scale = 0.5, uid = "hd", lw = 4 }) => {
+export const HerdDraw: React.FC<HerdDrawProps> = ({ spec, frame, fps = 30, style = "plain", scale = 0.5, uid = "hd", lw = 4 }) => {
   const members = herdAt({ ...spec, style, scale: spec.scale ?? (typeof scale === "number" ? scale : 0.5) }, frame, fps).filter((m) => m.visible).sort((a, b) => a.y - b.y);
   if (!members.length) return null;
   const id = uid.replace(/[^a-zA-Z0-9_]/g, "");

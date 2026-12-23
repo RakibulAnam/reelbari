@@ -31,7 +31,7 @@ const OUTDOOR_MID = 1.3;
 export type PlaceOpts = {
   /** the reel's seed (with the place's own key mixed in by the caller); the same seed gives the same plan */
   seed?: number;
-  /** the art style id (flatCartoon, stickman, notebookDoodle): kept for the layer; the plan itself is style-free */
+  /** the art style id (a template id): kept for the layer; the plan itself is style-free */
   style?: string;
   era?: string;
   year?: number;

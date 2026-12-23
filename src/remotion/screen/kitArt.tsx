@@ -21,7 +21,7 @@ export const Portrait: React.FC<{ C: Ctx; x: number; y: number; s: number; seed:
   const skin = pf(C, SKINS[Math.floor(r("skin") * SKINS.length)]);
   const hair = pf(C, HAIRS[Math.floor(r("hair") * HAIRS.length)]);
   const top = pf(C, TOPS[Math.floor(r("top") * TOPS.length)]);
-  const ink = C.L.style === "stick" || C.L.style === "ink" ? C.L.ink : mix(skin, "#000000", 0.55);
+  const ink = C.L.style === "ink" ? C.L.ink : mix(skin, "#000000", 0.55);
   const hw = s * 0.4, hh = s * 0.5;
   const cy = y - hh;
   const mouthOpen = talk > 0 ? Math.abs(Math.sin(talk * 11)) * s * 0.05 : 0;

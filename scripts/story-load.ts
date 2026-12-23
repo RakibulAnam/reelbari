@@ -45,7 +45,7 @@ const main = async () => {
   let sample = 0;
   const all = Array.from({ length: people }, async (_, i) => {
     try {
-      const d = await composeDraft({ topic: `অফিসের বস আর কর্মচারী ${i}`, template: "stickman", language: "bn", targetSeconds: 30, as: "idea" }, { ticket: `p${i}` });
+      const d = await composeDraft({ topic: `অফিসের বস আর কর্মচারী ${i}`, template: "lightShadow", language: "bn", targetSeconds: 30, as: "idea" }, { ticket: `p${i}` });
       if (d.kind !== "draft") bad.push("question"); else if (d.timeline.writer !== "ai") sample++;
       done.push((Date.now() - t0) / 1000);
     } catch (e) { bad.push(e instanceof Error ? e.message : String(e)); }

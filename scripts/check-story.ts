@@ -96,7 +96,7 @@ const main = async () => {
   const long = Array.from({ length: 16 }, (_, i) => `রাফি: এটা হলো ${["প্রথম", "দ্বিতীয়", "তৃতীয়"][i % 3]} কথা নম্বর ${i + 1} যেটা আমি অনেকক্ষণ ধরে তোমাকে বলতে চাচ্ছিলাম ভাই, শোনো একটু।`).join("\n");
   const fit = plan.scriptFit(plan.readInput(long), 70);
   ok(!fit.fits && fit.canCut && fit.dropped.length > 0 && fit.seconds <= 70 && fit.lines[0].n === 1 && fit.lines.at(-1)!.n === 16, `a ${Math.round(fit.fullSeconds)} s script: ${fit.dropped.length} whole lines would go, never the first or the last`);
-  const base = { topic: long, template: "stickman" as const, language: "bn" as const, targetSeconds: 30, limit: 70 };
+  const base = { topic: long, template: "lightShadow" as const, language: "bn" as const, targetSeconds: 30, limit: 70 };
   let status = 0; try { settleInput(base); } catch (e) { status = (e as { status: number }).status; }
   ok(status === 409, "the server refuses it until the user agrees");
   ok(settleInput({ ...base, cutOk: true }).targetSeconds <= 70 && settleInput({ ...base, topic: labelled, targetSeconds: 60 }).targetSeconds < 15, "agreed: it is made; and a short script's reel is as long as the script, not the slider");
@@ -139,7 +139,7 @@ const main = async () => {
   const kindOf = (r: Req) => (/RETELL, never translate/.test(r.messages[0].content) ? "retell" : /story analyst/.test(r.messages[0].content) ? "analysis" : "writer");
   const retold = (r: Req) => { const items = (JSON.parse(r.messages[1].content) as { items: { i: number; kind: string; text: string }[] }).items; let k = 0; return { title: "শুক্রবার", names: { rafi: "রাফি", boss: "বস" }, items: items.map((it) => ({ i: it.i, text: it.kind === "line" ? BN[k++] : "রাতের অফিস" })) }; };
   const good = (r: Req): Reply => { const k = kindOf(r), glm = r.model === "glm"; return { json: k === "retell" ? retold(r) : k === "analysis" ? report(glm) : script(glm ? EN : BN, glm ? "tail" : "") }; };
-  const idea = { topic: "অফিসের বস আর কর্মচারী", template: "stickman" as const, language: "bn" as const, targetSeconds: 30, as: "idea" as const };
+  const idea = { topic: "অফিসের বস আর কর্মচারী", template: "lightShadow" as const, language: "bn" as const, targetSeconds: 30, as: "idea" as const };
   const made = async (i: typeof idea | (Omit<typeof idea, "as"> & { as: "script" })) => { calls.length = 0; const d = await composeDraft(i); if (d.kind !== "draft") throw new Error("no draft"); return d.timeline; };
   const spoken = (t: { scenes: { voiceover: string }[] }) => t.scenes.map((s) => s.voiceover).filter(Boolean);
 
@@ -286,15 +286,15 @@ const main = async () => {
   let stop = 0; try { await pickStock("u3", 30, []); } catch (e) { stop = (e as { status: number }).status; }
   ok(stop === 429, "picking has a limit of its own"); process.env.STOCK_PICKS_PER_MINUTE = "50";
 
-  const st = fromStock(shelf[1] as never, "stickman", () => "v"), lines = shelf[1].sections.flatMap((s) => s.items).filter((i) => i.kind === "line").map((i) => i.text);
+  const st = fromStock(shelf[1] as never, "lightShadow", () => "v"), lines = shelf[1].sections.flatMap((s) => s.items).filter((i) => i.kind === "line").map((i) => i.text);
   ok(spoken(st).join("|") === lines.join("|") && st.writer === "ai" && plan.approvalBlock(st, "") === null, "a ready script says its own lines and can be made into a reel");
   ok(st.scenes.flatMap((s) => s.acts ?? []).length === 4 && st.scenes.flatMap((s) => s.reacts ?? []).length === 1 && st.scenes.some((s) => (s.sounds ?? []).some((x) => x.name === "door knock" && x.layers.length === 2)) && st.characters.length === 2 && st.characters[0].top === "saree" && st.scenes.every((s) => /^living: /.test(s.place?.detail ?? "")), "its actions, reaction, sound, clothes and place are in the timeline as written");
 
   // ── a draft that is being made into a reel does not change under it ──
   {
     const { saveDraft } = await import("../src/lib/draft-save"), { saveStaged } = await import("../src/lib/jobs/reel"), { chargeDemoReel, refundDemoReel } = await import("../src/lib/demo/api");
-    const other = fromStock(shelf[2] as never, "stickman", () => "v");
-    store.tx((db) => { db.profiles.find((p) => p.id === "u1")!.credits = 5; db.projects.push({ id: "race", user_id: "u1", title: "a", prompt: "p", template: "stickman", aspect_ratio: "9:16", language: "bn", timeline: st, stage: "script", rewrites: 0, created_at: store.now(), updated_at: store.now() }); });
+    const other = fromStock(shelf[2] as never, "lightShadow", () => "v");
+    store.tx((db) => { db.profiles.find((p) => p.id === "u1")!.credits = 5; db.projects.push({ id: "race", user_id: "u1", title: "a", prompt: "p", template: "lightShadow", aspect_ratio: "9:16", language: "bn", timeline: st, stage: "script", rewrites: 0, created_at: store.now(), updated_at: store.now() }); });
     const row = () => store.read((db) => db.projects.find((p) => p.id === "race")!), title = () => (row().timeline as typeof st).title;
     const code = async (f: () => Promise<unknown>) => { try { await f(); return 200; } catch (e) { return (e as { status?: number }).status ?? 500; } };
     const late = () => saveDraft("u1", "race", { timeline: other, title: other.title, rewrites: 1 }, st);
@@ -312,13 +312,13 @@ const main = async () => {
   }
 
   answer = good; calls.length = 0;
-  const ask = { template: "stickman" as const, language: "bn" as const, seconds: 30 as const, genres: ["comedy" as const] };
+  const ask = { template: "lightShadow" as const, language: "bn" as const, seconds: 30 as const, genres: ["comedy" as const] };
   const one = await storyFor("u4", ask, { credits: 0 }), spent = () => store.read((db) => db.ai_calls.filter((c) => c.user_id === "u4").length);
   ok(one.source === "stock" && !calls.length && spent() === 0, "a ready story costs no AI call and nothing of the daily allowance");
   const next = await storyFor("u4", ask, { credits: 0 });
   ok(next.scriptId === null && calls.length > 0 && spent() === 1 && next.timeline.production?.genre.join() === "comedy" && next.timeline.writer === "ai", "none left: one is written live, counted as one draft");
-  const again = anotherAsk({ stage: "script", prompt: one.prompt, template: "stickman" }, {} as never);
-  ok(typeof again === "object" && again.genres.join() === "comedy" && typeof anotherAsk({ stage: "approved", prompt: one.prompt, template: "stickman" }, {} as never) === "string" && typeof anotherAsk({ stage: "script", prompt: own, template: "stickman" }, {} as never) === "string", "another one: for a draft of ours only, never for a reel or the user's own script");
+  const again = anotherAsk({ stage: "script", prompt: one.prompt, template: "lightShadow" }, {} as never);
+  ok(typeof again === "object" && again.genres.join() === "comedy" && typeof anotherAsk({ stage: "approved", prompt: one.prompt, template: "lightShadow" }, {} as never) === "string" && typeof anotherAsk({ stage: "script", prompt: own, template: "lightShadow" }, {} as never) === "string", "another one: for a draft of ours only, never for a reel or the user's own script");
   const { LEADS, OBJECTS, PLACES, TURNS, liveIdea } = await import("../src/lib/stock/live");
   ok([LEADS, OBJECTS, PLACES, TURNS].every((l) => new Set(l).size >= 60 && new Set(l).size === l.length) && new Set(Array.from({ length: 50 }, () => liveIdea(["horror"]).topic)).size === 50, `a live story starts from its own person, object, place and turn (${[LEADS, OBJECTS, PLACES, TURNS].map((l) => l.length).join(", ")})`);
   fs.rmSync(dir, { recursive: true, force: true });

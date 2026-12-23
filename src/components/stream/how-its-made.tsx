@@ -2,17 +2,18 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { LAUNCH_TEMPLATES } from "@/remotion/schema";
 
 const Stickers3D = dynamic(() => import("./stickers3d"), { ssr: false });
 
 const TOPIC = "দুই বন্ধু মাছ ধরতে গিয়ে মজার কাণ্ড";
-const POSTERS = ["toonWorld", "flatCartoon", "stickman", "notebookDoodle"];
+const POSTERS = LAUNCH_TEMPLATES;
 const BN = ["১", "২", "৩", "৪", "৫"];
 
 const PANELS = [
   { title: "Type a topic", body: "One line in Bangla or English.", bg: "#3aa7ff", fg: "#1a1033" },
   { title: "Get a storyboard", body: "The AI writes the hook and the scenes.", bg: "#2bb24c", fg: "#1a1033" },
-  { title: "Pick a look", body: "Seven art styles: flat cartoon, rubber-hose, notebook doodle, stickman, and three 3D worlds.", bg: "#ffc21a", fg: "#1a1033" },
+  { title: "Pick a look", body: "Seven art styles: clay, shadow puppets, nakshi kantha, rubber hose, halftone comic, retro 3D and notebook doodle.", bg: "#ffc21a", fg: "#1a1033" },
   { title: "Add a voice", body: "Bangla narration, captions word by word.", bg: "#e5007e", fg: "#ffffff" },
   { title: "Download the MP4", body: "1080 × 1920, ready for Reels.", bg: "#1a1033", fg: "#fff4d6" },
 ];

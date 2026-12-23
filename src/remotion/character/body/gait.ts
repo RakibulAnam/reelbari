@@ -95,7 +95,5 @@ export function gaitPose(g: Gait, phase: number, f?: Figure | null): Pose {
   };
 }
 
-/** how many pixels this figure covers per frame at a gait (a child's step is short, a tall man's long) */
-export const gaitSpeed = (g: Gait, D?: Pick<Dims, "legK"> | null, f?: Figure | null) => { const k = GAIT_SPECS[g === "auto" ? (f ? gaitFor(f) : "walk") : g] ?? GAIT_SPECS.walk; return k.speed * (D?.legK ?? 1) * (stepRoom(f) < 1 ? 0.85 : 1); };
 /** the phase after walking `dist` pixels */
 export const gaitPhase = (g: Gait, dist: number, D?: Pick<Dims, "legK"> | null, f?: Figure | null) => { const k = GAIT_SPECS[g === "auto" ? (f ? gaitFor(f) : "walk") : g] ?? GAIT_SPECS.walk; return (Number.isFinite(dist) ? dist : 0) / (k.cycle * (D?.legK ?? 1) * stepRoom(f)); };

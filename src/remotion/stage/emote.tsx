@@ -8,7 +8,7 @@ import { FONT_STACK } from "../fonts";
  *
  * With no `pen` they are the classic marks, the same in every art style the way a caption is (what every reel
  * before contract v2 drew). With a `pen` (comicPen below) each mark is drawn in the art style's own hand: solid
- * paint with an ink outline (Flat Cartoon), single lines in the person's ink, chalk at night (Stickman), or blue
+ * paint with an ink outline or blue
  * ballpoint on paper with a swipe of highlighter laid a little off (Notebook Doodle). The comic layer (comic.tsx)
  * draws the same symbols when the contact bus fires them.
  */
@@ -17,7 +17,7 @@ const pop = (t: number) => { const c = 1.9, x = Math.max(0, Math.min(1, t)); ret
 
 // ───────────── the art style's hand for comic marks ─────────────
 export type ComicPen = {
-  key: "flat" | "stick" | "doodle";
+  key: "flat" | "doodle";
   /** the outline colour */
   ink: string;
   /** what a shape meant to be `color` is filled with in this hand */
@@ -43,10 +43,9 @@ const marker = (c: string): string => {
   const deg = h * 60;
   return deg < 25 || deg >= 335 ? "#ff8fa3" : deg < 45 ? "#ffb86b" : deg < 70 ? "#ffe45c" : deg < 170 ? "#9fe6a0" : deg < 260 ? "#8fc8ff" : "#c9a6ff";
 };
-/** the comic hand of each 2D art style; `dark` is a stickman night (chalk on a black page) */
-export function comicPen(key: "flat" | "stick" | "doodle", dark = false, soft = false): ComicPen {
+/** the comic pen of each hand; `soft`: rolled clay, for the 3D looks */
+export function comicPen(key: "flat" | "doodle", soft = false): ComicPen {
   if (soft) return { key: "flat", ink: "#5a2c1a", fill: (c) => (c === "#ffffff" ? "#fff3dc" : c), w: (w) => w, hi: false, paper: "#fff3dc", font: 700, soft };
-  if (key === "stick") { const ink = dark ? "#eceef6" : "#15161c", paper = dark ? "#14151c" : "#f3f2ee"; return { key, ink, fill: () => paper, w: (w) => Math.max(3, w * 0.8), hi: false, paper, font: 700 }; }
   if (key === "doodle") return { key, ink: DOODLE_PEN, fill: () => DOODLE_PAPER, w: (w) => Math.max(3, w * 0.75), hi: true, paper: DOODLE_PAPER, font: 600 };
   return { key: "flat", ink: INK, fill: (c) => c, w: (w) => w, hi: false, paper: "#ffffff", font: 700 };
 }

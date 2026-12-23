@@ -20,8 +20,6 @@ const len = (a: P) => Math.hypot(a.x, a.y) || 1;
 const nrm = (a: P): P => { const l = len(a); return { x: -a.y / l, y: a.x / l }; };
 const along = (a: P, b: P, t: number): P => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
-/** the stickman draws a person in their own colour: a darker, surer version of the sleeve */
-const stickCol = (look: FpLook) => mixC(look.sleeveColor, "#15161c", 0.45);
 const skinMarker = (hex: string) => mixC(hex, "#ffffff", 0.2);
 
 /** A strip along shoulder → elbow → end, `w0..w2` wide: the arm's silhouette (or a sleeve's). */
@@ -47,10 +45,6 @@ function armAt(arm: Arm, t: number, ws: [number, number, number]): { p: P; w: nu
 export const ArmBody: React.FC<{ arm: Arm; look: FpLook; pen: Pen }> = ({ arm, look, pen }) => {
   const k = arm.scale / 7;
   const ws: [number, number, number] = [250 * k, 190 * k, 22 * arm.scale];
-  if (pen.style === "stick") {
-    const col = stickCol(look);
-    return <path d={`M${f1(arm.shoulder.x)} ${f1(arm.shoulder.y)} L${f1(arm.elbow.x)} ${f1(arm.elbow.y)} L${f1(arm.wrist.x)} ${f1(arm.wrist.y)}`} fill="none" stroke={col} strokeWidth={30} strokeLinecap="round" strokeLinejoin="round" />;
-  }
   const skinPath = strip([arm.shoulder, arm.elbow, arm.wrist], ws);
   const sleeveTo = look.sleeve === "long" ? 0.9 : look.sleeve === "short" ? 0.4 : 0;
   const pts: P[] = [], wsS: number[] = [];
@@ -86,22 +80,6 @@ const pathOf = (pts: HP[]) => pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(2
 const HandInk: React.FC<{ geo: HandGeo; matrix: string; scale: number; skin: string; pen: Pen; look: FpLook; layer: "back" | "front" }> = ({ geo, matrix, scale, skin, pen, look, layer }) => {
   const ow = pen.ow / scale;
   const round = { fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  if (pen.style === "stick") {
-    // the stickman's hand: a palm outline on the page and every finger a single line, in the person's colour
-    const col = stickCol(look), w = 3.4;
-    return (
-      <g transform={matrix}>
-        {layer === "back" ? <g>
-          {geo.palm ? <path d={geo.palm} fill={pen.paper} stroke={col} strokeWidth={ow * 1.4} /> : null}
-          {geo.ext.map((s, i) => <path key={i} d={pathOf(s.pts)} {...round} stroke={col} strokeWidth={w} />)}
-          {geo.thumb && !geo.thumbFront ? <path d={pathOf(geo.thumb.pts)} {...round} stroke={col} strokeWidth={w} /> : null}
-        </g> : <g>
-          {geo.curled.map((s, i) => <path key={i} d={pathOf(s.pts)} {...round} stroke={col} strokeWidth={w} />)}
-          {geo.thumb && geo.thumbFront ? <path d={pathOf(geo.thumb.pts)} {...round} stroke={col} strokeWidth={w} /> : null}
-        </g>}
-      </g>
-    );
-  }
   const doodle = pen.style === "doodle";
   const fill = doodle ? pen.paper : skin;
   const mark = doodle ? skinMarker(skin) : null;
@@ -113,11 +91,11 @@ const HandInk: React.FC<{ geo: HandGeo; matrix: string; scale: number; skin: str
       <g transform={matrix}>
         {geo.ext.map((s, i) => seg(s, `o${i}`, true))}
         {tb ? seg(tb, "to", true) : null}
-        {geo.palm ? <path d={geo.palm} fill={pen.ink} stroke={pen.ink} strokeWidth={ow * 2} strokeLinejoin="round" /> : null}
+        <path d={geo.palm} fill={pen.ink} stroke={pen.ink} strokeWidth={ow * 2} strokeLinejoin="round" />
         {geo.ext.map((s, i) => seg(s, `f${i}`, false))}
         {tb ? seg(tb, "tf", false) : null}
-        {geo.palm ? <path d={geo.palm} fill={fill} /> : null}
-        {geo.palm ? marker(geo.palm) : null}
+        <path d={geo.palm} fill={fill} />
+        {marker(geo.palm)}
         {geo.ext.map((s, i) => <React.Fragment key={`m${i}`}>{marker(pathOf(s.pts), s.w)}</React.Fragment>)}
         {tb ? marker(pathOf(tb.pts), tb.w) : null}
         {/* nails on the fingers that stand out, and two knuckle creases: they make a big hand read as a hand */}
@@ -140,8 +118,7 @@ const HandInk: React.FC<{ geo: HandGeo; matrix: string; scale: number; skin: str
  */
 export const FpHand: React.FC<{ hand: HandNow; arm: Arm; look: FpLook; pen: Pen; sec: number; layer: "back" | "front" }> = ({ hand, arm, look, pen, sec, layer }) => {
   const wig = hand.wiggle ? handWiggle(hand.kind, sec) : { deg: 0, curl: 0 };
-  // the stickman's stage hand is a dot; at first-person size it is drawn as a line hand on the flat shape's bones
-  const geo = handShape(hand.kind, pen.style === "stick" ? "flat" : pen.style, { curl: hand.curl + wig.curl });
+  const geo = handShape(hand.kind, pen.style, { curl: hand.curl + wig.curl });
   const L = hand.side === "L";
   const at = L ? { x: FP_W - arm.wrist.x, y: arm.wrist.y } : arm.wrist;
   const fore = (L ? -arm.fore : arm.fore) + wig.deg;

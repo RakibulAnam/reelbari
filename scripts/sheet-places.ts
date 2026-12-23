@@ -2,7 +2,7 @@
  * Contact sheets of the place system (MASTER item 15): many recipes × art styles × times, drawn by PlaceLayer
  * straight to SVG (react-dom/server) and rasterised with sharp, so it runs in seconds without a Remotion bundle.
  * Look at them: the point is that places differ (between recipes, between seeds of one recipe, across the day).
- *   npx tsx scripts/sheet-places.ts [--out test-videos/places] [--only river,tea_stall] [--styles flatCartoon,stickman]
+ *   npx tsx scripts/sheet-places.ts [--out test-videos/places] [--only river,tea_stall] [--styles rubberHose,lightShadow]
  * Sheets written:
  *   recipes-<style>.png      every recipe once, at its own hour
  *   seeds.png                six recipes × four seeds (the same recipe in four reels)
@@ -21,7 +21,7 @@ import { PlaceLayer, RECIPES, placeFor, type PlaceOpts } from "../src/remotion/p
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] ?? "" : undefined; };
 const out = arg("out") ?? "test-videos/places";
 const only = arg("only")?.split(",").map((s) => s.trim()).filter(Boolean);
-const styles = arg("styles")?.split(",") ?? ["flatCartoon", "stickman", "notebookDoodle"];
+const styles = arg("styles")?.split(",") ?? ["plain", "lightShadow", "notebookDoodle"];
 const CW = 270, CH = 480;
 let n = 0;
 
@@ -51,10 +51,10 @@ async function sheet(file: string, cells: string[], cols: number) {
   }
   // 2. the same recipe in four reels
   const seedIds = (only ?? ["village_yard", "dhaka_street", "bazaar", "bedroom_city", "river", "tea_stall"]).slice(0, 6);
-  await sheet("seeds.png", seedIds.flatMap((id) => [11, 22, 33, 44].map((seed) => cell(id, { seed, style: "flatCartoon" }, `${id} #${seed}`))), 4);
+  await sheet("seeds.png", seedIds.flatMap((id) => [11, 22, 33, 44].map((seed) => cell(id, { seed, style: "plain" }, `${id} #${seed}`))), 4);
   // 3. across the day
   const times = ["dawn", "morning", "golden", "dusk", "night"];
-  await sheet("day.png", ["village_yard", "old_dhaka_lane", "living_room"].flatMap((id) => times.map((t) => cell(id, { seed: 5, style: "flatCartoon", timeOfDay: t }, `${id} ${t}`))), 5);
+  await sheet("day.png", ["village_yard", "old_dhaka_lane", "living_room"].flatMap((id) => times.map((t) => cell(id, { seed: 5, style: "plain", timeOfDay: t }, `${id} ${t}`))), 5);
   // 4. modifiers on one place
   const mods: [string, PlaceOpts][] = [
     ["grishmo", { season: "grishmo" }], ["borsha rain", { season: "borsha", weather: "rain" }], ["sharat", { season: "sharat" }], ["hemonto", { season: "hemonto" }],
@@ -62,13 +62,13 @@ async function sheet(file: string, cells: string[], cols: number) {
     ["folk era", { era: "folk_timeless" }], ["1971", { era: "war71" }], ["future", { era: "future" }], ["poor", { wealth: "poor" }],
     ["festive", { condition: "festive" }], ["wedding night", { condition: "wedding", timeOfDay: "evening" }], ["flooded", { condition: "flooded", season: "borsha" }], ["abandoned", { condition: "abandoned", timeOfDay: "night" }],
   ];
-  await sheet("mods.png", mods.map(([label, o]) => cell("village_yard", { seed: 9, style: "flatCartoon", timeOfDay: "noon", ...o }, label)), 8);
-  await sheet("mods-street.png", mods.map(([label, o]) => cell("dhaka_street", { seed: 9, style: "flatCartoon", timeOfDay: "noon", ...o }, label)), 8);
+  await sheet("mods.png", mods.map(([label, o]) => cell("village_yard", { seed: 9, style: "plain", timeOfDay: "noon", ...o }, label)), 8);
+  await sheet("mods-street.png", mods.map(([label, o]) => cell("dhaka_street", { seed: 9, style: "plain", timeOfDay: "noon", ...o }, label)), 8);
   // 5. the same places in each 2D style
   const styleIds = ["village_yard", "dhaka_street", "classroom", "river", "bazaar", "bedroom_village", "haunted_house", "bus_inside"];
   await sheet("styles.png", styleIds.flatMap((id) => styles.map((style) => cell(id, { seed: 3, style }, `${id} ${style.slice(0, 5)}`))), 6);
   // 6. free words
   const phrases = ["a rainy night at the river ghat", "শীতের সকালে গ্রামের উঠান", "a busy bazaar during Eid", "an old Dhaka lane at dusk in the 1990s", "ঈদের রাতে ছাদে", "a haunted rajbari at midnight", "boss's cabin", "a memory of childhood in the village"];
-  await sheet("words.png", phrases.map((p) => cell(p, { seed: 4, style: "flatCartoon" }, p.slice(0, 26))), 4);
+  await sheet("words.png", phrases.map((p) => cell(p, { seed: 4, style: "plain" }, p.slice(0, 26))), 4);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

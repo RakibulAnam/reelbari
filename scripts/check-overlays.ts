@@ -174,7 +174,7 @@ const JUNK: unknown[] = [null, undefined, 0, -1, NaN, Infinity, "", "x", "🙂",
     { kind: "caption", id: "stamp", text: "সকাল ৬:৩০ · অ্যালার্ম" }, { kind: "hud", hud: "battery", value: 3 }, { kind: "hud", hud: "score", value: [{ t: 0, v: 0 }, { t: 1, v: 9 }] }, { kind: "hud", hud: "progress", value: 140 },
   ]));
   let bad = 0, threw = 0, n = 0;
-  for (const style of ["flatCartoon", "notebookDoodle", "stickman", "toonWorld", "nonsense"]) for (const t of [0, 0.05, 0.3, 0.31, 0.35, 0.5, 0.75, 0.99, 1, 1.4, -0.2]) for (let i = 0; i < specs.length; i += 6) {
+  for (const style of ["rubberHose", "notebookDoodle", "lightShadow", "retro3d", "nonsense"]) for (const t of [0, 0.05, 0.3, 0.31, 0.35, 0.5, 0.75, 0.99, 1, 1.4, -0.2]) for (let i = 0; i < specs.length; i += 6) {
     const group = specs.slice(i, i + 6);
     n++;
     try {

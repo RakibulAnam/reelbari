@@ -8,7 +8,7 @@ import { rand } from "../../stage/seed";
  * Hits, dust, dashes and sound words as an old game showed them: little pictures of square dots, a few frames each.
  * Every mark is asked, dot by dot, what colour it has there; dots of one colour become one path. The words stay crisp.
  */
-const S = 7, clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), PEN = comicPen("flat", false, true);
+const S = 7, clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), PEN = comicPen("flat", true);
 type At = (x: number, y: number) => string | null;
 /** paints w x h px round 0,0; runs of one colour are one bar */
 const dots = (w: number, h: number, at: At): React.ReactNode => {

@@ -6,7 +6,7 @@ import type { HandStyle } from "../hands/shapes";
  * them piece by piece; the grip contract stays). Each prop is drawn in its own frame: the place a hand holds it at
  * the origin, its working end towards -y, as grips.ts expects. A prop is a list of marks (a filled shape or a line)
  * and each art style draws the marks its own way: flat fills with an ink edge, the notebook's ballpoint and
- * highlighter, the stickman's single line.
+ * highlighter.
  *
  * `state` drives a prop's own parameters: tilt (a kettle tipping to pour), open (a net flying wide, scissors),
  * pour (the stream is drawn by the caller between the spout `tip` and the glass).
@@ -113,9 +113,8 @@ export const PROP_ART: Record<string, PropArt> = {
 };
 
 const INK = "#1d1b2e", PEN = "#1f3aa0", PAPER = "#fbf6e6";
-const lumOf = (hex: string) => { const m = /^#([0-9a-f]{6})$/i.exec(hex); if (!m) return 0.5; const n = parseInt(m[1], 16); return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
 
-/** One prop drawn in an art style, in its own frame (the caller places it with placeProp's transform). */
+/** One prop drawn in an art style, in its own frame (the caller places it). */
 export const RoleProp: React.FC<{ id: string; style: HandStyle; state?: Record<string, number>; ink?: string }> = ({ id, style, state = {}, ink }) => {
   const art = PROP_ART[id];
   if (!art) return null;
@@ -125,11 +124,6 @@ export const RoleProp: React.FC<{ id: string; style: HandStyle; state?: Record<s
   return (
     <g>
       {marks.map((m, i) => {
-        if (style === "stick") {
-          const col = ink ?? INK;
-          return m.fill ? <path key={i} d={m.d} fill={lumOf(m.fill) < 0.3 ? col : "none"} stroke={col} strokeWidth={3.5} {...round} />
-            : <path key={i} d={m.d} fill="none" stroke={col} strokeWidth={Math.max(3, (m.w ?? 4) * 0.55)} {...round} />;
-        }
         if (style === "doodle") {
           const col = ink ?? PEN;
           return m.fill ? <g key={i}><path d={m.d} fill={PAPER} /><path d={m.d} fill={m.fill} opacity={0.6} transform="translate(2.5 2)" style={{ mixBlendMode: "multiply" }} /><path d={m.d} fill="none" stroke={col} strokeWidth={3} {...round} /></g>

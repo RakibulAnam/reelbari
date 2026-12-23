@@ -15,14 +15,14 @@ const FOOTBALL = fs.readFileSync(path.join(process.cwd(), "test-videos/round-17/
 const PASTED = ["বর্ণনাকারী: রাত বারোটা। মেসের সবাই ঘুমে, শুধু রাফি জেগে।", "রাফি: দোস্ত, ওঠ! ফ্রিজে আমার বিরিয়ানিটা নাই!", "সজীব: আমি খাইনি। আমি তো ডায়েটে আছি।", "রাফি: তাহলে তোর দাড়িতে এই ভাত কীসের?", "সজীব: ওটা… ডায়েটের ভাত। ক্যালরি ছাড়া।", "রাফি: ঠিক আছে। কাল থেকে তোর ডায়েটের বিলও তুই দিবি।"].join("\n");
 
 export const CASES: [name: string, topic: string, template: TemplateId, seconds: number[]][] = [
-  ["football", FOOTBALL, "flatCartoon", [15, 30, 60]],
-  ["jamai", "জামাই শ্বশুরবাড়ি গেছে মজার ভিডিও", "flatCartoon", [15, 30]],
-  ["kripon", "এক কৃপণ লোকের গল্প", "stickman", [30]],
+  ["football", FOOTBALL, "rubberHose", [15, 30, 60]],
+  ["jamai", "জামাই শ্বশুরবাড়ি গেছে মজার ভিডিও", "rubberHose", [15, 30]],
+  ["kripon", "এক কৃপণ লোকের গল্প", "lightShadow", [30]],
   ["tea", "চা কেন ঘুম তাড়ায়", "notebookDoodle", [15, 30]],
-  ["bazar", "বাজারে দরদাম", "flatCartoon", [15]],
-  ["pasted", PASTED, "flatCartoon", [30, 15]],
-  ["office", "অফিসে প্রথম দিন", "toonWorld", [30]],
-  ["fox", "শিয়াল আর কাকের গল্প, শেষে মজার টুইস্ট", "stickman", [30]],
+  ["bazar", "বাজারে দরদাম", "rubberHose", [15]],
+  ["pasted", PASTED, "rubberHose", [30, 15]],
+  ["office", "অফিসে প্রথম দিন", "retro3d", [30]],
+  ["fox", "শিয়াল আর কাকের গল্প, শেষে মজার টুইস্ট", "lightShadow", [30]],
 ];
 
 const args = process.argv.slice(2);

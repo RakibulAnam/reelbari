@@ -33,7 +33,7 @@ const HARD = "ক্ষুদ্র স্বপ্নে শ্রদ্ধা 
 const EN = "Never stop. The *river* keeps going, so do you!";
 const LYRIC = ["বৃষ্টি নামে টিনের চালে", "মন ছুটে যায় নদীর পারে", "আয় রে সবাই নাচি গাই"];
 
-const Place: React.FC<{ what: string; era?: string; year?: number; seed?: number; dim?: number; style?: string; frame?: number }> = ({ what, era, year, seed = 7, dim = 0.28, style = "flatCartoon", frame = 40 }) => {
+const Place: React.FC<{ what: string; era?: string; year?: number; seed?: number; dim?: number; style?: string; frame?: number }> = ({ what, era, year, seed = 7, dim = 0.28, style = "plain", frame = 40 }) => {
   const plan = placeFor(what, { seed, style, ...(era ? { era } : {}), ...(year !== undefined ? { year } : {}) });
   return (
     <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", left: 0, top: 0 }}>

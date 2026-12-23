@@ -45,7 +45,6 @@ const Steam: React.FC<{ pen: Pen; x: number; y: number; sec: number; w?: number 
 
 /** a checked cloth pattern over a box (gamchha, lungi): stripes both ways, clipped to the cloth */
 const Checks: React.FC<{ pen: Pen; id: string; d: string; x: number; y: number; w: number; h: number; a: string; b: string; step?: number }> = ({ pen, id, d, x, y, w, h, a, b, step = 46 }) => {
-  if (pen.style === "stick") return <g clipPath={`url(#${pen.uid}${id})`}><clipPath id={`${pen.uid}${id}`}><path d={d} /></clipPath>{Array.from({ length: Math.ceil(w / step) + 1 }, (_, i) => <path key={i} d={`M${f1(x + i * step)} ${f1(y)} V${f1(y + h)}`} stroke={pen.ink} strokeWidth={2} opacity={0.35} />)}</g>;
   const col = (c: string) => (pen.style === "doodle" ? mixC(pen.paper, c, 0.55) : c);
   return (
     <g>
@@ -208,7 +207,7 @@ const Spoon: React.FC<DrawProps> = ({ p, pen }) => {
     <g>
       <Tube pen={pen} d={`M0 -40 L0 ${v === 1 ? -240 : -220}`} w={v === 1 ? 18 : 13} c={c[0]} />
       <Ink pen={pen} d={ell(0, -22, v === 2 ? 28 : 24, 30)} c={c[0]} />
-      {leaves && p.heldBy ? [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={-10 + (i % 3) * 10} cy={-30 + Math.floor(i / 3) * 12} r={5} fill={pen.style === "stick" ? pen.ink : "#4a2a14"} />) : null}
+      {leaves && p.heldBy ? [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={-10 + (i % 3) * 10} cy={-30 + Math.floor(i / 3) * 12} r={5} fill="#4a2a14" />) : null}
     </g>
   );
 };
@@ -316,8 +315,8 @@ const Notebook: React.FC<DrawProps> = ({ p, pen }) => {
       <Ink pen={pen} d={poly([[-w - 18, 10], [w + 18, 10], [w - 8, -h - 6], [-w + 8, -h - 6]])} c={c[0]} />
       <Ink pen={pen} d={left} c={c[1]} />
       <Ink pen={pen} d={right} c={c[1]} />
-      {[1, 2, 3, 4, 5, 6, 7].map((i) => <g key={i}><path d={`M${-w + 30} ${-h + i * 48} H-26 M26 ${-h + i * 48} H${w - 26}`} stroke={pen.style === "stick" ? pen.ink : "#8fb3d9"} strokeWidth={2} opacity={pen.style === "stick" ? 0.25 : 0.8} /></g>)}
-      <path d={`M${50} ${-h + 10} V-4`} stroke="#e07a7a" strokeWidth={2} opacity={pen.style === "stick" ? 0 : 0.8} />
+      {[1, 2, 3, 4, 5, 6, 7].map((i) => <g key={i}><path d={`M${-w + 30} ${-h + i * 48} H-26 M26 ${-h + i * 48} H${w - 26}`} stroke="#8fb3d9" strokeWidth={2} opacity={0.8} /></g>)}
+      <path d={`M${50} ${-h + 10} V-4`} stroke="#e07a7a" strokeWidth={2} opacity={0.8} />
       <Writing pen={pen} id={`nb${p.id}`} text={p.state.text} ink={p.state.ink} x={70} y={-h + 92} w={210} color="#1f3aa0" size={40} />
       {turn > 0 ? <PageCurl pen={pen} w={w} h={h} turn={turn} c={c[1]} /> : null}
     </g>
@@ -386,7 +385,7 @@ const Laptop: React.FC<DrawProps> = ({ p, pen, sec }) => {
   return (
     <g>
       <Ink pen={pen} d={rr(-300, -640, 600, 390, 18)} c={c[1]} />
-      <Ink pen={pen} d={rr(-276, -616, 552, 340, 8)} c={pen.style === "stick" ? pen.paper : c[2]} />
+      <Ink pen={pen} d={rr(-276, -616, 552, 340, 8)} c={c[2]} />
       {Array.from({ length: Math.ceil(lines) }, (_, i) => <rect key={i} x={-246} y={-580 + i * 44} width={i === Math.ceil(lines) - 1 ? 420 * (lines - i) : 420 - (i % 2) * 120} height={16} rx={8} fill={pen.style === "flat" ? "#3a4048" : pen.ink} opacity={0.6} />)}
       {Math.floor(sec * 2) % 2 ? <rect x={-246 + Math.min(420, (lines % 1) * 420 + 6)} y={-584 + Math.floor(lines) * 44} width={6} height={26} fill={pen.ink} /> : null}
       <Ink pen={pen} d={poly([[-330, 0], [330, 0], [290, -250], [-290, -250]])} c={c[0]} />
@@ -410,7 +409,7 @@ const Phone: React.FC<DrawProps> = ({ p, pen }) => {
       <g clipPath={`url(#${pen.uid}ph${p.id})`}>
         {Array.from({ length: 8 }, (_, i) => {
           const y = -300 + i * 150 - (scroll % 900);
-          return <g key={i}><rect x={-58} y={y} width={116} height={86} rx={10} fill={pen.style === "stick" ? "none" : tintOf(pen, cards[i % cards.length])} stroke={pen.style === "flat" ? "none" : pen.ink} strokeWidth={2} /><rect x={-58} y={y + 96} width={80} height={10} rx={5} fill={pen.ink} opacity={0.35} /><rect x={-58} y={y + 114} width={104} height={10} rx={5} fill={pen.ink} opacity={0.2} /></g>;
+          return <g key={i}><rect x={-58} y={y} width={116} height={86} rx={10} fill={tintOf(pen, cards[i % cards.length])} stroke={pen.style === "flat" ? "none" : pen.ink} strokeWidth={2} /><rect x={-58} y={y + 96} width={80} height={10} rx={5} fill={pen.ink} opacity={0.35} /><rect x={-58} y={y + 114} width={104} height={10} rx={5} fill={pen.ink} opacity={0.2} /></g>;
         })}
       </g>
       <circle cx={0} cy={-322} r={4} fill={pen.ink} />
@@ -510,10 +509,10 @@ const Box: React.FC<DrawProps> = ({ p, pen, sec }) => {
       <Ink pen={pen} d={rr(-w / 2, -h, w, h, trunk ? 10 : 6)} c={c[0]} shade />
       {trunk
         ? <g>{[-0.3, 0, 0.3].map((x, i) => <g key={i}><Ink pen={pen} d={ell(x * w, -h / 2, 30, 26)} c={c[2]} w={pen.ow * 0.6} /><circle cx={x * w} cy={-h / 2} r={9} fill={c[1]} /></g>)}<Line pen={pen} d={`M${-w / 2 + 14} -24 H${w / 2 - 14}`} c={c[1]} w={6} /><Ink pen={pen} d={rr(-22, -h + 6, 44, 40, 6)} c="#c0c6cc" /></g>
-        : <g><rect x={-18} y={-h} width={36} height={h} fill={pen.style === "stick" ? "none" : tintOf(pen, c[1])} stroke={pen.style === "flat" ? "none" : pen.ink} strokeWidth={2} /></g>}
+        : <g><rect x={-18} y={-h} width={36} height={h} fill={tintOf(pen, c[1])} stroke={pen.style === "flat" ? "none" : pen.ink} strokeWidth={2} /></g>}
       <g transform={`translate(0 ${-h - lift}) scale(1 ${tilt.toFixed(3)})`}>
         <Ink pen={pen} d={rr(-w / 2 - 10, -lidH, w + 20, lidH, 8)} c={trunk ? shadeC(c[0], 0.08) : c[0]} />
-        {trunk ? <Line pen={pen} d={`M${-w / 2 + 10} ${-lidH / 2} H${w / 2 - 10}`} c={c[1]} w={6} /> : <rect x={-18} y={-lidH} width={36} height={lidH} fill={pen.style === "stick" ? "none" : tintOf(pen, c[1])} />}
+        {trunk ? <Line pen={pen} d={`M${-w / 2 + 10} ${-lidH / 2} H${w / 2 - 10}`} c={c[1]} w={6} /> : <rect x={-18} y={-lidH} width={36} height={lidH} fill={tintOf(pen, c[1])} />}
         {!trunk ? <g><Ink pen={pen} d={`M0 ${-lidH} C-70 ${-lidH - 70} -110 ${-lidH - 10} 0 ${-lidH} Z`} c={c[1]} /><Ink pen={pen} d={`M0 ${-lidH} C70 ${-lidH - 70} 110 ${-lidH - 10} 0 ${-lidH} Z`} c={c[1]} /></g> : null}
       </g>
     </g>

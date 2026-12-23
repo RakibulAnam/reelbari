@@ -1,4 +1,4 @@
-import type { SceneTimeline } from "../../remotion/schema";
+import { canonicalTemplate, type SceneTimeline } from "../../remotion/schema";
 import { hash32 } from "../../remotion/stage/seed";
 import type { CamKey, Shot, Staging } from "../../remotion/stage/types";
 import type { Brief } from "../studio/brief";
@@ -130,7 +130,7 @@ export function reelLook(timeline: SceneTimeline, staging: Staging, brief?: Brie
   const feel = `${genre} ${str(brief?.tone)} ${str(tone.preset)} ${str(tone.register)}`;
   return {
     v: 1, key: reelKey(timeline), at: at.toISOString(),
-    style: str(timeline?.template, "flatcartoon"), format: str(brief?.format, "story"), genre,
+    style: str(typeof timeline?.template === "string" ? canonicalTemplate(timeline.template) : "", "clay"), format: str(brief?.format, "story"), genre,
     register: str(tone.register, "comic"), intensity: num(tone.intensity) ?? 1, preset: str(tone.preset, ""),
     horror: /horror|ghost|haunt|spook|bhoot|ভূত|পেত্নী|জিন/i.test(feel),
     palette, places, lights, triples: places.map((pl, k) => `${pl}|${palette}|${lights[k]}`),
@@ -152,7 +152,7 @@ export function readLook(raw: unknown): ReelLook | null {
   const strs = (v: unknown) => arr<unknown>(v).filter((x): x is string => typeof x === "string").slice(0, 60);
   return {
     v: 1, key: r.key, at: typeof r.at === "string" ? r.at : new Date(0).toISOString(),
-    style: str(r.style), format: str(r.format), genre: typeof r.genre === "string" ? r.genre : "",
+    style: canonicalTemplate(str(r.style)), format: str(r.format), genre: typeof r.genre === "string" ? r.genre : "",
     register: str(r.register, "comic"), intensity: num(r.intensity) ?? 1, preset: str(r.preset), horror: r.horror === true,
     palette: str(r.palette, "house"), places: strs(r.places), lights: strs(r.lights), triples: strs(r.triples),
     hook: typeof r.hook === "string" ? r.hook : null, camera: strs(r.camera), props: strs(r.props), layout: strs(r.layout), cast: strs(r.cast),

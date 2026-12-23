@@ -157,18 +157,3 @@ export function longTopOf(f: Figure): { reach: number; flare: number } | null {
   return null;
 }
 
-/**
- * How the body is moving, for what swings (hair, orna, anchal, tail). The stage passes it with the pose; absent,
- * the body is taken as standing where it is and only the air moves the cloth.
- */
-export type BodyMotion = {
-  /** pixels per frame the actor travels, in the way it faces (rig pixels, before the stage's scale) */
-  vx?: number;
-  /** the gait being walked and its phase now: the pose at an earlier frame is that gait, earlier in its cycle */
-  gait?: Gait;
-  phase?: number;
-  /** the shot's first frame: nothing swings from before it */
-  from?: number;
-  /** a breeze along the way the actor faces (1 a good breeze; negative blows from in front) */
-  wind?: number;
-};

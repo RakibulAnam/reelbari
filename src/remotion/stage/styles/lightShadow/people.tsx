@@ -1,9 +1,9 @@
 import React from "react";
 import type { ActorDraw } from "../../rig";
 import type { Recipe } from "../../../recipe";
-import { at as onBone, bodyOf, project, recipeOf, solve, unitPx, viewOf, type P2, type P3 } from "../../../recipe";
+import { at as onBone, bodyOf, project, solve, unitPx, viewOf, type P2, type P3 } from "../../../recipe";
 import { lum, parse } from "../../restyle";
-import { Held, WornOn, actingFor, figureAt, scan, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
+import { alone, Held, WornOn, actingFor, figureAt, scan, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
 import { blend, lampFor, paper, type Lamp } from "./lamp";
 
 /**
@@ -172,5 +172,3 @@ export const Puppet: React.FC<{ fig: Fig; lamp: Lamp }> = ({ fig, lamp }) => {
 };
 
 export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => <Puppet fig={figureAt(inProfile(d.now ?? alone(d)))} lamp={lampFor(!!d.dark)} />;
-/** drawn without a stage (a sheet, a picker): the character's recipe in the pose it was given */
-const alone = (d: ActorDraw): FigNow => ({ recipe: recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });

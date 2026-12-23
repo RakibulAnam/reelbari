@@ -21,7 +21,7 @@ export function artSystem(style: TemplateId): string {
 You choose the ONE palette the whole reel is painted in, so every scene looks like the same film and fits the story's mood. You also say how full the sets are.
 You do NOT decide: any colour code, who wears what, what is in a set, camera.
 
-Art style: ${(WRITING[style] ?? WRITING.flatCartoon).art}.
+Art style: ${WRITING[style].art}.
 palette, one of:
 ${list.map((p) => `- ${p.id}: ${p.note}`).join("\n")}
 warmth: warm | neutral | cool (the feeling of the rooms).

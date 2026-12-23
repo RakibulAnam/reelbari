@@ -79,8 +79,8 @@ export type FpLook = {
   child: boolean;
 };
 
-/** The 2D art styles the FP layer draws in; Toon World (3D) borrows the flat pen until FP 3D lands (MASTER item 27). */
-export const FP_STYLES = ["flat", "doodle", "stick"] as const;
+/** The hands the FP layer draws in; the 3D styles borrow the flat pen (MASTER item 27). */
+export const FP_STYLES = ["flat", "doodle"] as const;
 export type FpStyle = (typeof FP_STYLES)[number];
 
 /** A numbered step card of a tutorial, and the result shot after the last step. */

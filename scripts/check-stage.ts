@@ -34,7 +34,7 @@ import { BlockingSchema, repairRun } from "../src/lib/studio/blocking";
 import { repairBrief, seedBrief, SupervisorSchema } from "../src/lib/studio/brief";
 import { allowedColours, boxBuild, BuilderSchema, buildFallback, repairBuild } from "../src/lib/studio/builds";
 import { codeCamera, repairCamera } from "../src/lib/studio/camera";
-import { assignSlots, CastingSchema, lookFromCharacter, repairLook, SKIN_TONES, voiceLine } from "../src/lib/studio/casting";
+import { lookFromCharacter, voiceLine } from "../src/lib/studio/casting";
 import { MAX_PIECES, PALETTES, surfacesFor, WALLS } from "../src/lib/studio/palettes";
 import { lightFor, repairPlacement } from "../src/lib/studio/sets";
 import { checkContractV2 } from "./check-stage-v2";
@@ -123,9 +123,8 @@ for (const [style, list] of Object.entries(PALETTES)) {
   ok(list.every((p) => p.clothes.every((a, i) => p.clothes.every((b, j) => i === j || far(a, b) > 55))), `${style}: six clothes colours nobody can confuse`);
   ok(new Set(list.map((p) => p.id)).size === list.length && MAX_PIECES[style as keyof typeof MAX_PIECES] <= 4, `${style}: palette ids are unique and sets stay sparse`);
 }
-const two = surfacesFor(PALETTES.toonWorld[0], [{ kind: "gym", indoor: true }, { kind: "bedroom", indoor: true }, { kind: "street", indoor: false }]);
+const two = surfacesFor(PALETTES.retro3d[0], [{ kind: "gym", indoor: true }, { kind: "bedroom", indoor: true }, { kind: "street", indoor: false }]);
 ok(two[0].wall !== two[1].wall && two[0].floor !== two[1].floor, "two rooms of one reel are painted in different hues, each by its kind of place");
-ok(JSON.stringify(assignSlots(["c2", "c2", "banana", undefined, "c2"])) === JSON.stringify([1, 2, 3, 4, 5]) && new Set(assignSlots(["c1", "c1", "c1", "c1", "c1", "c1"])).size === 6, "a duplicate clothes slot is reassigned");
 
 const night = { id: "p1", name: "bedroom", kind: "bedroom" as const, indoor: true, time: "night" as const, backdrop: "none" as const, pieces: [] };
 const bs = (line: string, emotion = "neutral") => ({ line, speaker: "", narrated: true, place: 0, present: [], emotion: emotion as never, beat: "build" as const, focus: "", event: "none" as const });
@@ -161,14 +160,12 @@ ok(buildFallback({ ...order, id: "bed", what: "bed with pillow", use: "bed" }, n
 
 // casting
 const person = SceneTimelineSchema.parse({ ...Object.values(SAMPLE_TIMELINES)[0] }).characters[0] ?? CharacterSchema.parse({ id: "rafi", hair: "short", top: "shirt", bottom: "pants" });
-const drawn = repairLook(CastingSchema.parse({ look2: { height: 9, skin: "#00ff00", hair: [{ shape: "circle", at: [0, -0.5], size: [2, 1], color: "#000000" }, { shape: "blob", at: "no", size: [1, 1] }], face: [{ shape: "ring", at: [99, 0], size: [0.5, 0.5], color: "#111111" }], top: { color: "#abcdef", length: "floor" }, extras: [{ on: "nose", what: "x", marks: [] }] } }).look2, person, "a person", look0.clothes[2], look0);
-ok(LookSchema.safeParse(drawn).success && drawn.top.color === look0.clothes[2] && SKIN_TONES.includes(drawn.skin) && drawn.hair.length >= 1 && drawn.face[0].at[0] <= 2.5 && drawn.height >= 0.55 && drawn.height <= 1.2 && [...drawn.hair, ...drawn.face].every((m) => /^#[0-9a-f]{6}$/.test(m.color)), "repairLook: clamped, natural skin, the top in its palette slot");
 ok(LookSchema.safeParse(lookFromCharacter(person)).success, "lookFromCharacter: the old fields make a valid look");
 const vl = voiceLine({ pitch: "high", pace: "fast", energy: "lively", brief: "a 7 years old boy, cheeky" }, "male", "child");
 ok(vl.length <= 200 && !/\b(child|years old|\d)\b/i.test(vl) && voiceLine({ pitch: "low", pace: "slow", energy: "gruff", brief: "" }, "male", "old").includes("elderly"), "voiceLine: one safe sentence per voice");
 
 // the Supervisor's brief is put right
-const story = SceneTimelineSchema.parse({ ...Object.values(SAMPLE_TIMELINES).find((t) => (t.characters ?? []).length >= 2)!, template: "stickman" });
+const story = SceneTimelineSchema.parse({ ...Object.values(SAMPLE_TIMELINES).find((t) => (t.characters ?? []).length >= 2)!, template: "lightShadow" });
 const [c1, c2] = story.characters.map((c) => c.id);
 // light, energy, weather, words on screen and a lift: written the Director's way ("at"), repaired, and played
 {
@@ -208,7 +205,7 @@ const gymRaw = {
 const seedS = seedBrief(story);
 const gym = repairBrief(SupervisorSchema.parse(gymRaw), seedS, story)!;
 ok(gym.places.length === 1 && gym.places[0].indoor && gym.scenes.length === story.scenes.length, "repairBrief: unused places go, a gym is indoors, one brief scene per script scene");
-ok(gym.places[0].pieces.length <= MAX_PIECES.stickman && ["dumbbellrack", "treadmill"].every((id) => gym.places[0].pieces.some((p) => p.id === id)) && !gym.places[0].pieces.some((p) => p.id === c1), "repairBrief: pieces within the style's budget, what the scenes use kept first, a person is never a piece");
+ok(gym.places[0].pieces.length <= MAX_PIECES.lightShadow && ["dumbbellrack", "treadmill"].every((id) => gym.places[0].pieces.some((p) => p.id === id)) && !gym.places[0].pieces.some((p) => p.id === c1), "repairBrief: pieces within the style's budget, what the scenes use kept first, a person is never a piece");
 ok(gym.places[0].pieces.some((p) => p.use === "doorway"), "repairBrief: where somebody knocks there is a door");
 {
   const { outdoorsWhereNamed, guessKind } = await import("../src/lib/studio/brief");
@@ -288,7 +285,7 @@ checkContractV2(ok);
       const who = roles.find((k) => req.messages[0].content.startsWith(STAFF[k].opening));
       if (!who || who === bad) return "{ nope";
       if (who === "brief") return supervisorAnswer;
-      if (who === "art") return JSON.stringify({ palette: PALETTES.stickman[1].id, warmth: "cool", density: "normal" });
+      if (who === "art") return JSON.stringify({ palette: PALETTES.lightShadow[1].id, warmth: "cool", density: "normal" });
       if (who === "build") return JSON.stringify({ use: "decor", parts: [{ shape: "box", at: [0, 50, 20], size: [80, 100, 40], color: "#9aa0a8" }, { shape: "cyl", at: [0, 110, 20], size: [20, 20, 20], color: "#2a2a2e" }] });
       if (who === "sets") return JSON.stringify({ look: "a gym", pieces: [{ build: "treadmill", slot: "center" }, { build: "dumbbellrack", slot: "left" }] });
       if (who === "casting") return JSON.stringify({ says: "x", hair: "short", top: "tshirt", bottom: "shorts", clothes: "c1", voice: { pitch: "mid" }, look2: { hair: [{ shape: "blob", at: [0, -0.5], size: [2, 1], color: "#1f1612" }], top: { length: "hip" } } });
@@ -302,7 +299,7 @@ checkContractV2(ok);
     const want = bad === "brief" ? [] : ["dumbbellrack", "treadmill"];
     const builtOk = want.every((id) => set.pieces.some((p) => p.id === id && p.kind === "built" && p.build === id) && (r.timeline.builds ?? []).some((b) => b.id === id));
     const ordered = new Set(brief.places.flatMap((p) => p.pieces.map((x) => x.id)));
-    results.push([`${bad ?? "nobody"} failing: a valid staging${want.length ? ", the gym's dumbbell rack and treadmill built and in the set" : ""}, nothing beyond what was ordered (${set.pieces.length} piece(s))`, staged(r, story) && builtOk && set.pieces.length <= MAX_PIECES.stickman && set.pieces.every((p) => ordered.has(p.id)) && onStageMax(r) <= 2 && r.sources[bad === "director" ? "director:1-" + story.scenes.length : "brief"] === (bad === "brief" || bad === "director" ? "fallback" : "ai")]);
+    results.push([`${bad ?? "nobody"} failing: a valid staging${want.length ? ", the gym's dumbbell rack and treadmill built and in the set" : ""}, nothing beyond what was ordered (${set.pieces.length} piece(s))`, staged(r, story) && builtOk && set.pieces.length <= MAX_PIECES.lightShadow && set.pieces.every((p) => ordered.has(p.id)) && onStageMax(r) <= 2 && r.sources[bad === "director" ? "director:1-" + story.scenes.length : "brief"] === (bad === "brief" || bad === "director" ? "fallback" : "ai")]);
     if (bad === null) {
       const tops = r.timeline.characters.map((c) => c.topColor);
       results.push(["two people who asked for the same clothes slot end up in different colours", new Set(tops).size === tops.length && r.timeline.characters.every((c) => LookSchema.safeParse((c as { look2?: unknown }).look2).success)]);
@@ -315,11 +312,10 @@ checkContractV2(ok);
   process.exit(0);
 })();
 
-// ═════════════ designed characters (character.look2): the drawing side ═════════════
+// ═════════════ designed characters (character.look2): reading them ═════════════
 // (kept as one block at the end of the file; it runs before the studio checks above report)
 import { DEMO_LOOKS, EXTRA_LOOKS, GARBAGE_LOOK } from "./demo-looks";
-import { bodyFrames, cleanLook, headLayers, lookOf, markGeo, patternOf, wear, withHeadExtras } from "../src/remotion/stage/look";
-import { solve as solvePose } from "../src/remotion/stage/rig";
+import { cleanLook } from "../src/remotion/stage/look";
 {
   const strict = Object.entries({ ...DEMO_LOOKS, ...EXTRA_LOOKS }).map(([id, l]) => [id, LookSchema.safeParse(l)] as const);
   ok(strict.every(([, r]) => r.success), `the demo looks are valid designs as written (${strict.filter(([, r]) => !r.success).map(([id]) => id).join(", ") || "all " + strict.length})`);
@@ -335,24 +331,6 @@ import { solve as solvePose } from "../src/remotion/stage/rig";
   ok([null, 7, "x", [], {}].every((v) => { try { cleanLook(v); return true; } catch { return false; } }) && cleanLook(null) === undefined, "nothing stored as a look can make the reader throw");
   const ch = CharacterSchema.safeParse({ id: "x", look2: GARBAGE_LOOK });
   ok(ch.success && !!ch.data.look2 && CharacterSchema.safeParse({ id: "y" }).data?.look2 === undefined, "the timeline accepts a character with a garbage look (clamped) and one with none");
-  // every look in every pose: finite geometry, the face kept clear
-  const finite = (v: unknown): boolean => (typeof v === "number" ? Number.isFinite(v) : Array.isArray(v) ? v.every(finite) : v && typeof v === "object" ? Object.values(v).every(finite) : true);
-  const all = [...Object.values({ ...DEMO_LOOKS, ...EXTRA_LOOKS }), GARBAGE_LOOK].map((l) => lookOf({ look2: l })!);
-  let sound = true, shapes = 0;
-  for (const l of all) for (const pose of Object.values(POSES)) {
-    const s = solvePose(pose), w = wear(s, pose, l, { tw: 50, round: 0, legW: 38 }), fr = bodyFrames(s, pose);
-    const cloths = [w.torso, ...w.topLow, ...w.botLow, ...(w.under ? [w.under] : []), ...(w.band ? [w.band] : [])];
-    const geos = l.extras.filter((e) => e.on !== "head").flatMap((e) => e.marks.map((m) => markGeo(m, fr[e.on as keyof typeof fr])));
-    shapes += cloths.length + geos.length;
-    if (!finite(cloths) || !finite(geos) || !finite(cloths.map((c) => patternOf("checks", c))) || !finite(cloths.map((c) => patternOf("floral", c)))) sound = false;
-    if ((w.topLow.length > 0) !== (["hip", "knee", "ankle"].includes(l.top.length))) sound = false;
-  }
-  ok(sound && shapes > 0, `every look in every pose (${Object.keys(POSES).length}) gives finite shapes, standing, seated or lying`);
-  const apa = headLayers(withHeadExtras(lookOf({ look2: EXTRA_LOOKS.apa })!)), chashi = headLayers(lookOf({ look2: EXTRA_LOOKS.chashi })!), doc = headLayers(lookOf({ look2: DEMO_LOOKS.doctor })!);
-  ok(!!apa.patch && !!chashi.lips && doc.lines.length === 2 && !doc.lips, "a hijab leaves the face open, a dark beard leaves the lips, glasses go over the eyes");
-  const lungi = lookOf({ look2: DEMO_LOOKS.puller })!;
-  const standing = wear(solvePose(POSES.stand), POSES.stand, lungi, { tw: 50, round: 0, legW: 38 }), sitting = wear(solvePose(POSES.sit), POSES.sit, lungi, { tw: 50, round: 0, legW: 38 });
-  ok(standing.botLow.length === 1 && !standing.seated && sitting.botLow.length === 2 && sitting.seated && standing.legReach === 0, "a lungi hangs as one bell when standing and wraps both legs when seated");
 }
 
 // ───────────── designed props: the drawing vocabulary, the design check, a stack that comes apart ─────────────

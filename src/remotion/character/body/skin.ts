@@ -26,19 +26,3 @@ export function pickSkin(u: number, region: "bd" | "world" = "bd"): SkinTone {
   for (let i = 0; i < w.length; i++) { x -= w[i]; if (x < 0) return SKIN_RAMP[i]; }
   return SKIN_RAMP[3];
 }
-/** a tone by its name or its index on the ramp; anything else is the ramp's middle */
-export function skinNamed(v: string | number | null | undefined): SkinTone {
-  if (typeof v === "number" && Number.isFinite(v)) return SKIN_RAMP[Math.max(0, Math.min(SKIN_RAMP.length - 1, Math.round(v)))];
-  const s = String(v ?? "").trim().toLowerCase();
-  return SKIN_RAMP.find((t) => t.name === s || t.base === s) ?? SKIN_RAMP[3];
-}
-/** a colour `k` of the way from a to b (hex in, hex out; anything unreadable counts as mid grey) */
-export function mixHex(a: string, b: string, k: number): string {
-  const p = (h: string) => { const n = /^#[0-9a-f]{6}$/i.test(h) ? parseInt(h.slice(1), 16) : 0x888888; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const A = p(a), B = p(b), t = Math.max(0, Math.min(1, k));
-  return `#${A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
-}
-/** the shadow side of any skin (the far arm and leg): the ramp's own shadow when it is a ramp tone, else a darker mix */
-export const skinShadow = (hex: string) => SKIN_RAMP.find((t) => t.base === hex.toLowerCase())?.shadow ?? mixHex(hex, "#2a160c", 0.16);
-/** lips and cheeks get a warm offset from the base (03 §1.4) */
-export const skinWarm = (hex: string) => mixHex(hex, "#c0504a", 0.22);

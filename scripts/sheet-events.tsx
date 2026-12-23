@@ -38,7 +38,7 @@ export function drawChecks(tl: SceneTimeline, ok: (c: unknown, what: string, inf
 
 // ═════════════ the stills sheet ═════════════
 type Cell = { label: string; vb: [number, number, number, number]; draw: (t: number, s: StyleCtx) => React.ReactNode; back?: boolean };
-type StyleCtx = { paint?: (typeof ART_STYLES)["flatCartoon"]["paint"]; ink: string; paper: string; uid: string; defs?: React.ReactNode };
+type StyleCtx = { paint?: (typeof ART_STYLES)["rubberHose"]["paint"]; ink: string; paper: string; uid: string; defs?: React.ReactNode };
 const TIMES = [0.15, 0.4, 0.65, 0.95];
 const ground = (s: StyleCtx, vb: Cell["vb"]) => <rect x={vb[0]} y={FLOOR} width={vb[2]} height={vb[1] + vb[3] - FLOOR} fill={s.paper === "#f6efe2" ? "#c9a36a" : s.paper} stroke={s.ink} strokeWidth={3} />;
 const curve = (target: string, param: string, keys: [number, number][], step = false): Curve => ({ target, param, keys: keys.map(([t, v]) => ({ t, v })), ...(step ? { step } : {}) });
@@ -61,8 +61,8 @@ const cells: Cell[] = [
   { label: "erode: the riverbank breaks into the river", vb: [0, 900, 1080, 1020], draw: (t, s) => { const plan = erodePlan("left", 12); return <g><rect x={0} y={900} width={W} height={1020} fill="#cfe6ef" /><ErodeView uid={`${s.uid}e`} penUid={s.uid} plan={plan} now={erodeAt({ t: 0.05, d: 0.9 }, plan, t)} frame={Math.round(t * 100)} seed={12} ink={s.ink} paint={s.paint} /></g>; } },
 ];
 const STYLE_CTX: Record<string, StyleCtx> = {
-  flatCartoon: { ink: "#2b2118", paper: "#f6efe2", uid: "fl" },
-  stickman: { paint: ART_STYLES.stickman.paint, ink: "#15161c", paper: "#f3f2ee", uid: "sk" },
+  rubberHose: { ink: "#2b2118", paper: "#f6efe2", uid: "fl" },
+  lightShadow: { paint: ART_STYLES.lightShadow.paint, ink: "#15161c", paper: "#f3f2ee", uid: "sk" },
   notebookDoodle: { paint: ART_STYLES.notebookDoodle.paint, ink: "#1f3aa0", paper: "#fbf6e6", uid: "dd" },
 };
 /** Renders the stills sheet, one PNG per 2D art style (and its SVG), into `outDir`. */

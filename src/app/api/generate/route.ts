@@ -7,7 +7,7 @@ import { getProfile, handleRouteError, HttpError, requireUser } from "@/lib/auth
 import { ahead } from "@/lib/draft-queue";
 import { writeDraft } from "@/lib/drafting";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { LANGUAGES, LAUNCH_TEMPLATES } from "@/remotion/schema";
+import { LANGUAGES, TemplateField } from "@/remotion/schema";
 import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "@/remotion/meta";
 
 export const runtime = "nodejs";
@@ -15,8 +15,7 @@ export const maxDuration = 300;
 
 const BodySchema = z.object({
   topic: z.string().trim().max(4000).default(""),
-  // new reels can only use the art styles on offer (older ids still render for old projects)
-  template: z.enum(LAUNCH_TEMPLATES),
+  template: TemplateField,
   language: z.enum(LANGUAGES),
   targetSeconds: z.number().int().min(10).max(MAX_REEL_SEC).default(30),
   // what the user saw their text read as (and could switch), and their yes to leaving out the lines they were shown

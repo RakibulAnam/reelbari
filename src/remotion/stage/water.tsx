@@ -20,10 +20,10 @@ import { containerDrop, floatAt, rainRings, rowScale, surfaceTop, waveAt, type F
  */
 
 const f1 = (v: number) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
-/** the line colour of each 2D art style */
 /** the water of a dark place */
 const night = (p: WaterPalette) => { const m = /^#([0-9a-f]{6})$/i.exec(p.top), n = m ? parseInt(m[1], 16) : 0xffffff; return ((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255) < 260; };
-const ink = (style: StyleKey | undefined, p: WaterPalette, dark?: boolean) => (style === "doodle" ? "#1f3aa0" : style === "stick" ? (dark ? "#eceef6" : "#15161c") : p.line);
+/** the line colour of each hand */
+const ink = (style: StyleKey | undefined, p: WaterPalette) => (style === "doodle" ? "#1f3aa0" : p.line);
 
 /** the path of a region's outline at frame f, with a wavy edge on its bank (or its whole rim, for a pool) */
 export function regionPath(r: WaterRegion, f: number): string {
@@ -74,7 +74,7 @@ export const WaterBody: React.FC<WaterBodyProps> = ({ regions, frame: f, uid, st
     <g>
       {regions.map((r, i) => {
         const p = r.palette, id = `${uid}wb${i}`, d = regionPath(r, f), top = surfaceTop(r), bot = Math.min(r.y1, H);
-        const line = ink(style, p, dark), doodle = style === "doodle", stick = style === "stick";
+        const line = ink(style, p), doodle = style === "doodle";
         // glints: short dashes on the surface, sliding with the flow, fewer toward the far edge
         const glints = Array.from({ length: r.container ? 3 : 14 }, (_, k) => {
           const u = rand(seed, `glint${i}.${k}`), v = rand(seed, `glintv${i}.${k}`);
@@ -95,7 +95,7 @@ export const WaterBody: React.FC<WaterBodyProps> = ({ regions, frame: f, uid, st
             </defs>
             {/* a room flood leaves a wet stain on the wall just above the line */}
             {r.place === "all" ? <rect x={0} y={top - 26} width={W} height={30} fill={p.deep} opacity={0.16} /> : null}
-            {doodle ? <><path d={d} fill="#fbf5e4" /><path d={d} fill={night(p) ? "#8fa9dc" : "#a9d3f5"} opacity={0.5} /></> : <path d={d} fill={stick ? "#9fb6cc" : `url(#${id}g)`} opacity={stick ? 0.3 : p.opacity} />}
+            {doodle ? <><path d={d} fill="#fbf5e4" /><path d={d} fill={night(p) ? "#8fa9dc" : "#a9d3f5"} opacity={0.5} /></> : <path d={d} fill={`url(#${id}g)`} opacity={p.opacity} />}
             <g clipPath={`url(#${id}c)`}>
               {/* a doodle hatches its water in pen; the others glint */}
               {doodle ? Array.from({ length: Math.min(22, Math.ceil(((bot - top) * (r.x1 - r.x0)) / 26000)) }, (_, k) => { const span = r.x1 - r.x0 + 160, y = top + 24 + rand(seed, `wy${i}.${k}`) * Math.max(10, bot - top - 40), s = rowScale(y), x = r.x0 - 80 + ((((rand(seed, `wx${i}.${k}`) * span + f * r.flow * 1.5) % span) + span) % span), q = `q${f1(14 * s)} ${f1(-13 * s)} ${f1(28 * s)} 0`; return <path key={k} d={`M${f1(x)} ${f1(y)}${q}${q}${k % 3 ? q : ""}`} stroke="#4a86cf" strokeWidth={3.6} fill="none" strokeLinecap="round" />; }) : glints}
@@ -142,7 +142,7 @@ export const WaterCut: React.FC<WaterCutProps> = ({ uid, lineY, sink = 0, x, w, 
   if (!Number.isFinite(lineY)) return <>{children}</>;
   const down = Number.isFinite(sink) && sink > 0 ? sink : 0;
   const src = `${uid}src`, n = Math.max(1, Math.min(10, Math.round(slices))), sh = 46;
-  const line = ink(style, p, dark);
+  const line = ink(style, p);
   const grow = (f % 40) / 40, rw = w * (moving ? 1.35 : 1);
   return (
     <g>
@@ -162,7 +162,7 @@ export const WaterCut: React.FC<WaterCutProps> = ({ uid, lineY, sink = 0, x, w, 
       </g>
       <use href={`#${src}`} clipPath={`url(#${uid}up)`} />
       {/* the surface right round the body, then the ring it pushes out */}
-      <ellipse cx={x} cy={lineY + 5} rx={rw} ry={rw * 0.18} fill={style === "stick" ? "none" : style === "doodle" ? "#cfe6fa" : p.top} opacity={0.62} />
+      <ellipse cx={x} cy={lineY + 5} rx={rw} ry={rw * 0.18} fill={style === "doodle" ? "#cfe6fa" : p.top} opacity={0.62} />
       <path d={`M${f1(x - rw)} ${f1(lineY)} q${f1(rw / 4)} ${f1(-8 - Math.sin(f / 7) * 3)} ${f1(rw / 2)} 0 t${f1(rw / 2)} 0 t${f1(rw / 2)} 0 t${f1(rw / 2)} 0`} fill="none" stroke={style === "flat" ? p.foam : line} strokeWidth={style === "flat" ? 6 : 4} strokeLinecap="round" />
       <ellipse cx={x} cy={lineY + 4} rx={f1(rw * (1 + grow * 0.5))} ry={f1(rw * (1 + grow * 0.5) * 0.17)} fill="none" stroke={style === "flat" ? p.foam : line} strokeWidth={style === "flat" ? 4 : 3} opacity={f1(0.8 * (1 - grow) * 100) / 100} />
     </g>
@@ -204,7 +204,7 @@ export type FloaterProps = {
 /** A thing riding the surface: bobbing and turning, its lower part under the water, ripples spreading from it. */
 export const Floater: React.FC<FloaterProps> = ({ uid, at, palette: p, frame: f, style = "flat", kind = "ball", color, children, dark }) => {
   if (!at.visible) return null;
-  const ln = ink(style, p, dark), s = at.size, rr = s * (0.55 + at.ripple * 0.7);
+  const ln = ink(style, p), s = at.size, rr = s * (0.55 + at.ripple * 0.7);
   const body = children ?? floatShape(kind, s, style === "flat" ? "#1d1b2e" : ln, color);
   return (
     <g>

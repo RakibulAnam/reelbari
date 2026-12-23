@@ -5,7 +5,7 @@
  * stand-in (timeline.gaps), never as drawn.
  *   npm run check:stock-draw                    ids and kinds of everything missing; fails on the stage's own abilities
  *   ... -- --only S30-004,S70-010               some scripts
- *   ... -- --write <dir> [--style flatCartoon]  the staged timelines too, for stills
+ *   ... -- --write <dir> [--style rubberHose]  the staged timelines too, for stills
  * docs/script-stock is private: this prints ids and kinds only, never a story's words.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -136,7 +136,7 @@ async function one(s: Stock, template: string): Promise<{ t: SceneTimeline; miss
 if (/check-stock-draw/.test(process.argv[1] ?? "")) (async () => {
   if (!existsSync("docs/script-stock/stock.json")) { console.log("no stock here (docs/script-stock is private): nothing to check"); return; }
   const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
-  const only = arg("--only")?.split(","), dir = arg("--write"), style = arg("--style") ?? "flatCartoon";
+  const only = arg("--only")?.split(","), dir = arg("--write"), style = arg("--style") ?? "rubberHose";
   const quiet = console.info; console.info = () => {}; const warn = console.warn; console.warn = () => {};
   const all: Miss[] = []; let n = 0, stands = 0;
   for (const s of readStock().filter((x) => !only || only.includes(x.id))) {

@@ -8,7 +8,7 @@ import type { Presentation } from "./kitTypes";
 import { mountForPov, mountPostAt, MOUNTS, type MountKind } from "./mount";
 import { ScreenKitView, type HandLook } from "./ScreenKit";
 import { mix } from "./screenArt";
-import { uiLook, STICK_ACCENT, type UiLook } from "./uiLook";
+import { uiLook, type UiLook } from "./uiLook";
 
 /**
  * POINTS OF VIEW (06 §2: "a camera rig plus an overlay layer plus a motion profile"). A POV wraps the world's
@@ -116,7 +116,7 @@ export const PovView: React.FC<PovViewProps> = ({ pov, world, template, frame, f
   const held = povHeldFrame(p, frame, fps);
   const post = mountPostAt(info.mount, held, fps, seed, { speed, dur: fps * 6 });
   const tr = postTransform({ ...post, scale: post.scale * info.zoom });
-  const filter = info.filter && L.style !== "stick" ? info.filter : info.filter && p === "cctv" ? "grayscale(1) contrast(1.2)" : null;
+  const filter = info.filter ?? null;
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#000" }}>
       <AbsoluteFill style={{ transform: tr, filter: filter ?? undefined }}>{world ?? <StandIn pov={p} L={L} seed={seed} frame={held} />}</AbsoluteFill>
@@ -135,9 +135,9 @@ export const StandIn: React.FC<{ pov: PovId; L: UiLook; seed: number; frame: num
     <svg viewBox="0 0 1080 1920" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
       {road ? (
         <g>
-          <rect x={0} y={0} width={1080} height={900} fill={L.style === "stick" ? "#f4f4f4" : L.style === "ink" ? L.paper : "#9fd3f0"} />
-          <rect x={0} y={900} width={1080} height={1020} fill={L.style === "stick" ? "#dddddd" : L.style === "ink" ? mix(L.paper, L.ink, 0.1) : "#7cc56b"} />
-          <path d="M440 900 L640 900 L1180 1920 L-100 1920 Z" fill={L.style === "stick" ? "#bbbbbb" : L.style === "ink" ? mix(L.paper, L.ink, 0.2) : "#5b5e66"} stroke={L.ink} strokeWidth={L.line} />
+          <rect x={0} y={0} width={1080} height={900} fill={L.style === "ink" ? L.paper : "#9fd3f0"} />
+          <rect x={0} y={900} width={1080} height={1020} fill={L.style === "ink" ? mix(L.paper, L.ink, 0.1) : "#7cc56b"} />
+          <path d="M440 900 L640 900 L1180 1920 L-100 1920 Z" fill={L.style === "ink" ? mix(L.paper, L.ink, 0.2) : "#5b5e66"} stroke={L.ink} strokeWidth={L.line} />
           {Array.from({ length: 6 }, (_, i) => {
             const u = ((i / 6 + frame / 45) % 1);
             const y = 900 + u * u * 1020, hh = 20 + u * 140;
@@ -146,9 +146,9 @@ export const StandIn: React.FC<{ pov: PovId; L: UiLook; seed: number; frame: num
           {[0, 1].map((i) => {
             const u = ((i / 2 + frame / 90) % 1);
             const x = i ? 640 + u * 700 : 440 - u * 700, y = 900 - 40 - u * 500, s = 0.3 + u * 2.2;
-            return <g key={i} transform={`translate(${x} ${y}) scale(${s})`}><rect x={-10} y={0} width={20} height={60} fill="#7a4e2d" /><circle cy={-10} r={50} fill={L.style === "stick" ? "#cccccc" : "#3f8f4a"} stroke={L.ink} strokeWidth={L.line / s} /></g>;
+            return <g key={i} transform={`translate(${x} ${y}) scale(${s})`}><rect x={-10} y={0} width={20} height={60} fill="#7a4e2d" /><circle cy={-10} r={50} fill="#3f8f4a" stroke={L.ink} strokeWidth={L.line / s} /></g>;
           })}
-          <rect x={470} y={760} width={140} height={110} rx={14} fill={L.style === "stick" ? "#999999" : "#e1a23b"} stroke={L.ink} strokeWidth={L.line} />
+          <rect x={470} y={760} width={140} height={110} rx={14} fill="#e1a23b" stroke={L.ink} strokeWidth={L.line} />
         </g>
       ) : pov === "selfie" ? (
         <g>
@@ -158,7 +158,7 @@ export const StandIn: React.FC<{ pov: PovId; L: UiLook; seed: number; frame: num
       ) : (
         <g>
           <RoomBack C={C} x={0} y={0} w={1080} h={1920} seed={seed + 4} />
-          <rect x={160} y={1150} width={760} height={60} fill={L.style === "stick" ? "#bbbbbb" : "#8a5a3b"} stroke={L.ink} strokeWidth={L.line} />
+          <rect x={160} y={1150} width={760} height={60} fill="#8a5a3b" stroke={L.ink} strokeWidth={L.line} />
           <Portrait C={C} x={560} y={1060} s={300} seed={seed + 9} talk={pov === "cctv" ? 0 : frame / 30} look={pov === "cctv" ? "down" : "front"} />
         </g>
       )}
@@ -168,8 +168,8 @@ export const StandIn: React.FC<{ pov: PovId; L: UiLook; seed: number; frame: num
 
 const DashBonnet: React.FC<{ L: UiLook }> = ({ L }) => (
   <g>
-    <path d="M-40 1920 L-40 1660 C200 1560 880 1560 1120 1660 L1120 1920 Z" fill={L.style === "stick" ? "#ffffff" : L.style === "ink" ? L.paper : "#2a2d36"} stroke={L.ink} strokeWidth={L.line * 1.6} />
-    <path d="M120 1700 C380 1640 700 1640 960 1700" stroke={L.style === "stick" || L.style === "ink" ? L.ink : "#4b4f5c"} strokeWidth={L.line * 1.2} fill="none" />
+    <path d="M-40 1920 L-40 1660 C200 1560 880 1560 1120 1660 L1120 1920 Z" fill={L.style === "ink" ? L.paper : "#2a2d36"} stroke={L.ink} strokeWidth={L.line * 1.6} />
+    <path d="M120 1700 C380 1640 700 1640 960 1700" stroke={L.style === "ink" ? L.ink : "#4b4f5c"} strokeWidth={L.line * 1.2} fill="none" />
   </g>
 );
 
@@ -178,7 +178,7 @@ const PovOverlay: React.FC<{ p: PovId; L: UiLook; frame: number; fps: number; se
   const sec = frame / fps;
   const dg = (s: string) => (lang === "bn" ? toBanglaDigits(s) : s);
   const ink = L.style === "ink" ? L.ink : "#ffffff";
-  const red = L.style === "ink" ? mix("#e0393e", L.paper, 0.2) : L.style === "stick" ? STICK_ACCENT : "#e0393e";
+  const red = L.style === "ink" ? mix("#e0393e", L.paper, 0.2) : "#e0393e";
   const font = L.style === "ink" ? L.font : "'Courier New', monospace";
   const base = /^(\d{1,2}):(\d{2})$/.exec(clock ?? "");
   const t0 = base ? Number(base[1]) * 3600 + Number(base[2]) * 60 : Math.floor(rand(seed, "pov.clock") * 86000);
@@ -230,7 +230,7 @@ const PovOverlay: React.FC<{ p: PovId; L: UiLook; frame: number; fps: number; se
     case "bodycam":
       return (
         <g>
-          <path d="M-40 1920 C120 1760 380 1720 540 1720 C700 1720 960 1760 1120 1920 Z" fill={L.style === "stick" ? "#ffffff" : L.style === "ink" ? L.paper : "#22262e"} stroke={L.ink} strokeWidth={L.line * 1.6} />
+          <path d="M-40 1920 C120 1760 380 1720 540 1720 C700 1720 960 1760 1120 1920 Z" fill={L.style === "ink" ? L.paper : "#22262e"} stroke={L.ink} strokeWidth={L.line * 1.6} />
           {vignette(1)}
           <text x={50} y={110} fontSize={36} fill={ink} fontFamily={font} fontWeight={700}>{`BODY CAM · UNIT ${pad2(cam ?? 7)}`}</text>
           {rec(880, 96)}
@@ -282,8 +282,8 @@ const PovOverlay: React.FC<{ p: PovId; L: UiLook; frame: number; fps: number; se
             <radialGradient id={`${uid}kv`} cx="50%" cy="45%" r="45%"><stop offset="0.6" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.7" /></radialGradient>
           </defs>
           <rect x={0} y={0} width={1080} height={1920} fill={`url(#${uid}kv)`} />
-          <rect x={0} y={0} width={1080} height={1920} fill={L.style === "ink" ? L.paper : L.style === "stick" ? "#1d1b1a" : "#2b1d14"} mask={`url(#${uid}key)`} />
-          {L.outline ? <path d={hole} fill="none" stroke={L.style === "stick" ? "#ffffff" : L.ink} strokeWidth={L.line * 2} /> : null}
+          <rect x={0} y={0} width={1080} height={1920} fill={L.style === "ink" ? L.paper : "#2b1d14"} mask={`url(#${uid}key)`} />
+          {L.outline ? <path d={hole} fill="none" stroke={L.ink} strokeWidth={L.line * 2} /> : null}
         </g>
       );
     }

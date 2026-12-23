@@ -33,7 +33,7 @@ const section = (s: string) => console.log(`\n${s}`);
 // ───────────── builders ─────────────
 type SceneIn = Record<string, unknown>;
 function reel(scenes: SceneIn[], extra: Record<string, unknown> = {}): SceneTimeline {
-  return SceneTimelineSchema.parse({ title: "safety", template: "flatCartoon", language: "bn", scenes: scenes.map((s) => ({ headline: "দৃশ্য", durationSec: 5, ...s })), ...extra });
+  return SceneTimelineSchema.parse({ title: "safety", template: "rubberHose", language: "bn", scenes: scenes.map((s) => ({ headline: "দৃশ্য", durationSec: 5, ...s })), ...extra });
 }
 const KIDS = [{ id: "tuni", name: "Tuni", age: "child", gender: "female" }, { id: "ma", name: "Ma", age: "adult", gender: "female" }, { id: "ro", name: "Ro", age: "young" }];
 function staging(shots: Partial<Shot>[], extra: Partial<Staging> = {}, pieces: Staging["sets"][number]["pieces"] = []): Staging {

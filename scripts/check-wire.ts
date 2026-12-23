@@ -1,6 +1,6 @@
 /**
  * Checks the Phase 3 wiring (MASTER §6 items 22–26) end to end: the look kit's record becomes a composed body; a
- * character carrying one walks its own gait and draws in all three 2D styles inside the real stage; roles, held
+ * character carrying one walks its own gait and draws in every 2D style inside the real stage; roles, held
  * props, states, possession and ageing reach the picture; binds and fights move the bodies and make contacts; the
  * director's new fields survive the stage validator; the studio's code fallbacks read the script's words within the
  * respect rules and budgets; and an old reel with none of it plays exactly as before.
@@ -10,7 +10,9 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Internals } from "remotion";
-import { SceneTimelineSchema, type Character, type SceneTimeline } from "../src/remotion/schema";
+import { canonicalTemplate, SceneTimelineSchema, TEMPLATE_IDS, type Character, type SceneTimeline } from "../src/remotion/schema";
+import { isThreeD, styleIdOf, TEMPLATE_ALIASES } from "../src/remotion/looks";
+import { scene3D } from "../src/remotion/stage3d/lazy";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { castLook, castLooks } from "../src/remotion/character/look";
 import { figureFromLook } from "../src/remotion/character/wire";
@@ -62,9 +64,11 @@ const safe = <T,>(f: () => T): T | Error => { try { return f(); } catch (e) { re
 }
 
 // ───────────── a reel with composed people ─────────────
-const sample = Object.values(SAMPLE_TIMELINES).find((t) => (t.characters ?? []).length >= 2)!;
+const first = Object.values(SAMPLE_TIMELINES).find((t) => (t.characters ?? []).length >= 2)!;
+// two children, so what the engine never does with a child is tried on them
+const sample = { ...first, characters: first.characters!.map((c) => ({ ...c, age: "child" as const })) };
 // every line spoken by somebody on stage (a captioned narration needs a whole Remotion composition to draw)
-const story0 = SceneTimelineSchema.parse({ ...sample, template: "flatCartoon", scenes: sample.scenes.map((sc) => ({ ...sc, narrated: false, voiceover: "আজ চা খাব।" })) });
+const story0 = SceneTimelineSchema.parse({ ...sample, template: "rubberHose", scenes: sample.scenes.map((sc) => ({ ...sc, narrated: false, voiceover: "আজ চা খাব।" })) });
 const [c1, c2] = story0.characters.map((c) => c.id);
 const kit = castLooks([{ id: c1, text: "a tea seller in a lungi" }, { id: c2, text: "a schoolgirl in uniform with plaits", age: "child", gender: "female" }], { seed: 9 });
 const withFigures: Character[] = story0.characters.map((c, i) => (i < 2 ? withFigure(c, kit[i], 11) : c));
@@ -132,11 +136,13 @@ const dur0 = meta.sceneFrames[0];
 {
   const pl = playScene(tl, tl.scenes[0], 0, Math.round(dur0 * 0.8), dur0, 0);
   const prep = statesPrepOf(staging, tl.characters, new Set());
-  const ctx = { staging, chars: tl.characters, shot: 0, frame: Math.round(dur0 * 0.8), dur: dur0, fps: tl.fps, template: "flatCartoon", headK: 1, tone: null, minors: new Set<string>(), seed: 42, from: 0 };
-  const seller = pl.actors.find((a) => a.who === c1)!, girl = pl.actors.find((a) => a.who === c2)!;
-  const p3s = phase3Actor(ctx, seller, seller.pose, prep), p3g = phase3Actor(ctx, girl, girl.pose, prep);
-  ok(!!p3s && renderToStaticMarkup(React.createElement("svg", null, p3s.front)).length > 200, "the tea seller's role draws props and shaped hands");
-  ok(!!p3g && renderToStaticMarkup(React.createElement("svg", null, p3g.front)).length > 30, "a wet state marks the body");
+  const ctx = { staging, chars: tl.characters, shot: 0, frame: Math.round(dur0 * 0.8), dur: dur0, fps: tl.fps, template: "rubberHose", tone: null, minors: new Set<string>(), seed: 42 };
+  const girl = pl.actors.find((a) => a.who === c2)!;
+  // (with the umbrella put away: a hand that holds something of the story leaves the role's own prop down)
+  const dur1 = meta.sceneFrames[1], at1 = playScene(tl, tl.scenes[1], 1, Math.round(dur1 * 0.8), dur1, dur0).actors.find((a) => a.who === c1)!;
+  const p3s = phase3Actor({ ...ctx, shot: 1, frame: Math.round(dur1 * 0.8), dur: dur1 }, { ...at1, held: null }, at1.pose, prep), p3g = phase3Actor(ctx, girl, girl.pose, prep);
+  ok(!!p3s && renderToStaticMarkup(React.createElement("svg", null, p3s.held?.near)).length > 200, "the tea seller's role puts a drawn prop in the hand");
+  ok(!!p3g && !p3g.held, "a wet state is carried and puts nothing in the hand");
   const old0 = SceneTimelineSchema.parse(sample);
   const old = { ...old0, staging: plainStaging(old0) } as SceneTimeline;
   const pOld = playScene(old, old.scenes[0], 0, 5, computeTimelineMeta(old, null).sceneFrames[0], 0);
@@ -151,22 +157,23 @@ const dur0 = meta.sceneFrames[0];
   const tl2 = { ...ghostTl, staging: st2 };
   const pl = playScene(tl2, tl2.scenes[0], 0, Math.round(dur0 * 0.97), dur0, 0);
   const prep = statesPrepOf(st2, tl2.characters, new Set());
-  const ctx = { staging: st2, chars: tl2.characters, shot: 0, frame: Math.round(dur0 * 0.97), dur: dur0, fps: tl2.fps, template: "notebookDoodle", headK: 1, tone: { preset: "spooky_comic" as const, register: "comic" as const, intensity: 1 as const }, minors: new Set<string>(), seed: 42, from: 0 };
+  const ctx = { staging: st2, chars: tl2.characters, shot: 0, frame: Math.round(dur0 * 0.97), dur: dur0, fps: tl2.fps, template: "notebookDoodle", tone: { preset: "spooky_comic" as const, register: "comic" as const, intensity: 1 as const }, minors: new Set<string>(), seed: 42 };
   const host = pl.actors.find((a) => a.who === c1)!;
   const p3 = phase3Actor(ctx, host, host.pose, prep);
   ok(!!p3 && p3.blink === false, "a possessed body does not blink");
   const aged = pl.actors.find((a) => a.who === c2)!;
   const pa = phase3Actor(ctx, aged, aged.pose, prep);
-  ok(!!pa && (pa.figure?.age === "old" || pa.figure?.age === "adult" || pa.hide > 0), "an age key ages a composed body into another band (or hides the change)");
+  ok(!!pa && (pa.scaleK !== 1 || pa.hide > 0), "an age key changes a body's size (or hides the change)");
 }
+
+// a bare Remotion context around one frame: hooks allowed, a timeline at 0, the frame set through a sequence offset
+const I = Internals as unknown as Record<string, React.Context<unknown>>;
+const wrap = (ctx: React.Context<unknown>, value: unknown, el: React.ReactElement) => React.createElement(ctx.Provider, { value }, el);
+const hooks = (frame: number, el: React.ReactElement) => wrap(I.CanUseRemotionHooks, true, wrap(I.TimelineContext, { frame: {}, playing: false, rootId: "", isInsideFreeze: false, imperativePlaying: { current: false } }, wrap(I.AbsoluteTimeContext, { frame: {} }, wrap(I.PlaybackRateContext, 1,
+  wrap(I.SequenceContext, { cumulatedFrom: 0, relativeFrom: -frame, parentFrom: 0, durationInFrames: 100000, id: "w", width: 1080, height: 1920, premounting: false, postmounting: false, premountDisplay: null, postmountDisplay: null }, el)))));
 
 // ───────────── the real stage draws it, in every 2D style, frame after frame ─────────────
 {
-  // a bare Remotion context around one frame: hooks allowed, a timeline at 0, the frame set through a sequence offset
-  const I = Internals as unknown as Record<string, React.Context<unknown>>;
-  const wrap = (ctx: React.Context<unknown>, value: unknown, el: React.ReactElement) => React.createElement(ctx.Provider, { value }, el);
-  const hooks = (frame: number, el: React.ReactElement) => wrap(I.CanUseRemotionHooks, true, wrap(I.TimelineContext, { frame: {}, playing: false, rootId: "", isInsideFreeze: false, imperativePlaying: { current: false } }, wrap(I.AbsoluteTimeContext, { frame: {} }, wrap(I.PlaybackRateContext, 1,
-    wrap(I.SequenceContext, { cumulatedFrom: 0, relativeFrom: -frame, parentFrom: 0, durationInFrames: 100000, id: "w", width: 1080, height: 1920, premounting: false, postmounting: false, premountDisplay: null, postmountDisplay: null }, el)))));
   for (const template of Object.keys(ART_STYLES)) {
     const t3 = { ...tl, template } as SceneTimeline;
     let bad: unknown = null, size = 0;
@@ -176,15 +183,26 @@ const dur0 = meta.sceneFrames[0];
     }
     ok(!bad && size > 5000, `the stage draws a Phase 3 reel in ${template}${bad ? `: ${(bad as Error).message}` : ""}`);
   }
-  // each style's own actor draws a composed body with motion, and a body with no figure the same with or without motion
+  // each style's own actor draws a composed body
   for (const [id] of Object.entries(ART_STYLES)) {
     const st = artStyle(id);
-    const d = { char: withFigures[1], pose: POSES.stand, mood: "happy" as const, talk: 0, look: [0, 0] as [number, number], blink: false, held: null, screen: "#fff", frame: 40, motion: { vx: 4, gait: "bounce" as const, phase: 0.3, from: 0 } };
+    const d = { char: withFigures[1], pose: POSES.stand, mood: "happy" as const, talk: 0, look: [0, 0] as [number, number], blink: false, held: null, screen: "#fff", frame: 40 };
     const r = safe(() => renderToStaticMarkup(React.createElement("svg", null, React.createElement(st.Actor, { d }))));
-    ok(!(r instanceof Error) && (r as string).length > 400, `${id} draws a composed child walking`);
-    const plain = { ...d, char: story0.characters[0], motion: undefined };
-    ok(renderToStaticMarkup(React.createElement("svg", null, React.createElement(st.Actor, { d: plain }))) === renderToStaticMarkup(React.createElement("svg", null, React.createElement(st.Actor, { d: { ...plain, motion: { vx: 3 } } }))), `${id}: an old-menu body ignores motion`);
+    ok(!(r instanceof Error) && (r as string).length > 400, `${id} draws a composed child`);
   }
+}
+
+// ───────────── a stored reel in a retired style opens in the kept one, and draws ─────────────
+for (const [old, now] of Object.entries(TEMPLATE_ALIASES)) {
+  ok((TEMPLATE_IDS as readonly string[]).includes(now) && !(now in TEMPLATE_ALIASES) && !(TEMPLATE_IDS as readonly string[]).includes(old), `${old} goes to a style on offer in one step (${now})`);
+  // as it lies in the database: plain JSON with the old id, its staging already made
+  const stored = SceneTimelineSchema.safeParse(JSON.parse(JSON.stringify({ ...tl, template: old })));
+  ok(stored.success && stored.data.template === now && canonicalTemplate(old) === now && styleIdOf(old) === now, `a stored ${old} reel is read as ${now}`);
+  if (!stored.success) continue;
+  if (isThreeD(now)) { ok(!!scene3D(stored.data.template), `a stored ${old} reel has a 3D stage to play on`); continue; }
+  const draw = (t: SceneTimeline) => safe(() => renderToStaticMarkup(hooks(Math.round(dur0 * 0.5), React.createElement(StageScene, { scene: t.scenes[0], index: 0, timeline: t, durationInFrames: dur0, from: 0 } as never))));
+  const got = draw(stored.data);
+  ok(!(got instanceof Error) && got.length > 5000 && got === draw({ ...tl, template: now }), `a stored ${old} reel draws as ${now}`);
 }
 
 // ───────────── the studio's code fallbacks ─────────────

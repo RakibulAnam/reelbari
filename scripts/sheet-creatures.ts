@@ -2,7 +2,7 @@
  * Contact sheets of the creature system (MASTER item 34): creatures drawn by CreatureDraw (and the swarm and herd
  * drawers) straight to SVG with react-dom/server, rasterised with sharp. Look at them: every species should read at a
  * glance, differ between seeds, move believably across a gait cycle, and keep each style's pen.
- *   npx tsx scripts/sheet-creatures.ts [--out test-videos/creatures] [--only cow,goat] [--styles flatCartoon,stickman]
+ *   npx tsx scripts/sheet-creatures.ts [--out test-videos/creatures] [--only cow,goat] [--styles rubberHose,lightShadow]
  * Sheets written:
  *   catalogue-<style>.png  every species once, in its default gait
  *   seeds.png              Bangla creatures × six seeds (six reels)
@@ -25,10 +25,10 @@ import { CreatureDraw, HerdDraw, SPECIES, SwarmDraw, creatureFor, creatureSocket
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] ?? "" : undefined; };
 const out = arg("out") ?? "test-videos/creatures";
 const only = arg("only")?.split(",").map((s) => s.trim()).filter(Boolean);
-const styles = arg("styles")?.split(",") ?? ["flatCartoon", "stickman", "notebookDoodle"];
+const styles = arg("styles")?.split(",") ?? ["plain", "lightShadow", "notebookDoodle"];
 const C = 240;
 let n = 0;
-const BG: Record<string, string> = { flatCartoon: "#dfe9f2", stickman: "#f3f2ee", notebookDoodle: "#fbf6e6" };
+const BG: Record<string, string> = { rubberHose: "#dfe9f2", lightShadow: "#f3f2ee", notebookDoodle: "#fbf6e6" };
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 type CellOpts = { frame?: number; gait?: string; mood?: string; talk?: number; speech?: { text: string; start: number }; marks?: { x: number; y: number; c: string }[]; style?: string; bg?: string };

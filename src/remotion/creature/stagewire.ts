@@ -6,8 +6,7 @@ import type { CreaturePlan } from "./types";
 /**
  * The creature kit wired into the stages and the studio (MASTER item 34). A designed thing may carry `creature`
  * (schema.ts ThingSchema): the words it was named by and its seed. The 2D stage then draws it with the creature
- * rigs in its art style instead of the thing's flat parts; Toon World builds the four-legged, bird and fish plans in
- * 3D (stage3d/creature3.ts) and keeps the flat card for the rest. A thing without the field is untouched.
+ * rigs in its art style instead of the thing's flat parts; the 3D styles draw it from its recipe. A thing without the field is untouched.
  *
  * Everything here is pure and never throws; a plan is cached by everything that chooses it, so asking every frame
  * costs a map lookup.

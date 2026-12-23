@@ -6,7 +6,7 @@
  *           sunset pond (silhouettes, reflections)
  *  sheet B: night street (wet ground, puddle reflections, sodium light) · gobos (window bars, fan, shadows by the
  *           window) · indoor weather (leaking roof, wind at a window) · horror (single bulb, under-light)
- *  sheet C: the river in Stickman and Notebook Doodle · camera at the waterline (split) · bath-scale water
+ *  sheet C: the river in Light and Shadow and Notebook Doodle · camera at the waterline (split) · bath-scale water
  *   npx tsx scripts/sheet-water-light.ts [outDir]
  */
 import fs from "node:fs";
@@ -22,7 +22,7 @@ import { CastShadow, Gobo, HorrorLight, RoofLeak, Silhouette, SilhouetteSky, Wet
 
 const h = React.createElement;
 const outDir = process.argv[2] || "test-videos/water-light";
-const chars: Character[] = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8")).characters;
+const chars: Character[] = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8")).characters;
 const [A, B] = chars;
 
 type Person = { who: Character; x: number; y: number; scale: number; face?: 1 | -1; pose?: Pose; mood?: string };
@@ -35,7 +35,7 @@ function person(styleId: string, p: Person, f: number) {
     h(st.Actor, { d: { char: p.who, pose: p.pose ?? POSES.stand, mood: (p.mood ?? "neutral") as never, talk: 0, look: [0, 0], blink: false, held: null, frame: f } }));
 }
 /** a person standing in water (cut by the region), else plain */
-function wading(styleId: string, uid: string, p: Person, regions: WaterRegion[], f: number, skey: "flat" | "stick" | "doodle") {
+function wading(styleId: string, uid: string, p: Person, regions: WaterRegion[], f: number, skey: "flat" | "doodle") {
   const c = actorCut(regions, p, f);
   const body = person(styleId, p, f);
   if (!c || !c.region) return body;
@@ -46,7 +46,7 @@ const shell = (styleId: string, p: SetPlan, f: number, uid: string) => h(artStyl
 const label = (t: string) => h("text", { x: 30, y: 80, fontSize: 46, fontFamily: "sans-serif", fontWeight: 700, fill: "#fff", stroke: "#000", strokeWidth: 8, paintOrder: "stroke" }, t);
 
 // ── panels ──
-function river(styleId: string, skey: "flat" | "stick" | "doodle", f: number, title: string) {
+function river(styleId: string, skey: "flat" | "doodle", f: number, title: string) {
   const regions = waterRegions({ level: 0.32, flow: 0.5 }, { level: 0.32, hint: { place: "outdoor", backdrop: "river" }, seed: 7 });
   const sun = sunAt(9, { place: "outdoor" });
   const ppl: Person[] = [{ who: A, x: 300, y: 1462, scale: 0.86 }, { who: B, x: 640, y: 1640, scale: 1.25, face: -1, mood: "nervous" }];
@@ -62,10 +62,10 @@ function flood(level: number, f: number, title: string) {
   const p = plan({ place: "room", wall: "#d9c9a8", floor: "#8a6a4a" });
   const regions = waterRegions({ level }, { level, hint: { place: "room" }, seed: 3 });
   const ppl: Person[] = [{ who: A, x: 330, y: 1500, scale: 1, mood: "shock" }, { who: B, x: 760, y: 1640, scale: 1.25, face: -1, mood: "sad", pose: POSES.holdUp ?? POSES.stand }];
-  return svg(shell("flatCartoon", p, f, "fl"),
+  return svg(shell("rubberHose", p, f, "fl"),
     h(WaterBody, { regions, frame: f, uid: "fb", seed: 3 }),
     h(Floaters, { uid: "ff", region: regions[0], items: [{ kind: "pot" }, { kind: "slipper", color: "#e05a3a" }, { kind: "bottle" }, { kind: "cloth" }], frame: f, shotT: 0.5, seed: 3 }),
-    ...ppl.map((q, i) => wading("flatCartoon", `fw${i}`, q, regions, f, "flat")),
+    ...ppl.map((q, i) => wading("rubberHose", `fw${i}`, q, regions, f, "flat")),
     label(title));
 }
 function sunsetPond(f: number) {
@@ -73,8 +73,8 @@ function sunsetPond(f: number) {
   const r = regions[0];
   const ppl: Person[] = [{ who: A, x: 420, y: 1462, scale: 0.86 }, { who: B, x: 600, y: 1462, scale: 0.86, face: -1 }];
   const k = silhouetteK(18.1);
-  const drawn = h("g", null, ...ppl.map((p) => person("flatCartoon", p, f)));
-  return svg(shell("flatCartoon", plan({ backdrop: "field", light: "evening" }), f, "sp"),
+  const drawn = h("g", null, ...ppl.map((p) => person("rubberHose", p, f)));
+  return svg(shell("rubberHose", plan({ backdrop: "field", light: "evening" }), f, "sp"),
     h(SilhouetteSky, { uid: "sk", kind: "sunset", frame: f, horizon: FLOOR, sunX: 520 }),
     h("rect", { x: 0, y: FLOOR, width: W, height: H - FLOOR, fill: "#3a2230" }),
     h(WaterBody, { regions, frame: f, uid: "spw", seed: 5 }),
@@ -84,12 +84,12 @@ function sunsetPond(f: number) {
 }
 function nightStreet(f: number) {
   const ppl: Person[] = [{ who: A, x: 330, y: 1560, scale: 1.1 }, { who: B, x: 760, y: 1600, scale: 1.2, face: -1 }];
-  return svg(shell("flatCartoon", plan({ backdrop: "city", light: "night", floor: "#4a4a52" }), f, "ns"),
+  return svg(shell("rubberHose", plan({ backdrop: "city", light: "night", floor: "#4a4a52" }), f, "ns"),
     h(WetGround, { y0: FLOOR, frame: f, uid: "wg" }),
     h("ellipse", { cx: 810, cy: 1620, rx: 170, ry: 40, fill: "#2a3550", opacity: 0.8 }),
-    ...ppl.map((p, i) => h(Reflection, { key: i, uid: `nr${i}`, kind: "wet", axis: p.y, frame: f, length: 300, opacity: 0.4, children: person("flatCartoon", p, f) })),
-    h(Reflection, { uid: "pud", kind: "puddle", axis: 1600, frame: f, clipD: "M640 1620 a170 40 0 1 0 340 0 a170 40 0 1 0 -340 0 Z", children: person("flatCartoon", ppl[1], f) }),
-    ...ppl.map((p) => person("flatCartoon", p, f)),
+    ...ppl.map((p, i) => h(Reflection, { key: i, uid: `nr${i}`, kind: "wet", axis: p.y, frame: f, length: 300, opacity: 0.4, children: person("rubberHose", p, f) })),
+    h(Reflection, { uid: "pud", kind: "puddle", axis: 1600, frame: f, clipD: "M640 1620 a170 40 0 1 0 340 0 a170 40 0 1 0 -340 0 Z", children: person("rubberHose", ppl[1], f) }),
+    ...ppl.map((p) => person("rubberHose", p, f)),
     h(HorrorLight, { kind: "sodium", frame: f, uid: "so", strength: 0.7 }),
     label("night street: wet ground, puddle, sodium"));
 }
@@ -97,31 +97,31 @@ function gobos(f: number) {
   const p = plan({ place: "room", wall: "#e9dcc0", floor: "#b9845a" });
   const sun = sunAt(11, { place: "room", lightX: 160 });
   const ppl: Person[] = [{ who: A, x: 560, y: 1600, scale: 1.2 }];
-  return svg(shell("flatCartoon", p, f, "gb"),
+  return svg(shell("rubberHose", p, f, "gb"),
     h("rect", { x: 60, y: 420, width: 300, height: 380, fill: "#bfe6ff", stroke: "#1d1b2e", strokeWidth: 10 }),
     h(Gobo, { kind: "window", x: 260, y: 1300, w: 520, h: 300, skew: 30, frame: f, strength: 0.7, uid: "gw" }),
     h(Gobo, { kind: "fan", x: 640, y: 1250, w: 360, h: 140, frame: f, strength: 0.5, uid: "gf" }),
     h(Gobo, { kind: "jali", x: 640, y: 240, w: 360, h: 360, frame: f, strength: 0.55, uid: "gj" }),
-    ...ppl.map((q) => h(CastShadow, { foot: q, sun, footW: 110, children: person("flatCartoon", q, f) })),
-    ...ppl.map((q) => person("flatCartoon", q, f)),
+    ...ppl.map((q) => h(CastShadow, { foot: q, sun, footW: 110, children: person("rubberHose", q, f) })),
+    ...ppl.map((q) => person("rubberHose", q, f)),
     label("gobos: window, fan, jali + shadow"));
 }
 function indoorWeather(f: number) {
   const p = plan({ place: "room", wall: "#cfc6b4", floor: "#7d6a55" });
-  return svg(shell("flatCartoon", p, f, "iw"),
+  return svg(shell("rubberHose", p, f, "iw"),
     h("rect", { x: 620, y: 380, width: 340, height: 420, fill: "#33405e", stroke: "#1d1b2e", strokeWidth: 12 }),
     h(WindowWeather, { x: 620, y: 380, w: 340, h: 420, kind: "storm", frame: f, uid: "ww", dir: -1 }),
     h(RoofLeak, { x: 300, ceilingY: 160, floorY: 1560, frame: f, intensity: 0.8, shotT: 0.7, uid: "rl" }),
-    person("flatCartoon", { who: B, x: 520, y: 1620, scale: 1.2, mood: "sad" }, f),
+    person("rubberHose", { who: B, x: 520, y: 1620, scale: 1.2, mood: "sad" }, f),
     h(WindowWeather, { x: 620, y: 380, w: 340, h: 420, kind: "wind", frame: f, uid: "ww2", dir: -1, intensity: 0.8 }),
     label("indoor: roof leak, storm + wind at window"));
 }
 function horror(f: number) {
   const p = plan({ place: "room", wall: "#9aa08a", floor: "#5a5048", light: "night" });
   const q: Person = { who: A, x: 380, y: 1600, scale: 1.2, mood: "shock" };
-  return svg(shell("flatCartoon", p, f, "hr"),
-    person("flatCartoon", q, f),
-    person("flatCartoon", { who: B, x: 800, y: 1500, scale: 1, face: -1, mood: "angry" }, f),
+  return svg(shell("rubberHose", p, f, "hr"),
+    person("rubberHose", q, f),
+    person("rubberHose", { who: B, x: 800, y: 1500, scale: 1, face: -1, mood: "angry" }, f),
     h(HorrorLight, { kind: "bulb", frame: f, uid: "hb", x: 640, y: 560, floorY: 1560 }),
     h(HorrorLight, { kind: "under", frame: f, uid: "hu", x: 380, y: 1100, strength: 0.8 }),
     label("horror: single bulb + under-light"));
@@ -129,15 +129,15 @@ function horror(f: number) {
 function split(f: number) {
   const regions = waterRegions({ level: 0.36 }, { level: 0.36, hint: { place: "outdoor", backdrop: "river" }, seed: 9 });
   const q: Person = { who: B, x: 540, y: 1640, scale: 1.25, mood: "shock" };
-  return svg(shell("flatCartoon", plan({}), f, "sl"),
+  return svg(shell("rubberHose", plan({}), f, "sl"),
     h(WaterBody, { regions, frame: f, uid: "slw", seed: 9 }),
-    wading("flatCartoon", "slc", q, regions, f, "flat"),
+    wading("rubberHose", "slc", q, regions, f, "flat"),
     label("waterline camera: split"));
 }
 function bath(f: number) {
   const p = plan({ place: "room", wall: "#dfeef0", floor: "#c8d6d8" });
   const regions = waterRegions([{ kind: "bath", x: 540, y: 1560, w: 520, level: 0.8 }], { hint: { place: "room" }, seed: 2 });
-  return svg(shell("flatCartoon", p, f, "bt"),
+  return svg(shell("rubberHose", p, f, "bt"),
     h("rect", { x: 270, y: 1520, width: 540, height: 200, rx: 60, fill: "#ffffff", stroke: "#1d1b2e", strokeWidth: 10 }),
     h(WaterBody, { regions, frame: f, uid: "btw", seed: 2 }),
     h(Floaters, { uid: "btf", region: regions[0], items: [{ kind: "ball", size: 70, color: "#ffd23f" }, { kind: "boat", size: 80 }], frame: f, shotT: 0.4, seed: 2 }),
@@ -145,9 +145,9 @@ function bath(f: number) {
 }
 
 const sheets: Record<string, React.ReactNode[]> = {
-  A: [river("flatCartoon", "flat", 40, "river: rain, floaters, wading"), flood(0.14, 30, "flood rising: low"), flood(0.42, 60, "flood rising: high"), sunsetPond(50)],
+  A: [river("rubberHose", "flat", 40, "river: rain, floaters, wading"), flood(0.14, 30, "flood rising: low"), flood(0.42, 60, "flood rising: high"), sunsetPond(50)],
   B: [nightStreet(40), gobos(37), indoorWeather(44), horror(50)],
-  C: [river("stickman", "stick", 40, "stickman river"), river("notebookDoodle", "doodle", 40, "doodle river"), h("div", { style: { position: "relative", width: 540, height: 960 } }, split(30), h("div", { style: { position: "absolute", inset: 0 } }, renderUnder(30))), bath(20)],
+  C: [river("lightShadow", "flat", 40, "theatre river"), river("notebookDoodle", "doodle", 40, "doodle river"), h("div", { style: { position: "relative", width: 540, height: 960 } }, split(30), h("div", { style: { position: "absolute", inset: 0 } }, renderUnder(30))), bath(20)],
 };
 function renderUnder(f: number) { return h("div", { style: { position: "absolute", inset: 0 } }, h(UnderwaterGrade, { uid: "ug", mode: "split", frame: f, lineY: 1300 })); }
 

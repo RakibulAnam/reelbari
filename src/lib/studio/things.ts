@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { usesRecipes } from "./casting";
 import { ThingSchema, type SceneTimeline, type Thing } from "../../remotion/schema";
 import { creatureSystem, creatureUser } from "../director/creature";
 import { PROP_EXAMPLES } from "../director/prop-examples";
@@ -112,7 +111,7 @@ export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c
  * A living thing the creature kit has (any animal or creature in the script, by its id or what it is: a goat, কাক,
  * a sheet ghost) is drawn by the kit: `creature` set, its height the species' own against a grown-up, and flat
  * stand-in parts kept for anything that only knows parts. Null when the kit has nothing that is it (an alien, a jinn,
- * a made-up monster: the AI designer draws those). `solid` says Toon World builds it as a 3D animal (four-legged,
+ * a made-up monster: the AI designer draws those). `solid` says a 3D stage builds it as an animal (four-legged,
  * bird, fish); insects, robots and ghosts still want a designed card there.
  */
 export function kitCreatureThing(th: Thing, seed = 0): { thing: Thing; solid: boolean } | null {
@@ -186,7 +185,7 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
     if (i < 0) return;
     const was = out[i];
     // a living thing the creature kit has is drawn by its rigs: free, instant, seeded, and it walks, flies and talks.
-    // A four-legged animal, a bird or a fish needs nothing more (Toon World builds it solid); an insect, a robot or a
+    // A four-legged animal, a bird or a fish needs nothing more (a 3D stage builds it solid); an insect, a robot or a
     // ghost still gets a designed card for 3D, with the kit drawing it on the 2D stages
     if (alive.has(id) || was.voice) {
       const kit = kitCreatureThing(was, hash32(t.title ?? ""));
@@ -207,8 +206,8 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
     ].filter(Boolean).join(" ");
     // a design that parses but does not hold up is sent back with what is wrong; the best one seen is kept in case nothing better comes
     let spare: Thing | null = null;
-    // (in a style that builds from recipes, whoever is alive is designed with the cast: no second drawing is asked for)
-    const { value, source } = await ask<Record<string, unknown>, Thing | null>(usesRecipes(t.template) && (alive.has(id) || !!was.voice) ? null : call, "creature", {
+    // (whoever is alive is designed with the cast: no second drawing is asked for)
+    const { value, source } = await ask<Record<string, unknown>, Thing | null>(alive.has(id) || was.voice ? null : call, "creature", {
       system, user: creatureUser(t, was, order), schema: z.record(z.string(), z.unknown()),
       repair: (raw) => {
         const p = ThingSchema.safeParse({ ...raw, id, voice: was.voice });

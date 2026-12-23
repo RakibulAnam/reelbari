@@ -184,7 +184,7 @@ for (const id of Object.keys(TUTORIALS)) {
 // ── every sample renders in every 2D style ──
 {
   const all = [...FP_VERBS.map((v) => VERB_SAMPLES[v]), ...CLOTH_SAMPLES, ...Object.keys(TUTORIALS).map((id) => ({ label: id, scene: planTutorial(id) as FpScene, at: 3 }))];
-  for (const style of ["flatCartoon", "notebookDoodle", "stickman", "toonWorld"]) {
+  for (const style of ["rubberHose", "notebookDoodle", "lightShadow", "retro3d"]) {
     let bad: string | null = null;
     for (const s of all) {
       const html = renderToStaticMarkup(React.createElement(FPLayerAt, { scene: s.scene, style, sec: s.at, bare: true }));

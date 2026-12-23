@@ -7,8 +7,8 @@ import type { Prim, PropPlan } from "./types";
 
 /**
  * Draws a PropPlan as SVG, in the plan's art style (or `style`), at frame `frame` (flames flicker, fans spin, steam
- * rises, cloth sways). The marks are drawn as Flat Cartoon paints them (fill + an even ink edge); Stickman and
- * Notebook Doodle redraw every mark in their own pen through the stage's restyle (the same pens as the places and
+ * rises, cloth sways). The marks are drawn plainly (fill + an even ink edge); each
+ * art style redraws every mark in its own pen through the stage's restyle (the same pens as the places and
  * set pieces), so a prop never looks pasted in from another style.
  *
  * Placement: the prop's base centre (its floor point) goes to (x, y) unless `anchor` is "grip" (the hand's grip
@@ -28,7 +28,7 @@ export type PropDrawProps = {
   anchor?: "base" | "grip" | "centre";
   /** override the plan's style */
   style?: string;
-  /** the ink line width in prop units (Flat Cartoon); default 4 */
+  /** the ink line width in prop units ; default 4 */
   lw?: number;
   /** leave the floor shadow and puddles out (a held prop) */
   noUnder?: boolean;

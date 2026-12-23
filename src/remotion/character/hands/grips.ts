@@ -1,6 +1,5 @@
-import type { Pose, Solved } from "../../stage/rig";
-import { handFrame, handToWorld } from "./draw";
-import { handShape, readHandKind, type HandKind, type HP } from "./shapes";
+import type { Pose } from "../../stage/rig";
+import { readHandKind, type HandKind } from "./shapes";
 
 /**
  * The GRIP system (MASTER item 23, 11 §5 "every prop socket maps to one grip type"): where a held thing sits on a
@@ -147,55 +146,6 @@ export function gripFor(prop: unknown, role?: { holds?: { prop: string; socket?:
   if ((sock === "hand.r" || sock === "hand.l") && (base.socket === "shoulder" || base.socket === "head-carry" || base.socket === "hip") && base.type === "worn") g = { ...g, hand: "grip_cylinder", type: "power", axis: 90 };
   if (sock === "both" && base.socket !== "both") g = { ...g, hand: "grip_cylinder", type: "two_hand", axis: 0 };
   return g;
-}
-
-/** Where the prop goes: its origin in the actor's space, its rotation (SVG degrees) and size; `hand` is the hand it is in. */
-export type Placed = { x: number; y: number; rot: number; scale: number; hand: "N" | "F" | "both" | null; behind: boolean };
-const rad = (d: number) => (d * Math.PI) / 180;
-const deg = (r: number) => (r * 180) / Math.PI;
-const rotP = (p: HP, d: number): HP => ({ x: p.x * Math.cos(rad(d)) - p.y * Math.sin(rad(d)), y: p.x * Math.sin(rad(d)) + p.y * Math.cos(rad(d)) });
-const ok = (n: unknown) => typeof n === "number" && Number.isFinite(n);
-/** the SVG rotation that turns a prop's up (-y) onto direction d */
-const upTo = (d: HP) => deg(Math.atan2(d.x, -d.y));
-
-/**
- * The prop's transform on a solved body. `hs` is the head size the art style draws (for a basket on the head).
- * Works in the rig's facing-right space: the caller mirrors the whole actor for facing left, props included.
- */
-export function placeProp(g: Grip, s: Solved, pose: Pose, opts: { hs?: number; handScale?: number } = {}): Placed {
-  const hs = ok(opts.hs) ? opts.hs! : 1, hk = ok(opts.handScale) ? opts.handScale! : 1;
-  const lean = ok(pose?.lean) ? pose.lean : 0;
-  const inHand = (side: "N" | "F"): Placed => {
-    const at = side === "N" ? s.haN : s.haF, fore = side === "N" ? pose.armN?.[1] ?? 0 : pose.armF?.[1] ?? 0;
-    const fr = handFrame(at, fore, hk);
-    const gp = g.at ? { x: g.at[0], y: g.at[1] } : handShape(g.hand, "flat").grip;
-    const p = handToWorld(fr, gp);
-    const d = { x: Math.cos(rad(g.axis)) * fr.u.x + Math.sin(rad(g.axis)) * fr.v.x, y: Math.cos(rad(g.axis)) * fr.u.y + Math.sin(rad(g.axis)) * fr.v.y };
-    return { x: p.x, y: p.y, rot: g.upright ? g.axis : upTo(d), scale: g.scale, hand: side, behind: side === "F" && !g.front };
-  };
-  switch (g.socket) {
-    case "hand.r": return inHand("N");
-    case "hand.l": return inHand("F");
-    case "both": {
-      const n = inHand("N"), f = inHand("F");
-      const line = { x: n.x - f.x, y: n.y - f.y }, len = Math.hypot(line.x, line.y) || 1;
-      const d = rotP({ x: line.x / len, y: line.y / len }, g.axis);
-      return { x: (n.x + f.x) / 2, y: (n.y + f.y) / 2, rot: g.upright ? g.axis : upTo(d), scale: g.scale, hand: "both", behind: false };
-    }
-    case "shoulder": {
-      const p = { x: s.shN.x + rotP({ x: 4, y: -10 }, lean).x, y: s.shN.y + rotP({ x: 4, y: -10 }, lean).y };
-      return { x: p.x, y: p.y, rot: lean + g.axis, scale: g.scale, hand: null, behind: false };
-    }
-    case "head-carry": {
-      // on the crown: the head's radius (74, as the rig draws it) scaled by the style's head size, then a pad
-      const top = rotP({ x: 4, y: -(74 * hs + 6) }, s.headRot);
-      return { x: s.head.x + top.x, y: s.head.y + top.y, rot: s.headRot * 0.35 + g.axis, scale: g.scale, hand: null, behind: false };
-    }
-    case "hip": {
-      const o = rotP({ x: 16, y: -44 }, lean);
-      return { x: s.hpN.x + o.x, y: s.hpN.y + o.y, rot: g.upright ? g.axis : lean + g.axis, scale: g.scale, hand: null, behind: false };
-    }
-  }
 }
 
 /** The hand shapes a grip puts on [near, far] hands (null: that hand is free to do what the pose says). */

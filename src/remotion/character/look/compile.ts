@@ -1,10 +1,10 @@
 import type { Look, Mark } from "../../stage/design";
 import { cleanLook } from "../../stage/lookclean";
-import { hueOf, isHex, NEUTRAL } from "./colour";
+import { isHex, NEUTRAL } from "./colour";
 import { COSTUME_BY_ID } from "./costume";
 import { faceKitMarks, faceShapeMarks } from "./face";
 import { HAIR_INFO, HEADWEAR_INFO, hairMarks, headwearMarks } from "./hair";
-import { mainGarmentOf, signatureOf, describeLook } from "./cast";
+import { mainGarmentOf, signatureOf } from "./cast";
 import type { BackItem, LookRecord } from "./types";
 
 /**
@@ -34,17 +34,16 @@ export function backMarks(item: BackItem, own: string): Mark[] {
   }
 }
 
-export type CompileOpts = { style?: string };
-/** The record as the engine's look2. Stick figures skip face-shape outlines (their heads are plain circles). */
-export function toLook2(l: LookRecord, o: CompileOpts = {}): Look {
-  try { return compile(l, o); } catch { return cleanLook({ says: "", skin: "#c98f62", top: { color: "#3f6fb5", length: "hip" } }) as Look; }
+/** The record as the engine's look2. */
+export function toLook2(l: LookRecord): Look {
+  try { return compile(l); } catch { return cleanLook({ says: "", skin: "#c98f62", top: { color: "#3f6fb5", length: "hip" } }) as Look; }
 }
-function compile(l: LookRecord, o: CompileOpts): Look {
+function compile(l: LookRecord): Look {
   const hw = HEADWEAR_INFO[l.headwear.id] ?? HEADWEAR_INFO.none;
   let hair = hairMarks(l.hair.style, l.hair.color);
   if (hw.hides === "all") hair = [];
   else if (hw.hides === "top") hair = hair.filter((m) => m.behind || m.at[1] > -0.2);
-  const shape = o.style === "stickman" || hw.hides === "all" ? [] : faceShapeMarks(l.face, l.skin);
+  const shape = hw.hides === "all" ? [] : faceShapeMarks(l.face, l.skin);
   const hairOut = [...shape, ...hair].slice(0, 8);
   const head = headwearMarks(l.headwear.id, l.headwear.color, l.headwear.color2);
   const kit = faceKitMarks(l.face, l.skin, l.hair.color);
@@ -101,13 +100,3 @@ export function oldFields(l: LookRecord): { hair: string; top: string; bottom: s
   return { hair, top: row.old?.top ?? "shirt", bottom: row.old?.bottom ?? "pants", extras: extras.slice(0, 4), build: l.body.build, skin: l.skin, hairColor: l.hair.color, topColor: l.colour, bottomColor: bottom === l.colour ? NEUTRAL.charcoal : bottom };
 }
 
-/** A few English words a designer can start from (the studio puts them in the casting prompt). */
-export function lookBrief(l: LookRecord): string {
-  const f = l.face;
-  const parts = [describeLook(l), `height ${l.body.height}, weight ${l.body.weight}`, `main colour ${hueOf(l.colour)}`];
-  if (f.shape !== "oval" && f.shape !== "round") parts.push(`${f.shape} face`);
-  if (f.nose !== "straight") parts.push(`${f.nose} nose`);
-  if (f.brows === "bushy_white" || f.brows === "thick" || f.brows === "unibrow") parts.push(`${f.brows.replace("_", " ")} brows`);
-  if (l.prop) parts.push(`known by: ${l.prop}`);
-  return parts.join("; ").slice(0, 300);
-}

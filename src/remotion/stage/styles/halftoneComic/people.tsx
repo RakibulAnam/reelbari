@@ -1,9 +1,9 @@
 import React from "react";
 import type { ActorDraw } from "../../rig";
-import { recipeOf, type P2 } from "../../../recipe";
+import { type P2 } from "../../../recipe";
 import { lum, parse } from "../../restyle";
 import { spiritOf, type Spirit } from "../../spirit";
-import { Held, WornOn, figureAt, scan, soft, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
+import { alone, Held, WornOn, figureAt, scan, soft, type Fig, type FigGroup, type Region } from "../figure";
 import { INK, LX, LY, PAPER, atNight, blend, boxOf, dotsIn, flesh, outside, pen, print, rowsOf, shadeOf, shineOf, strip, swell, type Page } from "./ink";
 
 /**
@@ -211,5 +211,3 @@ export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
   if (spirit) return <SpiritArt fig={figureAt(n)} kind={spirit} mood={a.mood} at={{ x: a.x, y: a.y, flip: a.face < 0 }} frame={d.frame} k={a.tune?.alpha ?? 1} zoom={d.zoom ?? 1} />;
   return <FigArt fig={figureAt(n)} mood={a.mood} night={!!d.dark} zoom={d.zoom} aloft={/\.branch/.test(a.spot)} palm={n.reach?.find((q) => q.face && q.k > 0.6)?.by} at={{ x: a.x, y: a.y, flip: a.face < 0 }} />;
 };
-/** drawn without a stage (a sheet, a picker): the character's recipe in the pose it was given */
-const alone = (d: ActorDraw): FigNow => ({ recipe: recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });

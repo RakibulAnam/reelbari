@@ -5,7 +5,7 @@
  *  - side.png     a bus from the city out onto the highway, a rickshaw in an old-Dhaka evening, a train through
  *                 fields, a country boat on the river into a village, a cycle at night: four frames each
  *  - window.png   the same world from inside a bus, a train, a launch, a CNG, a car and an aeroplane
- *  - looks.png    one rickshaw ride in Flat Cartoon, Stickman and Notebook Doodle looks
+ *  - looks.png    one rickshaw ride in Rubber Hose, Light and Shadow and Notebook Doodle looks
  *  - paths.png    a ball bouncing, a kite on its string, a boat crossing, a paper plane (traces of several frames)
  *  - deck.png     set motion P1 on a launch deck: a 16° list with a cup sliding to the rail and a vase toppling,
  *                 a quake (the shake and stumbles), people bracing with lean and crouch drawn as stick figures

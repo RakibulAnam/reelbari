@@ -4,7 +4,7 @@ import { graphemes } from "../text/graphemes";
 import type { KitPerson } from "./kitTypes";
 import type { MsgStatus } from "./kitState";
 import { BatteryIcon, Icon, SignalIcon, WifiIcon, back, clamp, crackPaths, mix } from "./screenArt";
-import { fit, paintOf, STICK_ACCENT, textOn, textWidth, wrapPx, type Theme, type UiLook } from "./uiLook";
+import { fit, paintOf, textOn, textWidth, wrapPx, type Theme, type UiLook } from "./uiLook";
 
 /**
  * UI ATOMS (06 §5.1): the small parts every screen kit is built from: status bar, app bar, avatar, chat bubble with
@@ -33,7 +33,7 @@ export const Txt: React.FC<TxtProps> = ({ x, y, size, fill, children, weight = 5
   <text x={x} y={y} fontSize={size} fill={fill} fontWeight={weight} textAnchor={anchor} opacity={opacity} fontFamily={font} fontStyle={italic ? "italic" : undefined} letterSpacing={spacing}>{children}</text>
 );
 
-/** a rounded box in the style: fill, outline, a soft shadow in Toon World */
+/** a rounded box in the style: fill, outline, a soft shadow in the "toon" look */
 export const Box: React.FC<{ C: Ctx; x: number; y: number; w: number; h: number; r?: number; fill: string; accent?: boolean; line?: number; opacity?: number; noShadow?: boolean }> = ({ C, x, y, w, h, r = 18, fill, accent, line = 1, opacity = 1, noShadow }) => {
   const rr = Math.min(r * C.L.round, h / 2, w / 2);
   return (
@@ -109,7 +109,7 @@ export const StatusBar: React.FC<{ C: Ctx; w: number; clock: string; battery: nu
 /** a round avatar: the person's colour, a simple drawn face-and-shoulders, their initial; an online dot */
 export const Avatar: React.FC<{ C: Ctx; x: number; y: number; r: number; person?: KitPerson | null; online?: boolean; initial?: boolean }> = ({ C, x, y, r, person, online, initial }) => {
   const base = pf(C, person?.color ?? "#8e5bd0");
-  const skin = C.L.style === "stick" ? "#ffffff" : C.L.style === "ink" ? C.L.paper : "#c98e62";
+  const skin = C.L.style === "ink" ? C.L.paper : "#c98e62";
   const letter = graphemes(person?.name ?? "?")[0] ?? "?";
   const clip = `${C.uid}av${Math.round(x)}_${Math.round(y)}_${Math.round(r)}`;
   return (
@@ -120,8 +120,8 @@ export const Avatar: React.FC<{ C: Ctx; x: number; y: number; r: number; person?
         <Txt x={x} y={y + r * 0.36} size={r} fill={textOn(C.L, base)} weight={700} anchor="middle">{letter}</Txt>
       ) : (
         <g clipPath={`url(#${clip})`}>
-          <ellipse cx={x} cy={y + r * 1.05} rx={r * 0.82} ry={r * 0.62} fill={mix(base, "#000000", C.L.style === "stick" ? 0 : 0.25)} {...(C.L.style === "stick" || C.L.style === "ink" ? ol(C, 0.7) : {})} />
-          <circle cx={x} cy={y - r * 0.12} r={r * 0.38} fill={skin} {...(C.L.style === "stick" || C.L.style === "ink" ? ol(C, 0.7) : {})} />
+          <ellipse cx={x} cy={y + r * 1.05} rx={r * 0.82} ry={r * 0.62} fill={mix(base, "#000000", 0.25)} {...(C.L.style === "ink" ? ol(C, 0.7) : {})} />
+          <circle cx={x} cy={y - r * 0.12} r={r * 0.38} fill={skin} {...(C.L.style === "ink" ? ol(C, 0.7) : {})} />
         </g>
       )}
       <circle cx={x} cy={y} r={r} fill="none" {...ol(C, 0.8)} />
@@ -178,7 +178,7 @@ export const Bubble: React.FC<{ C: Ctx; x: number; y: number; box: BubbleBox; mi
         <Txt x={bx + BUBBLE.pad} y={ty} size={BUBBLE.size * 0.86} fill={ink} italic>{say(C, "🚫 This message was deleted", "🚫 এই মেসেজটি মুছে ফেলা হয়েছে")}</Txt>
       ) : box.lines.map((l, i) => <Txt key={i} x={bx + BUBBLE.pad} y={ty + i * BUBBLE.size * BUBBLE.line} size={BUBBLE.size} fill={ink}>{l}</Txt>)}
       <Txt x={bx + box.w - BUBBLE.pad - (mine ? 34 : 0)} y={y + box.h - 16} size={BUBBLE.timeSize} fill={subCol} anchor="end">{dg(C, time)}</Txt>
-      {mine && !deleted ? <Ticks C={C} x={bx + box.w - BUBBLE.pad + 6} y={y + box.h - 14} status={status} color={subCol} read={C.L.style === "stick" ? STICK_ACCENT : C.L.style === "ink" ? C.L.ink : "#6fe3ff"} /> : null}
+      {mine && !deleted ? <Ticks C={C} x={bx + box.w - BUBBLE.pad + 6} y={y + box.h - 14} status={status} color={subCol} read={C.L.style === "ink" ? C.L.ink : "#6fe3ff"} /> : null}
     </g>
   );
 };
@@ -253,14 +253,14 @@ export const Keyboard: React.FC<{ C: Ctx; y: number; w: number; h: number; keyHi
           const on = hit && (k === hit || hit.includes(k));
           return (
             <g key={`${ri}.${ki}`}>
-              <rect x={x0 + ki * kw + 5} y={y + 14 + ri * rowH} width={kw - 10} height={rowH - 14} rx={12} fill={on ? pf(C, C.T.accent, true) : key} {...(C.L.style === "stick" || C.L.style === "ink" ? ol(C, 0.5) : {})} />
+              <rect x={x0 + ki * kw + 5} y={y + 14 + ri * rowH} width={kw - 10} height={rowH - 14} rx={12} fill={on ? pf(C, C.T.accent, true) : key} {...(C.L.style === "ink" ? ol(C, 0.5) : {})} />
               <Txt x={x0 + ki * kw + kw / 2} y={y + 14 + ri * rowH + rowH * 0.58} size={rowH * 0.42} fill={on ? "#ffffff" : ink} anchor="middle">{bangla && /^[ািীুূৃেৈোৌ্]$/.test(k) ? `◌${k}` : bangla ? k : k.toUpperCase()}</Txt>
             </g>
           );
         });
       })}
       {/* space bar row */}
-      <rect x={w * 0.25} y={y + 14 + 3 * rowH} width={w * 0.5} height={rowH - 14} rx={12} fill={key} {...(C.L.style === "stick" || C.L.style === "ink" ? ol(C, 0.5) : {})} />
+      <rect x={w * 0.25} y={y + 14 + 3 * rowH} width={w * 0.5} height={rowH - 14} rx={12} fill={key} {...(C.L.style === "ink" ? ol(C, 0.5) : {})} />
       <Txt x={w / 2} y={y + 14 + 3 * rowH + rowH * 0.56} size={rowH * 0.3} fill={C.T.sub} anchor="middle">{bangla ? "বাংলা" : "space"}</Txt>
       <rect x={30} y={y + 14 + 3 * rowH} width={w * 0.2} height={rowH - 14} rx={12} fill={pf(C, C.T.dark ? "#2b2f3c" : "#c4c8d4")} />
       <Txt x={30 + w * 0.1} y={y + 14 + 3 * rowH + rowH * 0.56} size={rowH * 0.3} fill={ink} anchor="middle">{bangla ? "১২৩" : "123"}</Txt>
@@ -311,7 +311,7 @@ export const NoteBanner: React.FC<{ C: Ctx; x: number; y: number; w: number; app
       <rect x={x + 28} y={y + 26} width={64} height={64} rx={16 * C.L.round} fill={pf(C, color ?? C.T.accent, true)} {...ol(C, 0.6)} />
       <g transform={`translate(${x + 60} ${y + 58})`}><Icon name={icon} size={40} fill="#ffffff" ink="none" line={0} mark={pf(C, color ?? C.T.accent, true)} /></g>
       <Txt x={x + 112} y={y + 52} size={26} fill={C.L.style === "ink" ? C.L.ink : "#6b6f86"} weight={600}>{fit(app.toUpperCase(), w - 300, 26)}</Txt>
-      <Txt x={x + w - 30} y={y + 52} size={24} fill={"#8a8fa6"} anchor="end">{when ?? say(C, "now", "এখন")}</Txt>
+      <Txt x={x + w - 30} y={y + 52} size={24} fill="#8a8fa6" anchor="end">{when ?? say(C, "now", "এখন")}</Txt>
       <Txt x={x + 112} y={y + 92} size={34} fill={ink} weight={700}>{fit(title, w - 150, 34)}</Txt>
       {lines.map((l, i) => <Txt key={i} x={x + 112} y={y + 134 + i * 42} size={33} fill={ink}>{l}</Txt>)}
     </g>

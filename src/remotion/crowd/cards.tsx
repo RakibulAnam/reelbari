@@ -4,18 +4,17 @@ import { BODY, type BodyType, type Outfit } from "./pools";
 /**
  * Crowd CARDS (A1 mid ring): faceless bodies drawn once per (style, body, outfit, pose, frame) into <defs> and
  * placed hundreds of times with <use>. Colours are not baked in: every shape fills from CSS variables (--top,
- * --bot, --skin, --hair, --acc, and the style's own --ln / --htop …) set on each <use>, so one card dresses a whole
+ * --bot, --skin, --hair, --acc, and the doodle's --htop …) set on each <use>, so one card dresses a whole
  * crowd differently at the cost of one element per person.
  *
  * A card is 100 units tall for a grown-up, feet at (0, 0) and up is negative y. A card that sits on an edge (a chair,
  * a bench, a roof) has its hips at (0, 0) and its legs hang below. No faces, ever, below the hero ring (no clone
  * faces): a crowd reads by silhouette, colour and motion.
  *
- * Each 2D art style draws the same skeleton in its own hand: Flat Cartoon in flat colour with an even dark outline;
- * Notebook Doodle in ballpoint on paper with highlighter laid a little off; Stickman as lines in each person's own
- * colour, with only dresses and robes drawn as outlines.
+ * These cards come in the shared kit's two hands: flat colour with an even dark outline, or ballpoint on paper with
+ * highlighter laid a little off. An art style usually draws its own people instead (ArtStyle.Card) on `skeleton`.
  */
-export type StyleKey = "flat" | "doodle" | "stick";
+export type StyleKey = "flat" | "doodle";
 export const POSES = ["idle", "cheer", "walk", "panic", "sit_ground", "sit_edge", "squat", "kneel", "sitg_cheer", "site_cheer", "row", "half"] as const;
 export type Pose = (typeof POSES)[number];
 /** frames in each pose's loop (a crowd member is 2–4 drawings, at its own phase) */
@@ -171,9 +170,8 @@ const FLAT_INK = "#1d1b2e", PEN = "#1f3aa0", PAPER = "#fbf6e6";
 const v = (role: Role) => (role === "basket" ? "#b98a4a" : `var(--${role})`);
 const hv = (role: Role) => (role === "basket" ? "#ffb86b" : role === "skin" ? "none" : `var(--h${role})`);
 
-function drawPrims(ps: Prim[], style: StyleKey, dark: boolean, ghost: boolean): React.ReactNode[] {
-  const ink = style === "flat" ? (ghost ? "#5d6b8a" : FLAT_INK) : style === "doodle" ? PEN : dark ? "#eceef6" : "#15161c";
-  const page = dark ? "#14151c" : style === "doodle" ? PAPER : "#f3f2ee";
+function drawPrims(ps: Prim[], style: StyleKey, ghost: boolean): React.ReactNode[] {
+  const ink = ghost ? "#5d6b8a" : FLAT_INK;
   const line = (pts: P[]) => `M${pts.map((p) => `${f1(p.x)} ${f1(p.y)}`).join(" L")}`;
   return ps.map((p, i) => {
     if (style === "flat") {
@@ -181,46 +179,23 @@ function drawPrims(ps: Prim[], style: StyleKey, dark: boolean, ghost: boolean): 
       const d = p.k === "dot" ? circ(p.c, p.r) : p.d;
       return <path key={i} d={d} fill={v(p.role)} stroke={ink} strokeWidth={1.3} strokeLinejoin="round" />;
     }
-    if (style === "doodle") {
-      if (p.k === "limb") return <g key={i} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={line(p.pts)} stroke={PEN} strokeWidth={p.w + 2.2} /><path d={line(p.pts)} stroke={PAPER} strokeWidth={p.w} />{hv(p.role) !== "none" ? <path d={line(p.pts)} stroke={hv(p.role)} strokeWidth={p.w * 0.9} opacity={0.7} style={{ mixBlendMode: "multiply" }} /> : null}</g>;
-      const d = p.k === "dot" ? circ(p.c, p.r) : p.d;
-      const hl = p.role === "hair" ? "#b9c0d6" : hv(p.role);
-      return <g key={i}><path d={d} fill={PAPER} stroke={PEN} strokeWidth={1.1} strokeLinejoin="round" />{hl !== "none" ? <path d={d} fill={hl} opacity={0.72} transform="translate(1.6 1.1)" style={{ mixBlendMode: "multiply" }} /> : null}</g>;
-    }
-    // stick: lines in the person's own colour; only cloth that hangs (a dress, a robe, a lungi) is an outline
-    if (p.k === "limb") return <path key={i} d={line(p.pts)} stroke={p.role === "basket" ? ink : "var(--ln)"} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
-    if (p.k === "dot") return p.role === "skin" ? null : <path key={i} d={circ(p.c, p.r * 0.7)} fill="var(--ln)" />;
-    if (p.role === "skin") return <path key={i} d={p.d} fill={page} stroke="var(--ln)" strokeWidth={2.4} />;
-    if (p.role === "hair") return <path key={i} d={p.d} fill="var(--ln)" />;
-    return <path key={i} d={p.d} fill={page} stroke="var(--ln)" strokeWidth={2} strokeLinejoin="round" />;
+    if (p.k === "limb") return <g key={i} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={line(p.pts)} stroke={PEN} strokeWidth={p.w + 2.2} /><path d={line(p.pts)} stroke={PAPER} strokeWidth={p.w} />{hv(p.role) !== "none" ? <path d={line(p.pts)} stroke={hv(p.role)} strokeWidth={p.w * 0.9} opacity={0.7} style={{ mixBlendMode: "multiply" }} /> : null}</g>;
+    const d = p.k === "dot" ? circ(p.c, p.r) : p.d;
+    const hl = p.role === "hair" ? "#b9c0d6" : hv(p.role);
+    return <g key={i}><path d={d} fill={PAPER} stroke={PEN} strokeWidth={1.1} strokeLinejoin="round" />{hl !== "none" ? <path d={d} fill={hl} opacity={0.72} transform="translate(1.6 1.1)" style={{ mixBlendMode: "multiply" }} /> : null}</g>;
   });
 }
 
-/** In stickman the torso is a spine, not a shape: a line from neck to hips (drawn under the outlines). */
-function stickSpine(body: BodyType, pose: Pose, f: number): React.ReactNode {
-  const s = skeleton(body, pose, f);
-  return <path d={`M${f1(s.head.x)} ${f1(s.head.y + s.r)} L${f1(s.head.x * 0.4)} ${f1(s.hip)} M${f1(s.kL.x)} ${f1(s.kL.y)} L${f1(s.head.x * 0.4)} ${f1(s.hip)} L${f1(s.kR.x)} ${f1(s.kR.y)} M${f1(s.kL.x)} ${f1(s.kL.y)} L${f1(s.fL.x)} ${f1(s.fL.y)} M${f1(s.kR.x)} ${f1(s.kR.y)} L${f1(s.fR.x)} ${f1(s.fR.y)}`} stroke="var(--ln)" strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />;
-}
-
 /** One card: a person in one pose frame, in one art style. */
-export function CardArt({ style, body, outfit, pose, frame, back, dark, ghost }: { style: StyleKey; body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; dark: boolean; ghost: boolean }): React.ReactElement {
+export function CardArt({ style, body, outfit, pose, frame, back, ghost }: { style: StyleKey; body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }): React.ReactElement {
   const ps = prims(body, outfit, pose, frame, back, ghost);
-  if (style === "stick") {
-    // the stick hand keeps hanging cloth (tube, tunic) as an outline and draws everything else as lines
-    const dressy = outfit.top === "sari" || outfit.top === "frock" || outfit.top === "robe" || outfit.top === "kameez" || outfit.bottom === "lungi" || outfit.bottom === "skirt";
-    const keep = ps.filter((p) => p.k === "shape"
-      ? p.role === "skin" || p.role === "hair" || p.role === "basket" || (dressy && (p.role === "top" || p.role === "bot")) || (outfit.head === "cover" && p.role === "acc")
-      : p.k === "limb" ? p.role === "skin" || p.role === "basket" : false);
-    return <g>{ghost ? null : stickSpine(body, pose, frame)}{drawPrims(keep, style, dark, ghost)}</g>;
-  }
-  return <g>{drawPrims(ps, style, dark, ghost)}</g>;
+  return <g>{drawPrims(ps, style, ghost)}</g>;
 }
 
 /** A far-ring silhouette: one shape per person, flat in the haze colour (--sil), bobbing as a group. */
 export function SilhouetteArt({ style, seated, dark }: { style: StyleKey; seated: boolean; dark: boolean }): React.ReactElement {
   const top = seated ? -52 : -100, r = 9;
   const d = `M${-r} ${top + r} a${r} ${r} 0 1 1 ${2 * r} 0 a${r} ${r} 0 1 1 ${-2 * r} 0 Z M-12 ${top + 2 * r + 2} Q0 ${top + 2 * r - 2} 12 ${top + 2 * r + 2} L${seated ? 20 : 10} ${seated ? -2 : 0} L${seated ? -20 : -10} ${seated ? -2 : 0} Z`;
-  if (style === "stick") return <path d={`M0 ${top + 2 * r} V${seated ? -10 : -42} M-9 0 L0 ${seated ? -10 : -42} L9 0 M-12 ${top + 34} L0 ${top + 26} L12 ${top + 34}`} stroke="var(--ln)" strokeWidth={3.5} fill="none" strokeLinecap="round" />;
   if (style === "doodle") return <path d={d} fill="var(--sil)" stroke={PEN} strokeWidth={2} opacity={0.85} />;
   return <path d={d} fill="var(--sil)" opacity={dark ? 0.75 : 0.92} />;
 }
@@ -232,10 +207,10 @@ export type Vehicle = (typeof VEHICLES)[number];
 export const VEHICLE_LEN: Record<Vehicle, number> = { rickshaw: 120, cng: 105, car: 150, bus: 330, truck: 280, boat: 210 };
 
 export function VehicleArt({ style, kind, frame, dark }: { style: StyleKey; kind: Vehicle; frame: number; dark: boolean }): React.ReactElement {
-  const ink = style === "flat" ? FLAT_INK : style === "doodle" ? PEN : dark ? "#eceef6" : "#15161c";
+  const ink = style === "flat" ? FLAT_INK : PEN;
   const page = dark ? "#14151c" : style === "doodle" ? PAPER : "#f3f2ee";
-  const body = style === "stick" ? page : style === "doodle" ? PAPER : "var(--top)";
-  const acc = style === "stick" ? page : style === "doodle" ? PAPER : "var(--acc)";
+  const body = style === "doodle" ? PAPER : "var(--top)";
+  const acc = style === "doodle" ? PAPER : "var(--acc)";
   const sw = style === "flat" ? 3 : 2.4;
   const hl = (d: string) => (style === "doodle" ? <path d={d} fill="var(--htop)" opacity={0.7} transform="translate(2 1.5)" style={{ mixBlendMode: "multiply" }} /> : null);
   const wheel = (x: number, r: number) => { const a = (frame * 40) % 360; return <g transform={`translate(${x} ${-r})`}><circle r={r} fill={style === "flat" ? "#2b2a3a" : page} stroke={ink} strokeWidth={sw} /><path transform={`rotate(${a})`} d={`M${-r * 0.7} 0 H${r * 0.7} M0 ${-r * 0.7} V${r * 0.7}`} stroke={style === "flat" ? "#8a8a9a" : ink} strokeWidth={sw * 0.6} /></g>; };

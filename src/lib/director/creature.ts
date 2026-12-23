@@ -1,5 +1,4 @@
-import { PART_ROLES, THING_MOTIONS, type SceneTimeline, type Thing } from "../../remotion/schema";
-import { styleIdOf } from "../../remotion/looks";
+import { PART_ROLES, THING_MOTIONS, type SceneTimeline, type TemplateId, type Thing } from "../../remotion/schema";
 import { WRITING } from "../looks";
 import { PROP_EXAMPLES } from "./prop-examples";
 
@@ -42,7 +41,7 @@ const compact = (x: unknown) => JSON.stringify(x);
 /** the objects the designer is shown, drawn well (the first one in full, to show every field) */
 const OBJECTS = PROP_EXAMPLES.map((e) => compact(e)).join("\n");
 
-export function creatureSystem(style: string): string {
+export function creatureSystem(style: TemplateId): string {
   return `${CREATURE_OPENING} It will be drawn from your design by a program, so your design is the only thing the artist has.
 
 Work in two steps, and return both.
@@ -86,7 +85,7 @@ A CREATURE or anything that SPEAKS in the script
 
 Also give: what (max 12 words), height (how tall the whole canvas is next to a grown-up, a little larger than life so it reads: phone 0.25, tea cup 0.2, football 0.3, hilsa fish 0.26, gift box 0.35, cooking pot 0.4, cricket bat 0.5, umbrella 0.6, goat 0.55, child-size alien 0.75, a person 1, tree 2.5), motion (${THING_MOTIONS.join(", ")}; an object is "still", a ball is "roll"), seeThrough (0 solid .. 0.6 ghostly), glow (#RRGGBB or null).
 
-ART STYLE it will be drawn in: ${WRITING[styleIdOf(style) ?? "flatCartoon"].creature}
+ART STYLE it will be drawn in: ${WRITING[style].creature}
 
 Objects, drawn well (yours needs a "look" too):
 ${OBJECTS}

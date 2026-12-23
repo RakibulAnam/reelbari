@@ -2,12 +2,12 @@
  * The proof that designed props look finished: designs a set of common story objects with the REAL prop designer
  * and renders a contact sheet per art style, each prop at the size it is carried, lies loose, and stands as a
  * set piece beside a person. Also the bench for the designer's model: what a prop costs on each.
- *   npx tsx --conditions=react-server --env-file=.env scripts/prop-sheet.ts [--out test-videos/props-eval] [--styles flatCartoon,stickman] [--only football,phone]
+ *   npx tsx --conditions=react-server --env-file=.env scripts/prop-sheet.ts [--out test-videos/props-eval] [--styles rubberHose,lightShadow] [--only football,phone]
  *     [--from designs.json]      draw saved designs (or "examples": the hand-drawn ones the designer is shown), no AI
  *     [--model anthropic/claude-haiku-5.5] [--reasoning off|low]   the designer's model for this run
  *     [--tag haiku-off]          the files are <out>/<tag>-<style>.png and <out>/<tag>-designs.json
  *     [--props "kettle:a tea kettle;trophy:a trophy"]   other things than the standard twelve
- *     [--one-design]             design once (as for flatCartoon) and draw that in every style
+ *     [--one-design]             design once (as for rubberHose) and draw that in every style
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -60,7 +60,7 @@ const has = (name: string) => process.argv.includes(`--${name}`);
       }
       return things;
     };
-    if (has("one-design")) { const d = await design("flatCartoon"); for (const s of styles) designs[s] = d; }
+    if (has("one-design")) { const d = await design("rubberHose"); for (const s of styles) designs[s] = d; }
     else await Promise.all(styles.map(async (s) => { designs[s] = await design(s); }));
     const used = usageSince(mark).filter((u) => u.role === "creature");
     const usd = used.reduce((s, u) => s + (llmCost(u) || 0), 0), n = Object.values(has("one-design") ? { a: designs[styles[0]] } : designs).reduce((s, l) => s + l.length, 0);

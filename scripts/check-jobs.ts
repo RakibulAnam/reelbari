@@ -89,7 +89,7 @@ async function main() {
   const user = (credits: number) => { const id = newId(); tx((db) => db.profiles.push({ id, email: `${id}@example.com`, full_name: "Check", plan: "creator", credits, free_trial_used: true })); return id; };
   const reel = (userId: string, stage: "script" | "approved", tl: unknown = timeline) => {
     const id = newId(), t = now();
-    tx((db) => db.projects.push({ id, user_id: userId, title: "x", prompt: "x", template: "flatCartoon", aspect_ratio: "9:16", language: "bn", timeline: tl, stage, versions: stage === "approved" ? [{ n: 1, timeline: tl, feedback: null, created_at: t }] : [], keep: null, charge: null, created_at: t, updated_at: t }));
+    tx((db) => db.projects.push({ id, user_id: userId, title: "x", prompt: "x", template: "rubberHose", aspect_ratio: "9:16", language: "bn", timeline: tl, stage, versions: stage === "approved" ? [{ n: 1, timeline: tl, feedback: null, created_at: t }] : [], keep: null, charge: null, created_at: t, updated_at: t }));
     return id;
   };
   const project = (id: string) => read((db) => db.projects.find((p) => p.id === id)!);
@@ -148,7 +148,7 @@ async function main() {
   ok("a reel that cannot be made gives the credit back", j?.status === "failed" && j.data.refunded === true && credits(u) === 3 && !project(bad).charge, { s: j?.status, c: credits(u) });
   ok("and never twice", !(await giveBack({ user_id: u, project_id: bad })) && credits(u) === 3);
 
-  const device = (p: string) => { const id = newId(); tx((db) => db.renders.push({ id, project_id: p, user_id: u, template: "flatCartoon", charge_type: "credit", watermark: false, version: 1, device: { progress: 0, tries: 0 }, created_at: now() })); return id; };
+  const device = (p: string) => { const id = newId(); tx((db) => db.renders.push({ id, project_id: p, user_id: u, template: "rubberHose", charge_type: "credit", watermark: false, version: 1, device: { progress: 0, tries: 0 }, created_at: now() })); return id; };
   const outcomes: string[] = [];
   for (let k = 0; k < 3; k++) {
     const p = reel(u, "approved"); chargeDemoReel(u, p);
@@ -180,7 +180,7 @@ async function main() {
   ok("ten credits make ten reels in a day", (await says(allowBuild(rich))) === 200 && credits(rich) === 1);
 
   const freeReel = reel(free, "approved"); chargeDemoReel(free, freeReel);
-  const fr = newId(); tx((db) => db.renders.push({ id: fr, project_id: freeReel, user_id: free, template: "flatCartoon", charge_type: "trial", watermark: true, version: 1, device: { progress: 0, tries: 0 }, created_at: now() }));
+  const fr = newId(); tx((db) => db.renders.push({ id: fr, project_id: freeReel, user_id: free, template: "rubberHose", charge_type: "trial", watermark: true, version: 1, device: { progress: 0, tries: 0 }, created_at: now() }));
   const freeOut = [await demoRepo.fail(free, fr, "x", true, 3), await demoRepo.fail(free, fr, "x", true, 3), await demoRepo.fail(free, fr, "x", true, 3)].join();
   ok("a free reel is not given back on a device's word: it stays for another device", freeOut === "retry,retry,held" && !unused() && !!project(freeReel).charge, freeOut);
   const { deviceTell } = await import("../src/lib/render/device/server");

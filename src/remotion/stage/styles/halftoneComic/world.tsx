@@ -75,11 +75,11 @@ const FLOORS: Record<string, Floor> = {
 };
 /** the dots of a path that widens towards us */
 const LANE = field({ x0: -640, y0: 40, x1: 640, y1: 700 }, 20, (x, y) => (Math.abs(x) > 118 + y * 0.67 ? 0 : 0.7 * (y / 640) ** 1.3 + 0.22 * (Math.abs(x) / (130 + y * 0.67)) ** 2));
-/** lines of a floor in perspective, to one far point above it */
+/** lines of a floor in perspective, to one far point above it (n: how many each side; 0 draws only the lines across) */
 function boards(h: number, across: boolean, n: number, seed: number, stagger: boolean): string {
   let d = ""; const vy = -520, ys: number[] = []; for (let i = 0; i < 12; i++) { const y = 26 * Math.pow(1.42, i) - 22; if (y > h + 60) break; ys.push(y); } const X = (k: number, y: number) => (k * (y - vy)) / 520;
   if (across) for (const y of ys.slice(1)) d += `M${X0 - 300} ${f1(y)}H${X1}`;
-  for (let i = -n; i <= n; i++) { const k = i * (1500 / n / 2); if (!stagger) { d += `M${f1(X(k, 0))} 0L${f1(X(k, h + 60))} ${h + 60}`; continue; } for (let j = 0; j + 1 < ys.length; j++) { const q = k + (j % 2 ? 750 / n / 2 : 0); d += `M${f1(X(q, ys[j]))} ${f1(ys[j])}L${f1(X(q, ys[j + 1]))} ${f1(ys[j + 1])}`; } } void seed;
+  if (n) for (let i = -n; i <= n; i++) { const k = i * (1500 / n / 2); if (!stagger) { d += `M${f1(X(k, 0))} 0L${f1(X(k, h + 60))} ${h + 60}`; continue; } for (let j = 0; j + 1 < ys.length; j++) { const q = k + (j % 2 ? 750 / n / 2 : 0); d += `M${f1(X(q, ys[j]))} ${f1(ys[j])}L${f1(X(q, ys[j + 1]))} ${f1(ys[j + 1])}`; } } void seed;
   return d;
 }
 const waves = (u: PartUse, c: Ctx, h: number, n: number) => { const t = Math.floor(c.frame / 4) * 4; let a = "", b = ""; for (let i = 0; i < n; i++) { const y = 18 + Math.pow((i + 1) / (n + 1), 1.35) * (h - 30), s = 0.5 + y / 380, l = (60 + R(u, `l${i}`) * 90) * s, x = ((R(u, `w${i}`) * 1500 + t * 0.7 * s) % 1500) - 750, q = `M${f1(x)} ${f1(y)}Q${f1(x + l * 0.5)} ${f1(y - 11 * s)} ${f1(x + l)} ${f1(y)}Q${f1(x + l * 0.5)} ${f1(y - 3 * s)} ${f1(x)} ${f1(y)}Z`; if (i % 3) a += q; else b += q; } return [a, b]; };

@@ -1,4 +1,3 @@
-import type { Character } from "../../schema";
 import { POSES, type Pose } from "../../stage/rig";
 import { hash32, rand } from "../../stage/seed";
 import { gripFor, gripHands, gripPose, readProp, type Grip, type Socket } from "../hands/grips";
@@ -205,23 +204,6 @@ export function roleFrame(inst: RoleInstance, sec: number, opts: { fps?: number;
   // a hand the motion leaves free takes the shape its grip needs
   for (const g of holds) { const gh = gripHands(g); hands = [hands[0] ?? gh[0], hands[1] ?? gh[1]]; }
   return { pose, hands, holds, prop, talk, events, mode, wide: mode === "action" && !!inst.action.wide };
-}
-
-/**
- * Dress a plain Character (today's menu: top, bottom, colours) as the role instance. Used where the new body
- * builder is not wired yet; a designed look (look2) is left alone, since the casting designer already dressed it.
- */
-export function dressCharacter(c: Character, inst: RoleInstance): Character {
-  if (c.look2) return c;
-  const m = inst.menu;
-  return {
-    ...c,
-    top: m.top as Character["top"], bottom: m.bottom as Character["bottom"], topColor: m.topColor, bottomColor: m.bottomColor,
-    ...(m.hair ? { hair: m.hair as Character["hair"] } : {}),
-    outer: m.outer ?? c.outer ?? null,
-    extras: [...new Set([...(c.extras ?? []), ...m.extras])].slice(0, 4) as Character["extras"],
-    build: inst.weight > 0.45 ? "stout" : inst.weight < -0.45 ? "slim" : c.build ?? "average",
-  };
 }
 
 /** One line per role for the director's menu: "tea_seller (চা-ওয়ালা মামা): pours tea from a height…". */

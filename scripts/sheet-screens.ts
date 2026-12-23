@@ -1,7 +1,7 @@
 /**
  * Renders the screens contact sheet (src/remotion/screen/kitSheet.tsx) as stills, one per page and art style:
  * the screen kits (three pages), the POVs, the four presentations, the UI atoms and the camera mounts.
- *   npx tsx scripts/sheet-screens.ts [outDir] [page…] [--style=flatCartoon,notebookDoodle,stickman,toonWorld]
+ *   npx tsx scripts/sheet-screens.ts [outDir] [page…] [--style=rubberHose,notebookDoodle,lightShadow,retro3d]
  *   npx tsx scripts/sheet-screens.ts [outDir] --reel=chat_bn|news|cctv|<sample or pov> [--style=…] [--pres=hand]   an mp4
  */
 import fs from "node:fs";
@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const styleArg = args.find((a) => a.startsWith("--style="))?.slice("--style=".length);
 const reel = args.find((a) => a.startsWith("--reel="))?.slice("--reel=".length);
 const pres = args.find((a) => a.startsWith("--pres="))?.slice("--pres=".length);
-const styles = styleArg ? styleArg.split(",") : ["flatCartoon", "notebookDoodle", "stickman", "toonWorld"];
+const styles = styleArg ? styleArg.split(",") : ["rubberHose", "notebookDoodle", "lightShadow", "retro3d"];
 const [outArg, ...only] = args.filter((a) => !a.startsWith("--"));
 const outDir = outArg || "test-videos/screen-sheet";
 const pages = only.length ? only.filter((p) => (SHEET_PAGES as readonly string[]).includes(p)) : [...SHEET_PAGES];
@@ -23,7 +23,7 @@ async function render() {
   const serveUrl = await bundleFixture(path.join(process.cwd(), "src", "remotion", "screen", "kit-sheet-entry.ts"));
   fs.mkdirSync(outDir, { recursive: true });
   if (reel) {
-    for (const style of styleArg ? styles : ["flatCartoon"]) {
+    for (const style of styleArg ? styles : ["rubberHose"]) {
       const inputProps = { what: reel, style, ...(pres ? { presentation: pres } : {}) };
       const composition = await selectComposition({ serveUrl, id: "ScreenReel", inputProps, timeoutInMilliseconds: 120_000 });
       const out = path.join(outDir, `${style}-${reel}${pres ? `-${pres}` : ""}.mp4`);

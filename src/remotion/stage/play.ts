@@ -22,7 +22,6 @@ import type { RideRig } from "./ride";
 import { contactsFor, contactsNear } from "./contact";
 import { JUMP_UP, climbPose, layPoint, playSteps, type StepNow } from "./steps";
 import { charWithout, wornAt, type WornNow } from "./worn";
-import { paintsRecipes } from "./styles/figure/uses";
 
 /**
  * Plays a staging: for one frame of one scene, where everybody is, what pose they are in, what every set
@@ -76,7 +75,7 @@ export type ActorNow = { who: string; x: number; y: number; scale: number; layer
   at?: import("./styles/figure/where").BodySpots;
   /** a designed character's own height (1 an average grown-up), already in `scale`: a seat that sets the scale keeps it */
   tall?: number;
-  /** Toon World: where the 3D stage has seated them on a ride (world units), for the camera; absent on the 2D stage */
+  /** a 3D style: where the 3D stage has seated them on a ride (world units), for the camera; absent on the 2D stage */
   pos3?: { x: number; y: number; z: number } };
 
 /** the newest value of a v2 field on an actor's keys up to global frame g */
@@ -184,19 +183,6 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
   return out;
 }
 
-/**
- * Arms thrown up in a flat drawing: the rig is seen from the side, so an arm straight up runs across its own face. The
- * near one goes up in front of the face, the far one up behind the head, which also reads better as a silhouette. (A 3D
- * body has its shoulders apart and needs none of this.)
- */
-const SOLID = new Set(["toonWorld", "clay", "retro3d"]);
-export function offFace(p: Pose): Pose {
-  if (Math.abs(p.lean) > 45) return p;
-  const up = (a: [number, number]) => smooth01((a[0] - 100) / 34) * smooth01((a[1] - 118) / 24) * (a[0] < 200 && a[1] < 205 ? 1 : 0), n = up(p.armN), f = up(p.armF);
-  if (n < 0.01 && f < 0.01) return p;
-  return { ...p, armN: [mix(p.armN[0], 104, n), mix(p.armN[1], 158, n)], armF: [mix(p.armF[0], 250, f), mix(p.armF[1], 204, f)] };
-}
-const smooth01 = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
 
 /** the joints of an actor's pose, on their own body's lengths (a composed child's head is lower than a grown-up's) */
 const jointsOf = (a: ActorNow) => (a.fig ? solveFig(a.pose, dimsOf(a.fig)) : solve(a.pose));
@@ -225,7 +211,7 @@ function onRide(a: ActorNow, sp: Spot | undefined, fig: Figure | null): ActorNow
  * moves; somebody seated on a piece never does (the one standing in front of them moves instead). The step fades
  * out while either of them is in the middle of a walk, so nobody jumps.
  */
-export function makeRoom(actors: ActorNow[], /** drawn from recipes: two on one line are set apart by their real widths later (where.ts spread); done here as well, one of them jumped to the other's far side as a touch began */ rowLater = false): ActorNow[] {
+export function makeRoom(actors: ActorNow[]): ActorNow[] {
   const people = actors.filter((a) => !a.lift && !a.thingPx && !a.spot.startsWith("off") && !a.spot.endsWith(".outside"));
   if (people.length < 2) return actors;
   const movable = (a: ActorNow) => a.layer === "floor" && (!a.spot.includes(".") || /\.(front|behind)$/.test(a.spot));
@@ -246,7 +232,7 @@ export function makeRoom(actors: ActorNow[], /** drawn from recipes: two on one 
     for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
       const p = people[i], q = people[j];
       const w = Math.min(settled(p), settled(q));
-      if (w <= 0 || Math.abs(p.y - q.y) > 420 || (rowLater && Math.abs(p.y - q.y) <= 40 && p.layer === "floor" && q.layer === "floor")) continue;
+      if (w <= 0 || Math.abs(p.y - q.y) > 420 || /* two on one line are set apart by their real widths later (figure/where.ts spread); done here as well, one of them jumped to the other's far side as a touch began */ (Math.abs(p.y - q.y) <= 40 && p.layer === "floor" && q.layer === "floor")) continue;
       const hp = headNow(p), hq = headNow(q), rr = DIM_HEAD * (p.scale + q.scale) * 1.05;
       if (Math.abs(hp.y - hq.y) > rr) continue;
       const gap = Math.abs(hp.x - hq.x);
@@ -360,7 +346,7 @@ export function castAt(timeline: SceneTimeline, index: number, g: number) {
     const char = (timeline.characters ?? []).find((c) => c.id === who);
     const th = things.get(who);
     // Phase 3: a character with a composed body walks its own gait; its proportions already carry its height
-    const fig = !th && char ? figureOf({ char }) : null;
+    const fig = !th && char ? figureOf(char) : null;
     const a = actorAt(who, keys, g, layout.spots, fig);
     // a designed thing (a ghost, a goat) can act too: it takes spots, moves and speaks, drawn from its parts
     if (a && th) return { ...a, thingPx: Math.min(780, (th.height ?? 1) * 600) };
@@ -391,7 +377,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const targets = new Set(acts.filter((a) => a.kind !== "lift").map((a) => a.to).filter((x): x is string => !!x && layout.placed.some((p) => p.id === x)));
   const bodyOfActor = (a: ActorNow) => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face, ...(a.fig ? { shod: true } : {}) });
   const act = playActions(acts, g, actors0.map(bodyOfActor), layout, (id) => things.get(id)?.height ?? 0.3, (id) => things.get(id)?.motion === "float",
-    (f) => [...keysOf].flatMap(([who, keys]) => { const c = (timeline.characters ?? []).find((x) => x.id === who), th = things.get(who), fig = !th && c ? figureOf({ char: c }) : null, a = actorAt(who, keys, f, layout.spots, fig); return a ? [bodyOfActor(th || fig ? a : { ...a, scale: a.scale * heightOf(c) })] : []; }), (id) => FLAT_THING.test(`${id} ${things.get(id)?.what ?? ""}`));
+    (f) => [...keysOf].flatMap(([who, keys]) => { const c = (timeline.characters ?? []).find((x) => x.id === who), th = things.get(who), fig = !th && c ? figureOf(c) : null, a = actorAt(who, keys, f, layout.spots, fig); return a ? [bodyOfActor(th || fig ? a : { ...a, scale: a.scale * heightOf(c) })] : []; }), (id) => FLAT_THING.test(`${id} ${things.get(id)?.what ?? ""}`));
   // an action pulls its people into the wind-up, the strike, the stagger, and moves things between hands
   const acted: ActorNow[] = actors0.map((a) => {
     // a hold written after the last hand-over wins over it (what was given is put away, something else is picked up)
@@ -422,7 +408,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   }
   if (heldNow.size && act.loose.length) act.loose = act.loose.filter((l) => !heldNow.has(l.id));
   // somebody in the back row whose head the one in front (or their lean) would hide steps aside
-  const roomy = makeRoom(acted, paintsRecipes(timeline.template));
+  const roomy = makeRoom(acted);
   // the small steps of what they do (steps.ts): hands sent to what they work on, bodies bent to reach it
   const stepList: StepNow[] = run.some(({ sh }) => sh.steps?.length) ? run.flatMap(({ sh, i }) => (sh.steps ?? []).map((k) => ({ ...k, /* (how a picture finds somebody, on their knees or with their hands on their head, is there at the cut: nobody is seen getting into it) */ f0: Math.round(starts[i] + k.t * meta.sceneFrames[i]) - (k.t === 0 && g >= starts[i] && (k.do === "kneel" || k.do === "hold" && k.target?.startsWith("self.")) ? 24 : 0), f1: Math.round(starts[i] + Math.min(1, k.t + k.d) * meta.sceneFrames[i]) }))) : [];
   const stepped = stepList.length ? playSteps(roomy, stepList, g, { layout, loose: act.loose, lain, thingTall: (id) => things.get(id)?.height ?? 0.4 }) : { actors: roomy, touch: {} };
@@ -430,8 +416,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const wearKeys = staging.shots.some((sh) => sh.wears?.length) ? staging.shots.flatMap((sh, i) => (sh.wears ?? []).map((k) => ({ ...k, f: Math.round(starts[i] + k.t * meta.sceneFrames[i]) }))).sort((a, b) => a.f - b.f) : [];
   const dressed = new Map<string, ReturnType<typeof wornAt>>();
   if (wearKeys.length) for (const c of timeline.characters ?? []) { const w = wornAt(c.id, wearKeys, g); if (w.off.length) dressed.set(c.id, w); }
-  const flatBody = !SOLID.has(timeline.template ?? "") && !paintsRecipes(timeline.template), /* (a recipe's own body raises its arms beside its head, recipe/solve.ts) */ cleared = flatBody ? stepped.actors.map((a) => (a.thingPx || a.ride || stepped.touch[a.who] ? a : { ...a, pose: offFace(a.pose) })) : stepped.actors;
-  const actors = dressed.size ? cleared.map((a) => { const w = dressed.get(a.who); return w ? { ...a, off: w.off, ...(w.on.length ? { worn: w.on } : {}) } : a; }) : cleared;
+  const actors = dressed.size ? stepped.actors.map((a) => { const w = dressed.get(a.who); return w ? { ...a, off: w.off, ...(w.on.length ? { worn: w.on } : {}) } : a; }) : stepped.actors;
   // the lights of the place: out or on again, a few frames of change
   let blackout = 0;
   const unlit = new Set<string>();

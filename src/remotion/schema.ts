@@ -3,7 +3,7 @@ import { BuildSchema, LookSchema } from "./stage/design";
 import { cleanLook } from "./stage/lookclean";
 import { readFigure } from "./character/body/types";
 import { WEATHERS } from "./stage/types";
-import { LOOKS, mapLooks, READY, type FormatId } from "./looks";
+import { LOOKS, mapLooks, READY, TEMPLATE_ALIASES, type FormatId } from "./looks";
 import { readRecipe, type Recipe } from "./recipe/schema";
 import {
   ACTION_VOCAB, BOTTOM_VOCAB, EXTRA_VOCAB, HAIR_VOCAB, ICON_VOCAB, MOOD_VOCAB, PLACE_VOCAB, POSE_VOCAB, PROP_VOCAB, TIME_VOCAB, TOP_VOCAB,
@@ -21,26 +21,19 @@ export { ACTIONS, BOTTOMS, CARD_KINDS, EXTRAS, HAIRS, ICONS, MOODS, PLACES, POSE
  */
 
 /** Every art style that can be rendered. Each one is described in its own file: src/remotion/looks/<id>.ts. */
-export const TEMPLATE_IDS = ["toonWorld", "stickman", "flatCartoon", "notebookDoodle", "clay", "lightShadow", "nakshiKantha", "rubberHose", "halftoneComic", "retro3d"] as const;
+export const TEMPLATE_IDS = ["clay", "lightShadow", "nakshiKantha", "rubberHose", "halftoneComic", "retro3d", "notebookDoodle"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 /** The art styles on offer (looks/ready.ts decides which, and in what order). A style is a look, not a story format: characters, places, colours and props
- *  always come from the script. Older templates stay renderable for existing projects. */
+ *  always come from the script. */
 export const LAUNCH_TEMPLATES = READY;
 export type ArtStyle = (typeof LAUNCH_TEMPLATES)[number];
 
-/** Ids used before the art-style rename, kept so stored projects still open. */
-export const TEMPLATE_ALIASES: Record<string, TemplateId> = {
-  "2DCartoonExplainer": "flatCartoon", "3DToonStory": "toonWorld", "2DSketchbook": "notebookDoodle",
-  // Bouncy Toon was retired on 2026-12-16: its projects open in Flat Cartoon
-  bouncyToon: "flatCartoon",
-  // art styles that were retired: their projects open in the nearest one that is kept
-  // the two block styles were retired on 2026-12-16: one 3D art style, done properly
-  voxelCraft: "toonWorld", blockAvatar: "toonWorld",
-  "2DTwoPaths": "flatCartoon", spotlightStage: "flatCartoon", streetDebate: "flatCartoon",
-  "3DPopInfographic": "toonWorld", clayPop: "toonWorld", "3DChatStory": "toonWorld", "3DTop5": "toonWorld", "3DDataExplainer": "toonWorld", "3DTypographyHook": "toonWorld", "3DTimelineHistory": "toonWorld", "3DComparisonVS": "toonWorld",
-};
-export const canonicalTemplate = (id: string): TemplateId => (TEMPLATE_ALIASES[id] ?? id) as TemplateId;
+/** ids of retired styles, as stored projects still carry them, and the style each opens in now (looks/retired.ts) */
+export { TEMPLATE_ALIASES };
+export const canonicalTemplate = (id: string): TemplateId => (Object.hasOwn(TEMPLATE_ALIASES, id) ? TEMPLATE_ALIASES[id] : id) as TemplateId;
+/** an art style as a request names it: a page left open, or an old draft, may still send a retired id */
+export const TemplateField = z.preprocess((v) => (typeof v === "string" ? canonicalTemplate(v) : v), z.enum(TEMPLATE_IDS));
 
 export const ASPECT_RATIOS = ["9:16", "16:9"] as const;
 export type AspectRatio = (typeof ASPECT_RATIOS)[number];
@@ -148,7 +141,7 @@ export const WordTimingSchema = z.object({
   end: z.number().min(0),
 });
 
-// ───────────── direction: what the camera, the actors and the set do (3D Toon World first) ─────────────
+// ───────────── direction: what the camera, the actors and the set do ─────────────
 export const SHOT_SIZES = ["wide", "medium", "close", "insert", "ots"] as const;
 export const CAMERA_MOVES = ["push", "pull", "glide-left", "glide-right", "orbit-left", "orbit-right", "crane-up", "crane-down", "whip", "hold"] as const;
 export const SHAPES = ["box", "cylinder", "sphere", "cone"] as const;
@@ -249,7 +242,7 @@ export const ThingSchema = z.object({
    * Phase 6 (item 34): the creature kit entry this living thing is drawn from (src/remotion/creature): the words it
    * was named by ("কালো ছাগল", "a huge elephant"), the seed that chose its colours and proportions, and optionally a
    * tint, a size word and a starting gait. A 2D stage draws such a thing with the creature rigs (gaits, lip-sync,
-   * each art style's pen) and Toon World builds it in 3D where it can; `parts` stay as the flat stand-in for anything
+   * each art style's pen) and the 3D styles build it in 3D where they can; `parts` stay as the flat stand-in for anything
    * that knows only parts. Absent on every older thing, which is drawn exactly as before.
    */
   creature: z.preprocess((v) => (v && typeof v === "object" && !Array.isArray(v) && typeof (v as { words?: unknown }).words === "string" && (v as { words: string }).words.trim() ? v : undefined), z.object({
@@ -711,7 +704,7 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   year: nullish(shortText(16).default("")),
   compare: nullish(CompareSchema.nullable().default(null)),
   emphasis: nullish(list(shortText(30), 6).default([])),
-  // Character styles (Flat Cartoon, 3D Toon World)
+  // Stories with a cast
   setting: nullish(oneOf(SETTINGS, "village").default("village")),
   cast: nullish(list(ActorSchema, 3).default([])),
   speaker: nullish(z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase().slice(0, 24) : v), z.string().max(24)).default("")),
@@ -729,7 +722,7 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   ),
   // Top 5: the rank shown for this scene (defaults to a countdown from the number of scenes)
   rank: nullish(z.preprocess((v) => (v == null ? null : Math.round(Math.min(99, Math.max(1, Number(v)))) || null), z.number().int().nullable()).default(null)),
-  // 3D Toon World direction (all optional: the director fills in what is missing)
+  // Direction (all optional: the director fills in what is missing)
   place: nullish(PlaceSchema.nullable().default(null)),
   shots: nullish(list(ShotSchema, 8).default([])),
   actions: nullish(list(ActionSchema, 10).default([])),
@@ -803,7 +796,7 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   version: z.literal(1).default(1),
   title: shortText(100).pipe(z.string().min(1)),
   language: z.enum(LANGUAGES).default("bn"),
-  template: z.preprocess((v) => (typeof v === "string" ? canonicalTemplate(v) : v), z.enum(TEMPLATE_IDS)),
+  template: TemplateField,
   aspectRatio: z.enum(ASPECT_RATIOS).default("9:16"),
   fps: z.literal(30).default(30),
   theme: nullish(ThemeSchema.prefault({ primary: undefined, secondary: undefined, accent: undefined, background: undefined })),
@@ -812,7 +805,7 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   sfx: nullish(z.boolean().default(true)),
   /** Who wrote this draft: an AI model, the offline writer (no key), or the offline writer after the AI failed. */
   writer: z.enum(["ai", "offline", "fallback"]).optional().catch(undefined),
-  /** the characters this script needs, designed for it (3D Toon World) */
+  /** the characters this script needs, designed for it */
   characters: nullish(list(CharacterSchema, 6).default([])),
   /** the stage engine's direction: set, blocking, camera (src/remotion/stage/types.ts) */
   staging: z.any().optional(),

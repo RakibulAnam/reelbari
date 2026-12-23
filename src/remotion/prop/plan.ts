@@ -21,7 +21,7 @@ import { Vary } from "./vary";
  * Era swaps (MASTER §3.1): a prop asked for outside its years is swapped for what stood in its place (a mobile
  * phone in 1971 becomes a landline, a ceiling fan in 1900 a hand fan), with a note saying so.
  */
-const readStyle = (s: unknown): PropPlan["style"] => styleIdOf(s) ?? "flatCartoon";
+const readStyle = (s: unknown): PropPlan["style"] => styleIdOf(s) ?? "plain";
 
 // ───────────── words ─────────────
 /** lower case, punctuation to spaces; Bangla letters and signs kept */
@@ -125,7 +125,7 @@ export function propFor(what: unknown, opts: PropOpts = {}): PropPlan {
   let year: number | undefined;
   try { year = yearOf(o.era); } catch { year = undefined; }
   const text = typeof what === "string" ? what : typeof what === "number" ? String(what) : "";
-  if (isThreeD(style)) notes.push("prop: Toon World has no 3D prop builder yet; the 2D Flat Cartoon drawing is used");
+  if (isThreeD(style)) notes.push("prop: a 3D style builds the prop itself; the plain 2D drawing is planned");
 
   // 1. what it is
   const m = matchProp(text);

@@ -113,7 +113,7 @@ export const CallKit: React.FC<KitProps> = ({ C, s, n, w, h }) => {
           <stop offset="1" stopColor={bg} />
         </linearGradient>
       </defs>
-      <rect x={0} y={0} width={w} height={h} fill={C.L.style === "stick" || C.L.style === "ink" ? bg : `url(#${C.uid}callbg)`} />
+      <rect x={0} y={0} width={w} height={h} fill={C.L.style === "ink" ? bg : `url(#${C.uid}callbg)`} />
       <StatusBar C={C} w={w} clock={clockAt(s.clock, n.sec)} battery={s.battery} signal={s.signal} light />
       <Txt x={w / 2} y={300} size={38} fill={C.T.sub} anchor="middle">{top}</Txt>
       {phase === "ringing" ? <Pulse x={w / 2} y={640} r={190} sec={n.sec} color={pf(C, C.T.accent, true)} /> : null}
@@ -221,7 +221,7 @@ export const NotificationsKit: React.FC<KitProps> = ({ C, s, n, w, h }) => {
           <stop offset="0" stopColor={mix(bg, "#8e5bd0", 0.4)} /><stop offset="1" stopColor={mix(bg, "#e1a23b", 0.25)} />
         </linearGradient>
       </defs>
-      <rect x={-20} y={0} width={w + 40} height={h} fill={C.L.style === "stick" || C.L.style === "ink" ? bg : `url(#${C.uid}lock)`} />
+      <rect x={-20} y={0} width={w + 40} height={h} fill={C.L.style === "ink" ? bg : `url(#${C.uid}lock)`} />
       <StatusBar C={C} w={w} clock="" battery={s.battery} signal={s.signal} light />
       <Glyph name="lock" x={w / 2} y={150} s={50} color={lightInk(C)} fill />
       <Txt x={w / 2} y={260} size={40} fill={lightInk(C)} anchor="middle">{C.lang === "bn" ? `${DAYS_BN[day]}, ${dg(C, date)} ${MONTHS_BN[month]}` : `${DAYS_EN[day]}, ${date} ${MONTHS_EN[month]}`}</Txt>

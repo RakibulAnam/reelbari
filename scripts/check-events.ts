@@ -5,7 +5,7 @@
  *  - 2D events: collapse, grow, timelapse, transform_set, erode, each deterministic per frame;
  *  - their impacts on the contact bus (eventContacts), on a real staged timeline;
  *  - the tracked subject: lenient reading, the follow with lead room and a dead zone, the no-edge post transform.
- * Then (scripts/sheet-events.tsx) every drawing at four moments in the three 2D art styles (flat, stickman, notebook doodle), straight to SVG
+ * Then (scripts/sheet-events.tsx) every drawing at four moments in three 2D art styles (rubberHose, lightShadow, notebookDoodle), straight to SVG
  * with react-dom/server and rasterised with sharp, so it runs in seconds without a Remotion bundle.
  *   npx tsx scripts/check-events.ts [outDir]          (default test-videos/events-sheet)
  */
@@ -110,7 +110,7 @@ const hutBox: PieceBox = { x: 250, y: FLOOR - 780, w: 580, h: 780 };
 
 // ═════════════ a real staged timeline: contacts and the tracked subject ═════════════
 function build(): SceneTimeline {
-  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8"));
+  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
   const [hero, rival] = raw.characters.map((c: { id: string }) => c.id);
   raw.characters = raw.characters.slice(0, 2);
   const base = raw.scenes[0];
@@ -131,7 +131,7 @@ function build(): SceneTimeline {
       { set: 2, camera: [{ at: 0, shot: "wide" }], actors: [{ who: hero, at: 0, spot: "left", act: "idle", mood: "neutral" }] },
     ],
   };
-  const t0 = SceneTimelineSchema.parse({ ...raw, template: "flatCartoon", sfx: false });
+  const t0 = SceneTimelineSchema.parse({ ...raw, template: "rubberHose", sfx: false });
   const { staging, notes } = toStaging(direction, t0, direction.sets.map((s) => ({ ...s, wall: (s as { wall?: string }).wall ?? "#bfe0d2", floor: (s as { floor?: string }).floor ?? "#c9a36a" })) as never);
   if (notes.length) console.log("   notes:", notes.join(" | "));
   return { ...t0, staging };

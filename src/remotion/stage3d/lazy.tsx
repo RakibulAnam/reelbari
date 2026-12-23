@@ -3,7 +3,7 @@ import { useDelayRender } from "remotion";
 import type { TemplateSceneProps } from "../templates/types";
 
 /**
- * The 3D stages (three.js, react-three-fiber, postprocessing: most of the player's weight), each loaded only when a
+ * The 3D stages (three.js, react-three-fiber: most of the player's weight), each loaded only when a
  * reel is in its style. The first frame waits for it (delayRender), so renders and the player never show a frame
  * without it; every other style never downloads it.
  */
@@ -34,7 +34,6 @@ function lazyScene(name: string, load: () => Promise<SceneComponent>): SceneComp
 
 /** the stage of each 3D style, by template id */
 const SCENES: Record<string, SceneComponent> = {
-  toonWorld: lazyScene("Toon World", () => import("./Stage3D").then((m) => m.Stage3DScene)),
   clay: lazyScene("Clay", () => import("./clay").then((m) => m.ClayScene)),
   retro3d: lazyScene("Retro 3D", () => import("./retro").then((m) => m.RetroScene)),
 };

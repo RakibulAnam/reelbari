@@ -59,7 +59,7 @@ function cellsFor(page: string): Cell[] {
   return cast.map((c, i) => ({ label: `${c.top}${c.age ? " · child" : ""}`, scene: { ...VERB_SAMPLES.pick_up.scene, look: povLook(c, i) }, at: VERB_SAMPLES.pick_up.at }));
 }
 
-const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "verbs1", style = "flatCartoon" }) => {
+const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "verbs1", style = "plain" }) => {
   const cells = cellsFor(page);
   return (
     <AbsoluteFill style={{ backgroundColor: "#2a2a2e", padding: 18, display: "flex", flexDirection: "column" }}>
@@ -81,7 +81,7 @@ const Sheet: React.FC<{ page?: string; style?: string }> = ({ page = "verbs1", s
 waitForFonts(["anek", "baloo"]);
 
 /** A whole first-person reel: a tutorial (cha, paper_boat, lungi) or one verb's sample, played with the frame clock. */
-const Reel: React.FC<{ what?: string; style?: string; lang?: "bn" | "en" }> = ({ what = "cha", style = "flatCartoon", lang = "bn" }) => {
+const Reel: React.FC<{ what?: string; style?: string; lang?: "bn" | "en" }> = ({ what = "cha", style = "plain", lang = "bn" }) => {
   const scene = React.useMemo<FpScene>(() => (what in VERB_SAMPLES ? VERB_SAMPLES[what as keyof typeof VERB_SAMPLES].scene : planTutorial(what, { seed: 11, lang, look: povLook({ top: "kameez", topColor: "#c0392b", skin: "#d9a77e", gender: "female" }, 3) })), [what, lang]);
   return <FPLayer scene={scene} style={style} />;
 };
@@ -89,10 +89,10 @@ const reelSec = (what: unknown, lang: unknown) => (typeof what === "string" && w
 
 export const FpSheetRoot: React.FC = () => (
   <>
-    <Composition id="FpSheet" component={Sheet as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={1} defaultProps={{ page: "verbs1", style: "flatCartoon" }} />
+    <Composition id="FpSheet" component={Sheet as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={1} defaultProps={{ page: "verbs1", style: "plain" }} />
     <Composition
       id="FpReel" component={Reel as unknown as React.FC<Record<string, unknown>>} width={1080} height={1920} fps={30} durationInFrames={300}
-      defaultProps={{ what: "cha", style: "flatCartoon", lang: "bn" }}
+      defaultProps={{ what: "cha", style: "plain", lang: "bn" }}
       calculateMetadata={({ props }) => ({ durationInFrames: Math.max(30, Math.round(reelSec(props.what, props.lang) * 30)) })}
     />
   </>

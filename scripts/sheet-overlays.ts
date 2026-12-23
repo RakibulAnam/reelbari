@@ -1,7 +1,7 @@
 /**
  * Renders the overlays contact sheet (src/remotion/overlay/sheet.tsx) and the routine sheet
  * (src/remotion/routine/sheet.tsx) as stills, one per page:
- *   npx tsx scripts/sheet-overlays.ts [outDir] [page…] [--style=flatCartoon]
+ *   npx tsx scripts/sheet-overlays.ts [outDir] [page…] [--style=rubberHose]
  * Overlay pages: maps, charts, hud, callouts, stage, calendar, styles, carry. Routine pages: routine, formations.
  */
 import fs from "node:fs";
@@ -11,7 +11,7 @@ import { ROUTINE_SHEET_PAGES } from "../src/remotion/routine/sheet";
 import { bundleFixture } from "../src/lib/render/remotion";
 
 const args = process.argv.slice(2);
-const style = args.find((a) => a.startsWith("--style="))?.slice("--style=".length) ?? "flatCartoon";
+const style = args.find((a) => a.startsWith("--style="))?.slice("--style=".length) ?? "rubberHose";
 const [outArg, ...only] = args.filter((a) => !a.startsWith("--"));
 const outDir = outArg || "test-videos/overlay-sheet";
 const all = [...OVERLAY_SHEET_PAGES, ...ROUTINE_SHEET_PAGES] as string[];

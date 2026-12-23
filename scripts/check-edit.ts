@@ -34,7 +34,7 @@ const FAST = process.argv.includes("--fast");
 
 // ───────────── a test reel: a trick, its replays, a what-if, two endings and a stitched oner ─────────────
 function build(style: string): { timeline: SceneTimeline; notes: string[] } {
-  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8"));
+  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
   const [hero, rival] = raw.characters.map((c: { id: string }) => c.id);
   const base = raw.scenes[0];
   const scene = (id: string, sec = 3) => ({ ...base, id, voiceover: "একটা ছোট্ট গল্প।", headline: id, durationSec: sec, audioUrl: null, audioDurationSec: null, words: null, sounds: [], visual: null, screen: undefined, speaker: null, narrated: true });
@@ -113,7 +113,7 @@ function build(style: string): { timeline: SceneTimeline; notes: string[] } {
 }
 
 // ───────────── the test reel: plan, re-staging, seeds, branch, stitched take ─────────────
-const { timeline: reel, notes } = build("flatCartoon");
+const { timeline: reel, notes } = build("rubberHose");
 const tl = ensureStaging(reel);
 const st = tl.staging as Staging;
 const meta = computeTimelineMeta(tl, null);
@@ -189,7 +189,7 @@ const plan = planEdits(tl, meta.sceneFrames, tl.fps);
   const video = (el: React.ReactElement) => wrap(I.CompositionManager, manager, React.createElement(I.VideoProvider, null, el));
   const hooks = (frame: number, el: React.ReactElement) => video(wrap(I.CanUseRemotionHooks, true, wrap(I.TimelineContext, { frame: { edit: 0 }, playing: false, rootId: "", isInsideFreeze: false, imperativePlaying: { current: false }, audioAndVideoTags: { current: [] } }, wrap(I.AbsoluteTimeContext, { frame: {} }, wrap(I.PlaybackRateContext, 1,
     wrap(I.SequenceContext, { cumulatedFrom: 0, relativeFrom: -frame, parentFrom: 0, durationInFrames: 100000, id: "w", width: 1080, height: 1920, premounting: false, postmounting: false, premountDisplay: null, postmountDisplay: null, localFrameEnd: 100000 }, el))))));
-  for (const style of ["flatCartoon", "stickman", "notebookDoodle"]) {
+  for (const style of ["rubberHose", "lightShadow", "notebookDoodle"]) {
     const t = ensureStaging({ ...tl, template: style } as SceneTimeline);
     const m = computeTimelineMeta(t, null);
     const starts: number[] = [];
@@ -230,7 +230,7 @@ async function pixels() {
   const starts: number[] = [];
   meta.sceneFrames.reduce((a, n, i) => { starts[i] = a; return a + n; }, 0);
   const sheet: { file: string; label: string }[] = [];
-  for (const style of ["flatCartoon", "notebookDoodle", "stickman"]) {
+  for (const style of ["rubberHose", "notebookDoodle", "lightShadow"]) {
     const timeline = { ...reel, template: style } as SceneTimeline;
     const inputProps = { timeline, watermark: false, appName: "Reelbari", maxDurationSec: null };
     const composition = await selectComposition({ serveUrl, id: style, inputProps, chromiumOptions, timeoutInMilliseconds: 120_000 });
@@ -239,7 +239,7 @@ async function pixels() {
       await renderStill({ composition, serveUrl, inputProps, frame, output: file, scale: 0.4, chromiumOptions, timeoutInMilliseconds: 120_000 });
       return file;
     };
-    if (style === "flatCartoon") {
+    if (style === "rubberHose") {
       for (const f of [12, 40, 75]) {
         const a = await still(starts[0] + f, `src-${f}`), b = await still(starts[1] + f, `replay-${f}`);
         const [ra, rb] = await Promise.all([sharp(a).raw().toBuffer(), sharp(b).raw().toBuffer()]);

@@ -9,7 +9,7 @@ import { CARRIED_POSES } from "./types";
 /**
  * BINDS (MASTER item 24, A8, §1.7.3): bodies that hold each other or one thing together. Holding hands, a handshake,
  * a pat on the shoulder, pulling somebody along, hands on a prop, a piggyback, a groom on his cousins' shoulders, a
- * child on a lap. Pure numbers for one frame: the 2D stage and Toon World apply the same answer (applyBinds), so a
+ * child on a lap. Pure numbers for one frame: the 2D and the 3D stage apply the same answer (applyBinds), so a
  * hand meets a hand in every art style.
  *
  * The core is an analytic TWO-BONE IK: a limb of two fixed lengths reaches a point and the middle joint bends the
@@ -76,7 +76,7 @@ const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len3 = (a: V3) => Math.hypot(a[0], a[1], a[2]);
 const norm3 = (a: V3, d: V3): V3 => { const l = len3(a); return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : d; };
 /**
- * The same two-bone IK in 3D (Toon World's bone rigs): `pole` is a point the middle joint bends toward (in front of
+ * The same two-bone IK in 3D (a bone rig): `pole` is a point the middle joint bends toward (in front of
  * the knee, behind the elbow). Returns the middle and end joint positions.
  */
 export function ik2v3(root: V3, target: V3, l1: number, l2: number, pole: V3): { mid: V3; end: V3; reached: boolean } {
@@ -224,7 +224,7 @@ export type LinkNow = { bodies: Record<string, BoundBody>; props: Record<string,
 export const emptyLinks = (): LinkNow => ({ bodies: {}, props: {}, notes: [] });
 
 /**
- * Applies a frame's links to the stage's actors (2D Stage and Toon World both): blends each bound body's pose in by
+ * Applies a frame's links to the stage's actors (2D and 3D both): blends each bound body's pose in by
  * its weight, moves it, turns it, and puts a carried body into its carrier's layer. Actors not bound come back as
  * they were (the same objects), so a shot with no binds draws exactly as before.
  */

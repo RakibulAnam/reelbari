@@ -6,9 +6,8 @@ import type { FpStyle } from "./types";
  * The PEN of each 2D art style, for everything the first-person layer draws (props, cloth, arms, cards).
  *
  * Why a pen and not three drawings: a prop is drawn ONCE as shapes (paths with a colour), and the pen decides how a
- * shape is inked. So the flat cartoon gets dark outlines round flat colour, the notebook doodle gets blue ballpoint
- * on paper with a highlighter swipe a little off the line, and the stickman gets black line on a pale page where
- * only dark things are filled. That keeps every style's look (the user rejected styles that are one drawing
+ * shape is inked. So the flat hand gets dark outlines round flat colour, and the notebook doodle gets blue
+ * ballpoint on paper with a highlighter swipe a little off the line. That keeps every style's look (the user rejected styles that are one drawing
  * recoloured) without three copies of every prop.
  */
 
@@ -16,7 +15,7 @@ export type Pen = {
   style: FpStyle;
   /** outline colour and width (px) */
   ink: string; ow: number;
-  /** the page the style draws on (doodle, stick) */
+  /** the page the style draws on (doodle) */
   paper: string;
   /** the table or floor behind the props */
   ground: string; wall: string;
@@ -27,7 +26,6 @@ export type Pen = {
 export const PENS: Record<FpStyle, Pen> = {
   flat: { uid: "fp", style: "flat", ink: "#1d1b2e", ow: 6, paper: "#fff8ec", ground: "#b97b4b", wall: "#e9d8b8" },
   doodle: { uid: "fp", style: "doodle", ink: "#1f3aa0", ow: 4.5, paper: "#fbf6e6", ground: "#fbf6e6", wall: "#fbf6e6" },
-  stick: { uid: "fp", style: "stick", ink: "#15161c", ow: 6, paper: "#f3f2ee", ground: "#f3f2ee", wall: "#f3f2ee" },
 };
 
 /** Any style name (a stage id, a short key) to an FP pen style. A 3D style draws with the flat hand. */
@@ -51,8 +49,6 @@ export const shadeC = (c: string, k = 0.22) => mixC(c, "#000000", k);
 /** The colour a shape is filled with in a pen. */
 export function fillOf(pen: Pen, c: string): string {
   if (pen.style === "doodle") return pen.paper;
-  // the stickman fills only what is dark; a light thing is the page with a breath of its colour
-  if (pen.style === "stick") return lumC(c) < 0.3 ? pen.ink : mixC(pen.paper, c, 0.3);
   return c;
 }
 /** the highlighter the doodle colours a shape with */
@@ -86,7 +82,7 @@ export const Line: React.FC<{ pen: Pen; d: string; c?: string; w?: number; opaci
   <path d={d} fill="none" stroke={pen.style === "flat" && c ? c : pen.ink} strokeWidth={w ?? pen.ow * 0.8} strokeLinecap="round" strokeLinejoin="round" opacity={opacity} strokeDasharray={dash} />
 );
 
-/** A colour that must read as itself in every pen (tea, water, flame): the stickman and doodle keep a soft tint. */
+/** A colour that must read as itself in every pen (tea, water, flame): the doodle keeps a soft tint. */
 export function tintOf(pen: Pen, c: string, k = 1): string {
   if (pen.style === "flat") return c;
   return mixC(pen.paper, c, pen.style === "doodle" ? 0.7 * k : 0.45 * k);

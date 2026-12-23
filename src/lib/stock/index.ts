@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ALREADY_REEL } from "../draft-save";
 import { NARRATOR } from "../drafting";
 import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "../../remotion/meta";
-import { canonicalTemplate, LANGUAGES, LAUNCH_TEMPLATES, type Language, type SceneTimeline, type TemplateId } from "../../remotion/schema";
+import { canonicalTemplate, LANGUAGES, TemplateField, type Language, type SceneTimeline, type TemplateId } from "../../remotion/schema";
 import { GENRES, genrePrompt, readGenrePrompt, type Genre, type StorySeconds } from "./genres";
 import { liveGenreStory } from "./live";
 import { linkStock, pickStock } from "./pick";
@@ -11,7 +11,7 @@ import { fromStock } from "./timeline";
 
 /** What the form sends for a story without a script; `projectId`: put another story in this draft. */
 export const StockBody = z.object({
-  template: z.enum(LAUNCH_TEMPLATES).optional(),
+  template: TemplateField.optional(),
   language: z.enum(LANGUAGES).default("bn"),
   seconds: z.union([z.literal(30), z.literal(70)]).default(30),
   genres: z.array(z.enum(GENRES)).max(GENRES.length).default([]).transform((g) => [...new Set(g)]),

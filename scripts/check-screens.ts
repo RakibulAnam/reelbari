@@ -155,7 +155,7 @@ ok(presentationFromWords("she holds the phone in her hand") === "hand" && presen
 
 // ───────────── drawing never throws (every kit × style × moment × presentation; every POV) ─────────────
 console.log("drawing");
-const styles = ["flatCartoon", "notebookDoodle", "stickman", "toonWorld"];
+const styles = ["rubberHose", "notebookDoodle", "lightShadow", "retro3d"];
 let drawn = 0;
 for (const [name, sample] of Object.entries(KIT_SAMPLES)) {
   for (const style of styles) {
@@ -168,9 +168,9 @@ for (const [name, sample] of Object.entries(KIT_SAMPLES)) {
       }, `draw ${name} ${style} @${sec}`);
     }
   }
-  for (const pres of ["full", "hand", "ots", "pip"] as const) noThrow(() => renderToStaticMarkup(React.createElement(ScreenKitView, { kit: sample.kit, template: "flatCartoon", sec: sample.at, frame: 30, presentation: pres })), `present ${name} ${pres}`);
+  for (const pres of ["full", "hand", "ots", "pip"] as const) noThrow(() => renderToStaticMarkup(React.createElement(ScreenKitView, { kit: sample.kit, template: "rubberHose", sec: sample.at, frame: 30, presentation: pres })), `present ${name} ${pres}`);
 }
-for (const kit of SCREEN_KITS) noThrow(() => { const html = renderToStaticMarkup(React.createElement("svg", null, React.createElement(KitDrawing, { spec: fillKit(readScreenKit({ kit })), template: "stickman", sec: 2, frame: 60, uid: "e" }))); if (/NaN/.test(html)) throw new Error("NaN"); }, `empty ${kit}`);
+for (const kit of SCREEN_KITS) noThrow(() => { const html = renderToStaticMarkup(React.createElement("svg", null, React.createElement(KitDrawing, { spec: fillKit(readScreenKit({ kit })), template: "lightShadow", sec: 2, frame: 60, uid: "e" }))); if (/NaN/.test(html)) throw new Error("NaN"); }, `empty ${kit}`);
 for (const p of POVS) for (const style of styles) noThrow(() => { const html = renderToStaticMarkup(React.createElement(PovView, { pov: p, template: style, frame: 50, kit: KIT_SAMPLES.chat_bn.kit })); if (/NaN/.test(html)) throw new Error("NaN"); }, `pov ${p} ${style}`);
 ok(drawn >= Object.keys(KIT_SAMPLES).length * styles.length * 3, `drew ${drawn} kit pictures`);
 

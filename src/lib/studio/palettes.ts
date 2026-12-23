@@ -31,7 +31,7 @@ export const PALETTES: Record<TemplateId, Palette[]> = mapWriting((w) => w.palet
 /** How many pieces a set may hold, by art style. The owner finds full sets cramped: keep them sparse. */
 export const MAX_PIECES: Record<TemplateId, number> = mapWriting((w) => w.maxPieces);
 
-export const palettesFor = (style: TemplateId): Palette[] => PALETTES[style] ?? PALETTES.flatCartoon;
+export const palettesFor = (style: TemplateId): Palette[] => PALETTES[style] ?? PALETTES.clay;
 
 /**
  * The wall and floor of every place: one hue family each, suited to the kind of place, and never the same

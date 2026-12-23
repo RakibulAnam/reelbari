@@ -18,7 +18,7 @@ import { CreatureDraw, HerdDraw, SPECIES, SwarmDraw, creatureFor, creatureSocket
 let failed = 0;
 const ok = (cond: unknown, what: string) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); if (!cond) failed++; };
 const noThrow = (what: string, fn: () => unknown) => { try { fn(); ok(true, what); } catch (e) { ok(false, `${what} (threw ${(e as Error).message})`); } };
-const STYLES = ["flatCartoon", "stickman", "notebookDoodle"];
+const STYLES = ["plain", "lightShadow", "notebookDoodle"];
 
 // ───────────── 1. catalogue ─────────────
 ok(SPECIES.length >= 40, `at least 40 species (${SPECIES.length})`);
@@ -44,7 +44,7 @@ for (const sp of SPECIES) for (const seed of [0, 3, 42]) for (const style of STY
       const fr = poseCreature(plan, { frame, gait: g, talk: frame % 2 ? 0.7 : 0, mood: frame === 23 ? "angry" : "neutral" });
       if (!finite(fr)) broken.push(`${sp.id}#${seed} ${g} f${frame}`);
       if (!fr.prims.length) empty.push(`${sp.id} ${g}`);
-      if (seed === 3 && style === "flatCartoon" && frame === 23 && JSON.stringify(poseCreature(plan, { frame, gait: g, talk: 0.7, mood: "angry" }).prims) !== JSON.stringify(poseCreature(creatureFor(sp.id, { seed, style }), { frame, gait: g, talk: 0.7, mood: "angry" }).prims)) nondet.push(`${sp.id} ${g}`);
+      if (seed === 3 && style === "plain" && frame === 23 && JSON.stringify(poseCreature(plan, { frame, gait: g, talk: 0.7, mood: "angry" }).prims) !== JSON.stringify(poseCreature(creatureFor(sp.id, { seed, style }), { frame, gait: g, talk: 0.7, mood: "angry" }).prims)) nondet.push(`${sp.id} ${g}`);
     } catch (e) { broken.push(`${sp.id} ${g} threw ${(e as Error).message}`); }
   }
 }
@@ -57,7 +57,7 @@ for (const sp of SPECIES) for (const style of STYLES) {
   catch (e) { svgBad.push(`${sp.id}/${style} threw ${(e as Error).message}`); }
 }
 ok(!svgBad.length, `every species draws to SVG in the three pens${svgBad.length ? `; ${svgBad.slice(0, 5).join(" | ")}` : ""}`);
-ok(creatureFor("cow", { style: "toonWorld" }).notes.some((n) => /Toon World/.test(n)), "Toon World notes the 2D fallback");
+ok(creatureFor("cow", { style: "retro3d" }).notes.some((n) => /3D style/.test(n)), "a 3D style is told it builds the animal itself");
 
 // ───────────── 3. variation ─────────────
 const varies = SPECIES.filter((s) => new Set([1, 2, 3, 4, 5, 6].map((seed) => creatureFor(s.id, { seed }).signature)).size < 4).map((s) => s.id);

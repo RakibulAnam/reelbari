@@ -2,7 +2,7 @@
  * Renders the first-person hands contact sheet (src/remotion/fp/sheet.tsx) as stills, one per page and art style:
  * every verb mid-act (three pages), the cloth cover beats (smear, loop, cutaway), the tutorials step by step (cha,
  * paper boat, lungi), prop families across seeds and arms from nine different POV people.
- *   npx tsx scripts/sheet-fp.ts [outDir] [page…] [--style=flatCartoon,notebookDoodle,stickman]
+ *   npx tsx scripts/sheet-fp.ts [outDir] [page…] [--style=rubberHose,notebookDoodle,lightShadow]
  *   npx tsx scripts/sheet-fp.ts [outDir] --reel=cha|paper_boat|lungi|<verb> [--style=…] [--lang=en]   an mp4 of it
  */
 import fs from "node:fs";
@@ -14,7 +14,7 @@ const args = process.argv.slice(2);
 const styleArg = args.find((a) => a.startsWith("--style="))?.slice("--style=".length);
 const reel = args.find((a) => a.startsWith("--reel="))?.slice("--reel=".length);
 const lang = args.find((a) => a.startsWith("--lang="))?.slice("--lang=".length) === "en" ? "en" : "bn";
-const styles = styleArg ? styleArg.split(",") : ["flatCartoon", "notebookDoodle", "stickman"];
+const styles = styleArg ? styleArg.split(",") : ["rubberHose", "notebookDoodle", "lightShadow"];
 const [outArg, ...only] = args.filter((a) => !a.startsWith("--"));
 const outDir = outArg || "test-videos/fp-sheet";
 const pages = only.length ? only.filter((p) => (FP_SHEET_PAGES as readonly string[]).includes(p)) : [...FP_SHEET_PAGES];
@@ -24,7 +24,7 @@ async function render() {
   const serveUrl = await bundleFixture(path.join(process.cwd(), "src", "remotion", "fp", "sheet-entry.ts"));
   fs.mkdirSync(outDir, { recursive: true });
   if (reel) {
-    for (const style of styleArg ? styles : ["flatCartoon"]) {
+    for (const style of styleArg ? styles : ["rubberHose"]) {
       const inputProps = { what: reel, style, lang };
       const composition = await selectComposition({ serveUrl, id: "FpReel", inputProps, timeoutInMilliseconds: 120_000 });
       const out = path.join(outDir, `${style}-${reel}.mp4`);

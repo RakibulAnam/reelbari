@@ -1,13 +1,12 @@
 import { fontStack, FONT_STACK } from "../fonts";
 import { graphemes } from "../text/graphemes";
 import type { ScreenKitId } from "./kitTypes";
-import { grey, lookOf, mix, type Style } from "./screenArt";
+import { lookOf, mix, type Style } from "./screenArt";
 
 /**
- * How UI is drawn in each art style (06 §2: overlays "drawn in ink" in Stickman and Notebook Doodle so they match).
- *  - toon (Toon World): rounded, saturated, a thin navy outline and a soft shadow;
- *  - flat (Flat Cartoon): flat colour, bold dark outlines;
- *  - stick (Stickman): black ink on white, everything grey except one red accent for what matters;
+ * How UI is drawn in each art style (06 §2: overlays "drawn in ink" in Notebook Doodle so they match).
+ *  - toon: rounded, saturated, a thin navy outline and a soft shadow;
+ *  - flat: flat colour, bold dark outlines;
  *  - ink (Notebook Doodle): blue ballpoint lines on paper, colours as pale washes, a hand wobble on every line.
  * And each kit's own made-up THEME (colours of an app that reads as "a chat app", never a real one's).
  */
@@ -33,8 +32,6 @@ export type UiLook = {
 export function uiLook(template: string): UiLook {
   const L = lookOf(template);
   switch (L.style) {
-    case "stick":
-      return { style: "stick", ink: "#1d1b1a", line: 4, paper: "#fbf8f1", font: FONT_STACK, display: fontStack("anek"), wobble: 1.6, shadow: false, round: 0.8, outline: true };
     case "ink":
       return { style: "ink", ink: "#2f5fc6", line: 3.5, paper: "#fbf6ea", font: FONT_STACK, display: fontStack("baloo"), wobble: 2.6, shadow: false, round: 1, outline: true };
     case "flat":
@@ -44,14 +41,9 @@ export function uiLook(template: string): UiLook {
   }
 }
 
-/** the RED that survives in Stickman (decline, live dots, breaking bands, errors) */
-export const STICK_ACCENT = "#d83a2e";
-const KEEP_RED = new Set(["#ef4444", "#e0393e", "#d83a2e", "#b3122e", "#e11d48", "#dc2626"]);
-
-/** a colour as the style paints it: greys in Stickman (red kept), a pale wash in Doodle, itself otherwise */
+/** a colour as the style paints it: a pale wash in Doodle, itself otherwise */
 export function paintOf(L: UiLook, c: string, keepAccent = false): string {
   if (!/^#[0-9a-fA-F]{6}$/.test(c)) return c;
-  if (L.style === "stick") return KEEP_RED.has(c.toLowerCase()) ? STICK_ACCENT : keepAccent ? "#34302c" : grey(c);
   if (L.style === "ink") return mix(c, L.paper, keepAccent ? 0.35 : 0.62);
   return c;
 }
@@ -61,7 +53,7 @@ export function textOn(L: UiLook, fill: string): string {
   if (L.style === "ink") return L.ink;
   const n = /^#[0-9a-fA-F]{6}$/.test(fill) ? parseInt(fill.slice(1), 16) : 0xffffff;
   const y = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-  return y < 0.58 ? "#ffffff" : L.style === "stick" ? "#1d1b1a" : "#1d1b2e";
+  return y < 0.58 ? "#ffffff" : "#1d1b2e";
 }
 
 /** a kit's made-up app colours */

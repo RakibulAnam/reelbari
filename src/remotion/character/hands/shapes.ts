@@ -22,7 +22,7 @@ export const HAND_KINDS = [
   "claw", "hook", "spherical", "lateral", "ok", "salute",
 ] as const;
 export type HandKind = (typeof HAND_KINDS)[number];
-export const HAND_STYLES = ["flat", "doodle", "stick"] as const;
+export const HAND_STYLES = ["flat", "doodle"] as const;
 export type HandStyle = (typeof HAND_STYLES)[number];
 
 /** a finger: how far it folds into the palm (0..1) and how far it fans out towards the thumb (degrees, + = thumb side) */
@@ -101,30 +101,23 @@ export function readHandKind(raw: unknown): HandKind {
 }
 export const readHandStyle = (raw: unknown): HandStyle => handOf(raw);
 
-/** The curl of [thumb, index, middle, ring, little], 0..1, for a 3D five-finger rig (Toon World) to bend its bones by. */
-export function fingerCurls(kind: HandKind | string): [number, number, number, number, number] {
-  const d = HANDS[readHandKind(kind)];
-  return [d.thumb.curl, ...d.fingers.map((x) => x.curl)] as [number, number, number, number, number];
-}
-
 // ───────────── geometry ─────────────
 export type HP = { x: number; y: number };
 /** a finger or thumb as a polyline (hand frame) and its width */
 export type Seg = { pts: HP[]; w: number };
 /**
  * A hand shape ready to draw: x = u (along the forearm), y = v (towards the thumb), wrist at the origin.
- *  - palm: the palm outline (null in styles that draw no palm);
+ *  - palm: the palm outline;
  *  - ext: fingers that stand out past the knuckles, drawn as one silhouette with the palm;
  *  - curled: fingers folded over the palm, drawn in front of it (and in front of a held thing: the grip);
  *  - thumb, and whether it lies across the front of the hand;
- *  - dot: the stickman's hand is a dot with lines for the fingers that stand out;
  *  - grip: where a held thing sits; tip: the tip of the pointing finger (for a button press, a lip shush);
  *  - size: the hand's reach (for a style's line weights).
  */
 export type HandGeo = {
   kind: HandKind; style: HandStyle;
-  palm: string | null; ext: Seg[]; curled: Seg[]; thumb: Seg | null; thumbFront: boolean;
-  dot: number; grip: HP; tip: HP | null; size: number;
+  palm: string; ext: Seg[]; curled: Seg[]; thumb: Seg | null; thumbFront: boolean;
+  grip: HP; tip: HP | null; size: number;
 };
 
 const KNUCKLE = 22;
@@ -157,7 +150,6 @@ function thumbPts(th: Thumb, k: number): HP[] {
 const STYLE_K: Record<HandStyle, { finger: number; thumb: number; len: number }> = {
   flat: { finger: 8, thumb: 9, len: 1 },
   doodle: { finger: 6.5, thumb: 7.5, len: 1 },
-  stick: { finger: 4.5, thumb: 4.5, len: 0.85 },
 };
 
 /** One phase of a shape's wiggle: the extra wrist turn (degrees) and finger curl it adds at `sec` seconds. */
@@ -195,13 +187,9 @@ export function handShape(kind: HandKind | string, style: HandStyle | string = "
   if (def.grip) grip = fy({ x: def.grip[0], y: def.grip[1] });
   else if (k === "pinch" || k === "writing" || k === "ok") { const a = th.pts[2], b = (ext[0] ?? curled[0]).pts[2]; grip = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
   else grip = fy({ x: 17, y: 0 });
-  if (st === "stick") {
-    // the stickman: a dot for the hand, lines only for what stands out (a pointing finger, a thumb up, a spread hand)
-    return { kind: k, style: st, palm: null, ext: ext.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: p.x - 6, y: p.y * 0.8 })) })), curled: [], thumb: def.thumb.angle > 40 || k === "thumbs_up" || k === "thumbs_down" ? th : null, thumbFront: false, dot: ext.length ? 9 : 11, grip, tip, size: 22 };
-  }
   // the palm: narrow at the wrist, widest across the knuckles
   const palm = [
     `M0 ${-10 * flip}`, `Q-4 0 0 ${10 * flip}`, `L${KNUCKLE - 3} ${13 * flip}`, `Q${KNUCKLE + 3} 0 ${KNUCKLE - 3} ${-13 * flip}`, "Z",
   ].join(" ");
-  return { kind: k, style: st, palm, ext, curled, thumb: th, thumbFront, dot: 0, grip, tip, size: 26 };
+  return { kind: k, style: st, palm, ext, curled, thumb: th, thumbFront, grip, tip, size: 26 };
 }

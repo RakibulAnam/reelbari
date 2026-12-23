@@ -95,7 +95,3 @@ export function solveFig(p0: Pose, D: Dims): FigSolved {
   const knF = add(hpF, dir(p.legF[0], D.thigh)), ftF = add(knF, dir(p.legF[1], D.shin));
   return { hip, chest, neck, head, headRot, shN, elN, haN, shF, elF, haF, hpN, knN, ftN, hpF, knF, ftF, pose: p };
 }
-/** a point `t` (0..2: 1 the knee or elbow, 2 the foot or hand) along a two-bone limb */
-export const along = (a: P, b: P, c: P, t: number): P => (t <= 1 ? { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t } : { x: b.x + (c.x - b.x) * Math.min(1, t - 1), y: b.y + (c.y - b.y) * Math.min(1, t - 1) });
-/** a point on the torso: `h` up from the hip along the spine, `fwd` forward of it, in the pose's lean */
-export const onTorso = (s: FigSolved, h: number, fwd = 0): P => add(s.hip, rot({ x: fwd, y: -h }, s.pose.lean));

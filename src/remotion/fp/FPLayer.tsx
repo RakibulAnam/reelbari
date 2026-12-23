@@ -15,7 +15,7 @@ import { FP_H, FP_W, type FpScene, type FpSide } from "./types";
  * step cards and result shot, all in one art style's pen. It draws what `fpFrame` solves and decides nothing, so
  * a still and a render of the same plan always agree.
  *
- *   <FPLayer plan={planFp(scene)} style="flatCartoon" />            inside a Remotion composition (uses the frame)
+ *   <FPLayer plan={planFp(scene)} style="plain" />            inside a Remotion composition (uses the frame)
  *   <FPLayer plan={plan} style="notebookDoodle" sec={1.4} />        a still at a moment (the contact sheet)
  */
 
@@ -49,7 +49,7 @@ const Ground: React.FC<{ pen: Pen; surface: FpPlan["surface"]; seed: number }> =
         <rect x={-600} y={-600} width={FP_W + 1200} height={FP_H + 1200} fill={pen.style === "flat" ? "#b88a5a" : pen.paper} />
         {paperLines}
         <Ink pen={pen} d={`M60 ${TABLE_Y - 200} H${FP_W - 60} L${FP_W + 500} ${FP_H + 600} H-500 Z`} c={mat} />
-        {pen.style !== "stick" ? Array.from({ length: 24 }, (_, i) => <path key={i} d={`M${-120 + i * 60} ${FP_H + 40} L${60 + i * 40} ${TABLE_Y - 200}`} stroke={pen.style === "flat" ? shadeC(mat, 0.2) : pen.ink} strokeWidth={3} opacity={0.35} />) : null}
+        {Array.from({ length: 24 }, (_, i) => <path key={i} d={`M${-120 + i * 60} ${FP_H + 40} L${60 + i * 40} ${TABLE_Y - 200}`} stroke={pen.style === "flat" ? shadeC(mat, 0.2) : pen.ink} strokeWidth={3} opacity={0.35} />)}
         {pen.style === "flat" ? Array.from({ length: 10 }, (_, i) => <path key={`h${i}`} d={`M-200 ${TABLE_Y - 200 + i * 150} H${FP_W + 200}`} stroke="#c0392b" strokeWidth={8} opacity={(i + seed) % 4 === 0 ? 0.35 : 0} />) : null}
       </g>
     );
@@ -137,7 +137,7 @@ const Stream: React.FC<{ pen: Pen; s: FpFrame["streams"][number]; sec: number }>
   const mid = { x: (s.from.x + s.to.x) / 2 + 6 * Math.sin(sec * 20), y: (s.from.y + s.to.y) / 2 };
   const d = `M${f1(s.from.x)} ${f1(s.from.y)} Q${f1(mid.x - 20)} ${f1(mid.y)} ${f1(s.to.x)} ${f1(s.to.y)}`;
   if (s.bits) {
-    return <g>{Array.from({ length: 9 }, (_, i) => { const u = ((i / 9) + sec * 2.4) % 1; return <circle key={i} cx={s.from.x + (s.to.x - s.from.x) * u + Math.sin(i * 3) * 8} cy={s.from.y + (s.to.y - s.from.y) * u} r={6} fill={pen.style === "stick" ? pen.ink : s.color} />; })}</g>;
+    return <g>{Array.from({ length: 9 }, (_, i) => { const u = ((i / 9) + sec * 2.4) % 1; return <circle key={i} cx={s.from.x + (s.to.x - s.from.x) * u + Math.sin(i * 3) * 8} cy={s.from.y + (s.to.y - s.from.y) * u} r={6} fill={s.color} />; })}</g>;
   }
   return (
     <g>
@@ -176,7 +176,7 @@ const Counter: React.FC<{ pen: Pen; n: number; lang: "bn" | "en" }> = ({ pen, n,
 export type FPLayerProps = {
   /** a plan (planFp) or a scene to plan */
   plan?: FpPlan; scene?: Partial<FpScene>;
-  /** the art style: flatCartoon | notebookDoodle | stickman (toonWorld draws with the flat pen) */
+  /** the art style (every style but the doodle draws with the flat pen in its own colours) */
   style: string;
   /** a fixed moment (seconds); absent = the composition's current frame */
   sec?: number;

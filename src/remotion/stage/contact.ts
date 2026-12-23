@@ -21,7 +21,7 @@ import { airborne } from "./airborne";
  * the floor, a dropped glass, a door slammed, a knock, a foot stamping, a bang written on screen.
  *
  * Effects and sound are driven by these frames, not by guessed times: the stages draw their impact symbols on the
- * contact frame, and the sound layer plays its impact on the same frame, so the 2D stage, Toon World and the
+ * contact frame, and the sound layer plays its impact on the same frame, so the 2D stage, the 3D stage and the
  * audio can never drift apart. The frames come from the very same timing the picture uses (action.ts shares its
  * aim and flight maths with actionContacts), so a symbol lands where the picture shows the hit.
  *

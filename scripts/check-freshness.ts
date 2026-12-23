@@ -175,7 +175,7 @@ async function main() {
       let hits = 0, nearHits = 0;
       for (let i = 0; i < 300; i++) {
         const from = samples[i % samples.length];
-        const x = reel(`Sim ${i}`, SceneTimelineSchema.parse({ ...clone(from), template: "flatCartoon" }));
+        const x = reel(`Sim ${i}`, SceneTimelineSchema.parse({ ...clone(from), template: "rubberHose" }));
         const fam = families[Math.floor(r() * families.length)];
         const st = { ...x.st, sets: x.st.sets.map((p) => ({ ...p, light: fam as Staging["sets"][number]["light"] })) } as Staging;
         const kind = kinds[Math.floor(r() * kinds.length)];

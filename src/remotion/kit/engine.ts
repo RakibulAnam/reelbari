@@ -16,7 +16,7 @@ import { ENGINE_LICENCE, STYLE_IDS, readRecord, type KitRecord } from "./record"
  */
 
 /** Everything engine-drawn exists in every style: the 2D styles share the piece art (pieces.tsx) and the rig,
- *  and Toon World has its own builder for every piece (stage3d/world.ts). scripts/check-kit.ts verifies this. */
+ *  and the 3D styles have a builder for every piece (stage3d/pieces3.ts). scripts/check-kit.ts verifies this. */
 const ALL = [...STYLE_IDS];
 
 type Extra = { bn?: string; tags?: string[]; years?: { from?: number; to?: number | null }; eras?: string[]; regions?: string[]; sockets?: string[]; states?: string[]; aliases?: string[]; priority?: "P0" | "P1" | "P2" };

@@ -150,7 +150,7 @@ const LLM_JSON_SCHEMA = {
             type: "array",
             maxItems: 3,
             items: numberObj(
-              { who: { type: "string", description: "a character id from `characters` (3D Toon World) or a built-in cast id" }, mood: { type: "string", enum: [...MOODS] }, pose: { type: "string", enum: [...POSES] } },
+              { who: { type: "string", description: "a character id from `characters` or a built-in cast id" }, mood: { type: "string", enum: [...MOODS] }, pose: { type: "string", enum: [...POSES] } },
               ["who", "mood", "pose"],
             ),
           },

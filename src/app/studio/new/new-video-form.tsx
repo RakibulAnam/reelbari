@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ArrowRight, BookOpen, Clapperboard, Flower2, Gamepad2, Loader2, MessageCircle, Moon, PencilLine, Sparkles, PersonStanding, Shapes, Volume2, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Clapperboard, Flower2, Gamepad2, Loader2, Moon, PencilLine, Sparkles, Shapes, Volume2, VolumeX, Zap } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthSheet } from "@/components/auth/auth-sheet";
@@ -18,23 +18,17 @@ import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "@/remotion/meta";
 import { canonicalTemplate, LAUNCH_TEMPLATES, TEMPLATE_INFO, type AspectRatio, type Language } from "@/remotion/schema";
 
 const ICONS: Record<(typeof LAUNCH_TEMPLATES)[number], typeof BookOpen> = {
-  "flatCartoon": MessageCircle,
-  "toonWorld": BookOpen,
-  "notebookDoodle": PencilLine,
-  "stickman": PersonStanding,
   "clay": Shapes,
   "lightShadow": Moon,
   "nakshiKantha": Flower2,
   "rubberHose": Clapperboard,
   "halftoneComic": Zap,
   "retro3d": Gamepad2,
+  "notebookDoodle": PencilLine,
 };
 
 
 const DRAFT_KEY = "reelbari:draft";
-/** Showcase reels per art style: the sample plus two variations (see src/remotion/showcase.ts). */
-const SHOWCASE_COUNT = 3;
-const showcaseSrc = (id: string, v: number, ext: "mp4" | "jpg") => `/showcase/${id}${v ? `-v${v + 1}` : ""}-9x16.${ext}`;
 type Draft = { template: string; topic: string; aspectRatio: AspectRatio; language: Language; seconds: number; as?: InputAs; from?: StoryFrom; genres?: Genre[]; storySeconds?: StorySeconds; savedAt: number };
 
 export function NewVideoForm({
@@ -99,11 +93,9 @@ export function NewVideoForm({
 
 
   const [reduceMotion, setReduceMotion] = useState(false);
-  const [variant, setVariant] = useState(0);
   // the sample reel plays with sound once the visitor turns it on (one setting for the whole site)
   const [sound, toggleSound] = useSound();
   const sample = useRef<HTMLVideoElement | null>(null);
-  useEffect(() => setVariant(0), [template]);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     setReduceMotion(mq.matches);
@@ -356,7 +348,7 @@ export function NewVideoForm({
                   )}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/showcase/${id}-9x16.jpg`} alt="" className="aspect-[4/5] w-full rounded-[12px] bg-screen object-cover object-top" />
+                  <img src={`/showcase/${id}-9x16.jpg`} alt="" className="aspect-[4/5] w-full rounded-[12px] bg-screen object-cover object-bottom" />
                   <div className="mt-2 flex items-center gap-1.5 px-0.5 text-[14px] font-semibold leading-tight sm:text-[15px]">
                     <Icon className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" /> {TEMPLATE_INFO[id].name.replace("3D ", "")}
                   </div>
@@ -374,16 +366,16 @@ export function NewVideoForm({
             <div className="mx-auto w-full max-w-[260px] overflow-hidden rounded-[26px] border-[4px] border-ink bg-screen">
               {reduceMotion ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={showcaseSrc(template, variant, "jpg")} alt="" className="aspect-[9/16] w-full object-cover" />
+                <img src={`/showcase/${template}-9x16.jpg`} alt="" className="aspect-[9/16] w-full object-cover" />
               ) : (
                 <video
-                  key={`${template}-${variant}`}
+                  key={template}
                   ref={(el) => { sample.current = el; if (el) playSample(el, sound); }}
-                  src={showcaseSrc(template, variant, "mp4")}
-                  poster={showcaseSrc(template, variant, "jpg")}
+                  src={`/showcase/${template}-9x16.mp4`}
+                  poster={`/showcase/${template}-9x16.jpg`}
                   muted={!sound}
                   playsInline
-                  onEnded={() => setVariant((v) => (v + 1) % SHOWCASE_COUNT)}
+                  loop
                   aria-hidden="true"
                   className="aspect-[9/16] w-full object-cover"
                 />
@@ -398,22 +390,9 @@ export function NewVideoForm({
                 </button>
               </div>
             )}
-            {/* every style is a look, not one video: the examples differ in story, place, colours and characters */}
-            <div className="mt-3 flex justify-center gap-2">
-              {Array.from({ length: SHOWCASE_COUNT }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setVariant(i)}
-                  aria-label={`Example ${i + 1} of ${SHOWCASE_COUNT}`}
-                  aria-pressed={variant === i}
-                  className={cn("h-3 w-3 rounded-full border-2 border-ink", variant === i ? "bg-ink" : "bg-transparent")}
-                />
-              ))}
-            </div>
             <p className="mt-3 text-center text-[19px] font-bold text-ink">{TEMPLATE_INFO[template].name}</p>
             <p className="mt-1 text-center text-[14px] leading-snug text-ink/75">{TEMPLATE_INFO[template].description}</p>
-            <p className="mt-2 text-center text-[13px] font-semibold text-ink/70">Example {variant + 1} of {SHOWCASE_COUNT}. Your reel gets its own story, places, colours and characters.</p>
+            <p className="mt-2 text-center text-[13px] font-semibold text-ink/70">One example. Your reel gets its own story, places, colours and characters.</p>
           </div>
         </div>
       </div>

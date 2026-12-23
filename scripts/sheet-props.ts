@@ -2,7 +2,7 @@
  * Contact sheets of the prop system (MASTER item 27): every prop in the catalogue drawn by PropDraw straight to SVG
  * (react-dom/server) and rasterised with sharp. Look at them: props should differ between seeds of one prop, read
  * at a glance, and keep each style's pen.
- *   npx tsx scripts/sheet-props.ts [--out test-videos/props] [--only kettle,kolshi] [--styles flatCartoon,stickman]
+ *   npx tsx scripts/sheet-props.ts [--out test-videos/props] [--only kettle,kolshi] [--styles rubberHose,lightShadow]
  * Sheets written:
  *   catalogue-<style>.png   every prop once
  *   seeds.png               Bangla props × six seeds (six reels)
@@ -22,10 +22,10 @@ import { PROPS, PropDraw, propFor, type PropOpts, type PropPlan } from "../src/r
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] ?? "" : undefined; };
 const out = arg("out") ?? "test-videos/props";
 const only = arg("only")?.split(",").map((s) => s.trim()).filter(Boolean);
-const styles = arg("styles")?.split(",") ?? ["flatCartoon", "stickman", "notebookDoodle"];
+const styles = arg("styles")?.split(",") ?? ["plain", "lightShadow", "notebookDoodle"];
 const C = 220;
 let n = 0;
-const BG: Record<string, string> = { flatCartoon: "#dfe9f2", stickman: "#f3f2ee", notebookDoodle: "#fbf6e6" };
+const BG: Record<string, string> = { rubberHose: "#dfe9f2", lightShadow: "#f3f2ee", notebookDoodle: "#fbf6e6" };
 
 function cell(plan: PropPlan, label: string, style: string, o: { frame?: number; anchor?: "base" | "grip" } = {}): string {
   const pad = 22, inner = C - pad * 2 - 26;
@@ -55,7 +55,7 @@ const P = (what: string, o: PropOpts = {}) => propFor(what, { seed: 7, ...o });
   for (const style of styles) await sheet(`catalogue-${style}.png`, ids.map((id) => cell(P(id, { style }), id, style)), 14);
   // 2. one prop in six reels
   const seedIds = only ?? ["cha_cup", "kettle", "kolshi", "hari", "tiffin", "umbrella", "hand_fan", "plastic_chair", "khat", "almirah", "rickshaw", "basket", "tin_trunk", "hurricane", "book", "mishti", "biryani", "dingi"];
-  await sheet("seeds.png", seedIds.flatMap((id) => [1, 2, 3, 4, 5, 6].map((seed) => cell(propFor(id, { seed }), `${id} #${seed}`, "flatCartoon"))), 6);
+  await sheet("seeds.png", seedIds.flatMap((id) => [1, 2, 3, 4, 5, 6].map((seed) => cell(propFor(id, { seed }), `${id} #${seed}`, "plain"))), 6);
   // 3. states
   const st: [string, string][] = [
     ["umbrella", "open"], ["umbrella", "closed"], ["umbrella", "wet, open"], ["tin_trunk", "open"], ["tin_trunk", "old"], ["laptop", "open"], ["laptop", "closed"],
@@ -65,13 +65,13 @@ const P = (what: string, o: PropOpts = {}) => propFor(what, { seed: 7, ...o });
     ["rice_plate", "eaten"], ["gift_box", "open"], ["gift_box", "wrapped"], ["magic_wand", "glowing"], ["rickshaw", "folded"], ["rickshaw", "dirty"], ["bucket", "dirty"], ["kolshi", "wet"],
     ["ceiling_fan", "on"], ["newspaper", "folded"], ["harmonium", "open"], ["mat", "folded"],
   ];
-  await sheet("states.png", st.map(([id, s]) => cell(propFor(id, { seed: 3, state: s }), `${id}: ${s}`, "flatCartoon")), 7);
+  await sheet("states.png", st.map(([id, s]) => cell(propFor(id, { seed: 3, state: s }), `${id}: ${s}`, "plain")), 7);
   // 4. era swaps
   const years = [1905, 1971, 1995, 2003, 2024];
-  await sheet("era.png", ["phone", "mobile phone", "light", "tv", "computer", "fan", "chair", "music", "iron"].flatMap((w) => years.map((y) => { const p = propFor(w, { seed: 5, era: y }); return cell(p, `${w} ${y} → ${p.id}`, "flatCartoon"); })), 5);
+  await sheet("era.png", ["phone", "mobile phone", "light", "tv", "computer", "fan", "chair", "music", "iron"].flatMap((w) => years.map((y) => { const p = propFor(w, { seed: 5, era: y }); return cell(p, `${w} ${y} → ${p.id}`, "plain"); })), 5);
   // 5. words
   const phrases = ["a red umbrella", "ভাঙা কাপ", "old tin trunk", "চায়ের কেতলি", "lit hurricane lantern", "মাটির কলসি", "a blue plastic chair", "খোলা বই", "burning newspaper", "দুধ চা", "wet gamchha", "জ্বলন্ত মোমবাতি", "golden crown", "রিকশা", "steaming biryani", "হাতপাখা", "a dirty football", "নৌকা", "empty glass", "spaceship"];
-  await sheet("words.png", phrases.map((w) => cell(propFor(w, { seed: 9 }), w, "flatCartoon")), 5);
+  await sheet("words.png", phrases.map((w) => cell(propFor(w, { seed: 9 }), w, "plain")), 5);
   // 6. held at the grip, in the three styles
   const held = ["cha_cup", "kettle", "umbrella", "lathi", "smartphone", "hand_fan", "book", "hurricane", "sickle", "ektara", "broom", "mic".replace("mic", "microphone")];
   await sheet("held.png", styles.flatMap((style) => held.map((id) => cell(propFor(id, { seed: 2, style }), `${id} grip`, style, { anchor: "grip" }))), held.length);

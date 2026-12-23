@@ -5,8 +5,8 @@ import type { Visual } from "../schema";
 /**
  * Draws an explainer visual (a number, bars, a line, a donut, a pictogram, a timeline, versus, a process, a ranked
  * card, kinetic text, a scale comparison or an illustrative map) inside a box, animated from the scene's start.
- * Every art style uses this one renderer with its own look (`VisualLook`): Stickman ink on paper, Sketchbook
- * ballpoint, Flat paint, the 3D style as a toon board. Motion follows explainer practice:
+ * Every art style uses this one renderer with its own look (`VisualLook`): Notebook Doodle ballpoint,
+ * Halftone Comic print, a 3D style as a board. Motion follows explainer practice:
  * nothing moves linearly, entrances overshoot a little, values count up, one focus colour, the rest muted.
  */
 export type VisualLook = {

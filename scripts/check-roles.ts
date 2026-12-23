@@ -17,14 +17,14 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BOTTOMS, EXTRAS, HAIRS, TOPS } from "../src/remotion/vocab";
-import { POSES, solve, type Pose } from "../src/remotion/stage/rig";
+import { POSES, solve } from "../src/remotion/stage/rig";
 import { CONTACT_KINDS } from "../src/remotion/stage/contact";
 import { VFX_KINDS } from "../src/remotion/stage/types";
 import { SFX_IDS } from "../src/lib/sound/sfx";
 import {
-  GESTURE_NAMES, HAND_KINDS, HAND_STYLES, HandArt, PROP_GRIPS, fingerCurls, gesturePose, gripFor, handFrame, handShape, placeProp, readGesture, readHandKind, readProp, readSocket,
+  GESTURE_NAMES, HAND_KINDS, HAND_STYLES, PROP_GRIPS, gesturePose, gripFor, handFrame, handShape, readGesture, readHandKind, readProp, readSocket,
 } from "../src/remotion/character/hands";
-import { MOTIONS, MOTION_EVENT_KINDS, PROP_ART, RoleProp, ROLES, ROLE_BY_ID, RoleFigure, castRole, checkRoleUse, motionAt, motionEvents, readRole, roleFrame, withAction } from "../src/remotion/character/roles";
+import { MOTIONS, MOTION_EVENT_KINDS, PROP_ART, RoleProp, ROLES, ROLE_BY_ID, castRole, checkRoleUse, motionAt, motionEvents, readRole, roleFrame, withAction } from "../src/remotion/character/roles";
 import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 
 let failed = 0, passed = 0;
@@ -38,15 +38,13 @@ for (const junk of [undefined, null, 4, {}, "", "spaceship", "THUMB"]) {
   ok(!threw, `junk hand words never throw (${JSON.stringify(junk)})`);
 }
 ok(readHandKind("নমস্কার") === "namaste" && readHandKind("thumb") === "thumbs_up" && readHandKind("power") === "grip_cylinder", "hand aliases resolve, Bangla included");
-let allFinite = true, rendered = 0;
+let allFinite = true;
 for (const k of HAND_KINDS) for (const st of HAND_STYLES) {
   const g = handShape(k, st, { sec: 0.4 });
   const pts = [...g.ext, ...g.curled, ...(g.thumb ? [g.thumb] : [])].flatMap((s) => s.pts);
   if (!pts.every((p) => fin(p.x) && fin(p.y)) || !fin(g.grip.x) || !fin(g.grip.y)) allFinite = false;
-  try { const html = renderToStaticMarkup(React.createElement("svg", null, React.createElement(HandArt, { geo: g, frame: handFrame({ x: 0, y: 0 }, 30), skin: "#c98e62" }))); if (html.includes("<path") || html.includes("<circle")) rendered++; } catch { /* counted below */ }
 }
 ok(allFinite, "every hand shape in every style has finite geometry");
-ok(rendered === HAND_KINDS.length * HAND_STYLES.length, `every hand shape renders in every style (${rendered}/${HAND_KINDS.length * HAND_STYLES.length})`);
 const fist = handShape("fist", "flat"), point = handShape("point", "flat"), open = handShape("open", "flat");
 ok(fist.curled.length === 4 && fist.ext.length === 0 && fist.thumbFront, "a fist folds all four fingers over the palm, thumb across");
 ok(point.ext.length === 1 && !!point.tip && point.tip.x >= 38, "a point leaves only the index out, with a tip");
@@ -54,10 +52,8 @@ ok(open.ext.length === 4 && open.curled.length === 0, "an open hand has four str
 const up = handShape("thumbs_up", "flat").thumb!.pts[2], down = handShape("thumbs_down", "flat").thumb!.pts[2];
 ok(up.y > 20 && down.y < -20, "thumbs-up's thumb stands to the thumb side, thumbs-down's to the other");
 ok(handShape("grip_cylinder", "flat").curled.length === 4, "a power grip folds its fingers in front (round the held thing)");
-ok(handShape("fist", "stick").palm === null && handShape("fist", "stick").dot > 0, "the stickman's fist is a dot");
 const pinch = handShape("pinch", "flat");
 ok(Math.hypot(pinch.thumb!.pts[2].x - pinch.grip.x, pinch.thumb!.pts[2].y - pinch.grip.y) < 12, "a pinch holds at its thumb tip");
-ok(fingerCurls("fist").length === 5 && fingerCurls("open").every((c) => c < 0.1) && fingerCurls("fist")[1] === 1, "finger curls for a 3D rig");
 // the frame: a hanging forearm puts the thumb side forward, a level forearm puts it up
 const hang = handFrame({ x: 0, y: 0 }, 0), level = handFrame({ x: 0, y: 0 }, 90);
 ok(hang.v.x > 0.99 && level.v.y < -0.99 && level.u.x > 0.99, "hand frame: thumb forward when the arm hangs, up when the forearm is level");
@@ -69,28 +65,10 @@ ok(readProp("লাঠি") === "lathi" && readProp("Gamcha") === "gamchha" && r
 ok(gripFor("basket").socket === "head-carry" && gripFor("kolshi").socket === "hip" && gripFor("gamchha").socket === "shoulder" && gripFor("net").socket === "both", "props default to their socket");
 ok(gripFor("net", null, "shoulder").socket === "shoulder" && gripFor("gamchha", null, "hand.r").hand === "grip_cylinder", "a socket can be overridden; a worn thing taken in hand gets a grip");
 ok(gripFor("net", { holds: [{ prop: "net", socket: "shoulder" }] }).socket === "shoulder", "a role's hold moves the prop");
-const pose = (armN: [number, number], armF: [number, number] = [-6, 2]): Pose => ({ ...STAND, armN, armF });
-const at = (prop: string, p: Pose) => placeProp(gripFor(prop), solve(p), p);
-const wrap = (d: number) => ((d % 360) + 540) % 360 - 180;
-const caneHang = at("cane", pose([6, 0])), lathiHang = at("lathi", pose([6, 0]));
-ok(Math.abs(Math.abs(wrap(caneHang.rot)) - 90) < 25, `a cane lies across the fist of a hanging arm (rot ${caneHang.rot.toFixed(0)})`);
-ok(Math.abs(Math.abs(wrap(lathiHang.rot)) - 180) < 40, `a lathi carried at the side points down along the leg (rot ${lathiHang.rot.toFixed(0)})`);
-ok(Math.abs(wrap(at("umbrella", pose([60, 90])).rot)) < 15, "an umbrella held with a level forearm has its canopy up");
-ok([pose([6, 12]), pose([150, 196]), pose([60, 170])].every((p) => at("cup", p).rot === 0 && at("tray", p).rot === 0), "a cup and a tray stay level whatever the arm does");
-{
-  const p = STAND, s = solve(p), b = at("basket", p), k = at("kolshi", p), lt = at("lathi", pose([6, 0]));
-  ok(b.y < s.head.y - 70 && Math.abs(b.x - s.head.x) < 30, "a basket rides the crown of the head");
-  ok(Math.hypot(k.x - s.hpN.x, k.y - s.hpN.y) < 60, "a kolshi sits at the hip");
-  ok(Math.hypot(lt.x - s.haN.x, lt.y - s.haN.y) < 30 && lt.hand === "N", "a held prop sits in the hand");
-  const n = placeProp(gripFor("oar"), s, p);
-  ok(n.hand === "both" && Math.abs(n.x - (s.haN.x + s.haF.x) / 2) < 25, "a two-hand prop sits between the hands");
-  const far = placeProp(gripFor("tasbih", null, "hand.l"), s, p), ek = placeProp(gripFor("ektara"), s, p);
-  ok(far.hand === "F" && far.behind && ek.hand === "F" && !ek.behind, "a far-hand prop goes behind the body, an instrument held out in front does not");
-}
 ok(Object.keys(PROP_GRIPS).every((id) => !!PROP_ART[id]), `every gripped prop has art (${Object.keys(PROP_GRIPS).filter((id) => !PROP_ART[id]).join(",") || "all"})`);
 let propsRender = 0;
 for (const id of Object.keys(PROP_ART)) for (const st of HAND_STYLES) try { renderToStaticMarkup(React.createElement("svg", null, React.createElement(RoleProp, { id, style: st, state: { open: 0.7, tilt: 0.5 } }))); propsRender++; } catch { /* counted */ }
-ok(propsRender === Object.keys(PROP_ART).length * 3, "every prop renders in every style");
+ok(propsRender === Object.keys(PROP_ART).length * HAND_STYLES.length, "every prop renders in every style");
 
 // ───────────── gestures ─────────────
 ok(readGesture("সালাম") === "salam" && readGesture("pray") === "dua" && readGesture("dance") === null, "gesture words resolve");
@@ -188,17 +166,6 @@ ok(castRole("teacher", 3, "x", { gender: "female" })!.gender === "female" && cas
   let junkOk = true; try { roleFrame(tea, NaN, { action: { start: NaN } }); roleFrame(tea, -5, { fps: 0 }); } catch { junkOk = false; }
   ok(junkOk, "roleFrame never throws on bad times");
 }
-// every role renders in every style, idle and mid-action
-let figs = 0, figFail: string[] = [];
-for (const r of ROLES) for (const t of ["flatCartoon", "notebookDoodle", "stickman"]) {
-  const inst = castRole(r, 7, r.id)!;
-  try {
-    for (const sec of [0.3, 1.2]) renderToStaticMarkup(React.createElement("svg", null, React.createElement(RoleFigure, { inst, template: t, sec, action: sec > 1 ? { start: 0.8 } : null })));
-    figs++;
-  } catch (e) { figFail.push(`${r.id}/${t}: ${(e as Error).message.slice(0, 60)}`); }
-}
-ok(!figFail.length, `every role renders in every style (${figs}; ${figFail.slice(0, 3).join(" | ")})`);
-
 // ───────────── old reels ─────────────
 ok(JSON.stringify(stageGolden()) === JSON.stringify(JSON.parse(readFileSync(GOLDEN_FILE, "utf8"))), "old reels: the stage-golden fingerprint is unchanged");
 

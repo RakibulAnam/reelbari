@@ -63,13 +63,13 @@ const noThrow = (f: () => unknown) => { try { f(); return true; } catch (e) { co
 
 // ═════════════ the direction through the real contract ═════════════
 {
-  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8"));
+  const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
   const who = raw.characters[0].id as string;
   const plan = planDay({ seconds: 26, mood: "upbeat_pop", who });
   const dir = routineDirection(plan, { seed: 77 });
   const base = raw.scenes[0];
   const scenes = routineScenes(plan).map((s) => ({ ...base, ...s, audioUrl: null, audioDurationSec: null, words: null, sounds: [], visual: null, screen: undefined, speaker: null, narrated: true }));
-  const t0 = SceneTimelineSchema.parse({ ...raw, staging: undefined, template: "flatCartoon", sfx: false, scenes });
+  const t0 = SceneTimelineSchema.parse({ ...raw, staging: undefined, template: "rubberHose", sfx: false, scenes });
   const { staging, notes } = toStaging(dir, t0);
   const st = staging as Staging;
   ok(st.shots.length === scenes.length && st.sets.length === 3, "one staged shot per routine shot, three sets", { shots: st.shots.length, scenes: scenes.length });

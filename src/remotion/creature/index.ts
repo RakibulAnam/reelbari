@@ -11,7 +11,7 @@
  *     (`creatureSocket`, `placeBy`);
  *   - swarms (swarm.ts, boids, deterministic per frame) and herds (herd.ts, along nav paths), drawn by `<SwarmDraw>`
  *     and `<HerdDraw>`.
- * Toon World (3D) draws the 2D Flat Cartoon creature for now (noted on the plan).
+ * The 3D styles draw a creature from its recipe instead.
  */
 export * from "./types";
 export { SPECIES, SPECIES_IDS, CRITTER, speciesDef } from "./species";

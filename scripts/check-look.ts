@@ -17,8 +17,8 @@ let pass = 0, fail = 0;
 const check = (name: string, ok: boolean, detail = "") => { if (ok) pass++; else { fail++; console.log(`FAIL ${name}${detail ? `: ${detail}` : ""}`); } };
 const noThrow = (name: string, f: () => void) => { try { f(); pass++; } catch (e) { fail++; console.log(`FAIL ${name} threw: ${(e as Error).message}`); } };
 const RELIGIOUS = (l: LookRecord) => ["tupi", "hijab", "burqa_hood"].includes(l.headwear.id) || l.face.facialHair === "beard_long" || ["sindoor", "tilak", "prayer_mark"].includes(l.face.forehead) || ["burqa", "hijab_kameez", "panjabi_long_white", "fakir_patched"].includes(l.costume.id);
-const valid = (l: LookRecord, style?: string) => {
-  const g = toLook2(l, { style });
+const valid = (l: LookRecord) => {
+  const g = toLook2(l);
   const parsed = LookSchema.safeParse(g), again = cleanLook(g);
   return parsed.success && !!again && again.face.length === g.face.length && again.hair.length === g.hair.length && again.extras.length === g.extras.length;
 };
@@ -34,12 +34,12 @@ const a1 = castLook("a rickshaw puller with a moustache", { seed: 9, id: "r" }),
 check("deterministic", JSON.stringify(a1) === JSON.stringify(a2));
 check("seed matters", JSON.stringify(castLook("a rickshaw puller", { seed: 1, id: "r" })) !== JSON.stringify(castLook("a rickshaw puller", { seed: 2, id: "r" })));
 
-// ───────────── every archetype, both genders, every style: valid, and keeps the given facts ─────────────
+// ───────────── every archetype, both genders, every age: valid, and keeps the given facts ─────────────
 let n = 0, bad = 0, factBad = 0;
-for (const a of ARCHETYPES) for (const g of ["male", "female"] as const) for (const age of ["child", "young", "adult", "old"] as const) for (const style of ["flatCartoon", "notebookDoodle", "stickman"]) {
+for (const a of ARCHETYPES) for (const g of ["male", "female"] as const) for (const age of ["child", "young", "adult", "old"] as const) {
   const l = castLook(a.label, { seed: n, id: `${a.id}${g}${age}`, gender: g, age });
   n++;
-  if (!valid(l, style)) bad++;
+  if (!valid(l)) bad++;
   const ageOk = age === "child" ? l.age === "child" || l.age === "teen" : age === "young" ? l.age === "young" || l.age === "teen" : age === "adult" ? l.age === "adult" || l.age === "middle" : l.age === "old";
   if (l.gender !== g || !ageOk) factBad++;
 }
@@ -127,11 +127,10 @@ check("castVoices: no look, nothing changes", castVoices([{ id: "g", voice: "gra
 const base = CharacterSchema.parse({ id: "rina", name: "Rina", gender: "female", age: "young" });
 const slot = "#2f7fbf";
 const kitL = castLook("a college student", { seed: 3, id: "rina", gender: "female", age: "young" });
-const fin = finishCharacter(base, null, 1, 0, { clothes: ["#d64545", slot, "#f2c81e"], bottoms: ["#3b3f52"], accent: "#ef7d22" } as never, { look: kitL, style: "flatCartoon" });
+const fin = finishCharacter(base, 1, 0, { clothes: ["#d64545", slot, "#f2c81e"], bottoms: ["#3b3f52"], accent: "#ef7d22" } as never, kitL);
 const reread = CharacterSchema.safeParse(fin.character);
 check("studio: a kit look survives the reel schema", reread.success && !!reread.data.look2);
 check("studio: painted in the palette slot", fin.character.topColor === slot && (fin.character.look2?.top.color === slot || fin.character.look2?.bottom?.color === slot));
-check("studio: without a kit the old fallback is unchanged", JSON.stringify(finishCharacter(base, null, 1, 0, { clothes: ["#d64545", slot, "#f2c81e"], bottoms: ["#3b3f52"], accent: "#ef7d22" } as never).character.look2) === JSON.stringify(finishCharacter(base, null, 1, 0, { clothes: ["#d64545", slot, "#f2c81e"], bottoms: ["#3b3f52"], accent: "#ef7d22" } as never).character.look2));
 const wc = withColour(kitL, "#8455c7");
 check("withColour repaints the main garment", wc.colour === "#8455c7" && valid(wc));
 check("old fields are in the reel's vocabularies", CharacterSchema.safeParse({ ...base, ...oldFields(kitL) }).success);

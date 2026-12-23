@@ -7,7 +7,7 @@ import type { ContactKind } from "./contact";
 /**
  * Plays out what HAPPENS in a story: a ball is kicked and flies, a stack is hit and goes down, a thing is handed
  * over or dropped. Pure numbers for one frame, from every action up to it in this place, so a can that fell in
- * one scene is still on the ground in the next. The 2D stage and Toon World both draw from this.
+ * one scene is still on the ground in the next. The 2D and the 3D stage both draw from this.
  *
  * Timings (frames at 30 fps): a wind-up of 8 before the strike, the strike ON the action's frame, a flight of
  * 9 to 16 by distance, a follow-through of 10, a topple of 12 with a bounce, an impact burst of 9, a shake of 7.

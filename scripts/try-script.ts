@@ -9,7 +9,7 @@ import { docText } from "../src/lib/director/scriptdoc";
 import type { Language, TemplateId } from "../src/remotion/schema";
 
 (async () => {
-  const [file, template = "toonWorld", lang = "bn", secs = "30"] = process.argv.slice(2);
+  const [file, template = "retro3d", lang = "bn", secs = "30"] = process.argv.slice(2);
   const topic = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : file;
   const t0 = Date.now();
   const { timeline, source } = await generateTimeline({ topic, template: template as TemplateId, language: lang as Language, targetSeconds: Number(secs), aspectRatio: "9:16", voiceProvider: "edge", voiceId: lang === "en" ? "en-US-GuyNeural" : "bn-BD-PradeepNeural" } as never);

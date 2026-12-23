@@ -178,7 +178,7 @@ export const ComicLayer: React.FC<{
   /** where a contact is on screen now, and how big things are there (screen px per stage px, roughly); `draw`
    *  says what goes there, so a named person can lend their feet to a dust cloud and their head to a sweat drop */
   place: (at: Contact["at"], draw: Draw) => ComicPoint | null;
-  style: "flat" | "stick" | "doodle"; dark?: boolean;
+  style: "flat" | "doodle"; dark?: boolean;
   lang: "bn" | "en";
   /** grave shots draw no comic marks (tone.ts: implied death is never a laugh) */
   quiet?: boolean;
@@ -191,7 +191,7 @@ export const ComicLayer: React.FC<{
   soft?: boolean;
 }> = ({ soft, contacts, frame, dur, fps = 30, seed, place, style, dark, lang, quiet, W = 1080, H = 1920, wet, avoid = [] }) => {
   if (quiet || !contacts.length) return null;
-  const pen = comicPen(style, !!dark, soft), sp = fps / 30;
+  const pen = comicPen(style, soft), sp = fps / 30;
   const items: React.ReactNode[] = [];
   const size = 92;
   const wordSpot = comicWordSpots(contacts, dur, fps, seed, place, lang, W, H, avoid);

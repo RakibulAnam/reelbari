@@ -55,7 +55,7 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
             রিল নিন।
           </h1>
           <p className="mt-5 max-w-[32rem] text-[clamp(18px,1.5vw,21px)] font-medium leading-snug text-ink">
-            2D people in a 3D world, cartoon skits, notebook doodles and stickmen. Every set and character is drawn for your story, with a Bangla voice for every character and captions. From one line of text.
+            Clay people, shadow puppets, embroidered quilts, printed comics and more: seven art styles. Every set and character is drawn for your story, with a Bangla voice for every character and captions. From one line of text.
           </p>
           <div className="mt-7 flex flex-wrap gap-4">
             <Link href={startHref} className="press inline-flex h-14 items-center rounded-2xl border-[3px] border-ink bg-ink px-6 text-[18px] font-extrabold text-marigold shadow-[6px_6px_0_#e5007e] sm:px-7 sm:text-[19px]">

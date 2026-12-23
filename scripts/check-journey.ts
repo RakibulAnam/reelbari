@@ -10,7 +10,7 @@ let failed = 0;
 const ok = (cond: unknown, what: string) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); if (!cond) failed++; };
 
 // ── a saved edit ──
-const base = SceneTimelineSchema.parse({ ...SAMPLE_TIMELINES.flatCartoon, writer: "ai" });
+const base = SceneTimelineSchema.parse({ ...SAMPLE_TIMELINES.rubberHose, writer: "ai" });
 const stored = { ...base, scenes: base.scenes.map((s, i) => ({ ...s, audioUrl: i === 0 ? "https://store/a.mp3" : null, audioDurationSec: i === 0 ? 2 : null })) };
 const edited = structuredClone(stored);
 edited.writer = "offline";
@@ -47,7 +47,7 @@ console.log("review of the sample:", review(base).issues);
   const vb = voiceBrief(fixed, fixed.scenes[1]);
   ok(vb.gender === "female" && /whisper/.test(vb.design) && /pause/.test(vb.style), `the ghost speaks in its designed voice with the line's delivery (${vb.gender}: ${vb.style.slice(0, 50)}…)`);
   const narr = voiceBrief(fixed, fixed.scenes[0]);
-  ok(narr.key.startsWith("narr|"), "a narrated stickman line goes to the narrator");
+  ok(narr.key.startsWith("narr|"), "a narrated lightShadow line goes to the narrator");
   const broken = repair(SceneTimelineSchema.parse({ ...ghost, things: [{ id: "bride-ghost", what: "x", parts: [] }] })).timeline;
   ok((broken.things?.[0]?.parts.length ?? 0) >= 3, "a design with no parts gets a simple body");
   const cue = SceneCueOk();
@@ -63,7 +63,7 @@ console.log("review of the sample:", review(base).issues);
   const { direct } = await import("../src/lib/director/direct");
   const { voiceBrief } = await import("../src/lib/voice/casting");
   const raw = JSON.parse(fs.readFileSync(new URL("./fixtures/padma-explainer.json", import.meta.url), "utf8"));
-  for (const t of ["stickman", "toonWorld", "flatCartoon"] as const) {
+  for (const t of ["lightShadow", "retro3d", "rubberHose"] as const) {
     const out = direct(repair(SceneTimelineSchema.parse({ ...raw, template: t })).timeline);
     ok(out.scenes.every((sc) => !sc.cast.length && sc.visual), `${t}: an explainer keeps nobody on screen and a visual in every scene`);
     ok(out.scenes.every((sc) => voiceBrief(out, sc).key.startsWith("narr|")), `${t}: one narrator says every line`);
@@ -120,7 +120,7 @@ console.log("review of the sample:", review(base).issues);
   process.env.LLM_API_KEY = "stand-in";
   process.env.LLM_BASE_URL = `http://127.0.0.1:${port}/`;
   const { analyzeRequest, generateTimeline } = await import("../src/lib/llm");
-  const input = { topic: "একটা ভূতের গল্প", template: "stickman" as const, aspectRatio: "9:16" as const, language: "bn" as const, voiceProvider: "edge" as const, voiceId: "bn-BD-PradeepNeural", targetSeconds: 30 };
+  const input = { topic: "একটা ভূতের গল্প", template: "lightShadow" as const, aspectRatio: "9:16" as const, language: "bn" as const, voiceProvider: "edge" as const, voiceId: "bn-BD-PradeepNeural", targetSeconds: 30 };
   const { analysis } = await analyzeRequest(input);
   ok(analysis.things.length === 5 && analysis.sets.length === 1, "the analysis report parses: cast, things, sets, sounds");
   ok(/THINGS\. Anything the story needs/.test(seen.analysis ?? ""), "the analysis prompt explains the drawing grammar");
@@ -203,9 +203,9 @@ console.log("review of the sample:", review(base).issues);
   const note = plan.lengthNote(six, { scenes: fit15.units.map((u) => ({ voiceover: u.text })), production: { input: "script", keepWords: true } });
   ok(Boolean(note && /2 lines were left out/.test(note) && note.includes("ক্যালরি ছাড়া")) && plan.lengthNote(six, { scenes: fit30.units.map((u) => ({ voiceover: u.text })), production: { input: "script", keepWords: true } }) === null, "the user is told exactly which lines were left out, and nothing when all are there");
   const { settlePlan, offlineAnalysis: off } = await import("../src/lib/director/analysis");
-  const settled = settlePlan({ ...off("x y", 30, "flatCartoon"), room: { ...off("x y").room, events: ["a", "b", "c", "d", "e", "f"] }, plan: { ...off("x y").plan, mode: "dialogue-sketch" } }, "এক গ্রামের ছয়টা ঘটনা", 30, "flatCartoon");
+  const settled = settlePlan({ ...off("x y", 30, "rubberHose"), room: { ...off("x y").room, events: ["a", "b", "c", "d", "e", "f"] }, plan: { ...off("x y").plan, mode: "dialogue-sketch" } }, "এক গ্রামের ছয়টা ঘটনা", 30, "rubberHose");
   ok(settled.plan.mode === "narrated-story" && settled.plan.narrator && settled.plan.show.length === 4 && settled.plan.tell.length === 2 && Boolean(settled.production.narrator), "more events than the length can show: a narrator tells it, four are shown and two are told, none is lost");
-  ok(off(six, 15, "flatCartoon").plan.mode === "pasted-script" && off("চা কেন ঘুম তাড়ায়").plan.mode === "explainer" && off("এক কৃপণ লোকের গল্প").plan.mode === "narrated-story" && off("বাজারে দরদাম").plan.mode === "dialogue-sketch", "with no AI the mode is still read from the words");
+  ok(off(six, 15, "rubberHose").plan.mode === "pasted-script" && off("চা কেন ঘুম তাড়ায়").plan.mode === "explainer" && off("এক কৃপণ লোকের গল্প").plan.mode === "narrated-story" && off("বাজারে দরদাম").plan.mode === "dialogue-sketch", "with no AI the mode is still read from the words");
 }
 
 // ── the AI writer fails ──
@@ -216,7 +216,7 @@ process.env.LLM_BASE_URL = "http://127.0.0.1:9/";
 {
   const { seedBrief, settle, boards, KNOWN } = await import("../src/lib/studio/brief");
   const { scenesFromDoc } = await import("../src/lib/director/scriptdoc");
-  const tl = SceneTimelineSchema.parse({ title: "rickshaw", template: "flatCartoon", language: "bn", characters: [{ id: "rafiq", name: "রফিক", gender: "male" }, { id: "dadi", name: "দাদি", gender: "female", age: "old" }],
+  const tl = SceneTimelineSchema.parse({ title: "rickshaw", template: "rubberHose", language: "bn", characters: [{ id: "rafiq", name: "রফিক", gender: "male" }, { id: "dadi", name: "দাদি", gender: "female", age: "old" }],
     scenes: [
       { headline: "a", voiceover: "রফিক রিকশা চালায়।", shot: "A rickshaw in the rain.", speaker: "", narrated: true, durationSec: 4 },
       { headline: "b", voiceover: "পরদিন দাদি অপেক্ষা করছিল।", shot: "Next morning by the tea stall. Rafiq brakes beside her.", speaker: "", narrated: true, durationSec: 4 },
@@ -239,7 +239,7 @@ process.env.LLM_BASE_URL = "http://127.0.0.1:9/";
 }
 
 const { generateTimeline } = await import("../src/lib/llm");
-const input = { topic: "a lazy farmer learns to save", template: "stickman" as const, aspectRatio: "9:16" as const, language: "bn" as const, voiceProvider: "edge" as const, voiceId: "bn-BD-PradeepNeural", targetSeconds: 30 };
+const input = { topic: "a lazy farmer learns to save", template: "lightShadow" as const, aspectRatio: "9:16" as const, language: "bn" as const, voiceProvider: "edge" as const, voiceId: "bn-BD-PradeepNeural", targetSeconds: 30 };
 const first = await generateTimeline(input);
 ok(first.source === "fallback" && first.timeline.writer === "fallback", "first draft falls back to the offline writer");
 let threw = false;

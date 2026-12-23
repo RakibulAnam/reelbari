@@ -18,7 +18,7 @@ import {
  * wiring agent mounts it and a contact sheet can render it with react-dom/server.
  *
  * The art style's pen: solid shapes (a glass, a mango, a shard, a leaf, the bank) go through the style's `paint`
- * (restyle.tsx) when one is given, exactly like set pieces, so Stickman greys them and Notebook Doodle outlines them
+ * (restyle.tsx) when one is given, exactly like set pieces, so a paper style prints them and Notebook Doodle outlines them
  * in ballpoint. Soft effects (dust, the sky's wash, a splash, a stain) are drawn after the pen in the style's `ink`,
  * because a pen drops translucent shapes and these are only ever translucent.
  */

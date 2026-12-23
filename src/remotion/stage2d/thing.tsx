@@ -4,8 +4,8 @@ import type { PlaceBuild, Thing, ThingPart } from "../schema";
 /**
  * Draws a thing from the open drawing grammar (parts on a 100 x 100 canvas, bottom edge on the floor) in a
  * style's medium, and animates it from what its parts are (eyes blink, wings flap, legs walk) and how it moves
- * (floats, flies, hops). One renderer, every 2D style: the medium is what makes a Stickman ghost and a Flat
- * Toon ghost look like they belong to their own worlds.
+ * (floats, flies, hops). One renderer, every 2D style: the medium is what makes a doodled ghost and a
+ * stitched one look like they belong to their own worlds.
  */
 import { clipGroups, expandThing, hash, lineFor, mix, paintPart, thingBounds, type Item, type Medium } from "./draw";
 export { mix, type Medium };
@@ -151,9 +151,6 @@ export const BuiltSet: React.FC<{ build: PlaceBuild; things: Map<string, Thing>;
   const horizon = H * build.horizon;
   const sky = build.sky.map((c) => (dark ? mix(c, "#0b0d1a", dark * 0.8) : c));
   const groundCol = dark ? mix(build.ground, "#0b0d1a", dark * 0.7) : build.ground;
-  const paper = medium.fill === "paper";
-  // line art keeps its paper by day; at night the wash darkens so a ghost story still reads as night
-  const wash = paper ? 0.85 - dark * 0.6 : 0;
   const uid = `bs${Math.round(hash(JSON.stringify(build.sky) + build.ground) * 1e6)}`;
   const layer = (depth: "far" | "mid" | "near", par: number) => (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, overflow: "visible", transform: view(par), transformOrigin: "0 0" }}>
@@ -164,7 +161,7 @@ export const BuiltSet: React.FC<{ build: PlaceBuild; things: Map<string, Thing>;
         const y = horizon + (floor - horizon) * d.y;
         return (
           <g key={i} transform={`translate(${(it.x / 100) * W} ${y})`}>
-            <ThingView thing={th} medium={medium} px={personPx * th.height * it.size * d.s} f={f} dim={dark * 0.4 + d.dim * (paper ? 0 : 1)} shadow={depth !== "far"} />
+            <ThingView thing={th} medium={medium} px={personPx * th.height * it.size * d.s} f={f} dim={dark * 0.4 + d.dim * (1)} shadow={depth !== "far"} />
           </g>
         );
       })}
@@ -175,12 +172,12 @@ export const BuiltSet: React.FC<{ build: PlaceBuild; things: Map<string, Thing>;
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0 }}>
         <defs>
           <linearGradient id={`${uid}-sky`} x1="0" y1="0" x2="0" y2="1">
-            {sky.map((c, i) => <stop key={i} offset={sky.length === 1 ? 0 : i / (sky.length - 1)} stopColor={paper ? mix(c, medium.paper, wash) : c} />)}
+            {sky.map((c, i) => <stop key={i} offset={sky.length === 1 ? 0 : i / (sky.length - 1)} stopColor={c} />)}
           </linearGradient>
         </defs>
         <rect width={W} height={H} fill={`url(#${uid}-sky)`} />
-        <rect y={horizon} width={W} height={H - horizon} fill={paper ? mix(groundCol, medium.paper, wash) : groundCol} />
-        <line x1={0} x2={W} y1={horizon} y2={horizon} stroke={paper ? medium.ink : mix(groundCol, "#000000", 0.25)} strokeWidth={paper ? medium.line : 6} />
+        <rect y={horizon} width={W} height={H - horizon} fill={groundCol} />
+        <line x1={0} x2={W} y1={horizon} y2={horizon} stroke={mix(groundCol, "#000000", 0.25)} strokeWidth={6} />
       </svg>
       {layer("far", 0.3)}
       {layer("mid", 0.6)}

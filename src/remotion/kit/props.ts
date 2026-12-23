@@ -10,8 +10,8 @@ import { KitRegistry } from "./registry";
  * their own registry, `propKit()`, like the place records, so the engine registry (`kit()`, whose count check:kit
  * pins to the engine's own lists) is unchanged.
  *
- * Style claims are honest: every prop draws in the three 2D styles (Flat Cartoon as built, Stickman and Notebook
- * Doodle through their pens); Toon World has no 3D prop builder yet, so a P0 prop reports that gap through
+ * Style claims are honest: every prop draws in every 2D style, through its pen; the 3D styles build only the
+ * commonest ones, so a P0 prop reports that gap through
  * recordProblems and check:props lists it as the known 3D gap.
  */
 const STYLES_2D = STYLE_IDS.filter((s) => !LOOKS[s].threeD);

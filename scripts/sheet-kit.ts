@@ -33,7 +33,7 @@ export type Cell = {
   shotId?: string;
 };
 
-const RAW = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/flatCartoon.timeline.json", "utf8"));
+const RAW = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
 const C = (c: CastSpec) => ({ id: c.id, name: c.id, gender: c.gender ?? "male", age: c.age ?? "adult", skin: c.skin ?? "#c98f62", hair: c.hair ?? (c.gender === "female" ? "long" : "short"), hairColor: "#1f1612", top: c.top ?? "tshirt", topColor: c.topColor ?? "#3f6fb5", bottom: c.bottom ?? "pants", bottomColor: c.bottomColor ?? "#3b3f52", outer: null, extras: [], build: c.build ?? "average", voice: "" });
 const lib = (id: string, what: string): Thing => libraryThing(ThingSchema.parse({ id, what, parts: [] }), true) ?? libraryThing(ThingSchema.parse({ id, what, parts: [] })) ?? ThingSchema.parse({ id, what, parts: [] });
 
@@ -43,7 +43,7 @@ export function reelOf(cell: Cell): { tl: SceneTimeline; notes: string[] } {
   const scene = (id: string, sec: number) => ({ ...base, id, voiceover: "খেলা।", headline: id, durationSec: sec, audioUrl: null, audioDurationSec: null, words: null, sounds: [], visual: null, screen: undefined, speaker: null, narrated: true });
   const extra = cell.patch.extra?.[0];
   const things = [...(cell.patch.things ?? []).map((t) => lib(t.id, t.words)), ...((cell.patch.set?.pieces ?? []).filter((p) => p.thing).map((p) => lib(p.thing!, p.thing!.replace(/_/g, " "))))];
-  const raw = { ...RAW, characters: cell.cast.map(C), things, scenes: [scene("s1", cell.sec), ...(extra ? [scene("s2", cell.sec)] : [])], template: cell.template ?? "flatCartoon", staging: undefined, sfx: false };
+  const raw = { ...RAW, characters: cell.cast.map(C), things, scenes: [scene("s1", cell.sec), ...(extra ? [scene("s2", cell.sec)] : [])], template: cell.template ?? "rubberHose", staging: undefined, sfx: false };
   const t0 = SceneTimelineSchema.parse(raw);
   const id = cell.shotId ?? "play";
   const set = { ...cell.set, ...(cell.patch.set?.pieces && !(cell.set as { pieces?: unknown }).pieces ? { pieces: cell.patch.set.pieces } : {}) };

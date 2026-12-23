@@ -2,7 +2,7 @@
  * The player's JavaScript budget: the code every studio and template page downloads to play a reel.
  * Bundles src/components/video-preview.tsx for the browser with esbuild (code splitting on, as Next splits it) and
  * checks the gzipped size of what loads up front (the entry chunk and its static imports), against BUDGET_KB.
- * Lazy chunks (the 3D engine, loaded only by Toon World reels) are listed and not counted.
+ * Lazy chunks (the 3D engine, loaded only by 3D reels) are listed and not counted.
  *   npx tsx scripts/check-bundle.ts
  */
 import { build } from "esbuild";
