@@ -1,4 +1,6 @@
 import type { SceneTimeline } from "../../remotion/schema";
+import { headingOf } from "../../remotion/place/words";
+import { readWorld, type WorldScene } from "./worldwords";
 
 /**
  * The memory of the story. It reads the approved script from the first scene to the last, once, with no AI, and
@@ -13,6 +15,8 @@ import type { SceneTimeline } from "../../remotion/schema";
  *   L.scenes[i].start / .end            what is true as scene i opens and closes (State); `end` of i is `start` of i + 1
  *   L.scenes[i].events                  what happens in between, in the order of the words (Ev): play these, invent none
  *   L.scenes[i].moving / .parked        vehicle ids under way (the one in front first) / standing here; `.roadside`: people passed
+ *   L.scenes[i].world                   where they are and what surrounds, carries and hits them (worldwords.ts): it goes on
+ *                                       being true from scene to scene until the words change it or the story goes elsewhere
  *   ridesOn(state, who), roleOn(vehicle, who), aboardOf(vehicle)      who is on what, and who drives
  *   namedIn(text, cast), thingNamed(text, things)                     the people and the thing some words are about
  *   realWeather(text, names)            weather the words really have (a name or a figure of speech is none)
@@ -39,6 +43,8 @@ export type SceneState = {
   parked: string[];
   /** seen from the moving vehicle, by the road */
   roadside: string[];
+  /** the world round the people: medium, ground, support, forces, scale (worldwords.ts applyWorld writes it into the shot) */
+  world?: WorldScene;
 };
 export type Ledger = { scenes: SceneState[]; /** the story has somebody on a vehicle at all */ rides: boolean };
 
@@ -81,6 +87,8 @@ const PILLION = re(/পেছনে|পিছনে|পেছনের|পিছ
 const DRIVE = re(/চালিয়ে|চালা(?:য়|ন|চ্ছে|চ্ছেন|চ্ছিল|তে|ল|লো|লেন|িয়ে)|প্যাডেল|টানছে|টানেন|টানে(?=\s|$|,)|রিকশা টান|বৈঠা|(?:নৌকা|ডিঙি)\S*\s(?:\S+\s)?(?:বায়|বাই|বেয়ে)|(?:সাইকেল|বাইক|গাড়ি|রিকশা|সিএনজি|নৌকা)(?:টা|টি)?\s(?:নিয়ে|ছুটি|ঘুরিয়ে)|\bdriv(?:es?|ing)\b|\bdrove\b|\bpedall?(?:s|ing|ed)?\b|\brow(?:s|ing|ed)\b|\bsteer(?:s|ing)?\b|\bcycles\b|\bcycling\b|\bpull(?:s|ing) the rickshaw\b|\brid(?:es|ing) (?:his|her|the|a|their|an old)\b|\brode (?:his|her|the|a)\b|\bat the wheel\b|\bpaddl(?:es|ing)\b/i);
 const LEARNS = re(/চালাতে\s+(?:শেখ|শিখ|পারে না|জানে না|চায়)|\blearn(?:s|ing)? to\b|\bwants? to\b|\btr(?:ies|ying) to (?:get|board|climb)\b|(?:উঠতে|চড়তে|নামতে)\s+(?:চায়|পারে না|দেয় না)|\bcan(?:not|'t)\b|\bmiss(?:es|ed) (?:the|his|her)\b/i);
 const ALIGHT = re(/(?:থেকে|হতে)\s+(?:\S+\s+){0,3}(?:নাম(?!ে এক)|নেমে|লাফি)|\b(?:gets?|got|climb(?:s|ed)?|step(?:s|ped)?|jump(?:s|ed)?|hop(?:s|ped)?)\s+(?:down|off|out)\b|\bdismounts?\b|\balights?\b|\bleaves the (?:bus|train|rickshaw|car|boat)\b/i);
+/** into the water, off a boat: nobody stays in the seat they fell out of */
+const OVERBOARD = re(/\boverboard\b|\b(?:falls?|fell|jumps?|leaps?|dives?|toss\w*|thrown|knocked|swept|flung|slips?) (?:\w+ ){0,2}(?:into|in) (?:the )?(?:\w+ )?(?:water|sea|ocean|river|lake|waves)\b|\b(?:falls?|fell|toss\w*|thrown|knocked|swept|flung|dives?) (?:out of|off|from) (?:his|her|their|the|a) (?:\w+ )?(?:boat|kayak|canoe|raft|ship)\b|(?:পানি|জল|নদী|সাগর|সমুদ্র|হ্রদ)(?:তে|ে)\s(?:\S+\s){0,2}(?:ঝাঁপ|লাফ|পড়ে|পড়ে)/i);
 const ALIGHT_BARE = re(/(?<!(?:বৃষ্টি|অন্ধকার|সন্ধ্যা|রাত)\s(?:\S+\s)?)(?:(?<![\u0980-\u09ff])নেমে(?=\s|,|$)|(?<![\u0980-\u09ff])নামে(?:ন)?(?=$|[,।])|নামল)/);
 const WAS_DRIVING = re(/চালাচ্ছিল|\bwas (?:driving|riding|pedall?ing)\b/i), WITH_IT = re(/(?:সাইকেল|বাইক|স্কুটার)(?:টা|টি)?\s(?:নিয়ে|ধরে)|\bwith (?:his|her|a|the) (?:bi)?(?:cycle|bike|motorbike|scooter)\b/i);
 const HALTED = re(/ঝুলে পড়া চেইন|চেইন\S*\sমাটিতে|থেমে (?:আছে|থাকে|রয়েছে)|থামা(?:\s|$)|থামানো|দাঁড়িয়ে (?:আছে|থাকে)(?!ন)|দাঁড় করা|পার্ক করা|চেইন\S*\s(?:\S+\s)?(?:পড়|ছিঁড়|খুল|ছেঁড়)|ছেঁড়া চেইন|পাংচার|বিকল|নষ্ট হয়ে|চাকা\S*\s(?:ফে|খুলে|বসে)|\bparked\b|\bstands? (?:still|by|at|beside|waiting|empty)\b|\bis stopped\b|\bhas stopped\b|\bbroken down\b|\bat a standstill\b|\bstuck\b|\bwaiting (?:at|by|for passengers)\b/i);
@@ -198,12 +206,12 @@ export function readLedger(t: Pick<SceneTimeline, "scenes" | "characters" | "thi
 }
 function readOnce(t: Pick<SceneTimeline, "scenes" | "characters" | "things">, usual: Record<string, string>): Ledger {
   const cast: Person[] = (t.characters ?? []).map((c) => ({ id: c.id, name: c.name || c.id, gender: c.gender })), things = (t.things ?? []) as NamedThing[], known = new Set(cast.map((c) => c.id));
-  let now: State = { vehicles: {}, holds: {}, body: {}, afoot: [] }, last: string | undefined, lastPlace = "", rides = false; const said = new Set<string>(), order: string[] = [], scenes: SceneState[] = [];
+  let now: State = { vehicles: {}, holds: {}, body: {}, afoot: [] }, last: string | undefined, lastPlace = "", rides = false; const said = new Set<string>(), order: string[] = [], scenes: SceneState[] = []; let world: WorldScene | undefined, lastHead = "";
   const off = (st: State, who: string) => { for (const v of Object.values(st.vehicles)) { if (v.driver === who) delete v.driver; v.riders = v.riders.filter((r) => r !== who); } };
   const put = (st: State, who: string, v: string, role: Role) => { const q = st.vehicles[v]; st.afoot = st.afoot.filter((w) => w !== who); if (!q || (role === "drive" ? q.driver === who : q.riders.includes(who))) return; off(st, who); if (role === "drive") { if (q.driver) q.riders.push(q.driver); q.driver = who; } else q.riders.push(who); };
   let before: State | undefined; const stuck = new Map<string, Set<string>>();
   t.scenes.forEach((sc, i) => {
-    const place = `${sc.place?.kind ?? ""}|${sc.place?.detail ?? ""}`, start = clone(now), end = clone(now), events: Ev[] = [], roadside: string[] = []; let halt = false, still = false, chase: [string, string] | undefined;
+    const place = `${sc.place?.kind ?? ""}|${sc.place?.detail ?? ""}`, elsewhere = i > 0 && place !== lastPlace, start = clone(now), end = clone(now), events: Ev[] = [], roadside: string[] = []; let halt = false, still = false, chase: [string, string] | undefined;
     const lines = wordsOf(sc, said), all = lines.map((l) => l.text).join(". "), present = (sc.present ?? (sc.cast ?? []).map((c) => c.who)).filter((w) => known.has(w));
     // somewhere else, and nobody says they are still riding: they have arrived, and the vehicle is not in the next room
     if (i && place !== lastPlace) {
@@ -259,7 +267,7 @@ function readOnce(t: Pick<SceneTimeline, "scenes" | "characters" | "things">, us
         const no = LEARNS.test(part), sitting = me ? ridesOn(end, me) : undefined, V = veh[0], from = veh.find((v) => v.how === "from"), into = veh.find((v) => v.how === "in" || v.how === "behind"), boards = !no && BOARD.test(part), pillion = PILLION.test(part), drives = !no && DRIVE.test(part);
         // ── vehicles ──
         if (from && ALIGHT.test(part) && !no) for (const w of many) { const v = ridesOn(end, w) ?? vehicle(from, w); alight(w, v); lastV = v; if (into && into.kind !== v.kind && (SEATED.test(part) || BOARD.test(part))) { lastV = vehicle(into); board(w, lastV, into.how === "behind" || lastV.driver || !SELF.test(lastV.kind) ? "ride" : "drive"); } }
-        else if (!no && sitting && (ALIGHT_BARE.test(part) || ALIGHT.test(part) && !V)) for (const w of many) { const v = ridesOn(end, w); if (v) { alight(w, v); lastV = v; } }
+        else if (!no && sitting && (ALIGHT_BARE.test(part) || OVERBOARD.test(part) && many.every((w) => /^(?:boat|launch)$/.test(ridesOn(end, w)?.kind ?? "")) || ALIGHT.test(part) && !V)) for (const w of many) { const v = ridesOn(end, w); if (v) { alight(w, v); lastV = v; } }
         else if (V && !no) {
           const h = into ?? veh.find((x) => x.how !== "beside") ?? V, v = vehicle(h, me); lastV = v; const seated = into && (SEATED.test(part) || !WALKS.test(part)), byJob = (w: string) => !v.driver && DRIVERS.test(nfc(cast.find((x) => x.id === w)?.name ?? "")), rider = (w: string): Role => (byJob(w) ? "drive" : h.how === "behind" || pillion || !SELF.test(v.kind) || v.driver && v.driver !== w ? "ride" : "drive");
           // standing with a bicycle in their hands: it is theirs, and nobody is on it
@@ -343,7 +351,12 @@ function readOnce(t: Pick<SceneTimeline, "scenes" | "characters" | "things">, us
       parked = [];
     }
     if (events.some((e) => e.do === "alight")) halt = false;
-    before = clone(end); scenes.push({ start, events, end, moving, ...(halt && moving.length ? { halt: true } : {}), parked, roadside: [...new Set(roadside)] });
+    // (a script without place notes: the place its picture opens with)
+    const head = sc.place ? "" : headingOf(sc.shot ?? "", cast.map((c) => c.name)), at = head || lastHead, changed = elsewhere || !!head && !!lastHead && head !== lastHead; lastHead = at;
+    world = readWorld({ lines, place: nfc(sc.place ? (sc.place.detail ?? "").replace(/^[a-z]+: ?/, "") : at), moved: changed, prev: world, present: present.length ? present : [...new Set(lines.flatMap((l) => namedIn(l.text, cast)))], who: (s) => peopleIn(s, cast), riding: new Set(Object.values(end.vehicles).filter((v) => v.here).flatMap(aboardOf)), rode: new Set(Object.values(start.vehicles).filter((v) => v.here).flatMap(aboardOf)) });
+    // (an aeroplane never stands or drives beside anybody: nothing draws one from the side with people next to it, and asking for it broke the whole staging)
+    moving = moving.filter((id) => start.vehicles[id]?.kind !== "plane"); parked = parked.filter((id) => (start.vehicles[id] ?? end.vehicles[id])?.kind !== "plane");
+    before = clone(end); scenes.push({ world, start, events, end, moving, ...(halt && moving.length ? { halt: true } : {}), parked, roadside: [...new Set(roadside)] });
     now = clone(end);
   });
   return { scenes, rides };

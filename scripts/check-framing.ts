@@ -11,6 +11,8 @@
  *   npm run check:framing            (the showcase reels)
  *   npm run check:framing -- --all   (also every saved timeline under test-videos/, numbers only)
  */
+import { lensLooks, lensReels } from "./lens-scenes";
+import type { CamView } from "../src/remotion/stage/cam";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
@@ -131,6 +133,20 @@ if (process.argv.includes("--all") && existsSync("test-videos")) {
   }
   const code = codeCamera(reels[0]);
   ok(code.flat().filter((f) => f.shot === "close").length <= 2, "the code camera keeps close-ups for the payoff");
+}
+
+/** how tall somebody stands on the stage, px */
+const tallOf = (pl: { actors: { who: string; y: number; scale: number; at?: { box: { t: number } } }[] }, who: string): number => { const a = pl.actors.find((b) => b.who === who); return a?.at ? -a.at.box.t : 575 * (a?.scale ?? 1); };
+// ── a planned set-up is drawn as planned: the lens has the angle the key asks for, and who it is about is as tall as it says, or as near as the picture can hold them
+{
+  for (const style of ["halftoneComic", "lightShadow"]) {
+    const looks = lensLooks(lensReels(style, ["wide-front", "two-three", "two-profile", "two-low", "two-high", "wide-behind", "top"]), [0.2, 0.9]), cards = style === "lightShadow"; let yaw = 0, pitch = 0, most = 0, n = 0; const small: string[] = [];
+    for (const { q, name, setup } of looks) { const want = (q.pl.shot.cam?.[0] as { lens: CamView }).lens, c = q.cam; if (c.kind !== "lens") { small.push(`${name} ${setup}: no lens`); continue; } n++;
+      yaw = Math.max(yaw, Math.abs(c.yaw - (cards ? Math.max(-24, Math.min(24, want.yaw)) : want.yaw))); pitch = Math.max(pitch, Math.abs(c.pitch - (cards ? Math.max(-14, Math.min(16, want.pitch)) : want.pitch)));
+      const who = want.frame[0], s = q.lens!.pl.actors.find((a) => a.who === who)!, a = q.lens!.pic.pl.actors.find((b) => b.who === who)!, share = ((a.scale / s.scale) * tallOf(q.pl, who)) / 1920; most = Math.max(most, share / want.share); if (share < want.share * 0.5) small.push(`${name} ${setup} ${share.toFixed(2)} of ${want.share}`); }
+    ok(yaw < 0.01 && pitch < 0.01, `${style}: the drawn angle is the planned one (${n} looks, off by at most ${yaw.toFixed(3)} and ${pitch.toFixed(3)} degrees)`);
+    ok(most < 1.12, `${style}: nobody is drawn larger than planned (at most ${most.toFixed(2)} times)`); ok(!small.length, `${style}: nobody is drawn at less than half the planned size: ${small.slice(0, 6).join("; ")}`);
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

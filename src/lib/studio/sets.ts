@@ -2,10 +2,10 @@ import { z } from "zod";
 import type { SetPlan } from "../../remotion/stage/catalog";
 import type { Build } from "../../remotion/stage/design";
 import { arr, ask, pick, str, type Caller, type Source } from "./ask";
-import { pieceId, type Brief, type BriefPlace, type BriefScene, type Look, type Use } from "./brief";
+import { ownPlace, pieceId, type Brief, type BriefPlace, type BriefScene, type Look, type Use } from "./brief";
 import type { BuiltPiece } from "./builds";
 import { STAFF } from "./staff";
-import { matchRecipe, modsFromText } from "../../remotion/place/words";
+import { OPEN_BARE, ROOM_BARE, VILLAGE_WORDS, bareId, bareOf, literal, matchRecipe, modsFromText, placeWord } from "../../remotion/place/words";
 import { recipeOf } from "../../remotion/place/recipes";
 import { CONDITIONS, CROWDS, PLACE_WEATHERS, SEASONS, WEALTHS } from "../../remotion/place/types";
 import { ERA_YEARS } from "../../remotion/kit/era";
@@ -92,7 +92,9 @@ export function lightFor(place: BriefPlace, scenes: BriefScene[], built: BuiltPi
   // (dark stairs outside, a dark street through the window: the room itself is not dark; lights going out later is an event of its own)
   const inside = (scenes[0]?.seen ?? "").split(/[,;।.]/).filter((x) => !/বাইরে|জানালা|রাস্তা|সিঁড়ি|সিঁড়ি|আকাশ|outside|window|street|stairs/i.test(x)).join(". ") + ` ${place.name}`.split(/[,;।]/).filter((x) => !/বাইরে|সিঁড়ি|সিঁড়ি|outside|stairs/i.test(x)).join(". ");
   const blackout = place.indoor && /\b(dark|darkened|pitch[- ]black|lights? off|in the dark)\b|অন্ধকার/i.test(inside);
-  const light: SetPlan["light"] = blackout ? "night" : place.time === "day" ? "day" : place.time === "evening" ? "evening" : place.indoor && !dark ? "lit" : "night";
+  // space and the moon have a black sky at noon, and a cabin among the stars has its lamps on
+  const dark0 = ownPlace(place)?.is.night;
+  const light: SetPlan["light"] = dark0 ? (place.indoor ? "lit" : "night") : blackout ? "night" : place.time === "day" ? "day" : place.time === "evening" ? "evening" : place.indoor && !dark ? "lit" : "night";
   const practicals = light === "day" ? [] : built.filter((b) => b.order.use === "screen" || b.order.use === "light" || b.kit === "tv").map((b) => b.order.id);
   return { light, practicals };
 }
@@ -100,14 +102,15 @@ export function lightFor(place: BriefPlace, scenes: BriefScene[], built: BuiltPi
 /**
  * The place recipe a set is built from (MASTER item 15; src/remotion/place): chosen in code from the place's name,
  * kind and what its scenes say, never asked of a model. The planner's own kind decides when the words say nothing
- * (a "bedroom" with no other clue is a city bedroom, a "village" a homestead yard). The modifiers the words imply
+ * (a "bedroom" with no other clue is a city bedroom, a "village" a homestead yard). A place nobody can name gets no
+ * other place in its stead: it is a bare one, of the ground and the horizon its words tell (place/words.ts placeWord). The modifiers the words imply
  * (a rainy night, winter fog, Eid) ride along. The stage draws the set from the recipe once it reads the field;
  * until then the field is carried and ignored, so nothing about today's render changes.
  */
 const KIND_RECIPE: Record<string, string> = {
   bedroom: "bedroom_city", living: "living_room", kitchen: "kitchen_modern", classroom: "classroom", office: "office", shop: "grocery_shop",
   hospital: "hospital_ward", restaurant: "tea_stall_inside", street: "dhaka_street", market: "bazaar", village: "village_yard", field: "field",
-  river: "river", rooftop: "rooftop", park: "field", gym: "office", other: "village_yard",
+  river: "river", rooftop: "rooftop", park: "field", gym: bareId({ ...ROOM_BARE, ground: "planks" }),
 };
 /** places that are busy by nature, and words that say a place is thronged */
 const THRONG_PLACE = /bazaar|market|haat|station|terminal|ghat|fair|mela|stadium|bus_inside|train|launch|mosque|eid|puja|festival|wedding|rally|street/;
@@ -126,23 +129,30 @@ export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: Pla
   // the place's own name decides first; its scenes only when neither says anything
   const m = detailed ?? (place.detail && sort !== "other" ? (named.score > 0 && ofKind(named.recipe) ? named : { ...named, score: 0 }) : named.score > 0 ? named : matchRecipe(`${place.name} ${said}`));
   const lane = place.kind === "street" && place.backdrop === "village" ? (/বটগাছ|banyan/i.test(`${place.name} ${said}`) ? "banyan_spot" : "village_path") : undefined;
-  const byKind = lane ?? KIND_RECIPE[place.kind] ?? (place.indoor ? "bedroom_city" : "village_yard");
+  // the moon, the sea floor, a boxing ring: true and bare, whatever else was guessed (a beach and a forest are drawn by recipes of their own)
+  const open = place.kind === "other" || !place.indoor && /^(?:field|river|park|street)$/.test(sort), told1 = ownPlace(place) ?? (open ? placeWord(said) : undefined), out = (w: { is: { shell: string } }) => w.is.shell === "open" || w.is.shell === "void";
+  const word = told1 && out(told1) !== place.indoor ? told1 : undefined, words = literal(`${place.name} ${place.detail ?? ""} ${said}`), village = place.kind === "village" || !!lane || VILLAGE_WORDS.test(words);
+  const byKind = lane ?? KIND_RECIPE[place.kind] ?? bareId(place.indoor ? ROOM_BARE : word?.is ?? OPEN_BARE);
   // a match that contradicts indoors/outdoors is not trusted (a "river" mentioned in a bedroom scene)
   const fits = (r: { group: string; outdoor: boolean }) => !(r.group === "interior" && !place.indoor) && !(r.outdoor && place.indoor && r.group !== "vehicle");
   // the Supervisor's recipe, when it is one of ours and fits indoors or outdoors; else what the words match; else the kind's
   const told = ai?.recipe ? recipeOf(ai.recipe.trim().toLowerCase().replace(/[\s-]+/g, "_")) : undefined;
-  const id = told && told.id !== "memory_flashback" && fits(told) ? told.id : m.score >= 4 && fits(m.recipe) && !(lane && m.recipe.id === "dhaka_street") ? m.recipe.id : byKind;
+  // (a village is drawn only where the words speak of one, whoever asks for it)
+  const id = word && !word.drawn ? bareId(word.is) : told && told.id !== "memory_flashback" && fits(told) && (village || !told.tags.includes("village")) && !(word?.drawn && !told.words.some((w) => w === word.key)) ? told.id : word?.drawn && recipeOf(word.key) ? word.key : m.score >= 4 && fits(m.recipe) && !(lane && m.recipe.id === "dhaka_street") ? m.recipe.id : byKind;
   const mods = modsFromText(`${place.name} ${said}`);
-  const out: { id: string; time: number; [k: string]: string | number } = { id, time: TIME_HOUR[place.time] ?? 12 };
-  for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = mods[k]; if (typeof v === "string") out[k] = v; }
+  // a thing on fire does not make the whole place a burnt ruin, and nobody's old uncle makes it a worn one
+  if (mods.condition === "burnt" && !/\b(?:burnt|burned|charred)\b|পোড়া|পোড়া/i.test(words)) delete mods.condition;
+  if (bareOf(id)?.night) { delete mods.weather; delete mods.season; }
+  const done: { id: string; time: number; [k: string]: string | number } = { id, time: bareOf(id)?.night && place.time === "day" ? 23 : TIME_HOUR[place.time] ?? 12 };
+  for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = mods[k]; if (typeof v === "string") done[k] = v; }
   // a modifier the Supervisor named wins over the words' guess, when it is a real one
-  for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = ai?.[k]?.trim().toLowerCase().replace(/[\s-]+/g, "_"); if (v && MOD_LISTS[k].includes(v)) out[k] = v; }
+  for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = ai?.[k]?.trim().toLowerCase().replace(/[\s-]+/g, "_"); if (v && MOD_LISTS[k].includes(v)) done[k] = v; }
   // a busy or packed place fills the background with people (and a packed one frames the picture with heads): only
   // where the words or the place itself say people throng (a bazaar, a station, a fair), never a quiet field or yard
-  if ((out.crowd === "busy" || out.crowd === "packed") && mods.crowd !== out.crowd && !THRONG_PLACE.test(id) && !THRONG_WORDS.test(`${place.name} ${said}`)) {
-    if (typeof mods.crowd === "string") out.crowd = mods.crowd; else delete out.crowd;
+  if ((done.crowd === "busy" || done.crowd === "packed") && mods.crowd !== done.crowd && !THRONG_PLACE.test(id) && !THRONG_WORDS.test(`${place.name} ${said}`)) {
+    if (typeof mods.crowd === "string") done.crowd = mods.crowd; else delete done.crowd;
   }
-  return out;
+  return done;
 }
 
 /** the stage is about 320 cm wide in the builds' own centimetres, and the engine keeps 11 cm between pieces */
@@ -215,6 +225,6 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     if (b.kit) return { id: b.order.id, kind: b.kit, x };
     return { id: b.order.id, kind: "built", build: b.order.id, x };
   });
-  const plan = { place: place.indoor ? "room" : "outdoor", light, wall: surf.wall, floor: surf.floor, backdrop: place.indoor ? "none" : place.backdrop === "none" ? "village" : place.backdrop, pieces, recipe: placeRecipe } as SetPlan;
+  const plan = { place: place.indoor ? "room" : "outdoor", light, wall: surf.wall, floor: surf.floor, backdrop: place.indoor ? "none" : place.backdrop, pieces, recipe: placeRecipe } as SetPlan;
   return { plan, builds: keep.flatMap((k) => (k.b.build && !things.has(k.b.order.id) ? [k.b.build] : [])), pieces: keep.map((k) => k.b) };
 }

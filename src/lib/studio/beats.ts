@@ -83,6 +83,17 @@ export const SITS = /\b(?:sits?(?! (?:empty|idle|unused|untouched|alone on|in th
 /** the drivers of a ride: whoever the script calls the puller, rower, driver gets the driver spot, never a passenger seat */
 export const DRIVER_WORDS = /\b(?:puller|rickshaw[- ]?wala|rickshawala|driver|boatman|majhi|rower|cyclist|chauffeur)\b|চালক|রিকশাওয়ালা|রিকশাচালক|মাঝি|ড্রাইভার/i;
 
+/**
+ * What a shot shows, each note once. A section's picture comes back in brackets over every later line of it ("(Part 1: the
+ * wave hits the street)"): the first shot plays it, and it is not played again. `told` holds what was read so far.
+ */
+export function noteOnce(shot: string, told: Set<string>): string {
+  const key = (x: string) => x.normalize("NFC").replace(/[\s.।!?,;:]+/g, " ").trim().toLowerCase(), m = /^\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*/.exec(shot);
+  const rest = (m ? shot.slice(m[0].length) : shot).trim(), head = m ? m[1].replace(/^[^:।.]{1,40}:\s*/, "").trim() : "";
+  const had = !head || [...told].some((t) => t.includes(key(head)) || (key(head).length > 24 && key(head).includes(t) && t.length > 24));
+  for (const x of [head, rest]) if (key(x)) told.add(key(x));
+  return [had ? "" : head, rest].filter(Boolean).join(" ");
+}
 /** the shot's own words: a section's heading in brackets ("(The Ride: rickshaw splashing…)") belongs to another beat */
 export const ownWords = (text: string) => text.replace(/^\s*\([^)]*\)\s*/, "").trim();
 const sentences = (t: string) => (t.match(/[^.!?।]+[.!?।]*/g) ?? [t]).map((s) => s.trim()).filter(Boolean);

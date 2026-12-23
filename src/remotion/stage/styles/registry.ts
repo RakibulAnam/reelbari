@@ -1,4 +1,5 @@
 import { styleLook } from "../../looks";
+import type { Projection } from "../../../lib/looks/direction/types";
 import type { ArtStyle } from "./common";
 import { plain } from "./plain";
 
@@ -32,5 +33,8 @@ export const artStyle = (id: string): ArtStyle => {
   if (!s && TO_LOAD.has(id)) throw new Error(`the art style ${id} is not loaded: import "src/remotion/stage/styles" (scripts), or await loadStyle (pages)`);
   return s ?? plain;
 };
+/** Which camera a template's planned set-ups are solved with: the style says it itself (ArtStyle.projection); this stands in for one that does not yet. */
+const PROJECTIONS: Record<string, Projection> = { clay: "lens", retro3d: "lens", halftoneComic: "lens", lightShadow: "cards", nakshiKantha: "flat", rubberHose: "drum", notebookDoodle: "page" };
+export const projectionOf = (id: string): Projection => ART_STYLES[id]?.projection ?? PROJECTIONS[id] ?? "flat";
 /** the style whose paint a prop or a creature is drawn through; null: the plain painted look, as built */
 export const propPen = (id: string): ArtStyle | null => (styleLook(id).ownPaint ? artStyle(id) : null);

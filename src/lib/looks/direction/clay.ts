@@ -1,4 +1,3 @@
-// STUB: a valid draft from the style's bible; the style's builder tunes it
 import { own } from "./own/clay";
 import type { DirectorProfile } from "./types";
 
@@ -8,12 +7,12 @@ export const profile: DirectorProfile = {
   projection: "lens",
   sizes: { est: 10, wide: 34, two: 24, full: 12, medium: 11, close: 4, insert: 5 },
   angles: { three: 46, front: 18, low: 16, high: 10, profile: 6, top: 4 },
-  idioms: { hook: [["small-wrong-thing", 0.8], ["boots-in-the-door", 0.6]], talk: [["eye-to-eye", 0.7], ["ots", 0.5]], listen: [["med-three", 0.6], ["over-the-teapot", 0.6]], result: [["deadpan", 0.7], ["full-high", 0.5]], place: [["little-world", 0.7], ["wide-three", 0.6]], thing: [["insert-hand", 0.7]] },
+  idioms: { hook: [["small-wrong-thing", 0.8], ["boots-in-the-door", 0.6]], talk: [["eye-to-eye", 0.7], ["ots", 0.5]], listen: [["med-three", 0.6], ["over-the-teapot", 0.6]], result: [["deadpan", 0.7], ["full-high", 0.5]], place: [["little-world", 0.7], ["wide-three", 0.6]], thing: [["insert-hand", 0.7], ["two-three", 0.5]], turn: [["tiny-giant", 0.7], ["close-three", 0.5]], contact: [["two-three", 0.7], ["wide-three", 0.5]] },
   never: ["crash", "dissolve", "glitch", "insert-pov", "iris", "page", "whip", "comic_impact", "comic_panels", "doodle_fold", "doodle_rubout", "doodle_tear", "doodle_turn", "hose_iris", "hose_pass", "kantha_pullthread", "kantha_sewover", "kantha_turncloth", "kantha_unroll", "light_lampdown", "light_match", "retro_door", "retro_steps"],
   lens: { normal: 32, tender: 25, power: 46, warpMax: 1.3 },
   moves: { hold: 55, creep: 20, track: 8, pull: 5, crane: 4, arc: 4, mount: 4 },
   speed: { creep: 0.012, track: 0.6, crane: 0.33, arc: 5 },
-  telling: { reveal: { hook: ["thing", "person"], place: ["thing", "emptyPlace", "person"], turn: ["person", "reaction"], listen: ["reaction", "hands"], thing: ["hands", "thing"], result: ["reaction", "thing"] }, withWhom: "doer", delay: { max: 1.2, share: 0.3 }, shows: ["person", "hands", "feet", "thing", "reaction"], joke: "lateSmallThing", hold: "after" },
+  telling: { reveal: { hook: ["thing", "person"], place: ["thing", "emptyPlace", "person"], turn: ["person", "reaction"], listen: ["reaction", "hands"], thing: ["hands", "thing"], result: ["reaction", "thing"], "close-out": ["reaction"] }, withWhom: "doer", delay: { max: 1.2, share: 0.3 }, shows: ["person", "hands", "feet", "thing", "reaction"], joke: "lateSmallThing", hold: "after" },
   tempers: {
     comic: { seconds: 3, min: 1.5, max: 5, light: "warm lamp, set evenly lit", change: 2.5 },
     tender: { seconds: 5, min: 3, max: 8, light: "one pool of lamplight, the rest a third as bright", change: 4, sizes: { two: 34, medium: 20, close: 8 } },
@@ -23,8 +22,8 @@ export const profile: DirectorProfile = {
   talk: 3,
   holdAfterJoke: 1.3,
   faces: { px: 110, share: 0.5, every: 4 },
-  openings: ["small-wrong-thing", "little-world", "boots-in-the-door", "wide-three"],
-  endings: ["one-lamp-left", "deadpan", "wide-behind", "full-high"],
+  openings: ["small-wrong-thing", "little-world", "boots-in-the-door", "wide-three", "wide-low", "full-high"],
+  endings: ["one-lamp-left", "deadpan", "wide-behind", "full-high", "est-high"],
   cutOn: "pose",
   joins: { hard: 86, clay_pass: 6, clay_turntable: 4, clay_squash: 4 },
   blocking: { gap: [0.35, 0.6], depth: 0.5, turnOut: 35, row: "triangle", listener: "busy" },

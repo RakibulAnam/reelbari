@@ -1,4 +1,6 @@
 import type { Character, Thing } from "../schema";
+import { BODY_ROWS, bodyFor, type BodyStyle } from "./build";
+import { whoIs, type CastWords } from "./build/who";
 import { clamp, hashOf, mix } from "./math";
 import { castApart, type Apart } from "./differ";
 import { repairRecipe } from "./repair";
@@ -119,14 +121,27 @@ export function recipeOf(who: Character | Thing, turn = 0): Recipe {
   const r = repairRecipe(who.recipe ?? ("age" in who ? personRecipe(who as Character, turn) : thingRecipe(who as Thing))).recipe;
   kept.set(who, r); return r;
 }
-const casts = new WeakMap<object, Map<string, Recipe>>();
+/** the art style whose bodies a reel wears: only a new reel (gen 2) in a style that has a row; every older one keeps the bodies it was made with */
+export type InStyle = { template?: string | null; gen?: 1 | 2 | null };
+/** the style whose bodies a reel wears: a new reel's own, none for an older one */
+export const styleOf = (t: InStyle): BodyStyle | undefined => (t.gen === 2 && t.template && Object.prototype.hasOwnProperty.call(BODY_ROWS, t.template) ? (t.template as BodyStyle) : undefined);
+/** One recipe in the reel's own proportions. The one seam: nothing else in the app folds a recipe. The same recipe comes back for an older reel, an animal or a thing. */
+export function inStyle(t: InStyle, r: Recipe, cast?: CastWords): Recipe { const s = styleOf(t); if (!s) return r; try { return bodyFor(s, r, whoIs(r, cast)); } catch { return r; } }
+const casts = new WeakMap<object, Map<string, Recipe>>(), folded = new WeakMap<Map<string, Recipe>, Map<string, Map<string, Recipe>>>();
 /**
  * Everybody in a reel by id, for a style's stage: the designed bodies as they are; when some are missing (an older
  * reel), those are made from their fields and told apart from the rest. `alive` are the things that act.
  */
-export function recipesOf(t: { characters?: readonly Character[] | null; things?: readonly Thing[] | null }, alive: (x: Thing) => boolean = (x) => !!(x.recipe || x.creature || x.voice)): Map<string, Recipe> {
-  const key = (t.characters ?? t.things ?? t) as object, had = casts.get(key), things = (t.things ?? []).filter(alive); if (had && things.every((x) => had.has(x.id))) return had;
+export function recipesOf(t: { characters?: readonly Character[] | null; things?: readonly Thing[] | null } & InStyle, alive: (x: Thing) => boolean = (x) => !!(x.recipe || x.creature || x.voice)): Map<string, Recipe> {
+  const key = (t.characters ?? t.things ?? t) as object, had = casts.get(key), things = (t.things ?? []).filter(alive); if (had && things.every((x) => had.has(x.id))) return worn(t, had);
   const people = t.characters ?? [], turns = new Map<string, number>(), all = [...people.map((c) => { const k = `${c.age}|${c.gender}`, n = turns.get(k) ?? 0; turns.set(k, n + 1); return { id: c.id, recipe: c.recipe ?? personRecipe(c, n), own: !!c.recipe }; }), ...things.map((x) => ({ id: x.id, recipe: x.recipe ?? thingRecipe(x), own: !!x.recipe }))];
   const out = all.every((q) => q.own) ? new Map(all.map((q) => [q.id, repairRecipe(q.recipe).recipe])) : new Map([...castApart([...all].sort((a, b) => Number(b.own) - Number(a.own)))].map(([id, v]) => [id, all.find((q) => q.id === id)!.own ? repairRecipe(all.find((q) => q.id === id)!.recipe).recipe : v.recipe]));
-  casts.set(key, out); return out;
+  casts.set(key, out); return worn(t, out);
+}
+/** a cast put right and told apart, in the reel's own proportions: kept, so every frame gets the same objects */
+function worn(t: { characters?: readonly Character[] | null } & InStyle, cast: Map<string, Recipe>): Map<string, Recipe> {
+  const s = styleOf(t); if (!s) return cast;
+  let m = folded.get(cast); if (!m) folded.set(cast, (m = new Map())); let q = m.get(s);
+  if (!q) { const who = new Map((t.characters ?? []).map((c) => [c.id, c])); m.set(s, (q = new Map([...cast].map(([id, r]) => [id, inStyle(t, r, who.get(id))])))); }
+  return q;
 }

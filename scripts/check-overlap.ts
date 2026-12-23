@@ -16,6 +16,10 @@
  *   npm run check:overlap -- --all                a report on every saved 2D timeline under test-videos/
  *   ... [--json out.json] [--step 0.25]
  */
+import { project } from "../src/remotion/stage/camera3";
+import { roomAt } from "../src/remotion/stage/room";
+import { headOf } from "../src/remotion/stage/play";
+import { lensLooks, lensReels } from "./lens-scenes";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
@@ -242,6 +246,26 @@ async function together(): Promise<void> {
   for (const b of r.broke) ok(false, `the look at ${b} did not finish`); for (const l of r.lines) ok(false, l); if (have && !r.lines.length) ok(true, ""); for (const q of r.told) { if (q.why) console.log(`note ${q.line} (${q.why})`); else ok(false, q.line); }
   console.log(`# people close together and what they hold: ${r.looks} looks, ${r.told.filter((q) => !q.why).length} faults, ${r.told.filter((q) => q.why).length} explained`); if (!r.told.some((q) => !q.why)) ok(true, "");
 }
+/** the planned camera (CamView): from the front, three-quarter, the side, low and from the top, in six scenes and two styles that turn their people */
+function planned(): void {
+  for (const style of ["halftoneComic", "lightShadow", "rubberHose"]) {
+    const off: string[] = [], covered: string[] = [], bubble: string[] = [], reel = lensReels(style); let looks = 0;
+    for (const { said: said0, name, setup, u, q } of lensLooks(reel, [0.1, 0.5, 0.95])) {
+      looks++; const p = q.lens ? q.lens.pic : q, what = `${style} ${name} ${setup} at ${u}`, faces = q.lens ? q.lens.pic.faces : q.faces;
+      if (!q.solved.view) { off.push(`${what}: no planned set-up`); continue; }
+      for (const w of q.solved.view.frame) if (!q.pl.actors.some((a) => a.who === w)) off.push(`${what}: ${w} is not there`);
+      // a face is where the camera has the head of that very body, by a sum of its own: the head's stage point at the body's depth
+      for (const f of faces) { const a = q.pl.actors.find((b) => b.who === f.who); if (!a) { off.push(`${what}: a face without a body, ${f.who}`); continue; } const c = q.cam, sa = q.lens?.pl.actors.find((b) => b.who === f.who) ?? a, h = headOf(sa), at0 = c.kind === "crop" ? { x: h.x * c.s + c.tx, y: h.y * c.s + c.ty } : project(c, roomAt(h.x, h.y, q.depthOf(sa)));
+        if (Math.hypot(at0.x - f.x, at0.y - f.y) > f.r * (setup === "top" ? 2.4 : 1.2) + 12) off.push(`${what}: the face of ${f.who} is ${Math.round(Math.hypot(at0.x - f.x, at0.y - f.y))} px off`); }
+      const named = q.solved.view.frame; for (const f of faces.filter((x) => named.includes(x.who))) for (const g of faces) if (g.who !== f.who && setup !== "top" && Math.hypot(g.x - f.x, g.y - f.y) < (g.r + f.r) * 0.75) covered.push(`${what}: ${f.who} and ${g.who} share one place`);
+      const sp = (p as typeof q).pl.speaker, said = said0; if (!sp) continue; const b = bubbleSpot(said, sp, faces, 60, []).box, me = faces.find((f) => f.who === sp.who);
+      if (!me) { bubble.push(`${what}: ${sp.who} speaks and has no face in the picture`); continue; }
+      for (const f of faces) if (f.x + f.r * 0.6 > b.x0 && f.x - f.r * 0.6 < b.x1 && f.y + f.r * 0.6 > b.y0 && f.y - f.r * 0.6 < b.y1) bubble.push(`${what}: the bubble covers ${f.who}`);
+      const far = (f: { x: number; y: number }) => Math.hypot(Math.max(b.x0 - f.x, 0, f.x - b.x1), Math.max(b.y0 - f.y, 0, f.y - b.y1)); if (far(me) > 480) bubble.push(`${what}: the bubble is ${Math.round(far(me))} px from ${sp.who}`);
+    }
+    for (const [l, say] of [[off, "every face, and so every mark on it, is on its own body"], [covered, "no face behind another"], [bubble, "every bubble is by who speaks and over nobody's face"]] as const) { ok(!l.length, `planned camera, ${style}: ${say} (${looks} looks)${l.length ? `: ${l.length} not, ${[...new Set(l)].slice(0, 6).join("; ")}` : ""}`); }
+  }
+}
 if (!/check-overlap/.test(process.argv[1] ?? "")) { /* (somebody else asks) */ }
 else if (files.length || args.includes("--all")) {
   const list = [...files];
@@ -267,5 +291,6 @@ else if (files.length || args.includes("--all")) {
   }
   cases();
   rules();
+  planned();
   void together().then(() => { console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0); });
 }

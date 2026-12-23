@@ -1,0 +1,72 @@
+[
+{"name":"pearl diver","people":[["mara","Mara",true]],"scenes":[
+ {"say":"One breath. That is all she has.","see":"Mara stands on a small wooden boat at sea.","want":{"medium":"water","by":{"mara":"feet"}}},
+ {"say":"Down, where the light ends.","see":"Mara dives into the sea and swims down to the reef.","want":{"medium":"water","by":{"mara":"medium"}}},
+ {"say":"And there it was.","see":"Underwater, Mara opens a shell beside the coral.","want":{"medium":"water","by":{"mara":"medium"},"place":"under|bare_open_sand"}}]},
+{"name":"broken tether","people":[["ivo","Ivo"],["lena","Lena",true]],"scenes":[
+ {"say":"Do not look down. There is no down.","see":"Outer space. Ivo and Lena float outside the station.","want":{"medium":"vacuum","by":{"ivo":"medium","lena":"medium"},"place":"bare_void"}},
+ {"say":"Ivo, take my hand!","see":"","want":{"medium":"vacuum","by":{"ivo":"medium","lena":"medium"},"place":"bare_void"}}]},
+{"name":"ice wall","people":[["nora","Nora",true],["finn","Finn"]],"scenes":[
+ {"say":"Four hours to go one rope length.","see":"Nora climbs the ice wall with two axes.","want":{"medium":"air","surface":"wall","by":{"nora":"hands+feet"}}},
+ {"say":"Hold on, Finn!","see":"Finn slips and hangs from the rope below her.","want":{"surface":"wall","by":{"finn":"harness|hands"}}},
+ {"say":"The top.","see":"Nora and Finn reach the summit and look at the sunrise.","want":{"medium":"air","by":{"nora":"feet","finn":"feet"}}}]},
+{"name":"last wave","people":[["kai","Kai"]],"scenes":[
+ {"say":"He had waited all winter for it.","see":"Kai sits on the beach beside his surfboard.","want":{"medium":"air","by":{"kai":"feet"},"place":"beach|sand"}},
+ {"say":"Now.","see":"Kai paddles out on his board through the waves.","want":{"surface":"waves","medium":"water","by":{"kai":"belly"}}},
+ {"say":"And the sea carried him.","see":"Kai stands up on the surfboard and rides a huge wave.","want":{"surface":"breaker","medium":"water","by":{"kai":"feet"}}}]},
+{"name":"first jump","people":[["ella","Ella",true],["sam","Sam"]],"scenes":[
+ {"say":"Three, two, one!","see":"Ella and Sam jump out of a plane high above the clouds.","want":{"medium":"air","by":{"ella":"none","sam":"none"}}},
+ {"say":"I can see the whole world!","see":"They fall through the clouds holding hands.","want":{"by":{"ella":"none","sam":"none"}}},
+ {"say":"Pull it!","see":"Ella pulls the cord and her parachute opens.","want":{"by":{"ella":"harness"}}}]},
+{"name":"moon footprints","people":[["ana","Ana",true]],"scenes":[
+ {"say":"One small hop.","see":"Ana hops across the surface of the moon.","want":{"medium":"thin","by":{"ana":"feet"},"place":"bare_open_rock"}},
+ {"say":"Nobody has ever stood here.","see":"Ana kneels and touches the grey dust.","want":{"medium":"thin","by":{"ana":"knees"}}}]},
+{"name":"harbour siren","people":[["tomas","Tomas"],["iris","Iris",true]],"scenes":[
+ {"say":"Why is the sea leaving?","see":"The beach. The sea pulls back far from the shore. Tomas and Iris stare at it.","want":{"force":{"pull":"left"},"place":"beach|sand"}},
+ {"say":"Run, Iris! Run!","see":"A tsunami races toward the shore behind them.","want":{"force":{"flow":"left"}}},
+ {"say":"Higher! Do not stop!","see":"Tomas and Iris run up the stairs of the lighthouse.","want":{"surface":"steps"}}]},
+{"name":"shaking tower","people":[["omar","Omar"],["jade","Jade",true]],"scenes":[
+ {"say":"Did you feel that?","see":"An office. The floor starts to shake. Omar holds the desk.","want":{"force":{"shake":"below"},"medium":"air"}},
+ {"say":"Under the table, now!","see":"Jade crawls under the table while the walls tremble.","want":{"force":{"shake":"below"},"by":{"jade":"hands+feet"}}},
+ {"say":"It is over.","see":"Everything is still. Omar and Jade stand up.","want":{"noforce":true,"by":{"jade":"feet"}}}]},
+{"name":"third floor","people":[["rosa","Rosa",true],["ben","Ben"]],"scenes":[
+ {"say":"There is a child in there!","see":"A three-storey building is on fire. Rosa runs to the door.","want":{"force":{"heat":"building|house"}}},
+ {"say":"I cannot see anything!","see":"Inside the corridor, thick smoke everywhere. Rosa crawls along the floor.","want":{"medium":"smoke","by":{"rosa":"hands+feet"}}},
+ {"say":"I have you.","see":"Outside on the street. Rosa carries Ben in her arms.","want":{"medium":"air","by":{"ben":"person"}}}]},
+{"name":"wire","people":[["leo","Leo"]],"scenes":[
+ {"say":"Do not breathe.","see":"High above the city, Leo walks across a tightrope between two towers.","want":{"surface":"rope","by":{"leo":"feet"}}},
+ {"say":"The wind!","see":"A strong wind blows. Leo falls and grabs the rope with both hands. He hangs from the rope.","want":{"surface":"rope","by":{"leo":"hands"},"force":{"wind":"left"}}}]},
+{"name":"last lap","people":[["yuki","Yuki",true]],"scenes":[
+ {"say":"Four hundred metres of ice.","see":"Yuki skates across the ice rink.","want":{"surface":"flat:ice","by":{"yuki":"feet"}}},
+ {"say":"She got up. That is the story.","see":"Yuki falls, then gets up again.","want":{"surface":"flat:ice","by":{"yuki":"feet"}}}]},
+{"name":"white slope","people":[["max","Max"],["pia","Pia",true]],"scenes":[
+ {"say":"Race you to the trees!","see":"Max and Pia ski down the snowy mountain.","want":{"surface":"slope:snow","by":{"max":"feet","pia":"feet"}}},
+ {"say":"Pia, behind you!","see":"An avalanche comes down the mountain behind them.","want":{"force":{"flow":"left"},"surface":"slope:snow"}}]},
+{"name":"river crossing","people":[["dan","Dan"],["amy","Amy",true]],"scenes":[
+ {"say":"The bridge is gone.","see":"Dan and Amy wade through the waist-deep river.","want":{"medium":"water","by":{"dan":"feet","amy":"feet"}}},
+ {"say":"Dan!","see":"The current sweeps Dan away.","want":{"medium":"water","force":{"flow":"left"}}},
+ {"say":"I thought I lost you.","see":"Dan climbs out of the river onto the bank.","want":{"by":{"dan":"feet"}}}]},
+{"name":"office monday (similes)","people":[["paul","Paul"],["kim","Kim",true]],"scenes":[
+ {"say":"I am drowning in emails.","see":"An office. Paul sits at his desk.","want":{"plain":true,"noforce":true}},
+ {"say":"The news hit us like a tsunami.","see":"Kim stands beside the desk with a paper.","want":{"plain":true,"noforce":true}},
+ {"say":"The boss will explode with anger.","see":"","want":{"plain":true,"noforce":true}},
+ {"say":"I wish I could swim in the sea right now.","see":"Paul looks out of the window.","want":{"plain":true,"noforce":true}}]},
+{"name":"kitchen mistake","people":[["zoe","Zoe",true]],"scenes":[
+ {"say":"I only looked away for one second.","see":"A kitchen. The stove is on fire. Zoe steps back.","want":{"force":{"heat":"stove"},"medium":"air"}},
+ {"say":"Never use water on it.","see":"Zoe puts the fire out with a lid.","want":{"noforce":true}}]},
+{"name":"deck in the storm","people":[["gus","Gus"]],"scenes":[
+ {"say":"Forty years at sea and never this.","see":"Gus stands on the deck of a ship in a storm.","want":{"surface":"deck","by":{"gus":"feet"}}},
+ {"say":"Hold the wheel!","see":"","want":{"surface":"deck"}}]},
+{"name":"goal (dives without water)","people":[["ravi","Ravi"],["luca","Luca"]],"scenes":[
+ {"say":"Last penalty. Whole school watching.","see":"A football field. Ravi kicks the ball at the goal.","want":{"plain":true,"noforce":true}},
+ {"say":"Saved it!","see":"Luca dives to the left and catches the ball.","want":{"medium":"air","noforce":true}}]},
+{"name":"mountain wakes","people":[["tess","Tess",true]],"scenes":[
+ {"say":"It has slept for two hundred years.","see":"Tess looks at the volcano from the hill.","want":{"noforce":true}},
+ {"say":"Not any more.","see":"The volcano erupts and lava shoots into the sky.","want":{"force":{"burst":"volcano","shake":"below"}}}]},
+{"name":"countdown","people":[["ada","Ada",true]],"scenes":[
+ {"say":"Every bolt, I tightened myself.","see":"Ada stands far from the launch pad and looks at the rocket.","want":{"noforce":true,"medium":"air"}},
+ {"say":"Go.","see":"The rocket lifts off with a roar.","want":{"force":{"push":"rocket"}}}]},
+{"name":"nowhere named","people":[["joe","Joe"],["meg","Meg",true]],"scenes":[
+ {"say":"You remembered.","see":"Joe gives Meg a small box.","want":{"plain":true,"noforce":true,"place":"bare_"}},
+ {"say":"I never forgot.","see":"","want":{"plain":true,"noforce":true,"place":"bare_"}}]}
+]

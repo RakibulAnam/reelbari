@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { bodyOf, recipesOf, recipeOf, solve, unitPx, viewOf, type Acting, type Recipe } from "../recipe";
@@ -8,8 +8,13 @@ import { BRANCH, floorSpot, FLOOR, W, type Placed } from "../stage/catalog";
 import type { ActorNow, Play } from "../stage/play";
 import { perform } from "../stage/perform";
 import { TV_SHOW } from "../prop/picture";
+import { worldAt, worldIn } from "../world";
+import type { WorldNow } from "../world/types";
 import { movingForm } from "./moving3";
 import { glowOf } from "../stage/blackout";
+import type { Cam } from "../stage/cam";
+import { mannerOf } from "../stage/manner";
+import { isNew, useQuality, type Quality } from "../stage/quality";
 import { heldScale, muralPx, pieceScale, planOfThing, propStateOf } from "../stage/propwire";
 import { contactsOf } from "../stage/comic";
 import { shotFrame, type ShotFrame } from "../stage/shotframe";
@@ -21,6 +26,7 @@ import { Bench, dropGeos, Px } from "./cast3";
 import { figure3, type Figure3 } from "./body3";
 import { face3, type Face3 } from "./face3";
 import type { Look3 } from "./look3";
+import type { Shapes } from "./parts3";
 import { actingFor3, drawnAt } from "./act3";
 import { extras3 } from "./extras3";
 import { happen3, replaced3 } from "./happen3";
@@ -30,8 +36,9 @@ import { armsRound, atEar, carry, chestOf, embraced, hugsOf } from "./touch3";
 import { elbowRoom, emptied, matForm, quiltFor, unparked, handsOn, inScene, parkedDepth, parkedHere, pedalsFor, quilted, spillNow, splashOf, stumbled, tucked } from "./moments3";
 import { rideNow, vehicleForm } from "./rides3";
 import { buildForm, footOf, limbForm, PIECES, type Now } from "./pieces3";
-import { crop, depthAt, pxAt, rowOf, stand, at, WALL } from "./space3";
+import { aim, axes, before as ahead, crop, depthAt, eyeOf, pxAt, rowOf, stand, at, WALL, type Eye } from "./space3";
 import { setting3, type Setting } from "./setting3";
+import { MAT, netted, surfaceNet, type Net } from "./surface3";
 import { footNow, plant, topAt } from "./seats3";
 import { solidOf } from "./solids3";
 import { before as near, inGlass, shadeCasters, isMirror, isScreen, mirrorPx, shadeAct } from "../stage/shades";
@@ -48,14 +55,56 @@ import { wornForm } from "./worn3";
  * MADE ONCE: a figure per recipe, a form per piece and thing and per state of it, the place and its far picture per set
  * and hour. A pose is held for `look.poses` a second; while neither the pose nor the camera changes nothing is drawn at
  * all, and while only the camera moves no body is posed and no shadow drawn. One WebGL context serves every shot of the
- * page (a browser has only a few), so shaders are compiled once a reel.
+ * page (a browser has only a few), so shaders are compiled once a reel. Should the browser take it away (a phone that
+ * was put aside), everything is made again on a new one.
+ *
+ * NEW REELS (timeline.gen 2) are filmed by a camera that stands in the room (stage/cam.ts): the set is there on every side
+ * and belongs to its place, not to a shot; the far picture is taken once for each set-up; people turn towards whom they
+ * mean, and what stands between them and the lens is put away for that set-up. Old reels keep their camera, set and turns.
  */
 export type WorldProps = { sf: ShotFrame; timeline: SceneTimeline; scene: Scene; index: number; frame: number; durationInFrames: number; from: number };
 
 /** the last frame at which a new pose is struck */
 export const heldFrame = (frame: number, fps: number, poses: number): number => (poses >= fps ? frame : Math.floor((Math.floor((frame * poses) / fps + 1e-6) * fps) / poses + 1e-6));
 
+/** Frames a pose stands in a new reel: its style's Manner.rate, one for the whole shot, so that time never runs back between two paces. */
+export function rateOf(t: SceneTimeline, index: number, figures = 1): number {
+  const s = t.staging?.shots[index], m = mannerOf(t.template).rate; if (!s) return Math.max(m.talk, figures);
+  const keys = Object.values(s.actors ?? {}).flat() as { at?: string; t: number; walk?: boolean; mood?: string }[], deeds = !!s.actions?.length || !!s.combat || !!s.routine || !!s.travel;
+  return Math.max(figures, deeds ? m.action : keys.some((k) => k.t > 0 && (k.walk || k.at)) ? m.walk : keys.length && keys.every((k) => !k.mood || /sad|cry|love|tender|calm|sleepy/.test(k.mood)) && keys.some((k) => k.mood) ? m.tender : m.talk);
+}
+/** the camera of a frame: the stage's own (shotframe.ts), or as the look wants to film it */
+const camOf = (look: Look3, sf: ShotFrame, now?: WorldNow): Cam => look.eye?.(sf.solved, now) ?? sf.cam;
+const nowOf = (sf: ShotFrame): WorldNow | undefined => { const w = worldIn(sf.pl.shot as never); return w ? worldAt(w, { sec: sf.p2.sec * sf.pl.shotT, dur: sf.p2.sec }) : undefined; };
+
+/**
+ * ONE SET-UP: from a cut to the next. What must not change while the camera glides is decided here once, from its first,
+ * middle and last frame: the far picture and what is put away. Worked out from the frame numbers alone, so any frame
+ * of a video made in pieces has the same.
+ */
+type Cut = { key: string; eyes: [Eye, Eye, Eye]; mid: ShotFrame };
+const cuts = new WeakMap<SceneTimeline, Map<string, Cut>>();
+function cutOf(look: Look3, p: WorldProps, sf: ShotFrame): Cut {
+  let m = cuts.get(p.timeline); if (!m) cuts.set(p.timeline, (m = new Map())); const keys = sf.pl.shot.cam ?? [], n = p.durationInFrames; let i = Math.max(0, keys.findIndex((k) => k.t === sf.pl.cam.t && k.size === sf.pl.cam.size && k.on === sf.pl.cam.on)); while (i > 0 && !keys[i].cut) i--;
+  const j = keys.findIndex((k, q) => q > i && k.cut), key = `${look.id}|${p.index}|${n}|${p.from}|${i}`, had = m.get(key); if (had) return had;
+  const shot = (f: number) => shotFrame(p.timeline, p.scene, p.index, Math.max(0, Math.min(n - 1, f)), n, p.from, 1), t0 = keys[i]?.t ?? 0, t1 = j > 0 ? keys[j].t : 1;
+  let a = Math.floor(t0 * n), b = Math.ceil(t1 * n) - 1; if (i > 0) while (a < n - 1 && shot(a).pl.cam.t < t0) a++; if (j > 0) while (b > a && shot(b).pl.cam.t >= t1) b--;
+  const mid = shot((a + b) >> 1), eyes = [shot(a), mid, shot(b)].map((q) => eyeOf(camOf(look, q, nowOf(q)))) as Cut["eyes"];
+  // (named by where the eye is, not by its shot: a talk that cuts back to the same place finds its picture again)
+  const cut: Cut = { key: eyes.map((e) => [...e.eye, e.yaw, e.pitch, e.roll, e.f, e.cx, e.cy].map((n) => n.toFixed(3)).join()).join("|"), eyes, mid }; if (m.size > 40) m.delete(m.keys().next().value!); m.set(key, cut); return cut;
+}
+/** how somebody stands in the room, degrees: 0 to us, 90 to the right. To whom they speak, listen or walk; a face that talks opens a little to the front */
+function headingOf(sf: ShotFrame, a: ActorNow, spots: { who: string; x: number; z: number }[]): number {
+  if (sf.lens) return sf.headingOf(a); if (a.walking && a.moveT < 0.98) return a.face * 78;
+  const me = spots.find((q) => q.who === a.who), to = me && spots.filter((q) => q !== me && (q.x - me.x) * a.face > 0).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0]; if (!me || !to) return a.face * 38;
+  const h = (Math.atan2(to.x - me.x, to.z - me.z) * 180) / Math.PI; return Math.sign(h) * Math.min(100, Math.max(24, Math.abs(h) - 14));
+}
+
+/** where the grips of what is steered are, px of its form (rides3.ts vehicleForm): along, up, and how far to each side */
+const GRIPS: Partial<Record<string, [number, number, number]>> = { rickshaw: [252, 276, 46], cycle: [84, 256, 44], bicycle: [84, 256, 44], motorbike: [104, 246, 52] };
 type Actor3 = { fig: Figure3; face: Face3; outer: THREE.Group; inner: THREE.Group; hand: THREE.Group };
+type Photo = { tex: THREE.Texture | null; rt: THREE.WebGLRenderTarget | null; eye: Eye; box: [number, number, number, number] };
+type Made = Setting & { tex: THREE.Texture | null; photos: Map<string, Photo> };
 type Cached = { o: THREE.Object3D; used: number };
 const FAR_D = 200, OUT = { x0: -300, x1: 1380, y0: -520, y1: 2440 };
 
@@ -70,16 +119,17 @@ function stoodOff(th: Thing | undefined, r: Recipe): Thing | undefined {
 
 class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(); stage = new THREE.Group();
-  private rig; private forms = new Map<string, Cached>(); private settings = new Map<string, Setting & { tex: THREE.Texture | null }>(); private actors = new Map<string, Actor3>(); private tick = 0;
+  private rig; private forms = new Map<string, Cached>(); private settings = new Map<string, Made>(); private farRig: ReturnType<Look3["light"]> | null = null; private actors = new Map<string, Actor3>(); private tick = 0;
   private backdrop: THREE.Mesh; private quad: { scene: THREE.Scene; cam: THREE.OrthographicCamera; mat: THREE.ShaderMaterial };
-  posed = "";
+  posed = ""; /** the browser has taken the graphics card away */ lost = false; /** the set of the pose, and the set-up it is seen in (new reels) */ private set: Made | null = null;
   /** the look with a coarser cut, for the many people of a crowd */
-  private rough: Look3;
-  constructor(public look: Look3, bare?: THREE.WebGLRenderer) {
-    this.rough = { ...look, round: { limb: Math.max(8, look.round.limb - 6), along: 1, small: Math.max(6, look.round.small - 2) } };
-    this.r = bare ?? new THREE.WebGLRenderer({ canvas: document.createElement("canvas"), antialias: true, alpha: false, powerPreference: "high-performance" });
+  readonly rough: Look3;
+  constructor(public look: Look3, bare?: THREE.WebGLRenderer, public q?: Quality) {
+    this.rough = { ...look, ...(q?.lite && look.round.limb > 12 ? { shapes: coarse(look.shapes) } : {}), round: q?.lite ? { limb: Math.min(8, look.round.limb), along: 1, small: Math.min(5, look.round.small) } : { limb: Math.max(8, look.round.limb - 6), along: 1, small: Math.max(6, look.round.small - 2) } };
+    this.r = bare ?? new THREE.WebGLRenderer({ canvas: document.createElement("canvas"), antialias: q?.msaa !== false, alpha: false, powerPreference: "high-performance" });
+    if (!bare) this.r.domElement.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); this.lost = true; if (engines.get(look.id) === this) engines.delete(look.id); for (const f of redraws) f(); });
     this.r.toneMapping = look.tone.mapping; this.r.toneMappingExposure = look.tone.exposure; this.r.shadowMap.enabled = !!look.shadow; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false;
-    this.rig = look.light(); if (look.shadow) { this.rig.key.shadow.mapSize.set(look.shadow.size, look.shadow.size); this.rig.key.shadow.radius = look.shadow.radius; }
+    this.rig = look.light(); if (look.shadow) { const n = Math.min(look.shadow.size, q?.shadow ?? 4096); this.rig.key.shadow.mapSize.set(n, n); this.rig.key.shadow.radius = look.shadow.radius; }
     this.scene.add(this.rig.group, this.stage);
     // the far picture hangs behind everything, exactly where it was taken
     const [x0, y0] = at(OUT.x0, OUT.y0, FAR_D), [x1, y1] = at(OUT.x1, OUT.y1, FAR_D), g = new THREE.PlaneGeometry(x1 - x0, y0 - y1);
@@ -87,22 +137,53 @@ class Engine {
     const mat = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: "varying vec2 u;uniform sampler2D t;uniform vec2 d;void main(){vec4 s=texture2D(t,u)*.1964;s+=(texture2D(t,u+d*1.411)+texture2D(t,u-d*1.411))*.2969;s+=(texture2D(t,u+d*3.294)+texture2D(t,u-d*3.294))*.0944;s+=(texture2D(t,u+d*5.176)+texture2D(t,u-d*5.176))*.0104;gl_FragColor=s;}" });
     const qs = new THREE.Scene(); qs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat)); this.quad = { scene: qs, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mat };
   }
+  /** only the picture of a target is kept, not the four-fold samples and depths it was taken with (60 MB each) */
+  private keep(a: THREE.WebGLRenderTarget, w: number, h: number): THREE.WebGLRenderTarget { const c = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }); this.quad.mat.uniforms.t.value = a.texture; this.quad.mat.uniforms.d.value.set(0, 0); this.r.setRenderTarget(c); this.r.render(this.quad.scene, this.quad.cam); a.dispose(); return c; }
   /** the far set, taken once and put out of focus */
   private photograph(s: Setting): THREE.Texture | null {
     if (!s.far || !this.r.render) return null;
-    const w = 840, h = Math.round((w * (OUT.y1 - OUT.y0)) / (OUT.x1 - OUT.x0)), o = { type: THREE.HalfFloatType, samples: 4 }, a = new THREE.WebGLRenderTarget(w, h, o), b = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }), cam = new THREE.PerspectiveCamera(), k = 1080 / (OUT.x1 - OUT.x0);
+    const w = 840, h = Math.round((w * (OUT.y1 - OUT.y0)) / (OUT.x1 - OUT.x0)), o = { type: THREE.HalfFloatType, samples: this.q?.msaa === false ? 0 : 4 }, a = new THREE.WebGLRenderTarget(w, h, o), b = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }), cam = new THREE.PerspectiveCamera(), k = 1080 / (OUT.x1 - OUT.x0);
     // the crop that shows the whole of OUT in a stage-sized window (its height is stretched to fit)
     crop(cam, { s: k, tx: -OUT.x0 * k, ty: -OUT.y0 * k }); const n = 4 / 3000; cam.projectionMatrix.makePerspective((OUT.x0 - W / 2) * n, (OUT.x1 - W / 2) * n, (400 - OUT.y0) * n, (400 - OUT.y1) * n, 4, 400); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     const rig = this.look.light(); rig.set(s.hour); rig.key.castShadow = false; s.far.add(rig.group);
     const clear = this.r.getClearAlpha(); this.r.setClearColor(0, 0); this.r.setRenderTarget(a); this.r.clear(); this.r.render(s.far, cam);
     const px = (this.look.far.blur / 5) * (w / (OUT.x1 - OUT.x0)); for (let i = 0; i < 4 && this.look.far.blur > 0; i++) { this.quad.mat.uniforms.t.value = (i % 2 ? b : a).texture; this.quad.mat.uniforms.d.value.set(i % 2 ? 0 : px / w, i % 2 ? px / h : 0); this.r.setRenderTarget(i % 2 ? a : b); this.r.render(this.quad.scene, this.quad.cam); }
-    this.r.setRenderTarget(null); this.r.setClearColor(0, clear); b.dispose(); s.far.traverse((m) => { (m as THREE.Mesh).geometry?.dispose?.(); }); s.far = null;
-    const t = a.texture; (t as THREE.Texture & { rt?: THREE.WebGLRenderTarget }).rt = a; return t;
+    const c = this.keep(a, w, h); this.r.setRenderTarget(null); this.r.setClearColor(0, clear); b.dispose(); s.far.traverse((m) => { (m as THREE.Mesh).geometry?.dispose?.(); }); s.far = null;
+    const t = c.texture; (t as THREE.Texture & { rt?: THREE.WebGLRenderTarget }).rt = c; return t;
   }
-  setting(key: string, make: () => Setting) {
-    let s = this.settings.get(key);
-    if (!s) { const m = make(); s = { ...m, tex: this.photograph(m) }; if (this.settings.size > 5) { const [k0, o] = this.settings.entries().next().value!; dropGeos(o.near); (o.tex as (THREE.Texture & { rt?: THREE.WebGLRenderTarget }) | null)?.rt?.dispose(); this.settings.delete(k0); } this.settings.set(key, s); }
-    return s;
+  /**
+   * The far set of a new reel as one set-up sees it: taken from its middle frame, wide enough for the way the camera goes and
+   * a quarter more. Hung far away in the same direction, so a small move slides over it as over a real distance. A camera that
+   * swings too far for one picture gets none: the far set is then drawn itself (tex null).
+   */
+  private shoot(s: Made, cut: Cut): Photo {
+    const had = s.photos.get(cut.key); if (had) { s.photos.delete(cut.key); s.photos.set(cut.key, had); return had; } const eye = cut.eyes[1], ax = axes(eye), v = new THREE.Vector3(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9, ok = !!s.far && !!this.r.render;
+    for (const e of cut.eyes) { const [X, Y, Z] = axes(e); for (const [px, py] of [[0, 0], [W, 0], [0, 1920], [W, 1920]]) { v.copy(X).multiplyScalar((px - e.cx) / e.f).addScaledVector(Y, (e.cy - py) / e.f).sub(Z); const z = -v.dot(ax[2]), a = v.dot(ax[0]) / z, b = v.dot(ax[1]) / z; if (z < 0.2) { ok = false; continue; } x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); } }
+    const mx = (x1 - x0) * 0.125 + 0.01, my = (y1 - y0) * 0.125 + 0.01; x0 -= mx; x1 += mx; y0 -= my; y1 += my; if (x1 - x0 > 3 || y1 - y0 > 4.5) ok = false;
+    const photo: Photo = { tex: null, rt: null, eye, box: [x0, x1, y0, y1] };
+    if (ok) {
+      // half as many dots as the picture has: it is out of focus, or drawn in big dots anyway
+      const sharp = Math.min(0.5 * eye.f, 1100 / (x1 - x0), 1800 / (y1 - y0)), w = Math.round((x1 - x0) * sharp), h = Math.round((y1 - y0) * sharp), a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.q?.msaa === false ? 0 : 4 }), b = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }), cam = new THREE.PerspectiveCamera();
+      aim(cam, eye, 1, 520); cam.projectionMatrix.makePerspective(x0, x1, y1, y0, 1, 520); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); const rig = (this.farRig ??= this.look.light()); rig.set(s.hour); rig.key.castShadow = false; s.far!.add(rig.group); this.faces(s, eye);
+      const clear = this.r.getClearAlpha(); this.r.setClearColor(0, 0); this.r.setRenderTarget(a); this.r.clear(); this.r.render(s.far!, cam); s.far!.remove(rig.group);
+      const px = (this.look.far.blur / 5) * (sharp / eye.f) * Math.max(0.6, Math.min(1.6, eye.f / 3000)); for (let i = 0; i < 4 && this.look.far.blur > 0; i++) { this.quad.mat.uniforms.t.value = (i % 2 ? b : a).texture; this.quad.mat.uniforms.d.value.set(i % 2 ? 0 : px / w, i % 2 ? px / h : 0); this.r.setRenderTarget(i % 2 ? a : b); this.r.render(this.quad.scene, this.quad.cam); }
+      photo.rt = this.keep(a, w, h); photo.tex = photo.rt.texture; b.dispose(); this.r.setRenderTarget(null); this.r.setClearColor(0, clear);
+    }
+    if (s.photos.size >= 4) { const [k, o] = s.photos.entries().next().value!; o.rt?.dispose(); s.photos.delete(k); } s.photos.set(cut.key, photo); return photo;
+  }
+  /** a wall is there only for an eye on its inner side */
+  private faces(s: Setting, e: Eye) { for (const q of s.sides ?? []) q.o.visible = (e.eye[0] - q.at[0]) * q.n[0] + (e.eye[1] - q.at[1]) * q.n[1] + (e.eye[2] - q.at[2]) * q.n[2] > 0.05; }
+  /** hangs up the far picture of a set-up */
+  private hang(s: Made, cut: Cut) {
+    const f = s.far ? this.shoot(s, cut) : null, m = this.backdrop.material as THREE.MeshBasicMaterial; this.backdrop.visible = !!f?.tex; if (s.far && f && !f.tex) this.stage.add(s.far); if (!f?.tex) return; if (m.map !== f.tex) { m.map = f.tex; m.needsUpdate = true; }
+    const [x0, x1, y0, y1] = f.box, [X, Y, Z] = axes(f.eye), D = 260, b = this.backdrop; if (b.userData.w !== x1 - x0 || b.userData.h !== y1 - y0) { b.geometry.dispose(); b.geometry = new THREE.PlaneGeometry((x1 - x0) * D, (y1 - y0) * D); b.userData.w = x1 - x0; b.userData.h = y1 - y0; }
+    b.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); b.position.set(...f.eye.eye).addScaledVector(X, ((x0 + x1) / 2) * D).addScaledVector(Y, ((y0 + y1) / 2) * D).addScaledVector(Z, -D); b.frustumCulled = false;
+  }
+  setting(key: string, make: () => Setting): Made {
+    let s = this.settings.get(key); if (s) { this.settings.delete(key); this.settings.set(key, s); return s; }
+    // three places are kept: a talk that cuts between two, and the one that is coming in
+    if (this.settings.size >= 3) { const [k0, o] = this.settings.entries().next().value!; dropGeos(o.near); if (o.far) dropGeos(o.far); if (o.sky) dropGeos(o.sky); (o.tex as (THREE.Texture & { rt?: THREE.WebGLRenderTarget }) | null)?.rt?.dispose(); for (const f of o.photos.values()) f.rt?.dispose(); this.settings.delete(k0); }
+    const m = make(); s = { ...m, tex: m.sides?.length || m.sky?.userData.sky ? null : this.photograph(m), photos: new Map() }; s.far = m.far; this.settings.set(key, s); return s;
   }
   /** a form made once for its key; the same key twice in one picture is two copies of it */
   form(key: string, make: () => THREE.Object3D): THREE.Object3D {
@@ -111,7 +192,7 @@ class Engine {
     c.used = this.tick; c.o.rotation.set(0, 0, 0); return c.o;
   }
   actor(who: string, recipe: Recipe, see: number, rough = false): Actor3 {
-    const k = `${who}|${bodyOf(recipe).key}|${see.toFixed(1)}`; let a = this.actors.get(k);
+    rough ||= !!this.q?.lite; const k = `${who}|${bodyOf(recipe).key}|${see.toFixed(1)}`; let a = this.actors.get(k);
     if (!a) { const fig = figure3(recipe, rough ? this.rough : this.look, see), face = (this.look.face ?? face3)(this.look), outer = new THREE.Group(), inner = new THREE.Group(), hand = new THREE.Group(); inner.add(fig.root, face.root, hand); outer.add(inner); a = { fig, face, outer, inner, hand }; if (this.actors.size > 90) this.actors.clear(); this.actors.set(k, a); }
     return a;
   }
@@ -124,16 +205,35 @@ class Engine {
     if (this.forms.size > 260) for (const [k, c] of this.forms) if (c.used < this.tick - 400) { dropGeos(c.o); this.forms.delete(k); }
   }
   flame(p: [number, number, number], color: string, k: number) { this.rig.flame?.(p, color, k); }
-  light(s: Setting & { tex: THREE.Texture | null }) { this.rig.set(s.hour); const m = this.backdrop.material as THREE.MeshBasicMaterial; this.backdrop.visible = !!s.tex; if (m.map !== s.tex) { m.map = s.tex; m.needsUpdate = true; } this.stage.add(s.near); if (s.sky) { s.sky.renderOrder = -9; this.stage.add(s.sky); } }
-  draw(out: HTMLCanvasElement, v: { s: number; tx: number; ty: number }, shadows: boolean) {
+  light(s: Made, cut?: Cut) {
+    this.rig.set(s.hour); this.set = s; this.stage.add(s.near); if (s.sky) { s.sky.renderOrder = -9; this.stage.add(s.sky); } if (cut) return this.hang(s, cut);
+    const m = this.backdrop.material as THREE.MeshBasicMaterial; this.backdrop.visible = !!s.tex; if (m.map !== s.tex) { m.map = s.tex; m.needsUpdate = true; }
+  }
+  /** the engine's camera as a new reel's eye */
+  look3(e: Eye) { aim(this.cam, e); if (this.set) this.faces(this.set, e); if (this.set?.sky) this.set.sky.position.set(...e.eye); }
+  draw(out: HTMLCanvasElement, v: { s: number; tx: number; ty: number } | Eye, shadows: boolean) {
     const w = out.width, h = out.height, size = this.r.getSize(new THREE.Vector2()); if (size.x !== w || size.y !== h) { this.r.setPixelRatio(1); this.r.setSize(w, h, false); }
-    crop(this.cam, v); this.r.shadowMap.needsUpdate = shadows;
+    if ("kind" in v) this.look3(v); else crop(this.cam, v); this.r.shadowMap.needsUpdate = shadows;
     if (this.look.draw) this.look.draw(this.r, this.scene, this.cam, w, h); else this.r.render(this.scene, this.cam);
     out.getContext("2d")!.drawImage(this.r.domElement, 0, 0);
   }
 }
 const engines = new Map<string, Engine>();
-const engineOf = (look: Look3) => { let e = engines.get(look.id); if (!e) { e = new Engine(look); engines.set(look.id, e); } return e; };
+/** The look's forms with fewer corners, for a weak phone: a form decides by its size how finely it is cut, so it is made small and blown up. What is thin stays as it is */
+function coarse(s: Shapes, k = 0.18): Shapes {
+  const g = (least: number, make: (k: number) => THREE.BufferGeometry) => { const q = Math.min(1, Math.max(k, 0.026 / Math.max(0.001, least))); return q > 0.8 ? make(1) : make(q).clone().scale(1 / q, 1 / q, 1 / q); };
+  return {
+    box: (w, h, d) => g(Math.min(w, h, d), (q) => s.box(w * q, h * q, d * q)), cyl: (a, b, h, x, z) => g(Math.max(a, b), (q) => s.cyl(a * q, b * q, h * q, x, z)), ball: (x, y, z) => g(Math.min(x, y, z), (q) => s.ball(x * q, y * q, z * q)),
+    cone: (x, h, z, four) => g(Math.min(x, z), (q) => s.cone(x * q, h * q, z * q, four)), dome: (x, y, z) => g(Math.min(x, y, z), (q) => s.dome(x * q, y * q, z * q)), gable: (w, h, d) => g(Math.min(w, h, d), (q) => s.gable(w * q, h * q, d * q)),
+    blade: s.blade, card: s.card, ring: s.ring, stick: s.stick,
+  };
+}
+/** the pictures on the page that must be drawn again when the graphics card comes back */
+const redraws = new Set<() => void>();
+const engineOf = (look: Look3, q?: Quality) => {
+  let e = engines.get(look.id); if (e && (e.lost || e.r.getContext?.().isContextLost() || (q && e.q && e.q.step !== q.step))) { if (!e.lost) e.r.dispose(); engines.delete(look.id); e = undefined; }
+  if (!e) { e = new Engine(look, undefined, q); engines.set(look.id, e); } return e;
+};
 
 // ───────────── what stands where ─────────────
 /** how far in front of the eye somebody is: the floor row they stand on, or the piece they are on or behind */
@@ -153,12 +253,15 @@ function depthOf(a: ActorNow, placed: readonly Placed[]): number {
 const seatDrop = (d: number, px: number) => (d > 30 ? Math.min(d, 0.26 * px) : undefined);
 const smallKey = (s: Record<string, number>) => Object.entries(s).filter(([, v]) => v).map(([k, v]) => `${k}${v.toFixed(1)}`).join();
 
-function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look3) {
+function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look3, cut?: Cut) {
   const { pl, p2, links } = sf, { layout, things, g } = pl, fps = p.timeline.fps || 30, indoor = p2.place ? !p2.place.outdoor : pl.plan.place === "room", hour = typeof pl.timeOfDay === "number" && (pl.shot as { timeOfDay?: unknown }).timeOfDay !== undefined ? Math.round(pl.timeOfDay * 2) / 2 : undefined;
   const wk = pl.shot.weather ? pl.weatherIntensity : undefined, out = indoor && (pl.dark || pl.blackout > 0.25), setNo = pl.shot.set ?? 0, add = (o: THREE.Object3D) => { e.stage.add(o); return o; };
   e.begin();
   const waits = parkedHere(p.timeline, p.index, pl.actors.map((a) => a.x));
-  const s = e.setting(`${pl.seed}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}`, () => setting3({ weather: pl.shot.weather, ...(p2.travel ? { ride: { region: p2.travel.carrier === "plane" ? "sky" : p2.travelNow?.region ?? "village", water: bedOf(p2.travel) === "water" } } : {}), set: pl.plan, plan: waits ? unparked(p2.place) : p2.place, placed: layout.placed, hour, weatherK: wk, seed: (pl.seed || 7) + setNo, out, lamp: indoor && pl.dark && !(pl.blackout > 0.25), dark: pl.dark || (pl.night && !indoor) ? 1 : 0, look })); e.light(s);
+  // a new reel: the set belongs to the place, its hour, its weather and its state; the same one in every shot that plays there
+  const now = cut ? nowOf(sf) : undefined, nets = (now?.surfaces ?? []).filter(netted), land = nets.find((n) => n.kind !== "bounce");
+  const s = e.setting(cut ? `2|${p2.place ? `${p2.place.recipe}|${p2.place.seed}` : ""}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}${pl.dark}${pl.night}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}|${land?.mat ?? ""}` : `${pl.seed}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}`, () => { const o = { ...(cut ? { round: true, ...(land ? { bare: { col: (MAT[land.mat] ?? MAT.earth)[1], wet: (MAT[land.mat] ?? MAT.earth)[0] === "water" } } : {}) } : {}), weather: pl.shot.weather, ...(p2.travel ? { ride: { region: p2.travel.carrier === "plane" ? "sky" : p2.travelNow?.region ?? "village", water: bedOf(p2.travel) === "water" } } : {}), set: pl.plan, plan: waits ? unparked(p2.place) : p2.place, placed: layout.placed, hour, weatherK: wk, seed: (pl.seed || 7) + setNo, out, lamp: indoor && pl.dark && !(pl.blackout > 0.25), dark: pl.dark || (pl.night && !indoor) ? 1 : 0, look }; return (cut && look.setting?.(o.plan, o)) || setting3(o); }); e.light(s, cut);
+  for (const n of nets) { const o = e.form(`net|${n.id}|${n.kind}|${n.mat}`, () => { const w: Net = surfaceNet(look, n, n.kind === "bounce" ? { half: 2.4, far: 1.6, near: 1.6, nx: 28, nz: 18 } : e.q?.lite ? { nx: 56, nz: 40 } : {}); w.mesh.userData.net = w; return w.mesh; }); (o.userData.net as Net).at(n, now!.sec); add(o); }
   const night = s.hour.dark > 0.45, dark = s.hour.dark > 0.45 || out, era = pl.era && pl.era.era !== "timeless" ? pl.era.year ?? pl.era.era : undefined;
   const planned = (th: Thing, st?: Record<string, number>, keyed?: Set<string>) => modelOf(th) || solidOf(th) ? null : planOfThing(th, p.timeline.template, st ? propStateOf(st, keyed ?? new Set()) : undefined, era);
   /** a designed thing or a library prop as a form with its foot at 0, `k` stage units tall for its 100 canvas */
@@ -174,7 +277,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   const acting = new Set(pl.actors.map((a) => a.who)), inHand = new Set(pl.actors.map((a) => a.held).filter(Boolean));
   // ── a ride: the world goes past the carrier ──
   const forms = { form: (k: string, f: () => THREE.Object3D) => { const o = e.form(k, f); return o; }, add, look, hour: s.hour };
-  const known = recipesOf({ characters: pl.chars, things: p.timeline.things ?? [] }), /* (whoever nobody designed, the hired puller of a rickshaw, is an ordinary person here too) */ extra = pl.actors.filter((a) => !known.has(a.who) && !a.thingPx).flatMap((a) => { const r = recipeFor(p.timeline, a.who); return r ? [[a.who, r] as const] : []; }), cast0 = extra.length ? new Map([...known, ...extra]) : known, cast = look.recast ? new Map([...cast0].map(([w, r]) => [w, look.recast!(r)])) : cast0;
+  const known = recipesOf({ characters: pl.chars, things: p.timeline.things ?? [], template: p.timeline.template, gen: p.timeline.gen } as Parameters<typeof recipesOf>[0]), /* (whoever nobody designed, the hired puller of a rickshaw, is an ordinary person here too) */ extra = pl.actors.filter((a) => !known.has(a.who) && !a.thingPx).flatMap((a) => { const r = recipeFor(p.timeline, a.who); return r ? [[a.who, r] as const] : []; }), cast0 = extra.length ? new Map([...known, ...extra]) : known, cast = look.recast && !cut ? new Map([...cast0].map(([w, r]) => [w, look.recast!(r)])) : cast0;
   // whoever pedals, each on their own vehicle, and the pedals brought up to their legs
   const vehicleOf = (a: ActorNow) => (p2.travel ? fleetOf(p2.travel).find((v) => (v.id ?? v.carrier) === (onVehicle(a.spot) ?? onVehicle(a.from))?.v) ?? p2.travel : null);
   const riders3 = p2.travel ? pl.actors.filter((a) => a.ride?.crank && cast.get(a.who)).map((a) => { const v = vehicleOf(a)!; return { who: a.who, id: v.id ?? v.carrier, pedals: pedalsFor(bodyOf(cast.get(a.who)!), a) }; }) : [];
@@ -251,7 +354,9 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     const k = Math.min(1, a.moveT) * (sits ? Math.min(1, (100 - a.pose.hip) / 60) : 1), t = topAt(h!.o, w[0], w[2], w[1] + 0.75, w[1] - 1.1); return t === null ? stay : { ...stay, y: w[1] + (t - w[1]) * k };
   };
   const sinks = (who: string): Play["touch"][string] | undefined => { const q = emptied(pl.shot, who, p.durationInFrames * pl.shotT, p.durationInFrames), now = pl.touch?.[who]; return q && !((now?.k ?? 0) >= q.k) ? ({ ...(now ?? {}), kind: "hold", target: q.target, k: q.k, at: { x: 0, y: 0 } } as unknown as Play["touch"][string]) : undefined; };
+  const spots3 = cut ? people.map((a) => { const d = depthOf(a, layout.placed); return { who: a.who, x: wx(a.x, d), z: -d }; }) : [];
   const solved: { a: ActorNow; f: ReturnType<typeof solve>; n: Actor3; k: number }[] = []; /* how long what each one holds is, body units */ const hpxOf = new Map<string, number>();
+  const cut3 = cut;
   for (const a0 of people) {
     const bound = links.bodies[a0.who]?.w ?? 0, a = perform(drawnAt(a0, bound, !!links.bodies[a0.who]?.on), pl, { timeline: p.timeline, scene: p.scene, index: p.index, dur: p.durationInFrames, bound: hugs.has(a0.who) ? 1 : bound }), cut = p2.regions.length ? actorCut(p2.regions, a, g) : null, ay = a.y + (cut?.sink ?? 0);
     if (a.variant === "none" || a.variant === "hidden") continue;
@@ -267,11 +372,18 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     // in a closed carrier the legs are drawn up on the seat, inside the body (on a boat, inside the hull): nobody's feet come out through its side
     if (p2.travel && !(p2.travel.told && a.layer !== "ride") && (glassOf(vehicleOf(a)!) || (vehicleOf(a)!.carrier === "boat" && a.pose.hip < 100)) && !a.thingPx) for (const l of body.limbs) if (l.use === "leg" && l.seg.length === 2 && f.bones[`${l.id}.0`]) { const h = f.bones[`${l.id}.0`].p; plant(f, l.id, [h[0] * 0.6, h[1] - 0.04 * body.H, h[2] + 0.1 * body.H], [0, 0.6, 1], 2); }
     const pedals = a.ride?.crank ? riders3.find((q) => q.who === a.who)?.pedals : undefined; if (a.ride && act.ride?.rests) for (const l of body.limbs) { const at0 = l.use === "leg" && l.seg.length === 2 ? footNow(f, l.id) : null, q = (pedals && a.ride.crank ? pedals.at(act.ride.rests) : act.ride.rests)[l.side > 0 ? 1 : 0]; if (at0) { const y = q[1] + (act.lift ?? 0) + l.end * 0.3; if (Math.hypot(at0[1] - y, at0[2] - q[2]) > 0.02) plant(f, l.id, [at0[0] * 0.8, y, q[2]], [l.side * 0.35, 0.3, 1], 2); } }
-    const v = inTank ? { ...viewOf(f), yaw: 34 } : viewOf(f), hug = hugs.get(a.who) as { k: number } | undefined; if (hug) v.yaw += (44 - v.yaw) * hug.k;
+    const v = inTank ? { ...viewOf(f), yaw: 34 } : viewOf(f), hug = hugs.get(a.who) as { k: number } | undefined; /* (in a new reel they face whom they mean, wherever the lens is; the mirror stays with `face`, so nobody's parting jumps) */ if (cut && !a.ride && !inTank && a.pose.lean > -45 && body.form !== "level") v.yaw = headingOf(sf, a, spots3) * a.face; if (hug) v.yaw += (44 - v.yaw) * hug.k;
     // a flat thing lies on both arms; a receiver is at its owner's ear, also when they have lain down with it
     const T1 = pl.touch?.[a.who], gets = /\.(?:front|hand)$/.test(T1?.target ?? "") ? people.find((q) => T1!.target!.startsWith(`${q.who}.`)) : undefined, both = laid && f.held[0] && !hug ? carry(f, hpx / px, T1, gets?.at && a0.at ? Math.max(0, Math.min(0.3 * body.H, (gets.y + gets.at.belly.y - a0.y - a0.at.belly.y) / px - 0.04 * body.H)) : 0) : null, lies = a.pose.lean < -45, ear = heldTh && (solidOf(heldTh)?.ear || T1?.target === "self.ear" && /phone|mobile|ফোন|মোবাইল/i.test(`${heldTh.id} ${heldTh.what}`)) && f.held[0] && (lies || T1?.target === "self.ear") ? atEar(f, lies ? 1 : T1?.k ?? 1, v.yaw) : null; if (both ?? ear) f.held[0].at = (both ?? ear)!;
     n.inner.rotation.set(((v.pitch ?? 0) * Math.PI) / 180, (v.yaw * Math.PI) / 180, 0, "XYZ");
     const k = px * pxAt(depth); n.outer.position.set(spot3.x, spot3.y, spot3.z); n.outer.scale.set(k * a.face, k, k); n.outer.rotation.set(0, 0, 0);
+    // whoever steers has both palms on the grips of this very vehicle: seen from the front or from above a hand beside them shows
+    if (cut3 && a.ride && !a0.held && p2.travel) {
+      const l = fleetOf(p2.travel), v = vehicleOf(a), grip = v && GRIPS[v.carrier], o = v && carrier[carrier.length - l.length + l.indexOf(v)]; if (grip && o) {
+        o.updateMatrixWorld(true); n.outer.updateMatrixWorld(true); const to = n.inner.matrixWorld.clone().invert().multiply(o.matrixWorld), q = [-1, 1].map((i) => new THREE.Vector3(grip[0] / 100, grip[1] / 100, (i * grip[2]) / 100).applyMatrix4(to)).sort((x, y) => x.x - y.x);
+        for (const m of body.limbs) { const S = f.bones[`${m.id}.0`]?.p; if (m.use !== "arm" || m.seg.length !== 2 || !S) continue; const g3 = m.side < 0 ? q[0] : q[1], d = [g3.x - S[0], g3.y - S[1], g3.z - S[2]], len = Math.hypot(...d), back = m.end * 0.9; if (len > (m.seg[0] + m.seg[1] + back) * 1.45) continue; plant(f, m.id, [g3.x - (d[0] / len) * back, g3.y - (d[1] / len) * back + m.end * 0.3, g3.z - (d[2] / len) * back], [m.side * 0.8, -0.7, -0.4], 1.4); }
+      }
+    }
     if (inTank) {
       const D = inTank.depth, X = wx(inTank.mid, D), rim = inTank.rim! * pxAt(D), h = new THREE.Vector3(...f.bones.head.p); n.outer.scale.set(k * a.face, k, k); n.outer.position.set(0, 0, 0); n.outer.updateMatrixWorld(true); h.applyMatrix4(n.inner.matrixWorld);
       n.outer.position.set(X - h.x, rim + body.head.h * k * 0.8 - h.y, -D + inTank.r * pxAt(D) * 0.25 - h.z); n.outer.updateMatrixWorld(true); const back = n.inner.matrixWorld.clone().invert();
@@ -425,6 +537,8 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     h.userData.loose = l.id;
     if (spilt && l.lift < 3 && spilt.kind === "drop") { const o1 = e.form("spill", () => { const b = new Bench(look), m = b.on("water"); for (const [x, z, r] of [[0, 0, 0.62], [0.55, 0.12, 0.36], [-0.5, 0.18, 0.32], [0.95, -0.12, 0.13], [-0.86, -0.2, 0.1], [0.3, 0.5, 0.2]] as const) m.ball(r, "#80461f", x, 0.02, z, { sy: 0.06, sz: 0.62 }); return b.build({ size: 0.7, seed: 4 }); }), h1 = new THREE.Group(); h1.add(o1); stand(h1, l.x + 34, l.y + 4, depthAt(Math.max(l.y, FLOOR + 40)) - 0.05, 0.9); add(h1); }
   }
+  if (cut) { for (const o of look.near?.(sf) ?? []) add(o); aside3(s, cut, solved.map((q) => ({ x: q.n.outer.position.x, y: q.n.outer.position.y, z: q.n.outer.position.z, h: q.f.body.H * q.k, on: q.a.spot.split(".")[0] })), drawn); }
+  if (e.q?.lite) thrift(e, solved.map((q) => ({ n: q.n, x: q.n.outer.position.x, z: q.n.outer.position.z })));
   // ── the only light left: a candle where it stands, a torch in a hand ──
   if (out || pl.blackout > 0.05) {
     const burns = (id: unknown) => { if (typeof id !== "string" || pl.unlit.has(id)) return null; const th = things.get(id) ?? builtIn(id); return glowOf(`${id} ${th?.what ?? ""}`); };
@@ -432,6 +546,32 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     e.stage.traverse((o) => { const l = burns(o.userData.loose ?? o.userData.held); if (!l || (best && best.r >= l.r)) return; box.setFromObject(o); if (box.isEmpty()) return; best = { p: [(box.min.x + box.max.x) / 2, box.max.y + 0.5, box.max.z + 1.3], r: l.r, color: l.color }; });
     const b = best as { p: [number, number, number]; r: number; color: string } | null; if (b) e.flame(b.p, b.color === "#ffb347" ? "#ffa94d" : "#dcefff", (b.r / 430) * Math.min(1, pl.blackout * 2) * (1 + Math.sin(g / 3.1) * 0.05));
   }
+}
+/**
+ * What stands between the lens and the people is carried out for this set-up, as on a film set: a tree at the picture's edge,
+ * a cupboard seen from behind. Judged once, from the middle of the set-up, so nothing comes or goes while one looks.
+ */
+function aside3(s: Setting, cut: Cut, people: { x: number; y: number; z: number; h: number; on: string }[], pieces: Map<string, { o: THREE.Object3D }>) {
+  const eye = cut.eyes[1], ax = axes(eye), v = new THREE.Vector3(), box = new THREE.Box3(), seen = (x: number, y: number, z: number) => { const [a, b, d] = ahead(eye, v.set(x, y, z), ax); return { x: eye.cx + (eye.f * a) / Math.max(0.1, d), y: eye.cy - (eye.f * b) / Math.max(0.1, d), d }; };
+  const who = people.map((p) => { const a = seen(p.x, p.y, p.z), b = seen(p.x, p.y + p.h, p.z), w = (eye.f * p.h * 0.26) / Math.max(0.1, a.d); return { x0: a.x - w, x1: a.x + w, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y), d: a.d }; }).filter((q) => q.d > 0.5 && q.x1 > 0 && q.x0 < W && q.y1 > 0 && q.y0 < 1920);
+  const used = new Set(people.map((p) => p.on)), things = [...s.near.children.filter((o) => o.userData.prop), ...(cut.eyes.every((e) => Math.abs(e.yaw) < 12 && e.pitch < 12) ? [] : [...pieces].filter(([id]) => !used.has(id)).map(([, q]) => q.o))];
+  for (const o of things) {
+    o.visible = true; box.setFromObject(o); if (box.isEmpty()) continue; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, d0 = 1e9, d1 = -1e9; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) { const q = seen(x, y, z); d0 = Math.min(d0, q.d); d1 = Math.max(d1, q.d); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+    if (d1 < 0) continue; const mid = (d0 + d1) / 2, wide = Math.max(0, Math.min(W, x1) - Math.max(0, x0)) * Math.max(0, Math.min(1920, y1) - Math.max(0, y0));
+    // over somebody, or a wall of it at the lens
+    o.visible = !(d0 < 1.2 || (wide > W * 1920 * 0.22 && who.every((q) => mid < q.d)) || who.some((q) => mid < q.d - 0.4 && Math.min(x1, q.x1) - Math.max(x0, q.x0) > (q.x1 - q.x0) * 0.12 && Math.min(y1, q.y1) - Math.max(y0, q.y0) > (q.y1 - q.y0) * 0.3));
+  }
+}
+/** On a weak phone the shadow is the second drawing of everything: only people, and what is big and beside them, have one. (A form is shared by poses, so the mark is put back each time.) */
+function thrift(e: Engine, people: { n: Actor3; z: number; x: number }[]) {
+  const ball = new THREE.Sphere(), at3 = new THREE.Vector3(); e.stage.updateMatrixWorld(true);
+  for (const top of e.stage.children) {
+    if (top.userData.who) continue; top.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || !(m.userData.cast ??= m.castShadow)) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere!).applyMatrix4(m.matrixWorld); m.castShadow = ball.radius > 0.9 && people.some((p) => ball.distanceToPoint(at3.set(p.x, 2, p.z)) < 2.4); });
+  }
+  for (const p of people) p.n.face.root.traverse((q) => { q.castShadow = false; });
+  // of the passers-by the two nearest
+  const passers = e.stage.children.filter((o) => !o.userData.who).flatMap((o) => { const l: THREE.SkinnedMesh[] = []; o.traverse((q) => { if ((q as THREE.SkinnedMesh).isSkinnedMesh) l.push(q as THREE.SkinnedMesh); }); return l.length ? [{ o, l, z: at3.setFromMatrixPosition(l[0].matrixWorld).z }] : []; }).sort((a, b) => b.z - a.z);
+  passers.forEach((p, i) => { p.o.traverse((q) => { if ((q as THREE.Mesh).isMesh && !p.l.includes(q as THREE.SkinnedMesh)) q.castShadow = false; }); for (const m of p.l) m.castShadow = (m.userData.cast ??= m.castShadow) && i < 2; });
 }
 /** a spill pressed onto the chest: a few flat pats of brown clay and two drips, lying on whatever is worn there */
 function stainOn(e: Engine, look: Look3, f: ReturnType<typeof solve>): THREE.Object3D {
@@ -462,22 +602,28 @@ function fitWorn(o: THREE.Object3D, kind: string, f: ReturnType<typeof solve>) {
  * One frame's forms without a picture of them, for the checks (scripts/see.ts looks at them in Node, where there is no
  * graphics card): everybody and everything exactly where the picture has them, and the camera that would take it.
  */
-export function modelled(look: Look3, p: Omit<WorldProps, "sf">, sf: ShotFrame): { stage: THREE.Group; cam: THREE.PerspectiveCamera } {
-  let e = engines.get(look.id); if (!e) engines.set(look.id, (e = new Engine(look, { shadowMap: {} } as unknown as THREE.WebGLRenderer)));
-  assemble(e, { ...p, sf }, sf, p.frame, look); crop(e.cam, sf.v); e.stage.updateMatrixWorld(true); return { stage: e.stage, cam: e.cam };
+export function modelled(look: Look3, p: Omit<WorldProps, "sf">, sf: ShotFrame, lite = false): { stage: THREE.Group; cam: THREE.PerspectiveCamera } {
+  const id = look.id + (lite ? "|lite" : ""); let e = engines.get(id); if (!e) engines.set(id, (e = new Engine(look, { shadowMap: {} } as unknown as THREE.WebGLRenderer, lite ? ({ lite, msaa: false, shadow: 1024 } as Quality) : undefined)));
+  const w = { ...p, sf }, cut = isNew(p.timeline) ? cutOf(look, w, sf) : undefined; assemble(e, w, sf, p.frame, lite ? e.rough : look, cut); if (cut) e.look3(eyeOf(camOf(look, sf, nowOf(sf)))); else crop(e.cam, sf.v); e.stage.updateMatrixWorld(true); return { stage: e.stage, cam: e.cam };
 }
 
 /** The world of a look: give it to an ArtStyle as `World`. */
 export function makeWorld(look: Look3): React.FC<WorldProps> {
   const World: React.FC<WorldProps> = (p) => {
-    const { width, height } = useVideoConfig(), ref = useRef<HTMLCanvasElement>(null), last = useRef(""), fps = p.timeline.fps || 30, q = heldFrame(p.frame, fps, look.poses);
-    // the pose is struck at the last beat; the camera glides on
-    const held = useMemo(() => (q === p.frame ? p.sf : shotFrame(p.timeline, p.scene, p.index, q, p.durationInFrames, p.from, 1)), [q, p.frame, p.sf, p.timeline, p.scene, p.index, p.durationInFrames, p.from]);
+    const { width, height } = useVideoConfig(), ref = useRef<HTMLCanvasElement>(null), last = useRef(""), fps = p.timeline.fps || 30, quality = useQuality(), gen2 = isNew(p.timeline), [, again] = useReducer((n: number) => n + 1, 0);
+    const poses = gen2 ? fps / rateOf(p.timeline, p.index, quality.figures) : Math.min(look.poses, fps / quality.figures), q0 = heldFrame(p.frame, fps, poses);
+    const at = (f: number) => (f === p.frame ? p.sf : shotFrame(p.timeline, p.scene, p.index, f, p.durationInFrames, p.from, 1));
+    // the pose is struck at the last beat; the camera glides on. A cut strikes one of its own: nobody stands for a frame where the set-up before had them
+    const [q, held] = useMemo(() => { let f = q0, sf = at(f); const c = p.sf.pl.cam; while (gen2 && f < p.frame && (sf.pl.cam.t !== c.t || sf.pl.cam.on !== c.on || sf.pl.cam.size !== c.size)) sf = at(++f); return [f, sf] as const; }, [q0, p.frame, p.sf, p.timeline, p.scene, p.index, p.durationInFrames, p.from, gen2]);
     const uid = React.useId();
+    useEffect(() => { const f = () => { last.current = ""; again(); }; redraws.add(f); return () => { redraws.delete(f); }; }, []);
     useLayoutEffect(() => {
-      const c = ref.current; if (!c) return; const e = engineOf(look), pose = `${uid}|${p.index}|${q}`, sh = p.sf.pl.shake, v = p.sf.v, cam = { s: v.s, tx: v.tx + (sh ? sh * 16 : 0), ty: v.ty - (sh ? sh * 10 : 0) }, key = `${pose}|${cam.s.toFixed(4)}|${cam.tx.toFixed(2)}|${cam.ty.toFixed(2)}|${width}`; if (last.current === key) return;
-      const t0 = performance.now(), fresh = e.posed !== pose; if (fresh) { look.onPose?.(Math.round((q * look.poses) / fps)); assemble(e, p, held, q, look); e.posed = pose; }
-      e.draw(c, cam, fresh); last.current = key;
+      const c = ref.current; if (!c) return; const e = engineOf(look, quality), pose = `${uid}|${p.index}|${q}`, sh = p.sf.pl.shake; let cam: { s: number; tx: number; ty: number } | Eye, cut: Cut | undefined, seen: string;
+      if (gen2) { cut = cutOf(look, p, p.sf); const y = eyeOf(camOf(look, p.sf, nowOf(p.sf))); cam = sh ? { ...y, cx: y.cx + sh * 16, cy: y.cy - sh * 10 } : y; seen = `${y.eye.map((n) => n.toFixed(4)).join()}|${y.yaw.toFixed(3)}|${y.pitch.toFixed(3)}|${y.roll.toFixed(3)}|${y.f.toFixed(1)}|${cam.cx.toFixed(2)}|${cam.cy.toFixed(2)}`; }
+      else { const v = p.sf.v; cam = { s: v.s, tx: v.tx + (sh ? sh * 16 : 0), ty: v.ty - (sh ? sh * 10 : 0) }; seen = `${cam.s.toFixed(4)}|${cam.tx.toFixed(2)}|${cam.ty.toFixed(2)}`; }
+      const key = `${pose}|${seen}|${width}|${quality.step}`; if (last.current === key) return;
+      const t0 = performance.now(), fresh = e.posed !== pose; if (fresh) { look.onPose?.(Math.round((q * poses) / fps)); assemble(e, p, held, q, quality.lite ? e.rough : look, cut); e.posed = pose; }
+      e.draw(c, cam, fresh); last.current = e.lost ? "" : key;
       const T = (globalThis as { __ms3?: number[] }).__ms3; if (T) T.push(performance.now() - t0);
     });
     return <canvas ref={ref} width={width} height={height} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />;

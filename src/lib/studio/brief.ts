@@ -5,6 +5,8 @@ import { USES } from "../../remotion/stage/design";
 import { MOODS, type Mood } from "../../remotion/stage/rig";
 import { ACTION_KINDS, type ActionKind } from "../../remotion/stage/types";
 import { arr, bool, num, pick, slug, str, words, type Source } from "./ask";
+import { mention, noteOnce } from "./beats";
+import { VILLAGE_WORDS, headingOf, literal, placeWord, type PlaceWord } from "../../remotion/place/words";
 import { MAX_PIECES, PLACE_KINDS, type PlaceKind } from "./palettes";
 
 /**
@@ -91,8 +93,15 @@ const KIND: Record<PlaceKind, { indoor: boolean | null; backdrop: (typeof BACKDR
   village: { indoor: false, backdrop: "village", must: [], words: /village|গ্রাম|উঠান|উঠোন|\byard\b|courtyard/i },
   park: { indoor: false, backdrop: "field", must: [], words: /\bpark\b|পার্ক|garden|বাগান|forest|জঙ্গল|বটতলা/i },
   living: { indoor: true, backdrop: "none", must: [], words: /living|sitting room|drawing room|বসার ঘর|\bhome\b|\bhouses?\b|বাড়ি|বাসা|ঘরে/i },
-  other: { indoor: null, backdrop: "village", must: [], words: /$^/ },
+  other: { indoor: null, backdrop: "none", must: [], words: /$^/ },
 };
+/** what a place of this kind cannot be recognised without: a boxing ring filed under "gym" has no rack of dumbbells */
+const mustOf = (kind: PlaceKind, words: string) => (kind === "gym" && placeWord(words, true) ? [] : KIND[kind].must);
+const SHUT = (w: PlaceWord) => w.is.shell !== "open" && w.is.shell !== "void";
+/** seen whole, these stand under the sky */
+const OUT_SEEN = new RegExp(/\b(?:buildings?|towers?|house|barn|volcano|hills?|mountains?|cliffs?|trees?|trucks?|cars?|rockets?|bridges?|sun(?:rise|set)?|clouds?|sky|rain|snow|avalanche|cyclone|storm|factory|warehouse)\b|গাড়ি|ট্রাক|কারখানা|ভবন|বিল্ডিং|দালান|বাড়ি|পাহাড়|আগ্নেয়গিরি|গাছ|মেঘ|বিমান|রকেট|সেতু|ঝড়|মেলায়/.source.normalize("NFC"), "i");
+/** the special place a planned place is, by the writer's own words for it */
+export const ownPlace = (pl: { name: string; detail?: string }): PlaceWord | undefined => placeWord((pl.detail ?? "").replace(/^[a-z]+: ?/, ""), true) ?? placeWord(pl.name, true);
 export function guessKind(text: string): PlaceKind {
   // a ready script names its kind outright ("ghat river: …", src/lib/stock/timeline.ts): its words are not searched
   const own = text.match(/^[a-z]+ ([a-z]+): /)?.[1];
@@ -188,19 +197,32 @@ export function happensFromWords(line: string, who: string, t: SceneTimeline, op
 /** everybody who can be on screen: the designed people, and the designed things */
 export const castIds = (t: SceneTimeline) => ({ people: (t.characters ?? []).map((c) => c.id), things: (t.things ?? []).map((x) => x.id) });
 
+/** words that put some person in a story without their name */
+const SOMEBODY = /\b(?:he|she|they|his|her|boy|girl|man|woman|men|women|people|person|child|children|kids?|mother|father|friends?|doctor|teacher|farmer|soldier|guide|presenter|host|anchor|i|we|you)\b|ছেলে|মেয়ে|মেয়ে|লোক|মানুষ|সে\s|তিনি|তারা|ওরা|শিশু|বাচ্চা|মা\s|বাবা|বন্ধু|ডাক্তার|শিক্ষক|কৃষক|আমি|আমরা|তুমি|আপনি/i;
+/**
+ * People the script never had: a volcano told by a voice gets no man who stands by and shows it (a style that plans for
+ * somebody adds one of its own before the studio sees the script). Only where the report lists no cast, nobody speaks as
+ * them, no scene of the writer's puts them there and no word is about a person at all.
+ */
+export function inventedPeople(t: SceneTimeline): Set<string> {
+  const p = t.production, all = t.scenes.map((s) => `${s.voiceover ?? ""} ${s.shot ?? ""} ${s.subtext ?? ""}`).join(" ");
+  if (!p?.cast || p.cast.length || p.people === "guide" || SOMEBODY.test(`${all} `)) return new Set();
+  return new Set((t.characters ?? []).filter((c) => !t.scenes.some((s) => s.speaker === c.id || (s.present ?? []).includes(c.id)) && mention(all, [c.id, c.name ?? ""]) === Infinity).map((c) => c.id));
+}
+
 /**
  * L0: the brief the code can write by itself from the script (the writer's place notes, cast lists and the
  * words of each line). It is what every role falls back on, so it is always complete and valid.
  */
 export function seedBrief(t: SceneTimeline): Brief {
   const p = t.production;
-  const { people, things } = castIds(t);
+  const extra = inventedPeople(t), { people: all, things } = castIds(t), people = all.filter((x) => !extra.has(x));
   const known = new Set([...people, ...things]);
   // "nobody on screen" is for an explainer with no cast. A story with a designed character, or a designed thing with
   // a voice (a robot, a talking cat), has somebody to show, whatever the analysis' `people` said (a robot-and-cat
   // story was once read as "none" and staged as an empty room)
   const living = people.length > 0 || (t.things ?? []).some((x) => !!x.voice?.trim());
-  const none = (p?.people === "none" && !living) || !known.size;
+  const none = (p?.people === "none" && !living) || !known.size || (extra.size > 0 && !living);
   const script = t.scenes.map((s) => s.voiceover).join(" ");
   // who a line or its shot names: a character by id or name, a designed thing by the words of its id
   const named = (s: SceneTimeline["scenes"][number]) => {
@@ -214,32 +236,39 @@ export function seedBrief(t: SceneTimeline): Brief {
   const keys: string[] = [];
   const where: number[] = [];
   for (const s of t.scenes) {
-    const note = s.place ? `${s.place.kind} ${s.place.detail ?? ""}` : "";
-    const key = s.place ? `${s.place.kind}|${timeOf(String(s.place.time))}` : "";
+    const note = s.place ? `${s.place.kind} ${s.place.detail ?? ""}` : "", detail = String(s.place?.detail ?? "").replace(/^[a-z]+: ?/, "");
+    // the moon, the sea floor, a boxing ring: places the list of kinds has no word for. The writer's note names it, or the picture puts somebody in it
+    // (no note at all: what the picture opens with is its place, and before any place is known, what the picture shows)
+    const head = s.place ? "" : headingOf(s.shot ?? "", (t.characters ?? []).map((c) => c.name ?? "")), shown = s.place ? "other" : guessKind(head) !== "other" ? guessKind(head) : where.length ? "other" : guessKind(literal(s.shot ?? ""));
+    const own = placeWord(detail, true) ?? (head ? placeWord(head, true) : undefined) ?? (!detail && guessKind(note) === "other" ? placeWord(s.shot ?? "") : undefined);
+    // (two places of one kind are two places when they are not the same place at all)
+    const key = s.place ? `${s.place.kind}|${timeOf(String(s.place.time))}|${own?.key ?? ""}` : own ? `|${own.key}` : shown !== "other" ? `|${shown}` : "";
     let idx = key ? keys.indexOf(key) : where.length ? where[where.length - 1] : -1;
-    if (idx < 0 && places.length < 3) {
+    if (idx < 0 && places.length < (own ? 5 : 3)) {
       const wide = `${(p?.places ?? []).map((x) => `${x.name} ${x.look}`).join(" ")} ${script}`;
       // the writer's own place word first; the whole script settles what the note leaves open
-      const kind = note && guessKind(note) !== "other" ? guessKind(note) : guessKind(wide);
+      const kind = note && guessKind(note) !== "other" ? guessKind(note) : own || detail.length > 3 ? "other" : shown !== "other" ? shown : guessKind(wide);
       const k = KIND[kind];
       // a carriage, a lift, a cabin is a room whatever the rest of the story says about outside
-      const indoor = k.indoor ?? (/কামরা|ভেতর|ভিতর|কেবিন|লিফট|carriage|compartment|cabin|elevator|\b(?:inside|room|lift)\b/i.test(note) || !/outdoor|outside|বাইরে|আকাশ/i.test(`${note} ${wide}`));
-      places.push({ id: `p${places.length + 1}`, name: p?.places?.[places.length]?.name ?? (s.place?.kind ? String(s.place.kind) : kind), kind, indoor, time: timeOf(String(s.place?.time ?? "day")), backdrop: indoor ? "none" : k.backdrop === "none" || (kind === "street" && /গ্রাম|মেঠো|বটগাছ|ধানক্ষেত|village|\blane through|rural/i.test(note)) ? "village" : k.backdrop, pieces: [], ...(s.place?.detail ? { detail: String(s.place.detail) } : {}) });
+      const indoor = own && (k.indoor === null || kind === "gym") ? SHUT(own) : k.indoor ?? (/কামরা|ভেতর|ভিতর|কেবিন|লিফট|carriage|compartment|cabin|elevator|\b(?:inside|room|lift)\b/i.test(note) || !/outdoor|outside|open[- ]air|বাইরে|খোলা|আকাশ/i.test(detail.length > 3 ? note : `${note} ${wide}`) && !(!s.place && OUT_SEEN.test(literal(s.shot ?? "")) && !/\binside\b|\broom\b|ঘরের|ভেতর|ভিতর/i.test(s.shot ?? "")));
+      places.push({ id: `p${places.length + 1}`, name: p?.places?.[places.length]?.name ?? (s.place?.kind ? String(s.place.kind) : kind), kind, indoor, time: timeOf(String(s.place?.time ?? "day")), backdrop: indoor || k.backdrop === "none" ? "none" : (kind === "street" && /গ্রাম|মেঠো|বটগাছ|ধানক্ষেত|village|\blane through|rural/i.test(note)) ? "village" : k.backdrop, pieces: [], ...(s.place?.detail ? { detail: String(s.place.detail) } : own ? { detail: String(s.shot ?? "").slice(0, 160) } : {}) });
       keys.push(key);
       idx = places.length - 1;
     }
     where.push(Math.max(0, idx < 0 ? places.length - 1 : idx));
   }
+  const told0 = new Set<string>(), notes = t.scenes.map((s) => noteOnce(s.shot ?? "", told0));
   const scenes: BriefScene[] = t.scenes.map((s, i) => {
     const given = none ? [] : [...new Set([...(s.speaker ? [s.speaker] : []), ...(s.cast ?? []).map((c) => c.who), ...(s.present ?? [])])].filter((w) => known.has(w) && inView(s, w)).slice(0, 2);
     // a scene the writer gave nobody: whoever its line or shot names (a narrated story told over its own people)
-    const present = given.length || none ? given : [...new Set(named(s))].filter((w) => known.has(w)).slice(0, 2);
+    const seen = none || s.present || s.cast?.length ? [] : (t.characters ?? []).filter((c) => known.has(c.id) && !given.includes(c.id) && mention(s.shot ?? "", [c.name ?? ""]) < Infinity).map((c) => c.id);
+    const present = given.length || none ? [...given, ...seen].slice(0, 2) : [...new Set(named(s))].filter((w) => known.has(w)).slice(0, 2);
     // the speaker's own mood; one the cast list leaves out gets nobody else's. Under a narrator's voice or in a silent shot nobody smiles unless the words themselves are glad
     const told = !s.speaker || s.narrated === true, mood0 = String((s.cast ?? []).find((c) => c.who === s.speaker)?.mood ?? (told ? s.cast?.[0]?.mood : undefined) ?? "neutral");
     const mood = told && MOOD_OF[mood0] === "happy" && !GLAD.test(`${s.voiceover} ${s.shot ?? ""}`) ? "neutral" : mood0;
     // a story with a group in it: whoever the line is not between is still there, watching
     const watchers = none || (people.length <= FRONT_ROW && !s.present) ? [] : people.filter((w) => !present.includes(w) && inView(s, w)).slice(0, ON_STAGE - present.length);
-    return { line: s.voiceover, seen: (s.shot || s.subtext || "").slice(0, 600), speaker: s.speaker ?? "", narrated: s.narrated === true, place: where[i], present, watchers, happens: happensFromWords(`${s.voiceover} ${s.shot ?? ""}`, s.speaker ?? present[0] ?? "", t), reacts: [], emotion: MOOD_OF[mood] ?? "neutral", beat: beatAt(i, t.scenes.length), focus: present[0] ?? "", event: /knock|টোকা|কড়া নাড়|ঠক ঠক/i.test(s.voiceover) ? "knock" : "none" };
+    return { line: s.voiceover, seen: (notes[i] || (s.shot ? "" : s.subtext) || "").slice(0, 600), speaker: s.speaker ?? "", narrated: s.narrated === true, place: where[i], present, watchers, happens: happensFromWords(`${s.voiceover} ${notes[i]}`, s.speaker ?? present[0] ?? "", t), reacts: [], emotion: MOOD_OF[mood] ?? "neutral", beat: beatAt(i, t.scenes.length), focus: present[0] ?? "", event: /knock|টোকা|কড়া নাড়|ঠক ঠক/i.test(s.voiceover) ? "knock" : "none" };
   });
   // what the lines name, and what a place of this kind cannot be recognised without
   for (const [i, pl] of places.entries()) {
@@ -250,7 +279,7 @@ export function seedBrief(t: SceneTimeline): Brief {
       const usedBy = here.filter((x) => k.words.test(x.s.line)).map((x) => x.n);
       if (usedBy.length) add(id, usedBy);
     }
-    for (const id of KIND[pl.kind].must) add(id, []);
+    for (const id of mustOf(pl.kind, pl.detail ?? "")) add(id, []);
   }
   const roster: Roster[] = [
     ...(t.characters ?? []).map((c, i) => ({ id: c.id, kind: (i === 0 ? "lead" : "support") as Roster["kind"], role: p?.cast?.find((x) => x.id === c.id)?.role ?? "", relation: "" })),
@@ -291,10 +320,14 @@ const PROMPT_EXAMPLES: [RegExp, RegExp][] = [
 
 export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): Brief | null {
   if (!raw.places.length || !raw.scenes.length) return null;
-  const { people, things } = castIds(t);
+  const { people: all, things } = castIds(t), extra = inventedPeople(t), people = all.filter((x) => !extra.has(x));
   const known = new Set([...people, ...things]);
   const none = seed.people === "none";
-  const places: BriefPlace[] = raw.places.slice(0, 3).map((pl, i) => {
+  // a village only when the script speaks of one: else the place the code read from the words, whatever the AI called it
+  const rural = VILLAGE_WORDS.test(literal([t.title, t.direction, ...t.scenes.flatMap((s) => [s.voiceover, s.shot, s.subtext, s.place?.kind, s.place?.detail])].filter(Boolean).join(". ")));
+  const places: BriefPlace[] = raw.places.slice(0, 3).map((pl0, i) => {
+    const said0 = pick(PLACE_KINDS, pl0.kind, "other"), kind0 = said0 === "other" ? guessKind(`${pl0.kind ?? ""} ${pl0.name ?? ""}`) : said0, invented = !rural && (kind0 === "village" || VILLAGE_WORDS.test(pl0.name ?? ""));
+    const mineAt = invented ? seed.places[seed.scenes[raw.scenes.findIndex((s) => s.place && s.place === pl0.id)]?.place ?? 0] ?? seed.places[0] : undefined, pl = mineAt ? { ...pl0, name: mineAt.name, kind: mineAt.kind as string, indoor: mineAt.indoor, backdrop: mineAt.backdrop as string, pieces: pl0.pieces.filter((c) => !VILLAGE_WORDS.test(`${c.id ?? ""} ${c.what ?? ""}`)) } : pl0;
     const said = pick(PLACE_KINDS, pl.kind, "other");
     const kind = said === "other" ? guessKind(`${pl.kind ?? ""} ${pl.name ?? ""}`) : said;
     const k = KIND[kind];
@@ -309,7 +342,7 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
       if (!id || people.includes(id) || pieces.some((x) => x.id === id)) continue;
       pieces.push({ id, what: (c.what || id.replace(/-/g, " ")).slice(0, 80), use: pick(USES, c.use, Object.entries(KNOWN).find(([k]) => pieceId(k) === id)?.[1].use ?? "decor"), size: pick(SIZES, c.size, "medium"), usedBy: [...new Set(c.usedBy.map((n) => Math.round(n) - 1).filter((n) => n >= 0 && n < t.scenes.length))] });
     }
-    return { id: (pl.id || `p${i + 1}`).toLowerCase(), name: pl.name || kind, kind, indoor, time, backdrop: indoor ? "none" : back === "none" ? (k.backdrop === "none" ? "village" : k.backdrop) : back, pieces };
+    return { id: (pl.id || `p${i + 1}`).toLowerCase(), name: pl.name || kind, kind, indoor, time, backdrop: indoor ? "none" : back === "none" ? k.backdrop : back, pieces };
   });
   // what is held in the hand, kicked or thrown is a thing, not furniture (the rig already has a phone, a book, a cup, money and a bag)
   // (a cheap model echoes the prompt's own examples: a cricket bat in a kabaddi match. An example object is kept only
@@ -378,6 +411,16 @@ export function repairBrief(raw: SupervisorRaw, seed: Brief, t: SceneTimeline): 
     const reacts = s.reacts.map((r) => ({ who: (r.who ?? "").toLowerCase(), how: pick(REACTIONS, r.how === "gasp" || r.how === "shocked" || r.how === "surprise" ? "shock" : r.how === "mock" || r.how === "taunt" ? "jeer" : r.how, "" as Reaction) })).filter((r, k, l) => r.how && here.has(r.who) && people.includes(r.who) && l.findIndex((x) => x.who === r.who) === k);
     const focus = (s.focus ?? "").toLowerCase();
     return { ...base, place, present: front, watchers, happens, reacts, emotion: pick(MOODS, s.emotion, base.emotion), beat: pick(BEATS, s.beat, base.beat), focus: known.has(focus) ? focus : pieceIds.has(pieceId(focus)) ? pieceId(focus) : front[0] ?? "", event: pick(EVENTS, s.event, base.event) };
+  });
+  // the script's own places are facts: a moon the answer made a village stays the moon, with whatever furniture was ordered for it
+  const mine = new Map<number, number>();
+  scenes.forEach((sc, i) => {
+    const from = seed.scenes[i].place, told = seed.places[from], word = told && ownPlace(told), asked = places[sc.place]; if (!told || !asked) return;
+    const kind = asked.kind, wrong = word ? true : told.kind === "other" && !!told.detail && kind !== "other" && KIND[kind].indoor === false && !KIND[kind].words.test(told.detail) && !(kind === "village" && VILLAGE_WORDS.test(told.detail));
+    if (!wrong) return;
+    if (!mine.has(from)) { mine.set(from, places.length); places.push({ ...told, id: `own${from + 1}`, pieces: [...told.pieces] }); }
+    const to = places[mine.get(from)!]; for (const c of asked.pieces) if (c.usedBy.includes(i) && (to.indoor || c.use !== "wall") && !to.pieces.some((x) => x.id === c.id)) to.pieces.push({ ...c });
+    sc.place = mine.get(from)!;
   });
   const roster: Roster[] = seed.roster.map((r) => {
     const m = raw.roster.find((x) => (x.id ?? "").toLowerCase() === r.id);

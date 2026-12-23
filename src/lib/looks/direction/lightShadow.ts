@@ -1,4 +1,3 @@
-// STUB: a valid draft from the style's bible; the style's builder tunes it
 import { own } from "./own/lightShadow";
 import type { DirectorProfile } from "./types";
 
@@ -7,13 +6,13 @@ export const profile: DirectorProfile = {
   id: "lightShadow",
   projection: "cards",
   sizes: { est: 16, wide: 42, two: 20, full: 10, medium: 6, close: 4, insert: 2 },
-  angles: { profile: 40, low: 20, front: 20, high: 12, behind: 4, top: 4 },
-  idioms: { hook: [["light-finds", 0.8], ["shadow-first", 0.7]], talk: [["two-shadows", 0.6], ["two-profile", 0.7]], turn: [["shadow-first", 0.7]], place: [["long-road", 0.6], ["wide-low", 0.5]], listen: [["lamp-circle", 0.6]], ride: [["ride-side", 0.8]] },
+  angles: { profile: 54, low: 16, front: 10, high: 12, behind: 4, top: 4 },
+  idioms: { hook: [["light-finds", 0.8], ["shadow-first", 0.7]], talk: [["two-shadows", 0.6], ["two-profile", 0.7]], turn: [["shadow-first", 0.7]], place: [["long-road", 0.6], ["wide-low", 0.5]], listen: [["lamp-circle", 0.6]], ride: [["ride-side", 0.8]], contact: [["two-profile", 0.7], ["wide-profile", 0.6]], thing: [["two-profile", 0.7], ["wide-profile", 0.5]], deed: [["wide-profile", 0.6]] },
   never: ["arc", "crash", "dissolve", "glitch", "insert-pov", "iris", "med-three", "mount", "ots", "page", "ride-mount", "whip", "worm", "clay_pass", "clay_squash", "clay_turntable", "comic_impact", "comic_panels", "doodle_fold", "doodle_rubout", "doodle_tear", "doodle_turn", "hose_iris", "hose_pass", "kantha_pullthread", "kantha_sewover", "kantha_turncloth", "kantha_unroll", "retro_door", "retro_steps"],
   lens: { normal: 24, tender: 22, power: 28, warpMax: 1 },
   moves: { hold: 78, track: 12, creep: 6, pull: 4 },
   speed: { track: 0.13, creep: 0.006 },
-  telling: { reveal: { hook: ["light", "shadow", "person"], place: ["light", "emptyPlace", "person"], turn: ["shadow", "light", "person"], listen: ["shadow", "reaction"], contact: ["shadow", "person"], deed: ["shadow", "person"] }, withWhom: "watcher", delay: { max: 2, share: 0.5 }, shows: ["person", "shadow", "hands", "light"], joke: "bigShadowSmallOwner", hold: "never" },
+  telling: { reveal: { hook: ["light", "shadow", "person"], place: ["light", "emptyPlace", "person"], turn: ["shadow", "light", "person"], listen: ["shadow", "reaction"], contact: ["shadow", "person"], deed: ["shadow", "person"], "close-out": ["light"] }, withWhom: "watcher", delay: { max: 2, share: 0.5 }, shows: ["person", "shadow", "hands", "light"], joke: "bigShadowSmallOwner", hold: "never" },
   tempers: {
     comic: { seconds: 3.2, min: 2, max: 5, light: "a bright white cloth, one round friendly lamp", change: 2 },
     tender: { seconds: 6, min: 4, max: 9, light: "one small lamp, two people inside its circle", change: 2.5 },
@@ -23,8 +22,8 @@ export const profile: DirectorProfile = {
   talk: 4.5,
   holdAfterJoke: 0.8,
   faces: { px: 80, share: 0.4, every: 3 },
-  openings: ["light-finds", "shadow-first", "door-slab", "long-road"],
-  endings: ["last-light", "long-road-end", "two-shadows", "wide-behind"],
+  openings: ["light-finds", "shadow-first", "door-slab", "long-road", "wide-low", "est-side"],
+  endings: ["last-light", "long-road-end", "two-shadows", "wide-behind", "est-side", "wide-through"],
   cutOn: "light",
   joins: { hard: 78, light_match: 12, light_lampdown: 10 },
   blocking: { gap: [0.5, 1.2], depth: 0.9, turnOut: 10, row: "apart", listener: "shadow" },

@@ -12,12 +12,13 @@ import { STAFF } from "./staff";
 import { castLooks, oldFields, toLook2, withColour, type LookRecord } from "../../remotion/character/look";
 import type { Wear } from "../../remotion/character/look/types";
 import { hash32 } from "../../remotion/stage/seed";
+import { withBody } from "../../remotion/recipe/build/who";
 import { figureFromLook } from "../../remotion/character/wire";
 import { packLooks } from "../../remotion/packs/costume";
 import { installPackLooks } from "../../remotion/packs/lookinstall";
 import { reelPackOf } from "./kit6";
 import { ageOfPerson, eraOfPeople, personText, type PersonRaw } from "./kit3";
-import { ARM_KINDS, ATTACH, BEARD_KINDS, BODY_PLANS, BODY_TALK, BROW_KINDS, EAR_KINDS, EXTRA_KINDS, EYE_KINDS, GARMENT_SHAPES, GARMENT_SLOTS, HAIR_STYLES, HEAD_SHAPES, IDLES, LEG_KINDS, MOUSTACHE_KINDS, MOUTH_KINDS, NOSE_KINDS, PATTERNS, TORSO_SHAPES, WALKS, asAnimal, castApart, fieldsRecipe, madeOf, readRecipe, repairRecipe, tooAlike, wordsOf, type CastFields, type Recipe } from "../../remotion/recipe/design";
+import { ARM_KINDS, ATTACH, BEARD_KINDS, BODY_PLANS, BODY_TALK, BROW_KINDS, EAR_KINDS, EXTRA_KINDS, EYE_KINDS, GARMENT_SHAPES, GARMENT_SLOTS, HAIR_STYLES, HEAD_SHAPES, IDLES, LEG_KINDS, MOUSTACHE_KINDS, MOUTH_KINDS, NOSE_KINDS, PATTERNS, TORSO_SHAPES, WALKS, asAnimal, castApart, fieldsRecipe, madeOf, readRecipe, repairRecipe, tooAlike, wordsOf, type CastFields, type Recipe, styleOf } from "../../remotion/recipe/design";
 
 /**
  * Casting: how each person looks and sounds, designed for this story. One call per character, all at once.
@@ -381,8 +382,8 @@ export function diversify(cast: Character[], dressed?: ReadonlyMap<string, unkno
 
 // ───────────── the cast as recipes (docs/CHARACTER_SYSTEM.md): one call designs everybody together ─────────────
 const RECIPE_EXAMPLE = { cast: [
-  { id: "kamar", says: "A blacksmith whose arms are thicker than his legs", height: 1.05, heads: 4.8, torso: { shape: "triangle", width: 0.6, depth: 0.36, neck: 0.04 }, arms: { length: 0.56, thick: 0.09, hand: 1.4 }, legs: { length: 0.28, thick: 0.06 }, head: { shape: "square", jaw: 1.2 }, face: { eyes: { kind: "dot", size: 0.14 }, nose: { kind: "wide", size: 0.24 }, mouth: { kind: "line" }, brows: { kind: "bushy", tilt: 0.3 }, moustache: { kind: "walrus", width: 0.8 } }, hair: { style: "crop", color: "#1f1612" }, colors: { skin: "#8a5636" }, garments: [{ what: "sleeveless vest", slot: "top", shape: "fitted", color: "#c8443c", length: 0 }, { what: "checked lungi", slot: "bottom", shape: "wrap", color: "#3b4a5c", pattern: "checks", length: 0.8 }, { what: "gamcha", slot: "neck", shape: "loose", color: "#e0a32e", length: 0.4 }], signature: { what: "enormous shoulders and fists", at: "chest" }, exaggeration: { trait: "arms like tree trunks", amount: 0.8 }, movement: { walk: "stomp", weight: 0.9, talk: "big" }, voice: { pitch: "low", pace: "slow", energy: "gruff", brief: "Rough and short of words" } },
-  { id: "bok", says: "A vain heron with a needle beak", plan: "bird", height: 0.95, heads: 6, torso: { shape: "bean", width: 0.24, depth: 0.27 }, legs: { length: 0.42, thick: 0.016 }, face: { eyes: { kind: "dot", size: 0.2 }, nose: { kind: "beak", size: 1.3, color: "#e8a33a" } }, colors: { skin: "#e9edf0", second: "#8ea3b5" }, extras: [{ kind: "crest", at: "top", size: 0.2, color: "#2b3140" }], signature: { what: "a needle beak on a long neck", at: "head" }, movement: { walk: "strut", talk: "proud" }, voice: { pitch: "high", pace: "slow", energy: "calm", brief: "Drawls, pleased with himself" } },
+  { id: "kamar", says: "A blacksmith whose arms are thicker than his legs", height: 1.05, body: { age: "adult", sex: "m", mass: 0.2, strength: 1, stoop: 0.1 }, head: { shape: "square", jaw: 1.2 }, face: { eyes: { kind: "dot", size: 0.14 }, nose: { kind: "wide", size: 0.24 }, mouth: { kind: "line" }, brows: { kind: "bushy", tilt: 0.3 }, moustache: { kind: "walrus", width: 0.8 } }, hair: { style: "crop", color: "#1f1612" }, colors: { skin: "#8a5636" }, garments: [{ what: "sleeveless vest", slot: "top", shape: "fitted", color: "#c8443c", length: 0 }, { what: "checked lungi", slot: "bottom", shape: "wrap", color: "#3b4a5c", pattern: "checks", length: 0.8 }, { what: "gamcha", slot: "neck", shape: "loose", color: "#e0a32e", length: 0.4 }], signature: { what: "enormous shoulders and fists", at: "chest" }, exaggeration: { trait: "arms like tree trunks", amount: 0.8 }, movement: { walk: "stomp", weight: 0.9, talk: "big" }, voice: { pitch: "low", pace: "slow", energy: "gruff", brief: "Rough and short of words" } },
+  { id: "bok", says: "A vain heron with a needle beak", plan: "bird", height: 0.95, torso: { shape: "bean", width: 0.24, depth: 0.27 }, legs: { length: 0.42, thick: 0.016 }, face: { eyes: { kind: "dot", size: 0.2 }, nose: { kind: "beak", size: 1.3, color: "#e8a33a" } }, colors: { skin: "#e9edf0", second: "#8ea3b5" }, extras: [{ kind: "crest", at: "top", size: 0.2, color: "#2b3140" }], signature: { what: "a needle beak on a long neck", at: "head" }, movement: { walk: "strut", talk: "proud" }, voice: { pitch: "high", pace: "slow", energy: "calm", brief: "Drawls, pleased with himself" } },
 ] };
 /** The brief for a whole cast. Short on purpose: a cheap model follows a few rules and one example better than a page. */
 export function recipeSystem(style: TemplateId): string {
@@ -390,8 +391,8 @@ export function recipeSystem(style: TemplateId): string {
   return `You are the Character Designer of a short Bangla cartoon reel. You design the WHOLE CAST TOGETHER, as bodies made for this one story: ${WRITING[style].people}.
 
 What makes a cast good:
-1. As black shapes they are told apart at once. Any two differ in at least three of: body plan, real height, height in heads, torso shape and width, posture, head and hair outline. Different colours or faces do not count.
-2. One big idea per character: a role seen in the body (a blacksmith is all arms, a gossip all head and thin neck, a miser bent over his purse). Push that ONE trait far.
+1. As black shapes they are told apart at once. Any two differ in at least three of: body plan, real height, thin or heavy, strong or slight, stoop, hair outline, the outline of the clothes, headwear or beard. Different colours or faces do not count.
+2. One big idea per character: a role seen in the body (a blacksmith is all arms, a gossip all head and thin neck, a miser bent over his purse). Push that ONE trait, and keep a person a believable person: the art style decides the proportions.
 3. Each has ONE signature seen in the outline (a part of the body, the hair or the clothes, never an object in the hand), on a different place of the body from the others'.
 4. Clothes and things come from the story's own place and time. If it is Bangladesh: lungi, panjabi, sari, salwar kameez, gamcha, tupi, school uniform, as fits the person. People in the story keep their gender and age.
 5. Animals keep their own body plan and hold things in the mouth or beak, unless the story dresses them like people. Then plan biped, and it must still be that animal at a glance: ears on top, nose snout or beak, extras with its tail (horns, shell, mane), colors.pattern and mark for its coat. A tiger without stripes, ears and tail is only an orange man.
@@ -399,8 +400,9 @@ What makes a cast good:
 Fields, for each character (leave out what is ordinary):
 id (as given), says (who this is to look at, one sentence)
 plan: ${l(BODY_PLANS)}. object = a thing with a face. mix = {mix:{upper,lower}}, a mermaid is biped over serpent
-height: 1 is a grown-up, a child 0.5-0.75, a cat 0.35, an elephant 1.4. heads: how many of its own heads tall: 2 baby-like, 3.5 squat, 5 lanky, 7 realistic
-torso: {shape: ${l(TORSO_SHAPES)}, width 0.18 thin - 0.3 usual - 0.6 huge, depth, belly 0-1, hunch 0-0.6, neck 0-0.12} as shares of the height
+height: 1 is a grown-up, a child 0.5-0.75, a cat 0.35, an elephant 1.4
+body, for every PERSON: {age: toddler|child|teen|adult|old, sex: m|f, mass -1 bony, 0 ordinary, 1 very fat, strength 0 slight, 0.3 ordinary, 1 a wrestler, stoop 0 upright to 1 bent double}. Never give a person torso, arms or legs
+Only for animals, spirits, robots and things: torso: {shape: ${l(TORSO_SHAPES)}, width 0.18 thin - 0.3 usual - 0.6 huge, depth, belly 0-1, hunch 0-0.6, neck 0-0.12} as shares of the height
 arms: {kind: ${l(ARM_KINDS)}, count, length 0.3-0.6, thick 0.025-0.1, hand 0.7-1.6}; legs: {kind: ${l(LEG_KINDS)}, count, length 0.1-0.5, thick, foot}
 head: {shape: ${l(HEAD_SHAPES)}, width, jaw 0-1.5, chin 0-1.5, ears: {kind: ${l(EAR_KINDS)}, size}}
 face: {eyes: {kind: ${l(EYE_KINDS)}, size 0.1-0.35, gap, lid 0-0.6, glasses: "round" if worn}, nose: {kind: ${l(NOSE_KINDS)}, size 0.1-0.4}, mouth: {kind: ${l(MOUTH_KINDS)}, width}, brows: {kind: ${l(BROW_KINDS)}, tilt -1 worried to 1 cross}, beard: {kind: ${l(BEARD_KINDS)}, length}, moustache: {kind: ${l(MOUSTACHE_KINDS)}, width}}
@@ -482,13 +484,15 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
   type Got = { id: string; recipe: Recipe }[]; let spare: Got | null = null;
   const plot = plotThings(t, brief), saidOf = (id: string) => { const c = people.find((q) => q.id === id), x = alive.find((q) => q.id === id); return [c?.look, ...(c?.extras ?? []), x?.what, x?.look, t.production?.cast?.find((q) => q.id === id)?.role].filter(Boolean).join(" "); };
   const worn = clothesSaid(t, people);
+  // a new reel's people are told apart as the bodies its style will draw, an older one's as their recipes stand
+  const style = styleOf(t), ageOf = (id: string) => { const c = people.find((q) => q.id === id); return c ? { age: c.age, gender: c.gender } : {}; };
   const settle = (got: Got) => castApart(ids.map((id, i) => {
     const mine = got.find((q) => q.id === id), c = people.find((x) => x.id === id), x = alive.find((q) => q.id === id);
     const made = mine?.recipe ?? (c ? fieldsRecipe(fieldsOf(t, brief, c), i) : fieldsRecipe({ id, kind: "creature", look: [x?.what, x?.look].filter(Boolean).join(". "), voice: x?.voice }, i));
     if (c && worn.has(id)) { const own = fieldsRecipe({ ...fieldsOf(t, brief, c), topColor: worn.get(id)?.colour ?? c.topColor ?? look.clothes[i % look.clothes.length] }, i); return { id, recipe: ownThings(inTheirClothes(mine?.recipe ?? own, own, worn.get(id)), saidOf(id), plot) }; }
     // an animal that stands and dresses like a person is still that animal
     return { id, recipe: madeOf(ownThings(x && !c ? asAnimal(made, saidOf(id)) : made, saidOf(id), plot), saidOf(id)) };
-  }), { known: o.known });
+  }).map((q) => ({ ...q, ...ageOf(q.id) })), { known: o.known, style });
   const n = ids.length;
   const mended: Caller | null = call && Object.assign(async (...a: Parameters<Caller>) => mendCast(await call(...a), ids), { report: call.report });
   const { value, source } = n ? await ask<z.infer<typeof RecipeCastSchema>, Got>(mended, "characters", {
@@ -498,15 +502,14 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
       for (const [i, r] of raw.cast.entries()) {
         const said = String(r.id ?? "").trim().toLowerCase(), id = ids.find((q) => q.toLowerCase() === said) ?? (raw.cast.length === n ? ids[i] : undefined); if (!id || got.some((q) => q.id === id)) continue;
         // a person stays a person of their own age, whatever the designer thought of
-        const c = people.find((x) => x.id === id), recipe = readRecipe({ ...r, seed: hash32(`${t.title ?? ""}|${id}`) }); if (!recipe || Object.keys(r).length < 4) continue;
+        const c = people.find((x) => x.id === id), recipe = readRecipe({ ...(c ? withBody(r, c) : r), seed: hash32(`${t.title ?? ""}|${id}`) }); if (!recipe || Object.keys(r).length < 4) continue;
         if (c && !["biped", "mix"].includes(recipe.plan)) recipe.plan = "biped";
         if (c) recipe.height = c.age === "child" ? Math.min(0.78, Math.max(0.42, recipe.height)) : Math.min(1.45, Math.max(0.7, recipe.height));
-        if (c?.age === "child") recipe.heads = Math.min(3.6, recipe.heads);
         const v = r.voice && typeof r.voice === "object" ? (r.voice as Record<string, string>) : {}, vd = voiceDefault(c ?? { gender: "male", age: "adult" }); voices.set(id, { pitch: pick(PITCHES, v.pitch, vd.pitch), pace: pick(PACES, v.pace, vd.pace), energy: pick(ENERGIES, v.energy, vd.energy), brief: String(v.brief ?? "").slice(0, 160) });
         got.push({ id, recipe });
       }
       if (!got.length) return null;
-      const missing = ids.filter((id) => !got.some((q) => q.id === id)), broken = got.flatMap((q) => repairRecipe(q.recipe).failed.map((w) => `${q.id}: ${w}`)), alike = tooAlike([...settle(got)].map(([id, v]) => ({ id, recipe: v.recipe })));
+      const missing = ids.filter((id) => !got.some((q) => q.id === id)), broken = got.flatMap((q) => repairRecipe(q.recipe).failed.map((w) => `${q.id}: ${w}`)), alike = tooAlike([...settle(got)].map(([id, v]) => ({ id, recipe: v.recipe, ...ageOf(id) })), style);
       if (!spare || got.length > spare.length) spare = got;
       if (missing.length * 2 > n) throw new Error(`these are missing: ${missing.join(", ")}`);
       if (broken.length) throw new Error(broken.join("; "));

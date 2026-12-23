@@ -9,7 +9,8 @@ import { KitReelSchema, TONE_GUIDE, type KitReelRaw } from "./kit";
 import { PRESET_IDS } from "../voice/presets";
 import { STAFF } from "./staff";
 import { z } from "zod";
-import { arr, str } from "./ask";
+import { arr, num, str } from "./ask";
+import type { WorldAnswer } from "./worldwords";
 import { RECIPES } from "../../remotion/place/recipes";
 import { REGION_IDS } from "../../remotion/packs/regiondata";
 import { creatureMenu } from "../../remotion/creature/plan";
@@ -25,6 +26,17 @@ import { PEOPLE_PROMPT, PeopleSchema, type PersonRaw } from "./kit3";
  */
 export type PlaceRecipeRaw = { place?: string; recipe?: string; season?: string; weather?: string; condition?: string; era?: string; wealth?: string; crowd?: string; region?: string };
 const RecipesSchema = { recipes: arr(z.object({ place: str(12), recipe: str(32), season: str(12), weather: str(12), condition: str(16), era: str(16), wealth: str(10), crowd: str(10), region: str(24) }), 4) };
+/** the closed words of the world block (src/remotion/world/types.ts), at most twelve fields a scene */
+const WORLD_WORDS = {
+  shell: ["open", "room", "corridor", "cabin", "cave", "void"], ground: ["earth", "grass", "sand", "rock", "snow", "ice", "road", "tiles", "planks", "metal", "water", "cloud", "none"],
+  horizon: ["sky", "sea", "hills", "mountains", "city", "forest", "stars", "wall", "none"], medium: ["air", "water", "vacuum", "thin", "smoke"],
+  surface: ["flat", "slope", "steps", "waves", "breaker", "wall", "rope", "deck", "dunes", "bounce"], by: ["feet", "seat", "hands", "hands+feet", "belly", "back", "knees", "head", "medium", "harness", "person", "none"],
+  move: ["still", "walk", "run", "kick", "stroke", "paddle", "climb", "crawl", "slide", "glide", "spin", "bounce", "grip"], force: ["push", "pull", "shake", "burst", "flow", "wind", "heat", "cold", "spread", "light", "sound"],
+  goal: ["into", "over", "past", "touch", "down", "first", "none"], crowd: ["rows", "ring", "column", "wedge", "queue", "school", "scatter", "stream", "tiers"],
+} as const;
+const WorldRow = z.object({ scene: num, n: num, shell: str(12), ground: str(12), horizon: str(12), medium: str(12), surface: str(12), support: arr(z.object({ who: str(24), by: str(12), on: str(32), move: str(12) }), 4), force: str(12), from: str(32), size: num, goal: str(12), crowd: str(12) });
+type WorldRaw = z.infer<typeof WorldRow>;
+const WorldSchema = { world: arr(WorldRow, 40) };
 /** the recipe menu, one line each (pure: from recipes.ts, no drawing code) */
 export const recipeLines = () => RECIPES.filter((r) => r.id !== "memory_flashback").map((r) => `${r.id} (${r.outdoor ? "outdoor" : "indoor"}: ${r.name.en})`).join(", ");
 
@@ -103,6 +115,11 @@ ${JSON.stringify(EXAMPLE_OUT)}
   region (outdoor places only, only when the script names the area): ${REGION_IDS.join(" | ")}.
   Only add a modifier the script implies: season: ${SEASONS.join(" | ")}; weather: ${PLACE_WEATHERS.join(" | ")}; condition: ${CONDITIONS.join(" | ")}; era: ${Object.keys(ERA_YEARS).join(" | ")}; wealth: ${WEALTHS.join(" | ")}; crowd: ${CROWDS.join(" | ")}.
 
+"world": ONLY for scenes where people are not simply standing, walking or sitting on dry ground, or where something hits them; leave every other scene out, and leave out each field the script does not tell. The script is right, never you: do not add a danger, a place or a height it does not have. A comparison ("like a wave", "drowning in work") is nothing. One per such scene: { scene: its n, shell, ground, horizon, medium, surface, support, force, from, size, goal, crowd }
+  shell: ${WORLD_WORDS.shell.join(" | ")}. ground: ${WORLD_WORDS.ground.join(" | ")}. horizon: ${WORLD_WORDS.horizon.join(" | ")}. medium (what surrounds them): ${WORLD_WORDS.medium.join(" | ")} (thin = the moon, Mars).
+  surface: ${WORLD_WORDS.surface.join(" | ")}. support: [{ who: a cast id, by: ${WORLD_WORDS.by.join(" | ")}, on: a cast or piece id, move: ${WORLD_WORDS.move.join(" | ")} }].
+  force: ${WORLD_WORDS.force.join(" | ")}; from: the piece or thing id it comes from, or sky | left | right | below. size: metres from the bottom to the top of the picture. goal (sport only): ${WORLD_WORDS.goal.join(" | ")}. crowd: ${WORLD_WORDS.crowd.join(" | ")}.
+
 "tone": the one preset the whole reel is told in: ${TONE_GUIDE}.
 "music": the reel's music mood: comic | tense | sad | warm | heroic | spooky, or a modern song with a verse, a chorus and a drop: lofi (study, rain, nostalgia) | chill (vlog, easy) | hype (sport, gym, a reveal) | cinematic (trailer, epic) | romantic | upbeat_pop (dance, celebration) | none.
 "voices": one per cast id who speaks: { id, voice } with voice one of: ${PRESET_IDS.join(" | ")}. Match the person's age and sex (a grandmother is grandmother, a schoolboy is boy) and give two people of the same age and sex different presets.
@@ -110,7 +127,7 @@ ${JSON.stringify(EXAMPLE_OUT)}
 "format": the kind of reel this idea is, one of:
 ${formatMenu("en")}
 
-Return ONLY JSON: { "why", "places", "carried", "roster", "people", "scenes", "recipes", "tone", "music", "format", "voices" }`;
+Return ONLY JSON: { "why", "places", "carried", "roster", "people", "scenes", "recipes", "world", "tone", "music", "format", "voices" }`;
 }
 
 export function supervisorUser(t: SceneTimeline, seed: Brief): string {
@@ -128,17 +145,27 @@ Write the brief. Return the JSON now.`;
 }
 
 /** the brief's schema with the kit's reel-wide fields (tone, music, voices): the brief itself is read as before */
-const SupervisorKitSchema = SupervisorSchema.extend({ ...KitReelSchema, ...RecipesSchema, ...PeopleSchema });
+const SupervisorKitSchema = SupervisorSchema.extend({ ...KitReelSchema, ...RecipesSchema, ...PeopleSchema, ...WorldSchema });
+/** the world block with only words of the closed lists and people of the cast in it; the ledger still has the last word (worldwords.ts) */
+export function worldAnswer(raw: WorldRaw[] | undefined, t: SceneTimeline): WorldAnswer {
+  const one = <T extends string>(all: readonly T[], v: string | undefined) => { const s = v?.trim().toLowerCase(); return (all as readonly string[]).includes(s ?? "") ? (s as T) : undefined; }, cast = new Set([...(t.characters ?? []).map((c) => c.id), ...(t.things ?? []).map((x) => x.id)]), W = WORLD_WORDS;
+  return (raw ?? []).flatMap((r) => {
+    const scene = Math.round(r.scene ?? r.n ?? 0); if (scene < 1 || scene > t.scenes.length) return [];
+    const support = r.support.flatMap((s) => { const who = (s.who ?? "").toLowerCase(), by = one(W.by, s.by), move = one(W.move, s.move); return cast.has(who) && by ? [{ who, by, ...(s.on ? { on: s.on.toLowerCase() } : {}), ...(move ? { move } : {}) }] : []; });
+    const out = { shell: one(W.shell, r.shell), ground: one(W.ground, r.ground), horizon: one(W.horizon, r.horizon), medium: one(W.medium, r.medium), surface: one(W.surface, r.surface), force: one(W.force, r.force), from: r.from?.toLowerCase() || undefined, size: r.size && r.size > 0 ? r.size : undefined, goal: one(W.goal, r.goal), crowd: one(W.crowd, r.crowd), ...(support.length ? { support } : {}) };
+    return [{ scene, ...(Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Omit<WorldAnswer[number], "scene">) }];
+  });
+}
 
 /**
  * The brief, and the kit's reel-wide choices the Supervisor made alongside it (`kit`, empty when it fell back:
  * the code then reads them from the script's words, src/lib/studio/kit.ts).
  */
-export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number, maxAttempts?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[] } }> {
-  let kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[] } = {};
+export async function superviseScript(call: Caller | null, t: SceneTimeline, seed: Brief, deadline?: number, maxAttempts?: number): Promise<{ brief: Brief; source: Source; kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[]; world?: WorldAnswer } }> {
+  let kit: KitReelRaw & { recipes?: (PlaceRecipeRaw | undefined)[]; people?: PersonRaw[]; world?: WorldAnswer } = {};
   const { value, source } = await ask(call, "brief", {
     system: supervisorSystem(), user: supervisorUser(t, seed), schema: SupervisorKitSchema,
-    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, format: raw.format, voices: raw.voices, people: raw.people, recipes: raw.places.slice(0, 3).map((p) => raw.recipes.find((r) => r.place && p.id && r.place.toLowerCase() === p.id.toLowerCase())) } : {}; return b; },
+    repair: (raw) => { const b = repairBrief(raw, seed, t); kit = b ? { tone: raw.tone, music: raw.music, format: raw.format, voices: raw.voices, people: raw.people, world: worldAnswer(raw.world, t), /* by the place itself: one that nobody plays in was dropped, one of the script's own was added */ recipes: b.places.map((p) => raw.recipes.find((r) => r.place && r.place.toLowerCase() === p.id)) } : {}; return b; },
     fallback: () => { kit = {}; return seed; },
     maxTokens: STAFF.brief.maxTokens, temperature: STAFF.brief.temperature, timeoutMs: STAFF.brief.timeoutMs, deadline, maxAttempts, label: "script supervisor",
   });

@@ -1,6 +1,7 @@
 import { bodyOf } from "./body";
+import { bodyFor, isHuman, whoIs, type BodyStyle, type CastWords } from "./build";
 import { clamp } from "./math";
-import { coloursApart, repairRecipe } from "./repair";
+import { colourGap, coloursApart, mainColour, repairRecipe } from "./repair";
 import type { Recipe } from "./schema";
 import { solve } from "./solve";
 import { boundsOf, covers, groupsOf } from "./view";
@@ -10,9 +11,13 @@ import { boundsOf, covers, groupsOf } from "./view";
  * their outlines, scaled to one height, must not overlap by more than about 0.75. Colour, skin and face swaps never
  * count alone.
  */
-export const TRAITS = ["plan", "height", "heads", "torso", "posture", "outline", "signature"] as const;
+export const TRAITS = ["plan", "height", "heads", "torso", "posture", "outline", "signature", "clothes", "headwear", "colour"] as const;
 export type Trait = (typeof TRAITS)[number];
 export const MIN_TRAITS = 3, MAX_OVERLAP = 0.75;
+/** two real people of one height share most of an outline, and are still two people: this is the limit between bodies a style has folded */
+export const REAL_OVERLAP = 0.88;
+/** outlines are laid over one another at one height, so two ordinary men share much of theirs; each thing more that tells them apart (hair, hem, size, colour) buys a little of that */
+const realLimit = (traits: number) => REAL_OVERLAP + (traits >= 5 ? 0.06 : traits === 4 ? 0.04 : 0);
 export type Difference = {
   /** the traits on which the two really differ */
   traits: Trait[];
@@ -46,8 +51,29 @@ const beardOf = (r: Recipe) => (["full", "long"].includes(r.face.beard.kind) ? "
 const apart = (a: number, b: number) => Math.max(a, b) / Math.max(1e-6, Math.min(a, b));
 const nouns = (s: string) => new Set(s.toLowerCase().split(/[^a-z\u0980-\u09ff]+/).filter((w) => w.length > 3 && !/^(with|that|very|huge|tiny|long|short|small|great|enormous|round|over|under|like|from|their|than)$/.test(w)));
 
-export function compareRecipes(a: Recipe, b: Recipe): Difference {
+/** how somebody's clothes change their outline: how far down each piece hangs, how wide, and whether the arms are bare */
+function clothesOf(r: Recipe): number[] {
+  const low = (slots: string[]) => Math.max(0, ...r.garments.filter((g) => slots.includes(g.slot)).map((g) => g.length)), falls = r.garments.some((g) => (g.slot === "bottom" || g.slot === "full") && (g.shape === "wrap" || g.shape === "flared"));
+  const upper = r.garments.find((g) => ["outer", "top", "full"].includes(g.slot)), sleeve = upper?.sleeve ?? (/vest|sleeveless|tank/i.test(upper?.what ?? "") ? 0 : /t-shirt|blouse|frock|half/i.test(upper?.what ?? "") ? 0.35 : 1);
+  return [low(["bottom", "full"]), low(["top", "outer"]), falls ? 1 : 0, sleeve * 0.6, r.garments.some((g) => g.slot === "drape" || (g.slot === "outer" && g.shape === "cape")) ? 1 : 0];
+}
+/** Two people as one style draws them. Normal people differ by less than cartoons do, and by what they wear. */
+function comparePeople(a: Recipe, b: Recipe): Difference {
+  const traits: Trait[] = [], A = clothesOf(a), B = clothesOf(b), over = (r: Recipe) => { const t = topOf(r); return r.garments.some((g) => g.slot === "head") ? t : ""; };
+  if (apart(a.height, b.height) >= 1.1) traits.push("height");
+  if (apart(a.torso.width, b.torso.width) >= 1.12) traits.push("torso");
+  if (Math.abs(a.torso.hunch - b.torso.hunch) >= 0.12) traits.push("posture");
+  if (topOf(a) !== topOf(b)) traits.push("outline");
+  if (A.some((v, i) => Math.abs(v - B[i]) >= 0.2)) traits.push("clothes");
+  if (over(a) !== over(b) || beardOf(a) !== beardOf(b) || (a.face.moustache.kind === "none") !== (b.face.moustache.kind === "none")) traits.push("headwear");
+  if (colourGap(mainColour(a), mainColour(b)) >= 28) traits.push("colour");
+  const overlap = overlapOf(a, b); return { traits, overlap, ok: traits.length >= MIN_TRAITS && overlap <= realLimit(traits.length) };
+}
+
+/** With `style`, two people are compared as that style draws them; without it, or when one is no person, as their recipes stand. */
+export function compareRecipes(a: Recipe, b: Recipe, style?: BodyStyle, words: readonly [CastWords?, CastWords?] = []): Difference {
   if (a === b) return { traits: [], overlap: 1, ok: false };
+  if (style || (a.build && b.build)) { const p = style ? bodyFor(style, a, whoIs(a, words[0])) : a, q = style ? bodyFor(style, b, whoIs(b, words[1])) : b; if (p.build && q.build && isHuman(a) && isHuman(b)) return comparePeople(p, q); }
   const traits: Trait[] = [];
   if (a.plan !== b.plan || (a.plan === "mix" && (a.mix.upper !== b.mix.upper || a.mix.lower !== b.mix.lower))) traits.push("plan");
   if (apart(a.height, b.height) >= 1.18) traits.push("height");
@@ -63,8 +89,8 @@ export function compareRecipes(a: Recipe, b: Recipe): Difference {
 }
 
 /** The pairs of a cast that look too much alike, for the designer to change. */
-export function tooAlike(cast: readonly { id: string; recipe: Recipe }[]): { a: string; b: string; difference: Difference }[] {
-  return cast.flatMap((x, i) => cast.slice(i + 1).flatMap((y) => { const difference = compareRecipes(x.recipe, y.recipe); return difference.ok ? [] : [{ a: x.id, b: y.id, difference }]; }));
+export function tooAlike(cast: readonly ({ id: string; recipe: Recipe } & CastWords)[], style?: BodyStyle): { a: string; b: string; difference: Difference }[] {
+  return cast.flatMap((x, i) => cast.slice(i + 1).flatMap((y) => { const difference = compareRecipes(x.recipe, y.recipe, style, [x, y]); return difference.ok ? [] : [{ a: x.id, b: y.id, difference }]; }));
 }
 
 // ───────────── putting a pair apart in code ─────────────
@@ -86,6 +112,25 @@ const CHANGES: ((r: Recipe, o: Recipe) => boolean)[] = [
   (r, o) => { if (r.signature.at === "top" || r.garments.some((g) => g.slot === "head") || ["none"].includes(r.hair.style) || /hair|bun|braid/i.test(r.signature.what)) return false; const long = ["long", "braid", "ponytail", "bun", "bob", "locs"].includes(r.hair.style), list = (long ? ["bun", "ponytail", "bob", "curly", "long"] : ["spiky", "afro", "crop", "mop", "side-part"]) as Recipe["hair"]["style"][], was = topOf(o); const to = list.find((s) => { const t = copy(r); t.hair.style = s; return topOf(t) !== was; }); if (!to) return false; r.hair.style = to; r.hair.volume = Math.max(r.hair.volume, 0.9); return true; },
   (r, o) => { const h = r.height >= o.height ? 1.12 : 0.88; r.height = clamp(r.height * h, 0.1, 3); r.head.shape = o.head.shape === "wide" ? "long" : "wide"; r.head.width = clamp(r.head.width * (r.head.shape === "wide" ? 1.12 : 0.88), 0.6, 1.5); return true; },
 ];
+/** another cut, for short hair and for long, unless the hair is who they are */
+const hairTo = (short: Recipe["hair"]["style"], long: Recipe["hair"]["style"]): (typeof CHANGES)[number] => (r) => { if (r.signature.at === "top" || r.garments.some((g) => g.slot === "head") || ["none", "bald", "fringe-bald"].includes(r.hair.style) || /hair|bun|braid/i.test(r.signature.what)) return false; const to = ["long", "braid", "ponytail", "bun", "bob", "locs"].includes(r.hair.style) ? long : short; if (to === r.hair.style) return false; r.hair.style = to; r.hair.volume = Math.max(r.hair.volume, 0.9); return true; };
+/** a moustache, for a grown man who has none */
+const MOUSTACHED: (typeof CHANGES)[number] = (r) => { if (child(r) || r.face.moustache.kind !== "none" || r.face.beard.kind !== "none" || !["short", "crop", "side-part", "bald", "fringe-bald", "none"].includes(r.hair.style) || r.garments.some((g) => /sari|saree|blouse|kameez|frock|skirt|orna|hijab|gown/i.test(g.what))) return false; r.face.moustache.kind = "thick" as Recipe["face"]["moustache"]["kind"]; return true; };
+/** the same for people a style draws in real proportions: small steps, so that nobody becomes a caricature */
+const GENTLE: typeof CHANGES = [
+  (r, o) => { const up = r.torso.width >= o.torso.width, w = clamp(r.torso.width * (up ? 1.28 : 0.76), 0.18, 0.42); if (apart(w, r.torso.width) < 1.05) return false; r.torso.width = w; r.torso.shape = up ? "pear" : "stick"; r.torso.belly = up ? Math.max(0.2, r.torso.belly) : 0; return true; },
+  (r, o) => { const kid = child(r), h = clamp(r.height * (r.height >= o.height ? 1.1 : 0.9), kid ? 0.42 : 0.8, kid ? 0.78 : 1.14); if (apart(h, r.height) < 1.03) return false; r.height = h; return true; },
+  hairTo("curly", "bun"), hairTo("spiky", "ponytail"), hairTo("side-part", "bob"),
+  // broad shoulders and strong arms
+  (r) => { if (child(r) || r.torso.shape === "triangle" || r.torso.hunch > 0.2) return false; r.torso.shape = "triangle"; r.torso.belly = 0; r.torso.width = Math.max(0.4, r.torso.width); r.arms.thick = Math.max(0.075, r.arms.thick); return true; },
+  // half the sleeve, or all of it
+  (r) => { const g = r.garments.find((q) => q.slot === "top" && !/blouse|vest/i.test(q.what)); if (!g || r.garments.some((q) => q.slot === "full" || q.slot === "outer")) return false; g.sleeve = (g.sleeve ?? 1) > 0.5 ? 0.35 : 1; return true; },
+  // a shirt worn long, or tucked in
+  (r, o) => { const g = r.garments.find((q) => q.slot === "top" && !/blouse/i.test(q.what)); if (!g || r.garments.some((q) => q.slot === "full")) return false; const long = Math.max(0, ...o.garments.filter((q) => q.slot === "top").map((q) => q.length)) < 0.2; g.length = long ? 0.32 : 0; g.shape = long ? "loose" : "fitted"; return true; },
+  MOUSTACHED,
+  (r) => { const best = SPARE_TOPS.find((c) => colourGap(c, mainColour(r)) > 40); const g = r.garments.find((q) => q.color === mainColour(r)); if (!best || !g) return false; g.color = best; return true; },
+];
+const SPARE_TOPS = ["#2f7f8f", "#c8443c", "#e0a32e", "#7b55a0"], GENTLE_WORDS = ["build", "height", "hair", "hair", "hair", "strength", "sleeves", "how the shirt is worn", "moustache", "colour"];
 /** the other one seen from the other side, so that a change can also go the other way (when somebody else already stands on this side) */
 const mirror = (o: Recipe, r: Recipe): Recipe => ({ ...o, height: r.height >= o.height ? r.height * 1.01 : r.height * 0.99, heads: r.heads <= o.heads ? r.heads * 0.99 : r.heads * 1.01, torso: { ...o.torso, width: r.torso.width >= o.torso.width ? r.torso.width * 1.01 : r.torso.width * 0.99 }, legs: { ...o.legs, length: r.legs.length >= o.legs.length ? r.legs.length * 1.01 : r.legs.length * 0.99 } });
 export type Apart = { recipe: Recipe; /** what was changed to tell it from the others, in plain words, if anything */ changed: string[] };
@@ -94,20 +139,23 @@ export type Apart = { recipe: Recipe; /** what was changed to tell it from the o
  * until it stands off everybody before it, then no two in one main colour. `known` are characters it must not look
  * like either: the customer's from earlier reels. `twins`: pairs the story wants alike, as "a|b".
  */
-export function castApart(cast: readonly { id: string; recipe: Recipe }[], o: { known?: readonly Recipe[]; twins?: ReadonlySet<string> } = {}): Map<string, Apart> {
-  const out = new Map<string, Apart>(), done: { id: string; recipe: Recipe }[] = [];
-  for (const { id, recipe } of cast) {
-    let r = repairRecipe(recipe).recipe; const changed: string[] = [];
-    const others = [...(o.known ?? []).map((q) => ({ id: "", recipe: q })), ...done].filter((q) => !o.twins?.has(`${q.id}|${id}`) && !o.twins?.has(`${id}|${q.id}`));
+export function castApart(cast: readonly ({ id: string; recipe: Recipe } & CastWords)[], o: { known?: readonly Recipe[]; twins?: ReadonlySet<string>; /** the style that draws them, for a reel of the new bodies */ style?: BodyStyle } = {}): Map<string, Apart> {
+  const out = new Map<string, Apart>(), done: ({ id: string; recipe: Recipe } & CastWords)[] = [];
+  for (const { id, recipe, age, gender } of cast) {
+    let r = repairRecipe(recipe).recipe; const changed: string[] = [], real = Boolean(o.style) && isHuman(r), steps = !real ? CHANGES : whoIs(r, { age, gender }).sex === "f" ? GENTLE.filter((c) => c !== MOUSTACHED) : GENTLE;
+    const others = [...(o.known ?? []).map((q): { id: string; recipe: Recipe } & CastWords => ({ id: "", recipe: q })), ...done].filter((q) => !o.twins?.has(`${q.id}|${id}`) && !o.twins?.has(`${id}|${q.id}`));
     // how far it still is from being told apart, over everybody; the change that helps most is made first
-    const worst = (x: Recipe) => { let w = { score: 0, of: null as Recipe | null }; for (const q of others) { const d = compareRecipes(q.recipe, x); if (d.ok) continue; const s = Math.max(0, MIN_TRAITS - d.traits.length) + Math.max(0, (d.overlap ?? 0) - MAX_OVERLAP) * 8 + 0.01; if (s > w.score) w = { score: s, of: q.recipe }; } return w; };
-    let now = worst(r); const left = CHANGES.map((c, i) => ({ c, i }));
-    for (let k = 0; k < 10 && now.of; k++) {
-      if (!left.length || k === 6) left.splice(0, 9, ...CHANGES.map((c, i) => ({ c, i })));
-      const tries = left.flatMap((q) => { return [now.of!, mirror(now.of!, r)].flatMap((of) => { const t = copy(r); if (!q.c(t, of)) return []; const fixed = repairRecipe(t).recipe; return [{ q, t: fixed, w: worst(fixed) }]; }); }).sort((x, y) => x.w.score - y.w.score || x.q.i - y.q.i);
-      if (!tries.length) break; const best = tries[0]; r = best.t; now = best.w; left.splice(left.indexOf(best.q), 1); const word = ["build", "height", "head size", "legs", "posture", "hair", "size and head shape"][best.q.i]; if (!changed.includes(word)) changed.push(word);
+    const worst = (x: Recipe) => { let w = { score: 0, of: null as Recipe | null }, all = 0; for (const q of others) { const d = compareRecipes(q.recipe, x, o.style, [q, { age, gender }]); if (d.ok) continue; const s = Math.max(0, MIN_TRAITS - d.traits.length) + Math.max(0, (d.overlap ?? 0) - (real && isHuman(q.recipe) ? realLimit(d.traits.length) : MAX_OVERLAP)) * 8 + 0.01; all += s; if (s > w.score) w = { score: s, of: q.recipe }; } return real ? { ...w, score: all } : w; };
+    const seen = new Set([JSON.stringify(r)]); let now = worst(r), top = { r, now, n: 0 }; const left = steps.map((c, i) => ({ c, i }));
+    for (let k = 0; k < (real ? 14 : 10) && now.of; k++) {
+      if (!left.length || k === 6) left.splice(0, 9, ...steps.map((c, i) => ({ c, i })));
+      const tries = (real ? steps.map((c, i) => ({ c, i })) : left).flatMap((q) => { return [now.of!, mirror(now.of!, r)].flatMap((of) => { const t = copy(r); if (!q.c(t, of)) return []; const fixed = repairRecipe(t).recipe; return [{ q, t: fixed, w: worst(fixed) }]; }); }).sort((x, y) => x.w.score - y.w.score || x.q.i - y.q.i);
+      // (small steps can get stuck: a real cast may take one that does not help at once, never back to where it was)
+      const best = real ? tries.find((q) => !seen.has(JSON.stringify(q.t))) : tries[0]; if (!best) break; if (real) seen.add(JSON.stringify(best.t)); r = best.t; now = best.w; if (!real) left.splice(left.indexOf(best.q), 1); const word = real ? GENTLE_WORDS[GENTLE.indexOf(best.q.c)] : ["build", "height", "head size", "legs", "posture", "hair", "size and head shape"][best.q.i]; if (!changed.includes(word)) changed.push(word);
+      if (now.score < top.now.score) top = { r, now, n: changed.length };
     }
-    done.push({ id, recipe: r }); out.set(id, { recipe: r, changed });
+    if (real) { r = top.r; changed.length = top.n; }
+    done.push({ id, recipe: r, age, gender }); out.set(id, { recipe: r, changed });
   }
   const painted = coloursApart(done.map((q) => q.recipe)); done.forEach((q, i) => { out.get(q.id)!.recipe = painted[i]; });
   return out;

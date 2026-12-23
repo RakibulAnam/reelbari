@@ -1,4 +1,3 @@
-// STUB: a valid draft from the style's bible; the style's builder tunes it
 import { own } from "./own/notebookDoodle";
 import type { DirectorProfile } from "./types";
 
@@ -13,7 +12,7 @@ export const profile: DirectorProfile = {
   lens: { normal: 20, tender: 20, power: 20, warpMax: 1 },
   moves: { hold: 56, track: 16, pan: 18, pull: 10 },
   speed: { track: 0.14, pan: 0.3 },
-  telling: { reveal: { hook: ["drawing", "note", "person"], place: ["drawing", "person"], turn: ["drawing", "note", "person"], thing: ["drawing", "thing"], result: ["note", "person"], listen: ["person", "note"] }, withWhom: "narrator", delay: { max: 1.2, share: 0.35 }, shows: ["person", "drawing", "thing", "note"], joke: "crossedOut", hold: "never" },
+  telling: { reveal: { hook: ["drawing", "note", "person"], place: ["drawing", "person"], turn: ["drawing", "note", "person"], thing: ["drawing", "thing"], result: ["note", "person"], listen: ["person", "note"], "close-out": ["note"] }, withWhom: "narrator", delay: { max: 1.2, share: 0.35 }, shows: ["person", "drawing", "thing", "note"], joke: "crossedOut", hold: "never" },
   tempers: {
     comic: { seconds: 2.4, min: 1.2, max: 4, light: "white paper, yellow marker on one word", change: 1.6 },
     tender: { seconds: 5, min: 3, max: 8, light: "bare page, pencil shade under one thing", change: 4 },
@@ -23,9 +22,9 @@ export const profile: DirectorProfile = {
   talk: 3.2,
   holdAfterJoke: 0.7,
   faces: { px: 120, share: 0.4, every: 5 },
-  openings: ["wrong-drawing", "title-in-the-way", "tipped-town", "shoes-drawn-first"],
+  openings: ["wrong-drawing", "title-in-the-way", "tipped-town", "shoes-drawn-first", "wide-front", "top"],
   endings: ["whole-page", "last-word", "pen-taken", "red-verdict"],
-  cutOn: "stroke",
+  cutOn: "word",
   joins: { hard: 60, doodle_turn: 20, doodle_rubout: 10, doodle_fold: 6, doodle_tear: 4 },
   blocking: { gap: [0.8, 1.6], depth: 0, turnOut: 0, row: "line", listener: "busy" },
   place: { face: [0.5, 0.45], headroom: 0.2, near: 0 },

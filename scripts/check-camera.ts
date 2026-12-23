@@ -9,6 +9,8 @@
  *  - old reels: the stage-golden fingerprint is unchanged and no camera move or transition appears.
  *   npm run check:camera
  */
+import { lensLooks, lensReels } from "./lens-scenes";
+import type { Cam } from "../src/remotion/stage/cam";
 import { readFileSync } from "node:fs";
 import type { SceneTimeline } from "../src/remotion/schema";
 import { ARRIVE, CAM_MOVES, camPostAt, coverFor, parseMove, postTransform, shotHasMoves } from "../src/remotion/stage/camera2";
@@ -167,6 +169,19 @@ ok(dl.filter((c) => c.kind === "slam").length === 1 && dl.filter((c) => c.kind =
 const soft = clone(door); (soft.staging as Staging).shots[0].setKeys = [{ t: 0.1, piece: "door", open: 1 }, { t: 0.5, piece: "door", open: 0, over: 1.5 }];
 ok(!contactsFor(soft.staging as Staging, soft).some((c) => c.kind === "slam"), "a slow close is no slam");
 ok([null, undefined, { shots: "x" }, { sets: [], shots: [] }, { sets: [{}], shots: [{ actions: [{ kind: "kick", t: "x" }], setKeys: [null], fx: [7] }] }].every((s) => { try { return Array.isArray(contactsFor(s as unknown as Staging, { ...flat, staging: s } as SceneTimeline)); } catch { return false; } }), "junk stagings give a list, never throw");
+
+// ── the planned camera: one solution per cut, and every move goes one way without a jump
+{
+  const us = Array.from({ length: 13 }, (_, i) => i / 12), eyes = (t: SceneTimeline[], l = us) => { const m = new Map<number, { cam: Cam; k: number }[]>(); for (const { i, q } of lensLooks(t, l)) (m.get(i) ?? m.set(i, []).get(i)!).push({ cam: q.cam, k: (q.lens?.pic ?? q).faces[0]?.r ?? 0 }); return [...m.values()]; };
+  const still = eyes(lensReels("halftoneComic", ["wide-front", "two-low"])); ok(still.every((l) => l.every((q) => JSON.stringify(q.cam) === JSON.stringify(l[0].cam))), "without a move the camera is one and the same from the first frame of a cut to its last");
+  const back = lensReels("halftoneComic", ["wide-front", "two-low"]), last = eyes(back, [...us].reverse()); ok(still.every((l, i) => JSON.stringify(l[0].cam) === JSON.stringify(last[i][last[i].length - 1].cam)), "any frame can be asked for first: the camera is the same");
+  for (const [kind, amount] of [["creep", 0.08], ["push", 0.3], ["pull", 0.4], ["arc", 25], ["crane", 0.8], ["pan", 0.3], ["track", 0.3]] as const) for (const style of ["halftoneComic", "rubberHose"]) {
+    const runs = eyes(lensReels(style, ["two-three"], { kind, amount })), step = (a: Cam, b: Cam) => (a.kind === "lens" && b.kind === "lens" ? Math.hypot(a.eye[0] - b.eye[0], a.eye[1] - b.eye[1], a.eye[2] - b.eye[2]) + Math.abs(a.yaw - b.yaw) / 6 : a.kind === "crop" && b.kind === "crop" ? Math.hypot(a.tx - b.tx, a.ty - b.ty) / 100 + Math.abs(a.s - b.s) * 5 : 99);
+    const all = runs.map((l) => { const d = l.slice(1).map((q, i) => step(l[i].cam, q.cam)), sum = d.reduce((a, b) => a + b, 0); return { sum, jump: Math.max(...d) / Math.max(0.05, sum) }; });
+    ok(all.every((q) => Number.isFinite(q.sum) && (q.sum < 0.05 || q.jump < 0.4)), `${style}: a ${kind} runs without a jump`); ok(all.some((q) => q.sum > 0.08), `${style}: a ${kind} is seen to move`);
+    if (kind === "push") ok(runs.every((l) => l[l.length - 1].k >= l[0].k * 0.97), `${style}: a push never ends further away`); if (kind === "pull") ok(runs.some((l) => l[l.length - 1].k < l[0].k * 0.95), `${style}: a pull ends further away`);
+  }
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -1,4 +1,3 @@
-// STUB: a valid draft from the style's bible; the style's builder tunes it
 import { own } from "./own/rubberHose";
 import type { DirectorProfile } from "./types";
 
@@ -13,7 +12,7 @@ export const profile: DirectorProfile = {
   lens: { normal: 22, tender: 22, power: 26, warpMax: 1 },
   moves: { hold: 68, track: 18, push: 8, crash: 3, crane: 3 },
   speed: { track: 0.22, push: 0.12, crash: 0.5 },
-  telling: { reveal: { hook: ["sound", "thing", "person"], place: ["thing", "person"], deed: ["feet", "person"], turn: ["person", "reaction"], thing: ["thing", "hands"] }, withWhom: "crowd", delay: { max: 1.5, share: 0.4 }, shows: ["person", "thing", "feet", "hands"], joke: "thirdTimeTwist", hold: "before" },
+  telling: { reveal: { hook: ["sound", "thing", "person"], place: ["thing", "person"], deed: ["feet", "person"], turn: ["person"], thing: ["thing", "hands"] }, withWhom: "crowd", delay: { max: 1.5, share: 0.4 }, shows: ["person", "thing", "feet", "hands"], joke: "thirdTimeTwist", hold: "before" },
   tempers: {
     comic: { seconds: 4, min: 1.5, max: 8, light: "full stage light", change: 2 },
     tender: { seconds: 6, min: 4, max: 8, light: "half the lights, one soft spot", change: 4 },
@@ -23,7 +22,7 @@ export const profile: DirectorProfile = {
   talk: 4,
   holdAfterJoke: 1,
   faces: { px: 130, share: 0.5, every: 5 },
-  openings: ["curtain-stage", "prop-bow", "shoes-first", "hole-in-the-dark"],
+  openings: ["curtain-stage", "prop-bow", "shoes-first", "hole-in-the-dark", "wide-front", "everybody-band"],
   endings: ["iris-on-the-tail", "everybody-band", "full-front", "curtain-stage"],
   cutOn: "beat",
   joins: { hard: 72, hose_pass: 16, hose_iris: 12 },

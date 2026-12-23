@@ -49,6 +49,8 @@ export function hiddenFace(f: Frame, v: View = viewOf(f)): { what: "eyes" | "mou
 const cache = new Map<string, Repaired>();
 /** Puts one recipe right. The same recipe always comes back the same; one that was right comes back as it was. Never throws. */
 export function repairRecipe(input: Recipe): Repaired {
+  // a body folded for a style is made by code at read time: there is nothing to put right in it, and nothing to store
+  if (input.build) return { recipe: input, fixes: [], failed: [] };
   const key = JSON.stringify(input), had = cache.get(key); if (had) return had;
   let out: Repaired; try { out = repair(input); } catch (e) { out = { recipe: input, fixes: [], failed: [`it could not be built: ${e instanceof Error ? e.message : String(e)}`] }; }
   if (cache.size > 300) cache.clear(); cache.set(key, out); return out;

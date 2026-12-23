@@ -1,5 +1,63 @@
-// STUB: the timeline as it is; `shots` moves the cuts after the voices are recorded
 import type { SceneTimeline } from "../../../remotion/schema";
+import type { CamKey, Shot } from "../../../remotion/stage/types";
+import { isNew } from "../../../remotion/stage/quality";
+import { DIRECTORS } from "../../looks/direction";
+import type { Moment, Proposal } from "../../looks/direction/types";
+import { cutTimes } from "./clock";
+import { isLocked, secondsOf } from "./facts";
+import { clockOf } from "./plan";
 
-/** Puts each cut back on its cue once the lengths are final (gen 2 only). Keeps set-ups, order and length; twice = once. */
-export function retimeShots(t: SceneTimeline): SceneTimeline { return t; }
+const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
+/** a stretch of the plan: one part with its key, or one of the style's own pages with all of its parts and keys */
+type Run = { cells: number[]; keys: CamKey[]; page: boolean };
+function runsOf(told: readonly Moment[], cam: readonly CamKey[]): Run[] | null {
+  const out: Run[] = []; let k = 0;
+  for (let c = 0; c < told.length; c++) {
+    if (told[c].cue?.beat === undefined) { if (!cam[k]?.lens) return null; out.push({ cells: [c], keys: [cam[k++]], page: false }); continue; }
+    const r: Run = { cells: [c], keys: [], page: true }; while (told[c + 1]?.cue?.beat === r.cells.length) r.cells.push(++c);
+    do r.keys.push(cam[k++]); while (cam[k]?.lens?.cue?.beat === r.keys.length); if (r.keys.some((x) => !x?.lens)) return null; out.push(r);
+  }
+  return k === cam.length ? out : null;
+}
+/** the parts as they lie now: `told` keeps the times of the plan, the keys have those of the recorded reel */
+export function toldNow(sh: Pick<Shot, "told" | "cam">): Moment[] {
+  const told = sh.told ?? [], runs = runsOf(told, sh.cam); if (!runs) return [...told];
+  const starts = runs.flatMap((r) => (r.page ? (() => { const a = r.keys[0].t, o = told[r.cells[0]].t0, z = told[r.cells.at(-1)!].t1; return r.cells.map((c) => ({ c, a, share: (told[c].t0 - o) / Math.max(1e-6, z - o) })); })() : [{ c: r.cells[0], a: r.keys[0].t, share: 0 }])), live = runs.filter((r) => !r.keys[0].lens!.skip);
+  const endOf = (r: Run) => live[live.indexOf(r) + 1]?.keys[0].t ?? 1;
+  return runs.flatMap((r) => { if (r.keys[0].lens!.skip) return []; const b = endOf(r), l = starts.filter((s) => r.cells.includes(s.c)); return l.map((s, n) => ({ ...told[s.c], t0: s.a + (b - s.a) * s.share, t1: l[n + 1] ? s.a + (b - s.a) * l[n + 1].share : b })); });
+}
+
+/**
+ * Puts each cut back on its cue once the lengths are final (gen 2 only): on its word, on its act, or on its share of the
+ * scene, and then on the frame this director may cut on. Set-ups, their order and every length stay. A part that has
+ * become too short is marked `skip` and returns when there is room again. Everything is worked out from `told`, which
+ * never changes, so twice is the same as once. The style's own pages move with their cuts, and what the style adds for
+ * itself is made again for the new times.
+ */
+export function retimeShots(t: SceneTimeline): SceneTimeline {
+  const st = t.staging; if (!isNew(t) || !st) return t; const p = DIRECTORS[t.template]; if (!p) return t;
+  const secs = secondsOf(t); let from = 0;
+  const shots = (st.shots as Shot[]).map((sh, i): Shot => {
+    const sec = secs[i], at0 = from; from += sec ?? 0; const told = sh.told; if (!sec || !told?.length || !t.scenes[i] || isLocked(sh)) return sh;
+    const runs = runsOf(told, sh.cam); if (!runs) return sh; const seed = st.seed ?? 0, own = p.own, context = { t, staging: st, scene: i, seed, seconds: sec };
+    // the style's own ticks and pages for the new lengths; its parts keep the ids they had
+    let asked: ReturnType<NonNullable<typeof own>["propose"]> | null = null; const clean = told.map((m) => { const { beat, ...cue } = m.cue ?? {}; void beat; const { cue: c, ...rest } = m; void c; return { ...rest, ...(Object.keys(cue).length ? { cue } : {}) } as Moment; });
+    if (own) try { asked = own.propose({ ...context, moments: clean }); } catch { asked = null; }
+    const times = cutTimes(clean, clockOf(t, sh, i, sec, at0, p, asked?.ticks));
+    const cam: CamKey[] = runs.flatMap((r, n): CamKey[] => {
+      const first = r.cells.findIndex((c) => !times[c].skip), skip = first < 0, a = times[r.cells[skip ? 0 : first]].at / sec, next = runs.slice(n + 1).flatMap((x) => x.cells).find((c) => !times[c].skip), b = next === undefined ? 1 : times[next].at / sec;
+      const page: Proposal | undefined = r.page ? asked?.proposals.find((x) => x.id === r.keys[0].lens!.setup && x.keys.length === r.keys.length || x.keys.length === r.keys.length && x.covers.length === r.cells.length && x.covers.every((id, z) => id === told[r.cells[z]].id)) : undefined;
+      return r.keys.map((k, j): CamKey => {
+        // inside a page: as the style lays it now, or where it was between the page's own ends
+        const own1 = page?.keys[j]?.t, was = j === 0 ? 0 : Math.max(0, Math.min(1, (k.t - r.keys[0].t) / Math.max(1e-6, spanOf(sh.cam, r) - r.keys[0].t))), at = j === 0 ? a : own1 !== undefined ? Math.max(a, Math.min(b, own1)) : a + (b - a) * was;
+        const { skip: _s, ...lens } = k.lens!; void _s; const { cut: _c, ...key } = k; void _c;
+        return { ...key, t: r5(at), ...(at > 0.001 ? { cut: true } : {}), lens: { ...lens, ...(skip ? { skip: true } : {}) } };
+      });
+    });
+    let mine = sh.own?.[t.template]; if (own) try { const v = own.plan({ ...context, moments: toldNow({ told, cam }), chosen: cam.filter((k) => !k.lens?.skip) }); if (v !== undefined) mine = v; } catch { /* as it was */ }
+    return { ...sh, cam, ...(mine !== undefined ? { own: { ...sh.own, [t.template]: mine } } : {}) };
+  });
+  return { ...t, staging: { ...st, shots } };
+}
+/** where the page ends as the keys stand now */
+function spanOf(cam: readonly CamKey[], r: Run): number { const k = cam.indexOf(r.keys.at(-1)!); return cam.slice(k + 1).find((x) => !x.lens?.skip)?.t ?? 1; }

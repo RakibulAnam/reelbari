@@ -32,6 +32,13 @@ const normals = (p: number[], i: number[]): Float32Array => {
 };
 const spline = (a: P3, b: P3, c: P3, d: P3, t: number): P3 => [0, 1, 2].map((i) => { const m0 = (c[i] - a[i]) / 2, m1 = (d[i] - b[i]) / 2, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b[i] + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * c[i] + (t3 - t2) * m1; }) as P3;
 
+/** For a crowd and a weak phone: a ring that lies where a straight line between its neighbours has it anyway is left out (`off`: body units it may be wrong by). Where a bone ends and at both ends rings stay */
+function fewer(l: Ring[], off = 0.0035): Ring[] {
+  if (l.length < 5 || l.some((r) => r.arc)) return l; const out = [l[0], l[1]], line = (a: Ring, b: Ring, r: Ring) => { const t = (r.y - a.y) / (b.y - a.y || 1), d = (k: "rx" | "rz" | "cx" | "cz") => Math.abs((a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * t - (r[k] ?? 0)); return Math.max(d("rx"), d("rz"), d("cx"), d("cz")) < off; };
+  for (let i = 2, k = 1; i < l.length - 2; i++) { const a = l[k], b = l[i + 1]; if (a.bone === l[i].bone && b.bone === l[i].bone && Math.abs(b.y - a.y) < 0.12 && l.slice(k + 1, i + 1).every((r) => line(a, b, r))) continue; out.push(l[i]); k = i; }
+  return [...out, ...l.slice(-2)];
+}
+
 /** one part in the rest pose, body space, every vertex on one bone or between two */
 function lump(part: Part, rest: Frame, boneAt: (n: string) => number, look: Look3): Lump | null {
   const p: number[] = [], idx: number[] = [], bone: number[] = [], w: number[] = [], pat: number[] = [], kind = PAT[part.pattern ?? "none"] ?? 0, cell = CELL[part.pattern ?? ""] ?? 0.05;
@@ -42,7 +49,7 @@ function lump(part: Part, rest: Frame, boneAt: (n: string) => number, look: Look
     for (let i = 0; i < m.skin.length; i++) { const l: P3 = [m.local[i * 3], m.local[i * 3 + 1], m.local[i * 3 + 2]]; push(at(f, l), b, b, 0, l[0] / cell, l[1] / cell); }
     return { p, n: normals(p, [...m.index]), i: [...m.index], bone, w, pat, part };
   }
-  const rings = rounded(part.shape.rings).filter((r) => rest.bones[r.bone]); if (rings.length < 2) return null;
+  const all0 = rounded(part.shape.rings).filter((r) => rest.bones[r.bone]), rings = look.round.along < 2 && look.round.limb > 6 && look.eyes === "bead" ? fewer(all0) : all0; if (rings.length < 2) return null;
   const open = rings.some((r) => r.arc), wide = Math.max(...rings.map((r) => Math.max(r.rx, r.rz))), K = wide < 0.022 ? look.round.small : look.round.limb, cols = K + 1;
   // a sash or a sari's end is a flat strip in a recipe: here it lies round the chest it crosses, instead of standing off it like a board
   const torso = rest.body, sash = part.what === "worn" && part.layer === 2 && (part.group === "torso" || part.group === "back") && rings.every((r) => !r.arc && r.rz < 0.02 * torso.H && r.rx > r.rz * 2.5 && /^s\d/.test(r.bone));
@@ -78,6 +85,36 @@ function lump(part: Part, rest: Frame, boneAt: (n: string) => number, look: Look
   // the seam: first and last column are one line
   if (!open) for (let r = 0; r < n; r++) for (let k = 0; k < 3; k++) { const a = r * cols * 3 + k, b = (r * cols + K) * 3 + k, s = nor[a] + nor[b]; nor[a] = nor[b] = s; }
   return { p, n: nor, i: idx, bone, w, pat, part };
+}
+
+/**
+ * What clothes cover is not modelled (new reels): a knee that bends inside a trouser leg, or a waist under a shirt, would
+ * come through it. A point of skin is covered when straight out of it there is cloth; a ring more than what is left bare
+ * stays, a little drawn in, so that nobody looks into an empty sleeve.
+ */
+function undressed(ls: Lump[]): Lump[] {
+  const S = 0.04, rows = new Map<number, number[]>(), T: number[] = [];
+  for (const l of ls) if (l.part.mat !== "skin" && /^(?:garment|leg-cloth|sleeve)$/.test(l.part.what)) for (let i = 0; i < l.i.length; i += 3) {
+    const n = T.length, v = [0, 1, 2].flatMap((k) => { const a = l.i[i + k] * 3; return [l.p[a], l.p[a + 1], l.p[a + 2]]; }); T.push(...v); const y = [v[1], v[4], v[7]]; for (let c = Math.floor(Math.min(...y) / S); c <= Math.floor(Math.max(...y) / S); c++) (rows.get(c) ?? rows.set(c, []).get(c)!).push(n);
+  }
+  if (!T.length) return ls;
+  // does the way out of p along d meet cloth, from just inside the skin to `far` outside it?
+  const hit = (px: number, py: number, pz: number, dx: number, dy: number, dz: number, far: number): boolean => {
+    for (let c = Math.floor((Math.min(py, py + dy * far) - 0.02) / S); c <= Math.floor((Math.max(py, py + dy * far) + 0.02) / S); c++) for (const n of rows.get(c) ?? []) {
+      const ax = T[n], ay = T[n + 1], az = T[n + 2], ex = T[n + 3] - ax, ey = T[n + 4] - ay, ez = T[n + 5] - az, fx = T[n + 6] - ax, fy = T[n + 7] - ay, fz = T[n + 8] - az, hx = dy * fz - dz * fy, hy = dz * fx - dx * fz, hz = dx * fy - dy * fx, det = ex * hx + ey * hy + ez * hz; if (Math.abs(det) < 1e-12) continue;
+      const sx = px - ax, sy = py - ay, sz = pz - az, u = (sx * hx + sy * hy + sz * hz) / det; if (u < 0 || u > 1) continue; const qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex, v = (dx * qx + dy * qy + dz * qz) / det; if (v < 0 || u + v > 1) continue;
+      const t = (fx * qx + fy * qy + fz * qz) / det; if (t > -0.02 && t < far) return true;
+    }
+    return false;
+  };
+  return ls.map((l) => {
+    if (l.part.mat !== "skin" || l.part.shape.kind !== "loft" || !/^(?:limb|body)$/.test(l.part.what)) return l;
+    const m = l.p.length / 3, cov = new Uint8Array(m), deep = new Uint8Array(m).fill(1), p = [...l.p];
+    for (let a = 0; a < m; a++) { const o = a * 3, L = Math.hypot(l.n[o], l.n[o + 1], l.n[o + 2]) || 1, x = l.n[o] / L, y = l.n[o + 1] / L, z = l.n[o + 2] / L; if (hit(l.p[o], l.p[o + 1], l.p[o + 2], x, y, z, 0.12)) { cov[a] = 1; p[o] -= x * 0.012; p[o + 1] -= y * 0.012; p[o + 2] -= z * 0.012; } }
+    for (let i = 0; i < l.i.length; i += 3) if (!(cov[l.i[i]] && cov[l.i[i + 1]] && cov[l.i[i + 2]])) for (let k = 0; k < 3; k++) deep[l.i[i + k]] = 0;
+    const idx: number[] = []; for (let i = 0; i < l.i.length; i += 3) if (!(deep[l.i[i]] && deep[l.i[i + 1]] && deep[l.i[i + 2]])) idx.push(l.i[i], l.i[i + 1], l.i[i + 2]);
+    return { ...l, p, i: idx };
+  });
 }
 
 /** how deep in a corner each vertex sits against the other parts: 1 in the open .. darker where clay meets clay */
@@ -129,7 +166,7 @@ const mat4 = (x: Xf) => new THREE.Matrix4().fromArray(matrixOf(x));
 function sculpt(body: Body, look: Look3): Sculpt {
   const k = `${look.id}|${look.round.limb}|${body.key}`, had = sculpted.get(k); if (had) return had;
   const rest = solve(body, {}, 0), names = Object.keys(rest.bones), no = new Map(names.map((n, i) => [n, i])), boneAt = (n: string) => no.get(n) ?? 0;
-  const parts = look.tailor ? look.tailor(body) : inOnePiece(body.parts), lumps = parts.map((p) => { try { return lump(p, rest, boneAt, look); } catch { return null; } }).filter((l): l is Lump => !!l && l.i.length > 0), ao = corners(lumps);
+  const parts = look.tailor ? look.tailor(body) : inOnePiece(body.parts), rolled = parts.map((p) => { try { return lump(p, rest, boneAt, look); } catch { return null; } }).filter((l): l is Lump => !!l && l.i.length > 0), lumps = body.recipe.build ? undressed(rolled).filter((l) => l.i.length > 0) : rolled, ao = corners(lumps);
   const groups = new Map<string, number[]>();
   lumps.forEach((l, i) => { const o = l.part.of, own = o && (o.list === "carried" || o.list === "extras" || l.part.what === "hat"), g = `${own ? `${o!.list}${o!.i}` : "body"}|${l.part.mat === "metal" || l.part.mat === "glass" || l.part.mat === "ceramic" ? 1 : 0}`; groups.set(g, [...(groups.get(g) ?? []), i]); });
   const col = new THREE.Color(), c2 = new THREE.Color(), cloth = new THREE.Color();

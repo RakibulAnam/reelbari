@@ -3,7 +3,7 @@ import { hash32, rand } from "../stage/seed";
 import { mix, shade } from "./light";
 import { partOf, type PartDef } from "./parts";
 import { RECIPES, recipeOf, type Recipe, type Slot, type When } from "./recipes";
-import { matchRecipe, modsFromText } from "./words";
+import { bareOf, bareRecipe, matchRecipe, modsFromText } from "./words";
 
 export { matchRecipe, modsFromText };
 import {
@@ -14,7 +14,7 @@ import {
 /**
  * The place planner: placeFor(recipe or free text, options) → a PlacePlan the 2D stage draws (PlaceLayer).
  * Pure and lenient: the same input always gives the same plan, and nothing it is handed makes it throw (an
- * unknown recipe falls back to the closest one by words, or a village yard, with a note).
+ * unknown recipe falls back to the closest one by words, or a bare place with nothing in it, with a note).
  *
  * Every seeded draw is STATELESS (seed.ts `rand(seed, salt)` with a salt naming the layer, the slot and the
  * placement), so changing the weather or the season never reshuffles where the houses stand: a modifier changes
@@ -216,6 +216,11 @@ function runSlots(layer: LayerName, slots: Slot[], seed: number, m: PlaceMods, n
 function modExtras(recipe: Recipe, m: PlaceMods, have: (id: string) => boolean, night: boolean): Partial<Record<LayerName, Slot[]>> {
   const out: Partial<Record<LayerName, Slot[]>> = {};
   const add = (l: LayerName, s: Slot) => { (out[l] ??= []).push(s); };
+  // a bare place stays bare: rain makes puddles on its ground, fog hangs in its air, and nothing grows there that nobody told
+  if (recipe.tags.includes("bare")) {
+    if (recipe.outdoor && !/_stars$|_water_|_cloud_/.test(recipe.id)) { if (/^(?:rain|drizzle|storm)$/.test(m.weather)) add("ground", { from: ["puddles"], x: [0.25, 0.75], y: [F + 480, F + 600] }); if (m.weather === "fog") add("sky", { from: ["fog_bank"], x: [0.5, 0.5], y: F + 20, w: 1800 }); }
+    return out;
+  }
   const wet = m.weather === "rain" || m.weather === "drizzle" || m.weather === "storm";
   const watery = have("ground_water") && recipe.layers.ground?.some((s) => s.o?.shore === 1);
   if (recipe.outdoor && wet && !have("puddles") && !watery && recipe.group !== "vehicle") add("ground", { from: ["puddles"], x: [0.25, 0.75], y: [F + 480, F + 600] });
@@ -266,16 +271,17 @@ export function placeFor(what: unknown, opts: PlaceOpts = {}): PlacePlan {
   const spec = what && typeof what === "object" && !Array.isArray(what) ? (what as Record<string, unknown>) : undefined;
   const text = typeof what === "string" ? what : typeof spec?.text === "string" ? spec.text : "";
   const idRaw = typeof what === "string" ? what : typeof spec?.recipe === "string" ? spec.recipe : typeof spec?.id === "string" ? spec.id : "";
-  let recipe = recipeOf(idRaw.trim().toLowerCase().replace(/[\s-]+/g, "_"));
+  const idOf = idRaw.trim().toLowerCase().replace(/[\s-]+/g, "_"), bare = bareOf(idOf);
+  let recipe = recipeOf(idOf) ?? (bare && bareRecipe(bare));
   let fromText = false;
   if (!recipe) {
     const m = matchRecipe(`${idRaw} ${text}`);
     recipe = m.recipe; fromText = true;
-    if (!m.score) notes.push(`place: "${(idRaw || text).slice(0, 60)}" matched no recipe; a village yard was used`);
+    if (!m.score) notes.push(`place: "${(idRaw || text).slice(0, 60)}" matched no recipe; a bare place was used`);
   }
   // memory_flashback is a filter over another place
   if (recipe.group === "filter") {
-    const base = opts.base ?? (typeof spec?.base === "string" ? spec.base : undefined) ?? (text && fromText ? text.replace(/memory|flashback|remember|স্মৃতি|ফ্ল্যাশব্যাক/gi, " ") : "village_yard");
+    const base = opts.base ?? (typeof spec?.base === "string" ? spec.base : undefined) ?? (text && fromText ? text.replace(/memory|flashback|remember|স্মৃতি|ফ্ল্যাশব্যাক/gi, " ") : "village_yard"); // (an old reel's: the studio never picks the filter by itself)
     const inner = placeFor(base && base.trim() ? base : "village_yard", { ...opts, filter: "none" });
     return { ...inner, filter: "memory", notes: [...notes, ...inner.notes] };
   }

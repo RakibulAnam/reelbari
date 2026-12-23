@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ownWords } from "./beats";
 import { FORMATS, formatGuide, type FormatId } from "../formats";
 import { BD_PLACES } from "../../remotion/overlay/geo";
 import { calendarFor } from "../../remotion/overlay/calendar";
@@ -158,7 +159,9 @@ export function townsIn(text: string): string[] {
 
 /** numbers in the words (Bangla or Latin digits), at most 6, years left out */
 function numbersIn(text: string): number[] {
-  return [...latin(text).matchAll(/(?<![\d.])(\d+(?:\.\d+)?)(?![\d.])/g)].map((m) => Number(m[1])).filter((n) => Number.isFinite(n) && !(n >= 1800 && n <= 2100 && Number.isInteger(n))).slice(0, 6);
+  // which part of the script this is, what the clock says and which floor or bus it is are not amounts
+  const plain = latin(text).replace(/^\s*\([^)]*\)/gm, " ").replace(/\b(?:scenes?|parts?|sections?|chapters?|steps?|acts?|episodes?|shots?|page|floor|room|no\.?|number|bus|route)\s*#?\d+\b|(?:দৃশ্য|অংশ|পর্ব|ধাপ|অধ্যায়|অধ্যায়|পৃষ্ঠা|তলা|রুম|নম্বর)\s*[:-]?\s*\d+|\d+\s*(?:নম্বর|তলা|নং)|\b\d{1,2}:\d\d\b|\b\d{1,2}\s?(?:am|pm|o'clock)\b/gi, " ");
+  return [...plain.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)(?![\d.])/g)].map((m) => Number(m[1])).filter((n) => Number.isFinite(n) && !(n >= 1800 && n <= 2100 && Number.isInteger(n))).slice(0, 6);
 }
 const yearsIn = (text: string) => [...new Set([...latin(text).matchAll(/\b(1[89]\d\d|20\d\d)\b/g)].map((m) => Number(m[1])))].slice(0, 3);
 /** Bangla hour words ("ছয়টায়", "রাত দুটো") as digits, so "সকাল সাতটায়" reads like "সকাল 7টায়" */
@@ -218,7 +221,8 @@ export function shotKit5(k: Kit5In): Kit5Out {
   const v2: Record<string, unknown> = {}, post: Record<string, unknown> = {}, notes: string[] = [];
   try {
     const raw = k.raw ?? {};
-    const words = `${k.words ?? ""}`;
+    // the section's heading belongs to the shot it stood over first, and its number to nobody's data
+    const words = `${k.words ?? ""}`.split("\n").map((l) => ownWords(l)).join("\n");
     const all = `${words} \n ${k.said ?? ""} ${k.onscreen ?? ""}`;
     const b = k.budget, fmt = FORMATS[k.format] ?? FORMATS.story;
     const at = `scene ${k.index + 1}`;

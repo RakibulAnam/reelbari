@@ -1,4 +1,3 @@
-// STUB: the 3D styles' own numbers, not yet used by the 2D stage; `camera` takes it over
 import type { P3 } from "../recipe/math";
 import { FLOOR, W } from "./catalog";
 

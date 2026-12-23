@@ -1,4 +1,4 @@
-import type { SceneTimeline } from "../../../schema";
+import type { Character, SceneTimeline } from "../../../schema";
 import type { P3, Recipe } from "../../../recipe";
 import { bodyOf, project, readRecipe, recipeOf, recipesOf, solve, unitPx, viewOf } from "./late";
 import { BASE, FLOOR } from "../../catalog";
@@ -22,8 +22,15 @@ const driver = () => (crew ??= readRecipe({ seed: 7, says: "a rickshaw puller", 
 /** somebody a shot names and nobody designed: an ordinary person */
 const strangers = new Map<string, Recipe>();
 const stranger = (who: string) => { let r = strangers.get(who); if (!r) strangers.set(who, (r = recipeOf(DEFAULT_CHAR(who)))); return r; };
+/** in a new reel those two wear the style's proportions like the rest of the cast: a cast of one each, kept, so the bodies are made once */
+const passers = new Map<string, Character[]>();
+const passer = (t: Pick<SceneTimeline, "template" | "gen">, who: string): Recipe | undefined => {
+  let c = passers.get(who); if (!c) passers.set(who, (c = [{ ...DEFAULT_CHAR(who), age: "adult", gender: "male", recipe: who === DRIVER ? driver() : stranger(who) }]));
+  try { return recipesOf({ characters: c, things: [], template: t.template, gen: t.gen }).get(who); } catch { return c[0].recipe ?? undefined; }
+};
 /** the recipe of somebody in this reel; none for a thing that is not alive */
-export function recipeFor(t: Pick<SceneTimeline, "template" | "characters" | "things">, who: string): Recipe | undefined {
+export function recipeFor(t: Pick<SceneTimeline, "template" | "characters" | "things" | "gen">, who: string): Recipe | undefined {
+  if (t.gen === 2 && (who === DRIVER || !t.characters?.some((c) => c.id === who) && !t.things?.some((x) => x.id === who))) return passer(t, who);
   if (who === DRIVER) return driver();
   try { return recipesOf(t).get(who) ?? (t.things?.some((x) => x.id === who) ? undefined : stranger(who)); } catch { return undefined; }
 }

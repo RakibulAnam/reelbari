@@ -1,5 +1,8 @@
 import type { Scene, SceneTimeline } from "../schema";
-import { H, W } from "./catalog";
+import { FLOOR, H, W } from "./catalog";
+import type { Cam, Solved } from "./cam";
+import type { LensFrame } from "./lensframe";
+import { lensKit } from "./styles/figure/late";
 import { DIM } from "./dims";
 import { headOf, playScene, castAt, type ActorNow, type Play } from "./play";
 import { footed, phase2Of, rideCtxOf, seatRiders } from "./phase2";
@@ -8,10 +11,10 @@ import { linksForPlay } from "./grapple";
 import { applyBinds } from "./bind";
 import { liftComposed, withMarks } from "../character/stagewire";
 import { danceActors } from "./phase5";
-import { capped, carrierExt, focusBox, frameFor, keepWhole, keyedBox, view } from "./frame2d";
+import { capped, carrierExt, focusBox, frameFor, keepWhole, keyedBox, view, type Ext } from "./frame2d";
 import { readSubject, subjectWhere, trackAt, trackBox } from "./subject";
 import { setPoint } from "./grade";
-import type { CamKey } from "./types";
+import type { CamKey, Shot } from "./types";
 import type { FaceBox } from "./screenfit";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
 import { perform } from "./perform";
@@ -28,8 +31,21 @@ export const unlift = (a: ActorNow): ActorNow => (a.lift ? { ...a, x: a.x - a.li
  * Stage.tsx draws from this and scripts/check-overlap.ts measures it, so the check sees exactly what is drawn.
  */
 export function shotFrame(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number) {
+  // a planned set-up: a real camera, solved for the whole cut (lensframe.ts, which comes with the style)
+  const own = (timeline.staging?.shots[index] as Shot | undefined)?.cam?.some((k) => k.lens) ? lensed(timeline, scene, index, frame, durationInFrames, from, headK) : null; if (own) return own;
   const one = framed(timeline, scene, index, frame, durationInFrames, from, headK), held = !one.carrier && !one.pl.act.focus ? steady(timeline, scene, index, durationInFrames, from, headK)?.[frame] : undefined;
-  return faced(held && held.s !== one.v.s ? framed(timeline, scene, index, frame, durationInFrames, from, headK, held) : one, timeline, scene, index, frame, durationInFrames, from);
+  return old(faced(held && held.s !== one.v.s ? framed(timeline, scene, index, frame, durationInFrames, from, headK, held) : one, timeline, scene, index, frame, durationInFrames, from));
+}
+/** what both cameras give: an old reel's is a crop of the drawn stage */
+type More = { cam: Cam; solved: Solved; /** degrees in the room, 0 to the audience */ headingOf: (a: ActorNow) => number; /** how far from the stage's eye, room units */ depthOf: (a: ActorNow) => number; /** the flat picture of a planned set-up (Stage.tsx draws and writes by it); null: the crop */ lens: LensFrame | null };
+const old = <T extends { v: Eye }>(q: T): T & More => { const cam: Cam = { kind: "crop", s: q.v.s, tx: q.v.tx, ty: q.v.ty }; return { ...q, cam, solved: { cam }, headingOf: (a) => a.face * 45, depthOf: (a) => (3000 * ((FLOOR + 222 - 400) / 3000) * 30) / Math.max(531, a.y - 400), lens: null }; };
+/** the frame before any camera, for the solver: it looks at several of them, and the last few are kept */
+const stands = new WeakMap<SceneTimeline, Map<string, ReturnType<typeof stood>>>();
+function lensed(t: SceneTimeline, scene: Scene, index: number, frame: number, dur: number, from: number, headK: number) {
+  const at = (f: number) => { let m = stands.get(t); if (!m) stands.set(t, (m = new Map())); const k = `${index}|${dur}|${from}|${f}`; let q = m.get(k); if (!q) { if (m.size > 24) m.delete(m.keys().next().value!); m.set(k, (q = stood(t, scene, index, f, dur, from))); } return q; };
+  const kit = lensKit(), now = at(frame), i = kit.lensKey(now.pl, scene); if (i < 0) return null;
+  const q = kit.lensFrame(t, scene, index, i, frame, dur, from, headK, at, (s) => (s.p2.travel && s.p2.travelNow ? carrierExt(s.p2.travel) : null));
+  return { pl: q.pl, p2: q.p2, links: q.links, camActors: q.camActors, rideCam: (k: CamKey) => k, carrier: null as Ext | null, board: false, v: q.v as ReturnType<typeof view>, toScreen: q.toScreen as (p: { x: number; y: number }, owner?: string | number | ActorNow) => { x: number; y: number }, faceOf: q.faceOf, faces: q.faces, still: q.pic.still, crown: q.crown, cam: q.cam, solved: q.solved, headingOf: q.headingOf, depthOf: q.depthOf, lens: q.cam.kind === "lens" ? q : null as LensFrame | null };
 }
 /** Faces where they are drawn: the performance (perform.ts) leans and sways a body after the camera is set, and a bubble, a tail and an emote go by the head that is seen. */
 function faced<T extends ReturnType<typeof framed>>(q: T, t: SceneTimeline, scene: Scene, index: number, frame: number, dur: number, from: number): T & { /** without the sway: words over the picture are placed by these, or they would rock with the body */ still?: FaceBox[] } {
@@ -112,7 +128,8 @@ function rowOf(timeline: SceneTimeline, scene: Scene, index: number, frame: numb
   const seen0 = withSpots(timeline, bound, (from + frame) / (timeline.fps || 30), pl1.layout.placed), seen1 = clear(seen0), seen = Object.keys(links.bodies).length || pl1.shot.routine ? seen1 : fitRow(timeline, seen1, pl1.shot.actors, pl1.layout.spots), placed = spread(timeline, seen, { start: from, spots: { ...pl1.layout.marks, ...pl1.layout.spots }, fixed: (a) => links.bodies[a.who]?.w ?? 0, apart: (a, b) => (gives(a, b) ? 124 : reaches(a, b) ? 34 : serves(a, b) ? (atEyes(a, b) ? 110 : 60) : undefined), touching: (a, b) => !gives(a, b) && !reaches(a, b) && !serves(a, b) && !!pl1.shot.steps?.some((s) => ((s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))) && !tooHigh(seen, s.who, s.target!)) });
   return { pl1, p2, links, seen: pl0.actors, placed };
 }
-function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number, held?: Eye) {
+/** who is where, bowed, bound and seated, before any camera looks at it */
+function stood(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number) {
   const { row: { pl1, p2, links }, placed } = rowed(timeline, scene, index, frame, durationInFrames, from);
   // who weeps with something in their hand weeps into the other one: what they hold stays before them, to be seen
   const weeps = (a: ActorNow) => !!a.held && !a.thingPx && !!a.at && (a.act?.name === "cry" || a.act?.was === "cry"), inHand = !placed.some(weeps) ? placed : placed.map((a) => { const [u, l] = a.pose.armN, k = weeps(a) ? Math.max(0, Math.min(1, (l - 80) / 60)) : 0, r = k ? recipeFor(timeline, a.who) : undefined; if (!r) return a; const b = { ...a, pose: { ...a.pose, armN: [u + (16 - u) * k, l + (72 - l) * k] as [number, number] } }; return { ...b, at: spotsOf(b, r, (from + frame) / (timeline.fps || 30)) }; });
@@ -120,6 +137,10 @@ function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: num
   const pl2: Play = bowed === pl1.actors ? pl1 : { ...pl1, actors: bowed };
   // what slips out of a hand falls from that hand as it is drawn, not from where a narrower body would have had it
   const pl0c: Play = !pl2.act.loose.some((l) => l.from) ? pl2 : { ...pl2, act: { ...pl2.act, loose: pl2.act.loose.map((l) => { const a = l.from ? pl2.actors.find((q) => q.who === l.from) : undefined; if (!a?.at) return l; const u = l.fell ?? 1; return { ...l, x: l.x + (a.x + a.at.hand.x - l.x) * (1 - u), lift: l.lift + (l.y - (a.y + a.at.hand.y) - 24 - (l.y - a.y + 300 * a.scale)) * (1 - u) * (1 + u) }; }) } };
+  return { pl: pl0c, p2, links };
+}
+function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number, held?: Eye) {
+  const { pl: pl0c, p2, links } = stood(timeline, scene, index, frame, durationInFrames, from);
   // a close look at one face, cut to: somebody beside them who would be cut down the middle is left out of that one picture
   // (as a film puts them out of the frame), unless they speak, touch or are touched
   // (settled by what the shot has written down for that framing, never by this frame's pose: nobody comes and goes while it stands)
@@ -158,7 +179,7 @@ function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: num
   const v0 = board ? view(box, 0.8) : view(keepWhole(capped(box, heard(rideCam(pl.cam)).size, pl.camFrom ? heard(rideCam(pl.camFrom)).size : null, pl.glide), heard(rideCam(pl.cam)).size, camActors, headK, carrier));
   const v = held ? { ...v0, ...held } : board || carrier || subject ? v0 : { ...v0, tx: v0.tx + sideStep(v0, camActors, rideCam(pl.cam).on) };
   // a point on the set is carried by the set transform first (identity when the set holds still)
-  const toScreen = (p0: { x: number; y: number }) => { const p = setPoint(pl.set, p0); return { x: p.x * v.s + v.tx, y: p.y * v.s + v.ty }; };
+  const toScreen = (p0: { x: number; y: number }, _owner?: string | number | ActorNow) => { const p = setPoint(pl.set, p0); return { x: p.x * v.s + v.tx, y: p.y * v.s + v.ty }; };
   /** an actor's head on screen and its radius */
   const faceOf = (a: ActorNow): FaceBox => { const c = toScreen(headOf(a)); return { who: a.who, x: c.x, y: c.y, r: (a.at ? a.at.r : a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * headK) * v.s }; };
   /** every face in the picture (somebody standing outside a window is not) */

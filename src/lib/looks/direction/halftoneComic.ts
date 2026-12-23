@@ -1,4 +1,3 @@
-// STUB: a valid draft from the style's bible; the style's builder tunes it
 import { own } from "./own/halftoneComic";
 import type { DirectorProfile } from "./types";
 
@@ -7,13 +6,13 @@ export const profile: DirectorProfile = {
   id: "halftoneComic",
   projection: "lens",
   sizes: { est: 6, wide: 28, two: 14, full: 24, medium: 14, close: 8, insert: 6 },
-  angles: { three: 26, front: 12, low: 30, high: 18, top: 5, behind: 9 },
-  idioms: { hook: [["splash", 0.9], ["fist-at-the-glass", 0.7]], talk: [["ots", 0.6], ["two-low", 0.6]], deed: [["full-low", 0.8]], turn: [["worm", 0.8]], contact: [["fist-at-the-glass", 0.7], ["two-low", 0.6]], result: [["full-high", 0.7]], thing: [["insert-hand", 0.7]], scale: [["worm", 0.6], ["scale", 0.7]] },
+  angles: { three: 18, front: 10, low: 34, high: 22, top: 6, behind: 10 },
+  idioms: { hook: [["splash", 0.9], ["fist-at-the-glass", 0.7]], talk: [["ots", 0.6], ["two-low", 0.6]], deed: [["full-low", 0.8]], turn: [["worm", 0.8]], contact: [["fist-at-the-glass", 0.7], ["two-low", 0.6]], result: [["full-high", 0.7]], thing: [["insert-hand", 0.7], ["two-low", 0.7]], ride: [["ride-mount", 0.7], ["ride-low", 0.6], ["ride-behind", 0.5]], place: [["roof-view", 0.6], ["est-high", 0.4]], scale: [["worm", 0.6], ["scale", 0.7]] },
   never: ["arc", "dissolve", "glitch", "iris", "page", "clay_pass", "clay_squash", "clay_turntable", "doodle_fold", "doodle_rubout", "doodle_tear", "doodle_turn", "hose_iris", "hose_pass", "kantha_pullthread", "kantha_sewover", "kantha_turncloth", "kantha_unroll", "light_lampdown", "light_match", "retro_door", "retro_steps"],
   lens: { normal: 34, tender: 28, power: 50, warpMax: 2.2 },
   moves: { hold: 30, creep: 26, pan: 14, push: 14, crane: 8, pull: 6, crash: 2 },
   speed: { creep: 0.03, push: 0.18, pan: 0.2, crash: 0.5 },
-  telling: { reveal: { hook: ["panel", "person"], place: ["panel", "person"], turn: ["reaction", "person"], contact: ["hands", "person"], deed: ["feet", "hands", "person"], thing: ["hands", "thing"] }, withWhom: "victim", delay: { max: 0.8, share: 0.25 }, shows: ["person", "hands", "feet", "panel", "thing", "reaction"], joke: "oneWrongPanel", hold: "on" },
+  telling: { reveal: { hook: ["panel", "person"], place: ["panel", "person"], turn: ["reaction", "person"], contact: ["hands", "person"], deed: ["feet", "hands", "person"], thing: ["hands", "thing"], "close-out": ["panel"] }, withWhom: "victim", delay: { max: 0.8, share: 0.25 }, shows: ["person", "hands", "feet", "panel", "thing", "reaction"], joke: "oneWrongPanel", hold: "on" },
   tempers: {
     comic: { seconds: 2.2, min: 1, max: 4, light: "three clear values, plain yellow behind", change: 1.8 },
     tender: { seconds: 3.6, min: 2, max: 6, light: "wide mid tone, few blacks", change: 3 },
@@ -24,7 +23,7 @@ export const profile: DirectorProfile = {
   holdAfterJoke: 0.8,
   faces: { px: 110, share: 0.4, every: 3 },
   openings: ["splash", "fist-at-the-glass", "eye-strip", "worm"],
-  endings: ["white-below", "held-object", "wide-behind", "full-high"],
+  endings: ["white-below", "held-object", "wide-behind", "full-high", "est-high"],
   cutOn: "hit",
   joins: { hard: 84, comic_panels: 10, comic_impact: 6 },
   blocking: { gap: [0.4, 1.4], depth: 1, turnOut: 30, row: "stack", listener: "still" },

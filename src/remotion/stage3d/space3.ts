@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Cam } from "../stage/cam";
 import { FLOOR, H, W } from "../stage/catalog";
 
 /**
@@ -42,3 +43,23 @@ export function crop(cam: THREE.PerspectiveCamera, v: Crop, margin = 0): void {
   cam.projectionMatrix.makePerspective((x0 - W / 2) * n, (x1 - W / 2) * n, (HORIZON - y0) * n, (HORIZON - y1) * n, near, far);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
 }
+
+// ───────────── a camera that stands somewhere (new reels) ─────────────
+/** one metre in room units (the stage's own number: stage/room.ts) */
+export { METRE } from "../stage/room";
+export type Eye = Extract<Cam, { kind: "lens" }>;
+const RAD = Math.PI / 180;
+/** any camera of the stage as an eye with a lens; the old crop is one that looks straight on through a shifted window */
+export function eyeOf(c: Cam | Crop): Eye {
+  if ("kind" in c && c.kind === "lens") return c;
+  return { kind: "lens", eye: [0, EYE, 0], yaw: 0, pitch: 0, roll: 0, f: F * c.s, cx: (W / 2) * c.s + c.tx, cy: HORIZON * c.s + c.ty };
+}
+/** The same camera for three.js as stage/camera3.ts `project` has it, so words and picture cannot part: check-solid.ts holds the two together. `near`: things closer than this are cut off */
+export function aim(cam: THREE.PerspectiveCamera, c: Eye, near = 0.6, far = 520): void {
+  const n = near / c.f; cam.position.set(c.eye[0], c.eye[1], c.eye[2]); cam.rotation.set(-c.pitch * RAD, c.yaw * RAD, c.roll * RAD, "YXZ"); cam.updateMatrixWorld(true);
+  cam.projectionMatrix.makePerspective(-c.cx * n, (W - c.cx) * n, c.cy * n, (c.cy - H) * n, near, far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+}
+/** the directions of an eye in the room: to its right, up, and out of the picture towards it */
+export function axes(c: Eye): [THREE.Vector3, THREE.Vector3, THREE.Vector3] { const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-c.pitch * RAD, c.yaw * RAD, c.roll * RAD, "YXZ")), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(); m.extractBasis(x, y, z); return [x, y, z]; }
+/** a point of the room in front of an eye: right, up, and how far away */
+export function before(c: Eye, p: THREE.Vector3, ax = axes(c)): [number, number, number] { const d = p.clone().sub(new THREE.Vector3(...c.eye)); return [d.dot(ax[0]), d.dot(ax[1]), -d.dot(ax[2])]; }

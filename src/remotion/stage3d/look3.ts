@@ -1,7 +1,12 @@
 import type * as THREE from "three";
+import type { PlacePlan } from "../place/types";
 import type { Body, Frame, Part, Recipe } from "../recipe";
+import type { Cam, Solved } from "../stage/cam";
+import type { ShotFrame } from "../stage/shotframe";
+import type { WorldNow } from "../world/types";
 import type { Face3 } from "./face3";
 import type { Shapes } from "./parts3";
+import type { Opts as Opts3, Setting } from "./setting3";
 
 /**
  * A 3D LOOK: everything that makes clay clay and an old game console an old game console. The stage under it is the same
@@ -28,6 +33,11 @@ import type { Shapes } from "./parts3";
  *   light      the lights of a scene for the hour, made once and set per shot
  *   poses      how many different pictures a second people hold (12: on twos), 30 for smooth
  *   far        how the distant set is shown: blurred (px of the picture) or sharp
+ *   dots       a floor's joints fall on whole dots of texture: how many to a unit (left out, they are smooth)
+ *   eye        new reels: the camera as this look films (a fixed corner, a lens on twos). It may choose, never tilt words off
+ *              their people: what it returns must also be what the stage was given, or differ by less than a word's margin
+ *   setting    new reels: a place built by the look itself; null = the common one (setting3.ts). Keep the promises listed there
+ *   near       new reels: forms at the lens (a leaf, a door post, a shoulder of a chair), in room units; made once by the look
  *   draw       takes over the last step (render to a small target and scale it up, dither): left out, a plain render
  */
 export type Surface = "matte" | "gloss" | "metal" | "glass" | "glow" | "ground" | "water";
@@ -48,6 +58,7 @@ export type Hour3 = {
 export type Rig3 = { group: THREE.Object3D; set: (h: Hour3) => void; key: THREE.DirectionalLight; /** a candle or a torch burning in a place whose lamps are out: where, its colour, how strong (0 none); after `set` */ flame?: (at: [number, number, number], color: string, k: number) => void };
 export type Look3 = {
   id: string;
+  /** pictures a second people hold in old reels; a new one takes its style's Manner.rate */
   poses: number;
   round: { limb: number; along: number; small: number };
   shapes: Shapes;
@@ -61,12 +72,16 @@ export type Look3 = {
   eyes: "bead" | "flat";
   /** a face of the look's own (retro: painted in dots); left out, face3.ts's modelled one */
   face?: (look: Look3) => Face3;
-  /** a person as this look can show them (retro: no fist as big as a head, a bun that is a bun); height and head stay, the stage measures by them */
+  /** OLD REELS ONLY (new ones get their bodies from recipe/build): a person as this look can show them; height and head stay, the stage measures by them */
   recast?: (r: Recipe) => Recipe;
   /** the parts a body is modelled from, when the look cuts them its own way (retro: slimmer trunks, saris with pleats) */
   tailor?: (b: Body) => Part[];
   /** the last hand on the bones of somebody who is not riding */
   stance?: (f: Frame) => void;
+  dots?: number;
+  eye?: (solved: Solved, now: WorldNow | undefined) => Cam;
+  setting?: (plan: PlacePlan | null, now: Opts3) => Setting | null;
+  near?: (sf: ShotFrame) => THREE.Object3D[];
   far: { blur: number };
   shadow: { size: number; radius: number } | null;
   /** once per held pose, before drawing: a surface that is pressed again a little differently for each picture */

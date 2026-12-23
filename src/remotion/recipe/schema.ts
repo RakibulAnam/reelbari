@@ -1,5 +1,6 @@
 import * as z from "zod"; // the namespace form: the player then leaves zod's 50 languages out
 import { toHex } from "../vocab";
+import type { BuildSpec } from "./build/types";
 
 /**
  * A character as a RECIPE (docs/CHARACTER_SYSTEM.md, section 3): the body itself, designed for one story. It is data,
@@ -188,7 +189,8 @@ export const RecipeSchema = z.preprocess(withPlan, z.object({
   culture: group({ place: text(60), era: text(40) }),
 }));
 /** `state`: what the story has done to the body by this moment ("wet", "muddy:1", "bandaged:head", "possessed:#9ff7c8"); never written by a designer, put on by the stage (styles/figure/where.ts) */
-export type Recipe = z.infer<typeof RecipeSchema> & { state?: string[] };
+/** `build`: the body in one style's own proportions (build/index.ts); made when a reel is read, never stored and never asked of a designer */
+export type Recipe = z.infer<typeof RecipeSchema> & { state?: string[]; build?: BuildSpec };
 export type RecipeSolid = z.infer<typeof RecipeSolidSchema>;
 export type Garment = z.infer<typeof GarmentSchema>;
 export type Carried = z.infer<typeof CarriedSchema>;

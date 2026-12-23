@@ -1,0 +1,63 @@
+[
+{"name":"ঝিনুক","people":[["tara","তারা",true]],"scenes":[
+ {"say":"একটাই দম, আর কিছু না।","see":"তারা সাগরে ঝাঁপ দেয়।","want":{"medium":"water","by":{"tara":"medium"}}},
+ {"say":"নিচে আরেকটা দুনিয়া।","see":"পানির নিচে তারা সাঁতার কাটছে, চারপাশে মাছ।","want":{"medium":"water","by":{"tara":"medium"},"place":"under|bare_open_sand"}},
+ {"say":"পেয়েছি!","see":"তারা পানির উপরে ভেসে ওঠে।","want":{"medium":"water","by":{"tara":"medium"}}}]},
+{"name":"মহাকাশে একা","people":[["rumi","রুমি"],["nadia","নাদিয়া",true]],"scenes":[
+ {"say":"নিচে তাকিও না, নিচ বলে কিছু নেই।","see":"মহাকাশ। রুমি আর নাদিয়া স্টেশনের বাইরে ভাসছে।","want":{"medium":"vacuum","by":{"rumi":"medium","nadia":"medium"},"place":"bare_void"}},
+ {"say":"আমার হাতটা ধরো!","see":"","want":{"medium":"vacuum","by":{"rumi":"medium"},"place":"bare_void"}}]},
+{"name":"চাঁদের মাটি","people":[["ishan","ঈশান"]],"scenes":[
+ {"say":"এখানে শরীরটা কত হালকা!","see":"চাঁদের মাটিতে ঈশান লাফিয়ে লাফিয়ে হাঁটছে।","want":{"medium":"thin","by":{"ishan":"feet"},"place":"bare_open_rock"}},
+ {"say":"এই ধুলো কেউ ছোঁয়নি।","see":"ঈশান হাঁটু গেড়ে বসে ধুলো ছোঁয়।","want":{"medium":"thin","by":{"ishan":"knees"}}}]},
+{"name":"খাড়া পাহাড়","people":[["shuvo","শুভ"],["mim","মিম",true]],"scenes":[
+ {"say":"আর একটু, থামিস না।","see":"শুভ খাড়া পাহাড় বেয়ে উঠছে।","want":{"surface":"wall","by":{"shuvo":"hands+feet"}}},
+ {"say":"শুভ, আমাকে ধর!","see":"মিম দড়িতে ঝুলছে।","want":{"by":{"mim":"hands|harness"}}},
+ {"say":"আমরা পেরেছি!","see":"শুভ আর মিম চূড়ায় পৌঁছায়।","want":{"by":{"shuvo":"feet","mim":"feet"}}}]},
+{"name":"সাগরের রাগ","people":[["kobir","কবির"],["lota","লতা",true]],"scenes":[
+ {"say":"পানি এত দূরে গেল কেন?","see":"সমুদ্র সৈকত। সাগরের পানি অনেক দূরে সরে যাচ্ছে।","want":{"force":{"pull":"left"},"place":"beach|sand"}},
+ {"say":"দৌড়াও লতা!","see":"বিশাল ঢেউ তীরের দিকে ধেয়ে আসছে। কবির আর লতা দৌড়াচ্ছে।","want":{"force":{"flow":"left"}}}]},
+{"name":"কাঁপা ঘর","people":[["babu","বাবু"],["dadi","দাদি",true]],"scenes":[
+ {"say":"দাদি, ঘরটা দুলছে কেন?","see":"ঘরের ভেতর। ভূমিকম্পে মেঝে কাঁপছে।","want":{"force":{"shake":"below"}}},
+ {"say":"টেবিলের নিচে যা!","see":"বাবু হামাগুড়ি দিয়ে টেবিলের নিচে ঢোকে।","want":{"by":{"babu":"hands+feet"}}}]},
+{"name":"আগুনের ভেতর","people":[["sohel","সোহেল"],["mithu","মিঠু"]],"scenes":[
+ {"say":"ভেতরে একটা বাচ্চা আছে!","see":"রাস্তার পাশে একটা বাড়িতে আগুন লেগেছে। সোহেল দরজার দিকে দৌড়ায়।","want":{"force":{"heat":"house|building"}}},
+ {"say":"কিছু দেখা যাচ্ছে না।","see":"করিডোর ঘন ধোঁয়ায় ভরা। সোহেল হামাগুড়ি দিচ্ছে।","want":{"medium":"smoke","by":{"sohel":"hands+feet"}}},
+ {"say":"আর ভয় নেই।","see":"রাস্তায় সোহেল মিঠুকে কোলে নিয়ে দাঁড়িয়ে আছে।","want":{"medium":"air","by":{"mithu":"person"}}}]},
+{"name":"দড়ির উপর","people":[["jhumu","ঝুমু",true]],"scenes":[
+ {"say":"নিঃশ্বাস বন্ধ করে দেখো।","see":"সার্কাসে ঝুমু দড়ির উপর দিয়ে হাঁটছে।","want":{"surface":"rope","by":{"jhumu":"feet"}}}]},
+{"name":"বরফের রাজকন্যা","people":[["oishi","ঐশী",true]],"scenes":[
+ {"say":"এই রিংক আমার ঘর।","see":"বরফের রিংকে ঐশী স্কেটিং করছে।","want":{"surface":"flat:ice","by":{"oishi":"feet"}}}]},
+{"name":"মেঘের উপরে","people":[["arko","অর্ক"]],"scenes":[
+ {"say":"এক, দুই, তিন!","see":"অর্ক বিমান থেকে লাফ দেয়।","want":{"by":{"arko":"none"},"medium":"air"}},
+ {"say":"এবার টানো!","see":"অর্কের প্যারাসুট খুলে যায়, অর্ক ধীরে ধীরে নামছে।","want":{"by":{"arko":"harness"}}}]},
+{"name":"বন্যার রাত","people":[["hasan","হাসান"],["ruma","রুমা",true]],"scenes":[
+ {"say":"পানি বাড়ছে, উঠে পড়ো!","see":"বন্যার পানি ঘরে ঢুকছে।","want":{"force":{"flow":"left"}}},
+ {"say":"আমার হাত ছেড়ো না।","see":"হাসান আর রুমা কোমর পানিতে হাঁটছে।","want":{"medium":"water","by":{"hasan":"feet","ruma":"feet"}}}]},
+{"name":"নদীর টান","people":[["polash","পলাশ"],["bina","বিনা",true]],"scenes":[
+ {"say":"বাঁচাও!","see":"পলাশ নদীতে হাবুডুবু খাচ্ছে।","want":{"medium":"water","by":{"polash":"medium"}}},
+ {"say":"দড়িটা ধরো!","see":"বিনা নদীর পাড়ে দাঁড়িয়ে দড়ি ছুড়ে দেয়।","want":{"by":{"bina":"feet"}}},
+ {"say":"তুমি না থাকলে শেষ হয়ে যেতাম।","see":"পলাশ নদী থেকে উঠে আসে।","want":{"by":{"polash":"feet"}}}]},
+{"name":"অফিসের দিন (উপমা)","people":[["tanim","তানিম"],["sadia","সাদিয়া",true]],"scenes":[
+ {"say":"কাজের সাগরে ডুবে আছি।","see":"অফিস। তানিম ডেস্কে বসে আছে।","want":{"plain":true,"noforce":true}},
+ {"say":"খবরটা সুনামির মতো এলো।","see":"সাদিয়া পাশে দাঁড়িয়ে আছে।","want":{"plain":true,"noforce":true}},
+ {"say":"বস রাগে আগুন হয়ে আছেন।","see":"","want":{"plain":true,"noforce":true}},
+ {"say":"ইশ, যদি এখন সাগরে সাঁতার কাটতে পারতাম!","see":"তানিম জানালার দিকে তাকায়।","want":{"plain":true,"noforce":true}}]},
+{"name":"গোলকিপার","people":[["nafis","নাফিস"]],"scenes":[
+ {"say":"শেষ শট।","see":"ফুটবল মাঠ। নাফিস গোলের সামনে দাঁড়িয়ে আছে।","want":{"plain":true,"noforce":true}},
+ {"say":"ধরেছি!","see":"নাফিস ঝাঁপ দিয়ে বলটা ধরে।","want":{"medium":"air","noforce":true}}]},
+{"name":"কাঁধে চড়া","people":[["abba","আব্বা"],["chhoton","ছোটন"]],"scenes":[
+ {"say":"আব্বা, আমি আকাশ ছুঁতে পারি!","see":"মেলায় ছোটন আব্বার কাঁধে বসে আছে।","want":{"by":{"chhoton":"person","abba":"feet"}}},
+ {"say":"এবার নামো, পিঠ গেল!","see":"আব্বা ছোটনকে মাটিতে নামিয়ে দেন।","want":{"by":{"chhoton":"feet"}}}]},
+{"name":"আগ্নেয়গিরি","people":[["dipa","দীপা",true]],"scenes":[
+ {"say":"দুইশো বছর ঘুমিয়ে ছিল।","see":"দীপা দূর থেকে আগ্নেয়গিরির দিকে তাকিয়ে আছে।","want":{"noforce":true}},
+ {"say":"আর না।","see":"আগ্নেয়গিরি ফেটে লাভা বেরিয়ে আসছে।","want":{"force":{"burst":"volcano"}}}]},
+{"name":"ঝড়ের জাহাজ","people":[["majid","মজিদ"]],"scenes":[
+ {"say":"এমন ঝড় জীবনে দেখিনি।","see":"উত্তাল সাগরে জাহাজের ডেকে মজিদ দাঁড়িয়ে আছে।","want":{"surface":"deck","by":{"majid":"feet"}}}]},
+{"name":"ঘূর্ণিঝড়","people":[["selim","সেলিম"]],"scenes":[
+ {"say":"ঘরের চাল উড়ে গেল!","see":"উপকূলে ঘূর্ণিঝড় আঘাত হেনেছে। সেলিম একটা গাছ আঁকড়ে ধরে আছে।","want":{"force":{"wind":"left"},"medium":"air"}}]},
+{"name":"গ্রামের উঠান","people":[["nani","নানি",true],["mishu","মিশু"]],"scenes":[
+ {"say":"নানি, একটা গল্প বলো।","see":"গ্রামের উঠানে নানি আর মিশু বসে আছে।","want":{"village":true,"noforce":true,"medium":"air"}}]},
+{"name":"কোথাও না","people":[["rasel","রাসেল"],["keya","কেয়া",true]],"scenes":[
+ {"say":"তুমি মনে রেখেছ!","see":"রাসেল কেয়াকে একটা ছোট বাক্স দেয়।","want":{"plain":true,"noforce":true,"place":"bare_"}},
+ {"say":"ভুলিনি কখনো।","see":"","want":{"plain":true,"noforce":true,"place":"bare_"}}]}
+]

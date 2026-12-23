@@ -1,4 +1,3 @@
-// STUB: a valid draft from the style's bible; the style's builder tunes it
 import { own } from "./own/nakshiKantha";
 import type { DirectorProfile } from "./types";
 
@@ -13,7 +12,7 @@ export const profile: DirectorProfile = {
   lens: { normal: 20, tender: 20, power: 20, warpMax: 1 },
   moves: { hold: 62, pan: 16, track: 14, pull: 8 },
   speed: { pan: 0.2, track: 0.2 },
-  telling: { reveal: { hook: ["drawing", "thing", "person"], place: ["border", "drawing", "person"], turn: ["border", "person"], listen: ["person", "border"], thing: ["drawing", "hands"] }, withWhom: "narrator", delay: { max: 1.5, share: 0.4 }, shows: ["person", "drawing", "hands", "thing", "border"], joke: "borderContradicts", hold: "never" },
+  telling: { reveal: { hook: ["drawing", "thing", "person"], place: ["border", "drawing", "person"], turn: ["border", "person"], listen: ["person", "border"], thing: ["drawing", "hands"], "close-out": ["border"] }, withWhom: "narrator", delay: { max: 1.5, share: 0.4 }, shows: ["person", "drawing", "hands", "thing", "border"], joke: "borderContradicts", hold: "never" },
   tempers: {
     comic: { seconds: 3.2, min: 1.8, max: 5, light: "bright threads on bare cloth", change: 2 },
     tender: { seconds: 4.6, min: 3, max: 7, light: "few colours, wide bare cloth", change: 3.5 },
@@ -29,7 +28,7 @@ export const profile: DirectorProfile = {
   joins: { hard: 60, kantha_unroll: 16, kantha_sewover: 12, kantha_turncloth: 4, kantha_pullthread: 8 },
   blocking: { gap: [1, 3], depth: 0, turnOut: 0, row: "line", listener: "still" },
   place: { face: [0.5, 0.42], headroom: 0.16, near: 0 },
-  feel: { small: ["small-under-big"], strong: ["full-three"], secret: ["upstairs-memory"], close: ["hand-patch"], lonely: ["empty-place"], fast: ["folding-road"] },
+  feel: { small: ["small-under-big"], strong: ["small-under-big"], secret: ["upstairs-memory"], close: ["hand-patch"], lonely: ["empty-place"], fast: ["folding-road"] },
   signatures: [
     { id: "first-stitch", for: ["hook"], view: { yaw: 62, pitch: 0, fov: 20, share: 0.21 }, max: 1 },
     { id: "border-gate", for: ["hook", "place"], view: { yaw: 62, pitch: 0, fov: 20, share: 0.24 }, max: 1 },

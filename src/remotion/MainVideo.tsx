@@ -61,7 +61,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
   const edit = useMemo(() => planEdits(timeline, meta.sceneFrames, timeline.fps), [timeline, sceneFramesKey]);
   // the transition INTO each shot (null: a hard cut, as every reel before transitions); it never moves a frame.
   // A stitched seam is hidden by the edit layer itself, so its generic wipe is left out.
-  const plans = withoutStitched(timeline.scenes.map((_, i) => transitionInto(staging, i, timeline.fps, meta.sceneFrames)), edit);
+  const plans = withoutStitched(timeline.scenes.map((_, i) => transitionInto(staging, i, timeline.fps, meta.sceneFrames, timeline.template)), edit);
   // the reel's sound layer (beds, music, contact sounds), planned when the voices were made. It is only played
   // while it still fits the reel: a mix planned for other line lengths would duck the music in the wrong places.
   const mix = useMemo(() => {
