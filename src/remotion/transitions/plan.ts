@@ -1,9 +1,12 @@
 import type { Bridge, Shot, Staging } from "../stage/types";
+import { findJoin } from "./styles";
 
 /**
  * Transitions between shots (MASTER §6 item 10, 06 §3.2): how the picture gets from one shot into the next.
  *
  * Chosen per shot, for the way INTO that shot:
+ *  - `shot.join` (new reels): { id, d (seconds) }, a join the reel's style draws itself (./styles/<style>.ts). It wins
+ *    over everything below; "hard", or an id nobody has, is a hard cut;
  *  - `shot.transition` (new, optional): "dissolve", "dip_white", "whip_left", "iris", "glitch", "page", "smash",
  *    "match", "cut", an optional "@seconds" ("dissolve@0.6"), or an object { kind, d (seconds), color, dir };
  *  - else the shot's `bridge` (contract v2, A-2): a stitched take's wipe and the era bridges map onto these;
@@ -18,7 +21,9 @@ import type { Bridge, Shot, Staging } from "../stage/types";
 export const TRANSITIONS = ["cut", "smash", "whip", "match", "dissolve", "dip", "iris", "glitch", "page"] as const;
 export type TransitionKind = (typeof TRANSITIONS)[number];
 export type TransitionPlan = {
-  kind: TransitionKind;
+  /** "own": the style named in `join` draws it (ArtStyle.join) */
+  kind: TransitionKind | "own";
+  join?: { id: string; style: string; sound?: string };
   /** frames played at the end of the outgoing shot, and at the start of the incoming one */
   outFrames: number; inFrames: number;
   /** the outgoing shot's last frame is held and drawn over the incoming shot for `inFrames` */
@@ -92,14 +97,50 @@ export function fromBridge(b: Bridge | null | undefined): TransitionKind | null 
   }
 }
 
+/** Reads `shot.join` leniently; null when there is none (the transition or the bridge is used instead). */
+export function readJoin(raw: unknown): { id: string; sec?: number } | null {
+  const o = raw && typeof raw === "object" ? (raw as { id?: unknown; d?: unknown }) : { id: raw };
+  if (typeof o.id !== "string" || !o.id.trim()) return null;
+  return { id: o.id.trim(), ...(typeof o.d === "number" && Number.isFinite(o.d) && o.d > 0 ? { sec: o.d } : {}) };
+}
+
+/** Frames of the two halves: the wish (at 30 fps, or `sec` in the same shares), each half at most 40% of its shot. */
+function fit([out, inn]: readonly [number, number], sec: number | undefined, index: number, fps: number, sceneFrames: readonly number[], overlap: boolean): [number, number] {
+  if (sec !== undefined && sec > 0) {
+    const total = sec * (fps || 30), share = out + inn > 0 ? out / (out + inn) : 0;
+    out = total * share; inn = total - out;
+  } else { const k = (fps || 30) / 30; out *= k; inn *= k; }
+  const prev = index > 0 ? sceneFrames[index - 1] ?? 0 : 0, cur = sceneFrames[index] ?? 0;
+  return [
+    index === 0 ? 0 : Math.round(clamp(out, 0, Math.floor(prev * 0.4))),
+    Math.round(clamp(inn, 0, Math.floor(Math.min(cur, overlap ? prev || cur : cur) * 0.4))),
+  ];
+}
+
+/** A style's own join into shot `index`, or null (a hard cut): nobody has it, it does not belong here, or there is no room. */
+function ownJoin(want: { id: string; sec?: number }, staging: Staging, index: number, fps: number, sceneFrames: readonly number[], style?: string): TransitionPlan | null {
+  const hit = findJoin(want.id, style);
+  if (!hit) return null;
+  const { def } = hit, here = staging.shots[index], before = staging.shots[index - 1];
+  // the first shot has nothing before it to hold or to compare with: only an entrance makes sense
+  if (index === 0 && (def.overlap || def.needs)) return null;
+  if (def.needs && ((here?.set ?? 0) === (before?.set ?? 0)) !== (def.needs === "samePlace")) return null;
+  const [outFrames, inFrames] = fit(def.frames, want.sec, index, fps, sceneFrames, def.overlap);
+  if (!(outFrames + inFrames >= 1)) return null;
+  return { kind: "own", join: { id: def.id, style: hit.style, ...(def.sound ? { sound: def.sound } : {}) }, outFrames, inFrames, overlap: def.overlap, color: def.color ?? "#000000", dir: 1 };
+}
+
 /**
  * The transition INTO shot `index`, fitted to the frames both shots have (each half at most 40% of its shot).
  * `sceneFrames` are the frames of every shot (computeTimelineMeta). Null: a hard cut, nothing to draw.
+ * `style`: the reel's template, so only its own joins count; without it a join is found by its id alone.
  */
-export function transitionInto(staging: Staging | null | undefined, index: number, fps: number, sceneFrames: readonly number[]): TransitionPlan | null {
+export function transitionInto(staging: Staging | null | undefined, index: number, fps: number, sceneFrames: readonly number[], style?: string): TransitionPlan | null {
   try {
     const shot = staging?.shots?.[index] as ShotWithTransition | undefined;
     if (!shot || typeof shot !== "object") return null;
+    const own = readJoin((shot as { join?: unknown }).join);
+    if (own) return ownJoin(own, staging!, index, fps, sceneFrames, style);
     const read = readTransition(shot.transition);
     const kind = read?.kind ?? (index > 0 ? fromBridge(shot.bridge) : null);
     if (!kind || kind === "cut") return null;
@@ -113,15 +154,7 @@ export function transitionInto(staging: Staging | null | undefined, index: numbe
     }
     // the first shot has nothing before it: only an entrance (a fade or an iris in from the colour) makes sense
     if (index === 0 && (overlap || kind === "whip")) return null;
-    const k = (fps || 30) / 30;
-    let [out, inn] = FRAMES[kind];
-    if (read?.sec !== undefined && read.sec > 0) {
-      const total = read.sec * (fps || 30), share = out + inn > 0 ? out / (out + inn) : 0;
-      out = total * share; inn = total - out;
-    } else { out *= k; inn *= k; }
-    const prev = index > 0 ? sceneFrames[index - 1] ?? 0 : 0, cur = sceneFrames[index] ?? 0;
-    const outFrames = index === 0 ? 0 : Math.round(clamp(out, 0, Math.floor(prev * 0.4)));
-    const inFrames = Math.round(clamp(inn, 0, Math.floor(Math.min(cur, overlap ? prev || cur : cur) * 0.4)));
+    const [outFrames, inFrames] = fit(FRAMES[kind], read?.sec, index, fps, sceneFrames, overlap);
     if (outFrames + inFrames < 1) return null;
     return { kind, outFrames, inFrames, overlap, color: read?.color ?? (kind === "iris" || kind === "dip" ? "#000000" : "#ffffff"), dir: read?.dir ?? 1 };
   } catch {

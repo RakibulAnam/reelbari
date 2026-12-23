@@ -69,8 +69,22 @@
     "check:framing": "tsx scripts/check-framing.ts",
     "check:poses": "tsx scripts/check-poses.ts",
     "check:overlap": "tsx scripts/check-overlap.ts",
+    "check:contracts": "tsx scripts/check-contracts.ts",
+    "check:splits": "tsx scripts/check-splits.ts",
     "check:oldreels": "tsx scripts/check-oldreels.ts",
-    "check:acting": "tsx scripts/check-acting.ts"
+    "check:acting": "tsx scripts/check-acting.ts",
+    "check:direction": "tsx scripts/check-direction.ts",
+    "check:apart": "tsx scripts/check-apart.ts",
+    "check:pages": "tsx scripts/check-pages.ts",
+    "check:bodies": "tsx scripts/check-bodies.ts",
+    "check:world": "tsx scripts/check-world.ts",
+    "check:situations": "tsx scripts/check-situations.ts",
+    "check:explain": "tsx scripts/check-explain.ts",
+    "check:english": "tsx scripts/check-english.ts",
+    "check:phone": "tsx scripts/check-phone.ts",
+    "check:machines": "tsx scripts/check-machines.ts",
+    "see:grey": "tsx scripts/see-grey.ts",
+    "sheet:manner": "tsx scripts/sheet-manner.ts"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

@@ -1,4 +1,5 @@
 import { Biquad, RATE, bufOf, clamp, fadeEdges, fin, highpass, reverb, seeded, toPeak, type Buf } from "./dsp";
+import { styleSfx } from "./styles";
 import { texture, type TextureId } from "./textures";
 import { BELL, GONG, bell, fm, membrane, noise, tone } from "./voices";
 
@@ -207,8 +208,8 @@ function shimmer(rnd: () => number): Buf {
 
 const L = (id: TextureId, sec = 8) => (o: SfxOpts) => texture(id, fin(o.seconds, sec), fin(o.seed, 1), 1);
 
-/** Every effect in the library, by id. */
-export const SFX: Record<string, SfxDef> = Object.fromEntries(([
+/** the effects every style shares */
+const COMMON: Record<string, SfxDef> = Object.fromEntries(([
   // impacts and the body
   { id: "impact", name: { en: "impact", bn: "আঘাত" }, family: "impact", tags: ["hit", "contact", "thud"], says: "a hit; strength 0 is a tap, 1 a heavy slam", render: (o, r) => impact(o.strength, r) },
   { id: "punch", name: { en: "punch", bn: "ঢিশুম" }, family: "impact", tags: ["dhishum", "fight", "contact"], says: "a cartoon punch (dhishum)", render: (o, r) => { const b = impact(0.5 + o.strength * 0.4, r); noise(b, 0, { dur: 0.15, gain: 0.5, decay: 0.04, filter: "bandpass", f: 500, fTo: 2500, q: 1 }, r); return b; } },
@@ -270,6 +271,10 @@ export const SFX: Record<string, SfxDef> = Object.fromEntries(([
   { id: "river", name: { en: "river", bn: "নদী" }, family: "nature", tags: ["ghat", "water"], says: "a river lapping at the ghat", long: true, render: L("river") },
 ] as SfxDef[]).map((d) => [d.id, d]));
 
+/** the effects every style shares (an old reel plays only these) */
+export const isCommonSfx = (v: unknown): v is string => typeof v === "string" && Object.prototype.hasOwnProperty.call(COMMON, v);
+/** Every effect in the library, by id: the common ones and the styles' own (./styles). */
+export const SFX: Record<string, SfxDef> = { ...COMMON, ...styleSfx(isCommonSfx) };
 export const SFX_IDS = Object.keys(SFX);
 export const isSfx = (v: unknown): v is string => typeof v === "string" && Object.prototype.hasOwnProperty.call(SFX, v);
 
@@ -277,12 +282,12 @@ export const isSfx = (v: unknown): v is string => typeof v === "string" && Objec
 export const sfxPeakDb = (def: SfxDef | undefined, strength: number): number => (def?.family === "impact" || def?.id === "thud" || def?.id === "door_slam" ? -14 + 13 * clamp(strength, 0, 1) : -3);
 
 /**
- * Renders one effect. Unknown ids fall back to a soft `pop` (with `known: false`) rather than throwing; a seed of
- * the same number always gives the same samples. Long effects get `seconds` (default 8, at most 120).
+ * Renders one effect. An unknown id is a short silence (with `known: false`), never a throw and never some other
+ * sound; a seed of the same number always gives the same samples. Long effects get `seconds` (default 8, at most 120).
  */
 export function renderSfx(id: string, opts: SfxOpts = {}): { samples: Buf; rate: number; known: boolean } {
-  const def = isSfx(id) ? SFX[id] : undefined;
-  const d = def ?? SFX.pop;
+  const d = isSfx(id) ? SFX[id] : undefined;
+  if (!d) return { samples: bufOf(0.1), rate: RATE, known: false };
   const seed = (fin(opts.seed, 1) >>> 0) || 1;
   const strength = clamp(fin(opts.strength, 0.6), 0, 1);
   const variant = d.variants && opts.variant && d.variants.includes(opts.variant) ? opts.variant : d.variants?.[0];
@@ -297,5 +302,5 @@ export function renderSfx(id: string, opts: SfxOpts = {}): { samples: Buf; rate:
   if (d.family !== "impact" && d.id !== "sub_drop" && d.id !== "gong" && d.id !== "thud" && d.id !== "door_slam" && d.id !== "heartbeat") highpass(samples, 90);
   toPeak(samples, sfxPeakDb(d, strength));
   fadeEdges(samples, d.long ? 0.05 : 0.002, d.long ? 0.2 : 0.01);
-  return { samples, rate: RATE, known: !!def };
+  return { samples, rate: RATE, known: true };
 }

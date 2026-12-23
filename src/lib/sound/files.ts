@@ -1,3 +1,4 @@
+import { ownSounds } from "./plan";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { soundKey, type SoundMix, type SoundRef } from "../../remotion/sound/mix";
@@ -56,7 +57,7 @@ export async function fillMix(mix: SoundMix, refs: readonly SoundRef[], o: BankO
   }
   return {
     ...mix,
-    bank,
+    bank: ownSounds(bank, mix), // a style's own steps, hits and falls stand in for the common ones
     flags: [...new Set(flags)].slice(0, 50),
     beds: mix.beds.map((b) => ({ ...b, ...(bank[b.key] ? { url: bank[b.key] } : {}) })),
     ...(mix.music ? { music: { ...mix.music, ...(bank[mix.music.key] ? { url: bank[mix.music.key] } : {}) } } : {}),

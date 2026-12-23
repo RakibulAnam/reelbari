@@ -17,6 +17,8 @@ import { MOODS, POSES } from "./rig";
 export const V1_BUDGET = { actors: 12, keysPerActor: 24, pieces: 40, sets: 12, cam: 12, setKeys: 12, fx: 8, shakes: 12, vfx: 6, actions: 8 } as const;
 
 const SIZES = new Set(["wide", "medium", "close", "two", "insert"]);
+/** a planned key (`lens`) that says a size only the planner knows: the word an older reader has for it */
+const PLANNED: Record<string, string> = { est: "wide", scale: "wide", full: "medium" };
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const LIMIT = 1e10;
@@ -51,7 +53,7 @@ function cleanShot(sh: unknown, sets: number): Record<string, unknown> {
   const out: Record<string, unknown> = { ...sh };
   out.set = num(sh.set) && Number.isInteger(sh.set) && sh.set >= 0 && sh.set < sets ? sh.set : 0;
   if (sh.set === undefined) delete out.set;
-  const cam = keyList(sh.cam, V1_BUDGET.cam)?.filter((k) => typeof k.size === "string" && SIZES.has(k.size));
+  const cam = keyList(sh.cam, V1_BUDGET.cam)?.map((k) => (isObj(k.lens) && !SIZES.has(k.size as string) ? { ...k, size: PLANNED[k.size as string] ?? "wide" } : k)).filter((k) => typeof k.size === "string" && SIZES.has(k.size));
   out.cam = cam?.length ? cam : [{ t: 0, size: "medium" }];
   if (sh.actors !== undefined) {
     if (!isObj(sh.actors)) delete out.actors;

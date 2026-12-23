@@ -569,6 +569,19 @@ export const DocSectionSchema = z.object({
   items: list(DocItemSchema, 16).default([]),
 });
 export type DocSection = z.infer<typeof DocSectionSchema>;
+/** where and when the story plays (src/lib/world/types.ts); no country that can be read = no world */
+const oneOr = <const T extends readonly string[]>(words: T, def: T[number]) => z.enum(words).catch(def as never);
+export const StoryWorldSchema = z.object({
+  country: z.string().regex(/^[a-z]{2}$/),
+  region: optText(60),
+  setting: oneOr(["city", "suburb", "town", "village", "coast", "wild", "none"], "none"),
+  year: z.number().min(-9999).max(9999).catch(2026),
+  means: oneOr(["poor", "modest", "middle", "rich"], "modest"),
+  season: z.enum(["spring", "summer", "autumn", "winter", "dry", "wet"]).optional().catch(undefined),
+  signLang: oneOr(["bn", "en", "none"], "none"),
+  kind: oneOr(["real", "imaginary"], "real"),
+  from: oneOr(["script", "user", "words", "default"], "default"),
+});
 export const ScriptDocSchema = z.object({
   title: shortText(100).default(""),
   /** "60-second vertical reel (9:16)" */
@@ -584,6 +597,8 @@ export const ScriptDocSchema = z.object({
   /** the things that matter in it, and its places: an id the items use, and what it is */
   props: docRefs(12),
   places: docRefs(6),
+  /** the country, place and year it plays in; missing = the language's default (lib/world worldOf) */
+  world: StoryWorldSchema.optional().catch(undefined),
 });
 export type ScriptDoc = z.infer<typeof ScriptDocSchema>;
 
@@ -819,6 +834,9 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   characters: nullish(list(CharacterSchema, 6).default([])),
   /** the stage engine's direction: set, blocking, camera (src/remotion/stage/types.ts) */
   staging: z.any().optional(),
+  /** 2 = staged by the new directors (planned set-ups, real bodies, the world block); missing = 1, which plays exactly as it always did.
+   *  Written in the same statement as `staging`, and cleared with it (stage/quality.ts isNew) */
+  gen: z.union([z.literal(1), z.literal(2)]).optional().catch(undefined),
   /** actions of the script the stage could not play as written: a close-up stood in for each (src/lib/studio/acts.ts) */
   gaps: z.array(z.object({ scene: z.number(), who: z.string(), do: z.string(), why: z.string() })).optional(),
   /** creatures, objects and set pieces designed for this story (the open drawing grammar) */

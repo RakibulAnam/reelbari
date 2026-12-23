@@ -1,5 +1,9 @@
 import type { SetPlan } from "./catalog";
 import type { Held, Mood, PoseName } from "./rig";
+import type { CamView } from "./cam";
+import type { Moment } from "../../lib/looks/direction/types";
+import type { TemplateId } from "../schema";
+import type { WorldBlock } from "../world/types";
 
 /**
  * The staging of a video: the contract between whoever directs (the AI, or a person) and the stage engine.
@@ -162,6 +166,9 @@ export type CamKeyV2 = {
   waterline?: "above" | "split" | "below";
   /** a camera move from the move list (06); travel moves for journeys (A10) */
   move?: string;
+  /** new reels: the planned set-up with its true angle and lens (cam.ts). `size`, `on`, `angle`, `cut` and `push` are still
+   *  written beside it for a reader that does not know it: est and scale as "wide", full as "medium", the rest by their own word */
+  lens?: CamView;
 };
 
 // ───────────── actors: views, water, per-actor numbers ─────────────
@@ -405,6 +412,14 @@ export type ShotV2 = {
   /** Phase 6 (item 34): flocks and swarms (boids, the same at any frame) and herds walking a path, drawn by the creature kit */
   swarms?: import("../creature/swarm").SwarmSpec[];
   herds?: import("../creature/herd").HerdSpec[];
+  /** new reels: what surrounds, carries and hits the people (world/types.ts); an old field it replaces (`water`, `gravity`, `crowds`) is then gone */
+  world?: WorldBlock;
+  /** new reels: how the picture comes into this shot: "hard", or an id of transitions/styles/<id>.ts; d = frames */
+  join?: { id: string; d?: number };
+  /** new reels: what one style alone knows (its light plan, its pages, its notes): plain JSON, at most 4 KB, read by ArtStyle.readOwn */
+  own?: Partial<Record<TemplateId, unknown>>;
+  /** new reels: the moments the camera plan was made from, so it can be made again for other lengths */
+  told?: Moment[];
 };
 export const REPLAY_WORDS = ["plain", "replay", "instant", "slowmo", "rewind", "freeze"] as const;
 export type ReplayPlan = { mode: (typeof REPLAY_WORDS)[number]; speed?: number; from?: number; to?: number; at?: number; badge?: boolean | string; marker?: "rewind" | "split" | "none"; focus?: number };

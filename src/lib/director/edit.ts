@@ -3,6 +3,10 @@ import { cleanSpoken } from "./direct";
 import { speakNumbers } from "./numbers";
 import { repair } from "./repair";
 import { cleanStagingV1 } from "../../remotion/stage/v1clean";
+import { cleanStaging } from "../../remotion/stage/contract";
+import { isNew } from "../../remotion/stage/quality";
+import type { Staging } from "../../remotion/stage/types";
+import { worldIn } from "../../remotion/world/read";
 
 export type CheckedEdit = { ok: true; timeline: SceneTimeline; open: string[] } | { ok: false; error: string };
 
@@ -43,10 +47,18 @@ export function checkEdit(prev: SceneTimeline | null, incoming: SceneTimeline): 
   });
   // the sound layer (file URLs included) is planned by the server when the lines are voiced, never sent by the client
   const soundMix = (prev as { soundMix?: unknown } | null)?.soundMix;
+  // which directors made it is the server's to say, like the writer; without a staging there is nothing they made
+  const gen = timeline.staging === undefined ? undefined : prev ? prev.gen : incoming.gen;
+  // a staging sent with the edit is held to the stage contract before it is saved (it is played on every render)
+  let staging = timeline.staging === undefined ? undefined : cleanStagingV1<Staging>(timeline.staging);
+  if (staging && isNew({ gen })) {
+    staging = cleanStaging(staging, timeline.characters).staging;
+    // the contract looks at the world block from outside only; what is stored is read right through
+    staging = { ...staging, shots: staging.shots.map((s) => { if (!s.world) return s; const { world: _raw, ...rest } = s, world = worldIn(s); return world ? { ...rest, world } : rest; }) };
+  }
   return {
     ok: true,
-    // a staging sent with the edit is held to the stage contract before it is saved (it is played on every render)
-    timeline: SceneTimelineSchema.parse({ ...timeline, scenes, soundMix, staging: timeline.staging === undefined ? undefined : cleanStagingV1(timeline.staging) }),
+    timeline: SceneTimelineSchema.parse({ ...timeline, scenes, soundMix, staging, gen: staging && gen }),
     open: problems.filter((p) => !p.fixed).map((p) => p.text),
   };
 }

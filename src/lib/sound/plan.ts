@@ -2,12 +2,15 @@ import type { SceneTimeline } from "../../remotion/schema";
 import { computeTimelineMeta } from "../../remotion/meta";
 import { contactsFor } from "../../remotion/stage/contact";
 import { eraAt } from "../../remotion/stage/eras";
+import { isNew } from "../../remotion/stage/quality";
 import { toneAt } from "../../remotion/stage/tone";
 import type { SoundPlan, Staging } from "../../remotion/stage/types";
 import { contactRef, mergeSpans, soundKey, type BedRef, type MixBed, type MixHit, type MusicRef, type SfxRef, type SoundMix, type SoundRef, type Span } from "../../remotion/sound/mix";
 import { BED_SECONDS, bedFor, type BedId } from "./beds";
 import { isMood, songForm, type MusicMood } from "./music";
-import { asSongForm, isModernMood, songForm2, type ModernMood } from "./moods2";
+import { asSongForm, isModernMood, songForm2 } from "./moods2";
+import { SFX, isSfx } from "./sfx";
+import { styleSound, type StyleSound } from "./styles";
 import { parseMove } from "../../remotion/stage/camera2";
 import { transitionInto } from "../../remotion/transitions/plan";
 
@@ -19,6 +22,9 @@ import { transitionInto } from "../../remotion/transitions/plan";
  *
  * Back-compatible: a reel whose staging has no `sound` field gets a disabled mix (nothing new plays) unless the
  * caller passes `force: true`. The reel's own `sfx: false` switch turns off the contact effects.
+ *
+ * A new reel (gen 2) also gets what its art style adds (./styles/<style>.ts): its own mood, the sounds of its joins and
+ * the effects it plays instead of common ones. An old reel is planned without any of it.
  */
 
 export type PlanOpts = {
@@ -43,10 +49,21 @@ const SURFACE_OF: Record<BedId, string> = {
 const fin = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 
-/** the music a reel plays: the staging's own word, else the tone's register over most of its shots */
-export function musicFor(sound: SoundPlan | undefined, registers: readonly string[], preset?: string, fallback?: MusicMood | "none"): MusicMood | ModernMood | "none" {
-  if (sound?.mix === "foley_first") return "none";
+/**
+ * The music a reel plays: the staging's own word, else the tone's register over most of its shots. `own` (new reels):
+ * the style may have a default of its own, and may play one mood for another.
+ */
+export function musicFor(sound: SoundPlan | undefined, registers: readonly string[], preset?: string, fallback?: MusicMood | "none", own?: StyleSound): string {
+  const known = (m: unknown): m is string => isMood(m) || isModernMood(m) || (!!own?.mood && m === own.mood.id);
   const named = sound?.music?.toLowerCase();
+  if (own && sound?.mix !== "foley_first" && named !== "none" && named !== "off") {
+    if (own.mood && named === own.mood.id) return named;
+    const clear = !!named && (isMood(named) || !!MOOD_WORDS[named] || isModernMood(named));
+    const m = !clear && !fallback && own.default ? own.default : musicFor(sound, registers, preset, fallback);
+    const to = own.replace?.[`music:${m}`] ?? m;
+    return known(to) ? to : "none";
+  }
+  if (sound?.mix === "foley_first") return "none";
   if (named === "none" || named === "off") return "none";
   if (isMood(named)) return named;
   if (named && MOOD_WORDS[named]) return MOOD_WORDS[named];
@@ -61,6 +78,26 @@ export function musicFor(sound: SoundPlan | undefined, registers: readonly strin
   return REGISTER_MOOD[top] ?? "comic";
 }
 
+/** The effect a style plays for a common one (its variant first, then the effect); the ref itself when it says nothing. An id nobody has is silence. */
+export function swapped(ref: SfxRef, own: StyleSound | undefined): SfxRef {
+  const to = own?.replace?.[`${ref.id}:${ref.variant ?? ""}`] ?? own?.replace?.[ref.id];
+  if (!to) return ref;
+  const { variant, ...rest } = ref;
+  return { ...rest, id: isSfx(to) ? to : "none", ...(variant && isSfx(to) && SFX[to].variants?.includes(variant) ? { variant } : {}) };
+}
+
+/**
+ * A mix with `alias` (common file key → the style's own): the layer looks a contact's sound up by its common key, so
+ * once the bank is filled that key simply points at the style's file. A sound that could not be made keeps the common one.
+ */
+export type PlannedMix = SoundMix & { alias?: Record<string, string> };
+export function ownSounds(bank: Record<string, string>, mix: PlannedMix): Record<string, string> {
+  if (!mix.alias) return bank;
+  const out = { ...bank };
+  for (const [common, own] of Object.entries(mix.alias)) if (bank[own]) out[common] = bank[own];
+  return out;
+}
+
 /** the accent each register gives a smash cut or a crash zoom */
 const STING_OF: Record<string, string> = { comic: "boing", warm: "chime", tense: "dun_dun", heroic: "brass_hit", grave: "low_bell" };
 /**
@@ -68,14 +105,15 @@ const STING_OF: Record<string, string> = { comic: "boing", warm: "chime", tense:
  * accents without anybody placing them. A whip (a cut or a move) is a whoosh, a page turn a swish, a crash zoom or a
  * smash cut a sting in the shot's register (a comic crash zoom is the serial's triple zoom). Rationed: at most one a
  * shot, two seconds apart, eight a reel. A reel with no moves and no transitions (every old reel) gets none.
+ * A style's own join sounds what its JoinDef names, from its first frame, by the same ration.
  */
-export function stingsFor(st: Staging | undefined, registers: readonly string[], sceneFrames: readonly number[], fps: number, total: number, seed: number): MixHit[] {
+export function stingsFor(st: Staging | undefined, registers: readonly string[], sceneFrames: readonly number[], fps: number, total: number, seed: number, style?: string, own?: StyleSound): MixHit[] {
   const out: MixHit[] = [];
   if (!st || !Array.isArray(st.shots)) return out;
   let start = 0, last = -1e9;
-  const add = (frame: number, ref: SfxRef, why: string, gainDb = -6) => {
-    const f = Math.round(frame);
-    if (f < 0 || f >= total || f - last < fps * 2 || out.length >= 8) return;
+  const add = (frame: number, common: SfxRef, why: string, gainDb = -6) => {
+    const f = Math.round(frame), ref = swapped(common, own);
+    if (!isSfx(ref.id) || f < 0 || f >= total || f - last < fps * 2 || out.length >= 8) return;
     last = f;
     out.push({ frame: f, ref, key: soundKey(ref), gainDb, why });
   };
@@ -84,8 +122,9 @@ export function stingsFor(st: Staging | undefined, registers: readonly string[],
     const reg = registers[i] ?? "comic";
     const before = out.length;
     try {
-      const tr = transitionInto(st, i, fps, sceneFrames);
-      if (tr && i > 0) {
+      const tr = transitionInto(st, i, fps, sceneFrames, style);
+      if (tr?.join?.sound) add(start - tr.outFrames, { kind: "sfx", id: tr.join.sound, strength: 0.6, seed: seed + i }, `${tr.join.id} into shot ${i + 1}`, -8);
+      else if (tr && i > 0) {
         if (tr.kind === "whip") add(start - tr.outFrames, { kind: "sfx", id: "whoosh", strength: 0.6, seed: seed + i }, `whip into shot ${i + 1}`, -8);
         else if (tr.kind === "page") add(start, { kind: "sfx", id: "swish", strength: 0.4, seed: seed + i }, `page turn into shot ${i + 1}`, -10);
         else if (tr.kind === "smash") add(start, { kind: "sfx", id: "sting", variant: STING_OF[reg] ?? "boing", strength: 0.7, seed: seed + i }, `smash cut into shot ${i + 1}`);
@@ -124,7 +163,7 @@ export function speechSpans(timeline: SceneTimeline, sceneFrames: readonly numbe
  * The plan. `refs` is every sound the mix needs rendered (unique by key): beds, the music, planned hits and the
  * contact palette. Never throws: a timeline it cannot read gives a disabled mix.
  */
-export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { mix: SoundMix; refs: SoundRef[] } {
+export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { mix: PlannedMix; refs: SoundRef[] } {
   const fps = fin(timeline?.fps, 30) || 30;
   const empty = (why?: string) => ({ mix: { version: 1 as const, enabled: false, mix: "normal" as const, fps, totalFrames: 1, beds: [], hits: [], speech: [], bank: {}, surfaces: [], registers: [], flags: why ? [why] : [] }, refs: [] });
   try {
@@ -137,6 +176,7 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
     const seed = (fin(st?.seed, 0) >>> 0) || 1;
     const shots = Array.isArray(st?.shots) ? st!.shots : [];
     const sets = Array.isArray(st?.sets) ? st!.sets : [];
+    const own = isNew(timeline as { gen?: 1 | 2 }) ? styleSound(timeline.template) : undefined;
     const firstPlace = timeline.scenes.find((s) => s.place)?.place;
 
     // ── per shot: register, bed, floor ──
@@ -172,14 +212,14 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
     });
 
     // ── music on its song form, fitted to the whole reel ──
-    const mood = musicFor(sound, registers, typeof st?.tone === "object" ? st?.tone?.preset : undefined, opts.defaultMusic);
+    const mood = musicFor(sound, registers, typeof st?.tone === "object" ? st?.tone?.preset : undefined, opts.defaultMusic, own);
     let music: SoundMix["music"];
     if (mood !== "none") {
       // the music is written for the reel's length rounded UP to 2 s (it fades with the reel), in one of three takes, so
       // reels of about the same length and mood share one file instead of each writing a new 3 MB track
       const ref: MusicRef = { kind: "music", mood, seconds: Math.max(2, Math.ceil(total / fps / 2) * 2), seed: 1 + (seed % 3) };
       // a modern mood keeps its own form (verse, chorus, a drop), handed on in the old shape the edit reads
-      const f = isMood(mood) ? songForm(mood, ref.seconds!) : asSongForm(songForm2(mood, ref.seconds!));
+      const f = own?.mood?.id === mood ? songForm(mood, ref.seconds!, false, own.mood) : isMood(mood) ? songForm(mood, ref.seconds!) : asSongForm(songForm2(mood, ref.seconds!));
       music = { from: 0, ref, key: soundKey(ref), gainDb: 0, form: { bpm: f.bpm, barSec: f.barSec, bars: f.bars, sections: f.sections.map((s) => ({ kind: s.kind, startSec: s.startSec, endSec: s.endSec })), markers: f.markers } };
     }
 
@@ -193,14 +233,21 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
       for (const s of [0, 1 / 3, 2 / 3, 1]) palette.push({ kind: "sfx", id: "impact", strength: s, seed: 1 });
       for (const surf of new Set(surfaces)) palette.push({ kind: "sfx", id: "step", variant: surf, strength: 0, seed: 1 });
     } else flags.push("sfx off: contacts are silent");
-    const hits: MixHit[] = timeline.sfx === false ? [] : stingsFor(st, registers, meta.sceneFrames, fps, total, seed);
+    const hits: MixHit[] = timeline.sfx === false ? [] : stingsFor(st, registers, meta.sceneFrames, fps, total, seed, timeline.template, own);
+    // the style's own takes beside the common ones, and which key stands for which
+    const alias: Record<string, string> = {};
+    if (own?.replace) for (const r of [...palette]) {
+      const to = swapped(r, own);
+      if (to === r) continue;
+      palette.push(to); alias[soundKey(r)] = soundKey(to);
+    }
 
     const refs = new Map<string, SoundRef>();
     for (const r of [...beds.map((b) => b.ref), ...(music ? [music.ref] : []), ...hits.map((h) => h.ref), ...palette]) refs.set(soundKey(r), r);
     return {
       mix: {
         version: 1, enabled: true, mix: sound?.mix === "foley_first" ? "foley_first" : "normal", fps, totalFrames: total,
-        beds, ...(music ? { music } : {}), hits, speech: speechSpans(timeline, meta.sceneFrames, fps), bank: {}, surfaces, registers, flags,
+        beds, ...(music ? { music } : {}), hits, speech: speechSpans(timeline, meta.sceneFrames, fps), bank: {}, surfaces, registers, flags, ...(Object.keys(alias).length ? { alias } : {}),
       },
       refs: [...refs.values()],
     };

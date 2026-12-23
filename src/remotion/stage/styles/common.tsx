@@ -13,6 +13,11 @@ import type { BodyType, Outfit } from "../../crowd/pools";
 import type { PlaceLight } from "../../place/light";
 import type { Ctx } from "../../place/parts/kit";
 import type { PartUse, PlacePlan } from "../../place/types";
+import type { JoinId, Projection } from "../../../lib/looks/direction/types";
+import type { P3, Seen, Solved } from "../cam";
+import type { Manner } from "../manner/types";
+import type { Quality } from "../quality";
+import type { Force, MediumKind, WorldNow, WorldSurface } from "../../world/types";
 
 /**
  * An art style: everything about how a staged story LOOKS. The stage engine decides where things are and what
@@ -102,12 +107,31 @@ export type ArtStyle = {
   nightfall?: (frame: number, uid: string) => React.ReactNode;
   /** its cuts are hard: no flash of white when the hook ends */
   hardCut?: boolean;
-  /** something round every picture (the hem of a quilt), 1080 x 1920, drawn over the stage and under the words */
-  frame?: (dark: boolean) => React.ReactNode;
+  /** something round every picture (the hem of a quilt), 1080 x 1920, drawn over the stage and under the words; `more`: only in a new reel, for a border that acts along */
+  frame?: (dark: boolean, more?: { frame: number; scene: number; own: unknown; faces: FaceBox[] }) => React.ReactNode;
+
+  // ── what a style may add for the new directors (reels with gen 2). All optional; missing = as before ──
+  /** what of the world this style draws in its own hand; the rest comes from styles/matter.tsx, plain */
+  draws?: { medium?: MediumKind[]; surface?: WorldSurface["kind"][]; force?: Force["kind"][] };
+  /** water, waves, fire, dust in the style's own hand, one layer at a time; null: nothing here. `to` puts a room point on the picture */
+  matter?: (p: MatterProps) => React.ReactNode | null;
+  /** how his people act (manner/<id>.ts) */
+  manner?: Manner;
+  /** which solver the camera uses; check:direction tests that it equals the profile's */
+  projection?: Projection;
+  /** reads shot.own[id]; lenient; null = draw without it. Never throws */
+  readOwn?: (raw: unknown) => unknown | null;
+  /** the ONE layer that always moves at full rate on a weak phone, because his direction lives in it */
+  fullRate?: "lamp" | "drum" | "cloth" | "panels" | "pen" | "camera";
+  /** how a figure is turned and seen, when not simply through the camera (kantha: head 90, trunk 20, legs 80) */
+  turn?: (yaw: number, what: { act?: string; ride: boolean }) => { head: number; trunk: number; legs: number };
+  /** draws a join declared in transitions/styles/<id>.ts: k 0..1 of its half, `held` the other picture, standing still */
+  join?: (p: { id: JoinId; half: "out" | "in"; k: number; held?: React.ReactNode; dir: 1 | -1; uid: string }) => React.ReactNode | null;
 };
+export type MatterProps = { now: WorldNow; layer: "back" | "mid" | "front"; to: (p: P3) => Seen; pal: string[]; q: Quality; uid: string };
 
 /** one frame's own page: where the faces are on it (the bubble and the marks go by them), and how it is drawn; `one` draws an actor seen at `zoom` */
-export type StylePage = { at: (sf: ShotFrame, durationInFrames: number, fps: number) => { faces: FaceBox[]; /** the top of the head the caption stands over */ crown?: number; draw: (one: (a: ActorNow, zoom: number) => React.ReactNode, uid: string) => React.ReactNode } | null };
+export type StylePage = { at: (sf: ShotFrame, durationInFrames: number, fps: number, /** only in a new reel */ more?: { cam: Solved; own: unknown; q: Quality }) => { faces: FaceBox[]; /** the top of the head the caption stands over */ crown?: number; /** a whole picture of its own (panels, sewn fields, a drawn map): each actor at its own origin and size, more than once if the page shows them so */ actors?: { who: string; x: number; y: number; k: number; frame?: number }[]; draw: (one: (a: ActorNow, zoom: number) => React.ReactNode, uid: string) => React.ReactNode } | null };
 
 const DOWN = ["fill", "stroke", "strokeWidth", "strokeLinecap", "strokeLinejoin"] as const;
 /** a drawing with every group's colours handed down to its shapes, so a pen that reads each shape's own fill sees them */

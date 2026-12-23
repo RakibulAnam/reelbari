@@ -7,6 +7,10 @@ import { readSurfaces } from "./surfaces";
 import { readSubject } from "./subject";
 import { MOODS } from "./rig";
 import { SHADE_DOES } from "./shades";
+import { LOOKS } from "../looks";
+import type { Moment } from "../../lib/looks/direction/types";
+import type { WorldBlock } from "../world/types";
+import type { CamView, Carrier, MoveKind, Purpose } from "./cam";
 import {
   BIND_KINDS, BRIDGE_KINDS, CARRIED_POSES, CHART_KINDS, CLOTH_ACTIONS, COVER_BEATS, CROWD_KINDS, CROWD_STATES, FORMATIONS, FRAME_SURFACES, GHOST_SHOWS,
   GRAPPLE_KINDS, GRIPS, HANDOFF_TARGETS, LENS_STATES, LINK_KINDS, LINK_VARY, MOUNT_PRESETS, OVERLAY_KINDS, PAINT_MEDIA, PAINT_ORDERS, PAINT_THEN, PANEL_LAYOUTS,
@@ -14,7 +18,7 @@ import {
   type ActorKey, type ActorKeyV2, type Bind, type Bridge, type CamKey, type CamKeyV2, type CastRecord, type ClothAction, type Combat, type CombatBeat, type Crowd,
   type Curve, type FramePlan, type Grapple, type GrappleKind, type Gravity, type Intensity, type Line, type OverlayItem, type Paint, type PanelItem, type Panels,
   type Routine, type SetMotion, type SetMotionKey, type Shot, type ShotEvent, type ShotLink, type ShotV2, type SoundPlan, type Staging, type StagingV2,
-  STEP_KINDS, STEP_PARTS, EASES, type Step, type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan, type GlassKey, type LightKey, type ShadeKey,
+  STEP_KINDS, STEP_PARTS, EASES, type Keyed, type Step, type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan, type GlassKey, type LightKey, type ShadeKey,
 } from "./types";
 
 /**
@@ -45,6 +49,30 @@ function pick<T extends string>(all: readonly T[], v: unknown, d?: T): T | undef
   return s && (all as readonly string[]).includes(s) ? (s as T) : d;
 }
 const vec3 = (v: unknown, lim: number): Vec3 | undefined => { if (!Array.isArray(v) || v.length < 2) return undefined; const p = [0, 1, 2].map((i) => clampN(v[i], -lim, lim, 0)); return [p[0], p[1], p[2]]; };
+// ── readers put together from small ones, for the nested blocks of new reels: each gives the typed value, or undefined for what it cannot read ──
+/** (the phantom part makes a reader fit ONE type exactly: a word missing from a list below is a type error) */
+export type Rd<T> = ((v: unknown) => T | undefined) & { _?: (x: T) => void };
+type Split<S extends string> = S extends `${infer A}|${infer B}` ? A | Split<B> : S;
+type Must<T> = { [K in keyof T as undefined extends T[K] ? never : K]: Rd<T[K]> };
+type May<T> = { [K in keyof T as undefined extends T[K] ? K : never]-?: Rd<Exclude<T[K], undefined>> };
+export const E = <S extends string>(words: S): Rd<Split<S>> => { const all = words.split("|"); return (v) => (all.includes(v as string) ? (v as Split<S>) : undefined); };
+export const I = <T extends number>(...all: T[]): Rd<T> => (v) => (all.includes(v as T) ? (v as T) : undefined);
+export const N = (lo = -1e4, hi = 1e4, d?: number): Rd<number> => (v) => optN(v, lo, hi) ?? d;
+export const T1 = N(0, 1), T0 = N(0, 1, 0), KEYED = (lo = -1e4, hi = 1e4): Rd<Keyed> => (v) => readKeyed(v, lo, hi);
+export const S: Rd<string> = (v) => (typeof v === "string" && v.trim() ? v.slice(0, 60) : undefined);
+export const L = <T,>(f: Rd<T>, max: number): Rd<T[]> => (v) => (Array.isArray(v) ? v.map(f).filter((x): x is Exclude<typeof x, undefined> => x !== undefined).slice(0, max) : undefined);
+/** exactly n numbers */
+const nums = <T extends number[]>(n: number): Rd<T> => (v) => (Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && Number.isFinite(x)) ? (v as T) : undefined);
+export const XY = nums<[number, number]>(2), XYZ = nums<[number, number, number]>(3), BOX = nums<[number, number, number, number]>(4);
+/** fields that must be there (one that cannot be read leaves the whole thing out), and fields that may */
+export const R = <T extends object>(must: Must<T>, may: May<T>): Rd<T> => (v) => {
+  const r = obj(v), out: O = {};
+  if (!r) return undefined;
+  for (const [k, f] of Object.entries(must)) if ((out[k] = (f as Rd<unknown>)(r[k])) === undefined) return undefined;
+  for (const [k, f] of Object.entries(may)) { const x = (f as Rd<unknown>)(r[k]); if (x !== undefined) out[k] = x; }
+  return out as T;
+};
+export const or = <A, B>(a: Rd<A>, b: Rd<B>): Rd<A | B> => (v) => a(v) ?? b(v);
 /** a written text cut to `max` grapheme clusters, never splitting a Bangla conjunct (T7) */
 function graphemes(s: string, max: number): string {
   try {
@@ -113,11 +141,51 @@ export function readTextFx(v: unknown): TextFx[] {
   }).filter((f): f is TextFx => !!f).sort((a, b) => a.t - b.t);
 }
 
+// ───────────── new reels: the planned camera and the world round the people (cam.ts, looks/direction/types.ts, world/types.ts) ─────────────
+const PURPOSE = E("hook|place|talk|listen|deed|contact|thing|ride|crowd|turn|result|look|scale|close-out") satisfies Rd<Purpose>;
+const CARRIER = E("person|shadow|hands|feet|reaction|light|sound|border|note|thing|emptyPlace|drawing|panel") satisfies Rd<Carrier>;
+const MOVE = E("hold|creep|push|pull|track|lead|arc|crane|pan|whip|crash|mount") satisfies Rd<MoveKind>;
+/** an id of a set-up or a join: styles add their own, so it is only checked for its shape */
+const NAME: Rd<string> = (v) => (typeof v === "string" && /^[\w.-]{1,40}$/.test(v) ? v : undefined);
+export const FLAG: Rd<boolean> = (v) => (typeof v === "boolean" ? v : undefined);
+const CUE = R<NonNullable<CamView["cue"]>>({}, { word: N(0), act: N(0), beat: N(0) });
+/** every number has a default (those of `wide-front`), so a damaged set-up is still a sane picture */
+const LENS = R<CamView>(
+  { setup: (v) => NAME(v) ?? "wide-front", why: (v) => PURPOSE(v) ?? "place", frame: (v) => L(S, 12)(v) ?? [], yaw: N(-180, 180, 0), pitch: N(-89, 89, 0), fov: N(5, 100, 32), share: N(0.02, 4, 0.34) },
+  { by: CARRIER, cue: CUE, must: FLAG, skip: FLAG, at: XY, near: R({ kind: E("shoulder|thing|door|crowd|leaves"), edge: E("l|r|b") }, { who: S }), roll: N(-45, 45), move: R({ kind: MOVE, amount: N() }, { from: T1, to: T1 }), spot: S,
+    stage: (v) => { const r = obj(v), who = obj(r?.who), rest = R<Omit<NonNullable<CamView["stage"]>, "who">>({}, { drop: L(S, 12), slide: (x) => { const m = obj(x); return m && Object.fromEntries(Object.entries(m).filter((e): e is [string, number] => num(e[1]) !== undefined)); }, mirrorSet: FLAG })(v); return who && { who: Object.fromEntries(Object.entries(who).flatMap(([w, x]) => { const y = R<{ dx?: number; dz?: number; turn?: number }>({}, { dx: N(), dz: N(), turn: N(-180, 180) })(x); return y ? [[w, y]] : []; })), ...rest }; } },
+);
+/** The planned set-up of a key; undefined when there is none in it (neither its name nor its angle can be read). */
+export const readLens = (v: unknown): CamView | undefined => { const r = obj(v); return r && (NAME(r.setup) || num(r.yaw) !== undefined) ? LENS(r) : undefined; };
+const TOLD = L(R<Moment>({ id: S, t0: T1, t1: T1, purpose: PURPOSE, must: (v) => v === true, heat: (v) => I(0, 1, 2, 3)(v) ?? 0, scene: N(0, 1e4, 0), newPlace: (v) => v === true }, { who: S, to: S, thing: S, joke: FLAG, frame: L(S, 12), by: CARRIER, cue: CUE, real: FLAG }), 24);
+
+/**
+ * The world of a shot, looked at from outside only: the right kind of thing under each name. What is IN it is read with the
+ * first use, by worldIn (world/read.ts), so that its long lists of words are not in the first download: read `shot.world` through worldIn.
+ */
+const BLOCKS = ["place", "medium", "scale", "arena"], LISTS = ["surfaces", "supports", "forces", "assemblies", "play", "formations", "explain"];
+function readWorld(v: unknown): WorldBlock | undefined {
+  const r = obj(v) ?? {}, out: O = {};
+  for (const k of BLOCKS) if (obj(r[k])) out[k] = r[k];
+  for (const k of LISTS) { const l = Array.isArray(r[k]) ? (r[k] as unknown[]).filter(obj).slice(0, 40) : []; if (l.length) out[k] = l; }
+  return Object.keys(out).length ? out : undefined;
+}
+/** What each style keeps on the shot: plain JSON, at most 4 KB each. A style nobody knows, and what is no JSON or too big, is left out. */
+export const OWN_BYTES = 4096;
+function readOwn(v: unknown): ShotV2["own"] {
+  const out: Record<string, unknown> = {};
+  for (const [id, x] of Object.entries(obj(v) ?? {})) {
+    if (x === null || !Object.hasOwn(LOOKS, id)) continue;
+    try { const s = JSON.stringify(x); if (s && new TextEncoder().encode(s).length <= OWN_BYTES) out[id] = JSON.parse(s); } catch { /* a circle: no JSON */ }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 // ───────────── the shot ─────────────
 /** the v2 keys a direction's shot may carry (and the spellings a model may use for them) */
-export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps", "shades", "shadows", "glass", "reflections", "lights"] as const;
+export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps", "shades", "shadows", "glass", "reflections", "lights", "world", "join", "own", "told"] as const;
 /** the keys of the cleaned ShotV2 (what a stored staging may hold) */
-export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps", "shades", "glass", "lights"] as const;
+export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps", "shades", "glass", "lights", "world", "join", "own", "told"] as const;
 
 /** A shot's id: lower case, unique in the reel (a duplicate is dropped by readShotIds). */
 export const shotId = (v: unknown) => { const s = str(v, 24)?.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, ""); return s || undefined; };
@@ -767,6 +835,12 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
     if (steps.length) out.steps = steps.slice(0, BUDGET.steps).sort((a, b) => a.t - b.t);
   }
 
+  // ── new reels: the world round the people, the join into the shot, what a style keeps for itself, the moments of the plan ──
+  const j = obj(r.join), joinId = NAME(j?.id), told = has("told") ? TOLD(r.told) : undefined;
+  if (joinId) { const d = optN(j!.d, 0, 60); out.join = { id: joinId, ...(d !== undefined ? { d } : {}) }; }
+  if (told?.length) out.told = told;
+  for (const [k, v] of [["world", readWorld(r.world)], ["own", readOwn(r.own)]] as const) { if (v) (out as O)[k] = v; else if (has(k)) say(c, `nothing in "${k}" could be read; it was left out`); }
+
   // ── a shot may name its own era (sugar over the reel's era track) ──
   const era = ident(r.era, 24);
   if (era && /^[a-z][a-z0-9_]{1,23}$/.test(era)) { out.era = era; const y = num(r.year); if (y !== undefined && y >= -3000 && y <= 2200) out.year = Math.round(y); }
@@ -814,7 +888,7 @@ export function readActorV2(raw: unknown, who: string, c: Pick<ShotCtx, "who" | 
 }
 
 // ───────────── a camera key ─────────────
-export const CAM_V2_KEYS = ["mount", "from", "pov", "view", "waterline", "move"] as const;
+export const CAM_V2_KEYS = ["mount", "from", "pov", "view", "waterline", "move", "lens"] as const;
 /** Reads the v2 fields of one camera key. `mount.to` must be "free", somebody in the cast (or their socket) or a piece. */
 export function readCamV2(raw: unknown, c: Pick<ShotCtx, "who" | "pieces" | "notes" | "index">): CamKeyV2 {
   const r = obj(raw) ?? {};
@@ -837,6 +911,9 @@ export function readCamV2(raw: unknown, c: Pick<ShotCtx, "who" | "pieces" | "not
   if (wl) out.waterline = wl;
   const mv = ident(r.move, 20);
   if (mv) out.move = mv;
+  const lens = readLens(r.lens);
+  if (lens) out.lens = lens;
+  else if (r.lens !== undefined && r.lens !== null) c.notes.push(`scene ${c.index + 1}: a planned set-up that could not be read was left out`);
   return out;
 }
 

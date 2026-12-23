@@ -75,3 +75,4 @@ export * from "./repair";
 export * from "./differ";
 export * from "./species";
 export * from "./convert";
+export * from "./build";

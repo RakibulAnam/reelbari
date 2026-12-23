@@ -39,7 +39,8 @@ export const DirectionSchema = z.object({
   shots: arr(z.object({
     set: num,
     say: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null), z.string().nullable()),
-    camera: arr(z.object({ at: num, shot: str(10), on: str(24), cut: bool, angle: str(6), ...loose(CAM_V2_KEYS) }), 3),
+    // three framings from a director's hand; a plan (keys with `lens`) has as many as it needs
+    camera: z.preprocess((v) => (Array.isArray(v) && !v.some((k) => k?.lens) ? v.filter((k) => k && typeof k === "object").slice(0, 3) : v), arr(z.object({ at: num, shot: str(10), on: str(24), cut: bool, angle: str(6), ...loose(CAM_V2_KEYS) }), 12)),
     actors: arr(z.object({ who: str(24), at: num, spot: str(40), act: str(16), mood: str(12), hold: str(24), face: str(8), walk: bool, emote: str(10), ...loose(ACTOR_V2_KEYS), ...loose(ACTOR_P3_KEYS) }), 12),
     pieces: arr(z.object({ at: num, piece: str(20), open: num, knock: num, value: num, on: num, over: num }), 6),
     fx: arr(z.object({ at: num, text: str(16), on: str(20) }), 2),
@@ -303,7 +304,12 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
     if (s.say && !say) notes.push(`scene ${i + 1}: speaker "${s.say}" is not on stage, the line is narrated`);
 
     const cam: CamKey[] = [];
+    let planned = false; // a plan was guarded when it was made: its keys are taken as they are
     for (const c of [...s.camera].sort((x, y) => (x.at ?? 0) - (y.at ?? 0))) {
+      if (c.lens) {
+        const v2 = readCamV2(c, ctx);
+        if (v2.lens) { planned = true; cam.push({ t: t01(c.at), size: pick(["wide", "medium", "close", "two", "insert"] as const, c.shot, "wide"), ...(c.on ? { on: c.on.toLowerCase() } : {}), ...(c.cut !== undefined ? { cut: c.cut } : {}), ...(c.angle ? { angle: pick(["eye", "low", "high", "side"] as const, c.angle, "eye") } : {}), ...v2 }); continue; }
+      }
       let size = pick(["wide", "medium", "close", "two", "insert"] as const, c.shot, "medium");
       let on = c.on?.toLowerCase();
       if (size === "insert" && !(on && L.marks[on])) size = on && onStage.includes(on) ? "close" : "wide";
@@ -326,7 +332,7 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
     if (!cam.length) cam.push(onStage.length ? { t: 0, size: "medium", on: say ?? onStage[0] } : { t: 0, size: "wide" });
     // whoever speaks is on screen while they speak: a cut-away (a prop, the listener) may open the scene or
     // close it as a reaction, but the speaker is in frame by a third of the way in
-    if (say && onStage.includes(say)) {
+    if (say && onStage.includes(say) && !planned) {
       const shows = (c: CamKey) => c.size === "wide" || c.size === "two" || ((c.size === "medium" || c.size === "close") && c.on === say);
       const first = cam.find(shows);
       if (!first || first.t > 0.4) {
@@ -536,6 +542,7 @@ export function ensureStaging(t: SceneTimeline): SceneTimeline {
     stagedCache.set(t, out);
     return out;
   }
-  if (!out) { out = { ...t, staging: plainStaging(t) }; stagedCache.set(t, out); }
+  // a plain staging has no plan of the new directors: the reel then plays the old way
+  if (!out) { out = { ...t, staging: plainStaging(t), ...(t.gen ? { gen: undefined } : {}) }; stagedCache.set(t, out); }
   return out;
 }

@@ -21,7 +21,8 @@ export type SectionKind = (typeof SECTION_KINDS)[number];
 export type Section = { kind: SectionKind; startBar: number; bars: number; startSec: number; endSec: number };
 /** The song form: what the edit reads to cut on the music. */
 export type SongForm = {
-  mood: MusicMood; bpm: number; beatsPerBar: number; barSec: number; bars: number;
+  /** one of MUSIC_MOODS, or the id of a style's own mood (./styles) */
+  mood: string; bpm: number; beatsPerBar: number; barSec: number; bars: number;
   sections: Section[];
   /** every downbeat, in seconds */
   markers: number[];
@@ -32,7 +33,7 @@ export type SongForm = {
 };
 
 type Lead = "pluck" | "flute" | "epiano" | "brass" | "bell" | "none";
-type MoodDef = {
+export type MoodDef = {
   bpm: number; root: number; scale: readonly number[];
   /** chords as scale degrees (0-based), one per bar, cycled through a section */
   A: readonly number[]; B: readonly number[];
@@ -104,10 +105,10 @@ function triad(d: MoodDef, degree: number, octave = 0): number[] {
   return [at(0), at(2), at(4)];
 }
 
-/** the song form for a length: whole bars, intro and outro of 2 bars, 4-bar A and B sections between */
-export function songForm(mood: string, seconds: number, loop = false): SongForm {
+/** the song form for a length: whole bars, intro and outro of 2 bars, 4-bar A and B sections between; `own`: a style's mood, played instead of `mood` */
+export function songForm(mood: string, seconds: number, loop = false, own?: { id: string; def: MoodDef }): SongForm {
   const m: MusicMood = isMood(mood) ? mood : "warm";
-  const d = MOODS[m];
+  const d = own?.def ?? MOODS[m];
   const beatsPerBar = 4, barSec = (60 / d.bpm) * beatsPerBar;
   const want = clamp(fin(seconds, 30), 4, 300);
   const sections: Section[] = [];
@@ -133,7 +134,7 @@ export function songForm(mood: string, seconds: number, loop = false): SongForm 
     push("outro", outro);
   }
   const bars = sections.reduce((a, s) => a + s.bars, 0);
-  return { mood: m, bpm: d.bpm, beatsPerBar, barSec, bars, sections, markers: Array.from({ length: bars }, (_, i) => +(i * barSec).toFixed(4)), seconds: bars * barSec + (loop ? 0 : 1.5), loop };
+  return { mood: own?.id ?? m, bpm: d.bpm, beatsPerBar, barSec, bars, sections, markers: Array.from({ length: bars }, (_, i) => +(i * barSec).toFixed(4)), seconds: bars * barSec + (loop ? 0 : 1.5), loop };
 }
 
 /**
@@ -155,11 +156,12 @@ const hits = (grid: string) => [...grid.padEnd(16, ".").slice(0, 16)].map((c) =>
 
 /**
  * Renders a mood fitted to `seconds` (whole bars; the form says exactly how long). With `loop`, the track is A and
- * B only and loops seamlessly. Deterministic by (mood, seconds, seed). An unknown mood plays `warm`.
+ * B only and loops seamlessly. Deterministic by (mood, seconds, seed). An unknown mood plays `warm`;
+ * `own` is a style's mood, played instead.
  */
-export function renderMusic(mood: string, opts: { seconds?: number; seed?: number; loop?: boolean } = {}): { samples: Buf; rate: number; form: SongForm } {
-  const form = songForm(mood, fin(opts.seconds, 30), !!opts.loop);
-  const d = MOODS[form.mood];
+export function renderMusic(mood: string, opts: { seconds?: number; seed?: number; loop?: boolean; own?: { id: string; def: MoodDef } } = {}): { samples: Buf; rate: number; form: SongForm } {
+  const form = songForm(mood, fin(opts.seconds, 30), !!opts.loop, opts.own);
+  const d = opts.own?.def ?? MOODS[form.mood as MusicMood];
   const seed = (fin(opts.seed, 1) >>> 0) || 1;
   const step = form.barSec / 16;
   const tail = opts.loop ? 2 : 1.5;
