@@ -15,7 +15,7 @@ import type { CamKey } from "./types";
 import type { FaceBox } from "./screenfit";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
 import { asides, gripped, stepped, type Aside } from "./aside";
-import { bow, embrace, fitRow, sideStep, spread, tooHigh, withSpots, recipeFor, spotsOf } from "./styles/figure/where";
+import { backOff, bow, embrace, fitRow, sideStep, spread, tooHigh, withSpots, recipeFor, spotsOf } from "./styles/figure/where";
 
 /** Somebody who is going up with a piece (or flying) as they were before it: the camera does not follow a lift. */
 export const unlift = (a: ActorNow): ActorNow => (a.lift ? { ...a, x: a.x - a.lift.dx, y: a.y + a.lift.dy } : a);
@@ -104,7 +104,7 @@ function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: num
   const { row: { pl1, p2, links }, placed } = rowed(timeline, scene, index, frame, durationInFrames, from);
   // who weeps with something in their hand weeps into the other one: what they hold stays before them, to be seen
   const weeps = (a: ActorNow) => !!a.held && !a.thingPx && !!a.at && (a.act?.name === "cry" || a.act?.was === "cry"), inHand = !placed.some(weeps) ? placed : placed.map((a) => { const [u, l] = a.pose.armN, k = weeps(a) ? Math.max(0, Math.min(1, (l - 80) / 60)) : 0, r = k ? recipeFor(timeline, a.who) : undefined; if (!r) return a; const b = { ...a, pose: { ...a.pose, armN: [u + (16 - u) * k, l + (72 - l) * k] as [number, number] } }; return { ...b, at: spotsOf(b, r, (from + frame) / (timeline.fps || 30)) }; });
-  const bowed = embrace(timeline, bow(timeline, inHand, pl1.touch, (from + frame) / (timeline.fps || 30)), pl1.touch, (from + frame) / (timeline.fps || 30));
+  const bowed = embrace(timeline, backOff(timeline, inHand, bow(timeline, inHand, pl1.touch, (from + frame) / (timeline.fps || 30)), pl1.touch), pl1.touch, (from + frame) / (timeline.fps || 30));
   const pl2: Play = bowed === pl1.actors ? pl1 : { ...pl1, actors: bowed };
   // what slips out of a hand falls from that hand as it is drawn, not from where a narrower body would have had it
   const pl0c: Play = !pl2.act.loose.some((l) => l.from) ? pl2 : { ...pl2, act: { ...pl2.act, loose: pl2.act.loose.map((l) => { const a = l.from ? pl2.actors.find((q) => q.who === l.from) : undefined; if (!a?.at) return l; const u = l.fell ?? 1; return { ...l, x: l.x + (a.x + a.at.hand.x - l.x) * (1 - u), lift: l.lift + (l.y - (a.y + a.at.hand.y) - 24 - (l.y - a.y + 300 * a.scale)) * (1 - u) * (1 + u) }; }) } };

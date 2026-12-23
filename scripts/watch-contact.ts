@@ -48,8 +48,8 @@ export function ask(s: Sight, sf: ShotFrame, t0: SceneTimeline, giving?: { who: 
     }
     // a hand that is sent to somebody is on them
     const [id, part] = (t?.target ?? "").split("."), o = id !== a.who ? by.get(id) : undefined;
-    if (t && o && (t.k ?? 0) > 0.97 && (t.kind === "hold" || t.kind === "wipe") && t.part !== "foot" && !a.thingPx && (part !== "front" || !!touch[o.who]?.target?.startsWith(`${a.who}.`)) && !hugs(a, o)) { // (a hand held out to somebody who does not take it is only held out)
-       const d = between(s, all(a.who, "arm", "held"), part === "hand" ? all(o.who, "arm") : all(o.who, "head", "body", "arm", "carried")); if (d > 34) say("touch-gap", a.who, `the hand of ${a.who} is ${Math.round(d)} px from ${t.target}`); }
+    if (t && o && (t.k ?? 0) > 0.97 && (t.kind === "hold" || t.kind === "wipe") && t.part !== "foot" && !a.thingPx && (part !== "front" || (!!touch[o.who]?.target?.startsWith(`${a.who}.`) && (touch[o.who].k ?? 0) > 0.97)) && !hugs(a, o)) { // (a hand held out to somebody who does not take it is only held out)
+       const d = between(s, all(a.who, "arm", "held"), part === "hand" ? all(o.who, "arm") : all(o.who, "head", "body", "arm", "carried")); if (d > (part === "ear" && all(a.who, "held").length ? 45 : 34) /* (a phone is held beside the ear, not pressed into it, and the rubber-hose pen brings it nearer still) */) say("touch-gap", a.who, `the hand of ${a.who} is ${Math.round(d)} px from ${t.target}`); }
   }
   // trunks
   for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
@@ -121,7 +121,11 @@ export function pairReel(template: string, a: Who, b: Who): unknown {
 
 // ───────────── many reels at once ─────────────
 /** what is as it should be although the numbers say otherwise, each with its reason */
-export const EXPLAINED: { at: RegExp; why: string }[] = [];
+export const EXPLAINED: { at: RegExp; why: string }[] = [
+  { at: /^\S+ S30-012 scene 4 face-hidden /, why: "the helmet is being pulled on or off over the eyes: that is the scene" },
+  { at: /^\S+ S70-011 scene 5 face-hidden /, why: "walks past behind somebody who stands, on the way to the chair" },
+  { at: /^\S+ S70-014 scene 16 held-hidden /, why: "the painting is held out to be torn, before somebody further back with a bag: the painting is what the shot is about, and the bag is seen again right after" },
+];
 export type Told = { line: string; kind: string; why?: string };
 export type Job = { style: string; what: "pairs" | "stock"; /** see WatchOpts */ step: number; /** only the things in hands */ held?: boolean };
 type Task = { reel: string; jobs: Job[]; /** the overlap check's own measure() on the drawn version too */ measure?: boolean };

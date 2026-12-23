@@ -64,7 +64,7 @@ export type FigNow = {
   /** seated: how far below the spot the floor is, px */
   floorPx?: number;
   /** hands that touch something: a point of the stage, px, and how far they are on their way (0..1) */
-  reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** between two hands: what is held stands clear of both */ give?: boolean; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
+  reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** between two hands: what is held stands clear of both */ give?: boolean; /** higher than their own chin: the arm goes up behind their own head */ past?: boolean; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
   /** the hand that holds (the near one, 0, when it is not said) */
   by?: 0 | 1;
   /** draw this limb alone: the near arm of whoever is behind in a hug, over the one they hold */
@@ -173,6 +173,8 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
   }
   // the far hand holds something out: that arm goes before the chest, or a stout body would hide what it is all about
   if (n.held && n.by === 1 && (n.reach ?? []).some((q) => q.by === 1 && q.k > 0.3)) { const i = groups.findIndex((g) => g.name === "arm1"), j = groups.findIndex((g) => g.name === "torso"); if (i >= 0 && i < j) { const q = [...groups]; q.splice(j, 0, q.splice(i, 1)[0]); groups = q; } }
+  // a hand that goes up to somebody taller: that arm is on the far side of the own head, not over the own eyes
+  for (const c of n.reach ?? []) if (c.past && c.k > 0.3) { const i = groups.findIndex((g) => g.name === `arm${c.by}`), j = groups.findIndex((g) => g.name === "head"); if (i > j && j >= 0) { const q = [...groups]; q.splice(j, 0, q.splice(i, 1)[0]); groups = q; } }
   return groups.map((g) => ({ ...g, held: heldOn.get(g.name) ?? [], worn: wornOn.get(g.name) ?? [] }));
 }
 
