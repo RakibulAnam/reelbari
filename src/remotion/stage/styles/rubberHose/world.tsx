@@ -29,15 +29,15 @@ const wash = (uid: string, d: string, fill: string, o: { edge?: string; w?: numb
 
 // ───────────── the sky ─────────────
 type Sky = { top: string; mid: string; low: string };
-const SKY: Record<"day" | "low" | "grey" | "rain" | "night", Sky> = {
-  day: { top: "#6fb0ad", mid: "#b7d3ab", low: "#fde4a2" }, low: { top: "#8d6a84", mid: "#e08a58", low: "#ffcf78" },
+const SKY: Record<"day" | "low" | "dawn" | "grey" | "rain" | "night", Sky> = {
+  day: { top: "#6fb0ad", mid: "#b7d3ab", low: "#fde4a2" }, low: { top: "#8d6a84", mid: "#e08a58", low: "#ffcf78" }, dawn: { top: "#93b4bf", mid: "#e3cfa8", low: "#fff0b4" },
   grey: { top: "#8fa8a0", mid: "#bdc4a4", low: "#f0dba4" }, rain: { top: "#2f6470", mid: "#5f9a98", low: "#e6d79c" }, night: { top: "#2a3143", mid: "#424a5e", low: "#7c7568" },
 };
 const lid = (L: PlaceLight) => L.wx.wet > 0.25 || L.wx.grey > 0.38 || L.wx.wind > 0.5;
 export const skyOf = (L: PlaceLight): Sky => {
   // a cloud or two does not make a grey day: only rain does (deep blue-green, bright low down), or a lid of cloud
   const wet = L.wx.wet > 0.25 || L.wx.wind > 0.5, base = wet ? SKY.rain : lid(L) ? SKY.grey : SKY.day, dusk = wet ? 0 : Math.max(0, Math.min(1, (0.62 - L.day.sun) / 0.3)) * (L.dark < 0.5 ? 1 : 0.6), n = Math.max(0, Math.min(1, (L.dark - 0.2) / 0.5)), m = (a: Sky, b: Sky, k: number): Sky => ({ top: blend(a.top, b.top, k), mid: blend(a.mid, b.mid, k), low: blend(a.low, b.low, k) });
-  return m(m(base, SKY.low, dusk), SKY.night, n);
+  return m(m(base, L.day.hour < 12 ? SKY.dawn : SKY.low, dusk), SKY.night, n);
 };
 const Sky: React.FC<{ L: PlaceLight; uid: string }> = ({ L, uid }) => {
   const s = skyOf(L);

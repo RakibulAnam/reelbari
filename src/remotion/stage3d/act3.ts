@@ -12,8 +12,8 @@ function meets(me: ActorNow, who: ActorNow, part: string, held = 0): { x: number
   const a = me.at, b = who.at; if (!a || !b || me.pose.hip < 100 || Math.abs(me.pose.lean) > 45 || Math.abs(who.pose.lean) > 45) return null; const s = who.x > me.x ? 1 : -1;
   // a cup stops before the lips, and a hand on a cheek lies along the jaw: the face stays to be seen
   if (part === "mouth" && held) return { x: who.x + b.head.x - s * (b.r * 1.12 + held * 0.3), y: who.y + b.chin.y + held * 0.1 };
-  if (/^(?:cheek|face|chin)$/.test(part)) return { x: who.x + b.head.x - s * b.r * 1.02, y: who.y + b.head.y + b.r * 0.62 };
-  if (part === "ear") return { x: who.x + b.head.x - s * b.r * 1.3, y: who.y + b.head.y + b.r * 0.12 };
+  if (/^(?:cheek|face|chin)$/.test(part)) return { x: who.x + b.head.x - s * b.r * 1.2, y: who.y + b.head.y + b.r * 0.85 };
+  if (part === "ear") return { x: who.x + b.head.x - s * b.r * (held ? 1.3 : 1.25), y: who.y + b.head.y + b.r * (held ? 0.12 : 1.2) }; // (an empty hand there goes with a whisper: under the ear, the eyes stay free)
   if (part !== "front" && part !== "hand" || who.pose.hip < 100) return null;
   const l = me.x + s * a.half, r = who.x - s * b.half, lap = (r - l) * s < 0 ? 0 : 0.5; return { x: l + (r - l) * lap, y: Math.max(me.y + a.belly.y, who.y + b.belly.y) - 34 };
 }
@@ -40,6 +40,8 @@ export function actingFor3(a: ActorNow, body: Body, px: number, o: { talk: numbe
   const reach: { by: 0 | 1; at: { x: number; y: number }; k: number }[] = [], T = o.touch;
   if (T && (T.k ?? 0) > 0.02 && T.part !== "foot" && !a.ride && !a.thingPx) {
     const [id, part] = (T.target ?? "").split("."), who = id === "self" ? o.self : o.actors.find((q) => q.who === id), to = { ...((who && part ? (who !== o.self && meets(o.self, who, part, o.held)) || partAt(who, part) : null) ?? T.at) }; // a hand held up is the outer one, above and beside the head: it never crosses its own face
+    // a voice message, a microphone: before the chin, not over the face
+    if (part === "mouth" && who === o.self && who.at && /phone|mobile|\bmic/i.test(String(a.held ?? ""))) { to.x = who.x + who.at.head.x + who.face * who.at.r * 1.15; to.y = who.y + who.at.head.y + who.at.r * 1.75; }
     if (part === "wave" && who === o.self && who.at) { const r = who.at.r, s = o.held ? who.face : -who.face, up = 1 - (T.k ?? 1); /* on its way up it swings out to the side, not past the eyes */ to.x = who.x + who.at.head.x + s * r * (2 + 2.4 * up); to.y = who.y + who.at.head.y - r * (0.5 - 2.6 * up); }
     if (part === "wave" && who) to.x += Math.sin(t / 3.1) * 34 * (T.kind === "wipe" ? 1 : 0); reach.push({ by: T.part === "grasper2" && !(id === "self" && !o.held && /^(?:front|chest|belly)$/.test(part ?? "")) ? 1 : 0, at: to, k: T.k ?? 1 }); if (T.part === "graspers") reach.push({ by: 1, at: { x: to.x + a.face * 16, y: to.y + 10 }, k: T.k ?? 1 });
   }

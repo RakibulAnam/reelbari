@@ -87,3 +87,7 @@ export const FLAMELIT = /(?:মোম(?:বাতি)?|কুপি|হারি
 export const FLAME_DIES = /(?:মোম|কুপি|হারিকেন|প্রদীপ)\S*\s(?:\S+\s){0,3}(?:নিভে|নেভে|নিভিয়ে|নিভিয়ে)|\b(?:candle|lantern|flame)\s(?:\w+\s){0,3}(?:goes|went|is blown|blows|dies|flickers) out|\bblows? out (?:the|a|his|her) (?:candle|lamp|lantern)|\b(?:candle|flame) dies\b/i;
 /** how far into a line its words come (0..1), for a light that changes on the word */
 export function momentOf(line: string | undefined, re: RegExp, or: number): number { const m = line ? re.exec(line) : null; return m && line ? Math.max(0.12, Math.min(0.85, (m.index + m[0].length * 0.7) / line.length)) : or; }
+/** a phone that lights up in a pocket: only it, not the place */
+export const POCKET_LIGHT = /পকেট\S*[^।]{0,24}(?:ফোন|মোবাইল)\S*\s(?:\S+\s)?(?:আলো|স্ক্রিন|পর্দা)?\s?(?:জ্বল|কাঁপ)|(?:ফোন|মোবাইল)\S*\s(?:\S+\s)?পকেট\S*\s(?:\S+\s){0,2}(?:জ্বল|কাঁপ)|\b(?:phone|mobile)\b[^.]{0,24}\b(?:lights? up|glows?|lit|buzz\w*|vibrat\w*)\b[^.]{0,20}\bpocket|\bpocket\b[^.]{0,24}\b(?:lights? up|glows?|phone)\b/i;
+/** the light of a small thing (a phone, a torch) says nothing of the lamps of the place */
+export const lampWords = (s: string) => s.replace(/(?:ফোন|মোবাইল|টর্চ|স্ক্রিন|পর্দা|মোমবাতি|মোম|চাঁদ|আগুন)(?:ের|র|টার|টির)\s(?:\S+\s)?আলো/g, "").replace(/\b(?:phone|screen|torch|candle|moon|fire)(?:'s)? ?-?lights?\b/gi, "");

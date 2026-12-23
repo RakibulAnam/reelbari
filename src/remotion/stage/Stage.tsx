@@ -48,8 +48,8 @@ import type { Loose } from "./action";
 import { minorsOf } from "./contract";
 import { AgePoof, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
 import { BRANCH, layoutSet, type SetPlan } from "./catalog";
-import { Blackout, glowsOf } from "./blackout";
-import { WALL_SHADE, before, mirrorPx, inGlass, isMirror, isScreen, shadeAct, shadeCast, shadeSlope, type GlassNow } from "./shades";
+import { Blackout, PocketLight, glowsOf } from "./blackout";
+import { WALL_SHADE, shadeCasters, shadeFree, before, mirrorPx, inGlass, isMirror, isScreen, shadeAct, shadeCast, shadeSlope, type GlassNow } from "./shades";
 import { GlassView, GroundShade, WallShade, paneBack, paneOf, type Pane } from "./shadesview";
 import { wornParts } from "./worn";
 import { PropDraw, type PropPlan } from "../prop";
@@ -153,6 +153,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   // light
   const lights: Light[] = pps.flatMap((pp) => ART[pp.p.kind]?.lights?.(pp) ?? []);
   for (const a of actors) if (a.held === "phone") { const h = pointOf(a, "haN"); lights.push({ kind: "spot", x: h.x, y: h.y - 30, r: 300 + Math.sin(g / 3) * 10, strength: 0.92, color: screen }); }
+  // (with the lamps of the place out nothing but what is in a hand still shines)
+  if (pl.blackout > 0.3) lights.splice(0, lights.length, ...lights.filter((l) => l.kind === "spot" && l.color === screen));
   const uid = `st${index}`;
   // Phase 3 per actor: a role's idle and props, shaped hands, persistent states, possession and ageing (stagewire.tsx)
   const minors = minorsOf(chars, pl.staging?.cast);
@@ -264,13 +266,13 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       // the first of two is honest: it is the second that does what it likes
       const act = shadeAct(s && (n < 2 || i === 1) ? s.does : "follow", s?.age ?? 0, fps0, a.pose), own = s && (n < 2 || i === 1) && s.does !== "follow" && s.does !== "grow" && s.does !== "turn", b = { ...a, ...(s?.like && (n < 2 || i === 1) ? { who: s.like } : {}), face: (a.face * act.turn) as 1 | -1 }, body = drawCopy(b, own ? act.pose : undefined);
       if (cast.wall) { const d = (a.x >= cast.lamp ? 1 : -1) * (i ? -1 : 1), far = d > 0 ? W - 90 : 90, to = owned ? (d > 0 ? Math.min(far, a.x + WALL_SHADE.dx) : Math.max(far, a.x - WALL_SHADE.dx)) + d * act.dx : a.x + act.dx; return <WallShade key={key} x={a.x} y={(FLOOR + 370)} to={to} foot={WALL_SHADE.foot} k={WALL_SHADE.k * act.k} from={owned && act.dx < 30 && a.y > FLOOR + 200 ? a : undefined} opacity={op * 0.85} soft={soft}>{body}</WallShade>; }
-      const { sx, sy } = shadeSlope(cast, a.x, i, n); return <GroundShade key={key} x={a.x} y={a.y - 6} to={a.x + act.dx * Math.sign(sx)} sx={sx} sy={sy} k={act.k} opacity={op} soft={soft}>{body}</GroundShade>;
+      const { sx, sy } = shadeSlope(cast, a.x, i, n, a.y, a.at ? -a.at.top.y : undefined); return <GroundShade key={key} x={a.x} y={a.y - 6} to={a.x + act.dx * Math.sign(sx)} sx={sx} sy={sy} k={act.k} opacity={op} soft={soft}>{body}</GroundShade>;
     };
-    const stands = actors.filter((a) => a.layer === "floor" && !a.lift && !a.thingPx && a.variant !== "none" && a.variant !== "hidden" && !a.spot.startsWith("off") && (cast.wall || a.y > FLOOR + 150));
+    const stands = shadeCasters(actors, cast.wall);
     const free = pl.shades.filter((s) => !s.who), model = stands[0] ?? actors.find((a) => !a.thingPx);
     return <g>{stands.flatMap((a) => { const s = by.get(a.who), n = s?.n ?? 1; return Array.from({ length: n }, (_, i) => one(`sh${a.who}${i}`, a, s, i, n, true)); })}
       {/* nobody's: it stands where nobody does */}
-      {model ? free.map((s, i) => { const who = s.like ?? chars[0]?.id ?? model.who, x = s.x ?? [820, 260, 540, 960, 120].sort((p, q) => Math.min(...stands.map((a) => Math.abs(a.x - q)), 400) - Math.min(...stands.map((a) => Math.abs(a.x - p)), 400))[0]; return one(`shx${i}`, { ...model, who, x, y: (FLOOR + 370), spot: "center", pose: POSES.stand, held: null, face: x > 540 ? -1 : 1, layer: "floor" } as ActorNow, { ...s, does: s.does === "follow" ? "still" : s.does }, 0, 1, false); }) : null}</g>;
+      {model ? free.map((s, i) => { const who = s.like ?? chars[0]?.id ?? model.who, x = s.x ?? shadeFree(stands); return one(`shx${i}`, { ...model, who, x, y: (FLOOR + 370), spot: "center", pose: POSES.stand, held: null, face: x > 540 ? -1 : 1, layer: "floor" } as ActorNow, { ...s, does: s.does === "follow" ? "still" : s.does }, 0, 1, false); }) : null}</g>;
   })();
   /** somebody as a glass shows them: turned to face themselves, as old and in the mood the story says; null when the glass is empty */
   function glassBody(a: ActorNow, q: GlassNow): React.ReactNode {
@@ -476,13 +478,13 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     return now.kind === "none" ? pts : [...pts, { x: now.x, y: now.y }];
   };
   // words on screen push the spoken caption down to the bottom of the picture
-  const highCard = !!style.hardCut || /^(?:notebookDoodle|nakshiKantha|rubberHose|retro3d)$/.test(timeline.template ?? "");
+  const highCard = !!style.hardCut || /^(?:notebookDoodle|nakshiKantha|rubberHose|retro3d|clay)$/.test(timeline.template ?? "");
   const titled = !!shot.title && frame >= shot.title.t * durationInFrames;
   // a kinetic type track (A-5) is the line's words on screen: the one-word caption would say them twice
   // …and a caption overlay (A11) sits in the same bottom band: the one-word caption would be drawn across it
   const captioned = (!speaker || board) && !(shot.type && !(shot as { show?: unknown }).show) && !captionOverlay(shot);
   // the caption's band is the first one clear of every face (a small creature, somebody fallen, a low wide)
-  const capTop = captioned ? captionTop(faceBoxes, board || (titled && !(highCard && /^(?:nakshiKantha|rubberHose|retro3d)$/.test(timeline.template ?? ""))), emotes.map((e) => e.at.box), page ? page.crown : phraseCrown(timeline, scene, index, frame, durationInFrames, from, style.head, sf.crown)) : CAPTION_TOP;
+  const capTop = captioned ? captionTop(faceBoxes, board || (titled && !(highCard && /^(?:nakshiKantha|rubberHose|retro3d|clay)$/.test(timeline.template ?? ""))), emotes.map((e) => e.at.box), page ? page.crown : phraseCrown(timeline, scene, index, frame, durationInFrames, from, style.head, sf.crown)) : CAPTION_TOP;
 
   const nm = style.night;
   // the painted world: with a time of day, the two nearest skies cross-fade (each drawn as its own light)
@@ -723,7 +725,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
         {tl.tintOp > 0 ? <rect width={W} height={H} fill={tl.tint} opacity={tl.tintOp} style={{ mixBlendMode: "multiply" }} /> : null}
         {tl.vignette > 0 ? <rect width={W} height={H} fill={`url(#${uid}vig)`} /> : null}
       </svg></Filtered>}
-      {pl.blackout > 0 ? <Blackout k={pl.blackout * (style.World ? 0.45 : 1)} frame={g} uid={uid} glows={glowsOf(pl, { hand: (who) => toScreen(pointOf(actors.find((a) => a.who === who)!, "haN")), loose: (id) => { const l = pl.act.loose.find((q) => q.id === id); return l ? toScreen({ x: l.x, y: l.y - l.lift - 90 }) : null; }, piece: (id) => (layout.marks[id] ? toScreen(layout.marks[id]) : null) }, v.s)} /> : null}
+      {pl.blackout > 0 ? <Blackout k={pl.blackout} modelled={!!style.World} frame={g} uid={uid} glows={glowsOf(pl, { hand: (who) => toScreen(pointOf(actors.find((a) => a.who === who)!, "haN")), loose: (id) => { const l = pl.act.loose.find((q) => q.id === id); return l ? toScreen({ x: l.x, y: l.y - l.lift - 90 }) : null; }, piece: (id) => (layout.marks[id] ? toScreen(layout.marks[id]) : null) }, v.s)} /> : null}
+      {actors.map((a) => { const age = pl.pocketLit.get(a.who); if (age === undefined || !a.at || a.spot.startsWith("off") || v.s > 2.4) return null; const p = toScreen({ x: a.x + a.face * a.at.half * 0.5, y: a.y + a.at.hip.y - a.at.r * 0.1 }); return <PocketLight key={`pk${a.who}`} x={p.x} y={p.y} r={a.at.r * v.s} age={age} uid={`${uid}pk${a.who}`} />; })}
       {ownWeather !== undefined ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{ownWeather}</svg> : <WeatherLayer kind={style.World && /^(rain|storm|snow)$/.test(shot.weather ?? "") ? undefined : shot.weather} frame={frame + from} seed={(shot.set ?? 0) + 1} uid={`${uid}w`} intensity={weatherIntensityOn(shot) ? pl.weatherIntensity : undefined} />}
       {style.film?.(frame + from, `${uid}fm`)}
       {inHand(<VfxLayer vfx={shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`${uid}v`} trailOf={trailOf} glow={style.glow} />, "vfx")}

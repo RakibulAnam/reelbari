@@ -22,9 +22,12 @@ const X0 = -330, X1 = W + 330, Y0 = -330;
 export const Dots: React.FC<{ box: Box; gap: number; color: string; tone: (x: number, y: number) => number }> = ({ box, gap, color, tone }) => <g>{field(box, gap, tone).map((q) => <path key={q.w} d={q.d} fill="none" stroke={color} strokeWidth={q.w.toFixed(1)} strokeLinecap="round" strokeDasharray={`0.01 ${(q.gap - 0.01).toFixed(2)}`} />)}</g>;
 
 // ───────────── the sky ─────────────
-type Hour = "day" | "low" | "dusk" | "night" | "grey" | "greynight";
+type Hour = "day" | "low" | "dawn" | "dusk" | "night" | "grey" | "greynight";
 export const hourOf = (L: PlaceLight): Hour => { const lid = L.wx.cloud >= 0.9 || L.wx.grey > 0.3; /* a closed sky is grey however hard it rains: it never opens on a sunset in the middle of a shot */ return L.dark > 0.72 ? (L.wx.cloud > 0.8 ? "greynight" : "night") : lid ? (L.dark > 0.5 ? "greynight" : "grey") : L.dark > 0.42 ? "dusk" : L.day.sun < 0.42 ? "low" : "day"; };
+/** the sky's own hour: a low sun in the morning is a pale, cool one, never a sunset */
+const skyHour = (L: PlaceLight): Hour => { const h = hourOf(L); return (h === "low" || h === "dusk") && L.day.hour < 12 ? "dawn" : h; };
 const SKY: Record<Hour, { base: string; ray: string | null; dot: string; low?: string }> = {
+  dawn: { base: "#ffeeb0", ray: "#fff8dc", dot: "#6fc3e8" },
   day: { base: "#8fe3f5", ray: "#c4f3f2", dot: "#1b9ede" }, low: { base: "#ffd23f", ray: "#ff8a3d", dot: "#e02a42" }, dusk: { base: "#ff6a52", ray: "#ff8a4d", dot: "#6a1f86" },
   night: { base: "#5631ab", ray: null, dot: "#1f0f4c", low: "#8a4fd0" }, grey: { base: "#b4c0dc", ray: null, dot: "#5468a0" }, greynight: { base: "#3f3c84", ray: null, dot: "#191440" },
 };
@@ -163,7 +166,7 @@ const lid = inked("far", { night: false, mix: (c) => blend(shadeOf(wallInk(c)), 
 const wallLit = inked("mid", { night: false, mix: wallInk }), wallDark = inked("mid", { night: true }), wallLamp = inked("mid", { night: false, mix: (c) => blend(wallInk(c), "#5a2a6a", 0.3) }), nightGlass = inked("mid", { night: false, sky: "#3a2490" });
 /** a grilled window: what is outside in two flat inks (sky and trees, or roofs with a lit window), the bars solid black, the curtains swept aside */
 function windowed(u: PartUse, c: Ctx, w: number, h: number, city: boolean): React.ReactNode {
-  const night = c.L.day.dark > 0.5, cloth = c.pal.cloth[Math.floor(u.v * c.pal.cloth.length)] ?? "#c84a4a", x = -w / 2, id = `${c.uid}hw${Math.round(u.v * 1e6)}`, h0 = hourOf({ ...c.L, dark: c.L.day.dark } as PlaceLight), sk = SKY[h0], far = night ? "#150e2e" : "#2fa07a";
+  const night = c.L.day.dark > 0.5, cloth = c.pal.cloth[Math.floor(u.v * c.pal.cloth.length)] ?? "#c84a4a", x = -w / 2, id = `${c.uid}hw${Math.round(u.v * 1e6)}`, sk = SKY[skyHour({ ...c.L, dark: c.L.day.dark } as PlaceLight)], far = night ? "#150e2e" : "#2fa07a";
   let line = `M${x} 10`; for (let i = 0; i <= 6; i++) { const bx = x + (i / 6) * w, by = -h * (0.24 + R(u, `o${i}`) * 0.2); line += city ? `V${f1(by)}H${f1(bx + w / 6)}` : `Q${f1(bx - w / 12)} ${f1(by - 34)} ${f1(bx)} ${f1(by)}`; }
   const wood = { w: 5, deep: 0.3, raw: true }, frame = city ? "#a5abd0" : "#b5673a";
   return <g><Shape d={`M${x - 18} ${-h - 18}H${-x + 18}V18H${x - 18}Z`} fill={frame} o={wood} />
@@ -234,7 +237,7 @@ const ride: Paint = (tag, p, ctx) => {
 export const place: PlaceHand = {
   page: (plan, L, o) => {
     if (!o.outdoor) return <rect x={X0} y={Y0} width={X1 - X0} height={2600} fill="#2a1a52" />;
-    const h = hourOf(L), items = plan.layers?.find((l) => l.name === "sky")?.items ?? [], s = items.find((q) => q.part === (h === "night" || h === "dusk" ? "moon" : "sun")); const at = sky(h, s?.x ?? 780, (s?.y ?? 280) + (h === "low" ? (1 - L.day.sun) * 420 * (s?.s ?? 1) : 0));
+    const h = hourOf(L), items = plan.layers?.find((l) => l.name === "sky")?.items ?? [], s = items.find((q) => q.part === (h === "night" || h === "dusk" ? "moon" : "sun")); const at = sky(skyHour(L), s?.x ?? 780, (s?.y ?? 280) + (h === "low" ? (1 - L.day.sun) * 420 * (s?.s ?? 1) : 0));
     // on a ride the air itself is streaked
     if (plan.layers) return at;
     let d = ""; for (let i = 0; i < 13; i++) { const l = 160 + rand(9, `l${i}`) * 300, x = 1300 - ((rand(9, `x${i}`) * 1900 + o.frame * (34 + rand(9, `v${i}`) * 26)) % 1900), y = 470 + rand(9, `y${i}`) * 640; d += `M${f1(x)} ${f1(y)}L${f1(x + l)} ${f1(y - 3)}L${f1(x + l)} ${f1(y + 4)}Z`; }

@@ -58,7 +58,7 @@ export function ask(s: Sight, sf: ShotFrame, t0: SceneTimeline, giving?: { who: 
       const A = s.deep.get(a.who), B = s.deep.get(b.who); if (!A || !B) continue; let v = 0, va = 0, vb = 0; for (const [, q] of A) va += q[1] - q[0]; for (const [p, q] of B) { vb += q[1] - q[0]; const o = A.get(p); if (o) v += Math.max(0, Math.min(o[1], q[1]) - Math.max(o[0], q[0])); }
       const k = v / Math.max(1e-6, Math.min(va, vb)); if (k > (h ? 0.12 : 0.05)) say("inside", `${a.who}+${b.who}`, `the bodies of ${a.who} and ${b.who} are in one another, ${Math.round(k * 100)}%`);
     } else if (Math.abs(a.y - b.y) < 70) {
-      const A = new Set(all(a.who, "body").flatMap((q) => s.masks.get(q) ?? [])), B = new Set(all(b.who, "body").flatMap((q) => s.masks.get(q) ?? [])); let n = 0; for (const p of A) if (B.has(p)) n++; const k = n / Math.max(1, Math.min(A.size, B.size)); if (k > (h ? 0.5 : 0.3)) say("inside", `${a.who}+${b.who}`, `the bodies of ${a.who} and ${b.who} lie over one another, ${Math.round(k * 100)}%`);
+      const A = new Set(all(a.who, "body").flatMap((q) => s.masks.get(q) ?? [])), B = new Set(all(b.who, "body").flatMap((q) => s.masks.get(q) ?? [])); let n = 0; for (const p of A) if (B.has(p)) n++; const k = n / Math.max(1, Math.min(A.size, B.size)); if (!h && k > 0.3) /* (in a hug the small one is in front of the other one: whether both are seen is asked of their faces) */ say("inside", `${a.who}+${b.who}`, `the bodies of ${a.who} and ${b.who} lie over one another, ${Math.round(k * 100)}%`);
     }
   }
   // from hand to hand
@@ -73,11 +73,22 @@ export function frames(t: SceneTimeline, i: number, n: number, step: number): Ma
   for (const a of sh?.actions ?? []) if (a.kind === "give" && a.who && a.to && a.thing) { const giving = { who: a.who, to: a.to, thing: a.thing }; put(a.t * n - 1, { key: true, giving }); put(a.t * n + 1, { key: true, giving }); put(a.t * n + 12, { key: true }); }
   return out;
 }
-export async function watch(reel: string, t: SceneTimeline, step = 1): Promise<{ seen: Seen[]; looks: number }> {
-  const seen: Seen[] = [], meta = computeTimelineMeta(t, null).sceneFrames, headK = artStyle(t.template).head; let from = 0, looks = 0;
+/** a moment is what the viewer has time to see: a face covered for less than this many frames each way is somebody passing */
+const STAYS = 8;
+/** kinds that are about one instant: a hand that is not there as the thing goes over is wrong however short it is */
+const INSTANT = /^(?:give-gap|touch-gap)$/;
+export type WatchOpts = { /** a look every so many seconds, 0: only the touches, the hand-overs and the end of each scene */ step?: number; /** only frames in which somebody holds something */ held?: boolean; /** everything, passing things too */ raw?: boolean };
+export async function watch(reel: string, t: SceneTimeline, o: number | WatchOpts = 1): Promise<{ seen: Seen[]; looks: number }> {
+  const { step = 1, held = false, raw = false } = typeof o === "number" ? { step: o } : o, seen: Seen[] = [], meta = computeTimelineMeta(t, null).sceneFrames, headK = artStyle(t.template).head; let from = 0, looks = 0;
   for (let i = 0; i < t.scenes.length; i++) {
-    for (const [f, w] of [...frames(t, i, meta[i], step)].sort((a, b) => a[0] - b[0])) { const sf = shotFrame(t, t.scenes[i], i, f, meta[i], from, headK), s = await seeFrame(t, sf, { index: i, frame: f, dur: meta[i], from }); looks++; for (const q of ask(s, sf, t, w.giving)) seen.push({ reel, style: t.template, scene: i + 1, frame: from + f, sec: +((from + f) / (t.fps || 30)).toFixed(1), key: w.key, ...q }); }
-    from += meta[i];
+    const n = meta[i], base = from, had = new Map<number, ReturnType<typeof ask>>();
+    const look = async (f: number, giving?: { who: string; to: string; thing: string }) => { const q = giving ? undefined : had.get(f); if (q) return q; const sf = shotFrame(t, t.scenes[i], i, f, n, base, headK); if (held && !sf.pl.actors.some((a) => a.held)) return []; const s = await seeFrame(t, sf, { index: i, frame: f, dur: n, from: base }); looks++; const r = ask(s, sf, t, giving); had.set(f, r); return r; };
+    for (const [f, w] of [...frames(t, i, n, step)].sort((a, b) => a[0] - b[0])) for (const q of await look(f, w.giving)) {
+      if (held && !/^(?:held|give|ear)/.test(q.kind)) continue;
+      if (!raw && !INSTANT.test(q.kind)) { let stays = false; for (const g of [f - STAYS, f + STAYS]) if (g >= 0 && g < n && (await look(g)).some((x) => x.kind.split("-")[0] === q.kind.split("-")[0] && x.who === q.who)) { stays = true; break; } if (!stays) continue; }
+      seen.push({ reel, style: t.template, scene: i + 1, frame: from + f, sec: +((from + f) / (t.fps || 30)).toFixed(1), key: w.key, ...q });
+    }
+    from += n;
   }
   return { seen, looks };
 }
@@ -107,3 +118,24 @@ export function pairReel(template: string, a: Who, b: Who): unknown {
   };
   return { template, language: "en", fps: 30, characters: [CAST[a], CAST[b]], things: THINGS, scenes: DEEDS.map(() => ({ voiceover: "", audioDurationSec: 2 })), staging: { sets: [{ place: "room", light: "day", wall: "#f3e3c8", floor: "#c9a27a", backdrop: "none", pieces: [{ id: "window", kind: "window", x: 50 }] }], shots: DEEDS.map((d) => ({ cam: [{ t: 0, size: "wide" }], ...deed[d] })) } };
 }
+
+// ───────────── many reels at once ─────────────
+/** what is as it should be although the numbers say otherwise, each with its reason */
+export const EXPLAINED: { at: RegExp; why: string }[] = [];
+export type Told = { line: string; kind: string; why?: string };
+/** `what`: "pairs" or "stock"; `held`: only the things in hands. Runs in several processes; one line for each finding of each scene */
+export async function contactReport(jobs: { style: string; what: "pairs" | "stock"; step: number; held?: boolean; parts: number }[], atOnce = 4): Promise<{ told: Told[]; looks: number; broke: string[] }> {
+  const { spawn } = await import("node:child_process"), todo = jobs.flatMap((j) => Array.from({ length: j.parts }, (_, i) => [j.style, String(j.step), j.what, `${i}/${j.parts}`, ...(j.held ? ["held"] : [])])), all: Seen[] = [], broke: string[] = []; let looks = 0;
+  const work = async () => { for (let a = todo.shift(); a; a = todo.shift()) { const args = a; await new Promise<void>((done) => { const c = spawn("npx", ["tsx", "scripts/watch-contact.ts", "--part", ...args], { stdio: ["ignore", "pipe", "ignore"] }); let out = ""; c.stdout.on("data", (d) => (out += d)); c.on("close", (code) => { const m = /^@@(.*)$/m.exec(out); if (code || !m) broke.push(args.join(" ")); else { const r = JSON.parse(m[1]) as { seen: Seen[]; looks: number }; all.push(...r.seen); looks += r.looks; } done(); }); }); } };
+  await Promise.all(Array.from({ length: atOnce }, work));
+  const by = new Map<string, Seen[]>(); for (const q of all) { const k = `${q.style} ${q.reel} scene ${q.scene} ${q.kind} ${q.who}`; by.set(k, [...(by.get(k) ?? []), q]); }
+  return { looks, broke, told: [...by].map(([k, l]) => ({ kind: l[0].kind, line: `${k} at ${[...new Set(l.map((q) => q.sec))].slice(0, 4).join(", ")} s: ${l[0].msg}`, why: EXPLAINED.find((e) => e.at.test(k))?.why })) };
+}
+if (/watch-contact/.test(process.argv[1] ?? "") && process.argv[2] === "--part") (async () => {
+  const [style, step, what, part, held] = process.argv.slice(3), [i, n] = part.split("/").map(Number), out = console.log; console.log = console.info = console.warn = console.error = () => {};
+  const { SceneTimelineSchema } = await import("../src/remotion/schema"), seen: Seen[] = []; let looks = 0; const reels: [string, () => Promise<SceneTimeline>][] = [];
+  if (what === "pairs") for (const [a, b] of PAIRS) reels.push([`${a}+${b}`, async () => SceneTimelineSchema.parse(pairReel(style, a, b))]);
+  else { const { one, readStock } = await import("./check-stock-draw"); for (const s of readStock()) reels.push([s.id, async () => SceneTimelineSchema.parse((await one(s, style)).t)]); }
+  for (let k = i; k < reels.length; k += n) { const r = await watch(reels[k][0], await reels[k][1](), { step: Number(step), held: held === "held" }); seen.push(...r.seen); looks += r.looks; }
+  out(`@@${JSON.stringify({ seen, looks })}`); process.exit(0);
+})();

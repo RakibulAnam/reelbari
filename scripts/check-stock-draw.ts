@@ -5,6 +5,7 @@
  * stand-in (timeline.gaps), never as drawn.
  *   npm run check:stock-draw                    ids and kinds of everything missing; fails on the stage's own abilities
  *   ... -- --only S30-004,S70-010               some scripts
+ *   (a full run also looks at every held thing, in this style and in clay: is it seen, do both hands get to it)
  *   ... -- --write <dir> [--style rubberHose]  the staged timelines too, for stills
  * docs/script-stock is private: this prints ids and kinds only, never a story's words.
  */
@@ -64,7 +65,7 @@ function drawn(a: SceneAct, sh: S2, sitting: boolean, had?: string | null): stri
     case "kick": return act("kick") ? "kicks" : null;
     case "hit": return act("hit") || step(/press|pull|push/) ? "hits" : null;
     case "pick-up": return steps.some((x) => /reach|grip/.test(x.do)) && (holds(a.who) || ks.some((k) => k.hold === "handset")) ? "picks up" : null;
-    case "hold": return a.thing ? (holds(a.who) && (!a.to || step(/hold|reach|move/) || /বিছি|spread/.test(a.text ?? "") && steps.some((x) => x.do === "wipe") || (sh as S3).lays?.some((l) => l.thing === a.thing)) ? "holds" : null) : a.to ? (step(/hold|grip|reach|wipe|pull/) ? "holds them" : null) : holds(a.who) || steps.length ? "holds" : null;
+    case "hold": return a.thing ? (/* (a flame is lit where it stands) */ (step(/reach|hold/) && sh.lights?.some((l) => l.source === a.thing)) || holds(a.who) && (!a.to || step(/hold|reach|move/) || /বিছি|spread/.test(a.text ?? "") && steps.some((x) => x.do === "wipe") || (sh as S3).lays?.some((l) => l.thing === a.thing)) ? "holds" : null) : a.to ? (step(/hold|grip|reach|wipe|pull/) ? "holds them" : null) : holds(a.who) || steps.length ? "holds" : null;
     case "look": return step(/look|lean|kneel|move|turn/) ? "looks" : null;
     case "knock": return step(/press/) || (sh.setKeys ?? []).some((k) => k.knock) ? "knocks" : null;
     case "hide": return ks.some((k) => /\.(hide|under)$/.test(k.at ?? "")) || steps.length ? "hides" : null;
@@ -77,7 +78,7 @@ const WEAR_WORDS = /পরচুলা\S* খুলে|হেলমেট খু
 const DARK_WORDS = /সুইচ নামিয়ে|অন্ধকার হয়ে|পুরো .{0,12}অন্ধকার|হঠাৎ .{0,10}অন্ধকার|আলো (?:জ্বলে|নিভে)|মোমবাতি.*জ্বালা|torch|টর্চ|lights? (?:go|goes) (?:out|off|on)/i;
 const UP_WORDS = /(?:টেবিল|বেঞ্চ|চেয়ার|গাছ|ধাপ)(?:ের|ে)?\s*(?:ওপর|উপর|উপরে|ওপরে)?\s*(?:উঠে|ওঠেন|ওঠে|লাফিয়ে ওঠ)/;
 
-async function one(s: Stock, template: string): Promise<{ t: SceneTimeline; miss: Miss[]; n: number; gaps: number }> {
+export async function one(s: Stock, template: string): Promise<{ t: SceneTimeline; miss: Miss[]; n: number; gaps: number }> {
   const r = await runStudio((await stockReader())(s, template as SceneTimeline["template"], () => "bn-BD-NabanitaNeural"), null, {});
   const t = r.timeline, st = t.staging as Staging, miss: Miss[] = [];
   const gaps = (t as { gaps?: { scene: number; who?: string; do?: string }[] }).gaps ?? [];
@@ -98,7 +99,9 @@ async function one(s: Stock, template: string): Promise<{ t: SceneTimeline; miss
       if (UP_WORDS.test(txt) && !Object.values(sh.actors ?? {}).flat().some((k) => /\.(top|branch|roof|step)$/.test(k.at ?? ""))) say(9, a.do, "nobody goes up");
     }
     const seen = `${/* (a picture that goes on is quoted in brackets) */ sc.shot !== t.scenes[i - 1]?.shot ? (sc.shot ?? "").replace(/^\([^)]*\)/, "") : ""} ${(sc.acts ?? []).map((a) => a.text).join(" ")}`;
-    if (DARK_WORDS.test(seen) && !sh?.lights?.length) say(10, "light", "the light does not change");
+    // (a torch or a dark room that goes on from the scene before has no new key: the lamps are down already)
+    const down = () => playScene(t, sc, i, 2, meta.sceneFrames[i], g0).blackout > 0.2;
+    if (DARK_WORDS.test(seen) && !sh?.lights?.length && !down()) say(10, "light", "the light does not change");
     // hands really get there: at the end of every reach, the hand is at what it reaches for
     for (const k of sh?.steps ?? []) {
       if (!/^(?:reach|grip|press|hold|wipe)$/.test(k.do) || !k.target || /^(?:ahead|up|down|away)$/.test(k.target) || k.part === "foot" || (/reach|hold/.test(k.do) && k.amount === 0)) continue; // (amount 0: a finger pointing across the stage, an arm coming up to be met)
@@ -150,5 +153,7 @@ if (/check-stock-draw/.test(process.argv[1] ?? "")) (async () => {
   const mine = all.filter((m) => m.ability !== 7).length;
   console.log(`\n${n} actions and props; not drawn: actions ${by(1)}, small actions ${by(2)}, worn ${by(3)}, heights ${by(9)}, lights ${by(10)}, props ${by(7)}, pictures ${by(8)}; stand-in close-ups ${stands}`);
   console.log(mine ? `FAIL ${mine} of the stage's own` : "ok   everything the stage is asked to do is on the stage");
-  process.exit(mine ? 1 : 0);
+  // what somebody holds is seen, in a drawn style and a modelled one (watch-contact.ts looks at the frames)
+  let lost = 0; if (!only && !dir) { const { contactReport } = await import("./watch-contact"), r = await contactReport([{ style, what: "stock", step: 1, held: true, parts: 3 }, { style: "clay", what: "stock", step: 1.5, held: true, parts: 6 }]), bad = r.told.filter((q) => !q.why); lost = bad.length + r.broke.length; for (const q of r.told) console.log(`${q.why ? "note" : "FAIL"} ${q.line}${q.why ? ` (${q.why})` : ""}`); for (const q of r.broke) console.log(`FAIL the look at ${q} did not finish`); if (!lost) console.log(`ok   whatever is held is seen, meets both hands as it goes over and lies at the ear it is held to (${r.looks} looks, ${r.told.length} explained)`); }
+  process.exit(mine || lost ? 1 : 0);
 })();

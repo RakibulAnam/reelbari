@@ -41,7 +41,7 @@ const turtle = (said: string) => {
 };
 const standInAlive = (t: Pick<Thing, "id" | "what" | "look">) => { const said = `${t.id} ${t.what ?? ""} ${t.look ?? ""}`; return TURTLE_WORDS.test(said) ? turtle(said) : STAND_IN_CREATURE; };
 /** a prop nobody managed to draw is one of the hand-drawn ones when its name says what it is, else a library prop, else a plain well-made thing of its kind (prop/made.ts) */
-const KNOWN: [RegExp, string][] = [[/foot.?ball|soccer|ফুটবল|\bball\b|বল/i, "football"], [/\bcans?\b|cola|coke|soda|ক্যান|কোলা/i, "cola-cans"], [/gift|prize|present|hamper|উপহার|পুরস্কার|গিফট/i, "gift-box"], [/\bpot\b|dekchi|handi|হাঁড়ি|ডেকচি|পাতিল/i, "cooking-pot"], [/fish|hilsa|ilish|ইলিশ|মাছ/i, "hilsa"], [/phone|mobile|ফোন|মোবাইল/i, "phone"], [/\bbat\b|ব্যাট/i, "cricket-bat"], [/\bcup\b|\btea\b|cha\b|চা|কাপ/i, "tea-cup"]];
+const KNOWN: [RegExp, string][] = [[/foot.?ball|soccer|ফুটবল|\bball\b|বল/i, "football"], [/\bcans?\b|cola|coke|soda|ক্যান|কোলা/i, "cola-cans"], [/gift|prize|present|hamper|উপহার|পুরস্কার|গিফট/i, "gift-box"], [/\bpot\b|dekchi|handi|হাঁড়ি|ডেকচি|পাতিল/i, "cooking-pot"], [/fish|hilsa|ilish|ইলিশ|মাছ/i, "hilsa"], [/(?<!micro|mega|gramo|head|ear|tele|saxo|xylo)phone|mobile|(?<!মাইক্রো|টেলি|হেড|গ্রামো|মেগা)ফোন|মোবাইল/i, "phone"], [/\bbat\b|ব্যাট/i, "cricket-bat"], [/\bcup\b|\btea\b|cha\b|চা|কাপ/i, "tea-cup"]];
 function standInFor(t: Thing, accent: string): unknown {
   const made = readyMade(t); if (made) return made;
   // (what it is, not what is on it: a school bag with a fish patch is a bag)

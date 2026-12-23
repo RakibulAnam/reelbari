@@ -20,7 +20,7 @@ export type ActionNow = {
   /** set pieces that have been knocked: degrees fallen (signed, away from the blow) and how far they slid */
   topple: Record<string, { angle: number; slide: number }>;
   /** a pose somebody is pulled into by an action, and how strongly (0..1) */
-  pose: Record<string, { name: string; w: number; face?: 1 | -1 }>;
+  pose: Record<string, { name: string; w: number; face?: 1 | -1; /** the pose it comes out of (a wind-up, a start), still that much there */ under?: { name: string; w: number } }>;
   /** who holds what because of an action (null = their hand was emptied) */
   held: Record<string, string | null>;
   /** people knocked back: how far (px, signed) */
@@ -192,7 +192,7 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
         if (t >= -4 && t < 70) {
           const w = t < 0 ? 0 : t < 7 ? (t / 7) ** 2 : t > 58 ? Math.max(0, (70 - t) / 12) : 1;
           if (t < 0) out.pose[faller.who] = { name: "startled", w: (t + 4) / 4 };
-          else out.pose[faller.who] = { name: "fallen", w };
+          else out.pose[faller.who] = { name: "fallen", w, ...(t < 9 ? { under: { name: "startled", w: clamp((9 - t) / 9) } } : {}) };
           impact(ac.f + BODY_LAND, faller.x + faller.face * 60, faller.y - 30);
         }
         if (g >= ac.f - 14 && g <= ac.f + 40) out.focus = { x0: faller.x - 260, x1: faller.x + 260, top: faller.y - 560 * faller.scale, bottom: faller.y + 60 };
@@ -202,7 +202,8 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
     }
     if (!doer) continue;
     if (ac.kind === "hit") {
-      out.pose[ac.who!] = d < 0 ? { name: "swing", w: clamp((d + WINDUP) / WINDUP), face: dir } : { name: "give", w: clamp(1 - d / FOLLOW), face: dir };
+      // (the arm comes over in three frames, there on the frame of the hit: it is seen to swing)
+      out.pose[ac.who!] = d < -2 ? { name: "swing", w: clamp((d + WINDUP) / (WINDUP - 3)), face: dir } : { name: "give", w: d < 1 ? (d + 3) / 3 : clamp(1 - d / FOLLOW), face: dir, ...(d < 0 ? { under: { name: "swing", w: 1 } } : {}) };
       knock(ac.f); watch(ac.f + 20);
       continue;
     }
@@ -230,7 +231,7 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
     if (d < 0) {
       // getting ready: the thing is at the foot or in the hand, the body winds up
       if (ac.kind === "kick") rest.set(id, { id, x: from.x, y: doer.y - 4, lift: 0, rot: 0 }); else { out.held[ac.who!] = id; rest.set(id, null); }
-      if (d >= -WINDUP) out.pose[ac.who!] = { name: ac.kind === "kick" ? "kickBack" : "swing", w: clamp((d + WINDUP) / (WINDUP - 2)), face: dir };
+      const back = ac.kind === "kick" ? "kickBack" : "swing"; if (d >= -2) out.pose[ac.who!] = { name: ac.kind === "kick" ? "kick" : "throw", w: (d + 3) / 3, face: dir, under: { name: back, w: 1 } }; else if (d >= -WINDUP) out.pose[ac.who!] = { name: back, w: clamp((d + WINDUP) / (WINDUP - 3)), face: dir };
       continue;
     }
     out.held[ac.who!] = null;

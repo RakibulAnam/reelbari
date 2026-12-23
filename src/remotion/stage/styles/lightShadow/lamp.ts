@@ -7,7 +7,7 @@ import { fromHsl, hsl, lum, parse } from "../../restyle";
  * a lit room, embers at dusk and dawn, the moon at night, a grey-green lantern under rain clouds.
  */
 export type Lamp = {
-  id: "oil" | "ember" | "moon" | "rain" | "den";
+  id: "oil" | "ember" | "dawn" | "moon" | "rain" | "den";
   /** the glowing cloth, from the lamp outwards */
   glow: [string, string, string, string, string];
   /** light through a hole, and the thin lit edge of a cut sheet */
@@ -26,16 +26,18 @@ export type Lamp = {
 export const LAMPS: Record<Lamp["id"], Lamp> = {
   oil: { id: "oil", glow: ["#fff6d2", "#ffd987", "#f39a38", "#b64a1a", "#3a0f10"], hole: "#ffd58a", rim: "#ffcf7a", far: "#7a2c10", mid: "#6b2a14", near: "#3d1712", black: "#170a0d", pale: "#c98846", cream: "#ffe6b4", floor: ["#b04c1c", "#712a16", "#14060a"], lean: "#a8461c" },
   ember: { id: "ember", glow: ["#ffe9b4", "#ffb25e", "#e4622e", "#8f2a22", "#2a0b16"], hole: "#ffc27c", rim: "#ffb56e", far: "#6b1c1c", mid: "#5c1b1c", near: "#371218", black: "#160810", pale: "#c4703f", cream: "#ffdca6", floor: ["#93341f", "#5c1c1c", "#17070d"], lean: "#96301f" },
+  // first light: pale gold with a cool blue edge, clear where the evening is red and heavy
+  dawn: { id: "dawn", glow: ["#fffbe6", "#ffeeb8", "#f3cf96", "#9fb0bd", "#33486a"], hole: "#fff0c4", rim: "#ffe9b8", far: "#5d6f80", mid: "#4b5564", near: "#2f3546", black: "#111420", pale: "#c9b08a", cream: "#fff2d2", floor: ["#b39a78", "#6a6672", "#151a28"], lean: "#8e8a84" },
   moon: { id: "moon", glow: ["#f1f3dc", "#a5c6d8", "#4672a8", "#1c3670", "#080f2a"], hole: "#fff0bf", rim: "#e2d3a0", far: "#152a63", mid: "#172a5c", near: "#131d45", black: "#070a1c", pale: "#a3abc0", cream: "#eee7cc", floor: ["#2b477a", "#16274e", "#040816"], lean: "#2c4694" },
   rain: { id: "rain", glow: ["#eef5e6", "#c3dcc9", "#7faea8", "#3f6d73", "#122a33"], hole: "#e4f2d8", rim: "#b9dcc8", far: "#1f4a50", mid: "#1c4148", near: "#142b33", black: "#081216", pale: "#88ab9c", cream: "#e9f0d6", floor: ["#35606a", "#1e3f48", "#081417"], lean: "#2f5f66" },
   // a room at night: one warm lamp behind whoever acts, and the walls going off into the dark
   den: { id: "den", glow: ["#fff0c0", "#ffc563", "#c4641f", "#5b2417", "#150809"], hole: "#ffd58a", rim: "#f0bd68", far: "#5c2311", mid: "#4a1f14", near: "#321611", black: "#140a0d", pale: "#b57a40", cream: "#ffe6b4", floor: ["#8c3d18", "#4d1f14", "#12060a"], lean: "#8a3c18" },
 };
 /** which lamp burns: outdoors by the hour and the clouds, indoors the room's own. `lit`: its lights are on, so a night outside does not make it blue */
-export function lampOf(L: { dark: number; lit?: boolean; day: { sun: number }; wx: { cloud: number; grey: number } }, outdoor: boolean): Lamp {
+export function lampOf(L: { dark: number; lit?: boolean; day: { sun: number; hour?: number }; wx: { cloud: number; grey: number } }, outdoor: boolean): Lamp {
   if (!outdoor && L.lit) return LAMPS.den;
   // (a cloud lid is a grey lantern however hard it rains just now: the lamp does not change with every shower)
-  const day = outdoor && (L.wx.cloud >= 1 || L.wx.grey > 0.35) ? LAMPS.rain : outdoor && L.day.sun < 0.42 ? LAMPS.ember : LAMPS.oil, k = outdoor ? Math.round(clamp((L.dark - 0.34) / 0.4) * 16) / 16 : L.dark > 0.5 ? 1 : 0;
+  const day = outdoor && (L.wx.cloud >= 1 || L.wx.grey > 0.35) ? LAMPS.rain : outdoor && L.day.sun < 0.42 ? ((L.day.hour ?? 18) < 12 ? LAMPS.dawn : LAMPS.ember) : LAMPS.oil, k = outdoor ? Math.round(clamp((L.dark - 0.34) / 0.4) * 16) / 16 : L.dark > 0.5 ? 1 : 0;
   return k <= 0 ? day : k >= 1 ? LAMPS.moon : between(day, LAMPS.moon, k);
 }
 /** one lamp going down while the other comes up, in 16 steps, each made once */

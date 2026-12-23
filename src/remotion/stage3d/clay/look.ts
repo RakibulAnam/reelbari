@@ -95,8 +95,9 @@ function light(): Rig3 {
   key.target.position.set(0, 2, -32); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
   const c = key.shadow.camera; c.left = -10; c.right = 10; c.top = 12; c.bottom = -10; c.near = 1; c.far = 60; c.updateProjectionMatrix();
   rim.position.set(9, 9, -52); rim.target = key.target; front.position.set(2, 8, 0); front.target = key.target;
-  group.add(hemi, key, rim, front, key.target);
+  const fire = new THREE.PointLight("#ffb257", 0, 34, 1.7); group.add(hemi, key, rim, front, key.target, fire);
   const set = (h: Hour3) => {
+    fire.intensity = 0;
     const d = h.dark, sun = C("#ffe3bd").lerp(C("#ffab6a"), h.low * 0.8), from = h.indoor ? [-9, 17, -12] : [-13 - h.low * 5, 20 - h.low * 8, -14];
     key.position.set(from[0], from[1], from[2]);
     if (h.indoor) {
@@ -111,7 +112,7 @@ function light(): Rig3 {
       rim.color.copy(C("#9cc0ff")).lerp(C("#ffb27a"), h.low * 0.6).lerp(C("#7f9cff"), d); rim.intensity = 1.3 + d * 0.7 - h.dull * 0.6; front.color.copy(C("#fff0e0")).lerp(C("#ffcf9a"), d); front.intensity = 0.45 + d * 0.45;
     }
   };
-  return { group, set, key };
+  return { group, set, key, flame: (p, color, k) => { fire.position.set(...p); fire.color.set(color); fire.intensity = 46 * k; } };
 }
 
 const hsl = { h: 0, s: 0, l: 0 }, T = new THREE.Color();

@@ -78,7 +78,7 @@ async function see2(t: SceneTimeline, sf: ShotFrame): Promise<Sight> {
       for (const r of g.regions) { if (r.behind) continue; const c = hex(r.color); fill(r.line.map((l) => l.map(at)), (p) => { if (s.ids[p] === L) s.rgb.set(c, p * 3); }); }
     }
     behind.set(a.who, { fig, at });
-    const c = at([fig.head.x, fig.head.y]), shut = fig.eyes.length === 0; s.face.set(a.who, { eyes: fig.eyes.map(at), mouth: shut ? null : at(fig.mouth), head: c, r: (fig.head.r * sf.v.s) / K });
+    const c = at([fig.head.x, fig.head.y]), shut = fig.eyes.length === 0; const inn = (q: P): P => [q[0] + (c[0] - q[0]) * 0.2, q[1] + (c[1] - q[1]) * 0.2]; /* (an eye in profile sits on the very edge of the outline) */ s.face.set(a.who, { eyes: fig.eyes.map((q) => inn(at(q))), mouth: shut ? null : inn(at(fig.mouth)), head: c, r: (fig.head.r * sf.v.s) / K });
   }
   // the near arm of whoever is behind in a hug goes round the other one (Stage.tsx roundThem)
   for (const [w, h] of hugsIn(pl.touch, order)) { const q = behind.get(w); if (h.k < 0.2 || !q || order.findIndex((a) => a.who === w) > order.findIndex((a) => a.who === h.with)) continue; const g = q.fig.groups.find((x) => x.name === "arm0"); if (g) { const L = label(s, w, "arm", "arm0"); fill(g.line.map((l) => l.map(q.at)), (p) => { s.ids[p] = L; }); } const o = behind.get(h.with), hd = o?.fig.groups.find((x) => x.name === "head"); if (o && hd) { const L = label(s, h.with, "head", "head"); fill(hd.line.map((l) => l.map(o.at)), (p) => { s.ids[p] = L; }); } }

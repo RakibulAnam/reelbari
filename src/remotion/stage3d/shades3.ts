@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FLOOR, W } from "../stage/catalog";
-import { WALL_SHADE, shadeAct, shadeCast, shadeSlope, type ShadeNow } from "../stage/shades";
+import { WALL_SHADE, shadeAct, shadeFree, shadeCast, shadeSlope, type ShadeNow } from "../stage/shades";
 import type { Pane } from "../stage/shadesview";
 import type { ActorNow, Play } from "../stage/play";
 import type { Pose } from "../stage/rig";
@@ -33,14 +33,14 @@ export function shades3(x: { pl: Play; indoor: boolean; fps: number; add: (o: TH
       const d = (a.x >= cast.lamp ? 1 : -1) * (i ? -1 : 1), to = owned ? Math.max(90, Math.min(W - 90, a.x + d * WALL_SHADE.dx)) + d * act.dx : a.x + act.dx, D = WALL - 0.42, k = WALL_SHADE.k * act.k * (pxAt(D) / pxAt(t.depth)), lift = (ROW - a.y) * pxAt(D);
       m.set(k, 0, 0, (to - W / 2) * pxAt(D), 0, k, 0, Math.max(0, lift) + 0.05, 0, 0, 0.004, -D, 0, 0, 0, 1);
     } else {
-      const { sx, sy } = shadeSlope(cast, a.x, i, n), px = t.tall / pxAt(t.depth), tip = depthAt(rowOf(t.depth) + sy * px), sz = (t.depth - tip) / t.tall;
+      const { sx, sy } = shadeSlope(cast, a.x, i, n, a.y, t.tall / pxAt(t.depth)), px = t.tall / pxAt(t.depth), tip = depthAt(rowOf(t.depth) + sy * px), sz = (t.depth - tip) / t.tall;
       m.set(act.k, sx * act.k, 0, t.x + act.dx * Math.sign(sx) * pxAt(t.depth), 0, 0.0004, 0, 0.09, 0, sz * act.k, 0.25, t.z, 0, 0, 0, 1);
     }
     add(laid(t, m));
   };
   for (const a of x.stands) { const s = list.find((q) => q.who === a.who), n = s?.n ?? 1; for (let i = 0; i < n; i++) one(a, s, i, n, true); }
   const model = x.stands[0] ?? pl.actors.find((a) => !a.thingPx); if (model) for (const s of list) if (!s.who) {
-    const px = s.x ?? [820, 260, 540, 960, 120].sort((p, q) => Math.min(400, ...x.stands.map((a) => Math.abs(a.x - q))) - Math.min(400, ...x.stands.map((a) => Math.abs(a.x - p))))[0], who = s.like ?? x.first ?? model.who;
+    const px = s.x ?? shadeFree(x.stands), who = s.like ?? x.first ?? model.who;
     one({ ...model, who, x: px, y: ROW, spot: "center", face: px > W / 2 ? -1 : 1, layer: "floor", held: null } as ActorNow, { ...s, does: s.does === "follow" ? "still" : s.does }, 0, 1, false);
   }
 }
@@ -76,6 +76,7 @@ export function pane3(pane: Pane, mat: THREE.Material, u: number): THREE.Group {
 /** a mirror turned round: boards, two battens and the wire it hangs by */
 export function back3(look: Look3, pane: Pane, u: number): THREE.Group {
   const b = new Bench(look), m = b.on(), n = 4, rx = pane.rx * u, ry = pane.ry * u, cx = pane.cx * u, cy = -pane.cy * u, w = (rx * 2) / n;
+  if (!pane.round) m.box(rx * 2.03, ry * 2.06, 0.05, "#5b3b24", cx, cy - ry * 1.02, -0.04);
   for (let i = 0; i < n; i++) { const x = -rx + w * (i + 0.5), h = pane.round ? ry * Math.sqrt(Math.max(0.05, 1 - ((Math.abs(x) + w * 0.2) / rx) ** 2)) : ry; m.box(w * 0.94, h * 2, 0.08, i % 2 ? "#8a5f3c" : "#7a5232", cx + x, cy - h, 0); }
   for (const v of [-0.45, 0.45]) { const l = pane.round ? rx * Math.sqrt(1 - v * v) : rx; m.box(l * 1.9, Math.max(0.12, ry * 0.09), 0.1, "#a87a4e", cx, cy + v * ry - ry * 0.045, 0.08); }
   m.stick([cx - rx * 0.6, cy + ry * 0.4, 0.16], [cx, cy + ry * 0.1, 0.18], 0.025, "#2f2a2a"); m.stick([cx, cy + ry * 0.1, 0.18], [cx + rx * 0.6, cy + ry * 0.4, 0.16], 0.025, "#2f2a2a");

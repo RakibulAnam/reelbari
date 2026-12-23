@@ -88,6 +88,8 @@ function room(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3): TH
     const q = new Bench(look), pane = new Bench(look, (h) => h), build = hasOwn(OPENINGS, u.part) ? null : OWN[u.part] ?? THINGS[u.part] ?? BUILT[u.part] ?? TREES[u.part]; if (!hasOwn(OPENINGS, u.part) && !build) continue;
     if (hasOwn(OPENINGS, u.part)) open(q.on(), u, ctxOf(plan, L, "mid"), pane.on("glow")); else build!(q.on(), u, ctxOf(plan, L, "mid"));
     const g = q.build({ size: 0.36, seed: Math.round(u.x) }); if (hung && !build) { const sky = pane.on("glow").geometry(); if (sky) { paneSky(sky, hour); g.add(new THREE.Mesh(sky, look.material("glow"))); } }
+    // a lamp that is out does not shine
+    if (hour.out && /tube_light|bulb|lamp|pendant|chandelier/.test(u.part)) { const lit = look.material("glow"), off = look.material("matte"); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.material === lit) m.material = off; }); }
     const s = fin(u.s, 1) * 2.7 * (hung ? 0.86 : 1); if (hung) stand(g, u.x, u.y, WALL - 0.12, s); else stand(g, u.x, Math.max(FLOOR + 30, Math.min(u.y, FLOOR + 110)), depthAt(Math.max(FLOOR + 30, Math.min(u.y, FLOOR + 110))), s * 0.9);
     // a wide shelf ends where the door or the window beside it begins
     if (u.part === "shelf_wall") { const wide = 1.08 * s * (3000 / WALL), l = Math.max(30, ...wallBusy.filter(([, c]) => c <= u.x + 60).map(([, c]) => c)), r = Math.min(W - 30, ...wallBusy.filter(([a]) => a >= u.x - 60).map(([a]) => a)), k = Math.min(1, (r - l) / (2 * wide)); g.scale.x *= k; g.position.x = at(Math.max(l + wide * k, Math.min(r - wide * k, u.x)), u.y, WALL - 0.12)[0]; }

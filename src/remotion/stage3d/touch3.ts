@@ -17,11 +17,11 @@ export const chestOf = (b: Body): number => Math.min(b.girth(0.5).rx, 1.42 * b.h
 
 // ───────────── carried on both arms ─────────────
 /** a flat thing `w` body units wide before the belly, both hands under its edges; returns where it lies. A hand that is busy elsewhere (a tear wiped) lets go of its own side only */
-export function carry(f: Frame, w: number, touch: Touch): Xf | null {
+export function carry(f: Frame, w: number, touch: Touch, /** how much lower the one it goes to has their hands, body units */ lower = 0): Xf | null {
   const b = f.body, l = arms(b, f); if (b.form !== "upright" || b.head.onBody || l.length < 2 || f.joints.graspers[0]?.by !== "hand") return null;
   const S = f.bones.s1 ?? f.bones.s0, c = f.joints.contacts.belly.at, k = touch?.k ?? 0, self = !!touch?.target?.startsWith("self."), out = !self && touch ? k : 0, r = l[0].end;
   // its near edge a palm off the belly, a little lower than the elbows; it goes forward and up when it is handed over
-  const d = [0, 1, 2].map((i) => c[i] - S.p[i]), fwd = (d[0] * S.z[0] + d[1] * S.z[1] + d[2] * S.z[2]) * Math.min(1, chestOf(b) / b.girth(0.5).rx) /* (as far out as a stout belly is drawn, not as the recipe has it) */, mid: P3 = [S.p[0], c[1] + b.H * (0.005 + 0.06 * out), 0]; mid[2] = S.p[2] + fwd * S.z[2] + w * 0.36 + r * 0.6 + b.H * 0.13 * out;
+  const d = [0, 1, 2].map((i) => c[i] - S.p[i]), fwd = (d[0] * S.z[0] + d[1] * S.z[1] + d[2] * S.z[2]) * Math.min(1, chestOf(b) / b.girth(0.5).rx) /* (as far out as a stout belly is drawn, not as the recipe has it) */, mid: P3 = [S.p[0], c[1] + b.H * (0.005 + 0.06 * out * (lower > 0 ? 0 : 1)) - lower * out, 0]; mid[2] = S.p[2] + fwd * S.z[2] + w * 0.36 + r * 0.6 + b.H * 0.13 * out;
   // the whole of it turns towards whoever sees it: up at the back
   const x: Xf = { p: mid, x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
   const off: P3 = [0, 0, 0]; let n = 0;
@@ -34,7 +34,7 @@ export function carry(f: Frame, w: number, touch: Touch): Xf | null {
 /** a receiver lies along the cheek of the side we see, the fist round its middle; it goes wherever the head goes */
 export function atEar(f: Frame, k: number, yaw: number): Xf | null {
   const b = f.body, h = b.head, H = f.bones.head, l = arms(b, f)[0]; if (!l || !H || h.onBody) return null;
-  void yaw; const s = l.side, ear = on(H, [s * h.rx * 1.12, -h.h * 0.1, h.rz * 0.2]), e = footNow(f, l.id)!, to = ear.map((v, i) => mix(e[i], v, k)) as P3;
+  void yaw; const s = l.side, ear = on(H, [s * h.rx * 1.12, -h.h * 0.1, h.rz * 0.42]), e = footNow(f, l.id)!, to = ear.map((v, i) => mix(e[i], v, k)) as P3;
   plant(f, l.id, to, [s * 0.9, -1, 0.1], 1.4); return { p: to, x: H.x.map((v) => v * s) as P3, y: H.y, z: H.z.map((v) => v * s) as P3 };
 }
 
@@ -50,9 +50,9 @@ export function embraced(l: ActorNow[], hugs: Map<string, Hug>, cast: { get: (id
   if (!hugs.size) return l; const size = (a: ActorNow) => { const r = cast.get(a.who); if (!r) return null; const b = bodyOf(r), u = unitPx(a, b); return { b, tall: b.H * u, chest: chestOf(b) * u, head: b.head.rx * u, deep: Math.min(b.girth(0.5).rz, 1.12 * b.head.rx) * u }; };
   return l.map((a) => {
     const h = hugs.get(a.who), o = h && l.find((q) => q.who === h.with), A = size(a), B = o ? size(o) : null; if (!h || !o || !A || !B || A.b.form !== "upright" || B.b.form !== "upright") return a;
-    const d = o.x > a.x || (o.x === a.x && a.who < o.who) ? 1 : -1, stands = a.pose.hip > 150, low = stands && B.tall < A.tall * 0.86, gap = Math.max((A.head + B.head) * 1.24, (A.chest + B.chest) * 0.62 + (A.deep + B.deep) * 0.5) * 0.98, mid = (a.x + o.x) / 2, k = h.k, p = a.pose; h.low = low;
+    const d = o.x > a.x || (o.x === a.x && a.who < o.who) ? 1 : -1, stands = a.pose.hip > 150, low = stands && B.tall < A.tall * 0.86, gap = Math.max((A.head + B.head) * 1.24, (A.chest + B.chest) * 0.62 + (A.deep + B.deep) * 0.5) * 0.98 + (low || (B.tall > A.tall && A.tall < B.tall * 0.86 && o.pose.hip > 120) ? 0.045 * Math.max(A.tall, B.tall) : 0) /* (a lap and a skirt spread out round a knee) */, mid = (a.x + o.x) / 2, k = h.k, p = a.pose; h.low = low;
     const q = (u: readonly [number, number], v: readonly [number, number]): [number, number] => [mix(u[0], v[0], k), mix(u[1], v[1], k)];
-    return { ...a, x: mix(a.x, mid - (d * gap) / 2, k), y: mix(a.y, (a.y + o.y) / 2 + (A.tall < B.tall ? 14 : -6), k), face: d as 1 | -1, pose: { ...p, lean: mix(p.lean, 3, k), head: mix(p.head, 4, k), armN: q(p.armN, [40, 60]), armF: q(p.armF, [40, 60]), ...(low ? { legN: q(p.legN, [84, 2]), legF: q(p.legF, [6, -86]), hip: mix(p.hip, 128, k) } : stands ? { legN: q(p.legN, [4, 0]), legF: q(p.legF, [-5, 0]), hip: mix(p.hip, 224, k) } : {}) } };
+    return { ...a, x: mix(a.x, mid - (d * gap) / 2, k), y: mix(a.y, (a.y + o.y) / 2 + (A.tall < B.tall * 0.86 ? 64 : B.tall < A.tall * 0.86 ? -14 : A.tall < B.tall ? 14 : -6) /* (a small one stands before the lap, not in it) */, k), face: d as 1 | -1, pose: { ...p, lean: mix(p.lean, 3, k), head: mix(p.head, 4, k), armN: q(p.armN, [40, 60]), armF: q(p.armF, [40, 60]), ...(low ? { legN: q(p.legN, [84, 2]), legF: q(p.legF, [6, -86]), hip: mix(p.hip, 128, k) } : stands ? { legN: q(p.legN, [4, 0]), legF: q(p.legF, [-5, 0]), hip: mix(p.hip, 224, k) } : {}) } };
   });
 }
 /** both hands flat on the other one's back, elbows bent; called when both bodies are where they are drawn */

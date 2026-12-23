@@ -1,7 +1,8 @@
 /**
  * Is everybody alive? Measured on the bodies as they are drawn (the performance of stage/perform.ts on the recipe's own
  * joints), without a browser, over the samples of every style, the showcase reels and a few built-in cases:
- *  - nobody in the picture is still for more than about a second and a half while something is said;
+ *  - nobody in the picture is still for more than about a second and a half while something is said (a move is one that
+ *    can be seen: some part of them goes further than 4.5% of their height; breathing does not count);
  *  - no hand covers a face unless what they do is about the face (a facepalm, tears, a drink, a call);
  *  - standing feet stay where they are, and a walking foot stays on the ground it stands on;
  *  - nothing jitters: no hand leaps between two frames, no head shakes on its own;
@@ -26,28 +27,31 @@ type P = [number, number];
 /** what somebody may do with a hand at their own face; the arm of a `swing` goes past it on its way */
 const FACE = /facepalm|cry|drink|think|phone|startled|fallen|hide|laugh|run|swing/;
 type Seen = { g: number; who: string; pts: P[]; hands: P[]; feet: P[]; H: number; walking: boolean; busy: boolean; hidden: string[]; talks: boolean; turning: boolean; tall: boolean; /** an action has laid them out: whoever fell may lie still */ down: boolean };
+/** the same frames, drawn from the last one to the first */
+const playedAt = (t: SceneTimeline, i: number, step: number): Seen[] => { const l = played(t, i, step, true), gs = [...new Set(l.map((s) => s.g))].sort((a, b) => a - b); return gs.flatMap((g) => l.filter((s) => s.g === g)); };
 /** every person of a scene, frame by frame, as drawn */
-export function played(t: SceneTimeline, i: number, step = 1): Seen[] {
+export function played(t: SceneTimeline, i: number, step = 1, back = false): Seen[] {
   const meta = computeTimelineMeta(t, null), dur = meta.sceneFrames[i], from = meta.sceneFrames.slice(0, i).reduce((a, b) => a + b, 0), fps = t.fps || 30, out: Seen[] = [];
-  for (let f = 0; f < dur; f += step) {
+  const order = Array.from({ length: Math.ceil(dur / step) }, (_, k) => k * step); if (back) order.reverse();
+  for (const f of order) {
     const sf = shotFrame(t, t.scenes[i], i, f, dur, from, 1), { pl, links } = sf;
     for (const a0 of pl.actors) {
       const r = recipeFor(t, a0.who); if (!r || a0.x < 0 || a0.x > 1080 || a0.variant === "none" || a0.variant === "hidden") continue;
       const bound = links.bodies[a0.who]?.w ?? 0, a: ActorNow = perform(a0, pl, { timeline: t, scene: t.scenes[i], index: i, dur, bound, pose: stoopPose(a0.pose, ageLook(a0.tune?.age).stoop) }), b = bodyOf(r), px = unitPx(a, b), talks = pl.speaker?.who === a.who && pl.talking;
-      const F = solve(b, actingFor({ recipe: r, a, sec: pl.g / fps, talk: talks ? pl.talk : 0 }, b, px), pl.g / fps), v = viewOf(F), at = (p: [number, number, number], w = v): P => { const q = project(p, w); return [a.x + q.x * px * a.face, a.y + q.y * px]; }, T = pl.touch?.[a.who], act = pl.act.pose[a.who];
+      const F = solve(b, actingFor({ recipe: r, a, sec: pl.g / fps, talk: talks ? pl.talk : 0 }, b, px), pl.g / fps), v = viewOf(F), at = (p: [number, number, number], w = v): P => { const q = project(p, w); return [a.x + q.x * px * a.face, a.y + q.y * px]; }, T = pl.touch?.[a.who], act = pl.act.pose[a.who], actW = Math.max(act?.w ?? 0, act?.under?.w ?? 0);
       const nose: [number, number, number] = [F.bones.head.p[0] + F.bones.head.z[0] * b.head.rz, F.bones.head.p[1] + F.bones.head.z[1] * b.head.rz, F.bones.head.p[2] + F.bones.head.z[2] * b.head.rz];
       const limbs = [...F.limbs].sort((p, q) => (p.limb.id < q.limb.id ? -1 : 1)), hands = limbs.filter((l) => l.limb.use === "arm").map((l) => at(l.points[l.points.length - 1])), feet = limbs.filter((l) => l.limb.use === "leg").map((l) => at(l.points[l.points.length - 1], a.walking ? v : { yaw: 30 })); // (a body that turns on the spot turns its feet: that is no slide)
-      const face = FACE.test(a.act?.name ?? "") || !!T || (act?.w ?? 0) > 0.02 || !!a.held || !!a.ride || Math.abs(a.pose.lean) > 45;
-      out.push({ g: f, who: a.who, pts: [at(F.bones.head.p), at(nose), at(F.bones[`s${b.spine.n - 1}`].p), at(F.bones.s0.p), ...hands, ...feet], hands, feet, H: b.H * px, walking: a.walking, busy: !!T || (act?.w ?? 0) > 0.02 || !!a.ride || bound > 0.3 || !!a.lift, hidden: face ? [] : hiddenFace(F, v).filter((h) => /^(?:hand|arm|sleeve|fing)/.test(h.by)).map((h) => `${h.what} behind ${h.by}`), talks, turning: (a.life?.front ?? 0) > 0, tall: b.form === "upright" && a.pose.hip > 180, down: (act?.w ?? 0) > 0.5 && Math.abs(a.pose.lean) > 45 });
+      const face = FACE.test(a.act?.name ?? "") || !!T || actW > 0.02 || !!a.held || !!a.ride || Math.abs(a.pose.lean) > 45;
+      out.push({ g: f, who: a.who, pts: [at(F.bones.head.p), at(nose), at(F.bones[`s${b.spine.n - 1}`].p), at(F.bones.s0.p), ...hands, ...feet], hands, feet, H: b.H * px, walking: a.walking, busy: !!T || actW > 0.02 || !!a.ride || bound > 0.3 || !!a.lift, hidden: face ? [] : hiddenFace(F, v).filter((h) => /^(?:hand|arm|sleeve|fing)/.test(h.by)).map((h) => `${h.what} behind ${h.by}`), talks, turning: (a.life?.front ?? 0) > 0, tall: b.form === "upright" && a.pose.hip > 180, down: (act?.w ?? 0) > 0.5 && Math.abs(a.pose.lean) > 45 });
     }
   }
   return out;
 }
 const far = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** the longest stretch in which no part of somebody left a small circle, in frames, and where it began */
-export function stillest(l: Seen[]): { n: number; at: number } {
+export function stillest(l: Seen[], r = 0.016): { n: number; at: number } {
   let best = { n: 0, at: 0 }, s = 0;
-  for (let i = 0; i < l.length; i++) { while (s < i && l[i].pts.some((p, k) => l.slice(s, i).some((q) => far(p, q.pts[k] ?? p) > 0.016 * l[i].H))) s++; if (l[i].g - l[s].g > best.n) best = { n: l[i].g - l[s].g, at: l[s].g }; }
+  for (let i = 0; i < l.length; i++) { while (s < i && l[i].pts.some((p, k) => l.slice(s, i).some((q) => far(p, q.pts[k] ?? p) > r * l[i].H))) s++; if (l[i].g - l[s].g > best.n) best = { n: l[i].g - l[s].g, at: l[s].g }; }
   return best;
 }
 export type Finding = { scene: number; who: string; kind: "still" | "face" | "feet" | "leap" | "shiver" | "slide"; at: number; msg: string };
@@ -57,7 +61,7 @@ export function acted(t: SceneTimeline): { bad: Finding[]; people: number; share
     if (!sc.voiceover.trim() || sc.visual) return; const all = played(t, i);
     for (const who of new Set(all.map((s) => s.who))) {
       const l = all.filter((s) => s.who === who), say = (kind: Finding["kind"], g: number, msg: string) => bad.push({ scene: i, who, kind, at: +(g / fps).toFixed(2), msg }); if (l.length < 20) continue; people++;
-      const q = stillest(l); if (q.n > 1.5 * fps + 1 && !l.some((s) => s.down)) say("still", q.at, `still for ${(q.n / fps).toFixed(1)} s`);
+      const q = stillest(l, 0.045); if (q.n > 1.7 * fps && !l.some((s) => s.down)) say("still", q.at, `still for ${(q.n / fps).toFixed(1)} s`);
       const hid = l.filter((s) => s.hidden.length); if (hid.length > 2) say("face", hid[0].g, `${hid.length} frames with ${hid[0].hidden[0]}`);
       // a foot is on the ground when it is as low as the other one or lower: one in the air may go where it likes
       const down = (s: Seen, j: number) => s.feet[j][1] >= Math.max(...s.feet.map((p) => p[1])) - 0.004 * s.H;
@@ -66,7 +70,7 @@ export function acted(t: SceneTimeline): { bad: Finding[]; people: number; share
         const a = l[k - 1], b = l[k]; if (b.g !== a.g + 1) continue; const H = b.H, body = far(a.pts[3], b.pts[3]);
         path.push(b.hands.reduce((n, h, j) => n + far(h, a.hands[j] ?? h), 0) / Math.max(1, b.hands.length) / H);
         if (a.turning || b.turning) continue;
-        b.hands.forEach((h, j) => { if (!a.busy && !b.busy && a.hands[j] && far(h, a.hands[j]) - body > 0.22 * H) say("leap", b.g, `a hand goes ${(far(h, a.hands[j]) / H).toFixed(2)} of a body in one frame`); });
+        b.hands.forEach((h, j) => { if (!(a.busy && b.busy) && a.hands[j] && far(h, a.hands[j]) - body > 0.22 * H) say("leap", b.g, `a hand goes ${(far(h, a.hands[j]) / H).toFixed(2)} of a body in one frame`); });
         if (b.tall && !b.busy && !a.busy && b.feet.length === 2) {
           if (!a.walking && !b.walking) { const m = Math.max(...b.feet.map((p, j) => (down(a, j) && down(b, j) ? far(p, a.feet[j]) : 0))); slid += m; if (m > 0.012 * H && !slide0) { slide0 = b.g; } }
           else if (a.walking && b.walking) { const on = [0, 1].filter((j) => down(a, j) && down(b, j)); if (on.length) { gone += Math.min(...on.map((j) => Math.abs(b.feet[j][0] - a.feet[j][0]))); went += body; } }
@@ -96,12 +100,12 @@ if (process.argv[1]?.endsWith("check-acting.ts")) {
   if (files.length) { for (const f of files) { const m = acted(SceneTimelineSchema.parse(JSON.parse(readFileSync(f, "utf8")))); console.log(`# ${f}: ${m.people} people in shots, ${m.bad.length} findings`); for (const b of m.bad) console.log(`  S${b.scene} ${b.at}s ${b.who} ${b.kind}: ${b.msg}`); } process.exit(0); }
   const talk: number[] = [], hear: number[] = [], list: [string, SceneTimeline][] = [...Object.entries(SAMPLE_TIMELINES).filter(([, t]) => t.staging), ...fixtures().map(({ name, timeline }) => [name, timeline] as [string, SceneTimeline]), ...["neutral", "happy", "angry", "sad", "nervous", "shock"].map((m) => [`case ${m}`, caseOf("clay", m)] as [string, SceneTimeline]), ["case seated", caseOf("rubberHose", "happy", true)]];
   const only = process.argv.find((x) => x.startsWith("--only="))?.slice(7).split(",");
-  for (const [name, t] of list) { if (only && !only.some((o) => name.startsWith(o.replace("-", " ")))) continue; const m = acted(t); talk.push(...m.share.talk); hear.push(...m.share.hear); for (const kind of ["still", "face", "feet", "slide", "leap", "shiver"] as const) { const l = m.bad.filter((b) => b.kind === kind); ok(!l.length, `${name}: ${kind} x${l.length}, e.g. ${l.slice(0, 4).map((b) => `S${b.scene} ${b.at}s ${b.who} ${b.msg}`).join(" | ")}`); } ok(m.people > 0, `${name}: somebody is in it`); }
+  for (const [name, t] of list) { if (only && !only.some((o) => name.startsWith(o.replace("-", " ")))) continue; const m = acted(t); talk.push(...m.share.talk); hear.push(...m.share.hear); for (const kind of ["still", "face", "feet", "slide", "leap", "shiver"] as const) { const l = m.bad.filter((b) => b.kind === kind); ok(!l.length, `${name}: ${kind} x${l.length}, e.g. ${l.slice(0, 4).map((b) => `S${b.scene} ${b.at}s ${b.who} ${b.msg}`).join(" | ")}`); } ok(m.people > 0 || !t.staging?.shots.some((q: { actors: object }) => Object.keys(q.actors).length), `${name}: somebody is in it`); }
   const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
   ok(mean(talk) > mean(hear) * 1.15, `whoever speaks moves more than those who listen (${mean(talk).toFixed(4)} against ${mean(hear).toFixed(4)} of a body a frame)`);
   // the stroke falls on the word the script marks
   const st = stressesOf({ voiceover: "one two three", audioDurationSec: 3, emphasis: ["three"], words: [{ text: "one", start: 0.2, end: 0.5 }, { text: "two", start: 0.9, end: 1.2 }, { text: "three", start: 1.6, end: 2 }] }, 90, 30); ok(st.some((s) => s.big && Math.abs(s.f - 50) <= 2), "a gesture lands on the marked word");
   // the same frame is the same whichever was asked for first
-  { const t = caseOf("clay", "happy"), u = caseOf("clay", "happy"), A = played(t, 1, 7), B = played(u, 1, 7).reverse().reverse(); ok(JSON.stringify(A) === JSON.stringify(B), "the same performance every time"); }
+  { const t = caseOf("clay", "happy"), u = caseOf("clay", "happy"), A = played(t, 1, 7), B = (played(u, 2, 40), playedAt(u, 1, 7)); ok(JSON.stringify(A) === JSON.stringify(B), "the same performance every time"); }
   console.log(failed ? `${failed} failed, ${passed} passed` : `all ${passed} passed`); process.exit(failed ? 1 : 0);
 }

@@ -3,6 +3,7 @@ import type { Mood, Pose } from "../stage/rig";
 import { bodyOf, type Body, type Limb } from "./body";
 import { ID, add, along, at, bend, clamp, cross, dist, into, len, links, mix, mix3, moved, mul, rad, scaled, smooth, sub, turned, unit, way, wordsOf, type P3, type Xf } from "./math";
 import type { Attach, Recipe } from "./schema";
+import { strike as strikeOf } from "../stage/strike";
 import { boundsOf, groupsOf } from "./view";
 
 /**
@@ -49,6 +50,10 @@ export type Acting = {
   seat?: number;
   /** the stage's pose, its upper body and head (rig.tsx): degrees, near = the character's right */
   pose?: Pose;
+  /** a thing that has just come (it is in `hold` too) or just gone: how much the arm carries of it, 0..1 */
+  grip?: { what: string; k: number };
+  /** a step to the side, to make room: how far in all (grown-ups, the way it faces) and how much of it is done */
+  aside?: { d: number; u: number };
   /** walking: how far it has come, in grown-ups, along its way (feet stay planted on it), and 0..1 how much of a walk it is */
   walk?: { dist: number; k?: number; run?: boolean; /** steps so far (2 to one), and how far two of them go, when the whole way is known */ cyc?: number; stride?: number; /** 1..0 the feet come together at the end of a way that was not a whole number of steps */ gather?: number };
   mood?: Mood; /** 0..1 */ talk?: number; look?: [number, number]; blink?: boolean;
@@ -60,7 +65,7 @@ export type Acting = {
   /** riding: feet on pedals or a footboard, in the body's space (the hands on the bar are `reach`), and how far back on the seat a big belly sits */
   ride?: { rests?: [P3, P3]; back?: number };
   /** what the body does under the pose (stage/perform.ts), in body heights and degrees: the hips over the planted feet, the trunk to its left, the head to its left, how far it is turned to face us */
-  life?: { x: number; z: number; dip: number; roll: number; turn: number; front: number; side?: number; /** hands held clear of the body: out, up and forward from the shoulder in arm lengths */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next */ strike?: { from: Pose; to: Pose; k: number } };
+  life?: { x: number; z: number; dip: number; roll: number; turn: number; front: number; side?: number; /** hands held clear of the body: out, up and forward from the shoulder in arm lengths */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next */ strike?: { from: Pose; to: Pose; k: number; /** how much of `to` the pose already has, when it is not told by k */ e?: number }; /** which hand an act is done with is settled by the act, on the way down from it too */ hand?: { by: Pose; k: number }; /** the arms in the frames around this one, the middle one now */ near?: { armN: [number, number]; armF: [number, number] }[] };
   /** off the ground by this much */
   lift?: number;
 };
@@ -157,10 +162,13 @@ function frame(b: Body, a: Acting, time: number): Frame {
   // ... and so does somebody too round for the near hand to come out in front of the belly: it points with the far one
   const otherOf = (posed: Pose) => { const rests = restsOf(posed); return rests * (free && b.carried.some((c) => c.grasper === 0) && !b.carried.some((c) => c.grasper === 1) ? smooth(12, 46, Math.max(Math.abs(posed.armN[0]), Math.abs(posed.armN[1]) - 30)) : free && up && !b.carried.length && b.stout ? smooth(12, 46, posed.armN[0]) * (1 - smooth(112, 135, Math.max(...posed.armN))) : 0); };
   // (which hand it is goes with the act, not with where the arm is on its way: it never changes over in the middle)
-  const st = a.life?.strike, other = st ? mix(otherOf(st.from), otherOf(st.to), smooth(0, 1, st.k)) : otherOf(posed);
+  const st = a.life?.strike, other = st ? mix(otherOf(st.from), otherOf(st.to), smooth(0, 1, st.k)) : a.life?.hand ? mix(otherOf(posed), otherOf(a.life.hand.by), a.life.hand.k) : otherOf(posed);
   const two2 = (p: readonly number[], q: readonly number[], k: number): [number, number] => [mix(p[0], q[0], k), mix(p[1], q[1], k)];
   const keepsLow = (i: 0 | 1) => b.carried.some((c) => c.grasper === i) && !a.hold?.some((q) => (q.by ?? 0) === i), hang = (p: Pose): Pose => ({ ...p, armN: keepsLow(0) ? two2(p.armN, STAND.armN, armBusy(p.armN)) : p.armN, armF: keepsLow(1) ? two2(p.armF, STAND.armF, armBusy(p.armF)) : p.armF });
-  const pose: Pose = hang(other ? { ...posed, armN: two2(posed.armN, STAND.armN, other), armF: two2(posed.armF, posed.armN, other) } : posed);
+  const ready = (p: Pose): Pose => hang(other ? { ...p, armN: two2(p.armN, STAND.armN, other), armF: two2(p.armF, p.armN, other) } : p), pose = ready(posed);
+  // on the way between two poses a hand goes from its place in the one to its place in the other. (Angles half way between folded arms
+  // and a shrug say something else altogether, and the hand would leap there and back.) What was laid over the pose goes along
+  const ways = st && up && free ? (() => { const e = st.e ?? strikeOf(st.k), mid = (k: "armN" | "armF"): [number, number] => two2(st.from[k], st.to[k], e), over = (q: Pose): Pose => { const m = (k: "armN" | "armF"): [number, number] => { const c = mid(k); return [q[k][0] + posed[k][0] - c[0], q[k][1] + posed[k][1] - c[1]]; }; return ready({ ...posed, finger: q.finger, armN: m("armN"), armF: m("armF") }); }; return { a: over(st.from), b: over(st.to), k: smooth(0, 1, st.k) }; })() : null;
   const g = GAIT[r.movement.walk], stride = strideOf(b), wk = a.walk ? clamp(a.walk.k ?? 1) * (1 - down) : 0, run = a.walk?.run ? 1 : 0;
   const planned = a.walk?.cyc !== undefined && !!a.walk.stride, cyc = planned ? a.walk!.cyc! + (run ? 0.42 : g.duty) / 2 : a.walk ? a.walk.dist / (stride * (1 + 0.5 * run)) : 0, turn = Math.sin(cyc * Math.PI * 2);
   const seed = (r.seed % 97) / 9, tt = time * r.movement.speed;
@@ -264,6 +272,11 @@ function frame(b: Body, a: Acting, time: number): Frame {
         to = [l.stand[0], Math.max(l.stand[1] + jump, standY - fy + (total - (ADULT.thigh + ADULT.shin) * S)), l.stand[2] + fz * 0.8];
         if (A[1] < -20) pole = [l.side * 0.2, 0.2, 1];
         // one knee: the front foot is planted ahead of the belly with the knee bent over it, the other knee is on the ground and its foot behind
+        if (a.aside && !kneel) {
+          // a step to the side: the foot on that side goes first and the other one after it; each is set down and stays there while the body comes over it
+          const n = Math.max(1, Math.round(Math.abs(a.aside.d) / (0.42 * H))), w = a.aside.u * n, i = Math.min(n - 1, Math.floor(w)), on = clamp((w - i) * 2 - (l.side * a.aside.d > 0 ? 0 : 1)), off = ((i + smooth(0.14, 0.86, on)) / n - a.aside.u) * a.aside.d;
+          to = add(to, [off * Math.cos(rad(30)), Math.sin(Math.PI * on) * 0.05 * H, off * Math.sin(rad(30))]);
+        }
         if (kneel > 0.01) { const G = b.girth(0.2), front = pose.legF[1] < pose.legN[1] ? l.side < 0 : l.side > 0, s: P3 = front ? [l.side * Math.max(Math.abs(l.at[0]) * 1.25, l.r0), l.stand[1], Math.max(G.rz + G.cz + l.end * 0.9, total * 0.52)] : [l.stand[0], l.end * 0.7, -total * 0.5]; to = mix3(to, s, kneel); pole = mix3(pole, front ? [l.side * 0.35, 1, 0.7] : [l.side * 0.1, -1, 0.9], kneel); }
       }
       if (wk) {
@@ -325,14 +338,15 @@ function frame(b: Body, a: Acting, time: number): Frame {
   };
 
   // ───── arms ─────
-  const can = solveFig({ ...pose, hip: BASE_HIP }, ADULT), arms = b.limbs.filter((l) => l.use === "arm");
-  const holds = (a.hold ?? []).map((q, i) => ({ ...q, by: (q.by ?? (i === 0 ? 0 : 1)) as 0 | 1 }));
+  const nears = !ways && up && a.life?.near ? a.life.near.map((q) => ready({ ...posed, ...q })) : null;
+  const canOf = (p: Pose) => solveFig({ ...p, hip: BASE_HIP }, ADULT), can0 = canOf(pose), wayA = ways && canOf(ways.a), wayB = ways && canOf(ways.b), canN = nears?.map(canOf), arms = b.limbs.filter((l) => l.use === "arm");
+  const holds0 = a.hold ?? [], holds = holds0.map((q, i) => ({ ...q, by: (q.by ?? (i === 0 ? 0 : 1)) as 0 | 1 }));
   const HR = BASE.headR;
   // a head turned to look at something: "beside it" and "behind it" are still said by the way the body stands, or a raised hand would land on the face
   const beside: Xf = a.lookAt ? { ...headX, x: last.x, z: last.z } : headX;
   /** the stage's hand, re-told on this body */
-  const handFor = (l: Limb, root: P3): { to: P3; pole: P3; busy: number } => {
-    const near = l.side <= 0, sh = near ? can.shN : can.shF, ha = near ? can.haN : can.haF, A = near ? pose.armN : pose.armF, arm = l.seg.reduce((x, y) => x + y, 0), s = near ? -1 : 1;
+  const handFor = (l: Limb, root: P3, pose1: Pose = pose, can = can0): { to: P3; pole: P3; busy: number } => {
+    const near = l.side <= 0, sh = near ? can.shN : can.shF, ha = near ? can.haN : can.haF, A = near ? pose1.armN : pose1.armF, arm = l.seg.reduce((x, y) => x + y, 0), s = near ? -1 : 1;
     const full = ADULT.upper + ADULT.fore, fz = (ha.x - sh.x) / full, fy = -(ha.y - sh.y) / full, raised = clamp((fy + 0.7) / 1.4), busy = Math.max(smooth(24, 60, Math.abs(A[0])), smooth(40, 80, Math.abs(A[1])));
     const g1 = b.girth(0.5), hang = Math.max(0.1, (g1.rx - Math.abs(root[0]) + l.r1) / arm);
     // (an arm held straight out goes forward from its shoulder, not to the side)
@@ -350,12 +364,20 @@ function frame(b: Body, a: Acting, time: number): Frame {
     // hands on hips, arms folded: said by the forearms going the other way from the upper arms
     // (by degrees: an arm on its way there or back never jumps)
     const cross0 = Math.sign(Math.sin(rad(A[0]))) !== Math.sign(Math.sin(rad(A[1]))) ? smooth(8, 30, Math.abs(A[0])) * smooth(8, 30, Math.abs(A[1])) * (1 - smooth(90, 108, Math.abs(A[1]))) : 0;
-    const folded = Math.sign(pose.armN[1]) !== Math.sign(pose.armF[1]) ? smooth(12, 56, Math.abs(pose.armN[1])) * smooth(12, 56, Math.abs(pose.armF[1])) : 0;
+    const folded = Math.sign(pose1.armN[1]) !== Math.sign(pose1.armF[1]) ? smooth(12, 56, Math.abs(pose1.armN[1])) * smooth(12, 56, Math.abs(pose1.armF[1])) : 0;
     if (cross0 && up) { const G = b.girth(0.12), f = bones.s0; to = mix3(to, at(f, [s * (G.rx + l.end * 0.4), 0.12 * L, G.cz * 0.5]), cross0 * (1 - folded)); pole = mix3(pole, [s, 0, -0.35], cross0 * (1 - folded)); }
     if (folded && up) { const u = 0.62, G = b.girth(u), f = bones[`s${Math.min(b.spine.n - 1, Math.floor(u * b.spine.n))}`]; to = mix3(to, at(f, [-s * G.rx * 0.45, (u * b.spine.n % 1) * b.spine.seg + (near ? 0.03 : -0.01) * H, G.cz + G.rz + l.end]), folded); pole = mix3(pole, [s, -0.6, 0.1], folded); }
     // hands that meet, meet: a clap, a book held in both
     const both = (1 - smooth(20, 62, Math.hypot(can.haN.x - can.haF.x, can.haN.y - can.haF.y))) * smooth(0.15, 1, busy) * (1 - near0); if (both > 0) to = [mix(to[0], s * (l.end * 1.15), 0.92 * both * (1 - folded)), to[1], to[2]];
     return { to, pole, busy };
+  };
+  // an arm thrown up goes up BESIDE the head, never across the face (a hand on the face is folded back much further)
+  const flingOf = (l: Limb, root: P3, to: P3, pole: P3, pose1: Pose = pose): { to: P3; pole: P3 } => {
+    const flung = (l.side < 0 ? pose1.armN : pose1.armF), total = l.seg.reduce((x, y) => x + y, 0); { const w = smooth(78, 140, flung[0]) * (1 - smooth(222, 240, flung[1])) * (1 - smooth(3.4, 5.4, dist(to, headX.p) / h)); const fin = l.side < 0 ? clamp(pose1.finger ?? 0) * smooth(70, 95, flung[0]) : 0; if (w > 0 || fin > 0) { // (an open V: out past the head and the hair, as high as the arm goes; a bent old back raises them less)
+        const vx = Math.max(b.head.rx * 1.35 + l.end * 1.8, Math.abs(root[0]) + total * 0.52), vy = Math.sqrt(Math.max(0.09 * total * total, (total * 0.95) ** 2 - (vx - Math.abs(root[0])) ** 2)) * (hunch > 0.12 ? 0.55 : 1); let side = at(beside, [l.side * vx, clamp(root[1] + vy - headX.p[1], -h * 1.2, h * 1.7), -b.head.rz * 0.1 + l.side * total * 0.5]); // (one a little behind, one before: turned to the side the V is still open, with no hand over the face)
+        // one finger for all to see: as far out as clears the head, and from there as high as the arm goes
+        if (fin > 0) { const x = headX.p[0] + l.side * (b.head.rx * 1.3 + l.end * 1.2), z = root[2] - b.head.rz * 0.35, far = Math.min(total * 1.12, Math.hypot(x - root[0], z - root[2]) + total * 0.8), up2 = Math.sqrt(Math.max(0.1 * total * total, far * far - (x - root[0]) ** 2 - (z - root[2]) ** 2)); side = mix3(side, [x, root[1] + up2, z], fin); } to = mix3(to, side, Math.max(w, fin)); pole = mix3(pole, [l.side, -0.5, -0.4], Math.max(w, fin)); } }
+    return { to, pole };
   };
   const swing = (l: Limb): P3 => [0, 0, Math.sin((cyc + (l.side < 0 ? 0.5 : 0)) * Math.PI * 2) * 0.42 * g.arms * (1 + 0.6 * run)];
   arms.forEach((l, i) => {
@@ -371,25 +393,29 @@ function frame(b: Body, a: Acting, time: number): Frame {
       if (want) to = mix3(to, want.to, clamp(want.k ?? 1));
       busy = open;
     } else {
-      const q = handFor(l, root); to = q.to; pole = q.pole; busy = q.busy;
+      let q = handFor(l, root);
+// (each of them clear of the body: what lies between the front of a belly and its side goes round it)
+      const endOf = (p: Pose, c: typeof can0) => { const h = handFor(l, root, p, c), e = b.head.onBody || want || lying || holds.length ? h : { ...h, ...flingOf(l, root, h.to, h.pole, p) }; return { ...e, to: outOf(e.to, l.end * 0.8, l.side || -1, true) }; };
+      if (ways && wayA && wayB && i < 2) { const A = endOf(ways.a, wayA), B = endOf(ways.b, wayB); q = { to: mix3(A.to, B.to, ways.k), pole: mix3(A.pole, B.pole, ways.k), busy: mix(A.busy, B.busy, ways.k) }; }
+      else if (nears && canN && i < 2) { const m = (nears.length - 1) / 2; let sum = 0; q = { to: [0, 0, 0], pole: [0, 0, 0], busy: 0 }; nears.forEach((p, n) => { const w = m + 1 - Math.abs(n - m), e = endOf(p, canN[n]); sum += w; q.to = add(q.to, mul(e.to, w)); q.pole = add(q.pole, mul(e.pole, w)); q.busy += e.busy * w; }); q = { to: mul(q.to, 1 / sum), pole: mul(q.pole, 1 / sum), busy: q.busy / sum }; }
+      to = q.to; pole = q.pole; busy = q.busy;
       if (i >= 2) { to = add(root, [l.side * total * 0.55, -total * 0.62, total * 0.35 + Math.sin(tt * 2 + i) * 0.03 * H]); busy = 0; }
       if (wk) to = add(to, mul(swing(l), total * wk * (1 - busy)));
       if (a.talk && busy < 0.3 && !wk && !life) { const big = { small: 0.1, big: 0.34, stiff: 0.03, nervous: 0.16, proud: 0.2, shy: 0.05, sly: 0.14, warm: 0.2 }[r.movement.talk]; const k = (0.5 + 0.5 * Math.sin(tt * 3.1 + i * 1.9 + seed)) * big; to = add(to, [l.side * k * total * 0.4, k * total * 1.5, k * total * 1.5]); }
       if ((seated || onGround) && busy < 0.75 && up) { const lap: P3 = [l.side * Math.max(Math.abs(l.at[0]) * 0.55, l.end), rootY + Math.max(legR, 0.02 * H) + l.end * 0.7, Math.min(g0.rz + total * 0.45, total * 0.8)]; to = mix3(to, lap, Math.max(seated, onGround) * (1 - smooth(0.55, 0.95, Math.max(0, ((l.side < 0 ? pose.armN[1] : pose.armF[1]) - 62) / 40)))); }
       if (lying && up) to = mix3(to, [l.side * (b.girth(0.5).rx + l.end), rootY, -L * 0.25], lying * (busy > 0.95 ? 0 : 1));
-      if ((hold || b.carried.some((c) => c.grasper === i)) && busy < 0.5 && !want && !lying) {
+      const gone = a.grip && !holds.length && i === 0 && !b.carried.some((c) => c.grasper === 0) ? { what: a.grip.what, size: undefined } : undefined;
+      if ((hold || gone || b.carried.some((c) => c.grasper === i)) && busy < 0.65 && !want && !lying) {
+        const to0 = to;
         // something in a hanging hand is held up in front, clear of the leg; a bag hangs
-        if (!hold && TALL.test(b.carried.find((c) => c.grasper === i)!.what)) { const k = b.recipe.carried.find((c) => c.at === (i ? "grasper2" : "grasper"))!.size * H; to = [l.side * (b.girth(0.2).rx + l.end * 1.6), (seated ? -seat : 0) + clamp(k * 0.62, 0.1 * H, root[1] + 0.04 * H), total * 0.42]; }
-        else { const word = hold?.what ?? b.carried.find((c) => c.grasper === i)!.what, hangs = HANGS.test(word), size = hold?.size ?? 0.15;
+        if (!hold && !gone && TALL.test(b.carried.find((c) => c.grasper === i)!.what)) { const k = b.recipe.carried.find((c) => c.at === (i ? "grasper2" : "grasper"))!.size * H; to = [l.side * (b.girth(0.2).rx + l.end * 1.6), (seated ? -seat : 0) + clamp(k * 0.62, 0.1 * H, root[1] + 0.04 * H), total * 0.42]; }
+        else { const word = hold?.what ?? gone?.what ?? b.carried.find((c) => c.grasper === i)!.what, hangs = HANGS.test(word), size = hold?.size ?? 0.15;
         if (!hangs) to = add(root, [l.side * Math.min(0.3 * total + 0.02, size * 0.3 + b.girth(0.6).rx * 0.25), -total * (seated ? 0.35 : 0.42), total * (up ? 0.62 : 0.7) + size * 0.15]); }
+        to = mix3(to0, to, (1 - smooth(0.4, 0.65, busy)) * (hold || gone ? a.grip?.k ?? 1 : 1));
       }
       // what is held up to be looked at (a phone, a letter) stays under the chin and out in front; only a cup or a call goes to the face
       if (holds.length && up && !b.head.onBody && !want && !lying && i < 2) { const q2 = l.side < 0 ? pose.armN : pose.armF, w = smooth(40, 90, q2[1]) * (1 - smooth(132, 150, q2[1])) * (1 - smooth(60, 100, q2[0])); if (w > 0) { const size = hold?.size ?? holds[0].size ?? 0.15, chin = headX.p[1] - h, y = Math.max(chin - size * 1.05 - l.end * 0.5, rootY + Math.max(legR, 0.02 * H) + l.end), G = b.girth(0.4); to = mix3(to, [l.side * Math.min(Math.abs(l.at[0]) * 0.7, total * 0.35), Math.min(to[1], y), Math.max(to[2], G.cz + G.rz + l.end * 1.4, headX.p[2] + b.head.rz * 0.35)], w); pole = mix3(pole, [l.side * 0.5, -1, -0.5], w); } }
-      // an arm thrown up goes up BESIDE the head, never across the face (a hand on the face is folded back much further)
-      const flung = (l.side < 0 ? pose.armN : pose.armF); if (up && !b.head.onBody && !want && !lying && i < 2) { const w = smooth(78, 140, flung[0]) * (1 - smooth(222, 240, flung[1])) * (1 - smooth(3.4, 5.4, dist(to, headX.p) / h)); const fin = l.side < 0 ? clamp(pose.finger ?? 0) * smooth(70, 95, flung[0]) : 0; if (w > 0 || fin > 0) { // (an open V: out past the head and the hair, as high as the arm goes; a bent old back raises them less)
-        const vx = Math.max(b.head.rx * 1.35 + l.end * 1.8, Math.abs(root[0]) + total * 0.52), vy = Math.sqrt(Math.max(0.09 * total * total, (total * 0.95) ** 2 - (vx - Math.abs(root[0])) ** 2)) * (hunch > 0.12 ? 0.55 : 1); let side = at(beside, [l.side * vx, clamp(root[1] + vy - headX.p[1], -h * 1.2, h * 1.7), -b.head.rz * 0.1 + l.side * total * 0.5]); // (one a little behind, one before: turned to the side the V is still open, with no hand over the face)
-        // one finger for all to see: as far out as clears the head, and from there as high as the arm goes
-        if (fin > 0) { const x = headX.p[0] + l.side * (b.head.rx * 1.3 + l.end * 1.2), z = root[2] - b.head.rz * 0.35, far = Math.min(total * 1.12, Math.hypot(x - root[0], z - root[2]) + total * 0.8), up2 = Math.sqrt(Math.max(0.1 * total * total, far * far - (x - root[0]) ** 2 - (z - root[2]) ** 2)); side = mix3(side, [x, root[1] + up2, z], fin); } to = mix3(to, side, Math.max(w, fin)); pole = mix3(pole, [l.side, -0.5, -0.4], Math.max(w, fin)); } }
+      if (up && !b.head.onBody && !want && !lying && i < 2 && !((ways || nears) && !holds.length)) { const q = flingOf(l, root, to, pole); to = q.to; pole = q.pole; }
       // a gesture in the air beside the body (stage/perform.ts); a hand that carries its own thing leaves it to the other
       const airy = life?.hands, mine = i < 2 && !want && !lying && !b.carried.some((c) => c.grasper === i) ? airy?.find((q) => q.by === i) ?? (b.carried.some((c) => c.grasper === 1 - i) ? airy?.find((q) => q.by !== i) : undefined) : undefined;
       if (mine) { const R0 = total * 0.96; to = mix3(to, [root[0] + l.side * Math.max(mine.to[0] * R0, l.end), root[1] + mine.to[1] * R0, root[2] + mine.to[2] * R0], mine.k); pole = mix3(pole, [l.side * 0.7, -0.9, -0.25], clamp(mine.k)); }

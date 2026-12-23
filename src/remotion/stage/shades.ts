@@ -1,5 +1,5 @@
 import type { Thing } from "../schema";
-import { FLOOR, W, type Placed } from "./catalog";
+import { FLOOR, H, W, type Placed } from "./catalog";
 import { blendPose, POSES, walkPose, type Pose } from "./rig";
 import type { ActorNow } from "./play";
 import type { GlassKey, ShadeDoes, ShadeKey } from "./types";
@@ -50,10 +50,21 @@ export function shadeAct(does: ShadeDoes, age: number, fps: number, base: Pose):
 export type ShadeCast = { wall: boolean; lamp: number };
 export function shadeCast(placed: readonly Placed[], indoor: boolean): ShadeCast { const l = placed.find((p) => p.kind === "lamp"); return { wall: indoor, lamp: l ? l.x + l.w / 2 : 150 }; }
 /** per px of height: how far a shadow goes across and towards us. A second one goes its own way. */
-export function shadeSlope(c: ShadeCast, x: number, i: number, n: number): { sx: number; sy: number } {
-  const side = x >= c.lamp ? 1 : -1, room = side > 0 ? W - x : x, long = clamp((room + 60) / 620, 0.35, 0.85);
-  if (n < 2) return { sx: side * long, sy: 0.4 };
-  return i === 0 ? { sx: side * Math.min(0.8, long), sy: 0.36 } : { sx: -side * 0.52, sy: 0.46 };
+export function shadeSlope(c: ShadeCast, x: number, i: number, n: number, y = 1610, tall = 720): { sx: number; sy: number } {
+  // (all of it is in the picture, a lifted hand too: what a shadow does is seen at its far end)
+  const far = tall * 1.12, fit = (s: 1 | -1) => ({ sx: s * clamp((s > 0 ? W - 70 - x : x - 70) / far, 0.3, 0.95), sy: clamp((H - 90 - y) / far, 0.16, 0.42) }), side = x >= c.lamp ? 1 : -1;
+  if (n < 2) return fit(side);
+  // the second, the one with a will of its own, goes where there is most room
+  const roomy = x > W / 2 ? -1 : 1; return fit(i === 0 ? (-roomy as 1 | -1) : roomy);
+}
+/** whoever sits up on a branch or a roof under the sky throws a shadow on the ground below; nobody's own falls beside theirs */
+export function shadeCasters(actors: readonly ActorNow[], wall: boolean): ActorNow[] {
+  return actors.filter((a) => !a.thingPx && a.variant !== "none" && a.variant !== "hidden" && !a.spot.startsWith("off")).flatMap((a) => (a.layer === "floor" && !a.lift && (wall || a.y > FLOOR + 150) ? [a] : !wall && /\.(?:branch2?|top|roof)$/.test(a.spot) && !a.walking ? [{ ...a, y: FLOOR + 330, layer: "floor" as const, spot: "below", lift: undefined, held: null } as ActorNow] : []));
+}
+/** where a shadow with no owner falls: in a row with the shadows from up there, else where nobody stands */
+export function shadeFree(stands: readonly ActorNow[]): number {
+  const up = stands.filter((a) => a.spot === "below").map((a) => a.x); if (up.length) { const r = Math.max(...up) + 190; return r < W - 200 ? r : Math.max(110, Math.min(...up) - 190); }
+  return [820, 260, 540, 960, 120].sort((p, q) => Math.min(400, ...stands.map((a) => Math.abs(a.x - q))) - Math.min(400, ...stands.map((a) => Math.abs(a.x - p))))[0];
 }
 /** a shadow on a wall stands a step beside its owner, a little bigger than they are */
 export const WALL_SHADE = { k: 1.16, dx: 150, foot: FLOOR + 34 };

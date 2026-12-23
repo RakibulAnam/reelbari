@@ -228,7 +228,7 @@ export const place: PlaceHand = {
       <Page />
       {o.outdoor && L.dark > 0.55 ? <NightSky /> : null}
       {/* an evening or a dawn: a few warm swashes over where the sun goes down; a grey day the same in blue */}
-      {o.outdoor && L.dark <= 0.55 && L.day.sun < 0.55 && L.wx.cloud < 0.6 ? <g>{mark(swash(-40, 1120, 880, 300, 5, 90), "#ffc48c", 52, 0.4)}{mark(swash(60, 1000, 700, 130, 9, 90), "#f9b3c4", 40, 0.34)}</g> : null}
+      {o.outdoor && L.dark <= 0.55 && L.day.sun < 0.55 && L.wx.cloud < 0.6 ? <g>{mark(swash(-40, 1120, 880, 300, 5, 90), L.day.hour < 12 ? "#ffe89a" : "#ffc48c", 52, 0.4)}{mark(swash(60, 1000, 700, 130, 9, 90), L.day.hour < 12 ? "#b8dcf4" : "#f9b3c4", 40, 0.34)}</g> : null}
       {o.outdoor && L.wx.cloud >= 0.6 && L.dark <= 0.55 ? <g>{mark(swash(-80, 1160, 80, 640, 13, 120), "#b9c5e4", 60, 0.38)}</g> : null}
     </g>
   ),

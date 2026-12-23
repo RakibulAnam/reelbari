@@ -89,14 +89,38 @@ export function tooHigh(actors: readonly ActorNow[], who: string, target: string
   if (!UP_THERE.test(target)) return false; const a = actors.find((q) => q.who === who), b = actors.find((q) => q.who === target.split(".")[0]); if (!a?.at || !b?.at || a === b) return false;
   return !!b.at.bowed || b.y + b.at.head.y < a.y + a.at.top.y;
 }
-/** ... and the tall one bends down to it, instead of a short arm stretched across its owner's own face */
-export function bow(t: SceneTimeline, actors: ActorNow[], touch: Record<string, { target?: string; k?: number }> | undefined, sec: number): ActorNow[] {
-  if (!touch) return actors; let out = actors;
+/** a free body on its own two feet, that can go down on a knee */
+const upOnFeet = (a: ActorNow, r: Recipe): boolean => !!a.at && bodyOf(r).form === "upright" && !a.ride && !a.lift && !a.thingPx && !a.walking && a.layer === "floor" && a.pose.hip > 150 && Math.abs(a.pose.lean) < 32;
+/**
+ * ... and the tall one comes down to it, instead of a short arm stretched across its owner's own face, or a long one let
+ * hang at a child's forehead: on one knee when a head or more is between the two faces, with a bend of the back for the
+ * rest. A whisper is said into the ear: whoever has a free hand at another one's ear bends their head to it.
+ */
+export function bow(t: SceneTimeline, actors: ActorNow[], touch: Record<string, { target?: string; k?: number; part?: string }> | undefined, sec: number): ActorNow[] {
+  if (!touch) return actors; let out = actors; const solid = MODELLED.has(t.template); /* (a modelled body bends in the round, and is looked down on: half as deep reads the same) */
   for (const [who, q] of Object.entries(touch)) {
-    const k = Math.min(1, q.k ?? 1); if (k < 0.02 || !q.target || !tooHigh(actors, who, q.target)) continue; const b = actors.find((x) => x.who === q.target!.split(".")[0])!, r = recipeFor(t, b.who); if (!r || b.ride || b.lift || b.pose.hip < 60) continue;
-    const a0 = actors.find((x) => x.who === who)!, gap = a0.y + a0.at!.chin.y - b.y - b.at!.head.y, deep = Math.min(46, 24 + (Math.max(0, gap) / Math.max(1, -b.at!.top.y)) * 60); // the taller, the deeper
-    const c = { ...b, pose: { ...b.pose, lean: b.pose.lean + deep * k, head: b.pose.head + 8 * k }, look: [b.look[0], b.look[1] + (0.6 - b.look[1]) * k] as ActorNow["look"] };
-    try { const d = { ...c, at: { ...spotsOf(c, r, sec), bowed: true } }; out = out.map((x) => (x === b ? d : x)); } catch { /* stands as it did */ }
+    const k = Math.min(1, q.k ?? 1); if (k < 0.02 || !q.target || q.part === "graspers" || q.target.startsWith("self.")) continue;
+    // a hand to a hand is an arm's length: whoever stands on the floor keeps their head clear of the other one's (somebody up on a bench is not spaced by spread)
+    if (/\.(?:hand|handF|front|hip|sleeve|pocket)$/.test(q.target)) { const a = out.find((x) => x.who === who), b = out.find((x) => x.who === q.target!.split(".")[0]), free = (x: ActorNow) => !x.ride && !x.lift && !x.thingPx && !x.walking && x.layer === "floor" && x.pose.hip > 100 && !/\.(?:top|sit|lie|seat)/.test(x.spot); if (!a?.at || !b?.at || a === b) continue; const m = free(a) ? a : free(b) ? b : undefined, o = m === a ? b : a; if (!m) continue; const R = m.at!.r + o.at!.r, hx = m.x + m.at!.head.x - o.x - o.at!.head.x, hy = Math.abs(m.y + m.at!.head.y - o.y - o.at!.head.y), over = (R * (solid ? 1.7 : 1.5) - Math.abs(hx)) * smooth((R * 1.35 - hy) / (R * 0.4)), d = Math.sign(hx || m.x - o.x) || 1; if (over > 0.5) { const x = Math.max(m.at!.half + 10, Math.min(1070 - m.at!.half, m.x + d * over * smooth(k))), n = { ...m, x }, rest = free(o) ? Math.max(0, over * smooth(k) - Math.abs(x - m.x)) : 0; out = out.map((z) => (z.who === m.who ? n : z.who === o.who && rest > 0 ? { ...z, x: z.x - d * rest } : z)); } continue; }
+    if (!UP_THERE.test(q.target)) continue;
+    const a = out.find((x) => x.who === who), b = out.find((x) => x.who === q.target!.split(".")[0]); if (!a?.at || !b?.at || a === b || a.ride || b.ride) continue;
+    const high = tooHigh(actors, who, q.target), T = high ? b : a, S = high ? a : b, r = recipeFor(t, T.who), far = S.y + S.at!.head.y - T.y - T.at!.head.y; if (!r || T.lift || T.pose.hip < 60) continue;
+    const whisper = !a.held && /\.ear$/.test(q.target); if (!high && !whisper && far < T.at!.r * 2.2) continue;
+    const kneels = upOnFeet(T, r) && far > T.at!.r * (high ? 3.1 : 2.4) && Math.abs(S.pose.lean) < 45, e = smooth(k), mix = (u: number, v: number) => u + (v - u) * e, leg = (u: readonly [number, number], v: [number, number]): [number, number] => [mix(u[0], v[0]), mix(u[1], v[1])], p = T.pose, d = S.x > T.x ? 1 : -1;
+    if (!high && !kneels && !(whisper && upOnFeet(T, r))) continue;
+    const pose = (lean: number): ActorNow["pose"] => ({ ...p, lean, head: p.head + (high ? 8 : 4) * k, ...(kneels ? { legN: leg(p.legN, [84, 2]), legF: leg(p.legF, [6, -86]), hip: mix(p.hip, 128) } : {}) });
+    const look: ActorNow["look"] = [T.look[0], T.look[1] + ((far > T.at!.r ? 0.6 : 0.1) - T.look[1]) * k], down = (lean: number): ActorNow => { const c = { ...T, pose: pose(lean), look }; return { ...c, at: spotsOf(c, r, sec) }; };
+    try {
+      // as deep as it takes to have the face where the other one's hand (or mouth) gets to; settled on the full pose, so it is one slope
+      let deep: number;
+      if (kneels) { const near = S.at!.head.y + S.at!.r * 0.35, full = { ...T, pose: { ...p, legN: [84, 2] as [number, number], legF: [6, -86] as [number, number], hip: 128, lean: 0 } }, at = spotsOf(full, r, sec), gap = S.y + (high ? (/\.ear$/.test(q.target) && a.held ? near : S.at!.chin.y) /* (a phone stands up out of the hand: the hand itself stays at the chin) */ : S.at!.head.y - S.at!.r * 0.9) - T.y - at.mouth.y, arm = Math.max(1, at.hip.y - at.head.y); deep = gap <= 0 ? 4 : Math.min(solid ? 24 : 40, (Math.acos(Math.max(-1, 1 - gap / arm)) * 180) / Math.PI); }
+      else if (high) deep = p.lean + Math.min(46, 24 + (Math.max(0, S.y + S.at!.chin.y - T.y - T.at!.head.y) / Math.max(1, -T.at!.top.y)) * 60);
+      else deep = Math.max(p.lean, Math.min(24, 13 + Math.max(0, far) * 0.06));
+      const c = down(p.lean + (deep - p.lean) * (kneels ? e : k));
+      // room for the bent knee and for two heads side by side, and no further off than the arm that reaches is long: whoever comes down also comes near
+      const tallPx = bodyOf(r).H * pxOf(T, r), ra = recipeFor(t, who), limb = ra && bodyOf(ra).limbs.find((l) => l.use === "arm"), arm = limb ? limb.seg.reduce((n, v) => n + v, 0) * pxOf(a, ra!) : 200, R = c.at!.r + S.at!.r, apart = whisper ? R * (solid ? 1.4 : 1.12)  : a.held ? Math.max(R * 1.3, Math.min(R * 2.3, b.at!.r * 1.1 + arm * 0.7 + (/\.ear$/.test(q.target) ? 16 : Math.max(48, (limb?.end ?? 0) * 2.6 * pxOf(a, ra!))))) /* (what is held needs its own room between the two faces) */ : Math.max(R * 1.08, Math.min(R * 1.9, b.at!.r + arm * (solid ? 0.8 : 0.95))), need = Math.max(kneels ? 0.2 * tallPx + S.at!.half * 0.9 : 0, apart + (c.at!.head.x - S.at!.head.x) * d), more = need - Math.abs(S.x - T.x), over = (more > 0 ? more : kneels || high ? Math.max(-180, more) * (1 - smooth((-more - 180) / 150)) : 0) * (kneels ? e : k), x = over !== 0 ? Math.max(c.at!.half + 20, Math.min(1060 - c.at!.half, c.x - d * over)) : c.x, rest = over > 0 ? Math.max(0, over - Math.abs(x - c.x)) : 0;
+      const m: ActorNow = { ...c, x, at: { ...c.at!, ...(high ? { bowed: true } : {}) } }; out = out.map((z) => (z.who === T.who ? m : z.who === S.who && rest > 0 ? { ...z, x: z.x + d * rest } : z));
+    } catch { /* stands as it did */ }
   }
   return out;
 }
@@ -218,7 +242,7 @@ export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a:
   // somebody walking past another goes behind them, a little further up the floor, not through them
   const past = (a: ActorNow) => (!a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || b.walking || lies(b) > 0.3) return 0; const p = x.get(b)!; return (from(a) - p) * (to(a) - p) < 0 && Math.abs(to(a) - p) > 150 ? smooth(1.5 - Math.abs(x.get(a)! - p) / 330) : 0; })));
   // no room beside somebody lying on the floor: an animal stands behind them, further up the floor
-  const over = (a: ActorNow) => { const r = recipeFor(t, a.who); return !r || !long(a, r) || lies(a) > 0.3 || a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || lies(b) < 0.05 || Math.abs(a.y - b.y) > 90) return 0; const p = x.get(a)!, q = x.get(b)!; return smooth(Math.min(p + a.at!.box.r - q - b.at!.box.l, q + b.at!.box.r - p - a.at!.box.l) / 80) * lies(b); })); };
+  const over = (a: ActorNow) => { const r = recipeFor(t, a.who); return !r || !long(a, r) || lies(a) > 0.3 || a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || lies(b) < 0.05 || Math.abs(a.y - b.y) > 90) return 0; const p = x.get(a)!, q = x.get(b)!; return smooth(Math.min(p + a.at!.box.r - q - b.at!.box.l, q + b.at!.box.r - p - a.at!.box.l) / 80 + 0.75) * lies(b); })); };
   return actors.map((a) => { const q = x.get(a), up = q === undefined ? 0 : Math.max(past(a) * 74, over(a) * 150); return q !== undefined && (Math.abs(q - a.x) > 0.5 || up > 0.5) ? { ...a, x: q, y: a.y - up } : a; });
 }
 

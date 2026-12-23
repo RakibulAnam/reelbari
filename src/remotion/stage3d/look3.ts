@@ -45,7 +45,7 @@ export type Hour3 = {
   /** a room whose picture is a dark one (a shop at night) while nobody has put its light out: one lamp burns there */
   lamp?: boolean;
 };
-export type Rig3 = { group: THREE.Object3D; set: (h: Hour3) => void; key: THREE.DirectionalLight };
+export type Rig3 = { group: THREE.Object3D; set: (h: Hour3) => void; key: THREE.DirectionalLight; /** a candle or a torch burning in a place whose lamps are out: where, its colour, how strong (0 none); after `set` */ flame?: (at: [number, number, number], color: string, k: number) => void };
 export type Look3 = {
   id: string;
   poses: number;

@@ -10,6 +10,8 @@
  *  - (reported, not failed) a face cut by the frame edge, feet cut, a speaker off screen.
  * It ignores crowds, VFX and overlays, and the 3D styles (their people stand at different depths).
  *   npm run check:overlap                         the showcase reels and the built-in cases must be clean
+ *                                                 and so must the 30 stock scripts, and two people of every size who hug, take
+ *                                                 hands, feed, whisper and give, in a drawn style and in clay (watch-contact.ts)
  *   npm run check:overlap -- <timeline.json>...   a report on saved timelines (every issue, by scene)
  *   npm run check:overlap -- --all                a report on every saved 2D timeline under test-videos/
  *   ... [--json out.json] [--step 0.25]
@@ -36,7 +38,7 @@ type Issue = { reel: string; scene: number; t: number; frame: number; kind: stri
 /** severity 3 and 2 fail the check on the showcase reels; 1 is reported only */
 const SEV: Record<string, number> = {
   "face-overlap": 3, "ride-seat": 3, "bubble-over-face": 3, "caption-over-face": 3,
-  "word-over-face": 2, "fx-over-face": 2, "emote-over-face": 2, "emote-under-bubble": 2, "emote-cut": 2, "word-over-bubble": 2,
+  "word-over-face": 2, "fx-over-face": 2, "emote-over-face": 2, "emote-under-bubble": 2, "emote-cut": 2, "word-over-bubble": 2, "bubble-over-thing": 2,
   "face-cut-by-edge": 1, "pass-at-depth": 1, "feet-cut": 1, "speaker-offscreen": 1, "body-overlap": 1,
 };
 const r0 = (n: number) => Math.round(n);
@@ -106,6 +108,8 @@ export function measure(reel: string, tl: SceneTimeline, step = 0.25): { issues:
         const b = bubbleSpot(said, speaker, faces.filter((f) => f.x > -f.r && f.x < W + f.r), stampOn(pl.shot) ? 310 : 60, spot0);
         bub = b.box;
         for (const A of acts) { const o = shareOf(bub, A.face); if (o > 0.12) push("bubble-over-face", `the bubble covers ${(o * 100) | 0}% of ${A.a.who}'s face (${A.a.who === speaker.who ? "the speaker" : "a listener"}, ${pl.cam.size})`); }
+        // what goes from hand to hand, or is held up to a face, is what the picture is about just then
+        for (const A of acts) { const T = pl.touch?.[A.a.who]; if (!A.a.held || !A.a.at || !T || (T.k ?? 0) < 0.6 || !/\.(?:front|hand|ear|mouth|face|eyes)$/.test(T.target ?? "")) continue; const c = toScreen({ x: A.a.x + A.a.at.hand.x, y: A.a.y + A.a.at.hand.y }), r = 34 * v.s, o = shareOf(bub, { x0: c.x - r, x1: c.x + r, y0: c.y - r * 1.6, y1: c.y + r * 0.4 }); if (o > 0.35) push("bubble-over-thing", `the bubble covers what ${A.a.who} holds out (${A.a.held})`); }
         if (!b.me) push("speaker-offscreen", `${speaker.who} speaks off screen (${pl.cam.size} on ${pl.cam.on ?? "-"})`);
       }
       const emotes = emoteFaces.map(({ a, f }) => ({ a, at: emoteSpot(f, a.face, faces, bub ? [bub] : []) }));
@@ -210,7 +214,22 @@ const step = args.includes("--step") ? Number(args[args.indexOf("--step") + 1]) 
 const jsonOut = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
 const files = args.filter((a, i) => a.endsWith(".json") && args[i - 1] !== "--json");
 const all: Issue[] = [];
-if (files.length || args.includes("--all")) {
+/** the stock scripts through measure(): only what stays longer than one sample is a fault (somebody passing is not) */
+async function stockPart(part: string): Promise<void> {
+  const out = console.log; console.log = console.info = console.warn = console.error = () => {}; const { one, readStock } = await import("./check-stock-draw"), [i, n] = part.split("/").map(Number), lines: string[] = [];
+  const l = readStock(); for (let k = i; k < l.length; k += n) { const m = measure(l[k].id, SceneTimelineSchema.parse((await one(l[k], "rubberHose")).t), step), by = new Map<string, Issue[]>(); for (const x of m.issues.filter((q) => q.sev >= 2)) { const key = `${x.scene + 1}|${x.kind}|${x.msg.split(" ").slice(0, 2).join(" ")}`; by.set(key, [...(by.get(key) ?? []), x]); } for (const xs of by.values()) if (xs.length > 1) lines.push(`${l[k].id} scene ${xs[0].scene + 1} ${xs[0].kind} x${xs.length} from ${xs[0].t} s: ${xs[0].msg}`); }
+  out(`@@${JSON.stringify(lines)}`); process.exit(0);
+}
+async function together(): Promise<void> {
+  const { contactReport } = await import("./watch-contact"), { spawn } = await import("node:child_process"), have = existsSync("docs/script-stock/stock.json");
+  if (have) { const got = await Promise.all([0, 1, 2, 3].map((i) => new Promise<string[] | null>((done) => { const c = spawn("npx", ["tsx", "scripts/check-overlap.ts", "--stock-part", `${i}/4`], { stdio: ["ignore", "pipe", "ignore"] }); let o = ""; c.stdout.on("data", (d) => (o += d)); c.on("close", () => { const m = /^@@(.*)$/m.exec(o); done(m ? (JSON.parse(m[1]) as string[]) : null); }); }))); ok(got.every((g) => g), "every stock script was measured"); for (const l of got.flatMap((g) => g ?? [])) ok(false, l); if (got.every((g) => g && !g.length)) ok(true, ""); }
+  const r = await contactReport([...["rubberHose", "clay"].map((style) => ({ style, what: "pairs" as const, step: 0, parts: 3 })), ...(have ? [{ style: "rubberHose", what: "stock" as const, step: 1, parts: 3 }, { style: "clay", what: "stock" as const, step: 2, parts: 6 }] : [])]);
+  for (const b of r.broke) ok(false, `the look at ${b} did not finish`); for (const q of r.told) { if (q.why) console.log(`note ${q.line} (${q.why})`); else ok(false, q.line); }
+  console.log(`# people close together and what they hold: ${r.looks} looks, ${r.told.filter((q) => !q.why).length} faults, ${r.told.filter((q) => q.why).length} explained`); if (!r.told.some((q) => !q.why)) ok(true, "");
+}
+const part = args.indexOf("--stock-part");
+if (part >= 0) void stockPart(args[part + 1]);
+else if (files.length || args.includes("--all")) {
   const list = [...files];
   if (args.includes("--all") && existsSync("test-videos")) {
     for (const d of readdirSync("test-videos")) { const p = join("test-videos", d); if (!statSync(p).isDirectory()) continue; for (const f of readdirSync(p)) if (f.endsWith(".timeline.json")) list.push(join(p, f)); }
@@ -233,6 +252,5 @@ if (files.length || args.includes("--all")) {
     ok(!bad.length, `${name}: ${bad.length} overlaps (${[...new Set(bad.map((x) => x.kind))].join(", ")})`);
   }
   cases();
-  console.log(`${passed} passed, ${failed} failed`);
-  process.exit(failed ? 1 : 0);
+  void together().then(() => { console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0); });
 }

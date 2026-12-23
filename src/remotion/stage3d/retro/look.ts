@@ -131,7 +131,7 @@ function light(): Rig3 {
     // the real lamps serve the shadow map and the words painted on boards
     key.intensity = 1.2; hemi.intensity = 1.6 - night * 0.9 - (lit ? 0.5 : 0); hemi.color.copy(C("#ffffff")).lerp(C(lit ? "#ffd0a0" : "#8f8ad0"), Math.max(night, lit ? 0.8 : 0));
   };
-  return { group, set, key };
+  return { group, set, key, flame: (p, color, k) => { if (k > 0) { U.uLamp.value.copy(C(color)).multiplyScalar(2.9 * k); U.uLampAt.value.set(...p); } } };
 }
 
 // ───────────── the picture ─────────────

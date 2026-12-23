@@ -341,7 +341,7 @@ export type Step = {
 /** something worn that comes off, goes on or changes head from this moment on, for the rest of the reel */
 export type WearKey = { t: number; who: string; /** a worn kind (worn.ts) */ kind: string; on: boolean; /** the thing it is in a hand or on the floor */ thing?: string };
 /** the lights of the place at this moment: out or back on; a flame or a torch still lights its own circle */
-export type LightKey = { t: number; on: boolean; /** how dark it gets (1: only shapes are left) */ k?: number; /** only this flame or torch goes out or is lit; the place stays as it is */ source?: string };
+export type LightKey = { t: number; on: boolean; /** how dark it gets (1: only shapes are left) */ k?: number; /** only this flame or torch goes out or is lit; the place stays as it is */ source?: string; /** it lights up in this person's pocket (a phone that rings) */ who?: string };
 /** a thing lying somewhere from this moment on: on a piece, on the floor at a spot, or on the wall; null takes it away */
 export type LayKey = { t: number; thing: string; at: string | null; dx?: number; wall?: boolean; /** in the air, turning in the wind of a fan */ fly?: boolean; /** pushed under the piece it is at: on the floor between its legs */ under?: boolean; /** ringing: it shakes and lights up */ ring?: boolean; /** hung this high over the floor, px */ lift?: number; /** half under the thing that stands there: a corner of it shows */ below?: boolean; /** it hangs from the ceiling, over everybody */ hung?: boolean };
 

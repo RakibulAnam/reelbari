@@ -32,6 +32,8 @@ export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
   if (out.walk && a.way && b.form === "upright") { const s = strideOf(b) * (out.walk.run ? 1.5 : 0.9), far = Math.abs(a.way) / u, n = Math.max(1, Math.round((2 * far * (a.grown ?? 1)) / s)); const off = (((a.x - (a.wayX ?? a.x)) * a.face) / u) * (n / (2 * far)); out.walk.cyc = (Math.sign(a.way) * a.moveT * n) / 2 + off; if (Math.abs(off) > 0.01) out.walk.gather = mix(1, clamp((1 - a.moveT) * 9), clamp(Math.abs(off) * 6)); out.walk.stride = (2 * far) / n; }
   if (typeof a.held === "string" && a.held) out.hold = [{ what: a.held }];
   if (a.life) out.life = a.life;
+  if (a.grip && !a.ride) out.grip = a.grip;
+  if (a.aside && !a.walking && post === "stand" && b.form === "upright") out.aside = { d: a.aside.d / u, u: a.aside.u };
   if (a.lift?.dy) out.lift = 0; // the stage has already lifted the spot
   // (a deck is as high as the vehicle is big, not as somebody's legs are long: they stand on it, never in the air above)
   if (a.ride?.stand && p.hip > BASE_HIP) out.pose = { ...p, hip: BASE_HIP };

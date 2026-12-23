@@ -81,6 +81,10 @@ export type ActorNow = { who: string; x: number; y: number; scale: number; layer
   /** the pose they were last given, the frame it is struck, and the next frame that gives them another or sends them off (perform.ts) */
   act?: { name: PoseName; at: number; /** the one before it, and since when */ was?: PoseName; wasAt?: number; next?: number };
   /** the frames their last walk began and ended, and how far it goes on the stage (less than 0: backwards), and where the walk itself has them now (they are drawn a little aside of it when they make room) */
+  /** they make room with a step to the side: the whole way (px, the way they face), and how much of it is done (aside.ts) */
+  aside?: { d: number; u: number };
+  /** something has just come into their hand or left it (no `held` then): how much the arm still or already carries, 0..1 */
+  grip?: { what: string; k: number };
   set?: number; went?: number; way?: number; wayX?: number; /** their size now to the middle of the walk: the count of the steps is one for the whole way, however near they come */ grown?: number;
   /** what the body does under the pose: the weight, a turn of the head (perform.ts) */
   life?: import("./perform").Life;
@@ -129,7 +133,9 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     const ey = up ? (t < 0.75 ? (t / 0.75) * 0.35 : 0.35 + ((t - 0.75) / 0.25) * 0.65) : e;
     return { x: mix(move.from.x, move.to.x, e), y: mix(move.from.y, move.to.y, ey), scale: mix(move.from.scale, move.to.scale, ey), t };
   };
-  for (const k of keys) {
+  for (const k0 of keys) {
+    // sent to one place and at once on to another: they go straight to the second, nobody turns on their heel in the middle of a step
+    const on: (ActorKey & { f: number }) | undefined = k0.walk && k0.at !== undefined && spot ? keys.find((q) => q.f > k0.f && q.f < k0.f + 15 && q.at !== undefined && q.at !== k0.at && q.by !== "cut" && !!spots[q.at]) : undefined, k: (typeof keys)[number] = on && on.at !== spot ? { ...k0, at: on.at } : k0;
     // (whoever has just walked up and is about to turn turns once: not back to an old side for a frame or two in between)
     if (k.f > g) { if (fig && k.face && move?.walk && g >= move.f1 && k.f - move.f1 < 9 && Math.abs(move.to.x - move.from.x) > 20) face = ((move.to.x > move.from.x ? 1 : -1) * (move.by === "back" ? -1 : 1)) as 1 | -1; next = keys.find((q) => q.f > g && (q.walk || (q.pose && q.pose !== poseName)))?.f; break; }
     if (k.mood) mood = (MOODS as readonly string[]).includes(k.mood) ? k.mood : Object.hasOwn(MOOD_WORD, k.mood) ? MOOD_WORD[k.mood] : mood;
@@ -154,6 +160,8 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     }
     // a cut to where they already are ends whatever they were still doing to get there
     else if (k.by === "cut" && move && k.at !== undefined) { if (move.f1 > k.f) move = { from: move.to, to: move.to, f0: k.f, f1: k.f, walk: false }; poseAt = Math.min(poseAt, k.f - 30); }
+    // (what they are to do comes when the feet have stopped: on the way the arms walk)
+    else if (move?.walk && k.by !== "cut" && k.f < move.f1) arrive = move.f1;
     const asked = k.pose === "akimbo" ? "handsHips" : k.pose;
     if (asked && asked !== poseName && Object.hasOwn(POSES, asked)) { prevPose = poseName; wasAt = poseAt; poseName = asked; poseAt = k.by === "cut" ? k.f - 30 : arrive; }
   }
@@ -463,7 +471,8 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     // a hold written after the last hand-over wins over it (what was given is put away, something else is picked up)
     const later = a.who in act.held && lastHold(keysOf.get(a.who) ?? [], g) > Math.max(-1, ...acts.filter((x) => x.f <= g && (x.who === a.who || x.to === a.who) && x.thing).map((x) => x.f));
     const pz = act.pose[a.who], held = a.who in act.held && !later ? act.held[a.who] : later ? a.held : acts.length && typeof a.held === "string" && act.loose.some((l) => l.id === a.held) ? null : a.held;
-    const pose = pz && Object.hasOwn(POSES, pz.name) && pz.w > 0.01 ? blendPose(a.pose, seatedIn(a.pose, POSES[pz.name]), Math.min(1, pz.w)) : a.pose;
+    const under = pz?.under && Object.hasOwn(POSES, pz.under.name) && pz.under.w > 0.01 ? blendPose(a.pose, seatedIn(a.pose, POSES[pz.under.name]), Math.min(1, pz.under.w)) : a.pose;
+    const pose = !pz ? a.pose : Object.hasOwn(POSES, pz.name) && pz.w > 0.01 ? blendPose(under, seatedIn(a.pose, POSES[pz.name]), Math.min(1, pz.w)) : under;
     const out = { ...a, pose, held, face: pz?.face && pz.w > 0.3 ? pz.face : a.face, x: a.x + (act.stagger[a.who] ?? 0) };
     // whoever sits or stands on a piece that takes off goes up with it; a person can fly up by themselves
     const piece = a.spot.includes(".") ? a.spot.split(".")[0] : undefined;
@@ -501,8 +510,8 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const actors = dressed.size ? stepped.actors.map((a) => { const w = dressed.get(a.who); return w ? { ...a, off: w.off, ...(w.on.length ? { worn: w.on } : {}) } : a; }) : stepped.actors;
   // the lights of the place: out or on again, a few frames of change
   let blackout = 0;
-  const unlit = new Set<string>();
-  for (const k of at((sh) => sh.lights)) if (g >= k.f) { if (k.source) { if (k.on) unlit.delete(k.source); else unlit.add(k.source); } else { blackout = mix(blackout, k.on ? 0 : k.k ?? 1, clamp((g - k.f + 1) / (k.on ? 5 : 3))); /* eyes get used to the dark: after a moment the faces can be read again */ if (!k.on && blackout > 0.4) blackout = mix(blackout, 0.4, clamp((g - k.f - 30) / 40)); } }
+  const unlit = new Set<string>(), pocketLit = new Map<string, number>();
+  for (const k of at((sh) => sh.lights)) if (g >= k.f) { if (k.who) { if (k.on) pocketLit.set(k.who, g - k.f); else pocketLit.delete(k.who); } else if (k.source) { if (k.on) unlit.delete(k.source); else unlit.add(k.source); } else { blackout = mix(blackout, k.on ? 0 : k.k ?? 1, clamp((g - k.f + 1) / (k.on ? 5 : 3))); /* eyes get used to the dark: after a moment the faces can be read again */ if (!k.on && blackout > 0.62) blackout = mix(blackout, 0.62, clamp((g - k.f - 30) / 40)); } }
 
   const shades = shadesAt(at((sh) => sh.shades), g), glass = glassAt(at((sh) => sh.glass), g);
 
@@ -606,7 +615,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const moodAt = (who: string, f: number): Mood | undefined => { const keys = keysOf.get(who); return keys ? actorAt(who, keys, from + f, layout.spots)?.mood : undefined; };
   return { act, from, turnedAt, moodAt, targets, shake, dip, flash, g, staging, shot, plan, layout, things, actors: shown, pieces, dark, night, cam, camFrom, glide: glideNow, push: pushNow, speaker, talking, talk, screen, chars: dressed.size ? (timeline.characters ?? []).map((c) => { const w = dressed.get(c.id); return w ? charWithout(c, w.off) : c; }) : timeline.characters ?? [],
     /** what hands touch this frame (steps.ts), and 0..1 how far the lights of the place are out (blackout.tsx draws it) */
-    touch: stepped.touch, blackout, unlit,
+    touch: stepped.touch, blackout, unlit, /** a phone alight in somebody's pocket, and for how many frames */ pocketLit,
     /** the shadows and the glasses of the story (shades.ts); shades null: it says nothing about them */
     shades, glass,
     /** contract v2 (see types.ts): the shot's seed and a seeded draw, its time, its curves and what they resolve to */

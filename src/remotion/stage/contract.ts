@@ -738,11 +738,11 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
   if (shades.length) out.shades = shades;
   const glass = objs(r.glass ?? r.reflections).slice(0, 6).flatMap((k): GlassKey[] => {
     const where = ident(k.in ?? k.on, 40), s = ident(k.shows ?? k.show, 24), shows = !s || /^(?:true|self|real)$/i.test(s) ? "true" : /^(?:nobody|none|no_one|empty)$/i.test(s) ? "nobody" : s, age = pick(["older", "younger"] as const, k.age), mood = pick(MOODS, k.mood), does = pick(SHADE_DOES, k.does ?? k.do);
-    if (!where || (where !== "water" && !known(where)) || (shows !== "true" && shows !== "nobody" && shows !== "back" && !c.who.has(shows))) { say(c, `a reflection in "${String(k.in ?? k.on)}" was left out`); return []; }
+    if (!where || (shows !== "true" && shows !== "nobody" && shows !== "back" && !c.who.has(shows))) { say(c, `a reflection in "${String(k.in ?? k.on)}" was left out`); return []; }
     return [{ t: t01(k.t ?? k.at), in: where, shows, ...(age ? { age } : {}), ...(mood ? { mood } : {}), ...(does ? { does } : {}) }];
   }).sort((a, b) => a.t - b.t);
   if (glass.length) out.glass = glass;
-  const lights = objs(r.lights).slice(0, 8).flatMap((k): LightKey[] => { const on = bool(k.on), dark = optN(k.k, 0, 1), source = ident(k.source, 40); return on === undefined || (source && !known(source)) ? [] : [{ t: t01(k.t ?? k.at), on, ...(dark !== undefined ? { k: dark } : {}), ...(source ? { source } : {}) }]; }).sort((a, b) => a.t - b.t);
+  const lights = objs(r.lights).slice(0, 8).flatMap((k): LightKey[] => { const on = bool(k.on), dark = optN(k.k, 0, 1), source = ident(k.source, 40), who = ident(k.who, 24); return on === undefined ? [] : /* (the things of the reel are not known here: a flame nobody has does nothing) */ [{ t: t01(k.t ?? k.at), on, ...(dark !== undefined ? { k: dark } : {}), ...(source ? { source, ...(who && c.who.has(who) ? { who } : {}) } : {}) }]; }).sort((a, b) => a.t - b.t);
   if (lights.length) out.lights = lights;
 
   // ── the small steps of an acted beat: only for somebody in the cast, in time order ──

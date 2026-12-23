@@ -40,6 +40,7 @@
     "check:wire": "tsx scripts/check-wire.ts",
     "check:props": "tsx scripts/check-props.ts",
     "check:things": "tsx scripts/check-things.ts",
+    "check:light": "tsx scripts/check-light.ts",
     "sheet:props": "tsx scripts/sheet-props.ts",
     "check:fp": "tsx scripts/check-fp.ts",
     "check:events": "tsx scripts/check-events.ts",
