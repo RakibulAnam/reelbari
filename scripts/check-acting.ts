@@ -23,6 +23,7 @@ import type { ActorNow } from "../src/remotion/stage/play";
 import { shotFrame } from "../src/remotion/stage/shotframe";
 import { actingFor } from "../src/remotion/stage/styles/figure/acting";
 import { recipeFor } from "../src/remotion/stage/styles/figure/where";
+import { liftsIn } from "../src/lib/studio/effects";
 import { fixtures } from "./stage-golden";
 
 type P = [number, number];
@@ -36,7 +37,7 @@ export function played(t: SceneTimeline, i: number, step = 1, back = false): See
   const meta = computeTimelineMeta(t, null), dur = meta.sceneFrames[i], from = meta.sceneFrames.slice(0, i).reduce((a, b) => a + b, 0), fps = t.fps || 30, out: Seen[] = [];
   const order = Array.from({ length: Math.ceil(dur / step) }, (_, k) => k * step); if (back) order.reverse();
   for (const f of order) {
-    const sf = shotFrame(t, t.scenes[i], i, f, dur, from, 1), { pl, links } = sf, spots: { who: string; y: number; r: number; at: P[] }[] = [], fists: { s: Seen; y: number; /** what their own trunk stands before anyway */ own: (e: P) => boolean; at: { p: P; r: number }[] }[] = [];
+    const sf = shotFrame(t, t.scenes[i], i, f, dur, from, 1), { pl, links } = sf, spots: { who: string; y: number; r: number; at: P[] }[] = [], fists: { s: Seen; y: number; /** a place before their own chest or throat: whoever is behind it is behind the chest, not the hand */ own: (e: P) => boolean; at: { p: P; r: number }[] }[] = [];
     for (const a0 of pl.actors) {
       const r = recipeFor(t, a0.who); if (!r || a0.x < 0 || a0.x > 1080 || a0.variant === "none" || a0.variant === "hidden") continue;
       const bound = links.bodies[a0.who]?.w ?? 0, a: ActorNow = perform(a0, pl, { timeline: t, scene: t.scenes[i], index: i, dur, bound, pose: stoopPose(a0.pose, ageLook(a0.tune?.age).stoop) }), b = bodyOf(r), px = unitPx(a, b), talks = pl.speaker?.who === a.who && pl.talking;
@@ -46,9 +47,9 @@ export function played(t: SceneTimeline, i: number, step = 1, back = false): See
       const face = FACE.test(a.act?.name ?? "") || !!T || actW > 0.02 || !!a.held || !!a.ride || Math.abs(a.pose.lean) > 45;
       spots.push({ who: a.who, y: a.y, r: Math.max(b.head.h, b.head.rx) * px * 0.25, at: faceSpots(F, v).map((q) => [a.x + q.x * px * a.face, a.y + q.y * px]) });
       const seen: Seen = { over: [], g: f, who: a.who, pts: [at(F.bones.head.p), at(nose), at(F.bones[`s${b.spine.n - 1}`].p), at(F.bones.s0.p), ...hands, ...feet], hands, feet, H: b.H * px, walking: a.walking, busy: !!T || actW > 0.02 || !!a.ride || bound > 0.3 || !!a.lift, hidden: face ? [] : hiddenFace(F, v).filter((h) => /^(?:hand|arm|sleeve|fing)/.test(h.by)).map((h) => `${h.what} behind ${h.by}`), talks, turning: (a.life?.front ?? 0) > 0, tall: b.form === "upright" && a.pose.hip > 180, down: (act?.w ?? 0) > 0.5 && Math.abs(a.pose.lean) > 45 };
-      out.push(seen); if (!seen.busy && !a.walking && a.act?.name !== "swing") fists.push({ s: seen, y: a.y, own: (e) => Math.abs(e[0] - seen.pts[2][0]) < (a.at?.half ?? 0) * 0.9 && e[1] > seen.pts[2][1], at: limbs.filter((l) => l.limb.use === "arm").map((l) => ({ p: at(l.points[l.points.length - 1]), r: l.limb.end * px })) });
+      out.push(seen); if (!seen.busy && !a.walking && a.act?.name !== "swing") fists.push({ s: seen, y: a.y, own: (e) => Math.abs(e[0] - seen.pts[2][0]) < (a.at?.half ?? 0) * 0.7 && e[1] > seen.pts[2][1] - 0.12 * seen.H, at: limbs.filter((l) => l.limb.use === "arm").map((l) => ({ p: at(l.points[l.points.length - 1]), r: l.limb.end * px })) });
     }
-    for (const m of fists) for (const q of spots) if (q.who !== m.s.who && m.y >= q.y - 1 && m.at.some((h) => q.at.some((e) => !m.own(e) && far(h.p, e) < h.r + q.r))) m.s.over.push(q.who);
+    for (const m of fists) for (const q of spots) if (q.who !== m.s.who && m.y >= q.y - 1 && m.at.some((h) => !m.own(h.p) && q.at.some((e) => far(h.p, e) < h.r + q.r))) m.s.over.push(q.who);
   }
   return out;
 }
@@ -98,19 +99,24 @@ const person = (id: string, more: object = {}) => ({ id, name: id, gender: "male
 export const caseOf = (template: string, mood: string, seats = false): SceneTimeline => SceneTimelineSchema.parse({
   template, language: "en", fps: 30, characters: [person("rima", { gender: "female", age: "young" }), person("nana", { age: "old", hair: "bald" }), person("babu", { age: "child" }), person("boro", { build: "heavy" })],
   scenes: [["Listen to me, all of you, because I will only say this wonderful thing once today!", "rima"], ["The four of them waited in the quiet room for a very long time that evening.", ""], ["I never thought that anybody would come back for it.", "nana"], ["Then somebody has to go and find him now!", "boro"]].map(([voiceover, speaker]) => ({ voiceover, speaker, narrated: !speaker, audioDurationSec: 5 })),
-  staging: { seed: 77, sets: [{ place: "room", light: "day", wall: "#cfe0d0", floor: "#b98a5e", pieces: ["sofa", "window"] }], shots: ["rima", undefined, "nana", "boro"].map((say, i) => ({ set: 0, cam: [{ t: 0, size: "wide" }], ...(say ? { say } : {}), actors: { rima: [{ t: 0, ...(i ? {} : { at: seats ? "sofa.sit" : "@180,1620" }), pose: seats ? "sit" : "stand", face: 1, mood: i ? "neutral" : mood }], nana: [{ t: 0, ...(i ? {} : { at: "@430,1610" }), pose: "stand", face: i ? 1 : -1, mood: i === 2 ? mood : "neutral" }], babu: [{ t: 0, ...(i ? {} : { at: "@660,1620" }), pose: "stand", face: -1 }], ...(i > 1 ? { boro: [{ t: 0, ...(i === 2 ? { at: "@900,1620" } : {}), pose: "stand", face: -1, mood: i === 3 ? mood : "neutral" }] } : {}) } })) },
+  staging: { seed: 77, sets: [{ place: "room", light: "day", wall: "#cfe0d0", floor: "#b98a5e", pieces: [{ id: "sofa", kind: "sofa", x: 32 }, { id: "window", kind: "window", x: 74 }] }], shots: ["rima", undefined, "nana", "boro"].map((say, i) => ({ set: 0, cam: [{ t: 0, size: "wide" }], ...(say ? { say } : {}), actors: { rima: [{ t: 0, ...(i ? {} : { at: seats ? "sofa.sitL" : "@180,1620" }), pose: seats ? "sit" : "stand", face: 1, mood: i ? "neutral" : mood }], nana: [{ t: 0, ...(i ? {} : { at: seats ? "sofa.sitR" : "@430,1610" }), pose: seats ? "sit" : "stand", face: i ? 1 : -1, mood: i === 2 ? mood : "neutral" }], ...(seats ? {} : { babu: [{ t: 0, ...(i ? {} : { at: "@660,1620" }), pose: "stand", face: -1 }] }), ...(i > 1 ? { boro: [{ t: 0, ...(i === 2 ? { at: "@900,1620" } : {}), pose: "stand", face: -1, mood: i === 3 ? mood : "neutral" }] } : {}) } })) },
 });
 
 if (process.argv[1]?.endsWith("check-acting.ts")) {
   let failed = 0, passed = 0; const ok = (c: unknown, what: string) => { if (c) passed++; else { failed++; console.log(`FAIL ${what}`); } }, files = process.argv.slice(2).filter((x) => x.endsWith(".json"));
   if (files.length) { for (const f of files) { const m = acted(SceneTimelineSchema.parse(JSON.parse(readFileSync(f, "utf8")))); console.log(`# ${f}: ${m.people} people in shots, ${m.bad.length} findings`); for (const b of m.bad) console.log(`  S${b.scene} ${b.at}s ${b.who} ${b.kind}: ${b.msg}`); } process.exit(0); }
-  const talk: number[] = [], hear: number[] = [], list: [string, SceneTimeline][] = [...Object.entries(SAMPLE_TIMELINES).filter(([, t]) => t.staging), ...fixtures().map(({ name, timeline }) => [name, timeline] as [string, SceneTimeline]), ...["neutral", "happy", "angry", "sad", "nervous", "shock"].map((m) => [`case ${m}`, caseOf("clay", m)] as [string, SceneTimeline]), ["case seated", caseOf("rubberHose", "happy", true)], ["case row", caseOf("rubberHose", "angry")]];
+  const talk: number[] = [], hear: number[] = [], list: [string, SceneTimeline][] = [...Object.entries(SAMPLE_TIMELINES).filter(([, t]) => t.staging), ...fixtures().map(({ name, timeline }) => [name, timeline] as [string, SceneTimeline]), ...["neutral", "happy", "angry", "sad", "nervous", "shock"].map((m) => [`case ${m}`, caseOf("clay", m)] as [string, SceneTimeline]), ["case seated", caseOf("rubberHose", "happy", true)], ["case seated sad", caseOf("nakshiKantha", "sad", true)], ["case row", caseOf("rubberHose", "angry")]];
   const only = process.argv.find((x) => x.startsWith("--only="))?.slice(7).split(",");
   for (const [name, t] of list) { if (only && !only.some((o) => name.startsWith(o.replace("-", " ")))) continue; const m = acted(t); talk.push(...m.share.talk); hear.push(...m.share.hear); for (const kind of ["still", "face", "other", "feet", "slide", "leap", "shiver"] as const) { const l = m.bad.filter((b) => b.kind === kind); ok(!l.length, `${name}: ${kind} x${l.length}, e.g. ${l.slice(0, 4).map((b) => `S${b.scene} ${b.at}s ${b.who} ${b.msg}`).join(" | ")}`); } ok(m.people > 0 || !t.staging?.shots.some((q: { actors: object }) => Object.keys(q.actors).length), `${name}: somebody is in it`); }
   const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
   ok(mean(talk) > mean(hear) * 1.15, `whoever speaks moves more than those who listen (${mean(talk).toFixed(4)} against ${mean(hear).toFixed(4)} of a body a frame)`);
   // the stroke falls on the word the script marks
   const st = stressesOf({ voiceover: "one two three", audioDurationSec: 3, emphasis: ["three"], words: [{ text: "one", start: 0.2, end: 0.5 }, { text: "two", start: 0.9, end: 1.2 }, { text: "three", start: 1.6, end: 2 }] }, 90, 30); ok(st.some((s) => s.big && Math.abs(s.f - 50) <= 2), "a gesture lands on the marked word");
+  // what takes off leaves the ground, and what only blows off a head is not asked to
+  { const t = caseOf("nakshiKantha", "happy"), sh = t.staging!.shots as unknown as { actions?: object[]; steps?: object[] }[]; sh[0].steps = [{ t: 0.3, d: 0.3, who: "nana", do: "jump", amount: 1 }]; sh[1].actions = [{ t: 0.3, kind: "lift", who: "rima" }];
+    const n = computeTimelineMeta(t, null).sceneFrames, up = (i: number, who: string, f: number) => shotFrame(t, t.scenes[i], i, f, n[i], i * n[0], 1).pl.actors.find((a) => a.who === who)?.lift?.dy ?? 0;
+    ok(Math.max(...[60, 66, 72, 78, 84].map((f) => up(0, "nana", f))) > 60 && up(0, "nana", 140) === 0, "a jump leaves the ground and comes down"); ok(up(1, "rima", 20) === 0 && up(1, "rima", 140) > 600, "a take-off leaves the ground");
+    for (const [says, yes] of [["The rickshaw takes off into the sky.", true], ["রিকশাটা আকাশে উড়ে গেল।", true], ["His hair blows as the rickshaw lifts off.", true], ["Her hat flies off.", false], ["উড়ে গেল চুল", false], ["(before: the plane takes off) He waves.", false]] as const) ok(liftsIn(says) === yes, `"${says}" ${yes ? "is" : "is no"} take-off`); }
   // the same frame is the same whichever was asked for first
   { const t = caseOf("clay", "happy"), u = caseOf("clay", "happy"), A = played(t, 1, 7), B = (played(u, 2, 40), playedAt(u, 1, 7)); ok(JSON.stringify(A) === JSON.stringify(B), "the same performance every time"); }
   console.log(failed ? `${failed} failed, ${passed} passed` : `all ${passed} passed`); process.exit(failed ? 1 : 0);

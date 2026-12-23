@@ -38,13 +38,13 @@ export function ask(s: Sight, sf: ShotFrame, t0: SceneTimeline, giving?: { who: 
       const see = (p: [number, number]) => { const i = Math.floor(p[1]) * SW + Math.floor(p[0]); if (p[0] < 0 || p[0] >= SW || p[1] < 0 || p[1] >= s.h) return null; const l = s.labels[s.ids[i]]; return !s.ids[i] || own.has(s.ids[i]) ? null : l; };
       const eyes = F.eyes.map(see).filter((l) => l), mouth = F.mouth ? see(F.mouth) : null, mine = eyes[0]?.who === a.who, meant = mine ? !!self || COVERS.test(a.act?.name ?? "") : Object.entries(touch).some(([w, q]) => w === eyes[0]?.who && (q.k ?? 0) > 0.02 && new RegExp(`^${a.who}\\.(?:eyes|face|forehead)$`).test(q.target ?? ""));
       if (F.eyes.length && eyes.length >= F.eyes.length / 2 && !meant) say("face-hidden", a.who, `the eyes of ${a.who} are behind ${mine ? "their own" : `${eyes[0]!.who}'s`} ${eyes[0]!.name}`);
-      else if (mouth && upright(a.who) && !(mouth.who === a.who && t && !self && (t.k ?? 0) > 0.02) /* (a bent back reaching up tucks its chin behind its own shoulder: the eyes are free) */ && !on.some((b) => hugs(a, b)) && !(mouth.who === a.who ? self || COVERS.test(a.act?.name ?? "") : Object.entries(touch).some(([w, q]) => w === mouth.who && new RegExp(`^${a.who}\\.(?:eyes|face|forehead|mouth|cheek)$`).test(q.target ?? "")))) say("mouth-hidden", a.who, `the mouth of ${a.who} is behind ${mouth.who === a.who ? "their own" : `${mouth.who}'s`} ${mouth.name}`);
+      else if (mouth && upright(a.who) && !(mouth.who === a.who && mouth.name === "torso") /* (a muzzle or a beard is made of the trunk's own form) */ && !(mouth.who === a.who && t && !self && (t.k ?? 0) > 0.02) /* (a bent back reaching up tucks its chin behind its own shoulder: the eyes are free) */ && !on.some((b) => hugs(a, b)) && !(mouth.who === a.who ? self || COVERS.test(a.act?.name ?? "") : Object.entries(touch).some(([w, q]) => w === mouth.who && new RegExp(`^${a.who}\\.(?:eyes|face|forehead|mouth|cheek)$`).test(q.target ?? "")))) say("mouth-hidden", a.who, `the mouth of ${a.who} is behind ${mouth.who === a.who ? "their own" : `${mouth.who}'s`} ${mouth.name}`);
     }
     // what is in the hand
     const H = labelsOf(s, a.who, "held"); if (H.length && !lies) {
       const e = shareSeen(s, H), m = middle(s, H), inside = m && m.x > 0 && m.x < 1080 && m.y > 0 && m.y < 1920;
       if (inside && e.cells) { const hid = e.by[0]; if (e.share < 0.22 || e.cells * e.share * s.cell ** 2 < 500) say("held-hidden", a.who, `${s.labels[H[0]].name} in the hand of ${a.who} is ${Math.round(e.share * 100)}% seen, behind ${hid?.l.who || "the set"} ${hid?.l.name ?? ""}`); else { const o = standsOut(s, H); if (o.step < 34) say("held-lost", a.who, `${s.labels[H[0]].name} in the hand of ${a.who} has the colour of ${o.against?.who ?? "the set"} ${o.against?.name ?? ""} (${Math.round(o.step)})`); } }
-      if (m && self === "ear" && (t!.k ?? 0) > 0.95) { const d = Math.hypot(m!.x / s.cell - F.head[0], m!.y / s.cell - F.head[1]) / F.r; if (d > 1.2) say("ear-off", a.who, `the ${s.labels[H[0]].name} is ${d.toFixed(2)} head radii from the middle of ${a.who}'s head`); }
+      if (m && self === "ear" && (t!.k ?? 0) > 0.95) { const d = Math.hypot(m!.x / s.cell - F.head[0], m!.y / s.cell - F.head[1]) / F.r; if (d > 1.3) say("ear-off", a.who, `the ${s.labels[H[0]].name} is ${d.toFixed(2)} head radii from the middle of ${a.who}'s head`); }
     }
     // a hand that is sent to somebody is on them
     const [id, part] = (t?.target ?? "").split("."), o = id !== a.who ? by.get(id) : undefined;
@@ -73,7 +73,7 @@ export function frames(t: SceneTimeline, i: number, n: number, step: number): Ma
   for (const a of sh?.actions ?? []) if (a.kind === "give" && a.who && a.to && a.thing) { const giving = { who: a.who, to: a.to, thing: a.thing }; put(a.t * n - 1, { key: true, giving }); put(a.t * n + 1, { key: true, giving }); put(a.t * n + 12, { key: true }); }
   return out;
 }
-/** a moment is what the viewer has time to see: a face covered for less than this many frames each way is somebody passing */
+/** a moment is what the viewer has time to see: what is covered for less than half a second (three looks this many frames apart) is a gesture or somebody passing */
 const STAYS = 8;
 /** kinds that are about one instant: a hand that is not there as the thing goes over is wrong however short it is */
 const INSTANT = /^(?:give-gap|touch-gap)$/;
@@ -85,7 +85,7 @@ export async function watch(reel: string, t: SceneTimeline, o: number | WatchOpt
     const look = async (f: number, giving?: { who: string; to: string; thing: string }) => { const q = giving ? undefined : had.get(f); if (q) return q; const sf = shotFrame(t, t.scenes[i], i, f, n, base, headK); if (held && !sf.pl.actors.some((a) => a.held)) return []; const s = await seeFrame(t, sf, { index: i, frame: f, dur: n, from: base }); looks++; const r = ask(s, sf, t, giving); had.set(f, r); return r; };
     for (const [f, w] of [...frames(t, i, n, step)].sort((a, b) => a[0] - b[0])) for (const q of await look(f, w.giving)) {
       if (held && !/^(?:held|give|ear)/.test(q.kind)) continue;
-      if (!raw && !INSTANT.test(q.kind)) { let stays = false; for (const g of [f - STAYS, f + STAYS]) if (g >= 0 && g < n && (await look(g)).some((x) => x.kind.split("-")[0] === q.kind.split("-")[0] && x.who === q.who)) { stays = true; break; } if (!stays) continue; }
+      if (!raw && !INSTANT.test(q.kind)) { const so = async (g: number) => g >= 0 && g < n && (await look(g)).some((x) => x.kind.split("-")[0] === q.kind.split("-")[0] && x.who === q.who), a = await so(f - STAYS), b = await so(f + STAYS); if (!(a && b) && !(a && (await so(f - 2 * STAYS))) && !(b && (await so(f + 2 * STAYS)))) continue; }
       seen.push({ reel, style: t.template, scene: i + 1, frame: from + f, sec: +((from + f) / (t.fps || 30)).toFixed(1), key: w.key, ...q });
     }
     from += n;

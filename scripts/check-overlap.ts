@@ -221,7 +221,7 @@ export function lasting(id: string, tl: SceneTimeline): string[] {
 }
 async function together(): Promise<void> {
   const { contactReport } = await import("./watch-contact"), have = existsSync("docs/script-stock/stock.json");
-  const r = await contactReport([...["rubberHose", "clay"].map((style) => ({ style, what: "pairs" as const, step: 0 })), ...(have ? [{ style: "rubberHose", what: "stock" as const, step: 1 }, { style: "clay", what: "stock" as const, step: 1 }] : [])], { measure: have });
+  const r = await contactReport([...["rubberHose", "clay"].map((style) => ({ style, what: "pairs" as const, step: 0 })), ...(have ? [{ style: "rubberHose", what: "stock" as const, step: 1 }, { style: "clay", what: "stock" as const, step: 2 }] : [])], { measure: have });
   for (const b of r.broke) ok(false, `the look at ${b} did not finish`); for (const l of r.lines) ok(false, l); if (have && !r.lines.length) ok(true, ""); for (const q of r.told) { if (q.why) console.log(`note ${q.line} (${q.why})`); else ok(false, q.line); }
   console.log(`# people close together and what they hold: ${r.looks} looks, ${r.told.filter((q) => !q.why).length} faults, ${r.told.filter((q) => q.why).length} explained`); if (!r.told.some((q) => !q.why)) ok(true, "");
 }

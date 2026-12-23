@@ -61,6 +61,11 @@ const G = {
   rub: { n: [22, 86], f: [20, 84], lean: 4, head: 3 }, stretch: { N: [0.86, 0.1, -0.2], F: [0.86, 0.14, 0], lean: -7, head: -8 }, swing: { n: [26, 40], f: [-28, -8], head: -2 }, ache: { f: [-38, 22], lean: -4, head: 4 }, wipe: { n: [30, 78], f: [10, 40], lean: 7, head: 11 }, peer: { lean: 9, head: -5, turn: 14 }, wonder: { N: [0.74, -0.44, 0.14], F: [0.68, -0.4, 0.38], head: 5, lean: 2 }, dust: { N: [0.36, -0.5, 0.6], F: [0.3, -0.42, 0.68], head: 9, lean: 5, dip: 0.4 },
 } satisfies Record<string, Go>;
 type Name = keyof typeof G;
+/** somebody seated has their hands in the lap already and no room at the hips: what would not be seen there is done higher up */
+const SIT: Partial<Record<Name, Go>> = {
+  clasp: { n: [26, 100], f: [24, 98], lean: 3, head: 3 }, wring: { n: [28, 104], f: [26, 102], lean: 4, head: 6 }, hip: { F: [0.52, -0.36, 0.5], head: 3, lean: -3 }, hipF: { n: [22, 104], lean: -3, head: 4 }, behind: { F: [0.56, -0.24, 0.46], lean: -5, head: -3 },
+  sigh: { n: [9, 118], lean: 5, head: 12, dip: 1 }, swing: { F: [0.6, -0.2, 0.44], head: -3 }, tug: { n: [20, 104], head: 12, lean: 3 }, rub: { n: [28, 106], f: [26, 104], lean: 4, head: 3 }, stretch: { N: [0.7, 0.02, 0.1], F: [0.7, 0.06, 0.2], lean: -7, head: -8 }, ache: { F: [0.5, -0.3, 0.4], lean: -5, head: 5 },
+};
 const TALK: Record<Mood, { big: Name[]; small: Name[] }> = {
   neutral: { big: ["both", "open"], small: ["open", "flick", "offer", "chop"] }, happy: { big: ["up", "both"], small: ["open", "offer", "both"] }, angry: { big: ["finger", "down"], small: ["chop", "fists", "down"] }, stern: { big: ["finger", "down"], small: ["chop", "hip", "down"] },
   sad: { big: ["heart", "wonder"], small: ["wring", "open", "heart"] }, nervous: { big: ["guard", "shrug"], small: ["wring", "open", "rub"] }, shock: { big: ["guard", "both"], small: ["open", "guard"] }, sleepy: { big: ["open"], small: ["flick", "sigh"] }, deadpan: { big: ["shrug"], small: ["flick", "open"] },
@@ -91,7 +96,7 @@ function natureOf(t: SceneTimeline, who: string): Nature {
 /** one thing somebody does: there at `f` after `d` frames on the way; `w` 0 is letting go */
 type Beat = { f: number; d: number; w: number; go: Go; name: Name | "rest"; /** only the head: the arms stay in what they do */ keep?: boolean };
 type Part = "talk" | "hear" | "lead" | "idle";
-type Plan = { beats: Beat[]; nods: { f: number; k: number; no?: boolean }[]; steps: { f: number; d: number; x: number }[]; bumps: number[]; part: Part; mood: Mood; takes?: { f: number; mood: Mood }; /** the beats of somebody who carries something */ free?: Beat[] };
+type Plan = { beats: Beat[]; nods: { f: number; k: number; no?: boolean }[]; steps: { f: number; d: number; x: number }[]; bumps: number[]; part: Part; mood: Mood; takes?: { f: number; mood: Mood }; /** the beats of somebody who carries something */ free?: Beat[]; /** ... and of somebody seated */ sits?: Beat[] };
 const plans = new WeakMap<object, Map<string, Map<string, Plan>>>();
 function planShot(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: number): Map<string, Plan> {
   const sh = pl.shot as object; let m = plans.get(sh); if (!m) plans.set(sh, (m = new Map())); const key = `${index}|${dur}|${scene.audioDurationSec ?? ""}|${scene.words?.length ?? 0}`, had = m.get(key); if (had) return had;
@@ -106,6 +111,8 @@ function planShot(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: 
     const N = natureOf(t, who), R = (s: string) => rand(seed, `act.${who}.${s}`), mood = moodOf(who), part: Part = who === say ? "talk" : say ? "hear" : who === lead ? "lead" : "idle";
     const p: Plan = { beats: [], nods: [], steps: [], bumps: [], part, mood }, d = Math.round(9 * N.slow);
     const free = (name: Name, a: number, b: number) => !taken.some((q) => q.name === name && q.a < b && q.b > a), add = (name: Name, f: number, hold: number, w: number, quick = 1) => { p.beats.push({ f, d: Math.max(5, Math.round(d * quick)), w: Math.min(1.03, w * (part === "talk" ? Math.max(0.96, N.size) : N.size)), go: G[name], name }); taken.push({ a: f - d, b: f + hold, name }); };
+    // nobody freezes in a gesture they hold for long: it sinks a little and lives on
+    const ease = (name: Name, f: number, hold: number, w: number) => { if (hold > 20) p.beats.push({ f: Math.round(f + hold * 0.72), d: Math.round(hold * 0.5), w: w * 0.5, go: G[name], name }); };
     const pick = (list: Name[], k: number, a: number, b: number, not?: string): Name => { for (let i = 0; i < list.length; i++) { const n = list[(k + i) % list.length]; if (n !== not && free(n, a, b)) return n; } return list[k % list.length]; };
     const rest = (f: number) => p.beats.push({ f, d: Math.round(d * 1.35), w: 0, go: {}, name: "rest" });
     if (part === "talk") {
@@ -120,14 +127,14 @@ function planShot(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: 
     } else if (part === "hear") {
       hits.forEach((h, i) => { const f = h.f + 7 + Math.round(R(`lag${i}`) * 7); if (sayMood === "angry" && /angry|stern/.test(mood)) p.nods.push({ f, k: 0.9, no: true }); else p.nods.push({ f, k: i % 3 === 1 ? 0.6 : 1 }); });
       const hit = hits.find((h) => h.big) ?? hits[0], V: Name[] = N.beast ? ["sky", "floor"] : mood === "neutral" || mood === "happy" ? TAKES[sayMood] ?? TAKES.neutral : /angry|stern/.test(mood) ? (["fists", "hip"] as Name[]) : mood === "sad" ? (["sigh", "heart"] as Name[]) : (["wring", "guard"] as Name[]);
-      if (hit) { const f = hit.f + 10 + Math.round(R("take") * 6), hold = Math.round(28 * N.slow); add(pick(V, Math.floor(R("how") * 2), f, f + hold), f, hold, 0.85, 1.1); rest(f + hold + d); p.takes = { f: hit.f + 5, mood: ({ angry: "nervous", sad: "sad", shock: "shock", happy: "happy" } as Partial<Record<Mood, Mood>>)[sayMood] ?? mood };
-        for (let g = f + hold + d + 26, i = 0; g < dur - 6; g += Math.round(58 * Math.sqrt(N.slow)), i++) { add(pick(V, i + 1, g, g + 34), g, 34, 0.7, 1.3); rest(g + 34 + d); } }
+      if (hit) { const f = hit.f + 10 + Math.round(R("take") * 6), hold = Math.round(28 * Math.min(1.1, N.slow)); const how = pick(V, Math.floor(R("how") * 2), f, f + hold); add(how, f, hold, 0.85, 1.1); ease(how, f, hold, 0.85); rest(f + hold + d); p.takes = { f: hit.f + 5, mood: ({ angry: "nervous", sad: "sad", shock: "shock", happy: "happy" } as Partial<Record<Mood, Mood>>)[sayMood] ?? mood };
+        for (let g = f + hold + d + 26, i = 0; g < dur - 6; g += Math.round(58 * Math.sqrt(N.slow)), i++) { const how = pick(V, i + 1, g, g + 34); add(how, g, 34, 0.7, 1.3); ease(how, g, 34, 0.7); rest(g + 34 + d); } }
       for (let f = 14 + Math.round(R("foot") * 34), x = R("side") < 0.5 ? 1 : -1; f < dur; f += Math.round(36 + R(`s${f}`) * 14)) { p.steps.push({ f, d: Math.round(17 * N.slow), x }); x = -x; }
     } else {
       // small things one after the other: the one the story is about does more of them, and bigger
       const own: Name[] = N.beast ? ["floor", "look1", "sky", "look2", "peer"] : [...N.work, ...(N.old ? (["ache"] as Name[]) : N.young ? (["swing", "wonder"] as Name[]) : []), ...(IDLE[mood] ?? IDLE.neutral)], every = (part === "lead" ? 40 : 52) * mix(1, N.slow, 0.45); let k = part === "lead" && !N.beast ? own.length - (IDLE[mood] ?? IDLE.neutral).length + 2 * Math.floor(R("first") * 3) : Math.floor(R("first") * own.length), was: string | undefined;
       for (let f = Math.round((part === "lead" ? 11 : 16) + R("start") * (part === "lead" ? 6 : 16)), i = 0; f < dur + 20; i++) {
-        const hold = Math.round((13 + R(`h${i}`) * 10) * N.slow), name = pick(own, k++, f - d, f + hold, was); was = name; add(name, f, hold, part === "lead" ? 1 : 0.85, 1.15); if (i % 2) rest(f + hold + d); const on = Math.round(every * (0.85 + R(`e${i}`) * 0.3)), eye = f + Math.round(on * 0.55);
+        const hold = Math.round((13 + R(`h${i}`) * 10) * N.slow), name = pick(own, k++, f - d, f + hold, was); was = name; add(name, f, hold, part === "lead" ? 1 : 0.85, 1.15); ease(name, f, hold, part === "lead" ? 1 : 0.85); if (i % 2) rest(f + hold + d); const on = Math.round(every * (0.85 + R(`e${i}`) * 0.3)), eye = f + Math.round(on * 0.55);
         // the eyes go somewhere while the hands stay in what they do
         if (on > 30) { const look = pick(["look1", "look2", "floor"], i + Math.floor(R("eye") * 3), eye - d, eye + 12, name); p.beats.push({ f: eye, d: Math.max(6, d), w: 0.8 * N.size, go: G[look], name: look, keep: true }); taken.push({ a: eye - d, b: eye + 12, name: look }); }
         f += on;
@@ -188,7 +195,7 @@ function act(a: ActorNow, pl: Play, o: PerformIn): ActorNow {
   // ── what is free to act ──
   const given = !struck && (KEEPS.test(name) || p0.armN[1] > 128), arms = (1 - bound) * (1 - clamp(hand * 1.6)) * (1 - walk) * (a.ride || o.faceOnly || o.handsBusy || given ? 0 : struck ? gone : 1) * (1 - leave(0)), armsAt = (j: number) => (arms < 0.001 ? arms : ((arms / (1 - leave(0))) * (1 - leave(j)) * (struck ? goneAt(j) : 1)) / (struck ? gone : 1)), head = (1 - bound) * (T && /^self\.(?:ear|mouth|eyes|face|head|cheek|nose)/.test(T.target ?? "") ? 1 - (T.k ?? 0) : T?.kind === "look" ? 0.3 : 1) * (name === "facepalm" || name === "cry" ? gone : 1), body = (1 - bound) * (1 - walk) * (a.ride ? 0 : 1);
   // hands that carry something: the free one talks
-  const beats = a.held ? (plan.free ??= plan.beats.map((b) => (b.go.n && !b.go.f && !b.go.F ? { ...b, go: { ...b.go, n: undefined, f: b.go.n } } : b))) : plan.beats, own = a.held ? 0.25 : 1, sit = seated ? 14 : 0, seen = new Map<number, ReturnType<typeof beatAt>>(), beat = (f: number) => { let q = seen.get(f); if (!q) seen.set(f, (q = beatAt(beats, f))); return q; };
+  const beats = a.held ? (plan.free ??= plan.beats.map((b) => (b.go.n && !b.go.f && !b.go.F ? { ...b, go: { ...b.go, n: undefined, f: b.go.n } } : b))) : seated ? (plan.sits ??= plan.beats.map((b) => { const go = b.name === "rest" ? undefined : SIT[b.name]; return go ? { ...b, go } : b; })) : plan.beats, own = a.held ? 0.25 : 1, sit = seated ? 14 : 0, seen = new Map<number, ReturnType<typeof beatAt>>(), beat = (f: number) => { let q = seen.get(f); if (!q) seen.set(f, (q = beatAt(beats, f))); return q; };
   const B = beat(g), lag = beat(g - 2), first = beat(g + 2);
   /** the arms `j` frames from now, before anything small is laid over them */
   const armsNow = (j: number): [[number, number], [number, number]] => {
@@ -228,8 +235,9 @@ function act(a: ActorNow, pl: Play, o: PerformIn): ActorNow {
   // ... and no gesture goes into the next person's face or out of the picture: with no room on that side the hand stays by
   // its own chest, and the other one, on the open side, takes the gesture over
   const roomTo = (side: number) => { let r = side > 0 ? 1080 - 24 - a.x : a.x - 24; for (const q of pl.actors) if (q.who !== a.who && !q.spot.startsWith("off") && (q.x - a.x) * side > 0 && Math.abs(q.y - a.y) < 220) r = Math.min(r, Math.abs(q.x - a.x) - (q.at?.half ?? 60) * 0.8); return clamp((r - half * 0.9) / (0.36 * tall)); };
-  const rF = roomTo(a.face), rN = roomTo(-a.face), over2 = V.Fk > 0.01 && V.Nk < 0.02 && free0 ? smooth((rN - rF) * 2.5 - 0.2) : 0, /* (close before their own chest, a little to its side: still seen, in nobody's face) */ tight = (to: P3, r: number): P3 => [mix(0.2, to[0], r), mix(to[1] > 0 ? -0.1 : clamp(to[1], -0.5, -0.24), to[1], r), mix(0.34, to[2], r)];
-  const NV: P3 = over2 ? [Math.max(0.74, V.F[0]), V.F[1], 0.16] : V.N, fits = (r: number) => mix(0.85, 1, smooth((r - 0.15) / 0.4)), nF = fits(rF), nN = fits(rN), NK = (over2 ? [V.Fk * over2, lag.v.Fk * over2] : [V.Nk, lag.v.Nk]).map((k) => k * nN), FK = [V.Fk, lag.v.Fk].map((k) => k * (1 - over2) * nF);
+  const rF = roomTo(a.face), rN = roomTo(-a.face), over2 = free0 ? smooth((rN - rF) * 2.5 - 0.2) * (1 - smooth(V.Nk * 4)) : 0, /* (close before their own chest, a little to its side: still seen, in nobody's face) */ tight = (to: P3, r: number): P3 => [mix(0.2, to[0], r), mix(to[1] > 0 ? -0.1 : clamp(to[1], -0.5, -0.24), to[1], r), mix(0.34, to[2], r)];
+  // (it takes it over as far as it is free itself: never from one frame to the next)
+  const took = over2 * V.Fk, share = took / Math.max(0.001, took + V.Nk), NV: P3 = [mix(V.N[0], Math.max(0.74, V.F[0]), share), mix(V.N[1], V.F[1], share), mix(V.N[2], 0.16, share)], fits = (r: number) => mix(0.85, 1, smooth((r - 0.15) / 0.4)), nF = fits(rF), nN = fits(rN), NK = [V.Nk + took, lag.v.Nk + over2 * lag.v.Fk].map((k) => Math.min(1.03, k) * nN), FK = [V.Fk, lag.v.Fk].map((k) => k * (1 - over2) * nF);
   life.hands = ([[0, tight(NV, rN), NK[0], NK[1]], [1, tight(V.F, rF), FK[0], FK[1]]] as const).flatMap(([by, to, k, k2]) => { const q = clamp(mix(k, k2, 0.4), -0.1, 1.08) * arms * (by || free0 ? 1 : 0.15); return Math.abs(q) > 0.004 ? [{ by, to: [to[0], to[1] * N.size, to[2]] as P3, k: fin(q) }] : []; });
   // ... whatever pose they are in; an action or a touch goes where it is meant to go
   const mild = (1 - bound) * (1 - clamp(hand * 2)) * (1 - walk) * (1 - turned) * (1 - clamp(acted ? pz!.w * 3 : 0));
@@ -239,7 +247,13 @@ function act(a: ActorNow, pl: Play, o: PerformIn): ActorNow {
   const flat = went >= 0 && went < 10 && !a.walking && standing && NP.hip > 200 && Math.abs(NP.legN[1]) < 12 && Math.abs(NP.legF[1]) < 12 && Math.abs(NP.legN[0]) < 17 ? 1 : standing && !a.walking && p.hip < 246 && p.hip > 200 ? 1 - smooth((Math.max(...[p.legN[0], p.legN[1], p.legF[0], p.legF[1]].map(Math.abs)) - 15) / 12) : 0, S = POSES.stand, two = (q: [number, number], s: [number, number]): [number, number] => [mix(q[0], s[0], flat), mix(q[1], s[1], flat)];
   // (whose hands are in a pose of their own, a chin in thought, a cup, still lives under it: the back and the head go on)
   const back = given && !a.ride && !o.faceOnly ? 0.75 * (1 - bound) * (1 - clamp(hand * 1.6)) * (1 - walk) * (1 - ant) : struck ? Math.max(arms, 0.55 * (1 - bound) * (1 - clamp(hand * 1.6)) * (1 - walk) * (1 - ant)) : arms, big = N.beast ? 3 : 1;
-  const lean = p.lean + (B.lean * back + nod * (plan.part === "hear" ? 0.45 : 0) + M[0] * plain + bump * 2.2 * N.size + slowly * 0.6 + chuckle * 1.3) * (1 - bound) * (a.ride ? 0.3 : 1) * (1 - walk) - ant * 5 + stop * 6 * body + off * 7 * (0.7 + N.heavy * 0.5) + settle * 1.8 * (1 - bound);
+  const lean1 = p.lean + (B.lean * back + nod * (plan.part === "hear" ? 0.45 : 0) + M[0] * plain + bump * 2.2 * N.size + slowly * 0.6 + chuckle * 1.3) * (1 - bound) * (a.ride ? 0.3 : 1) * (1 - walk) - ant * 5 + stop * 6 * body + off * 7 * (0.7 + N.heavy * 0.5) + settle * 1.8 * (1 - bound);
+  // two who sit side by side and turn to each other keep their heads apart, however much one of them has to say or to bear
+  const lean = (() => {
+    if (!seated || !a.at || bound > 0.5) return lean1; const h = Math.max(60, a.at.hip.y - a.at.head.y); let most = 90;
+    for (const q of pl.actors) if (q.who !== a.who && q.at && !q.walking && (q.x - a.x) * a.face > 0 && Math.abs(q.y - a.y) < 90) { const gap = (q.x + q.at.head.x - a.x - a.at.head.x) * a.face - (a.at.r + q.at.r) * 1.25; if (Math.abs(q.y + q.at.head.y - a.y - a.at.head.y) < (a.at.r + q.at.r)) most = Math.min(most, p0.lean + clamp((gap / (q.face === a.face ? 1 : 2) / h) * 57, -26, 90)); }
+    return Math.min(lean1, most);
+  })();
   const pose: Pose = {
     ...p, lean: fin(lean), head: fin(p.head + (first.head * back * big + M[1] * plain + nod + bump * 3 * N.size + chuckle * 1.2) * head * (1 - 0.6 * walk) + ant * 5 - stop * 5 * body - off * 4),
     armN: [fin(armN[0] - ant * 9 + settle * 5 * (1 - clamp(hand * 2)) * (a.ride ? 0 : 1) * (1 - bound)), fin(armN[1] - ant * 5 + (settle * 9 * (1 - clamp(hand * 2)) + stop * 12) * (a.ride ? 0 : 1) * (1 - bound))], armF: [fin(armF[0] - ant * 7 * (a.ride ? 0 : 1)), fin(armF[1] + (settle * 4 + stop * 12) * (a.ride ? 0 : 1) * (1 - bound))],

@@ -163,7 +163,7 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     // (what they are to do comes when the feet have stopped: on the way the arms walk)
     else if (move?.walk && k.by !== "cut" && k.f < move.f1) arrive = move.f1;
     const asked = k.pose === "akimbo" ? "handsHips" : k.pose;
-    if (asked && asked !== poseName && Object.hasOwn(POSES, asked)) { prevPose = poseName; wasAt = poseAt; poseName = asked; poseAt = k.by === "cut" ? k.f - 30 : arrive; }
+    if (asked && asked !== poseName && Object.hasOwn(POSES, asked)) { prevPose = poseName; wasAt = poseAt; poseName = asked; poseAt = k.by === "cut" || (k === keys[0] && !k.walk && POSES[asked as PoseName].hip < 120) /* (whoever sits or lies when we first see them does not sit down just then) */ ? k.f - 30 : arrive; }
   }
   if (!spot || !move) return null;
   const p = where(g)!;
