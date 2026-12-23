@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mix, placeLight, shade } from "../place/light";
 import { placeFor } from "../place/plan";
 import { FLOOR } from "../stage/catalog";
-import { bedOf, bedPhase, BED_PERIOD, carrierAnchor, type Region, type Travel, type TravelNow } from "../stage/travel";
+import { bedOf, bedPhase, BED_PERIOD, carrierAnchor, fleetOf, type Region, type Travel, type TravelNow } from "../stage/travel";
 import { Bench, Px } from "./cast3";
 import type { Hour3, Look3 } from "./look3";
 import { BUILT, THINGS, TREES, type BCtx, type Builder } from "./parts3";
@@ -32,6 +32,9 @@ export function vehicleForm(look: Look3, kind: string, v = 0.4, fit: CrankFit = 
   } else if (kind === "cycle" || kind === "bicycle") {
     wheel(-110, -85, 85); wheel(150, -85, 85); const c = "#d94a4a"; { const b = -88 - fit.up; p.roll([[-110, -85], [-10, b], [60, -200], [-50, -200], [-10, b]], 8, c); } p.roll([[-50, -200], [-110, -85]], 7, c); p.roll([[60, -200], [150, -85]], 8, c); p.roll([[-50, -200], [-60, -225]], 7, c); p.roll([[60, -200], [68, -258], [92, -256]], 7, F); p.roll([[88, -256, -44], [92, -257, 0], [88, -256, 44]], 6, "#b9c0cc", "metal");
     p.box(-90, -243, 62, 18, INK, { t: 40 }); p.box(-196, -156, 88, 10, "#8b93a0", { t: 34 }); p.roll([[-150, -152], [-112, -86]], 5, "#8b93a0"); for (const z of [-44, 44]) p.ball(84, -256, 11, 9, INK, { z }); crank.push([-10, -88 - fit.up, 30 * fit.r]);
+  } else if (kind === "motorbike") {
+    const c = "#c8382c"; wheel(-140, -68, 68); wheel(160, -68, 68); for (const z of [-15, 15]) p.roll([[160, -68, z], [104, -232, z]], 7, "#b9c0cc", "metal"); p.roll([[-140, -68], [-30, -96], [70, -150]], 11, F); p.box(-42, -130, 92, 72, "#7d8592", { t: 46 }); p.roll([[-40, -56, 26], [-190, -56, 26]], 9, "#b9c0cc", "metal");
+    p.ball(56, -178, 58, 34, c, { rz: 30 }); p.box(-182, -178, 190, 30, F, { t: 44 }); p.roll([[-206, -140], [-140, -154], [-84, -112]], 11, c); p.roll([[104, -246, -52], [110, -240, 0], [104, -246, 52]], 7, "#b9c0cc", "metal"); for (const z of [-52, 52]) p.ball(104, -246, 12, 10, INK, { z }); p.ball(130, -206, 20, 20, "#ffe08a", { rz: 14 });
   } else if (kind === "cng") {
     const c = "#2f9a5a"; wheel(-120, -55, 55, 50); wheel(160, -55, 55, 0); p.box(-190, -126, 420, 74, c, { t: 130 }); p.box(-196, -118, 432, 20, GOLD, { t: 136 }); p.box(-196, -310, 380, 40, c, { t: 138 }); p.box(-196, -290, 34, 190, c, { t: 130 }); p.roll([[182, -280, 50], [222, -120, 50]], 11, c); p.roll([[182, -280, -50], [222, -120, -50]], 11, c); p.roll([[10, -280, 58], [10, -120, 58]], 8, c);
     for (let i = 0; i < 4; i++) p.roll([[-140 + i * 44, -276, 60], [-140 + i * 44, -122, 60]], 4, INK); p.box(-150, -166, 120, 34, "#7a4a2a", { t: 100 }); p.ball(226, -96, 15, 15, "#ffe9a8", { z: 40 }); p.roll([[196, -196, -40], [196, -196, 40]], 6, INK); p.roll([[196, -196], [214, -110]], 6, INK);
@@ -52,7 +55,7 @@ export function vehicleForm(look: Look3, kind: string, v = 0.4, fit: CrankFit = 
     else { if (v !== 0.4) for (let i = 0; i < 6; i++) { const x = -160 + i * 56; for (let k = 0; k < 7; k++) { const a = (k / 6) * Math.PI; p.ball(x, -56 - Math.sin(a) * 168, 34, 26, (i + k) % 2 ? "#d9b060" : "#c89a4a", { z: Math.cos(a) * 66, rz: 26 }); } } p.roll([[-200, -330, 20], [-430, 70, 20]], 8, "#8a5a34"); p.box(-462, 40, 44, 70, "#8a5a34", { t: 10, z: 20, rot: 30 }); }
   } else { p.box(-160, -160, 320, 110, "#e45b5b", { t: 120 }); wheel(-100, -50, 50, 50); wheel(100, -50, 50, 50); }
   g.add(p.build(kind.length * 17 + Math.floor(v * 4)));
-  for (const [x, y, r, z] of wheels) { const w = wheelForm(look, r, kind === "rickshaw" || kind === "cycle" || kind === "bicycle"); w.position.set(x / 100, -y / 100, z / 100); w.name = "wheel"; w.userData.r = r; g.add(w); }
+  for (const [x, y, r, z] of wheels) { const w = wheelForm(look, r, kind === "rickshaw" || kind === "cycle" || kind === "motorbike" || kind === "bicycle"); w.position.set(x / 100, -y / 100, z / 100); w.name = "wheel"; w.userData.r = r; g.add(w); }
   for (const [x, y, r] of crank) { const c = new Px(look, 0); c.ball(0, 0, 15, 15, "#8b93a0", { rz: 6 }); for (const s of [1, -1]) { c.roll([[0, 0, s * 8], [0, s * r, s * 12]], 5, "#8b93a0"); c.box(-15, s * r - 5, 30, 10, INK, { t: 26, z: s * 26 }); } const w = c.build(3, "small"); w.position.set(x / 100, -y / 100, 0); w.name = "wheel"; w.userData.r = 90; w.userData.crank = true; g.add(w); }
   return g;
 }
@@ -113,7 +116,7 @@ export function bedForm(look: Look3, bed: ReturnType<typeof bedOf>): THREE.Group
 }
 export type RideForms = { form: (key: string, make: () => THREE.Object3D) => THREE.Object3D; look: Look3; add: (o: THREE.Object3D) => void; hour: Hour3 };
 /** the whole passing world at this moment, and the carrier under its riders */
-export function rideNow(r: RideForms, tr: Travel, now: TravelNow, sec: number, fit?: CrankFit & { phase: number }): void {
+export function rideNow(r: RideForms, tr: Travel, now: TravelNow, sec: number, fits?: Record<string, CrankFit & { phase: number }>): void {
   const bed = bedOf(tr), S = bed === "water", far = (h: string) => mix(h, r.hour.hor, 0.24 * (1 - r.hour.dark * 0.6));
   // looking out from inside: the world goes past beyond the wall, nothing of it is in the cabin
   const inside = tr.view === "window" || tr.carrier === "plane";
@@ -128,5 +131,9 @@ export function rideNow(r: RideForms, tr: Travel, now: TravelNow, sec: number, f
   if (!S && bed !== "air") { const o = r.form(`bed|${bed}`, () => bedForm(r.look, bed)), mid = (depthAt(FLOOR + 262) + depthAt(FLOOR + 560)) / 2; o.position.set((-tr.dir * bedPhase(now, bed) * pxAt(mid) * 1), 0.03, 0); o.scale.setScalar(1); r.add(o); }
   for (const c of now.others) { const o = r.form(`ve|${c.kind}|${Math.floor(c.v * 4)}`, () => vehicleForm(r.look, c.kind, c.v)); rollWheels(o, now.dist * 0.6 + sec * 300); stand(o, c.x, c.y, depthAt(c.y), c.s); o.scale.x *= c.face; r.add(o); }
   if (tr.carrier === "feet") return;
-  const a = carrierAnchor(tr), o = r.form(`ve|${tr.carrier}|${fit?.up ?? 0}`, () => vehicleForm(r.look, tr.carrier, 0.4, fit)); rollWheels(o, now.dist / (tr.big ?? 1)); if (fit) o.traverse((q) => { if (q.userData.crank) q.rotation.z = -(fit.phase + 0.25) * Math.PI * 2; }); stand(o, a.x, a.y - now.bob, depthAt(a.y), tr.big ?? 1); o.scale.x *= tr.dir; o.rotation.z = (-now.sway * tr.dir * Math.PI) / 180; r.add(o);
+  fleetOf(tr).forEach((v, i) => vehicleNow(r, v, now, i, fits?.[v.id ?? v.carrier]));
+}
+/** one vehicle of the ride under its riders */
+function vehicleNow(r: RideForms, tr: Travel, now: TravelNow, i: number, fit?: CrankFit & { phase: number }): void {
+  const a = carrierAnchor(tr), o = r.form(`ve|${tr.carrier}|${fit?.up ?? 0}${i ? `|${i}` : ""}`, () => vehicleForm(r.look, tr.carrier, 0.4, fit)); rollWheels(o, now.dist / (tr.big ?? 1)); if (fit) o.traverse((q) => { if (q.userData.crank) q.rotation.z = -(fit.phase + 0.25) * Math.PI * 2; }); stand(o, a.x, a.y - now.bob, depthAt(a.y), tr.big ?? 1); o.scale.x *= tr.dir; o.rotation.z = (-now.sway * tr.dir * Math.PI) / 180; r.add(o);
 }

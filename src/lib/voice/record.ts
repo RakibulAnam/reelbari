@@ -9,9 +9,12 @@ import { mapLimit } from "../limit";
 import { withReelSound } from "../sound/reel";
 import { withSoundFiles } from "../sound/store";
 import { createAdminClient } from "../supabase/admin";
-import { fitVoicedLength } from "./fit";
+import { runGraph } from "./ffmpeg";
+import { fitVoicedLength, HURRIED, hurryFor } from "./fit";
 import { VoiceDayLimit } from "./gemini";
 import { voiceTogether } from "./index";
+import { wavDurationSec } from "./wav";
+import { tighten } from "./tighten";
 import { silentLine, VOICE_BUDGET_MS, voiceWithRetry, type VoicedScene } from "./reel";
 
 /** a line that has its recording: kept with the job as soon as it is stored, so it is never paid for twice */
@@ -24,21 +27,53 @@ const isSilentFile = (url: string | null | undefined) => !!url?.endsWith("voice-
 /** The lines still without a recording. */
 export const unvoiced = (t: SceneTimeline) => t.scenes.filter((s) => s.voiceover.trim() && (!s.audioUrl || isSilentFile(s.audioUrl)));
 
-async function store(userId: string, projectId: string, sceneId: string, text: string, r: VoicedScene): Promise<SavedLine> {
-  const ext = r.mime === "audio/wav" ? "wav" : "mp3", name = `${sceneId}-${sha(`${r.ref}:${text}`, 12)}.${ext}`;
+/** The recording without its dead air (tighten.ts). An mp3 is opened first; where that cannot be done it keeps its sound and only its length ends with the last word. */
+async function trimmed(r: VoicedScene): Promise<VoicedScene> {
+  try {
+    const wav = r.mime === "audio/wav" ? r.audio : await runGraph([r.audio], "[0:a]anull[out]"), t = tighten(wav, r.words);
+    if (t.durationSec > 0) return { ...r, audio: t.audio, mime: "audio/wav", durationSec: t.durationSec, words: t.words };
+  } catch (e) { console.warn("[voice] a line keeps its pauses:", e instanceof Error ? e.message : e); }
+  const end = r.words?.at(-1)?.end;
+  return end ? { ...r, durationSec: Math.min(r.durationSec, end + 0.2) } : r;
+}
+
+/** The voices said a little faster, same pitch and every word, for a reel that is still over the longest length allowed. A line this fails for stays as it is. */
+async function hurried(t: SceneTimeline, who: { userId: string; projectId: string }): Promise<SceneTimeline> {
+  const rate = hurryFor(t);
+  if (rate <= 1) return t;
+  const scenes = await mapLimit(t.scenes, 3, async (s) => {
+    if (!s.audioUrl || !s.audioDurationSec || isSilentFile(s.audioUrl) || HURRIED.test(s.audioUrl)) return s;
+    try {
+      const res = await fetch(s.audioUrl, { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw new Error(`the recording answered ${res.status}`);
+      const audio = await runGraph([Buffer.from(await res.arrayBuffer())], `[0:a]atempo=${rate}[out]`), durationSec = wavDurationSec(audio), k = durationSec / s.audioDurationSec;
+      if (!durationSec) throw new Error("no sound came back");
+      const words = s.words?.map((w) => ({ ...w, start: Number((w.start * k).toFixed(3)), end: Number((w.end * k).toFixed(3)) })) ?? null;
+      return { ...s, ...(await put(who.userId, who.projectId, `${s.id}-${sha(s.audioUrl, 12)}-q${Math.round(rate * 100)}.wav`, audio, "audio/wav")), audioDurationSec: Number(durationSec.toFixed(3)), words };
+    } catch (e) { console.warn("[voice] a line keeps its speed:", e instanceof Error ? e.message : e); return s; }
+  });
+  return { ...t, scenes };
+}
+
+async function store(userId: string, projectId: string, sceneId: string, text: string, raw: VoicedScene): Promise<SavedLine> {
+  const r = await trimmed(raw), ext = r.mime === "audio/wav" ? "wav" : "mp3", name = `${sceneId}-${sha(`${r.ref}:${text}`, 12)}.${ext}`;
+  return { ...(await put(userId, projectId, name, r.audio, r.mime)), audioDurationSec: Number(r.durationSec.toFixed(3)), words: r.words };
+}
+
+async function put(userId: string, projectId: string, name: string, audio: Buffer, mime: string): Promise<{ audioUrl: string }> {
   let audioUrl: string;
   if (isDemo()) {
     const dir = path.join(process.cwd(), "public", "demo", "audio", projectId);
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, name), r.audio);
+    await fs.writeFile(path.join(dir, name), audio);
     audioUrl = `${env.appUrl()}/demo/audio/${projectId}/${name}`;
   } else {
     const bucket = createAdminClient().storage.from("audio"), file = `${userId}/${projectId}/${name}`;
-    const { error } = await bucket.upload(file, r.audio, { contentType: r.mime, upsert: true });
+    const { error } = await bucket.upload(file, audio, { contentType: mime, upsert: true });
     if (error) throw new Error(`audio upload failed: ${error.message}`);
     audioUrl = bucket.getPublicUrl(file).data.publicUrl;
   }
-  return { audioUrl, audioDurationSec: Number(r.durationSec.toFixed(3)), words: r.words };
+  return { audioUrl };
 }
 
 /**
@@ -80,8 +115,9 @@ export async function recordReel(timeline: SceneTimeline, who: { userId: string;
   if (limit) throw limit;
   const scenes = timeline.scenes.map((s) => got.get(s.id) ?? s);
   const user = isDemo() ? "demo" : who.userId;
-  // the reel is held to its planned length where silent time allows (voice/fit.ts), then the story's own sound effects
+  // the reel is held to its planned length where silent time allows (voice/fit.ts); one still over the longest length has
+  // its voices said a little faster, which leaves silent time to fit again; then the story's own sound effects
   // are made, then the sound layer (beds, music, contact sounds) is planned, now that every line has its length
-  const cued = await withSoundFiles(fitVoicedLength(SceneTimelineSchema.parse({ ...timeline, scenes })), user, who.projectId);
+  const cued = await withSoundFiles(fitVoicedLength(await hurried(fitVoicedLength(SceneTimelineSchema.parse({ ...timeline, scenes })), who)), user, who.projectId);
   return { timeline: await withReelSound(cued, user), silentLines };
 }

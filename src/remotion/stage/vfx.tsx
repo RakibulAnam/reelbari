@@ -442,11 +442,11 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
     const dust = kind === "dust";
     body = (
       <>
-        {dust ? <rect width={W} height={H} fill="#d9a35f" opacity={0.22 * k} /> : null}
-        {dust ? Array.from({ length: 5 }, (_, i) => { const x = ((rnd(S + i) * 2000 + f * 9) % 2600) - 800; return <ellipse key={`h${i}`} cx={x} cy={900 + i * 220} rx={520} ry={150} fill="#e8c08a" opacity={0.35} filter={`url(#${uid}wf)`} />; }) : null}
+        {dust ? <rect width={W} height={H} fill="#d9a35f" opacity={0.1 * k} /> : null}
+        {dust ? Array.from({ length: 5 }, (_, i) => { const x = ((rnd(S + i) * 2000 + f * 9) % 2600) - 800; return <ellipse key={`h${i}`} cx={x} cy={i < 2 ? 330 + i * 150 : 1420 + (i - 2) * 170} rx={520} ry={i < 2 ? 90 : 120} fill="#e8c08a" opacity={0.3} filter={`url(#${uid}wf)`} />; }) : null}
         {Array.from({ length: cnt(dust ? 26 : 16) }, (_, i) => {
-          // gusts: curling streaks that blow across
-          const sp = 30 + rnd(S + i) * 26, x = ((rnd(S + i * 3) * 2400 + f * sp) % 2400) - 600, y = 200 + rnd(S + i * 5) * 1600 + Math.sin(f / 10 + i) * 20, l = 160 + rnd(S + i * 7) * 220;
+          // gusts: curling streaks that blow across, over the heads and along the ground, never over the faces between
+          const sp = 30 + rnd(S + i) * 26, x = ((rnd(S + i * 3) * 2400 + f * sp) % 2400) - 600, u = rnd(S + i * 5), y = (u < 0.55 ? 90 + u * 900 : 1420 + (u - 0.55) * 880) + Math.sin(f / 10 + i) * 20, l = 160 + rnd(S + i * 7) * 220;
           return <path key={i} d={`M${x - l} ${y} Q${x - l / 2} ${y - 26} ${x} ${y} T${x + l * 0.35} ${y - 30}`} fill="none" stroke={dust ? "#f3d9b0" : "#ffffff"} strokeWidth={dust ? 4 : 5} strokeLinecap="round" opacity={dust ? 0.5 : 0.6} />;
         })}
         {Array.from({ length: cnt(dust ? 90 : 20) }, (_, i) => {

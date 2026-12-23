@@ -20,6 +20,9 @@ export const faceRect = (f: { x: number; y: number; r: number }, m = 1): Rect =>
 /** how much of the faces (with a margin) a box hides, in px² */
 export const faceCover = (b: Rect, faces: readonly FaceBox[], m = 1.08) => faces.reduce((s, f) => s + overlapArea(b, faceRect(f, m)), 0);
 
+/** a head as it is drawn: hair, a bun, a cap or a halo stand well over the round of the face */
+export const headRect = (f: { x: number; y: number; r: number }): Rect => ({ x0: f.x - f.r * 1.35, y0: f.y - f.r * 1.6, x1: f.x + f.r * 1.35, y1: f.y + f.r * 1.08 });
+
 // ───────────── emote marks ─────────────
 /** an emote mark's drawn half-size for a face of radius r (EmoteMark: a 160 px box scaled by `size`) */
 export const emoteSize = (r: number) => Math.max(0.7, Math.min(1.25, r / 110));
@@ -48,11 +51,11 @@ export function emoteSpot(f: FaceBox, face: 1 | -1, faces: readonly FaceBox[], a
 export type BubbleSpot = { x: number; y: number; bw: number; bh: number; zoom: number; hx: number; down: boolean; cost: number; me: FaceBox | undefined; box: Rect; /** what each place would cost; one of them by its number (`pick`) keeps a bubble where it is while faces move a little */ costs: number[] };
 /**
  * The speech bubble goes where it covers nobody's face (nor an emote mark), near its speaker, above the face when it
- * can. `speakerX`/`face`: the speaker on the stage, for a speaker the picture does not show (the tail points to
- * their side). `topMin`: a time stamp owns the top of the frame.
+ * can. While the speaker's face is not in the picture there is none (`me` unset, an empty box): its tail could only point
+ * at a thing or at somebody else. `topMin`: a time stamp owns the top of the frame.
  */
 export function bubbleSpot(said: string, speaker: { who: string; x: number; face: 1 | -1 }, faces: readonly FaceBox[], topMin = 60, avoid: readonly Rect[] = [], most = 800, pick?: number): BubbleSpot {
-  const me = faces.find((f) => f.who === speaker.who);
+  const me = faces.find((f) => f.who === speaker.who && f.x > f.r * 0.2 && f.x < W - f.r * 0.2 && f.y > 0 && f.y < H);
   // a long line gets smaller type and a wider box, never a wall of text
   const zoom = said.length > 70 ? 0.74 : said.length > 44 ? 0.86 : 1, cw = 30 * zoom, hx = me ? me.x : speaker.x < W / 2 ? 0 : W;
   const full = Math.max(300, Math.min(most, 170 + said.length * cw)), one = (w: number) => { const bw = w / zoom; return { bw, bh: Math.ceil((said.length * cw) / (bw * zoom - 80)) * 68 * zoom + 84 }; };
@@ -68,21 +71,26 @@ export function bubbleSpot(said: string, speaker: { who: string; x: number; face
     const { bw, bh } = one(w), dw = bw * zoom;
     // where the box as drawn may stand (it is scaled about the tail point, so a long line's layout box is wider than the picture)
     const xs = [hx - dw / 2 + speaker.face * 50, hx - dw / 2 - 220, hx - dw / 2 + 220, 36, W - dw - 36].map((x) => (clamp(x, 30, W - dw - 30) - hx * (1 - zoom)) / zoom);
-    const ys = me ? [me.y - me.r - bh - 64, me.y - me.r - bh - 170, 90, 230, 400, me.y + me.r + 80] : [90, 230];
+    // (the last but one: right over the tallest head near them, for somebody who sits low beside others)
+    const tops = me ? Math.min(...faces.filter((f) => f.y <= me.y + me.r && Math.abs(f.x - me.x) < dw + 160).map((f) => f.y - f.r * 1.6)) : 0;
+    const ys = me ? [me.y - me.r - bh - 64, me.y - me.r - bh - 170, 90, 230, 400, tops - bh - 24, me.y + me.r + 80] : [90, 230];
     if (!i) { best.x = xs[0]; best.y = topMin > 60 ? Math.max(topMin, ys[0]) : ys[0]; }
-    for (const y of ys) for (const x of xs) {
+    for (const y of ys) for (const x0 of xs) {
+      // (whatever the scaling about the tail point does to it, the box as drawn is whole in the picture)
+      let x = x0; for (let k = 0; k < 3; k++) { const q = drawn(x, 0, true, bw, bh), out = Math.max(0, 26 - q.x0) - Math.max(0, q.x1 - (W - 26)); if (!out) break; x += out / (k ? 1 : zoom); }
       n++; costs[n] = 1e7; if (y < topMin || y + bh > 1560) continue;
       const down = !me || y + bh / 2 < me.y;
       const r = drawn(x, y, down, bw, bh);
       // how much of any face (with a margin) or emote mark the box would hide
-      const cover = faceCover(r, faces) + avoid.reduce((s, b) => s + overlapArea(r, b), 0);
+      // (hair counts too, but less than a face: a bubble just touching the hair of whoever speaks beats one on the other side of the picture)
+      const cover = faceCover(r, faces) + faces.reduce((s, f) => s + overlapArea(r, headRect(f)), 0) * 0.35 + avoid.reduce((s, b) => s + overlapArea(r, b), 0);
       // near the speaker is best, a tail longer than a head is tall looks lost; over their body (below the face) is the last resort
-      const gap = me ? Math.abs((down ? y + bh : y) - (down ? me.y - me.r : me.y + me.r)) : 0, far = me ? Math.abs((r.x0 + r.x1) / 2 - me.x) * 0.5 + gap * 0.4 + Math.max(0, gap - Math.max(190, me.r * 2)) * 1.6 : 0;
+      const gap = me ? Math.abs((down ? y + bh : y) - (down ? me.y - me.r : me.y + me.r)) : 0, far = me ? Math.abs((r.x0 + r.x1) / 2 - me.x) * 0.5 + Math.max(0, r.x0 + 40 - me.x, me.x - r.x1 + 40) * 3 + gap * 0.4 + Math.max(0, gap - Math.max(190, me.r * 2)) * 1.6 : 0;
       const cost = cover * 0.5 + far + (down ? 0 : 1200) + i * 70;
       costs[n] = cost; if (pick === undefined ? cost < best.cost : n === pick) best = { x, y, cost, down, bw, bh };
     }
   }
-  return { ...best, zoom, hx, me, box: drawn(best.x, best.y, best.down, best.bw, best.bh), costs };
+  return { ...best, zoom, hx, me, box: !me ? { x0: 0, y0: 0, x1: 0, y1: 0 } : drawn(best.x, best.y, best.down, best.bw, best.bh), costs };
 }
 
 // ───────────── the one-word caption ─────────────

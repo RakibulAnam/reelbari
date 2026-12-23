@@ -358,6 +358,20 @@ export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5): React.
         {crank(k, -10, -88, 30, turn)}
       </g>
     );
+    case "motorbike": return (
+      <g>
+        {wheel(k, -140, -68, 68, turn)}{wheel(k, 160, -68, 68, turn)}
+        <path d="M160 -68 L104 -232" fill="none" stroke={k.c(k.P.metal)} strokeWidth={11} strokeLinecap="round" />
+        <path d="M-140 -68 L-30 -96 L70 -150" fill="none" stroke={k.c("#2b2b33")} strokeWidth={12} strokeLinecap="round" />
+        <path d="M-44 -128 H52 L36 -58 H-34 Z" fill={k.c(k.P.metal)} {...S(k.st)} />
+        <path d="M-40 -58 H-190" stroke={k.c(k.P.metal)} strokeWidth={13} strokeLinecap="round" />
+        <path d="M0 -168 Q20 -214 74 -208 L112 -176 L70 -140 H6 Z" fill={k.c("#c8382c")} {...S(k.st)} />
+        <path d="M-186 -172 Q-90 -190 10 -166 L4 -142 H-170 Z" fill={k.c("#2b2b33")} {...S(k.st)} />
+        <path d="M-206 -140 Q-140 -156 -84 -110" fill="none" stroke={k.c("#c8382c")} strokeWidth={13} strokeLinecap="round" />
+        <path d="M106 -236 L88 -252" stroke={k.look.ink} strokeWidth={12} strokeLinecap="round" />
+        <circle cx={128} cy={-206} r={19} fill={k.c("#ffe08a")} {...(k.st as React.SVGProps<SVGCircleElement>)} />
+      </g>
+    );
     case "cng": return (
       <g>
         {wheel(k, -120, -55, 55, turn)}{wheel(k, 160, -55, 55, turn)}

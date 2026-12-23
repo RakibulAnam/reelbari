@@ -1,6 +1,6 @@
 import { BASE, BASE_HIP, dimsOf, solveFig } from "../character/body/proportions";
 import type { Mood, Pose } from "../stage/rig";
-import { bodyOf, type Body, type Limb } from "./body";
+import { bodyOf, legsAt, type Body, type Limb } from "./body";
 import { ID, add, along, at, bend, clamp, cross, dist, into, len, links, mix, mix3, moved, mul, rad, scaled, smooth, sub, turned, unit, way, wordsOf, type P3, type Xf } from "./math";
 import type { Attach, Recipe } from "./schema";
 import { strike as strikeOf } from "../stage/strike";
@@ -98,6 +98,8 @@ export type Frame = {
   post: Post; settle: number;
   /** 0..1 how much of what it does goes forward (a step, a pointing or giving arm): a flat style turns it further for that */
   forward: number;
+  /** how far out the legs stand (x) and step (z) at each of the four bones of a hem, for a style that cuts skirts narrower than the recipe does */
+  hem?: { x: number; z: number }[];
   /** down on one knee: the leg whose foot is planted in front of the body */
   kneels?: string;
   /** 0..1 turned to face us, half way round (view.ts) */
@@ -485,7 +487,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
     bones[`${l.id}.e`] = along(pts[N], sub(pts[N], pts[N - 1])); limbsNow.push({ limb: l, points: pts });
   }
   if (b.parts.some((q) => q.group === "wing0")) { const u = level ? 0.7 : 0.8, i = Math.min(b.spine.n - 1, Math.floor(u * b.spine.n)), s = bones[`s${i}`], G = b.girth(u), flap = Math.sin(tt * (a.lift ? 12 : 2)) * (a.lift ? 34 : 4); for (const k of [-1, 1]) { const o = at(s, [k * G.rx * 0.35, (u * b.spine.n - i) * b.spine.seg, G.cz * 0 - G.rz * 0.9]), dir = unit([k * Math.cos(rad(38 + flap)), Math.sin(rad(38 + flap)), -0.35]); bones[`w${k < 0 ? 0 : 1}`] = { ...along(o, dir, [0, 0, 1]) }; const w = bones[`w${k < 0 ? 0 : 1}`]; w.x = unit(cross(w.y, w.z)); } }
-  skirtBones(b, bones, legs.map((l) => limbsNow.find((q) => q.limb === l)!).filter((q) => q.limb.seg.length === 2), { rootY, wk, turn, down });
+  const hem = skirtBones(b, bones, legs.map((l) => limbsNow.find((q) => q.limb === l)!).filter((q) => q.limb.seg.length === 2), { rootY, wk, turn, down });
   if (b.cape) {
     const top = at(last, [0, b.spine.seg * 0.92, 0]), G = b.girth(0.9), seg = b.cape / 4, blow = wk * 0.35 + run * 0.35; let q = add(top, mul(last.z, -G.rz * 0.15));
     for (let i = 0; i < 4; i++) { let d: P3 = [Math.sin(tt * 1.5 + i * 0.8) * 0.05, -1, -(0.06 + blow * (0.3 + i * 0.25)) - (down ? 0.12 : 0) + Math.sin(tt * 4 - i) * 0.05 * blow]; if (lying && up) d = [0, -0.05, 1]; const floor = 0.012 * H; if (q[1] + unit(d)[1] * seg < floor) d = [0, (floor - q[1]) / seg, -1]; bones[`c${i}`] = along(q, unit(d)); q = add(q, mul(unit(d), seg)); }
@@ -532,7 +534,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
 
   const m = MOODS[a.mood ?? "neutral"] ?? MOODS.neutral, talk = clamp(a.talk ?? 0);
   const face: FaceState = { ...m, mood: a.mood ?? "neutral", look: [clamp(lk[0], -1, 1), clamp(-lk[1], -1, 1)], lid: a.blink ? 1 : clamp(Math.max(m.lid, r.face.eyes.lid * (m.wide > 1.05 ? 0.3 : 0.8))), open: talk > 0.05 ? talk : a.mood === "shock" ? 0.75 : a.mood === "happy" ? 0.28 : 0, brow: clamp(m.brow + r.face.brows.tilt * 0.6, -1.2, 1.2) };
-  return { body: b, bones, joints, limbs: limbsNow, face, held, hidden, ...(life?.front ? { front: life.front } : {}), post: K > 0.5 ? asked : "stand", settle: K, ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: ahead };
+  return { body: b, bones, joints, limbs: limbsNow, face, held, hidden, hem, ...(life?.front ? { front: life.front } : {}), post: K > 0.5 ? asked : "stand", settle: K, ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: ahead };
 }
 
 /** which way a body takes things when it has no hands */
@@ -563,19 +565,21 @@ function snakeSpine(b: Body, bones: Record<string, Xf>, a: Acting, o: { cyc: num
 }
 
 /** Hanging cloth follows the legs under it: it stays outside both of them, bends over the lap, and never goes through the floor. */
-function skirtBones(b: Body, bones: Record<string, Xf>, legs: LimbNow[], o: { rootY: number; wk: number; turn: number; down: number }) {
-  if (b.form !== "upright" || !b.skirt.len) return;
+function skirtBones(b: Body, bones: Record<string, Xf>, legs: LimbNow[], o: { rootY: number; wk: number; turn: number; down: number }): Frame["hem"] {
+  if (b.form !== "upright" || !b.skirt.len) return undefined; const need: { x: number; z: number }[] = [];
   const pt = (q: LimbNow, t: number): P3 => { const x = t * 2, i = Math.min(1, Math.floor(x)); return mix3(q.points[i], q.points[i + 1], x - i); };
   let from: P3 = legs.length ? mul(legs.reduce((s, q) => add(s, q.points[0]), [0, 0, 0] as P3), 1 / legs.length) : [0, o.rootY, 0];
-  const spread0 = legs.length ? Math.max(...legs.map((q) => Math.abs(q.points[0][0] - from[0]) + q.limb.r0)) : 0;
   for (let i = 0; i < 4; i++) {
     const t = (i + 1) / 4, to: P3 = legs.length ? mul(legs.reduce((s, q) => add(s, pt(q, Math.min(0.97, t))), [0, 0, 0] as P3), 1 / legs.length) : add(from, [0, -b.skirt.len / 4, 0]);
     const f = along(from, sub(to, from), [0, 0, 1]), l = len(sub(to, from)) / (b.skirt.len / 4);
-    let sx = 0, sz = 0; for (const q of legs) for (const s of [t - 0.25, t]) { const c = into(f, pt(q, clamp(s, 0, 0.97))); sx = Math.max(sx, Math.abs(c[0]) + q.limb.r0 * 1.1); sz = Math.max(sz, Math.abs(c[2]) + q.limb.r0 * 1.1); }
     if (!o.down) { const q = along(from, mix3(f.y, [0, -1, 0], 0.6), [0, 0, 1]); f.x = q.x; f.y = q.y; f.z = q.z; }
-    const lap = legs.length ? (legs[0].limb.r0 * 1.7) / Math.max(1e-6, b.skirt.z0) : 1, kx = Math.max(1, sx / Math.max(1e-6, Math.max(b.skirt.r0, spread0) * 0.96)), kz = Math.max(o.down ? 0.55 : 1, sz / Math.max(1e-6, Math.max(b.skirt.z0, b.skirt.r0 * 0.5) * 0.96));
-    bones[`k${i}`] = scaled(f, kx, l, o.down ? mix(kz, Math.min(kz, lap), o.down) : kz); from = to;
+    let sx = 0, sz = 0; for (const q of legs) for (const s of [t - 0.25, t]) { const c = into(f, pt(q, clamp(s, 0, 0.97))); sx = Math.max(sx, Math.abs(c[0]) + q.limb.r0 * 1.1); sz = Math.max(sz, Math.abs(c[2]) + q.limb.r0 * 1.1); }
+    // (measured against how wide every skirt is cut in body.ts: its trunk, or its legs at rest. A 3D style that cuts it narrower opens it again: stage3d/fit.ts)
+    const A = legsAt(b.limbs, t - 0.25), B = legsAt(b.limbs, t), ref = { x: Math.max(1e-6, Math.min(A.x, B.x)), z: Math.max(1e-6, Math.min(A.z, B.z)) };
+    const lap = legs.length ? (legs[0].limb.r0 * 1.7) / Math.max(1e-6, b.skirt.z0) : 1, kx = Math.max(1, sx / Math.max(b.skirt.r0 * 0.96, ref.x)), kz = Math.max(o.down ? 0.55 : 1, sz / Math.max(b.skirt.z0 * 0.96, b.skirt.r0 * 0.48, ref.z));
+    bones[`k${i}`] = scaled(f, kx, l, o.down ? mix(kz, Math.min(kz, lap), o.down) : kz); need.push({ x: sx, z: sz }); from = to;
   }
+  return need;
 }
 
 /** the frame of a recipe directly, when the body itself is not needed */

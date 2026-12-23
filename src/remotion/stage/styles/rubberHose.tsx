@@ -35,7 +35,8 @@ const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
 
 /** the words large, and a tail that swings all the way to the mouth they come from */
 const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width, tip }) => {
-  const l = Math.min(640, Math.max(62, (tip?.y ?? 0) + 6)), x = Math.max(-150, Math.min(150, (tip?.x ?? tailX) - tailX)) + (tip ? 0 : -22), b = 27, svg = 360;
+  if (!tip) return null;
+  const l = Math.min(640, Math.max(62, tip.y + 6)), x = Math.max(-190, Math.min(190, tip.x - tailX)), b = 27, svg = 360;
   return (
     <div style={{ position: "relative", width }}>
       <div style={{ background: BONE, border: `7px solid ${INK}`, borderRadius: 60, padding: "18px 30px 22px", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 56, lineHeight: 1.24, color: INK, textAlign: "center" }}>{text}</div>

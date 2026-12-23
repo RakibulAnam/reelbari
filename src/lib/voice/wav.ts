@@ -31,6 +31,13 @@ export function wavInfo(buf: Buffer | Uint8Array | null | undefined): WavInfo | 
 
 export const wavDurationSec = (buf: Buffer | null | undefined) => wavInfo(buf)?.durationSec ?? 0;
 
+/** A mono 16-bit WAV around these samples. */
+export function wavOf(pcm: Buffer, sampleRate: number): Buffer {
+  const out = Buffer.concat([silenceWav(0, sampleRate).subarray(0, 44), pcm]);
+  out.writeUInt32LE(36 + pcm.length, 4); out.writeUInt32LE(pcm.length, 40);
+  return out;
+}
+
 /** A mono 16-bit WAV of silence. */
 export function silenceWav(seconds: number, sampleRate = 24000): Buffer {
   const n = Math.max(0, Math.round((Number.isFinite(seconds) ? seconds : 0) * sampleRate));

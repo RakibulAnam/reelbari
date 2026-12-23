@@ -19,7 +19,7 @@ import { Shape, Stroke, Word, comicPen, symbolArt, type ComicPen } from "./emote
 /** one contact, as the comic layer reads it: when (shot time or shot frame), what, where, how hard */
 /** `walk`: a footfall from the contact bus. Footfalls are heard, not drawn: a puff and a word on every step of a
  *  stomping walk buries the picture (the 3D stage leaves walks out the same way) */
-export type Contact = { t: number; f?: number; kind: string; at: { x: number; y: number } | string; strength: number; word?: string; dir?: { x: number; y: number }; walk?: boolean };
+export type Contact = { t: number; f?: number; kind: string; at: { x: number; y: number } | string; strength: number; word?: string; dir?: { x: number; y: number }; walk?: boolean; /** heard, never written: the story prints a word of its own here, or the moment is no joke */ mute?: true };
 
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -50,10 +50,17 @@ export function readContacts(raw: unknown): Contact[] {
 /**
  * The contacts of a play state: the bus's (`pl.contacts`) and any hand-written on the shot, apart, so the stage can
  * choose (an old reel's actions make bus contacts too, and an old reel must draw as it always did).
+ * What the bus adds by itself keeps to the moment: a shot whose story prints a sound word gets no second one, a tender or
+ * a grave reel gets no stars and no words, and in a ghost story a thing that falls is a fright, not a joke. What was
+ * written on the shot by hand is drawn as written.
  */
+const FALLS = /^(?:drop|crash|smash|impact|slam|land|fall|thud|stomp)$/;
 export function contactsOf(pl: { shot?: unknown } & Record<string, unknown>): { bus: Contact[]; written: Contact[] } {
   const sh = pl.shot as { contacts?: unknown } | undefined;
-  return { bus: readContacts(pl.contacts), written: sh && Array.isArray(sh.contacts) ? readContacts(sh.contacts) : [] };
+  const st = pl.staging as { tone?: unknown } | undefined, tone = st?.tone as { preset?: unknown; register?: unknown } | string | undefined, name = String((typeof tone === "string" ? tone : tone?.preset) ?? ""), tender = /^(?:gentle|solemn|heroic_solemn)$/.test(name) || /^(?:warm|grave)$/.test(String((typeof tone === "object" ? tone?.register : "") ?? "")), ghost = name === "spooky_comic";
+  const told = ((sh as { fx?: unknown } | undefined)?.fx as { text?: unknown }[] | undefined), own = Array.isArray(told) && told.some((x) => typeof x?.text === "string" && x.text.trim());
+  const bus = readContacts(pl.contacts).map((c): Contact => { const calm = tender || (ghost && FALLS.test(c.kind)); return calm && KIND[c.kind] === "impact" ? { ...c, kind: "hush", mute: true } : calm || own ? { ...c, mute: true } : c; });
+  return { bus, written: sh && Array.isArray(sh.contacts) ? readContacts(sh.contacts) : [] };
 }
 
 /** what each contact kind draws */
@@ -94,7 +101,7 @@ const overlapOf = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.ma
 /** does a contact print a sound word, which, and from which frame to which */
 export function wordOf(c: Contact, dur: number, sp: number, lang: "bn" | "en") {
   const draw = KIND[c.kind];
-  if (!draw || c.strength < (MIN[c.kind] ?? 0)) return null;
+  if (!draw || c.mute || c.strength < (MIN[c.kind] ?? 0)) return null;
   const hasWord = !c.walk && (draw === "word" || (!!(c.word || WORDS[c.kind]) && ((draw === "impact" && (c.kind !== "drop" || c.strength >= 0.35)) || ((draw === "dust" || draw === "speed") && c.strength >= 0.45))));
   const text = hasWord ? c.word ?? WORDS[c.kind]?.[lang === "en" ? 1 : 0] : undefined;
   if (!text) return null;

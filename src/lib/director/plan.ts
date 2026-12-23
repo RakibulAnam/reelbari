@@ -116,10 +116,10 @@ export function fitScenes<T extends Line>(scenes: T[], b: Budget): { scenes: T[]
 
 // ───────────── reading what the user pasted ─────────────
 
-import { headingOf, labelOf, listRows, spokenOf } from "./spoken";
+import { aboutScript, deedOf, headingOf, labelOf, listRows, spokenOf } from "./spoken";
 import { beatScenes, readStoryboard, type Storyboard } from "./storyboard";
 
-export type ScriptLine = { n: number; label: string; narration: boolean; text: string };
+export type ScriptLine = { n: number; label: string; narration: boolean; text: string; /** the headings and directions that stand before it, for staging it when no model does; `scene`: a heading */ before?: { text: string; scene?: boolean }[] };
 export type Reading = {
   /** script: lines written to be spoken (speaker labels, scene headings, quoted lines). prose: an idea, an outline or unlabelled writing; the analysis decides which */
   kind: "script" | "prose";
@@ -153,17 +153,23 @@ function readRows(text: string, dashes: boolean): Rows {
   // a script told in its headings ("Scene 1: আমি তখন ছোট।" and nothing under them): what stands after them is what is said
   if (headings >= 2 && !rows.some((r) => r.row)) for (const r of rows) { r.row = r.rest; r.head = r.rest ? "" : r.head; }
   const out: Rows = { lines: [], unsaid: [], headings, labelled: 0, quoted: 0 };
+  const names = [...new Set(rows.flatMap((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !NARRATOR_LABEL.test(m.label) ? [m.label] : []; }))], scripted = names.length > 0 && rows.filter((r) => r.row && labelOf(r.row, dashes)).length >= 2;
+  let before: NonNullable<ScriptLine["before"]> = []; const leave = (text: string, scene = false) => { out.unsaid.push(text); before.push({ text: text.replace(/[([]\s*([^()[\]]*?)\s*[)\]]\s*$/u, "$1"), ...(scene ? { scene } : {}) }); };
   for (const r of rows) {
-    if (r.head) out.unsaid.push(r.head);
+    if (r.head) leave(r.head, true);
     if (!r.row) continue;
-    const m = labelOf(r.row, dashes), { said, left } = spokenOf(m ? m.rest : r.row, !!m);
+    const m = labelOf(r.row, dashes);
+    // the title and the cast list are nobody's words
+    if (m && aboutScript(m.label)) { out.unsaid.push(r.row); continue; }
+    const deed = !m && scripted && !r.dash ? deedOf(spokenOf(r.row).said, names) : null; if (deed === "now") { leave(r.row); continue; }
+    const { said, left } = spokenOf(m ? m.rest : r.row, !!m);
     if (m?.how) out.unsaid.push(m.how);
-    out.unsaid.push(...left);
+    left.forEach((x) => leave(x));
     if (!said) continue; // a line that is only a stage direction
     if (m) out.labelled++;
     if (r.dash || /^["“«]/.test(r.row)) out.quoted++;
-    const narration = m ? NARRATOR_LABEL.test(m.label) : false;
-    out.lines.push({ n: out.lines.length + 1, label: narration || !m ? "" : m.label, narration, text: said });
+    const narration = m ? NARRATOR_LABEL.test(m.label) : deed === "then";
+    out.lines.push({ n: out.lines.length + 1, label: narration || !m ? "" : m.label, narration, text: said, ...(before.length ? { before } : {}) }); before = [];
   }
   return out;
 }
@@ -250,7 +256,7 @@ export type ScriptFit = {
  */
 export function scriptFit(reading: Reading, limit: number): ScriptFit {
   type Item = { line: ScriptLine; pieces: ScriptLine[] };
-  const items: Item[] = reading.lines.map((line) => ({ line, pieces: exactPieces(line.text).map((text) => ({ ...line, text })) }));
+  const items: Item[] = reading.lines.map((line) => ({ line, pieces: exactPieces(line.text).map((text, i) => ({ ...line, text, ...(i ? { before: undefined } : {}) })) }));
   const secs = (l: Item[]) => Math.round(spokenSeconds(l.flatMap((x) => x.pieces.map((p) => p.text))) * 10) / 10;
   const count = (l: Item[]) => l.reduce((n, x) => n + x.pieces.length, 0);
   const over = (l: Item[]) => secs(l) > limit || count(l) > MAX_SCRIPT_LINES;

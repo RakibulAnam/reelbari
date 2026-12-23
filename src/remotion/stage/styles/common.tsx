@@ -20,6 +20,17 @@ import type { PartUse, PlacePlan } from "../../place/types";
  * words. Two art styles share no drawing code for any of those.
  */
 export type ShellProps = { plan: SetPlan; frame: number; uid: string; dark: boolean; night: boolean };
+/**
+ * The tail of a speech bubble: from its root on the box's edge to the head of whoever speaks, however far that is. A stub that
+ * only points down belongs to whatever stands under it, a telephone or somebody else. `d` is open at the box, y grows away from it.
+ */
+export function tailTo(p: { tailX: number; width: number; tip?: { x: number; y: number } }, b = 26): { root: number; dx: number; len: number; d: string } {
+  const c = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v)), root = c(p.tailX, 80, p.width - 80), len = c((p.tip?.y ?? 0) - 12, 50, 640), dx = c((p.tip?.x ?? p.tailX) - root, -140 - len, 140 + len), f = (v: number) => v.toFixed(1);
+  return { root, dx, len, d: `M${-b} 0C${f(-b + 5)} ${f(len * 0.4)} ${f(dx * 0.55 - 5)} ${f(len * 0.74)} ${f(dx)} ${f(len)}C${f(dx * 0.62 + 9)} ${f(len * 0.68)} ${f(b)} ${f(len * 0.42)} ${b} 0` };
+}
+/** where a tail's drawing hangs: at its root on the lower (or the upper) edge, `in` px inside the box */
+export const tailAt = (root: number, down: boolean, inside: number): React.CSSProperties => ({ position: "absolute", left: root, overflow: "visible", ...(down ? { bottom: inside } : { top: inside, transform: "scaleY(-1)" }) });
+/** `tip`: whoever speaks, from the box; without it the picture does not show them and no bubble is drawn */
 export type BubbleProps = { text: string; tailX: number; tailDown: boolean; width: number; pop: number; /** the speaker's face from the box: across from its left edge, and how far below (or above) it, px */ tip?: { x: number; y: number } };
 /** one thing that goes by on a ride (stage/travel.ts TravelItem) */
 export type RoadItem = { kind: string; i: number; v: number; layer: string };

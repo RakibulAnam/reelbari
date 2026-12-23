@@ -25,7 +25,8 @@ import { artStyle } from "../src/remotion/stage/styles";
 import { DIM, solve } from "../src/remotion/stage/rig";
 import { dimsOf, solveFig } from "../src/remotion/character/body/proportions";
 import { bubbleFade } from "../src/remotion/stage/vfx";
-import { comicWordSpots, contactsOf, type Contact, type Draw } from "../src/remotion/stage/comic";
+import { transitionInto } from "../src/remotion/transitions/plan";
+import { KIND, comicWordSpots, contactsOf, wordOf, type Contact, type Draw } from "../src/remotion/stage/comic";
 import { aliveOn } from "../src/remotion/stage/alive";
 import { captionOverlay, stampOn } from "../src/remotion/stage/phase5";
 import { clamp, pointOf, type ActorNow } from "../src/remotion/stage/play";
@@ -209,6 +210,22 @@ function cases() {
   } catch (e) { ok(false, `case kitten: ${(e as Error).message}`); }
 }
 
+/** speech bubbles, sound words and the closing circle, by their rules (screenfit.ts, comic.tsx, transitions/plan.ts) */
+function rules(): void {
+  const wrong: string[] = [], line = "কাউকে বলবেন না। কালকে সকালে আমি নিজেই সব বুঝিয়ে বলব।", face = (who: string, x: number, y: number) => ({ who, x, y, r: 80 });
+  for (const x of [40, 120, 300, 540, 800, 960, 1040]) for (const y of [420, 760, 1100]) for (const said of ["কী?", line, line + line]) for (const near of [-190, 190]) {
+    const faces = [face("a", x, y), face("b", x + near, y)], b = bubbleSpot(said, { who: "a", x: 540, face: 1 }, faces), name = `${said.length} letters at ${x},${y}`; if (!b.me) { wrong.push(`${name}: no bubble for a face in the picture`); continue; }
+    if (b.box.x0 < 0 || b.box.x1 > W || b.box.y0 < 0 || b.box.y1 > H) wrong.push(`${name}: cut by the edge ${bstr(b.box)}`);
+    for (const f of faces) if (shareOf(b.box, faceRect(f, 0.9)) > 0.12) wrong.push(`${name}: over ${f.who}'s face`);
+  }
+  ok(!wrong.length, `bubbles: ${wrong.slice(0, 6).join("; ")}`);
+  for (const f of [[], [face("b", 500, 700)], [face("a", -60, 700)], [face("a", 1130, 700)]]) { const b = bubbleSpot(line, { who: "a", x: 540, face: 1 }, f); ok(!b.me && rectArea(b.box) === 0, "a bubble stands in the picture before its speaker does"); }
+  const pl = (preset: string, fx?: unknown) => ({ shot: { fx }, staging: { tone: { preset } }, contacts: [{ at: 10, x: 500, y: 1200, kind: "drop", strength: 0.8 }, { at: 30, x: 500, y: 1200, kind: "slap", strength: 0.8 }] }), words = (p: ReturnType<typeof pl>) => contactsOf(p).bus.filter((c) => wordOf(c, 90, 1, "bn")).length, stars = (p: ReturnType<typeof pl>) => contactsOf(p).bus.filter((c) => KIND[c.kind] === "impact").length;
+  ok(words(pl("comic")) === 2 && stars(pl("comic")) === 2, "a joke keeps its stars and words"); ok(words(pl("comic", [{ t: 0.2, text: "ধপ!" }])) === 0, "a sound word is printed twice"); ok(words(pl("gentle")) === 0 && stars(pl("gentle")) === 0, "a tender reel has comic stars"); ok(stars(pl("spooky_comic")) === 1, "a fright is drawn as a joke");
+  const into = (preset: string, set: number) => transitionInto({ tone: { preset }, shots: [{ set: 0 }, { set, transition: "iris" }] } as unknown as SceneTimeline["staging"], 1, 30, [90, 90])?.kind ?? "cut";
+  ok(into("comic", 1) === "iris" && into("comic", 0) === "cut" && into("gentle", 0) === "cut" && into("gentle", 1) === "dissolve" && into("spooky_comic", 1) === "dissolve", "a closing circle cuts a tender or a frightening moment");
+}
+
 const args = process.argv.slice(2);
 const step = args.includes("--step") ? Number(args[args.indexOf("--step") + 1]) || 0.25 : 0.25;
 const jsonOut = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
@@ -249,5 +266,6 @@ else if (files.length || args.includes("--all")) {
     ok(!bad.length, `${name}: ${bad.length} overlaps (${[...new Set(bad.map((x) => x.kind))].join(", ")})`);
   }
   cases();
+  rules();
   void together().then(() => { console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0); });
 }

@@ -1,4 +1,5 @@
 import { bodyOf, faceOnBody, isLevel, type Body } from "./body";
+import { clothOn, colourGap } from "./dress";
 import { faceMarks } from "./face";
 import { clamp, hashOf } from "./math";
 import { readRecipe, type Garment, type Recipe, type RecipeSolid } from "./schema";
@@ -19,11 +20,7 @@ export type Repaired = { recipe: Recipe; fixes: RecipeFix[]; /** what code canno
 // ───────────── colours ─────────────
 const rgb = (c: string): [number, number, number] => { const v = parseInt(c.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
 const hexOf = (v: readonly number[]) => `#${v.map((q) => Math.round(clamp(q, 0, 255)).toString(16).padStart(2, "0")).join("")}`;
-/** how different two colours look, about 0 (the same) to 100 (black and white) */
-export function colourGap(a: string, b: string): number {
-  const lab = (c: string) => { const [r, g, u] = rgb(c).map((v) => { const x = v / 255; return x > 0.04045 ? ((x + 0.055) / 1.055) ** 2.4 : x / 12.92; }), f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), X = f((0.4124 * r + 0.3576 * g + 0.1805 * u) / 0.9505), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * u), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * u) / 1.089); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
-  const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-}
+export { colourGap } from "./dress";
 const lum = (c: string) => { const [r, g, b] = rgb(c); return (0.3 * r + 0.59 * g + 0.11 * b) / 255; };
 const toward = (c: string, to: string, k: number) => { const a = rgb(c), b = rgb(to); return hexOf(a.map((v, i) => v + (b[i] - v) * k)); };
 
@@ -119,7 +116,7 @@ function repair(input: Recipe): Repaired {
     if (["full", "bottom"].includes(g.slot)) keep(g, "length", g.slot === "bottom" ? 0.25 : 0.3, 0.95, `${at}.length`, "the feet can be seen under it");
     if (g.slot === "outer") keep(g, "length", 0, g.shape === "cape" ? 0.9 : 0.82, `${at}.length`, "a coat that leaves the feet free");
     // cloth of the body's own colour makes a body with nothing on
-    if (!["head", "waist", "neck"].includes(g.slot) && colourGap(g.color, r.colors.skin) < 17) { g.color = toward(g.color, lum(r.colors.skin) > 0.5 ? "#23314f" : "#f2dfb0", 0.45); fix(`${at}.color`, "a colour that stands off the skin"); }
+    if (!["head", "waist", "neck"].includes(g.slot) && colourGap(g.color, r.colors.skin) < 17) { g.color = clothOn(r.colors.skin, g.color); fix(`${at}.color`, "a colour that stands off the skin"); }
     g.parts = solids(g.parts, 1.7, 1.2, `${at}.parts`, fix);
   });
   const top = r.garments.find(covered), low = r.garments.find((g) => g.slot === "bottom");

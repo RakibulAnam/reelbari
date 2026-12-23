@@ -104,6 +104,13 @@ export function transitionInto(staging: Staging | null | undefined, index: numbe
     const kind = read?.kind ?? (index > 0 ? fromBridge(shot.bridge) : null);
     if (!kind || kind === "cut") return null;
     const overlap = OVERLAP.has(kind);
+    // a circle closing is a wink at the audience: between two moments in one place it cuts a scene in two, and in a tender,
+    // a grave or a frightening story it breaks the mood (the ending just goes on, or melts into the new place)
+    if (kind === "iris" && index > 0 && shot.bridge?.kind !== "portal") {
+      const before = staging?.shots?.[index - 1], t = staging?.tone as { preset?: string; register?: string } | undefined;
+      if (typeof shot.set === "number" && before?.set === shot.set) return null;
+      if (/^(?:gentle|solemn|heroic_solemn|spooky_comic)$/.test(t?.preset ?? "") || /^(?:warm|grave|tense)$/.test(t?.register ?? "")) return transitionInto({ ...staging!, shots: staging!.shots.map((s, i) => (i === index ? { ...s, transition: "dissolve" } : s)) as Staging["shots"] }, index, fps, sceneFrames);
+    }
     // the first shot has nothing before it: only an entrance (a fade or an iris in from the colour) makes sense
     if (index === 0 && (overlap || kind === "whip")) return null;
     const k = (fps || 30) / 30;

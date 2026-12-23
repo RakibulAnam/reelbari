@@ -1,6 +1,6 @@
 import React from "react";
 import type { ActorDraw } from "../../rig";
-import { type LimbNow, type P2 } from "../../../recipe";
+import { lapped, type LimbNow, type P2 } from "../../../recipe";
 import { alone, Held, WornOn, figureAt, inShape, scan, soft, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
 import { BONE, INK, beat, blend, dark, line, living, poster } from "./ink";
 import { Aura, Drip, OWN, Tresses, spiritOf } from "./spirit";
@@ -167,7 +167,7 @@ function face(g: FigGroup, fig: Fig, w0: number, skin: string): React.ReactNode 
           </g>
         );
       })}
-      {glasses ? <g>{eyes.map((e) => <ellipse key={e.id} cx={f1(e.x)} cy={f1(e.y + e.ry * 0.06)} rx={f1(e.rx * 1.22 + w * 0.5)} ry={f1(Math.max(e.rx * 1.22, e.ry * 1.06) + w * 0.5)} {...line(w * 0.72, poster(glasses.part.color) === INK ? INK : blend(poster(glasses.part.color), INK, 0.35))} />)}{eyes.length === 2 ? <path d={`M${f1(Math.min(eyes[0].x + (eyes[0].x < eyes[1].x ? eyes[0].rx * 1.2 : 0), 1e5) + (eyes[0].x < eyes[1].x ? 0 : -eyes[0].rx * 1.2))} ${f1(eyes[0].y - 2)}Q${f1((eyes[0].x + eyes[1].x) / 2)} ${f1(eyes[0].y - eyes[0].ry * 0.4)} ${f1(eyes[1].x + (eyes[1].x < eyes[0].x ? 1 : -1) * eyes[1].rx * 1.2)} ${f1(eyes[1].y - 2)}`} {...line(w * 0.72)} /> : null}</g> : null}
+      {glasses ? <g>{eyes.map((e) => <ellipse key={e.id} cx={f1(e.x)} cy={f1(e.y + e.ry * 0.06)} rx={f1(e.rx * 1.22 + w * 0.5)} ry={f1(Math.max(e.rx * 1.22, e.ry * 1.06) + w * 0.5)} {...line(w * 0.6, poster(glasses.part.color) === INK ? INK : blend(poster(glasses.part.color), INK, 0.35))} fill={BONE} fillOpacity={e.white ? 0 : 0.34} />)}{eyes.length === 2 ? <path d={`M${f1(Math.min(eyes[0].x + (eyes[0].x < eyes[1].x ? eyes[0].rx * 1.2 : 0), 1e5) + (eyes[0].x < eyes[1].x ? 0 : -eyes[0].rx * 1.2))} ${f1(eyes[0].y - 2)}Q${f1((eyes[0].x + eyes[1].x) / 2)} ${f1(eyes[0].y - eyes[0].ry * 0.4)} ${f1(eyes[1].x + (eyes[1].x < eyes[0].x ? 1 : -1) * eyes[1].rx * 1.2)} ${f1(eyes[1].y - 2)}`} {...line(w * 0.72)} /> : null}</g> : null}
       {M.map((m) => {
         switch (m.what) {
           case "brow": { if (eyes.length === 1 && human(fig) && Math.abs(m.c[0] - eyes[0].x) > R * 0.34) return null; /* (from the side the far brow has no eye under it) */ const c = m.color && poster(m.color) !== INK && !night ? blend(poster(m.color), INK, 0.25) : pen; const e = eyes.length ? eyes.reduce((x, y) => (Math.abs(y.x - m.c[0]) < Math.abs(x.x - m.c[0]) ? y : x)) : null, bw = clamp(m.w * 0.85, w * 0.85, w * 1.6), low = Math.max(...m.pts.map((p) => p[1])), up = e ? clamp(low + bw * 0.6 - (e.y - e.ry * (S.brow > 0.3 ? 0.72 : 0.96)), 0, R * 0.42) : lift; return <path key={m.id} d={m.d} transform={`translate(${f1(own && e ? (m.c[0] < M.filter((q) => q.what === "brow").reduce((s, q) => s + q.c[0] / 2, 0) ? Math.min(eyes[0].x, eyes[1].x) : Math.max(eyes[0].x, eyes[1].x)) - m.c[0] : 0)} ${f1(-up)})`} {...line(bw, c)} />; }
@@ -203,7 +203,7 @@ function cutOf(fig: Fig, tall: number): Cut {
   const up = fig.frame.post === "stand" && fig.frame.limbs.some((q) => q.limb.use === "leg" && /^(?:leg|peg|hoof|paw)$/.test(q.limb.kind)), strong = fig.body.recipe.torso.shape === "triangle";
   return { x: b.x, top: b.y - b.ry, low: b.y + b.ry, k: strong ? -0.02 : 0.16, slim: Math.min(1, (tall * (fig.frame.post === "ride" ? 0.185 : 0.235)) / b.rx), short: up ? 0.87 : fig.frame.post === "ride" ? 0.8 : 1 };
 }
-const cutAt = (c: Cut, p: P2): P2 => { if (!c.k) return p; const v = (p[1] - c.top) / Math.max(1, c.low - c.top), u = clamp(v, 0, 1); return [c.x + (p[0] - c.x) * c.slim * (1 - c.k * Math.pow(1 - u, 1.5) + c.k * 0.35 * u), v > 0 ? c.top + (p[1] - c.top) * c.short : p[1]]; };
+const cutOn = (c: Cut, p: P2): P2 => { if (!c.k) return p; const v = (p[1] - c.top) / Math.max(1, c.low - c.top), u = clamp(v, 0, 1); return [c.x + (p[0] - c.x) * c.slim * (1 - c.k * Math.pow(1 - u, 1.5) + c.k * 0.35 * u), v > 0 ? c.top + (p[1] - c.top) * c.short : p[1]]; };
 /** the whole trunk, squashed and stretched about the hips and let down into the knees */
 const lower = (b: Bob, p: P2): P2 => [p[0] * b.sx, b.hip + b.dy + (p[1] - b.hip) * b.sy];
 
@@ -212,8 +212,9 @@ const pointer = (fig: Fig): string | undefined => { let best = 0, id: string | u
 function limbArt(g: FigGroup, q: LimbNow, fig: Fig, w: number, b: Bob, n: FigNow, clear: { x: number; y: number; r: number } | null, up: { nk: P2; grow: number }, cut0: Cut): { art: React.ReactNode; /** the round of the shoulder: seen only where it stands out of the trunk */ cap?: React.ReactNode } {
   const { limb } = q, px = fig.px, H = fig.body.H, leg = limb.use === "leg", soft0 = limb.kind === "tentacle", side = limb.side || 1;
   const p2 = q.points.map((p) => fig.at(p));
+  /* (somebody who just stands stands on straight legs: only the beat gives a little in the knees) */
   // the limb starts where the trunk was cut to; an arm that only hangs or waves comes along whole, a working hand stays at its work
-  { const was = p2[0], now = cutAt(cut0, was), dx = now[0] - was[0], dy = now[1] - was[1], work = leg || (n.reach ?? []).some((c) => c.k > 0.02) || fig.frame.post === "ride"; p2[0] = now; for (let i = 1; i < p2.length; i++) { const k = work ? 1 - i / (p2.length - 1) : 1; p2[i] = [p2[i][0] + dx * k, p2[i][1] + dy * k]; } }
+  { const was = p2[0], now = cutOn(cut0, was), dx = now[0] - was[0], dy = now[1] - was[1], work = leg || (n.reach ?? []).some((c) => c.k > 0.02) || fig.frame.post === "ride"; p2[0] = now; for (let i = 1; i < p2.length; i++) { const k = work ? 1 - i / (p2.length - 1) : 1; p2[i] = [p2[i][0] + dx * k, p2[i][1] + dy * k]; } }
   if (leg) p2[0] = lower(b, p2[0]);
   // seen from the front the feet stand a little apart, toes out, as cartoon feet do; from the side there is nothing to part
   if (leg && fig.frame.post === "stand") { const s = clamp((p2[0][0] - fig.at(fig.frame.joints.contacts.hip.at)[0]) * 0.7, -limb.end * px * 0.9, limb.end * px * 0.9), l = p2.length - 1; p2[l] = [p2[l][0] + s, p2[l][1]]; }
@@ -238,7 +239,7 @@ function limbArt(g: FigGroup, q: LimbNow, fig: Fig, w: number, b: Bob, n: FigNow
   const busyHand = (n.reach ?? []).some((c) => c.k > 0.02) || g.held.length > 0;
   // a cup is held up in front of the fingers, not behind them, and drunk from its rim: the hand stays under the lips
   const cup = !leg && g.held.length > 0 && n.a.held === "cup"; if (cup) { const l = p2.length - 1, t = p2[l], R = fig.head.r, near = clamp(1.5 - Math.hypot(t[0] - fig.mouth[0], t[1] - fig.mouth[1]) / R, 0, 1), dx = R * 0.42 * near, dy = R * 0.86 * near; p2[l] = [t[0] + dx, t[1] + dy]; const o = g.held[0]; held = <g transform={`translate(${f1(p2[l][0] - 6)} ${f1(p2[l][1] - 6)}) rotate(${f1(26 * near)}) scale(-1.35 1.35) translate(${f1(-o.x)} ${f1(-o.y)}) rotate(${f1(-o.rot)} ${f1(o.x)} ${f1(o.y)})`}><Held of={g} /></g>; }
-  const h = bend(p2, leg ? Math.max(0, b.dy) * 1.5 : 0, leg ? (p2[0][0] < 0 ? 1 : -1) : side, leg ? 0.1 : busyHand ? 0.16 : 0.3, leg ? 0.06 : 0.05), thin = (r: number) => Math.max(4.6, (r * 0.34 + 0.0098 * H) * px), r = thin((limb.r0 + limb.r1) / 2);
+  const h = bend(p2, leg ? Math.max(0, b.dy) * 0.7 : 0, leg ? (p2[0][0] < 0 ? 1 : -1) : side, leg ? (fig.frame.post === "stand" ? 0.012 : 0.06) : busyHand ? 0.16 : 0.3, leg ? 0.02 : 0.05), thin = (r: number) => Math.max(4.6, (r * 0.34 + 0.0098 * H) * px), r = thin((limb.r0 + limb.r1) / 2);
   const base = g.regions.find((x) => x.part.what === "limb"), skin = base ? paintOf(base) : "#e2b184", total = limb.seg.reduce((s, v) => s + v, 0) || 1, id = limb.id;
   if (soft0) { const t = taper(h, limb.r0 * px * 0.9, Math.max(3.4, limb.r1 * px * 0.85)); return { art: <g><path d={t.fill} fill={skin} /><path d={t.ink} {...line(w)} /><Held of={g} /></g> }; }
   // sleeves, trouser legs, boots: from where to where along the hose, and how wide
@@ -288,6 +289,8 @@ const rounder = new WeakMap<FigGroup["line"], FigGroup>();
 /** the trunk and the skirt, plumped; kept as long as the drawing is */
 function plumped(g: FigGroup, c: Cut): FigGroup {
   const had = rounder.get(g.line); if (had) return { ...had, held: g.held, worn: g.worn, marks: g.marks };
+  // the waist goes up with the trunk, the hem stays as far down the legs as the cloth is long
+  const sk = g.kind === "skirt" && c.k && c.short < 1 ? span(g.line.flat()) : null, cutAt = (k: Cut, p: P2): P2 => { const q = cutOn(k, p); if (!sk) return q; const u = clamp((p[1] - sk.y + sk.ry) / Math.max(1, 2 * sk.ry), 0, 1); return [q[0], q[1] + (p[1] - q[1]) * u]; };
   const all = g.kind === "skirt" ? span(g.line.flat()) : null, flare = (l: P2[]): P2[] => (all && c.k !== 1e-6 && all.ry > all.rx * 0.6 ? l.map(([x, y]) => [all.x + (x - all.x) * (1.02 + 0.13 * ((y - all.y) / all.ry)), y]) : l);
   const j = g.joint, regions = g.regions.map((r) => { if (r.mark || r.size < 60 || r.part.layer === 3 || !/^(?:body|garment)$/.test(r.part.what)) { if (!c.k) return r; const l = r.line.map((q) => q.map((p) => cutAt(c, p))); return { ...r, line: l, d: l.map((q) => soft(q)).join("") }; } const l = r.line.map((q) => flare(plump(q)).map((p) => cutAt(c, p))); return { ...r, line: l, d: l.map((q) => soft(q)).join("") }; }), l = g.line.map((q) => flare(plump(q)).map((p) => cutAt(c, p)));
   const next = { ...g, regions, line: l, d: l.map((q) => soft(q)).join(""), ink: l.map((pts) => ({ pts, closed: true })), inkD: l.map((q) => soft(q)).join(""), joint: j }; rounder.set(g.line, next); return next;
@@ -321,23 +324,6 @@ function opened(l: P2[], j: { x: number; y: number; r: number }): { pts: P2[]; c
 /** big tears that spring from behind the hands of somebody who cries and fall in two arcs */
 const TEAR = "M0 -1.5C0.5 -0.6 0.86 -0.2 0.86 0.28C0.86 0.78 0.46 1.1 0 1.1C-0.46 1.1 -0.86 0.78 -0.86 0.28C-0.86 -0.2 -0.5 -0.6 0 -1.5Z";
 const Tears: React.FC<{ x: number; y: number; r: number; sec: number; w: number }> = ({ x, y, r, sec, w }) => <g>{[0, 1, 2, 3, 4, 5].map((i) => { const s = i % 2 ? 1 : -1, u = (sec * 0.95 + (i >> 1) / 3 + (i % 2) * 0.16) % 1, dx = s * r * (0.72 + 0.85 * u), dy = r * (-0.05 - 1.5 * u + 3.6 * u * u), k = r * 0.17 * Math.min(1, u * 5) * (1 - 0.3 * u), turn = (Math.atan2(-s * 0.85, -1.5 + 7.2 * u) * 180) / Math.PI; return k < 1 ? null : <path key={i} d={TEAR} transform={`translate(${f1(x + dx)} ${f1(y + dy)}) rotate(${f1(turn)}) scale(${f1(k)})`} fill="#9fd6e8" stroke={INK} strokeWidth={(w * 0.7) / k} opacity={Math.min(1, (1 - u) * 5)} />; })}</g>;
-/** A skirt on the ground is a soft heap over the crossed legs, one on a bent knee hangs over the thigh: never the flat lens its rings make. */
-function lapped(g: FigGroup, fig: Fig): FigGroup {
-  const had = laps.get(g.line); if (had !== undefined) return had ? { ...had, held: g.held, worn: g.worn, marks: g.marks } : g;
-  const F = fig.frame, legs = F.limbs.filter((q) => q.limb.use === "leg" && q.points.length > 2), ground = F.post === "ground", big = [...g.regions].filter((r) => !r.behind && !r.mark).sort((a, b) => b.size - a.size)[0], b = span(g.line.flat()); let poly: P2[] | null = null;
-  if (big && legs.length === 2 && ground && fig.body.skirt.len > legs[0].limb.seg[0] * 0.9 && fig.head.y < b.y - b.ry * 2) {
-    const kn = legs.map((q) => fig.at(q.points[1])), hip = fig.at(F.joints.contacts.hip.at), floor = Math.max(b.y + b.ry * 0.55, hip[1]), t = (fig.at(legs[0].points[0])[1] + hip[1]) / 2, l = Math.min(...kn.map((p) => p[0]), hip[0] - b.rx * 0.62), r = Math.max(...kn.map((p) => p[0]), hip[0] + b.rx * 0.62), W = (r - l) / 2, up = Math.min(t, hip[1]) - W * 0.34, m = hip[0], ky = Math.min(floor - W * 0.4, ...kn.map((p) => p[1] - W * 0.12));
-    poly = [[m - W * 0.42, up], [m + W * 0.42, up], [m + (r - m) * 0.72, (up + ky) / 2], [r - W * 0.06, ky], [r + W * 0.08, (ky + floor) / 2], [r - W * 0.02, floor - 2], [m + W * 0.5, floor + W * 0.05], [m + W * 0.12, floor - W * 0.05], [m - W * 0.3, floor + W * 0.06], [l + W * 0.02, floor - 2], [l - W * 0.08, (ky + floor) / 2], [l + W * 0.06, ky], [m - (m - l) * 0.72, (up + ky) / 2]];
-  } else if (big && legs.length === 2 && F.kneels && F.post === "stand") {
-    const fr = legs.find((q) => q.limb.id !== F.kneels)!, k0 = fig.at(legs[0].points[1]), k1 = fig.at(legs[1].points[1]), kf = k0[1] < k1[1] ? k0 : k1, hip = fig.at(F.joints.contacts.hip.at), th = fr.limb.seg[0] * fig.px, s = Math.sign(kf[0] - hip[0]) || 1, rw = Math.max(th * 0.34, Math.min(b.rx, fig.body.skirt.r0 * fig.px)) * 1.04, top = hip[1] - th * 0.52, ex = hip[0] + (kf[0] - hip[0]) * 0.96, ey = Math.min(kf[1], hip[1]) - th * 0.12;
-    poly = [[hip[0] - s * rw, top], [hip[0] + s * rw * 0.7, top], [(hip[0] + ex) / 2 + s * rw * 0.3, Math.min(ey, top + th * 0.16)], [ex, ey], [ex + s * th * 0.08, ey + th * 0.26], [ex - s * th * 0.06, hip[1] + th * 0.42], [hip[0] + s * rw * 0.35, hip[1] + th * 0.5], [hip[0] - s * rw * 0.5, hip[1] + th * 0.62], [hip[0] - s * rw * 1.16, hip[1] + th * 0.46], [hip[0] - s * rw * 1.12, hip[1]]];
-  }
-  if (!poly || !big) { laps.set(g.line, null); return g; }
-  const q = ground ? plump(poly) : poly, d = soft(q), sp = span(q), next: FigGroup = { ...g, regions: [{ ...big, line: [q], d, size: Math.max(sp.rx, sp.ry) * 2 }], line: [q], d, ink: [{ pts: q, closed: true }], inkD: d };
-  laps.set(g.line, next); return next;
-}
-const laps = new WeakMap<FigGroup["line"], FigGroup | null>();
-
 export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
   const tall = fig.body.H * fig.px, w = penFor(tall), post = fig.frame.post, sk = fig.body.recipe.colors.skin, ghost = spiritOf(n.recipe)?.look, skin = OWN.has(sk) ? sk : living(sk);
   // the beat: full on one's feet, a nod when seated, nothing for a rider, a sleeper or a hand that has to stay where it is
@@ -352,7 +338,7 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
   const limbs = new Map(fig.groups.flatMap((g) => { const q = g.kind === "arm" || g.kind === "leg" ? fig.frame.limbs.find((x) => x.limb.id === g.name && HOSED.test(x.limb.kind)) : undefined; return q ? [[g.name, { leg: q.limb.use === "leg", ...limbArt(g, q, fig, w, b, n, clear, { nk, grow }, cut) }] as const] : []; })), trunk = fig.groups.findIndex((g) => g.kind === "torso");
   const crying = fig.body.form === "upright" && fig.frame.face.mood === "sad" && fig.frame.limbs.filter((q) => { if (q.limb.use !== "arm") return false; const z = fig.at(q.points[q.points.length - 1]); return Math.hypot(z[0] - fig.head.x, z[1] - fig.head.y) < fig.head.r * 1.25; }).length > 1;
   // a skirt over folded legs lies on them
-  const heap = fig.groups.find((g) => g.kind === "skirt"), lap = heap && lapped(heap, fig) !== heap ? heap : null, seq = lap ? order.flatMap((g) => (g === lap ? [] : g === order.filter((q) => q.kind === "leg").at(-1) ? [g, lap] : [g])) : order;
+  const heap = fig.groups.find((g) => g.kind === "skirt"), lap = heap && lapped(fig.frame) ? heap : null, seq = lap ? order.flatMap((g) => (g === lap ? [] : g === order.filter((q) => q.kind === "leg").at(-1) ? [g, lap] : [g])) : order;
   return (
     <g>
       {ghost ? <Aura fig={fig} look={ghost} sec={n.sec} /> : null}
@@ -360,7 +346,7 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
       {seq.map((g0) => {
         const at = fig.groups.indexOf(g0);
         if (ghost && g0.kind === "leg") return null;
-        const g = fig.body.form === "upright" && !fig.body.head.onBody && /^(?:torso|skirt|back|other)$/.test(g0.kind) ? (g0 === lap ? lapped(g0, fig) : plumped(g0, cut)) : g0.kind === "head" ? noseless(g0, fig) : g0, limb = limbs.get(g.name);
+        const g = fig.body.form === "upright" && !fig.body.head.onBody && /^(?:torso|skirt|back|other)$/.test(g0.kind) ? plumped(g0, g0 === lap ? { ...cut, short: 1 } : cut) : g0.kind === "head" ? noseless(g0, fig) : g0, limb = limbs.get(g.name);
         if (limb) return <g key={g.name} transform={limb.leg ? undefined : bob}>{at < trunk ? limb.cap : null}{limb.art}<WornOn of={g} /></g>;
         const solo = g.regions.length === 1;
         return (

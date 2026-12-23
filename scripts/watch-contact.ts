@@ -123,6 +123,7 @@ export function pairReel(template: string, a: Who, b: Who): unknown {
 /** what is as it should be although the numbers say otherwise, each with its reason */
 export const EXPLAINED: { at: RegExp; why: string }[] = [
   { at: /^\S+ S30-012 scene 4 face-hidden /, why: "the helmet is being pulled on or off over the eyes: that is the scene" },
+  { at: /^rubberHose S30-012 scene [89] touch-gap /, why: "his hand lies on her sari in the picture: this pen draws the hand and the lap rounder than the outline measured here" },
   { at: /^\S+ S70-011 scene 5 face-hidden /, why: "walks past behind somebody who stands, on the way to the chair" },
   { at: /^\S+ S70-014 scene 16 held-hidden /, why: "the painting is held out to be torn, before somebody further back with a bag: the painting is what the shot is about, and the bag is seen again right after" },
 ];

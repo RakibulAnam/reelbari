@@ -3,7 +3,7 @@ import { FONT_STACK } from "../../fonts";
 import { FLOOR, H, W } from "../catalog";
 import type { PartUse } from "../../place/types";
 import type { Ctx } from "../../place/parts/kit";
-import type { ArtStyle, BubbleProps, ShellProps } from "./common";
+import { tailAt, tailTo, type ArtStyle, type BubbleProps, type ShellProps } from "./common";
 import { Card } from "./nakshiKantha/crowd";
 import { Actor } from "./nakshiKantha/people";
 import { needle, sewShape, sewn } from "./nakshiKantha/sew";
@@ -34,15 +34,17 @@ const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
 
 const rowOf = (x0: number, y0: number, x1: number, y1: number, len: number, rest: number) => along([[x0, y0], [x1, y1]], false, len, rest);
 /** words said aloud are a patch of white cloth sewn on with red thread */
-const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width }) => {
+const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width, tip }) => {
+  if (!tip) return null;
+  const t = tailTo({ tailX, width, tip }, 28);
   return (
     <div style={{ position: "relative", width }}>
       <div style={{ position: "relative", background: "#fffaf0", borderRadius: 26, padding: "28px 44px 32px", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 50, lineHeight: 1.3, color: INK, textAlign: "center", boxShadow: `0 0 0 5px #fffaf0, 4px 9px 0 3px rgba(58,26,40,.38)`, border: "0" }}>
         {text}
         <div style={{ position: "absolute", inset: 5, borderRadius: 20, border: `5px dashed ${RED}` }} />
       </div>
-      <svg width={84} height={76} viewBox="0 0 84 76" style={{ position: "absolute", left: tailX - 26, ...(tailDown ? { bottom: -66 } : { top: -66, transform: "scaleY(-1)" }) }}>
-        <path d="M6 2Q24 36 18 72Q48 46 62 2Z" fill="#fffaf0" /><path d={along([[6, 6], [18, 34], [18, 70]], false, 13, 6) + along([[62, 6], [46, 38], [18, 70]], false, 13, 6)} fill="none" stroke={RED} strokeWidth={5} strokeLinecap="round" />
+      <svg width={1} height={1} style={tailAt(t.root, tailDown, 2)}>
+        <path d={t.d} fill="#fffaf0" stroke="#fffaf0" strokeWidth={8} strokeLinejoin="round" /><path d={t.d} fill="none" stroke={RED} strokeWidth={5} strokeLinecap="round" strokeDasharray="13 9" />
       </svg>
     </div>
   );

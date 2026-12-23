@@ -35,7 +35,8 @@ const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
 
 /** The balloon: broad and squarish, big letters with air round them, and a tail that grows out of its flat side. It keeps its foot (or its top) where the stage put it, however many lines the words take. */
 const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width, tip: to }) => {
-  const root = Math.max(width * 0.34, Math.min(width * 0.66, tailX)), /* it reaches for whoever speaks, however low they sit */ len = Math.max(48, Math.min(260, (to?.y ?? 0) - 34)), tip = root + Math.max(-60 - len, Math.min(60 + len, (to?.x ?? tailX) - root)), lines = Math.ceil((text.length * 30) / (width - 80)), foot = lines * 68 + 70;
+  if (!to) return null;
+  const root = Math.max(width * 0.34, Math.min(width * 0.66, tailX)), /* it reaches for whoever speaks, however low they sit */ len = Math.max(48, Math.min(640, to.y - 34)), tip = root + Math.max(-60 - len, Math.min(60 + len, to.x - root)), lines = Math.ceil((text.length * 30) / (width - 80)), foot = lines * 68 + 70;
   const bend = (tip - root) * 0.25, tail = `M${(root - 34).toFixed(1)} 0C${(root - 26).toFixed(1)} ${(len * 0.42).toFixed(1)} ${(tip - 14 - bend).toFixed(1)} ${(len * 0.72).toFixed(1)} ${tip.toFixed(1)} ${len.toFixed(1)}C${(tip + 8 - bend).toFixed(1)} ${(len * 0.72).toFixed(1)} ${(root + 30).toFixed(1)} ${(len * 0.45).toFixed(1)} ${(root + 30).toFixed(1)} 0`;
   const at: React.CSSProperties = { position: "absolute", left: 0, overflow: "visible", ...(tailDown ? { bottom: 5 } : { top: 5, transform: "scaleY(-1)" }) };
   return (

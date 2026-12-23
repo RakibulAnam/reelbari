@@ -109,6 +109,9 @@ function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
       case "ground_water": case "flood_water": { const sh = Math.max(0.05, Math.min(1, num(u.o?.shore, 1))), col = plain("#6f9c96"); return <>{wash(uid, `M${X0 - 260} 0H${X1 + 260}V${h + 460}H${X0 - 260}Z`, col, { big: true, w: 0 })}{waves(u, c, h * sh, blend(col, BONE, 0.55))}{sh < 1 ? <g transform={`translate(0 ${f1(h * sh)})`}>{wash(uid, field(h), plain(EARTH), { big: true, w: 4 })}{arcs(u, 7, "#6d4d30")}</g> : null}</>; }
       case "ground_brick": return boards(plain("#b9704c"), uid, { rows: [28, 62, 104, 156, 220, 298, 392, 504, 640], gap: 74, k: 0.5 });
       case "ground_footpath": case "ground_roof": case "void_grid": return boards(plain("#bfae90"), uid, { rows: [40, 100, 184, 300, 456, 660], gap: 128, tile: true });
+      // a room has a floor, never open ground with stones on it
+      case "floor_mosaic": return boards(plain("#c9b08a"), uid, { rows: [60, 160, 310, 520], gap: 190, tile: true, k: 0.45 });
+      case "floor_clay": return <>{wash(uid, `M${X0 - 260} 0H${X1 + 260}V1300H${X0 - 260}Z`, plain("#b98a5c"), { big: true, w: 0 })}{arcs(u, 7, "#7d5633")}</>;
       case "floor_tile": return boards(plain("#cdbb98"), uid, { rows: [40, 100, 184, 300, 456, 660], gap: 128, tile: true, k: 0.5 });
       case "floor_wood": return boards(plain("#a8713f"), uid, { rows: [70, 190, 340, 540], gap: 104 });
       case "floor_deck": return boards(plain("#9a6a40"), uid, { rows: [36, 84, 148, 232, 340, 480, 660], gap: 900, tile: true });

@@ -98,6 +98,30 @@ export function labelOf(row: string, dash = false): { label: string; how: string
   return { label: m[1].trim(), how: (m[2] ?? "").replace(/^\(|\)$/g, "").trim(), rest: m[3] };
 }
 
+/** a row about the script, not of it: its title, its cast list, how long it is. Nobody says it, and nobody is called that */
+const ABOUT = /^(?:শিরোনাম|টাইটেল|(?:গল্পের|নাটকের|রিলের|ভিডিওর) নাম|চরিত্র(?:সমূহ|গুলো|রা)?|পাত্র-?\s?পাত্রী|স্থান|দৈর্ঘ্য|ধরন|title|working title|cast|characters?|setting|location|genre|duration|length)$/iu;
+export const aboutScript = (label: string) => ABOUT.test(label.trim());
+
+const YOU_AND_I = /(?<![\p{L}\p{M}])(?:আমি|আমরা|আমার|আমাকে|আমাদের|তুমি|তোমার|তোমাকে|তোমরা|তুই|তোর|তোকে|তোরা|আপনি|আপনার|আপনাকে|আপনারা|I|I'm|my|me|we|our|you|your)(?![\p{L}\p{M}])/iu;
+const NOW_BN = /(?:ে|য়|য়|ছে|ছেন|েন|ান|য়ে|নেই|আছে|আছেন)$/u, THEN_BN = /(?:ল|লো|লেন|লাম|ত|তো|তেন|বে|বেন|েছিল|েছিলেন)$/u;
+/**
+ * A row nobody is named for, in a script whose lines name their speakers: does it tell what somebody DOES
+ * ("রুমানা রিকশায় উঠে বসে।", "Rafi runs after the bus.")? Present tense is a stage direction, played and never said;
+ * past tense is a story being told, by the narrator. Null: it is a line like any other.
+ */
+export function deedOf(row: string, names: readonly string[]): "now" | "then" | null {
+  const t = row.trim().normalize("NFC"); if (!t || /[?!:"“”«»]/u.test(t) || YOU_AND_I.test(t)) return null;
+  const parts = t.split(/[।.;]+/u).map((s) => s.trim()).filter(isWord), first = parts[0]?.split(/\s+/).slice(0, 3).join(" ") ?? "";
+  const named = names.some((n) => { const w = n.normalize("NFC").trim().split(/\s+/)[0]; return w.length > 1 && new RegExp(`(?<![\\p{L}\\p{M}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(first); });
+  if (!parts.length || !named && !/^(?:রিকশা|সাইকেল|বাস|ট্রেন|নৌকা|গাড়ি|সবাই|the (?:bus|train|rickshaw|boat|car)\b|everyone\b)/iu.test(first)) return null;
+  const tense = (s: string): "now" | "then" | null => {
+    const w = s.split(/\s+/).filter(isWord), last = w[w.length - 1]?.replace(/[^\p{L}\p{M}]/gu, "") ?? "";
+    if (/[\u0980-\u09ff]/u.test(s)) return w.length < 3 ? null : THEN_BN.test(last) ? "then" : NOW_BN.test(last) ? "now" : null;
+    return /^(?:\w+ ){1,3}?(?:is|are|has|(?!was|this|his)\w{2,}s)(?: |$)/i.test(`${s} `) && !/\b(?:was|were|had|\w{3,}ed)\b/i.test(s) ? "now" : /\b(?:was|were|had|\w{2,}ed|ran|went|came|took|gave|sat|stood)\b/i.test(s) ? "then" : null;
+  };
+  const all = parts.map(tense); return all.every((x) => x === "now") ? "now" : all.every((x) => x === "then") ? "then" : null;
+}
+
 const NUMBERED = /^\(?([0-9]{1,2}|[০-৯]{1,2})[.)।]\s+/u;
 const toNumber = (d: string) => Number(d.replace(/[০-৯]/g, (x) => String("০১২৩৪৫৬৭৮৯".indexOf(x))));
 /** The rows without their list marks. A number is a list mark only when the rows really count 1, 2, 3: "১০। টাকা দিয়ে শুরু" keeps its ten. */

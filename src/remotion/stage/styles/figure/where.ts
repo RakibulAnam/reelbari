@@ -68,7 +68,10 @@ function marked(a: ActorNow, r: Recipe): Recipe {
   if (!a.marks?.length) return r; const k = a.marks.join(); let m = hurt.get(r); if (!m) hurt.set(r, (m = new Map())); let q = m.get(k); if (!q) m.set(k, (q = { ...aged(a.marks, r), state: a.marks })); return q;
 }
 export const unladen = (a: ActorNow, r: Recipe): Recipe => marked(a, without(a, r));
-function without(a: ActorNow, r: Recipe): Recipe {
+const bald = new WeakMap<Recipe, Recipe>();
+function without(a: ActorNow, r0: Recipe): Recipe {
+  // whoever wears a wig has nothing under it, on the head or on the floor
+  let r = r0; if (a.off?.includes("wig") && !/^(?:bald|none)$/.test(r0.hair.style)) { let q = bald.get(r0); if (!q) bald.set(r0, (q = { ...r0, hair: { ...r0.hair, style: "bald" } })); r = q; }
   if (!a.off?.includes("stick") || !r.carried.length) return r;
   let q = light.get(r); if (!q) light.set(r, (q = { ...r, carried: r.carried.filter((c) => !/cane|staff|stick|lathi/i.test(c.what)) })); return q;
 }

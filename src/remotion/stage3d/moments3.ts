@@ -48,7 +48,7 @@ export function emptied(shot: unknown, who: string, frame: number, dur: number):
 /** the vehicle people came on waits where they got off, for as long as the story stays there: which, and on which side there is room */
 export function parkedHere(t: SceneTimeline, index: number, xs: readonly number[]): { tr: Travel; x: number; y: number } | null {
   const shots = (t.staging?.shots ?? []) as Shot[], here = shots[index]; if (!here || here.travel) return null; let i = index; while (i > 0 && !shots[i - 1].travel && shots[i - 1].set === here.set) i--;
-  const tr = i > 0 ? shots[i - 1].travel : undefined; if (!tr || !/^(?:rickshaw|cycle|bicycle|cng|car)$/.test(tr.carrier)) return null;
+  const tr = i > 0 ? shots[i - 1].travel : undefined; if (!tr || tr.told || !/^(?:rickshaw|cycle|bicycle|cng|car)$/.test(tr.carrier)) return null;
   // the side with fewer people on it, the same one in every shot of the place
   const first = Object.values((shots[i] as { actors?: Record<string, { at?: string }[]> }).actors ?? {}).map((l) => Number(/^@(\d+)/.exec(l.find((k) => k.at)?.at ?? "")?.[1] ?? 540)), all = first.length ? first : xs, x = all.filter((v) => v < 400).length <= all.filter((v) => v > 680).length ? 250 : 830; return { tr, x, y: FLOOR + 96 };
 }

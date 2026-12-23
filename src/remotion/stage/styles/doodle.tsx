@@ -4,7 +4,7 @@ import { FLOOR } from "../catalog";
 import type { PartUse } from "../../place/types";
 import type { Ctx } from "../../place/parts/kit";
 import { placeLight } from "../../place/light";
-import type { ArtStyle, BubbleProps, ShellProps } from "./common";
+import { tailAt, tailTo, type ArtStyle, type BubbleProps, type ShellProps } from "./common";
 import { PAPER, PEN } from "./doodle/pen";
 import { Card } from "./doodle/crowd";
 import { Actor } from "./doodle/people";
@@ -36,14 +36,12 @@ const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
 /** Ballpoint and marker: every shape of a set piece or a prop becomes an outline on paper with a swipe of colour. */
 const paint = worldPaint("near");
 
-const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width }) => (
+const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width, tip }) => { if (!tip) return null; const t = tailTo({ tailX, width, tip }, 19); return (
   <div style={{ position: "relative", width }}>
     <div style={{ background: PAPER, border: `5px solid ${PEN}`, borderRadius: "255px 18px 225px 18px / 18px 225px 18px 255px", padding: "22px 34px 26px", fontFamily: FONT_STACK, fontWeight: 600, fontSize: 50, lineHeight: 1.3, color: PEN, textAlign: "center", boxShadow: `7px 8px 0 rgba(255,228,92,.9)` }}>{text}</div>
-    <svg width={70} height={70} style={{ position: "absolute", left: tailX - 20, ...(tailDown ? { bottom: -58 } : { top: -58, transform: "scaleY(-1)" }) }}>
-      <path d="M10 4 Q26 30 22 62 Q40 26 52 6" fill={PAPER} stroke={PEN} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
+    <svg width={1} height={1} style={tailAt(t.root, tailDown, 4)}><path d={t.d} fill={PAPER} stroke={PEN} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" /></svg>
   </div>
-);
+); };
 
 export const doodle: ArtStyle = {
   Actor,

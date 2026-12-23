@@ -1,9 +1,11 @@
 import { ThingSchema, type SceneTimeline, type Screen, type Thing } from "../../remotion/schema";
+import { realWeather } from "./ledger";
+import { insideSaid } from "./ledger-stage";
 import { layoutSet, type SetPlan } from "../../remotion/stage/catalog";
 import type { Build } from "../../remotion/stage/design";
 import { mergeCamera, plainStaging, toStaging } from "../../remotion/stage/direct";
 import { fliesByName } from "../../remotion/stage/airborne";
-import { TIME_SCALE, type Caller, type Source } from "./ask";
+import { TIME_SCALE, type Caller, type RoleReport, type Source } from "./ask";
 import { STAFF } from "./staff";
 import { chooseLook, resolveLook } from "./art";
 import { blockRun, repairRun, type RunContext, type ShotOut } from "./blocking";
@@ -76,6 +78,7 @@ export type StudioOptions = {
   /** where the page's freshness memory is kept (default: the app's store); scripts and checks pass memoryStore() */
   freshness?: import("../freshness/memory").LookStore };
 
+const CALLS = new RegExp("ফোন|মোবাইল|রিসিভার|\\b(?:phone|mobile|call(?:s|ed|ing)?|dials?|texts?|texting|selfie|scroll\\w*|video|online|app)\\b|কল (?:দে|করে|আস)|ভিডিও|সেলফি|মেসেজ".normalize("NFC"), "i");
 const FLOOR_SPOTS = new Set(["left", "center", "right", "offLeft", "offRight"]);
 /** the most shots one Director call blocks */
 const RUN_SHOTS = 6;
@@ -121,7 +124,9 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
   // every call the studio makes is cancelled when the studio stops waiting (it returned, or a bug threw): none keeps
   // running for nobody and holding a provider slot the next reel needs
   const quit = new AbortController();
-  const call: Caller | null = call0 ? Object.assign((role: Parameters<Caller>[0], req: Parameters<Caller>[1]) => call0(role, { ...req, signal: req.signal ? AbortSignal.any([req.signal, quit.signal]) : quit.signal }), { report: call0.report }) : null;
+  /** when each role worked, in seconds from the start: what the user waits for, in the log */
+  const times: string[] = [];
+  const call: Caller | null = call0 ? Object.assign((role: Parameters<Caller>[0], req: Parameters<Caller>[1]) => call0(role, { ...req, signal: req.signal ? AbortSignal.any([req.signal, quit.signal]) : quit.signal }), { report: (r: RoleReport) => { times.push(`${r.name} ${Math.round((Date.now() - start) / 1000 - r.seconds)}-${Math.round((Date.now() - start) / 1000)}`); call0.report?.(r); } }) : null;
   const sources: Record<string, Source | "code"> = {};
   try {
     // L0
@@ -292,15 +297,22 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       for (const l of lifts) if (!(there.actions ?? []).some((a) => a.kind === "lift" && a.to === l.to && a.who === l.who)) there.actions = [...(there.actions ?? []), { ...l, at: 0.3 }];
     });
     const weatherOf = new Map<number, string>();
+    // the script's own words for it, when nobody filled the field in: what is seen, or what the narrator tells
+    const wordsSay = (i: number) => { const x = staged.scenes[i], w = realWeather(`${x?.shot ?? ""} ${x?.narrated ? x.voiceover : ""}`, (staged.characters ?? []).map((c) => c.name ?? "")); return w.over ? "clear" : w.is; };
     const shots: ShotOut[] = blockedShots.map((sh, i) => {
       const sc = staged.scenes[i], place = brief.places[brief.scenes[i]?.place ?? 0];
-      const named = sc?.weather ?? null;
+      // a weather the words of its place do not have (a simile, a name, a guess) is none
+      const spoken = sc?.weather && sc.weather !== "clear" ? staged.scenes.filter((_, k) => (brief.scenes[k]?.place ?? 0) === (brief.scenes[i]?.place ?? 0)).map((x) => `${x.shot ?? ""} ${x.voiceover}`).join("\n") : "";
+      const named = spoken && !realWeather(spoken, (staged.characters ?? []).map((c) => c.name ?? "")).is ? null : (sc?.weather ?? wordsSay(i));
       // "clear": the script moved on (the next morning, the sun out), so the place's rain stops here
       if (named === "clear") weatherOf.delete(brief.scenes[i]?.place ?? 0);
-      else if (named) weatherOf.set(brief.scenes[i]?.place ?? 0, named);
-      const weather = place && !place.indoor && named !== "clear" ? named ?? weatherOf.get(brief.scenes[i]?.place ?? 0) : undefined;
+      const open = place && (!place.indoor || !!sc?.shot && !insideSaid(staged, i));
+      if (named === "clear") { /* over */ } else if (named && open) weatherOf.set(brief.scenes[i]?.place ?? 0, named);
+      const weather = place && named !== "clear" ? (open && named) || weatherOf.get(brief.scenes[i]?.place ?? 0) : undefined;
       const title = sc?.onscreen?.trim() ? { t: 0.15, text: sc.onscreen.trim() } : undefined;
-      return { ...sh, ...(weather ? { weather } : {}), ...(title ? { title } : {}) };
+      // no phone in a hand when nothing near in the story has one
+      const calls = CALLS.test(staged.scenes.slice(Math.max(0, i - 2), i + 3).map((x) => `${x.shot ?? ""} ${x.voiceover ?? ""} ${(x.acts ?? []).map((a) => `${a.thing ?? ""} ${a.text ?? ""}`).join(" ")}`).join(" ")), actors = calls ? sh.actors : sh.actors.map((a) => (a.act === "phone" ? { ...a, act: "idle" as typeof a.act } : a));
+      return { ...sh, actors, ...(weather ? { weather } : {}), ...(title ? { title } : {}) };
     });
     // the Phase 1 kit, reel-wide: tone, seed, sound and voices. A new version keeps what the reel already had.
     const had = opts.reuse ? (input.staging as Staging | undefined) : undefined;
@@ -396,7 +408,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const direction = { sets: [], shots: kitted as unknown as Record<string, unknown>[], seed: seedN, tone: tone.tone, sound, cast: voices.cast };
     const first = toStaging(direction, staged, plans);
     // a script that says what people do is staged from those actions (acts.ts), before the camera looks at it
-    first.staging = stageActs(first.staging, staged, { dry: true, steps }).staging;
+    const played = stageActs(first.staging, staged, { dry: true, steps }); first.staging = played.staging;
 
     // L4: the camera, on the blocking as the stage will really play it
     const ctx = cameraContext(first.staging, brief);
@@ -404,7 +416,9 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const left = deadline - Date.now();
     const late = left < STAFF.camera.timeoutMs * TIME_SCALE * 0.5;
     const style = { ...camStyleOf(first.staging), format: reelFormat };
-    const cam = none || late || !ctx.some((c) => c.onStage.length) ? { ...cameraKit(ctx, repairCamera([], ctx), style), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline, style);
+    // (a story whose every picture is played from its own actions is framed by them, whatever the Cameraman says: nobody waits for that call)
+    const framedByActs = played.framed === shots.length;
+    const cam = none || late || framedByActs || !ctx.some((c) => c.onStage.length) ? { ...cameraKit(ctx, repairCamera([], ctx), style), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline, style);
     sources.camera = cam.source; sources.moves = cam.kit.moves; sources.transitions = cam.kit.cuts;
     if (late && !none) console.warn(`[studio] ${Math.round((Date.now() - start) / 1000)} s gone, ${Math.max(0, Math.round(left / 1000))} s left to the deadline: the camera was set by rule`);
     // once something has taken off, the shots of its place look up at it, wide and from below: a close framing
@@ -479,6 +493,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     };
     const seconds = (Date.now() - start) / 1000;
     const count = (k: string) => Object.values(sources).filter((s) => s === k).length;
+    if (times.length) console.info(`[studio] who worked when (s): ${times.join(", ")}`);
     console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${final.staging.shots.length} shots, ${final.notes.length} note(s) in ${seconds.toFixed(1)} s (ai ${count("ai")}, retry ${count("retry")}, fallback ${count("fallback")})`);
     // a scene that holds a screen kit shows the app itself: the plain close-up of the same screen would say it twice
     const kitShot = (i: number) => !!(final.staging.shots[i] as { screenKit?: unknown } | undefined)?.screenKit;

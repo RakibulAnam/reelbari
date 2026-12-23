@@ -1,4 +1,4 @@
-import type { Part, Shape } from "./body";
+import type { Part, Ring, Shape } from "./body";
 import { at, clamp, join, mix, rad, turned, type P2, type P3 } from "./math";
 import { ringPoints, rounded } from "./mesh";
 import type { Frame } from "./solve";
@@ -74,13 +74,30 @@ function piecesOf(shape: Shape, f: Frame, v: View): { polys: P2[][]; z: number; 
     default: return { polys: [TURN.map((a) => { const d: P2 = [Math.cos(a), Math.sin(a)], w = axes.map((q) => q[0] * d[0] + q[1] * d[1]), l = Math.hypot(...w) || 1; return [o[0] + axes.reduce((s, q, i) => s + (q[0] * w[i]) / l, 0), o[1] + axes.reduce((s, q, i) => s + (q[1] * w[i]) / l, 0)] as P2; })], z };
   }
 }
+/**
+ * On the floor, or down on one knee, a hem that only hangs would lie flat behind the legs and leave them bare: the cloth goes
+ * over the thighs and the shins, as far down as it is long, and the feet look out from under it.
+ */
+export const lapped = (f: Frame): boolean => f.body.form === "upright" && !!f.body.skirt.len && (!!f.kneels || (f.settle > 0.5 && f.post === "ground"));
+function lapOf(rings: readonly Ring[], f: Frame, v: View): P2[][] {
+  const b = f.body, long = rings.reduce((m, r) => { const k = /^k(\d)/.exec(r.bone); return k ? Math.max(m, (Number(k[1]) + r.y / (b.skirt.len / 4)) / 4) : m; }, 0), legs = f.limbs.filter((q) => q.limb.use === "leg" && q.limb.seg.length === 2); if (legs.length < 2 || long < 0.15) return [];
+  // (never shorter than the thighs: sitting low, a short one is pulled over the knees. A shirt over trousers lies on the lap only)
+  const reach = b.parts.some((p) => p.what === "leg-cloth") ? Math.min(0.3, long) : Math.max(0.56, Math.min(0.94, long)), knee = Math.min(0.5, reach), on = (q: (typeof legs)[number], t: number): P3 => { const x = Math.min(1.999, t * 2), i = Math.floor(x), A = q.points[i], B = q.points[i + 1]; return [0, 1, 2].map((m) => mix(A[m], B[m], x - i)) as P3; };
+  const disc = (p: P3, r: number): P2[] => { const q = project(p, v); return TURN.filter((_, i) => i % 2 === 0).map((a) => [q.x + Math.sin(a) * r, q.y + Math.cos(a) * r] as P2); }, room = (q: (typeof legs)[number], t: number) => disc(on(q, t), mix(q.limb.r0, q.limb.r1, t) * 1.22 + 0.008 * b.H);
+  const waist = ringPoints({ bone: "s0", y: 0, rx: b.girth(0.05).rx * 1.03, rz: b.girth(0.05).rz * 1.03, cz: b.girth(0.05).cz }, 18).map((p) => { const q = project(at(f.bones.s0, p), v); return [q.x, q.y] as P2; }), all: P2[][] = [hull([...waist, ...legs.flatMap((q) => room(q, 0.04))])];
+  for (const q of legs) { all.push(hull([...room(q, 0), ...room(q, knee)])); for (let t = 0.5; t < reach - 0.01; t += 0.15) all.push(hull([...room(q, t), ...room(q, Math.min(reach, t + 0.15))])); }
+  // the sheet between the two legs
+  all.push(hull(legs.flatMap((q) => [...room(q, 0), ...room(q, knee)]))); if (reach > 0.6) all.push(hull(legs.flatMap((q) => [...room(q, 0.5), ...room(q, f.kneels ? (q.limb.id === f.kneels ? reach : 0.62) : reach)])));
+  return all;
+}
 export type Group = { name: string; pieces: Piece[]; z: number };
 /** Everything a frame shows, group by group from the back to the front; within a group from the skin outwards. The face goes on the "head" group (or "torso" when the body is the head). */
 export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
-  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright";
+  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright", lap = lapped(f);
   for (const part of b.parts) {
     if (part.of?.list === "carried" && f.hidden.has(`carried${part.of.i}`)) continue;
-    const q = piecesOf(part.shape, f, v); if (!q.polys.length && !q.behind?.length) continue;
+    const q = piecesOf(part.shape, f, v); if (lap && part.group === "skirt" && part.what === "garment" && part.shape.kind === "loft" && !part.shape.rings.some((r) => r.arc)) { const l = lapOf(part.shape.rings, f, v); if (l.length) q.polys = l; }
+    if (!q.polys.length && !q.behind?.length) continue;
     const g = part.group === "held" ? `held${part.shape.kind === "solid" ? part.shape.bone : part.shape.rings[0].bone}` : part.group;
     const add = (name: string, p: Piece) => (m.get(name) ?? m.set(name, []).get(name)!).push(p);
     if (q.behind?.length) add(g === "skirt" ? "skirt-behind" : g, { part, polys: q.behind, z: q.z, behind: true });
@@ -94,6 +111,7 @@ export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
     if (name === "torso") return torso;
     if (name === "head") return Math.max(head, torso + 0.001 * b.H) + (up ? 0.002 * b.H : 0);
     if (name === "skirt-behind") return torso - 0.03 * b.H;
+    if (name === "skirt" && lap) return torso + 0.0035 * b.H;
     if (name === "skirt") return torso - 0.0015 * b.H + (f.settle > 0.5 ? 0.001 : 0);
     if (name === "barrel") return torso - 0.05 * b.H;
     // the knee in front of somebody down on one knee is over the hem of what they wear, when it has trousers of its own

@@ -350,7 +350,9 @@ function pastedLayout(input: GenerateInput): Layout {
   const reading = readingOf(input);
   if (reading.storyboard) return layoutPasted(reading, budgetOf(input));
   const fit = scriptFit(reading, input.targetSeconds);
-  return { units: fit.lines.map((l) => ({ line: l.n, label: l.label, narration: l.narration, text: l.text })), dropped: fit.dropped, seconds: fit.seconds, fullSeconds: fit.fullSeconds, fits: true };
+  // (their own directions are what is seen: the heading once, then what is done before the line)
+  let head = ""; const seen = (l: ScriptLine) => { for (const b of l.before ?? []) if (b.scene) head = b.text.replace(/^[^:：]*[:：]\s*/u, ""); return [l.before?.some((b) => b.scene) && !/^\S+$/.test(head) ? head : "", ...(l.before ?? []).filter((b) => !b.scene).map((b) => b.text)].filter(Boolean).map((x) => (/[।.!?]$/.test(x) ? x : `${x}।`)).join(" "); };
+  return { units: fit.lines.map((l) => { const shot = seen(l); return { line: l.n, label: l.label, narration: l.narration, text: l.text, ...(shot ? { shot } : {}) }; }), dropped: fit.dropped, seconds: fit.seconds, fullSeconds: fit.fullSeconds, fits: true };
 }
 
 /** The user's text either describes a video, or is a script they wrote and want staged as it is. */
@@ -760,7 +762,7 @@ export async function generateTimeline(input: GenerateInput): Promise<{ timeline
     // the plan is settled for THIS length here too (idempotent): a report made elsewhere, offline or for a rewrite gets its budget and mode
     job = { ...job, analysis: settlePlan(job.analysis!, job.topic, job.targetSeconds, job.template, job.revise ? modeFromTimeline(job.revise.previous) : undefined, job.as) };
     const timeline = await writeWithAi(job);
-    return { timeline: { ...timeline, writer: "ai" }, source: "llm" };
+    return { timeline: { ...timeline, writer: timeline.writer === "fallback" ? "fallback" : "ai" }, source: timeline.writer === "fallback" ? "fallback" : "llm" };
   } catch (err) {
     if (input.revise || err instanceof RefusalError) throw err;
     console.error("[llm] writer failed after retries and the fallback model, using the offline writer:", err instanceof Error ? err.message : err);
@@ -800,7 +802,7 @@ export async function writeStory(input: GenerateInput): Promise<{ analysis: Anal
       if (analysis.question && !script) return null;
       const timeline = await writeWithAi({ ...job, analysis });
       console.info(`[llm] story by ${cfg.roles.storyWriter[0]}${retellIn ? `, retold in ${retellIn}` : ""}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-      return { analysis, timeline: { ...timeline, writer: "ai" as const } };
+      return { analysis, timeline: { ...timeline, writer: timeline.writer === "fallback" ? ("fallback" as const) : ("ai" as const) } };
     });
   } catch (err) {
     if (err instanceof RefusalError) throw err;
@@ -916,6 +918,8 @@ async function writeDoc(input: GenerateInput): Promise<SceneTimeline> {
       if (!jsonOnly && err instanceof OpenAI.APIError && err.status === 400) { jsonOnly = true; messages[1] = { role: "user", content: `${messages[1].content}\nJSON shape to follow exactly:\n${JSON.stringify(schema)}` }; attempt--; continue; }
       // a second round that got no answer does not lose the usable script of the first
       if (best && !(err instanceof RefusalError)) break;
+      // their own script needs no writer: it is staged from its own words (its headings and directions)
+      if (pasted && !prev && !(err instanceof RefusalError)) { lastError = err instanceof Error ? err.message : String(err); break; }
       throw err;
     }
     const content = res.choices[0]?.message?.content ?? "";
@@ -935,6 +939,11 @@ async function writeDoc(input: GenerateInput): Promise<SceneTimeline> {
       console.warn(`[llm] script answer rejected (attempt ${attempt + 1}): ${lastError.slice(0, 200)}`);
       messages.push({ role: "assistant", content }, { role: "user", content: `That was not usable (${lastError.slice(0, 200)}). Return the complete script JSON only.` });
     }
+  }
+  if (!best && pasted && !prev) {
+    console.warn(`[llm] no writer for the pasted script (${lastError.slice(0, 120)}): staged from its own words`);
+    const bare = docFromLines(theirs, a.title ?? "", cast, seconds); nameSections(bare.doc, input.language);
+    return { ...pastedTimeline(input, bare.doc, bare.added, sounds, reading), writer: "fallback" };
   }
   if (!best) throw new Error(`the writer returned no usable script after 3 attempts: ${lastError}`);
   // the user's own words, their order and their speakers: put in by code, whatever the model returned
@@ -1109,7 +1118,7 @@ function withTheirWords(raw: Record<string, unknown>, layout: Layout, input: Gen
       const named = (u.sfx ?? []).filter((x) => !sounds.some((c) => typeof c === "object" && c && typeof (c as { name?: unknown }).name === "string")).map((x) => ({ name: x.slice(0, 60), at: 0.15, layers: [] }));
       return { ...base, headline: (typeof base.headline === "string" && base.headline) || u.title || headlineFrom(u.text || u.shot || "", 5), voiceover: u.text, durationSec: u.sec, shot: u.shot ?? "", ...(silent ? { speaker: "", narrated: false } : who), sounds: [...sounds, ...named].slice(0, 3), spare: false };
     }
-    return { ...base, ...(mine ? {} : { headline: headlineFrom(u.text, 5), emphasis: [] }), voiceover: u.text, ...who, spare: false };
+    return { ...base, ...(mine ? {} : { headline: headlineFrom(u.text, 5), emphasis: [] }), voiceover: u.text, ...who, ...(u.shot && !base.shot ? { shot: u.shot } : {}), spare: false };
   });
   // a storyboard's notes for the whole video ("keep the background minimal…") go with it to the studio
   const direction = layout.units.some((u) => u.sec != null) ? readingOf(input).storyboard?.notes : undefined;
@@ -1327,7 +1336,7 @@ function scriptTimeline(input: GenerateInput, layout: Layout): SceneTimeline {
   const ids = characters.map((c) => c.id);
   const scenes = layout.units.map((u, i) => {
     const base = sample.scenes[Math.min(i, sample.scenes.length - 1)];
-    const scene: Record<string, unknown> = { ...base, id: undefined, headline: headlineFrom(u.text), subtext: "", voiceover: u.text, emphasis: [], audioUrl: null, audioDurationSec: null, words: null };
+    const scene: Record<string, unknown> = { ...base, id: undefined, headline: headlineFrom(u.text), subtext: "", voiceover: u.text, emphasis: [], audioUrl: null, audioDurationSec: null, words: null, ...(u.shot ? { shot: u.shot, place: null } : {}) };
     // one cast for the whole story; the director gives each line its own expression
     if (sample.scenes[0].cast?.length) scene.cast = sample.scenes[0].cast.map((c) => ({ ...c, mood: "neutral", pose: "idle" }));
     const who = u.label && ids.length ? ids[labels.indexOf(u.label)] : "";

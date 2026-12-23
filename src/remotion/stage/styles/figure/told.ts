@@ -1,0 +1,56 @@
+import type { SceneTimeline } from "../../../schema";
+import type { ActorNow } from "../../play";
+import { FLOOR, W } from "../../catalog";
+import { seatRiders, type RideCtx } from "../../phase2";
+import { POSES } from "../../rig";
+import { fleetOf, type Travel, type TravelNow } from "../../travel";
+import { fitted, rideSize, seatInside } from "./ride";
+import { DRIVER } from "./where";
+
+/**
+ * A ride the story's memory put together (travel.ts `told`). Who sits where is in the name of their spot
+ * (`@x,y:on.<vehicle>.drive`), so nobody is guessed onto a vehicle or off it: each vehicle of the picture seats its own
+ * people, whoever gets on or off is seen going between the road and the seat, and the rest stand on the road.
+ */
+const ON = /:on\.([a-z]+\d*)\.(drive|ride)$/;
+export const onVehicle = (spot: string | null | undefined): { v: string; drives: boolean } | null => { const m = ON.exec(spot ?? ""); return m ? { v: m[1], drives: m[2] === "drive" } : null; };
+const idOf = (v: Travel) => v.id ?? v.carrier;
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** each bicycle of the picture cut to its own rider, as big as the picture has room for */
+export function toldFleet(t: SceneTimeline, actors: ActorNow[], tr: Travel): Travel {
+  const fit = (v: Travel): Travel => {
+    if (v.carrier !== "cycle" || !v.big) return v; const who = actors.find((a) => { const o = onVehicle(a.spot); return o?.v === idOf(v) && o.drives; }); if (!who) return v;
+    const k = v.size ?? 1, q = fitted(t, [{ ...who, spot: "cycle.driver" }], { ...v, big: v.big / k, size: 1 }); return q?.big ? { ...v, big: Math.round(q.big * k * 100) / 100 } : v;
+  };
+  const head = fit(tr); return tr.with ? { ...head, with: tr.with.map(fit) } : head;
+}
+
+export function toldRow(t: SceneTimeline, actors: ActorNow[], tr: Travel, now: TravelNow, ctx: RideCtx, sec: number, shotT: number): ActorNow[] {
+  const REST = POSES.stand, fleet = fleetOf(tr), seated = new Map<ActorNow, ActorNow>(), extra: ActorNow[] = [];
+  for (const v of fleet) {
+    // on it now, or just getting off it: the seat they leave is where they set out from
+    const crew = actors.map((a) => { const on = onVehicle(a.spot), was = a.moveT < 1 ? onVehicle(a.from) : null, o = on?.v === idOf(v) ? on : was?.v === idOf(v) ? was : null; return o ? { a, drives: o.drives } : null; }).filter((x): x is { a: ActorNow; drives: boolean } => !!x);
+    if (!crew.length) continue;
+    const sat = crew.map(({ a, drives }, i): ActorNow => ({ ...a, x: 900 - i * 90, spot: drives ? `${v.carrier}.driver` : `${v.carrier}.seat`, from: null, moveT: 1, walking: false, pose: drives || a.walking ? { ...a.pose, armN: REST.armN, armF: REST.armF, legN: REST.legN, legF: REST.legF, lean: 0, hip: REST.hip } : a.pose }));
+    // a hired one that rolls has somebody at its bars: nobody in particular, when the story names no one
+    if (!tr.stands && !crew.some((c) => c.drives) && /^(?:rickshaw|cng|boat)$/.test(v.carrier)) extra.push({ ...sat[0], who: DRIVER, spot: `${v.carrier}.driver`, held: null, emote: null, worn: undefined, off: undefined, fig: undefined, tall: 1, scale: 1.25, mood: "neutral", look: [0.6, 0] } as ActorNow);
+    const mine = extra.filter((e) => e.spot === `${v.carrier}.driver` && !sat.includes(e)), roles: Record<string, string> = Object.fromEntries(crew.filter((c) => c.drives).map((c) => [c.a.who, "driver"])); for (const e of mine) { roles[e.who] = "driver"; extra.splice(extra.indexOf(e), 1); }
+    const size = rideSize(t, v), done = seatInside(t, seatRiders([...sat, ...mine], { ...v, driver: undefined, riders: undefined, speedKeys: undefined }, now, { ...ctx, roles, minors: undefined, size }), v, sec);
+    crew.forEach(({ a }, i) => seated.set(a, { ...done[i], layer: "ride", spot: a.spot, from: a.from, moveT: a.moveT }));
+    for (const e of done.slice(sat.length)) extra.push({ ...e, layer: "ride", spot: `@0,0:on.${idOf(v)}.drive` });
+  }
+  const out = actors.map((a): ActorNow => {
+    const s = seated.get(a), on = onVehicle(a.spot);
+    if (!s) {
+      // by the road: the ride goes past them, on its far side
+      if (tr.roadside?.includes(a.who) && !tr.stands && !a.spot.startsWith("off")) { const x = W / 2 - tr.dir * (300 + now.dist * 0.9); return { ...a, x, y: FLOOR + 262, scale: 0.74 * (a.tall ?? 1), layer: "ride" /* (nobody pushes them back into the picture) */ }; }
+      // beside what stands on the road people are the size its riders are
+      return tr.stands && !/^off/.test(a.spot) ? { ...a, scale: a.scale * Math.min(1, 0.92 * Math.max(0.84, tr.size ?? 1)) } : a;
+    }
+    if (a.moveT >= 1 || (!a.from && on)) return s;
+    // up onto the seat or down from it, between the road and exactly where they sit
+    const u = a.moveT, k = on ? u : 1 - u, e = k * k * (3 - 2 * k), up = Math.min(1, k * 1.5); return { ...a, x: mix(a.x, s.x, e), y: mix(a.y, s.y, up * up * (3 - 2 * up)), scale: mix(a.scale, s.scale, e), layer: k > 0.15 ? "ride" : "floor", ...(k > 0.86 ? { pose: s.pose, face: s.face } : {}) };
+  });
+  return [...out, ...extra];
+}

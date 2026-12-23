@@ -5,6 +5,7 @@
  */
 import type { DocItem, DocSection, ScriptDoc } from "@/remotion/schema";
 import { countWords, SPOKEN_WPS, type ScriptLine } from "./plan";
+import { headingOf } from "./spoken";
 import { retime, slugId, type CastRef } from "./scriptdoc";
 
 const toks = (t: string) => new Set(t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean));
@@ -116,11 +117,20 @@ export function putLinesBack(doc: ScriptDoc, lines: ScriptLine[], cast: CastRef[
 /** The user's lines alone in the format, for when a model's staging cannot hold them. */
 export function docFromLines(lines: ScriptLine[], title: string, cast: CastRef[], seconds: number): { doc: ScriptDoc; added: { id: string; name: string }[] } {
   const { idOf, added } = speakersOf(lines, cast);
-  const per = Math.max(3, Math.ceil(lines.length / 5));
-  const sections: DocSection[] = [];
-  for (let i = 0; i < lines.length; i += per) {
-    const part = lines.slice(i, i + per);
-    sections.push({ start: i, end: i + part.reduce((n, l) => n + countWords(l.text) / SPOKEN_WPS + 0.5, 0), name: "", items: part.map((l) => lineItem(l, l.label ? idOf(l.label) : "narrator")) });
-  }
+  const per = Math.max(3, Math.ceil(lines.length / 5)), scenes = lines.some((l) => l.before?.some((b) => b.scene));
+  // their own headings and directions are the staging: a heading opens a section, a direction is something that is done
+  const labels = [...new Set(lines.map((l) => l.label).filter(Boolean))], doer = (t: string) => labels.map((l) => ({ l, at: t.toLowerCase().indexOf(l.toLowerCase().split(/\s+/)[0]) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0]?.l;
+  const sections: DocSection[] = []; let cur: DocSection | undefined, n = 0;
+  lines.forEach((l) => {
+    const open = (name = "") => { cur = { start: sections.length, end: sections.length + 1, name, items: [] }; sections.push(cur); n = 0; };
+    if (!cur || (!scenes && n >= per)) open();
+    for (const b of l.before ?? []) {
+      if (b.scene) { if (cur!.items.length || !sections.length) open(); const place = headingOf(b.text)?.rest || b.text; cur!.items.push({ kind: "visual", who: "", how: "", text: place, sound: "" }); continue; }
+      const who = doer(b.text); cur!.items.push(who && cur!.items.length ? { kind: "action", who: idOf(who), how: "", text: b.text, sound: "", do: "other" } : { kind: "visual", who: "", how: "", text: b.text, sound: "" });
+    }
+    if (cur!.items.length >= SECTION_ITEMS - 1) open();
+    cur!.items.push(lineItem(l, l.label ? idOf(l.label) : "narrator")); n++; cur!.end = cur!.start + cur!.items.reduce((k, x) => k + (x.kind === "line" ? countWords(x.text) / SPOKEN_WPS + 0.5 : 1), 0);
+  });
+  let at = 0; for (const q of sections) { const d = q.end - q.start; q.start = at; q.end = at += d; }
   return { doc: { title, format: `${seconds}-second vertical reel (9:16)`, sections: retime(sections, seconds), notes: [] }, added };
 }

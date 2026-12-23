@@ -1,0 +1,170 @@
+/**
+ * Checks that a reel remembers its own story (src/lib/studio/ledger.ts): who sits on what, who holds what, what has
+ * changed on somebody, and the weather, from the script's words to the FINISHED staging. Every story here is staged
+ * twice: with no AI at all, and with an AI that answers against the story (a room with a bench, rain in every shot,
+ * everybody seated or standing about, the thing in the wrong hands). Both must tell the same story.
+ *   npx tsx scripts/check-storystate.ts [name]
+ */
+import nodeOs from "node:os";
+import nodePath from "node:path";
+import fs from "node:fs";
+process.env.FRESHNESS_FILE ??= nodePath.join(nodeOs.tmpdir(), `check-storystate-${process.pid}.json`);
+import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
+import { readLedger, realWeather } from "../src/lib/studio/ledger";
+import { readInput } from "../src/lib/director/plan";
+import { docFromLines } from "../src/lib/director/pasted";
+import type { Caller } from "../src/lib/studio/ask";
+
+/** what must be true when a shot ends: `on` who sits where, `off` who is on nothing, `has` who holds what */
+type Want = { on?: Record<string, string>; off?: string[]; has?: Record<string, string>; not?: string[]; moves?: boolean; two?: boolean; sky?: string | null; bald?: string[]; hair?: string[]; runs?: string[] };
+type Story = { name: string; lang?: "en"; people: [id: string, name: string, female?: boolean][]; things?: [id: string, what: string][]; scenes: [speaker: string, line: string, seen: string, want: Want][] };
+
+const STORIES: Story[] = [
+  { name: "rickshaw", people: [["mitu", "মিতু", true], ["rahim", "রহিম চাচা"]], scenes: [
+    ["mitu", "চাচা, স্টেশনে যাবেন?", "সকাল, রাস্তা। রহিম চাচা রিকশা চালাচ্ছেন, মিতু রিকশায় বসে আছে।", { on: { mitu: "rickshaw.ride", rahim: "rickshaw.drive" }, moves: true, sky: null }],
+    ["rahim", "ধরে বসো মা।", "", { on: { mitu: "rickshaw.ride", rahim: "rickshaw.drive" }, moves: true }],
+    ["mitu", "আমার খুব ভয় লাগছে।", "", { on: { mitu: "rickshaw.ride" }, moves: true }],
+    ["mitu", "এখানেই থামেন।", "রিকশা থামে। মিতু রিকশা থেকে নামে।", { off: ["mitu"], moves: false }],
+    ["mitu", "ধন্যবাদ চাচা।", "", { off: ["mitu"] }] ] },
+  { name: "bicycle", lang: "en", people: [["rafi", "Rafi"], ["mina", "Mina", true]], scenes: [
+    ["mina", "We are so late!", "Morning road. Rafi rides the bicycle and Mina sits behind him.", { on: { rafi: "cycle.drive", mina: "cycle.ride" }, moves: true, sky: null }],
+    ["rafi", "Hold on tight!", "", { on: { rafi: "cycle.drive", mina: "cycle.ride" }, moves: true }],
+    ["mina", "Stop, stop!", "The bicycle stops. Mina gets off the bicycle.", { off: ["mina"], moves: false }] ] },
+  { name: "bus", people: [["karim", "করিম"], ["salma", "সালমা", true]], scenes: [
+    ["karim", "বাস এসে গেছে!", "বাসস্ট্যান্ড। করিম আর সালমা দাঁড়িয়ে আছে, বাস এসে থামে।", { off: ["karim", "salma"] }],
+    ["salma", "ওঠো, ওঠো!", "করিম আর সালমা বাসে ওঠে।", { on: { karim: "bus.ride", salma: "bus.ride" } }],
+    ["karim", "বাঁচলাম!", "বাস চলছে।", { on: { karim: "bus.ride", salma: "bus.ride" }, moves: true }] ] },
+  { name: "boat", people: [["majhi", "মাঝি"], ["tuli", "তুলি", true]], scenes: [
+    ["tuli", "নদীটা কত বড়!", "বিকাল, নদী। মাঝি নৌকা চালাচ্ছেন, তুলি নৌকায় বসে আছে।", { on: { majhi: "boat.drive", tuli: "boat.ride" }, moves: true, sky: null }],
+    ["majhi", "ভয় পেও না মা।", "", { on: { majhi: "boat.drive", tuli: "boat.ride" }, moves: true }] ] },
+  { name: "train", lang: "en", people: [["sami", "Sami"], ["nila", "Nila", true]], scenes: [
+    ["nila", "Run, Sami!", "A station platform. The train starts to move. Nila is on the train. Sami runs after the train.", { on: { nila: "train.ride" }, off: ["sami"] }],
+    ["sami", "Wait for me!", "", { on: { nila: "train.ride" }, off: ["sami"] }] ] },
+  { name: "cng", people: [["driver", "ড্রাইভার"], ["rina", "রিনা", true]], scenes: [
+    ["rina", "ভাই, মিরপুর যাবেন?", "রাত, রাস্তা। একটা সিএনজি থেমে আছে, ড্রাইভার সিএনজিতে বসে আছে। রিনা পাশে দাঁড়িয়ে।", { off: ["rina"], moves: false, sky: null }],
+    ["driver", "ওঠেন আপা।", "রিনা সিএনজিতে ওঠে।", { on: { rina: "cng.ride" } }],
+    ["rina", "একটু তাড়াতাড়ি যান।", "সিএনজি চলছে।", { on: { rina: "cng.ride", driver: "cng.drive" }, moves: true }] ] },
+  { name: "motorbike", lang: "en", people: [["zayn", "Zayn"], ["dad", "Dad"]], scenes: [
+    ["zayn", "Faster, Dad!", "Evening street. Dad drives the motorbike, Zayn sits behind him.", { on: { dad: "motorbike.drive", zayn: "motorbike.ride" }, moves: true, sky: null }],
+    ["dad", "Safety first.", "", { on: { dad: "motorbike.drive", zayn: "motorbike.ride" }, moves: true }] ] },
+  { name: "chase", people: [["mitu", "মিতু", true], ["rahim", "রহিম"], ["tuhin", "তুহিন"]], things: [["file", "a red file"]], scenes: [
+    ["mitu", "জোরে চালান!", "রাস্তা। রহিম রিকশা চালাচ্ছেন, মিতু রিকশায় বসে আছে।", { on: { mitu: "rickshaw.ride", rahim: "rickshaw.drive" }, moves: true }],
+    ["tuhin", "থামো! থামো!", "তুহিন সাইকেল চালিয়ে রিকশার পিছু নিয়েছে, হাতে লাল ফাইল।", { on: { mitu: "rickshaw.ride", rahim: "rickshaw.drive", tuhin: "cycle.drive" }, moves: true, two: true }],
+    ["mitu", "কে ওটা?", "", { on: { mitu: "rickshaw.ride", tuhin: "cycle.drive" }, moves: true, two: true }],
+    ["tuhin", "তোমার ফাইল!", "রিকশা থামে। তুহিন সাইকেল থেকে নেমে মিতুকে লাল ফাইলটা দেয়।", { off: ["tuhin"], has: { mitu: "file" }, not: ["tuhin"], moves: false }] ] },
+  { name: "swap", people: [["mitu", "মিতু", true], ["rahim", "রহিম"], ["tuhin", "তুহিন"]], scenes: [
+    ["rahim", "চেইন পড়ে গেছে।", "রাস্তা। রিকশা থেমে আছে, মিতু রিকশায় বসে আছে, রহিম রিকশা চালাচ্ছিলেন। তুহিন সাইকেল নিয়ে পাশে দাঁড়িয়ে।", { moves: false }],
+    ["tuhin", "আমার সাইকেলে ওঠো।", "মিতু রিকশা থেকে নেমে তুহিনের সাইকেলের পেছনে বসে।", { on: { mitu: "cycle.ride" } }],
+    ["mitu", "এবার চলো!", "তুহিন সাইকেল চালাচ্ছে।", { on: { mitu: "cycle.ride", tuhin: "cycle.drive" }, moves: true }] ] },
+  { name: "carrying", people: [["jamal", "জামাল"], ["mina", "মিনা", true]], things: [["basket", "a basket of mangoes"]], scenes: [
+    ["jamal", "আম নেবেন, আম!", "গ্রামের পথ। জামাল হাতে ঝুড়ি নিয়ে হাঁটছে।", { off: ["jamal"], has: { jamal: "basket" }, sky: null }],
+    ["mina", "কত করে?", "জামাল ঝুড়ি হাতে দাঁড়ায়।", { has: { jamal: "basket" }, off: ["mina"] }] ] },
+  { name: "handover chain", lang: "en", people: [["ana", "Ana", true], ["ben", "Ben"], ["cara", "Cara", true]], things: [["letter", "a folded letter"]], scenes: [
+    ["ana", "Take this to her.", "A village yard. Ana holds a letter. Ana gives the letter to Ben.", { has: { ben: "letter" }, not: ["ana"] }],
+    ["ben", "I will.", "Ben holds the letter.", { has: { ben: "letter" }, not: ["ana"] }],
+    ["ben", "This is yours.", "Ben gives the letter to Cara.", { has: { cara: "letter" }, not: ["ben"] }],
+    ["cara", "At last!", "Cara holds the letter to her chest.", { has: { cara: "letter" }, not: ["ana", "ben"] }] ] },
+  { name: "handover bn", people: [["baba", "বাবা"], ["rafi", "রাফি"]], things: [["money", "a banknote"]], scenes: [
+    ["baba", "এই নে, পাঁচশো টাকা।", "উঠান। বাবার হাতে টাকা। বাবা রাফিকে টাকা দেয়।", { has: { rafi: "money" }, not: ["baba"] }],
+    ["rafi", "ধন্যবাদ বাবা!", "রাফি টাকা হাতে দাঁড়িয়ে আছে।", { has: { rafi: "money" }, not: ["baba"] }] ] },
+  { name: "disguise", people: [["bruno", "ব্রুনো"], ["liton", "লিটন"]], things: [["wig", "a black wig"]], scenes: [
+    ["liton", "স্যার, চুলটা কী সুন্দর!", "অফিস ঘর। ব্রুনো পরচুলা পরে দাঁড়িয়ে আছে।", { hair: ["bruno"] }],
+    ["bruno", "হায় হায়!", "ব্রুনোর পরচুলা খুলে পড়ে যায়।", { bald: ["bruno"] }],
+    ["liton", "স্যার, আপনি টাক!", "", { bald: ["bruno"], hair: ["liton"] }],
+    ["bruno", "কাউকে বলো না।", "", { bald: ["bruno"] }] ] },
+  { name: "rain that stops", people: [["mitu", "মিতু", true], ["rafi", "রাফি"]], scenes: [
+    ["mitu", "আকাশটা দেখো।", "বিকাল, মাঠ। মিতু আর রাফি দাঁড়িয়ে আছে।", { sky: null }],
+    ["rafi", "দৌড়াও!", "হঠাৎ বৃষ্টি নামে।", { sky: "rain" }],
+    ["mitu", "ভিজে গেলাম!", "", { sky: "rain" }],
+    ["rafi", "দেখো, রোদ!", "বৃষ্টি থেমে যায়।", { sky: null }],
+    ["mitu", "কী সুন্দর!", "", { sky: null }] ] },
+  { name: "rain en", lang: "en", people: [["ana", "Ana", true], ["ben", "Ben"]], scenes: [
+    ["ana", "Look at the sky.", "A field in the evening. It is raining.", { sky: "rain" }],
+    ["ben", "Come under my umbrella.", "", { sky: "rain" }] ] },
+  { name: "similes", people: [["rana", "রানা"], ["mitu", "মিতু", true]], scenes: [
+    ["rana", "আমি ঝড়ের মতো দৌড়াই!", "মাঠ, সকাল। রানা ঝড়ের গতিতে দৌড়ায়।", { sky: null, off: ["rana", "mitu"] }],
+    ["mitu", "তুমি তো ট্রেনের মতো!", "মিতু হাসে।", { sky: null, off: ["rana", "mitu"] }] ] },
+  { name: "similes en", lang: "en", people: [["leo", "Leo"], ["ivy", "Ivy", true]], scenes: [
+    ["leo", "I run like a train!", "A sunny field. Leo runs like the wind.", { sky: null, off: ["leo", "ivy"] }],
+    ["ivy", "You are as slow as a boat.", "Ivy laughs.", { sky: null, off: ["leo", "ivy"] }] ] },
+  { name: "told to run", people: [["dadu", "দাদু"], ["mitu", "মিতু", true]], scenes: [
+    ["", "দাদু মাঠের ওপর দিয়ে দৌড়াচ্ছে।", "সকাল, মাঠ। দাদু আর মিতু মাঠে।", { runs: ["dadu"], off: ["dadu", "mitu"], sky: null }],
+    ["mitu", "দাদু, থামো!", "", { off: ["dadu"] }] ] },
+  { name: "only talked about", people: [["ma", "মা", true], ["rafi", "রাফি"]], scenes: [
+    ["ma", "কাল বাসে করে ঢাকা যাব।", "রান্নাঘর। মা রান্না করছেন, রাফি বসে আছে।", { off: ["ma", "rafi"], sky: null }],
+    ["rafi", "আমি রিকশায় চড়ব!", "", { off: ["ma", "rafi"] }] ] },
+];
+
+const timelineOf = (s: Story, template = "halftoneComic"): SceneTimeline => SceneTimelineSchema.parse({
+  title: s.name, template, language: s.lang ?? "bn", theme: {},
+  characters: s.people.map(([id, name, f]) => ({ id, name, gender: f ? "female" : "male", age: "adult" })),
+  things: (s.things ?? []).map(([id, what]) => ({ id, what, height: 0.25, motion: "still", parts: [] })),
+  scenes: s.scenes.map(([speaker, voiceover, shot], i) => ({ id: `s${i + 1}`, headline: "", subtext: "", voiceover, speaker, narrated: !speaker, durationSec: 4, ...(shot ? { shot } : {}) })),
+});
+
+/** an AI that has not read the story: well-formed answers that go against it */
+const against = (s: Story): Caller => async (role) => {
+  const who = s.people.map((p) => p[0]), thing = s.things?.[0]?.[0], n = s.scenes.length;
+  if (role === "brief") return JSON.stringify({
+    places: [{ id: "p1", name: "waiting room", kind: "office", indoor: true, time: "night", pieces: [{ id: "bench", what: "wooden bench", use: "seat", usedBy: [1] }, { id: "chair", what: "chair", use: "seat", usedBy: [1] }, { id: "lamp", what: "street lamp in the rain", use: "decor", usedBy: [1] }] }],
+    roster: [], carried: [], scenes: Array.from({ length: n }, (_, i) => ({ n: i + 1, place: "p1", present: who, emotion: "calm", beat: "hook", focus: who[0], event: "none", weather: "storm" })) });
+  if (role === "director") return JSON.stringify({ shots: Array.from({ length: n }, (_, i) => ({ n: i + 1, weather: "rain", actors: who.flatMap((w, k) => [{ who: w, at: 0, spot: k ? "right" : "bench.seat", act: k ? "idle" : "sit", hold: thing }, { who: w, at: 0.6, spot: ["left", "center", "right"][(i + k) % 3], walk: true }]) })) });
+  return "{}";
+};
+
+type Key = { t?: number; at?: string; hold?: string | null; wear?: unknown; [k: string]: unknown };
+const say: string[] = []; let bad = 0, good = 0;
+const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.push(`FAIL ${what}`); } };
+
+(async () => {
+  const quiet = [console.warn, console.info, console.error]; console.warn = console.info = console.error = () => undefined;
+  const { runStudio } = await import("../src/lib/studio");
+  const only = process.argv[2];
+  for (const s of STORIES.filter((x) => !only || x.name === only)) {
+    const t = timelineOf(s), led = readLedger(t);
+    ok(JSON.stringify(led) === JSON.stringify(readLedger(t)), `${s.name}: the ledger is the same twice`);
+    for (const [ai, call] of [["no AI", null], ["an AI against it", against(s)]] as const) {
+      const r = await runStudio(t, call, { budgetMs: 20000 }), st = r.timeline.staging as unknown as { sets: { pieces: { id: string; kind: string; use?: string }[] }[]; shots: { set?: number; weather?: string; travel?: { id?: string; carrier?: string; stands?: boolean; with?: unknown[] }; actors: Record<string, Key[]>; wears?: Record<string, unknown>; [k: string]: unknown }[] };
+      if (process.env.SHOW && ai === "no AI") say.push(JSON.stringify(st.shots.map((h) => ({ actors: h.actors, actions: h.actions, wears: h.wears, weather: h.weather })), null, 0));
+      ok(r.ok && st.shots.length === s.scenes.length, `${s.name} (${ai}): staged`);
+      s.scenes.forEach(([, , , w], i) => {
+        const h = st.shots[i], tag = `${s.name} (${ai}) shot ${i + 1}`; if (!h) return;
+        const keys = (p: string) => h.actors[p] ?? [], endAt = (p: string) => keys(p).filter((k) => k.at).at(-1)?.at ?? "", hands = [...Object.entries(h.actors).flatMap(([p, l]) => l.filter((k) => k.hold !== undefined).map((k) => ({ t: k.t ?? 0, p, x: k.hold || undefined }))), ...((h.actions ?? []) as { t: number; kind: string; who?: string; to?: string; thing?: string }[]).flatMap((a) => (a.kind === "give" ? [{ t: a.t, p: a.who!, x: undefined }, { t: a.t, p: a.to!, x: a.thing }] : /^(?:drop|throw|put)/.test(a.kind) ? [{ t: a.t, p: a.who!, x: undefined }] : []))].sort((a, b) => a.t - b.t), hold = (p: string) => hands.filter((k) => k.p === p).at(-1)?.x;
+        for (const [p, seat] of Object.entries(w.on ?? {})) ok(endAt(p).endsWith(`:on.${seat}`), `${tag}: ${p} is on ${seat} (${endAt(p) || "not there"})`);
+        // whoever is on a moving vehicle is on it from the first frame to the last
+        if (w.moves && w.on && i && s.scenes[i - 1][3].on) for (const p of Object.keys(w.on)) if (s.scenes[i - 1][3].on![p] === w.on[p]) ok(keys(p).filter((k) => k.at).every((k) => k.at!.includes(":on.")), `${tag}: ${p} never leaves the seat`);
+        for (const p of w.off ?? []) ok(!endAt(p).includes(":on."), `${tag}: ${p} is on nothing (${endAt(p)})`);
+        for (const [p, x] of Object.entries(w.has ?? {})) ok(hold(p) === x, `${tag}: ${p} holds the ${x} (${hold(p) ?? "nothing"})`);
+        for (const p of w.not ?? []) ok(!hold(p) || hold(p) !== s.things?.[0]?.[0], `${tag}: ${p} no longer holds it`);
+        if (w.moves !== undefined) ok(w.moves ? !!h.travel && !h.travel.stands : !h.travel || !!h.travel.stands || keys(Object.keys(h.actors)[0]).length > 0 && led.scenes[i].halt === true, `${tag}: ${w.moves ? "under way" : "standing"}`);
+        if (w.two) ok((h.travel?.with?.length ?? 0) >= 1, `${tag}: both vehicles are in the shot`);
+        if (w.sky !== undefined) ok((h.weather ?? null) === w.sky, `${tag}: the weather is ${w.sky ?? "none"} (${h.weather ?? "none"})`);
+        const wigOff = (p: string) => st.shots.slice(0, i + 1).flatMap((q) => (q.wears ?? []) as { who?: string; kind?: string; on?: boolean }[]).filter((x) => x.who === p && x.kind === "wig").at(-1)?.on === false;
+        for (const p of w.runs ?? []) ok(keys(p).some((k) => k.walk && (k as { by?: string }).by === "run"), `${tag}: ${p} runs (${JSON.stringify(keys(p)).slice(0, 200)})`);
+        for (const p of w.bald ?? []) ok(wigOff(p), `${tag}: ${p} is bald`);
+        for (const p of w.hair ?? []) ok(!wigOff(p), `${tag}: ${p} has hair`);
+        // nobody whose place is on a vehicle is given a bench or a chair
+        if (w.on) for (const p of Object.keys(w.on)) ok(!/^(?:bench|chair|sofa|stool)/.test(endAt(p)), `${tag}: ${p} is not on furniture`);
+      });
+    }
+  }
+
+  if (!only) {
+    // the pasted page: what is said, and what is only done
+    const bn = readInput("শিরোনাম: চেইন পড়ার গল্প\nদৃশ্য ১: রাস্তা, সকাল\nমিতু রিকশায় উঠে বসে।\nমিতু: চাচা, চলেন!\nরহিম চাচা রিকশা চালাচ্ছেন।\nরহিম চাচা: শক্ত করে ধরো।\nসেদিন মিতু খুব ভয় পেয়েছিল।\nমিতু: আমি আর উঠব না।", "script");
+    ok(bn.lines.map((l) => l.text).join("|") === "চাচা, চলেন!|শক্ত করে ধরো।|সেদিন মিতু খুব ভয় পেয়েছিল।|আমি আর উঠব না।", `the title and the actions are not said (${bn.lines.map((l) => l.text).join("|")})`);
+    ok(!bn.lines.some((l) => l.label === "শিরোনাম") && bn.lines[2].narration, "a title is nobody's name; a row told in the past is the narrator's");
+    ok(bn.unsaid.length === 4, "what is not said is shown to the customer as not said");
+    const en = readInput("Title: The race\nCast: Rafi, Mina\nScene 1: A road\nRafi gets on the bicycle. Mina sits behind him.\nMina: Faster!\nRafi: Hold on!\nI told you so.", "script");
+    ok(en.lines.map((l) => l.text).join("|") === "Faster!|Hold on!|I told you so.", `English: the same (${en.lines.map((l) => l.text).join("|")})`);
+    const doc = docFromLines(en.lines, "The race", [{ id: "rafi", name: "Rafi" }, { id: "mina", name: "Mina" }], 20);
+    ok(doc.doc.sections.some((x) => x.items.some((i) => i.kind !== "line" && /gets on the bicycle/.test(i.text))), "with no AI the actions are still staged");
+    const plain = readInput("মিতু ভাত খায়।\nসে স্কুলে যায়।\nতারপর ঘুমায়।", "script");
+    ok(plain.lines.length === 3, "a story of plain sentences is still told whole");
+    ok(realWeather("সে ঝড়ের মতো দৌড়াল").is === null && realWeather("বাইরে বৃষ্টি পড়ছে").is === "rain" && realWeather("It rains hard").is === "rain", "a simile is no weather");
+  }
+  [console.warn, console.info, console.error] = quiet;
+  try { fs.rmSync(process.env.FRESHNESS_FILE!, { force: true }); } catch { /* nothing to clear */ }
+  console.log([...say, `${good} ok, ${bad} failed (${STORIES.length} stories, each with no AI and with an AI against it)`].join("\n"));
+  process.exit(bad ? 1 : 0);
+})();

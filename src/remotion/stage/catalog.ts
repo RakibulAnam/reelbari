@@ -244,6 +244,7 @@ export function builtDef(b: Build): PieceDef {
 }
 
 const RICKSHAW_WORDS = /\brickshaw\b|রিকশা|রিক্সা/i;
+const RIDEABLE = /^(?:rickshaw|cng|cycle|bicycle|car|boat|cart|van|bus|motorbike)/;
 /** Places every piece: nothing overlaps, nothing hangs above a tall piece, everything stays on the stage. */
 export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> = {}, builds: Record<string, Build> | Build[] = {}): Layout {
   const byId: Record<string, Build> = Array.isArray(builds) ? Object.fromEntries(builds.map((b) => [b.id, b])) : builds;
@@ -278,7 +279,9 @@ export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> =
   // what a scene's action is aimed at (plan.aim) is never the piece left out
   const aimId = (plan.aim ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
   while (back.length > 1 && widths() + (tight ? 36 : 70) * (back.length - 1) > W - 20) {
-    let drop = back.length - 1;
+    // what the story is about stays: a seat or a plant goes before a vehicle, or a thing of the story, does
+    const dear = (p: Placed) => p.kind === "thing" || RIDEABLE.test(p.kind); let drop = back.length - 1;
+    if (dear(back[drop])) for (let k = drop; k >= 0; k--) if (!dear(back[k]) && back[k].id !== aimId && /^(?:chair|bench|stool|plant|shelf|lamp|bin|pots?)/.test(back[k].kind)) { drop = k; break; }
     while (drop > 0 && aimId && back[drop].id === aimId) drop--;
     if (aimId && back[drop].id === aimId) break;
     back.splice(drop, 1);
@@ -469,9 +472,11 @@ export function topOf(p: Placed): { x: number; y: number } | null {
 }
 /** a point of the open floor written as a spot name, smaller the further back it is; null for any other name */
 export function floorSpot(n: string): Spot | null {
-  const m = /^@(-?\d+),(-?\d+)(:g)?$/.exec(n);
+  const m = /^@(-?\d+),(-?\d+)(:g|:on\.[a-z]+\d*\.(?:drive|ride))?$/.exec(n);
   if (!m) return null;
   const x = Number(m[1]), y = Number(m[2]), scale = Math.max(0.8, Math.min(1.3, 0.86 + ((y - FLOOR - BASE) / 148) * 0.39));
+  // a seat on a vehicle that stands or runs in this picture: where exactly is settled with the vehicle (figure/told.ts)
+  if (m[3] && m[3] !== ":g") return { x, y, scale: 1, kind: "sit", layer: "floor" };
   return m[3] ? { x, y, scale: Math.min(1.2, scale), kind: "sit", layer: "floor", ground: true } : { x, y, scale, kind: "stand", layer: "floor" };
 }
 const FREE = new Proxy({}, { get: (_, k) => (typeof k === "string" && k[0] === "@" ? floorSpot(k) ?? undefined : undefined), has: (_, k) => typeof k === "string" && k[0] === "@" && !!floorSpot(k) });

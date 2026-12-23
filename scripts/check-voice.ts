@@ -17,7 +17,10 @@ import { castVoices, clashes, distinct, resolveBase, soloVoice } from "../src/li
 import { supplierOrder } from "../src/lib/voice/config";
 import { ffmpegCaps, runGraph } from "../src/lib/voice/ffmpeg";
 import { BASE_VOICES, PRESET_IDS, VOICE_PRESETS, getPreset, readPresetId } from "../src/lib/voice/presets";
-import { peakLevel, silenceWav, speakerSignal, wavDurationSec } from "../src/lib/voice/wav";
+import { HURRIED, hurryFor, MAX_HURRY } from "../src/lib/voice/fit";
+import { tighten } from "../src/lib/voice/tighten";
+import type { SceneTimeline } from "../src/remotion/schema";
+import { peakLevel, silenceWav, speakerSignal, wavDurationSec, wavOf } from "../src/lib/voice/wav";
 
 const args = new Set(process.argv.slice(2));
 const NET = !args.has("--no-net");
@@ -55,6 +58,20 @@ check("only Edge is active without keys", JSON.stringify(supplierOrder()) === JS
 check("a dormant Chirp voice stands in on Edge", resolveBase("bn_in_m_charon")?.voice === "bn-IN-BashkarNeural", resolveBase("bn_in_m_charon"));
 check("Chirp is used when active", resolveBase("bn_in_m_charon", ["azure", "chirp", "edge"])?.voice === "bn-IN-Chirp3-HD-Charon");
 check("Azure first for the Edge four when active", resolveBase("bn_bd_m", ["azure", "chirp", "edge"])?.supplier === "azure");
+
+// a line without its dead air, and a reel that ends by the longest length
+{
+  const rate = 24000, tone = (sec: number, amp = 0.4) => { const b = Buffer.alloc(Math.round(sec * rate) * 2); for (let i = 0; i < b.length / 2; i++) b.writeInt16LE(Math.round(Math.sin(i * 0.06) * amp * 32767), i * 2); return b; }, hush = (sec: number) => Buffer.alloc(Math.round(sec * rate) * 2);
+  const line = wavOf(Buffer.concat([hush(0.4), tone(1), hush(1.1), tone(0.8), hush(0.2), tone(0.5), tone(0.1, 0.02), hush(0.9)]), rate), words = [{ text: "ক", start: 0.4, end: 1.4 }, { text: "খ", start: 2.5, end: 3.3 }, { text: "গ", start: 3.5, end: 4.1 }], t = tighten(line, words), sound = (b: Buffer) => { let n = 0; for (let i = 44; i < b.length; i += 2) if (Math.abs(b.readInt16LE(i)) > 100) n++; return n; };
+  check("dead air goes: head, long pause and tail", t.durationSec > 3 && t.durationSec < 3.25, t.durationSec);
+  check("no sound goes with it, not even a faint last one", sound(t.audio) === sound(line), [sound(line), sound(t.audio)]);
+  check("the words move with their sound", !!t.words && Math.abs(t.words[0].start - 0.06) < 0.03 && Math.abs(t.words[1].start - 1.4) < 0.04 && Math.abs(t.words[2].end - t.words[2].start - 0.6) < 0.03, t.words);
+  const twice = tighten(t.audio, t.words); check("a tight line stays as it is", Math.abs(twice.durationSec - t.durationSec) < 0.02);
+  noThrow("junk recordings", () => { tighten(Buffer.alloc(0), null); tighten(Buffer.from("not a recording"), null); tighten(wavOf(hush(1), rate), null); });
+  const reel = (sec: number, url = "a.wav") => ({ fps: 30, scenes: Array.from({ length: 12 }, () => ({ durationSec: 2, audioDurationSec: sec, audioUrl: url })), script: { sections: [{ end: 70 }] } }) as unknown as SceneTimeline;
+  check("a reel that fits is not hurried", hurryFor(reel(5.3)) === 1); const q = hurryFor(reel(5.8)); check("one a little over is said just fast enough", q > 1 && q <= MAX_HURRY && 12 * (5.8 / q + 0.5) <= 70.1, q);
+  check("never over the most that sounds natural, and never twice", hurryFor(reel(9)) === MAX_HURRY && HURRIED.test("s1-ab-q112.wav") && hurryFor(reel(9, "s1-ab-q112.wav")) === 1);
+}
 
 // the V6 rule
 const base = { base: "bn_bd_m", timbre: { pitchSt: 0, formant: 0, rate: 1 } };

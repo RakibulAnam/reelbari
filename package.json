@@ -29,6 +29,7 @@
     "check:kit": "tsx scripts/check-kit.ts",
     "check:place": "tsx scripts/check-place.ts",
     "check:travel": "tsx scripts/check-travel.ts",
+    "check:storystate": "tsx scripts/check-storystate.ts",
     "check:sound": "tsx scripts/check-sound.ts",
     "check:jobs": "tsx scripts/check-jobs.ts",
     "test:device": "tsx scripts/check-device.ts",

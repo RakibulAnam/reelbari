@@ -71,7 +71,7 @@ const Nose: React.FC<{ r: Region; w: number; fill: string; tone: string; black: 
 };
 /** which side of a turned face is round the corner (its eye would be a sliver, its brow and its lens loose strokes in the air), or 0 */
 const farSide = (fig: Fig): number => { const h = fig.frame.bones.head, y = (fig.view.yaw * Math.PI) / 180, up = Math.sin(y), c = Math.cos(y); if (!h || fig.view.pitch) return 0; return fig.body.face.eyes.find((e) => e.side && [0, 1, 2].map((i) => h.x[i] * e.n[0] + h.y[i] * e.n[1] + h.z[i] * e.n[2]).reduce((z, v, i) => z + v * [-up, 0, c][i], 0) < (fig.body.recipe.face.eyes.glasses ? /* (a lens stands off the face, and is a loose ring beside it sooner) */ 0.54 : 0.36))?.side ?? 0; };
-/** Glasses: two thin rims round the eyes with a bridge, true circles on the turned head; the eyes and the skin show through them. */
+/** Glasses: two thin rims round the eyes with a bridge, true circles on the turned head; the eyes and the skin show through them, lighter than the face around: dark rings on a dark face are a mask. */
 const Rims: React.FC<{ fig: Fig; w: number; far: number }> = ({ fig, w, far }) => {
   const b = fig.body, h = fig.frame.bones.head, face = b.recipe.face.eyes; if (!face.glasses || !h || !b.face.eyes.length) return null;
   const on = (p: readonly number[]) => fig.at([0, 1, 2].map((i) => h.p[i] + h.x[i] * p[0] + h.y[i] * p[1] + h.z[i] * p[2]) as [number, number, number]);
@@ -80,7 +80,7 @@ const Rims: React.FC<{ fig: Fig; w: number; far: number }> = ({ fig, w, far }) =
   // from the side: one lens, a stub of the bridge over the nose and the arm back to the ear
   if (far) { const e = l.at, s = Math.sign(e[0]) || -1, arm = [on([e[0] + s * l.r, e[1] + l.r * 0.12, e[2]]), on([s * b.head.rx * 0.98, e[1] + l.r * 0.2, 0])], stub = [on([e[0] - s * l.r, e[1] + l.r * 0.15, e[2]]), on([0, e[1] + l.r * 0.1, e[2] + l.r * 0.35])]; return <path d={soft(l.line) + [arm, stub].map((q) => `M${q.map((p) => p.map(f1).join(" ")).join("L")}`).join("")} {...pen(Math.max(2, w * 0.6))} />; }
   const bridge = l && r ? [on([l.at[0] + l.r, l.at[1] + l.r * 0.15, l.at[2]]), on([r.at[0] - r.r, r.at[1] + r.r * 0.15, r.at[2]])] : null;
-  return <path d={rims.map((q) => soft(q.line)).join("") + (bridge && l.at[0] + l.r < r.at[0] - r.r ? `M${bridge.map((q) => q.map(f1).join(" ")).join("L")}` : "")} {...pen(Math.max(2, w * 0.6))} />;
+  return <path d={rims.map((q) => soft(q.line)).join("") + (bridge && l.at[0] + l.r < r.at[0] - r.r ? `M${bridge.map((q) => q.map(f1).join(" ")).join("L")}` : "")} {...pen(Math.max(2, w * 0.45))} fill="#ffffff" fillOpacity={0.34} />;
 };
 /** One finger up from a closed hand: it grows from the thumb's edge of the fist, the other three lie curled beside it with the thumb across them, so nobody can read it as anything else. */
 const Finger: React.FC<{ q: NonNullable<FigGroup["finger"]>; w: number }> = ({ q, w }) => {

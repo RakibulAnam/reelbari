@@ -11,6 +11,7 @@
  * that add up, speakers that exist, a length that fits), and the engine's scenes are worked out from it here, in
  * code: one scene per spoken line, a silent scene for a section where nobody speaks, every section's own seconds.
  */
+import { realWeather } from "../studio/ledger";
 import { DOC_DOS, DOC_ITEM_KINDS, DOC_REACTS, ScriptDocSchema, type DocItem, type DocReact, type DocSection, type SceneAct, type SceneReact, type ScriptDoc } from "@/remotion/schema";
 import type { Weather } from "@/remotion/stage/types";
 import type { Budget } from "./plan";
@@ -357,15 +358,7 @@ export const MAX_SHOTS = 20;
 
 /** The weather a piece of a script names, in English or Bangla (null = none named). */
 export function weatherOf(text: string): Weather | null {
-  const t = text.toLowerCase();
-  if (/\b(?:storm|stormy|thunder\w*|lightning|monsoon|cyclone)\b|ঝড়|বজ্র|বিদ্যুৎ চমক|কালবৈশাখী/.test(t)) return "storm";
-  if (/\b(?:rain\w*|drizzl\w*|downpour|pouring|wet street|puddles?|umbrella)\b|বৃষ্টি|ঝুম|বর্ষা/.test(t)) return "rain";
-  if (/\b(?:snow\w*|blizzard|sleet)\b|তুষার/.test(t)) return "snow";
-  if (/\b(?:fog\w*|mist\w*|haze|hazy)\b|কুয়াশা/.test(t)) return "fog";
-  if (/\b(?:dust\w*|sandstorm)\b|ধুলো|ধুলা/.test(t)) return "dust";
-  if (/\b(?:falling leaves|autumn leaves|leaves blow\w*)\b|ঝরা পাতা/.test(t)) return "leaves";
-  if (/\b(?:windy|gust\w*|wind howls|blowing wind)\b|দমকা হাওয়া/.test(t)) return "wind";
-  return null;
+  return realWeather(text).is as Weather | null;
 }
 
 /** a line that comes from somewhere the picture does not show: through a speaker, a door, a phone, from above */

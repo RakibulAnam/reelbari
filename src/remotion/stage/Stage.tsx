@@ -24,7 +24,8 @@ import { artStyle } from "./styles/registry";
 import { figNow, type FigDraw } from "./styles/figure/stage";
 import { handDown } from "./styles/common";
 import { glassOf, overRiders } from "./styles/figure/ride";
-import { carrierAnchor } from "./travel";
+import { carrierAnchor, fleetOf, type Travel } from "./travel";
+import { onVehicle } from "./styles/figure/told";
 import { placeLight } from "../place/light";
 import type { PlacePlan } from "../place/types";
 import { poseNow } from "./styles/figure/acting";
@@ -640,12 +641,21 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
           {tr && trNow ? (
             // a ride: the world scrolls past the carrier, or past the windows from inside; the set's own pieces stay home
             <g>
-              {inside ? inHand(<VehicleWindow travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tr`} />, "vw") : <>{style.place?.ride ? style.place.page({ outdoor: true } as PlacePlan, placeLight({ mods: { hour: tr.light === "night" ? 22 : tr.light === "evening" ? 18.2 : 12, weather: "clear" } } as PlacePlan), { uid, frame, outdoor: true }) : null}{byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tr`} part="back" overcast={/rain|storm|fog|mist|cloud/.test(shot.weather ?? "")} />, "tw")}{byHand(<TravelCarrier travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} />, "tc")}</>}
+              {inside ? inHand(<VehicleWindow travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tr`} />, "vw") : <>{style.place?.ride ? style.place.page({ outdoor: true } as PlacePlan, placeLight({ mods: { hour: tr.light === "night" ? 22 : tr.light === "evening" ? 18.2 : 12, weather: "clear" } } as PlacePlan), { uid, frame, outdoor: true }) : null}{byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tr`} part="back" overcast={/rain|storm|fog|mist|cloud/.test(shot.weather ?? "")} />, "tw")}{tr.told ? null : byHand(<TravelCarrier travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} />, "tc")}</>}
               {/* on a ride only a crowd seated on the carrier rides along; a crowd planned for standing ground would hang in the air */}
               {(() => { const aboard = (shot.crowds ?? []).filter((c) => c && (c.kind === "vehicles" || /^on\(/.test(String(c.region ?? "")))); return aboard.length ? <CrowdLayer Card={style.Card} sew={style.paint?.tree ? inHand : undefined} soft={crowdSoft} crowds={aboard} layout={layout} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} style={timeline.template} dark={ownDark} zoom={v.s} contacts={crowdContacts(pl)} avoid={actorBoxes(actors, layout.spots)} pointOf={(id) => placeOf(pl, id, style.head)?.c ?? null} surfaces={shot.surfaces} backdrop={plan.backdrop} uid={`${uid}cr0`} /> : null; })()}
+              {tr.told && !inside ? (() => {
+                // the story's own ride: each vehicle with its people on it, the far lane first; who stands on the road behind them before, the rest after
+                const base = carrierAnchor(tr).y, foot = actors.filter((a) => a.layer !== "ride").sort((a, b) => a.y - b.y), rides = (v: Travel) => actors.filter((a) => a.layer === "ride" && (onVehicle(a.spot) ?? onVehicle(a.from))?.v === (v.id ?? v.carrier)).sort((a, b) => a.y - b.y);
+                return <>{foot.filter((a) => a.y < base - 60).map(drawActor)}{[...fleetOf(tr)].sort((a, b) => (b.lane ?? 0) - (a.lane ?? 0)).map((v, i) => {
+                  const c = carrierAnchor(v), glass = glassOf(v), over = overRiders(v), key = `${uid}v${i}`, by = `${rideTransform(v, trNow)} translate(${c.x} ${c.y}) scale(${v.dir * (v.big ?? 1)} ${v.big ?? 1})`, art = (k: string) => byHand(<TravelCarrier travel={v} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} />, `${k}${i}`);
+                  return <g key={key}>{art("tc")}{glass ? <clipPath id={`${key}g`}><path d={glass} transform={`translate(${c.x} ${c.y}) scale(${v.dir * (v.big ?? 1)} ${v.big ?? 1})`} /></clipPath> : null}<g transform={rideTransform(v, trNow)} clipPath={glass ? `url(#${key}g)` : undefined}>{rides(v).map(drawActor)}</g>{over ? <g><clipPath id={`${key}h`}><path clipRule="evenodd" d={over} transform={by} /></clipPath><g clipPath={`url(#${key}h)`}>{art("tc2")}</g></g> : null}</g>;
+                })}{foot.filter((a) => a.y >= base - 60).map(drawActor)}</>;
+              })() : <>
               {!inside && tr.big && glassOf(tr) ? <clipPath id={`${uid}glass`}><path d={glassOf(tr)!} transform={`translate(${carrierAnchor(tr).x} ${carrierAnchor(tr).y}) scale(${tr.dir * tr.big} ${tr.big})`} /></clipPath> : null}
               <g transform={inside ? undefined : rideTransform(tr, trNow)} clipPath={!inside && tr.big && glassOf(tr) ? `url(#${uid}glass)` : undefined}>{[...actors].sort((a, b) => a.y - b.y).map(drawActor)}</g>
               {(() => { const over = inside || !tr.big ? null : overRiders(tr); if (!over) return null; const c = carrierAnchor(tr); return <g><clipPath id={`${uid}hull`}><path clipRule="evenodd" d={over} transform={`${rideTransform(tr, trNow)} translate(${c.x} ${c.y}) scale(${tr.dir * tr.big!} ${tr.big})`} /></clipPath><g clipPath={`url(#${uid}hull)`}>{byHand(<TravelCarrier travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} />, "tc2")}</g></g>; })()}
+              </>}
               {paths}
               {inside || style.bare ? null : byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} uid={`${uid}tf`} part="front" />, "tf")}
             </g>

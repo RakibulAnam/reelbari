@@ -23,7 +23,7 @@ import type { Ease, SetMotion } from "./types";
  */
 
 // ───────────── the vocabulary ─────────────
-export const CARRIERS = ["feet", "rickshaw", "cycle", "cng", "car", "bus", "train", "boat", "launch", "plane"] as const;
+export const CARRIERS = ["feet", "rickshaw", "cycle", "motorbike", "cng", "car", "bus", "train", "boat", "launch", "plane"] as const;
 export type Carrier = (typeof CARRIERS)[number];
 export const REGIONS = ["city", "village", "field", "river", "highway", "forest", "beach", "sky"] as const;
 export type Region = (typeof REGIONS)[number];
@@ -36,10 +36,10 @@ export type Bed = "road" | "path" | "rail" | "water" | "air";
 /** ground speed in stage px per second for a named speed (a walker's stride is ~150 px) */
 export const SPEEDS = { stroll: 110, walk: 200, run: 480, ride: 650, fast: 1200, flight: 2000 } as const;
 /** a carrier's own cruising speed when the director names none */
-const CARRIER_SPEED: Record<Carrier, number> = { feet: 200, rickshaw: 420, cycle: 380, cng: 760, car: 1050, bus: 900, train: 1500, boat: 220, launch: 320, plane: 260 };
-const CARRIER_BED: Record<Carrier, Bed> = { feet: "path", rickshaw: "road", cycle: "road", cng: "road", car: "road", bus: "road", train: "rail", boat: "water", launch: "water", plane: "air" };
+const CARRIER_SPEED: Record<Carrier, number> = { feet: 200, rickshaw: 420, cycle: 380, motorbike: 820, cng: 760, car: 1050, bus: 900, train: 1500, boat: 220, launch: 320, plane: 260 };
+const CARRIER_BED: Record<Carrier, Bed> = { feet: "path", rickshaw: "road", cycle: "road", motorbike: "road", cng: "road", car: "road", bus: "road", train: "rail", boat: "water", launch: "water", plane: "air" };
 /** where a carrier is happiest when the director names no region */
-const CARRIER_HOME: Record<Carrier, Region[]> = { feet: ["village"], rickshaw: ["city"], cycle: ["village"], cng: ["city", "highway"], car: ["highway"], bus: ["highway", "field"], train: ["field", "village"], boat: ["river"], launch: ["river"], plane: ["sky"] };
+const CARRIER_HOME: Record<Carrier, Region[]> = { feet: ["village"], rickshaw: ["city"], cycle: ["village"], motorbike: ["highway"], cng: ["city", "highway"], car: ["highway"], bus: ["highway", "field"], train: ["field", "village"], boat: ["river"], launch: ["river"], plane: ["sky"] };
 
 export type Travel = {
   carrier: Carrier;
@@ -61,13 +61,23 @@ export type Travel = {
   driver?: string; riders?: string[];
   /** the ride of the shot before, going on while they talk */
   goesOn?: boolean;
+  /**
+   * The story's own memory put this picture together (lib/studio/ledger-stage.ts): who sits where is said by their spot
+   * (`@x,y:on.<id>.drive`, catalog.ts floorSpot), everybody else stands on the road. `with`: a second vehicle in the
+   * same picture (a race, a chase), each at its own `cx`, `lane` px further back, `size` times as big as alone.
+   */
+  told?: boolean; id?: string; cx?: number; lane?: number; size?: number; with?: Travel[];
+  /** it stands still here: people get on and off, or it has broken down */
+  stands?: boolean;
+  /** by the road, and left behind as the ride goes on */
+  roadside?: string[];
 };
 
 // ───────────── lenient reading ─────────────
 const fin = (v: unknown, d: number) => { const n = typeof v === "string" ? parseFloat(v) : v; return typeof n === "number" && Number.isFinite(n) ? n : d; };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const ALIAS: Record<string, string> = {
-  rikshaw: "rickshaw", riksha: "rickshaw", bicycle: "cycle", bike: "cycle", autorickshaw: "cng", tempo: "cng", taxi: "car", jeep: "car", microbus: "car", coach: "bus", rail: "train",
+  rikshaw: "rickshaw", riksha: "rickshaw", bicycle: "cycle", bike: "cycle", motorcycle: "motorbike", scooter: "motorbike", autorickshaw: "cng", tempo: "cng", taxi: "car", jeep: "car", microbus: "car", coach: "bus", rail: "train",
   nouka: "boat", nauka: "boat", ship: "launch", ferry: "launch", steamer: "launch", aeroplane: "plane", airplane: "plane", flight: "plane", walk: "feet", run: "feet", foot: "feet",
   town: "city", street: "city", market: "city", bazaar: "city", haat_bazar: "city", old_dhaka_lane: "city", road: "highway", motorway: "highway", paddy: "field", paddy_field: "field", fields: "field",
   village_path: "village", gram: "village", nodi: "river", river_bank: "river", riverbank: "river", jungle: "forest", sundarbans: "forest", woods: "forest", sea: "beach", coast: "beach", clouds: "sky", air: "sky",
@@ -106,12 +116,26 @@ export function readTravel(raw: unknown): Travel | null {
     if (typeof r.driver === "string" && r.driver) out.driver = r.driver.slice(0, 40);
     if (Array.isArray(r.riders) && r.riders.length) out.riders = r.riders.filter((x): x is string => typeof x === "string").slice(0, 6);
     if (r.goesOn === true) out.goesOn = true;
+    if (r.told === true) {
+      out.told = true;
+      if (typeof r.id === "string" && /^[a-z]+\d*$/.test(r.id)) out.id = r.id;
+      if (r.cx !== undefined) out.cx = clamp(fin(r.cx, W / 2), -200, W + 200);
+      if (r.lane !== undefined) out.lane = clamp(fin(r.lane, 0), 0, 260);
+      if (r.size !== undefined) out.size = clamp(fin(r.size, 1), 0.4, 1.2);
+      if (r.stands === true) { out.stands = true; out.speedKeys = [{ t: 0, v: 0 }]; }
+      if (Array.isArray(r.roadside)) out.roadside = r.roadside.filter((x): x is string => typeof x === "string").slice(0, 6);
+      if (Array.isArray(r.with)) { const l = r.with.map((x) => readTravel(x)).filter((x): x is Travel => !!x).slice(0, 2); if (l.length) out.with = l; }
+    }
     return out;
   } catch {
     return null;
   }
 }
 
+/** how many times its size a carrier is drawn alone in the picture, so that people of every width fit on it (figure/ride.ts ROOM) */
+export const RIDE_BIG: Partial<Record<Carrier, number>> = { rickshaw: 1.42, cycle: 1.24, motorbike: 1.3, cng: 1.75, car: 1.95, bus: 1.08, boat: 1.2, launch: 0.95, train: 1 };
+/** every vehicle of the picture, the one in front first */
+export const fleetOf = (tr: Travel): Travel[] => (tr.with?.length ? [tr, ...tr.with] : [tr]);
 export const bedOf = (tr: Pick<Travel, "carrier">): Bed => CARRIER_BED[tr.carrier] ?? "road";
 
 // ───────────── distance: the integral of speed, in closed form ─────────────
@@ -267,7 +291,7 @@ export function travelAt(tr: Travel, t: number, durSec: number, seed: number): T
   const others = otherVehicles(tr, tt, dur, seed, dist);
   // the ride: a rickshaw bumps on a rough road, a bus sways, a train clacks, a launch rolls on the swell
   const sec = tt * dur;
-  const rough: Record<Carrier, [number, number, number]> = { feet: [0, 0, 1], rickshaw: [6, 1.4, 7], cycle: [3, 0.6, 6], cng: [4, 1, 9], car: [2, 0.4, 8], bus: [4, 1.2, 5], train: [2, 0.6, 11], boat: [7, 2.6, 0.5], launch: [5, 1.6, 0.35], plane: [3, 0.8, 2] };
+  const rough: Record<Carrier, [number, number, number]> = { feet: [0, 0, 1], rickshaw: [6, 1.4, 7], cycle: [3, 0.6, 6], motorbike: [3, 0.5, 9], cng: [4, 1, 9], car: [2, 0.4, 8], bus: [4, 1.2, 5], train: [2, 0.6, 11], boat: [7, 2.6, 0.5], launch: [5, 1.6, 0.35], plane: [3, 0.8, 2] };
   const [amp, swayA, freq] = rough[tr.carrier] ?? [0, 0, 1];
   const moving = clamp(speed / Math.max(1, tr.speed), 0, 1.5);
   const water = bed === "water";
@@ -332,6 +356,7 @@ export type Seat = { x: number; y: number; kind: "sit" | "stand" | "drive"; scal
 export const CARRIER_RIDE: Partial<Record<Carrier, RideGeo>> = {
   rickshaw: { kind: "pedal", hip: { x: 175, y: -240 }, bar: { x: 258, y: -276 }, crank: { x: 150, y: -102, r: 28 }, lean: 16 },
   cycle: { kind: "pedal", hip: { x: -60, y: -237 }, bar: { x: 92, y: -256 }, crank: { x: -10, y: -88, r: 30 }, lean: 24 },
+  motorbike: { kind: "drive", hip: { x: -30, y: -176 }, bar: { x: 104, y: -244 }, rest: { x: 34, y: -62 }, lean: 12 },
   cng: { kind: "drive", hip: { x: 112, y: -150 }, bar: { x: 196, y: -196 }, rest: { x: 196, y: -70 }, lean: 10 },
   car: { kind: "drive", hip: { x: 92, y: -122 }, bar: { x: 162, y: -176 }, rest: { x: 186, y: -72 }, lean: 6 },
   bus: { kind: "drive", hip: { x: 262, y: -268 }, bar: { x: 332, y: -306 }, rest: { x: 350, y: -192 }, lean: 6 },
@@ -344,13 +369,14 @@ export const CARRIER_RIDE: Partial<Record<Carrier, RideGeo>> = {
  * little behind and higher (further back in depth, smaller), never 80 px beside the first on the same bench.
  */
 export function carrierAnchor(tr: Travel): { x: number; y: number; seats: Seat[] } {
-  const d = tr.dir, cx = W / 2, y = bedOf(tr) === "water" ? GROUND_Y - 10 : GROUND_Y, B = tr.big ?? 1, p = (q: { x: number; y: number }) => ({ x: q.x * B, y: q.y * B });
+  const d = tr.dir, cx = tr.cx ?? W / 2, y = (bedOf(tr) === "water" ? GROUND_Y - 10 : GROUND_Y) - (tr.lane ?? 0), B = tr.big ?? 1, p = (q: { x: number; y: number }) => ({ x: q.x * B, y: q.y * B });
   const at = (dx: number, dy: number, kind: Seat["kind"], scale = 1.05): Seat => ({ x: cx + dx * d * B, y: y + dy * B, kind, scale, face: d });
   // the driver's spot: under the ride's hip by a seated hip's height (the fit puts the hip exactly on the seat)
   const drive = (c: Carrier, scale = 1): Seat => { const g0 = CARRIER_RIDE[c]!, g: RideGeo = B === 1 ? g0 : { ...g0, hip: p(g0.hip), ...(g0.bar ? { bar: p(g0.bar) } : {}), ...(g0.bar2 ? { bar2: p(g0.bar2) } : {}), ...(g0.rest ? { rest: p(g0.rest) } : {}), ...(g0.crank ? { crank: { ...p(g0.crank), r: g0.crank.r * B } } : {}) }; if (B !== 1) { const s = at(0, 0, g.stand ? "stand" : "drive", scale); return { ...s, x: cx + g.hip.x * d, y: y + g.hip.y + (g.stand ? 224 * B : 20) * scale, ride: g }; } return { ...at(g.hip.x, g.hip.y + (g.stand ? 224 : 20) * scale, g.stand ? "stand" : "drive", scale), ride: g }; };
   switch (tr.carrier) {
     case "rickshaw": return { x: cx, y, seats: [at(-18, -176, "sit"), at(-112, -192, "sit", 0.95), drive("rickshaw")] };
     case "cycle": return { x: cx, y, seats: [drive("cycle"), at(-164, -206, "sit", 0.95)] };
+    case "motorbike": return { x: cx, y, seats: [drive("motorbike"), at(-118, -178, "sit", 0.96)] };
     case "cng": return { x: cx, y, seats: [at(-70, -150, "sit"), at(-122, -160, "sit", 0.96), drive("cng")] };
     case "car": return { x: cx, y, seats: [at(-110, -140, "sit", 0.9), drive("car", 0.9)] };
     case "bus": return { x: cx, y, seats: [at(-260, -250, "sit", 0.85), at(-40, -250, "sit", 0.85), drive("bus", 0.85)] };

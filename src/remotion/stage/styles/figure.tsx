@@ -138,7 +138,7 @@ const b0 = (n: FigNow) => bodyOf(n.recipe).head.onBody;
 type Look = Pick<Fig, "head" | "at" | "frame" | "view">;
 /** things in hands and on heads, put on their groups */
 function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigGroup[] {
-  const heldOn = new Map<string, FigGroup["held"]>(), wornOn = new Map<string, FigGroup["worn"]>(), v = fig.view;
+  let atEar = ""; const heldOn = new Map<string, FigGroup["held"]>(), wornOn = new Map<string, FigGroup["worn"]>(), v = fig.view;
   if (n.held) for (const h of fig.frame.held.slice(0, 1)) {
     const g = fig.frame.joints.graspers[h.grasper], p = fig.at(h.at.p), t = project([h.at.p[0] + h.at.y[0], h.at.p[1] + h.at.y[1], h.at.p[2] + h.at.y[2]], v), o = project(h.at.p, v);
     // seen nearly end-on a thing would spin on a hair: it keeps upright then
@@ -148,7 +148,7 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
     const arms = fig.frame.limbs.filter((q) => q.limb.use === "arm"), arm = g.by === "mouth" || g.by === "beak" ? null : arms.find((q) => { const e = q.points[q.points.length - 1]; return Math.hypot(e[0] - g.root[0], e[1] - g.root[1], e[2] - g.root[2]) >= 0 && q.points[0].every((c, i) => Math.abs(c - g.root[i]) < 1e-6); });
     const name = arm && groups.some((q) => q.name === arm.limb.id) ? arm.limb.id : groups.some((q) => q.name === "head") ? "head" : "torso";
     // a phone at an ear lies along the jaw of the head as it is drawn: from the ear down, clear of the eyes, as long as that takes
-    if (call) { const R = fig.head.r, c = Math.cos((fig.head.rot * Math.PI) / 180), s = Math.sin((fig.head.rot * Math.PI) / 180), u = -0.5 * R, w = 0.42 * R, k = Math.max(0.6, Math.min(2.4, (1.2 * R) / Math.max(1, n.held.size))); heldOn.set(name, [{ node: <g transform={`scale(${k.toFixed(2)})`}>{n.held.node}</g>, x: fig.head.x + u * c - w * s, y: fig.head.y + u * s + w * c, rot: fig.head.rot }]); continue; }
+    if (call) { const R = fig.head.r, c = Math.cos((fig.head.rot * Math.PI) / 180), s = Math.sin((fig.head.rot * Math.PI) / 180), u = -0.5 * R, w = 0.42 * R, k = Math.max(0.6, Math.min(2.4, (1.2 * R) / Math.max(1, n.held.size))); atEar = name; heldOn.set(name, [{ node: <g transform={`scale(${k.toFixed(2)})`}>{n.held.node}</g>, x: fig.head.x + u * c - w * s, y: fig.head.y + u * s + w * c, rot: fig.head.rot }]); continue; }
     let turn = rot + (Math.max(-24, Math.min(24, rot)) - rot) * out + (n.held.turn ?? 0), x = p[0], y = p[1];
     // seen, not swallowed: what the fist would hide sticks out of it, on the side away from the forearm
     const word = String(n.a.held ?? ""), limb = arm && fig.frame.limbs.find((q) => q.limb.id === arm.limb.id);
@@ -175,6 +175,8 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
   if (n.held && n.by === 1 && (n.reach ?? []).some((q) => q.by === 1 && q.k > 0.3)) { const i = groups.findIndex((g) => g.name === "arm1"), j = groups.findIndex((g) => g.name === "torso"); if (i >= 0 && i < j) { const q = [...groups]; q.splice(j, 0, q.splice(i, 1)[0]); groups = q; } }
   // a hand that goes up to somebody taller: that arm is on the far side of the own head, not over the own eyes
   for (const c of n.reach ?? []) if (c.past && c.k > 0.3) { const i = groups.findIndex((g) => g.name === `arm${c.by}`), j = groups.findIndex((g) => g.name === "head"); if (i > j && j >= 0) { const q = [...groups]; q.splice(j, 0, q.splice(i, 1)[0]); groups = q; } }
+  // a phone at the ear is there for the whole call: its arm is before the head, whichever way the elbow swings
+  if (atEar) { const i = groups.findIndex((g) => g.name === atEar), j = groups.findIndex((g) => g.name === "head"); if (i >= 0 && i < j) { const q = [...groups]; q.splice(j, 0, q.splice(i, 1)[0]); groups = q; } }
   return groups.map((g) => ({ ...g, held: heldOn.get(g.name) ?? [], worn: wornOn.get(g.name) ?? [] }));
 }
 

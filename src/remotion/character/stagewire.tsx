@@ -146,7 +146,9 @@ export function phase3Actor(c: Phase3Ctx, a: ActorNow, pose: Pose, prep: StatesP
       const action = doKey ? { start: doKey.t * shotSec } : null;
       const play = doKey && typeof doKey.v === "string" && doKey.v !== "signature" && doKey.v !== "true" ? withAction(inst, doKey.v) : inst;
       const rf = roleFrame(play, sec, { fps: c.fps, action, base: pose });
-      if (free) p = rf.pose;
+      // (what the story says the arms do is kept: an umpire's raised finger does not go behind the back because umpires stand like that)
+      const told = doKey ? 0 : Math.max(pose.finger ?? 0, Math.min(1, Math.max(0, (Math.max(...[...pose.armN, ...pose.armF].map(Math.abs)) - 46) / 24))), arm = (x: readonly [number, number], y: readonly [number, number]): [number, number] => [x[0] + (y[0] - x[0]) * told, x[1] + (y[1] - x[1]) * told];
+      if (free) p = told > 0 ? { ...rf.pose, armN: arm(rf.pose.armN, pose.armN), armF: arm(rf.pose.armF, pose.armF) } : rf.pose;
       holds = rf.holds;
       propState = rf.prop;
     }

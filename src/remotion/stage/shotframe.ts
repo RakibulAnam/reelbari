@@ -14,6 +14,7 @@ import { setPoint } from "./grade";
 import type { CamKey } from "./types";
 import type { FaceBox } from "./screenfit";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
+import { toldFleet, toldRow } from "./styles/figure/told";
 import { asides, gripped, stepped, type Aside } from "./aside";
 import { backOff, bow, embrace, fitRow, sideStep, spread, tooHigh, withSpots, recipeFor, spotsOf } from "./styles/figure/where";
 
@@ -73,9 +74,9 @@ function rowOf(timeline: SceneTimeline, scene: Scene, index: number, frame: numb
   // ───── Phase 2 (place, water, ride, moving set): only what the staging asks for; an old reel gets none of it ─────
   const p20 = phase2Of(pl0, timeline.template, timeline.fps, durationInFrames, pl0.dark);
   // a bicycle is cut to its rider (figure/ride.ts)
-  const bike = p20.travel?.carrier === "cycle" ? fitted(timeline, aboard(timeline, pl0.actors, p20.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p20.travel) : p20.travel, p2 = bike === p20.travel ? p20 : { ...p20, travel: bike };
+  const bike = p20.travel?.told ? toldFleet(timeline, pl0.actors, p20.travel) : p20.travel?.carrier === "cycle" ? fitted(timeline, aboard(timeline, pl0.actors, p20.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p20.travel) : p20.travel, p2 = bike === p20.travel ? p20 : { ...p20, travel: bike };
   // on a ride everybody takes a seat on the carrier; on a moving set they lean against the roll
-  const seated = p2.travel && p2.travelNow ? seatInside(timeline, seatRiders(aboard(timeline, pl0.actors, p2.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p2.travel, p2.travelNow, { ...rideCtxOf(pl0), size: rideSize(timeline, p2.travel) }), p2.travel, (from + frame) / (timeline.fps || 30)) : pl0.actors;
+  const seated = p2.travel?.told && p2.travelNow ? toldRow(timeline, pl0.actors, p2.travel, p2.travelNow, rideCtxOf(pl0), (from + frame) / (timeline.fps || 30), pl0.shotT) : p2.travel && p2.travelNow ? seatInside(timeline, seatRiders(aboard(timeline, pl0.actors, p2.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p2.travel, p2.travelNow, { ...rideCtxOf(pl0), size: rideSize(timeline, p2.travel) }), p2.travel, (from + frame) / (timeline.fps || 30)) : pl0.actors;
   const footing0 = footed(seated, pl0, p2.sec);
   // somebody riding a horse, an elephant or a buffalo sits astride its back (mount.ts)
   const footing = mountRiders({ ...pl0, actors: pl0.shot.binds?.length ? withSpots(timeline, footing0, (from + frame) / (timeline.fps || 30)) : footing0 }, frame, durationInFrames, timeline.fps || 30, timeline.template, from + frame);

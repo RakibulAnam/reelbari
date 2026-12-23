@@ -1,6 +1,8 @@
 import type { Body, Frame, Part, Ring } from "../../recipe";
 import { inOnePiece } from "../body3";
 import { hood } from "./cast";
+import { heightOf, legRoom, outside, rank } from "../fit";
+import { isSari, isSariEnd } from "../../recipe/dress";
 import { sits } from "../lap3";
 import { shade } from "../../place/light";
 
@@ -11,14 +13,13 @@ import { shade } from "../../place/light";
  * border, an end thrown over the shoulder, and feet under the hem.
  */
 const squeeze = (r: number, lim: number) => (r <= lim ? r : lim + (r - lim) * 0.2);
-const heightOf = (b: Body, r: Ring): number | null => { const m = /^s(\d)/.exec(r.bone); return m ? (Number(m[1]) + r.y / Math.max(1e-6, b.spine.seg)) / b.spine.n : null; };
 const hash = (s: string) => { let h = 7; for (const c of s) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; return h; };
 /** what is left of a girth: how wide, how deep, and how far forward the belly lies */
 const cut = (b: Body, woman: boolean) => {
   const hr = b.head.rx, X = 1.42 * hr, Z = 1.12 * hr;
   return (r: Ring): Ring => {
     const t = heightOf(b, r), hem = /^k\d/.test(r.bone), w = woman && t !== null ? 1 - 0.13 * Math.exp(-(((t - 0.5) / 0.16) ** 2)) : 1, low = t !== null && t < 0.2 ? 0.9 + t * 0.5 : 1;
-    if (t === null && !hem) return r; return { ...r, rx: squeeze(r.rx, X) * w * (hem ? 0.96 : 1), rz: squeeze(r.rz, Z) * w * low * (hem ? 0.96 : 1), ...(r.cz ? { cz: r.cz * 0.55 } : {}) };
+    if (t === null && !hem) return r; const q = { ...r, rx: squeeze(r.rx, X) * w * (hem ? 0.96 : 1), rz: squeeze(r.rz, Z) * w * low * (hem ? 0.96 : 1), ...(r.cz ? { cz: r.cz * 0.55 } : {}) }; return hem ? legRoom(b, q) : q;
   };
 };
 const stoutly = (b: Body) => b.form === "upright" && !b.head.onBody && b.girth(0.4).rx > 1.35 * b.head.rx;
@@ -48,8 +49,6 @@ function tucked(b: Body, parts: Part[]): Part[] {
   const wraps = parts.filter((p) => p.what === "garment" && p.shape.kind === "loft" && p.shape.rings.some((r) => /^k\d/.test(r.bone)) && p.shape.rings.every((r) => !r.arc)), hemOf = (p: Part) => Math.max(...(p.shape as { rings: Ring[] }).rings.map((r) => heightOf(b, r) ?? -1)); if (!wraps.length) return parts;
   return parts.map((p) => { const w = p.what === "garment" && p.shape.kind === "loft" && p.group === "torso" ? wraps.find((q) => q !== p && q.of?.i !== p.of?.i) : undefined; if (!w || p.shape.kind !== "loft") return p; const band = hemOf(w), rings = p.shape.rings; if (band < 0 || band > 0.6 || rings.some((r) => /^k/.test(r.bone) || r.arc)) return p; const keep = rings.filter((r) => { const t = heightOf(b, r); return t === null || t > band - 0.07; }); return keep.length < 2 || keep.length === rings.length ? p : { ...p, shape: { ...p.shape, rings: keep } }; });
 }
-/** how high a ring lies: the hem's bones run down, the spine's up */
-const rank = (b: Body, r: Ring): number => { const t = heightOf(b, r); if (t !== null) return t; const m = /^k(\d)/.exec(r.bone); return m ? -(Number(m[1]) * (b.skirt.len / 4) + r.y) / b.skirt.len : 2; };
 
 export const tailor = (b: Body): Part[] => [...tucked(b, cutOut(b)), ...hood(b)].map((p) => spectacles(b, p));
 /** glasses lie on the face and turn round it with the brow; as flat rings before the eyes the far one hangs in the air beside the head */
@@ -59,8 +58,8 @@ function spectacles(b: Body, p: Part): Part {
 }
 function cutOut(b: Body): Part[] {
   if (b.form !== "upright") return inOnePiece(b.parts);
-  const isSari = (p: Part) => p.group === "skirt" && p.of?.list === "garments" && /\bsar[ei]e?\b|শাড়ি|শাড়ি/i.test(b.recipe.garments[p.of.i]?.what ?? ""), skirt = b.parts.find(isSari), stout = stoutly(b), g = cut(b, !!skirt);
-  if (!stout && !skirt) return inOnePiece(b.parts);
+  const skirt = b.parts.find((p) => p.group === "skirt" && p.of?.list === "garments" && isSari(b.recipe.garments[p.of.i])), stout = stoutly(b), g = cut(b, !!skirt);
+  if (!stout && !skirt) return outside(b, inOnePiece(b.parts));
   const flat = (p: Part) => p.layer === 2 && (p.group === "torso" || p.group === "back") && p.what === "worn" && p.shape.kind === "loft" && p.shape.rings.every((r) => !r.arc && r.rz < 0.05 * b.H);
   let parts = b.parts.map((p): Part => {
     // a buckle, a badge or a pocket moves in with the front it sits on
@@ -70,8 +69,8 @@ function cutOut(b: Body): Part[] {
     if (flat(p)) return { ...p, shape: { ...p.shape, rings: p.shape.rings.map((r) => { const t = heightOf(b, r); if (t === null) return r; const q = b.girth(t), n = g({ bone: r.bone, y: r.y, rx: q.rx, rz: q.rz, cz: q.cz } as Ring), s = (r.cz ?? 0) < 0 ? -1 : 1; return { ...r, cz: (r.cz ?? 0) - s * (q.rz + s * (q.cz ?? 0) - n.rz - s * (n.cz ?? 0)) }; }) } };
     return { ...p, shape: { ...p.shape, rings: p.shape.rings.map(g) } };
   });
-  parts = inOnePiece(parts); if (!skirt) return parts;
-  const wrap = parts.find((p) => p.of?.list === "garments" && p.of.i === skirt.of!.i && p.shape.kind === "loft" && (p.shape as { rings: Ring[] }).rings.some((r) => /^k/.test(r.bone))), end = b.parts.find((p) => flat(p) && p.of?.list === "garments" && /end|drape|anchal|pallu|আঁচল/i.test(b.recipe.garments[p.of.i]?.what ?? ""));
+  parts = outside(b, inOnePiece(parts)); if (!skirt) return parts;
+  const wrap = parts.find((p) => p.of?.list === "garments" && p.of.i === skirt.of!.i && p.shape.kind === "loft" && (p.shape as { rings: Ring[] }).rings.some((r) => /^k/.test(r.bone))), end = b.parts.find((p) => flat(p) && p.of?.list === "garments" && isSariEnd(b.recipe.garments[p.of.i]));
   return wrap ? sari(b, parts, wrap, end) : parts;
 }
 

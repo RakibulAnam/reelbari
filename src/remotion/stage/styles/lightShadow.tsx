@@ -4,7 +4,7 @@ import { FLOOR } from "../catalog";
 import type { Ctx } from "../../place/parts/kit";
 import { placeLight } from "../../place/light";
 import type { PartUse } from "../../place/types";
-import type { ArtStyle, BubbleProps, ShellProps } from "./common";
+import { tailAt, tailTo, type ArtStyle, type BubbleProps, type ShellProps } from "./common";
 import { Card } from "./lightShadow/crowd";
 import { LAMPS } from "./lightShadow/lamp";
 import { Actor } from "./lightShadow/people";
@@ -31,13 +31,13 @@ const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night, dark }) => {
 };
 
 /** a speech bubble is a sheet of parchment held up before the lamp: a pricked border and a cut tail */
-const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width }) => (
+const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width, tip }) => { if (!tip) return null; const t = tailTo({ tailX, width, tip }); return (
   <div style={{ position: "relative", width }}>
     <div style={{ background: "#ffe3a6", border: "5px solid #2a1013", borderRadius: 26, padding: "24px 36px 28px", fontFamily: FONT_STACK, fontWeight: 600, fontSize: 50, lineHeight: 1.3, color: "#2a1013", textAlign: "center", boxShadow: "0 0 0 4px #ffcf7a, 0 10px 26px rgba(40,8,4,.45)" }}>{text}</div>
     <div style={{ position: "absolute", inset: 11, border: "4px dotted #c8722e", borderRadius: 17, opacity: 0.7 }} />
-    <svg width={70} height={64} style={{ position: "absolute", left: tailX - 26, ...(tailDown ? { bottom: -54 } : { top: -54, transform: "scaleY(-1)" }) }}><path d="M8 2Q24 26 20 60Q46 32 58 2Z" fill="#ffe3a6" stroke="#2a1013" strokeWidth={5} strokeLinejoin="round" /><path d="M8 0H58V6H8Z" fill="#ffe3a6" /></svg>
+    <svg width={1} height={1} style={tailAt(t.root, tailDown, 4)}><path d={t.d} fill="#ffe3a6" stroke="#2a1013" strokeWidth={5} strokeLinejoin="round" /><path d="M-23 -8H23V2H-23Z" fill="#ffe3a6" /></svg>
   </div>
-);
+); };
 
 export const lightShadow: ArtStyle = {
   Actor,

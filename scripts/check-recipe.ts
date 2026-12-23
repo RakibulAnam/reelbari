@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { acting, actingOf, apart, asAnimal, bodyOf, boundsOf, castApart, castFromFields, compareRecipes, creatureRecipe, facesCovered, faceSpots, fromPicture, groupsOf, hiddenFace, meet, meshOf, project, readRecipe, recipeKey, recipeOf, repairRecipe, solve, strideOf, tooAlike, unitPx, viewOf, type CastFields, type Frame, type Recipe } from "../src/remotion/recipe";
 import { SAMPLE_CAST } from "../src/remotion/recipe/samples";
+import { colourGap, dressed } from "../src/remotion/recipe/dress";
 import { SceneTimelineSchema } from "../src/remotion/schema";
 
 let bad = 0;
@@ -93,5 +94,15 @@ if (fs.existsSync(stock)) { const list = JSON.parse(fs.readFileSync(stock, "utf8
 { const wrong: string[] = [], junk: unknown[] = [{}, { plan: "banana", height: "tall", torso: 7 }, { plan: "mix", mix: { upper: "bird", lower: "machine" } }, { plan: "biped", arms: { count: 99 }, legs: { count: -3 } }, { height: 1e9, heads: 0 }, { garments: Array(40).fill({ what: "x", slot: "?", color: "red" }) }, { plan: "object", form: [{ shape: "ball", at: [NaN, 9, 9], size: [0, 0, 0] }] }, { extras: [{ kind: "??", at: "??" }], carried: "bag" }];
   for (const [i, j] of junk.entries()) { try { const r = readRecipe(j); if (r && !numbers(solve(bodyOf(repairRecipe(r).recipe), acting("wave")))) wrong.push(`#${i}: not a number`); } catch (e) { wrong.push(`#${i}: threw ${String(e).slice(0, 100)}`); } }
   ok("nonsense from a model never breaks a body", wrong); }
+{ // nobody looks undressed: thin, middling and stout, on light and dark skin, in everything that is wrapped or worn long
+  const thin: string[] = [], bare: string[] = [], wrist: string[] = [], WEAR: Record<string, object[]> = { lungi: [{ what: "shirt", slot: "top", color: "#c8443c" }, { what: "lungi", slot: "bottom", color: "#d9b48a", length: 0.5 }], sari: [{ what: "sari", slot: "full", color: "#e8d3b0", length: 0.6 }], panjabi: [{ what: "panjabi", slot: "top", color: "#f3e3c8", length: 0.5 }, { what: "dhoti", slot: "bottom", color: "#efe0c4" }], skirt: [{ what: "blouse", slot: "top", color: "#f0dcc0" }, { what: "skirt", slot: "bottom", color: "#8a5a3a", length: 0.7 }] };
+  for (const skin of ["#f0c8a0", "#a86a42", "#5c3a26"]) for (const width of [0.75, 1, 1.7]) for (const [name, garments] of Object.entries(WEAR)) {
+    const r = repairRecipe(readRecipe({ seed: 5, colors: { skin }, torso: { width, depth: width }, garments })!).recipe, d = dressed(r), b = bodyOf(r), who = `${name} ${skin} x${width}`;
+    for (const g of d.garments) if (["top", "full", "bottom", "drape"].includes(g.slot) && colourGap(g.color, d.colors.skin) < 22) bare.push(`${who}: ${g.what} ${g.color} looks like the skin ${d.colors.skin}`);
+    if (name === "sari" && !(d.garments.some((g) => /blouse/.test(g.what)) && d.garments.some((g) => g.what === "sari end"))) bare.push(`${who}: no blouse or no end over the shoulder`);
+    for (const k of [-1, 0.05, 0.25, 0.45, 0.7, 0.9]) { const f = solve(b, k < 0 ? acting("idle") : acting("idle", "stand", { walk: { dist: strideOf(b) * k } }), 0.7);
+      for (const p of b.parts) if (p.what === "garment" && p.shape.kind === "loft") for (const q of p.shape.rings) { const m = /^k(\d)/.exec(q.bone), h = m && f.hem?.[Number(m[1])]; if (!h || q.arc) continue; const x = f.bones[q.bone].x, wide = q.rx * Math.hypot(...x); if (wide < h.x * 0.95) thin.push(`${who} ${k < 0 ? "standing" : `walking ${k}`}: cloth ${wide.toFixed(3)} on legs ${h.x.toFixed(3)}`); } } }
+  { const b = bodyOf(repairRecipe(readRecipe({ seed: 5, garments: [{ what: "shirt", slot: "top", color: "#c8443c" }, { what: "gold wristwatch", slot: "hands", color: "#e2b93b" }] })!).recipe), i = b.recipe.garments.findIndex((g) => /watch/.test(g.what)), own = b.parts.filter((p) => p.of?.i === i && p.shape.kind === "loft"); if (!own.length || own.some((p) => p.shape.kind === "loft" && p.shape.rings.some((q) => /\.(?:2|e)$/.test(q.bone)))) wrist.push(own.length ? "the watch covers the hand" : "no watch"); }
+  ok("cloth goes round the legs, standing and walking, thin to stout", thin); ok("no cloth can be taken for skin, and a sari has its blouse and its end", bare); ok("a watch is a band on a wrist", wrist); }
 void viewOf;
 console.log(bad ? `\n${bad} check(s) failed` : "\nall recipe checks passed"); process.exit(bad ? 1 : 0);

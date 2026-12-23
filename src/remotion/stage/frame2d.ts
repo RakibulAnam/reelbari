@@ -2,7 +2,7 @@ import { H, W, type Layout } from "./catalog";
 import { DIM } from "./dims";
 import { solve } from "./rig";
 import { dimsOf, solveFig } from "../character/body/proportions";
-import { carrierAnchor, type Travel } from "./travel";
+import { carrierAnchor, fleetOf, type Travel } from "./travel";
 import { clamp, headOf, mix, type ActorNow, type Play } from "./play";
 import type { CamKey } from "./types";
 
@@ -22,7 +22,7 @@ import type { CamKey } from "./types";
  *    height, clear of the caption band.
  */
 export type Box = { cx: number; cy: number; h: number };
-export type Ext = { l: number; r: number; t: number; b: number };
+export type Ext = { l: number; r: number; t: number; b: number ; /** the vehicles of a ride the story told, each by its id */ fleet?: { id: string; e: Ext }[] };
 
 /** the one-word caption's top (share of the frame height) and the band its words cover: faces are kept out of it */
 export const CAPTION_TOP = 0.76, CAPTION_LOW = 0.86, CAPTION_BAND: [number, number] = [0.72, 0.86];
@@ -37,7 +37,7 @@ const CLOSE_FACE = 0.36;
 
 /** a vehicle's drawn extent around its anchor, facing right (travelview drawVehicle): left, right, top */
 const CARRIER_EXT: Record<string, [number, number, number]> = {
-  rickshaw: [-180, 360, -430], cycle: [-200, 245, -260], cng: [-200, 240, -310], car: [-220, 225, -240], bus: [-460, 460, -450],
+  rickshaw: [-180, 360, -430], cycle: [-200, 245, -260], motorbike: [-210, 230, -260], cng: [-200, 240, -310], car: [-220, 225, -240], bus: [-460, 460, -450],
   truck: [-340, 320, -340], train: [-540, 540, -530], boat: [-440, 370, -260], launch: [-570, 590, -630],
 };
 
@@ -64,6 +64,8 @@ export function carrierExt(tr: Travel | null | undefined): Ext | null {
   if (!tr || tr.view === "window" || tr.carrier === "plane" || tr.carrier === "feet") return null;
   const e = CARRIER_EXT[tr.carrier];
   if (!e) return null;
+  // the story's own ride knows each of its vehicles, so the camera can go to one of them
+  if (tr.told) { const all = fleetOf(tr).map((v) => ({ id: v.id ?? v.carrier, e: carrierExt({ ...v, with: undefined, told: undefined }) })).filter((x): x is { id: string; e: Ext } => !!x.e); return { ...union(all.map((x) => x.e)), fleet: all }; }
   const a = carrierAnchor(tr), B = tr.big ?? 1, x0 = a.x + e[0] * tr.dir * B, x1 = a.x + e[1] * tr.dir * B;
   return { l: Math.min(x0, x1), r: Math.max(x0, x1), t: a.y + e[2] * B, b: a.y + 10 };
 }
@@ -120,6 +122,12 @@ export function frameFor(k: CamKey, actors: ActorNow[], marks: Layout["marks"], 
     }
     return b;
   }
+  // the story's own ride: "two" is one vehicle whole with everybody on it (or by it), "medium" its people, and a close is a face
+  if (carrier?.fleet && k.size !== "close") {
+    const who = seen.find((x) => x.who === k.on) ?? seen[0], id = /:on\.([a-z]+\d*)\./.exec(who?.spot ?? "")?.[1], v = carrier.fleet.find((x) => x.id === id), crew = seen.filter((x) => (id ? x.spot.includes(`:on.${id}.`) : x === who)).map((x) => ext.get(x)!);
+    if (k.size === "two") return settle(v ? fit([v.e, ...crew], 1240, 0.05) : fit(all, 1240));
+    return crew.length ? settle(fit(crew, 1080, 0.1)) : { cx: W / 2, cy: H / 2, h: H };
+  }
   // on a ride the vehicle is the picture: everybody on it and the whole vehicle (a close stays a face)
   if (carrier && k.size !== "close") return settle(fit([carrier, ...all], 1450, 0.1));
   if (k.size === "two" && seen.length >= 2) return settle(fit(all, 1150));
@@ -157,7 +165,7 @@ export function capped(b: Box, size: string, from?: string | null, glide = 1): B
 export function keepWhole(b: Box, size: string, actors: ActorNow[], headK = 1, carrier: Ext | null = null): Box {
   if (size === "close" || size === "wide" || b.h >= H) return b;
   const exts = actors.filter((a) => !a.spot.endsWith(".outside")).map((a) => { const e = extentOf(a, headK); return a.at && a.x > 60 && a.x < W - 60 ? { ...e, l: Math.max(0, e.l), r: Math.min(W, e.r) } : e; }).filter((e) => e.l >= 0 && e.r <= W);
-  if (carrier && carrier.l >= 0 && carrier.r <= W) exts.push(carrier);
+  if (carrier && !carrier.fleet && carrier.l >= 0 && carrier.r <= W) exts.push(carrier);
   let box = settle(b);
   for (let pass = 0; pass < 3; pass++) {
     const top = box.cy - box.h / 2, bot = box.cy + box.h / 2;

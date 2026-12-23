@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { at, bodyOf, matrixOf, meshOf, ringPoints, rounded, solve, type Body, type Frame, type P3, type Part, type Recipe, type Ring, type Xf } from "../recipe";
+import { hemCut, hemWide } from "./fit";
 import { CELL, lap3, PAT, sits } from "./lap3";
 import type { Look3 } from "./look3";
 
@@ -171,10 +172,14 @@ export function figure3(recipe: Recipe, look: Look3, see = 1): Figure3 {
     // bones are given in the figure's own space, not in the scene's
     m.bindMode = THREE.DetachedBindMode; m.bind(skeleton, id); m.frustumCulled = false; m.castShadow = see >= 1; m.receiveShadow = true; m.userData.of = q.of; root.add(m); return m;
   });
+  const own = hemCut(s.parts);
   const lap = s.geos.some((q) => q.hang) ? lap3(body, look, see, s.parts) : null; if (lap) root.add(lap.mesh);
   const pose = (f: Frame) => {
-    s.names.forEach((n, i) => { const x = f.bones[n]; if (x) bones[i].matrixWorld.fromArray(matrixOf(x)); });
-    if (lap) { const way = sits(f); lap.set(f, way); s.geos.forEach((q, i) => { if (q.rest) meshes[i].geometry = way ? q.rest : q.g; }); }
+    const way = lap ? sits(f) : null;
+    // (a thigh under the cloth of a lap is not seen and may be thin: so no knee comes through it)
+    const slim = (n: string, x: Xf): Xf => { const m = /^leg\d+\.([01])$/.exec(n); if (!lap || !way || !m || lap.long < (m[1] === "0" ? 0.45 : 0.8) || (m[1] === "1" && way === "seat")) return x; const k = 0.6; return { ...x, x: [x.x[0] * k, x.x[1] * k, x.x[2] * k], z: [x.z[0] * k, x.z[1] * k, x.z[2] * k] }; };
+    s.names.forEach((n, i) => { const x = f.bones[n]; if (x) bones[i].matrixWorld.fromArray(matrixOf(/^k\d$/.test(n) ? hemWide(f, Number(n[1]), x, own) : slim(n, x))); });
+    if (lap) { lap.set(f, way); s.geos.forEach((q, i) => { if (q.rest) meshes[i].geometry = way ? q.rest : q.g; }); }
     for (const m of meshes) { const o = m.userData.of as Part["of"]; m.visible = !(o && o.list === "carried" && f.hidden.has(`carried${o.i}`)); }
   };
   return { root, body, pose, meshes };
