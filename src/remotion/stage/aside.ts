@@ -30,10 +30,10 @@ export function asides(rows: readonly Row[]): Map<string, (Aside | undefined)[]>
     for (const r of runs) if (!r.walk) {
       let hx = soon(r.a, r.b, "x"), hy = soon(r.a, r.b, "y");
       for (let f = r.a; f < r.b; f++) {
-        const q = l[f]!, to = q.lies || fell[f] ? hx : soon(f, r.b, "x"), d = to - hx;
-        if (q.lies || Math.abs(d) <= q.tol || Math.abs(q.x - hx) <= q.tol) { o[f] = { dx: hx + q.over(hx), dy: hy }; continue; }
+        const q = l[f]!, /* (but whoever would now stand over the one on the floor goes round behind them) */ off = !!fell[f] && !q.lies && Math.min(Math.abs(soon(f, r.b, "y") - hy), Math.abs(q.y - hy)) > q.tol * 2, to = q.lies || (fell[f] && !off) ? hx : soon(f, r.b, "x"), d = to - hx;
+        if (!off && (q.lies || Math.abs(d) <= q.tol || Math.abs(q.x - hx) <= q.tol)) { o[f] = { dx: hx + q.over(hx), dy: hy }; continue; }
         // a step to the side: it takes as long as it is far
-        const long = Math.round(Math.min(r.b - f, 11 + (Math.abs(d) / (q.tol / TOL)) * 26)), y1 = soon(f, r.b, "y"); if (long < 8) { o[f] = { dx: hx, dy: hy }; continue; }
+        const long = Math.round(Math.min(r.b - f, 11 + ((off ? Math.hypot(d, soon(f, r.b, "y") - hy) : Math.abs(d)) / (q.tol / TOL)) * 26)), y1 = soon(f, r.b, "y"); if (long < 8) { o[f] = { dx: hx, dy: hy }; continue; }
         for (let j = 0; j < long; j++) { const u = (j + 1) / long, e = smooth(u); o[f + j] = { dx: hx + d * e, dy: hy + (y1 - hy) * e, step: { d, u: e } }; }
         hx = to; hy = y1; f += long - 1;
       }

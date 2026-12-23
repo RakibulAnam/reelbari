@@ -49,7 +49,7 @@ import { minorsOf } from "./contract";
 import { AgePoof, phase3Actor, statesPrepOf, type Phase3Ctx } from "../character/stagewire";
 import { BRANCH, layoutSet, type SetPlan } from "./catalog";
 import { Blackout, PocketLight, glowsOf } from "./blackout";
-import { WALL_SHADE, shadeCasters, shadeFree, before, mirrorPx, inGlass, isMirror, isScreen, shadeAct, shadeCast, shadeSlope, type GlassNow } from "./shades";
+import { WALL_SHADE, wallSide, shadeCasters, shadeFree, before, mirrorPx, inGlass, isMirror, isScreen, shadeAct, shadeCast, shadeSlope, type GlassNow } from "./shades";
 import { GlassView, GroundShade, WallShade, paneBack, paneOf, type Pane } from "./shadesview";
 import { wornParts } from "./worn";
 import { PropDraw, type PropPlan } from "../prop";
@@ -254,7 +254,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const shadow = p2.sun && !pl.shades && !style.bare && seen && a.layer === "floor" && !a.lift && !wet?.region ? <CastShadow foot={{ x: a.x, y: a.y }} sun={p2.sun} footW={(a.thingPx ? a.thingPx * 0.22 : 90 * a.scale)}>{body}</CastShadow> : null;
     const bank = seen && !wet?.region ? p2.regions.find((r) => r.place !== "all" && !r.container && a.x > r.x0 && a.x < r.x1 && a.y <= r.y0 + 12 && a.y >= r.y0 - 160) : undefined;
     const inWater = pl.glass.get("water"), seenIn = bank && inWater ? glassBody(a, inWater) : null, body2 = inWater ? seenIn : body;
-    const mirror = bank && body2 ? <Reflection uid={`${uid}rf${a.who}`} axis={a.y} frame={g} clipD={reflectionClip(bank, g)} tint={bank.palette.tint}>{body2}</Reflection> : null;
+    const mirror = bank && body2 ? <Reflection uid={`${uid}rf${a.who}`} axis={a.y} frame={g} clipD={reflectionClip(bank, g)} tint={bank.palette.tint} {...(inWater && a.at ? { squash: Math.min(1, Math.max(0.4, (H - 70 - a.y) / Math.max(200, a.at.r - a.at.head.y))), length: 900, opacity: 0.72 } : {})}>{body2}</Reflection> : null;
     return <g key={a.who}>{shadow}{mirror}{tuned(a, placed)}{ridersLegs(a, pose)}</g>;
   };
   // ───── shadows and reflections of the story (shades.ts) ─────
@@ -265,7 +265,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const one = (key: string, a: ActorNow, s: (typeof pl.shades)[number] | undefined, i: number, n: number, owned: boolean) => {
       // the first of two is honest: it is the second that does what it likes
       const act = shadeAct(s && (n < 2 || i === 1) ? s.does : "follow", s?.age ?? 0, fps0, a.pose), own = s && (n < 2 || i === 1) && s.does !== "follow" && s.does !== "grow" && s.does !== "turn", b = { ...a, ...(s?.like && (n < 2 || i === 1) ? { who: s.like } : {}), face: (a.face * act.turn) as 1 | -1 }, body = drawCopy(b, own ? act.pose : undefined);
-      if (cast.wall) { const d = (a.x >= cast.lamp ? 1 : -1) * (i ? -1 : 1), far = d > 0 ? W - 90 : 90, to = owned ? (d > 0 ? Math.min(far, a.x + WALL_SHADE.dx) : Math.max(far, a.x - WALL_SHADE.dx)) + d * act.dx : a.x + act.dx; return <WallShade key={key} x={a.x} y={(FLOOR + 370)} to={to} foot={WALL_SHADE.foot} k={WALL_SHADE.k * act.k} from={owned && act.dx < 30 && a.y > FLOOR + 200 ? a : undefined} opacity={op * 0.85} soft={soft}>{body}</WallShade>; }
+      if (cast.wall) { const d = wallSide(cast, a.x, i, n), step = WALL_SHADE.dx * (i ? 1.6 : 1), far = d > 0 ? W - 90 : 90, to = owned ? (d > 0 ? Math.min(far, a.x + step) : Math.max(far, a.x - step)) + d * act.dx : a.x + act.dx; return <WallShade key={key} x={a.x} y={(FLOOR + 370)} to={to} foot={WALL_SHADE.foot} k={WALL_SHADE.k * act.k} from={owned && act.dx < 30 && a.y > FLOOR + 200 ? a : undefined} opacity={op * 0.85} soft={soft}>{body}</WallShade>; }
       const { sx, sy } = shadeSlope(cast, a.x, i, n, a.y, a.at ? -a.at.top.y : undefined); return <GroundShade key={key} x={a.x} y={a.y - 6} to={a.x + act.dx * Math.sign(sx)} sx={sx} sy={sy} k={act.k} opacity={op} soft={soft}>{body}</GroundShade>;
     };
     const stands = shadeCasters(actors, cast.wall);

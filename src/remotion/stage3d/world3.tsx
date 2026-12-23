@@ -105,6 +105,8 @@ class Engine {
     return a;
   }
   /** the picture in a glass (shades3.ts): taken with the lamps of the place, the rest of it put away */
+  /** what takes the pictures (none outside a browser) */
+  get camera() { return this.r; }
   glass(id: string, twins: Twin[], pane: Pane, ground: string) { return glassPicture(this.r, this.scene, [this.stage, this.backdrop], id, twins, pane, ground); }
   begin() {
     this.tick++; this.stage.clear();
@@ -336,7 +338,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   };
   for (const s of solved) { const off = !!pl.shades; if (!!s.n.outer.userData.lone !== off) { s.n.outer.userData.lone = off; s.n.fig.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.userData.cast ??= m.castShadow; m.castShadow = off ? false : m.userData.cast; } }); } }
   if (!p2.travel) {
-    if (pl.shades) shades3({ pl, indoor, fps, add, twin, first: pl.chars[0]?.id, stands: shadeCasters(solved.map((s) => s.a), indoor) });
+    if (pl.shades) shades3({ pl, indoor, fps, add, twin, r: e.camera, first: pl.chars[0]?.id, stands: shadeCasters(solved.map((s) => s.a), indoor) });
     const water = pl.glass.get("water"); if (p2.regions.length) for (const s of solved) { const a = s.a; if (water?.shows === "nobody" || !p2.regions.some((r) => r.place !== "all" && !r.container && a.x > r.x0 && a.x < r.x1 && a.y <= r.y0 + 12 && a.y >= r.y0 - 160)) continue; const t = twin({ ...a, ...(water?.mood ? { mood: water.mood } : {}), ...(water?.age ? { marks: [...(a.marks ?? []), water.age] } : {}) } as ActorNow, "~w", water?.does ? shadeAct(water.does, water.since, fps, a.pose).pose : undefined, water && water.shows !== "true" ? water.shows : undefined); if (t) add(pond3(t)); }
   }
   /** what a glass shows, laid over the thing it belongs to: `o` is the thing with its middle foot at 0, `u` its units to a stage px */

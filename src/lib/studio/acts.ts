@@ -580,16 +580,19 @@ function flameCurves(shots: Shot[]): void {
  * One place keeps its hour: a sun that sets or rises in a shot starts from the hour the place has, and what follows
  * there goes on from where it got to. In a room whose lamps go out it is not night that falls.
  */
-function keepHour(shots: Shot[], sets: SetPlan[]): void {
+function keepHour(shots: Shot[], sets: SetPlan[], t: SceneTimeline): void {
   let set = -1, now: number | undefined;
-  shots.forEach((sh) => {
+  shots.forEach((sh, i) => {
     const id = sh.set ?? 0, plan = sets[id]; if (id !== set) { set = id; now = undefined; }
+    const pic = (t.scenes[i]?.shot ?? "").replace(/^\([^)]*\)/, ""), words = `${pic} ${t.scenes[i]?.voiceover ?? ""}`;
+    // a sun that is only going down leaves a low red light, not night; a light the story calls fading fades a little more
+    const sinks = !/night falls|dark|অন্ধকার|রাত/i.test(words); if (sh.timeOfDay === undefined && now !== undefined && now >= 17 && now < 19.4 && /আলো কমে|আলো ম্লান|light (?:is )?(?:fad|fail|dim)/i.test(pic)) now = Math.min(19.4, now + 0.4);
     const v = sh.timeOfDay; if (v === undefined) { if (now !== undefined) sh.timeOfDay = now; return; }
     if (!Array.isArray(v)) { if (now !== undefined) now = v as number; return; }
     const room = plan.place === "room"; if (room && (plan.light === "night" || plan.light === "lit" || sh.lights?.some((l) => !l.on))) { delete sh.timeOfDay; if (now !== undefined) sh.timeOfDay = now; return; }
-    const ks = v as { t: number; v: number }[], a = ks[0].v, b = ks[ks.length - 1].v, rt = (plan as { recipe?: { time?: unknown } }).recipe?.time, h = now ?? (typeof rt === "number" ? rt : plan.light === "evening" ? 18.3 : undefined);
+    const ks = v as { t: number; v: number }[], a = ks[0].v, b0 = ks[ks.length - 1].v, b = a >= 12 && b0 > 18.9 && sinks ? 18.9 : b0, rt = (plan as { recipe?: { time?: unknown } }).recipe?.time, h = now ?? (typeof rt === "number" ? rt : plan.light === "evening" ? 18.3 : undefined);
     // (a sun that is low already does not climb first to sink again; one that is down already stays down)
-    if (h !== undefined && b > a && h > a && a >= 12) { const end = h >= b ? h : Math.max(b, h); sh.timeOfDay = h >= b ? h : ks.map((q) => ({ ...q, v: Math.round((h + ((q.v - a) / (b - a)) * (end - h)) * 100) / 100 })); now = end; } else now = b;
+    if (h !== undefined && b > a && h > a && a >= 12) { const end = h >= b ? h : Math.max(b, h); sh.timeOfDay = h >= b ? h : ks.map((q) => ({ ...q, v: Math.round((h + ((q.v - a) / (b0 - a)) * (end - h)) * 100) / 100 })); now = end; } else { if (b !== b0) sh.timeOfDay = ks.map((q) => ({ ...q, v: Math.round((a + ((q.v - a) / (b0 - a)) * (b - a)) * 100) / 100 })); now = b; }
   });
 }
 /** a room whose lights go out in the story has them on before that */
@@ -633,7 +636,7 @@ export function readSteps(raw: readonly ToldStep[] | undefined, known: (id: stri
 
 export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: boolean; steps?: Map<number, ToldStep[]> } = {}): { staging: Staging; things: Thing[]; gaps: Gap[] } {
   const had = t.scenes.some((s) => s.acts?.length || s.reacts?.length);
-  if (!had || !staging.shots.length) { if (!staging.shots.length) return { staging, things: t.things ?? [], gaps: [] }; const S = new Studio(t, new Set()), n = S.things.size, shots = staging.shots.map((s) => ({ ...s, actors: Object.fromEntries(Object.entries(s.actors ?? {}).map(([w, ks]) => [w, [...ks]])) })) as Shot[], sets = staging.sets.map((s) => ({ ...s, pieces: [...s.pieces] })); tellLights(shots, sets, t, S); lampsBefore(sets, shots); playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry); flameCurves(shots); keepHour(shots, sets); return { staging: { ...staging, sets, shots }, things: S.things.size > n || [...S.things.values()].some((x) => t.things?.every((y) => y !== x)) ? [...S.things.values()] : t.things ?? [], gaps: [] }; }
+  if (!had || !staging.shots.length) { if (!staging.shots.length) return { staging, things: t.things ?? [], gaps: [] }; const S = new Studio(t, new Set()), n = S.things.size, shots = staging.shots.map((s) => ({ ...s, actors: Object.fromEntries(Object.entries(s.actors ?? {}).map(([w, ks]) => [w, [...ks]])) })) as Shot[], sets = staging.sets.map((s) => ({ ...s, pieces: [...s.pieces] })); tellLights(shots, sets, t, S); lampsBefore(sets, shots); playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry); flameCurves(shots); keepHour(shots, sets, t); return { staging: { ...staging, sets, shots }, things: S.things.size > n || [...S.things.values()].some((x) => t.things?.every((y) => y !== x)) ? [...S.things.values()] : t.things ?? [], gaps: [] }; }
   const own = (sh: Shot | undefined) => { const x = sh as unknown as Record<string, unknown> | undefined; return !!(x && (x.travel || x.fp || x.combat || x.comic || x.panels || x.feed || x.cctv)); };
   const acting = new Set(t.scenes.flatMap((s) => (s.acts ?? []).map((a) => a.who)));
   const S = new Studio(t, acting), gaps: Gap[] = [], meta = computeTimelineMeta(t, null), N = meta.sceneFrames, starts: number[] = [];
@@ -944,7 +947,7 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
       if (keys) { sh.curves = [...(sh.curves ?? []).filter((q) => !(q.target === c.id && q.param === "alpha")), { target: c.id, param: "alpha", keys }]; if (i !== says) for (const k of ks) { delete k.mood; delete k.emote; if (k.pose && k.pose !== "sit") k.pose = "stand"; } } }); }
   if (!opts.dry) frameActs(shots, sets, t, S, beats, badge, heights, faces);
   playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry);
-  flameCurves(shots); keepHour(shots, sets);
+  flameCurves(shots); keepHour(shots, sets, t);
   return { staging: { ...staging, sets, shots }, things: [...S.things.values()].slice(0, 16), gaps };
 }
 

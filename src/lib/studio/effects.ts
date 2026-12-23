@@ -76,13 +76,16 @@ export function cuesIn(text: string, names: readonly string[] = []): Cue[] {
 
 /** Steam, smoke and dust also "fly up" (Bangla উড়ে): a sentence about them is no take-off. */
 const AIRBORNE = /\b(?:steam|smoke|dust|sparks?|leaves|feathers?|papers?|birds?|crows?|pigeons?)\b|ধোঁয়া|ভাপ|বাষ্প|ধুলো|স্ফুলিঙ্গ|পাতা|পাখি|কাক|কবুতর|কাগজ/i;
+/** what comes off somebody's head or shoulders and blows away ("the wig flew off") is dropped, it does not take off; a ride in the same words still does */
+const WORN = /\b(?:hair|wigs?|hats?|caps?|scar(?:f|ves)|veils?|turbans?|shawls?|umbrellas?)\b|চুল(?!া)|পরচুলা|টুপি|ওড়না|গামছা|পাগড়ি|ছাতা/i;
 const sentencesOf = (t: string) => t.match(/[^.!?।]+[.!?।]*/g) ?? [t];
 
 /** The sentence that says something takes off, when one does: its subject comes before the verb ("the rickshaw lifts off"). */
 function liftSentence(text: string, rides = false): string | null {
-  for (const s of sentencesOf(text)) {
+  // (words in brackets remind of the shot before: what they say has happened already)
+  for (const s of sentencesOf(text.replace(/\([^()]*\)/g, " "))) {
     const at = s.search(LIFT);
-    if (at < 0 || AIRBORNE.test(s)) continue;
+    if (at < 0 || AIRBORNE.test(s) || (WORN.test(s) && !VEHICLE.test(s))) continue;
     if (!rides) return s;
     const v = s.search(VEHICLE);
     if (v >= 0 && v < at) return s;

@@ -123,19 +123,40 @@ export function pairReel(template: string, a: Who, b: Who): unknown {
 /** what is as it should be although the numbers say otherwise, each with its reason */
 export const EXPLAINED: { at: RegExp; why: string }[] = [];
 export type Told = { line: string; kind: string; why?: string };
-/** `what`: "pairs" or "stock"; `held`: only the things in hands. Runs in several processes; one line for each finding of each scene */
-export async function contactReport(jobs: { style: string; what: "pairs" | "stock"; step: number; held?: boolean; parts: number }[], atOnce = 4): Promise<{ told: Told[]; looks: number; broke: string[] }> {
-  const { spawn } = await import("node:child_process"), todo = jobs.flatMap((j) => Array.from({ length: j.parts }, (_, i) => [j.style, String(j.step), j.what, `${i}/${j.parts}`, ...(j.held ? ["held"] : [])])), all: Seen[] = [], broke: string[] = []; let looks = 0;
-  const work = async () => { for (let a = todo.shift(); a; a = todo.shift()) { const args = a; await new Promise<void>((done) => { const c = spawn("npx", ["tsx", "scripts/watch-contact.ts", "--part", ...args], { stdio: ["ignore", "pipe", "ignore"] }); let out = ""; c.stdout.on("data", (d) => (out += d)); c.on("close", (code) => { const m = /^@@(.*)$/m.exec(out); if (code || !m) broke.push(args.join(" ")); else { const r = JSON.parse(m[1]) as { seen: Seen[]; looks: number }; all.push(...r.seen); looks += r.looks; } done(); }); }); } };
-  await Promise.all(Array.from({ length: atOnce }, work));
+export type Job = { style: string; what: "pairs" | "stock"; /** see WatchOpts */ step: number; /** only the things in hands */ held?: boolean };
+type Task = { reel: string; jobs: Job[]; /** the overlap check's own measure() on the drawn version too */ measure?: boolean };
+type Answer = { seen: Seen[]; looks: number; lines: string[]; broke?: string };
+/** One story (or pair) at a time to a few standing processes, each of them asked everything about it at once: the engine is
+ *  loaded once per process, and a story is staged once per style. One line for each finding of each scene. */
+export async function contactReport(jobs: Job[], o: { measure?: boolean; atOnce?: number; only?: string[] } = {}): Promise<{ told: Told[]; looks: number; broke: string[]; lines: string[] }> {
+  const { fork } = await import("node:child_process"), pairs = jobs.filter((j) => j.what === "pairs"), stock = jobs.filter((j) => j.what === "stock"), todo: Task[] = [];
+  if (stock.length || o.measure) { const { readStock } = await import("./check-stock-draw"); for (const s of readStock()) todo.push({ reel: s.id, jobs: stock, measure: o.measure }); todo.sort((a, b) => (a.reel < b.reel ? 1 : -1)); /* (the long ones first) */ }
+  if (pairs.length) for (const [a, b] of PAIRS) todo.push({ reel: `${a}+${b}`, jobs: pairs });
+  if (o.only) todo.splice(0, todo.length, ...todo.filter((t) => o.only!.includes(t.reel)));
+  const all: Seen[] = [], broke: string[] = [], lines: string[] = []; let looks = 0;
+  const hand = () => new Promise<void>((done) => {
+    const c = fork("scripts/watch-contact.ts", ["--hand"], { stdio: ["ignore", "ignore", "ignore", "ipc"] }); let now: Task | undefined;
+    const next = () => { now = todo.shift(); if (now) c.send(now); else c.disconnect(); };
+    c.on("message", (m: Answer | "ready") => { if (m !== "ready") { all.push(...m.seen); looks += m.looks; lines.push(...m.lines); if (m.broke) broke.push(`${now?.reel}: ${m.broke}`); } next(); });
+    c.on("exit", () => { if (now) { broke.push(now.reel); } done(); });
+  });
+  await Promise.all(Array.from({ length: Math.min(o.atOnce ?? 3, todo.length) }, hand));
+  for (const t of todo) broke.push(t.reel); // (every process fell over)
   const by = new Map<string, Seen[]>(); for (const q of all) { const k = `${q.style} ${q.reel} scene ${q.scene} ${q.kind} ${q.who}`; by.set(k, [...(by.get(k) ?? []), q]); }
-  return { looks, broke, told: [...by].map(([k, l]) => ({ kind: l[0].kind, line: `${k} at ${[...new Set(l.map((q) => q.sec))].slice(0, 4).join(", ")} s: ${l[0].msg}`, why: EXPLAINED.find((e) => e.at.test(k))?.why })) };
+  return { looks, broke, lines: lines.sort(), told: [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, l]) => ({ kind: l[0].kind, line: `${k} at ${[...new Set(l.map((q) => q.sec))].slice(0, 4).join(", ")} s: ${l[0].msg}`, why: EXPLAINED.find((e) => e.at.test(k))?.why })) };
 }
-if (/watch-contact/.test(process.argv[1] ?? "") && process.argv[2] === "--part") (async () => {
-  const [style, step, what, part, held] = process.argv.slice(3), [i, n] = part.split("/").map(Number), out = console.log; console.log = console.info = console.warn = console.error = () => {};
-  const { SceneTimelineSchema } = await import("../src/remotion/schema"), seen: Seen[] = []; let looks = 0; const reels: [string, () => Promise<SceneTimeline>][] = [];
-  if (what === "pairs") for (const [a, b] of PAIRS) reels.push([`${a}+${b}`, async () => SceneTimelineSchema.parse(pairReel(style, a, b))]);
-  else { const { one, readStock } = await import("./check-stock-draw"); for (const s of readStock()) reels.push([s.id, async () => SceneTimelineSchema.parse((await one(s, style)).t)]); }
-  for (let k = i; k < reels.length; k += n) { const r = await watch(reels[k][0], await reels[k][1](), { step: Number(step), held: held === "held" }); seen.push(...r.seen); looks += r.looks; }
-  out(`@@${JSON.stringify({ seen, looks })}`); process.exit(0);
+if (/watch-contact/.test(process.argv[1] ?? "") && process.argv[2] === "--hand" && process.send) (async () => {
+  console.log = console.info = console.warn = console.error = () => {};
+  const { SceneTimelineSchema } = await import("../src/remotion/schema"), { one, readStock } = await import("./check-stock-draw"), stock = new Map(readStock().map((s) => [s.id, s])), tell = (m: Answer | "ready") => process.send!(m);
+  process.on("disconnect", () => process.exit(0));
+  process.on("message", async (task: Task) => {
+    const out: Answer = { seen: [], looks: 0, lines: [] }, had = new Map<string, SceneTimeline>();
+    const reel = async (style: string) => { let t = had.get(style); if (!t) { const p = PAIRS.find(([a, b]) => `${a}+${b}` === task.reel); t = SceneTimelineSchema.parse(p ? pairReel(style, p[0], p[1]) : (await one(stock.get(task.reel)!, style)).t); had.set(style, t); } return t; };
+    try {
+      if (task.measure) out.lines.push(...(await import("./check-overlap")).lasting(task.reel, await reel("rubberHose")));
+      for (const j of task.jobs) { const r = await watch(task.reel, await reel(j.style), { step: j.step, held: j.held }); out.seen.push(...r.seen); out.looks += r.looks; }
+    } catch (e) { out.broke = String((e as Error).message ?? e).slice(0, 160); }
+    tell(out);
+  });
+  tell("ready");
 })();

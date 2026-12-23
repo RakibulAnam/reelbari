@@ -88,22 +88,26 @@ async function see2(t: SceneTimeline, sf: ShotFrame): Promise<Sight> {
 // ───────────── 3D ─────────────
 let three: { modelled: typeof import("../src/remotion/stage3d/world3").modelled; looks: Record<string, Look3> } | undefined;
 async function see3(t: SceneTimeline, sf: ShotFrame, at: { index: number; frame: number; dur: number; from: number }): Promise<Sight> {
-  if (!three) { const warn = console.warn; console.warn = (...a: unknown[]) => { if (!/toNonIndexed/.test(String(a[0]))) warn(...a); }; three = { modelled: (await import("../src/remotion/stage3d/world3")).modelled, looks: { clay: (await import("../src/remotion/stage3d/clay/look")).clay, retro3d: (await import("../src/remotion/stage3d/retro/look")).retro } }; }
+  if (!three) { const warn = console.warn; console.warn = (...a: unknown[]) => { if (!/toNonIndexed/.test(String(a[0]))) warn(...a); }; /* (thumb dents of a few hundredths of a unit are far under one cell here, and three quarters of the work) */ three = { modelled: (await import("../src/remotion/stage3d/world3")).modelled, looks: { clay: { ...(await import("../src/remotion/stage3d/clay/look")).clay, finish: (g) => g }, retro3d: (await import("../src/remotion/stage3d/retro/look")).retro } }; }
   const s = blank(), { stage, cam } = three.modelled(three.looks[t.template], { timeline: t, scene: t.scenes[at.index], index: at.index, frame: at.frame, durationInFrames: at.dur, from: at.from }, sf), Z = new Float32Array(SW * SH).fill(Infinity), VP = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), v = new THREE.Vector3(), q4 = new THREE.Vector4();
+  // (the set is only asked what it hides of the people: cells outside their box are left alone)
+  let X0 = SW, X1 = -1, Y0 = SH, Y1 = -1; const bx = { x0: 0, x1: SW - 1, y0: 0, y1: SH - 1 };
   const mesh = (m: THREE.Mesh, name: (dom: number) => number) => {
     const g = m.geometry, pos = g.getAttribute("position"), col = g.getAttribute("color"), n = pos.count, X = new Float32Array(n), Y = new Float32Array(n), W = new Float32Array(n), sk = (m as THREE.SkinnedMesh).isSkinnedMesh ? (m as THREE.SkinnedMesh) : null, si = sk ? g.getAttribute("skinIndex") : null, sw = sk ? g.getAttribute("skinWeight") : null;
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i); if (sk) sk.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); q4.set(v.x, v.y, v.z, 1).applyMatrix4(VP); X[i] = ((q4.x / q4.w + 1) / 2) * SW; Y[i] = ((1 - q4.y / q4.w) / 2) * SH; W[i] = q4.w; }
     const idx = g.index, N = idx ? idx.count : n;
     for (let k = 0; k < N; k += 3) {
       const a = idx ? idx.getX(k) : k, b = idx ? idx.getX(k + 1) : k + 1, c = idx ? idx.getX(k + 2) : k + 2, D = (X[b] - X[a]) * (Y[c] - Y[a]) - (X[c] - X[a]) * (Y[b] - Y[a]); if (Math.abs(D) < 1e-9 || W[a] < 1) continue;
-      const x0 = Math.max(0, Math.ceil(Math.min(X[a], X[b], X[c]) - 0.5)), x1 = Math.min(SW - 1, Math.floor(Math.max(X[a], X[b], X[c]) - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(Y[a], Y[b], Y[c]) - 0.5)), y1 = Math.min(SH - 1, Math.floor(Math.max(Y[a], Y[b], Y[c]) - 0.5)); if (x0 > x1 || y0 > y1) continue;
+      const x0 = Math.max(bx.x0, Math.ceil(Math.min(X[a], X[b], X[c]) - 0.5)), x1 = Math.min(bx.x1, Math.floor(Math.max(X[a], X[b], X[c]) - 0.5)), y0 = Math.max(bx.y0, Math.ceil(Math.min(Y[a], Y[b], Y[c]) - 0.5)), y1 = Math.min(bx.y1, Math.floor(Math.max(Y[a], Y[b], Y[c]) - 0.5)); if (x0 > x1 || y0 > y1) continue;
       const L = name(si && sw ? (sw.getX(a) >= 0.5 ? si.getX(a) : si.getY(a)) : -1), M = L ? s.masks.get(L) ?? s.masks.set(L, []).get(L)! : null, D3 = L && s.labels[L].name === "torso" ? s.deep.get(s.labels[L].who) ?? s.deep.set(s.labels[L].who, new Map()).get(s.labels[L].who)! : null;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x + 0.5, py = y + 0.5, u = ((X[b] - px) * (Y[c] - py) - (X[c] - px) * (Y[b] - py)) / D, w = ((X[c] - px) * (Y[a] - py) - (X[a] - px) * (Y[c] - py)) / D, r = 1 - u - w; if (u < 0 || w < 0 || r < 0) continue; const p = y * SW + x; M?.push(p); const z = 1 / (u / W[a] + w / W[b] + r / W[c]); if (D3) { const o = D3.get(p); if (!o) D3.set(p, [z, z]); else { if (z < o[0]) o[0] = z; if (z > o[1]) o[1] = z; } } if (z >= Z[p]) continue; Z[p] = z; s.ids[p] = L; if (col) { s.rgb[p * 3] = 255 * Math.pow(Math.min(1, col.getX(a)), 1 / 2.2); s.rgb[p * 3 + 1] = 255 * Math.pow(Math.min(1, col.getY(a)), 1 / 2.2); s.rgb[p * 3 + 2] = 255 * Math.pow(Math.min(1, col.getZ(a)), 1 / 2.2); } }
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x + 0.5, py = y + 0.5, u = ((X[b] - px) * (Y[c] - py) - (X[c] - px) * (Y[b] - py)) / D, w = ((X[c] - px) * (Y[a] - py) - (X[a] - px) * (Y[c] - py)) / D, r = 1 - u - w; if (u < 0 || w < 0 || r < 0) continue; const p = y * SW + x; if (M) { M.push(p); if (x < X0) X0 = x; if (x > X1) X1 = x; if (y < Y0) Y0 = y; if (y > Y1) Y1 = y; } const z = 1 / (u / W[a] + w / W[b] + r / W[c]); if (D3) { const o = D3.get(p); if (!o) D3.set(p, [z, z]); else { if (z < o[0]) o[0] = z; if (z > o[1]) o[1] = z; } } if (z >= Z[p]) continue; Z[p] = z; s.ids[p] = L; if (col) { s.rgb[p * 3] = 255 * Math.pow(Math.min(1, col.getX(a)), 1 / 2.2); s.rgb[p * 3 + 1] = 255 * Math.pow(Math.min(1, col.getY(a)), 1 / 2.2); s.rgb[p * 3 + 2] = 255 * Math.pow(Math.min(1, col.getZ(a)), 1 / 2.2); } }
     }
   };
   const shown = (o: THREE.Object3D, f: (m: THREE.Mesh) => void) => o.traverseVisible((q) => { if ((q as THREE.Mesh).isMesh) f(q as THREE.Mesh); });
+  const sets: THREE.Object3D[] = [];
   for (const top of stage.children) {
     const who = top.userData.who as string | undefined;
+    if (!who && !top.userData.loose) { sets.push(top); continue; }
     if (!who) { const l = top.userData.loose as string | undefined, L = l ? label(s, l, "loose", l) : 0; if (L || (top as THREE.Group).position.z > -40) shown(top, (m) => { if (L || !(m.material as THREE.Material).transparent) mesh(m, () => L); }); continue; }
     // the figure's skin by the bone each corner hangs on, the face with the head, what is held apart
     const [fig, face, hand] = top.children[0].children, head = label(s, who, "head", "head"), other = label(s, who, "body", "torso");
@@ -111,6 +115,8 @@ async function see3(t: SceneTimeline, sf: ShotFrame, at: { index: number; frame:
     if (face) shown(face, (m) => mesh(m, () => head));
     if (hand) for (const c of hand.children) { const L = hand.userData.held && c === hand.children[0] ? label(s, who, "held", hand.userData.held as string) : label(s, who, "carried", "worn"); shown(c, (m) => mesh(m, () => L)); }
   }
+  Object.assign(bx, { x0: Math.max(0, X0 - 2), x1: Math.min(SW - 1, X1 + 2), y0: Math.max(0, Y0 - 2), y1: Math.min(SH - 1, Y1 + 2) });
+  if (X1 >= X0) for (const top of sets) if ((top as THREE.Group).position.z > -40) shown(top, (m) => { if ((m.material as THREE.Material).transparent) return; mesh(m, () => 0); });
   // a mask has every cell once
   for (const [k, m] of s.masks) s.masks.set(k, [...new Set(m)]);
   const onto = (p: readonly number[], m: THREE.Matrix4): [P, number] => { v.set(p[0], p[1], p[2]).applyMatrix4(m); q4.set(v.x, v.y, v.z, 1).applyMatrix4(VP); return [[((q4.x / q4.w + 1) / 2) * SW, ((1 - q4.y / q4.w) / 2) * SH], q4.w]; };

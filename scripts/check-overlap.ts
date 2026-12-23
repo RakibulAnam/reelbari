@@ -214,21 +214,18 @@ const step = args.includes("--step") ? Number(args[args.indexOf("--step") + 1]) 
 const jsonOut = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
 const files = args.filter((a, i) => a.endsWith(".json") && args[i - 1] !== "--json");
 const all: Issue[] = [];
-/** the stock scripts through measure(): only what stays longer than one sample is a fault (somebody passing is not) */
-async function stockPart(part: string): Promise<void> {
-  const out = console.log; console.log = console.info = console.warn = console.error = () => {}; const { one, readStock } = await import("./check-stock-draw"), [i, n] = part.split("/").map(Number), lines: string[] = [];
-  const l = readStock(); for (let k = i; k < l.length; k += n) { const m = measure(l[k].id, SceneTimelineSchema.parse((await one(l[k], "rubberHose")).t), step), by = new Map<string, Issue[]>(); for (const x of m.issues.filter((q) => q.sev >= 2)) { const key = `${x.scene + 1}|${x.kind}|${x.msg.split(" ").slice(0, 2).join(" ")}`; by.set(key, [...(by.get(key) ?? []), x]); } for (const xs of by.values()) if (xs.length > 1) lines.push(`${l[k].id} scene ${xs[0].scene + 1} ${xs[0].kind} x${xs.length} from ${xs[0].t} s: ${xs[0].msg}`); }
-  out(`@@${JSON.stringify(lines)}`); process.exit(0);
+/** a story through measure(): only what stays longer than one sample is a fault (somebody passing is not) */
+export function lasting(id: string, tl: SceneTimeline): string[] {
+  const by = new Map<string, Issue[]>(); for (const x of measure(id, tl, 0.25).issues.filter((q) => q.sev >= 2)) { const key = `${x.scene + 1}|${x.kind}|${x.msg.split(" ").slice(0, 2).join(" ")}`; by.set(key, [...(by.get(key) ?? []), x]); }
+  return [...by.values()].filter((xs) => xs.length > 1).map((xs) => `${id} scene ${xs[0].scene + 1} ${xs[0].kind} x${xs.length} from ${xs[0].t} s: ${xs[0].msg}`);
 }
 async function together(): Promise<void> {
-  const { contactReport } = await import("./watch-contact"), { spawn } = await import("node:child_process"), have = existsSync("docs/script-stock/stock.json");
-  if (have) { const got = await Promise.all([0, 1, 2, 3].map((i) => new Promise<string[] | null>((done) => { const c = spawn("npx", ["tsx", "scripts/check-overlap.ts", "--stock-part", `${i}/4`], { stdio: ["ignore", "pipe", "ignore"] }); let o = ""; c.stdout.on("data", (d) => (o += d)); c.on("close", () => { const m = /^@@(.*)$/m.exec(o); done(m ? (JSON.parse(m[1]) as string[]) : null); }); }))); ok(got.every((g) => g), "every stock script was measured"); for (const l of got.flatMap((g) => g ?? [])) ok(false, l); if (got.every((g) => g && !g.length)) ok(true, ""); }
-  const r = await contactReport([...["rubberHose", "clay"].map((style) => ({ style, what: "pairs" as const, step: 0, parts: 3 })), ...(have ? [{ style: "rubberHose", what: "stock" as const, step: 1, parts: 3 }, { style: "clay", what: "stock" as const, step: 2, parts: 6 }] : [])]);
-  for (const b of r.broke) ok(false, `the look at ${b} did not finish`); for (const q of r.told) { if (q.why) console.log(`note ${q.line} (${q.why})`); else ok(false, q.line); }
+  const { contactReport } = await import("./watch-contact"), have = existsSync("docs/script-stock/stock.json");
+  const r = await contactReport([...["rubberHose", "clay"].map((style) => ({ style, what: "pairs" as const, step: 0 })), ...(have ? [{ style: "rubberHose", what: "stock" as const, step: 1 }, { style: "clay", what: "stock" as const, step: 1 }] : [])], { measure: have });
+  for (const b of r.broke) ok(false, `the look at ${b} did not finish`); for (const l of r.lines) ok(false, l); if (have && !r.lines.length) ok(true, ""); for (const q of r.told) { if (q.why) console.log(`note ${q.line} (${q.why})`); else ok(false, q.line); }
   console.log(`# people close together and what they hold: ${r.looks} looks, ${r.told.filter((q) => !q.why).length} faults, ${r.told.filter((q) => q.why).length} explained`); if (!r.told.some((q) => !q.why)) ok(true, "");
 }
-const part = args.indexOf("--stock-part");
-if (part >= 0) void stockPart(args[part + 1]);
+if (!/check-overlap/.test(process.argv[1] ?? "")) { /* (somebody else asks) */ }
 else if (files.length || args.includes("--all")) {
   const list = [...files];
   if (args.includes("--all") && existsSync("test-videos")) {

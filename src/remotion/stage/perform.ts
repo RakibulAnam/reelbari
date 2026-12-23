@@ -1,5 +1,6 @@
 import type { Scene, SceneTimeline } from "../schema";
-import { bodyOf, type P3 } from "../recipe";
+import type { P3 } from "../recipe";
+import { bodyOf } from "./styles/figure/late";
 import { recipeFor } from "./styles/figure/where";
 import { POSES, blendPose, type Mood, type Pose } from "./rig";
 import { rand } from "./seed";
@@ -22,7 +23,7 @@ import type { ActorNow, Play } from "./play";
  * comes near a face, and the feet stay where they are: the weight moves over them (recipe/solve.ts `life`).
  */
 /** what the body does that a pose cannot say, in body heights and degrees; recipe/solve.ts puts it under the pose */
-export type Life = { /** the hips over the feet: to its left, and forward */ x: number; z: number; /** and down */ dip: number; /** the trunk to its left */ roll: number; /** the head to its left */ turn: number; /** 0..1 the whole body turned to face us, in the middle of turning round */ front: number; /** 0..1 the body turned to the side for an arm held out: it turns once, however the arms get there */ side?: number; /** hands held clear of the body (Go), and how much of it */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next, 0..1: which hand does it is settled by the two of them */ strike?: { from: Pose; to: Pose; k: number; /** how much of `to` the pose already has, when it is not told by k */ e?: number }; /** which hand an act is done with is settled by the act, on the way down from it too */ hand?: { by: Pose; k: number }; /** the arms in the frames around this one, the middle one now */ near?: { armN: [number, number]; armF: [number, number] }[] };
+export type Life = { /** faces of the people close by, stage px from the spot (x the way they face, y up): their hands keep out of them */ faces?: { x: number; y: number; r: number }[]; /** the hips over the feet: to its left, and forward */ x: number; z: number; /** and down */ dip: number; /** the trunk to its left */ roll: number; /** the head to its left */ turn: number; /** 0..1 the whole body turned to face us, in the middle of turning round */ front: number; /** 0..1 the body turned to the side for an arm held out: it turns once, however the arms get there */ side?: number; /** hands held clear of the body (Go), and how much of it */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next, 0..1: which hand does it is settled by the two of them */ strike?: { from: Pose; to: Pose; k: number; /** how much of `to` the pose already has, when it is not told by k */ e?: number }; /** which hand an act is done with is settled by the act, on the way down from it too */ hand?: { by: Pose; k: number }; /** the arms in the frames around this one, the middle one now */ near?: { armN: [number, number]; armF: [number, number] }[] };
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
 const fin = (v: number) => (Number.isFinite(v) ? v : 0);
@@ -230,6 +231,9 @@ function act(a: ActorNow, pl: Play, o: PerformIn): ActorNow {
   const rF = roomTo(a.face), rN = roomTo(-a.face), over2 = V.Fk > 0.01 && V.Nk < 0.02 && free0 ? smooth((rN - rF) * 2.5 - 0.2) : 0, /* (close before their own chest, a little to its side: still seen, in nobody's face) */ tight = (to: P3, r: number): P3 => [mix(0.2, to[0], r), mix(to[1] > 0 ? -0.1 : clamp(to[1], -0.5, -0.24), to[1], r), mix(0.34, to[2], r)];
   const NV: P3 = over2 ? [Math.max(0.74, V.F[0]), V.F[1], 0.16] : V.N, fits = (r: number) => mix(0.85, 1, smooth((r - 0.15) / 0.4)), nF = fits(rF), nN = fits(rN), NK = (over2 ? [V.Fk * over2, lag.v.Fk * over2] : [V.Nk, lag.v.Nk]).map((k) => k * nN), FK = [V.Fk, lag.v.Fk].map((k) => k * (1 - over2) * nF);
   life.hands = ([[0, tight(NV, rN), NK[0], NK[1]], [1, tight(V.F, rF), FK[0], FK[1]]] as const).flatMap(([by, to, k, k2]) => { const q = clamp(mix(k, k2, 0.4), -0.1, 1.08) * arms * (by || free0 ? 1 : 0.15); return Math.abs(q) > 0.004 ? [{ by, to: [to[0], to[1] * N.size, to[2]] as P3, k: fin(q) }] : []; });
+  // ... whatever pose they are in; an action or a touch goes where it is meant to go
+  const mild = (1 - bound) * (1 - clamp(hand * 2)) * (1 - walk) * (1 - turned) * (1 - clamp(acted ? pz!.w * 3 : 0));
+  if (mild > 0.02) { const l = pl.actors.filter((q) => q.who !== a.who && q.at && !q.ride && !q.spot.startsWith("off") && Math.abs(q.y - a.y) < 220 && Math.abs(q.x - a.x) < tall).map((q) => ({ x: fin((q.x + q.at!.head.x - a.x) * a.face), y: fin(a.y - q.y - q.at!.head.y), r: fin(q.at!.r * 1.35 * mild) })); if (l.length) life.faces = l; }
   // the standing feet are planted: a pose that sets them a little apart would drag them over the floor
   // (…and a walk ends with both feet under them: no leg of the last step is brought in afterwards)
   const flat = went >= 0 && went < 10 && !a.walking && standing && NP.hip > 200 && Math.abs(NP.legN[1]) < 12 && Math.abs(NP.legF[1]) < 12 && Math.abs(NP.legN[0]) < 17 ? 1 : standing && !a.walking && p.hip < 246 && p.hip > 200 ? 1 - smooth((Math.max(...[p.legN[0], p.legN[1], p.legF[0], p.legF[1]].map(Math.abs)) - 15) / 12) : 0, S = POSES.stand, two = (q: [number, number], s: [number, number]): [number, number] => [mix(q[0], s[0], flat), mix(q[1], s[1], flat)];

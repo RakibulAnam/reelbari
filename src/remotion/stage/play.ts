@@ -306,18 +306,20 @@ export const PASS_UP = 170, PASS_SHRINK = 0.1;
  * as they near the other, passes behind (the stage draws the nearer one in front), and comes back down to the
  * line after. The bend grows and dies with the distance between the two and is nothing at either end of the
  * walk, so the walk starts and ends on its spots. Two walkers crossing: the one further upstage, else the one
- * named later, goes behind.
+ * named later, goes behind. Whoever is on the way to a place well in front of the other one passes before them instead:
+ * going round behind they would have to come out through them. (`start`: the frame the shot begins; a walk that begins
+ * with the shot is in front from the cut on.)
  */
-export function passBehind(actors: ActorNow[], spots: Layout["spots"]): ActorNow[] {
+export function passBehind(actors: ActorNow[], spots: Layout["spots"], start = -1): ActorNow[] {
   const walkers = actors.filter((a) => a.walking && a.layer === "floor" && !a.lift);
   if (!walkers.length || actors.length < 2) return actors;
-  const bent = new Map<string, number>();
+  const bent = new Map<string, number>(), front = new Map<string, number>();
   for (const a of walkers) {
     const src = a.from ? spots[a.from] : undefined, dest = spots[a.spot];
     if (!src || !dest) continue;
     const lo = Math.min(src.x, dest.x), hi = Math.max(src.x, dest.x);
     if (hi - lo < 120) continue;
-    let up = 0;
+    const ends = clamp(Math.min(a.moveT, 1 - a.moveT) / 0.12); let up = 0, down = 0;
     for (const o of actors) {
       if (o === a || o.layer !== "floor" || o.lift || o.thingPx && o.thingPx < 260) continue;
       // two walkers: one of them goes behind
@@ -325,21 +327,25 @@ export function passBehind(actors: ActorNow[], spots: Layout["spots"]): ActorNow
         const oy = o.y, ay = a.y;
         if (Math.abs(oy - ay) < 1 ? o.who > a.who : oy < ay) continue;
       }
-      if (Math.abs(o.y - a.y) > 90 * Math.max(a.scale, o.scale)) continue;
+      if (!o.walking && dest.y !== undefined && dest.y - o.y > 60) {
+        const k = clamp(1.5 - Math.abs(a.x - o.x) / (230 * a.scale)); down = Math.max(down, k * k * (3 - 2 * k) * Math.max(0, Math.min(o.y + 90 * a.scale, dest.y) - a.y) * (a.set !== undefined && a.set <= start + 3 && a.moveT < 0.5 ? 1 : ends)); continue;
+      }
+      // (a slope, not a switch: somebody who comes down to their place does not drop there)
+      const by = clamp((150 * Math.max(a.scale, o.scale) - Math.abs(o.y - a.y)) / (60 * Math.max(a.scale, o.scale))); if (!by) continue;
       // only somebody the walk goes past, not somebody standing at either end of it
       if (o.x <= lo + 60 || o.x >= hi - 60) continue;
       const reach = (o.thingPx ? o.thingPx * 0.45 : 150 * o.scale) + 150 * a.scale;
       const near = clamp(1 - Math.abs(a.x - o.x) / reach);
       // (somebody already further back, coming from a chair, has that much less to step back)
-      up = Math.max(up, near * near * (3 - 2 * near) * clamp(1 - Math.max(0, o.y - a.y) / (PASS_UP * a.scale)));
+      up = Math.max(up, by * near * near * (3 - 2 * near) * clamp(1 - Math.max(0, o.y - a.y) / (PASS_UP * a.scale)));
     }
+    if (down > 0.5) front.set(a.who, down);
     // nothing at either end of the walk
-    const ends = clamp(Math.min(a.moveT, 1 - a.moveT) / 0.12);
-    if (up * ends > 0.001) bent.set(a.who, up * ends);
+    else if (up * ends > 0.001) bent.set(a.who, up * ends);
   }
-  if (!bent.size) return actors;
+  if (!bent.size && !front.size) return actors;
   return actors.map((a) => {
-    const k = bent.get(a.who);
+    const k = bent.get(a.who), f = front.get(a.who); if (f) return { ...a, y: a.y + f };
     return k ? { ...a, y: a.y - PASS_UP * a.scale * k, scale: a.scale * (1 - PASS_SHRINK * k) } : a;
   });
 }
@@ -441,7 +447,7 @@ export function castAt(timeline: SceneTimeline, index: number, g: number) {
     const b = a && tall !== 1 ? { ...a, scale: a.scale * tall, tall } : a;
     return b ? onRide(b, layout.spots[b.spot], fig) : b;
   }).filter((a): a is ActorNow => !!a);
-  return { staging, shot, setIdx, plan, things, layout, meta, starts, run, keysOf, actors0: passBehind(actors0, layout.spots) };
+  return { staging, shot, setIdx, plan, things, layout, meta, starts, run, keysOf, actors0: passBehind(actors0, layout.spots, Math.max(...starts.filter((f) => f <= g), 0)) };
 }
 
 export function playScene(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number) {

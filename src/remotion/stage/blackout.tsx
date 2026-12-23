@@ -8,13 +8,15 @@ import type { Play } from "./play";
  * any art style: a deep blue dark in which people stay readable as shapes, and a warm or cold circle round whatever
  * still burns (a candle, a hurricane lamp, a torch, a phone in a hand or lying about).
  */
-export type Glow = { x: number; y: number; r: number; color: string };
-const FLAME = /candle|lantern|lamp|diya|match|fire|মোম|হারিকেন|প্রদীপ|কুপি/i, BEAM = /torch|flashlight|phone|mobile|টর্চ|মোবাইল|ফোন/i;
-export const glowOf = (words: string): { r: number; color: string } | null => (FLAME.test(words) ? { r: 430, color: "#ffb347" } : BEAM.test(words) ? { r: 300, color: "#bfe4ff" } : null);
+export type Glow = { x: number; y: number; r: number; color: string; /** a torch in a hand throws its light this way */ beam?: 1 | -1 };
+const FLAME = /candle|lantern|lamp|diya|match|fire|মোম|হারিকেন|প্রদীপ|কুপি/i, TORCH = /torch|flashlight|টর্চ/i, BEAM = /phone|mobile|মোবাইল|ফোন/i;
+/** the wedge of light in front of a torch, a little downwards */
+const beamD = (g: Glow): string => { const d = g.beam ?? 1, n = g.r * 2.3; return `M${g.x} ${g.y - 16}L${g.x + d * n} ${g.y - n * 0.2}Q${g.x + d * n * 1.14} ${g.y + n * 0.2} ${g.x + d * n * 0.94} ${g.y + n * 0.56}L${g.x} ${g.y + 16}Z`; };
+export const glowOf = (words: string): { r: number; color: string } | null => (FLAME.test(words) ? { r: 430, color: "#ffb347" } : TORCH.test(words) ? { r: 420, color: "#fff0bd" } : BEAM.test(words) ? { r: 300, color: "#bfe4ff" } : null);
 /** every light still burning: held, lying about or standing in the set, as the caller finds it on screen */
 export function glowsOf(pl: Pick<Play, "actors" | "act" | "layout" | "things" | "unlit">, at: { hand: (who: string) => { x: number; y: number }; loose: (id: string) => { x: number; y: number } | null; piece: (id: string) => { x: number; y: number } | null }, zoom = 1): Glow[] {
   const out: Glow[] = [], word = (id: string) => { const t: Thing | undefined = pl.things.get(id); return `${id} ${t?.what ?? ""}`; };
-  for (const a of pl.actors) if (typeof a.held === "string") { const g = pl.unlit.has(a.held) ? null : glowOf(word(a.held)); if (g) out.push({ ...at.hand(a.who), r: g.r * zoom, color: g.color }); }
+  for (const a of pl.actors) if (typeof a.held === "string") { const g = pl.unlit.has(a.held) ? null : glowOf(word(a.held)); if (g) out.push({ ...at.hand(a.who), r: g.r * zoom, color: g.color, ...(TORCH.test(word(a.held)) ? { beam: a.face } : {}) }); }
   for (const l of pl.act.loose) { const g = pl.unlit.has(l.id) ? null : glowOf(word(l.id)), p = g && at.loose(l.id); if (g && p) out.push({ ...p, r: g.r * zoom, color: g.color }); }
   for (const p of pl.layout.placed) if (p.kind === "thing" && p.thing && !pl.actors.some((a) => a.held === p.thing)) { const g = pl.unlit.has(p.thing) ? null : glowOf(word(p.thing)), q = g && at.piece(p.id); if (g && q) out.push({ ...q, r: g.r * zoom, color: g.color }); }
   return out.slice(0, 4);
@@ -29,7 +31,7 @@ export const Blackout: React.FC<{ k: number; glows: Glow[]; frame: number; uid: 
   // (one picture per layer, each blended as a whole: a blend inside a masked group would only see the group)
   const all: React.CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%" }, lifted = (id: string) => (<defs>
     <radialGradient id={`${uid}h${id}`}><stop offset="0" stopColor="#000" /><stop offset="0.42" stopColor="#000" stopOpacity={0.86} /><stop offset="0.75" stopColor="#000" stopOpacity={0.35} /><stop offset="1" stopColor="#000" stopOpacity={0} /></radialGradient>
-    <mask id={`${uid}m${id}`} maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}><rect width={W} height={H} fill="#fff" />{glows.map((g, i) => <circle key={i} cx={g.x} cy={g.y} r={g.r * 1.25 * flick(i)} fill={`url(#${uid}h${id})`} />)}</mask></defs>);
+    <mask id={`${uid}m${id}`} maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}><rect width={W} height={H} fill="#fff" />{glows.map((g, i) => <circle key={i} cx={g.x} cy={g.y} r={g.r * 1.25 * flick(i)} fill={`url(#${uid}h${id})`} />)}{glows.map((g, i) => (g.beam ? <path key={`b${i}`} d={beamD(g)} fill="#000" opacity={0.75} style={{ filter: "blur(16px)" }} /> : null))}</mask></defs>);
   return (
     <>
       {modelled ? null : <svg viewBox={`0 0 ${W} ${H}`} style={{ ...all, mixBlendMode: "color" }}>{lifted("a")}<rect width={W} height={H} fill="#5b74d6" opacity={0.6 * d} mask={`url(#${uid}ma)`} /></svg>}
@@ -44,7 +46,8 @@ export const Blackout: React.FC<{ k: number; glows: Glow[]; frame: number; uid: 
           {glows.map((g, i) => <radialGradient key={i} id={`${uid}bg${i}`}><stop offset="0" stopColor={g.color} stopOpacity={0.6} /><stop offset="0.4" stopColor={g.color} stopOpacity={0.24} /><stop offset="1" stopColor={g.color} stopOpacity={0} /></radialGradient>)}
         </defs>
         {modelled ? null : <g mask={`url(#${uid}md)`}><path d={`M${W * 0.62} ${H * 0.3}L${W * 0.86} ${H * 0.3}L${W * 0.74} ${H * 0.95}L${W * 0.12} ${H * 0.95}Z`} fill={`url(#${uid}bs)`} opacity={0.3 * d} style={{ filter: "blur(26px)" }} /></g>}
-        {glows.map((g, i) => <circle key={i} cx={g.x} cy={g.y} r={g.r * 1.1 * flick(i)} fill={`url(#${uid}bg${i})`} opacity={0.75 * on} />)}
+        {glows.map((g, i) => <circle key={i} cx={g.x} cy={g.y} r={g.r * 1.1 * flick(i)} fill={`url(#${uid}bg${i})`} opacity={g.beam ? Math.max(0.85, on) : 0.75 * on} />)}
+        {glows.map((g, i) => (g.beam ? <g key={`b${i}`}><radialGradient id={`${uid}bb${i}`} gradientUnits="userSpaceOnUse" cx={g.x} cy={g.y} r={g.r * 2.4}><stop offset="0" stopColor="#fffbe6" stopOpacity={0.85} /><stop offset="0.3" stopColor={g.color} stopOpacity={0.42} /><stop offset="1" stopColor={g.color} stopOpacity={0} /></radialGradient><path d={beamD(g)} fill={`url(#${uid}bb${i})`} style={{ filter: "blur(9px)" }} /><circle cx={g.x} cy={g.y} r={g.r * 0.09} fill="#fffdf0" style={{ filter: "blur(5px)" }} /></g> : null))}
       </svg>
     </>
   );

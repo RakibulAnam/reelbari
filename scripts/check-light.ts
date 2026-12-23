@@ -18,8 +18,9 @@ import { cleanStaging } from "../src/remotion/stage/contract";
 import { ensureStaging } from "../src/remotion/stage/direct";
 import { glowsOf } from "../src/remotion/stage/blackout";
 import { playScene, type ActorNow } from "../src/remotion/stage/play";
+import { unladen } from "../src/remotion/stage/styles/figure/where";
 import { POSES } from "../src/remotion/stage/rig";
-import { SHADE_DOES, inGlass, shadeAct, shadeCasters, shadeFree, shadeSlope } from "../src/remotion/stage/shades";
+import { SHADE_DOES, inGlass, shadeAct, wallSide, shadeCasters, shadeFree, shadeSlope } from "../src/remotion/stage/shades";
 import type { Shot, Staging } from "../src/remotion/stage/types";
 import { stockReader } from "./check-stock-draw";
 
@@ -60,6 +61,10 @@ const man = (who: string, x: number, more: object = {}) => ({ who, x, y: 1610, s
 { const up = shadeCasters([man("rina", 360, { spot: "tree.branch", layer: "behind", y: 900 }), man("karim", 540, { spot: "tree.branch2", layer: "behind", y: 900 })], false); ok(up.length === 2 && up.every((a) => a.y > 1400) && shadeFree(up) > 600 && shadeFree(up) < W - 100, "two on a branch throw their shadows below, a third falls beside them"); }
 ok(!inGlass({ in: "m", shows: "nobody", since: 0 }, true, [man("rina", 540)]).length && inGlass(undefined, true, [man("rina", 540)])[0].as === "rina" && inGlass({ in: "m", shows: "karim", since: 0 }, true, [man("rina", 540)])[0].as === "karim" && !inGlass(undefined, false, [man("rina", 540)]).length, "a mirror tells the truth unless the story says otherwise; a screen shows nobody by itself");
 
+ok([200, 900].every((x) => wallSide({ wall: true, lamp: 150 }, x, 0, 2) === -wallSide({ wall: true, lamp: 150 }, x, 1, 2) && wallSide({ wall: true, lamp: 150 }, x, 1, 2) === (x > W / 2 ? -1 : 1)), "on a wall too the willful shadow has the room to be seen in");
+{ const pl = { actors: [{ ...man("rina", 300), held: "torch" }, { ...man("karim", 700), held: "phone" }], act: { loose: [] }, layout: { placed: [] }, things: new Map(), unlit: new Set() } as unknown as Parameters<typeof glowsOf>[0], none = () => null, g = glowsOf(pl, { hand: () => ({ x: 0, y: 0 }), loose: none, piece: none });
+  ok(g[0].beam === 1 && !g[1].beam && g[0].r > g[1].r, "a torch throws a beam the way its holder faces, a phone only glows"); }
+
 // ───────────── before it is played ─────────────
 { const st = { sets: [{ place: "room", light: "lit", wall: "#ffffff", floor: "#aaaaaa", backdrop: "none", pieces: [] }], shots: [{ set: 0, actors: { rina: [{ t: 0, at: "center" }] }, shades: [{ t: 0, who: "rina", n: 2, does: "wave" }, { t: 0.5, n: 1 }, { t: 0, who: "zorro", n: 0 }], glass: [{ t: 0, in: "oldtv", shows: "true" }, { t: 0, in: "oldtv", shows: "zorro" }], lights: [{ t: 0.2, on: false, k: 0.7 }, { t: 0.5, on: false, source: "candle9" }, { t: 0.6, on: true, source: "nokia", who: "rina" }] }] } as unknown as Staging;
   const s = cleanStaging(st, [{ id: "rina", name: "Rina" }] as unknown as SceneTimeline["characters"]).staging.shots[0] as Shot;
@@ -68,6 +73,7 @@ ok(!inGlass({ in: "m", shows: "nobody", since: 0 }, true, [man("rina", 540)]).le
 
 // ───────────── bodies ─────────────
 { const r = readRecipe({ form: "human", height: 1 }) ?? undefined, n = (state?: string[]) => (r ? ((b) => J(b.parts).length + J(faceMarks(solve(b))).length)(bodyOf({ ...r, ...(state ? { state } : {}) })) : 0);
+  if (r) { const o = unladen(man("rina", 540, { marks: ["older"] }), r), y = unladen(man("rina", 540, { marks: ["younger"] }), o); ok(parseInt(o.hair.color.slice(1, 3), 16) > 200 && o.torso.hunch > 0.3 && !!o.face.eyes.glasses && n(["older"]) > n(), "somebody older in a glass is white-haired, bent, lined and wears glasses"); ok(parseInt(y.hair.color.slice(1, 3), 16) < 80 && y.torso.hunch <= 0 && !y.face.eyes.glasses, "somebody younger is not"); }
   for (const s of ["wet", "muddy:1", "bandaged:head", "possessed:#9ff7c8"]) ok(n([s]) !== n(), `a body that is ${s} looks it`); }
 
 // ───────────── a whole script, from the words and from the data ─────────────
@@ -85,5 +91,11 @@ ok(!inGlass({ in: "m", shows: "nobody", since: 0 }, true, [man("rina", 540)]).le
     ok(mir.length && [...at(mir[0], 0.8).glass.values()].some((q) => q.shows === "nobody"), `${name}: the mirror is empty`);
     const hours = new Set(scenes.flatMap((i) => [0.02, 0.5, 0.98].map((u) => at(i, u).timeOfDay))); ok(hours.size === 1, `${name}: it is one hour from end to end, lamps out or not (${[...hours].join()})`);
   }
+  // outdoors: the sun goes down once, and the water shows who stands at its edge
+  { const w = JSON.parse(J(SCRIPT_FORMAT_LIGHT.data)) as typeof SCRIPT_FORMAT_LIGHT.data; w.places[0] = { id: "p1", kind: "river", time: "evening", detail: "নদীর ঘাট" };
+    ["রিনা আর করিম নদীর ঘাটে।", "সূর্য ডুবে যাচ্ছে।", "রিনা জলের ধারে।", "আলো কমে এসেছে।", "দুজন দাঁড়িয়ে।", "দুজন হাসছে।"].forEach((text, i) => { const it = w.sections[i].items[0] as { text: string; effect?: string }; it.text = text; delete it.effect; if (i === 2) it.effect = "water true"; });
+    const t = ensureStaging((await runStudio(from(w as never, "nakshiKantha" as SceneTimeline["template"], () => "bn-BD-NabanitaNeural"), null, {})).timeline), m = computeTimelineMeta(t, null), hs: number[] = []; let start = 0, wet = false;
+    t.scenes.forEach((sc, i) => { const n = m.sceneFrames[i]; for (const u of [0.02, 0.5, 0.98]) { const q = playScene(t, sc, i, Math.round((n - 1) * u), n, start); hs.push(Number(q.timeOfDay)); if (q.glass.has("water")) wet = !!q.shot.water?.regions?.[0] && q.actors.every((a) => a.y <= (q.shot.water!.regions![0].bank ?? 0) + 12); } start += n; });
+    ok(hs.every((h, i) => !i || h >= hs[i - 1] - 0.001) && hs[0] < hs[hs.length - 1] && hs[hs.length - 1] < 20, `a sun that goes down goes down once and it does not turn to deep night (${[...new Set(hs)].join()})`); ok(wet, "still water that shows somebody lies right before their feet"); }
   console.log(failed ? `\nFAIL ${failed}` : "\nok   light, shadows, reflections and states"); process.exit(failed ? 1 : 0);
 })();

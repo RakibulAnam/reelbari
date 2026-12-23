@@ -55,9 +55,17 @@ function settle(a: ActorNow, at: BodySpots): number {
 }
 /** without what they have left behind this time (their cane): the same recipe, kept, so its body is only built once */
 const light = new WeakMap<Recipe, Recipe>(), hurt = new WeakMap<Recipe, Map<string, Recipe>>();
+/** the same person many years on, or many years ago (a mirror shows it): white hair, bent, glasses, their lines; or none of it */
+function aged(marks: string[], r: Recipe): Recipe {
+  const old = marks.includes("older"), man = r.face.beard.kind !== "none" || r.face.moustache.kind !== "none" || ["crop", "short", "side-part", "spiky", "fringe-bald", "bald"].includes(r.hair.style); if (!old && !marks.includes("younger")) return r;
+  const f = r.face, bare = !r.garments.some((g) => g.slot === "head");
+  if (!old) return { ...r, hair: { ...r.hair, color: "#1f1612", ...(/bald/.test(r.hair.style) ? { style: "short" as const, volume: 0.6 } : {}) }, torso: { ...r.torso, hunch: Math.min(0, r.torso.hunch) }, carried: r.carried.filter((c) => !/cane|staff|stick/i.test(c.what)), face: { ...f, eyes: { ...f.eyes, lid: Math.min(0.08, f.eyes.lid), glasses: "" }, beard: { ...f.beard, kind: "none" }, moustache: { ...f.moustache, kind: "none" } } };
+  return { ...r, hair: { ...r.hair, color: "#f1eee6", ...(man && bare ? { style: "fringe-bald" as const } : r.hair.style === "none" ? {} : !man ? { style: "bun" as const } : {}) }, torso: { ...r.torso, hunch: Math.max(r.torso.hunch, 0.42) },
+    face: { ...f, eyes: { ...f.eyes, lid: Math.max(0.34, f.eyes.lid), glasses: f.eyes.glasses || "round" }, brows: { ...f.brows, kind: "thick" }, ...(man ? { beard: { kind: "full" as const, length: Math.max(0.5, f.beard.length) }, moustache: { ...f.moustache, kind: "thick" as const } } : {}) } };
+}
 /** ... and with what the story has done to them: soaked, muddy, bandaged, somebody else's eyes. One recipe per state, so each body is built once */
 function marked(a: ActorNow, r: Recipe): Recipe {
-  if (!a.marks?.length) return r; const k = a.marks.join(); let m = hurt.get(r); if (!m) hurt.set(r, (m = new Map())); let q = m.get(k); if (!q) m.set(k, (q = { ...r, state: a.marks })); return q;
+  if (!a.marks?.length) return r; const k = a.marks.join(); let m = hurt.get(r); if (!m) hurt.set(r, (m = new Map())); let q = m.get(k); if (!q) m.set(k, (q = { ...aged(a.marks, r), state: a.marks })); return q;
 }
 export const unladen = (a: ActorNow, r: Recipe): Recipe => marked(a, without(a, r));
 function without(a: ActorNow, r: Recipe): Recipe {
@@ -176,7 +184,7 @@ export function fitRow(t: SceneTimeline, actors: ActorNow[], keys: Record<string
   if (actors.length < 3 || actors.length > FEW || actors.some((a) => a.ride)) return actors;
   const low = (s: string | null | undefined) => { if (!s || s.startsWith("off") || s.endsWith(".outside")) return false; const m = /^@-?[\d.]+,(-?[\d.]+)/.exec(s), y = m ? Number(m[1]) : spots[s]?.y; return y === undefined || y > ROW_Y - 200; };
   let need = 40, n = 0;
-  for (const a of actors) { const r = recipeFor(t, a.who); if (!r || !a.at || !(keys?.[a.who]?.some((k) => low(k.at)) || low(a.spot))) continue; n++; need += (long(a, r) ? bodyOf(r).H * pxOf(a, r) * 1.95 : 2 * Math.max(wide(a, r), drawn(a, r))) + 70; }
+  for (const a of actors) { const r = recipeFor(t, a.who); if (!r || !a.at || !(keys?.[a.who]?.some((k) => low(k.at)) || low(a.spot))) continue; n++; need += (long(a, r) ? bodyOf(r).H * pxOf(a, r) * 1.95 : 2 * Math.max(wide(a, r), drawn(a, r))) + 92; }
   const k = Math.max(0.78, Math.min(1, W0 / need)); if (n < 3 || k > 0.985) return actors;
   const by = (p: Pt): Pt => ({ x: p.x * k, y: p.y * k });
   return actors.map((a) => { const s = a.at; if (!s || a.lift || a.layer !== "floor") return a; const at = { ...s, r: s.r * k, half: s.half * k, box: { l: s.box.l * k, r: s.box.r * k, t: s.box.t * k, b: s.box.b } }; for (const q of ["head", "mouth", "hand", "handF", "chest", "belly", "chin", "back", "hip", "foot", "top"] as const) at[q] = by(s[q]); return { ...a, scale: a.scale * k, ...(a.thingPx ? { thingPx: a.thingPx * k } : {}), at }; });
@@ -201,7 +209,7 @@ export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a:
     const from0 = (a: ActorNow) => { const s = a.from && !a.from.startsWith("off") ? spotOf(a.from) : undefined; return s ? spread(t, [{ ...a, x: s.x, y: s.y ?? a.y, walking: false, moveT: 1, spot: a.from!, pose: POSES.stand }], { ...opts, start: undefined })[0].x - s.x : 0; };
     return actors.map((a) => {
       const e = early.get(a.who), q = to.get(a.who)!; if (!e) return q;
-      const d0 = from0(a), x = a.x + d0 + (q.x - e.x - d0) * a.moveT, x0 = q.x - (a.way ?? 0) * a.face, pass = Math.max(0, ...there.map((b) => (b.who === a.who || early.has(b.who) || !b.at || b.layer !== "floor" || Math.abs(b.y - a.y) > 200 || (x0 - b.x) * (q.x - b.x) >= 0 || Math.abs(q.x - b.x) <= 150 ? 0 : smooth(1.5 - Math.abs(x - b.x) / 330))));
+      const d0 = from0(a), x = a.x + d0 + (q.x - e.x - d0) * a.moveT, x0 = q.x - (a.way ?? 0) * a.face, pass = Math.max(0, ...there.map((b) => (b.who === a.who || early.has(b.who) || !b.at || b.layer !== "floor" || Math.abs(b.y - a.y) > 200 || /* (going to a place in front of them: before them) */ q.y - b.y > 60 || (x0 - b.x) * (q.x - b.x) >= 0 || Math.abs(q.x - b.x) <= 150 ? 0 : smooth(1.5 - Math.abs(x - b.x) / 330))));
       return { ...a, x, y: a.y + (q.y - (e.y ?? a.y)) * a.moveT - pass * 74 };
     });
   }
@@ -230,17 +238,20 @@ export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a:
     }
     // somebody low or seated further back is not hidden behind the one who stands before them: whoever stands goes to the side
     for (const a of order) for (const b of low) { const d = a.y - b.y, bx = x.get(b) ?? b.x; if (a === b || d < 24 || a.walking || b.walking || f.get(a)! < 0.5 || (f.get(b) ?? 0) > 0.5 || flat(b) > 0.3 || opts.touching?.(a.who, b.who)) continue; const hx = bx + b.at!.head.x, hy = b.y + b.at!.head.y; if (hy < a.y + a.at!.chin.y - b.at!.r * 1.2) continue; const need = half.get(a)! + b.at!.r * 1.1, off = x.get(a)! - hx, over = need - Math.abs(off); if (over < 1) continue; const to = off < 0 || (off === 0 && a.who < b.who) ? -1 : 1, room = to < 0 ? x.get(a)! - over > half.get(a)! + 20 : x.get(a)! + over < 1060 - half.get(a)!; x.set(a, x.get(a)! + (room ? to * over : 0) * smooth((d - 24) / 60)); moved = true; }
+    // somebody up on a bench or a table has their head as high as whoever stands before it: that one stands to the side where there is room for it
+    let resort = false; for (const a of [...order]) for (const b of actors) { if (!b.at || b.ride || b.lift || b.walking || b.thingPx || !/\.top$/.test(b.spot) || a === b || a.y - b.y < 24 || a.walking || f.get(a)! < 0.5 || opts.touching?.(a.who, b.who) || opts.apart?.(a.who, b.who)) continue; const R = a.at!.r + b.at.r, hx = x.get(a)! + a.at!.head.x - (x.get(b) ?? b.x) - b.at.head.x, near = smooth((R * 1.05 - Math.abs(a.y + a.at!.head.y - b.y - b.at.head.y)) / (R * 0.3)), need = R * 1.12; if (near < 0.01 || Math.abs(hx) >= need - 0.5) continue; const fits = (d: number) => { const q = x.get(a)! + d * need - hx; return q > half.get(a)! + 20 && q < 1060 - half.get(a)!; }, d0 = hx < 0 ? -1 : 1, d = fits(d0) ? d0 : fits(-d0) ? -d0 : 0; if (!d) continue; x.set(a, x.get(a)! + (d * need - hx) * near); moved = true; if (d !== d0) { resort = true; break; } }
+    if (resort) order.sort((a, b) => x.get(a)! - x.get(b)! || (a.who < b.who ? -1 : 1));
     for (const a of order) {
       const l = lies(a) * (a.walking ? 0 : 1); if (l > 0.01) { const b = a.at!.box, q = x.get(a)!, over = Math.max(0, q + b.r - 1050) - Math.max(0, 30 - q - b.l); x.set(a, q - Math.max(-110, Math.min(110, over)) * l * (pass ? 0 : 1)); continue; }
       // room for an elbow as well: somebody with a hand on the hip is not cut by the edge
-      const h = Math.min(500, Math.max(whole.get(a)! + 20, Math.min(half.get(a)! * 1.05 + Math.max(44, 0.18 * tall(a)), whole.get(a)! * 1.12 + 44))), k = f.get(a)! * (a.walking && /^off/.test(`${a.from ?? ""}`) ? smooth((a.moveT - 0.45) / 0.55) : 1) * (a.spot.startsWith("off") ? 0 : 1); if (end(a.spot, a) < 0 || end(a.spot, a) > 1080) continue;
+      const h = Math.min(500, Math.max(whole.get(a)! + 20, Math.min(half.get(a)! * 1.05 + Math.max(44, 0.18 * tall(a)), whole.get(a)! * 1.12 + 62))), k = f.get(a)! * (a.walking && /^off/.test(`${a.from ?? ""}`) ? smooth((a.moveT - 0.45) / 0.55) : 1) * (a.spot.startsWith("off") ? 0 : 1); if (end(a.spot, a) < 0 || end(a.spot, a) > 1080) continue;
       const rec = recipeFor(t, a.who), c = rec && long(a, rec) ? 1 : fours(a), hl = h + (30 - a.at!.box.l - h) * c, hr = h + (30 + a.at!.box.r - h) * c;
       const d = (Math.min(1080 - hr, Math.max(hl, x.get(a)!)) - x.get(a)!) * (a.walking ? part(k) : k); if (Math.abs(d) > 0.4) { x.set(a, x.get(a)! + d); moved = true; }
     }
     if (!moved) break;
   }
   // somebody walking past another goes behind them, a little further up the floor, not through them
-  const past = (a: ActorNow) => (!a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || b.walking || lies(b) > 0.3) return 0; const p = x.get(b)!; return (from(a) - p) * (to(a) - p) < 0 && Math.abs(to(a) - p) > 150 ? smooth(1.5 - Math.abs(x.get(a)! - p) / 330) : 0; })));
+  const past = (a: ActorNow) => (!a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || b.walking || lies(b) > 0.3) return 0; const p = x.get(b)!; return (from(a) - p) * (to(a) - p) < 0 && Math.abs(to(a) - p) > 150 ? (1 - smooth((a.y - b.y - 20) / 60)) * smooth(1.5 - Math.abs(x.get(a)! - p) / 330) : 0; })));
   // no room beside somebody lying on the floor: an animal stands behind them, further up the floor
   const over = (a: ActorNow) => { const r = recipeFor(t, a.who); return !r || !long(a, r) || lies(a) > 0.3 || a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || lies(b) < 0.05 || Math.abs(a.y - b.y) > 90) return 0; const p = x.get(a)!, q = x.get(b)!; return smooth(Math.min(p + a.at!.box.r - q - b.at!.box.l, q + b.at!.box.r - p - a.at!.box.l) / 80 + 0.75) * lies(b); })); };
   return actors.map((a) => { const q = x.get(a), up = q === undefined ? 0 : Math.max(past(a) * 74, over(a) * 150); return q !== undefined && (Math.abs(q - a.x) > 0.5 || up > 0.5) ? { ...a, x: q, y: a.y - up } : a; });

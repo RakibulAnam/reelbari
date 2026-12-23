@@ -15,6 +15,12 @@ export function faceMarks(f: Frame): Mark[] {
   const kind = r.face.eyes.kind, col = r.face.eyes.color;
   // a spirit looks out of them: they burn in one colour, with no pupil
   const haunt = r.state?.find((q) => q.startsWith("possessed:"))?.slice(10);
+  // the lines of many years: across the forehead, and out from the corner of each eye
+  if (r.state?.includes("older") && b.face.eyes.length) {
+    const es = b.face.eyes, m = es[0], mid: P3 = [0, m.at[1], m.at[2]], q = base(es.length > 1 ? mid : m.at, [0, 0, 1]), g = Math.max(...es.map((e) => Math.abs(e.at[0]))) || m.r, line = (id: string, z: typeof q, pts: [number, number][]) => out.push({ id, what: "lid", pts: pts.map(([u, v]) => z.on(u, v, 0.03 * h)), closed: false, w: 0.022 * h, color: lineCol, n: z.n, c: z.c });
+    for (const [i, v] of [2.1, 2.7].entries()) line(`wr${i}`, q, [-1, -0.4, 0.3, 1].map((u) => [u * g * (0.95 - i * 0.2), m.r * v + Math.cos(u * 2) * m.r * 0.18]));
+    for (const e of es) { const z = base(e.at, e.n), d = Math.sign(e.at[0]) || 1; for (const v of [-0.55, 0, 0.55]) line(`cf${e.side}${v}`, z, [[d * e.r * 1.35, v * e.r * 0.5], [d * e.r * 1.95, v * e.r * 1.1]]); line(`bg${e.side}`, z, [-0.8, 0, 0.8].map((u) => [u * e.r, -e.r * (1.5 - Math.abs(u) * 0.3)])); }
+  }
   for (const e of b.face.eyes) {
     if (haunt && kind !== "visor") { const q = base(e.at, e.n), R = e.r * Math.max(1, S.wide) * (kind === "dot" || kind === "button" ? 1.7 : 1); out.push({ id: `eye${e.side}`, what: "visor", pts: oval(q, R * 1.06, R * 0.96, 0.014 * h), closed: true, color: haunt, n: q.n, c: q.c }); continue; }
     const q = base(e.at, e.n), R = e.r * S.wide, id = `eye${e.side}`, lid = S.lid;

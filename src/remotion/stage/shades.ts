@@ -67,6 +67,10 @@ export function shadeFree(stands: readonly ActorNow[]): number {
   return [820, 260, 540, 960, 120].sort((p, q) => Math.min(400, ...stands.map((a) => Math.abs(a.x - q))) - Math.min(400, ...stands.map((a) => Math.abs(a.x - p))))[0];
 }
 /** a shadow on a wall stands a step beside its owner, a little bigger than they are */
+export const wallSide = (c: ShadeCast, x: number, i: number, n: number): 1 | -1 => {
+  if (n < 2) return x >= c.lamp ? 1 : -1; const roomy = x > W / 2 ? -1 : 1; // (the one with a will of its own has the room to be seen in)
+  return i ? roomy : (-roomy as 1 | -1);
+};
 export const WALL_SHADE = { k: 1.16, dx: 150, foot: FLOOR + 34 };
 
 // ───────────── glass ─────────────

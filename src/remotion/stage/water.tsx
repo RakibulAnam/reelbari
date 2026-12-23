@@ -223,7 +223,7 @@ export const Floaters: React.FC<{ uid: string; region: WaterRegion; items: reado
   return <g>{now.map(({ it, at }, i) => <Floater key={at.id} uid={`${uid}fl${i}`} at={at} palette={region.palette} frame={frame} style={style} kind={it.kind} color={it.color} dark={dark} />)}</g>;
 };
 
-export type ReflectionProps = {
+export type ReflectionProps = { /** flatter than it stands, so that all of somebody is seen in a narrow strip of water */ squash?: number;
   uid: string;
   /** what reflects: water (rippled, half strength), wet ground and puddles (short and soft), a mirror or glass (sharp, sideways) */
   kind?: "water" | "wet" | "puddle" | "mirror" | "glass";
@@ -245,13 +245,13 @@ export type ReflectionProps = {
  * further they are from the line, and fade it out over `length`; a mirror or glass flips it sideways about its plane.
  * The drawing is made once and shown through `<use>`.
  */
-export const Reflection: React.FC<ReflectionProps> = ({ uid, kind = "water", axis, frame: f, clipD, length, opacity, tint, slices, children }) => {
+export const Reflection: React.FC<ReflectionProps> = ({ uid, kind = "water", axis, frame: f, clipD, length, opacity, tint, slices, squash = 1, children }) => {
   if (!Number.isFinite(axis)) return null;
   const src = `${uid}rs`, side = kind === "mirror" || kind === "glass";
   const len = Math.max(40, length ?? (kind === "water" ? 620 : kind === "puddle" ? 320 : side ? 2000 : 280));
   const op = opacity ?? (kind === "water" ? 0.5 : kind === "wet" ? 0.3 : kind === "puddle" ? 0.55 : kind === "glass" ? 0.35 : 0.9);
   const n = side ? 1 : Math.max(1, Math.min(12, Math.round(slices ?? (kind === "water" ? 9 : kind === "puddle" ? 5 : 3))));
-  const sh = len / n, flip = side ? `translate(${2 * axis} 0) scale(-1 1)` : `translate(0 ${2 * axis}) scale(1 -1)`;
+  const sh = len / n, flip = side ? `translate(${2 * axis} 0) scale(-1 1)` : `translate(0 ${axis * (1 + squash)}) scale(1 ${-squash})`;
   const amp = kind === "water" ? 3.2 : kind === "puddle" ? 1.6 : 0.5;
   return (
     <g>

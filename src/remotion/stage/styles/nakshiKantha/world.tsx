@@ -254,7 +254,7 @@ const ride = needle("near", (tag, p, k) => {
 });
 
 export const place: PlaceHand = {
-  page: (_plan, L, o) => ((hour.night = L.dark > 0.55), <Page uid={o.uid} dark={L.dark} sun={L.day.sun} cloud={L.wx.cloud} outdoor={o.outdoor} dawn={L.day.hour < 12} />),
+  page: (_plan, L, o) => ((hour.night = L.dark > 0.55), <Page uid={o.uid} dark={L.dark} sun={L.day.sun} cloud={L.day.sun < 0.5 && L.wx.cloud < 0.9 && !(L.wx.grey > 0.3) ? Math.min(L.wx.cloud, 0.55) : L.wx.cloud} outdoor={o.outdoor} dawn={L.day.hour < 12} />),
   part: drawPart,
   piece: (kind, _frame, dark) => ((hour.night = !!dark), kind === "tree" ? <g transform="translate(190 60)">{trunk(420, 40, 0, "near")}{crown({ part: "", x: 0, y: 0, s: 1, v: 0.37 }, 0, -540, 222, 176, "near", "#6fa877", "#e9b13c")}</g> : undefined),
   paint: worldPaint,

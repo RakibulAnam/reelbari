@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { FLOOR, W } from "../stage/catalog";
-import { WALL_SHADE, shadeAct, shadeFree, shadeCast, shadeSlope, type ShadeNow } from "../stage/shades";
+import { FLOOR, H, W } from "../stage/catalog";
+import { WALL_SHADE, wallSide, shadeAct, shadeFree, shadeCast, shadeSlope, type ShadeNow } from "../stage/shades";
 import type { Pane } from "../stage/shadesview";
 import type { ActorNow, Play } from "../stage/play";
 import type { Pose } from "../stage/rig";
@@ -19,30 +19,58 @@ export type TwinOf = (a: ActorNow, key: string, pose?: Pose, as?: string) => Twi
 
 // the darker of the two is kept, so an arm lying over a body is no darker than the body
 const DARK = new THREE.MeshBasicMaterial({ color: "#15131f", toneMapped: false, fog: false, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-function darken(t: Twin) { t.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = DARK; m.castShadow = m.receiveShadow = false; m.renderOrder = 3; m.frustumCulled = false; } }); }
+const MASK = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, fog: false, side: THREE.DoubleSide });
+type Sheet = { rt: THREE.WebGLRenderTarget; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; cam: THREE.OrthographicCamera; scene: THREE.Scene };
+const sheets = new WeakMap<object, Map<string, Sheet>>();
+/**
+ * All the shadows on one wall, or on the ground, as one soft sheet: the pressed bodies are photographed as a mask, and the
+ * mask is laid on with its edge blurred, more so the further from the feet. What is under it stays to be seen, and where
+ * two shadows cross it is no darker.
+ */
+function sheetOf(r: THREE.WebGLRenderer, wall: boolean, groups: THREE.Object3D[], k: number): THREE.Object3D {
+  let mine = sheets.get(r); if (!mine) sheets.set(r, (mine = new Map())); const id = wall ? "wall" : "ground"; let s = mine.get(id);
+  if (!s) {
+    const D = WALL - 0.42, zf = depthAt(FLOOR + 40), zn = depthAt(H + 160), u = pxAt(wall ? D : zf), x = 820 * u, top = wall ? 1500 * u : -zf, low = wall ? -0.3 : -zn;
+    const cam = new THREE.OrthographicCamera(-x, x, wall ? top : (low - top) / 2, wall ? low : (top - low) / 2, 0.1, 40);
+    if (wall) cam.position.set(0, 0, -D + 6); else { cam.position.set(0, 12, (top + low) / 2); cam.up.set(0, 0, -1); cam.lookAt(0, 0, (top + low) / 2); }
+    cam.updateMatrixWorld(true); const w = 820, h = Math.max(64, Math.min(1400, Math.round((w * Math.abs(top - low)) / (2 * x)))), rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 });
+    const geo = new THREE.PlaneGeometry(2 * x, Math.abs(top - low)), mat = new THREE.ShaderMaterial({
+      uniforms: { t: { value: rt.texture }, d: { value: new THREE.Vector2(1 / w, 1 / h) }, k: { value: 0.5 }, wall: { value: wall ? 1 : 0 } }, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+      vertexShader: "varying vec2 q; void main() { q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: "uniform sampler2D t; uniform vec2 d; uniform float k, wall; varying vec2 q; void main() { float s = 0.0, n = 0.0, r = mix(5.0, 3.0 + 9.0 * q.y, wall); for (int i = 0; i < 28; i++) { float f = float(i), g = sqrt((f + 0.5) / 28.0), a = f * 2.39996, w = 1.0 - 0.6 * g; s += w * texture2D(t, q + vec2(cos(a), sin(a)) * g * r * d).r; n += w; } gl_FragColor = vec4(0.012, 0.010, 0.026, k * s / n); }",
+    });
+    const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3; if (wall) mesh.position.set(0, (top + low) / 2, -D); else { mesh.rotation.x = -Math.PI / 2; mesh.position.set(0, 0.12, (top + low) / 2); }
+    mine.set(id, (s = { rt, mesh, cam, scene: new THREE.Scene() }));
+  }
+  s.scene.add(...groups); s.scene.updateMatrixWorld(true); const was = r.getRenderTarget(), alpha = r.getClearAlpha(), c = r.getClearColor(new THREE.Color());
+  r.setClearColor(0x000000, 1); r.setRenderTarget(s.rt); r.clear(); r.render(s.scene, s.cam); r.setRenderTarget(was); r.setClearColor(c, alpha); s.scene.clear();
+  s.mesh.material.uniforms.k.value = k; return s.mesh;
+}
+function darken(t: Twin, mat: THREE.Material) { t.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = mat; m.castShadow = m.receiveShadow = false; m.renderOrder = 3; m.frustumCulled = false; } }); }
 /** the group a flat copy lies in: `m` puts a point of the body (in world units from its feet) onto the surface */
 function laid(t: Twin, m: THREE.Matrix4): THREE.Group { const g = new THREE.Group(); t.outer.position.set(0, 0, 0); g.add(t.outer); g.matrixAutoUpdate = false; g.matrix.copy(m); g.matrixWorldNeedsUpdate = true; return g; }
 
-export function shades3(x: { pl: Play; indoor: boolean; fps: number; add: (o: THREE.Object3D) => unknown; twin: TwinOf; stands: ActorNow[]; first: string | undefined }): void {
+export function shades3(x: { pl: Play; indoor: boolean; fps: number; add: (o: THREE.Object3D) => unknown; twin: TwinOf; stands: ActorNow[]; first: string | undefined; r?: THREE.WebGLRenderer }): void {
   const { pl, indoor, fps, add, twin } = x, list = pl.shades; if (!list) return;
-  const cast = shadeCast(pl.layout.placed, indoor), ROW = FLOOR + 370;
+  const cast = shadeCast(pl.layout.placed, indoor), ROW = FLOOR + 370, soft = !!x.r?.render, all: THREE.Object3D[] = [];
   const one = (a0: ActorNow, s: ShadeNow | undefined, i: number, n: number, owned: boolean) => {
     const will = s && (n < 2 || i === 1) ? s : undefined, act = shadeAct(will?.does ?? "follow", s?.age ?? 0, fps, a0.pose), own = will && !["follow", "grow", "turn"].includes(will.does), a = { ...a0, face: (a0.face * act.turn) as 1 | -1 };
-    const t = twin(a, `~s${i}`, own ? act.pose : undefined, will?.like); if (!t) return; darken(t); const m = new THREE.Matrix4();
+    const t = twin(a, `~s${i}`, own ? act.pose : undefined, will?.like); if (!t) return; darken(t, soft ? MASK : DARK); const m = new THREE.Matrix4();
     if (cast.wall) {
-      const d = (a.x >= cast.lamp ? 1 : -1) * (i ? -1 : 1), to = owned ? Math.max(90, Math.min(W - 90, a.x + d * WALL_SHADE.dx)) + d * act.dx : a.x + act.dx, D = WALL - 0.42, k = WALL_SHADE.k * act.k * (pxAt(D) / pxAt(t.depth)), lift = (ROW - a.y) * pxAt(D);
+      const d = wallSide(cast, a.x, i, n), to = owned ? Math.max(90, Math.min(W - 90, a.x + d * WALL_SHADE.dx * (i ? 1.6 : 1))) + d * act.dx : a.x + act.dx, D = WALL - 0.42, k = WALL_SHADE.k * act.k * (pxAt(D) / pxAt(t.depth)), lift = (ROW - a.y) * pxAt(D);
       m.set(k, 0, 0, (to - W / 2) * pxAt(D), 0, k, 0, Math.max(0, lift) + 0.05, 0, 0, 0.004, -D, 0, 0, 0, 1);
     } else {
       const { sx, sy } = shadeSlope(cast, a.x, i, n, a.y, t.tall / pxAt(t.depth)), px = t.tall / pxAt(t.depth), tip = depthAt(rowOf(t.depth) + sy * px), sz = (t.depth - tip) / t.tall;
       m.set(act.k, sx * act.k, 0, t.x + act.dx * Math.sign(sx) * pxAt(t.depth), 0, 0.0004, 0, 0.09, 0, sz * act.k, 0.25, t.z, 0, 0, 0, 1);
     }
-    add(laid(t, m));
+    if (soft) all.push(laid(t, m)); else add(laid(t, m));
   };
   for (const a of x.stands) { const s = list.find((q) => q.who === a.who), n = s?.n ?? 1; for (let i = 0; i < n; i++) one(a, s, i, n, true); }
   const model = x.stands[0] ?? pl.actors.find((a) => !a.thingPx); if (model) for (const s of list) if (!s.who) {
     const px = s.x ?? shadeFree(x.stands), who = s.like ?? x.first ?? model.who;
     one({ ...model, who, x: px, y: ROW, spot: "center", face: px > W / 2 ? -1 : 1, layer: "floor", held: null } as ActorNow, { ...s, does: s.does === "follow" ? "still" : s.does }, 0, 1, false);
   }
+  if (all.length) add(sheetOf(x.r!, cast.wall, all, cast.wall ? 0.5 : 0.62));
 }
 
 /** still water before somebody's feet shows them, lying towards us on the surface */
