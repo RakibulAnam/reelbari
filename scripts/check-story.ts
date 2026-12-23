@@ -264,7 +264,7 @@ const main = async () => {
   const shelf = [synth(0, ["horror"]), synth(1, ["horror", "mystery"]), synth(2, ["mystery"]), synth(3, ["comedy"]), synth(4, ["family"])];
   const badOnes = shelf.map((s) => lib.stockProblems(s)).filter((w) => w.length);
   ok(!badOnes.length, `the made-up scripts pass the stock's rules ${JSON.stringify(badOnes)}`);
-  const spoilt = structuredClone(shelf[0]); spoilt.sections[1].items[1].who = "nobody"; spoilt.sections[2].items.at(-1)!.text = "আমার 5 টাকা চাই এখনই দাদু";
+  const spoilt = structuredClone(shelf[0]); (spoilt.sections[1].items[1] as { who?: string }).who = "nobody"; spoilt.sections[2].items.at(-1)!.text = "আমার 5 টাকা চাই এখনই দাদু";
   const other = structuredClone(shelf[1]); for (const i of other.sections.flatMap((x) => x.items)) if (i.kind === "line" && more.includes(i.text!)) i.text = i.text!.split(" ").reverse().join(" ").replace(/[।,?]/g, "");
   ok(lib.stockProblems(spoilt).length >= 2 && lib.readStock([JSON.stringify(shelf[0]), `\`\`\`json\n${JSON.stringify([{ ...shelf[0], id: "S30-950", title: "অন্য নাম" }, other])}\n\`\`\``]).good.map((s) => s.id).join() === `${shelf[0].id},${other.id}`, "an unknown doer and a digit are refused, a twin is left out, fences are read through");
 

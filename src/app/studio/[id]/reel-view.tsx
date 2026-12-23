@@ -197,7 +197,7 @@ export function ReelView({ projectId, initialTimeline, initialReel, initialChang
       <p className="mt-1 text-[17px] text-muted-foreground">
         {voice === "recording" ? t("প্রায় তৈরি, এখন কণ্ঠ রেকর্ড হচ্ছে।", "Almost ready: the voices are being recorded now.") : t("রিল তৈরি। দেখুন, তারপর ডাউনলোড করুন।", "Your reel is ready. Watch it, then download it.")}
       </p>
-      <div className="mt-6 grid gap-7 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+      <div className={cn("mt-6 grid gap-7 lg:items-start", timeline.aspectRatio === "16:9" ? "lg:grid-cols-[minmax(0,1fr)_400px]" : "lg:grid-cols-[calc(40.5vh+2.5rem)_minmax(0,560px)] lg:gap-10")}>
         <div className="relative min-w-0 rounded-[24px] bg-screen p-3 sm:p-5 lg:sticky lg:top-20">
           {device ? <DeviceRender key={device} renderId={device} title={timeline.title} canAskServer={serverRenders} onServer={() => void download("server")} onClose={closeDevice} onRefunded={refunded} />
             : <VideoPreview timeline={timeline} watermark={watermark} appName={appName} maxDurationSec={previewCap} />}
@@ -239,7 +239,7 @@ export function ReelView({ projectId, initialTimeline, initialReel, initialChang
 
           {reel.versions.length > 1 ? (
             <section aria-label={t("সংস্করণ", "Versions")} className={box}>
-              {fresh ? <p role="status" className="mb-3 text-[17px] font-bold text-ink">{t("নতুন ভিডিও তৈরি। আগেরটাও আছে, দুটোই দেখুন।", "The new version is ready. The old one is still here: watch both.")}</p> : null}
+              {fresh ? <p role="status" className="mb-3 text-[17px] font-bold text-ink">{reel.versions.length > 2 ? t("নতুন ভিডিও তৈরি। আগেরগুলোও আছে, মিলিয়ে দেখুন।", "The new version is ready. The older ones are still here, so you can compare.") : t("নতুন ভিডিও তৈরি। আগেরটাও আছে, দুটোই দেখুন।", "The new version is ready. The old one is still here: watch both.")}</p> : null}
               <div className="flex flex-wrap items-center gap-2">
                 {reel.versions.map((v) => (
                   <button key={v.n} type="button" onClick={() => void show(v.n)} aria-pressed={v.n === shown} disabled={!!device || voice === "recording"}

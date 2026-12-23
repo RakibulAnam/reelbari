@@ -32,7 +32,7 @@ export const UNIT = {
   // a triangular prism: the roof of a house, ridge along x at height 1, eaves at y 0 from z -0.5 to 0.5
   gable: (() => {
     const sh = new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]);
-    return new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, steps: 1 }).rotateY(Math.PI / 2).translate(-0.5, 0, 0).toNonIndexed();
+    return new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, steps: 1 }).rotateY(Math.PI / 2).translate(-0.5, 0, 0); // extruded shapes have no index already
   })(),
   /** a leaf or a frond: a flat blade from the origin out along +z */
   blade: new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5).toNonIndexed(),
@@ -145,7 +145,7 @@ export type Builder = (m: Mold, u: PartUse, c: BCtx) => { sway?: number; spin?: 
 /** a seeded number 0..1 for draw `i` of this use (as the 2D parts' rv) */
 export const rv = (u: PartUse, i: string | number) => rand(Math.floor(fin(u.v, 0.5) * 4294967295), i);
 export const pick = <T,>(u: PartUse, i: string, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(rv(u, i) * list.length))];
-export const optS = (u: PartUse, k: string, d: string) => { const v = u.o?.[k]; return typeof v === "string" && v ? v : d; };
+export const optS = (u: PartUse | undefined, k: string, d: string) => { const v = u?.o?.[k]; return typeof v === "string" && v ? v : d; };
 
 // trees: every species is a trunk and a crown, sized in metres, with its own silhouette
 const palmFronds = (m: Mold, u: PartUse, top: [number, number, number], n: number, len: number, droop: number, col: string, col2: string) => {

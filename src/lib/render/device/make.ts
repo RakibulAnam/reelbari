@@ -22,7 +22,7 @@ export type State =
   | { step: "failed"; message: string; /** what our server says about it: another try, the credit back, or a person will look */ outcome: "retry" | "refunded" | "held" };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const text = (e: unknown) => (e instanceof Error ? (e.name === "ChunkLoadError" ? `ChunkLoadError: ${e.message}` : e.message) : String(e));
 
 /** An answer of ours that a second try will not change (signed out, the reel is gone, its day is over). */
 export class Refused extends Error { constructor(public status: number, message: string) { super(message); } }

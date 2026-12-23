@@ -74,7 +74,10 @@ export function DeviceRender({ renderId, title, canAskServer, onServer, onClose,
   const refunded = state.step === "failed" && state.outcome === "refunded";
   useEffect(() => { if (refunded) onRefunded(); }, [refunded, onRefunded]);
 
-  const again = useCallback(() => setRun((n) => n + 1), []);
+  // the drawing code itself did not arrive (we put out a new version while this page was open): only a fresh page has
+  // the new one, and the work goes on there by itself
+  const stale = state.step === "failed" && /ChunkLoadError|Loading (CSS )?chunk|dynamically imported module/i.test(state.message);
+  const again = useCallback(() => { if (stale) location.reload(); else setRun((n) => n + 1); }, [stale]);
   async function share() {
     if (!file) return;
     const f = new File([file], fileName(title), { type: "video/mp4" });

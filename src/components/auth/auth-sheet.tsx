@@ -29,13 +29,17 @@ export function AuthSheet({
 }) {
   const { t } = useSay();
   const dialog = useRef<HTMLDivElement>(null);
+  // the page gives a new onClose each time it draws: read here, so that the focus moves once, when the sheet opens,
+  // and never away from a box somebody is typing in
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     const timer = setTimeout(() => dialog.current?.querySelector<HTMLElement>("button[type=button]:not([data-close])")?.focus(), 60);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") close.current();
       if (e.key === "Tab" && dialog.current) {
         const f = dialog.current.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input");
         if (f.length === 0) return;
@@ -58,7 +62,7 @@ export function AuthSheet({
       document.body.style.overflow = "";
       prev?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

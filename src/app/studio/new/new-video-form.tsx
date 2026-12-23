@@ -279,7 +279,7 @@ export function NewVideoForm({
         <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={!restored || (from === "script" && !ready)}>
           <Sparkles className="h-4 w-4" /> {from === "genre" ? t("গল্প দেখান", "Show me a story") : isScript && idea.ok ? t("স্ক্রিপ্ট সাজান", "Prepare my script") : t("স্ক্রিপ্ট লিখুন", "Write my script")}
         </Button>
-        <p className="mt-3 text-[15px] text-muted-foreground">{signedIn ? t("এটা ফ্রি। আগে স্ক্রিপ্ট পড়বেন, তারপর রিল।", "This is free. You read the script first; the reel comes after.") : t("এটা ফ্রি। এরপর সাইন ইন করতে হবে, আপনার লেখা থেকে যাবে।", "This is free. Next you sign in; what you wrote stays.")}</p>
+        <p className="mt-3 text-[15px] text-muted-foreground">{from === "script" && !topic.trim() ? t("শুরু করতে ওপরের বাক্সে স্ক্রিপ্ট বা এক লাইনের আইডিয়া লিখুন। ", "To begin, write a script or a one-line idea in the box above. ") : null}{signedIn ? t("এটা ফ্রি। আগে স্ক্রিপ্ট পড়বেন, তারপর রিল।", "This is free. You read the script first; the reel comes after.") : t("এটা ফ্রি। এরপর সাইন ইন করতে হবে, আপনার লেখা থেকে যাবে।", "This is free. Next you sign in; what you wrote stays.")}</p>
       </div>
       <AuthSheet
         open={authOpen}
