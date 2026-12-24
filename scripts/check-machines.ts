@@ -13,7 +13,7 @@ import { worldAt } from "../src/remotion/world";
 import { machineOf, NOUNS, attrsOf } from "../src/remotion/world/kits";
 import { machineItems } from "../src/remotion/world/kits/view";
 import { worldIn } from "../src/remotion/world/read";
-import { vehicleParts } from "../src/lib/studio/builds";
+import { machinesFor, vehicleParts } from "../src/lib/studio/builds";
 
 let ok = 0; const bad: string[] = [], is = (c: boolean, what: string) => { if (c) ok++; else bad.push(what); };
 /** things no list has, in both languages */
@@ -47,4 +47,8 @@ is(attrsOf("a flying car").on === "air" && attrsOf("six-legged walking machine")
 for (const w of ["small wooden boat", "small wooden country boat", "ship", "raft of logs", "canoe", "kayak", "dinghy", "lifeboat", "fishing trawler", "gondola", "ছোট কাঠের নৌকা", "জাহাজ", "ভেলা"]) { const a = attrsOf(w), m = machineOf({ id: "m", what: w }); is(a.on === "water" && !a.wheels && !m.parts.some((q) => /^w\d|wheel/.test(q.id)), `${w}: ${a.on}, ${a.wheels} wheels`); }
 for (const w of ["strange machine", "old contraption", "a pod", "walking machine with six legs and two arms"]) is(attrsOf(w).wheels === 0, `${w}: wheels nobody asked for`); is(attrsOf("walking machine with six legs and two arms").legs === 6 && attrsOf("a delivery vehicle").wheels === 4, "legs or wheels are miscounted");
 for (const what of ["small wooden country boat", "raft", "canoe", "cargo ship", "strange machine", "purple contraption"]) { const j = JSON.stringify(vehicleParts(what, "#d8743a")); is(!j.includes("label") && !what.split(" ").some((q) => q.length > 3 && j.includes(q)), `${what}: wears its name`); is(!vehicleParts(what, "#d8743a").parts.some((q) => q.shape === "ball" && q.size[2] === 5 && q.at[1] === q.size[1] / 2), `${what}: a stand-in with wheels`); }
+// a board under an arm is no ride, and whoever sits on the sand beside it is on no wave
+{ const t = (shot: string) => ({ characters: [{ id: "maya", name: "Maya" }, { id: "leo", name: "Leo" }], things: [], scenes: [{ shot }] }) as never, st = (world: object) => ({ sets: [{ pieces: [] }], shots: [{ actors: { maya: [], leo: [] }, world }] }) as never, run = (see: string, world: object) => (machinesFor(st(world), t(see)) as never as { shots: { world: { place?: { ground: string }; supports?: { who: string }[]; assemblies?: unknown[] } }[] }).shots[0].world;
+  const a = run("The beach. Maya stands with her surfboard. Leo sits on the sand.", { place: { shell: "open", ground: "sand", marks: [], fill: [] } }); is(a.place?.ground === "sand" && !a.supports?.length && !a.assemblies?.length, "a surfboard in the hand floods the beach");
+  const b = run("Maya stands on her surfboard. Leo sits on the sand.", { place: { shell: "open", ground: "sand", marks: [], fill: [] } }); is(!!b.supports?.some((q) => q.who === "maya") && !b.supports?.some((q) => q.who === "leo"), "Leo surfs from the sand"); }
 console.log(`machines: ${ok} ok, ${bad.length} failed (${all.length} machines)`); for (const b of [...new Set(bad)].slice(0, 40)) console.log(`  FAILED ${b}`); process.exit(bad.length ? 1 : 0);

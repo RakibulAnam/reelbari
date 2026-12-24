@@ -136,7 +136,7 @@ export function readTravel(raw: unknown): Travel | null {
 }
 
 /** how many times its size a carrier is drawn alone in the picture, so that people of every width fit on it (figure/ride.ts ROOM) */
-export const RIDE_BIG: Partial<Record<Carrier, number>> = { rickshaw: 1.08, cycle: 0.98, motorbike: 1.0, cng: 1.32, car: 1.42, bus: 0.86, boat: 0.94, launch: 0.8, train: 0.85 };
+export const RIDE_BIG: Partial<Record<Carrier, number>> = { rickshaw: 1.08, cycle: 0.98, motorbike: 1.0, cng: 1.62, car: 1.42, bus: 0.86, boat: 0.94, launch: 0.8, train: 0.85 };
 /** every vehicle of the picture, the one in front first */
 /** the seed a road is drawn from: where the story's vehicles stand still it is one place, the same at every cut */
 export const roadSeed = (tr: Travel, own: number, reel: number | undefined): number => (tr.told && tr.stands ? (reel ?? 0) + 7 : own);
