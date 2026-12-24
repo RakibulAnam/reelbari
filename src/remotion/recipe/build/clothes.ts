@@ -12,7 +12,7 @@ export const hangOf = (g: Garment, sari: boolean): Hang => (sari ? "sari" : /lun
 /** how much wider than the seat the cloth is at share `t` of the legs */
 export function spread(way: Hang, flare: number, t: number): number {
   const f = clamp(flare, 0, 1.2); if (way === "bell") return 1 + (0.06 + 0.52 * f) * smooth(0, 1, t * 0.9 + 0.1) * t;
-  if (way === "straight") return 1 + 0.16 * Math.min(1, f) * t; if (way === "sari") return 1 - 0.05 * Math.sin(Math.PI * Math.min(1, t * 1.2)) + 0.05 * t;
+  if (way === "straight") return 1 + 0.08 * Math.min(1, f) * t; if (way === "sari") return 1 - 0.05 * Math.sin(Math.PI * Math.min(1, t * 1.2)) + 0.05 * t;
   return 1 - 0.04 * t;
 }
 /** cloth that wraps a body lets its feet stand no further apart than this, a share of the height between them */
@@ -22,8 +22,6 @@ export type Fold = { id: string; rings: Ring[]; dark: number };
 /** (flat styles draw a strip a little inside the cloth, so that it never looks out past its edge; a solid one lies on it) */
 export const lies = (solid: boolean, H: number) => (r: Ring): number => (solid ? 0.002 * H : -0.02 * Math.min(r.rx, r.rz));
 /** what is seen of the folding, as strips on the cloth's own rings: `rings` runs from the waist to the hem (bones that point down have their x the other way) */
-/** the folds of a skirt, a sari and a lungi: off until view.ts leaves `mark`s of a skirt out while it is laid round folded legs (they hang in the air beside somebody who kneels). Then: true */
-export const SKIRT_FOLDS: boolean = false;
 export function folds(way: Hang, rings: readonly Ring[], off: (r: Ring) => number): Fold[] {
   const low = rings.filter((r) => /^k/.test(r.bone)); if (low.length < 2) return [];
   const strip = (id: string, a: number, w0: number, w1: number, dark: number, list: readonly Ring[] = low): Fold => ({ id, dark, rings: list.map((r, i) => { const w = mix(w0, w1, i / Math.max(1, list.length - 1)), s = /^k/.test(r.bone) ? -1 : 1; return { ...r, rx: r.rx + off(r), rz: r.rz + off(r), arc: (s < 0 ? [-a - w, -a + w] : [a - w, a + w]) as [number, number] }; }) });

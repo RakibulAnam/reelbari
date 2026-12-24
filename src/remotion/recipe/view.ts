@@ -112,12 +112,12 @@ function piecesOf(shape: Shape, f: Frame, v: View, o: View = v): { polys: P2[][]
  * over the thighs and the shins, as far down as it is long, and the feet look out from under it.
  */
 export const lapped = (f: Frame): boolean => f.body.form === "upright" && !!f.body.skirt.len && (!!f.kneels || (f.settle > 0.5 && f.post === "ground"));
-function lapOf(rings: readonly Ring[], f: Frame, v: View): P2[][] {
+function lapOf(rings: readonly Ring[], f: Frame, v: View, shirt = false): P2[][] {
   const b = f.body, long = rings.reduce((m, r) => { const k = /^k(\d)/.exec(r.bone); return k ? Math.max(m, (Number(k[1]) + r.y / (b.skirt.len / 4)) / 4) : m; }, 0), legs = f.limbs.filter((q) => q.limb.use === "leg" && q.limb.seg.length === 2); if (legs.length < 2 || long < 0.15) return [];
   // (never shorter than the thighs: sitting low, a short one is pulled over the knees. A shirt over trousers lies on the lap only)
-  const reach = b.parts.some((p) => p.what === "leg-cloth") ? Math.min(0.3, long) : Math.max(0.56, Math.min(0.94, long)), knee = Math.min(0.5, reach), on = (q: (typeof legs)[number], t: number): P3 => { const x = Math.min(1.999, t * 2), i = Math.floor(x), A = q.points[i], B = q.points[i + 1]; return [0, 1, 2].map((m) => mix(A[m], B[m], x - i)) as P3; };
-  const disc = (p: P3, r: number): P2[] => { const q = project(p, v); return TURN.filter((_, i) => i % 2 === 0).map((a) => [q.x + Math.sin(a) * r, q.y + Math.cos(a) * r] as P2); }, room = (q: (typeof legs)[number], t: number) => disc(on(q, t), mix(q.limb.r0, q.limb.r1, t) * 1.22 + 0.008 * b.H);
-  const waist = ringPoints({ bone: "s0", y: 0, rx: b.girth(0.05).rx * 1.03, rz: b.girth(0.05).rz * 1.03, cz: b.girth(0.05).cz }, 18).map((p) => { const q = project(at(f.bones.s0, p), v); return [q.x, q.y] as P2; }), all: P2[][] = [hull([...waist, ...legs.flatMap((q) => room(q, 0.04))])];
+  const reach = shirt ? Math.min(f.kneels || f.post === "sit" ? 0.5 : 0.24, long) : b.parts.some((p) => p.what === "leg-cloth") ? Math.min(0.3, long) : Math.max(0.56, Math.min(0.94, long)), knee = Math.min(0.5, reach), on = (q: (typeof legs)[number], t: number): P3 => { const x = Math.min(1.999, t * 2), i = Math.floor(x), A = q.points[i], B = q.points[i + 1]; return [0, 1, 2].map((m) => mix(A[m], B[m], x - i)) as P3; };
+  const disc = (p: P3, r: number): P2[] => { const q = project(p, v); return TURN.filter((_, i) => i % 2 === 0).map((a) => [q.x + Math.sin(a) * r, q.y + Math.cos(a) * r] as P2); }, room = (q: (typeof legs)[number], t: number) => disc(on(q, t), Math.max(mix(q.limb.r0, q.limb.r1, t) * 1.22 + 0.008 * b.H, /* (cloth round stick legs is still cloth) */ b.recipe.build ? mix(0.05, 0.032, t) * b.H : 0));
+  const waist = ringPoints({ bone: "s0", y: 0, rx: b.girth(0.05).rx * 1.03, rz: b.girth(0.05).rz * 1.03, cz: b.girth(0.05).cz }, 18).map((p) => { const q = project(at(f.bones.s0, p), v); return [q.x, q.y] as P2; }), all: P2[][] = [hull([...waist, /* (the seat is round) */ ...(b.recipe.build && (f.kneels || f.post === "sit") ? disc(at(f.bones.s0, [0, -0.45 * b.girth(0.05).rz, b.girth(0.05).cz ?? 0]), b.girth(0.05).rz * 0.7) : []), ...legs.flatMap((q) => room(q, 0.04))])];
   for (const q of legs) { all.push(hull([...room(q, 0), ...room(q, knee)])); for (let t = 0.5; t < reach - 0.01; t += 0.15) all.push(hull([...room(q, t), ...room(q, Math.min(reach, t + 0.15))])); }
   // the sheet between the two legs
   all.push(hull(legs.flatMap((q) => [...room(q, 0), ...room(q, knee)]))); if (reach > 0.6) all.push(hull(legs.flatMap((q) => [...room(q, 0.5), ...room(q, f.kneels ? (q.limb.id === f.kneels ? reach : 0.62) : reach)])));
@@ -139,24 +139,30 @@ function facing(shape: Shape, f: Frame, v: View): number | null {
 const GONE = -0.45;
 /** Everything a frame shows, group by group from the back to the front; within a group from the skin outwards. The face goes on the "head" group (or "torso" when the body is the head). */
 export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
-  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright", lap = lapped(f), real = !!v.real && up;
+  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright", /* (on a chair too the cloth lies over the thighs and falls from the knees) */ lap = lapped(f) || (up && !!b.recipe.build && !!b.skirt.len && f.post === "sit" && f.settle > 0.5), real = !!v.real && up;
   // which part lies over which is asked level with the body: from high above, the top of a hanging arm is nearer to the lens than the chest beside it and still not before it
   const o: View = real && f.post !== "lie" ? { yaw: v.yaw } : v, far = new Set<Piece>();
   // from behind the neck stands before the chin: the skull ends at the nape there
   const hz = real && !b.head.onBody ? project(way(f.bones.head, [0, 0, 1]), { yaw: v.yaw }).z : 1, neckTop = hz < -0.55 && f.bones.n0 ? into(f.bones.head, at(f.bones.n0, [0, b.neck.seg, 0]))[1] / b.head.h : -1;
   // (never higher than the neck goes into it: a big round head would hang in the air)
   const nape = hz < -0.55 ? Math.max(mix(1, 0.5, clamp((-0.55 - hz) / 0.3)), Math.min(1, -neckTop + 0.12)) : 1;
+  // a long shirt goes over the lap as a skirt does: its trunk as it is, its tails along the thighs, and the strips that mark folds and slits are left out
+  const tails = (s: Shape): s is Extract<Shape, { kind: "loft" }> => lap && !!b.recipe.build && s.kind === "loft" && s.rings.some((r) => /^k\d/.test(r.bone)), shirt = b.parts.some((p) => p.group === "torso" && p.what === "garment" && tails(p.shape));
   for (const part of b.parts) {
+    if (tails(part.shape) && part.what === "mark") continue;
+    // the knot of a lungi is under the lap then; and a beard is not seen from behind
+    if (b.recipe.build && ((lap && part.group === "skirt" && part.what === "worn") || (hz < -0.55 && part.what === "beard"))) continue;
     if (part.of?.list === "carried" && f.hidden.has(`carried${part.of.i}`)) continue;
-    const side = real && (part.group === "head" || part.group === "torso") ? facing(part.shape, f, v) : null; if (side !== null && side < GONE && part.what !== "hair" && part.what !== "ear") continue;
+    const side = real && (part.group === "head" || part.group === "torso") ? facing(part.shape, f, v) : null; if (side !== null && side < GONE && part.what !== "hair" && !(part.what === "worn" && part.mat === "hair") && part.what !== "ear") continue;
     const q = piecesOf(nape < 1 && part.what === "head" && part.shape.kind === "loft" && !part.shape.rings[0].dir ? { ...part.shape, rings: part.shape.rings.filter((r) => r.y > -nape * b.head.h) } : part.shape, f, v, o); if (lap && part.group === "skirt" && part.what === "garment" && part.shape.kind === "loft" && !part.shape.rings.some((r) => r.arc)) { const l = lapOf(part.shape.rings, f, v); if (l.length) q.polys = l; }
+    if (part.group === "torso" && part.what === "garment" && tails(part.shape)) { const own = piecesOf({ ...part.shape, rings: part.shape.rings.filter((r) => !/^k\d/.test(r.bone)) }, f, v, o); q.polys = part.shape.rings.some((r) => r.arc) ? own.polys : [...own.polys, ...lapOf(part.shape.rings, f, v, true)]; q.behind = own.behind; q.z = own.z; }
     if (!q.polys.length && !q.behind?.length) continue;
     // a ponytail or a braid that hangs down the far side of them hangs behind the back, not over the mouth
     const plait = real && part.group === "head" && part.shape.kind === "loft" && part.shape.rings[0].bone.startsWith("pony.") && q.z < project(f.bones.head.p, o).z - 0.02 * b.H;
     const g = plait ? "tail" : part.group === "held" ? `held${part.shape.kind === "solid" ? part.shape.bone : part.shape.rings[0].bone}` : part.group;
     const add = (name: string, p: Piece) => (m.get(name) ?? m.set(name, []).get(name)!).push(p);
-    if (q.behind?.length) add(g === "skirt" ? "skirt-behind" : g, { part, polys: q.behind, z: q.z, behind: true });
-    if (q.polys.length) { const p: Piece = { part, polys: q.polys, z: q.z }; if (side !== null && side < 0 && part.what !== "hair") far.add(p); add(g, p); }
+    /* (long hair that falls down the back hangs behind the neck and the shoulders too) */ if (q.behind?.length) add(g === "skirt" ? "skirt-behind" : b.recipe.build && up && g === "head" && part.what === "hair" ? "tail" : g, { part, polys: q.behind, z: q.z, behind: true });
+    if (q.polys.length) { const p: Piece = { part, polys: q.polys, z: q.z }; if (side !== null && side < 0 && part.what !== "hair") far.add(p); add(side !== null && side < 0 && part.what === "worn" && part.mat === "hair" ? "tail" : g, p); }
   }
   const torso = project(f.bones[`s${Math.floor(b.spine.n / 2)}`].p, o).z, head = project(f.bones.head.p, o).z, size = b.girth(0.5);
   // an arm that works below the chin is in front of the chest and behind the face, however short the neck
@@ -166,7 +172,8 @@ export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
     if (name === "torso") return torso;
     if (name === "head") return Math.max(head, torso + 0.001 * b.H) + (up ? 0.002 * b.H : 0);
     if (name === "skirt-behind") return torso - 0.03 * b.H;
-    if (name === "skirt" && lap) return torso + 0.0035 * b.H;
+    if (shirt && (f.kneels || f.post === "sit") && (name === "skirt" || name === f.kneels)) return torso - 0.0005 * b.H;
+    if (name === "skirt" && lap) return torso + (/* (hands rest on a seated lap) */ f.post === "sit" ? 0.0012 : 0.0035) * b.H;
     if (name === "skirt") return torso - 0.0015 * b.H + (f.settle > 0.5 ? 0.001 : 0);
     if (name === "barrel") return torso - 0.05 * b.H;
     // the knee in front of somebody down on one knee is over the hem of what they wear, when it has trousers of its own
@@ -177,7 +184,7 @@ export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
     if (name.startsWith("arm")) { const l = b.limbs.find((q) => q.id === name)!, tip = project(f.bones[`${name}.e`].p, o).z, near = project(f.bones[`${name}.0`].p, o).z; const front = Math.max(tip, near); /* (seen from behind, hands that are before the belly are behind the back) */ if (real && Math.cos(rad(v.yaw)) < -0.2 && f.bones[`${name}.e`].p[2] > f.bones[`s${Math.floor(b.spine.n / 2)}`].p[2] + size.rz * 0.35 && hands(name) < chin && Math.abs(project(f.bones[`${name}.e`].p, o).x - project(f.bones[`s${Math.floor(b.spine.n / 2)}`].p, o).x) < (/* a forearm that goes up across the chest */ f.bones[`${name}.e`].p[1] > (f.bones[`${name}.1`]?.p[1] ?? 9) ? 1 : 0.62) * Math.hypot(size.rx * Math.cos(rad(v.yaw)), size.rz * Math.sin(rad(v.yaw)))) return torso - 0.004 * b.H; return l.kind === "wing" && !up ? (l.side < 0 ? torso + size.rx : torso - size.rx) : front > torso + size.rz * 0.35 ? (up && !b.head.onBody && hands(name) < chin ? torso + (faceZ - torso) * mix(0.5, 0.9, clamp((front - torso) / b.H)) : Math.max(front, head + 0.004 * b.H)) : Math.min(front, torso - 0.004 * b.H); }
     if (name.startsWith("held")) { const i = name.endsWith(".1") ? 1 : name.endsWith(".0") ? 0 : -1; if (i < 0) return head + 0.02; const g = f.joints.graspers[Math.min(i, f.joints.graspers.length - 1)]; return Math.max(project(g.at, o).z, torso) + 0.003; }
     if (name === "back") { const c = Math.cos(rad(v.yaw)); return c >= 0 ? torso - 0.02 * b.H - (up ? 0.03 : 0) : torso + size.rz; }
-    if (name === "tail" && real) return torso - 0.06 * b.H;
+    if (name === "tail" && (real || (b.recipe.build && up))) return torso - 0.06 * b.H;
     if (name === "tail") return z > torso + size.rx ? z : torso - 0.05 * b.H;
     if (name.startsWith("wing")) return name === "wing0" && !up ? torso + size.rx * 1.2 : torso - 0.05 * b.H;
     return z;

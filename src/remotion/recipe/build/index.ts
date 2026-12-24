@@ -43,7 +43,7 @@ export function bodyFor(style: BodyStyle | undefined, r: Recipe, who: Who, _cast
 }
 /** nobody is built exactly like the table: a little broader or narrower in the shoulders, the hips and the limbs, by their own seed */
 function own1(b: BuildSpec, r: Recipe, who: Who): BuildSpec {
-  if (!who.person) return b; const dr = drawOf(`${r.seed}|${r.says}|build`), k = who.age === "toddler" || who.age === "child" ? 0.6 : 1, by = (id: string, m: number) => 1 + (dr(id) - 0.5) * 2 * m * k, up = by("shoulders", 0.075), low = by("hips", 0.05), limb = by("limbs", 0.09), chest = b.hipY + (b.trunk[b.trunk.length - 1][0] - b.hipY) * 0.5;
+  if (!who.person) return b; const dr = drawOf(`${r.seed}|${r.says}|build`), k = who.age === "toddler" || who.age === "child" ? 0.6 : 1, by = (id: string, m: number) => 1 + (dr(id) - 0.5) * 2 * m * k, up = by("shoulders", b.style === "clay" ? 0.15 : 0.075), low = by("hips", b.style === "clay" ? 0.07 : 0.05), limb = by("limbs", b.style === "clay" ? 0.16 : 0.09), chest = b.hipY + (b.trunk[b.trunk.length - 1][0] - b.hipY) * 0.5;
   return { ...b, shoulderX: b.shoulderX * up, trunk: b.trunk.map(([y, x, z, c], i, l) => [y, x * (i > l.length - 3 ? 1 : mix(low, up, clamp((y - b.hipY) / (chest - b.hipY)))), z * (i > l.length - 3 ? 1 : (1 + low) / 2), c] as const), arm: b.arm.map(([t, x, z, c]) => [t, x * limb, z * limb, c] as const) };
 }
 function fold(style: BodyStyle, r: Recipe, who: Who, beast: boolean): Recipe {
