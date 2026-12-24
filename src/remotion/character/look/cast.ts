@@ -149,6 +149,8 @@ export function lookClashes(cast: readonly LookRecord[]): { a: string; b: string
 const GENRE = new Set(["king_robe", "queen_gown", "prince", "princess", "wizard_robe", "witch_robe", "jinn_robe", "angel", "superhero", "astronaut", "petni_white", "armour_lite", "pirate", "space_jumpsuit"]);
 /** everyday clothes that belong to one period: what an ordinary person of that time wore (never a uniform or a role) */
 const ERA_EVERYDAY = new Set(["bellbottom", "safari_suit", "baggy_y2k", "dhoti_panjabi", "babu_colonial", "jama_mughal", "peshwaz", "tunic_medieval", "toga", "victorian_suit", "victorian_dress", "kurti_jeans", "space_jumpsuit", "lungi_kaachha", "saree_tucked"]);
+/** what an ordinary person wears in a country that is not named, or not Bangladesh: no uniform, nothing for one weather or one sport */
+const ANY_EVERYDAY = new Set(["tshirt_jeans", "tshirt_shorts", "check_shirt_pant", "shirt_pant", "hoodie_jeans", "dress_modern", "cardigan_trousers", "blouse_skirt", "jumper_jeans", "polo_chinos", "leggings_top", "sundress", "farm_jeans", "tracksuit"]);
 const ORDINARY = new Set(["everyman", "everywoman", "hero", "heroine", "sidekick", "uncle", "aunt", "father", "mother", "sibling_brother", "sibling_sister", "college_student", "teen", "clerk"]);
 const RELIGIOUS_FACE: FacialHair[] = ["beard_long"];
 const DEFAULT_HAIR: Record<Gender, Partial<Record<AgeBand, HairStyle[]>>> = {
@@ -195,6 +197,10 @@ function chooseCostume(c: Ctx, rnd: Rnd): CostumeRow {
   if (c.eraGiven && ORDINARY.has(c.a.id)) {
     const eraRows = COSTUMES.filter((row) => ERA_EVERYDAY.has(row.id) && ok(row));
     if (eraRows.length && rnd("era_costume") < 0.65) return pickOf(eraRows, rnd("era_costume_id"));
+  }
+  if (c.eraGiven && ORDINARY.has(c.a.id) && !["bd", "south_asia"].includes(c.culture)) {
+    const rows = COSTUMES.filter((row) => ANY_EVERYDAY.has(row.id) && ok(row));
+    if (rows.length) return pickOf(rows, rnd("any_country"));
   }
   // a village person: lungi, sari, tucked cloth before trousers
   if (c.r.wants.village) {

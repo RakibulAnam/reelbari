@@ -19,6 +19,9 @@ import { bodyOf } from "../src/remotion/stage/styles/figure/late";
 import { recipeFor } from "../src/remotion/stage/styles/figure/where";
 import { shotFrame } from "../src/remotion/stage/shotframe";
 import { timed, worldOf, type Worldly } from "../src/remotion/stage/carry";
+import { contactsFor } from "../src/remotion/stage/contact";
+import { SceneTimelineSchema } from "../src/remotion/schema";
+import { computeTimelineMeta } from "../src/remotion/meta";
 
 let n = 0; const bad: string[] = [];
 const ok = (v: unknown, what: string) => { n++; if (!v) bad.push(what); };
@@ -161,6 +164,11 @@ let miss = 0, held = 0;
   const brings = worldOf({ world: { forces: [{ ...front, carries: { medium: "water", surface: { kind: "waves", mat: "water", A: 0.8, L: 10 } } }] } } as never)!; ok(W.worldAt(brings, { sec: 2, dur: 5 }).surfaces.length === 0 && brings.forces!.length === 1, "the waves a front carries do not lie on the street before it is there");
   // what breaks breaks when it gets there; what no force reaches stays as it was written
   const evs = [{ kind: "collapse", on: "hut", t: 0.02, d: 0.3 }, { kind: "grow", on: "seed", t: 0.4, d: 0.3 }] as never, at = (id: string): P3 | null => (id === "hut" ? [2, 0, 0] : null), late = timed(evs, { forces: [front] } as never, 5, at)!; ok(late[0].t > 0.1 && late[0].t < 0.95 && Math.abs(late[0].t * 5 - W.arrive(W.inSeconds(front as never, 5), [2, 0, 0])) < 1e-9 && late[1].t === 0.4, `the hut falls when the wave is there (${late[0].t.toFixed(2)})`); ok(timed(evs, {}, 5, at) === evs, "without a force every event stays");
+  // and it is heard when it is seen: the sound bus and the picture have one time for the fall, and a wave that comes later makes both later
+  { const reel = (t: number) => SceneTimelineSchema.parse({ title: "x", template: "halftoneComic", gen: 2, language: "en", theme: {}, fps: 30, characters: [{ id: "a", name: "A", gender: "male", age: "adult" }], scenes: [{ id: "s1", headline: "x", voiceover: "The water comes down the street.", durationSec: 5 }],
+      staging: { sets: [{ place: "outdoor", light: "day", wall: "#f3e6c8", floor: "#a9a39a", backdrop: "city", pieces: [{ id: "hut1", kind: "hut", x: 70 }] }], shots: [{ set: 0, actors: { a: [{ t: 0, at: "center", pose: "stand" }] }, say: null, cam: [{ t: 0, focus: null, size: "wide" }], events: [{ kind: "collapse", on: "hut1", t: 0.02, d: 0.3 }], world: { forces: [{ ...front, t }] } }] } });
+    const hear = (t: number) => { const q = reel(t), len = computeTimelineMeta(q, null).sceneFrames[0], pl = shotFrame(q, q.scenes[0], 0, 0, len, 0, 1).pl, ev = (pl.shot.events as { t: number; d: number }[])[0], c = contactsFor(null, q).filter((x) => x.source === "set"); return { from: ev.t * len, to: (ev.t + ev.d) * len, c: c.map((x) => x.f) }; };
+    const early = hear(0.1), later = hear(0.4); for (const h of [early, later]) ok(h.c.length > 0 && h.c.every((x) => x >= h.from - 1 && x <= h.to + 12), `the fall is heard while it falls (${h.c.join()} in ${h.from.toFixed(0)}-${h.to.toFixed(0)})`); ok(later.c[0] - early.c[0] > 20, "a later wave, a later bang"); }
   const quake = reel({ forces: [{ id: "q", t: 0.1, d: 0.8, kind: "shake", from: "below", shape: "everywhere", size: 1, power: 3 }] }), sh = Array.from({ length: 150 }, (_, f) => shotFrame(quake, quake.scenes[0], 0, f, 150, 0, 1).pl.shake ?? 0); ok(sh.slice(0, 14).every((v) => !v) && Math.max(...sh.map(Math.abs)) > 0.4, "the ground shakes when the force does, not before");
   const old = { ...quake, gen: 1 } as typeof quake; ok(!(shotFrame(old, old.scenes[0], 0, 60, 150, 0, 1).pl as Worldly).world, "an old reel knows no world");
 }

@@ -111,4 +111,6 @@ function shadow(s: NonNullable<Fig["shadow"]>): string {
   return d;
 }
 
-export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const n = d.now ?? alone(d); return <FigArt fig={figureAt(n)} mood={n.a.mood} />; };
+/** a pose that stands is the same Fig (figureAt), and so the same drawing: its tree is not worked out again */
+const Still = React.memo(FigArt);
+export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const n = d.now ?? alone(d); return <Still fig={figureAt(n)} mood={n.a.mood} />; };

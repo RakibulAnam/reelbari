@@ -75,7 +75,7 @@ const server = (port: number, extraFail: number) => http.createServer((req, res)
     await new Promise((r) => setTimeout(r, Math.random() * 3000)); // everybody presses the button within 3 s
     const s = Date.now();
     try {
-      const r = await directStage({ ...base, title: `reel ${i}` });
+      const r = await directStage({ ...base, title: `reel ${i}` }, { gen: 2 });
       times.push((Date.now() - s) / 1000);
       const brief = r.timeline.brief as { sources?: Record<string, string>; blocking?: { present: string[] }[] } | undefined;
       for (const [k, v] of Object.entries(brief?.sources ?? {})) { const role = k.split(":")[0]; (by[role] ??= {})[v] = (by[role][v] ?? 0) + 1; }

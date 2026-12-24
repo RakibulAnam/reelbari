@@ -6,13 +6,16 @@ import type { Build } from "../../remotion/stage/design";
 import { mergeCamera, plainStaging, toStaging } from "../../remotion/stage/direct";
 import { fliesByName } from "../../remotion/stage/airborne";
 import { TIME_SCALE, type Caller, type RoleReport, type Source } from "./ask";
-import { STAFF } from "./staff";
+import { STAFF, worldCaller } from "./staff";
+import { worldOf } from "../world";
 import { chooseLook, resolveLook } from "./art";
 import { blockRun, repairRun, type RunContext, type ShotOut } from "./blocking";
 import { cuesIn, liftsIn } from "./effects";
 import { boards, KNOWN, pieceId, runsOf, seedBrief, settle, type Brief } from "./brief";
 import { buildPiece, type BuiltPiece } from "./builds";
-import { cameraContext, cameraKit, repairCamera, shootReel } from "./camera";
+import { cameraContext, cameraKit, repairCamera, shootReel, wishReel } from "./camera";
+import type { Wish } from "../looks/direction/types";
+import { film, shownByWorld, tellWorld, type Hint } from "./finish";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
 import type { Staging } from "../../remotion/stage/types";
 import type { ShotWithTransition } from "../../remotion/transitions/plan";
@@ -67,6 +70,10 @@ const namedMusic = (text: string): string | undefined => NAMED_MUSIC.find(([re])
  */
 export type StudioResult = { timeline: SceneTimeline; notes: string[]; ok: boolean; degraded: boolean; sources: Record<string, Source | "code">; seconds: number };
 export type StudioOptions = {
+  /** whose directors make it: 2 a new reel (the planned camera, the true places), 1 as every reel was made before; default: what the reel says itself, else 1 */
+  gen?: 1 | 2;
+  /** whose reel it is (an account id), for what their last reels used; found from the session when left out */
+  page?: string;
   /** a new version of a reel that was already made: keep the cast's looks and the pieces already built, where they still fit */
   reuse?: boolean; /** the whole studio's time limit; roles still running at the limit fall back (default 70 s) */ budgetMs?: number;
   /** an absolute time (ms since epoch) the studio must be done by, whatever budgetMs says: the caller's own deadline */
@@ -126,8 +133,16 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
   const quit = new AbortController();
   /** when each role worked, in seconds from the start: what the user waits for, in the log */
   const times: string[] = [];
-  const call: Caller | null = call0 ? Object.assign((role: Parameters<Caller>[0], req: Parameters<Caller>[1]) => call0(role, { ...req, signal: req.signal ? AbortSignal.any([req.signal, quit.signal]) : quit.signal }), { report: (r: RoleReport) => { times.push(`${r.name} ${Math.round((Date.now() - start) / 1000 - r.seconds)}-${Math.round((Date.now() - start) / 1000)}`); call0.report?.(r); } }) : null;
+  const plainCall: Caller | null = call0 ? Object.assign((role: Parameters<Caller>[0], req: Parameters<Caller>[1]) => call0(role, { ...req, signal: req.signal ? AbortSignal.any([req.signal, quit.signal]) : quit.signal }), { report: (r: RoleReport) => { times.push(`${r.name} ${Math.round((Date.now() - start) / 1000 - r.seconds)}-${Math.round((Date.now() - start) / 1000)}`); call0.report?.(r); } }) : null;
   const sources: Record<string, Source | "code"> = {};
+  // the mark stands on the reel from the first step: who is cast, how they are built and how they move all read it
+  const isNewReel = (opts.gen ?? input.gen ?? 1) === 2; if (isNewReel !== (input.gen === 2)) input = { ...input, gen: isNewReel ? 2 : undefined };
+  // (an old English reel staged again says so: it stays in the country it always played in, see lib/world worldOf)
+  if (!isNewReel && input.language === "en" && input.gen !== 1) input = { ...input, gen: 1 };
+  if (isNewReel && input.gaps) input = { ...input, gaps: undefined }; // (what the version before could not show is asked again)
+  // every role is told once where the story plays; a Bangla reel at home gets its caller, and its prompts, back as they are
+  const call: Caller | null = plainCall && worldCaller(plainCall, input);
+  const country = isNewReel ? worldOf(input).country : undefined;
   try {
     // L0
     // a person the writer listed as a thing joins the cast; then anybody in the cast who is not human leaves it
@@ -230,7 +245,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const mine = pl.pieces.flatMap((o) => (byId.get(o.id) ? [{ ...byId.get(o.id)!, order: o }] : []));
       const here = brief.scenes.filter((s) => s.place === i);
       const placement = repairPlacement(placements[i].raw, pl, mine);
-      return { ...planSet(pl, look, i, placement, mine, here, thingOf, ("recipes" in sup.kit ? sup.kit.recipes : undefined)?.[i], reel), look: placement.look, practicals: lightFor(pl, here, mine).practicals };
+      return { ...planSet(pl, look, i, placement, mine, here, thingOf, ("recipes" in sup.kit ? sup.kit.recipes : undefined)?.[i], reel, country), look: placement.look, practicals: lightFor(pl, here, mine).practicals };
     });
     const plans: SetPlan[] = sets.map((s) => s.plan);
     const builds: Build[] = [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, b])).values()];
@@ -418,7 +433,11 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const style = { ...camStyleOf(first.staging), format: reelFormat };
     // (a story whose every picture is played from its own actions is framed by them, whatever the Cameraman says: nobody waits for that call)
     const framedByActs = played.framed === shots.length;
-    const cam = none || late || framedByActs || !ctx.some((c) => c.onStage.length) ? { ...cameraKit(ctx, repairCamera([], ctx), style), source: (late && !none ? "fallback" : "code") as Source | "code" } : await shootReel(call, ctx, brief.logline, deadline, style);
+    const cam = none || late || framedByActs || !ctx.some((c) => c.onStage.length) ? { ...cameraKit(ctx, repairCamera([], ctx), style), source: (late && !none ? "fallback" : "code") as Source | "code" }
+      // a new reel is filmed at the very end by its style's own director: the Cameraman only says what he would love to see
+      : isNewReel ? await wishReel(call, ctx, brief.logline, deadline, style).then((w) => ({ ...cameraKit(ctx, repairCamera([], ctx), style), ...w }))
+      : await shootReel(call, ctx, brief.logline, deadline, style);
+    const hints: Hint[] = [], wishes: Wish[] = [...((cam as { wishes?: Wish[] }).wishes ?? [])];
     sources.camera = cam.source; sources.moves = cam.kit.moves; sources.transitions = cam.kit.cuts;
     if (late && !none) console.warn(`[studio] ${Math.round((Date.now() - start) / 1000)} s gone, ${Math.max(0, Math.round(left / 1000))} s left to the deadline: the camera was set by rule`);
     // once something has taken off, the shots of its place look up at it, wide and from below: a close framing
@@ -427,7 +446,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     shots.forEach((sh, i) => { if ((sh.actions ?? []).some((a) => a.kind === "lift")) for (let k = i; k < shots.length && shots[k].set === sh.set; k++) aloft.add(k); });
     const framed = (cam.camera as unknown as Record<string, unknown>[][]).map((c, i) => (aloft.has(i) ? [{ at: 0, shot: "wide", angle: "low" }] : c));
     const final = toStaging(mergeCamera(direction, framed), staged, plans);
-    const acted0 = stageActs(final.staging, staged, { steps });
+    const acted0 = stageActs(final.staging, staged, { steps }); hints.push(...(acted0.hints ?? [])); wishes.push(...(acted0.wishes ?? []));
     // the pictures, the parts that move on their own and the marks the words speak of (details.ts)
     const detailed = addDetails(acted0.staging, { ...staged, things: acted0.things }, brief.scenes.map((sc) => sc.seen ?? "")), acted = { ...acted0, staging: detailed.staging, things: detailed.things }; final.notes.push(...detailed.notes);
     final.staging = acted.staging; final.notes.push(...acted.gaps.map((g) => `scene ${g.scene + 1}: ${g.who} ${g.do}: ${g.why}; a close-up stands in`));
@@ -471,7 +490,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // Phases 6–7, on the finished blocking and camera: a fight planned by intensity (capped by the tone), sports beats
     // from their planners, and the flocks, swarms and herds the words show (fields the stage validator has no key for)
     const budget6 = kit6Budget();
-    final.notes.push(...fightsAndSports(final.staging, staged, brief, allThings, budget6));
+    final.notes.push(...fightsAndSports(final.staging, staged, brief, allThings, budget6, isNewReel ? hints : undefined));
     final.notes.push(...wildOffPieces(final.staging, allThings));
     final.staging.shots.forEach((sh, i) => {
       const bs = brief.scenes[i], pl6 = brief.places[bs?.place ?? 0], setL = plans[sh.set ?? 0]?.light;
@@ -504,7 +523,12 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const blank = (sc: Screen) => sc.items.every((it) => (it.kind === "text" || it.kind === "title" || it.kind === "notification") && !it.label.trim() && !it.icon);
     const scenesOut = staged.scenes.map((sc, i) => (screened.screens.has(i) && !kitShot(i) && !fullScreen(i) && !blank(screened.screens.get(i)!) ? { ...sc, screen: screened.screens.get(i)! } : sc.screen ? { ...sc, screen: null } : sc));
     // freshness (src/lib/freshness): steer the light and opening framing away from this page's recent reels, and remember this one
-    ({ staging: final.staging, notes: final.notes } = await (await import("../freshness")).freshen({ timeline: staged, staging: final.staging, notes: final.notes, brief, reuse: opts.reuse, ...(opts.freshness ? { store: opts.freshness } : {}) }));
+    const fresh = await (await import("../freshness")).freshen({ timeline: staged, staging: final.staging, notes: final.notes, brief, reuse: opts.reuse, ...(isNewReel ? { toFilm: true } : {}), ...(opts.page ? { page: opts.page } : {}), ...(opts.freshness ? { store: opts.freshness } : {}) });
+    ({ staging: final.staging, notes: final.notes } = fresh);
+    const whole = (staging: Staging): SceneTimeline => ({ ...staged, ...(acted.things.length ? { things: acted.things } : {}), ...(acted.gaps.length ? { gaps: acted.gaps } : {}), scenes: scenesOut, staging, brief: sheet });
+    // a new reel: the world round the people (sea bed, moon, smoke as air), before anything asks what the pictures show
+    const before = final.staging, world = isNewReel ? tellWorld(whole(final.staging), ("world" in sup.kit ? sup.kit.world : undefined) as Parameters<typeof tellWorld>[1]) : null;
+    if (world) final.staging = world.timeline.staging as Staging;
     // coverage: what the script asks to SEE that the reel does not show is said out loud, never swapped in silence
     const missing: string[] = [];
     brief.scenes.forEach((sc, i) => {
@@ -514,7 +538,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const acts = new Set((final.staging.shots[i]?.actions ?? []).map((a) => a.kind));
       if (/\b(?:collapses?|falls? (?:down|over|onto)|faints?|trips?)\b|আছাড়|পড়ে গেল/i.test(seen) && !acts.has("fall")) missing.push(`scene ${i + 1}: somebody falls in the script and does not on screen`);
       if (/\b(?:drops?|slips? (?:from|out of))\b/i.test(seen) && !acts.has("drop")) missing.push(`scene ${i + 1}: something is dropped in the script and not on screen`);
-      const drawn = new Set((final.staging.shots[i]?.vfx ?? []).map((v) => v.kind));
+      const drawn = new Set<string>([...(final.staging.shots[i]?.vfx ?? []).map((v) => v.kind), ...(world && final.staging.shots[i] ? shownByWorld(final.staging.shots[i]) : [])]);
       const lost = cuesIn(seen, castNames).filter((c) => !drawn.has(c.kind) && !(c.aimed && drawn.has("sparks"))).map((c) => c.kind);
       if (lost.length) missing.push(`scene ${i + 1}: the script shows ${lost.join(", ")} and the picture does not`);
       const setHere = final.staging.sets[final.staging.shots[i]?.set ?? 0];
@@ -528,7 +552,11 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     if (!none && empty === final.staging.shots.length && final.staging.shots.length) missing.push(`nobody is on stage in any of the ${empty} shots, although the story has a cast`);
     if (missing.length) console.warn(`[studio] not shown: ${missing.join("; ")}`);
     // the safety validators (src/lib/safety) run last on the finished reel: safe repairs applied, the rest noted
-    const safe = applySafety({ ...staged, ...(acted.things.length ? { things: acted.things } : {}), ...(acted.gaps.length ? { gaps: acted.gaps } : {}), scenes: scenesOut, staging: final.staging, brief: sheet });
+    // …and on a new reel the camera comes after them: from here on nobody writes a camera key
+    const shot = world ? film(world.timeline, { hints, wishes, recent: fresh.recent, seed: seedN }) : null;
+    if (shot && !shot.planned) console.warn("[studio] no camera could be planned: the reel stays one of the old kind");
+    if (shot?.planned && shot.used && fresh.keep) await fresh.keep(shot.timeline.staging as Staging, shot.used);
+    const safe = shot?.planned ? shot : applySafety({ ...whole(before), ...(shot ? { gen: undefined } : {}) });
     // every role fell back although a model was there to ask: said, so the caller can log it and warn
     // …and when the roles a viewer sees (every Director run and the Cameraman) fell back although the brief answered:
     // the blocking and framing are code-made, said in the reel's notes and to the caller
@@ -543,8 +571,11 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // a bug of ours, not a provider's: the reel still plays, on the plain staging
     console.error(`[studio] failed, using the plain staging: ${err instanceof Error ? err.stack ?? err.message : err}`);
     const seconds = (Date.now() - start) / 1000;
-    try { return { timeline: { ...input, staging: plainStaging(input) }, notes: ["the studio failed: a plain staging was used"], ok: true, degraded: true, sources: { ...sources, studio: "fallback" }, seconds }; }
-    catch { return { timeline: input, notes: ["the studio failed"], ok: false, degraded: true, sources: { ...sources, studio: "fallback" }, seconds }; }
+    try {
+      const plain: SceneTimeline = { ...input, staging: plainStaging(input) }, shot = isNewReel ? film(tellWorld(plain).timeline, { seed: reelSeed(input) }) : null;
+      return { timeline: shot?.planned ? shot.timeline : shot ? { ...plain, gen: undefined } : plain, notes: ["the studio failed: a plain staging was used"], ok: true, degraded: true, sources: { ...sources, studio: "fallback" }, seconds };
+    }
+    catch { return { timeline: isNewReel ? { ...input, gen: undefined } : input, notes: ["the studio failed"], ok: false, degraded: true, sources: { ...sources, studio: "fallback" }, seconds }; }
   } finally { quit.abort(); }
 }
 

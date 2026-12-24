@@ -12,6 +12,11 @@
  *   npx tsx scripts/bench-render.ts --write     # also write docs/kit-research/BENCH.md
  *   options: --sec=10 (rendered length per reel, capped at 12), --all-gl, --only=retro3d,lightShadow
  *
+ * On the customer's device: a 4 s video of the stored reels in fixtures/phone, on each step of the quality ladder, made by the product's own
+ * code in a real Chrome whose processor is slowed 6 times (about a cheap phone; its graphics chip is NOT slowed). On a busy machine only the
+ * ratios between the steps mean something, so the steps of one style are timed back to back, in rounds.
+ *   npx tsx scripts/bench-render.ts --device    options: --rounds=2, --slow=6, --only=clay
+ *
  * No AI or paid calls: the timeline is a stored fixture. Exits 1 if any render fails, so it doubles as a check.
  */
 import { execFile } from "node:child_process";
@@ -21,6 +26,26 @@ import path from "node:path";
 import { getServeUrl, renderTimelineToFile } from "../src/lib/render/remotion";
 import { isThreeD } from "../src/remotion/looks";
 import { SceneTimelineSchema, TEMPLATE_IDS } from "../src/remotion/schema";
+
+async function device(): Promise<void> {
+  const { openLab, ff } = await import("./fixtures/phone/lab"), { ORDER } = await import("../src/remotion/stage/quality");
+  const rounds = Number(opt("rounds")) || 2, slow = Number(opt("slow")) || 6, lab = await openLab({ slow, limitMs: 900_000 }); let bad = 0;
+  try {
+    console.log(`4 s of video, processor ${slow}x slower; seconds of work per second of video (good up to 4, accepted up to 8)\nstyle          step  drawn  each round           best   of step 0   file`);
+    for (const s of STYLES.filter((q) => !only.length || only.includes(q))) {
+      const l = await lab.call("ladder", s), from = new Map<number, number[]>(), note = new Map<number, string>();
+      await lab.call("go", s, 0, [0, 3]); // (fonts, stage and code are loaded once, not once a step)
+      for (let k = 0; k < rounds; k++) for (const r of l.worth) {
+        const name = `${s}-${r}.mp4`, f = await lab.call("file", s, r, 120, name); from.set(r, [...(from.get(r) ?? []), f.ms / 4000]);
+        const p = JSON.parse(ff("ffprobe", "-v", "error", "-count_packets", "-show_entries", "stream=codec_type,nb_read_packets,duration", "-of", "json", path.join(lab.dir, name))) as { streams: { codec_type: string; nb_read_packets: string; duration: string }[] }, v = p.streams.find((q) => q.codec_type === "video"), fine = !!v && Number(v.nb_read_packets) === f.drawn && Math.abs(Number(v.duration) - 4) < 0.05 && p.streams.some((q) => q.codec_type === "audio");
+        if (!fine) bad++; note.set(r, `${f.drawn}|${fine ? "ok" : `WRONG ${JSON.stringify(p.streams)}`} ${Math.round(f.bytes / 1024)} KB`);
+      }
+      const base = Math.min(...from.get(l.worth[0])!);
+      for (const r of l.worth) { const t = from.get(r)!, best = Math.min(...t), [drawn, file] = note.get(r)!.split("|"); console.log(`${s.padEnd(15)}${String(ORDER[isThreeD(s) ? "solid" : "flat"][r]).padStart(4)}${drawn.padStart(7)}  ${t.map((q) => q.toFixed(1)).join("  ").padEnd(20)}${best.toFixed(1).padStart(5)}${`${Math.round((best / base) * 100)}%`.padStart(11)}   ${file}`); }
+    }
+  } finally { await lab.close(); }
+  if (bad) process.exitCode = 1;
+}
 
 type Gl = "angle" | "swangle";
 type Job = { style: string; gl: Gl };
@@ -162,6 +187,7 @@ const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
 
 (async () => {
+  if (flag("device")) { await device(); process.exit(process.exitCode ?? 0); }
   const outDir = path.join(os.tmpdir(), "reelbari-bench");
   await fs.mkdir(outDir, { recursive: true });
   const jobs: Job[] = [];

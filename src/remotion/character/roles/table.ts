@@ -288,6 +288,21 @@ export const ROLES: Role[] = [
   R({ id: "magician", name: { en: "magician", bn: "জাদুকর" }, aliases: ["jadukor", "jadukar"], group: "world", archetype: "artist", costume: { head: ["top_hat"], outer: ["cape"] },
     menu: { top: ["suit"], bottom: ["pants"], extras: ["moustache"], topColor: DARK, bottomColor: DARK }, holds: [{ prop: "baton", socket: "hand.r" }], stance: { pose: "stand", lean: -4, feel: "proud" },
     idle: ["breathe"], actions: ["reveal"], voice: "stage_declaim", genders: ["male", "female"], tags: ["show", "fair"], says: "top hat and cape, a flourish: ta-da!" }),
+  R({ id: "waiter", name: { en: "waiter", bn: "ওয়েটার" }, aliases: ["waitress", "barista"], group: "world", archetype: "shopkeeper", costume: { top: ["shirt_half"], outer: ["apron"] },
+    menu: { top: ["shirt"], bottom: ["pants"], outer: ["#2b2d3a"], topColor: WHITE, bottomColor: DARK }, holds: [], stance: { pose: "stand", lean: 2, feel: "upright" },
+    idle: ["hands_behind"], actions: ["reveal"], voice: "clear_adult", genders: ["male", "female"], ages: ["young", "adult"], tags: ["food", "city"], says: "waistcoat over a white shirt, straight back, sets the plate down with a flourish" }),
+  R({ id: "pilot", name: { en: "pilot", bn: "পাইলট" }, aliases: ["co-pilot", "flight captain", "বৈমানিক"], group: "world", archetype: "boss_lite", costume: { top: ["shirt_half"], bottom: ["trousers"] },
+    menu: { top: ["uniform"], bottom: ["pants"], hair: ["cap"], topColor: ["#26304c"], bottomColor: ["#26304c"] }, holds: [], stance: { pose: "stand", feel: "proud" },
+    idle: ["look_around"], actions: ["salute"], voice: "calm_adult", genders: ["male", "female"], respect: ["no_insignia"], tags: ["travel", "uniform"], says: "dark jacket with gold cuffs and a peaked cap, no badge" }),
+  R({ id: "climber", name: { en: "climber", bn: "পর্বতারোহী" }, aliases: ["rock climber", "mountaineer", "alpinist"], group: "world", archetype: "hero", costume: { head: ["helmet"], feet: ["boots"] },
+    menu: { top: ["hoodie"], bottom: ["pants"], topColor: ["#d8743a", "#2f7f8f"], bottomColor: ["#6d6a52"] }, holds: [], stance: { pose: "stand", feel: "wiry" },
+    idle: ["look_around"], actions: ["wipe_brow"], voice: "clear_adult", genders: ["male", "female"], ages: ["young", "adult"], respect: ["adult_only"], tags: ["mountain", "sport"], says: "helmet, harness and boots, looks up at the wall" }),
+  R({ id: "diver", name: { en: "diver", bn: "ডুবুরি" }, aliases: ["scuba diver", "deep sea diver"], group: "world", archetype: "hero", costume: { acc: ["goggles"] },
+    menu: { top: ["uniform"], bottom: ["pants"], topColor: ["#23303f"], bottomColor: ["#23303f"] }, holds: [], stance: { pose: "stand", feel: "relaxed" },
+    idle: ["breathe"], actions: ["look_around"], voice: "clear_adult", genders: ["male", "female"], ages: ["young", "adult"], respect: ["adult_only"], tags: ["sea", "sport"], says: "a dark wetsuit; mask and tank go on under water" }),
+  R({ id: "astronaut", name: { en: "astronaut", bn: "নভোচারী" }, aliases: ["cosmonaut", "মহাকাশচারী"], group: "world", archetype: "hero", costume: { head: ["helmet"], feet: ["boots"], acc: ["gloves"] },
+    menu: { top: ["uniform"], bottom: ["pants"], topColor: ["#eef0ee"], bottomColor: ["#eef0ee"] }, holds: [], stance: { pose: "stand", feel: "calm" },
+    idle: ["look_around"], actions: ["salute"], voice: "calm_adult", genders: ["male", "female"], respect: ["no_insignia", "adult_only"], tags: ["space"], says: "a white suit with no flag; the glass helmet goes on where there is no air" }),
 ];
 
 export const ROLE_IDS = ROLES.map((r) => r.id);

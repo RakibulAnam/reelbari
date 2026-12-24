@@ -105,6 +105,12 @@ function triad(d: MoodDef, degree: number, octave = 0): number[] {
   return [at(0), at(2), at(4)];
 }
 
+/** a mood at another tempo: the same song, its beat set by the picture; undefined tempo: the mood as it is */
+export function atTempo(mood: string, bpm: number | undefined, own?: { id: string; def: MoodDef }): { id: string; def: MoodDef } | undefined {
+  if (!bpm || !Number.isFinite(bpm) || bpm < 40 || bpm > 240) return own;
+  const is = own ?? (isMood(mood) ? { id: mood, def: MOODS[mood] } : undefined); return is && { id: is.id, def: { ...is.def, bpm } };
+}
+
 /** the song form for a length: whole bars, intro and outro of 2 bars, 4-bar A and B sections between; `own`: a style's mood, played instead of `mood` */
 export function songForm(mood: string, seconds: number, loop = false, own?: { id: string; def: MoodDef }): SongForm {
   const m: MusicMood = isMood(mood) ? mood : "warm";

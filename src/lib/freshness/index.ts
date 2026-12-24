@@ -2,6 +2,7 @@ import type { SceneTimeline } from "../../remotion/schema";
 import { hash32 } from "../../remotion/stage/seed";
 import type { Staging } from "../../remotion/stage/types";
 import type { Brief } from "../studio/brief";
+import type { Fingerprint } from "../studio/shots/cost";
 import { palettesFor } from "../studio/palettes";
 import { WINDOW } from "./data";
 import { defaultStore, within, type LookStore } from "./memory";
@@ -34,10 +35,16 @@ export type FreshInput = {
   page?: string;
   store?: LookStore;
   now?: Date;
+  /** a new reel, whose camera is not planned yet: only the light is steered, `recent` says what the last reels used, and `keep` records this one once it is filmed */
+  toFilm?: boolean;
   /** the most the memory may take to answer, per read or write (default 1500 ms) */
   timeoutMs?: number;
 };
-export type FreshResult = { staging: Staging; notes: string[]; look: ReelLook; verdict: Verdict | null; changed: boolean; page: string };
+export type FreshResult = { staging: Staging; notes: string[]; look: ReelLook; verdict: Verdict | null; changed: boolean; page: string;
+  /** with `toFilm`: this page's last three reels in this style, oldest first */ recent?: Fingerprint[];
+  /** with `toFilm`: records the filmed reel; false when the memory could not be written */ keep?: (filmed: Staging, used: Pick<Fingerprint, "style" | "opening" | "ending" | "signatures" | "joke">) => Promise<boolean> };
+/** how many of the page's last reels in the same style a new one is told apart from */
+const PRINTS = 3;
 
 /** the signed-in account, if this runs inside a request; never throws (scripts and render workers have none) */
 async function currentPage(ms: number): Promise<string> {
@@ -88,6 +95,13 @@ export async function freshen(inp: FreshInput): Promise<FreshResult> {
     const memory = await within(store.load(page, WINDOW.memory), ms, [] as ReelLook[]);
     const plan = planVariation(inp.timeline, inp.staging, memory, { brief: inp.brief, reuse: inp.reuse, now: inp.now });
     look = plan.look;
+    if (inp.toFilm) {
+      const picks = { ...plan.verdict.picks, hook: null }, { staging, changed } = applyPicks(inp.staging, picks), repeats = plan.verdict.repeats.filter((r) => r.rule !== "hook in 10");
+      for (const r of repeats) notes.push(`freshness: ${r.note}`);
+      const recent = memory.filter((m) => m.key !== plan.look.key && m.print?.style === inp.timeline.template).slice(0, PRINTS).map((m) => m.print!).reverse();
+      const keep: FreshResult["keep"] = async (filmed, used) => { try { const l = reelLook(inp.timeline, filmed, inp.brief, inp.now); return await recordReel(page, { ...l, print: { ...used, palette: l.palette, place: l.places[0] ?? "" } }, store, ms); } catch { return false; } };
+      return { staging, notes, look: plan.look, verdict: { ...plan.verdict, picks, repeats }, changed, page, recent, keep };
+    }
     const { staging, changed } = applyPicks(inp.staging, plan.verdict.picks);
     // what is recorded is what goes out: the look after the re-rolls
     const final = changed ? reelLook(inp.timeline, staging, inp.brief, inp.now) : plan.look;

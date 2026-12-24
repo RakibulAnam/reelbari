@@ -180,6 +180,8 @@ export function ReelView({ projectId, initialTimeline, initialReel, initialChang
     }
   }
 
+  // what the script asked for and the picture does not show (the studio's own notes about single acts are not for them)
+  const notShown = [...new Set((timeline.gaps ?? []).filter((g) => g.do === "world").map((g) => g.why))].slice(0, 4);
   const long = Math.round(meta.durationInFrames / meta.fps);
   const rows: [string, string][] = [
     [t("স্টাইল", "Style"), styleName(timeline.template, lang)],
@@ -235,6 +237,12 @@ export function ReelView({ projectId, initialTimeline, initialReel, initialChang
             </section>
           )}
           {message ? <p role="alert" className="rounded-[14px] border-2 border-destructive bg-card px-4 py-3 text-[16px] font-semibold text-destructive">{message}</p> : null}
+          {notShown.length ? (
+            <section role="note" aria-labelledby="not-shown" className={box} data-not-shown>
+              <h2 id="not-shown" className="text-[18px] font-bold">{t("ছবিতে যা দেখানো যায়নি", "Not shown in the picture")}</h2>
+              <ul className="mt-2 space-y-1.5 text-[16px] leading-snug text-ink" lang={timeline.language}>{notShown.map((l) => <li key={l}>{l}</li>)}</ul>
+            </section>
+          ) : null}
           {render ? <RenderStatus key={render.id} initial={render} title={timeline.title} /> : null}
 
           {reel.versions.length > 1 ? (

@@ -7,6 +7,8 @@
  *  - people of one kind get voices of their own, and nobody's skin follows from their part;
  *  - as many Bangla scripts come out exactly as they did before (digests made with the code before English was added).
  */
+import { craftFor } from "../src/lib/director/craft";
+import { englishCraft } from "../src/lib/director/craft-en";
 import { createHash } from "node:crypto";
 import { SceneTimelineSchema, type SceneTimeline, type TemplateId } from "../src/remotion/schema";
 import { DOC_EXAMPLE_EN, docFormatRules } from "../src/lib/director/scriptdoc";
@@ -86,6 +88,8 @@ const enWorld = (s: string) => worldOf({ language: "en" }, s), bnWorld = (s: str
 for (const [s, c] of [["Two roommates in a Chicago apartment argue.", "us"], ["A London bus stops. £3 please", "gb"], ["A knight is afraid of horses.", "xx"], ["Jordan: Hi\nAustin: Hello.\nDallas (loud): What", "xx"], ["Mr. England opens the door", "xx"], ["French fries on my Chinese phone", "xx"], ["A rickshaw in Dhaka. The driver wants fifty taka.", "bd"]] as const) ok(enWorld(s).country === c, `"${s.slice(0, 40)}" plays in ${c}, not ${enWorld(s).country}`);
 for (const [s, c] of [["নিউ ইয়র্কে এক সন্ধ্যা। সামির একা হাঁটছে।", "us"], ["দৃশ্য ১: লন্ডনের রাস্তা, রাত\nরাফি: ঠান্ডা!", "gb"], ["ভাই দুবাইয়ে থাকে। টাকা পাঠায়।", "bd"], ["রাফি: আমি সৌদি যাব।", "bd"], ["অফিসে বস", "bd"]] as const) ok(bnWorld(s) === c, `"${s.slice(0, 30)}" plays in ${c}, not ${bnWorld(s)}`);
 ok(worldLine(worldOf({ language: "bn" })) === "", "a story at home adds nothing to a prompt");
+ok(worldOf({ language: "en", gen: 1 }).country === "bd" && worldOf({ language: "en" }).country === "xx", "an old English reel staged again says it is old, and stays where it always played");
+for (const m of ["narrated-story", "dialogue-sketch", "explainer", "monologue"] as const) for (const comic of [true, false]) { const c = englishCraft(craftFor(m, lengthBudget(30, 22, "en"), comic)); ok(!/[\u0980-\u09ff]|Banglad|Dhaka|tea stall/.test(c) && c.length > 0.9 * craftFor(m, lengthBudget(30, 22, "en"), comic).length, `the craft of a ${m} is all English and nothing fell out of it`); }
 ok(worldOf({ language: "en", staging: {}, gen: 1 }).country === "bd", "an English reel staged before stays as it was");
 const PLACES: [string, string, boolean, string?][] = [
   ["Chicago apartment living room", "living", true, "night"], ["suburban kitchen", "kitchen", true], ["a suburban street in Ohio", "street", false], ["London high street in the rain", "street", false], ["New York subway platform", "other", true],

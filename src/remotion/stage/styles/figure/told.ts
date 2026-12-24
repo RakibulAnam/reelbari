@@ -1,10 +1,10 @@
 import type { SceneTimeline } from "../../../schema";
-import type { ActorNow } from "../../play";
+import type { ActorNow, Play } from "../../play";
 import { FLOOR, W } from "../../catalog";
 import { seatRiders, type RideCtx } from "../../phase2";
 import { POSES } from "../../rig";
 import { fleetOf, type Travel, type TravelNow } from "../../travel";
-import { fitted, rideSize, seatInside } from "./ride";
+import { fitted, measured, rideSize, seatInside } from "./ride";
 import { DRIVER } from "./where";
 
 /**
@@ -20,12 +20,22 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 /** each bicycle of the picture cut to its own rider, as big as the picture has room for */
 export function toldFleet(t: SceneTimeline, actors: ActorNow[], tr: Travel): Travel {
   const fit = (v: Travel): Travel => {
+    { const id = actors.find((a) => { const o = onVehicle(a.spot); return o?.v === idOf(v) && o.drives; })?.who ?? v.driver ?? v.fit ?? DRIVER, q = measured(t, { who: id, tall: actors.find((a) => a.who === id)?.tall }, v); if (q !== v) return q; }
     if (v.carrier !== "cycle" || !v.big) return v; /* (it does not change its size when they get off) */ const id = actors.find((a) => { const o = onVehicle(a.spot); return o?.v === idOf(v) && o.drives; })?.who ?? v.driver ?? v.fit; if (!id) return v; const who = actors.find((a) => a.who === id) ?? ({ who: id, tall: 1, scale: 1 } as ActorNow);
     const k = v.size ?? 1, q = fitted(t, [{ ...who, spot: "cycle.driver" }], { ...v, big: v.big / k, size: 1 }); return q?.big ? { ...v, big: Math.round(q.big * k * 100) / 100 } : v;
   };
   const head = fit(tr); return tr.with ? { ...head, with: tr.with.map(fit) } : head;
 }
 
+/** Whoever sits behind the driver of a bicycle or a motorbike has a hand on the driver's back: nobody rides pillion with both hands in the air. What a hand has to do goes before it. */
+export function pillions(pl: Play, tr: Travel | null | undefined): Play {
+  if (!tr || tr.view === "window") return pl; let touch: Play["touch"] | null = null;
+  for (const v of fleetOf(tr)) {
+    if (!/^(?:cycle|motorbike)$/.test(v.carrier)) continue; const mine = (a: ActorNow) => (tr.told ? onVehicle(a.spot)?.v === idOf(v) : a.spot.startsWith(`${v.carrier}.`)), d = pl.actors.find((a) => a.ride && mine(a)); if (!d) continue;
+    for (const a of pl.actors) if (a !== d && !a.ride && !a.thingPx && mine(a) && a.moveT >= 1 && !pl.touch?.[a.who]) (touch ??= { ...pl.touch })[a.who] = { kind: "hold", target: `${d.who}.back`, k: 1, at: { x: d.x, y: d.y - 150 } } as Play["touch"][string];
+  }
+  return touch ? { ...pl, touch } : pl;
+}
 export function toldRow(t: SceneTimeline, actors: ActorNow[], tr: Travel, now: TravelNow, ctx: RideCtx, sec: number, shotT: number): ActorNow[] {
   const REST = POSES.stand, fleet = fleetOf(tr), seated = new Map<ActorNow, ActorNow>(), extra: ActorNow[] = [];
   for (const v of fleet) {

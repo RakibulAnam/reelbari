@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { isActive, latestJob } from "@/lib/jobs/store";
 import { loadProject } from "@/lib/projects";
 import { MAX_REWRITES } from "@/lib/script";
+import { foreseen } from "@/lib/studio/finish";
 import { getCurrentSession } from "@/lib/session";
 import { ScriptReview } from "./script-review";
 
@@ -20,6 +21,7 @@ export default async function ScriptPage({ params }: { params: Promise<{ id: str
       projectId={project.id}
       topic={project.prompt}
       initialTimeline={project.timeline}
+      notShown={foreseen(project.timeline)}
       initialRewritesLeft={Math.max(0, MAX_REWRITES - project.rewrites)}
       credits={session.profile?.credits ?? 0}
       trialAvailable={session.profile ? !session.profile.free_trial_used : true}

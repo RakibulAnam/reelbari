@@ -1,8 +1,11 @@
 import type { SceneTimeline } from "../../../schema";
-import { bodyOf, unitPx } from "./late";
+// (what is asked of the recipe core goes through late.ts: imported here it came with every page, 78 KB)
+import { acting, bodyOf, rideYaw, solve, unitPx } from "./late";
 import type { ActorNow } from "../../play";
 import { POSES } from "../../rig";
 import { CARRIER_RIDE, RIDE_BIG, carrierAnchor, type Carrier, type Travel } from "../../travel";
+import type { RideGeo } from "../../ride";
+import type { Body } from "../../../recipe/body";
 import { DRIVER, recipeFor, spotsOf } from "./where";
 
 /**
@@ -12,7 +15,7 @@ import { DRIVER, recipeFor, spotsOf } from "./where";
  */
 /** how many times its size a carrier is drawn, how big its riders are (1: as standing), the widest half a rider may have, stage px */
 const ROOM: Partial<Record<Carrier, { big: number; body: number; half: number }>> = {
-  rickshaw: { big: RIDE_BIG.rickshaw!, body: 0.8, half: 92 }, cycle: { big: RIDE_BIG.cycle!, body: 0.92, half: 104 }, motorbike: { big: RIDE_BIG.motorbike!, body: 0.88, half: 104 }, cng: { big: RIDE_BIG.cng!, body: 0.72, half: 105 }, car: { big: RIDE_BIG.car!, body: 0.62, half: 92 },
+  rickshaw: { big: RIDE_BIG.rickshaw!, body: 0.92, half: 106 }, cycle: { big: RIDE_BIG.cycle!, body: 1, half: 113 }, motorbike: { big: RIDE_BIG.motorbike!, body: 0.94, half: 111 }, cng: { big: RIDE_BIG.cng!, body: 0.72, half: 105 }, car: { big: RIDE_BIG.car!, body: 0.62, half: 92 },
   bus: { big: RIDE_BIG.bus!, body: 0.66, half: 72 }, boat: { big: RIDE_BIG.boat!, body: 0.82, half: 110 }, launch: { big: RIDE_BIG.launch!, body: 0.62, half: 90 }, train: { big: RIDE_BIG.train!, body: 0.6, half: 80 },
 };
 /** the windows people are seen through, in the carrier's own px (front first), and the outline of all its glass */
@@ -24,12 +27,14 @@ const GLASS: Partial<Record<Carrier, { seats: [number, number][]; h: number; hol
 };
 /** the glass the people of a closed carrier are seen through, in its own px; null: it is open */
 export const glassOf = (tr: Travel): string | null => GLASS[tr.carrier]?.holes ?? null;
+/** how far the bar has come back to its rider (measured), the vehicle's own px */
+export const barShift = (tr: Pick<Travel, "carrier" | "geo">): number => (tr.geo?.bar ? tr.geo.bar.x - (CARRIER_RIDE[tr.carrier]?.bar?.x ?? tr.geo.bar.x) : 0);
 /** what of an open carrier is in front of its people: the hull of a boat and the oar in its boatman's hands; null: nothing */
 export function overRiders(tr: Travel): string | null {
   // (in a rickshaw their legs are behind the side of the seat box and go down to the footboard, not over the wheel)
   if (tr.carrier === "rickshaw") return "M-190 -178H44L74 -122H132V-40H-190Z";
   // the stem and the front end of a bicycle's bar pass before the belly of whoever holds it; the hands stay on top of the grips
-  if (tr.carrier === "cycle") return "M60 -236H114V-310H180V-150H60Z";
+  if (tr.carrier === "cycle") { const d = barShift(tr); return `M${60 + d} -236H${114 + d}V-310H${180 + d}V-150H${60 + d}Z`; }
   return tr.carrier === "boat" ? "M-400 -96Q-200 -52 0 -52Q200 -52 400 -118V80H-400ZM-209 -336L-191 -325L-322 -97L-342 -104Z" : null;
 }
 const big = new WeakMap<Travel, Travel>();
@@ -39,11 +44,44 @@ export function roomier(tr: Travel): Travel {
 }
 /** A bicycle is the size of whoever rides it: on a child's the saddle is low enough for the feet to go round with the pedals. */
 export function fitted(t: SceneTimeline, actors: ActorNow[], tr: Travel | null): Travel | null {
+  const d = tr && actors.find((q) => q.spot === `${tr.carrier}.driver`), cut = d && measured(t, d, tr); if (cut && cut !== tr) return cut;
   if (!tr || tr.carrier !== "cycle" || !tr.big) return tr;
   const a = actors.find((q) => q.spot === "cycle.driver"), rec = a && recipeFor(t, a.who); if (!a || !rec) return tr;
   const b = bodyOf(rec), leg = b.limbs.find((l) => l.use === "leg"), g = CARRIER_RIDE.cycle!; if (!leg || !g.crank) return tr;
   const px = unitPx({ ...a, scale: (a.tall ?? 1) * 1.05 * (rideSize(t, tr)?.(a) ?? 1) }, b) * leg.seg.reduce((s, v) => s + v, 0), fit = Math.round(100 * Math.min(tr.big, Math.max(0.86, (px * 1.04) / Math.hypot(g.crank.x - g.hip.x, g.crank.y + g.crank.r - g.hip.y)))) / 100;
   return fit === tr.big ? tr : { ...tr, big: fit };
+}
+/** where a body's hip and shoulder joints are when it sits upright on something, from the seat under it (body units) */
+const sits = new WeakMap<Body, { hip: readonly number[]; arm: readonly number[] }>();
+export function seatedJoints(b: Body): { hip: readonly number[]; arm: readonly number[] } {
+  let q = sits.get(b); if (!q) { const f = solve(b, acting("idle", "ride", { seat: 0.4 })), of = (use: string) => { const l = b.limbs.find((x) => x.use === use && x.seg.length === 2); return (l && f.bones[`${l.id}.0`]?.p) ?? [0, 0, 0]; }; q = { hip: of("leg"), arm: of("arm") }; sits.set(b, q); } return q;
+}
+/** the lowest pedal is this much of a leg away, its crank this much of a leg long, a peg this near */
+const PEDAL = 0.95, CRANK = 0.18, PEG = 0.82;
+const cuts = new WeakMap<Travel, Map<string, Travel>>();
+/**
+ * A vehicle cut to whoever rides it: first its size (a child gets a child's bicycle), then its crank or its pegs come up to
+ * the legs, so that the lower knee stays a little bent and nobody stands on what they should sit on.
+ */
+export function measured(t: SceneTimeline, a: Pick<ActorNow, "who" | "tall">, v: Travel): Travel {
+  const g = CARRIER_RIDE[v.carrier], rec = recipeFor(t, a.who); if (!v.big || !g || !rec || !/^(?:rickshaw|cycle|motorbike)$/.test(v.carrier) || v.view === "window") return v;
+  let m = cuts.get(v); if (!m) cuts.set(v, (m = new Map())); const key = `${t.template}|${a.who}|${a.tall ?? 1}`, had = m.get(key); if (had) return had;
+  const b = bodyOf(rec), leg = b.limbs.find((l) => l.use === "leg" && l.seg.length === 2); if (b.form !== "upright" || !leg) return v;
+  const px = unitPx({ ...a, scale: (a.tall ?? 1) * (rideSize(t, v)?.(a as ActorNow) ?? 1) } as ActorNow, b), T = leg.seg[0] + leg.seg[1], J = seatedJoints(b).hip, sole = leg.end * 0.55, side = Math.sin((rideYaw() * Math.PI) / 180), base = v.big;
+  /** how low a point at `x` may be so that a foot on it is `far` body units from the hip, on a vehicle B times its size */
+  const low = (x: number, far: number, B: number) => { const z = ((x - g.hip.x) * B) / (side * px) - J[2]; return g.hip.y + ((Math.sqrt(Math.max(0.01, far * far - z * z)) - J[1] + sole) * px + 20) / B; };
+  const crankAt = (B: number) => { const r = Math.min(g.crank!.r, (CRANK * T * px) / B); return { x: g.crank!.x, y: low(g.crank!.x, PEDAL * T - (r * B) / px, B), r }; };
+  let big = base, geo: RideGeo;
+  if (g.crank) {
+    const least = base * (v.carrier === "cycle" ? (b.H < 0.8 ? 0.6 : 0.82) : 0.9), most = base * 1.1; if (crankAt(big).y > g.crank.y) while (big < most && crankAt(big).y > g.crank.y + 12) big += 0.01; else while (big > least && crankAt(big).y < g.crank.y - 6) big -= 0.01;
+    const c = crankAt(big); geo = { ...g, crank: { x: c.x, y: Math.round(Math.min(g.crank.y + 24, Math.max(g.hip.y + 44 + c.r, c.y))), r: Math.round(c.r * 10) / 10 } };
+  } else geo = { ...g, rest: { x: g.rest!.x, y: Math.round(Math.min(g.rest!.y + 20, Math.max(g.hip.y + 40, low(g.rest!.x, PEG * T, big)))) } };
+  // the bar comes back to the arms: a trunk that leans a little, elbows a little bent, and room for the belly behind it
+  const arm = b.limbs.find((l) => l.use === "arm" && l.seg.length === 2); if (g.bar && arm) {
+    const S = b.spine.n * b.spine.seg, A = arm.seg[0] + arm.seg[1], G = b.girth(0.35), tip = ((v.carrier === "cycle" ? 20 : 12) * Math.PI) / 180, y = (20 - (g.bar.y - g.hip.y) * big) / px, dy = y - b.girth(0).rx * 0.5 - Math.cos(tip) * S * 0.96, z = Math.max(G.rz + G.cz + arm.end * 0.4, Math.sin(tip) * S + Math.sqrt(Math.max(0.01, (0.86 * A) ** 2 - dy * dy)));
+    geo = { ...geo, bar: { x: Math.round(Math.min(g.bar.x, Math.max(g.hip.x + (v.carrier === "rickshaw" ? 44 : 76), g.hip.x + (z * side * px) / big))), y: g.bar.y } };
+  }
+  const out = { ...v, big: Math.round(big * 100) / 100, geo }; m.set(key, out); return out;
 }
 /** how big each rider is on this carrier (phase2.ts RideCtx.size) */
 export function rideSize(t: SceneTimeline, tr: Travel | null): ((a: ActorNow) => number) | undefined {

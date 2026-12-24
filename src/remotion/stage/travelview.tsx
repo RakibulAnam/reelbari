@@ -4,7 +4,7 @@ import { FLOOR, H, W } from "./catalog";
 import { rand } from "./seed";
 import { crankPhase, pedalsAt } from "./ride";
 import {
-  BED_PERIOD, bedPhase, carrierAnchor, regionOfCell, GROUND_Y, HORIZON, LANE_Y, LAYERS, pathAt, travelAt,
+  BED_PERIOD, bedPhase, CARRIER_RIDE, carrierAnchor, regionOfCell, GROUND_Y, HORIZON, LANE_Y, LAYERS, pathAt, travelAt,
   type Bed, type LayerName, type OtherVehicle, type PropPath, type Travel, type TravelItem, type TravelLight, type TravelNow,
 } from "./travel";
 
@@ -325,7 +325,8 @@ const crank = (k: Ctx, x: number, y: number, r: number, turn: number) => {
 };
 const BUS_COLS = ["#2f8f6b", "#d94a4a", "#2f6fb0", "#e39a2f"];
 /** a vehicle facing right, base (ground) at 0,0; `turn` is the distance rolled (wheels spin by it) */
-export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5): React.ReactNode {
+export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5, /** cut to its driver (figure/ride.ts measured) */ geo?: Travel["geo"]): React.ReactNode {
+  const cr = geo?.crank ?? (kind === "cycle" ? { x: -10, y: -88, r: 30 } : { x: 150, y: -102, r: 28 }), bx = geo?.bar ? geo.bar.x - (CARRIER_RIDE[kind as Travel["carrier"]]?.bar?.x ?? geo.bar.x) : 0;
   switch (kind) {
     case "rickshaw": return (
       <g>
@@ -338,24 +339,24 @@ export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5): React.
         {[0, 1, 2].map((j) => <path key={j} d={`M${-150 + j * 18} ${-280 - j * 30} Q${-50} ${-330 - j * 28} ${40 - j * 6} ${-300 - j * 12}`} fill="none" stroke={k.c(["#f2c14e", "#5bbf7a", "#ffffff"][j])} strokeWidth={6} />)}
         <circle cx={-100} cy={-215} r={16} fill={k.c("#f2c14e")} {...(k.st as React.SVGProps<SVGCircleElement>)} />
         {/* the chain from the crank back to the axle, then the puller's bicycle front: frame, saddle, fork, handlebar */}
-        <path d="M150 -102 L-60 -95" stroke={k.look.ink} strokeWidth={3} strokeDasharray="7 5" />
-        <path d="M40 -150 L150 -102 L172 -226 M150 -102 L262 -222 M172 -218 L262 -226 L285 -70 M262 -226 L268 -282 L246 -277" fill="none" stroke={k.c("#2b2b33")} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={`M150 ${cr.y} L-60 -95`} stroke={k.look.ink} strokeWidth={3} strokeDasharray="7 5" />
+        <path d={`M40 -150 L150 ${cr.y} L172 -226 M150 ${cr.y} L262 -222 M172 -218 L262 -226 L285 -70 M262 -226 L${268 + bx} -282 L${246 + bx} -277`} fill="none" stroke={k.c("#2b2b33")} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
         <path d="M146 -234 H202" stroke={k.look.ink} strokeWidth={13} strokeLinecap="round" />
-        {crank(k, 150, -102, 28, turn)}
+        {crank(k, 150, cr.y, cr.r, turn)}
       </g>
     );
     case "cycle": return (
       <g>
         {wheel(k, -126, -104, 104, turn)}{wheel(k, 176, -104, 104, turn)}
-        <path d="M-126 -104 L-10 -88 L72 -206 L-46 -196 Z M-46 -196 L-10 -88 M72 -206 L176 -104 M-46 -196 L-60 -225" fill="none" stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={`M-126 -104 L-10 ${cr.y} L72 -206 L-46 -196 Z M-46 -196 L-10 ${cr.y} M72 -206 L176 -104 M-46 -196 L-60 -225`} fill="none" stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
         {/* the stem goes up in front of the hands and the bar comes back through them, its grip sticking out behind: seen past a fist, however big */}
-        <path d="M72 -206 L118 -282" stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinecap="round" fill="none" /><path d="M118 -282 Q160 -296 156 -270 Q148 -250 56 -254" fill="none" stroke={k.c("#2b2b33")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" /><path d="M74 -254 H50" stroke={k.look.ink} strokeWidth={15} strokeLinecap="round" />
+        <path d={`M72 -206 L${118 + bx} -282`} stroke={k.c("#d94a4a")} strokeWidth={10} strokeLinecap="round" fill="none" /><path d={`M${118 + bx} -282 Q${160 + bx} -296 ${156 + bx} -270 Q${148 + bx} -250 ${56 + bx} -254`} fill="none" stroke={k.c("#2b2b33")} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" /><path d={`M${74 + bx} -254 h-24`} stroke={k.look.ink} strokeWidth={15} strokeLinecap="round" />
         <path d="M-85 -232 h50" stroke={k.look.ink} strokeWidth={12} strokeLinecap="round" />
         {/* the rack over the back wheel, on its two stays: whoever comes along sits on it */}
         <path d="M-226 -222 H-74 M-214 -220 L-126 -104 M-160 -220 L-126 -104" fill="none" stroke={k.c(k.P.metal)} strokeWidth={8} strokeLinecap="round" />
         <path d="M-216 -229 H-116" stroke={k.look.ink} strokeWidth={11} strokeLinecap="round" />
-        <path d="M-10 -88 L-126 -104" stroke={k.look.ink} strokeWidth={3} strokeDasharray="7 5" />
-        {crank(k, -10, -88, 30, turn)}
+        <path d={`M-10 ${cr.y} L-126 -104`} stroke={k.look.ink} strokeWidth={3} strokeDasharray="7 5" />
+        {crank(k, -10, cr.y, cr.r, turn)}
       </g>
     );
     case "motorbike": return (
@@ -368,7 +369,9 @@ export function drawVehicle(kind: string, k: Ctx, turn: number, v = 0.5): React.
         <path d="M0 -168 Q20 -214 74 -208 L112 -176 L70 -140 H6 Z" fill={k.c("#c8382c")} {...S(k.st)} />
         <path d="M-186 -172 Q-90 -190 10 -166 L4 -142 H-170 Z" fill={k.c("#2b2b33")} {...S(k.st)} />
         <path d="M-206 -140 Q-140 -156 -84 -110" fill="none" stroke={k.c("#c8382c")} strokeWidth={13} strokeLinecap="round" />
-        <path d="M106 -236 L88 -252" stroke={k.look.ink} strokeWidth={12} strokeLinecap="round" />
+        {bx ? <path d={`M104 -232 L${100 + bx} -246`} stroke={k.c("#2b2b33")} strokeWidth={9} strokeLinecap="round" /> : null}
+        <path d={`M${106 + bx} ${bx ? -246 : -236} L${88 + bx} -252`} stroke={k.look.ink} strokeWidth={12} strokeLinecap="round" />
+        {geo?.rest ? <path d={`M${geo.rest.x - 26} ${geo.rest.y + 9} H${geo.rest.x + 16}`} stroke={k.look.ink} strokeWidth={10} strokeLinecap="round" /> : null}
         <circle cx={128} cy={-206} r={19} fill={k.c("#ffe08a")} {...(k.st as React.SVGProps<SVGCircleElement>)} />
       </g>
     );
@@ -478,6 +481,10 @@ function Sky({ P, uid, night, light, overcast }: { P: Pal; uid: string; night: b
 }
 
 /** the bed: the band the carrier runs on, drawn from its scroll phase so it tiles without a seam */
+/** the colours of a light and one thing of the roadside, base at (0, 0): for the road that is seen through a lens (world/kits/road.tsx) */
+export const roadPalette = (light: TravelLight): Record<string, string> => PAL[light] ?? PAL.day;
+export const roadsideArt = (it: TravelItem, light: TravelLight, look: TravelLook, sec: number): React.ReactNode => drawItem(it, ctxFor(PAL[light] ?? PAL.day, look, it.layer, sec, light === "night"));
+
 function BedBand({ bed, now, k, dir }: { bed: Bed; now: TravelNow; k: Ctx; dir: 1 | -1 }) {
   const per = BED_PERIOD[bed], ph = bedPhase(now, bed) * dir;
   const reps = Math.ceil(W / per) + 2;
@@ -614,7 +621,7 @@ export const TravelCarrier: React.FC<TravelProps> = ({ travel, t, durSec, seed, 
   if (travel.carrier === "feet") return null;
   const a = carrierAnchor(travel), P = PAL[travel.light] ?? PAL.day;
   const k = ctxFor(P, look, "near", t * durSec, travel.light === "night");
-  return <g transform={`${rideTransform(travel, now)} translate(${a.x} ${a.y}) scale(${travel.dir * (travel.big ?? 1)} ${travel.big ?? 1})`}>{drawVehicle(travel.carrier, k, now.dist, 0.4)}</g>;
+  return <g transform={`${rideTransform(travel, now)} translate(${a.x} ${a.y}) scale(${travel.dir * (travel.big ?? 1)} ${travel.big ?? 1})`}>{drawVehicle(travel.carrier, k, now.dist, 0.4, travel.geo)}</g>;
 };
 
 /** the SVG transform of the ride (bounce and sway about the carrier's base): wrap the carrier and its riders in it */

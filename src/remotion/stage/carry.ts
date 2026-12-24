@@ -1,6 +1,7 @@
 import type { Placing } from "../recipe/act";
 import type { SceneTimeline } from "../schema";
 import { arrive, fallen, floodAt, heightAt, inSeconds, isFlood, MEDIUMS, normalAt, runOf, shakeAt, wayOf, worldAt, worldIn, type Force, type WorldBlock, type WorldFull, type WorldSupport, type WorldSurface } from "../world";
+import { gamesOf } from "../sports/late";
 import { FLOOR } from "./catalog";
 import { standDepth } from "./lensframe";
 import type { ActorNow, Play } from "./play";
@@ -24,10 +25,10 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const F = 3000, CHANGE = 0.36;
 
 /** where somebody or something on set is, metres of the world: a fire at the stove, a push from whoever gives it */
-export function whereIn(pl: Play): (id: string) => [number, number, number] | null {
+export function whereIn(pl: Pick<Play, "actors" | "layout"> & Partial<Play>): (id: string) => [number, number, number] | null {
   return (id) => {
     const a = pl.actors.find((q) => q.who === id), p = a ? undefined : pl.layout.placed.find((q) => q.id === id || q.thing === id), m = p && pl.layout.marks[p.id];
-    const q = a ? roomAt(a.x, a.y, standDepth(pl, a)) : m ? roomAt(m.x, FLOOR + 108) : null; return q ? [q[0] / METRE, Math.max(0, q[1] / METRE), (q[2] + 30) / METRE] : null;
+    const q = a ? roomAt(a.x, a.y, standDepth(pl as Play, a)) : m ? roomAt(m.x, FLOOR + 108) : null; return q ? [q[0] / METRE, Math.max(0, q[1] / METRE), (q[2] + 30) / METRE] : null;
   };
 }
 /**
@@ -125,18 +126,29 @@ export function timed(events: Play["shot"]["events"], block: WorldBlock, dur: nu
   if (!Array.isArray(events) || !block.forces?.length) return events; const hard = block.forces.filter((f) => f.power >= 2 && f.kind !== "pull").map((f) => inSeconds(f, dur));
   return events.map((e) => { const id = e?.kind === "collapse" ? e.on : e?.kind === "erode" ? e.region : undefined, p = id ? at(id) : null; if (!p) return e; const u = Math.min(...hard.map((f) => arrive(f, p) / dur)); return Number.isFinite(u) && u < 0.95 ? { ...e, t: Math.max(0, u) } : e; });
 }
+/** the same for whoever hears it (contact.ts): the shot's events as the picture draws them */
+export const timedOf = (shot: Play["shot"], here: Pick<Play, "actors" | "layout">, dur: number): Play["shot"]["events"] => { const w = worldOf(shot); return w ? timed(shot.events, w, dur, whereIn(here)) : shot.events; };
 /** how the ground shakes the picture now, -1..1 */
 const shaken = (world: WorldFull): number => { let x = 0; for (const { f } of world.forces) if (f.kind === "shake") x += shakeAt(f, [0, 0, 0], world.sec).x / 0.07; return clamp(x, -1, 1); };
+
+/** what a page style sees of the room across, metres, with a hand of paper left at both sides */
+const PAGE_WIDE = 2.75;
 
 export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, clock: number): Worldly {
   if (!isNew(t)) return pl; const w = worldOf(pl.shot); if (!w) return pl;
   const men: Man[] = [], tall = new Map<string, number>(), talks = (who: string) => (pl.speaker?.who === who && pl.talking ? 1 : 0);
   for (const a of pl.actors) { const r = recipeFor(t, a.who); if (!r || a.thingPx || a.spot.startsWith("off")) continue; const b = bodyOf(r), d = standDepth(pl, a), p = roomAt(a.x, a.y, d), h = clamp((b.H * unitPx(a, b) * d) / F / METRE, 0.4, 3); tall.set(a.who, h); men.push({ who: a.who, x: clamp(p[0] / METRE, -1.5, 1.5), z: clamp((p[2] + 30) / METRE, -1.5, 1), h, face: a.face }); }
   const real = /^(?:lens|cards)$/.test(projectionOf(t.template)), films = real && pl.shot.cam.some((k) => k.lens);
-  const at = whereIn(pl), moment = { sec, dur, seed: pl.seed, at, talking: talks, height: (who: string) => tall.get(who) ?? 1.7 }, now0 = worldAt({ ...w, supports: undefined }, moment), block = settled(w, men, now0, dur, at, films), world = worldAt(block, moment);
+  const at = whereIn(pl), moment = { sec, dur, seed: pl.seed, at, talking: talks, height: (who: string) => tall.get(who) ?? 1.7 }, now0 = worldAt({ ...w, supports: undefined }, moment), block = settled(w, men, now0, dur, at, films); let world = worldAt(block, moment), wide = false; const game = block.arena && gamesOf(block); if (game) world.supports = { ...world.supports, ...game.playersIn(block, moment) };
   const events = timed(pl.shot.events, w, dur, at), quake = pl.shake ? 0 : shaken(world); if (events !== pl.shot.events || quake) pl = { ...pl, ...(quake ? { shake: quake } : {}), ...(events !== pl.shot.events ? { shot: { ...pl.shot, events } } : {}) };
   if (pl.shot.travel) return { ...pl, world };
-  const gone = real ? [] : Object.values(world.supports).filter((s) => s.free), mid = (i: 0 | 1) => gone.reduce((s, q) => s + q.at[i], 0) / Math.max(1, gone.length), off: [number, number] = gone.length ? [mid(0) - clamp(mid(0), gone.length > 1 ? -0.3 : -0.7, gone.length > 1 ? 0.3 : 0.7), mid(1) - clamp(mid(1), -1.1, 2.7)] : [0, 0];
+  const shown = real ? undefined : pl.shot.cam.filter((k) => k.t * dur <= sec + 1e-9).at(-1)?.lens?.frame, all = real ? [] : Object.entries(world.supports).filter(([, s]) => s.free), some = all.filter(([who]) => shown?.includes(who)), near = some.length ? some : all;
+  // a page is three metres wide: two who swim side by side in it go closer, one a little higher than the other (whoever rides on something keeps their place on it)
+  if (near.length > 1 && near.every(([, s]) => !s.s.on)) {
+    const xs = near.map(([, s]) => s.at[0]), y = near.reduce((n, [, s]) => n + s.at[1], 0) / near.length, x = (Math.min(...xs) + Math.max(...xs)) / 2, span = Math.max(...xs) - Math.min(...xs), long = Math.max(...near.map(([who, s]) => (tall.get(who) ?? 1.7) * (/^(?:kick|stroke|glide)$/.test(s.s.move) ? 1.15 : 0.6))), q = span > 0.1 ? clamp((PAGE_WIDE - long) / span, 0.25, 1) : 1;
+    if (q < 1) wide = true; if (q < 1) world = { ...world, supports: Object.fromEntries(Object.entries(world.supports).map(([who, s]) => [who, near.some(([n]) => n === who) ? { ...s, at: [x + (s.at[0] - x) * q, y + (s.at[1] - y) * (1 + (1 - q) * 0.9), s.at[2]] as [number, number, number] } : s])) };
+  }
+  const gone = near.map(([who]) => world.supports[who]), mid = (i: 0 | 1) => gone.reduce((s, q) => s + q.at[i], 0) / Math.max(1, gone.length), off: [number, number] = gone.length ? [mid(0) - clamp(mid(0), wide ? 0 : gone.length > 1 ? -0.15 : -0.3, wide ? 0 : gone.length > 1 ? 0.15 : 0.3), mid(1) - clamp(mid(1), -0.6, 2.7)] : [0, 0];
   const held = new Set((pl.shot.binds ?? []).flatMap((b) => Object.values(b as Record<string, unknown>).filter((v): v is string => typeof v === "string")));
   const actors = pl.actors.map((a0): ActorNow => {
     const s = world.supports[a0.who], h = tall.get(a0.who); if (!h || held.has(a0.who) || a0.ride) return a0;

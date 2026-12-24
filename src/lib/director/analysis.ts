@@ -182,8 +182,8 @@ const GOAT_EXAMPLE = {
 const THUNDER_EXAMPLE = { name: "thunder far away", layers: [{ source: "noise", filter: "lowpass", cutoff: 180, attack: 0.05, decay: 2.6, volume: 0.9 }, { source: "noise", filter: "lowpass", cutoff: 900, attack: 0, decay: 0.35, volume: 0.5 }] };
 const CREAK_EXAMPLE = { name: "door creak", layers: [{ source: "saw", from: 140, to: 260, filter: "bandpass", cutoff: 900, attack: 0.1, decay: 1.1, wobble: 18, depth: 0.5, volume: 0.5 }] };
 
-export function analysisPrompt(template: TemplateId, language: "bn" | "en", budget: Budget = lengthBudget(30, CONTRACT[template].maxWords, language)): string {
-  if (language === "en") return inEnglish(promptOf(template, language, budget.wps ? budget : lengthBudget(budget.seconds, CONTRACT[template].maxWords, "en")));
+export function analysisPrompt(template: TemplateId, language: "bn" | "en", budget: Budget = lengthBudget(30, CONTRACT[template].maxWords, language), /** the reel itself will be Bangla: the story is only written in English first */ retold = false): string {
+  if (language === "en" && !retold) return inEnglish(promptOf(template, language, budget.wps ? budget : lengthBudget(budget.seconds, CONTRACT[template].maxWords, "en")));
   return promptOf(template, language, budget);
 }
 

@@ -157,6 +157,65 @@ const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.
     }
   }
 
+  // ── a new reel, in every style: what the story turns on is in the picture as the lens has it, not only on the stage
+  {
+    const { shotFrame } = await import("../src/remotion/stage/shotframe"), { computeTimelineMeta } = await import("../src/remotion/utils"), { artStyle } = await import("../src/remotion/stage/styles/registry"), { heard } = await import("../src/lib/studio/finish"), { DIRECTORS } = await import("../src/lib/looks/direction"); let looked = 0;
+    for (const style of Object.keys(DIRECTORS) as SceneTimeline["template"][]) for (const s of STORIES.filter((x) => (!only || x.name === only) && ["cng", "bus", "chase", "swap"].includes(x.name))) {
+      let plans = 0; heard.plan = () => { plans++; }; const t = (await runStudio({ ...timelineOf(s), template: style }, null, { gen: 2, budgetMs: 20000 })).timeline, st = t.staging as unknown as { shots: { actors: Record<string, Key[]>; actions?: { t: number; kind: string; who?: string; to?: string; thing?: string }[]; travel?: unknown }[] }, meta = computeTimelineMeta(t, null); delete heard.plan;
+      ok(t.gen === 2 && plans > 0 && plans <= 3, `${style} ${s.name}: a new reel, planned (${plans} times)`); let from = 0;
+      st.shots.forEach((sh, i) => {
+        const dur = meta.sceneFrames[i], tag = `${style} ${s.name} shot ${i + 1}`, at = (u: number) => { const q = shotFrame(t, t.scenes[i], i, Math.max(0, Math.min(dur - 1, Math.round(u * dur))), dur, from, artStyle(t.template).head); looked++; return q; }, seenBy = (q: ReturnType<typeof at>) => q.lens?.pic.faces ?? q.faces;
+        const sees = (q: ReturnType<typeof at>, who: string) => seenBy(q).some((f) => f.who === who && f.x > 0 && f.x < 1080 && f.y > 0 && f.y < 1920);
+        const holds = (q: ReturnType<typeof at>, thing: string) => (q.lens?.pic.pl ?? q.pl).actors.some((a) => { if (a.held !== thing || !a.at) return false; const h = { x: a.x + a.at.hand.x, y: a.y + a.at.hand.y }, p = q.lens ? h : q.toScreen(h, a); return p.x > 0 && p.x < 1080 && p.y > 0 && p.y < 1920; }), what = (q: ReturnType<typeof at>) => `${q.solved.view?.setup} [${q.solved.view?.frame}] ${seenBy(q).map((f) => `${f.who} ${Math.round(f.x)},${Math.round(f.y)}`)}`;
+        // whoever gets on is seen getting on
+        for (const [who, keys] of Object.entries(sh.actors)) { const l = keys.filter((k) => k.at); l.forEach((k, n) => { if (!n || !k.at!.includes(":on.") || l[n - 1].at!.includes(":on.")) return; for (const u of [(k.t ?? 0) - 0.02, (k.t ?? 0) + 0.03]) { const q = at(u); ok(sees(q, who), `${tag}: ${who} is seen getting on at ${u.toFixed(2)}: ${what(q)}`); } }); }
+        // both people and the thing of a hand-over
+        for (const a of sh.actions ?? []) if (a.kind === "give" && a.who && a.to && a.thing) { const q = at(a.t); ok(sees(q, a.who) && sees(q, a.to) && [a.t - 0.03, a.t, a.t + 0.06].some((u) => holds(at(u), a.thing!)), `${tag}: ${a.who} gives ${a.thing} to ${a.to}: ${what(q)}`); }
+        // both vehicles of a chase, each with whoever drives it
+        const ride = sh.travel as { carrier?: string; stands?: boolean; with?: { carrier?: string }[] } | undefined; if (ride?.with?.length && !ride.stands) { const crew = new Set(Object.values(sh.actors).flatMap((l) => l.filter((k) => k.at?.includes(":on.")).map((k) => k.at!.split(":on.")[1].split(".")[0]))), drivers = [...crew].flatMap((c) => Object.entries(sh.actors).filter(([, l]) => l.some((k) => k.at?.includes(`:on.${c}.`))).slice(0, 1).map(([w]) => w)), us = Array.from({ length: 12 }, (_, k) => (k + 0.5) / 12), both = us.filter((u) => { const q = at(u); return drivers.every((w) => sees(q, w)); }).length; ok(crew.size > 1 && both >= 3, `${tag}: both vehicles are seen together (${both} of 12 looks, ${drivers})`); }
+        from += dur;
+      });
+    }
+    say.push(`new reels in seven styles: ${looked} looks through the lens`);
+  }
+
+  // ── who surfs, climbs or hangs from a rope does it outdoors, nobody the world carries is taken out of a picture, and one wave is one wave
+  if (!only) {
+    const { DIRECTORS } = await import("../src/lib/looks/direction");
+    const people: Story["people"] = [["nina", "Nina", true], ["sam", "Sam", false]], line = (shot: string, who = "nina", said = "Do not look down now."): Story["scenes"][number] => [who, said, shot, {}];
+    const outside: { s: Story; id: RegExp | null }[] = [
+      { s: { name: "surf", lang: "en", people, scenes: [line("Afternoon, the sea. Nina surfs a big wave. Sam paddles behind her."), line("The beach. Nina stands with her board. Sam sits on the sand.", "sam")] }, id: /^bare_open_(?:water|sand)_sea|^sea_beach$/ },
+      { s: { name: "rope", lang: "en", people, scenes: [line("Day, a canyon. Nina hangs from a rope over the river. Sam holds the rope."), line("", "sam")] }, id: /^bare_open_/ },
+      { s: { name: "cliff", lang: "en", people, scenes: [line("Morning, a cliff. Nina climbs the cliff. Sam watches from below."), line("", "sam")] }, id: /^bare_open_rock_/ },
+      { s: { name: "gym", lang: "en", people, scenes: [line("A climbing gym, indoors. Nina hangs from a rope in the gym. Sam watches."), line("", "sam")] }, id: null },
+    ];
+    for (const style of Object.keys(DIRECTORS) as SceneTimeline["template"][]) for (const { s, id } of outside) {
+      const st = (await runStudio({ ...timelineOf(s), template: style }, null, { gen: 2, budgetMs: 20000 })).timeline.staging as unknown as { sets: { place: string; recipe?: { id?: string } }[]; shots: { set?: number; cam?: { lens?: { setup?: string; stage?: { drop?: string[] } } }[]; world?: { supports?: { who: string; by: string }[]; surfaces?: { kind: string }[]; forces?: { kind: string }[] } }[] };
+      st.shots.forEach((h, i) => {
+        const tag = `${style} ${s.name} shot ${i + 1}`, set = st.sets[h.set ?? 0], borne = (h.world?.supports ?? []).filter((x) => x.by !== "feet").map((x) => x.who);
+        ok(id ? set.place === "outdoor" && id.test(set.recipe?.id ?? "") : set.place === "room", `${tag}: ${id ? "outdoors" : "indoors"} (${set.place} ${set.recipe?.id})`);
+        for (const k of h.cam ?? []) for (const w of k.lens?.stage?.drop ?? []) ok(!borne.includes(w), `${tag}: ${w}, whom the world carries, is in ${k.lens?.setup}`);
+        if (h.world?.surfaces?.some((x) => x.kind === "breaker")) ok(!(h.world.forces ?? []).some((f) => f.kind === "flow"), `${tag}: one wave, no second water`);
+      });
+    }
+    // ── a bus shelter is no bus, a kitchen has one cooker, and the world puts on people what they need in it
+    type Made = { characters: { id: string; recipe?: { garments: { what: string }[] } }[]; builds?: { id: string; what: string; parts: { label?: string }[] }[]; staging: { sets: { recipe?: { id?: string }; pieces: { id: string }[] }[]; shots: { travel?: unknown; wears?: { who: string; kind: string; on: boolean }[] }[] } };
+    const make = async (name: string, scenes: Story["scenes"]) => (await runStudio({ ...timelineOf({ name, lang: "en", people, scenes }), template: "clay" }, null, { gen: 2, budgetMs: 20000 })).timeline as unknown as Made;
+    const worn = (m: Made, i: number, who: string) => { const on = new Set<string>(); for (const h of m.staging.shots.slice(0, i + 1)) for (const k of h.wears ?? []) if (k.who === who) { if (k.on) on.add(k.kind); else on.delete(k.kind); } return [...on].sort().join(","); }, clothes = (m: Made, who: string) => (m.characters.find((c) => c.id === who)?.recipe?.garments ?? []).map((g) => g.what).join(", ");
+    const stop = await make("shelter", [line("Evening, a street. Nina waits at the bus shelter. Sam stands beside her.")]); ok(!stop.staging.shots[0].travel, "waiting at a bus shelter is no bus ride");
+    const ride = await make("bus", [line("Morning. Nina sits on the bus. Sam sits beside her on the bus.")]); ok(!!ride.staging.shots[0].travel, "sitting on the bus still is one");
+    const cook = await make("kitchen", [line("A kitchen. Nina, a young chef, stirs a pot on the stove. Sam is a waiter.")]); ok(cook.staging.sets[0].recipe?.id?.split("~")[0] === "home_kitchen" && !cook.staging.sets[0].pieces.some((p) => /stove|cooker|sink|fridge/.test(p.id)), `one cooker in the kitchen (${cook.staging.sets[0].pieces.map((p) => p.id)})`);
+    ok(/chef/.test(clothes(cook, "nina")) && /waistcoat/.test(clothes(cook, "sam")), `a chef and a waiter are dressed as such (${clothes(cook, "nina")} | ${clothes(cook, "sam")})`);
+    for (const m of [stop, ride, cook]) for (const b of m.builds ?? []) for (const x of b.parts) ok(!x.label || !`${b.id} ${b.what}`.toLowerCase().includes(x.label.toLowerCase()), `${b.id} does not carry its own name (${x.label})`);
+    const reef = await make("reef", [line("Under the sea, a coral reef. Nina dives down past the reef. Sam swims behind her."), line("The deck of a boat. Nina and Sam stand on the deck.", "sam")]); ok(worn(reef, 0, "nina") === "mask,tank" && worn(reef, 0, "sam") === "mask,tank" && worn(reef, 1, "nina") === "", `mask and tank under the sea, off on deck (${worn(reef, 0, "nina")} | ${worn(reef, 0, "sam")} | ${worn(reef, 1, "nina")})`); ok(/wetsuit/.test(clothes(reef, "nina")), `a diver in a wetsuit (${clothes(reef, "nina")})`);
+    const moon = await make("moon", [line("The moon. Nina walks on the moon. Sam waves."), line("Inside the space station. Nina and Sam float.", "sam")]); ok(worn(moon, 0, "nina") === "helmet" && worn(moon, 0, "sam") === "helmet" && worn(moon, 1, "sam") === "", `a glass helmet on the moon, off in the station (${worn(moon, 0, "sam")} | ${worn(moon, 1, "sam")})`); ok(/space suit/.test(clothes(moon, "sam")) && /_rock_stars/.test(moon.staging.sets[0].recipe?.id ?? ""), `suits, and a waving hand is no sea (${clothes(moon, "sam")} | ${moon.staging.sets[0].recipe?.id})`);
+    const pool = await make("pool", [line("A swimming pool. Nina swims in the pool. Sam waits.")]); ok(worn(pool, 0, "nina") === "", "nobody needs a tank in a swimming pool");
+    // "her umbrella" is a thing of hers, not she herself
+    const start = (shot: string) => JSON.stringify((readLedger(timelineOf({ name: "her", lang: "en", people, scenes: [line(shot)] })).scenes[0] as { world?: { start?: unknown } }).world?.start ?? {});
+    ok(!start("Nina holds her black umbrella over her shoulder. Sam stands there.").includes("person"), "her umbrella is not somebody carried");
+    ok(start("Sam carries her across the river. Nina laughs.").includes("person"), "carries her across: she is carried");
+  }
+
   if (!only) {
     // the pasted page: what is said, and what is only done
     const bn = readInput("শিরোনাম: চেইন পড়ার গল্প\nদৃশ্য ১: রাস্তা, সকাল\nমিতু রিকশায় উঠে বসে।\nমিতু: চাচা, চলেন!\nরহিম চাচা রিকশা চালাচ্ছেন।\nরহিম চাচা: শক্ত করে ধরো।\nসেদিন মিতু খুব ভয় পেয়েছিল।\nমিতু: আমি আর উঠব না।", "script");

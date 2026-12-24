@@ -9,6 +9,7 @@ process.env.FRESHNESS_FILE ??= nodePath.join(nodeOs.tmpdir(), `check-direction-$
 import { SceneTimelineSchema, type SceneTimeline, type TemplateId } from "../src/remotion/schema";
 import type { Staging } from "../src/remotion/stage/types";
 import { readLedger, type Ledger } from "../src/lib/studio/ledger";
+import type { Caller } from "../src/lib/studio/ask";
 import { DIRECTORS } from "../src/lib/looks/direction";
 import { candidatesOf, factsOf, faultsOf, isEmpty, isFlat, isStrict, momentsOf, retimeShots, secondsOf, shoot, SETUPS, tooAlike, type Cand, type Plan, type Used } from "../src/lib/studio/shots";
 
@@ -108,7 +109,7 @@ export async function staged(s: Script): Promise<{ t: SceneTimeline; staging: St
   console.warn = console.info = console.error = () => undefined; let t: SceneTimeline; try { t = (await runStudio(raw, null, { budgetMs: 20000 })).timeline; } finally { [console.warn, console.info, console.error] = quiet; }
   // the beats and moods the writer gives a reel; without an AI there are none, and a turn is a turn in every style
   const brief = { ...(t.brief ?? {}), scenes: s.scenes.map(([who, , , m], i) => ({ ...(t.brief?.scenes?.[i] ?? {}), beat: m?.beat ?? "build", emotion: m?.mood ?? "neutral", focus: who })) } as SceneTimeline["brief"];
-  const out = { t: { ...t, gen: 2 as const, brief }, staging: t.staging!, ledger: readLedger(t) }; kept.set(s.name, out); return out;
+  const { unfilmed } = await import("../src/lib/studio/finish"), staging = unfilmed(t.staging as Staging), out = { t: { ...t, gen: 2 as const, brief, staging }, staging, ledger: readLedger(t) }; kept.set(s.name, out); return out;
 }
 export const STYLES = Object.keys(DIRECTORS) as TemplateId[];
 export async function planOf(s: Script, style: TemplateId, seed = 7, recent: Parameters<typeof shoot>[2]["recent"] = []): Promise<{ t: SceneTimeline; staging: Staging; plan: Plan }> {
@@ -141,6 +142,26 @@ async function nonsense(ok: (y: boolean, x: string) => void): Promise<void> {
   } finally { console.warn = warn; }
 }
 
+/** the studio end to end: what the planner says is what is saved and what is drawn, with no AI, with one that answers nonsense, and with one that wishes */
+async function studio(ok: (y: boolean, x: string) => void, only?: string): Promise<void> {
+  const { runStudio } = await import("../src/lib/studio"), { heard } = await import("../src/lib/studio/finish"), { shotFrame } = await import("../src/remotion/stage/shotframe"), { computeTimelineMeta } = await import("../src/remotion/utils"), { lensAt } = await import("../src/remotion/stage/lensframe");
+  const wisher: Caller = async (role) => role === "camera" ? JSON.stringify({ wishes: [{ n: 2, seeing: "listen", who: "nobody" }, { n: 3, seeing: "listen", feel: "close" }, { n: 9, seeing: "talk" }] }) : "{}", down: Caller = async () => { throw new Error("no answer"); };
+  const quiet = [console.warn, console.info, console.error]; let keys = 0;
+  for (const id of STYLES.filter((x) => !only || x === only)) for (const s of [SCRIPTS[1], SCRIPTS[2], SCRIPTS[5]]) for (const [ai, call] of [["no AI", null], ["an AI", wisher], ["every role failing", down]] as [string, Caller | null][]) {
+    if (ai !== "no AI" && s !== SCRIPTS[1] && id !== "clay") continue; const tag = `studio ${id}/${s.name} (${ai})`, raw = timelineOf(s, id); let plan: Plan | undefined, r: Awaited<ReturnType<typeof runStudio>>;
+    console.warn = console.info = console.error = () => undefined; heard.plan = (p) => { plan = p; }; try { r = await runStudio(raw, call, { budgetMs: 20000 }); } finally { delete heard.plan; [console.warn, console.info, console.error] = quiet; }
+    ok(r.timeline.gen === 2, `${tag}: not marked as a new reel`); const saved = SceneTimelineSchema.parse(JSON.parse(JSON.stringify(r.timeline))), st = saved.staging as Staging;
+    ok(!!plan && st.shots.every((sh, i) => JSON.stringify(sh.cam) === JSON.stringify(plan!.shots[i].cam) && JSON.stringify(sh.told ?? []) === JSON.stringify(plan!.shots[i].told ?? [])), `${tag}: the saved camera is not the planned one`);
+    ok(saved.scenes.every((x, i) => x.voiceover === raw.scenes[i].voiceover), `${tag}: the script was changed`); ok(!st.shots.some((x) => "transition" in x), `${tag}: an old way into a shot is left`);
+    // every key is the one the stage draws at its time
+    const meta = computeTimelineMeta(saved, null); let from = 0; saved.scenes.forEach((sc, i) => { const dur = meta.sceneFrames[i], cam = st.shots[i].cam; cam.forEach((k, n) => { if (!k.lens || k.lens.skip) return; const u = (k.t + (cam[n + 1]?.t ?? 1)) / 2, q = shotFrame(saved, sc, i, Math.round(dur * u), dur, from, 1); keys++; ok(JSON.stringify(q.pl.cam.lens) === JSON.stringify(lensAt(cam, u)?.lens), `${tag}: shot ${i + 1} key ${n + 1} is drawn as something else`); }); from += dur; });
+  }
+  // an old reel stays old through a revision, a new one new, whatever the AI does; and nothing marks a reel without a planned camera
+  for (const gen of [1, 2] as const) for (const call of [null, down]) { console.warn = console.info = console.error = () => undefined; try { const a = (await runStudio(timelineOf(SCRIPTS[0]), call, { gen, budgetMs: 20000 })).timeline, b = (await runStudio({ ...a, staging: undefined, gen: undefined }, call, { gen: a.gen ?? 1, reuse: true, budgetMs: 20000 })).timeline;
+    for (const x of [a, b]) ok((x.gen ?? 1) === gen && (x.staging as Staging).shots.some((q) => q.cam.some((k) => k.lens)) === (gen === 2), `studio: a reel of kind ${gen} came out as ${x.gen ?? 1}`); } finally { [console.warn, console.info, console.error] = quiet; } }
+  console.log(`through the studio: ${keys} camera keys, each compared as planned, as saved and as drawn`);
+}
+
 async function main(): Promise<void> {
   const [only, onlyStyle] = process.argv.slice(2), bad: string[] = [], say = (x: string) => bad.push(x); let checks = 0; const ok = (y: boolean, x: string) => { checks++; if (!y) say(x); };
   // before anything is planned: each director can show every purpose in two ways at least
@@ -150,7 +171,7 @@ async function main(): Promise<void> {
     for (const [what, sh] of [["sizes", p.sizes], ["angles", p.angles], ["moves", p.moves], ["joins", p.joins]] as const) { const sum = Object.values(sh).reduce((a: number, b) => a + (b ?? 0), 0); ok(Math.abs(sum - 100) <= 2, `${id}: ${what} add up to ${sum}`); }
     for (const x of Object.keys(p.moves)) ok(!p.never.includes(x), `${id}: moves with ${x}, which he never does`); }
   ok(new Set(SETUPS.map((s) => s.id)).size === SETUPS.length, "two set-ups with one id");
-  if (!only) await nonsense(ok);
+  if (!only) { await nonsense(ok); await studio(ok, onlyStyle); }
   console.log("style            set-ups/30s  shown/30s  alike   plain  own   move    worst script");
   for (const id of STYLES.filter((x) => !onlyStyle || x === onlyStyle)) {
     const p = DIRECTORS[id], cands = candidatesOf(p), flat = isFlat(p.projection), sums = { cuts: 0, alike: 0, keys: 0, plain: 0, sec: 0, shown: 0, own: 0, move: 0 }; let least = Infinity, worst = ""; const sizes: Record<string, number> = {}, angles: Record<string, number> = {};

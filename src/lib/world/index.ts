@@ -40,7 +40,7 @@ function abroadBn(text: string, t: Told): string {
 export function worldOf(t: Told, words?: string, user?: Partial<StoryWorld>): StoryWorld {
   const had = t.script?.world;
   if (had) return had;
-  const bn = t.language === "bn", old = !!t.staging && t.gen !== 2;
+  const bn = t.language === "bn", old = !!t.staging && t.gen !== 2 || t.gen === 1;
   const text = old ? "" : `${words ?? ""}\n${wordsOf(t)}`, named = text.trim() ? countryIn(bn ? abroadBn(text, t) : text) : null, season = seasonIn(text);
   const base: StoryWorld = { country: bn || old ? "bd" : "xx", setting: settingIn(text), year: yearIn(text) ?? 2026, means: "modest", ...(season ? { season } : {}), signLang: bn ? "bn" : "en", kind: imaginary(text) ? "imaginary" : "real", from: user?.country ? "user" : "default", ...user };
   if (!named) return base;

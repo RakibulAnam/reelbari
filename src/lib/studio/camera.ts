@@ -2,6 +2,7 @@ import { z } from "zod";
 import { formatCameraLines } from "./kit5";
 import { readFormatId } from "../formats";
 import type { Staging } from "../../remotion/stage/types";
+import type { Wish } from "../looks/direction/types";
 import { arr, ask, num, pick, str, type Caller, type Source } from "./ask";
 import type { Brief } from "./brief";
 import { STAFF } from "./staff";
@@ -284,8 +285,50 @@ export function cameraKit(ctx: CameraContext, camera: Framing[][], style: CamSty
   return { camera: m.camera, transitions: t.list, kit: { moves: m.source, cuts: t.source } };
 }
 
+/** the scenes as the Cameraman reads them, one a line */
+const sceneLines = (ctx: CameraContext): string => ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}${c.crowd ? "CROWD | " : ""}${c.ride ? `RIDE: ${c.ride} | ` : ""}${c.water ? "IN WATER | " : ""}${c.follow ? `FOLLOW ${c.follow} | ` : ""}${c.happening ? `PLACE EVENT: ${c.happening} | ` : ""}${c.replay ? "REPLAY | " : ""}${c.fp ? "FIRST PERSON | " : ""}${c.fight ? `FIGHT: ${c.fight.join(" vs ")} (keep both whole: two or wide) | ` : ""}${c.creature ? `CREATURE: ${c.creature} | ` : ""}${c.flock ? "FLOCK OR HERD (show it wide once) | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
+
+// ───────────── a new reel: the Cameraman only wishes ─────────────
+const SEEING = ["hook", "place", "talk", "listen", "deed", "contact", "thing", "ride", "crowd", "turn", "result", "look", "scale", "close-out"] as const, FEEL = ["small", "strong", "secret", "close", "lonely", "fast"] as const;
+export const WishSchema = z.object({ wishes: arr(z.object({ n: num, seeing: str(12), who: str(24), feel: str(10) }), 40) });
+export function wishSystem(): string {
+  return `${STAFF.camera.opening}
+The actors are already blocked, and the style's own director chooses every camera position and every cut. You only tell him what you would love the viewer to SEE or FEEL in a scene.
+You do NOT decide: camera positions, sizes, times, where anybody stands, what they do, the set.
+
+"wishes": at most two per scene, and none where the scene speaks for itself (a wish in about every second scene): { n, seeing, who, feel }.
+- n: the scene's number.
+- seeing: what matters most to see: talk (who speaks) | listen (the face that hears it) | deed (what somebody does) | contact (two people touch, or a blow) | thing (an object) | look (what somebody looks at) | turn (the moment everything changes) | result (what it led to) | scale (how big or how many) | place | crowd | ride | hook (scene 1) | close-out (the last scene).
+- who: the id of somebody ON STAGE in that scene.
+- feel (leave it out when it is plain): small (helpless, caught) | strong (power, menace, pride) | secret (somebody hides or watches) | close (very near to them) | lonely | fast.
+Rules: "close" at most three times in the reel, for a face that reacts. Never wish for anybody who is not on stage. Do not give two scenes in a row the same feel.
+
+Example answer: {"wishes":[{"n":1,"seeing":"hook","who":"rafi","feel":"lonely"},{"n":3,"seeing":"listen","who":"ma","feel":"close"}]}
+
+Return ONLY JSON: { "wishes": [ ... ] }`;
+}
+/** the wishes that can be granted: a scene there is, somebody who is on stage in it, at most two a scene and three close ones a reel; null when nothing can be used */
+export function repairWishes(raw: z.infer<typeof WishSchema>["wishes"], ctx: CameraContext): Wish[] | null {
+  const out: Wish[] = []; let close = 0;
+  for (const w of raw) {
+    const n = Math.round(w.n ?? 0), c = ctx[n - 1], seeing = SEEING.find((x) => x === w.seeing?.toLowerCase()), who = w.who ? c?.onStage.find((x) => x.toLowerCase() === w.who!.toLowerCase()) : undefined, feel = FEEL.find((x) => x === w.feel?.toLowerCase());
+    if (!c || !seeing || w.who && !who || out.filter((x) => x.n === n).length > 1 || seeing === "ride" && !c.ride || feel === "close" && ++close > 3) continue;
+    out.push({ n, seeing, ...(who ? { who } : {}), ...(feel ? { feel } : {}) });
+  }
+  return out.length ? out : null;
+}
+/** What the Cameraman would love to see. No answer is no wish: the director films the reel all the same. */
+export async function wishReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number, style: CamStyle = { register: "comic", preset: "comic" }): Promise<{ wishes: Wish[]; source: Source }> {
+  const { value, source } = await ask<z.infer<typeof WishSchema>, Wish[]>(call, "camera", {
+    system: wishSystem(), user: `Story: ${story}\nThe reel's tone: ${style.preset} (${style.register}).\nThe scenes (${ctx.length}):\n${sceneLines(ctx)}\n\nWhat should be seen and felt? Return the JSON now.`, schema: WishSchema,
+    repair: (raw) => repairWishes(raw.wishes, ctx), fallback: () => [],
+    maxTokens: 1200, temperature: STAFF.camera.temperature, timeoutMs: STAFF.camera.timeoutMs, deadline, label: "cameraman",
+  });
+  return { wishes: value, source };
+}
+
 export async function shootReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number, style: CamStyle = { register: "comic", preset: "comic" }): Promise<Shooting> {
-  const scenes = ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}${c.crowd ? "CROWD | " : ""}${c.ride ? `RIDE: ${c.ride} | ` : ""}${c.water ? "IN WATER | " : ""}${c.follow ? `FOLLOW ${c.follow} | ` : ""}${c.happening ? `PLACE EVENT: ${c.happening} | ` : ""}${c.replay ? "REPLAY | " : ""}${c.fp ? "FIRST PERSON | " : ""}${c.fight ? `FIGHT: ${c.fight.join(" vs ")} (keep both whole: two or wide) | ` : ""}${c.creature ? `CREATURE: ${c.creature} | ` : ""}${c.flock ? "FLOCK OR HERD (show it wide once) | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
+  const scenes = sceneLines(ctx);
   let kept: CameraRaw["shots"] = [];
   // the format's shot grammar (sizes, moves, transitions, what it never does), for a reel that is not a plain story
   const grammar = formatCameraLines(readFormatId(style.format), "en");

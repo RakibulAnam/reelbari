@@ -72,9 +72,9 @@ export function deepSky(kind: "water" | "vacuum"): THREE.Texture {
   const t = new THREE.DataTexture(d, w, h); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; skies.set(kind, t); return t;
 }
 /** what has to be modelled besides what the block names: the water under a ship, the bed of a sea, the ground of a moon */
-export function besides(now: WorldFull | undefined, sf: { pl: { shot: object } }): WorldFull | undefined {
+export function besides(now: WorldFull | undefined, sf: { pl: { shot: object } }, /** the place lays its own ground */ told = false): WorldFull | undefined {
   if (!now) return now; const ground = worldOf(sf.pl.shot)?.place?.ground, add: WorldSurface[] = [], deck = now.surfaces.find((s) => s.kind === "deck"), dark = now.medium.kind === "water" || now.medium.kind === "vacuum";
-  if (dark && ground && !/^(?:none|water|cloud)$/.test(ground) && !now.surfaces.some((s) => s.id === "ground" && s.kind !== "flat")) add.push({ id: "bed", kind: "dunes", mat: ground, grip: 0.5, A: 0.35, L: 11, from: [-1e4, -0.3], to: [1e4, -0.3] });
+  if (dark && !told && ground && !/^(?:none|water|cloud)$/.test(ground) && !now.surfaces.some((s) => s.id === "ground" && s.kind !== "flat")) add.push({ id: "bed", kind: "dunes", mat: ground, grip: 0.5, A: 0.35, L: 11, from: [-1e4, -0.3], to: [1e4, -0.3] });
   if (!dark && now.border !== undefined && !now.surfaces.some((s) => s.kind === "waves" || s.kind === "breaker")) add.push({ id: "calm", kind: "waves", mat: "water", grip: 0.2, A: deck ? Math.max(0.3, (deck.A ?? 0.6) * 0.6) : 0.06, L: deck?.L ?? 6, from: [-1e4, now.border], to: [1e4, now.border] });
   return add.length ? { ...now, surfaces: [...add, ...now.surfaces] } : now;
 }

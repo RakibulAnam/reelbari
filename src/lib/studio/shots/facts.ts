@@ -18,7 +18,7 @@ export type Facts = {
   /** the one on stage who says the line */
   say?: string; line: string; newPlace: boolean; indoor: boolean; night: boolean; door: boolean; window: boolean; water: boolean; crowd: boolean;
   /** the vehicles of the shot, the one in front first; `aboard`: who sits on which */
-  vehicles: string[]; moving: boolean; aboard: Record<string, string>;
+  vehicles: string[]; moving: boolean; aboard: Record<string, string>; /** who is carried by whom, on a back or in the arms */ carried: Record<string, string>; /** whom the world itself carries (a wall, a rope, water, a bed): no picture leaves them out */ borne: string[];
   /** a thing of the story that is held or lies here, and who has it as the scene opens */
   thing?: string; holds: Record<string, string>;
   /** the shot's own picture (a feed, a page, eyes of somebody): the planner leaves its camera alone */
@@ -32,6 +32,9 @@ export const secondsOf = (t: SceneTimeline): number[] => { const m = computeTime
 
 /** the vehicles of a ride: { id, who sits on it } */
 const fleet = (sh: Shot) => { const tr = sh.travel; return tr ? [tr, ...(tr.with ?? [])].map((v) => ({ id: v.id ?? v.carrier, on: [...(v.driver ? [v.driver] : []), ...(v.riders ?? [])] })) : []; };
+
+/** arms, a back or shoulders that hold a person: { the one carried: the one who carries } */
+const carriedIn = (sh: Shot): Record<string, string> => Object.fromEntries((Array.isArray(sh.binds) ? sh.binds : []).flatMap((x): [string, string][] => { const b = x as unknown as { kind?: string; who?: unknown; on?: unknown }, who = (Array.isArray(b.who) ? b.who : [b.who])[0], on = typeof b.on === "string" ? b.on.split(".")[0] : ""; return typeof who !== "string" || !on ? [] : /^(?:carry_person|carry|lift)$/.test(b.kind ?? "") ? [[on, who]] : b.kind === "ride" ? [[who, on]] : []; }));
 
 export function factsOf(t: SceneTimeline, staging: Staging): Facts[] {
   const secs = secondsOf(t), people = new Set((t.characters ?? []).map((c) => c.id)), things = new Set((t.things ?? []).map((x) => x.id)), holds: Record<string, string> = {}; let on = new Set<string>(), from = 0;
@@ -57,7 +60,7 @@ export function factsOf(t: SceneTimeline, staging: Staging): Facts[] {
       i, sec: secs[i] ?? 4, from, shot, here: actors, at0: [...at0].filter((x) => here.has(x)), enters, ...(say ? { say } : {}), line: (sc?.voiceover ?? "").trim(), newPlace,
       indoor: set?.place === "room" && !rides.length, night: set?.light === "night" || set?.light === "lit", door: /door|gate/.test(kinds), window: /window/.test(kinds),
       water: !!shot.water || !!w?.surfaces?.some((s) => s.mat === "water") || !!shot.travel?.through?.includes("river"), crowd: !!shot.crowds?.length || !!w?.formations?.length || actors.length > 4,
-      vehicles: rides.map((v) => v.id), moving, aboard: Object.fromEntries(rides.flatMap((v) => v.on.map((x) => [x, v.id]))), ...(thing ? { thing } : {}), holds: mine, locked: isLocked(shot),
+      vehicles: rides.map((v) => v.id), moving, aboard: Object.fromEntries(rides.flatMap((v) => v.on.map((x) => [x, v.id]))), carried: carriedIn(shot), borne: [...new Set((w?.supports ?? []).filter((x) => x.by !== "feet" && here.has(x.who)).map((x) => x.who))], ...(thing ? { thing } : {}), holds: mine, locked: isLocked(shot),
     };
     from += f.sec; return f;
   });

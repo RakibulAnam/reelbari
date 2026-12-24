@@ -1,11 +1,20 @@
 "use client";
 import { Player, type PlayerRef } from "@remotion/player";
 import { forwardRef, useMemo } from "react";
+import { remembered } from "@/lib/render/device/remember";
+import { isThreeD } from "@/remotion/looks";
 import { MainVideo } from "@/remotion/MainVideo";
 import type { SceneTimeline, VideoProps } from "@/remotion/schema";
+import { qualityAt, qualityContext } from "@/remotion/stage/quality";
 import { computeTimelineMeta } from "@/remotion/utils";
 
 type Props = { timeline: SceneTimeline; watermark: boolean; appName: string; maxDurationSec?: number | null; className?: string; autoPlay?: boolean };
+
+/** the reel as this device will make it: at the step its last test found, at full quality before any test */
+const AsMade: React.FC<VideoProps> = (p) => {
+  const id = p.timeline.template, quality = useMemo(() => qualityAt(isThreeD(id) ? "solid" : "flat", remembered(id)?.rung ?? 0), [id]), Q = qualityContext();
+  return <Q.Provider value={quality}><MainVideo {...p} /></Q.Provider>;
+};
 
 /** Live, interactive Three.js preview — identical code path to the server MP4 render. */
 export const VideoPreview = forwardRef<PlayerRef, Props>(function VideoPreview(
@@ -19,7 +28,7 @@ export const VideoPreview = forwardRef<PlayerRef, Props>(function VideoPreview(
     <div className={className} style={{ aspectRatio: `${meta.width} / ${meta.height}`, maxHeight: vertical ? "72vh" : undefined, margin: "0 auto" }}>
       <Player
         ref={ref}
-        component={MainVideo}
+        component={AsMade}
         inputProps={inputProps}
         durationInFrames={meta.durationInFrames}
         compositionWidth={meta.width}

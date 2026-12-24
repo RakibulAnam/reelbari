@@ -1,3 +1,4 @@
+import { worldOf } from "../world";
 import "server-only";
 import type { Scene, SceneTimeline } from "../../remotion/schema";
 import { voiceForScene } from "../director";
@@ -62,7 +63,7 @@ export function reelVoices(timeline: SceneTimeline): { voices: Record<string, Ca
   const key = JSON.stringify([timeline.language, members]);
   const hit = reelCasts.get(key);
   if (hit) return hit;
-  const cast = castVoices(members, { lang: timeline.language === "en" ? "en" : "bn" });
+  const cast = castVoices(members, { lang: timeline.language === "en" ? "en" : "bn", country: worldOf(timeline).country });
   if (cast.notes.length) console.info("[voice] casting:", cast.notes.join("; "));
   reelCasts.set(key, cast);
   if (reelCasts.size > 50) reelCasts.delete(reelCasts.keys().next().value as string);

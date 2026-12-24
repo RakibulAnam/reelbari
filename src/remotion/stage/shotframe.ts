@@ -19,7 +19,7 @@ import type { FaceBox } from "./screenfit";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
 import { perform } from "./perform";
 import { isNew } from "./quality";
-import { toldFleet, toldRow } from "./styles/figure/told";
+import { pillions, toldFleet, toldRow } from "./styles/figure/told";
 import { asides, gripped, stepped, type Aside } from "./aside";
 import { backOff, bow, embrace, fitRow, sideStep, spread, tooHigh, withSpots, recipeFor, spotsOf } from "./styles/figure/where";
 
@@ -105,13 +105,13 @@ function rowOf(timeline: SceneTimeline, scene: Scene, index: number, frame: numb
   // ───── Phase 2 (place, water, ride, moving set): only what the staging asks for; an old reel gets none of it ─────
   const p20 = phase2Of(pl0, timeline.template, timeline.fps, durationInFrames, pl0.dark);
   // a bicycle is cut to its rider (figure/ride.ts)
-  const bike = p20.travel?.told ? toldFleet(timeline, pl0.actors, p20.travel) : p20.travel?.carrier === "cycle" ? fitted(timeline, aboard(timeline, pl0.actors, p20.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p20.travel) : p20.travel, p2 = bike === p20.travel ? p20 : { ...p20, travel: bike };
+  const bike = p20.travel?.told ? toldFleet(timeline, pl0.actors, p20.travel) : p20.travel ? fitted(timeline, aboard(timeline, pl0.actors, p20.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p20.travel) : p20.travel, p2 = bike === p20.travel ? p20 : { ...p20, travel: bike };
   // on a ride everybody takes a seat on the carrier; on a moving set they lean against the roll
   const seated = p2.travel?.told && p2.travelNow ? toldRow(timeline, pl0.actors, p2.travel, p2.travelNow, rideCtxOf(pl0), (from + frame) / (timeline.fps || 30), pl0.shotT) : p2.travel && p2.travelNow ? seatInside(timeline, seatRiders(aboard(timeline, pl0.actors, p2.travel, pl0.shot.actors, rideCtxOf(pl0).roles, rideCtxOf(pl0).minors), p2.travel, p2.travelNow, { ...rideCtxOf(pl0), size: rideSize(timeline, p2.travel) }), p2.travel, (from + frame) / (timeline.fps || 30)) : pl0.actors;
   const footing0 = footed(seated, pl0, p2.sec);
   // somebody riding a horse, an elephant or a buffalo sits astride its back (mount.ts)
   const footing = mountRiders({ ...pl0, actors: pl0.shot.binds?.length ? withSpots(timeline, footing0, (from + frame) / (timeline.fps || 30)) : footing0 }, frame, durationInFrames, timeline.fps || 30, timeline.template, from + frame);
-  const pl1: Play = footing === pl0.actors ? pl0 : { ...pl0, actors: footing };
+  const pl1: Play = footing === pl0.actors ? pl0 : pillions({ ...pl0, actors: footing }, p2.travel);
   // Phase 3: bodies acting on each other (holding hands, a carry, a shove, a fight's grapples); a shot with no
   // binds and no combat hands the very same actors back
   const links = linksForPlay(pl1, frame, durationInFrames, timeline.fps);
@@ -143,6 +143,8 @@ function stood(timeline: SceneTimeline, scene: Scene, index: number, frame: numb
   const pl0c: Play = !pl2.act.loose.some((l) => l.from) ? pl2 : { ...pl2, act: { ...pl2.act, loose: pl2.act.loose.map((l) => { const a = l.from ? pl2.actors.find((q) => q.who === l.from) : undefined; if (!a?.at) return l; const u = l.fell ?? 1; return { ...l, x: l.x + (a.x + a.at.hand.x - l.x) * (1 - u), lift: l.lift + (l.y - (a.y + a.at.hand.y) - 24 - (l.y - a.y + 300 * a.scale)) * (1 - u) * (1 + u) }; }) } };
   // whoever the world carries (water, a wall, a wave, nothing at all) is where the world has them: carry.ts
   const fps = timeline.fps || 30, world = isNew(timeline) && (pl0c.shot as { world?: unknown }).world ? lensKit().carry(timeline, pl0c, frame / fps, durationInFrames / fps, (from + frame) / fps) : pl0c;
+  // who sits in a machine is where its seat is, and a told ride of a style with a lens is a machine on a road (world/kits/stage.ts)
+  if (isNew(timeline) && (world.shot.travel || (world.shot as { world?: { assemblies?: unknown[] } }).world?.assemblies?.length)) return { ...lensKit().boarded(timeline, world, p2, frame / fps, durationInFrames / fps, (from + frame) / fps), links };
   return { pl: world, p2, links };
 }
 function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number, held?: Eye) {

@@ -1,17 +1,50 @@
 import { ALL_FORMATS, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output } from "mediabunny";
 import { canRenderMediaOnWeb, renderMediaOnWeb } from "@remotion/web-renderer";
+import React from "react";
+import { Freeze, useCurrentFrame } from "remotion";
+import { isThreeD } from "@/remotion/looks";
 import { MainVideo } from "@/remotion/MainVideo";
+import { picturesOf } from "@/remotion/stage/heldpicture";
+import { ORDER, qualityAt, qualityContext, WORTH, type Quality } from "@/remotion/stage/quality";
+import type { Shot } from "@/remotion/stage/types";
 import type { SceneTimeline, VideoProps } from "@/remotion/schema";
 import { withoutSound } from "@/remotion/sound/clips";
 import { computeTimelineMeta } from "@/remotion/meta";
-import { scaleOf, type Size } from "./plan";
+import { scaleOf, testWindows, type Size, type Windows } from "./plan";
 
+/** a rung of the ladder, and how large the picture is made: a device may need the small one (its encoder, its memory) and still have time */
+export type Level = { rung: number; size: Size };
 /**
  * The browser's half of a video: frames drawn and encoded by the device (Remotion's web renderer, H.264), then the
  * pieces and the server's finished sound put into one MP4 without encoding anything again. Loaded only when somebody
  * makes a video.
  */
 export type Reel = { timeline: SceneTimeline; watermark: boolean; appName: string; maxDurationSec: number | null };
+
+// ───────────── the quality ladder (stage/quality.ts) for one reel ─────────────
+const kindOf = (reel: Reel) => (isThreeD(reel.timeline.template) ? "solid" as const : "flat" as const);
+export const qualityOf = (reel: Reel, rung: number): Quality => qualityAt(kindOf(reel), rung);
+const shown = new WeakMap<object, Map<number, number[]>>();
+/** which picture is on the screen at each frame of the reel, at this rung */
+function pictures(reel: Reel, rung: number): number[] { let m = shown.get(reel); if (!m) shown.set(reel, (m = new Map())); let p = m.get(rung); if (!p) m.set(rung, (p = picturesOf(reel.timeline, reel.maxDurationSec, qualityOf(reel, rung)))); return p; }
+/** The pictures that are really drawn between two frames: `at` the frame each comes on, `frame` the moment it shows. The first frame of a piece always is one. */
+export function drawnIn(reel: Reel, rung: number, [a, b]: [number, number]): { at: number[]; frame: number[] } {
+  const p = pictures(reel, rung), at: number[] = []; for (let f = a; f <= b; f++) if (f === a || p[f] !== p[f - 1]) at.push(f); return { at, frame: at.map((f) => p[f]) };
+}
+/** What the choice of a rung goes by. The last step of the ladder is no way to draw: there the reel is handed over. */
+export function ladderOf(reel: Reel): { rungs: number; /** the rungs that save something */ worth: readonly number[]; drawn: number[]; cuts: number; seconds: number; windows: Windows } {
+  const rungs = ORDER[kindOf(reel)].length - 1, m = computeTimelineMeta(reel.timeline, reel.maxDurationSec), shots = (reel.timeline.staging?.shots ?? []) as Shot[];
+  const weigh = (s: Shot | undefined) => { const q = (s ?? {}) as { actors?: object; crowd?: unknown; travel?: unknown; world?: unknown; water?: unknown; vfx?: unknown[]; combat?: unknown }; return Object.keys(q.actors ?? {}).length + (q.crowd ? 3 : 0) + (q.travel ? 1 : 0) + (q.world || q.water ? 2 : 0) + (q.vfx?.length ? 1 : 0) + (q.combat ? 1 : 0); };
+  return { rungs, worth: WORTH[kindOf(reel)], drawn: Array.from({ length: rungs }, (_, r) => pictures(reel, r).filter((f, i, all) => !i || f !== all[i - 1]).length), cuts: shots.reduce((n, s) => n + Math.max(1, s.cam?.length ?? 1), 0) - 1, seconds: m.durationInFrames / m.fps,
+    windows: testWindows(m.sceneFrames.map((frames, i) => ({ frames, weight: weigh(shots[i]), place: String(shots[i]?.set ?? 0) })), m.durationInFrames) };
+}
+type StepProps = VideoProps & { /** only the pictures that are drawn, one a frame; none: every frame */ frames?: number[]; quality: Quality };
+const Reel = React.memo(MainVideo);
+/** the reel at one step, for the renderer: what stands for two frames is one frame here, and gets its time back when the file is joined */
+const AtStep: React.FC<StepProps> = ({ frames, quality, ...reel }) => { const f = useCurrentFrame(), Q = qualityContext(); return <Q.Provider value={quality}>{frames ? <Freeze frame={frames[Math.min(f, frames.length - 1)]}><Reel {...reel} /></Freeze> : <Reel {...reel} />}</Q.Provider>; };
+
+/** The graphics chip was taken away while a piece was drawn (a phone call, another app): some of its frames may be blank, so it is drawn again. */
+export class LostGraphics extends Error { constructor() { super("the graphics chip was taken away"); } }
 
 /** The file could be made, but not from these pieces (another encoder made some of them): draw them again. */
 export class PiecesDiffer extends Error {}
@@ -35,26 +68,29 @@ function cssOutlines(): () => void {
   return () => undo.forEach((f) => f());
 }
 
-/** Draws frames [from, to] of the reel, silent. `onFrame` is called after each one with how many are done. */
-export async function drawPiece(reel: Reel, size: Size, range: [number, number], o: { bitrate: number; signal?: AbortSignal; onFrame?: (done: number) => void }): Promise<Blob> {
+/** Draws frames [from, to] of the reel, silent, at a rung of the ladder. `onFrame` is called after each picture with how many frames are done. The file holds the drawn pictures only: `drawnIn` says when each comes on (join). */
+export async function drawPiece(reel: Reel, { rung, size }: Level, range: [number, number], o: { bitrate: number; signal?: AbortSignal; onFrame?: (done: number) => void }): Promise<Blob> {
   const m = computeTimelineMeta(reel.timeline, reel.maxDurationSec);
-  const inputProps: VideoProps = { timeline: withoutSound(reel.timeline), watermark: reel.watermark, appName: reel.appName, maxDurationSec: reel.maxDurationSec };
+  const quality = qualityOf(reel, rung), { at, frame } = drawnIn(reel, rung, range), held = frame.length < range[1] - range[0] + 1;
+  const inputProps: StepProps = { quality, ...(held ? { frames: frame } : {}), timeline: withoutSound(reel.timeline), watermark: reel.watermark, appName: reel.appName, maxDurationSec: reel.maxDurationSec };
   let done = 0;
-  const restore = cssOutlines();
+  const restore = cssOutlines(), lost = new AbortController(), gone = () => lost.abort();
+  window.addEventListener("reelbari:lost3d", gone);
   try {
     const r = await renderMediaOnWeb({
-      composition: { component: MainVideo, id: reel.timeline.template, width: m.width, height: m.height, fps: m.fps, durationInFrames: m.durationInFrames, defaultProps: inputProps },
-      inputProps, frameRange: range, scale: scaleOf(size),
+      composition: { component: AtStep, id: reel.timeline.template, width: m.width, height: m.height, fps: m.fps, durationInFrames: m.durationInFrames, defaultProps: inputProps },
+      inputProps, frameRange: held ? [0, frame.length - 1] : range /* (the reel keeps its length: a shorter one would cut off every shot behind it) */, scale: scaleOf(size),
       container: "mp4", videoCodec: "h264", muted: true, videoBitrate: o.bitrate, keyframeIntervalInSeconds: 2,
-      outputTarget: "arraybuffer", signal: o.signal ?? null, licenseKey: "free-license", logLevel: "warn",
+      outputTarget: "arraybuffer", signal: o.signal ? AbortSignal.any([o.signal, lost.signal]) : lost.signal, licenseKey: "free-license", logLevel: "warn",
       // the fonts, the 3D stage and a sculpted character may take a while on a small phone
       delayRenderTimeoutInMilliseconds: 90_000,
       // the experimental canvas path draws a little differently from the server
       allowHtmlInCanvas: false,
-      onFrame: (f) => { o.onFrame?.(++done); return f; },
+      onFrame: (f) => { done++; o.onFrame?.((at[done] ?? range[1] + 1) - range[0]); return f; },
     });
+    if (lost.signal.aborted) throw new LostGraphics();
     return await r.getBlob();
-  } finally { restore(); }
+  } catch (e) { throw lost.signal.aborted && !o.signal?.aborted ? new LostGraphics() : e; } finally { restore(); window.removeEventListener("reelbari:lost3d", gone); }
 }
 
 const same = (a: AllowSharedBufferSource | undefined, b: AllowSharedBufferSource | undefined) => {
@@ -63,8 +99,8 @@ const same = (a: AllowSharedBufferSource | undefined, b: AllowSharedBufferSource
   return p.length === q.length && p.every((v, i) => v === q[i]);
 };
 
-/** One MP4 from the pieces, in order, and the sound file. Packets are copied, never encoded again. */
-export async function join(parts: { blob: Blob; from: number }[], sound: Blob, fps: number, seconds: number): Promise<Blob> {
+/** One MP4 from the pieces, in order, and the sound file. Packets are copied, never encoded again; `at`: the reel's frame on which each picture of a piece comes on, `to`: its last frame. A picture stays until the next. */
+export async function join(parts: { blob: Blob; at: number[]; to: number }[], sound: Blob, fps: number, seconds: number): Promise<Blob> {
   const out = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
   const video = new EncodedVideoPacketSource("avc");
   out.addVideoTrack(video, { frameRate: fps });
@@ -82,7 +118,7 @@ export async function join(parts: { blob: Blob; from: number }[], sound: Blob, f
       if (!track || !config) throw new PiecesDiffer("a piece could not be read");
       if (first && !same(first.description, config.description)) throw new PiecesDiffer("the pieces were encoded differently");
       first ??= config;
-      for await (const pkt of new EncodedPacketSink(track).packets()) await video.add(pkt.clone({ timestamp: pkt.timestamp + p.from / fps }), { decoderConfig: config });
+      for await (const pkt of new EncodedPacketSink(track).packets()) { const i = Math.max(0, Math.min(p.at.length - 1, Math.round(pkt.timestamp * fps))); await video.add(pkt.clone({ timestamp: p.at[i] / fps, duration: ((p.at[i + 1] ?? p.to + 1) - p.at[i]) / fps }), { decoderConfig: config }); }
       input.dispose();
     }
     video.close();

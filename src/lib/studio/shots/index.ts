@@ -1,4 +1,5 @@
 /** The shot planner: momentsOf, tell, (own.propose), shoot, (own.plan); retimeShots after the voices. */
+import "../core";
 export * from "./facts";
 export * from "./moments";
 export * from "./tell";

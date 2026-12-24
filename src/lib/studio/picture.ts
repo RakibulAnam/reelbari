@@ -24,7 +24,7 @@ export type PicState = {
 export type PicPerson = { id: string; name: string; age?: string; gender?: string };
 
 const BN = "\\u0980-\\u09ff";
-const FLOOR = /মেঝে|মাটি|মাদুর|পাটি|ঘাসে|ধাপ|সিঁড়ি|সিঁড়ি|\b(?:floor|ground|mat|grass|steps?)\b/i;
+const FLOOR = /মেঝে|মাটি|মাদুর|পাটি|ঘাসে|ধাপ|সিঁড়ি|সিঁড়ি|\b(?:floor|ground|mat|grass|steps?|sand|snow|deck|kerb|curb|pavement)\b|বালিতে/i;
 const PLACE: [NonNullable<PicState["at"]>, RegExp][] = [["bed", /খাট|বিছানা|\bbed\b/i], ["bench", /বেঞ্চ|সিটে|\b(?:bench|seat)\b/i], ["chair", /চেয়ার|চেয়ার|টুল|সোফা|\b(?:chair|stool|sofa)\b/i], ["table", /টেবিল|\b(?:table|desk)\b/i], ["tree", /ডাল|\bbranch\b/i], ["floor", FLOOR], ["door", /দরজা|\bdoor/i]];
 const ASLEEP = /ঘুমে|ঘুমন্ত|ঘুমাচ্ছে|ঘুমিয়ে|ঘুমিয়ে|নাক ডাক|\b(?:asleep|sleeping|sleeps)\b/i, LYING = /শুয়ে|শুয়ে|\blying\b/i;
 const KNEEL = /হাঁটু গেড়ে|হাঁটু গেড়ে|হামাগুড়ি|হামাগুড়ি|\b(?:kneel\w*|on (?:his|her|their) knees|crawl\w*)\b/i;

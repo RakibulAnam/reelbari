@@ -4,6 +4,7 @@
  *   npx tsx scripts/check-device.ts <out-folder> <timeline.json> [--reload] [--server] [--slow N]
  * --reload: the page is reloaded half-way, the work must go on and not start again.
  * --server: the server renders the same reel too, and three frames of both are put side by side (compare.png).
+ * --rung N: as if the test had found this rung of the quality ladder (stage/quality.ts): 3 and 4 hold their pictures, so the file has fewer.
  * --slow N: the processor is slowed N times, like a weak phone.
  */
 import { execFileSync } from "node:child_process";
@@ -14,6 +15,7 @@ import sharp from "sharp"; // comes with Next
 import { openPage } from "./chrome";
 
 const args = process.argv.slice(2), [out, tl] = args, has = (f: string) => args.includes(f);
+const rung = has("--rung") ? Number(args[args.indexOf("--rung") + 1]) : null;
 const slow = has("--slow") ? Number(args[args.indexOf("--slow") + 1]) : 1;
 const BASE = process.env.CHECK_BASE ?? "http://localhost:3000", STORE = path.join(process.cwd(), ".demo", "store.json");
 const BIN = path.join(process.cwd(), "node_modules", "@remotion", `compositor-${process.platform}-${process.arch}`);
@@ -47,6 +49,7 @@ async function main() {
     const at = () => js(`(()=>{const e=document.querySelector('[data-device]');return e?e.dataset.device+'|'+(e.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')??'')+'|'+e.innerText.slice(0,160).replace(/\\n+/g,' / '):''})()`) as Promise<string>;
     if (slow > 1) await send("Emulation.setCPUThrottlingRate", { rate: slow });
     await send("Page.navigate", { url: `${BASE}/studio/${id}` });
+    if (rung !== null) { await sleep(1500); await js(`localStorage.setItem(${JSON.stringify(`reelbari.step.${timeline.template}`)},JSON.stringify({rung:${rung},size:${rung === 4 ? 720 : 1080},at:Date.now(),ua:navigator.userAgent}))`); await send("Page.reload"); await sleep(1500); }
     const press = `document.querySelector('button[data-download]:not([disabled])')`;
     for (let i = 0; i < 90 && !(await js(`!!${press}&&document.readyState==='complete'`)); i++) await sleep(1000);
     await sleep(3000);
@@ -77,6 +80,11 @@ async function main() {
     console.log(`   device.mp4: ${v.codec_name} ${v.width}x${v.height} ${v.r_frame_rate} ${v.nb_frames} frames, ${v.color_space}/${v.color_range}, ${a?.codec_name} ${a?.sample_rate} Hz, video ${v.duration} s, audio ${a?.duration} s, ${(Number(p.format.size) / 1048576).toFixed(1)} MB`);
     ok("H.264 with AAC sound", v.codec_name === "h264" && a?.codec_name === "aac");
     ok("picture and sound have the same length", Math.abs(Number(v.duration) - Number(a.duration)) < 0.12);
+    // the pictures that were drawn, each on its frame: a held one simply stays longer
+    const { ladderOf } = await import("../src/lib/render/device/draw"), l = ladderOf({ timeline: timeline as never, watermark: false, appName: "", maxDurationSec: null }), kept = JSON.parse(String(await js(`localStorage.getItem(${JSON.stringify(`reelbari.step.${timeline.template}`)})`))) as { rung: number; size: number } | null;
+    ok("the step is remembered for this style", !!kept && (rung === null || kept.rung === rung), JSON.stringify(kept));
+    if (kept) ok("the file holds the drawn pictures and no others", Math.abs(Number(v.nb_frames) - l.drawn[kept.rung]) <= 8, `${v.nb_frames} pictures for ${Math.round(l.seconds * 30)} frames, ${l.drawn[kept.rung]} expected and one more for a piece that begins in the middle of a held one`);
+    ok("and lasts as long as the reel", Math.abs(Number(v.duration) - l.seconds) < 0.1, `${v.duration} of ${l.seconds} s`);
     // every packet decodes, and time never runs backwards
     const small = path.join(out, "decoded.mp4");
     ff("-xerror", "-i", mine, "-vf", "scale=90:160", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", small);

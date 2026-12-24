@@ -55,6 +55,8 @@ function memberRecipe(m: MemberNow["m"]): Recipe {
   if (who.size > 200) who.clear(); who.set(k, r); return r;
 }
 function crowds(x: Extras) {
+  // (crowds in metres stand in for these: sports/scene3.ts)
+  if ((x.sf.pl.shot as { world?: { formations?: unknown[] } }).world?.formations?.length) return;
   const { pl, p2 } = x.sf, { shot, layout } = pl; if (!shot.crowds?.length) return;
   const key = `${pl.seed}|${x.dur}`; let had = plans.get(shot.crowds); if (!had || had.k !== key) { const ctx = { layout, seed: pl.seed >>> 0, fps: x.fps, dur: x.dur, avoid: actorBoxes(pl.actors, layout.spots), pointOf: (id: string) => { const a = pl.actors.find((q) => q.who === id), m = layout.marks[id]; return a ? { x: a.x, y: a.y } : m ?? null; }, surfaces: shot.surfaces, backdrop: pl.plan.backdrop }; try { had = { k: key, plans: readCrowds({ crowds: shot.crowds }).slice(0, 2).map((c) => planCrowd(c, ctx as never)) }; } catch { had = { k: key, plans: [] }; } plans.set(shot.crowds, had); }
   const all = had.plans.flatMap((p) => crowdAt(p, x.frame, { fps: x.fps, dur: x.dur, contacts: crowdContacts(pl) as never }).filter((n) => n.alpha > 0.4 && n.x > -160 && n.x < W + 160).map((n) => ({ n, id: `${p.id}.${n.m.i}`, aboard: p.carrier })));

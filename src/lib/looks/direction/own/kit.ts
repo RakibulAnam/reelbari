@@ -136,13 +136,14 @@ function framed(s: Sc, l: Look, m: Moment, bodies: readonly Box3[]): string[] {
 function viewOf(style: Style, s: Sc, l: Look, m: Moment, setup: string, a: number, b: number): CamView | null {
   const { bodies, vehicles, raised } = bodiesIn(s, a, b), strict = isStrict(m), by: Carrier = strict ? "person" : l.by ?? "person", people = personsOf(s), alone = isEmpty(by) || l.who === "-" && !strict;
   const base: CamView = { setup, why: m.purpose as Purpose, by, frame: [], yaw: l.yaw, pitch: l.pitch ?? 0, fov: l.fov ?? style.lens, share: strict ? Math.min(l.share, 0.42) : l.share, ...(m.must ? { must: true } : {}), ...(l.near ? { near: { ...l.near } } : {}), ...(l.roll ? { roll: l.roll } : {}), ...(l.move ? { move: { ...l.move } } : {}), ...(l.spot ? { spot: l.spot } : {}) };
+  if (alone && s.f.borne.length) return null; // (somebody hangs or floats there: the place is not empty)
   if (alone) return { ...base, ...(bodies.length ? { stage: { who: {}, drop: bodies.map((x) => x.who) } } : {}) };
   const frame = framed(s, l, m, bodies); if (!frame.length || !strict && l.who === "th" && frame[0] !== m.thing) return null; if (l.share > 0.62 && raised.includes(frame[0])) return null;
   const me = bodies.find((x) => x.who === frame[0]); let v: CamView = { ...base, frame, ...(frame.length === 1 && me ? { at: [0.5, style.face] as [number, number] } : {}) };
   const test = (x: CamView): string[] => { const on = restaged(bodies, x.stage), sight = sightOf(camOf(x, boxesOf(s.c.t, s.f, x.frame, on, vehicles, a / s.sec), { bubble: !!s.f.say, projection: style.projection, t: (a + b) / 2 / s.sec }), on, x.share); return faultsAt(x, sight, { speaker: s.f.say, raised, people }); };
   let bad = test(v); if (!bad.length) return v;
   // whoever is no part of it steps out of this one picture; then another side, then a step back
-  const out = uniq(bad.filter((x) => x.startsWith("cut by")).map((x) => x.slice("cut by the edge: ".length))).filter((w) => !v.frame.includes(w)); if (out.length) { const w = { ...v, stage: { who: {}, drop: out } }, e = test(w); if (e.length < bad.length) { v = w; bad = e; } if (!bad.length) return v; }
+  const out = uniq(bad.filter((x) => x.startsWith("cut by")).map((x) => x.slice("cut by the edge: ".length))).filter((w) => !v.frame.includes(w) && !s.f.borne.includes(w)); if (out.length) { const w = { ...v, stage: { who: {}, drop: out } }, e = test(w); if (e.length < bad.length) { v = w; bad = e; } if (!bad.length) return v; }
   // (the side of a page is one side for everybody: another yaw is only for his lens)
   for (const y of style.projection === "lens" || style.projection === "cards" ? [-v.yaw, v.yaw + 14, v.yaw - 14, v.yaw / 2] : [-v.yaw, v.yaw / 2, 0]) for (const k of [1, 0.85]) { const w = { ...v, yaw: r3(y), share: r3(v.share * k) }, e = test(w); if (!e.length) return w; }
   const hid = bad.find((x) => x.startsWith("face hidden"))?.slice(13), him = hid ? bodies.find((x) => x.who === hid) : undefined;

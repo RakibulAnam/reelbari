@@ -194,6 +194,15 @@ function narrowed(b: Build, k: number): Build {
  * `{ kind: "built", build }` (or the kit's piece, or a designed thing) at the x its slot gives. Pieces that
  * stand on the floor must fit across the stage: when they do not, what no scene uses is left out first.
  */
+const HOUSEHOLD: [RegExp, string][] = [[/\b(?:cooker|stove|hob|oven|range)\b|চুলা/i, "cooker"], [/\b(?:kitchen )?(?:sink|worktop|kitchen counter|kitchen cabinets?)\b/i, "worktop"], [/\bwash ?basin\b/i, "wash_unit"], [/\b(?:refrigerator|fridge)\b|ফ্রিজ/i, "fridge"], [/\b(?:wall |round )?clock\b|দেয়ালঘড়ি/i, "round_clock"], [/\bwindow\b|জানালা/i, "sash_window"], [/\bwindow\b|জানালা/i, "wide_window"], [/\bfiling cabinet\b/i, "filing"], [/\b(?:book ?case|book ?shelf)\b/i, "book_case"], [/\bfireplace\b/i, "fireplace"], [/\bwardrobe\b/i, "wardrobe"], [/\b(?:white ?board)\b/i, "white_board"], [/\bbath ?tub\b/i, "bath_tub"]];
+/** the things some words name, as the places call them (place/things.ts) */
+const sameThings = (words: string): string[] => [...thingsIn(words), ...HOUSEHOLD.filter(([r]) => new RegExp(r.source.normalize("NFC"), r.flags).test(words.normalize("NFC"))).map(([, id]) => id)];
+/** what a place of any country is certain to have standing in it (what it has only now and then does not count) */
+function ownThings(id: unknown): Set<string> {
+  const at = String(id ?? "").split("~"), r = ANY_IDS.includes(at[0]) ? recipeOf(id) : undefined;
+  return new Set(Object.values(r?.layers ?? {}).flatMap((l) => (l as { from: string[]; p?: number }[]).filter((s) => s.from.length === 1 && (s.p ?? 1) >= 1).map((s) => s.from[0])));
+}
+
 export function planSet(place: BriefPlace, look: Look, pi: number, placement: Placement, built: BuiltPiece[], scenes: BriefScene[], things: Map<string, string>, recipe?: PlaceRecipeRaw, reel?: ReelPack, country?: string): { plan: SetPlan; builds: Build[]; pieces: BuiltPiece[] } {
   const hung = (b: BuiltPiece) => b.build?.hangs !== undefined;
   let keep = placement.pieces.flatMap((p) => { const b = built.find((x) => x.order.id === p.build); return b ? [{ b, slot: p.slot }] : []; });
@@ -234,6 +243,8 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     // even when that leaves the set bare: the composed place itself is the set (it has its own trees and plants)
     keep = keep.filter((k) => !decorGreen(k));
   }
+  // a place that has its own cooker, sink or bus shelter needs no second one built in front of it (new reels: the country is given)
+  if (country) { const own = ownThings(placeRecipe?.id); if (own.size) keep = keep.filter((k) => !(/^(?:decor|wall|light|screen)$/.test(k.b.order.use) && !things.has(k.b.order.id) && !aimedAt.has(k.b.order.id) && sameThings(`${k.b.order.id.replace(/[-_]+/g, " ")} ${k.b.order.what}`).some((id) => own.has(id)))); }
   const rank = (s: Slot) => SLOTS.indexOf(s);
   const floor = keep.filter((k) => !hung(k.b)).sort((x, y) => rank(x.slot) - rank(y.slot));
   const crowded = floor.length > 3 || new Set(floor.map((k) => k.slot)).size < floor.length;

@@ -53,6 +53,7 @@ export const readRecipe: typeof Recipes.readRecipe = (...a) => now().readRecipe(
 export const recipeOf: typeof Recipes.recipeOf = (...a) => now().recipeOf(...a);
 export const recipesOf: typeof Recipes.recipesOf = (...a) => now().recipesOf(...a);
 export const solve: typeof Recipes.solve = (b, act, t) => { const f = now().solve(b, act, t), v = (act as { seen?: Recipes.View } | undefined)?.seen; if (v) views.set(f, v); return f; };
+export const rideYaw = (): number => now().RIDE_YAW;
 export const stepped: typeof Recipes.stepped = (...a) => now().stepped(...a);
 export const unitPx: typeof Recipes.unitPx = (...a) => now().unitPx(...a);
 /** (`real` tells figure.tsx that the head is seen as it is, not turned back to us) */

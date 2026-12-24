@@ -1,5 +1,6 @@
 import React from "react";
 import { partOf, type Ctx } from "../place/parts";
+import { setThing } from "../place/things";
 import { placeLight, type PlaceLight } from "../place/light";
 import type { PartUse, PlacePlan, PlanLayer } from "../place/types";
 import type { Loose } from "./action";
@@ -50,7 +51,7 @@ export type LensSet = {
   lf: LensFrame; style: ArtStyle; template: string; uid: string; frame: number; dark: boolean; cards: boolean;
   place: PlacePlan | null; plan: SetPlan; hour?: number; weather?: string; weatherK?: number;
   /** the world's water, fire, dust (styles/matter.tsx or the style's own hand), picture px; `sky`: the dark or the deep in place of a sky; `ground`: what there is to stand on in it (a sea bed) */
-  matter?: { sky?: React.ReactNode; ground?: string; wet?: boolean; back?: React.ReactNode; mid?: React.ReactNode; front?: React.ReactNode } | null;
+  matter?: { sky?: React.ReactNode; ground?: string; wet?: boolean; back?: React.ReactNode; mid?: React.ReactNode; front?: React.ReactNode; /** games and crowds (sports/scene.tsx): each with its own distance before the lens */ items?: { key: string; z: number; node: React.ReactNode }[]; /** how far back a game goes, metres */ reach?: number } | null;
   /** the style's own painted world, for a place without a plan */
   shell: React.ReactNode;
   pieces: { p: Placed; back: React.ReactNode; over: React.ReactNode; how?: string }[];
@@ -58,6 +59,10 @@ export type LensSet = {
   loose: { l: Loose; node: React.ReactNode }[];
   /** anything else drawn in stage px: at the row `y`, before (`over`) or behind who stands there */
   rest: { key: string; y: number; node: React.ReactNode; over?: boolean }[];
+  /** machines, each part at its own distance, and how far whoever is in one is (world/kits/view.tsx) */
+  things?: { items: { key: string; z: number; node: React.ReactNode }[]; riderZ: Record<string, number> };
+  /** a ride: the road and what stands along it, in place of the set (world/kits/road.tsx) */
+  road?: SetParts;
 };
 
 // ───────────── the drawings of the place, kept while nothing in them moves ─────────────
@@ -85,9 +90,11 @@ export function LensPicture(s: LensSet): React.ReactNode {
   const L = place ? placeLight(place, s.hour, s.weatherK) : null, kit: Kit | null = place && L ? { s, L, plan: place } : null, outdoor = place ? place.outdoor : s.plan.place === "outdoor";
   // under water and in space only what one stands on is left of a place; a room or a cabin keeps its walls
   const indoors = !outdoor, bare = !!s.matter?.sky && !indoors;
-  const set = !kit ? shellSet(s, cam) : solid ? (outdoor ? groundSet(kit, cam as Lens) : roomSet(kit, cam as Lens)) : cardSet(kit, cam);
+  // (what a described place names is there under water and in space too: a reef, a wreck, the earth)
+  const told = bare && place ? namedIn(place) : null, named = told && L ? groundOrCards({ s, L, plan: told }, cam, solid) : null;
+  const set = s.road ? s.road : named ? { ...named, items: named.items } : !kit ? shellSet(s, cam) : solid ? (outdoor ? groundSet(kit, cam as Lens) : roomSet(kit, cam as Lens)) : cardSet(kit, cam);
   // ── everything that stands somewhere, the farthest first ──
-  type Item = { z: number; node: React.ReactNode; key: string }; const items: Item[] = bare ? [] : [...set.items];
+  type Item = { z: number; node: React.ReactNode; key: string }; const items: Item[] = bare && !named ? [] : [...set.items];
   const far = (p: P3) => (cam.kind === "lens" ? intoLens({ ...(cam as Lens), pitch: Math.min(45, Math.max(0, cam.pitch)) }, p)[2] : -p[2]), at = (x: number, y: number, d: number) => far([...roomAt(x, y, d)] as P3), back = solid && Math.cos((cam as Lens).yaw * RAD) < -0.1;
   /** the piece somebody is on: the stage draws a sitter over the whole sofa ("floor") or between its back and its arms (its own id); either way they belong to it from every side */
   const seatOf = (who: string): { id: string; over: boolean } | null => { const q = s.lf.pl.actors.find((a) => a.who === who), id = q?.spot.split(".")[0], p = id ? s.pieces.find((x) => x.p.id === id)?.p : undefined; return !q || !p || p.def.row === "wall" ? null : q.layer === p.id ? { id: p.id, over: false } : q.layer === "floor" && q.moveT >= 1 && Math.abs(s.lf.depthOf(q) - pieceDepth(p)) < 0.8 ? { id: p.id, over: true } : null; };
@@ -95,7 +102,7 @@ export function LensPicture(s: LensSet): React.ReactNode {
   /** furniture that would stand between the lens and those the set-up is about is carried out, as on any film set */
   const before = (z: number, x: number, y: number, d: number, p: Placed): boolean => { const c = project(cam, roomAt(x, y, d)), w = ((p.w * c.k * d) / F) * 0.5; return main.some((m) => m.on !== p.id && z < m.z - 0.3 && c.x + w > m.l && c.x - w < m.r) || (main.length > 0 && !main.some((m) => m.on === p.id) && z < Math.min(...main.map((m) => m.z)) * 0.62); };
   // a pot or a tuft of grass of the place that would stand before their legs is left out in the same way
-  if (!bare) for (let i = 0; i < items.length; i++) { const q = items[i] as Item & { at?: { x: number; y: number; w: number } }; if (q.at && main.some((m) => q.z < m.z + 0.2 && q.at!.x + q.at!.w > m.l && q.at!.x - q.at!.w < m.r && q.at!.y > m.t)) items[i] = { ...q, node: null }; }
+  if (!bare || named) for (let i = 0; i < items.length; i++) { const q = items[i] as Item & { at?: { x: number; y: number; w: number } }; if (q.at && main.some((m) => q.z < m.z + 0.2 && q.at!.x + q.at!.w > m.l && q.at!.x - q.at!.w < m.r && q.at!.y > m.t)) items[i] = { ...q, node: null }; }
   for (const { p, back: b, over, how } of s.pieces) {
     const d = pieceDepth(p), wall = p.def.row === "wall" || p.kind === "door", foot = p.def.row === "wall" ? FLOOR - 500 : p.def.row === "floor" ? FLOOR + 400 : footOf(p), mid = p.x + p.w / 2, z = at(mid, foot, d) + (p.def.row === "floor" ? 6 : 0); pieceZ.set(p.id, z);
     // (what hangs on a wall behind the lens is not there; seen from behind, the wall it hangs on is behind the lens)
@@ -110,13 +117,15 @@ export function LensPicture(s: LensSet): React.ReactNode {
     if (solid && p.def.row !== "wall" && before(z, mid, foot, d, p)) continue;
     items.push({ z, key: `p${p.id}`, node: put(rear ?? b) }); if (over && !rear) items.push({ z: z - 0.24, key: `o${p.id}`, node: put(over) });
   }
-  for (const { a, node } of s.people) { const st = s.lf.pl.actors.find((q) => q.who === a.who), seat = seatOf(a.who), on0 = pieceZ.get(seat?.id ?? a.layer), on = on0 !== undefined && seat?.over ? on0 - 0.16 : on0; if (!st) continue; const d = s.lf.depthOf(st); items.push({ z: on !== undefined ? on - 0.12 : at(st.x, FLOOR + 222, d), key: `a${a.who}`, node }); }
+  for (const { a, node } of s.people) { const st = s.lf.pl.actors.find((q) => q.who === a.who), seat = seatOf(a.who), on0 = pieceZ.get(seat?.id ?? a.layer), on = on0 !== undefined && seat?.over ? on0 - 0.16 : on0; if (!st) continue; const d = s.lf.depthOf(st); items.push({ z: s.things?.riderZ[a.who] ?? (on !== undefined ? on - 0.12 : at(st.x, FLOOR + 222, d)), key: `a${a.who}`, node }); }
   for (const { l, node } of s.loose) { const d = l.back ? 30 : Math.min(31.5, roomDepth(l.y)); const y = l.y; items.push({ z: at(l.x, y, d) - (l.rest ? 0 : 0.3), key: `l${l.id}`, node: <g transform={planeOf(cam, l.x, y, d, { cards: !solid })}>{node}</g> }); }
   if (!bare) for (const [i, q] of set.items.entries()) if (q.key.startsWith("s") && main.length && q.z < Math.min(...main.map((m) => m.z)) - 0.5 && back) items[i] = { ...q, node: null };
   for (const r of s.rest) if (r.node) { const d = roomDepth(r.y); items.push({ z: at(W / 2, r.y, d) + (r.over ? -0.4 : 0.4), key: r.key, node: <g transform={planeOf(cam, W / 2, r.y, d, { cards: !solid })}>{r.node}</g> }); }
+  if (s.things) items.push(...s.things.items);
+  for (const q of s.matter?.items ?? []) items.push({ z: q.z, key: `m${q.key}`, node: q.node });
   items.sort((a, b) => b.z - a.z);
   const m = s.matter; if (m?.mid) { const zs = main.map((q) => q.z).sort((a, b) => a - b), z = zs.length ? zs[0] - 0.2 : at(W / 2, FLOOR + 222, 30); items.push({ z, key: "mat", node: m.mid }); items.sort((a, b) => b.z - a.z); }
-  return <>{m?.sky && !indoors ? <>{m.sky}{m.ground ? bedOf(s, m.ground, cam.kind === "lens" ? groundLine(cam) : FLOOR, !!m.wet, cam.kind === "lens" ? cam : undefined) : null}</> : set.back}{m?.back}{items.map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}{m?.front}{nearOf(s)}</>;
+  return <>{m?.sky && !indoors ? <>{m.sky}{m.ground ? bedOf(s, m.ground, cam.kind === "lens" ? groundLine(cam) : FLOOR, !!m.wet, cam.kind === "lens" ? cam : undefined) : null}{named ? <g opacity={m.wet ? 0.86 : 1}>{named.back}</g> : null}</> : set.back}{m?.back}{items.map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}{m?.front}{nearOf(s)}</>;
 }
 const roomDepth = (y: number): number => -roomAt(0, Math.max(FLOOR + 4, y))[2];
 type SetParts = { back: React.ReactNode; items: { z: number; node: React.ReactNode; key: string }[] };
@@ -124,9 +133,14 @@ type SetParts = { back: React.ReactNode; items: { z: number; node: React.ReactNo
 /** a place nobody planned: the style's own painted shell, its floor line kept on the ground */
 function shellSet(s: LensSet, cam: Cam): SetParts { return { back: <g transform={planeOf(cam, W / 2, FLOOR, WALL_D, { cards: true })}><g transform={`translate(${W / 2} ${FLOOR}) scale(1.5) translate(${-W / 2} ${-FLOOR})`}>{s.shell}</g></g>, items: [] }; }
 
+/** the same place with only the things its id names: no sky, no ground, no far line. null: it names none */
+export function namedIn(plan: PlacePlan): PlacePlan | null { const layers = plan.layers.map((l) => ({ ...l, items: l.items.filter((u) => setThing(u.part)) })).filter((l) => l.items.length); return layers.length ? { ...plan, layers } : null; }
+/** things that hang in nothing are seen at the height of the lens, however deep it has gone */
+const groundOrCards = (k: Kit, cam: Cam, solid: boolean): SetParts => (solid ? groundSet(k, cam.kind === "lens" && cam.eye[1] < 2 && !k.s.matter?.ground ? { ...cam, eye: [cam.eye[0], 2, cam.eye[2]] } : (cam as Lens), true) : cardSet(k, cam, true));
+
 /** cards: the drawn layers as they are, each at its own distance */
-function cardSet(k: Kit, cam: Cam): SetParts {
-  const { s, plan, L } = k, page = s.style.place?.page(plan, L, { uid: `${s.uid}lp`, frame: s.frame, outdoor: plan.outdoor }), node = (l: PlanLayer) => l.items.map((u, i) => useNode(k, u, l.name, i));
+function cardSet(k: Kit, cam: Cam, only = false): SetParts {
+  const { s, plan, L } = k, page = only ? null : s.style.place?.page(plan, L, { uid: `${s.uid}lp`, frame: s.frame, outdoor: plan.outdoor }), node = (l: PlanLayer) => l.items.map((u, i) => useNode(k, u, l.name, i));
   if (cam.kind === "crop") { const pan = { x: (W / 2 - cam.tx) / cam.s - W / 2, y: (H / 2 - cam.ty) / cam.s - H / 2 }; return { back: <g transform={`translate(${f1(cam.tx)} ${f1(cam.ty)}) scale(${f3(cam.s)})`}>{page}{plan.layers.filter((l) => l.name !== "framers").map((l) => <g key={l.name} transform={`translate(${f1(pan.x * (1 - l.depth))} ${f1(pan.y * (1 - l.depth))})`}>{node(l)}</g>)}</g>, items: [] }; }
   const slide = Math.tan(cam.yaw * RAD) * cam.f, foot = groundLine(cam), near = project(cam, roomAt(W / 2, FLOOR, WALL_D)), k0 = (near.k * WALL_D) / F, base = Math.min(foot, near.y);
   /** a plane so far off: it slides by its share of the turn and never shows its end */
@@ -146,7 +160,7 @@ export function bedOf(s: Pick<LensSet, "style" | "uid" | "dark">, word: string, 
   return <g>{pen ? restyle(n, pen, { dark: s.dark, uid: `${s.uid}lp` }, "bed") : n}{wet ? <><defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2b7a92" /><stop offset="0.35" stopColor="#2b7a92" stopOpacity={0.55} /><stop offset="1" stopColor="#174a5e" stopOpacity={0.4} /></linearGradient></defs><rect x={-20} y={y - 2} width={W + 40} height={h + 2} fill={`url(#${id})`} /></> : null}</g>;
 }
 /** where the ground ends on the picture */
-const groundLine = (cam: Lens): number => { const hz = horizonOf(cam), far = 95; return hz + (cam.f * cam.eye[1]) / far; };
+const groundLine = (cam: Lens): number => { const hz = horizonOf(cam), far = Math.max(95, cam.eye[1] * 14); return hz + (cam.f * cam.eye[1]) / far; };
 
 /** the drawings of a layer on a ring round the place: `far` from the lens, `foot` px down the picture, turned with the camera and never ending */
 function ring(k: Kit, l: PlanLayer, cam: Lens, far: number, foot: number, grow: number): React.ReactNode {
@@ -156,18 +170,18 @@ function ring(k: Kit, l: PlanLayer, cam: Lens, far: number, foot: number, grow: 
 /** flat shapes in the style's own paint */
 const inPaint = (k: Kit, n: React.ReactNode, key: string, near: "far" | "mid" | "near" = "mid"): React.ReactNode => { const p: Paint | undefined = k.s.style.place?.paint?.(near); return p ? restyle(n, p, { dark: k.s.dark, uid: `${k.s.uid}lp` }, key) : n; };
 
-function groundSet(k: Kit, cam: Lens): SetParts {
-  const { s, plan, L } = k, line = clamp(groundLine(cam), -400, H + 200), page = s.style.place?.page(plan, L, { uid: `${s.uid}lp`, frame: s.frame, outdoor: true }), pick = (n: string) => plan.layers.filter((l) => l.name === n), g = pick("ground").flatMap((l) => l.items), under = g[0], base = colorOf(k, under, "ground", "#c9a877"), sky = clamp(line / FLOOR, 0.5, 2.4);
+function groundSet(k: Kit, cam: Lens, only = false): SetParts {
+  const { s, plan, L } = k, line = clamp(groundLine(cam), -400, H + 200), page = only ? null : s.style.place?.page(plan, L, { uid: `${s.uid}lp`, frame: s.frame, outdoor: true }), pick = (n: string) => plan.layers.filter((l) => l.name === n), g = pick("ground").flatMap((l) => l.items), under = g[0], base = colorOf(k, under, "ground", "#c9a877"), sky = clamp(line / FLOOR, 0.5, 2.4);
   const subject = project(cam, [0, 0, -30]).z, kind = under?.part ?? "";
-  const ground = <>{inPaint(k, <g><rect x={-20} y={line} width={W + 40} height={Math.max(0, H + 40 - line)} fill={base} /></g>, "gd")}{inPaint(k, marksOnGround(cam, kind, base), "gm", "near")}</>;
+  const ground = only ? null : <>{inPaint(k, <g><rect x={-20} y={line} width={W + 40} height={Math.max(0, H + 40 - line)} fill={base} /></g>, "gd")}{inPaint(k, marksOnGround(cam, kind, base), "gm", "near")}</>;
   const back = <>
-    <rect x={-20} y={-20} width={W + 40} height={H + 40} fill={L.low ?? "#cfe3ee"} />
+    {only ? null : <rect x={-20} y={-20} width={W + 40} height={H + 40} fill={L.low ?? "#cfe3ee"} />}
     {line > -200 ? <g transform={`translate(${W / 2} ${f1(line - FLOOR * sky)}) scale(${f3(sky)}) translate(${-W / 2} 0)`}>{page}</g> : null}
     {line > -200 ? pick("sky").map((l) => <g key="sky" transform={`translate(${W / 2} ${f1(line - FLOOR * sky)}) scale(${f3(sky)}) translate(${-W / 2} 0)`}>{l.items.map((u, i) => useNode(k, u, "sky", i))}</g>) : null}
     {ground}
     {cam.pitch > 50 ? inPaint(k, fromAbove(cam, pick("mid").flatMap((l) => l.items), base), "ab", "near") : null}
     {pick("far").map((l) => { const z = cam.pitch > 12 && /* (mountains are where the land ends, from however high) */ !l.items.some((u) => /mountain|hill|skyline|range|peak/.test(u.part)) ? Math.min(95, subject + 34) : 0, y = z ? horizonOf(cam) + (cam.f * cam.eye[1]) / (z * Math.cos(cam.pitch * RAD)) : line; return cam.pitch < 50 && y > -300 ? ring(k, l, cam, z ? Math.max(40, z * 0.7) : 40, y + 3, 0.9) : null; })}
-    {pick("mid").map((l) => { if (cam.pitch > 50) return null; const z = Math.max(14, subject + 12), y = horizonOf(cam) + (cam.f * cam.eye[1]) / z; return y > -300 ? ring(k, l, cam, z, y, 1) : null; })}
+    {pick("mid").map((l) => { if (cam.pitch > 50) return null; const z = Math.max(14, subject + 12, s.matter?.reach ? subject + (s.matter.reach + 3) * 3.14 : 0), y = horizonOf(cam) + (cam.f * cam.eye[1]) / z; return y > -300 ? ring(k, l, cam, z, y, 1) : null; })}
   </>;
   return { back, items: standing(k, cam, pick("near")) };
 }

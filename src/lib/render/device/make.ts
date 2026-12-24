@@ -1,5 +1,6 @@
-import { bitrateFor, fastEnough, pieces, testRange, TEST_LIMIT_MS, type Size, type Verdict } from "./plan";
-import type { Reel } from "./draw";
+import { afterPiece, bitrateFor, GOOD, measured, nextRung, pieces, REST_MS, takeRung, TEST_LIMIT_MS, workOf, type Size } from "./plan";
+import type { Level, Reel } from "./draw";
+import { forget, remember, remembered } from "./remember";
 import * as store from "./store";
 
 /**
@@ -10,7 +11,7 @@ import * as store from "./store";
 export type Source = Reel & { renderId: string; frames: number; fps: number; maxUploadMb: number; /** changes when the reel or the app that draws it does: pieces of another print are not used */ print: string; /** the free reel: it stays for another device, no credit is given back */ trial: boolean };
 export type State =
   | { step: "test" }
-  | { step: "draw"; progress: number; msLeft: number | null; size: Size; resumed: boolean }
+  | { step: "draw"; progress: number; msLeft: number | null; size: Size; resumed: boolean; /** the device is hot: it waits a moment, then goes on */ resting?: boolean }
   | { step: "sound" } | { step: "join" }
   | { step: "upload"; progress: number; file: Blob }
   | { step: "ready"; file: Blob; url: string | null; /** the copy on our server failed: the file is only on this device */ copyFailed?: string }
@@ -41,54 +42,50 @@ export async function tell<T = Record<string, unknown>>(id: string, body: Record
   }
 }
 
-// ───────────── the one-second test ─────────────
-const testKey = (template: string) => `reelbari.device.${template}`;
-const TEST_DAYS = 7;
-/** what this browser could do for this art style, tested within the last week */
-function remembered(template: string): Verdict | null {
+// ───────────── the test ─────────────
+/** How long this reel takes at a rung, seconds of work per second of video: its busiest shot and a cut are made. null: it failed or took too long. */
+async function tryRung(src: Source, level: Level, signal: AbortSignal): Promise<number | null> {
+  const { drawPiece, ladderOf } = await import("./draw"), l = ladderOf(src), stop = new AbortController(), t: number[][] = [];
+  // the clock starts with the first picture: loading the fonts and the stage happens once, not every second
+  let timer: ReturnType<typeof setTimeout> = setTimeout(() => stop.abort(), 90_000), begun = false;
   try {
-    const v = JSON.parse(localStorage.getItem(testKey(template)) ?? "null") as { size: Verdict; at: number; ua: string } | null;
-    // "cannot" is never remembered: the phone may only have been busy or hot
-    return v && v.size !== "cannot" && v.ua === navigator.userAgent && Date.now() - v.at < TEST_DAYS * 86_400_000 ? v.size : null;
-  } catch { return null; }
-}
-const remember = (template: string, size: Verdict) => { try { localStorage.setItem(testKey(template), JSON.stringify({ size, at: Date.now(), ua: navigator.userAgent })); } catch { /* private mode */ } };
-const forget = (template: string) => { try { localStorage.removeItem(testKey(template)); } catch { /* private mode */ } };
-
-/** Seconds of work per second of video at this size, loading not counted; null when it failed or took too long. */
-async function testSecond(src: Source, size: Size, signal: AbortSignal): Promise<number | null> {
-  const { drawPiece } = await import("./draw");
-  const range = testRange(src.frames, src.fps), at: number[] = [], stop = new AbortController();
-  // the clock starts with the first frame: loading the fonts and the stage happens once, not every second
-  let timer: ReturnType<typeof setTimeout> = setTimeout(() => stop.abort(), 90_000);
-  try {
-    await drawPiece(src, size, range, { bitrate: bitrateFor(src.frames / src.fps, size, src.maxUploadMb), signal: AbortSignal.any([signal, stop.signal]), onFrame: () => {
-      if (!at.length) { clearTimeout(timer); timer = setTimeout(() => stop.abort(), TEST_LIMIT_MS[size]); }
-      at.push(performance.now());
-    } });
-    return at.length < 2 ? null : (at.at(-1)! - at[0]) / 1000 / ((at.length - 1) / src.fps);
+    for (const range of [l.windows.busy, l.windows.cut]) {
+      const at: number[] = [];
+      await drawPiece(src, level, range, { bitrate: bitrateFor(l.seconds, level.size, src.maxUploadMb), signal: AbortSignal.any([signal, stop.signal]), onFrame: () => {
+        if (!begun) { begun = true; clearTimeout(timer); timer = setTimeout(() => stop.abort(), TEST_LIMIT_MS); }
+        at.push(performance.now());
+      } });
+      t.push(at.slice(1).map((v, i) => v - at[i]));
+    }
+    const m = measured(t[0], t[1]);
+    return m && workOf({ ...m, drawn: l.drawn[level.rung], cuts: l.cuts, seconds: l.seconds });
   } catch (e) {
-    if (!signal.aborted) console.warn(`[device] the ${size}p test did not finish:`, text(e));
+    if (!signal.aborted) console.warn(`[device] the test at rung ${level.rung} (${level.size}p) did not finish:`, text(e));
     return null;
   } finally { clearTimeout(timer); }
 }
 
-export async function chooseSize(src: Source, signal: AbortSignal): Promise<{ size: Verdict; why?: "slow" | "unsupported"; speed?: number }> {
-  if (typeof VideoEncoder === "undefined") return { size: "cannot", why: "unsupported" };
-  const had = remembered(src.timeline.template);
-  if (had) return { size: had };
-  const { canDraw } = await import("./draw");
+/** The best step of the quality ladder this device keeps up with, for the whole reel; null: it cannot make it. */
+export async function chooseLevel(src: Source, signal: AbortSignal): Promise<{ level: Level | null; why?: "slow" | "unsupported"; work?: number }> {
+  if (typeof VideoEncoder === "undefined") return { level: null, why: "unsupported" };
+  const { canDraw, ladderOf, qualityOf } = await import("./draw"), had = remembered(src.timeline.template), l = ladderOf(src);
+  if (had && had.rung < l.rungs) return { level: had };
   // a phone with very little memory is not tried at 1080p: it would be closed by its own system half-way
-  const small = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 2;
-  let able = false;
-  for (const size of small ? ([720] as const) : ([1080, 720] as const)) {
-    if (!(await canDraw(size, src))) continue;
-    able = true;
-    const speed = await testSecond(src, size, signal);
+  const small = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 2, sizes: Size[] = [];
+  for (const size of small ? ([720] as const) : ([1080, 720] as const)) if (await canDraw(size, src)) sizes.push(size);
+  if (!sizes.length) return { level: null, why: "unsupported" };
+  const levelAt = (rung: number): Level => ({ rung, size: sizes.includes(qualityOf(src, rung).px) ? qualityOf(src, rung).px : sizes[0] }), tried: { rung: number; work: number | null }[] = [];
+  for (let rung: number | null = 0; rung !== null; ) {
+    const work = await tryRung(src, levelAt(rung), signal);
     signal.throwIfAborted();
-    if (fastEnough(size, speed)) { remember(src.timeline.template, size); return { size, speed: speed! }; }
+    tried.push({ rung, work });
+    rung = work !== null && work <= GOOD ? null : nextRung(rung, work ?? 1e9, l.drawn, l.worth);
   }
-  return { size: "cannot", why: able ? "slow" : "unsupported" };
+  const rung = takeRung(tried);
+  console.info("[device] tried:", tried.map((q) => `rung ${q.rung} ${q.work?.toFixed(1) ?? "stopped"}`).join(", "), "taken:", rung);
+  if (rung === null) return { level: null, why: "slow" };
+  remember(src.timeline.template, levelAt(rung));
+  return { level: levelAt(rung), work: tried.find((q) => q.rung === rung)!.work! };
 }
 
 // ───────────── the work ─────────────
@@ -115,35 +112,37 @@ async function work(src: Source, onState: (s: State) => void, signal: AbortSigna
   const had = await store.get(`${id}/reel`);
   if (had) return upload(id, had, onState, signal);
 
-  const begunAs = await store.get(`${id}/begun`).then((b) => b?.text()), [print, was] = begunAs?.split("|") ?? [];
-  let size: Size, resumed = false;
-  if (print === src.print && (was === "1080" || was === "720")) { size = Number(was) as Size; resumed = true; }
+  const begunAs = await store.get(`${id}/begun`).then((b) => b?.text()), [print, was, px] = begunAs?.split("|") ?? [];
+  let level: Level, resumed = false;
+  if (print === src.print && was && (px === "1080" || px === "720")) { level = { rung: Number(was), size: Number(px) as Size }; resumed = true; }
   else {
     onState({ step: "test" });
-    const c = await chooseSize(src, signal);
+    const c = await chooseLevel(src, signal);
     signal.throwIfAborted();
-    if (c.size === "cannot") {
+    if (!c.level) {
       // counts as a try, like a video that broke off: after three, a credit comes back by itself
       const why = c.why ?? "slow", outcome = await sayFailed(id, `cannot: ${why}`);
       onState(outcome === "retry" ? { step: "cannot", why } : { step: "failed", message: why, outcome });
       return;
     }
-    size = c.size;
+    level = c.level;
   }
   // our server mixes the sound while the picture is drawn here
   const sound = fetchSound(id, signal);
   sound.catch(() => undefined);
   for (;;) {
-    try { await store.put(`${id}/begun`, new Blob([`${src.print}|${size}`])); await drawAll(src, size, resumed, sound, onState, signal); return; }
+    try { await store.put(`${id}/begun`, new Blob([`${src.print}|${level.rung}|${level.size}`])); await drawAll(src, level, resumed, sound, onState, signal); return; }
     catch (e) {
       signal.throwIfAborted();
       if (e instanceof Refused) throw e;
-      console.error(`[device] the ${size}p video failed:`, text(e));
-      forget(src.timeline.template);
       await store.clear(id);
       resumed = false;
+      // it grew hot and stayed slow: from the beginning, at a step it can keep up with
+      if (e instanceof TooHot) { console.warn(`[device] too slow at rung ${level.rung}, going on at ${e.level.rung}`); level = e.level; remember(src.timeline.template, level); continue; }
+      console.error(`[device] the video failed at rung ${level.rung}, ${level.size}p:`, text(e));
+      forget(src.timeline.template);
       // a smaller picture needs less memory and a lighter encoder: tried once before giving up on this device
-      if (size === 1080) { size = 720; continue; }
+      if (level.size === 1080) { level = { ...level, size: 720 }; continue; }
       onState({ step: "failed", message: text(e), outcome: await sayFailed(id, text(e)) });
       return;
     }
@@ -164,17 +163,21 @@ async function fetchSound(id: string, signal: AbortSignal): Promise<Blob> {
   }
 }
 
-async function drawAll(src: Source, size: Size, resumed: boolean, sound: Promise<Blob>, onState: (s: State) => void, signal: AbortSignal): Promise<void> {
-  const { drawPiece, join, PiecesDiffer } = await import("./draw");
+/** thrown when the reel has to begin again one step lower */
+class TooHot extends Error { constructor(public level: Level) { super("the device is too hot for this step"); } }
+const rest = (ms: number, signal: AbortSignal) => new Promise<void>((r) => { const t = setTimeout(done, ms); function done() { clearTimeout(t); signal.removeEventListener("abort", done); r(); } signal.addEventListener("abort", done, { once: true }); });
+
+async function drawAll(src: Source, level: Level, resumed: boolean, sound: Promise<Blob>, onState: (s: State) => void, signal: AbortSignal): Promise<void> {
+  const { drawnIn, drawPiece, join, ladderOf, LostGraphics, PiecesDiffer, qualityOf } = await import("./draw"), { rung, size } = level, ladder = ladderOf(src);
   const id = src.renderId, seconds = src.frames / src.fps, bitrate = bitrateFor(seconds, size, src.maxUploadMb);
-  const list = pieces(src.frames, src.fps), key = (i: number) => `${id}/${src.print}/${size}/${i}`;
+  const list = pieces(src.frames, src.fps), key = (i: number) => `${id}/${src.print}/${rung}-${size}/${i}`;
   for (let again = false; ; again = true) {
-    const parts: { blob: Blob; from: number }[] = [];
-    let done = 0, drawn = 0, lastTold = 0;
+    const parts: { blob: Blob; at: number[]; to: number }[] = [], each: number[] = [];
+    let done = 0, drawn = 0, lastTold = 0, rests = 0, rested = 0, before: number | undefined;
     const t0 = performance.now();
-    const report = () => {
-      const each = drawn > src.fps ? (performance.now() - t0) / drawn : null, progress = done / src.frames;
-      onState({ step: "draw", progress, msLeft: each === null ? null : each * (src.frames - done), size, resumed });
+    const report = (resting = false) => {
+      const per = drawn > src.fps ? (performance.now() - t0 - rested) / drawn : null, progress = done / src.frames;
+      onState({ step: "draw", progress, msLeft: per === null ? null : per * (src.frames - done), size, resumed, ...(resting ? { resting } : {}) });
       // our server hears from us now and then, so the reel's page on another device can show it
       if (Date.now() - lastTold > 10_000) { lastTold = Date.now(); void tell(id, { do: "progress", progress }, 1).catch(() => undefined); }
     };
@@ -183,20 +186,26 @@ async function drawAll(src: Source, size: Size, resumed: boolean, sound: Promise
       if (blob) { done = range[1] + 1; report(); }
       for (let t = 0; !blob; t++) {
         try {
-          const before = done;
-          blob = await drawPiece(src, size, range, { bitrate, signal, onFrame: (n) => { done = before + n; drawn++; if (n % 5 === 0) report(); } });
+          const at: number[] = []; let was = 0;
+          blob = await drawPiece(src, level, range, { bitrate, signal, onFrame: (n) => { at.push(performance.now()); done = range[0] + n; drawn += n - was; was = n; if (at.length % 5 === 0) report(); } });
+          if (at.length > 5) each.push((at.at(-1)! - at[0]) / (at.length - 1));
         } catch (e) {
           signal.throwIfAborted();
           done = range[0];
-          // once more: a phone that went to the home screen may have lost its encoder or its graphics
-          if (t >= 1) throw e;
-          await sleep(1000);
+          // once more: a phone that went to the home screen may have lost its encoder. Graphics that were taken away come back
+          if (t >= (e instanceof LostGraphics ? 4 : 1)) throw e;
+          await sleep(1000 * (t + 1));
         }
       }
       await store.put(key(i), blob);
       done = range[1] + 1;
-      parts.push({ blob, from: range[0] });
+      parts.push({ blob, at: drawnIn(src, rung, range).at, to: range[1] });
       signal.throwIfAborted();
+      // a hot phone rests between two pieces: that costs less than going on slowly, and nothing is lost
+      const lower = ladder.worth.find((r) => r > rung) ?? null, left = drawnIn(src, rung, [Math.min(done, src.frames - 1), src.frames - 1]).at.length * (done < src.frames ? 1 : 0);
+      const next = afterPiece({ each, rests, before, left, all: ladder.drawn[rung], lower: lower === null ? null : ladder.drawn[lower] });
+      if (next === "rest") { rests++; rested += REST_MS; before = each.at(-1); report(true); await rest(REST_MS, signal); signal.throwIfAborted(); }
+      if (next === "lower") throw new TooHot({ rung: lower!, size: size === 720 ? 720 : qualityOf(src, lower!).px });
     }
     onState({ step: "sound" });
     const track = await sound;

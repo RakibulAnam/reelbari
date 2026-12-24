@@ -1,4 +1,5 @@
 import type { Contact as ComicContact } from "../stage/comic";
+import type { Moment } from "../../lib/looks/direction/types";
 import { readSubject } from "../stage/subject";
 import type { PropPath } from "../stage/travel";
 import type { Action, ActorKey, Bind, CamKey, Combat, Crowd, Curve, OverlayItem, ReplayPlan, Shot, ShotLink, Vfx, WaterPlan } from "../stage/types";
@@ -129,12 +130,27 @@ export class PatchBuilder {
   }
 }
 
+/** a camera wish of a planner, as the shot planner takes it (studio/finish.ts Hint) */
+export type PatchHint = Omit<Moment, "id" | "heat" | "newPlace"> & { heat?: Moment["heat"] };
+/** The camera keys of a planner as things to be seen: near ones on somebody are the blow or its answer, far ones the play as a whole. */
+export function camAsks(cam: readonly CamKey[], scene: number, people: ReadonlySet<string>): PatchHint[] {
+  const l = [...cam].sort((a, b) => a.t - b.t);
+  return l.flatMap((k, i): PatchHint[] => {
+    const t0 = clamp(k.t), t1 = clamp(l[i + 1]?.t ?? 1); if (t1 - t0 < 0.05) return [];
+    const who = k.on && people.has(k.on) ? k.on : undefined, near = k.size === "close" || k.size === "medium" || k.size === "insert", base = { scene, t0, t1, must: false, heat: 3 as const };
+    if (near || k.size === "two") return who || k.on ? [{ ...base, purpose: k.size === "insert" || !who ? "thing" : /^(?:punch|crash)/.test(String(k.move ?? "")) ? "turn" : "contact", ...(who ? { who } : { thing: k.on }) }] : [];
+    // (the plain wide is what the planner takes anyway; one that looks up after a ball, or pulls out, is asked for)
+    return /^(?:tilt_up|pull)/.test(String(k.move ?? "")) ? [{ ...base, purpose: "scale" }] : [];
+  });
+}
+
 /**
  * Merges a patch onto a shot. Lists are appended (actor keys per actor, then sorted by time), the camera keys of the
  * patch REPLACE the shot's from the patch's first key on (a planner's framing is the shot's framing for its span),
  * single fields (combat, subject, title) are set only when the patch has them. Never throws; junk in, the shot out.
+ * `asks` (a new reel): the shot's camera is left alone, and what the planner wanted seen is added to that list instead.
  */
-export function applyPatch(shot: Shot, patch: ShotPatch | null | undefined): Shot {
+export function applyPatch(shot: Shot, patch: ShotPatch | null | undefined, asks?: { hints: PatchHint[]; scene: number }): Shot {
   if (!patch || typeof patch !== "object" || !shot || typeof shot !== "object") return shot;
   try {
     const out: Shot & { contacts?: unknown; lines?: unknown } = { ...shot };
@@ -145,7 +161,8 @@ export function applyPatch(shot: Shot, patch: ShotPatch | null | undefined): Sho
     }
     const cat = <T,>(a: T[] | undefined, b: T[] | undefined, by?: (x: T) => number) => { const all = [...(a ?? []), ...(b ?? [])]; return by ? all.sort((x, y) => by(x) - by(y)) : all; };
     if (patch.actions?.length) out.actions = cat(shot.actions, patch.actions, (a) => a.t);
-    if (patch.cam?.length) { const t0 = patch.cam[0].t; out.cam = [...(shot.cam ?? []).filter((k) => k.t < t0), ...patch.cam]; }
+    if (patch.cam?.length && asks) asks.hints.push(...camAsks(patch.cam, asks.scene, new Set([...Object.keys(shot.actors ?? {}), ...Object.keys(patch.actors ?? {})])));
+    else if (patch.cam?.length) { const t0 = patch.cam[0].t; out.cam = [...(shot.cam ?? []).filter((k) => k.t < t0), ...patch.cam]; }
     if (patch.shakes?.length) out.shakes = [...new Set(cat(shot.shakes, patch.shakes))].sort((a, b) => a - b);
     if (patch.fx?.length) out.fx = cat(shot.fx, patch.fx, (x) => x.t);
     if (patch.vfx?.length) out.vfx = cat(shot.vfx, patch.vfx, (x) => x.t).slice(0, 6);

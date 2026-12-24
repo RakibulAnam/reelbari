@@ -11,7 +11,7 @@
 
 export type SfxRef = { kind: "sfx"; id: string; strength?: number; variant?: string; seconds?: number; seed?: number };
 export type BedRef = { kind: "bed"; id: string; seconds?: number; seed?: number };
-export type MusicRef = { kind: "music"; mood: string; seconds?: number; seed?: number; loop?: boolean };
+export type MusicRef = { kind: "music"; mood: string; seconds?: number; seed?: number; loop?: boolean; /** beats a minute, when the picture sets them (stage/beatmap.ts) and not the mood */ bpm?: number };
 export type SoundRef = SfxRef | BedRef | MusicRef;
 
 /** a span of the reel, in frames: [from, to) */
@@ -79,7 +79,7 @@ export const quantStrength = (s: unknown) => Math.round(clamp(fin(s, 0.6), 0, 1)
 export function soundKey(ref: SoundRef): string {
   const safe = (s: string) => s.toLowerCase().replace(/[^a-z0-9_]+/g, "_").slice(0, 24) || "x";
   if (ref.kind === "bed") return `bed-${safe(ref.id)}-${hash(JSON.stringify([ref.id, Math.round(fin(ref.seconds, 30)), fin(ref.seed, 1)]))}`;
-  if (ref.kind === "music") return `music-${safe(ref.mood)}-${hash(JSON.stringify([ref.mood, Math.round(fin(ref.seconds, 30) * 10) / 10, fin(ref.seed, 1), !!ref.loop]))}`;
+  if (ref.kind === "music") return `music-${safe(ref.mood)}-${hash(JSON.stringify([ref.mood, Math.round(fin(ref.seconds, 30) * 10) / 10, fin(ref.seed, 1), !!ref.loop, ...(ref.bpm ? [ref.bpm] : [])]))}`;
   return `sfx-${safe(ref.id)}-${hash(JSON.stringify([ref.id, quantStrength(ref.strength), ref.variant ?? "", ref.seconds === undefined ? null : Math.round(fin(ref.seconds) * 10) / 10, fin(ref.seed, 1)]))}`;
 }
 

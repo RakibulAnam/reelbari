@@ -14,6 +14,7 @@ import { setMotionCues } from "./setmotion";
 import { pathContacts } from "./travel";
 import { shotSeed } from "./seed";
 import { airborne } from "./airborne";
+import { lensKit } from "./styles/figure/late";
 
 /**
  * The CONTACT BUS (MASTER A16j, 07 §7.2 "coupled events"): every frame where something LANDS, with where and how
@@ -200,7 +201,7 @@ function compute(tl: SceneTimeline, st: Staging, fps: number): Contact[] {
     //    own impacts (a cup set down, a knock, a chop). Only shots that carry events, a cut curve or `fp` get any. ──
     if ((Array.isArray(shot.events) && shot.events.length) || (Array.isArray(shot.curves) && shot.curves.some((c) => c && c.param === "cut"))) {
       const kindOf = (id: string) => layout.placed.find((p) => p.id === id)?.kind;
-      for (const c of eventContacts(shot, { shot: i, s0, len, fps, seed: shotSeed(st, i), boxOf: (id) => pieceBox(layout, id), kindOf })) push({ ...c, f: c.f, source: c.source });
+      for (const c of eventContacts((shot as { world?: unknown }).world ? { ...shot, events: lensKit().timedOf(shot, { actors: here.actors0, layout }, len / fps) } : shot, { shot: i, s0, len, fps, seed: shotSeed(st, i), boxOf: (id) => pieceBox(layout, id), kindOf })) push({ ...c, f: c.f, source: c.source });
     }
     if (shot.fp) {
       for (const c of fpContacts(fpPlanOf(tl, i, len / fps))) push({ f: s0 + c.sec * fps, shot: i, kind: c.kind, x: 540, y: 1200, strength: c.kind === "strike" ? 0.4 : 0.3, source: "action" });

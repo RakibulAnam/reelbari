@@ -12,7 +12,10 @@ const LOAD: Record<string, () => Promise<ArtStyle>> = {
 };
 /** Makes sure a reel's 2D style can draw. Everybody comes from a recipe, in a 3D style and in the neutral pen too: the recipe core with it, and the camera, the world and its matter. Nothing to do for what is already here. */
 export async function loadStyle(id: string): Promise<void> {
-  if (!recipesHere()) setRecipes(await import("../../recipe"));
-  if (!lensHere()) setLens(await import("../lens"));
-  if (!styleLoaded(id) && LOAD[id]) addStyles({ [id]: await LOAD[id]() });
+  // (all at once: one after the other made a slow line wait three times)
+  await Promise.all([
+    recipesHere() ? null : import("../../recipe").then(setRecipes),
+    lensHere() ? null : import("../lens").then(setLens),
+    styleLoaded(id) || !LOAD[id] ? null : LOAD[id]().then((s) => addStyles({ [id]: s })),
+  ]);
 }

@@ -71,8 +71,10 @@ export function keepTheirLines(prev: SceneTimeline, written: SceneTimeline, feed
 const REWRITE_BUDGET_MS = 110_000;
 
 /** `onStep`: told when the script is being written again ("write") and when the reel is being staged ("stage"). */
-export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: string, onTrial: boolean, onStep: (step: "write" | "stage", scope: Scope) => Promise<void> | void = () => undefined): Promise<{ timeline: SceneTimeline; scope: Scope }> {
+export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: string, onTrial: boolean, onStep: (step: "write" | "stage", scope: Scope) => Promise<void> | void = () => undefined, /** whose reel it is */ page?: string): Promise<{ timeline: SceneTimeline; scope: Scope }> {
   const scope = await scopeOf(feedback, prev);
+  // a new version is made by the same directors as the reel it changes: an old reel stays an old one, whatever is asked for
+  const by = { gen: prev.gen ?? 1, note: feedback, ...(page ? { page } : {}) } as const;
   if (scope === "script") {
     await onStep("write", scope);
     // the rewrite gets its own share of the caller's time, so the studio after it still has time to stage the reel
@@ -83,12 +85,14 @@ export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: 
     const scenes = written.scenes.map((s) => { const same = before.get(`${s.speaker ?? ""}|${s.voiceover.trim()}`); return same?.audioUrl ? { ...s, audioUrl: same.audioUrl, audioDurationSec: same.audioDurationSec, words: same.words } : s; });
     await onStep("stage", scope);
     const looks = new Map((prev.characters ?? []).map((c) => [c.id, c]));
-    const carried = SceneTimelineSchema.parse({ ...written, scenes, characters: (written.characters ?? []).map((c) => (looks.has(c.id) ? { ...c, ...looks.get(c.id)! } : c)), builds: prev.builds, staging: undefined });
-    return { timeline: (await directStage(carried, { note: feedback, reuse: true })).timeline, scope };
+    // (an old English reel keeps the country it always played in: a world is something new reels have)
+    const script = by.gen !== 2 && written.script?.world ? { ...written.script, world: undefined } : written.script;
+    const carried = SceneTimelineSchema.parse({ ...written, script, scenes, characters: (written.characters ?? []).map((c) => (looks.has(c.id) ? { ...c, ...looks.get(c.id)! } : c)), builds: prev.builds, staging: undefined, gen: undefined });
+    return { timeline: (await directStage(carried, { ...by, reuse: true })).timeline, scope };
   }
   await onStep("stage", scope);
   // the words stay: the same scenes and voices, staged again
   // a change of action or camera keeps the place as it was (the brief is reused); a change of look designs it again
-  const base = SceneTimelineSchema.parse({ ...prev, staging: undefined, ...(scope === "direction" ? {} : { brief: undefined }) });
-  return { timeline: (await directStage(base, { note: feedback, reuse: scope === "direction" })).timeline, scope };
+  const base = SceneTimelineSchema.parse({ ...prev, staging: undefined, gen: undefined, ...(scope === "direction" ? {} : { brief: undefined }) });
+  return { timeline: (await directStage(base, { ...by, reuse: scope === "direction" })).timeline, scope };
 }

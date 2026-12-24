@@ -206,8 +206,12 @@ const SpiritArt: React.FC<{ fig: Fig; kind: Spirit; mood: string; at: Page; fram
   );
 };
 
+/** a pose that stands is the same Fig (figureAt), and so the same drawing; the place on the page comes as plain numbers, or it would be new every time */
+const Still = React.memo(({ x, y, flip, ...p }: Omit<React.ComponentProps<typeof FigArt>, "at"> & { x: number; y: number; flip: boolean }) => <FigArt {...p} at={{ x, y, flip }} />);
+Still.displayName = "Still";
+
 export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
   const n = d.now ?? alone(d), a = n.a, spirit = spiritOf(d.char as { look?: string });
   if (spirit) return <SpiritArt fig={figureAt(n)} kind={spirit} mood={a.mood} at={{ x: a.x, y: a.y, flip: a.face < 0 }} frame={d.frame} k={a.tune?.alpha ?? 1} zoom={d.zoom ?? 1} />;
-  return <FigArt fig={figureAt(n)} mood={a.mood} night={!!d.dark} zoom={d.zoom} aloft={/\.branch/.test(a.spot)} palm={n.reach?.find((q) => q.face && q.k > 0.6)?.by} at={{ x: a.x, y: a.y, flip: a.face < 0 }} />;
+  return <Still fig={figureAt(n)} mood={a.mood} night={!!d.dark} zoom={d.zoom} aloft={/\.branch/.test(a.spot)} palm={n.reach?.find((q) => q.face && q.k > 0.6)?.by} x={a.x} y={a.y} flip={a.face < 0} />;
 };

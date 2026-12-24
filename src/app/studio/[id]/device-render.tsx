@@ -109,7 +109,7 @@ export function DeviceRender({ renderId, title, canAskServer, onServer, onClose,
     switch (state.step) {
       case "load": return [t("রিল আনা হচ্ছে", "Getting the reel"), ""];
       case "test": return [t("আপনার ডিভাইস পরীক্ষা হচ্ছে", "Checking your device"), t("এক সেকেন্ডের ভিডিও বানিয়ে দেখা হচ্ছে কোন মানে ভালো হবে।", "Making one second of video to see which quality suits it.")];
-      case "draw": return [t(`ভিডিও তৈরি হচ্ছে: ${n(Math.floor(state.progress * 100))}%`, `Making the video: ${Math.floor(state.progress * 100)}%`), state.msLeft === null ? (state.resumed ? t("যেখানে থেমেছিল সেখান থেকে চলছে।", "Going on from where it stopped.") : "") : t(leftBn(state.msLeft), leftEn(state.msLeft))];
+      case "draw": return [t(`ভিডিও তৈরি হচ্ছে: ${n(Math.floor(state.progress * 100))}%`, `Making the video: ${Math.floor(state.progress * 100)}%`), state.resting ? t("ফোন গরম হয়ে গেছে, একটু ঠান্ডা হলে আবার চলবে।", "The phone is hot. It rests for a moment, then goes on.") : state.msLeft === null ? (state.resumed ? t("যেখানে থেমেছিল সেখান থেকে চলছে।", "Going on from where it stopped.") : "") : t(leftBn(state.msLeft), leftEn(state.msLeft))];
       case "sound": return [t("শব্দ যোগ হচ্ছে", "Adding the sound"), t("কণ্ঠ, শব্দ আর মিউজিক এক করা হচ্ছে।", "Mixing the voices, sounds and music.")];
       case "join": return [t("ভিডিও জোড়া হচ্ছে", "Joining the video"), t("আর কয়েক সেকেন্ড।", "A few more seconds.")];
       case "upload": return [t(`কপি রাখা হচ্ছে: ${n(Math.floor(state.progress * 100))}%`, `Keeping a copy: ${Math.floor(state.progress * 100)}%`), t("ভিডিও তৈরি হয়ে গেছে। চাইলে এখনই সেভ করতে পারেন।", "The video is made. You can save it now.")];

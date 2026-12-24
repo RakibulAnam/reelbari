@@ -2,6 +2,7 @@ import { canonicalTemplate, type SceneTimeline } from "../../remotion/schema";
 import { hash32 } from "../../remotion/stage/seed";
 import type { CamKey, Shot, Staging } from "../../remotion/stage/types";
 import type { Brief } from "../studio/brief";
+import type { Fingerprint } from "../studio/shots/cost";
 import { lightPresetOf } from "./data";
 
 /**
@@ -44,6 +45,8 @@ export type ReelLook = {
   layout: string[];
   /** looks of the cast that is not canon (canon looks are meant to repeat) */
   cast: string[];
+  /** a new reel: what its director used, so that the page's next reel in this style is another film (studio/shots/cost.ts) */
+  print?: Fingerprint;
 };
 
 const str = (v: unknown, fallback = ""): string => (typeof v === "string" && v.trim() ? v.trim().toLowerCase().slice(0, 60) : fallback);
@@ -149,6 +152,7 @@ export function readLook(raw: unknown): ReelLook | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.key !== "string" || !r.key) return null;
+  const print = readPrint(r.print);
   const strs = (v: unknown) => arr<unknown>(v).filter((x): x is string => typeof x === "string").slice(0, 60);
   return {
     v: 1, key: r.key, at: typeof r.at === "string" ? r.at : new Date(0).toISOString(),
@@ -156,6 +160,13 @@ export function readLook(raw: unknown): ReelLook | null {
     register: str(r.register, "comic"), intensity: num(r.intensity) ?? 1, preset: str(r.preset), horror: r.horror === true,
     palette: str(r.palette, "house"), places: strs(r.places), lights: strs(r.lights), triples: strs(r.triples),
     hook: typeof r.hook === "string" ? r.hook : null, camera: strs(r.camera), props: strs(r.props), layout: strs(r.layout), cast: strs(r.cast),
+    ...(print ? { print } : {}),
   };
+}
+/** the fingerprint in a stored look; undefined when it cannot be read */
+function readPrint(raw: unknown): Fingerprint | undefined {
+  const p = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}, s = (v: unknown) => (typeof v === "string" ? v.slice(0, 60) : "");
+  if (!s(p.style) || !s(p.opening) || !s(p.ending)) return undefined;
+  return { style: s(p.style) as Fingerprint["style"], opening: s(p.opening), ending: s(p.ending), signatures: arr<unknown>(p.signatures).filter((x): x is string => typeof x === "string").slice(0, 40), joke: s(p.joke) as Fingerprint["joke"], palette: s(p.palette), place: s(p.place) };
 }
 

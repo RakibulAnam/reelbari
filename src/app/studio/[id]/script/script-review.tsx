@@ -22,6 +22,7 @@ export function ScriptReview({
   projectId,
   topic,
   initialTimeline,
+  notShown,
   initialRewritesLeft,
   credits,
   trialAvailable,
@@ -31,6 +32,8 @@ export function ScriptReview({
   projectId: string;
   topic: string;
   initialTimeline: SceneTimeline;
+  /** what this script asks for and the reel cannot show, a sentence each */
+  notShown: string[];
   initialRewritesLeft: number;
 }) {
   const router = useRouter();
@@ -87,6 +90,7 @@ export function ScriptReview({
       if (res.status === 409 && (await reelStarted())) { router.push(`/studio/${projectId}`); return; }
       if (!res.ok || !data.timeline) throw new Error(data.error);
       setTimeline(data.timeline);
+      router.refresh(); // what cannot be shown is read again from the new script
       if (typeof data.rewritesLeft === "number") setRewritesLeft(data.rewritesLeft);
       setFeedback("");
       setMessage({ type: "ok", text: say("নতুন করে লেখা হয়েছে। আরেকবার পড়ে দেখুন।", "The script was rewritten. Read it through again.") });
@@ -108,6 +112,7 @@ export function ScriptReview({
       const data = (await res.json()) as { timeline?: SceneTimeline; error?: string };
       if (!res.ok || !data.timeline) throw new Error(data.error);
       setTimeline(data.timeline);
+      router.refresh(); // what cannot be shown is read again from the new script
       setRewritesLeft(MAX_REWRITES);
       setFeedback("");
       setStoryNote(null);
@@ -182,6 +187,12 @@ export function ScriptReview({
                 {say(`${nameOf(better, lang)} স্টাইলে বানান`, `Make it in ${nameOf(better, lang)}`)}
               </Link>
             </p>
+          ) : null}
+          {notShown.length && timeline.scenes.map((x) => x.shot).join() === initialTimeline.scenes.map((x) => x.shot).join() ? (
+            <div role="note" className={note}>
+              <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+              <ul className="min-w-0 space-y-1.5" lang={timeline.language}>{notShown.slice(0, 4).map((l) => <li key={l}>{l}</li>)}</ul>
+            </div>
           ) : null}
           <div lang={timeline.language} className={cn("relative mt-5 transition-opacity", (busy === "rewrite" || busy === "another") && "pointer-events-none opacity-40")} aria-busy={busy === "rewrite" || busy === "another"}>
             <ScriptScenes timeline={timeline} />

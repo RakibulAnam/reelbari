@@ -10,14 +10,17 @@ import { perform } from "../stage/perform";
 import { TV_SHOW } from "../prop/picture";
 import type { WorldFull } from "../world";
 import type { WorldNow } from "../world/types";
-import { movingForm } from "./moving3";
+import { gamesOf, games3 } from "../sports/late";
+import { worldOf } from "../stage/carry";
+import { machines3, movingForm } from "./moving3";
+import type { Machined } from "../world/kits/stage";
 import { glowOf } from "../stage/blackout";
 import type { Cam } from "../stage/cam";
 import { isNew, useQuality, type Quality } from "../stage/quality";
 import { heldScale, muralPx, pieceScale, planOfThing, propStateOf } from "../stage/propwire";
 import { contactsOf } from "../stage/comic";
 import { shotFrame, type ShotFrame } from "../stage/shotframe";
-import { glassOf } from "../stage/styles/figure/ride";
+import { barShift, glassOf } from "../stage/styles/figure/ride";
 import { recipeFor, sharedSize, spotsOf, unladen } from "../stage/styles/figure/where";
 import { actorCut } from "../stage/waterplan";
 import { thingMotion } from "../stage2d/thing";
@@ -39,8 +42,9 @@ import { armsRound, atEar, carry, chestOf, embraced, hugsOf } from "./touch3";
 import { elbowRoom, emptied, matForm, quiltFor, unparked, handsOn, inScene, parkedDepth, parkedHere, pedalsFor, quilted, spillNow, splashOf, stumbled, tucked } from "./moments3";
 import { rideNow, vehicleForm } from "./rides3";
 import { buildForm, footOf, limbForm, PIECES, type Now } from "./pieces3";
-import { aim, axes, before as ahead, crop, depthAt, eyeOf, pxAt, rowOf, stand, at, WALL, type Eye, METRE } from "./space3";
+import { aim, axes, before as ahead, crop, depthAt, eyeOf, pxAt, rowOf, stand, at, WALL, type Eye, METRE, EYE } from "./space3";
 import { setting3, type Setting } from "./setting3";
+import { landOf } from "./set3";
 import { MAT, netted, surfaceNet, type Net } from "./surface3";
 import { footNow, plant, topAt } from "./seats3";
 import { solidOf } from "./solids3";
@@ -123,13 +127,13 @@ class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(); stage = new THREE.Group();
   private rig; private forms = new Map<string, Cached>(); private settings = new Map<string, Made>(); private farRig: ReturnType<Look3["light"]> | null = null; private actors = new Map<string, Actor3>(); private tick = 0;
   private backdrop: THREE.Mesh; private quad: { scene: THREE.Scene; cam: THREE.OrthographicCamera; mat: THREE.ShaderMaterial };
-  posed = ""; /** the browser has taken the graphics card away */ lost = false; /** the set of the pose, and the set-up it is seen in (new reels) */ private set: Made | null = null;
+  posed = ""; /** the browser has taken the graphics card away */ lost = false; /** put away for one of another step */ gone = false; /** the set of the pose, and the set-up it is seen in (new reels) */ private set: Made | null = null;
   /** the look with a coarser cut, for the many people of a crowd */
   readonly rough: Look3;
   constructor(public look: Look3, bare?: THREE.WebGLRenderer, public q?: Quality) {
     this.rough = { ...look, ...(q?.lite && look.round.limb > 12 ? { shapes: coarse(look.shapes) } : {}), round: q?.lite ? { limb: Math.min(8, look.round.limb), along: 1, small: Math.min(5, look.round.small) } : { limb: Math.max(8, look.round.limb - 6), along: 1, small: Math.max(6, look.round.small - 2) } };
     this.r = bare ?? new THREE.WebGLRenderer({ canvas: document.createElement("canvas"), antialias: q?.msaa !== false, alpha: false, powerPreference: "high-performance" });
-    if (!bare) this.r.domElement.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); this.lost = true; if (engines.get(look.id) === this) engines.delete(look.id); for (const f of redraws) f(); });
+    if (!bare) this.r.domElement.addEventListener("webglcontextlost", (ev) => { if (this.gone) return; ev.preventDefault(); this.lost = true; if (engines.get(look.id) === this) engines.delete(look.id); for (const f of redraws) f(); window.dispatchEvent(new Event("reelbari:lost3d")); /* (a video that is being made draws the piece again: lib/render/device/draw.tsx) */ });
     this.r.toneMapping = look.tone.mapping; this.r.toneMappingExposure = look.tone.exposure; this.r.shadowMap.enabled = !!look.shadow; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false;
     this.rig = look.light(); if (look.shadow) { const n = Math.min(look.shadow.size, q?.shadow ?? 4096); this.rig.key.shadow.mapSize.set(n, n); this.rig.key.shadow.radius = look.shadow.radius; }
     this.scene.add(this.rig.group, this.stage);
@@ -159,6 +163,7 @@ class Engine {
    * swings too far for one picture gets none: the far set is then drawn itself (tex null).
    */
   private shoot(s: Made, cut: Cut): Photo {
+    const hung = s.far?.getObjectByName("hung"); if (hung) { const e = cut.eyes[1], [X, Y, Z] = axes(e); hung.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); hung.position.set(...e.eye).addScaledVector(Y, -EYE); hung.updateMatrixWorld(true); }
     const had = s.photos.get(cut.key); if (had) { s.photos.delete(cut.key); s.photos.set(cut.key, had); return had; } const eye = cut.eyes[1], ax = axes(eye), v = new THREE.Vector3(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9, ok = !!s.far && !!this.r.render;
     for (const e of cut.eyes) { const [X, Y, Z] = axes(e); for (const [px, py] of [[0, 0], [W, 0], [0, 1920], [W, 1920]]) { v.copy(X).multiplyScalar((px - e.cx) / e.f).addScaledVector(Y, (e.cy - py) / e.f).sub(Z); const z = -v.dot(ax[2]), a = v.dot(ax[0]) / z, b = v.dot(ax[1]) / z; if (z < 0.2) { ok = false; continue; } x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); } }
     const mx = (x1 - x0) * 0.125 + 0.01, my = (y1 - y0) * 0.125 + 0.01; x0 -= mx; x1 += mx; y0 -= my; y1 += my; if (x1 - x0 > 3 || y1 - y0 > 4.5) ok = false;
@@ -188,7 +193,7 @@ class Engine {
     const m = make(); s = { ...m, tex: m.sides?.length || m.sky?.userData.sky ? null : this.photograph(m), photos: new Map() }; s.far = m.far; this.settings.set(key, s); return s;
   }
   /** the deep or the dark round everything: no place, no far picture. null: the place as it is */
-  deep(kind: "water" | "vacuum" | null) { this.scene.background = kind ? deepSky(kind) : null; if (this.set) { this.set.near.visible = !kind; if (this.set.sky) this.set.sky.visible = !kind; } if (kind) this.backdrop.visible = false; }
+  deep(kind: "water" | "vacuum" | null, /** a place that was described has its own deep or dark, with the things it names */ told = false) { if (told) kind = null; this.scene.background = kind ? deepSky(kind) : null; if (this.set) { this.set.near.visible = !kind; if (this.set.sky) this.set.sky.visible = !kind; } if (kind) this.backdrop.visible = false; }
   /** a form made once for its key; the same key twice in one picture is two copies of it */
   form(key: string, make: () => THREE.Object3D): THREE.Object3D {
     let k = key, c = this.forms.get(k), n = 0; while (c && c.used === this.tick) { k = `${key}#${++n}`; c = this.forms.get(k); }
@@ -254,7 +259,7 @@ function coarse(s: Shapes, k = 0.18): Shapes {
 /** the pictures on the page that must be drawn again when the graphics card comes back */
 const redraws = new Set<() => void>();
 const engineOf = (look: Look3, q?: Quality) => {
-  let e = engines.get(look.id); if (e && (e.lost || e.r.getContext?.().isContextLost() || (q && e.q && e.q.step !== q.step))) { if (!e.lost) e.r.dispose(); engines.delete(look.id); e = undefined; }
+  let e = engines.get(look.id); if (e && (e.lost || e.r.getContext?.().isContextLost() || (q && e.q && e.q.step !== q.step))) { /* its context goes too: dispose() alone leaves the textures, 35 MB for every step a test tries */ if (!e.lost) { e.gone = true; e.r.dispose(); e.r.forceContextLoss?.(); } engines.delete(look.id); e = undefined; }
   if (!e) { e = new Engine(look, undefined, q); engines.set(look.id, e); } return e;
 };
 
@@ -282,9 +287,14 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   e.begin();
   const waits = parkedHere(p.timeline, p.index, pl.actors.map((a) => a.x));
   // a new reel: the set belongs to the place, its hour, its weather and its state; the same one in every shot that plays there
-  const now = cut ? besides(nowOf(sf), sf) : undefined, nets = (now?.surfaces ?? []).filter(netted), land = nets.find((n) => n.kind !== "bounce");
-  const s = e.setting(cut ? `2|${p2.place ? `${p2.place.recipe}|${p2.place.seed}` : ""}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}${pl.dark}${pl.night}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}|${land?.mat ?? ""}` : `${pl.seed}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}`, () => { const o = { ...(cut ? { round: true, ...(land ? { bare: { col: (MAT[land.mat] ?? MAT.earth)[1], wet: (MAT[land.mat] ?? MAT.earth)[0] === "water" } } : {}) } : {}), weather: pl.shot.weather, ...(p2.travel ? { ride: { region: p2.travel.carrier === "plane" ? "sky" : p2.travelNow?.region ?? "village", water: bedOf(p2.travel) === "water" } } : {}), set: pl.plan, plan: waits ? unparked(p2.place) : p2.place, placed: layout.placed, hour, weatherK: wk, seed: (pl.seed || 7) + setNo, out, lamp: indoor && pl.dark && !(pl.blackout > 0.25), dark: pl.dark || (pl.night && !indoor) ? 1 : 0, look }; return (cut && look.setting?.(o.plan, o)) || setting3(o); }); e.light(s, cut); if (cut) e.deep(deepOf(now, sf.cam.kind === "lens" ? sf.cam.eye[1] : 9));
+  // (a described place that names things keeps them under water and in space; a composed street or an empty ground is put away)
+  const now0 = cut ? nowOf(sf) : undefined, round0 = deepOf(now0, sf.cam.kind === "lens" ? sf.cam.eye[1] : 9), told = !!round0 && !!p2.place && !(/^bare_[^~]*$/.test(p2.place.recipe)) && !!landOf(p2.place);
+  const now = cut ? besides(now0, sf, told) : undefined, nets = (now?.surfaces ?? []).filter(netted), land = nets.find((n) => n.kind !== "bounce"), round1 = (pl.shot as { world?: { place?: { ground?: string; horizon?: { kind?: string } } } }).world?.place, sea = !!land && round1?.ground === "water" && round1.horizon?.kind === "sea";
+  // a place stands behind the whole of a game
+  const wb = worldOf(pl.shot), reach = (wb?.arena && gamesOf(wb)?.depthOfGame(wb.arena)) || 0;
+  const s = e.setting(cut ? `2|${reach}|${p2.place ? `${p2.place.recipe}|${p2.place.seed}` : ""}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}${pl.dark}${pl.night}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}|${land?.mat ?? ""}${sea ? "sea" : ""}${told ? round0 : ""}` : `${pl.seed}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}`, () => { const o = { reach, ...(cut ? { round: true, ...(told ? { deep: round0 } : land ? { bare: { col: (MAT[land.mat] ?? MAT.earth)[1], wet: (MAT[land.mat] ?? MAT.earth)[0] === "water", ...(sea ? { sea } : {}) } } : {}) } : {}), weather: pl.shot.weather, ...(p2.travel ? { ride: { region: p2.travel.carrier === "plane" ? "sky" : p2.travelNow?.region ?? "village", water: bedOf(p2.travel) === "water" } } : {}), set: pl.plan, plan: waits ? unparked(p2.place) : p2.place, placed: layout.placed, hour, weatherK: wk, seed: (pl.seed || 7) + setNo, out, lamp: indoor && pl.dark && !(pl.blackout > 0.25), dark: pl.dark || (pl.night && !indoor) ? 1 : 0, look }; return (cut && look.setting?.(o.plan, o)) || setting3(o); }); e.light(s, cut); if (cut) e.deep(round0, told);
   for (const n of nets) { const o = e.form(`net|${n.id}|${n.kind}|${n.mat}`, () => { const w: Net = surfaceNet(look, n, n.kind === "bounce" ? { half: 2.4, far: 1.6, near: 1.6, nx: 28, nz: 18 } : e.q?.lite ? { nx: 56, nz: 40 } : {}); w.mesh.userData.net = w; return w.mesh; }); (o.userData.net as Net).at(n, now!.sec); add(o); }
+  if ((pl as Machined).machines?.length) machines3({ look, form: (k, f) => e.form(k, f), add }, (pl as Machined).machines!, (pl as Machined).aboard ?? [], cut?.eyes[1].eye);
   if (now) holds3({ look, form: (k, f) => e.form(k, f), add }, now, (w) => (p.timeline.things ?? []).some((q) => q.id === w || (w === "board" && /\b(?:surf|snow|skate)?board\b|\bskis?\b/i.test(q.what))));
   const night = s.hour.dark > 0.45, dark = s.hour.dark > 0.45 || out, era = pl.era && pl.era.era !== "timeless" ? pl.era.year ?? pl.era.era : undefined;
   const planned = (th: Thing, st?: Record<string, number>, keyed?: Set<string>) => modelOf(th) || solidOf(th) ? null : planOfThing(th, p.timeline.template, st ? propStateOf(st, keyed ?? new Set()) : undefined, era);
@@ -398,8 +408,8 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     // both shoes are on the pedals, however short the legs are: clay (and cloth) gives
     // in a closed carrier the legs are drawn up on the seat, inside the body (on a boat, inside the hull): nobody's feet come out through its side
     if (p2.travel && !(p2.travel.told && a.layer !== "ride") && (glassOf(vehicleOf(a)!) || (vehicleOf(a)!.carrier === "boat" && a.pose.hip < 100)) && !a.thingPx) for (const l of body.limbs) if (l.use === "leg" && l.seg.length === 2 && f.bones[`${l.id}.0`]) { const h = f.bones[`${l.id}.0`].p; plant(f, l.id, [h[0] * 0.6, h[1] - 0.04 * body.H, h[2] + 0.1 * body.H], [0, 0.6, 1], 2); }
-    const pedals = a.ride?.crank ? riders3.find((q) => q.who === a.who)?.pedals : undefined; if (a.ride && act.ride?.rests) for (const l of body.limbs) { const at0 = l.use === "leg" && l.seg.length === 2 ? footNow(f, l.id) : null, q = (pedals && a.ride.crank ? pedals.at(act.ride.rests) : act.ride.rests)[l.side > 0 ? 1 : 0]; if (at0) { const y = q[1] + (act.lift ?? 0) + l.end * 0.3; if (Math.hypot(at0[1] - y, at0[2] - q[2]) > 0.02) plant(f, l.id, [at0[0] * 0.8, y, q[2]], [l.side * 0.35, 0.3, 1], 2); } }
-    const v = inTank ? { ...viewOf(f), yaw: 34 } : viewOf(f), hug = hugs.get(a.who) as { k: number } | undefined; /* (in a new reel they face whom they mean, wherever the lens is; the mirror stays with `face`, so nobody's parting jumps) */ if (cut && !a.ride && !inTank && a.pose.lean > -45 && body.form !== "level") v.yaw = headingOf(sf, a, spots3) * a.face; if (hug) v.yaw += (44 - v.yaw) * hug.k;
+    const pedals = a.ride?.crank ? riders3.find((q) => q.who === a.who)?.pedals : undefined; if (a.ride && act.ride?.rests) for (const l of body.limbs) { const at0 = l.use === "leg" && l.seg.length === 2 ? footNow(f, l.id) : null, q = (pedals && a.ride.crank ? pedals.at(act.ride.rests) : act.ride.rests)[l.side > 0 ? 1 : 0]; if (at0) { const y = q[1] + (act.lift ?? 0); if (Math.hypot(at0[1] - y, at0[2] - q[2]) > 0.02) plant(f, l.id, [at0[0] * 0.8, y, q[2]], [l.side * 0.35, 0.3, 1], 2); } }
+    const v = inTank ? { ...viewOf(f), yaw: 34 } : viewOf(f), hug = hugs.get(a.who) as { k: number } | undefined; /* (in a new reel they face whom they mean, wherever the lens is; the mirror stays with `face`, so nobody's parting jumps) */ if ((cut || held3?.free) && !a.ride && !inTank && a.pose.lean > -45 && body.form !== "level") v.yaw = headingOf(sf, a, spots3) * a.face; if (hug) v.yaw += (44 - v.yaw) * hug.k;
     // a flat thing lies on both arms; a receiver is at its owner's ear, also when they have lain down with it
     const T1 = pl.touch?.[a.who], gets = /\.(?:front|hand)$/.test(T1?.target ?? "") ? people.find((q) => T1!.target!.startsWith(`${q.who}.`)) : undefined, both = laid && f.held[0] && !hug ? carry(f, hpx / px, T1, gets?.at && a0.at ? Math.max(0, Math.min(0.3 * body.H, (gets.y + gets.at.belly.y - a0.y - a0.at.belly.y) / px - 0.04 * body.H)) : 0) : null, lies = a.pose.lean < -45, ear = heldTh && (solidOf(heldTh)?.ear || T1?.target === "self.ear" && /phone|mobile|ফোন|মোবাইল/i.test(`${heldTh.id} ${heldTh.what}`)) && f.held[0] && (lies || T1?.target === "self.ear") ? atEar(f, lies ? 1 : T1?.k ?? 1, v.yaw) : null; if (both ?? ear) f.held[0].at = (both ?? ear)!;
     n.inner.rotation.set(((v.pitch ?? 0) * Math.PI) / 180, (v.yaw * Math.PI) / 180, 0, "XYZ");
@@ -407,7 +417,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     // whoever steers has both palms on the grips of this very vehicle: seen from the front or from above a hand beside them shows
     if (cut3 && a.ride && !a0.held && p2.travel) {
       const l = fleetOf(p2.travel), v = vehicleOf(a), grip = v && GRIPS[v.carrier], o = v && carrier[carrier.length - l.length + l.indexOf(v)]; if (grip && o) {
-        o.updateMatrixWorld(true); n.outer.updateMatrixWorld(true); const to = n.inner.matrixWorld.clone().invert().multiply(o.matrixWorld), q = [-1, 1].map((i) => new THREE.Vector3(grip[0] / 100, grip[1] / 100, (i * grip[2]) / 100).applyMatrix4(to)).sort((x, y) => x.x - y.x);
+        o.updateMatrixWorld(true); n.outer.updateMatrixWorld(true); const to = n.inner.matrixWorld.clone().invert().multiply(o.matrixWorld), q = [-1, 1].map((i) => new THREE.Vector3((grip[0] + barShift(v!)) / 100, grip[1] / 100, (i * grip[2]) / 100).applyMatrix4(to)).sort((x, y) => x.x - y.x);
         for (const m of body.limbs) { const S = f.bones[`${m.id}.0`]?.p; if (m.use !== "arm" || m.seg.length !== 2 || !S) continue; const g3 = m.side < 0 ? q[0] : q[1], d = [g3.x - S[0], g3.y - S[1], g3.z - S[2]], len = Math.hypot(...d), back = m.end * 0.9; if (len > (m.seg[0] + m.seg[1] + back) * 1.45) continue; plant(f, m.id, [g3.x - (d[0] / len) * back, g3.y - (d[1] / len) * back + m.end * 0.3, g3.z - (d[2] / len) * back], [m.side * 0.8, -0.7, -0.4], 1.4); }
       }
     }
@@ -548,6 +558,8 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   const ct = contactsOf(pl as unknown as Record<string, unknown>);
   extras3({ ...forms, comic: ct.bus.length > 0 || ct.written.length > 0, sf, fps, dur: p.durationInFrames, frame: q, figure: (who, r) => e.actor(who, r, 1, true) });
   happen3({ ...forms, sf });
+  // games and crowds in metres
+  const many = gamesOf(wb)?.manyAt(wb, { sec: q / fps, dur: p.durationInFrames / fps, seed: pl.seed, solid: true, q: e.q ?? { crowd: { real: 14, cards: 40 } }, ground: now?.surfaces.find((n) => /^(?:steps|slope)$/.test(n.kind)), cast: Object.values(now?.supports ?? {}).map((n) => n.at) }); if (many) games3()?.many3({ ...forms, figure: (who, r) => e.actor(who, r, 1, true) }, wb!, many, q);
   // ── what nobody holds ──
   const inHands = new Set((p.timeline.staging?.shots ?? []).flatMap((x: { actors?: Record<string, unknown[]> }) => Object.values(x.actors ?? {}).flat().map((k) => (k as { hold?: string }).hold).filter(Boolean) as string[]));
   // a small thing on the ground lies clear of everybody's shoes
@@ -623,6 +635,8 @@ const builtIn = (name: string): Thing | undefined => { if (!WORDS[name]) return 
 function fitWorn(o: THREE.Object3D, kind: string, f: ReturnType<typeof solve>) {
   const b = f.body, H = f.bones.head, on = kind === "bag" || kind === "medal" || kind === "scarf" ? f.joints.contacts.chin : null, q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...H.x).normalize(), new THREE.Vector3(...H.y).normalize(), new THREE.Vector3(...H.z).normalize()));
   if (kind === "ring") { const j = f.joints.graspers[0]; if (j) { o.position.set(...j.at); o.scale.setScalar(j.r); } return; }
+  // what is strapped to the back or the waist goes with the chest, however the head turns: made in the head's measures, hung from where the head sits on a straight back
+  const T = kind === "tank" || kind === "harness" ? f.bones[`s${b.spine.n - 1}`] : undefined; if (T) { const v = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]).normalize(), Y = v(T.y); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(v(T.x), Y, v(T.z))); o.position.set(...T.p).addScaledVector(Y, Math.hypot(H.p[0] - T.p[0], H.p[1] - T.p[1], H.p[2] - T.p[2])); o.scale.set(b.head.rx, b.head.h, b.head.rz); return; }
   if (on) { o.position.set(on.at[0], on.at[1] - b.head.h * 0.3, on.at[2]); o.scale.setScalar(b.head.h); return; }
   o.quaternion.copy(q); o.position.set(...H.p); o.scale.set(b.head.rx, b.head.h, b.head.rz);
 }

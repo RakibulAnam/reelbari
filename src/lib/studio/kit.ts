@@ -1,3 +1,4 @@
+import { worldOf } from "../world";
 import { z } from "zod";
 import type { SceneTimeline } from "../../remotion/schema";
 import { parseMove, type CamMoveKind } from "../../remotion/stage/camera2";
@@ -314,7 +315,7 @@ export function castFor(t: SceneTimeline, brief: Brief, ai: { id?: string; voice
   try {
     const members: CastInput[] = cast.map((r) => { const c = (t.characters ?? []).find((x) => x.id.toLowerCase() === r.id); const fa = (c as { figure?: { age?: string } } | undefined)?.figure?.age; return { id: r.id, voice: r.voice, timbre: r.timbre, gender: c?.gender, age: c?.age, ...(c && fa ? { look: { gender: c.gender, age: fa } } : {}) }; });
     members.push({ id: "narrator", role: "narrator", gender: t.production?.narrator?.gender ?? (/Nabanita|Tanishaa|Aria|Sonia|Neerja/.test(t.voice?.voiceId ?? "") ? "female" : "male") });
-    const done = castVoices(members, { lang: t.language === "en" ? "en" : "bn" });
+    const done = castVoices(members, { lang: t.language === "en" ? "en" : "bn", country: worldOf(t).country });
     notes.push(...done.notes.slice(0, 6).map((n) => `voices: ${n}`));
   } catch { /* the casting is checked again when the lines are voiced */ }
   return { cast, notes, source: fromAi > 0 ? "ai" : "code" };

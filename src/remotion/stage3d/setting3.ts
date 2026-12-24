@@ -10,7 +10,7 @@ import { BUILT, FAR, FLOATING, fin, type Mold, type Builder, ON_WALL, OPENINGS, 
 import { HOME } from "./home3";
 import { REGION_GROUND } from "./rides3";
 import { HOLES } from "./pieces3";
-import { GOES_ON, landOf, SET, SET_FAR, SET_HUNG, wallRow } from "./set3";
+import { GOES_ON, landOf, type Land, SET, SET_FAR, SET_HUNG, wallRow } from "./set3";
 import { at, depthAt, stand, WALL } from "./space3";
 import { grounded, laid, type Paving } from "./surface3";
 import { TOWN, TOWN_FAR } from "./town3";
@@ -52,12 +52,14 @@ function layFloor(look: Look3, kind: Paving, col: string, seed: number, x: numbe
 
 /** the same place is the same place in every shot of the reel: its seed is the plan's, not the shot's */
 const placeSeed = (o: Opts): number => (o.plan ? o.plan.seed % 9973 : o.set.wall.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7));
-export type Opts = { set: SetPlan; plan: PlacePlan | null; placed: readonly Placed[]; hour?: number; weatherK?: number; seed: number; out: boolean; lamp?: boolean; dark: number; look: Look3; weather?: string; /** travelling: only the ground and what is far; the roadside goes by itself (rides3.ts) */ ride?: { region: Region; water: boolean }; /** a new reel: seen from all sides */ round?: boolean; /** ground of the world block that has a shape of its own lies here (surface3.ts): no flat one is laid, only its colour far out; water or not */ bare?: { col: string; wet: boolean } };
+export type Opts = { /** what lies round a described place in this shot (holds3.ts deepOf) */ deep?: "water" | "vacuum" | null; /** how far back a game goes, room metres: the place stands behind it */ reach?: number; set: SetPlan; plan: PlacePlan | null; placed: readonly Placed[]; hour?: number; weatherK?: number; seed: number; out: boolean; lamp?: boolean; dark: number; look: Look3; weather?: string; /** travelling: only the ground and what is far; the roadside goes by itself (rides3.ts) */ ride?: { region: Region; water: boolean }; /** a new reel: seen from all sides */ round?: boolean; /** ground of the world block that has a shape of its own lies here (surface3.ts): no flat one is laid, only its colour far out; water or not */ bare?: { col: string; wet: boolean; /** water to the skyline: nothing stands round it */ sea?: boolean } };
+/** a described place as the shot has it: under water and in space its own ground and things, and the deep or the stars instead of its day */
+const landIn = (o: Opts): Land | null => { const l = o.round && !o.ride ? landOf(o.plan) : null; return l && o.deep ? { ...l, sky: o.deep === "water" ? "deep" : "stars", sea: false, on: l.on === "water" ? null : l.on } : l; };
 export function setting3(o: Opts): Setting {
   const { set, plan } = o, indoor = o.ride ? false : plan ? !plan.outdoor : set.place === "room", L: PlaceLight | null = plan ? placeLight(o.weather ? { mods: { ...plan.mods, weather: o.weather as typeof plan.mods.weather } } : plan, o.hour ?? plan.mods.hour, o.weatherK) : null;
   const evening = set.light === "evening" ? 1 : 0, h = o.hour ?? plan?.mods.hour ?? 12, low = L ? Math.max(0, 1 - Math.abs(h - 17.9) / 2.2, 1 - Math.abs(h - 6.3) / 1.4) : evening, dark = indoor ? Math.max(o.dark, set.light === "lit" || (L?.lit ?? false) ? 0.7 : 0) : L ? Math.max(L.dark, o.dark * 0.8) : o.dark;
   const hour: Hour3 = { dark: Math.min(1, dark), low: Math.min(1, low), indoor, top: L?.top ?? (o.dark > 0.5 ? "#18235c" : evening ? "#e58a63" : "#5db2ee"), hor: L?.low ?? (o.dark > 0.5 ? "#34458f" : evening ? "#ffd29a" : "#d3eefa"), dull: L ? Math.min(1, L.wx.grey + L.wx.fog * 0.5) : 0, out: o.out, ...(o.lamp ? { lamp: true } : {}) };
-  const land = o.round && !o.ride ? landOf(plan) : null;
+  const land = landIn(o);
   // a black sky over ground in full sun, and the blue of the deep that is brighter above
   if (land?.sky === "stars") Object.assign(hour, { dark: 0.3, low: 0, top: "#04050f", hor: "#0c1026", dull: 0 }); else if (land?.sky === "deep") Object.assign(hour, { dark: Math.min(hour.dark, 0.35), low: 0, top: "#3aa6c8", hor: "#17566f", dull: 0.5 });
   const near = new THREE.Group(), sides: Setting["sides"] = [];
@@ -150,7 +152,7 @@ const GROUND: [RegExp, string | null, Paving, string][] = [[/road|asphalt/, "#6d
 /** where a new reel's place has its middle */
 const MID = -30;
 function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3, sides: NonNullable<Setting["sides"]>): THREE.Scene {
-  const { plan, set, look } = o, seed = placeSeed(o), items = (n: LayerName) => plan?.layers.find((l) => l.name === n)?.items ?? [], gid = items("ground")[0]?.part ?? (/city|market/.test(set.backdrop) ? "ground_brick" : "ground_grass"), land = o.round && !o.ride ? landOf(plan) : null, rule: (typeof GROUND)[number] = land ? [/./, land.col, land.paving, land.dress] : o.round && gid === "ground_footpath" ? [/./, "#c9bfae", "tiles", "none"] : o.ride ? GROUND[GROUND.length - 1] : GROUND.find(([re]) => re.test(gid)) ?? GROUND[GROUND.length - 1];
+  const { plan, set, look } = o, seed = placeSeed(o), items = (n: LayerName) => plan?.layers.find((l) => l.name === n)?.items ?? [], gid = items("ground")[0]?.part ?? (/city|market/.test(set.backdrop) ? "ground_brick" : "ground_grass"), land = landIn(o), rule: (typeof GROUND)[number] = land ? [/./, land.col, land.paving, land.dress] : o.round && gid === "ground_footpath" ? [/./, "#c9bfae", "tiles", "none"] : o.ride ? GROUND[GROUND.length - 1] : GROUND.find(([re]) => re.test(gid)) ?? GROUND[GROUND.length - 1];
   const leaf = plan?.pal.leaf ?? "#6fae4e", base = rule[1] ?? (rule[2] === "bricks" ? plan?.pal.brick ?? "#b8674a" : mix(leaf, "#b6c94f", 0.35)), wetGround = land ? land.on === "water" : o.ride ? o.ride.water : /water|flood/.test(gid), col = land ? land.col : o.ride ? REGION_GROUND[o.ride.region] : wetGround ? mix(plan?.pal.ground ?? "#b98a54", "#c08a52", 0.5) : mix(base, set.floor, 0.18);
   const round = !!o.round, floor = (far: boolean) => (round ? layFloor(look, rule[2], col, seed, far ? 98 : 32, far ? -110 : -58, far ? 66 : 12, far ? 4 : 2.2) : layFloor(look, rule[2], col, seed, far ? 40 : 14, far ? -62 : -46, -14));
   const dress = (b: Bench, far: boolean) => {
@@ -171,7 +173,10 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
   if (hour.dull < 0.4 && clear) { const g = new Bench(look, (h) => h); g.on("glow").ball(1, night ? "#fff0c0" : hour.low > 0.4 ? "#ffd070" : "#ffe98f"); const q = g.build({ size: 0.4 }); stand(q, sx, hour.low > 0.5 && !night ? Math.max(sy, 560) : sy, 180, night ? 0.82 : 0.92); q.scale.z *= 0.3; add(q); }
   if (night && hour.dull < 0.5) { const g = new Bench(look, (h) => h); for (let i = 0; i < 40; i++) { const p = at(R(`sx${i}`) * 1500 - 210, R(`sy${i}`) * 800 - 40, 170); g.on("glow").ball(0.16 + (i % 3) * 0.1, "#fff4cf", p[0], p[1], p[2]); } add(g.build({ size: 1, shadow: false })); }
   if (starry) { const g = new Bench(look, (h) => h); for (let i = 0; i < 150; i++) { const t = R(`st${i}`) * Math.PI * 2, y = R(`sy${i}`) ** 1.4 * 150, l = Math.sqrt(Math.max(400, 170 * 170 - y * y)); g.on("glow").ball(0.4 + (i % 4) * 0.2, i % 5 ? "#fff4cf" : "#bcd8ff", Math.sin(t) * l, y + (land?.on ? 2 : (i % 2 ? -1 : 0) * y * 2), MID - Math.cos(t) * l); } add(g.build({ size: 1, shadow: false })); }
-  for (const u of items("sky")) if (SET[u.part] && plan && L) { const b = new Bench(look); SET[u.part](b.on(), u, ctxOf(plan, L, "sky")); const g = b.build({ size: 0.4, seed, shadow: false }); stand(g, u.x, u.y, 165, 1.15 * fin(u.s, 1)); add(g); }
+  // (in space there is no way up and no north: what hangs there is before whatever eye looks, world3.tsx turns it to each set-up)
+  const hung = new THREE.Group(); hung.name = "hung";
+  for (const u of items("sky")) if (SET[u.part] && plan && L) { const b = new Bench(look); SET[u.part](b.on(), u, ctxOf(plan, L, "sky")); const g = b.build({ size: 0.4, seed, shadow: false }); stand(g, u.x, u.y, 165, 1.15 * fin(u.s, 1)); if (o.deep === "vacuum" && land?.on !== "ground") hung.add(g); else add(g); }
+  if (hung.children.length) add(hung);
   if (land?.sky === "clouds") { const g = new Bench(look, (h) => h); for (let i = 0; i < 90; i++) { const t = R(`ka${i}`) * Math.PI * 2, l = 12 + R(`kl${i}`) * 80, r = 3 + R(`kr${i}`) * 5; g.on().ball(r, mix("#ffffff", hour.hor, R(`kc${i}`) * 0.3), Math.sin(t) * l, -9 - R(`ky${i}`) * 3, MID - Math.cos(t) * l, { sy: 0.55 }); } add(g.build({ size: 3, kind: "far", seed, shadow: false })); }
   const clouds = items("sky").filter((u) => u.part.startsWith("cloud")), cs = clouds.length ? clouds : land ? [] : set.backdrop && !night ? [{ x: 180, y: 330, s: 0.9 }, { x: 640, y: 250, s: 0.8 }, { x: 960, y: 480, s: 0.7 }] : [];
   // no cloud lies over the sun: one that would is moved past its nearer side
@@ -180,11 +185,13 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
   if (cs.length) add(sk.build({ size: 3.4, kind: "far", seed, shadow: false }));
   const paint = (k: number) => (h: string) => look.tint(mix(h, hour.hor, k * (1 - hour.dark * 0.6)), "far");
   // the horizon: rolling hills behind everything, then the plan's own strips, nearer than any far-off world would have them
-  if (o.ride?.region === "sky") return far;
+  // (an eye right at the water looks under its edge: there it is deep, not sky)
+  if (o.bare?.sea) { const m = new THREE.Mesh(new THREE.SphereGeometry(150, 40, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#123f60", side: THREE.BackSide, fog: false })); m.position.set(0, -0.4, MID); far.add(m); }
+  if (o.ride?.region === "sky" || o.bare?.sea) return far;
   const hb = new Bench(look, paint(0.3)), green = plan ? mix(plan.pal.farA, plan.pal.leaf, 0.35) : "#7fb573"; if (land) { const top = land.hills === "mountains"; if (land.hills !== "none") for (let i = 0; i < 26; i++) { const t = (i / 26) * Math.PI * 2 + R(`hx${i}`) * 0.12, r = 13 + R(`hr${i}`) * 9, l = 80 + (i % 2) * 8, x = Math.sin(t) * l, z = MID - Math.cos(t) * l, c = shade(top ? mix(plan!.pal.farA, "#8f8a94", 0.5) : mix(col, "#8a7a68", 0.3), (R(`hs${i}`) - 0.5) * 0.2); if (top) { hb.on().cone(r, r * 1.7, c, x, -2, z); if (i % 2) hb.on().cone(r * 0.36, r * 0.64, "#f2f5fb", x, r * 1.7 * 0.65 - 2, z); } else hb.on().ball(r, c, x, -2.6, z, { sy: 0.5 }); } } else if (round) for (let i = 0; i < 26; i++) { const t = (i / 26) * Math.PI * 2 + R(`hx${i}`) * 0.12, r = 13 + R(`hr${i}`) * 7, l = 78 + (i % 2) * 7; hb.on().ball(r, shade(green, (R(`hs${i}`) - 0.5) * 0.2), Math.sin(t) * l, -2.6, MID - Math.cos(t) * l, { sy: 0.56 }); }
   else for (let i = 0; i < 7; i++) { const x = -42 + i * 14 + R(`hx${i}`) * 5, r = 9 + R(`hr${i}`) * 5; hb.on().ball(r, shade(green, (R(`hs${i}`) - 0.5) * 0.2), x, -2.6, -84 - (i % 2) * 6, { sy: 0.62, sz: 0.5 }); } add(hb.build({ size: 5, kind: "far", seed, shadow: false }));
   const strips = items("far").filter((u) => (land && /^(?:field_horizon|hills_low|sea_horizon|ship_rail)$/.test(u.part) ? false : FAR[u.part] ?? SET_FAR[u.part])), use: PartUse[] = strips.length || land ? strips : [{ part: /city|market/.test(set.backdrop) ? "skyline_dhaka" : "treeline_village", x: 540, y: 1240, s: 1, v: 0.4 }];
-  if (plan && L) for (const u of use) { const f = u.part === "jungle_canopy" ? grove : SET_FAR[u.part] ?? TOWN_FAR[u.part] ?? FAR[u.part] ?? FAR.treeline_village; const b = new Bench(look, paint(0.12)); f(b.on(), u, ctxOf(plan, L, "far"), 150); const g = b.build({ size: 1.6, kind: "far", seed: Math.round(u.v * 90), shadow: false }); g.position.set(0, -0.4, -64); g.scale.setScalar(0.86); add(g); if (round) ring(g, add); }
+  if (plan && L) for (const u of use) { const f = u.part === "jungle_canopy" ? grove : SET_FAR[u.part] ?? TOWN_FAR[u.part] ?? FAR[u.part] ?? FAR.treeline_village; const b = new Bench(look, paint(0.12)); f(b.on(), u, ctxOf(plan, L, "far"), 150); const g = b.build({ size: 1.6, kind: "far", seed: Math.round(u.v * 90), shadow: false }); g.position.set(0, -0.4, Math.min(-64, -30 - (o.reach ?? 0) * 3.14 - 22)); g.scale.setScalar(0.86); add(g); if (round) ring(g, add); }
   else { const b = new Bench(look, paint(0.12)); for (let i = 0; i < 18; i++) b.on().ball(2.2 + R(`tr${i}`) * 2, i % 3 ? "#5fa652" : "#4a8f4c", -36 + i * 4.2 + R(`tx${i}`) * 2, 1.4, -62 - R(`tz${i}`) * 4, { sy: 0.9 }); const g = b.build({ size: 1.8, kind: "far", seed, shadow: false }); add(g); if (round) { g.children.forEach((m) => (m as THREE.Mesh).geometry.translate(0, 0, 64)); g.position.z = -64; ring(g, add); } }
   if (plan && L && !o.ride) {
     const put = (u: PartUse, layer: LayerName) => {
@@ -205,7 +212,7 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
       add(w); sides.push({ o: w, at: [side * 13, 0, MID], n: [-side, 0, 0] });
     }
   }
-  if (!o.bare && (wetGround || fin(items("ground")[0]?.o?.surf, 0))) {
+  if (!o.bare && !o.deep && (wetGround || fin(items("ground")[0]?.o?.surf, 0))) {
     const kind = optS(items("ground")[0], "kind", "river"), c = mix(plan?.pal.water ?? "#3f9cc4", kind === "sea" ? "#1f7ac0" : "#3f9cc4", 0.45), b = new Bench(look), sh = o.ride ? 1980 : 1240 + 150; const d0 = land ? -16 : depthAt(sh);
     for (const [bench, z0] of [[b, round ? -108 : o.ride ? -44 : -62]] as const) { bench.on("water").add(new THREE.BoxGeometry(round ? 190 : 80, 0.3, -d0 - z0, 40, 1, 30), look.tint(mix(c, hour.hor, 0.12)), 0, -0.02, (z0 - d0) / 2); for (let i = 0; i < 40; i++) { const d = d0 + 0.6 + R(`wd${i}`) * 20; bench.on().ball(0.5 + R(`wl${i}`) * 0.6, mix(c, "#ffffff", 0.45), (R(`wx${i}`) - 0.5) * 30, 0.14, -d, { sy: 0.05, sz: 0.1 }); } }
     const w = b.build({ size: 1.4, seed, shadow: false }); near.add(w); far.add(w.clone());

@@ -5,12 +5,15 @@ import { BuildSchema, SOLIDS, SolidSchema, USES, type Build, type Solid } from "
 import { arr, ask, bool, num, pick, str, type Caller, type Source } from "./ask";
 import { kitFor, type BriefPiece, type BriefPlace, type Look, type Use } from "./brief";
 import { STAFF } from "./staff";
+import { MEDIUMS, type WorldBlock } from "../../remotion/world";
+import { bareId, type Bare } from "../../remotion/place/bare";
+import { attrsOf, nounsIn } from "../../remotion/world/kits/words";
 
 /**
  * The Set Builder: builds ONE ordered set piece for this script as a small model of simple solids with real
  * sizes (the contract is src/remotion/stage/design.ts). One call per piece, all at once. The answer is put
  * right in code (sizes, colours, where people sit); when no usable answer comes, the piece is the old kit's
- * version when the kit has one, else a plain labelled box of the right size and use, so a set is never empty.
+ * version when the kit has one, else a plain piece of the right size, kind and use, so a set is never empty.
  */
 export const NEUTRALS: Record<string, string> = {
   white: "#f4f1ea", cream: "#efe2c4", "light wood": "#c99a66", "dark wood": "#7a4e2d", steel: "#b8c0c8", grey: "#9aa0a8", "dark grey": "#5b616b",
@@ -112,7 +115,7 @@ export function repairBuild(raw: BuilderRaw, order: BriefPiece, allowed: string[
   // throne, "TABLE" on a table) is a model writing its caption onto the art, and is dropped
   const own = `${order.id} ${order.what}`.toLowerCase();
   const signy = /sign|board|banner|poster|shop|store|stall|plaque|signboard|নাম|সাইন|ব্যানার|দোকান|বোর্ড/i.test(own);
-  const caption = (l: string) => { const w = l.trim().toLowerCase(); return !signy && (!!w && (own.includes(w) || /[\u0980-\u09ff]/.test(w) && w.length >= 3 && !/\d/.test(w))); };
+  const caption = (l: string) => { const w = l.trim().toLowerCase(); return !signy && (!!w && (own.includes(w) || /^[a-z][a-z '-]*$/.test(w) && w.split(/[ '-]+/).every((x) => x.length > 1 && own.includes(x)) || /[\u0980-\u09ff]/.test(w) && w.length >= 3 && !/\d/.test(w))); };
   for (const p of raw.parts) {
     const shape = pick(SOLIDS, SHAPE_OF[(p.shape ?? "").toLowerCase()] ?? p.shape, "box");
     if (!p.at || !p.size || p.size.some((v) => !(v > 0))) continue;
@@ -171,7 +174,6 @@ export function repairBuild(raw: BuilderRaw, order: BriefPiece, allowed: string[
   return out.success ? out.data : null;
 }
 
-/** The plain stand-in: a labelled box of the right size and use (only when the kit has no version either). */
 /** a plain well-made one of the kinds a story sets down most, by the words: no label, no box */
 const PLAIN: [RegExp, (a: string, s: number) => Solid[]][] = (() => {
   type O = Partial<Solid>; const S = (shape: Solid["shape"], at: number[], size: number[], color: string, o: O = {}) => ({ shape, at, size, color, ...o }) as Solid, N = NEUTRALS, k = (l: Solid[], s: number) => l.map((q) => ({ ...q, at: q.at.map((v) => v * s) as Solid["at"], size: q.size.map((v) => Math.max(1, v * s)) as Solid["size"] }));
@@ -188,22 +190,41 @@ const PLAIN: [RegExp, (a: string, s: number) => Solid[]][] = (() => {
     [/\b(?:tent|hut|shed|shelter)\b|তাঁবু|ছাউনি/i, (a, s) => k([S("cone", [0, 85, 70], [200, 170, 140], a, { finish: "cloth" }), S("cone", [0, 58, 136], [64, 116, 12], N.black)], s)],
   ];
 })();
+/**
+ * A vehicle nobody built, from what it is called: what floats has a hull and no wheels, what flies has wings or a rotor, what walks has
+ * legs, and wheels are there when the words or the thing itself have them (remotion/world/kits/words.ts). Nothing is written on it.
+ */
+export function vehicleParts(what: string, a: string): Partial<Build> & { parts: Solid[] } {
+  const q = attrsOf(what), N = NEUTRALS, S = (shape: Solid["shape"], at: number[], size: number[], color: string, o: Partial<Solid> = {}) => ({ shape, at, size, color, ...o }) as Solid, W = N["light wood"], D = N["dark wood"];
+  const disc = (x: number, r: number): Solid[] => [S("ball", [x, r, 94], [r * 2, r * 2, 5], N.black), S("ball", [x, r, 97], [r * 0.6, r * 0.6, 4], N.steel)];
+  if (/^(?:water|underwater)$/.test(q.on)) {
+    if (q.closed) return { places: 1, seatHeight: 50, seatX: [0], parts: [S("ball", [0, 70, 50], [230, 100, 90], a, { finish: "metal" }), S("cyl", [10, 128, 50], [46, 44, 46], a, { finish: "metal" }), S("cyl", [18, 164, 50], [6, 40, 6], N["dark grey"]), S("box", [-112, 70, 50], [12, 74, 8], N["dark grey"]), ...[-46, 0, 46].flatMap((x) => [S("ball", [x, 78, 94], [36, 36, 5], N["dark grey"]), S("ball", [x, 78, 97], [26, 26, 4], N.glass)])] };
+    if (q.form === "board") return { places: 2, seatHeight: 26, seatX: [-40, 40], parts: [...[12, 34, 56, 78].map((z, i) => S("cyl", [0, 12, z], [220, 22, 22], i % 2 ? W : "#a87443", { lie: true, finish: "wood" })), S("box", [-74, 25, 46], [9, 5, 92], D), S("box", [74, 25, 46], [9, 5, 92], D)] };
+    // a hull: a long middle, both ends rising, a bright gunwale, thwarts to sit on
+    const c = /wood|কাঠ/i.test(what) || q.by === "oar" ? "#8a5a36" : a, hull = [S("box", [0, 26, 48], [150, 38, 84], c, { finish: "wood", round: 0.25 }), S("box", [-88, 36, 48], [74, 28, 66], c, { tilt: 24, finish: "wood", round: 0.3 }), S("box", [88, 36, 48], [74, 28, 66], c, { tilt: -24, finish: "wood", round: 0.3 }), S("box", [0, 46, 90], [156, 6, 6], N.cream), S("box", [-90, 53, 84], [74, 6, 6], N.cream, { tilt: 24 }), S("box", [90, 53, 84], [74, 6, 6], N.cream, { tilt: -24 })];
+    if (q.form === "coach") return { places: 2, seatHeight: 48, seatX: [-50, 50], parts: [...hull, S("box", [-8, 76, 44], [130, 52, 60], N.white, { round: 0.1 }), ...[-54, -24, 6, 36].map((x) => S("ball", [x, 78, 76], [18, 18, 4], N.glass)), S("box", [-8, 105, 44], [142, 6, 70], a), S("cyl", [-24, 130, 44], [24, 46, 24], a)] };
+    return { places: 2, seatHeight: 48, seatX: [-38, 38], parts: [...hull, S("box", [-38, 47, 46], [22, 6, 80], W), S("box", [38, 47, 46], [22, 6, 80], W), ...(q.by === "sail" ? [S("cyl", [6, 150, 40], [7, 210, 7], D), S("cone", [-38, 150, 42], [78, 170, 4], N.cream, { finish: "cloth" }), S("cone", [36, 134, 42], [50, 130, 4], a, { finish: "cloth" })] : q.by === "oar" ? [S("cyl", [70, 48, 95], [6, 130, 6], W, { tilt: 58 })] : [])] };
+  }
+  const n = Math.min(4, q.wheels), low = q.legs ? 74 : n ? 34 : 14, body = [S("box", [0, low + 30, 48], [180, 50, 88], a, { round: 0.4 }), S("box", [-20, low + 74, 48], [100, 44, 78], N.glass, { round: 0.3, finish: "glass" }), S("box", [-20, low + 99, 48], [108, 7, 84], a, { round: 0.4 })];
+  const under = q.legs ? [-70, -24, 24, 70].slice(0, Math.min(4, Math.max(2, Math.ceil(q.legs / 2)))).flatMap((x, i) => [S("cyl", [x, 56, 90], [11, 44, 11], N.steel, { tilt: i % 2 ? 16 : -16 }), S("cyl", [x, 20, 90], [9, 42, 9], N["dark grey"], { tilt: i % 2 ? -12 : 12 })]) : n ? (n === 1 ? [0] : n === 3 ? [-62, 62] : [-60, 60]).flatMap((x) => disc(x, 28)) : [S("cyl", [0, 5, 84], [170, 9, 9], N["dark grey"], { lie: true }), S("cyl", [-50, 12, 84], [7, 20, 7], N["dark grey"]), S("cyl", [50, 12, 84], [7, 20, 7], N["dark grey"])];
+  const air = q.rotors ? [S("cyl", [-20, low + 116, 48], [7, 30, 7], N["dark grey"]), S("cyl", [-20, low + 132, 48], [230, 6, 8], N["dark grey"], { lie: true })] : q.wings ? [S("box", [-10, low + 34, 98], [70, 7, 30], N.cream, { tilt: 6 }), S("box", [-96, low + 66, 48], [20, 52, 8], a, { tilt: 14 })] : [];
+  return { places: 2, seatHeight: low + 26, seatX: [-45, 25], parts: [...under, ...body, ...air] };
+}
 export function boxBuild(order: BriefPiece, look: Look): Build {
   const s = order.size === "small" ? 0.6 : order.size === "large" ? 1.5 : 1;
   const [a, c] = [look.accent, NEUTRALS["light wood"]];
-  const label = order.what.split(/\s+/).slice(0, 2).join(" ").slice(0, 24);
   const B = (at: number[], size: number[], color: string, extra: Partial<Solid> = {}): Solid => ({ shape: "box", at: at as Solid["at"], size: size as Solid["size"], color, round: 0.15, ...extra });
   const by: Record<Use, () => Partial<Build> & { parts: Solid[] }> = {
     seat: () => ({ places: order.size === "small" ? 1 : 2, seatHeight: 45, parts: [B([0, 22, 22], [order.size === "small" ? 50 : 130, 45, 45], c), B([0, 66, 3], [order.size === "small" ? 50 : 130, 44, 6], a)] }),
     bed: () => ({ places: 1, seatHeight: 54, parts: [B([0, 22, 45], [190, 44, 90], c), B([0, 48, 45], [186, 12, 86], NEUTRALS.white, { round: 0.4 }), B([-70, 59, 45], [40, 10, 52], NEUTRALS.cream, { round: 0.8 }), B([40, 58, 45], [100, 9, 88], a, { round: 0.6 })] }),
     table: () => ({ places: 0, parts: [B([0, 72, 35], [120, 6, 70], c), B([-54, 35, 35], [6, 70, 60], NEUTRALS["dark wood"]), B([54, 35, 35], [6, 70, 60], NEUTRALS["dark wood"])] }),
-    counter: () => ({ places: 1, parts: [B([0, 47, 30], [160, 94, 60], c), B([0, 96, 30], [168, 5, 66], a, { label })] }),
+    counter: () => ({ places: 1, parts: [B([0, 47, 30], [160, 94, 60], c), B([0, 96, 30], [168, 5, 66], a)] }),
     doorway: () => ({ parts: [B([-46, 105, 8], [10, 210, 16], NEUTRALS["dark wood"]), B([46, 105, 8], [10, 210, 16], NEUTRALS["dark wood"]), B([0, 211, 8], [102, 12, 16], NEUTRALS["dark wood"]), B([58, 102, 30], [6, 200, 44], c)] }),
-    vehicle: () => ({ places: 2, seatHeight: 62, seatX: [-45, 45], parts: [B([0, 62, 48], [190, 56, 90], a, { round: 0.4, label }), B([-45, 96, 48], [70, 14, 80], NEUTRALS.cream, { round: 0.4 }), { shape: "ball", at: [-60, 30, 94], size: [60, 60, 5], color: NEUTRALS.black }, { shape: "ball", at: [60, 30, 94], size: [60, 60, 5], color: NEUTRALS.black }, { shape: "ball", at: [-60, 30, 97], size: [16, 16, 4], color: NEUTRALS.steel }, { shape: "ball", at: [60, 30, 97], size: [16, 16, 4], color: NEUTRALS.steel }] }),
+    vehicle: () => vehicleParts(order.what, a),
     screen: () => ({ hangs: 150, parts: [{ shape: "panel", at: [0, 30, 3], size: [100, 60, 6], color: NEUTRALS.black }, { shape: "panel", at: [0, 30, 6], size: [92, 52, 2], color: NEUTRALS.glass, glow: true }] }),
     light: () => ({ parts: [{ shape: "cyl", at: [0, 90, 10], size: [8, 180, 8], color: NEUTRALS["dark grey"] }, { shape: "cone", at: [0, 195, 10], size: [44, 34, 44], color: a, glow: true }] }),
-    wall: () => ({ hangs: 150, parts: [{ shape: "panel", at: [0, 45 * s, 3], size: [110 * s, 90 * s, 5], color: NEUTRALS.cream, label }, { shape: "panel", at: [0, 45 * s, 1], size: [118 * s, 98 * s, 2], color: NEUTRALS["dark wood"] }] }),
-    decor: () => ({ parts: [B([0, 50 * s, 30 * s], [90 * s, 100 * s, 60 * s], c, { label }), B([0, 104 * s, 30 * s], [96 * s, 8 * s, 64 * s], a)] }),
+    wall: () => ({ hangs: 150, parts: [{ shape: "panel", at: [0, 45 * s, 3], size: [110 * s, 90 * s, 5], color: NEUTRALS.cream }, { shape: "panel", at: [0, 45 * s, 1], size: [118 * s, 98 * s, 2], color: NEUTRALS["dark wood"] }] }),
+    decor: () => ({ parts: [B([0, 50 * s, 30 * s], [90 * s, 100 * s, 60 * s], c), B([0, 104 * s, 30 * s], [96 * s, 8 * s, 64 * s], a)] }),
   };
   const own = order.use === "decor" ? PLAIN.find(([re]) => re.test(order.what))?.[1](a, s) : undefined, d: Partial<Build> & { parts: Solid[] } = own ? { parts: own } : by[order.use]();
   const x0 = Math.min(...d.parts.map((p) => p.at[0] - p.size[0] / 2)), x1 = Math.max(...d.parts.map((p) => p.at[0] + p.size[0] / 2));
@@ -232,3 +253,73 @@ export async function buildPiece(call: Caller | null, style: TemplateId, order: 
   });
   return { ...value, source };
 }
+
+// ───────────── machines with parts (new reels) ─────────────
+/** the eleven carriers of `shot.travel` are the ledger's: who sits where is remembered there */
+const LEDGERS = /^(?:rickshaw|cycle|motorbike|cng|car|bus|train|launch|boat|plane)$/;
+const rx = (r: RegExp) => new RegExp(r.source.normalize("NFC"), r.flags);
+/** somebody is in it, on it or at its levers; or only near it */
+const ABOARD = rx(/\b(?:rid(?:es?|ing|den)|rode|driv(?:es?|ing|en)|drove|pilot(?:s|ed|ing)?|fl(?:y|ies|ying|ew)|steer\w*|sail(?:s|ed|ing)|surf\w*|operat\w*|control\w*|sit(?:s|ting)?|sat|inside|aboard|on board|climbs? (?:in|into|onto|on)|gets? (?:in|into|on|onto)|(?:is|are|stands?|travels?|goes|go|sinks?|dives?|gallops?) (?:\w+ )?(?:in|on)|balanc\w*|gallop\w*)\b|(?:চড়|চালা|উড়া|ওড়া|ভিতর|ভেতর|বস|উঠ|ওঠ|পিঠে|মধ্যে)\S*/i);
+const NEAR = rx(/\b(?:watch\w*|looks? (?:up )?at|looking (?:up )?at|beside|near|next to|in front of|points? (?:up )?at|waves? (?:to|at)|repair\w*|builds?|building|sees?|draws?|dreams?)\b|(?:দেখ|পাশে|সামনে|কাছে|মেরামত|বানা|তাকিয়ে)\S*/i);
+const RISES = rx(/\b(?:lifts? off|lift-?off|launch(?:es|ed|ing)?|blasts? off|takes? off|roars? (?:up|into)|rises?|soars?|shoots? up|climbs? into the sky)\b|উৎক্ষেপ\S*|(?:আকাশে|উপরে|ওপরে) (?:\S+ )?(?:উঠ|ওঠ|উড়)\S*|উড়াল/i);
+const GOES = rx(/\b(?:rid\w+|rode|driv\w+|drove|fl(?:y|ies|ying|ew)|sail\w*|surf\w*|mov(?:es?|ing)|glid\w+|div(?:es?|ing)|sink\w*|gallop\w*|rac(?:es?|ing)|roll(?:s|ing)|walk(?:s|ing)|march\w*|cross\w*|speed\w*|travel\w*|hover\w*|goes|runs?|running)\b|(?:চড়|চালা|উড়|ছুট|যাচ্ছ|চল|দৌড়|ভাস|ডুব|এগি)\S*/i);
+/** a machine nobody has listed: the words round the noun say what it goes on. Things of a kitchen or an office are no vehicles */
+const NAMELESS = rx(/\b(?:(?:an?|the|his|her|their|this)\s+)?((?:[\w-]+\s+){0,5}(?:machine|vehicle|contraption|craft|walker|digger|crawler|pod|glider|hover\w*|mech)\b(?:\s+(?:with|that|on|of)\b[^.,;!?]{0,70})?)|((?:[\u0980-\u09ff]+\s+){0,6}(?:যন্ত্র|যান|বাহন)(?=[\s।,]|$|টি|টা|ে))/i);
+const APPLIANCE = rx(/\b(?:washing|sewing|coffee|vending|answering|copy|fax|slot|cash|teller|time|x-?ray|ice|exercise|milling|drying|printing|voting|sound|smoke|fog|weaving)[ -]machine\b|\btime machine\b|বাদ্যযন্ত্র|সেলাই/i);
+const SAYS_HOW = rx(/\b(?:wheel|leg|wing|propell|rotor|track|arm|claw|drill|sail|fl(?:y|ies|ying)|walk|div|hover|roll|swim|crawl|dig|ride|driv|pilot|jump|climb|engine)\w*|(?:চাকা|পা|ডানা|পাখা|হাত|উড়|হাঁট|ডুব|চাল|খোঁড়|চড়)\S*/i);
+/** a paper boat, a toy car, a rocket in a picture: held or hung, never boarded */
+const TOY = rx(/\b(?:toy|paper|model|miniature|cardboard|plastic|drawing of|picture of|photo of)\b[^.]{0,22}$|(?:খেলনা|কাগজের|ছবি)\S*(?=\s|$)/i);
+type Staged = import("../../remotion/stage/types").Staging;
+/**
+ * Every machine the pictures of a story name, put into the world of its shot as an assembly: `what` in the script's own words (the engine
+ * builds it from them, remotion/world/kits), who is aboard, and where it goes. Runs after the world is read (worldwords.ts); a shot
+ * that travels with the ledger's vehicles keeps them. Never throws; the staging it is given is not changed.
+ */
+export function machinesFor(staging: Staged, t: import("../../remotion/schema").SceneTimeline): Staged {
+  try {
+    const cast = t.characters ?? [], named = new Map(cast.map((c) => [c.id, [c.name, c.id].filter(Boolean).map((n) => String(n).normalize("NFC").toLowerCase())])), known = new Map<string, string>(), sets = [...staging.sets];
+    const shots = staging.shots.map((shot0, i) => {
+      const shot = shot0 as typeof shot0 & { world?: WorldBlock }, seen = (t.scenes[i]?.shot ?? "").normalize("NFC"); if (!seen || shot.world?.assemblies?.length) return shot0;
+      const things = t.things ?? [], ride = shot.travel, crew = ride ? [ride, ...(ride.with ?? [])].flatMap((v) => [...(v.driver ? [v.driver] : []), ...(v.riders ?? [])]) : [], here = Object.keys(shot.actors ?? {}), people = here.filter((w) => named.has(w));
+      // somebody of the cast who IS the robot or the horse plays it: no second one is built beside them
+      const played = (w: string) => cast.some((c) => here.includes(c.id) && nounsIn(`${c.name ?? ""} ${(c as { species?: string }).species ?? ""} ${(c as { role?: string }).role ?? ""}`).some((n) => n.name === w));
+      const found = nounsIn(seen).filter((n) => (!LEDGERS.test(n.name) || (!ride && /^(?:boat|launch|plane)$/.test(n.name))) && !played(n.name) && !TOY.test(seen.slice(Math.max(0, n.at - 22), n.at + n.said.length + 1))).map((n) => ({ id: n.name, what: things.find((x) => nounsIn(x.what ?? "").some((q) => q.name === n.name))?.what ?? phrase(seen, n.at, n.said), at: n.at }));
+      if (!found.length) { const m = NAMELESS.exec(seen), what = (m?.[1] ?? m?.[2])?.replace(/\s+(?:through|across|along|over|into|onto|towards?|past|down|up|around|in|at)\s.*$/i, "").trim(); if (m && what && !APPLIANCE.test(what) && SAYS_HOW.test(seen) && !nounsIn(what).length) found.push({ id: "machine", what: things.find((x) => /machine|vehicle|যন্ত্র|যান/i.test(x.what ?? "") && SAYS_HOW.test(x.what ?? ""))?.what ?? what, at: m.index }); }
+      if (!found.length) return shot0;
+      // (the ledger knows eleven carriers and calls a yacht a boat: only a machine that is something else than its carrier takes its place)
+      if (ride && !(ride.carrier === "boat" || ride.carrier === "launch" || ride.carrier === "feet" || ride.carrier === "plane")) return shot0;
+      const world: WorldBlock = { ...(shot.world ?? {}) }, supports = [...(world.supports ?? [])], assemblies: NonNullable<WorldBlock["assemblies"]> = []; let bare: Bare | undefined;
+      for (const [k, f] of found.slice(0, 2).entries()) {
+        const what = known.get(f.id) ?? f.what.replace(/^.*\b(?:an?|the|his|her|their)\s+(?=[^]*\b(?:machine|vehicle|contraption|craft|walker|digger|crawler|pod|mech)\b)/i, ""); known.set(f.id, what); const a = attrsOf(what), free = a.seats, clause = clauseAt(seen, f.at), rises = a.by === "rocket" && RISES.test(seen), on = !NEAR.test(clause) || ABOARD.test(clause);
+        const who = !free ? [] : people.filter((w) => { if (crew.includes(w)) return true; const own = clauses(seen).find((c) => named.get(w)!.some((n) => c.toLowerCase().includes(n))) ?? clause; return own === clause ? on && ABOARD.test(clause) && !(NEAR.test(clause) && !ABOARD.test(clause.slice(0, Math.max(0, f.at)))) : !NEAR.test(own) && ABOARD.test(own); }).filter((w) => !supports.some((s) => s.who === w && s.by !== "feet" && s.by !== "seat")).slice(0, free);
+        assemblies.push({ id: f.id, what, size: a.size, parts: [], seats: [] });
+        // where: under those who are on it; else behind them, far enough back to be seen whole
+        const glides = a.form === "board" && a.seats > 0 && /^(?:water|snow)$/.test(a.on), long = a.size[0], back = who.length ? 0 : -(1.6 + a.size[2] * 0.6 + (a.size[1] > 5 ? a.size[1] * 1.6 : 0)), x = who.length ? 0 : (k ? -1 : 1) * (a.size[1] > 5 ? 2.4 : Math.min(2.6, 1 + long * 0.25)), goes = !rises && GOES.test(clause) && (who.length > 0 || a.arms === 0 || a.form === "man"), y0 = a.on === "air" && (goes || who.length) ? 2.2 : 0;
+        if (rises) supports.push({ who: f.id, t: 0, by: "none", move: "still", turn: { pitch: 0 }, path: [{ t: 0, at: [x, 0, back] }, { t: 1, at: [x, 60, back] }] });
+        else if (glides && who.length) { /* a board is under the feet of whoever stands on it (assembly.ts) */ }
+        else supports.push({ who: f.id, t: 0, by: "none", move: goes ? "glide" : "still", turn: { pitch: 0, yaw: 90 }, path: goes ? [{ t: 0, at: [x - 3, y0, back] }, { t: 1, at: [x + 5, y0 + (a.on === "air" ? 1 : 0), back] }] : [{ t: 0, at: [x, y0, back] }] });
+        for (const w of who) { for (let q = supports.length - 1; q >= 0; q--) if (supports[q].who === w) supports.splice(q, 1); supports.push(glides ? { who: w, t: 0, by: "feet", on: "ground", turn: { pitch: 0, yaw: 90 }, move: "glide" } : { who: w, t: 0, by: "seat", on: f.id, turn: { pitch: 0, yaw: 90 }, move: "still" }); }
+        if (/^(?:water|snow)$/.test(a.on) && ((!world.surfaces?.length && (who.length || goes)) || (who.length && !glides && world.surfaces?.[0].kind === "deck")) && !(a.form === "crate")) world.surfaces = [a.on === "snow" ? { id: "ground", kind: "slope", mat: "snow", grip: 0.15, from: [-8, 4], to: [8, -4] } : { id: "ground", kind: "waves", mat: "water", grip: 0.2, A: glides ? 0.5 : 0.22, L: 11 }];
+        if (a.on === "underwater" && !world.medium) world.medium = { base: { ...MEDIUMS.water } };
+        // it is seen from outside, whole, with them in it: not from a chair in a cabin
+        const g: Bare["ground"] | null = !who.length && !rises ? null : a.on === "underwater" ? "sand" : a.on === "water" ? "water" : a.on === "space" && !rises ? "none" : null; if (g) { bare = { shell: "open", ground: g, horizon: g === "none" ? "stars" : "sea" }; world.place = { shell: "open", ground: g, horizon: { kind: bare.horizon, at: 0.45 }, marks: [], fill: [] }; if (g === "none" && !world.medium) world.medium = { base: { ...MEDIUMS.vacuum } }; if (g === "water" && !world.medium) world.medium = { base: { ...MEDIUMS.air }, parts: [{ kind: "water", region: "below", y: 0 }] }; for (const part of world.medium?.parts ?? []) if (typeof part.y === "number" && part.y < -1) part.y = 0; }
+      }
+      let setNo = shot.set ?? 0; const had = sets[setNo], two = had?.pieces?.filter((q) => { const p = q as { id: string; kind?: string; build?: string; thing?: string }; return nounsIn(`${p.kind ?? ""} ${t.builds?.find((b) => b.id === p.build)?.what ?? ""} ${things.find((x) => x.id === (p.thing ?? p.id))?.what ?? ""}`).some((n) => found.some((f) => f.id === n.name)); }) ?? [];
+      // (the set had been given one of its own: there is only one)
+      // (nor does the place show a second one far off: "meadow~rocket")
+      const own = (id?: string) => { const [base, ...more] = (id ?? "").split("~"), left = more.filter((m) => !nounsIn(m).some((n) => found.some((f) => f.id === n.name))); return [base, ...left].join("~"); }, rec = (had as { recipe?: { id?: string } } | undefined)?.recipe, twice = !!rec?.id && own(rec.id) !== rec.id;
+      if (world.place?.marks) world.place = { ...world.place, marks: world.place.marks.filter((m) => !nounsIn(m.what).some((n) => found.some((f) => f.id === n.name))) };
+      if ((two.length || twice) && !bare) { const mark = `${setNo}|less`; let n = sets.findIndex((q) => (q as { machine?: string }).machine === mark); if (n < 0) n = sets.push({ ...had, ...(twice ? { recipe: { ...rec, id: own(rec!.id) } } : {}), pieces: (had.pieces ?? []).filter((q) => !two.includes(q)), machine: mark } as unknown as (typeof sets)[number]) - 1; setNo = n; }
+      if (bare) { const was = sets[setNo], id = bareId(bare); if ((was as { recipe?: { id?: string } }).recipe?.id !== id) { let n = sets.findIndex((q) => (q as { machine?: string }).machine === `${setNo}|${id}`); if (n < 0) n = sets.push({ ...was, place: "outdoor", recipe: { ...((was as { recipe?: object }).recipe ?? {}), id }, pieces: [], machine: `${setNo}|${id}` } as unknown as (typeof sets)[number]) - 1; setNo = n; } }
+      const ids = new Set(found.map((f) => f.id)), dropped = things.filter((x) => nounsIn(x.what ?? "").some((n) => ids.has(n.name))).map((x) => x.id), props = ((shot as { props?: unknown }).props as { thing?: string; id?: string }[] | undefined)?.filter((p) => !dropped.includes(p.thing ?? "") && !dropped.includes(p.id ?? ""));
+      const actors = dropped.some((d) => shot.actors?.[d]) ? Object.fromEntries(Object.entries(shot.actors ?? {}).filter(([w]) => !dropped.includes(w))) : shot.actors;
+      return { ...shot0, ...(setNo !== (shot.set ?? 0) ? { set: setNo } : {}), ...(ride ? { travel: undefined } : {}), actors, ...(props ? { props } : {}), world: { ...world, assemblies, ...(supports.length ? { supports } : {}) } } as unknown as typeof shot0;
+    });
+    for (const q of sets) delete (q as { machine?: string }).machine;
+    return { ...staging, sets, shots };
+  } catch (e) { console.warn("[machines] left as it was:", e instanceof Error ? e.message : e); return staging; }
+}
+const clauses = (s: string): string[] => s.split(/[.,;!?।]|\s(?:while|and then|then|as|but|আর|এবং|তখন)\s/i).map((c) => c.trim()).filter(Boolean);
+const clauseAt = (s: string, at: number): string => { let from = 0; for (const c of clauses(s)) { const i = s.indexOf(c, from); if (i >= 0 && at >= i - 2 && at < i + c.length) return c; from = Math.max(from, i); } return s; };
+/** the noun with the few words that say what it looks like: "a small red helicopter with two rotors" */
+const phrase = (s: string, at: number, said: string): string => { const head = s.slice(Math.max(0, at - 40), at + 1).split(/[.,;।]|\b(?:an?|the|his|her|their|in|on|of|into)\b/i).pop() ?? "", tail = /^\s+(?:with|that has)\b[^.,;।]{0,60}/i.exec(s.slice(at + said.length + 1))?.[0] ?? ""; return `${head.trim()} ${said}${tail}`.replace(/\s+/g, " ").trim(); };

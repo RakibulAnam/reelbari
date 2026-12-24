@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { SceneTimelineSchema, type SceneTimeline } from "../../remotion/schema";
+import { isNew } from "../../remotion/stage/quality";
 import { isDemo } from "../demo";
 import { env } from "../env";
 import { mapLimit } from "../limit";
@@ -119,5 +120,7 @@ export async function recordReel(timeline: SceneTimeline, who: { userId: string;
   // its voices said a little faster, which leaves silent time to fit again; then the story's own sound effects
   // are made, then the sound layer (beds, music, contact sounds) is planned, now that every line has its length
   const cued = await withSoundFiles(fitVoicedLength(await hurried(fitVoicedLength(SceneTimelineSchema.parse({ ...timeline, scenes })), who)), user, who.projectId);
-  return { timeline: await withReelSound(cued, user), silentLines };
+  // every line has its length now: the cuts of a new reel go back onto the words and acts they belong to, before its sound is laid under them
+  const cut = isNew(cued) ? (await import("../studio/shots")).retimeShots(cued) : cued;
+  return { timeline: await withReelSound(cut, user), silentLines };
 }

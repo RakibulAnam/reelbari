@@ -74,7 +74,7 @@ const VEH: [VKind, RegExp][] = [
 ];
 /** a picture of one, a toy, a paper one, or the place where they stop */
 const NOT_BEFORE = re(/(?:কাগজের|খেলনা|ছবিতে|গরুর|ঘোড়ার|মহিষের|ঠেলা|\btoy|\bpaper|\bmodel|\bpicture of an?|\bmiss(?:es|ed)? the)\s*$/i);
-const NOT_AFTER = re(/^(?:\s?(?:স্ট্যান্ড|স্টপ|স্টেশন|ঘাট|চালক|ওয়ালা)|(?:র|ের|টার)\s(?:টিকিট|শব্দ|হর্ন|ভাড়া|ছবি|চাবি|লাইন)|\s(?:stop|station|stand|ticket|fare|horn|driver|park|key|puller|crash)s?\b)/i);
+const NOT_AFTER = re(/^(?:\s?(?:স্ট্যান্ড|স্টপেজ|স্টপ|স্টেশন|টার্মিনাল|ডিপো|ঘাট|চালক|ওয়ালা)|(?:র|ের|টার)\s(?:টিকিট|শব্দ|হর্ন|ভাড়া|ছবি|চাবি|লাইন|ছাউনি|টার্মিনাল|ডিপো|গ্যারেজ)|[\s-](?:stop|station|stand|ticket|fare|horn|driver|park|key|puller|crash|shelter|depot|terminal|terminus|shed|garage|dock|yard|house|platform|timetable|queue|sign|lane|port|wash|dealer|showroom|track|pass|conductor|dispatcher)s?\b)/i);
 const DRIVERS = re(/রিকশা\s?ওয়ালা|রিকশা\s?চালক|চালক|ড্রাইভার|(?<![\u0980-\u09ff])মাঝি|\b(?:rickshaw |bus |taxi )?(?:puller|driver)\b|\bboatman\b/i);
 
 type VHit = { kind: VKind; at: number; end: number; how: "in" | "of" | "from" | "behind" | "beside" | ""; generic: boolean; owner?: string };

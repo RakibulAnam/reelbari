@@ -132,7 +132,7 @@ export const KNOWN: Record<string, { what: string; use: Use; size: BriefPiece["s
   tree: { what: "big shady tree", use: "decor", size: "large", words: /\btree\b|গাছ/i, kit: "tree", outdoor: true },
   rickshaw: { what: "cycle rickshaw", use: "vehicle", size: "large", words: /rickshaw|রিকশা|রিক্সা/i, kit: "rickshaw", outdoor: true },
   blackboard: { what: "classroom blackboard", use: "wall", size: "large", words: /blackboard|ব্ল্যাকবোর্ড/i, kit: "blackboard" },
-  bus: { what: "colourful local city bus", use: "vehicle", size: "large", words: /\bbus\b|বাসে |বাসের/i, outdoor: true },
+  bus: { what: "colourful local city bus", use: "vehicle", size: "large", words: /\bbus\b(?![\s-](?:stop|shelter|station|stand|depot|terminal|terminus|ticket|driver|lane|queue|timetable|sign)s?\b)|বাসে |বাসের(?! (?:টিকিট|লাইন|ছাউনি))/i, outdoor: true },
   boat: { what: "small wooden country boat", use: "vehicle", size: "large", words: /নৌকা|\bboat\b/i, outdoor: true },
   treadmill: { what: "gym treadmill running machine", use: "decor", size: "medium", words: /treadmill|ট্রেডমিল/i },
   "dumbbell-rack": { what: "dumbbell rack with weights", use: "decor", size: "medium", words: /dumbbell|ডাম্বেল/i },

@@ -45,6 +45,8 @@ function plays(tl: SceneTimeline, st: Staging): boolean {
   } catch (e) { console.log(`   ${e instanceof Error ? e.message : e}`); return false; }
 }
 
+const fixtureForFilm = (): { tl: SceneTimeline; st: Staging } => { const tl = SceneTimelineSchema.parse(structuredClone(SAMPLE_TIMELINES.clay)); return { tl, st: plainStaging(tl) }; };
+
 async function main() {
   // ── signatures ──
   const a = reel("Reel A");
@@ -194,6 +196,20 @@ async function main() {
     console.log(`     simulation: place+palette+light repeats within 10 reels: ${(free.triple * 100).toFixed(1)}% with the light re-roll alone, ${(advised.triple * 100).toFixed(1)}% with palette advice; near repeats ${(advised.near * 100).toFixed(1)}%`);
     ok(free.triple < 0.15, "simulation: the light re-roll alone keeps place+palette+light repeats under 15%");
     ok(advised.triple < 0.05, "simulation: with the palette advice the MASTER §4 target (< 5%) is met");
+  }
+
+  // a new reel is filmed after this: only the light is steered here, and the next one is told what the last three used
+  {
+    const store = memoryStore(), base = fixtureForFilm(), used = (n: number, style = base.tl.template) => ({ style, opening: `open${n}`, ending: `end${n}`, signatures: [`sig${n}`], joke: "deadpan" as never });
+    for (let n = 1; n <= 5; n++) {
+      const tl = { ...base.tl, title: `film ${n}`, scenes: base.tl.scenes.map((x) => ({ ...x, voiceover: `${x.voiceover} ${n}` })) } as SceneTimeline, r = await freshen({ timeline: tl, staging: base.st, page: "film", store, toFilm: true });
+      ok(JSON.stringify(r.staging.shots.map((x) => x.cam)) === JSON.stringify(base.st.shots.map((x) => x.cam)), `film ${n}: no camera key is touched before the reel is filmed`);
+      ok(r.recent?.map((p) => p.opening).join() === [n - 3, n - 2, n - 1].filter((k) => k > 0).map((k) => `open${k}`).join(), `film ${n}: hears of the last three, oldest first (${r.recent?.map((p) => p.opening)})`);
+      ok((await r.keep!(r.staging, used(n))) && readLook(JSON.parse(JSON.stringify((await store.load("film", 1))[0])))?.print?.ending === `end${n}`, `film ${n}: is remembered with what it used, through the store and back`);
+      const again = await freshen({ timeline: tl, staging: base.st, page: "film", store, toFilm: true, reuse: true }); ok(!again.recent?.some((p) => p.opening === `open${n}`), `film ${n}: a new version of it is not kept away from itself`);
+    }
+    ok(!(await freshen({ timeline: { ...base.tl, title: "elsewhere" }, staging: base.st, page: "somebody else", store, toFilm: true })).recent?.length, "another customer's reels do not count");
+    const other = base.tl.template === "clay" ? "flat" : "clay"; ok(!(await freshen({ timeline: { ...base.tl, title: "in another style", template: other } as SceneTimeline, staging: base.st, page: "film", store, toFilm: true })).recent?.length, "reels in another style do not count");
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -208,9 +208,11 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
     }
     heldOn.set(name, [{ node: n.held.node, x, y, rot: turn }]);
   }
+  // (what is strapped on lies along the back: with somebody who swims or falls it turns with them)
+  const strap = (k: string): { rot: number; at: P2 } | null => { if (k !== "tank" && k !== "harness") return null; const b = fig.frame.bones, l = b[`s${fig.frame.body.spine.n - 1}`], a = b.s0 && l ? fig.at(b.s0.p) : null, c = a ? fig.at([l.p[0] + l.y[0] * fig.frame.body.spine.seg, l.p[1] + l.y[1] * fig.frame.body.spine.seg, l.p[2] + l.y[2] * fig.frame.body.spine.seg]) : null, d = a && c ? (Math.atan2(c[0] - a[0], a[1] - c[1]) * 180) / Math.PI : 0; if (Math.abs(d) <= 25 || !a || !c) return null; const r = fig.head.r, l1 = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, down = (k === "tank" ? 0.15 : 1.25) * r - 0.5 * l1; /* (the thing is drawn that far below its joint, standing on its foot: its middle comes to the middle of the back) */ return { rot: d, at: [c[0] + ((c[0] - a[0]) / l1) * down, c[1] + ((c[1] - a[1]) / l1) * down] }; };
   for (const w of n.worn ?? []) {
     const h = fig.head, j = fig.frame.joints, at: P2 = w.joint === "head" ? [h.x, h.y] : fig.at(w.joint === "hand" ? j.graspers[0].at : j.contacts.chin.at), name = w.joint === "hand" && groups.some((g) => g.name === "arm0") ? "arm0" : w.joint === "head" && groups.some((g) => g.name === "head") ? "head" : "torso";
-    wornOn.set(name, [...(wornOn.get(name) ?? []), { key: w.key, x: at[0], y: at[1], rot: w.joint === "head" ? h.rot : 0, node: w.node(h.r) }]);
+    const tied = strap(w.key); wornOn.set(name, [...(wornOn.get(name) ?? []), { key: w.key, x: (tied?.at ?? at)[0], y: (tied?.at ?? at)[1], rot: w.joint === "head" ? h.rot : tied?.rot ?? 0, node: w.node(h.r) }]);
   }
   // the far hand holds something out: that arm goes before the chest, or a stout body would hide what it is all about
   if (n.held && n.by === 1 && (n.reach ?? []).some((q) => q.by === 1 && q.k > 0.3)) { const i = groups.findIndex((g) => g.name === "arm1"), j = groups.findIndex((g) => g.name === "torso"); if (i >= 0 && i < j) { const q = [...groups]; q.splice(j, 0, q.splice(i, 1)[0]); groups = q; } }

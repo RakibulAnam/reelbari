@@ -4,7 +4,7 @@ import type { Arena, Force, Formation, Medium, MediumKind, Mediums, PlaceSpec, W
 import { MEDIUMS } from "../../remotion/world/medium";
 import { sizeOf } from "../../remotion/world/scale";
 import { turnFor } from "../../remotion/world/support";
-import { bareOf, literal, placeWord, type Bare, type PlaceWord } from "../../remotion/place/words";
+import { bareId, bareOf, literal, placeWord, type Bare, type PlaceWord } from "../../remotion/place/words";
 import type { Ledger } from "./ledger";
 
 /**
@@ -222,11 +222,15 @@ const NEXT_DOOR = [/^(?:sea|beach|deck)$/, /^(?:mountain|snow|volcano|cave|sky)$
  * writer's words for where it is. `moved`: somewhere else than the scene before. `who`: the people some words name, in order.
  */
 export function readWorld(o: { lines: { text: string; told: boolean }[]; place: string; moved: boolean; prev?: WorldScene; present: string[]; who: (text: string) => Hit[]; /** "he" or "she" of the people the script gives a gender */ sex?: (id: string) => string | undefined; riding: ReadonlySet<string>; /** on a vehicle as the scene opens */ rode?: ReadonlySet<string> }): WorldScene {
-  const texts = o.lines.map((l) => ({ ...l, text: literal(l.text).replace(/দেওয়াল/g, "দেয়াল".normalize("NFC")).replace(/চিত (?=হয়ে)/g, "চিৎ ") })), seen = texts.filter((l) => !l.told).map((l) => l.text).join(". "), all = texts.map((l) => l.text).join(". "), was = o.prev ?? NO_WORLD;
-  const named = placeWord(o.place, true), shown = placeWord(seen) ?? placeWord(all), place = BACK_ON_EARTH.test(all) ? undefined : named && !(named.key === "beach" && shown?.key === "sea") ? named : shown ?? (o.moved ? undefined : was.place);
+  const texts = o.lines.map((l) => ({ ...l, text: literal(l.text)/* ("Ben waves." is a hand, no sea) */.replace(/([\p{L}\p{M}]+) waves(?=\s*(?:[.,;!?]|$)|\s(?:and|from|again|wildly|madly|happily|slowly|shyly)\b)/gu, (m, x: string) => (/^(?:he|she|they)$/i.test(x) || o.who(x).length ? x + " ".repeat(m.length - x.length) : m)).replace(/দেওয়াল/g, "দেয়াল".normalize("NFC")).replace(/চিত (?=হয়ে)/g, "চিৎ ") })), seen = texts.filter((l) => !l.told).map((l) => l.text).join(". "), all = texts.map((l) => l.text).join(". "), was = o.prev ?? NO_WORLD;
+  // ("The beach. Maya stands with her board.": a scene that opens with a few words of place is there)
+  const opens = /^\s*(?:the |a |an )?([\p{L}\p{M}' -]{3,24})[.।](?=\s|$)/iu.exec(texts.find((l) => !l.told)?.text ?? "")?.[1];
+  const named = placeWord(o.place, true) ?? (opens && opens.trim().split(/\s+/).length <= 3 && !o.who(opens).length ? placeWord(opens, true) : undefined), shown = placeWord(seen) ?? placeWord(all), place = BACK_ON_EARTH.test(all) ? undefined : named && !(named.key === "beach" && shown?.key === "sea") ? named : shown ?? (o.moved ? undefined : was.place);
   // somewhere else: what was true there stays there
   const home = BACK_ON_EARTH.test(all) && /^(?:vacuum|thin|mars|weightless)$/.test(was.around), left = !!shown && !!place && !!was.place && place.key !== was.place.key && !NEXT_DOOR.some((r) => r.test(place.key) && r.test(was.place!.key)), stays = !home && !left && (!o.moved || !!place && place.key === was.place?.key), now: WorldScene = { ...(place ? { place } : {}), around: DRY, start: stays ? copy(was.end) : {}, end: stays ? copy(was.end) : {}, forces: [], after: [], unsure: [], told: !!shown || !!named && !stays };
   if (stays) { now.around = was.around; if (was.deep) now.deep = was.deep; if (was.surface) now.surface = copy(was.surface); }
+  // out of the waves and onto the sand: the wave and whoever rode it stay out there
+  if (stays && now.surface?.kind === "breaker" && re(/\bbeach\b|\bshore\b|সৈকত|তীরে|বালি/i).test(`${o.place} ${seen}`) && !re(/\bsurf(?:s|ing|ed)?\b(?! ?board)|\b(?:rides?|catch\w*|paddl\w*)\b|\bwaves?\b|ঢেউ/i).test(seen)) { delete now.surface; now.around = DRY; now.start = {}; now.end = {}; }
   const sudden = place && place.key !== was.place?.key;
   if (place && (sudden || !stays)) { now.around = AROUND_OF[place.key] ?? (place.key === "sea" || place.key === "pool" ? "afloat" : place.key === "station_space" && (G0.test(all) || !re(/\b(?:rocket|launch)\b|রকেট/i).test(`${o.place} ${all}`)) ? "weightless" : DRY); if (SURFACE_OF[place.key]) now.surface = copy(SURFACE_OF[place.key]); else if (now.around === "under") delete now.surface; }
   else if (!stays && G0.test(all)) now.around = "weightless";
@@ -277,7 +281,7 @@ export function readWorld(o: { lines: { text: string; told: boolean }[]; place: 
         // on somebody's shoulders, in somebody's arms: two people, one of them on the ground
         if (!f) {
           const owner = ppl.find((p) => p.how === "of") ?? (re(/\bpiggy ?back on\b|\brides? on\b/i).test(part) ? ppl.find((p) => !nom.includes(p)) : undefined), given = ppl.find((p) => p.how === "to"), BODY = /^\s*(?:up |high |safely |asleep |\w+ing )?(?:on|onto|in|into|over|across|upon|astride) (?:his|her|their) (?:\w+ )?(?:shoulders?|back|arms|hip)\b/i;
-          const sits = !bn ? ppl.find((p) => BODY.test(part.slice(p.end)) && (ppl.length > 1 || !!last && last !== p.id)) : undefined, him = !bn && nom.length === 1 && o.present.length === 2 && /\b(?:him|her|the (?:child|girl|boy|baby|kid|old \w+))\b(?! (?:shoulders?|back|arms|hip))/i.test(part) ? o.present.filter((w) => w !== nom[0].id).map((id) => ({ id })).at(0) : undefined;
+          const sits = !bn ? ppl.find((p) => BODY.test(part.slice(p.end)) && (ppl.length > 1 || !!last && last !== p.id)) : undefined, him = !bn && nom.length === 1 && o.present.length === 2 && /* ("holds her black umbrella" carries an umbrella, not her) */ /\b(?:him|her(?=\s*(?:$|[.,;!?]|(?:up|on|onto|in|into|over|across|to|from|out|off|by|and|as|while|through|down|home|close|tight\w*|high|safely|away|gently|like|with|towards?|around|against)\b))|the (?:child|girl|boy|baby|kid|old \w+))\b(?! (?:shoulders?|back|arms|hip))/i.test(part) ? o.present.filter((w) => w !== nom[0].id).map((id) => ({ id })).at(0) : undefined;
           const obj = sits ?? (!bn ? ppl.find((p) => !nom.includes(p)) ?? him : undefined), carries = !!sits || CARRIES.test(part);
           const lifts = !bn && nom.length === 1 && obj && obj.id !== nom[0].id && new RegExp(`\\b${G.carry.en}\\b`, "i").test(part.slice(nom[0].end, (obj as Hit).at ?? undefined)) && !/\b(?:sits?|sat|rides?|rode|perch\w*)\b/i.test(part) ? obj.id : undefined;
           const up = lifts ?? (sits && sits !== nom[0] ? sits.id : undefined) ?? (owner && nom.length && owner.id !== nom[0].id ? nom[0].id : given?.id ?? (carries ? obj?.id : undefined)), under = owner && owner.id !== up ? owner.id : up ? (nom[0]?.id !== up ? nom[0]?.id : undefined) ?? subject.find((w) => w !== up) ?? last : undefined;
@@ -304,7 +308,7 @@ export function readWorld(o: { lines: { text: string; told: boolean }[]; place: 
     if (PULLS_BACK.test(text) && SEA.test(`${o.place} ${all}`) && !rider) put({ kind: "pull", shape: "front", src: "left", size: 2, power: 1, speed: 3 });
     if (FRONT_WAVE.test(text) && !rider) put({ kind: "flow", shape: "front", src: "left", size: re(/\btaller than|houses?|পাহাড়|বাড়ির/i).test(text) ? 9 : 6, power: 3, speed: 9, warns: Math.min(0.2, at), carries: { ...carries, debris: ["planks", "leaves"] } });
     else if (FLOOD.test(text)) put({ kind: "flow", shape: "front", src: "left", size: 1.1, power: 2, speed: 3, carries });
-    else if (CURRENT.test(text) && WATER.test(all)) put({ kind: "flow", shape: "everywhere", src: "left", size: 1, power: 2, speed: 2 });
+    else if (CURRENT.test(text) && WATER.test(all) && !rider && now.surface?.kind !== "breaker") put({ kind: "flow", shape: "everywhere", src: "left", size: 1, power: 2, speed: 2 });
     if (SLIDE.test(text)) put({ kind: "flow", shape: "front", src: "left", size: 5, power: 3, speed: 15, warns: Math.min(0.15, at), carries: { debris: [re(/\bavalanche|তুষার/i).test(text) ? "snow" : re(/\bmud/i).test(text) ? "mud" : "rock"] } });
     if (ERUPTS.test(text)) { put({ kind: "burst", shape: "point", src: "volcano", size: 20, power: 3, carries: { debris: ["rock", "ash"] } }); put({ kind: "shake", shape: "everywhere", src: "below", size: 1, power: 1 }); }
     else if (BLAST.test(text) && !re(/\b(?:crowd|audience|applause|laughter|stadium|colou?rs?|flavou?rs?|sales)\b.{0,12}explo|\bexplo\w+ (?:in|with|into) (?:laughter|joy|applause|colou?r|cheers|anger|rage)|(?:রাগে|হাসিতে|আনন্দে)\s\S*বিস্ফোর/i).test(text)) put({ kind: "burst", shape: "point", src: text, size: 4, power: 3, carries: { debris: ["splinters"] } });
@@ -394,6 +398,12 @@ const SAY = {
 export function applyWorld(staging: Staging, ledger: Ledger, t: SceneTimeline, ai?: WorldAnswer): { staging: Staging; gaps: string[] } {
   const scenes = ledger?.scenes; if (!Array.isArray(scenes) || !scenes.length || !Array.isArray(staging?.shots)) return { staging, gaps: [] };
   const gaps: string[] = [], say = SAY[t.language === "bn" ? "bn" : "en"], people = new Set((t.characters ?? []).map((c) => c.id)), things: Pieces = (t.things ?? []).map((x) => ({ id: x.id, what: x.what ?? "" }));
+  const sets = [...staging.sets], made = new Map<string, number>(), put: number[] = [], stood = new Map<string, string>();
+  /** an open place in the light of the room it is instead of; the room stays for the shots that are really in it */
+  const outdoors = (n: number, is: Bare, keep = false): number => {
+    const id = bareId(is), key = `${n}|${id}`, had = made.get(key); if (had !== undefined) return had; const old = sets[n], hour = (old as { recipe?: { time?: number } }).recipe?.time ?? (old.light === "night" || old.light === "lit" ? 22 : old.light === "evening" ? 18 : 12);
+    sets.push({ ...old, place: "outdoor", light: old.light === "lit" ? "night" : old.light, backdrop: "none", pieces: keep ? old.pieces : [], recipe: { id, time: hour } } as Staging["sets"][number]); made.set(key, sets.length - 1); return sets.length - 1;
+  };
   const shots = staging.shots.map((shot0, i) => {
     const led = scenes[i]?.world; if (!led) return shot0;
     const shot = { ...shot0 } as AnyShot, set = staging.sets[shot.set ?? 0], rec = (set as { recipe?: { id?: string } } | undefined)?.recipe?.id, bare = bareOf(rec), told = ai?.find((a) => a.scene === i + 1);
@@ -411,7 +421,7 @@ export function applyWorld(staging: Staging, ledger: Ledger, t: SceneTimeline, a
         const rests = /^(?:knees|back|belly|person)$/.test(s.by) && free(led) && (s.by !== "person" || !!s.on && onStage.includes(s.on) && s.on !== s.who);
         if (rests || s.by === "medium" && /^(?:under|afloat|vacuum|weightless)$/.test(w.around) || CARRY[s.by]?.test(seen)) { w.start[s.who] = { by: s.by, move: s.move ?? "still", ...(s.on ? { on: s.on } : {}) }; w.end[s.who] = copy(w.start[s.who]); }
       }
-      const f = told.force && FORCE_IS[told.force]; if (f && yes(told.force) && !w.forces.some((x) => x.kind === told.force) && !FIRE_OUT.test(seen)) w.forces.push({ kind: told.force!, ...f, at: 0.2, d: 0.8, src: told.force === "shake" ? "below" : /^(?:left|right|sky|below)$/.test(told.from ?? "") ? told.from! : f.shape === "point" ? seen : "left" });
+      const f = told.force && FORCE_IS[told.force]; if (f && !(told.force === "flow" && w.surface?.kind === "breaker") /* (the breaker is the water that comes) */ && yes(told.force) && !w.forces.some((x) => x.kind === told.force) && !FIRE_OUT.test(seen)) w.forces.push({ kind: told.force!, ...f, at: 0.2, d: 0.8, src: told.force === "shake" ? "below" : /^(?:left|right|sky|below)$/.test(told.from ?? "") ? told.from! : f.shape === "point" ? seen : "left" });
       if (w.around !== DRY && w.around !== led.around) w.unsure = [];
     }
     // ── the place
@@ -427,7 +437,7 @@ export function applyWorld(staging: Staging, ledger: Ledger, t: SceneTimeline, a
     const make = (who: string, f: SupportFact, at: number): WorldSupport => ({ who, t: at, by: f.by, ...(f.on ? { on: f.on === "wave" || f.on === "board" || f.on === "ground" || f.on === "rope" && ground?.kind === "rope" || f.on === "wall" && ground?.kind === "wall" ? (ground ? "ground" : undefined) : f.on } : {}), turn: { pitch: f.pitch ?? turnFor(f.by, f.move, kindNow) }, move: f.move, ...(f.effort !== undefined ? { effort: f.effort } : {}) });
     for (const who of new Set([...Object.keys(w.start), ...Object.keys(w.end)])) {
       if (!onStage.includes(who)) continue; const a = w.start[who], b = w.end[who], same = JSON.stringify(a) === JSON.stringify(b);
-      if (a) supports.push(make(who, a, 0)); else if (b) supports.push({ who, t: 0, by: "feet", turn: { pitch: 0 }, move: "still" });
+      if (a) supports.push(make(who, a, 0)); else if (b && /^(?:wave|board)$/.test(b.on ?? "") && w.surface?.kind === "breaker") { supports.push(make(who, b, 0)); continue; } /* (nobody stands on the sea before the wave takes them) */ else if (b) supports.push({ who, t: 0, by: "feet", turn: { pitch: 0 }, move: "still" });
       if (!same) supports.push(b ? make(who, b, 0.45) : { who, t: 0.6, by: "feet", turn: { pitch: 0 }, move: "still" });
     }
     for (const s of supports) if (s.on === undefined) delete s.on;
@@ -465,8 +475,27 @@ export function applyWorld(staging: Staging, ledger: Ledger, t: SceneTimeline, a
     if (/^(?:under|vacuum|thin|mars|weightless)$/.test(w.around)) { delete shot.weather; delete shot.weatherIntensity; }
     // a swimmer's depth of the old kind goes with the old water
     if (block.medium || supports.some((s) => s.by === "medium")) shot.actors = Object.fromEntries(Object.entries(shot.actors ?? {}).map(([id, keys]) => [id, keys.map((k) => { const { depth: _d, swim: _s, float: _f, ...rest } = k as typeof k & { depth?: unknown; swim?: unknown; float?: unknown }; void _d; void _s; void _f; return rest as typeof k; })]));
+    // ── the set is where the story is: nobody surfs, sails or climbs a rock in a room
+    const ways = (block.surfaces ?? []).map((s) => s.kind as string), here = `${t.scenes[i]?.shot ?? ""} ${t.scenes[i]?.place?.detail ?? ""}`, inside = INDOORS.test(here) || re(/\b(?:gym|indoors?|inside|pool|studio|tank)\b|জিম|সুইমিং/i).test(here);
+    const n0 = shot0.set ?? 0, was0 = i ? staging.shots[i - 1].set ?? 0 : -1, silent = !here.trim(), sameRoom = i > 0 && (was0 === n0 || silent), before = sameRoom ? put[i - 1] : undefined; put[i] = n0;
+    if (before !== undefined && silent) { if (before !== was0) { shot.set = put[i] = before; const b = bareOf((sets[before] as { recipe?: { id?: string } }).recipe?.id); if (b) block.place ??= { shell: b.shell, ground: b.ground, horizon: { kind: b.horizon, at: 0.45 }, marks: [], fill: [] }; } } // (nothing new is said of the place: it is the one before)
+    else if (set?.place === "room" && block.place?.shell !== "room" && block.place?.shell !== "cabin") {
+      // (a heading of a few words, "The beach.", says where we are whatever room was made for it)
+      const head = /^[^.।!?\n]{2,60}/u.exec((t.scenes[i]?.shot ?? "").trim())?.[0] ?? "", named = !inside && head.split(/\s+/).length <= 6 ? placeWord(head, true)?.is : undefined;
+      const sea = ways.includes("breaker") || !inside && (ways.includes("waves") || block.place?.ground === "water" || block.place?.horizon.kind === "sea"), high = !inside && ways.some((k) => k === "wall" || k === "rope" || k === "slope" || k === "dunes");
+      const is: Bare | undefined = w.place?.is.shell === "open" && !ways.includes("breaker") ? w.place.is : sea ? { shell: "open", ground: block.place?.ground === "sand" ? "sand" : "water", horizon: "sea" } : high ? w.place?.is.shell === "open" ? w.place.is : { shell: "open", ground: ways.includes("dunes") ? "sand" : ways.includes("rope") && WATER.test(here) ? "water" : "rock", horizon: "mountains" } : named?.shell === "open" ? named : undefined;
+      if (is) { shot.set = put[i] = outdoors(n0, is);
+        // the furniture stays in the room: whoever sat on it sits on the ground there
+        const left = new Map((set.pieces ?? []).map((p) => [p.id, p.x ?? 50] as const));
+        shot.actors = Object.fromEntries(Object.entries(shot.actors ?? {}).map(([who, keys]) => [who, keys.map((k) => { const m = /^([\w-]+)\.(\w+)$/.exec(k.at ?? ""), x = m ? left.get(m[1]) : undefined; return x === undefined ? k : { ...k, at: `@${Math.round(Math.max(150, Math.min(930, x * 10.8)))},${/sit|lie/.test(m![2]) ? "1650:g" : "1634"}` }; })])) as typeof shot.actors; block.place ??= { shell: "open", ground: is.ground, horizon: { kind: is.horizon, at: 0.45 }, marks: [], fill: [] }; }
+    }
+    // one set for the sea and for the beach beside it: the scene that says "the beach" stands on sand
+    else if (set?.place === "outdoor" && bare && w.place?.is.shell === "open" && bare.shell === "open" && !ways.includes("breaker") && (w.place.is.ground !== bare.ground && (w.place.is.ground === "water" || bare.ground === "water"))) shot.set = put[i] = outdoors(n0, w.place.is, true);
+    // whoever was here is still here when only the place behind them became the right one: they keep the spot they had
+    if (before !== undefined && before !== put[i]) shot.actors = { ...Object.fromEntries([...stood].filter(([who, at]) => !/^off/.test(at) && !shot.actors?.[who]).map(([who, at]) => [who, [{ t: 0, at }]])), ...Object.fromEntries(Object.entries(shot.actors ?? {}).map(([who, keys]) => { const at = stood.get(who); return [who, !at || /^off/.test(at) || keys.some((k) => k.t <= 0.02 && k.at) ? keys : keys.some((k) => k.t <= 0.02) ? keys.map((k) => (k.t <= 0.02 ? { ...k, at } : k)) : [{ t: 0, at }, ...keys]]; })) } as typeof shot.actors;
+    if (before === undefined) stood.clear(); for (const [who, keys] of Object.entries(shot.actors ?? {})) for (const k of keys) if (typeof k.at === "string") stood.set(who, k.at);
     if (Object.keys(block).length) shot.world = block; else delete shot.world;
     return shot as Shot;
   });
-  return { staging: { ...staging, shots }, gaps: [...new Set(gaps)] };
+  return { staging: { ...staging, sets, shots }, gaps: [...new Set(gaps)] };
 }

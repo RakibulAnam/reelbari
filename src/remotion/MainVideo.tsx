@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AbsoluteFill, Audio, Freeze, Sequence, useDelayRender } from "remotion";
+import { AbsoluteFill, Audio, Freeze, Sequence, useCurrentFrame, useDelayRender } from "remotion";
 import { Watermark } from "./components/Overlays";
 import { waitForFonts } from "./fonts";
 import type { VideoProps } from "./schema";
@@ -9,17 +9,18 @@ import { loadStyle } from "./stage/styles/lazy";
 import { scene3D } from "./stage3d/lazy";
 import { isThreeD } from "./looks";
 import { ScreenLayer } from "./screen/ScreenLayer";
-import { VisualLayer } from "./visual/VisualLayer";
 import { computeTimelineMeta } from "./utils";
+import { heldPicture } from "./stage/heldpicture";
+import { atStep, useQuality } from "./stage/quality";
 import { shotSeed } from "./stage/seed";
 import type { Staging } from "./stage/types";
 import { CamPost, SceneFx, TransitionOverlap, transitionInto } from "./transitions";
 import { SoundLayer, readMix } from "./sound";
 import { contactsFor } from "./stage/contact";
 import { EditFrame, planEdits, withoutStitched } from "./edit";
-import { FpShot, fpPlanOf } from "./fp/FpShot";
+import { fpPlanOf } from "./fp/reel";
 import type { SceneTimeline } from "./schema";
-import { FeedShot } from "./feed/FeedShot";
+import { PARTS, loadParts, partsOf } from "./parts";
 import { KitFrame, PovFrame, RigPost, ScreenSpaceLayers } from "./stage/phase5";
 
 /**
@@ -30,7 +31,7 @@ import { KitFrame, PovFrame, RigPost, ScreenSpaceLayers } from "./stage/phase5";
 export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermark, appName, maxDurationSec }) => {
   // the fonts, and the art style of this reel (each page downloads only the style it plays)
   const [readyFor, setReadyFor] = useState<string | null>(null);
-  const style = timelineIn.template, fontsReady = readyFor === style;
+  const style = timelineIn.template, parts = useMemo(() => partsOf(timelineIn).join(), [timelineIn]), need = `${style}|${parts}`, fontsReady = readyFor === need;
   // the hook, not the global delayRender: only its waits are seen when the video is made in a browser (web renderer)
   const { delayRender, continueRender, cancelRender } = useDelayRender();
   const [handle] = useState(() => delayRender("Loading Bangla fonts and the art style"));
@@ -38,17 +39,18 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
   useEffect(() => {
     let cancelled = false;
     // the title and kids fonts too (tutorial cards, screen kits, prop art): a font that loads mid-reel would change look
-    Promise.all([waitForFonts(["anek", "baloo"]), loadStyle(style)]).then(() => {
-      if (!cancelled) setReadyFor(style);
+    Promise.all([waitForFonts(["anek", "baloo"]), loadStyle(style), loadParts(parts.split(",").filter(Boolean) as Parameters<typeof loadParts>[0])]).then(() => {
+      if (!cancelled) setReadyFor(need);
     }).catch((err) => { if (!cancelled) cancelRender(err); });
     return () => {
       cancelled = true;
     };
-  }, [cancelRender, style]);
+  }, [cancelRender, style, parts, need]);
   // let go only once the reel itself is on the page: a frame taken in between would be blank
   useEffect(() => { if (fontsReady) continueRender(handle); }, [continueRender, fontsReady, handle]);
 
-  const timeline = useMemo(() => ensureStaging(timelineIn), [timelineIn]);
+  // what this device can draw in time (stage/quality.ts): the reel carries it to everybody who works out where people stand
+  const quality = useQuality(), timeline = useMemo(() => atStep(ensureStaging(timelineIn), quality), [timelineIn, quality]);
   // only built if a shot fails to draw: the same reel with the plain staging every timeline can fall back to
   const plainRef = React.useRef<SceneTimeline | null>(null);
   const plainTimeline = () => (plainRef.current ??= { ...timeline, staging: plainStaging(timeline) });
@@ -96,7 +98,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
     const st = tl.staging as Staging | undefined;
     // a first-person shot is the POV person's hands, not the stage (any art style; a 3D style borrows the flat pen)
     const fp = tl === timeline ? fpPlans[index] : st?.shots?.[index]?.fp ? fpPlanOf(tl, index, duration / (tl.fps || 30)) : null;
-    if (fp) return <FpShot plan={fp} scene={scene} template={tl.template} durationInFrames={duration} gen={tl.gen} />;
+    if (fp && PARTS.fp) return <PARTS.fp plan={fp} scene={scene} template={tl.template} durationInFrames={duration} gen={tl.gen} />;
     const shot = st?.shots?.[index], seed = shotSeed(st, index), lang = tl.language === "en" ? "en" : "bn";
     // Phase 5, each layer only for a shot that asks for it (otherwise it hands its children back untouched):
     //  KitFrame   a made-up app the shot holds (full screen, in a hand, over a shoulder, a card), the stage behind it
@@ -109,9 +111,9 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
           <RigPost shot={shot} seed={seed} fps={tl.fps} durationInFrames={duration}>
             <CamPost shot={shot} seed={seed} fps={tl.fps} durationInFrames={duration} uid={`cp${index}`}>
               <PovFrame shot={shot} template={tl.template} fps={tl.fps} seed={seed} lang={lang} uid={`pv${index}`}>
-                <FeedShot timeline={tl} index={index} durationInFrames={duration} from={starts[index]}>
+                <Feed timeline={tl} index={index} durationInFrames={duration} from={starts[index]}>
                   <Scene scene={scene} index={index} timeline={tl} durationInFrames={duration} from={starts[index]} totalFrames={meta.durationInFrames} />
-                </FeedShot>
+                </Feed>
               </PovFrame>
             </CamPost>
           </RigPost>
@@ -123,7 +125,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
         {shot && ((shot as { cctv?: unknown }).cctv || (shot as { comic?: unknown }).comic || shot.panels) ? null : <ScreenLayer scene={scene} timeline={tl} durationInFrames={duration} />}
         {/* explainer visuals (numbers, charts, timelines…) sit over the stage */}
         {/* a shot with its own map or chart overlay shows that instead: both fill the upper half of the frame */}
-        {Array.isArray(shot?.overlay) && shot.overlay.some((o) => o && (o.kind === "map" || o.kind === "chart")) ? null : <VisualLayer scene={scene} timeline={tl} durationInFrames={duration} />}
+        {Array.isArray(shot?.overlay) && shot.overlay.some((o) => o && (o.kind === "map" || o.kind === "chart")) || !PARTS.visual ? null : <PARTS.visual scene={scene} timeline={tl} durationInFrames={duration} />}
       </>
     );
   };
@@ -144,7 +146,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
                 <SceneFx into={into} out={out} durationInFrames={duration} uid={`tx${index}`}>
                   {/* a shot that throws while drawing is drawn again from a plain staging, so one bad shot never fails the reel */}
                   <ShotBoundary fallback={() => <ShotBoundary fallback={() => null}>{draw(plainTimeline(), index)}</ShotBoundary>}>
-                    {picture(index)}
+                    {quality.picture > 1 ? <Hold frames={heldPicture(timeline, index, duration, quality, into, out)}>{picture(index)}</Hold> : picture(index)}
                   </ShotBoundary>
                 </SceneFx>
                 {/* a dissolve, match cut or page turn: the last shot's final frame, held, goes away over this one's start */}
@@ -169,6 +171,12 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
     </AbsoluteFill>
   );
 };
+
+/** on a weak phone: the picture stands for two or three frames, the voices and the sounds beside it go on */
+const Hold: React.FC<{ frames: number[]; children: React.ReactNode }> = ({ frames, children }) => { const f = useCurrentFrame(); return <Freeze frame={frames[Math.max(0, Math.min(frames.length - 1, f))] ?? f}>{children}</Freeze>; };
+
+/** the pictures within a shot's picture, when the reel has any (parts.ts); else the shot as it is */
+const Feed: NonNullable<typeof PARTS.feed> = (p) => (PARTS.feed ? <PARTS.feed {...p} /> : <>{p.children}</>);
 
 /** Catches a shot that throws while it is drawn and shows the fallback instead (logged once per shot). */
 class ShotBoundary extends React.Component<{ fallback: () => React.ReactNode; children: React.ReactNode }, { failed: boolean }> {

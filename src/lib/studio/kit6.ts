@@ -8,7 +8,7 @@ import { SWARM_KINDS } from "../../remotion/creature/swarm";
 import { ALL_PACKS, matchPack, packMenu } from "../../remotion/packs/registry";
 import { matchRegion } from "../../remotion/packs/regiondata";
 import type { Pack, RegionOverlay } from "../../remotion/packs/types";
-import { applyPatch, fightCtxFor, planFight, type FightAsk, type ShotPatch } from "../../remotion/combat";
+import { applyPatch, fightCtxFor, planFight, type FightAsk, type PatchHint, type ShotPatch } from "../../remotion/combat";
 import { planSport, readSportBeat, type SportCtx } from "../../remotion/sports";
 import { minorsOf } from "../../remotion/stage/contract";
 import { FLOOR } from "../../remotion/stage/catalog";
@@ -173,7 +173,7 @@ function fightLevel(words: string): 0 | 1 | 2 | 3 {
  * moves, score bug, the big call, the crowd and camera. Props the plans need are added to the timeline's things from
  * the prop library. Budgets: four fights and four sports beats a reel. Returns notes.
  */
-export function fightsAndSports(staging: Staging, tl: SceneTimeline, brief: Brief, things: Thing[], budget: Budget6): string[] {
+export function fightsAndSports(staging: Staging, tl: SceneTimeline, brief: Brief, things: Thing[], budget: Budget6, hints?: PatchHint[]): string[] {
   const notes: string[] = [];
   try {
     const timeline = { ...tl, staging } as SceneTimeline;
@@ -209,7 +209,7 @@ export function fightsAndSports(staging: Staging, tl: SceneTimeline, brief: Brie
         if (plan.refused) { delete (shot as { combat?: unknown }).combat; notes.push(`scene ${i + 1}: ${plan.refused}`); return; }
         budget.fights++;
         need(plan);
-        staging.shots[i] = applyPatch(shot, plan);
+        staging.shots[i] = applyPatch(shot, plan, hints && { hints, scene: i });
         for (const n of plan.notes) notes.push(`scene ${i + 1}: fight: ${n}`);
         return;
       }
@@ -224,7 +224,7 @@ export function fightsAndSports(staging: Staging, tl: SceneTimeline, brief: Brie
         if (plan.refused) { notes.push(`scene ${i + 1}: ${plan.refused}`); return; }
         budget.fights++;
         need(plan);
-        staging.shots[i] = applyPatch(shot, plan);
+        staging.shots[i] = applyPatch(shot, plan, hints && { hints, scene: i });
         notes.push(`scene ${i + 1}: a fight planned from the words (${["playful", "slapstick", "action", "epic"][plan.level]})`);
         return;
       }
@@ -245,7 +245,7 @@ export function fightsAndSports(staging: Staging, tl: SceneTimeline, brief: Brie
       if (plan.sport === "none" || (!plan.actions?.length && !Object.keys(plan.actors ?? {}).length)) { if (plan.notes[0]) notes.push(`scene ${i + 1}: ${plan.sport}: ${plan.notes[0]}`); return; }
       budget.sports++;
       need(plan);
-      staging.shots[i] = applyPatch(shot, plan);
+      staging.shots[i] = applyPatch(shot, plan, hints && { hints, scene: i });
       notes.push(`scene ${i + 1}: ${plan.sport} beat planned (${plan.kind})`);
       for (const n of plan.notes.slice(0, 3)) notes.push(`scene ${i + 1}: ${plan.sport}: ${n}`);
     });

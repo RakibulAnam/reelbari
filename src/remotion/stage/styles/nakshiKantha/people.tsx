@@ -174,4 +174,6 @@ function ground(s: NonNullable<Fig["shadow"]>, n: Needle): string {
   let d = ""; const per = n.len + n.rest * 2; for (const [j, k] of [[0, 1], [1, 0.72]] as const) { const R = s.rx * k, y = s.y + 3 + j * n.gap * 1.2; for (let i = Math.ceil(-R / per); (i + 0.7) * per < R; i++) d += `M${f1(s.x + (i + j * 0.5) * per)} ${f1(y)}l${f1(n.len)} 0`; } return d;
 }
 
-export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const n = d.now ?? alone(d); return <FigArt fig={figureAt(n)} mood={n.a.mood} />; };
+/** a pose that stands is the same Fig (figureAt), and so the same drawing: its tree is not worked out again */
+const Still = React.memo(FigArt);
+export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const n = d.now ?? alone(d); return <Still fig={figureAt(n)} mood={n.a.mood} />; };

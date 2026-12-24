@@ -7,7 +7,8 @@ import { toneAt } from "../../remotion/stage/tone";
 import type { SoundPlan, Staging } from "../../remotion/stage/types";
 import { contactRef, mergeSpans, soundKey, type BedRef, type MixBed, type MixHit, type MusicRef, type SfxRef, type SoundMix, type SoundRef, type Span } from "../../remotion/sound/mix";
 import { BED_SECONDS, bedFor, type BedId } from "./beds";
-import { isMood, songForm, type MusicMood } from "./music";
+import { bpmOf, beatMap } from "../../remotion/stage/beatmap";
+import { atTempo, isMood, songForm, type MusicMood } from "./music";
 import { asSongForm, isModernMood, songForm2 } from "./moods2";
 import { SFX, isSfx } from "./sfx";
 import { styleSound, type StyleSound } from "./styles";
@@ -218,8 +219,12 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
       // the music is written for the reel's length rounded UP to 2 s (it fades with the reel), in one of three takes, so
       // reels of about the same length and mood share one file instead of each writing a new 3 MB track
       const ref: MusicRef = { kind: "music", mood, seconds: Math.max(2, Math.ceil(total / fps / 2) * 2), seed: 1 + (seed % 3) };
+      // a new rubber hose reel bobs, steps and cuts on a beat of whole frames (stage/beatmap.ts): the band plays that very beat. (A modern
+      // mood somebody asked for by name keeps its own.)
+      const own1 = own?.mood?.id === mood ? own.mood : undefined; if (isNew(timeline as { gen?: 1 | 2 }) && timeline.template === "rubberHose" && (own1 || isMood(mood))) ref.bpm = bpmOf(beatMap(timeline));
+      const tuned = atTempo(mood, ref.bpm, own1);
       // a modern mood keeps its own form (verse, chorus, a drop), handed on in the old shape the edit reads
-      const f = own?.mood?.id === mood ? songForm(mood, ref.seconds!, false, own.mood) : isMood(mood) ? songForm(mood, ref.seconds!) : asSongForm(songForm2(mood, ref.seconds!));
+      const f = tuned ? songForm(mood, ref.seconds!, false, tuned) : isMood(mood) ? songForm(mood, ref.seconds!) : asSongForm(songForm2(mood, ref.seconds!));
       music = { from: 0, ref, key: soundKey(ref), gainDb: 0, form: { bpm: f.bpm, barSec: f.barSec, bars: f.bars, sections: f.sections.map((s) => ({ kind: s.kind, startSec: s.startSec, endSec: s.endSec })), markers: f.markers } };
     }
 

@@ -32,12 +32,14 @@ import { poseNow } from "./styles/figure/acting";
 import { hugsIn, recipeFor } from "./styles/figure/where";
 import { acting, bodyOf, lensKit, type SeenActor } from "./styles/figure/late";
 import type { Worldly } from "./carry";
+import type { Machined } from "../world/kits/stage";
 import { isNew, useQuality, type Quality } from "./quality";
 import { Filtered } from "./filtered";
 import type { Light } from "./types";
 import { MadeLayer, type SurfaceBox } from "../text/MadeLayer";
 import { PlaceLayer } from "../place/PlaceLayer";
 import { CrowdLayer } from "../crowd/CrowdLayer";
+import { gamesOf } from "../sports/late";
 import { SurfaceLayer } from "../crowd/supports";
 import { styleOf as crowdStyleOf } from "../crowd/CrowdLayer";
 import { placeDecl } from "./surfaces";
@@ -207,7 +209,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   /** what only the stage can draw for people painted from their recipes (styles/figure.tsx) */
   const figDraw: FigDraw = {
     thing: (id, px) => { const t0 = things.get(id); if (!t0) return null; const size = px(t0), plan = propOf(t0); if (plan) { const k = Math.min(heldScale(plan) * gripFor(plan.hold ?? "thing").scale, (size * 1.25) / Math.max(1, plan.w, plan.h)); return { node: propArt(plan, k, `h${id}`, { anchor: "grip", noUnder: true }), size: k * Math.max(plan.w, plan.h) }; } return { node: <g transform={`translate(0 ${(size * (t0.picture ? 0.09 : 0.3)).toFixed(1)})`}><ThingView thing={t0} medium={style.thing} px={size} f={g} shadow={false} /></g>, size }; },
-    worn: (id, kind, px) => <ThingView thing={(id ? things.get(id) : undefined) ?? ({ id: kind, what: kind, motion: "still", seeThrough: 0, glow: null, repeat: null, voice: "", ...wornParts(kind as Parameters<typeof wornParts>[0], kind) } as unknown as Thing)} medium={style.thing} px={px} f={g} shadow={false} />,
+    worn: (id, kind, px) => <ThingView thing={(id ? things.get(id) : undefined) ?? ({ id: kind, what: kind, motion: "still", seeThrough: 0, glow: null, repeat: null, voice: "", ...wornParts(kind as Parameters<typeof wornParts>[0], id ? `${id.replace(/_/g, " ")} ${kind}` : kind) } as unknown as Thing)} medium={style.thing} px={px} f={g} shadow={false} />,
     repaint: (n, key) => (style.paint ? restyle(n, style.paint, ctx, key) : n),
   };
   // further back first; whoever holds something up to another one's face is in front of them, or the arm would be hidden
@@ -586,7 +588,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   // crowds: the people behind the front row are drawn before it, the rest after it; they keep out of the named actors' way
   // the people behind the leads go out of focus as the camera closes in, so a medium or a close-up stays readable
   const crowdSoft = Math.max(0, Math.min(1, (v.s - 1.35) / 1.0));
-  const crowdIn = (z: [number, number], n: number) => (shot.crowds?.length ? <CrowdLayer Card={style.Card} sew={style.paint?.tree ? inHand : undefined} soft={crowdSoft} crowds={shot.crowds} layout={layout} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} style={timeline.template} dark={ownDark} zoom={v.s} contacts={crowdContacts(sp)} avoid={actorBoxes(sp.actors, layout.spots)} pointOf={(id) => placeOf(sp, id, style.head)?.c ?? null} surfaces={shot.surfaces} backdrop={plan.backdrop} zRange={z} uid={`${uid}cr${n}`} /> : null);
+  const crowdIn = (z: [number, number], n: number) => (shot.crowds?.length && !block?.formations?.length ? <CrowdLayer Card={style.Card} sew={style.paint?.tree ? inHand : undefined} soft={crowdSoft} crowds={shot.crowds} layout={layout} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} style={timeline.template} dark={ownDark} zoom={v.s} contacts={crowdContacts(sp)} avoid={actorBoxes(sp.actors, layout.spots)} pointOf={(id) => placeOf(sp, id, style.head)?.c ?? null} surfaces={shot.surfaces} backdrop={plan.backdrop} zRange={z} uid={`${uid}cr${n}`} /> : null);
   const benches = shot.surfaces?.length && !shot.crowds?.length ? <>{inHand(<SurfaceLayer surfaces={shot.surfaces.map(placeDecl)} style={crowdStyleOf(timeline.template)} dark={ownDark} />, "surfaces")}</> : null;
   const paths = inHand((shot.paths ?? []).map((sp, i) => <PathPropView key={`pp${i}`} spec={sp} t={pl.shotT} durSec={p2.sec} seed={pl.seed} look={trLook} light={dark ? "night" : plan.light === "evening" ? "evening" : "day"} groundY={FLOOR + 300} />), "paths");
   // the shot's own light: a window's or a jali's pattern on the floor, a leak, the weather at the window, a horror light
@@ -652,9 +654,17 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const now0 = (sfs.pl as Worldly).world ?? kit.worldAt(block, { sec: frame / (timeline.fps || 30), dur: durationInFrames / (timeline.fps || 30), seed: pl.seed }), deep = lf?.cam.kind === "lens" && now0.medium.kind !== "water" && now0.border !== undefined && lf.cam.eye[1] < (now0.border - 0.2) * kit.METRE,
       // a lens that has gone down with somebody sees the deep from inside
       now = deep ? { ...now0, medium: { ...now0.medium, ...kit.MEDIUMS.water, kind: "water" as const } } : now0, layer = (l: "back" | "mid" | "front") => { const p = { now, layer: l, to, pal, q: quality, uid: `${uid}m${l[0]}`, ...(style.World ? { thin: true } : {}) }; return style.matter?.(p) ?? kit.matter(p); };
-    if (style.World) return { sky: null, ground, wet: false, back: layer("back"), mid: layer("mid"), front: layer("front") };
-    return { sky: now.medium.kind === "water" || now.medium.kind === "vacuum" ? kit.surround({ now, layer: "back", to, pal, q: quality, uid: `${uid}ms` }) : null, ground, wet: now.medium.kind === "water", back: <>{layer("back")}{kit.holdsOf({ now, to, pen: style.place?.paint?.("mid"), dark: ownDark, uid, has: (w) => (timeline.things ?? []).some((q) => q.id === w || (w === "board" && /\b(?:surf|snow|skate)?board\b|\bskis?\b/i.test(q.what))) })}{kit.shadesOf({ now, to, uid })}</>, mid: layer("mid"), front: layer("front") };
+    // games and crowds in metres (sports/): each thing with its own distance before the lens
+    const games = style.World ? null : gamesOf(block), many = games?.manyAt(block, { sec: frame / (timeline.fps || 30), dur: durationInFrames / (timeline.fps || 30), seed: pl.seed, q: quality, ground: now0.surfaces.find((q) => /^(?:steps|slope)$/.test(q.kind)), backdrop: plan.backdrop, cast: Object.values(now0.supports).map((q) => q.at) });
+    const items = many ? games!.drawGame(block, many, { to, pen: style.place?.paint?.("mid"), Card: style.Card as never, dark: ownDark, uid: `${uid}ga`, hand: timeline.template === "notebookDoodle" ? "doodle" : "flat", yaw: lf?.cam.kind === "lens" ? lf.cam.yaw : 0 }, g) : [], reach = block.arena && games ? games.depthOfGame(block.arena) : 0;
+    if (style.World) return { sky: null, ground, wet: false, items, reach, back: layer("back"), mid: layer("mid"), front: layer("front") };
+    return { sky: now.medium.kind === "water" || now.medium.kind === "vacuum" ? kit.surround({ now, layer: "back", to, pal, q: quality, uid: `${uid}ms` }) : null, ground, wet: now.medium.kind === "water", back: <>{layer("back")}{kit.holdsOf({ now, to, pen: style.place?.paint?.("mid"), dark: ownDark, uid, has: (w) => (timeline.things ?? []).some((q) => q.id === w || (w === "board" && /\b(?:surf|snow|skate)?board\b|\bskis?\b/i.test(q.what))) })}{kit.shadesOf({ now: (sfs.pl as Machined).machines?.length ? { ...now, supports: Object.fromEntries(Object.entries(now.supports).filter(([w]) => !(sfs.pl as Machined).machines!.some((n) => n.m.id === w) && !(sfs.pl as Machined).aboard?.some((a) => a.who === w))) } : now, to, uid })}</>, mid: layer("mid"), front: layer("front"), items, reach };
   })();
+  /** the machines of the shot through this frame's camera, in the style's own hand (world/kits) */
+  const mach = sfs.pl as Machined, machTo = (p: [number, number, number]) => { const kit = lensKit(), off = (sfs.pl as Worldly).off; return kit.project(lf ? lf.cam : { kind: "crop", s: 1, tx: 0, ty: 0 }, off ? [p[0] - off[0] * kit.METRE, p[1] - off[1] * kit.METRE, p[2]] : p); };
+  const gear = !style.World && mach.machines?.length ? lensKit().machineItems({ ms: mach.machines, to: machTo, pen: style.place?.paint?.("mid"), dark: ownDark, uid, night: dark, riders: (mach.aboard ?? []).filter((a) => actors.some((q) => q.who === a.who)) }) : undefined;
+  /** a style without a lens: the back row with the machines among them, the farthest first, whoever is aboard between the parts of theirs */
+  const inRow = () => [...gear!.items, ...actors.filter((a) => a.layer === "floor" && (gear!.riderZ[a.who] !== undefined || a.y < FLOOR + 300)).map((a) => ({ key: `a${a.who}`, z: gear!.riderZ[a.who] ?? -lensKit().roomAt(0, Math.max(FLOOR + 4, a.y))[2], node: drawActor(a) }))].sort((a, b) => b.z - a.z).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>);
   /** the deep or the dark round everything: no sky, no village, and without a ground nobody throws a shade on one. (A room keeps its walls) */
   const noAir = !!worldMatter?.sky && !(p2.place ? !p2.place.outdoor : room), afloat = noAir && !worldMatter?.ground;
   /** a planned set-up through a real lens (lens2d.tsx): every piece, body and thing on its own plane, the farthest from THIS camera first */
@@ -662,7 +672,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const inPiece = new Set(pps.map((x) => x.p.id)), all = pps.filter((x) => !replaced?.has(x.p.id)), back = pl.act.loose.length;
     // the listener's own back, dark before the lens
     const by = q.cut.near, rc = by ? recipeFor(timeline, by) : undefined, dark1 = rc ? lensKit().backOf(rc, g / (timeline.fps || 30)) : null;
-    return lensKit().LensPicture({ shoulder: dark1, matter: worldMatter,
+    return lensKit().LensPicture({ shoulder: dark1, matter: worldMatter, things: gear, road: mach.road && q.cam.kind === "lens" ? lensKit().roadThrough({ cam: q.cam, tr: mach.road.tr, now: mach.road.now, t: pl.shotT, dur: p2.sec, sec: pl.shotT * p2.sec, seed: roadSeed(mach.road.tr, pl.seed, pl.staging?.seed), look: trLook, dark: ownDark, uid, pen: style.place?.paint, ride: { long: Math.max(...mach.machines!.map((n) => n.m.size[0])) / 2, wide: 1.2 },
+        sky: style.place ? { foot: FLOOR, node: style.place.page({ outdoor: true } as PlacePlan, placeLight({ mods: { hour: mach.road.tr.light === "night" ? 22 : mach.road.tr.light === "evening" ? 18.2 : 12, weather: "clear" } } as PlacePlan), { uid, frame, outdoor: true }) } : undefined }) : undefined,
       lf: q, style, template: timeline.template, uid, frame: g, dark: ownDark, cards: projectionOf(timeline.template) === "cards", place: p2.place, plan, hour: pl.timeOfDay, weather: shot.weather, weatherK: shot.weather ? pl.weatherIntensity : undefined, shell: <>{shell}{life}</>,
       pieces: all.map((x, i) => ({ p: x.p, back: <>{piece(x, "Back", i)}{actors.some((a) => a.spot === `${x.p.id}.branch` || a.from === `${x.p.id}.branch`) ? limb(x.p) : null}</>, over: piece(x, "Over", i), how: toppled(x.p) ?? broad(x.p) })),
       people: actors.map((a) => ({ a: inPiece.has(a.layer.replace(/^behind:/, "")) && a.layer.startsWith("behind:") ? { ...a, layer: "" } : a, node: drawActor(a) })),
@@ -715,7 +726,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
               {inside || style.bare ? null : byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={roadSeed(tr, pl.seed, pl.staging?.seed)} look={trLook} uid={`${uid}tf`} part="front" />, "tf")}
             </g>
           ) : <>
-          {noAir ? <>{worldMatter!.sky}{worldMatter!.ground ? lensKit().bedOf({ style, uid, dark: ownDark }, worldMatter!.ground, FLOOR, worldMatter!.wet) : null}</> : placeBack ?? wrap(worldT, <>{room ? null : shell}{life}</>)}{worldMatter?.back}
+          {noAir ? <>{worldMatter!.sky}{worldMatter!.ground ? lensKit().bedOf({ style, uid, dark: ownDark }, worldMatter!.ground, FLOOR, worldMatter!.wet) : null}{placeBack && p2.place && lensKit().namedIn(p2.place) ? <PlaceLayer plan={lensKit().namedIn(p2.place)!} only frame={g} part="back" style={timeline.template} pan={pan} hour={pl.timeOfDay} setT={setT} worldT={worldT} ownLight={false} uid={`${uid}pl`} /> : null}</> : placeBack ?? wrap(worldT, <>{room ? null : shell}{life}</>)}{worldMatter?.back}{worldMatter?.items.filter((q) => q.y < FLOOR + 222).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}
           {evs ? <ShotEvents shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="back" uid={`${uid}eb`} paint={style.paint} dark={ownDark} penUid={uid} /> : null}
           {wrap(setT, <>{room && !p2.place ? shell : null}
           <g>
@@ -740,14 +751,14 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {shadeLayer}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
             {pl.act.loose.filter((l) => l.back).map(lying)}
-            {actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort(nearer).map(drawActor)}
+            {gear ? inRow() : actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort(nearer).map(drawActor)}
             {/* whoever rides or sits at an aimed-at piece (the rickshaw's passenger and puller) is drawn inside it, as in the back row */}
             {pps.filter((pp) => pl.targets.has(pp.p.id) && !replaced?.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}{actors.filter((a) => a.layer === pp.p.id).map((a) => drawActor(a.lift?.piece === pp.p.id ? unlift(a) : a))}{piece(pp, "Over", i)}</g>)}
             {/* what lies further back than the front row of feet is behind those people, never over their knees */}
             {pl.act.loose.filter(lowBack).map(lying)}
             {crowdIn([FLOOR + 300, 1e9], 1)}
-            {actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300).sort(nearer).map(drawActor)}
-            {roundThem()}{worldMatter?.mid}
+            {actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300 && gear?.riderZ[a.who] === undefined).sort(nearer).map(drawActor)}
+            {roundThem()}{worldMatter?.items.filter((q) => q.y >= FLOOR + 222).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}{worldMatter?.mid}
             {paths}
             {/* Phase 6: a flock, a swarm or fireflies, in the air in front of the set */}
             {shot.swarms?.length ? shot.swarms.slice(0, 2).map((sw, n) => <SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />) : null}

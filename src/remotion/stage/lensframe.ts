@@ -17,11 +17,13 @@ import { projectionOf } from "./styles/registry";
 import type { CamKey, Shot } from "./types";
 import type { Ext } from "./frame2d";
 import type { Placing } from "../recipe/act";
+import { gamesOf } from "../sports/late";
 import { worldOf } from "./carry";
 import { worldAt } from "../world";
 import { floodAt, isFlood } from "../world/force";
 import { heightAt } from "../world/surface";
 import type { WorldSurface } from "../world/types";
+import { cornersOf, type Machined } from "../world/kits/stage";
 
 /**
  * ONE FRAME OF A PLANNED SET-UP (a camera key with `lens`): the same staging as ever, looked at by a real camera. In the order
@@ -108,8 +110,8 @@ const cuts = new WeakMap<SceneTimeline, Map<string, Cut>>();
 function cutOf(t: SceneTimeline, scene: Scene, index: number, i: number, dur: number, from: number, standAt: (f: number) => Stood, ride: (s: Stood) => Ext | null): Cut {
   let m = cuts.get(t); if (!m) cuts.set(t, (m = new Map())); const id = `${index}|${dur}|${from}|${i}`, had = m.get(id); if (had) return had;
   const shot = t.staging!.shots[index] as Shot, key = shot.cam[i], view = key.lens!, f0 = Math.max(0, Math.ceil(key.t * dur - 1e-6)), f1 = Math.max(f0 + 1, Math.round((shot.cam[i + 1]?.t ?? 1) * dur)), n = Math.min(18, Math.max(2, Math.ceil((f1 - f0) / 5)));
-  const frames = [...new Set(Array.from({ length: n }, (_, k) => Math.min(dur - 1, Math.round(f0 + ((f1 - 1 - f0) * k) / (n - 1)))))], stood = frames.map(standAt), mid = stood[Math.floor(stood.length / 2)], fps = t.fps || 30, proj = projectionOf(t.template);
-  const told = !!mid.p2.travel, flatRide = told && !/^(?:clay|retro3d)$/.test(t.template), projection = flatRide ? ("flat" as const) : proj, turns = projection === "lens", drop = new Set(view.stage?.drop ?? []);
+  const frames = [...new Set(Array.from({ length: n }, (_, k) => Math.min(dur - 1, Math.round(f0 + ((f1 - 1 - f0) * k) / (n - 1)))))], stood = frames.map(standAt), mid = stood[Math.floor(stood.length / 2)], fps = t.fps || 30, proj = (mid.pl as Machined).road ? ("lens" as const) : projectionOf(t.template);
+  const told = !!mid.p2.travel, flatRide = told && !/^(?:clay|retro3d)$/.test(t.template), projection = flatRide ? ("flat" as const) : proj, turns = projection === "lens", drop = new Set((view.stage?.drop ?? []).filter((w) => !(mid.pl as Machined).aboard?.some((a) => a.who === w)));
   // where everybody is over the cut; a camera that goes along with somebody counts them from where they began
   const along = view.move && /^(?:track|lead|mount)$/.test(view.move.kind) ? view.frame[0] : [view.frame[0] ?? mid.pl.actors.find(shown)?.who ?? ""].find((w) => taken(stood, w)), boxes = new Map<string, Box3[]>(), first = stood[0].pl.actors.find((a) => a.who === along), start = first ? placeOf(first, standDepth(stood[0].pl, first)) : null;
   const drops = !!along && taken(stood, along);
@@ -121,6 +123,9 @@ function cutOf(t: SceneTimeline, scene: Scene, index: number, i: number, dur: nu
   }
   const all = new Map([...boxes].map(([w, l]) => [w, unionOf(l)]));
   const moves = restage(mid, view, all, turns, shot); for (const [w, q] of moves) { const b = all.get(w); if (b) all.set(w, moved(b, q)); }
+  // a contest is in the picture as a whole: who acts, the ball and what it is meant for
+  const play3 = worldOf(shot), games = play3?.arena && view.share < 0.5 ? gamesOf(play3) : null, star = games ? view.frame.find((w) => all.has(w)) ?? [...all.keys()][0] : undefined, starBox = star !== undefined ? all.get(star) : undefined;
+  if (games && starBox) all.set(star!, { ...starBox, wide: [...(starBox.wide ?? []), ...frames.flatMap((f) => games.gameFrame(play3!, { sec: f / fps, dur: dur / fps })).map((p): P3 => [p[0] * METRE, p[1] * METRE, p[2] * METRE - 30])] });
   const need = view.frame.filter((w) => all.has(w)), near = view.near?.kind === "shoulder" ? view.near.who : undefined;
   // a set-up that names nobody who is there looks at whoever is
   const who = need.length ? need : [...all.keys()].slice(0, 5), ext = told ? ride(mid) : null;
@@ -130,6 +135,9 @@ function cutOf(t: SceneTimeline, scene: Scene, index: number, i: number, dur: nu
     const tr = mid.pl.shot.travel!, d = row(carrierAnchor(tr).y), long = ext.r - ext.l, l = ext.l - long * (tr.dir < 0 ? AHEAD : 0.03), r = ext.r + long * (tr.dir < 0 ? 0.03 : AHEAD), wide = [l, r].flatMap((x) => [ext.t, ext.b].map((y) => roomAt(x, y, d)));
     list = list.map((b) => (b.who === who[0] ? { ...b, wide } : b)); all.set(who[0], list.find((b) => b.who === who[0])!);
   }
+  // a machine is whole in the picture with whoever is on it, and has air before it
+  /* what leaves the ground is seen from below, against the sky */ const up = ((stood[stood.length - 1].pl as Machined).machines ?? []).some((q) => q.up > 2); let holds = false; const mine = (mid.pl as Machined).machines ?? [], on = (mid.pl as Machined).aboard?.find((r) => who.includes(r.who))?.machine;
+  if (mine.length && view.share <= 0.66 && list.length) { const n = mine.find((q) => q.m.id === on), over = view.share < 0.4 ? mine : n ? [n] : []; if (over.length) { const l = first && start ? mid.pl.actors.find((a) => a.who === along) : undefined, lp = l ? placeOf(l, standDepth(mid.pl, l)) : null, gone: P3 = lp && start ? [lp[0] - start[0], drops ? lp[1] - start[1] : 0, lp[2] - start[2]] : [0, 0, 0], wide = over.flatMap((q) => cornersOf(q, q.v > 0.2 ? AHEAD : 0.05)).map((p) => [p[0] - gone[0], p[1] - gone[1], p[2] - gone[2]] as P3); list = list.map((b) => (b.who === who[0] ? { ...b, wide } : b)); all.set(who[0], list.find((b) => b.who === who[0])!); holds = true; } }
   const bubble = !!scene.voiceover?.trim() && stood.some((s) => s.pl.speaker);
   // a lens stays over the water of the shot, whatever height it was planned at
   const block = worldOf(shot), mean = list[0]?.at ?? [0, 0, -30]; let low = 0;
@@ -140,7 +148,7 @@ function cutOf(t: SceneTimeline, scene: Scene, index: number, i: number, dur: nu
   // (whoever climbs is seen from the open side, never past the edge of the rock; a great wave is as good as a wall: from behind it, or from above over its back, nobody on it is seen)
   const wave = block?.surfaces?.find((s) => s.kind === "breaker"), wall = !!wave, climbs = mid.pl.actors.map((a) => (who.includes(a.who) ? carriedOf(a) : undefined)).find((c) => c?.free && (c.s as { by?: string } | undefined)?.by === "hands+feet"), open = climbs ? (Math.sin(climbs.free!.yaw * RAD) > 0 ? -1 : 1) : wave?.dir === -1 ? -1 : 1, aside = Math.abs(view.yaw) > 60 ? 24 : Math.max(10, Math.abs(view.yaw)), level = under && view.pitch > 8 ? { pitch: 8 } : climbs ? (view.yaw * open < 10 ? { yaw: open * clamp(Math.abs(view.yaw), 10, 40) } : {}) : wall ? { ...(view.pitch > 6 ? { pitch: 6 } : {}), ...(view.yaw * open < 10 || Math.abs(view.yaw) > 60 ? { yaw: open * aside } : {}) } : {};
   const solved3: typeof solveCam = (v, l, o) => { if (!sinks) return solveCam(v, l, o); const up = (p: P3): P3 => [p[0], p[1] + sinks, p[2]], q = solveCam(v, l.map((b) => ({ ...b, at: up(b.at), head: up(b.head), reach: b.reach?.map(up) })), o); return q.kind === "lens" ? { ...q, eye: [q.eye[0], under ? Math.min(q.eye[1] - sinks, (wet! - 0.4) * METRE) : q.eye[1] - sinks, q.eye[2]] } : q; };
-  let used: CamView = { ...view, frame: who, ...level, ...(low > 0.9 && view.pitch < 0 ? { pitch: 0 } : {}) }, cam = solved3(used, list, { bubble, projection, t: key.t, low });
+  /* (from the floor a long thing never fits: its wheels are under the picture) */ let used: CamView = { ...view, frame: who, ...level, ...(holds && view.pitch < -5 ? { pitch: -5 } : {}), ...(up ? { pitch: -5 } : {}), ...(low > 0.9 && view.pitch < 0 ? { pitch: 0 } : {}) }, cam = solved3(used, list, { bubble, projection, t: key.t, low });
   // a hand held out, an elbow, a stout side, the knees of whoever sits: measured on the bodies as they act and as they will be drawn, over the whole cut; whoever sticks out gets that point into the picture
   const facing = towards(t, mid, moves, used, fps), page = /^(?:drum|page)$/.test(projection), solid = (projection === "lens" && turns) || page, slides = !!used.move && /^(?:track|lead)$/.test(used.move.kind);
   // a close picture of a thing in a hand looks at the hand as it is really drawn: in a body that acts and is turned to this lens it is somewhere else than on the flat stage
@@ -226,7 +234,7 @@ export function spanOf(c: Cam, b: Box3): { l: number; r: number; t: number; b: n
 function restage(s: Stood, v: CamView, all: Map<string, Box3>, turns: boolean, shot: { steps?: { who: string; target?: string }[]; binds?: unknown[] }): Map<string, Move> {
   const out = new Map<string, Move>(), limit = (b: Box3, q: Move): Move => ({ dx: clamp(q.dx, -0.35 * b.h, 0.35 * b.h), dz: clamp(q.dz, -0.8 * b.h, 0.8 * b.h), turn: clamp(q.turn, -35, 35) });
   for (const [w, q] of Object.entries(v.stage?.who ?? {})) { const b = all.get(w); if (b) out.set(w, limit(b, { dx: q.dx ?? 0, dz: q.dz ?? 0, turn: q.turn ?? 0 })); }
-  if (!turns || s.p2.travel || shot.binds?.length) return out;
+  if (!turns || s.p2.travel || (s.pl as Machined).machines?.length || shot.binds?.length) return out;
   const free = (w: string) => { const a = s.pl.actors.find((q) => q.who === w); return !!a && !carriedOf(a) && a.layer === "floor" && !a.spot.includes(".") && !a.lift && !a.ride; };
   const hold = (a: string, b: string) => !!shot.steps?.some((q) => (q.who === a && q.target?.startsWith(`${b}.`)) || (q.who === b && q.target?.startsWith(`${a}.`)));
   const r: P3 = [Math.cos(v.yaw * RAD), 0, -Math.sin(v.yaw * RAD)], people = v.frame.filter((w) => all.has(w) && s.pl.actors.some((a) => a.who === w)), side = Math.cos(v.yaw * RAD) < -0.05 ? -1 : 1;
@@ -272,6 +280,8 @@ export function lensFrame(t: SceneTimeline, scene: Scene, index: number, i: numb
     const a = c.start ?? p ?? [0, 0, -30], tall = q ? (-(headOf(q).y - q.y) * depthOf(q)) / F : 2.6; const d = c.sinks ?? 0, up = (m: Cam, by: number): Cam => (by && m.kind === "lens" ? { ...m, eye: [m.eye[0], m.eye[1] + by, m.eye[2]] } : m), seen = up(movedCam(up(c.cam, d), c.view.move, u, [a[0], a[1] + tall * 0.85 + d, a[2]], c.along ? [0, 0, 0] : gone), -d);
     // whoever falls or slides goes through the whole picture: the lens goes with them
     const goes: Cam = p && c.start && c.along && seen.kind === "lens" ? { ...seen, eye: [seen.eye[0] + p[0] - c.start[0], d || c.wet ? seen.eye[1] + p[1] - c.start[1] : Math.max(0.6, seen.eye[1] + p[1] - c.start[1]), seen.eye[2] + p[2] - c.start[2]] } : seen;
+    // (a drawn page moved close goes down with whoever falls through it, as far as there is page)
+    if (goes.kind === "crop" && goes.s > 1.01 && q?.at && carriedOf(q)?.free) { const low = (q.y + q.at.box.b) * goes.s + goes.ty - (H - 130); return low > 0 ? { ...goes, ty: Math.max(Math.min(goes.ty, H - H * goes.s), goes.ty - low) } : goes; }
     if (goes.kind !== "lens" || (c.roof === undefined && !c.land)) return goes; const e = goes.eye; let y = c.roof === undefined ? e[1] : Math.min(e[1], c.roof);
     if (c.land) { const l = c.land, a2 = l.from, b2 = l.to, x = e[0] / METRE; y = Math.max(y, (0.45 + (l.kind === "slope" && a2 && b2 ? a2[1] + ((x - a2[0]) * (b2[1] - a2[1])) / (b2[0] - a2[0] || 1) : heightAt(l, x, (e[2] + 30) / METRE, 0))) * METRE); }
     const by = y - e[1], q1 = p ? Math.max(3, Math.hypot(p[0] - e[0], p[2] - e[2])) : 0;
@@ -280,7 +290,7 @@ export function lensFrame(t: SceneTimeline, scene: Scene, index: number, i: numb
   };
   let cam = at(cut, frame); const key = cams[i], prev = i > 0 && !key.cut && cams[i - 1].lens ? i - 1 : -1;
   if (prev >= 0) { const gl = clamp((frame - cut.f0) / Math.max(8, Math.min(26, (cut.f1 - cut.f0) * 0.5)), 0, 1); if (gl < 1) { const c0 = cutOf(t, scene, index, prev, dur, from, standAt, ride); cam = mixCam(at(c0, c0.f1 - 1), cam, gl * gl * (3 - 2 * gl)); } }
-  const solved: Solved = { cam, view: cut.view, restage: { who: Object.fromEntries(moves) } }, proj = projectionOf(t.template), turning = cam.kind === "lens" ? proj === "lens" : !p2.travel && /^(?:drum|page)$/.test(proj);
+  const solved: Solved = { cam, view: cut.view, restage: { who: Object.fromEntries(moves) } }, proj = (s.pl as Machined).road ? ("lens" as const) : projectionOf(t.template), turning = cam.kind === "lens" ? proj === "lens" : !p2.travel && /^(?:drum|page)$/.test(proj);
   // a drawn world has no other side, its people have: a set-up from behind shows their backs where they stand
   const fromBehind = !p2.travel && proj !== "lens" && Math.abs(((cut.view.yaw % 360) + 540) % 360 - 180) > 100;
   /** degrees in the room: 0 to the audience, 90 to the right of the stage */

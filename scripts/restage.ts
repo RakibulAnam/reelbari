@@ -12,7 +12,7 @@ import { SceneTimelineSchema } from "../src/remotion/schema";
   const { staging: _s, builds: _b, things: _t, brief: _br, ...rest } = raw;
   void _s; void _b; void _t; void _br;
   const timeline = SceneTimelineSchema.parse({ ...rest, characters: (rest.characters ?? []).map((c: Record<string, unknown>) => ({ ...c, look2: undefined })) });
-  const done = await directStage(timeline);
+  const done = await directStage(timeline, { gen: 2 });
   const t = (done as { timeline?: typeof timeline }).timeline ?? (done as unknown as typeof timeline);
   console.log("builds:", (t.builds ?? []).map((b) => b.id));
   console.log("things:", (t.things ?? []).map((x) => x.id));

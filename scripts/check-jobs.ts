@@ -75,7 +75,7 @@ async function main() {
   const { demoRepo } = await import("../src/lib/demo/device");
   const { splitLines } = await import("../src/lib/voice/together");
   const { wavDurationSec } = await import("../src/lib/voice/wav");
-  const { bitrateFor, fastEnough, leftBn, pieces, testRange } = await import("../src/lib/render/device/plan");
+  const { bitrateFor, leftBn, pieces, takeRung, testWindows } = await import("../src/lib/render/device/plan");
   const { JAN_2027, llmCost, voiceCost } = await import("../src/lib/cost");
   const { pruneLegacySounds } = await import("../src/lib/sound/bank");
   const out = (globalThis as { __voiceDayOut?: Map<string, number> }).__voiceDayOut!;
@@ -289,9 +289,9 @@ async function main() {
   const ps = pieces(1000, 30);
   ok("the pieces cover every frame once", ps[0][0] === 0 && ps.at(-1)![1] === 999 && ps.every((x, i) => !i || x[0] === ps[i - 1][1] + 1), ps);
   ok("a tiny tail joins the piece before", pieces(250, 30).length === 1 && pieces(30, 30).length === 1);
-  ok("the test second lies inside the reel", testRange(40, 30).join() === "10,39" && testRange(20, 30).join() === "0,19");
+  { const w = testWindows([{ frames: 60, weight: 1, place: "a" }, { frames: 90, weight: 5, place: "b" }], 150); ok("the test windows lie inside the reel, on the busiest shot and on a cut", w.busy[0] >= 60 && w.busy[1] < 150 && w.cut[0] < 60 && w.cut[1] >= 60 && testWindows([{ frames: 10, weight: 1, place: "a" }], 10).busy[1] <= 9); }
   ok("a 70 s reel fits the 50 MB limit", (bitrateFor(70, 1080, 50) + 192_000) * 70 / 8 < 50 * 1024 * 1024 * 0.86 && bitrateFor(20, 1080, 50) === 8_000_000);
-  ok("speeds choose the size", fastEnough(1080, 3.9) && !fastEnough(1080, 4.1) && fastEnough(720, 7) && !fastEnough(720, null));
+  ok("speeds choose the step", takeRung([{ rung: 0, work: 3.9 }]) === 0 && takeRung([{ rung: 0, work: 7 }, { rung: 3, work: 5 }]) === 3 && takeRung([{ rung: 0, work: null }, { rung: 4, work: 8.1 }]) === null);
   ok("the time left is said in Bangla", leftBn(61_000) === "প্রায় ২ মিনিট বাকি" && leftBn(3000) === "আর কয়েক সেকেন্ড");
 
   // ── prices ──

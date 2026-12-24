@@ -45,6 +45,8 @@ export type Travel = {
   carrier: Carrier;
   /** the carrier drawn this many times its size (phase2.ts sets it, for a style whose people have bodies of their own) */
   big?: number;
+  /** the driver's place measured to its driver (figure/ride.ts `measured`): the crank or the foot pegs where these legs reach them, in the vehicle's own px; the 2D and the 3D vehicle are both drawn by it */
+  geo?: RideGeo;
   /** regions in the order they pass (at most 4); one region loops for the whole shot */
   through: Region[];
   /** ground speed, stage px per second (> 0) */
@@ -134,7 +136,7 @@ export function readTravel(raw: unknown): Travel | null {
 }
 
 /** how many times its size a carrier is drawn alone in the picture, so that people of every width fit on it (figure/ride.ts ROOM) */
-export const RIDE_BIG: Partial<Record<Carrier, number>> = { rickshaw: 1.42, cycle: 1.24, motorbike: 1.3, cng: 1.75, car: 1.95, bus: 1.08, boat: 1.2, launch: 0.95, train: 1 };
+export const RIDE_BIG: Partial<Record<Carrier, number>> = { rickshaw: 1.08, cycle: 0.98, motorbike: 1.0, cng: 1.32, car: 1.42, bus: 0.86, boat: 0.94, launch: 0.8, train: 0.85 };
 /** every vehicle of the picture, the one in front first */
 /** the seed a road is drawn from: where the story's vehicles stand still it is one place, the same at every cut */
 export const roadSeed = (tr: Travel, own: number, reel: number | undefined): number => (tr.told && tr.stands ? (reel ?? 0) + 7 : own);
@@ -375,7 +377,7 @@ export function carrierAnchor(tr: Travel): { x: number; y: number; seats: Seat[]
   const d = tr.dir, cx = tr.cx ?? W / 2, y = (bedOf(tr) === "water" ? GROUND_Y - 10 : GROUND_Y) - (tr.lane ?? 0), B = tr.big ?? 1, p = (q: { x: number; y: number }) => ({ x: q.x * B, y: q.y * B });
   const at = (dx: number, dy: number, kind: Seat["kind"], scale = 1.05): Seat => ({ x: cx + dx * d * B, y: y + dy * B, kind, scale, face: d });
   // the driver's spot: under the ride's hip by a seated hip's height (the fit puts the hip exactly on the seat)
-  const drive = (c: Carrier, scale = 1): Seat => { const g0 = CARRIER_RIDE[c]!, g: RideGeo = B === 1 ? g0 : { ...g0, hip: p(g0.hip), ...(g0.bar ? { bar: p(g0.bar) } : {}), ...(g0.bar2 ? { bar2: p(g0.bar2) } : {}), ...(g0.rest ? { rest: p(g0.rest) } : {}), ...(g0.crank ? { crank: { ...p(g0.crank), r: g0.crank.r * B } } : {}) }; if (B !== 1) { const s = at(0, 0, g.stand ? "stand" : "drive", scale); return { ...s, x: cx + g.hip.x * d, y: y + g.hip.y + (g.stand ? 224 * B : 20) * scale, ride: g }; } return { ...at(g.hip.x, g.hip.y + (g.stand ? 224 : 20) * scale, g.stand ? "stand" : "drive", scale), ride: g }; };
+  const drive = (c: Carrier, scale = 1): Seat => { const g0 = (c === tr.carrier && tr.geo) || CARRIER_RIDE[c]!, g: RideGeo = B === 1 ? g0 : { ...g0, hip: p(g0.hip), ...(g0.bar ? { bar: p(g0.bar) } : {}), ...(g0.bar2 ? { bar2: p(g0.bar2) } : {}), ...(g0.rest ? { rest: p(g0.rest) } : {}), ...(g0.crank ? { crank: { ...p(g0.crank), r: g0.crank.r * B } } : {}) }; if (B !== 1) { const s = at(0, 0, g.stand ? "stand" : "drive", scale); return { ...s, x: cx + g.hip.x * d, y: y + g.hip.y + (g.stand ? 224 * B : 20) * scale, ride: g }; } return { ...at(g.hip.x, g.hip.y + (g.stand ? 224 : 20) * scale, g.stand ? "stand" : "drive", scale), ride: g }; };
   switch (tr.carrier) {
     case "rickshaw": return { x: cx, y, seats: [at(-18, -176, "sit"), at(-112, -192, "sit", 0.95), drive("rickshaw")] };
     case "cycle": return { x: cx, y, seats: [drive("cycle"), at(-164, -206, "sit", 0.95)] };

@@ -106,7 +106,7 @@ export async function makeVersion(job: Pick<Job, "id" | "user_id" | "project_id"
   const had = mine(row.versions);
   if (had) return { version: had.n, scope: had.scope };
   await onStep("read");
-  const { timeline, scope } = await work({ budgetMs: DRAFT_BUDGET_MS, tag: id }, () => reviseReel(SceneTimelineSchema.parse(row.timeline), row.prompt ?? "", feedback, row.charge?.type === "trial", onStep));
+  const { timeline, scope } = await work({ budgetMs: DRAFT_BUDGET_MS, tag: id }, () => reviseReel(SceneTimelineSchema.parse(row.timeline), row.prompt ?? "", feedback, row.charge?.type === "trial", onStep, userId));
   // the change took a minute or more: it is added to what is there NOW, so voices saved meanwhile are kept
   for (let i = 0; i < 4; i++) {
     const cur = isDemo() ? await current(userId, id) : await load(userId, id), made = versionsMade(cur as Versioned);

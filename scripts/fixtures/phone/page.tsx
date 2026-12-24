@@ -1,0 +1,53 @@
+/**
+ * The page that measures: it draws a stored reel exactly as a customer's browser does (lib/render/device/draw.tsx), and counts what
+ * that takes. Bundled and opened by lab.ts; nothing of it is in the product.
+ */
+import { drawPiece, drawnIn, join, ladderOf, qualityOf } from "@/lib/render/device/draw";
+import { figureWork } from "@/remotion/stage/styles/figure";
+import type { SceneTimeline } from "@/remotion/schema";
+
+type Count = { calls: number; tris: number; svgs: number; svgNodes: number; svgKb: number; canvasMpx: number; bufMb: number; texMb: number; touched: number; built: number; melted: number; asked: number };
+const c: Count = { calls: 0, tris: 0, svgs: 0, svgNodes: 0, svgKb: 0, canvasMpx: 0, bufMb: 0, texMb: 0, touched: 0, built: 0, melted: 0, asked: 0 };
+type Fn = (...a: never[]) => unknown;
+const before = (proto: object, name: string, f: (a: number[]) => void) => { const o = proto as Record<string, Fn>, was = o[name]; if (was) o[name] = function (this: unknown, ...a: never[]) { f(a as unknown as number[]); return was.apply(this, a); }; };
+{
+  const P = WebGL2RenderingContext.prototype, sized = new Map<unknown, number>(), px: Record<number, number> = { 0x8814: 16, 0x881a: 8, 0x81a5: 2, 0x8229: 1, 0x822b: 2 }; let tex: unknown, buf: unknown;
+  const put = (k: unknown, mb: number, on: "texMb" | "bufMb") => { c[on] += mb - (sized.get(k) ?? 0); sized.set(k, mb); }, drop = (on: "texMb" | "bufMb") => (a: unknown[]) => { c[on] -= sized.get(a[0]) ?? 0; sized.delete(a[0]); };
+  before(P, "drawElements", (a) => { c.calls++; if (a[0] === 4) c.tris += a[1] / 3; }); before(P, "drawArrays", (a) => { c.calls++; if (a[0] === 4) c.tris += a[2] / 3; });
+  before(P, "drawElementsInstanced", (a) => { c.calls++; c.tris += (a[1] / 3) * a[4]; }); before(P, "drawArraysInstanced", (a) => { c.calls++; c.tris += (a[2] / 3) * a[3]; });
+  before(P, "bindTexture", (a) => { tex = a[1]; }); before(P, "bindRenderbuffer", (a) => { buf = a[1]; });
+  before(P, "texStorage2D", (a) => put(tex, (a[3] * a[4] * (px[a[2]] ?? 4) * (a[1] > 1 ? 4 / 3 : 1)) / 1048576, "texMb"));
+  before(P, "texImage2D", (a) => { const s = a[5] as unknown as { width?: number; height?: number } | undefined, big = a.length >= 9, w = big ? a[3] : s?.width, h = big ? a[4] : s?.height; if (w && h && a[1] === 0) put(tex, (w * h * (px[a[2]] ?? 4)) / 1048576, "texMb"); });
+  before(P, "renderbufferStorage", (a) => put(buf, (a[2] * a[3] * (px[a[1]] ?? 4)) / 1048576, "bufMb")); before(P, "renderbufferStorageMultisample", (a) => put(buf, (a[1] * a[3] * a[4] * (px[a[2]] ?? 4)) / 1048576, "bufMb"));
+  before(P, "deleteTexture", drop("texMb")); before(P, "deleteRenderbuffer", drop("bufMb"));
+  const was = XMLSerializer.prototype.serializeToString; XMLSerializer.prototype.serializeToString = function (n) { const s = was.call(this, n); c.svgs++; c.svgKb += s.length / 1024; c.svgNodes += (n as Element).querySelectorAll?.("*").length ?? 0; return s; };
+  globalThis.OffscreenCanvas = new Proxy(OffscreenCanvas, { construct(t, a: [number, number]) { c.canvasMpx += (a[0] * a[1]) / 1e6; return new t(...a); } });
+  new MutationObserver((l) => { for (const m of l) c.touched += m.type === "childList" ? m.addedNodes.length + m.removedNodes.length : 1; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+}
+const now = (): Count => ({ ...c, built: figureWork.built, melted: figureWork.melted, asked: figureWork.asked });
+export type Window = { from: number; frames: number; drawn: number; load: number; /** ms for one drawn picture: middle, mean, longest */ mid: number; mean: number; max: number } & Count;
+const reels = new Map<string, { timeline: SceneTimeline; watermark: boolean; appName: string; maxDurationSec: null }>();
+async function reelOf(id: string) { let r = reels.get(id); if (!r) reels.set(id, (r = { timeline: (await (await fetch(`/reel/${id}.json`)).json()) as SceneTimeline, watermark: false, appName: "Reelbari", maxDurationSec: null })); return r; }
+/** a fixed sum, so that a busy or another machine gives about the same units */
+const sum = () => { let best = 1e9; for (let k = 0; k < 5; k++) { const t = performance.now(), a = new Float64Array(4096); let s = 0; for (let i = 0; i < 4e6; i++) { const x = i * 0.37; a[i & 4095] = Math.hypot(x - Math.floor(x), a[(i * 7) & 4095]); s += a[i & 4095]; } best = Math.min(best, performance.now() - t); (globalThis as { __s?: number }).__s = s; } return best / 42; };
+const lab = {
+  sum,
+  ladder: async (id: string) => { const l = ladderOf(await reelOf(id)); return { ...l, frames: Math.round(l.seconds * 30) }; },
+  /** draws a stretch of the reel; averages are per DRAWN picture, the first one left out */
+  go: async (id: string, rung: number, range: [number, number], save = ""): Promise<Window> => {
+    const reel = await reelOf(id), at: number[] = [], t0 = performance.now(); let first = now();
+    const blob = await drawPiece(reel, { rung, size: qualityOf(reel, rung).px }, range, { bitrate: 8e6, onFrame: () => { at.push(performance.now()); if (at.length === 1) first = now(); } });
+    const last = now(), k = Math.max(1, at.length - 1), each = at.slice(1).map((v, i) => v - at[i]).sort((a, b) => a - b), per = Object.fromEntries((Object.keys(c) as (keyof Count)[]).map((q) => [q, q === "bufMb" || q === "texMb" ? Math.round(last[q]) : Math.round(((last[q] - first[q]) / k) * 10) / 10])) as Count;
+    if (save) await fetch(`/save/${save}`, { method: "POST", body: blob });
+    return { from: range[0], frames: range[1] - range[0] + 1, drawn: at.length, load: Math.round(at[0] - t0), mid: each[k >> 1] ?? 0, mean: each.reduce((a, b) => a + b, 0) / k, max: each.at(-1) ?? 0, ...per };
+  },
+  /** a whole small export with a silent sound track, joined as the product joins it */
+  file: async (id: string, rung: number, frames: number, save: string) => {
+    const reel = await reelOf(id), t0 = performance.now(), size = qualityOf(reel, rung).px, half = Math.floor(frames / 2), parts: Parameters<typeof join>[0] = [];
+    for (const range of [[0, half - 1], [half, frames - 1]] as [number, number][]) parts.push({ blob: await drawPiece(reel, { rung, size }, range, { bitrate: 8e6 }), at: drawnIn(reel, rung, range).at, to: range[1] });
+    const ms = performance.now() - t0, sound = await (await fetch("/sound.m4a")).blob(), file = await join(parts, sound, 30, frames / 30);
+    await fetch(`/save/${save}`, { method: "POST", body: file }); return { ms, bytes: file.size, drawn: parts.reduce((n, p) => n + p.at.length, 0) };
+  },
+};
+export type Lab = typeof lab;
+(window as unknown as { lab: Lab }).lab = lab;
