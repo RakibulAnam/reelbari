@@ -142,7 +142,7 @@ const groundOrCards = (k: Kit, cam: Cam, solid: boolean): SetParts => (solid ? g
 function cardSet(k: Kit, cam: Cam, only = false): SetParts {
   const { s, plan, L } = k, page = only ? null : s.style.place?.page(plan, L, { uid: `${s.uid}lp`, frame: s.frame, outdoor: plan.outdoor }), node = (l: PlanLayer) => l.items.map((u, i) => useNode(k, u, l.name, i));
   if (cam.kind === "crop") { const pan = { x: (W / 2 - cam.tx) / cam.s - W / 2, y: (H / 2 - cam.ty) / cam.s - H / 2 }; return { back: <g transform={`translate(${f1(cam.tx)} ${f1(cam.ty)}) scale(${f3(cam.s)})`}>{page}{plan.layers.filter((l) => l.name !== "framers").map((l) => <g key={l.name} transform={`translate(${f1(pan.x * (1 - l.depth))} ${f1(pan.y * (1 - l.depth))})`}>{node(l)}</g>)}</g>, items: [] }; }
-  const slide = Math.tan(cam.yaw * RAD) * cam.f, foot = groundLine(cam), near = project(cam, roomAt(W / 2, FLOOR, WALL_D)), k0 = (near.k * WALL_D) / F, base = Math.min(foot, near.y);
+  const slide = Math.tan(cam.yaw * RAD) * cam.f, foot = groundLine(cam), wall3 = project(cam, roomAt(W / 2, FLOOR, WALL_D)), /* (the ground goes on until a game on it ends) */ near = s.matter?.reach ? { ...wall3, y: Math.min(wall3.y, project(cam, [0, 0, -30 - (s.matter.reach + 2) * 3.14]).y) } : wall3, k0 = (near.k * WALL_D) / F, base = Math.min(foot, near.y);
   /** a plane so far off: it slides by its share of the turn and never shows its end */
   const plane = (l: PlanLayer, far: number) => { const kk = 1 + (k0 - 1) * far, x = clamp((near.x - W / 2) * far + slide * 0.12 * (1 - far), -(kk * 900 - W / 2), kk * 900 - W / 2), y = base + (near.y - base) * far; return <g key={l.name} transform={`translate(${f1(W / 2 + x)} ${f1(y)}) scale(${f3(kk)}) translate(${-W / 2} ${-FLOOR})`}>{node(l)}</g>; };
   const pick = (n: string) => plan.layers.filter((l) => l.name === n), top = Math.max(1, base / FLOOR);
@@ -171,9 +171,9 @@ function ring(k: Kit, l: PlanLayer, cam: Lens, far: number, foot: number, grow: 
 const inPaint = (k: Kit, n: React.ReactNode, key: string, near: "far" | "mid" | "near" = "mid"): React.ReactNode => { const p: Paint | undefined = k.s.style.place?.paint?.(near); return p ? restyle(n, p, { dark: k.s.dark, uid: `${k.s.uid}lp` }, key) : n; };
 
 function groundSet(k: Kit, cam: Lens, only = false): SetParts {
-  const { s, plan, L } = k, line = clamp(groundLine(cam), -400, H + 200), page = only ? null : s.style.place?.page(plan, L, { uid: `${s.uid}lp`, frame: s.frame, outdoor: true }), pick = (n: string) => plan.layers.filter((l) => l.name === n), g = pick("ground").flatMap((l) => l.items), under = g[0], base = colorOf(k, under, "ground", "#c9a877"), sky = clamp(line / FLOOR, 0.5, 2.4);
-  const subject = project(cam, [0, 0, -30]).z, kind = under?.part ?? "";
-  const ground = only ? null : <>{inPaint(k, <g><rect x={-20} y={line} width={W + 40} height={Math.max(0, H + 40 - line)} fill={base} /></g>, "gd")}{inPaint(k, marksOnGround(cam, kind, base), "gm", "near")}</>;
+  const { s, plan, L } = k, line = clamp(groundLine(cam), -400, H + 200), page = only ? null : s.style.place?.page(plan, L, { uid: `${s.uid}lp`, frame: s.frame, outdoor: true }), pick = (n: string) => plan.layers.filter((l) => l.name === n), g = pick("ground").flatMap((l) => l.items), under = g[0], wide = colorOf(k, under, "ground", "#c9a877"), /* (water with a near bank: people stand on the bank, the water lies behind them) */ shore = under?.part === "ground_water" && Number((under.o as { shore?: unknown } | undefined)?.shore ?? 1) < 1, bank = (under?.o as { bank?: string } | undefined)?.bank, base = shore ? bank ?? colorOf(k, { ...under!, part: "ground_grass", o: undefined }, "ground", "#8fae5f") : wide, sky = clamp(line / FLOOR, 0.5, 2.4);
+  const subject = project(cam, [0, 0, -30]).z, kind = shore ? (bank ? "ground_sand" : "ground_grass") : under?.part ?? "";
+  const ground = only ? null : <>{inPaint(k, <g><rect x={-20} y={line} width={W + 40} height={Math.max(0, H + 40 - line)} fill={base} /></g>, "gd")}{inPaint(k, marksOnGround(cam, kind, base), "gm", "near")}{shore ? inPaint(k, waterBehind(cam, wide, base), "gw") : null}</>;
   const back = <>
     {only ? null : <rect x={-20} y={-20} width={W + 40} height={H + 40} fill={L.low ?? "#cfe3ee"} />}
     {line > -200 ? <g transform={`translate(${W / 2} ${f1(line - FLOOR * sky)}) scale(${f3(sky)}) translate(${-W / 2} 0)`}>{page}</g> : null}
@@ -183,12 +183,12 @@ function groundSet(k: Kit, cam: Lens, only = false): SetParts {
     {pick("far").map((l) => { const z = cam.pitch > 12 && /* (mountains are where the land ends, from however high) */ !l.items.some((u) => /mountain|hill|skyline|range|peak/.test(u.part)) ? Math.min(95, subject + 34) : 0, y = z ? horizonOf(cam) + (cam.f * cam.eye[1]) / (z * Math.cos(cam.pitch * RAD)) : line; return cam.pitch < 50 && y > -300 ? ring(k, l, cam, z ? Math.max(40, z * 0.7) : 40, y + 3, 0.9) : null; })}
     {pick("mid").map((l) => { if (cam.pitch > 50) return null; const z = Math.max(14, subject + 12, s.matter?.reach ? subject + (s.matter.reach + 3) * 3.14 : 0), y = horizonOf(cam) + (cam.f * cam.eye[1]) / z; return y > -300 ? ring(k, l, cam, z, y, 1) : null; })}
   </>;
-  return { back, items: standing(k, cam, pick("near")) };
+  return { back, items: standing(k, cam, pick("near"), shore) };
 }
 /** parts of the place that stand among the people */
-function standing(k: Kit, cam: Lens, layers: PlanLayer[]): SetParts["items"] {
+function standing(k: Kit, cam: Lens, layers: PlanLayer[], shore = false): SetParts["items"] {
   // (from straight above a pot or a tuft is a dot: its drawing from the side, pressed flat, is no pot)
-  if (cam.pitch > 55) return []; return layers.flatMap((l) => l.items.flatMap((u, i) => { if (partOf(u.part)?.strip) return []; const d = roomDepth(u.y), p = roomAt(u.x, u.y, d), z = intoLens(cam, p)[2]; if (z < 2.5) return []; const n = useNode(k, u, l.name, i); const c = project(cam, p); return n ? [{ z, key: `n${l.name}${i}`, at: { x: c.x, y: c.y, w: (70 * u.s * c.k * d) / F }, node: <g transform={planeOf(cam, u.x, u.y, d)}>{n}</g> }] : []; }));
+  if (cam.pitch > 55) return []; return layers.flatMap((l) => l.items.flatMap((u0, i) => { if (partOf(u0.part)?.strip) return []; /* (what grows on the water lies on the water, not on the bank) */ let u = u0; if (shore && /hyacinth|lotus|lily/.test(u0.part)) { let y = u0.y; while (y > FLOOR + 6 && roomDepth(y) < 48) y -= 4; u = { ...u0, y }; } const d = roomDepth(u.y), p = roomAt(u.x, u.y, d), z = intoLens(cam, p)[2]; if (z < 2.5) return []; const n = useNode(k, u, l.name, i); const c = project(cam, p); return n ? [{ z, key: `n${l.name}${i}`, at: { x: c.x, y: c.y, w: (70 * u.s * c.k * d) / F }, node: <g transform={planeOf(cam, u.x, u.y, d)}>{n}</g> }] : []; }));
 }
 /** the houses and trees of a place seen from straight above: roofs with their ridge, crowns, and the shade each throws. They stand round the play line, never on it */
 function fromAbove(cam: Lens, uses: readonly PartUse[], base: string): React.ReactNode {
@@ -201,6 +201,12 @@ function fromAbove(cam: Lens, uses: readonly PartUse[], base: string): React.Rea
     out.push(<g key={i}>{q([at(-1, -1, 0, 0.9), at(1, -1, 0, 0.9), at(1, 1, 0, 0.9), at(-1, 1, 0, 0.9)], shade, "s")}{q([at(-1, -1, 2.6), at(1, -1, 2.6), at(1, 0, 4), at(-1, 0, 4)], tone(c, 0.2, 255), "a")}{q([at(-1, 0, 4), at(1, 0, 4), at(1, 1, 2.6), at(-1, 1, 2.6)], tone(c, 0.12), "b")}</g>);
   });
   return <g>{out}</g>;
+}
+/** a river, a pond, the sea behind a bank: it ends a few steps behind the people, at a line that is never straight */
+function waterBehind(cam: Lens, water: string, land: string): React.ReactNode {
+  const edge = (o: number): P3[] => Array.from({ length: 41 }, (_, i) => { const x = -100 + i * 5; return [x, 0, -40 + o + 1.5 * Math.sin(x * 0.21) + 0.8 * Math.sin(x * 0.53 + 1)]; }), far = -400, body = (o: number) => path(polyOf(cam, [[-100 * 4, 0, far], ...[[-400, 0, -40 + o] as P3], ...edge(o), [400, 0, -40 + o], [400, 0, far]])), out: React.ReactNode[] = [];
+  for (let i = 0; i < 26; i++) { const x = (seeded(i, 21) - 0.5) * 80, z = -46 - 90 * seeded(i, 22) ** 2, q = project(cam, [x, 0, z]), r = q.k * (0.5 + seeded(i, 23)); if (q.z > 2 && q.x > -90 && q.x < W + 90) out.push(<path key={i} d={`M${f1(q.x - r)} ${f1(q.y)}q${f1(r)} ${f1(-r * 0.12)} ${f1(r * 2)} 0`} fill="none" stroke={tone(water, 0.45, 255)} strokeWidth={Math.max(2, Math.min(5, q.k * 0.06))} strokeLinecap="round" />); }
+  return <g><path d={body(1.5)} fill={tone(land, 0.28)} /><path d={body(0.7)} fill={tone(water, 0.6, 255)} /><path d={body(0)} fill={water} />{out}</g>;
 }
 /** what tells the eye how the ground runs: a road's edges and dashes, paving, furrows, tufts and stones, all lying on it */
 function marksOnGround(cam: Lens, kind: string, base: string): React.ReactNode {

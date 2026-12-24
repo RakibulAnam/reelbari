@@ -7,7 +7,7 @@ import { standDepth } from "./lensframe";
 import type { ActorNow, Play } from "./play";
 import { isNew } from "./quality";
 import { POSES } from "./rig";
-import { fromMetres, METRE, roomAt, toStage } from "./room";
+import { fromMetres, METRE, onPage, roomAt, toStage } from "./room";
 import { bodyOf, unitPx } from "./styles/figure/late";
 import { recipeFor, spotsOf } from "./styles/figure/where";
 import { projectionOf } from "./styles/registry";
@@ -69,12 +69,12 @@ export function settled(w: WorldBlock, men: readonly Man[], now0: WorldFull, dur
     if (!on && grips) {
       // (a hold that nobody has drawn is made here, and drawn with the rest: stage/holds.tsx)
       const there = s.on ? thingAt(s.on) : null, id = `${there ? "piece" : "hold"}.${s.on ?? s.who}`; on = surfaces.find((q) => q.id === id);
-      if (!on) { const made = HOLDS.find(([r]) => r.test(s.on ?? "rock"))![1], at = there, x = at ? at[0] : m.x + 0.42 * ks; on = { id, ...made, grip: 0.8, ...(made.kind === "flat" ? { from: [x + (climbs ? 0.4 : -0.1), 3.4], to: [x + 7, 3.4], edges: "drop" as const } : made.kind === "rope" ? { from: [x, 0], to: [x + 0.01, 7], A: 0.06, dir: 1 as const } : { from: [x, 0], to: [x, made.mat === "ladder" ? 5 : 9], dir: 1 as const }) }; surfaces.push(on); }
+      if (!on) { const made = HOLDS.find(([r]) => r.test(s.on ?? "rock"))![1], at = there, x = at ? at[0] : m.x + 0.42 * ks; on = { id, ...made, grip: 0.8, ...(made.kind === "flat" ? { from: [climbs ? x + 0.4 : at ? x - 0.1 : m.x - 0.24 /* (the edge is under the hands, not beyond them) */, 3.4], to: [x + 7, 3.4], edges: "drop" as const } : made.kind === "rope" ? { from: [x, 0], to: [x + 0.01, 7], A: 0.06, dir: 1 as const } : { from: [x, 0], to: [x, made.mat === "ladder" ? 5 : 9], dir: 1 as const }) }; surfaces.push(on); }
       s.on = on.id;
     }
     const n = on ? taken.get(`${on.id}|${s.who}`) ?? [...taken.keys()].filter((k) => k.startsWith(`${on!.id}|`)).length : 0; if (on) taken.set(`${on.id}|${s.who}`, n);
     const upright = on?.kind === "wall" || (on?.kind === "rope" && !!on.from && !!on.to && Math.abs(on.to[0] - on.from[0]) < Math.abs(on.to[1] - on.from[1]) * 0.35);
-    if (s.turn.yaw === undefined && !upright && on?.kind !== "breaker" && !s.path) s.turn = { ...s.turn, yaw: 90 * m.face };
+    if (s.turn.yaw === undefined && !upright && on?.kind !== "breaker" && !s.path) s.turn = { ...s.turn, yaw: s.by === "hands" && !climbs && on?.kind === "flat" && on.id.startsWith("hold.") ? 90 /* (whoever hangs from an edge has the wall before them) */ : 90 * m.face };
     if (s.path?.length || s.by === "seat") return s;
     const one = (y: number, x = m.x): WorldSupport => ({ ...s, path: [{ t: 0, at: [x, y, m.z] }] }), go = (y0: number, y1: number, v: number, x = m.x): WorldSupport => { const d = clamp((v * dur * (1 - s.t)) / 2, 0, 1.1) * m.face; return { ...s, path: [{ t: s.t, at: [x - d, y0, m.z] }, { t: 1, at: [x + d, y1, m.z] }] }; };
     const pitch = typeof s.turn.pitch === "number" ? s.turn.pitch : 0;
@@ -132,6 +132,8 @@ export const timedOf = (shot: Play["shot"], here: Pick<Play, "actors" | "layout"
 const shaken = (world: WorldFull): number => { let x = 0; for (const { f } of world.forces) if (f.kind === "shake") x += shakeAt(f, [0, 0, 0], world.sec).x / 0.07; return clamp(x, -1, 1); };
 
 /** what a page style sees of the room across, metres, with a hand of paper left at both sides */
+/** the ground people stand on is under water now: nothing raises dust there */
+export const soaked = (w: WorldFull | undefined): boolean => !!w && (w.medium.kind === "water" || (w.border ?? -9) > -0.1 || w.forces.some((q) => isFlood(q.f) && floodAt(q.f, [0, 0, 0], w.sec) > 0.05));
 const PAGE_WIDE = 2.75;
 
 export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, clock: number): Worldly {
@@ -148,7 +150,7 @@ export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, cloc
     const xs = near.map(([, s]) => s.at[0]), y = near.reduce((n, [, s]) => n + s.at[1], 0) / near.length, x = (Math.min(...xs) + Math.max(...xs)) / 2, span = Math.max(...xs) - Math.min(...xs), long = Math.max(...near.map(([who, s]) => (tall.get(who) ?? 1.7) * (/^(?:kick|stroke|glide)$/.test(s.s.move) ? 1.15 : 0.6))), q = span > 0.1 ? clamp((PAGE_WIDE - long) / span, 0.25, 1) : 1;
     if (q < 1) wide = true; if (q < 1) world = { ...world, supports: Object.fromEntries(Object.entries(world.supports).map(([who, s]) => [who, near.some(([n]) => n === who) ? { ...s, at: [x + (s.at[0] - x) * q, y + (s.at[1] - y) * (1 + (1 - q) * 0.9), s.at[2]] as [number, number, number] } : s])) };
   }
-  const gone = near.map(([who]) => world.supports[who]), mid = (i: 0 | 1) => gone.reduce((s, q) => s + q.at[i], 0) / Math.max(1, gone.length), off: [number, number] = gone.length ? [mid(0) - clamp(mid(0), wide ? 0 : gone.length > 1 ? -0.15 : -0.3, wide ? 0 : gone.length > 1 ? 0.15 : 0.3), mid(1) - clamp(mid(1), -0.6, 2.7)] : [0, 0];
+  const gone = near.map(([who]) => world.supports[who]), mid = (i: 0 | 1) => gone.reduce((s, q) => s + q.at[i], 0) / Math.max(1, gone.length), off: [number, number] = gone.length ? [mid(0) - clamp(mid(0), wide ? 0 : gone.length > 1 ? -0.15 : -0.3, wide ? 0 : gone.length > 1 ? 0.15 : 0.3), mid(1) - clamp(mid(1), /* (who goes under the water is brought up into the page, the water line with them) */ world.border !== undefined && world.medium.kind !== "water" ? -0.6 + 1.5 * clamp((world.border - mid(1) - 0.35) / 0.9, 0, 1) : -0.6, 2.7)] : [0, 0];
   const held = new Set((pl.shot.binds ?? []).flatMap((b) => Object.values(b as Record<string, unknown>).filter((v): v is string => typeof v === "string")));
   const actors = pl.actors.map((a0): ActorNow => {
     const s = world.supports[a0.who], h = tall.get(a0.who); if (!h || held.has(a0.who) || a0.ride) return a0;
@@ -158,7 +160,7 @@ export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, cloc
     // on a board both feet are on it, one before the other along the water or the snow, however steep that is
     const on = world.surfaces.find((q) => q.id === s.s.on); let free = s.free;
     if (on && s.s.by === "feet" && s.s.move === "glide" && /^(?:breaker|waves|slope)$/.test(on.kind) && u >= 1 && !free.reach) { const m = normalAt(on, s.at[0], s.at[2], world.sec), w = Math.sin((free.yaw * Math.PI) / 180) < 0 ? -1 : 1, foot = (d: number): [number, number, number] => [s.at[0] + m[1] * w * d * h, s.at[1] - m[0] * w * d * h, s.at[2]]; free = { ...free, reach: { foot: [foot(0.14), foot(-0.16)] } }; }
-    const P: [number, number, number] = [s.at[0], s.at[1] + gap, s.at[2]], to = toStage(fromMetres([P[0] - off[0], P[1] - off[1], P[2]])), d0 = standDepth(pl, a0), k = d0 / to.d, side = Math.sin((free.yaw * Math.PI) / 180), face = (side > 0.12 ? 1 : side < -0.12 ? -1 : a0.face) as 1 | -1;
+    const P: [number, number, number] = [s.at[0], s.at[1] + gap, s.at[2]], at3 = fromMetres([P[0] - off[0], P[1] - off[1], P[2]]), to = toStage(block.arena && !real ? onPage(at3) : at3), d0 = standDepth(pl, a0), k = d0 / to.d, side = Math.sin((free.yaw * Math.PI) / 180), face = (side > 0.12 ? 1 : side < -0.12 ? -1 : a0.face) as 1 | -1;
     const a: Carries = { ...a0, x: to.x, y: to.y, scale: a0.scale * k, face, layer: "floor", spot: "center", from: null, moveT: 1, walking: false, clip: undefined, lift: undefined, pose: { ...a0.pose, lean: 0, hip: POSES.stand.hip }, carried: { at: P, free, s: { by: s.s.by }, h } } as Carries;
     const r = recipeFor(t, a0.who); if (r) try { a.at = spotsCarried(a, r, clock); } catch { /* as it stood */ } return a;
   });

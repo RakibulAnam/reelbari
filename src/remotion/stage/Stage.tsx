@@ -201,6 +201,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   };
   const kindOf = (id: string) => layout.placed.find((q) => q.id === id)?.kind;
   const evs = Array.isArray(shot.events) && shot.events.length ? shot.events : null;
+  /* (what falls into water raises no dust) */ const drowned = !!(sfs.pl as Worldly).world && lensKit().soaked((sfs.pl as Worldly).world);
   const replaced = evs ? replacedPieces(shot, pl.shotT, kindOf) : null;
   const tf = evs ? shotTransform(shot, pl.shotT, pl.seed, (id) => layout.marks[id] ?? null) : null;
 
@@ -605,7 +606,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const nodes: React.ReactNode[] = [];
     if (evs) {
       const pieceArt = (id: string) => { const pp = pps.find((x) => x.p.id === id); return pp ? <>{piece(pp, "Back", 0)}{piece(pp, "Over", 0)}</> : null; };
-      nodes.push(<ShotEvents key="ev" shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="set" uid={`${uid}es`} paint={style.paint} dark={ownDark} penUid={uid} pieceArt={pieceArt} />);
+      nodes.push(<ShotEvents key="ev" shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="set" uid={`${uid}es`} paint={style.paint} dark={ownDark} penUid={uid} pieceArt={pieceArt} wet={drowned} />);
     }
     if (tf && tf.started) {
       const word = tf.to.toLowerCase();
@@ -647,7 +648,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const ovCarry = ovSpecs.length ? carryInto(pl.staging ?? undefined, index) : {};
   /** water, waves, fire, dust of the shot's world, each point through this frame's camera, in the style's own hand or the plain one */
   const block = isNew(timeline) && (shot as { world?: unknown }).world ? lensKit().worldOf(shot) : undefined, worldMatter = (() => {
-    if (!block) return null; const kit = lensKit(), off = (sfs.pl as Worldly).off, to = (p: Parameters<typeof kit.project>[1]) => kit.project(lf ? lf.cam : { kind: "crop", s: 1, tx: 0, ty: 0 }, off ? [p[0] - off[0] * kit.METRE, p[1] - off[1] * kit.METRE, p[2]] : p), pal: string[] = [];
+    if (!block) return null; const kit = lensKit(), off = (sfs.pl as Worldly).off, page = !!block.arena && lf?.cam.kind !== "lens", to = (p0: Parameters<typeof kit.project>[1], p = page ? kit.onPage(p0) : p0) => kit.project(lf ? lf.cam : { kind: "crop", s: 1, tx: 0, ty: 0 }, off ? [p[0] - off[0] * kit.METRE, p[1] - off[1] * kit.METRE, p[2]] : p), pal: string[] = [];
     // what there is to stand on in the deep or the dark: a sea bed, a rock; in open water and in space nothing
     const lies = block.place ? block.place.ground : block.surfaces?.find((q) => /^(?:flat|slope|steps|dunes|deck)$/.test(q.kind))?.mat, ground = lies && !/^(?:none|water|cloud)$/.test(lies) ? lies : undefined;
     // the very moment the people were placed by (carry.ts)
@@ -807,7 +808,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       {ownWeather !== undefined ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{ownWeather}</svg> : <WeatherLayer kind={style.World && /^(rain|storm|snow)$/.test(shot.weather ?? "") ? undefined : shot.weather} frame={frame + from} seed={(shot.set ?? 0) + 1} uid={`${uid}w`} intensity={weatherIntensityOn(shot) ? pl.weatherIntensity : undefined} />}
       {style.film?.(frame + from, `${uid}fm`)}
       {inHand(<VfxLayer vfx={shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`${uid}v`} trailOf={trailOf} glow={style.glow} />, "vfx")}
-      {inHand(<Marks soft={!!style.World} contacts={contacts} avoid={[...faceBoxes.map((f) => faceRect(f, WORD_FACE_MARGIN)), ...overBoxes, ...(style.World ? actors.map((a) => { const q = toScreen({ x: a.x, y: a.y }), k = a.scale * v.s; return { x0: q.x - 95 * k, x1: q.x + 95 * k, y0: q.y - 400 * k, y1: q.y }; }) : [])]} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} place={comicAt} style={skey} dark={ownDark} lang={timeline.language === "en" ? "en" : "bn"} quiet={!!pl.staging?.tone && pl.tone.register === "grave"} {...(rainy && (p2.place ? p2.place.outdoor : plan.place === "outdoor") ? { wet: true } : {})} />, "comic")}
+      {inHand(<Marks soft={!!style.World} contacts={contacts} avoid={[...faceBoxes.map((f) => faceRect(f, WORD_FACE_MARGIN)), ...overBoxes, ...(style.World ? actors.map((a) => { const q = toScreen({ x: a.x, y: a.y }), k = a.scale * v.s; return { x0: q.x - 95 * k, x1: q.x + 95 * k, y0: q.y - 400 * k, y1: q.y }; }) : [])]} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} place={comicAt} style={skey} dark={ownDark} lang={timeline.language === "en" ? "en" : "bn"} quiet={!!pl.staging?.tone && pl.tone.register === "grave"} {...(drowned || (rainy && (p2.place ? p2.place.outdoor : plan.place === "outdoor")) ? { wet: true } : {})} />, "comic")}
       {style.frame ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{style.frame(ownDark, own === undefined ? undefined : { frame, scene: index, own, faces: faceBoxes })}</svg> : null}
       {(shot.fx ?? []).map((x, i) => {
         const f0 = x.t * durationInFrames;

@@ -229,13 +229,13 @@ export const CutView: React.FC<CutViewProps> = ({ box, cut, ink = INK, uid, penU
 
 /** colours of a fallen piece's broken faces, by what it is made of */
 const RUBBLE: Record<string, [string, string]> = { hut: ["#b88a55", "#d9b26a"], building: ["#b9b3a8", "#8d867b"], wall: ["#b5523a", "#8e3c29"], stall: ["#a8784a", "#d6b06a"], tree: ["#6b4a2a", "#4f8a3a"], default: ["#a89a88", "#7d7266"] };
-export type CollapseViewProps = PenProps & { plan: CollapsePlan; now: CollapseNow; material?: string; ink?: string; dust?: string; seed?: number; /** (new reels) no line round a shard: its outline is wider than the drawing in it, and hung in the air as an empty frame */ clean?: boolean; children?: React.ReactNode };
+export type CollapseViewProps = PenProps & { plan: CollapsePlan; now: CollapseNow; material?: string; ink?: string; dust?: string; seed?: number; /** (new reels) no line round a shard: its outline is wider than the drawing in it, and hung in the air as an empty frame */ clean?: boolean; /** it falls into water: no dust */ wet?: boolean; children?: React.ReactNode };
 /**
  * A collapse: each shard is the piece's own drawing (`children`, in stage px) clipped to the shard's outline and
  * moved as the shard falls, so a hut falls apart in its own art style; without children the shards are filled
  * with the material's colours and outlined. A dust front rises from the base and thins out over it.
  */
-export const CollapseView: React.FC<CollapseViewProps> = ({ plan, now, material = "default", ink = INK, dust = "#cbbba5", seed = 1, uid, penUid, paint, dark, clean, children }) => {
+export const CollapseView: React.FC<CollapseViewProps> = ({ plan, now, material = "default", ink = INK, dust = "#cbbba5", seed = 1, uid, penUid, paint, dark, clean, wet, children }) => {
   const [c0, c1] = RUBBLE[material] ?? RUBBLE.default;
   const shards = plan.shards.map((s, i) => {
     const n = now.shards[i] ?? { dx: 0, dy: 0, rot: 0 };
@@ -245,7 +245,7 @@ export const CollapseView: React.FC<CollapseViewProps> = ({ plan, now, material 
     return <path key={i} d={d} transform={tr} fill={i % 3 ? c0 : c1} stroke={ink} strokeWidth={4} strokeLinejoin="round" />;
   });
   const bumps = dustBumps(seed);
-  const dd = now.dust;
+  const dd = wet ? null : now.dust;
   return (
     <g>
       {children ? shards : <Pen paint={paint} dark={dark} uid={penUid ?? uid}>{shards}</Pen>}
@@ -482,6 +482,7 @@ export type ShotEventsProps = PenProps & {
   pieceArt?: (id: string) => React.ReactNode;
   /** which layer to draw: the sky behind the set, the things on the set, or the light over everything */
   layer: "back" | "set" | "front";
+  /** the ground is under water now */ wet?: boolean;
 };
 /**
  * Every 2D event of a shot except transform_set (which needs both places drawn, see TransformView), on one layer:
@@ -490,7 +491,7 @@ export type ShotEventsProps = PenProps & {
  *  front: a time-lapse's sky wash and sweeping shadow
  * A shot with no events draws nothing on any layer.
  */
-export const ShotEvents: React.FC<ShotEventsProps> = ({ shot, layout, t, sec, frame, seed, ink = INK, pieceArt, layer, uid, penUid, paint, dark }) => {
+export const ShotEvents: React.FC<ShotEventsProps> = ({ shot, layout, t, sec, frame, seed, ink = INK, pieceArt, layer, uid, penUid, paint, dark, wet }) => {
   const evs = Array.isArray(shot?.events) ? shot!.events : [];
   if (!evs.length) return null;
   const out: React.ReactNode[] = [];
@@ -513,7 +514,7 @@ export const ShotEvents: React.FC<ShotEventsProps> = ({ shot, layout, t, sec, fr
       const kind = layout.placed?.find((p) => p.id === e.on)?.kind ?? "default";
       const plan = collapsePlan(box, eventSeed(seed, e.on)), now = collapseAt(e, plan, t, sec);
       if (!now.started) return; // the piece still stands and draws itself
-      out.push(<CollapseView key={key} uid={key} clean={!!(shot as { world?: unknown }).world} plan={plan} now={now} material={kind} ink={ink} seed={eventSeed(seed, e.on)} paint={paint} dark={dark} penUid={penUid ?? uid}>{pieceArt?.(e.on)}</CollapseView>);
+      out.push(<CollapseView key={key} uid={key} wet={wet} clean={!!(shot as { world?: unknown }).world} plan={plan} now={now} material={kind} ink={ink} seed={eventSeed(seed, e.on)} paint={paint} dark={dark} penUid={penUid ?? uid}>{pieceArt?.(e.on)}</CollapseView>);
     } else if (e.kind === "grow") {
       const box = pieceBox(layout, e.on);
       if (!box) return;

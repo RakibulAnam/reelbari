@@ -3,6 +3,7 @@ import { shade } from "../place/light";
 import { FLOOR } from "../stage/catalog";
 import { collapseAt, collapsePlan, erodeAt, erodePlan, eventSeed, growAt, growKind, growPlan, pieceBox, replacedPieces, revealOf, riseAt, timelapseAt, timelapseSubject, type GrowPlan, type PieceBox } from "../stage/events";
 import type { ShotFrame } from "../stage/shotframe";
+import { soaked, type Worldly } from "../stage/carry";
 import { Px } from "./cast3";
 import type { Look3 } from "./look3";
 import { depthAt, rowOf, stand } from "./space3";
@@ -30,7 +31,7 @@ export function happen3(x: Happen): void {
         const o = x.form(`shard|${id}|${seed}|${i}`, () => { const p = new Px(x.look, 0), w = Math.max(...s.poly.map((q) => q.x)) - Math.min(...s.poly.map((q) => q.x)), h = Math.max(...s.poly.map((q) => q.y)) - Math.min(...s.poly.map((q) => q.y)); p.box(-w * 0.46, -h * 0.46, w * 0.92, h * 0.92, shade(col, ((i * 37) % 10) / 40 - 0.12), { t: 70 }); return p.build(i); });
         const n = now.shards[i]; stand(o, s.cx + n.dx, s.cy + n.dy, d - (i % 5) * 0.12); o.rotation.z = (-n.rot * Math.PI) / 180; x.add(o);
       });
-      if (now.dust && now.dust.a > 0.08) for (let i = 0; i < 9; i++) { const u = (i / 8 - 0.5) * 2, o = x.form(`puff|${i % 3}`, () => { const p = new Px(x.look, 0); p.ball(0, 0, 70, 58, "#e6d3b2"); p.ball(48, 16, 46, 40, "#d8c09a"); return p.build(i); }); stand(o, now.dust.x + u * now.dust.w * 0.5, now.dust.y - (1 - Math.abs(u)) * now.dust.h * 0.4 - 20, d - 0.8, Math.max(0.05, now.dust.a) * (0.8 + (i % 3) * 0.25)); x.add(o); }
+      if (now.dust && now.dust.a > 0.08 && !soaked((pl as Worldly).world)) for (let i = 0; i < 9; i++) { const u = (i / 8 - 0.5) * 2, o = x.form(`puff|${i % 3}`, () => { const p = new Px(x.look, 0); p.ball(0, 0, 70, 58, "#e6d3b2"); p.ball(48, 16, 46, 40, "#d8c09a"); return p.build(i); }); stand(o, now.dust.x + u * now.dust.w * 0.5, now.dust.y - (1 - Math.abs(u)) * now.dust.h * 0.4 - 20, d - 0.8, Math.max(0.05, now.dust.a) * (0.8 + (i % 3) * 0.25)); x.add(o); }
     } else if (e.kind === "grow" && box) {
       const gk = growKind(e.to, kind), tall = gk === "tree" || gk === "banyan" ? 900 : gk === "bamboo" ? 760 : Math.max(box.h, 420), w = Math.max(box.w, tall * 0.7);
       grown(x, `${id}|${seed}`, growPlan(gk, { x: box.x + box.w / 2 - w / 2, y: box.y + box.h - tall, w, h: tall }, seed), growAt(e, t));

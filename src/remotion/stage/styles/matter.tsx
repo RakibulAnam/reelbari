@@ -55,7 +55,7 @@ function seaRows(k: Kit, s: WorldSurface, rows: readonly number[], see: number):
     // long glints lie on the water between two rows
     let glint = ""; for (let j = 0; j < k.n(9); j++) { const a = q[Math.floor(r(j, i + 3) * q.length)], w = a.k * (0.25 + r(j, i + 7) * 0.8) * (0.55 + 0.45 * Math.sin(k.sec * 1.3 + j * 2)), y = a.y + a.k * (0.16 + r(j, i + 9) * 0.7) * (0.35 + A); if (w > 7) glint += `M${f1(a.x - w / 2)} ${f1(y)}q${f1(w / 2)} ${f1(-w * 0.07)} ${f1(w)} 0`; }
     const kk = q[q.length >> 1].k;
-    return <g key={z} opacity={near && see > 0 ? 0.9 : undefined}>
+    return <g key={z} opacity={near && see > 0 ? see : undefined}>
       <path d={poly(q)} fill={body} />
       <path d={strip(q, (a) => { const h = now.get(a.m)!; return a.k * A * (0.1 + 0.42 * clamp(0.5 + (0.5 * h.y) / A)) * (0.72 - 0.5 * clamp(h.n[0] * 2.5, -0.55, 0.9)); })} fill={mixc(body, light, 0.34)} />
       {glint ? <path d={glint} stroke={mixc(body, light, 0.6)} strokeWidth={clamp(kk * 0.018, 1.6, 6)} fill="none" strokeLinecap="round" /> : null}
@@ -100,7 +100,7 @@ function flood(k: Kit, f: Force, layer: MatterProps["layer"]): React.ReactNode {
   const way = wayOf(f), [, mid, , foam, , dark, mud] = k.c, dirty = f.carries?.surface?.mat === "water" ? mid : mud, side = !!way && Math.abs(way[0]) > Math.abs(way[2]); if (!way) return null;
   // rows from far to near; between two of them lies the water's top, under each stands its wall. They end where the ground is dry
   const nose = typeof f.from === "string" ? 0 : f.from[2] + way[2] * runOf(f, k.sec), extra = side ? [] : [0.3, 0, -0.35, -1.1, -2.6].map((o) => nose + way[2] * o).filter((z) => z > -80 && z < 6);
-  const all = [...[-60, -30, -16, -9, -5, -2.4, -0.9], 0, 0.55, 1.7, 3.2, 5.2, 7.4, 9.4, ...extra].map((z, id) => ({ z, id })).filter((a) => a.id < 12 || Math.abs(a.z) < 90).sort((a, b) => a.z - b.z), out: React.ReactNode[] = [], in0 = layer === "back" ? [-99, 0] : layer === "mid" ? [0, 0.55] : [0.55, 99];
+  const all = [...[-60, -30, -16, -9, -5, -2.4, -0.9], 0, 0.55, 1.7, 3.2, 5.2, 7.4, 9.4, 13, 19, ...extra].map((z, id) => ({ z, id })).filter((a) => a.id < 14 || Math.abs(a.z) < 90).sort((a, b) => a.z - b.z), out: React.ReactNode[] = [], in0 = layer === "back" ? [-99, 0] : layer === "mid" ? [0, 0.55] : [0.55, 99];
   const rag = (x: number, z: number) => 0.34 * Math.sin((side ? z : x) * 1.3 + k.sec * 2.1) + 0.2 * Math.sin((side ? z : x) * 3.1 - k.sec * 3.3), dry = (x: number, z: number): P3 => (side ? [x + way[0] * rag(x, z), 0, z] : [x, 0, z + way[2] * rag(x, z)]);
   const high = (x: number, z: number) => { const y = floodAt(f, dry(x, z), k.sec); return y > 0 ? y + (0.05 * Math.sin(x * 1.9 + z * 2 + k.sec * 2.6) + 0.035 * Math.sin(x * 4.3 - z - k.sec * 3.9)) * Math.min(1, y) * (1 + f.size * 0.12) : 0; };
   const rowsOf = all.map(({ z, id }) => ({ z, id, q: k.row(z, 0, (x) => high(x, z), 18).map((a) => ({ ...a, h: high(a.m, z) })) }));
@@ -190,7 +190,7 @@ function under(k: Kit, layer: MatterProps["layer"], thin = false): React.ReactNo
   if (layer === "back") {
     let shafts = ""; for (let i = 0; i < 4; i++) { const x = 120 + i * 290 + 46 * Math.sin(sec * 0.35 + i * 1.8) + (shift.x - 540) * 0.2, w = 16 + 26 * r(i, 1), lean = 150 + 40 * Math.sin(sec * 0.22 + i); shafts += `M${f1(x - w)} -20L${f1(x + w)} -20L${f1(x + w * 3 - lean)} 1500L${f1(x - w * 3 - lean)} 1500Z`; }
     out.push(<defs key="d"><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={mixc(light, foam, 0.5)} stopOpacity={0.34} /><stop offset="1" stopColor={light} stopOpacity={0} /></linearGradient></defs>, <path key="s" d={shafts} fill={`url(#${id})`} />);
-    if (now.border !== undefined) { const q = k.row(-4, now.border, (x) => now.border! + 0.09 * Math.sin(x * 1.7 + sec * 1.9) + 0.05 * Math.sin(x * 3.9 - sec * 2.7)); if (q.length > 1 && q.some((a) => a.y > -40)) out.push(<path key="r" d={`M${q.map((a) => `${f1(a.x)} ${f1(a.y)}`).join("L")}L${W + 60} -60L-60 -60Z`} fill={thin ? `url(#${id}r)` : mixc(light, foam, 0.65)} />, ...(thin ? [<defs key="rd"><linearGradient id={`${id}r`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={f1(Math.max(1, Math.min(...q.map((a) => a.y))))} y2="-20"><stop offset="0" stopColor={mixc(light, foam, 0.75)} stopOpacity={0.9} /><stop offset="0.25" stopColor={light} stopOpacity={0.5} /><stop offset="1" stopColor={light} stopOpacity={0} /></linearGradient></defs>] : []), <path key="rl" d={strip(q, (a) => a.k * 0.09)} fill={mixc(light, foam, 0.2)} />); }
+    if (now.border !== undefined) { const q = k.row(thin ? -0.5 : -4, now.border, (x) => now.border! + 0.09 * Math.sin(x * 1.7 + sec * 1.9) + 0.05 * Math.sin(x * 3.9 - sec * 2.7)); /* (a lens that is turned sees the water line level all the same) */ if (q.length > 1) { const a = q[0], b = q[q.length - 1], m = (b.y - a.y) / Math.max(1, b.x - a.x); q.forEach((s) => { s.y -= (s.x - W / 2) * m; }); } if (q.length > 1 && q.some((a) => a.y > -40)) out.push(<path key="r" d={`M${q.map((a) => `${f1(a.x)} ${f1(a.y)}`).join("L")}L${W + 60} -60L-60 -60Z`} fill={thin ? `url(#${id}r)` : mixc(light, foam, 0.65)} />, ...(thin ? [<defs key="rd"><linearGradient id={`${id}r`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={f1(Math.max(1, Math.min(...q.map((a) => a.y))))} y2="-20"><stop offset="0" stopColor={mixc(light, foam, 0.75)} stopOpacity={0.55} /><stop offset="0.12" stopColor={light} stopOpacity={0.2} /><stop offset="1" stopColor={light} stopOpacity={0} /></linearGradient></defs>] : []), <path key="rl" d={strip(q, (a) => a.k * 0.09)} fill={mixc(light, foam, 0.2)} />); }
   }
   if (layer !== "mid") { let motes = ""; for (let i = 0; i < k.n(layer === "back" ? 34 : 10); i++) motes += dot(((((r(i, 1) * 1160 + sec * (9 + 14 * r(i, 2)) + 20 * Math.sin(sec * 0.6 + i) + shift.x) % 1160) + 1160) % 1160) - 40, ((((r(i, 3) * 1960 - sec * 12 * r(i, 4) + shift.y) % 1960) + 1960) % 1960) - 20, (layer === "back" ? 1.6 : 3.5) + 2.6 * r(i, 5)); out.push(<path key="m" d={motes} fill={mixc(light, foam, 0.5)} opacity={layer === "back" ? 0.5 : 0.3} />); }
   if (layer === "front") out.push(<rect key="w" width={W} height={H} fill={mixc(mid, deep, 0.5)} opacity={0.12} />);
@@ -244,17 +244,18 @@ export const matter = (p: MatterProps): React.ReactNode | null => {
   const now: WorldNow = p.now, k = kitOf(p), out: React.ReactNode[] = [], put = (key: string, n: React.ReactNode) => { if (n && !(Array.isArray(n) && !n.some(Boolean))) out.push(<g key={key}>{n}</g>); };
   if (now.medium.kind === "water") put("under", under(k, p.layer, p.thin));
   if (p.thin) { put("falls", falling(k, p.layer)); if (p.layer === "mid") { put("splash", splashes(k, p.layer)); put("bubbles", bubbles(k)); } return out.length ? <g>{out}</g> : null; }
-  const floats = Object.values(now.supports).some((s) => s.free);
+  // the water before somebody who has gone under is thin: they are what the picture is about, not the foam
+  const under0 = now.border === undefined ? 0 : Math.max(0, ...Object.values(now.supports).map((s) => (s.free && !s.s.on ? soft(0.25, 0.9, now.border! - s.at[1]) : 0))), see = Object.values(now.supports).some((s) => s.free) ? 0.9 - 0.72 * under0 : 0;
   for (const s of now.surfaces) {
     if (s.kind === "breaker") { if (p.layer === "back") put(`f${s.id}`, seaRows(k, { ...s, kind: "waves", A: (s.A ?? 2) * 0.06, L: 7, curl: undefined, from: undefined, to: undefined }, FAR.slice(0, 5), 0)); put(s.id, breaker(k, s, p.layer)); }
-    else if (s.kind === "waves" && now.medium.kind !== "water") put(s.id, seaRows(k, s, p.layer === "back" ? FAR : p.layer === "mid" ? [0.6] : [2.6], floats ? 1 : 0));
+    else if (s.kind === "waves" && now.medium.kind !== "water") put(s.id, seaRows(k, s, p.layer === "back" ? FAR : p.layer === "mid" ? [0.6] : [2.6], see));
   }
   // a water line without waves of its own is a calm sea
-  if (now.border !== undefined && now.medium.kind !== "water" && !now.surfaces.some((s) => s.kind === "waves" || s.kind === "breaker")) put("calm", seaRows(k, { id: "calm", kind: "waves", mat: "water", grip: 0.2, A: 0.05, L: 5, from: [-1e4, now.border], to: [1e4, now.border] }, p.layer === "back" ? FAR : p.layer === "mid" ? [0.6] : [2.6], 1));
+  if (now.border !== undefined && now.medium.kind !== "water" && !now.surfaces.some((s) => s.kind === "waves" || s.kind === "breaker")) put("calm", seaRows(k, { id: "calm", kind: "waves", mat: "water", grip: 0.2, A: 0.05, L: 5, from: [-1e4, now.border], to: [1e4, now.border] }, p.layer === "back" ? FAR : p.layer === "mid" ? [0.6] : [2.6], see || 0.9));
   if (p.layer === "back") put("signs", signs(k));
   const deep = (f: Force) => (typeof f.from === "string" ? 0 : f.from[2]);
   now.forces.map((q, i) => ({ ...q, i })).sort((a, b) => (burns(a.f) || a.f.kind === "burst" ? deep(a.f) : 0) - (burns(b.f) || b.f.kind === "burst" ? deep(b.f) : 0)).forEach(({ f, k: on, i }) => {
-    if (isFlood(f)) { if (on > 0 && f.carries?.surface?.kind !== "breaker") put(f.id, flood(k, f, p.layer)); }
+    if (isFlood(f)) { if (on > 0 && f.carries?.surface?.kind !== "breaker") { /* (higher than the people: thin before them, so that they are still seen) */ const over = p.layer === "back" ? 0 : soft(1.2, 1.8, floodAt(f, [0, 0, 0], now.sec)); put(f.id, over > 0 ? <g opacity={1 - 0.6 * over}>{flood(k, f, p.layer)}</g> : flood(k, f, p.layer)); } }
     else if (burns(f) || f.kind === "burst") {
       // what burns behind the people stays behind them
       const one = burns(f) ? fire : blast, behind = typeof f.from !== "string" && f.from[2] < -0.1;
