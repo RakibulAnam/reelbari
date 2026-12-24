@@ -1,4 +1,4 @@
-import { eyeOf, row, sheet, touching, unitsOf, type FlatPic, type Put } from "./flat";
+import { eyeOf, rideRow, row, sheet, touching, unitsOf, type FlatPic, type Put } from "./flat";
 import { close, during, has, hasThing, hook, mid, only, people, plainTalk, styleOwn, type Pic, type Sc } from "./kit";
 
 /**
@@ -25,7 +25,7 @@ const say = (s: Sc, k: keyof typeof SAY) => SAY[k][bangla(s) ? 1 : 0];
 function notesOf(s: Sc, p: Pic, lay: PagePic["lay"]): Note[] | undefined {
   if (s.grave && !(s.is === "flood")) return undefined; const who = p.v.frame[0], at = Math.round((p.t + p.d * 0.45) * 1000) / 1000, out: Note[] = [];
   // (in a real flood he measures nothing he does not know)
-  if (lay === "stand") out.push({ t: at, kind: "measure", ...(s.real ? {} : { m: s.stage === "before" ? [5] : [5, 12, 30] }) }); if (s.grave) return out.length ? out : undefined;
+  if (lay === "stand" && !(p.n && s.stage === "before")) out.push({ t: at, kind: "measure", ...(s.real ? {} : { m: s.stage === "before" ? [5] : [5, 12, 30] }) }); if (s.grave) return out.length ? out : undefined;
   if (lay === "bigsmall") out.push({ t: at, kind: "underline", say: say(s, "big") }); else if (lay === "map" && who) out.push({ t: at, kind: "cross", to: who, say: say(s, "here") }); else if (s.is === "fight" && p.v.frame.length > 1) out.push({ t: p.t, kind: "vs" }, { t: at, kind: "tick" });
   else if (p.v.by === "note" && who) out.push({ t: at, kind: "arrow", to: who, say: p.id === "last-word" ? say(s, "end") : s.is === "chase" ? say(s, "late") : p.m?.joke ? say(s, "really") : say(s, "oops") }); else if (lay === "again" && p.m?.thing) out.push({ t: at, kind: "ring", to: p.m.thing, say: say(s, "this") }); else if (p.m?.joke && who) out.push({ t: at, kind: "arrow", to: who, say: say(s, "really") });
   return out.length ? out : undefined;
@@ -50,6 +50,7 @@ function picture(s: Sc, p: Pic, i: number): PagePic {
     case "pen-taken": if (p.n) return done({ lay: "bare", pen: 0.5, put: line({ man: 760, most: 860 }) }); break;
     case "last-word": if (p.n) return done({ lay: "bare", pen: 0.6, put: line({ man: 330 }) }); break;
   }
+  const riding = s.f.moving && eye !== "top" && eye !== "near" ? rideRow(u, p, { l: L, r: R, y: FOOT, man: 520, line: (y) => ruleY(Math.round((y - 130) / 62)) }) : null; if (riding) return done({ lay: "rule", put: riding });
   if (eye === "top") return done({ lay: "map", rules: { n: [6, 21], does: "road" }, put: map(u) });
   if (eye === "near") return done({ lay: "again", bigger: [560, 760, 780, 700], put: line({ man: 260, y: ruleY(22) }) });
   if (p.v.share <= 0.16 && !s.f.moving && u.length) return done({ eye: "low", lay: "bigsmall", put: scale(u, p) });
@@ -62,31 +63,31 @@ function scale(u: ReturnType<typeof unitsOf>, p: Pic): Put[] { const small = u.f
 
 const side = { yaw: 62 };
 export const own = styleOwn({
-  id: "notebookDoodle", projection: "page", cutOn: "word", lens: 20, face: 0.42,
+  id: "notebookDoodle", projection: "page", cutOn: "word", lens: 20, lean: -0.18, face: 0.42,
   // where the pen is lifted: a moment after an act is drawn
   ticks: (s) => (s.f.shot.actions ?? []).map((a) => ({ at: a.t * s.sec + 0.2, kind: "stroke" as const })),
   pages: [
-    { id: "tipped-chase", on: (s, p) => s.is === "chase" && mid(s, p), love: 1, cells: [1, 2], looks: [{ yaw: 0, pitch: 75, share: 0.12, who: "all" }, { ...side, share: 0.18, who: "all", move: { kind: "pan", amount: 0.3 } }, { yaw: -62, share: 0.12, who: "all" }] },
-    { id: "road-rubbed-out", on: (s, p) => s.is === "chase" && mid(s, p), love: 0.95, cells: [1, 3], looks: [{ ...side, share: 0.12, who: "all", move: { kind: "pan", amount: 0.3 } }, { yaw: -62, share: 0.17, who: "all", move: { kind: "pan", amount: -0.3 } }, { ...side, share: 0.12, who: "all" }] },
-    { id: "rule-road", on: (s, p) => s.f.moving && s.is !== "chase" && mid(s, p), love: 0.7, looks: [{ ...side, share: 0.14, who: "all", move: { kind: "pan", amount: 0.3 } }, { yaw: -62, share: 0.2, who: "all" }] },
-    { id: "lines-stand-up", on: (s, p) => s.is === "flood" && s.stage !== "after" && mid(s, p), love: 1, cells: [1, 3], looks: [{ ...side, share: 0.24, who: "all" }, { ...side, share: 0.1, who: "all", by: "drawing" }, { yaw: 0, pitch: 75, share: 0.13, who: "all" }] },
-    { id: "wet-page", on: (s, p) => s.is === "flood" && s.stage === "after" && mid(s, p), love: 0.7, looks: [{ ...side, share: 0.3, who: "ab" }, { ...side, share: 0.18, who: "a", by: "drawing" }] },
-    { id: "off-the-page", on: during("space"), love: 0.9, looks: [{ ...side, share: 0.28, who: "a" }, { ...side, share: 0.14, who: "all", by: "drawing", move: { kind: "pan", amount: 0.6 } }, { yaw: 0, share: 0.22, who: "a" }] },
-    { id: "under-the-rule", on: during("water"), love: 0.9, looks: [{ ...side, share: 0.26, who: "ab" }, { ...side, share: 0.14, who: "all", by: "drawing" }, { yaw: -62, share: 0.3, who: "a" }] },
-    { id: "drawn-match", on: during("sport"), love: 0.9, looks: [{ ...side, share: 0.26, who: "all" }, { yaw: 0, pitch: 75, share: 0.12, who: "all", by: "drawing" }, { ...side, share: 0.36, who: "ab" }] },
-    { id: "scribble-fight", on: during("fight"), love: 0.9, cells: [1, 3], step: 0.8, looks: [{ ...side, share: 0.32, who: "ab" }, { yaw: 0, share: 0.24, who: "ab" }, { yaw: -62, share: 0.34, who: "ab" }] },
-    { id: "scribble-grows", on: during("fear"), love: 0.7, looks: [{ ...side, share: 0.32, who: "ab" }, { ...side, share: 0.13, who: "a", by: "drawing" }] },
-    { id: "trail", on: (s, p) => plainTalk(s, p), love: 0.55, looks: [{ ...side, share: 0.27, who: "ab" }, { yaw: 0, share: 0.36, who: "a" }] },
-    { id: "far-too-big", on: (s, p) => mid(s, p) && has(p, "turn", "look") && !s.f.moving && people(s, p) > 1, love: 0.6, looks: [{ ...side, share: 0.28, who: "ab" }, { yaw: -62, share: 0.13, who: "ab", by: "drawing" }] },
-    { id: "town-and-door", on: (s, p) => mid(s, p) && has(p, "place", "crowd") && !s.f.moving, love: 0.5, looks: [{ yaw: 0, pitch: 75, share: 0.12, who: "all" }, { ...side, share: 0.3, who: "ab" }] },
-    { id: "again-but-bigger", on: (s, p) => mid(s, p) && has(p, "thing") && hasThing(s, p), love: 0.7, looks: [{ ...side, share: 0.28, who: "ab" }, { ...side, share: 0.3, who: "th", by: "thing" }] },
-    { id: "wrong-drawing", on: (s, p) => hook(s, p) && !s.grave, love: 0.6, looks: [{ ...side, share: 0.22, who: "a", by: "drawing" }, { ...side, share: 0.32, who: "ab" }] },
-    { id: "title-in-the-way", on: (s, p) => hook(s, p), love: 0.55, looks: [{ ...side, share: 0.28, who: "ab" }, { yaw: 0, share: 0.38, who: "a" }] },
-    { id: "shoes-drawn-first", on: (s, p) => hook(s, p) && only(p, "hook") && people(s, p) > 0, love: 0.55, looks: [{ ...side, share: 0.38, who: "a", by: "drawing" }, { ...side, share: 0.27, who: "ab" }] },
-    { id: "tipped-town", on: (s, p) => hook(s, p) && !s.f.indoor, love: 0.55, looks: [{ yaw: 0, pitch: 75, share: 0.12, who: "all" }, { ...side, share: 0.3, who: "ab" }] },
-    { id: "whole-page", on: close, love: 0.6, looks: [{ ...side, share: 0.3, who: "ab" }, { yaw: 0, share: 0.12, who: "all", by: "drawing", move: { kind: "pull", amount: 0.6 } }] },
-    { id: "last-word", on: close, love: 0.55, looks: [{ ...side, share: 0.32, who: "ab" }, { ...side, share: 0.18, who: "a", by: "note" }] },
-    { id: "pen-taken", on: (s, p) => close(s, p) && !s.grave && people(s, p) > 0, love: 0.55, looks: [{ ...side, share: 0.26, who: "ab" }, { yaw: 0, share: 0.4, who: "a" }] },
+    { id: "tipped-chase", on: (s, p) => s.is === "chase" && mid(s, p), love: 3, cells: [1, 2], looks: [{ yaw: 0, pitch: 75, share: 0.12, who: "all" }, { ...side, share: 0.18, who: "all", move: { kind: "pan", amount: 0.3 } }, { yaw: -62, share: 0.12, who: "all" }] },
+    { id: "road-rubbed-out", on: (s, p) => s.is === "chase" && mid(s, p), love: 2.8, cells: [1, 3], looks: [{ ...side, share: 0.12, who: "all", move: { kind: "pan", amount: 0.3 } }, { yaw: -62, share: 0.17, who: "all", move: { kind: "pan", amount: -0.3 } }, { ...side, share: 0.12, who: "all" }] },
+    { id: "rule-road", on: (s, p) => s.f.moving && s.is !== "chase" && mid(s, p), love: 1, looks: [{ ...side, share: 0.14, who: "all", move: { kind: "pan", amount: 0.3 } }, { yaw: -62, share: 0.2, who: "all" }] },
+    { id: "lines-stand-up", on: (s, p) => s.is === "flood" && s.stage !== "after" && mid(s, p), love: 3, cells: [1, 3], looks: [{ ...side, share: 0.24, who: "all" }, { ...side, share: 0.1, who: "all", by: "drawing" }, { yaw: 0, pitch: 75, share: 0.13, who: "all" }] },
+    { id: "wet-page", on: (s, p) => s.is === "flood" && s.stage === "after" && mid(s, p), love: 1, looks: [{ ...side, share: 0.3, who: "ab" }, { ...side, share: 0.18, who: "a", by: "drawing" }] },
+    { id: "off-the-page", on: during("space"), love: 2.5, looks: [{ ...side, share: 0.28, who: "a" }, { ...side, share: 0.14, who: "all", by: "drawing", move: { kind: "pan", amount: 0.6 } }, { yaw: 0, share: 0.22, who: "a" }] },
+    { id: "under-the-rule", on: during("water"), love: 2.5, looks: [{ ...side, share: 0.26, who: "ab" }, { ...side, share: 0.14, who: "all", by: "drawing" }, { yaw: -62, share: 0.3, who: "a" }] },
+    { id: "drawn-match", on: during("sport"), love: 2.5, looks: [{ ...side, share: 0.26, who: "all" }, { yaw: 0, pitch: 75, share: 0.12, who: "all", by: "drawing" }, { ...side, share: 0.36, who: "ab" }] },
+    { id: "scribble-fight", on: during("fight"), love: 2.5, cells: [1, 3], step: 0.8, looks: [{ ...side, share: 0.32, who: "ab" }, { yaw: 0, share: 0.24, who: "ab" }, { yaw: -62, share: 0.34, who: "ab" }] },
+    { id: "scribble-grows", on: during("fear"), love: 1, looks: [{ ...side, share: 0.32, who: "ab" }, { ...side, share: 0.13, who: "a", by: "drawing" }] },
+    { id: "trail", on: (s, p) => plainTalk(s, p), love: 0.85, looks: [{ ...side, share: 0.27, who: "ab" }, { yaw: 0, share: 0.36, who: "a" }] },
+    { id: "far-too-big", on: (s, p) => mid(s, p) && has(p, "turn", "look") && !s.f.moving && people(s, p) > 1, love: 0.9, looks: [{ ...side, share: 0.28, who: "ab" }, { yaw: -62, share: 0.13, who: "ab", by: "drawing" }] },
+    { id: "town-and-door", on: (s, p) => mid(s, p) && has(p, "place", "crowd") && !s.f.moving, love: 0.8, looks: [{ yaw: 0, pitch: 75, share: 0.12, who: "all" }, { ...side, share: 0.3, who: "ab" }] },
+    { id: "again-but-bigger", on: (s, p) => mid(s, p) && has(p, "thing") && hasThing(s, p), love: 1, looks: [{ ...side, share: 0.28, who: "ab" }, { ...side, share: 0.3, who: "th", by: "thing" }] },
+    { id: "wrong-drawing", on: (s, p) => hook(s, p) && !s.grave, love: 0.9, looks: [{ ...side, share: 0.22, who: "a", by: "drawing" }, { ...side, share: 0.32, who: "ab" }] },
+    { id: "title-in-the-way", on: (s, p) => hook(s, p), love: 0.85, looks: [{ ...side, share: 0.28, who: "ab" }, { yaw: 0, share: 0.38, who: "a" }] },
+    { id: "shoes-drawn-first", on: (s, p) => hook(s, p) && only(p, "hook") && people(s, p) > 0, love: 0.85, looks: [{ ...side, share: 0.38, who: "a", by: "drawing" }, { ...side, share: 0.27, who: "ab" }] },
+    { id: "tipped-town", on: (s, p) => hook(s, p) && !s.f.indoor, love: 0.85, looks: [{ yaw: 0, pitch: 75, share: 0.12, who: "all" }, { ...side, share: 0.3, who: "ab" }] },
+    { id: "whole-page", on: close, love: 0.9, looks: [{ ...side, share: 0.3, who: "ab" }, { yaw: 0, share: 0.12, who: "all", by: "drawing", move: { kind: "pull", amount: 0.6 } }] },
+    { id: "last-word", on: close, love: 0.85, looks: [{ ...side, share: 0.32, who: "ab" }, { ...side, share: 0.18, who: "a", by: "note" }] },
+    { id: "pen-taken", on: (s, p) => close(s, p) && !s.grave && people(s, p) > 0, love: 0.85, looks: [{ ...side, share: 0.26, who: "ab" }, { yaw: 0, share: 0.4, who: "a" }] },
   ],
   draw: (s, pics, had, keys) => {
     let page = 0; for (let i = 1; i <= s.f.i; i++) if ((s.c.staging.shots[i].set ?? 0) !== (s.c.staging.shots[i - 1].set ?? 0)) page++; const turned = s.f.i > 0 && (s.f.shot.set ?? 0) !== (s.c.staging.shots[s.f.i - 1].set ?? 0);

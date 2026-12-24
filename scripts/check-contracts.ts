@@ -19,6 +19,7 @@ import { composeShot, planEdits } from "../src/remotion/edit/plan";
 import { computeTimelineMeta } from "../src/remotion/utils";
 import { worldAt, worldIn, type WorldBlock } from "../src/remotion/world";
 import type { CamView } from "../src/remotion/stage/cam";
+import type { Staging } from "../src/remotion/stage/types";
 
 let n = 0, bad = 0;
 const ok = (c: unknown, w: string) => { n++; if (!c) { bad++; console.log("FAIL", w); } };
@@ -133,7 +134,8 @@ for (const id of TEMPLATE_IDS) {
   ok(p.openings.length >= 4 && p.endings.length >= 4 && new Set(p.openings).size === p.openings.length, `${id}: openings, endings`); ok(p.telling.delay.share <= 0.5 && Object.values(p.telling.reveal).every((l) => l!.length), `${id}: telling`);
   const airy = (["est", "wide", "two", "full"] as const).reduce((a, k) => a + (p.sizes[k] ?? 0), 0); ok(airy >= 70, `${id}: airy ${airy}`);
   for (const m of Object.values(p.tempers)) ok(m.min < m.seconds && m.seconds < m.max && m.light, `${id}: temper`);
-  ok(p.own!.propose({} as any).proposals.length === 0 && p.own!.plan({} as any) === undefined, `${id}: own neutral`);
+  { const t = { ...ensureStaging(SceneTimelineSchema.parse({ ...load("clay-kitchen-sit"), gen: 2, template: id, staging: undefined })), template: id } as SceneTimeline, st = t.staging as Staging, all = momentsOf(t, st, {} as any), go = () => t.scenes.map((x, scene) => { const c = { t, staging: st, moments: all.filter((m) => m.scene === scene), scene, seed: 7, seconds: x.durationSec } as any, a = p.own!.propose(c), l = a.proposals[0]; return { a, plan: l && p.own!.plan({ ...c, moments: c.moments.filter((m: any) => l.covers.includes(m.id)).map((m: any, beat: number) => ({ ...m, cue: { ...m.cue, beat } })), chosen: l.keys.map((k: any, beat: number) => ({ ...k, lens: { ...k.lens, cue: { ...k.lens.cue, beat } } })) }) }; }), one = go();
+    ok(JSON.stringify(one) === JSON.stringify(go()) && one.every((x) => !x.a.proposals.length || x.plan !== undefined && JSON.stringify(x.plan).length < 4096) && one.some((x) => x.plan !== undefined), `${id}: own: same seed, same answer, under 4 KB a shot`); }
   ok(MANNERS[id] === mannerOf(id) && Object.values(MANNERS[id].acts).every((b) => [b.wind, b.go, b.hold, b.settle].every((x) => Number.isInteger(x) && x >= 0) && b.go > 0 && b.over < 0.5), `${id}: manner`);
   const heads: number[] = [];
   for (const age of ["toddler", "child", "teen", "adult", "old"] as Age[]) for (const sex of ["m", "f"] as const) for (const mass of [-1, 0, 1]) for (const strength of [0, 1]) {

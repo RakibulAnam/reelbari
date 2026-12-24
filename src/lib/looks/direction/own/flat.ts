@@ -29,6 +29,16 @@ export function row(units: readonly Unit[], o: { l: number; r: number; y: number
   const sum = units.reduce((a, u) => a + u.w * k, 0), free = wide - sum, g = units.length > 1 ? Math.min(free / (units.length - 1), Math.max(gap, free * 0.42)) : 0, all = sum + g * (units.length - 1); let x = o.align === "l" ? o.l : o.align === "r" ? o.r - all : o.l + (wide - all) / 2;
   return units.map((u) => { const q = put(u, x + (u.w * k) / 2); x += u.w * k + g; return q; });
 }
+/**
+ * The ordinary pictures of a ride, so that no two of them are the same drawing: beside each other and small with road ahead;
+ * the leader big at our feet and the others small behind; or one behind the other up the page, as if they came at us.
+ */
+export function rideRow(units: readonly Unit[], p: Pic, o: { l: number; r: number; y: number; man: number; line?: (y: number) => number }): Put[] | null {
+  if (units.length < 2 || !units.some((u) => u.on.length)) return null; const y = o.line ?? ((v: number) => v), i = Math.max(0, units.findIndex((u) => u.who === p.v.frame[0] || u.on.includes(p.v.frame[0]))), lead = units[i], rest = units.filter((u) => u !== lead), left = i < units.length / 2, wide = o.r - o.l;
+  if (/low/.test(p.id) || p.v.pitch <= -8) return [...row(rest, { l: left ? o.l + wide * 0.5 : o.l, r: left ? o.r : o.r - wide * 0.5, y: y(o.y - 640), man: o.man * 0.38 }), ...row([lead], { l: o.l, r: o.r, y: y(o.y + 60), man: o.man * 1.25, align: left ? "l" : "r" })];
+  if (/front|lead|behind|turn/.test(p.id)) return [...row(rest, { l: o.l + wide * 0.2, r: o.r - wide * 0.2, y: y(o.y - 620), man: o.man * 0.42 }), ...row([lead], { l: o.l + wide * 0.1, r: o.r - wide * 0.1, y: y(o.y), man: o.man })];
+  return row(units, { l: o.l, r: o.r, y: y(o.y - 60), man: o.man * 0.55, gap: 170 });
+}
 /** what they do to each other in this picture needs their true distance */
 export const touching = (p: Pic): boolean => !!p.m && isStrict(p.m) && (p.m.purpose === "contact" || p.m.purpose === "thing") && (p.m.frame?.length ?? 0) > 1;
 export function eyeOf(p: Pic): Eye { const v = p.v; return v.pitch >= 55 ? "top" : v.pitch <= -8 ? "low" : v.pitch >= 18 ? "high" : v.by === "thing" || v.by === "hands" || v.share >= 1 ? "near" : v.share <= 0.16 ? "far" : "level"; }
