@@ -39,9 +39,16 @@ export const faceMarks: typeof Recipes.faceMarks = (...a) => now().faceMarks(...
 export const fromPicture: typeof Recipes.fromPicture = (...a) => now().fromPicture(...a);
 /** the back of a head: the skull, then its hair and hat; what sits on the face is on the other side */
 const backHead = <T extends { z: number; part: { what: string } }>(l: T[]): T[] => { const hair = (p: T) => /^(?:hair|hat|garment|headwear|scarf)$/.test(p.part.what), mean = l.reduce((s, p) => s + p.z, 0) / Math.max(1, l.length), rest = l.filter((p) => !hair(p)); return [...rest.filter((p, i) => i === 0 || (p.part.what === "ear" ? true : p.z >= mean)), ...l.filter(hair)]; };
+/** Seen from the front (a planned camera again) a ponytail or a braid hangs down behind the back, not over the mouth */
+const tailBack = (l: ReturnType<typeof Recipes.groupsOf>): typeof l => {
+  const head = l.find((g) => g.name === "head"), trunk = l.find((g) => g.name === "torso"), skull = head?.pieces.find((p) => p.part.what === "head"); if (!head || !trunk || !skull) return l;
+  const tail = head.pieces.filter((p) => p.part.shape.kind === "loft" && p.part.shape.rings[0]?.bone.startsWith("pony.") && p.z < skull.z - 0.03); if (!tail.length) return l;
+  const back = l.find((g) => g.name === "back"), under = Math.min(trunk.z - 0.02, back?.z ?? Infinity) - 1e-3;
+  return [...l.map((g) => (g === head ? { ...g, pieces: g.pieces.filter((p) => !tail.includes(p)) } : g)), { name: "tail", pieces: tail, z: under }].sort((a, b) => a.z - b.z);
+};
 /** Seen from behind (only a planned camera does that), what is worn or held on the front is hidden by the back: a tie, clasped hands. */
 export const groupsOf: typeof Recipes.groupsOf = (f, v) => {
-  const l = now().groupsOf(f, v); if (!v || Math.cos((v.yaw * Math.PI) / 180) > -0.12 || f.body.form !== "upright") return l;
+  const l = now().groupsOf(f, v); if (!v || f.body.form !== "upright") return l; if (Math.cos((v.yaw * Math.PI) / 180) > -0.12) return views.has(f) ? tailBack(l) : l;
   const trunk = l.find((g) => g.name === "torso"); if (!trunk) return l; const H = f.body.H, wide = (p: (typeof trunk.pieces)[number]) => { let a = Infinity, b = -Infinity; for (const q of p.polys) for (const [x] of q) { a = Math.min(a, x); b = Math.max(b, x); } return b - a; }, most = Math.max(...trunk.pieces.map(wide)), mid = now().project(f.bones[`s${Math.floor(f.body.spine.n / 2)}`].p, v).z;
   const seen = l.map((g) => (g === trunk ? { ...g, pieces: g.pieces.filter((p) => p.z > mid - 0.02 * H || wide(p) > most * 0.6) } : g.name === "head" ? { ...g, pieces: backHead(g.pieces) } : /^arm|^held/.test(g.name) && g.pieces.reduce((s, p) => s + p.z, 0) / Math.max(1, g.pieces.length) < mid ? { ...g, z: trunk.z - 0.01 * H + g.z * 1e-3 } : g));
   return seen.sort((a, b) => a.z - b.z);

@@ -217,7 +217,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const drawCopy = (a: ActorNow, pose?: Pose) => { copy = { pose }; try { return drawActor({ ...a, clip: undefined, tune: undefined, variant: undefined, emote: null, ...(pose ? { pose, held: null } : {}) } as ActorNow); } finally { copy = null; } };
   /** in a hug the near arm of whoever is behind goes round the one in front: that arm is drawn once more, over both */
   const roundThem = () => [...hugsIn(pl.touch, actors)].flatMap(([w, h]) => { const a = actors.find((q) => q.who === w)!, b = actors.find((q) => q.who === h.with)!; if (h.k < 0.2 || nearer(a, b) > 0 || (nearer(a, b) === 0 && actors.indexOf(a) > actors.indexOf(b))) return []; try { copy = { only: "arm0" }; const arm = drawActor(a); /* (and never over the face of a small one) */ copy = { only: "head" }; return [<g key={`round${w}`}>{arm}{drawActor(b)}</g>]; } finally { copy = null; } });
-  const drawActor = (a: ActorNow, zoom?: unknown) => {
+  const drawActor = (a0: ActorNow, zoom?: unknown) => {
+    const a: ActorNow = afloat && !a0.lift ? { ...a0, lift: { dx: 0, dy: 0, rot: 0 } as ActorNow["lift"] } : a0;
     const speaking = speaker?.who === a.who && talking;
     // a body a bind holds (a carrier's hands on the child on his shoulders, the child holding on) keeps the bind's
     // arms: no performance, no role idle or role props on top of it
@@ -644,9 +645,15 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   /** water, waves, fire, dust of the shot's world, each point through this frame's camera, in the style's own hand or the plain one */
   const block = isNew(timeline) && (shot as { world?: unknown }).world ? lensKit().worldIn(shot as never) : undefined, worldMatter = (() => {
     if (!block || style.World) return null; const kit = lensKit(), to = (p: Parameters<typeof kit.project>[1]) => kit.project(lf ? lf.cam : { kind: "crop", s: 1, tx: 0, ty: 0 }, p), pal: string[] = [];
-    const now = kit.worldAt(block, { sec: frame / (timeline.fps || 30), dur: durationInFrames / (timeline.fps || 30), seed: pl.seed }), layer = (l: "back" | "mid" | "front") => { const p = { now, layer: l, to, pal, q: quality, uid: `${uid}m${l[0]}` }; return style.matter?.(p) ?? kit.matter(p); };
-    return { sky: now.medium.kind === "water" || now.medium.kind === "vacuum" ? kit.surround({ now, layer: "back", to, pal, q: quality, uid: `${uid}ms` }) : null, back: layer("back"), mid: layer("mid"), front: layer("front") };
+    // where somebody or something on set is, in metres of the world: a fire at the stove, a push from whoever gives it
+    const whereIs = (id: string): [number, number, number] | null => { const a = sfs.pl.actors.find((q) => q.who === id), m = a ? { x: a.x, y: a.y, d: sfs.depthOf(a) } : (() => { const p = sp.layout.placed.find((q) => q.id === id || q.thing === id), at = p && sp.layout.marks[p.id]; return at ? { x: at.x, y: FLOOR + BASE, d: undefined } : null; })(); if (!m) return null; const q = kit.roomAt(m.x, m.y, m.d); return [q[0] / kit.METRE, Math.max(0, q[1] / kit.METRE), (q[2] + 30) / kit.METRE]; };
+    // what there is to stand on in the deep or the dark: a sea bed, a rock; in open water and in space nothing
+    const lies = block.place ? block.place.ground : block.surfaces?.find((q) => /^(?:flat|slope|steps|dunes|deck)$/.test(q.kind))?.mat, ground = lies && !/^(?:none|water|cloud)$/.test(lies) ? lies : undefined;
+    const now = kit.worldAt(block, { sec: frame / (timeline.fps || 30), dur: durationInFrames / (timeline.fps || 30), seed: pl.seed, at: whereIs, talking: (who) => (pl.speaker?.who === who && frame / (timeline.fps || 30) < (scene.audioDurationSec ?? 1e9) ? 1 : 0) }), layer = (l: "back" | "mid" | "front") => { const p = { now, layer: l, to, pal, q: quality, uid: `${uid}m${l[0]}` }; return style.matter?.(p) ?? kit.matter(p); };
+    return { sky: now.medium.kind === "water" || now.medium.kind === "vacuum" ? kit.surround({ now, layer: "back", to, pal, q: quality, uid: `${uid}ms` }) : null, ground, wet: now.medium.kind === "water", back: layer("back"), mid: layer("mid"), front: layer("front") };
   })();
+  /** the deep or the dark round everything: no sky, no village, and without a ground nobody throws a shade on one. (A room keeps its walls) */
+  const noAir = !!worldMatter?.sky && !(p2.place ? !p2.place.outdoor : room), afloat = noAir && !worldMatter?.ground;
   /** a planned set-up through a real lens (lens2d.tsx): every piece, body and thing on its own plane, the farthest from THIS camera first */
   const lensView = (q: NonNullable<typeof lf>) => {
     const inPiece = new Set(pps.map((x) => x.p.id)), all = pps.filter((x) => !replaced?.has(x.p.id)), back = pl.act.loose.length;
@@ -705,7 +712,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
               {inside || style.bare ? null : byHand(<TravelWorld travel={tr} t={pl.shotT} durSec={p2.sec} seed={roadSeed(tr, pl.seed, pl.staging?.seed)} look={trLook} uid={`${uid}tf`} part="front" />, "tf")}
             </g>
           ) : <>
-          {worldMatter?.sky ?? placeBack ?? wrap(worldT, <>{room ? null : shell}{life}</>)}{worldMatter?.back}
+          {noAir ? <>{worldMatter!.sky}{worldMatter!.ground ? lensKit().bedOf({ style, uid, dark: ownDark }, worldMatter!.ground, FLOOR, worldMatter!.wet) : null}</> : placeBack ?? wrap(worldT, <>{room ? null : shell}{life}</>)}{worldMatter?.back}
           {evs ? <ShotEvents shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="back" uid={`${uid}eb`} paint={style.paint} dark={ownDark} penUid={uid} /> : null}
           {wrap(setT, <>{room && !p2.place ? shell : null}
           <g>
@@ -750,7 +757,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {evs ? <ShotEvents shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="front" uid={`${uid}ef`} paint={style.paint} dark={ownDark} penUid={uid} /> : null}
           </g></>)}
           {worldMatter?.front}
-          {placeFront ? wrap(p2.place?.outdoor ? worldT : setT, placeFront) : null}
+          {placeFront && !noAir ? wrap(p2.place?.outdoor ? worldT : setT, placeFront) : null}
           </>}
           {day ? (
             <>

@@ -15,7 +15,7 @@ import { toStage } from "./room";
 
 /** a body as the solver sees it, room units:
  *  { who: "mina", at: [0, 0, -30], h: 5.2, half: 0.8, head: [0, 4.8, -30], headR: 0.35, heading: 20, reach: [[1.2, 3.4, -29.5]] } */
-export type Box3 = { who: string; at: P3; h: number; half: number; head: P3; headR: number; heading: number; reach?: P3[] };
+export type Box3 = { who: string; at: P3; h: number; half: number; head: P3; headR: number; heading: number; reach?: P3[]; /** hands and elbows at their widest over the cut: in the picture even when the feet are not */ wide?: P3[] };
 type Lens = Extract<Cam, { kind: "lens" }>;
 const RAD = Math.PI / 180, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), mix = (a: number, b: number, u: number) => a + (b - a) * u;
 /** the picture's safe box: beside it buttons and captions of the apps lie; with words over the heads there is a line's room above them */
@@ -55,7 +55,7 @@ function pointsOf(b: Box3, low: number): P3[] {
   const out: P3[] = [], w = b.half * 0.95, top = Math.max(b.h, b.head[1] + b.headR - b.at[1]);
   for (const y of [low * b.h, top]) for (const [i, j] of [[-1, 0], [1, 0], [0, -0.7], [0, 0.7]]) out.push([b.at[0] + i * w, b.at[1] + y, b.at[2] + j * w]);
   for (const s of [-1, 1]) out.push([b.head[0] + s * b.headR * 1.1, b.head[1], b.head[2]], [b.head[0], b.head[1] + s * b.headR * 1.15, b.head[2]]);
-  if (low < 0.5) out.push(...(b.reach ?? []));
+  if (low < 0.5) out.push(...(b.reach ?? [])); out.push(...(b.wide ?? []));
   return out;
 }
 type Bounds = { l: number; r: number; t: number; b: number; near: number };

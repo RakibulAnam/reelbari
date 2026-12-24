@@ -81,10 +81,16 @@ for (const f of files) {
   ok(base.length > 2000, `${f}: something is played (${base.length})`);
   nonsense.forEach((x, i) => { try { const p = SceneTimelineSchema.parse(x); ok(!isNew(p), "junk is no gen"); ok(strip(frames(x)) === base, `${f}: nonsense ${i} opens as before`); const q = checkEdit(old, p); ok(q.ok, "junk edit"); } catch (er) { ok(false, `${f}: nonsense ${i} threw ${String(er).slice(0, 200)}`); } });
 
-  // stubs are neutral
-  const L: any = {}; const pr = directorOf(old.template as any);
-  ok(momentsOf(old, old.staging, L).length === 0 && retimeShots(old) === old && applyWorld(old.staging, L, old).staging === old.staging && tell(TOLD as any, pr, [3]).length === 1, `${f}: stubs`);
-  const sh = shoot(old, old.staging, { profile: pr, ledger: L, seed: 1 }); ok(sh.fallbacks === 0 && sh.shots.every((s, i) => s.cam === old.staging.shots[i].cam), `${f}: shoot keeps the camera`);
+  // the planner and the worlds: whole, repeatable, and hands off what they were given
+  const L: any = {}, pr = directorOf(old.template as any), was = JSON.stringify(old);
+  const ms = momentsOf(old, old.staging, L);
+  old.scenes.forEach((_, i) => { const q = ms.filter((m) => m.scene === i).sort((x, y) => x.t0 - y.t0); ok(q.length > 0 && q[0].t0 === 0 && Math.abs(q[q.length - 1].t1 - 1) < 1e-6 && q.every((m, j) => m.t1 > m.t0 && (!j || Math.abs(m.t0 - q[j - 1].t1) < 1e-6)), `${f}: the moments of scene ${i} fill it without a gap: ${q.map((m) => `${m.t0}-${m.t1}`)}`); });
+  ok(retimeShots(old) === old, `${f}: an old reel is never retimed`);
+  same(applyWorld(old.staging, L, old).staging, old.staging, `${f}: no world told, no world written`);
+  ok(tell(TOLD as any, pr, [3]).length >= 1, `${f}: tell`);
+  const plan = () => shoot(old, old.staging, { profile: pr, ledger: L, seed: 1 }), sh = plan();
+  ok(sh.fallbacks === 0 && sh.shots.length === old.scenes.length && sh.shots.every((s) => s.cam.length > 0 && s.cam[0].t === 0 && s.cam.every((k, j) => k.lens && (!j || k.t > s.cam[j - 1].t))), `${f}: every scene has a planned camera from its first frame`);
+  same(plan(), sh, `${f}: the same seed gives the same cuts`); ok(JSON.stringify(old) === was, `${f}: planning changes nothing it was given`);
 }
 
 // the AI's direction with a plan in it
@@ -111,7 +117,7 @@ function plainFall(o: SceneTimeline) { return ensureStaging(SceneTimelineSchema.
 }
 // worlds
 ok(worldOf({ language: "bn" }).country === "bd" && worldOf({ language: "en" }).country === "xx" && worldOf({ language: "en", staging: {} }).country === "bd" && worldOf({ language: "en" }, "", { country: "us" }).from === "user" && worldOf({ language: "en", script: { world: STORY as any } }).year === 1987, "worldOf defaults");
-ok(worldAt(WORLD, { sec: 1, dur: 3 }).medium.kind === "air", "worldAt neutral");
+ok(worldAt(WORLD, { sec: 1, dur: 3 }).medium.kind === "water", "worldAt gives the medium that was told");
 { const p = roomAt(300, 1300), q = toStage(p); ok(Math.abs(q.x - 300) + Math.abs(q.y - 1300) < 1e-6, "room and back"); ok(fromMetres([0, 0, 0])[2] === -30, "metres"); }
 
 // drafts
