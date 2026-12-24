@@ -95,6 +95,8 @@ const W: [string, string][] = [["চায়ের কাপ", "cha_cup"], ["�
 const miss = W.filter(([w, id]) => propFor(w).id !== id).map(([w, id]) => `${w}→${propFor(w).id} (want ${id})`);
 ok(!miss.length, `words find their props (${W.length})${miss.length ? `; ${miss.join(" | ")}` : ""}`);
 ok(propFor("spaceship").matched === "fallback" && propFor("spaceship").notes.length > 0, "an unknown word gives a parcel with a note");
+ok(["raft", "small wooden boat", "paper boat", "জাহাজের", "কাগজের নৌকা"].every((w) => matchProp(w).id === "dingi") && ["NFC", "NFD"].every((f) => matchProp("উড়োজাহাজ".normalize(f)).id === null), "boats of every name are boats, an aeroplane is none");
+ok(matchProp("স্কুলব্যাগ").id !== null && matchProp("দেয়ালঘড়ি").id === "wall_clock", "a word inside a joined Bangla word is found");
 ok(matchProp("prayer").id !== "jainamaz" && propFor("jainamaz").id === "jainamaz" && propFor("tasbih").id === "tasbih", "religious objects are drawn when named");
 ok(propFor("retro3d test", { style: "retro3d" }).notes.some((n) => n.includes("3D style")), "a 3D style is told it builds the prop itself");
 for (const junk of [null, undefined, 42, {}, [], "", "   ", "💥💥", "a".repeat(5000)]) noThrow(`junk words ${JSON.stringify(junk)?.slice(0, 20)}`, () => propFor(junk as never, { seed: NaN, style: 7 as never, era: { year: "x" } as never, state: { open: {} } as never, tint: "red" }));

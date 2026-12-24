@@ -25,7 +25,7 @@ const readStyle = (s: unknown): PropPlan["style"] => styleIdOf(s) ?? "plain";
 
 // ───────────── words ─────────────
 /** lower case, punctuation to spaces; Bangla letters and signs kept */
-export const normWords = (s: unknown): string => (typeof s === "string" ? s.toLowerCase().replace(/[_\-]+/g, " ").replace(/[^\p{L}\p{M}\p{N}\s']/gu, " ").replace(/\s+/g, " ").trim() : "");
+export const normWords = (s: unknown): string => (typeof s === "string" ? s.normalize("NFC").toLowerCase().replace(/[_\-]+/g, " ").replace(/[^\p{L}\p{M}\p{N}\s']/gu, " ").replace(/\s+/g, " ").trim() : "");
 const isLatin = (s: string) => /^[\x00-\x7f]+$/.test(s);
 
 type Entry = { word: string; id?: string; group?: string };
@@ -39,7 +39,9 @@ function index(): Entry[] {
   out.sort((a, b) => b.word.length - a.word.length);
   return (INDEX = out);
 }
-const has = (text: string, word: string) => (isLatin(word) ? new RegExp(`(^|[^\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "u").test(text) : text.includes(word));
+/** an aeroplane (উড়োজাহাজ, however the ড় is typed) is no ship (জাহাজ) */
+const FLYING = /\u0989\u09a1\u09bc\u09cb\s?\u099c\u09be\u09b9\u09be\u099c/g;
+const has = (text: string, word: string) => (isLatin(word) ? new RegExp(`(^|[^\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "u").test(text) : text.replace(FLYING, " ").includes(word)); // Bangla joins words (স্কুলব্যাগ), so a word may stand inside another one
 
 export type PropMatch = { id: string | null; group?: string; how: "id" | "name" | "word" | "group" | "none" };
 

@@ -226,7 +226,7 @@ export const PROPS: PropDef[] = R([
   ["motorbike", "motorbike", "মোটরসাইকেল", "motorbike|motorcycle|bike|honda|হোন্ডা|মোটর সাইকেল", "vehicle", "motorbike", "ground", null, VEH, "vehicle road", { years: { from: 1920 }, swap: "bicycle" }],
   ["rickshaw_van", "rickshaw van", "ভ্যান", "van|rickshaw van|van gari|ভ্যানগাড়ি", "vehicle", "rickshaw_van", "ground", null, VEH, "vehicle road village market bangla", { years: { from: 1970 }, swap: "bullock_cart" }],
   ["bullock_cart", "bullock cart", "গরুর গাড়ি", "bullock cart|gorur gari|ox cart|cart|গাড়ি", "vehicle", "bullock_cart", "ground", null, VEH, "vehicle village old bangla"],
-  ["dingi", "small boat (dingi)", "ডিঙি নৌকা", "boat|dingi|nouka|nauka|নৌকা|sampan|কোষা|kosha", "vehicle", "dingi", "ground", null, ["on", "broken", "burning", "wet", "dirty", "wear"], "vehicle river village bangla"],
+  ["dingi", "small boat (dingi)", "ডিঙি নৌকা", "boat|dingi|nouka|nauka|নৌকা|sampan|কোষা|kosha|raft|canoe|kayak|dinghy|lifeboat|rowing boat|fishing boat|sailing boat|sailboat|yacht|ship|paper boat|paper ship|ভেলা|জাহাজ|কাগজের নৌকা", "vehicle", "dingi", "ground", null, ["on", "broken", "burning", "wet", "dirty", "wear"], "vehicle river village bangla"],
   ["push_cart", "vendor's push cart", "ঠেলাগাড়ি", "push cart|thela gari|vendor cart|cart stall|ঠেলা|fruit cart|tea cart", "vehicle", "push_cart", "ground", null, VEH, "vendor street market"],
   ["wheelbarrow", "wheelbarrow", "ঠেলা", "wheelbarrow|barrow", "vehicle", "wheelbarrow", "ground", null, VEH, "work building"],
   ["car", "car", "গাড়ি", "car|gari|motor car|taxi|private car|প্রাইভেট কার", "vehicle", "car", "ground", null, VEH, "vehicle road city", { years: { from: 1910 }, swap: "bullock_cart" }],
