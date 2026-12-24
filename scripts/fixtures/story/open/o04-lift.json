@@ -1,0 +1,106 @@
+{
+ "id": "o04-lift",
+ "lang": "en",
+ "kind": [
+  "ghost"
+ ],
+ "tags": [],
+ "style": "rubberHose",
+ "text": "Tom was the night guard at an empty hospital. At 3 a.m. the lift doors opened by themselves. A red ball rolled out and stopped at his shoe. He picked it up. When he looked up, a little girl in a yellow raincoat was standing in the lift.\nGirl: You found it. Now you have to come and play.\nShe held out her hand. Tom dropped the ball and ran down the corridor. Behind him all the lights went out, one after another.",
+ "sentences": [
+  "Tom was the night guard at an empty hospital.",
+  "At 3 a.m. the lift doors opened by themselves.",
+  "A red ball rolled out and stopped at his shoe.",
+  "He picked it up.",
+  "When he looked up, a little girl in a yellow raincoat was standing in the lift.",
+  "Girl: You found it. Now you have to come and play.",
+  "She held out her hand.",
+  "Tom dropped the ball and ran down the corridor.",
+  "Behind him all the lights went out, one after another."
+ ],
+ "cast": {
+  "tom": {
+   "what": "young security guard",
+   "aka": "tom|guard"
+  },
+  "girl": {
+   "what": "little girl in yellow raincoat",
+   "aka": "girl|child"
+  }
+ },
+ "things": {
+  "ball": {
+   "aka": "ball"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "not": true,
+   "who": "tom",
+   "is": {
+    "pose": "gone"
+   }
+  },
+  {
+   "s": 1,
+   "count": 1
+  },
+  {
+   "s": 2,
+   "who": "lift",
+   "deed": "open"
+  },
+  {
+   "s": 3,
+   "lies": "ball",
+   "rel": "beside|on|at|before",
+   "of": "tom|floor|foot"
+  },
+  {
+   "s": 4,
+   "who": "tom",
+   "deed": "take",
+   "with": "ball"
+  },
+  {
+   "s": 4,
+   "who": "tom",
+   "holds": "ball"
+  },
+  {
+   "s": 5,
+   "who": "girl",
+   "is": {
+    "pose": "stand",
+    "rel": "in|at|before",
+    "of": "lift"
+   }
+  },
+  {
+   "s": 6,
+   "who": "girl",
+   "says": true
+  },
+  {
+   "s": 7,
+   "who": "girl",
+   "deed": "reach|hold|give"
+  },
+  {
+   "s": 8,
+   "who": "tom",
+   "deed": "drop",
+   "with": "ball"
+  },
+  {
+   "s": 8,
+   "who": "tom",
+   "deed": "run|leave"
+  },
+  {
+   "s": 9,
+   "world": "dark"
+  }
+ ]
+}

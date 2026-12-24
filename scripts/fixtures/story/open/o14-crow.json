@@ -1,0 +1,113 @@
+{
+ "id": "o14-crow",
+ "lang": "en",
+ "kind": [
+  "animals"
+ ],
+ "tags": [
+  "oblique"
+ ],
+ "style": "notebookDoodle",
+ "text": "Every morning Lena puts a crust on the balcony rail, and every morning the same crow takes it. He never says thank you. Today she forgot to take her ring off before washing up, and when she reached for the towel it was gone from the sill. She looked in the sink, under the mat, in the bin. She sat down on the kitchen floor and cried, because it was the only thing of his she had left. Something tapped the window. The crow was on the rail with the ring in his beak. He laid it down exactly where the bread usually goes, and waited. She gave him the whole loaf.",
+ "sentences": [
+  "Every morning Lena puts a crust on the balcony rail, and every morning the same crow takes it.",
+  "He never says thank you.",
+  "Today she forgot to take her ring off before washing up, and when she reached for the towel it was gone from the sill.",
+  "She looked in the sink, under the mat, in the bin.",
+  "She sat down on the kitchen floor and cried, because it was the only thing of his she had left.",
+  "Something tapped the window.",
+  "The crow was on the rail with the ring in his beak.",
+  "He laid it down exactly where the bread usually goes, and waited.",
+  "She gave him the whole loaf."
+ ],
+ "cast": {
+  "crow": {
+   "what": "crow",
+   "aka": "crow|bird"
+  },
+  "lena": {
+   "what": "woman, seventy",
+   "aka": "lena|woman|old"
+  }
+ },
+ "things": {
+  "ring": {
+   "aka": "ring"
+  },
+  "bread": {
+   "aka": "bread|crust|crumb"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "lena",
+   "deed": "put",
+   "with": "bread"
+  },
+  {
+   "s": 1,
+   "who": "crow",
+   "deed": "take|eat|come|fly",
+   "with": "bread"
+  },
+  {
+   "s": 3,
+   "who": "lena",
+   "deed": "wash|reach|work"
+  },
+  {
+   "s": 4,
+   "who": "lena",
+   "deed": "search|look"
+  },
+  {
+   "s": 5,
+   "who": "lena",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "floor"
+   }
+  },
+  {
+   "s": 5,
+   "who": "lena",
+   "deed": "cry"
+  },
+  {
+   "s": 6,
+   "who": "crow",
+   "deed": "hit|knock|touch|other",
+   "to": "window|glass"
+  },
+  {
+   "s": 7,
+   "who": "crow",
+   "is": {
+    "pose": "stand|sit",
+    "rel": "on",
+    "of": "rail|balcony"
+   }
+  },
+  {
+   "s": 7,
+   "who": "crow",
+   "holds": "ring",
+   "at": "mouth"
+  },
+  {
+   "s": 8,
+   "lies": "ring",
+   "rel": "on",
+   "of": "rail|balcony"
+  },
+  {
+   "s": 9,
+   "who": "lena",
+   "deed": "give|put",
+   "with": "bread|loaf",
+   "to": "crow"
+  }
+ ]
+}

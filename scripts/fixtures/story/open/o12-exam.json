@@ -1,0 +1,115 @@
+{
+ "id": "o12-exam",
+ "lang": "en",
+ "kind": [
+  "school"
+ ],
+ "tags": [],
+ "style": "halftoneComic",
+ "text": "Maths test. Thirty pencils scratching, one not. Leo stared at the clock, then at the ceiling, then at Amy's back. He tore off a corner, wrote something and threw it on her desk. But Miss Carter was already standing there. She picked up the note and unfolded it.\nMiss Carter: Would you like to read it out, Leo?\nLeo stood up, red to the ears.\nLeo: It says... good luck, Amy.\nThe teacher put the note in her pocket, turned to the board, and smiled where nobody could see it.",
+ "sentences": [
+  "Maths test. Thirty pencils scratching, one not.",
+  "Leo stared at the clock, then at the ceiling, then at Amy's back.",
+  "He tore off a corner, wrote something and threw it on her desk.",
+  "But Miss Carter was already standing there.",
+  "She picked up the note and unfolded it.",
+  "Miss Carter: Would you like to read it out, Leo?",
+  "Leo stood up, red to the ears.",
+  "Leo: It says... good luck, Amy.",
+  "The teacher put the note in her pocket, turned to the board, and smiled where nobody could see it."
+ ],
+ "cast": {
+  "leo": {
+   "what": "boy, thirteen, messy hair",
+   "aka": "leo"
+  },
+  "miss": {
+   "what": "strict teacher, woman",
+   "aka": "miss|teacher|carter"
+  },
+  "amy": {
+   "what": "girl, thirteen, front row",
+   "aka": "amy"
+  }
+ },
+ "things": {
+  "note": {
+   "aka": "note|paper|slip"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "leo",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 1,
+   "who": "amy",
+   "deed": "write"
+  },
+  {
+   "s": 2,
+   "who": "leo",
+   "deed": "look"
+  },
+  {
+   "s": 2,
+   "who": "leo",
+   "is": {
+    "pose": "sit",
+    "rel": "behind|at",
+    "of": "amy|desk"
+   }
+  },
+  {
+   "s": 3,
+   "who": "leo",
+   "deed": "write"
+  },
+  {
+   "s": 3,
+   "who": "leo",
+   "deed": "throw|put",
+   "with": "note"
+  },
+  {
+   "s": 3,
+   "lies": "note",
+   "rel": "on",
+   "of": "desk|table"
+  },
+  {
+   "s": 4,
+   "who": "miss",
+   "is": {
+    "pose": "stand",
+    "rel": "beside|at|behind|before",
+    "of": "amy|desk|leo"
+   }
+  },
+  {
+   "s": 5,
+   "who": "miss",
+   "holds": "note"
+  },
+  {
+   "s": 7,
+   "who": "leo",
+   "feel": "shy|worried|afraid"
+  },
+  {
+   "s": 9,
+   "who": "miss",
+   "deed": "put|hide",
+   "with": "note"
+  },
+  {
+   "s": 9,
+   "who": "miss",
+   "deed": "turn|go"
+  }
+ ]
+}

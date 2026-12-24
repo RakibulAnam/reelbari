@@ -1,0 +1,93 @@
+{
+ "id": "o18-yawn",
+ "lang": "en",
+ "kind": [
+  "explainer"
+ ],
+ "tags": [
+  "nobody"
+ ],
+ "style": "rubberHose",
+ "text": "Why can't you sleep after scrolling? The light from your phone tells your brain it is still noon. So the brain holds back the sleep hormone, and you lie there staring at the ceiling. Try this tonight. One hour before bed, put the phone in another room. Dim the lamp. Read three pages of a boring book. You won't reach page four.",
+ "sentences": [
+  "Why can't you sleep after scrolling?",
+  "The light from your phone tells your brain it is still noon.",
+  "So the brain holds back the sleep hormone, and you lie there staring at the ceiling.",
+  "Try this tonight.",
+  "One hour before bed, put the phone in another room.",
+  "Dim the lamp.",
+  "Read three pages of a boring book.",
+  "You won't reach page four."
+ ],
+ "cast": {},
+ "things": {
+  "phone": {
+   "aka": "phone"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "count": 1
+  },
+  {
+   "s": 1,
+   "who": "someone",
+   "holds": "phone"
+  },
+  {
+   "s": 2,
+   "who": "someone",
+   "deed": "look|hold|play"
+  },
+  {
+   "s": 3,
+   "who": "someone",
+   "is": {
+    "pose": "lie",
+    "rel": "on",
+    "of": "bed"
+   }
+  },
+  {
+   "s": 5,
+   "who": "someone",
+   "deed": "put|leave",
+   "with": "phone"
+  },
+  {
+   "s": 5,
+   "not": true,
+   "who": "someone",
+   "holds": "phone"
+  },
+  {
+   "s": 6,
+   "who": "someone",
+   "deed": "touch|turn|press|open|close|other",
+   "to": "lamp"
+  },
+  {
+   "s": 7,
+   "who": "someone",
+   "deed": "read"
+  },
+  {
+   "s": 7,
+   "who": "someone",
+   "holds": "book"
+  },
+  {
+   "s": 8,
+   "who": "someone",
+   "is": {
+    "pose": "lie|sit"
+   }
+  },
+  {
+   "s": 8,
+   "who": "someone",
+   "feel": "tired|calm"
+  }
+ ]
+}

@@ -1,0 +1,133 @@
+{
+ "id": "o24-letters",
+ "lang": "en",
+ "kind": [
+  "war"
+ ],
+ "tags": [
+  "long"
+ ],
+ "style": "nakshiKantha",
+ "text": "Lily found the biscuit tin in the attic and carried it down to Grandpa. He sat in his armchair and didn't open it for a long time.\nLily: Is it treasure?\nGrandpa: In a way.\nHe took out one letter, brown at the edges, never opened. Winter, 1944. Snow in the trench, up to the knees. Young Joe and his friend Eddie shared one blanket and one cigarette.\nEddie: If I don't come back, post this for me.\nA whistle blew. They climbed the ladder together, and only Joe came back. He never posted it, because the address was just a name: Joe. Now Lily climbed on the arm of the chair, and he let her break the seal. There were only four words inside.\nLily: Told you you'd make it.\nGrandpa laughed, with his whole face wet.",
+ "sentences": [
+  "Lily found the biscuit tin in the attic and carried it down to Grandpa.",
+  "He sat in his armchair and didn't open it for a long time.",
+  "Lily: Is it treasure?",
+  "Grandpa: In a way.",
+  "He took out one letter, brown at the edges, never opened.",
+  "Winter, 1944. Snow in the trench, up to the knees.",
+  "Young Joe and his friend Eddie shared one blanket and one cigarette.",
+  "Eddie: If I don't come back, post this for me.",
+  "A whistle blew. They climbed the ladder together, and only Joe came back.",
+  "He never posted it, because the address was just a name: Joe.",
+  "Now Lily climbed on the arm of the chair, and he let her break the seal.",
+  "There were only four words inside.",
+  "Lily: Told you you'd make it.",
+  "Grandpa laughed, with his whole face wet."
+ ],
+ "cast": {
+  "grandpa": {
+   "what": "old man, eighty",
+   "aka": "grandpa|grandfather|old"
+  },
+  "lily": {
+   "what": "girl, ten",
+   "aka": "lily"
+  },
+  "young": {
+   "what": "young soldier, the same man",
+   "aka": "joe|young|soldier"
+  },
+  "friend": {
+   "what": "other soldier",
+   "aka": "eddie|friend"
+  }
+ },
+ "things": {
+  "tin": {
+   "aka": "tin|box"
+  },
+  "letter": {
+   "aka": "letter|envelope|paper"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "lily",
+   "deed": "carry|come|go",
+   "with": "tin"
+  },
+  {
+   "s": 2,
+   "who": "grandpa",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "armchair|chair"
+   }
+  },
+  {
+   "s": 5,
+   "who": "grandpa",
+   "deed": "open",
+   "to": "tin"
+  },
+  {
+   "s": 6,
+   "world": "snow"
+  },
+  {
+   "s": 7,
+   "who": "young",
+   "is": {
+    "pose": "sit|stand|crouch",
+    "rel": "beside",
+    "of": "friend"
+   }
+  },
+  {
+   "s": 8,
+   "who": "friend",
+   "deed": "give",
+   "with": "letter",
+   "to": "young"
+  },
+  {
+   "s": 9,
+   "who": "young",
+   "deed": "climb"
+  },
+  {
+   "s": 9,
+   "who": "friend",
+   "deed": "climb"
+  },
+  {
+   "s": 9,
+   "not": true,
+   "who": "friend",
+   "here": true
+  },
+  {
+   "s": 11,
+   "who": "lily",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "arm|chair|armchair|grandpa"
+   }
+  },
+  {
+   "s": 11,
+   "who": "lily",
+   "deed": "open",
+   "to": "letter"
+  },
+  {
+   "s": 14,
+   "who": "grandpa",
+   "deed": "laugh|cry"
+  }
+ ]
+}

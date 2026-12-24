@@ -1,0 +1,111 @@
+{
+ "id": "o08-slide",
+ "lang": "en",
+ "kind": [
+  "disaster"
+ ],
+ "tags": [
+  "oblique"
+ ],
+ "style": "clay",
+ "text": "It had rained for nine days, and on the tenth the hill came down. Where the house had been there was only mud. Bim dug with his bare hands. Neighbours pulled at his shoulders, he shook them off. Then the dog stopped, put her nose to the ground and barked. A small hand came out of the brown.\nBim: Nela! I've got you, I've got you!\nHe pulled, and the mud let go of her. She coughed, opened her eyes, and the first thing she did was put both arms round the dog.",
+ "sentences": [
+  "It had rained for nine days, and on the tenth the hill came down.",
+  "Where the house had been there was only mud.",
+  "Bim dug with his bare hands.",
+  "Neighbours pulled at his shoulders, he shook them off.",
+  "Then the dog stopped, put her nose to the ground and barked.",
+  "A small hand came out of the brown.",
+  "Bim: Nela! I've got you, I've got you!",
+  "He pulled, and the mud let go of her.",
+  "She coughed, opened her eyes, and the first thing she did was put both arms round the dog."
+ ],
+ "cast": {
+  "bim": {
+   "what": "farmer, fifty",
+   "aka": "bim|farmer|man"
+  },
+  "dog": {
+   "what": "brown dog",
+   "aka": "dog|biscuit"
+  },
+  "nela": {
+   "what": "girl, eight",
+   "aka": "nela|girl|daughter"
+  }
+ },
+ "things": {},
+ "facts": [
+  {
+   "s": 1,
+   "world": "rain"
+  },
+  {
+   "s": 2,
+   "not": true,
+   "world": "calm"
+  },
+  {
+   "s": 3,
+   "who": "bim",
+   "deed": "dig|pull|push|other"
+  },
+  {
+   "s": 3,
+   "who": "bim",
+   "is": {
+    "pose": "kneel|crouch"
+   }
+  },
+  {
+   "s": 4,
+   "who": "neighbours",
+   "deed": "pull|hold|touch",
+   "to": "bim"
+  },
+  {
+   "s": 5,
+   "who": "dog",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 5,
+   "who": "dog",
+   "deed": "shout|bend|look|touch|search|other"
+  },
+  {
+   "s": 6,
+   "who": "nela",
+   "deed": "reach|wave|come|other"
+  },
+  {
+   "s": 8,
+   "who": "bim",
+   "deed": "pull",
+   "to": "nela"
+  },
+  {
+   "s": 8,
+   "who": "nela",
+   "is": {
+    "pose": "sit|lie|stand|kneel"
+   }
+  },
+  {
+   "s": 9,
+   "who": "nela",
+   "deed": "hug",
+   "to": "dog"
+  },
+  {
+   "s": 9,
+   "not": true,
+   "who": "bim",
+   "is": {
+    "pose": "gone"
+   }
+  }
+ ]
+}

@@ -1,0 +1,113 @@
+{
+ "id": "o22-wind",
+ "lang": "en",
+ "kind": [
+  "folk"
+ ],
+ "tags": [
+  "oblique"
+ ],
+ "style": "clay",
+ "text": "Once a miller carried his last bowl of flour across the yard, and the wind blew it away. So the miller put on his boots and went to complain. He climbed until there was no more mountain, and there sat the wind, an old man mending his coat.\nMiller: You owe me a bowl of flour!\nThe wind scratched his beard, and gave him a small box.\nWind: Open it only when you have nothing.\nAt home his wife shook it, and he took it from her and put it on the shelf. They worked and saved and waited to have nothing. They are old now, and the box is still shut.",
+ "sentences": [
+  "Once a miller carried his last bowl of flour across the yard, and the wind blew it away.",
+  "So the miller put on his boots and went to complain.",
+  "He climbed until there was no more mountain, and there sat the wind, an old man mending his coat.",
+  "Miller: You owe me a bowl of flour!",
+  "The wind scratched his beard, and gave him a small box.",
+  "Wind: Open it only when you have nothing.",
+  "At home his wife shook it, and he took it from her and put it on the shelf.",
+  "They worked and saved and waited to have nothing.",
+  "They are old now, and the box is still shut."
+ ],
+ "cast": {
+  "miller": {
+   "what": "poor miller, white apron",
+   "aka": "miller"
+  },
+  "wind": {
+   "what": "the wind, an old man of air",
+   "aka": "wind"
+  },
+  "wife": {
+   "what": "miller's wife",
+   "aka": "wife"
+  }
+ },
+ "things": {
+  "sack": {
+   "aka": "sack|bag|flour"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "miller",
+   "deed": "carry|go|hold",
+   "with": "bowl|flour"
+  },
+  {
+   "s": 2,
+   "who": "miller",
+   "deed": "wear|put",
+   "with": "boots|shoes"
+  },
+  {
+   "s": 2,
+   "who": "miller",
+   "deed": "go|leave"
+  },
+  {
+   "s": 3,
+   "who": "miller",
+   "deed": "climb"
+  },
+  {
+   "s": 3,
+   "who": "wind",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 5,
+   "who": "wind",
+   "deed": "touch|scratch|reach|other"
+  },
+  {
+   "s": 5,
+   "who": "wind",
+   "deed": "give",
+   "with": "box",
+   "to": "miller"
+  },
+  {
+   "s": 7,
+   "who": "wife",
+   "deed": "shake|hold|other|lift",
+   "with": "box"
+  },
+  {
+   "s": 7,
+   "who": "miller",
+   "deed": "take|put",
+   "with": "box"
+  },
+  {
+   "s": 7,
+   "lies": "box",
+   "rel": "on",
+   "of": "shelf"
+  },
+  {
+   "s": 8,
+   "who": "miller",
+   "deed": "work"
+  },
+  {
+   "s": 9,
+   "not": true,
+   "open": "box"
+  }
+ ]
+}

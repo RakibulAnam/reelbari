@@ -1,0 +1,128 @@
+{
+ "id": "o02-shelf",
+ "lang": "en",
+ "kind": [
+  "comedy"
+ ],
+ "tags": [
+  "oblique"
+ ],
+ "style": "lightShadow",
+ "text": "Dad never reads instructions. He threw the manual over his shoulder and knelt down among forty wooden pieces. Ivy picked the manual up and sat on the stairs with it. Two hours later the bookshelf stood, sort of.\nDad: Ta-da! Told you I didn't need it.\nMum put one single book on it. The whole thing gave up.\nIvy held out the page without a word, and Dad read it lying on his back under the planks.",
+ "sentences": [
+  "Dad never reads instructions.",
+  "He threw the manual over his shoulder and knelt down among forty wooden pieces.",
+  "Ivy picked the manual up and sat on the stairs with it.",
+  "Two hours later the bookshelf stood, sort of.",
+  "Dad: Ta-da! Told you I didn't need it.",
+  "Mum put one single book on it.",
+  "The whole thing gave up.",
+  "Ivy held out the page without a word, and Dad read it lying on his back under the planks."
+ ],
+ "cast": {
+  "dad": {
+   "what": "father in his forties",
+   "aka": "dad|father"
+  },
+  "ivy": {
+   "what": "daughter, nine",
+   "aka": "ivy|daughter"
+  },
+  "mum": {
+   "what": "mother",
+   "aka": "mum|mother|mom"
+  }
+ },
+ "things": {
+  "manual": {
+   "aka": "manual|instruction|booklet|paper"
+  },
+  "shelf": {
+   "aka": "shelf|bookcase|bookshelf|shelves"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "not": true,
+   "who": "dad",
+   "is": {
+    "pose": "gone"
+   }
+  },
+  {
+   "s": 2,
+   "who": "dad",
+   "deed": "throw",
+   "with": "manual"
+  },
+  {
+   "s": 2,
+   "who": "dad",
+   "is": {
+    "pose": "kneel"
+   }
+  },
+  {
+   "s": 3,
+   "who": "ivy",
+   "holds": "manual"
+  },
+  {
+   "s": 3,
+   "who": "ivy",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "stairs"
+   }
+  },
+  {
+   "s": 4,
+   "who": "dad",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 5,
+   "who": "dad",
+   "says": true
+  },
+  {
+   "s": 6,
+   "who": "mum",
+   "deed": "put",
+   "with": "book",
+   "to": "shelf"
+  },
+  {
+   "s": 7,
+   "who": "shelf",
+   "deed": "fall|drop|break"
+  },
+  {
+   "s": 8,
+   "who": "ivy",
+   "deed": "give|hold",
+   "with": "manual"
+  },
+  {
+   "s": 8,
+   "who": "dad",
+   "is": {
+    "pose": "lie",
+    "rel": "under",
+    "of": "planks|shelf|board"
+   }
+  },
+  {
+   "s": 8,
+   "not": true,
+   "who": "dad",
+   "is": {
+    "pose": "stand"
+   }
+  }
+ ]
+}

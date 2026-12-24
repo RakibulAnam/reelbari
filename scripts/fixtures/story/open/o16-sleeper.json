@@ -1,0 +1,115 @@
+{
+ "id": "o16-sleeper",
+ "lang": "en",
+ "kind": [
+  "travel"
+ ],
+ "tags": [],
+ "style": "lightShadow",
+ "text": "Nik jumped onto the night train just as it started to move. An old man with a huge moustache was lying on his seat, snoring.\nNik: Excuse me, sir, that's 24. That's mine.\nThe old man opened one eye, sat up and patted the place beside him. Nik put his backpack on the floor and sat down. By midnight they were sharing tea from one cup and playing cards on the backpack. In the morning Nik woke up with the sun in his face. The old man was gone, and the big moustache lay on the pillow.",
+ "sentences": [
+  "Nik jumped onto the night train just as it started to move.",
+  "An old man with a huge moustache was lying on his seat, snoring.",
+  "Nik: Excuse me, sir, that's 24. That's mine.",
+  "The old man opened one eye, sat up and patted the place beside him.",
+  "Nik put his backpack on the floor and sat down.",
+  "By midnight they were sharing tea from one cup and playing cards on the backpack.",
+  "In the morning Nik woke up with the sun in his face.",
+  "The old man was gone, and the big moustache lay on the pillow."
+ ],
+ "cast": {
+  "nik": {
+   "what": "backpacker, young man",
+   "aka": "nik|backpacker"
+  },
+  "babu": {
+   "what": "old man with moustache",
+   "aka": "old man|uncle|passenger|man"
+  }
+ },
+ "things": {
+  "pack": {
+   "aka": "backpack|bag|rucksack"
+  },
+  "tea": {
+   "aka": "tea|cup"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "nik",
+   "deed": "run|jump|climb"
+  },
+  {
+   "s": 1,
+   "who": "nik",
+   "wears": "pack"
+  },
+  {
+   "s": 2,
+   "who": "babu",
+   "is": {
+    "pose": "lie",
+    "rel": "on",
+    "of": "seat|bench|berth"
+   }
+  },
+  {
+   "s": 3,
+   "who": "nik",
+   "says": true
+  },
+  {
+   "s": 4,
+   "who": "babu",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "seat|bench|berth"
+   }
+  },
+  {
+   "s": 5,
+   "lies": "pack",
+   "rel": "on|beside|under",
+   "of": "floor|nik|seat"
+  },
+  {
+   "s": 5,
+   "who": "nik",
+   "is": {
+    "pose": "sit",
+    "rel": "beside",
+    "of": "babu"
+   }
+  },
+  {
+   "s": 6,
+   "who": "nik",
+   "deed": "play|drink"
+  },
+  {
+   "s": 6,
+   "who": "babu",
+   "deed": "play|drink|give"
+  },
+  {
+   "s": 7,
+   "not": true,
+   "world": "dark"
+  },
+  {
+   "s": 8,
+   "not": true,
+   "who": "babu",
+   "here": true
+  },
+  {
+   "s": 8,
+   "lies": "moustache",
+   "rel": "on",
+   "of": "pillow|seat"
+  }
+ ]
+}

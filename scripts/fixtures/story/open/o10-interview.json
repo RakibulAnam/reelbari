@@ -1,0 +1,112 @@
+{
+ "id": "o10-interview",
+ "lang": "en",
+ "kind": [
+  "office"
+ ],
+ "tags": [
+  "report"
+ ],
+ "style": "nakshiKantha",
+ "text": "So my cousin Sam goes to this interview, right, twenty minutes early. In the lobby there's an old lady mopping the floor, and he walks right across the wet part and slips. She helps him up.\nSam: Sorry, sorry! Give me that, I'll do it again.\nAnd he takes the mop and does the whole floor in his suit. Then they call his name. He goes in, sits down, looks up, and behind the big desk sits the same old lady.\nLady: The cleaner is ill today. When can you start?",
+ "sentences": [
+  "So my cousin Sam goes to this interview, right, twenty minutes early.",
+  "In the lobby there's an old lady mopping the floor, and he walks right across the wet part and slips.",
+  "She helps him up.",
+  "Sam: Sorry, sorry! Give me that, I'll do it again.",
+  "And he takes the mop and does the whole floor in his suit.",
+  "Then they call his name.",
+  "He goes in, sits down, looks up, and behind the big desk sits the same old lady.",
+  "Lady: The cleaner is ill today. When can you start?"
+ ],
+ "cast": {
+  "sam": {
+   "what": "nervous young man in borrowed suit",
+   "aka": "sam"
+  },
+  "lady": {
+   "what": "woman boss, sixty, grey hair",
+   "aka": "boss|lady|woman|harper|ceo"
+  }
+ },
+ "things": {
+  "mop": {
+   "aka": "mop|bucket"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "sam",
+   "deed": "come|go"
+  },
+  {
+   "s": 2,
+   "who": "lady",
+   "holds": "mop"
+  },
+  {
+   "s": 2,
+   "who": "sam",
+   "deed": "slip|fall"
+  },
+  {
+   "s": 2,
+   "who": "sam",
+   "is": {
+    "pose": "lie|sit",
+    "rel": "on",
+    "of": "floor"
+   }
+  },
+  {
+   "s": 3,
+   "who": "lady",
+   "deed": "pull|lift|hold|give|reach",
+   "to": "sam"
+  },
+  {
+   "s": 3,
+   "who": "sam",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 4,
+   "who": "sam",
+   "says": true
+  },
+  {
+   "s": 5,
+   "who": "sam",
+   "holds": "mop"
+  },
+  {
+   "s": 5,
+   "who": "sam",
+   "deed": "work|wipe|other|push"
+  },
+  {
+   "s": 7,
+   "who": "sam",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 7,
+   "who": "lady",
+   "is": {
+    "pose": "sit",
+    "rel": "behind|at",
+    "of": "desk"
+   }
+  },
+  {
+   "s": 8,
+   "who": "lady",
+   "says": true
+  }
+ ]
+}

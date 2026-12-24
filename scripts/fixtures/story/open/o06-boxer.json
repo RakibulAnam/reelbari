@@ -1,0 +1,127 @@
+{
+ "id": "o06-boxer",
+ "lang": "en",
+ "kind": [
+  "sport"
+ ],
+ "tags": [
+  "long"
+ ],
+ "style": "retro3d",
+ "text": "Round one was a disaster. Rosa walked straight into a punch and sat down hard on the canvas. The champion danced around with her arms in the air while the referee counted. Rosa got up at eight. Between rounds she slumped on the stool, and old Coach Frank poured water over her head.\nCoach: Kid, stop fighting her. Dance with her.\nNarrator: Round two. She ducked, and the big glove flew over her. She ducked again. The crowd began to stamp. Then Rosa stepped in close and landed one clean left on the chin. The champion's knees folded. Eight, nine, ten. Coach Frank climbed through the ropes, lifted Rosa off her feet and turned her round like a child. But she was looking down at the champion. She went over, knelt, and held out a glove to help her up.",
+ "sentences": [
+  "Round one was a disaster.",
+  "Rosa walked straight into a punch and sat down hard on the canvas.",
+  "The champion danced around with her arms in the air while the referee counted.",
+  "Rosa got up at eight.",
+  "Between rounds she slumped on the stool, and old Coach Frank poured water over her head.",
+  "Coach: Kid, stop fighting her. Dance with her.",
+  "Narrator: Round two. She ducked, and the big glove flew over her.",
+  "She ducked again.",
+  "The crowd began to stamp.",
+  "Then Rosa stepped in close and landed one clean left on the chin.",
+  "The champion's knees folded.",
+  "Eight, nine, ten.",
+  "Coach Frank climbed through the ropes, lifted Rosa off her feet and turned her round like a child.",
+  "But she was looking down at the champion. She went over, knelt, and held out a glove to help her up."
+ ],
+ "cast": {
+  "rosa": {
+   "what": "boxer, twenty, red gloves",
+   "aka": "rosa"
+  },
+  "big": {
+   "what": "tall boxer, blue gloves",
+   "aka": "diane|opponent|champion|blue"
+  },
+  "coach": {
+   "what": "old coach",
+   "aka": "coach|frank|trainer"
+  }
+ },
+ "things": {},
+ "facts": [
+  {
+   "s": 1,
+   "world": "crowd"
+  },
+  {
+   "s": 2,
+   "who": "rosa",
+   "is": {
+    "pose": "sit|lie",
+    "rel": "on",
+    "of": "floor|canvas|ring|ground"
+   }
+  },
+  {
+   "s": 2,
+   "who": "big",
+   "deed": "hit",
+   "to": "rosa"
+  },
+  {
+   "s": 5,
+   "who": "rosa",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "stool|chair"
+   }
+  },
+  {
+   "s": 5,
+   "who": "coach",
+   "deed": "pour|give|put|other",
+   "with": "water|bottle",
+   "to": "rosa"
+  },
+  {
+   "s": 7,
+   "who": "big",
+   "deed": "hit"
+  },
+  {
+   "s": 10,
+   "who": "rosa",
+   "deed": "hit",
+   "to": "big"
+  },
+  {
+   "s": 11,
+   "who": "big",
+   "is": {
+    "pose": "lie|kneel|sit"
+   }
+  },
+  {
+   "s": 12,
+   "not": true,
+   "who": "big",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 13,
+   "who": "coach",
+   "deed": "lift|carry|hug",
+   "to": "rosa"
+  },
+  {
+   "s": 14,
+   "who": "rosa",
+   "is": {
+    "pose": "kneel|crouch|stand",
+    "rel": "beside|at|before",
+    "of": "big"
+   }
+  },
+  {
+   "s": 14,
+   "who": "rosa",
+   "deed": "reach|give|pull|hold",
+   "to": "big"
+  }
+ ]
+}

@@ -1,0 +1,119 @@
+{
+ "id": "o23-tower",
+ "lang": "bn",
+ "kind": [
+  "news"
+ ],
+ "tags": [],
+ "style": "lightShadow",
+ "text": "ব্রেকিং নিউজ! মিরপুরে নির্মাণাধীন ভবনের দশ তলায় আটকা পড়েছে একটি বিড়ালছানা।\nনিশাত: আমি এখন ঘটনাস্থলে, আমার পেছনে শত শত মানুষ।\nবর্ণনাকারী: নির্মাণ শ্রমিক মিজান দড়ি বেঁধে বাঁশ বেয়ে উঠছেন। বিড়ালটা লাফ দিয়ে তার হেলমেটের উপর বসে পড়ল। মিজান নেমে এলেন, বিড়াল তখনও মাথায়।\nনিশাত: মিজান ভাই, আপনার অনুভূতি কী?\nমিজান: আপা, এইটা নামাইবো কেডা?",
+ "sentences": [
+  "ব্রেকিং নিউজ! মিরপুরে নির্মাণাধীন ভবনের দশ তলায় আটকা পড়েছে একটি বিড়ালছানা।",
+  "নিশাত: আমি এখন ঘটনাস্থলে, আমার পেছনে শত শত মানুষ।",
+  "বর্ণনাকারী: নির্মাণ শ্রমিক মিজান দড়ি বেঁধে বাঁশ বেয়ে উঠছেন।",
+  "বিড়ালটা লাফ দিয়ে তার হেলমেটের উপর বসে পড়ল।",
+  "মিজান নেমে এলেন, বিড়াল তখনও মাথায়।",
+  "নিশাত: মিজান ভাই, আপনার অনুভূতি কী?",
+  "মিজান: আপা, এইটা নামাইবো কেডা?"
+ ],
+ "cast": {
+  "reporter": {
+   "what": "woman reporter with microphone",
+   "aka": "রিপোর্টার|reporter|সাংবাদিক|নিশাত|nishat"
+  },
+  "mizan": {
+   "what": "construction worker, helmet",
+   "aka": "মিজান|mizan|worker|শ্রমিক"
+  },
+  "cat": {
+   "what": "kitten",
+   "aka": "বিড়াল|kitten|cat|ছানা"
+  }
+ },
+ "things": {
+  "mic": {
+   "aka": "mic|microphone|মাইক"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "cat",
+   "is": {
+    "pose": "stand|sit|crouch|hang",
+    "rel": "on|at",
+    "of": "building|edge|beam|roof|ledge"
+   }
+  },
+  {
+   "s": 2,
+   "who": "reporter",
+   "says": true
+  },
+  {
+   "s": 2,
+   "who": "reporter",
+   "holds": "mic"
+  },
+  {
+   "s": 2,
+   "world": "crowd"
+  },
+  {
+   "s": 3,
+   "who": "mizan",
+   "deed": "climb"
+  },
+  {
+   "s": 3,
+   "who": "mizan",
+   "wears": "helmet"
+  },
+  {
+   "s": 4,
+   "who": "cat",
+   "deed": "jump"
+  },
+  {
+   "s": 4,
+   "who": "cat",
+   "is": {
+    "pose": "sit|stand",
+    "rel": "on",
+    "of": "mizan|helmet|head"
+   }
+  },
+  {
+   "s": 5,
+   "who": "mizan",
+   "is": {
+    "pose": "stand",
+    "rel": "on",
+    "of": "ground|road|street"
+   }
+  },
+  {
+   "s": 5,
+   "who": "cat",
+   "is": {
+    "pose": "sit|stand|lie",
+    "rel": "on",
+    "of": "mizan|helmet|head"
+   }
+  },
+  {
+   "s": 6,
+   "who": "reporter",
+   "says": true
+  },
+  {
+   "s": 6,
+   "who": "mizan",
+   "is": {
+    "pose": "stand",
+    "rel": "beside|before",
+    "of": "reporter"
+   }
+  }
+ ]
+}

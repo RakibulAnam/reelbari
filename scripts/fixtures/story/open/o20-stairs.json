@@ -1,0 +1,123 @@
+{
+ "id": "o20-stairs",
+ "lang": "en",
+ "kind": [
+  "motivation"
+ ],
+ "tags": [
+  "long",
+  "oblique"
+ ],
+ "style": "retro3d",
+ "text": "There are 214 steps up to the old church, and Ben had counted them only from below. The doctor had used the word soon. So on Monday he did ten steps and sat down. A girl ran past him, up and down again, twice. On Tuesday, eleven. In March it rained and he did ninety, and on step ninety his knee gave way. The girl stopped.\nGirl: Do you want a hand, or do you want a minute?\nBen: A minute.\nShe sat down next to him in the rain and took out her headphones. Then she walked up behind him, slowly, for the first time in her life. In June Ben put his hand flat on the church door. He left the cane there, leaning on the wall.",
+ "sentences": [
+  "There are 214 steps up to the old church, and Ben had counted them only from below.",
+  "The doctor had used the word soon.",
+  "So on Monday he did ten steps and sat down.",
+  "A girl ran past him, up and down again, twice.",
+  "On Tuesday, eleven.",
+  "In March it rained and he did ninety, and on step ninety his knee gave way.",
+  "The girl stopped.",
+  "Girl: Do you want a hand, or do you want a minute?",
+  "Ben: A minute.",
+  "She sat down next to him in the rain and took out her headphones.",
+  "Then she walked up behind him, slowly, for the first time in her life.",
+  "In June Ben put his hand flat on the church door.",
+  "He left the cane there, leaning on the wall."
+ ],
+ "cast": {
+  "ben": {
+   "what": "heavy man, fifty",
+   "aka": "ben|man"
+  },
+  "girl": {
+   "what": "teenage girl, runner",
+   "aka": "maya|girl|runner|teen"
+  }
+ },
+ "things": {
+  "cane": {
+   "aka": "cane|stick"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "ben",
+   "is": {
+    "pose": "stand",
+    "rel": "before|at|beside|under",
+    "of": "steps|stairs|bottom"
+   }
+  },
+  {
+   "s": 3,
+   "who": "ben",
+   "deed": "climb|go"
+  },
+  {
+   "s": 3,
+   "who": "ben",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "steps|stairs|step"
+   }
+  },
+  {
+   "s": 4,
+   "who": "girl",
+   "deed": "run"
+  },
+  {
+   "s": 6,
+   "who": "ben",
+   "deed": "fall|slip"
+  },
+  {
+   "s": 6,
+   "who": "ben",
+   "is": {
+    "pose": "sit|lie|kneel"
+   }
+  },
+  {
+   "s": 10,
+   "who": "girl",
+   "is": {
+    "pose": "sit",
+    "rel": "beside|on",
+    "of": "ben|steps|stairs"
+   }
+  },
+  {
+   "s": 10,
+   "who": "ben",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 11,
+   "who": "ben",
+   "deed": "climb|go"
+  },
+  {
+   "s": 11,
+   "who": "girl",
+   "deed": "follow|climb|go"
+  },
+  {
+   "s": 12,
+   "who": "ben",
+   "deed": "touch|reach|push",
+   "to": "door"
+  },
+  {
+   "s": 13,
+   "lies": "cane",
+   "rel": "beside|at|on",
+   "of": "wall|door"
+  }
+ ]
+}

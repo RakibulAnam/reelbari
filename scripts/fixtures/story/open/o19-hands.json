@@ -1,0 +1,94 @@
+{
+ "id": "o19-hands",
+ "lang": "bn",
+ "kind": [
+  "explainer"
+ ],
+ "tags": [
+  "nobody"
+ ],
+ "style": "halftoneComic",
+ "text": "আপনি কি জানেন, দিনে কতবার আপনি নিজের মুখে হাত দেন? প্রায় বিশ বার, প্রতি ঘণ্টায়! টাকা ধরলেন, দরজার হাতল ধরলেন, তারপর সেই হাতেই সিঙ্গারা। জীবাণু সোজা পেটে। তাই সাবান দিয়া বিশ সেকেন্ড হাত ধোন। আঙুলের ফাঁকে, নখের নিচে, কবজি পর্যন্ত। কল বন্ধ করেন, পরিষ্কার গামছায় হাত মুছেন। এখন খান সিঙ্গারা, শান্তিতে।",
+ "sentences": [
+  "আপনি কি জানেন, দিনে কতবার আপনি নিজের মুখে হাত দেন?",
+  "প্রায় বিশ বার, প্রতি ঘণ্টায়!",
+  "টাকা ধরলেন, দরজার হাতল ধরলেন, তারপর সেই হাতেই সিঙ্গারা।",
+  "জীবাণু সোজা পেটে।",
+  "তাই সাবান দিয়া বিশ সেকেন্ড হাত ধোন।",
+  "আঙুলের ফাঁকে, নখের নিচে, কবজি পর্যন্ত।",
+  "কল বন্ধ করেন, পরিষ্কার গামছায় হাত মুছেন।",
+  "এখন খান সিঙ্গারা, শান্তিতে।"
+ ],
+ "cast": {},
+ "things": {
+  "soap": {
+   "aka": "soap|সাবান"
+  },
+  "water": {
+   "aka": "water|tap|পানি|কল"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "someone",
+   "deed": "touch|reach",
+   "part": "hand",
+   "to": "face|mouth|head"
+  },
+  {
+   "s": 3,
+   "who": "someone",
+   "deed": "touch|hold|open",
+   "to": "money|door|handle"
+  },
+  {
+   "s": 3,
+   "who": "someone",
+   "deed": "eat|hold",
+   "with": "singara|samosa|snack|food"
+  },
+  {
+   "s": 4,
+   "who": "someone",
+   "deed": "hold|touch|bend|other",
+   "to": "belly|stomach"
+  },
+  {
+   "s": 5,
+   "who": "someone",
+   "deed": "wash|wipe|work",
+   "with": "soap|water"
+  },
+  {
+   "s": 6,
+   "lies": "soap",
+   "rel": "in|on",
+   "of": "hand|sink|someone"
+  },
+  {
+   "s": 7,
+   "who": "someone",
+   "deed": "close|turn|touch",
+   "to": "tap|water|faucet"
+  },
+  {
+   "s": 7,
+   "who": "someone",
+   "deed": "wipe",
+   "with": "towel|gamcha"
+  },
+  {
+   "s": 8,
+   "who": "someone",
+   "deed": "eat"
+  },
+  {
+   "s": 8,
+   "who": "someone",
+   "is": {
+    "pose": "sit|stand"
+   }
+  }
+ ]
+}
