@@ -36,7 +36,8 @@ type Reasoning = { enabled?: boolean; effort?: string };
 function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoning): Promise<{ result: string; inTok: number; outTok: number }> {
   return new Promise((resolve, reject) => {
     if (gone?.aborted) return reject(new Error("the client went away"));
-    const effort = /^(low|medium|high)$/.test(think?.effort ?? "") ? ["--effort", think!.effort!] : [];
+    // (measured on a 9-sentence story: MAX_THINKING_TOKENS=0 alone still thought for 11,393 tokens, low effort wrote 1,094)
+    const effort = think?.enabled === false ? ["--effort", "low"] : /^(low|medium|high)$/.test(think?.effort ?? "") ? ["--effort", think!.effort!] : [];
     const p = spawn("claude", ["-p", "--model", MODEL, ...effort, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"], env: think?.enabled === false ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env });
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
