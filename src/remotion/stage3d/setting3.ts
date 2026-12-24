@@ -72,7 +72,9 @@ function room(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3, sid
   // the skirting board, a picture rail, and the ceiling's edge
   const cut = (y: number, h: number, t: number, col: string) => { let x = -wide; for (const q of [...holes.filter((g) => g.y0 < y && g.y1 > y).sort((a, c) => a.x0 - c.x0), { x0: wide, x1: wide }]) { if (q.x0 - x > 0.05) b.on().box(q.x0 - x, h, t, col, (q.x0 + x) / 2, y, -WALL + t / 2 - 0.05); x = q.x1; } };
   cut(0, 0.46, 0.24, shade(floor, -0.3)); cut(py(330), 0.16, 0.18, shade(warm, -0.16));
-  near.add(b.build({ seed })); near.add(o.round ? layFloor(look, kind, rich(floor, seed + 2), seed, ROOM.x, -WALL - 0.2, ROOM.z) : layFloor(look, kind, rich(floor, seed + 2), seed, 13, -WALL - 0.2, -14));
+  const back = new THREE.Group(); (o.round ? back : near).add(b.build({ seed })); /* (the lens often stands outside, looking in over a wall that is not there then: the floor goes on under it) */ near.add(o.round ? layFloor(look, kind, rich(floor, seed + 2), seed, ROOM.x + 26, -WALL - 26, ROOM.z + 26) : layFloor(look, kind, rich(floor, seed + 2), seed, 13, -WALL - 0.2, -14));
+  // (the wall we know is one of the four: seen from behind it is not there, with all that hangs on it)
+  if (o.round) { near.add(back); sides.push({ o: back, at: [0, 0, -WALL], n: [0, 0, 1] }); }
   if (o.round) for (const q of around(o, L, warm, shade(floor, -0.3), seed, hour)) { near.add(q.o); sides.push(q); }
   // what hangs on the wall or stands against it, where the set's own pieces leave room
   const busy = o.placed.filter((p) => p.def.row !== "floor").map((p) => [p.x - 10, p.x + p.w + 10] as const), wallBusy = o.placed.filter((p) => HOLES[p.kind] || /clock|calendar|picture|blackboard|sign|tv/.test(p.kind)).map((p) => [p.x - 30, p.x + p.w + 30] as const);
@@ -97,7 +99,7 @@ function room(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3, sid
     const s = fin(u.s, 1) * 2.7 * (hung ? 0.86 : 1); if (hung) stand(g, u.x, u.y, WALL - 0.12, s); else stand(g, u.x, Math.max(FLOOR + 30, Math.min(u.y, FLOOR + 110)), depthAt(Math.max(FLOOR + 30, Math.min(u.y, FLOOR + 110))), s * 0.9);
     // a wide shelf ends where the door or the window beside it begins
     if (u.part === "shelf_wall") { const wide = 1.08 * s * (3000 / WALL), l = Math.max(30, ...wallBusy.filter(([, c]) => c <= u.x + 60).map(([, c]) => c)), r = Math.min(W - 30, ...wallBusy.filter(([a]) => a >= u.x - 60).map(([a]) => a)), k = Math.min(1, (r - l) / (2 * wide)); g.scale.x *= k; g.position.x = at(Math.max(l + wide * k, Math.min(r - wide * k, u.x)), u.y, WALL - 0.12)[0]; }
-    if (u.flip) g.scale.x *= -1; if (o.round && !hung) g.userData.prop = true; near.add(g);
+    if (u.flip) g.scale.x *= -1; if (o.round && !hung) g.userData.prop = true; (o.round && hung ? back : near).add(g);
   }
   return near;
 }
@@ -179,6 +181,8 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
       const build = OWN[u.part] ?? TREES[u.part] ?? BUILT[u.part] ?? THINGS[u.part]; if (!build) return;
       const b = new Bench(look, layer === "mid" ? paint(0.1) : undefined), info = build(b.on(), u, ctxOf(plan, L, layer)), y = Math.max(FLOOR - 40, Math.min(FLOOR + 90, fin(u.y, 1290))), k = Math.min(1.1, fin(u.s, 1)) * (/palm|bamboo|shimul/.test(u.part) ? 0.8 : TREES[u.part] && !/tufts|bush|reeds|kash|lotus|hyacinth/.test(u.part) ? (/banyan/.test(u.part) ? 0.3 : 0.42) : 1);
       if (layer === "mid") { const g = b.build({ size: 0.5, seed: Math.round(u.x) }); stand(g, u.x, y - 70, depthAt(y - 70), METRE * k); if (u.flip) g.scale.x *= -1; void info; add(g);
+        // from behind them these houses would stand between us and the people, and the far picture hangs behind everybody: they are not there then
+        if (round) sides.push({ o: g, at: [0, 0, g.position.z + 1], n: [0, 0, 1] });
         // the lane goes on to both sides: the same houses and trees once more, seen from where we now stand
         if (round && beside.length < 8 && !/boundary|fence|wall|bridge|jetty/.test(u.part)) beside.push(g); return; }
       // what stands among the people keeps to the sides
@@ -187,7 +191,7 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
     for (const u of items("mid")) if (!FLOATING.has(u.part) || wetGround) put(u, "mid");
     for (const u of items("near")) if (!FLOATING.has(u.part) && !(u.part in OWN) && !o.placed.some((p) => u.x > p.x - 60 && u.x < p.x + p.w + 60)) put(u, "near");
     if (round) for (const side of [-1, 1] as const) {
-      const w = new THREE.Group(); beside.forEach((g, i) => { if ((i % 2 ? 1 : -1) !== side && beside.length > 3) return; const q = g.clone(), a = Math.floor(i / (beside.length > 3 ? 2 : 1)); q.position.set(side * (17 + R(`bx${i}`) * 5), g.position.y, -38 + a * 8.5 + R(`bz${i}`) * 2); q.rotation.y = -side * (1.35 + R(`br${i}`) * 0.3); w.add(q); });
+      const w = new THREE.Group(); beside.forEach((g, i) => { if ((i % 2 ? 1 : -1) !== side && beside.length > 3) return; const q = g.clone(), a = Math.floor(i / (beside.length > 3 ? 2 : 1)); const z = -38 + a * 8.5 + R(`bz${i}`) * 2; /* (nearer to us than the people they stand further out: from behind, a house wall would be all there is) */ q.position.set(side * (17 + R(`bx${i}`) * 5 + Math.max(0, z + 28) * 1.1), g.position.y, z); q.rotation.y = -side * (1.35 + R(`br${i}`) * 0.3); w.add(q); });
       add(w); sides.push({ o: w, at: [side * 13, 0, MID], n: [-side, 0, 0] });
     }
   }

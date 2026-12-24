@@ -219,11 +219,30 @@ class Engine {
   }
 }
 const engines = new Map<string, Engine>();
+const boards = new Map<string, THREE.BufferGeometry>();
+/** a board with every edge cut off once, its foot at 0: 44 triangles. A house has seventy (sills, crosses, awning strips), and none of them is wide enough for a thumb dent */
+function board(w: number, h: number, d: number): THREE.BufferGeometry {
+  const s = [w, h, d].map((v) => Math.max(v, 0.035) / 2), key = s.map((v) => v.toFixed(3)).join(), had = boards.get(key); if (had) return had;
+  const r = Math.min(0.16, Math.min(...s) * 0.8), p: number[] = [], idx: number[] = [], id = (a: number, x: number, y: number, z: number) => (((x + 1) * 2 + (y + 1) + (z + 1) / 2) * 3 + a);
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) for (let a = 0; a < 3; a++) p.push(x * (s[0] - (a === 0 ? 0 : r)), y * (s[1] - (a === 1 ? 0 : r)) + s[1], z * (s[2] - (a === 2 ? 0 : r)));
+  // each piece is turned outwards by where it lies
+  const tri = (...t: number[]) => { const [A, B, C] = t.map((i) => new THREE.Vector3(p[i * 3], p[i * 3 + 1] - s[1], p[i * 3 + 2])), out = B.clone().sub(A).cross(C.clone().sub(A)).dot(A.clone().add(B).add(C)) > 0; idx.push(t[0], out ? t[1] : t[2], out ? t[2] : t[1]); }, quad = (a: number, b: number, c: number, e: number) => { tri(a, b, c); tri(a, c, e); };
+  const at = (a: number, v: number, b: number, vb: number, vc: number) => { const q = [0, 0, 0]; q[a] = v; q[b] = vb; q[3 - a - b] = vc; return q as [number, number, number]; };
+  for (let a = 0; a < 3; a++) { const b = (a + 1) % 3; for (const v of [-1, 1]) { quad(id(a, ...at(a, v, b, -1, -1)), id(a, ...at(a, v, b, 1, -1)), id(a, ...at(a, v, b, 1, 1)), id(a, ...at(a, v, b, -1, 1))); for (const u of [-1, 1]) quad(id(a, ...at(a, v, b, u, -1)), id(a, ...at(a, v, b, u, 1)), id(b, ...at(a, v, b, u, 1)), id(b, ...at(a, v, b, u, -1))); } }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri(id(0, x, y, z), id(1, x, y, z), id(2, x, y, z));
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); if (boards.size > 600) boards.clear(); boards.set(key, g); return g;
+}
+/** a big box with the few points of a small one, but its edges no rounder than the full one's: blown up as it is, a hut would look like a loaf */
+function wall(s: Shapes, w: number, h: number, d: number, k: number): THREE.BufferGeometry {
+  const q = Math.min(1, Math.max(k, 0.026 / Math.min(w, h, d))), g = s.box(w * q, h * q, d * q).clone().translate(0, (-h * q) / 2, 0), p = g.getAttribute("position"), r = Math.min(0.16, Math.min(w, h, d) * 0.42), rq = Math.min(0.16, Math.min(w, h, d) * q * 0.42);
+  const to = (v: number, half: number) => { const a = Math.abs(v), inn = half * q - rq; return Math.sign(v) * (a <= inn ? (a / (inn || 1)) * (half - r) : half - r + ((a - inn) / rq) * r); };
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, to(p.getX(i), w / 2), to(p.getY(i), h / 2) + h / 2, to(p.getZ(i), d / 2)); g.computeVertexNormals(); return g;
+}
 /** The look's forms with fewer corners, for a weak phone: a form decides by its size how finely it is cut, so it is made small and blown up. What is thin stays as it is */
 function coarse(s: Shapes, k = 0.18): Shapes {
   const g = (least: number, make: (k: number) => THREE.BufferGeometry) => { const q = Math.min(1, Math.max(k, 0.026 / Math.max(0.001, least))); return q > 0.8 ? make(1) : make(q).clone().scale(1 / q, 1 / q, 1 / q); };
   return {
-    box: (w, h, d) => g(Math.min(w, h, d), (q) => s.box(w * q, h * q, d * q)), cyl: (a, b, h, x, z) => g(Math.max(a, b), (q) => s.cyl(a * q, b * q, h * q, x, z)), ball: (x, y, z) => g(Math.min(x, y, z), (q) => s.ball(x * q, y * q, z * q)),
+    box: (w, h, d) => (Math.min(w, h, d) < 0.4 ? board(w, h, d) : wall(s, w, h, d, k)), cyl: (a, b, h, x, z) => g(Math.max(a, b), (q) => s.cyl(a * q, b * q, h * q, x, z)), ball: (x, y, z) => g(Math.min(x, y, z), (q) => s.ball(x * q, y * q, z * q)),
     cone: (x, h, z, four) => g(Math.min(x, z), (q) => s.cone(x * q, h * q, z * q, four)), dome: (x, y, z) => g(Math.min(x, y, z), (q) => s.dome(x * q, y * q, z * q)), gable: (w, h, d) => g(Math.min(w, h, d), (q) => s.gable(w * q, h * q, d * q)),
     blade: s.blade, card: s.card, ring: s.ring, stick: s.stick,
   };
@@ -283,6 +302,8 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   const riders3 = p2.travel ? pl.actors.filter((a) => a.ride?.crank && cast.get(a.who)).map((a) => { const v = vehicleOf(a)!; return { who: a.who, id: v.id ?? v.carrier, pedals: pedalsFor(bodyOf(cast.get(a.who)!), a) }; }) : [];
   const before = e.stage.children.length; if (p2.travel && p2.travelNow) rideNow(forms, p2.travel, p2.travelNow, p2.sec * pl.shotT, Object.fromEntries(riders3.map((q) => [q.id, { up: q.pedals.up, r: q.pedals.r, phase: q.pedals.phase }])));
   const carrier = p2.travel ? e.stage.children.slice(before) : [];
+  // from beyond the road, the row of houses and trees we look out from is not there: it would pass between the lens and the riders (a row keeps its depth, so it is so for the whole set-up)
+  if (p2.travel) { const z = cut ? cut.eyes[1].eye[2] : 0, road = -depthAt(carrierAnchor(p2.travel).y); for (const o of carrier) o.visible = !(z < road - 1 && o.position.z > z - 1.5 && o.position.z < road - 1); }
   if (waits) { const o = e.form(`ve|${waits.tr.carrier}`, () => vehicleForm(look, waits.tr.carrier, 0.4)); stand(o, waits.x, waits.y, parkedDepth(waits.y), 0.9); o.scale.x *= waits.x < W / 2 ? 1 : -1; add(o); }
   // a mat somebody was found on, and what they had there
   for (const q of (pl.shot.surfaces ?? []) as { id?: string; support?: string; x0?: number; x1?: number }[]) {
@@ -551,13 +572,15 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
  * What stands between the lens and the people is carried out for this set-up, as on a film set: a tree at the picture's edge,
  * a cupboard seen from behind. Judged once, from the middle of the set-up, so nothing comes or goes while one looks.
  */
-function aside3(s: Setting, cut: Cut, people: { x: number; y: number; z: number; h: number; on: string }[], pieces: Map<string, { o: THREE.Object3D }>) {
+function aside3(s: Setting, cut: Cut, people: { x: number; y: number; z: number; h: number; on: string }[], pieces: Map<string, { o: THREE.Object3D; depth: number }>) {
   const eye = cut.eyes[1], ax = axes(eye), v = new THREE.Vector3(), box = new THREE.Box3(), seen = (x: number, y: number, z: number) => { const [a, b, d] = ahead(eye, v.set(x, y, z), ax); return { x: eye.cx + (eye.f * a) / Math.max(0.1, d), y: eye.cy - (eye.f * b) / Math.max(0.1, d), d }; };
   const who = people.map((p) => { const a = seen(p.x, p.y, p.z), b = seen(p.x, p.y + p.h, p.z), w = (eye.f * p.h * 0.26) / Math.max(0.1, a.d); return { x0: a.x - w, x1: a.x + w, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y), d: a.d }; }).filter((q) => q.d > 0.5 && q.x1 > 0 && q.x0 < W && q.y1 > 0 && q.y0 < 1920);
   const used = new Set(people.map((p) => p.on)), things = [...s.near.children.filter((o) => o.userData.prop), ...(cut.eyes.every((e) => Math.abs(e.yaw) < 12 && e.pitch < 12) ? [] : [...pieces].filter(([id]) => !used.has(id)).map(([, q]) => q.o))];
+  // (from behind the back wall, what is built into it is gone with it)
+  const behind = new Set(eye.eye[2] < -WALL ? [...pieces.values()].filter((q) => q.depth > WALL - 0.8).map((q) => q.o) : []);
   for (const o of things) {
     o.visible = true; box.setFromObject(o); if (box.isEmpty()) continue; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, d0 = 1e9, d1 = -1e9; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) { const q = seen(x, y, z); d0 = Math.min(d0, q.d); d1 = Math.max(d1, q.d); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
-    if (d1 < 0) continue; const mid = (d0 + d1) / 2, wide = Math.max(0, Math.min(W, x1) - Math.max(0, x0)) * Math.max(0, Math.min(1920, y1) - Math.max(0, y0));
+    if (d1 < 0) continue; if (behind.has(o)) { o.visible = false; continue; } const mid = (d0 + d1) / 2, wide = Math.max(0, Math.min(W, x1) - Math.max(0, x0)) * Math.max(0, Math.min(1920, y1) - Math.max(0, y0));
     // over somebody, or a wall of it at the lens
     o.visible = !(d0 < 1.2 || (wide > W * 1920 * 0.22 && who.every((q) => mid < q.d)) || who.some((q) => mid < q.d - 0.4 && Math.min(x1, q.x1) - Math.max(x0, q.x0) > (q.x1 - q.x0) * 0.12 && Math.min(y1, q.y1) - Math.max(y0, q.y0) > (q.y1 - q.y0) * 0.3));
   }
@@ -569,9 +592,9 @@ function thrift(e: Engine, people: { n: Actor3; z: number; x: number }[]) {
     if (top.userData.who) continue; top.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || !(m.userData.cast ??= m.castShadow)) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere!).applyMatrix4(m.matrixWorld); m.castShadow = ball.radius > 0.9 && people.some((p) => ball.distanceToPoint(at3.set(p.x, 2, p.z)) < 2.4); });
   }
   for (const p of people) p.n.face.root.traverse((q) => { q.castShadow = false; });
-  // of the passers-by the two nearest
+  // of the passers-by the two nearest, in a crowd the nearest
   const passers = e.stage.children.filter((o) => !o.userData.who).flatMap((o) => { const l: THREE.SkinnedMesh[] = []; o.traverse((q) => { if ((q as THREE.SkinnedMesh).isSkinnedMesh) l.push(q as THREE.SkinnedMesh); }); return l.length ? [{ o, l, z: at3.setFromMatrixPosition(l[0].matrixWorld).z }] : []; }).sort((a, b) => b.z - a.z);
-  passers.forEach((p, i) => { p.o.traverse((q) => { if ((q as THREE.Mesh).isMesh && !p.l.includes(q as THREE.SkinnedMesh)) q.castShadow = false; }); for (const m of p.l) m.castShadow = (m.userData.cast ??= m.castShadow) && i < 2; });
+  passers.forEach((p, i) => { p.o.traverse((q) => { if ((q as THREE.Mesh).isMesh && !p.l.includes(q as THREE.SkinnedMesh)) q.castShadow = false; }); for (const m of p.l) m.castShadow = (m.userData.cast ??= m.castShadow) && i < (passers.length > 6 ? 1 : 2); });
 }
 /** a spill pressed onto the chest: a few flat pats of brown clay and two drips, lying on whatever is worn there */
 function stainOn(e: Engine, look: Look3, f: ReturnType<typeof solve>): THREE.Object3D {
