@@ -19,6 +19,8 @@ const DEV: StateKey[] = [...SOLID, "on"];
 const LIGHT: StateKey[] = ["lit", "broken", "dirty", "wear", "wet"];
 const CLOTH: StateKey[] = ["folded", "wet", "dirty", "wear", "burning", "broken"];
 const PAPER: StateKey[] = ["open", "folded", "wet", "dirty", "wear", "burning", "broken"];
+const EAT: StateKey[] = ["dirty", "wet"];
+const FIRE: StateKey[] = ["wet"];
 const VEH: StateKey[] = ["on", "broken", "burning", "wet", "dirty", "wear", "folded"];
 
 type Row = [id: string, en: string, bn: string, aka: string, family: PropFamily, kind: string, foot: PropFoot, hold: string | null, states: StateKey[], tags: string, extra?: Partial<PropDef>];
@@ -278,6 +280,49 @@ export const PROPS: PropDef[] = R([
   ["spectacles", "spectacles", "চশমা", "glasses|spectacles|chashma|chosma|চশমা|specs", "wearable", "spectacles", "body", "card", ["broken"], "old teacher reading", { years: { from: 1300 } }],
   ["wristwatch", "wristwatch", "হাতঘড়ি", "watch|wristwatch|hatghori|হাতঘড়ি", "wearable", "wristwatch", "body", "card", ["broken", "wear"], "time office", { years: { from: 1910 } }],
   ["helmet", "helmet", "হেলমেট", "helmet|helmate|হেলমেট", "wearable", "helmet", "body", "flask", ["broken", "dirty", "wear"], "road motorbike safety", { years: { from: 1950 } }],
+  // ── things of any country (build/world.ts) ──
+  ["pizza_box", "pizza box", "পিজার বাক্স", "pizza box|box of pizza", "food", "pizza_box", "hand", "tray", EAT, "food"],
+  ["pizza_slice", "slice of pizza", "পিজার টুকরা", "slice of pizza|pizza|পিজা|pizza slice", "food", "pizza_slice", "hand", "money", EAT, "food"],
+  ["burger", "burger", "বার্গার", "burger|hamburger|cheeseburger", "food", "burger", "hand", "money", EAT, "food"],
+  ["sandwich", "sandwich", "স্যান্ডউইচ", "sandwich|toastie", "food", "sandwich", "hand", "money", EAT, "food"],
+  ["pie", "pie", "পাই", "pie|apple pie|cherry pie", "food", "pie", "table", "tray", EAT, "food"],
+  ["pancakes", "pancakes", "প্যানকেক", "pancakes|stack of pancakes|pancake", "food", "pancakes", "table", "tray", EAT, "food breakfast"],
+  ["cereal_box", "cereal box", "সিরিয়ালের বাক্স", "cereal box|cereal|box of cereal", "food", "cereal_box", "table", "flask", EAT, "food breakfast"],
+  ["takeaway_cup", "takeaway cup", "কাগজের কাপ", "takeaway cup|paper cup|to-go cup|takeaway coffee", "vessel", "takeaway_cup", "hand", "cup", SOLID, "drink street"],
+  ["lunch_box", "lunch box with a handle", "লাঞ্চ বক্স", "lunch box with a handle|lunchbox", "container", "lunch_box", "hand", "bag", SOLID, "school food"],
+  ["toaster", "toaster", "টোস্টার", "toaster", "electronics", "toaster", "table", null, SOLID, "kitchen"],
+  ["microwave", "microwave", "মাইক্রোওয়েভ", "microwave|microwave oven", "electronics", "microwave", "table", null, SOLID, "kitchen"],
+  ["vacuum", "vacuum cleaner", "ভ্যাকুয়াম ক্লিনার", "vacuum cleaner|vacuum|hoover", "electronics", "vacuum", "ground", "pole", SOLID, "cleaning"],
+  ["skateboard", "skateboard", "স্কেটবোর্ড", "skateboard", "toy", "skateboard", "ground", "file", SOLID, "sport street"],
+  ["surfboard", "surfboard", "সার্ফবোর্ড", "surfboard|surf board", "toy", "surfboard", "ground", "pole", SOLID, "sport beach"],
+  ["basketball", "basketball", "বাস্কেটবল", "basketball", "toy", "basketball", "hand", "flask", SOLID, "sport"],
+  ["baseball_bat", "baseball bat", "বেসবল ব্যাট", "baseball bat", "toy", "baseball_bat", "hand", "lathi", SOLID, "sport"],
+  ["tennis_racket", "tennis racket", "টেনিস র‍্যাকেট", "tennis racket|racket|racquet|badminton racket", "toy", "tennis_racket", "hand", "lathi", SOLID, "sport"],
+  ["rugby_ball", "rugby ball", "রাগবি বল", "rugby ball|american football", "toy", "rugby_ball", "hand", "flask", SOLID, "sport"],
+  ["golf_club", "golf club", "গলফ ক্লাব", "golf club", "toy", "golf_club", "hand", "lathi", SOLID, "sport"],
+  ["sleeping_bag", "sleeping bag", "স্লিপিং ব্যাগ", "sleeping bag", "cloth", "sleeping_bag", "ground", "trunk", SOLID, "travel camping"],
+  ["sledge", "sledge", "স্লেজ", "sledge|sled|toboggan", "toy", "sledge", "ground", "bag", SOLID, "snow"],
+  ["pumpkin", "pumpkin", "মিষ্টি কুমড়া", "pumpkin|kumra|jack-o-lantern", "nature", "pumpkin", "ground", "trunk", SOLID, "food autumn"],
+  ["party_hat", "party hat", "পার্টি টুপি", "party hat|birthday hat", "wearable", "party_hat", "hand", "money", SOLID, "party"],
+  ["trolley", "shopping trolley", "শপিং ট্রলি", "shopping trolley|shopping cart|trolley", "container", "trolley", "ground", null, SOLID, "shop"],
+  ["game_controller", "game controller", "গেম কন্ট্রোলার", "game controller|gamepad|joystick", "electronics", "game_controller", "hand", "phone", SOLID, "play"],
+  ["skis", "skis", "স্কি", "skis|pair of skis", "toy", "skis", "ground", "pole", SOLID, "sport snow"],
+  ["trophy", "trophy", "ট্রফি", "trophy|winner's cup|gold cup", "container", "trophy", "hand", "lamp", SOLID, "sport celebration"],
+  ["swim_ring", "swimming ring", "সাঁতারের টিউব", "swimming ring|rubber ring|life ring|lifebuoy", "toy", "swim_ring", "hand", "bag", SOLID, "beach water"],
+  ["ticket", "ticket", "টিকিট", "ticket|tickets", "paper", "ticket", "hand", "card", SOLID, "travel"],
+  ["whistle", "whistle", "হুইসেল", "whistle|referee's whistle", "instrument", "whistle", "hand", "whistle", SOLID, "sport police"],
+  ["clipboard", "clipboard", "ক্লিপবোর্ড", "clipboard", "paper", "clipboard", "hand", "clipboard", SOLID, "office"],
+  ["bin_bag", "bin bag", "ময়লার ব্যাগ", "bin bag|garbage bag|trash bag|rubbish bag", "container", "bin_bag", "hand", "bag", SOLID, "cleaning"],
+  ["garden_hose", "garden hose", "বাগানের পাইপ", "garden hose|hose|water hose", "tool", "garden_hose", "ground", "pole", SOLID, "garden water"],
+  ["tent", "tent", "তাঁবু", "tent|camping tent", "container", "tent", "ground", null, SOLID, "camping"],
+  ["campfire", "campfire", "ক্যাম্পফায়ার", "campfire|bonfire|camp fire", "light", "campfire", "ground", null, FIRE, "camping"],
+  ["air_tank", "air tank", "অক্সিজেন সিলিন্ডার", "air tank|oxygen tank|oxygen cylinder|scuba tank", "tool", "air_tank", "ground", "bag", SOLID, "sea space"],
+  ["diving_mask", "diving mask", "ডুবুরির মুখোশ", "diving mask|snorkel|snorkel mask|swimming goggles", "wearable", "diving_mask", "hand", "money", SOLID, "sea"],
+  ["space_helmet", "space helmet", "মহাকাশের হেলমেট", "space helmet|astronaut helmet|astronaut's helmet", "wearable", "space_helmet", "hand", "trunk", SOLID, "space"],
+  ["harness", "climbing harness", "নিরাপত্তা বেল্ট", "climbing harness|safety harness|harness", "wearable", "harness", "hand", "bag", SOLID, "climb"],
+  ["telescope", "telescope", "টেলিস্কোপ", "telescope|দূরবীন", "tool", "telescope", "ground", null, SOLID, "science night"],
+  ["test_tube", "test tube", "টেস্টটিউব", "test tube|test tubes", "medical", "test_tube", "hand", "pen", SOLID, "science"],
+  ["flippers", "flippers", "সাঁতারের পাখনা", "flippers|swim fins", "wearable", "flippers", "hand", "bag", SOLID, "sea"],
 ]);
 
 /** Generic words that mean whichever object of that kind the era had (MASTER §3.1, 05 Key finding 7). Ordered newest first. */

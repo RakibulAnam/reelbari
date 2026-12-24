@@ -1,6 +1,6 @@
 import React from "react";
 import { clamp, mix } from "../light";
-import { f1, ol, optN, optS, ri, rv, type Ctx, type PartDef } from "./kit";
+import { f1, ol, optN, optS, ri, rv, type Ctx, type PartArt } from "./kit";
 import type { PartUse } from "../types";
 
 /**
@@ -29,18 +29,18 @@ function cloud(u: PartUse, c: Ctx, w: number, h: number, fill: string, under: st
 /** clouds drift slowly; each cloud wraps around the stage's width */
 const drift = (u: PartUse, c: Ctx, speed: number) => { const span = 1080 + 700; const x = ((u.x + 350 + c.frame * speed * (1 + c.L.wx.wind * 4) * (0.6 + u.v)) % span + span) % span - 350; return x - u.x; };
 
-export const SKY_PARTS: PartDef[] = [
+export const SKY_PARTS: PartArt[] = [
   {
-    id: "sky_dome", cls: "A", layer: "sky", name: { en: "sky", bn: "আকাশ" }, tags: ["sky"], size: [1080, 1300], strip: true,
-    says: "the sky gradient for the hour and weather (drawn by every outdoor place)",
+    id: "sky_dome", cls: "A", layer: "sky", name: { en: "sky" /* আকাশ */ }, tags: ["sky"], size: [1080, 1300], strip: true,
+    /* the sky gradient for the hour and weather (drawn by every outdoor place) */
     draw: (u, c) => {
       const h = optN(u, "h", 1300), id = `${c.uid}sky${Math.round(u.v * 1e6)}`;
       return <g><defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.L.top} /><stop offset="0.72" stopColor={mix(c.L.top, c.L.low, 0.75)} /><stop offset="1" stopColor={c.L.low} /></linearGradient></defs><rect x={-(u.w ?? 1080) / 2 - 400} y={-h} width={(u.w ?? 1080) + 800} height={h + 80} fill={`url(#${id})`} /></g>;
     },
   },
   {
-    id: "sun", cls: "A", layer: "sky", name: { en: "sun", bn: "সূর্য" }, tags: ["sky", "light"], size: [180, 180],
-    says: "the sun: rises, sinks and reddens with the hour; hidden by heavy cloud",
+    id: "sun", cls: "A", layer: "sky", name: { en: "sun" /* সূর্য */ }, tags: ["sky", "light"], size: [180, 180],
+    /* the sun: rises, sinks and reddens with the hour; hidden by heavy cloud */
     draw: (u, c) => {
       const up = c.L.day.sun, vis = clamp(up * 4) * (1 - c.L.wx.cloud * 0.8);
       if (vis < 0.04) return null;
@@ -49,8 +49,8 @@ export const SKY_PARTS: PartDef[] = [
     },
   },
   {
-    id: "moon", cls: "A", layer: "sky", name: { en: "moon", bn: "চাঁদ" }, tags: ["sky", "night", "light"], size: [150, 150],
-    says: "the moon at night: phase full, half or crescent (Eid)",
+    id: "moon", cls: "A", layer: "sky", name: { en: "moon" /* চাঁদ */ }, tags: ["sky", "night", "light"], size: [150, 150],
+    /* the moon at night: phase full, half or crescent (Eid) */
     draw: (u, c) => {
       const vis = clamp((c.L.dark - 0.35) * 3) * clamp(c.L.day.moon * 3 + 0.3) * (1 - c.L.wx.cloud * 0.6);
       if (vis < 0.04) return null;
@@ -60,8 +60,8 @@ export const SKY_PARTS: PartDef[] = [
     },
   },
   {
-    id: "stars", cls: "A", layer: "sky", name: { en: "stars", bn: "তারা" }, tags: ["sky", "night"], size: [1080, 900], strip: true,
-    says: "a field of twinkling stars; only when it is dark and clear",
+    id: "stars", cls: "A", layer: "sky", name: { en: "stars" /* তারা */ }, tags: ["sky", "night"], size: [1080, 900], strip: true,
+    /* a field of twinkling stars; only when it is dark and clear */
     draw: (u, c) => {
       const vis = clamp((c.L.dark - 0.45) * 2.5) * (1 - c.L.wx.cloud * 0.85);
       if (vis < 0.04) return null;
@@ -70,23 +70,23 @@ export const SKY_PARTS: PartDef[] = [
     },
   },
   {
-    id: "cloud_cumulus", cls: "A", layer: "sky", name: { en: "white cloud", bn: "সাদা মেঘ" }, tags: ["sky", "cloud"], size: [320, 120],
-    says: "a fair-weather cloud that drifts",
+    id: "cloud_cumulus", cls: "A", layer: "sky", name: { en: "white cloud" /* সাদা মেঘ */ }, tags: ["sky", "cloud"], size: [320, 120],
+    /* a fair-weather cloud that drifts */
     draw: (u, c) => <g transform={`translate(${f1(drift(u, c, 0.3))} 0)`}>{cloud(u, c, 300 + rv(u, "w") * 140, 100, c.L.wx.grey > 0.3 ? "#c4c8cf" : "#ffffff", c.L.wx.grey > 0.3 ? "#9aa0ab" : "#dfe8f2", ri(u, "n", 3, 5))}</g>,
   },
   {
-    id: "cloud_monsoon", cls: "A", layer: "sky", name: { en: "monsoon cloud", bn: "বর্ষার মেঘ" }, tags: ["sky", "cloud", "rain"], size: [520, 220],
-    says: "a heavy dark monsoon cloud",
+    id: "cloud_monsoon", cls: "A", layer: "sky", name: { en: "monsoon cloud" /* বর্ষার মেঘ */ }, tags: ["sky", "cloud", "rain"], size: [520, 220],
+    /* a heavy dark monsoon cloud */
     draw: (u, c) => <g transform={`translate(${f1(drift(u, c, 0.18))} 0)`}>{cloud(u, c, 520, 190, "#7d8794", "#545d6b", 6)}</g>,
   },
   {
-    id: "cloud_wisp", cls: "A", layer: "sky", name: { en: "wispy cloud", bn: "পেঁজা মেঘ" }, tags: ["sky", "cloud"], size: [420, 40],
-    says: "thin streaks of high cloud (sharat's clear blue sky)",
+    id: "cloud_wisp", cls: "A", layer: "sky", name: { en: "wispy cloud" /* পেঁজা মেঘ */ }, tags: ["sky", "cloud"], size: [420, 40],
+    /* thin streaks of high cloud (sharat's clear blue sky) */
     draw: (u, c) => <g transform={`translate(${f1(drift(u, c, 0.15))} 0)`} fill={c.c("#ffffff")} opacity={0.8}>{[0, 1, 2].map((i) => <rect key={i} x={-200 + i * 40 + rv(u, i) * 60} y={i * 22} width={260 + rv(u, `w${i}`) * 140} height={12} rx={6} />)}</g>,
   },
   {
-    id: "cloud_anvil", cls: "A", layer: "sky", name: { en: "nor'wester storm cloud", bn: "কালবৈশাখীর মেঘ" }, tags: ["sky", "cloud", "storm"], size: [900, 420],
-    says: "the dark anvil cloud of a kalboishakhi storm",
+    id: "cloud_anvil", cls: "A", layer: "sky", name: { en: "nor'wester storm cloud" /* কালবৈশাখীর মেঘ */ }, tags: ["sky", "cloud", "storm"], size: [900, 420],
+    /* the dark anvil cloud of a kalboishakhi storm */
     draw: (u, c) => (
       <g transform={`translate(${f1(drift(u, c, 0.08))} 0)`}>
         <path d="M-480 0 Q-420 -140 -260 -170 Q-200 -330 0 -350 Q220 -340 300 -190 Q470 -170 500 0 Z" fill={c.c("#3c4250")} />
@@ -95,13 +95,13 @@ export const SKY_PARTS: PartDef[] = [
     ),
   },
   {
-    id: "fog_bank", cls: "A", layer: "sky", name: { en: "fog bank", bn: "কুয়াশা" }, tags: ["fog", "winter", "horror"], size: [1080, 220], strip: true,
-    says: "a low bank of mist along the horizon (winter mornings, horror nights)",
+    id: "fog_bank", cls: "A", layer: "sky", name: { en: "fog bank" /* কুয়াশা */ }, tags: ["fog", "winter", "horror"], size: [1080, 220], strip: true,
+    /* a low bank of mist along the horizon (winter mornings, horror nights) */
     draw: (u, c) => { const w = (u.w ?? 1080) + 600; return <g opacity={0.75}>{[0, 1, 2].map((i) => <ellipse key={i} cx={f1(((i * 380 + c.frame * 0.4) % w) - w / 2)} cy={-40 - i * 30} rx={520} ry={70 + i * 16} fill={mix(c.L.low, "#f2f4f6", 0.55)} opacity={0.55} />)}</g>; },
   },
   {
-    id: "birds", cls: "A", layer: "sky", name: { en: "flock of birds", bn: "পাখির ঝাঁক" }, tags: ["sky", "life"], size: [260, 80],
-    says: "a few birds flapping across the sky (by day)",
+    id: "birds", cls: "A", layer: "sky", name: { en: "flock of birds" /* পাখির ঝাঁক */ }, tags: ["sky", "life"], size: [260, 80],
+    /* a few birds flapping across the sky (by day) */
     draw: (u, c) => {
       if (c.L.dark > 0.6) return null;
       const span = 1500, x = ((c.frame * (2 + u.v * 2) + u.v * span) % span) - 700 - u.x;
@@ -109,18 +109,18 @@ export const SKY_PARTS: PartDef[] = [
     },
   },
   {
-    id: "kite", cls: "A", layer: "sky", name: { en: "paper kite (ghuri)", bn: "ঘুড়ি" }, tags: ["sky", "festive", "shakrain", "play"], size: [90, 220],
-    says: "a paper kite on a string, dancing in the wind (Shakrain, rooftops)",
+    id: "kite", cls: "A", layer: "sky", name: { en: "paper kite (ghuri)" /* ঘুড়ি */ }, tags: ["sky", "festive", "shakrain", "play"], size: [90, 220],
+    /* a paper kite on a string, dancing in the wind (Shakrain, rooftops) */
     draw: (u, c) => { const a = sway(u, c); const col = ["#e8413c", "#f2b632", "#3f8fd8", "#2fae6a"][ri(u, "c", 0, 3)]; return <g transform={`rotate(${f1(a)})`}><path d="M0 -60 L40 0 L0 70 L-40 0 Z" fill={c.c(col)} {...ol(c, 0.6)} /><path d="M-40 0 H40 M0 -60 V70" stroke={c.c("#ffffff")} strokeWidth={3} /><path d={`M0 70 q${f1(20 + a * 2)} 40 0 80 q-20 40 ${f1(10 - a)} 80`} fill="none" stroke={c.c("#ffffff")} strokeWidth={3} /></g>; },
   },
   {
-    id: "plane", cls: "A", layer: "sky", name: { en: "aeroplane", bn: "বিমান" }, tags: ["sky", "modern"], years: { from: 1950 }, size: [120, 40],
-    says: "a small aeroplane crossing high up, with a trail",
+    id: "plane", cls: "A", layer: "sky", name: { en: "aeroplane" /* বিমান */ }, tags: ["sky", "modern"], years: { from: 1950 }, size: [120, 40],
+    /* a small aeroplane crossing high up, with a trail */
     draw: (u, c) => { const x = ((c.frame * 3 + u.v * 1400) % 1600) - 800 - u.x; return <g transform={`translate(${f1(x)} 0)`}><path d="M-300 6 H-40" stroke={c.c("#ffffff")} strokeWidth={6} opacity={0.6} /><path d="M-40 0 H40 Q55 4 40 8 H-40 Z M-6 2 L-24 -18 H-12 L12 2 Z M-36 2 L-44 -12 H-36 L-28 2 Z" fill={c.c("#f4f4f8")} /></g>; },
   },
   {
-    id: "rainbow", cls: "A", layer: "sky", name: { en: "rainbow", bn: "রংধনু" }, tags: ["sky", "after_rain"], size: [900, 450],
-    says: "a rainbow after the rain",
+    id: "rainbow", cls: "A", layer: "sky", name: { en: "rainbow" /* রংধনু */ }, tags: ["sky", "after_rain"], size: [900, 450],
+    /* a rainbow after the rain */
     draw: (u, c) => c.L.dark > 0.4 ? null : <g opacity={0.55} fill="none" strokeWidth={22}>{["#e84a3c", "#f2a23a", "#f6dc4a", "#5cc15a", "#3f8fd8", "#7a5ad0"].map((col, i) => <path key={i} d={`M${-440 + i * 20} 0 A${440 - i * 20} ${440 - i * 20} 0 0 1 ${440 - i * 20} 0`} stroke={col} />)}</g>,
   },
 ];
@@ -154,43 +154,43 @@ const farWindows = (u: PartUse, c: Ctx, x: number, top: number, bw: number, bh: 
   return <g key={key}>{out}</g>;
 };
 
-export const FAR_PARTS: PartDef[] = [
+export const FAR_PARTS: PartArt[] = [
   {
-    id: "treeline_village", cls: "B", layer: "far", name: { en: "village treeline", bn: "গ্রামের গাছের সারি" }, tags: ["village", "trees"], size: [1080, 260], strip: true,
-    says: "a far line of mango and jackfruit crowns with coconut palms poking out",
+    id: "treeline_village", cls: "B", layer: "far", name: { en: "village treeline" /* গ্রামের গাছের সারি */ }, tags: ["village", "trees"], size: [1080, 260], strip: true,
+    /* a far line of mango and jackfruit crowns with coconut palms poking out */
     draw: (u, c) => {
       const w = u.w ?? 1080, n = ri(u, "palms", 3, 6);
       return <g><path d={ridge(u, w, 90, 90, 70, "t")} fill={c.c(c.pal.farB)} />{[...Array(n)].map((_, i) => farPalm((rv(u, `px${i}`) - 0.5) * w, 220 + rv(u, `ph${i}`) * 120, `p${i}`, c.c(c.pal.farB), (rv(u, `pl${i}`) - 0.5) * 50))}<path d={ridge(u, w, 40, 60, 90, "s")} fill={c.c(c.pal.farA)} /></g>;
     },
   },
   {
-    id: "field_horizon", cls: "B", layer: "far", name: { en: "flat field horizon", bn: "মাঠের দিগন্ত" }, tags: ["field", "flat"], size: [1080, 80], strip: true,
-    says: "a flat horizon of fields with tiny far trees",
+    id: "field_horizon", cls: "B", layer: "far", name: { en: "flat field horizon" /* মাঠের দিগন্ত */ }, tags: ["field", "flat"], size: [1080, 80], strip: true,
+    /* a flat horizon of fields with tiny far trees */
     draw: (u, c) => { const w = u.w ?? 1080; return <g><rect x={-w / 2 - 20} y={-26} width={w + 40} height={46} fill={c.c(c.pal.farA)} />{[...Array(9)].map((_, i) => { const x = (rv(u, `x${i}`) - 0.5) * w, r = 14 + rv(u, `r${i}`) * 22; return <g key={i} fill={c.c(c.pal.farB)}><circle cx={f1(x)} cy={f1(-26 - r * 0.8)} r={f1(r)} /><rect x={f1(x - 3)} y={f1(-26 - r * 0.2)} width={6} height={f1(r * 0.4)} /></g>; })}{farPalm((u.v - 0.5) * w * 0.8, 120, "fp", c.c(c.pal.farB), 14)}</g>; },
   },
   {
-    id: "river_far_bank", cls: "B", layer: "far", name: { en: "far river bank", bn: "নদীর ওপার" }, tags: ["river", "water"], size: [1080, 120], strip: true,
-    says: "the low far bank across a wide river: a thin strip of trees and huts",
+    id: "river_far_bank", cls: "B", layer: "far", name: { en: "far river bank" /* নদীর ওপার */ }, tags: ["river", "water"], size: [1080, 120], strip: true,
+    /* the low far bank across a wide river: a thin strip of trees and huts */
     draw: (u, c) => { const w = u.w ?? 1080; return <g><path d={ridge(u, w, 18, 40, 60, "b")} fill={c.c(c.pal.farB)} />{[...Array(3)].map((_, i) => { const x = (rv(u, `h${i}`) - 0.5) * w; return <g key={i} fill={c.c(mix(c.pal.farB, "#b48a60", 0.4))}><rect x={f1(x)} y={-44} width={34} height={26} /><path d={`M${f1(x - 6)} -44 L${f1(x + 17)} -62 L${f1(x + 40)} -44 Z`} /></g>; })}{farPalm((u.v - 0.3) * w * 0.6, 90, "fp", c.c(c.pal.farB), 10)}</g>; },
   },
   {
-    id: "sea_horizon", cls: "B", layer: "far", name: { en: "sea horizon", bn: "সমুদ্রের দিগন্ত" }, tags: ["sea", "water", "beach"], size: [1080, 40], strip: true,
-    says: "the straight line of the open sea, with a far ship",
+    id: "sea_horizon", cls: "B", layer: "far", name: { en: "sea horizon" /* সমুদ্রের দিগন্ত */ }, tags: ["sea", "water", "beach"], size: [1080, 40], strip: true,
+    /* the straight line of the open sea, with a far ship */
     draw: (u, c) => { const w = u.w ?? 1080, x = ((c.frame * 0.25 + u.v * 900) % (w + 200)) - w / 2 - 100; return <g><rect x={-w / 2 - 20} y={-8} width={w + 40} height={30} fill={c.c(mix(c.pal.water, "#1c4a7a", 0.4))} /><g transform={`translate(${f1(x)} -8)`} fill={c.c("#3a3f4a")}><path d="M-40 0 L40 0 L30 -14 H-34 Z" /><rect x={-10} y={-32} width={16} height={18} /></g></g>; },
   },
   {
-    id: "hills_low", cls: "B", layer: "far", name: { en: "low hills", bn: "টিলা" }, tags: ["hills", "sylhet", "chittagong"], size: [1080, 360], strip: true,
-    says: "two ranges of rolling hills, the nearer one greener",
+    id: "hills_low", cls: "B", layer: "far", name: { en: "low hills" /* টিলা */ }, tags: ["hills", "sylhet", "chittagong"], size: [1080, 360], strip: true,
+    /* two ranges of rolling hills, the nearer one greener */
     draw: (u, c) => { const w = u.w ?? 1080; return <g><path d={ridge(u, w, 200, 160, 260, "h1")} fill={c.c(mix(c.pal.farB, "#6a7aa0", 0.35))} /><path d={ridge(u, w, 90, 120, 200, "h2")} fill={c.c(c.pal.farB)} /></g>; },
   },
   {
-    id: "hills_tea", cls: "B", layer: "far", name: { en: "tea garden hills", bn: "চা বাগানের টিলা" }, tags: ["hills", "tea", "sylhet"], size: [1080, 300], strip: true,
-    says: "hills combed with rows of tea bushes and a few shade trees",
+    id: "hills_tea", cls: "B", layer: "far", name: { en: "tea garden hills" /* চা বাগানের টিলা */ }, tags: ["hills", "tea", "sylhet"], size: [1080, 300], strip: true,
+    /* hills combed with rows of tea bushes and a few shade trees */
     draw: (u, c) => { const w = u.w ?? 1080; return <g><path d={ridge(u, w, 160, 120, 240, "t")} fill={c.c(mix(c.pal.leaf, "#3a6a40", 0.4))} />{[...Array(7)].map((_, i) => <path key={i} d={`M${-w / 2 - 20} ${-20 - i * 26} Q0 ${-60 - i * 30 - rv(u, `r${i}`) * 30} ${w / 2 + 20} ${-24 - i * 24}`} fill="none" stroke={c.c(mix(c.pal.leaf, "#9ad070", 0.3))} strokeWidth={6} opacity={0.7} />)}{[...Array(4)].map((_, i) => { const x = (rv(u, `x${i}`) - 0.5) * w; return <g key={`t${i}`} fill={c.c("#3c5a3a")}><rect x={f1(x - 3)} y={-150} width={6} height={60} /><ellipse cx={f1(x)} cy={-160} rx={46} ry={18} /></g>; })}</g>; },
   },
   {
-    id: "skyline_modern", cls: "B", layer: "far", name: { en: "Dhaka skyline", bn: "ঢাকার আকাশরেখা" }, tags: ["city", "dhaka", "modern"], years: { from: 1985 }, swap: "skyline_old", size: [1080, 600], strip: true,
-    says: "a modern city skyline of towers; windows light up at night",
+    id: "skyline_modern", cls: "B", layer: "far", name: { en: "Dhaka skyline" /* ঢাকার আকাশরেখা */ }, tags: ["city", "dhaka", "modern"], years: { from: 1985 }, swap: "skyline_old", size: [1080, 600], strip: true,
+    /* a modern city skyline of towers; windows light up at night */
     draw: (u, c) => {
       const w = u.w ?? 1080, out: React.ReactNode[] = [];
       let x = -w / 2 - 40, i = 0;
@@ -203,8 +203,8 @@ export const FAR_PARTS: PartDef[] = [
     },
   },
   {
-    id: "skyline_old", cls: "B", layer: "far", name: { en: "old town roofs", bn: "পুরান ঢাকার ছাদ" }, tags: ["city", "old_dhaka", "town"], size: [1080, 340], strip: true,
-    says: "a dense jumble of low old buildings with water tanks and a dome or two",
+    id: "skyline_old", cls: "B", layer: "far", name: { en: "old town roofs" /* পুরান ঢাকার ছাদ */ }, tags: ["city", "old_dhaka", "town"], size: [1080, 340], strip: true,
+    /* a dense jumble of low old buildings with water tanks and a dome or two */
     draw: (u, c) => {
       const w = u.w ?? 1080, out: React.ReactNode[] = [];
       let x = -w / 2 - 30, i = 0;
@@ -217,24 +217,24 @@ export const FAR_PARTS: PartDef[] = [
     },
   },
   {
-    id: "skyline_domes", cls: "B", layer: "far", name: { en: "domes and minarets", bn: "গম্বুজ ও মিনার" }, tags: ["city", "mosque", "old_dhaka"], size: [1080, 420], strip: true,
-    says: "low roofs with mosque domes and minarets rising among them",
+    id: "skyline_domes", cls: "B", layer: "far", name: { en: "domes and minarets" /* গম্বুজ ও মিনার */ }, tags: ["city", "mosque", "old_dhaka"], size: [1080, 420], strip: true,
+    /* low roofs with mosque domes and minarets rising among them */
     draw: (u, c) => {
       const w = u.w ?? 1080, col = c.c(mix(c.pal.farB, "#d8d0c0", 0.25));
       return <g fill={col}><path d={ridge(u, w, 70, 40, 80, "r")} />{[...Array(2)].map((_, i) => { const x = (rv(u, `m${i}`) - 0.5) * w * 0.8; return <g key={i} transform={`translate(${f1(x)} 0)`}><rect x={-70} y={-140} width={140} height={150} /><path d="M-60 -140 Q-60 -230 0 -250 Q60 -230 60 -140 Z" /><rect x={-3} y={-280} width={6} height={32} /><rect x={86} y={-330} width={24} height={340} /><path d="M82 -330 L98 -370 L114 -330 Z" /><rect x={-110} y={-300} width={22} height={310} /><path d="M-114 -300 L-99 -336 L-84 -300 Z" /></g>; })}</g>;
     },
   },
   {
-    id: "skyline_colonial", cls: "B", layer: "far", name: { en: "colonial town", bn: "ঔপনিবেশিক শহর" }, tags: ["city", "colonial", "history"], years: { from: 1780 }, size: [1080, 380], strip: true,
-    says: "red-brick colonial buildings with pediments and a clock tower",
+    id: "skyline_colonial", cls: "B", layer: "far", name: { en: "colonial town" /* ঔপনিবেশিক শহর */ }, tags: ["city", "colonial", "history"], years: { from: 1780 }, size: [1080, 380], strip: true,
+    /* red-brick colonial buildings with pediments and a clock tower */
     draw: (u, c) => {
       const w = u.w ?? 1080, col = c.c(mix(c.pal.brick, c.pal.farB, 0.4)), x0 = (u.v - 0.5) * w * 0.6;
       return <g fill={col}><path d={ridge(u, w, 110, 30, 140, "c")} />{[-1, 1].map((s) => <g key={s} transform={`translate(${f1(x0 + s * 260)} 0)`}><rect x={-120} y={-200} width={240} height={210} /><path d="M-130 -200 L0 -260 L130 -200 Z" /></g>)}<g transform={`translate(${f1(x0)} 0)`}><rect x={-40} y={-360} width={80} height={370} /><path d="M-48 -360 L0 -420 L48 -360 Z" /><circle cx={0} cy={-310} r={24} fill={c.c("#f4ecd8")} /></g></g>;
     },
   },
   {
-    id: "skyline_future", cls: "B", layer: "far", name: { en: "future city", bn: "ভবিষ্যতের শহর" }, tags: ["city", "future", "scifi"], years: { from: 2040 }, size: [1080, 760], strip: true,
-    says: "very tall slim towers with neon edges and a sky-train line",
+    id: "skyline_future", cls: "B", layer: "far", name: { en: "future city" /* ভবিষ্যতের শহর */ }, tags: ["city", "future", "scifi"], years: { from: 2040 }, size: [1080, 760], strip: true,
+    /* very tall slim towers with neon edges and a sky-train line */
     draw: (u, c) => {
       const w = u.w ?? 1080, out: React.ReactNode[] = [];
       for (let i = 0, x = -w / 2 - 20; x < w / 2 + 20; i++) { const bw = 50 + rv(u, `w${i}`) * 60, bh = 360 + rv(u, `h${i}`) * 420; out.push(<g key={i}><path d={`M${f1(x)} 20 V${f1(-bh + 30)} L${f1(x + bw / 2)} ${f1(-bh)} L${f1(x + bw)} ${f1(-bh + 30)} V20 Z`} fill={c.c(mix(c.pal.farB, "#3a3f6a", 0.5))} /><path d={`M${f1(x + 4)} 0 V${f1(-bh + 34)}`} stroke={c.glow(i % 2 ? "#5ef0ff" : "#ff5ec8")} strokeWidth={4} opacity={0.5 + c.L.dark * 0.5} /></g>); x += bw + 14; }
@@ -242,8 +242,8 @@ export const FAR_PARTS: PartDef[] = [
     },
   },
   {
-    id: "jungle_canopy", cls: "B", layer: "far", name: { en: "forest canopy", bn: "বনের চূড়া" }, tags: ["forest", "jungle", "sundarbans"], size: [1080, 420], strip: true,
-    says: "a deep forest of big round crowns, layered",
+    id: "jungle_canopy", cls: "B", layer: "far", name: { en: "forest canopy" /* বনের চূড়া */ }, tags: ["forest", "jungle", "sundarbans"], size: [1080, 420], strip: true,
+    /* a deep forest of big round crowns, layered */
     draw: (u, c) => { const w = u.w ?? 1080; return <g><path d={ridge(u, w, 260, 140, 120, "j1")} fill={c.c(mix(c.pal.farB, "#2a4a3a", 0.4))} /><path d={ridge(u, w, 150, 120, 100, "j2")} fill={c.c(c.pal.farB)} /><path d={ridge(u, w, 60, 70, 90, "j3")} fill={c.c(c.pal.farA)} /></g>; },
   },
 ];

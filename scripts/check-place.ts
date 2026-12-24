@@ -19,6 +19,9 @@ import {
 import { placeRecords, placeKit } from "../src/remotion/kit/places";
 import { recordProblems } from "../src/remotion/kit/record";
 import { recipeFor } from "../src/lib/studio/sets";
+import { ANY_IDS, recipeOf } from "../src/remotion/place/recipes";
+import { BY_NATURE, bareId, landIn, placeWord, thingsIn, withThings } from "../src/remotion/place/words";
+import { THING_IDS, setThing } from "../src/remotion/place/things";
 
 let failed = 0;
 const ok = (cond: unknown, what: string) => { console.log(`${cond ? "ok  " : "FAIL"} ${what}`); if (!cond) failed++; };
@@ -27,8 +30,9 @@ const partsOf = (p: PlacePlan) => p.layers.flatMap((l) => l.items.map((u) => u.p
 const where = (p: PlacePlan, id: string) => p.layers.flatMap((l) => l.items).filter((u) => u.part === id).map((u) => `${u.x},${u.y},${u.s}`);
 
 // ───────────── 1. recipes and parts ─────────────
-const groups = RECIPES.reduce<Record<string, number>>((m, r) => ({ ...m, [r.group]: (m[r.group] ?? 0) + 1 }), {});
-ok(RECIPES.filter((r) => r.group !== "filter").length === 39, `39 P0 recipes (${RECIPES.length - 1})`);
+const home = RECIPES.filter((r) => !ANY_IDS.includes(r.id));
+const groups = home.reduce<Record<string, number>>((m, r) => ({ ...m, [r.group]: (m[r.group] ?? 0) + 1 }), {});
+ok(home.filter((r) => r.group !== "filter").length === 39 && ANY_IDS.length >= 30, `39 P0 recipes and ${ANY_IDS.length} of any country (${RECIPES.length - 1})`);
 ok(groups.natural === 4 && groups.built === 11 && groups.interior === 15 && groups.vehicle === 5 && groups.fantasy === 4 && groups.filter === 1, `groups 4/11/15/5/4 + filter: ${JSON.stringify(groups)}`);
 for (const must of ["river", "beach", "forest", "field", "village_yard", "dhaka_street", "tea_stall", "bazaar", "school_yard", "ghat", "lockup", "launch_cabin", "classroom", "office", "kitchen_village", "kitchen_modern", "bedroom_city", "bedroom_village", "memory_flashback"]) ok(RECIPES.some((r) => r.id === must), `recipe ${must}`);
 ok(new Set(RECIPES.map((r) => r.id)).size === RECIPES.length, "recipe ids are unique");
@@ -95,7 +99,7 @@ const p1 = placePlanForSet(set, { seed: 9, index: 0 }), p2 = placePlanForSet(set
 ok(!!p1 && p1 === p2 && fp(p1) !== fp(p3!), "a set's plan is memoised per seed and differs per reel");
 ok(Math.abs((p1?.mods.hour ?? 0) - 18) < 0.01, "a set's light gives the place its hour");
 ok(recipeFor({ id: "p", name: "Rahim's tea stall", kind: "street", indoor: false, time: "evening", backdrop: "city", pieces: [] }, []).id === "tea_stall", "the studio picks tea_stall from a place name");
-ok(recipeFor({ id: "p", name: "Bedroom", kind: "bedroom", indoor: true, time: "night", backdrop: "none", pieces: [] }, []).id === "bedroom_city", "the studio falls back on the place kind");
+ok(recipeFor({ id: "p", name: "Bedroom", kind: "bedroom", indoor: true, time: "night", backdrop: "none", pieces: [] }, []).id === "home_bedroom" && recipeFor({ id: "p", name: "শোবার ঘর", kind: "bedroom", indoor: true, time: "night", backdrop: "none", pieces: [] }, []).id === "bedroom_city", "the studio falls back on the place kind, in the story's own country");
 
 // ───────────── 6. drawing: every recipe × style × hour ─────────────
 let drawn = 0, bad: string[] = [];
@@ -126,6 +130,23 @@ ok(!placeKit().query({ kind: "decal", era: "folk_timeless" }).some((r) => r.ref 
 for (const junk of [null, undefined, 42, "", "   ", {}, [], { recipe: 7 }, { recipe: "nope", weather: {}, season: 3 }, "x".repeat(5000)]) noThrow(`placeFor(${JSON.stringify(junk)?.slice(0, 30)})`, () => placeFor(junk, { seed: NaN as number, timeOfDay: "teatime", travel: Infinity }));
 noThrow("readPlaceSpec junk", () => [null, 5, [], { id: {} }, { text: 9 }, "??"].forEach((j) => readPlaceSpec(j)));
 noThrow("PlaceLayer with a broken plan", () => renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PlaceLayer, { plan: { ...placeFor("river"), layers: [{ name: "mid", depth: 0.5, items: [{ part: "nope", x: 1, y: 1, s: 1, v: 0.5 }] }] } as PlacePlan, frame: 0 }))));
+
+// ───────────── 9. places of any country, described places, the things in them ─────────────
+const LOCAL = /village|bamboo|banana|paddy|haystack|mosque|minaret|tin\b|house_(?:tin|thatch|beda|mud)|rickshaw|cng|nouka|tubewell|bokul|krishno|shapla|alpona|pukur|banyan|coconut|kolshi|treeline/;
+const sampled = (id: string) => [1, 2, 3, 4, 5, 6].flatMap((seed) => partsOf(placeFor(id, { seed })));
+const badAny = ANY_IDS.flatMap((id) => sampled(id).filter((p) => LOCAL.test(p)).map((p) => `${id}:${p}`));
+ok(!badAny.length, `no village part in ${ANY_IDS.length} places of any country${badAny.length ? `; ${[...new Set(badAny)].slice(0, 8).join(", ")}` : ""}`);
+ok(ANY_IDS.every((id) => sampled(id).every((p) => PARTS[p])), "every part of them exists");
+const WHERE: [string, string][] = [["on the moon", "moon"], ["under the sea", "under_water"], ["a rocket launch pad", "launch_pad"], ["football stadium", "stadium"], ["basketball court", "court"], ["deck of a ship", "deck"], ["a cave", "cave"]];
+for (const [say, key] of WHERE) { const w = placeWord(say, true), id = w && bareId(w.is, BY_NATURE[w.key]), parts = id ? sampled(id) : []; ok(w?.key === key && parts.length && !parts.some((p) => LOCAL.test(p)) && !/\bcity_|village/.test(id!), `"${say}" is ${id}`); }
+ok(THING_IDS.length >= 100 && THING_IDS.every((id) => setThing(id)!.solids.length && setThing(id)!.solids.every((q) => [q.x, q.y, q.z, q.w, q.h, q.d].every(Number.isFinite))), `${THING_IDS.length} things of solids`);
+const NAMED: [string, string][] = [["a coral reef near an old shipwreck", "reef,wreck"], ["the silver lander stands behind them", "lander"], ["they wait at the bus stop in the rain", "bus_shelter"], ["গ্রামের বাঁশের সাঁকো", "pole_bridge"], ["দূরে একটা বাতিঘর", "lighthouse"], ["they pitched a tent by the campfire", "tent,campfire"]];
+for (const [say, want] of NAMED) ok(thingsIn(say).join() === want, `"${say}" has ${thingsIn(say).join() || "nothing"}`);
+ok(!thingsIn("a red tent", "tent1 a red tent").length, "what stands there already is not put there twice");
+const long = withThings("dhaka_street", ["bus_shelter", "nothing_like_it", "bench"]); ok(recipeOf(long)?.outdoor && sampled(long).includes("bus_shelter") && long.length <= 120, `${long} is the street with its shelter`);
+ok(JSON.stringify([landIn("a salt flat under far mountains"), landIn("an oil rig in the ocean")]) === '[{"shell":"open","ground":"sand","horizon":"mountains"},{"shell":"open","ground":"metal","horizon":"sea"}]', "an unknown open place gets its ground and horizon from its words");
+const setIn = (name: string, kind: string, indoor: boolean, country?: string) => recipeFor({ id: "p", name, kind, indoor, time: "day", backdrop: "none", pieces: [] } as never, [], undefined, country).id;
+ok(setIn("Kitchen", "kitchen", true) === "home_kitchen" && setIn("Kitchen", "kitchen", true, "bd") === "kitchen_modern" && /street/.test(setIn("Street", "street", false, "us")), "a kitchen or a street stands in the story's own country");
 
 console.log(failed ? `\n${failed} FAILED` : "\nall place checks passed");
 process.exit(failed ? 1 : 0);

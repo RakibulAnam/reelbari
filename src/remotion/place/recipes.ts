@@ -1,3 +1,4 @@
+import { bareRecipe, describedRecipe, thingSlots, type Bare } from "./bare";
 import type { BasePalette, Condition, Culture, LayerName, PlaceGroup, PlaceMods, Season, Wealth } from "./types";
 
 /**
@@ -94,12 +95,12 @@ const IN_DEPTH = { sky: 0.9, far: 0.92, mid: 0.95, ground: 1, near: 1, framers: 
 const wallBits = (from: string[], n: [number, number] = [1, 3]): Slot => S(from, { n, x: [0.06, 0.94], y: [F - 900, F - 640], s: [0.9, 1.1], gap: true });
 
 // ───────────── the recipes ─────────────
-export const RECIPES: Recipe[] = [
+const COMPOSED: Omit<Recipe, "says">[] = [
   // ══ natural (4) ══
   {
     id: "river", name: { en: "river bank", bn: "নদীর পাড়" }, group: "natural", outdoor: true, tags: ["water", "river", "lake", "pond"],
     words: ["river", "riverbank", "lake", "pond", "padma", "meghna", "jamuna", "haor", "beel", "water", "নদী", "নদীর", "পুকুর", "বিল", "হাওর", "লেক", "পদ্মা", "মেঘনা", "যমুনা"],
-    says: "a wide river (or lake, or pond by seed and words) with the far bank, boats, hyacinth, and a near bank of grass or sand",
+    /* a wide river (or lake, or pond by seed and words) with the far bank, boats, hyacinth, and a near bank of grass or sand */
     layers: {
       sky: SKY([FOG, WINTER_FOG]),
       far: [far(["river_far_bank", "treeline_village", "field_horizon"])],
@@ -112,7 +113,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "beach", name: { en: "beach", bn: "সমুদ্র সৈকত" }, group: "natural", outdoor: true, tags: ["sea", "beach", "coast", "travel"],
     words: ["beach", "sea", "ocean", "coast", "cox", "kuakata", "shore", "সমুদ্র", "সৈকত", "কক্সবাজার", "কুয়াকাটা", "সাগর"],
-    says: "the open sea to a straight horizon, surf on the sand, jhau trees and beach umbrellas",
+    /* the open sea to a straight horizon, surf on the sand, jhau trees and beach umbrellas */
     defaults: { season: "sheet" },
     layers: {
       sky: SKY(),
@@ -126,7 +127,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "forest", name: { en: "forest or bamboo grove", bn: "বন / বাঁশঝাড়" }, group: "natural", outdoor: true, tags: ["forest", "jungle", "grove", "horror"],
     words: ["forest", "jungle", "woods", "grove", "bamboo", "sundarbans", "বন", "জঙ্গল", "বাঁশঝাড়", "সুন্দরবন", "অরণ্য"],
-    says: "a deep forest: layered canopy, bamboo clumps and big trees, leaf litter, light through gaps",
+    /* a deep forest: layered canopy, bamboo clumps and big trees, leaf litter, light through gaps */
     layers: {
       sky: SKY([FOG]),
       far: [far(["jungle_canopy"])],
@@ -140,7 +141,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "field", name: { en: "paddy field", bn: "ধানক্ষেত" }, group: "natural", outdoor: true, tags: ["field", "village", "farm", "rice", "mustard"],
     words: ["field", "paddy", "rice field", "farm", "mustard", "crop", "harvest", "ক্ষেত", "ধানক্ষেত", "মাঠ", "সরিষা", "ফসল", "জমি"],
-    says: "paddy (or mustard in winter) to the horizon, a far treeline with palms, a scarecrow, egrets",
+    /* paddy (or mustard in winter) to the horizon, a far treeline with palms, a scarecrow, egrets */
     layers: {
       sky: SKY([FOG, WINTER_FOG]),
       far: [far(["treeline_village", "field_horizon"])],
@@ -153,7 +154,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "village_yard", name: { en: "village homestead yard (uthan)", bn: "গ্রামের উঠান" }, group: "built", outdoor: true, tags: ["village", "home", "family"],
     words: ["village", "yard", "courtyard", "homestead", "uthan", "bari", "গ্রাম", "উঠান", "উঠোন", "বাড়ি", "গ্রামের বাড়ি", "আঙিনা"],
-    says: "a swept courtyard with houses on two sides (tin, thatch or bamboo mat), a pond corner, trees, a clay stove, a clothesline, hens",
+    /* a swept courtyard with houses on two sides (tin, thatch or bamboo mat), a pond corner, trees, a clay stove, a clothesline, hens */
     layers: {
       sky: SKY([WINTER_FOG, FOG]),
       far: [far(["treeline_village"])],
@@ -171,7 +172,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "village_path", name: { en: "village path", bn: "গ্রামের পথ" }, group: "built", outdoor: true, tags: ["village", "road", "travel"],
     words: ["village road", "path", "lane", "mud road", "kacha", "পথ", "মেঠোপথ", "কাঁচা রাস্তা", "গ্রামের রাস্তা", "আল"],
-    says: "an earth road between trees and fields, a bicycle or a van, cows walking home at dusk",
+    /* an earth road between trees and fields, a bicycle or a van, cows walking home at dusk */
     layers: {
       sky: SKY([WINTER_FOG, FOG]),
       far: [far(["treeline_village", "field_horizon"])],
@@ -184,7 +185,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "dhaka_street", name: { en: "Dhaka street", bn: "ঢাকার রাস্তা" }, group: "built", outdoor: true, tags: ["city", "street", "traffic", "dhaka"],
     words: ["street", "road", "city", "dhaka", "traffic", "footpath", "intersection", "bus stand", "রাস্তা", "শহর", "ঢাকা", "সড়ক", "মোড়", "ফুটপাত", "জ্যাম"],
-    says: "a city road with a footpath, apartment blocks with shops below, wires, lamp posts, parked rickshaws and CNGs, a skyline",
+    /* a city road with a footpath, apartment blocks with shops below, wires, lamp posts, parked rickshaws and CNGs, a skyline */
     layers: {
       sky: SKY([FOG]),
       far: [far(["skyline_modern", "skyline_old"])],
@@ -196,7 +197,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "old_dhaka_lane", name: { en: "old Dhaka lane", bn: "পুরান ঢাকার গলি" }, group: "built", outdoor: true, tags: ["city", "old_dhaka", "lane", "history"],
     words: ["old dhaka", "puran dhaka", "lane", "alley", "goli", "পুরান ঢাকা", "গলি", "পুরনো ঢাকা", "চকবাজার", "শাঁখারী"],
-    says: "a narrow lane between tall old facades with arched windows and iron balconies, a wire tangle overhead, rickshaws, brick paving",
+    /* a narrow lane between tall old facades with arched windows and iron balconies, a wire tangle overhead, rickshaws, brick paving */
     layers: {
       sky: SKY(),
       far: [far(["skyline_domes", "skyline_old"])],
@@ -209,7 +210,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "tea_stall", name: { en: "tea stall corner", bn: "চায়ের দোকান" }, group: "built", outdoor: true, tags: ["tea", "adda", "street", "village", "bazaar"],
     words: ["tea stall", "tea shop", "cha", "tong", "adda", "চায়ের দোকান", "চা", "টং", "আড্ডা", "চায়ের টং"],
-    says: "a tiny tea stall with its awning, kettle and biscuit jars, benches, a tree, the road or the village behind",
+    /* a tiny tea stall with its awning, kettle and biscuit jars, benches, a tree, the road or the village behind */
     layers: {
       sky: SKY([WINTER_FOG]),
       far: [far(["treeline_village", "skyline_old", "skyline_modern"])],
@@ -221,7 +222,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "bazaar", name: { en: "bazaar / haat", bn: "বাজার / হাট" }, group: "built", outdoor: true, tags: ["market", "bazaar", "haat", "crowd"],
     words: ["bazaar", "bazar", "market", "haat", "fish market", "vegetable", "বাজার", "হাট", "মাছের বাজার", "কাঁচাবাজার", "আড়ত"],
-    says: "rows of tarp-roofed stalls with heaps of vegetables and fish, sacks, hanging bulbs in the evening, a crowd behind",
+    /* rows of tarp-roofed stalls with heaps of vegetables and fish, sacks, hanging bulbs in the evening, a crowd behind */
     defaults: { crowd: "busy" },
     layers: {
       sky: SKY(),
@@ -235,7 +236,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "school_yard", name: { en: "school yard", bn: "স্কুলের মাঠ" }, group: "built", outdoor: true, tags: ["school", "students", "sports"],
     words: ["school yard", "school ground", "school field", "playground", "assembly", "sports day", "স্কুলের মাঠ", "স্কুল", "বিদ্যালয়", "খেলার মাঠ", "সমাবেশ"],
-    says: "a single-storey school with a veranda and flag pole behind a grass field, a tube well, trees",
+    /* a single-storey school with a veranda and flag pole behind a grass field, a tube well, trees */
     layers: {
       sky: SKY([WINTER_FOG]),
       far: [far(["treeline_village", "skyline_old"])],
@@ -248,7 +249,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "ghat", name: { en: "river or pond ghat", bn: "ঘাট" }, group: "built", outdoor: true, tags: ["water", "ghat", "pond", "river", "village"],
     words: ["ghat", "river ghat", "jetty", "pier", "steps", "pond ghat", "landing", "ঘাট", "পুকুরঘাট", "নদীর ঘাট", "শান বাঁধানো ঘাট", "লঞ্চঘাট"],
-    says: "steps or a bamboo jetty down to the water, moored boats, women washing, trees leaning over",
+    /* steps or a bamboo jetty down to the water, moored boats, women washing, trees leaning over */
     layers: {
       sky: SKY([WINTER_FOG, FOG]),
       far: [far(["river_far_bank", "treeline_village"])],
@@ -261,7 +262,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "rooftop", name: { en: "city rooftop", bn: "ছাদ" }, group: "built", outdoor: true, tags: ["rooftop", "city", "romance", "kites"],
     words: ["rooftop", "roof", "terrace", "chhad", "ছাদ", "ছাদে", "ছাদের"],
-    says: "a flat roof behind a parapet: the city beyond, a water tank, a clothesline, flower pots, a dish, kites in winter",
+    /* a flat roof behind a parapet: the city beyond, a water tank, a clothesline, flower pots, a dish, kites in winter */
     layers: {
       sky: SKY([S("kite", { n: [1, 3], x: [0.1, 0.9], y: [160, 560], when: { season: ["sheet"] } }), S("kite", { p: 0.3, x: [0.1, 0.9], y: [180, 500] })]),
       far: [far(["skyline_modern", "skyline_old", "skyline_domes"], { y: F - 120 })],
@@ -274,7 +275,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "mosque_yard", name: { en: "mosque courtyard", bn: "মসজিদের প্রাঙ্গণ" }, group: "built", outdoor: true, tags: ["mosque", "religious", "eid", "village"],
     words: ["mosque", "masjid", "eid prayer", "eidgah", "jummah", "মসজিদ", "ঈদগাহ", "জুম্মা", "ঈদের নামাজ"],
-    says: "a mosque front with a dome and minarets across a paved courtyard, trees, a quiet street (a place only: no comic or horror action)",
+    /* a mosque front with a dome and minarets across a paved courtyard, trees, a quiet street (a place only: no comic or horror action) */
     layers: {
       sky: SKY([S("moon", { x: [0.7, 0.8], y: 240, o: { phase: "crescent" }, when: { condition: ["eid"] } })]),
       far: [far(["treeline_village", "skyline_old"])],
@@ -287,7 +288,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "banyan_spot", name: { en: "under the banyan (bot-tola)", bn: "বটতলা" }, group: "built", outdoor: true, tags: ["village", "meeting", "salish", "horror"],
     words: ["banyan", "bot tola", "bottola", "village meeting", "salish", "বটতলা", "বটগাছ", "সালিশ", "বট গাছের নিচে"],
-    says: "a huge banyan with hanging roots and a mud platform round it, the village around: elders' meetings by day, ghosts by night",
+    /* a huge banyan with hanging roots and a mud platform round it, the village around: elders' meetings by day, ghosts by night */
     layers: {
       sky: SKY([FOG, WINTER_FOG]),
       far: [far(["treeline_village", "field_horizon"])],
@@ -301,7 +302,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "bedroom_village", name: { en: "village bedroom", bn: "গ্রামের শোবার ঘর" }, group: "interior", outdoor: false, tags: ["home", "bedroom", "village"],
     words: ["village bedroom", "village room", "mud house room", "গ্রামের ঘর", "মাটির ঘর", "শোবার ঘর গ্রাম"],
-    says: "a room of mud or tin with a wooden khaat, a tin trunk, a clothes rail, a kupi lamp and a calendar",
+    /* a room of mud or tin with a wooden khaat, a tin trunk, a clothes rail, a kupi lamp and a calendar */
     depth: IN_DEPTH, defaults: { wealth: "poor" },
     layers: {
       ...SHELL(["wall_mud", "wall_bamboo", "wall_tin"], ["floor_clay", "floor_red_cement"], ["ceiling_tin", "ceiling_thatch"]),
@@ -312,7 +313,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "bedroom_city", name: { en: "city bedroom", bn: "শহরের শোবার ঘর" }, group: "interior", outdoor: false, tags: ["home", "bedroom", "city", "student"],
     words: ["bedroom", "my room", "room", "flat", "apartment room", "শোবার ঘর", "রুম", "আমার ঘর", "বেডরুম"],
-    says: "a plastered city bedroom: grilled window on the city, a steel almirah, a study table, a ceiling fan, a tube light",
+    /* a plastered city bedroom: grilled window on the city, a steel almirah, a study table, a ceiling fan, a tube light */
     depth: IN_DEPTH,
     layers: {
       ...SHELL(["wall_plaster"], ["floor_tile", "floor_mosaic", "floor_red_cement"]),
@@ -323,7 +324,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "living_room", name: { en: "drawing room", bn: "বসার ঘর" }, group: "interior", outdoor: false, tags: ["home", "living", "guests", "family"],
     words: ["living room", "drawing room", "sitting room", "lounge", "বসার ঘর", "ড্রয়িং রুম", "বৈঠকখানা"],
-    says: "a middle-class drawing room: a sofa set with lace covers, a crockery showcase, a TV, photo frames and a wall clock",
+    /* a middle-class drawing room: a sofa set with lace covers, a crockery showcase, a TV, photo frames and a wall clock */
     depth: IN_DEPTH, defaults: { wealth: "middle" },
     layers: {
       ...SHELL(["wall_plaster"], ["floor_mosaic", "floor_tile", "floor_red_cement"]),
@@ -334,7 +335,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "kitchen_village", name: { en: "village kitchen", bn: "গ্রামের রান্নাঘর" }, group: "interior", outdoor: false, tags: ["kitchen", "village", "cooking"],
     words: ["village kitchen", "clay stove", "chula", "rannaghor", "রান্নাঘর", "চুলা", "মাটির চুলা", "হেঁশেল"],
-    says: "a smoke-darkened mud kitchen: a clay chula with a pot on the fire, firewood, kolshi, a low stool",
+    /* a smoke-darkened mud kitchen: a clay chula with a pot on the fire, firewood, kolshi, a low stool */
     depth: IN_DEPTH, defaults: { wealth: "poor" },
     layers: {
       ...SHELL(["wall_mud", "wall_bamboo"], ["floor_clay"], ["ceiling_thatch", "ceiling_tin"], [S("overlay_soot", { x: [0.25, 0.35], y: F, s: [1, 1] })]),
@@ -345,7 +346,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "kitchen_modern", name: { en: "city kitchen", bn: "শহরের রান্নাঘর" }, group: "interior", outdoor: false, tags: ["kitchen", "city", "cooking"],
     words: ["kitchen", "modern kitchen", "gas stove", "cooking", "রান্নাঘর শহর", "কিচেন", "গ্যাসের চুলা"],
-    says: "a tiled city kitchen: a counter with a gas stove, a pressure cooker, spice jars, a window grille",
+    /* a tiled city kitchen: a counter with a gas stove, a pressure cooker, spice jars, a window grille */
     depth: IN_DEPTH,
     layers: {
       ...SHELL(["wall_tile"], ["floor_tile"]),
@@ -355,7 +356,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "classroom", name: { en: "classroom", bn: "শ্রেণিকক্ষ" }, group: "interior", outdoor: false, tags: ["school", "classroom", "students", "teacher"],
     words: ["classroom", "class", "school room", "coaching", "lecture", "ক্লাস", "ক্লাসরুম", "শ্রেণিকক্ষ", "কোচিং", "পাঠশালা"],
-    says: "a Bangla school classroom: a blackboard with chalk sums, long wooden benches, a ceiling fan, a window on the playground",
+    /* a Bangla school classroom: a blackboard with chalk sums, long wooden benches, a ceiling fan, a window on the playground */
     depth: IN_DEPTH,
     layers: {
       ...SHELL(["wall_plaster"], ["floor_red_cement", "floor_mosaic"]),
@@ -366,7 +367,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "office", name: { en: "open office", bn: "অফিস" }, group: "interior", outdoor: false, tags: ["office", "work", "corporate"],
     words: ["office", "workplace", "cubicle", "desk job", "bank", "company", "অফিস", "কর্মস্থল", "ব্যাংক", "কোম্পানি"],
-    says: "an office floor: cubicle partitions with monitor glows, a glass window on the city, a water dispenser and notice board",
+    /* an office floor: cubicle partitions with monitor glows, a glass window on the city, a water dispenser and notice board */
     depth: IN_DEPTH,
     layers: {
       ...SHELL(["wall_plaster", "wall_concrete"], ["floor_tile", "floor_mosaic"]),
@@ -376,7 +377,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "boss_cabin", name: { en: "boss's cabin", bn: "বসের কেবিন" }, group: "interior", outdoor: false, tags: ["office", "boss", "rich"],
     words: ["boss", "manager", "cabin", "director", "chairman", "বস", "ম্যানেজার", "কেবিন", "পরিচালক", "চেয়ারম্যান"],
-    says: "a boss's cabin: wood panelling, a big desk and high leather chair, a window on the skyline, an award shelf",
+    /* a boss's cabin: wood panelling, a big desk and high leather chair, a window on the skyline, an award shelf */
     depth: IN_DEPTH, defaults: { wealth: "rich" },
     layers: {
       ...SHELL(["wall_wood", "wall_plaster"], ["floor_wood", "floor_carpet", "floor_tile"]),
@@ -387,7 +388,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "hospital_ward", name: { en: "hospital ward", bn: "হাসপাতালের ওয়ার্ড" }, group: "interior", outdoor: false, tags: ["hospital", "ward", "illness"],
     words: ["hospital", "ward", "clinic", "patient", "icu", "হাসপাতাল", "ওয়ার্ড", "ক্লিনিক", "রোগী"],
-    says: "a ward: tiled walls, a row of metal beds with white sheets, drip stands, a tube light, a notice board",
+    /* a ward: tiled walls, a row of metal beds with white sheets, drip stands, a tube light, a notice board */
     depth: IN_DEPTH,
     layers: {
       ...SHELL(["wall_tile"], ["floor_tile"]),
@@ -398,7 +399,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "grocery_shop", name: { en: "grocery shop (mudi dokan)", bn: "মুদি দোকান" }, group: "interior", outdoor: false, tags: ["shop", "grocery", "pharmacy"],
     words: ["grocery", "shop", "store", "mudi", "pharmacy", "dokan", "দোকান", "মুদি দোকান", "মুদির দোকান", "ফার্মেসি"],
-    says: "a small shop: a wall of shelves packed with jars, packets and tins, a counter with a scale, rice sacks, a bare bulb",
+    /* a small shop: a wall of shelves packed with jars, packets and tins, a counter with a scale, rice sacks, a bare bulb */
     depth: IN_DEPTH,
     layers: {
       ...SHELL(["wall_plaster", "wall_tin"], ["floor_red_cement", "floor_clay"]),
@@ -410,7 +411,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "tea_stall_inside", name: { en: "inside a tea stall / bhaat hotel", bn: "চায়ের দোকানের ভেতর" }, group: "interior", outdoor: false, tags: ["tea", "adda", "restaurant", "food"],
     words: ["inside tea stall", "hotel", "bhaat hotel", "restaurant", "cafe", "eatery", "হোটেল", "ভাতের হোটেল", "রেস্টুরেন্ট", "খাবার হোটেল"],
-    says: "inside a roadside tea stall or rice hotel: tin walls, a shelf of jars, benches, a TV showing cricket, a calendar",
+    /* inside a roadside tea stall or rice hotel: tin walls, a shelf of jars, benches, a TV showing cricket, a calendar */
     depth: IN_DEPTH,
     layers: {
       ...SHELL(["wall_tin", "wall_plaster"], ["floor_red_cement", "floor_clay"], ["ceiling_tin"]),
@@ -422,7 +423,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "wedding_hall", name: { en: "wedding hall", bn: "বিয়ের হল" }, group: "interior", outdoor: false, tags: ["wedding", "holud", "festive", "hall"],
     words: ["wedding", "biye", "holud", "gaye holud", "reception", "community centre", "বিয়ে", "বিয়েবাড়ি", "গায়ে হলুদ", "হলুদ", "বৌভাত", "কমিউনিটি সেন্টার"],
-    says: "a decorated hall: a flower-arched stage with a wedding sofa, fairy lights, rows of plastic chairs, a carpet (yellow holud or red wedding)",
+    /* a decorated hall: a flower-arched stage with a wedding sofa, fairy lights, rows of plastic chairs, a carpet (yellow holud or red wedding) */
     depth: IN_DEPTH, defaults: { condition: "wedding", hour: 20 },
     layers: {
       ...SHELL(["wall_plaster"], ["floor_carpet", "floor_tile"]),
@@ -435,7 +436,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "lockup", name: { en: "police lockup", bn: "থানার লকআপ" }, group: "interior", outdoor: false, tags: ["police", "lockup", "prison", "crime"],
     words: ["lockup", "jail", "prison", "cell", "police station", "thana", "হাজত", "লকআপ", "জেল", "থানা", "কারাগার"],
-    says: "a bare concrete cell: scratched tally marks, a high barred window, a tube light, iron bars across the front",
+    /* a bare concrete cell: scratched tally marks, a high barred window, a tube light, iron bars across the front */
     depth: IN_DEPTH, defaults: { condition: "worn" },
     layers: {
       ...SHELL(["wall_concrete"], ["floor_tile"], ["ceiling_concrete"]),
@@ -447,7 +448,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "launch_cabin", name: { en: "launch cabin", bn: "লঞ্চের কেবিন" }, group: "interior", outdoor: false, tags: ["launch", "boat", "river", "travel"],
     words: ["launch", "launch cabin", "ferry", "steamer", "ship cabin", "লঞ্চ", "লঞ্চের কেবিন", "স্টিমার", "ফেরি"],
-    says: "a river launch cabin: wood panelling, round portholes with the river sliding by, a bunk, a fan, a tube light",
+    /* a river launch cabin: wood panelling, round portholes with the river sliding by, a bunk, a fan, a tube light */
     depth: IN_DEPTH, travel: 1.5,
     layers: {
       ...SHELL(["wall_wood"], ["floor_deck"], ["ceiling_concrete"]),
@@ -458,7 +459,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "corridor", name: { en: "stairwell / corridor", bn: "সিঁড়িঘর / বারান্দা" }, group: "interior", outdoor: false, tags: ["corridor", "stairs", "apartment", "horror"],
     words: ["corridor", "hallway", "stairwell", "stairs", "landing", "verandah", "বারান্দা", "সিঁড়ি", "করিডোর", "সিঁড়িঘর"],
-    says: "an apartment stair landing or corridor: doors along the wall, a bare bulb, a window at the end, shoes outside a door",
+    /* an apartment stair landing or corridor: doors along the wall, a bare bulb, a window at the end, shoes outside a door */
     depth: IN_DEPTH,
     layers: {
       ...SHELL(["wall_plaster", "wall_concrete"], ["floor_mosaic", "floor_tile"]),
@@ -470,7 +471,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "bus_inside", name: { en: "inside a bus", bn: "বাসের ভেতর" }, group: "vehicle", outdoor: false, tags: ["bus", "travel", "journey", "vehicle"],
     words: ["bus", "inside bus", "bus ride", "coach", "journey", "বাস", "বাসের ভেতর", "বাসে", "লোকাল বাস"],
-    says: "inside a moving bus: a row of windows with the countryside or city sliding past, seat backs, a handrail",
+    /* inside a moving bus: a row of windows with the countryside or city sliding past, seat backs, a handrail */
     travel: 9, depth: { sky: 0.95, far: 0.95, mid: 0.97, ground: 1, near: 1, framers: 1.1 },
     layers: {
       far: [S("wall_plaster", { x: [0.5, 0.5], y: F, w: 1800, o: { col: "#d8dde0" } }), S("ceiling_concrete", { x: [0.5, 0.5], y: F, w: 1800 })],
@@ -485,7 +486,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "train_inside", name: { en: "inside a train", bn: "ট্রেনের কামরা" }, group: "vehicle", outdoor: false, tags: ["train", "travel", "journey", "vehicle"],
     words: ["train", "train carriage", "railway carriage", "train compartment", "inside train", "ট্রেন", "ট্রেনের", "ট্রেনের কামরা", "রেলগাড়ি", "কামরা"],
-    says: "inside a railway carriage: wooden walls, a row of windows with the dark country sliding past, a yellow lamp, wooden benches",
+    /* inside a railway carriage: wooden walls, a row of windows with the dark country sliding past, a yellow lamp, wooden benches */
     travel: 8, depth: { sky: 0.95, far: 0.95, mid: 0.97, ground: 1, near: 1, framers: 1.1 },
     layers: {
       far: [S("wall_wood", { x: [0.5, 0.5], y: F, w: 1800 }), S("ceiling_concrete", { x: [0.5, 0.5], y: F, w: 1800 })],
@@ -497,7 +498,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "rickshaw_ride", name: { en: "riding a rickshaw", bn: "রিকশায় চড়া" }, group: "vehicle", outdoor: true, tags: ["rickshaw", "travel", "romance", "city"],
     words: ["rickshaw", "riksha", "rickshaw ride", "রিকশা", "রিক্সা", "রিকশায়"],
-    says: "the street sliding past behind a rickshaw's passengers, framed by the painted hood and its fringe",
+    /* the street sliding past behind a rickshaw's passengers, framed by the painted hood and its fringe */
     travel: 4,
     layers: {
       sky: SKY(),
@@ -510,7 +511,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "cng_ride", name: { en: "riding a CNG", bn: "সিএনজিতে চড়া" }, group: "vehicle", outdoor: true, tags: ["cng", "travel", "city", "traffic"],
     words: ["cng", "auto rickshaw", "autorickshaw", "baby taxi", "tempo", "সিএনজি", "অটোরিকশা", "বেবি ট্যাক্সি"],
-    says: "the city through a CNG's green cage, traffic and buildings streaming by",
+    /* the city through a CNG's green cage, traffic and buildings streaming by */
     travel: 7, defaults: { year: 2024 },
     layers: {
       sky: SKY(),
@@ -523,7 +524,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "nouka", name: { en: "on a country boat", bn: "নৌকায়" }, group: "vehicle", outdoor: true, tags: ["boat", "river", "travel", "romance"],
     words: ["boat", "nouka", "country boat", "sail", "boatman", "rowing", "নৌকা", "নৌকায়", "মাঝি", "ডিঙি"],
-    says: "out on the river in a country boat: water all round, the far bank and other boats sliding past",
+    /* out on the river in a country boat: water all round, the far bank and other boats sliding past */
     travel: 1.2,
     layers: {
       sky: SKY([FOG, WINTER_FOG]),
@@ -537,7 +538,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "haunted_house", name: { en: "haunted zamindar house", bn: "ভূতের বাড়ি" }, group: "fantasy", outdoor: true, tags: ["horror", "ghost", "ruin", "night"],
     words: ["haunted", "haunted house", "ghost house", "bhuter bari", "rajbari", "zamindar", "mansion", "ভূতের বাড়ি", "রাজবাড়ি", "জমিদার বাড়ি", "পোড়োবাড়ি"],
-    says: "a crumbling zamindar mansion at night: creepers, broken windows, bare branches, fog and a full moon",
+    /* a crumbling zamindar mansion at night: creepers, broken windows, bare branches, fog and a full moon */
     defaults: { hour: 23.5, condition: "abandoned", weather: "fog" },
     layers: {
       sky: SKY([S("fog_bank", { x: [0.5, 0.5], y: F + 20, w: 1800 })]),
@@ -551,7 +552,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "horror_night", name: { en: "village at night (horror)", bn: "রাতের গ্রাম" }, group: "fantasy", outdoor: true, tags: ["horror", "ghost", "village", "night"],
     words: ["horror", "ghost", "night village", "spooky", "petni", "shakchunni", "aleya", "bhoot", "ভূত", "পেত্নী", "শাকচুন্নি", "আলেয়া", "রাতের গ্রাম", "ভৌতিক"],
-    says: "a homestead by a pond at night: a bamboo grove creaking, mist on the water, ghost-lights (aleya) drifting",
+    /* a homestead by a pond at night: a bamboo grove creaking, mist on the water, ghost-lights (aleya) drifting */
     defaults: { hour: 1, weather: "fog" },
     layers: {
       sky: SKY([S("fog_bank", { x: [0.5, 0.5], y: F + 30, w: 1800 })]),
@@ -565,7 +566,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "fairy_land", name: { en: "fairy land (pori-r desh)", bn: "পরীর দেশ" }, group: "fantasy", outdoor: true, tags: ["fantasy", "fairy", "folk", "magic"],
     words: ["fairy", "fairyland", "pori", "magic land", "kingdom", "rupkotha", "thakurmar jhuli", "পরী", "পরীর দেশ", "রূপকথা", "রাজ্য", "ঠাকুরমার ঝুলি"],
-    says: "a folk-tale land: a pastel palace on clouds, flowering trees, a lotus lake, sparkles in the air",
+    /* a folk-tale land: a pastel palace on clouds, flowering trees, a lotus lake, sparkles in the air */
     filter: "dream", defaults: { season: "boshonto", era: "folk_timeless" },
     layers: {
       sky: SKY([S("rainbow", { p: 0.5, x: [0.3, 0.7], y: F - 60, s: [0.9, 1.1] })]),
@@ -579,7 +580,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "abstract_void", name: { en: "abstract space (explainers)", bn: "বিমূর্ত পটভূমি" }, group: "fantasy", outdoor: false, tags: ["abstract", "explainer", "void"],
     words: ["abstract", "void", "explainer", "infographic", "blank", "studio", "বিমূর্ত", "ফাঁকা"],
-    says: "a clean colour field over a grid floor to an infinite horizon, for explainers and abstract moments",
+    /* a clean colour field over a grid floor to an infinite horizon, for explainers and abstract moments */
     depth: IN_DEPTH,
     layers: {
       far: [S("wall_plaster", { x: [0.5, 0.5], y: F, w: 1800 })],
@@ -591,10 +592,70 @@ export const RECIPES: Recipe[] = [
   {
     id: "memory_flashback", name: { en: "memory / flashback", bn: "স্মৃতি" }, group: "filter", outdoor: true, tags: ["memory", "flashback", "filter", "nostalgia"],
     words: ["memory", "flashback", "remember", "past", "childhood", "স্মৃতি", "ফ্ল্যাশব্যাক", "মনে পড়ে", "ছোটবেলা", "অতীত"],
-    says: "a filter over any place: sepia, soft and vignetted (give `base`, the place being remembered; a village yard by default)",
+    /* a filter over any place: sepia, soft and vignetted (give `base`, the place being remembered; a village yard by default) */
     filter: "memory", layers: {},
   },
 ];
 
+/** every recipe; the packs add theirs when a reel needs them */
+export const RECIPES: Recipe[] = COMPOSED.map((r) => ({ ...r, says: r.name.en }));
+
+// ───────────── places of any country ─────────────
+/**
+ * The ordinary places of a story that is not set in Bangladesh (sets.ts picks them by the story's country). One line:
+ *   id | name | নাম | tags | shell ground horizon | the things in it (bare.ts: "a/b" one of them, "?" or not, ".2" some) | wall part, floor part | wall colours | floor colours
+ * No country is drawn: no flag, no written sign, no house of one land only.
+ */
+const ANY = `
+home_living|living room|বসার ঘর|home living family|room planks wall|book_case couch fireplace/radiator armchair floor_lamp/house_plant sash_window picture round_clock?|wall_plaster floor_wood|#e9dfc9 #cfdcd2 #dfe3ea|#a87a50 #8f6844
+home_bedroom|bedroom|শোবার ঘর|home bedroom|room planks wall|wardrobe double_bed side_table radiator?/house_plant sash_window picture|wall_plaster floor_wood|#dfe6ee #eadfe0 #e6e2cf|#b9a68c #9fa9b4
+home_kitchen|kitchen|রান্নাঘর|home kitchen cooking|room tiles wall|fridge worktop cooker dining_table sash_window round_clock?|wall_plaster floor_tile|#e6ecdc #f0e6cf #dbe7ea|#d8d2c4 #c3b8a4
+home_bathroom|bathroom|গোসলখানা|home bathroom|room tiles wall|bath_tub wash_unit sash_window|wall_tile floor_tile|#d5e8ea #e6ece8|#c9d3d6
+home_hall|hallway|প্যাসেজ|home corridor stairs|corridor planks wall|panel_door side_table panel_door picture pendant|wall_plaster floor_wood|#e4dcc8 #d3ddd8|#9b7048
+suburb_street|street with houses|আবাসিক রাস্তা|street suburb home|open road sky|house.2 round_tree hedge mail_box picket_fence street_lamp?||#8fbf6a #7fb060
+city_street|city street|শহরের রাস্তা|street city traffic|open road city|flats shopfront/office_block street_lamp traffic_light bin parked_car?
+town_lane|old lane|পুরনো গলি|street town lane|open tiles sky|terrace.2 shopfront street_lamp bin?
+market_square|market square|বাজার চত্বর|market street town|open tiles city|shopfront.2 parasol.2 crates.2 fountain?
+cafe_diner|café|ক্যাফে|restaurant cafe food|room tiles wall|coffee_machine cafe_counter bistro_set/booth house_plant? menu_board wide_window pendant.2|wall_brick floor_wood|#e9d9bd #d8e2da|#8f6a48
+shop_aisle|shop|দোকান|shop store grocery|room tiles wall|shop_aisle till shop_aisle strip_light|wall_plaster floor_tile|#e9ecee|#d6dade
+school_room|classroom|শ্রেণিকক্ষ|school classroom students|room tiles wall|book_case? school_desks white_board wide_window round_clock strip_light|wall_plaster floor_tile|#e8e6d4 #d6e3e8|#c9bfa8 #b8c0c4
+school_hall|school corridor|স্কুলের করিডোর|school corridor|corridor tiles wall|locker_row panel_door locker_row round_clock strip_light|wall_plaster floor_tile|#e6e2cf|#c2c8cb
+school_front|school yard|স্কুলের মাঠ|school yard|open tiles sky|office_block bench round_tree picket_fence swing_set?
+gym_hall|gym|জিম|gym sports|room planks wall|wall_bars bleachers punch_bag strip_light.2|wall_brick floor_wood|#d8cbb4|#c08f58
+office_open|office|অফিস|office work|room tiles wall|desk_pair filing house_plant wide_window white_board? strip_light|wall_plaster floor_tile|#e3e8ea #ece7dc|#9aa6b0 #b4aa9c
+office_own|manager's office|ম্যানেজারের ঘর|office boss|room planks wall|book_case desk_pair house_plant wide_window picture|wall_wood floor_wood|#c9a57c|#7f5a3c
+clinic_ward|hospital ward|হাসপাতাল|hospital clinic ward|room tiles wall|monitor_stand exam_couch seat_row wide_window round_clock strip_light|wall_plaster floor_tile|#dcebe8 #e4ecf2|#cfd8da
+station_platform|station platform|স্টেশন|station train travel|open tiles sky|train_side bench bin street_lamp
+airport_gate|airport|বিমানবন্দর|airport travel|room tiles wall|seat_row house_plant seat_row wide_window departure_board strip_light|wall_plaster floor_tile|#dfe6ea|#aab4bb
+park_green|park|পার্ক|park garden|open grass forest|round_tree.2 bench fountain/swing_set/slide bin?
+meadow|open field|খোলা মাঠ|field farm|open grass hills|barn/windmill round_tree hedge?
+river_side|river bank|নদীর ধার|river water|open grass hills|foot_bridge round_tree rocks.2
+sea_beach|beach|সৈকত|beach sea coast|open sand sea|parasol guard_chair/surfboards deck_chair palm?
+pine_woods|woods|বন|forest woods|open grass forest|pine.3 round_tree rocks.2 log_cabin?
+country_road|country road|গ্রামীণ রাস্তা|road country|open road hills|signpost round_tree.2 hedge?||#9cc070 #8ab264
+flat_roof|roof|ছাদ|rooftop city|open tiles city|roof_shed crates bench?
+village_green|village|গ্রাম|village home|open grass hills|house round_tree.2 picket_fence
+village_kitchen_old|old village kitchen|গ্রামের পুরনো রান্নাঘর|village kitchen|room planks wall|worktop fireplace dining_table sash_window|wall_wood floor_wood|#d9c4a0|#8a6240
+party_hall|party hall|অনুষ্ঠানের হল|party wedding hall|room planks wall|dining_table bistro_set dining_table pendant.2|wall_plaster floor_wood|#efe2dc|#a87a50
+court_hall|court|আদালত|court law|room planks wall|bleachers judge_desk seat_row picture pendant|wall_wood floor_wood|#b98d62|#7a5638
+cell_room|cell|হাজত|police prison|room tiles wall|cell_bars|wall_brick floor_tile|#a9adb0|#8f959a
+bank_hall|bank|ব্যাংক|bank work|room tiles wall|till bank_vault seat_row round_clock strip_light|wall_plaster floor_tile|#e2e0d2|#c4c0b2
+garage_shop|garage|গ্যারেজ|garage workshop|room tiles wall|work_bench store_rack barrel strip_light|wall_brick floor_tile|#cfcabd|#9b9c9c
+store_house|warehouse|গুদাম|warehouse factory|room tiles wall|store_rack crates store_rack machine? strip_light.2|wall_brick floor_tile|#c4beb0|#a5a29a
+ship_cabin|ship's cabin|জাহাজের কেবিন|ship boat|cabin planks wall|hatch double_bed side_table round_port pipes|wall_wood floor_wood|#c79a68|#80583a`;
+const anyPlace = (line: string): Recipe => {
+  const [id, en, bn, tags, bare, things, parts = "", walls = "", floors = ""] = line.split("|"), [shell, land, horizon] = bare.split(" ") as [Bare["shell"], Bare["ground"], Bare["horizon"]], b = bareRecipe({ shell, ground: land, horizon }), more = thingSlots(things.split(" "), b.outdoor), [wall, floor] = parts.split(" "), l = b.layers, L = (v: string) => (v ? v.split(" ") : []);
+  if (id === "river_side") l.ground = [ground(["ground_water"], { shore: 0.62, kind: "river" })];
+  if (wall) l.far = [S(wall, { x: [0.5, 0.5], y: F, w: 1800 })]; if (floor) l.ground = [ground([floor])]; else if (land === "tiles" && b.outdoor) l.ground = [ground(["ground_footpath"])];
+  return { ...b, id, name: { en, bn }, group: b.outdoor ? "built" : "interior", tags: tags.split(" "), says: `${en}, in no particular country`, layers: { ...l, ...(b.outdoor ? { sky: SKY([FOG]) } : {}), far: [...(l.far ?? []), ...(more.far ?? [])], ...(more.mid ? { mid: more.mid } : {}), ...(more.near ? { near: more.near } : {}) }, defaults: { season: "sharat", culture: "global" }, pal: { ...b.pal, ...(walls ? { wall: L(walls) } : {}), ...(floors && b.outdoor ? { ground: L(floors), ground2: L(floors) } : floors ? { floor: L(floors), wood: L(floors) } : {}) } };
+};
+/** the ground, shell and horizon each of them was made on: a 3D stage asks (stage3d/set3.ts) */
+export const ANY_BARE: Record<string, Bare> = {};
+/** the ids of the places above */
+export const ANY_IDS: string[] = [];
+for (const line of ANY.trim().split("\n")) { const r = anyPlace(line), [shell, land, horizon] = line.split("|")[4].split(" "); ANY_BARE[r.id] = { shell, ground: land, horizon } as Bare; ANY_IDS.push(r.id); RECIPES.splice(RECIPES.length - 1, 0, r); }
+
 export const RECIPE_IDS = RECIPES.map((r) => r.id);
-export const recipeOf = (id: unknown): Recipe | undefined => (typeof id === "string" ? RECIPES.find((r) => r.id === id.trim().toLowerCase()) : undefined);
+const byId = (id: string): Recipe | undefined => RECIPES.find((r) => r.id === id);
+/** a composed place, or one written out in its id (bare.ts) */
+export const recipeOf = (id: unknown): Recipe | undefined => { if (typeof id !== "string") return undefined; const k = id.trim().toLowerCase(); return byId(k) ?? describedRecipe(k, byId); };

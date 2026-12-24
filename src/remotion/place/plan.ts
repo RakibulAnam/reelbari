@@ -3,7 +3,7 @@ import { hash32, rand } from "../stage/seed";
 import { mix, shade } from "./light";
 import { partOf, type PartDef } from "./parts";
 import { RECIPES, recipeOf, type Recipe, type Slot, type When } from "./recipes";
-import { bareOf, bareRecipe, matchRecipe, modsFromText } from "./words";
+import { matchRecipe, modsFromText } from "./match";
 
 export { matchRecipe, modsFromText };
 import {
@@ -218,7 +218,7 @@ function modExtras(recipe: Recipe, m: PlaceMods, have: (id: string) => boolean, 
   const add = (l: LayerName, s: Slot) => { (out[l] ??= []).push(s); };
   // a bare place stays bare: rain makes puddles on its ground, fog hangs in its air, and nothing grows there that nobody told
   if (recipe.tags.includes("bare")) {
-    if (recipe.outdoor && !/_stars$|_water_|_cloud_/.test(recipe.id)) { if (/^(?:rain|drizzle|storm)$/.test(m.weather)) add("ground", { from: ["puddles"], x: [0.25, 0.75], y: [F + 480, F + 600] }); if (m.weather === "fog") add("sky", { from: ["fog_bank"], x: [0.5, 0.5], y: F + 20, w: 1800 }); }
+    if (recipe.outdoor && !/^bare_[a-z]+_(?:(?:water|cloud|none)_|[a-z]+_stars)/.test(recipe.id)) { if (/^(?:rain|drizzle|storm)$/.test(m.weather)) add("ground", { from: ["puddles"], x: [0.25, 0.75], y: [F + 480, F + 600] }); if (m.weather === "fog") add("sky", { from: ["fog_bank"], x: [0.5, 0.5], y: F + 20, w: 1800 }); }
     return out;
   }
   const wet = m.weather === "rain" || m.weather === "drizzle" || m.weather === "storm";
@@ -237,7 +237,7 @@ function modExtras(recipe: Recipe, m: PlaceMods, have: (id: string) => boolean, 
   if (m.weather === "fog" && recipe.outdoor && !have("fog_bank")) add("sky", { from: ["fog_bank"], x: [0.5, 0.5], y: F + 20, w: 1800 });
   if (night && recipe.outdoor && (recipe.group === "natural" || recipe.id === "village_yard" || recipe.id === "village_path") && ["borsha", "sharat", "grishmo"].includes(m.season) && m.weather === "clear" && !have("fireflies")) add("near", { from: ["fireflies"], p: 0.6, x: [0.5, 0.5], y: F + 150 });
   // the season shows in what grows, not only in colour (02 §6.3): only in green places, a little each
-  const green = recipe.outdoor && (recipe.group === "natural" || recipe.tags.some((t) => ["village", "school", "ghat", "meeting"].includes(t)));
+  const green = recipe.outdoor && recipe.defaults?.culture !== "global" && (recipe.group === "natural" || recipe.tags.some((t) => ["village", "school", "ghat", "meeting"].includes(t)));
   if (green) {
     const SEASON_DRESS: Record<Season, Slot[]> = {
       grishmo: [{ from: ["krishnachura"], p: 0.8, edges: true, x: [0, 1], y: [F + 40, F + 60], s: [0.55, 0.65] }, { from: ["mango"], p: 0.5, edges: true, x: [0, 1], y: [F + 20, F + 40], s: [0.45, 0.55] }],
@@ -271,8 +271,8 @@ export function placeFor(what: unknown, opts: PlaceOpts = {}): PlacePlan {
   const spec = what && typeof what === "object" && !Array.isArray(what) ? (what as Record<string, unknown>) : undefined;
   const text = typeof what === "string" ? what : typeof spec?.text === "string" ? spec.text : "";
   const idRaw = typeof what === "string" ? what : typeof spec?.recipe === "string" ? spec.recipe : typeof spec?.id === "string" ? spec.id : "";
-  const idOf = idRaw.trim().toLowerCase().replace(/[\s-]+/g, "_"), bare = bareOf(idOf);
-  let recipe = recipeOf(idOf) ?? (bare && bareRecipe(bare));
+  const idOf = idRaw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  let recipe = recipeOf(idOf);
   let fromText = false;
   if (!recipe) {
     const m = matchRecipe(`${idRaw} ${text}`);

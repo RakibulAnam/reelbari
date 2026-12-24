@@ -10,6 +10,7 @@ import { BUILT, FAR, FLOATING, fin, type Mold, type Builder, ON_WALL, OPENINGS, 
 import { HOME } from "./home3";
 import { REGION_GROUND } from "./rides3";
 import { HOLES } from "./pieces3";
+import { GOES_ON, landOf, SET, SET_FAR, SET_HUNG, wallRow } from "./set3";
 import { at, depthAt, stand, WALL } from "./space3";
 import { grounded, laid, type Paving } from "./surface3";
 import { TOWN, TOWN_FAR } from "./town3";
@@ -56,8 +57,11 @@ export function setting3(o: Opts): Setting {
   const { set, plan } = o, indoor = o.ride ? false : plan ? !plan.outdoor : set.place === "room", L: PlaceLight | null = plan ? placeLight(o.weather ? { mods: { ...plan.mods, weather: o.weather as typeof plan.mods.weather } } : plan, o.hour ?? plan.mods.hour, o.weatherK) : null;
   const evening = set.light === "evening" ? 1 : 0, h = o.hour ?? plan?.mods.hour ?? 12, low = L ? Math.max(0, 1 - Math.abs(h - 17.9) / 2.2, 1 - Math.abs(h - 6.3) / 1.4) : evening, dark = indoor ? Math.max(o.dark, set.light === "lit" || (L?.lit ?? false) ? 0.7 : 0) : L ? Math.max(L.dark, o.dark * 0.8) : o.dark;
   const hour: Hour3 = { dark: Math.min(1, dark), low: Math.min(1, low), indoor, top: L?.top ?? (o.dark > 0.5 ? "#18235c" : evening ? "#e58a63" : "#5db2ee"), hor: L?.low ?? (o.dark > 0.5 ? "#34458f" : evening ? "#ffd29a" : "#d3eefa"), dull: L ? Math.min(1, L.wx.grey + L.wx.fog * 0.5) : 0, out: o.out, ...(o.lamp ? { lamp: true } : {}) };
+  const land = o.round && !o.ride ? landOf(plan) : null;
+  // a black sky over ground in full sun, and the blue of the deep that is brighter above
+  if (land?.sky === "stars") Object.assign(hour, { dark: 0.3, low: 0, top: "#04050f", hor: "#0c1026", dull: 0 }); else if (land?.sky === "deep") Object.assign(hour, { dark: Math.min(hour.dark, 0.35), low: 0, top: "#3aa6c8", hor: "#17566f", dull: 0.5 });
   const near = new THREE.Group(), sides: Setting["sides"] = [];
-  return indoor ? { near: room(o, L, near, hour, sides), far: null, sky: null, hour, seed: o.seed, sides } : { near, far: outdoors(o, L, near, hour, sides), sky: o.round ? dome(hour) : sky(hour), hour, seed: o.seed, sides };
+  return indoor ? { near: room(o, L, near, hour, sides), far: null, sky: o.round ? beyond(hour, o.set.wall) : null, hour, seed: o.seed, sides } : { near, far: outdoors(o, L, near, hour, sides), sky: o.round ? dome(hour) : sky(hour), hour, seed: o.seed, sides };
 }
 
 const ctxOf = (plan: PlacePlan, L: PlaceLight, layer: LayerName): BCtx => ({ plan, L, layer, night: L.lit, frame: 0 });
@@ -88,10 +92,10 @@ function room(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3, sid
   const extra: PartUse[] = [...(shop ? [{ part: "shop_strings", x: W / 2, y: 236, s: 1, v: 0.3 } as PartUse] : []), ...(o.weather === "dust" ? [{ part: "web_corners", x: W / 2, y: 236, s: 1, v: 0.6 } as PartUse] : [])];
   for (const u of extra) { const q = new Bench(look); OWN[u.part](q.on(), u, plan && L ? ctxOf(plan, L, "mid") : (null as never)); const g = q.build({ size: 0.36, seed: 5 }); stand(g, u.x, u.y, WALL - 0.7, 1); near.add(g); if (o.round) g.userData.prop = true; }
   if (plan && L) for (const u0 of [...items("mid"), ...items("near")]) {
-    const u = free(u0), open = OPENINGS[u.part], hung = hasOwn(OPENINGS, u.part) || ON_WALL.has(u.part) || fin(u.y, FLOOR) < FLOOR - 40, half = hung ? 110 : 150; if ((hung ? wallBusy : busy).some(([a, c]) => u.x + half > a && u.x - half < c)) continue;
+    const u = free(u0), open = OPENINGS[u.part], hung = hasOwn(OPENINGS, u.part) || ON_WALL.has(u.part) || SET_HUNG.has(u.part) || fin(u.y, FLOOR) < FLOOR - 40, half = hung ? 110 : 150; if ((hung ? wallBusy : busy).some(([a, c]) => u.x + half > a && u.x - half < c)) continue;
     // nothing hangs over what already hangs there: a lamp is not nailed across a notice board
     if (hung) { const c = [u.x, u.y] as const; if (up.some(([x, y]) => Math.abs(x - c[0]) < 190 && Math.abs(y - c[1]) < 230)) continue; up.push(c); }
-    const q = new Bench(look), pane = new Bench(look, (h) => h), build = hasOwn(OPENINGS, u.part) ? null : OWN[u.part] ?? THINGS[u.part] ?? BUILT[u.part] ?? TREES[u.part]; if (!hasOwn(OPENINGS, u.part) && !build) continue;
+    const q = new Bench(look), pane = new Bench(look, (h) => h), build = hasOwn(OPENINGS, u.part) ? null : SET[u.part] ?? OWN[u.part] ?? THINGS[u.part] ?? BUILT[u.part] ?? TREES[u.part]; if (!hasOwn(OPENINGS, u.part) && !build) continue;
     if (hasOwn(OPENINGS, u.part)) open(q.on(), u, ctxOf(plan, L, "mid"), pane.on("glow")); else build!(q.on(), u, ctxOf(plan, L, "mid"));
     const g = q.build({ size: 0.36, seed: Math.round(u.x) }); if (hung && !build) { const sky = pane.on("glow").geometry(); if (sky) { paneSky(sky, hour); g.add(new THREE.Mesh(sky, look.material("glow"))); } }
     // a lamp that is out does not shine
@@ -101,6 +105,8 @@ function room(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3, sid
     if (u.part === "shelf_wall") { const wide = 1.08 * s * (3000 / WALL), l = Math.max(30, ...wallBusy.filter(([, c]) => c <= u.x + 60).map(([, c]) => c)), r = Math.min(W - 30, ...wallBusy.filter(([a]) => a >= u.x - 60).map(([a]) => a)), k = Math.min(1, (r - l) / (2 * wide)); g.scale.x *= k; g.position.x = at(Math.max(l + wide * k, Math.min(r - wide * k, u.x)), u.y, WALL - 0.12)[0]; }
     if (u.flip) g.scale.x *= -1; if (o.round && !hung) g.userData.prop = true; (o.round && hung ? back : near).add(g);
   }
+  // a curtain along the back of a stage, the lanes of a pool
+  for (const u of items("far")) if (SET_FAR[u.part]) { const q = new Bench(look); wallRow(q.on(), u.part, 9); const g = q.build({ size: 0.36, seed }); stand(g, W / 2, FLOOR + 10, WALL - 0.3, 2.4); back.add(g); }
   return near;
 }
 /** the walls to the left and right of a new reel's room, the one behind the lens and the ceiling, each with what belongs on it: thin, facing inwards */
@@ -117,7 +123,7 @@ function around(o: Opts, L: PlaceLight | null, col: string, skirt: string, seed:
     return g;
   };
   // the same windows, doors and arches as the wall we know; people stand about z -30, so that is where the wall has something to show
-  const parts = plan?.layers.filter((l) => l.name === "mid").flatMap((l) => l.items.map((u) => u.part)) ?? [], arch = parts.find((p) => /arcade|colonnade|vault|scifi|bus_windows|station_window/.test(p)), win = arch ?? parts.find((p) => /^window/.test(p)) ?? (hasOwn(OPENINGS, "window_grille") ? "window_grille" : "window_glass"), door = arch ?? parts.find((p) => /^door/.test(p)) ?? "door_wood", bare = !!plan && /cave|cell|jail|prison|lab|space|ship|submarine/.test(plan.recipe), k = arch ? 2.7 : 2.9;
+  const parts = plan?.layers.filter((l) => l.name === "mid").flatMap((l) => l.items.map((u) => u.part)) ?? [], arch = parts.find((p) => /arcade|colonnade|vault|scifi|bus_windows|station_window/.test(p)), win = arch ?? parts.find((p) => /^window/.test(p)) ?? (hasOwn(OPENINGS, "window_grille") ? "window_grille" : "window_glass"), door = arch ?? parts.find((p) => /^door/.test(p)) ?? "door_wood", bare = !!plan && /cave|cell|jail|prison|lab|space|ship|submarine|^bare_|court|gym|garage|store_/.test(plan.recipe), k = arch ? 2.7 : 2.9;
   const row = (list: [string, number, number, number][]) => (bare && !arch ? [] : arch ? [-13, 0, 13].map((x) => [arch, x, 0.2, 2.7] as [string, number, number, number]) : list), at0 = (z: number, s: 1 | -1) => (z - mid) * s;
   const add = (g: THREE.Object3D, at: [number, number, number], n: [number, number, number], turn: number) => { g.position.set(...at); g.rotation.y = turn; out.push({ o: g, at, n }); };
   add(wall(long, col, 11, row([[win, at0(-29, -1), 4.2, k], ["photo_frame", at0(-22, -1), 6.6, 2.4], ["calendar", at0(-35, -1), 5.6, 2.4]])), [-ROOM.x, 0, mid], [1, 0, 0], Math.PI / 2);
@@ -144,8 +150,8 @@ const GROUND: [RegExp, string | null, Paving, string][] = [[/road|asphalt/, "#6d
 /** where a new reel's place has its middle */
 const MID = -30;
 function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3, sides: NonNullable<Setting["sides"]>): THREE.Scene {
-  const { plan, set, look } = o, seed = placeSeed(o), items = (n: LayerName) => plan?.layers.find((l) => l.name === n)?.items ?? [], gid = items("ground")[0]?.part ?? (/city|market/.test(set.backdrop) ? "ground_brick" : "ground_grass"), rule = o.ride ? GROUND[GROUND.length - 1] : GROUND.find(([re]) => re.test(gid)) ?? GROUND[GROUND.length - 1];
-  const leaf = plan?.pal.leaf ?? "#6fae4e", base = rule[1] ?? (rule[2] === "bricks" ? plan?.pal.brick ?? "#b8674a" : mix(leaf, "#b6c94f", 0.35)), wetGround = o.ride ? o.ride.water : /water|flood/.test(gid), col = o.ride ? REGION_GROUND[o.ride.region] : wetGround ? mix(plan?.pal.ground ?? "#b98a54", "#c08a52", 0.5) : mix(base, set.floor, 0.18);
+  const { plan, set, look } = o, seed = placeSeed(o), items = (n: LayerName) => plan?.layers.find((l) => l.name === n)?.items ?? [], gid = items("ground")[0]?.part ?? (/city|market/.test(set.backdrop) ? "ground_brick" : "ground_grass"), land = o.round && !o.ride ? landOf(plan) : null, rule: (typeof GROUND)[number] = land ? [/./, land.col, land.paving, land.dress] : o.round && gid === "ground_footpath" ? [/./, "#c9bfae", "tiles", "none"] : o.ride ? GROUND[GROUND.length - 1] : GROUND.find(([re]) => re.test(gid)) ?? GROUND[GROUND.length - 1];
+  const leaf = plan?.pal.leaf ?? "#6fae4e", base = rule[1] ?? (rule[2] === "bricks" ? plan?.pal.brick ?? "#b8674a" : mix(leaf, "#b6c94f", 0.35)), wetGround = land ? land.on === "water" : o.ride ? o.ride.water : /water|flood/.test(gid), col = land ? land.col : o.ride ? REGION_GROUND[o.ride.region] : wetGround ? mix(plan?.pal.ground ?? "#b98a54", "#c08a52", 0.5) : mix(base, set.floor, 0.18);
   const round = !!o.round, floor = (far: boolean) => (round ? layFloor(look, rule[2], col, seed, far ? 98 : 32, far ? -110 : -58, far ? 66 : 12, far ? 4 : 2.2) : layFloor(look, rule[2], col, seed, far ? 40 : 14, far ? -62 : -46, -14));
   const dress = (b: Bench, far: boolean) => {
     const m = b.on(), R = (s: string) => rand(seed, s);
@@ -155,15 +161,19 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
       else for (let j = 0; j < 4; j++) m.add(BLADE, j % 2 ? shade(leaf, 0.12) : leaf, x + (j - 1.5) * 0.1, -0.02, -d + (j % 2) * 0.1, { rz: (1.5 - j) * 0.24, sy: 0.34 + R(`h${i}${j}`) * 0.3 });
     }
   };
-  const nb = new Bench(look); if (!o.bare) dress(nb, false); const ng = nb.build({ seed }); if (!o.bare) ng.add(floor(false)); fade(ng, round); near.add(ng);
+  const noFloor = !!land && land.on !== "ground", deck = !!land && land.paving === "planks" && land.sea;
+  const nb = new Bench(look); if (!o.bare && !noFloor) dress(nb, false); const ng = nb.build({ seed }); if (deck) near.add(aboard(look, col, seed, items("far").some((u) => u.part === "ship_rail"))); else { if (!o.bare && !noFloor) ng.add(floor(false)); fade(ng, round); near.add(ng); }
   // ── the far picture ──
-  const far = new THREE.Scene(), fb = new Bench(look); if (!o.bare) { dress(fb, true); far.add(fb.build({ seed, shadow: false })); far.add(floor(true)); }
+  const far = new THREE.Scene(), fb = new Bench(look); if (deck) far.add(grounded(look, new THREE.PlaneGeometry(240, 240, 48, 48).rotateX(-Math.PI / 2).translate(0, -4, -20), mix("#2f86b8", hour.hor, 0.12), look.material("water"), seed, 3)); else if (noFloor && !o.bare) { /* water is laid below; in the dark there is nothing to stand on */ } else if (!o.bare) { dress(fb, true); far.add(fb.build({ seed, shadow: false })); far.add(floor(true)); if (land?.sea) far.add(grounded(look, new THREE.PlaneGeometry(240, 80, 48, 16).rotateX(-Math.PI / 2).translate(0, 0.12, -88), mix("#2f86b8", hour.hor, 0.12), look.material("water"), seed, 3)); }
   else far.add(grounded(look, new THREE.PlaneGeometry(200, 180, 30, 27).rotateX(-Math.PI / 2).translate(0, -0.4, -20), o.bare.col, look.material(o.bare.wet ? "water" : "ground"), seed, 3));
-  const add = (g: THREE.Object3D) => far.add(g), sk = new Bench(look, (h) => h), R = (s: string) => rand(seed, s), night = hour.dark > 0.5;
+  const add = (g: THREE.Object3D) => far.add(g), sk = new Bench(look, (h) => h), R = (s: string) => rand(seed, s), night = hour.dark > 0.5, starry = land?.sky === "stars", clear = !land || land.sky === "day" || land.sky === "clouds";
   const sun = items("sky").find((u) => u.part === (night ? "moon" : "sun")), sx = fin(sun?.x, 830), sy = fin(sun?.y, 270);
-  if (hour.dull < 0.4) { const g = new Bench(look, (h) => h); g.on("glow").ball(1, night ? "#fff0c0" : hour.low > 0.4 ? "#ffd070" : "#ffe98f"); const q = g.build({ size: 0.4 }); stand(q, sx, hour.low > 0.5 && !night ? Math.max(sy, 560) : sy, 180, night ? 0.82 : 0.92); q.scale.z *= 0.3; add(q); }
+  if (hour.dull < 0.4 && clear) { const g = new Bench(look, (h) => h); g.on("glow").ball(1, night ? "#fff0c0" : hour.low > 0.4 ? "#ffd070" : "#ffe98f"); const q = g.build({ size: 0.4 }); stand(q, sx, hour.low > 0.5 && !night ? Math.max(sy, 560) : sy, 180, night ? 0.82 : 0.92); q.scale.z *= 0.3; add(q); }
   if (night && hour.dull < 0.5) { const g = new Bench(look, (h) => h); for (let i = 0; i < 40; i++) { const p = at(R(`sx${i}`) * 1500 - 210, R(`sy${i}`) * 800 - 40, 170); g.on("glow").ball(0.16 + (i % 3) * 0.1, "#fff4cf", p[0], p[1], p[2]); } add(g.build({ size: 1, shadow: false })); }
-  const clouds = items("sky").filter((u) => u.part.startsWith("cloud")), cs = clouds.length ? clouds : set.backdrop && !night ? [{ x: 180, y: 330, s: 0.9 }, { x: 640, y: 250, s: 0.8 }, { x: 960, y: 480, s: 0.7 }] : [];
+  if (starry) { const g = new Bench(look, (h) => h); for (let i = 0; i < 150; i++) { const t = R(`st${i}`) * Math.PI * 2, y = R(`sy${i}`) ** 1.4 * 150, l = Math.sqrt(Math.max(400, 170 * 170 - y * y)); g.on("glow").ball(0.4 + (i % 4) * 0.2, i % 5 ? "#fff4cf" : "#bcd8ff", Math.sin(t) * l, y + (land?.on ? 2 : (i % 2 ? -1 : 0) * y * 2), MID - Math.cos(t) * l); } add(g.build({ size: 1, shadow: false })); }
+  for (const u of items("sky")) if (SET[u.part] && plan && L) { const b = new Bench(look); SET[u.part](b.on(), u, ctxOf(plan, L, "sky")); const g = b.build({ size: 0.4, seed, shadow: false }); stand(g, u.x, u.y, 165, 1.15 * fin(u.s, 1)); add(g); }
+  if (land?.sky === "clouds") { const g = new Bench(look, (h) => h); for (let i = 0; i < 90; i++) { const t = R(`ka${i}`) * Math.PI * 2, l = 12 + R(`kl${i}`) * 80, r = 3 + R(`kr${i}`) * 5; g.on().ball(r, mix("#ffffff", hour.hor, R(`kc${i}`) * 0.3), Math.sin(t) * l, -9 - R(`ky${i}`) * 3, MID - Math.cos(t) * l, { sy: 0.55 }); } add(g.build({ size: 3, kind: "far", seed, shadow: false })); }
+  const clouds = items("sky").filter((u) => u.part.startsWith("cloud")), cs = clouds.length ? clouds : land ? [] : set.backdrop && !night ? [{ x: 180, y: 330, s: 0.9 }, { x: 640, y: 250, s: 0.8 }, { x: 960, y: 480, s: 0.7 }] : [];
   // no cloud lies over the sun: one that would is moved past its nearer side
   const off = (u: { x?: number; y?: number; s?: number }) => { const x = fin(u.x), y = fin(u.y, 300), wide = 190 * fin(u.s, 1) + 110; return hour.dull < 0.4 && Math.abs(y - (hour.low > 0.5 && !night ? Math.max(sy, 560) : sy)) < 150 && Math.abs(x - sx) < wide ? sx + (x >= sx && sx < W - 260 ? wide : -wide) - x : 0; };
   cs.forEach((u, i) => { const ox = off(u), c = night ? mix("#5a6ab0", hour.top, 0.4) : hour.dull > 0.4 ? "#a9aebb" : mix("#ffffff", hour.hor, 0.25 + hour.low * 0.3); for (let j = 0; j < 5; j++) { const p = at(fin(u.x) + ox + (j - 2) * 62 * fin(u.s, 1), fin(u.y, 300) - (j % 2 ? 26 : 0) + R(`c${i}${j}`) * 14, 120), r = (0.62 + (j === 2 ? 0.5 : R(`q${i}${j}`) * 0.3)) * 3.4 * fin(u.s, 1); sk.on().ball(r * 0.62, c, p[0], p[1], p[2], { sy: 0.72, sz: 0.5 }); } });
@@ -171,20 +181,20 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
   const paint = (k: number) => (h: string) => look.tint(mix(h, hour.hor, k * (1 - hour.dark * 0.6)), "far");
   // the horizon: rolling hills behind everything, then the plan's own strips, nearer than any far-off world would have them
   if (o.ride?.region === "sky") return far;
-  const hb = new Bench(look, paint(0.3)), green = plan ? mix(plan.pal.farA, plan.pal.leaf, 0.35) : "#7fb573"; if (round) for (let i = 0; i < 26; i++) { const t = (i / 26) * Math.PI * 2 + R(`hx${i}`) * 0.12, r = 13 + R(`hr${i}`) * 7, l = 78 + (i % 2) * 7; hb.on().ball(r, shade(green, (R(`hs${i}`) - 0.5) * 0.2), Math.sin(t) * l, -2.6, MID - Math.cos(t) * l, { sy: 0.56 }); }
+  const hb = new Bench(look, paint(0.3)), green = plan ? mix(plan.pal.farA, plan.pal.leaf, 0.35) : "#7fb573"; if (land) { const top = land.hills === "mountains"; if (land.hills !== "none") for (let i = 0; i < 26; i++) { const t = (i / 26) * Math.PI * 2 + R(`hx${i}`) * 0.12, r = 13 + R(`hr${i}`) * 9, l = 80 + (i % 2) * 8, x = Math.sin(t) * l, z = MID - Math.cos(t) * l, c = shade(top ? mix(plan!.pal.farA, "#8f8a94", 0.5) : mix(col, "#8a7a68", 0.3), (R(`hs${i}`) - 0.5) * 0.2); if (top) { hb.on().cone(r, r * 1.7, c, x, -2, z); if (i % 2) hb.on().cone(r * 0.36, r * 0.64, "#f2f5fb", x, r * 1.7 * 0.65 - 2, z); } else hb.on().ball(r, c, x, -2.6, z, { sy: 0.5 }); } } else if (round) for (let i = 0; i < 26; i++) { const t = (i / 26) * Math.PI * 2 + R(`hx${i}`) * 0.12, r = 13 + R(`hr${i}`) * 7, l = 78 + (i % 2) * 7; hb.on().ball(r, shade(green, (R(`hs${i}`) - 0.5) * 0.2), Math.sin(t) * l, -2.6, MID - Math.cos(t) * l, { sy: 0.56 }); }
   else for (let i = 0; i < 7; i++) { const x = -42 + i * 14 + R(`hx${i}`) * 5, r = 9 + R(`hr${i}`) * 5; hb.on().ball(r, shade(green, (R(`hs${i}`) - 0.5) * 0.2), x, -2.6, -84 - (i % 2) * 6, { sy: 0.62, sz: 0.5 }); } add(hb.build({ size: 5, kind: "far", seed, shadow: false }));
-  const strips = items("far").filter((u) => FAR[u.part]), use: PartUse[] = strips.length ? strips : [{ part: /city|market/.test(set.backdrop) ? "skyline_dhaka" : "treeline_village", x: 540, y: 1240, s: 1, v: 0.4 }];
-  if (plan && L) for (const u of use) { const f = u.part === "jungle_canopy" ? grove : TOWN_FAR[u.part] ?? FAR[u.part] ?? FAR.treeline_village; const b = new Bench(look, paint(0.12)); f(b.on(), u, ctxOf(plan, L, "far"), 150); const g = b.build({ size: 1.6, kind: "far", seed: Math.round(u.v * 90), shadow: false }); g.position.set(0, -0.4, -64); g.scale.setScalar(0.86); add(g); if (round) ring(g, add); }
+  const strips = items("far").filter((u) => (land && /^(?:field_horizon|hills_low|sea_horizon|ship_rail)$/.test(u.part) ? false : FAR[u.part] ?? SET_FAR[u.part])), use: PartUse[] = strips.length || land ? strips : [{ part: /city|market/.test(set.backdrop) ? "skyline_dhaka" : "treeline_village", x: 540, y: 1240, s: 1, v: 0.4 }];
+  if (plan && L) for (const u of use) { const f = u.part === "jungle_canopy" ? grove : SET_FAR[u.part] ?? TOWN_FAR[u.part] ?? FAR[u.part] ?? FAR.treeline_village; const b = new Bench(look, paint(0.12)); f(b.on(), u, ctxOf(plan, L, "far"), 150); const g = b.build({ size: 1.6, kind: "far", seed: Math.round(u.v * 90), shadow: false }); g.position.set(0, -0.4, -64); g.scale.setScalar(0.86); add(g); if (round) ring(g, add); }
   else { const b = new Bench(look, paint(0.12)); for (let i = 0; i < 18; i++) b.on().ball(2.2 + R(`tr${i}`) * 2, i % 3 ? "#5fa652" : "#4a8f4c", -36 + i * 4.2 + R(`tx${i}`) * 2, 1.4, -62 - R(`tz${i}`) * 4, { sy: 0.9 }); const g = b.build({ size: 1.8, kind: "far", seed, shadow: false }); add(g); if (round) { g.children.forEach((m) => (m as THREE.Mesh).geometry.translate(0, 0, 64)); g.position.z = -64; ring(g, add); } }
   if (plan && L && !o.ride) {
     const put = (u: PartUse, layer: LayerName) => {
-      const build = OWN[u.part] ?? TREES[u.part] ?? BUILT[u.part] ?? THINGS[u.part]; if (!build) return;
-      const b = new Bench(look, layer === "mid" ? paint(0.1) : undefined), info = build(b.on(), u, ctxOf(plan, L, layer)), y = Math.max(FLOOR - 40, Math.min(FLOOR + 90, fin(u.y, 1290))), k = Math.min(1.1, fin(u.s, 1)) * (/palm|bamboo|shimul/.test(u.part) ? 0.8 : TREES[u.part] && !/tufts|bush|reeds|kash|lotus|hyacinth/.test(u.part) ? (/banyan/.test(u.part) ? 0.3 : 0.42) : 1);
+      const build = SET[u.part] ?? OWN[u.part] ?? TREES[u.part] ?? BUILT[u.part] ?? THINGS[u.part]; if (!build) return;
+      const b = new Bench(look, layer === "mid" ? paint(0.1) : undefined), info = build(b.on(), u, ctxOf(plan, L, layer)), y = Math.max(FLOOR - 40, Math.min(FLOOR + 90, fin(u.y, 1290))), k = Math.min(1.1, fin(u.s, 1)) * (SET[u.part] ? 1 : /palm|bamboo|shimul/.test(u.part) ? 0.8 : TREES[u.part] && !/tufts|bush|reeds|kash|lotus|hyacinth/.test(u.part) ? (/banyan/.test(u.part) ? 0.3 : 0.42) : 1);
       if (layer === "mid") { const g = b.build({ size: 0.5, seed: Math.round(u.x) }); stand(g, u.x, y - 70, depthAt(y - 70), METRE * k); if (u.flip) g.scale.x *= -1; void info; add(g);
         // from behind them these houses would stand between us and the people, and the far picture hangs behind everybody: they are not there then
         if (round) sides.push({ o: g, at: [0, 0, g.position.z + 1], n: [0, 0, 1] });
         // the lane goes on to both sides: the same houses and trees once more, seen from where we now stand
-        if (round && beside.length < 8 && !/boundary|fence|wall|bridge|jetty/.test(u.part)) beside.push(g); return; }
+        if (round && beside.length < 8 && (!SET[u.part] || GOES_ON.test(u.part)) && !/boundary|fence|wall|bridge|jetty/.test(u.part)) beside.push(g); return; }
       // what stands among the people keeps to the sides
       const side = u.x < W / 2 ? Math.min(u.x, 90) : Math.max(u.x, W - 90), row = Math.max(FLOOR + 190, Math.min(fin(u.y, FLOOR + 240), FLOOR + 330)), g = b.build({ size: 0.4, seed: Math.round(u.x) }); stand(g, side, row, depthAt(row), 2.5 * k); if (u.flip) g.scale.x *= -1; if (round) g.userData.prop = true; near.add(g);
     }, beside: THREE.Object3D[] = [];
@@ -196,7 +206,7 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
     }
   }
   if (!o.bare && (wetGround || fin(items("ground")[0]?.o?.surf, 0))) {
-    const kind = optS(items("ground")[0], "kind", "river"), c = mix(plan?.pal.water ?? "#3f9cc4", kind === "sea" ? "#1f7ac0" : "#3f9cc4", 0.45), b = new Bench(look), sh = o.ride ? 1980 : 1240 + 150; const d0 = depthAt(sh);
+    const kind = optS(items("ground")[0], "kind", "river"), c = mix(plan?.pal.water ?? "#3f9cc4", kind === "sea" ? "#1f7ac0" : "#3f9cc4", 0.45), b = new Bench(look), sh = o.ride ? 1980 : 1240 + 150; const d0 = land ? -16 : depthAt(sh);
     for (const [bench, z0] of [[b, round ? -108 : o.ride ? -44 : -62]] as const) { bench.on("water").add(new THREE.BoxGeometry(round ? 190 : 80, 0.3, -d0 - z0, 40, 1, 30), look.tint(mix(c, hour.hor, 0.12)), 0, -0.02, (z0 - d0) / 2); for (let i = 0; i < 40; i++) { const d = d0 + 0.6 + R(`wd${i}`) * 20; bench.on().ball(0.5 + R(`wl${i}`) * 0.6, mix(c, "#ffffff", 0.45), (R(`wx${i}`) - 0.5) * 30, 0.14, -d, { sy: 0.05, sz: 0.1 }); } }
     const w = b.build({ size: 1.4, seed, shadow: false }); near.add(w); far.add(w.clone());
   }
@@ -212,6 +222,16 @@ function fade(g: THREE.Group, round = false) {
 }
 const fades = new WeakMap<THREE.Material, THREE.Material>();
 const faded = (m: THREE.MeshStandardMaterial) => { let f = fades.get(m); if (!f) { f = m.clone(); f.transparent = true; f.onBeforeCompile = m.onBeforeCompile; const k = m.customProgramCacheKey(); f.customProgramCacheKey = () => `${k}|fade`; fades.set(m, f); } return f; };
+/** a ship's deck under the people: boards from side to side, the rail along both of them and at the far end, the sea below */
+function aboard(look: Look3, col: string, seed: number, rail: boolean): THREE.Group {
+  const g = new THREE.Group(), X = 11, z0 = -46, z1 = 8, b = new Bench(look), m = b.on(); g.add(layFloor(look, "planks", col, seed, X, z0, z1, 2.2)); m.box(X * 2 + 0.6, 4, 0.5, "#8c2f2a", 0, -4, z0 - 0.2); for (const s of [-1, 1]) m.box(0.5, 4, z1 - z0, "#8c2f2a", s * (X + 0.2), -4, (z0 + z1) / 2);
+  g.add(b.build({ seed })); if (!rail) return g;
+  // (nearest the lens there is none: it would cross every face)
+  const r = new Bench(look), q = r.on(), bar = (a: [number, number, number], c: [number, number, number]) => { for (const [y, t] of [[2.6, 0.13], [1.7, 0.07], [0.85, 0.07]]) q.stick([a[0], y, a[2]], [c[0], y, c[2]], t, "#f4f1e8"); };
+  bar([-X, 0, z0], [X, 0, z0]); for (const s of [-1, 1]) { bar([s * X, 0, z0], [s * X, 0, -20]); for (let z = z0; z <= -20; z += 3.6) q.cyl(0.1, 0.12, 2.6, "#f4f1e8", s * X, 0, z); } for (let x = -X; x <= X; x += 2.75) q.cyl(0.1, 0.12, 2.6, "#f4f1e8", x, 0, z0); g.add(r.build({ seed })); return g;
+}
+/** what is behind a room whose nearest wall is away: the dark of the studio in the room's own colour, never a black hole */
+function beyond(h: Hour3, wall: string): THREE.Mesh { const c = shade(mix(wall, "#6a6070", 0.45), -0.35 - h.dark * 0.3); return dome({ ...h, top: shade(c, -0.12), hor: c }); }
 /** the painted sky */
 function sky(h: Hour3): THREE.Mesh {
   const g = new THREE.PlaneGeometry(400, 260, 1, 24), p = g.getAttribute("position"), c = new Float32Array(p.count * 3), top = new THREE.Color(h.top), hor = new THREE.Color(h.hor), k = new THREE.Color();

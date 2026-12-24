@@ -18,6 +18,7 @@ import { castLook, oldFields } from "../src/remotion/character/look";
 import { COSTUMES, COSTUME_BY_ID } from "../src/remotion/character/look/costume";
 import { ERA_YEARS } from "../src/remotion/kit/era";
 import { PARTS, PART_LIST, PlaceLayer, RECIPES, matchRecipe, placeFor, type PlacePlan } from "../src/remotion/place";
+import { ANY_IDS } from "../src/remotion/place/recipes";
 import { propFor } from "../src/remotion/prop";
 import {
   ALL_PACKS, BANGLA_PACKS, PACK_PARTS, REGIONS, WORLD_PACKS, installPacks, matchPack, matchRegion, packLook, packLookOf, packMenu, packOf,
@@ -34,7 +35,7 @@ const fp = (p: PlacePlan) => JSON.stringify(p.layers);
 const before = { recipes: RECIPES.length, parts: PART_LIST.length, costumes: COSTUMES.length, joseon: "joseon" in ERA_YEARS };
 const lookBefore = ["a farmer", "a young woman in the city", "the old grandmother", "a police officer"].map((t, i) => JSON.stringify(castLook(t, { seed: 40 + i })));
 const yardBefore = fp(placeFor("village_yard", { seed: 9 }));
-ok(before.recipes === 40 && !RECIPES.some((r) => r.id === "court_room"), `importing the packs registers nothing (${before.recipes} recipes)`);
+ok(before.recipes === 40 + ANY_IDS.length && !RECIPES.some((r) => r.id === "court_room"), `importing the packs registers nothing (${before.recipes} recipes)`);
 
 // ───────────── 1. the pack data ─────────────
 ok(BANGLA_PACKS.length >= 10, `Bangla P1 packs: ${BANGLA_PACKS.length} (${BANGLA_PACKS.map((p) => p.id).join(", ")})`);

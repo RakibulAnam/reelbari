@@ -51,8 +51,11 @@ export type PartDef = {
   /** rough size at scale 1 (w, h), for spacing */
   size: [number, number];
   draw: (u: PartUse, c: Ctx) => React.ReactNode;
+  /** one line for the catalogue: its name, as the lists leave it out (the prose beside each part is a comment: a phone need not download it) */
   says: string;
 };
+/** a part as it is written down */
+export type PartArt = Omit<PartDef, "says">;
 
 /** a seeded number 0..1 for draw `i` of this use: the same every frame, different per use */
 export const rv = (u: PartUse, i: number | string) => rand(Math.floor(u.v * 4294967295), i);

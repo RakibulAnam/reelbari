@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { shade } from "../place/light";
-import { colourIn } from "../stage/worn";
+import { colourIn, SPACE } from "../stage/worn";
 import { Bench } from "./cast3";
 import type { Look3 } from "./look3";
 import { helmetOn } from "./solids3";
@@ -11,6 +11,12 @@ import { helmetOn } from "./solids3";
  */
 export function wornForm(kind: string, words: string, look: Look3): THREE.Object3D {
   const b = new Bench(look), m = b.on(), c = colourIn(words, { wig: "#2b1d18", helmet: "#c8382c", ring: "#e0ab2c", medal: "#e0ab2c", bag: "#8a5a34" }[kind] ?? "#3b3f52"), d = shade(c, -0.22), l = shade(c, 0.22);
+  // no air outside: the shell stands behind and over the head, open wide in front; ring, lamp and pack-hose below. The face is never behind a colour
+  if (kind === "helmet" && SPACE.test(words)) { m.ball(1.5, "#f4f5f7", 0, 0.1, -0.62, { sz: 0.72 }); m.ring(1.42, "#d5dae0", 0, 0.1, 0.34, { sz: 1.5 }); m.ring(1.16, "#e8703a", 0, -1.2, 0, { rx: Math.PI / 2, sz: 1.8 }); for (const s of [-1, 1]) m.ball(0.24, "#8a929c", s * 1.46, 0.1, 0.1, { sx: 0.6 }); b.on("glow").ball(0.13, "#fff0b8", 1.12, 1.02, 0.44); return b.build({ size: 1.5, kind: "small", seed: 7 }); }
+  // a mask: a rim round the eyes, the strap, the tube at the side; no pane, as the eyes must be read
+  if (kind === "mask") { const q = colourIn(words, "#2f6fb8"); for (const y of [-0.24, 0.46]) m.stick([-0.8, y, 1.02], [0.8, y, 1.02], 0.09, q); for (const s of [-1, 1]) { m.stick([s * 0.84, -0.24, 0.98], [s * 0.84, 0.46, 0.98], 0.09, q); m.stick([s * 0.86, 0.12, 0.94], [s * 1.14, 0.12, -0.1], 0.07, "#2a2a34"); } m.stick([1.2, -0.5, 0.5], [1.24, 1.5, 0.1], 0.1, "#f0a030"); return b.build({ size: 1.5, kind: "small", seed: 9 }); }
+  if (kind === "tank") { const q = colourIn(words, "#f0bd38"); m.cyl(0.5, 0.5, 2.2, q, 0, -4.1, -1.7); m.ball(0.5, q, 0, -1.9, -1.7); m.ball(0.5, q, 0, -4.1, -1.7); m.cyl(0.14, 0.14, 0.4, "#5f6875", 0, -1.5, -1.7); m.stick([0, -1.3, -1.7], [0.9, -1.3, -0.4], 0.07, "#2a2a34"); return b.build({ size: 1.5, kind: "small", seed: 12 }); }
+  if (kind === "harness") { const q = colourIn(words, "#e8703a"); for (const s of [-1, 1]) { m.stick([s * 0.7, -1.3, 0.72], [s * 0.42, -3.3, 1.02], 0.1, q); m.stick([s * 0.42, -3.3, 1.0], [s * 0.72, -4.4, 0.7], 0.1, q); } m.stick([-0.6, -2.2, 1.0], [0.6, -2.2, 1.0], 0.09, q); m.stick([-0.95, -3.3, 0.86], [0.95, -3.3, 0.86], 0.13, shade(q, -0.2)); m.ring(0.17, "#d5dae0", 0, -2.8, 1.1); return b.build({ size: 1.5, kind: "small", seed: 13 }); }
   // a motorbike helmet is the same thing on a head, in a hand and on the floor; a policeman's or a builder's is a hard hat
   if (kind === "helmet" && !/police|army|soldier|hard hat|construction|builder|cricket|পুলিশ/i.test(words)) { helmetOn(b, words, true); return b.build({ size: 1.5, kind: "small", seed: 5 }); }
   if (kind === "wig") {
