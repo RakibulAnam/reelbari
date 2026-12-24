@@ -12,6 +12,13 @@ import { qualityAt } from "../src/remotion/stage/quality";
 import { fromMetres } from "../src/remotion/stage/room";
 import { matter, surround } from "../src/remotion/stage/styles/matter";
 import * as W from "../src/remotion/world";
+import { actingOf } from "../src/remotion/recipe/act";
+import { FREE_YAW } from "../src/remotion/recipe/build/marks";
+import { solve } from "../src/remotion/recipe/solve";
+import { bodyOf } from "../src/remotion/stage/styles/figure/late";
+import { recipeFor } from "../src/remotion/stage/styles/figure/where";
+import { shotFrame } from "../src/remotion/stage/shotframe";
+import { timed, worldOf, type Worldly } from "../src/remotion/stage/carry";
 
 let n = 0; const bad: string[] = [];
 const ok = (v: unknown, what: string) => { n++; if (!v) bad.push(what); };
@@ -133,5 +140,30 @@ for (const [name, w] of Object.entries(FILMS)) for (const sec of [0.2, 1.4, 2.7,
 ok(big < 90_000, `a picture's matter is ${(big / 1024).toFixed(0)} KB of shapes`);
 ok(matter({ now: W.worldAt({}, { sec: 1, dur: 3 }), layer: "back", to: lens(0), pal: [], q, uid: "x" }) === null, "an empty world draws nothing");
 
+// ── the people of a whole reel, as every style gets them: hands and feet are where they hold, each water is there once
+let miss = 0, held = 0;
+{ const cast = (id: string, build: string) => ({ id, name: id, look: { sex: "m", age: "adult", build } });
+  const reel = (world: unknown, template = "halftoneComic", more: object = {}) => ({ template, gen: 2, fps: 30, width: 1080, height: 1920, characters: [cast("a", "average")], scenes: [{ id: "s", text: "x", durationInFrames: 150 }], staging: { sets: [{ id: "x", place: "outdoor", pieces: [] }], shots: [{ set: 0, cam: [{ t: 0, size: "wide" }], actors: { a: [{ t: 0, at: "@540,1610", pose: "stand", face: 1 }] }, world, ...more }] } }) as unknown as Parameters<typeof shotFrame>[0];
+  const still0 = { pitch: 0 }, films: Record<string, W.WorldBlock> = {
+    climber: { surfaces: [{ id: "rock", kind: "wall", mat: "rock", grip: 0.8, from: [0.6, 0], to: [0.6, 9] }], supports: [{ who: "a", t: 0, by: "hands+feet", on: "rock", turn: still0, move: "climb" }] },
+    surfer: { surfaces: [{ id: "w", kind: "breaker", mat: "water", grip: 0.3, A: 3, dir: 1, curl: [{ t: 0, v: 0.2 }, { t: 1, v: 1 }] }], supports: [{ who: "a", t: 0, by: "feet", on: "w", turn: still0, move: "glide" }] },
+  } as Record<string, W.WorldBlock>;
+  for (const [name, w] of Object.entries(films)) for (let f = 24; f < 150; f += 7) {
+    const t = reel(w), a = shotFrame(t, t.scenes[0], 0, f, 150, 0, 1).pl.actors[0] as Parameters<typeof actingOf>[0] & { carried?: { at: P3 } }; ok(!!a.carried, `${name}: the world carries him`); if (!a.carried) break;
+    const b = bodyOf(recipeFor(t, "a")!), act = actingOf(a, b), fr = act.free as (FreePose & { heading?: number }) | undefined, q = solve(b, act, f / 30); ok(!!fr?.reach, `${name}: he has a hold`); if (!fr?.reach) break;
+    const h = (-(fr.heading ?? FREE_YAW) * Math.PI) / 180, body = (p: P3): P3 => [p[0] * Math.cos(h) + p[2] * Math.sin(h), p[1], -p[0] * Math.sin(h) + p[2] * Math.cos(h)];
+    for (const [use, list] of [["arm", fr.reach.hand], ["leg", fr.reach.foot]] as const) for (const l of q.limbs.filter((v) => v.limb.use === use)) { const to = list?.[l.limb.side < 0 ? 0 : 1]; if (!to) continue; const e = l.points[l.points.length - 1], p = body(to), far = Math.hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2]), own = use === "leg" ? l.limb.stand[1] : b.marks[l.limb.side < 0 ? "palmR" : "palmL"]?.at[1] ?? l.limb.end * 0.85, gap = Math.abs(far - Math.abs(own)) / b.H; held++; miss = Math.max(miss, gap); ok(gap <= 0.03, `${name}: a ${use === "arm" ? "hand" : "foot"} is ${(gap * 100).toFixed(1)} % of his height off its hold`); }
+  }
+  // each water once
+  const wave = { id: "w", kind: "breaker", mat: "water", grip: 0.3, A: 3, dir: 1 } as const, front = { id: "f", t: 0.1, d: 0.9, kind: "flow", from: "left", shape: "front", size: 4, power: 3, speed: 9 } as const;
+  ok((worldOf({ world: { surfaces: [wave], forces: [front] } } as never)?.forces ?? []).length === 0, "a wave that stands there is not also a front that comes");
+  const land = worldOf({ world: { surfaces: [{ id: "sea", kind: "waves", mat: "water", grip: 0.2, A: 0.5, L: 6 }], forces: [front], place: { shell: "open", ground: "asphalt" } } } as never); ok(!land?.surfaces?.some((v) => v.kind === "waves") && land?.forces?.length === 1, "a front that comes over a street finds a street");
+  const brings = worldOf({ world: { forces: [{ ...front, carries: { medium: "water", surface: { kind: "waves", mat: "water", A: 0.8, L: 10 } } }] } } as never)!; ok(W.worldAt(brings, { sec: 2, dur: 5 }).surfaces.length === 0 && brings.forces!.length === 1, "the waves a front carries do not lie on the street before it is there");
+  // what breaks breaks when it gets there; what no force reaches stays as it was written
+  const evs = [{ kind: "collapse", on: "hut", t: 0.02, d: 0.3 }, { kind: "grow", on: "seed", t: 0.4, d: 0.3 }] as never, at = (id: string): P3 | null => (id === "hut" ? [2, 0, 0] : null), late = timed(evs, { forces: [front] } as never, 5, at)!; ok(late[0].t > 0.1 && late[0].t < 0.95 && Math.abs(late[0].t * 5 - W.arrive(W.inSeconds(front as never, 5), [2, 0, 0])) < 1e-9 && late[1].t === 0.4, `the hut falls when the wave is there (${late[0].t.toFixed(2)})`); ok(timed(evs, {}, 5, at) === evs, "without a force every event stays");
+  const quake = reel({ forces: [{ id: "q", t: 0.1, d: 0.8, kind: "shake", from: "below", shape: "everywhere", size: 1, power: 3 }] }), sh = Array.from({ length: 150 }, (_, f) => shotFrame(quake, quake.scenes[0], 0, f, 150, 0, 1).pl.shake ?? 0); ok(sh.slice(0, 14).every((v) => !v) && Math.max(...sh.map(Math.abs)) > 0.4, "the ground shakes when the force does, not before");
+  const old = { ...quake, gen: 1 } as typeof quake; ok(!(shotFrame(old, old.scenes[0], 0, 60, 150, 0, 1).pl as Worldly).world, "an old reel knows no world");
+}
+
 if (bad.length) { console.error(`check:world FAILED ${bad.length} of ${n}\n${[...new Set(bad)].slice(0, 40).join("\n")}`); process.exit(1); }
-console.log(`check:world OK: ${n} tests; wave error ${(worst * 1000).toFixed(3)} mm; largest picture ${(big / 1024).toFixed(0)} KB, slowest ${slow.toFixed(0)} ms`);
+console.log(`check:world OK: ${n} tests; ${held} holds, the worst ${(miss * 100).toFixed(1)} % of a body off; wave error ${(worst * 1000).toFixed(3)} mm; largest picture ${(big / 1024).toFixed(0)} KB, slowest ${slow.toFixed(0)} ms`);

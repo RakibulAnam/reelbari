@@ -166,7 +166,7 @@ function groundSet(k: Kit, cam: Lens): SetParts {
     {line > -200 ? pick("sky").map((l) => <g key="sky" transform={`translate(${W / 2} ${f1(line - FLOOR * sky)}) scale(${f3(sky)}) translate(${-W / 2} 0)`}>{l.items.map((u, i) => useNode(k, u, "sky", i))}</g>) : null}
     {ground}
     {cam.pitch > 50 ? inPaint(k, fromAbove(cam, pick("mid").flatMap((l) => l.items), base), "ab", "near") : null}
-    {pick("far").map((l) => { const z = cam.pitch > 12 ? Math.min(95, subject + 34) : 0, y = z ? horizonOf(cam) + (cam.f * cam.eye[1]) / (z * Math.cos(cam.pitch * RAD)) : line; return cam.pitch < 50 && y > -300 ? ring(k, l, cam, z ? Math.max(40, z * 0.7) : 40, y + 3, 0.9) : null; })}
+    {pick("far").map((l) => { const z = cam.pitch > 12 && /* (mountains are where the land ends, from however high) */ !l.items.some((u) => /mountain|hill|skyline|range|peak/.test(u.part)) ? Math.min(95, subject + 34) : 0, y = z ? horizonOf(cam) + (cam.f * cam.eye[1]) / (z * Math.cos(cam.pitch * RAD)) : line; return cam.pitch < 50 && y > -300 ? ring(k, l, cam, z ? Math.max(40, z * 0.7) : 40, y + 3, 0.9) : null; })}
     {pick("mid").map((l) => { if (cam.pitch > 50) return null; const z = Math.max(14, subject + 12), y = horizonOf(cam) + (cam.f * cam.eye[1]) / z; return y > -300 ? ring(k, l, cam, z, y, 1) : null; })}
   </>;
   return { back, items: standing(k, cam, pick("near")) };

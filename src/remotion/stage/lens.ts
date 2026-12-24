@@ -5,8 +5,10 @@
 export * from "./camera3";
 export * from "./room";
 export * from "./lensframe";
+export * from "./carry";
+export * from "./holds";
 export * from "./lens2d";
-export { worldAt, worldIn } from "../world";
+export { MEDIUMS, worldAt, worldIn } from "../world";
 export { matter, surround } from "./styles/matter";
 export { backOf } from "./lensback";
 export { heldIn, waysOf } from "./manner/ways";

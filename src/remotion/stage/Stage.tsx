@@ -31,6 +31,7 @@ import type { PlacePlan } from "../place/types";
 import { poseNow } from "./styles/figure/acting";
 import { hugsIn, recipeFor } from "./styles/figure/where";
 import { acting, bodyOf, lensKit, type SeenActor } from "./styles/figure/late";
+import type { Worldly } from "./carry";
 import { isNew, useQuality, type Quality } from "./quality";
 import { Filtered } from "./filtered";
 import type { Light } from "./types";
@@ -127,7 +128,7 @@ function heldSpot(t: TemplateSceneProps["timeline"], scene: TemplateSceneProps["
   return m.get(k);
 }
 function phraseCrown(t: TemplateSceneProps["timeline"], scene: TemplateSceneProps["scene"], index: number, frame: number, dur: number, from: number, head: number | undefined, now: number | undefined): number | undefined {
-  const fps = t.fps || 30, span = phraseSpan(scene, frame / fps, dur / fps); if (!span) return now;
+  const fps = t.fps || 30, span = phraseSpan(scene, frame / fps, dur / fps, t.gen); if (!span) return now;
   const a = Math.round(span[0] * fps), b = Math.max(a + 1, Math.min(dur - 1, Math.round(span[1] * fps) - 1)), k = `${index}|${a}|${b}`; let m = crowns.get(t); if (!m) crowns.set(t, (m = new Map()));
   if (!m.has(k)) { let c: number | undefined; const n = Math.min(8, Math.max(2, Math.ceil((b - a) / 9))); for (let i = 0; i <= n; i++) { try { const q = flatOf(shotFrame(t, scene, index, Math.round(a + ((b - a) * i) / n), dur, from, head ?? 1)).crown; if (q !== undefined) c = c === undefined ? q : Math.min(c, q); } catch { /* the moment itself decides */ } } m.set(k, c); }
   return m.get(k) ?? now;
@@ -643,14 +644,16 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const ovLang = timeline.language === "en" ? "en" : "bn";
   const ovCarry = ovSpecs.length ? carryInto(pl.staging ?? undefined, index) : {};
   /** water, waves, fire, dust of the shot's world, each point through this frame's camera, in the style's own hand or the plain one */
-  const block = isNew(timeline) && (shot as { world?: unknown }).world ? lensKit().worldIn(shot as never) : undefined, worldMatter = (() => {
-    if (!block || style.World) return null; const kit = lensKit(), to = (p: Parameters<typeof kit.project>[1]) => kit.project(lf ? lf.cam : { kind: "crop", s: 1, tx: 0, ty: 0 }, p), pal: string[] = [];
-    // where somebody or something on set is, in metres of the world: a fire at the stove, a push from whoever gives it
-    const whereIs = (id: string): [number, number, number] | null => { const a = sfs.pl.actors.find((q) => q.who === id), m = a ? { x: a.x, y: a.y, d: sfs.depthOf(a) } : (() => { const p = sp.layout.placed.find((q) => q.id === id || q.thing === id), at = p && sp.layout.marks[p.id]; return at ? { x: at.x, y: FLOOR + BASE, d: undefined } : null; })(); if (!m) return null; const q = kit.roomAt(m.x, m.y, m.d); return [q[0] / kit.METRE, Math.max(0, q[1] / kit.METRE), (q[2] + 30) / kit.METRE]; };
+  const block = isNew(timeline) && (shot as { world?: unknown }).world ? lensKit().worldOf(shot) : undefined, worldMatter = (() => {
+    if (!block) return null; const kit = lensKit(), off = (sfs.pl as Worldly).off, to = (p: Parameters<typeof kit.project>[1]) => kit.project(lf ? lf.cam : { kind: "crop", s: 1, tx: 0, ty: 0 }, off ? [p[0] - off[0] * kit.METRE, p[1] - off[1] * kit.METRE, p[2]] : p), pal: string[] = [];
     // what there is to stand on in the deep or the dark: a sea bed, a rock; in open water and in space nothing
     const lies = block.place ? block.place.ground : block.surfaces?.find((q) => /^(?:flat|slope|steps|dunes|deck)$/.test(q.kind))?.mat, ground = lies && !/^(?:none|water|cloud)$/.test(lies) ? lies : undefined;
-    const now = kit.worldAt(block, { sec: frame / (timeline.fps || 30), dur: durationInFrames / (timeline.fps || 30), seed: pl.seed, at: whereIs, talking: (who) => (pl.speaker?.who === who && frame / (timeline.fps || 30) < (scene.audioDurationSec ?? 1e9) ? 1 : 0) }), layer = (l: "back" | "mid" | "front") => { const p = { now, layer: l, to, pal, q: quality, uid: `${uid}m${l[0]}` }; return style.matter?.(p) ?? kit.matter(p); };
-    return { sky: now.medium.kind === "water" || now.medium.kind === "vacuum" ? kit.surround({ now, layer: "back", to, pal, q: quality, uid: `${uid}ms` }) : null, ground, wet: now.medium.kind === "water", back: layer("back"), mid: layer("mid"), front: layer("front") };
+    // the very moment the people were placed by (carry.ts)
+    const now0 = (sfs.pl as Worldly).world ?? kit.worldAt(block, { sec: frame / (timeline.fps || 30), dur: durationInFrames / (timeline.fps || 30), seed: pl.seed }), deep = lf?.cam.kind === "lens" && now0.medium.kind !== "water" && now0.border !== undefined && lf.cam.eye[1] < (now0.border - 0.2) * kit.METRE,
+      // a lens that has gone down with somebody sees the deep from inside
+      now = deep ? { ...now0, medium: { ...now0.medium, ...kit.MEDIUMS.water, kind: "water" as const } } : now0, layer = (l: "back" | "mid" | "front") => { const p = { now, layer: l, to, pal, q: quality, uid: `${uid}m${l[0]}`, ...(style.World ? { thin: true } : {}) }; return style.matter?.(p) ?? kit.matter(p); };
+    if (style.World) return { sky: null, ground, wet: false, back: layer("back"), mid: layer("mid"), front: layer("front") };
+    return { sky: now.medium.kind === "water" || now.medium.kind === "vacuum" ? kit.surround({ now, layer: "back", to, pal, q: quality, uid: `${uid}ms` }) : null, ground, wet: now.medium.kind === "water", back: <>{layer("back")}{kit.holdsOf({ now, to, pen: style.place?.paint?.("mid"), dark: ownDark, uid, has: (w) => (timeline.things ?? []).some((q) => q.id === w || (w === "board" && /\b(?:surf|snow|skate)?board\b|\bskis?\b/i.test(q.what))) })}{kit.shadesOf({ now, to, uid })}</>, mid: layer("mid"), front: layer("front") };
   })();
   /** the deep or the dark round everything: no sky, no village, and without a ground nobody throws a shade on one. (A room keeps its walls) */
   const noAir = !!worldMatter?.sky && !(p2.place ? !p2.place.outdoor : room), afloat = noAir && !worldMatter?.ground;
@@ -678,7 +681,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const contacts = live ? [...cts.bus, ...cts.written] : cts.written;
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>
-      {style.World ? <style.World sf={lf ? sfs : sf} timeline={timeline} scene={scene} index={index} frame={frame} durationInFrames={durationInFrames} from={from} /> : <Filtered filter={tl.filter}><svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, transformOrigin: "50% 55%", transform: [pl.shake ? `translate(${pl.shake * 16}px, ${-pl.shake * 10}px) scale(1.02)` : "", tiltX || tiltY ? `perspective(2300px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${(1 + Math.max(Math.abs(tiltX), Math.abs(tiltY)) * 0.018).toFixed(3)})` : ""].join(" ").trim() || undefined }}>
+      {style.World ? <><style.World sf={lf ? sfs : sf} timeline={timeline} scene={scene} index={index} frame={frame} durationInFrames={durationInFrames} from={from} />{worldMatter ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{worldMatter.back}{worldMatter.mid}{worldMatter.front}</svg> : null}</> : <Filtered filter={tl.filter}><svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, transformOrigin: "50% 55%", transform: [pl.shake ? `translate(${pl.shake * 16}px, ${-pl.shake * 10}px) scale(1.02)` : "", tiltX || tiltY ? `perspective(2300px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${(1 + Math.max(Math.abs(tiltX), Math.abs(tiltY)) * 0.018).toFixed(3)})` : ""].join(" ").trim() || undefined }}>
         <defs>
           <mask id={`${uid}dark`} maskUnits="userSpaceOnUse" x={0} y={0} width={W} height={H}>
             <rect width={W} height={H} fill="#fff" />
@@ -810,7 +813,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       {emotes.map(({ a, at }) => <React.Fragment key={a.who}>{inHand(<EmoteMark kind={a.emote!} x={at.x} y={at.y} size={at.size} age={a.emoteAge} pen={live || style.World ? comicPen(skey, !!style.World) : undefined} />, a.who)}</React.Fragment>)}
       {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
       {pl.flash > 0 && !style.hardCut && !isNew(timeline) && !(shot as { join?: unknown }).join ? <AbsoluteFill style={{ background: "#ffffff", opacity: pl.flash }} /> : null}
-      {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={`${capTop * 100}%`} look={style.words} /> : null}
+      {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} gen={timeline.gen} top={`${capTop * 100}%`} look={style.words} /> : null}
       {shot.title && !fxTitle ? <TitleCard text={shot.title.text} frame={frame} f0={Math.round(shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[capTop * H - 50, capTop * H + 150]] : []} high={highCard} /> : null}
     </AbsoluteFill>
   );

@@ -10,7 +10,7 @@ import { mountRiders } from "./mount";
 import { linksForPlay } from "./grapple";
 import { applyBinds } from "./bind";
 import { liftComposed, withMarks } from "../character/stagewire";
-import { danceActors } from "./phase5";
+import { danceActors } from "./dance";
 import { capped, carrierExt, focusBox, frameFor, keepWhole, keyedBox, view, type Ext } from "./frame2d";
 import { readSubject, subjectWhere, trackAt, trackBox } from "./subject";
 import { setPoint } from "./grade";
@@ -18,6 +18,7 @@ import type { CamKey, Shot } from "./types";
 import type { FaceBox } from "./screenfit";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
 import { perform } from "./perform";
+import { isNew } from "./quality";
 import { toldFleet, toldRow } from "./styles/figure/told";
 import { asides, gripped, stepped, type Aside } from "./aside";
 import { backOff, bow, embrace, fitRow, sideStep, spread, tooHigh, withSpots, recipeFor, spotsOf } from "./styles/figure/where";
@@ -140,7 +141,9 @@ function stood(timeline: SceneTimeline, scene: Scene, index: number, frame: numb
   const pl2: Play = bowed === pl1.actors ? pl1 : { ...pl1, actors: bowed };
   // what slips out of a hand falls from that hand as it is drawn, not from where a narrower body would have had it
   const pl0c: Play = !pl2.act.loose.some((l) => l.from) ? pl2 : { ...pl2, act: { ...pl2.act, loose: pl2.act.loose.map((l) => { const a = l.from ? pl2.actors.find((q) => q.who === l.from) : undefined; if (!a?.at) return l; const u = l.fell ?? 1; return { ...l, x: l.x + (a.x + a.at.hand.x - l.x) * (1 - u), lift: l.lift + (l.y - (a.y + a.at.hand.y) - 24 - (l.y - a.y + 300 * a.scale)) * (1 - u) * (1 + u) }; }) } };
-  return { pl: pl0c, p2, links };
+  // whoever the world carries (water, a wall, a wave, nothing at all) is where the world has them: carry.ts
+  const fps = timeline.fps || 30, world = isNew(timeline) && (pl0c.shot as { world?: unknown }).world ? lensKit().carry(timeline, pl0c, frame / fps, durationInFrames / fps, (from + frame) / fps) : pl0c;
+  return { pl: world, p2, links };
 }
 function framed(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number, headK: number, held?: Eye) {
   const { pl: pl0c, p2, links } = stood(timeline, scene, index, frame, durationInFrames, from);

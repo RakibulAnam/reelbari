@@ -8,12 +8,11 @@ import { BRANCH, floorSpot, FLOOR, W, type Placed } from "../stage/catalog";
 import type { ActorNow, Play } from "../stage/play";
 import { perform } from "../stage/perform";
 import { TV_SHOW } from "../prop/picture";
-import { worldAt, worldIn } from "../world";
+import type { WorldFull } from "../world";
 import type { WorldNow } from "../world/types";
 import { movingForm } from "./moving3";
 import { glowOf } from "../stage/blackout";
 import type { Cam } from "../stage/cam";
-import { mannerOf } from "../stage/manner";
 import { isNew, useQuality, type Quality } from "../stage/quality";
 import { heldScale, muralPx, pieceScale, planOfThing, propStateOf } from "../stage/propwire";
 import { contactsOf } from "../stage/comic";
@@ -29,6 +28,10 @@ import type { Look3 } from "./look3";
 import type { Shapes } from "./parts3";
 import { actingFor3, drawnAt } from "./act3";
 import { extras3 } from "./extras3";
+import { besides, deepOf, deepSky, holds3 } from "./holds3";
+import type { Worldly } from "../stage/carry";
+import type { Placing } from "../recipe/act";
+import { rateAt } from "../stage/manner/clock";
 import { happen3, replaced3 } from "./happen3";
 import { bedOf, carrierAnchor, fleetOf } from "../stage/travel";
 import { onVehicle } from "../stage/styles/figure/told";
@@ -36,7 +39,7 @@ import { armsRound, atEar, carry, chestOf, embraced, hugsOf } from "./touch3";
 import { elbowRoom, emptied, matForm, quiltFor, unparked, handsOn, inScene, parkedDepth, parkedHere, pedalsFor, quilted, spillNow, splashOf, stumbled, tucked } from "./moments3";
 import { rideNow, vehicleForm } from "./rides3";
 import { buildForm, footOf, limbForm, PIECES, type Now } from "./pieces3";
-import { aim, axes, before as ahead, crop, depthAt, eyeOf, pxAt, rowOf, stand, at, WALL, type Eye } from "./space3";
+import { aim, axes, before as ahead, crop, depthAt, eyeOf, pxAt, rowOf, stand, at, WALL, type Eye, METRE } from "./space3";
 import { setting3, type Setting } from "./setting3";
 import { MAT, netted, surfaceNet, type Net } from "./surface3";
 import { footNow, plant, topAt } from "./seats3";
@@ -69,13 +72,12 @@ export const heldFrame = (frame: number, fps: number, poses: number): number => 
 
 /** Frames a pose stands in a new reel: its style's Manner.rate, one for the whole shot, so that time never runs back between two paces. */
 export function rateOf(t: SceneTimeline, index: number, figures = 1): number {
-  const s = t.staging?.shots[index], m = mannerOf(t.template).rate; if (!s) return Math.max(m.talk, figures);
-  const keys = Object.values(s.actors ?? {}).flat() as { at?: string; t: number; walk?: boolean; mood?: string }[], deeds = !!s.actions?.length || !!s.combat || !!s.routine || !!s.travel;
-  return Math.max(figures, deeds ? m.action : keys.some((k) => k.t > 0 && (k.walk || k.at)) ? m.walk : keys.length && keys.every((k) => !k.mood || /sad|cry|love|tender|calm|sleepy/.test(k.mood)) && keys.some((k) => k.mood) ? m.tender : m.talk);
+  // (whom the world carries is moved on every picture the machine can make: a body that waits on a wave that goes on would slide)
+  return (t.staging?.shots[index] as { world?: unknown } | undefined)?.world ? figures : Math.max(figures, rateAt(t, index));
 }
 /** the camera of a frame: the stage's own (shotframe.ts), or as the look wants to film it */
 const camOf = (look: Look3, sf: ShotFrame, now?: WorldNow): Cam => look.eye?.(sf.solved, now) ?? sf.cam;
-const nowOf = (sf: ShotFrame): WorldNow | undefined => { const w = worldIn(sf.pl.shot as never); return w ? worldAt(w, { sec: sf.p2.sec * sf.pl.shotT, dur: sf.p2.sec }) : undefined; };
+const nowOf = (sf: ShotFrame): WorldFull | undefined => (sf.pl as Worldly).world;
 
 /**
  * ONE SET-UP: from a cut to the next. What must not change while the camera glides is decided here once, from its first,
@@ -95,7 +97,7 @@ function cutOf(look: Look3, p: WorldProps, sf: ShotFrame): Cut {
 }
 /** how somebody stands in the room, degrees: 0 to us, 90 to the right. To whom they speak, listen or walk; a face that talks opens a little to the front */
 function headingOf(sf: ShotFrame, a: ActorNow, spots: { who: string; x: number; z: number }[]): number {
-  if (sf.lens) return sf.headingOf(a); if (a.walking && a.moveT < 0.98) return a.face * 78;
+  if (sf.lens) return sf.headingOf(a); const c = (a as ActorNow & Placing).carried; if (c?.free) return c.free.yaw; if (a.walking && a.moveT < 0.98) return a.face * 78;
   const me = spots.find((q) => q.who === a.who), to = me && spots.filter((q) => q !== me && (q.x - me.x) * a.face > 0).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0]; if (!me || !to) return a.face * 38;
   const h = (Math.atan2(to.x - me.x, to.z - me.z) * 180) / Math.PI; return Math.sign(h) * Math.min(100, Math.max(24, Math.abs(h) - 14));
 }
@@ -185,6 +187,8 @@ class Engine {
     if (this.settings.size >= 3) { const [k0, o] = this.settings.entries().next().value!; dropGeos(o.near); if (o.far) dropGeos(o.far); if (o.sky) dropGeos(o.sky); (o.tex as (THREE.Texture & { rt?: THREE.WebGLRenderTarget }) | null)?.rt?.dispose(); for (const f of o.photos.values()) f.rt?.dispose(); this.settings.delete(k0); }
     const m = make(); s = { ...m, tex: m.sides?.length || m.sky?.userData.sky ? null : this.photograph(m), photos: new Map() }; s.far = m.far; this.settings.set(key, s); return s;
   }
+  /** the deep or the dark round everything: no place, no far picture. null: the place as it is */
+  deep(kind: "water" | "vacuum" | null) { this.scene.background = kind ? deepSky(kind) : null; if (this.set) { this.set.near.visible = !kind; if (this.set.sky) this.set.sky.visible = !kind; } if (kind) this.backdrop.visible = false; }
   /** a form made once for its key; the same key twice in one picture is two copies of it */
   form(key: string, make: () => THREE.Object3D): THREE.Object3D {
     let k = key, c = this.forms.get(k), n = 0; while (c && c.used === this.tick) { k = `${key}#${++n}`; c = this.forms.get(k); }
@@ -278,9 +282,10 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   e.begin();
   const waits = parkedHere(p.timeline, p.index, pl.actors.map((a) => a.x));
   // a new reel: the set belongs to the place, its hour, its weather and its state; the same one in every shot that plays there
-  const now = cut ? nowOf(sf) : undefined, nets = (now?.surfaces ?? []).filter(netted), land = nets.find((n) => n.kind !== "bounce");
-  const s = e.setting(cut ? `2|${p2.place ? `${p2.place.recipe}|${p2.place.seed}` : ""}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}${pl.dark}${pl.night}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}|${land?.mat ?? ""}` : `${pl.seed}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}`, () => { const o = { ...(cut ? { round: true, ...(land ? { bare: { col: (MAT[land.mat] ?? MAT.earth)[1], wet: (MAT[land.mat] ?? MAT.earth)[0] === "water" } } : {}) } : {}), weather: pl.shot.weather, ...(p2.travel ? { ride: { region: p2.travel.carrier === "plane" ? "sky" : p2.travelNow?.region ?? "village", water: bedOf(p2.travel) === "water" } } : {}), set: pl.plan, plan: waits ? unparked(p2.place) : p2.place, placed: layout.placed, hour, weatherK: wk, seed: (pl.seed || 7) + setNo, out, lamp: indoor && pl.dark && !(pl.blackout > 0.25), dark: pl.dark || (pl.night && !indoor) ? 1 : 0, look }; return (cut && look.setting?.(o.plan, o)) || setting3(o); }); e.light(s, cut);
+  const now = cut ? besides(nowOf(sf), sf) : undefined, nets = (now?.surfaces ?? []).filter(netted), land = nets.find((n) => n.kind !== "bounce");
+  const s = e.setting(cut ? `2|${p2.place ? `${p2.place.recipe}|${p2.place.seed}` : ""}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}${pl.dark}${pl.night}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}|${land?.mat ?? ""}` : `${pl.seed}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}`, () => { const o = { ...(cut ? { round: true, ...(land ? { bare: { col: (MAT[land.mat] ?? MAT.earth)[1], wet: (MAT[land.mat] ?? MAT.earth)[0] === "water" } } : {}) } : {}), weather: pl.shot.weather, ...(p2.travel ? { ride: { region: p2.travel.carrier === "plane" ? "sky" : p2.travelNow?.region ?? "village", water: bedOf(p2.travel) === "water" } } : {}), set: pl.plan, plan: waits ? unparked(p2.place) : p2.place, placed: layout.placed, hour, weatherK: wk, seed: (pl.seed || 7) + setNo, out, lamp: indoor && pl.dark && !(pl.blackout > 0.25), dark: pl.dark || (pl.night && !indoor) ? 1 : 0, look }; return (cut && look.setting?.(o.plan, o)) || setting3(o); }); e.light(s, cut); if (cut) e.deep(deepOf(now, sf.cam.kind === "lens" ? sf.cam.eye[1] : 9));
   for (const n of nets) { const o = e.form(`net|${n.id}|${n.kind}|${n.mat}`, () => { const w: Net = surfaceNet(look, n, n.kind === "bounce" ? { half: 2.4, far: 1.6, near: 1.6, nx: 28, nz: 18 } : e.q?.lite ? { nx: 56, nz: 40 } : {}); w.mesh.userData.net = w; return w.mesh; }); (o.userData.net as Net).at(n, now!.sec); add(o); }
+  if (now) holds3({ look, form: (k, f) => e.form(k, f), add }, now, (w) => (p.timeline.things ?? []).some((q) => q.id === w || (w === "board" && /\b(?:surf|snow|skate)?board\b|\bskis?\b/i.test(q.what))));
   const night = s.hour.dark > 0.45, dark = s.hour.dark > 0.45 || out, era = pl.era && pl.era.era !== "timeless" ? pl.era.year ?? pl.era.era : undefined;
   const planned = (th: Thing, st?: Record<string, number>, keyed?: Set<string>) => modelOf(th) || solidOf(th) ? null : planOfThing(th, p.timeline.template, st ? propStateOf(st, keyed ?? new Set()) : undefined, era);
   /** a designed thing or a library prop as a form with its foot at 0, `k` stage units tall for its 100 canvas */
@@ -357,6 +362,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   const wx = (x: number, d: number) => (x - W / 2) * pxAt(d);
   /** where somebody is in the world: on the drawn piece they sit or stand on, else where the stage has them */
   const perch = (a: ActorNow, y: number, d0: number): { x: number; y: number; z: number; d: number; /** the drawn thing under each foot */ under?: THREE.Object3D; ramp?: boolean } => {
+    const c0 = (a as ActorNow & Placing).carried; if (c0) return { x: c0.at[0] * METRE, y: c0.at[1] * METRE, z: c0.at[2] * METRE - 30, d: 30 - c0.at[2] * METRE };
     const w = at(a.x, y, d0), stay = { x: w[0], y: w[1], z: w[2], d: d0 }; if (a.lift) return stay;
     if (p2.travel) { if (a.ride || !bench.includes(a.who)) return stay; const t = topAt(carrier, w[0], w[2], w[1] + 0.9, w[1] - 0.5); return t === null ? stay : { ...stay, y: t }; }
     const c = climbs(a), h = c?.h ?? drawn.get(a.spot.split(".")[0]);
@@ -385,10 +391,10 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     if (!recipe) { if (th) { const o = thing(th, a.thingPx!); const h = new THREE.Group(); h.add(o); stand(h, a.x, a.y, depth); h.scale.x *= a.face; const mo = thingMotion(th, g) as { dx?: number; dy?: number; rot?: number }; o.position.set((mo.dx ?? 0) / 100, -(mo.dy ?? 0) / 100, 0); o.rotation.z = -((mo.rot ?? 0) * Math.PI) / 180; add(h); } continue; }
     const n = e.actor(a.who, recipe, Math.round(alpha * 10) / 10), body = n.fig.body, px = unitPx(a, body), speaking = pl.speaker?.who === a.who && pl.talking;
     const toRim = !!a.held && !!drawn.get(a.spot.split(".")[0])?.rim && a.spot.endsWith(".mouth"), rimTh = toRim && !eaten(a.who, String(a.held)) ? things.get(a.held as string) : undefined, heldTh = a.held && !toRim && bound < 0.5 && !((hugs.get(a.who) as { k: number } | undefined)?.k! > 0.35) /* (in a hug it is out of the way) */ ? stoodOff(things.get(a.held) ?? builtIn(a.held), recipe) : undefined, hp = heldTh ? planned(heldTh) : null, share3 = heldTh ? sharedSize(p.timeline, heldTh.id) : null, child = Math.max(0.5, Math.min(1, (share3?.H ?? body.H) * 1.05)), own = heldTh ? handy(heldTh, hp) : 0, laid = heldTh && !a.ride ? solidOf(heldTh)?.carry : undefined, hpx0 = !heldTh ? 0 : /* (what came off a head is as big in the hand as it was on it) */ /\bwig|পরচুলা/i.test(`${heldTh.id} ${heldTh.what}`) ? 1.9 * (share3?.head ?? body.head.rx) * px : heldTh.picture ? Math.max(own * (share3 ? px / GROWNUP : a.scale), (share3?.H ?? body.H) * px * 0.42) : laid && body.form === "upright" ? Math.min(own * a.scale, 2 * chestOf(body) * laid * px) : own < 130 ? own : hp ? own * (share3 ? px / GROWNUP : a.scale) * ((share3?.H ?? body.H) < 0.8 ? child : 1) : Math.max(70, own * child) * Math.min(1.1, share3 ? px / GROWNUP : a.scale); /* (nothing held is so small that the fist round it hides it) */ const hpx = heldTh && !heldTh.picture && !laid ? Math.max(hpx0, Math.min((share3?.H ?? body.H) * px * 0.4, (share3?.end ?? body.limbs.find((l) => l.use === "arm")?.end ?? 0) * px * 3)) : hpx0;
-    const act: Acting = actingFor3(a, body, px, { talk: speaking ? pl.talk : 0, blink: a.mood === "sleepy" && a.pose.lean < -45 ? true : (g + a.who.length * 31) % 96 < 5, floorPx: a.pose.hip < 100 && !a.ride && !a.lift ? seatDrop(spot3.y === at(a.x, ay, depth)[1] ? rowOf(depth) - a.y : spot3.y / pxAt(depth), px) : undefined, held: heldTh ? hpx : 0, frame: g, speaking, links: bound, seed: pl.seed, sec: g / fps, recipe, touch: hugs.has(a.who) ? undefined : sinks(a.who) ?? pl.touch?.[a.who], shield: pl.act.pose[a.who]?.name === "startled" && !!pl.shot.actions?.some((x: { to?: string; kind: string }) => x.to === a.who && /throw|hit|kick/.test(x.kind)) ? pl.act.pose[a.who].w : 0, far: !a.ride && recipe.plan === "biped" && !!pl.shot.steps?.some((x: { who: string; target?: string; part?: string }) => x.who === a.who && x.part !== "graspers" && /\.(?:ear|mouth|cheek|face|eyes|forehead|chin|nose|head|hair)$/.test(x.target ?? "") && !x.target!.startsWith("self.")), self: a0, actors: people });
+    const held3 = (a as ActorNow & Placing).carried, act: Acting = actingFor3(held3?.free ? ({ ...a, carried: { ...held3, heading: held3.free.yaw * a.face } } as ActorNow) : a, body, px, { talk: speaking ? pl.talk : 0, blink: a.mood === "sleepy" && a.pose.lean < -45 ? true : (g + a.who.length * 31) % 96 < 5, floorPx: a.pose.hip < 100 && !a.ride && !a.lift ? seatDrop(spot3.y === at(a.x, ay, depth)[1] ? rowOf(depth) - a.y : spot3.y / pxAt(depth), px) : undefined, held: heldTh ? hpx : 0, frame: g, speaking, links: bound, seed: pl.seed, sec: g / fps, recipe, touch: hugs.has(a.who) ? undefined : sinks(a.who) ?? pl.touch?.[a.who], shield: pl.act.pose[a.who]?.name === "startled" && !!pl.shot.actions?.some((x: { to?: string; kind: string }) => x.to === a.who && /throw|hit|kick/.test(x.kind)) ? pl.act.pose[a.who].w : 0, far: !a.ride && recipe.plan === "biped" && !!pl.shot.steps?.some((x: { who: string; target?: string; part?: string }) => x.who === a.who && x.part !== "graspers" && /\.(?:ear|mouth|cheek|face|eyes|forehead|chin|nose|head|hair)$/.test(x.target ?? "") && !x.target!.startsWith("self.")), self: a0, actors: people });
     // an animal looking out of a tank stands up in it, its paws on the rim, everything below the neck inside
     const mouth = a.spot.endsWith(".mouth") ? drawn.get(a.spot.split(".")[0]) : undefined, inTank = mouth?.rim && body.form === "level" ? mouth : undefined; if (inTank) { act.post = "sit"; act.settle = 1; act.walk = undefined; }
-    const f = solve(body, act, g / fps); if (!a.ride && !inTank) look.stance?.(f);
+    const f = solve(body, act, g / fps); if (!a.ride && !inTank && !held3) look.stance?.(f);
     // both shoes are on the pedals, however short the legs are: clay (and cloth) gives
     // in a closed carrier the legs are drawn up on the seat, inside the body (on a boat, inside the hull): nobody's feet come out through its side
     if (p2.travel && !(p2.travel.told && a.layer !== "ride") && (glassOf(vehicleOf(a)!) || (vehicleOf(a)!.carrier === "boat" && a.pose.hip < 100)) && !a.thingPx) for (const l of body.limbs) if (l.use === "leg" && l.seg.length === 2 && f.bones[`${l.id}.0`]) { const h = f.bones[`${l.id}.0`].p; plant(f, l.id, [h[0] * 0.6, h[1] - 0.04 * body.H, h[2] + 0.1 * body.H], [0, 0.6, 1], 2); }

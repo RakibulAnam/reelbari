@@ -96,7 +96,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
     const st = tl.staging as Staging | undefined;
     // a first-person shot is the POV person's hands, not the stage (any art style; a 3D style borrows the flat pen)
     const fp = tl === timeline ? fpPlans[index] : st?.shots?.[index]?.fp ? fpPlanOf(tl, index, duration / (tl.fps || 30)) : null;
-    if (fp) return <FpShot plan={fp} scene={scene} template={tl.template} durationInFrames={duration} />;
+    if (fp) return <FpShot plan={fp} scene={scene} template={tl.template} durationInFrames={duration} gen={tl.gen} />;
     const shot = st?.shots?.[index], seed = shotSeed(st, index), lang = tl.language === "en" ? "en" : "bn";
     // Phase 5, each layer only for a shot that asks for it (otherwise it hands its children back untouched):
     //  KitFrame   a made-up app the shot holds (full screen, in a hand, over a shoulder, a card), the stage behind it

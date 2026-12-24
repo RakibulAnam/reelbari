@@ -128,7 +128,7 @@ export type ArtStyle = {
   /** draws a join declared in transitions/styles/<id>.ts: k 0..1 of its half, `held` the other picture, standing still */
   join?: (p: { id: JoinId; half: "out" | "in"; k: number; held?: React.ReactNode; dir: 1 | -1; uid: string }) => React.ReactNode | null;
 };
-export type MatterProps = { now: WorldNow; layer: "back" | "mid" | "front"; to: (p: P3) => Seen; pal: string[]; q: Quality; uid: string };
+export type MatterProps = { /** only what hangs in it (light, bubbles, drops, wind of a fall): the water itself is modelled */ thin?: boolean; now: WorldNow; layer: "back" | "mid" | "front"; to: (p: P3) => Seen; pal: string[]; q: Quality; uid: string };
 
 /** one frame's own page: where the faces are on it (the bubble and the marks go by them), and how it is drawn; `one` draws an actor seen at `zoom` */
 export type StylePage = { at: (sf: ShotFrame, durationInFrames: number, fps: number, /** only in a new reel */ more?: { cam: Solved; own: unknown; q: Quality }) => { faces: FaceBox[]; /** the top of the head the caption stands over */ crown?: number; /** a whole picture of its own (panels, sewn fields, a drawn map): each actor at its own origin and size, more than once if the page shows them so */ actors?: { who: string; x: number; y: number; k: number; frame?: number }[]; draw: (one: (a: ActorNow, zoom: number) => React.ReactNode, uid: string) => React.ReactNode } | null };
