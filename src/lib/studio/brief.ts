@@ -6,7 +6,7 @@ import { MOODS, type Mood } from "../../remotion/stage/rig";
 import { ACTION_KINDS, type ActionKind } from "../../remotion/stage/types";
 import { arr, bool, num, pick, slug, str, words, type Source } from "./ask";
 import { mention, noteOnce } from "./beats";
-import { VILLAGE_WORDS, headingOf, literal, placeWord, type PlaceWord } from "../../remotion/place/words";
+import { VILLAGE_WORDS, headingOf, literal, placeWord, spotOf, type PlaceWord } from "../../remotion/place/words";
 import { MAX_PIECES, PLACE_KINDS, type PlaceKind } from "./palettes";
 
 /**
@@ -90,7 +90,7 @@ const KIND: Record<PlaceKind, { indoor: boolean | null; backdrop: (typeof BACKDR
   market: { indoor: false, backdrop: "market", must: [], words: /market|bazar|bazaar|বাজার|হাট|আড়ত/i },
   street: { indoor: false, backdrop: "city", must: [], words: /street|\broad\b|রাস্তা|সড়ক|জ্যাম|traffic|ফুটপাত|bus ?stand|বাসস্ট্যান্ড|মোড়|রিকশা|rickshaw|highway/i },
   shop: { indoor: true, backdrop: "none", must: ["counter"], words: /\bshop\b|\bstore\b|দোকান|pharmacy|ফার্মেসি/i },
-  village: { indoor: false, backdrop: "village", must: [], words: /village|গ্রাম|উঠান|উঠোন|\byard\b|courtyard/i },
+  village: { indoor: false, backdrop: "village", must: [], words: /village|গ্রাম|উঠান|উঠোন|(?<!\b(?:construction|ship|school|railway|rail|brick|timber|scrap|prison|back|goods|builder's|church|coal|junk) ?)\byard\b|courtyard/i },
   park: { indoor: false, backdrop: "field", must: [], words: /\bpark\b|পার্ক|garden|বাগান|forest|জঙ্গল|বটতলা/i },
   living: { indoor: true, backdrop: "none", must: [], words: /living|sitting room|drawing room|বসার ঘর|\bhome\b|\bhouses?\b|বাড়ি|বাসা|ঘরে/i },
   other: { indoor: null, backdrop: "none", must: [], words: /$^/ },
@@ -239,19 +239,19 @@ export function seedBrief(t: SceneTimeline): Brief {
     const note = s.place ? `${s.place.kind} ${s.place.detail ?? ""}` : "", detail = String(s.place?.detail ?? "").replace(/^[a-z]+: ?/, "");
     // the moon, the sea floor, a boxing ring: places the list of kinds has no word for. The writer's note names it, or the picture puts somebody in it
     // (no note at all: what the picture opens with is its place, and before any place is known, what the picture shows)
-    const head = s.place ? "" : headingOf(s.shot ?? "", (t.characters ?? []).map((c) => c.name ?? "")), shown = s.place ? "other" : guessKind(head) !== "other" ? guessKind(head) : where.length ? "other" : guessKind(literal(s.shot ?? ""));
+    const spot = s.place ? "" : spotOf(s.shot ?? ""), head = s.place ? "" : headingOf(s.shot ?? "", (t.characters ?? []).map((c) => c.name ?? "")) || spot, shown = s.place ? "other" : guessKind(head) !== "other" ? guessKind(head) : where.length ? "other" : guessKind(literal(s.shot ?? ""));
     const own = placeWord(detail, true) ?? (head ? placeWord(head, true) : undefined) ?? (!detail && guessKind(note) === "other" ? placeWord(s.shot ?? "") : undefined);
     // (two places of one kind are two places when they are not the same place at all)
-    const key = s.place ? `${s.place.kind}|${timeOf(String(s.place.time))}|${own?.key ?? ""}` : own ? `|${own.key}` : shown !== "other" ? `|${shown}` : "";
+    const key = s.place ? `${s.place.kind}|${timeOf(String(s.place.time))}|${own?.key ?? ""}` : own ? `|${own.key}` : shown !== "other" ? `|${shown}` : spot ? `|${spot}` : "";
     let idx = key ? keys.indexOf(key) : where.length ? where[where.length - 1] : -1;
-    if (idx < 0 && places.length < (own ? 5 : 3)) {
+    if (idx < 0 && places.length < (own || spot ? 5 : 3)) {
       const wide = `${(p?.places ?? []).map((x) => `${x.name} ${x.look}`).join(" ")} ${script}`;
       // the writer's own place word first; the whole script settles what the note leaves open
-      const kind = note && guessKind(note) !== "other" ? guessKind(note) : own || detail.length > 3 ? "other" : shown !== "other" ? shown : guessKind(wide);
+      const kind = note && guessKind(note) !== "other" ? guessKind(note) : own || detail.length > 3 || spot && shown === "other" ? "other" : shown !== "other" ? shown : guessKind(wide);
       const k = KIND[kind];
       // a carriage, a lift, a cabin is a room whatever the rest of the story says about outside
-      const indoor = own && (k.indoor === null || kind === "gym") ? SHUT(own) : k.indoor ?? (/কামরা|ভেতর|ভিতর|কেবিন|লিফট|carriage|compartment|cabin|elevator|\b(?:inside|room|lift)\b/i.test(note) || !/outdoor|outside|open[- ]air|বাইরে|খোলা|আকাশ/i.test(detail.length > 3 ? note : `${note} ${wide}`) && !(!s.place && OUT_SEEN.test(literal(s.shot ?? "")) && !/\binside\b|\broom\b|ঘরের|ভেতর|ভিতর/i.test(s.shot ?? "")));
-      places.push({ id: `p${places.length + 1}`, name: p?.places?.[places.length]?.name ?? (s.place?.kind ? String(s.place.kind) : kind), kind, indoor, time: timeOf(String(s.place?.time ?? "day")), backdrop: indoor || k.backdrop === "none" ? "none" : (kind === "street" && /গ্রাম|মেঠো|বটগাছ|ধানক্ষেত|village|\blane through|rural/i.test(note)) ? "village" : k.backdrop, pieces: [], ...(s.place?.detail ? { detail: String(s.place.detail) } : own ? { detail: String(s.shot ?? "").slice(0, 160) } : {}) });
+      const indoor = !own && spot && kind === "other" ? !/bus|platform|station|court ?yard|balcony|airport|parking|car park|স্টপ|স্ট্যান্ড|প্ল্যাটফর্ম|স্টেশন|বারান্দা/i.test(spot) : own && (k.indoor === null || kind === "gym") ? SHUT(own) : k.indoor ?? (/কামরা|ভেতর|ভিতর|কেবিন|লিফট|carriage|compartment|cabin|elevator|\b(?:inside|room|lift)\b/i.test(note) || !/outdoor|outside|open[- ]air|বাইরে|খোলা|আকাশ/i.test(detail.length > 3 ? note : `${note} ${wide}`) && !(!s.place && OUT_SEEN.test(literal(s.shot ?? "")) && !/\binside\b|\broom\b|ঘরের|ভেতর|ভিতর/i.test(s.shot ?? "")));
+      places.push({ id: `p${places.length + 1}`, name: p?.places?.[places.length]?.name ?? (s.place?.kind ? String(s.place.kind) : kind), kind, indoor, time: timeOf(String(s.place?.time ?? "day")), backdrop: indoor || k.backdrop === "none" ? "none" : (kind === "street" && /গ্রাম|মেঠো|বটগাছ|ধানক্ষেত|village|\blane through|rural/i.test(note)) ? "village" : k.backdrop, pieces: [], ...(s.place?.detail ? { detail: String(s.place.detail) } : own ? { detail: String(s.shot ?? "").slice(0, 160) } : spot && kind === "other" ? { detail: spot } : {}) });
       keys.push(key);
       idx = places.length - 1;
     }

@@ -1,37 +1,2087 @@
 [
-{"name": "pool", "people": [["eva", "Eva", true]], "scenes": [{"say": "My lane, my rules.", "see": "At the pool, Eva jumps off the block and races to the other wall.", "want": {"medium": "water", "by": {"eva": "medium"}}}, {"say": "First!", "see": "Eva pulls herself out of the pool, laughing.", "want": {"by": {"eva": "feet"}}}]},
-{"name": "cave", "people": [["rob", "Rob"], ["liv", "Liv", true]], "scenes": [{"say": "Only one way out.", "see": "Deep inside a cave. Rob squeezes on his stomach through a narrow gap.", "want": {"by": {"rob": "belly|hands+feet"}, "place": "cave"}}, {"say": "The water is coming!", "see": "Water rushes into the cave behind Liv.", "want": {"force": {"flow": "left"}}}]},
-{"name": "mars", "people": [["kit", "Kit"]], "scenes": [{"say": "Day two hundred.", "see": "Kit walks across the red desert of Mars with a flag.", "want": {"medium": "thin", "by": {"kit": "feet"}, "place": "bare_open_sand"}}, {"say": "Not now, not now!", "see": "A dust storm hits. Kit covers his face.", "want": {"force": {"wind": "left"}}}]},
-{"name": "bomb", "people": [["ali", "Ali"], ["nur", "Nur", true]], "scenes": [{"say": "Everybody out!", "see": "A car explodes in the empty street. Ali pulls Nur behind a wall.", "want": {"force": {"burst": "car"}}}]},
-{"name": "ladder", "people": [["hugo", "Hugo"]], "scenes": [{"say": "Sorry, little one.", "see": "Hugo goes up a ladder to reach the cat in the tree.", "want": {"by": {"hugo": "hands+feet"}}}, {"say": "Oh no.", "see": "The ladder falls. Hugo dangles from a branch.", "want": {"by": {"hugo": "hands"}}}]},
-{"name": "station", "people": [["uma", "Uma", true]], "scenes": [{"say": "Breakfast is escaping again.", "see": "Inside the space station, Uma floats after a piece of bread.", "want": {"by": {"uma": "medium"}, "place": "cabin|space_station"}}]},
-{"name": "office2", "people": [["jon", "Jon"]], "scenes": [{"say": "I am on fire today!", "see": "Jon types fast at his desk in the office.", "want": {"plain": true, "noforce": true}}, {"say": "Then the market crashed and everything went underwater.", "see": "Jon looks at a red chart on the screen.", "want": {"plain": true, "noforce": true}}, {"say": "But I kept climbing.", "see": "Jon smiles.", "want": {"plain": true, "noforce": true}}]},
-{"name": "gym", "people": [["ines", "Ines", true]], "scenes": [{"say": "Every morning, upside down.", "see": "Ines does a handstand in her room.", "want": {"by": {"ines": "hands"}}}]},
-{"name": "whale", "people": [["ona", "Ona", true]], "scenes": [{"say": "He was singing to me.", "see": "Deep under the ocean, Ona hovers next to a sleeping whale.", "want": {"medium": "water", "by": {"ona": "medium"}}}]},
-{"name": "plane", "people": [["abe", "Abe"]], "scenes": [{"say": "The chute is stuck!", "see": "Abe tumbles through the sky, his parachute does not open.", "want": {"by": {"abe": "none"}, "medium": "air"}}]},
-{"name": "trapped", "people": [["jo", "Jo", true], ["raj", "Raj"]], "scenes": [{"say": "Stay low!", "see": "Smoke fills the stairwell. Jo and Raj crawl down the stairs.", "want": {"medium": "smoke", "surface": "steps", "by": {"jo": "hands+feet", "raj": "hands+feet"}}}, {"say": "Air. Real air.", "see": "Outside, Jo and Raj sit on the pavement.", "want": {"medium": "air"}}]},
-{"name": "sail", "people": [["mel", "Mel", true]], "scenes": [{"say": "Man overboard!", "see": "Mel falls off the boat into the stormy sea.", "want": {"medium": "water", "by": {"mel": "medium"}}}, {"say": "Swim to me!", "see": "Mel swims against huge waves.", "want": {"medium": "water", "surface": "waves", "by": {"mel": "medium"}}}]},
-{"name": "snowboard", "people": [["zed", "Zed"]], "scenes": [{"say": "Watch this.", "see": "Zed rides his snowboard down the steep slope.", "want": {"surface": "slope:snow", "by": {"zed": "feet"}}}]},
-{"name": "quake", "people": [["ivy", "Ivy", true]], "scenes": [{"say": "Mum? Mum!", "see": "The classroom shakes. Books fall from the shelves. Ivy hides under her desk.", "want": {"force": {"shake": "below"}}}]},
-{"name": "astronaut", "people": [["sol", "Sol"]], "scenes": [{"say": "Fifteen minutes of oxygen.", "see": "Sol drifts away from his spaceship, turning slowly among the stars.", "want": {"medium": "vacuum", "by": {"sol": "medium"}}}]},
-{"name": "figures", "people": [["ted", "Ted"]], "scenes": [{"say": "Sales went through the roof, then fell off a cliff.", "see": "Ted talks to a camera in a small room.", "want": {"plain": true, "noforce": true}}, {"say": "I was hanging by a thread.", "see": "Ted shows an empty wallet.", "want": {"plain": true, "noforce": true}}, {"say": "But the tide turned.", "see": "Ted opens his shop.", "want": {"plain": true, "noforce": true}}]},
-{"name": "climb", "people": [["una", "Una", true]], "scenes": [{"say": "No rope. No second try.", "see": "Una grips the bare rock and pulls herself up the cliff.", "want": {"surface": "wall", "by": {"una": "hands+feet"}}}]},
-{"name": "forest fire", "people": [["bo", "Bo"]], "scenes": [{"say": "It jumped the river!", "see": "Flames spread through the forest. Bo runs with a deer in his arms.", "want": {"force": {"heat": "tree"}}}]},
-{"name": "kayak", "people": [["lars", "Lars"]], "scenes": [{"say": "Left, left!", "see": "Lars is tossed out of his kayak and fights the wild river.", "want": {"medium": "water", "by": {"lars": "medium"}}}, {"say": "Never again.", "see": "Lars lies on the river bank, coughing.", "want": {"by": {"lars": "back"}}}]},
-{"name": "clown", "people": [["pip", "Pip"]], "scenes": [{"say": "Higher!", "see": "Pip bounces on a trampoline in the circus ring.", "want": {"surface": "bounce", "by": {"pip": "feet"}}}, {"say": "And now the hard part.", "see": "Pip balances on a cable above the crowd.", "want": {"surface": "rope", "by": {"pip": "feet"}}}]},
-{"name": "moonbase", "people": [["wren", "Wren", true]], "scenes": [{"say": "I can jump over a house here.", "see": "The moon. Wren leaps over a crater.", "want": {"medium": "thin", "by": {"wren": "feet"}, "place": "bare_open_rock"}}, {"say": "Welcome home.", "see": "Back on Earth, Wren hugs her dog in the garden.", "want": {"medium": "air", "by": {"wren": "feet"}}}]},
-{"name": "bungee", "people": [["dex", "Dex"]], "scenes": [{"say": "Is this thing tight?", "see": "Dex leaps off the bridge with a bungee cord on his feet.", "want": {"by": {"dex": "harness|none"}, "medium": "air"}}]},
-{"name": "ship", "people": [["cap", "Captain Reyes"]], "scenes": [{"say": "Hold her steady.", "see": "Captain Reyes walks the deck as the ship rolls.", "want": {"surface": "deck", "by": {"cap": "feet"}}}]},
-{"name": "sledge", "people": [["kiki", "Kiki", true], ["bob", "Bob"]], "scenes": [{"say": "Again! Again!", "see": "Kiki and Bob race down the snowy hill on a sledge.", "want": {"surface": "slope:snow", "by": {"kiki": "seat", "bob": "seat"}}}]},
-{"name": "flood", "people": [["amir", "Amir"]], "scenes": [{"say": "Get on the roof!", "see": "Floodwater pours through the street. Amir stands chest-deep in water.", "want": {"medium": "water", "force": {"flow": "left"}, "by": {"amir": "feet"}}}]},
-{"name": "talk", "people": [["gia", "Gia", true]], "scenes": [{"say": "We are all in the same boat.", "see": "Gia speaks to the class.", "want": {"plain": true, "noforce": true}}, {"say": "Do not swim against the current.", "see": "Gia points at the board.", "want": {"plain": true, "noforce": true}}, {"say": "My heart exploded with joy.", "see": "Gia laughs.", "want": {"plain": true, "noforce": true}}]},
-{"name": "factory", "people": [["ned", "Ned"]], "scenes": [{"say": "Get back!", "see": "The factory is in flames. A barrel explodes near Ned.", "want": {"force": {"heat": "factory", "burst": "barrel"}}}]},
-{"name": "lighthouse", "people": [["ros", "Ros", true]], "scenes": [{"say": "Someone is out there.", "see": "Ros swims toward a drowning dog in the freezing bay.", "want": {"medium": "water", "by": {"ros": "medium"}}}, {"say": "Good boy.", "see": "Ros carries the dog up the beach.", "want": {"medium": "air", "by": {"ros": "feet"}}}]},
-{"name": "glacier", "people": [["erik", "Erik"], ["signe", "Signe", true]], "scenes": [{"say": "Do not cut it!", "see": "Signe dangles on a rope inside a deep crack in the glacier. Erik lies flat on the snow and holds the rope.", "want": {"by": {"signe": "hands|harness", "erik": "back|belly"}}}]},
-{"name": "airlock", "people": [["teo", "Teo"]], "scenes": [{"say": "Close the hatch!", "see": "Teo floats in the airlock of the spaceship, one glove missing.", "want": {"by": {"teo": "medium"}}}]},
-{"name": "rodeo of waves", "people": [["lani", "Lani", true]], "scenes": [{"say": "Biggest swell in ten years.", "see": "Lani drops into a giant wave on her red surfboard.", "want": {"surface": "breaker", "medium": "water", "by": {"lani": "feet"}}}]},
-{"name": "chimney", "people": [["fred", "Fred"]], "scenes": [{"say": "Nearly there, puss.", "see": "Fred climbs the drainpipe to the second floor.", "want": {"by": {"fred": "hands+feet"}}}, {"say": "Uh oh.", "see": "The pipe breaks and Fred falls into the bushes.", "want": {"by": {"fred": "none|back|feet"}, "medium": "air"}}]},
-{"name": "gas leak", "people": [["dina", "Dina", true]], "scenes": [{"say": "Nobody light a match.", "see": "Dina opens all the windows in the kitchen.", "want": {"plain": true, "noforce": true}}, {"say": "Down!", "see": "The kitchen explodes behind her.", "want": {"force": {"burst": "."}}}]},
-{"name": "pitch", "people": [["vik", "Vik"]], "scenes": [{"say": "Our app is a rocket.", "see": "Vik stands on a stage in front of a screen.", "want": {"plain": true, "noforce": true}}, {"say": "We are riding a wave nobody else can see.", "see": "The audience claps.", "want": {"plain": true, "noforce": true}}]},
-{"name": "rain walk", "people": [["mo", "Mo"]], "scenes": [{"say": "I forgot the umbrella again.", "see": "Mo runs through heavy rain to the bus stop.", "want": {"plain": true, "noforce": true}}]}
+{
+"name": "pool",
+"people": [
+[
+"eva",
+"Eva",
+true
+]
+],
+"scenes": [
+{
+"say": "My lane, my rules.",
+"see": "At the pool, Eva jumps off the block and races to the other wall.",
+"want": {
+"medium": "water",
+"by": {
+"eva": "medium"
+}
+}
+},
+{
+"say": "First!",
+"see": "Eva pulls herself out of the pool, laughing.",
+"want": {
+"by": {
+"eva": "feet"
+}
+}
+}
+]
+},
+{
+"name": "cave",
+"people": [
+[
+"rob",
+"Rob"
+],
+[
+"liv",
+"Liv",
+true
+]
+],
+"scenes": [
+{
+"say": "Only one way out.",
+"see": "Deep inside a cave. Rob squeezes on his stomach through a narrow gap.",
+"want": {
+"by": {
+"rob": "belly|hands+feet"
+},
+"place": "cave"
+}
+},
+{
+"say": "The water is coming!",
+"see": "Water rushes into the cave behind Liv.",
+"want": {
+"force": {
+"flow": "left"
+}
+}
+}
+]
+},
+{
+"name": "mars",
+"people": [
+[
+"kit",
+"Kit"
+]
+],
+"scenes": [
+{
+"say": "Day two hundred.",
+"see": "Kit walks across the red desert of Mars with a flag.",
+"want": {
+"medium": "thin",
+"by": {
+"kit": "feet"
+},
+"place": "bare_open_sand"
+}
+},
+{
+"say": "Not now, not now!",
+"see": "A dust storm hits. Kit covers his face.",
+"want": {
+"force": {
+"wind": "left"
+}
+}
+}
+]
+},
+{
+"name": "bomb",
+"people": [
+[
+"ali",
+"Ali"
+],
+[
+"nur",
+"Nur",
+true
+]
+],
+"scenes": [
+{
+"say": "Everybody out!",
+"see": "A car explodes in the empty street. Ali pulls Nur behind a wall.",
+"want": {
+"force": {
+"burst": "car"
+}
+}
+}
+]
+},
+{
+"name": "ladder",
+"people": [
+[
+"hugo",
+"Hugo"
+]
+],
+"scenes": [
+{
+"say": "Sorry, little one.",
+"see": "Hugo goes up a ladder to reach the cat in the tree.",
+"want": {
+"by": {
+"hugo": "hands+feet"
+}
+}
+},
+{
+"say": "Oh no.",
+"see": "The ladder falls. Hugo dangles from a branch.",
+"want": {
+"by": {
+"hugo": "hands"
+}
+}
+}
+]
+},
+{
+"name": "station",
+"people": [
+[
+"uma",
+"Uma",
+true
+]
+],
+"scenes": [
+{
+"say": "Breakfast is escaping again.",
+"see": "Inside the space station, Uma floats after a piece of bread.",
+"want": {
+"by": {
+"uma": "medium"
+},
+"place": "cabin|space_station"
+}
+}
+]
+},
+{
+"name": "office2",
+"people": [
+[
+"jon",
+"Jon"
+]
+],
+"scenes": [
+{
+"say": "I am on fire today!",
+"see": "Jon types fast at his desk in the office.",
+"want": {
+"plain": true,
+"noforce": true
+}
+},
+{
+"say": "Then the market crashed and everything went underwater.",
+"see": "Jon looks at a red chart on the screen.",
+"want": {
+"plain": true,
+"noforce": true
+}
+},
+{
+"say": "But I kept climbing.",
+"see": "Jon smiles.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "gym",
+"people": [
+[
+"ines",
+"Ines",
+true
+]
+],
+"scenes": [
+{
+"say": "Every morning, upside down.",
+"see": "Ines does a handstand in her room.",
+"want": {
+"by": {
+"ines": "hands"
+}
+}
+}
+]
+},
+{
+"name": "whale",
+"people": [
+[
+"ona",
+"Ona",
+true
+]
+],
+"scenes": [
+{
+"say": "He was singing to me.",
+"see": "Deep under the ocean, Ona hovers next to a sleeping whale.",
+"want": {
+"medium": "water",
+"by": {
+"ona": "medium"
+}
+}
+}
+]
+},
+{
+"name": "plane",
+"people": [
+[
+"abe",
+"Abe"
+]
+],
+"scenes": [
+{
+"say": "The chute is stuck!",
+"see": "Abe tumbles through the sky, his parachute does not open.",
+"want": {
+"by": {
+"abe": "none"
+},
+"medium": "air"
+}
+}
+]
+},
+{
+"name": "trapped",
+"people": [
+[
+"jo",
+"Jo",
+true
+],
+[
+"raj",
+"Raj"
+]
+],
+"scenes": [
+{
+"say": "Stay low!",
+"see": "Smoke fills the stairwell. Jo and Raj crawl down the stairs.",
+"want": {
+"medium": "smoke",
+"surface": "steps",
+"by": {
+"jo": "hands+feet",
+"raj": "hands+feet"
+}
+}
+},
+{
+"say": "Air. Real air.",
+"see": "Outside, Jo and Raj sit on the pavement.",
+"want": {
+"medium": "air"
+}
+}
+]
+},
+{
+"name": "sail",
+"people": [
+[
+"mel",
+"Mel",
+true
+]
+],
+"scenes": [
+{
+"say": "Man overboard!",
+"see": "Mel falls off the boat into the stormy sea.",
+"want": {
+"medium": "water",
+"by": {
+"mel": "medium"
+}
+}
+},
+{
+"say": "Swim to me!",
+"see": "Mel swims against huge waves.",
+"want": {
+"medium": "water",
+"surface": "waves",
+"by": {
+"mel": "medium"
+}
+}
+}
+]
+},
+{
+"name": "snowboard",
+"people": [
+[
+"zed",
+"Zed"
+]
+],
+"scenes": [
+{
+"say": "Watch this.",
+"see": "Zed rides his snowboard down the steep slope.",
+"want": {
+"surface": "slope:snow",
+"by": {
+"zed": "feet"
+}
+}
+}
+]
+},
+{
+"name": "quake",
+"people": [
+[
+"ivy",
+"Ivy",
+true
+]
+],
+"scenes": [
+{
+"say": "Mum? Mum!",
+"see": "The classroom shakes. Books fall from the shelves. Ivy hides under her desk.",
+"want": {
+"force": {
+"shake": "below"
+}
+}
+}
+]
+},
+{
+"name": "astronaut",
+"people": [
+[
+"sol",
+"Sol"
+]
+],
+"scenes": [
+{
+"say": "Fifteen minutes of oxygen.",
+"see": "Sol drifts away from his spaceship, turning slowly among the stars.",
+"want": {
+"medium": "vacuum",
+"by": {
+"sol": "medium"
+}
+}
+}
+]
+},
+{
+"name": "figures",
+"people": [
+[
+"ted",
+"Ted"
+]
+],
+"scenes": [
+{
+"say": "Sales went through the roof, then fell off a cliff.",
+"see": "Ted talks to a camera in a small room.",
+"want": {
+"plain": true,
+"noforce": true
+}
+},
+{
+"say": "I was hanging by a thread.",
+"see": "Ted shows an empty wallet.",
+"want": {
+"plain": true,
+"noforce": true
+}
+},
+{
+"say": "But the tide turned.",
+"see": "Ted opens his shop.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "climb",
+"people": [
+[
+"una",
+"Una",
+true
+]
+],
+"scenes": [
+{
+"say": "No rope. No second try.",
+"see": "Una grips the bare rock and pulls herself up the cliff.",
+"want": {
+"surface": "wall",
+"by": {
+"una": "hands+feet"
+}
+}
+}
+]
+},
+{
+"name": "forest fire",
+"people": [
+[
+"bo",
+"Bo"
+]
+],
+"scenes": [
+{
+"say": "It jumped the river!",
+"see": "Flames spread through the forest. Bo runs with a deer in his arms.",
+"want": {
+"force": {
+"heat": "tree"
+}
+}
+}
+]
+},
+{
+"name": "kayak",
+"people": [
+[
+"lars",
+"Lars"
+]
+],
+"scenes": [
+{
+"say": "Left, left!",
+"see": "Lars is tossed out of his kayak and fights the wild river.",
+"want": {
+"medium": "water",
+"by": {
+"lars": "medium"
+}
+}
+},
+{
+"say": "Never again.",
+"see": "Lars lies on the river bank, coughing.",
+"want": {
+"by": {
+"lars": "back"
+}
+}
+}
+]
+},
+{
+"name": "clown",
+"people": [
+[
+"pip",
+"Pip"
+]
+],
+"scenes": [
+{
+"say": "Higher!",
+"see": "Pip bounces on a trampoline in the circus ring.",
+"want": {
+"surface": "bounce",
+"by": {
+"pip": "feet"
+}
+}
+},
+{
+"say": "And now the hard part.",
+"see": "Pip balances on a cable above the crowd.",
+"want": {
+"surface": "rope",
+"by": {
+"pip": "feet"
+}
+}
+}
+]
+},
+{
+"name": "moonbase",
+"people": [
+[
+"wren",
+"Wren",
+true
+]
+],
+"scenes": [
+{
+"say": "I can jump over a house here.",
+"see": "The moon. Wren leaps over a crater.",
+"want": {
+"medium": "thin",
+"by": {
+"wren": "feet"
+},
+"place": "bare_open_rock"
+}
+},
+{
+"say": "Welcome home.",
+"see": "Back on Earth, Wren hugs her dog in the garden.",
+"want": {
+"medium": "air",
+"by": {
+"wren": "feet"
+}
+}
+}
+]
+},
+{
+"name": "bungee",
+"people": [
+[
+"dex",
+"Dex"
+]
+],
+"scenes": [
+{
+"say": "Is this thing tight?",
+"see": "Dex leaps off the bridge with a bungee cord on his feet.",
+"want": {
+"by": {
+"dex": "harness|none"
+},
+"medium": "air"
+}
+}
+]
+},
+{
+"name": "ship",
+"people": [
+[
+"cap",
+"Captain Reyes"
+]
+],
+"scenes": [
+{
+"say": "Hold her steady.",
+"see": "Captain Reyes walks the deck as the ship rolls.",
+"want": {
+"surface": "deck",
+"by": {
+"cap": "feet"
+}
+}
+}
+]
+},
+{
+"name": "sledge",
+"people": [
+[
+"kiki",
+"Kiki",
+true
+],
+[
+"bob",
+"Bob"
+]
+],
+"scenes": [
+{
+"say": "Again! Again!",
+"see": "Kiki and Bob race down the snowy hill on a sledge.",
+"want": {
+"surface": "slope:snow",
+"by": {
+"kiki": "seat",
+"bob": "seat"
+}
+}
+}
+]
+},
+{
+"name": "flood",
+"people": [
+[
+"amir",
+"Amir"
+]
+],
+"scenes": [
+{
+"say": "Get on the roof!",
+"see": "Floodwater pours through the street. Amir stands chest-deep in water.",
+"want": {
+"medium": "water",
+"force": {
+"flow": "left"
+},
+"by": {
+"amir": "feet"
+}
+}
+}
+]
+},
+{
+"name": "talk",
+"people": [
+[
+"gia",
+"Gia",
+true
+]
+],
+"scenes": [
+{
+"say": "We are all in the same boat.",
+"see": "Gia speaks to the class.",
+"want": {
+"plain": true,
+"noforce": true
+}
+},
+{
+"say": "Do not swim against the current.",
+"see": "Gia points at the board.",
+"want": {
+"plain": true,
+"noforce": true
+}
+},
+{
+"say": "My heart exploded with joy.",
+"see": "Gia laughs.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "factory",
+"people": [
+[
+"ned",
+"Ned"
+]
+],
+"scenes": [
+{
+"say": "Get back!",
+"see": "The factory is in flames. A barrel explodes near Ned.",
+"want": {
+"force": {
+"heat": "factory",
+"burst": "barrel"
+}
+}
+}
+]
+},
+{
+"name": "lighthouse",
+"people": [
+[
+"ros",
+"Ros",
+true
+]
+],
+"scenes": [
+{
+"say": "Someone is out there.",
+"see": "Ros swims toward a drowning dog in the freezing bay.",
+"want": {
+"medium": "water",
+"by": {
+"ros": "medium"
+}
+}
+},
+{
+"say": "Good boy.",
+"see": "Ros carries the dog up the beach.",
+"want": {
+"medium": "air",
+"by": {
+"ros": "feet"
+}
+}
+}
+]
+},
+{
+"name": "glacier",
+"people": [
+[
+"erik",
+"Erik"
+],
+[
+"signe",
+"Signe",
+true
+]
+],
+"scenes": [
+{
+"say": "Do not cut it!",
+"see": "Signe dangles on a rope inside a deep crack in the glacier. Erik lies flat on the snow and holds the rope.",
+"want": {
+"by": {
+"signe": "hands|harness",
+"erik": "back|belly"
+}
+}
+}
+]
+},
+{
+"name": "airlock",
+"people": [
+[
+"teo",
+"Teo"
+]
+],
+"scenes": [
+{
+"say": "Close the hatch!",
+"see": "Teo floats in the airlock of the spaceship, one glove missing.",
+"want": {
+"by": {
+"teo": "medium"
+}
+}
+}
+]
+},
+{
+"name": "rodeo of waves",
+"people": [
+[
+"lani",
+"Lani",
+true
+]
+],
+"scenes": [
+{
+"say": "Biggest swell in ten years.",
+"see": "Lani drops into a giant wave on her red surfboard.",
+"want": {
+"surface": "breaker",
+"medium": "water",
+"by": {
+"lani": "feet"
+}
+}
+}
+]
+},
+{
+"name": "chimney",
+"people": [
+[
+"fred",
+"Fred"
+]
+],
+"scenes": [
+{
+"say": "Nearly there, puss.",
+"see": "Fred climbs the drainpipe to the second floor.",
+"want": {
+"by": {
+"fred": "hands+feet"
+}
+}
+},
+{
+"say": "Uh oh.",
+"see": "The pipe breaks and Fred falls into the bushes.",
+"want": {
+"by": {
+"fred": "none|back|feet"
+},
+"medium": "air"
+}
+}
+]
+},
+{
+"name": "gas leak",
+"people": [
+[
+"dina",
+"Dina",
+true
+]
+],
+"scenes": [
+{
+"say": "Nobody light a match.",
+"see": "Dina opens all the windows in the kitchen.",
+"want": {
+"plain": true,
+"noforce": true
+}
+},
+{
+"say": "Down!",
+"see": "The kitchen explodes behind her.",
+"want": {
+"force": {
+"burst": "."
+}
+}
+}
+]
+},
+{
+"name": "pitch",
+"people": [
+[
+"vik",
+"Vik"
+]
+],
+"scenes": [
+{
+"say": "Our app is a rocket.",
+"see": "Vik stands on a stage in front of a screen.",
+"want": {
+"plain": true,
+"noforce": true
+}
+},
+{
+"say": "We are riding a wave nobody else can see.",
+"see": "The audience claps.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "rain walk",
+"people": [
+[
+"mo",
+"Mo"
+]
+],
+"scenes": [
+{
+"say": "I forgot the umbrella again.",
+"see": "Mo runs through heavy rain to the bus stop.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "blind 4-deep1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Almost at the bottom. Hold on, Pip, I can see something glowing.",
+"see": "Rory, in a yellow diving suit, sinks slowly past the dark coral walls of a deep ocean trench, his torch beam wobbling in the murk.",
+"want": {
+"medium": "water",
+"by": {
+"a": "medium"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-swim1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Almost there, just a few more strokes!",
+"see": "Rory is swimming in a calm lake at sunrise, his head just above the water, and he is splashing toward the wooden dock.",
+"want": {
+"medium": "water",
+"by": {
+"a": "medium"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-wade1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Come on, fish, just one bite today.",
+"see": "Rory stands in a shallow river up to his knees, holding a fishing rod. The sun is low behind the trees.",
+"want": {
+"medium": "water",
+"by": {
+"a": "feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-orbit1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Whoa, I think I forgot which way is down.",
+"see": "Rory floats weightless in the middle of a small spacecraft cabin, his arms out and his hair drifting up. A round window behind him shows stars.",
+"want": {
+"by": {
+"a": "medium"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-outside1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Hold on, this panel is the only thing keeping us alive out here!",
+"see": "Rory floats outside a small silver spacecraft in the black void of open space, one hand holding a torn solar panel while stars glow behind him.",
+"want": {
+"medium": "vacuum",
+"by": {
+"a": "medium|harness"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-moon1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "One small step for me, but I'm really going somewhere.",
+"see": "Rory walks slowly across the grey dusty surface of the moon, leaving footprints behind him. Earth glows blue in the black sky above.",
+"want": {
+"medium": "thin",
+"by": {
+"a": "feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-smoke1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Come on, the door's right here, I can get out!",
+"see": "Rory, a young man in a blue shirt, crouches in a small kitchen while thick grey smoke rolls out of the toaster and fills the ceiling. He is reaching for the back door handle.",
+"want": {
+"medium": "smoke"
+}
+}
+]
+},
+{
+"name": "blind 4-cliff1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Just a few more metres, I can do this!",
+"see": "Rory, a young man in a red jacket, grips a crack in a steep grey cliff face and pulls himself up toward a ledge. Below him, a small river runs through a green valley.",
+"want": {
+"surface": "wall",
+"by": {
+"a": "hands+feet|hands|harness"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-ladder1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Almost there, just one more rung!",
+"see": "Rory, a small boy in a red raincoat, climbs a wooden ladder leaning against a barn wall in a muddy farmyard. Rain drips off the roof above him.",
+"want": {
+"by": {
+"a": "hands+feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-hang1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Hey, somebody come get me down, my hands are tired!",
+"see": "Rory hangs by both hands from the high branch of a tall mango tree in a sunny village yard. His feet dangle above the grass and a small goat watches from below.",
+"want": {
+"by": {
+"a": "hands"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-rope1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Just keep breathing, don't look down.",
+"see": "Rory walks across a thin rope stretched between two rooftops over a narrow city street at sunset, arms out to his sides for balance.",
+"want": {
+"surface": "rope",
+"by": {
+"a": "feet|hands"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-fall1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Whoa, this is way higher than I thought!",
+"see": "Rory is falling through the sky from a very high cliff top, arms and legs flailing, with clouds rushing past him and a green valley far below.",
+"want": {
+"by": {
+"a": "none|medium"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-chute1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Whoa, this is way higher than I thought!",
+"see": "Rory hangs under a big open red parachute, drifting down over a green farm field with brown cows grazing below him.",
+"want": {
+"by": {
+"a": "harness"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-carry1",
+"people": [
+[
+"a",
+"Rory"
+],
+[
+"b",
+"Greta",
+true
+]
+],
+"scenes": [
+{
+"say": "Greta, put me down, I can walk to the water myself!",
+"see": "On a sandy beach at sunset, Greta is carrying Rory piggyback on her back, his arms hooked around her neck and his sandals dangling. Rory is laughing and pointing at the waves.",
+"want": {
+"by": {
+"a": "person",
+"b": "feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-crawl1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Almost there, I can see the cookie!",
+"see": "Rory, a small brown puppy, crawls slowly under a wooden kitchen table, his ears flat and his tail sweeping the floor.",
+"want": {
+"by": {
+"a": "hands+feet|knees|belly"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-kneel1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Come back, little one. I'm sorry.",
+"see": "Rory kneels on a wooden dock at dawn, holding a small red hat in both hands. Grey water and a rowboat sit behind him.",
+"want": {
+"by": {
+"a": "knees"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-lie1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Five more minutes, I promise.",
+"see": "Rory lies flat on his back in a messy bed under a blue blanket, with a yellow alarm clock on the bedside table showing 7:00. Sunlight comes through the window curtains.",
+"want": {
+"by": {
+"a": "back|belly"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-stairs1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Almost there, just three more steps!",
+"see": "Rory, a young man in a blue jacket, climbs up a long wooden staircase inside a old house, carrying a box of books.",
+"want": {
+"surface": "steps",
+"by": {
+"a": "feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-deck1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Look, the sun is coming up over the water!",
+"see": "Rory stands at the wooden railing on the deck of a big ship at sea, looking out over the grey waves at sunrise.",
+"want": {
+"surface": "deck"
+}
+}
+]
+},
+{
+"name": "blind 4-ice1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Whoa, whoa, whoa! I'm not stopping!",
+"see": "Rory, a boy in a red scarf, slides across a frozen pond in a park. His arms are flung out and his boots are skidding on the ice.",
+"want": {
+"surface": "flat:ice"
+}
+}
+]
+},
+{
+"name": "blind 4-slope1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Whoa, this is faster than I thought!",
+"see": "Rory, a cheerful boy in a red jacket and a woolly hat, skis down a snowy mountain slope under a bright blue sky, with pine trees on both sides.",
+"want": {
+"surface": "slope"
+}
+}
+]
+},
+{
+"name": "blind 4-quake1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Oh no, the cups! Everybody get under the table!",
+"see": "Rory stands in a small village kitchen. The earthquake shakes the walls, and a cup slides off the shelf behind him.",
+"want": {
+"force": {
+"shake": "below"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-blast1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Whoa, my kettle just blew up!",
+"see": "Rory stands at the kitchen stove stirring a pot of soup. The kettle on the back burner suddenly bangs and explodes in a big puff of steam right beside him.",
+"want": {
+"force": {
+"burst": "."
+}
+}
+}
+]
+},
+{
+"name": "blind 4-fire1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "My stall! Somebody bring water, quickly!",
+"see": "Rory stands at his fruit stall in a busy street market, holding a basket of mangoes. Behind him, the wooden stall roof is on fire, with orange flames rising above the fruit.",
+"want": {
+"force": {
+"heat": "."
+}
+}
+}
+]
+},
+{
+"name": "blind 4-wind1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "I can't hold on much longer!",
+"see": "Rory stands on a wooden pier by the sea, holding his hat as a huge storm wind bends the palm trees behind him sideways.",
+"want": {
+"force": {
+"wind": "left"
+}
+}
+}
+]
+},
+{
+"name": "blind 4-wave1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Oh no, we have to get off the pier now!",
+"see": "Rory stands on a wooden pier in a fishing village at sunset. A huge brown wave is rising behind him, taller than the boats.",
+"want": {
+"force": {
+"flow": "."
+}
+}
+}
+]
+},
+{
+"name": "blind 4-plain1",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Rory, this rice smells like the fish stew my grandmother made on the beach, when the waves were loud and the boats were coming in.",
+"see": "Rory is standing in his small kitchen, stirring a pot of rice on the stove. Through the window behind him, the sky is grey over the apartment roofs.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "blind 5-deep2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Almost there, just a little bit deeper.",
+"see": "Rory is diving down past the broken mast of a sunken ship, with his air tank on his back. Silver fish swim all around him as he goes deeper.",
+"want": {
+"medium": "water",
+"by": {
+"a": "medium"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-swim2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "My foot just cramped, I can't kick!",
+"see": "Rory is paddling in a big blue swimming pool at a hotel, his head barely above the water, as a lifeguard runs toward the edge with a red ring buoy.",
+"want": {
+"medium": "water",
+"by": {
+"a": "medium"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-wade2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Okay, this is deeper than I thought.",
+"see": "Rory wades through a flooded street, with the water up to his waist. A red bus is stuck in the background and street lamps glow in the rain.",
+"want": {
+"medium": "water",
+"by": {
+"a": "feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-outside2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Greta, I think I found the broken wire, but my glove is too big for it.",
+"see": "Rory drifts beside the cracked solar panel of a small white satellite in open space, with the Sun glaring off the panel. Behind him the Milky Way spreads across the dark sky.",
+"want": {
+"medium": "vacuum",
+"by": {
+"a": "medium|harness"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-moon2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Look, I made it, I'm the first one to plant a flag up here!",
+"see": "In a flat grey crater on the moon, Rory walks carefully with long floating steps while planting a bright red flag into the dust. Tiny craters and rocks lie all around him.",
+"want": {
+"medium": "thin",
+"by": {
+"a": "feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-smoke2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "I can't see a thing, but the back door should be just over there.",
+"see": "Rory stands in a kitchen where thick black smoke pours out of the oven. He covers his mouth with a wet tea towel and feels his way toward the back door.",
+"want": {
+"medium": "smoke"
+}
+}
+]
+},
+{
+"name": "blind 5-cliff2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Come on, Rory, don't look down now.",
+"see": "Rory, a tall man in a green raincoat, scrambles up a wet stone wall in an old village. Moss covers the stones, and he reaches for the top of the wall.",
+"want": {
+"surface": "wall",
+"by": {
+"a": "hands+feet|hands|harness"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-ladder2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Don't worry, I've got the big one, hold on!",
+"see": "Rory is halfway up a tall mango tree in a village yard. Ripe fruit hangs from the branches around him and a small dog barks at the base of the trunk.",
+"want": {
+"by": {
+"a": "hands+feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-hang2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Whoa, this branch is way higher than I thought!",
+"see": "Rory hangs by both hands from a high branch of an old oak tree in a park. His backpack is slipping off one shoulder and a kite is tangled in the leaves below him.",
+"want": {
+"by": {
+"a": "hands"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-rope2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Don't look down, Rory. Just keep your eyes on the light ahead.",
+"see": "Rory, a young man in a blue jacket, walks along a steel cable strung between two tall city rooftops at night. Lights from the buildings glow below him, and he holds his arms out for balance.",
+"want": {
+"surface": "rope",
+"by": {
+"a": "feet|hands"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-fall2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Oh no, my hat is going faster than me!",
+"see": "Rory slips off the top of a tall lighthouse on a rocky cliff and drops toward the crashing waves below, his hat flying up above him.",
+"want": {
+"by": {
+"a": "none|medium"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-chute2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Wait, is that my sandwich flying away?",
+"see": "Rory drifts down under a striped parachute above a busy harbour full of fishing boats. He is holding a lunch box and waving at the seagulls.",
+"want": {
+"by": {
+"a": "harness"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-carry2",
+"people": [
+[
+"a",
+"Rory"
+],
+[
+"b",
+"Greta",
+true
+]
+],
+"scenes": [
+{
+"say": "Greta, go left, the mango seller has the sweets!",
+"see": "At night in a crowded market, Greta holds Rory up on her shoulders so he can see the lanterns. Rory points at a stall with both arms.",
+"want": {
+"by": {
+"a": "person",
+"b": "feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-crawl2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Hold on, I can see the light at the end!",
+"see": "Rory crawls through a long, dark drainpipe in a city park, holding a torch in his teeth. Water trickles along the bottom of the pipe.",
+"want": {
+"by": {
+"a": "hands+feet|knees|belly"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-kneel2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Okay, okay, I can fix this before Mum sees!",
+"see": "Rory kneels in a bright kitchen beside a spilled bowl of cereal, scooping the flakes back up with both hands. Milk drips off the edge of the table.",
+"want": {
+"by": {
+"a": "knees"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-lie2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Look, that cloud is chasing its own tail!",
+"see": "Rory lies flat on his back on a grassy hill in the park, arms spread out, looking up at a big cloud shaped like a dog. His bicycle lies on its side next to him.",
+"want": {
+"by": {
+"a": "back|belly"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-stairs2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Careful, these steps are slippery.",
+"see": "Rory walks down the stone steps of a castle courtyard, holding a torch that lights the dark wall beside him.",
+"want": {
+"surface": "steps",
+"by": {
+"a": "feet"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-ice2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Oops, my groceries are going everywhere!",
+"see": "In a snowy village street, Rory walks carefully along a shiny icy sidewalk with a bag of groceries, then his boot slides out from under him and he falls backward, the bag flying into the snow.",
+"want": {
+"surface": "flat:ice"
+}
+}
+]
+},
+{
+"name": "blind 5-slope2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Hold on tight, kite, we're flying!",
+"see": "A grassy hillside at a seaside park on a sunny day. Rory, a boy with a blue cap and orange shorts, skis down the hill with his arms out wide and a kite string trailing from his wrist.",
+"want": {
+"surface": "slope"
+}
+}
+]
+},
+{
+"name": "blind 5-quake2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Everybody under the desks, quick! Hold on tight!",
+"see": "Rory sits at a wooden desk in a school classroom, gripping the edge as books slide off the shelves during an earthquake.",
+"want": {
+"force": {
+"shake": "below"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-blast2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Well, there goes my castle!",
+"see": "On a sunny beach, Rory is building a sandcastle when a red ball named Explodes rolls to his feet. It pops with a big bang, throwing sand into the air around him.",
+"want": {
+"force": {
+"burst": "."
+}
+}
+}
+]
+},
+{
+"name": "blind 5-fire2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Quick, get everyone out, the bakery is on fire and the ovens are still on!",
+"see": "The Sunshine Bakery on a busy market street has flames bursting from its roof and a cloud of black smoke drifting over the stalls. Rory, a round-faced baker in a white apron, runs out of the shop door with a tray of bread still in his hands.",
+"want": {
+"force": {
+"heat": "."
+}
+}
+}
+]
+},
+{
+"name": "blind 5-wind2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "I can't go any further in this, I'm turning back!",
+"see": "Rory is pushing his bicycle up a hill through a field of tall corn when a huge storm wind bends the stalks flat and knocks him back a step.",
+"want": {
+"force": {
+"wind": "left"
+}
+}
+}
+]
+},
+{
+"name": "blind 5-wave2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Run, run, the water is right behind me!",
+"see": "Rory is running down a dusty village road between mud-brick houses while a wall of muddy flood water rushes around the corner toward him.",
+"want": {
+"force": {
+"flow": "."
+}
+}
+}
+]
+},
+{
+"name": "blind 5-idiom2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "My inbox got hit by a storm of emails today.",
+"see": "Rory stands on a sunny balcony with a watering can, watering a row of potted tomatoes. A tall apartment block is behind him.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "blind 5-plain2",
+"people": [
+[
+"a",
+"Rory"
+]
+],
+"scenes": [
+{
+"say": "Next year I'm going to climb a mountain, somewhere high with snow on the top.",
+"see": "Rory stands behind the counter of a corner shop, counting coins into the till while a customer waits. He has a pencil tucked behind one ear.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "a hand that waves",
+"people": [
+[
+"a",
+"Rory"
+],
+[
+"b",
+"Greta"
+]
+],
+"scenes": [
+{
+"say": "Sorry I'm late.",
+"see": "Greta waves to Rory across the classroom.",
+"want": {
+"plain": true,
+"noforce": true
+}
+}
+]
+},
+{
+"name": "the wall stays outside",
+"people": [
+[
+"a",
+"Rory"
+],
+[
+"b",
+"Greta"
+]
+],
+"scenes": [
+{
+"say": "One more metre.",
+"see": "Rory climbs a steep rock face.",
+"want": {
+"surface": "wall"
+}
+},
+{
+"say": "Sit down, both of you.",
+"see": "Rory and Greta sit in the classroom.",
+"want": {
+"plain": true
+}
+}
+]
+},
+{
+"name": "from the moon to a reef",
+"people": [
+[
+"a",
+"Rory"
+],
+[
+"b",
+"Greta"
+]
+],
+"scenes": [
+{
+"say": "Easy now.",
+"see": "Rory walks across the moon beside a silver lander.",
+"want": {
+"medium": "thin"
+}
+},
+{
+"say": "Look at that!",
+"see": "Rory kicks down past a coral reef, bubbles streaming from his mask.",
+"want": {
+"medium": "water",
+"by": {
+"a": "medium"
+}
+}
+}
+]
+}
 ]

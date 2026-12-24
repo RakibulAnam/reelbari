@@ -138,7 +138,7 @@ export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: Pla
   // the Supervisor's recipe, when it is one of ours and fits indoors or outdoors; else what the words match; else the kind's
   const told = ai?.recipe ? recipeOf(ai.recipe.trim().toLowerCase().replace(/[\s-]+/g, "_")) : undefined;
   // (a village is drawn only where the words speak of one, whoever asks for it)
-  const id = word && !word.drawn ? bareId(word.is) : told && told.id !== "memory_flashback" && fits(told) && (village || !told.tags.includes("village")) && !(word?.drawn && !told.words.some((w) => w === word.key)) ? told.id : word?.drawn && recipeOf(word.key) ? word.key : m.score >= 4 && fits(m.recipe) && !(lane && m.recipe.id === "dhaka_street") ? m.recipe.id : byKind;
+  const id = word && !word.drawn ? bareId(word.is) : told && told.id !== "memory_flashback" && fits(told) && (village || !told.tags.includes("village")) && !(word?.drawn && !told.words.some((w) => w === word.key)) ? told.id : word?.drawn && recipeOf(word.key) ? word.key : m.score >= 4 && fits(m.recipe) && (village || !/village/.test(m.recipe.id)) && !(lane && m.recipe.id === "dhaka_street") ? m.recipe.id : byKind;
   const mods = modsFromText(`${place.name} ${said}`);
   // a thing on fire does not make the whole place a burnt ruin, and nobody's old uncle makes it a worn one
   if (mods.condition === "burnt" && !/\b(?:burnt|burned|charred)\b|পোড়া|পোড়া/i.test(words)) delete mods.condition;

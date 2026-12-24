@@ -1,5 +1,5 @@
 import type { SceneTimeline } from "../../remotion/schema";
-import { headingOf } from "../../remotion/place/words";
+import { headingOf, placeWord, spotOf } from "../../remotion/place/words";
 import { readWorld, type WorldScene } from "./worldwords";
 
 /**
@@ -181,7 +181,7 @@ function vehiclesIn(s: string, people: PHit[]): VHit[] {
 
 /** the script's own words for a scene, each picture read once: a heading said again for a later shot of the section is no new event */
 function wordsOf(sc: SceneTimeline["scenes"][number], said: Set<string>): { text: string; told: boolean }[] {
-  const strip = (s: string) => nfc(s).replace(/^\s*\([^)]*\)\s*/, "").replace(/\bHeard:.*$/s, "").replace(/\bOn screen:.*$/s, "").trim();
+  const strip = (s: string) => nfc(s).replace(/^\s*\([^)]*\)\s*/, "").replace(/\bHeard:.*$/s, "").replace(/\bOn screen:.*$/s, "")./* ("cars are seen": nobody goes anywhere) */replace(new RegExp("(দেখা|শোনা|বোঝা) যা(?:চ্ছ|য়)\\S*".normalize("NFC"), "g"), "$1").trim();
   const shot = strip(sc.shot ?? ""), out: { text: string; told: boolean }[] = [], add = (s: string, told = false) => { for (const x of s.match(/[^।.!?\n;]+[।.!?;]*/g) ?? []) { const k = x.trim().replace(/[।.!?;]+$/, ""); if (k.length < 3 || out.some((o) => o.text === k)) continue; out.push({ text: k, told }); } };
   if (shot && !said.has(shot)) { said.add(shot); add(shot); }
   for (const a of sc.acts ?? []) { const s = strip(a.text ?? ""); if (s && !shot.includes(s)) add(s); }
@@ -352,8 +352,8 @@ function readOnce(t: Pick<SceneTimeline, "scenes" | "characters" | "things">, us
     }
     if (events.some((e) => e.do === "alight")) halt = false;
     // (a script without place notes: the place its picture opens with)
-    const head = sc.place ? "" : headingOf(sc.shot ?? "", cast.map((c) => c.name)), at = head || lastHead, changed = elsewhere || !!head && !!lastHead && head !== lastHead; lastHead = at;
-    world = readWorld({ lines, place: nfc(sc.place ? (sc.place.detail ?? "").replace(/^[a-z]+: ?/, "") : at), moved: changed, prev: world, present: present.length ? present : [...new Set(lines.flatMap((l) => namedIn(l.text, cast)))], who: (s) => peopleIn(s, cast), riding: new Set(Object.values(end.vehicles).filter((v) => v.here).flatMap(aboardOf)), rode: new Set(Object.values(start.vehicles).filter((v) => v.here).flatMap(aboardOf)) });
+    const head = sc.place ? "" : headingOf(sc.shot ?? "", cast.map((c) => c.name)) || spotOf(sc.shot ?? ""), at = head || (placeWord(sc.shot ?? "") ? "" : lastHead), h = head.toLowerCase(), was = lastHead.toLowerCase(), changed = elsewhere || !!h && (was ? !h.includes(was) && !was.includes(h) : /^(?:wall|rope|slope|deck|waves|breaker)$/.test(world?.surface?.kind ?? "")); lastHead = at;
+    world = readWorld({ lines, place: nfc(sc.place ? (sc.place.detail ?? "").replace(/^[a-z]+: ?/, "") : at), moved: changed, prev: world, present: present.length ? present : [...new Set(lines.flatMap((l) => namedIn(l.text, cast)))], who: (s) => peopleIn(s, cast), sex: (id) => cast.find((c) => c.id === id)?.gender, riding: new Set(Object.values(end.vehicles).filter((v) => v.here).flatMap(aboardOf)), rode: new Set(Object.values(start.vehicles).filter((v) => v.here).flatMap(aboardOf)) });
     // (an aeroplane never stands or drives beside anybody: nothing draws one from the side with people next to it, and asking for it broke the whole staging)
     moving = moving.filter((id) => start.vehicles[id]?.kind !== "plane"); parked = parked.filter((id) => (start.vehicles[id] ?? end.vehicles[id])?.kind !== "plane");
     before = clone(end); scenes.push({ world, start, events, end, moving, ...(halt && moving.length ? { halt: true } : {}), parked, roadside: [...new Set(roadside)] });

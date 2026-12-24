@@ -65,7 +65,7 @@ type Any = Record<string, unknown> & { actors: Record<string, Record<string, unk
         ok(w.village ? /village/.test(recipe) : said || !/village/.test(recipe), `${tag}: ${w.village ? "the village it tells" : "no village"} (${recipe})`);
         if (w.place) ok(new RegExp(w.place).test(recipe), `${tag}: place ${w.place} (${recipe})`);
         if (w.medium) fact("medium", mediumIn(W) === w.medium, `${tag}: medium ${w.medium} (${mediumIn(W)})`);
-        if (w.surface) { const [k, mat] = w.surface.split(":"), f = W?.surfaces?.[0]; fact("surface", f?.kind === k && (!mat || f.mat === mat), `${tag}: ground ${w.surface} (${f ? `${f.kind}:${f.mat}` : "none"})`); }
+        if (w.surface) { const f = W?.surfaces?.[0]; fact("surface", !!f && w.surface.split("|").some((x) => { const [k, mat] = x.split(":"); return f.kind === k && (!mat || f.mat === mat); }), `${tag}: ground ${w.surface} (${f ? `${f.kind}:${f.mat}` : "none"})`); }
         for (const [p, by] of Object.entries(w.by ?? {})) if (h.actors[p]) fact("support", new RegExp(`^(?:${by.replace(/\+/g, "\\+")})$`).test(last(p)), `${tag}: ${p} by ${by} (${last(p)})`); else say.push(`     ${tag}: ${p} is not in the picture`);
         for (const [k, from] of Object.entries(w.force ?? {})) { const f = W?.forces?.find((x) => x.kind === k), src = f && typeof f.from !== "string" ? W?.place?.marks.find((m) => m.at[0] === (f.from as number[])[0])?.what ?? "a spot" : f?.from ?? "none"; ok(new RegExp(from).test(String(src)), `${tag}: ${k} from ${from} (${src})`); }
         if (w.noforce) ok(!W?.forces?.length, `${tag}: nothing comes at them (${W?.forces?.map((f) => f.kind)})`);
