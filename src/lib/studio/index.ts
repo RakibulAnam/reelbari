@@ -15,6 +15,7 @@ import { boards, KNOWN, pieceId, runsOf, seedBrief, settle, type Brief } from ".
 import { buildPiece, type BuiltPiece } from "./builds";
 import { cameraContext, cameraKit, repairCamera, shootReel, wishReel } from "./camera";
 import type { Wish } from "../looks/direction/types";
+import { contestsOf } from "./contests";
 import { film, shownByWorld, tellWorld, type Hint } from "./finish";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
 import type { Staging } from "../../remotion/stage/types";
@@ -490,7 +491,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // Phases 6–7, on the finished blocking and camera: a fight planned by intensity (capped by the tone), sports beats
     // from their planners, and the flocks, swarms and herds the words show (fields the stage validator has no key for)
     const budget6 = kit6Budget();
-    final.notes.push(...fightsAndSports(final.staging, staged, brief, allThings, budget6, isNewReel ? hints : undefined));
+    final.notes.push(...fightsAndSports(final.staging, staged, brief, allThings, budget6, isNewReel ? hints : undefined, isNewReel ? contestsOf(staged).map(Boolean) : undefined));
     final.notes.push(...wildOffPieces(final.staging, allThings));
     final.staging.shots.forEach((sh, i) => {
       const bs = brief.scenes[i], pl6 = brief.places[bs?.place ?? 0], setL = plans[sh.set ?? 0]?.light;

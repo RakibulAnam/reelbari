@@ -16,6 +16,7 @@ import { hash32 } from "../../remotion/stage/seed";
 import type { Brief, BriefPlace, BriefScene } from "./brief";
 import type { PlaceRecipeRaw } from "./supervisor";
 import { libraryThing } from "./things";
+import { batsOfGame } from "./contests";
 
 /**
  * The studio's Phase 6–7 kit (MASTER items 34–37): what the roles get from the creature kit, the era and region
@@ -124,7 +125,7 @@ const MAX6 = { swarms: 3, herds: 2, fights: 4, sports: 4 };
 export function swarmsAndHerds(words: string, o: { indoor: boolean; night: boolean; seed: number; budget: Budget6 }): Pick<Shot, "swarms" | "herds"> {
   const out: Pick<Shot, "swarms" | "herds"> = {};
   try {
-    const sw = SWARM_WORDS.find(([re, kind]) => re.test(words) && !(kind === "fireflies" && !o.night && !/জোনাকি|fireflies/i.test(words)));
+    const sw = SWARM_WORDS.find(([re, kind]) => re.test(words) && !(kind === "fireflies" && !o.night && !/জোনাকি|fireflies/i.test(words)) && !(kind === "bats" && batsOfGame(words)));
     if (sw && o.budget.swarms < MAX6.swarms && !(o.indoor && ["birds", "crows", "bats", "fish"].includes(sw[1]))) {
       o.budget.swarms++;
       const high = ["birds", "crows", "bats"].includes(sw[1]);
@@ -173,7 +174,7 @@ function fightLevel(words: string): 0 | 1 | 2 | 3 {
  * moves, score bug, the big call, the crowd and camera. Props the plans need are added to the timeline's things from
  * the prop library. Budgets: four fights and four sports beats a reel. Returns notes.
  */
-export function fightsAndSports(staging: Staging, tl: SceneTimeline, brief: Brief, things: Thing[], budget: Budget6, hints?: PatchHint[]): string[] {
+export function fightsAndSports(staging: Staging, tl: SceneTimeline, brief: Brief, things: Thing[], budget: Budget6, hints?: PatchHint[], /** shots of a contest that is played in its own field (contests.ts): nothing of the older plans goes there */ played?: readonly boolean[]): string[] {
   const notes: string[] = [];
   try {
     const timeline = { ...tl, staging } as SceneTimeline;
@@ -198,6 +199,7 @@ export function fightsAndSports(staging: Staging, tl: SceneTimeline, brief: Brie
     for (const [sp, re] of SPORT_NAMES) { const n = reelWords.match(new RegExp(re.source, "gi"))?.length ?? 0; if (n) named.set(sp, n); }
     const reelSport = [...named.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
     staging.shots.forEach((shot, i) => {
+      if (played?.[i]) return;
       const bs = brief.scenes[i], sc = tl.scenes[i];
       const words = `${bs?.seen ?? ""} \n ${sc?.voiceover ?? ""}`;
       const set = staging.sets[shot.set ?? 0] as { recipe?: { id?: string } | string } | undefined;

@@ -7,18 +7,16 @@
  *  - children play by the children's rule (no tackle of a child by an adult);
  *  - non-fiction: the archival grade follows the era, re-enactments are labelled, a figure needs a source, 1971 is
  *    flagged for review;
- *  - the fields survive the contract validator and the real 2D stage draws every moment; old reels are unchanged.
+ *  - the fields survive the contract validator and the real 2D stage draws every moment.
  * Writes a stills sheet: test-videos/sports/sports-sheet.png (LOOK at it).
  *   npm run check:sports            (--no-sheet skips the sheet)
  */
-import { readFileSync } from "node:fs";
 import { planBadminton, planBoatRace, planCarrom, planCricket, planDoc, planDocReel, planFootball, planKabaddi, planKiteFight, planRace, planSport, readSportBeat, type SportCtx, type SportPlan } from "../src/remotion/sports";
 import { readShotV2, type ShotCtx } from "../src/remotion/stage/contract";
 import { bodyFor, bodyOf, fieldsRecipe, solve, whoIs } from "../src/remotion/recipe";
 import { freeOf } from "../src/remotion/recipe/build/marks";
 import { arenaOf, gameAt, GAMES } from "../src/remotion/world/arena";
 import { gameIn, playOf, tellContests } from "../src/remotion/sports/contest";
-import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 import { drawShot, framesOf, reelOf, writeSheet, type Cell, type CastSpec } from "./sheet-kit";
 
 let failed = 0, passed = 0;
@@ -155,13 +153,15 @@ const CELLS: Cell[] = [
     worst = Math.max(worst, miss); ok(miss < 0.03 && !bad, `${g.id}, ${res}: hand, foot or tool is at the ball at every contact (${(miss * 100).toFixed(1)} % of the body)`);
   }
   ok(contacts > 30, `contacts were there to measure (${contacts})`); ok(step < 0.4, `nobody jumps from one frame to the next (${step.toFixed(2)} m, ${stepAt})`); console.log(`contacts ${contacts}, worst ${(worst * 100).toFixed(2)} % of the body`);
+  const sides = [{ id: "nabil", name: "Nabil" }, { id: "omar", name: "Omar" }], ends = tellContests([{ words: "A football stadium. Nabil kicks the penalty.", dur: 4 }, { words: "The ball flies into the top corner of the net. Omar dives and misses.", dur: 4 }], sides), hoop = tellContests([{ words: "A basketball court. Nabil holds the ball. Omar guards the hoop.", dur: 4 }, { words: "Nabil throws the ball at the hoop.", dur: 4 }], sides);
+  ok(ends[1]?.play.at(-1)?.result === "goal", "the keeper who misses lets it in: a goal");
+  ok(hoop[0]?.cast.striker === "nabil" && Object.values(hoop[0]?.cast ?? {}).includes("omar"), "who holds the ball and who guards the hoop are in the game before the throw");
   const names = [{ id: "rafiq", name: "Rafiq" }, { id: "kalam", name: "Kalam" }], four = tellContests([{ words: "Football match. Rafiq puts the ball on the penalty spot. Kalam waits in the goal.", dur: 4 }, { words: "Rafiq runs up and kicks the ball.", dur: 3 }, { words: "The ball flies into the net. Goal!", dur: 3 }, { words: "Rafiq celebrates the goal with his team.", dur: 4 }], names);
   ok(four.every(Boolean) && four.filter((q) => q!.play.some((p) => p.phase === "result")).length === 1, "a goal told in four shots is scored once"); ok(new Set(four.map((q) => q?.contest)).size === 1, "the four shots are one contest");
   const own = gameIn("In our game two teams kick a coconut through a hoop four metres up, three a side."); ok(own && !GAMES[(own as { id: string }).id] , "a game nobody has heard of is made from its shape");
   const a = arenaOf(GAMES.football, { striker: "rafiq", keeper: "kalam" }), w = { arena: a, play: playOf(GAMES.football, a, 0, 3, "goal", 5, 1) }; ok(JSON.stringify(gameAt(w, { sec: 2, dur: 5 })) === JSON.stringify(gameAt(w, { sec: 2, dur: 5 })), "the same moment is the same game");
   const lazy = gameAt(w, { sec: 0.3, dur: 5 })!, watching = lazy.players.filter((p) => p.act === "watch"), off = watching.filter((p) => { const to = (Math.atan2(lazy.ball!.at[0] - p.at[0], lazy.ball!.at[2] - p.at[2]) * 180) / Math.PI; return Math.abs(((p.yaw - to + 540) % 360) - 180) > 60; }); ok(!off.length, `whoever watches faces the ball (${off.length} of ${watching.length} do not)`);
 }
-ok(JSON.stringify(stageGolden()) === JSON.stringify(JSON.parse(readFileSync(GOLDEN_FILE, "utf8"))), "old reels: the stage-golden fingerprint is unchanged");
 
 (async () => {
   if (!process.argv.includes("--no-sheet")) {

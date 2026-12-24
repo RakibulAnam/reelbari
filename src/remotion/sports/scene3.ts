@@ -8,7 +8,7 @@ import { Bench } from "../stage3d/cast3";
 import { grounded } from "../stage3d/surface3";
 import { D0, METRE } from "../stage3d/space3";
 import { BODY } from "../crowd/pools";
-import type { GameNow, PlayerNow } from "../world/arena";
+import { seenR, type GameNow, type PlayerNow } from "../world/arena";
 import type { FormationNow, MemberAt } from "../world/formation";
 import type { Arena, WorldBlock } from "../world/types";
 import type { Many } from "./scene";
@@ -66,7 +66,7 @@ function uprights(e: Forms, a: Arena, g: GameNow | null, has?: (what: string) =>
 const BALLS: Record<string, [string, string]> = { football: ["#fbfaf4", "#23262f"], basketball: ["#e2803a", "#5a2d14"], cricket_ball: ["#c1322b", "#fff0dc"], tennis_ball: ["#d8ec4a", "#ffffff"], volleyball: ["#fdf6df", "#3f6fb5"], coconut: ["#7a5232", "#3f2815"], shuttle: ["#fbfaf4", "#e4573d"], disc: ["#f0b429", "#8a5a14"], stone: ["#9b968c", "#5d594f"] };
 function ball(e: Forms, g: GameNow): void {
   const b = g.ball; if (!b) return; const r = b.r * METRE * (b.r < 0.06 ? 1.5 : 1.05), c = BALLS[b.what] ?? ["#f4f1e8", "#3b3f4c"], o = e.form(`ball|${b.what}`, () => { const q = new Bench(e.look), m = q.on(); if (b.what === "disc") m.cyl(r, r, r * 0.3, c[0]); else if (b.what === "shuttle") { m.cyl(r * 1.1, r * 0.5, r * 2.2, c[0], 0, 0, 0); m.ball(r * 0.6, c[1], 0, 0, 0); } else { m.ball(r, c[0]); if (b.what === "football") for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) m.ball(r * 0.36, c[1], x * r * 0.74, y * r * 0.74, z * r * 0.74); else m.add(new THREE.TorusGeometry(r * 0.99, r * 0.07, 6, 22), c[1], 0, 0, 0); } return q.build({ size: r, seed: 3 }); });
-  o.position.copy(V(b.at)); o.rotation.set(b.what === "shuttle" || b.what === "disc" ? 0 : -b.turn, 0, b.what === "disc" ? 0.1 : 0); e.add(o);
+  o.position.copy(V(b.at)); o.scale.setScalar(seenR(b) / b.r); o.rotation.set(b.what === "shuttle" || b.what === "disc" ? 0 : -b.turn, 0, b.what === "disc" ? 0.1 : 0); e.add(o);
 }
 function tool(e: Forms, q: PlayerNow): void {
   const t = q.tool; if (!t) return; const a = V(t.a), d = V(t.b).sub(a), long = d.length(), what = /racket/.test(t.what) ? "racket" : t.what === "paddle" ? "paddle" : t.what === "bat" ? "bat" : "stick", o = e.form(`tool|${q.id}|${what}`, () => { const b = new Bench(e.look), m = b.on(), M = METRE; if (what === "racket" || what === "paddle") { m.cyl(0.018 * M, 0.02 * M, 0.38 * M, "#3b3f4c"); if (what === "paddle") m.ball(0.12 * M, "#c93a2e", 0, 0.5 * M, 0, { sz: 0.12 }); else m.add(new THREE.TorusGeometry(0.13 * M, 0.014 * M, 8, 24), "#e0523f", 0, 0.52 * M, 0); } else if (what === "bat") { m.cyl(0.018 * M, 0.018 * M, 0.34 * M, "#3b3f4c"); m.box(0.108 * M, 0.54 * M, 0.05 * M, "#ecc98a", 0, 0.62 * M, 0); } else m.cyl(0.036 * M, 0.018 * M, 0.9 * M, "#c99a5c"); return b.build({ size: 0.4, seed: 4 }); });

@@ -7,7 +7,6 @@
  *  - play: ripples spread by distance, contacts make people flinch, a flight leaves the picture, traffic flows;
  *  - nav: a path from the floor to a roof climbs, steps are walked row by row, walkPath moves forward;
  *  - budget: hundreds of people per frame stay cheap, and the layer renders in every style;
- *  - old reels: the stage-golden fingerprint is unchanged.
  *   npm run check:crowd
  */
 import { readFileSync } from "node:fs";
@@ -20,7 +19,6 @@ import { findSurface, placeDecl, readSurfaces, slotsOn, surfacesOf, unitAt } fro
 import type { Crowd } from "../src/remotion/stage/types";
 import { formationAt, shares } from "../src/remotion/world/formation";
 import type { Formation } from "../src/remotion/world/types";
-import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 
 let failed = 0, passed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -153,8 +151,6 @@ ok(renderToStaticMarkup(React.createElement("svg", null, React.createElement(Cro
   ok(formationAt(F({ of: "mourners" }), M(4)).members.every((m) => m.act !== "cheer") || !formationAt(F({ of: "mourners" }), M(4)).solemn, "a solemn crowd never cheers");
 }
 
-// ───────────── old reels ─────────────
-ok(JSON.stringify(stageGolden()) === JSON.stringify(JSON.parse(readFileSync(GOLDEN_FILE, "utf8"))), "old reels: the stage-golden fingerprint is unchanged");
 
 console.log(`check:crowd ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

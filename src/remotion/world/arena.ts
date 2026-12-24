@@ -79,7 +79,7 @@ export function arenaOf(g: Game, cast: Record<Role, string> = {}, o: { from?: nu
   const uprights = g.uprights.map((u) => ({ ...u, at: [u.at[0], g.goal === "first" ? -1.2 : +(u.at[1] - shift).toFixed(3)] as [number, number] }));
   const posts: Arena["posts"] = [], put = (role: Role, side: string, x: number, z: number, faces: string, keeps?: Arena["posts"][number]["keeps"]) => posts.push({ role: at(role), side, at: [x, z], faces, ...(keeps ? { keeps } : {}) });
   if (g.goal === "first") { const lane = g.lines.find((l) => l.d === "lane")!, n = clamp(o.n ?? 4, 2, 6), w = (lane.at[2] - lane.at[0]) / (lane.n ?? 8); for (let i = 0; i < n; i++) put(`r${i + 1}`, i ? "b" : "a", (Math.ceil(i / 2) * (i % 2 ? -1 : 1) + 0.5) * w, -1.2, "goal", "lane"); }
-  else if (g.goal === "down") { put("striker", "a", -0.46, 0, "keeper"); put("keeper", "b", 0.46, 0, "striker"); }
+  else if (g.goal === "down") { /* boxers keep out of reach and step in for a blow; wrestlers hold each other */ const gap = g.via === "body" ? 0.46 : 0.76; put("striker", "a", -gap, 0, "keeper"); put("keeper", "b", gap, 0, "striker"); }
   else if (g.goal === "over") { put("striker", "a", -0.35, 0.5, "ball", "zone"); put("keeper", "b", 0.5, -2 * D - (g.via === "racket" && D > 3 ? 0.6 : 0.2), "ball", "zone"); }
   else if (g.goal === "past") put("striker", "a", -0.62, 0.05, "ball");
   else if (g.goal === "touch") put("striker", "a", 0, 0.4, "ball");
@@ -148,7 +148,7 @@ function storyOf(arena: Arena, play: readonly Play1[], c: GameMoment): Story {
   const out: Story = { posts, evs, legs, touches, target, r, strike, goal, ...(end ? { end: { sec: end.sec, at: last, dir, ev: end, v } } : {}) }; if (had.size > 12) had.clear(); had.set(key, out); return out;
 }
 /** the hand of one on the body of the other: shoulder to shoulder height, on the near side */
-function touchedAt(p: Post, q: Post, via: Play1["via"]): P3 { const d = toward(q.at, p.at); return via === "foot" ? add(q.at, [d[0] * 0.12, q.h * 0.55, d[2] * 0.12]) : add(q.at, [d[0] * 0.13, q.h * 0.86, d[2] * 0.13]); }
+function touchedAt(p: Post, q: Post, via: Play1["via"]): P3 { const d = toward(q.at, p.at); return via === "foot" ? add(q.at, [d[0] * 0.12, q.h * 0.55, d[2] * 0.12]) : add(q.at, [d[0] * 0.21, q.h * 0.86, d[2] * 0.21]); }
 const whenAt = (l: Leg, s: number): number => { const k = l.drag * 0.5, u = k > 0.01 ? -Math.log(1 - s * (1 - Math.exp(-k))) / k : s; return l.t0 + ((u - l.u0) / (1 - l.u0)) * (l.t1 - l.t0); };
 /** m/s of a ball that nobody has given a time to arrive */
 export const speedOf = (arena: Arena, e: Pick<Play1, "via" | "phase">, dist: number): number => { const b = arena.ball; if (!b) return 5; const g = Object.values(GAMES).find((q) => q.ball?.what === b.what && q.goal === arena.goal); return clamp(g?.speed ?? (e.via === "hand" ? 8 : e.via === "foot" ? 14 : 12), 3, Math.max(4, dist / 0.45)); };
@@ -196,7 +196,7 @@ function playerNow(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec:
 function playerOf(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: number) => P3 | null): PlayerNow {
   const sec = c.sec, seed = (hash32(p.id) % 97) / 97, h = p.h, res = s.end?.ev.result, since = s.end ? sec - s.end.sec : -1, evs = s.evs.filter((e) => (e.who === p.id || e.who === p.role) && e.phase !== "ready" && e.phase !== "after"), over = s.evs.find((e) => e.phase === "after"), done = since > 0.28 || (!!over && sec >= over.sec), winner = isWin(res ?? over?.result) ? "a" : (res ?? over?.result) ? "b" : undefined;
   // his eyes follow a little late; the body turns to what the eyes follow
-  const seen = ballAt(Math.max(0, sec - 0.2)) ?? s.posts.find((q) => q.id === (p.role === "striker" ? s.evs.find((e) => typeof e.to === "string")?.to : "striker") || (p.role !== "striker" && q.role === "striker"))?.at ?? [0, 1, 0], faces = p.faces === "camera" ? 0 : p.faces === "goal" && s.goal ? yawOf(toward(p.at, s.goal)) : yawOf(toward(p.at, seen as P3));
+  const seen = ballAt(Math.max(0, sec - 0.2)) ?? s.posts.find((q) => q.id === (p.role === "striker" ? s.evs.find((e) => typeof e.to === "string")?.to : "striker") || (p.role !== "striker" && q.role === "striker"))?.at ?? [0, 1, 0], other = p.faces?.startsWith("talk:") ? s.posts.find((q) => q.id === p.faces!.slice(5)) : undefined, faces = other ? /* half to each other, half to us */ Math.sign(other.at[0] - p.at[0]) * 52 : p.faces === "camera" ? 0 : p.faces === "goal" && s.goal ? yawOf(toward(p.at, s.goal)) : yawOf(toward(p.at, seen as P3));
   const base = (over1: Partial<PlayerNow>): PlayerNow => ({ id: p.id, role: p.role, who: p.who, side: p.side, at: p.at, yaw: faces, h, by: "feet", free: pose({ yaw: faces }), act: "watch", step: 0, ...over1 });
   const out = (at: P3, yaw: number, act: PlayerNow["act"], f: Partial<Carried>, more: Partial<PlayerNow> = {}): PlayerNow => base({ at, yaw, act, free: pose({ ...f, yaw }), ...more });
   const bob = Math.sin(sec * 5.2 + seed * TAU), ready = (at: P3, yaw: number): PlayerNow => out(at, yaw, "ready", { pitch: 15, armN: [34 + 3 * bob, 96], armF: [28 - 3 * bob, 90], legN: [30 + 3 * bob, -16], legF: [16 + 3 * bob, -32], head: 8 });
@@ -212,9 +212,11 @@ function playerOf(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: 
   // the opening stance of whoever is about to do it: behind the ball, a run-up away
   const first = s.evs.find((e) => (e.who === p.id || e.who === p.role) && (e.phase === "contact" || e.phase === "serve")), runUp = p.role === "striker" && arena.goal === "into" && first?.via !== "hand" && arena.ball ? 2.4 : p.role === "bowler" ? 3.4 : arena.goal === "touch" && p.role === "striker" ? 0.9 : 0, only = !first && p.role === "striker" && s.evs.every((e) => e.phase === "ready") && arena.goal === "into" ? (arena.ball?.what === "football" ? 2.4 : 0) : 0;
   const bowler = arena.goal === "past" && p.role === "striker" ? s.posts.find((q) => q.role === "bowler") : undefined, aim = bowler ? toward(p.at, bowler.at) : touch ? toward(p.at, arena.ball ? (s.legs.find((l) => l.t0 === strike!.e.sec)?.b ?? s.goal ?? touch.at) : touch.at) : s.goal ? toward(p.at, s.goal) : ([0, 0, -1] as P3), T = 1.05, back = (t: number) => (runUp ? runUp * (1 - soft(-T, -0.16, t)) : 0);
-  if (only || (strike && !touch)) return out(add(p.at, aim, -only), yawOf(aim), "watch", { armN: [10, 24], armF: [8, 22], legN: [6, 2], legF: [-6, -9], pitch: 3 });
+  // (a kicker comes at the ball from the side of the other foot: so it is also seen, not hidden by them)
+  const slant = p.role === "striker" && arena.goal === "into" && arena.ball?.what === "football" && (first ? first.via !== "hand" : !!only) ? 0.5 : 0, swung = (by: number): P3 => [aim[0] * Math.cos(by) - aim[2] * Math.sin(by), 0, aim[2] * Math.cos(by) + aim[0] * Math.sin(by)], from = swung(slant);
+  if (only || (strike && !touch)) return out(add(p.at, from, -only), yawOf(from), "watch", { armN: [10, 24], armF: [8, 22], legN: [6, 2], legF: [-6, -9], pitch: 3 });
   if (strike && touch && strike.t < 0.62) {
-    const t = strike.t, via = strike.e.via, B = touch.at, yaw0 = yawOf(aim), away = back(t), at = add(p.at, aim, -away), going = runUp > 0 && t > -T && t < -0.24, w = Math.max(0, 1 - Math.abs(t) / 0.1), k = w * w * (3 - 2 * w), cyc = away / 1.9;
+    const t = strike.t, via = strike.e.via, B = touch.at, away = back(t), yaw0 = yawOf(swung(slant * Math.min(1, away / 0.9))), at = add(p.at, from, -away), going = runUp > 0 && t > -T && t < -0.24, w = Math.max(0, 1 - Math.abs(t) / 0.1), k = w * w * (3 - 2 * w), cyc = away / 1.9;
     if (t < -T && runUp) return out(at, yaw0, "ready", { armN: [12, 30], armF: [10, 28], legN: [8, 2], legF: [-8, -12], pitch: 6, head: -6 });
     if (going && arena.goal !== "touch") return out([at[0], 0.03 * Math.abs(Math.sin(cyc * TAU)), at[2]], yaw0, "run", { ...runs(cyc, 0.8), ...(p.role === "bowler" ? { armN: [keyed([[-T, 30], [-0.5, 60], [-0.24, -70]], t), keyed([[-T, 100], [-0.5, 90], [-0.24, -60]], t)] as [number, number] } : {}) }, { step: ((cyc % 1) + 1) % 1 });
     if (via === "foot") {
@@ -232,8 +234,8 @@ function playerOf(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: 
     if (via === "head") return out([p.at[0], 0.42 * h * Math.max(0, 1 - (t / 0.34) ** 2) * 0.35, p.at[2]], yaw0, "strike", { pitch: keyed([[-0.3, -14], [0, 6], [0.3, 12]], t), armN: [40, 80], armF: [40, 80], legN: [-6, -60], legF: [-14, -74], plant: false }, { by: "feet" });
     // a hand: a throw, a bowl, a serve, a blow, a touch
     const blow = !arena.ball, reachesOut = blow ? soft(-0.2, 0, t) * (1 - soft(0.04, 0.3, t)) : k, armN: [number, number] = blow ? [keyed([[-0.3, 36], [-0.14, 4], [0, 84], [0.4, 40]], t), keyed([[-0.3, 118], [-0.14, 112], [0, 88], [0.4, 108]], t)] : p.role === "bowler" ? [keyed([[-0.24, -70], [0, 172], [0.2, 60], [0.6, 20]], t), keyed([[-0.24, -60], [0, 176], [0.2, 50], [0.6, 40]], t)] : [keyed([[-0.5, 60], [-0.2, 128], [0, 158], [0.25, 110], [0.6, 20]], t), keyed([[-0.5, 140], [-0.2, 196], [0, 168], [0.25, 96], [0.6, 40]], t)];
-    const lunge = blow ? keyed([...(arena.goal === "touch" ? ([[-1.05, 0], [-0.4, 0.62]] as [number, number][]) : ([[-0.5, 0]] as [number, number][])), [0, arena.goal === "touch" ? 1 : 0.35], [0.25, arena.goal === "touch" ? 0.96 : 0.2], [0.62, arena.goal === "touch" ? 0.9 : 0]], t) : 0, room = Math.max(0, flat(p.at, B) - 0.4 * h), P = add(at, aim, room * lunge), own = limbEnd(P, yaw0, h, 0.82, 0.17, armN, -1, 0.1), K: P3 = blow ? B : add(B, aim, -s.r);
-    return out(P, yaw0, "strike", { pitch: blow ? 6 + 16 * lunge : keyed([[-0.5, -4], [-0.2, -10], [0, 6], [0.3, 18], [0.6, 6]], t), armN, armF: blow ? [44, 120] : arena.goal === "into" && t < 0.02 ? [armN[0] - 10, armN[1] - 6] : [70 - 50 * soft(-0.2, 0.2, t), 90 - 50 * soft(-0.2, 0.2, t)], legN: [blow ? 34 * lunge + 6 : 14, blow ? 6 - 18 * lunge : 2], legF: [blow ? -26 * lunge - 6 : -14, blow ? -30 * lunge - 14 : -26], plant: true, head: 6, ...(blow && arena.goal === "touch" && t < -0.3 && t > -1.05 ? (({ legN, legF }) => ({ legN, legF, plant: false }))(runs((room * lunge) / 1.5) as Carried) : {}), reach: { hand: [mix3(own, K, reachesOut), null] } });
+    const lunge = blow ? keyed([...(arena.goal === "touch" ? ([[-1.05, 0], [-0.4, 0.62]] as [number, number][]) : ([[-0.5, 0]] as [number, number][])), [0, 1], [0.25, arena.goal === "touch" ? 0.96 : 0.4], [0.62, arena.goal === "touch" ? 0.9 : 0]], t) : 0, room = Math.max(0, flat(p.at, B) - (arena.goal === "down" ? 0.5 : 0.4) * h), /* a boxer turns the shoulder in with the blow */ yaw1 = arena.goal === "down" && blow ? yaw0 + 38 * lunge : yaw0, P = add(at, aim, room * lunge), own = limbEnd(P, yaw1, h, 0.82, 0.17, armN, -1, 0.1), K: P3 = blow ? B : add(B, aim, -s.r);
+    return out(P, yaw1, "strike", { pitch: blow ? (arena.goal === "touch" ? 6 + 16 * lunge : -3) : keyed([[-0.5, -4], [-0.2, -10], [0, 6], [0.3, 18], [0.6, 6]], t), armN, armF: blow ? [44, 120] : arena.goal === "into" && t < 0.02 ? [armN[0] - 10, armN[1] - 6] : [70 - 50 * soft(-0.2, 0.2, t), 90 - 50 * soft(-0.2, 0.2, t)], legN: [blow ? 34 * lunge + 6 : 14, blow ? 6 - 18 * lunge : 2], legF: [blow ? -26 * lunge - 6 : -14, blow ? -30 * lunge - 14 : -26], plant: true, head: 6, ...(blow && arena.goal === "touch" && t < -0.3 && t > -1.05 ? (({ legN, legF }) => ({ legN, legF, plant: false }))(runs((room * lunge) / 1.5) as Carried) : {}), reach: { hand: [mix3(own, K, reachesOut), null] } });
   }
   // ── the one it comes to: gloves behind the ball, or just short of it
   const stop = s.end && p.role === "keeper" && arena.ball && arena.goal === "into" ? s.end : undefined;
@@ -257,7 +259,11 @@ function playerOf(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: 
   // where he stands in his zone: he goes with the ball, a step or two, and stays there when it is over
   const drift = (t: number): P3 => { const t1 = s.end ? Math.min(t, s.end.sec + 0.2) : t, b = ballAt(t1); if (!b) return p.at; if (p.keeps === "line") return [p.at[0] + clamp(b[0] * 0.3, -0.8, 0.8), 0, p.at[2]]; return p.keeps === "zone" ? add(p.at, toward(p.at, b), 0.16 * clamp(flat(p.at, b), 0, 7) * soft(0, 1.2, t1 - (s.strike?.sec ?? 0) + 0.4)) : p.at; };
   // ── decided: one side is glad, the other is not
-  if (done && winner) { const t0 = sec - (s.end?.sec ?? 0), at = drift(sec); if (p.side === winner) return glad(out, p, at, 0, sec, seed); return out(at, faces, "slump", { pitch: 14, head: -26, armN: seed > 0.5 ? [150, 236] : [18, 34], armF: seed > 0.5 ? [150, 236] : [14, 30], legN: [4, 0], legF: [-4, -8], plant: true }, { step: t0 }); }
+  if (done && winner) { const t0 = sec - (s.end?.sec ?? 0), at = drift(sec); if (p.side === winner && !(other && sec > 1.3)) return glad(out, p, at, 0, sec, seed);
+    // (the first moment is the bitter one; after it, or in a picture of its own later on, they stand and look at whoever won)
+    if (!s.end || t0 > 1.7) return out(at, faces, "watch", { pitch: 2, head: s.end ? -8 : 0, armN: [6, 14], armF: [2, 10], legN: [3, 0], legF: [-3, -4], plant: true }, { step: t0 }); return out(at, faces, "slump", { pitch: 14, head: -26, armN: /* (hands on the head look like a cheer from far off) */ seed > 0.5 && p.who ? [150, 236] : [18, 34], armF: seed > 0.5 && p.who ? [150, 236] : [14, 30], legN: [4, 0], legF: [-4, -8], plant: true }, { step: t0 }); }
+  // ── the picture opens after the hit: the bat has come to rest over the shoulder, the eyes are on the ball
+  if (p.role === "striker" && s.evs[0]?.phase === "travel" && toolOf(arena) === "bat" && !done) { const f: P3 = [Math.sin(faces * RAD), 0, Math.cos(faces * RAD)], r: P3 = [-f[2], 0, f[0]], G = add(add(add(p.at, [0, 0.74 * h, 0]), f, 0.2 * h), r, 0.13 * h), D: P3 = [r[0] * 0.5 - f[0] * 0.55, 0.67, r[2] * 0.5 - f[2] * 0.55]; return out(p.at, faces, "strike", { pitch: -4, head: 12, legN: [14, -2], legF: [-12, -20], armN: [70, 120], armF: [60, 110], plant: true, reach: { hand: [G, add(G, D, 0.1)] } }, { tool: { what: "bat", a: add(G, D, -0.06), b: add(G, D, 0.86) } }); }
   // ── everybody else keeps his post, goes with the ball and is on his toes
   const at = drift(sec), was = sec > 0.1 ? drift(sec - 0.1) : at, vel = flat(was, at) / 0.1, g = flat(p.at, at);
   const tool = p.role === "striker" && toolOf(arena) && arena.ball && /bat|racket|paddle|stick/.test(toolOf(arena)) ? toolOf(arena) : p.role === "keeper" && arena.goal === "over" ? toolOf(arena) : "";
@@ -292,14 +298,50 @@ export function castIn(g: GameNow): WorldNow["supports"] {
   const out: WorldNow["supports"] = {}; for (const p of g.players) if (p.who) out[p.who] = { s: { who: p.who, t: 0, by: p.by === "back" ? "back" : p.by, turn: { pitch: p.free.pitch, roll: p.free.roll, yaw: p.yaw }, move: "still" }, at: p.at, free: p.free }; return out;
 }
 /** what the picture has to show at this moment, metres: the one who does it, the ball, and the place where it is decided */
-export function gameFrame(w: Pick<WorldBlock, "arena" | "play">, c: GameMoment): P3[] {
-  const g = gameAt(w, c); if (!g) return [];
-  // somebody of the story comes first; the one who has the next touch only when nobody has a name
-  const next = g.touches.find((t) => t.sec >= c.sec - 0.4) ?? g.touches[g.touches.length - 1], who = g.players.find((p) => p.who && p.id === next?.who) ?? g.players.find((p) => p.who && p.role === "striker") ?? g.players.find((p) => p.who) ?? g.players.find((p) => p.id === next?.who) ?? g.players[0]; if (!who) return [];
-  // (a six flies forty metres: what is further off than a goal from the spot is left to go out of the picture, or whoever hit it would be an ant)
-  const near = (p: P3) => Math.hypot(p[0] - who.at[0], p[2] - who.at[2]) < 12.5 && p[1] < 5, out: P3[] = [who.at, add(who.at, [0, who.h, 0])]; if (who.tool) out.push(who.tool.b); if (g.ball && near(g.ball.at)) out.push(g.ball.at);
-  for (const t of w.arena!.uprights) if (/goal|hoop|stumps/.test(t.what) && near([t.at[0], 0, t.at[1]]) && (t.what === "stumps" || w.arena!.goal === "into")) out.push([t.at[0] - (t.w ?? 1) / 2, 0, t.at[1]], [t.at[0] + (t.w ?? 1) / 2, t.h, t.at[1]]);
+/** who a picture of this game is about: somebody it asks for, or whoever of the story has the next touch, or just whoever has it */
+const leadOf = (g: GameNow, sec: number, lead?: string): { who?: PlayerNow; next?: Touch1 } => { const next = g.touches.find((t) => t.sec >= sec - 0.4) ?? g.touches[g.touches.length - 1]; return { next, who: g.players.find((p) => p.who && p.who === lead) ?? g.players.find((p) => p.who && p.id === next?.who) ?? g.players.find((p) => p.who && p.role === "striker") ?? g.players.find((p) => p.who) ?? g.players.find((p) => p.id === next?.who) ?? g.players[0] }; };
+/** what they play towards: the goal they aim at (whoever keeps it: the one who comes at them), else whoever has the ball before or after them */
+function facedBy(arena: Arena, g: GameNow, who: PlayerNow, sec: number): { at: P3; h: number; w: number } | null {
+  const goal = arena.goal === "into" ? arena.uprights.find((u) => /goal|hoop|basket|hole|target/.test(u.what)) : undefined; if (goal && who.role === "striker") return { at: [goal.at[0], 0, goal.at[1]], h: goal.h, w: goal.w ?? 1 };
+  const other = [...g.touches].sort((a, b) => Math.abs(a.sec - sec) - Math.abs(b.sec - sec)).find((t) => t.who && t.who !== who.id), hit = g.touches.find((t) => t.who === who.id)?.at, foes = g.players.filter((p) => p.side !== who.side && p.role !== "fielder"), man = g.players.find((p) => p.id === other?.who) ?? (hit ? foes.sort((a, b) => flat(a.at, hit) - flat(b.at, hit))[0] : foes[0]); return man ? { at: man.at, h: man.h, w: 0.7 } : null;
+}
+/** a ball that has been hit is looked after: the picture opens the way it goes, over the shoulder of whoever hit it */
+function flownTo(w: Pick<WorldBlock, "arena" | "play">, c: GameMoment, who: PlayerNow): { at: P3; h: number; w: number } | null {
+  const p = w.play ?? [], end = p.find((e) => e.phase === "result"); if (w.arena?.goal !== "past" || who.role !== "striker" || p[0]?.phase !== "travel" || c.sec > (end ? end.t * c.dur : c.dur) + 0.3) return null;
+  const a = gameAt(w, { ...c, sec: 0.05 })?.ball?.at, b = gameAt(w, { ...c, sec: 0.7 })?.ball?.at; if (!a || !b || flat(a, b) < 3) return null; return { at: add(who.at, toward(a, b), 14), h: 3, w: 0.7 };
+}
+/** a ball far away is drawn larger than it is, as every cartoon does: seven centimetres at forty metres is three dots of the page */
+export const seenR = (b: { at: P3; r: number }): number => Math.max(b.r, 0.0058 * (Math.hypot(b.at[0], b.at[1], b.at[2] - 6) - 13));
+/** What must be in a wide picture of a game, metres: whoever acts with what they hold, the ball while it is near them, what they defend, and whoever or whatever they play towards. */
+export function gameFrame(w: Pick<WorldBlock, "arena" | "play">, c: GameMoment, lead?: string): P3[] {
+  const g = gameAt(w, c); if (!g) return []; const { who } = leadOf(g, c.sec, lead); if (!who) return [];
+  // (a six flies forty metres: a ball far off or high up is left to go out of the picture, or whoever hit it would be an ant)
+  const near = (p: P3, d: number) => Math.hypot(p[0] - who.at[0], p[2] - who.at[2]) < d && p[1] < 2.6, out: P3[] = [who.at, add(who.at, [0, who.h, 0])]; if (who.tool) out.push(who.tool.b); if (g.ball && near(g.ball.at, 3)) out.push(g.ball.at);
+  for (const t of w.arena!.uprights) if (t.what === "stumps" && near([t.at[0], 0, t.at[1]], 4)) out.push([t.at[0] - (t.w ?? 1) / 2, 0, t.at[1]], [t.at[0] + (t.w ?? 1) / 2, t.h, t.at[1]]);
+  // (of a wide goal the middle is enough: its posts may stand at the edge)
+  const to = flownTo(w, c, who) ?? facedBy(w.arena!, g, who, c.sec); if (to) out.push([to.at[0] - to.w * 0.3, to.at[1], to.at[2]], [to.at[0] + to.w * 0.3, to.at[1] + to.h, to.at[2]]);
   return out;
+}
+/**
+ * Where a wide picture of a game is taken from. The page is upright and a field is long: seen from the side, two people twenty metres
+ * apart are two ants with grass before them. So the lens looks along the play, as far to its side as the page is wide: whoever it is
+ * about large and near, the bowler, the goal or the other end small beyond, and the wish of the director's own angle within that.
+ */
+export function gameView(w: Pick<WorldBlock, "arena" | "play">, c: GameMoment, wish: { yaw: number; pitch: number; share: number; fov: number }, lead?: string): { yaw: number; pitch: number; share: number; fov: number; at: [number, number] } | null {
+  // (a raid is looked at from where it starts)
+  if (w.arena?.goal === "touch") c = { ...c, sec: 0 };
+  const g = w.arena && w.arena.goal !== "first" ? gameAt(w, c) : null, who = g ? leadOf(g, c.sec, lead).who : undefined, away = g && who ? flownTo(w, c, who) : null, to = away ?? (g && who ? facedBy(w.arena!, g, who, c.sec) : null); if (!who || !to) return null;
+  const D = flat(who.at, to.at); if (D < 2.2) return null; const d = toward(who.at, to.at), along = yawOf([-d[0], 0, -d[2]]), turn = (a: number) => ((((a % 360) + 540) % 360) - 180);
+  // a long lens looks flat, a wide one makes ants of the far end
+  const share = clamp(Math.max(wish.share, 0.4), 0, 0.48), fov = clamp(wish.fov, 34, 50), z0 = who.h / (share * 2 * Math.tan((fov * Math.PI) / 360)), page = 2 * Math.tan((fov * Math.PI) / 360) * (1080 / 1920);
+  // every angle on both sides of the line is tried: all that matters close together on the page, nobody straight behind whoever is near, and then as near as can be to the angle that was asked for
+  const rel = turn(wish.yaw - along), want = Math.abs(rel) > 90 ? (rel < 0 ? -180 : 180) - rel : rel, pts = gameFrame(w, c, lead), dist = z0 + 0.4;
+  const x = (p: P3, v: number) => { const y = ((along + v) * Math.PI) / 180, q: P3 = [p[0] - who.at[0], 0, p[2] - who.at[2]]; return (q[0] * Math.cos(y) - q[2] * Math.sin(y)) / Math.max(0.8, dist - q[0] * Math.sin(y) - q[2] * Math.cos(y)) / page; };
+  // (nobody of the story stands behind another of them)
+  const named = g!.players.filter((p) => p.who && p.id !== who.id && flat(p.at, to.at) > 0.3);
+  let best = 20, least = Infinity; for (let v = -60; v <= 60; v += 2) { const l = pts.map((p) => x(p, v)), spread = Math.max(...l, 0.13) - Math.min(...l, -0.13), gap = Math.abs(x(to.at, v)), bad = Math.max(0, spread - 0.62) * 9 + Math.max(0, 0.24 - gap) * 7 + named.reduce((n, p) => n + Math.max(0, 0.24 - Math.abs(x(p.at, v))) * 6, 0) + Math.abs(v - want) / 90; if (bad < least) { least = bad; best = v; } }
+  // they stand low on the page and to the side the other end is not on: what lies between is what one looks at
+  return { yaw: turn(along + best), pitch: away ? 1 : clamp(wish.pitch, 3, 13), share, fov, at: [clamp(0.5 - x(to.at, best) * 0.45, 0.3, 0.7), 0.43] };
 }
 /** how far back the furthest line or thing of a game is, metres: a place sets its stands and houses behind that */
 export const depthOfGame = (a: Arena): number => Math.max(0, ...a.uprights.map((u) => -u.at[1]), ...a.posts.map((p) => -p.at[1]), ...a.lines.flatMap((l) => (l.d === "circle" || l.d === "arc" ? [-l.at[1] + l.at[2]] : [-l.at[1], -(l.at[3] ?? 0)])).filter((v) => v < 26));

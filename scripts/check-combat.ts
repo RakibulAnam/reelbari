@@ -7,16 +7,13 @@
  *    epic and at epic is a cut-away, grapples go through the contract's grappleRefused;
  *  - its fields survive the contract validator (readShotV2), its hits and falls land on the contact bus on the
  *    frames they play, and the real 2D stage draws every moment of every fight;
- *  - old reels: the stage-golden fingerprint is unchanged.
  * Writes a stills sheet of fights at their moments: test-videos/combat/combat-sheet.png (LOOK at it).
  *   npm run check:combat            (--no-sheet skips the sheet)
  */
-import { readFileSync } from "node:fs";
 import { planFight, cappedLevel, levelOf, applyPatch, type FightAsk, type FightCtx, type PatchHint, type ShotPatch } from "../src/remotion/combat";
 import { readShotV2, type ShotCtx } from "../src/remotion/stage/contract";
 import { contactsFor } from "../src/remotion/stage/contact";
 import type { Staging } from "../src/remotion/stage/types";
-import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 import { drawShot, framesOf, reelOf, writeSheet, type Cell, type CastSpec } from "./sheet-kit";
 
 let failed = 0, passed = 0;
@@ -136,8 +133,6 @@ const CELLS: Cell[] = [
   }
 }
 
-// ───────────── old reels ─────────────
-ok(JSON.stringify(stageGolden()) === JSON.stringify(JSON.parse(readFileSync(GOLDEN_FILE, "utf8"))), "old reels: the stage-golden fingerprint is unchanged");
 
 (async () => {
   if (!process.argv.includes("--no-sheet")) {

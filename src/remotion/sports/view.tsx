@@ -5,7 +5,7 @@ import type { BodyType, Outfit } from "../crowd/pools";
 import type { P3 } from "../recipe/math";
 import { restyle, type Paint } from "../stage/restyle";
 import { fromMetres, METRE, toStage } from "../stage/room";
-import type { GameNow, PlayerNow } from "../world/arena";
+import { seenR, type GameNow, type PlayerNow } from "../world/arena";
 import type { FormationNow, MemberAt } from "../world/formation";
 import type { Arena } from "../world/types";
 
@@ -83,7 +83,7 @@ export function uprightsOf(a: Arena, g: GameNow | null, p: ViewProps): Drawn[] {
 
 /** the ball with its shade on the ground */
 export function ballOf(g: GameNow, p: ViewProps): Drawn | null {
-  const b = g.ball; if (!b) return null; const h = hand(p), s = h.at(b.at); if (s.z < NEAR) return null; const ground = h.at([b.at[0], 0, b.at[2]]), R = Math.max(5, b.r * s.k * METRE * (b.r < 0.06 ? 1.5 : 1.08)), a = b.turn % 6.2832, up = Math.max(0, b.at[1] - b.r), col = COLOUR[b.what] ?? ["#f4f1e8", "#3b3f4c"], spots = b.what === "football" ? [0, 1, 2].map((i) => { const t = a + (i * 6.2832) / 3; return <circle key={i} cx={f1(s.x + Math.cos(t) * R * 0.52)} cy={f1(s.y + Math.sin(t) * R * 0.52)} r={f1(R * 0.26)} fill={col[1]} />; }) : b.what === "disc" ? null : <path d={`M${f1(s.x - Math.cos(a) * R)} ${f1(s.y - Math.sin(a) * R)}Q${f1(s.x + Math.sin(a) * R * 0.6)} ${f1(s.y - Math.cos(a) * R * 0.6)} ${f1(s.x + Math.cos(a) * R)} ${f1(s.y + Math.sin(a) * R)}`} fill="none" stroke={col[1]} strokeWidth={f1(Math.max(1, R * 0.14))} />;
+  const b = g.ball; if (!b) return null; const h = hand(p), s = h.at(b.at); if (s.z < NEAR) return null; const ground = h.at([b.at[0], 0, b.at[2]]), R = Math.max(5, seenR(b) * s.k * METRE * (b.r < 0.06 ? 1.5 : 1.08)), a = b.turn % 6.2832, up = Math.max(0, b.at[1] - b.r), col = COLOUR[b.what] ?? ["#f4f1e8", "#3b3f4c"], spots = b.what === "football" ? [0, 1, 2].map((i) => { const t = a + (i * 6.2832) / 3; return <circle key={i} cx={f1(s.x + Math.cos(t) * R * 0.52)} cy={f1(s.y + Math.sin(t) * R * 0.52)} r={f1(R * 0.26)} fill={col[1]} />; }) : b.what === "disc" ? null : <path d={`M${f1(s.x - Math.cos(a) * R)} ${f1(s.y - Math.sin(a) * R)}Q${f1(s.x + Math.sin(a) * R * 0.6)} ${f1(s.y - Math.cos(a) * R * 0.6)} ${f1(s.x + Math.cos(a) * R)} ${f1(s.y + Math.sin(a) * R)}`} fill="none" stroke={col[1]} strokeWidth={f1(Math.max(1, R * 0.14))} />;
   const shade = b.held || up > 7 ? null : <ellipse cx={f1(ground.x)} cy={f1(ground.y)} rx={f1(R * (1.1 + up * 0.15))} ry={f1(R * 0.34)} fill="#120e18" opacity={(0.34 * Math.max(0.15, 1 - up / 5)).toFixed(2)} />;
   const body = b.what === "shuttle" ? <><path d={`M${f1(s.x)} ${f1(s.y)}l${f1(-R * 1.1)} ${f1(-R * 2.2)}h${f1(R * 2.2)}Z`} fill="#fbfaf4" stroke="#3b3f4c" strokeWidth={1.6} /><circle cx={f1(s.x)} cy={f1(s.y)} r={f1(R * 0.62)} fill="#e4573d" /></> : b.what === "disc" ? <ellipse cx={f1(s.x)} cy={f1(s.y)} rx={f1(R)} ry={f1(R * 0.3)} fill={col[0]} stroke={col[1]} strokeWidth={2} /> : b.what === "arrow" ? <path d={`M${f1(s.x)} ${f1(s.y)}l${f1(R * 5)} ${f1(R * 1.6)}`} stroke={col[1]} strokeWidth={f1(Math.max(2, R * 0.4))} /> : <><circle cx={f1(s.x)} cy={f1(s.y)} r={f1(R)} fill={col[0]} stroke={col[1]} strokeWidth={f1(Math.max(1.6, R * 0.1))} />{spots}</>;
   return { key: "ball", z: far(p, b.at[0], b.at[2]) - HERE, y: rowOf(b.at[2] + 0.05), node: <><g key="sh">{shade}</g>{styled(p, body, "ball")}</> };

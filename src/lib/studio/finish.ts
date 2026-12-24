@@ -6,6 +6,7 @@ import { DIRECTORS } from "../looks/direction";
 import type { Moment, Wish } from "../looks/direction/types";
 import { applySafety } from "../safety";
 import { machinesFor } from "./builds";
+import { playContests } from "./contests";
 import { putOnGear } from "./gear";
 import { readLedger } from "./ledger";
 import { isLocked, shoot, type Fingerprint, type Plan } from "./shots";
@@ -23,7 +24,7 @@ export type Hint = Omit<Moment, "id" | "heat" | "newPlace"> & { heat?: Moment["h
 /** The world block on every shot, and what cannot be shown, in words for the customer (they stand in `timeline.gaps` with do: "world"). */
 export function tellWorld(t: SceneTimeline, ai?: WorldAnswer): { timeline: SceneTimeline; gaps: string[] } {
   try {
-    const led = readLedger(t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = oneOfEach(machinesFor(putOnGear(told, t, led), t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
+    const led = readLedger(t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
     return { timeline: { ...t, staging, ...(said.length ? { gaps: [...(t.gaps ?? []), ...said] } : {}) } as SceneTimeline, gaps };
   } catch (e) { console.warn(`[studio] the world was left out: ${e instanceof Error ? e.message : e}`); return { timeline: t, gaps: [] }; }
 }

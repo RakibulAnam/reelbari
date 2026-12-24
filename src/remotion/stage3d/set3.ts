@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { bareOf, type Bare } from "../place/bare";
 import { INK, THING_IDS, setThing, shines, type SetThing } from "../place/things";
 import { ANY_BARE } from "../place/recipes";
@@ -10,10 +11,13 @@ import type { Paving } from "./surface3";
  * and horizon are when its id says so. Nothing is added that the id does not say: no hill behind the moon, no treeline on a sea bed.
  */
 const RAD = Math.PI / 180;
-function put(m: Mold, t: SetThing, ox = 0, k = 1) {
+/** a ball for what only stands far off: a stand has hundreds of heads, and in a look's own balls they cost more than everybody in the picture */
+const DOT = new THREE.SphereGeometry(1, 6, 4).toNonIndexed();
+function put(m: Mold, t: SetThing, ox = 0, k = 1, far = false) {
   for (const q of t.solids) {
     const col = INK[q.c] ?? q.c, x = ox + q.x * k, y = q.y * k, z = q.z * k, w = q.w * k, h = q.h * k, d = Math.max(0.03, q.d * k), f = { rz: -q.r * RAD, glow: shines(q.c) };
     if (q.s === "l") { m.stick([x, y, z], [ox + w, h, z], Math.max(0.02, d / 2), col); continue; }
+    if (far && (q.s === "o" || q.s === "e") && Math.max(w, h) < 1.8) { m.add(DOT, col, x, y, z, { ...f, sx: w / 2, sy: h / 2, sz: q.s === "e" ? Math.max(0.05, d * 0.7) : d / 2 }); continue; }
     if (q.s === "o") { m.ball(1, col, x, y, z, { ...f, sx: w / 2, sy: h / 2, sz: d / 2 }); continue; }
     if (q.s === "e") { m.ball(1, col, x, y, z, { ...f, sx: w / 2, sy: h / 2, sz: Math.max(0.05, d * 0.7) }); continue; }
     if (q.s === "d") { m.dome(w / 2, col, x, y, z, { ...f, sy: h / (w / 2) }); continue; }
@@ -26,7 +30,8 @@ function put(m: Mold, t: SetThing, ox = 0, k = 1) {
   }
 }
 /** a row of the same thing from side to side, `span` long */
-const row = (t: SetThing, k: number): Strip => (m, _u, _c, span) => { const step = t.w * k, n = Math.min(12, Math.ceil(span / step)); for (let i = 0; i < n; i++) put(m, t, (i - (n - 1) / 2) * step, k); };
+const row = (t: SetThing, k: number): Strip => (m, _u, _c, span) => { const step = t.w * k, n = Math.min(12, Math.ceil(span / step)); /* (what goes from end to end of the thing, a step, a roof, is one long piece) */ const long = t.solids.filter((q) => q.s === "b" && !q.r && q.w >= t.w * 0.98), rest = { ...t, solids: t.solids.filter((q) => !long.includes(q)) };
+  put(m, { ...t, solids: long.map((q) => ({ ...q, w: q.w * n })) }, 0, k, true); for (let i = 0; i < n; i++) put(m, rest, (i - (n - 1) / 2) * step, k, true); };
 export const SET: Record<string, Builder> = {}, SET_FAR: Record<string, Strip> = {}, SET_HUNG = new Set<string>();
 /** what is seen again to the left and the right of a place: houses and trees, never a second rocket */
 export const GOES_ON = /^(?:house|terrace|flats|shopfront|office_block|hedge|reef|boulder|stands|crates|coral|dune|iceberg)$|tree$|pine$|^palm$/;

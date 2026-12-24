@@ -667,6 +667,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   /** a style without a lens: the back row with the machines among them, the farthest first, whoever is aboard between the parts of theirs */
   const inRow = () => [...gear!.items, ...actors.filter((a) => a.layer === "floor" && (gear!.riderZ[a.who] !== undefined || a.y < FLOOR + 300)).map((a) => ({ key: `a${a.who}`, z: gear!.riderZ[a.who] ?? -lensKit().roomAt(0, Math.max(FLOOR + 4, a.y))[2], node: drawActor(a) }))].sort((a, b) => b.z - a.z).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>);
   /** the deep or the dark round everything: no sky, no village, and without a ground nobody throws a shade on one. (A room keeps its walls) */
+  /** players, ball and posts of a game share one ground: whoever stands nearer is before the rest */
+  const onField = !gear && worldMatter?.reach ? () => [...worldMatter!.items.filter((q) => q.y >= FLOOR + 222), ...actors.filter((a) => a.layer === "floor").map((a) => ({ key: `a${a.who}`, y: a.y, node: drawActor(a) }))].sort((a, b) => a.y - b.y).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>) : null;
   const noAir = !!worldMatter?.sky && !(p2.place ? !p2.place.outdoor : room), afloat = noAir && !worldMatter?.ground;
   /** a planned set-up through a real lens (lens2d.tsx): every piece, body and thing on its own plane, the farthest from THIS camera first */
   const lensView = (q: NonNullable<typeof lf>) => {
@@ -752,14 +754,14 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {shadeLayer}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
             {pl.act.loose.filter((l) => l.back).map(lying)}
-            {gear ? inRow() : actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort(nearer).map(drawActor)}
+            {gear ? inRow() : onField ? null : actors.filter((a) => a.layer === "floor" && a.y < FLOOR + 300).sort(nearer).map(drawActor)}
             {/* whoever rides or sits at an aimed-at piece (the rickshaw's passenger and puller) is drawn inside it, as in the back row */}
             {pps.filter((pp) => pl.targets.has(pp.p.id) && !replaced?.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p)}>{piece(pp, "Back", i)}{actors.filter((a) => a.layer === pp.p.id).map((a) => drawActor(a.lift?.piece === pp.p.id ? unlift(a) : a))}{piece(pp, "Over", i)}</g>)}
             {/* what lies further back than the front row of feet is behind those people, never over their knees */}
             {pl.act.loose.filter(lowBack).map(lying)}
             {crowdIn([FLOOR + 300, 1e9], 1)}
-            {actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300 && gear?.riderZ[a.who] === undefined).sort(nearer).map(drawActor)}
-            {roundThem()}{worldMatter?.items.filter((q) => q.y >= FLOOR + 222).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}{worldMatter?.mid}
+            {onField ? null : actors.filter((a) => a.layer === "floor" && a.y >= FLOOR + 300 && gear?.riderZ[a.who] === undefined).sort(nearer).map(drawActor)}
+            {roundThem()}{onField ? onField() : worldMatter?.items.filter((q) => q.y >= FLOOR + 222).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}{worldMatter?.mid}
             {paths}
             {/* Phase 6: a flock, a swarm or fireflies, in the air in front of the set */}
             {shot.swarms?.length ? shot.swarms.slice(0, 2).map((sw, n) => <SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />) : null}
