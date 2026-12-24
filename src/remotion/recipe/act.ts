@@ -68,9 +68,9 @@ export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
       const low = (q: P3): P3 => (r.stand ? [q[0], Math.min(q[1], b.spine.hip + b.spine.n * b.spine.seg * 0.6), q[2]] : q), near = low(P(r.bar, -wide)), far = low(P(r.bar2 ?? r.bar, wide)), G = b.girth(0.35);
       out.reach = [...(r.keepNear ? [] : [{ by: 0 as const, to: near }]), { by: 1 as const, to: far }];
       // the trunk leans until the arms are a little bent on the bar, and no further
-      if (b.form === "upright" && !r.stand && arm) { const S = b.spine.n * b.spine.seg, root = b.girth(0).rx * 0.5, A = arm.seg.reduce((s, v) => s + v, 0), far1 = (d: number) => Math.hypot(near[2] - Math.sin(rad(d)) * S, near[1] - up0 - root - Math.cos(rad(d)) * S * 0.96); let lo = r.kind === "drive" ? 4 : 10, hi = r.kind === "drive" ? 24 : 34; if (far1(lo) > 0.93 * A) { for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (far1(m) > 0.93 * A) lo = m; else hi = m; } lo = hi; } out.pose = { ...p, ...out.pose, lean: lo, head: Math.max(-14, -lo * 0.5) }; }
+      if (b.form === "upright" && !r.stand && arm) { const S = b.spine.n * b.spine.seg, root = b.girth(0).rx * 0.5, A = arm.seg.reduce((s, v) => s + v, 0), sits = clamp(G.rz + G.cz + arm.end * 0.5 - Math.min(near[2], far[2]), 0, 0.24 * b.H), far1 = (d: number) => Math.hypot(near[2] + sits - Math.sin(rad(d)) * S, near[1] - up0 - root - Math.cos(rad(d)) * S * 0.96); let lo = r.kind === "drive" ? 4 : 10, hi = r.kind === "drive" ? 24 : 34; if (far1(lo) > 0.93 * A) { for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (far1(m) > 0.93 * A) lo = m; else hi = m; } lo = hi; } out.pose = { ...p, ...out.pose, lean: lo, head: Math.max(-14, -lo * 0.5) }; }
       // a big belly sits further back, so its hands still find the bar in front of it
-      out.ride.back = b.form === "upright" && !r.stand ? clamp(G.rz + G.cz + (arm?.end ?? 0) - Math.min(near[2], far[2]), 0, 0.24 * b.H) - slide : 0;
+      out.ride.back = b.form === "upright" && !r.stand ? clamp(G.rz + G.cz + (arm?.end ?? 0) * 0.5 - Math.min(near[2], far[2]), 0, 0.24 * b.H) - slide : 0;
     }
   }
   return out;

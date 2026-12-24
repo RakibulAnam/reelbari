@@ -52,7 +52,7 @@ export function rows(style: BodyStyle, heads: BodyRows["heads"], b: Bend, heroHe
         const wide = y <= 0.53 ? low : y <= 0.625 ? mix(low, waist, (y - 0.53) / 0.095) : y <= 0.735 ? mix(waist, chest, (y - 0.625) / 0.11) : y <= 0.805 ? chest : y <= 0.83 ? mix(chest, neck, 0.6) : neck, thick = y <= 0.805 ? deep : y <= 0.83 ? mix(deep, neck, 0.6) : neck, be = S.belly * Math.exp(-(((y - 0.6) / 0.062) ** 2));
         return [y < HIPS ? hipY * (y / HIPS) : mix(hipY, chin, (y - HIPS) / (CHIN - HIPS)), x * wide * (1 + 0.16 * be), z * thick * (1 + 0.55 * be), c * (small ? 0.6 : 1) + 0.03 * be * (b.deep ?? b.shoulder)] as const;
       });
-      const limits: Limits = { knee: [0, old ? Math.min(120, b.knee) : b.knee], elbow: [0, old ? Math.min(135, b.elbow) : b.elbow], hipF: [0, old ? 100 : 115], hipB: [0, old ? 8 : 15], shoulderF: [0, old ? 135 : 165], shoulderB: [0, 50], neck: old ? [-45, 45] : [-60, 60], spine: old ? [-5, 45] : [-15, 70] };
+      const limits: Limits = { knee: [0, old ? Math.min(120, b.knee) : b.knee], elbow: [0, old ? Math.min(135, b.elbow) : b.elbow], hipF: [0, 115] /* (old people here sit on their heels too: it is the back and the knee that are stiffer) */, hipB: [0, old ? 8 : 15], shoulderF: [0, old ? 135 : 165], shoulderB: [0, 50], neck: old ? [-45, 45] : [-60, 60], spine: old ? [-5, 45] : [-15, 70] };
       const anatomy = b.anatomy * (small ? 0.4 : (f || old ? 0.8 : 1) + 0.3 * w.strength), legG = 0.0445 * b.girth * S.leg * (f ? 0.99 : 1), thigh = LEG[1][1] * legG, big = b.hand * (small ? 0.94 : f ? 0.96 : 1);
       // two thighs stand side by side under the hips, whatever their girth
       const hipX = Math.max(thigh * 0.86, Math.min(trunk[2][1] - thigh * 1.02, trunk[2][1] * 0.56));

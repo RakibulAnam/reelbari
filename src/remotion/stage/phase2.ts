@@ -44,6 +44,7 @@ export function phase2Of(pl: Play, template: string | undefined, fps: number, du
   let place: PlacePlan | null = null;
   try { place = placePlanForSet(pl.plan, { seed: pl.staging?.seed ?? 0, index: shot.set ?? 0, style: template }) ?? null; } catch { place = null; }
   if (place) place = onTheBank(place);
+  if (place && (shot as { world?: { arena?: unknown } }).world?.arena) place = forPlay(place);
   let regions: WaterRegion[] = [];
   if (shot.water) {
     try {
@@ -67,6 +68,12 @@ export function phase2Of(pl: Play, template: string | undefined, fps: number, du
 /** the near edge of a bank recipe's water: just behind the back row's feet and the floor pieces' bases (FLOOR + BASE) */
 const BANK_EDGE = BASE - 72;
 const banked = new WeakMap<PlacePlan, PlacePlan>();
+const played = new WeakMap<PlacePlan, PlacePlan>();
+const WET = /^ground_(?:paddy|water|mudflat|mustard|tea|road|brickfield)$/;
+/** a game brings its own goal, hoop, net and ring, where its rules want them, and is played on dry ground with nothing growing in it: the reeds, the standing rice and the road of the place are left out */
+function forPlay(place: PlacePlan): PlacePlan {
+  let p = played.get(place); if (!p) played.set(place, (p = { ...place, layers: place.layers.map((l) => ({ ...l, items: place.outdoor !== false && /^(?:near|framers)$/.test(l.name) ? [] : l.items.filter((u) => !/^(?:goal|hoop|net_posts|boxing_ring|scarecrow)$/.test(u.part)).map((u) => (WET.test(u.part) ? { ...u, part: "ground_grass", o: undefined } : u)) })) })); return p;
+}
 /**
  * A river bank, a ghat, a beach or a pond is drawn for a picture with nobody in it: its water can reach far down the
  * ground, where the stage stands its people and its pieces, and then everybody seems to walk on the river. On the

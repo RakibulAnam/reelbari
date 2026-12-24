@@ -7,7 +7,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { FreePose } from "../src/remotion/recipe/build/types";
-import type { P3 } from "../src/remotion/recipe/math";
+import { at as at0, type P3 } from "../src/remotion/recipe/math";
 import { qualityAt } from "../src/remotion/stage/quality";
 import { fromMetres } from "../src/remotion/stage/room";
 import { matter, surround } from "../src/remotion/stage/styles/matter";
@@ -155,7 +155,7 @@ let miss = 0, held = 0;
     const t = reel(w), a = shotFrame(t, t.scenes[0], 0, f, 150, 0, 1).pl.actors[0] as Parameters<typeof actingOf>[0] & { carried?: { at: P3 } }; ok(!!a.carried, `${name}: the world carries him`); if (!a.carried) break;
     const b = bodyOf(recipeFor(t, "a")!), act = actingOf(a, b), fr = act.free as (FreePose & { heading?: number }) | undefined, q = solve(b, act, f / 30); ok(!!fr?.reach, `${name}: he has a hold`); if (!fr?.reach) break;
     const h = (-(fr.heading ?? FREE_YAW) * Math.PI) / 180, body = (p: P3): P3 => [p[0] * Math.cos(h) + p[2] * Math.sin(h), p[1], -p[0] * Math.sin(h) + p[2] * Math.cos(h)];
-    for (const [use, list] of [["arm", fr.reach.hand], ["leg", fr.reach.foot]] as const) for (const l of q.limbs.filter((v) => v.limb.use === use)) { const to = list?.[l.limb.side < 0 ? 0 : 1]; if (!to) continue; const e = l.points[l.points.length - 1], p = body(to), far = Math.hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2]), own = use === "leg" ? l.limb.stand[1] : b.marks[l.limb.side < 0 ? "palmR" : "palmL"]?.at[1] ?? l.limb.end * 0.85, gap = Math.abs(far - Math.abs(own)) / b.H; held++; miss = Math.max(miss, gap); ok(gap <= 0.03, `${name}: a ${use === "arm" ? "hand" : "foot"} is ${(gap * 100).toFixed(1)} % of his height off its hold`); }
+    for (const [use, list] of [["arm", fr.reach.hand], ["leg", fr.reach.foot]] as const) for (const l of q.limbs.filter((v) => v.limb.use === use)) { const to = list?.[l.limb.side < 0 ? 0 : 1]; if (!to) continue; const wall = use === "leg" && !!fr.reach.into, /* (feet on a wall push with the ball of the foot: the ankle stays off it) */ bone = q.bones[`${l.limb.id}.e`], e = wall ? at0(bone, [0, 0, l.limb.end * 1.45]) : l.points[l.points.length - 1], p = body(to), far = Math.hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2]), own = wall ? 0 : use === "leg" ? l.limb.stand[1] : b.marks[l.limb.side < 0 ? "palmR" : "palmL"]?.at[1] ?? l.limb.end * 0.85, gap = Math.abs(far - Math.abs(own)) / b.H; held++; miss = Math.max(miss, gap); ok(gap <= 0.03, `${name}: a ${use === "arm" ? "hand" : "foot"} is ${(gap * 100).toFixed(1)} % of his height off its hold`); }
   }
   // each water once
   const wave = { id: "w", kind: "breaker", mat: "water", grip: 0.3, A: 3, dir: 1 } as const, front = { id: "f", t: 0.1, d: 0.9, kind: "flow", from: "left", shape: "front", size: 4, power: 3, speed: 9 } as const;

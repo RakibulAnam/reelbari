@@ -16,7 +16,7 @@ export function actingFor(n: FigNow, body: Body, px: number): Acting {
   if (n.reach?.length && !act.ride && act.post !== "free") {
     // the body turns a little as an arm goes out, so the point is found on it as it will stand
     const probe = solve(body, act, n.sec), v = viewOf(probe);
-    const reach = n.reach.map((q) => { const j = probe.joints.graspers[Math.min(q.by, probe.joints.graspers.length - 1)]; return { by: q.by, k: q.k, ...(q.ear ? { ear: q.ear } : {}), ...(q.long ? { long: q.long } : {}), to: fromPicture(((q.at.x - n.a.x) * n.a.face) / px, (n.a.y - q.at.y) / px, v, j.root[0] * 0.5) }; });
+    const reach = n.reach.map((q) => { const j = probe.joints.graspers[Math.min(q.by, probe.joints.graspers.length - 1)]; return { by: q.by, k: q.k, ...(q.ear ? { ear: q.ear } : {}), ...(q.long ? { long: q.long } : {}), ...(q.hug ? { hug: q.hug } : {}), to: fromPicture(((q.at.x - n.a.x) * n.a.face) / px, (n.a.y - q.at.y) / px, v, j.root[0] * 0.5) }; });
     const f2 = solve(body, { ...act, reach }, n.sec), v2 = viewOf(f2);
     act.reach = Math.abs(v2.yaw - v.yaw) < 1 ? reach : n.reach.map((q, i) => ({ ...reach[i], to: fromPicture(((q.at.x - n.a.x) * n.a.face) / px, (n.a.y - q.at.y) / px, v2, reach[i].to[0]) }));
   }

@@ -39,6 +39,7 @@ export const signs: Signs = {
   shift: [{ turn: 24, lean: 11 }, { head: 8, lean: -10 }],
   big: { startled: { lean: 0, head: 0, armN: [16, 24], armF: [12, 20], N: [0.62, 0.5, 0.1], F: [0.62, 0.5, 0.1], legN: [6, 0], legF: [-8, 0] }, laugh: { lean: -4, head: -13, armN: [-42, 46], armF: [42, -46] }, fallen: { armN: [90, 90], armF: [90, 90], legN: [-106, -106], legF: [-106, -106] }, slip: { lean: 0, head: 10, armN: [20, 30], armF: [20, 30], N: [0.8, -0.1, 0.1], F: [0.8, -0.1, 0.1] } },
   shake: { dip: 0, lean: 0, head: 5, len: 12 },
+  seat: { lean: -2, head: 0, turn: 0, roll: 0, n: 0, f: 6 },
   stride: { n: [24, 96], f: [20, 92], rock: 0 },
   into: 3, tilt: 0, ant: 0.12, sway: 0, weight: 0, bump: 0, lead: 0, every: 54, quiet: [2.2, 2.4],
 };

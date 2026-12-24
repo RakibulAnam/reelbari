@@ -64,7 +64,7 @@ export type FigNow = {
   /** seated: how far below the spot the floor is, px */
   floorPx?: number;
   /** hands that touch something: a point of the stage, px, and how far they are on their way (0..1) */
-  reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** between two hands: what is held stands clear of both */ give?: boolean; /** higher than their own chin: the arm goes up behind their own head */ past?: boolean; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
+  reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** a hug: the arms go round, the body stays */ hug?: boolean | "hand"; /** between two hands: what is held stands clear of both */ give?: boolean; /** higher than their own chin: the arm goes up behind their own head */ past?: boolean; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
   /** the hand that holds (the near one, 0, when it is not said) */
   by?: 0 | 1;
   /** draw this limb alone: the near arm of whoever is behind in a hug, over the one they hold */
@@ -72,7 +72,7 @@ export type FigNow = {
   /** what was spilled on their clothes stays there */
   stain?: boolean;
   /** the thing in the hand, drawn with its grip at (0, 0) and its top up, in stage px; `size` its longer side; `turn` extra degrees */
-  held?: { node: React.ReactNode; size: number; turn?: number; /** a picture is held level by its lower edge: what is on it is there to be seen */ level?: boolean } | null;
+  held?: { node: React.ReactNode; size: number; turn?: number; /** a picture is held level by its lower edge: what is on it is there to be seen */ /** something with a drink or food in it: it is carried level */ full?: boolean; level?: boolean } | null;
   /** worn on its own by now (a wig back on): drawn round (0, 0) for a head of 1 px radius times `r` */
   worn?: { key: string; joint: "head" | "neck" | "hand" | "shoulder"; node: (r: number) => React.ReactNode }[];
   /** a head is never turned further than this from the viewer, however far the body turns (degrees): a style whose faces only work in three-quarter view */
@@ -198,7 +198,7 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
       turn = Math.max(-7, Math.min(7, rot * 0.2)) + (n.held.turn ?? 0); if (limb) { const s = fig.at(limb.points[0]), e = fig.at(limb.points[limb.points.length - 2]), dx = fig.head.x - s[0], to = Math.abs(dx) > n.held.size * 0.1 ? dx : p[0] - e[0]; x += Math.sign(to || 1) * n.held.size * 0.36; }
     }
     // held out to somebody it stands upright over the hand, between the two
-    else if (limb && (n.reach ?? []).some((q) => !q.ear && q.by === h.grasper && q.k > 0.4) && !/bag|basket|case|bucket|lantern|cane|staff|stick|broom|pole|spear|lathi|oar/i.test(word)) { turn = Math.max(-8, Math.min(8, rot * 0.2)) + (n.held.turn ?? 0); { const e = limb.limb.end * fig.px; y -= e * Math.max(0.7, Math.min((n.reach ?? []).some((q) => q.by === h.grasper && q.give) ? 1.7 : 0.85, 2.4 - (n.held.size / e) * 0.35)); /* (something small stands clear of both fists) */ } }
+    else if (limb && (n.reach ?? []).some((q) => !q.ear && q.by === h.grasper && q.k > 0.4) && !/bag|basket|case|bucket|lantern|cane|staff|stick|broom|pole|spear|lathi|oar/i.test(word)) { turn = Math.max(-8, Math.min(8, rot * 0.2)) + (n.held.turn ?? 0); { const e = limb.limb.end * fig.px; y -= n.held.full && e < 0.05 * fig.px * fig.frame.body.H ? n.held.size * 0.27 + e * 0.1 : /* (on an open hand it stands; a big fist it must clear) */ e * Math.max(0.7, Math.min((n.reach ?? []).some((q) => q.by === h.grasper && q.give) ? 1.7 : 0.85, 2.4 - (n.held.size / e) * 0.35)); /* (something small stands clear of both fists) */ } }
     else if (limb && !call && !/bag|basket|case|bucket|lantern|cane|staff|stick|broom|pole|spear|lathi|oar/i.test(word) && n.held.size < 0.5 * fig.px * fig.frame.body.H) {
       const e = fig.at(limb.points[limb.points.length - 1]), q = fig.at(limb.points[limb.points.length - 2]), R = limb.limb.end * fig.px * 1.5, S = n.held.size, back = (Math.atan2(q[0] - e[0], -(q[1] - e[1])) * 180) / Math.PI, near = Math.hypot(q[0] - e[0], q[1] - e[1]) / Math.max(1, R);
       const d = ((turn - back + 540) % 360) - 180, want = 62 * Math.min(1, near); if (Math.abs(d) < want) turn = back + (d < 0 || (d < 8 && back > 0) ? -want : want);
@@ -206,13 +206,15 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
       { const u = (turn * Math.PI) / 180, m = R * 0.6 + S * 0.4, dx = x + Math.sin(u) * m - fig.head.x, dy = y - Math.cos(u) * m - fig.head.y, r = fig.head.r * 1.45, w = Math.max(0, Math.min(1, (r - Math.hypot(dx, dy)) / (r * 0.35))); turn += (68 - turn) * w; }
       const out2 = Math.max(0, Math.min(R * 0.95, R * 1.15 - S * 0.22)), u = (turn * Math.PI) / 180; x += Math.sin(u) * out2; y -= Math.cos(u) * out2;
     }
+    // nobody spills: what is full is level, but for the last bit of the way to the mouth
+    if (n.held.full) { const d = Math.hypot(x - fig.head.x, y - fig.head.y - fig.head.r * 0.5) / Math.max(1, fig.head.r), w = Math.max(0, Math.min(1, (d - 1) / 0.7)); turn += (Math.max(-5, Math.min(5, turn * 0.15)) - turn) * w * w * (3 - 2 * w); }
     heldOn.set(name, [{ node: n.held.node, x, y, rot: turn }]);
   }
   // (what is strapped on lies along the back: with somebody who swims or falls it turns with them)
-  const strap = (k: string): { rot: number; at: P2 } | null => { if (k !== "tank" && k !== "harness") return null; const b = fig.frame.bones, l = b[`s${fig.frame.body.spine.n - 1}`], a = b.s0 && l ? fig.at(b.s0.p) : null, c = a ? fig.at([l.p[0] + l.y[0] * fig.frame.body.spine.seg, l.p[1] + l.y[1] * fig.frame.body.spine.seg, l.p[2] + l.y[2] * fig.frame.body.spine.seg]) : null, d = a && c ? (Math.atan2(c[0] - a[0], a[1] - c[1]) * 180) / Math.PI : 0; if (Math.abs(d) <= 25 || !a || !c) return null; const r = fig.head.r, l1 = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, down = (k === "tank" ? 0.15 : 1.25) * r - 0.5 * l1; /* (the thing is drawn that far below its joint, standing on its foot: its middle comes to the middle of the back) */ return { rot: d, at: [c[0] + ((c[0] - a[0]) / l1) * down, c[1] + ((c[1] - a[1]) / l1) * down] }; };
+  const strap = (k: string): { rot: number; at: P2; r: number } | null => { if (k !== "tank" && k !== "harness") return null; const b = fig.frame.bones, l = b[`s${fig.frame.body.spine.n - 1}`], a = b.s0 && l ? fig.at(b.s0.p) : null, c = a ? fig.at([l.p[0] + l.y[0] * fig.frame.body.spine.seg, l.p[1] + l.y[1] * fig.frame.body.spine.seg, l.p[2] + l.y[2] * fig.frame.body.spine.seg]) : null, d = a && c ? (Math.atan2(c[0] - a[0], a[1] - c[1]) * 180) / Math.PI : 0; if (!a || !c) return null; const l1 = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, /* (as long as the trunk it is on, whatever size the head) */ r = Math.max(fig.head.r * 0.8, l1 * (k === "tank" ? 0.42 : 0.44)), down = (k === "tank" ? 0.15 : 1.25) * r - 0.5 * l1; /* (the thing is drawn that far below its joint, standing on its foot: its middle comes to the middle of the back) */ return { rot: d, r, at: [c[0] + ((c[0] - a[0]) / l1) * down, c[1] + ((c[1] - a[1]) / l1) * down] }; };
   for (const w of n.worn ?? []) {
     const h = fig.head, j = fig.frame.joints, at: P2 = w.joint === "head" ? [h.x, h.y] : fig.at(w.joint === "hand" ? j.graspers[0].at : j.contacts.chin.at), name = w.joint === "hand" && groups.some((g) => g.name === "arm0") ? "arm0" : w.joint === "head" && groups.some((g) => g.name === "head") ? "head" : "torso";
-    const tied = strap(w.key); wornOn.set(name, [...(wornOn.get(name) ?? []), { key: w.key, x: (tied?.at ?? at)[0], y: (tied?.at ?? at)[1], rot: w.joint === "head" ? h.rot : tied?.rot ?? 0, node: w.node(h.r) }]);
+    const tied = strap(w.key); wornOn.set(name, [...(wornOn.get(name) ?? []), { key: w.key, x: (tied?.at ?? at)[0], y: (tied?.at ?? at)[1], rot: w.joint === "head" ? h.rot : tied?.rot ?? 0, node: w.node(tied?.r ?? h.r) }]);
   }
   // the far hand holds something out: that arm goes before the chest, or a stout body would hide what it is all about
   if (n.held && n.by === 1 && (n.reach ?? []).some((q) => q.by === 1 && q.k > 0.3)) { const i = groups.findIndex((g) => g.name === "arm1"), j = groups.findIndex((g) => g.name === "torso"); if (i >= 0 && i < j) { const q = [...groups]; q.splice(j, 0, q.splice(i, 1)[0]); groups = q; } }
@@ -286,9 +288,13 @@ function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig
   }
   // the face
   const face = groups.find((g) => g.name === (body.head.onBody ? "torso" : "head")), eyes: P2[] = []; let mouth: P2 | null = null;
-  for (const m of faceMarks(frame)) {
-    const c = project(m.c, hv), nz = project([m.c[0] + m.n[0], m.c[1] + m.n[1], m.c[2] + m.n[2]], hv).z - c.z; if (nz < 0.12) continue;
-    const pts = m.pts.map((p) => atHead(p)), mc: P2 = [(c.x + sx) * px, (c.y + sy) * px];
+  const marks0 = faceMarks(frame).map((m) => { const c = project(m.c, hv); return { m, c, nz: project([m.c[0] + m.n[0], m.c[1] + m.n[1], m.c[2] + m.n[2]], hv).z - c.z }; }), isEye = (q: { m: { id: string } }) => /^eye(?:-1|0|1)/.test(q.m.id);
+  // a cheek that is seen has its eye: where both have just gone round the edge, the nearer one is drawn inside it. From behind there is only hair
+  const lost = marks0.some((q) => isEye(q) && q.nz >= 0.12) ? null : marks0.filter((q) => isEye(q) && q.nz > -0.5).sort((a, b) => b.nz - a.nz)[0], side = lost && /^eye(?:-1|0|1)/.exec(lost.m.id)![0], hx = project(frame.bones.head.p, hv), top = project([frame.bones.head.p[0] + frame.bones.head.y[0], frame.bones.head.p[1] + frame.bones.head.y[1], frame.bones.head.p[2] + frame.bones.head.y[2]], hv);
+  const inward = (): P2 => { const ux = top.x - hx.x, uy = top.y - hx.y, l = Math.hypot(ux, uy) || 1, nx = -uy / l, ny = ux / l, out = (lost!.c.x - hx.x) * nx + (lost!.c.y - hx.y) * ny, go = -Math.sign(out) * Math.max(0, Math.abs(out) - body.head.rx * 0.6); return [nx * go * px, ny * go * px]; }, shift: P2 = lost ? inward() : [0, 0];
+  for (const { m, c, nz } of marks0) {
+    const moved = !!side && new RegExp(`^${side}(?!\\d)`).test(m.id); if (nz < 0.12 && !moved) continue;
+    const pts = m.pts.map((p): P2 => { const q = atHead(p); return moved ? [q[0] + shift[0], q[1] + shift[1]] : q; }), mc: P2 = [(c.x + sx) * px + (moved ? shift[0] : 0), (c.y + sy) * px + (moved ? shift[1] : 0)];
     if (m.what === "pupil" || m.what === "visor") eyes.push(mc); if (m.what === "mouth" && !mouth) mouth = mc;
     face?.marks.push({ id: m.id, what: m.what, pts, closed: m.closed, d: soft(pts, m.closed), color: m.color, w: Math.max(1.5, (m.w ?? 0.01) * px), c: mc });
   }

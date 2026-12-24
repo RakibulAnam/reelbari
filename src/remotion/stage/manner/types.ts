@@ -39,6 +39,7 @@ export type Signs = {
   /** the big acts in this style's own shape, over the pose of that name; `slip` is the moment before a fall. `hip` here is added to the standing one, in its units */
   big: Partial<Record<"startled" | "laugh" | "fallen" | "slip", Partial<Pose> & Pick<Go, "N" | "F"> & { /** the near and the far hand lie on this place of their own body */ on?: { n?: MarkName; f?: MarkName } }>>;
   /** how a laugh shakes them: down (body heights), back and forth (degrees), and one shake in frames */ shake: { dip: number; lean: number; head: number; len: number };
+  /** seated: added to the pose of a seat (degrees); the near and the far shin go this much forward (+) or under the seat (-), and the head leans to one side */ seat?: { lean: number; head: number; turn: number; roll: number; n: number; f: number };
   /** walking: where the arms hang while they swing (angles), a held head, how far the body rocks from foot to foot (degrees) */ stride: { n: [number, number]; f: [number, number]; head?: number; rock: number };
   /** degrees they lean in to give or take a thing (small arms need more) */ into: number;
   /** how much of a lean also goes across the picture, so the whole body is one bent line */ tilt: number;

@@ -41,6 +41,6 @@ export type MarkName = "mouth" | "earL" | "earR" | "brow" | "chin" | "cheekL" | 
 export type BodyMark = { bone: string; at: P3; n: P3; r: number };
 export type Touch = { hand: 0 | 1; to: MarkName | { who: string; mark: MarkName } | P3; part?: "palm" | "tips" | "fist" | "back"; gap?: number; k?: number };
 /** a body carried by water, air, a rope or its hands (from world/support.ts); the solver only applies it */
-export type FreePose = { pitch: number; roll: number; yaw: number; armN: [number, number]; armF: [number, number]; legN: [number, number]; legF: [number, number]; plant: boolean; reach?: { hand?: (P3 | null)[]; foot?: (P3 | null)[] } };
+export type FreePose = { pitch: number; roll: number; yaw: number; armN: [number, number]; armF: [number, number]; legN: [number, number]; legF: [number, number]; plant: boolean; reach?: { hand?: (P3 | null)[]; foot?: (P3 | null)[]; /** the way into the face they hold on to (a wall, a rock): palms lie on it, toes point into it */ into?: P3; /** the ledges of that face, metres */ knobs?: P3[]; /** both hands are over the head: they stay clear of it on either side, however big it is */ clear?: boolean } };
 /** bodyFor (./index.ts): pure; never throws; same in = same object */
 export type BodyFor = (style: BodyStyle | undefined, r: Recipe, who: Who, cast?: readonly Recipe[]) => Recipe;

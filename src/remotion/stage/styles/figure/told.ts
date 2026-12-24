@@ -5,7 +5,7 @@ import { seatRiders, type RideCtx } from "../../phase2";
 import { POSES } from "../../rig";
 import { fleetOf, type Travel, type TravelNow } from "../../travel";
 import { fitted, measured, rideSize, seatInside } from "./ride";
-import { DRIVER } from "./where";
+import { DRIVER, recipeFor } from "./where";
 
 /**
  * A ride the story's memory put together (travel.ts `told`). Who sits where is in the name of their spot
@@ -47,7 +47,7 @@ export function toldRow(t: SceneTimeline, actors: ActorNow[], tr: Travel, now: T
     if (!tr.stands && !crew.some((c) => c.drives) && /^(?:rickshaw|cng|boat)$/.test(v.carrier)) extra.push({ ...sat[0], who: DRIVER, spot: `${v.carrier}.driver`, held: null, emote: null, worn: undefined, off: undefined, fig: undefined, tall: 1, scale: 1.25, mood: "neutral", look: [0.6, 0] } as ActorNow);
     const mine = extra.filter((e) => e.spot === `${v.carrier}.driver` && !sat.includes(e)), roles: Record<string, string> = Object.fromEntries(crew.filter((c) => c.drives).map((c) => [c.a.who, "driver"])); for (const e of mine) { roles[e.who] = "driver"; extra.splice(extra.indexOf(e), 1); }
     const size = rideSize(t, v), done = seatInside(t, seatRiders([...sat, ...mine], { ...v, driver: undefined, riders: undefined, speedKeys: undefined }, now, { ...ctx, roles, minors: undefined, size }), v, sec);
-    crew.forEach(({ a }, i) => seated.set(a, { ...done[i], layer: "ride", spot: a.spot, from: a.from, moveT: a.moveT }));
+    crew.forEach(({ a, drives }, i) => seated.set(a, { ...done[i], /* (a child behind the driver sits up close: its arms are short) */ x: done[i].x + (!drives && (recipeFor(t, a.who)?.height ?? 1) < 0.8 && /^(?:cycle|motorbike)$/.test(v.carrier) && crew.some((c) => c.drives) ? done[i].face * (v.carrier === "cycle" ? 60 : 44) : 0), layer: "ride", spot: a.spot, from: a.from, moveT: a.moveT }));
     for (const e of done.slice(sat.length)) extra.push({ ...e, layer: "ride", spot: `@0,0:on.${idOf(v)}.drive` });
   }
   const out = actors.map((a): ActorNow => {
@@ -60,7 +60,9 @@ export function toldRow(t: SceneTimeline, actors: ActorNow[], tr: Travel, now: T
     }
     if (a.moveT >= 1 || (!a.from && on)) return s;
     // up onto the seat or down from it, between the road and exactly where they sit
-    const u = a.moveT, k = on ? u : 1 - u, e = k * k * (3 - 2 * k), up = Math.min(1, k * 1.5); return { ...a, x: mix(a.x, s.x, e), y: mix(a.y, s.y, up * up * (3 - 2 * up)), scale: mix(a.scale, s.scale, e), layer: k > 0.15 ? "ride" : "floor", ...(k > 0.86 ? { pose: s.pose, face: s.face } : {}) };
+    // (down beside the seat first and then away along the ground, in front of the ride; the other way round to get on)
+    const u = a.moveT, k = on ? u : 1 - u, soft = (q: number) => { const c = Math.max(0, Math.min(1, q)); return c * c * (3 - 2 * c); }, e = soft(k / 0.58), up = soft((k - 0.5) / 0.5);
+    return { ...a, x: mix(a.x, s.x, e), y: mix(a.y, s.y, up), scale: mix(a.scale, s.scale, e), layer: k < 0.8 ? "step" /* (neither a rider any more, nor pushed aside on the way) */ : "ride", ...(k > 0.93 ? { pose: s.pose, face: s.face } : {}) };
   });
   return [...out, ...extra];
 }

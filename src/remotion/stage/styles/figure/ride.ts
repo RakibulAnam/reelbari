@@ -73,7 +73,7 @@ export function measured(t: SceneTimeline, a: Pick<ActorNow, "who" | "tall">, v:
   const crankAt = (B: number) => { const r = Math.min(g.crank!.r, (CRANK * T * px) / B); return { x: g.crank!.x, y: low(g.crank!.x, PEDAL * T - (r * B) / px, B), r }; };
   let big = base, geo: RideGeo;
   if (g.crank) {
-    const least = base * (v.carrier === "cycle" ? (b.H < 0.8 ? 0.6 : 0.82) : 0.9), most = base * 1.1; if (crankAt(big).y > g.crank.y) while (big < most && crankAt(big).y > g.crank.y + 12) big += 0.01; else while (big > least && crankAt(big).y < g.crank.y - 6) big -= 0.01;
+    const least = base * (v.carrier === "cycle" ? (b.H < 0.8 ? 0.6 : 0.82) : 0.9), most = base * 1.16; if (crankAt(big).y > g.crank.y) while (big < most && crankAt(big).y > g.crank.y + 12) big += 0.01; else while (big > least && crankAt(big).y < g.crank.y - 6) big -= 0.01;
     const c = crankAt(big); geo = { ...g, crank: { x: c.x, y: Math.round(Math.min(g.crank.y + 24, Math.max(g.hip.y + 44 + c.r, c.y))), r: Math.round(c.r * 10) / 10 } };
   } else geo = { ...g, rest: { x: g.rest!.x, y: Math.round(Math.min(g.rest!.y + 20, Math.max(g.hip.y + 40, low(g.rest!.x, PEG * T, big)))) } };
   // the bar comes back to the arms: a trunk that leans a little, elbows a little bent, and room for the belly behind it

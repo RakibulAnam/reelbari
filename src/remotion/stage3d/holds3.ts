@@ -4,6 +4,7 @@ import { worldOf } from "../stage/carry";
 import type { Look3 } from "./look3";
 import { grounded } from "./surface3";
 import { D0, METRE } from "./space3";
+import { EAVE, knobsAt } from "../stage/holds";
 
 /**
  * What carries people, as forms of the look (new reels): the rock, the ladder, the rope, the edge, the deck with its rail, the board
@@ -36,7 +37,7 @@ function made(look: Look3, s: WorldSurface): THREE.Object3D | null {
     if (s.mat === "bark") return group(rod(look, [[x + d * 0.24, lo - 0.2, 0], [x + d * 0.22, (lo + hi) / 2, 0], [x + d * 0.2, hi, 0]], 0.46, c, 4), ...Array.from({ length: 6 }, (_, i) => { const m = grounded(look, new THREE.IcosahedronGeometry((0.8 + 0.4 * r(i, 1)) * METRE, 3), i % 2 ? "#5d8f4e" : "#6fa35a", look.material("ground"), i, 0.8); m.position.copy(v3([x + d * 0.2 + (r(i, 2) - 0.5) * 2.4, hi + 0.2 + r(i, 3) * 1.2, (r(i, 4) - 0.5) * 2])); m.castShadow = true; return m; }));
     return block(look, [x, lo - 1, -6], [x + d * 9, hi, 0.62], c, 6, s.mat === "rock" || s.mat === "ice" ? 0.05 : 0.012);
   }
-  if (s.kind === "flat") { if (s.id === "ground" || !s.from || a[1] < 0.6) return null; const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]); return group(block(look, [x0, lo - 0.28, -5], [x1, lo, 0.62], c, 7), block(look, [x0 + 0.3, 0, -5], [x1, lo - 0.28, 0.5], MAT.plaster, 8)); }
+  if (s.kind === "flat") { if (s.id === "ground" || !s.from || a[1] < 0.6) return null; const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]); return group(block(look, [x0, lo - 0.28, -5], [x1, lo, 0.62], c, 7), block(look, [x0 + EAVE, 0, -5], [x1, lo - 0.28, 0.5], MAT.plaster, 8)); }
   if (s.kind === "deck") {
     // made round its own middle at height 0: it is moved and tilted whole
     const X = 4.6, zb = -2.7, zf = 2.3, g = new THREE.Group(), pale = "#e6dcc6"; for (let i = 0; i < 11; i++) { const z = zb + ((zf - zb) * i) / 11; g.add(block(look, [-X, -0.14, z + 0.01], [X, -r(i, 5) * 0.012, z + (zf - zb) / 11 - 0.01], i % 2 ? c : "#b37d46", i)); } g.add(block(look, [-X * 0.97, -2.6, zb], [X * 0.97, -0.14, zf - 0.05], "#6d4a2c", 9));
@@ -54,7 +55,7 @@ function floodNet(look: Look3, f: Force): THREE.Mesh {
 function flow(m: THREE.Mesh, f: Force, sec: number): void {
   const [nx, nz] = m.userData.n as [number, number], p = m.geometry.getAttribute("position") as THREE.BufferAttribute, C = m.geometry.getAttribute("color") as THREE.BufferAttribute, base = (m.userData.c ??= new THREE.Color(C.getX(0), C.getY(0), C.getZ(0))) as THREE.Color, foam = new THREE.Color("#eef6f6"), c = new THREE.Color();
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const u = (i / nx) * 2 - 1, x = 22 * u * (0.5 + 0.5 * u * u), z = -19 + (30 * j) / nz, y = floodAt(f, [x, 0, z], sec), run = Math.sin(x * 1.1 + sec * 3.2 + z * 0.7) * 0.6 + Math.sin(x * 2.3 - sec * 2.1 + z * 1.9) * 0.4, q = j * (nx + 1) + i;
+    const u = (i / nx) * 2 - 1, x = 22 * u * (0.5 + 0.5 * u * u), v = j / nz, /* (it goes on behind the lens: its near end is never in the picture) */ z = v < 0.86 ? -19 + (30 * v) / 0.86 : 11 + 40 * ((v - 0.86) / 0.14) ** 1.5, y = floodAt(f, [x, 0, z], sec), run = Math.sin(x * 1.1 + sec * 3.2 + z * 0.7) * 0.6 + Math.sin(x * 2.3 - sec * 2.1 + z * 1.9) * 0.4, q = j * (nx + 1) + i;
     // a front has a nose of foam; before it the net lies under the street
     const h = y > 0 ? y + run * Math.min(0.16, y * 0.12) : -0.35, edge = y > 0 && y < f.size * 0.5 ? 1 - y / (f.size * 0.5) : 0; p.setXYZ(q, x * METRE, h * METRE, z * METRE - D0); c.copy(base).lerp(foam, Math.min(0.9, edge * 0.9 + Math.max(0, run - 0.72) * 1.6)); C.setXYZ(q, c.r, c.g, c.b);
   }
@@ -87,6 +88,7 @@ export function holds3(e: Forms, now: WorldFull, has: (w: string) => boolean): v
     if (!/^(?:wall|flat|deck)$/.test(s.kind)) continue; const key = `hold|${s.id}|${s.kind}|${s.mat}|${s.from}|${s.to}|${s.dir}`; const o = e.form(key, () => made(look, s) ?? new THREE.Group());
     if (s.kind === "deck") { const y0 = heightAt(s, 0, 0, now.sec), y1 = heightAt(s, 1, 0, now.sec); o.position.set(0, y0 * METRE, -D0); o.rotation.z = Math.atan(y1 - y0); } e.add(o);
   }
+  { const l = knobsAt(now); if (l.length) e.add(e.form(`knobs|${l.length}|${l[0].at.map((v) => v.toFixed(2))}|${l[l.length - 1].at.map((v) => v.toFixed(2))}`, () => group(...l.map((q, i) => { const m = grounded(look, new THREE.IcosahedronGeometry(1, 2), MAT[q.mat] ?? MAT.rock, look.material("ground"), i, 0.8); m.scale.set(0.085 * METRE, 0.05 * METRE, q.w * METRE); m.position.copy(v3([q.at[0], q.at[1] - 0.05, q.at[2]])); m.castShadow = true; return m; })))); }
   for (const { f, k } of now.forces) if (isFlood(f) && k > 0 && f.carries?.surface?.kind !== "breaker") { const o = e.form(`flood|${f.id}`, () => floodNet(look, f)) as THREE.Mesh; flow(o, f, now.sec); e.add(o); }
   if (!has("board")) for (const [who, q] of Object.entries(now.supports)) {
     const on = now.surfaces.find((s) => s.id === q.s.on); /* (nobody stands or lies on the sea without one) */ if (!on || !(q.s.by === "feet" && (q.s.move === "glide" || q.s.move === "still" && on.kind !== "slope") || q.s.by === "belly" && on.kind !== "slope") || !/^(?:breaker|waves|slope)$/.test(on.kind)) continue;

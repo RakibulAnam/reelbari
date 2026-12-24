@@ -116,7 +116,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
     if (!a) continue;
     const me0 = a;
     const mine = steps.filter((s) => s.who === who).sort((x, y) => x.f0 - y.f0);
-    const env = (s: StepNow, next?: StepNow) => { if (g < s.f0) return 0; const till = next && next.f0 - s.f1 < BRIDGE ? next.f0 : s.f1; return smooth((g - s.f0) / 6) * (g <= till ? 1 : 1 - smooth((g - till) / HOME)); };
+    const env = (s: StepNow, next?: StepNow) => { if (g < s.f0) return 0; const till = next && next.f0 - s.f1 < BRIDGE ? next.f0 : s.f1; /* (a hand that goes to somebody takes its time) */ const rise = s.do === "reach" && /^(?!self\.).+\.(?:front|hand|back|hip)$/.test(s.target ?? "") ? Math.max(6, Math.min(12, (s.f1 - s.f0) * 0.75)) : 6; return smooth((g - s.f0) / rise) * (g <= till ? 1 : 1 - smooth((g - till) / HOME)); };
     let kneeling = false;
     // ── the whole body: a jump, a kneel, a lean, a climb, a look ──
     for (const s of mine) {

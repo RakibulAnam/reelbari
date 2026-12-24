@@ -44,6 +44,8 @@ export const rateOf = (s: WorldSupport, m: Medium): number => s.rate ?? (RATE[s.
 
 /** metres climbed in one round of four moves by a grown-up */
 export const STRIDE = 0.36;
+/** a foot goes where the hand of its side was, some rounds later: the same ledges serve both */
+const FOOT = 0.92 - 3.75 * STRIDE;
 /** how far his middle hangs off the wall he climbs, and off a rope */
 export const OFF = { wall: 0.42, rope: 0.14 };
 /**
@@ -52,8 +54,15 @@ export const OFF = { wall: 0.42, rope: 0.14 };
  */
 export function climbNow(gone: number, k = 1): { body: number; limbs: [number, number, number, number]; moving: number } {
   const S = STRIDE * k, q = (4 * gone) / S, n = Math.floor(q), f = q - n, now = ((n % 4) + 4) % 4;
-  const limb = (j: number) => S * (Math.floor((n - 1 - j) / 4) + (now === j ? soft(0, 0.45, f) : 0) + j / 4) + (j % 2 ? -0.38 : 0.92) * k;
+  const limb = (j: number) => S * (Math.floor((n - 1 - j) / 4) + (now === j ? soft(0, 0.45, f) : 0) + j / 4) + (j % 2 ? FOOT : 0.92) * k;
   return { body: (S / 4) * (n + soft(0.35, 1, f)), limbs: [limb(0), limb(1), limb(2), limb(3)], moving: f < 0.45 ? now : -1 };
+}
+
+/** every place of that wall a hand or a foot of this climber will ever hold, from its bottom to its top: they stand still while he goes past them */
+function knobsOf(start: P3, slope: P3, left: P3, k: number, on: WorldSurface | undefined, into: P3): P3[] {
+  if (!on?.from || !on.to) return []; const S = STRIDE * k, lo = Math.min(on.from[1], on.to[1]) + 0.15, hi = Math.max(on.from[1], on.to[1]) - 0.1, out: P3[] = [];
+  for (const j of [0, 2]) { const side = (j ? 1 : -1) * 0.22 * k, h0 = (j / 4) * S + 0.92 * k, a = Math.ceil((lo - start[1] - h0) / S), b = Math.min(a + 60, Math.floor((hi - start[1] - h0) / S)); for (let m = a; m <= b; m++) out.push(add(add(add(start, into), mul(slope, m * S + h0)), mul(left, side))); }
+  return out;
 }
 
 /**
@@ -80,10 +89,10 @@ export function carried(s: WorldSupport, m: Medium, w: SupportNow): { free: Carr
     if (len > 0.2) yaw = (Math.atan2(-n[0], -n[2]) * 180) / Math.PI;
     const upright = turned([0, 0, 0], 0, yaw), slope: P3 = len > 0.2 ? [(-n[0] * n[1]) / len, len, (-n[2] * n[1]) / len] : [0, 1, 0];
     at = add(at, mul(slope, c.body - gone)); pitch += (Math.atan2(-n[1], Math.max(0.2, len)) * 180) / Math.PI * -0.7 + (rope ? 0 : 9); roll += (c.moving === 0 || c.moving === 1 ? 1 : -1) * 2.2 * (c.moving < 0 ? 0 : 1);
-    const gap = (rope ? OFF.rope : OFF.wall) * k, wide = rope ? 0.02 : 0.23, f = turned(at, pitch, yaw, roll), at0 = c.body, pts = c.limbs.map((h, j): P3 => { const side = j === 0 || j === 3 ? -1 : 1, lift = c.moving === j ? 0.09 * k : 0; return add(add(add(at, mul(n, lift - gap)), mul(slope, h - at0)), mul(upright.x, side * (j % 2 ? wide * 0.7 : wide) * k)); });
+    const gap = (rope ? OFF.rope : OFF.wall) * k, wide = rope ? 0.02 : 0.27, f = turned(at, pitch, yaw, roll), at0 = c.body, pts = c.limbs.map((h, j): P3 => { const side = j === 0 || j === 3 ? -1 : 1, lift = c.moving === j ? 0.09 * k : 0; return add(add(add(at, mul(n, lift - gap)), mul(slope, h - at0)), mul(upright.x, side * (j % 2 ? wide * 0.6 : wide) * k)); });
     const into = (p: P3, joint: P3) => { const o = [p[0] - f.p[0], p[1] - f.p[1], p[2] - f.p[2]] as P3; return [dot(o, f.y) - joint[1], dot(o, f.z) - joint[2]] as const; };
     const hand = (j: number) => { const [y, z] = into(pts[j], [0, 0.5 * k, 0]); return two(y, z, 0.3 * k, 0.32 * k, 1); }, foot = (j: number) => { const [y, z] = into(pts[j], [0, 0, 0]); return two(y, z, 0.43 * k, 0.43 * k, -1); };
-    return out({ armN: hand(0), armF: hand(2), legN: foot(3), legF: foot(1), head: 16, reach: { hand: [pts[0], pts[2]], foot: s.by === "hands" && !rope ? undefined : [pts[3], pts[1]] } });
+    return out({ armN: hand(0), armF: hand(2), legN: foot(3), legF: foot(1), head: 16, reach: { clear: !rope, ...(rope ? {} : { into: mul(n, -1), knobs: knobsOf(add(at, mul(slope, -c.body)), slope, upright.x, k, w.on, mul(n, -gap)) }), hand: [pts[0], pts[2]], foot: s.by === "hands" && !rope ? undefined : [pts[3], pts[1]] } });
   }
   // ── hanging by the hands: the body is a pendulum under them, the legs come late
   if (s.by === "hands") {
@@ -91,7 +100,7 @@ export function carried(s: WorldSupport, m: Medium, w: SupportNow): { free: Carr
     pitch += sway * Math.sin(q) + shake; roll += 2 * d(3.4, 1);
     const b = turned([0, 0, 0], pitch, yaw, roll); at = add(hold, mul(b.y, -L));
     const late = Math.sin(q - 0.9), side = mul(turned([0, 0, 0], 0, yaw).x, 0.2 * k), alone = s.move === "grip" && e >= 3;
-    return out({ armN: arm(174, 6), armF: alone ? arm(28 + 10 * d(1.1, 2), 40) : arm(172, 7), legN: leg(6 + sway * 1.3 * late, 20 + 10 * late), legF: leg(-4 + sway * 1.1 * Math.sin(q - 1.2), 14 + 8 * late), head: 14, reach: { hand: [add(hold, mul(side, -1)), alone ? null : add(hold, side)] } });
+    return out({ armN: arm(174, 6), armF: alone ? arm(28 + 10 * d(1.1, 2), 40) : arm(172, 7), legN: leg(6 + sway * 1.3 * late, 20 + 10 * late), legF: leg(-4 + sway * 1.1 * Math.sin(q - 1.2), 14 + 8 * late), head: 14, reach: { clear: !alone, hand: [add(hold, mul(side, -1)), alone ? null : add(hold, side)] } });
   }
   // ── on the ground on all fours, or flat on the belly under smoke or a wire
   if (s.move === "crawl" || s.by === "knees" || s.by === "hands+feet") {

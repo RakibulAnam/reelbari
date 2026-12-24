@@ -121,7 +121,7 @@ export function freeOf(now: { at: P3; free: FreePose & { head?: number }; s?: { 
   return {
     ...free, ...(swap ? { armN: free.armF, armF: free.armN, legN: free.legF, legF: free.legN } : {}), yaw: free.yaw * face, roll: free.roll * face,
     from: by === "feet" ? "feet" : "hips", ...(by === "knees" || by === "hands+feet" && free.plant ? { ground: (0.46 / 1.7) * H } : {}),
-    ...(free.reach ? { reach: { hand: pair(free.reach.hand), foot: pair(free.reach.foot) } } : {}),
+    ...(free.reach ? { reach: { hand: pair(free.reach.hand), foot: pair(free.reach.foot), clear: free.reach.clear, ...(free.reach.into ? { into: [free.reach.into[0] * face, free.reach.into[1], free.reach.into[2]] as P3 } : {}) } } : {}),
   };
 }
 

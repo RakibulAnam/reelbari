@@ -16,6 +16,8 @@ const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 /** darker below 0, lighter above */
 const tone = (h: string, by: number) => `#${hex(h).map((v) => Math.round(by < 0 ? v * (1 + by) : v + (255 - v) * by).toString(16).padStart(2, "0")).join("")}`;
 const r = (i: number, s: number) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
+/** how far an edge stands out over the wall under it: whoever hangs there has room to swing */
+export const EAVE = 0.72;
 const f1 = (v: number) => v.toFixed(1);
 
 /** null: nothing of it is to be drawn here */
@@ -55,7 +57,7 @@ export function holdsOf(p: HoldProps): React.ReactNode | null {
     if (s.kind === "flat") {
       // the floor of the set is the set's own; only what ends in the air is drawn here
       if (id === "ground" || !s.from || a[1] < 0.6) return; const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), wall = tone(c, 0.2);
-      face(`${id}s`, [[x0 + 0.3, 0, 0.5], [x0 + 0.3, lo, 0.5], [x0 + 0.3, lo, -5], [x0 + 0.3, 0, -5]], tone(wall, -0.22)); face(`${id}f`, [[x0 + 0.3, 0, 0.5], [x0 + 0.3, lo, 0.5], [x1, lo, 0.5], [x1, 0, 0.5]], wall);
+      face(`${id}s`, [[x0 + EAVE, 0, 0.5], [x0 + EAVE, lo, 0.5], [x0 + EAVE, lo, -5], [x0 + EAVE, 0, -5]], tone(wall, -0.22)); face(`${id}f`, [[x0 + EAVE, 0, 0.5], [x0 + EAVE, lo, 0.5], [x1, lo, 0.5], [x1, 0, 0.5]], wall);
       face(`${id}t`, [[x0, lo, 0.62], [x1, lo, 0.62], [x1, lo, -5], [x0, lo, -5]], tone(c, 0.35)); face(`${id}u`, [[x0, lo - 0.28, 0.62], [x0, lo, 0.62], [x0, lo, -5], [x0, lo - 0.28, -5]], tone(c, -0.3)); face(`${id}e`, [[x0, lo - 0.28, 0.62], [x0, lo, 0.62], [x1, lo, 0.62], [x1, lo - 0.28, 0.62]], tone(c, -0.08)); return;
     }
     if (s.kind === "deck") {
@@ -73,6 +75,8 @@ export function holdsOf(p: HoldProps): React.ReactNode | null {
     if (s.kind === "bounce") { const R = s.L ?? 0.9, q: P3[] = Array.from({ length: 21 }, (_, i) => { const x = a[0] + (i / 10 - 1) * R * 1.5; return [x, heightAt(s, x, 0, sec), 0]; }); for (const x of [-1.5, 1.5]) bar(`${id}g${x}`, [[a[0] + x * R, 0, 0], [a[0] + x * R, a[1], 0]], 0.07, MAT.metal); face(`${id}e`, [[a[0] - R * 1.5, a[1], -0.9], [a[0] + R * 1.5, a[1], -0.9], ...[...q].reverse()], tone(MAT.cloth, -0.4)); bar(`${id}r`, q, 0.06, MAT.cloth); }
   };
   for (const s of p.now.surfaces) if (!s.id.startsWith("piece.") && !p.has?.(s.id)) one(s);
+  for (const q of knobsAt(p.now)) { const [x, y0, z] = q.at, y = y0 - 0.02, d = q.dir, c = MAT[q.mat] ?? MAT.rock, w = q.w; if (raw(x, y, z).z < near) continue; const lip = (k: number, h: number): P3 => [x - d * 0.075, y + h, z + w * k];
+    face(`${q.key}u`, [[x, y, z - w], lip(-0.7, -0.01), lip(0.7, -0.01), [x, y, z + w], [x, y - 0.1, z + w * 0.6], [x, y - 0.12, z - w * 0.5]], tone(c, -0.45)); face(`${q.key}t`, [[x + d * 0.03, y + 0.015, z - w], lip(-0.7, 0), lip(0.7, 0), [x + d * 0.03, y + 0.015, z + w]], tone(c, 0.18)); }
   // whoever stands on moving water or slides down a slope has a board under the feet
   for (const [who, q] of Object.entries(p.now.supports)) {
     const on = p.now.surfaces.find((s) => s.id === q.s.on); /* (nobody stands or lies on the sea without one) */ if (!on || !(q.s.by === "feet" && (q.s.move === "glide" || q.s.move === "still" && on.kind !== "slope") || q.s.by === "belly" && on.kind !== "slope") || !/^(?:breaker|waves|slope)$/.test(on.kind) || p.has?.("board")) continue;
@@ -81,6 +85,10 @@ export function holdsOf(p: HoldProps): React.ReactNode | null {
     face(`b${who}u`, low, "#b23a2e"); face(`b${who}`, rim, "#fff1d2"); bar(`b${who}l`, [P(-0.95, 0), P(0.95, 0, 0.04)], 0.045, "#e0523f");
   }
   if (!out.length) return null; const n = <g>{out}</g>; return p.pen ? restyle(n, p.pen, { dark: p.dark, uid: `${p.uid}ho` }, "holds") : n;
+}
+/** the ledges a climber holds on to: the same places his hands and feet go to (world/support.ts), under him in the picture */
+export function knobsAt(now: WorldFull): { at: P3; w: number; key: string; mat: string; dir: number }[] {
+  return Object.entries(now.supports).flatMap(([who, q]) => { const on = now.surfaces.find((s) => s.id === q.s.on && s.kind === "wall" && !/ladder|bark/.test(s.mat)); return on ? (q.free?.reach?.knobs ?? []).map((at, i) => ({ at, w: 0.13 + 0.05 * r(i, 31), key: `${who}${i}`, mat: on.mat, dir: on.dir ?? 1 })) : []; });
 }
 /** the shade under whoever is a little above solid ground, picture px; nobody throws one in the deep, in the dark or from high up */
 export function shadesOf(p: Pick<HoldProps, "now" | "to" | "uid">): React.ReactNode | null {

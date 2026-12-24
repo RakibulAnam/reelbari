@@ -162,15 +162,26 @@ export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways | n
   // ── a fall: held before it, down in this style's time (on the floor on the frame the blow is heard), and lying as this style lies ──
   let pz: { name: string; w: number } | undefined; const falls = pl.shot.actions?.find((x) => x.kind === "fall" && (x.to ?? x.who) === a.who);
   if (falls && !a.walking && !a.lift && !a.ride) {
-    const F = M.acts.fall, c = (g - Math.round(falls.t * o.dur)) * K, from = LAND - Math.min(F.go, 9), old = c > 57;
+    const F = M.acts.fall, c = (g - Math.round(falls.t * o.dur)) * K, from = LAND - Math.min(F.go, 9), old = c > 44;
     if (c >= from - F.wind - 3 && c < 70 && (pl.act.pose[a.who] || c < 0)) {
-      const W0 = a.act ? blendPose(of(a.act.was ?? "stand"), NP, clamp(e)) : rest, up = blendPose(W0, rest, gone(0) ?? 0), slip = { ...up, ...plain(S.big.slip ?? {}), hip: up.hip + (S.big.slip?.hip ?? 0) }, tip = clamp((c - from + F.wind + 3) / 3), down = c < from ? 0 : c >= LAND ? 1 : ((c - from) / (LAND - from)) ** (M.ease === "soft" ? 2 : 1.6), back = old ? (70 - c) / 12 : 1, w = Math.min(down, back);
+      const W0 = a.act ? blendPose(of(a.act.was ?? "stand"), NP, clamp(e)) : rest, up = blendPose(W0, rest, gone(0) ?? 0), slip = { ...up, ...plain(S.big.slip ?? {}), hip: up.hip + (S.big.slip?.hip ?? 0) }, tip = clamp((c - from + F.wind + 3) / 3), down = c < from ? 0 : c >= LAND ? 1 : ((c - from) / (LAND - from)) ** (M.ease === "soft" ? 2 : 1.6), back = old ? smooth(clamp((70 - c) / 26)) : 1, w = Math.min(down, back);
       const wheel = M.ease === "snap" && c < LAND ? Math.sin(c * 0.95) * 0.55 * tip : 0, hop = c > LAND && c < LAND + F.settle ? Math.sin((Math.PI * (c - LAND)) / F.settle) * F.over * 60 : 0, P = blendPose(old ? up : blendPose(up, slip, M.ease === "soft" ? smooth(tip) : tip), of("fallen"), w);
       pose = { ...P, hip: P.hip + hop }; const q = S.big.slip; if (q && !old) hands = { N: q.N && [q.N[0], q.N[1] + wheel, q.N[2]], F: q.F && [q.F[0], q.F[1] - wheel, q.F[2]], k: tip * (1 - down) }; pz = { name: "fallen", w: old ? w : Math.max(w, tip * 0.9) };
     }
   }
+  // ── on the floor nobody is a thing: the limbs that were flung up come to rest, the chest goes up and down, the head lifts for a look before they get up ──
+  { const since = falls ? (g - Math.round(falls.t * o.dur)) * K - LAND - M.acts.fall.settle : name === "fallen" && a.act ? (G - a.act.at) * K - 14 : -1, rests = smooth(clamp(since / 16)) * (falls ? smooth(clamp((70 - LAND - M.acts.fall.settle - since) / 26)) : 1);
+    if (rests > 0 && !a.walking && !a.lift && !a.ride && (falls ? !!pl.act.pose[a.who] : true)) { const P0 = POSES.fallen, half = (x: [number, number], y: [number, number], u: number): [number, number] => [x[0] + (y[0] - x[0]) * u * rests, x[1] + (y[1] - x[1]) * u * rests], b = Math.sin((G / fps / 2.6) * 6.28 + rand(pl.seed, `br.${a.who}`) * 6.28) * rests, look1 = Math.sin(Math.PI * clamp((since - 4) / 26)) * rests;
+      const lowN = half(pose.armN, P0.armN, 0.55), lowF = half(pose.armF, P0.armF, 0.55); pose = { ...pose, lean: pose.lean + b * 0.8, head: pose.head + look1 * 16 + b, armN: [lowN[0] + b * 1.5, lowN[1] + b * 3 + look1 * 8], armF: [lowF[0], lowF[1] + b * 2], legN: half(pose.legN, P0.legN, 0.5), legF: half(pose.legF, [pose.legN[0], pose.legN[1]], 0.35), hip: pose.hip + b * 1.2 }; } }
+  // ── a seat is taken in this style's own way: how the back stands, which foot is forward ── (whoever rides holds on, and whoever sits on the ground has no shins to swing)
+  const sits = S.seat && seated && base.legN[1] > -40 && !a.ride && !a.lift && a.layer !== "ride" && !falls ? S.seat : undefined, sw = sits ? smooth(clamp((100 - base.hip) / 60)) * (1 - clamp(2 * (pl.touch?.[a.who]?.k ?? 0))) : 0;
+  if (sits) pose = { ...pose, lean: pose.lean + sits.lean * sw, head: pose.head + sits.head * sw, legN: [pose.legN[0], pose.legN[1] + sits.n * sw], legF: [pose.legF[0], pose.legF[1] + sits.f * sw] };
   // ── laid over it all ──
-  const add: Ways["add"] = { x: 0, dip: 0, roll: 0, lean: 0, head: 0, turn: 0, hip: 0, armN: [0, 0], armF: [0, 0] }, sec = G / fps, feel = FEEL[a.mood] ?? "calm";
+  const add: Ways["add"] = { x: 0, dip: 0, roll: 0, lean: 0, head: 0, turn: 0, hip: 0, armN: [0, 0], armF: [0, 0] }, sec = G / fps, feel = FEEL[a.mood] ?? "calm"; if (sits) {
+    // (nobody sits like a stone: every few seconds the weight goes over to the other side, the back and the head with it)
+    const T = 1.8 + rand(pl.seed, `seat.${a.who}`) * 0.5, u = sec / T + rand(pl.seed, `seat0.${a.who}`), n = Math.floor(u), side = (i: number) => (i % 2 ? 1 : -1) * (0.7 + 0.3 * rand(pl.seed, `seat${i}.${a.who}`)), over = side(n) + (side(n + 1) - side(n)) * smooth(clamp((u - n) / 0.5));
+    add.turn += (sits.turn + 10 * over) * sw; add.roll += (sits.roll + 2.2 * over) * sw; add.lean += 4 * (over - 0.8) * sw; /* (back into the seat and up again, never nearer to a neighbour's face) */ add.head -= 6 * over * sw;
+  }
   if (M.idle === "breathe") { const b = Math.sin((sec / 4) * 6.28 + rand(pl.seed, `br.${a.who}`) * 6.28); add.dip += -0.002 * b; add.lean += b * 0.5; add.armN[1] += b * 1.4; }
   if (M.idle === "bounce") {
     // down on the beat; whoever listens goes up while the speaker goes down; fear does not bounce, and that is why it works

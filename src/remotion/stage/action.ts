@@ -190,7 +190,7 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
       if (faller && !toPiece) {
         const t = g - ac.f;
         if (t >= -4 && t < 70) {
-          const w = t < 0 ? 0 : t < 7 ? (t / 7) ** 2 : t > 58 ? Math.max(0, (70 - t) / 12) : 1;
+          const w = t < 0 ? 0 : t < 7 ? (t / 7) ** 2 : t > 44 ? ((u) => u * u * (3 - 2 * u))(clamp((70 - t) / 26)) : 1; /* (somebody gets up in most of a second, not in a third) */
           if (t < 0) out.pose[faller.who] = { name: "startled", w: (t + 4) / 4 };
           else out.pose[faller.who] = { name: "fallen", w, ...(t < 9 ? { under: { name: "startled", w: clamp((9 - t) / 9) } } : {}) };
           impact(ac.f + BODY_LAND, faller.x + faller.face * 60, faller.y - 30);
