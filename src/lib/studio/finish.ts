@@ -23,9 +23,17 @@ export type Hint = Omit<Moment, "id" | "heat" | "newPlace"> & { heat?: Moment["h
 /** The world block on every shot, and what cannot be shown, in words for the customer (they stand in `timeline.gaps` with do: "world"). */
 export function tellWorld(t: SceneTimeline, ai?: WorldAnswer): { timeline: SceneTimeline; gaps: string[] } {
   try {
-    const led = readLedger(t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = machinesFor(putOnGear(told, t, led), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
+    const led = readLedger(t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = oneOfEach(machinesFor(putOnGear(told, t, led), t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
     return { timeline: { ...t, staging, ...(said.length ? { gaps: [...(t.gaps ?? []), ...said] } : {}) } as SceneTimeline, gaps };
   } catch (e) { console.warn(`[studio] the world was left out: ${e instanceof Error ? e.message : e}`); return { timeline: t, gaps: [] }; }
+}
+const CARRIER_WORDS: Record<string, RegExp> = Object.fromEntries(Object.entries({ rickshaw: /\brickshaw|রিকশা/, van: /\brickshaw van|\bvan\b|ভ্যান/, cycle: /\bbi?cycle\b(?! rickshaw)|\bbike\b|সাইকেল/, motorbike: /\bmotor ?(?:bike|cycle)|\bscooter|মোটরসাইকেল|মোটর ?বাইক/, cng: /\bcng\b|auto.?rickshaw|সিএনজি/, car: /\b(?:car|taxi|cab|jeep)\b|গাড়ি|ট্যাক্সি/, bus: /\bbus\b(?! (?:stop|stand|shelter|station|sign))|বাস(?=\s|$)/, boat: /\b(?:boat|dinghy|canoe)\b|নৌকা|ডিঙি/, launch: /\b(?:launch|ferry|steamer)\b|লঞ্চ|ফেরি/, train: /\btrain\b(?! (?:station|sign))|ট্রেন/, plane: /\b(?:aero|air)?plane\b|বিমান/ }).map(([k, r]) => [k, new RegExp(r.source.normalize("NFC"), "i")]));
+/** what the story rides is in the picture once: the set does not show a second one of it */
+function oneOfEach(st: Staging, t: SceneTimeline): Staging {
+  const ridden = new Map<number, Set<string>>(), used = new Set<string>();
+  for (const s of st.shots) { const n = s.set ?? 0; if (s.travel) for (const v of [s.travel, ...(s.travel.with ?? [])]) (ridden.get(n) ?? ridden.set(n, new Set()).get(n)!).add(v.carrier); for (const l of Object.values(s.actors ?? {})) for (const k of l) if (typeof k.at === "string" && !/^(?:@|off)/.test(k.at)) used.add(`${n}|${k.at.split(".")[0]}`); }
+  if (!ridden.size) return st;
+  return { ...st, sets: st.sets.map((q, n) => { const on = ridden.get(n); if (!on || !q.pieces?.length) return q; const pieces = q.pieces.filter((p) => { const x = p as { id: string; kind?: string; build?: string; thing?: string }, words = `${x.kind === "built" || x.kind === "thing" ? "" : x.kind ?? ""} ${t.builds?.find((b) => b.id === x.build)?.what ?? ""} ${t.things?.find((y) => y.id === (x.thing ?? x.id))?.what ?? ""}`.normalize("NFC"); return used.has(`${n}|${x.id}`) || ![...on].some((c) => CARRIER_WORDS[c]?.test(words)); }); return pieces.length === q.pieces.length ? q : { ...q, pieces }; }) };
 }
 /** the scene a sentence for the customer names ("Scene 3: …", "দৃশ্য 3: …"), from 0 */
 const sceneIn = (s: string): number => Math.max(0, Number(/\d+/.exec(s)?.[0] ?? 1) - 1);

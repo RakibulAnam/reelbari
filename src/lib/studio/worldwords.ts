@@ -118,7 +118,8 @@ const CARRIED: Way[] = [
   // carried by somebody
   { re: re(/\b(?:on|onto|across|over|upon|astride) (?:his|her|their|the|\w+['’]s) (?:\w+ )?(?:shoulders?|back|hip)\b|\bto (?:his|her|\w+['’]s) back\b|\bpiggy ?back\b|\b(?:in|into) both arms\b|\b(?:in|into) (?:his|her|their|\w+['’]s) (?:\w+ )?arms\b|\bcarr(?:y|ies|ied|ying)\b|\bcradl(?:es?|ing|ed)\b|\bscoops? (?:\w+ )?up\b|(?:কাঁধে|কোলে|পিঠে|কাঁধের উপর|কাঁধের ওপর|পিঠের উপর|পিঠের ওপর)(?=\s|$|[,।])|পাঁজাকোলা/i), ok: always, is: () => null },
   // on a wave, on ice, on snow
-  { re: re(/\bpaddl(?:es?|ing|ed)\b(?=.{0,40}(?:board|out|wave))|(?:সার্ফ|বোর্ড)\S*\s(?:\S+\s){0,3}(?:শুয়ে|হাত বেয়ে)/i), ok: (c) => /board|surf|সার্ফ|বোর্ড/i.test(c.all) && wet(c), is: () => ({ by: "belly", move: "paddle", on: "board" }), makes: () => ({ around: "afloat", surface: { kind: "waves", mat: "water", grip: 0.2, A: 0.7, L: 14 } }) },
+  { re: re(/\b(?:stands?|standing|kneels?|kneeling|balances?|balancing) (?:\w+ )?on (?:\w+ ){0,3}(?:surf|paddle) ?board\b/i), ok: (c) => wet(c) && c.place !== "beach", is: (c) => ({ by: re(/\bkneel/i).test(c.part) ? "knees" : "feet", move: c.surface?.kind === "breaker" ? "glide" : "still", on: "board" }), makes: () => ({ around: "afloat", surface: { kind: "waves", mat: "water", grip: 0.2, A: 0.15, L: 12 } }) },
+  { re: re(/\bpaddl(?:es?|ing|ed)\b(?=.{0,40}(?:board|out|wave)|\s+(?:behind|after|towards?|beside|close|next)\b)|(?:সার্ফ|বোর্ড)\S*\s(?:\S+\s){0,3}(?:শুয়ে|হাত বেয়ে)/i), ok: (c) => /board|surf|সার্ফ|বোর্ড/i.test(c.all) && wet(c), is: () => ({ by: "belly", move: "paddle", on: "board" }), makes: () => ({ around: "afloat", surface: { kind: "waves", mat: "water", grip: 0.2, A: 0.7, L: 14 } }) },
   { re: re(/\bsurf(?:s|ing|ed)\b|\b(?:rides?|riding|rode|catch(?:es)?|caught) (?:the |a |an |that |this )?(?:\w+ ){0,3}waves?\b|\bstands? up on (?:the |her |his )?(?:surf)?board\b|\bdrops? into (?:a|the) (?:\w+ )?waves?\b|\bsurfs? (?:the|a|in|on|through)\b|সার্ফিং|ঢেউ(?:য়ের|ের|টার)? (?:উপর|ওপর|মাথায়|চূড়ায়)\S* (?:\S+ )?(?:চড়|চড়ে|দাঁড়|ভাস|ছুট)\S*|সার্ফ(?:বোর্ড)?\S* (?:\S+ )?(?:দাঁড়|চড়|কর)\S*/i), ok: (c) => SEA.test(c.all) || wet(c), is: () => ({ by: "feet", move: "glide", on: "wave" }), makes: (c) => ({ around: "afloat", surface: { kind: "breaker", mat: "water", grip: 0.3, A: HUGE.test(c.all) ? 6 : 2.4, L: 24, dir: 1 } }) },
   { re: re(/\b(?:ice[- ])?skat(?:es?|ing|ed)\b(?!board)|স্কেটিং|স্কেট (?:কর|পর|পায়)\S*|বরফের (?:উপর|ওপর) (?:\S+ )?(?:পিছলে|ঘুর|স্কেট)\S*/i), ok: (c) => ICE.test(c.all) || c.place === "rink", is: (c) => ({ by: "feet", move: re(/\bspin\w*|\btwirl\w*|\bpirouette|ঘুরপাক|পাক খা/i).test(c.part) ? "spin" : "glide", on: "ground" }), makes: () => ({ surface: { kind: "flat", mat: "ice", grip: 0.05 } }) },
   { re: re(/\b(?:skis|ski(?:ing|ed)?|snowboard\w*)\b(?! (?:resort|lift|jacket|mask|boots?))|স্কি (?:কর|নিয়ে|চড়|বেঁধ|পর|পায়ে)\S*|স্কিইং|স্নোবোর্ড\S*/i), ok: always, is: () => ({ by: "feet", move: "glide", on: "ground" }), makes: () => ({ surface: SLOPE("snow") }) },
@@ -160,6 +161,8 @@ const CARRIED: Way[] = [
   { re: re(/\b(?:hops?|hopping|leaps?|leaping|bounds?|bounces?|bouncing|jumps?|jumping|skips?)\b|লাফ\S*/i), ok: (c) => c.around === "thin" || c.around === "mars", is: () => ({ by: "feet", move: "bounce", on: "ground" }) },
   { re: re(/\b(?:walks?|walking|steps?|strolls?|marches|strides?)\b|হাঁট\S*|হেঁটে/i), ok: (c) => c.around === "thin" || c.around === "mars" || c.around === "wade" || !!c.surface && c.surface.kind !== "flat" && c.surface.kind !== "wall" && c.surface.kind !== "rope", is: () => ({ by: "feet", move: "walk", on: "ground" }) },
   { re: re(/\b(?:runs?|running|ran|sprints?|races?)\b|দৌড়\S*|ছুট(?:ছে|ে)\S*/i), ok: (c) => c.around === "thin" || c.around === "mars" || c.around === "wade" || !!c.surface && c.surface.kind !== "flat" && c.surface.kind !== "wall" && c.surface.kind !== "rope", is: () => ({ by: "feet", move: "run", on: "ground" }) },
+  // ("Rafi and Mina in the river.", "রাফি আর মিনা পানিতে।": no more is said than that they are in it, so they keep themselves up in it)
+  { re: re(/\b(?:are|is|both|still|alone|together|now)? ?(?:out )?in the (?:\w+ )?(?:water|river|sea|ocean|lake)(?=\s*(?:$|[.,;]|(?:together|side by side|now)\b))|(?:পানি|জল|নদী|সাগর|সমুদ্র)(?:তে|র মধ্যে|র ভেতর|ে)(?=\s*(?:$|[।.,;]|(?:আছে|রয়েছে|পাশাপাশি)))/i), ok: (c) => c.around !== "wade" && !re(/\b(?:stand\w*|sit\w*|walk\w*|foot|feet|hands?|toes?|legs?|boat|raft|ship|canoe|fish\w*|thr[eo]w\w*|drops?|falls?|looks?|points?|reflection|stones?|shallow)\b|দাঁড়|বস|পা |হাত|নৌকা|লঞ্চ|মাছ|ছুঁ|ফেল|ছায়া|তাকা|দেখ/i).test(c.part), is: () => ({ by: "medium", move: "still", pitch: 8 }), makes: (c) => inWater(c) },
 ];
 /** back on their own feet, on dry land */
 const FALLS = re(/\b(?:falls?|fell|loses? (?:his|her|their) grip|lets? go)\b|হাত ফসকে|(?<![\u0980-\u09ff])পড়ে (?:যা|গে)\S*/i), BACK_ON_EARTH = re(/\bback (?:on earth|home)\b|পৃথিবীতে (?:ফি|নে|নাম)\S*/i), PUT_DOWN = re(/\b(?:puts?|sets?|lowers?|lets?) (?:\w+ ){1,3}down\b|(?:নামিয়ে) (?:দে|দি|রাখ)\S*/i), OUTSIDE = re(/\b(?:street|outside|outdoors|road|fresh air)\b|রাস্তা|বাইরে/i);
@@ -221,25 +224,47 @@ const NEXT_DOOR = [/^(?:sea|beach|deck)$/, /^(?:mountain|snow|volcano|cave|sky)$
  * One scene. `lines`: its own pictures and its narrator's words, each picture once (the ledger's reading). `place`: the
  * writer's words for where it is. `moved`: somewhere else than the scene before. `who`: the people some words name, in order.
  */
+/**
+ * What the story has not ended goes on: a wave, a gale, a current, a fire, a flood, whatever carries or surrounds somebody. Only these
+ * words end it (or another place). A later, weaker word for the same thing ("he looks at the wave") never makes it smaller.
+ */
+const ENDS = {
+  sea: re(/\b(?:sea|water|ocean|lake|waves?|surf)\b[^.!?]{0,24}\b(?:calms?|flat|still|glassy|passe[sd]|dies|died|is over|is gone|settles?|smooth)\b|\b(?:calm|still|flat|glassy|quiet) (?:\w+ )?(?:sea|water|ocean|lake)\b|(?:সাগর|সমুদ্র|পানি|জল|ঢেউ)\S* (?:\S+ ){0,2}(?:শান্ত|থেমে|থামে|থামল|মিলিয়ে|স্থির)\S*|শান্ত (?:সাগর|সমুদ্র|পানি|জল)/i),
+  wind: re(/\b(?:wind|storm|gale|gusts?|blizzard|cyclone|hurricane|tornado)\b[^.!?]{0,24}\b(?:dies|died|drops?|dropped|falls?|fell|stops?|stopped|calms?|eases?|passe[sd]|is over|is gone|settles?)\b|\bafter the (?:storm|gale|cyclone|blizzard)\b|\bno wind\b|(?:বাতাস|ঝড়|হাওয়া)\S* (?:\S+ ){0,2}(?:থাম|থেমে|কমে|কমল|শান্ত)\S*|ঝড়ের পর/i),
+  current: re(/\b(?:climbs?|crawls?|gets?|pull(?:s|ed)?|drag(?:s|ged)?|steps?|comes?) (?:\w+ ){0,3}(?:out|ashore)\b|\b(?:reach\w*|on) (?:the |a )?(?:\w+ )?(?:bank|shore|land)\b|\bcurrent (?:\w+ )?(?:eases?|slows?|stops?|weakens?)\b|(?:পাড়|তীর|ডাঙা)\S* (?:\S+ ){0,2}(?:উঠ|ওঠ|পৌঁছ)\S*|স্রোত\S* (?:\S+ )?(?:থাম|কম)\S*/i),
+};
+/** the ground somebody is told to be on, unless the same water is already bigger there and nothing has calmed it */
+const grown = (was: SurfaceFact | undefined, s: SurfaceFact, words: string): SurfaceFact => (s.kind === "waves" && (was?.kind === "breaker" || was?.kind === "waves" && (was.A ?? 0) > (s.A ?? 0)) && !ENDS.sea.test(words) ? was : s);
+/** a scene that opens with a word about the picture ("Close shot on the sea glare.") has gone nowhere */
+const CAMERA = re(/^\s*(?:(?:extreme|medium|wide|tight|big|low|high|very|a|the) )*(?:close(?:[- ]?up)?|wide|medium|tight|aerial|overhead|(?:low|high|side) angle|two[- ]shot|insert|cut) ?(?:shot|view|angle|up)? ?(?:to|on|of|from|over|in)\b|^\s*(?:ক্লোজ|কাছ থেকে|দূর থেকে)/i);
+/** where a ground of its own shape is at home, when the story named only the wave or the slope */
+const HOME_OF: Partial<Record<string, RegExp>> = { breaker: /^sea$/, waves: /^sea$/, slope: /^(?:mountain|snow)$/, wall: /^mountain$/, deck: /^(?:deck|sea)$/ };
+const ON_WATER = re(/\bsurf(?:s|ing|ed)?\b(?! ?board)|\b(?:rides?|riding|catch(?:es|ing)?|paddl\w*|swim\w*|dives?|floats?|wades?)\b|সাঁতার|সার্ফিং|ভাসছে|ডুব/i);
+const GETS_IN = re(/\b(?:jump\w*|div(?:es?|ing)|dove|leaps?|plung\w*|falls?|fell|slips?|enters?|climbs? (?:in|down|into)|wades?|steps? in\w*|goes in\w*|pushe[sd]|thrown|drifts? out|lets? go)\b|লাফ|ঝাঁপ|পড়ে|পড়ে|নামে|নামছে|নেমে|ডুব/i);
+const LEAVES_BOARD = re(/\b(?:swims?|swimming|falls?|fell|dives?|jumps?|tumbles?|slips?|sinks?|wipes? out|loses? (?:his|her) board)\b|সাঁতার|পড়ে|ডুব|লাফ/i);
+
 export function readWorld(o: { lines: { text: string; told: boolean }[]; place: string; moved: boolean; prev?: WorldScene; present: string[]; who: (text: string) => Hit[]; /** "he" or "she" of the people the script gives a gender */ sex?: (id: string) => string | undefined; riding: ReadonlySet<string>; /** on a vehicle as the scene opens */ rode?: ReadonlySet<string> }): WorldScene {
   const texts = o.lines.map((l) => ({ ...l, text: literal(l.text)/* ("Ben waves." is a hand, no sea) */.replace(/([\p{L}\p{M}]+) waves(?=\s*(?:[.,;!?]|$)|\s(?:and|from|again|wildly|madly|happily|slowly|shyly)\b)/gu, (m, x: string) => (/^(?:he|she|they)$/i.test(x) || o.who(x).length ? x + " ".repeat(m.length - x.length) : m)).replace(/দেওয়াল/g, "দেয়াল".normalize("NFC")).replace(/চিত (?=হয়ে)/g, "চিৎ ") })), seen = texts.filter((l) => !l.told).map((l) => l.text).join(". "), all = texts.map((l) => l.text).join(". "), was = o.prev ?? NO_WORLD;
   // ("The beach. Maya stands with her board.": a scene that opens with a few words of place is there)
-  const opens = /^\s*(?:the |a |an )?([\p{L}\p{M}' -]{3,24})[.।](?=\s|$)/iu.exec(texts.find((l) => !l.told)?.text ?? "")?.[1];
-  const named = placeWord(o.place, true) ?? (opens && opens.trim().split(/\s+/).length <= 3 && !o.who(opens).length ? placeWord(opens, true) : undefined), shown = placeWord(seen) ?? placeWord(all), place = BACK_ON_EARTH.test(all) ? undefined : named && !(named.key === "beach" && shown?.key === "sea") ? named : shown ?? (o.moved ? undefined : was.place);
+  const opens = /^\s*(?:the |a |an )?([\p{L}\p{M}' -]{3,24})(?:[.।](?=\s|$)|$)/iu.exec(texts.find((l) => !l.told)?.text ?? "")?.[1];
+  const named = (opens && opens.trim().split(/\s+/).length <= 3 && !o.who(opens).length ? placeWord(opens, true) : undefined) ?? placeWord(o.place, true), shown = placeWord(seen) ?? placeWord(all), place = BACK_ON_EARTH.test(all) ? undefined : named && !(named.key === "beach" && shown?.key === "sea") ? named : shown ?? (o.moved && !CAMERA.test(texts.find((l) => !l.told)?.text ?? "") ? undefined : was.place);
   // somewhere else: what was true there stays there
-  const home = BACK_ON_EARTH.test(all) && /^(?:vacuum|thin|mars|weightless)$/.test(was.around), left = !!shown && !!place && !!was.place && place.key !== was.place.key && !NEXT_DOOR.some((r) => r.test(place.key) && r.test(was.place!.key)), stays = !home && !left && (!o.moved || !!place && place.key === was.place?.key), now: WorldScene = { ...(place ? { place } : {}), around: DRY, start: stays ? copy(was.end) : {}, end: stays ? copy(was.end) : {}, forces: [], after: [], unsure: [], told: !!shown || !!named && !stays };
+  const home = BACK_ON_EARTH.test(all) && /^(?:vacuum|thin|mars|weightless)$/.test(was.around), left = !!shown && !!place && !!was.place && place.key !== was.place.key && !NEXT_DOOR.some((r) => r.test(place.key) && r.test(was.place!.key)), moved = o.moved && !(CAMERA.test(texts.find((l) => !l.told)?.text ?? "") && (!shown || shown.key === was.place?.key)) && !(!was.place && !!place && !!was.surface && !!HOME_OF[was.surface.kind]?.test(place.key)) && !(/* ("The river grows calm.": the same water, not another place) */ !place && (was.around === "afloat" || was.around === "wade" || was.surface?.kind === "waves") && STANDS_WET.test(texts.find((l) => !l.told)?.text ?? "") && !re(/\b(?:bank|shore|side|jetty|bridge|boat)\b|তীর|পাড়|ঘাট|সেতু|নৌকা/i).test(texts.find((l) => !l.told)?.text ?? "")), stays = !home && !left && (!moved || !!place && place.key === was.place?.key), now: WorldScene = { ...(place ? { place } : {}), around: DRY, start: stays ? copy(was.end) : {}, end: stays ? copy(was.end) : {}, forces: [], after: [], unsure: [], told: !!shown || !!named && !stays };
   if (stays) { now.around = was.around; if (was.deep) now.deep = was.deep; if (was.surface) now.surface = copy(was.surface); }
   // out of the waves and onto the sand: the wave and whoever rode it stay out there
-  if (stays && now.surface?.kind === "breaker" && re(/\bbeach\b|\bshore\b|সৈকত|তীরে|বালি/i).test(`${o.place} ${seen}`) && !re(/\bsurf(?:s|ing|ed)?\b(?! ?board)|\b(?:rides?|catch\w*|paddl\w*)\b|\bwaves?\b|ঢেউ/i).test(seen)) { delete now.surface; now.around = DRY; now.start = {}; now.end = {}; }
-  const sudden = place && place.key !== was.place?.key;
+  // (and "warm sand" is the beach, whatever the scene calls it: an AI that retells the place seldom repeats its name)
+  const sandy = !ON_WATER.test(seen) && re(/\bsands?\b|\bashore\b|বালু|বালি(?!শ)/i).test(seen) && !re(/\b(?:desert|dunes?)\b|মরু/i).test(all), ashore = (named?.key === "beach" || sandy) && !ON_WATER.test(seen), wet0 = now.surface?.kind === "breaker" || now.surface?.kind === "waves"; if (stays && wet0 && !ON_WATER.test(seen) && (ashore || re(/\bbeach\b|\bshore\b|সৈকত|তীরে|বালি/i).test(`${o.place} ${seen}`) && !re(/\bwaves?\b|ঢেউ/i).test(seen))) { delete now.surface; now.around = DRY; now.start = {}; now.end = {}; const b = sandy ? placeWord("beach", true) : undefined; if (b && now.place?.key !== "beach") { now.place = b; now.told = true; } }
+  const sudden = place && place.key !== was.place?.key && !(stays && !was.place && now.surface && HOME_OF[now.surface.kind]?.test(place.key));
   if (place && (sudden || !stays)) { now.around = AROUND_OF[place.key] ?? (place.key === "sea" || place.key === "pool" ? "afloat" : place.key === "station_space" && (G0.test(all) || !re(/\b(?:rocket|launch)\b|রকেট/i).test(`${o.place} ${all}`)) ? "weightless" : DRY); if (SURFACE_OF[place.key]) now.surface = copy(SURFACE_OF[place.key]); else if (now.around === "under") delete now.surface; }
   else if (!stays && G0.test(all)) now.around = "weightless";
   if (now.around === DRY && G0.test(all)) { now.around = place && place.is.shell !== "cabin" && place.is.shell !== "room" ? "vacuum" : "weightless"; now.told = true; }
   if (now.around === "smoke" && OUTSIDE.test(`${o.place} ${seen}`)) now.around = DRY;
   if ((SMOKE.test(all) || SMOKY.test(seen) && (IN_SMOKE.test(all) || INDOORS.test(`${o.place} ${seen}`)) && !NO_SMOKE.test(all) && !re(/^\s*outside\b|\b(?:in|on) the (?:street|road|pavement)\b|\bfresh air\b|রাস্তায়|বাইরে(?!র)/i).test(`${o.place} ${seen}`)) && now.around === DRY) { now.around = "smoke"; now.told = true; }
   // the ground, where the words shape it: a sea with waves, stairs somebody is on, a deck, dunes
-  const ground = (s: SurfaceFact) => { now.surface = s; now.told = true; };
-  if (WAVES.test(seen) && SEA.test(`${o.place} ${all}`) && now.around !== "under") ground({ kind: "waves", mat: "water", grip: 0.2, A: HUGE.test(seen) ? 2.5 : 0.7, L: HUGE.test(seen) ? 30 : 14 }), now.around = now.around === DRY && place?.key !== "beach" ? "afloat" : now.around;
+  const ground = (s: SurfaceFact) => { now.surface = copy(grown(now.surface, s, seen)); now.told = true; };
+  // (a sea that has grown calm: whoever rode stands on the board, going nowhere)
+  if ((now.surface?.kind === "breaker" || now.surface?.kind === "waves") && ENDS.sea.test(seen)) { now.surface = { kind: "waves", mat: "water", grip: 0.2, A: 0.15, L: 12 }; for (const m of [now.start, now.end]) for (const w of Object.keys(m)) if (m[w].on === "wave" || m[w].on === "board") m[w] = { ...m[w], on: "board", move: "still" }; }
+  if (WAVES.test(seen) && !ENDS.sea.test(seen) && !ashore && SEA.test(`${o.place} ${all}`) && now.around !== "under") ground({ kind: "waves", mat: "water", grip: 0.2, A: HUGE.test(seen) ? 2.5 : 0.7, L: HUGE.test(seen) ? 30 : 14 }), now.around = now.around === DRY && place?.key !== "beach" ? "afloat" : now.around;
   if (re(/\b(?:on|across|along) (?:the |a |its )?(?:\w+ )?(?:deck|raft)\b|\bship's deck\b|\bthe deck\b(?=.*\b(?:ship|sea|sails?|captain|boat|waves|storm)\b)|(?:জাহাজ|লঞ্চ|ট্রলার|ফেরি)ের (?:(?:পেছন|সামন|পিছন)ের দিক|ডেক|ছাদ|পাটাতন|গলুই|রেলিং|মাস্তুল)\S*|কার্গো হ্যাচ\S*|(?<![\u0980-\u09ff])ডেকে(?=\s|$|[,।])|ডেকের (?:এক |মাঝ|উপর|ওপর|কোণ|রেলিং|ধার)\S*|ভেলা(?:য়|র উপর|র ওপর)/i).test(`${o.place}. ${all}`) && !re(/\bdeck of cards|\bon the deck of the house/i).test(all)) { ground({ kind: "deck", mat: "wood", grip: 0.7, A: re(/\b(?:storm\w*|rough|huge|pitch\w*|rolls?)\b|ঝড়|উত্তাল|দুল/i).test(all) ? 1.2 : 0.25, L: 24 }); if (now.surface?.kind === "deck" && now.around === DRY) now.around = "afloat"; }
   if (!now.surface && now.around === DRY || now.surface?.kind === "waves") { const s = `${o.place}. ${seen}`; if ((re(/\b(?:main ?mast|fore ?deck|quarter ?deck|crow's nest|wheelhouse|bowsprit|taffrail)\b|মাস্তুল/i).test(s) || SHIP.filter((r) => r.test(s)).length > 1) && !re(/\b(?:harbou?r|dock(?:s|side)?|pier|jetty|museum|model|bottle|space\w*|earth|astronaut|orbit\w*)\b|ঘাটে|বন্দর/i).test(s)) { ground({ kind: "deck", mat: "wood", grip: 0.7, A: re(/\b(?:storm\w*|rough|huge|pitch\w*|rolls?|swells?|heav\w*)\b|ঝড়|উত্তাল|দুল/i).test(s) ? 1.2 : 0.25, L: 24 }); now.around = "afloat"; } }
   const flights = all.split(/(?<=[.!?।])\s/).filter((x) => STAIRS.test(x) && !NOT_ON_STAIRS.test(x)); // (one sentence: somebody goes, and there are stairs)
@@ -277,7 +302,9 @@ export function readWorld(o: { lines: { text: string; told: boolean }[]; place: 
       if (FALLS.test(part)) for (const w of who) if (/^(?:hands|hands\+feet|harness|person)$/.test(now.end[w]?.by ?? "")) set(w, null, false);
       for (const way of CARRIED) {
         const m = part.match(way.re); if (!m) continue; if (!way.ok(ctx)) { if (way.needs && !GOALIE.test(part) && who.length && !(way.needs === "water" && re(/\b(?:jumps?|leaps?|falls?|slips?|thrown|floats?|drifts?)\b|ভাস|ভেসে|পড়/i).test(m[0])) && !/ভেলা|নৌকা|\braft|\bboat/i.test(part)) now.unsure.push(way.needs); continue; }
-        const f = way.is(ctx, m);
+        let f = way.is(ctx, m);
+        // (where a wave is ridden, whoever paddles lies on a board)
+        if (f?.by === "medium" && now.surface?.kind === "breaker" && /\bpaddl/i.test(part)) f = { by: "belly", move: "paddle", on: "board" };
         // on somebody's shoulders, in somebody's arms: two people, one of them on the ground
         if (!f) {
           const owner = ppl.find((p) => p.how === "of") ?? (re(/\bpiggy ?back on\b|\brides? on\b/i).test(part) ? ppl.find((p) => !nom.includes(p)) : undefined), given = ppl.find((p) => p.how === "to"), BODY = /^\s*(?:up |high |safely |asleep |\w+ing )?(?:on|onto|in|into|over|across|upon|astride) (?:his|her|their) (?:\w+ )?(?:shoulders?|back|arms|hip)\b/i;
@@ -289,10 +316,10 @@ export function readWorld(o: { lines: { text: string; told: boolean }[]; place: 
         }
         // a sentence with nobody in it says what is there, not who does it
         const makes = way.makes?.(ctx); if (!who.length && !told && !makes) continue;
-        if (makes) { if (makes.around) { now.around = makes.around; if (makes.deep) now.deep = makes.deep; else if (makes.around !== "wade") delete now.deep; } if (makes.surface) now.surface = copy(makes.surface); now.told = true; }
+        if (makes) { if (makes.around) { now.around = makes.around; if (makes.deep) now.deep = makes.deep; else if (makes.around !== "wade") delete now.deep; } if (makes.surface) now.surface = copy(grown(now.surface, makes.surface, sent)); now.told = true; }
         if (f.by === "feet" && makes?.around === "wade") { const low = who.filter((w) => now.end[w]?.by === "hands+feet" && now.end[w]?.move === "crawl"); if (low.length === who.length) break; }
         const chain = who.length > 1 && nom.length > 1 && !re(/^\s*(?:আর|ও|এবং|,|and|&)?\s*$/i).test(part.slice(nom[0].end, nom[1].at)) ? [nom[0].id] : who;
-        for (const w of chain) set(w, copy(f), first && li / total < 0.5);
+        for (const w of chain) if (!(f.by === "medium" && /^(?:wave|board)$/.test(now.end[w]?.on ?? "") && !LEAVES_BOARD.test(part))) set(w, copy(f), first && li / total < 0.5);
         break;
       }
     }
@@ -320,10 +347,11 @@ export function readWorld(o: { lines: { text: string; told: boolean }[]; place: 
     if (ATTRACTS.test(text)) put({ kind: "pull", shape: "point", src: text, size: 4, power: 2 });
   });
   // what burned before goes on burning here until the words put it out
-  if (stays) for (const f of was.after) if (!now.forces.some((x) => x.kind === f.kind) && !(f.kind !== "flow" && FIRE_OUT.test(all))) now.forces.unshift({ ...f, at: 0, d: 1, warns: undefined });
-  now.after = now.forces.filter((f) => (f.kind === "heat" || f.kind === "spread") && !FIRE_OUT.test(all) || f.kind === "flow" && f.shape === "front" && f.carries?.medium === "water").map((f) => ({ ...f, at: 0, d: 1 }));
+  const over = (f: ForceFact) => (f.kind === "wind" ? ENDS.wind.test(all) || INDOORS.test(`${o.place} ${seen}`) : f.kind === "flow" ? f.shape === "everywhere" && ENDS.current.test(all) : FIRE_OUT.test(all));
+  if (stays) for (const f of was.after) if (!now.forces.some((x) => x.kind === f.kind) && !over(f)) now.forces.unshift({ ...f, at: 0, d: 1, warns: undefined });
+  now.after = now.forces.filter((f) => /^(?:heat|spread|wind)$/.test(f.kind) && !over(f) || f.kind === "flow" && f.shape === "everywhere" && !over(f) || f.kind === "flow" && f.shape === "front" && f.carries?.medium === "water").map((f) => ({ ...f, at: 0, d: 1 }));
   // a flood that came is water they stand in, from then on
-  if (stays && was.after.some((f) => f.kind === "flow") && now.around === DRY) { now.around = "wade"; now.deep = Math.min(1, was.after.find((f) => f.kind === "flow")!.size * 0.45); now.forces = now.forces.filter((f) => f.kind !== "flow" || f.at > 0); }
+  if (stays && was.after.some((f) => f.kind === "flow" && f.shape === "front") && now.around === DRY) { now.around = "wade"; now.deep = Math.min(1, was.after.find((f) => f.kind === "flow" && f.shape === "front")!.size * 0.45); now.forces = now.forces.filter((f) => f.kind !== "flow" || f.shape === "everywhere" || f.at > 0); }
 
   // ── how big ──
   const sizes = [...seen.matchAll(HERO)].map((m) => ({ what: m[1].toLowerCase(), h: OWN_SIZE[m[1].toLowerCase()] ?? sizeOf(m[1]) })), bnSizes = BIG_BN.filter(([r]) => re(r).test(seen)).map(([, what]) => ({ what, h: OWN_SIZE[what] ?? sizeOf(what) }));
@@ -437,7 +465,7 @@ export function applyWorld(staging: Staging, ledger: Ledger, t: SceneTimeline, a
     const make = (who: string, f: SupportFact, at: number): WorldSupport => ({ who, t: at, by: f.by, ...(f.on ? { on: f.on === "wave" || f.on === "board" || f.on === "ground" || f.on === "rope" && ground?.kind === "rope" || f.on === "wall" && ground?.kind === "wall" ? (ground ? "ground" : undefined) : f.on } : {}), turn: { pitch: f.pitch ?? turnFor(f.by, f.move, kindNow) }, move: f.move, ...(f.effort !== undefined ? { effort: f.effort } : {}) });
     for (const who of new Set([...Object.keys(w.start), ...Object.keys(w.end)])) {
       if (!onStage.includes(who)) continue; const a = w.start[who], b = w.end[who], same = JSON.stringify(a) === JSON.stringify(b);
-      if (a) supports.push(make(who, a, 0)); else if (b && /^(?:wave|board)$/.test(b.on ?? "") && w.surface?.kind === "breaker") { supports.push(make(who, b, 0)); continue; } /* (nobody stands on the sea before the wave takes them) */ else if (b) supports.push({ who, t: 0, by: "feet", turn: { pitch: 0 }, move: "still" });
+      if (a) supports.push(make(who, a, 0)); else if (b && /^(?:wave|board)$/.test(b.on ?? "") && w.surface?.kind === "breaker") { supports.push(make(who, b, 0)); continue; } /* (nobody stands on the sea before the wave takes them) */ else if (b?.by === "medium" && /^(?:under|afloat|vacuum|weightless)$/.test(w.around) && w.surface?.kind !== "deck" && !GETS_IN.test(literal(t.scenes[i]?.shot ?? ""))) { supports.push(make(who, b, 0)); continue; } /* (nor on open water, unless the words have them jump or fall in) */ else if (b) supports.push({ who, t: 0, by: "feet", turn: { pitch: 0 }, move: "still" });
       if (!same) supports.push(b ? make(who, b, 0.45) : { who, t: 0.6, by: "feet", turn: { pitch: 0 }, move: "still" });
     }
     for (const s of supports) if (s.on === undefined) delete s.on;
@@ -475,6 +503,9 @@ export function applyWorld(staging: Staging, ledger: Ledger, t: SceneTimeline, a
     if (/^(?:under|vacuum|thin|mars|weightless)$/.test(w.around)) { delete shot.weather; delete shot.weatherIntensity; }
     // a swimmer's depth of the old kind goes with the old water
     if (block.medium || supports.some((s) => s.by === "medium")) shot.actors = Object.fromEntries(Object.entries(shot.actors ?? {}).map(([id, keys]) => [id, keys.map((k) => { const { depth: _d, swim: _s, float: _f, ...rest } = k as typeof k & { depth?: unknown; swim?: unknown; float?: unknown }; void _d; void _s; void _f; return rest as typeof k; })]));
+    // (the board is under whoever rides it, so it is not in their hand as well)
+    { const onBoard = new Set([...Object.entries(w.start), ...Object.entries(w.end)].filter(([, b]) => /^(?:wave|board)$/.test(b.on ?? "")).map(([who]) => who));
+      if (onBoard.size) shot.actors = Object.fromEntries(Object.entries(shot.actors ?? {}).map(([who, keys]) => [who, !onBoard.has(who) ? keys : keys.map((k) => { const h = (k as { hold?: unknown }).hold; if (typeof h !== "string" || !/board/i.test(`${h} ${t.things?.find((x) => x.id === h)?.what ?? ""} ${t.builds?.find((x) => x.id === h)?.what ?? ""}`)) return k; const { hold: _h, ...rest } = k as typeof k & { hold?: unknown }; void _h; return rest as typeof k; })])) as typeof shot.actors; }
     // ── the set is where the story is: nobody surfs, sails or climbs a rock in a room
     const ways = (block.surfaces ?? []).map((s) => s.kind as string), here = `${t.scenes[i]?.shot ?? ""} ${t.scenes[i]?.place?.detail ?? ""}`, inside = INDOORS.test(here) || re(/\b(?:gym|indoors?|inside|pool|studio|tank)\b|জিম|সুইমিং/i).test(here);
     const n0 = shot0.set ?? 0, was0 = i ? staging.shots[i - 1].set ?? 0 : -1, silent = !here.trim(), sameRoom = i > 0 && (was0 === n0 || silent), before = sameRoom ? put[i - 1] : undefined; put[i] = n0;

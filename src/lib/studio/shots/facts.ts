@@ -4,7 +4,7 @@ import { WINDUP } from "../../../remotion/stage/action";
 import { W } from "../../../remotion/stage/catalog";
 import { carrierExt } from "../../../remotion/stage/frame2d";
 import { headOf } from "../../../remotion/stage/play";
-import { roomAt } from "../../../remotion/stage/room";
+import { METRE, roomAt } from "../../../remotion/stage/room";
 import { shotFrame } from "../../../remotion/stage/shotframe";
 import type { Box3 } from "../../../remotion/stage/camera3";
 import type { Shot, Staging } from "../../../remotion/stage/types";
@@ -19,6 +19,7 @@ export type Facts = {
   say?: string; line: string; newPlace: boolean; indoor: boolean; night: boolean; door: boolean; window: boolean; water: boolean; crowd: boolean;
   /** the vehicles of the shot, the one in front first; `aboard`: who sits on which */
   vehicles: string[]; moving: boolean; aboard: Record<string, string>; /** who is carried by whom, on a back or in the arms */ carried: Record<string, string>; /** whom the world itself carries (a wall, a rope, water, a bed): no picture leaves them out */ borne: string[];
+  /** the machines of the world (a rocket, a crane): `leaves`: it goes up from the ground in this shot; `goes`: it moves */ machines: { id: string; leaves: boolean; goes: boolean }[];
   /** a thing of the story that is held or lies here, and who has it as the scene opens */
   thing?: string; holds: Record<string, string>;
   /** the shot's own picture (a feed, a page, eyes of somebody): the planner leaves its camera alone */
@@ -26,6 +27,9 @@ export type Facts = {
 };
 
 const OFF = /^off/;
+/** whom the world carries: by anything but their feet, or on feet that slide (a wave, a slope); in a flood that is everybody */
+const borneIn = (w: ReturnType<typeof worldIn>, here: ReadonlySet<string>): string[] => [...new Set([...(w?.supports ?? []).filter((x) => x.by !== "feet" || /^(?:glide|slide|spin|bounce|climb)$/.test(x.move)).map((x) => x.who), ...((w?.forces ?? []).some((f) => f.kind === "flow") ? here : [])])].filter((x) => here.has(x));
+const machinesIn = (w: ReturnType<typeof worldIn>): Facts["machines"] => (w?.assemblies ?? []).map((a) => { const p = (w?.supports ?? []).find((s) => s.who === a.id)?.path ?? [], ys = p.map((q) => q.at[1]); return { id: a.id, leaves: ys.length > 1 && Math.max(...ys) - ys[0] > 2, goes: p.length > 1 }; });
 const FULL_SCREEN = ["fp", "rig", "cctv", "feed", "show", "comic", "panels"] as const;
 export const isLocked = (sh: Shot): boolean => FULL_SCREEN.some((k) => !!(sh as unknown as Record<string, unknown>)[k]) || !!sh.cam?.some((k) => !!k.mount || !!k.pov || (!!k.view && k.view !== "main"));
 export const secondsOf = (t: SceneTimeline): number[] => { const m = computeTimelineMeta(t, null); return m.sceneFrames.map((n) => n / m.fps); };
@@ -60,7 +64,7 @@ export function factsOf(t: SceneTimeline, staging: Staging): Facts[] {
       i, sec: secs[i] ?? 4, from, shot, here: actors, at0: [...at0].filter((x) => here.has(x)), enters, ...(say ? { say } : {}), line: (sc?.voiceover ?? "").trim(), newPlace,
       indoor: set?.place === "room" && !rides.length, night: set?.light === "night" || set?.light === "lit", door: /door|gate/.test(kinds), window: /window/.test(kinds),
       water: !!shot.water || !!w?.surfaces?.some((s) => s.mat === "water") || !!shot.travel?.through?.includes("river"), crowd: !!shot.crowds?.length || !!w?.formations?.length || actors.length > 4,
-      vehicles: rides.map((v) => v.id), moving, aboard: Object.fromEntries(rides.flatMap((v) => v.on.map((x) => [x, v.id]))), carried: carriedIn(shot), borne: [...new Set((w?.supports ?? []).filter((x) => x.by !== "feet" && here.has(x.who)).map((x) => x.who))], ...(thing ? { thing } : {}), holds: mine, locked: isLocked(shot),
+      vehicles: rides.map((v) => v.id), moving, aboard: Object.fromEntries(rides.flatMap((v) => v.on.map((x) => [x, v.id]))), carried: carriedIn(shot), borne: borneIn(w, here), machines: machinesIn(w), ...(thing ? { thing } : {}), holds: mine, locked: isLocked(shot),
     };
     from += f.sec; return f;
   });
@@ -82,11 +86,12 @@ export function looksOf(t: SceneTimeline, staging: Staging, i: number): Look[] {
       const ext = q.p2.travel && q.p2.travelNow ? carrierExt(q.p2.travel) : null, all = ext ? ext.fleet ?? [{ id: q.p2.travel!.id ?? q.p2.travel!.carrier, e: ext }] : [];
       const vehicles = all.map(({ id, e }): Box3 => { const at = roomAt((e.l + e.r) / 2, e.b), k = -at[2] / 3000; return { who: id, at: [at[0], 0, at[2]], h: (e.b - e.t) * k, half: ((e.r - e.l) / 2) * k, head: [at[0], (e.b - e.t) * k, at[2]], headR: 0, heading: 90 }; });
       const bodies = q.camActors.flatMap((a): Box3[] => {
-        if (/^off/.test(a.spot) || a.x < -60 || a.x > W + 60) return [];
-        const ride = /:on\.([^.]+)\./.exec(a.spot)?.[1], bed = vehicles.find((v) => v.who === ride), at = bed ? roomAt(a.x, a.y, -bed.at[2]) : roomAt(a.x, a.y), d = -at[2], k = d / 3000, h = headOf(a), box = a.at?.box, tall = box ? -box.t : a.thingPx ?? 640 * a.scale, mid = box ? (box.l + box.r) / 2 : 0, half = box ? (box.r - box.l) / 2 : a.thingPx ? a.thingPx * 0.42 : 120 * a.scale, hand = a.at?.hand, top = a.y - h.y + (a.at?.r ?? 0);
+        // (whom the world carries is where the world has them, metres beside the old stage: the lens goes there, so they are not out of the picture)
+        const borne = (a as { carried?: { at: readonly number[] } }).carried; if (/^off/.test(a.spot) || !borne && (a.x < -60 || a.x > W + 60)) return [];
+        const ride = /:on\.([^.]+)\./.exec(a.spot)?.[1], bed = vehicles.find((v) => v.who === ride), at = bed ? roomAt(a.x, a.y, -bed.at[2]) : borne ? roomAt(a.x, a.y, 30 - borne.at[2] * METRE) : roomAt(a.x, a.y), d = -at[2], k = d / 3000, h = headOf(a), box = a.at?.box, tall = box ? -box.t : a.thingPx ?? 640 * a.scale, mid = box ? (box.l + box.r) / 2 : 0, half = box ? (box.r - box.l) / 2 : a.thingPx ? a.thingPx * 0.42 : 120 * a.scale, hand = a.at?.hand, top = a.y - h.y + (a.at?.r ?? 0);
         // an arm over the head: a close-up would cut it off
         if (a.at && tall > top * 1.12) raised.push(a.who);
-        return [{ who: a.who, at: [at[0] + mid * k, bed ? at[1] : 0, at[2]], h: Math.max(0.4, tall * k), half: Math.max(0.25, half * k), head: [at[0] + (h.x - a.x) * k, at[1] + (a.y - h.y) * k, at[2]], headR: (a.at?.r ?? tall * 0.11) * k, heading: a.face * 42, ...(hand ? { reach: [[at[0] + hand.x * k, at[1] - hand.y * k, at[2]]] } : {}) }];
+        return [{ who: a.who, at: [at[0] + mid * k, bed || borne ? at[1] : 0, at[2]], h: Math.max(0.4, tall * k), half: Math.max(0.25, half * k), head: [at[0] + (h.x - a.x) * k, at[1] + (a.y - h.y) * k, at[2]], headR: (a.at?.r ?? tall * 0.11) * k, heading: a.face * 42, ...(hand ? { reach: [[at[0] + hand.x * k, at[1] - hand.y * k, at[2]]] } : {}) }];
       });
       return [{ t: u, bodies, vehicles, raised }];
     } catch { return []; }

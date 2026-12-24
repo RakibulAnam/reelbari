@@ -15,6 +15,8 @@ export const temperOf = (m: Pick<Moment, "heat">): Temper => (["tender", "comic"
 /** a piece of a scene that must be seen in one go, in seconds; rank: who wins where two meet */
 type Win = { a: number; b: number; purpose: Purpose; who?: string; to?: string; thing?: string; must: boolean; frame?: string[]; cue?: Moment["cue"]; rank: number; joke?: boolean; heat?: Moment["heat"] };
 const SHORT = 0.7;
+/** words that point at something that moves: "there it goes!" */
+const POINTS = new RegExp(/\b(?:there|here) (?:it|he|she|they) (?:goes?|comes?|is|are)\b|\b(?:look|watch|see)(?: at)? (?:it|that|them|him|her)\b|\bit(?:'s| is) (?:moving|flying|going up|lifting|leaving|taking off)\b|(?:ওই|ঐ|এই) ?(?:যে|তো|দেখ)\S*|দেখো|দেখুন|(?:চলে|উড়ে|ছুটে) (?:গেল|যাচ্ছে|যায়)/.source.normalize("NFC"), "i");
 const r3 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
 const uniq = (l: (string | undefined)[]): string[] => [...new Set(l.filter((x): x is string => !!x))];
 
@@ -71,6 +73,9 @@ function readMoments(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: 
     if (i > 0 && f.say && people.has(f.say) && !met.has(f.say) && !f.enters.some((e) => e.who === f.say)) add({ a: 0, b: Math.min(1.5, sec * 0.5), purpose: "talk", who: f.say, must: true, frame: [f.say], rank: 3 });
     // both vehicles of a chase, once in every scene of it
     if (f.moving && f.vehicles.length > 1) add({ a: sec * 0.35, b: sec * 0.35 + Math.min(2, sec * 0.4), purpose: "ride", who: sh.travel?.driver, must: true, frame: [...f.vehicles], rank: 4, heat: 3 });
+    // what leaves the ground, and what the words point at while it moves, is held in the picture from its first moment to its last
+    { const points = POINTS.test(sc?.voiceover ?? ""), what = f.machines.filter((m) => m.leaves || m.goes && points).map((m) => m.id), rides = points && f.moving ? f.vehicles : [], who = f.say ?? cast[0], held = uniq([...what, ...rides]).slice(0, 3);
+      if (held.length) { const parts = what.length && sec > 3.6 ? [[0, sec / 2], [sec / 2, sec]] : [[0, Math.min(sec, 3.6)]]; for (const [a, b] of parts) add({ a, b, purpose: what.length ? "scale" : "ride", who, must: true, frame: uniq([...held, ...(what.length ? [who] : [])]), rank: 5, heat: 3 }); } }
     // something huge, or very many: small people and it in one picture
     const w = worldIn(sh), wave = w?.forces?.find((x) => x.power >= 2 && x.size >= 4);
     if (wave) add({ a: wave.t * sec - 0.4, b: Math.min(sec, (wave.t + Math.min(wave.d, 0.5)) * sec + 0.4), purpose: "scale", who: f.say ?? cast[0], must: true, rank: 4, heat: 3 });

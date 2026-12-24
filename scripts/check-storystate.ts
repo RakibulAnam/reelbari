@@ -30,6 +30,15 @@ const STORIES: Story[] = [
     ["mina", "We are so late!", "Morning road. Rafi rides the bicycle and Mina sits behind him.", { on: { rafi: "cycle.drive", mina: "cycle.ride" }, moves: true, sky: null }],
     ["rafi", "Hold on tight!", "", { on: { rafi: "cycle.drive", mina: "cycle.ride" }, moves: true }],
     ["mina", "Stop, stop!", "The bicycle stops. Mina gets off the bicycle.", { off: ["mina"], moves: false }] ] },
+  { name: "pulls", lang: "en", people: [["rafi", "Rafi"], ["mina", "Mina", true]], scenes: [
+    ["mina", "What a morning!", "Rafi pulls a rickshaw through the city street and Mina sits in the passenger seat behind him.", { on: { rafi: "rickshaw.drive", mina: "rickshaw.ride" }, moves: true }],
+    ["rafi", "Hold on.", "", { on: { rafi: "rickshaw.drive", mina: "rickshaw.ride" }, moves: true }] ] },
+  { name: "rows", lang: "en", people: [["rafi", "Rafi"], ["mina", "Mina", true]], scenes: [
+    ["mina", "The river is so quiet.", "A river. Rafi rows a small boat and Mina sits in front of him.", { on: { rafi: "boat.drive", mina: "boat.ride" }, moves: true }] ] },
+  { name: "টানে", people: [["rafi", "রাফি"], ["mina", "মিনা", true]], scenes: [
+    ["mina", "আস্তে চলো।", "শহরের রাস্তা। রাফি রিকশা টানছে আর মিনা পেছনে বসে আছে।", { on: { rafi: "rickshaw.drive", mina: "rickshaw.ride" }, moves: true }] ] },
+  { name: "টানছে", people: [["rafi", "রাফি"], ["mina", "মিনা", true]], scenes: [
+    ["mina", "একটু জোরে চালাও।", "সকাল। শহরের রাস্তা, সোনালি আলো, কালো রিকশা। রাফি সামনে থেকে টানছে, মিনা পেছনে বসে। রাফি রিকশার হ্যান্ডেল ধরে সামনে এগোয়।", { on: { rafi: "rickshaw.drive", mina: "rickshaw.ride" }, moves: true }] ] },
   { name: "bus", people: [["karim", "করিম"], ["salma", "সালমা", true]], scenes: [
     ["karim", "বাস এসে গেছে!", "বাসস্ট্যান্ড। করিম আর সালমা দাঁড়িয়ে আছে, বাস এসে থামে।", { off: ["karim", "salma"] }],
     ["salma", "ওঠো, ওঠো!", "করিম আর সালমা বাসে ওঠে।", { on: { karim: "bus.ride", salma: "bus.ride" } }],
@@ -198,6 +207,27 @@ const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.
         if (h.world?.surfaces?.some((x) => x.kind === "breaker")) ok(!(h.world.forces ?? []).some((f) => f.kind === "flow"), `${tag}: one wave, no second water`);
       });
     }
+    // ── what the story has not ended goes on, and nobody rides water that stands still
+    type Told = NonNullable<ReturnType<typeof readLedger>["scenes"][number]["world"]>;
+    const goes = (name: string, shots: string[], lang: "en" | "bn" = "en"): Told[] => readLedger(timelineOf({ name, ...(lang === "en" ? { lang } : {}), people: lang === "bn" ? [["nina", "নিনা", true], ["sam", "সাম", false]] : people, scenes: shots.map((x) => line(x)) })).scenes.map((x) => x.world as Told);
+    const rides = (w: Told, who: string) => w.end[who]?.move === "glide";
+    { const w = goes("wave goes on", ["Afternoon sea under a bright sun. Nina rides a huge wave, standing tall on her board. Sam paddles on his board behind her.", "Close shot on the sea glare. Sam looks at the wave as he paddles on his board.", "", "The beach. Waves roll in behind them. Nina stands with her board. Sam sits on the sand.", ""]);
+      for (const i of [0, 1, 2]) ok(w[i].surface?.kind === "breaker" && rides(w[i], "nina") && w[i].end.sam?.by === "belly", `scene ${i + 1}: the wave goes on, she rides it and he lies on his board (${w[i].surface?.kind} ${JSON.stringify(w[i].end)})`);
+      for (const i of [3, 4]) ok(!w[i].surface && !Object.keys(w[i].end).length, `scene ${i + 1}: on the beach nobody surfs (${w[i].surface?.kind} ${JSON.stringify(w[i].end)})`); }
+    { const w = goes("wave in Bangla", ["বিকাল, সমুদ্র। নিনা বিশাল ঢেউয়ের উপর সার্ফিং করছে।", "সাম ঢেউয়ের দিকে তাকায়।", "সমুদ্র সৈকত। নিনা বোর্ড হাতে দাঁড়িয়ে।"], "bn"); ok(w[1].surface?.kind === "breaker" && rides(w[1], "nina"), "bn: the wave goes on"); ok(!w[2].surface && !rides(w[2], "nina"), "bn: nobody surfs on the beach"); }
+    { const w = goes("the beach retold", ["Afternoon sun on bright blue water. A huge curling wave rises. Nina stands on a yellow surfboard at its face. Sam paddles behind her. Nina rides the huge wave, arms out for balance.", "Close-up over the spray. Sam paddles hard, glancing back toward Nina.", "Wide shot of warm sand in afternoon sun. Nina stands holding her yellow surfboard. Sam sits on the sand beside her.", "Nina grips her board and looks down at the sand."]);
+      ok(rides(w[1], "nina") && w[1].surface?.kind === "breaker", "the wave goes on in the close-up"); for (const i of [2, 3]) ok(!w[i].surface && !Object.keys(w[i].end).length && w[i].place?.key === "beach", `warm sand is the beach, scene ${i + 1} (${w[i].place?.key} ${w[i].surface?.kind} ${JSON.stringify(w[i].end)})`); }
+    { const w = goes("both in the river", ["নদীর পানি, ভেজা মাথা আর গোল ঢেউ। সাম আর নিনা পানিতে। সাম পানিতে হাত-পা নেড়ে ভাসতে চেষ্টা করে।", "নদীর পানি স্থির হয়। সাম আর নিনা পাশাপাশি।"], "bn"); for (const i of [0, 1]) for (const p of ["sam", "nina"]) ok(w[i].end[p]?.by === "medium", `${p} is in the river, scene ${i + 1} (${JSON.stringify(w[i].end)})`); }
+    { const w = goes("calm", ["The sea. Nina surfs a big wave.", "The wave passes and the sea is calm. Nina laughs.", ""]); for (const i of [1, 2]) ok(w[i].surface?.kind !== "breaker" && !rides(w[i], "nina"), `calm, scene ${i + 1}: nobody surfs on still water`); }
+    { const w = goes("paddleboard", ["Morning, a calm lake. Nina stands on her paddleboard. Sam swims beside her.", "Sam points at the hills."]); for (const i of [0, 1]) ok(w[i].end.nina?.by === "feet" && w[i].end.nina.move === "still" && w[i].end.sam?.by === "medium", `paddleboard, scene ${i + 1}: she stands on it, he swims, nobody surfs (${JSON.stringify(w[i].end)})`); }
+    { const w = goes("falls", ["The sea. Nina surfs a big wave.", "Nina falls into the water.", ""]); ok(!rides(w[1], "nina") && w[2].surface?.kind === "breaker" && !rides(w[2], "nina"), "who falls off the board is in the water, and the wave goes on"); }
+    const has = (w: Told, k: string) => w.forces.some((f) => f.kind === k);
+    { const w = goes("gale", ["Night, a mountain ridge. A violent wind blows. Nina leans into the wind.", "Sam shouts to her.", "The wind dies down. They sit.", ""]); ok(has(w[0], "wind") && has(w[1], "wind"), "the gale goes on"); ok(!has(w[2], "wind") && !has(w[3], "wind"), "the gale is over"); }
+    { const w = goes("current", ["A river. The current carries Nina away. Sam runs along the bank.", "Nina reaches out her hand.", "Sam pulls her out onto the bank."]); ok(has(w[1], "flow"), "the current goes on"); ok(!has(w[2], "flow"), "out of the river there is no current"); }
+    { const w = goes("fire", ["A house. The house is on fire. Nina shouts.", "Sam runs.", "The fire is put out. Nina sits."]); ok(has(w[1], "heat") && !has(w[2], "heat"), "the fire burns until it is put out"); }
+    { const w = goes("weightless", ["Inside the space station. Nina floats in zero gravity.", "Sam laughs.", "Back on Earth, a park. Nina walks."]); ok(w[1].end.nina?.by === "medium" && !w[2].end.nina, "no weight until they are back on Earth"); }
+    { const w = goes("reef", ["Under the sea, a coral reef. Nina swims. Sam swims beside her.", "Sam points at a fish.", "The beach. They walk on the sand."]); ok(w[1].around === "under" && w[2].around === "air", "under the sea until they are on the beach"); }
+    { const w = goes("slope", ["A snowy mountain. Nina skis down the slope.", "Sam shouts.", "A cabin, inside. They sit by the fire."]); ok(rides(w[1], "nina") && w[1].surface?.kind === "slope" && !rides(w[2], "nina"), "she skis until they are inside"); }
     // ── a bus shelter is no bus, a kitchen has one cooker, and the world puts on people what they need in it
     type Made = { characters: { id: string; recipe?: { garments: { what: string }[] } }[]; builds?: { id: string; what: string; parts: { label?: string }[] }[]; staging: { sets: { recipe?: { id?: string }; pieces: { id: string }[] }[]; shots: { travel?: unknown; wears?: { who: string; kind: string; on: boolean }[] }[] } };
     const make = async (name: string, scenes: Story["scenes"]) => (await runStudio({ ...timelineOf({ name, lang: "en", people, scenes }), template: "clay" }, null, { gen: 2, budgetMs: 20000 })).timeline as unknown as Made;

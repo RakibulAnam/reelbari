@@ -35,6 +35,8 @@ const USED = 11;
 const ROUNDS = 8;
 /** a thing in a hand is at most this share of the picture's height: the hands and the arm that hold it are in it too, and an arm that swings a little stays there */
 const INSERT = 0.15;
+/** a machine is held whole below this share (lensframe.ts) */
+const WHOLE = 0.38;
 const r3 = (v: number) => Math.round(v * 1000) / 1000, r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 const uniq = (l: (string | undefined)[]) => [...new Set(l.filter((x): x is string => !!x))];
 /** the word an older reader has for a size */
@@ -76,8 +78,10 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
 
   // ── what can be chosen ──
   const cands = candidatesOf(p), states: State[] = cands.flatMap((c) => (c.yaw ? ([1, -1] as const).map((side) => ({ c, side })) : [{ c, side: 1 as const }])), last = cells.length - 1;
+  /** while the world carries somebody (they swim, climb, surf, fall, are in a flood) every picture has a person in it, whatever the set-up would show */
+  const seen = (q: Cell, frame: string[]): string[] => { if (!q.f.borne.length || frame.some((w) => people.has(w))) return frame; const here = q.bodies.map((b) => b.who), w = [q.m.who, q.f.say, ...q.f.borne].find((x) => x && q.f.borne.includes(x) && here.includes(x)); return w ? [...frame, w] : frame; };
   const frameOf = (q: Cell, c: Cand, by: Carrier | undefined): string[] => {
-    const m = q.m, here = q.bodies.map((b) => b.who), who = m.who && here.includes(m.who) ? m.who : f0(q), at = (l: (string | undefined)[]) => uniq(l).filter((w) => here.includes(w) || q.f.vehicles.includes(w));
+    const m = q.m, here = q.bodies.map((b) => b.who), who = m.who && here.includes(m.who) ? m.who : f0(q), at = (l: (string | undefined)[]) => uniq(l).filter((w) => here.includes(w) || q.f.vehicles.includes(w) || q.f.machines.some((x) => x.id === w));
     if (isStrict(m)) return uniq([...m.frame!.filter((w) => w === m.thing || at([w]).length), ...here.filter((w) => m.frame!.includes(q.f.aboard[w])), ...(["est", "wide", "scale"].includes(c.size) ? here.slice(0, 7) : [])]);
     if (isEmpty(by)) return []; if (c.size === "insert") return m.thing ? [m.thing] : at([who]);
     // on a vehicle a wide or a two holds the vehicle as well; a mounted camera only its riders
@@ -92,11 +96,11 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
   const nearest = (q: Cell, who?: string) => { const me = q.bodies.find((b) => b.who === who); return me && q.bodies.filter((b) => b !== me).sort((a, b) => Math.abs(a.at[0] - me.at[0]) - Math.abs(b.at[0] - me.at[0]))[0]?.who; };
   /** what the camera is framed on */
   const boxes = (q: Cell, frame: readonly string[], bodies: readonly Box3[] = q.bodies): Box3[] => boxesOf(t, q.f, frame, bodies, q.vehicles, (q.a - q.f.from) / q.f.sec);
-  const viewOf = (q: Cell, s: State, by: Carrier | undefined, frame: string[]): CamView => ({ setup: s.c.id, why: q.m.purpose, ...(by ? { by } : {}), ...(q.m.cue ? { cue: q.m.cue } : {}), ...(q.m.must ? { must: true } : {}), frame, yaw: s.c.yaw * s.side, pitch: s.c.pitch, fov: Math.round(s.c.fov), share: s.c.size === "insert" ? Math.min(INSERT, s.c.share[1]) : s.c.share[1] });
+  const viewOf = (q: Cell, s: State, by: Carrier | undefined, frame: string[]): CamView => ({ setup: s.c.id, why: q.m.purpose, ...(by ? { by } : {}), ...(q.m.cue ? { cue: q.m.cue } : {}), ...(q.m.must ? { must: true } : {}), frame, yaw: s.c.yaw * s.side, pitch: s.c.pitch, fov: Math.round(s.c.fov), share: isStrict(q.m) && frame.some((w) => q.f.machines.some((x) => x.id === w)) ? Math.min(WHOLE, s.c.share[1]) : s.c.size === "insert" ? Math.min(INSERT, s.c.share[1]) : s.c.share[1] });
   type Geo = { sight: Sight; faults: string[]; used: Used; head: number };
   const geos = new Map<string, Geo>();
   const geo = (k: number, s: State): Geo => { const key = `${k}|${s.c.id}|${s.side}`, had = geos.get(key); if (had) return had;
-    const q = cells[k], by = carrierIn(s.c, q.m.by, !!q.m.thing, p.telling.shows), frame = frameOf(q, s.c, by), v = viewOf(q, s, by, frame), sight = sightOf(quickCam(v, boxes(q, frame), !!q.f.say), isEmpty(by) ? [] : q.bodies, v.share), who = frame[0], x: Record<string, number> = {}; for (const w of frame) if (sight.heads[w]) x[w] = sight.heads[w].x;
+    const q = cells[k], by0 = carrierIn(s.c, q.m.by, !!q.m.thing, p.telling.shows), by = isEmpty(by0) && q.f.borne.length ? "person" as const : by0, frame = seen(q, frameOf(q, s.c, by)), v = viewOf(q, s, by, frame), sight = sightOf(quickCam(v, boxes(q, frame), !!q.f.say), isEmpty(by) ? [] : q.bodies, v.share), who = frame[0], x: Record<string, number> = {}; for (const w of frame) if (sight.heads[w]) x[w] = sight.heads[w].x;
     const g: Geo = { sight, faults: faultsAt(v, sight, { speaker: q.f.say, raised: q.raised, people }), used: { c: s.c, side: s.side, ...(who ? { subject: who } : {}), x }, head: q.f.say && sight.heads[q.f.say] ? sight.heads[q.f.say].r * 2 : 0 }; geos.set(key, g); return g; };
 
   // ── what it costs ──
@@ -184,7 +188,7 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
   type Shotted = { v: CamView; faults: string[] }; let path = twice(settle(12)), views: (Shotted | null)[] = []; const plain = new Set<number>();
   const talks: number[] = [];
   const frameIt = (u: Pick, n: number): Shotted => {
-    const k = u.k, q = cells[k], s = u.s!, by = carrierIn(s.c, q.m.by, !!q.m.thing, p.telling.shows), frame = frameOf(q, s.c, by), v0 = dressed(viewOf(q, s, by, frame), q, s, n), others = q.bodies.map((b) => b.who);
+    const k = u.k, q = cells[k], s = u.s!, by0 = carrierIn(s.c, q.m.by, !!q.m.thing, p.telling.shows), by = isEmpty(by0) && q.f.borne.length ? "person" as const : by0, frame = seen(q, frameOf(q, s.c, by)), v0 = dressed(viewOf(q, s, by, frame), q, s, n), others = q.bodies.map((b) => b.who);
     if (isEmpty(by)) return { v: { ...v0, frame: [], ...(others.length && !q.f.borne.length ? { stage: { who: {}, drop: others } } : {}) }, faults: [] };
     const test = (v: CamView): string[] => { const bodies = restaged(q.bodies, v.stage), sight = sightOf(camOf(v, boxes(q, v.frame, bodies), { bubble: !!q.f.say, projection: p.projection, t: ((q.a + q.b) / 2 - q.f.from) / q.f.sec }), bodies, v.share); return faultsAt(v, sight, { speaker: q.f.say, raised: q.raised, people }); };
     let v = v0;

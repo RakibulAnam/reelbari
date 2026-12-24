@@ -273,6 +273,9 @@ const APPLIANCE = rx(/\b(?:washing|sewing|coffee|vending|answering|copy|fax|slot
 const SAYS_HOW = rx(/\b(?:wheel|leg|wing|propell|rotor|track|arm|claw|drill|sail|fl(?:y|ies|ying)|walk|div|hover|roll|swim|crawl|dig|ride|driv|pilot|jump|climb|engine)\w*|(?:চাকা|পা|ডানা|পাখা|হাত|উড়|হাঁট|ডুব|চাল|খোঁড়|চড়)\S*/i);
 /** a paper boat, a toy car, a rocket in a picture: held or hung, never boarded */
 const TOY = rx(/\b(?:toy|paper|model|miniature|cardboard|plastic|drawing of|picture of|photo of)\b[^.]{0,22}$|(?:খেলনা|কাগজের|ছবি)\S*(?=\s|$)/i);
+/** "stands on the grass beside a boat": who stands on land is aboard nothing. The words are blanked, so that every place in the text stays where it was */
+const ON_LAND = rx(/\b(?:stands?|standing|sits?|sitting|sat|stood|lies|lying|waits?|waiting|is|are) (?:\w+ )?(?:on|in) (?:the |a |its |their )?(?:\w+ ){0,2}?(?:grass|bank|river ?bank|shore|beach|sand|ground|field|mud|jetty|pier|dock|road|street|pavement|yard|steps|rocks?)\b/gi);
+const offLand = (s: string) => s.replace(ON_LAND, (m) => " ".repeat(m.length));
 type Staged = import("../../remotion/stage/types").Staging;
 /**
  * Every machine the pictures of a story name, put into the world of its shot as an assembly: `what` in the script's own words (the engine
@@ -296,7 +299,7 @@ export function machinesFor(staging: Staged, t: import("../../remotion/schema").
       const world: WorldBlock = { ...(shot.world ?? {}) }, supports = [...(world.supports ?? [])], assemblies: NonNullable<WorldBlock["assemblies"]> = []; let bare: Bare | undefined;
       for (const [k, f] of found.slice(0, 2).entries()) {
         const what = known.get(f.id) ?? f.what.replace(/^.*\b(?:an?|the|his|her|their)\s+(?=[^]*\b(?:machine|vehicle|contraption|craft|walker|digger|crawler|pod|mech)\b)/i, ""); known.set(f.id, what); const a = attrsOf(what), free = a.seats, clause = clauseAt(seen, f.at), rises = a.by === "rocket" && RISES.test(seen), on = !NEAR.test(clause) || ABOARD.test(clause);
-        const who = !free ? [] : people.filter((w) => { if (crew.includes(w)) return true; const own = clauses(seen).find((c) => named.get(w)!.some((n) => c.toLowerCase().includes(n))) ?? clause; return own === clause ? on && ABOARD.test(clause) && !(NEAR.test(clause) && !ABOARD.test(clause.slice(0, Math.max(0, f.at)))) : !NEAR.test(own) && !ELSEWHERE.test(own) && ABOARD.test(own); }).filter((w) => !supports.some((s) => s.who === w && s.by !== "feet" && s.by !== "seat")).slice(0, free);
+        const who = !free ? [] : people.filter((w) => { if (crew.includes(w)) return true; const own = clauses(seen).find((c) => named.get(w)!.some((n) => c.toLowerCase().includes(n))) ?? clause; const c0 = offLand(clause), o0 = offLand(own); return own === clause ? on && ABOARD.test(c0) && !(NEAR.test(clause) && !ABOARD.test(c0.slice(0, Math.max(0, f.at)))) : !NEAR.test(own) && !ELSEWHERE.test(own) && ABOARD.test(o0); }).filter((w) => !supports.some((s) => s.who === w && s.by !== "feet" && s.by !== "seat")).slice(0, free);
         assemblies.push({ id: f.id, what, size: a.size, parts: [], seats: [] });
         // where: under those who are on it; else behind them, far enough back to be seen whole
         const glides = a.form === "board" && a.seats > 0 && /^(?:water|snow)$/.test(a.on), long = a.size[0], back = who.length ? 0 : -(1.6 + a.size[2] * 0.6 + (a.size[1] > 5 ? a.size[1] * 1.6 : 0)), x = who.length ? 0 : (k ? -1 : 1) * (a.size[1] > 5 ? 2.4 : Math.min(2.6, 1 + long * 0.25)), goes = !rises && GOES.test(clause) && (who.length > 0 || a.arms === 0 || a.form === "man"), y0 = a.on === "air" && (goes || who.length) ? 2.2 : 0;

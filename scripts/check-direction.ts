@@ -162,7 +162,33 @@ async function studio(ok: (y: boolean, x: string) => void, only?: string): Promi
   console.log(`through the studio: ${keys} camera keys, each compared as planned, as saved and as drawn`);
 }
 
+/** While the world carries somebody every picture has a person in it, in every style and set-up; and what leaves the ground, or what the words point at while it moves, is held */
+async function carried(ok: (y: boolean, x: string) => void, only?: string): Promise<void> {
+  const { runStudio } = await import("../src/lib/studio"), two: Script["people"] = [["nina", "Nina", true], ["sam", "Sam"]], quiet = [console.warn, console.info, console.error];
+  const say = (shots: string[], lines: string[] = []): Row[] => shots.map((x, i): Row => [i % 2 ? "sam" : "nina", lines[i] ?? "Do not let go now, we are nearly there.", x]), S: (Script & { holds?: RegExp })[] = [
+    { name: "swim", lang: "en", people: two, scenes: say(["Under the sea, a coral reef. Nina swims. Sam swims beside her.", "Sam points at a fish.", "They swim on."]) },
+    { name: "climb", lang: "en", people: two, scenes: say(["Morning, a cliff. Nina climbs the cliff. Sam climbs the cliff behind her.", "", "Nina looks down."]) },
+    { name: "float", lang: "en", people: two, scenes: say(["Inside the space station. Nina floats in zero gravity. Sam floats beside her.", "", "Sam laughs."]) },
+    { name: "surf", lang: "en", people: two, scenes: say(["Afternoon, the sea. Nina surfs a huge wave. Sam paddles behind her on his board.", "", "Sam looks at the wave."]) },
+    { name: "flood", people: [["nina", "নিনা", true], ["sam", "সাম"]], scenes: say(["গ্রামের রাস্তা। বন্যার পানি হু হু করে ঢুকছে। নিনা আর সাম দাঁড়িয়ে আছে।", "সাম চিৎকার করে।"], ["পানি আসছে, দৌড়াও!", "হাত ধরো, ছেড়ো না!"]) },
+    { name: "fall", lang: "en", people: two, scenes: say(["High in the sky. Nina falls through the air. Sam falls beside her.", ""]) },
+    { name: "launch", lang: "en", people: two, scenes: say(["Day, a launch pad. A tall rocket stands on the pad. Nina and Sam watch from far away.", "The rocket lifts off into the sky."], ["Is it ready?", "Three, two, one, there it goes!"]), holds: /rocket/ },
+    { name: "pointed", lang: "en", people: two, scenes: say(["Morning, a street. Sam pulls a rickshaw and Nina sits behind him."], ["Look at it go, there it goes!"]), holds: /rickshaw/ },
+  ]; let n = 0;
+  for (const id of STYLES.filter((x) => !only || x === only)) for (const s of S) {
+    console.warn = console.info = console.error = () => undefined; let t: SceneTimeline; try { t = (await runStudio(timelineOf(s, id), null, { gen: 2, budgetMs: 20000 })).timeline; } finally { [console.warn, console.info, console.error] = quiet; }
+    const st = t.staging as Staging, facts = factsOf(t, st), who = new Set(s.people.map((x) => x[0])), tag = `${id}/${s.name}`; let held = 0;
+    if (!s.holds) ok(facts.some((f) => f.borne.length > 0), `${tag}: the world carries nobody`);
+    st.shots.forEach((sh, i) => { const f = facts[i]; for (const k of sh.cam) { const v = k.lens; if (!v || v.skip) continue; n++;
+      if (f.borne.length) { ok(v.frame.some((w) => who.has(w)) && !isEmpty(v.by), `${tag}: scene ${i + 1} ${v.setup}: nobody is in the picture while the world carries ${f.borne}`); ok(!(v.stage?.drop ?? []).some((w) => f.borne.includes(w)), `${tag}: scene ${i + 1} ${v.setup}: ${v.stage?.drop} left out`); }
+      if (s.holds && i === s.scenes.length - 1) { held++; ok(v.frame.some((w) => s.holds!.test(w)) && v.share < 0.43, `${tag}: ${v.setup} [${v.frame}] ${v.share} does not hold what the words point at (from ${k.t})`); } } });
+    if (s.holds) ok(held > 0, `${tag}: no picture`);
+  }
+  console.log(`carried by the world, or pointed at: ${n} pictures`);
+}
+
 async function main(): Promise<void> {
+  if (process.argv[2] === "carried") { const wrong: string[] = []; await carried((y, x) => { if (!y) wrong.push(x); }, process.argv[3]); console.log(wrong.length ? `${wrong.length} wrong:\n${wrong.join("\n")}` : "all right"); process.exitCode = wrong.length ? 1 : 0; return; }
   const [only, onlyStyle] = process.argv.slice(2), bad: string[] = [], say = (x: string) => bad.push(x); let checks = 0; const ok = (y: boolean, x: string) => { checks++; if (!y) say(x); };
   // before anything is planned: each director can show every purpose in two ways at least
   const PURPOSES = ["hook", "place", "deed", "talk", "listen", "look", "turn", "contact", "thing", "scale", "crowd", "ride", "result", "close-out"] as const;
@@ -171,7 +197,7 @@ async function main(): Promise<void> {
     for (const [what, sh] of [["sizes", p.sizes], ["angles", p.angles], ["moves", p.moves], ["joins", p.joins]] as const) { const sum = Object.values(sh).reduce((a: number, b) => a + (b ?? 0), 0); ok(Math.abs(sum - 100) <= 2, `${id}: ${what} add up to ${sum}`); }
     for (const x of Object.keys(p.moves)) ok(!p.never.includes(x), `${id}: moves with ${x}, which he never does`); }
   ok(new Set(SETUPS.map((s) => s.id)).size === SETUPS.length, "two set-ups with one id");
-  if (!only) { await nonsense(ok); await studio(ok, onlyStyle); }
+  if (!only) { await nonsense(ok); await studio(ok, onlyStyle); await carried(ok, onlyStyle); }
   console.log("style            set-ups/30s  shown/30s  alike   plain  own   move    worst script");
   for (const id of STYLES.filter((x) => !onlyStyle || x === onlyStyle)) {
     const p = DIRECTORS[id], cands = candidatesOf(p), flat = isFlat(p.projection), sums = { cuts: 0, alike: 0, keys: 0, plain: 0, sec: 0, shown: 0, own: 0, move: 0 }; let least = Infinity, worst = ""; const sizes: Record<string, number> = {}, angles: Record<string, number> = {};
