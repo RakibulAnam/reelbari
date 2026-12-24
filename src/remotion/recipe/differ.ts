@@ -1,4 +1,4 @@
-import { bodyOf } from "./body";
+import { bodyOf, fallsTo } from "./body";
 import { bodyFor, isHuman, whoIs, type BodyStyle, type CastWords } from "./build";
 import { clamp } from "./math";
 import { colourGap, coloursApart, mainColour, repairRecipe } from "./repair";
@@ -53,7 +53,7 @@ const nouns = (s: string) => new Set(s.toLowerCase().split(/[^a-z\u0980-\u09ff]+
 
 /** how somebody's clothes change their outline: how far down each piece hangs, how wide, and whether the arms are bare */
 function clothesOf(r: Recipe): number[] {
-  const low = (slots: string[]) => Math.max(0, ...r.garments.filter((g) => slots.includes(g.slot)).map((g) => g.length)), falls = r.garments.some((g) => (g.slot === "bottom" || g.slot === "full") && (g.shape === "wrap" || g.shape === "flared"));
+  const low = (slots: string[]) => Math.max(0, ...r.garments.filter((g) => slots.includes(g.slot)).map((g) => (g.slot === "top" || g.slot === "outer" ? fallsTo(g) : g.length))), falls = r.garments.some((g) => (g.slot === "bottom" || g.slot === "full") && (g.shape === "wrap" || g.shape === "flared"));
   const upper = r.garments.find((g) => ["outer", "top", "full"].includes(g.slot)), sleeve = upper?.sleeve ?? (/vest|sleeveless|tank/i.test(upper?.what ?? "") ? 0 : /t-shirt|blouse|frock|half/i.test(upper?.what ?? "") ? 0.35 : 1);
   return [low(["bottom", "full"]), low(["top", "outer"]), falls ? 1 : 0, sleeve * 0.6, r.garments.some((g) => g.slot === "drape" || (g.slot === "outer" && g.shape === "cape")) ? 1 : 0];
 }
@@ -126,7 +126,7 @@ const GENTLE: typeof CHANGES = [
   // half the sleeve, or all of it
   (r) => { const g = r.garments.find((q) => q.slot === "top" && !/blouse|vest/i.test(q.what)); if (!g || r.garments.some((q) => q.slot === "full" || q.slot === "outer")) return false; g.sleeve = (g.sleeve ?? 1) > 0.5 ? 0.35 : 1; return true; },
   // a shirt worn long, or tucked in
-  (r, o) => { const g = r.garments.find((q) => q.slot === "top" && !/blouse/i.test(q.what)); if (!g || r.garments.some((q) => q.slot === "full")) return false; const long = Math.max(0, ...o.garments.filter((q) => q.slot === "top").map((q) => q.length)) < 0.2; g.length = long ? 0.32 : 0; g.shape = long ? "loose" : "fitted"; return true; },
+  (r, o) => { const g = r.garments.find((q) => q.slot === "top" && !/blouse/i.test(q.what)); if (!g || r.garments.some((q) => q.slot === "full")) return false; const long = Math.max(0, ...o.garments.filter((q) => q.slot === "top").map(fallsTo)) < 0.2; /* (over shorts nobody wears a long one; and only a shirt that is called long hangs below the hip, body.ts) */ if (long && r.garments.some((q) => q.slot === "bottom" && q.length < 0.6)) return false; g.length = long ? 0.32 : 0; g.shape = long ? "loose" : "fitted"; g.what = `${long ? "long " : ""}${g.what.replace(/^long /, "")}`; return true; },
   MOUSTACHED,
   (r) => { const best = SPARE_TOPS.find((c) => colourGap(c, mainColour(r)) > 40); const g = r.garments.find((q) => q.color === mainColour(r)); if (!best || !g) return false; g.color = best; return true; },
 ];

@@ -77,7 +77,7 @@ function lump(part: Part, rest: Frame, boneAt: (n: string) => number, look: Look
   // the ends are closed with a low dome, so a cut limb or a hem never shows a hole
   if (!open) for (const [r, s] of [[0, -1], [n - 1, 1]] as const) {
     const ring = rings[r ? N - 1 : 0]; if (ring.rx < 0.002) continue;
-    const m = mid[r ? N - 1 : 0], ax = mid[r ? N - 1 : 0], bx = mid[r ? N - 2 : 1], d = [ax[0] - bx[0], ax[1] - bx[1], ax[2] - bx[2]], l = Math.hypot(...d) || 1, /* (a belt is a band, not a plate: its ends stay flat) */ up = total < Math.min(ring.rx, ring.rz) * 0.5 ? 0 : Math.min(ring.rx, ring.rz) * 0.28, b = boneAt(ring.bone);
+    const m = mid[r ? N - 1 : 0], ax = mid[r ? N - 1 : 0], bx = mid[r ? N - 2 : 1], d = [ax[0] - bx[0], ax[1] - bx[1], ax[2] - bx[2]], l = Math.hypot(...d) || 1, /* (a belt is a band, not a plate: its ends stay flat) */ up = total < Math.min(ring.rx, ring.rz) * 0.5 ? 0 : Math.min(ring.rx, ring.rz) * (/* (a leg's cloth is open below: bulging out it would lie over a bent knee) */ s > 0 && /^(?:leg-cloth|sleeve)$/.test(part.what) ? -0.1 : 0.28), b = boneAt(ring.bone);
     const c = push([m[0] + (d[0] / l) * up, m[1] + (d[1] / l) * up, m[2] + (d[2] / l) * up], b, b, 0, 0, v(lens[r ? N - 1 : 0]));
     for (let a = 0; a < K; a++) idx.push(...(s < 0 ? [c, r * cols + a + 1, r * cols + a] : [c, r * cols + a, r * cols + a + 1]));
   }
@@ -125,19 +125,22 @@ function undressed(ls: Lump[]): Lump[] {
  */
 export function layered(b: Body, parts: Part[]): Part[] {
   const loft = (p: Part): Ring[] => (p.shape.kind === "loft" ? p.shape.rings : []), whole = (p: Part) => loft(p).length > 1 && !loft(p).some((r) => r.arc), low = (p: Part) => Math.min(...loft(p).map((r) => rank(b, r)));
-  const hips = parts.filter((p) => p.what === "leg-cloth" && whole(p) && loft(p).every((r) => /^s\d/.test(r.bone))), m = Math.max(0.016, 0.012 * b.H);
+  const hips = parts.filter((p) => p.what === "leg-cloth" && whole(p) && loft(p).every((r) => /^s\d/.test(r.bone))), m0 = Math.max(0.016, 0.012 * b.H);
   const table = (list: Part[], f: (r: Ring) => number) => { const rows = list.map((p) => loft(p).map((r) => [rank(b, r), f(r)] as const).sort((x, y) => x[0] - y[0])); return (y: number): number => Math.max(0, ...rows.map((q) => { if (y < q[0][0] || y > q[q.length - 1][0]) return 0; let i = 0; while (i < q.length - 2 && q[i + 1][0] < y) i++; const t = (y - q[i][0]) / (q[i + 1][0] - q[i][0] || 1); return q[i][1] + (q[i + 1][1] - q[i][1]) * t; })); };
   let out = parts;
   if (hips.length) {
     const top = Math.max(...hips.flatMap((p) => loft(p).map((r) => rank(b, r)))), foot = Math.min(...hips.map(low)), X = table(hips, (r) => Math.abs(r.cx ?? 0) + r.rx), F = table(hips, (r) => r.rz + (r.cz ?? 0)), B = table(hips, (r) => r.rz - (r.cz ?? 0));
     // (and what is under it is drawn in a little, so that the flat sides of a coarse cut do not reach through)
     const over = (p: Part) => p.what === "garment" && p.group === "torso" && whole(p) && low(p) <= foot - 0.02, hid = parts.some((p) => over(p) && !hips.some((h) => h.of?.i === p.of?.i));
+    // a shirt that ends at the hip lies over the waistband too: let out over it, and the band drawn in as far as the shirt hides it
+    const short = (p: Part) => p.what === "garment" && p.group === "torso" && loft(p).length > 1 && loft(p).every((r) => /^s\d/.test(r.bone)) && low(p) < top - 0.15 && !hips.some((h) => h.of?.i === p.of?.i), tops = hid ? [] : parts.filter(short), edgeOf = tops.length ? Math.min(...tops.map(low)) + 0.05 : Infinity;
     out = parts.map((p) => {
+      if (hips.includes(p) && edgeOf < Infinity) return { ...p, shape: { kind: "loft", rings: loft(p).map((r) => { const k = 1 - 0.1 * Math.max(0, Math.min(1, (rank(b, r) - edgeOf) / 0.05)); return { ...r, rx: r.rx * k, rz: r.rz * k, ...(r.cx ? { cx: r.cx * k } : {}), ...(r.cz ? { cz: r.cz * k } : {}) }; }) } } as Part;
       if (hid && hips.includes(p)) return { ...p, shape: { kind: "loft", rings: loft(p).map((r) => ({ ...r, rx: r.rx * 0.88, rz: r.rz * 0.88, ...(r.cx ? { cx: r.cx * 0.88 } : {}), ...(r.cz ? { cz: r.cz * 0.88 } : {}) })) } } as Part;
       // (so is the top of each trouser leg, which a step pushes forward against the shirt)
       if (hid && p.what === "leg-cloth" && loft(p).length > 3 && loft(p).every((r) => /^leg\d+\./.test(r.bone))) { const top3 = loft(p).filter((r) => /\.0$/.test(r.bone)).length * 0.45; return { ...p, shape: { kind: "loft", rings: loft(p).map((r, i) => { const k = i < top3 ? 0.84 : Math.min(1, 0.84 + (i - top3) * 0.08); return { ...r, rx: r.rx * k, rz: r.rz * k }; }) } } as Part; }
-      if (!over(p) || hips.some((h) => h.of?.i === p.of?.i)) return p;
-      const need = (r: Ring, y: number) => ({ x: Math.max(0, X(y) + m - r.rx), f: Math.max(0, F(y) + m - r.rz - (r.cz ?? 0)), b: Math.max(0, B(y) + m - r.rz + (r.cz ?? 0)) }), near = [...loft(p)].filter((r) => rank(b, r) <= top).sort((q, r) => rank(b, r) - rank(b, q))[0], edge = near ? need(near, rank(b, near)) : { x: 0, f: 0, b: 0 };
+      if (!(over(p) || short(p)) || hips.some((h) => h.of?.i === p.of?.i)) return p;
+      /* (the hips under a short one are drawn in, so it need not stand off them) */ const m = short(p) ? (p.layer === 2 ? 0.011 : 0.003) * b.H : m0, need = (r: Ring, y: number) => ({ x: Math.max(0, X(y) + m - r.rx), f: Math.max(0, F(y) + m - r.rz - (r.cz ?? 0)), b: Math.max(0, B(y) + m - r.rz + (r.cz ?? 0)) }), near = [...loft(p)].filter((r) => rank(b, r) <= top).sort((q, r) => rank(b, r) - rank(b, q))[0], edge = near ? need(near, rank(b, near)) : { x: 0, f: 0, b: 0 };
       // (its skirt hangs on bones that swing: down to the seat of the trousers it sits on the hips, or a step pulls it in and they come through)
       const all = loft(p), i = all.findIndex((r) => /^k/.test(r.bone)), up = all[i - 1], dn = all[i], at = Math.max(foot, -0.06), own = i > 0 && /^s0/.test(up.bone) && rank(b, dn) < at - 0.03 && rank(b, up) > at + 0.03 ? [...all.slice(0, i), (() => { const t = (rank(b, up) - at) / (rank(b, up) - rank(b, dn)), mix = (k: "rx" | "rz" | "cx" | "cz") => (up[k] ?? 0) + ((dn[k] ?? 0) - (up[k] ?? 0)) * t; return { ...up, y: at * b.spine.n * b.spine.seg, rx: mix("rx"), rz: mix("rz"), cx: mix("cx"), cz: mix("cz") }; })(), ...all.slice(i)] : all;
       return { ...p, shape: { kind: "loft", rings: own.map((r) => { const y = rank(b, r), u = Math.max(0, 1 - (y - top) / 0.26), k = y <= top ? 1 : u * u * (3 - 2 * u), e = y <= top ? need(r, y) : edge; return { ...r, rx: r.rx + e.x * k, rz: r.rz + ((e.f + e.b) / 2) * k, cz: (r.cz ?? 0) + ((e.f - e.b) / 2) * k }; }) } } as Part;
@@ -185,10 +188,10 @@ export function inOnePiece(parts: Part[]): Part[] {
 }
 
 /** the same points as two meshes, the skirt apart, so that a seated one can be put away and pressed anew (lap3.ts) */
-function parted(g: THREE.BufferGeometry, names: string[], split: boolean): { g: THREE.BufferGeometry; hang?: THREE.BufferGeometry; rest?: THREE.BufferGeometry } {
+function parted(g: THREE.BufferGeometry, names: string[], split: boolean, seat = -Infinity): { g: THREE.BufferGeometry; hang?: THREE.BufferGeometry; rest?: THREE.BufferGeometry } {
   if (!split || !names.includes("k0")) return { g };
-  const si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), n = g.index ? g.index.count : si.count, own = (v: number) => names[sw.getX(v) >= 0.5 ? si.getX(v) : si.getY(v)][0] === "k", a: number[] = [], b: number[] = [];
-  for (let i = 0; i < n; i += 3) { const t = [0, 1, 2].map((k) => (g.index ? g.index.getX(i + k) : i + k)); (t.every(own) ? a : b).push(...t); }
+  const si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), n = g.index ? g.index.count : si.count, py = g.getAttribute("position"), /* (the ring of the seat under the hip belongs to the hanging part too) */ own = (v: number) => (names[si.getX(v)] === "s0" && py.getY(v) < seat) || (sw.getX(v) > 0.02 && names[si.getX(v)][0] === "k") || (sw.getY(v) > 0.02 && names[si.getY(v)][0] === "k"), a: number[] = [], b: number[] = [];
+  for (let i = 0; i < n; i += 3) { const t = [0, 1, 2].map((k) => (g.index ? g.index.getX(i + k) : i + k)); /* (what joins the seat to the first hanging ring goes with it: left behind it would be a rag round the waist) */ (t.some(own) ? a : b).push(...t); }
   if (!a.length) return { g };
   const part = (idx: number[]) => { const q = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(g.attributes)) q.setAttribute(k, v); q.setIndex(idx); return q; };
   return { g, hang: part(a), rest: part(b) };
@@ -227,7 +230,7 @@ function sculpt(body: Body, look: Look3): Sculpt {
     g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(N, 3)); g.setAttribute("color", new THREE.BufferAttribute(C, 3));
     g.setAttribute("aCol2", new THREE.BufferAttribute(D, 3)); g.setAttribute("aPat", new THREE.BufferAttribute(T, 3)); g.setAttribute("skinIndex", new THREE.BufferAttribute(SI, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(SW, 4)); g.setIndex(new THREE.BufferAttribute(I, 1));
     let seed = 0; for (const ch of body.key) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-    return { key, of: lumps[list[0]].part.of && key[0] !== "b" ? lumps[list[0]].part.of : undefined, gloss: key.endsWith("1"), ...parted(look.finish(g, { size: HAND, kind: "body", seed }), names, key.startsWith("body|0")) };
+    return { key, of: lumps[list[0]].part.of && key[0] !== "b" ? lumps[list[0]].part.of : undefined, gloss: key.endsWith("1"), ...parted(look.finish(g, { size: HAND, kind: "body", seed }), names, key.startsWith("body|0"), (rest.bones.s0?.p[1] ?? 0) - 0.01 * body.H) };
   });
   const out = { parts, geos, names, inverse: names.map((n) => mat4(rest.bones[n]).invert()) };
   // enough for a cast and its crowd; a reel in the editor that changes its people for hours must not fill the card

@@ -114,11 +114,19 @@ export type Body = {
 // ───────────── words a designer may use, read where a shape needs them ─────────────
 const has = (s: string, re: RegExp) => re.test(s.toLowerCase());
 export const W = {
-  trousers: /trouser|pant|jean|short|pajama|pyjama|salwar|churidar|legging|overall|space ?suit|jumpsuit|dungaree|boiler|armou?r|suit|breeches|hose|coverall/,
-  skirt: /skirt|lungi|sari|saree|dhoti|gown|dress|robe|frock|kilt|kameez|abaya|burqa|borka|cassock|kimono|petticoat|tunic|panjabi|kurta|thobe|sarong|cloak/,
+  trousers: /trouser|pant(?!her)|jean|shorts|\bshort\b|trunks|bermuda|capri|slacks|chino|jogger|culotte|knickers|প্যান্ট|পায়জামা|পাজামা|সালোয়ার|সালোয়ার|ট্রাউজার|জিন্স|শর্টস|pajama|pyjama|salwar|churidar|legging|overall|space ?suit|jumpsuit|dungaree|boiler|armou?r|suit|breeches|hose|coverall/,
+  skirt: /skirt|lungi|sari|saree|dhoti|gown|dress|robe|frock|kilt|kameez|abaya|burqa|borka|cassock|kimono|petticoat|tunic|panjabi|kurta|thobe|sarong|cloak|lehenga|ghagra|mekhela|লুঙ্গি|শাড়ি|শাড়ি|ধুতি|কামিজ|পাঞ্জাবি|পাঞ্জাবী|কুর্তা|ফ্রক|গাউন|স্কার্ট|বোরকা/,
+  /** a top cut long enough to hang round the legs, whatever number came with it; every other shirt ends at the hip */
+  hangs: /\blong\b(?![- ]?sleeve)|(?:^|[^t])coat|night ?shirt|poncho|apron|sherwani|achkan|লম্বা|শেরওয়ানি/, /** ends at the hip however long it is said to be */ hip: /shirt(?! ?dress)|\btee\b|jersey|hoodie|sweater|sweat ?top|pullover|jumper|jacket|blazer|cardigan|waistcoat|vest|\bpolo\b|\btank\b|singlet|blouse|crop|genji|শার্ট|গেঞ্জি|জ্যাকেট|সোয়েটার|হুডি|ব্লাউজ/,
   noSleeve: /vest|sleeveless|tank|apron|waistcoat|gilet|bodice|corset|halter|strap|dungaree|overall|toga|sari|saree/,
   shortSleeve: /t-?shirt|tee\b|short|blouse|frock|polo|jersey|uniform/,
 };
+/**
+ * How far down the legs a top goes. Only a garment that is made to hang does: a kameez, a panjabi, a frock, a long coat. A T-shirt,
+ * a shirt, a jacket end at the hip on the trunk's own bones, however long they are said to be (or if nobody said it): on the bones
+ * of a skirt they would open like one with every step and lie over the legs like a blanket when their wearer sits.
+ */
+export const fallsTo = (g: Garment): number => (g.slot === "full" || (has(g.what, W.skirt) && !has(g.what, /dress shirt/)) || has(g.what, W.hangs) ? g.length : has(g.what, W.hip) || g.length < 0.4 ? Math.min(g.length, 0.1) : g.length);
 const PROFILE: Record<Recipe["torso"]["shape"], [number, number, number, number]> = {
   pear: [1.12, 1.04, 0.78, 0.56], barrel: [0.86, 1.06, 1.05, 0.8], triangle: [0.58, 0.68, 0.98, 1.12], stick: [0.86, 0.8, 0.82, 0.86],
   ball: [0.8, 1.08, 1.06, 0.72], cone: [1.2, 0.95, 0.66, 0.44], box: [1, 1, 1, 1], bean: [0.98, 0.9, 0.98, 0.84],
@@ -494,7 +502,7 @@ function build(r: Recipe, key: string): Body {
   const falls = (use: "arm" | "leg", pad: number, k: number, flare: number) => (t: number) => { const mid = V!.limb(use, 0.5), q = V!.limb(use, t); return Math.max(pad, t > 0.5 ? Math.max(mid.rx * k - q.rx, mid.rz * k * 0.94 - q.rz) : 0) + flare * 0.05 * H * t; };
   const hatLine = clamp(Math.max(eyeTop + 0.02 * h, 0.4 * h), 0, 0.72 * h);
   // what is worn over something else is put on after it, whichever the list names first: a long shirt over its lungi, the wrap of a sari over the blouse
-  const over = (g: Garment) => (isSari(g) ? 2 : (g.slot === "top" || g.slot === "full") && g.length > 0.12 ? 1 : 0), wrapsLow = G0.some((g) => g.slot === "bottom" && has(g.what, W.skirt) && !has(g.what, W.trousers));
+  const over = (g: Garment) => (isSari(g) ? 2 : (g.slot === "top" || g.slot === "full") && (V ? fallsTo(g) : g.length) > 0.12 ? 1 : 0), wrapsLow = G0.some((g) => g.slot === "bottom" && has(g.what, W.skirt) && !has(g.what, W.trousers));
   [...G0.keys()].sort((a, b) => over(G0[a]) - over(G0[b])).forEach((i) => {
     const g = G0[i], of = { list: "garments" as const, i }, what = g.what, loose = { fitted: 0.012, loose: 0.03, tube: 0.022, flared: 0.03, wrap: 0.034, cape: 0.04, brimmed: 0.03, cap: 0.02, cone: 0.03, band: 0.02, shell: 0.05 }[g.shape] * H * (0.5 + Math.min(1, RX / (0.14 * H)) * 0.5) * ease + (V && g.slot !== "bottom" ? 0.004 * H * ease : 0);
     const cloth = (shape: Shape, o: Partial<Part> = {}) => put({ what: "garment", group: "torso", mat: "cloth", color: g.color, color2: g.color2, pattern: g.pattern === "none" ? undefined : g.pattern, layer: 1, shape, of, ...o });
@@ -539,10 +547,10 @@ function build(r: Recipe, key: string): Body {
     const legsIn = (long: number, pad: number) => {
       if (V) {
         // under a shirt that hangs over them trousers end lower, or their band would show through it
-        const tucked = !G0.some((q) => (q.slot === "top" || q.slot === "full") && !(q.shape === "fitted" && q.length < 0.08) && !has(q.what, /blouse|crop/));
+        const tucked = !G0.some((q) => (q.slot === "top" || q.slot === "full") && !(q.shape === "fitted" && (V ? fallsTo(q) : q.length) < 0.08) && !has(q.what, /blouse|crop/));
         for (const l of limbs) if (l.use === "leg") {
           cloth({ kind: "loft", rings: V.hipSide(l.side, tucked ? 0.6 : 0.56, pad, spot) }, { what: "leg-cloth", group: l.id });
-          cloth({ kind: "loft", rings: V.tube(l.id, "leg", 0, Math.min(0.955, long), falls("leg", pad, g.shape === "fitted" ? 0.8 : 1, g.flare > 0.16 ? g.flare : 0)) }, { what: "leg-cloth", group: l.id });
+          cloth({ kind: "loft", rings: V.tube(l.id, "leg", 0, Math.min(0.955, long), falls("leg", pad, g.shape === "fitted" ? 0.8 : 1, /* (shorts end on the thigh: cut wide there they stand off a leaning or a running leg like a skirt) */ long < 0.62 ? Math.min(g.flare, 0.2) : g.flare > 0.16 ? g.flare : 0)) }, { what: "leg-cloth", group: l.id });
         }
         return;
       }
@@ -553,7 +561,7 @@ function build(r: Recipe, key: string): Body {
         cloth({ kind: "loft", rings }, { what: "leg-cloth", group: l.id });
       }
     };
-    const asTrousers = has(what, W.trousers) && !has(what, /skirt|lungi|dress/) ? true : has(what, W.skirt) ? false : g.shape === "fitted" || g.shape === "loose" || g.shape === "tube";
+    const asTrousers = has(what, W.trousers) && !has(what, /skirt|lungi|dress/) ? true : has(what, W.skirt) ? false : g.shape !== "wrap" && g.shape !== "cape";
     if (g.slot === "top" || g.slot === "full" || g.slot === "outer") {
       const outer = g.slot === "outer", /* (where the neck of it lies on a real body: under the throat, lower for a vest or a blouse) */ collar = outer ? 0.97 : has(what, W.noSleeve) || has(what, /blouse|frock|kameez/) ? 0.92 : 0.955, pad = loose * (outer ? 1.9 : 1) + (wrapsLow && over(g) === 1 ? 0.016 * H : 0), layer: Part["layer"] = outer ? 2 : 1;
       if (g.shape === "cape" || has(what, /\bcape\b|cloak/)) {
@@ -564,10 +572,10 @@ function build(r: Recipe, key: string): Body {
       } else if (!wrapUp) cloth({ kind: "loft", rings: around(0.2, 0.86, () => pad, form === "bird" ? {} : {}) }, { layer });
       else if (outer && !onBody) {
         // an open coat: two panels with the front between them, then the tails
-        for (const [a, b] of [[24, 182], [178, 336]] as [number, number][]) { if (V && g.length > 0.1) { hang(g.length * 0.9, pad, {}, [a, b], collar, (rings) => cloth({ kind: "loft", rings }, { layer })); continue; } cloth({ kind: "loft", rings: around(V ? V.low : -0.02, V ? collar : 1.03, () => pad, { arc: [a, b] }) }, { layer }); if (g.length > 0.15) hang(g.length, pad, { layer }, [a, b]); }
+        for (const [a, b] of [[24, 182], [178, 336]] as [number, number][]) { if (V && fallsTo(g) > 0.1) { hang(g.length * 0.9, pad, {}, [a, b], collar, (rings) => cloth({ kind: "loft", rings }, { layer })); continue; } cloth({ kind: "loft", rings: around(V ? V.low : -0.02, V ? collar : 1.03, () => pad, { arc: [a, b] }) }, { layer }); if ((V ? fallsTo(g) : g.length) > 0.15) hang(g.length, pad, { layer }, [a, b]); }
         sleeves(pad * (V ? 0.45 : 0.7), layer, 0.96);
       } else {
-        const long = g.length, top = g.slot === "top" && has(what, /blouse|crop/) ? (V ? 0.12 : 0.2) : V ? (g.shape === "fitted" && long < 0.08 && g.slot === "top" ? V.waist - 0.1 : V.low) : -0.06;
+        const long = (V ? fallsTo(g) : g.length), top = g.slot === "top" && has(what, /blouse|crop/) ? (V ? 0.12 : 0.2) : V ? (g.shape === "fitted" && long < 0.08 && g.slot === "top" ? V.waist - 0.1 : V.low) : -0.06;
         // (on a real body a long shirt or a frock is one piece of cloth from the shoulders to the hem, so no seam is seen at the hips)
         const whole = V && !wrapOf(g) && long > 0.12 && top < 0 && !(g.slot === "full" && asTrousers); if (whole) hang(g.slot === "full" ? Math.max(0.35, long) : long * 0.9, pad, {}, undefined, collar, (rings) => cloth({ kind: "loft", rings }, { layer }));
         else if (!(V && wrapOf(g))) cloth({ kind: "loft", rings: around(onBody ? 0 : top, onBody ? 0.3 : wrapOf(g) ? 0.44 : V ? collar : 1.05, () => pad) }, { layer });

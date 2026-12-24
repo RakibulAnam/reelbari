@@ -139,7 +139,7 @@ function facing(shape: Shape, f: Frame, v: View): number | null {
 const GONE = -0.45;
 /** Everything a frame shows, group by group from the back to the front; within a group from the skin outwards. The face goes on the "head" group (or "torso" when the body is the head). */
 export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
-  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright", /* (on a chair too the cloth lies over the thighs and falls from the knees) */ lap = lapped(f) || (up && !!b.recipe.build && !!b.skirt.len && f.post === "sit" && f.settle > 0.5), real = !!v.real && up;
+  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright", /* (on a chair too the cloth lies over the thighs and falls from the knees; whoever lies has it along the legs, not blown up round them) */ lap = lapped(f) || (up && !!b.recipe.build && !!b.skirt.len && (f.post === "sit" || f.post === "lie") && f.settle > 0.5), real = !!v.real && up;
   // which part lies over which is asked level with the body: from high above, the top of a hanging arm is nearer to the lens than the chest beside it and still not before it
   const o: View = real && f.post !== "lie" ? { yaw: v.yaw } : v, far = new Set<Piece>();
   // from behind the neck stands before the chin: the skull ends at the nape there
