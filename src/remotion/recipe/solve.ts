@@ -70,6 +70,8 @@ export type Acting = {
   life?: { /** 0..1 how much of its stretch an arm may use now: it grows and shrinks over a few frames */ grow?: number; /** faces of the people beside them, in the picture (x the way this body faces, y up, from its spot): its hands keep out of them */ faces?: { x: number; y: number; r: number }[]; x: number; z: number; dip: number; roll: number; turn: number; front: number; side?: number; /** hands held clear of the body: out, up and forward from the shoulder in arm lengths */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next */ strike?: { from: Pose; to: Pose; k: number; /** how much of `to` the pose already has, when it is not told by k */ e?: number }; /** which hand an act is done with is settled by the act, on the way down from it too */ hand?: { by: Pose; k: number }; /** the arms in the frames around this one, the middle one now */ near?: { armN: [number, number]; armF: [number, number] }[]; /** a style's own walk, as shares of this body's: how long a step, how much up and down, how much swing of the arms */ gait?: { step?: number; bob?: number; arms?: number }; /** 0..1 no breath and no sway: a drawing that is held */ still?: number };
   /** off the ground by this much */
   lift?: number;
+  /** only where the body is, for whoever measures: the hanging cloth is not worked out */
+  bare?: true;
   /** hands on named places of a body, this one's own (another's: that point as a P3, from marks.ts markAt): they win over the pose's angles. Only for a body made for a style */
   touches?: Touch[];
   /** post "free": a body carried by water, air, a rope or its hands (marks.ts freeOf makes it from the world's numbers) */
@@ -307,7 +309,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const freeLimb = (l: Limb, from: P3, A: readonly number[], to: P3 | null | undefined, round: number, most: number): P3[] => {
     const [p1, q1] = l.seg, s = l.side || 1, d0 = boneWay(A[0], s, round, 0.06), mid = add(from, mul(d0, p1)), end = add(mid, mul(boneWay(A[1], s, round, 0.03), q1)), hold = to && T ? T.back(holdFor(l, to)) : null, over2 = into0 ? 0 : past(l), pole = sub(mid, mix3(from, end, 0.5)); let goal = hold;
     // (on hands and knees: what is nearly on the ground is on it)
-    if (!goal && T && fr!.ground !== undefined) { const w = T.at(end), y = -fr!.ground + l.end * 0.55; if (Math.abs(w[1] - y) < 0.16 * H || w[1] < y) goal = T.back([w[0], y, w[2]]); }
+    if (!goal && T && fr!.ground !== undefined) { const w = T.at(end), y = -fr!.ground + l.end * 0.55; const up = (w[1] - y) / H; /* (it lets go of the floor little by little: no jump of the hand) */ if (up < 0.42) goal = T.back([w[0], y + Math.max(0, (up - 0.14) * 1.5) * H, w[2]]); }
     if (!goal) return [from, mid, end];
     // (legs too short for that ledge find one higher up on the same wall)
     if (hold && l.use === "leg") { const w = add(T!.way(sub(hold, from)), [0, 0, 0]), r1 = (p1 + q1) * 0.985 + over2 * 0.96, flat = Math.hypot(w[0], w[2]); if (Math.hypot(...w) > r1 && flat < r1) { const y = Math.sign(w[1]) * Math.sqrt(r1 * r1 - flat * flat); for (let k = 0; k < 3; k++) hold[k] += [T!.way([1, 0, 0])[1], T!.way([0, 1, 0])[1], T!.way([0, 0, 1])[1]][k] * (y - w[1]); } }
@@ -631,7 +633,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
     bones[`${l.id}.e`] = along(pts[N], sub(pts[N], pts[N - 1])); limbsNow.push({ limb: l, points: pts });
   }
   if (b.parts.some((q) => q.group === "wing0")) { const u = level ? 0.7 : 0.8, i = Math.min(b.spine.n - 1, Math.floor(u * b.spine.n)), s = bones[`s${i}`], G = b.girth(u), flap = Math.sin(tt * (a.lift ? 12 : 2)) * (a.lift ? 34 : 4); for (const k of [-1, 1]) { const o = at(s, [k * G.rx * 0.35, (u * b.spine.n - i) * b.spine.seg, G.cz * 0 - G.rz * 0.9]), dir = unit([k * Math.cos(rad(38 + flap)), Math.sin(rad(38 + flap)), -0.35]); bones[`w${k < 0 ? 0 : 1}`] = { ...along(o, dir, [0, 0, 1]) }; const w = bones[`w${k < 0 ? 0 : 1}`]; w.x = unit(cross(w.y, w.z)); } }
-  const hem = skirtBones(b, bones, legs.map((l) => limbsNow.find((q) => q.limb === l)!).filter((q) => q.limb.seg.length === 2), { rootY, wk, turn, down: fr && B ? smooth(20, 65, (fr.legN[0] + fr.legF[0]) / 2) : down });
+  const hem = a.bare ? undefined : skirtBones(b, bones, legs.map((l) => limbsNow.find((q) => q.limb === l)!).filter((q) => q.limb.seg.length === 2), { rootY, wk, turn, down: fr && B ? smooth(20, 65, (fr.legN[0] + fr.legF[0]) / 2) : down });
   if (b.cape) {
     const top = at(last, [0, b.spine.seg * 0.92, 0]), G = b.girth(0.9), seg = b.cape / 4, blow = wk * 0.35 + run * 0.35; let q = add(top, mul(last.z, -G.rz * 0.15));
     for (let i = 0; i < 4; i++) { let d: P3 = [Math.sin(tt * 1.5 + i * 0.8) * 0.05, -1, -(0.06 + blow * (0.3 + i * 0.25)) - (down ? 0.12 : 0) + Math.sin(tt * 4 - i) * 0.05 * blow]; if (lying && up) d = [0, -0.05, 1]; const floor = 0.012 * H; if (q[1] + unit(d)[1] * seg < floor) d = [0, (floor - q[1]) / seg, -1]; bones[`c${i}`] = along(q, unit(d)); q = add(q, mul(unit(d), seg)); }

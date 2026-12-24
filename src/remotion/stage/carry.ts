@@ -154,7 +154,7 @@ function clearOf(w: WorldBlock, who: string, on: WorldSurface, x: number, tall: 
 }
 /** whoever stands or walks as always does it on the ground that is there: a deck that heaves, a stair, a rope */
 function stands(pl: Play, a: ActorNow, now: WorldFull, s?: WorldFull["supports"][string], off: readonly [number, number] = [0, 0], w?: WorldBlock, tall = 1.7): ActorNow {
-  if (a.layer !== "floor" || a.lift || a.spot.includes(".")) return a; const on = now.surfaces.find((q) => q.id === (s?.s.on ?? "ground")); if (!on || on.kind === "wall" || on.kind === "waves" || on.kind === "breaker") return a;
+  const on = now.surfaces.find((q) => q.id === (s?.s.on ?? "ground")), /* (a stair that is both a piece and the ground: whoever is up on the piece is up on the ground, not in it) */ both = on?.kind === "steps" && /^\w*(?:steps|stairs)\w*\.top$/.test(a.spot); if (a.layer !== "floor" || a.lift || (a.spot.includes(".") && !both)) return a; if (!on || on.kind === "wall" || on.kind === "waves" || on.kind === "breaker") return a;
   const d = standDepth(pl, a), p = roomAt(a.x, a.y, d), x0 = on.from && on.to ? clamp(p[0] / METRE, Math.min(on.from[0], on.to[0]) + 0.2, Math.max(on.from[0], on.to[0]) - 0.2) : p[0] / METRE, x = w ? clearOf(w, a.who, on, x0, tall, off[0]) : x0, z = (p[2] + 30) / METRE, y = heightAt(on, x, on.kind === "rope" ? 0 : z, now.sec); if (Math.abs(y) < 0.004 && on.kind !== "rope") return a;
   const to = toStage(fromMetres([x - off[0], y - off[1], on.kind === "rope" ? 0 : z])), k = d / to.d, b = { ...a, x: to.x, y: to.y, scale: a.scale * k, stood: to.d } as ActorNow; return b;
 }
@@ -273,7 +273,7 @@ export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, cloc
     // (on the way from one support to the next the middle of the hips is placed, and what is nearly on the ground is on it)
     if (s.passes) { const b = bodyOf(recipeFor(t, a0.who)!); free = { ...free, ...(s.passes.ground === undefined ? {} : { ground: (s.passes.ground / h) * b.H }) } as typeof free; }
     const P: [number, number, number] = [...s.at], at3 = floor.has(a0.who) ? fromMetres(P) : fromMetres([P[0] - off[0], P[1] - off[1], P[2]]), to = toStage(block.arena && !real ? onPage(at3) : at3), d0 = standDepth(pl, a0), k = d0 / to.d, side = Math.sin((free.yaw * Math.PI) / 180), face = (side > 0.12 ? 1 : side < -0.12 ? -1 : a0.face) as 1 | -1;
-    const a: Carries = { ...a0, x: to.x, y: to.y, scale: a0.scale * k, face, layer: beneath(a0.who, P) ?? "floor", spot: "center", from: null, moveT: 1, walking: false, clip: undefined, lift: undefined, pose: { ...a0.pose, lean: 0, hip: POSES.stand.hip }, carried: { at: P, free, s: { by: s.passes ? "change" : s.s.by }, h } } as Carries;
+    const a: Carries = { ...a0, x: to.x, y: to.y, scale: a0.scale * k, face, layer: beneath(a0.who, P) ?? "floor", spot: "center", from: null, moveT: 1, walking: false, clip: undefined, lift: undefined, pose: { ...a0.pose, lean: 0, hip: POSES.stand.hip }, carried: { at: P, free, s: { by: s.passes ? "change" : s.s.by, ...(s.passes && on?.kind === "flat" && (on.from?.[1] ?? 0) > 0.6 ? { over: true } : {}) }, h } } as Carries;
     const r = recipeFor(t, a0.who); if (r) try { a.at = spotsCarried(a, r, clock); } catch { /* as it stood */ } return a;
   });
   const sp = pl.speaker; return { ...pl, actors, world, ...(off[0] || off[1] ? { off } : {}), speaker: sp ? actors.find((a) => a.who === sp.who) ?? sp : sp } as Worldly;

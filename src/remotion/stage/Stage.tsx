@@ -212,7 +212,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     repaint: (n, key) => (style.paint ? restyle(n, style.paint, ctx, key) : n),
   };
   // further back first; whoever holds something up to another one's face is in front of them, or the arm would be hidden
-  const shows = (a: ActorNow) => { const c = recipeFor(timeline, a.who) ? pl.touch?.[a.who] : undefined, [id, part] = (c?.target ?? "").split("."); return c && (c.k ?? 0) > 0.02 && id !== "self" && /mouth|face|eyes|ear|cheek|forehead|front/.test(part ?? "") ? 60 : 0; };
+  const shows = (a: ActorNow) => { /* (whoever climbs over an edge bends towards whoever waits there: before them, or the face is in their clothes) */ if ((a as { carried?: { s?: { over?: boolean } } }).carried?.s?.over) return 340; const c = recipeFor(timeline, a.who) ? pl.touch?.[a.who] : undefined, [id, part] = (c?.target ?? "").split("."); return c && (c.k ?? 0) > 0.02 && id !== "self" && /mouth|face|eyes|ear|cheek|forehead|front/.test(part ?? "") ? 60 : 0; };
   const nearer = (a: ActorNow, b: ActorNow) => a.y + shows(a) - b.y - shows(b);
   /** somebody drawn a second time, as their own shadow or in a glass: the body alone, in `pose` when it does something its owner does not */
   let copy: { pose?: Pose; only?: string } | null = null;
@@ -580,7 +580,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     {open && shot.water?.floats?.length ? <Floaters uid={`${uid}fl`} region={open} items={shot.water.floats} frame={g} shotT={pl.shotT} seed={pl.seed} style={skey} dark={ownDark} /> : null}
   </>, "water") : null;
   /** the style's own rain, snow or wind; undefined: drawn as designed */
-  const ownWeather = shot.weather ? style.weather?.(shot.weather, frame + from, (shot.set ?? 0) + 1, weatherIntensityOn(shot) ? pl.weatherIntensity : 1) : undefined;
+  const ownWeather = shot.weather ? style.weather?.(/* (no more lightning in a storm that is nearly over) */ shot.weather === "storm" && pl.weatherIntensity < 0.6 ? "rain" : shot.weather, frame + from, (shot.set ?? 0) + 1, weatherIntensityOn(shot) ? pl.weatherIntensity : 1) : undefined;
   const wetGround = p2.place?.outdoor && rainy && style.splashes && !p2.regions.length ? <g>{style.splashes(frame + from, pl.seed, weatherIntensityOn(shot) ? pl.weatherIntensity : 1)}</g> : p2.place?.outdoor && rainy && !style.bare && !p2.regions.some((r) => r.place === "all") ? <WetGround y0={FLOOR} frame={g} uid={`${uid}wg`} strength={0.4 + 0.5 * pl.weatherIntensity} seed={pl.seed} /> : null;
   // crowds: the people behind the front row are drawn before it, the rest after it; they keep out of the named actors' way
   // the people behind the leads go out of focus as the camera closes in, so a medium or a close-up stays readable

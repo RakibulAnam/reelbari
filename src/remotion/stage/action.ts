@@ -62,6 +62,7 @@ const fallen = (t: number) => { const u = clamp(t); return u < 0.72 ? (u / 0.72)
 export const WINDUP = 8, FOLLOW = 10;
 /** frames after the strike: a knocked piece lands (fallen() reaches the floor at 0.72 of its 12 frames), a falling
  *  person hits the floor, a dropped thing hits the ground, a thing that hit something bounces to rest */
+/** (whoever falls lands on their back: the thud is there, not at the feet) */
 export const TOPPLE_LAND = 9, BODY_LAND = 6, DROP_LAND = 8, BOUNCE_LAND = 7;
 /** the floor under the front row: what is let go of falls to it, however high the hand that let go was sitting */
 const REAL_FLOOR = FLOOR + BASE + 24;
@@ -123,7 +124,7 @@ export function actionContacts(ac: Action, bodies: Body[], layout: Layout, thing
   if (ac.kind === "lift" || ac.kind === "give") return out;
   if (ac.kind === "fall") {
     const faller = toBody ?? doer;
-    if (faller && !toPiece) { out.push({ d: BODY_LAND, kind: "fall", x: faller.x + faller.face * 60, y: faller.y - 30, strength: 0.85, on: faller.who }); return out; }
+    if (faller && !toPiece) { out.push({ d: BODY_LAND, kind: "fall", x: faller.x - faller.face * 90 * faller.scale, y: faller.y - 30, strength: 0.85, on: faller.who }); return out; }
     topple(0);
     return out;
   }
@@ -193,7 +194,7 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
           const w = t < 0 ? 0 : t < 7 ? (t / 7) ** 2 : t > 44 ? ((u) => u * u * (3 - 2 * u))(clamp((70 - t) / 26)) : 1; /* (somebody gets up in most of a second, not in a third) */
           if (t < 0) out.pose[faller.who] = { name: "startled", w: (t + 4) / 4 };
           else out.pose[faller.who] = { name: "fallen", w, ...(t < 9 ? { under: { name: "startled", w: clamp((9 - t) / 9) } } : {}) };
-          impact(ac.f + BODY_LAND, faller.x + faller.face * 60, faller.y - 30);
+          impact(ac.f + BODY_LAND, faller.x - faller.face * 90 * faller.scale, faller.y - 30);
         }
         if (g >= ac.f - 14 && g <= ac.f + 40) out.focus = { x0: faller.x - 260, x1: faller.x + 260, top: faller.y - 560 * faller.scale, bottom: faller.y + 60 };
         continue;

@@ -1,10 +1,11 @@
 import type { Scene, SceneTimeline } from "../schema";
 import type { LensFrame } from "./lensframe";
 import { lensKit } from "./styles/figure/late";
-import { playScene, type ActorNow, type Play } from "./play";
-import { footed, phase2Of, rideCtxOf, seatRiders } from "./phase2";
+import { cameraNow, playScene, type ActorNow, type Play } from "./play";
+import { type Phase2, footed, phase2Of, rideCtxOf, seatRiders } from "./phase2";
 import { mountRiders } from "./mount";
 import { linksForPlay } from "./grapple";
+import type { Shot, Staging } from "./types";
 import { applyBinds } from "./bind";
 import { liftComposed, withMarks } from "../character/stagewire";
 import { danceActors } from "./dance";
@@ -36,14 +37,36 @@ export function shotFrame(t0: SceneTimeline, scene: Scene, index: number, frame:
 }
 /** everybody in this frame as the row has them, before anything is eased; a whole scene is looked at once, so the last few are kept */
 type Rowed = ReturnType<typeof rowOf>;
-const rows = new WeakMap<SceneTimeline, Map<string, { l: Rowed[]; m: Map<string, (Aside | undefined)[]> | null }>>();
+const rows = new Map<string, { l: Rowed[]; m: Map<string, (Aside | undefined)[]> | null }>();
+/** What the row of a reel hangs on: all of it but the camera, which looks at the row and never changes it (only whether a cut is wide to wide, for who walks in, and an eye that is not the stage's own). The planner tries many cameras on one reel */
+const names = new WeakMap<SceneTimeline, string>();
+function rowName(t: SceneTimeline): string {
+  let k = names.get(t); if (k !== undefined) return k; const st = t.staging as Staging | undefined;
+  // (play.ts walkIns: somebody stands on the open floor at a cut where they did not stand before)
+  const last = new Map<string, string>(); let set = -1; const comes = (st?.shots ?? []).map((sh) => { if ((sh.set ?? 0) !== set) last.clear(); set = sh.set ?? 0; let any = false; for (const [who, l] of Object.entries(sh.actors ?? {})) { const ks = l.filter((q) => q.at !== undefined).sort((p, q) => p.t - q.t), k = ks[0]; if (k && k.t < 0.05 && !k.walk && k.at!.startsWith("@") && last.get(who) !== k.at) any = true; if (k) last.set(who, ks.at(-1)!.at!); } return any; });
+  const s = JSON.stringify([{ ...t, brief: 0, story: 0, gaps: 0, production: 0, staging: 0 }, st && { ...st, shots: st.shots.map((sh, n) => { const { cam, join: _j, told: _t, own: _o, cues: _c, ...rest } = sh; void _j; void _t; void _o; void _c; return [rest, comes[n] && cam?.[0]?.size === "wide", comes[n + 1] && cam?.at(-1)?.size === "wide", cam?.some((c) => c.mount || c.pov || c.view && c.view !== "main") ? cam : 0]; }) }]);
+  let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; } names.set(t, (k = `${s.length}.${a}.${b}`)); return k;
+}
+/** a row that was worked out for another camera, with this reel's own */
+function refilmed(r: Rowed, t: SceneTimeline, index: number, frame: number, dur: number): Rowed {
+  const st = t.staging as Staging | undefined, own = st?.shots[index]; if (!own || !st || r.pl1.shot.cam === own.cam) return r;
+  const { join: _j, told: _t, own: _o, cues: _c, ...rest } = r.pl1.shot; void _j; void _t; void _o; void _c; const shot = { ...rest, cam: own.cam, ...(own.join ? { join: own.join } : {}), ...(own.told ? { told: own.told } : {}), ...(own.own ? { own: own.own } : {}), ...(own.cues ? { cues: own.cues } : {}) } as Shot, { cam, shake } = cameraNow(shot, r.pl1.act.shake, frame, dur, t.fps || 30);
+  return { ...r, pl1: { ...r.pl1, staging: st, shot, cam, shake } };
+}
+const COARSE = 3;
+const between = (p: readonly ActorNow[], q: readonly ActorNow[], u: number): ActorNow[] => p.map((a) => { const b = q.find((x) => x.who === a.who); return !b || b.spot !== a.spot || b.x === a.x && b.y === a.y ? a : { ...a, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }; });
+let room = 3;
+/** a whole reel is looked at again and again (the studio): the rows of so many scenes are kept while `fn` runs. A player keeps three */
+export function keepingRows<T>(n: number, fn: () => T): T { const was = room; room = Math.max(was, n); try { return fn(); } finally { room = was; if (was <= 3) rows.clear(); } }
 function rowed(t: SceneTimeline, scene: Scene, index: number, frame: number, dur: number, from: number): { row: Rowed; placed: ActorNow[] } {
-  let m = rows.get(t); if (!m) rows.set(t, (m = new Map())); const key = `${index}|${dur}|${from}`; let s = m.get(key);
-  if (!s) { if (m.size > 2) m.delete(m.keys().next().value!); m.set(key, (s = { l: [], m: null })); }
-  const at = (f: number) => (s.l[f] ??= rowOf(t, scene, index, f, dur, from));
+  const key = `${rowName(t)}|${index}|${dur}|${from}`; let s = rows.get(key);
+  if (!s) { while (rows.size >= room) rows.delete(rows.keys().next().value!); rows.set(key, (s = { l: [], m: null })); }
+  const at = (f: number) => (s.l[f] ??= rowOf(t, scene, index, f, dur, from)), put = (q: Rowed) => ({ raw: q.seen, put: q.placed });
+  // while a whole reel is judged, every third frame is worked out and who is where between them is drawn as a line: the player works out each
+  const near = (f: number): { raw: readonly ActorNow[]; put: readonly ActorNow[] } => { if (room <= 3 || s.l[f] || f <= 0 || f >= dur - 1 || f % COARSE === 0) return put(at(f)); const f0 = f - (f % COARSE), f1 = Math.min(dur - 1, f0 + COARSE), p = put(at(f0)), q = put(at(f1)), u = (f - f0) / (f1 - f0); return { raw: between(p.raw, q.raw, u), put: between(p.put, q.put, u) }; };
   // (a dance, a bind and a ride have their own places)
-  if (!s.m) { const own = t.staging?.shots[index]; s.m = !own || own.binds?.length || own.routine || own.combat ? new Map() : asides(Array.from({ length: dur }, (_, f) => { const q = at(f); return { raw: q.seen, put: q.placed }; })); }
-  const row = at(frame); return { row, placed: frame >= 0 && frame < dur ? gripped((f) => { const q = at(f); return { raw: q.seen, put: q.placed }; }, stepped({ raw: row.seen, put: row.placed }, s.m, frame), frame) : row.placed };
+  if (!s.m) { const own = t.staging?.shots[index]; s.m = !own || own.binds?.length || own.routine || own.combat ? new Map() : asides(Array.from({ length: dur }, (_, f) => near(f))); }
+  const row = at(frame); return { row: refilmed(row, t, index, frame, dur), placed: frame >= 0 && frame < dur ? gripped((f) => (f === frame || f < 0 ? put(at(f)) : near(f)), stepped(put(row), s.m, frame), frame) : row.placed };
 }
 function rowOf(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number) {
   const play = playScene(timeline, scene, index, frame, durationInFrames, from), marked = withMarks(timeline, play.actors, { shot: index, t: play.shotT, sec: durationInFrames / (timeline.fps || 30), tone: play.staging?.tone ? play.tone : null }), pl0: Play = marked === play.actors ? play : { ...play, actors: marked };
@@ -78,7 +101,7 @@ function rowOf(timeline: SceneTimeline, scene: Scene, index: number, frame: numb
   return { pl1, p2, links, seen: pl0.actors, placed };
 }
 /** who is where, bowed, bound and seated, before any camera looks at it */
-export function stood(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number) {
+export function stood(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number): { pl: Play; p2: Phase2; links: ReturnType<typeof linksForPlay> } {
   const { row: { pl1, p2, links }, placed } = rowed(timeline, scene, index, frame, durationInFrames, from);
   // who weeps with something in their hand weeps into the other one: what they hold stays before them, to be seen
   const weeps = (a: ActorNow) => !!a.held && !a.thingPx && !!a.at && (a.act?.name === "cry" || a.act?.was === "cry"), inHand = !placed.some(weeps) ? placed : placed.map((a) => { const [u, l] = a.pose.armN, k = weeps(a) ? Math.max(0, Math.min(1, (l - 80) / 60)) : 0, r = k ? recipeFor(timeline, a.who) : undefined; if (!r) return a; const b = { ...a, pose: { ...a.pose, armN: [u + (16 - u) * k, l + (72 - l) * k] as [number, number] } }; return { ...b, at: spotsOf(b, r, (from + frame) / (timeline.fps || 30)) }; });
@@ -89,7 +112,7 @@ export function stood(timeline: SceneTimeline, scene: Scene, index: number, fram
   // whoever the world carries (water, a wall, a wave, nothing at all) is where the world has them: carry.ts
   const fps = timeline.fps || 30, world = (pl0c.shot as { world?: unknown }).world ? lensKit().carry(timeline, pl0c, frame / fps, durationInFrames / fps, (from + frame) / fps) : pl0c;
   // who sits in a machine is where its seat is, and a told ride of a style with a lens is a machine on a road (world/kits/stage.ts)
-  if ((world.shot.travel || (world.shot as { world?: { assemblies?: unknown[] } }).world?.assemblies?.length)) return { ...lensKit().boarded(timeline, world, p2, frame / fps, durationInFrames / fps, (from + frame) / fps), links };
+  if ((world.shot.travel || (world.shot as { world?: { assemblies?: unknown[] } }).world?.assemblies?.length)) return { ...lensKit().boarded(timeline, world, p2, frame / fps, durationInFrames / fps, (from + frame) / fps, (sec) => stood(timeline, scene, index, Math.round(sec * fps), durationInFrames, from).pl), links };
   return { pl: world, p2, links };
 }
 export type ShotFrame = ReturnType<typeof shotFrame>;

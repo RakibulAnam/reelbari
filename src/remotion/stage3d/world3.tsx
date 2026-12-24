@@ -8,7 +8,7 @@ import { BRANCH, floorSpot, FLOOR, W, type Placed } from "../stage/catalog";
 import type { ActorNow, Play } from "../stage/play";
 import { perform } from "../stage/perform";
 import { TV_SHOW } from "../prop/picture";
-import type { WorldFull } from "../world";
+import { strengthAt, type WorldFull } from "../world";
 import type { WorldNow } from "../world/types";
 import { gamesOf, games3 } from "../sports/late";
 import { worldOf } from "../stage/carry";
@@ -42,7 +42,7 @@ import { armsRound, atEar, carry, chestOf, embraced, hugsOf } from "./touch3";
 import { elbowRoom, emptied, matForm, quiltFor, unparked, handsOn, inScene, parkedDepth, parkedHere, pedalsFor, quilted, spillNow, splashOf, stumbled, tucked } from "./moments3";
 import { rideNow, vehicleForm } from "./rides3";
 import { buildForm, footOf, limbForm, PIECES, type Now } from "./pieces3";
-import { aim, axes, before as ahead, depthAt, eyeOf, pxAt, rowOf, stand, at, WALL, type Eye, METRE, EYE } from "./space3";
+import { aim, axes, before as ahead, depthAt, eyeOf, pxAt, rowOf, stand, at, WALL, type Eye, METRE, EYE, D0 } from "./space3";
 import { setting3, type Setting } from "./setting3";
 import { landOf } from "./set3";
 import { MAT, netted, surfaceNet, type Net } from "./surface3";
@@ -80,7 +80,9 @@ export function rateOf(t: SceneTimeline, index: number, figures = 1): number {
   return (t.staging?.shots[index] as { world?: unknown } | undefined)?.world ? figures : Math.max(figures, rateAt(t, index));
 }
 /** the camera of a frame: the stage's own (shotframe.ts), or as the look wants to film it */
-const camOf = (look: Look3, sf: ShotFrame, now?: WorldNow): Cam => look.eye?.(sf.solved, now) ?? sf.cam;
+const camOf = (look: Look3, sf: ShotFrame, now?: WorldNow): Cam => {
+  const c = look.eye?.(sf.solved, now) ?? sf.cam; if (c.kind !== "lens" || c.eye[1] >= 0.35 || sf.pl.plan.place !== "room") return c; return { ...c, eye: [c.eye[0], 0.35, c.eye[2]] }; // (a lens under the boards of a room sees nothing but their back)
+};
 const nowOf = (sf: ShotFrame): WorldFull | undefined => (sf.pl as Worldly).world;
 
 /**
@@ -279,7 +281,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   // the set belongs to the place, its hour, its weather and its state; the same one in every shot that plays there
   // (a described place that names things keeps them under water and in space; a composed street or an empty ground is put away)
   const now0 = nowOf(sf), round0 = deepOf(now0, sf.cam.kind === "lens" ? sf.cam.eye[1] : 9), told = !!round0 && !!p2.place && !(/^bare_[^~]*$/.test(p2.place.recipe)) && !!landOf(p2.place);
-  const now = besides(now0, sf, told), nets = (now?.surfaces ?? []).filter(netted), land = nets.find((n) => n.kind !== "bounce"), round1 = (pl.shot as { world?: { place?: { ground?: string; horizon?: { kind?: string } } } }).world?.place, sea = !!land && round1?.ground === "water" && round1.horizon?.kind === "sea";
+  const now = besides(now0, sf, told), nets = (now?.surfaces ?? []).filter(netted), land = nets.find((n) => n.kind !== "bounce" && /* (water that comes over a street has the street under it) */ n.id !== "flood"), round1 = (pl.shot as { world?: { place?: { ground?: string; horizon?: { kind?: string } } } }).world?.place, sea = !!land && round1?.ground === "water" && round1.horizon?.kind === "sea";
   // a place stands behind the whole of a game
   const wb = worldOf(pl.shot), reach = (wb?.arena && gamesOf(wb)?.depthOfGame(wb.arena)) || 0;
   const s = e.setting(`${reach}|${p2.place ? `${p2.place.recipe}|${p2.place.seed}` : ""}|${setNo}|${pl.shot.weather ?? ""}|${JSON.stringify(pl.plan)}|${hour}|${wk?.toFixed(1)}|${out}${pl.blackout > 0.25}${pl.dark}${pl.night}|${p2.travel ? `${p2.travelNow?.region}${p2.travel.carrier}` : ""}${waits ? "w" : ""}|${land?.mat ?? ""}${sea ? "sea" : ""}${told ? round0 : ""}`, () => { const o = { reach, ...(told ? { deep: round0 } : land ? { bare: { col: (MAT[land.mat] ?? MAT.earth)[1], wet: (MAT[land.mat] ?? MAT.earth)[0] === "water", ...(sea ? { sea } : {}) } } : {}), weather: pl.shot.weather, ...(p2.travel ? { ride: { region: p2.travel.carrier === "plane" ? "sky" : p2.travelNow?.region ?? "village", water: bedOf(p2.travel) === "water" } } : {}), set: pl.plan, plan: waits ? unparked(p2.place) : p2.place, placed: layout.placed, hour, weatherK: wk, seed: (pl.seed || 7) + setNo, out, lamp: indoor && pl.dark && !(pl.blackout > 0.25), dark: pl.dark || (pl.night && !indoor) ? 1 : 0, look }; return (look.setting?.(o.plan, o)) || setting3(o); }); e.light(s, cut); e.deep(round0, told);
@@ -295,7 +297,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     const plan = planned(th, st, keyed), flat = plan ? thingOfPlan(plan) : modelOf(th) ?? th, o = e.form(`th|${th.id}|${plan ? `${plan.signature}|${JSON.stringify(plan.state)}` : flat.parts.length}`, () => thingForm(flat, look, th.id.length * 7)), w = new THREE.Group(); o.position.set(0, 0, 0); o.scale.setScalar(px / 100); w.add(o); return w;
   };
   /** how big a small thing is in a hand, and so everywhere else too: a phone is no bigger on the ground than at the ear */
-  const handy = (th: Thing, hp: ReturnType<typeof planned>) => (solidOf(th)?.px ?? (hp ? heldScale(hp) * Math.max(hp.w, hp.h) : Math.min(250, Math.max(modelOf(th) ? 84 : 70, (th.height ?? 0.3) * 520))));
+  const handy = (th: Thing, hp: ReturnType<typeof planned>) => (solidOf(th)?.px ?? /* (a cup is a cup, not a bucket, whatever height the story gave it) */ (isCup(th) ? Math.min(74, Math.max(60, (th.height ?? 0.12) * 520)) : hp ? heldScale(hp) * Math.max(hp.w, hp.h) : Math.min(250, Math.max(modelOf(th) ? 84 : 70, (th.height ?? 0.3) * 520))));
   /** the outline a thing is measured by */
   const flatOf = (th: Thing, plan: ReturnType<typeof planned>) => solidOf(th) ?? (plan ? thingOfPlan(plan) : modelOf(th) ?? th);
   const acting = new Set(pl.actors.map((a) => a.who)), inHand = new Set(pl.actors.map((a) => a.held).filter(Boolean));
@@ -492,6 +494,22 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     s.n.outer.updateMatrixWorld(true); const q = hold.getWorldQuaternion(new THREE.Quaternion()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), k = Math.max(0, Math.min(1, (Math.abs(up.z) - 0.5) / 0.3)); if (k < 0.01) continue;
     const at = hold.getWorldPosition(new THREE.Vector3()), out = Math.sign(at.x - s.n.outer.position.x) || 1, want = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -out * 0.5), par = s.n.hand.getWorldQuaternion(new THREE.Quaternion()).invert(); hold.quaternion.slerp(par.multiply(want), k); at.z += 0.45 * k; hold.position.lerp(s.n.hand.worldToLocal(at), 1);
   }
+  // ── a map, a painting, a sign: whoever holds it up shows it below the chin, their own and that of whoever stands behind it ──
+  for (const s of solved) {
+    const hold = s.n.hand.children[0], T = pl.touch?.[s.a.who], l = s.a.held ? holder(s) : undefined; if (!hold || !l || s.a.ride || s.f.body.form !== "upright" || hugs.has(s.a.who) || s.a.pose.lean < -45 || (s.a as ActorNow & Placing).carried?.free || solidOf(things.get(String(s.a.held))!)?.carry || (/\.(?:mouth|ear|eyes|head|face|crown|over|cheek|nose)$/.test(T?.target ?? "") && (T?.k ?? 0) > 0.02)) continue;
+    s.n.outer.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(hold), me = headOf(s); if (!me || box.isEmpty() || Math.min(box.max.x - box.min.x, box.max.y - box.min.y) < 1.1 * s.f.body.head.h * s.k) continue;
+    // (as the lens has it: what is held out towards a low camera stands higher in the picture than it is)
+    const eye3 = cut.eyes[1], [ex, ey, ez] = axes(eye3), O = new THREE.Vector3(...eye3.eye), seen = (v: THREE.Vector3) => { const d = v.clone().sub(O), far = Math.max(0.5, -d.dot(ez)); return { x: d.dot(ex) / far, y: d.dot(ey) / far, far }; }, b8 = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => seen(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z))), x0 = Math.min(...b8.map((q) => q.x)), x1 = Math.max(...b8.map((q) => q.x)), y1 = Math.max(...b8.map((q) => q.y)), far = b8.reduce((n, q) => n + q.far, 0) / 8;
+    let down = 0; for (const w of solved) { const c0 = headOf(w), h = w.f.body.head; if (!c0) continue; const c = seen(c0), r = (h.rx * w.k * 0.8) / c.far; if (far > c.far || x0 > c.x + r || x1 < c.x - r || (w !== s && c.far - far > 3 * s.f.body.H * s.k)) continue; down = Math.max(down, (y1 - (c.y - (h.h * w.k * 0.72) / c.far)) * far * Math.max(0, Math.min(1, Math.min(x1 - c.x + r, c.x + r - x0) / (0.5 * r)))); }
+    if (down < 0.01) continue; const e = new THREE.Vector3(...s.f.bones[`${l.id}.e`].p).applyMatrix4(s.n.inner.matrixWorld); e.y -= Math.min(down, 0.34 * s.f.body.H * s.k); armTo(s, l.id, l.side, e, 1, [0.6, -1, -0.5], 1.3, true);
+  }
+  // ── what somebody has in their hand is not kept behind their own trunk: the hand comes round to the side they face, nearer to us ──
+  for (const s of solved) {
+    const hold = s.n.hand.children[0], l = s.a.held ? holder(s) : undefined; if (!hold || !l || s.a.ride || s.f.body.form !== "upright" || hugs.has(s.a.who) || Math.abs(s.a.pose.lean) > 45 || (pl.touch?.[s.a.who]?.k ?? 0) > 0.02 || (s.a as ActorNow & Placing).carried?.free || solidOf(things.get(String(s.a.held))!)?.carry) continue;
+    const me = headOf(s), low = s.f.bones.s0?.p; if (!me || !low) continue; const H3 = s.f.body.H * s.k, [ex, , ez] = axes(cut.eyes[1]), hip = new THREE.Vector3(...low).applyMatrix4(s.n.inner.matrixWorld), e = new THREE.Vector3(...s.f.bones[`${l.id}.e`].p).applyMatrix4(s.n.inner.matrixWorld), u = Math.max(0, Math.min(1, (e.y - hip.y) / Math.max(1e-3, me.y - hip.y))), mid = hip.clone().lerp(me, u), d = e.clone().sub(mid), side = d.dot(ex), back = -d.dot(ez), wide = 0.17 * H3;
+    const ease = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); }, k = ease((back + 0.02 * H3) / (0.06 * H3)) * ease((wide * 1.5 - Math.abs(side)) / (wide * 0.5)), /* (whoever sits holds it over their lap, not in the folds of it) */ lap = ease((130 - s.a.pose.hip) / 70) * ease((0.36 - u) / 0.12); if (e.y > me.y || Math.max(k, lap) < 0.01) continue;
+    const to = k >= lap ? mid.clone().addScaledVector(ex, (Math.abs(side) > 0.03 * H3 ? Math.sign(side) : s.a.face) * wide * 1.3).addScaledVector(ez, 0.16 * H3) : hip.clone().lerp(me, 0.42).addScaledVector(ex, s.a.face * wide * 1.25).addScaledVector(ez, 0.2 * H3); armTo(s, l.id, l.side, to, Math.max(k, lap), [0.6, -1, -0.5], 1.3, true);
+  }
   // ── nobody spills: what is full is carried level, but for the last bit of the way to the mouth ──
   for (const s of solved) {
     const hold = s.n.hand.children[0], th = s.a.held ? things.get(String(s.a.held)) : undefined; if (!hold || !s.a.held || s.f.body.form !== "upright" || /\.mouth$/.test(pl.touch?.[s.a.who]?.target ?? "") || !/\b(?:cups?|mugs?|glass|bowls?|tumblers?|plates?|trays?|saucers?|pots?|jugs?|teacups?|buckets?|candles?|lamps?)\b|কাপ|গ্লাস|বাটি|থালা|প্লেট/i.test(`${s.a.held} ${th?.what ?? ""}`)) continue;
@@ -580,6 +598,8 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     e.stage.traverse((o) => { const l = burns(o.userData.loose ?? o.userData.held); if (!l || (best && best.r >= l.r)) return; box.setFromObject(o); if (box.isEmpty()) return; best = { p: [(box.min.x + box.max.x) / 2, box.max.y + 0.5, box.max.z + 1.3], r: l.r, color: l.color }; });
     const b = best as { p: [number, number, number]; r: number; color: string } | null; if (b) e.flame(b.p, b.color === "#ffb347" ? "#ffa94d" : "#dcefff", (b.r / 430) * Math.min(1, pl.blackout * 2) * (1 + Math.sin(g / 3.1) * 0.05));
   }
+  // what burns lights the place it burns in
+  if (now) for (const { f } of now.forces) if (f.kind === "heat" && typeof f.from !== "string") { const k = strengthAt(f, now.sec), dim = Math.max(out ? 1 : 0, pl.dark ? 1 : 0.35); if (k > 0.05) e.flame([f.from[0] * METRE, (f.from[1] + f.size * 0.9) * METRE, f.from[2] * METRE - D0 + 3], "#ff9a45", 1.5 * k * dim * (1 + 0.09 * Math.sin(g / 2.3) + 0.05 * Math.sin(g / 1.1))); }
 }
 /**
  * What stands between the lens and the people is carried out for this set-up, as on a film set: a tree at the picture's edge,

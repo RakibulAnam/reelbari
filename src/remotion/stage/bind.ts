@@ -235,7 +235,8 @@ export function applyBinds<T extends BindBody>(actors: readonly T[], now: LinkNo
 
 // ───────────── timing ─────────────
 /** frames of a bind or beat: start, end, and an envelope that eases in over `rin` and out over `rout` frames */
-export const spanOf = (t: number, d: number, len: number) => { const f0 = clamp(fin(t, 0)) * len; return { f0, f1: Math.min(len, f0 + clamp(fin(d, 0.5), 0.02, 1) * len) }; };
+/** a bind that is said to last longer than its shot (t + d over 1) is still held in the last picture: nothing of its way down is seen */
+export const spanOf = (t: number, d: number, len: number) => { const f0 = clamp(fin(t, 0)) * len, long = clamp(fin(d, 0.5), 0.02, 1) * len; return { f0, f1: f0 + long > len * 1.002 ? Math.max(f0 + long, len + 60) : Math.min(len, f0 + long) }; };
 export function envelope(fr: number, f0: number, f1: number, rin: number, rout: number): number {
   if (fr < f0 || fr > f1 + rout) return 0;
   const a = rin > 0 ? smooth((fr - f0) / rin) : 1;
