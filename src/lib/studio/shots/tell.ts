@@ -80,7 +80,7 @@ function ending(l: Moment[], p: DirectorProfile, seconds: readonly number[]): Mo
   const m = l.at(-1), T = p.telling.delay, by = p.telling.reveal["close-out"]?.[0]; if (!m || m.purpose !== "close-out" || !by || by === "person") return l; const sec = seconds[m.scene] ?? 4, d = (m.t1 - m.t0) * sec;
   if (!isEmpty(by)) { m.by = by; return l; } if (d < 2.2) { const b = l.at(-2); if (!b || b.scene !== m.scene || isStrict(b) || (b.t1 - b.t0) * sec < 1.9) return l; }
   // the light goes and the place stays empty only after the last word; who hides more leaves it longer
-  const mid = r3(1 - Math.max(0.95, Math.min(1.35, T.share * 2.6)) / sec), before = d < 2.2 ? [] : [{ ...m, t1: mid, by: "person" as const, purpose: "talk" as const }]; if (d < 2.2) l.at(-2)!.t1 = mid; return [...l.slice(0, -1), ...before, { ...m, id: `${m.id}y`, t0: mid, by }];
+  const mid = r3(1 - Math.max(0.95, Math.min(1.35, T.share * 2.6, sec * 0.38)) / sec), before = d < 2.2 ? [] : [{ ...m, t1: mid, by: "person" as const, purpose: "talk" as const }]; if (d < 2.2) l.at(-2)!.t1 = mid; return [...l.slice(0, -1), ...before, { ...m, id: `${m.id}y`, t0: mid, by }];
 }
 /** how soon he comes near a thing that has just changed hands: only who counts hands, things or drawings among what he shows */
 function shown(l: readonly Moment[], p: DirectorProfile, seconds: readonly number[]): Moment[] {

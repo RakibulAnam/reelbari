@@ -61,7 +61,7 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
   const near = p.cutOn === "word" || p.cutOn === "hit" || p.cutOn === "stroke" ? 0.45 : 0.2;
   const live: Moment[][] = facts.map((f) => {
     const mine = told.filter((m) => m.scene === f.i), words = wordStarts(t.scenes[f.i], f.sec);
-    for (const m of mine) if (m.t0 > 0 && m.cue?.act === undefined && words.length > 2) { const at = m.t0 * f.sec - AFTER[p.cutOn]; let w = 0; words.forEach((x, k) => { if (Math.abs(x - at) < Math.abs(words[w] - at)) w = k; }); if (w && Math.abs(words[w] - at) < near) m.cue = { word: w }; }
+    for (const m of mine) if (m.t0 > 0 && m.cue?.act === undefined && words.length > 2) { const at = m.t0 * f.sec - AFTER[p.cutOn]; let w = 0; words.forEach((x, k) => { if (Math.abs(x - at) < Math.abs(words[w] - at)) w = k; }); if (w && Math.abs(words[w] - at) < (isEmpty(m.by) ? 0.05 : near)) m.cue = { word: w }; }
     return mine;
   });
   // a saved shot holds twelve keys, and a page of the style may bring more than one: ten parts at most, the least of them goes first

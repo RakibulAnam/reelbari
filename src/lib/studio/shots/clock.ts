@@ -44,7 +44,7 @@ export function cutTimes(cells: readonly Moment[], c: Clock): { at: number; skip
   const { sec, fps } = c, base = cells.map((m, k) => {
     if (!k) return 0; const q = m.cue; const s = q?.act !== undefined && c.acts[q.act] !== undefined ? c.acts[q.act] - LEAD : q?.word !== undefined && c.words[q.word] !== undefined ? c.words[q.word] + c.after : m.t0 * sec;
     // onto the nearest place where he may cut; a shot that must hold something whole rather begins early than late
-    const far = c.own ? 0.5 : 0.16, lo = s - (isEmpty(m.by) ? 0.16 : far) /* nobody is gone longer than was thought */, hi = isStrict(m) ? s + 0.05 : s + far; let best = Infinity, at = s;
+    const far = c.own ? 0.5 : 0.16, lo = s - (isEmpty(m.by) ? 0.06 : far) /* nobody is gone longer than was thought */, hi = isStrict(m) ? s + 0.05 : s + far; let best = Infinity, at = s;
     for (const t of c.ticks) { const x = t.t * sec; if (x < lo || x > hi) continue; const e = Math.abs(x - s) - (t.strong ? 0.1 : 0); if (e < best) { best = e; at = x; } }
     return at;
   });
