@@ -2,6 +2,8 @@
 import "../core";
 export * from "./facts";
 export * from "./moments";
+export * from "./musts";
+export * from "./look";
 export * from "./tell";
 export * from "./setups";
 export * from "./clock";

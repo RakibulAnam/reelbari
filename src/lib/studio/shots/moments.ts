@@ -5,6 +5,7 @@ import { worldIn } from "../../../remotion/world";
 import type { Moment, Temper } from "../../looks/direction/types";
 import type { Ev, Ledger } from "../ledger";
 import { factsOf, type Facts } from "./facts";
+import { doerAt, mustWins, type Musts } from "./musts";
 import { mendedHints, mendedLedger, mendedReel, why } from "./safe";
 
 /** a real catastrophe: no gag in it, no face on the wave */
@@ -35,24 +36,28 @@ function heatOf(t: SceneTimeline, staging: Staging, f: Facts): Moment["heat"] {
  * A must with `frame` is one of the strict ones: a hand-over, a blow, a fall, a boarding, both vehicles of a chase,
  * somebody new who comes in. All in `frame` are in the picture, in ONE shot, from t0 to t1. A must without `frame` (the
  * hook, a new place, a reaction, the turn, the end) may be shown by any carrier the director counts.
+ *
+ * musts: what the story record wants seen, for each scene. With them the deeds come from there and from nowhere else.
  */
-export function momentsOf(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: readonly Moment[] = []): Moment[] {
+export function momentsOf(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: readonly Moment[] = [], musts?: Musts): Moment[] {
   const whole = (l: Moment[]): Moment[] => { if (l.some((m) => !(m.t0 >= 0 && m.t1 >= m.t0 && m.t1 <= 1))) throw new Error("a moment without a time"); return l; };
-  try { return whole(readMoments(t, staging, ledger, hints)); } catch (e) { console.warn(`[shots] the reel is mended before its moments are read: ${why(e)}`); }
+  try { return whole(readMoments(t, staging, ledger, hints, musts)); } catch (e) { console.warn(`[shots] the reel is mended before its moments are read: ${why(e)}`); }
   // it never throws: what is broken is left out, and if even that does not help each scene is one moment
   const m = mendedReel(t, staging);
-  try { return whole(readMoments(m.t, m.staging, mendedLedger(ledger), mendedHints(hints))); } catch (e) { console.warn(`[shots] one moment a scene: ${why(e)}`); }
+  try { return whole(readMoments(m.t, m.staging, mendedLedger(ledger), mendedHints(hints), musts)); } catch (e) { console.warn(`[shots] one moment a scene: ${why(e)}`); }
   return m.staging.shots.map((_, i): Moment => ({ id: `m${i}.0`, t0: 0, t1: 1, purpose: i ? "deed" : "hook", must: !i, heat: 1, scene: i, newPlace: !i }));
 }
-function readMoments(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: readonly Moment[]): Moment[] {
+function readMoments(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: readonly Moment[], musts?: Musts): Moment[] {
+  const led = !!musts?.some((l) => l.length);
   const facts = factsOf(t, staging), people = new Set((t.characters ?? []).map((c) => c.id)), comic = staging.tone ? staging.tone.register === "comic" : (t.script?.genres ?? []).some((g) => /comed|comic|funny/i.test(g));
-  const words = t.scenes.map((s) => `${s.voiceover} ${s.shot ?? ""}`).join(" "), real = DISASTER.test(words) && !comic, met = new Set<string>(); let turned = false, flown = -1;
+  const words = t.scenes.map((s) => `${s.voiceover} ${s.shot ?? ""}`).join(" "), real = (led ? staging.shots.some((s) => worldIn(s)?.forces?.some((x) => /^(?:flow|quake|shake|spread)$/.test(x.kind) && x.power >= 2)) : DISASTER.test(words)) && !comic, met = new Set<string>(); let turned = false, flown = -1;
   const beats = t.scenes.map((_, i) => t.brief?.scenes?.[i]?.beat), turnAt = beats.includes("turn") ? beats.indexOf("turn") : beats.includes("payoff") && facts.length > 1 ? beats.lastIndexOf("payoff") : facts.length > 2 ? Math.round((facts.length - 1) * 0.72) : -1;
   return facts.flatMap((f): Moment[] => {
-    const { sec, shot: sh, i } = f, heat = heatOf(t, staging, f), sc = t.scenes[i], last = i === facts.length - 1, cast = f.here.filter((w) => people.has(w)), W: Win[] = [], events = ledger.scenes?.[i]?.events ?? [];
+    const { sec, shot: sh, i } = f, heat = heatOf(t, staging, f), sc = t.scenes[i], last = i === facts.length - 1, cast = f.here.filter((w) => people.has(w)), W: Win[] = [], events = led ? [] : ledger.scenes?.[i]?.events ?? [], doer = (s: number) => f.say ?? doerAt(musts?.[i], f, s) ?? cast[0];
+    if (led) for (const w of mustWins(musts![i] ?? [], f)) { const a = Math.max(0, w.a), b = Math.min(sec, w.b); if (b - a > 0.2) W.push({ ...w, a, b }); }
     const add = (w: Win) => { const a = Math.max(0, w.a), b = Math.min(sec, w.b); if (b - a > 0.2) W.push({ ...w, a, b }); };
     // ── what must be seen whole ──
-    (sh.actions ?? []).forEach((ac, act) => {
+    if (!led) (sh.actions ?? []).forEach((ac, act) => {
       const at = ac.t * sec, both = uniq([ac.who, ac.to && f.here.includes(ac.to) ? ac.to : undefined]), cue = { act };
       if (ac.kind === "give") add({ a: at - 0.45, b: at + 0.65, purpose: "thing", who: ac.who, to: ac.to, thing: ac.thing, must: true, frame: uniq([ac.who, ac.to, ac.thing]), cue, rank: 5 });
       else if (ac.kind === "lift") { flown = sh.set ?? 0; add({ a: at - 0.4, b: Math.max(at + 1.6, sec), purpose: "scale", who: ac.who ?? ac.to, must: true, ...(both.length ? { frame: both } : {}), cue, rank: 5, heat: 3 }); }
@@ -66,15 +71,15 @@ function readMoments(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: 
     if (climbs.length && f.vehicles.length) for (const who of uniq(climbs.map((c) => c.who))) { const mine = climbs.filter((c) => c.who === who), ev = on.find((e) => e.who === who), v = ev && f.vehicles.includes(ev.v) ? ev.v : f.aboard[who] ?? f.vehicles[0]; add({ a: Math.min(...mine.map((c) => c.a)) * sec - 0.2, b: Math.max(...mine.map((c) => c.b)) * sec + 0.3, purpose: "contact", who, must: true, frame: uniq([who, v]), rank: 6 }); }
     else for (const e of on) if (f.here.includes(e.who) && f.vehicles.length) add({ a: sec * 0.1, b: sec * 0.6, purpose: "contact", who: e.who, must: true, frame: uniq([e.who, f.vehicles.includes(e.v) ? e.v : f.vehicles[0]]), rank: 6 });
     // arms round each other
-    const hug = (sc?.acts ?? []).find((a) => a.do === "hug" && f.here.includes(a.who));
+    const hug = led ? undefined : (sc?.acts ?? []).find((a) => a.do === "hug" && f.here.includes(a.who));
     if (hug) { const st = (sh.steps ?? []).filter((s) => (s.who === hug.who || s.who === hug.to) && s.target && f.here.includes(s.target.split(".")[0])), a = st.length ? Math.min(...st.map((s) => s.t)) * sec : sec * 0.35, b = st.length ? Math.max(...st.map((s) => s.t + s.d)) * sec : sec * 0.8, to = hug.to && f.here.includes(hug.to) ? hug.to : cast.find((w) => w !== hug.who); const z = last ? Math.max(1.6, sec - 1.5) : sec, a1 = Math.min(a - 0.2, z - 1.2); if (to) add({ a: a1, b: Math.min(z, Math.max(a + 1, b + 0.2)), purpose: "contact", who: hug.who, to, must: true, frame: uniq([hug.who, to]), rank: 5, heat: 0 }); }
     // the first look at somebody new; `off` to the stage is a way in
-    for (const e of f.enters) if (people.has(e.who) && i > 0) { const fresh = !met.has(e.who), a = e.t * sec; add({ a: a - 0.05, b: a + (fresh ? 1.5 : 1.1), purpose: "deed", who: e.who, must: fresh, ...(fresh ? { frame: [e.who] } : {}), rank: fresh ? 4 : 2 }); }
-    if (i > 0 && f.say && people.has(f.say) && !met.has(f.say) && !f.enters.some((e) => e.who === f.say)) add({ a: 0, b: Math.min(1.5, sec * 0.5), purpose: "talk", who: f.say, must: true, frame: [f.say], rank: 3 });
+    for (const e of f.enters) if (people.has(e.who) && i > 0) { const fresh = !met.has(e.who), a = e.t * sec; add({ a: a - 0.05, b: a + (fresh ? 1.5 : 1.1), purpose: "deed", who: e.who, must: fresh, ...(fresh && !led ? { frame: [e.who] } : {}), rank: fresh ? 4 : 2 }); }
+    if (!led && i > 0 && f.say && people.has(f.say) && !met.has(f.say) && !f.enters.some((e) => e.who === f.say)) add({ a: 0, b: Math.min(1.5, sec * 0.5), purpose: "talk", who: f.say, must: true, frame: [f.say], rank: 3 });
     // both vehicles of a chase, once in every scene of it
     if (f.moving && f.vehicles.length > 1) add({ a: sec * 0.35, b: sec * 0.35 + Math.min(2, sec * 0.4), purpose: "ride", who: sh.travel?.driver, must: true, frame: [...f.vehicles], rank: 4, heat: 3 });
     // what leaves the ground, and what the words point at while it moves, is held in the picture from its first moment to its last
-    { const points = POINTS.test(sc?.voiceover ?? ""), what = f.machines.filter((m) => m.leaves || m.goes && points).map((m) => m.id), rides = points && f.moving ? f.vehicles : [], who = f.say ?? cast[0], held = uniq([...what, ...rides]).slice(0, 3);
+    { const points = !led && POINTS.test(sc?.voiceover ?? ""), what = f.machines.filter((m) => m.leaves || m.goes && points).map((m) => m.id), rides = points && f.moving ? f.vehicles : [], who = f.say ?? cast[0], held = uniq([...what, ...rides]).slice(0, 3);
       if (held.length) { const parts = what.length && sec > 3.6 ? [[0, sec / 2], [sec / 2, sec]] : [[0, Math.min(sec, 3.6)]]; for (const [a, b] of parts) add({ a, b, purpose: what.length ? "scale" : "ride", who, must: true, frame: uniq([...held, ...(what.length ? [who] : [])]), rank: 5, heat: 3 }); } }
     // something huge, or very many: small people and it in one picture
     const w = worldIn(sh), wave = w?.forces?.find((x) => x.power >= 2 && x.size >= 4);
@@ -86,9 +91,9 @@ function readMoments(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: 
     // the reel's own bones: the hook, the turn, the answer in somebody's face, the end
     const acted = Math.max(0, ...W.filter((x) => x.rank >= 4).map((x) => x.b)), silent = cast.find((x) => x !== f.say), focus = t.brief?.scenes?.[i]?.focus, re = (sc?.reacts ?? []).filter((r) => f.here.includes(r.who));
     const joke = !real && (comic || heat === 1) && (re.some((r) => r.do === "laugh" || r.do === "facepalm" || r.do === "jeer") || comic && (beats[i] === "turn" || beats[i] === "payoff"));
-    if (i === 0 && sec > 1.8) add({ a: 0, b: sec - 2.8 < 0.95 ? sec : Math.min(2.8, Math.max(1.9, sec * 0.6)), purpose: "hook", who: f.say ?? cast[0] ?? f.here[0], thing: f.thing, must: true, rank: 3 });
-    if (last) add({ a: sec - Math.min(1.7, sec * 0.4), b: sec, purpose: "close-out", who: f.say ?? cast[0], must: true, rank: 3, joke: joke && !re.length });
-    if (i === turnAt && !turned && f.here.length) { turned = true; const a = Math.max(sec * 0.5, acted + 0.05), b = last ? sec - Math.min(1.7, sec * 0.4) : sec; if (b - a > 0.8) add({ a, b: Math.min(b, a + 2.2), purpose: "turn", who: focus && f.here.includes(focus) ? focus : f.say ?? cast[0], must: true, rank: 3, joke }); }
+    if (i === 0 && sec > 1.8) add({ a: 0, b: sec - 2.8 < 0.95 ? sec : Math.min(2.8, Math.max(1.9, sec * 0.6)), purpose: "hook", who: doer(0) ?? f.here[0], thing: f.thing, must: true, rank: 3 });
+    if (last) add({ a: sec - Math.min(1.7, sec * 0.4), b: sec, purpose: "close-out", who: doer(sec), must: true, rank: 3, joke: joke && !re.length });
+    if (i === turnAt && !turned && f.here.length) { turned = true; const a = Math.max(sec * 0.5, acted + 0.05), b = last ? sec - Math.min(1.7, sec * 0.4) : sec; if (b - a > 0.8) add({ a, b: Math.min(b, a + 2.2), purpose: "turn", who: focus && f.here.includes(focus) ? focus : doer((a + b) / 2), must: true, rank: 3, joke }); }
     if (re.length && !last) { const b = sec, a = Math.max(sec - 1.5, Math.min(acted, sec - 0.9)); add({ a, b, purpose: "listen", who: re[0].who, ...(f.say && f.say !== re[0].who ? { to: f.say } : {}), must: true, rank: 3, joke }); }
     // ── end to end ──
     // the strongest take their place first; a weaker one gets what is left of its own time, or nothing: then the stronger one shows it
@@ -104,9 +109,9 @@ function readMoments(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: 
     }
     row.sort((p, q) => p.a - q.a);
     const fill = (a: number, b: number): Win[] => {
-      const pair = f.say ? silent : cast[1], base = { must: false, rank: 0 } as const, out: Win[] = []; let x = a;
-      if (a < 0.05 && f.newPlace && i > 0) { const d = b - a > 3 ? Math.min(2.2, (b - a) * 0.5) : b - a; out.push({ a, b: a + d, purpose: f.moving ? "ride" : "place", who: f.say ?? cast[0], ...base, must: true }); x = a + d; }
-      if (b - x > 0.05) out.push({ a: x, b, purpose: f.say ? "talk" : f.moving ? "ride" : cast.length > 3 || f.crowd && !cast.length ? "crowd" : f.here.length ? "deed" : "place", who: f.say ?? cast[0] ?? f.here[0], ...(pair ? { to: pair } : {}), thing: f.thing, ...base });
+      const lead = doer((a + b) / 2), pair = f.say ? silent : cast.find((w) => w !== lead), base = { must: false, rank: 0 } as const, out: Win[] = []; let x = a;
+      if (a < 0.05 && f.newPlace && i > 0) { const d = b - a > 3 ? Math.min(2.2, (b - a) * 0.5) : b - a; out.push({ a, b: a + d, purpose: f.moving ? "ride" : "place", who: lead, ...base, must: true }); x = a + d; }
+      if (b - x > 0.05) out.push({ a: x, b, purpose: f.say ? "talk" : f.moving ? "ride" : cast.length > 3 || f.crowd && !cast.length ? "crowd" : f.here.length ? "deed" : "place", who: lead ?? f.here[0], ...(pair ? { to: pair } : {}), thing: f.thing, ...base });
       return out;
     };
     const tiles: Win[] = []; let x = 0;

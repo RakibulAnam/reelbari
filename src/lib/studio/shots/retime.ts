@@ -6,6 +6,7 @@ import { cutTimes } from "./clock";
 import { isLocked, secondsOf } from "./facts";
 import { clockOf } from "./plan";
 import { why } from "./safe";
+import { warp } from "../../story/stage/cues";
 
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 /** a stretch of the plan: one part with its key, or one of the style's own pages with all of its parts and keys */
@@ -41,8 +42,9 @@ export function retimeShots(t: SceneTimeline): SceneTimeline {
 function retimed(t: SceneTimeline): SceneTimeline {
   const st = t.staging; if (!st) return t; const p = DIRECTORS[t.template]; if (!p) return t;
   const secs = secondsOf(t); let from = 0;
-  const shots = (st.shots as Shot[]).map((sh, i): Shot => {
-    const sec = secs[i], at0 = from; from += sec ?? 0; const told = sh.told; if (!sec || !told?.length || !t.scenes[i] || isLocked(sh)) return sh;
+  const shots = (st.shots as Shot[]).map((sh0, i): Shot => {
+    // (first the deeds go back to their words, then the cuts go back to the deeds)
+    const sec = secs[i], at0 = from, sh = sec && t.scenes[i] ? warp(sh0, t.scenes[i], sec) : sh0; from += sec ?? 0; const told = sh.told; if (!sec || !told?.length || !t.scenes[i] || isLocked(sh)) return sh;
     const runs = runsOf(told, sh.cam); if (!runs) return sh; const seed = st.seed ?? 0, own = p.own, context = { t, staging: st, scene: i, seed, seconds: sec };
     // the style's own ticks and pages for the new lengths; its parts keep the ids they had
     let asked: ReturnType<NonNullable<typeof own>["propose"]> | null = null; const clean = told.map((m) => { const { beat, ...cue } = m.cue ?? {}; void beat; const { cue: c, ...rest } = m; void c; return { ...rest, ...(Object.keys(cue).length ? { cue } : {}) } as Moment; });
@@ -59,10 +61,18 @@ function retimed(t: SceneTimeline): SceneTimeline {
         return { ...key, t: r5(at), ...(at > 0.001 ? { cut: true } : {}), lens: { ...lens, ...(skip ? { skip: true } : {}) } };
       });
     });
+    // a deed that a quick voice brings before its own picture opens pulls that picture forward, as far as the one before it can be read
+    const shown = (l: readonly CamKey[]) => l.flatMap((k, n) => (k.lens?.skip ? [] : [n])), under = (l: readonly CamKey[], u: number) => shown(l).filter((n) => l[n].t <= u + 1e-6).at(-1) ?? 0;
+    for (const c of sh0.cues ?? []) {
+      const now = sh.cues?.find((x) => x.word === c.word && x.deed === c.deed && x.s === c.s), n = under(sh0.cam, c.t); if (!now || n === 0 || cam.length !== sh0.cam.length || cam[n]?.lens?.skip || cam[n].t <= now.t) continue;
+      const before = shown(cam).filter((x) => x < n).at(-1), to = Math.max(before === undefined ? 0 : cam[before].t + SHORTEST / sec, now.t - 0.1 / sec); if (to <= now.t) cam[n] = { ...cam[n], t: r5(to) };
+    }
     let mine = sh.own?.[t.template]; if (own) try { const v = own.plan({ ...context, moments: toldNow({ told, cam }), chosen: cam.filter((k) => !k.lens?.skip) }); if (v !== undefined) mine = v; } catch { /* as it was */ }
     return { ...sh, cam, ...(mine !== undefined ? { own: { ...sh.own, [t.template]: mine } } : {}) };
   });
   return { ...t, staging: { ...st, shots } };
 }
+/** seconds a picture stands at the least */
+const SHORTEST = 0.45;
 /** where the page ends as the keys stand now */
 function spanOf(cam: readonly CamKey[], r: Run): number { const k = cam.indexOf(r.keys.at(-1)!); return cam.slice(k + 1).find((x) => !x.lens?.skip)?.t ?? 1; }

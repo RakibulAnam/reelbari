@@ -11,6 +11,8 @@ const TURNS: Record<DirectorProfile["telling"]["withWhom"], { talk: Purpose[]; r
   crowd: { talk: ["talk", "listen", "deed", "talk"], ride: ["ride", "deed", "talk", "ride"], deed: ["deed", "deed", "result", "crowd"] },
   victim: { talk: ["listen", "talk", "look", "talk"], ride: ["ride", "listen", "ride", "look"], deed: ["deed", "result", "listen", "deed"] },
 };
+/** the longest one picture stands: a patient director longer than a quick one, but nobody so long that the eye goes looking for the next thing */
+const longest = (q: { seconds: number; max: number }): number => Math.max(3.6, Math.min(q.max, 5, q.seconds * 1.15));
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 /** the most of a scene that nobody may be in the picture: whoever speaks is seen for the greater part of the line */
 const HIDDEN = 0.32;
@@ -52,10 +54,10 @@ export function tell(m: readonly Moment[], p: DirectorProfile, seconds: readonly
     // (a patient director does not take a short moment apart: then the person has all of it)
     if (lead !== "person" && d - room >= (first ? 0.85 : Math.max(0.85, Math.min(1.5, plan.min * 0.8))) && room >= 0.7 && (first || x.purpose !== "talk") && x.purpose !== "close-out") { if (isEmpty(lead)) gone.set(x.scene, (gone.get(x.scene) ?? 0) + room); put({ by: lead, must: x.must && T.shows.includes(lead) }, 0, room); at = room; }
     const rest = told.filter((c) => c !== lead), by: Carrier = at ? rest.find((c) => !isEmpty(c) && T.shows.includes(c)) ?? "person" : !isEmpty(lead) && T.shows.includes(lead) && (x.purpose === "listen" || x.purpose === "thing" || x.purpose === "result" || x.purpose === "turn" || d < 1.5) ? lead : "person";
-    const long = d - at, seq = x.purpose === "talk" ? turns.talk : x.purpose === "ride" ? turns.ride : x.purpose === "deed" || x.purpose === "crowd" ? turns.deed : null;
+    const cap = longest(plan), long = d - at, seq = x.purpose === "talk" ? turns.talk : x.purpose === "ride" ? turns.ride : x.purpose === "deed" || x.purpose === "crowd" ? turns.deed : null;
     const want = x.purpose === "talk" && temperOf(x) === "comic" ? p.talk : plan.seconds, change = Math.max(plan.change, 1), most = Math.max(want, change), fit = Math.max(1, Math.min(4, Math.round(long / most)));
     // never longer than he can hold it, and never a piece shorter than can be read
-    const n = seq ? Math.min(Math.max(fit, long > plan.max ? Math.ceil(long / plan.max) : 1), Math.max(1, Math.floor(long / Math.max(0.95, Math.min(plan.min, 1.5))))) : long > plan.max + 0.5 ? 2 : 1;
+    const n = seq ? Math.min(Math.max(fit, long > cap ? Math.ceil(long / cap) : 1), Math.max(1, Math.floor(long / Math.max(0.95, Math.min(plan.min, 1.5))))) : long > cap + 0.3 ? 2 : 1;
     // while a line is said the first part is its speaker's more often than not, so an uneven share of time goes to them
     const from = seq === turns.talk ? talks++ : 0, w = Array.from({ length: n }, (_, k) => (n > 1 && seq?.[(k + (from % 2 && n < 4 ? 1 : 0)) % seq.length] === "talk" ? 1.25 : 1)), sum = w.reduce((a, b) => a + b, 0); let t = at;
     for (let k = 0; k < n; k++) {
@@ -95,7 +97,7 @@ function calm(l: Moment[], p: DirectorProfile, seconds: readonly number[]): Mome
   const out = [...l], sec = (m: Moment) => (m.t1 - m.t0) * (seconds[m.scene] ?? 4), lead = (m: Moment) => !!m.by && m.by !== "person" && m.purpose !== "listen" && (m.purpose !== "close-out" || isEmpty(m.by));
   for (;;) {
     let best = -1, bestD = Infinity;
-    for (let k = 0; k + 1 < out.length; k++) { const a = out[k], b = out[k + 1]; if (a.scene !== b.scene || isStrict(a) || isStrict(b) || lead(a) || lead(b)) continue; const pa = p.tempers[temperOf(a)], pb = p.tempers[temperOf(b)], d = sec(a) + sec(b), least = Math.min(pa.min, pb.min), most = Math.min(Math.max(pa.max, pb.max), Math.max(4, Math.min(5, pa.seconds * 1.15))); if (Math.min(sec(a), sec(b)) < least * 0.9 && d <= most && d < bestD) { best = k; bestD = d; } }
+    for (let k = 0; k + 1 < out.length; k++) { const a = out[k], b = out[k + 1]; if (a.scene !== b.scene || isStrict(a) || isStrict(b) || lead(a) || lead(b)) continue; const pa = p.tempers[temperOf(a)], pb = p.tempers[temperOf(b)], d = sec(a) + sec(b), least = Math.min(pa.min, pb.min), most = Math.min(Math.max(pa.max, pb.max), longest(pa)); if (Math.min(sec(a), sec(b)) < least * 0.9 && d <= most && d < bestD) { best = k; bestD = d; } }
     if (best < 0) return out; const a = out[best], b = out[best + 1], main = (WEIGHT[a.purpose] ?? 1) + (a.must ? 2 : 0) >= (WEIGHT[b.purpose] ?? 1) + (b.must ? 2 : 0) ? a : b; out.splice(best, 2, { ...main, t0: a.t0, t1: b.t1, newPlace: a.newPlace, must: a.must || b.must, ...(a.joke || b.joke ? { joke: true } : {}), ...(a.cue || main === b ? { cue: main === b && best && a.t0 === 0 ? undefined : a.cue } : {}) });
   }
 }

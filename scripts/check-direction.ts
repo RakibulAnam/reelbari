@@ -2,7 +2,9 @@
  * The planner on twelve own scripts in seven styles, with no AI: how many set-ups, cuts that look alike, everything the
  * story needs seen, plain fallbacks, the style's shares, and cuts that follow the voice when its length changes.
  *   npx tsx scripts/check-direction.ts [script] [style]      SHOW=1 prints each plan
+ *   npx tsx scripts/check-direction.ts musts [styles] [story]      only the five stories with musts
  */
+import nodeFs from "node:fs";
 import nodeOs from "node:os";
 import nodePath from "node:path";
 process.env.FRESHNESS_FILE ??= nodePath.join(nodeOs.tmpdir(), `check-direction-${process.pid}.json`);
@@ -10,6 +12,7 @@ import { SceneTimelineSchema, type SceneTimeline, type TemplateId } from "../src
 import type { Staging } from "../src/remotion/stage/types";
 import { readLedger, type Ledger } from "../src/lib/studio/ledger";
 import type { Caller } from "../src/lib/studio/ask";
+import type { SceneMust } from "../src/lib/story/types";
 import { DIRECTORS } from "../src/lib/looks/direction";
 import { candidatesOf, factsOf, faultsOf, isEmpty, isFlat, isStrict, momentsOf, retimeShots, secondsOf, shoot, SETUPS, tooAlike, type Cand, type Plan, type Used } from "../src/lib/studio/shots";
 
@@ -187,8 +190,39 @@ async function carried(ok: (y: boolean, x: string) => void, only?: string): Prom
   console.log(`carried by the world, or pointed at: ${n} pictures`);
 }
 
+/** Five stories staged beforehand, with what must be seen written by hand (fixtures/direction): in every style the doer is whole at the contact, the speaker is seen while speaking, nobody vanishes from a seat; with other voices each deed stays on its word; and the seven styles do not show the same picture at the same second */
+const FIVE = ["en", "bn", "comedy", "final", "flood"];
+async function musted(ok: (y: boolean, x: string) => void, onlyStyle?: string, onlyStory?: string): Promise<void> {
+  const { film } = await import("../src/lib/studio/finish"), { pictured } = await import("../src/lib/studio/shots"), { computeTimelineMeta } = await import("../src/remotion/utils"), { stood } = await import("../src/remotion/stage/shotframe"); await import("../src/remotion/stage/styles");
+  type M = SceneMust; const looks: Record<string, string[]> = {}, quiet = console.warn, ids = STYLES.filter((x) => !onlyStyle || onlyStyle.split(",").includes(x)), stories = FIVE.filter((x) => !onlyStory || x === onlyStory);
+  console.log("with musts       speaker  deeds framed  gone from a seat  pictures/30s  furthest a deed from its word");
+  for (const id of ids) { const sum = { line: 0, seen: 0, deeds: 0, framed: 0, gone: 0, keys: 0, sec: 0, off: 0 };
+    for (const name of stories) { const fx = JSON.parse(nodeFs.readFileSync(nodePath.join(process.cwd(), "scripts/fixtures/direction", `${name}.json`), "utf8")) as { timeline: object; musts: M[] }, tag = `musts ${id}/${name}`, raw = SceneTimelineSchema.parse({ ...fx.timeline, template: id });
+      console.warn = () => undefined; let r; try { r = film(raw, { seed: 7, musts: raw.scenes.map((_, i) => fx.musts.filter((m) => m.scene === i)) }); } finally { console.warn = quiet; } ok(r.planned, `${tag}: not planned`);
+      const t = SceneTimelineSchema.parse(JSON.parse(JSON.stringify(r.timeline))), st = t.staging as Staging, people = new Set((t.characters ?? []).map((c) => c.id)), meta = computeTimelineMeta(t, null), kept = new Set<string>(); let from = 0;
+      t.scenes.forEach((sc, i) => { const dur = meta.sceneFrames[i], cam = st.shots[i].cam.filter((k) => !k.lens?.skip), words = sc.words ?? [], sec = dur / meta.fps; sum.sec += sec;
+        const keyAt = (u: number) => { let k = 0; cam.forEach((c, n) => { if (c.t <= u + 1e-6) k = n; }); return k; }, look = (f: number) => pictured(t, st, i, cam, keyAt(f / dur), f, people);
+        let line = 0, seen = 0; const gone = new Set<string>(); sum.keys += cam.length;
+        for (let f = 2; f < dur; f += 5) { const q = look(f); if (!q) continue; q.gone.filter((g) => g.seat).forEach((g) => gone.add(`${g.who} ${cam[keyAt(f / dur)].lens?.setup}`));
+          if (sc.speaker && !sc.narrated && words.length && people.has(sc.speaker) && f / meta.fps >= words[0].start && f / meta.fps <= words[words.length - 1].end && stood(t, sc, i, f, dur, from).pl.actors.some((a) => a.who === sc.speaker && !/^off/.test(a.spot) && a.x > -40 && a.x < 1120)) { line++; if (q.bodies.some((b) => b.who === sc.speaker && b.face)) seen++; }
+          if (f % 15 === 2) { const v = cam[keyAt(f / dur)].lens, tall = Math.max(0, ...q.bodies.map((b) => b.tall)); (looks[id] ??= []).push(`${name} ${q.bodies.map((b) => b.who).sort()} ${v ? Math.round(v.yaw / 30) : ""} ${v ? (v.pitch > 50 ? "top" : v.pitch > 16 ? "high" : v.pitch < -7 ? "low" : "eye") : ""} ${tall > 0.75 ? 4 : tall > 0.5 ? 3 : tall > 0.36 ? 2 : tall > 0.22 ? 1 : 0}`); } }
+        sum.line += line; sum.seen += seen; sum.gone += gone.size; ok(!line || seen / line >= 0.6, `${tag}: scene ${i + 1}: ${sc.speaker} speaks and is seen for ${Math.round((seen / Math.max(1, line)) * 100)}%`); ok(!gone.size, `${tag}: scene ${i + 1}: gone from their seat: ${[...gone].join("; ")}`);
+        for (const m of fx.musts) if (m.scene === i && m.strict && !m.says) { const f = Math.min(dur - 1, Math.round((m.at ?? m.t0) * dur)), q = look(f), good = m.who.every((w) => q?.bodies.some((b) => b.who === w && b.inside >= 0.6)); sum.deeds++; if (good) { sum.framed++; kept.add(`${i} ${m.what}`); } ok(good, `${tag}: scene ${i + 1}: ${m.what} is not whole in ${cam[keyAt(f / dur)].lens?.setup} [${cam[keyAt(f / dur)].lens?.frame}]`); }
+        from += dur; });
+      // the voices as recorded: a third shorter, a third longer, and slow at the start but quick at the end
+      for (const [how, k] of [["shorter", () => 0.7], ["longer", () => 1.3], ["uneven", (u: number) => 1.3 - 0.6 * u]] as [string, (u: number) => number][]) {
+        const longer = { ...t, scenes: t.scenes.map((sc) => { const w = sc.words ?? [], end = sc.durationSec; let at = 0, was = 0; const go = (s: number) => { at += (s - was) * k(was / end); was = s; return Math.round(at * 1000) / 1000; }, words = w.map((x) => ({ ...x, start: go(x.start), end: go(x.end) })); return { ...sc, words, durationSec: go(end) }; }) } as SceneTimeline, now = retimeShots(longer), plays = secondsOf(longer);
+        (now.staging as Staging).shots.forEach((sh, i) => { for (const c of sh.cues ?? []) { const w = c.word === undefined ? undefined : longer.scenes[i].words?.[c.word]; if (!w) continue; const off = Math.abs(c.t * plays[i] /* the length it is played in, not the one asked for */ - w.start - (c.dt ?? 0)); sum.off = Math.max(sum.off, off); ok(off <= 0.1, `${tag}: ${how}: scene ${i + 1}: a deed is ${off.toFixed(2)} s from its word`); 
+          const m = fx.musts.find((x) => x.scene === i && x.strict && !x.says && x.deed === c.deed), live = sh.cam.filter((x) => !x.lens?.skip), k = live.findLastIndex((x) => x.t <= c.t + 1e-6); if (!m || k < 0) continue;
+          const was = kept.has(`${i} ${m.what}`), q = pictured(now, now.staging as Staging, i, live, k, Math.min(Math.round(plays[i] * meta.fps) - 1, Math.round(c.t * plays[i] * meta.fps)), people); if (was) ok(m.who.every((w) => q?.bodies.some((b) => b.who === w && b.inside >= 0.6)), `${tag}: ${how}: scene ${i + 1}: ${m.what} is no longer whole in ${live[k].lens?.setup} [${live[k].lens?.frame}]`); } }); } }
+    console.log(`${id.padEnd(16)} ${String(Math.round((100 * sum.seen) / Math.max(1, sum.line))).padStart(5)}%  ${String(sum.framed).padStart(3)} of ${sum.deeds}  ${String(sum.gone).padStart(14)}  ${((30 * sum.keys) / sum.sec).toFixed(1).padStart(13)}  ${sum.off.toFixed(3).padStart(14)} s`); }
+  let same = 0, all = 0; for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) { const p = looks[ids[a]] ?? [], q = looks[ids[b]] ?? []; let h = 0; const n = Math.min(p.length, q.length); for (let k = 0; k < n; k++) if (p[k] === q[k]) h++; same += h; all += n; if (n) ok(h / n <= 0.4, `musts: ${ids[a]} and ${ids[b]} show the same picture ${Math.round((100 * h) / n)}% of the time`); }
+  if (all) { console.log(`the same picture at the same second in two styles: ${((100 * same) / all).toFixed(1)}%`); ok(same / all <= 0.13, `musts: two styles show the same picture ${((100 * same) / all).toFixed(1)}% of the time`); }
+}
+
 async function main(): Promise<void> {
   if (process.argv[2] === "carried") { const wrong: string[] = []; await carried((y, x) => { if (!y) wrong.push(x); }, process.argv[3]); console.log(wrong.length ? `${wrong.length} wrong:\n${wrong.join("\n")}` : "all right"); process.exitCode = wrong.length ? 1 : 0; return; }
+  if (process.argv[2] === "musts") { const wrong: string[] = []; await musted((y, x) => { if (!y) wrong.push(x); }, process.argv[3], process.argv[4]); console.log(wrong.length ? `${wrong.length} wrong:\n${wrong.join("\n")}` : "all right"); process.exitCode = wrong.length ? 1 : 0; return; }
   const [only, onlyStyle] = process.argv.slice(2), bad: string[] = [], say = (x: string) => bad.push(x); let checks = 0; const ok = (y: boolean, x: string) => { checks++; if (!y) say(x); };
   // before anything is planned: each director can show every purpose in two ways at least
   const PURPOSES = ["hook", "place", "deed", "talk", "listen", "look", "turn", "contact", "thing", "scale", "crowd", "ride", "result", "close-out"] as const;
@@ -197,7 +231,7 @@ async function main(): Promise<void> {
     for (const [what, sh] of [["sizes", p.sizes], ["angles", p.angles], ["moves", p.moves], ["joins", p.joins]] as const) { const sum = Object.values(sh).reduce((a: number, b) => a + (b ?? 0), 0); ok(Math.abs(sum - 100) <= 2, `${id}: ${what} add up to ${sum}`); }
     for (const x of Object.keys(p.moves)) ok(!p.never.includes(x), `${id}: moves with ${x}, which he never does`); }
   ok(new Set(SETUPS.map((s) => s.id)).size === SETUPS.length, "two set-ups with one id");
-  if (!only) { await nonsense(ok); await studio(ok, onlyStyle); await carried(ok, onlyStyle); }
+  if (!only) { await nonsense(ok); await studio(ok, onlyStyle); await carried(ok, onlyStyle); await musted(ok, onlyStyle); }
   console.log("style            set-ups/30s  shown/30s  alike   plain  own   move    worst script");
   for (const id of STYLES.filter((x) => !onlyStyle || x === onlyStyle)) {
     const p = DIRECTORS[id], cands = candidatesOf(p), flat = isFlat(p.projection), sums = { cuts: 0, alike: 0, keys: 0, plain: 0, sec: 0, shown: 0, own: 0, move: 0 }; let least = Infinity, worst = ""; const sizes: Record<string, number> = {}, angles: Record<string, number> = {};

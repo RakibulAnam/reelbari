@@ -1,3 +1,4 @@
+import { projectionOf } from "../../../remotion/stage/styles/registry";
 import { computeTimelineMeta } from "../../../remotion/meta";
 import type { SceneTimeline } from "../../../remotion/schema";
 import { WINDUP } from "../../../remotion/stage/action";
@@ -72,7 +73,7 @@ export function factsOf(t: SceneTimeline, staging: Staging): Facts[] {
 
 // ───────────── where the bodies are, in the room ─────────────
 /** one look at a scene: every body and every vehicle as a box; hands: where the working hand of each person is */
-export type Look = { t: number; bodies: Box3[]; vehicles: Box3[]; raised: string[] };
+export type Look = { t: number; bodies: Box3[]; vehicles: Box3[]; raised: string[]; /** who is on a seat, a bed, a branch: without them it would stand there empty */ seated: string[] };
 const LOOKS = [0.04, 0.14, 0.25, 0.37, 0.5, 0.63, 0.75, 0.86, 0.96] as const;
 const seen = new WeakMap<Staging, Map<string, Look[]>>();
 
@@ -80,29 +81,33 @@ const seen = new WeakMap<Staging, Map<string, Look[]>>();
 export function looksOf(t: SceneTimeline, staging: Staging, i: number): Look[] {
   let m = seen.get(staging); if (!m) seen.set(staging, (m = new Map())); const secs = secondsOf(t), key = `${t.template}|${i}|${secs[i]}`, had = m.get(key); if (had) return had;
   const bare = bareOf(t, staging), sc = bare.scenes[i], fps = t.fps || 30, dur = Math.round((secs[i] ?? 4) * fps), from = Math.round(secs.slice(0, i).reduce((a, b) => a + b, 0) * fps);
+  // (a real room is wider than the page: whoever is pushed aside in it is still there for a lens)
+  const wider = (bare.staging!.shots[i] as { world?: unknown }).world && /^(?:lens|cards)$/.test(projectionOf(t.template)) ? 500 : 0;
   const out = LOOKS.flatMap((u): Look[] => {
     try {
-      const q = stood(bare, sc, i, Math.min(dur - 1, Math.round(u * dur)), dur, from), raised: string[] = [];
+      const q = stood(bare, sc, i, Math.min(dur - 1, Math.round(u * dur)), dur, from), raised: string[] = [], seated = q.pl.actors.filter((a) => !/^off/.test(a.spot) && (a.spot.includes(".") || !!a.ride)).map((a) => a.who);
       const ext = q.p2.travel && q.p2.travelNow ? carrierExt(q.p2.travel) : null, all = ext ? ext.fleet ?? [{ id: q.p2.travel!.id ?? q.p2.travel!.carrier, e: ext }] : [];
       const vehicles = all.map(({ id, e }): Box3 => { const at = roomAt((e.l + e.r) / 2, e.b), k = -at[2] / 3000; return { who: id, at: [at[0], 0, at[2]], h: (e.b - e.t) * k, half: ((e.r - e.l) / 2) * k, head: [at[0], (e.b - e.t) * k, at[2]], headR: 0, heading: 90 }; });
       const bodies = q.pl.actors.map(unlift).flatMap((a): Box3[] => {
         // (whom the world carries is where the world has them, metres beside the old stage: the lens goes there, so they are not out of the picture)
-        const borne = (a as { carried?: { at: readonly number[] } }).carried; if (/^off/.test(a.spot) || !borne && (a.x < -60 || a.x > W + 60)) return [];
+        const borne = (a as { carried?: { at: readonly number[] } }).carried; if (/^off/.test(a.spot) || !borne && (a.x < -60 - wider || a.x > W + 60 + wider)) return [];
         const ride = /:on\.([^.]+)\./.exec(a.spot)?.[1], bed = vehicles.find((v) => v.who === ride), at = bed ? roomAt(a.x, a.y, -bed.at[2]) : borne ? roomAt(a.x, a.y, 30 - borne.at[2] * METRE) : roomAt(a.x, a.y), d = -at[2], k = d / 3000, h = headOf(a), box = a.at?.box, tall = box ? -box.t : a.thingPx ?? 640 * a.scale, mid = box ? (box.l + box.r) / 2 : 0, half = box ? (box.r - box.l) / 2 : a.thingPx ? a.thingPx * 0.42 : 120 * a.scale, hand = a.at?.hand, top = a.y - h.y + (a.at?.r ?? 0);
         // an arm over the head: a close-up would cut it off
         if (a.at && tall > top * 1.12) raised.push(a.who);
         return [{ who: a.who, at: [at[0] + mid * k, bed || borne ? at[1] : 0, at[2]], h: Math.max(0.4, tall * k), half: Math.max(0.25, half * k), head: [at[0] + (h.x - a.x) * k, at[1] + (a.y - h.y) * k, at[2]], headR: (a.at?.r ?? tall * 0.11) * k, heading: a.face * 42, ...(hand ? { reach: [[at[0] + hand.x * k, at[1] - hand.y * k, at[2]]] } : {}) }];
       });
-      return [{ t: u, bodies, vehicles, raised }];
+      return [{ t: u, bodies, vehicles, raised, seated }];
     } catch { return []; }
   });
   m.set(key, out); return out;
 }
 const bares = new WeakMap<Staging, SceneTimeline>();
 /** the reel with no planned camera in it */
-function bareOf(t: SceneTimeline, staging: Staging): SceneTimeline {
+/** (whoever the world carries stands elsewhere once a lens films them, and every reel is filmed: stage/carry.ts) */
+const ANY = { setup: "wide-front", why: "place", yaw: 0, pitch: 0, fov: 32, share: 0.34 };
+export function bareOf(t: SceneTimeline, staging: Staging): SceneTimeline {
   const had = bares.get(staging); if (had && had.template === t.template && had.scenes === t.scenes) return had;
-  const b = { ...t, staging: { ...staging, shots: staging.shots.map((s) => ({ ...s, cam: [{ t: 0, size: "wide" as const }] })) } } as SceneTimeline; bares.set(staging, b); return b;
+  const b = { ...t, staging: { ...staging, shots: staging.shots.map((s) => ({ ...s, cam: [{ t: 0, size: "wide" as const, lens: { ...ANY, frame: Object.keys(s.actors ?? {}) } }] })) } } as SceneTimeline; bares.set(staging, b); return b;
 }
 /** seconds a hit or a throw is wound up before it lands */
 export const WIND = WINDUP / 30;

@@ -76,11 +76,11 @@ export function faultsAt(v: CamView, s: Sight, o: { speaker?: string; raised?: r
   return out;
 }
 /** the bodies of a stretch of the scene as one box each: the camera stands still, so it holds all of where they go */
-export function boxesIn(looks: readonly Look[], t0: number, t1: number): { bodies: Box3[]; vehicles: Box3[]; raised: string[] } {
+export function boxesIn(looks: readonly Look[], t0: number, t1: number): { bodies: Box3[]; vehicles: Box3[]; raised: string[]; seated: string[] } {
   let l = looks.filter((q) => q.t >= t0 - 0.03 && q.t <= t1 + 0.03); if (!l.length && looks.length) l = [[...looks].sort((a, b) => Math.abs(a.t - (t0 + t1) / 2) - Math.abs(b.t - (t0 + t1) / 2))[0]];
   const hold = (pick: (q: Look) => Box3[]): Box3[] => { const m = new Map<string, Box3[]>(); for (const q of l) for (const b of pick(q)) m.set(b.who, [...(m.get(b.who) ?? []), b]);
     return [...m.values()].map((bs) => { const mid = bs[bs.length >> 1]; if (bs.length < 2) return mid; const lo = Math.min(...bs.map((b) => b.at[0] - b.half)), hi = Math.max(...bs.map((b) => b.at[0] + b.half)); return { ...mid, at: [(lo + hi) / 2, mid.at[1], mid.at[2]], half: (hi - lo) / 2, h: Math.max(...bs.map((b) => b.h)) }; }); };
-  return { bodies: hold((q) => q.bodies), vehicles: hold((q) => q.vehicles), raised: [...new Set(l.flatMap((q) => q.raised))] };
+  return { bodies: hold((q) => q.bodies), vehicles: hold((q) => q.vehicles), raised: [...new Set(l.flatMap((q) => q.raised))], seated: [...new Set(l.flatMap((q) => q.seated))] };
 }
 /** a body where this one shot puts it */
 export function restaged(bodies: readonly Box3[], stage: CamView["stage"]): Box3[] {
