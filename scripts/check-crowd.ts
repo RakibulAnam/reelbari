@@ -9,7 +9,6 @@
  *  - budget: hundreds of people per frame stay cheap, and the layer renders in every style;
  *   npm run check:crowd
  */
-import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CrowdLayer, crowdAt, planCrowd, readCrowds, type CrowdCtx } from "../src/remotion/crowd";
