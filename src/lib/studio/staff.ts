@@ -9,6 +9,8 @@ import type { Caller } from "./ask";
  * example, and "Return ONLY JSON." last.
  */
 export const STAFF = {
+  /** keeps the record of what happens (src/lib/story); its whole prompt is story/prompt.ts */
+  story: { opening: "You keep the STORY RECORD of a short animated film.", role: "story", temperature: 0.2, maxTokens: 8000, timeoutMs: 45_000 },
   brief: { opening: "You are the Script Supervisor of a short Bangla cartoon reel.", role: "brief", temperature: 0.3, maxTokens: 6000, timeoutMs: 32_000 },
   art: { opening: "You are the Art Director of a short Bangla cartoon reel.", role: "art", temperature: 0.6, maxTokens: 400, timeoutMs: 14_000 },
   casting: { opening: "You are the Casting Director of a short Bangla cartoon reel.", role: "characters", temperature: 0.6, maxTokens: 3000, timeoutMs: 24_000 },

@@ -84,7 +84,14 @@
     "check:phone": "tsx scripts/check-phone.ts",
     "check:machines": "tsx scripts/check-machines.ts",
     "see:grey": "tsx scripts/see-grey.ts",
-    "sheet:manner": "tsx scripts/sheet-manner.ts"
+    "sheet:manner": "tsx scripts/sheet-manner.ts",
+    "check:record": "tsx --require ./scripts/fixtures/record/server.cjs scripts/check-record.ts",
+    "check:footprint": "tsx scripts/check-footprint.ts",
+    "check:moves": "tsx scripts/check-moves.ts",
+    "check:hands": "tsx scripts/check-hands.ts",
+    "check:judge": "tsx scripts/check-judge.ts",
+    "bench:story": "tsx scripts/bench-story.ts",
+    "bench:pictures": "tsx scripts/bench-pictures.ts"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

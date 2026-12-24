@@ -822,6 +822,8 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   gen: z.literal(2).optional().catch(undefined),
   /** actions of the script the stage could not play as written: a close-up stood in for each (src/lib/studio/acts.ts) */
   gaps: z.array(z.object({ scene: z.number(), who: z.string(), do: z.string(), why: z.string() })).optional(),
+  /** the story record (src/lib/story/types.ts Rec): what happens, sentence by sentence; the staging is made from it */
+  story: z.any().optional(),
   /** creatures, objects and set pieces designed for this story (the open drawing grammar) */
   things: nullish(list(ThingSchema, 16).optional()),
   /** set pieces designed for this script as small models of simple solids (src/remotion/stage/design.ts) */

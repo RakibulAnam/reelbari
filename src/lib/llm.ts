@@ -500,7 +500,8 @@ const thinkingFor = (role: "writer" | "doctor" | "analysis", fallback: ChatParam
  * fixed allowance to think. LLM_ROUTER_REASONING = off | low | medium | high | default.
  */
 const MUST_REASON = new Set<string>();
-const routerReasoning = (role: Role): Record<string, unknown> | undefined => {
+const routerReasoning = (role: Role, plain = false): Record<string, unknown> | undefined => {
+  if (plain) return { enabled: false };
   // planning roles think a little; the rest fill in a form and do not need to
   // the prop designer too: measured on eight objects it had never been shown (scripts/prop-sheet.ts, December 2026), a little
   // thinking took Haiku from 6 to 8 of 8 recognisable at $0.0013 a prop (off: $0.0010; Gemini Flash 7 of 8 at $0.0058; Sonnet 6 of 8 at $0.018)
@@ -532,7 +533,7 @@ const MAX_BUSY_WAIT = 20_000;
 /** Whether every model of a role is resting after failures: a caller with another way to do the job goes straight to it. */
 const resting = (role: Role) => { const l = env.llm().roles[role].filter((m) => clientFor(m)); return !l.length || l.every((m) => (DOWN.get(m) ?? 0) > Date.now()); };
 
-export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal; /** no silent thinking, whatever the role does otherwise */ plain?: boolean } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
   const now = Date.now();
   const signal = opts.signal;
   if (signal?.aborted) throw new DOMException("the caller stopped waiting", "AbortError");
@@ -587,7 +588,7 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
         }) : send0(whole, reasoning));
         // some router models cannot have their reasoning switched off (they answer 400): those think a little, and are remembered
         const LOW = { effort: "low", exclude: true };
-        const res = await send(MUST_REASON.has(spec) && routerReasoning(role)?.enabled === false ? LOW : routerReasoning(role)).catch((err) => {
+        const res = await send(MUST_REASON.has(spec) && routerReasoning(role, opts.plain)?.enabled === false ? LOW : routerReasoning(role, opts.plain)).catch((err) => {
           if (err instanceof OpenAI.APIError && err.status === 400 && /reasoning is mandatory/i.test(err.message)) { MUST_REASON.add(spec); if (signal?.aborted) throw err; return send(LOW); }
           throw err;
         });
@@ -1364,7 +1365,8 @@ function scriptTimeline(input: GenerateInput, layout: Layout): SceneTimeline {
 // the token limit, which cost 10-15 s a call and timed the director and the cameraman out. The prompts say
 // "JSON only" and the answers are read leniently.
 export const studioCall: import("./studio").Caller = async (role, req) => {
-  const ask = (strict: boolean) => chat(role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.signal ? { signal: req.signal } : {}) });
+  // (the story's record is read by the model that writes the brief)
+  const ask = (strict: boolean) => chat(role === "story" ? "brief" : role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.think === false ? { plain: true } : {}), ...(req.signal ? { signal: req.signal } : {}) });
   try {
     return (await ask(true)).choices[0]?.message?.content ?? "";
   } catch (err) {
@@ -1396,7 +1398,7 @@ export async function designThings(timeline: SceneTimeline, ids: string[]): Prom
  * asked for: every member of staff is shown it and applies it where it concerns their job; with `reuse` the cast's
  * looks and the pieces already built are kept, so only what the change touches is made again.
  */
-export async function directStage(timeline: SceneTimeline, opts: { /** whose reel it is: their last reels in this style are not made again */ page?: string; note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown; /** the people of their last reels, whom nobody new may look like */ known?: readonly import("../remotion/recipe").Recipe[] }): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
+export async function directStage(timeline: SceneTimeline, opts: { /** whose reel it is: their last reels in this style are not made again */ page?: string; note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown; /** the people of their last reels, whom nobody new may look like */ known?: readonly import("../remotion/recipe").Recipe[]; /** the script as the user typed it: its own words are what the story is */ source?: string }): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
   const { runStudio } = await import("./studio");
   const note = opts.note?.trim();
   // (with no AI key every role does its work in code: the reel is staged and filmed all the same)
@@ -1406,7 +1408,7 @@ export async function directStage(timeline: SceneTimeline, opts: { /** whose ree
   // inside a work() with a deadline, the studio finishes 10 s before it, so the caller's own steps still fit
   const left = timeLeft();
   const until = Number.isFinite(left) ? Date.now() + left - 10_000 : undefined;
-  const { timeline: staged, notes, ok, degraded } = await runStudio(timeline, call, { reuse: opts.reuse, ...(opts.page ? { page: opts.page } : {}), ...(until !== undefined ? { until } : {}), ...(opts.series ? { series: opts.series } : {}), ...(opts.known?.length ? { known: opts.known } : {}) });
+  const { timeline: staged, notes, ok, degraded } = await runStudio(timeline, call, { reuse: opts.reuse, ...(opts.page ? { page: opts.page } : {}), ...(until !== undefined ? { until } : {}), ...(opts.series ? { series: opts.series } : {}), ...(opts.known?.length ? { known: opts.known } : {}), ...(opts.source?.trim() ? { source: opts.source } : {}) });
   if (degraded) console.warn(`[studio] degraded: the director and camera (or every role) fell back for "${timeline.title.slice(0, 60)}"; the staging is code-made`);
   return { timeline: staged, notes, ok: ok && !degraded && !!call };
 }

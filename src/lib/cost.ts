@@ -58,3 +58,13 @@ export function bill(llm: LlmUse[], voice: VoiceUse[], stored: CacheStore[] = []
   const total = list.reduce((s, r) => s + r.usd, 0);
   return { cachedTokens: cachedIn, rows: list, google, router: total - google, total, unpriced: [...new Set(llm.filter((u) => Number.isNaN(llmCost(u))).map((u) => u.model))] };
 }
+
+/**
+ * The story record (src/lib/story/write.ts) may cost this much per reel, at Haiku's price, whatever goes wrong. A call is let through only
+ * when even its longest answer still fits; what an answer did not use comes back. Past it the rules write, for nothing.
+ */
+export const STORY_CEILING = 0.006;
+export function storyPurse(ceiling = STORY_CEILING, model = "anthropic/claude-haiku-5.5") {
+  let left = ceiling; const [i, o] = (PRICE[model] ?? [0.1, 0.5]).map((x) => x / 1e6);
+  return { /** pays for the worst case, or says no */ may: (inTok: number, maxOut: number) => { const worst = inTok * i + maxOut * o; if (worst > left) return false; left -= worst; return true; }, back: (outTok: number) => { left += Math.max(0, outTok) * o; }, spent: () => ceiling - left };
+}

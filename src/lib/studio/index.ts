@@ -16,6 +16,9 @@ import { buildPiece, type BuiltPiece } from "./builds";
 import { cameraContext, plainCamera, wishReel } from "./camera";
 import type { Wish } from "../looks/direction/types";
 import { contestsOf } from "./contests";
+import { SMALL_TABLE, smallTable } from "../story/stage/needs";
+import { briefOf, clockTime } from "../story/stage/order";
+import { byCode, filmStory, keptRecord, stageStory, tellStory } from "../story";
 import { film, shownByWorld, tellWorld, type Hint } from "./finish";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
 import type { Staging } from "../../remotion/stage/types";
@@ -69,6 +72,8 @@ const namedMusic = (text: string): string | undefined => NAMED_MUSIC.find(([re])
  */
 export type StudioResult = { timeline: SceneTimeline; notes: string[]; ok: boolean; degraded: boolean; sources: Record<string, Source | "code">; seconds: number };
 export type StudioOptions = {
+  /** the user's own text, letter by letter, as they typed or pasted it: the story record is written from it (default: the draft's lines) */
+  source?: string;
   /** whose reel it is (an account id), for what their last reels used; found from the session when left out */
   page?: string;
   /** a new version of a reel that was already made: keep the cast's looks and the pieces already built, where they still fit */
@@ -143,23 +148,31 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // a person the writer listed as a thing joins the cast; then anybody in the cast who is not human leaves it
     const t1 = creaturesOutOfTheCast(peopleOutOfTheThings(input));
     // a gull, a crow or a butterfly the writer set walking flies in (it would stomp across a sea set otherwise)
-    const t0: SceneTimeline = (t1.things ?? []).some((x) => (x.motion === "walk" || x.motion === "hop") && fliesByName(x))
+    const t00: SceneTimeline = (t1.things ?? []).some((x) => (x.motion === "walk" || x.motion === "hop") && fliesByName(x))
       ? { ...t1, things: (t1.things ?? []).map((x) => ((x.motion === "walk" || x.motion === "hop") && fliesByName(x) ? { ...x, motion: "fly" as const } : x)) } : t1;
-    const seed = seedBrief(t0);
+    const seed = seedBrief(t00);
 
     // L1: what happens where, and the look
     // A new version that keeps the words (the user asked for different action or camera) keeps the PLACE too: the
     // same brief, the same look, the same pieces. Only the blocking and the camera are made again.
     const prior = opts.reuse && input.brief ? { ...(input.brief as Brief), style: input.template } : undefined; // a stored brief may name a retired style
-    const same = !!prior && Array.isArray(prior.scenes) && prior.scenes.length === t0.scenes.length && !!prior.look && Array.isArray(prior.places) && prior.places.length > 0;
-    const [sup, art] = same
-      ? [{ brief: prior!, source: "code" as const, kit: {} as KitReelRaw }, null]
-      : await Promise.all([superviseScript(call, t0, seed, ends.l1, ends.briefTries), chooseLook(call, t0, seed, ends.l1)]);
+    const same = !!prior && Array.isArray(prior.scenes) && prior.scenes.length === t00.scenes.length && !!prior.look && Array.isArray(prior.places) && prior.places.length > 0;
+    // the story record is written beside them (lib/story): from here on it alone says who is where and does what
+    const tells = seed.people !== "none" && ((t00.characters ?? []).length > 0), kept = tells && opts.reuse ? keptRecord(input) : null;
+    const [sup, art, read] = await Promise.all([
+      same ? Promise.resolve({ brief: prior!, source: "code" as const, kit: {} as KitReelRaw }) : superviseScript(call, t00, seed, ends.l1, ends.briefTries),
+      same ? Promise.resolve(null) : chooseLook(call, t00, seed, ends.l1),
+      !tells ? Promise.resolve(null) : tellStory(call, t00, opts.source, kept, ends.l2),
+    ]);
+    if (read) { sources.story = read.source; console.info(`[studio] story record: ${read.source}, ${read.rec.sentences.length} sentences, ${read.told.deeds.length} deeds${read.notes.length ? `; ${read.notes.join("; ")}` : ""}`); }
+    // a record nobody but the rules wrote is too poor to stage from: riders, waves, ropes and hand-overs are read by the ledger then, as ever
+    const story = read && !byCode(read.rec) ? read : null, t0 = story?.timeline ?? t00;
     sources.brief = sup.source; if (art) sources.art = art.source;
+    const told0 = story ? briefOf(story.told, story.rec, t0, sup.brief) : null; if (told0) sup.brief = told0.brief;
     const look = art ? resolveLook(sup.brief, art.art) : prior!.look!;
     // Phase 3: the Supervisor's description of each person (looks, job, era, culture, age) for the look kit and roles
     const persons: PersonRaw[] = ("people" in sup.kit && Array.isArray(sup.kit.people) ? sup.kit.people : []) as PersonRaw[];
-    const settled: Brief = settle({ ...sup.brief, look }, t0);
+    const settled: Brief = told0 ? { ...sup.brief, look } : settle({ ...sup.brief, look }, t0);
     const none = settled.people === "none";
     // an explainer with nobody in it is the board and a clean page: one place, at most one piece that is the subject
     // itself, never furniture for nobody to use
@@ -214,7 +227,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       if (orders.has(o.id)) continue;
       // an object already designed as a thing stands in the set as it is
       const had = opts.reuse ? (t.builds ?? []).find((b) => b.id === o.id) : undefined;
-      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, ends.l2, t.language));
+      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : o.what === SMALL_TABLE ? Promise.resolve({ order: o, build: smallTable(o.id), source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, ends.l2, t.language));
     }
     const placedThings = [...orders.keys()].flatMap((id) => (thingOf.has(id) ? [thingOf.get(id)!] : []));
     // (a kit creature is drawn by the creature kit: nobody designs it)
@@ -243,6 +256,8 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       return { ...planSet(pl, look, i, placement, mine, here, thingOf, ("recipes" in sup.kit ? sup.kit.recipes : undefined)?.[i], reel, country), look: placement.look, practicals: lightFor(pl, here, mine).practicals };
     });
     const plans: SetPlan[] = sets.map((s) => s.plan);
+    // two pieces stand well apart: people go round them, under them and sit down on them
+    if (story) for (const p of plans) { const l = p.pieces.filter((q) => q.x !== undefined); if (l.length === 2) { l.sort((a, b) => a.x - b.x); l[0].x = 18; l[1].x = 80; } }
     const builds: Build[] = [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, b])).values()];
     // a creature that acts beside people is kept near their size, so it never fills the frame or hides them
     // (a kit creature keeps its species' own size against people, a crow small and an elephant big, within reason)
@@ -255,6 +270,53 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: allThings, builds, production };
     const heights = Object.fromEntries(allThings.map((x) => [x.id, x.height ?? 1]));
     const layouts = plans.map((p) => layoutSet(p, heights, builds));
+
+    const reelKit = () => {
+    // the Phase 1 kit, reel-wide: tone, seed, sound and voices. A new version keeps what the reel already had.
+    const had = opts.reuse ? (input.staging as Staging | undefined) : undefined;
+    const tone = had?.tone ? { tone: had.tone, source: "code" as const } : toneFor(brief, staged, sup.kit.tone);
+    const seedN = reelSeed(staged, had?.seed);
+    // the music: the Supervisor's mood, else the format's own (a music video plays a song, an ASMR reel none), else the tone
+    const fs = formatSound(reelFormat);
+    // …but music the idea names outright ("lo-fi music", "লো-ফাই") is what the user asked for, whatever the Supervisor said
+    // (the analysis keeps the user's own music words in production.music: "lo-fi beats with soft piano")
+    const prod = (t0 as { production?: { understood?: string | null; music?: string | null } }).production;
+    const asked = namedMusic(`${prod?.music ?? ""} \n ${idea} \n ${prod?.understood ?? ""}`);
+    const sound = had?.sound ?? (asked ? soundFor(staged, asked, tone.tone.register) : sup.kit.music || reelFormat === "story" ? soundFor(staged, sup.kit.music, tone.tone.register) : fs.mix === "foley_first" ? fs : soundFor(staged, fs.music, tone.tone.register));
+    const voices = had?.cast?.length ? { cast: had.cast, notes: [] as string[], source: "code" as const } : castFor(staged, brief, sup.kit.voices, persons, tone.tone.preset);
+    // the user's series: its characters keep their locked look and voice (a canon look replaces the composed one)
+    const series = opts.series ? readSeries(opts.series) : null;
+    if (series && !had?.cast?.length) {
+      try {
+        const ap = applyCanon((staged.characters ?? []) as unknown as Record<string, unknown>[], voices.cast, series, seedN);
+        const chars: Character[] = ap.characters.map((ch, i) => {
+          const canon = typeof ch.id === "string" && ap.exempt[ch.id.toLowerCase()];
+          const parsed = CharacterSchema.safeParse(canon ? { ...ch, figure: undefined } : ch);
+          return parsed.success ? parsed.data : (staged.characters ?? [])[i];
+        });
+        (staged as { characters: Character[] }).characters = chars;
+        voices.cast = ap.cast;
+        voices.notes.push(...ap.notes);
+      } catch (e) { console.warn(`[studio] series canon skipped: ${e instanceof Error ? e.message : e}`); }
+    }
+    sources.tone = tone.source; sources.voices = voices.source;
+    return { had, tone, seedN, voices, series, sound };
+    };
+    if (story && told0) {
+      const kit = reelKit(), order = { rec: story.rec, sets: told0.sets, layouts }, plans1 = plans.map((p, i): SetPlan => { const h = clockTime(told0.sets[i]?.time), q = p as SetPlan & { recipe?: { time?: number } }; return h !== undefined && q.recipe ? ({ ...q, recipe: { ...q.recipe, time: h } } as SetPlan) : p; });
+      const bare = { ...staged, scenes: staged.scenes.map((sc) => (sc.screen ? { ...sc, screen: null } : sc)), story: story.rec, staging: { sets: plans1, shots: [], seed: kit.seedN, tone: kit.tone.tone, sound: kit.sound, cast: kit.voices.cast } as unknown as Staging } as SceneTimeline;
+      const done = stageStory(story.told, bare, order), notes = [...story.notes.map((n) => `story: ${n}`), ...done.notes, ...kit.voices.notes];
+      const sheet: Brief = { ...brief, cast: cast.cast.sheet, sets: sets.map((s, i) => ({ place: brief.places[i].id, look: s.look, pieces: s.plan.pieces.map((p) => p.id) })), blocking: (done.timeline.staging as Staging).shots.map((s) => ({ present: Object.keys(s.actors ?? {}) })), sources: sources as Brief["sources"] };
+      const fresh = await (await import("../freshness")).freshen({ timeline: done.timeline, staging: done.timeline.staging as Staging, notes, brief: sheet, reuse: opts.reuse, ...(opts.page ? { page: opts.page } : {}), ...(opts.freshness ? { store: opts.freshness } : {}) });
+      // (the hour of a story is told: freshness may choose colours, never the time of day)
+      const lit = { ...fresh.staging, sets: fresh.staging.sets.map((s, i) => ({ ...s, light: plans1[i].light, ...((plans1[i] as { recipe?: object }).recipe ? { recipe: (plans1[i] as { recipe?: object }).recipe } : {}) })) } as Staging;
+      const shot = filmStory(story.told, { ...done.timeline, staging: lit, brief: sheet } as SceneTimeline, order, { recent: fresh.recent, seed: kit.seedN });
+      if (shot.planned && shot.used && fresh.keep) await fresh.keep(shot.timeline.staging as Staging, shot.used);
+      const seconds = (Date.now() - start) / 1000, ai = Object.values(sources).some((s) => s === "ai" || s === "retry"), degraded = !!call && !ai;
+      if (times.length) console.info(`[studio] who worked when (s): ${times.join(", ")}`);
+      console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${lit.shots.length} shots from the story record in ${seconds.toFixed(1)} s`);
+      return { timeline: shot.timeline, notes: [...(degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : []), ...fresh.notes, ...shot.notes], ok: true, degraded, sources, seconds };
+    }
 
     // L3: the director blocks each run of scenes in one set
     const people = new Set([...cast.cast.characters.map((c) => c.id), ...alive]);
@@ -324,34 +386,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const calls = CALLS.test(staged.scenes.slice(Math.max(0, i - 2), i + 3).map((x) => `${x.shot ?? ""} ${x.voiceover ?? ""} ${(x.acts ?? []).map((a) => `${a.thing ?? ""} ${a.text ?? ""}`).join(" ")}`).join(" ")), actors = calls ? sh.actors : sh.actors.map((a) => (a.act === "phone" ? { ...a, act: "idle" as typeof a.act } : a));
       return { ...sh, actors, ...(weather ? { weather } : {}), ...(title ? { title } : {}) };
     });
-    // the Phase 1 kit, reel-wide: tone, seed, sound and voices. A new version keeps what the reel already had.
-    const had = opts.reuse ? (input.staging as Staging | undefined) : undefined;
-    const tone = had?.tone ? { tone: had.tone, source: "code" as const } : toneFor(brief, staged, sup.kit.tone);
-    const seedN = reelSeed(staged, had?.seed);
-    // the music: the Supervisor's mood, else the format's own (a music video plays a song, an ASMR reel none), else the tone
-    const fs = formatSound(reelFormat);
-    // …but music the idea names outright ("lo-fi music", "লো-ফাই") is what the user asked for, whatever the Supervisor said
-    // (the analysis keeps the user's own music words in production.music: "lo-fi beats with soft piano")
-    const prod = (t0 as { production?: { understood?: string | null; music?: string | null } }).production;
-    const asked = namedMusic(`${prod?.music ?? ""} \n ${idea} \n ${prod?.understood ?? ""}`);
-    const sound = had?.sound ?? (asked ? soundFor(staged, asked, tone.tone.register) : sup.kit.music || reelFormat === "story" ? soundFor(staged, sup.kit.music, tone.tone.register) : fs.mix === "foley_first" ? fs : soundFor(staged, fs.music, tone.tone.register));
-    const voices = had?.cast?.length ? { cast: had.cast, notes: [] as string[], source: "code" as const } : castFor(staged, brief, sup.kit.voices, persons, tone.tone.preset);
-    // the user's series: its characters keep their locked look and voice (a canon look replaces the composed one)
-    const series = opts.series ? readSeries(opts.series) : null;
-    if (series && !had?.cast?.length) {
-      try {
-        const ap = applyCanon((staged.characters ?? []) as unknown as Record<string, unknown>[], voices.cast, series, seedN);
-        const chars: Character[] = ap.characters.map((ch, i) => {
-          const canon = typeof ch.id === "string" && ap.exempt[ch.id.toLowerCase()];
-          const parsed = CharacterSchema.safeParse(canon ? { ...ch, figure: undefined } : ch);
-          return parsed.success ? parsed.data : (staged.characters ?? [])[i];
-        });
-        (staged as { characters: Character[] }).characters = chars;
-        voices.cast = ap.cast;
-        voices.notes.push(...ap.notes);
-      } catch (e) { console.warn(`[studio] series canon skipped: ${e instanceof Error ? e.message : e}`); }
-    }
-    sources.tone = tone.source; sources.voices = voices.source;
+    const { tone, seedN, voices, series, sound } = reelKit();
     // and per shot: the hour, the rain's strength, writing and painting, only where the shot's words ask for them
     // Phase 2 per shot: water, crowds, a ride, a moving set, surfaces, the shot's light, props on paths (kit2.ts),
     // with a reel-wide budget so no reel becomes a crowd or a ride in every shot
@@ -557,7 +592,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const staffDown = !!call && !none && dirKeys.length > 0 && !dirKeys.some((k) => ai(sources[k])) && !ai(sources.camera);
     const degraded = allDown || staffDown;
     const said = allDown ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : staffDown ? ["the Director and the Cameraman fell back to code: the blocking and framing of this staging were made without a model"] : [];
-    return { timeline: safe.timeline, notes: [...said, ...final.notes, ...missing, ...safe.notes], ok: true, degraded, sources, seconds };
+    return { timeline: read && !story ? { ...safe.timeline, story: read.rec } : safe.timeline, notes: [...said, ...final.notes, ...missing, ...safe.notes], ok: true, degraded, sources, seconds };
   } catch (err) {
     // a bug of ours, not a provider's: the reel still plays, on the plain staging
     console.error(`[studio] failed, using the plain staging: ${err instanceof Error ? err.stack ?? err.message : err}`);

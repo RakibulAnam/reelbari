@@ -11,6 +11,7 @@ import { STAFF } from "./staff";
 import { z } from "zod";
 import { arr, num, str } from "./ask";
 import type { WorldAnswer } from "./worldwords";
+import { ALL_PACKS } from "../../remotion/packs/registry";
 import { RECIPES } from "../../remotion/place/recipes";
 import { REGION_IDS } from "../../remotion/packs/regiondata";
 import { creatureMenu } from "../../remotion/creature/plan";
@@ -38,7 +39,9 @@ const WorldRow = z.object({ scene: num, n: num, shell: str(12), ground: str(12),
 type WorldRaw = z.infer<typeof WorldRow>;
 const WorldSchema = { world: arr(WorldRow, 40) };
 /** the recipe menu, one line each (pure: from recipes.ts, no drawing code) */
-export const recipeLines = () => RECIPES.filter((r) => r.id !== "memory_flashback").map((r) => `${r.id} (${r.outdoor ? "outdoor" : "indoor"}: ${r.name.en})`).join(", ");
+/** the packs put their places into the same list once any story of this server needs one: a prompt lists them never, so it is the same for every customer */
+const PACKED = new Set(ALL_PACKS.flatMap((p) => p.places.map((r) => r.id)));
+export const recipeLines = () => RECIPES.filter((r) => r.id !== "memory_flashback" && !PACKED.has(r.id)).map((r) => `${r.id} (${r.outdoor ? "outdoor" : "indoor"}: ${r.name.en})`).join(", ");
 
 /**
  * The Script Supervisor: reads the finished script and writes where each scene happens, who is seen in it and

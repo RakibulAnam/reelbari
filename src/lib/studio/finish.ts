@@ -10,6 +10,7 @@ import { playContests } from "./contests";
 import { putOnGear } from "./gear";
 import { readLedger } from "./ledger";
 import { isLocked, shoot, type Fingerprint, type Plan } from "./shots";
+import type { SceneMust } from "../story/types";
 import { applyWorld, type WorldAnswer } from "./worldwords";
 
 /**
@@ -60,7 +61,7 @@ export function shownByWorld(sh: Shot): Set<string> {
 }
 
 export type Film = { timeline: SceneTimeline; notes: string[]; /** false: no camera could be planned, and the reel must not say it is a new one */ planned: boolean; used?: Plan["used"] };
-export type FilmOrder = { hints?: readonly Hint[]; wishes?: Wish[]; recent?: Fingerprint[]; seed: number };
+export type FilmOrder = { /** what the story record must have seen, per scene */ musts?: SceneMust[][]; hints?: readonly Hint[]; wishes?: Wish[]; recent?: Fingerprint[]; seed: number };
 /** for the checks: hears every plan as the planner gives it, before anything else can touch it */
 export const heard: { plan?: (p: Plan, t: SceneTimeline) => void } = {};
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -88,7 +89,7 @@ export function film(t0: SceneTimeline, o: FilmOrder): Film {
   const bare = safe.timeline, profile = DIRECTORS[style]; let t = bare, last: Film = { timeline: bare, notes, planned: false }; if (!profile || !t.staging) return last;
   const far = new Set<number>(), hints = (o.hints ?? []).map((h, k) => ({ id: `hint${k}`, newPlace: false, ...h })) as Moment[];
   for (let round = 0; round < 3; round++) {
-    const st = unfilmed(t.staging as Staging), plan = shoot({ ...t, staging: st } as SceneTimeline, st, { profile, ledger: readLedger(t), hints, seed: o.seed, ...(o.wishes?.length ? { wishes: o.wishes } : {}), ...(o.recent?.length ? { recent: o.recent } : {}), ...(far.size ? { far: [...far] } : {}) });
+    const st = unfilmed(t.staging as Staging), plan = shoot({ ...t, staging: st } as SceneTimeline, st, { profile, ledger: readLedger(t), hints, seed: o.seed, ...(o.musts ? { musts: o.musts } : {}), ...(o.wishes?.length ? { wishes: o.wishes } : {}), ...(o.recent?.length ? { recent: o.recent } : {}), ...(far.size ? { far: [...far] } : {}) });
     heard.plan?.(plan, t);
     const filmed = { ...t, gen: 2 as const, staging: put(st, plan, style, o.seed) } as SceneTimeline, again = applySafety(filmed), now = again.timeline.staging as Staging, was = filmed.staging as Staging;
     const planned = plan.shots.some((s) => s.cam.some((k) => k.lens)) || plan.shots.length > 0 && plan.keys === 0 && plan.fallbacks === 0;

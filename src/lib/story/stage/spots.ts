@@ -1,0 +1,51 @@
+import type { Layout } from "../../../remotion/stage/catalog";
+import { fromMetres, METRE, roomAt, toStage } from "../../../remotion/stage/room";
+import { footprint } from "../../../remotion/stage/footprint";
+import { pieceId } from "../../studio/brief";
+import type { Is, Mark, Rec, Told } from "../types";
+
+/** Places for bodies (STORY 5.3). Metres across, 0 in the middle; the front row of the stage is where people act. */
+export const ROW = 1610, BACK = 1462, /** on a roof they stand on it, not before it */ TOP = 1480;
+/** what somebody can stand on high above the ground, and hang from */
+export const HIGH = /roof|ledge|cliff|balcony|parapet|chimney|branch|treetop|wall-?top|battlement|scaffold|platform-edge|bridge/;
+export const WATERY = /water|flood|river|sea|lake|wave/;
+export const words = (id: string) => id.replace(/[-_]+/g, " ").trim();
+export const px = (m: number, y = ROW) => Math.round(toStage(fromMetres([m, 0, roomAt(540, y)[2] / METRE + 30 / METRE])).x);
+export const metres = (x: number, y = ROW) => roomAt(x, y)[0] / METRE;
+/** half the room a body takes, metres */
+export const half = (pose: string) => footprint(pose, 1.65).l;
+/** how far off the middle people may stand before a page cuts them */
+export const EDGE = 1.18;
+
+// ───────────── people that are one word ("the team") ─────────────
+export const MOB = /crowd|audience|spectator|people|fans|villagers|onlookers|passers|everyone|students|public/;
+/** a few who act together are that many people of the cast; a crowd is part of the room */
+export const teamOf = (id: string, rec: Rec): string[] | null => { const c = rec.cast.find((x) => x.id === id); return c && (c.n ?? 1) > 1 && !MOB.test(id) ? [1, 2].map((k) => `${pieceId(id)}${k}`) : null; };
+export const isMob = (id: string, rec: Rec): boolean => { const c = rec.cast.find((x) => x.id === id); return !!c && MOB.test(id) && (c.n ?? 9) > 1; };
+/** somebody of such a group */
+export const member = (id: string, rec: Rec) => rec.cast.some((c) => (c.n ?? 1) > 1 && teamOf(c.id, rec)?.includes(id));
+
+// ───────────── seats ─────────────
+export type Seat = { at: string; x: number; y: number };
+/** the seats of a piece, left to right */
+export function seatsOf(l: Layout, piece: string, kind: "sit" | "lie"): Seat[] {
+  return Object.entries(l.spots).filter(([n, s]) => n.startsWith(`${piece}.`) && s.kind === kind).map(([at, s]) => ({ at, x: metres(s.x, s.y), y: s.y })).sort((a, b) => a.x - b.x);
+}
+export const pieceAt = (l: Layout, id: string | undefined) => (id ? l.placed.find((p) => p.id === pieceId(id)) : undefined);
+export const middle = (l: Layout, id: string | undefined): number | undefined => { const p = pieceAt(l, id); return p ? metres(p.x + p.w / 2, BACK) : undefined; };
+
+/**
+ * Who stands where in a place, for the whole time the reel is there: left and right never change. People who deal with each other are
+ * neighbours; whoever has a seat keeps clear of it when they get up.
+ */
+export function homes(told: Told, place: string, who: readonly string[], range: [number, number] = [-0.95, 0.95]): Map<string, number> {
+  const out = new Map<string, number>(), n = who.length; if (!n) return out; const [a, b] = range, gap = Math.min(0.98, (b - a) / Math.max(1, n - 1)), mid = (a + b) / 2;
+  // the pair that has the most to do with each other stands in the middle
+  const near = (x: string) => told.deeds.filter((d) => (d.who === x && who.includes(d.to ?? "")) || d.to === x).length, order = [...who].sort((x, y) => near(y) - near(x)), line: string[] = []; order.forEach((w, k) => (k % 2 ? line.push(w) : line.unshift(w))); void place;
+  (n === 2 ? who : line).forEach((w, k) => out.set(w, mid + (k - (n - 1) / 2) * (n === 2 ? Math.min(1.15, gap * 1.2) : gap))); return out;
+}
+/** pushes people on one floor apart until nobody stands in anybody; who is fixed stays */
+export function apart(l: { who: string; x: number; half: number; fixed?: boolean }[], range: [number, number]): Map<string, number> {
+  const q = l.map((p) => ({ ...p })); for (let r = 0; r < 40; r++) { let moved = false; q.sort((a, b) => a.x - b.x); for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], need = a.half + b.half + 0.08 - (b.x - a.x); if (need > 0.005) { moved = true; const ka = a.fixed ? 0 : b.fixed ? 1 : 0.5, kb = b.fixed ? 0 : a.fixed ? 1 : 0.5; a.x -= need * ka; b.x += need * kb; } } for (const p of q) if (!p.fixed) p.x = Math.max(range[0], Math.min(range[1], p.x)); if (!moved) break; } return new Map(q.map((p) => [p.who, p.x]));
+}
+export type State = { a: Mark; b: Mark; v: Is & { place: string } };

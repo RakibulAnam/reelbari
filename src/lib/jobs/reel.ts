@@ -49,7 +49,8 @@ export async function stageReel(j: Who, timeline: SceneTimeline): Promise<SceneT
   // the user's series, when this script's cast belongs to one (A15): canon looks and voices stay locked
   const series = await listSeries(j.user_id).then((l) => pickSeries(l, timeline)).catch(() => null);
   const known = series ? [] : await knownPeople(j);
-  return (await work({ budgetMs: APPROVE_BUDGET_MS, tag: j.project_id }, () => directStage(timeline, { page: j.user_id, ...(series ? { series } : {}), ...(known.length ? { known } : {}) }))).timeline;
+  const source = await reelOf(j).then((r) => r.prompt).catch(() => "");
+  return (await work({ budgetMs: APPROVE_BUDGET_MS, tag: j.project_id }, () => directStage(timeline, { page: j.user_id, ...(source ? { source } : {}), ...(series ? { series } : {}), ...(known.length ? { known } : {}) }))).timeline;
 }
 
 /** Only over the script it was staged from: when two servers staged the same reel, the first one stands (it may be voiced already). */

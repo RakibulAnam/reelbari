@@ -9,7 +9,7 @@ import { z } from "zod";
  * The provider is passed in (`Caller`), so the studio is pure: the server hands it `chat()` from llm.ts, the
  * checks hand it a stub that answers junk.
  */
-export type StudioRole = "brief" | "art" | "characters" | "sets" | "creature" | "director" | "camera";
+export type StudioRole = "story" | "brief" | "art" | "characters" | "sets" | "creature" | "director" | "camera";
 export type Msg = { role: "system" | "user" | "assistant"; content: string };
 /**
  * `timeoutMs`: how long this one call may take (the caller should abort the request then). `step`: 0 asks the
@@ -21,7 +21,7 @@ export type Msg = { role: "system" | "user" | "assistant"; content: string };
 export const TIME_SCALE = Math.min(4, Math.max(1, Number(process.env.LLM_TIMEOUT_SCALE) || 1));
 /** `signal`: aborted when the role stops waiting for this call (its time limit, its layer's deadline, the studio's end),
  *  so the provider request is cancelled and its concurrency slot freed, never left running for nobody. */
-export type CallRequest = { messages: Msg[]; temperature: number; maxTokens: number; timeoutMs?: number; step?: number; signal?: AbortSignal };
+export type CallRequest = { messages: Msg[]; temperature: number; maxTokens: number; timeoutMs?: number; step?: number; signal?: AbortSignal; /** false: the model answers at once, without its silent thinking */ think?: false };
 /** What a role did, for the reel's own record (`brief.notes`): who answered, how long it took, and why when it fell back. */
 export type RoleReport = { name: string; role: StudioRole; source: Source; seconds: number; calls: number; why?: string };
 export type Caller = ((role: StudioRole, req: CallRequest) => Promise<string>) & { report?: (r: RoleReport) => void };
