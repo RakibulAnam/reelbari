@@ -1,4 +1,6 @@
 import { CREATURE_OPENING } from "../director/creature";
+import { homely, worldLine, worldOf } from "../world";
+import type { Caller } from "./ask";
 
 /**
  * The studio's staff. Every role's system prompt starts with its fixed `opening` line, so a stand-in provider
@@ -18,3 +20,19 @@ export const STAFF = {
   screens: { opening: "You are the Screen Designer of a short Bangla cartoon reel.", role: "camera", temperature: 0.3, maxTokens: 1800, timeoutMs: 20_000 },
 } as const;
 export type StaffName = keyof typeof STAFF;
+
+type Told = Parameters<typeof worldOf>[0];
+/**
+ * A staff prompt for the reel at hand. A Bangla reel at home gets it word for word; an English one is called English, and
+ * a story from anywhere else is told where it plays (lib/world worldLine). Said once, however often it is asked for.
+ */
+export function promptFor(system: string, t: Told): string {
+  const world = worldOf(t), line = worldLine(world);
+  const said = t.language === "en" ? system.replace("of a short Bangla cartoon reel", "of a short English cartoon reel") : system;
+  return !line || said.includes(line.slice(0, 40)) ? said : `${said}\n\n${line}`;
+}
+/** The studio's caller with every staff prompt put into the story's world: one place, so no role can forget it. */
+export function worldCaller(call: Caller, t: Told): Caller {
+  const home = t.language === "bn" && homely(worldOf(t)); if (home) return call;
+  return Object.assign(((role, req) => call(role, { ...req, messages: req.messages.map((m) => (m.role === "system" ? { ...m, content: promptFor(m.content, t) } : m)) })) as Caller, { report: call.report });
+}

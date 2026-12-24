@@ -9,6 +9,8 @@ import type { Brief, Look } from "./brief";
 import { NEUTRALS } from "./builds";
 import { colourName } from "./palettes";
 import { STAFF } from "./staff";
+import { countryOf, homely, worldOf, type StoryWorld } from "../world";
+import { SKIN_RAMP } from "../../remotion/character/body/skin";
 import { castLooks, oldFields, toLook2, withColour, type LookRecord } from "../../remotion/character/look";
 import type { Wear } from "../../remotion/character/look/types";
 import { hash32 } from "../../remotion/stage/seed";
@@ -31,12 +33,13 @@ export const HAIR_TONES = { black: "#1f1612", "dark brown": "#3b2618", brown: "#
 export const SKIN_TONES = ["#e8b98f", "#d9a77e", "#c98f62", "#b97a50", "#a86f45"];
 const EXTRA_PAINT = { gold: "#d4a12a", denim: "#3b5a7d", khaki: "#b7a57a", maroon: "#7d2b33", "school white": "#f4f1ea" };
 
+const RAMP: ReadonlySet<string> = new Set(SKIN_RAMP.map((s) => s.base));
 /** A person's skin is a natural tone, whatever a designer wrote (grey, green and blue people are creatures). */
 export function naturalSkin<T extends { skin?: string | null; id: string }>(c: T): T {
   const hex = c.skin ?? "";
   const n = /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : -1;
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  const ok = n >= 0 && r > g && g > b && r - b > 30 && r > 110 && r - g < 90;
+  const ok = RAMP.has(hex.toLowerCase()) || n >= 0 && r > g && g > b && r - b > 30 && r > 110 && r - g < 90;
   if (ok) return c;
   return { ...c, skin: SKIN_TONES[[...c.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % SKIN_TONES.length] };
 }
@@ -120,10 +123,15 @@ const ENERGY_WORD = { calm: "calm and even", warm: "warm and kind", lively: "liv
  * words about how the person sounds are kept for the delivery, which is free.
  */
 const TIMBRES = ["", "a slightly husky tone", "a bright, clear tone", "a soft, rounded tone", "a slightly nasal tone"];
-export function voiceLine(spec: VoiceSpec, gender: string, age: string, variant = 0): string {
-  const who = age === "child" ? `A light, high cartoon sidekick ${gender === "female" ? "girl's" : "boy's"} voice` : `${age === "old" ? "An elderly" : age === "young" ? "A young" : "An adult"} Bangladeshi ${gender === "female" ? "woman" : "man"} with ${PITCH_WORD[spec.pitch]} voice`;
+/** whose voice it is, by the story's country; nothing when none is named */
+const PEOPLE_OF: Record<string, string> = { bd: "Bangladeshi ", us: "American ", gb: "British ", xx: "" };
+export function voiceLine(spec: VoiceSpec, gender: string, age: string, variant = 0, world?: StoryWorld): string {
+  const land = world?.country ?? "bd", of = PEOPLE_OF[land] ?? "", from = land in PEOPLE_OF ? "" : ` from ${countryOf(land).name}`;
+  const who = age === "child" ? `A light, high cartoon sidekick ${gender === "female" ? "girl's" : "boy's"} voice` : `${age === "old" ? "An elderly" : age === "young" ? "A young" : "An adult"} ${of}${gender === "female" ? "woman" : "man"}${from} with ${PITCH_WORD[spec.pitch]} voice`;
   return `${who}, ${ENERGY_WORD[spec.energy]}, speaking ${PACE_WORD[spec.pace]}${TIMBRES[variant % TIMBRES.length] ? `, ${TIMBRES[variant % TIMBRES.length]}` : ""}`.replace(/\.+$/, "").slice(0, 198);
 }
+/** a line voiceLine wrote, whoever it is about */
+const CAST_VOICE = /^An? (?:elderly|young|adult) [\w ]*(?:wo)?man[\w ]* with (?:a deep|a mid-range|a light, higher) voice/i;
 const voiceDefault = (c: Pick<Character, "gender" | "age">): VoiceSpec => ({ pitch: c.age === "old" ? "low" : c.age === "child" || c.gender === "female" ? "high" : "mid", pace: c.age === "old" ? "slow" : "medium", energy: c.age === "child" ? "lively" : "warm", brief: "" });
 
 // ───────────── clothes slots ─────────────
@@ -226,16 +234,16 @@ export type Cast = { characters: Character[]; sheet: NonNullable<Brief["cast"]>;
  * the recipe) but the planning, the voices and older readers still ask for. The look kit composes it; without the kit's
  * record the writer's own fields do.
  */
-export function finishCharacter(base: Character, slot: number, index: number, look: Look, kit?: LookRecord): { character: Character; voice: VoiceSpec } {
+export function finishCharacter(base: Character, slot: number, index: number, look: Look, kit?: LookRecord, world?: StoryWorld): { character: Character; voice: VoiceSpec } {
   const topColor = look.clothes[slot % look.clothes.length];
-  if (kit) return finishFromKit(base, kit, topColor);
+  if (kit) return finishFromKit(base, kit, topColor, world);
   const voice = voiceDefault(base), c0 = naturalSkin(base);
   const look2 = lookFromCharacter({ ...c0, hairColor: c0.age === "old" ? HAIR_TONES.grey : c0.hairColor }, topColor);
   const hairMark = look2.hair.find((m) => Object.values(HAIR_TONES).includes(m.color as never))?.color;
   const character: Character = {
     ...c0, skin: look2.skin, topColor, bottomColor: look2.bottom && look2.bottom.color !== topColor ? look2.bottom.color : look.bottoms[index % look.bottoms.length], hairColor: hairMark ?? (c0.age === "old" ? HAIR_TONES.grey : HAIR_TONES.black),
     look: look2.says.slice(0, 700),
-    voice: base.voice?.trim() ? base.voice : voiceLine(voice, base.gender, base.age),
+    voice: base.voice?.trim() ? base.voice : voiceLine(voice, base.gender, base.age, 0, world),
     ...({ look2 } as object),
   } as Character;
   return { character, voice };
@@ -256,7 +264,7 @@ const KIT_VOICE: Record<string, Omit<VoiceSpec, "brief">> = {
  * A person composed by the look kit (src/remotion/character/look), painted in their palette slot. The kit kept the
  * reel's gender and age, so the old fields, the drawing and the voice all agree.
  */
-export function finishFromKit(base: Character, kit: LookRecord, topColor: string): { character: Character; voice: VoiceSpec } {
+export function finishFromKit(base: Character, kit: LookRecord, topColor: string, world?: StoryWorld): { character: Character; voice: VoiceSpec } {
   const rec = withColour(kit, topColor);
   const o = oldFields(rec);
   const look2 = toLook2(rec);
@@ -266,7 +274,7 @@ export function finishFromKit(base: Character, kit: LookRecord, topColor: string
   const character: Character = {
     ...c0, skin: look2.skin, topColor, bottomColor: o.bottomColor, hairColor: o.hairColor,
     look: (base.look?.trim() || rec.says).slice(0, 700),
-    voice: base.voice?.trim() ? base.voice : voiceLine(voice, base.gender, base.age),
+    voice: base.voice?.trim() ? base.voice : voiceLine(voice, base.gender, base.age, 0, world),
     ...({ look2 } as object),
   } as Character;
   return { character, voice };
@@ -287,6 +295,27 @@ function reelEra(t: SceneTimeline): string | undefined {
   return undefined;
 }
 /**
+ * The tones dealt by lot. The deepest one of the ramp is left out until the ink styles can draw it: seen in a night room
+ * of halftoneComic its shade is the colour of the outline and the face is gone, which nobody should be given.
+ */
+const TONES = SKIN_RAMP.slice(0, -1).map((s) => s.base);
+const ODD_CLOTHES = /^(?:worker_overall|puffer|peshwaz)$/, ODD_SAID = /\b(?:hard hat|builders?|construction|labou?rers?|site|mechanic|plumber|electrician|snow\w*|winter|ski\w*|puffer|beanie|mughal)\b/i;
+/** everyday clothes of nowhere in particular */
+const plainWear = (gender: string, age: string, seed: number): Wear => (age === "child" && gender === "female" && seed % 2 ? { top: "dress", bottom: "skirt" } : gender === "female" || seed % 3 === 0 ? { top: "tshirt", bottom: "jeans" } : { top: "shirt", bottom: "pants" });
+/** The writer's fields for a story elsewhere: Bangladeshi clothes only on whom the script itself dresses in them, and a skin by lot, never by part. */
+export function abroad(t: SceneTimeline, chars: readonly Character[], world: StoryWorld): Character[] {
+  if (homely(world)) return [...chars];
+  const said = t.scenes.map((s) => `${s.voiceover ?? ""} ${s.shot ?? ""} ${(s.acts ?? []).map((a) => a.text ?? "").join(" ")}`).join(" "), named = (re: RegExp) => re.test(said);
+  const toldSkin = /\b(?:skin(?:ned)?|complexion|freckle[sd]|pale|albino)\b/i.test(`${said} ${t.production?.input ?? ""}`);
+  return chars.map((c) => {
+    const female = c.gender === "female", out = { ...c };
+    if (/^(?:saree|panjabi|kameez|kurta)$/.test(c.top) && !named(/\b(?:sari|saree|panjabi|kameez|salwar|kurta)s?\b/i)) { out.top = female ? "dress" : "shirt"; if (female) out.bottom = "skirt"; }
+    if (/^(?:lungi|salwar)$/.test(out.bottom) && !named(/\b(?:lungi|salwar)s?\b/i)) out.bottom = female ? "skirt" : "pants";
+    if (!toldSkin && !c.look2) out.skin = TONES[hash32(`skin|${t.title ?? ""}|${c.id}`) % TONES.length];
+    return out;
+  });
+}
+/**
  * The whole cast composed by the look kit, distinct from each other, seeded by the reel (same script, same people).
  * `people` is the Supervisor's description of each person (looks, job, era, culture, age): it goes first in what the
  * kit reads, so the looks are true to the script; without it the kit reads the cast list's own words.
@@ -304,7 +333,12 @@ export function kitCast(t: SceneTimeline, brief: Brief, chars: readonly Characte
     // a tea picker); named roles get the pack's costume, ordinary people its everyday clothes, children never a worker's
     const reel = reelPackOf(t, brief);
     if (reel.pack) { installPackLooks(); return packLooks(list, reel.pack.id, { seed }); }
-    return castLooks(list, { seed, era: reelEra(t) ?? eraOfPeople(people) });
+    const era = reelEra(t) ?? eraOfPeople(people), world = worldOf(t);
+    if (homely(world)) return castLooks(list, { seed, era });
+    // another country: only clothes that belong to none ("xx" to the kit), and nobody in a hard hat or a winter jacket
+    // because the kit had nothing nearer for them
+    const looks = castLooks(list, { seed, era, culture: "xx" }), odd = (r: LookRecord, i: number) => ODD_CLOTHES.test(r.costume.id) && !ODD_SAID.test(list[i].text);
+    return looks.some(odd) ? castLooks(list.map((p, i) => (odd(looks[i], i) ? { ...p, wear: { ...p.wear, ...plainWear(p.gender, p.age, hash32(`${seed}|${p.id}`)) } } : p)), { seed, era, culture: "xx" }) : looks;
   } catch { return []; }
 }
 
@@ -328,7 +362,7 @@ export function withFigure(c: Character, rec: LookRecord | undefined, seed: numb
  * through the finished cast and, only where two people match, gives the later one a different cut, tone, size or
  * face, by a fixed order (so the same script always gets the same cast).
  */
-export function diversify(cast: Character[], dressed?: ReadonlyMap<string, unknown>): Character[] {
+export function diversify(cast: Character[], dressed?: ReadonlyMap<string, unknown>, tones: readonly string[] = SKIN_TONES): Character[] {
   type M = NonNullable<Character["look2"]>["hair"][number];
   const mk = (shape: M["shape"], at: [number, number], size: [number, number], color: string, o: Partial<M> = {}): M => ({ shape, at, size, color, ...o });
   const cuts: Record<string, (c: string) => M[]> = {
@@ -367,7 +401,7 @@ export function diversify(cast: Character[], dressed?: ReadonlyMap<string, unkno
     seen.add(s0);
     // skin: with four or more people, at most two share a tone
     const used = skins.get(L.skin) ?? 0;
-    if (people.length >= 4 && used >= 2) { const next = SKIN_TONES.find((t) => (skins.get(t) ?? 0) < 2 && t !== L.skin); if (next) L.skin = next; }
+    if (people.length >= 4 && used >= 2) { const next = tones.find((t) => (skins.get(t) ?? 0) < 2 && t !== L.skin); if (next) L.skin = next; }
     skins.set(L.skin, (skins.get(L.skin) ?? 0) + 1);
     if (flatH && c.age !== "child") L.height = Math.max(0.85, Math.min(1.12, L.height * [1, 0.94, 1.07, 0.91, 1.03, 0.97][i % 6]));
     if (flatW) L.weight = Math.max(-1, Math.min(1, L.weight + [0, 0.55, -0.45, 0.8, -0.2, 0.35][i % 6]));
@@ -385,16 +419,19 @@ const RECIPE_EXAMPLE = { cast: [
   { id: "kamar", says: "A blacksmith whose arms are thicker than his legs", height: 1.05, body: { age: "adult", sex: "m", mass: 0.2, strength: 1, stoop: 0.1 }, head: { shape: "square", jaw: 1.2 }, face: { eyes: { kind: "dot", size: 0.14 }, nose: { kind: "wide", size: 0.24 }, mouth: { kind: "line" }, brows: { kind: "bushy", tilt: 0.3 }, moustache: { kind: "walrus", width: 0.8 } }, hair: { style: "crop", color: "#1f1612" }, colors: { skin: "#8a5636" }, garments: [{ what: "sleeveless vest", slot: "top", shape: "fitted", color: "#c8443c", length: 0 }, { what: "checked lungi", slot: "bottom", shape: "wrap", color: "#3b4a5c", pattern: "checks", length: 0.8 }, { what: "gamcha", slot: "neck", shape: "loose", color: "#e0a32e", length: 0.4 }], signature: { what: "enormous shoulders and fists", at: "chest" }, exaggeration: { trait: "arms like tree trunks", amount: 0.8 }, movement: { walk: "stomp", weight: 0.9, talk: "big" }, voice: { pitch: "low", pace: "slow", energy: "gruff", brief: "Rough and short of words" } },
   { id: "bok", says: "A vain heron with a needle beak", plan: "bird", height: 0.95, torso: { shape: "bean", width: 0.24, depth: 0.27 }, legs: { length: 0.42, thick: 0.016 }, face: { eyes: { kind: "dot", size: 0.2 }, nose: { kind: "beak", size: 1.3, color: "#e8a33a" } }, colors: { skin: "#e9edf0", second: "#8ea3b5" }, extras: [{ kind: "crest", at: "top", size: 0.2, color: "#2b3140" }], signature: { what: "a needle beak on a long neck", at: "head" }, movement: { walk: "strut", talk: "proud" }, voice: { pitch: "high", pace: "slow", energy: "calm", brief: "Drawls, pleased with himself" } },
 ] };
+/** the same two for a story elsewhere: what a model is shown is what it draws */
+const EXAMPLE_ABROAD = [RECIPE_EXAMPLE.cast[0], RECIPE_EXAMPLE.cast[1]].map((c, i) => (i ? { ...c, id: "heron" } : { ...c, id: "smith", garments: [{ what: "sleeveless work shirt", slot: "top", shape: "fitted", color: "#c8443c", length: 0 }, { what: "canvas trousers", slot: "bottom", shape: "straight", color: "#3b4a5c", length: 0.95 }, { what: "leather apron", slot: "outer", shape: "loose", color: "#7a5230", length: 0.6 }] }));
 /** The brief for a whole cast. Short on purpose: a cheap model follows a few rules and one example better than a page. */
-export function recipeSystem(style: TemplateId): string {
+export function recipeSystem(style: TemplateId, world?: StoryWorld, language: "bn" | "en" = "bn"): string {
+  const away = !!world && !homely(world), at = away && world.country !== "xx" ? `in ${countryOf(world.country).name}` : "in no country in particular";
   const l = (a: readonly string[]) => a.join("|");
-  return `You are the Character Designer of a short Bangla cartoon reel. You design the WHOLE CAST TOGETHER, as bodies made for this one story: ${WRITING[style].people}.
+  return `You are the Character Designer of a short ${language === "en" ? "English" : "Bangla"} cartoon reel. You design the WHOLE CAST TOGETHER, as bodies made for this one story: ${WRITING[style].people}.
 
 What makes a cast good:
 1. As black shapes they are told apart at once. Any two differ in at least three of: body plan, real height, thin or heavy, strong or slight, stoop, hair outline, the outline of the clothes, headwear or beard. Different colours or faces do not count.
 2. One big idea per character: a role seen in the body (a blacksmith is all arms, a gossip all head and thin neck, a miser bent over his purse). Push that ONE trait, and keep a person a believable person: the art style decides the proportions.
 3. Each has ONE signature seen in the outline (a part of the body, the hair or the clothes, never an object in the hand), on a different place of the body from the others'.
-4. Clothes and things come from the story's own place and time. If it is Bangladesh: lungi, panjabi, sari, salwar kameez, gamcha, tupi, school uniform, as fits the person. People in the story keep their gender and age.
+4. Clothes and things come from the story's own place and time. ${away ? `It plays ${at}: everyday clothes of today as fits the person (shirt, jumper, jeans, dress, jacket, work clothes), nothing Bangladeshi and no national costume unless the cast list says so. Job, wealth and character never follow from where somebody's family comes from.` : "If it is Bangladesh: lungi, panjabi, sari, salwar kameez, gamcha, tupi, school uniform, as fits the person."} People in the story keep their gender and age.
 5. Animals keep their own body plan and hold things in the mouth or beak, unless the story dresses them like people. Then plan biped, and it must still be that animal at a glance: ears on top, nose snout or beak, extras with its tail (horns, shell, mane), colors.pattern and mark for its coat. A tiger without stripes, ears and tail is only an orange man.
 
 Fields, for each character (leave out what is ordinary):
@@ -413,8 +450,8 @@ Anything the lists lack: a garment, carried thing or extra may have parts: up to
 signature: {what, at}; exaggeration: {trait, amount}; movement: {walk: ${l(WALKS)}, idle: ${l(IDLES)}, speed, weight 0-1, talk: ${l(BODY_TALK)}}
 voice: {pitch: low|mid|high, pace: slow|medium|fast, energy: ${ENERGIES.join("|")}, brief: how it sounds, 6 words}
 
-Colours are hex. Skin of Bangladeshi people: ${SKIN_TONES.join(" ")} #8a5636. Never real people, brands or film characters.
-Example of two (do not copy them): ${JSON.stringify(RECIPE_EXAMPLE)}
+Colours are hex. ${away ? `Skin: every tone, whatever the part: ${TONES.join(" ")}.` : `Skin of Bangladeshi people: ${SKIN_TONES.join(" ")} #8a5636.`} Never real people, brands or film characters.
+Example of two (do not copy them): ${JSON.stringify(away ? { cast: EXAMPLE_ABROAD } : RECIPE_EXAMPLE)}
 Return {"cast":[...]} with every id you were given, as JSON only.`;
 }
 /** who is alive in this reel besides the people: animals, ghosts and talking objects, which are designed with them */
@@ -483,20 +520,22 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
   const people = o.people ?? t.characters ?? [], alive = livingThings(t, brief).slice(0, 6), ids = [...people.map((c) => c.id), ...alive.map((x) => x.id)], voices = new Map<string, VoiceSpec>();
   type Got = { id: string; recipe: Recipe }[]; let spare: Got | null = null;
   const plot = plotThings(t, brief), saidOf = (id: string) => { const c = people.find((q) => q.id === id), x = alive.find((q) => q.id === id); return [c?.look, ...(c?.extras ?? []), x?.what, x?.look, t.production?.cast?.find((q) => q.id === id)?.role].filter(Boolean).join(" "); };
-  const worn = clothesSaid(t, people);
+  const worn = clothesSaid(t, people), world = worldOf(t), away = !homely(world);
+  // (abroad() gave each person a skin by lot: the designer's own guess would follow the part)
+  const tinted = (r: Recipe, c: Character | undefined): Recipe => (away && c?.skin ? { ...r, colors: { ...r.colors, skin: c.skin } } : r);
   // a new reel's people are told apart as the bodies its style will draw, an older one's as their recipes stand
   const style = styleOf(t), ageOf = (id: string) => { const c = people.find((q) => q.id === id); return c ? { age: c.age, gender: c.gender } : {}; };
   const settle = (got: Got) => castApart(ids.map((id, i) => {
     const mine = got.find((q) => q.id === id), c = people.find((x) => x.id === id), x = alive.find((q) => q.id === id);
     const made = mine?.recipe ?? (c ? fieldsRecipe(fieldsOf(t, brief, c), i) : fieldsRecipe({ id, kind: "creature", look: [x?.what, x?.look].filter(Boolean).join(". "), voice: x?.voice }, i));
-    if (c && worn.has(id)) { const own = fieldsRecipe({ ...fieldsOf(t, brief, c), topColor: worn.get(id)?.colour ?? c.topColor ?? look.clothes[i % look.clothes.length] }, i); return { id, recipe: ownThings(inTheirClothes(mine?.recipe ?? own, own, worn.get(id)), saidOf(id), plot) }; }
+    if (c && worn.has(id)) { const own = fieldsRecipe({ ...fieldsOf(t, brief, c), topColor: worn.get(id)?.colour ?? c.topColor ?? look.clothes[i % look.clothes.length] }, i); return { id, recipe: tinted(ownThings(inTheirClothes(mine?.recipe ?? own, own, worn.get(id)), saidOf(id), plot), c) }; }
     // an animal that stands and dresses like a person is still that animal
-    return { id, recipe: madeOf(ownThings(x && !c ? asAnimal(made, saidOf(id)) : made, saidOf(id), plot), saidOf(id)) };
+    return { id, recipe: tinted(madeOf(ownThings(x && !c ? asAnimal(made, saidOf(id)) : made, saidOf(id), plot), saidOf(id)), c) };
   }).map((q) => ({ ...q, ...ageOf(q.id) })), { known: o.known, style });
   const n = ids.length;
   const mended: Caller | null = call && Object.assign(async (...a: Parameters<Caller>) => mendCast(await call(...a), ids), { report: call.report });
   const { value, source } = n ? await ask<z.infer<typeof RecipeCastSchema>, Got>(mended, "characters", {
-    system: recipeSystem(t.template), user: recipeUser(t, brief, look, people, alive), schema: RecipeCastSchema,
+    system: recipeSystem(t.template, world, t.language), user: recipeUser(t, brief, look, people, alive), schema: RecipeCastSchema,
     repair: (raw) => {
       const got: Got = [];
       for (const [i, r] of raw.cast.entries()) {
@@ -531,27 +570,27 @@ export async function designCast(call: Caller | null, t: SceneTimeline, brief: B
   const speaks = new Set(t.scenes.flatMap((s) => [...(s.narrated ? [] : [s.speaker]), ...(s.acts ?? []).map((a) => a.who)]));
   // more people than the art style shows well: whoever has a line or does something is never cut from the story
   const cap = Math.min(6, Math.max(CONTRACT[t.template]?.characters[1] ?? 4, (t.characters ?? []).filter((c) => speaks.has(c.id)).length));
-  const all = t.characters ?? [];
+  const world = worldOf(t), all = abroad(t, t.characters ?? [], world); if (!homely(world)) t = { ...t, characters: all };
   const chars = all.length > cap ? [...all].sort((x, y) => Number(speaks.has(y.id)) - Number(speaks.has(x.id))).slice(0, cap).sort((x, y) => all.indexOf(x) - all.indexOf(y)) : all;
-  const kit = kitCast(t, brief, chars, people), bodies = await designRecipes(call, t, brief, look, { people: chars, deadline, ...(known?.length ? { known } : {}) });
+  const kit = kitCast(t, brief, chars, people).map((k, i) => (homely(world) || !chars[i]?.skin ? k : { ...k, skin: chars[i].skin! })), bodies = await designRecipes(call, t, brief, look, { people: chars, deadline, ...(known?.length ? { known } : {}) });
   const slots = chars.map((_, i) => i % look.clothes.length);
   // a colour the script gives somebody's clothes is worn, whatever slot of the palette they were dealt
   const dressed = clothesSaid(t, chars), lookOf = (i: number): Look => { const own = dressed.get(chars[i].id)?.colour; return own ? { ...look, clothes: look.clothes.map((x, k) => (k === slots[i] % look.clothes.length ? own : x)) } : look; };
-  const done0 = chars.map((c, i) => finishCharacter(c, slots[i], i, lookOf(i), kit[i]));
-  const varied = diversify(done0.map((d) => d.character), dressed);
+  const done0 = chars.map((c, i) => finishCharacter(c, slots[i], i, lookOf(i), kit[i], world));
+  const varied = diversify(done0.map((d) => d.character), dressed, homely(world) ? SKIN_TONES : []);
   // no two people in a cast share a voice: a second person of the same kind gets the next timbre
   const heard = new Set<string>();
   const done = done0.map((d, i) => {
     let c = varied[i];
-    if (c.voice && /Bangladeshi|cartoon sidekick/.test(c.voice)) {
-      let v = 0, line = voiceLine(d.voice, c.gender, c.age, v);
-      while (heard.has(line) && v < 8) line = voiceLine(d.voice, c.gender, c.age, ++v);
+    if (c.voice && (/Bangladeshi|cartoon sidekick/.test(c.voice) || CAST_VOICE.test(c.voice))) {
+      let v = 0, line = voiceLine(d.voice, c.gender, c.age, v, world);
+      while (heard.has(line) && v < 8) line = voiceLine(d.voice, c.gender, c.age, ++v, world);
       heard.add(line);
       c = { ...c, voice: line };
     }
     // the composed body, from the same record the look came from
     const made = withFigure(c, kit[i], hash32(`${t.title ?? ""}|${c.id}`)), recipe = bodies.recipes.get(c.id), said = bodies.voices.get(c.id);
-    return { ...d, ...(said ? { voice: said } : {}), character: recipe ? { ...made, recipe, look: (recipe.says || made.look || "").slice(0, 700), ...(said ? { voice: voiceLine(said, c.gender, c.age) } : {}) } : made };
+    return { ...d, ...(said ? { voice: said } : {}), character: recipe ? { ...made, recipe, look: (recipe.says || made.look || "").slice(0, 700), ...(said ? { voice: voiceLine(said, c.gender, c.age, 0, world) } : {}) } : made };
   });
   const delivery = Object.fromEntries(done.map((d) => [d.character.id, `${ENERGY_WORD[d.voice.energy]}, speaking ${PACE_WORD[d.voice.pace]}`]));
   console.info(`[studio] cast: ${done.map((d, i) => `${d.character.id} c${slots[i] + 1} ${colourName(d.character.topColor ?? "#888888")} ${d.character.top}, ${d.character.hair}`).join(" | ")}`);

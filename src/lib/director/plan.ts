@@ -14,6 +14,11 @@ import { groupIntoScenes, splitSentences } from "./brief";
  * (11 reels, 66 scenes: 528 words in 233.6 s = 2.26; per-scene median 2.36).
  */
 export const SPOKEN_WPS = 2.3;
+/** English words a second of the same voices: English words are shorter, a 30-second reel holds about 75. */
+export const SPOKEN_WPS_EN = 2.9;
+/** The speed of a text, by the letters it is written in. */
+export const wpsOf = (text: string): number => (/[\u0980-\u09ff]/u.test(text) || !/[a-z]/i.test(text) ? SPOKEN_WPS : SPOKEN_WPS_EN);
+export const wpsFor = (lang: "bn" | "en" | undefined): number => (lang === "en" ? SPOKEN_WPS_EN : SPOKEN_WPS);
 /** The breath the player leaves after every line (src/remotion/meta.ts adds 0.5 s to each scene's audio). */
 export const SCENE_GAP = 0.5;
 /** No scene is on screen for less than this (a picture needs time to be read). */
@@ -28,7 +33,7 @@ const isWord = (w: string) => /[\p{L}\p{N}]/u.test(w);
 export const countWords = (s: string) => s.split(/\s+/).filter(isWord).length;
 
 /** Seconds a list of lines takes on screen: the words at the measured speed, a breath after each, no scene under 2.5 s. */
-export const spokenSeconds = (lines: string[]) => lines.reduce((sum, l) => sum + Math.max(MIN_SCENE_SEC, countWords(l) / SPOKEN_WPS + SCENE_GAP), 0);
+export const spokenSeconds = (lines: string[], wps = wpsOf(lines.join(" "))) => lines.reduce((sum, l) => sum + Math.max(MIN_SCENE_SEC, countWords(l) / wps + SCENE_GAP), 0);
 
 export type Budget = {
   seconds: number;
@@ -46,6 +51,8 @@ export type Budget = {
   speakers: number;
   /** how many separate events can be SHOWN (a kick and its reaction needs about 3 s on screen) */
   events: number;
+  /** set for an English reel only: words a second */
+  wps?: number;
 };
 
 /**
@@ -53,12 +60,12 @@ export type Budget = {
  * 30 s → 6 scenes, 62 words, 3 voices, 4 events; 60 s → 8 scenes, 128 words, 4 voices, 6 events.
  * (A timeline holds at most 8 scenes, so past 40 s the lines get longer rather than more.)
  */
-export function lengthBudget(targetSeconds: number, styleMaxWords = 22): Budget {
+export function lengthBudget(targetSeconds: number, styleMaxWords = 22, lang?: "bn" | "en"): Budget {
   const T = Math.min(MAX_REEL_SEC, Math.max(10, Math.round(Number(targetSeconds) || 30)));
   const aim = Math.min(8, Math.max(3, Math.round(T / 5)));
   const min = T <= 20 ? aim : aim - 1;
   const max = Math.min(8, aim + 1);
-  const words = Math.floor((T - SCENE_GAP * aim) * SPOKEN_WPS);
+  const words = Math.floor((T - SCENE_GAP * aim) * wpsFor(lang));
   return {
     seconds: T,
     scenes: [min, aim, max],
@@ -68,6 +75,7 @@ export function lengthBudget(targetSeconds: number, styleMaxWords = 22): Budget 
     lineWords: Math.min(styleMaxWords, Math.max(12, Math.ceil((words / aim) * 1.4))),
     speakers: T <= 20 ? 2 : T <= 45 ? 3 : 4,
     events: T <= 20 ? 2 : T <= 45 ? 4 : 6,
+    ...(lang === "en" ? { wps: SPOKEN_WPS_EN } : {}),
   };
 }
 
@@ -80,7 +88,7 @@ export function shapeFor(b: Budget): string {
 
 /** The budget as an instruction. */
 export function budgetBrief(b: Budget): string {
-  return `LENGTH BUDGET for ${b.seconds} seconds (measured: our voices speak ${SPOKEN_WPS} Bangla words a second and every scene adds a ${SCENE_GAP} s breath; the code cuts whatever is over, so write to it): ${b.scenes[0] === b.scenes[2] ? b.scenes[0] : `${b.scenes[0]}-${b.scenes[2]}`} scenes (aim ${b.scenes[1]}); at most ${b.words} spoken words in the WHOLE script, at least ${b.minWords} (aim ${b.aimWords}: the user chose ${b.seconds} seconds, so fill them; about ${Math.round(b.aimWords / b.scenes[1])} words a scene); at most ${b.lineWords} words in one line; at most ${b.speakers} characters have lines (others may be seen); at most ${b.events} separate events are shown. ${shapeFor(b)}`;
+  return `LENGTH BUDGET for ${b.seconds} seconds (measured: our voices speak ${b.wps ? `${b.wps} English` : `${SPOKEN_WPS} Bangla`} words a second and every scene adds a ${SCENE_GAP} s breath; the code cuts whatever is over, so write to it): ${b.scenes[0] === b.scenes[2] ? b.scenes[0] : `${b.scenes[0]}-${b.scenes[2]}`} scenes (aim ${b.scenes[1]}); at most ${b.words} spoken words in the WHOLE script, at least ${b.minWords} (aim ${b.aimWords}: the user chose ${b.seconds} seconds, so fill them; about ${Math.round(b.aimWords / b.scenes[1])} words a scene); at most ${b.lineWords} words in one line; at most ${b.speakers} characters have lines (others may be seen); at most ${b.events} separate events are shown. ${shapeFor(b)}`;
 }
 
 // ───────────── fitting a written script to the budget ─────────────
@@ -116,7 +124,7 @@ export function fitScenes<T extends Line>(scenes: T[], b: Budget): { scenes: T[]
 
 // ───────────── reading what the user pasted ─────────────
 
-import { aboutScript, deedOf, headingOf, labelOf, listRows, partOf, spokenOf } from "./spoken";
+import { aboutScript, cuesToLabels, deedOf, headingOf, labelOf, listRows, partLabel, partOf, sluglineOf, spokenOf, timedPart, TITLE_DOT } from "./spoken";
 import { beatScenes, fieldsOf, readStoryboard, type Storyboard } from "./storyboard";
 
 export type ScriptLine = { n: number; label: string; narration: boolean; text: string; /** the headings and directions that stand before it, for staging it when no model does; `scene`: a heading */ before?: { text: string; scene?: boolean }[]; /** the same after the very last line */ after?: { text: string; scene?: boolean }[] };
@@ -139,35 +147,58 @@ export type Reading = {
 const NARRATOR_LABEL = /^(narrator|narration|v\.?o\.?|voice\s?over|ন্যারেটর|ন্যারেশন|বর্ণনা|বর্ণনাকারী|কথক|ভয়েস\s?ওভার|নেপথ্য|নেপথ্যে|নেপথ্য কণ্ঠ)$/iu;
 const BRIEF_WORDS = /\b(should|there (?:should|must|will) be|make (?:a|me)|create a|video (?:about|on|of)|characters?|at ?least)\b|ভিডিও (?:বানা|চাই|দাও|কর|তৈরি)|বানিয়ে দা|গল্প (?:চাই|বানা|লিখ|দাও)|নিয়ে (?:একটা |একটি )?(?:ভিডিও|গল্প|রিল)|চরিত্র থাকবে|ক্যারেক্টার|মজার ভিডিও|থাকতে হবে/iu;
 
+/** English that talks ABOUT a video. (In a story "you should go" and "the main characters" are only words.) */
+const BRIEF_EN = /\bthere (?:should|must|will) be\b|\b(?:make|create|write|generate|give|show) (?:me )?(?:a|an|the|some)\b[^.!?]{0,40}\b(?:video|reel|short|clip|story|skit|sketch|script|animation|cartoon)\b|\b(?:video|reel|short|clip|story|skit|sketch|animation|cartoon) (?:about|on|of|where|in which|for (?:kids|children|my))\b|\b(?:\d+|two|three|four|five) characters\b|\bmain characters?\b|\bat least (?:\d|two|three|four|five)/iu;
+/**
+ * A paragraph that tells a story from outside, in the present, about people it introduces ("Two roommates in a Chicago
+ * apartment argue about pizza. The landlord did it."): an idea to be written, not words to be read aloud. What an "I"
+ * tells, what is told to a "you" and what is told in the past is a script.
+ */
+const OUTLINE_EN = /^(?:(?:horror|comedy|drama|romance|thriller|sci-?fi|funny|scary|sad|a funny story|short story)\s*[.:,-]\s*)?(?:an?|two|three|four|five|some|a (?:group|couple|pair) of|when an?|what if)\s/iu;
+const outlineEn = (t: string): boolean => {
+  const bare = t.replace(/["“][^"”]*["”]/gu, " ");
+  return OUTLINE_EN.test(t) && countWords(t) <= 70 && !/(?<![\p{L}'’])(?:I|I'm|I’m|me|my|we|our|us|you|your)(?![\p{L}])/iu.test(bare) && !/\b(?:was|were|had|did|went|said|came|took|told|got|left|ran|\w{3,}ed)\b/iu.test(bare.split(/[.!?]+/u)[0]);
+};
+
 /** A label that names a part of the production, not a person: "স্ক্রিনে লেখা:", "SFX:", "Visual:". ("ছবি" is also a girl's name: she keeps it.) */
 const fieldOf = (label: string) => (/^ছবি$/u.test(label.trim()) || NARRATOR_LABEL.test(label) ? null : fieldsOf(label)?.[0] ?? null);
 
+/** production words that are never a person's name, whatever else is on the page */
+const SILENT_EN = /^(?:sfx|sound effects?|bgm|music|visuals?|camera|b-?roll|on[- ]?screen(?: text)?|text on screen|caption|title card|lower third)$/iu;
 type Rows = { lines: ScriptLine[]; unsaid: string[]; headings: number; labelled: number; quoted: number };
 /** Every row of the text as a line that is said, a heading or a direction. The one reader of rows: a word of the user's is in `lines` or in `unsaid`. */
 function readRows(text: string, dashes: boolean): Rows {
+  const en = !/[\u0980-\u09ff]/u.test(text); if (en) text = cuesToLabels(text.split("\n").map((r) => timedPart(r.trim())).join("\n"));
   // labels that follow each other on one line ("বস: … রাফি: …") are put on lines of their own
-  const split = text.replace(/([।!?.…”"])\s+(?=[\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?\s*[:：]\s*\S)/gu, (all: string, mark: string, at: number) => (labelOf(text.slice(at + all.length).split("\n")[0]) ? `${mark}\n` : all));
+  const split = text.replace(/([।!?.…”"])\s+(?=[\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?\s*[:：]\s*\S)/gu, (all: string, mark: string, at: number) => (!(en && TITLE_DOT.test(text.slice(0, at + 1))) && labelOf(text.slice(at + all.length).split("\n")[0]) ? `${mark}\n` : all));
   const rows = listRows(split).map(({ row, dash }) => {
     const h = headingOf(row);
+    // "INT. DINER - NIGHT. Rain on the windows.": the place, and what is seen there; nobody says either
+    if (h?.slug) return { row: "", head: row, rest: "", heading: true, slug: sluglineOf(row)!, dash };
     // "Scene 1: অফিস, সকাল" names a place; "Scene 1: বস: কাল ছুটি নাই" still holds a line
-    return { row: h ? (labelOf(h.rest) ? h.rest : "") : row, head: h && !labelOf(h.rest) ? row : "", rest: h?.rest ?? "", heading: !!h, dash };
+    return { row: h ? (labelOf(h.rest) ? h.rest : "") : row, head: h && !labelOf(h.rest) ? row : "", rest: h?.rest ?? "", heading: !!h, slug: null, dash };
   });
   const headings = rows.filter((r) => r.heading).length;
   // a script told in its headings ("Scene 1: আমি তখন ছোট।" and nothing under them): what stands after them is what is said
-  if (headings >= 2 && !rows.some((r) => r.row)) for (const r of rows) { r.row = r.rest; r.head = r.rest ? "" : r.head; }
+  if (headings >= 2 && !rows.some((r) => r.row)) for (const r of rows) if (!r.slug) { r.row = r.rest; r.head = r.rest ? "" : r.head; }
   const out: Rows = { lines: [], unsaid: [], headings, labelled: 0, quoted: 0 };
-  const names = [...new Set(rows.flatMap((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !fieldOf(m.label) && !NARRATOR_LABEL.test(m.label) ? [m.label] : []; }))], told = rows.some((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && NARRATOR_LABEL.test(m.label); }), scripted = (names.length > 0 || told) && rows.filter((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !fieldOf(m.label); }).length >= 2;
+  const names = [...new Set(rows.flatMap((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !fieldOf(m.label) && !partLabel(m.label) && !NARRATOR_LABEL.test(m.label) ? [m.label] : []; }))], told = rows.some((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && NARRATOR_LABEL.test(m.label); }), scripted = (names.length > 0 || told) && rows.filter((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !fieldOf(m.label); }).length >= 2;
+  // HOOK / BODY / CTA alone on their rows, with no speakers on the page
+  const parted = en && rows.filter((r) => r.row && !/[0-9]/.test(r.row) && partOf(r.row)).length >= 2;
   let opens = true; // nobody has spoken yet in this part
   let before: NonNullable<ScriptLine["before"]> = []; const leave = (text: string, scene = false) => { out.unsaid.push(text); before.push({ text: text.replace(/[([]\s*([^()[\]]*?)\s*[)\]]\s*$/u, "$1"), ...(scene ? { scene } : {}) }); };
   for (const r of rows) {
+    if (r.slug) { const { then } = r.slug; leave(then ? r.head.slice(0, r.head.length - then.length).trim() : r.head, true); if (then) leave(then); opens = true; continue; }
     if (r.head) { leave(r.head, true); opens = true; }
     if (!r.row) continue;
-    if (!r.dash && partOf(r.row) && (scripted || /[0-9০-৯]/u.test(r.row))) { leave(r.row, true); opens = true; continue; }
-    const m = labelOf(r.row, dashes);
+    if (!r.dash && partOf(r.row) && (scripted || parted || /[0-9০-৯]/u.test(r.row))) { if (en) out.headings++; leave(r.row, true); opens = true; continue; }
+    let m = labelOf(r.row, dashes);
+    // "HOOK (0-3s): Your phone is lying to you.": the part's name is a heading, what stands behind it is said
+    if (m && partLabel(m.label)) { leave(m.how ? `${m.label} (${m.how})` : m.label, true); opens = true; out.headings++; r.row = m.rest; m = labelOf(r.row, dashes); }
     // the title and the cast list are nobody's words
     if (m && aboutScript(m.label)) { out.unsaid.push(r.row); continue; }
     // what is seen, heard or written on the screen is not said, and is nobody's name
-    const field = m && scripted ? fieldOf(m.label) : null;
+    const field = m && (scripted || (en && SILENT_EN.test(m.label))) ? fieldOf(m.label) : null;
     if (m && field && field !== "dialogue" && field !== "vo") { if (field === "visual") leave(m.rest); else out.unsaid.push(r.row); continue; }
     const deed = !m && scripted && !r.dash ? deedOf(spokenOf(r.row).said, names, opens) : null; if (deed === "now") { leave(r.row); continue; }
     const { said, left } = spokenOf(m ? m.rest : r.row, !!m);
@@ -192,16 +223,19 @@ function readRows(text: string, dashes: boolean): Rows {
 export function readPasted(input: string): Reading {
   // a storyboard first: its "Visual:" and "SFX:" lines are direction, never words to be spoken
   const sb = readStoryboard(input);
-  if (sb) {
+  // (timed parts whose words stand in the heading, "HOOK (0-3s): Stop scrolling.", hold a script and no pictures)
+  const partsSaid = sb && !/[\u0980-\u09ff]/u.test(input) && !sb.beats.some((b) => b.lines.length) && input.split("\n").filter((r) => { const m = labelOf(timedPart(r.trim())); return m && partLabel(m.label); }).length >= 2;
+  if (sb && !partsSaid) {
     const lines = sb.beats.flatMap((b) => b.lines.filter((l) => l.text)).map((l, i) => ({ n: i + 1, label: l.narration ? "" : l.label, narration: l.narration, text: l.text }));
     return { kind: "script", labelled: lines.filter((l) => l.label).length, lines, words: lines.reduce((n, l) => n + countWords(l.text), 0), brief: false, unsaid: [], why: `a storyboard: ${sb.why}`, storyboard: sb };
   }
-  const text = input.replace(/\r/g, "").trim();
+  const text = input.replace(/\r/g, "").trim(), en = !/[\u0980-\u09ff]/u.test(text);
   const { lines, unsaid, headings, labelled, quoted } = readRows(text, true);
   const words = lines.reduce((n, l) => n + countWords(l.text), 0);
-  const brief = BRIEF_WORDS.test(text);
+  const brief = en ? BRIEF_EN.test(text) || outlineEn(text) : BRIEF_WORDS.test(text);
   const base = { labelled, lines, words, brief, unsaid };
   if (labelled >= 2 && labelled >= lines.length / 2) return { ...base, kind: "script", why: `${labelled} of ${lines.length} lines start with a speaker label` };
+  if (en && headings && labelled && text.split("\n").some((r) => headingOf(r.trim())?.slug)) return { ...base, kind: "script", why: "written like a screenplay" };
   if (headings >= 2 && lines.length >= 2) return { ...base, kind: "script", why: `${headings} scene headings` };
   if (quoted >= 3 && quoted >= lines.length * 0.6) return { ...base, kind: "script", why: `${quoted} lines of quoted speech` };
   // prose: the sentences, in case the analysis reads it as an unlabelled script
@@ -268,7 +302,7 @@ export function scriptFit(reading: Reading, limit: number): ScriptFit {
   type Item = { line: ScriptLine; pieces: ScriptLine[] };
   const items: Item[] = reading.lines.map((line) => ({ line, pieces: exactPieces(line.text).map((text, i, all) => ({ ...line, text, ...(i ? { before: undefined } : {}), ...(line.after && i < all.length - 1 ? { after: undefined } : {}) })) }));
   // (what is done without a word takes about a second each, as pasted.ts gives it)
-  const quiet = (p: ScriptLine) => [...(p.before ?? []), ...(p.after ?? [])].filter((b) => !b.scene).length, secs = (l: Item[]) => Math.round((spokenSeconds(l.flatMap((x) => x.pieces.map((p) => p.text))) + l.reduce((n, x) => n + x.pieces.reduce((k, p) => k + quiet(p), 0), 0)) * 10) / 10;
+  const quiet = (p: ScriptLine) => [...(p.before ?? []), ...(p.after ?? [])].filter((b) => !b.scene).length, wps = wpsOf(reading.lines.map((l) => l.text).join(" ")), secs = (l: Item[]) => Math.round((spokenSeconds(l.flatMap((x) => x.pieces.map((p) => p.text)), wps) + l.reduce((n, x) => n + x.pieces.reduce((k, p) => k + quiet(p), 0), 0)) * 10) / 10;
   const count = (l: Item[]) => l.reduce((n, x) => n + x.pieces.length, 0);
   const over = (l: Item[]) => secs(l) > limit || count(l) > MAX_SCRIPT_LINES;
   const fullSeconds = secs(items), fits = !over(items);
@@ -323,14 +357,14 @@ export function layoutPasted(reading: Reading, b: Budget, cutFirst: number[] = [
     ? groupIntoScenes(all.map((u) => u.text), 8, b.lineWords).map((text, i) => ({ line: i + 1, label: "", narration: false, text }))
     : all;
   const limit = b.seconds * 1.05;
-  const secs = () => spokenSeconds(units.map((u) => u.text));
+  const wps = wpsOf(units.map((u) => u.text).join(" ")), secs = () => spokenSeconds(units.map((u) => u.text), wps);
   const fullSeconds = secs();
   const gone = new Set<number>();
   const order = cutFirst.filter((n) => Number.isInteger(n));
   while ((secs() > limit || units.length > 8) && units.length > 2) {
     const middle = units.slice(1, -1);
     const over = secs() - limit;
-    const cost = (u: Unit) => Math.max(MIN_SCENE_SEC, countWords(u.text) / SPOKEN_WPS + SCENE_GAP);
+    const cost = (u: Unit) => Math.max(MIN_SCENE_SEC, countWords(u.text) / wps + SCENE_GAP);
     // the analysis may name any line but the last (a narrator's scene-setting opening can go); code alone keeps the first too
     const named = order.map((n) => units.slice(0, -1).find((u) => u.line === n)).find(Boolean);
     // else the smallest line whose loss is enough, else the largest; of equals, the later one (set-ups come early)

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { SCREEN_DEVICES, SCREEN_ITEMS, ScreenSchema, type Screen, type SceneTimeline } from "@/remotion/schema";
 import { arr, ask, num, str, type Caller, type Source } from "./ask";
-import { STAFF } from "./staff";
+import { promptFor, STAFF } from "./staff";
+import { countryOf, homely, worldOf } from "../world";
 import { fillKit } from "@/remotion/screen/kitFill";
 import { PRESENTATIONS, readScreenKit, SCREEN_KITS, type Presentation, type ScreenKitSpec } from "@/remotion/screen/kitTypes";
 import { kitForWords, kitFromWords, presentationFromWords } from "@/remotion/screen/kitWords";
@@ -111,7 +112,7 @@ export async function designScreens(call: Caller | null, t: SceneTimeline, seen:
   const rules = () => new Map(want.map((w) => [w.i, screenFromWords(w.s)]));
   const user = `The reel's language: ${t.language === "bn" ? "Bangla" : "English"}.\nThe scenes that cut to a screen:\n${want.map((w) => `scene ${w.i + 1} (${(t.scenes[w.i].durationSec ?? 4).toFixed(1)} s): SEEN: ${w.s}${t.scenes[w.i].voiceover ? ` | SAID: "${t.scenes[w.i].voiceover}"` : ""}`).join("\n")}\n\nDesign each screen. Return the JSON now.`;
   const { value, source } = await ask(call, "camera", {
-    system: system(), user, schema: ScreensSchema, label: "screen designer",
+    system: promptFor(system(), t), user, schema: ScreensSchema, label: "screen designer",
     repair: (raw) => {
       const out = rules();
       let mine = 0;
@@ -160,28 +161,38 @@ const KIT_EXAMPLE = { kits: [
   { scene: 5, kit: "news", presentation: "full", from: 0, to: 0.6, events: [{ t: 0.5, kind: "headline", text: "গ্রামের ছাগল এখন ইউটিউব তারকা!" }] },
 ] };
 
-function kitSystem(): string {
+/** the same for an English reel: a model writes in the language it is shown */
+const KIT_EXAMPLE_EN = { kits: [
+  { scene: 2, kit: "chat", presentation: "hand", from: 0, to: 1, people: [{ id: "landlord", name: "Landlord" }], events: [{ t: 0.3, kind: "receive", who: "landlord", text: "Is that a goat?" }, { t: 2.2, kind: "send", text: "It's a tall dog" }, { t: 2.9, kind: "read" }] },
+  { scene: 5, kit: "news", presentation: "full", from: 0, to: 0.6, events: [{ t: 0.5, kind: "headline", text: "Local goat signs a two-year lease" }] },
+] };
+
+function kitSystem(lang: "bn" | "en"): string {
   return `${STAFF.screens.opening}
 Some scenes of the script SHOW AN APP OR A DEVICE: a chat, a call, a lock screen of notifications, a social post, a short-video feed, a news channel, a mobile-money app, search results, an email, a game, a CCTV wall, a laptop, an old keypad phone. You write what that screen DOES, as data: the engine draws an original made-up app (never a real brand) in the reel's art style.
 For each scene you are given, return one kit:
 - kit: ${SCREEN_KITS.join(" | ")}.
 - presentation: full (the screen fills the frame) | hand (a phone in the hand, the world behind) | ots (over a shoulder) | pip (a small card over the scene).
 - from, to: the part of the scene (0..1) the screen is on.
-- people: [{ id, name }]: who is in it (kinship names are good: আম্মু, আপু, বস). NEVER a real person, brand, channel or phone number; the engine makes up handles and numbers.
+- people: [{ id, name }]: who is in it (${lang === "en" ? "what the phone's owner would call them is good: Mom, Boss, Landlord" : "kinship names are good: আম্মু, আপু, বস"}). NEVER a real person, brand, channel or phone number; the engine makes up handles and numbers.
 - events (at most 16), t in SECONDS from when the screen appears, in order:
   type (me typing, text) | send (me, text: typing is added before it) | receive (who, text: typing dots come first) | read | delete (who) | notify (who, text, to: a badge count) | call (who) | answer | decline | hangup | counter (name: likes, views, comments, shares, balance, score, hp; to: the value it rolls to; d: seconds) | state (state: loading | success | error) | headline (text) | comment (who, text) | tap (target) | scroll (to) | freeze (d).
 - rows: older lines (earlier messages "me: …", search suggestions, inbox rows "From | Subject", a post's caption, ticker items).
 - title: chat or group name, the search query, the quest. dark: true at night.
 Keep the script's own words and language for every text. Leave time to read: about 1 s per short line.
-Example answer: ${JSON.stringify(KIT_EXAMPLE)}
+Example answer: ${JSON.stringify(lang === "en" ? KIT_EXAMPLE_EN : KIT_EXAMPLE)}
 Return ONLY JSON: { "kits": [ { "scene", "kit", "presentation", "from", "to", "people", "events", "rows", "title" } ] }`;
 }
 
 const unitOr = (v: number | undefined, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(1, v > 1 ? v / 100 : v)) : d);
 
+const NOBODY = /^(?:them|me2|c\d+|npc\d*|other|person ?\d*|user ?\d*|contact|unknown)?$/i;
+/** the kit's filler names are Bangladeshi: elsewhere whoever has no name of their own gets `name` before the filler runs */
+const calledBy = (k: ScreenKitSpec, name?: string): ScreenKitSpec => (!name ? k : !k.people.some((p) => p.id !== "me") ? { ...k, people: [...k.people, { id: "them", name, color: "#3d8bd9" }] } : { ...k, people: k.people.map((p) => (p.id !== "me" && NOBODY.test(p.name.trim()) ? { ...p, name } : p)) });
+
 /** a model's kit made valid (unknown kinds dropped, times held, names made fictional); null when nothing usable */
-export function repairScreenKit(raw: z.infer<typeof KitRaw>, seen: string, lang: "bn" | "en", sec: number): ScreenKitPlan | null {
-  const kit = fillKit(readScreenKit({ ...raw, lang, kit: raw.kit || kitForWords(seen) || "chat" }));
+export function repairScreenKit(raw: z.infer<typeof KitRaw>, seen: string, lang: "bn" | "en", sec: number, name?: string): ScreenKitPlan | null {
+  const kit = fillKit(calledBy(readScreenKit({ ...raw, lang, kit: raw.kit || kitForWords(seen) || "chat" }), name));
   if (!kit.events.length && !kit.rows.length) return null;
   // a script longer than the window is squeezed into it, keeping its order
   const end = Math.max(...kit.events.map((e) => e.t), 0);
@@ -193,25 +204,29 @@ export function repairScreenKit(raw: z.infer<typeof KitRaw>, seen: string, lang:
 }
 
 /** the kit by rule from the scene's own words (always valid, always fictional) */
-export function screenKitByRule(seen: string, said: string, lang: "bn" | "en", sec: number): ScreenKitPlan | null {
+export function screenKitByRule(seen: string, said: string, lang: "bn" | "en", sec: number, name?: string): ScreenKitPlan | null {
   const k = kitFromWords(notType(seen), said, { lang, sec });
-  return k ? { kit: fillKit(k), presentation: presentationFromWords(seen), from: 0, to: 1 } : null;
+  return k ? { kit: fillKit(calledBy(k, name)), presentation: presentationFromWords(seen), from: 0, to: 1 } : null;
 }
 
 /** Screen kits for the scenes that show an app or device (by index), and who designed them. Never throws. */
 export async function designScreenKits(call: Caller | null, t: SceneTimeline, seen: string[], deadline?: number): Promise<{ kits: Map<number, ScreenKitPlan>; source: Source | "code" }> {
   const lang = t.language === "en" ? "en" : "bn";
+  // the payment app is drawn with a taka sign and a Bangladeshi name: a story elsewhere shows a plain phone instead
+  const world = worldOf(t), taka = homely(world), fits = (k: ScreenKitPlan | null): k is ScreenKitPlan => !!k && (taka || k.kit.kit !== "money");
+  // whoever writes or rings without a name of their own: somebody from there, and nobody from the cast
+  const cast = (t.characters ?? []).map((c) => c.name).join(" "), names = [...countryOf(world.country).names.f, ...countryOf(world.country).names.m].filter((n) => !cast.includes(n)), name = taka || !names.length ? undefined : names[[...(t.title ?? "")].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % names.length];
   const want = seen.map((s, i) => ({ i, s, sec: t.scenes[i]?.durationSec ?? 4 })).filter((x) => x.s && needsScreenKit(x.s));
   if (!want.length) return { kits: new Map(), source: "code" };
   const rules = () => {
     const m = new Map<number, ScreenKitPlan>();
-    for (const w of want) { const k = screenKitByRule(w.s, t.scenes[w.i]?.voiceover ?? "", lang, w.sec); if (k) m.set(w.i, k); }
+    for (const w of want) { const k = screenKitByRule(w.s, t.scenes[w.i]?.voiceover ?? "", lang, w.sec, name); if (fits(k)) m.set(w.i, k); }
     return m;
   };
   const user = `The reel's language: ${lang === "bn" ? "Bangla" : "English"}.\nThe scenes that show an app or device:\n${want.map((w) => `scene ${w.i + 1} (${w.sec.toFixed(1)} s): SEEN: ${w.s}${t.scenes[w.i]?.voiceover ? ` | SAID: "${t.scenes[w.i].voiceover}"` : ""}`).join("\n")}\n\nWrite each screen kit. Return the JSON now.`;
   try {
     const { value, source } = await ask(call, "camera", {
-      system: kitSystem(), user, schema: KitsSchema, label: "screen kits",
+      system: promptFor(kitSystem(lang), t), user, schema: KitsSchema, label: "screen kits",
       repair: (raw) => {
         const out = rules();
         let mine = 0;
@@ -219,8 +234,8 @@ export async function designScreenKits(call: Caller | null, t: SceneTimeline, se
           const i = Math.round(r.scene ?? 0) - 1;
           const w = want.find((x) => x.i === i);
           if (!w) continue;
-          const k = repairScreenKit(r, w.s, lang, w.sec);
-          if (k) { out.set(i, k); mine++; }
+          const k = repairScreenKit(r, w.s, lang, w.sec, name);
+          if (fits(k)) { out.set(i, k); mine++; }
         }
         return mine ? out : null;
       },

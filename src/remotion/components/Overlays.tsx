@@ -300,18 +300,25 @@ export const Watermark: React.FC<{ appName: string }> = ({ appName }) => {
   );
 };
 
+/** An English line of a new reel (gen 2): its letters are narrower than Bangla ones, and its phrases break elsewhere. Old reels keep their captions as they were. */
+export const latinCaption = (text: string, gen?: number | null): boolean => gen === 2 && /[a-z]/i.test(text) && !/[\u0980-\u09ff]/u.test(text);
+/** words that lean on the next one: no English phrase ends on them */
+const LEANS = /^["“‘'(]*(?:an?|the|of|to|my|your|his|her|its|our|their|this|that|these|those|in|on|at|for|with|from|by|and|or|but|so|as|if|is|are|was|were|be|i|we|he|she|they|i'm|you're|very|no|not|mr\.?|mrs\.?|ms\.?|dr\.?|[$£€]?\d[\d,.:]*)$/iu;
+/** About how wide an English caption is, in em, at the caption's weight: capitals are wider. */
+export const latinEm = (text: string): number => { const n = clusterCount(text), caps = (text.match(/\p{Lu}/gu) ?? []).length; return n * 0.54 + caps * 0.14; };
+
 /**
  * A line as phrases of 3 to 6 words: broken where the sentence breathes when it can, never leaving one or two words
  * alone (unless the whole line is that short). Returns [first, last] word indexes.
  */
-export function captionPhrases(words: readonly { text: string }[]): [number, number][] {
+export function captionPhrases(words: readonly { text: string }[], latin = false): [number, number][] {
   const n = words.length, out: [number, number][] = [];
   const stop = (i: number) => (/[।.!?…]+["'”’]*$/u.test(words[i].text) ? 3 : /[,;:—–-]+["'”’]*$/u.test(words[i].text) ? 2 : 0);
   for (let i = 0; i < n; ) {
     const left = n - i;
     if (left <= 6 && !(left === 6 && stop(i + 2))) { out.push([i, n - 1]); break; }
     let best = 4, score = -Infinity;
-    for (let k = 3; k <= 6; k++) { const rest = left - k; if (rest > 0 && rest < 3) continue; const v = stop(i + k - 1) * 2 - Math.abs(k - 4.4) * 0.6; if (v > score) { score = v; best = k; } }
+    for (let k = 3; k <= 6; k++) { const rest = left - k; if (rest > 0 && rest < 3) continue; const v = stop(i + k - 1) * 2 - Math.abs(k - 4.4) * 0.6 - (latin && LEANS.test(words[i + k - 1].text) ? 4 : 0); if (v > score) { score = v; best = k; } }
     out.push([i, i + best - 1]);
     i += best;
   }
@@ -319,14 +326,14 @@ export function captionPhrases(words: readonly { text: string }[]): [number, num
 }
 
 /** the phrase captioned at a moment of the scene, and from when to when it stands there (seconds); null when nothing is said then */
-export function phraseSpan(scene: Scene, sec: number, total: number): [number, number] | null {
+export function phraseSpan(scene: Scene, sec: number, total: number, gen?: number | null): [number, number] | null {
   const text = scene.voiceover.trim(); if (!text) return null; const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(text, scene.audioDurationSec ?? total * 0.9); if (!words.length) return null;
   let current = 0; for (let i = 0; i < words.length; i++) if (sec >= words[i].start) current = i;
-  const ps = captionPhrases(words), k = Math.max(0, ps.findIndex(([a, b]) => current >= a && current <= b)); return [k ? words[ps[k][0]].start : 0, ps[k + 1] ? words[ps[k + 1][0]].start : Math.min(total, words[ps[k][1]].end + 0.6)];
+  const ps = captionPhrases(words, latinCaption(text, gen)), k = Math.max(0, ps.findIndex(([a, b]) => current >= a && current <= b)); return [k ? words[ps[k][0]].start : 0, ps[k + 1] ? words[ps[k + 1][0]].start : Math.min(total, words[ps[k][1]].end + 0.6)];
 }
 
 /** The spoken line a phrase at a time (story style): white with a thick ink outline, the word being said in yellow. */
-export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look }) => {
+export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** the timeline's `gen`: an English line of a new reel is measured as English */ gen?: number | null; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look, gen }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const vertical = height > width;
@@ -339,11 +346,11 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
   let current = 0;
   for (let i = 0; i < words.length; i++) if (t >= words[i].start) current = i;
   if (t > words[current].end + 0.6) return null;
-  const phrases = captionPhrases(words), at = phrases.findIndex(([a, b]) => current >= a && current <= b), [a, b] = phrases[Math.max(0, at)];
+  const latin = latinCaption(text, gen), phrases = captionPhrases(words, latin), at = phrases.findIndex(([a, b]) => current >= a && current <= b), [a, b] = phrases[Math.max(0, at)];
   const pop = spring({ frame: frame - Math.round(words[a].start * fps), fps, config: { damping: 11, mass: 0.35 } });
   const shown = words.slice(a, b + 1).map((w) => w.text.replace(/।+$/u, ""));
   // one line while it stays easy to read, else two; about 0.78 em to a Bangla cluster, 88% of the width
-  const len = clusterCount(shown.join(" ")), one = (width * 0.88) / Math.max(1, len * 0.78), min = vertical ? 60 : 52, max = vertical ? 92 : 76;
+  const len = clusterCount(shown.join(" ")), one = (width * 0.88) / Math.max(1, latin ? latinEm(shown.join(" ")) : len * 0.78), min = vertical ? 60 : 52, max = vertical ? 92 : 76;
   const size = Math.floor(one >= min ? Math.min(max, one) : Math.min(vertical ? 70 : 60, one * 1.75));
   return (
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: FONT_STACK, pointerEvents: "none" }}>

@@ -1,6 +1,7 @@
 import type { Scene, SceneTimeline } from "../../remotion/schema";
 import { isThreeD } from "../../remotion/looks";
 import { CONTRACT } from "../director/contract";
+import { countryOf, homely, worldOf } from "../world";
 
 /**
  * Voice casting: who says a line, what they sound like (a design brief for a designed voice) and how they say
@@ -64,7 +65,10 @@ function styleFor(timeline: SceneTimeline, scene: Scene, who: string | null): st
 
 export function voiceBrief(timeline: SceneTimeline, scene: Scene): VoiceBrief {
   const language = timeline.language;
-  const lang = language === "bn" ? "natural standard Bangladeshi Bangla" : "clear English";
+  // whose English it is: the story's country says it; a Bangladeshi story (and every reel from before there were worlds) as it was
+  const world = language === "en" ? worldOf(timeline) : null, abroad = !!world && !homely(world), country = abroad ? countryOf(world.country) : null;
+  const accent = country?.id === "gb" ? "natural British English" : country?.id === "us" ? "natural American English" : country && /^en-/.test(country.voice) ? `clear English with the accent of ${country.name}` : "clear English";
+  const lang = language === "bn" ? "natural standard Bangladeshi Bangla" : accent, from = abroad ? (country && country.id !== "xx" ? ` from ${country.name}` : "") : " from Bangladesh";
   const speaker = lineSpeaker(timeline, scene);
   if (speaker.kind === "thing") {
     const t = (timeline.things ?? []).find((x) => x.id === speaker.id)!;
@@ -78,7 +82,7 @@ export function voiceBrief(timeline: SceneTimeline, scene: Scene): VoiceBrief {
     const gender: "male" | "female" = d.gender === "female" ? "female" : "male";
     // the safety filter rejects some age words for children: describe the voice, not the person
     const person = d.age === "child" ? `a light, high cartoon sidekick ${d.gender === "female" ? "girl's" : "boy's"} voice` : `${AGE_WORD[d.age]} ${d.gender === "female" ? "woman" : "man"}`;
-    const design = d.voice?.trim() ? `${d.voice.trim()}. Speaks ${lang}.` : `${person[0].toUpperCase()}${person.slice(1)} from Bangladesh with a natural, characterful voice, speaking ${lang} in a lively cartoon.`;
+    const design = d.voice?.trim() ? `${d.voice.trim()}. Speaks ${lang}.` : `${person[0].toUpperCase()}${person.slice(1)}${from} with a natural, characterful voice, speaking ${lang} in a lively cartoon.`;
     return { key: `char|${gender}|${language}|${design}`, gender, language, design, style: styleFor(timeline, scene, who) };
   }
   // the narrator the analysis described, else the house narrator for the chosen voice
@@ -89,5 +93,6 @@ export function voiceBrief(timeline: SceneTimeline, scene: Scene): VoiceBrief {
     return { key: `narr|${gender}|${language}|${design}`, gender, language, design, style: styleFor(timeline, scene, null) };
   }
   const h = NARRATORS[timeline.voice.voiceId] ?? NARRATORS[language === "bn" ? "bn-BD-PradeepNeural" : "en-US-GuyNeural"];
-  return { key: `narr|${h.gender}|${language}|${h.design}`, gender: h.gender, language, design: h.design, style: styleFor(timeline, scene, null) };
+  const house = country?.id === "gb" ? h.design.replace(/^An American/, "A British") : h.design;
+  return { key: `narr|${h.gender}|${language}|${house}`, gender: h.gender, language, design: house, style: styleFor(timeline, scene, null) };
 }

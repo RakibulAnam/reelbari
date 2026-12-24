@@ -70,11 +70,49 @@ export function spokenOf(row: string, named = false): { said: string; left: stri
 const WORD_END = "(?![\\p{L}\\p{M}\\p{N}])";
 const NUMBER = "(?:[0-9]{1,2}|[০-৯]{1,2}|এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়|দশ|one|two|three|four|five|six|seven|eight|nine|ten)";
 const HEAD = new RegExp(`^(?:scene|shot|দৃশ্য|সিন|শট)(?:\\s*[-#]?\\s*(${NUMBER})${WORD_END}|${WORD_END})\\s*(.*)$`, "iu");
+/** the way a screenplay names a place: "INT. OFFICE - DAY", "EXT. BEACH, SUNSET" (also "Int/Ext - car"), and what is written behind it on the same row */
+const SLUG = /^(?:INT|EXT|INT\.?\s?\/\s?EXT|EXT\.?\s?\/\s?INT|I\/E|Int|Ext|int(?=\.)|ext(?=\.))(?:\.\s*|\s*[-–—:]\s*|\s+(?=[\p{Lu}\d' ./&-]+$))(\S.*)$/u;
+const HOUR = /^(.*?\s*[-–—,.]\s*(?:(?:early|late|the next|next|same|that)\s+)?(?:day|night|morning|afternoon|evening|noon|midday|midnight|dawn|dusk|sunset|sunrise|later|continuous|moments later|same time|day \d+|night \d+)(?:\s*\([^)]*\))?)(?:[.:]?\s+|\.\s*|$)(.*)$/iu;
+export function sluglineOf(row: string): { place: string; then: string } | null {
+  const m = row.replace(/^[*#_\s]+|[*_\s]+$/gu, "").match(SLUG); if (!m) return null;
+  const h = m[1].match(HOUR), cut = h ? [h[1], h[2]] : (m[1].match(/^([^.]{2,60})\.\s+(\S.*)$/u)?.slice(1) ?? [m[1], ""]);
+  return { place: cut[0].replace(/\s*[-–—]\s*/gu, ", ").replace(/[.\s]+$/u, "").toLowerCase(), then: cut[1].trim() };
+}
+
+const isEnglish = (t: string) => !/[\u0980-\u09ff]/u.test(t);
+/** a shout, a heading or a sign in capitals, not somebody's name */
+const NO_CUE = /^(?:stop|help|yes|no|run|wait|go|ok|okay|wow|what|why|hey|hello|hi|bye|please|never|now|later|silence|pause|beat|bang|boom|crash|the end|end|fin|fade (?:in|out)|cut to|title|hook|body|cta|intro|outro|payoff|twist|montage|flashback|sfx|music|sold out|open|closed|exit|danger|warning|sale|omg|lol|part \w+|act \w+|scene.*|shot.*|day \w+|chapter \w+)$/iu;
+const CUE_ROW = /^((?=[^a-z]*\p{Lu}[^a-z]*\p{Lu})\p{Lu}[\p{Lu}\p{N}.'’#&-]*(?: [\p{Lu}\p{N}#&][\p{Lu}\p{N}.'’#&-]*){0,2})\s*((?:\([^)]{1,40}\)\s*)*)$/u;
+/**
+ * A screenplay writes the speaker on a row of its own ("MIA", "(whispering)", "Wait for me!"). Such rows become the
+ * labelled lines the reader knows ("MIA (whispering): Wait for me!"). A row in capitals is a name only when the page is
+ * written that way: two of them, or a place in the screenplay's manner, or "(V.O.)" beside it. Never in a Bangla script.
+ */
+export function cuesToLabels(text: string): string {
+  if (!isEnglish(text)) return text;
+  const rows = text.replace(/\r/g, "").split("\n").map((r) => r.trim()), next = (i: number) => { let j = i + 1; while (j < rows.length && !rows[j]) j++; return j - i <= 2 ? j : rows.length; };
+  const cueAt = (i: number) => { const m = rows[i]?.match(CUE_ROW); return m && !NO_CUE.test(m[1].replace(/[.\s]+$/u, "")) && !sluglineOf(rows[i]) && rows[next(i)] && !rows[next(i)].match(CUE_ROW) && !sluglineOf(rows[next(i)]) && !labelOf(rows[next(i)]) ? m : null; };
+  const cues = rows.map((_, i) => cueAt(i)), n = cues.filter(Boolean).length;
+  if (!n || !(n >= 2 || rows.some(sluglineOf) || cues.some((c) => c && /\((?:v\.?o|o\.?s|cont)/iu.test(c[2])) || rows.some((r, i) => cues[i] && /^\([^)]+\)$/u.test(rows[i + 1] ?? "")))) return text;
+  const names = cues.flatMap((c) => (c ? [c[1]] : [])), out: string[] = [];
+  let who = "", how: string[] = [];
+  rows.forEach((r, i) => {
+    const c = cues[i];
+    if (c) { who = c[1].trim(); how = [...c[2].matchAll(/\(([^)]*)\)/gu)].map((x) => x[1]).filter((x) => !/^(?:v\.?\s?o|o\.?\s?s|cont|more)/iu.test(x)); return; }
+    if (!r) { if (rows[i - 1] && !cues[i - 1]) who = ""; out.push(r); return; }
+    if (who && /^\([^)]+\)$/u.test(r)) { how.push(r.slice(1, -1)); return; }
+    if (who && !sluglineOf(r) && !labelOf(r) && deedOf(r, names) !== "now") { out.push(`${who}${how.length ? ` (${how.join(", ").slice(0, 38)})` : ""}: ${r}`); how = []; return; }
+    who = ""; out.push(r);
+  });
+  return out.join("\n");
+}
+
 /**
  * A scene heading ("Scene 1", "দৃশ্য ২: অফিস, সকাল", "শট ৩ - বাজার", "দৃশ্য: অফিস") and what stands after it, or null.
  * A sentence that only begins with one of these words ("শটটা দারুণ ছিল", "Shots were fired") is the user's line.
  */
-export function headingOf(row: string): { rest: string } | null {
+export function headingOf(row: string): { rest: string; slug?: true } | null {
+  const slug = sluglineOf(row); if (slug) return { rest: slug.place, slug: true };
   const m = row.match(HEAD);
   if (!m) return null;
   const after = m[2].trim(), marked = after.match(/^([:：.)|\-–—]+)\s*(.*)$/u), rest = (marked ? marked[2] : after).trim();
@@ -101,16 +139,29 @@ const CAMERA = /(?<![\p{L}\p{M}])(?:(?:wide|close|medium|long|full|tracking|over
 /** openings of a sentence that end in a colon and name nobody ("মনে রাখবেন: পানিই জীবন।") */
 const NOT_A_NAME = /(?:^|\s)(?:কথা|কথাটা|মনে রাখবেন|মনে রাখুন|মনে রেখো|মনে রাখো|কারণ|যেমন|উদাহরণ|অর্থাৎ|মানে|উত্তর|প্রশ্ন|সমাধান|ফলাফল|ফল|টিপস|নিয়ম|উপায়|ধাপ|সময়|দাম|তারিখ|সাবধান|বিঃ? ?দ্রঃ?|https?|remember|note|answer|question|because|example|reason|result|solution|tip|tips|rule|step|lesson|moral|fact|warning|thing|truth|time|price)(?:\s+[0-9০-৯]{1,2})?$/iu;
 const LABEL = /^([\p{L}\p{M}][\p{L}\p{M}\p{N}.'’ \-]{0,28}?)\s*(\([^)]{0,40}\))?\s*[:：](?!\/\/)\s*(\S.*)$/u;
+/** the same in English, where a name can carry a number: "Man #2" */
+const LABEL_EN = /^([\p{L}][\p{L}\p{N}.'’# \-]{0,28}?)\s*(\([^)]{0,40}\))?\s*:(?!\/\/)\s*(\S.*)$/u;
+/** English openings that end in a colon and name nobody: "Plot twist:", "Here is what happened:", "She said:" */
+const NOT_A_NAME_EN = /^(?!on[- ]?screen)(?:(?:i|we|he|she|it|they|this|that|there|here|here's|and|but|so|then|you|when|if|what|how|now|his|her|its|their|our|because|only|all|every|no|not|not only|just|for|in|on|at|to|with|from|after|before|inside|outside)\s.*|.*\b(?:said|says|asked|asks|yelled|whispered|replied|wrote|is|was|are|were)|.*\b(?:twist|spoiler|psa|update|edit|tl;?dr|reminder|ps|p\.s\.|day|week|month|year|chapter|disclaimer|conclusion|first|second|third|finally|important|bonus|myth|pro|con|pros|cons|secret|problem|catch|rules|facts|ways?|reasons?|steps|signs)(?:\s+(?:\d{1,3}|one|two|three|four|five|six|seven))?)$/iu;
 const DASH_LABEL = /^([\p{L}\p{M}]{1,16}(?: [\p{L}\p{M}]{1,16})?)()\s+[-–—]\s+(\S.*)$/u;
 /** "বস (রেগে): কাল ছুটি নাই" → who says it, how, and the line. Null for a time ("এখন ১০:৩০ বাজে") or a phrase that names nobody. */
 export function labelOf(row: string, dash = false): { label: string; how: string; rest: string } | null {
-  const m = row.match(LABEL) ?? (dash ? row.match(DASH_LABEL) : null);
+  const en = isEnglish(row), m = row.match(en ? LABEL_EN : LABEL) ?? (dash ? row.match(DASH_LABEL) : null);
   if (!m || wordCount(m[1]) > 3) return null;
   // digits on both sides of the colon: a time, a score or a ratio
   if (/[0-9০-৯]$/u.test(m[1]) && /^[0-9০-৯]/u.test(m[3]) && !/[:：]\s/u.test(row.slice(m[1].length, m[1].length + 2))) return null;
-  if (NOT_A_NAME.test(m[1].trim())) return null;
+  if (NOT_A_NAME.test(m[1].trim()) || (en && NOT_A_NAME_EN.test(m[1].trim()))) return null;
   return { label: m[1].trim(), how: (m[2] ?? "").replace(/^\(|\)$/g, "").trim(), rest: m[3] };
 }
+
+/** the name of a part standing where a speaker's name would ("HOOK (0-3s): Your phone is lying."): its words are said, by no one called Hook */
+export const partLabel = (label: string): boolean => isEnglish(label) && (PART_NAME.test(label) || /^(?:part|beat|act|point|step)\s+\w+$/iu.test(label) || /^(?:re-?hook|build ?-?up|reveal|value|story|context|solution|lesson|takeaway|closing|close|opener|teaser|resolution|kicker)$/iu.test(label));
+
+/** "0-3s HOOK: Stop scrolling." → "HOOK (0-3s): Stop scrolling." */
+const TIMED_PART = new RegExp(`^(${SPAN})\\s*[|\\-–—:]?\\s*(\\p{L}[\\p{L} -]{1,20}?)\\s*:\\s*(\\S.*)$`, "iu");
+export const timedPart = (row: string): string => { const m = row.match(TIMED_PART); return m && partLabel(m[2]) ? `${m[2]} (${m[1].replace(/[()[\]:]/gu, (c) => (c === ":" ? ":" : "")).trim()}): ${m[3]}` : row; };
+/** a title before a name ends in a dot that ends no sentence ("DR. SMITH: Yes.") */
+export const TITLE_DOT = /(?:^|[^\p{L}])(?:dr|mr|mrs|ms|st|prof|sgt|capt|lt|jr|sr|rev|gen|col|hon)\.$/iu;
 
 /** a row about the script, not of it: its title, its cast list, how long it is. Nobody says it, and nobody is called that */
 const ABOUT = /^(?:শিরোনাম|টাইটেল|(?:গল্পের|নাটকের|রিলের|ভিডিওর) নাম|চরিত্র(?:সমূহ|গুলো|রা)?|পাত্র-?\s?পাত্রী|স্থান|দৈর্ঘ্য|ধরন|title|working title|cast|characters?|setting|location|genre|duration|length)$/iu;

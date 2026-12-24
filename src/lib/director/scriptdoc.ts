@@ -15,7 +15,7 @@ import { realWeather } from "../studio/ledger";
 import { DOC_DOS, DOC_ITEM_KINDS, DOC_REACTS, ScriptDocSchema, type DocItem, type DocReact, type DocSection, type SceneAct, type SceneReact, type ScriptDoc } from "@/remotion/schema";
 import type { Weather } from "@/remotion/stage/types";
 import type { Budget } from "./plan";
-import { countWords, SPOKEN_WPS } from "./plan";
+import { countWords, SPOKEN_WPS, wpsOf } from "./plan";
 import { headlineFrom } from "./brief";
 import { EFFECT_RULES } from "../studio/lightwords";
 import { FIXED_SOUNDS, recipeFromWords } from "./soundwords";
@@ -84,7 +84,7 @@ export function docFormatRules(seconds: number, budget: Budget, lang: string): s
   react: how somebody SILENT takes it: who, do = one of ${DOC_REACTS.join(", ")}, text = the same in a few words. Where it helps, 0 to 3 in a reel.
   sfx: a sound the viewer hears ("A crisp whoosh and sizzle"). sound = the name of the designed or standard sound that fits.
   text: words shown on screen (a title card, a sign, a phone notification). Rarely.
-- SPOKEN WORDS for the whole reel: at most ${budget.words} (aim ${budget.aimWords}); at most ${shape.lines} lines. Talking takes ${SPOKEN_WPS} words a second, and the action needs time too: a section with a fight or a chase has few words, and a section may have none.
+- SPOKEN WORDS for the whole reel: at most ${budget.words} (aim ${budget.aimWords}); at most ${shape.lines} lines. Talking takes ${budget.wps ?? SPOKEN_WPS} words a second, and the action needs time too: a section with a fight or a chase has few words, and a section may have none.
 - The story is SHOWN: what happens is an action the viewer sees, not something a line reports. A narrator line only bridges what cannot be shown.
 - notes: 1 to 3 production notes for the whole reel ({ label: "Lighting" | "Pacing" | "Look" | "Sound", text }).`;
 }
@@ -114,6 +114,11 @@ export const DOC_EXAMPLE: ScriptDoc = ScriptDocSchema.parse({
   ],
   notes: [{ label: "Pacing", text: "Let the rain and the horn carry the first four seconds; the joke lands on the empty bag." }],
 });
+
+/** The same for an English reel: a model copies the names and the food it is shown, whatever it is told. */
+export const DOC_EXAMPLE_EN: ScriptDoc = ScriptDocSchema.parse(JSON.parse(JSON.stringify(DOC_EXAMPLE)
+  .replace(/Mama, stop! I have jilapi for everyone!/g, "Wait, stop! I have doughnuts for everyone!").replace(/one jilapi each/g, "one doughnut each")
+  .replace(/jilapi bag/g, "doughnut bag").replace(/paper bag of jilapi/g, "paper bag of doughnuts").replace(/RAFI/g, "THEO").replace(/Rafi/g, "Theo").replace(/"rafi"/g, '"theo"').replace(/conductor/g, "driver")));
 
 // ───────────── repairs, in code ─────────────
 
@@ -218,9 +223,10 @@ export function repairDoc(raw: unknown, seconds: number, cast: CastRef[]): { doc
 /** Sections laid end to end from 0 to the reel's length, each keeping its own share. */
 export function retime(sections: DocSection[], seconds: number): DocSection[] {
   // times: each section's own share kept, laid end to end from 0, stretched or squeezed to the reel's length
+  const wps = wpsOf(sections.flatMap((s) => s.items.filter((i) => i.kind === "line").map((i) => i.text)).join(" "));
   const spans = sections.map((s) => {
     const own = s.end - s.start;
-    const need = s.items.filter((i) => i.kind === "line").reduce((n, i) => n + countWords(i.text) / SPOKEN_WPS + 0.4, 0);
+    const need = s.items.filter((i) => i.kind === "line").reduce((n, i) => n + countWords(i.text) / wps + 0.4, 0);
     return Math.max(own > 0 ? own : Math.max(3, need + 1.5), 2);
   });
   const total = spans.reduce((a, b) => a + b, 0) || 1;
@@ -281,7 +287,7 @@ export function docProblems(doc: ScriptDoc, budget: Budget, lang: "bn" | "en", k
   if (lang === "en" && !keepWords) {
     // an English reel is voiced by an English voice: a line in Bangla script cannot be read by it
     const bangla = lines.filter((l) => { const b = (l.text.match(/[ঀ-৿]/g) ?? []).length, a = (l.text.match(/[A-Za-z]/g) ?? []).length; return b > a; });
-    if (bangla.length) out.push(`The reel is in ENGLISH, but these lines are in Bangla script: ${bangla.slice(0, 3).map((l) => `"${l.text.slice(0, 40)}"`).join(", ")}. Write every spoken line, the title, the section names and the visuals in English (Latin letters); Bangladeshi names and places may stay, written in English letters.`);
+    if (bangla.length) out.push(`The reel is in ENGLISH, but these lines are in Bangla script: ${bangla.slice(0, 3).map((l) => `"${l.text.slice(0, 40)}"`).join(", ")}. Write every spoken line, the title, the section names and the visuals in English (Latin letters); ${doc.world && doc.world.country !== "bd" ? "" : "Bangladeshi "}names and places may stay, written in English letters.`);
   }
   return out;
 }
@@ -438,7 +444,7 @@ type Moment = { kind: "visual" | "action" | "line"; text: string; item: DocItem;
 function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number, people?: Set<string>, alive?: Set<string>, exact = false): DerivedScene[] {
   // the last face the script gave each person: a listener keeps theirs until they speak again
   const faces = new Map<string, string>(), visible = seenAt(doc, exact);
-  const out: DerivedScene[] = [];
+  const out: DerivedScene[] = [], wps = wpsOf(doc.sections.flatMap((s) => s.items.filter((i) => i.kind === "line").map((i) => i.text)).join(" "));
   for (const s of doc.sections) {
     const dur = Math.max(2, s.end - s.start);
     const setting = s.items.filter((i) => i.kind === "visual").map((i) => i.text).join(" ");
@@ -467,7 +473,7 @@ function cut(doc: ScriptDoc, sounds: Map<string, unknown[]>, target: number, peo
     }
     if (!moments.length) moments.push({ kind: "visual", text: s.name, item: { kind: "visual", text: s.name, who: "", how: "", sound: "" }, sfx: [], text2: [], reacts: [] });
     moments[0].sfx.unshift(...orphan.sfx); moments[0].text2.unshift(...orphan.text); moments[0].reacts.unshift(...orphan.reacts);
-    const talkOf = (m: Moment) => (m.kind === "line" ? countWords(m.text) / SPOKEN_WPS + 0.5 : 0);
+    const talkOf = (m: Moment) => (m.kind === "line" ? countWords(m.text) / wps + 0.5 : 0);
     const weightOf = (m: Moment) => (m.kind === "line" ? talkOf(m) : 1 + m.text.length / 90);
     const lines = moments.filter((m) => m.kind === "line").length;
     // how many shots: about one per `target` seconds, never fewer than its lines, never more than its moments

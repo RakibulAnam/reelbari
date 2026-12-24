@@ -140,18 +140,25 @@ function memberEffects(presetId: string, timbre: unknown): { effects: string[]; 
   return { effects };
 }
 
+/** the most an English grown-up's voice is raised or lowered, in half-tones: more sounds like a machine */
+const EN_PITCH = 1.5;
+/** A preset's timbre on an English voice: inside that limit, and a real child's voice stays as it is. */
+const enTimbre = (p: VoicePreset, b?: (typeof BASE_VOICES)[string]): Timbre => (b?.child ? { ...p.timbre, pitchSt: p.gender === "male" ? -1 : 0, formant: 0, rate: Math.min(1.04, p.timbre.rate) } : p.age === "child" ? p.timbre : { ...p.timbre, pitchSt: Math.max(-EN_PITCH, Math.min(EN_PITCH, p.timbre.pitchSt)) });
+const heardHz = (v: Pick<CastVoice, "base" | "timbre">): number => (BASE_VOICES[v.base]?.hz ?? (BASE_VOICES[v.base]?.gender === "female" ? 195 : 130)) * 2 ** (v.timbre.pitchSt / 12);
+
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /**
  * Gives every cast member a distinct voice. Lenient: junk members are skipped, unknown presets fall back by
  * gender/age/role, duplicates keep their first entry. Returns the voices by id plus plain-English notes.
  */
-export function castVoices(members: readonly CastInput[] | unknown, opts: { lang?: VoiceLang; suppliers?: readonly SupplierId[] } = {}): { voices: Record<string, CastVoice>; notes: string[] } {
+export function castVoices(members: readonly CastInput[] | unknown, opts: { lang?: VoiceLang; suppliers?: readonly SupplierId[]; /** the story's country (lib/world): British people sound British where there are voices for it */ country?: string } = {}): { voices: Record<string, CastVoice>; notes: string[] } {
   const lang: VoiceLang = opts.lang === "en" ? "en" : "bn";
   const active = opts.suppliers?.length ? [...opts.suppliers] : supplierOrder();
   const list = (Array.isArray(members) ? members : []).filter((m): m is CastInput => !!m && typeof m === "object" && typeof (m as CastInput).id === "string" && !!(m as CastInput).id.trim());
   const seen = new Set<string>();
   const uniq = list.filter((m) => { const k = m.id.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  const en = lang === "en", home = opts.country === "gb" ? "en-GB" : opts.country === "in" ? "en-IN" : "en-US";
   // canon first, then explicit presets, then the narrator, then the rest in the order given
   const rank = (m: CastInput) => (m.canon ? 0 : readPresetId(m.voice) ? 1 : str(m.role).toLowerCase() === "narrator" || m.id.toLowerCase() === "narrator" ? 2 : 3);
   const ordered = uniq.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map((x) => x.m);
@@ -182,7 +189,9 @@ export function castVoices(members: readonly CastInput[] | unknown, opts: { lang
     const extra = Object.values(BASE_VOICES).filter((x) => x.gender === preset.gender && x.lang === lang).map((x) => x.id);
     const bases = [...presetBases(preset, lang), ...extra].filter((x, i, l) => l.indexOf(x) === i);
     // children may not fall back to a male base (chipmunk rule)
-    const allowed = preset.age === "child" ? bases.filter((x) => BASE_VOICES[x]?.gender === "female") : bases;
+    const fit = preset.age === "child" ? bases.filter((x) => BASE_VOICES[x]?.gender === "female") : bases.filter((x) => !BASE_VOICES[x]?.child);
+    // English: the voices of the story's own country first (a child's own voice stays first for a child)
+    const near = (x: string) => (BASE_VOICES[x]?.child ? 0 : BASE_VOICES[x]?.locale === home ? 1 : 2), allowed = en ? fit.map((x, i) => ({ x, i })).sort((a, b) => near(a.x) - near(b.x) || a.i - b.i).map((q) => q.x) : fit;
     const options: CastVoice[] = [];
     const heard = new Set<string>();
     for (const wanted of allowed) {
@@ -190,8 +199,8 @@ export function castVoices(members: readonly CastInput[] | unknown, opts: { lang
       if (!r || heard.has(r.base)) continue;
       heard.add(r.base);
       for (const vi of variants) {
-        const off = VARIANTS[vi] ?? NEUTRAL, timbre = addTimbre(preset.timbre, off);
-        if (vi !== 0 && forced === undefined && !fits(preset.timbre, off, timbre)) continue;
+        const own = en ? enTimbre(preset, BASE_VOICES[r.base]) : preset.timbre, off = VARIANTS[vi] ?? NEUTRAL, timbre = addTimbre(own, off);
+        if (vi !== 0 && forced === undefined && (!fits(own, off, timbre) || (en && preset.age !== "child" && Math.abs(timbre.pitchSt) > EN_PITCH + EPS))) continue;
         options.push({ id, preset: preset.id, wantedBase: wanted, base: r.base, supplier: r.supplier, supplierVoice: r.voice, variant: vi, timbre, effects });
       }
     }
@@ -207,8 +216,21 @@ export function castVoices(members: readonly CastInput[] | unknown, opts: { lang
     const k = VARIANT_STEPS[o.variant] ?? 0;
     // moving against age reads wrong (a father brighter than his son): older voices pay double to go up, younger to go down
     const older = p.preset.age === "old" || p.preset.age === "adult", against = (older && k > 0) || (!older && k < 0);
-    return (Math.abs(k) * (against ? 2 : 1) + 2 * Math.max(0, baseRank)) * (p.preset.role === "character" ? 1 : 2);
+    return (Math.abs(k) * (against ? 2 : 1) + (en ? 0.3 : 2) * Math.max(0, baseRank)) * (p.preset.role === "character" ? 1 : 2);
   };
+  // English has a voice for everybody: two people on one voice only when there is no other, least of all with the
+  // narrator; and nobody old speaks higher than a grown-up of their sex
+  const pairCost = (i: number, o: CastVoice): number => {
+    if (!en) return 0; let c = 0;
+    pick.forEach((q, j) => {
+      const a = people[i].preset, b = people[j].preset;
+      if (q.base === o.base) c += a.role !== "character" || b.role !== "character" ? 12 : 6;
+      if (a.gender === b.gender && a.role === "character" && b.role === "character") { const [old, grown] = a.age === "old" && b.age === "adult" ? [o, q] : b.age === "old" && a.age === "adult" ? [q, o] : []; if (old && grown && heardHz(old) > heardHz(grown)) c += 5; }
+    });
+    return c;
+  };
+  const ranks = people.map((p) => (en ? new Map(p.options.map((o) => [o, costOf(p, o)])) : new Map<CastVoice, number>()));
+  if (en) people.forEach((p, i) => { p.options = p.options.slice().sort((a, b) => ranks[i].get(a)! - ranks[i].get(b)!); });
   let budget = 60_000, bestCost = Infinity;
   let bestPick: CastVoice[] | null = null;
   const pick: CastVoice[] = [];
@@ -217,8 +239,9 @@ export function castVoices(members: readonly CastInput[] | unknown, opts: { lang
     if (i === people.length) { bestCost = cost; bestPick = [...pick]; return; }
     for (const o of people[i].options) {
       if (pick.some((c) => !distinct(c, o).ok)) continue;
+      const more = (en ? ranks[i].get(o)! : costOf(people[i], o)) + pairCost(i, o);
       pick.push(o);
-      solve(i + 1, cost + costOf(people[i], o));
+      solve(i + 1, cost + more);
       pick.pop();
     }
   };
@@ -274,7 +297,7 @@ export function clashes(voices: Record<string, CastVoice> | readonly CastVoice[]
 }
 
 /** The voice of one preset on its own (a preview, or a line whose speaker was not cast). */
-export function soloVoice(presetOrAlias: unknown, opts: { lang?: VoiceLang; suppliers?: readonly SupplierId[]; id?: string } = {}): CastVoice {
+export function soloVoice(presetOrAlias: unknown, opts: { lang?: VoiceLang; suppliers?: readonly SupplierId[]; id?: string; country?: string } = {}): CastVoice {
   return castVoices([{ id: opts.id ?? "solo", voice: readPresetId(presetOrAlias) ?? "young_woman" }], opts).voices[(opts.id ?? "solo").toLowerCase()];
 }
 

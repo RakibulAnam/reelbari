@@ -13,6 +13,7 @@ import {
   SOUND_SOURCES,
   SoundLayerSchema,
   TEMPLATE_IDS,
+  StoryWorldSchema,
   TEMPLATE_INFO,
   THING_MOTIONS,
   THING_SHAPES,
@@ -25,7 +26,8 @@ import {
 import { knows, PLACE_VOCAB } from "../../remotion/vocab";
 import { ANALYSIS_CRAFT, COMIC_ENGINES, GENRES, KEEP_WORDS_CRAFT } from "./craft";
 import { CONTRACT } from "./contract";
-import { budgetBrief, guessMode, lengthBudget, MODES, readInput, type Budget, type InputAs, type Mode } from "./plan";
+import { COUNTRIES, countryIn, homely, worldLine, worldOf, type StoryWorld } from "../world";
+import { budgetBrief, guessMode, lengthBudget, MODES, readInput, SPOKEN_WPS, wpsOf, type Budget, type InputAs, type Mode } from "./plan";
 
 /**
  * The analysis: the first AI call. It reads whatever the user wrote (one line, a feeling, an outline or a whole
@@ -103,6 +105,8 @@ export const AnalysisSchema = z.object({
   /** what fits in the chosen length: set in code by settlePlan, never by the model */
   budget: z.custom<Budget>((v) => v == null || typeof v === "object").optional(),
   room: z.preprocess((v) => (v && typeof v === "object" ? v : {}), RoomSchema),
+  /** English reels only: where the story plays, held to the user's own words by settlePlan (goes to script.world) */
+  world: StoryWorldSchema.optional().catch(undefined),
   /** false only for text no video can be made from (noise, abuse, nothing to tell) */
   usable: z.preprocess((v) => v !== false, z.boolean()),
   /** one short question when the user's wish truly cannot be guessed; "" otherwise */
@@ -178,7 +182,28 @@ const GOAT_EXAMPLE = {
 const THUNDER_EXAMPLE = { name: "thunder far away", layers: [{ source: "noise", filter: "lowpass", cutoff: 180, attack: 0.05, decay: 2.6, volume: 0.9 }, { source: "noise", filter: "lowpass", cutoff: 900, attack: 0, decay: 0.35, volume: 0.5 }] };
 const CREAK_EXAMPLE = { name: "door creak", layers: [{ source: "saw", from: 140, to: 260, filter: "bandpass", cutoff: 900, attack: 0.1, decay: 1.1, wobble: 18, depth: 0.5, volume: 0.5 }] };
 
-export function analysisPrompt(template: TemplateId, language: "bn" | "en", budget: Budget = lengthBudget(30, CONTRACT[template].maxWords)): string {
+export function analysisPrompt(template: TemplateId, language: "bn" | "en", budget: Budget = lengthBudget(30, CONTRACT[template].maxWords, language)): string {
+  if (language === "en") return inEnglish(promptOf(template, language, budget.wps ? budget : lengthBudget(budget.seconds, CONTRACT[template].maxWords, "en")));
+  return promptOf(template, language, budget);
+}
+
+/** the prompt's examples from Bangladeshi life, as they read for an English reel: a model copies the world it is shown */
+const ENGLISH: [string | RegExp, string][] = [
+  ["a Bangla short-video studio", "an English short-video studio"], [`"শেষে সে জিতে যাবে", `, `"in the end she wins", `], [`("বস: …")`, `("Boss: …")`], ["গল্প, কাহিনি, একদিন, ঘটনা, ", ""],
+  ["(জামাই শ্বশুরবাড়ি, বাজারে দরদাম, বস আর কর্মচারী, বাড়িওয়ালা ভাড়াটিয়া)", "(meeting the in-laws, a yard sale, a boss and an employee, a landlord and a tenant)"], [`"মজার ভিডিও"`, `"a funny video"`],
+  ["কেন, কীভাবে, কী হয়, উপায়, টিপস, তথ্য, ইতিহাস, ", ""], [`"অফিসের বস আর কর্মচারী"`, `"a boss and an employee"`], ["(the mother-in-law overfeeds the son-in-law, the boss shouts, the child wants more salami)", "(the boss shouts, the date goes wrong, the kid breaks the vase)"],
+  [`"এক টানেই তিনটা ঘুড়ি কাটলাম!"`, `"I beat all three of you in one go!"`], [`"মতিন চোর সেই রাতে ভুল বাড়িতে ঢুকেছিল।"`, `"That night, the burglar picked the wrong house."`], [`"ভয়ের কিছু"`, `"something scary"`], ["রফিক, বস, শিয়াল", "Marcus, the boss, the fox"],
+  ["BBS, World Bank, Bangladesh Bank, WHO", "World Bank, WHO"], [/a real Bangladeshi daily pain \([^)]*\)/, "a real daily pain (a printer, a parking space, a group chat, a landlord)"], ["a haunted zamindar house, a launch deck", "a haunted mansion, a ship's deck"],
+  ["a ghost, a jinn, a goat, a cat, a crow, a rickshaw,", "a ghost, a goat, a cat, a crow, a van,"], ["a sad village bride ghost in a pale sari", "a sad bride ghost in a pale dress"], ["a small brown village goat", "a small brown goat"],
+];
+function inEnglish(prompt: string): string {
+  let t = ENGLISH.reduce((s, [a, b]) => s.replace(a, () => b), prompt);
+  // whatever else is quoted in Bangla is an example for another language
+  t = t.replace(/,?\s*(?:never the word )?["“][^"“”\n]*[\u0980-\u09ff][^"“”\n]*["”]/gu, "").replace(/\(\s*,\s*/g, "(").replace(/[\u0980-\u09ff]+(?:[\s,।]+[\u0980-\u09ff]+)*,?\s*/gu, "");
+  return `${t}\n\n7) WORLD. \`world\`: where the story plays, from the user's OWN words only. \`country\`: one of ${Object.values(COUNTRIES).map((c) => `${c.id} (${c.name})`).join(", ")}; "xx" whenever the text names no country, town, money or institution of one: a person's name, job, skin or food is never a reason to choose a country. \`region\`: the town or region as the text writes it. \`setting\`: city, suburb, town, village, coast, wild or none. \`year\`: 2026 unless the text says another. \`means\`: the household's, poor, modest, middle or rich. \`season\` only when the text has one. Names, clothes, homes, streets and money follow that world, and with "xx" none of them points to a country. People have every skin tone and face; what somebody does, owns or is like never follows from their country, skin or name. Avoid the first names every AI story uses (Sarah, Emily, Emma, Jack, Tom, Max, Lily, Mike).`;
+}
+
+function promptOf(template: TemplateId, language: "bn" | "en", budget: Budget): string {
   const info = TEMPLATE_INFO[template];
   const c = CONTRACT[template];
   const lang = language === "bn" ? "Bangla (natural Bangladeshi colloquial-standard Bangla in বাংলা script)" : "English";
@@ -212,7 +237,7 @@ export function analysisPrompt(template: TemplateId, language: "bn" | "en", budg
 }
 
 /** The JSON schema for the analysis (the provider subset: objects, arrays, enums, no unions beyond null). */
-export function analysisJsonSchema(template: TemplateId) {
+export function analysisJsonSchema(template: TemplateId, language: "bn" | "en" = "bn") {
   const str = { type: "string" };
   const num = { type: "number" };
   const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required });
@@ -253,6 +278,10 @@ export function analysisJsonSchema(template: TemplateId) {
     sounds: { type: "array", maxItems: 5, items: obj({ name: str, layers: { type: "array", minItems: 1, maxItems: 3, items: layer } }, ["name", "layers"]) },
   };
   const required = ["usable", "question", "plan", "room", "title", "production", "theme"];
+  if (language === "en") {
+    props.world = obj({ country: { type: "string", enum: Object.keys(COUNTRIES) }, region: str, setting: { type: "string", enum: ["city", "suburb", "town", "village", "coast", "wild", "none"] }, year: { type: "integer" }, means: { type: "string", enum: ["poor", "modest", "middle", "rich"] }, season: { type: "string", enum: ["spring", "summer", "autumn", "winter", "dry", "wet"] } }, ["country", "setting", "year", "means"]);
+    required.push("world");
+  }
   if (c.people === "designed") { props.characters = { type: "array", minItems: 0, maxItems: c.characters[1], items: character }; required.push("characters"); }
   if (THING_STYLES.has(template)) props.things = { type: "array", maxItems: 8, items: thing };
   if (c.fields.includes("place")) props.sets = { type: "array", maxItems: 4, items: set };
@@ -262,17 +291,25 @@ export function analysisJsonSchema(template: TemplateId) {
 // ───────────── without an AI: a careful guess, so the product still works offline ─────────────
 
 /** The offline stand-in for the analysis: script or idea by its shape, the mode by its words, nothing designed. */
-export function offlineAnalysis(text: string, targetSeconds = 30, template: TemplateId = "clay", as?: InputAs): Analysis {
+export function offlineAnalysis(text: string, targetSeconds = 30, template: TemplateId = "clay", as?: InputAs, lang?: "bn" | "en"): Analysis {
   const script = readInput(text, as).kind === "script";
   return settlePlan(AnalysisSchema.parse({
     usable: true,
     question: "",
     title: "",
     production: { understood: text.slice(0, 280), input: script ? "script" : "idea", keepWords: script },
-  }), text, targetSeconds, template, undefined, as);
+  }), text, targetSeconds, template, undefined, as, lang);
 }
 
 // ───────────── the plan, made consistent and fitted to the length (code, not a model) ─────────────
+
+/** The model's reading of the world, held to the user's words: what they name wins, and a country they never named is none. */
+function settleWorld(had: StoryWorld | undefined, topic: string): StoryWorld {
+  const words = worldOf({ language: "en" }, topic); if (!had) return words;
+  // a town that is on no list here ("Boise") is good evidence when the text really says it
+  const named = countryIn(topic), told = !named && !!had.region && had.region.length > 2 && topic.toLowerCase().includes(had.region.toLowerCase());
+  return { ...had, country: named ? words.country : told ? had.country : "xx", region: named ? words.region ?? had.region : told ? had.region : undefined, setting: words.setting !== "none" ? words.setting : had.setting, year: words.year !== 2026 ? words.year : had.year, signLang: "en", from: named ? "words" : told ? "script" : "default" };
+}
 
 const NARRATOR_MODES = new Set<Mode>(["narrated-story", "explainer"]);
 /**
@@ -281,9 +318,11 @@ const NARRATOR_MODES = new Set<Mode>(["narrated-story", "explainer"]);
  * word for word; the mode, the narrator, the
  * speakers and the shown events are made to agree with each other and with the budget. Idempotent.
  */
-export function settlePlan(a: Analysis, topic: string, targetSeconds: number, template: TemplateId, hint?: Mode, as?: InputAs): Analysis {
-  const budget = lengthBudget(targetSeconds, CONTRACT[template].maxWords);
+export function settlePlan(a: Analysis, topic: string, targetSeconds: number, template: TemplateId, hint?: Mode, as?: InputAs, lang?: "bn" | "en"): Analysis {
   const reading = readInput(topic, as);
+  // (an idea may be typed in one language for a reel in the other: only a script's own letters say what is spoken)
+  const en = lang ? lang === "en" : reading.kind === "script" && wpsOf(reading.lines.map((l) => l.text).join(" ")) !== SPOKEN_WPS;
+  const budget = lengthBudget(targetSeconds, CONTRACT[template].maxWords, en ? "en" : undefined), world = en ? settleWorld(a.world, topic) : a.world;
   const p = { ...a.production };
   const plan = { ...a.plan };
   if (reading.kind === "script") p.input = "script";
@@ -303,7 +342,7 @@ export function settlePlan(a: Analysis, topic: string, targetSeconds: number, te
   }
   const mode = plan.mode as Mode;
   plan.narrator = NARRATOR_MODES.has(mode) || (mode === "pasted-script" ? reading.lines.some((l) => l.narration || (reading.kind === "script" && !l.label)) || plan.narrator : false);
-  if (plan.narrator && !p.narrator) p.narrator = { gender: a.characters[0]?.gender === "female" ? "male" : "female", voice: "a warm, quick Bangladeshi storyteller" };
+  if (plan.narrator && !p.narrator) p.narrator = { gender: a.characters[0]?.gender === "female" ? "male" : "female", voice: world && !homely(world) ? "a warm, quick storyteller" : "a warm, quick Bangladeshi storyteller" };
   if (plan.narrator) { plan.person ||= "third person"; plan.tense ||= mode === "explainer" ? "present" : "simple past"; }
   // the events: what the plan shows fits the length, and nothing the user described is lost
   const all = a.room.events;
@@ -313,7 +352,7 @@ export function settlePlan(a: Analysis, topic: string, targetSeconds: number, te
   plan.tell = told.filter((e, i) => told.indexOf(e) === i && !show.includes(e)).slice(0, 8);
   const ids = new Set(a.characters.map((c) => c.id));
   plan.speakers = plan.speakers.map((x) => x.toLowerCase()).filter((x, i, l) => ids.has(x) && l.indexOf(x) === i).slice(0, mode === "monologue" ? 1 : mode === "pasted-script" ? 6 : budget.speakers);
-  return { ...a, production: p, plan, budget };
+  return { ...a, production: p, plan, budget, ...(world ? { world } : {}) };
 }
 
 // ───────────── handing the report to the writer ─────────────
@@ -357,6 +396,7 @@ export function briefForWriter(a: Analysis): string {
   else if (p.people === "guide") lines.push(`PEOPLE: one guide character walks the viewer through it: keep them in \`cast\` in most scenes, pointing at the visuals; lines are narrated unless the guide speaks.`);
   if (p.hook && !p.keepWords) lines.push(`SCENE 1 is the hook: build it on "${p.hook}" (the voiceover and the picture open on it).`);
   lines.push(`VOICE DIRECTION: give every scene a \`delivery\`: how this line is said (emotion, speed, volume, where to pause), following the cast's delivery and the tone. Use commas and "…" in the voiceover where a pause belongs.`);
+  if (a.world && !homely(a.world)) lines.push(worldLine(a.world));
   if (p.keepWords) lines.push(KEEP_WORDS_CRAFT);
   return lines.join("\n");
 }
@@ -377,6 +417,7 @@ export function applyAnalysis(raw: Record<string, unknown>, a: Analysis, templat
   if (!raw.title && a.title) out.title = a.title;
   if (a.theme && (!raw.theme || typeof raw.theme !== "object")) out.theme = a.theme;
   out.production = a.production;
+  if (a.world && out.script && typeof out.script === "object") out.script = { ...(out.script as object), world: (out.script as { world?: StoryWorld }).world ?? a.world };
   const sets = new Map(a.sets.map((s) => [s.name.toLowerCase(), s]));
   const sounds = new Map(a.sounds.map((s) => [s.name.toLowerCase(), s]));
   const firstSet = a.sets[0];
