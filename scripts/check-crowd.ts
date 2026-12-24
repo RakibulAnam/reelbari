@@ -18,6 +18,8 @@ import { layoutSet, FLOOR, type SetPlan } from "../src/remotion/stage/catalog";
 import { buildNav, findPath, navTrack, walkPath } from "../src/remotion/stage/nav";
 import { findSurface, placeDecl, readSurfaces, slotsOn, surfacesOf, unitAt } from "../src/remotion/stage/surfaces";
 import type { Crowd } from "../src/remotion/stage/types";
+import { formationAt, shares } from "../src/remotion/world/formation";
+import type { Formation } from "../src/remotion/world/types";
 import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 
 let failed = 0, passed = 0;
@@ -132,6 +134,24 @@ for (const style of ["flat", "doodle", "stick"]) {
   ok(uses >= 150 && html.length < 900_000, `${style}: the layer draws hundreds with <use> (${uses} uses, ${(html.length / 1024).toFixed(0)} KB, ${ms.toFixed(0)} ms)`);
 }
 ok(renderToStaticMarkup(React.createElement("svg", null, React.createElement(CrowdLayer, { crowds: undefined, layout, frame: 0, dur: 10, fps: 30, seed: 1, style: "flat" }))) === "<svg></svg>", "no crowds, nothing drawn");
+
+// ───────────── formations in metres (new reels) ─────────────
+{
+  const F = (o: Partial<Formation> = {}): Formation => ({ id: "f", of: "fans", n: 160, shape: "scatter", area: [-7, -14, 7, -2], faces: "camera", does: [{ t: 0.1, act: "cheer", from: "left" }], vary: 2, ...o }), full = { real: 14, cards: 40 }, phone = { real: 8, cards: 20 }, M = (sec: number, crowd = full, more = {}) => ({ sec, dur: 5, seed: 3, crowd, ...more });
+  for (const shape of ["rows", "ring", "column", "wedge", "queue", "school", "scatter", "stream", "tiers"] as const) for (const [name, cap] of [["full", full], ["phone", phone]] as const) for (const n of [1, 12, 300, 5000]) {
+    const now = formationAt(F({ shape, n }), M(2, cap)), real = now.members.filter((m) => m.ring === "real").length, bad = now.members.some((m) => ![...m.at, m.yaw, m.hop, m.rot].every(Number.isFinite));
+    ok(real <= cap.real && now.members.length - real <= cap.cards && !bad, `${shape} of ${n} on the ${name} step: at most ${cap.real} bodies and ${cap.cards} cards, all numbers real (${real}, ${now.members.length - real})`);
+  }
+  const two = shares(2, full); ok(two.reduce((s, q) => s + q.real, 0) <= 14 && two.reduce((s, q) => s + q.cards, 0) <= 40, "two formations share the same places");
+  ok(JSON.stringify(formationAt(F(), M(1.3)).members) === JSON.stringify(formationAt(F(), M(1.3)).members), "the same moment is the same crowd");
+  // a reaction runs through them: those near its source are up before those far from it, and one is not
+  const up = (sec: number, f = F()) => formationAt(f, M(sec)).members.filter((m) => m.act === "cheer"), first = [0.6, 0.8, 1, 1.2, 1.4].map((q) => up(q)).find((l) => l.length > 4 && l.length < 40), all = formationAt(F(), M(4.5)).members;
+  ok(first && first.reduce((s, m) => s + m.at[0], 0) / first.length < -0.5, "a cheer from the left has only reached the left at first"); ok(up(4.5).length > all.length * 0.9, "in the end everybody cheers");
+  const odd = F({ odd: [{ i: 5, act: "idle" }] }); ok(formationAt(odd, M(4.5)).members.filter((m) => m.act !== "cheer").length === 1, "the one who does not is the only one");
+  const face: [number, number, number] = [0, 0, 0], near = formationAt(F({ gap: "rafi" }), M(1, full, { at: (id: string) => (id === "rafi" ? face : null), cast: [face] })).members; ok(near.every((m) => Math.hypot(m.at[0], m.at[2]) > 0.6), "nobody stands on a named person");
+  const rows = formationAt(F({ of: "army", shape: "rows", does: [{ t: 0, act: "march" }] }), M(2)).members; ok(new Set(rows.map((m) => m.frame)).size === 1 && new Set(rows.map((m) => m.outfit.top)).size === 1, "soldiers are dressed alike and step together");
+  ok(formationAt(F({ of: "mourners" }), M(4)).members.every((m) => m.act !== "cheer") || !formationAt(F({ of: "mourners" }), M(4)).solemn, "a solemn crowd never cheers");
+}
 
 // ───────────── old reels ─────────────
 ok(JSON.stringify(stageGolden()) === JSON.stringify(JSON.parse(readFileSync(GOLDEN_FILE, "utf8"))), "old reels: the stage-golden fingerprint is unchanged");

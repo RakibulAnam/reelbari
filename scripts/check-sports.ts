@@ -14,6 +14,10 @@
 import { readFileSync } from "node:fs";
 import { planBadminton, planBoatRace, planCarrom, planCricket, planDoc, planDocReel, planFootball, planKabaddi, planKiteFight, planRace, planSport, readSportBeat, type SportCtx, type SportPlan } from "../src/remotion/sports";
 import { readShotV2, type ShotCtx } from "../src/remotion/stage/contract";
+import { bodyFor, bodyOf, fieldsRecipe, solve, whoIs } from "../src/remotion/recipe";
+import { freeOf } from "../src/remotion/recipe/build/marks";
+import { arenaOf, gameAt, GAMES } from "../src/remotion/world/arena";
+import { gameIn, playOf, tellContests } from "../src/remotion/sports/contest";
 import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 import { drawShot, framesOf, reelOf, writeSheet, type Cell, type CastSpec } from "./sheet-kit";
 
@@ -138,6 +142,24 @@ const CELLS: Cell[] = [
     for (const u of [0, 0.25, 0.5, 0.75, 0.99]) { n++; const h = safe(() => drawShot(r.tl, 0, Math.round(u * (len - 1)))); if (h instanceof Error) bad = `${c.label} @${u}: ${h.message}`; else if (h.length > 2000) drawn++; }
   }
   ok(!bad && drawn === n, `the 2D stage draws every moment of every sport${bad ? `: ${bad}` : ""}`);
+}
+// ───────────── games in metres (new reels) ─────────────
+{
+  const f = { id: "x", kind: "person", gender: "male", age: "adult", hair: "short", hairColor: "#1d1414", skin: "#b97c55", top: "tshirt", topColor: "#3f6fb5", bottom: "pants", bottomColor: "#3b3f52" } as never, r = fieldsRecipe(f), body = bodyOf(bodyFor("clay", r, whoIs(r, f)));
+  const RESULTS: Record<string, string[]> = { into: ["goal", "saved", "wide"], past: ["six", "bowled", "caught"], over: ["point", "out"], touch: ["touch", "caught"], down: ["down"], first: ["first"] }, D = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let worst = 0, step = 0, stepAt = "", contacts = 0;
+  for (const g of Object.values(GAMES)) for (const res of RESULTS[g.goal] ?? []) {
+    const a = arenaOf(g, g.goal === "first" ? { r1: "rafiq" } : { striker: "rafiq" }), w = { arena: a, play: playOf(g, a, 0, 3, res, 5, 1) }, at = (sec: number) => gameAt(w, { sec, dur: 5 })!, all = at(0); let miss = 0, bad = false;
+    for (const t of all.touches) { if (!t.who || t.sec > 5 || /^(?:target|ground)$/.test(t.via)) continue; const n = at(t.sec), p = n.players.find((q) => q.id === t.who)!, fr = solve(body, { post: "free", settle: 1, free: freeOf({ at: p.at, free: p.free, s: { by: p.by } } as never, body.H, p.h, 1) } as never, 0); contacts++; for (const q of fr.touched ?? []) miss = Math.max(miss, q.miss / body.H); if (p.tool && n.ball) { const T = p.tool, best = Math.min(...Array.from({ length: 60 }, (_, i) => D([0, 1, 2].map((k) => T.a[k] + ((T.b[k] - T.a[k]) * i) / 59), n.ball!.at))); miss = Math.max(miss, best / p.h); } }
+    let prev = all; for (let i = 1; i <= 150; i++) { const n = at(i / 30); if (n.ball && !n.ball.at.every(Number.isFinite)) bad = true; n.players.forEach((p, j) => { const d = D(p.at, prev.players[j].at); if (!Number.isFinite(d)) bad = true; if (p.by === prev.players[j].by && d > step) { step = d; stepAt = `${g.id} ${res} ${p.id} ${(i / 30).toFixed(2)}`; } }); prev = n; }
+    worst = Math.max(worst, miss); ok(miss < 0.03 && !bad, `${g.id}, ${res}: hand, foot or tool is at the ball at every contact (${(miss * 100).toFixed(1)} % of the body)`);
+  }
+  ok(contacts > 30, `contacts were there to measure (${contacts})`); ok(step < 0.4, `nobody jumps from one frame to the next (${step.toFixed(2)} m, ${stepAt})`); console.log(`contacts ${contacts}, worst ${(worst * 100).toFixed(2)} % of the body`);
+  const names = [{ id: "rafiq", name: "Rafiq" }, { id: "kalam", name: "Kalam" }], four = tellContests([{ words: "Football match. Rafiq puts the ball on the penalty spot. Kalam waits in the goal.", dur: 4 }, { words: "Rafiq runs up and kicks the ball.", dur: 3 }, { words: "The ball flies into the net. Goal!", dur: 3 }, { words: "Rafiq celebrates the goal with his team.", dur: 4 }], names);
+  ok(four.every(Boolean) && four.filter((q) => q!.play.some((p) => p.phase === "result")).length === 1, "a goal told in four shots is scored once"); ok(new Set(four.map((q) => q?.contest)).size === 1, "the four shots are one contest");
+  const own = gameIn("In our game two teams kick a coconut through a hoop four metres up, three a side."); ok(own && !GAMES[(own as { id: string }).id] , "a game nobody has heard of is made from its shape");
+  const a = arenaOf(GAMES.football, { striker: "rafiq", keeper: "kalam" }), w = { arena: a, play: playOf(GAMES.football, a, 0, 3, "goal", 5, 1) }; ok(JSON.stringify(gameAt(w, { sec: 2, dur: 5 })) === JSON.stringify(gameAt(w, { sec: 2, dur: 5 })), "the same moment is the same game");
+  const lazy = gameAt(w, { sec: 0.3, dur: 5 })!, watching = lazy.players.filter((p) => p.act === "watch"), off = watching.filter((p) => { const to = (Math.atan2(lazy.ball!.at[0] - p.at[0], lazy.ball!.at[2] - p.at[2]) * 180) / Math.PI; return Math.abs(((p.yaw - to + 540) % 360) - 180) > 60; }); ok(!off.length, `whoever watches faces the ball (${off.length} of ${watching.length} do not)`);
 }
 ok(JSON.stringify(stageGolden()) === JSON.stringify(JSON.parse(readFileSync(GOLDEN_FILE, "utf8"))), "old reels: the stage-golden fingerprint is unchanged");
 

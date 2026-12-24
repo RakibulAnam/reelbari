@@ -15,10 +15,10 @@ import { BODY, type BodyType, type Outfit } from "./pools";
  * highlighter laid a little off. An art style usually draws its own people instead (ArtStyle.Card) on `skeleton`.
  */
 export type StyleKey = "flat" | "doodle";
-export const POSES = ["idle", "cheer", "walk", "panic", "sit_ground", "sit_edge", "squat", "kneel", "sitg_cheer", "site_cheer", "row", "half"] as const;
+export const POSES = ["idle", "cheer", "walk", "panic", "sit_ground", "sit_edge", "squat", "kneel", "sitg_cheer", "site_cheer", "row", "half", "clap", "march", "salute", "wave", "ready", "strike", "slump"] as const;
 export type Pose = (typeof POSES)[number];
 /** frames in each pose's loop (a crowd member is 2–4 drawings, at its own phase) */
-export const FRAMES: Record<Pose, number> = { idle: 2, cheer: 3, walk: 4, panic: 4, sit_ground: 2, sit_edge: 2, squat: 1, kneel: 1, sitg_cheer: 2, site_cheer: 2, row: 2, half: 1 };
+export const FRAMES: Record<Pose, number> = { idle: 2, cheer: 3, walk: 4, panic: 4, sit_ground: 2, sit_edge: 2, squat: 1, kneel: 1, sitg_cheer: 2, site_cheer: 2, row: 2, half: 1, clap: 2, march: 4, salute: 1, wave: 2, ready: 2, strike: 1, slump: 1 };
 /** is the card anchored at the hips (sitting on an edge) */
 export const EDGE_POSES = new Set<Pose>(["sit_edge", "site_cheer"]);
 
@@ -67,6 +67,14 @@ export function skeleton(body: BodyType, pose: Pose, f: number): Skel {
     case "squat": hip = -0.22 * H; kL = { x: -0.15 * H * w, y: -0.27 * H }; kR = { x: 0.15 * H * w, y: -0.27 * H }; fL = { x: -0.09 * H * w, y: 0 }; fR = { x: 0.09 * H * w, y: 0 }; arms = [[34, 12], [34, 12]]; break;
     case "kneel": hip = -0.27 * H; kL = { x: -0.07 * H * w, y: -0.045 * H }; kR = { x: 0.07 * H * w, y: -0.045 * H }; fL = { x: -0.06 * H * w, y: -0.01 * H }; fR = { x: 0.06 * H * w, y: -0.01 * H }; arms = [[8, 2], [8, 2]]; break;
     case "half": hip = -0.32 * H; kL = { x: -0.1 * H * w, y: -0.2 * H }; kR = { x: 0.1 * H * w, y: -0.2 * H }; fL = { x: -0.07 * H * w, y: 0 }; fR = { x: 0.07 * H * w, y: 0 }; arms = [[30, 25], [30, 25]]; break;
+    // people of new reels: a row that marches and salutes, hands that clap and wave, a player on his toes, one who kicks, one who has lost
+    case "clap": arms = f % 2 ? [[30, 186], [30, 186]] : [[40, 158], [40, 158]]; break;
+    case "march": { const s = Math.sin(ph), up = (k: P, ft: P, q: number): [P, P] => [{ x: k.x * (1 + 0.3 * q), y: k.y - 0.11 * H * q }, { x: ft.x, y: -0.17 * H * q }]; [kL, fL] = up(kL, fL, Math.max(0, s)); [kR, fR] = up(kR, fR, Math.max(0, -s)); arms = [[14 + 10 * Math.max(0, -s), 6 + 96 * Math.max(0, -s)], [14 + 10 * Math.max(0, s), 6 + 96 * Math.max(0, s)]]; break; }
+    case "salute": arms = [[9, 2], [84, 132]]; break;
+    case "wave": arms = [[12, 4], f % 2 ? [150, 28] : [150, -18]]; break;
+    case "ready": hip = (f % 2 ? -0.4 : -0.42) * H; kL = { x: -0.13 * H * w, y: -0.22 * H }; kR = { x: 0.13 * H * w, y: -0.22 * H }; fL = { x: -0.14 * H * w, y: 0 }; fR = { x: 0.14 * H * w, y: 0 }; arms = [[34, -58], [34, -58 - (f % 2) * 8]]; break;
+    case "strike": kR = { x: 0.12 * H, y: -0.34 * H }; fR = { x: 0.25 * H, y: -0.2 * H }; kL = { x: -0.03 * H, y: -0.24 * H }; fL = { x: -0.05 * H, y: 0 }; arms = [[72, 20], [36, 20]]; hx = -0.02 * H; break;
+    case "slump": hip = -0.45 * H; arms = [[38, 176], [38, 176]]; break;
   }
   // the upper body rides on the hips: a sitter's shoulders and head come down with them
   const dy = hip - standHip, stoop = B.stoop * H;
