@@ -36,8 +36,9 @@ export const signs: Signs = {
   },
   after: [{ N: [0.98, -0.12, 0], F: [0.98, -0.12, 0.05], head: 10, lean: -4 }, { n: [-42, 46], f: [44, -34], lean: -10, head: -8 }],
   idle: [{ n: [-42, 46], f: [44, -34], lean: -9, head: -6 }, { F: [0.6, 0.74, 0.1], N: [0.8, -0.56, 0], turn: 34 }, { n: [28, 98], f: [2, 4], lean: 11, head: 14 }, { N: [0.98, 0.04, 0], F: [0.98, 0.04, 0.05], lean: -9 }, { n: [2, 4], f: [2, 4], lean: 15, head: 18, dip: 1.4 }],
+  shift: [{ lean: -14, head: 10 }, { lean: 7, head: -10, turn: 34, dip: 2 }],
   big: { startled: { lean: -3, head: -8, armN: [16, 24], armF: [12, 20], N: [0.3, 0.94, 0], F: [0.3, 0.94, 0], legN: [12, 0], legF: [-14, 0] }, laugh: { lean: -14, head: -16, armN: [40, 60], armF: [40, 60], N: [0.94, 0.16, 0], F: [0.94, 0.16, 0] }, fallen: { armN: [214, 250], armF: [140, 150], legN: [-120, -60], legF: [-76, -96] }, slip: { lean: -14, head: -6, armN: [40, 60], armF: [40, 60], N: [0.7, 0.68, 0], F: [0.95, -0.1, 0], hip: 10 } },
   shake: { dip: 0.02, lean: 9, head: 9, len: 24 },
   stride: { n: [44, 6], f: [-44, 6], head: -5, rock: 7 },
-  tilt: 0.8, ant: 0.15, sway: 0, weight: 0, bump: 0, lead: 0, every: 36, quiet: [0.9, 1.7],
+  into: 4, tilt: 0.8, ant: 0.15, sway: 0, weight: 0, bump: 0, lead: 0, every: 36, quiet: [0.9, 1.7],
 };

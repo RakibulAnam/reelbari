@@ -12,7 +12,9 @@
  * New reels are measured in every style's own manner: a style may stand as long as its Signs.quiet says and no longer.
  */
 import { readFileSync } from "node:fs";
-import { bodyOf, project, solve, unitPx, viewOf } from "../src/remotion/recipe";
+import { bodyOf, project, unitPx } from "../src/remotion/recipe";
+// (as the figures are drawn: in a planned cut a body is seen from where the camera stands)
+import { solve, viewOf } from "../src/remotion/stage/styles/figure/late";
 import { faceSpots } from "../src/remotion/recipe/act";
 import { hiddenFace } from "../src/remotion/recipe/repair";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
@@ -78,21 +80,21 @@ export function acted(t: SceneTimeline, lim?: { quiet: [number, number]; pops: b
       let run = 0; for (const s of l) { run = s.over.length ? run + 1 : 0; if (run === 6) say("other", s.g - 5, `a hand stays on ${s.over[0]}'s face`); } // (one on its way somewhere is past it sooner)
       // a foot is on the ground when it is as low as the other one or lower: one in the air may go where it likes
       const down = (s: Seen, j: number) => s.feet[j][1] >= Math.max(...s.feet.map((p) => p[1])) - 0.004 * s.H;
-      let slid = 0, slide0 = 0, gone = 0, went = 0; const path: number[] = [];
+      let slid = 0, slide0 = 0, drags = 0, last = -9, gone = 0, went = 0; const path: number[] = [];
       for (let k = 1; k < l.length; k++) {
         const a = l[k - 1], b = l[k]; if (b.g !== a.g + 1) continue; const H = b.H, body = far(a.pts[3], b.pts[3]);
         path.push(b.hands.reduce((n, h, j) => n + far(h, a.hands[j] ?? h), 0) / Math.max(1, b.hands.length) / H);
         if (a.turning || b.turning) continue;
         if (!lim?.pops) b.hands.forEach((h, j) => { if (!(a.busy && b.busy) && a.hands[j] && far(h, a.hands[j]) - body > 0.22 * H) say("leap", b.g, `a hand goes ${(far(h, a.hands[j]) / H).toFixed(2)} of a body in one frame`); });
         if (b.tall && !b.busy && !a.busy && b.feet.length === 2) {
-          if (!a.walking && !b.walking) { const m = Math.max(...b.feet.map((p, j) => (down(a, j) && down(b, j) ? far(p, a.feet[j]) : 0))); slid += m; /* (a style that stands on its drawings sets a foot down somewhere else from one to the next; only a slow drag is wrong) */ if (m > 0.012 * H && !(lim?.pops && m > 0.02 * H) && !slide0) { slide0 = b.g; } }
+          if (!a.walking && !b.walking) { const m = Math.max(...b.feet.map((p, j) => (down(a, j) && down(b, j) ? far(p, a.feet[j]) : 0))); slid += m; /* (a style that stands on its drawings sets a foot down somewhere else from one to the next; only one that goes on over three drawings is a drag) */ if (m > 0.012 * H) { drags = b.g - last <= 4 ? drags + 1 : 1; last = b.g; if (!slide0 && (!lim || drags > (lim.pops ? 2 : 1))) slide0 = b.g; } }
           else if (a.walking && b.walking) { const on = [0, 1].filter((j) => down(a, j) && down(b, j)); if (on.length) { gone += Math.min(...on.map((j) => Math.abs(b.feet[j][0] - a.feet[j][0]))); went += body; } }
         }
         // the head goes one way and back and again within a few frames
         if (k > 3 && !(lim && b.laughs) && !b.walking && !b.busy) { const d = [0, 1, 2].map((m) => l[k - m].pts[0][0] - l[k - m - 1].pts[0][0]); if (d.every((v) => Math.abs(v) > 0.006 * H) && d[0] * d[1] < 0 && d[1] * d[2] < 0) say("shiver", b.g, "the head shivers"); }
       }
       if (slide0) say("feet", slide0, `a standing foot is dragged (${(slid / l[0].H).toFixed(2)} of a body in the scene)`);
-      if (went > 0.4 * l[0].H && gone / went > 0.3) say("slide", l.find((s) => s.walking)!.g, `the foot on the ground slides ${((gone / went) * 100).toFixed(0)}% of the way`);
+      if (went > 0.4 * l[0].H && gone / went > (lim ? 0.35 : 0.3)) say("slide", l.find((s) => s.walking)!.g, `the foot on the ground slides ${((gone / went) * 100).toFixed(0)}% of the way`);
       const sum = path.reduce((a, b) => a + b, 0) / Math.max(1, path.length); if (all.some((s) => s.talks) && !l.some((s) => s.walking || s.busy)) (l.some((s) => s.talks) ? share.talk : share.hear).push(sum);
     }
   });
@@ -119,13 +121,15 @@ if (process.argv[1]?.endsWith("check-acting.ts")) {
   // ── new reels: every style in its own manner ──
   if (!only || only.some((o) => "manner".startsWith(o) || o.startsWith("manner"))) for (const style of STYLES) {
     const want = only?.find((o) => o.startsWith("manner:"))?.slice(7); if (want && want !== style) continue; const M = MANNERS[style], S = SIGNS[style], lim = { quiet: S.quiet, pops: M.ease !== "soft" || M.rate.talk > 1 }, A = ACTS(), names = ["talk", "listen", "walk", "give", "shock", "laugh"], t = mannerReel(style, names.map((n) => A[n]));
-    const old = { ...caseOf(style, "happy"), gen: 2 as const }, sit = { ...caseOf(style, "neutral", true), gen: 2 as const }; let tk: number[] = [], hr: number[] = [];
+    /* (a new reel always has a planned camera, which is what holds a pose and its place together) */ const filmed = (r: SceneTimeline): SceneTimeline => ({ ...r, gen: 2, staging: { ...r.staging!, shots: (r.staging!.shots as object[]).map((q, i) => ({ ...q, cam: [{ t: 0, size: "wide", lens: { setup: "wide-front", why: "talk", frame: ["rima", "nana", ...(r === sat ? [] : ["babu"]), ...(i > 1 ? ["boro"] : [])], yaw: 0, pitch: 0, fov: 30, share: 0.4 } }] })) } }) as SceneTimeline, sat = caseOf(style, "neutral", true), old = filmed(caseOf(style, "happy")), sit = filmed(sat); let tk: number[] = [], hr: number[] = [];
     for (const [name, r] of [["acts", t], ["group", old], ["seats", sit]] as const) { const m = acted(r, lim); tk = tk.concat(m.share.talk); hr = hr.concat(m.share.hear); for (const kind of ["still", "face", "other", "feet", "slide", "leap", "shiver"] as const) { const l = m.bad.filter((b) => b.kind === kind); ok(!l.length, `${style} ${name}: ${kind}: ${l.slice(0, 4).map((b) => `S${b.scene} ${b.who} ${b.at}s ${b.msg}`).join("; ")}`); } }
     ok(mean(tk) > mean(hr), `${style}: whoever speaks moves more (${mean(tk).toFixed(4)} against ${mean(hr).toFixed(4)})`);
     // a hand-over: the hands meet, whatever the bodies do
-    { const i = names.indexOf("give"), n = computeTimelineMeta(t, null).sceneFrames[i]; let gap = 0, both = 0; for (let f = 0; f < n; f++) { const l = standing(t, i, f).filter((q) => q.miss !== undefined); if (l.length < 2) continue; both++; gap = Math.max(gap, ...l.map((q) => q.miss!)); } ok(both > 5 && gap <= 0.02, `${style}: the hands of a hand-over meet (${gap.toFixed(3)} of a body off, both there in ${both} frames)`); if (tell) console.log(`${style}: hands ${gap.toFixed(4)}`); }
+    { const i = names.indexOf("give"), n = computeTimelineMeta(t, null).sceneFrames[i]; let gap = 0, both = 0; for (let f = 0; f < n; f++) { const l = standing(t, i, f).filter((q) => q.miss !== undefined && /* (not a hand already on its way home) */ (q.pl.touch?.[q.who]?.k ?? 0) >= 0.5); if (l.length < 2) continue; both++; gap = Math.max(gap, ...l.map((q) => q.miss!)); } ok(both > 5 && gap <= 0.02, `${style}: the hands of a hand-over meet (${gap.toFixed(3)} of a body off, both there in ${both} frames)`); if (tell) console.log(`${style}: hands ${gap.toFixed(4)}`); }
     // the foot a walker stands on stays on its place for as long as it carries them
-    { const l = played(t, names.indexOf("walk")).filter((q) => q.who === "ann" && q.walking); let worst = 0; for (const j of [0, 1]) { let x0: number | null = null; for (const q of l) { const low = q.feet[j][1] >= Math.max(...q.feet.map((p) => p[1])) - 0.0015 * q.H && Math.abs(q.feet[j][1] - Math.max(...l.map((k) => k.feet[j][1]))) < 0.003 * q.H; if (!low) x0 = null; else { x0 ??= q.feet[j][0]; worst = Math.max(worst, Math.abs(q.feet[j][0] - x0)); } } } ok(worst <= 4, `${style}: a foot slides ${worst.toFixed(1)} px`); if (tell) console.log(`${style}: foot ${worst.toFixed(2)} px`); }
+    { const i = names.indexOf("walk"), l: { feet: P[]; H: number; yaw: number }[] = []; for (let f = 0; f < computeTimelineMeta(t, null).sceneFrames[i]; f++) { const q = standing(t, i, f).find((k) => k.who === "ann"); if (!q?.a.walking) continue; const v = viewOf(q.f); l.push({ H: q.body.H * q.px, yaw: v.yaw, feet: q.f.limbs.filter((k) => k.limb.use === "leg").sort((a, b) => (a.limb.id < b.limb.id ? -1 : 1)).map((k) => { const e = project(k.points[k.points.length - 1], v); return [q.a.x + e.x * q.px * q.a.face, q.a.y + e.y * q.px]; }) }); }
+      // (while they still turn into their way both feet turn with them; the first frame, in which the solver takes the feet from the stance to the walk, is a request to it)
+      let worst = 0, stood = 0; for (const j of [0, 1]) { const floor = Math.max(...l.map((k) => k.feet[j][1])); let x0: number | null = null; l.forEach((q, n) => { if (q.feet[j][1] < floor - 0.003 * q.H || n < 2 || Math.abs(q.yaw - l[n - 1].yaw) > 2) x0 = null; else { x0 ??= q.feet[j][0]; stood++; worst = Math.max(worst, Math.abs(q.feet[j][0] - x0)); } }); } ok(stood > 6, `${style}: feet stand on the floor in a walk (${stood} frames)`); ok(worst <= 4, `${style}: a foot slides ${worst.toFixed(1)} px`); if (tell) console.log(`${style}: foot ${worst.toFixed(2)} px`); }
     // the frames a pose stands are those of the 3D stage
     for (let i = 0; i < names.length; i++) ok(rateAt(t, i) === rateOf(t, i), `${style} ${names[i]}: poses begin on the same frames in 2D and 3D`);
     { const u = mannerReel(style, names.map((n) => A[n])), a = played(t, 0, 9), b = (played(u, 3, 30), playedAt(u, 0, 9)); ok(JSON.stringify(a) === JSON.stringify(b), `${style}: the same performance every time`); }

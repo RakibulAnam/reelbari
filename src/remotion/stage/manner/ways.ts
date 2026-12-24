@@ -77,7 +77,6 @@ function planIn(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: nu
     p.beats.push({ f: at, d: q.go + wind, w: Math.min(1.08, w * W), go: deep(go), name: "own", wind, over: b.over, settle: q.settle, ...(o.keep ? { keep: true } : {}) });
   };
   const stand = (go: Go, f: number) => add(go, f, 1, { calm: true, b: { ...B, over: 0, go: Math.max(B.go, B.settle) } }), begin = (go: Go) => p.beats.push({ f: -40, d: 1, w: W, go: deep(go), name: "own", wind: 0, over: 0, settle: 1 });
-  /* a look that is seen from across the room: the shoulders go with it */ const seen = (k: number): Go => ({ turn: k * (M.listener === "turnsHead" ? 50 : 32), head: M.idle === "none" ? 8 : 3, lean: k * (M.listener === "turnsHead" ? 4 : 9), dip: 1 });
   const only = (go: Go): Go => ({ head: go.head, turn: go.turn }), eyes = (turn: number, head: number, f: number) => add({ turn, head }, f, 1, { keep: true, b: L });
   if (N.beast) {
     // an animal says it with its head
@@ -98,7 +97,7 @@ function planIn(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: nu
         for (let i = 0; i <= at.length && at.length < 9; i++) { const a = at[i - 1]?.f ?? s.a - far * 0.5, b = at[i]?.f ?? s.b, most = S.quiet[0] * fps; if (b - a > most * 1.45) { at.splice(i, 0, { f: Math.round(a + Math.min((b - a) / 2, most)), big: false }); } }
       }
       at.forEach((h, i) => {
-        const go = list[k++ % list.length], next = at[i + 1]?.f ?? s.b + B.wind + B.go + 8, head = M.talk.with === "head" && !h.big; add(head ? only(go) : go, h.f, h.big ? 1 : 0.92, head ? { keep: true, b: L } : {}); if (S.bump) p.bumps.push(h.f);
+        const go = list[k++ % list.length], next = at[i + 1]?.f ?? s.b + B.wind + B.go + 8, head = M.talk.with === "head" && !h.big && i % 2 === 1; add(head ? only(go) : go, h.f, h.big ? 1 : 0.92, head ? { keep: true, b: L } : {}); if (S.bump) p.bumps.push(h.f);
         const off = snap(h.f + Math.max(B.hold, r * 2) * slow), q = len(B); if (next - off > q.settle + q.wind + q.go + r && M.idle !== "none") stand(home, off + Math.max(q.settle, q.go));
       });
       // the head nods on every word that counts: with some it says more than the hands do
@@ -134,7 +133,12 @@ function planIn(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: nu
   // a change of foot now and then, for those who have any weight
   if (S.weight) for (let f = 24 + Math.round(R("foot") * 40), x = R("side") < 0.5 ? 1 : -1; f < dur; f += Math.round((M.idle === "breathe" ? 100 : 62) * (0.9 + R(`s${f}`) * 0.3))) { p.steps.push({ f: snap(f), d: Math.round(17 * N.slow), x }); x = -x; }
   // nobody is still for longer than this style may hold a picture: the eyes and the head go somewhere
-  { const most = S.quiet[part === "talk" ? 0 : 1] * fps * 0.86, at = [0, ...p.beats.filter((b) => b.f > 0 && !b.keep).map((b) => b.f), dur].sort((a, b) => a - b); at.forEach((f, i) => { if (!i) return; const gap = f - at[i - 1], n = Math.floor(gap / most); for (let j = 1; j <= n; j++) add(seen((i + j) % 2 ? 1 : -1), at[i - 1] + (gap * j) / (n + 1), 1, { keep: true, b: { ...L, go: Math.max(L.go, B.go) } }); }); }
+  const apart = (a: Go, b: Go): boolean => { const d = (p: readonly number[] | undefined, q: readonly number[] | undefined, o: readonly number[]) => Math.max(...[0, 1].map((i) => Math.abs((p ?? o)[i] - (q ?? o)[i]))); return (["N", "F"] as const).some((h) => !!a[h] !== !!b[h] || (a[h] && b[h] && Math.hypot(...a[h]!.map((v, i) => v - b[h]![i])) > 0.35)) || d(a.n, b.n, [6, 12]) > 32 || d(a.f, b.f, [-6, 2]) > 32 || Math.abs((a.lean ?? 0) - (b.lean ?? 0)) > 13; };
+  // (only a sign that looks different from the one before it is something new to see)
+  const told: { f: number }[] = []; p.beats.filter((b) => !b.keep).sort((a, b) => a.f - b.f).reduce<Go>((was, b) => { if (b.f > 0 && apart(was, b.go)) told.push(b); return b.go; }, p.beats[0]?.go ?? {});
+  // (never on top of a look: the head would be pulled two ways)
+  const looks = p.beats.filter((b) => b.keep).map((b) => b.f).sort((a, b) => a - b), free = (f: number): number => looks.reduce((q, x) => (Math.abs(q - x) < 12 ? x + 12 : q), f);
+  { const most = S.quiet[part === "talk" ? 0 : 1] * fps * 0.6, at = [0, ...told.map((b) => b.f), dur].sort((a, b) => a - b); at.forEach((f, i) => { if (!i) return; const gap = f - at[i - 1], n = Math.floor(gap / most); for (let j = 1; j <= n; j++) add(S.shift[(i + j) % 2 ? 0 : 1], free(at[i - 1] + (gap * j) / (n + 1)), 1, { keep: true, b: { ...L, go: Math.max(L.go, B.go) } }); }); }
   p.beats.sort((a, b) => a.f - a.d - (b.f - b.d) || a.f - b.f); out.set(who, p); return out;
 }
 
@@ -154,7 +158,7 @@ export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways | n
     const d = (x: number, y: number) => (x - y) * busy, two = (q: [number, number], x: [number, number], y: [number, number]): [number, number] => [q[0] + d(x[0], y[0]), q[1] + d(x[1], y[1])];
     pose = { ...base, lean: base.lean + d(mine.lean, theirs.lean) + (NP.lean - rest.lean) * more * busy, head: base.head + d(mine.head, theirs.head) + (NP.head - rest.head) * more * busy, armN: two(base.armN, mine.armN, theirs.armN), armF: two(base.armF, mine.armF, theirs.armF), legN: two(base.legN, mine.legN, theirs.legN), legF: two(base.legF, mine.legF, theirs.legF), hip: base.hip + d(mine.hip, theirs.hip) };
   }
-  const shape = S.big[(a.act?.name ?? "") as "laugh"]; let hands: Ways["hands"] = !seated && shape && (shape.N || shape.F) && !a.walking ? { N: shape.N, F: shape.F, k: clamp(e, 0, 1.06) * (1 - (gone(0) ?? 0)) * (1 - clamp(2 * (pl.act.pose[a.who]?.w ?? 0))) } : undefined;
+  const shape = S.big[(a.act?.name ?? "") as "laugh"]; let hands: Ways["hands"] = !seated && shape && (shape.N || shape.F || shape.on) && !a.walking ? { N: shape.N, F: shape.F, on: shape.on, k: clamp(e, 0, 1.06) * (1 - (gone(0) ?? 0)) * (1 - clamp(2 * (pl.act.pose[a.who]?.w ?? 0))) } : undefined;
   // ── a fall: held before it, down in this style's time (on the floor on the frame the blow is heard), and lying as this style lies ──
   let pz: { name: string; w: number } | undefined; const falls = pl.shot.actions?.find((x) => x.kind === "fall" && (x.to ?? x.who) === a.who);
   if (falls && !a.walking && !a.lift && !a.ride) {
@@ -180,20 +184,20 @@ export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways | n
   if (a.walking && !a.ride) {
     // the count of the steps is the solver's own, so the arms and the head go with the feet
     let cyc: number | undefined; try { const rc = recipeFor(t, a.who); if (rc) cyc = actingOf(a, bodyOf(rc), { talk: 0, blink: false } as never).walk?.cyc; } catch { /* they walk as they are */ }
-    const k = Math.min(clamp(a.moveT * 9), clamp((1 - a.moveT) * 9)), run = (a.stride?.vx ?? 0) > 15, W = S.stride, s = cyc === undefined ? 0 : Math.sin(cyc * 6.283), low = cyc === undefined ? 0 : 0.5 + 0.5 * Math.cos(cyc * 12.566), arms = (M.walk.arms - 1) * 26, free = a.held ? 0 : k;
+    const k = Math.min(clamp(a.moveT * 9), clamp((1 - a.moveT) * 9)), run = (a.stride?.vx ?? 0) > 15, W = S.stride, s = cyc === undefined ? 0 : Math.sin(cyc * 6.283), low = cyc === undefined ? 0 : 0.5 + 0.5 * Math.cos(cyc * 12.566), free = a.held ? 0 : k;
     add.lean += (M.walk.lean + (run ? 8 : 0)) * k * (a.way !== undefined && a.way < 0 ? -1 : 1); add.head += ((W.head ?? 0) - M.walk.lean * 0.5 + (low - 0.5) * M.walk.bob * 160) * k; add.roll += s * W.rock * k;
     // down on every step (the hip gives, the feet stay where they are)
     add.hip -= low * Math.max(0, M.walk.bob - 0.01) * 2.4 * base.hip * k;
-    add.armN = [add.armN[0] + (W.n[0] - base.armN[0]) * free - s * arms * k, add.armN[1] + (W.n[1] - base.armN[1]) * free]; add.armF = [add.armF[0] + (W.f[0] - base.armF[0]) * k + s * arms * k, add.armF[1] + (W.f[1] - base.armF[1]) * k];
+    add.armN = [add.armN[0] + (W.n[0] - base.armN[0]) * free, add.armN[1] + (W.n[1] - base.armN[1]) * free]; add.armF = [add.armF[0] + (W.f[0] - base.armF[0]) * k, add.armF[1] + (W.f[1] - base.armF[1]) * k];
   }
   for (const x of pl.shot.actions ?? []) {
     const kind2 = x.to === a.who ? (x.kind === "give" ? "take" : x.kind === "throw" || x.kind === "hit" || x.kind === "kick" ? "shock" : undefined) : x.who === a.who ? DEED[x.kind] : undefined; if (!kind2) continue;
     // the body in an action: back before it, into it, held, and home; a big style goes further
     const b = M.acts[kind2], c = g - x.t * o.dur * K, big = M.size * (N.old ? 0.8 : 1); let v = 0; if (c < -b.go) v = -clamp((c + b.go + b.wind) / Math.max(1, b.wind)) ; else if (c < 0) v = way({ ...M }, 0, { ...b, wind: 0 }, c + b.go) * (b.wind ? 1 : 1); else v = c < b.hold ? 1 + b.over * Math.exp(-c / 4) : 1 - smooth((c - b.hold) / Math.max(4, b.settle * 2));
-    const back = Math.max(0, -v), on = Math.max(0, v); if (kind2 === "give" || kind2 === "take") { add.lean += (on * 5 - back * 6) * big; add.head += (on * -2 + back * 4) * big; add.dip += (on * 0.004 + back * 0.012) * big; }
+    const back = Math.max(0, -v), on = Math.max(0, v); if (kind2 === "give" || kind2 === "take") { add.lean += (Math.max(on, clamp(pl.touch?.[a.who]?.k ?? 0)) * S.into - back * 6) * big; add.head += (on * -2 + back * 4) * big; add.dip += (on * 0.004 + back * 0.012) * big; }
     else if (kind2 === "hit") { add.lean += (on * 8 - back * 11) * big; add.dip += back * 0.02 * big; add.turn -= back * 14; } else if (kind2 === "shock") { add.lean -= on * 10 * big; add.head -= on * 6 * big; add.dip += back * 0.012; }
     else if (kind2 === "jump") { add.dip += back * 0.05 * big; add.lean += back * 8 * big; }
   }
   const nod = NOD[M.ease]!;
-  return { g, plan, stroke: (f, b) => way(M, S.ant, { wind: b.wind ?? 0, go: Math.max(1, b.d - (b.wind ?? 0)), over: b.over ?? 0, settle: b.settle ?? 4 }, f - (b.f - b.d)), sway: S.sway, weight: S.weight, bump: S.bump, soft: M.ease === "soft" && r <= 2, lead: S.lead, nod, tilt: S.tilt, of, pz, hands, pose, e, gone, wind: Math.max(1, M.acts[KIND[plainName(a.act?.name ?? "")] ?? "gesture"].wind), ant: M.ease === "soft" ? 0.7 : M.size, add };
+  return { g, plan, stroke: (f, b) => way(M, S.ant, { wind: b.wind ?? 0, go: Math.max(1, b.d - (b.wind ?? 0)), over: b.over ?? 0, settle: b.settle ?? 4 }, f - (b.f - b.d)), sway: S.sway, weight: S.weight, bump: S.bump, soft: M.ease === "soft" && r <= 2, lead: S.lead, nod, tilt: S.tilt, beatsOf: (q) => planIn(pl, t, o.scene, o.index, o.dur, q.who, N).get(q.who)?.beats, gait: { step: clamp(M.walk.step / 0.4, 0.55, 1.2), arms: M.walk.arms }, still: M.idle === "none" ? 1 : M.idle === "bounce" ? 0.6 : 0, of, pz, hands, pose, e, gone, wind: Math.max(1, M.acts[KIND[plainName(a.act?.name ?? "")] ?? "gesture"].wind), ant: M.ease === "soft" ? 0.7 : M.size, add };
 }

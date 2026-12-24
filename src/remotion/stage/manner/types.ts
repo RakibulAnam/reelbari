@@ -1,4 +1,5 @@
 import type { Go } from "../perform";
+import type { MarkName } from "../../recipe/build/types";
 import type { Pose } from "../rig";
 /**
  * How a style's people ACT (pure numbers). One table per style in ./<id>.ts, reached as ArtStyle.manner; perform.ts reads
@@ -33,11 +34,13 @@ export type { Go };
 export type Signs = {
   /** how a speaker stands between two signs, how a listener stands: the first that suits */ home: Record<Feeling, Go>; hear: Record<Feeling, Go[]>;
   talk: Record<Feeling, Go[]>; /** when the line is over */ after: Go[]; /** nobody speaks: one small thing after the other */ idle: Go[];
+  /** two small changes of the body (the hands stay), taken in turns by whoever would stand too long */ shift: [Go, Go];
   /** the wind-up of a big sign as a pose of its own */ draw?: Go;
   /** the big acts in this style's own shape, over the pose of that name; `slip` is the moment before a fall. `hip` here is added to the standing one, in its units */
-  big: Partial<Record<"startled" | "laugh" | "fallen" | "slip", Partial<Pose> & Pick<Go, "N" | "F">>>;
+  big: Partial<Record<"startled" | "laugh" | "fallen" | "slip", Partial<Pose> & Pick<Go, "N" | "F"> & { /** the near and the far hand lie on this place of their own body */ on?: { n?: MarkName; f?: MarkName } }>>;
   /** how a laugh shakes them: down (body heights), back and forth (degrees), and one shake in frames */ shake: { dip: number; lean: number; head: number; len: number };
   /** walking: where the arms hang while they swing (angles), a held head, how far the body rocks from foot to foot (degrees) */ stride: { n: [number, number]; f: [number, number]; head?: number; rock: number };
+  /** degrees they lean in to give or take a thing (small arms need more) */ into: number;
   /** how much of a lean also goes across the picture, so the whole body is one bent line */ tilt: number;
   /** the share of a move that goes the other way first */ ant: number;
   /** shares of today's sway, change of foot and throb on the word */ sway: number; weight: number; bump: number;

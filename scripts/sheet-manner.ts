@@ -8,7 +8,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { bodyOf, project, recipesOf, solve, unitPx, viewOf, type Recipe } from "../src/remotion/recipe";
+import { bodyOf, project, recipesOf, unitPx, type Recipe } from "../src/remotion/recipe";
+// (as the figures are drawn: in a planned cut a body is seen from where the camera stands)
+import { solve, viewOf } from "../src/remotion/stage/styles/figure/late";
 import { drawDebug } from "../src/remotion/recipe/debug";
 import { computeTimelineMeta } from "../src/remotion/meta";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
@@ -42,16 +44,16 @@ export function mannerReel(style: string, acts: Act[]): SceneTimeline {
 const GREYS: Record<string, string> = {};
 /** the neutral drawing, all in greys */
 const grey = (s: string): string => s.replace(/#[0-9a-f]{6}\b/gi, (c) => (GREYS[c] ??= (() => { const n = parseInt(c.slice(1), 16), l = Math.round(70 + 0.55 * (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255))); return `rgb(${l},${l},${l})`; })())).replace(/rgb\((\d+),(\d+),(\d+)\)/g, (_, r, g, b) => { const l = Math.round(0.3 * r + 0.59 * g + 0.11 * b); return `rgb(${l},${l},${l})`; });
-export type Stood = { who: string; a: ActorNow; pl: Play; body: ReturnType<typeof bodyOf>; f: ReturnType<typeof solve>; px: number; cup: boolean; /** how far a hand that is to touch something is from it, in body heights; none while it is on its way */ miss?: number };
+export type Stood = { who: string; a: ActorNow; pl: Play; body: ReturnType<typeof bodyOf>; f: ReturnType<typeof solve>; px: number; /** the figure group is drawn this much larger about the feet (FigNow.k) */ k: number; cup: boolean; /** how far a hand that is to touch something is from it, in body heights; none while it is on its way */ miss?: number };
 /** everybody of a shot in one frame, as the performance has them, on `bodies` (none: their own) */
 export function standing(t: SceneTimeline, i: number, f: number, bodies?: Map<string, Recipe>): Stood[] {
   const m = computeTimelineMeta(t, null), dur = m.sceneFrames[i], from = m.sceneFrames.slice(0, i).reduce((a, b) => a + b, 0), fps = t.fps || 30, sf = shotFrame(t, t.scenes[i], i, f, dur, from, 1), { pl, links } = sf;
   return pl.actors.flatMap((a0) => {
     const own = recipeFor(t, a0.who), r = bodies?.get(a0.who) ?? own; if (!own || !r) return []; const bound = links.bodies[a0.who]?.w ?? 0, a = perform(a0, pl, { timeline: t, scene: t.scenes[i], index: i, dur, bound }), talks = pl.speaker?.who === a.who && pl.talking;
     const d = { char: t.characters!.find((c) => c.id === a.who), pose: a.pose, mood: a.mood, talk: talks ? pl.talk : 0, look: a.look, blink: false, held: null, screen: "#fff", frame: f, dark: false, zoom: 1 } as never;
-    const now = figNow(t, pl, a, d, { blink: false, talk: talks ? pl.talk : 0, bound, on: false, scale: a.scale, draw: { thing: () => ({ node: null, size: 60 }), worn: () => null, repaint: (n: unknown) => n } as never })?.now, body = bodyOf(r), px = bodies ? 560 / body.H : unitPx(a, body);
-    const F = solve(body, actingFor({ ...now!, recipe: r, a: now!.a }, body, px), pl.g / fps), v = viewOf(F), want = now?.reach?.filter((q) => (q.k ?? 0) > 0.97).map((q) => { const j = project(F.joints.graspers[Math.min(q.by, F.joints.graspers.length - 1)].at, v); return Math.hypot(a.x + j.x * px * a.face - q.at.x, a.y + j.y * px - q.at.y) / (body.H * px); });
-    return [{ who: a.who, a, pl, body, px, cup: !!now?.held, ...(want?.length ? { miss: Math.max(...want) } : {}), f: F }];
+    const fn = figNow(t, pl, a, d, { blink: false, talk: talks ? pl.talk : 0, bound, on: false, scale: a.scale, draw: { thing: () => ({ node: null, size: 60 }), worn: () => null, repaint: (n: unknown) => n } as never }), now = fn?.now, k = fn?.k ?? 1, body = bodyOf(r), px = bodies ? 560 / body.H : unitPx(a, body);
+    const F = solve(body, actingFor({ ...now!, recipe: r, a: now!.a }, body, px), pl.g / fps), v = viewOf(F), want = now?.reach?.filter((q) => (q.k ?? 0) > 0.995).map((q) => { /* (the wrist goes to the point, the hand closes round what is there) */ const l = F.limbs.filter((k) => k.limb.use === "arm").sort((x, y) => (x.limb.id < y.limb.id ? -1 : 1))[q.by], j = project(l.points[l.points.length - 1], v); return Math.hypot(a.x + j.x * px * a.face - q.at.x, a.y + j.y * px - q.at.y) / (body.H * px); });
+    return [{ who: a.who, a, pl, body, px, k, cup: !!now?.held, ...(want?.length ? { miss: Math.max(...want) } : {}), f: F }];
   });
 }
 
@@ -64,7 +66,7 @@ if (process.argv[1]?.endsWith("sheet-manner.ts")) (async () => {
     const big = Number(opt("k")) || 0.26, act = all[name], two = Object.keys(act.actors).length > 1, wide = name === "walk" ? 900 : two ? 800 : 560, k = big, cw = wide * k, ch = Math.round(760 * k), parts: string[] = [];
     styles.forEach((s, row) => {
       const t = mannerReel(s, [act]), y = 12 + row * (ch + 8) + ch - 14; parts.push(`<path d="M34 ${y}H${34 + n * cw}" stroke="#bbb"/><text x="6" y="${y - 50}" font-family="Helvetica" font-size="${named ? 9 : 20}" fill="#333">${named ? s.slice(0, 6) : row + 1}</text>`);
-      for (let c = 0; c < n; c++) { const f = from + c * step, x0 = 34 + (c + 0.5) * cw; for (const q of standing(t, 0, f, bodies)) parts.push(grey(drawDebug(q.f, { px: q.px * k, x: x0 + (q.a.x - 540) * k, y: y + (q.a.y - 1610) * k - (q.a.lift?.dy ?? 0) * k, face: q.a.face, view: viewOf(q.f) }))); parts.push(`<text x="${x0}" y="${y + 11}" font-family="Helvetica" font-size="8" fill="#999" text-anchor="middle">${f}</text>`); }
+      for (let c = 0; c < n; c++) { const f = from + c * step, x0 = 34 + (c + 0.5) * cw; for (const q of standing(t, 0, f, bodies)) parts.push(grey(drawDebug(q.f, { px: q.px * k * q.k, x: x0 + (q.a.x - 540) * k, y: y + (q.a.y - 1610) * k - (q.a.lift?.dy ?? 0) * k, face: q.a.face, view: viewOf(q.f) }))); parts.push(`<text x="${x0}" y="${y + 11}" font-family="Helvetica" font-size="8" fill="#999" text-anchor="middle">${f}</text>`); }
     });
     const W = Math.round(34 + n * cw), H = 12 + styles.length * (ch + 8); await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="100%" height="100%" fill="#f3f1ec"/>${parts.join("")}</svg>`)).png().toFile(path.join(out, `${name}.png`)); console.log(path.join(out, `${name}.png`));
   }

@@ -34,7 +34,11 @@ import { KIND, comicWordSpots, contactsOf, wordOf, type Contact, type Draw } fro
 import { aliveOn } from "../src/remotion/stage/alive";
 import { captionOverlay, stampOn } from "../src/remotion/stage/phase5";
 import { clamp, pointOf, type ActorNow } from "../src/remotion/stage/play";
-import { shotFrame } from "../src/remotion/stage/shotframe";
+import { shotFrame, type ShotFrame } from "../src/remotion/stage/shotframe";
+import { perform } from "../src/remotion/stage/perform";
+import { bodyOf, solve as solveSeen, unitPx, viewOf, type SeenActor } from "../src/remotion/stage/styles/figure/late";
+import { actingFor } from "../src/remotion/stage/styles/figure/acting";
+import { recipeFor } from "../src/remotion/stage/styles/figure/where";
 import { WORD_FACE_MARGIN, bubbleSpot, captionBand, captionTop, emoteSpot, faceRect, fxRect, fxSpot, overlapArea, rectArea, type Rect } from "../src/remotion/stage/screenfit";
 import { fixtures } from "./stage-golden";
 
@@ -246,16 +250,24 @@ async function together(): Promise<void> {
   for (const b of r.broke) ok(false, `the look at ${b} did not finish`); for (const l of r.lines) ok(false, l); if (have && !r.lines.length) ok(true, ""); for (const q of r.told) { if (q.why) console.log(`note ${q.line} (${q.why})`); else ok(false, q.line); }
   console.log(`# people close together and what they hold: ${r.looks} looks, ${r.told.filter((q) => !q.why).length} faults, ${r.told.filter((q) => q.why).length} explained`); if (!r.told.some((q) => !q.why)) ok(true, "");
 }
+/** where the head of a body is as it acts (perform.ts): its skull taken out of the solved body into the room, and from there through the camera; the engine goes another way, over the drawn figure's own lens */
+function actedHead(reels: SceneTimeline[], i: number, u: number, q: ShotFrame, who: string): { x: number; y: number } | null {
+  const t = reels[Math.floor(i / 100)], n = i % 100, m = computeTimelineMeta(t, null), dur = m.sceneFrames[n], from = m.sceneFrames.slice(0, n).reduce((x, y) => x + y, 0), sec = (from + Math.round(u * (dur - 1))) / (t.fps || 30);
+  const a = q.pl.actors.find((b) => b.who === who), c = (q.lens?.pic.pl.actors.find((b) => b.who === who) ?? a) as SeenActor | undefined, r = a && recipeFor(t, who); if (!a?.at || a.ride || a.thingPx || !c || !r) return null;
+  const now = perform(a, q.pl, { timeline: t, scene: t.scenes[n], index: n, dur, bound: q.links.bodies[who]?.w ?? 0 }), b = bodyOf(r), f = solveSeen(b, actingFor({ recipe: r, a: { ...c, pose: now.pose, life: now.life }, sec }, b, unitPx(c, b)), sec), [x, y, z] = f.joints.head.at;
+  const w = (viewOf(f).yaw * Math.PI) / 180, side = (x * Math.cos(w) + z * Math.sin(w)) * c.face, near = z * Math.cos(w) - x * Math.sin(w), px = unitPx(a, b), cam = q.cam; if (cam.kind === "crop") return { x: (a.x + side * px) * cam.s + cam.tx, y: (a.y - y * px) * cam.s + cam.ty };
+  const d = q.depthOf(a), k = (px * d) / 3000 /* (room.ts) */, cw = (cam.yaw * Math.PI) / 180, p = roomAt(a.x, a.y, d); return project(cam, [p[0] + (side * Math.cos(cw) + near * Math.sin(cw)) * k, p[1] + y * k, p[2] + (near * Math.cos(cw) - side * Math.sin(cw)) * k]);
+}
 /** the planned camera (CamView): from the front, three-quarter, the side, low and from the top, in six scenes and two styles that turn their people */
-function planned(): void {
+export function planned(): void {
   for (const style of ["halftoneComic", "lightShadow", "rubberHose"]) {
     const off: string[] = [], covered: string[] = [], bubble: string[] = [], reel = lensReels(style); let looks = 0;
-    for (const { said: said0, name, setup, u, q } of lensLooks(reel, [0.1, 0.5, 0.95])) {
+    for (const { i, said: said0, name, setup, u, q } of lensLooks(reel, [0.1, 0.5, 0.95])) {
       looks++; const p = q.lens ? q.lens.pic : q, what = `${style} ${name} ${setup} at ${u}`, faces = q.lens ? q.lens.pic.faces : q.faces;
       if (!q.solved.view) { off.push(`${what}: no planned set-up`); continue; }
       for (const w of q.solved.view.frame) if (!q.pl.actors.some((a) => a.who === w)) off.push(`${what}: ${w} is not there`);
       // a face is where the camera has the head of that very body, by a sum of its own: the head's stage point at the body's depth
-      for (const f of faces) { const a = q.pl.actors.find((b) => b.who === f.who); if (!a) { off.push(`${what}: a face without a body, ${f.who}`); continue; } const c = q.cam, sa = q.lens?.pl.actors.find((b) => b.who === f.who) ?? a, h = headOf(sa), at0 = c.kind === "crop" ? { x: h.x * c.s + c.tx, y: h.y * c.s + c.ty } : project(c, roomAt(h.x, h.y, q.depthOf(sa)));
+      for (const f of faces) { const a = q.pl.actors.find((b) => b.who === f.who); if (!a) { off.push(`${what}: a face without a body, ${f.who}`); continue; } const c = q.cam, sa = q.lens?.pl.actors.find((b) => b.who === f.who) ?? a, h = headOf(sa), at0 = actedHead(reel, i, u, q, f.who) ?? (c.kind === "crop" ? { x: h.x * c.s + c.tx, y: h.y * c.s + c.ty } : project(c, roomAt(h.x, h.y, q.depthOf(sa))));
         if (Math.hypot(at0.x - f.x, at0.y - f.y) > f.r * (setup === "top" ? 2.4 : 1.2) + 12) off.push(`${what}: the face of ${f.who} is ${Math.round(Math.hypot(at0.x - f.x, at0.y - f.y))} px off`); }
       const named = q.solved.view.frame; for (const f of faces.filter((x) => named.includes(x.who))) for (const g of faces) if (g.who !== f.who && setup !== "top" && Math.hypot(g.x - f.x, g.y - f.y) < (g.r + f.r) * 0.75) covered.push(`${what}: ${f.who} and ${g.who} share one place`);
       const sp = (p as typeof q).pl.speaker, said = said0; if (!sp) continue; const b = bubbleSpot(said, sp, faces, 60, []).box, me = faces.find((f) => f.who === sp.who);
