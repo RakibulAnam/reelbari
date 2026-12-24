@@ -67,7 +67,7 @@ export type Acting = {
   /** riding: feet on pedals or a footboard, in the body's space (the hands on the bar are `reach`), and how far back on the seat a big belly sits */
   ride?: { rests?: [P3, P3]; back?: number };
   /** what the body does under the pose (stage/perform.ts), in body heights and degrees: the hips over the planted feet, the trunk to its left, the head to its left, how far it is turned to face us */
-  life?: { /** faces of the people beside them, in the picture (x the way this body faces, y up, from its spot): its hands keep out of them */ faces?: { x: number; y: number; r: number }[]; x: number; z: number; dip: number; roll: number; turn: number; front: number; side?: number; /** hands held clear of the body: out, up and forward from the shoulder in arm lengths */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next */ strike?: { from: Pose; to: Pose; k: number; /** how much of `to` the pose already has, when it is not told by k */ e?: number }; /** which hand an act is done with is settled by the act, on the way down from it too */ hand?: { by: Pose; k: number }; /** the arms in the frames around this one, the middle one now */ near?: { armN: [number, number]; armF: [number, number] }[] };
+  life?: { /** faces of the people beside them, in the picture (x the way this body faces, y up, from its spot): its hands keep out of them */ faces?: { x: number; y: number; r: number }[]; x: number; z: number; dip: number; roll: number; turn: number; front: number; side?: number; /** hands held clear of the body: out, up and forward from the shoulder in arm lengths */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next */ strike?: { from: Pose; to: Pose; k: number; /** how much of `to` the pose already has, when it is not told by k */ e?: number }; /** which hand an act is done with is settled by the act, on the way down from it too */ hand?: { by: Pose; k: number }; /** the arms in the frames around this one, the middle one now */ near?: { armN: [number, number]; armF: [number, number] }[]; /** a style's own walk, as shares of this body's: how long a step, how much up and down, how much swing of the arms */ gait?: { step?: number; bob?: number; arms?: number }; /** 0..1 no breath and no sway: a drawing that is held */ still?: number };
   /** off the ground by this much */
   lift?: number;
   /** hands on named places of a body, this one's own (another's: that point as a P3, from marks.ts markAt): they win over the pose's angles. Only for a body made for a style */
@@ -192,11 +192,11 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   // on the way between two poses a hand goes from its place in the one to its place in the other. (Angles half way between folded arms
   // and a shrug say something else altogether, and the hand would leap there and back.) What was laid over the pose goes along
   const ways = st && up && free ? (() => { const e = st.e ?? strikeOf(st.k), mid = (k: "armN" | "armF"): [number, number] => two2(st.from[k], st.to[k], e), over = (q: Pose): Pose => { const m = (k: "armN" | "armF"): [number, number] => { const c = mid(k); return [q[k][0] + posed[k][0] - c[0], q[k][1] + posed[k][1] - c[1]]; }; return ready({ ...posed, finger: q.finger, armN: m("armN"), armF: m("armF") }); }; return { a: over(st.from), b: over(st.to), k: smooth(0, 1, st.k) }; })() : null;
-  const g = GAIT[r.movement.walk], stride = strideOf(b), wk = a.walk ? clamp(a.walk.k ?? 1) * (1 - down) : 0, run = a.walk?.run ? 1 : 0;
+  const pace = a.life?.gait, alive = 1 - clamp(a.life?.still ?? 0), g0w = GAIT[r.movement.walk], g = pace ? { ...g0w, bob: g0w.bob * (pace.bob ?? 1), arms: g0w.arms * (pace.arms ?? 1) } : g0w, stride = strideOf(b) * (pace?.step ?? 1), wk = a.walk ? clamp(a.walk.k ?? 1) * (1 - down) : 0, run = a.walk?.run ? 1 : 0;
   const planned = a.walk?.cyc !== undefined && !!a.walk.stride, cyc = planned ? a.walk!.cyc! + (run ? 0.42 : g.duty) / 2 : a.walk ? a.walk.dist / (stride * (1 + 0.5 * run)) : 0, turn = Math.sin(cyc * Math.PI * 2);
   const seed = (r.seed % 97) / 9, tt = time * r.movement.speed;
-  const idle = r.movement.idle, breath = Math.sin(tt * 2.1 + seed) * (idle === "still" ? 0.3 : 1);
-  const swayI = (idle === "sway" ? 3 : idle === "fidget" || idle === "twitch" ? 1.5 : 0.6) * Math.sin(tt * 1.3 + seed * 2) * (1 - lying);
+  const idle = r.movement.idle, breath = Math.sin(tt * 2.1 + seed) * (idle === "still" ? 0.3 : 1) * alive;
+  const swayI = (idle === "sway" ? 3 : idle === "fidget" || idle === "twitch" ? 1.5 : 0.6) * Math.sin(tt * 1.3 + seed * 2) * (1 - lying) * alive;
   const legs = b.limbs.filter((l) => l.use === "leg"), merm = b.limbs.some((l) => l.id === "tail99"), feetFlat = !legs.length;
   const seat = a.seat ?? 0.2, L = b.spine.n * b.spine.seg, g0 = b.girth(0);
   const lean = roll ? 7 * K : pose.lean, lieBack = lying && up && r.plan !== "blob" ? lying : 0;
@@ -219,7 +219,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const lieY = up ? (r.plan === "blob" ? sitY : Math.max(b.girth(0.5).rz * 0.95, 0.04 * H)) : level ? b.girth(0.5).rz * 0.92 : b.form === "fish" ? b.girth(0.5).rz : g0.rz * 0.8;
   let rootY = mix(mix(standY, sitY, Math.max(seated, onGround)), lieY, lying) + (a.lift ?? 0);
   // the weight: the hips go over one foot, both feet stay down
-  const life = fr ? undefined : a.life, onFeet = life ? (1 - down) * (1 - wk) : 0; if (life) rootY -= life.dip * H * onFeet;
+  const life = fr ? undefined : a.life, onFeet = life ? (1 - down) * (1 - wk) : 0; if (life) rootY -= life.dip * H * (B ? 1 - down : onFeet);
   // ... and somebody who simply stands has it on one leg: that hip is the higher one, the chest leans back over it, the other knee is loose
   const S0 = B?.stance, eased = S0 && !fr ? (1 - down) * (1 - wk) * (1 - kneel) * (1 - smooth(0, 0.15, crouch)) * (a.aside ? 0 : 1) : 0, over = r.seed % 2 ? 1 : -1, relax = (S0?.hip ?? 0) * eased, stepped = len(give.step), legAll = two ? legs[0].seg[0] + legs[0].seg[1] : 0;
   // (the hips are as high as a nearly straight leg under them lets them be)
@@ -358,7 +358,8 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
     else if (onGround && b.barrel) { to = mix3(to, [l.stand[0] * 1.15, l.stand[1], l.at[2] + total * 0.42], onGround); pole = [l.side * 0.3, 1, 0]; }
     // cross-legged: the shins cross in front of the belly, however far forward that is
     else if (onGround) { const lap = b.girth(0.12), out = lap.cz + lap.rz + l.end * 0.7, s: P3 = up ? [l.side * -Math.max(w * 0.35, (out - total * 0.42) * 0.3), l.end * 0.6 + (l.side > 0 ? l.r1 * 1.3 : 0), Math.max(out, Math.min(total * 0.42, g0.rz + total * 0.3))] : level ? (l.stand[2] > 0 ? [l.stand[0] * 0.8, l.stand[1], root[2] + total * 0.12] : [l.stand[0] * 1.25, l.stand[1], root[2] + Math.min(total * 0.8, L * 0.4)]) : [l.stand[0], l.stand[1] * 0.6, root[2] + total * 0.12]; to = mix3(to, s, onGround); if (up) pole = [l.side * 1, 0.25, 0.35]; }
-    if (lying) { const s: P3 = up ? [l.side * w * 1.05, Math.max(l.end * 0.9, rootY * 0.7), total * 0.985] : [l.stand[0] * 1.15, l.end * 0.5, root[2] + (l.stand[2] > 0 ? 1 : -0.3) * total * 0.8]; to = mix3(to, s, lying); if (!up) pole = [l.side, 0.6, 0]; }
+    if (lying) { const s: P3 = up ? [l.side * w * 1.05, Math.max(l.end * 0.9, rootY * 0.7), total * 0.985] : [l.stand[0] * 1.15, l.end * 0.5, root[2] + (l.stand[2] > 0 ? 1 : -0.3) * total * 0.8]; if (B && two) { // (the pose's own legs, 90 along the floor and more than that up from it: every style falls its own way)
+      const A = l.side < 0 ? pose.legN : pose.legF, e = A.map((v) => clamp(Math.abs(v) - 90, -60, 80)), w = smooth(3, 14, Math.max(Math.abs(e[0]), Math.abs(e[1]))) * (Math.abs(A[0]) > 40 ? 1 : 0); if (w) { const y = root[1] + Math.sin(rad(e[0])) * l.seg[0] + Math.sin(rad(e[1])) * l.seg[1], q: P3 = [l.side * Math.abs(l.at[0]) * 1.3, Math.max(l.end * 0.9, y), root[2] + Math.cos(rad(e[0])) * l.seg[0] + Math.cos(rad(e[1])) * l.seg[1]]; s[0] = mix(s[0], q[0], w); s[1] = mix(s[1], q[1], w); s[2] = mix(s[2], q[2], w); pole = [l.side * 0.2, 1, 0.2]; } } to = mix3(to, s, lying); if (!up) pole = [l.side, 0.6, 0]; }
     if (a.lift) to = [to[0], to[1] + a.lift, to[2] - (a.ride ? 0 : 0.05 * H)];
     // short legs stretch a little to reach a pedal, as short arms do to reach a hand
     const long = B ? (N === 2 && a.ride?.rests && seated ? clamp(dist(root, to) / (total * 0.985), 1, B.stretch) : 1) : N === 2 && up && (onGround || (a.ride?.rests && seated)) ? clamp(dist(root, to) / (total * (onGround ? 0.8 : 0.98)), 1, onGround ? 1.9 : STRETCH) : 1;
@@ -463,7 +464,10 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
       case "join": { const q = M("chest"); return mk(q, { at: q ? add(q.at, sum3([fwd, hs.mid * 0.9], [upB, 0.02 * H], [out, hs.thick * 0.2])) : undefined, n: out, part: "palm", dir: sum3([upB, 1], [fwd, 0.35]), palm: inn, pole: sum3([out, 1], [upB, -0.7]) } as Parameters<typeof mk>[1]); }
       case "hipR": case "hipL": return mk(own("hip", s), { part: "palm", dir: sum3([fwd, 0.75], [upB, -0.55], [inn, 0.25]), palm: inn, pole: sum3([out, 1], [fwd, -0.55]) });
       case "fold": { const u = i ? 0.6 : 0.68, G = b.girth(u), f = bones[`s${Math.min(b.spine.n - 1, Math.floor(u * b.spine.n))}`], y = u * b.spine.n % 1 * b.spine.seg, x = -s * G.rx * 0.52, z = G.cz + G.rz * Math.sqrt(1 - 0.27); return { at: at(f, [x, y, z]), n: fwd, gap: 0.012 * H + l1 * (i ? 0.3 : 1.7), name: sign, part: "palm", dir: sum3([inn, 1], [upB, i ? 0.05 : 0.18], [fwd, -0.25]), palm: mul(fwd, -1), pole: sum3([out, 0.9], [upB, -0.8], [fwd, 0.25]) }; }
-      case "prop": { const e = limbsNow.find((q) => q.limb === arms[1 - i])?.points; if (!e) return null; return { at: add(e[1], mul(upB, -l1 * 1.15)), n: mul(upB, -1), gap: thin, name: sign, part: "palm", dir: sum3([inn, 1], [fwd, 0.15]), palm: upB, pole: sum3([out, 0.9], [upB, -1]) }; }
+      case "prop": { const e = limbsNow.find((q) => q.limb === arms[1 - i])?.points; if (!e) return null;
+        // (a big chest keeps that elbow out of this hand's reach: then it holds the forearm a little further on)
+        const l = arms[i], o = spineOf(l), most = (l.seg[0] + l.seg[1]) * 0.97 + hs.mid * 0.8, under = (t: number): P3 => add(mix3(e[1], e[2], t), mul(upB, -l1 * 1.15)); let t = 0; while (t < 0.35 && dist(o, under(t)) > most) t += 0.05;
+        return { at: under(t), n: mul(upB, -1), gap: thin, name: sign, part: "palm", dir: sum3([inn, 1], [fwd, 0.15]), palm: upB, pole: sum3([out, 0.9], [upB, -1]) }; }
       case "small": { const q = M("back"); return q ? { at: add(add(q.at, mul(upB, -0.36 * L)), mul(out, 0.02 * H)), n: q.n, gap: thin, name: sign, part: "back", dir: sum3([inn, 1], [upB, 0.1]), palm: mul(fwd, -1), pole: sum3([out, 1], [fwd, -0.8]) } : null; }
       case "belly": { const q = M("belly"); return mk(q, { at: q ? add(q.at, mul(out, b.girth(0.3).rx * 0.22)) : undefined, part: "palm", dir: sum3([inn, 1], [upB, -0.1]), palm: mul(fwd, -1), pole: sum3([out, 1], [upB, -0.6]) }); }
       // (what can one do: both hands out to the sides, open and up)
@@ -568,6 +572,8 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
     }
     // never into the floor
     const floor = (seated ? -seat : 0) + (l.tip ?? l.end); if (to[1] < floor) to = [to[0], floor, to[2]];
+    // (somebody who runs has their elbows bent and their hands swinging past the ribs, not one at the brow)
+    if (B && i < 2 && run && wk && !want && !hold) { const w = wk * (1 - smooth(14, 40, Math.max(Math.hypot(pose.armN[0] - 70, pose.armN[1] - 150), Math.hypot(pose.armF[0] + 50, pose.armF[1] - 40)))), sw = Math.sin((cyc + (l.side < 0 ? 0.5 : 0)) * Math.PI * 2) * Math.min(1.4, g.arms); to = mix3(to, add(root, sum3([left, l.side * total * 0.16], [upB, total * (-0.52 + 0.24 * sw)], [fwd, total * (0.22 + 0.4 * sw)])), w); pole = mix3(pole, sum3([left, l.side * 0.3], [upB, -0.5], [fwd, -1]), w); }
     if (B && i < 2 && N === 2) { armOn(l, i as 0 | 1, root, to, pole, busy, want, hold); return; }
     let pts: P3[]; const long = (want || (pose.finger ?? 0) > 0.5 && l.side < 0) && N === 2 && up ? clamp(dist(root, to) / (total * 0.97), 1, want?.long ?? STRETCH) : 1;
     if (N > 2) pts = links(root, to, N, l.seg[0], [l.side, want && b.head.onBody ? -0.9 : busy > 0.4 ? 0.4 : -0.2, 0.3], [l.side * 0.4, 1, 0.2]);
@@ -696,9 +702,49 @@ function snakeSpine(b: Body, bones: Record<string, Xf>, a: Acting, o: { cyc: num
   void a; return p[n];
 }
 
+/** where the rings of the hanging cloth lie on the legs (0 the hip .. 1 the ground) and how it was cut there, by bone; `long` how far down any of it goes */
+type HemCut = { long: number; at: { t: number; y: number; rx: number; rz: number; cz: number; n: number }[] };
+const cuts = new WeakMap<Body, HemCut>();
+function cutOf(b: Body): HemCut {
+  const had = cuts.get(b); if (had) return had; const seg = b.skirt.len / 4; let long = 0;
+  const at = [0, 1, 2, 3].map((i) => { const R = b.parts.flatMap((q) => (q.what === "garment" && q.shape.kind === "loft" ? q.shape.rings.filter((r) => r.bone === `k${i}`) : [])); if (!R.length) return { t: (i + 0.6) / 4, y: seg * 0.6, rx: b.skirt.r0, rz: b.skirt.z0, cz: 0, n: 2 }; const y = R.reduce((x, r) => x + r.y, 0) / R.length; long = Math.max(long, ...R.map((r) => (i + r.y / seg) / 4)); return { t: (i + y / seg) / 4, y, rx: Math.min(...R.map((r) => r.rx)), rz: Math.min(...R.map((r) => r.rz)), cz: R.reduce((x, r) => x + (r.cz ?? 0), 0) / R.length, n: Math.min(...R.map((r) => r.n ?? 2)) }; });
+  const c = { long, at }; cuts.set(b, c); return c;
+}
+/**
+ * Cloth on a body made for a style that stands, walks or kneels. Its front and its back are found apart: each falls straight from
+ * the waist over whatever sticks out most, a thigh, a knee or a heel, and no further. So a shirt follows the thighs and swings
+ * with the step, a hem has no stairs, and over a raised knee the cloth is tipped with it.
+ */
+function hangNow(b: Body, bones: Record<string, Xf>, legs: LimbNow[], down: number): Frame["hem"] {
+  const cut = cutOf(b); if (!cut.long) return undefined;
+  const pt = (q: LimbNow, t: number): P3 => { const x = clamp(t, 0, 0.999) * 2, i = Math.floor(x); return mix3(q.points[i], q.points[i + 1], x - i); }, still = (l: Limb, t: number) => mix(l.at[2], l.stand[2], t);
+  const w0 = bones.s0, g = b.girth(0.02), top: P3 = at(w0, [0, 0, g.cz]), N = 14, us = Array.from({ length: N + 1 }, (_, i) => (i / N) * Math.min(0.97, cut.long));
+  // how far the legs reach to the four sides at every height, and the cloth drawn tight over it
+  const out = (k: 0 | 2, s: 1 | -1) => us.map((u, i) => (i ? Math.max(...legs.map((q) => { const w = b.limbR(q.limb, u); return s * pt(q, u)[k] + (k ? w.rz + s * w.cz : w.rx) * (k && s > 0 ? 1.18 : 1.1) + (k ? (s > 0 ? 0.019 : 0.01) : 0.003) * b.H; })) : s * top[k] + (k ? b.skirt.z0 * 0.94 : b.skirt.r0 * 0.96)));
+  const hull = (v: number[]) => { const h = [0]; for (let i = 1; i <= N; i++) { while (h.length > 1) { const a = h[h.length - 2], c = h[h.length - 1]; if ((v[c] - v[a]) * (us[i] - us[a]) <= (v[i] - v[a]) * (us[c] - us[a])) h.pop(); else break; } h.push(i); } return (u: number) => { const t = Math.min(u, us[N]); let i = 1; while (i < h.length - 1 && us[h[i]] < t) i++; const a = h[i - 1], c = h[i]; return mix(v[a], v[c], (t - us[a]) / Math.max(1e-6, us[c] - us[a])); }; };
+  const F = hull(out(2, 1)), K = hull(out(2, -1)), X1 = hull(out(0, 1)), X0 = hull(out(0, -1)), H = b.H, need: { x: number; z: number }[] = [], made: Xf[] = [];
+  // (a hem is round: a thigh that is forward AND to one side stands at its corner, where a ring that only reaches as far ahead and as far aside would let it out)
+  // The ring is moved towards the side that needs room before it is made larger.
+  const corner = (u: number, c: HemCut["at"][number]) => {
+    const f0 = F(u), k0 = K(u), cx = (X1(u) - X0(u)) / 2, X = Math.max(c.rx, (X1(u) + X0(u)) / 2), O: [number, number][] = [];
+    for (const q of legs) { const p = pt(q, u), w = b.limbR(q.limb, u); for (let a = 0; a < 12; a++) { const v = (a / 12) * Math.PI * 2; O.push([Math.abs(p[0] - cx + Math.sin(v) * w.rx * 1.06), p[2] + w.cz + Math.cos(v) * w.rz * 1.06]); } }
+    const wide = Math.max(X, ...O.map((o) => o[0] * 1.14)); let f = f0, k = k0;
+    for (let n = 0; n < 6; n++) { const cz = (f - k) / 2, Z = Math.max(c.rz, (f + k) / 2); let df = 0, dk = 0; for (const [x, z] of O) { const over = Math.abs(z - cz) - Z * (1 - (x / wide) ** c.n) ** (1 / c.n); if (over > 0) { if (z > cz) df = Math.max(df, over); else dk = Math.max(dk, over); } } if (df + dk < 1e-4 * b.H) break; f += df * 1.15; k += dk * 1.15; }
+    return { x: wide / X, f: Math.min(f - f0, 0.05 * b.H), k: Math.min(k - k0, 0.05 * b.H) };
+  };
+  cut.at.forEach((c, i) => {
+    const t = Math.min(c.t, 0.97), E = [t - 0.07, t, t + 0.07].map((u) => corner(clamp(u, 0.03, us[N]), c)), ex = Math.max(...E.map((e) => e.x)), Ft = F(t) + Math.max(...E.map((e) => e.f)), Kt = K(t) + Math.max(...E.map((e) => e.k)), P = legs.map((q) => pt(q, t)), [hi, lo] = P[0][2] > P[1][2] ? [P[0], P[1]] : [P[1], P[0]], dz = hi[2] - lo[2], tilt = clamp(Math.atan2(hi[1] - lo[1], Math.max(0.03 * H, dz)), -0.35, 0.95) * smooth(0.05 * H, 0.2 * H, dz) * (t > 0.85 ? 0.5 : 1), r = b.limbR(legs[0].limb, t).rz;
+    const mid = mul(add(P[0], P[1]), 0.5), hz = (Ft + Kt) / 2, hx = Math.max(c.rx, (X1(t) + X0(t)) / 2) * ex, rest = legs.reduce((x, q) => x + still(q.limb, t), 0) / 2;
+    // its middle is the middle of what is in it; the seat it was cut for stays where it was cut
+    const center: P3 = [(X1(t) - X0(t)) / 2, mid[1] + r * Math.abs(Math.sin(tilt)), (Ft - Kt) / 2 - rest], z: P3 = [0, Math.sin(tilt), Math.cos(tilt)], y: P3 = [0, -Math.cos(tilt), Math.sin(tilt)], f: Xf = { p: center, x: cross(y, z), y, z };
+    const kx = Math.max(1, hx / c.rx), kz = Math.max(1, hz / Math.cos(tilt) / c.rz); need.push({ x: hx, z: hz / Math.cos(tilt) }); made.push({ ...scaled(f, kx, 1, kz), p: sub(center, add(mul(y, c.y), mul(z, c.cz * (kz - 1)))) });
+  });
+  if (down > 0) { const was: Record<string, Xf> = { ...bones }; skirtBones({ ...b, recipe: b.recipe }, was, legs, { rootY: 0, wk: 0, turn: 0, down: 1 }); made.forEach((m, i) => { const q = was[`k${i}`]; if (q) made[i] = { p: mix3(m.p, q.p, down), x: mix3(m.x, q.x, down), y: mix3(m.y, q.y, down), z: mix3(m.z, q.z, down) }; }); }
+  made.forEach((m, i) => { bones[`k${i}`] = m; }); return need;
+}
 /** Hanging cloth follows the legs under it: it stays outside both of them, bends over the lap, and never goes through the floor. */
 function skirtBones(b: Body, bones: Record<string, Xf>, legs: LimbNow[], o: { rootY: number; wk: number; turn: number; down: number }): Frame["hem"] {
-  if (b.form !== "upright" || !b.skirt.len) return undefined; const B = b.recipe.build; const need: { x: number; z: number }[] = [];
+  if (b.form !== "upright" || !b.skirt.len) return undefined; const B = b.recipe.build; if (B && legs.length === 2 && o.down < 1) { const hung = hangNow(b, bones, legs, o.down); if (hung) return hung; } const need: { x: number; z: number }[] = [];
   const pt = (q: LimbNow, t: number): P3 => { const x = t * 2, i = Math.min(1, Math.floor(x)); return mix3(q.points[i], q.points[i + 1], x - i); };
   let from: P3 = legs.length ? mul(legs.reduce((s, q) => add(s, q.points[0]), [0, 0, 0] as P3), 1 / legs.length) : [0, o.rootY, 0];
   for (let i = 0; i < 4; i++) {
