@@ -2,7 +2,7 @@ import type { MoodDef } from "../music";
 import type { SfxDef } from "../sfx";
 
 /**
- * What a style brings to the sound of its new reels (gen 2; an old reel never hears any of it).
+ * What a style brings to the sound of its reels.
  *
  * Example:
  *   { mood: { id: "smallband", def: { bpm: 100, ... } },

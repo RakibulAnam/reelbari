@@ -1,5 +1,4 @@
 import { handFrame, handShape, handToWorld, readHandKind, type HandKind } from "../character/hands";
-import { hash32 } from "../stage/seed";
 import { expandCloth } from "./cloth";
 import { readLook } from "./look";
 import { PROP_DEFS, familyOf, placeOf, readPropKind, socketOf, type Family, type PropDef } from "./props";
@@ -842,5 +841,3 @@ export function gripPoint(h: HandPose, side: FpSide, look: FpLook): P {
 /** The plan's sound cues in the sound kit's terms (seconds from the shot start, a foley name). */
 export const fpSounds = (plan: FpPlan) => plan.sfx.slice();
 
-/** a stable fingerprint of a plan, for checks and caches */
-export const planKey = (plan: FpPlan) => hash32(JSON.stringify({ k: plan.keys.map((k) => [k.verb, k.t0.toFixed(3), k.main, k.onId, k.toolId]), p: plan.props.map((p) => [p.id, p.kind, p.fam.v]) }));

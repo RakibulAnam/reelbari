@@ -3,7 +3,7 @@ import type { MarkName } from "../../recipe/build/types";
 import type { Pose } from "../rig";
 /**
  * How a style's people ACT (pure numbers). One table per style in ./<id>.ts, reached as ArtStyle.manner; perform.ts reads
- * it for new reels before contacts are solved, so hands still meet. Frames are at 30 a second.
+ * it before contacts are solved, so hands still meet. Frames are at 30 a second.
  *   a jump in rubber hose: { wind: 8, go: 7, over: 0.35, hold: 2, settle: 8 }
  */
 export type ActKind = "gesture" | "look" | "walk" | "run" | "jump" | "give" | "take" | "hit" | "fall" | "sit" | "shock" | "laugh" | "cry";

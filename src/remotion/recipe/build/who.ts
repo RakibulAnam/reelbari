@@ -39,7 +39,7 @@ export function whoIs(r: Recipe, cast?: CastWords): Who {
 /** What a designer says about a person: `whoIs` the other way round, so that the recipe it makes reads back the same. */
 export type BodyWords = { age?: unknown; sex?: unknown; mass?: unknown; strength?: unknown; stoop?: unknown };
 const share = (v: unknown, lo: number, hi: number) => { const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN; return Number.isFinite(n) ? clamp(n, lo, hi) : undefined; };
-/** The words turned into the recipe's own fields. An answer without them (every older one) comes back as it is. */
+/** The words turned into the recipe's own fields. An answer without them comes back as it is. */
 export function withBody(raw: Record<string, unknown>, cast?: CastWords): Record<string, unknown> {
   const w = raw.body as BodyWords | undefined; if (!w || typeof w !== "object") return raw;
   const mass = share(w.mass, -1, 1), strong = share(w.strength, 0, 1), stoop = share(w.stoop, 0, 1), { body: _, ...rest } = raw; void _;

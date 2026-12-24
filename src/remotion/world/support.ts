@@ -165,8 +165,6 @@ function crawlArms(ph: number): { armN: Two; armF: Two } {
   const one = (p: number): Two => { const u = (((p / TAU) % 1) + 1) % 1; if (u < 0.6) { const v = u / 0.6; return arm(170 - 190 * (0.35 * v + 0.65 * soft(0, 1, v)), 8 + 52 * Math.sin(Math.PI * v)); } const v = (u - 0.6) / 0.4; return arm(-20 - 170 * (0.4 * v + 0.6 * soft(0, 1, v)), 8 + 66 * Math.sin(Math.PI * v)); };
   return { armN: one(ph), armF: one(ph + Math.PI) };
 }
-/** the pose alone, as the solver applies it */
-export function freePose(s: WorldSupport, m: Medium, w: SupportNow): Carried { return carried(s, m, w).free; }
 
 /** from one way of being carried to the next: angles go the short way round, holds let go at the start and take at the end */
 export function mixPose(a: Carried, b: Carried, u: number): Carried {

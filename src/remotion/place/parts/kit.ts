@@ -29,11 +29,6 @@ export type Ctx = {
 };
 export const PART_CLASSES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"] as const;
 export type PartClass = (typeof PART_CLASSES)[number];
-/** 02 §7.2: what each class is */
-export const CLASS_NAMES: Record<PartClass, string> = {
-  A: "sky and atmosphere", B: "far strips", C: "mid buildings", D: "grounds and floors", E: "room shells", F: "openings",
-  G: "vegetation", H: "furniture", I: "set dressing", J: "light sources", K: "foreground framers", L: "crowd strips",
-};
 export type PartDef = {
   id: string;
   cls: PartClass;

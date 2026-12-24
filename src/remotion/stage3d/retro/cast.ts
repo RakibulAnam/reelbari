@@ -1,22 +1,6 @@
 import type { Body, Part, Recipe } from "../../recipe";
 
-/**
- * PEOPLE AS A SMALL PICTURE CAN SHOW THEM. At 360 dots a recipe's quirks grow: a fist a third too big is a boxing glove,
- * shoulders "wider than a door" are a wardrobe. Ordinary people are kept to ordinary hands and chests here, and what the
- * words say about them is really there: a bun is a bun, eyes that glow glow. Height and head stay: the stage measures by them.
- */
-const done = new WeakMap<Recipe, Recipe>();
-const MIGHTY = /giant|monster|demon|troll|ogre|wrestler|bodybuilder|strongman|robot|gorilla|দৈত্য|রাক্ষস|পালোয়ান|পালোয়ান/i;
-export function recast(r: Recipe): Recipe {
-  if (r.plan !== "biped") return r; const had = done.get(r); if (had) return had;
-  const says = `${r.says ?? ""}`, out: Recipe = { ...r }, bun = /\bbun\b|খোঁপা|খোপা/i.test(says) && !/^(?:none|bald|fringe-bald|bun)$/.test(r.hair.style);
-  if (!MIGHTY.test(says)) {
-    const most = (r.torso.shape === "triangle" || r.torso.shape === "box" ? 1.12 : 9) * (r.head.width / r.heads);
-    out.arms = { ...r.arms, hand: Math.min(1.02, r.arms.hand), thick: Math.min(0.05, r.arms.thick) }; out.torso = { ...r.torso, ...(r.torso.shape === "triangle" ? { shape: "bean" as const, depth: Math.min(0.19, r.torso.depth) } : {}), width: Math.min(r.torso.width, Math.max(0.2, most)) };
-  }
-  if (bun) out.hair = { ...r.hair, style: "bun", volume: /\b(?:huge|big|giant|enormous|large)\b[^.,]*\bbun\b|(?:বিশাল|বড়|বড়)\s+(?:\S+\s+)?খোঁপা/i.test(says) ? 1.6 : Math.max(0.6, r.hair.volume) };
-  done.set(r, out); return out;
-}
+/** What the words say about somebody and a picture of 360 dots can show: eyes that glow, a hood that lies on the shoulders. */
 /** eyes the words call glowing */
 export const glows = (r: Recipe): boolean => /glowing\s+(?:\w+\s+)?eyes|eyes\s+(?:that\s+)?(?:glow|shine|burn)|চোখ\s*(?:দুটো\s*)?(?:জ্বল|জ্বলজ্বল)/i.test(r.says ?? "");
 

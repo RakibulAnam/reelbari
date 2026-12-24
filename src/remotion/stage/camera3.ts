@@ -5,8 +5,8 @@ import { H, W } from "./catalog";
 import { toStage } from "./room";
 
 /**
- * THE CAMERA OF A NEW REEL: a real eye in the room, worked out once per cut from a planned set-up (CamView). The same Cam is
- * used by the flat styles (stage/lens2d.tsx) and by three.js. An old reel never comes here.
+ * THE CAMERA: a real eye in the room, worked out once per cut from a planned set-up (CamView). The same Cam is
+ * used by the flat styles (stage/lens2d.tsx) and by three.js.
  *
  * Its turn, its height angle and its lens are the planned ones, always; only where the eye stands is searched for. It moves
  * sideways to put people where they belong and goes back until everybody in `frame` is whole inside the safe box. When the

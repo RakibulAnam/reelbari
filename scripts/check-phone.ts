@@ -15,9 +15,12 @@ import { drawnIn, qualityOf } from "../src/lib/render/device/draw";
 import { afterPiece, GOOD, measured, MOST, nextRung, takeRung, testWindows, workOf } from "../src/lib/render/device/plan";
 import { FEED_SHOT_KEYS, readFeedPlan } from "../src/remotion/feed/contract";
 import { isThreeD } from "../src/remotion/looks";
-import { ASKS } from "../src/remotion/parts";
+import { packPropMenu } from "../src/remotion/packs/props";
+import { ASKS, partsOf } from "../src/remotion/parts";
+import { propFor } from "../src/remotion/prop";
 import type { SceneTimeline } from "../src/remotion/schema";
 import { heldPicture, picturesOf } from "../src/remotion/stage/heldpicture";
+import { shotKitOf, shotRigOf } from "../src/remotion/stage/phase5";
 import { atStep, figuresOf, ORDER, qualityAt, WORTH } from "../src/remotion/stage/quality";
 import { fixture, STYLES } from "./fixtures/phone/make";
 import { openLab } from "./fixtures/phone/lab";
@@ -53,7 +56,7 @@ for (const s of STYLES) {
   ok(`${s}: held pictures are never older than their step, and every cut comes on its frame`, !wrong.length, wrong.slice(0, 3));
 }
 {
-  const t = read("rubberHose"), join = { kind: "whip", outFrames: 5, inFrames: 5, overlap: false, color: "#000", dir: 1 } as const, p = heldPicture(t, 1, 120, qualityAt("flat", 4), join, join);
+  const t = read("rubberHose"), join = { join: { id: "hose_wipe", style: "rubberHose" }, outFrames: 5, inFrames: 5, overlap: false, color: "#000" }, p = heldPicture(t, 1, 120, qualityAt("flat", 4), join, join);
   ok("a join is drawn in full on both sides of the cut", [0, 1, 2, 3, 4, 5].every((f) => p[f] === f) && [115, 116, 117, 118, 119].every((f) => p[f] === f));
   const reel = { timeline: t, watermark: false, appName: "", maxDurationSec: null }, r = [100, 139] as [number, number], d = drawnIn(reel, 3, r), all = picturesOf(t, null, qualityOf(reel, 3));
   ok("the pictures of a piece, each held until the next, are the pictures of the reel", d.at[0] === 100 && all.slice(100, 140).every((f, i) => d.frame[d.at.findLastIndex((a) => a <= 100 + i)] === f));
@@ -72,6 +75,15 @@ for (const s of STYLES) {
 {
   const forms: unknown[] = [{}, { kind: "phone" }, [{}], [{ kind: "phone" }], 2, "2x2", true], missed = FEED_SHOT_KEYS.flatMap((k) => forms.filter((v) => { const o = { [k]: v }; try { return readFeedPlan(o).plan && !ASKS.feed.test(JSON.stringify(o)); } catch { return false; } }).map((v) => `${k}: ${JSON.stringify(v)}`));
   ok("whatever makes a feed, a show or a split screen loads its drawing code first", !missed.length && FEED_SHOT_KEYS.every((k) => ASKS.feed.test(`{"${k}":{`)), missed);
+  // a screen, a point of view or a camera body, however it is written; and every thing and place that only an era or region pack knows
+  const CHAT = { kit: { kit: "chat", events: [{ t: 0.5, kind: "receive", who: "ammu", text: "কোথায়?" }] } };
+  const said = [CHAT, CHAT.kit, "chat", "cctv", "drone", { pov: "cctv" }, { kind: "handheld", amount: 0.5 }, { app: "bank", rows: ["a | b"] }, [{ kind: "chat" }]];
+  const lost = ["screenKit", "rig"].flatMap((k) => said.filter((v) => { const o = { [k]: v, cam: [] }; return (shotKitOf(o) || shotRigOf(o)) && !ASKS.screen.test(JSON.stringify(o)); }).map((v) => `${k}: ${JSON.stringify(v)}`))
+    .concat(["pov", "mount"].flatMap((k) => said.filter((v) => { const o = { cam: [{ t: 0, [k]: v }] }; return shotRigOf(o) && !ASKS.screen.test(JSON.stringify(o)); }).map((v) => `cam ${k}: ${JSON.stringify(v)}`)));
+  ok("whatever makes a screen, a point of view or a camera body loads its drawing code first", !lost.length && !!shotKitOf({ screenKit: CHAT }) && !!shotRigOf({ cam: [{ t: 0, pov: "cctv" }] }), lost);
+  const words = [...packPropMenu(), "gavel", "a thing nobody has named", "umbrella", "phone"], base = { template: "rubberHose", scenes: [] } as unknown as SceneTimeline;
+  const wrong = words.filter((w) => (propFor(w, { seed: 1 }).matched === "fallback") !== partsOf({ ...base, things: [{ id: "x", prop: { words: w, seed: 1 } }] } as never).includes("packs"));
+  ok(`a thing only a pack knows loads the packs, a catalogue thing does not (${words.length} words)`, !wrong.length && words.length > 20, wrong.slice(0, 9));
 }
 
 // ── what a picture costs ──

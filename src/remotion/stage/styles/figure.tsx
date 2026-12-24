@@ -122,11 +122,11 @@ const within = (l: readonly P2[], x: number, y: number): boolean => { let s = fa
 /** is this point inside a shape (its lines, even-odd) */
 export const inShape = (ls: readonly (readonly P2[])[], x: number, y: number): boolean => ls.reduce((s, l) => (within(l, x, y) ? !s : s), false);
 
-/** somebody drawn without a stage (a sheet, a picker): their recipe in the pose they were given. With the reel's style and `gen` they have the body they have in the reel */
-export const alone = (d: ActorDraw, reel?: { template?: string; gen?: 1 | 2 }): FigNow => ({ recipe: reel?.gen === 2 ? castOf(d.char, reel) : recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });
+/** somebody drawn without a stage (a sheet, a picker): their recipe in the pose they were given. With the reel's style they have the body they have in the reel */
+export const alone = (d: ActorDraw, reel?: { template?: string }): FigNow => ({ recipe: reel?.template ? castOf(d.char, reel) : recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });
 /** (the cast is kept by its list: one list for each person) */
 const lists = new WeakMap<object, ActorDraw["char"][]>();
-const castOf = (c: ActorDraw["char"], reel: { template?: string; gen?: 1 | 2 }): Recipe => { let l = lists.get(c); if (!l) lists.set(c, (l = [c])); return recipesOf({ characters: l, template: reel.template, gen: reel.gen } as Parameters<typeof recipesOf>[0]).get(c.id) ?? recipeOf(c); };
+const castOf = (c: ActorDraw["char"], reel: { template?: string }): Recipe => { let l = lists.get(c); if (!l) lists.set(c, (l = [c])); return recipesOf({ characters: l, template: reel.template } as Parameters<typeof recipesOf>[0]).get(c.id) ?? recipeOf(c); };
 
 const recent = new Map<string, Fig>(), shapes = new Map<string, Drawn>();
 /** what has been worked out and what was kept, for a measurement (scripts) */

@@ -205,11 +205,6 @@ export function getPreset(id: unknown, fallback?: { gender?: unknown; age?: unkn
   return VOICE_PRESETS[k ?? presetFor(fallback ?? {})] ?? VOICE_PRESETS.young_woman;
 }
 
-/** A preset's description for a reel in this language: "Bangladeshi" is said only of a voice that is. */
-export function presetDesign(p: VoicePreset, lang: VoiceLang): string {
-  if (lang !== "en") return p.design;
-  return p.design.replace(/\b(An?|The)( [a-z, -]*?)?\s*\b(?:Bangladeshi|Bengali)\s+/g, (_, a: string, mid?: string) => `${a}${mid ?? ""} `.replace(/\s+/g, " ")).replace(/ from Kolkata, standard West Bengal Bangla/, ", clear and even").replace("cricket ", "").replace(/\b([Aa]) (?=[aeiou])/g, "$1n ").replace(/\b([Aa])n (?=[^aeiou])/g, "$1 ");
-}
 
 /** Bases in preference order for a language (English presets fall back to Bangla bases only if none are listed). */
 export function presetBases(p: VoicePreset, lang: VoiceLang): string[] {

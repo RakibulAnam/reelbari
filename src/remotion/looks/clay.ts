@@ -9,7 +9,6 @@ export const clay: StyleLook = {
   threeD: true,
   hand: "flat",
   ownPaint: false,
-  sampleOf: "clay",
   info: {
     name: "Clay",
     nameBn: "ক্লে",

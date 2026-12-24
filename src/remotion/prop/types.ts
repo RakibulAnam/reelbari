@@ -66,16 +66,6 @@ export type PropSocket = {
   /** a surface's or an opening's size */
   w?: number; h?: number;
 };
-/**
- * The socket names (05 §10c). `grip`/`grip2` match the hand grip system (character/hands gripFor): `grip` is where the
- * hand holds (both hands: the middle between them, `grip2` the far hand). `seat`, `seat2`... are sit points (their y is
- * the seat height), `lie` a lying surface, `top` the surface things stand on, `inside` the opening or the hollow,
- * `lid` the lid's hinge, `spout` the pouring tip, `screen` what a tap or look aims at, `hang` the point it hangs from,
- * `handle` the point a hand pushes or pulls to use it (a door, a pedal, a pump lever), `tip` a working end (a pen's,
- * a stick's), `strike` where it is hit (a drum skin), `mouth` where it is blown, `head` the top a load rests on,
- * `ride`/`ride2`... standing or sitting spots on a vehicle, `hide` a volume to hide in or behind.
- */
-export const SOCKET_NAMES = ["grip", "grip2", "seat", "lie", "top", "inside", "lid", "spout", "screen", "hang", "handle", "tip", "strike", "mouth", "head", "ride", "hide", "wear"] as const;
 
 /** The 15 state primitives (05 §10b), as parameters. Every one is optional; a missing one is the prop's default. */
 export type PropState = {

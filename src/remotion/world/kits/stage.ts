@@ -5,7 +5,6 @@ import { FLOOR, W } from "../../stage/catalog";
 import { standDepth } from "../../stage/lensframe";
 import type { Phase2 } from "../../stage/phase2";
 import type { ActorNow, Play } from "../../stage/play";
-import { isNew } from "../../stage/quality";
 import { projectionOf } from "../../stage/styles/registry";
 import { POSES } from "../../stage/rig";
 import { fromMetres, METRE, roomAt, toStage } from "../../stage/room";
@@ -28,8 +27,8 @@ export type Machined = Play & { world?: WorldFull; machines?: MachineNow[]; aboa
 /** seconds it takes to get in */
 const IN = 0.7, F = 3000;
 const LENS = /^(?:halftoneComic|lightShadow)$/;
-/** this ride is drawn through a lens (new reels, a planned camera, seen from outside) */
-export const lensRide = (t: SceneTimeline, pl: Play, tr: Travel | null | undefined): tr is Travel => !!tr && isNew(t) && LENS.test(t.template) && tr.carrier !== "feet" && tr.view !== "window" && pl.shot.cam.some((k) => k.lens);
+/** this ride is drawn through a lens (a planned camera, seen from outside) */
+export const lensRide = (t: SceneTimeline, pl: Play, tr: Travel | null | undefined): tr is Travel => !!tr && LENS.test(t.template) && tr.carrier !== "feet" && tr.view !== "window" && pl.shot.cam.some((k) => k.lens);
 
 /** Somebody of this shot in a seat now: the same body, placed and posed by the machine. */
 function seated(t: SceneTimeline, pl: Play, a0: ActorNow, n: MachineNow, seat: string, clock: number, i: number, since = 9, off: readonly [number, number] = [0, 0]): { a: ActorNow; on: Aboard } | null {
@@ -43,7 +42,7 @@ function seated(t: SceneTimeline, pl: Play, a0: ActorNow, n: MachineNow, seat: s
 }
 
 export function boarded(t: SceneTimeline, pl0: Play, p20: Phase2, sec: number, dur: number, clock: number): { pl: Play; p2: Phase2 } {
-  if (!isNew(t)) return { pl: pl0, p2: p20 }; const pl = pl0 as Machined, block = worldIn(pl.shot), tr = p20.travel;
+  const pl = pl0 as Machined, block = worldIn(pl.shot), tr = p20.travel;
   if (lensRide(t, pl, tr) && p20.travelNow) {
     const ms = rideMachines(tr, p20.travelNow, sec, pl.shotT), seats = rideSeats(tr, ms, pl.actors), aboard: Aboard[] = []; let i = 0;
     const actors = pl.actors.map((a) => { const s = seats.get(a.who), q = s && seated(t, pl, a, s.n, s.seat, clock, i++); if (!q) return a; aboard.push(q.on); return q.a; });

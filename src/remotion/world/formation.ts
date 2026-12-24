@@ -7,7 +7,7 @@ import { heightAt } from "./surface";
 import type { Force, Formation, WorldSurface } from "./types";
 
 /**
- * MANY PEOPLE AS ONE FORMATION (new reels), metres. `n` may say a thousand; what is drawn is the nearest few as bodies, some more as
+ * MANY PEOPLE AS ONE FORMATION, metres. `n` may say a thousand; what is drawn is the nearest few as bodies, some more as
  * cards, and everybody else as rows of heads, one shape a row. Who gets which is fixed by the place they stand in, never by the
  * frame, so nobody changes from one to the other while we look.
  * A reaction runs through them like a wave from where it began (force.ts `arrive`), nobody at exactly the same moment; and the one

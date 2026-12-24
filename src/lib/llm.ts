@@ -469,8 +469,6 @@ export function work<T>(opts: { budgetMs?: number; tag?: string; maxCalls?: numb
   const calls = outer?.calls ?? (tag || opts.maxCalls ? { n: 0, max: opts.maxCalls ?? MAX_CALLS_PER_JOB() } : undefined);
   return WORK.run({ deadline, tag, calls }, fn);
 }
-/** How many model calls the current job has made (0 outside a tagged job). */
-export const jobCalls = () => WORK.getStore()?.calls?.n ?? 0;
 /** Milliseconds left in the current work(), or Infinity outside one. */
 export const timeLeft = () => { const d = WORK.getStore()?.deadline; return d === undefined ? Infinity : d - Date.now(); };
 export class DeadlineError extends Error {}
@@ -1398,7 +1396,7 @@ export async function designThings(timeline: SceneTimeline, ids: string[]): Prom
  * asked for: every member of staff is shown it and applies it where it concerns their job; with `reuse` the cast's
  * looks and the pieces already built are kept, so only what the change touches is made again.
  */
-export async function directStage(timeline: SceneTimeline, opts: { /** which directors make it: 2 for a first staging, what the reel had for a new version of it */ gen: 1 | 2; /** whose reel it is: their last reels in this style are not made again */ page?: string; note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown; /** the people of their last reels, whom nobody new may look like */ known?: readonly import("../remotion/recipe").Recipe[] }): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
+export async function directStage(timeline: SceneTimeline, opts: { /** whose reel it is: their last reels in this style are not made again */ page?: string; note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown; /** the people of their last reels, whom nobody new may look like */ known?: readonly import("../remotion/recipe").Recipe[] }): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
   const { runStudio } = await import("./studio");
   const note = opts.note?.trim();
   // (with no AI key every role does its work in code: the reel is staged and filmed all the same)
@@ -1408,7 +1406,7 @@ export async function directStage(timeline: SceneTimeline, opts: { /** which dir
   // inside a work() with a deadline, the studio finishes 10 s before it, so the caller's own steps still fit
   const left = timeLeft();
   const until = Number.isFinite(left) ? Date.now() + left - 10_000 : undefined;
-  const { timeline: staged, notes, ok, degraded } = await runStudio(timeline, call, { gen: opts.gen, reuse: opts.reuse, ...(opts.page ? { page: opts.page } : {}), ...(until !== undefined ? { until } : {}), ...(opts.series ? { series: opts.series } : {}), ...(opts.known?.length ? { known: opts.known } : {}) });
+  const { timeline: staged, notes, ok, degraded } = await runStudio(timeline, call, { reuse: opts.reuse, ...(opts.page ? { page: opts.page } : {}), ...(until !== undefined ? { until } : {}), ...(opts.series ? { series: opts.series } : {}), ...(opts.known?.length ? { known: opts.known } : {}) });
   if (degraded) console.warn(`[studio] degraded: the director and camera (or every role) fell back for "${timeline.title.slice(0, 60)}"; the staging is code-made`);
   return { timeline: staged, notes, ok: ok && !degraded && !!call };
 }

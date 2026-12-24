@@ -88,7 +88,7 @@ function lump(part: Part, rest: Frame, boneAt: (n: string) => number, look: Look
 }
 
 /**
- * What clothes cover is not modelled (new reels): a knee that bends inside a trouser leg, or a waist under a shirt, would
+ * What clothes cover is not modelled: a knee that bends inside a trouser leg, or a waist under a shirt, would
  * come through it. A point of skin is covered when straight out of it there is cloth; a ring more than what is left bare
  * stays, a little drawn in, so that nobody looks into an empty sleeve. An arm is covered by its own sleeve only: it is
  * modelled hanging beside the shirt, and is somewhere else a moment later.
@@ -119,7 +119,7 @@ function undressed(ls: Lump[]): Lump[] {
 }
 
 /**
- * Cloth over cloth (new reels). A long shirt is cut round the trunk and the trousers under it round the hips, which are
+ * Cloth over cloth. A long shirt is cut round the trunk and the trousers under it round the hips, which are
  * wider: the shirt is let out over them, tapering into the waist, or the waistband shows through it in rags. And a tie
  * follows the chest it hangs on instead of going straight through it.
  */

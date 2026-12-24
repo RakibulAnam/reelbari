@@ -4,10 +4,10 @@
  * below and no hole; one place is one set; people face whom they mean; palms are on the grips; clothes hide what is under
  * them; a phone's share of triangles; the same frame twice, in any order, is the same frame.
  */
-import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import type { CamView } from "../src/remotion/stage/cam";
 import type { SceneTimeline } from "../src/remotion/schema";
+import { story } from "./fixtures/reels";
 import type { WorldSurface } from "../src/remotion/world/types";
 
 (globalThis as unknown as { document: unknown }).document = { createElement: () => ({ getContext: () => new Proxy({}, { get: (_, k) => (k === "measureText" ? () => ({ width: 100 }) : k === "canvas" ? {} : () => ({ addColorStop() {}, data: new Uint8ClampedArray(4) })), set: () => true }), addEventListener() {} }) };
@@ -18,13 +18,12 @@ type Hit = { sky: boolean; y: number; d: number };
 async function main() {
   const [{ computeTimelineMeta }, { shotFrame }, { project }, { modelled }, { clay }, { retro }, S, N, { noise }, { heightAt }, { figure3, layered }, { recipesOf, bodyOf }, { rank }] = await Promise.all([import("../src/remotion/meta"), import("../src/remotion/stage/shotframe"), import("../src/remotion/stage/camera3"), import("../src/remotion/stage3d/world3"), import("../src/remotion/stage3d/clay/look"), import("../src/remotion/stage3d/retro/look"), import("../src/remotion/stage3d/space3"), import("../src/remotion/stage3d/surface3"), import("../src/remotion/stage3d/clay/look"), import("../src/remotion/world/surface"), import("../src/remotion/stage3d/body3"), import("../src/remotion/recipe"), import("../src/remotion/stage3d/fit")]);
 
-  // ── the lens: three.js and `project` agree to a tenth of a pixel, leaning, off centre, and for an old reel's crop
+  // ── the lens: three.js and `project` agree to a tenth of a pixel, leaning, off centre
   const cam = new THREE.PerspectiveCamera(), v = new THREE.Vector3();
   for (const c of [[0, 0, 0, 540, 960], [38, 4, 0, 540, 960], [-75, 2, 6, 400, 1100], [20, 78, -9, 540, 960], [140, -14, 12, 700, 700]]) {
     const e = { kind: "lens" as const, eye: [3, 4, -12] as [number, number, number], yaw: c[0], pitch: c[1], roll: c[2], f: 2600, cx: c[3], cy: c[4] }; S.aim(cam, e); cam.updateMatrixWorld(true);
     for (let i = 0; i < 40; i++) { const p: [number, number, number] = [Math.sin(i * 7.1) * 14, 4 + Math.cos(i * 3.3) * 6, -12 + Math.sin(i * 1.7 + 2) * 20], q = project(e, p); if (q.z < 1) continue; v.set(...p).project(cam); const x = (v.x + 1) * 540, y = (1 - v.y) * 960; ok(Math.hypot(x - q.x, y - q.y) < 0.1 + 1e-5 * Math.hypot(q.x, q.y), `the lens at yaw ${c[0]}, pitch ${c[1]}, roll ${c[2]}: point ${i} is ${Math.hypot(x - q.x, y - q.y).toFixed(2)} px off`); }
   }
-  for (const c of [{ s: 1, tx: 0, ty: 0 }, { s: 1.7, tx: -300, ty: -620 }]) { S.aim(cam, S.eyeOf(c)); cam.updateMatrixWorld(true); for (const [x, y, d] of [[200, 1500, 28], [900, 700, 40], [540, 1850, 12]]) { v.set(...S.at(x, y, d)).project(cam); ok(Math.hypot((v.x + 1) * 540 - (x * c.s + c.tx), (1 - v.y) * 960 - (y * c.s + c.ty)) < 0.1, `an old reel's crop ${c.s} seen as a lens`); } }
 
   // ── thumb dents in one go: the clay's own noise, and its true slope
   for (let i = 0; i < 300; i++) { const x = Math.sin(i * 1.3) * 9, y = Math.cos(i * 2.1) * 7, z = Math.sin(i * 0.7) * 5; ok(N.slopeNoise(x, y, z) === noise(x, y, z), `noise at point ${i}`); }
@@ -38,7 +37,7 @@ async function main() {
   // ── thirteen set-ups in three places
   const UPS: [string, number, number, number, number][] = [["front", 0, 2, 34, 0.55], ["three", 32, 4, 32, 0.6], ["shoulder", 40, 4, 30, 0.55], ["left", -34, 3, 32, 0.6], ["profile", 75, 2, 30, 0.6], ["low", 18, -12, 40, 0.6], ["high", 24, 30, 36, 0.45], ["top", 0, 75, 38, 0.4], ["close", 22, 2, 26, 1.2], ["wide", -20, 8, 40, 0.3], ["behind", 150, 8, 36, 0.32], ["far side", 75, 6, 34, 0.24], ["far left", -75, 6, 34, 0.24]];
   const load = (file: string, up?: (typeof UPS)[number], tpl?: string) => {
-    const t = JSON.parse(readFileSync(`scripts/fixtures/oldreels/${file}.timeline.json`, "utf8")) as SceneTimeline & { gen?: number }; t.gen = 2; if (tpl) t.template = tpl as never;
+    const t = story(file); if (tpl) t.template = tpl as never;
     if (up) for (const s of t.staging!.shots) for (const c of s.cam ?? []) { const who = c.on && s.actors?.[c.on] ? c.on : Object.keys(s.actors ?? {})[0]; if (!who) continue; c.cut = true; (c as { lens?: CamView }).lens = { setup: up[0], why: "talk", frame: [who], yaw: up[1], pitch: up[2], fov: up[3], share: up[4] }; }
     return t;
   };
@@ -81,11 +80,11 @@ async function main() {
     ok(me.length >= 2 && best < 0.75, `${file}: a palm is ${best.toFixed(2)} from its grip`);
   }
 
-  // ── what clothes cover is not modelled in a new reel, and an old one keeps every point
-  { const t = load("clay-kitchen-sit"), count = (gen: 1 | 2) => [...recipesOf({ ...t, gen } as never).values()].map((r) => figure3(r, clay)).reduce((s, f) => s + f.meshes.reduce((q, m) => q + (m.geometry.index?.count ?? 0) / 3, 0), 0), had = count(1), now = count(2); ok(had > 0 && now < had * 1.4, `bodies: ${now} triangles, ${had} in an old reel`); }
+  // ── what clothes cover is not modelled: a dressed body of the style is hardly heavier than the plain recipe it is folded from
+  { const { template: _, ...t } = load("clay-kitchen-sit"), count = (x: object) => [...recipesOf(x as never).values()].map((r) => figure3(r, clay)).reduce((s, f) => s + f.meshes.reduce((q, m) => q + (m.geometry.index?.count ?? 0) / 3, 0), 0), had = count(t), now = count({ ...t, template: "clay" }); ok(had > 0 && now < had * 1.4, `bodies: ${now} triangles, ${had} from the plain recipes`); }
 
   // ── a bare arm is there from the elbow to the wrist, however close beside a shirt it hangs when it is modelled
-  for (const file of ["clay-kitchen-sit", "comic-office-drop"]) for (const look of [clay, retro]) for (const [who, r0] of recipesOf({ ...load(file), template: look.id, gen: 2 } as never)) for (const plump of [0, 1]) {
+  for (const file of ["clay-kitchen-sit", "comic-office-drop"]) for (const look of [clay, retro]) for (const [who, r0] of recipesOf({ ...load(file), template: look.id } as never)) for (const plump of [0, 1]) {
     const r = { ...r0, garments: [{ what: "t-shirt", slot: "top", shape: "fitted", color: "#2f7fbf", pattern: "none", length: 0.4, flare: 0.15, parts: [] }, { what: "shorts", slot: "bottom", shape: "fitted", color: "#e0d8c4", pattern: "none", length: 0.3, flare: 0.15, parts: [] }], ...(plump ? { height: 0.6, torso: { ...r0.torso, shape: "barrel", width: 0.32, depth: 0.3, belly: 0.42 } } : {}) } as typeof r0, b = bodyOf(r), f = figure3(r, look);
     for (const l of b.limbs) if (l.use === "arm" && l.kind === "arm") { const thirds = [0, 0, 0]; for (const m of f.meshes) { const g = m.geometry, j = m.skeleton.bones.findIndex((q) => q.name === `${l.id}.1`), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), pos = g.getAttribute("position"), inv = m.skeleton.boneInverses[j], q = new THREE.Vector3(); if (j < 0 || !g.index) continue; for (let i = 0; i < g.index.count; i++) { const a = g.index.getX(i); if (si.getX(a) !== j || sw.getX(a) < 0.5) continue; const u = q.fromBufferAttribute(pos, a).applyMatrix4(inv).y / l.seg[1]; if (u >= 0 && u < 1) thirds[Math.floor(u * 3)]++; } }
       ok(thirds.every((k) => k >= 12), `${look.id} ${who}${plump ? " as a plump child" : ""}: the ${l.id} below the elbow has ${thirds.join(", ")} points in its three thirds`); }
@@ -93,7 +92,7 @@ async function main() {
 
   // ── a long shirt lies outside the trousers under it, at every height (from inside, straight out, cloth of the shirt comes last)
   { const hip = (l: { rank: number; x: number }[], y: number) => { const s = [...l].sort((a, b) => a.rank - b.rank); let i = 0; while (i < s.length - 2 && s[i + 1].rank < y) i++; const k = Math.max(0, Math.min(1, (y - s[i].rank) / (s[i + 1].rank - s[i].rank || 1))); return s[i].x + (s[i + 1].x - s[i].x) * k; }; let seen = 0;
-    for (const file of ["clay-kitchen-sit", "comic-office-drop"]) for (const look of [clay, retro]) for (const r of recipesOf({ ...load(file), template: look.id, gen: 2 } as never).values()) {
+    for (const file of ["clay-kitchen-sit", "comic-office-drop"]) for (const look of [clay, retro]) for (const r of recipesOf({ ...load(file), template: look.id } as never).values()) {
       const b = bodyOf(r), parts = layered(b, look.tailor ? look.tailor(b) : b.parts), rows = (p: (typeof parts)[number]) => (p.shape.kind === "loft" ? p.shape.rings.map((q) => ({ rank: rank(b, q), x: Math.abs(q.cx ?? 0) + q.rx })) : []), hips = parts.filter((p) => p.what === "leg-cloth" && p.shape.kind === "loft" && p.shape.rings.every((q) => /^s/.test(q.bone)));
       for (const p of parts) if (p.what === "garment" && p.group === "torso" && p.shape.kind === "loft" && !p.shape.rings.some((q) => q.arc)) { const g = rows(p); if (Math.min(...g.map((q) => q.rank)) > -0.2) continue; for (const h of hips) for (const q of rows(h)) { seen++; ok(q.x < hip(g, q.rank), `${look.id} ${file} ${r.says?.slice(0, 20) ?? ""}: trousers through the shirt at ${q.rank.toFixed(2)}`); } }
     } ok(seen > 20, `only ${seen} heights of a shirt over trousers looked at`); }

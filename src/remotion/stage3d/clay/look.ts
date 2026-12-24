@@ -117,7 +117,7 @@ function light(): Rig3 {
 
 const hsl = { h: 0, s: 0, l: 0 }, T = new THREE.Color();
 export const clay: Look3 = {
-  id: "clay", poses: 12, round: { limb: 16, along: 3, small: 9 }, shapes: clayShapes, finish, material, light, tailor, stance,
+  id: "clay", round: { limb: 16, along: 3, small: 9 }, shapes: clayShapes, finish, material, light, tailor, stance,
   // plasticine is rich: a grey story colour gets some life, black and white stay just off black and white
   tint: (hex, what) => {
     T.set(hex).getHSL(hsl, THREE.SRGBColorSpace); let { s, l } = hsl; const { h } = hsl;

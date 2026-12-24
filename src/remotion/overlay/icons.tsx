@@ -10,10 +10,6 @@ export type IconProps = { name: string; fill?: string; ink?: string; line?: numb
 
 const sw = (ink: string, line: number) => ({ stroke: ink, strokeWidth: line, strokeLinejoin: "round" as const, strokeLinecap: "round" as const });
 
-export const ICON_NAMES = [
-  "plane", "boat", "launch", "bus", "train", "car", "rickshaw", "walk", "pin", "rain_cloud", "sun", "storm", "heart", "star", "coin", "alarm", "trophy",
-  "alpana", "crescent", "lantern", "kash", "dhak", "prodip", "minar", "krishnachura", "bunting", "kadam", "umbrella", "paper_boat", "pitha", "steam", "fish",
-] as const;
 
 export const Icon: React.FC<IconProps> = ({ name, fill = "#ff7a1a", ink = "#1d1b26", line = 5, accent = "#ffffff" }) => {
   const s = sw(ink, line);

@@ -132,7 +132,7 @@ for (const style of ["flat", "doodle", "stick"]) {
 }
 ok(renderToStaticMarkup(React.createElement("svg", null, React.createElement(CrowdLayer, { crowds: undefined, layout, frame: 0, dur: 10, fps: 30, seed: 1, style: "flat" }))) === "<svg></svg>", "no crowds, nothing drawn");
 
-// ───────────── formations in metres (new reels) ─────────────
+// ───────────── formations in metres ─────────────
 {
   const F = (o: Partial<Formation> = {}): Formation => ({ id: "f", of: "fans", n: 160, shape: "scatter", area: [-7, -14, 7, -2], faces: "camera", does: [{ t: 0.1, act: "cheer", from: "left" }], vary: 2, ...o }), full = { real: 14, cards: 40 }, phone = { real: 8, cards: 20 }, M = (sec: number, crowd = full, more = {}) => ({ sec, dur: 5, seed: 3, crowd, ...more });
   for (const shape of ["rows", "ring", "column", "wedge", "queue", "school", "scatter", "stream", "tiers"] as const) for (const [name, cap] of [["full", full], ["phone", phone]] as const) for (const n of [1, 12, 300, 5000]) {

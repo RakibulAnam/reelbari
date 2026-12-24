@@ -11,6 +11,7 @@ import { rowOrNull } from "@/lib/supabase/row";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readJson } from "@/lib/body";
+import { MADE_BEFORE, madeBefore } from "@/lib/made";
 import { SceneTimelineSchema, type SceneTimeline } from "@/remotion/schema";
 
 export const runtime = "nodejs";
@@ -54,6 +55,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     for (let i = 0; i < 4; i++) {
       const { project } = await loadOwned(id);
       if (project.stage === "script" && project.charge) throw new HttpError(409, ALREADY_REEL);
+      if (madeBefore(project.timeline)) throw new HttpError(409, MADE_BEFORE);
       const prev = SceneTimelineSchema.safeParse(project.timeline);
       const checked = checkEdit(prev.success ? prev.data : null, parsed.data);
       if (!checked.ok) throw new HttpError(400, checked.error);

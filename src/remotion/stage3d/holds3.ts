@@ -7,7 +7,7 @@ import { D0, METRE } from "./space3";
 import { EAVE, knobsAt } from "../stage/holds";
 
 /**
- * What carries people, as forms of the look (new reels): the rock, the ladder, the rope, the edge, the deck with its rail, the board
+ * What carries people, as forms of the look: the rock, the ladder, the rope, the edge, the deck with its rail, the board
  * under a surfer, and the flood that comes down a street. The same numbers of the world block as the 2D styles draw
  * (stage/holds.tsx), so a hand is on the rock it holds. Seas, breakers, dunes, slopes and stairs are nets: surface3.ts.
  */

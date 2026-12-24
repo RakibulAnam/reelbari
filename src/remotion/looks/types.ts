@@ -36,10 +36,6 @@ export type StyleLook = {
   hand: HandKey;
   /** 2D: props and creatures go through this style's own `paint` (stage/styles/<id>.tsx) instead of the flat painted look */
   ownPaint: boolean;
-  /** its sample reel: the style whose story it borrows (itself for one written in samples.ts), or `sample` below */
-  sampleOf: TemplateId;
-  /** a sample timeline of its own (raw SceneTimeline JSON; `template` is filled in) */
-  sample?: Record<string, unknown>;
   /** its name and what people read about it when they choose */
   info: { name: string; nameBn: string; description: string; bestFor: string };
   shelf: { color: string; tags: string[] };
@@ -59,4 +55,4 @@ export type StyleLook = {
 /** what a picture can be drawn in: an art style, or the neutral pen (plain.ts), which nobody chooses */
 export type DrawStyle = TemplateId | "plain";
 /** what the drawing code reads of either */
-export type DrawLook = Omit<StyleLook, "id" | "info" | "shelf" | "suits" | "starters" | "sampleOf" | "sample"> & { id: DrawStyle };
+export type DrawLook = Omit<StyleLook, "id" | "info" | "shelf" | "suits" | "starters"> & { id: DrawStyle };

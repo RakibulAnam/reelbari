@@ -166,12 +166,12 @@ const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.
     }
   }
 
-  // ── a new reel, in every style: what the story turns on is in the picture as the lens has it, not only on the stage
+  // ── a reel in every style: what the story turns on is in the picture as the lens has it, not only on the stage
   {
     const { shotFrame } = await import("../src/remotion/stage/shotframe"), { computeTimelineMeta } = await import("../src/remotion/utils"), { artStyle } = await import("../src/remotion/stage/styles/registry"), { heard } = await import("../src/lib/studio/finish"), { DIRECTORS } = await import("../src/lib/looks/direction"); let looked = 0;
     for (const style of Object.keys(DIRECTORS) as SceneTimeline["template"][]) for (const s of STORIES.filter((x) => (!only || x.name === only) && ["cng", "bus", "chase", "swap"].includes(x.name))) {
-      let plans = 0; heard.plan = () => { plans++; }; const t = (await runStudio({ ...timelineOf(s), template: style }, null, { gen: 2, budgetMs: 20000 })).timeline, st = t.staging as unknown as { shots: { actors: Record<string, Key[]>; actions?: { t: number; kind: string; who?: string; to?: string; thing?: string }[]; travel?: unknown }[] }, meta = computeTimelineMeta(t, null); delete heard.plan;
-      ok(t.gen === 2 && plans > 0 && plans <= 3, `${style} ${s.name}: a new reel, planned (${plans} times)`); let from = 0;
+      let plans = 0; heard.plan = () => { plans++; }; const t = (await runStudio({ ...timelineOf(s), template: style }, null, { budgetMs: 20000 })).timeline, st = t.staging as unknown as { shots: { actors: Record<string, Key[]>; actions?: { t: number; kind: string; who?: string; to?: string; thing?: string }[]; travel?: unknown }[] }, meta = computeTimelineMeta(t, null); delete heard.plan;
+      ok(t.gen === 2 && plans > 0 && plans <= 3, `${style} ${s.name}: planned (${plans} times)`); let from = 0;
       st.shots.forEach((sh, i) => {
         const dur = meta.sceneFrames[i], tag = `${style} ${s.name} shot ${i + 1}`, at = (u: number) => { const q = shotFrame(t, t.scenes[i], i, Math.max(0, Math.min(dur - 1, Math.round(u * dur))), dur, from, artStyle(t.template).head); looked++; return q; }, seenBy = (q: ReturnType<typeof at>) => q.lens?.pic.faces ?? q.faces;
         const sees = (q: ReturnType<typeof at>, who: string) => seenBy(q).some((f) => f.who === who && f.x > 0 && f.x < 1080 && f.y > 0 && f.y < 1920);
@@ -185,7 +185,7 @@ const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.
         from += dur;
       });
     }
-    say.push(`new reels in seven styles: ${looked} looks through the lens`);
+    say.push(`reels in seven styles: ${looked} looks through the lens`);
   }
 
   // ── who surfs, climbs or hangs from a rope does it outdoors, nobody the world carries is taken out of a picture, and one wave is one wave
@@ -199,7 +199,7 @@ const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.
       { s: { name: "gym", lang: "en", people, scenes: [line("A climbing gym, indoors. Nina hangs from a rope in the gym. Sam watches."), line("", "sam")] }, id: null },
     ];
     for (const style of Object.keys(DIRECTORS) as SceneTimeline["template"][]) for (const { s, id } of outside) {
-      const st = (await runStudio({ ...timelineOf(s), template: style }, null, { gen: 2, budgetMs: 20000 })).timeline.staging as unknown as { sets: { place: string; recipe?: { id?: string } }[]; shots: { set?: number; cam?: { lens?: { setup?: string; stage?: { drop?: string[] } } }[]; world?: { supports?: { who: string; by: string }[]; surfaces?: { kind: string }[]; forces?: { kind: string }[] } }[] };
+      const st = (await runStudio({ ...timelineOf(s), template: style }, null, { budgetMs: 20000 })).timeline.staging as unknown as { sets: { place: string; recipe?: { id?: string } }[]; shots: { set?: number; cam?: { lens?: { setup?: string; stage?: { drop?: string[] } } }[]; world?: { supports?: { who: string; by: string }[]; surfaces?: { kind: string }[]; forces?: { kind: string }[] } }[] };
       st.shots.forEach((h, i) => {
         const tag = `${style} ${s.name} shot ${i + 1}`, set = st.sets[h.set ?? 0], borne = (h.world?.supports ?? []).filter((x) => x.by !== "feet").map((x) => x.who);
         ok(id ? set.place === "outdoor" && id.test(set.recipe?.id ?? "") : set.place === "room", `${tag}: ${id ? "outdoors" : "indoors"} (${set.place} ${set.recipe?.id})`);
@@ -230,7 +230,7 @@ const ok = (yes: boolean, what: string) => { if (yes) good++; else { bad++; say.
     { const w = goes("slope", ["A snowy mountain. Nina skis down the slope.", "Sam shouts.", "A cabin, inside. They sit by the fire."]); ok(rides(w[1], "nina") && w[1].surface?.kind === "slope" && !rides(w[2], "nina"), "she skis until they are inside"); }
     // ── a bus shelter is no bus, a kitchen has one cooker, and the world puts on people what they need in it
     type Made = { characters: { id: string; recipe?: { garments: { what: string }[] } }[]; builds?: { id: string; what: string; parts: { label?: string }[] }[]; staging: { sets: { recipe?: { id?: string }; pieces: { id: string }[] }[]; shots: { travel?: unknown; wears?: { who: string; kind: string; on: boolean }[] }[] } };
-    const make = async (name: string, scenes: Story["scenes"]) => (await runStudio({ ...timelineOf({ name, lang: "en", people, scenes }), template: "clay" }, null, { gen: 2, budgetMs: 20000 })).timeline as unknown as Made;
+    const make = async (name: string, scenes: Story["scenes"]) => (await runStudio({ ...timelineOf({ name, lang: "en", people, scenes }), template: "clay" }, null, { budgetMs: 20000 })).timeline as unknown as Made;
     const worn = (m: Made, i: number, who: string) => { const on = new Set<string>(); for (const h of m.staging.shots.slice(0, i + 1)) for (const k of h.wears ?? []) if (k.who === who) { if (k.on) on.add(k.kind); else on.delete(k.kind); } return [...on].sort().join(","); }, clothes = (m: Made, who: string) => (m.characters.find((c) => c.id === who)?.recipe?.garments ?? []).map((g) => g.what).join(", ");
     const stop = await make("shelter", [line("Evening, a street. Nina waits at the bus shelter. Sam stands beside her.")]); ok(!stop.staging.shots[0].travel, "waiting at a bus shelter is no bus ride");
     const ride = await make("bus", [line("Morning. Nina sits on the bus. Sam sits beside her on the bus.")]); ok(!!ride.staging.shots[0].travel, "sitting on the bus still is one");

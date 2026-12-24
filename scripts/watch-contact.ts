@@ -107,6 +107,8 @@ export const PAIRS: [Who, Who][] = [["tall", "child"], ["child", "tall"], ["stou
 const THINGS = [{ id: "letter", name: "letter", what: "a folded letter", height: 0.18, parts: [{ shape: "rect", x: 50, y: 50, w: 96, h: 70, color: "#f6eecb" }] }];
 /** what each scene of a pair is */
 export const DEEDS = ["hug", "hold hands", "help up", "feed", "whisper", "give", "phone to their ear", "phone to own ear", "touch their face"] as const;
+/** the whole stage in the picture: the gaps below are px of a body seen at this size */
+const FAR = { setup: "pair", why: "place", frame: [], yaw: 0, pitch: 0, fov: 32, share: 0.24 };
 export function pairReel(template: string, a: Who, b: Who): unknown {
   const two = (sa: object = {}, sb: object = {}) => ({ [a]: [{ t: 0, at: "@430,1610", face: 1, pose: "stand", hold: null, ...sa }], [b]: [{ t: 0, at: "@650,1610", face: -1, pose: "stand", hold: null, ...sb }] });
   const on = (target: string, part?: string, who: string = a) => [{ t: 0.15, d: 0.2, who, do: "reach", target, amount: 0, ...(part ? { part } : {}) }, { t: 0.35, d: 0.6, who, do: "hold", target, amount: 0, ...(part ? { part } : {}) }];
@@ -116,7 +118,7 @@ export function pairReel(template: string, a: Who, b: Who): unknown {
     give: { actors: two({ hold: "letter" }), steps: [...on(`${b}.front`), ...on(`${a}.front`, undefined, b)], actions: [{ t: 0.55, kind: "give", who: a, to: b, thing: "letter" }] },
     "phone to their ear": { actors: two({ hold: "phone" }), steps: on(`${b}.ear`) }, "phone to own ear": { actors: two({ hold: "phone" }), steps: on("self.ear") }, "touch their face": { actors: two(), steps: on(`${b}.cheek`) },
   };
-  return { template, language: "en", fps: 30, characters: [CAST[a], CAST[b]], things: THINGS, scenes: DEEDS.map(() => ({ voiceover: "", audioDurationSec: 2 })), staging: { sets: [{ place: "room", light: "day", wall: "#f3e3c8", floor: "#c9a27a", backdrop: "none", pieces: [{ id: "window", kind: "window", x: 50 }] }], shots: DEEDS.map((d) => ({ cam: [{ t: 0, size: "wide" }], ...deed[d] })) } };
+  return { template, language: "en", fps: 30, characters: [CAST[a], CAST[b]], things: THINGS, scenes: DEEDS.map(() => ({ voiceover: "", audioDurationSec: 2 })), staging: { sets: [{ place: "room", light: "day", wall: "#f3e3c8", floor: "#c9a27a", backdrop: "none", pieces: [{ id: "window", kind: "window", x: 50 }] }], shots: DEEDS.map((d) => ({ cam: [{ t: 0, size: "wide", lens: FAR }], ...deed[d] })) } };
 }
 
 // ───────────── many reels at once ─────────────

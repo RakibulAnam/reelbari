@@ -1,7 +1,7 @@
-import type { CamKey, Shot, Staging } from "../../remotion/stage/types";
+import type { Shot, Staging } from "../../remotion/stage/types";
 import { rng } from "../../remotion/stage/seed";
-import { HOOK_MOVES, LIGHT_PRESETS, NEAR, REROLL_ORDER, WEIGHTS, WINDOW, lightById, type Lever, type LightFamily } from "./data";
-import { hookOf, type ReelLook, type ShotLook } from "./signature";
+import { LIGHT_PRESETS, NEAR, REROLL_ORDER, WEIGHTS, WINDOW, lightById, type Lever, type LightFamily } from "./data";
+import type { ReelLook } from "./signature";
 
 /**
  * The picker (MASTER §4): compares a draft reel with the page's recent reels, finds what repeats too soon, and
@@ -24,12 +24,10 @@ export function lookDistance(a: ReelLook, b: ReelLook): number {
     + WEIGHTS.layout * (1 - jaccard(a.layout, b.layout)) + WEIGHTS.cast * (1 - jaccard(a.cast, b.cast));
 }
 
-export type HookPick = { size: CamKey["size"]; move: keyof typeof HOOK_MOVES; push: number };
-/** what the picker chose: a light preset per set, palettes best first (for the Art Director), and the hook framing */
+/** what the picker chose: a light preset per set, and palettes best first (for the Art Director) */
 export type Picks = {
   lights: (string | null)[];
   palettes: string[];
-  hook: HookPick | null;
 };
 export type Repeat = { rule: string; lever: Lever | null; fixed: boolean; note: string };
 export type Verdict = { picks: Picks; repeats: Repeat[]; nearest: { key: string; distance: number } | null; levers: Lever[] };
@@ -48,8 +46,6 @@ export type PickContext = {
   lockedSets?: Set<number>;
   /** the palettes this art style can paint, house look first */
   palettes?: string[];
-  /** the first shot's first framing and shot facts, for the hook re-roll */
-  hookShot?: { look: ShotLook; cam: Partial<CamKey> | undefined; setMotion: boolean } | null;
   /** a new version of a reel keeps its look: nothing is re-rolled, only reported */
   keep?: boolean;
   seed: number;
@@ -98,19 +94,6 @@ export function pickVariation(draft: ReelLook, memory: ReelLook[], ctx: PickCont
     repeats.push({ rule: "place+palette+light in 10", lever: "palette", fixed: false, note: `palette ${draft.palette} repeats a recent place and light; ${palettes[0]} would not (the Art Director picks before this point)` });
   }
 
-  // ── framer (lever 3): the hook (pov, size, move) never repeats in 10; a linked first shot is exempt
-  let hook: HookPick | null = null;
-  const hooks = new Set(last(WINDOW.hook).map((m) => m.hook).filter((h): h is string => !!h));
-  const hs = ctx.hookShot;
-  if (draft.hook && hooks.has(draft.hook) && hs && !hs.look.linked) {
-    if (ctx.keep) repeats.push({ rule: "hook in 10", lever: null, fixed: false, note: `the opening framing ${draft.hook} was used in the last ${WINDOW.hook} reels (kept: a new version keeps its look)` });
-    else {
-      hook = rerollHook(hs, hooks, ctx.seed);
-      levers.add("framer");
-      repeats.push({ rule: "hook in 10", lever: "framer", fixed: !!hook, note: hook ? `opening framing ${draft.hook} -> ${hookOf({ pov: hs.look.pov, size: hook.size, move: hook.move })}` : `the opening framing ${draft.hook} repeats and no other framing fits this shot` });
-    }
-  }
-
   // ── reported only: the levers that belong to other roles, and the tone and cast budgets
   const horrorPlaces = new Set(last(WINDOW.horrorPlace).filter((m) => m.horror).flatMap((m) => m.places));
   if (draft.horror && draft.places.some((p) => horrorPlaces.has(p))) {
@@ -133,7 +116,7 @@ export function pickVariation(draft: ReelLook, memory: ReelLook[], ctx: PickCont
   for (const m of recent) { const d = lookDistance(draft, m); if (!nearest || d < nearest.distance) nearest = { key: m.key, distance: Math.round(d * 1000) / 1000 }; }
   if (nearest && nearest.distance < NEAR) repeats.push({ rule: "near repeat", lever: null, fixed: false, note: `looks close to a recent reel (distance ${nearest.distance})` });
 
-  return { picks: { lights, palettes, hook }, repeats, nearest, levers: REROLL_ORDER.filter((l) => levers.has(l)) };
+  return { picks: { lights, palettes }, repeats, nearest, levers: REROLL_ORDER.filter((l) => levers.has(l)) };
 }
 
 /** how many reels ago a light was last used (memory length when never) */
@@ -151,47 +134,19 @@ function paletteScore(recent: ReelLook[], draft: ReelLook, palette: string): num
 }
 
 /**
- * A new opening framing that is not a recent hook. The move changes first (cheapest, keeps the composition), then
- * the size among the sizes this shot can take: an insert stays an insert (it is about a thing), a close-up needs
- * somebody to be close on, and a moving set keeps its move.
- */
-function rerollHook(hs: NonNullable<PickContext["hookShot"]>, hooks: Set<string>, seed: number): HookPick | null {
-  const { look, cam, setMotion } = hs;
-  const size = (look.size || "wide") as CamKey["size"];
-  const moves = rotate(Object.keys(HOOK_MOVES) as (keyof typeof HOOK_MOVES)[], seed + 7);
-  const sizes: CamKey["size"][] = size === "insert" || size === "two" ? [size] : rotate((cam?.on ? ["wide", "medium", "close"] : ["wide", "medium"]) as CamKey["size"][], seed + 11);
-  const tries: { size: CamKey["size"]; move: keyof typeof HOOK_MOVES }[] = [];
-  if (!setMotion) for (const m of moves) tries.push({ size, move: m });
-  for (const s of sizes) if (s !== size) for (const m of setMotion ? (["drift"] as const) : moves) tries.push({ size: s, move: m });
-  for (const t of tries) {
-    const mv = setMotion ? "set_motion" : t.move;
-    const key = hookOf({ pov: look.pov, size: t.size, move: mv });
-    if (key === hookOf(look) || hooks.has(key)) continue;
-    return { size: t.size, move: t.move, push: HOOK_MOVES[t.move] };
-  }
-  return null;
-}
-
-/**
  * Applies the live picks to a finished staging and returns a NEW staging (the input is not changed):
  *  - a set's light preset becomes `timeOfDay` on each of its shots that has none (linked shots too, so a replay
- *    matches its source); the default preset of a family writes nothing, so play.ts sees what it saw before;
- *  - the hook framing changes the first shot's first camera key (size and push only; who it is on stays).
+ *    matches its source); the default preset of a family writes nothing, so play.ts sees what it saw before.
+ * No camera key is touched: the reel is filmed after this.
  */
 export function applyPicks(staging: Staging, picks: Picks): { staging: Staging; changed: boolean } {
   const shots = Array.isArray(staging?.shots) ? staging.shots : [];
   let changed = false;
-  const next: Shot[] = shots.map((sh, i) => {
+  const next: Shot[] = shots.map((sh) => {
     let out = sh;
     const k = typeof sh?.set === "number" ? sh.set : 0;
     const preset = picks.lights[k] ? lightById(picks.lights[k]!) : undefined;
     if (preset && !preset.isDefault && sh && sh.timeOfDay === undefined) { out = { ...out, timeOfDay: preset.hour }; changed = true; }
-    if (i === 0 && picks.hook && Array.isArray(sh?.cam) && sh.cam.length) {
-      const [c0, ...rest] = sh.cam;
-      const size = picks.hook.size === "close" && !c0.on ? "medium" : picks.hook.size;
-      out = { ...out, cam: [{ ...c0, size, push: picks.hook.push }, ...rest] };
-      changed = true;
-    }
     return out;
   });
   return changed ? { staging: { ...staging, shots: next }, changed } : { staging, changed };

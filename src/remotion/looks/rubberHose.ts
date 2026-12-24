@@ -9,7 +9,6 @@ export const rubberHose: StyleLook = {
   threeD: false,
   hand: "flat",
   ownPaint: true,
-  sampleOf: "rubberHose",
   info: {
     name: "Rubber Hose",
     nameBn: "রাবার হোস",

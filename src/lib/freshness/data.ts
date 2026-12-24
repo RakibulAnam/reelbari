@@ -1,7 +1,7 @@
 import type { Palette } from "../studio/palettes";
 
 /**
- * The freshness engine's data (MASTER §4, 08 §4.1 and §4.4): light presets, extra palettes, hook framings, the
+ * The freshness engine's data (MASTER §4, 08 §4.1 and §4.4): light presets, extra palettes, the
  * distance weights, the rule windows and the fixed re-roll order. Data only, so tuning freshness never means
  * touching the picker.
  */
@@ -63,21 +63,12 @@ export const EXTRA_PALETTES: (Palette & { ready: boolean })[] = [
   { id: "rickshaw-neon", note: "rickshaw art: neon pink, cyan, lime, chrome", walls: "vivid", clothes: ["#ff2e88", "#00c2d1", "#9be22d", "#ffd21f", "#8a3ffc", "#ff6b1a"], bottoms: BOTTOMS, accent: "#ff2e88", ready: false },
 ];
 
-/** Hook framings the re-roll may try, in order. The engine's own sizes; a move is how the camera drifts. */
-export const HOOK_SIZES = ["wide", "medium", "close", "two", "insert"] as const;
-/**
- * Camera moves as the viewer feels them, from CamKey.push: none written is the engine's slow drift (0.05);
- * 0 holds still; a strong push is a felt push-in. A set that moves (`setMotion`) counts as a move (MASTER §4).
- */
-export const HOOK_MOVES = { static: 0, drift: 0.05, push: 0.15 } as const;
-export type HookMove = keyof typeof HOOK_MOVES | "set_motion" | string;
-
 /** Distance weights over the last 30 reels (MASTER §4): what a viewer notices first weighs most. */
 export const WEIGHTS = { paletteLight: 0.3, props: 0.25, camera: 0.2, layout: 0.15, cast: 0.1 } as const;
 
 /** How many reels each rule looks back over (MASTER §4). */
 export const WINDOW = {
-  memory: 30, hook: 10, placePaletteLight: 10, horrorPlace: 10, lightPreset: 5, castLooks: 30,
+  memory: 30, placePaletteLight: 10, horrorPlace: 10, lightPreset: 5, castLooks: 30,
   intensity3: 10, intensity3Max: 3, spookyHorror: 10, spookyHorrorMax: 4, format: 2,
 } as const;
 /** below this distance from a recent reel, the reel is reported as a near repeat */
@@ -90,4 +81,3 @@ export const NEAR = 0.25;
  */
 export const REROLL_ORDER = ["light", "palette", "framer", "dressing", "crowd", "module", "place"] as const;
 export type Lever = (typeof REROLL_ORDER)[number];
-export const LIVE_LEVERS: Lever[] = ["light", "framer"];

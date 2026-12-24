@@ -45,7 +45,7 @@ export type ReelLook = {
   layout: string[];
   /** looks of the cast that is not canon (canon looks are meant to repeat) */
   cast: string[];
-  /** a new reel: what its director used, so that the page's next reel in this style is another film (studio/shots/cost.ts) */
+  /** what its director used, so that the page's next reel in this style is another film (studio/shots/cost.ts) */
   print?: Fingerprint;
 };
 

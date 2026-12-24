@@ -6,7 +6,6 @@ export const lightShadow: StyleLook = {
   threeD: false,
   hand: "flat",
   ownPaint: true,
-  sampleOf: "lightShadow",
   info: {
     name: "Light and Shadow",
     nameBn: "আলো-ছায়া",

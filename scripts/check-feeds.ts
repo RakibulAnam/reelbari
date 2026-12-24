@@ -2,7 +2,7 @@
  * Checks the feed layer (MASTER item 31, A3: feeds, show-in-show with talk show and projector, CCTV grid, panels):
  *  - the lenient readers never throw on junk, repair what they can, keep to the budgets (2 feeds, 6 panels, 9 tiles)
  *    and resolve shot references (index, id, "scene 3", inline sub-shots);
- *  - old reels: every fixture and sample timeline gets no plan at all, and FeedShot hands their picture back
+ *  - reels without a feed: every fixture and sample timeline gets no plan at all, and FeedShot hands their picture back
  *    untouched (the same markup as the bare stage);
  *  - comic page geometry (2..6 panels inside the page, in reading order), split layouts, CCTV tile rects;
  *  - the real stage draws every demo shot through the feed layer in every 2D style (server markup), and an inner
@@ -99,7 +99,7 @@ ok(revealTimes({ panels: [{ src: {} }, { src: {} }, { src: {} }, { src: {}, at: 
 for (const l of ["split_h", "split_v", "grid3", "pip"] as const) ok(splitRects(l, l === "grid3" ? 3 : 2).every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= 1080.5 && r.y + r.h <= 1920.5), `split layout ${l} stays in the frame`);
 ok(gridRects(3, 9, 1080, 1500, 150, 8).every((r) => r.x + r.w <= 1080.5 && r.y + r.h <= 1500.5 && r.w > 300), "CCTV 3x3 tiles fit the console");
 
-// ───────────── 3. old reels: no plan, untouched picture ─────────────
+// ───────────── 3. reels without a feed: no plan, untouched picture ─────────────
 const I = Internals as unknown as Record<string, React.Context<unknown>> & { VideoProvider: React.FC<{ children: React.ReactNode }> };
 const wrap = (ctx: React.Context<unknown>, value: unknown, el: React.ReactElement) => React.createElement(ctx.Provider, { value }, el);
 const comp = { id: "feeds", width: 1080, height: 1920, fps: 30, durationInFrames: 100000, defaultProps: {}, component: () => null };
@@ -110,10 +110,10 @@ const startsOf = (t: SceneTimeline) => { const m = computeTimelineMeta(t, null);
 const stage = (t: SceneTimeline, i: number, dur: number, from: number, total: number) => React.createElement(StageScene, { scene: t.scenes[i], index: i, timeline: t, durationInFrames: dur, from, totalFrames: total });
 {
   const files = ["scripts/fixtures/ghost-story.json", "scripts/fixtures/money-tree-story.json", "scripts/fixtures/padma-explainer.json", ...fs.readdirSync("scripts/fixtures/showcase").map((f) => `scripts/fixtures/showcase/${f}`)];
-  const olds: SceneTimeline[] = [...Object.values(SAMPLE_TIMELINES as Record<string, SceneTimeline>)];
-  for (const f of files) { const r = safe(() => SceneTimelineSchema.parse(JSON.parse(fs.readFileSync(f, "utf8")))); if (!(r instanceof Error)) olds.push(r); }
+  const plains: SceneTimeline[] = [...Object.values(SAMPLE_TIMELINES as Record<string, SceneTimeline>)];
+  for (const f of files) { const r = safe(() => SceneTimelineSchema.parse(JSON.parse(fs.readFileSync(f, "utf8")))); if (!(r instanceof Error)) plains.push(r); }
   let none = true, same = true, checked = 0;
-  for (const t0 of olds) {
+  for (const t0 of plains) {
     const t = ensureStaging(t0);
     if (feedPlansOf(t).plans.some((p) => p !== null)) none = false;
     if (isThreeD(t.template) || checked >= 6) continue;
@@ -123,8 +123,8 @@ const stage = (t: SceneTimeline, i: number, dur: number, from: number, total: nu
     if (a instanceof Error || b instanceof Error || a !== b) same = false;
     checked++;
   }
-  ok(none && olds.length >= 5, `old reels (${olds.length}) have no feed plan`);
-  ok(same && checked > 0, `old reels draw exactly the same through FeedShot (${checked} checked)`);
+  ok(none && plains.length >= 5, `reels without a feed (${plains.length}) have no feed plan`);
+  ok(same && checked > 0, `they draw exactly the same through FeedShot (${checked} checked)`);
 }
 
 // ───────────── 4. the demo reel through the real stage ─────────────

@@ -14,7 +14,7 @@ import { noise } from "../stage/seed";
  *
  * camera2.ts is not edited here: the wiring agent reads `mountPostAt` / `mountZoom` for a shot whose camera key has
  * `mount.preset` (or a POV that implies one, `mountForPov`) and sums the post with the move's (`addPost`).
- * Nothing throws; an unknown preset is null (no mount behaviour) and old reels are unchanged.
+ * Nothing throws; an unknown preset is null (no mount behaviour).
  */
 
 export const MOUNT_KINDS = ["handheld_phone", "tripod", "car_mount", "helmet", "drone", "selfie_stick"] as const;
@@ -176,5 +176,3 @@ export function addPost(a: CamPost | null | undefined, b: CamPost | null | undef
   return { dx, dy, roll, scale: coverFor(roll) * (1 + 2 * Math.max(Math.abs(dx) / W, Math.abs(dy) / H)), blur: Math.max(x.blur, y.blur), blurDir: x.blur >= y.blur ? x.blurDir : y.blurDir };
 }
 
-/** one line per mount for a director prompt */
-export const MOUNT_PROMPT = MOUNT_KINDS.map((k) => `${k}: ${MOUNTS[k].says}`).join("; ");

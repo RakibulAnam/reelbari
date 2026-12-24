@@ -11,8 +11,8 @@ import { FLOOR, H, W } from "../stage/catalog";
  * eye; anything at that depth that is `u` units big is `u * F / depth` stage px big. So `at(x, y, d)` is exactly under
  * the stage point (x, y) whatever `d` is, and `d` only decides what covers what and where shadows fall.
  *
- * Units: 100 stage px on the furniture row (FLOOR + 222) are 1. The stage's camera {s, tx, ty} is only a crop of this
- * picture (`crop`), which is why a far backdrop can be drawn once and moved about like a photograph.
+ * Units: 100 stage px on the furniture row (FLOOR + 222) are 1. A flat crop {s, tx, ty} is this
+ * eye through a shifted window (`eyeOf`).
  */
 export const HORIZON = 400;
 export const F = 3000;
@@ -34,24 +34,14 @@ export const at = (x: number, y: number, d: number): [number, number, number] =>
 export function stand(o: THREE.Object3D, x: number, y: number, d: number, k = 1): THREE.Object3D {
   const p = at(x, y, d); o.position.set(p[0], p[1], p[2]); o.scale.setScalar(k * 100 * pxAt(d)); return o;
 }
-export type Crop = { s: number; tx: number; ty: number };
-/** the part of the stage the camera shows, as the window the picture is taken through; `margin` px more all round */
-export function crop(cam: THREE.PerspectiveCamera, v: Crop, margin = 0): void {
-  const near = 4, far = 400, n = near / F;
-  const x0 = (-v.tx - margin) / v.s, x1 = (W - v.tx + margin) / v.s, y0 = (-v.ty - margin) / v.s, y1 = (H - v.ty + margin) / v.s;
-  cam.position.set(0, EYE, 0); cam.rotation.set(0, 0, 0); cam.updateMatrixWorld(true);
-  cam.projectionMatrix.makePerspective((x0 - W / 2) * n, (x1 - W / 2) * n, (HORIZON - y0) * n, (HORIZON - y1) * n, near, far);
-  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-}
-
-// ───────────── a camera that stands somewhere (new reels) ─────────────
+// ───────────── a camera that stands somewhere ─────────────
 /** one metre in room units (the stage's own number: stage/room.ts) */
 export { METRE } from "../stage/room";
 export type Eye = Extract<Cam, { kind: "lens" }>;
 const RAD = Math.PI / 180;
-/** any camera of the stage as an eye with a lens; the old crop is one that looks straight on through a shifted window */
-export function eyeOf(c: Cam | Crop): Eye {
-  if ("kind" in c && c.kind === "lens") return c;
+/** any camera of the stage as an eye with a lens; a crop is one that looks straight on through a shifted window */
+export function eyeOf(c: Cam): Eye {
+  if (c.kind === "lens") return c;
   return { kind: "lens", eye: [0, EYE, 0], yaw: 0, pitch: 0, roll: 0, f: F * c.s, cx: (W / 2) * c.s + c.tx, cy: HORIZON * c.s + c.ty };
 }
 /** The same camera for three.js as stage/camera3.ts `project` has it, so words and picture cannot part: check-solid.ts holds the two together. `near`: things closer than this are cut off */

@@ -1,12 +1,11 @@
 import type { CamMoveKind } from "../../remotion/stage/camera2";
 import type { Intensity, Register, TypeTrack } from "../../remotion/stage/types";
-import type { TransitionKind as Transition } from "../../remotion/transitions/plan";
 import type { MusicMood } from "../sound/music";
 
 /**
  * What a FORMAT is (MASTER §2.5, 06 §6, AUDIT-3): the whole-video template a reel is made in. A chat story, a music
  * video and a recipe are different things to watch even with the same cast and place, because each has its own
- * rhythm (shot lengths, where the cuts fall), its own grammar (which shot sizes and moves, which transitions), its own
+ * rhythm (shot lengths, where the cuts fall), its own grammar (which shot sizes and moves), its own
  * sound (narrator over a bed, a song the cuts follow, no music at all) and its own way of putting words on screen.
  *
  * A format record is data, never code: the Director reads its guidance, the planner reads its beats and pacing, the
@@ -84,10 +83,9 @@ export type BeatSlot = {
   /** share of the reel's length (the slots of a format add to 1) */
   share: number;
   label: Words;
-  /** preferred shot sizes, camera moves and the way in, first is the default */
+  /** preferred shot sizes and camera moves, first is the default */
   sizes: ShotSize[];
   moves: CamMoveKind[];
-  transitionIn: Transition;
   /** a screen kit this slot usually cuts to */
   screen?: FormatScreen;
   /** a panel layout this slot usually uses (A-4) */
@@ -145,7 +143,6 @@ export type FormatRecord = {
   grammar: {
     sizes: ShotSize[];
     moves: CamMoveKind[];
-    transitions: Transition[];
     /** points of view the format uses (06 §2): third, fp, phone, vlog, cctv, found, memory ... */
     povs: string[];
     /** what the format never does, said plainly for the Director */

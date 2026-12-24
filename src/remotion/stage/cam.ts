@@ -46,7 +46,7 @@ export type CamView = {
 };
 /** a camera that has been solved for one frame */
 export type Cam =
-  /** old reels and flat pages: x*s+tx, y*s+ty */
+  /** flat pages: x*s+tx, y*s+ty */
   | { kind: "crop"; s: number; tx: number; ty: number }
   /** f in px of a 1920 high picture */
   | { kind: "lens"; eye: P3; yaw: number; pitch: number; roll: number; f: number; cx: number; cy: number };

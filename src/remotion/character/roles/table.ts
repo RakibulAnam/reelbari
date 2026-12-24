@@ -305,5 +305,4 @@ export const ROLES: Role[] = [
     idle: ["look_around"], actions: ["salute"], voice: "calm_adult", genders: ["male", "female"], respect: ["no_insignia", "adult_only"], tags: ["space"], says: "a white suit with no flag; the glass helmet goes on where there is no air" }),
 ];
 
-export const ROLE_IDS = ROLES.map((r) => r.id);
 export const ROLE_BY_ID: Record<string, Role> = Object.fromEntries(ROLES.map((r) => [r.id, r]));

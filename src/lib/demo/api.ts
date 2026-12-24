@@ -21,6 +21,7 @@ import { dropDemoJobs } from "../jobs/store";
 import { MAX_REWRITES, rewriteInput } from "../script";
 import { ALREADY_REEL, saveDraft } from "../draft-save";
 import { anotherAsk, linkStock, StockBody, storyFor } from "../stock";
+import { MADE_BEFORE, madeBefore } from "../made";
 import { NOT_MADE, REEL_BUSY, settle, VERSION_GONE, versionsView } from "../versions";
 import { wait } from "./index";
 import { newId, now, read, tx, type DemoProject, type DemoRender } from "./store";
@@ -131,6 +132,7 @@ export const demoPatchProject = guard(async (req: Request, id: string) => {
   const project = ownProject(u.id, id);
   // paid for and being made into a reel: the script stays the one that was approved
   if (project.stage === "script" && project.charge) return err(409, ALREADY_REEL);
+  if (madeBefore(project.timeline)) return err(409, MADE_BEFORE);
   const prev = SceneTimelineSchema.safeParse(project.timeline);
   const checked = checkEdit(prev.success ? prev.data : null, parsed.data);
   if (!checked.ok) return err(400, checked.error);
@@ -297,6 +299,8 @@ export const demoStartRender = guard(async (req: Request) => {
   await wait(300);
   if (body.version && project.versions?.length && !project.versions.some((v) => v.n === Number(body.version))) return err(404, VERSION_GONE);
   const ver = (project.versions ?? []).find((v) => v.n === Number(body.version)) ?? (project.versions ?? []).find((v) => JSON.stringify(v.timeline) === JSON.stringify(project.timeline)) ?? (project.versions ?? []).at(-1);
+  // (told before anything is charged)
+  if (madeBefore(ver?.timeline ?? project.timeline)) return err(409, MADE_BEFORE);
   // this version was rendered before: the same file
   if (ver?.render_id) { const had = read((db) => db.renders.find((x) => x.id === ver.render_id) ?? null); if (had && renderView(had).status === "expired") return err(410, VIDEO_EXPIRED); if (had && renderView(had).status !== "failed") {
     // begun on a device: it goes on there, or our server takes it over. The same render, no second charge

@@ -22,15 +22,15 @@ const driver = () => (crew ??= readRecipe({ seed: 7, says: "a rickshaw puller", 
 /** somebody a shot names and nobody designed: an ordinary person */
 const strangers = new Map<string, Recipe>();
 const stranger = (who: string) => { let r = strangers.get(who); if (!r) strangers.set(who, (r = recipeOf(DEFAULT_CHAR(who)))); return r; };
-/** in a new reel those two wear the style's proportions like the rest of the cast: a cast of one each, kept, so the bodies are made once */
+/** those two wear the style's proportions like the rest of the cast: a cast of one each, kept, so the bodies are made once */
 const passers = new Map<string, Character[]>();
-const passer = (t: Pick<SceneTimeline, "template" | "gen">, who: string): Recipe | undefined => {
+const passer = (t: Pick<SceneTimeline, "template">, who: string): Recipe | undefined => {
   let c = passers.get(who); if (!c) passers.set(who, (c = [{ ...DEFAULT_CHAR(who), age: "adult", gender: "male", recipe: who === DRIVER ? driver() : stranger(who) }]));
-  try { return recipesOf({ characters: c, things: [], template: t.template, gen: t.gen }).get(who); } catch { return c[0].recipe ?? undefined; }
+  try { return recipesOf({ characters: c, things: [], template: t.template }).get(who); } catch { return c[0].recipe ?? undefined; }
 };
 /** the recipe of somebody in this reel; none for a thing that is not alive */
-export function recipeFor(t: Pick<SceneTimeline, "template" | "characters" | "things" | "gen">, who: string): Recipe | undefined {
-  if (t.gen === 2 && (who === DRIVER || !t.characters?.some((c) => c.id === who) && !t.things?.some((x) => x.id === who))) return passer(t, who);
+export function recipeFor(t: Pick<SceneTimeline, "template" | "characters" | "things">, who: string): Recipe | undefined {
+  if (who === DRIVER || !t.characters?.some((c) => c.id === who) && !t.things?.some((x) => x.id === who)) return passer(t, who);
   if (who === DRIVER) return driver();
   try { return recipesOf(t).get(who) ?? (t.things?.some((x) => x.id === who) ? undefined : stranger(who)); } catch { return undefined; }
 }
@@ -276,22 +276,6 @@ export function spread(t: SceneTimeline, actors: ActorNow[], opts: { fixed?: (a:
   // no room beside somebody lying on the floor: an animal stands behind them, further up the floor
   const over = (a: ActorNow) => { const r = recipeFor(t, a.who); return !r || !long(a, r) || lies(a) > 0.3 || a.walking ? 0 : Math.max(0, ...who.map((b) => { if (b === a || lies(b) < 0.05 || Math.abs(a.y - b.y) > 90) return 0; const p = x.get(a)!, q = x.get(b)!; return smooth(Math.min(p + a.at!.box.r - q - b.at!.box.l, q + b.at!.box.r - p - a.at!.box.l) / 80 + 0.75) * lies(b); })); };
   return actors.map((a) => { const q = x.get(a), up = q === undefined ? 0 : Math.max(past(a) * 74, over(a) * 150); return q !== undefined && (Math.abs(q - a.x) > 0.5 || up > 0.5) ? { ...a, x: q, y: a.y - up } : a; });
-}
-
-/**
- * The edge of a closer picture never cuts somebody in half when a small step of the camera to the side would show all of
- * them: how far it steps, screen px. It fades out where the step would be long, so a slow push never jumps, and whoever the
- * picture is about stays whole.
- */
-export function sideStep(v: { s: number; tx: number }, actors: readonly ActorNow[], on?: string): number {
-  if (v.s < 1.02) return 0;
-  const who = actors.filter((a) => a.at && !a.walking && !a.spot.startsWith("off") && Math.abs(a.pose.lean) < 40).map((a) => ({ who: a.who, l: (a.x + a.at!.box.l) * v.s + v.tx, r: (a.x + a.at!.box.r) * v.s + v.tx }));
-  let step = 0; const far = 150, ramp = (d: number) => d * Math.min(1, Math.max(0, (far - d) / 45));
-  for (const q of who) { const over = q.r - 1060, under = 20 - q.l; if (over > 0 && q.l < 1000) step = Math.min(step, -ramp(over)); else if (under > 0 && q.r > 80 && step >= 0) step = Math.max(step, ramp(under)); }
-  if (!step) return 0;
-  const main = who.find((q) => q.who === on); if (main) step = step < 0 ? Math.max(step, Math.min(0, 14 - main.l)) : Math.min(step, Math.max(0, 1066 - main.r));
-  // the page goes on a little past the stage, no further
-  return Math.max(1080 - 1140 * v.s - v.tx, Math.min(60 * v.s - v.tx, step));
 }
 
 /**

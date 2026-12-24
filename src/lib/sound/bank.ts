@@ -116,7 +116,7 @@ export async function pruneSoundCache(dir = soundCacheDir(), maxBytes = (Number(
 /**
  * public/sound-cache is where these files lived before (reels made then still play from it, and nothing is written to
  * it any more). It gets a cap of its own, oldest first, but only once SOUND_CACHE_LEGACY_MAX_MB is set: a file removed
- * here goes silent in the old reels that use it, so that is the owner's decision.
+ * here goes silent in the reels that use it, so that is the owner's decision.
  */
 export async function pruneLegacySounds(dir = path.join(process.cwd(), "public", "sound-cache"), mb = process.env.SOUND_CACHE_LEGACY_MAX_MB): Promise<{ removed: number; bytes: number } | null> {
   const max = Number(mb);

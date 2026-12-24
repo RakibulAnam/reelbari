@@ -349,10 +349,6 @@ export function linksForPlay(pl: Play, frame: number, durationInFrames: number, 
     return linksAt({ shot: own, bodies: pl.actors, frame, len: durationInFrames, fps, ctx: ctxOfPlay(pl), props: propsOfPlay(pl) });
   } catch { return emptyLinks(); }
 }
-/** the play's actors with this frame's links applied (the same actors when the shot has none) */
-export function linkedActors(pl: Play, frame: number, durationInFrames: number, fps: number) {
-  return applyBinds(pl.actors, linksForPlay(pl, frame, durationInFrames, fps));
-}
 
 // ───────────── the contact bus ─────────────
 export type LinkContact = { at: number; kind: ContactKind; x: number; y: number; strength: number; by?: string; on?: string; text?: string };

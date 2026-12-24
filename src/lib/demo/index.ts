@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { demoMode } from "./mode";
-import { read, tx, type DemoProfile, type DemoUser } from "./store";
+import { read, type DemoProfile, type DemoUser } from "./store";
 
 export const DEMO_COOKIE = "rb_demo_session";
 
@@ -31,10 +31,3 @@ export function toAppUser(u: DemoUser): AppUser {
 /** Simulated latency so the flow feels like real network + AI work. */
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function updateProfile(userId: string, fn: (p: DemoProfile) => void) {
-  return tx((db) => {
-    const p = db.profiles.find((x) => x.id === userId);
-    if (p) fn(p);
-    return p ?? null;
-  });
-}

@@ -60,7 +60,7 @@ export function dayGrade(hour: unknown): DayGrade {
   return { hour: h, shell: a.light === b.light ? [a.light, a.light, 0] : [a.light, b.light, u], tint: mixColor(ta, tb, u), tintOp: mixN(a.tintOp, b.tintOp, u), dark: mixN(a.dark, b.dark, u) };
 }
 
-/** does this shot ask for a time of day of its own? (old reels: no; their light comes from the set as before) */
+/** does this shot ask for a time of day of its own? */
 export function timeOfDayOn(shot: { timeOfDay?: unknown; curves?: unknown } | null | undefined): boolean {
   if (!shot) return false;
   if (typeof shot.timeOfDay === "number" || (Array.isArray(shot.timeOfDay) && shot.timeOfDay.length > 0)) return true;

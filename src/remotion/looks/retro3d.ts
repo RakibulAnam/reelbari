@@ -9,7 +9,6 @@ export const retro3d: StyleLook = {
   threeD: true,
   hand: "flat",
   ownPaint: false,
-  sampleOf: "retro3d",
   info: {
     name: "Retro 3D",
     nameBn: "রেট্রো থ্রিডি",

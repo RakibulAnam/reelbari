@@ -341,6 +341,5 @@ export const ERA_GROUPS: Record<string, string[]> = {
   ride: ["cng", "rickshaw", "bullock_cart"],
 };
 
-export const PROP_IDS = PROPS.map((p) => p.id);
 const BY_ID = new Map(PROPS.map((p) => [p.id, p]));
 export const propDef = (id: string): PropDef | undefined => BY_ID.get(id);

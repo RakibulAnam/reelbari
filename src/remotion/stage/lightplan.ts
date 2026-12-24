@@ -62,6 +62,3 @@ export function lightAt(p: LightPlan, t: number, seed: number, sec = 4): LightNo
 export function groundShadow(l: LightNow, x: number, tall: number, horizon = 0.62): { dx: number; len: number; from: number; to: number } {
   const high = clamp((horizon - l.y) / Math.max(0.1, horizon)), len = tall * clamp(0.35 + 1.5 * (1 - high), 0.35, 1.9); return { dx: ((x - l.x * 1080) / 900) * len, len, from: 0.62 * l.k, to: 0.15 * l.k };
 }
-/** near: 0 at the wall .. 1 at the lamp: how much bigger the shadow is than its owner, and how soft its edge, px */
-export const wallShadow = (near: number): { size: number; edge: number } => ({ size: 1 + 1.4 * clamp(near), edge: 3 + 14 * clamp(near) });
-export function shadeAt(q: Shade, t: number): { size: number; k: number } | null { if (t < q.t || t > q.t + q.d) return null; const u = (t - q.t) / Math.max(1e-6, q.d); return { size: mix(q.from, q.to, soft(u)), k: soft(Math.min(1, u * 5)) }; }

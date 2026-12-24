@@ -229,7 +229,7 @@ export const CutView: React.FC<CutViewProps> = ({ box, cut, ink = INK, uid, penU
 
 /** colours of a fallen piece's broken faces, by what it is made of */
 const RUBBLE: Record<string, [string, string]> = { hut: ["#b88a55", "#d9b26a"], building: ["#b9b3a8", "#8d867b"], wall: ["#b5523a", "#8e3c29"], stall: ["#a8784a", "#d6b06a"], tree: ["#6b4a2a", "#4f8a3a"], default: ["#a89a88", "#7d7266"] };
-export type CollapseViewProps = PenProps & { plan: CollapsePlan; now: CollapseNow; material?: string; ink?: string; dust?: string; seed?: number; /** (new reels) no line round a shard: its outline is wider than the drawing in it, and hung in the air as an empty frame */ clean?: boolean; /** it falls into water: no dust */ wet?: boolean; children?: React.ReactNode };
+export type CollapseViewProps = PenProps & { plan: CollapsePlan; now: CollapseNow; material?: string; ink?: string; dust?: string; seed?: number; /** no line round a shard: its outline is wider than the drawing in it, and hung in the air as an empty frame */ clean?: boolean; /** it falls into water: no dust */ wet?: boolean; children?: React.ReactNode };
 /**
  * A collapse: each shard is the piece's own drawing (`children`, in stage px) clipped to the shard's outline and
  * moved as the shard falls, so a hut falls apart in its own art style; without children the shards are filled

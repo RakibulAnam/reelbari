@@ -11,8 +11,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-// measured 836 KB after the 3D stage was split out (it was 1224 KB with it); lower this as more of the kit loads lazily
-const BUDGET_KB = Number(process.env.PLAYER_BUDGET_KB) || 860;
+// measured 716 KB once the screens and the era packs had left it (1224 KB with the 3D stage in it); lower this as more of the kit loads lazily
+const BUDGET_KB = Number(process.env.PLAYER_BUDGET_KB) || 740;
 const out = fs.mkdtempSync(path.join(os.tmpdir(), "reelbari-bundle-"));
 try {
   const r = await build({

@@ -1,7 +1,6 @@
 import type { ModernMood } from "../../lib/sound/moods2";
 import type { MusicMood } from "../../lib/sound/music";
 import type { CostumeRow } from "../character/look/costume";
-import type { PartDef } from "../place/parts/kit";
 import type { Recipe } from "../place/recipes";
 import type { BasePalette, LayerName } from "../place/types";
 
@@ -163,4 +162,3 @@ export type RegionOverlay = {
 };
 
 /** Everything a pack adds that the art system needs: new art parts (registered once, shared by packs). */
-export type PackParts = PartDef[];

@@ -34,7 +34,7 @@ export const fixture = (style: string) => new URL(`./${style}.json`, import.meta
 if (process.argv[1]?.endsWith("phone/make.ts")) void (async () => {
   const { runStudio } = await import("../../../src/lib/studio");
   for (const s of STYLES) {
-    const r = await runStudio(story(s), null, { gen: 2, budgetMs: 60_000 }), t = ensureStaging(r.timeline);
+    const r = await runStudio(story(s), null, { budgetMs: 60_000 }), t = ensureStaging(r.timeline);
     nodeFs.writeFileSync(fixture(s), JSON.stringify(t));
     console.log(s, `gen ${t.gen}`, `${t.staging?.shots.length} shots`, `${t.staging?.shots.reduce((n: number, q: { cam?: unknown[] }) => n + (q.cam?.length ?? 0), 0)} set-ups`, `${(JSON.stringify(t).length / 1024).toFixed(0)} KB`, r.notes.slice(0, 2).join(" / "));
   }

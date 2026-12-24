@@ -148,7 +148,7 @@ export function camAsks(cam: readonly CamKey[], scene: number, people: ReadonlyS
  * Merges a patch onto a shot. Lists are appended (actor keys per actor, then sorted by time), the camera keys of the
  * patch REPLACE the shot's from the patch's first key on (a planner's framing is the shot's framing for its span),
  * single fields (combat, subject, title) are set only when the patch has them. Never throws; junk in, the shot out.
- * `asks` (a new reel): the shot's camera is left alone, and what the planner wanted seen is added to that list instead.
+ * `asks`: the shot's camera is left alone, and what the planner wanted seen is added to that list instead.
  */
 export function applyPatch(shot: Shot, patch: ShotPatch | null | undefined, asks?: { hints: PatchHint[]; scene: number }): Shot {
   if (!patch || typeof patch !== "object" || !shot || typeof shot !== "object") return shot;

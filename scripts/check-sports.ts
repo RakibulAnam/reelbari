@@ -141,7 +141,7 @@ const CELLS: Cell[] = [
   }
   ok(!bad && drawn === n, `the 2D stage draws every moment of every sport${bad ? `: ${bad}` : ""}`);
 }
-// ───────────── games in metres (new reels) ─────────────
+// ───────────── games in metres ─────────────
 {
   const f = { id: "x", kind: "person", gender: "male", age: "adult", hair: "short", hairColor: "#1d1414", skin: "#b97c55", top: "tshirt", topColor: "#3f6fb5", bottom: "pants", bottomColor: "#3b3f52" } as never, r = fieldsRecipe(f), body = bodyOf(bodyFor("clay", r, whoIs(r, f)));
   const RESULTS: Record<string, string[]> = { into: ["goal", "saved", "wide"], past: ["six", "bowled", "caught"], over: ["point", "out"], touch: ["touch", "caught"], down: ["down"], first: ["first"] }, D = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

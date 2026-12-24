@@ -11,6 +11,7 @@ import { createAdminClient } from "./supabase/admin";
 import { spendAiCall } from "./usage";
 import { rowOrNull } from "./supabase/row";
 import { MAX_REGENERATIONS, MAX_VERSIONS, settle, VERSION_GONE, versionsMade, versionsView, type ReelCharge, type ReelVersion, type Versioned } from "./versions";
+import { MADE_BEFORE, madeBefore } from "@/lib/made";
 import { SceneTimelineSchema } from "@/remotion/schema";
 
 /**
@@ -85,6 +86,7 @@ export const VOICES_FIRST = "The voices of this reel are still being recorded. A
 export async function regenerateReel(userId: string, id: string, feedbackRaw: string): Promise<Job> {
   const feedback = feedbackRaw.trim().slice(0, 600), row = await current(userId, id);
   if (row.stage === "script") throw new HttpError(409, "Make the reel first.");
+  if (madeBefore(row.timeline)) throw new HttpError(409, MADE_BEFORE);
   // pressed twice, or in a second tab: the change that is already being made
   const busy = await latestJob(userId, id);
   if (busy && isActive(busy)) { if (busy.kind === "again") return busy; throw new HttpError(409, VOICES_FIRST); }
@@ -129,6 +131,7 @@ export async function chooseVersion(userId: string, id: string, body: { show?: u
   const show = body.show !== undefined ? pick(body.show) : undefined, keep = body.keep !== undefined ? pick(body.keep) : undefined;
   if ((body.show !== undefined && !show) || (body.keep !== undefined && !keep)) throw new HttpError(404, VERSION_GONE);
   const cur = show ?? keep;
+  if (madeBefore(cur?.timeline ?? row.timeline)) throw new HttpError(409, MADE_BEFORE);
   const patch = { ...(keep ? { keep: keep.n } : {}), ...(cur ? { timeline: cur.timeline, updated_at: new Date().toISOString() } : {}) };
   if (Object.keys(patch).length) {
     const { error } = await createAdminClient().from("projects").update(patch).eq("id", id).eq("user_id", userId);

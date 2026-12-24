@@ -1,7 +1,5 @@
 import * as React from "react";
 
-/** A reel made by the new directors. Old reels carry no `gen` and keep camera, bodies, cuts and length exactly. */
-export const isNew = (t: { gen?: 1 | 2 }) => t.gen === 2;
 
 /** full, calm, figures held, light 3D, small, picture held, hand over */
 export type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -36,7 +34,7 @@ export function atStep<T extends object>(t: T, q: Quality): T { if ((marks.get(t
 /** the frames a figure stands at least in this reel, on this device */
 export const figuresOf = (t: object): number => marks.get(t)?.figures ?? 1;
 
-// made at the first use, not on import: the server's React has no contexts, and it reads isNew from this file
+// made at the first use, not on import: the server's React has no contexts, and it reads this file
 let ctx: React.Context<Quality> | undefined;
 export const qualityContext = (): React.Context<Quality> => (ctx ??= React.createContext(FULL));
 /** the reel's step; without a provider = full */

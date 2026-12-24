@@ -1,5 +1,7 @@
 # System audit and script-system redesign (2026-12-09)
 
+> History: this describes the app of early December 2026. How it works now is in `HOW_A_REEL_IS_MADE.md`.
+
 ## 1. The principle: the script decides *what*, the art style decides *how*
 
 A reel is written as a scene description from closed lists, and every art style knows how to draw every item on
@@ -160,7 +162,7 @@ cadence and move shape. It fails if two styles, or a style and the shared defaul
 
 The user chooses only the art style, the language and the length, and writes anything: one line, a feeling, an outline or a finished script. Everything else is decided by the AI and checked by code.
 
-1. **Guard, before any AI call** (`src/lib/guard.ts`, in the form and again on the server). An empty box keeps the button off; each style offers three starter ideas (`src/lib/starters.ts`). Key-mashing, symbols, one word repeated and Bangla consonant runs are refused with a plain reason. Banglish ("ekta bhuter golpo") passes.
+1. **Guard, before any AI call** (`src/lib/guard.ts`, in the form and again on the server). An empty box keeps the button off. Key-mashing, symbols, one word repeated and Bangla consonant runs are refused with a plain reason. Banglish ("ekta bhuter golpo") passes.
 2. **Daily allowance** (`src/lib/usage.ts`, table `ai_calls`). Every AI call counts, drafts and rewrites alike (`DAILY_AI_CALLS`, default 30 per 24 hours). Refused text never reaches the count.
 3. **Analysis: the first AI call** (`src/lib/director/analysis.ts`, `analyzeRequest` in `llm.ts`; model `LLM_ANALYSIS_MODEL`, else `LLM_MODEL`). It decides:
    - **What was written:** an idea, an outline or a script, and whether the script's words are kept (no word-count rule).

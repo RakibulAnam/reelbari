@@ -121,11 +121,11 @@ export function recipeOf(who: Character | Thing, turn = 0): Recipe {
   const r = repairRecipe(who.recipe ?? ("age" in who ? personRecipe(who as Character, turn) : thingRecipe(who as Thing))).recipe;
   kept.set(who, r); return r;
 }
-/** the art style whose bodies a reel wears: only a new reel (gen 2) in a style that has a row; every older one keeps the bodies it was made with */
-export type InStyle = { template?: string | null; gen?: 1 | 2 | null };
-/** the style whose bodies a reel wears: a new reel's own, none for an older one */
-export const styleOf = (t: InStyle): BodyStyle | undefined => (t.gen === 2 && t.template && Object.prototype.hasOwnProperty.call(BODY_ROWS, t.template) ? (t.template as BodyStyle) : undefined);
-/** One recipe in the reel's own proportions. The one seam: nothing else in the app folds a recipe. The same recipe comes back for an older reel, an animal or a thing. */
+/** the art style whose bodies a reel wears, in a style that has a row */
+export type InStyle = { template?: string | null };
+/** the style whose bodies a reel wears */
+export const styleOf = (t: InStyle): BodyStyle | undefined => (t.template && Object.prototype.hasOwnProperty.call(BODY_ROWS, t.template) ? (t.template as BodyStyle) : undefined);
+/** One recipe in the reel's own proportions. The one seam: nothing else in the app folds a recipe. The same recipe comes back for an animal or a thing. */
 export function inStyle(t: InStyle, r: Recipe, cast?: CastWords): Recipe { const s = styleOf(t); if (!s) return r; try { return bodyFor(s, r, whoIs(r, cast)); } catch { return r; } }
 const casts = new WeakMap<object, Map<string, Recipe>>(), folded = new WeakMap<Map<string, Recipe>, Map<string, Map<string, Recipe>>>();
 /**

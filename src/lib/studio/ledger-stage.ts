@@ -2,7 +2,6 @@ import type { SceneTimeline } from "../../remotion/schema";
 import { FLOOR, W } from "../../remotion/stage/catalog";
 import { carrierExt } from "../../remotion/stage/frame2d";
 import { RIDE_BIG, carrierAnchor, readTravel, type Travel } from "../../remotion/stage/travel";
-import type { CamKey, Shot } from "../../remotion/stage/types";
 import { aboardOf, ridesOn, roleOn, type Ev, type Ledger, type Role, type State, type Vehicle } from "./ledger";
 
 /**
@@ -79,26 +78,5 @@ export function ridePlans(t: Pick<SceneTimeline, "scenes">, ledger: Ledger, hint
     const aboard = (who: string) => on(s.start, who);
     return { travel, moving, crew, goesOn, seat, foot, aboard, chain: Math.round(cxs[0] + 60 * size), moves: moving ? [] : s.events.filter((e): e is RidePlan["moves"][number] => (e.do === "board" || e.do === "alight") && ids.includes(e.v)),
       at: (who) => { if (moving && s.roadside.includes(who) && !by.includes(who)) return "off"; const v = ridesOn(s.start, who); return v && ids.includes(v.id) ? seat(who, v.id, roleOn(v, who)) : moving ? `@${W - 120},${FLOOR + 262}` : foot(who); } };
-  });
-}
-
-/**
- * The camera of the pictures with a vehicle: wide with the road round it, one vehicle whole, the people on it, the
- * one who follows, never the same way twice running. Something that happens between a vehicle and the road is seen wide.
- */
-export function rideCams(shots: Shot[], plans: (RidePlan | null)[], t: Pick<SceneTimeline, "scenes">): void {
-  let n = 0;
-  shots.forEach((sh, i) => {
-    const p = plans[i]; if (!p) return; const sc = t.scenes[i], on = Object.entries(sh.actors ?? {}).filter(([, ks]) => ks.length && ks[0].at !== "off").map(([w]) => w), say = sc.speaker && !sc.narrated && on.includes(sc.speaker) ? sc.speaker : undefined, wide: CamKey = { t: 0, size: "wide", push: 0.04 };
-    const busy = p.moves.length > 0 || sh.actions?.some((a) => a.kind === "give"), who = say ?? on.find((w) => p.aboard(w)) ?? on[0], turn = n++;
-    if (busy) { const last = Math.max(0, ...(sh.actions ?? []).map((a) => a.t), ...Object.values(sh.actors ?? {}).flat().filter((k) => k.by === "climb").map((k) => k.t + 0.2)); sh.cam = [wide, ...(last < 0.6 && say ? [{ t: Math.max(0.55, last + 0.12), size: p.aboard(say) ? "two" : "medium", on: say, cut: true, push: 0.04 } as CamKey] : [])]; return; }
-    if (!who) { sh.cam = [wide]; return; }
-    const pair = !!p.travel.with?.length && p.moving, driver = p.travel.with?.[0]?.driver;
-    sh.cam = ([
-      [wide, { t: 0.5, size: "two", on: who, cut: true, push: 0.05 }],
-      [{ t: 0, size: "medium", on: who, push: 0.05 }, { t: 0.55, size: "wide", cut: true }],
-      [{ t: 0, size: "two", on: pair && driver && on.includes(driver) ? driver : who, push: 0.04 }, { t: 0.5, size: "wide", cut: true }],
-      [wide, { t: 0.45, size: "medium", on: who, cut: true, push: 0.04 }],
-    ] as CamKey[][])[turn % 4];
   });
 }

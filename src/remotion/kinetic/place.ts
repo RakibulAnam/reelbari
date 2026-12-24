@@ -17,7 +17,6 @@ export type Box = { x: number; y: number; w: number; h: number };
 export type KLayoutKind = "stack" | "cascade" | "orbit" | "path" | "on" | "lyric" | "karaoke" | "big_word";
 export type KLayout = { kind: KLayoutKind; path?: string; surface?: string };
 
-export const KINETIC_PATHS = ["arc", "wave", "aurora_curtain", "diagonal", "spiral"] as const;
 
 /** Reads a layout word as the contract or a person writes it. Unknown: stack. */
 export function readLayout(v: unknown): KLayout {

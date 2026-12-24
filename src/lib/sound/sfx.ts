@@ -271,7 +271,7 @@ const COMMON: Record<string, SfxDef> = Object.fromEntries(([
   { id: "river", name: { en: "river", bn: "নদী" }, family: "nature", tags: ["ghat", "water"], says: "a river lapping at the ghat", long: true, render: L("river") },
 ] as SfxDef[]).map((d) => [d.id, d]));
 
-/** the effects every style shares (an old reel plays only these) */
+/** the effects every style shares */
 export const isCommonSfx = (v: unknown): v is string => typeof v === "string" && Object.prototype.hasOwnProperty.call(COMMON, v);
 /** Every effect in the library, by id: the common ones and the styles' own (./styles). */
 export const SFX: Record<string, SfxDef> = { ...COMMON, ...styleSfx(isCommonSfx) };

@@ -49,6 +49,3 @@ export function isPackId(v: unknown): v is PackId {
   return v === "starter" || v === "creator" || v === "agency";
 }
 
-export function isProPlan(plan: PlanId) {
-  return plan !== "free";
-}

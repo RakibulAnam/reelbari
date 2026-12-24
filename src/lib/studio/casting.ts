@@ -7,7 +7,6 @@ import { WRITING } from "../looks";
 import { ask, pick, type Caller, type Source } from "./ask";
 import { callingsOf, callingWords, dressedForWork } from "./gear";
 import { readLedger } from "./ledger";
-import { isNew } from "../../remotion/stage/quality";
 import type { Brief, Look } from "./brief";
 import { NEUTRALS } from "./builds";
 import { colourName } from "./palettes";
@@ -329,13 +328,13 @@ export function kitCast(t: SceneTimeline, brief: Brief, chars: readonly Characte
     const of = (c: Character) => (people ?? []).find((p) => (p.id ?? "").toLowerCase() === c.id);
     // the reel schema has no teen or middle age: the Supervisor's finer band wins where it agrees with the reel's
     const ageOf = (c: Character) => { const a = ageOfPerson(of(c)); return a && (c.age === "young" ? a === "teen" || a === "young" : c.age === "adult" ? a === "adult" || a === "middle" || a === "young" : false) ? a : c.age; };
-    const worn = clothesSaid(t, chars), jobs = isNew(t) ? callingsOf(t, readLedger(t)) : undefined;
+    const worn = clothesSaid(t, chars), jobs = callingsOf(t, readLedger(t));
     const list = chars.map((c) => ({ id: c.id, ...(worn.has(c.id) ? { wear: worn.get(c.id) } : {}), text: [callingWords(jobs?.get(c.id)), people?.length ? personText(c, of(c), brief, t) : kitText(t, brief, c)].filter(Boolean).join(". "), gender: c.gender, age: ageOf(c), role: role(c) }));
     const seed = hash32(`${t.title ?? ""}|${brief.logline}`);
     // Phase 6–7: a reel set in a pack's world dresses its people from the pack (the postman in khaki, an Edo villager,
     // a tea picker); named roles get the pack's costume, ordinary people its everyday clothes, children never a worker's
     const reel = reelPackOf(t, brief), world = worldOf(t);
-    if (reel.pack) { installPackLooks(); return packLooks(list, reel.pack.id, { seed, ...(isNew(t) && !homely(world) && ["bd", "south_asia", undefined].includes(reel.pack.lookCulture) ? { culture: "xx" } : {}) }); }
+    if (reel.pack) { installPackLooks(); return packLooks(list, reel.pack.id, { seed, ...(!homely(world) && ["bd", "south_asia", undefined].includes(reel.pack.lookCulture) ? { culture: "xx" } : {}) }); }
     const era = reelEra(t) ?? eraOfPeople(people);
     if (homely(world)) return castLooks(list, { seed, era });
     // another country: only clothes that belong to none ("xx" to the kit), and nobody in a hard hat or a winter jacket
@@ -523,12 +522,12 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
   const people = o.people ?? t.characters ?? [], alive = livingThings(t, brief).slice(0, 6), ids = [...people.map((c) => c.id), ...alive.map((x) => x.id)], voices = new Map<string, VoiceSpec>();
   type Got = { id: string; recipe: Recipe }[]; let spare: Got | null = null;
   const plot = plotThings(t, brief), saidOf = (id: string) => { const c = people.find((q) => q.id === id), x = alive.find((q) => q.id === id); return [c?.look, ...(c?.extras ?? []), x?.what, x?.look, t.production?.cast?.find((q) => q.id === id)?.role].filter(Boolean).join(" "); };
-  const worn = clothesSaid(t, people), world = worldOf(t), away = !homely(world), jobs = isNew(t) ? callingsOf(t, readLedger(t)) : undefined;
+  const worn = clothesSaid(t, people), world = worldOf(t), away = !homely(world), jobs = callingsOf(t, readLedger(t));
   // (a sari or a lungi the script names stays on whoever cooks or waits in it)
   const atWork = (id: string, r: Recipe): Recipe => { const k = jobs?.get(id), w = worn.get(id); return !k || w && !/^(?:diver|astronaut|climber)$/.test(k) && (/^(?:saree|panjabi|kameez|kurta|dress)$/.test(w.top ?? "") || w.bottom === "lungi") ? r : dressedForWork(r, k); };
   // (abroad() gave each person a skin by lot: the designer's own guess would follow the part)
   const tinted = (r: Recipe, c: Character | undefined): Recipe => (away && c?.skin ? { ...r, colors: { ...r.colors, skin: c.skin } } : r);
-  // a new reel's people are told apart as the bodies its style will draw, an older one's as their recipes stand
+  // people are told apart as the bodies the style will draw
   const style = styleOf(t), ageOf = (id: string) => { const c = people.find((q) => q.id === id); return c ? { age: c.age, gender: c.gender } : {}; };
   const settle = (got: Got) => castApart(ids.map((id, i) => {
     const mine = got.find((q) => q.id === id), c = people.find((x) => x.id === id), x = alive.find((q) => q.id === id);
@@ -579,7 +578,7 @@ export async function designCast(call: Caller | null, t: SceneTimeline, brief: B
   const chars = all.length > cap ? [...all].sort((x, y) => Number(speaks.has(y.id)) - Number(speaks.has(x.id))).slice(0, cap).sort((x, y) => all.indexOf(x) - all.indexOf(y)) : all;
   const kit = kitCast(t, brief, chars, people).map((k, i) => (homely(world) || !chars[i]?.skin ? k : { ...k, skin: chars[i].skin! })), 
     // (whom nobody designs wears what the kit chose for a story of that country, not the one shirt of the old menus)
-    plain = clothesSaid(t, chars), drawn = isNew(t) && !homely(world) ? chars.map((c, i): Character => { if (!kit[i] || plain.has(c.id)) return c; const o = oldFields(kit[i]); return { ...c, top: o.top, bottom: o.bottom } as Character; }) : chars,
+    plain = clothesSaid(t, chars), drawn = !homely(world) ? chars.map((c, i): Character => { if (!kit[i] || plain.has(c.id)) return c; const o = oldFields(kit[i]); return { ...c, top: o.top, bottom: o.bottom } as Character; }) : chars,
     bodies = await designRecipes(call, t, brief, look, { people: drawn, deadline, ...(known?.length ? { known } : {}) });
   const slots = chars.map((_, i) => i % look.clothes.length);
   // a colour the script gives somebody's clothes is worn, whatever slot of the palette they were dealt

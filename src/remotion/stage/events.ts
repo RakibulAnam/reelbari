@@ -25,7 +25,7 @@ import { BASE, FLOOR, H, W, type Layout } from "./catalog";
  *
  * Impacts go on the contact bus: `eventContacts` lists the frames where a shard lands, a chunk of bank hits the water
  * or the halves of a cut fruit drop, in the shape contact.ts pushes, so the thud and the dust land on the frame the
- * picture shows. Nothing here is used by a shot that has no such curve or event: old reels play exactly as before.
+ * picture shows. Nothing here is used by a shot that has no such curve or event.
  */
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -261,8 +261,6 @@ export function cutAt(p0: unknown, kind0: unknown, seed: number, size = 120): Cu
 
 // ═════════════════════════════ 2D events ═════════════════════════════
 
-/** the events this file plays (handoff and the camera events belong to other files) */
-export const EVENTS_2D = ["collapse", "grow", "timelapse", "transform_set", "erode"] as const;
 type Ev<K extends ShotEvent["kind"]> = Extract<ShotEvent, { kind: K }>;
 const G = 2600; // px / s², a cartoon gravity: things fall fast and read
 

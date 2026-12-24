@@ -27,7 +27,7 @@ export const WATER_COLOURS = ["clear", "muddy", "dark", "night"] as const;
 export type WaterColour = (typeof WATER_COLOURS)[number];
 
 /**
- * The full height of a set at a scale-1 floor row, in pixels. Water levels are shares of it (contract v2: level 0
+ * The full height of a set at a scale-1 floor row, in pixels. Water levels are shares of it (level 0
  * is the floor, 1 the top of the set). A grown person (540 px at scale 1) is a little over half of it, so level
  * 0.3 is about waist deep and 0.55 closes over a head, as in a room 2.7 m high.
  */
@@ -256,7 +256,7 @@ export function cutAt(regions: readonly WaterRegion[], x: number, y: number, f: 
 
 /**
  * The cut for one actor: true region-based when the shot has water and the actor stands in it; otherwise the
- * Phase-1 per-actor `depth` (0..1 of the body), kept so old timelines draw exactly as before (no sink).
+ * Phase-1 per-actor `depth` (0..1 of the body) (no sink).
  */
 export function actorCut(regions: readonly WaterRegion[], a: { x: number; y: number; scale: number; thingPx?: number; tune?: { depth?: number }; spot?: string; layer?: string }, f: number): { lineY: number; sink: number; depth: number; region: WaterRegion | null } | null {
   const tall = a.thingPx ?? BODY_PX * a.scale;
@@ -278,7 +278,6 @@ export function surfaceTop(r: WaterRegion): number {
 
 // ───────────── floating things ─────────────
 export const FLOAT_STATES = ["bob", "drift", "sink"] as const;
-export type FloatState = (typeof FLOAT_STATES)[number];
 export type FloatInput = { id?: string; x?: number; y?: number; size?: number; state?: string; sinkAt?: number; sinkOver?: number };
 export type FloatNow = { id: string; x: number; y: number; rot: number; size: number; under: number; visible: boolean; ripple: number };
 

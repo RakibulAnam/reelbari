@@ -7,7 +7,6 @@ import type { StepKind, ActorKey, CamKey, LayKey, LightKey, SetKey, Shot, Stagin
 import { personRecipe, recipesOf } from "../../remotion/recipe/convert";
 import { bodyOf } from "../../remotion/recipe/body";
 import { underX } from "../../remotion/stage/steps";
-import { isNew } from "../../remotion/stage/quality";
 import { spiritOf } from "../../remotion/stage/spirit";
 import { closeOn, readPicture, stainedIn, type PicState } from "./picture";
 import { libraryThing } from "./things";
@@ -15,7 +14,7 @@ import type { Wish } from "../looks/direction/types";
 import type { Hint } from "./finish";
 import { STANDS, playShades } from "./shadeacts";
 import { namedIn, readLedger, thingNamed, type Ev } from "./ledger";
-import { insideSaid, onRoad, rideCams, ridePlans, type RidePlan } from "./ledger-stage";
+import { insideSaid, onRoad, ridePlans, type RidePlan } from "./ledger-stage";
 import { FLAMELIT, FLAME_DIES, POCKET_LIGHT, lampWords, momentOf, readEffect } from "./lightwords";
 
 /**
@@ -273,7 +272,7 @@ class Run {
   /** a telephone or a mobile that lies about starts ringing, or stops */
   rings(t: string, on: boolean, f = this.g) { const l = this.laid.get(t); if (!l || !!l.ring === on) return; l.ring = on; this.lays.push({ f, k: { thing: t, at: l.at, ...(l.dx ? { dx: l.dx } : {}), ...(l.wall ? { wall: true } : {}), ...(l.under ? { under: true } : {}), ...(on ? { ring: true } : {}) } }); }
   /** half of what somebody takes up of the floor, px, from the body their recipe gives them */
-  half(who: string) { try { const r = (this.S.bodies ??= recipesOf({ characters: this.S.t.characters && [...this.S.t.characters], things: [...this.S.things.values()], template: this.S.t.template, gen: this.S.t.gen })).get(who); if (r) { const b = bodyOf(r), th = this.S.things.get(who), px = th ? (Math.min(1.3, th.height) * 600) / b.H : 536, arm = b.limbs.find((l) => l.use === "arm"); return b.form === "upright" ? Math.max(b.head.rx, ...[0.1, 0.45, 0.8].map((u) => b.girth(u).rx), Math.abs(arm?.at[0] ?? 0) + (arm?.r0 ?? 0) * 1.6) * px : b.H * px * 0.6; } } catch { /* no recipe: the kit's narrow body */ } return 80; }
+  half(who: string) { try { const r = (this.S.bodies ??= recipesOf({ characters: this.S.t.characters && [...this.S.t.characters], things: [...this.S.things.values()], template: this.S.t.template })).get(who); if (r) { const b = bodyOf(r), th = this.S.things.get(who), px = th ? (Math.min(1.3, th.height) * 600) / b.H : 536, arm = b.limbs.find((l) => l.use === "arm"); return b.form === "upright" ? Math.max(b.head.rx, ...[0.1, 0.45, 0.8].map((u) => b.girth(u).rx), Math.abs(arm?.at[0] ?? 0) + (arm?.r0 ?? 0) * 1.6) * px : b.H * px * 0.6; } } catch { /* no recipe: the kit's narrow body */ } return 80; }
   /** whoever stands in front of a thing that is about to be used gives it room, at the cut when the scene has only begun */
   clearOf(t: string, who: string) { const l = this.laid.get(t); if (!l || l.at.startsWith("@") || l.wall) return; const x = this.pointOf(t).x, me = this.x(who) < x ? -1 : 1; for (const o of this.others(who)) { const need = this.half(o.w) + 110, q = this.st.get(o.w)!; if (o.sit || q.high || q.kneel || this.S.beasts.has(o.w) || Math.abs(o.x - x) >= need) continue; const to = Math.max(120, Math.min(W - 120, x - me * need)); if (this.g - this.lim < 40) this.shift(o.w, to, x, this.lim); else { const g = this.g; this.go(o.w, `@${Math.round(to)},${ROW}`, "back"); this.g = g; } } }
   /** how close a hand has to be to work on something: a child's arm is shorter */
@@ -654,9 +653,9 @@ export function readSteps(raw: readonly ToldStep[] | undefined, known: (id: stri
 }
 
 const RUNS = new RegExp(`(?<![\\u0980-\\u09ff])(?:দৌড়(?:ায়|াচ্ছে|াচ্ছেন|ে|াতে|াল|ালেন)?|ছুট(?:ছে|ছেন|ে|তে|ল|লেন))(?![\\u0980-\\u09ff])|\\b(?:runs?|ran|running|sprints?|sprinted|dash(?:es|ed))\\b`.normalize("NFC"), "i"), NOT_RUN = /মতো|মতন|যেন|থামে|থেমে|\b(?:like|as if|out of|low|into|stops?|won't|never|not)\b/i;
-export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: boolean; steps?: Map<number, ToldStep[]> } = {}): { staging: Staging; things: Thing[]; gaps: Gap[]; /** how many pictures take their framing from what is done in them */ framed?: number; /** a new reel: what the camera has to show, and what it would do well to; no key is written */ hints?: Hint[]; wishes?: Wish[] } {
+export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: boolean; steps?: Map<number, ToldStep[]> } = {}): { staging: Staging; things: Thing[]; gaps: Gap[]; /** how many pictures take their framing from what is done in them */ framed?: number; /** what the camera has to show, and what it would do well to; no key is written */ hints?: Hint[]; wishes?: Wish[] } {
   const ledger = readLedger(t), had = ledger.rides || t.scenes.some((x) => (x.shot || x.narrated) && RUNS.test(`${x.shot ?? ""} ${x.narrated ? x.voiceover : ""}`.normalize("NFC"))) || ledger.scenes.some((s) => s.events.length || Object.keys(s.end.holds).length) || t.scenes.some((s) => s.acts?.length || s.reacts?.length);
-  if (!had || !staging.shots.length) { if (!staging.shots.length) return { staging, things: t.things ?? [], gaps: [] }; const S = new Studio(t, new Set()), n = S.things.size, shots = staging.shots.map((s) => ({ ...s, actors: Object.fromEntries(Object.entries(s.actors ?? {}).map(([w, ks]) => [w, [...ks]])) })) as Shot[], sets = staging.sets.map((s) => ({ ...s, pieces: [...s.pieces] })); tellLights(shots, sets, t, S); lampsBefore(sets, shots); const hints: Hint[] = []; playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry, isNew(t) ? hints : undefined); flameCurves(shots); keepHour(shots, sets, t); return { ...(isNew(t) ? { hints } : {}), staging: { ...staging, sets, shots }, things: S.things.size > n || [...S.things.values()].some((x) => t.things?.every((y) => y !== x)) ? [...S.things.values()] : t.things ?? [], gaps: [] }; }
+  if (!had || !staging.shots.length) { if (!staging.shots.length) return { staging, things: t.things ?? [], gaps: [] }; const S = new Studio(t, new Set()), n = S.things.size, shots = staging.shots.map((s) => ({ ...s, actors: Object.fromEntries(Object.entries(s.actors ?? {}).map(([w, ks]) => [w, [...ks]])) })) as Shot[], sets = staging.sets.map((s) => ({ ...s, pieces: [...s.pieces] })); tellLights(shots, sets, t, S); lampsBefore(sets, shots); const hints: Hint[] = []; playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry, hints); flameCurves(shots); keepHour(shots, sets, t); return { hints, staging: { ...staging, sets, shots }, things: S.things.size > n || [...S.things.values()].some((x) => t.things?.every((y) => y !== x)) ? [...S.things.values()] : t.things ?? [], gaps: [] }; }
   const own = (sh: Shot | undefined) => { const x = sh as unknown as Record<string, unknown> | undefined; return !!(x && (x.travel || x.fp || x.combat || x.comic || x.panels || x.feed || x.cctv)); };
   const acting = new Set(t.scenes.flatMap((s) => (s.acts ?? []).map((a) => a.who)));
   const S = new Studio(t, acting), gaps: Gap[] = [], meta = computeTimelineMeta(t, null), N = meta.sceneFrames, starts: number[] = [];
@@ -1013,18 +1012,18 @@ export function stageActs(staging: Staging, t: SceneTimeline, opts: { dry?: bool
     shots.forEach((sh, i) => { const ks = sh.actors?.[c.id]; if (!ks?.length) return; const comes = !here && ks.some((k) => k.at && k.at !== "off"); if (comes) here = true; if (says >= 0 && i > says) return;
       const keys = i === says ? [{ t: 0, v: comes ? 0 : 0.96 }, { t: 0.1, v: 1 }] : says < 0 ? (comes ? [{ t: 0, v: 0 }, { t: 0.7, v: 1 }] : null) : comes ? [{ t: 0, v: 0 }, { t: 0.15, v: 0 }, { t: 0.32, v: 0.96 }] : [{ t: 0, v: 0.96 }];
       if (keys) { sh.curves = [...(sh.curves ?? []).filter((q) => !(q.target === c.id && q.param === "alpha")), { target: c.id, param: "alpha", keys }]; if (i !== says) for (const k of ks) { delete k.mood; delete k.emote; if (k.pose && k.pose !== "sit") k.pose = "stand"; } } }); }
-  // a new reel is filmed by its director (shots/plan.ts); boardings, hand-overs and both vehicles of a chase he reads from the staging himself
-  const asks = isNew(t) ? { hints: [] as Hint[], wishes: [] as Wish[] } : undefined;
-  if (!opts.dry) { if (asks) askActs(shots, t, beats, badge, faces, asks); else { frameActs(shots, sets, t, S, beats, badge, heights, faces); rideCams(shots, plans, t); } }
+  // a reel is filmed by its director (shots/plan.ts); boardings, hand-overs and both vehicles of a chase he reads from the staging himself
+  const asks = { hints: [] as Hint[], wishes: [] as Wish[] };
+  if (!opts.dry) askActs(shots, t, beats, badge, faces, asks);
   // a ride has its own road: a crowd made for a room or a stage does not sit down beside a rolling wheel
   shots.forEach((sh, i) => { const x = sh as { crowds?: { posture?: string }[] }; if (plans[i] && x.crowds) { x.crowds = plans[i]!.moving ? [] : x.crowds.filter((c) => c.posture !== "sit_ground"); if (!x.crowds.length) delete x.crowds; } });
-  playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry, asks?.hints);
+  playShades(shots, sets, t, S.things, (x) => S.make(x), !!opts.dry, asks.hints);
   flameCurves(shots); keepHour(shots, sets, t);
   return { ...asks, staging: { ...staging, sets, shots }, things: [...S.things.values()].slice(0, 16), gaps, framed: shots.filter((_, i) => beats.has(i) || plans[i]).length };
 }
 
 /**
- * What a new reel that acts asks of its director: a big move (somebody jumps, runs, falls over) is seen whole, a hand at
+ * What a reel that acts asks of its director: a big move (somebody jumps, runs, falls over) is seen whole, a hand at
  * work is worth a nearer look, somebody on a knee is seen with whoever they kneel to, and a face the script asks for, or
  * one that stands in for something nobody can play yet, is seen near. Where and how is his to say.
  */
@@ -1046,43 +1045,4 @@ function askActs(shots: Shot[], t: SceneTimeline, beats: Map<number, { f: number
     // looking out of a tank or a window: small in the wide picture, so the camera would do well to go to them when they speak
     if (say && !t.scenes[i].narrated && peeps.has(say)) near(say, "talk");
   });
-}
-
-/**
- * The camera of a reel that acts: wide unless there is something small to see. A big move (somebody comes in, jumps,
- * throws) is always wide; a hand at work gets one cut in to the person or the two, and back out; the close-ups that
- * stand in for a gap are put here too. At least three different framings in a reel, never the same one three scenes running.
- */
-function frameActs(shots: Shot[], sets: SetPlan[], t: SceneTimeline, S: Studio, beats: Map<number, { f: number; n: number; who: string; big: boolean; on?: string }[]>, badge: Map<number, { size: CamKey["size"]; on?: string }>, heights: Record<string, number>, faces: Map<number, string>) {
-  void sets; void heights;
-  let small = 0, talk = 0;
-  const peeps = new Set<string>(); // looking out of a tank: small in the wide picture, so the camera goes to them when they speak
-  const up = new Set<string>(); // on a table, a branch, a roof: a tight frame there leaves no room for the head and the words
-  shots.forEach((sh, i) => {
-    for (const [w, ks] of Object.entries(sh.actors ?? {})) for (const k of ks) if (k.at) { if (/\.(?:top|branch2?|roof)$/.test(k.at)) up.add(w); else up.delete(w); if (/\.mouth$/.test(k.at)) peeps.add(w); else peeps.delete(w); }
-    const l = beats.get(i); if (!l || !sh.cam) return;
-    const on = Object.entries(sh.actors ?? {}).filter(([, k]) => k.length).map(([w]) => w), sp = t.scenes[i].speaker, say = sp && !t.scenes[i].narrated && on.includes(sp) ? sp : undefined;
-    const g = badge.get(i), look = sh.cam[0];
-    const wide: CamKey = { t: 0, size: "wide", ...(look?.angle ? { angle: look.angle } : {}), push: 0.05 };
-    // the whole stage shows a place once; after that a picture opens on its people, head to toe with air about them, not on an empty sky
-    const last = i ? shots[i - 1].cam?.at(-1)?.size : undefined, before = i > 0 && (shots[i - 1].set ?? 0) === (sh.set ?? 0) && !(shots[i - 1] as { travel?: unknown }).travel, still = !Object.values(sh.actors ?? {}).some((k) => k.some((q) => q.walk || q.at?.startsWith("off") || /\.(?:outside|far)$/.test(q.at ?? "")));
-    const opens: CamKey = before && still && on.length > 1 && i % 4 !== 0 ? { ...wide, size: "two", ...(wide.angle ? {} : { angle: (["eye", "low", "high"] as const)[i % 3] }), push: 0.03 } : wide, ends = opens === wide || last === "wide" ? "wide" : "two";
-    // the script asks for a face: that is what the scene opens on, and then everybody it is about
-    const ask = faces.get(i); if (ask && on.includes(ask) && !up.has(ask) && !g) { /* (somebody else who talks meanwhile is not cut in half by the edge) */ sh.cam = [{ t: 0, size: say && say !== ask ? "two" : "close", on: ask, push: 0.05 }, ...(on.length > 1 ? [{ t: l.length ? Math.max(0.3, l[0].f - 0.03) : 0.52, size: say && say !== ask || l.some((x) => x.big) ? "wide" : "two", ...(say && say !== ask ? {} : { on: ask }), cut: true } as CamKey] : [])]; return; }
-    // somebody down on a knee beside another one is as long as they are tall: both are seen whole, never pushed together for a tighter frame
-    if (on.length > 1 && !g && sh.steps?.some((s) => s.do === "kneel") && l.some((x) => !x.big)) { sh.cam = [wide]; return; }
-    if (g) { sh.cam = [wide, { t: 0.45, size: g.size, on: g.on, cut: true, push: 0.05 }]; return; }
-    const fine = l.find((x) => !x.big && x.n > 0.12);
-    if (l.some((x) => x.big)) { sh.cam = fine && fine.f > 0.3 && !l.some((x) => x.big && x.f > fine.f) ? [wide, { t: Math.max(0.3, fine.f - 0.02), size: "two", cut: true }] : [wide]; return; }
-    if (fine) { const cut = Math.max(0.12, fine.f - 0.03), back = cut + Math.max(0.3, fine.n + 0.06); small++; sh.cam = [opens, { t: cut, size: small % 4 === 0 && !up.has(fine.who) ? "close" : small % 2 === 0 && on.length > 1 ? "two" : "medium", on: fine.who, cut: true, push: 0.04 }, ...(back < 0.8 ? [{ t: back, size: ends, cut: true } as CamKey] : [])]; return; }
-    // nothing but talk: the speaker, the pair or the place, taking turns
-    const face = (t.scenes[i].reacts ?? [])[0]?.who ?? say, turn = face ? talk++ % 4 : i % 3;
-    if (say && peeps.has(say)) { sh.cam = [wide, { t: 0.22, size: "close", on: say, cut: true, push: 0.04 }]; return; }
-    // (every fourth line is all face: a long talk in one place is not one picture)
-    if (turn === 3 && face && on.includes(face) && !up.has(face) && t.things?.every((x) => x.id !== face)) { sh.cam = [{ t: 0, size: "close", on: face, push: 0.05 }, { t: 0.55, size: "wide", cut: true }]; return; }
-    sh.cam = face && on.includes(face) && !up.has(face) && turn !== 1 ? [turn || on.length < 2 ? opens : { t: 0, size: "two", on: face }, { t: 0.5, size: "medium", on: face, cut: true, push: 0.04 }] : on.length > 1 ? [{ ...opens, size: "wide" }, { t: 0.55, size: "two", ...(face && on.includes(face) ? { on: face } : {}), cut: true, push: 0.04 }] : [wide];
-  });
-  const sizes = new Set(shots.flatMap((s) => (s.cam ?? []).map((k) => k.size)));
-  if (sizes.size < 3) for (const want of ["two", "close", "medium"] as const) { if (sizes.size >= 3) break; if (sizes.has(want)) continue; const i = shots.findIndex((s, j) => beats.has(j) && s.cam?.length === 1 && Object.keys(s.actors ?? {}).length > (want === "two" ? 1 : 0)); if (i < 0) break; const who = (t.scenes[i].reacts ?? [])[0]?.who ?? beats.get(i)!.at(-1)?.who ?? Object.keys(shots[i].actors ?? {})[0]; shots[i].cam = [...shots[i].cam, { t: 0.68, size: want, ...(want === "two" ? {} : { on: who }), cut: true }]; sizes.add(want); }
-  void S;
 }

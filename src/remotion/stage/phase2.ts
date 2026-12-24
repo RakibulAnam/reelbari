@@ -1,4 +1,5 @@
-import { packPlacePlanForSet as placePlanForSet } from "../packs/stage";
+import { namesPack, packsOf } from "../late";
+import { placePlanForSet } from "../place/contract";
 import type { PlacePlan } from "../place/types";
 import { BASE, FLOOR, W, type Layout } from "./catalog";
 import type { ActorNow, Play } from "./play";
@@ -42,7 +43,7 @@ export function phase2Of(pl: Play, template: string | undefined, fps: number, du
   const shot = pl.shot as Shot;
   const sec = Math.max(0.05, durationInFrames / (fps || 30));
   let place: PlacePlan | null = null;
-  try { place = placePlanForSet(pl.plan, { seed: pl.staging?.seed ?? 0, index: shot.set ?? 0, style: template }) ?? null; } catch { place = null; }
+  try { place = ((namesPack(pl.plan) && packsOf()?.packPlacePlanForSet) || placePlanForSet)(pl.plan, { seed: pl.staging?.seed ?? 0, index: shot.set ?? 0, style: template }) ?? null; } catch { place = null; }
   if (place) place = onTheBank(place);
   if (place && (shot as { world?: { arena?: unknown } }).world?.arena) place = forPlay(place);
   let regions: WaterRegion[] = [];

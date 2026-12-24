@@ -11,6 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { rowOrNull } from "@/lib/supabase/row";
 import { FREE_DAY_FULL, freeReelsPerDay } from "@/lib/plans";
+import { MADE_BEFORE, madeBefore } from "@/lib/made";
 import { NOT_MADE, VERSION_GONE } from "@/lib/versions";
 import { SceneTimelineSchema } from "@/remotion/schema";
 import { trialCapSec } from "@/remotion/meta";
@@ -43,6 +44,8 @@ export async function POST(req: Request) {
     const list = (project.versions ?? []) as { n: number; timeline: unknown }[];
     const asked = parsed.data.version, ver = asked ? list.find((v) => v.n === asked) : list.at(-1);
     if (asked && list.length && !ver) throw new HttpError(404, VERSION_GONE);
+    // (told before anything is charged)
+    if (madeBefore(ver?.timeline ?? project.timeline)) throw new HttpError(409, MADE_BEFORE);
     const timeline = SceneTimelineSchema.parse(ver?.timeline ?? project.timeline);
 
     const admin = createAdminClient();

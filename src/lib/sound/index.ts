@@ -6,7 +6,7 @@
  *  - textures.ts / beds.ts   ambience layers and loopable beds per place and time of day
  *  - music.ts    six moods on a song form (intro, A, B, outro) with markers for the edit
  *  - styles/     what each art style adds: a mood, effects, and what it plays instead of a common sound. The effects are
- *                merged into SFX (sfx.ts), the moods into MOODS here; plan.ts uses them for new reels (gen 2) only
+ *                merged into SFX (sfx.ts), the moods into MOODS here; plan.ts uses them
  *  - recorded.ts the recorded tier: manifest, licence receipts, resolve-with-fallback, catalogue records
  *  - plan.ts     a reel's mix plan; render.ts one ref to samples; files.ts write a mix's files to a folder
  * bank.ts (server-only: Supabase / demo storage) is imported directly, not from here, so scripts can use this index.

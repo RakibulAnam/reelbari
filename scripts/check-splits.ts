@@ -1,11 +1,12 @@
 /**
  * Style joins and style sounds (transitions/styles, sound/styles): the seven files hold together, a join never adds a
- * frame, an unknown join is a hard cut, an unknown sound is silence, and an old reel hears nothing of a style's own.
+ * frame, an unknown join is a hard cut, an unknown sound is silence, and a style without sounds of its own hears nothing of another's.
  *   npx tsx scripts/check-splits.ts
  */
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { story } from "./fixtures/reels";
 const R = `${process.cwd()}/src/`;
 const load = (p: string) => import(pathToFileURL(R + p).href);
 let passed = 0; const bad: string[] = [];
@@ -27,9 +28,8 @@ async function main() {
   const at = (j: unknown, i = 1, style?: string, fps = 30) => transitionInto(st([0, 1, 2, 3].map((k) => (k === i ? j : undefined))), i, fps, frames, style);
   ok(["hard", "nobody_has_it", "", "constructor", "__proto__"].every((id) => at({ id }) === null), "hard or an unknown id is a hard cut");
   ok([7, null, [], {}, { id: 4 }, { id: null, d: "x" }].every((j) => at(j) === null), "junk is a hard cut, no throw");
-  ok(transitionInto({ sets: [], shots: [{ cam: [] }, { cam: [], join: { id: "nope" }, transition: "dissolve" }] } as never, 1, 30, frames) === null, "an unknown join is a hard cut even beside an old transition");
-  ok(transitionInto({ sets: [], shots: [{ cam: [] }, { cam: [], transition: "dissolve" }] } as never, 1, 30, frames)?.kind === "dissolve", "no join: the old transition as before");
-  const o = at({ id: "t_over" }); ok(o?.kind === "own" && o.outFrames === 4 && o.inFrames === 12 && o.overlap && o.join.style === "halftoneComic", "a join is found by its id", o);
+  ok(at(undefined) === null, "no join is a hard cut");
+  const o = at({ id: "t_over" }); ok(o && o.outFrames === 4 && o.inFrames === 12 && o.overlap && o.join.style === "halftoneComic", "a join is found by its id", o);
   ok(at({ id: "t_over" }, 1, "clay") === null && at({ id: "t_over" }, 1, "halftoneComic"), "only in its own style when the style is known");
   ok(at({ id: "t_over" }, 0) === null && at({ id: "t_plain" }, 0)?.outFrames === 0, "first shot: only an entrance");
   ok(at({ id: "t_new" }, 2) && !at({ id: "t_new" }, 1) && at({ id: "t_same" }, 1) && !at({ id: "t_same" }, 2), "needs: same place, new place");
@@ -58,12 +58,12 @@ async function main() {
   ok(styleSoundProblems(common, { a: { sfx: [{ ...SFX.pop }] }, b: { sfx: [{ ...SFX.pop, id: "x_y" }] }, c: { sfx: [{ ...SFX.pop, id: "x_y" }] } }).length === 2, "two styles with one id, or a common id, are told");
   const own = STYLE_SOUNDS.halftoneComic, S = { mix: "normal" as const };
   ok(musicFor({ ...S, music: "comic" }, [], undefined, undefined, own) === "t_ink" && musicFor({ ...S, music: "sad" }, [], undefined, undefined, own) === "sad" && musicFor({ ...S, music: "none" }, [], undefined, undefined, own) === "none" && musicFor(S, ["comic"], undefined, undefined, own) === "t_ink" && musicFor(S, ["tense"], undefined, undefined, { ...own, default: "t_ink" }) === "t_ink" && musicFor({ ...S, music: "sad" }, [], undefined, undefined, { ...own, default: "t_ink" }) === "sad" && musicFor({ mix: "foley_first" }, [], undefined, undefined, { ...own, default: "t_ink" }) === "none", "the style's music: for the moods it names, and as its default");
-  const f = `${process.cwd()}/scripts/fixtures/oldreels/comic-office-drop.timeline.json`, raw = JSON.parse(fs.readFileSync(f, "utf8")), t = raw.timeline ?? raw;
+  const t: any = story("comic-office-drop"); for (const s of t.staging.shots) delete s.join;
   const len = (x: any) => computeTimelineMeta(x, null).sceneFrames.join();
   const before = planReelSound(t), neu = { ...t, gen: 2, staging: { ...t.staging, shots: t.staging.shots.map((s: any, i: number) => (i ? { ...s, join: { id: ["t_plain", "t_over"][i % 2] } } : s)) } };
-  STYLE_SOUNDS.halftoneComic = keepS.halftoneComic; ok(JSON.stringify(planReelSound(t)) === JSON.stringify(before), "an old reel hears nothing of the style"); STYLE_SOUNDS.halftoneComic = own;
+  STYLE_SOUNDS.halftoneComic = keepS.halftoneComic; ok(before.mix.music?.ref.mood === "t_ink" && !/t_ink|t_step/.test(JSON.stringify(planReelSound(neu))), "a style without sounds of its own hears the common ones"); STYLE_SOUNDS.halftoneComic = own;
   ok(len(neu) === len(t), "joins on every shot do not change one shot's length");
-  const now = planReelSound(neu); ok(now.mix.music?.ref.mood === "t_ink" && now.mix.music.form.bpm === 98 && now.mix.hits.some((h: any) => h.ref.id === "t_slap") && !now.mix.hits.some((h: any) => h.ref.id === "nobody"), "a new reel: own music, own join sound, nothing for an unknown one", now.mix.hits);
+  const now = planReelSound(neu); ok(now.mix.music?.ref.mood === "t_ink" && now.mix.music.form.bpm === 98 && now.mix.hits.some((h: any) => h.ref.id === "t_slap") && !now.mix.hits.some((h: any) => h.ref.id === "nobody"), "own music, own join sound, nothing for an unknown one", now.mix.hits);
   const dir = fs.mkdtempSync((process.env.TMPDIR ?? "/tmp") + "/splits-"); 
   try {
     const filled: any = await writeMixFiles(now.mix, now.refs, dir, "https://x"); const bank = ownSounds(filled.bank, now.mix);

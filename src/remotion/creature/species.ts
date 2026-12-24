@@ -219,7 +219,6 @@ export const CRITTER: SpeciesDef = {
   build: q4({ bodyL: 120, bodyH: 70, legL: 40, legW: 14, neckL: 6, neckW: 40, neckA: 20, headR: 36, head: "snout", snoutL: 0.25, ears: "round", earS: 1.1, horns: "none", hornS: 1, tail: "bushy", tailL: 70, feet: "paw", hump: 0, dewlap: false, mane: false, tusks: false, whiskers: true, beard: false, wings: "none", eye: "big", coats: [{ main: "#c89a5a" }, { main: "#9aa8b8" }, { main: "#d88a6a" }, { main: "#8ab07a" }] }),
 };
 
-export const SPECIES_IDS = SPECIES.map((s) => s.id);
 const BY_ID = new Map(SPECIES.map((s) => [s.id, s] as const));
 export const speciesDef = (id: unknown): SpeciesDef | undefined => (typeof id === "string" ? BY_ID.get(id) : undefined);
 export type { CreatureLook };

@@ -10,7 +10,7 @@ import type { FormationNow, MemberAt } from "../world/formation";
 import type { Arena } from "../world/types";
 
 /**
- * A GAME AND A CROWD, DRAWN FLAT (new reels): every point goes through this frame's camera (`to`), so the line on the grass is under
+ * A GAME AND A CROWD, DRAWN FLAT: every point goes through this frame's camera (`to`), so the line on the grass is under
  * the foot that stands on it and the net gives where the ball is. Each thing comes back with its own depth, for the picture to lay
  * it before or behind the cast (stage/lens2d.tsx `rest`); nothing here knows a sport. Shapes are few and flat: the style's own pen
  * (its place painter) makes them its own, and people are the style's own cards.

@@ -39,9 +39,6 @@ export function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t;
 }
 
-export function lerp3(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
 
 /** Deterministic pseudo random in [min, max) — identical in preview and render. */
 export function rand(seed: string | number, min = 0, max = 1) {
@@ -53,26 +50,6 @@ export function hexToRgba(hex: string, alpha: number) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-/** Greedy word wrapping into at most `maxLines` lines of ~`maxChars` characters. */
-export function wrapWords(text: string, maxChars: number, maxLines: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = "";
-  for (const w of words) {
-    const candidate = current ? `${current} ${w}` : w;
-    if (candidate.length > maxChars && current) {
-      lines.push(current);
-      current = w;
-    } else {
-      current = candidate;
-    }
-  }
-  if (current) lines.push(current);
-  if (lines.length <= maxLines) return lines;
-  const head = lines.slice(0, maxLines - 1);
-  head.push(lines.slice(maxLines - 1).join(" "));
-  return head;
-}
 
 export function isEmphasized(word: string, emphasis: string[]) {
   const clean = word.replace(/[^\p{L}\p{M}\p{N}]/gu, "").toLowerCase();

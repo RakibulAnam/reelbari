@@ -93,7 +93,7 @@ export function linkSource(staging: Pick<Staging, "shots"> | null | undefined, i
 }
 
 /**
- * Reads what a linked shot asks for. Null when the shot has no usable link (every older shot): the solver then
+ * Reads what a linked shot asks for. Null when the shot has no usable link: the solver then
  * leaves it exactly as it was.
  */
 export function readEdit(staging: Pick<Staging, "shots"> | null | undefined, index: number): EditRead | null {

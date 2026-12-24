@@ -12,10 +12,8 @@
  *  - prop families vary by seed and are stable for one seed; the POV look reads the cast;
  *  - a director's shot: only `pov: "fp"` shots are read;
  *  - every sample renders to static markup in every 2D style with no NaN;
- *  - back-compat: the stage-golden fingerprint is the recorded one (nothing here touches old timelines).
  *   npm run check:fp
  */
-import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -24,7 +22,6 @@ import {
 } from "../src/remotion/fp";
 import "../src/remotion/stage/styles"; // (a script loads the art styles itself; a page waits for loadStyle)
 import { CLOTH_SAMPLES, VERB_SAMPLES } from "../src/remotion/fp/samples";
-import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 
 let failed = 0;
 function ok(cond: unknown, name: string, info?: unknown) {
@@ -193,12 +190,6 @@ for (const id of Object.keys(TUTORIALS)) {
     }
     ok(!bad, `${style}: every sample renders, no NaN`, bad);
   }
-}
-
-// ── back-compat ──
-{
-  const golden = JSON.parse(readFileSync(GOLDEN_FILE, "utf8"));
-  ok(JSON.stringify(stageGolden()) === JSON.stringify(golden), "stage-golden fingerprint unchanged");
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nall FP checks passed");

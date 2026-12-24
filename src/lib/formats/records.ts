@@ -1,6 +1,5 @@
 import type { AbilityId, BeatSlot, FormatId, FormatRecord, ShotSize, Words } from "./types";
 import type { CamMoveKind } from "../../remotion/stage/camera2";
-import type { TransitionKind } from "../../remotion/transitions/plan";
 
 /**
  * The format records (MASTER §2.5 item 30; 06 §4, §6): fourteen formats a Bangla-first 9:16 reel can be made in.
@@ -10,8 +9,8 @@ import type { TransitionKind } from "../../remotion/transitions/plan";
  */
 
 const w = (bn: string, en: string): Words => ({ bn, en });
-const slot = (role: string, share: number, label: Words, sizes: ShotSize[], moves: CamMoveKind[], transitionIn: TransitionKind, extra: Partial<BeatSlot> = {}): BeatSlot =>
-  ({ role, share, label, sizes, moves, transitionIn, ...extra });
+const slot = (role: string, share: number, label: Words, sizes: ShotSize[], moves: CamMoveKind[], extra: Partial<BeatSlot> = {}): BeatSlot =>
+  ({ role, share, label, sizes, moves, ...extra });
 
 /** abilities every format may use: tone, voice, text in the world, recurring cast, alive layers */
 const BASE: AbilityId[] = ["A4", "A5", "A14", "A15", "A16"];
@@ -29,7 +28,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("একটা চরিত্র, একটা সমস্যা, একটা মোড়: নাটক বা বর্ণনায় বলা ছোট গল্প", "A character, a problem and a turn: a short tale told in scenes or by a narrator"),
     grammar: {
       sizes: ["medium", "wide", "close", "ots", "insert"], moves: ["creep", "push", "punch", "pan", "static"],
-      transitions: ["cut", "match", "dissolve", "smash", "whip"], povs: ["third", "memory", "fp"],
+      povs: ["third", "memory", "fp"],
       avoid: ["holding one framing longer than 4 s", "a montage with no story beat"],
     },
     pacing: { avgShot: [2, 3.5], hookSec: 2, maxHoldSec: 4, reelSec: [20, 40, 70], cutOn: "line" },
@@ -39,12 +38,12 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["chat_app", "video_feed", "phone_camera"],
     tone: { register: "warm", intensityMax: 2 },
     beats: [
-      slot("hook", 0.08, w("হুক", "hook"), ["close", "medium"], ["punch", "crash"], "cut"),
-      slot("world", 0.14, w("জগৎ", "world"), ["wide", "medium"], ["creep", "pan"], "dissolve"),
-      slot("conflict", 0.3, w("সমস্যা", "conflict"), ["medium", "ots", "close"], ["push", "static"], "cut", { repeat: true }),
-      slot("turn", 0.2, w("মোড়", "turn"), ["close", "insert"], ["punch", "push"], "smash"),
-      slot("resolution", 0.2, w("সমাধান", "resolution"), ["medium", "wide"], ["creep", "pull"], "cut"),
-      slot("button", 0.08, w("শেষ টান", "button"), ["close", "medium"], ["static", "punch"], "cut"),
+      slot("hook", 0.08, w("হুক", "hook"), ["close", "medium"], ["punch", "crash"]),
+      slot("world", 0.14, w("জগৎ", "world"), ["wide", "medium"], ["creep", "pan"]),
+      slot("conflict", 0.3, w("সমস্যা", "conflict"), ["medium", "ots", "close"], ["push", "static"], { repeat: true }),
+      slot("turn", 0.2, w("মোড়", "turn"), ["close", "insert"], ["punch", "push"]),
+      slot("resolution", 0.2, w("সমাধান", "resolution"), ["medium", "wide"], ["creep", "pull"]),
+      slot("button", 0.08, w("শেষ টান", "button"), ["close", "medium"], ["static", "punch"]),
     ],
     rules: [R_CAPTIONS, R_PEOPLE, R_BRANDS, { n: 22, say: "children: never struck, never in peril in water" }],
     guide: w(
@@ -60,7 +59,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("ধাপে ধাপে কীভাবে করতে হয়, নিজের হাতে, নিজের চোখে", "How to do it, step by step, through the maker's own hands"),
     grammar: {
       sizes: ["insert", "close", "medium"], moves: ["static", "push", "creep"],
-      transitions: ["cut", "whip", "match"], povs: ["fp", "third"],
+      povs: ["fp", "third"],
       avoid: ["a step with no hands on screen", "more than one new action per step"],
     },
     pacing: { avgShot: [2.5, 4], hookSec: 2, maxHoldSec: 5, reelSec: [20, 45, 70], cutOn: "step" },
@@ -70,11 +69,11 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["step_card", "diagram_board"],
     tone: { register: "warm", intensityMax: 1 },
     beats: [
-      slot("result_first", 0.1, w("আগে ফল", "result first"), ["medium", "close"], ["push"], "cut"),
-      slot("tools", 0.1, w("যা লাগবে", "what you need"), ["insert", "medium"], ["static", "creep"], "whip", { screen: "step_card" }),
-      slot("step", 0.62, w("ধাপ", "step"), ["insert", "close"], ["static", "push"], "cut", { repeat: true }),
-      slot("result", 0.12, w("ফলাফল", "result"), ["medium", "close"], ["pull", "creep"], "match"),
-      slot("button", 0.06, w("শেষ", "button"), ["close"], ["static"], "cut", { optional: true }),
+      slot("result_first", 0.1, w("আগে ফল", "result first"), ["medium", "close"], ["push"]),
+      slot("tools", 0.1, w("যা লাগবে", "what you need"), ["insert", "medium"], ["static", "creep"], { screen: "step_card" }),
+      slot("step", 0.62, w("ধাপ", "step"), ["insert", "close"], ["static", "push"], { repeat: true }),
+      slot("result", 0.12, w("ফলাফল", "result"), ["medium", "close"], ["pull", "creep"]),
+      slot("button", 0.06, w("শেষ", "button"), ["close"], ["static"], { optional: true }),
     ],
     rules: [R_CAPTIONS, { n: 43, say: "no health, money or legal advice disguised as a how-to; no dangerous stunts to copy" }, { n: 22, say: "children never handle knives, fire or boiling water" }],
     guide: w(
@@ -93,7 +92,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("গানটাই গল্প: কাট পড়ে তালে, কথা ভাসে পর্দায়, শিল্পী সামনে", "The song is the story: cuts on the beat, lyrics on screen, performers up front"),
     grammar: {
       sizes: ["medium", "close", "wide", "insert"], moves: ["orbit", "crane", "push", "punch", "truck", "handheld"],
-      transitions: ["cut", "whip", "smash", "match", "iris"], povs: ["third", "vlog"],
+      povs: ["third", "vlog"],
       avoid: ["a cut off the beat", "dialogue scenes", "lyrics from any real or famous song (rule 21)"],
     },
     pacing: { avgShot: [0.8, 2.2], hookSec: 1.5, maxHoldSec: 3, reelSec: [15, 30, 60], cutOn: "beat" },
@@ -103,11 +102,11 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["lyric_sheet", "title_card", "video_feed"],
     tone: { register: "comic", intensityMax: 1 },
     beats: [
-      slot("intro", 0.12, w("শুরু", "intro"), ["wide", "insert"], ["crane", "push"], "iris"),
-      slot("verse", 0.3, w("অন্তরা", "verse"), ["medium", "close"], ["truck", "push", "orbit"], "cut", { repeat: true }),
-      slot("chorus", 0.3, w("স্থায়ী (কোরাস)", "chorus"), ["wide", "medium"], ["orbit", "crane", "punch"], "smash", { repeat: true }),
-      slot("bridge", 0.14, w("সেতু", "bridge"), ["close", "insert"], ["creep", "handheld"], "whip", { optional: true }),
-      slot("outro", 0.14, w("শেষ", "outro"), ["wide"], ["pull", "crane"], "dip"),
+      slot("intro", 0.12, w("শুরু", "intro"), ["wide", "insert"], ["crane", "push"]),
+      slot("verse", 0.3, w("অন্তরা", "verse"), ["medium", "close"], ["truck", "push", "orbit"], { repeat: true }),
+      slot("chorus", 0.3, w("স্থায়ী (কোরাস)", "chorus"), ["wide", "medium"], ["orbit", "crane", "punch"], { repeat: true }),
+      slot("bridge", 0.14, w("সেতু", "bridge"), ["close", "insert"], ["creep", "handheld"], { optional: true }),
+      slot("outro", 0.14, w("শেষ", "outro"), ["wide"], ["pull", "crane"]),
     ],
     rules: [R_CAPTIONS, R_PEOPLE, { n: 21, say: "original music and words only: no festival, national, Nazrul or post-1966 songs" }, { n: "D1", say: "no synthetic singing of Bangla: instrumental with karaoke lyrics, or a chant on the beat grid (line.flow, gated)" }],
     guide: w(
@@ -126,7 +125,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("কাছ থেকে, ধীরে, নরম শব্দে: চা ঢালা, কাগজ ভাঁজ, বৃষ্টি", "Close, slow and soft: tea poured, paper folded, rain on a tin roof"),
     grammar: {
       sizes: ["insert", "close"], moves: ["static", "creep", "rack"],
-      transitions: ["dissolve", "match", "cut"], povs: ["fp", "third"],
+      povs: ["fp", "third"],
       avoid: ["music", "fast cuts", "sudden loud sounds", "talking at normal volume", "camera shake"],
     },
     pacing: { avgShot: [3.5, 6], hookSec: 2, maxHoldSec: 7, reelSec: [20, 40, 70], cutOn: "action" },
@@ -136,9 +135,9 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: [],
     tone: { register: "warm", intensityMax: 0 },
     beats: [
-      slot("settle", 0.15, w("থিতু হওয়া", "settle"), ["close", "insert"], ["creep"], "dissolve"),
-      slot("texture", 0.65, w("টেক্সচার", "texture"), ["insert", "close"], ["static", "creep", "rack"], "match", { repeat: true }),
-      slot("finish", 0.2, w("শেষ ছবি", "finished thing"), ["close"], ["creep"], "dissolve"),
+      slot("settle", 0.15, w("থিতু হওয়া", "settle"), ["close", "insert"], ["creep"]),
+      slot("texture", 0.65, w("টেক্সচার", "texture"), ["insert", "close"], ["static", "creep", "rack"], { repeat: true }),
+      slot("finish", 0.2, w("শেষ ছবি", "finished thing"), ["close"], ["creep"]),
     ],
     rules: [R_CAPTIONS, { n: 23, say: "no flashes, no sudden loud stings" }, { n: 22, say: "never a child in a sensory close-up" }],
     guide: w(
@@ -157,7 +156,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("একটা পরিকল্পনা, একটা দল, ঘড়ির কাঁটা: সব ঠিক যায়, তারপর যায় না", "A plan, a crew and a clock: it all goes right, until it doesn't"),
     grammar: {
       sizes: ["medium", "close", "insert", "wide"], moves: ["push", "truck", "whip", "punch", "static"],
-      transitions: ["whip", "cut", "smash", "glitch"], povs: ["third", "cctv", "fp"],
+      povs: ["third", "cctv", "fp"],
       avoid: ["real banks, museums or police forces", "weapons shown in detail", "a how-to for a real crime"],
     },
     pacing: { avgShot: [1.2, 2.5], hookSec: 2, maxHoldSec: 3, reelSec: [25, 45, 70], cutOn: "action" },
@@ -167,12 +166,12 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["plan_board", "countdown_clock", "map_board", "chat_app"],
     tone: { register: "tense", intensityMax: 1 },
     beats: [
-      slot("hook", 0.08, w("হুক: শেষ থেকে", "hook: cold open"), ["close"], ["punch", "crash"], "smash"),
-      slot("plan", 0.2, w("পরিকল্পনা বোর্ড", "plan board"), ["insert", "medium"], ["push", "truck"], "whip", { screen: "plan_board" }),
-      slot("crew", 0.16, w("দল (স্প্লিট স্ক্রিন)", "crew in split screen"), ["medium", "close"], ["static", "push"], "cut", { panels: "grid3", repeat: true }),
-      slot("execute", 0.3, w("কাজ শুরু, ঘড়ি চলছে", "execution against the clock"), ["medium", "close", "insert"], ["truck", "handheld", "whip"], "cut", { screen: "countdown_clock", repeat: true }),
-      slot("twist", 0.14, w("গোলমাল", "the snag"), ["close"], ["crash", "punch"], "smash"),
-      slot("payoff", 0.12, w("ফল", "payoff"), ["wide", "medium"], ["pull", "crane"], "cut"),
+      slot("hook", 0.08, w("হুক: শেষ থেকে", "hook: cold open"), ["close"], ["punch", "crash"]),
+      slot("plan", 0.2, w("পরিকল্পনা বোর্ড", "plan board"), ["insert", "medium"], ["push", "truck"], { screen: "plan_board" }),
+      slot("crew", 0.16, w("দল (স্প্লিট স্ক্রিন)", "crew in split screen"), ["medium", "close"], ["static", "push"], { panels: "grid3", repeat: true }),
+      slot("execute", 0.3, w("কাজ শুরু, ঘড়ি চলছে", "execution against the clock"), ["medium", "close", "insert"], ["truck", "handheld", "whip"], { screen: "countdown_clock", repeat: true }),
+      slot("twist", 0.14, w("গোলমাল", "the snag"), ["close"], ["crash", "punch"]),
+      slot("payoff", 0.12, w("ফল", "payoff"), ["wide", "medium"], ["pull", "crane"]),
     ],
     rules: [R_CAPTIONS, R_PEOPLE, R_BRANDS, { n: "12–21", say: "weapon detail by intensity; no realistic blood; the 'heist' is a game, a prank between friends, or clearly fiction" }, { n: "D12", say: "no fake police, kidnap or emergency" }],
     guide: w(
@@ -191,7 +190,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("টাইটেল কার্ড, ঝলক, আর 'শীঘ্রই আসছে': একটা গল্পের আভাস", "Title cards, flashes and 'coming soon': a taste of a story"),
     grammar: {
       sizes: ["wide", "close", "medium", "insert"], moves: ["push", "crane", "creep", "crash", "pull"],
-      transitions: ["dip", "smash", "cut", "glitch", "dissolve"], povs: ["third"],
+      povs: ["third"],
       avoid: ["telling the ending", "a real studio's logo or a real film's title"],
     },
     pacing: { avgShot: [0.8, 2.5], hookSec: 2, maxHoldSec: 3, reelSec: [15, 30, 45], cutOn: "beat" },
@@ -201,13 +200,13 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["title_card"],
     tone: { register: "heroic", intensityMax: 2 },
     beats: [
-      slot("world", 0.15, w("জগৎ", "world"), ["wide"], ["crane", "creep"], "dip"),
-      slot("title_1", 0.08, w("টাইটেল কার্ড ১", "title card 1"), ["wide"], ["static"], "dip", { screen: "title_card" }),
-      slot("rising", 0.3, w("উত্তেজনা বাড়ে", "rising flashes"), ["close", "medium", "insert"], ["push", "crash"], "smash", { repeat: true }),
-      slot("title_2", 0.08, w("টাইটেল কার্ড ২", "title card 2"), ["wide"], ["static"], "dip", { screen: "title_card" }),
-      slot("montage", 0.2, w("দ্রুত ঝলক", "fast montage"), ["close", "insert"], ["punch", "whip"], "cut", { repeat: true }),
-      slot("title", 0.11, w("নাম", "title"), ["wide"], ["push"], "smash", { screen: "title_card" }),
-      slot("coming_soon", 0.08, w("শীঘ্রই আসছে", "coming soon"), ["wide"], ["static"], "dip", { screen: "title_card" }),
+      slot("world", 0.15, w("জগৎ", "world"), ["wide"], ["crane", "creep"]),
+      slot("title_1", 0.08, w("টাইটেল কার্ড ১", "title card 1"), ["wide"], ["static"], { screen: "title_card" }),
+      slot("rising", 0.3, w("উত্তেজনা বাড়ে", "rising flashes"), ["close", "medium", "insert"], ["push", "crash"], { repeat: true }),
+      slot("title_2", 0.08, w("টাইটেল কার্ড ২", "title card 2"), ["wide"], ["static"], { screen: "title_card" }),
+      slot("montage", 0.2, w("দ্রুত ঝলক", "fast montage"), ["close", "insert"], ["punch", "whip"], { repeat: true }),
+      slot("title", 0.11, w("নাম", "title"), ["wide"], ["push"], { screen: "title_card" }),
+      slot("coming_soon", 0.08, w("শীঘ্রই আসছে", "coming soon"), ["wide"], ["static"], { screen: "title_card" }),
     ],
     rules: [R_CAPTIONS, R_PEOPLE, R_BRANDS, { n: 23, say: "stings and flashes kept under 2 a second" }],
     guide: w(
@@ -226,7 +225,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("একটা প্রশ্ন, তিন ধাপে উত্তর, ছবি আর ডায়াগ্রামে", "A question answered in three steps, with pictures and diagrams"),
     grammar: {
       sizes: ["medium", "insert", "wide", "close"], moves: ["push", "pan", "creep", "static"],
-      transitions: ["cut", "page", "whip", "match"], povs: ["third", "vlog"],
+      povs: ["third", "vlog"],
       avoid: ["a chart with made-up numbers", "personal money, health or legal advice"],
     },
     pacing: { avgShot: [2.5, 4], hookSec: 2, maxHoldSec: 5, reelSec: [25, 45, 70], cutOn: "line" },
@@ -236,11 +235,11 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["diagram_board", "map_board", "step_card"],
     tone: { register: "warm", intensityMax: 1 },
     beats: [
-      slot("question", 0.12, w("প্রশ্ন", "question"), ["close", "medium"], ["punch"], "cut"),
-      slot("why_care", 0.12, w("কেন জানা দরকার", "why it matters"), ["medium"], ["push"], "cut"),
-      slot("step", 0.56, w("ধাপ (ডায়াগ্রাম)", "step with a diagram"), ["insert", "medium", "wide"], ["push", "pan"], "page", { screen: "diagram_board", repeat: true }),
-      slot("summary", 0.14, w("সারকথা", "summary"), ["medium"], ["pull"], "cut"),
-      slot("button", 0.06, w("শেষ", "button"), ["close"], ["static"], "cut", { optional: true }),
+      slot("question", 0.12, w("প্রশ্ন", "question"), ["close", "medium"], ["punch"]),
+      slot("why_care", 0.12, w("কেন জানা দরকার", "why it matters"), ["medium"], ["push"]),
+      slot("step", 0.56, w("ধাপ (ডায়াগ্রাম)", "step with a diagram"), ["insert", "medium", "wide"], ["push", "pan"], { screen: "diagram_board", repeat: true }),
+      slot("summary", 0.14, w("সারকথা", "summary"), ["medium"], ["pull"]),
+      slot("button", 0.06, w("শেষ", "button"), ["close"], ["static"], { optional: true }),
     ],
     rules: [R_CAPTIONS, R_BRANDS, { n: 33, say: "charts use script data with a source line, or are labelled illustrative" }, { n: 43, say: "finance, health and legal: no personal advice; a 'not advice' card for 2 s; health ends with 'see a doctor'" }, { n: 55, say: "clear fiction needs only a 'fictional technology' card" }, { n: 44, say: "real flags only drawn to spec, in factual formats" }],
     guide: w(
@@ -259,7 +258,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("একটা বানানো চ্যানেলের সংবাদ: উপস্থাপক, মাঠের প্রতিবেদক, জনতার কথা", "News from an invented channel: an anchor, a field reporter, voices from the street"),
     grammar: {
       sizes: ["medium", "wide", "close", "insert"], moves: ["static", "push", "handheld", "pan"],
-      transitions: ["cut", "whip", "glitch"], povs: ["third", "phone"],
+      povs: ["third", "phone"],
       avoid: ["a real channel's name, logo or colours", "real politicians or parties", "presenting fiction as real breaking news"],
     },
     pacing: { avgShot: [2, 3.5], hookSec: 2, maxHoldSec: 4, reelSec: [20, 40, 70], cutOn: "line" },
@@ -269,11 +268,11 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["news_channel", "map_board", "video_feed"],
     tone: { register: "tense", intensityMax: 1 },
     beats: [
-      slot("breaking", 0.1, w("সদ্য খবর", "breaking"), ["wide", "insert"], ["crash", "push"], "glitch", { screen: "news_channel" }),
-      slot("anchor", 0.18, w("উপস্থাপক", "anchor"), ["medium"], ["static", "push"], "cut", { screen: "news_channel" }),
-      slot("field", 0.3, w("মাঠ থেকে", "field reporter"), ["medium", "wide"], ["handheld", "pan"], "whip", { panels: "split_h" }),
-      slot("vox_pop", 0.24, w("জনতার কথা", "vox pop"), ["close", "medium"], ["handheld", "punch"], "cut", { repeat: true }),
-      slot("back_to_anchor", 0.18, w("আবার স্টুডিও", "back to the anchor"), ["medium"], ["static", "pull"], "cut", { screen: "news_channel" }),
+      slot("breaking", 0.1, w("সদ্য খবর", "breaking"), ["wide", "insert"], ["crash", "push"], { screen: "news_channel" }),
+      slot("anchor", 0.18, w("উপস্থাপক", "anchor"), ["medium"], ["static", "push"], { screen: "news_channel" }),
+      slot("field", 0.3, w("মাঠ থেকে", "field reporter"), ["medium", "wide"], ["handheld", "pan"], { panels: "split_h" }),
+      slot("vox_pop", 0.24, w("জনতার কথা", "vox pop"), ["close", "medium"], ["handheld", "punch"], { repeat: true }),
+      slot("back_to_anchor", 0.18, w("আবার স্টুডিও", "back to the anchor"), ["medium"], ["static", "pull"], { screen: "news_channel" }),
     ],
     rules: [R_CAPTIONS, R_PEOPLE, R_BRANDS, { n: 57, say: "real place names as plain text only; agency marks generic" }, { n: 44, say: "real flags drawn to spec only, never altered" }, { n: 45, say: "crises: ordinary life and agency first, no pity framing" }],
     guide: w(
@@ -294,7 +293,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("একজন বর্ণনাকারী, সাক্ষাৎকার, পুরনো ছবি: একটা মানুষ বা জায়গার কথা", "A narrator, interviews and archive frames: the story of a person or a place"),
     grammar: {
       sizes: ["wide", "medium", "close", "insert"], moves: ["creep", "pan", "push", "static"],
-      transitions: ["dissolve", "cut", "dip", "match"], povs: ["third", "memory"],
+      povs: ["third", "memory"],
       avoid: ["real living people", "invented facts presented as history", "comic tone for tragedy"],
     },
     pacing: { avgShot: [3, 5], hookSec: 2.5, maxHoldSec: 6, reelSec: [30, 60, 70], cutOn: "line" },
@@ -304,11 +303,11 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["archive_frame", "map_board"],
     tone: { register: "warm", intensityMax: 2 },
     beats: [
-      slot("establish", 0.15, w("জায়গা", "establishing"), ["wide"], ["creep", "pan"], "dip"),
-      slot("narration", 0.25, w("বর্ণনা", "narration"), ["wide", "medium"], ["creep"], "dissolve", { repeat: true }),
-      slot("interview", 0.25, w("সাক্ষাৎকার", "interview"), ["medium", "close"], ["static", "creep"], "cut", { repeat: true }),
-      slot("archive", 0.2, w("পুরনো ছবি", "archive"), ["insert", "medium"], ["creep", "push"], "dissolve", { screen: "archive_frame", panels: "split_v" }),
-      slot("legacy", 0.15, w("আজ", "today"), ["wide"], ["pull", "crane"], "dissolve"),
+      slot("establish", 0.15, w("জায়গা", "establishing"), ["wide"], ["creep", "pan"]),
+      slot("narration", 0.25, w("বর্ণনা", "narration"), ["wide", "medium"], ["creep"], { repeat: true }),
+      slot("interview", 0.25, w("সাক্ষাৎকার", "interview"), ["medium", "close"], ["static", "creep"], { repeat: true }),
+      slot("archive", 0.2, w("পুরনো ছবি", "archive"), ["insert", "medium"], ["creep", "push"], { screen: "archive_frame", panels: "split_v" }),
+      slot("legacy", 0.15, w("আজ", "today"), ["wide"], ["pull", "crane"]),
     ],
     rules: [R_CAPTIONS, R_PEOPLE, { n: "26–27", say: "historical figures only reviewed, in history formats" }, { n: 11, say: "1971 and 1952: silhouettes, no gore, accurate symbols" }, { n: 38, say: "disasters at grave tone, drowning by absence" }, { n: 46, say: "communal violence never shown as action" }],
     guide: w(
@@ -327,7 +326,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("একটা মজার পরিস্থিতি, দুবার বাড়ে, তারপর পাঞ্চলাইন", "A funny situation that escalates twice, then the punchline"),
     grammar: {
       sizes: ["medium", "close", "ots", "wide"], moves: ["static", "crash", "punch", "whip"],
-      transitions: ["cut", "smash", "whip"], povs: ["third", "fp", "vlog"],
+      povs: ["third", "fp", "vlog"],
       avoid: ["jokes on dialect, skin, body, religion, caste or disability (rules 9, 28, 51)", "a joke on a minor"],
     },
     pacing: { avgShot: [1.5, 3], hookSec: 1.5, maxHoldSec: 4, reelSec: [15, 30, 60], cutOn: "line" },
@@ -337,11 +336,11 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["chat_app", "video_feed"],
     tone: { register: "comic", intensityMax: 1 },
     beats: [
-      slot("hook", 0.1, w("হুক", "hook"), ["close", "medium"], ["crash", "punch"], "cut"),
-      slot("setup", 0.2, w("পরিস্থিতি", "setup"), ["medium", "wide"], ["static"], "cut"),
-      slot("escalation", 0.42, w("বাড়ে, আরও বাড়ে", "escalation ×2"), ["medium", "ots", "close"], ["static", "punch"], "cut", { repeat: true }),
-      slot("punchline", 0.18, w("পাঞ্চলাইন", "punchline"), ["close"], ["crash"], "smash"),
-      slot("button", 0.1, w("শেষ টান", "button"), ["close", "medium"], ["static"], "cut"),
+      slot("hook", 0.1, w("হুক", "hook"), ["close", "medium"], ["crash", "punch"]),
+      slot("setup", 0.2, w("পরিস্থিতি", "setup"), ["medium", "wide"], ["static"]),
+      slot("escalation", 0.42, w("বাড়ে, আরও বাড়ে", "escalation ×2"), ["medium", "ots", "close"], ["static", "punch"], { repeat: true }),
+      slot("punchline", 0.18, w("পাঞ্চলাইন", "punchline"), ["close"], ["crash"]),
+      slot("button", 0.1, w("শেষ টান", "button"), ["close", "medium"], ["static"]),
     ],
     rules: [R_CAPTIONS, R_PEOPLE, { n: "9, 28", say: "dialect never the joke; no skin, body, caste or religion jokes; social issues never punchlines" }, { n: 51, say: "roasts target skill, style and ideas only" }, { n: "D12", say: "pranks only between named consenting characters, with a reveal" }],
     guide: w(
@@ -361,7 +360,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("শান্ত শুরু, একটা নিয়ম, ধীরে ধীরে ভয়, একটা চমক", "A calm start, a rule, a slow creep, one scare"),
     grammar: {
       sizes: ["wide", "medium", "close", "insert"], moves: ["creep", "push", "dutch", "handheld", "static"],
-      transitions: ["cut", "dip", "glitch", "smash"], povs: ["third", "cctv", "found", "fp"],
+      povs: ["third", "cctv", "found", "fp"],
       avoid: ["gore or realistic blood", "possessed children or child victims", "horror in places of worship", "more than one jump scare"],
     },
     pacing: { avgShot: [2.5, 4.5], hookSec: 2, maxHoldSec: 5, reelSec: [20, 40, 70], cutOn: "breath" },
@@ -371,11 +370,11 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["chat_app", "phone_camera"],
     tone: { register: "tense", intensityMax: 2, horror: true },
     beats: [
-      slot("calm", 0.16, w("শান্ত", "calm"), ["wide"], ["creep"], "dip"),
-      slot("rule", 0.14, w("নিয়ম বা সতর্কতা", "the rule"), ["medium", "close"], ["push"], "cut"),
-      slot("creep", 0.4, w("ধীরে ধীরে ভয়", "the creep"), ["medium", "close", "insert"], ["creep", "dutch", "handheld"], "cut", { repeat: true }),
-      slot("scare", 0.12, w("চমক", "the scare"), ["close"], ["crash"], "smash"),
-      slot("aftermath", 0.18, w("তারপর", "aftermath"), ["wide", "medium"], ["static", "pull"], "dip"),
+      slot("calm", 0.16, w("শান্ত", "calm"), ["wide"], ["creep"]),
+      slot("rule", 0.14, w("নিয়ম বা সতর্কতা", "the rule"), ["medium", "close"], ["push"]),
+      slot("creep", 0.4, w("ধীরে ধীরে ভয়", "the creep"), ["medium", "close", "insert"], ["creep", "dutch", "handheld"], { repeat: true }),
+      slot("scare", 0.12, w("চমক", "the scare"), ["close"], ["crash"]),
+      slot("aftermath", 0.18, w("তারপর", "aftermath"), ["wide", "medium"], ["static", "pull"]),
     ],
     rules: [R_CAPTIONS, { n: "4–8", say: "no horror in places of worship; religious markers never mark villainy" }, { n: 22, say: "no child victims, no possessed children" }, { n: 29, say: "intensity lowered per shot, never raised past the reel's cap" }, { n: 23, say: "flicker and glitch at most 2 a second, no full-screen red" }],
     guide: w(
@@ -394,7 +393,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("সংগ্রামের মন্তাজ, একটা কথা পর্দায় লেখা হয়, তারপর জয়", "A struggle montage, one line typed on screen, then the rise"),
     grammar: {
       sizes: ["wide", "medium", "close", "insert"], moves: ["creep", "crane", "push", "truck"],
-      transitions: ["cut", "dissolve", "match", "dip"], povs: ["third"],
+      povs: ["third"],
       avoid: ["quotes from real famous people", "promises of money or cures (rule 43)"],
     },
     pacing: { avgShot: [1.5, 3], hookSec: 2, maxHoldSec: 4, reelSec: [15, 30, 60], cutOn: "beat" },
@@ -404,10 +403,10 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["quote_card"],
     tone: { register: "heroic", intensityMax: 1 },
     beats: [
-      slot("struggle", 0.35, w("সংগ্রাম", "struggle montage"), ["medium", "close", "insert"], ["handheld", "creep"], "cut", { repeat: true }),
-      slot("quote", 0.25, w("কথাটা", "the line typed out"), ["wide"], ["creep"], "dissolve", { screen: "quote_card" }),
-      slot("rise", 0.3, w("উঠে দাঁড়ানো", "the rise"), ["wide", "medium"], ["crane", "push"], "match"),
-      slot("button", 0.1, w("শেষ কথা", "last line"), ["wide"], ["static"], "dip"),
+      slot("struggle", 0.35, w("সংগ্রাম", "struggle montage"), ["medium", "close", "insert"], ["handheld", "creep"], { repeat: true }),
+      slot("quote", 0.25, w("কথাটা", "the line typed out"), ["wide"], ["creep"], { screen: "quote_card" }),
+      slot("rise", 0.3, w("উঠে দাঁড়ানো", "the rise"), ["wide", "medium"], ["crane", "push"]),
+      slot("button", 0.1, w("শেষ কথা", "last line"), ["wide"], ["static"]),
     ],
     rules: [R_CAPTIONS, R_PEOPLE, { n: 43, say: "no promised results, money or cures" }],
     guide: w(
@@ -426,7 +425,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("উপকরণ, ধাপ, শেষে ধোঁয়া ওঠা থালা", "Ingredients, steps and a steaming plate at the end"),
     grammar: {
       sizes: ["insert", "close", "medium"], moves: ["static", "push", "creep", "crane"],
-      transitions: ["cut", "whip", "match"], povs: ["fp", "third"],
+      povs: ["fp", "third"],
       avoid: ["health claims about a dish", "a child at the stove", "real brand packets"],
     },
     pacing: { avgShot: [1.5, 3], hookSec: 1.5, maxHoldSec: 4, reelSec: [20, 40, 70], cutOn: "step" },
@@ -436,10 +435,10 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["recipe_card", "step_card"],
     tone: { register: "warm", intensityMax: 0 },
     beats: [
-      slot("dish_first", 0.1, w("আগে থালা", "the dish first"), ["close"], ["push", "crane"], "cut"),
-      slot("ingredients", 0.15, w("উপকরণ", "ingredients"), ["insert", "medium"], ["static", "pan"], "whip", { screen: "recipe_card" }),
-      slot("step", 0.6, w("ধাপ", "step"), ["insert", "close"], ["static", "push"], "cut", { repeat: true }),
-      slot("plate", 0.15, w("পরিবেশন", "plating"), ["close", "medium"], ["crane", "creep"], "match"),
+      slot("dish_first", 0.1, w("আগে থালা", "the dish first"), ["close"], ["push", "crane"]),
+      slot("ingredients", 0.15, w("উপকরণ", "ingredients"), ["insert", "medium"], ["static", "pan"], { screen: "recipe_card" }),
+      slot("step", 0.6, w("ধাপ", "step"), ["insert", "close"], ["static", "push"], { repeat: true }),
+      slot("plate", 0.15, w("পরিবেশন", "plating"), ["close", "medium"], ["crane", "creep"]),
     ],
     rules: [R_CAPTIONS, R_BRANDS, { n: 43, say: "no health claims about a dish" }, { n: 22, say: "children never at the stove or with knives" }],
     guide: w(
@@ -459,7 +458,7 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     logline: w("একজন আবৃত্তিকার, ধীর ছবি, শব্দগুলো পর্দায় ভেসে ওঠে", "One reciter, slow pictures, the words rising on screen"),
     grammar: {
       sizes: ["wide", "medium", "close", "insert"], moves: ["creep", "crane", "pan", "static"],
-      transitions: ["dissolve", "dip", "match"], povs: ["third", "memory"],
+      povs: ["third", "memory"],
       avoid: ["a poem we do not own (only original or public-domain verse, reviewed)", "sacred text as kinetic type (rule 31)", "fast cuts"],
     },
     pacing: { avgShot: [3.5, 6], hookSec: 3, maxHoldSec: 7, reelSec: [20, 45, 70], cutOn: "breath" },
@@ -469,10 +468,10 @@ export const FORMATS: Record<FormatId, FormatRecord> = {
     screens: ["quote_card"],
     tone: { register: "warm", intensityMax: 1 },
     beats: [
-      slot("image", 0.15, w("ছবি", "opening image"), ["wide"], ["creep", "crane"], "dip"),
-      slot("stanza", 0.6, w("স্তবক", "stanza"), ["wide", "medium", "close"], ["creep", "pan"], "dissolve", { repeat: true }),
-      slot("last_line", 0.15, w("শেষ লাইন", "the last line"), ["close", "wide"], ["static", "creep"], "dissolve", { screen: "quote_card" }),
-      slot("silence", 0.1, w("নীরবতা", "silence"), ["wide"], ["static"], "dip"),
+      slot("image", 0.15, w("ছবি", "opening image"), ["wide"], ["creep", "crane"]),
+      slot("stanza", 0.6, w("স্তবক", "stanza"), ["wide", "medium", "close"], ["creep", "pan"], { repeat: true }),
+      slot("last_line", 0.15, w("শেষ লাইন", "the last line"), ["close", "wide"], ["static", "creep"], { screen: "quote_card" }),
+      slot("silence", 0.1, w("নীরবতা", "silence"), ["wide"], ["static"]),
     ],
     rules: [R_CAPTIONS, { n: 31, say: "sacred text never as kinetic type, particles or effects" }, { n: 21, say: "only original verse or public-domain verse, reviewed; no Nazrul or post-1966 poets without a licence" }, { n: 34, say: "no cloned or famous reciter's voice" }],
     guide: w(

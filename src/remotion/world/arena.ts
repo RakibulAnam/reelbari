@@ -4,7 +4,7 @@ import { STANDS, type Carried } from "./support";
 import type { Arena, Play1, WorldBlock, WorldNow } from "./types";
 
 /**
- * GAMES IN METRES (new reels). A game is its shape: an area with lines, things that stand on it, sides, a ball or none, and what
+ * GAMES IN METRES. A game is its shape: an area with lines, things that stand on it, sides, a ball or none, and what
  * counts as winning. The known ones are rows of numbers; one nobody knows is read from the words into the same shape
  * (lib side: sports/contest.ts) and played by the same code. Nothing here knows a sport by its name.
  *
@@ -56,15 +56,6 @@ export const GAMES: Record<string, Game> = {
   wrestling: { id: "wrestling", area: [9, 9], lines: [C(0, 4.5, 4.5), C(0, 4.5, 3.5)], uprights: [], goal: "down", via: "body", from: 4.5, speed: 5, peak: 0 },
   running: { id: "running", area: [9.76, 100], lines: [Ln(8, -4.88, 0, 4.88, 100), L(-4.88, 0, 4.88, 0)], uprights: [{ what: "tape", at: [0, 0], h: 1.1, w: 9.76 }], goal: "first", via: "body", from: 0, speed: 7.5, peak: 0 },
   swimming: { id: "swimming", area: [25, 50], lines: [Ln(8, -10, 0, 10, 50)], uprights: [], goal: "first", via: "body", from: 0, speed: 1.9, peak: 0, tool: "water" },
-};
-/**
- * Gatherings with places but no ball: who sits or stands where, and whom each one looks at. [role, x, z, faces], z from the middle
- * of the picture away from us. The rows of people behind are formations.
- */
-export const SEATINGS: Record<string, { posts: [string, number, number, string][]; uprights: Arena["uprights"] }> = {
-  court: { posts: [["judge", 0, -4.2, "camera"], ["clerk", 1.3, -3, "camera"], ["witness", 2.5, -2.6, "lawyer"], ["accused", -2.4, -2.2, "judge"], ["lawyer", -0.7, -0.6, "judge"], ["opponent", 1.1, -0.5, "judge"]], uprights: [{ what: "bench", at: [0, -3.8], h: 1.35, w: 3 }] },
-  exam: { posts: [["teacher", 1.6, -4.4, "camera"]], uprights: [] }, meeting: { posts: [["chair", 0, -3.4, "camera"], ["left", -1.35, -2.6, "chair"], ["right", 1.35, -2.6, "chair"], ["left2", -1.45, -1.5, "chair"], ["right2", 1.45, -1.5, "chair"]], uprights: [{ what: "table", at: [0, -2.1], h: 0.75, w: 1.7 }] },
-  wedding: { posts: [["bride", 0.5, -2.6, "camera"], ["groom", -0.5, -2.6, "camera"]], uprights: [] }, stage: { posts: [["lead", 0, -3, "camera"]], uprights: [{ what: "stage", at: [0, -3.4], h: 0.9, w: 7 }] },
 };
 
 /**

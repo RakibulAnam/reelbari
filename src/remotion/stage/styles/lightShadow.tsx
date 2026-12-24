@@ -17,7 +17,7 @@ import { Cloth, drawPart, nearPaint, place, thingSew } from "./lightShadow/world
  * near-black puppets pressed against it, with a thin lit edge, coloured translucent clothes and holes punched in them.
  * The people are lightShadow/people.tsx (on figure.tsx), the theatre lightShadow/world.tsx, the lamps lightShadow/lamp.ts.
  */
-/** a set without a composed place (older reels): the same cloth, sky and ground, picked by the set's backdrop */
+/** a set without a composed place: the same cloth, sky and ground, picked by the set's backdrop */
 const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night, dark }) => {
   const out = plan.place === "outdoor", L = placeLight({ mods: { hour: (out ? night : dark) ? 22 : plan.light === "evening" ? 18.2 : 12, weather: "clear" } } as Parameters<typeof placeLight>[0]), town = plan.backdrop === "city" || plan.backdrop === "market";
   const u = (v: number, x: number, y: number, o?: PartUse["o"]): PartUse => ({ part: "", x, y, s: 1, v, w: 1080, o }), at = (id: string, q: PartUse, layer: Ctx["layer"] = "far") => <g key={`${id}${q.v}`} transform={`translate(${q.x} ${q.y})`}>{drawPart(id, q, { frame, L, uid, layer, mods: { season: "sharat" }, pal: { cloth: [plan.wall, "#d8922e"] } } as unknown as Ctx)}</g>;

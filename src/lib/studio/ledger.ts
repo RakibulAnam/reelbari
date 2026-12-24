@@ -22,7 +22,7 @@ import { readWorld, type WorldScene } from "./worldwords";
  *   realWeather(text, names)            weather the words really have (a name or a figure of speech is none)
  * A new kind of vehicle is a line in VEH, a new verb a word in its pattern (BOARD, ALIGHT, ...). A new kind of fact is a
  * field of State, an Ev that changes it, and a story in scripts/check-storystate.ts. Where things are DRAWN is not
- * decided here: cameras, sizes and spots belong to ledger-stage.ts (ridePlans, rideCams) and acts.ts.
+ * decided here: cameras, sizes and spots belong to ledger-stage.ts (ridePlans) and acts.ts.
  */
 export type VKind = "rickshaw" | "cycle" | "motorbike" | "cng" | "car" | "bus" | "truck" | "train" | "boat" | "launch" | "plane";
 export type Role = "drive" | "ride";

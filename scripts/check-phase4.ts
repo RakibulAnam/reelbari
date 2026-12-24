@@ -31,6 +31,7 @@ import { kit4Budget, shotKit4, tutorialFor } from "../src/lib/studio/kit4";
 import { fpPlanOf } from "../src/remotion/fp/reel";
 import { FpShot } from "../src/remotion/fp/FpShot";
 import { planEdits, readEdit } from "../src/remotion/edit";
+import { cameraContext, plainCamera } from "../src/lib/studio/camera";
 
 let passed = 0, failed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -147,12 +148,13 @@ for (const style of ["rubberHose", "lightShadow", "notebookDoodle"]) {
   if (SHEET) for (const [k, html] of Object.entries(frames)) { const svg = /<svg[\s\S]*?<\/svg>/.exec(html)?.[0]; if (svg) sheet.push({ file: `${style}-${k}.png`, svg }); }
 }
 {
-  // a tracked subject moves the framing between frames of a chase; the old framing without it
+  // a tracked subject: the planner is told whom to follow, and films the chase on them in one framing (the lens moves by itself)
   const tl = ensureStaging(reel), m = computeTimelineMeta(tl, null);
   const starts: number[] = []; m.sceneFrames.reduce((a, n, i) => { starts[i] = a; return a + n; }, 0);
-  const view = (s: SceneTimeline, f: number) => /translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/.exec(renderToStaticMarkup(hooks(f, React.createElement(StageScene, { scene: s.scenes[5], index: 5, timeline: s, durationInFrames: m.sceneFrames[5], from: starts[5], totalFrames: m.durationInFrames } as never))))?.slice(1).join(",");
-  const noSub = { ...tl, staging: { ...st, shots: st.shots.map((s, i) => (i === 5 ? { ...s, subject: undefined } : s)) } } as SceneTimeline;
-  ok(view(tl, 60) !== view(noSub, 60), "a followed subject changes the framing");
+  const brief = { scenes: tl.scenes.map(() => ({ seen: "", line: "", beat: "build", focus: "", event: "none", emotion: "neutral" })), roster: [] } as never;
+  const ctx = cameraContext(st, brief), cam = plainCamera(ctx)[5];
+  ok(ctx[5].follow === st.shots[5].subject?.id && !ctx[4].follow, "a followed subject reaches the camera's planner");
+  ok(cam.length === 1 && cam[0].on === st.shots[5].subject?.id && cam[0].shot === "medium", `the chase is filmed on the one followed (${JSON.stringify(cam)})`);
   // contacts: the collapse lands on the bus
   const cs = contactsFor(st, tl);
   ok(cs.some((c) => c.shot === 1 && c.on === "hut"), "the collapse's shards land on the contact bus");

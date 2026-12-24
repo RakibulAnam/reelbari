@@ -1,5 +1,4 @@
 import type { StyleLook } from "./types";
-import { KANTHA_SAMPLE } from "./nakshiKantha.sample";
 
 /**
  * How Nakshi Kantha looks and is introduced. Drawn in src/remotion/stage/styles/nakshiKantha.tsx; its words for the
@@ -11,8 +10,6 @@ export const nakshiKantha: StyleLook = {
   threeD: false,
   hand: "flat",
   ownPaint: true,
-  sampleOf: "nakshiKantha",
-  sample: KANTHA_SAMPLE,
   info: {
     name: "Nakshi Kantha",
     nameBn: "নকশি কাঁথা",

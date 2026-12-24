@@ -73,7 +73,7 @@ export type EditPlan = {
   seams: (SeamEdit | null)[];
   /** per shot: the continuous take it is part of (null: none) */
   runs: (RunEdit | null)[];
-  /** anything at all to do: false for every older reel */
+  /** anything at all to do */
   any: boolean;
 };
 

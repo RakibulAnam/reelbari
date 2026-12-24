@@ -156,9 +156,9 @@ async function studio(ok: (y: boolean, x: string) => void, only?: string): Promi
     // every key is the one the stage draws at its time
     const meta = computeTimelineMeta(saved, null); let from = 0; saved.scenes.forEach((sc, i) => { const dur = meta.sceneFrames[i], cam = st.shots[i].cam; cam.forEach((k, n) => { if (!k.lens || k.lens.skip) return; const u = (k.t + (cam[n + 1]?.t ?? 1)) / 2, q = shotFrame(saved, sc, i, Math.round(dur * u), dur, from, 1); keys++; ok(JSON.stringify(q.pl.cam.lens) === JSON.stringify(lensAt(cam, u)?.lens), `${tag}: shot ${i + 1} key ${n + 1} is drawn as something else`); }); from += dur; });
   }
-  // an old reel stays old through a revision, a new one new, whatever the AI does; and nothing marks a reel without a planned camera
-  for (const gen of [1, 2] as const) for (const call of [null, down]) { console.warn = console.info = console.error = () => undefined; try { const a = (await runStudio(timelineOf(SCRIPTS[0]), call, { gen, budgetMs: 20000 })).timeline, b = (await runStudio({ ...a, staging: undefined, gen: undefined }, call, { gen: a.gen ?? 1, reuse: true, budgetMs: 20000 })).timeline;
-    for (const x of [a, b]) ok((x.gen ?? 1) === gen && (x.staging as Staging).shots.some((q) => q.cam.some((k) => k.lens)) === (gen === 2), `studio: a reel of kind ${gen} came out as ${x.gen ?? 1}`); } finally { [console.warn, console.info, console.error] = quiet; } }
+  // a reel is marked as planned, with a planned camera, also through a revision and whatever the AI does
+  for (const call of [null, down]) { console.warn = console.info = console.error = () => undefined; try { const a = (await runStudio(timelineOf(SCRIPTS[0]), call, { budgetMs: 20000 })).timeline, b = (await runStudio({ ...a, staging: undefined, gen: undefined }, call, { reuse: true, budgetMs: 20000 })).timeline;
+    for (const x of [a, b]) ok(x.gen === 2 && (x.staging as Staging).shots.some((q) => q.cam.some((k) => k.lens)), `studio: a reel came out without its mark or its camera (${x.gen})`); } finally { [console.warn, console.info, console.error] = quiet; } }
   console.log(`through the studio: ${keys} camera keys, each compared as planned, as saved and as drawn`);
 }
 
@@ -176,7 +176,7 @@ async function carried(ok: (y: boolean, x: string) => void, only?: string): Prom
     { name: "pointed", lang: "en", people: two, scenes: say(["Morning, a street. Sam pulls a rickshaw and Nina sits behind him."], ["Look at it go, there it goes!"]), holds: /rickshaw/ },
   ]; let n = 0;
   for (const id of STYLES.filter((x) => !only || x === only)) for (const s of S) {
-    console.warn = console.info = console.error = () => undefined; let t: SceneTimeline; try { t = (await runStudio(timelineOf(s, id), null, { gen: 2, budgetMs: 20000 })).timeline; } finally { [console.warn, console.info, console.error] = quiet; }
+    console.warn = console.info = console.error = () => undefined; let t: SceneTimeline; try { t = (await runStudio(timelineOf(s, id), null, { budgetMs: 20000 })).timeline; } finally { [console.warn, console.info, console.error] = quiet; }
     const st = t.staging as Staging, facts = factsOf(t, st), who = new Set(s.people.map((x) => x[0])), tag = `${id}/${s.name}`; let held = 0;
     if (!s.holds) ok(facts.some((f) => f.borne.length > 0), `${tag}: the world carries nobody`);
     st.shots.forEach((sh, i) => { const f = facts[i]; for (const k of sh.cam) { const v = k.lens; if (!v || v.skip) continue; n++;

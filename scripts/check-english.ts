@@ -88,9 +88,8 @@ const enWorld = (s: string) => worldOf({ language: "en" }, s), bnWorld = (s: str
 for (const [s, c] of [["Two roommates in a Chicago apartment argue.", "us"], ["A London bus stops. £3 please", "gb"], ["A knight is afraid of horses.", "xx"], ["Jordan: Hi\nAustin: Hello.\nDallas (loud): What", "xx"], ["Mr. England opens the door", "xx"], ["French fries on my Chinese phone", "xx"], ["A rickshaw in Dhaka. The driver wants fifty taka.", "bd"]] as const) ok(enWorld(s).country === c, `"${s.slice(0, 40)}" plays in ${c}, not ${enWorld(s).country}`);
 for (const [s, c] of [["নিউ ইয়র্কে এক সন্ধ্যা। সামির একা হাঁটছে।", "us"], ["দৃশ্য ১: লন্ডনের রাস্তা, রাত\nরাফি: ঠান্ডা!", "gb"], ["ভাই দুবাইয়ে থাকে। টাকা পাঠায়।", "bd"], ["রাফি: আমি সৌদি যাব।", "bd"], ["অফিসে বস", "bd"]] as const) ok(bnWorld(s) === c, `"${s.slice(0, 30)}" plays in ${c}, not ${bnWorld(s)}`);
 ok(worldLine(worldOf({ language: "bn" })) === "", "a story at home adds nothing to a prompt");
-ok(worldOf({ language: "en", gen: 1 }).country === "bd" && worldOf({ language: "en" }).country === "xx", "an old English reel staged again says it is old, and stays where it always played");
+ok(worldOf({ language: "en" }).country === "xx", "an English reel that names no country plays nowhere in particular");
 for (const m of ["narrated-story", "dialogue-sketch", "explainer", "monologue"] as const) for (const comic of [true, false]) { const c = englishCraft(craftFor(m, lengthBudget(30, 22, "en"), comic)); ok(!/[\u0980-\u09ff]|Banglad|Dhaka|tea stall/.test(c) && c.length > 0.9 * craftFor(m, lengthBudget(30, 22, "en"), comic).length, `the craft of a ${m} is all English and nothing fell out of it`); }
-ok(worldOf({ language: "en", staging: {}, gen: 1 }).country === "bd", "an English reel staged before stays as it was");
 const PLACES: [string, string, boolean, string?][] = [
   ["Chicago apartment living room", "living", true, "night"], ["suburban kitchen", "kitchen", true], ["a suburban street in Ohio", "street", false], ["London high street in the rain", "street", false], ["New York subway platform", "other", true],
   ["roadside diner", "restaurant", true, "night"], ["English pub", "restaurant", true], ["coffee shop", "restaurant", true], ["high school hallway", "other", true], ["high school gym, basketball final", "gym", true], ["front porch of a farmhouse", "other", false],
@@ -131,7 +130,7 @@ const deaf: Caller = async (_role, req) => { heardOf.push(...req.messages.map((m
 async function reels() {
   part("whole reels");
   for (const s of REELS) for (const style of ["clay", "halftoneComic"] as TemplateId[]) {
-    const raw = reelOf(s, style), t = ensureStaging((await quiet(() => runStudio(raw, worldCaller(deaf, raw), { gen: 2, budgetMs: 20_000 }))).timeline), name = `${s.name} (${style})`;
+    const raw = reelOf(s, style), t = ensureStaging((await quiet(() => runStudio(raw, worldCaller(deaf, raw), { budgetMs: 20_000 }))).timeline), name = `${s.name} (${style})`;
     const bangla = strings(t).filter(([, v]) => BN.test(v)); ok(!bangla.length, `${name}: no Bangla letter or taka sign in the reel: ${bangla.slice(0, 3).map(([k, v]) => `${k}=${v.slice(0, 40)}`).join(" | ")}`);
     ok(!strings(t).some(([k, v]) => /\.kit$/.test(k) && v === "money"), `${name}: no payment app with a taka sign`);
     ok(!strings(t).some(([k, v]) => /\.people\.\d+\.name$/.test(k) && /\b(?:Rina|Sumi|Tania|Mitu|Shapla|Najma|Popy|Laboni|Ruma|Jui|Raju|Babu|Sajal|Tuhin|Mamun|Robin|Shuvo|Kamal|Jashim|Noyon|Ammu|Abbu|Apu|Bhaiya|Khala|Mama|Dadu|Nanu)\b/.test(v)), `${name}: nobody on a phone has a Bangladeshi filler name: ${strings(t).filter(([k]) => /\.people\.\d+\.name$/.test(k)).map(([, v]) => v).join(", ")}`);
@@ -141,7 +140,7 @@ async function reels() {
     const sets = setsOf(t); ok(sets.length > 0 && sets.every((x) => !DESHI.test(x)), `${name}: places: ${sets.join(", ")}`);
   }
   // and the other way round: an English reel that does play in Dhaka keeps its people's clothes
-  const dhaka = reelOf({ name: "Dhaka Morning", people: [["karim", "Karim", "male", "adult"]], scenes: [["karim", "Fifty taka, not less.", "Morning in Old Dhaka. Karim stands by a tea stall in his lungi."]] }), there = ensureStaging((await quiet(() => runStudio(dhaka, null, { gen: 2, budgetMs: 20_000 }))).timeline);
+  const dhaka = reelOf({ name: "Dhaka Morning", people: [["karim", "Karim", "male", "adult"]], scenes: [["karim", "Fifty taka, not less.", "Morning in Old Dhaka. Karim stands by a tea stall in his lungi."]] }), there = ensureStaging((await quiet(() => runStudio(dhaka, null, { budgetMs: 20_000 }))).timeline);
   ok(wornIn(there).some((x) => DRAWN_HOME.test(x)), `an English story in Dhaka keeps the lungi: ${wornIn(there).join(", ")}`);
   ok(heardOf.length > 0 && !heardOf.some((x) => /of a short Bangla cartoon reel/.test(x)), `no role is told that this is a Bangla reel (${heardOf.length} messages)`);
   const home = { language: "bn" } as SceneTimeline; ok(worldCaller(deaf, home) === deaf && Object.values(STAFF).length > 5, "a Bangla reel asks its staff in the same words as before");
@@ -168,7 +167,7 @@ for (const country of [undefined, "us", "gb"]) for (const ages of [["adult", "ad
 // ───────────── captions ─────────────
 part("captions");
 const LINE = "Somebody in this apartment ate the last slice, and it was not the dog this time.", words = LINE.split(" ").map((text) => ({ text }));
-ok(latinCaption(LINE, 2) && !latinCaption(LINE, 1) && !latinCaption(LINE, undefined) && !latinCaption("আমি iPhone কিনেছি", 2), "only an English line of a new reel is measured as English");
+ok(latinCaption(LINE) && !latinCaption("আমি iPhone কিনেছি"), "only an English line is measured as English");
 { const p = captionPhrases(words, true), rows = p.map(([a, b]) => words.slice(a, b + 1).map((w) => w.text).join(" ")); ok(rows.join(" ") === LINE, "every word is captioned once"); ok(rows.every((r) => latinEm(r) * 60 <= 1080 * 0.92 * 2), `no caption needs more than two rows: ${rows.join(" / ")}`); }
 
 // ───────────── Bangla, exactly as before ─────────────

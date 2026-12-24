@@ -5,7 +5,7 @@ import type { P3 } from "./cam";
 import { fromMetres } from "./room";
 
 /**
- * WHAT CARRIES PEOPLE, DRAWN (new reels): the rock, the ladder, the rope, the edge, the deck with its rail, the slope and the stair of
+ * WHAT CARRIES PEOPLE, DRAWN: the rock, the ladder, the rope, the edge, the deck with its rail, the slope and the stair of
  * the world block, through this frame's lens, in the style's own pen (its place painter). The very numbers the bodies are placed by
  * (world/surface.ts) are the numbers these are drawn by, so a hand is on the rock it holds. Water is not here: styles/matter.tsx.
  */

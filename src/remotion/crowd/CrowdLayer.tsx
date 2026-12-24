@@ -17,7 +17,7 @@ import { SupportArt } from "./supports";
  * interleaved with the people by depth, so a railing hides legs and a chair back shows behind a sitter.
  *
  * Cheap by design: one <use> per person per frame, a few dozen <defs>, no filters on people (a ghost crowd gets one
- * soft glow). An old reel has no crowds and this draws nothing.
+ * soft glow).
  */
 export type CrowdLayerProps = {
   /** the shot's crowds (shot.crowds), read leniently */

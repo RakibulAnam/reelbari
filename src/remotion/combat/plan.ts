@@ -334,6 +334,4 @@ export function planFight(ask: FightAsk, ctx: FightCtx = {}): FightPlan {
   }
 }
 
-/** a plain-words summary of a planned fight, for notes and the studio ("mango punch → tiger block · …") */
-export const fightWords = (p: FightPlan) => p.beats.map((x) => `${x.by} ${x.move} → ${x.on} ${x.result}`).join(" · ");
 export type { HoldMove };

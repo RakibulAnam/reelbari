@@ -15,7 +15,7 @@ export type View = {
   pitch?: number;
   /** where the lens has the spot this body stands on: to the lens's right, up, and how far before it, in body units. What comes nearer grows, as it does through a real lens */
   lens?: readonly [number, number, number];
-  /** seen by a planned camera, from any side (new reels): what is worn on one side is hidden from the other, and nothing is turned back to us */
+  /** seen by a planned camera, from any side: what is worn on one side is hidden from the other, and nothing is turned back to us */
   real?: boolean;
 };
 /** what is held out to the lens grows, but never more than this: beyond it a fist is a balloon */

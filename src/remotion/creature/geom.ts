@@ -130,7 +130,6 @@ export function blinkAt(seed: number, salt: string, frame: number, fps = 30): nu
 /** a darker or lighter tone of a colour (keeps bad input harmless) */
 export const darker = (c: string, k = 0.25) => shade(c, -k);
 export const lighter = (c: string, k = 0.25) => shade(c, k);
-export const INK_SOFT = mix(INK, "#ffffff", 0.15);
 
 /**
  * A membrane wing (a bat, a dragon): an arm from the shoulder `root` out to the wrist and the tip along angle `a`

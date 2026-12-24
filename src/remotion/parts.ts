@@ -2,6 +2,8 @@ import type { SceneTimeline } from "./schema";
 import type { FeedShot } from "./feed/FeedShot";
 import type { FpShot } from "./fp/FpShot";
 import type { VisualLayer } from "./visual/VisualLayer";
+import { matchProp } from "./prop";
+import { namesPack, setPacks, setScreens } from "./late";
 import { setGames, setGames3 } from "./sports/late";
 
 /**
@@ -9,7 +11,7 @@ import { setGames, setGames3 } from "./sports/late";
  * the picture (feeds, shows, CCTV, comic pages, split screens). MainVideo waits for the reel's own parts together with its art
  * style, before the first frame, so nothing is ever missing in the middle of a reel; every other reel never downloads them.
  */
-export type Parts = { visual?: typeof VisualLayer; fp?: typeof FpShot; feed?: typeof FeedShot; /** games and crowds in metres, and their forms for the 3D styles */ game?: true; game3?: true };
+export type Parts = { visual?: typeof VisualLayer; fp?: typeof FpShot; feed?: typeof FeedShot; /** games and crowds in metres, and their forms for the 3D styles */ game?: true; game3?: true; /** close-ups of screens, points of view, camera bodies */ screen?: true; /** places and things of an era or a region */ packs?: true };
 export const PARTS: Parts = {};
 const LOAD: { [K in keyof Parts]-?: () => Promise<unknown> } = {
   visual: () => import("./visual/VisualLayer").then((m) => { PARTS.visual = m.VisualLayer; }),
@@ -17,16 +19,21 @@ const LOAD: { [K in keyof Parts]-?: () => Promise<unknown> } = {
   feed: () => import("./feed/FeedShot").then((m) => { PARTS.feed = m.FeedShot; }),
   game: () => import("./sports/inmetres").then((m) => { setGames(m); PARTS.game = true; }),
   game3: () => import("./sports/scene3").then((m) => { setGames3(m); PARTS.game3 = true; }),
+  screen: () => import("./screen/all").then((m) => { setScreens(m); PARTS.screen = true; }),
+  packs: () => import("./packs/all").then((m) => { setPacks(m); PARTS.packs = true; }),
 };
 const GAME = /"arena":\{|"formations":\[\{/;
 /** the shot fields that ask for a part (feed/contract.ts FEED_SHOT_KEYS; check:phone compares them), also inside a replay or a branch */
-export const ASKS: Record<Exclude<keyof Parts, "visual">, RegExp> = { fp: /"fp":\{/, feed: /"(?:feeds?|screens|show|cctv|grid|comic|panels)":[{[]/, game: GAME, game3: GAME };
+export const ASKS: Record<Exclude<keyof Parts, "visual" | "packs">, RegExp> = { fp: /"fp":\{/, feed: /"(?:feeds?|screens|show|cctv|grid|comic|panels)":[{[]/, game: GAME, game3: GAME, screen: /"(?:screenKit|rig|pov|mount)":[{"]/ };
+/** a place the plain book of places does not know, one bent to a region, or a thing the catalogue has no word for (packs/stage.ts, stage/propwire.ts) */
+const ofPack = (t: SceneTimeline) => (t.things ?? []).some((x) => x.prop && matchProp(x.prop.words).how === "none")
+  || ((t.staging as { sets?: unknown[] } | undefined)?.sets ?? []).some((x) => namesPack(x));
 /** which parts a reel needs; asked too much costs a download, asked too little a picture */
 export function partsOf(t: SceneTimeline): (keyof Parts)[] {
   // (a chart, a number, a timeline: written on the scene, not on the shot)
-  const board: (keyof Parts)[] = t.scenes.some((q) => q.visual) ? ["visual"] : [];
+  const board: (keyof Parts)[] = [...(t.scenes.some((q) => q.visual) ? ["visual" as const] : []), ...(t.scenes.some((q) => q.screen) ? ["screen" as const] : []), ...(ofPack(t) ? ["packs" as const] : [])];
   if (!t.staging) return board;
   // (`own` and `told` are the director's notes: a comic style's own panels are no split screen)
-  const s = JSON.stringify(t.staging, (k, v: unknown) => (k === "own" || k === "told" ? undefined : v)); return [...board, ...(Object.keys(ASKS) as (keyof typeof ASKS)[]).filter((k) => ASKS[k].test(s) && (k !== "game3" || /^(?:clay|retro3d)$/.test(t.template)))];
+  const s = JSON.stringify(t.staging, (k, v: unknown) => (k === "own" || k === "told" ? undefined : v)); return [...board, ...(Object.keys(ASKS) as (keyof typeof ASKS)[]).filter((k) => !board.includes(k) && ASKS[k].test(s) && (k !== "game3" || /^(?:clay|retro3d)$/.test(t.template)))];
 }
 export const loadParts = (ids: readonly (keyof Parts)[]): Promise<unknown> => Promise.all(ids.map((k) => (PARTS[k] ? null : LOAD[k]())));

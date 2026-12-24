@@ -3,7 +3,7 @@
  * character carrying one walks its own gait and draws in every 2D style inside the real stage; roles, held
  * props, states, possession and ageing reach the picture; binds and fights move the bodies and make contacts; the
  * director's new fields survive the stage validator; the studio's code fallbacks read the script's words within the
- * respect rules and budgets; and an old reel with none of it plays exactly as before.
+ * respect rules and budgets; and a reel with none of it plays exactly as before.
  *
  *   npx tsx scripts/check-wire.ts      (npm run check:wire)
  */
@@ -147,8 +147,7 @@ const dur0 = meta.sceneFrames[0];
   const old = { ...old0, staging: plainStaging(old0) } as SceneTimeline;
   const pOld = playScene(old, old.scenes[0], 0, 5, computeTimelineMeta(old, null).sceneFrames[0], 0);
   const prepOld = statesPrepOf(old.staging as never, old.characters, new Set());
-  ok(pOld.actors.every((a) => phase3Actor({ ...ctx, staging: old.staging as never, chars: old.characters }, a, a.pose, prepOld) === null), "an old reel's actors get no Phase 3 at all");
-  ok(pOld.actors.every((a) => !a.fig && !a.stride), "an old reel's actors carry no composed body");
+  ok(pOld.actors.every((a) => phase3Actor({ ...ctx, staging: old.staging as never, chars: old.characters }, a, a.pose, prepOld) === null), "that reel's actors get no Phase 3 at all");
 }
 // possession and ageing reach the pose and the poof
 {

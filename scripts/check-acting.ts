@@ -9,7 +9,7 @@
  *  - nothing jitters: no hand leaps between two frames, no head shakes on its own;
  *  - two people never do the same small thing at the same time, and the speaker moves more than those who listen.
  *   npm run check:acting [-- <timeline.json>... for a report on saved reels] [--only=clay,case-,manner,manner:clay] [--tell]
- * New reels are measured in every style's own manner: a style may stand as long as its Signs.quiet says and no longer.
+ * Every reel is measured in its style's own manner: a style may stand as long as its Signs.quiet says and no longer.
  */
 import { readFileSync } from "node:fs";
 import { bodyOf, project, unitPx } from "../src/remotion/recipe";
@@ -31,7 +31,7 @@ import { MANNERS, SIGNS } from "../src/remotion/stage/manner";
 import { rateAt } from "../src/remotion/stage/manner/clock";
 import { rateOf } from "../src/remotion/stage3d/world3";
 import { ACTS, STYLES, mannerReel, standing } from "./sheet-manner";
-import { fixtures } from "./stage-golden";
+import { fixtures } from "./fixtures/reels";
 
 type P = [number, number];
 /** what somebody may do with a hand at their own face; the arm of a `swing` goes past it on its way */
@@ -53,7 +53,7 @@ export function played(t: SceneTimeline, i: number, step = 1, back = false): See
       const limbs = [...F.limbs].sort((p, q) => (p.limb.id < q.limb.id ? -1 : 1)), hands = limbs.filter((l) => l.limb.use === "arm").map((l) => at(l.points[l.points.length - 1])), feet = limbs.filter((l) => l.limb.use === "leg").map((l) => at(l.points[l.points.length - 1], a.walking ? v : { yaw: 30 })); // (a body that turns on the spot turns its feet: that is no slide)
       const face = FACE.test(a.act?.name ?? "") || !!T || actW > 0.02 || !!a.held || !!a.ride || Math.abs(a.pose.lean) > 45;
       spots.push({ who: a.who, y: a.y, r: Math.max(b.head.h, b.head.rx) * px * 0.25, at: faceSpots(F, v).map((q) => [a.x + q.x * px * a.face, a.y + q.y * px]) });
-      const seen: Seen = { ...(a.act?.name === "laugh" ? { laughs: true } : {}), over: [], g: f, who: a.who, pts: [at(F.bones.head.p), at(nose), at(F.bones[`s${b.spine.n - 1}`].p), at(F.bones.s0.p), ...hands, ...feet], hands, feet, H: b.H * px, walking: a.walking, busy: !!T || actW > 0.02 || !!a.ride || bound > 0.3 || !!a.lift, hidden: face ? [] : hiddenFace(F, v).filter((h) => /^(?:hand|arm|sleeve|fing)/.test(h.by)).map((h) => `${h.what} behind ${h.by}`), talks, turning: (a.life?.front ?? 0) > 0, tall: b.form === "upright" && a.pose.hip > 180, down: (act?.w ?? 0) > 0.5 && Math.abs(a.pose.lean) > 45 };
+      const seen: Seen = { ...(a.act?.name === "laugh" ? { laughs: true } : {}), over: [], g: f, who: a.who, pts: [at(F.bones.head.p), at(nose), at(F.bones[`s${b.spine.n - 1}`].p), at(F.bones.s0.p), ...hands, ...feet], hands, feet, H: b.H * px, walking: a.walking, busy: !!T || actW > 0.02 || !!a.ride || /* (on a ride their feet go round on the pedals) */ !!(pl.shot as { travel?: unknown }).travel || bound > 0.3 || !!a.lift, hidden: face ? [] : hiddenFace(F, v).filter((h) => /^(?:hand|arm|sleeve|fing)/.test(h.by)).map((h) => `${h.what} behind ${h.by}`), talks, turning: (a.life?.front ?? 0) > 0, tall: b.form === "upright" && a.pose.hip > 180, down: (act?.w ?? 0) > 0.5 && Math.abs(a.pose.lean) > 45 };
       out.push(seen); if (!seen.busy && !a.walking && a.act?.name !== "swing") fists.push({ s: seen, y: a.y, own: (e) => Math.abs(e[0] - seen.pts[2][0]) < (a.at?.half ?? 0) * 0.7 && e[1] > seen.pts[2][1] - 0.12 * seen.H, at: limbs.filter((l) => l.limb.use === "arm").map((l) => ({ p: at(l.points[l.points.length - 1]), r: l.limb.end * px })) });
     }
     for (const m of fists) for (const q of spots) if (q.who !== m.s.who && m.y >= q.y - 1 && m.at.some((h) => !m.own(h.p) && q.at.some((e) => far(h.p, e) < h.r + q.r))) m.s.over.push(q.who);
@@ -68,7 +68,7 @@ export function stillest(l: Seen[], r = 0.016): { n: number; at: number } {
   return best;
 }
 export type Finding = { scene: number; who: string; kind: "still" | "face" | "other" | "feet" | "leap" | "shiver" | "slide"; at: number; msg: string };
-/** `lim` for a new reel: the seconds a speaker and the others may stand still in this style, and whether its poses change from one drawing to the next */
+/** `lim`: the seconds a speaker and the others may stand still in this style, and whether its poses change from one drawing to the next */
 export function acted(t: SceneTimeline, lim?: { quiet: [number, number]; pops: boolean }): { bad: Finding[]; people: number; share: { talk: number[]; hear: number[] } } {
   const bad: Finding[] = [], share = { talk: [] as number[], hear: [] as number[] }; let people = 0; const fps = t.fps || 30;
   t.scenes.forEach((sc, i) => {
@@ -114,14 +114,16 @@ if (process.argv[1]?.endsWith("check-acting.ts")) {
   let failed = 0, passed = 0; const ok = (c: unknown, what: string) => { if (c) passed++; else { failed++; console.log(`FAIL ${what}`); } }, files = process.argv.slice(2).filter((x) => x.endsWith(".json"));
   if (files.length) { for (const f of files) { const m = acted(SceneTimelineSchema.parse(JSON.parse(readFileSync(f, "utf8")))); console.log(`# ${f}: ${m.people} people in shots, ${m.bad.length} findings`); for (const b of m.bad) console.log(`  S${b.scene} ${b.at}s ${b.who} ${b.kind}: ${b.msg}`); } process.exit(0); }
   const talk: number[] = [], hear: number[] = [], list: [string, SceneTimeline][] = [...Object.entries(SAMPLE_TIMELINES).filter(([, t]) => t.staging), ...fixtures().map(({ name, timeline }) => [name, timeline] as [string, SceneTimeline]), ...["neutral", "happy", "angry", "sad", "nervous", "shock"].map((m) => [`case ${m}`, caseOf("clay", m)] as [string, SceneTimeline]), /* (people on seats: `seats` of every style below) */ ["case row", caseOf("rubberHose", "angry")]];
+  /** how a style moves is its own: how long it may be quiet, and whether its hands go from pose to pose */
+  const limOf = (style: string) => { const M = MANNERS[style as keyof typeof MANNERS]; return { quiet: SIGNS[style as keyof typeof SIGNS].quiet, pops: M.ease !== "soft" || M.rate.talk > 1 }; };
   const tell = process.argv.includes("--tell"), only = process.argv.find((x) => x.startsWith("--only="))?.slice(7).split(",");
-  for (const [name, t] of list) { if (only && !only.some((o) => name.startsWith(o.replace("-", " ")))) continue; const m = acted(t); talk.push(...m.share.talk); hear.push(...m.share.hear); for (const kind of ["still", "face", "other", "feet", "slide", "leap", "shiver"] as const) { const l = m.bad.filter((b) => b.kind === kind); ok(!l.length, `${name}: ${kind} x${l.length}, e.g. ${l.slice(0, 4).map((b) => `S${b.scene} ${b.at}s ${b.who} ${b.msg}`).join(" | ")}`); } ok(m.people > 0 || !t.staging?.shots.some((q: { actors: object }) => Object.keys(q.actors).length), `${name}: somebody is in it`); }
+  for (const [name, t] of list) { if (only && !only.some((o) => name.startsWith(o.replace("-", " ")))) continue; const m = acted(t, limOf(t.template)); talk.push(...m.share.talk); hear.push(...m.share.hear); for (const kind of ["still", "face", "other", "feet", "slide", "leap", "shiver"] as const) { const l = m.bad.filter((b) => b.kind === kind); ok(!l.length, `${name}: ${kind} x${l.length}, e.g. ${l.slice(0, 4).map((b) => `S${b.scene} ${b.at}s ${b.who} ${b.msg}`).join(" | ")}`); } ok(m.people > 0 || !t.staging?.shots.some((q: { actors: object }) => Object.keys(q.actors).length), `${name}: somebody is in it`); }
   const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
   if (talk.length) ok(mean(talk) > mean(hear) * 1.15, `whoever speaks moves more than those who listen (${mean(talk).toFixed(4)} against ${mean(hear).toFixed(4)} of a body a frame)`);
-  // ── new reels: every style in its own manner ──
+  // ── every style in its own manner ──
   if (!only || only.some((o) => "manner".startsWith(o) || o.startsWith("manner"))) for (const style of STYLES) {
-    const want = only?.find((o) => o.startsWith("manner:"))?.slice(7); if (want && want !== style) continue; const M = MANNERS[style], S = SIGNS[style], lim = { quiet: S.quiet, pops: M.ease !== "soft" || M.rate.talk > 1 }, A = ACTS(), names = ["talk", "listen", "walk", "give", "shock", "laugh"], t = mannerReel(style, names.map((n) => A[n]));
-    /* (a new reel always has a planned camera, which is what holds a pose and its place together) */ const filmed = (r: SceneTimeline): SceneTimeline => ({ ...r, gen: 2, staging: { ...r.staging!, shots: (r.staging!.shots as object[]).map((q, i) => ({ ...q, cam: [{ t: 0, size: "wide", lens: { setup: "wide-front", why: "talk", frame: ["rima", "nana", ...(r === sat ? [] : ["babu"]), ...(i > 1 ? ["boro"] : [])], yaw: 0, pitch: 0, fov: 30, share: 0.4 } }] })) } }) as SceneTimeline, sat = caseOf(style, "neutral", true), old = filmed(caseOf(style, "happy")), sit = filmed(sat); let tk: number[] = [], hr: number[] = [];
+    const want = only?.find((o) => o.startsWith("manner:"))?.slice(7); if (want && want !== style) continue; const lim = limOf(style), A = ACTS(), names = ["talk", "listen", "walk", "give", "shock", "laugh"], t = mannerReel(style, names.map((n) => A[n]));
+    /* (a reel always has a planned camera, which is what holds a pose and its place together) */ const filmed = (r: SceneTimeline): SceneTimeline => ({ ...r, gen: 2, staging: { ...r.staging!, shots: (r.staging!.shots as object[]).map((q, i) => ({ ...q, cam: [{ t: 0, size: "wide", lens: { setup: "wide-front", why: "talk", frame: ["rima", "nana", ...(r === sat ? [] : ["babu"]), ...(i > 1 ? ["boro"] : [])], yaw: 0, pitch: 0, fov: 30, share: 0.4 } }] })) } }) as SceneTimeline, sat = caseOf(style, "neutral", true), old = filmed(caseOf(style, "happy")), sit = filmed(sat); let tk: number[] = [], hr: number[] = [];
     for (const [name, r] of [["acts", t], ["group", old], ["seats", sit]] as const) { const m = acted(r, name === "seats" ? { ...lim, quiet: [lim.quiet[0], lim.quiet[1] + 0.4] } /* (whoever sits and listens may be quiet a little longer) */ : lim); tk = tk.concat(m.share.talk); hr = hr.concat(m.share.hear); for (const kind of ["still", "face", "other", "feet", "slide", "leap", "shiver"] as const) { const l = m.bad.filter((b) => b.kind === kind); ok(!l.length, `${style} ${name}: ${kind}: ${l.slice(0, 4).map((b) => `S${b.scene} ${b.who} ${b.at}s ${b.msg}`).join("; ")}`); } }
     ok(mean(tk) > mean(hr), `${style}: whoever speaks moves more (${mean(tk).toFixed(4)} against ${mean(hr).toFixed(4)})`);
     // a hand-over: the hands meet, whatever the bodies do

@@ -3,7 +3,7 @@ import { hash32 } from "../stage/seed";
 import type { Arena, Play1 } from "../world/types";
 
 /**
- * WORDS -> ONE CONTEST, TOLD ONCE (new reels). A script says a penalty over three or four scenes: he lines up, he shoots, it is in,
+ * WORDS -> ONE CONTEST, TOLD ONCE. A script says a penalty over three or four scenes: he lines up, he shoots, it is in,
  * they celebrate. That is one contest with one strike and one goal, so each shot gets only the moments that are its own: what an
  * earlier shot has shown is never played again, unless the words ask for it (a replay, a second goal).
  *

@@ -29,9 +29,7 @@ import { artStyle } from "../src/remotion/stage/styles";
 import { DIM, solve } from "../src/remotion/stage/rig";
 import { dimsOf, solveFig } from "../src/remotion/character/body/proportions";
 import { bubbleFade } from "../src/remotion/stage/vfx";
-import { transitionInto } from "../src/remotion/transitions/plan";
 import { KIND, comicWordSpots, contactsOf, wordOf, type Contact, type Draw } from "../src/remotion/stage/comic";
-import { aliveOn } from "../src/remotion/stage/alive";
 import { captionOverlay, stampOn } from "../src/remotion/stage/phase5";
 import { clamp, pointOf, type ActorNow } from "../src/remotion/stage/play";
 import { shotFrame, type ShotFrame } from "../src/remotion/stage/shotframe";
@@ -40,7 +38,7 @@ import { bodyOf, solve as solveSeen, unitPx, viewOf, type SeenActor } from "../s
 import { actingFor } from "../src/remotion/stage/styles/figure/acting";
 import { recipeFor } from "../src/remotion/stage/styles/figure/where";
 import { WORD_FACE_MARGIN, bubbleSpot, captionBand, captionTop, emoteSpot, faceRect, fxRect, fxSpot, overlapArea, rectArea, type Rect } from "../src/remotion/stage/screenfit";
-import { fixtures } from "./stage-golden";
+import { fixtures } from "./fixtures/reels";
 
 const W = 1080, H = 1920;
 type Issue = { reel: string; scene: number; t: number; frame: number; kind: string; sev: number; msg: string };
@@ -139,7 +137,7 @@ export function measure(reel: string, tl: SceneTimeline, step = 0.25): { issues:
       }
       // comic sound words (as ComicLayer places them)
       const cts = contactsOf(pl as unknown as Record<string, unknown>);
-      const contacts: Contact[] = aliveOn(pl.staging, pl.shot) ? [...cts.bus, ...cts.written] : cts.written;
+      const contacts: Contact[] = [...cts.bus, ...cts.written];
       if (contacts.length && !(pl.staging?.tone && pl.tone.register === "grave")) {
         const place = (at: Contact["at"], draw: Draw) => {
           if (typeof at === "string") {
@@ -230,8 +228,6 @@ function rules(): void {
   for (const f of [[], [face("b", 500, 700)], [face("a", -60, 700)], [face("a", 1130, 700)]]) { const b = bubbleSpot(line, { who: "a", x: 540, face: 1 }, f); ok(!b.me && rectArea(b.box) === 0, "a bubble stands in the picture before its speaker does"); }
   const pl = (preset: string, fx?: unknown) => ({ shot: { fx }, staging: { tone: { preset } }, contacts: [{ at: 10, x: 500, y: 1200, kind: "drop", strength: 0.8 }, { at: 30, x: 500, y: 1200, kind: "slap", strength: 0.8 }] }), words = (p: ReturnType<typeof pl>) => contactsOf(p).bus.filter((c) => wordOf(c, 90, 1, "bn")).length, stars = (p: ReturnType<typeof pl>) => contactsOf(p).bus.filter((c) => KIND[c.kind] === "impact").length;
   ok(words(pl("comic")) === 2 && stars(pl("comic")) === 2, "a joke keeps its stars and words"); ok(words(pl("comic", [{ t: 0.2, text: "ধপ!" }])) === 0, "a sound word is printed twice"); ok(words(pl("gentle")) === 0 && stars(pl("gentle")) === 0, "a tender reel has comic stars"); ok(stars(pl("spooky_comic")) === 1, "a fright is drawn as a joke");
-  const into = (preset: string, set: number) => transitionInto({ tone: { preset }, shots: [{ set: 0 }, { set, transition: "iris" }] } as unknown as SceneTimeline["staging"], 1, 30, [90, 90])?.kind ?? "cut";
-  ok(into("comic", 1) === "iris" && into("comic", 0) === "cut" && into("gentle", 0) === "cut" && into("gentle", 1) === "dissolve" && into("spooky_comic", 1) === "dissolve", "a closing circle cuts a tender or a frightening moment");
 }
 
 const args = process.argv.slice(2);

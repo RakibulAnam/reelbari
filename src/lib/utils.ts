@@ -15,13 +15,4 @@ export function errorMessage(err: unknown): string {
   return String(err);
 }
 
-const DATE_FMT = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
-const DAY_FMT = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
 
-/** Same output on server and client (fixed locale + Dhaka time), so no hydration mismatches. */
-export function formatDateTime(iso: string) {
-  return DATE_FMT.format(new Date(iso));
-}
-export function formatDay(iso: string) {
-  return DAY_FMT.format(new Date(iso));
-}

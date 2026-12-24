@@ -30,7 +30,7 @@ export function movingForm(form: (key: string, make: () => THREE.Object3D) => TH
   return out;
 }
 
-// ───────────── machines with parts, in the round (new reels) ─────────────
+// ───────────── machines with parts, in the round ─────────────
 type Forms = { look: Look3; form: (key: string, make: () => THREE.Object3D) => THREE.Object3D; add: (o: THREE.Object3D) => unknown };
 const U = METRE, V = (p: P3) => new THREE.Vector3(p[0] * U, p[1] * U, p[2] * U), two = new WeakMap<THREE.Material, THREE.Material>();
 /** a hull that is cut open is seen from inside, too */

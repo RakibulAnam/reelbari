@@ -27,13 +27,13 @@ const fails: string[] = [];
 const check = (name: string, ok: boolean | undefined, info?: unknown) => { if (ok) pass++; else fails.push(`${name}${info !== undefined ? `: ${JSON.stringify(info).slice(0, 200)}` : ""}`); };
 const noThrow = (name: string, f: () => unknown) => { try { f(); pass++; } catch (e) { fails.push(`${name} threw: ${e instanceof Error ? e.message : e}`); } };
 
-// ── old reels: nothing new ──
+// ── reels with none of it ──
 const FIX = join(HERE, "fixtures", "showcase");
 const fixtures: SceneTimeline[] = readdirSync(FIX).filter((f) => f.endsWith(".timeline.json")).sort().map((f) => SceneTimelineSchema.parse(JSON.parse(readFileSync(join(FIX, f), "utf8"))));
 for (const [n, t] of fixtures.entries()) {
   const st = t.staging as Staging | undefined;
   const shots = st?.shots ?? [];
-  check(`fixture ${n}: no screen kit, rig, overlay or type`, shots.every((s) => !shotKitOf(s) && !shotRigOf(s) && !shotOverlays(s).length && !typeTextOf(s, t.scenes[0])), shots.map((s) => Object.keys(s)));
+  check(`fixture ${n}: no screen kit, rig, overlay or type`, shots.every((s) => !shotKitOf(s) && !shotRigOf(s) && shotOverlays(s).every((o) => o.id === "dress") /* (the season's dressing is the studio's own) */ && !typeTextOf(s, t.scenes[0])), shots.map((s) => Object.keys(s)));
   check(`fixture ${n}: nothing carried`, shots.every((_, i) => !Object.keys(carryInto(st, i)).length));
   check(`fixture ${n}: no feed plan`, shots.every((s) => readFeedPlan(s).plan === null));
   if (shots.length) {

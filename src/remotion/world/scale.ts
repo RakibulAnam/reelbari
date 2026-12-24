@@ -21,8 +21,6 @@ export function sizeOf(what: string): number | undefined {
 export const shareOf = (h: number, s?: Scale): number => h / scaleOf(s).m;
 /** how much slower a body h metres high moves than a person (a pendulum's law): a robot of 27 m at a quarter speed, a mouse quicker */
 export const slowness = (h: number): number => Math.max(0.35, Math.min(4, Math.sqrt(Math.max(0, h) / 1.7)));
-/** contrast that is left at d metres, 1 near .. 0 at the end of sight: air between near and far is what makes big feel big */
-export const clearAt = (d: number, s?: Scale, see = Infinity): number => Math.exp((-2.3 * Math.max(0, d)) / Math.max(1e-9, Math.min(scaleOf(s).far, see)));
 /** metres the picture shows on the way from one size to another, k 0..1: even steps of ten, as the eye counts them. At most four of them in one take: the start gives way */
 export function zoomAt(from: number, to: number, k: number): number {
   const b = Math.log10(Math.max(1e-12, to)), a0 = Math.log10(Math.max(1e-12, from)), a = b + Math.max(-4, Math.min(4, a0 - b)), u = Math.max(0, Math.min(1, k));

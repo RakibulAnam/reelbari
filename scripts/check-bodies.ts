@@ -1,9 +1,9 @@
 /**
- * The bodies of a new reel (src/remotion/recipe/build), checked without a browser or any AI:
+ * The bodies of a reel (src/remotion/recipe/build), checked without a browser or any AI:
  *   npx tsx scripts/check-bodies.ts
  * twelve people in seven styles: as many heads tall as the style wants, the same bones from one moment to the next, no
  * skin through cloth, feet on the ground, marks on the skin; hands on what they mean in twelve poses, joints inside their
- * limits, bodies carried by water, air, a rope and a wall; and an older reel gets the very recipes it always got.
+ * limits, bodies carried by water, air, a rope and a wall; and the stored recipe itself is never changed.
  */
 import { acting, BODY_ROWS, bodyFor, bodyOf, boundsOf, castApart, covers, creatureRecipe, groupsOf, hiddenFace, isHuman, meshOf, project, readRecipe, recipesOf, repairRecipe, ringPoints, solve, strideOf, tooAlike, viewOf, whoIs, type Acting, type Body, type BodyStyle, type Frame, type Part, type Recipe } from "../src/remotion/recipe";
 import { at, type P3 } from "../src/remotion/recipe/math";
@@ -185,13 +185,13 @@ ok("marks are on the body and point out of it", all.flatMap((q) => { const f = s
   const palm = m.palmR && f.bones[m.palmR.bone]; if (palm && at({ ...palm, p: [0, 0, 0] }, m.palmR!.n)[0] < 0.4) out.push(`${q.name}: the right palm looks away from the body`); return out; }));
 ok("every part becomes a mesh", all.filter((q) => ["clay", "retro3d"].includes(q.style)).flatMap((q) => q.body.parts.flatMap((p) => (meshOf(p).local.some((v) => !Number.isFinite(v)) ? [`${q.name} ${p.id}`] : []))));
 
-// ───── the seam: old reels, animals, the same object every time, the hired driver ─────
+// ───── the seam: animals, the same object every time, the hired driver ─────
 { const characters = CAST.map((c) => ({ id: c.id, name: c.id, age: c.age, gender: c.gender, recipe: c.recipe })) as unknown as Character[], wrong: string[] = [];
-  const plain = recipesOf({ characters }), old = recipesOf({ characters, template: "clay" }), neu = recipesOf({ characters, template: "clay", gen: 2 });
-  for (const c of characters) { if (old.get(c.id) !== plain.get(c.id) || old.get(c.id)!.build) wrong.push(`${c.id}: an older reel was folded`); if (!neu.get(c.id)!.build) wrong.push(`${c.id}: a new reel was not`); if (neu.get(c.id) !== recipesOf({ characters, template: "clay", gen: 2 }).get(c.id)) wrong.push(`${c.id}: another object the second time`); if (c.recipe!.build) wrong.push(`${c.id}: the stored recipe was changed`); }
-  if (recipesOf({ characters, template: "retro3d", gen: 2 }).get("man")!.build!.style !== "retro3d") wrong.push("two styles share one body"); if (recipesOf({ characters, template: "somethingElse", gen: 2 }).get("man")!.build) wrong.push("a style without a row was folded");
-  const t = { characters, things: [], template: "lightShadow", gen: 2 } as unknown as Parameters<typeof recipeFor>[0]; for (const who of [DRIVER, "somebody"]) if (!recipeFor(t, who)?.build) wrong.push(`${who} has an old body in a new reel`); if (recipeFor({ ...t, gen: undefined }, DRIVER)?.build) wrong.push("the driver of an older reel was folded");
-  ok("one seam: older reels keep their bodies, new ones get the style's", wrong); }
+  const neu = recipesOf({ characters, template: "clay" });
+  for (const c of characters) { if (!neu.get(c.id)!.build) wrong.push(`${c.id}: has not the body of the style`); if (neu.get(c.id) !== recipesOf({ characters, template: "clay" }).get(c.id)) wrong.push(`${c.id}: another object the second time`); if (c.recipe!.build) wrong.push(`${c.id}: the stored recipe was changed`); }
+  if (recipesOf({ characters, template: "retro3d" }).get("man")!.build!.style !== "retro3d") wrong.push("two styles share one body"); if (recipesOf({ characters, template: "somethingElse" }).get("man")!.build) wrong.push("a style without a row was folded");
+  const t = { characters, things: [], template: "lightShadow" } as unknown as Parameters<typeof recipeFor>[0]; for (const who of [DRIVER, "somebody"]) if (!recipeFor(t, who)?.build) wrong.push(`${who} has no body of the style`);
+  ok("one seam: everybody gets the style's body, the same one every time", wrong); }
 ok("animals, spirits, robots and things keep their own bodies", [...SAMPLE_CAST.filter((c) => !["blacksmith", "granny", "detective", "king", "astronaut"].includes(c.id)).map((c) => ({ id: c.id, r: c.recipe })), ...["tiger", "cow", "ghost", "robot", "snake", "duck", "dragon", "mermaid", "teapot"].flatMap((id) => { const r = creatureRecipe(id, 3); return r ? [{ id, r }] : []; })].flatMap(({ id, r }) => STYLES.flatMap((s) => (bodyFor(s, r, whoIs(r)) !== r ? [`${s} ${id}${isHuman(r) ? " taken for a person" : ""}`] : []))));
 
 // ───── what the designer is asked for, and telling people apart as a style draws them ─────

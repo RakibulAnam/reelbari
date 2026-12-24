@@ -6,10 +6,10 @@ import { OverlayLayer, StageOverlayGroup, endStates } from "../overlay/OverlayLa
 import { planCarry, type CarryOut } from "../overlay/handoff";
 import { STAMP_ID } from "../overlay/stamp";
 import { specsFromShot, type OverlayData, type OverlaySpec } from "../overlay/spec";
-import { ScreenKitView } from "../screen/ScreenKit";
-import { PRESENTATIONS, readScreenKit, type Presentation } from "../screen/kitTypes";
-import { mountForKey, mountKindOf, mountPostAt, mountZoom, type MountKind } from "../screen/mount";
-import { POV_INFO, PovView, povHeldFrame, povOf, type PovId } from "../screen/pov";
+import { screensOf } from "../late";
+import type { Presentation } from "../screen/kitTypes";
+import type { MountKind } from "../screen/mount";
+import type { PovId } from "../screen/pov";
 import { postTransform } from "./camera2";
 import type { Shot, Staging } from "./types";
 
@@ -18,7 +18,7 @@ import type { Shot, Staging } from "./types";
  * kinetic type, overlays and dance routines, read once and drawn by MainVideo and the 2D stage.
  *
  * Every piece here is opt-in by field. A shot with none of these fields gets its children back untouched (no wrapper
- * element at all), so an old reel's element tree, and its picture, are exactly what they were.
+ * element at all).
  *
  * The shot fields this module reads (all optional, all lenient):
  *  - `screenKit: { kit, presentation, from, to }`: a made-up app the shot holds (src/remotion/screen kitTypes).
@@ -45,15 +45,16 @@ export function shotKitOf(shot: unknown): ShotKit | null {
   if (!s || s.screenKit == null) return null;
   const hit = kitCache.get(s);
   if (hit !== undefined) return hit;
+  const K = screensOf(); if (!K) return null;
   let out: ShotKit | null = null;
   try {
     const r = obj(s.screenKit);
     const raw = r && (r.kit && typeof r.kit === "object" ? r.kit : r);
-    const spec = raw ? readScreenKit(raw) : null;
+    const spec = raw ? K.readScreenKit(raw) : null;
     if (spec && (spec.events.length || spec.rows.length)) {
       const p = typeof r?.presentation === "string" ? r.presentation.toLowerCase() : "";
       const from = unit(r?.from, 0), to = unit(r?.to, 1);
-      out = { kit: spec, presentation: (PRESENTATIONS as readonly string[]).includes(p) ? (p as Presentation) : "full", from: to - from < 0.1 ? 0 : from, to: to - from < 0.1 ? 1 : to };
+      out = { kit: spec, presentation: (K.PRESENTATIONS as readonly string[]).includes(p) ? (p as Presentation) : "full", from: to - from < 0.1 ? 0 : from, to: to - from < 0.1 ? 1 : to };
     }
   } catch { out = null; }
   kitCache.set(s, out);
@@ -74,6 +75,7 @@ const KitFrameOn: React.FC<{ k: ShotKit; template: string; durationInFrames: num
   const frame = useCurrentFrame();
   const f0 = Math.round(k.from * durationInFrames), f1 = Math.max(f0 + 1, Math.round(k.to * durationInFrames));
   if (frame < f0 || frame >= f1) return <>{children}</>;
+  const { ScreenKitView } = screensOf()!;
   return <ScreenKitView kit={k.kit} template={template} sec={(frame - f0) / fps} frame={frame - f0} fps={fps} presentation={k.presentation} world={children} uid={uid} />;
 };
 
@@ -89,16 +91,17 @@ export function shotRigOf(shot: unknown): ShotRig | null {
   if (!s) return null;
   const hit = rigCache.get(s);
   if (hit !== undefined) return hit;
+  // (nothing in it for a camera body or a point of view: most shots, and then nobody needs the code for them)
+  const cams = Array.isArray(s.cam) ? (s.cam as O[]) : [], K = s.rig != null || cams.some((k) => k?.pov != null || k?.mount != null) ? screensOf() : null; if (!K) return null;
   let out: ShotRig | null = null;
   try {
     const r = obj(s.rig) ?? (typeof s.rig === "string" ? { mount: s.rig } : undefined);
-    const cams = Array.isArray(s.cam) ? (s.cam as O[]) : [];
-    const camPov = cams.map((k) => povOf(k?.pov)).find((p): p is PovId => !!p) ?? null;
-    let pov = povOf(r?.pov) ?? camPov;
-    if (pov && POV_INFO[pov].presentation) pov = null;
+    const camPov = cams.map((k) => K.povOf(k?.pov)).find((p): p is PovId => !!p) ?? null;
+    let pov = K.povOf(r?.pov) ?? camPov;
+    if (pov && K.POV_INFO[pov].presentation) pov = null;
     // a camera key's own preset: only the bodies (gopro, dash); "free", "object" and "set" are other solvers' cameras
-    const camMount = cams.map((k) => { const pr = obj(k?.mount)?.preset; return pr === "gopro" || pr === "dash" ? mountForKey(k as never) : null; }).find((m): m is MountKind => !!m) ?? null;
-    const mount = mountKindOf(r?.mount) ?? camMount;
+    const camMount = cams.map((k) => { const pr = obj(k?.mount)?.preset; return pr === "gopro" || pr === "dash" ? K.mountForKey(k as never) : null; }).find((m): m is MountKind => !!m) ?? null;
+    const mount = K.mountKindOf(r?.mount) ?? camMount;
     const amount = typeof r?.amount === "number" && Number.isFinite(r.amount) ? clamp(r.amount, 0, 3) : 1;
     if ((pov || mount) && !s.fp) out = { mount, pov, amount };
   } catch { out = null; }
@@ -117,7 +120,7 @@ export const RigPost: React.FC<{ shot: Shot | undefined; seed: number; fps: numb
 };
 const RigPostOn: React.FC<{ mount: MountKind; amount: number; seed: number; fps: number; dur: number; children: React.ReactNode }> = ({ mount, amount, seed, fps, dur, children }) => {
   const frame = useCurrentFrame();
-  const post = mountPostAt(mount, frame, fps, seed, { amount, dur });
+  const { mountPostAt, mountZoom } = screensOf()!, post = mountPostAt(mount, frame, fps, seed, { amount, dur });
   // a lens that sees more (a drone, a helmet) would shrink the picture and show its edges: only a tighter lens zooms here
   const z = Math.max(1, mountZoom(mount));
   return (
@@ -138,7 +141,7 @@ export const PovFrame: React.FC<{ shot: Shot | undefined; template: string; fps:
 };
 const PovFrameOn: React.FC<{ pov: PovId; template: string; fps: number; seed: number; lang: "bn" | "en"; uid: string; children: React.ReactNode }> = ({ pov, template, fps, seed, lang, uid, children }) => {
   const frame = useCurrentFrame();
-  const held = povHeldFrame(pov, frame, fps);
+  const { PovView, povHeldFrame } = screensOf()!, held = povHeldFrame(pov, frame, fps);
   const world = held !== frame ? <Freeze frame={held}>{children}</Freeze> : children;
   return <PovView pov={pov} world={world} template={template} frame={frame} fps={fps} seed={seed} lang={lang} uid={uid} />;
 };

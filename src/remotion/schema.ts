@@ -44,7 +44,6 @@ export const LANGUAGES = ["bn", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 export const TTS_PROVIDERS = ["edge", "openai"] as const;
-export type TtsProvider = (typeof TTS_PROVIDERS)[number];
 
 /** LLMs love emitting `null` for "not applicable"; treat it like a missing key so defaults apply. */
 const nullish = <T extends z.ZodTypeAny>(schema: T) =>
@@ -108,20 +107,6 @@ export const KpiSchema = z.object({
 
 /** Story templates: shared cast of original Bangladeshi characters (ported from the cartoon rig). */
 export const CAST_IDS = ["ro", "mitu", "joy", "tuni", "bablu", "ma", "dadi", "pintu", "shapla", "boss", "tuntun", "goat"] as const;
-export const CAST_INFO: Record<(typeof CAST_IDS)[number], string> = {
-  ro: "Ro, young man in a check shirt",
-  mitu: "Mitu, young woman in a teal kameez",
-  joy: "Joy, student with glasses",
-  tuni: "Tuni, schoolgirl with a ponytail",
-  bablu: "Bablu, office worker in a tie",
-  ma: "Ma, mother in a green saree",
-  dadi: "Dadi, grandmother",
-  pintu: "Pintu, boy in a cap",
-  shapla: "Shapla, young woman with a bob",
-  boss: "Boss, manager in a coat",
-  tuntun: "Tuntun, a doel bird",
-  goat: "a goat",
-};
 export const SETTINGS = ["village", "night", "cafe", "rooftop", "office", "board", "paper"] as const;
 /** Hand-drawn icons the Sketchbook template can draw. */
 export const DOODLES = ["bulb", "rocket", "heart", "money", "clock", "globe", "book", "phone", "house", "chart", "star", "question", "check", "people", "tree", "warning"] as const;
@@ -275,7 +260,6 @@ export const PlaceBuildSchema = z.object({
   /** things standing in the place: x 0..100 across, depth far / mid / near */
   items: nullish(list(z.object({ thing: shortText(24), x: nullish(clampNum(-10, 110).default(50)), depth: oneOf(["far", "mid", "near"] as const, "mid"), size: nullish(clampNum(0.2, 4).default(1)) }), 12).default([])),
 });
-export type PlaceBuild = z.infer<typeof PlaceBuildSchema>;
 
 export const ShotSchema = z.object({
   size: oneOf(SHOT_SIZES, "medium"),
@@ -546,7 +530,6 @@ export const DocItemSchema = z.preprocess((raw) => {
 export type DocItem = z.infer<typeof DocItemSchema>;
 /** a named thing or place of the script: { id, name, look }; a bare word is read as its name */
 export const DocRefSchema = z.object({ id: z.string(), name: shortText(60), look: optText(240) });
-export type DocRef = z.infer<typeof DocRefSchema>;
 const docRefs = (max: number) => z.preprocess((v) => {
   const used = new Set<string>();
   const a = (Array.isArray(v) ? v : []).flatMap((x) => {
@@ -834,9 +817,9 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   characters: nullish(list(CharacterSchema, 6).default([])),
   /** the stage engine's direction: set, blocking, camera (src/remotion/stage/types.ts) */
   staging: z.any().optional(),
-  /** 2 = staged by the new directors (planned set-ups, real bodies, the world block); missing = 1, which plays exactly as it always did.
-   *  Written in the same statement as `staging`, and cleared with it (stage/quality.ts isNew) */
-  gen: z.union([z.literal(1), z.literal(2)]).optional().catch(undefined),
+  /** the engine that staged it, written with `staging` and cleared with it. Only lib/made.ts reads it, to know a project whose
+   *  staging this engine cannot play */
+  gen: z.literal(2).optional().catch(undefined),
   /** actions of the script the stage could not play as written: a close-up stood in for each (src/lib/studio/acts.ts) */
   gaps: z.array(z.object({ scene: z.number(), who: z.string(), do: z.string(), why: z.string() })).optional(),
   /** creatures, objects and set pieces designed for this story (the open drawing grammar) */
@@ -867,28 +850,6 @@ export type VideoProps = {
 
 export const TEMPLATE_INFO: Record<TemplateId, { name: string; nameBn: string; description: string; bestFor: string }> = mapLooks((l) => l.info);
 
-export const EDGE_VOICES = [
-  { id: "bn-BD-NabanitaNeural", label: "Nabanita (বাংলা, Female)", language: "bn" },
-  { id: "bn-BD-PradeepNeural", label: "Pradeep (বাংলা, Male)", language: "bn" },
-  { id: "bn-IN-TanishaaNeural", label: "Tanishaa (বাংলা IN, Female)", language: "bn" },
-  { id: "bn-IN-BashkarNeural", label: "Bashkar (বাংলা IN, Male)", language: "bn" },
-  { id: "en-US-AriaNeural", label: "Aria (English US, Female)", language: "en" },
-  { id: "en-US-GuyNeural", label: "Guy (English US, Male)", language: "en" },
-  { id: "en-GB-SoniaNeural", label: "Sonia (English UK, Female)", language: "en" },
-  { id: "en-IN-NeerjaNeural", label: "Neerja (English IN, Female)", language: "en" },
-] as const;
-
-export const OPENAI_VOICES = [
-  { id: "alloy", label: "Alloy (Pro)" },
-  { id: "nova", label: "Nova (Pro)" },
-  { id: "onyx", label: "Onyx (Pro)" },
-  { id: "shimmer", label: "Shimmer (Pro)" },
-  { id: "coral", label: "Coral (Pro)" },
-] as const;
-
-export function parseTimeline(input: unknown): SceneTimeline {
-  return SceneTimelineSchema.parse(input);
-}
 
 /**
  * Which art styles show each kind of video best (the analysis decides the format; the script page suggests a

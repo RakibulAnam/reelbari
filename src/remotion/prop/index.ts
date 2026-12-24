@@ -6,8 +6,8 @@
  * in each 2D style's own pen, or turned into a studio Thing by `planToThing`.
  */
 export * from "./types";
-export { PROPS, PROP_IDS, ERA_GROUPS, propDef } from "./catalog";
-export { propFor, matchProp, propSocket, propMenu, yearOf, tintFromWords, normWords, type PropMatch } from "./plan";
+export { PROPS, ERA_GROUPS, propDef } from "./catalog";
+export { propFor, matchProp, propSocket, yearOf, tintFromWords, normWords, type PropMatch } from "./plan";
 export { readState, stateFromWords } from "./states";
 export { PropDraw, type PropDrawProps } from "./draw";
 export { planToThing } from "./thing";

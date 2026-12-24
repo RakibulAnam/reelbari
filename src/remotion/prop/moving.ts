@@ -27,7 +27,6 @@ export type PartMove = {
   off?: MoveBy;
 };
 export type MoveState = { on: number; open: number; side: number; /** seconds it has been running, slowing down and all */ run: number; sec: number };
-export const AT_REST: MoveState = { on: 1, open: 0, side: 0, run: 0, sec: 0 };
 
 const num = (v: unknown, lo: number, hi: number, d?: number): number | undefined => { const n = typeof v === "number" ? v : typeof v === "string" ? parseFloat(v) : NaN; return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 /** a move from whatever a model wrote; undefined when it is none. Never throws. */

@@ -1,3 +1,4 @@
+import { withLenses } from "./plainlens";
 import { cleanStagingV1 } from "./v1clean";
 import * as z from "zod"; // the namespace form: the player then leaves zod's 50 languages out
 import type { SceneTimeline } from "../schema";
@@ -164,7 +165,7 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
   if (!sets.length) { sets.push({ place: "room", light: "day", wall: "#bfe0d2", floor: "#b9644c", backdrop: "none", pieces: [{ id: "window", kind: "window", x: 30 }, { id: "door", kind: "door", x: 85 }] }); notes.push("no set given: a plain room was used"); }
   const layouts: Layout[] = sets.map((s) => layoutSet(s, Object.fromEntries(things), builds));
   const cast = new Set([...(timeline.characters ?? []).map((c) => c.id), ...things.keys()]);
-  // contract v2: the reel's seed, eras, tone, sound and cast record, and every shot's id (links need them all first)
+  // the reel's seed, eras, tone, sound and cast record, and every shot's id (links need them all first)
   const castIds = new Set([...cast].map((c) => c.toLowerCase()));
   const reel = readStagingV2(raw, timeline.scenes.length, castIds, notes);
   const shotIds = readShotIds(timeline.scenes.map((_, i) => d.shots[i]), notes);
@@ -282,7 +283,7 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
         else if (!others.length && !now.face && key.at) key.face = now.x > 560 ? -1 : 1;
       }
       key.look = act === "phone" || act === "read" ? (now.kind === "lie" ? [0.2, -0.8] : [0.2, 0.7]) : [0.6, 0];
-      // contract v2: views, water, per-actor numbers (a number written as a curve becomes a curve on the actor)
+      // views, water, per-actor numbers (a number written as a curve becomes a curve on the actor)
       const v2 = readActorV2(a, who, ctx);
       Object.assign(key, v2.key);
       if (!things.has(who)) Object.assign(key, readActorP3(a as Record<string, unknown>, who, i, notes));
@@ -452,7 +453,7 @@ export function toStaging(raw: unknown, timeline: SceneTimeline, built?: SetPlan
     const ttext = (s.title?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
     const titleFx = s.title?.fx !== undefined ? readTextFx(s.title.fx) : [];
     const title = ttext ? { t: clampN(s.title?.at ?? s.title?.t, 0, 0.9, 0), text: ttext, ...(titleFx.length ? { fx: titleFx } : {}) } : undefined;
-    // contract v2: every reserved field of the shot, read leniently; a shot with none gets nothing added
+    // every reserved field of the shot, read leniently; a shot with none gets nothing added
     const { era, year, ...v2 } = readShotV2(s, ctx, actorCurves);
     if (era) shotEras.push({ i, era, ...(year !== undefined ? { year } : {}) });
     // the camera carries over from the shot before only across a stitch, or within one place
@@ -477,14 +478,6 @@ export function mergeCamera(direction: { shots: Record<string, unknown>[] } & Re
   return { ...direction, shots: direction.shots.map((sh, i) => (cameras[i]?.length ? { ...sh, camera: cameras[i] } : sh)) };
 }
 
-/** The kit, written out for the director. */
-export function kitForDirector(): string {
-  const lines = Object.entries(PIECES).map(([kind, p]) => {
-    const spots = Object.entries(p.spots ?? {}).map(([n, s]) => `<id>.${n} (${s.kind})`).join(", ");
-    return `- ${kind} [${p.where === "any" ? "room or outdoor" : p.where}${p.row === "wall" ? ", on the wall" : p.row === "back" ? `, ${p.w} wide` : ""}]: ${p.says}.${spots ? ` Spots: ${spots}.` : ""}${p.can ? ` Can: ${p.can.join(", ")}.` : ""}`;
-  });
-  return lines.join("\n");
-}
 
 // ───────────── a direction without a director ─────────────
 const ROOMS = new Set(["home", "office", "shop", "school", "classroom", "hospital", "cafe", "restaurant", "kitchen", "bedroom", "room", "mosque", "station"]);
@@ -538,11 +531,10 @@ export function ensureStaging(t: SceneTimeline): SceneTimeline {
   if (st?.sets?.length && st.shots?.length === t.scenes.length) {
     // a stored staging's v2 fields are checked again before they are played; one without any is left untouched
     const clean = cleanStaging(st, t.characters).staging;
-    out = clean === t.staging ? t : { ...t, staging: clean };
+    out = withLenses(clean === t.staging ? t : { ...t, staging: clean });
     stagedCache.set(t, out);
     return out;
   }
-  // a plain staging has no plan of the new directors: the reel then plays the old way
-  if (!out) { out = { ...t, staging: plainStaging(t), ...(t.gen ? { gen: undefined } : {}) }; stagedCache.set(t, out); }
-  return out;
+  // (nobody planned a camera for it: every key gets the plain set-up of its words, plainlens.ts)
+  out = withLenses({ ...t, staging: plainStaging(t) }); stagedCache.set(t, out); return out;
 }

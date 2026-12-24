@@ -18,7 +18,7 @@ import { solve } from "../src/remotion/recipe/solve";
 import { bodyOf } from "../src/remotion/stage/styles/figure/late";
 import { recipeFor } from "../src/remotion/stage/styles/figure/where";
 import { shotFrame } from "../src/remotion/stage/shotframe";
-import { timed, worldOf, type Worldly } from "../src/remotion/stage/carry";
+import { timed, worldOf } from "../src/remotion/stage/carry";
 import { contactsFor } from "../src/remotion/stage/contact";
 import { SceneTimelineSchema } from "../src/remotion/schema";
 import { computeTimelineMeta } from "../src/remotion/meta";
@@ -170,7 +170,6 @@ let miss = 0, held = 0;
     const hear = (t: number) => { const q = reel(t), len = computeTimelineMeta(q, null).sceneFrames[0], pl = shotFrame(q, q.scenes[0], 0, 0, len, 0, 1).pl, ev = (pl.shot.events as { t: number; d: number }[])[0], c = contactsFor(null, q).filter((x) => x.source === "set"); return { from: ev.t * len, to: (ev.t + ev.d) * len, c: c.map((x) => x.f) }; };
     const early = hear(0.1), later = hear(0.4); for (const h of [early, later]) ok(h.c.length > 0 && h.c.every((x) => x >= h.from - 1 && x <= h.to + 12), `the fall is heard while it falls (${h.c.join()} in ${h.from.toFixed(0)}-${h.to.toFixed(0)})`); ok(later.c[0] - early.c[0] > 20, "a later wave, a later bang"); }
   const quake = reel({ forces: [{ id: "q", t: 0.1, d: 0.8, kind: "shake", from: "below", shape: "everywhere", size: 1, power: 3 }] }), sh = Array.from({ length: 150 }, (_, f) => shotFrame(quake, quake.scenes[0], 0, f, 150, 0, 1).pl.shake ?? 0); ok(sh.slice(0, 14).every((v) => !v) && Math.max(...sh.map(Math.abs)) > 0.4, "the ground shakes when the force does, not before");
-  const old = { ...quake, gen: 1 } as typeof quake; ok(!(shotFrame(old, old.scenes[0], 0, 60, 150, 0, 1).pl as Worldly).world, "an old reel knows no world");
 }
 
 if (bad.length) { console.error(`check:world FAILED ${bad.length} of ${n}\n${[...new Set(bad)].slice(0, 40).join("\n")}`); process.exit(1); }

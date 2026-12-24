@@ -258,10 +258,3 @@ export function useTextLayout(text: unknown, style?: TextStyleSpec, maxWidth?: n
   );
 }
 
-/** Index of the cluster nearest a share of the text (0..1), skipping spaces; -1 when there is none. */
-export function clusterAtShare(layout: TextLayout, share: number): number {
-  const ink = layout.clusters.filter((c) => !c.space);
-  if (!ink.length) return -1;
-  const k = Math.min(ink.length - 1, Math.max(0, Math.floor(num(share, 0, 1, 0) * ink.length)));
-  return ink[k].i;
-}

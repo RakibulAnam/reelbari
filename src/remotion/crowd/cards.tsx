@@ -67,7 +67,7 @@ export function skeleton(body: BodyType, pose: Pose, f: number): Skel {
     case "squat": hip = -0.22 * H; kL = { x: -0.15 * H * w, y: -0.27 * H }; kR = { x: 0.15 * H * w, y: -0.27 * H }; fL = { x: -0.09 * H * w, y: 0 }; fR = { x: 0.09 * H * w, y: 0 }; arms = [[34, 12], [34, 12]]; break;
     case "kneel": hip = -0.27 * H; kL = { x: -0.07 * H * w, y: -0.045 * H }; kR = { x: 0.07 * H * w, y: -0.045 * H }; fL = { x: -0.06 * H * w, y: -0.01 * H }; fR = { x: 0.06 * H * w, y: -0.01 * H }; arms = [[8, 2], [8, 2]]; break;
     case "half": hip = -0.32 * H; kL = { x: -0.1 * H * w, y: -0.2 * H }; kR = { x: 0.1 * H * w, y: -0.2 * H }; fL = { x: -0.07 * H * w, y: 0 }; fR = { x: 0.07 * H * w, y: 0 }; arms = [[30, 25], [30, 25]]; break;
-    // people of new reels: a row that marches and salutes, hands that clap and wave, a player on his toes, one who kicks, one who has lost
+    // a row that marches and salutes, hands that clap and wave, a player on his toes, one who kicks, one who has lost
     case "clap": arms = f % 2 ? [[30, 186], [30, 186]] : [[40, 158], [40, 158]]; break;
     case "march": { const s = Math.sin(ph), up = (k: P, ft: P, q: number): [P, P] => [{ x: k.x * (1 + 0.3 * q), y: k.y - 0.11 * H * q }, { x: ft.x, y: -0.17 * H * q }]; [kL, fL] = up(kL, fL, Math.max(0, s)); [kR, fR] = up(kR, fR, Math.max(0, -s)); arms = [[14 + 10 * Math.max(0, -s), 6 + 96 * Math.max(0, -s)], [14 + 10 * Math.max(0, s), 6 + 96 * Math.max(0, s)]]; break; }
     case "salute": arms = [[9, 2], [84, 132]]; break;

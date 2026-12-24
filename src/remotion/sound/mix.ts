@@ -26,7 +26,7 @@ export type MixHit = { frame: number; ref: SfxRef; key: string; url?: string; ga
 
 export type SoundMix = {
   version: 1;
-  /** false: the reel asked for no sound layer (an old reel with no `sound` field); the layer renders nothing */
+  /** false: the reel asked for no sound layer; the layer renders nothing */
   enabled: boolean;
   mix: "normal" | "foley_first";
   fps: number;

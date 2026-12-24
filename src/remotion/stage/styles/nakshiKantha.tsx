@@ -17,7 +17,7 @@ import { Page, Star, chevrons, drawPart, place } from "./nakshiKantha/world";
  * is the needle (stitches as numbers), sew.tsx sews any drawing, people.tsx everybody from their recipe, world.tsx the
  * cloth, the land and what grows on it, crowd.tsx and weather.tsx the rest.
  */
-/** a set without a composed place (older reels): the same cloth, sky and ground, picked by the set's backdrop */
+/** a set without a composed place: the same cloth, sky and ground, picked by the set's backdrop */
 const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
   const out = plan.place === "outdoor", town = plan.backdrop === "city" || plan.backdrop === "market", dusk = plan.light === "evening", L = { dark: night ? 1 : 0, day: { sun: night ? 0 : dusk ? 0.3 : 1 }, wx: { cloud: 0.25, wet: 0 } } as unknown as Ctx["L"];
   const u = (v: number, x: number, y: number, o?: PartUse["o"]): PartUse => ({ part: "", x, y, s: 1, v, w: W, o }), c = { frame, L, uid, layer: "far", mods: { season: "sharat" } } as unknown as Ctx;

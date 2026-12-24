@@ -223,7 +223,7 @@ const Take: React.FC<{ run: RunEdit | null; into: SeamEdit | null; out: SeamEdit
 
 /**
  * One shot as the edit layer sees it. A shot with no link, no seam and no take renders `draw(timeline, index)`
- * untouched (no wrapper at all), so every older reel's element tree is exactly what it was.
+ * untouched (no wrapper at all).
  */
 export const EditFrame: React.FC<{ edit: EditPlan; index: number; timeline: SceneTimeline; draw: DrawPicture; durationInFrames: number; uid: string }> = ({ edit, index, timeline, draw, durationInFrames, uid }) => {
   const frame = useCurrentFrame();

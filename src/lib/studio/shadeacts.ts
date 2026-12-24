@@ -1,7 +1,7 @@
 import type { SceneTimeline, Thing } from "../../remotion/schema";
 import { FLOOR, type SetPlan } from "../../remotion/stage/catalog";
 import { isMirror, isScreen } from "../../remotion/stage/shades";
-import type { CamKey, GlassKey, LayKey, ShadeKey, Shot } from "../../remotion/stage/types";
+import type { GlassKey, LayKey, ShadeKey, Shot } from "../../remotion/stage/types";
 import type { Hint } from "./finish";
 import { effectsIn, readEffect, shadowsSaid } from "./lightwords";
 
@@ -15,12 +15,12 @@ const TURN = /ঘুরি|ঘোরা|ফিরি|সোজা কর|\bturns
  * from what its picture says (lightwords.ts). A director's own keys stand where the script says nothing. Then the
  * camera: a shadow on the ground is only seen from far enough away, a face in a small dark screen only from near.
  */
-export function playShades(shots: Shot[], sets: readonly SetPlan[], t: SceneTimeline, things: Map<string, Thing>, make: (x: typeof MIRROR) => void, dry: boolean, /** a new reel: what has to be seen is said here and no camera is written */ hints?: Hint[]): void {
+export function playShades(shots: Shot[], sets: readonly SetPlan[], t: SceneTimeline, things: Map<string, Thing>, make: (x: typeof MIRROR) => void, dry: boolean, /** what has to be seen is said here: no camera is written */ hints: Hint[]): void {
   const cast = (t.characters ?? []).map((c) => ({ id: c.id, name: c.name || c.id })), ids = new Set(cast.map((c) => c.id));
   const name = (s: string) => cast.find((c) => [c.id, ...c.name.split(/\s+/)].some((w) => w.length > 2 && s.toLowerCase().includes(w.toLowerCase().slice(0, Math.max(3, w.length - 1)))))?.id;
-  let owner: string | undefined, seenAt = -1; const state = new Map<string, string>(); let before = "";
+  let owner: string | undefined; const state = new Map<string, string>(); let before = "";
   shots.forEach((sh, i) => {
-    const sc = t.scenes[i]; if (!sc) return; if (i && (sh.set ?? 0) !== (shots[i - 1].set ?? 0)) { owner = undefined; seenAt = -1; state.clear(); before = ""; }
+    const sc = t.scenes[i]; if (!sc) return; if (i && (sh.set ?? 0) !== (shots[i - 1].set ?? 0)) { owner = undefined; state.clear(); before = ""; }
     const run = shots.flatMap((x, j) => ((x.set ?? 0) === (sh.set ?? 0) ? [j] : [])), pieces = sets[sh.set ?? 0]?.pieces ?? [];
     const at = (g: "mirror" | "screen" | "water") => {
       if (g === "water") return "water"; const own = [...things.values()].find((x) => (g === "mirror" ? isMirror(x) : isScreen(x) && !/phone|mobile|ফোন/i.test(`${x.id} ${x.what}`))); if (own) return own.id;
@@ -61,22 +61,11 @@ export function playShades(shots: Shot[], sets: readonly SetPlan[], t: SceneTime
       }
     }
     if (dry) return;
-    if (hints) {
-      // a shadow on the ground is only seen from far enough away, with whoever it belongs to; so is a standing mirror. What a small glass shows is seen near
-      const who = shades.find((k) => k.who && on.includes(k.who))?.who ?? on[0], from = shades.find((k) => k.does && k.does !== "follow")?.t ?? 0;
-      if (shades.length && who) hints.push({ scene: i, t0: from, t1: Math.min(1, from + 0.5), purpose: "scale", who, frame: [who], must: true });
-      const shown = sh.glass ?? glass, little = shown.find((g) => g.in !== "water" && g.shows !== "back" && things.has(g.in) && !isMirror(things.get(g.in))), tall = shown.find((g) => g.shows !== "back" && (g.in === "water" || isMirror(things.get(g.in))));
-      if (little) hints.push({ scene: i, t0: Math.max(0.3, Math.min(0.6, little.t + 0.35)), t1: 1, purpose: "thing", thing: little.in, ...(who ? { who } : {}), must: true });
-      else if (tall && who && !shades.length) hints.push({ scene: i, t0: Math.min(0.6, tall.t), t1: Math.min(1, tall.t + 0.45), purpose: "scale", who, frame: [who], must: true });
-      return;
-    }
-    if (!sh.cam?.length) return;
-    const wide: CamKey = { t: 0, size: "wide", push: 0.05 };
-    if (sh.shades?.length) { sh.cam = [wide]; seenAt = i; }
-    // the picture after it still opens on the whole of it, then goes to a face
-    else if (seenAt === i - 1 && i && sh.cam[0].size !== "wide") sh.cam = [wide, { ...sh.cam[0], t: 0.5, cut: true }];
-    const small = (sh.glass ?? glass).find((g) => g.in !== "water" && g.shows !== "back" && things.has(g.in) && !isMirror(things.get(g.in))), place = small && [...run].reverse().filter((j) => j <= i).flatMap((j) => [...(shots[j].lays ?? [])].reverse()).find((l) => l.thing === small.in)?.at;
-    if (small) sh.cam = [wide, { t: Math.max(0.3, Math.min(0.6, small.t + 0.35)), size: "insert", on: place && !place.startsWith("@") ? place : small.in, cut: true, push: 0.04 }];
-    else if (glass.some((g) => g.shows !== "back" && (g.in === "water" || isMirror(things.get(g.in))))) sh.cam = [wide];
+    // a shadow on the ground is only seen from far enough away, with whoever it belongs to; so is a standing mirror. What a small glass shows is seen near
+    const who = shades.find((k) => k.who && on.includes(k.who))?.who ?? on[0], from = shades.find((k) => k.does && k.does !== "follow")?.t ?? 0;
+    if (shades.length && who) hints.push({ scene: i, t0: from, t1: Math.min(1, from + 0.5), purpose: "scale", who, frame: [who], must: true });
+    const shown = sh.glass ?? glass, little = shown.find((g) => g.in !== "water" && g.shows !== "back" && things.has(g.in) && !isMirror(things.get(g.in))), tall = shown.find((g) => g.shows !== "back" && (g.in === "water" || isMirror(things.get(g.in))));
+    if (little) hints.push({ scene: i, t0: Math.max(0.3, Math.min(0.6, little.t + 0.35)), t1: 1, purpose: "thing", thing: little.in, ...(who ? { who } : {}), must: true });
+    else if (tall && who && !shades.length) hints.push({ scene: i, t0: Math.min(0.6, tall.t), t1: Math.min(1, tall.t + 0.45), purpose: "scale", who, frame: [who], must: true });
   });
 }

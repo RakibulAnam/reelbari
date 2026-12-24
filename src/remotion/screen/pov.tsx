@@ -5,7 +5,7 @@ import { rand } from "../stage/seed";
 import { toBanglaDigits } from "../text/graphemes";
 import { Portrait, RoomBack } from "./kitArt";
 import type { Presentation } from "./kitTypes";
-import { mountForPov, mountPostAt, MOUNTS, type MountKind } from "./mount";
+import { mountPostAt, MOUNTS, type MountKind } from "./mount";
 import { ScreenKitView, type HandLook } from "./ScreenKit";
 import { mix } from "./screenArt";
 import { uiLook, type UiLook } from "./uiLook";
@@ -292,9 +292,4 @@ const PovOverlay: React.FC<{ p: PovId; L: UiLook; frame: number; fps: number; se
   }
 };
 
-/** the mount a POV moves with (for the wiring agent: a camera key with `pov` and no `mount`) */
-export const povMount = (pov: unknown): MountKind | null => {
-  const p = povOf(pov);
-  return p ? POV_INFO[p].mount : mountForPov(pov);
-};
 export { MOUNTS };

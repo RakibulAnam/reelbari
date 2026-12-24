@@ -8,17 +8,6 @@ import { mapWriting } from "../looks";
  * and an ending that pays off.
  */
 
-/** Rules for every template. */
-export const UNIVERSAL_RULES = [
-  "The first line is the hook and is on screen in the first second: a question, a bold claim or a surprising fact. No greetings, no 'in this video'.",
-  "Short, punchy, spoken sentences: at most 12 words each (Bangla: about 10). One idea per scene.",
-  "Pace: about 2.4 spoken words per second. A scene is 2 to 6 seconds; something new happens on screen at least every 3 seconds.",
-  "Every scene shows exactly what its line says. If the line names a place, an object or a feeling, the scene shows it.",
-  "True facts only. Never invent numbers, dates, quotes or names. If unsure, stay general.",
-  "End on a payoff: a twist, a surprising last fact, a lesson in one line, or a question that makes people comment.",
-  "The voiceover is only the words to say out loud: no stage directions, no emojis, no hashtags, no brackets.",
-  "Characters keep the same look in every scene; their expression changes with each line.",
-] as const;
 
 /**
  * Formats: the shape of the story. Chosen from what the user asked for, independent of the art style
@@ -84,28 +73,6 @@ export type StyleGuide = {
 /** Each style's is written in src/lib/looks/<id>.ts. */
 export const STYLE_GUIDE: Record<TemplateId, StyleGuide> = mapWriting((w) => w.guide);
 
-/** The writing and staging brief for one template, as plain text for a model or a human writer. */
-export function styleBrief(template: TemplateId): string {
-  const g = STYLE_GUIDE[template];
-  const lines = ["House rules:", ...UNIVERSAL_RULES.map((r) => `- ${r}`)];
-  lines.push(
-    "Pick the format that fits what the user asked for (the art style does not decide the story):",
-    ...FORMATS.map((f) => `- ${f.id} (${f.when}): hook: ${f.hook} Beats: ${f.structure.join(" → ")}. Tone: ${f.tone} Ending: ${f.ending}`),
-    "Art style staging (how this style shows it; the beats below are a default if no format fits better):",
-  );
-  if (g) {
-    lines.push(
-      `Hook: ${g.hook}`,
-      `Story beats: ${g.structure.join(" → ")}`,
-      `Tone: ${g.tone}`,
-      `Ending: ${g.ending}`,
-      `Scenes: ${g.scenes[0]} to ${g.scenes[1]}.`,
-      "Staging:",
-      ...g.staging.map((s) => `- ${s}`),
-    );
-  }
-  return lines.join("\n");
-}
 
 /**
  * What the writer is told about staging in this art style, and nothing about how the story is told or how long

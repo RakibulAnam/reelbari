@@ -6,7 +6,7 @@ import type { Formation, WorldBlock } from "../../remotion/world/types";
 import { secondsOf } from "./shots/facts";
 
 /**
- * Games and crowds from the script into `shot.world` (new reels). A contest is told once a reel, so it is read from all scenes
+ * Games and crowds from the script into `shot.world`. A contest is told once a reel, so it is read from all scenes
  * together; a shot that shows one carries nothing of the older sport plans (a ball on a path, a bat in a hand, steps for a stand):
  * the game brings its own ball, tools, goal and players, and two balls in a picture are one too many.
  */

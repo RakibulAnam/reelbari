@@ -9,7 +9,7 @@ import { withRegion } from "./regions";
  * place/contract.ts directly. A set whose recipe names a pack recipe (`{ id: "court_room" }`), a pack
  * (`{ pack: "tea_garden" }`) or a region (`{ region: "sylhet_hills" }`) installs the packs first, so the recipe id
  * is known, and gets its region overlay. Every other set goes straight to placePlanForSet exactly as before, and
- * nothing is installed: an old reel (or a process such as check:place that pins the recipe count) never sees a pack.
+ * nothing is installed: a process (such as check:place that pins the recipe count) never sees a pack.
  * Never throws.
  */
 

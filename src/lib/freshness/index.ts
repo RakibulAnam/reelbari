@@ -7,7 +7,7 @@ import { palettesFor } from "../studio/palettes";
 import { WINDOW } from "./data";
 import { defaultStore, within, type LookStore } from "./memory";
 import { applyPicks, pickVariation, type Verdict } from "./picker";
-import { reelLook, shotLooks, type ReelLook } from "./signature";
+import { reelLook, type ReelLook } from "./signature";
 
 /**
  * The freshness engine (MASTER §4, 08 §4.4): every page remembers its last 30 reels, and a new reel is steered away
@@ -18,8 +18,8 @@ import { reelLook, shotLooks, type ReelLook } from "./signature";
  * Two ways in:
  *  - `planVariation` (pure picks, no writes): for a role that wants advice before it chooses (the Art Director's
  *    palette, the set designer's light);
- *  - `freshen` (the studio's one call at the end): judge the final staging, apply the live picks (light preset,
- *    opening framing), record the reel in the page memory, and return the staging and notes.
+ *  - `freshen` (the studio's one call at the end): judge the final staging, apply the light it picks, and hand back
+ *    the staging, the notes, what the last reels used, and `keep`, which records the reel once it is filmed.
  * Neither ever throws or waits long: with no memory, a slow store or junk in it, the reel goes out unchanged.
  */
 
@@ -35,14 +35,12 @@ export type FreshInput = {
   page?: string;
   store?: LookStore;
   now?: Date;
-  /** a new reel, whose camera is not planned yet: only the light is steered, `recent` says what the last reels used, and `keep` records this one once it is filmed */
-  toFilm?: boolean;
   /** the most the memory may take to answer, per read or write (default 1500 ms) */
   timeoutMs?: number;
 };
 export type FreshResult = { staging: Staging; notes: string[]; look: ReelLook; verdict: Verdict | null; changed: boolean; page: string;
-  /** with `toFilm`: this page's last three reels in this style, oldest first */ recent?: Fingerprint[];
-  /** with `toFilm`: records the filmed reel; false when the memory could not be written */ keep?: (filmed: Staging, used: Pick<Fingerprint, "style" | "opening" | "ending" | "signatures" | "joke">) => Promise<boolean> };
+  /** this page's last three reels in this style, oldest first */ recent?: Fingerprint[];
+  /** records the filmed reel; false when the memory could not be written */ keep?: (filmed: Staging, used: Pick<Fingerprint, "style" | "opening" | "ending" | "signatures" | "joke">) => Promise<boolean> };
 /** how many of the page's last reels in the same style a new one is told apart from */
 const PRINTS = 3;
 
@@ -66,15 +64,11 @@ function lockedSets(staging: Staging): Set<number> {
 /** judge a draft staging against a page memory and choose the variation; pure, nothing is written */
 export function planVariation(timeline: SceneTimeline, staging: Staging, memory: ReelLook[], opts: { brief?: Brief; reuse?: boolean; now?: Date } = {}): { look: ReelLook; verdict: Verdict } {
   const look = reelLook(timeline, staging, opts.brief, opts.now);
-  const shots = shotLooks(staging, opts.brief);
-  const first = Array.isArray(staging?.shots) ? staging.shots[0] : undefined;
-  const sm = first?.setMotion as Record<string, unknown> | undefined;
   let palettes: string[] = [];
   try { palettes = palettesFor(timeline.template).map((p) => p.id); } catch { palettes = []; }
   const verdict = pickVariation(look, memory, {
     families: (staging?.sets ?? []).map((p) => String(p?.light ?? "day")),
     lockedSets: lockedSets(staging), palettes, keep: !!opts.reuse, seed: hash32(look.key),
-    hookShot: shots[0] ? { look: shots[0], cam: first?.cam?.[0], setMotion: !!(sm && typeof sm === "object" && Object.keys(sm).length) } : null,
   });
   return { look, verdict };
 }
@@ -95,21 +89,12 @@ export async function freshen(inp: FreshInput): Promise<FreshResult> {
     const memory = await within(store.load(page, WINDOW.memory), ms, [] as ReelLook[]);
     const plan = planVariation(inp.timeline, inp.staging, memory, { brief: inp.brief, reuse: inp.reuse, now: inp.now });
     look = plan.look;
-    if (inp.toFilm) {
-      const picks = { ...plan.verdict.picks, hook: null }, { staging, changed } = applyPicks(inp.staging, picks), repeats = plan.verdict.repeats.filter((r) => r.rule !== "hook in 10");
-      for (const r of repeats) notes.push(`freshness: ${r.note}`);
-      const recent = memory.filter((m) => m.key !== plan.look.key && m.print?.style === inp.timeline.template).slice(0, PRINTS).map((m) => m.print!).reverse();
-      const keep: FreshResult["keep"] = async (filmed, used) => { try { const l = reelLook(inp.timeline, filmed, inp.brief, inp.now); return await recordReel(page, { ...l, print: { ...used, palette: l.palette, place: l.places[0] ?? "" } }, store, ms); } catch { return false; } };
-      return { staging, notes, look: plan.look, verdict: { ...plan.verdict, picks, repeats }, changed, page, recent, keep };
-    }
-    const { staging, changed } = applyPicks(inp.staging, plan.verdict.picks);
-    // what is recorded is what goes out: the look after the re-rolls
-    const final = changed ? reelLook(inp.timeline, staging, inp.brief, inp.now) : plan.look;
-    const saved = await recordReel(page, final, store, ms);
-    for (const r of plan.verdict.repeats) notes.push(`freshness: ${r.note}`);
-    if (!saved) notes.push("freshness: the page memory could not be written; this reel is not remembered");
-    if (plan.verdict.repeats.length) console.info(`[freshness] ${page}/${final.key}: ${plan.verdict.repeats.length} repeat(s) against ${memory.length} recent reel(s), re-rolled ${plan.verdict.levers.join(", ") || "nothing"}`);
-    return { staging, notes, look: final, verdict: plan.verdict, changed, page };
+    // the camera is not planned yet: only the light is steered, `recent` says what the last reels used, and `keep` records this one once it is filmed
+    const { staging, changed } = applyPicks(inp.staging, plan.verdict.picks), repeats = plan.verdict.repeats;
+    for (const r of repeats) notes.push(`freshness: ${r.note}`);
+    const recent = memory.filter((m) => m.key !== plan.look.key && m.print?.style === inp.timeline.template).slice(0, PRINTS).map((m) => m.print!).reverse();
+    const keep: FreshResult["keep"] = async (filmed, used) => { try { const l = reelLook(inp.timeline, filmed, inp.brief, inp.now); return await recordReel(page, { ...l, print: { ...used, palette: l.palette, place: l.places[0] ?? "" } }, store, ms); } catch { return false; } };
+    return { staging, notes, look: plan.look, verdict: plan.verdict, changed, page, recent, keep };
   } catch (err) {
     console.warn(`[freshness] skipped: ${err instanceof Error ? err.message : err}`);
     let fallback: ReelLook;

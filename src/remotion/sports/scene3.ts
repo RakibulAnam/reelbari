@@ -14,7 +14,7 @@ import type { Arena, WorldBlock } from "../world/types";
 import type { Many } from "./scene";
 
 /**
- * Games and crowds as forms of the look (new reels): the same numbers of the world block as the flat styles draw (sports/view.tsx).
+ * Games and crowds as forms of the look: the same numbers of the world block as the flat styles draw (sports/view.tsx).
  * Whoever plays or stands in front is a whole figure (at most `real`); the next ones are a few shapes each, all of them together in
  * seven draw calls; everybody behind is heads and shoulders in two.
  */

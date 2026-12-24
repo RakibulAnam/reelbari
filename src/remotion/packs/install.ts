@@ -17,7 +17,7 @@ import { ALL_PACKS } from "./registry";
  *   props          nothing to register: the prop catalogue keeps its table private, so pack props are resolved by
  *                  packPropFor (props.ts) and drawn by the catalogue's own builders.
  *
- * Idempotent: a second call adds nothing. Never throws (a clash is skipped with a note). Old reels are untouched:
+ * Idempotent: a second call adds nothing. Never throws (a clash is skipped with a note). Nothing else changes:
  * only ids that did not exist are added, and a saved staging names its recipe by id.
  *
  * NOTE for whoever wires this: call installPacks() once at start-up where places are planned (the studio's set

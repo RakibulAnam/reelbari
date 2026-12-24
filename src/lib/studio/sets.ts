@@ -243,7 +243,7 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     // even when that leaves the set bare: the composed place itself is the set (it has its own trees and plants)
     keep = keep.filter((k) => !decorGreen(k));
   }
-  // a place that has its own cooker, sink or bus shelter needs no second one built in front of it (new reels: the country is given)
+  // a place that has its own cooker, sink or bus shelter needs no second one built in front of it (the country is given)
   if (country) { const own = ownThings(placeRecipe?.id); if (own.size) keep = keep.filter((k) => !(/^(?:decor|wall|light|screen)$/.test(k.b.order.use) && !things.has(k.b.order.id) && !aimedAt.has(k.b.order.id) && sameThings(`${k.b.order.id.replace(/[-_]+/g, " ")} ${k.b.order.what}`).some((id) => own.has(id)))); }
   const rank = (s: Slot) => SLOTS.indexOf(s);
   const floor = keep.filter((k) => !hung(k.b)).sort((x, y) => rank(x.slot) - rank(y.slot));

@@ -120,7 +120,7 @@ export const ComicPage: React.FC<{ comic: ComicPlan; specs: InnerSpec[]; timelin
         return (
           <div key={i} style={{ position: "absolute", left: bb.x, top: bb.y, width: bb.w, height: bb.h, opacity: k, transform: `translateX(${((1 - k) * 34).toFixed(1)}px) scale(${(0.96 + 0.04 * k).toFixed(4)})`, transformOrigin: "50% 50%" }}>
             <div style={{ position: "absolute", inset: 0, clipPath: clip }}>
-              <InnerView timeline={timeline} spec={spec} slot={slot0 + i} frame={fi} dur={idur} w={bb.w} h={bb.h} focus={p.focus} />
+              <InnerView timeline={timeline} spec={spec} slot={slot0 + i} frame={fi} dur={idur} w={bb.w} h={bb.h} focus={p.focus} follow />
             </div>
             <svg width={bb.w} height={bb.h} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
               <polygon points={poly.map(([x, y]) => `${x - bb.x},${y - bb.y}`).join(" ")} fill="none" stroke={ink} strokeWidth={line} strokeLinejoin="round" />
@@ -171,7 +171,7 @@ export const SplitPanels: React.FC<{ split: SplitPlan; specs: InnerSpec[]; timel
         const inset = split.layout === "pip" && i > 0;
         return (
           <div key={i} style={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, overflow: "hidden", border: inset ? `8px solid ${pen.paper}` : undefined, borderRadius: inset ? pen.radius : 0, boxShadow: inset ? "0 12px 30px rgba(0,0,0,0.4)" : undefined, ...away }}>
-            <InnerView timeline={timeline} spec={spec} slot={slot0 + i} frame={Math.min(idur - 1, f)} dur={idur} w={r.w} h={r.h} filter={it.filter} />
+            <InnerView timeline={timeline} spec={spec} slot={slot0 + i} frame={Math.min(idur - 1, f)} dur={idur} w={r.w} h={r.h} filter={it.filter} follow />
             {/* an era is an English id ("village"): a Bangla reel shows a panel's year, never the id */}
             {it.label && (lang !== "bn" || !/^[\x00-\x7f]+$/.test(it.label) || /^\d{3,4}$/.test(it.label)) ? <div style={{ position: "absolute", left: 24, top: inset ? 16 : r.y === 0 ? 150 : 24, background: pen.paper, color: pen.ink, fontFamily: pen.font || FONT_STACK, fontWeight: 800, fontSize: inset ? 34 : 46, padding: "4px 18px", borderRadius: pen.radius, border: pen.stroke ? `${pen.stroke}px solid ${pen.ink}` : undefined }}>{localizeDigits(it.label, lang)}</div> : null}
           </div>

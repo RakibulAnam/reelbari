@@ -9,8 +9,8 @@
  * character's own LEFT, y is up, z is its front. `unitPx(...)` turns that into the stage's pixels.
  *
  * WHAT A BUILDER GETS
- *  1. `recipesOf(timeline)`: the recipe of everybody, by id, for a new reel in its style's own proportions (build/): give it
- *     the timeline's `template` and `gen` with the characters, or real people come back as the old cartoon ones. Reels made before recipes are converted, so call this
+ *  1. `recipesOf(timeline)`: the recipe of everybody, by id, in the style's own proportions (build/): give it
+ *     the timeline's `template` with the characters. Characters without a recipe are converted, so call this
  *     instead of reading `character.recipe` yourself.
  *  2. `bodyOf(recipe)`: built once, kept by `body.key` (cache your own meshes, textures and thread patterns by it).
  *     `body.parts`, each:

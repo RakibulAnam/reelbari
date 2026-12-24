@@ -16,7 +16,7 @@ import { statePose, statesAt, trackStates, type StateSet, type StateTrack } from
  *
  * and routes a possessed speaker's line through `possessedVoice`. A staging with no `state`, no `age`, no
  * `controlledBy` and no age curve gives empty sets, null possession and null age everywhere, and `dressPose`
- * returns the very pose it was given: old reels draw exactly as before.
+ * returns the very pose it was given.
  */
 
 export * from "./limits";

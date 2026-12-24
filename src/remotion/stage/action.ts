@@ -272,7 +272,7 @@ export function playActions(list: (Action & { f: number; end?: number })[], g: n
  * (`s0` is the shot's first frame), `x`, `y` the stage px the picture shows it at. The frames and places come from
  * the same solver the stages draw with (grapple.ts linksAt), so a thud and its symbol land on the body.
  * `bodiesAt(frame)` gives the cast at a frame of the shot (contact.ts: castAt(...).actors0). A shot with no binds
- * and no combat has none, so the bus of every older staging is unchanged.
+ * and no combat has none.
  */
 export function linkBusContacts(shot: Pick<Shot, "binds" | "combat"> | undefined, s0: number, bodiesAt: (frameInShot: number) => readonly BindBody[], len: number, fps: number, ctx: BindCtx, props?: Record<string, V2>): { f: number; kind: ContactKind; x: number; y: number; strength: number; by?: string; on?: string; text?: string; source: "action" }[] {
   if (!shot || (!(Array.isArray(shot.binds) && shot.binds.length) && !shot.combat)) return [];

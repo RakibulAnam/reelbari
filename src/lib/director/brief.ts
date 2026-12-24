@@ -16,14 +16,6 @@ export function splitSentences(text: string): string[] {
 
 const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
-export function readBrief(input: string): Brief {
-  const text = input.trim();
-  const sentences = splitSentences(text);
-  const words = wordCount(text);
-  // Three or more sentences, or a long paragraph, reads as a script rather than a topic.
-  if ((sentences.length >= 3 && words >= 20) || words >= 45) return { mode: "script", text, sentences };
-  return { mode: "topic", text };
-}
 
 /**
  * Groups sentences into scenes of about `perScene` spoken words, at most `maxScenes` scenes,

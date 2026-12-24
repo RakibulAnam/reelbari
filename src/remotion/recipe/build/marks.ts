@@ -1,4 +1,4 @@
-import { add, clamp, cross, dot, len, mix, mix3, mul, rad, smooth, sub, turned, unit, type P3, type Xf } from "../math";
+import { add, clamp, cross, dot, len, mix3, mul, rad, smooth, sub, turned, unit, type P3, type Xf } from "../math";
 import type { BodyMark, FreePose, MarkName, Touch } from "./types";
 
 /**
@@ -142,9 +142,4 @@ export function giveMore(g: Give, short: number, flat: P3, arm: 0 | 1, o: { L: n
   return out;
 }
 
-/** a hand's height told again: what is a chin, a crown or a hip on the doll is the chin, the crown and the hip here. All in arm lengths over the shoulder */
-export function heightFor(y: number, doll: { hip: number; chin: number; crown: number }, own: { hip: number; chin: number; crown: number }): number {
-  const P: [number, number][] = [[-1, -1], [Math.max(-0.95, doll.hip), Math.max(-0.95, own.hip)], [0, 0], [doll.chin, own.chin], [doll.crown, own.crown], [Math.max(1, doll.crown + 0.05), Math.max(1, own.crown + 0.05)]];
-  if (y <= -1) return y; for (let i = 1; i < P.length; i++) if (y <= P[i][0]) { const [a, b] = [P[i - 1], P[i]]; return mix(a[1], b[1], (y - a[0]) / Math.max(1e-6, b[0] - a[0])); } return y;
-}
 export { mix3 };

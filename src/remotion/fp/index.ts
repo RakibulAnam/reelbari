@@ -12,7 +12,7 @@
  */
 export { FP_H, FP_PROP_KINDS, FP_STYLES, FP_VERBS, FP_W } from "./types";
 export type { FpCard, FpCutaway, FpHandUse, FpKey, FpLook, FpPropKind, FpPropSpec, FpResult, FpScene, FpSide, FpSocket, FpStyle, FpVerb } from "./types";
-export { BASE_STATE, LIQUIDS, VERBS, armOf, fpFrame, fpSounds, gripPoint, handScale, planFp, planKey, readVerb, restPose } from "./plan";
+export { BASE_STATE, LIQUIDS, VERBS, armOf, fpFrame, fpSounds, gripPoint, handScale, planFp, readVerb, restPose } from "./plan";
 export type { Arm, Cover, FpFrame, FpPlan, HandNow, HandPose, PlacedProp, PlannedKey, PropNow, PropState, Stream } from "./plan";
 export { PROP_DEFS, TABLE_Y, familyOf, persp, placeOf, readPropKind, socketOf } from "./props";
 export type { Family, PropDef } from "./props";

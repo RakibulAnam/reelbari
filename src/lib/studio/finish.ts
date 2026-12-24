@@ -13,7 +13,7 @@ import { isLocked, shoot, type Fingerprint, type Plan } from "./shots";
 import { applyWorld, type WorldAnswer } from "./worldwords";
 
 /**
- * The end of the studio for a NEW reel (gen 2): the world round the people, then the safety rules, then the camera, once,
+ * The end of the studio for a reel: the world round the people, then the safety rules, then the camera, once,
  * by the style's own director. After `film` nothing writes `sh.cam`: what fights, acts, shadows and rides want seen comes in
  * as hints, what the AI would like as wishes. Pure code, no AI, so it also runs when every role has failed.
  */

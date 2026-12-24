@@ -19,7 +19,7 @@ import { Page, defs, drawPart, place, worldPaint } from "./doodle/world";
  * figure made from their own recipe (doodle/people.tsx, on figure.tsx), coloured with a tin of markers that never quite
  * stay inside the lines; shade and night are hatching; the ruled page itself is the world (doodle/world.tsx).
  */
-/** a set without a composed place (older reels): the same page, sky and ground, picked by the set's backdrop */
+/** a set without a composed place: the same page, sky and ground, picked by the set's backdrop */
 const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
   const L = placeLight({ mods: { hour: night ? 22 : plan.light === "evening" ? 18.2 : 12, weather: "clear" } } as Parameters<typeof placeLight>[0]), out = plan.place === "outdoor", town = plan.backdrop === "city" || plan.backdrop === "market";
   const u = (v: number, x: number, y: number, o?: PartUse["o"]): PartUse => ({ part: "", x, y, s: 1, v, w: 1080, o }), c = { frame, L, uid, mods: { season: "sharat" } } as unknown as Ctx;

@@ -8,7 +8,7 @@
 export * from "./types";
 export { placeFor, matchRecipe, modsFromText, readMods, recipeMenu, hourOf, yearOfEra, lightOf, type PlaceOpts } from "./plan";
 export { RECIPES, RECIPE_IDS, recipeOf, type Recipe, type Slot } from "./recipes";
-export { PARTS, PART_LIST, partOf, CLASS_NAMES, PART_CLASSES, type PartDef, type PartClass, type Ctx } from "./parts";
+export { PARTS, PART_LIST, partOf, PART_CLASSES, type PartDef, type PartClass, type Ctx } from "./parts";
 export { PlaceLayer, PlaceShell, type PlaceLayerProps } from "./PlaceLayer";
 export { readPlaceSpec, placeSpecOf, placePlanForSet, type PlaceSpec } from "./contract";
 export { placeLight, dayAt, weatherLook, seen, mix, shade } from "./light";

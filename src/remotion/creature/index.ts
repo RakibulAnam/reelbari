@@ -14,7 +14,7 @@
  * The 3D styles draw a creature from its recipe instead.
  */
 export * from "./types";
-export { SPECIES, SPECIES_IDS, CRITTER, speciesDef } from "./species";
+export { SPECIES, CRITTER, speciesDef } from "./species";
 export { creatureFor, matchCreature, creatureMenu, spookyOf, readStyle, type CreatureMatch } from "./plan";
 export { poseCreature, gaitFor, creatureSocket, placeBy } from "./pose";
 export { mouthAt, mouthAtFrame, vowelShape, type MouthNow, type MouthShape } from "./mouth";

@@ -58,7 +58,7 @@ function ScriptDocView({ timeline, compact }: { timeline: SceneTimeline; compact
   );
 }
 
-/** The script, read-only: a timed script as written; an older reel's scenes one by one. */
+/** The script, read-only: a timed script as written, anything else scene by scene. */
 export function ScriptScenes({ timeline, compact = false }: { timeline: SceneTimeline; compact?: boolean }) {
   const { t, n } = useSay();
   if (timeline.script?.sections.length) return <ScriptDocView timeline={timeline} compact={compact} />;

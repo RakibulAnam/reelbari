@@ -1,5 +1,5 @@
 import { ELBOW, KNEE, ik2, lensOf, near, toLocal, toWorld, type BindBody, type V2 } from "./bind";
-import { BASE, FLOOR, H, topOf, type Layout, type Placed } from "./catalog";
+import { BASE, FLOOR, topOf, type Layout, type Placed } from "./catalog";
 import { DIM } from "./dims";
 import { POSES, blendPose, type Pose } from "./rig";
 import type { ActorNow } from "./play";
@@ -225,4 +225,3 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
   }
   return { actors: actors.map((a) => now.get(a.who) ?? a), touch };
 }
-export const STAGE_BOTTOM = H;

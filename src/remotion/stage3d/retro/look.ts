@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { Hour3, Look3, Rig3, Surface } from "../look3";
 import { at } from "../space3";
-import { recast } from "./cast";
 import { face } from "./face";
 import { TILE, tileOf, tiles } from "./paint";
 import { retroShapes } from "./shapes";
@@ -166,7 +165,7 @@ function draw(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, w: 
 
 const hsl = { h: 0, s: 0, l: 0 }, T = new THREE.Color();
 export const retro: Look3 = {
-  id: "retro3d", poses: 15, round: { limb: 10, along: 1, small: 5 }, shapes: retroShapes, finish, material, light, draw, face: (look) => face(look, material("face")), recast, tailor, stance,
+  id: "retro3d", round: { limb: 10, along: 1, small: 5 }, shapes: retroShapes, finish, material, light, draw, face: (look) => face(look, material("face")), tailor, stance,
   // paint of those years: a little dusty, never neon, never pure black or white
   tint: (hex, what) => {
     T.set(hex).getHSL(hsl, THREE.SRGBColorSpace); let { s, l } = hsl; const { h } = hsl;

@@ -263,6 +263,4 @@ export function beatsFromWords(text: string, w: BeatWorld): Beat[] {
 
 /** True when the shot's own words put somebody on a seat, a bed or a ride. */
 export const sitsIn = (text: string) => SITS.test(ownWords(text ?? ""));
-/** True when the shot's own words get somebody off a ride or a seat. */
-export const alightsIn = (text: string) => VERBS[0].re.test(ownWords(text ?? ""));
 export const FALL_WORDS = /\b(?:falls?|fell|falling|trips?|tripped|slips?|slipped|tumbles?|collapses?|faints?|topples?)\b|পড়ে (?:যায়|গেল|গেলেন)|আছাড়|উল্টে পড়|হোঁচট/i;

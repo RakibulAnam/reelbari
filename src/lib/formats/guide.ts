@@ -32,7 +32,7 @@ export function formatGuide(id: unknown, lang: "bn" | "en" = "en"): string {
     `FORMAT ${f.id}: ${f.name[lang]}. ${f.guide[lang]}`,
     `Beats: ${beats}.`,
     `Shots: ${f.pacing.avgShot[0]}–${f.pacing.avgShot[1]} s each, hook within ${f.pacing.hookSec} s, never hold one framing past ${f.pacing.maxHoldSec} s; cut on the ${f.pacing.cutOn}. Reel ${f.pacing.reelSec[0]}–${f.pacing.reelSec[2]} s, best ${f.pacing.reelSec[1]} s.`,
-    `Camera: sizes ${f.grammar.sizes.join(", ")}; moves ${f.grammar.moves.join(", ")}; transitions ${f.grammar.transitions.join(", ")}; POV ${f.grammar.povs.join(", ")}.`,
+    `Camera: sizes ${f.grammar.sizes.join(", ")}; moves ${f.grammar.moves.join(", ")}; POV ${f.grammar.povs.join(", ")}.`,
     `Never: ${f.grammar.avoid.join("; ")}.`,
     `Sound: ${music}; mix ${f.sound.mix}; voice ${f.sound.voice}${f.sound.stings.length ? `; stings ${f.sound.stings.join(", ")}` : "; no stings"}; foley ${f.sound.foley.join(", ")}.`,
     `Words on screen: ${f.captions.style}${f.captions.also.length ? ` (also ${f.captions.also.join(", ")})` : ""}, ${f.captions.position}, font ${f.captions.font}${f.captions.type ? `; type track ${JSON.stringify(f.captions.type)}` : ""}.`,
@@ -52,7 +52,6 @@ export type PlannedBeat = {
   t1: number;
   size: BeatSlot["sizes"][number];
   move: BeatSlot["moves"][number];
-  transitionIn: BeatSlot["transitionIn"];
   /** the first shot of a beat slot (a section of the format: on a song, it lands on a downbeat) */
   slotStart: boolean;
   screen?: BeatSlot["screen"];
@@ -82,7 +81,7 @@ export function beatPlan(id: unknown, seconds: unknown, opts: { mood?: MusicMood
     const n = s.repeat ? Math.max(1, Math.round(len / avg)) : 1;
     for (let k = 0; k < n; k++) {
       const t0 = t + (len * k) / n, t1 = t + (len * (k + 1)) / n;
-      beats.push({ role: s.role, label: s.label[lang], slotStart: k === 0, t0, t1, size: s.sizes[k % s.sizes.length], move: s.moves[k % s.moves.length], transitionIn: k === 0 ? s.transitionIn : "cut", ...(s.screen ? { screen: s.screen } : {}), ...(s.panels ? { panels: s.panels } : {}) });
+      beats.push({ role: s.role, label: s.label[lang], slotStart: k === 0, t0, t1, size: s.sizes[k % s.sizes.length], move: s.moves[k % s.moves.length], ...(s.screen ? { screen: s.screen } : {}), ...(s.panels ? { panels: s.panels } : {}) });
     }
     t += len;
   }

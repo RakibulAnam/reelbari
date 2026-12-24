@@ -1,5 +1,4 @@
 /** Proof for the contracts of the new directors (gen 2). */
-import { readFileSync } from "node:fs";
 import { checkEdit } from "../src/lib/director/edit";
 import { DIRECTORS, directorOf } from "../src/lib/looks/direction";
 import { SETUPS } from "../src/lib/studio/shots/setups";
@@ -10,8 +9,7 @@ import { BODY_ROWS, bodyFor, type Age, type Who } from "../src/remotion/recipe/b
 import { SceneTimelineSchema, TEMPLATE_IDS, type SceneTimeline } from "../src/remotion/schema";
 import { cleanStaging, readCamV2 } from "../src/remotion/stage/contract";
 import { ensureStaging, toStaging } from "../src/remotion/stage/direct";
-import { MANNERS, mannerOf, TODAY } from "../src/remotion/stage/manner";
-import { isNew } from "../src/remotion/stage/quality";
+import { MANNERS, mannerOf } from "../src/remotion/stage/manner";
 import { fromMetres, roomAt, toStage } from "../src/remotion/stage/room";
 import { cleanStagingV1 } from "../src/remotion/stage/v1clean";
 import { playScene } from "../src/remotion/stage/play";
@@ -20,6 +18,7 @@ import { computeTimelineMeta } from "../src/remotion/utils";
 import { worldAt, worldIn, type WorldBlock } from "../src/remotion/world";
 import type { CamView } from "../src/remotion/stage/cam";
 import type { Staging } from "../src/remotion/stage/types";
+import { STORIES, story } from "./fixtures/reels";
 
 let n = 0, bad = 0;
 const ok = (c: unknown, w: string) => { n++; if (!c) { bad++; console.log("FAIL", w); } };
@@ -27,7 +26,8 @@ const ok = (c: unknown, w: string) => { n++; if (!c) { bad++; console.log("FAIL"
 const sort = (v: any): any => (Array.isArray(v) ? v.map(sort) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().flatMap((k) => (v[k] === undefined ? [] : [[k, sort(v[k])]]))) : v);
 const S = (v: unknown) => JSON.stringify(sort(v));
 const same = (a: unknown, b: unknown, w: string) => { const x = S(a), y = S(b); let i = 0; while (i < x.length && x[i] === y[i]) i++; ok(x === y, `${w}: ...${x.slice(Math.max(0, i - 60), i + 80)} | ${y.slice(Math.max(0, i - 60), i + 80)}`); };
-const load = (f: string): SceneTimeline => { const r = JSON.parse(readFileSync(`./scripts/fixtures/oldreels/${f}.timeline.json`, "utf8")); return SceneTimelineSchema.parse(r.timeline ?? r); };
+/** a planned story without what the plan wrote, so that each field is seen to come through by itself */
+const load = (f: string): SceneTimeline => { const t: any = story(f); for (const s of t.staging.shots) { for (const k of ["world", "join", "own", "told"]) delete s[k]; s.cam = s.cam.map(({ lens: _, ...k }: any) => k); } return t; };
 
 const LENS: CamView = { setup: "ots", why: "talk", by: "person", cue: { word: 4, act: 1, beat: 2 }, must: true, skip: false, frame: ["Mina", "rafi"], yaw: 38, pitch: 3, fov: 34, share: 0.5, at: [0.4, 0.3], near: { kind: "shoulder", who: "rafi", edge: "l" }, roll: 2, move: { kind: "creep", amount: 0.04, from: 0.1, to: 0.9 }, stage: { who: { rafi: { dx: 0.1, dz: 1.2, turn: 15 } }, drop: ["passer"], slide: { table: 0.4 }, mirrorSet: true }, spot: "corner" };
 const place = { shell: "open", ground: "sand", horizon: { kind: "sea", at: 0.42 }, marks: [{ what: "lighthouse", at: [-8, -20], h: 18, build: "tower" }], fill: [{ what: "reeds", density: 2, band: "far" }], country: "gb", era: 1987, night: true } as const;
@@ -46,14 +46,13 @@ const WORLD = {
 const TOLD = [{ id: "m4", t0: 0.2, t1: 0.55, purpose: "thing", who: "mina", to: "rafi", thing: "key", must: true, heat: 2, scene: 1, newPlace: false, joke: true, frame: ["mina", "rafi", "key"], by: "hands", cue: { word: 3 }, real: true }] as const;
 const STORY = { country: "gb", region: "Cornwall", setting: "coast", year: 1987, means: "modest", season: "autumn", signLang: "en", kind: "real", from: "script" } as const;
 
-const files = ["clay-kitchen-sit", "clay-motorbike-rain", "light-station-hug", "retro-bicycle", "comic-office-drop", "kantha-boat", "hose-rickshaw-chase", "doodle-class-sit"];
+const files = STORIES;
 const NEW = ["world", "join", "own", "told"] as const;
 const fieldsOf = (t: SceneTimeline) => ({ gen: t.gen, world: t.script?.world, shots: t.staging.shots.map((s: any) => ({ ...Object.fromEntries(NEW.map((k) => [k, s[k]])), lens: s.cam.map((k: any) => k.lens) })) });
 const JUNK: unknown[] = [null, 7, "x", true, [], {}, [null, 3, "a", {}, []], { setup: 5, yaw: "left", frame: 3 }, { place: 3, medium: { base: { kind: "jelly" } }, surfaces: [1, { kind: "zigzag" }], supports: "x", forces: [{ from: {} }], scale: [], arena: { area: "big" }, play: {}, explain: [null] }, { clay: "x".repeat(9000), nobody: 1, retro3d: null }, { id: "../..", d: "long" }, NaN, { __proto__: null, constructor: 1 }];
 
 for (const f of files) {
   const old = load(f);
-  ok(old.gen === undefined && !isNew(old), `${f}: an old reel has no gen`);
   const t: any = structuredClone(old);
   t.gen = 2; t.script = { ...(t.script ?? {}), world: { ...STORY } };
   t.staging.shots.forEach((s: any, i: number) => {
@@ -72,7 +71,7 @@ for (const f of files) {
   const edited: any = structuredClone(parsed); edited.scenes[0].voiceover = `${edited.scenes[0].voiceover} ${old.language === "bn" ? "এখন" : "Now"}`;
   const e = checkEdit(parsed, edited); ok(e.ok, `${f}: edit accepted`);
   if (e.ok) { ok(e.timeline.scenes[0].voiceover !== parsed.scenes[0].voiceover, `${f}: the line is edited`); same(fieldsOf(e.timeline), want, `${f}: one edited line`); const back = SceneTimelineSchema.parse(JSON.parse(JSON.stringify(e.timeline))); same(fieldsOf(back), want, `${f}: save and reopen`); same(fieldsOf(ensureStaging(back) as any), want, `${f}: opened`); }
-  const forged = checkEdit(old, { ...structuredClone(old), gen: 2 }); ok(forged.ok && forged.timeline.gen === undefined, `${f}: a customer's edit cannot make an old reel new`);
+  const before = { ...structuredClone(old), gen: undefined }, forged = checkEdit(before, { ...structuredClone(before), gen: 2 }); ok(forged.ok && forged.timeline.gen === undefined, `${f}: a customer's edit cannot mark a reel of the old engine as a new one`);
 
   // what is there is played as before
   const nonsense = JUNK.map((j) => { const x: any = structuredClone(old); x.gen = j; if (x.script) x.script.world = j; for (const s of x.staging.shots) { for (const k of NEW) s[k] = j; s.cam = s.cam.map((k: any) => ({ ...k, lens: j })); } return x; });
@@ -80,13 +79,13 @@ for (const f of files) {
   const strip = (v: unknown) => JSON.stringify(v, (k, x) => (["lens", ...NEW].includes(k) ? undefined : x));
   let base = ""; try { base = strip(frames(old)); } catch (er) { ok(false, `${f}: play ${String(er).slice(0, 200)}`); }
   ok(base.length > 2000, `${f}: something is played (${base.length})`);
-  nonsense.forEach((x, i) => { try { const p = SceneTimelineSchema.parse(x); ok(!isNew(p), "junk is no gen"); ok(strip(frames(x)) === base, `${f}: nonsense ${i} opens as before`); const q = checkEdit(old, p); ok(q.ok, "junk edit"); } catch (er) { ok(false, `${f}: nonsense ${i} threw ${String(er).slice(0, 200)}`); } });
+  nonsense.forEach((x, i) => { try { const p = SceneTimelineSchema.parse(x); ok(p.gen === undefined, "junk is no gen"); ok(strip(frames(x)) === base, `${f}: nonsense ${i} opens as before`); const q = checkEdit(old, p); ok(q.ok, "junk edit"); } catch (er) { ok(false, `${f}: nonsense ${i} threw ${String(er).slice(0, 200)}`); } });
 
   // the planner and the worlds: whole, repeatable, and hands off what they were given
   const L: any = {}, pr = directorOf(old.template as any), was = JSON.stringify(old);
   const ms = momentsOf(old, old.staging, L);
   old.scenes.forEach((_, i) => { const q = ms.filter((m) => m.scene === i).sort((x, y) => x.t0 - y.t0); ok(q.length > 0 && q[0].t0 === 0 && Math.abs(q[q.length - 1].t1 - 1) < 1e-6 && q.every((m, j) => m.t1 > m.t0 && (!j || Math.abs(m.t0 - q[j - 1].t1) < 1e-6)), `${f}: the moments of scene ${i} fill it without a gap: ${q.map((m) => `${m.t0}-${m.t1}`)}`); });
-  ok(retimeShots(old) === old, `${f}: an old reel is never retimed`);
+  same(retimeShots(old), old, `${f}: a reel with no plan is never retimed`);
   same(applyWorld(old.staging, L, old).staging, old.staging, `${f}: no world told, no world written`);
   ok(tell(TOLD as any, pr, [3]).length >= 1, `${f}: tell`);
   const plan = () => shoot(old, old.staging, { profile: pr, ledger: L, seed: 1 }), sh = plan();
@@ -102,7 +101,7 @@ for (const f of files) {
     ok(s0?.cam?.length === 6 && s0.cam.every((k: any, i: number) => k.lens?.yaw === i * 5), `toStaging keeps a plan of six keys (${s0?.cam?.length})`); ok(s0?.world && s0?.join && s0?.own && s0?.told, `toStaging keeps world, join, own, told: ${Object.keys(s0 ?? {})}`);
     const three: any = toStaging({ shots: old.scenes.map(() => ({ camera: Array.from({ length: 6 }, (_, i) => ({ at: i / 6, shot: i % 2 ? "wide" : "medium", on: who })) })) } as any, old as any); ok(((three.staging ?? three)?.shots?.[0]?.cam?.length ?? 9) <= 4, "without a plan at most three framings, as before"); }
   catch (er) { ok(false, `toStaging threw ${String(er).slice(0, 300)}`); }
-  const p: any = plainFall(old); ok(p.gen === undefined, "a reel whose staging is lost plays the old way");
+  const p: any = plainFall(old); ok(p.staging?.shots.length === old.scenes.length && p.staging.shots.every((s: any) => s.cam.length), "a reel whose staging is lost gets a plain one");
 }
 function plainFall(o: SceneTimeline) { return ensureStaging(SceneTimelineSchema.parse({ ...o, gen: 2, staging: undefined })); }
 
@@ -117,7 +116,7 @@ function plainFall(o: SceneTimeline) { return ensureStaging(SceneTimelineSchema.
   const e: any = ensureStaging(SceneTimelineSchema.parse(o)), pl: any = planEdits(e, computeTimelineMeta(e, null).sceneFrames, 30); ok(JSON.stringify(pl).includes('"slowmo"'), `planEdits marks the replay: ${JSON.stringify(e.staging.shots[last].link)} ${JSON.stringify(e.staging.shots[last].replay)}`);
 }
 // worlds
-ok(worldOf({ language: "bn" }).country === "bd" && worldOf({ language: "en" }).country === "xx" && worldOf({ language: "en", staging: {} }).country === "bd" && worldOf({ language: "en" }, "", { country: "us" }).from === "user" && worldOf({ language: "en", script: { world: STORY as any } }).year === 1987, "worldOf defaults");
+ok(worldOf({ language: "bn" }).country === "bd" && worldOf({ language: "en" }).country === "xx" && worldOf({ language: "en" }, "", { country: "us" }).from === "user" && worldOf({ language: "en", script: { world: STORY as any } }).year === 1987, "worldOf defaults");
 ok(worldAt(WORLD, { sec: 1, dur: 3 }).medium.kind === "water", "worldAt gives the medium that was told");
 { const p = roomAt(300, 1300), q = toStage(p); ok(Math.abs(q.x - 300) + Math.abs(q.y - 1300) < 1e-6, "room and back"); ok(fromMetres([0, 0, 0])[2] === -30, "metres"); }
 
@@ -143,5 +142,5 @@ for (const id of TEMPLATE_IDS) {
     ok(JSON.stringify(b).match(/null/) === null && y.every((v, i) => !i || v > y[i - 1]) && y[y.length - 1] < 1 - 1 / h + 1e-9 && Math.abs(b.thigh + b.shin + b.ankle - b.hipY) < 1e-9 && b.style === id && b.shoulderX > 0.05 && b.shoulderX < 0.25, `${id} ${age} ${sex} ${mass}/${strength}: ${y.map((v) => v.toFixed(2))} shoulder ${b.shoulderX.toFixed(3)}`); heads.push(h);
   }
 }
-ok(jokes.size === 7 && new Set(Object.values(DIRECTORS).map((d) => JSON.stringify(d.signatures))).size === 7, "seven jokes, seven sets of signatures"); ok(mannerOf("nobody") === TODAY, "unknown manner = today"); const r0: any = {}; ok(bodyFor("clay", r0, {} as any) === r0, "bodyFor neutral");
+ok(jokes.size === 7 && new Set(Object.values(DIRECTORS).map((d) => JSON.stringify(d.signatures))).size === 7, "seven jokes, seven sets of signatures"); ok(mannerOf("nobody") === MANNERS.clay, "an unknown style acts as clay does"); const r0: any = {}; ok(bodyFor("clay", r0, {} as any) === r0, "bodyFor neutral");
 console.log(bad ? `${bad} of ${n} failed` : `contracts ok: ${n} tests, 8 reels, ${JUNK.length} kinds of nonsense`); process.exit(bad ? 1 : 0);

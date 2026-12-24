@@ -6,10 +6,8 @@ import { FONT_STACK } from "../fonts";
  * a light bulb. They pop in just before the word that needs them. Drawn in screen space, so they stay sharp at
  * any camera distance.
  *
- * With no `pen` they are the classic marks, the same in every art style the way a caption is (what every reel
- * before contract v2 drew). With a `pen` (comicPen below) each mark is drawn in the art style's own hand: solid
- * paint with an ink outline or blue
- * ballpoint on paper with a swipe of highlighter laid a little off (Notebook Doodle). The comic layer (comic.tsx)
+ * Each mark is drawn in the art style's own hand (comicPen below): solid paint with an ink outline, or blue ballpoint
+ * on paper with a swipe of highlighter laid a little off (Notebook Doodle). The comic layer (comic.tsx)
  * draws the same symbols when the contact bus fires them.
  */
 const INK = "#1d1b2e";
@@ -113,34 +111,13 @@ export function symbolArt(kind: string, pen: ComicPen, age: number): React.React
   }
 }
 
-export const EmoteMark: React.FC<{ kind: string; x: number; y: number; size: number; age: number; pen?: ComicPen }> = ({ kind, x, y, size, age, pen }) => {
+export const EmoteMark: React.FC<{ kind: string; x: number; y: number; size: number; age: number; pen: ComicPen }> = ({ kind, x, y, size, age, pen }) => {
   const s = pop(age / 6) * size, bob = Math.sin(age / 5) * size * 0.06, out = Math.max(0, Math.min(1, (48 - age) / 6));
-  // in an art style's own hand (contract v2 reels); without a pen, the classic marks below, exactly as before
-  if (pen) {
-    const art = symbolArt(kind, pen, age);
-    if (!art) return null;
-    return (
-      <svg width={160} height={160} viewBox="-80 -80 160 160" style={{ position: "absolute", left: x - 80, top: y - 80 + bob, opacity: out, transform: `scale(${s})`, overflow: "visible" }}>
-        {art}
-      </svg>
-    );
-  }
-  const text = (ch: string, color: string) => <text x={0} y={18} textAnchor="middle" fontFamily={FONT_STACK} fontWeight={700} fontSize={64} fill={color} stroke={INK} strokeWidth={9} paintOrder="stroke fill" strokeLinejoin="round">{ch}</text>;
-  const art: Record<string, React.ReactNode> = {
-    sweat: <path d={DROP} fill="#8fd3ff" stroke={INK} strokeWidth={6} strokeLinejoin="round" transform={`translate(0 ${(age % 24) * 0.9})`} />,
-    anger: <g stroke="#e5383b" strokeWidth={11} strokeLinecap="round" fill="none"><path d={VEIN} stroke={INK} strokeWidth={19} /><path d={VEIN} /></g>,
-    question: text("?", "#ffe14d"),
-    surprise: text("!", "#ff6b4a"),
-    idea: <g><path d={BULB} fill="#ffe14d" stroke={INK} strokeWidth={6} strokeLinejoin="round" /><path d="M-10 36 H10" stroke={INK} strokeWidth={6} strokeLinecap="round" />{[-60, -30, 0, 30, 60].map((a) => <path key={a} transform={`rotate(${a})`} d="M0 -46 V-58" stroke="#ffe14d" strokeWidth={7} strokeLinecap="round" />)}</g>,
-    love: <path d={HEART} fill="#ff5e7e" stroke={INK} strokeWidth={6} strokeLinejoin="round" />,
-    sleep: text("Zz", "#bcd0ff"),
-    music: text("♪", "#7fe0a8"),
-    sparkle: <path d={SPARK} fill="#ffe14d" stroke={INK} strokeWidth={6} strokeLinejoin="round" transform={`rotate(${age * 3})`} />,
-  };
-  if (!art[kind]) return null;
+  const art = symbolArt(kind, pen, age);
+  if (!art) return null;
   return (
     <svg width={160} height={160} viewBox="-80 -80 160 160" style={{ position: "absolute", left: x - 80, top: y - 80 + bob, opacity: out, transform: `scale(${s})`, overflow: "visible" }}>
-      {art[kind]}
+      {art}
     </svg>
   );
 };

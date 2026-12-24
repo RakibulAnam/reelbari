@@ -7,7 +7,7 @@ import type { WorldBlock, WorldNow, WorldSurface } from "../world/types";
 import { ballOf, formationOf, linesOf, playerOf, toolsOf, uprightsOf, type Drawn, type ViewProps } from "./view";
 
 /**
- * The one door from the stage to games and crowds in metres (new reels). `peopleOf` is asked once a frame for where everybody is;
+ * The one door from the stage to games and crowds in metres. `peopleOf` is asked once a frame for where everybody is;
  * `drawGame` gives the flat styles their pictures, each with its depth; stage3d/… reads the same `Many`.
  */
 export type Many = { game: GameNow | null; formations: { id: string; now: FormationNow }[] };

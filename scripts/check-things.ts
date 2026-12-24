@@ -17,7 +17,7 @@ import { boxBuild } from "../src/lib/studio/builds";
 import { castApart, compareRecipes, creatureRecipe, madeOf, objectRecipe, readRecipe } from "../src/remotion/recipe";
 import { ThingSchema, type SceneTimeline, type Thing } from "../src/remotion/schema";
 import type { Staging } from "../src/remotion/stage/types";
-import { RETRO_SAMPLE } from "../src/remotion/looks/retro3d.sample";
+import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 
 let failed = 0; const ok = (c: unknown, what: string) => { console.log(`${c ? "ok  " : "FAIL"} ${what}`); if (!c) failed++; };
 const thing = (id: string, what: string, more: object = {}) => ({ id, what, height: 1, motion: "still", seeThrough: 0, glow: null, voice: "", repeat: null, parts: [], ...more }) as unknown as Thing;
@@ -58,7 +58,7 @@ const tv = go([scene("টিভির ভেতরে এই ঘরটাই দ
 const d = go([scene("দরজার এপাশে কোনো হাতল নেই।")], [thing("door", "a blue wooden door", { parts: doorParts("#3b74bd") })]); ok(d.shots[0].setKeys?.some((k) => k.piece === "door" && k.side === 1), "a door seen from the side without a handle has none");
 const p = go([scene("ধুলায় জুতার ছাপ দেখে করিম।")], []); ok(p.shots[0].lays?.some((l) => p.things.find((x) => x.id === l.thing)?.picture?.kind === "prints"), "shoe prints lie in the dust");
 const plain = go([scene("করিম চা খায়।")], [thing("cup", "a tea cup")]); ok(!plain.shots[0].lays?.length && !plain.shots[0].setKeys?.length && plain.things.length === 1, "a story with none of this is left as it was");
-ok(RETRO_SAMPLE.staging.sets[0].pieces.some((q) => (q as { thing?: string }).thing === "onscreen") && TV_SHOW.parts.length > 4, "the retro sample's TV shows its room; a TV with nothing to show is not blank");
+ok(SAMPLE_TIMELINES.retro3d.staging!.sets[0].pieces.some((q: { id?: string }) => q.id === "tv") && TV_SHOW.parts.length > 4, "the retro sample has its TV in the room; a TV with nothing to show is not blank");
 
 // ───────────── beings ─────────────
 const witch = creatureRecipe("a tiny old witch with a huge silver bun and glowing eyes", 2)!; ok(witch.hair.style === "bun" && witch.hair.volume > 1.5 && witch.face.nose.kind === "hook" && witch.torso.hunch > 0.5, "a witch has her bun, her hooked nose and her bent back");

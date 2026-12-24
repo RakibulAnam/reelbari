@@ -13,7 +13,7 @@ import { WriteSvg } from "./WriteSvg";
  * camera. A surface the stage cannot find still shows the work, on a board, a sheet of paper, the floor or a wall
  * drawn here (Phase 1: the 3D CanvasTexture versions and the writing hand's IK come later).
  *
- * A shot with none of these fields renders nothing: old reels are untouched. Never throws on a bad field.
+ * A shot with none of these fields renders nothing. Never throws on a bad field.
  */
 export type SurfaceBox = {
   /** the box in screen pixels (1080×1920) */

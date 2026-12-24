@@ -20,7 +20,7 @@ import { noise } from "./seed";
  *    numbers so a stage that later draws moves itself can take them over (and MainVideo then stops applying them).
  *
  * Everything is closed form (MASTER T1): the state at a frame depends only on that frame. A shot with no `move`
- * anywhere resolves to null and nothing changes: old reels play exactly as before.
+ * anywhere resolves to null and nothing changes.
  * Offsets never show an edge: the post scale grows with the offset and the roll (just enough to cover the frame).
  */
 
@@ -90,27 +90,10 @@ export type CamPost = {
 };
 export const POST_IDENTITY: CamPost = { dx: 0, dy: 0, roll: 0, scale: 1, blur: 0, blurDir: "all" };
 
-/** what the live move does at this frame */
-export type CamMoveNow = {
-  kind: CamMoveKind; spec: CamMoveSpec;
-  /** 0..1 through the move (raw, not eased) */
-  p: number;
-  /** a multiplier on the stage's push (1 = none) */
-  zoom: number;
-  /** a framing glide the stages draw as camFrom → cam (null: the key's own framing) */
-  framing: { from: CamKey; to: CamKey; glide: number } | null;
-  /** an impact shake for the stages' shake channel (signed, 0 = none) */
-  shake: number;
-  post: CamPost;
-  /** where the previous key's move left the framing: the live key's arrival glides from here, not from the bare key */
-  arriveFrom: CamKey | null;
-};
-
 const W = 1080, H = 1920;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const fin = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 /** a camera key arrives over this many frames when it glides (play.ts uses the same 16) */
 export const ARRIVE = 16;
 
@@ -216,20 +199,6 @@ function postOf(spec: CamMoveSpec, p: number, d: number, frame: number, f1: numb
   return out;
 }
 
-/** the zoom of one move at progress p (a multiplier on the stage's push) */
-function zoomOf(spec: CamMoveSpec, p: number): number {
-  const a = amountOf(spec);
-  switch (spec.kind) {
-    case "push": return 1 + a * easeInOut(p);
-    // a pull starts tight and opens out to the key's own framing (the stages cannot frame wider than wide)
-    case "pull": return 1 + a * (1 - easeInOut(p));
-    case "creep": return 1 + a * p;
-    case "punch": return p > 0 ? 1 + a : 1;
-    case "crash": return 1 + a * easeOut(p);
-    default: return 1;
-  }
-}
-
 const sum = (a: CamPost, b: CamPost, k: number): CamPost => {
   const dx = a.dx + b.dx * k, dy = a.dy + b.dy * k, roll = a.roll + b.roll * k;
   return { dx, dy, roll, scale: coverFor(roll) * (1 + 2 * Math.max(Math.abs(dx) / W, Math.abs(dy) / H)), blur: Math.max(a.blur, b.blur * k), blurDir: a.blur >= b.blur * k ? a.blurDir : b.blurDir };
@@ -244,7 +213,7 @@ export function shotHasMoves(shot: Shot | null | undefined): boolean {
  * Where the previous key's move ended: a pan, a dutch roll or a crash zoom does not snap back when the next key
  * starts. It eases away over the next key's arrival (16 frames), and a `cut` key drops it at once.
  */
-function carryOf(cams: readonly CamKey[], ci: number, frame: number, dur: number, seed: number, fps: number): { post: CamPost; zoom: number } | null {
+function carryOf(cams: readonly CamKey[], ci: number, frame: number, dur: number, seed: number, fps: number): CamPost | null {
   if (ci <= 0 || cams[ci]?.cut) return null;
   const spec = parseMove(cams[ci - 1]?.move);
   if (!spec) return null;
@@ -254,7 +223,7 @@ function carryOf(cams: readonly CamKey[], ci: number, frame: number, dur: number
   if (k <= 0) return null;
   // handheld fades itself out, a whip and a rack end where they began: only lasting offsets carry
   const post = spec.kind === "handheld" || spec.kind === "whip" || spec.kind === "rack" ? POST_IDENTITY : postOf(spec, end.p, end.d, p1, p1 + 999, seed, fps);
-  return { post: sum(POST_IDENTITY, post, k), zoom: 1 + (zoomOf(spec, end.p) - 1) * k };
+  return sum(POST_IDENTITY, post, k);
 }
 
 /**
@@ -268,7 +237,7 @@ export function camPostAt(shot: Shot | null | undefined, frame: number, dur: num
     const ci = liveKey(cams, frame, dur);
     const carry = carryOf(cams, ci, frame, dur, seed, fps);
     const spec = parseMove(cams[ci]?.move);
-    let post = carry?.post ?? POST_IDENTITY;
+    let post = carry ?? POST_IDENTITY;
     if (spec) {
       const [f0, f1] = moveWindow(cams, ci, dur);
       const pr = progress(spec, cams[ci], ci, f0, f1, frame, fps);
@@ -290,50 +259,8 @@ export function postTransform(p: CamPost | null): string | undefined {
   return parts.length ? parts.join(" ") : undefined;
 }
 
-/**
- * The live move of a shot at a frame, for play.ts: its zoom, its framing glide, its shake and its post transform.
- * `cast` is who is in the picture (to check a target exists; a missing target leaves the framing alone).
- * Null when the live key has no move and nothing carries over from the key before.
- */
-export function camMoveAt(cams: readonly CamKey[], ci: number, frame: number, dur: number, seed: number, fps: number, cast: readonly string[]): CamMoveNow | null {
-  try {
-    const key = cams[ci];
-    if (!key) return null;
-    const spec = parseMove(key.move);
-    const carry = carryOf(cams, ci, frame, dur, seed, fps);
-    // a pan onto somebody ends on them: the next key glides on from there
-    let arriveFrom: CamKey | null = null;
-    if (ci > 0 && !key.cut && parseMove(cams[ci - 1]?.move)) {
-      const end = moveWindow(cams, ci - 1, dur)[1];
-      const prev = camMoveAt(cams, ci - 1, end, dur, seed, fps, cast);
-      if (prev?.framing && prev.framing.glide >= 1) arriveFrom = prev.framing.to;
-    }
-    if (!spec && !carry && !arriveFrom) return null;
-    if (!spec) return { kind: "static", spec: { kind: "static" }, p: 1, zoom: carry?.zoom ?? 1, framing: null, shake: 0, post: carry?.post ?? POST_IDENTITY, arriveFrom };
-    const [f0, f1] = moveWindow(cams, ci, dur);
-    const pr = progress(spec, key, ci, f0, f1, frame, fps);
-    const zoom = zoomOf(spec, pr.p) * (carry?.zoom ?? 1);
-    const post = sum(carry?.post ?? POST_IDENTITY, postOf(spec, pr.p, pr.d, frame, f1, seed, fps), 1);
-    // a shake move is an impact: flips sign every frame and dies away over its frames
-    const shake = spec.kind === "shake" && pr.d >= 0 && pr.p < 1 ? (Math.round(pr.d) % 2 ? -1 : 1) * (1 - pr.p) * amountOf(spec) : 0;
-    // the framing: onto a named person (pan, whip, rack, crash, truck), round to the side (orbit), up or down (crane)
-    let framing: CamMoveNow["framing"] = null;
-    const target = spec.to && cast.includes(spec.to) ? spec.to : undefined;
-    const sized = (k: CamKey): CamKey => (k.size === "wide" || k.size === "two" || k.size === "insert" ? { ...k, size: "medium" } : k);
-    if (target && target !== key.on && (spec.kind === "pan" || spec.kind === "truck" || spec.kind === "rack")) {
-      framing = { from: key, to: { ...sized(key), on: target }, glide: spec.kind === "rack" ? easeInOut(clamp((pr.p - 0.25) / 0.5)) : easeInOut(pr.p) };
-    } else if (target && spec.kind === "whip") {
-      // the subject changes under the smear, at the middle of the swing
-      framing = { from: key, to: { ...sized(key), on: target }, glide: pr.p >= 0.5 ? 1 : 0 };
-    } else if (target && spec.kind === "crash") {
-      framing = { from: key, to: { ...key, size: "close", on: target }, glide: pr.d >= 0 ? 1 : 0 };
-    } else if (spec.kind === "orbit") {
-      framing = { from: key, to: { ...key, angle: key.angle === "side" ? "eye" : "side" }, glide: easeInOut(pr.p) };
-    } else if (spec.kind === "crane") {
-      framing = { from: key, to: { ...key, angle: spec.dir === "down" ? "low" : "high" }, glide: easeInOut(pr.p) };
-    }
-    return { kind: spec.kind, spec, p: pr.p, zoom, framing, shake, post, arriveFrom };
-  } catch {
-    return null;
-  }
+/** an impact the camera key itself asks for: flips sign every frame and dies away over its frames (signed, 0 = none) */
+export function shakeAt(cams: readonly CamKey[], ci: number, frame: number, dur: number, fps = 30): number {
+  const spec = parseMove(cams[ci]?.move); if (spec?.kind !== "shake") return 0;
+  const [f0, f1] = moveWindow(cams, ci, dur), pr = progress(spec, cams[ci], ci, f0, f1, frame, fps); return pr.d >= 0 && pr.p < 1 ? (Math.round(pr.d) % 2 ? -1 : 1) * (1 - pr.p) * amountOf(spec) : 0;
 }

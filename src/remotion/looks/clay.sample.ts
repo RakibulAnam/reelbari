@@ -2,7 +2,6 @@
 const CAT = [{ shape: "blob", role: "body", x: 50, y: 66, w: 50, h: 62, color: "#e8934a" }];
 const POT = [{ shape: "ellipse", role: "body", x: 50, y: 66, w: 76, h: 60, color: "#b8583a" }];
 const scene = (headline: string, emphasis: string, voiceover: string, speaker: string, cast: { who: string; mood: string; pose: string }[]) => ({ headline, emphasis: [emphasis], voiceover, speaker, narrated: !speaker, place: { kind: "home", time: "night" }, cast });
-const wide = [{ t: 0, size: "wide", angle: "eye", push: 0.05 }];
 export const CLAY_SAMPLE = {
   title: "ভাতচোর", language: "bn", aspectRatio: "9:16",
   theme: { primary: "#e8743b", secondary: "#2f8f6b", accent: "#ffd23f", background: "#fbeedd" },
@@ -21,14 +20,4 @@ export const CLAY_SAMPLE = {
     scene("চোর কে?", "চোর", "দাদি, আমি তো শুধু আওয়াজ শুনে আসলাম!", "nati", [{ who: "nati", mood: "worried", pose: "idle" }, { who: "dadi", mood: "angry", pose: "idle" }]),
     scene("একটু মাছ", "মাছ", "ভাতটা ভালোই, সাথে একটু মাছ হলে জমত।", "billu", [{ who: "dadi", mood: "shock", pose: "idle" }, { who: "nati", mood: "laugh", pose: "idle" }]),
   ],
-  staging: {
-    seed: 4127,
-    sets: [{ place: "room", light: "lit", wall: "#d9a066", floor: "#a8623c", backdrop: "none", pieces: [{ id: "window", kind: "window", x: 74 }, { id: "table", kind: "table", x: 26 }, { id: "clock", kind: "clock", x: 26 }], recipe: { id: "kitchen", time: 21 } }],
-    shots: [
-      { set: 0, cam: wide, actors: { dadi: [{ t: 0, at: "@570,1610", pose: "stand", face: -1, mood: "think", by: "cut" }, { t: 0.4, pose: "think" }] }, lays: [{ t: 0, thing: "pot", at: "@330,1660" }] },
-      { set: 0, cam: wide, actors: { dadi: [{ t: 0, pose: "point", face: 1, mood: "angry" }], nati: [{ t: 0, at: "@935,1630", pose: "stand", face: -1, mood: "scared", by: "cut" }] }, say: "dadi" },
-      { set: 0, cam: wide, actors: { nati: [{ t: 0, pose: "stand", face: -1, mood: "worried" }, { t: 0.5, pose: "shrug" }], dadi: [{ t: 0, pose: "handsHips", face: 1, mood: "angry" }] }, say: "nati" },
-      { set: 0, cam: wide, actors: { billu: [{ t: 0, at: "offLeft", pose: "stand", face: 1, mood: "happy", by: "cut" }, { t: 0.04, at: "@190,1650", walk: true }], dadi: [{ t: 0, pose: "stand", face: -1, mood: "shock" }], nati: [{ t: 0, pose: "stand", face: -1, mood: "laugh" }, { t: 0.45, pose: "cheer" }] }, say: "billu" },
-    ],
-  },
 };

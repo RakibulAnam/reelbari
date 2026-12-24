@@ -23,7 +23,7 @@ export const acting: typeof Recipes.acting = (...a) => now().acting(...a);
 /**
  * Seen through a real camera (stage/lensframe.ts): how a body is turned to the lens and how far the lens looks down on it. `from` is
  * the same actor on the stage, `k` picture px to one stage px there: steps are counted and seats measured on the stage, or the feet
- * would slide as the camera goes along. Nobody in an old reel has this.
+ * would slide as the camera goes along.
  */
 export type SeenAs = { yaw: number; pitch: number; from: ActorNow; k: number; /** where the lens has their spot, in room units: to its right, up, before it; and how many of those one stage px is there */ lens?: readonly [number, number, number]; unit?: number; /** degrees their head turns from the way they stand, to whoever they look at in the room */ gaze?: number; /** `k` as the set-up began: the drawing keeps that size while the camera moves */ k0?: number };
 export type SeenActor = ActorNow & { seen?: SeenAs };
@@ -59,7 +59,7 @@ export const unitPx: typeof Recipes.unitPx = (...a) => now().unitPx(...a);
 /** (`real` tells figure.tsx that the head is seen as it is, not turned back to us) */
 export const viewOf: typeof Recipes.viewOf = (f, asked) => { const v = asked === undefined ? views.get(f) : undefined; return v ? now().stepped({ ...v, real: true, yaw: v.yaw * (1 - (f.front ?? 0)) }) : now().viewOf(f, asked); };
 
-// ───── the camera of the new reels, the world and its matter: they arrive with the style too ─────
+// ───── the camera, the world and its matter: they arrive with the style too ─────
 let lens: typeof Lens | undefined;
 export const lensHere = () => !!lens;
 export const setLens = (m: typeof Lens) => { lens = m; };

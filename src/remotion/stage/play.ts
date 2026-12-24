@@ -17,7 +17,7 @@ import { toneAt } from "./tone";
 import { eraAt } from "./eras";
 import { minorsOf } from "./contract";
 import { glassAt, shadesAt } from "./shades";
-import { camMoveAt } from "./camera2";
+import { shakeAt } from "./camera2";
 import { busyArm, dimsFor, fitRide, rigFor } from "./ride";
 import type { RideRig } from "./ride";
 import { contactsFor, contactsNear } from "./contact";
@@ -461,7 +461,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const dark = plan.light === "night";
   const night = dark || plan.light === "lit";
 
-  // contract v2: the shot's seed (keyed only on its seedKey) and its curves at this moment of the shot
+  // the shot's seed (keyed only on its seedKey) and its curves at this moment of the shot
   const shotT = durationInFrames > 0 ? clamp(frame / durationInFrames) : 0;
   const seedKey = shotSeedKey(staging, index), seed = shotSeed(staging, index);
   const curves = curvesAt(shot.curves, shotT);
@@ -542,26 +542,11 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   // a curve on a piece sets that parameter outright (open, value, fill, burn ...)
   const pieces = layout.placed.map((p) => { const st = stateOf(p); const cv = shot.curves ? curvesFor(curves, p.id) : null; return { p, st: cv && Object.keys(cv).length ? { ...st, ...cv } : st }; });
 
-  // camera: this scene's live framing, and the one it came from when it glides
+  // camera: the key that is live now (its set-up is a lens: lensframe.ts)
   const cams: CamKey[] = shot.cam.length ? shot.cam : [{ t: 0, size: "wide" }];
   let ci = 0;
   cams.forEach((c, i) => { if (frame >= c.t * durationInFrames) ci = i; });
-  const glide = ci > 0 && !cams[ci].cut ? easeInOut(clamp((frame - cams[ci].t * durationInFrames) / 16)) : 1;
-  // a push curve on the shot replaces the camera's slow push-in; with none written a wide holds still and the
-  // others lean in only a little (the frame is tall and narrow: an always-on push crowded every shot)
-  const PUSH_DEFAULT = cams[ci].size === "wide" ? 0 : cams[ci].size === "two" ? 0.02 : 0.03;
-  const push = curves["shot.push"] !== undefined ? 1 + curves["shot.push"] : 1 + (cams[ci].push ?? PUSH_DEFAULT) * (frame / durationInFrames);
-
-  // contract v2, camera moves (camera2.ts): a move resolves into the push, the framing glide and the shake both
-  // stages already draw; what they have no channel for (offset, roll, blur) is `camMove.post`, applied by MainVideo.
-  // A shot with no move gives null here and every number above stands exactly as it was.
-  const camMove = camMoveAt(cams, ci, frame, durationInFrames, seed, timeline.fps || 30, actors.map((a) => a.who));
-  let cam = cams[ci], camFrom: CamKey | null = ci > 0 ? cams[ci - 1] : null, glideNow = glide, pushNow = push;
-  if (camMove) {
-    pushNow = push * camMove.zoom;
-    if (camMove.arriveFrom && glide < 1) camFrom = camMove.arriveFrom;
-    else if (camMove.framing && glide >= 1) { camFrom = camMove.framing.from; cam = camMove.framing.to; glideNow = camMove.framing.glide; }
-  }
+  const cam = cams[ci];
 
   // speech
   const speaker = shot.say ? actors.find((a) => a.who === shot.say) : undefined;
@@ -572,11 +557,10 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   // an impact shakes the picture: it flips sign every frame and dies away over 7 frames
   let shake = act.shake;
   for (const t of [...(shot.shakes ?? []), ...(shot.fx ?? []).map((x) => x.t)]) { const d = frame - Math.round(t * durationInFrames); if (d >= 0 && d < 7) shake = (d % 2 ? -1 : 1) * (1 - d / 7); }
-  if (camMove?.shake && !shake) shake = camMove.shake;
-  // a new place dips in from black; the hook ends on a short white flash
+  if (!shake) shake = shakeAt(cams, ci, frame, durationInFrames, timeline.fps || 30);
+  // a new place dips in from black
   const prevSet = index > 0 ? staging.shots[index - 1]?.set ?? 0 : setIdx;
   const dip = prevSet !== setIdx && frame < 7 ? 1 - frame / 7 : 0;
-  const flash = index === 1 && frame < 4 ? [0.85, 0.6, 0.35, 0.15][frame] : 0;
 
   // ───── contract v2 ─────
   // per-actor numbers (keys and curves) and who the main camera sees: an actor not visible in this view is
@@ -621,7 +605,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   };
   /** the mood the direction gives somebody at a frame of this shot */
   const moodAt = (who: string, f: number): Mood | undefined => { const keys = keysOf.get(who); return keys ? actorAt(who, keys, from + f, layout.spots)?.mood : undefined; };
-  return { act, from, turnedAt, moodAt, targets, shake, dip, flash, g, staging, shot, plan, layout, things, actors: shown, pieces, dark, night, cam, camFrom, glide: glideNow, push: pushNow, speaker, talking, talk, screen, chars: dressed.size ? (timeline.characters ?? []).map((c) => { const w = dressed.get(c.id); return w ? charWithout(c, w.off) : c; }) : timeline.characters ?? [],
+  return { act, from, turnedAt, moodAt, targets, shake, dip, g, staging, shot, plan, layout, things, actors: shown, pieces, dark, night, cam, speaker, talking, talk, screen, chars: dressed.size ? (timeline.characters ?? []).map((c) => { const w = dressed.get(c.id); return w ? charWithout(c, w.off) : c; }) : timeline.characters ?? [],
     /** what hands touch this frame (steps.ts), and 0..1 how far the lights of the place are out (blackout.tsx draws it) */
     touch: stepped.touch, blackout, unlit, /** a phone alight in somebody's pocket, and for how many frames */ pocketLit,
     /** the shadows and the glasses of the story (shades.ts); shades null: it says nothing about them */
@@ -630,7 +614,6 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     seedKey, seed, rand: (salt: string | number) => rand(seed, salt), shotT, curves, timeOfDay, weatherIntensity, waterLevel,
     set, view, hidden, era, tone, gravity,
     /** the live camera move (null: none); its `post` is the picture transform MainVideo applies */
-    camMove,
     /** the contact bus (contact.ts): this shot's contacts, `age` frames since each landed (draw a symbol while 0 ≤ age < ~9) */
     contacts: contactsNear(contactsFor(staging, timeline), index, g) };
 }

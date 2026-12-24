@@ -5,6 +5,8 @@ import { getCurrentSession } from "@/lib/session";
 import { isActive, latestJob } from "@/lib/jobs/store";
 import { jobView } from "@/lib/jobs/view";
 import { serverRenders } from "@/lib/render/concurrency";
+import { madeBefore } from "@/lib/made";
+import { MadeBefore } from "./made-before";
 import { Making } from "./making";
 import { ReelView } from "./reel-view";
 
@@ -23,6 +25,7 @@ export default async function ReelPage({ params }: { params: Promise<{ id: strin
     if (!recent) redirect(`/studio/${id}/script`);
     return <Making key={job.id} projectId={project.id} title={project.title} initial={jobView(job)} />;
   }
+  if (madeBefore(project.timeline)) return <MadeBefore title={project.title} />;
   const profile = session.profile;
   // a change being made (the page was closed meanwhile), or one that has just failed and that they should hear about
   const change = await latestJob(session.user.id, id).catch(() => null);

@@ -13,7 +13,7 @@ import fs from "node:fs";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import { toStaging } from "../src/remotion/stage/direct";
 import { castAt } from "../src/remotion/stage/play";
-import { FLOOR, H, W } from "../src/remotion/stage/catalog";
+import { FLOOR } from "../src/remotion/stage/catalog";
 import type { Staging } from "../src/remotion/stage/types";
 import { shotSeed } from "../src/remotion/stage/seed";
 import { contactsFor } from "../src/remotion/stage/contact";
@@ -21,7 +21,7 @@ import {
   collapseAt, collapsePlan, conditionAt, countAt, cutAt, erodeAt, erodePlan, eventContacts, fillAt, growAt, growPlan, pieceBox, pileOf,
   replacedPieces, revealOf, riseAt, spanOf, timelapseAt, transformAt, type PieceBox,
 } from "../src/remotion/stage/events";
-import { readSubject, subjectOf, subjectWhere, trackAt, trackBox, trackPost } from "../src/remotion/stage/subject";
+import { readSubject } from "../src/remotion/stage/subject";
 
 const outDir = process.argv.slice(2).find((a) => !a.startsWith("--")) || "test-videos/events-sheet";
 let failed = 0;
@@ -160,30 +160,6 @@ const st = tl.staging as Staging;
   const sub = readSubject({ on: "rina", tight: "9", lead: -2, zone: 0.3, axis: "x" });
   ok(sub?.tight === 3 && sub.lead === 0 && sub.axis === "x", "a subject is read leniently and clamped", sub);
   ok(readSubject(42) === null && readSubject({ on: "ghost" }, (id) => id === "rina") === null && readSubject("ball")?.id === "ball", "an unknown subject is left out, a bare id is a subject");
-  const s0 = subjectOf(st.shots[0]);
-  ok(s0 === null || s0.id === (tl.characters?.[0]?.id), "a staged shot's subject (kept only once the contract carries it)", s0);
-  const moving = (f: number) => ({ x: 200 + f * 12, y: 1300, h: 500 });
-  const subj = readSubject({ on: "x", lead: 1, zone: 0.2 })!;
-  const tr = trackAt(subj, moving, 40, 30)!;
-  ok(tr.x > tr.sx && tr.vx > 300, "the camera leaves lead room ahead of a moving subject", tr);
-  const still = trackAt(subj, () => ({ x: 560, y: 1200 }), 10, 30)!;
-  const box = { cx: 540, cy: 1200, h: 1400 };
-  const held = trackBox(box, still, subj);
-  ok(Math.abs(held.cx - 540) < 12, "inside the dead zone the camera holds", held);
-  const far = trackBox(box, trackAt(subj, () => ({ x: 1000, y: 1200 }), 10, 30), subj);
-  ok(far.cx > 600 && Math.abs(far.cx - 1000) <= (far.h * (W / H)) * 0.38 + 1, "a subject leaving the frame is brought back into it", far);
-  const tight = trackBox(box, still, readSubject({ on: "x", tight: 2 })!);
-  ok(Math.abs(tight.h - 700) < 1, "tight 2 frames twice as close", tight);
-  const post = trackPost(trackAt(subj, () => ({ x: 980, y: 300 }), 0, 30), readSubject({ on: "x", tight: 1.2, zone: 0 })!);
-  ok(post.scale >= 1 + (2 * Math.abs(post.dx)) / W - 1e-6 && post.scale >= 1 + (2 * Math.abs(post.dy)) / H - 1e-6 && post.dx < 0 && post.dy > 0, "the post transform follows without ever showing an edge", post);
-  ok(JSON.stringify(trackPost(null, subj)) === JSON.stringify({ dx: 0, dy: 0, scale: 1 }) && trackBox(box, null, subj) === box, "no subject found: the camera is untouched");
-  const hero = tl.characters![0].id;
-  const wa = subjectWhere(tl, 0, hero, castAt), wp = subjectWhere(tl, 0, "hut", castAt), wb = subjectWhere(tl, 1, "ball", castAt);
-  const a0 = wa(0), p0 = wp(0), b0 = wb(0), b1 = wb(100);
-  ok(a0 && Number.isFinite(a0.x) && a0.y < FLOOR + 600, "an actor subject is found in the shot", a0);
-  ok(p0 && Number.isFinite(p0.x), "a piece subject is found at its mark", p0);
-  ok(b0 && b1 && b1.x > b0.x, "a prop on a path is followed along it", [b0, b1]);
-  ok(subjectWhere(tl, 9, hero, castAt)(0) === null && subjectWhere(tl, 0, "nobody", castAt)(0) === null, "a subject not in the shot is null");
 }
 
 // ═════════════ drawings (scripts/sheet-events.tsx): every component renders, then the stills sheet ═════════════

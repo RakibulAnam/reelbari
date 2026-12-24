@@ -164,14 +164,6 @@ export function reachArm(p: Pose, side: "N" | "F", target: V2, lens: Lens = BASE
   arm[1] = near(k.a2, arm[0]);
   return { pose: side === "N" ? { ...p, armN: arm } : { ...p, armF: arm }, reached: k.reached };
 }
-/** a pose with one leg reaching a LOCAL point (knee forward) */
-export function reachLeg(p: Pose, side: "N" | "F", target: V2): { pose: Pose; reached: boolean } {
-  const j = solve(p), root = side === "N" ? j.hpN : j.hpF, was = side === "N" ? p.legN : p.legF;
-  const k = ik2(root, target, LEG.l1, LEG.l2, KNEE);
-  const leg: [number, number] = [near(k.a1, was[0]), 0];
-  leg[1] = near(k.a2, leg[0]);
-  return { pose: side === "N" ? { ...p, legN: leg } : { ...p, legF: leg }, reached: k.reached };
-}
 /** a body's arm reaching a WORLD point */
 export function reachWorld(b: BindBody, pose: Pose, side: "N" | "F", w: V2, lens: Lens = lensOf(b)) { return reachArm(pose, side, toLocal(b, w), lens); }
 /** how far a body's arm reaches, in stage px */

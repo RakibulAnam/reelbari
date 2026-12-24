@@ -6,7 +6,7 @@ import type { PlaceMods, PlacePlan } from "./types";
 /**
  * The place's field in the staging contract. A set (catalog.ts SetPlan) may carry `recipe`: which place recipe
  * it is built from and the modifiers on it. It is OPTIONAL and additive: a set without it is drawn exactly as
- * before (the art style's own shell and backdrop), so every older reel is unchanged.
+ * before (the art style's own shell and backdrop).
  *
  *   sets: [{ place: "outdoor", light: "evening", ..., recipe: { id: "tea_stall", season: "sheet", weather: "fog" } }]
  *   sets: [{ ..., recipe: "a rainy night at the river ghat" }]          (free words: matched to a recipe)

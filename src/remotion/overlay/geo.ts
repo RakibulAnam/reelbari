@@ -161,4 +161,3 @@ export function lerpView(a: GeoView, b: GeoView, u: number): GeoView {
   return { lon: a.lon + (b.lon - a.lon) * x, lat: a.lat + (b.lat - a.lat) * x, span: Math.exp(Math.log(a.span) + (Math.log(b.span) - Math.log(a.span)) * x) };
 }
 export const BD_VIEW_PTS: LonLat[] = [[88.0, 20.6], [92.7, 26.6]];
-export const WORLD_VIEW: GeoView = { lon: 60, lat: 20, span: 200 };

@@ -201,8 +201,3 @@ export function propSocket(plan: PropPlan, name: string, at: { x?: number; y?: n
   return { x: (at.x ?? 0) + s.x * k * fl, y: (at.y ?? 0) + s.y * k, axis: (s.axis ?? 0) * fl };
 }
 
-/** The catalogue as short lines for a prompt (the director sees names and what each is for, not the drawings). */
-export function propMenu(filter?: { family?: string; tag?: string; year?: number }, limit = 200): string[] {
-  return PROPS.filter((p) => !p.namedOnly && (!filter?.family || p.family === filter.family) && (!filter?.tag || p.tags.includes(filter.tag)) && fits(p, filter?.year))
-    .slice(0, limit).map((p) => `${p.id} — ${p.name.en} / ${p.name.bn}${p.states.length ? ` (${p.states.slice(0, 6).join(", ")})` : ""}`);
-}

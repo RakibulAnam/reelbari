@@ -6,7 +6,6 @@ export const halftoneComic: StyleLook = {
   threeD: false,
   hand: "flat",
   ownPaint: true,
-  sampleOf: "halftoneComic",
   info: {
     name: "Halftone Comic",
     nameBn: "হাফটোন কমিক",

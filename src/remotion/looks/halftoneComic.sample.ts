@@ -2,7 +2,6 @@
 const CLOCK = [{ shape: "ellipse", role: "body", x: 50, y: 50, w: 88, h: 88, color: "#e4002b" }];
 const BALL = [{ shape: "ellipse", role: "body", x: 50, y: 50, w: 90, h: 90, color: "#ffd21a" }];
 const scene = (headline: string, emphasis: string, voiceover: string, speaker: string, place: { kind: string; time: string }, cast: { who: string; mood: string; pose: string }[]) => ({ headline, emphasis: [emphasis], voiceover, speaker, narrated: !speaker, place, cast });
-const wide = [{ t: 0, size: "wide", angle: "eye", push: 0.05 }];
 const night = { kind: "street", time: "night" };
 export const HALFTONE_COMIC_SAMPLE = {
   title: "ঘড়িচোর", language: "bn", aspectRatio: "9:16",
@@ -22,14 +21,4 @@ export const HALFTONE_COMIC_SAMPLE = {
     scene("সাইকেলে পালানো", "সাইকেল", "ধরতে পারলে ধরো! আমি চললাম!", "goni", { kind: "street", time: "day" }, [{ who: "goni", mood: "laugh", pose: "idle" }]),
     scene("আসল কারণ", "দেরি", "আমার যে রোজ অফিসে দেরি হয়ে যায়!", "goni", night, [{ who: "goni", mood: "sad", pose: "idle" }, { who: "tuni", mood: "laugh", pose: "idle" }]),
   ],
-  staging: {
-    seed: 7321,
-    sets: [{ place: "outdoor", light: "night", wall: "#ffd23f", floor: "#8a86b8", backdrop: "city", pieces: [], recipe: { id: "old_dhaka_lane", time: 22 } }],
-    shots: [
-      { set: 0, cam: wide, actors: { goni: [{ t: 0, at: "@235,1620", pose: "stand", face: 1, mood: "sly", hold: "ghori", by: "cut" }, { t: 0.05, at: "@600,1620", walk: true }, { t: 0.62, pose: "stand", face: -1, mood: "worried" }] } },
-      { set: 0, cam: wide, actors: { goni: [{ t: 0, pose: "stand", face: -1, mood: "shock", at: "@790,1620", by: "cut" }], tuni: [{ t: 0, at: "@270,1640", pose: "point", face: 1, mood: "angry", by: "cut" }] }, say: "tuni", actions: [{ t: 0.5, kind: "throw", who: "tuni", thing: "ball", to: "goni", result: "hit" }] },
-      { set: 0, cam: wide, actors: { goni: [{ t: 0, at: "@540,1620", pose: "stand", face: 1, mood: "laugh", by: "cut" }], tuni: [{ t: 0, at: "offLeft", by: "cut" }] }, say: "goni", travel: { carrier: "cycle", through: ["city"], speed: 760, dir: 1, light: "day" } },
-      { set: 0, cam: wide, actors: { goni: [{ t: 0, at: "@730,1620", pose: "stand", face: -1, mood: "sad", hold: "ghori", by: "cut" }, { t: 0.4, pose: "shrug" }], tuni: [{ t: 0, at: "@290,1640", pose: "handsHips", face: 1, mood: "angry", by: "cut" }, { t: 0.55, mood: "laugh" }] }, say: "goni" },
-    ],
-  },
 };

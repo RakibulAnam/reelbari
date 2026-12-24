@@ -23,7 +23,6 @@ export const BODY_ROWS: Record<BodyStyle, BodyRows> = { clay, lightShadow, naksh
 /** how wide and deep a head is against its height, and how far a recipe's own head may leave that */
 const HEAD: Record<BodyStyle, readonly [w: number, d: number, own: number]> = { lightShadow: [0.74, 0.88, 0.25], retro3d: [0.72, 0.86, 0.3], halftoneComic: [0.73, 0.85, 0.35], clay: [0.88, 0.9, 0.6], nakshiKantha: [0.86, 0.86, 0.5], rubberHose: [0.96, 0.94, 0.7], notebookDoodle: [0.96, 0.92, 0.7] };
 const REAL: ReadonlySet<BodyStyle> = new Set(["lightShadow", "retro3d", "halftoneComic"]);
-export const isRealStyle = (s: BodyStyle) => REAL.has(s);
 
 /** how many heads tall this person is in the style: the row's, a little more or less for what they are and what was asked */
 export function headsFor(style: BodyStyle, r: Pick<Recipe, "heads">, who: Who): number {

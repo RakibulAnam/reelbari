@@ -1,6 +1,5 @@
 // Six small invented scenes for the planned camera, shared by check-overlap, check-framing and check-camera. The people come from a
 // frozen reel; what they say and do is made up here.
-import { readFileSync } from "node:fs";
 import "../src/remotion/stage/styles";
 import { SETUPS } from "../src/lib/studio/shots/setups";
 import { computeTimelineMeta } from "../src/remotion/meta";
@@ -9,6 +8,7 @@ import type { CamView } from "../src/remotion/stage/cam";
 import { ensureStaging } from "../src/remotion/stage/direct";
 import { shotFrame, type ShotFrame } from "../src/remotion/stage/shotframe";
 import { artStyle } from "../src/remotion/stage/styles/registry";
+import { story } from "./fixtures/reels";
 
 type Who = "maya" | "oscar" | "mr-lund";
 type One = { name: string; place: "room" | "outdoor"; recipe: string; pieces?: unknown[]; say: [Who, string]; frame: Who[]; actors: Partial<Record<Who, Record<string, unknown>[]>> };
@@ -23,7 +23,7 @@ export const LENS_SCENES: One[] = [
 ];
 export const LENS_ANGLES = ["wide-front", "two-three", "two-profile", "two-low", "top"] as const;
 export function lensReel(style: string, setups: readonly string[] = LENS_ANGLES, move?: CamView["move"], list = LENS_SCENES): SceneTimeline {
-  const base = JSON.parse(readFileSync("scripts/fixtures/oldreels/comic-office-drop.timeline.json", "utf8")), sc = base.scenes[0], all = list.flatMap((s) => setups.map((id) => ({ s, d: SETUPS.find((q) => q.id === id)! })));
+  const base = story("comic-office-drop"), sc = base.scenes[0], all = list.flatMap((s) => setups.map((id) => ({ s, d: SETUPS.find((q) => q.id === id)! })));
   return ensureStaging(SceneTimelineSchema.parse({ ...base, gen: 2, template: style, title: "The umbrella", scenes: all.map(({ s }, i) => ({ ...sc, id: `l${i}`, headline: s.say[1], voiceover: s.say[1], speaker: s.say[0], durationSec: 3 })),
     staging: { ...base.staging, sets: list.map((s) => ({ place: s.place, light: "day", wall: "#cfd8e3", floor: "#9aa3ad", backdrop: s.place === "outdoor" ? "village" : "none", pieces: s.pieces ?? [], recipe: { id: s.recipe, time: 12, condition: "lived_in", crowd: "few" } })),
       shots: all.map(({ s, d }) => ({ set: list.indexOf(s), say: s.say[0], cam: [{ t: 0, size: "two", lens: { setup: d.id, why: "talk", frame: s.frame, yaw: d.yaw, pitch: d.pitch, fov: d.fov, share: d.share[1], ...(move ? { move } : {}) } }], actors: s.actors })) } })) as SceneTimeline;

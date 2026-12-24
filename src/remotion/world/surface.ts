@@ -130,7 +130,3 @@ export function along(s: WorldSurface, u0: number, t: number): P3 {
   if (s.kind === "rope" && Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) * 0.35) { const len = Math.abs(b[1] - a[1]) || 1, low = clamp((Math.max(a[1], b[1]) - y) / len, 0, 1); return [x + (s.A ?? 0.12) * low * Math.sin(Math.sqrt(G / len) * t + phase(s) * TAU), y, 0]; }
   return [x, heightAt(s, x, 0, t), 0];
 }
-/** a long thing on the water follows the mean of its bow, its middle and its stern: height, and how far its right end goes down (degrees) */
-export function hullAt(s: WorldSurface, x: number, z: number, length: number, t: number): { y: number; tilt: number } {
-  const h = [-0.42, 0, 0.42].map((k) => heightAt(s, x + k * length, z, t)); return { y: (h[0] + h[1] + h[2]) / 3, tilt: (Math.atan2(h[0] - h[2], 0.84 * length) * 180) / Math.PI };
-}

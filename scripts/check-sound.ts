@@ -193,9 +193,9 @@ for (const id of ["rain", "crickets", "birds", "crowd_murmur", "traffic", "sea",
 
 // ── 7. plans: back-compatible, then a reel that asks for sound ──
 async function plans() {
-  const base = ensureStaging(SAMPLE_TIMELINES.rubberHose ?? Object.values(SAMPLE_TIMELINES)[0]);
-  const old = planReelSound(base);
-  check("plan: an old reel with no sound field gets a disabled mix (nothing new plays)", !old.mix.enabled && old.refs.length === 0);
+  const full = ensureStaging(SAMPLE_TIMELINES.rubberHose), base = { ...full, staging: { ...(full.staging as Staging), sound: undefined } } as typeof full;
+  const silent = planReelSound(base);
+  check("plan: a staging that asks for no sound gets a disabled mix", !silent.mix.enabled && silent.refs.length === 0);
   const st = base.staging as Staging;
   const shots = st.shots.map((s, i) => (i === 0 ? { ...s, shakes: [0.5], fx: [{ t: 0.3, text: "ঠক ঠক!", at: st.sets[0].pieces[0]?.id ?? "door" }] } : s));
   const tl = { ...base, staging: { ...st, shots, sound: { mix: "normal" as const }, tone: { preset: "comic" as const, register: "comic" as const, intensity: 1 as const, cap: { people: 1 as const, creatures: 1 as const, objects: 1 as const } } } };
@@ -215,7 +215,7 @@ async function plans() {
   const sad = planReelSound({ ...tl, staging: { ...tl.staging, sound: { mix: "normal", music: "sad" } } } as typeof base);
   check("plan: a named mood wins", sad.mix.music?.ref.mood === "sad");
   const forced = planReelSound(base, { force: true });
-  check("plan: force opts an old reel in", forced.mix.enabled && forced.refs.length > 0);
+  check("plan: force gives it sound all the same", forced.mix.enabled && forced.refs.length > 0);
   const off = planReelSound({ ...tl, sfx: false } as typeof base);
   check("plan: sfx off leaves no contact palette", off.refs.every((r) => r.kind !== "sfx"));
   // speech: a scene with a voice is ducked under

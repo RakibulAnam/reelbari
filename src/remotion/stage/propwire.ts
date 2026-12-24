@@ -1,4 +1,4 @@
-import { packPropFor } from "../packs/props";
+import { packsOf } from "../late";
 import type { Thing } from "../schema";
 import { hasMoves } from "../prop/moving";
 import { propDef, propFor, readState, type PropPlan, type PropState } from "../prop";
@@ -12,7 +12,7 @@ import { BASE, FLOOR, type Layout } from "./catalog";
  *
  * This file is the pure half: the plan of a thing (cached, so a frame never rebuilds a prop it already built), the
  * prop state a piece's parameters ask for at this moment, the prop's size on the stage, and where its sockets are in
- * stage px. Nothing here throws; a thing without `prop` (every older reel's) gives null and is drawn as before.
+ * stage px. Nothing here throws; a thing without `prop` gives null and is drawn as before.
  */
 
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -32,7 +32,7 @@ export function planOfThing(th: Thing | undefined | null, style: string, state?:
     let plan = propFor(ref.words, o);
     // a pack prop (a court's gavel, a tea picker's basket, an Edo lantern) is drawn by the catalogue builder it is
     // based on; the catalogue's own words always win, so this only reaches words the catalogue does not know
-    if (plan?.matched === "fallback") { try { plan = packPropFor(ref.words, o); } catch { /* keep the catalogue's answer */ } }
+    if (plan?.matched === "fallback") { try { plan = packsOf()?.packPropFor(ref.words, o) ?? plan; } catch { /* keep the catalogue's answer */ } }
     if (!plan || plan.matched === "fallback" || !Array.isArray(plan.prims) || !plan.prims.length) return null;
     // a long reel asks for a few hundred states at most; a runaway cache is cleared rather than grown
     if (cache.size > 600) cache.clear();

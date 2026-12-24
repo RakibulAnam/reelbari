@@ -4,7 +4,7 @@
  *  - the solver's clocks: a replay at speed 1 is the very same frames, slow motion ends on the moment, a rewind runs
  *    back, a freeze holds; a variant re-stages only what it varies and keeps the source's seed; a branch undoes ending A;
  *  - a stitched take's camera drift is continuous across every seam, and its seams fit inside the shots' own frames;
- *  - old reels: an empty plan, the same transitions and the same total timing;
+ *  - reels with no link or stitch: an empty plan, the same transitions and the same total timing;
  *  - the real stage draws every mode in every 2D style (server markup), the replay's markup equal to the source's;
  *  - PIXELS (renderStill): a replay re-rendered from the source's seedKey matches the source pixel for pixel, and a
  *    stills sheet of every mode is written to test-videos/edit/ (skip both with --fast).
@@ -154,15 +154,15 @@ const plan = planEdits(tl, meta.sceneFrames, tl.fps);
   ok([10, 11, 12, 13, 14].every((i) => tx[i] === null), "a stitched seam's generic wipe is left to the edit layer");
 }
 
-// ───────────── old reels: nothing changes ─────────────
+// ───────────── reels with no link: nothing changes ─────────────
 {
-  const olds: SceneTimeline[] = [...Object.values(SAMPLE_TIMELINES as Record<string, SceneTimeline>)];
+  const plains: SceneTimeline[] = [...Object.values(SAMPLE_TIMELINES as Record<string, SceneTimeline>)];
   for (const f of ["ghost-story.json", "money-tree-story.json", "padma-explainer.json"]) {
     const t = safe(() => SceneTimelineSchema.parse(JSON.parse(fs.readFileSync(path.join("scripts/fixtures", f), "utf8"))));
-    if (!(t instanceof Error)) olds.push(t);
+    if (!(t instanceof Error)) plains.push(t);
   }
   let empty = true, same = true;
-  for (const t of olds) {
+  for (const t of plains) {
     const e = ensureStaging(t);
     const m = computeTimelineMeta(e, null);
     const p = planEdits(e, m.sceneFrames, e.fps);
@@ -170,8 +170,8 @@ const plan = planEdits(tl, meta.sceneFrames, tl.fps);
     const plans = e.scenes.map((_, i) => transitionInto(e.staging as Staging, i, e.fps, m.sceneFrames));
     if (withoutStitched(plans, p) !== plans) same = false;
   }
-  ok(olds.length >= 3 && empty, `old reels get an empty edit plan (${olds.length} reels)`);
-  ok(same, "old reels keep their very transition plans");
+  ok(plains.length >= 3 && empty, `reels with no link get an empty edit plan (${plains.length} reels)`);
+  ok(same, "and keep their very transition plans");
   // linking shots never changes the reel's length or any shot's frames
   const unlinked = { ...tl, staging: { ...st, shots: st.shots.map((s) => ({ ...s, link: undefined, bridge: undefined })) } } as SceneTimeline;
   const m2 = computeTimelineMeta(unlinked, null);

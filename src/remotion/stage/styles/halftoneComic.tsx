@@ -19,7 +19,7 @@ import { pageOf } from "./halftoneComic/page";
  * blacks, and dots that belong to the paper (halftoneComic/ink.ts). People: people.tsx. Places: world.tsx. Things:
  * solid.tsx. What lies over the picture (panels, sound words, weather): over.tsx.
  */
-/** a set without a composed place (older reels): the same sky, ground and walls, picked by the set's backdrop */
+/** a set without a composed place: the same sky, ground and walls, picked by the set's backdrop */
 const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
   const L = placeLight({ mods: { hour: night ? 22 : plan.light === "evening" ? 18.2 : 12, weather: "clear" } } as Parameters<typeof placeLight>[0]), out = plan.place === "outdoor", town = plan.backdrop === "city" || plan.backdrop === "market";
   const u = (v: number, x: number, y: number, o?: PartUse["o"]): PartUse => ({ part: "", x, y, s: 1, v, w: 1500, o }), c = { frame, L, uid, mods: { season: "sharat" }, pal: { wall: "#ffd27a" }, c: (q: string) => q, lw: 0, ink: INK } as unknown as Ctx;

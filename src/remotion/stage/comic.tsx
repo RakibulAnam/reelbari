@@ -49,7 +49,7 @@ export function readContacts(raw: unknown): Contact[] {
 
 /**
  * The contacts of a play state: the bus's (`pl.contacts`) and any hand-written on the shot, apart, so the stage can
- * choose (an old reel's actions make bus contacts too, and an old reel must draw as it always did).
+ * choose.
  * What the bus adds by itself keeps to the moment: a shot whose story prints a sound word gets no second one, a tender or
  * a grave reel gets no stars and no words, and in a ghost story a thing that falls is a fright, not a joke. What was
  * written on the shot by hand is drawn as written.

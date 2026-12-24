@@ -17,4 +17,3 @@ export async function gate<T>(name: string, limit: number, fn: () => Promise<T>)
   g.running++;
   try { return await fn(); } finally { g.running--; g.queue.shift()?.(); }
 }
-export const gateDepth = (name: string) => { const g = gates.get(name); return g ? { running: g.running, waiting: g.queue.length } : { running: 0, waiting: 0 }; };

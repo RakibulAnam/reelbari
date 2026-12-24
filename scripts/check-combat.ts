@@ -127,7 +127,7 @@ const CELLS: Cell[] = [
   ok(busOk, "every hit and fall lands on the contact bus on the frame it plays");
   ok(!bad && drawn === CELLS.length * 5, `the 2D stage draws every moment of every fight${bad ? `: ${bad}` : ""}`);
   ok(applyPatch(CELLS[0].patch as never, null) === CELLS[0].patch as never && applyPatch({ cam: [{ t: 0, size: "wide" }] }, { notes: [] }).cam.length === 1, "applyPatch: no patch, no change");
-  { // a new reel: the plan's camera becomes things to be seen, and the shot's own keys stay
+  { // the plan's camera becomes things to be seen, and the shot's own keys stay
     const had = { cam: [{ t: 0, size: "wide" }], actors: { a: [], b: [] } } as never as Parameters<typeof applyPatch>[0], hints: PatchHint[] = [], out = applyPatch(had, { notes: [], cam: [{ t: 0, size: "wide" }, { t: 0.4, size: "close", on: "a", move: "punch_in" }, { t: 0.6, size: "medium", on: "b" }] } as never, { hints, scene: 2 });
     ok(JSON.stringify(out.cam) === JSON.stringify(had.cam) && hints.length === 2 && hints.every((h) => h.scene === 2 && h.t1 > h.t0) && hints[0].who === "a" && hints[0].t1 === 0.6 && hints[1].who === "b", `applyPatch: a new reel gets hints and no camera key (${JSON.stringify(hints)})`);
   }

@@ -1,28 +1,24 @@
 import { worldOf } from "../world";
 import { z } from "zod";
 import type { SceneTimeline } from "../../remotion/schema";
-import { parseMove, type CamMoveKind } from "../../remotion/stage/camera2";
 import { hash32 } from "../../remotion/stage/seed";
 import { readTone } from "../../remotion/stage/tone";
 import { PAINT_MEDIA, TONE_PRESETS, WRITE_MEDIA, type CastRecord, type CurveKey, type Keyed, type Paint, type Register, type SoundPlan, type Staging, type Tone, type TonePreset, type Write } from "../../remotion/stage/types";
-import { readTransition, type TransitionKind } from "../../remotion/transitions/plan";
 import { castVoices, type CastInput } from "../voice/cast";
 import { presetFor, readPresetId, PRESET_IDS } from "../voice/presets";
 import { arr, num, str } from "./ask";
 import type { Brief, BriefScene } from "./brief";
-import type { CameraContext, Framing } from "./camera";
 import { roleFor, type PersonRaw } from "./kit3";
 
 /**
  * The Phase 1 kit, directed (MASTER §6 items 10–14): the reel-wide and per-shot choices the new engine layers read —
- * the tone, the reel's seed, the hour and its change, the weather's strength, camera moves and transitions, words
+ * the tone, the reel's seed, the hour and its change, the weather's strength, words
  * written and pictures painted in the world, the sound plan and a voice preset for everybody who speaks.
  *
  * Every choice has two sources: what a studio role wrote (the Supervisor, the Director, the Cameraman), put right
  * here; and a code fallback read from the script's own words, so a reel gets these even when no model answered.
- * Nothing is sprinkled: an hour, a write or a paint is only ever given to a shot whose words ask for it, and moves
- * and transitions keep to a budget with variety rules (most framings and most cuts stay plain, so the few that
- * move are felt). The stage validator (contract.ts) still checks every value afterwards.
+ * Nothing is sprinkled: an hour, a write or a paint is only ever given to a shot whose words ask for it.
+ * The stage validator (contract.ts) still checks every value afterwards.
  *
  * Pure and lenient: nothing here throws on a bad answer, and nothing here calls a model.
  */
@@ -321,145 +317,9 @@ export function castFor(t: SceneTimeline, brief: Brief, ai: { id?: string; voice
   return { cast, notes, source: fromAi > 0 ? "ai" : "code" };
 }
 
-// ───────────── camera moves ─────────────
-/** the move words the Cameraman is offered (06 §3.1); the rest of the kit's moves are kept for the director's own hand */
-export const MOVE_GUIDE = "push | pull | creep (a slow push while a moment holds) | punch (a quick push in on a punch line) | crash:<id> (a fast comic zoom onto a face) | pan:<id> (swing to that person) | whip:<id> (a very fast pan to them) | rack:<id> (focus shifts to them) | crane_up | crane_down | orbit | handheld (unease) | dutch (a tilted frame: only for something wrong or scary)";
-/** moves that the stages draw themselves (the rest are a post transform that may crop an edge caption, so they are rationed) */
-const STAGE_MOVES = new Set<CamMoveKind>(["push", "pull", "creep", "punch", "crash", "pan", "whip", "rack", "truck", "crane", "orbit", "static"]);
-const ZOOMS = new Set<CamMoveKind>(["push", "pull", "creep", "punch"]);
+// ───────────── what the camera is told of the tone ─────────────
 /** `format`: the reel's format (src/lib/formats), whose shot grammar the Cameraman is told */
 export type CamStyle = { register: Register; preset: TonePreset; format?: string };
-const uneasy = (s: CamStyle) => s.register === "tense" || s.preset === "spooky_comic" || s.preset === "adventure" || s.preset === "stylised";
-
-/** the moves the code gives a reel nobody else moved: an opening wide held still or opening out, a small punch on the payoff close-up */
-function codeMoves(ctx: CameraContext, camera: Framing[][], s: CamStyle): (string | undefined)[][] {
-  let crashes = 0;
-  return camera.map((list, i) => {
-    const c = ctx[i];
-    return list.map((f, k): string | undefined => {
-      const last = k === list.length - 1;
-      // an opening wide holds still (or opens out a touch): the place is read, never crept in on
-      if (k === 0 && f.shot === "wide" && (c.newPlace || i === 0)) return i % 2 ? "pull@0.08" : undefined;
-      // a punch only on the payoff's own close-up; a medium leans in gently
-      if (last && c.beat === "payoff" && f.shot === "close") return s.register === "comic" ? "punch@0.15" : "creep";
-      if (last && c.beat === "payoff" && f.shot === "medium") return "creep@0.05";
-      // a crash zoom only onto a close the camera already has (a crash makes a close-up of whatever it lands on)
-      if (c.beat === "turn" && (c.emotion === "shock" || c.emotion === "angry") && f.on && c.onStage.includes(f.on) && (f.shot === "close" || f.shot === "medium")) {
-        if (s.register === "comic" && crashes < 2 && f.shot === "close") { crashes++; return `crash:${f.on}`; }
-        return "push@0.1";
-      }
-      if (f.shot === "insert") return "creep";
-      if (uneasy(s) && (c.emotion === "nervous" || c.emotion === "shock") && k === 0 && i % 3 === 1) return "handheld@1";
-      return undefined;
-    });
-  });
-}
-
-/**
- * Camera moves on the framings: the Cameraman's own where they read and fit (`given[i][k]` lines up with
- * `camera[i][k]`), else the code's. The variety rules: at most two moving framings a shot and about half of all
- * framings; never the same move opening two shots in a row; a crash zoom at most twice a reel and never twice
- * running; a pan or whip only onto somebody on stage; tilts and pans with nobody to go to become a creep (they
- * would be a post move that can crop an edge caption); dutch and handheld only where the tone is uneasy (dutch
- * once a reel, held to 5°, handheld at most twice).
- */
-export function directMoves(ctx: CameraContext, camera: Framing[][], given: (string | undefined)[][] | null, s: CamStyle): { camera: (Framing & { move?: string })[][]; source: "ai" | "code" } {
-  const anyAi = !!given?.some((l) => l?.some((m) => parseMove(m)));
-  const want = anyAi ? given! : codeMoves(ctx, camera, s);
-  let total = 0, moving = 0, crashes = 0, dutch = 0, handheld = 0, shakes = 0;
-  let prevFirst = "", prevCrash = -9;
-  const allFramings = camera.reduce((n, l) => n + l.length, 0);
-  const cap = Math.max(1, Math.ceil(allFramings * 0.5));
-  const out = camera.map((list, i) => {
-    const c = ctx[i];
-    let inShot = 0;
-    return list.map((f, k): Framing & { move?: string } => {
-      total++;
-      const raw = want[i]?.[k];
-      let spec = parseMove(raw);
-      if (!spec || spec.kind === "static") return { ...f };
-      // a target must be on stage; a pan, truck or tilt with nobody to go to is a creep instead
-      if (spec.to && !c.onStage.includes(spec.to.toLowerCase())) spec = { ...spec, to: undefined };
-      if ((spec.kind === "pan" || spec.kind === "truck" || spec.kind === "tilt") && !spec.to) spec = { kind: "creep" };
-      if ((spec.kind === "whip" || spec.kind === "rack" || spec.kind === "crash") && !spec.to) spec = spec.kind === "crash" ? { kind: "punch" } : { kind: "creep" };
-      if (f.shot === "insert" && !ZOOMS.has(spec.kind)) spec = { kind: "creep" };
-      // rationed: post-only moves and the loud ones
-      if (spec.kind === "dutch") { if (!uneasy(s) || dutch >= 1) return { ...f }; dutch++; spec = { kind: "dutch", amount: Math.min(5, Math.abs(spec.amount ?? 4)) }; }
-      if (spec.kind === "handheld") { if (!uneasy(s) || handheld >= 2) return { ...f }; handheld++; spec = { kind: "handheld", amount: Math.min(1.5, Math.abs(spec.amount ?? 1)) }; }
-      if (spec.kind === "shake") { if (shakes >= 2) return { ...f }; shakes++; }
-      if (!STAGE_MOVES.has(spec.kind) && spec.kind !== "dutch" && spec.kind !== "handheld" && spec.kind !== "shake") return { ...f };
-      // a crash zoom makes a close-up of whatever it lands on: only from a close or a medium, never on a ride
-      if (spec.kind === "crash" && (c.ride || (f.shot !== "close" && f.shot !== "medium"))) spec = { kind: "push", amount: 0.1 };
-      if (spec.kind === "crash") { if (crashes >= 2 || i - prevCrash <= 1) spec = { kind: "push" }; else { crashes++; prevCrash = i; } }
-      // an opening wide is read, not crept in on: it holds still (a pull, opening out, may stay)
-      if (k === 0 && f.shot === "wide" && (c.newPlace || i === 0) && (spec.kind === "creep" || spec.kind === "push" || spec.kind === "punch")) return { ...f };
-      // variety: two moving framings a shot at most, about half the reel, and never the same opening move twice running
-      if (inShot >= 2 || moving >= cap) return { ...f };
-      if (k === 0 && spec.kind === prevFirst) return { ...f };
-      if (k === 0) prevFirst = spec.kind;
-      inShot++; moving++;
-      const word = `${spec.kind}${spec.dir ? `_${spec.dir}` : ""}${spec.to ? `:${spec.to.toLowerCase()}` : ""}${spec.amount !== undefined ? `@${+spec.amount.toFixed(2)}` : ""}`;
-      return { ...f, move: word };
-    }).map((f, k) => { if (k === 0 && !f.move) prevFirst = ""; return f; });
-  });
-  void total;
-  return { camera: out, source: anyAi ? "ai" : "code" };
-}
-
-// ───────────── transitions ─────────────
-export const TRANSITION_GUIDE = "cut (most shots) | dissolve (time passes, a memory) | dip (a jump in time, a new day, a fade through black) | whip (an energetic jump to another place) | smash (a hard cut on a punch line) | iris (a cartoon close on the very last shot) | page (a storybook turn) | glitch (something technological goes wrong)";
-const SKIP = /\b(?:later|next day|next morning|the following|years? (?:later|pass)|months? later|meanwhile|one day)\b|পরদিন|পরের দিন|পরে|বছর পর|এদিকে|একদিন|সেদিন/i;
-const MEMORY = /\b(?:flashback|remember(?:s|ed)?|memory|memories|dream(?:s|ed|ing)?|imagin(?:es|ed|ing))\b|স্মৃতি|মনে পড়|স্বপ্ন|কল্পনা/i;
-const TECH = /glitch|hack|virus|crash(?:es|ed)? (?:the )?(?:computer|phone|app)|signal|wifi|wi-fi|network|static|হ্যাক|নেটওয়ার্ক/i;
-
-/**
- * The way INTO each shot (index 0 has none): the Cameraman's word where it reads and fits, else the code's. Most
- * cuts stay plain: at most one shot in three gets a transition, never the same kind twice running; a smash cut is
- * for a punch line (at most two), glitch only where something technological fails, page only in a gentle reel,
- * iris only on the last shot; a dissolve or a dip where the words skip time or remember.
- */
-export function directTransitions(ctx: CameraContext, given: (string | undefined)[] | null, s: CamStyle): { list: (string | undefined)[]; source: "ai" | "code" } {
-  const n = ctx.length;
-  const budget = Math.max(1, Math.floor(n / 3));
-  const anyAi = !!given?.some((w) => { const r = readTransition(w); return !!r && r.kind !== "cut"; });
-  let used = 0, smashes = 0, prev: TransitionKind | "" = "", placeChanges = 0;
-  const list: (string | undefined)[] = [];
-  for (let i = 0; i < n; i++) {
-    if (i === 0) { list.push(undefined); continue; }
-    const c = ctx[i];
-    const words = `${c.seen ?? ""} ${c.line ?? ""}`;
-    if (c.newPlace) placeChanges++;
-    let kind: TransitionKind | undefined;
-    let sec: number | undefined;
-    if (anyAi) {
-      const r = readTransition(given?.[i]);
-      if (r && r.kind !== "cut") { kind = r.kind; sec = r.sec; }
-    } else {
-      if (MEMORY.test(words)) kind = "dissolve";
-      else if (SKIP.test(words)) kind = s.register === "comic" ? "dip" : "dissolve";
-      else if (c.newPlace) kind = s.register === "comic" ? (placeChanges % 2 ? "whip" : undefined) : s.register === "warm" ? "dissolve" : s.register === "grave" ? "dip" : undefined;
-      else if (c.beat === "payoff" && c.emotion === "shock" && s.register === "comic") kind = "smash";
-      if (kind === "dissolve") sec = 0.5;
-    }
-    if (kind) {
-      // the rules
-      if (kind === "glitch" && !TECH.test(words)) kind = s.register === "tense" ? "smash" : undefined;
-      if (kind === "page" && s.preset !== "gentle") kind = "dissolve";
-      if (kind === "iris" && i !== n - 1) kind = undefined;
-      if (kind === "smash" && smashes >= 2) kind = undefined;
-      if (kind === "match" && !c.newPlace) kind = "dissolve";
-      if (kind && kind === prev) kind = undefined;
-      if (kind && used >= budget) kind = undefined;
-    }
-    if (kind) {
-      used++; if (kind === "smash") smashes++;
-      prev = kind;
-      list.push(sec !== undefined && Number.isFinite(sec) ? `${kind}@${clampN(sec, 0.2, 1.2)}` : kind);
-    } else { prev = ""; list.push(undefined); }
-  }
-  return { list, source: anyAi ? "ai" : "code" };
-}
-
 /** what the staging's tone says the camera and the cuts may do */
 export function camStyleOf(st: Pick<Staging, "tone"> | undefined): CamStyle {
   const t = st?.tone;

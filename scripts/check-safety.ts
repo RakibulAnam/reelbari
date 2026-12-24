@@ -19,7 +19,7 @@ import type { Shot, Staging } from "../src/remotion/stage/types";
 import { applySafety, checkAdvice, checkCulture, checkEffects, checkFlags, checkMinor, checkPeople, checkSacred, checkSignage, checkTone, runSafety, type SafetyResult } from "../src/lib/safety";
 import { analyseFrames } from "../src/lib/safety/flashes";
 import { fictional } from "../src/lib/safety/match";
-import { fixtures } from "./stage-golden";
+import { fixtures } from "./fixtures/reels";
 import { ffmpegTools, lintFlashes } from "./lint-flashes";
 
 let failed = 0, passed = 0;
@@ -284,7 +284,7 @@ section("tone and intensity");
   const illegal = run(checkTone, withStaging(reel([{}]), staging([{}], { tone: { preset: "comic", register: "comic", intensity: 3, cap: { people: 3, creatures: 3, objects: 3 } } as never })));
   ok(st(illegal).tone?.intensity === 2 && illegal.repairs.length >= 1, "an illegal tone cell is brought down (comic tops out at 2)");
   const plain = run(checkTone, withStaging(reel([{}], { characters: [{ id: "ro" }, { id: "boss" }] }), staging([{ actions: [{ t: 0.2, kind: "hit", who: "ro", to: "boss" }] }])));
-  ok(plain.repairs.length === 0, "an old reel with no tone keeps its slapstick (comic × 1)");
+  ok(plain.repairs.length === 0, "a reel with no tone keeps its slapstick (comic × 1)");
 }
 
 // ───────────── flashes in the staging (rules 23–25) ─────────────
@@ -341,8 +341,8 @@ section("the chain");
   ok(r.timeline.staging === r.staging, "the timeline's staging is the repaired staging");
   const a = applySafety(tl);
   ok(a.notes.length > 0 && a.timeline !== tl, "applySafety returns the repaired timeline and the notes");
-  const src = readFileSync(path.join(process.cwd(), "src/lib/studio/index.ts"), "utf8");
-  ok(/import \{ applySafety \} from "\.\.\/safety"/.test(src) && /applySafety\(\{ \.\.\.staged/.test(src), "runStudio runs the safety validators as its last step");
+  const src = readFileSync(path.join(process.cwd(), "src/lib/studio/finish.ts"), "utf8"), whole = readFileSync(path.join(process.cwd(), "src/lib/studio/index.ts"), "utf8");
+  ok(/applySafety\(t0\)/.test(src) && /applySafety\(filmed\)/.test(src) && /const safe = film\(/.test(whole), "runStudio runs the safety validators as its last step, before the camera and after it");
 }
 
 // ───────────── the flash analyser ─────────────

@@ -1,4 +1,4 @@
-import { hash32, rand } from "../../stage/seed";
+import { rand } from "../../stage/seed";
 import { pickSkin } from "./skin";
 import { readFigure, UPPER_DEFAULTS, type Acc, type Age, type Build, type DrapeKind, type Facial, type Figure, type Gait, type HairKind, type HeadWear, type Height, type Lower, type Upper } from "./types";
 
@@ -132,5 +132,3 @@ export function composeFigure(h: FigureHints = {}, seed = 1): Figure {
 }
 const composeFigureFallback = (): Figure => readFigure({})!;
 
-/** a short seed from any key (a character id, a reel id) */
-export const figureSeed = (key: string | number) => (typeof key === "number" && Number.isFinite(key) ? Math.floor(key) : hash32(String(key)));

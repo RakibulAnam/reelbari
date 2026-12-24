@@ -13,7 +13,7 @@ import { INNER_SLOT, InnerView, innerFrame, innerSpecOf, type InnerSpec } from "
 /**
  * The feed layer of one shot: a comic page, a CCTV console or a split screen in place of the shot's picture; a
  * show's graphics over it; feeds on its screens. A shot that asks for none of these gets its picture back
- * untouched (no wrapper at all), so every older reel's element tree is exactly what it was.
+ * untouched (no wrapper at all).
  *
  * Wiring (MainVideo's `draw`): put it inside CamPost around the stage, so a feed on the wall TV moves with any
  * camera post move:  <CamPost …><FeedShot timeline={tl} index={index} durationInFrames={duration} from={starts[index]}><Scene … /></FeedShot></CamPost>

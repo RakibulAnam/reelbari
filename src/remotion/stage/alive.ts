@@ -9,16 +9,8 @@ import type { Mood, Pose } from "./rig";
  * Every layer is a seeded draw from the shot's seed (seed.ts) and the actor's id, in closed form: the value at a
  * frame depends on that frame alone, never on the frames before it, so any frame renders the same on its own and a
  * replay of a shot (same seedKey) blinks at the same moments.
- *
- * A reel written before contract v2 keeps the stage's old fixed blink and play.ts's breath only: these layers run
- * when the reel carries a seed (`staging.seed`) or the shot names its own (`seedKey`, `link`), so an old reel
- * renders exactly as it did.
  */
 
-/** does this shot run the seeded alive layers? (old reels: no, they keep their old blink) */
-export function aliveOn(staging: { seed?: unknown } | null | undefined, shot: { seedKey?: unknown; link?: unknown } | null | undefined): boolean {
-  return (typeof staging?.seed === "number" && Number.isFinite(staging.seed)) || (typeof shot?.seedKey === "string" && !!shot.seedKey) || (!!shot?.link && typeof shot.link === "object");
-}
 
 const fin = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 

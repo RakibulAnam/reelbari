@@ -6,7 +6,7 @@ import { turned } from "../../recipe/math";
 import { machineOf } from "./index";
 
 /**
- * A TOLD RIDE AS A REAL VEHICLE (new reels, styles with a lens): the carrier of `shot.travel` is a machine that stands in the middle
+ * A TOLD RIDE AS A REAL VEHICLE (styles with a lens): the carrier of `shot.travel` is a machine that stands in the middle
  * of the room while the road runs under it, so it can be seen from the front, from three quarters and from behind, and whoever is on
  * it sits in its seats from every side.
  */

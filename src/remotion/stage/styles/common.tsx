@@ -107,10 +107,10 @@ export type ArtStyle = {
   nightfall?: (frame: number, uid: string) => React.ReactNode;
   /** its cuts are hard: no flash of white when the hook ends */
   hardCut?: boolean;
-  /** something round every picture (the hem of a quilt), 1080 x 1920, drawn over the stage and under the words; `more`: only in a new reel, for a border that acts along */
+  /** something round every picture (the hem of a quilt), 1080 x 1920, drawn over the stage and under the words; `more`: for a border that acts along */
   frame?: (dark: boolean, more?: { frame: number; scene: number; own: unknown; faces: FaceBox[] }) => React.ReactNode;
 
-  // ── what a style may add for the new directors (reels with gen 2). All optional; missing = as before ──
+  // ── what a style may add for the directors. All optional ──
   /** what of the world this style draws in its own hand; the rest comes from styles/matter.tsx, plain */
   draws?: { medium?: MediumKind[]; surface?: WorldSurface["kind"][]; force?: Force["kind"][] };
   /** water, waves, fire, dust in the style's own hand, one layer at a time; null: nothing here. `to` puts a room point on the picture */
@@ -131,7 +131,7 @@ export type ArtStyle = {
 export type MatterProps = { /** only what hangs in it (light, bubbles, drops, wind of a fall): the water itself is modelled */ thin?: boolean; now: WorldNow; layer: "back" | "mid" | "front"; to: (p: P3) => Seen; pal: string[]; q: Quality; uid: string };
 
 /** one frame's own page: where the faces are on it (the bubble and the marks go by them), and how it is drawn; `one` draws an actor seen at `zoom` */
-export type StylePage = { at: (sf: ShotFrame, durationInFrames: number, fps: number, /** only in a new reel */ more?: { cam: Solved; own: unknown; q: Quality }) => { faces: FaceBox[]; /** the top of the head the caption stands over */ crown?: number; /** a whole picture of its own (panels, sewn fields, a drawn map): each actor at its own origin and size, more than once if the page shows them so */ actors?: { who: string; x: number; y: number; k: number; frame?: number }[]; draw: (one: (a: ActorNow, zoom: number) => React.ReactNode, uid: string) => React.ReactNode } | null };
+export type StylePage = { at: (sf: ShotFrame, durationInFrames: number, fps: number,  more?: { cam: Solved; own: unknown; q: Quality }) => { faces: FaceBox[]; /** the top of the head the caption stands over */ crown?: number; /** a whole picture of its own (panels, sewn fields, a drawn map): each actor at its own origin and size, more than once if the page shows them so */ actors?: { who: string; x: number; y: number; k: number; frame?: number }[]; draw: (one: (a: ActorNow, zoom: number) => React.ReactNode, uid: string) => React.ReactNode } | null };
 
 const DOWN = ["fill", "stroke", "strokeWidth", "strokeLinecap", "strokeLinejoin"] as const;
 /** a drawing with every group's colours handed down to its shapes, so a pen that reads each shape's own fill sees them */

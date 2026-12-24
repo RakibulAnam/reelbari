@@ -8,7 +8,7 @@ import { StageScene } from "./stage/Stage";
 import { loadStyle } from "./stage/styles/lazy";
 import { scene3D } from "./stage3d/lazy";
 import { isThreeD } from "./looks";
-import { ScreenLayer } from "./screen/ScreenLayer";
+import { screensOf } from "./late";
 import { computeTimelineMeta } from "./utils";
 import { heldPicture } from "./stage/heldpicture";
 import { atStep, useQuality } from "./stage/quality";
@@ -75,7 +75,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
   // With the sound layer playing, the contact bus already sounds every acted hit, fall and slam. An old AI cue
   // (scene.sounds) that lands within a few frames of such a contact in the same shot would make the hit sound twice, so
   // it is skipped. (A cue on a written sound word is kept: SoundLayer leaves that word's generic effect out instead.)
-  // Reels without a mix keep every cue, exactly as before.
+  // Reels without a mix keep every cue.
   const contactFrames = useMemo(() => {
     if (!mix) return null;
     try {
@@ -98,7 +98,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
     const st = tl.staging as Staging | undefined;
     // a first-person shot is the POV person's hands, not the stage (any art style; a 3D style borrows the flat pen)
     const fp = tl === timeline ? fpPlans[index] : st?.shots?.[index]?.fp ? fpPlanOf(tl, index, duration / (tl.fps || 30)) : null;
-    if (fp && PARTS.fp) return <PARTS.fp plan={fp} scene={scene} template={tl.template} durationInFrames={duration} gen={tl.gen} />;
+    if (fp && PARTS.fp) return <PARTS.fp plan={fp} scene={scene} template={tl.template} durationInFrames={duration} />;
     const shot = st?.shots?.[index], seed = shotSeed(st, index), lang = tl.language === "en" ? "en" : "bn";
     // Phase 5, each layer only for a shot that asks for it (otherwise it hands its children back untouched):
     //  KitFrame   a made-up app the shot holds (full screen, in a hand, over a shoulder, a card), the stage behind it
@@ -122,7 +122,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
         {isThreeD(tl.template) ? <ScreenSpaceLayers shot={shot} scene={scene} staging={st} index={index} durationInFrames={duration} fps={tl.fps} template={tl.template} lang={lang} /> : null}
         {/* a close-up of a phone / laptop / TV screen the story cuts to */}
         {/* (not over a shot that is a screen already: a CCTV console, a comic page or split panels fill the frame) */}
-        {shot && ((shot as { cctv?: unknown }).cctv || (shot as { comic?: unknown }).comic || shot.panels) ? null : <ScreenLayer scene={scene} timeline={tl} durationInFrames={duration} />}
+        {shot && ((shot as { cctv?: unknown }).cctv || (shot as { comic?: unknown }).comic || shot.panels) ? null : <Screen scene={scene} timeline={tl} durationInFrames={duration} />}
         {/* explainer visuals (numbers, charts, timelines…) sit over the stage */}
         {/* a shot with its own map or chart overlay shows that instead: both fill the upper half of the frame */}
         {Array.isArray(shot?.overlay) && shot.overlay.some((o) => o && (o.kind === "map" || o.kind === "chart")) || !PARTS.visual ? null : <PARTS.visual scene={scene} timeline={tl} durationInFrames={duration} />}
@@ -175,6 +175,8 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
 /** on a weak phone: the picture stands for two or three frames, the voices and the sounds beside it go on */
 const Hold: React.FC<{ frames: number[]; children: React.ReactNode }> = ({ frames, children }) => { const f = useCurrentFrame(); return <Freeze frame={frames[Math.max(0, Math.min(frames.length - 1, f))] ?? f}>{children}</Freeze>; };
 
+/** a close-up of a screen, when the scene has one (late.ts) */
+const Screen: React.FC<React.ComponentProps<NonNullable<ReturnType<typeof screensOf>>["ScreenLayer"]>> = (p) => { const L = p.scene.screen ? screensOf()?.ScreenLayer : undefined; return L ? <L {...p} /> : null; };
 /** the pictures within a shot's picture, when the reel has any (parts.ts); else the shot as it is */
 const Feed: NonNullable<typeof PARTS.feed> = (p) => (PARTS.feed ? <PARTS.feed {...p} /> : <>{p.children}</>);
 

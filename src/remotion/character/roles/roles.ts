@@ -206,7 +206,3 @@ export function roleFrame(inst: RoleInstance, sec: number, opts: { fps?: number;
   return { pose, hands, holds, prop, talk, events, mode, wide: mode === "action" && !!inst.action.wide };
 }
 
-/** One line per role for the director's menu: "tea_seller (চা-ওয়ালা মামা): pours tea from a height…". */
-export function roleMenu(group?: "bangla" | "world"): string {
-  return ROLES.filter((r) => !group || r.group === group).map((r) => `${r.id} (${r.name.bn}): ${r.says}`).join("\n");
-}

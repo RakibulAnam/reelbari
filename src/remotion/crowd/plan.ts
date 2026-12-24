@@ -549,8 +549,4 @@ export function crowdAt(plan: CrowdPlan, frame: number, ctx: { fps: number; dur:
   return out;
 }
 
-/** a crowd's total budget for a shot, for the validator and the sheet */
-export function crowdCost(plans: readonly CrowdPlan[]): { members: number; supports: number } {
-  return { members: plans.reduce((s, p) => s + p.members.length, 0), supports: plans.reduce((s, p) => s + p.supports.length, 0) };
-}
 export { placeDecl, surfacesOf };

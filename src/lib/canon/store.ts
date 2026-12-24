@@ -31,29 +31,3 @@ export async function listSeries(user: string): Promise<SeriesDoc[]> {
   } catch { return []; }
 }
 
-export async function getSeries(user: string, id: string): Promise<SeriesDoc | null> {
-  try {
-    const raw = isDemo() ? (await readAll(user))[id] : (await (await createClient()).from("series_docs").select("doc").eq("user_id", user).eq("id", id).maybeSingle()).data?.doc;
-    return raw ? readSeries(raw) : null;
-  } catch { return null; }
-}
-
-/** Saves (creates or replaces) a series; returns the cleaned document that was stored, or null on failure. */
-export async function saveSeries(user: string, doc: unknown, notes: string[] = []): Promise<SeriesDoc | null> {
-  const clean = readSeries(doc, notes);
-  if (!clean) return null;
-  const stored: SeriesDoc = { ...clean, updatedAt: new Date().toISOString() };
-  try {
-    if (isDemo()) {
-      const all = await readAll(user);
-      if (!(stored.id in all) && Object.keys(all).length >= MAX_SERIES) { notes.push(`series: at most ${MAX_SERIES} per user`); return null; }
-      all[stored.id] = stored;
-      await fs.mkdir(DIR, { recursive: true });
-      await fs.writeFile(fileOf(user), JSON.stringify(all, null, 2));
-    } else {
-      const { error } = await (await createClient()).from("series_docs").upsert({ user_id: user, id: stored.id, doc: stored, updated_at: stored.updatedAt });
-      if (error) { notes.push(`series: not saved (${error.message})`); return null; }
-    }
-    return stored;
-  } catch (e) { notes.push(`series: not saved (${e instanceof Error ? e.message : "error"})`); return null; }
-}

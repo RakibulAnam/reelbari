@@ -26,7 +26,7 @@ import {
  * cleaned to the typed shape in types.ts. Like the rest of the validator it repairs rather than rejects: an
  * unknown value falls back to a default or is left out WITH A NOTE, a list over its budget (T8) is cut, a rule
  * (minors, tone, frames) drops what breaks it. Nothing here throws, whatever it is handed.
- * A shot or staging with none of these fields gets nothing added, so every older staging stays exactly as it was.
+ * A shot or staging with none of these fields gets nothing added.
  */
 
 // ───────────── small readers ─────────────
@@ -49,7 +49,7 @@ function pick<T extends string>(all: readonly T[], v: unknown, d?: T): T | undef
   return s && (all as readonly string[]).includes(s) ? (s as T) : d;
 }
 const vec3 = (v: unknown, lim: number): Vec3 | undefined => { if (!Array.isArray(v) || v.length < 2) return undefined; const p = [0, 1, 2].map((i) => clampN(v[i], -lim, lim, 0)); return [p[0], p[1], p[2]]; };
-// ── readers put together from small ones, for the nested blocks of new reels: each gives the typed value, or undefined for what it cannot read ──
+// ── readers put together from small ones, for the nested blocks : each gives the typed value, or undefined for what it cannot read ──
 /** (the phantom part makes a reader fit ONE type exactly: a word missing from a list below is a type error) */
 export type Rd<T> = ((v: unknown) => T | undefined) & { _?: (x: T) => void };
 type Split<S extends string> = S extends `${infer A}|${infer B}` ? A | Split<B> : S;
@@ -112,9 +112,8 @@ const RANGE: Record<string, [number, number]> = {
 };
 const rangeOf = (param: string): [number, number] => RANGE[param] ?? [-10000, 10000];
 /** numbers on a shot that may be fixed or a curve, and on an actor key that may be given as a curve */
-const SHOT_PARAMS = new Set(["timeOfDay", "weatherIntensity", "waterLevel", "push"]);
+const SHOT_PARAMS = new Set(["timeOfDay", "weatherIntensity", "waterLevel"]);
 const SET_PARAMS = new Set(["roll", "pitch", "heave", "sink", "shake"]);
-export const ACTOR_CURVE_PARAMS = ["scale", "age", "depth", "alpha", "dx", "dy", "rot"] as const;
 
 /** which grapples need at least slapstick (1) to be shown at all (§1.7.3) */
 export const GRAPPLE_MIN: Record<GrappleKind, Intensity> = { shoulder_ride: 0, piggyback: 0, hug_lift: 0, cradle_carry: 0, fireman_carry: 0, drag: 0, lift: 1, carry: 1, throw: 1, slam: 1, tackle: 1, pin: 1, ankle_hold: 1, chain_tackle: 1 };
@@ -141,7 +140,7 @@ export function readTextFx(v: unknown): TextFx[] {
   }).filter((f): f is TextFx => !!f).sort((a, b) => a.t - b.t);
 }
 
-// ───────────── new reels: the planned camera and the world round the people (cam.ts, looks/direction/types.ts, world/types.ts) ─────────────
+// ───────────── the planned camera and the world round the people (cam.ts, looks/direction/types.ts, world/types.ts) ─────────────
 const PURPOSE = E("hook|place|talk|listen|deed|contact|thing|ride|crowd|turn|result|look|scale|close-out") satisfies Rd<Purpose>;
 const CARRIER = E("person|shadow|hands|feet|reaction|light|sound|border|note|thing|emptyPlace|drawing|panel") satisfies Rd<Carrier>;
 const MOVE = E("hold|creep|push|pull|track|lead|arc|crane|pan|whip|crash|mount") satisfies Rd<MoveKind>;
@@ -835,7 +834,7 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
     if (steps.length) out.steps = steps.slice(0, BUDGET.steps).sort((a, b) => a.t - b.t);
   }
 
-  // ── new reels: the world round the people, the join into the shot, what a style keeps for itself, the moments of the plan ──
+  // ── the world round the people, the join into the shot, what a style keeps for itself, the moments of the plan ──
   const j = obj(r.join), joinId = NAME(j?.id), told = has("told") ? TOLD(r.told) : undefined;
   if (joinId) { const d = optN(j!.d, 0, 60); out.join = { id: joinId, ...(d !== undefined ? { d } : {}) }; }
   if (told?.length) out.told = told;

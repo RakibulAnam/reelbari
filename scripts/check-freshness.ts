@@ -47,6 +47,9 @@ function plays(tl: SceneTimeline, st: Staging): boolean {
 
 const fixtureForFilm = (): { tl: SceneTimeline; st: Staging } => { const tl = SceneTimelineSchema.parse(structuredClone(SAMPLE_TIMELINES.clay)); return { tl, st: plainStaging(tl) }; };
 
+/** as the studio does it: steered, filmed (here: as it is), then remembered */
+const fresh = async (inp: Parameters<typeof freshen>[0]) => { const r = await freshen(inp); await r.keep?.(r.staging, { style: inp.timeline.template, opening: "", ending: "", signatures: [], joke: "deadpan" as never }); return r; };
+
 async function main() {
   // ── signatures ──
   const a = reel("Reel A");
@@ -69,45 +72,44 @@ async function main() {
 
   // ── the first reel of a page: nothing to repeat, nothing changes ──
   const store = memoryStore();
-  const r1 = await freshen({ timeline: a.tl, staging: a.st, brief: brief("tv-classic"), page: "p1", store, notes: ["n0"] });
+  const r1 = await fresh({ timeline: a.tl, staging: a.st, brief: brief("tv-classic"), page: "p1", store, notes: ["n0"] });
   ok(r1.staging === a.st && !r1.changed && r1.notes.length === 1 && r1.notes[0] === "n0", "an empty memory: the very same staging comes back, the notes untouched");
   ok((await store.load("p1", 30)).length === 1, "the reel is recorded in its page memory");
 
-  // ── the same look again on another reel: light and hook are re-rolled ──
+  // ── the same look again on another reel: the light is re-rolled ──
   const b = reel("Reel B");
-  const r2 = await freshen({ timeline: b.tl, staging: b.st, brief: brief("tv-classic"), page: "p1", store });
-  const cam0 = r2.staging.shots[0].cam[0];
-  ok(r2.changed && r2.staging !== b.st && b.st.shots[0].cam[0].push === undefined, "a repeat changes a NEW staging; the input is not touched");
-  ok(r2.look.hook !== lookA.hook && cam0.push !== undefined, `the opening framing is re-rolled (${lookA.hook} -> ${r2.look.hook})`);
-  ok(r2.look.lights[0] !== lookA.lights[0] && r2.staging.shots.every((s) => typeof s.timeOfDay === "number"), `the light is re-rolled within its family (${lookA.lights[0]} -> ${r2.look.lights[0]}), as timeOfDay on the set's shots`);
-  ok(LIGHT_PRESETS.find((l) => l.id === r2.look.lights[0])?.family === LIGHT_PRESETS.find((l) => l.id === lookA.lights[0])?.family, "a re-rolled light never leaves the script's day, evening or night");
+  const r2 = await fresh({ timeline: b.tl, staging: b.st, brief: brief("tv-classic"), page: "p1", store });
+  const after = reelLook(b.tl, r2.staging, brief("tv-classic"));
+  ok(r2.changed && r2.staging !== b.st && b.st.shots.every((x) => x.timeOfDay === undefined), "a repeat changes a NEW staging; the input is not touched");
+  ok(after.lights[0] !== lookA.lights[0] && r2.staging.shots.every((s) => typeof s.timeOfDay === "number"), `the light is re-rolled within its family (${lookA.lights[0]} -> ${after.lights[0]}), as timeOfDay on the set's shots`);
+  ok(LIGHT_PRESETS.find((l) => l.id === after.lights[0])?.family === LIGHT_PRESETS.find((l) => l.id === lookA.lights[0])?.family, "a re-rolled light never leaves the script's day, evening or night");
   ok(r2.notes.some((n) => n.startsWith("freshness: ")) && r2.verdict?.levers[0] === "light", `notes say what was re-rolled, light first (${r2.verdict?.levers.join(", ")})`);
   ok(plays(b.tl, r2.staging), "the re-rolled staging parses and plays");
   ok(cleanStaging(r2.staging, b.tl.characters).notes.length === 0, "the re-rolled staging passes the contract re-check with no notes");
 
   // ── the same reel again (a new version, or a re-run) is not compared with itself ──
-  const r2b = await freshen({ timeline: b.tl, staging: b.st, brief: brief("tv-classic"), page: "p1", store });
+  const r2b = await fresh({ timeline: b.tl, staging: b.st, brief: brief("tv-classic"), page: "p1", store });
   ok((await store.load("p1", 30)).filter((l) => l.key === r2.look.key).length === 1, "a reel recorded twice keeps one entry");
   ok(JSON.stringify(r2b.staging) === JSON.stringify(r2.staging), "a re-run of the same reel picks the same way (deterministic)");
 
   // ── exemptions ──
   {
     const c = reel("Reel C");
-    const keep = await freshen({ timeline: c.tl, staging: c.st, brief: brief("tv-classic"), page: "p1", store, reuse: true });
+    const keep = await fresh({ timeline: c.tl, staging: c.st, brief: brief("tv-classic"), page: "p1", store, reuse: true });
     ok(keep.staging === c.st && keep.notes.some((n) => /kept: a new version/.test(n)), "a new version (reuse) is never re-rolled, only reported");
     const linked = { ...c.st, shots: c.st.shots.map((s, i) => (i === 0 ? { ...s, link: { kind: "repeat", of: "x", vary: [] } } : s)) } as Staging;
     const pv = planVariation(c.tl, linked, [lookA]);
-    ok(pv.look.hook === null && pv.verdict.picks.hook === null, "a linked first shot is exempt from the hook rule");
+    ok(pv.look.hook === null, "a linked first shot has no opening of its own");
     const hour = { ...c.st, shots: c.st.shots.map((s, i) => (i === 0 ? { ...s, timeOfDay: 12 } : s)) } as Staging;
     const ph = planVariation(c.tl, hour, [lookA], { brief: brief("tv-classic") });
     ok(ph.verdict.picks.lights[0] === null, "a set whose hour the script set keeps its light");
-    ok(applyPicks(c.st, { lights: ["noon"], palettes: [], hook: null }).staging === c.st, "picking a family's default light writes nothing");
+    ok(applyPicks(c.st, { lights: ["noon"], palettes: [] }).staging === c.st, "picking a family's default light writes nothing");
   }
 
   // ── pages are separate ──
   {
     const d = reel("Reel D");
-    const other = await freshen({ timeline: d.tl, staging: d.st, brief: brief("tv-classic"), page: "p2", store });
+    const other = await fresh({ timeline: d.tl, staging: d.st, brief: brief("tv-classic"), page: "p2", store });
     ok(!other.changed, "another page's memory does not steer this page");
   }
 
@@ -138,7 +140,7 @@ async function main() {
     const hang: LookStore = { name: "hang", load: () => new Promise(() => {}), save: () => new Promise(() => {}) };
     const t0 = Date.now();
     const h = await freshen({ timeline: a.tl, staging: a.st, page: "p", store: hang, timeoutMs: 120 });
-    ok(h.staging === a.st && Date.now() - t0 < 1000 && h.notes.some((n) => /could not be written/.test(n)), `a store that never answers: the reel goes out unchanged in ${Date.now() - t0} ms`);
+    ok(h.staging === a.st && (await h.keep!(h.staging, { style: "clay", opening: "", ending: "", signatures: [], joke: "deadpan" as never })) === false && Date.now() - t0 < 1000, `a store that never answers: the reel goes out unchanged in ${Date.now() - t0} ms`);
     const bad: LookStore = { name: "bad", load: async () => { throw new Error("down"); }, save: async () => { throw new Error("down"); } };
     ok((await freshen({ timeline: a.tl, staging: a.st, page: "p", store: bad })).staging === a.st, "a store that throws: the reel goes out unchanged");
     const junk = [null, undefined, 7, "x", { shots: "no" }, { sets: [null], shots: [null, { cam: "x" }, { cam: [null] }] }, { shots: [{ set: 9, cam: [{ size: "insert" }], setMotion: { roll: 5 } }] }];
@@ -151,19 +153,6 @@ async function main() {
       } catch { threw = true; }
     }
     ok(!threw, "junk stagings and timelines never throw");
-  }
-
-  // ── the hook rule over 10 reels: the opening framing never repeats ──
-  {
-    const s = memoryStore();
-    const hooks: string[] = [];
-    for (let i = 0; i < 10; i++) {
-      const r = reel(`Hook ${i}`);
-      const out = await freshen({ timeline: r.tl, staging: r.st, brief: brief("tv-classic"), page: "h", store: s });
-      if (out.look.hook) hooks.push(out.look.hook);
-    }
-    const dup = hooks.length - new Set(hooks).size;
-    ok(dup <= 4, `10 identical drafts in a row: ${new Set(hooks).size} different openings (${dup} repeats once the framings this shot can take run out)`);
   }
 
   // ── simulation: a page's next 300 reels (MASTER §4 target) ──
@@ -184,11 +173,12 @@ async function main() {
         // without advice the Art Director picks freely; with it, it takes the picker's freshest palette
         let palette = palettes[Math.floor(r() * palettes.length)];
         if (advise) palette = planVariation(x.tl, st, await s.load("sim", 30), { brief: brief(palette, kind) }).verdict.picks.palettes[0] ?? palette;
-        const out = await freshen({ timeline: x.tl, staging: st, brief: brief(palette, kind), page: "sim", store: s });
+        const out = await fresh({ timeline: x.tl, staging: st, brief: brief(palette, kind), page: "sim", store: s });
+        const seen = reelLook(x.tl, out.staging, brief(palette, kind));
         const last10 = recent.slice(0, 10);
-        if (out.look.triples.some((t) => last10.some((m) => m.triples.includes(t)))) hits++;
-        if (last10.some((m) => lookDistance(out.look, m) < 0.25)) nearHits++;
-        recent.unshift(out.look);
+        if (seen.triples.some((t) => last10.some((m) => m.triples.includes(t)))) hits++;
+        if (last10.some((m) => lookDistance(seen, m) < 0.25)) nearHits++;
+        recent.unshift(seen);
       }
       return { triple: hits / 300, near: nearHits / 300 };
     };
@@ -202,14 +192,14 @@ async function main() {
   {
     const store = memoryStore(), base = fixtureForFilm(), used = (n: number, style = base.tl.template) => ({ style, opening: `open${n}`, ending: `end${n}`, signatures: [`sig${n}`], joke: "deadpan" as never });
     for (let n = 1; n <= 5; n++) {
-      const tl = { ...base.tl, title: `film ${n}`, scenes: base.tl.scenes.map((x) => ({ ...x, voiceover: `${x.voiceover} ${n}` })) } as SceneTimeline, r = await freshen({ timeline: tl, staging: base.st, page: "film", store, toFilm: true });
+      const tl = { ...base.tl, title: `film ${n}`, scenes: base.tl.scenes.map((x) => ({ ...x, voiceover: `${x.voiceover} ${n}` })) } as SceneTimeline, r = await freshen({ timeline: tl, staging: base.st, page: "film", store });
       ok(JSON.stringify(r.staging.shots.map((x) => x.cam)) === JSON.stringify(base.st.shots.map((x) => x.cam)), `film ${n}: no camera key is touched before the reel is filmed`);
       ok(r.recent?.map((p) => p.opening).join() === [n - 3, n - 2, n - 1].filter((k) => k > 0).map((k) => `open${k}`).join(), `film ${n}: hears of the last three, oldest first (${r.recent?.map((p) => p.opening)})`);
       ok((await r.keep!(r.staging, used(n))) && readLook(JSON.parse(JSON.stringify((await store.load("film", 1))[0])))?.print?.ending === `end${n}`, `film ${n}: is remembered with what it used, through the store and back`);
-      const again = await freshen({ timeline: tl, staging: base.st, page: "film", store, toFilm: true, reuse: true }); ok(!again.recent?.some((p) => p.opening === `open${n}`), `film ${n}: a new version of it is not kept away from itself`);
+      const again = await freshen({ timeline: tl, staging: base.st, page: "film", store, reuse: true }); ok(!again.recent?.some((p) => p.opening === `open${n}`), `film ${n}: a new version of it is not kept away from itself`);
     }
-    ok(!(await freshen({ timeline: { ...base.tl, title: "elsewhere" }, staging: base.st, page: "somebody else", store, toFilm: true })).recent?.length, "another customer's reels do not count");
-    const other = base.tl.template === "clay" ? "flat" : "clay"; ok(!(await freshen({ timeline: { ...base.tl, title: "in another style", template: other } as SceneTimeline, staging: base.st, page: "film", store, toFilm: true })).recent?.length, "reels in another style do not count");
+    ok(!(await freshen({ timeline: { ...base.tl, title: "elsewhere" }, staging: base.st, page: "somebody else", store })).recent?.length, "another customer's reels do not count");
+    const other = base.tl.template === "clay" ? "flat" : "clay"; ok(!(await freshen({ timeline: { ...base.tl, title: "in another style", template: other } as SceneTimeline, staging: base.st, page: "film", store })).recent?.length, "reels in another style do not count");
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

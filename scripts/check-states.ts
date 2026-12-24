@@ -9,10 +9,8 @@
  *  - persistent states: carried until removed, timed states run out, a branch restores its source's states, deep
  *    water soaks, a child gets no black eye or limp; statePose leaves an empty set alone;
  *  - back-compat: every showcase reel through prepareStates/characterNow/dressPose is unchanged, and the
- *    stage-golden fingerprint is the recorded one.
  *   npm run check:states
  */
-import { readFileSync } from "node:fs";
 import {
   NORMAL_LIMITS, ageAt, ageBody, ageTrack, agedLook, characterNow, checkPossession, clampPose,
   dressPose, limitsFor, possessedPose, possessedVoice, possessionAt, prepareStates, readDelta, spiritKindOf, statePose, statesAt, trackStates,
@@ -22,7 +20,7 @@ import { plainStaging } from "../src/remotion/stage/direct";
 import { POSES, type Pose } from "../src/remotion/stage/rig";
 import { readTone, toneAt } from "../src/remotion/stage/tone";
 import type { Staging } from "../src/remotion/stage/types";
-import { GOLDEN_FILE, fixtures, stageGolden } from "./stage-golden";
+import { fixtures } from "./fixtures/reels";
 
 let failed = 0, passed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -156,9 +154,7 @@ const tone = (preset: "comic" | "spooky_comic" | "stylised" | "gentle" | "solemn
       }
     });
   }
-  ok(same && count > 0, `old reels: no states, no possession, no age, the same pose (${count} samples)`);
-  const golden = JSON.parse(readFileSync(GOLDEN_FILE, "utf8"));
-  ok(JSON.stringify(stageGolden()) === JSON.stringify(golden), "stage-golden fingerprint unchanged");
+  ok(same && count > 0, `reels that say nothing of it: no states, no possession, no age, the same pose (${count} samples)`);
 }
 
 console.log(`check:states  ${passed} passed, ${failed} failed`);

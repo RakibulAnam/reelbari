@@ -8,7 +8,7 @@ const SOUND_MS = 60_000;
 /**
  * The voice step's last job (MASTER item 11): plan and render the reel's sound layer now that every line has its
  * length, and keep it on the timeline as `soundMix` for MainVideo's SoundLayer. A reel whose staging asks for no
- * sound (an old reel: no `staging.sound`) gets none, and any mix it carried from before is dropped. Never throws
+ * sound gets none, and any mix it carried from before is dropped. Never throws
  * and never holds the reel: a slow or failed bank leaves the reel playing with its voices and old cues.
  */
 export async function withReelSound(timeline: SceneTimeline, userId: string): Promise<SceneTimeline> {

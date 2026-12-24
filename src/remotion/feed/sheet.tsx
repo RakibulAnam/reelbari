@@ -5,13 +5,15 @@
  * It has its own entry point (sheet-entry.ts), so it is not part of the app's composition list.
  */
 import React from "react";
-import { AbsoluteFill, Composition, Freeze, Sequence } from "remotion";
+import { AbsoluteFill, Composition, Freeze, Sequence, useDelayRender } from "remotion";
 import { waitForFonts } from "../fonts";
 import type { SceneTimeline } from "../schema";
 import { StageScene } from "../stage/Stage";
 import { scene3D } from "../stage3d/lazy";
 import { computeTimelineMeta } from "../utils";
 import { ensureStaging } from "../stage/direct";
+import { loadStyle } from "../stage/styles/lazy";
+import { loadParts, partsOf } from "../parts";
 import { FeedShot } from "./FeedShot";
 
 /** a cell: a shot at a share of its length; `bare` draws the stage alone, without the feed layer (to compare) */
@@ -19,6 +21,15 @@ type Cell = { index: number; at: number; label?: string; bare?: boolean };
 type SheetProps = { timeline: SceneTimeline | null; cells: Cell[]; cols: number; cellW: number };
 
 const startsOf = (tl: SceneTimeline) => { const m = computeTimelineMeta(tl, null); const s: number[] = []; m.sceneFrames.reduce((acc, n, i) => { s[i] = acc; return acc + n; }, 0); return { starts: s, frames: m.sceneFrames, total: m.durationInFrames }; };
+
+/** the reel's art style and parts are here before the first drawing, as in MainVideo */
+function useLoaded(tl: SceneTimeline | null): boolean {
+  const { delayRender, continueRender, cancelRender } = useDelayRender();
+  const [handle] = React.useState(() => delayRender("Loading the art style")), [ready, setReady] = React.useState(!tl);
+  React.useEffect(() => { if (tl) Promise.all([loadStyle(tl.template), loadParts(partsOf(tl))]).then(() => setReady(true)).catch(cancelRender); }, [cancelRender, tl]);
+  React.useEffect(() => { if (ready) continueRender(handle); }, [continueRender, handle, ready]);
+  return ready;
+}
 
 /** one shot's picture as the reel would draw it, at its own frame `f` */
 const Shot: React.FC<{ tl: SceneTimeline; index: number; dur: number; from: number; total: number; bare?: boolean }> = ({ tl, index, dur, from, total, bare }) => {
@@ -29,8 +40,8 @@ const Shot: React.FC<{ tl: SceneTimeline; index: number; dur: number; from: numb
 
 const Sheet: React.FC<SheetProps> = ({ timeline: given, cells, cols, cellW }) => {
   // as MainVideo does: the staging is checked again in the page (props arrive as plain JSON)
-  const timeline = React.useMemo(() => (given ? ensureStaging(given) : null), [given]);
-  if (!timeline) return <AbsoluteFill style={{ background: "#222" }} />;
+  const timeline = React.useMemo(() => (given ? ensureStaging(given) : null), [given]), ready = useLoaded(timeline);
+  if (!timeline || !ready) return <AbsoluteFill style={{ background: "#222" }} />;
   const { starts, frames, total } = startsOf(timeline);
   const cellH = cellW * (16 / 9), pad = 16, labelH = 40;
   return (
@@ -58,8 +69,8 @@ waitForFonts();
 
 /** the timeline played shot after shot, each through the feed layer (MainVideo's drawing, without sound) */
 const Reel: React.FC<{ timeline: SceneTimeline | null }> = ({ timeline: given }) => {
-  const timeline = React.useMemo(() => (given ? ensureStaging(given) : null), [given]);
-  if (!timeline) return <AbsoluteFill style={{ background: "#222" }} />;
+  const timeline = React.useMemo(() => (given ? ensureStaging(given) : null), [given]), ready = useLoaded(timeline);
+  if (!timeline || !ready) return <AbsoluteFill style={{ background: "#222" }} />;
   const { starts, frames, total } = startsOf(timeline);
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>

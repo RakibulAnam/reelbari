@@ -1,12 +1,10 @@
 import { z } from "zod";
-import { formatCameraLines } from "./kit5";
-import { readFormatId } from "../formats";
 import type { Staging } from "../../remotion/stage/types";
 import type { Wish } from "../looks/direction/types";
-import { arr, ask, num, pick, str, type Caller, type Source } from "./ask";
+import { arr, ask, num, str, type Caller, type Source } from "./ask";
 import type { Brief } from "./brief";
 import { STAFF } from "./staff";
-import { MOVE_GUIDE, TRANSITION_GUIDE, directMoves, directTransitions, type CamStyle } from "./kit";
+import type { CamStyle } from "./kit";
 
 /**
  * The Cameraman: frames every scene after the blocking is settled, so it only ever frames people who are
@@ -23,7 +21,6 @@ export type CameraContext = { seen?: string; action?: string; onStage: string[];
   follow?: string; happening?: string; replay?: boolean; fp?: boolean;
   /** Phases 6–7: a fight (both fighters must stay in frame), a kit creature acting in the shot, a flock or a herd */
   fight?: string[]; creature?: string; flock?: boolean }[];
-const SHOTS = ["wide", "medium", "close", "two", "insert"] as const, ANGLES = ["eye", "low", "high", "side"] as const;
 
 /** Who is on stage in each scene, and what can be shown in an insert, read back from a validated staging. */
 export function cameraContext(staging: Staging, brief: Brief): CameraContext {
@@ -83,67 +80,14 @@ export function codeCamera(ctx: CameraContext): Framing[][] {
   });
 }
 
-export function cameraSystem(): string {
-  return `${STAFF.camera.opening}
-The actors are already blocked. You choose how each scene is framed, so the viewer always looks at the right thing: the place, the speaker, the reaction, the prop.
-You do NOT decide: where anybody stands, what they do, the set.
-
-"shots": exactly one per scene, in order: { n, camera: [ 1 to 3 framings { at, shot, on, angle } ] }.
-- at: when in the scene the framing starts, 0 to 1. The first is at 0.
-- shot: what the viewer sees:
-  wide = the whole place and everybody in it, people small (the default: the viewer always knows where they are);
-  two = everybody on stage, head to toe, with room around them (the default while people talk to each other);
-  medium = one person head to toe with room around them (somebody alone, or the one the moment is about);
-  close = head and shoulders (ONLY the reaction at a turn or the payoff);
-  insert = a set piece.
-- on: the id of a person ON STAGE in that scene (medium, close), or a piece id (insert). Not needed for wide and two.
-- angle: eye | low (looking up: power, menace, pride) | high (looking down: small, caught, defeated) | side (a profile, for a face-off).
-
-RULES (the picture is tall and narrow: give people room, do not crowd the frame)
-- Scene 1 and every scene marked NEW PLACE open on a wide and HOLD it for at least the first third of the scene (the next framing at 0.35 or later).
-- Come back out to a wide or a two at least every third scene.
-- A scene marked CROWD shows the gathering wide the first time it appears; a RIDE scene shows the whole vehicle: a wide on it moving through the world, then a two (the vehicle and everybody on it). Never a close or an insert on a ride. IN WATER keeps people at least medium so the water line is seen.
-- FOLLOW <id>: the engine follows them through the chase: one framing, medium on them (or wide). PLACE EVENT (a collapse, a growth, the day passing): open wide so it is seen whole. REPLAY or FIRST PERSON: one framing; the engine draws it.
-- KEY ACTION (who does what, and when): at that moment the camera is a medium on that person (or a two), starting just before it, so the gesture is seen whole. Never a close (it cuts the arm off) and never on somebody else.
-- 1 or 2 framings for most lines; 3 only for a long line.
-- Never the same shot and angle twice in a row, within a scene or from one scene to the next.
-- Whoever speaks is on screen while they speak: a two or a wide when others are on stage with them, a medium when they are alone.
-- Close-ups are rare: at most ONE in a scene, only at the payoff (or a big turn), on the face that REACTS, and never two scenes running. All close-ups and inserts together are under a fifth of the reel.
-- About 4 framings in 5 are at eye level; low or high only for power or defeat.
-- When the line is about a piece, show it with an insert, then the people.
-- "two" only when two or more people are on stage. Never frame someone who is not on stage.
-
-MOVES AND CUTS (optional, use them sparingly: a still frame is the default):
-- A framing may carry "move": ${MOVE_GUIDE}. <id> is somebody on stage. At most one framing in two moves; never the same move to open two scenes in a row.
-- A scene may carry "transition", the way INTO it from the scene before: ${TRANSITION_GUIDE}. Leave it out for a plain cut; at most one scene in three has one.
-
-Example scenes:
-1. NEW PLACE | on stage: rafi | speaker: narrator | hook | about: bed | pieces: bed, door
-2. on stage: rafi, ma | speaker: ma | turn, angry | event: enter | pieces: bed, door
-3. on stage: rafi, ma | speaker: rafi | payoff, happy | pieces: bed, door
-Example answer: {"shots":[{"n":1,"camera":[{"at":0,"shot":"wide"},{"at":0.45,"shot":"medium","on":"rafi"}]},{"n":2,"camera":[{"at":0,"shot":"insert","on":"door"},{"at":0.3,"shot":"two","on":"ma","angle":"low"}]},{"n":3,"camera":[{"at":0,"shot":"two","on":"rafi"},{"at":0.65,"shot":"close","on":"ma"}]}]}
-
-Return ONLY JSON: { "shots": [ ... ] }`;
-}
-
-export const CameraSchema = z.object({ shots: arr(z.object({ n: num, transition: str(24), camera: arr(z.object({ at: num, shot: str(10), on: str(24), angle: str(6), move: str(28) }), 4) }), 20) });
-export type CameraRaw = z.infer<typeof CameraSchema>;
-
 /**
- * The camera, safe to merge: one list per scene (the code's own where the model gave none), framings that
- * exist, a wide to open every new place, and never the same framing twice in a row across a cut.
+ * The rule's framings, safe to merge: a wide to open every new place, and never the same framing twice in a row across a
+ * cut. The reel's own director films every shot he plans (finish.ts); these stay on the shots he leaves alone.
  */
-export function repairCamera(raw: CameraRaw["shots"], ctx: CameraContext): Framing[][] {
+export function plainCamera(ctx: CameraContext): Framing[][] {
   const own = codeCamera(ctx);
-  const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
   const lists = ctx.map((c, i) => {
-    const given = (numbered ? raw.find((x) => Math.round(x.n!) === i + 1) : raw[i])?.camera ?? [];
-    let list: Framing[] = given.filter((f) => (SHOTS as readonly string[]).includes((f.shot ?? "").toLowerCase())).map((f) => {
-      const shot = pick(SHOTS, f.shot, "medium");
-      const on = (f.on ?? "").toLowerCase() || undefined;
-      return { at: Math.max(0, Math.min(0.9, f.at ?? 0)), shot, ...(on && shot !== "wide" ? { on } : {}), angle: pick(ANGLES, f.angle, "eye") };
-    }).sort((x, y) => x.at - y.at).slice(0, 3);
-    if (!list.length) list = own[i].map((f) => ({ ...f }));
+    let list: Framing[] = own[i].map((f) => ({ ...f }));
     list[0].at = 0;
     // a new place is understood before anybody is looked at
     if (c.newPlace && list[0].shot !== "wide") list = [{ at: 0, shot: "wide" } as Framing, ...list.map((f, n) => ({ ...f, at: Math.max(n === 0 ? 0.35 : 0.5, f.at) }))].slice(0, 3);
@@ -257,38 +201,10 @@ function grammar(lists: Framing[][], ctx: CameraContext): Framing[][] {
   return lists;
 }
 
-/** a framing with its camera move (kit.ts), as the stage validator reads it */
-export type MovingFraming = Framing & { move?: string };
-export type Shooting = { camera: MovingFraming[][]; transitions: (string | undefined)[]; source: Source; kit: { moves: "ai" | "code"; cuts: "ai" | "code" } };
-
-/** the Cameraman's move words lined up with the framings that were kept (a repaired list may add a wide or reorder) */
-function movesOf(raw: CameraRaw["shots"], ctx: CameraContext, camera: Framing[][]): (string | undefined)[][] {
-  const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
-  return camera.map((list, i) => {
-    const given = [...((numbered ? raw.find((x) => Math.round(x.n!) === i + 1) : raw[i])?.camera ?? [])];
-    return list.map((f) => {
-      const k = given.findIndex((g) => pick(SHOTS, g.shot, "medium") === f.shot && ((g.on ?? "").toLowerCase() || undefined) === (f.shot === "wide" ? undefined : f.on));
-      if (k < 0) return undefined;
-      const [g] = given.splice(k, 1);
-      return g.move;
-    });
-  });
-}
-function transitionsOf(raw: CameraRaw["shots"], n: number): (string | undefined)[] {
-  const numbered = raw.length > 0 && raw.every((s) => s.n !== undefined) && new Set(raw.map((s) => Math.round(s.n!))).size === raw.length;
-  return Array.from({ length: n }, (_, i) => (numbered ? raw.find((x) => Math.round(x.n!) === i + 1) : raw[i])?.transition);
-}
-
-/** Moves and transitions for framings nobody asked a model about (the code's camera): kit.ts by rule. */
-export function cameraKit(ctx: CameraContext, camera: Framing[][], style: CamStyle): Pick<Shooting, "camera" | "transitions" | "kit"> {
-  const m = directMoves(ctx, camera, null, style), t = directTransitions(ctx, null, style);
-  return { camera: m.camera, transitions: t.list, kit: { moves: m.source, cuts: t.source } };
-}
-
 /** the scenes as the Cameraman reads them, one a line */
 const sceneLines = (ctx: CameraContext): string => ctx.map((c, i) => `${i + 1}. ${c.newPlace ? "NEW PLACE | " : ""}${c.crowd ? "CROWD | " : ""}${c.ride ? `RIDE: ${c.ride} | ` : ""}${c.water ? "IN WATER | " : ""}${c.follow ? `FOLLOW ${c.follow} | ` : ""}${c.happening ? `PLACE EVENT: ${c.happening} | ` : ""}${c.replay ? "REPLAY | " : ""}${c.fp ? "FIRST PERSON | " : ""}${c.fight ? `FIGHT: ${c.fight.join(" vs ")} (keep both whole: two or wide) | ` : ""}${c.creature ? `CREATURE: ${c.creature} | ` : ""}${c.flock ? "FLOCK OR HERD (show it wide once) | " : ""}on stage: ${c.onStage.join(", ") || "nobody"} | speaker: ${c.say ?? "narrator"} | ${c.beat}, ${c.emotion}${c.event !== "none" ? ` | event: ${c.event}` : ""}${c.focus ? ` | about: ${c.focus}` : ""}${c.action ? ` | KEY ACTION: ${c.action}` : ""} | pieces: ${c.inserts.join(", ") || "none"} | "${c.line.slice(0, 90)}"${c.seen ? ` | THE SHOT AS WRITTEN (follow its framing words: close-up, wide, extreme close-up, cut to): ${c.seen.slice(0, 300)}` : ""}`).join("\n");
 
-// ───────────── a new reel: the Cameraman only wishes ─────────────
+// ───────────── the Cameraman only wishes ─────────────
 const SEEING = ["hook", "place", "talk", "listen", "deed", "contact", "thing", "ride", "crowd", "turn", "result", "look", "scale", "close-out"] as const, FEEL = ["small", "strong", "secret", "close", "lonely", "fast"] as const;
 export const WishSchema = z.object({ wishes: arr(z.object({ n: num, seeing: str(12), who: str(24), feel: str(10) }), 40) });
 export function wishSystem(): string {
@@ -325,21 +241,4 @@ export async function wishReel(call: Caller | null, ctx: CameraContext, story: s
     maxTokens: 1200, temperature: STAFF.camera.temperature, timeoutMs: STAFF.camera.timeoutMs, deadline, label: "cameraman",
   });
   return { wishes: value, source };
-}
-
-export async function shootReel(call: Caller | null, ctx: CameraContext, story: string, deadline?: number, style: CamStyle = { register: "comic", preset: "comic" }): Promise<Shooting> {
-  const scenes = sceneLines(ctx);
-  let kept: CameraRaw["shots"] = [];
-  // the format's shot grammar (sizes, moves, transitions, what it never does), for a reel that is not a plain story
-  const grammar = formatCameraLines(readFormatId(style.format), "en");
-  const { value, source } = await ask(call, "camera", {
-    system: cameraSystem(), user: `Story: ${story}\nThe reel's tone: ${style.preset} (${style.register}).${grammar ? `\nThe reel's format and its shot grammar (frame within it):\n${grammar}` : ""}\nThe scenes (${ctx.length}, so ${ctx.length} shots):\n${scenes}\n\nFrame them. Return the JSON now.`, schema: CameraSchema,
-    repair: (raw) => { if (!raw.shots.some((s) => s.camera.length)) return null; kept = raw.shots; return repairCamera(raw.shots, ctx); },
-    fallback: () => { kept = []; return repairCamera([], ctx); },
-    maxTokens: STAFF.camera.maxTokens, temperature: STAFF.camera.temperature, timeoutMs: STAFF.camera.timeoutMs, deadline, label: "cameraman",
-  });
-  // the moves and cuts the Cameraman wrote, put right by the variety rules; none written: the code's own
-  const m = directMoves(ctx, value, kept.length ? movesOf(kept, ctx, value) : null, style);
-  const t = directTransitions(ctx, kept.length ? transitionsOf(kept, ctx.length) : null, style);
-  return { camera: m.camera, transitions: t.list, source, kit: { moves: m.source, cuts: t.source } };
 }

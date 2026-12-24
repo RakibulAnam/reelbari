@@ -7,13 +7,13 @@ import { rand } from "../seed";
 import { STRUCK, letGo, plainName, strike, strikeLen } from "../strike";
 import { actingOf, bodyOf } from "../styles/figure/late";
 import { recipeFor } from "../styles/figure/where";
-import { MANNERS, SIGNS, type ActKind, type Beat5, type Feeling, type Manner, type Signs } from "./index";
+import { mannerOf, signsOf, type ActKind, type Beat5, type Feeling, type Manner, type Signs } from "./index";
 import { held, heldIn, rateAt } from "./clock";
 
 export { heldIn } from "./clock";
 
 /**
- * How the people of a NEW reel act: the manner of their style (its table and its signs in ./<id>.ts) made into a plan for
+ * How people act: the manner of their style (its table and its signs in ./<id>.ts) made into a plan for
  * one shot, and read at one frame. stage/perform.ts lays it over the pose, with its own care for faces, floors and
  * neighbours. What a style decides here:
  *  - WHEN a pose is struck: on frames a pose begins on (clock.ts), with its own wind-up, way, overshoot, hold and settling;
@@ -61,7 +61,7 @@ function sentences(scene: Scene, hits: Stress[], said: number, fps: number): { a
 function planIn(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: number, who: string, N: Nature): Map<string, Plan> {
   const sh = pl.shot as object; let m = plans.get(sh); if (!m) plans.set(sh, (m = new Map())); const key = `${t.template}|${index}|${dur}|${pl.from}|${scene.audioDurationSec ?? ""}|${scene.words?.length ?? 0}`; let out = m.get(key); if (!out) { if (m.size > 6) m.clear(); m.set(key, (out = new Map())); }
   if (out.has(who)) return out;
-  const M = MANNERS[t.template], S = SIGNS[t.template], fps = t.fps || 30, r = rateAt(t, index), snap = (f: number) => Math.round(f / r) * r, said = Math.min(dur, (scene.audioDurationSec ?? dur / fps) * fps), say = pl.shot.say, hits = stressesOf(scene, dur, fps);
+  const M = mannerOf(t.template), S = signsOf(t.template), fps = t.fps || 30, r = rateAt(t, index), snap = (f: number) => Math.round(f / r) * r, said = Math.min(dur, (scene.audioDurationSec ?? dur / fps) * fps), say = pl.shot.say, hits = stressesOf(scene, dur, fps);
   const ids = [...new Set([...(t.characters ?? []).map((c) => c.id), ...(t.things ?? []).map((x) => x.id), ...Object.keys(pl.shot.actors ?? {}), ...pl.actors.map((a) => a.who)])], named = pl.shot.cam?.find((k) => k.on)?.on;
   const lead = say ?? pl.shot.steps?.[0]?.who ?? pl.shot.actions?.find((a) => a.who)?.who ?? (named && ids.includes(named) ? named : undefined) ?? Object.keys(pl.shot.actors ?? {})[0] ?? pl.actors[0]?.who;
   const R = (s: string) => rand(pl.seed, `in.${who}.${s}`), mood = pl.moodAt?.(who, Math.round(dur * 0.35)) ?? "neutral", feel = FEEL[mood] ?? "calm", part: Part = who === say ? "talk" : say ? "hear" : who === lead ? "lead" : "idle", nth = Math.max(0, Object.keys(pl.shot.actors ?? {}).indexOf(who));
@@ -145,9 +145,9 @@ function planIn(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: nu
 /** what one nod is: a retro doll drops its head once and brings it back in two pieces, others bow */
 const NOD: Partial<Record<Manner["ease"], (u: number) => number>> = { hard: (u) => (u < 0.5 ? 15 : u < 0.75 ? 7 : 0), soft: (u) => Math.sin(Math.PI * u) * 9, set: (u) => (u < 0.7 ? 11 : 0), snap: (u) => Math.sin(Math.PI * u) * 14 };
 
-/** What stage/perform.ts asks for a new reel. */
-export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways | null {
-  const t = o.timeline, M = MANNERS[t.template], S = SIGNS[t.template]; if (!M || !S || !Object.hasOwn(MANNERS, t.template)) return null;
+/** What stage/perform.ts asks for. */
+export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways {
+  const t = o.timeline, M = mannerOf(t.template), S = signsOf(t.template);
   const fps = t.fps || 30, K = 30 / fps, r = rateAt(t, o.index), f0 = pl.g - pl.from, planned = !!pl.shot.cam?.some((k) => k.lens), at0 = planned ? heldIn(t, o.index, f0, o.dur) : f0, /* the frame the given pose and place are of */ gP = pl.from + at0, g = Math.max(held(f0, r), at0 < f0 ? at0 : 0), G = pl.from + g, plan = planIn(pl, t, o.scene, o.index, o.dur, a.who, N).get(a.who)!, base = o.pose ?? a.pose;
   // ── the pose the direction gave, struck in this style's time ──
   const name = plainName(a.act?.name ?? "stand"), kind = KIND[name] ?? "gesture", B = M.acts[kind], seated = base.hip < 100, of = (n: string) => shaped(S, n, seated), NP = of(a.act?.name ?? "stand"), rest = POSES[seated ? (base.legN[1] < -40 ? "ground:idle" : "sit") : "stand"], stay = STRUCK[name];

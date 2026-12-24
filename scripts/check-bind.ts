@@ -8,10 +8,8 @@
  *    is never thrown, a gentle tone shows no throws; a refused beat is a threat with no contact;
  *  - grapples: a throw lands on its frame on the floor, a shove moves the shoved, a pin and a tackle stay BESIDE;
  *  - the contact bus gets the landings (with a sound word in comedy), junk never throws or makes NaN;
- *  - old reels: the stage-golden fingerprint is unchanged.
  *   npm run check:bind
  */
-import { readFileSync } from "node:fs";
 import { solve, POSES, type Pose } from "../src/remotion/stage/rig";
 import {
   ARM, LEG, applyBinds, bindsAt, carryFrame, ik2, ik2v3, linkRefused, reachArm, rotatePose, socketOf, toLocal, toWorld,
@@ -20,7 +18,6 @@ import {
 import { grapplesAt, linkContacts, linksAt, planCombat } from "../src/remotion/stage/grapple";
 import { linkBusContacts } from "../src/remotion/stage/action";
 import type { Bind, Combat } from "../src/remotion/stage/types";
-import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 
 let failed = 0, passed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -242,9 +239,6 @@ const hand = (b: BindBody, side: "N" | "F" = "N") => toWorld(b, side === "N" ? s
   ok(nan === 0, `junk binds and fights never make NaN (${nan})`);
   ok(Object.keys(bindsAt(null as never).bodies).length === 0 && Object.keys(grapplesAt(undefined, [], 0, 90, 30, ctx()).bodies).length === 0, "nothing in, nothing out");
 }
-
-// ───────────── old reels ─────────────
-ok(JSON.stringify(stageGolden()) === JSON.stringify(JSON.parse(readFileSync(GOLDEN_FILE, "utf8"))), "old reels: the stage-golden fingerprint is unchanged");
 
 console.log(`check:bind ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

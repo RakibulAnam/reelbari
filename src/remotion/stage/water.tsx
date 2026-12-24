@@ -1,5 +1,5 @@
 import React from "react";
-import { FLOOR, H, W } from "./catalog";
+import { H, W } from "./catalog";
 import type { StyleKey } from "./grade";
 import { Caustics } from "./light2d";
 import { rand } from "./seed";
@@ -171,7 +171,6 @@ export const WaterCut: React.FC<WaterCutProps> = ({ uid, lineY, sink = 0, x, w, 
 
 /** A generic floating thing, drawn when the story names no designed prop: kept simple and in the water's light. */
 export const FLOAT_KINDS = ["slipper", "pot", "bottle", "log", "leaf", "boat", "hyacinth", "cloth", "ball"] as const;
-export type FloatKind = (typeof FLOAT_KINDS)[number];
 function floatShape(kind: string, s: number, ln: string, color?: string): React.ReactNode {
   const sw = Math.max(2.5, s * 0.04);
   switch (kind) {
@@ -313,5 +312,3 @@ export const UnderwaterGrade: React.FC<{ uid: string; mode: "split" | "below"; f
 
 /** the pure logic (waterplan.ts), so the stage imports water from one place: `import { WaterBody, actorCut } from "./water"` */
 export * from "./waterplan";
-/** the y below which nothing of the set is visible in a room flood (for the stage's own drawing order) */
-export const floodLine = (r: WaterRegion | undefined) => (r && r.place === "all" ? surfaceTop(r) : FLOOR);

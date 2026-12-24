@@ -36,7 +36,7 @@ function stagingCast(timeline: SceneTimeline): RawCast[] {
 const reelCasts = new Map<string, { voices: Record<string, CastVoice>; notes: string[] }>();
 
 /**
- * The reel's voices when its staging names voice presets (new behaviour only then: old reels keep their voices).
+ * The reel's voices when its staging names voice presets.
  * Everyone who speaks is cast together, so no two sound alike (V6).
  */
 export function reelVoices(timeline: SceneTimeline): { voices: Record<string, CastVoice>; notes: string[] } | null {

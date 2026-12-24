@@ -10,10 +10,8 @@
  *    instances vary per cast member and repeat per seed, the respect rules hold (rule 22, 47, 49, 12);
  *  - playing: the tea-seller pours (tea_pour fires), the rickshaw-puller pedals, the net opens; every role renders
  *    in every style;
- *  - old reels: the stage-golden fingerprint is unchanged.
  *   npm run check:roles
  */
-import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BOTTOMS, EXTRAS, HAIRS, TOPS } from "../src/remotion/vocab";
@@ -25,7 +23,6 @@ import {
   GESTURE_NAMES, HAND_KINDS, HAND_STYLES, PROP_GRIPS, gesturePose, gripFor, handFrame, handShape, readGesture, readHandKind, readProp, readSocket,
 } from "../src/remotion/character/hands";
 import { MOTIONS, MOTION_EVENT_KINDS, PROP_ART, RoleProp, ROLES, ROLE_BY_ID, castRole, checkRoleUse, motionAt, motionEvents, readRole, roleFrame, withAction } from "../src/remotion/character/roles";
-import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 
 let failed = 0, passed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -166,8 +163,6 @@ ok(castRole("teacher", 3, "x", { gender: "female" })!.gender === "female" && cas
   let junkOk = true; try { roleFrame(tea, NaN, { action: { start: NaN } }); roleFrame(tea, -5, { fps: 0 }); } catch { junkOk = false; }
   ok(junkOk, "roleFrame never throws on bad times");
 }
-// ───────────── old reels ─────────────
-ok(JSON.stringify(stageGolden()) === JSON.stringify(JSON.parse(readFileSync(GOLDEN_FILE, "utf8"))), "old reels: the stage-golden fingerprint is unchanged");
 
 console.log(`${passed} passed, ${failed} failed · ${HAND_KINDS.length} hand shapes, ${Object.keys(PROP_GRIPS).length} gripped props, ${Object.keys(MOTIONS).length} motions, ${ROLES.length} roles`);
 process.exit(failed ? 1 : 0);

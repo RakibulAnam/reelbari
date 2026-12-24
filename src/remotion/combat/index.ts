@@ -5,4 +5,4 @@
  */
 export * from "./patch";
 export * from "./moves";
-export { LEVELS, cappedLevel, fightCtxFor, fightWords, levelOf, planFight, type FightAsk, type FightBeatAsk, type FightCtx, type FightPerson, type FightPlan, type Level, type PlannedBeat } from "./plan";
+export { LEVELS, cappedLevel, fightCtxFor, levelOf, planFight, type FightAsk, type FightBeatAsk, type FightCtx, type FightPerson, type FightPlan, type Level, type PlannedBeat } from "./plan";

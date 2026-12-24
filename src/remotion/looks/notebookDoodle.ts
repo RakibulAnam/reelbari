@@ -6,7 +6,6 @@ export const notebookDoodle: StyleLook = {
   threeD: false,
   hand: "doodle",
   ownPaint: true,
-  sampleOf: "notebookDoodle",
   info: {
     name: "Notebook Doodle",
     nameBn: "নোটবুক ডুডল",

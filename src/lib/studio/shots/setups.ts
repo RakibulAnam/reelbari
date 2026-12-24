@@ -50,8 +50,6 @@ export const SETUPS: readonly SetupDef[] = [
   S("track-lead", "full", "front", [10, 0, 32], [0.34, 0.46], { deed: 0.8, talk: 0.8 }, 1.2),
   S("scale", "scale", "low", [14, -8, 44], [0.1, 0.18], { scale: 1, hook: 0.9, look: 0.8, place: 0.8, crowd: 0.7 }, 1.4),
 ];
-/** a set-up of the table by its id; a style's own signature is not in it */
-export const setupOf = (id: SetupId): SetupDef | undefined => SETUPS.find((s) => s.id === id);
 
 // ───────────── what a style can choose from ─────────────
 /** how near a size is; two steps or more is another picture */

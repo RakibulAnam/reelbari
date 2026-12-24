@@ -37,7 +37,7 @@ const clone = <T>(v: T): T => {
 
 /**
  * Runs one validator body on a copy of the reel. When the body changed nothing, the caller gets back the very
- * objects it passed in (so an old reel with nothing to repair stays byte-identical); a body that throws (a bug of
+ * objects it passed in (so a reel with nothing to repair stays byte-identical); a body that throws (a bug of
  * ours, or a shape we never imagined) is reported as a note and the reel is returned untouched.
  */
 export function runCheck(name: string, input: SafetyInput, body: (d: Draft) => void): SafetyResult {
@@ -64,7 +64,7 @@ export function runCheck(name: string, input: SafetyInput, body: (d: Draft) => v
 export const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 export const arr = <T = unknown>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 export const str = (v: unknown): string => (typeof v === "string" ? v : "");
-/** the analysis behind the script, read loosely: an old reel may have none, or an older shape */
+/** the analysis behind the script, read loosely: a script may have none, or an older shape */
 export const prodOf = (tl: SceneTimeline): Record<string, unknown> => (isObj(tl?.production) ? (tl.production as Record<string, unknown>) : {});
 
 /** how long scene `i` plays, in seconds (the same rule the player uses: voiceover plus breathing room, or its set length) */

@@ -19,7 +19,6 @@ import { countWords, SPOKEN_WPS, wpsOf } from "./plan";
 import { headlineFrom } from "./brief";
 import { EFFECT_RULES } from "../studio/lightwords";
 import { FIXED_SOUNDS, recipeFromWords } from "./soundwords";
-import type { Storyboard } from "./storyboard";
 
 export { recipeFromWords } from "./soundwords";
 /** The faces a line can be said with, in the words the script uses (the stage's own nine). */
@@ -305,19 +304,6 @@ export function trimDoc(doc: ScriptDoc, budget: Budget): void {
 
 // ───────────── a pasted storyboard, read straight into the format ─────────────
 
-/** The user's storyboard as a script, word for word (used when the writer's version lost their lines). */
-export function docFromStoryboard(sb: Storyboard, seconds: number, cast: CastRef[]): { doc: ScriptDoc; added: { id: string; name: string }[] } {
-  const sections = sb.beats.map((b) => {
-    const items: DocItem[] = [];
-    const visual = b.visual;
-    if (visual) items.push({ kind: "visual", text: visual, who: "", how: "", sound: "" });
-    for (const l of b.lines) items.push({ kind: "line", who: l.narration ? "narrator" : l.label, how: "", text: l.text, sound: "" });
-    for (const x of b.sfx) items.push({ kind: "sfx", text: x, who: "", how: "", sound: "" });
-    if (b.onscreen) items.push({ kind: "text", text: b.onscreen, who: "", how: "", sound: "" });
-    return { start: b.start ?? 0, end: b.end ?? 0, name: b.title, items };
-  });
-  return repairDoc({ title: sb.title, format: `${seconds}-second vertical reel`, sections, notes: sb.notes ? [{ label: "Notes", text: sb.notes.slice(0, 300) }] : [] }, seconds, cast);
-}
 
 /** How much of the user's spoken words a script kept (0..1): a writer's version below 0.85 lost their lines. */
 export function keptLines(doc: ScriptDoc, theirs: string[]): number {

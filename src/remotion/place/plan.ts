@@ -281,7 +281,7 @@ export function placeFor(what: unknown, opts: PlaceOpts = {}): PlacePlan {
   }
   // memory_flashback is a filter over another place
   if (recipe.group === "filter") {
-    const base = opts.base ?? (typeof spec?.base === "string" ? spec.base : undefined) ?? (text && fromText ? text.replace(/memory|flashback|remember|স্মৃতি|ফ্ল্যাশব্যাক/gi, " ") : "village_yard"); // (an old reel's: the studio never picks the filter by itself)
+    const base = opts.base ?? (typeof spec?.base === "string" ? spec.base : undefined) ?? (text && fromText ? text.replace(/memory|flashback|remember|স্মৃতি|ফ্ল্যাশব্যাক/gi, " ") : "village_yard");
     const inner = placeFor(base && base.trim() ? base : "village_yard", { ...opts, filter: "none" });
     return { ...inner, filter: "memory", notes: [...notes, ...inner.notes] };
   }

@@ -5,7 +5,6 @@ import { gamesOf } from "../sports/late";
 import { FLOOR } from "./catalog";
 import { standDepth } from "./lensframe";
 import type { ActorNow, Play } from "./play";
-import { isNew } from "./quality";
 import { POSES } from "./rig";
 import { fromMetres, METRE, onPage, roomAt, toStage } from "./room";
 import { bodyOf, unitPx } from "./styles/figure/late";
@@ -13,7 +12,7 @@ import { recipeFor, spotsOf } from "./styles/figure/where";
 import { projectionOf } from "./styles/registry";
 
 /**
- * PEOPLE IN THE WORLD BLOCK (new reels). The staging says who is where on the floor; the block says what carries them. Here the two
+ * PEOPLE IN THE WORLD BLOCK. The staging says who is where on the floor; the block says what carries them. Here the two
  * meet, once a frame, after the row is laid out and before any camera looks: whoever swims, hangs, climbs, rides a wave or falls is
  * taken off the floor and put where the world has them, with the world's own pose (recipe/act.ts `carried`). Everything comes from
  * the medium, the surface, the support and the force; no situation has a place of its own here.
@@ -120,7 +119,7 @@ function stands(pl: Play, a: ActorNow, now: WorldFull, s?: WorldFull["supports"]
   const d = standDepth(pl, a), p = roomAt(a.x, a.y, d), x = on.from && on.to ? clamp(p[0] / METRE, Math.min(on.from[0], on.to[0]) + 0.2, Math.max(on.from[0], on.to[0]) - 0.2) : p[0] / METRE, z = (p[2] + 30) / METRE, y = heightAt(on, x, on.kind === "rope" ? 0 : z, now.sec); if (Math.abs(y) < 0.004 && on.kind !== "rope") return a;
   const to = toStage(fromMetres([x, y, on.kind === "rope" ? 0 : z])), k = d / to.d, b = { ...a, x: to.x, y: to.y, scale: a.scale * k, stood: to.d } as ActorNow; return b;
 }
-/** One frame: `pl` with everybody where the world has them, and the world itself. The very same `pl` for an old reel and a shot without a block. */
+/** One frame: `pl` with everybody where the world has them, and the world itself. The very same `pl` for a shot without a block. */
 /** what breaks breaks when the force gets there: a wall that falls, a bank that is washed away. Every other event, and a shot no force reaches, as written */
 export function timed(events: Play["shot"]["events"], block: WorldBlock, dur: number, at: (id: string) => [number, number, number] | null): Play["shot"]["events"] {
   if (!Array.isArray(events) || !block.forces?.length) return events; const hard = block.forces.filter((f) => f.power >= 2 && f.kind !== "pull").map((f) => inSeconds(f, dur));
@@ -137,7 +136,7 @@ export const soaked = (w: WorldFull | undefined): boolean => !!w && (w.medium.ki
 const PAGE_WIDE = 2.75;
 
 export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, clock: number): Worldly {
-  if (!isNew(t)) return pl; const w = worldOf(pl.shot); if (!w) return pl;
+  const w = worldOf(pl.shot); if (!w) return pl;
   const men: Man[] = [], tall = new Map<string, number>(), talks = (who: string) => (pl.speaker?.who === who && pl.talking ? 1 : 0);
   for (const a of pl.actors) { const r = recipeFor(t, a.who); if (!r || a.thingPx || a.spot.startsWith("off")) continue; const b = bodyOf(r), d = standDepth(pl, a), p = roomAt(a.x, a.y, d), h = clamp((b.H * unitPx(a, b) * d) / F / METRE, 0.4, 3); tall.set(a.who, h); men.push({ who: a.who, x: clamp(p[0] / METRE, -1.5, 1.5), z: clamp((p[2] + 30) / METRE, -1.5, 1), h, face: a.face }); }
   const real = /^(?:lens|cards)$/.test(projectionOf(t.template)), films = real && pl.shot.cam.some((k) => k.lens);

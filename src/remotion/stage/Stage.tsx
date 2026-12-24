@@ -8,12 +8,12 @@ import type { TemplateSceneProps } from "../templates/types";
 import { BASE, FLOOR, H, W } from "./catalog";
 import { ART, type PP } from "./pieces";
 import { restyle } from "./restyle";
-import { DEFAULT_CHAR, clamp, easeBack, headOf, mix, playScene, pointOf, type ActorNow, type Play } from "./play";
+import { DEFAULT_CHAR, clamp, easeBack, easeInOut, headOf, mix, playScene, pointOf, type ActorNow, type Play } from "./play";
 import { CENTRE, SKY, TitleCard, VfxLayer, WeatherLayer, bubbleFade, type Anchor, type Pt } from "./vfx";
 import { Life } from "./life";
 import { EmoteMark, comicPen } from "./emote";
 import { ComicLayer, contactsOf, type Contact, type Draw } from "./comic";
-import { aliveOn, alive, ageLook, dartAt, stoopPose } from "./alive";
+import { alive, ageLook, dartAt, stoopPose } from "./alive";
 import { perform } from "./perform";
 import { GRADE_K, dayGrade, styleKeyOf, timeOfDayOn, toneLook, weatherIntensityOn } from "./grade";
 import { HOLDS, POSES, type ActorDraw, type Held, type Pose } from "./rig";
@@ -33,7 +33,7 @@ import { hugsIn, recipeFor } from "./styles/figure/where";
 import { acting, bodyOf, lensKit, type SeenActor } from "./styles/figure/late";
 import type { Worldly } from "./carry";
 import type { Machined } from "../world/kits/stage";
-import { isNew, useQuality, type Quality } from "./quality";
+import { useQuality, type Quality } from "./quality";
 import { Filtered } from "./filtered";
 import type { Light } from "./types";
 import { MadeLayer, type SurfaceBox } from "../text/MadeLayer";
@@ -118,8 +118,8 @@ const flatOf = (q: ShotFrame): ShotFrame => (q.lens ? { ...q, ...(q.lens.pic as 
 function pageAt(style: ReturnType<typeof artStyle>, q: ShotFrame, dur: number, fps: number, own: unknown, level: Quality) {
   if (!style.page || (q.lens && style.page.at.length < 4)) return null; return style.page.at(q, dur, fps, own === undefined && !q.lens ? undefined : { cam: q.solved, own: own ?? null, q: level });
 }
-/** what the shot says to this style alone (shot.own), read by the style; nothing in an old reel */
-const ownOf = (t: TemplateSceneProps["timeline"], style: ReturnType<typeof artStyle>, shot: { own?: Partial<Record<string, unknown>> }): unknown => { if (!isNew(t)) return undefined; try { return style.readOwn?.(shot.own?.[t.template]) ?? null; } catch { return null; } };
+/** what the shot says to this style alone (shot.own), read by the style */
+const ownOf = (t: TemplateSceneProps["timeline"], style: ReturnType<typeof artStyle>, shot: { own?: Partial<Record<string, unknown>> }): unknown => { try { return style.readOwn?.(shot.own?.[t.template]) ?? null; } catch { return null; } };
 function heldSpot(t: TemplateSceneProps["timeline"], scene: TemplateSceneProps["scene"], index: number, dur: number, from: number, style: ReturnType<typeof artStyle>, said: string, now: ShotFrame, level: Quality): number | undefined {
   const cam = now.pl.shot.cam ?? [], cuts = [0, ...cam.filter((k, i) => i > 0 && k.cut).map((k) => k.t), 1], c = cuts.findLastIndex((q, i) => i < cuts.length - 1 && q <= now.pl.shotT + 1e-6), who = now.pl.speaker?.who, k = `${index}|${c}|${who}`; let m = bubbleSpots.get(t); if (!m) bubbleSpots.set(t, (m = new Map()));
   if (!m.has(k)) {
@@ -130,7 +130,7 @@ function heldSpot(t: TemplateSceneProps["timeline"], scene: TemplateSceneProps["
   return m.get(k);
 }
 function phraseCrown(t: TemplateSceneProps["timeline"], scene: TemplateSceneProps["scene"], index: number, frame: number, dur: number, from: number, head: number | undefined, now: number | undefined): number | undefined {
-  const fps = t.fps || 30, span = phraseSpan(scene, frame / fps, dur / fps, t.gen); if (!span) return now;
+  const fps = t.fps || 30, span = phraseSpan(scene, frame / fps, dur / fps); if (!span) return now;
   const a = Math.round(span[0] * fps), b = Math.max(a + 1, Math.min(dur - 1, Math.round(span[1] * fps) - 1)), k = `${index}|${a}|${b}`; let m = crowns.get(t); if (!m) crowns.set(t, (m = new Map()));
   if (!m.has(k)) { let c: number | undefined; const n = Math.min(8, Math.max(2, Math.ceil((b - a) / 9))); for (let i = 0; i <= n; i++) { try { const q = flatOf(shotFrame(t, scene, index, Math.round(a + ((b - a) * i) / n), dur, from, head ?? 1)).crown; if (q !== undefined) c = c === undefined ? q : Math.min(c, q); } catch { /* the moment itself decides */ } } m.set(k, c); }
   return m.get(k) ?? now;
@@ -141,7 +141,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const style = artStyle(timeline.template);
   // who is where and the camera's picture of it (shotframe.ts, shared with scripts/check-overlap.ts)
   const sfs = shotFrame(timeline, scene, index, frame, durationInFrames, from, style.head), lf = sfs.lens, sf0 = flatOf(sfs), quality = useQuality();
-  /** the same moment in stage px: the set, and all that is drawn on it, goes by this one; for an old reel there is only one */
+  /** the same moment in stage px: the set, and all that is drawn on it, goes by this one */
   const sp = sfs.pl, own = ownOf(timeline, style, sp.shot);
   // a style's own page (comic panels) says where the faces are on it; everything laid over the picture goes by that
   const page = pageAt(style, sf0, durationInFrames, timeline.fps || 30, own, quality), sf = page ? { ...sf0, faces: page.faces, faceOf: (a: ActorNow) => page.faces.find((f) => f.who === a.who) ?? { ...sf0.faceOf(a), x: -999 }, crown: page.crown } : sf0;
@@ -149,13 +149,11 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const { g, shot, plan, things, actors, speaker, talking, talk, screen, chars } = pl, layout = sp.layout;
   const rigHeld = (h: string | null): Held => ((HOLDS as readonly string[]).includes(h ?? "") ? (h as Held) : null);
   const skey = styleKeyOf(timeline.template);
-  // ───── contract v2, drawn (each only when the shot or reel asks for it: an old reel draws exactly as before) ─────
+  // ───── what a shot may ask for, drawn (each only when the shot or reel asks for it) ─────
   // time of day as a continuous grade: the painted sky cross-fades between its nearest two, and night deepens smoothly
   const day = timeOfDayOn(shot) ? dayGrade(pl.timeOfDay) : null;
   const dark = day ? day.dark > 0.5 : pl.dark, night = day ? day.dark > 0.35 : pl.night;
   const darkK = day ? day.dark : 0;
-  // the alive layers (seeded blinks, eye darts, breath, weight shift) run on reels that carry a seed
-  const live = aliveOn(pl.staging, shot);
   // the tone's look: only for a reel that names its tone
   const tl = toneLook(style.bare ? undefined : pl.tone, !!pl.staging?.tone, skey);
   // the set transform is the root: the set and all on it move together; with the camera bolted to the set the world moves instead
@@ -167,8 +165,8 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
 
   // the director's camera angle, on a flat stage: the whole picture tips a little, as if the camera stood low, high or to one side
   const tip = (k?: { angle?: string; on?: string }): [number, number] => lf ? [0, 0] : k?.angle === "low" ? [6.5, 0] : k?.angle === "high" ? [-7, 0] : k?.angle === "side" ? [0, (actors.find((x) => x.who === k.on)?.face ?? 1) * -9] : [0, 0];
-  const tipNow = tip(pl.cam), tipFrom = pl.camFrom && pl.glide < 1 ? tip(pl.camFrom) : tipNow;
-  const tiltX = board ? 0 : mix(tipFrom[0], tipNow[0], pl.glide), tiltY = board ? 0 : mix(tipFrom[1], tipNow[1], pl.glide);
+  const ci = Math.max(0, shot.cam.findIndex((k) => k.t === pl.cam.t)), arrived = ci > 0 && !pl.cam.cut ? easeInOut(clamp((frame - pl.cam.t * durationInFrames) / 16)) : 1, tipNow = tip(pl.cam), tipFrom = arrived < 1 ? tip(shot.cam[ci - 1]) : tipNow;
+  const tiltX = board ? 0 : mix(tipFrom[0], tipNow[0], arrived), tiltY = board ? 0 : mix(tipFrom[1], tipNow[1], arrived);
 
   // light
   const lights: Light[] = pps.flatMap((pp) => ART[pp.p.kind]?.lights?.(pp) ?? []);
@@ -227,10 +225,10 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     // a body a bind holds (a carrier's hands on the child on his shoulders, the child holding on) keeps the bind's
     // arms: no performance, no role idle or role props on top of it
     const boundW = links.bodies[a.who]?.w ?? 0;
-    // contract v2: an age greys the hair and bends the back; the alive layers breathe, shift weight, blink and glance
+    // an age greys the hair and bends the back; the alive layers breathe, shift weight, blink and glance
     const aged = ageLook(a.tune?.age);
     const stooped = stoopPose(a.pose, aged.stoop);
-    const al = live && !a.thingPx ? alive({ seed: pl.seed, who: a.who, g, fps: timeline.fps, mood: a.mood, pose: stooped, look: a.look, walking: a.walking, speakerAhead: speaker && speaker.who !== a.who && talking ? (speaker.x - a.x) * a.face : undefined }) : null;
+    const al = !a.thingPx ? alive({ seed: pl.seed, who: a.who, g, fps: timeline.fps, mood: a.mood, pose: stooped, look: a.look, walking: a.walking, speakerAhead: speaker && speaker.who !== a.who && talking ? (speaker.x - a.x) * a.face : undefined }) : null;
     const pose0 = stooped, dart = al ? dartAt(pl.seed, a.who, g, timeline.fps, a.mood) : [0, 0];
     // a rider's hands stay on the handlebar and feet on the pedals whatever the layers above did (ride.ts)
     const D = a.ride ? dimsFor(a.fig) : null;
@@ -539,8 +537,6 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     const q = toScreen(frac ? { x: at.x * W, y: at.y * H } : at);
     return { x: q.x, y: q.y, k: v.s };
   };
-  // the contact bus's contacts are drawn on reels that carry a seed (an old reel's hits keep their old burst);
-  // contacts written on the shot by hand are always drawn (no old reel has any)
   // writing and painting in the world (item 14): a surface is a set piece, somebody's hand, the floor or a wall,
   // found on screen through this frame's camera; MadeLayer draws its own board or paper for a surface it is not given
   const surfaceOf = (on: string): SurfaceBox | null => {
@@ -647,7 +643,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
   const ovLang = timeline.language === "en" ? "en" : "bn";
   const ovCarry = ovSpecs.length ? carryInto(pl.staging ?? undefined, index) : {};
   /** water, waves, fire, dust of the shot's world, each point through this frame's camera, in the style's own hand or the plain one */
-  const block = isNew(timeline) && (shot as { world?: unknown }).world ? lensKit().worldOf(shot) : undefined, worldMatter = (() => {
+  const block = (shot as { world?: unknown }).world ? lensKit().worldOf(shot) : undefined, worldMatter = (() => {
     if (!block) return null; const kit = lensKit(), off = (sfs.pl as Worldly).off, page = !!block.arena && lf?.cam.kind !== "lens", to = (p0: Parameters<typeof kit.project>[1], p = page ? kit.onPage(p0) : p0) => kit.project(lf ? lf.cam : { kind: "crop", s: 1, tx: 0, ty: 0 }, off ? [p[0] - off[0] * kit.METRE, p[1] - off[1] * kit.METRE, p[2]] : p), pal: string[] = [];
     // what there is to stand on in the deep or the dark: a sea bed, a rock; in open water and in space nothing
     const lies = block.place ? block.place.ground : block.surfaces?.find((q) => /^(?:flat|slope|steps|dunes|deck)$/.test(q.kind))?.mat, ground = lies && !/^(?:none|water|cloud)$/.test(lies) ? lies : undefined;
@@ -692,7 +688,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
     });
   };
   const cts = contactsOf(pl as unknown as Record<string, unknown>);
-  const contacts = live ? [...cts.bus, ...cts.written] : cts.written;
+  const contacts = [...cts.bus, ...cts.written];
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>
       {style.World ? <><style.World sf={lf ? sfs : sf} timeline={timeline} scene={scene} index={index} frame={frame} durationInFrames={durationInFrames} from={from} />{worldMatter ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{worldMatter.back}{worldMatter.mid}{worldMatter.front}</svg> : null}</> : <Filtered filter={tl.filter}><svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, transformOrigin: "50% 55%", transform: [pl.shake ? `translate(${pl.shake * 16}px, ${-pl.shake * 10}px) scale(1.02)` : "", tiltX || tiltY ? `perspective(2300px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${(1 + Math.max(Math.abs(tiltX), Math.abs(tiltY)) * 0.018).toFixed(3)})` : ""].join(" ").trim() || undefined }}>
@@ -768,7 +764,7 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
             {/* what is in the air or has come to rest on the ground: the ball, the shoe, the dropped glass */}
             {pl.act.loose.filter((l) => !l.back && !lowBack(l)).map(lying)}{splash}
             {/* the moment of impact */}
-            {(live && cts.bus.length ? [] : pl.act.bursts).map((b, i) => { const r = 60 + b.age * 16, pts = Array.from({ length: 16 }, (_, k) => { const a2 = (k / 16) * Math.PI * 2 + i, rr = k % 2 ? r * 0.45 : r; return `${b.x + Math.cos(a2) * rr},${b.y + Math.sin(a2) * rr}`; }).join(" ");
+            {(cts.bus.length ? [] : pl.act.bursts).map((b, i) => { const r = 60 + b.age * 16, pts = Array.from({ length: 16 }, (_, k) => { const a2 = (k / 16) * Math.PI * 2 + i, rr = k % 2 ? r * 0.45 : r; return `${b.x + Math.cos(a2) * rr},${b.y + Math.sin(a2) * rr}`; }).join(" ");
               return <polygon key={i} points={pts} fill="#ffe14d" stroke="#1d1b2e" strokeWidth={9} strokeLinejoin="round" opacity={1 - b.age / 9} />; })}
             {lighting}
             {evs ? <ShotEvents shot={shot} layout={layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="front" uid={`${uid}ef`} paint={style.paint} dark={ownDark} penUid={uid} /> : null}
@@ -824,10 +820,9 @@ export const StageScene: React.FC<TemplateSceneProps> = ({ scene, index, timelin
       {ovSpecs.length ? inHand(<OverlayLayer specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(true)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} {...ovCarry} uid={`${uid}ov`} fps={timeline.fps} />, "ov") : null}
       {shot.type && !(shot as { show?: unknown }).show ? <TypeLayer shot={shot} scene={scene} frame={frame} fps={timeline.fps || 30} durationInFrames={durationInFrames} fill={style.caption.color} stroke={style.caption.stroke} seed={pl.seed} low={board || ovSpecs.some((s) => s.kind === "map" || s.kind === "chart")} /> : null}
       {bubble}
-      {emotes.map(({ a, at }) => <React.Fragment key={a.who}>{inHand(<EmoteMark kind={a.emote!} x={at.x} y={at.y} size={at.size} age={a.emoteAge} pen={live || style.World ? comicPen(skey, !!style.World) : undefined} />, a.who)}</React.Fragment>)}
+      {emotes.map(({ a, at }) => <React.Fragment key={a.who}>{inHand(<EmoteMark kind={a.emote!} x={at.x} y={at.y} size={at.size} age={a.emoteAge} pen={comicPen(skey, !!style.World)} />, a.who)}</React.Fragment>)}
       {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
-      {pl.flash > 0 && !style.hardCut && !isNew(timeline) && !(shot as { join?: unknown }).join ? <AbsoluteFill style={{ background: "#ffffff", opacity: pl.flash }} /> : null}
-      {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} gen={timeline.gen} top={`${capTop * 100}%`} look={style.words} /> : null}
+      {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={`${capTop * 100}%`} look={style.words} /> : null}
       {shot.title && !fxTitle ? <TitleCard text={shot.title.text} frame={frame} f0={Math.round(shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[capTop * H - 50, capTop * H + 150]] : []} high={highCard} /> : null}
     </AbsoluteFill>
   );

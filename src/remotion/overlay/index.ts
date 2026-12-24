@@ -7,7 +7,7 @@ export { along, arcPath, barGeom, candleGeom, chartSocket, lineGeom, niceRange, 
 export { CARRY_FRAMES, carryBox, carryU, endState, handoffAt, planCarry, slotBox, type CarryOut, type CarryState, type HandoffNow, type HandoffStyle, type Pt } from "./handoff";
 export * from "./calendar";
 export { overlayLook, fmtNum, type OverlayLook } from "./look";
-export { Icon, ICON_NAMES } from "./icons";
+export { Icon } from "./icons";
 export { MapView, ChartView, CounterView, HudView, CalloutView, LowerThirdView, IconView, DressingView, FlagBD, mapNow, mapPlan, riderAt, routePoints, clock } from "./views";
 export { OverlayLayer, OverlayGroup, StageOverlayGroup, GroundArrow, resolveAnchor, specBox, overlaySocket, chartInner, endStates, handoffNow, type OverlayProps } from "./OverlayLayer";
 export { StampView, stampTime, STAMP_ID } from "./stamp";

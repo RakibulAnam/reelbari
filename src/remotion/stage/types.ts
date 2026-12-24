@@ -166,7 +166,7 @@ export type CamKeyV2 = {
   waterline?: "above" | "split" | "below";
   /** a camera move from the move list (06); travel moves for journeys (A10) */
   move?: string;
-  /** new reels: the planned set-up with its true angle and lens (cam.ts). `size`, `on`, `angle`, `cut` and `push` are still
+  /** the planned set-up with its true angle and lens (cam.ts). `size`, `on`, `angle`, `cut` and `push` are still
    *  written beside it for a reader that does not know it: est and scale as "wide", full as "medium", the rest by their own word */
   lens?: CamView;
 };
@@ -241,8 +241,6 @@ export type OverlayItem = {
   icon?: string; text?: string; on?: string; along?: string; t?: number; d?: number;
 };
 
-// ───────────── events within a shot (A7, A11, A-3) ─────────────
-export const EVENT_KINDS = ["handoff", "transform_set", "erode", "collapse", "morph", "grow", "timelapse", "cam_detach", "cam_contact"] as const;
 export const HANDOFF_TARGETS = ["prop", "weather", "creature", "crowd", "text", "icon"] as const;
 export const LENS_STATES = ["crack", "fog", "smear", "wet", "lick"] as const;
 export type ShotEvent =
@@ -412,13 +410,13 @@ export type ShotV2 = {
   /** Phase 6 (item 34): flocks and swarms (boids, the same at any frame) and herds walking a path, drawn by the creature kit */
   swarms?: import("../creature/swarm").SwarmSpec[];
   herds?: import("../creature/herd").HerdSpec[];
-  /** new reels: what surrounds, carries and hits the people (world/types.ts); an old field it replaces (`water`, `gravity`, `crowds`) is then gone */
+  /** what surrounds, carries and hits the people (world/types.ts); an old field it replaces (`water`, `gravity`, `crowds`) is then gone */
   world?: WorldBlock;
-  /** new reels: how the picture comes into this shot: "hard", or an id of transitions/styles/<id>.ts; d = frames */
+  /** how the picture comes into this shot: "hard", or an id of transitions/styles/<id>.ts; d = frames */
   join?: { id: string; d?: number };
-  /** new reels: what one style alone knows (its light plan, its pages, its notes): plain JSON, at most 4 KB, read by ArtStyle.readOwn */
+  /** what one style alone knows (its light plan, its pages, its notes): plain JSON, at most 4 KB, read by ArtStyle.readOwn */
   own?: Partial<Record<TemplateId, unknown>>;
-  /** new reels: the moments the camera plan was made from, so it can be made again for other lengths */
+  /** the moments the camera plan was made from, so it can be made again for other lengths */
   told?: Moment[];
 };
 export const REPLAY_WORDS = ["plain", "replay", "instant", "slowmo", "rewind", "freeze"] as const;

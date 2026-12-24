@@ -4,7 +4,7 @@ import { PANEL_LAYOUTS, type CamKey, type Panels, type Shot } from "../stage/typ
  * Feeds, show-in-show, CCTV grids and comic panels (MASTER item 31, ability A3): what a shot may ask for, read
  * leniently from the shot as the director (or a hand) wrote it. Nothing here throws: an unknown value falls back
  * to a default or is left out with a note, a list over its budget is cut. A shot with none of these fields gets
- * `null`, so every older reel draws exactly as before.
+ * `null`.
  *
  * The fields (all optional, on a shot):
  *  - `feeds` (also `feed`, or A3's `screens: [{ piece, feed }]`): a picture-in-picture of another rendered shot on
@@ -374,7 +374,7 @@ function readFeed(r: O, ctx: FeedCtx, notes: string[], piece?: string): FeedItem
 export const FEED_SHOT_KEYS = ["feeds", "feed", "screens", "show", "cctv", "grid", "comic", "panels"] as const;
 
 /**
- * Everything feed-like on one shot, or `null` when it asks for none (every older shot). Notes say what was dropped.
+ * Everything feed-like on one shot, or `null` when it asks for none. Notes say what was dropped.
  * Never throws: a broken field is left out with a note.
  */
 export function readFeedPlan(shotRaw: unknown, ctx: FeedCtx = {}): { plan: FeedPlan | null; notes: string[] } {

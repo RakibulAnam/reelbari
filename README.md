@@ -17,13 +17,13 @@ src/remotion/                  Video engine (relative imports only — bundled b
   schema.ts                    SceneTimeline zod contract + template/voice catalog
   meta.ts                      React-free duration/dimension helpers (used by server)
   MainVideo.tsx                Scene sequencing, audio, captions, watermark
-  templates/                   DataExplainer · MapStoryteller · TypographyHook · TimelineHistory · ComparisonVS
-  components/                  Canvas-texture text (correct Bangla shaping), camera rig, particles, overlays
-  samples.ts / Root.tsx        Sample timelines + one composition per template
+  stage/ · stage3d/            The stage engine: flat styles and 3D styles (docs/HOW_A_REEL_IS_MADE.md)
+  components/                  Captions and watermark
+  samples.ts / Root.tsx        A sample story and its plan per art style + one composition each
 src/lib/                       env, llm (OpenAI-compatible), tts (Edge + OpenAI), payments, render queue, supabase clients
 src/app/api/                   generate · projects/[id] · tts · render · render/[id] · checkout · webhooks/payment · payment/mock-complete
 src/app/                       landing, login, dashboard, studio/new, studio/[id] editor, pricing, payment pages
-scripts/render-sample.ts       Offline end-to-end MP4 render of all templates
+scripts/render-showcase.ts     Renders the samples to public/showcase
 public/fonts/                  Self-hosted Hind Siliguri (OFL) — Bengali + Latin
 ```
 

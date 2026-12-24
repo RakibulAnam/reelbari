@@ -1,6 +1,5 @@
 import type { SceneTimeline } from "../../../remotion/schema";
 import type { CamKey, Shot } from "../../../remotion/stage/types";
-import { isNew } from "../../../remotion/stage/quality";
 import { DIRECTORS } from "../../looks/direction";
 import type { Moment, Proposal } from "../../looks/direction/types";
 import { cutTimes } from "./clock";
@@ -29,7 +28,7 @@ export function toldNow(sh: Pick<Shot, "told" | "cam">): Moment[] {
 }
 
 /**
- * Puts each cut back on its cue once the lengths are final (gen 2 only): on its word, on its act, or on its share of the
+ * Puts each cut back on its cue once the lengths are final: on its word, on its act, or on its share of the
  * scene, and then on the frame this director may cut on. Set-ups, their order and every length stay. A part that has
  * become too short is marked `skip` and returns when there is room again. Everything is worked out from `told`, which
  * never changes, so twice is the same as once. The style's own pages move with their cuts, and what the style adds for
@@ -40,7 +39,7 @@ export function retimeShots(t: SceneTimeline): SceneTimeline {
   try { return retimed(t); } catch (e) { console.warn(`[shots] the cuts stay on their shares: ${why(e)}`); return t; }
 }
 function retimed(t: SceneTimeline): SceneTimeline {
-  const st = t.staging; if (!isNew(t) || !st) return t; const p = DIRECTORS[t.template]; if (!p) return t;
+  const st = t.staging; if (!st) return t; const p = DIRECTORS[t.template]; if (!p) return t;
   const secs = secondsOf(t); let from = 0;
   const shots = (st.shots as Shot[]).map((sh, i): Shot => {
     const sec = secs[i], at0 = from; from += sec ?? 0; const told = sh.told; if (!sec || !told?.length || !t.scenes[i] || isLocked(sh)) return sh;

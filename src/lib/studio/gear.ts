@@ -8,7 +8,7 @@ import type { Ledger } from "./ledger";
 
 /**
  * What somebody's work or the world they are in puts on them, without anybody having to write it: a cook's white jacket,
- * a diver's mask and tank under the sea, a glass helmet where there is no air, a harness on a rock face. New reels only.
+ * a diver's mask and tank under the sea, a glass helmet where there is no air, a harness on a rock face.
  */
 const re = (r: RegExp) => new RegExp(r.source.normalize("NFC"), r.flags);
 export type Calling = "waiter" | "chef" | "pilot" | "builder" | "climber" | "diver" | "astronaut";

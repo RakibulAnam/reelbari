@@ -1,10 +1,9 @@
 /**
  * Checks the staging contract v2 (MASTER §1.7, §1.9; src/remotion/stage/contract.ts), called from check-stage.ts:
- *  - back-compat: today's reels validate to identical stagings and play frame-for-frame as before;
+ *  - a planned reel validates to the very staging it has;
  *  - every reserved field is read leniently: kept when usable, dropped with a note when not, never a throw;
  *  - the working mechanisms: seeds keyed on seedKey, curves, the set transform as the scene root, views, tone axes.
  */
-import { readFileSync } from "node:fs";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { cleanStaging, SHOT_V2_FIELDS, STAGING_V2_KEYS } from "../src/remotion/stage/contract";
@@ -18,7 +17,7 @@ import { readTone, toneAt } from "../src/remotion/stage/tone";
 import type { Shot, Staging } from "../src/remotion/stage/types";
 import { seenIn, viewStateAt } from "../src/remotion/stage/views";
 import { computeTimelineMeta } from "../src/remotion/utils";
-import { fixtures, GOLDEN_FILE, stageGolden } from "./stage-golden";
+import { fixtures } from "./fixtures/reels";
 
 type Ok = (cond: unknown, what: string) => void;
 
@@ -33,15 +32,12 @@ function playAll(tl: SceneTimeline, staging: Staging, i: number, step = 1) {
 }
 
 export function checkContractV2(ok: Ok) {
-  // ── back-compat ──
-  const want = JSON.parse(readFileSync(GOLDEN_FILE, "utf8")) as Record<string, string>, got = stageGolden();
-  const drift = Object.keys(want).filter((k) => want[k] !== got[k]);
-  ok(!drift.length && Object.keys(got).length === Object.keys(want).length, `v2 back-compat: every showcase reel plays frame-for-frame as before, and old directions make the same stagings${drift.length ? ` (changed: ${drift.join(", ")})` : ""}`);
+  // ── a good staging is left alone ──
   const fx = fixtures();
-  ok(fx.length >= 4 && fx.every(({ timeline }) => { const st = timeline.staging as Staging; const c = cleanStaging(st, timeline.characters); return c.staging === st && !c.notes.length && JSON.stringify(c.staging) === JSON.stringify(st); }), "v2 back-compat: every showcase staging validates to the identical staging");
-  ok(fx.every(({ timeline }) => ensureStaging(timeline) === timeline), "v2 back-compat: a stored staging with no v2 field is played untouched");
+  ok(fx.length >= 4 && fx.every(({ timeline }) => { const st = timeline.staging as Staging; const c = cleanStaging(st, timeline.characters); return !c.notes.length && JSON.stringify(c.staging) === JSON.stringify(st); }), "v2: every showcase staging validates to the identical staging");
+  ok(fx.every(({ timeline }) => JSON.stringify(ensureStaging(timeline)) === JSON.stringify(timeline)), "v2: a stored plan is played as it was planned");
   const noV2 = (st: Staging) => !STAGING_V2_KEYS.some((k) => k in st) && st.shots.every((s) => !SHOT_V2_FIELDS.some((k) => k in s) && s.cam.every((c) => !("mount" in c || "view" in c || "from" in c)) && Object.values(s.actors ?? {}).every((ks) => ks.every((k) => !("visibleIn" in k || "scale" in k))));
-  ok(Object.values(SAMPLE_TIMELINES).every((t) => noV2(plainStaging(SceneTimelineSchema.parse(t)))), "v2 back-compat: a direction without v2 fields gets none added");
+  ok(Object.values(SAMPLE_TIMELINES).every((t) => noV2(plainStaging(SceneTimelineSchema.parse(t)))), "v2: a direction without v2 fields gets none added");
 
   // ── a reel to direct: an adult and a young woman in a room ──
   const tl = SceneTimelineSchema.parse(SAMPLE_TIMELINES.rubberHose);
@@ -75,16 +71,16 @@ export function checkContractV2(ok: Ok) {
     const k = readKeys([[0, 17], { t: 1, v: 19, ease: "inOut" }, { at: 0.5, value: "18" }, "junk", { t: 2, v: 99 }], 0, 24)!;
     ok(k.length === 3 && k[0].t === 0 && k[1].v === 18 && k[2].t === 1 && k[2].v === 24, "curves: keys are read in any spelling, sorted, clamped (a later key at the same time wins)");
     ok(curveAt(k, -1) === 17 && curveAt(k, 0.25) === 17.5 && curveAt([{ t: 0, v: 0 }, { t: 1, v: 10, ease: "hold" }], 0.99) === 0 && curveAt([{ t: 0, v: 0 }, { t: 1, v: 10 }], 0.5, 0, true) === 0 && valueAt(5, 0.3, 1) === 5 && valueAt(undefined, 0, 3) === 3, "curves: before, between and after keys; holds and steps; a fixed number is itself");
-    const { staging: st, notes } = toStaging(base([{ timeOfDay: [{ t: 0, v: 17 }, { t: 1, v: 20 }], weatherIntensity: [[0, 0], [1, 1]], weather: "rain", curves: [{ target: "door", param: "open", keys: [[0, 0], [0.5, 1]] }, { target: "nobody", param: "scale", keys: [[0, 1]] }, { target: "shot", param: "push", keys: [[0, 0], [1, 0.3]] }],
+    const { staging: st, notes } = toStaging(base([{ timeOfDay: [{ t: 0, v: 17 }, { t: 1, v: 20 }], weatherIntensity: [[0, 0], [1, 1]], weather: "rain", curves: [{ target: "door", param: "open", keys: [[0, 0], [0.5, 1]] }, { target: "nobody", param: "scale", keys: [[0, 1]] }],
       actors: [{ who: a, at: 0, spot: "left", scale: [{ t: 0, v: 1 }, { t: 1, v: 2 }] }, { who: b, at: 0, spot: "right", alpha: 0.5 }] },
     { curves: Array.from({ length: 6 }, (_, j) => ({ target: "clock", param: "value", keys: [[0, j], [1, j + 1]] })) }]), tl);
-    ok(st.shots[0].curves?.length === 4 && st.shots[0].curves.some((c) => c.target === a && c.param === "scale") && st.shots[0].curves.some((c) => c.target === b && c.param === "alpha") && notes.some((n) => /not in the shot/.test(n)), "curves: an actor's number written as a curve becomes a curve; a curve on nobody is dropped");
+    ok(st.shots[0].curves?.length === 3 && st.shots[0].curves.some((c) => c.target === a && c.param === "scale") && st.shots[0].curves.some((c) => c.target === b && c.param === "alpha") && notes.some((n) => /not in the shot/.test(n)), "curves: an actor's number written as a curve becomes a curve; a curve on nobody is dropped");
     ok(st.shots[1].curves?.length === 4 && notes.some((n) => /at most 4 curves/.test(n)), "curves: at most four per shot (T8)");
     const p = playAll(tl, st, 0), first = p.frames[0], last = p.frames[p.frames.length - 1], mid = p.at(Math.round(p.n * 0.6));
     ok(first.timeOfDay === 17 && Math.abs(last.timeOfDay - 20) < 0.05 && first.weatherIntensity === 0 && last.weatherIntensity > 0.95, "curves: time of day and weather intensity move through the shot");
     const sa = (pl: typeof first) => pl.actors.find((x) => x.who === a)!.scale;
     ok(sa(last) > sa(first) * 1.9 && first.actors.find((x) => x.who === b)?.tune?.alpha === 0.5, "curves: an actor's scale grows along its curve; alpha reaches the renderer");
-    ok(mid.pieces.find((x) => x.p.id === "door")?.st.open === 1 && first.pieces.find((x) => x.p.id === "door")?.st.open === 0 && last.push > first.push + 0.25, "curves: a piece's parameter and the camera push follow their curves");
+    ok(mid.pieces.find((x) => x.p.id === "door")?.st.open === 1 && first.pieces.find((x) => x.p.id === "door")?.st.open === 0, "curves: a piece's parameter follows its curve");
     ok(playAll(tl, plain, 0).frames[0].timeOfDay === 12 && playAll(tl, plain, 0).frames[0].weatherIntensity === 0, "curves: with none, the time of day comes from the set's light");
   }
 

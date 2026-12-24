@@ -11,10 +11,8 @@
  *  - set motion P1: a quake jolts and dies away, a capsize rolls (world frame only), loose props slide with the
  *    roll and stop at the wall, tip over, float; actors lean against the roll; the cues reach the contact bus kinds;
  *  - every carrier × view × light × look draws (static markup) without NaN;
- *  - old reels: setAt with no setMotion is still the identity and the stage-golden fingerprint is unchanged.
  *   npm run check:travel
  */
-import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CONTACT_KINDS } from "../src/remotion/stage/contact";
@@ -24,7 +22,6 @@ import {
 } from "../src/remotion/stage/travel";
 import { PathPropView, TRAVEL_LOOKS, TravelScene, travelLookFor } from "../src/remotion/stage/travelview";
 import type { SetMotion } from "../src/remotion/stage/types";
-import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 
 let failed = 0, passed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -215,12 +212,6 @@ const bus = tr({ carrier: "bus", through: ["city", "highway", "village"], speed:
   const first = performance.now() - t1, t2 = performance.now();
   for (let f = 0; f < 180; f++) for (let i = 0; i < 12; i++) looseAt(sm, f / 180, 6, 3, { id: `p${i}`, x: 100 + i * 70 });
   ok(first < 400 && (performance.now() - t2) / 180 < 2, `cost: twelve loose props solve once (${first.toFixed(0)} ms) then cost ${((performance.now() - t2) / 180).toFixed(2)} ms a frame`);
-}
-
-// ───────────── old reels ─────────────
-{
-  const golden = JSON.parse(readFileSync(GOLDEN_FILE, "utf8"));
-  ok(JSON.stringify(stageGolden()) === JSON.stringify(golden), "old reels: the stage-golden fingerprint is unchanged");
 }
 
 console.log(`${failed ? "FAILED" : "ok"}: ${passed} passed, ${failed} failed`);

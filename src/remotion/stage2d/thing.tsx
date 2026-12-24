@@ -1,5 +1,5 @@
 import React from "react";
-import type { PlaceBuild, Thing, ThingPart } from "../schema";
+import type { Thing, ThingPart } from "../schema";
 
 /**
  * Draws a thing from the open drawing grammar (parts on a 100 x 100 canvas, bottom edge on the floor) in a
@@ -142,48 +142,4 @@ export const ThingView: React.FC<{ thing: Thing; medium: Medium; px: number; f: 
   );
 };
 
-const DEPTH = { far: { s: 0.45, y: 0, dim: 0.35 }, mid: { s: 0.75, y: 0.45, dim: 0.15 }, near: { s: 1.05, y: 1, dim: 0 } } as const;
 
-/**
- * A place the style has no set for, built from the grammar: sky, ground, and things standing at three depths.
- * `personPx` is a grown-up's height on this stage, so a "1" thing is as tall as a person standing in front.
- */
-export const BuiltSet: React.FC<{ build: PlaceBuild; things: Map<string, Thing>; medium: Medium; f: number; floor: number; personPx: number; view: (depth: number) => string; W: number; H: number; night: boolean }> = ({ build, things, medium, f, floor, personPx, view, W, H, night }) => {
-  const dark = Math.max(build.dark, night ? 0.55 : 0);
-  const horizon = H * build.horizon;
-  const sky = build.sky.map((c) => (dark ? mix(c, "#0b0d1a", dark * 0.8) : c));
-  const groundCol = dark ? mix(build.ground, "#0b0d1a", dark * 0.7) : build.ground;
-  const uid = `bs${Math.round(hash(JSON.stringify(build.sky) + build.ground) * 1e6)}`;
-  const layer = (depth: "far" | "mid" | "near", par: number) => (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, overflow: "visible", transform: view(par), transformOrigin: "0 0" }}>
-      {build.items.filter((it) => it.depth === depth).map((it, i) => {
-        const th = things.get(it.thing.toLowerCase());
-        if (!th) return null;
-        const d = DEPTH[depth];
-        const y = horizon + (floor - horizon) * d.y;
-        return (
-          <g key={i} transform={`translate(${(it.x / 100) * W} ${y})`}>
-            <ThingView thing={th} medium={medium} px={personPx * th.height * it.size * d.s} f={f} dim={dark * 0.4 + d.dim * (1)} shadow={depth !== "far"} />
-          </g>
-        );
-      })}
-    </svg>
-  );
-  return (
-    <>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0 }}>
-        <defs>
-          <linearGradient id={`${uid}-sky`} x1="0" y1="0" x2="0" y2="1">
-            {sky.map((c, i) => <stop key={i} offset={sky.length === 1 ? 0 : i / (sky.length - 1)} stopColor={c} />)}
-          </linearGradient>
-        </defs>
-        <rect width={W} height={H} fill={`url(#${uid}-sky)`} />
-        <rect y={horizon} width={W} height={H - horizon} fill={groundCol} />
-        <line x1={0} x2={W} y1={horizon} y2={horizon} stroke={mix(groundCol, "#000000", 0.25)} strokeWidth={6} />
-      </svg>
-      {layer("far", 0.3)}
-      {layer("mid", 0.6)}
-      {layer("near", 0.9)}
-    </>
-  );
-};

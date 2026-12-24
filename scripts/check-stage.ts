@@ -33,7 +33,7 @@ import { artFallback, resolveLook } from "../src/lib/studio/art";
 import { BlockingSchema, repairRun } from "../src/lib/studio/blocking";
 import { repairBrief, seedBrief, SupervisorSchema } from "../src/lib/studio/brief";
 import { allowedColours, boxBuild, BuilderSchema, buildFallback, repairBuild } from "../src/lib/studio/builds";
-import { codeCamera, repairCamera } from "../src/lib/studio/camera";
+import { codeCamera, plainCamera } from "../src/lib/studio/camera";
 import { lookFromCharacter, voiceLine } from "../src/lib/studio/casting";
 import { MAX_PIECES, PALETTES, surfacesFor, WALLS } from "../src/lib/studio/palettes";
 import { lightFor, repairPlacement } from "../src/lib/studio/sets";
@@ -140,8 +140,8 @@ const cam = codeCamera([
 ok(cam[0][0].shot === "wide" && cam[0][1].on === "a", "codeCamera: a new place opens wide, then goes in");
 ok(cam[1][0].shot === "insert" && cam[1][0].on === "bed" && cam[1][1].on === "b", "codeCamera: the piece the line is about is shown, then the speaker");
 ok(cam[2][cam[2].length - 1].shot === "close" && cam[2][cam[2].length - 1].on === "b" && cam[3][0].shot === "wide", "codeCamera: the payoff ends on the face that reacts; an empty stage is a wide");
-const fixed = repairCamera([{ n: 1, camera: [{ at: 0, shot: "close", on: "a", angle: "low" }] }, { n: 2, camera: [{ at: 0, shot: "close", on: "a", angle: "low" }] }], cam.slice(0, 2).map((_, i) => ({ onStage: ["a"], say: "a", beat: "build", focus: "", event: "none", emotion: "neutral", inserts: [], line: "", newPlace: i === 0 })));
-ok(fixed[0][0].shot === "wide" && !(fixed[1][0].shot === "close" && fixed[1][0].angle === "low"), "repairCamera: a new place gets its wide, and no framing repeats across a cut");
+const plainCam = plainCamera([0, 1].map((i) => ({ onStage: ["a"], say: "a", beat: "build", focus: "", event: "none", emotion: "neutral", inserts: [], line: "", newPlace: i === 0 })));
+ok(plainCam[0][0].shot === "wide" && JSON.stringify(plainCam[0][plainCam[0].length - 1]) !== JSON.stringify(plainCam[1][0]), "plainCamera: a new place gets its wide, and no framing repeats across a cut");
 
 // the Set Builder's answer is put right
 const look0 = resolveLook(seedBrief(base), artFallback(base.template));

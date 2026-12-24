@@ -20,7 +20,7 @@ export const STYLE_SOUNDS: Record<TemplateId, StyleSound> = { clay, lightShadow,
 export const styleSound = (template: unknown, from: All = STYLE_SOUNDS): StyleSound | undefined => (typeof template === "string" && Object.hasOwn(from, template) ? from[template] : undefined);
 /** a style's mood by its id, whichever style has it */
 export const styleMood = (id: unknown, from: All = STYLE_SOUNDS): OwnMood | undefined => Object.values(from).find((s) => s.mood && s.mood.id === id)?.mood;
-/** all the styles' effects. A common id is never overwritten (an old reel plays it); of two alike the first counts */
+/** all the styles' effects. A common id is never overwritten; of two alike the first counts */
 export function styleSfx(common: (id: string) => boolean, from: All = STYLE_SOUNDS): Record<string, SfxDef> {
   const out: Record<string, SfxDef> = {};
   for (const s of Object.values(from)) for (const d of s.sfx) if (!common(d.id) && !Object.hasOwn(out, d.id)) out[d.id] = d;

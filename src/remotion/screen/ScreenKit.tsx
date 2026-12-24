@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill } from "remotion";
 import { FONT_STACK } from "../fonts";
 import { Crack, type Ctx } from "./atoms";
 import { fillKit } from "./kitFill";
@@ -290,15 +290,3 @@ const Shoulder: React.FC<{ L: UiLook; hand?: HandLook }> = ({ L, hand }) => {
   );
 };
 
-/**
- * A screen kit inside a scene's window, on the frame clock: from `from` to `to` (0..1 of the scene's frames). The
- * wiring agent mounts it where a scene carries a kit; outside its window it draws nothing.
- */
-export const ScreenKitLayer: React.FC<{ kit: unknown; template: string; durationInFrames: number; from?: number; to?: number; presentation?: Presentation; world?: React.ReactNode; hand?: HandLook; uid?: string }> = ({ kit, template, durationInFrames, from = 0, to = 1, presentation, world, hand, uid }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const f0 = Math.round(Math.max(0, Math.min(1, from)) * durationInFrames);
-  const f1 = Math.max(f0 + 1, Math.round(Math.max(0, Math.min(1, to)) * durationInFrames));
-  if (frame < f0 || frame >= f1) return null;
-  return <ScreenKitView kit={kit} template={template} sec={(frame - f0) / fps} frame={frame - f0} fps={fps} presentation={presentation} world={world} hand={hand} uid={uid} />;
-};

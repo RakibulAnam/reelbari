@@ -5,7 +5,7 @@ import { W } from "../../../remotion/stage/catalog";
 import { carrierExt } from "../../../remotion/stage/frame2d";
 import { headOf } from "../../../remotion/stage/play";
 import { METRE, roomAt } from "../../../remotion/stage/room";
-import { shotFrame } from "../../../remotion/stage/shotframe";
+import { stood, unlift } from "../../../remotion/stage/shotframe";
 import type { Box3 } from "../../../remotion/stage/camera3";
 import type { Shot, Staging } from "../../../remotion/stage/types";
 import { worldIn } from "../../../remotion/world";
@@ -82,10 +82,10 @@ export function looksOf(t: SceneTimeline, staging: Staging, i: number): Look[] {
   const bare = bareOf(t, staging), sc = bare.scenes[i], fps = t.fps || 30, dur = Math.round((secs[i] ?? 4) * fps), from = Math.round(secs.slice(0, i).reduce((a, b) => a + b, 0) * fps);
   const out = LOOKS.flatMap((u): Look[] => {
     try {
-      const q = shotFrame(bare, sc, i, Math.min(dur - 1, Math.round(u * dur)), dur, from, 1), raised: string[] = [];
+      const q = stood(bare, sc, i, Math.min(dur - 1, Math.round(u * dur)), dur, from), raised: string[] = [];
       const ext = q.p2.travel && q.p2.travelNow ? carrierExt(q.p2.travel) : null, all = ext ? ext.fleet ?? [{ id: q.p2.travel!.id ?? q.p2.travel!.carrier, e: ext }] : [];
       const vehicles = all.map(({ id, e }): Box3 => { const at = roomAt((e.l + e.r) / 2, e.b), k = -at[2] / 3000; return { who: id, at: [at[0], 0, at[2]], h: (e.b - e.t) * k, half: ((e.r - e.l) / 2) * k, head: [at[0], (e.b - e.t) * k, at[2]], headR: 0, heading: 90 }; });
-      const bodies = q.camActors.flatMap((a): Box3[] => {
+      const bodies = q.pl.actors.map(unlift).flatMap((a): Box3[] => {
         // (whom the world carries is where the world has them, metres beside the old stage: the lens goes there, so they are not out of the picture)
         const borne = (a as { carried?: { at: readonly number[] } }).carried; if (/^off/.test(a.spot) || !borne && (a.x < -60 || a.x > W + 60)) return [];
         const ride = /:on\.([^.]+)\./.exec(a.spot)?.[1], bed = vehicles.find((v) => v.who === ride), at = bed ? roomAt(a.x, a.y, -bed.at[2]) : borne ? roomAt(a.x, a.y, 30 - borne.at[2] * METRE) : roomAt(a.x, a.y), d = -at[2], k = d / 3000, h = headOf(a), box = a.at?.box, tall = box ? -box.t : a.thingPx ?? 640 * a.scale, mid = box ? (box.l + box.r) / 2 : 0, half = box ? (box.r - box.l) / 2 : a.thingPx ? a.thingPx * 0.42 : 120 * a.scale, hand = a.at?.hand, top = a.y - h.y + (a.at?.r ?? 0);
@@ -99,10 +99,10 @@ export function looksOf(t: SceneTimeline, staging: Staging, i: number): Look[] {
   m.set(key, out); return out;
 }
 const bares = new WeakMap<Staging, SceneTimeline>();
-/** the reel as a new one with no planned camera in it */
+/** the reel with no planned camera in it */
 function bareOf(t: SceneTimeline, staging: Staging): SceneTimeline {
   const had = bares.get(staging); if (had && had.template === t.template && had.scenes === t.scenes) return had;
-  const b = { ...t, gen: 2, staging: { ...staging, shots: staging.shots.map((s) => ({ ...s, cam: [{ t: 0, size: "wide" as const }] })) } } as SceneTimeline; bares.set(staging, b); return b;
+  const b = { ...t, staging: { ...staging, shots: staging.shots.map((s) => ({ ...s, cam: [{ t: 0, size: "wide" as const }] })) } } as SceneTimeline; bares.set(staging, b); return b;
 }
 /** seconds a hit or a throw is wound up before it lands */
 export const WIND = WINDUP / 30;

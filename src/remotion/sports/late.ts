@@ -8,7 +8,7 @@ import type * as Games3 from "./scene3";
 let games: typeof Games | undefined, round: typeof Games3 | undefined;
 export const setGames = (m: typeof Games) => { games = m; };
 export const setGames3 = (m: typeof Games3) => { round = m; };
-const need = <T,>(file: string): T => { const node = (process as unknown as { getBuiltinModule(n: string): { createRequire(f: string): (p: string) => T } }).getBuiltinModule("node:module"); return node.createRequire(`${process.cwd()}/package.json`)(file); };
+export const need = <T,>(file: string): T => { const node = (process as unknown as { getBuiltinModule(n: string): { createRequire(f: string): (p: string) => T } }).getBuiltinModule("node:module"); return node.createRequire(`${process.cwd()}/package.json`)(file); };
 /** null: this block has no game and no crowd, or they are not here (a page that did not ask for them) */
 export function gamesOf(w: { arena?: unknown; formations?: readonly unknown[] } | undefined): typeof Games | null {
   if (!w || (!w.arena && !w.formations?.length)) return null; if (!games && typeof window === "undefined") games = need("./src/remotion/sports/inmetres.ts"); return games ?? null;

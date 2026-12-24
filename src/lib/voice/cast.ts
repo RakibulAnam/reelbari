@@ -15,7 +15,7 @@
  * Pure and deterministic: the same cast always gets the same voices.
  */
 import { BASE_VOICES, NEUTRAL, VOICE_PRESETS, getPreset, presetBases, presetFor, readPresetId, type SupplierId, type Timbre, type VoiceLang, type VoicePreset } from "./presets";
-import { LIMITS, cleanTimbre, readEffects } from "./chains";
+import { cleanTimbre, readEffects } from "./chains";
 import { supplierOrder } from "./config";
 
 export const DISTINCT = { formant: 0.06, pitchSt: 2, rate: 0.08, maxSpeakers: 6 } as const;
@@ -301,5 +301,3 @@ export function soloVoice(presetOrAlias: unknown, opts: { lang?: VoiceLang; supp
   return castVoices([{ id: opts.id ?? "solo", voice: readPresetId(presetOrAlias) ?? "young_woman" }], opts).voices[(opts.id ?? "solo").toLowerCase()];
 }
 
-/** Supplier-independent check: does LIMITS still hold for a timbre (used by tests). */
-export const withinHumanLimits = (t: Timbre) => Math.abs(t.pitchSt) <= LIMITS.human.pitchSt + EPS && Math.abs(t.formant) <= LIMITS.human.formant + EPS;

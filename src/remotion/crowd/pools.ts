@@ -165,7 +165,6 @@ const ALIAS: Record<string, PoolPick> = {
   cinema: { pool: "city", posture: "sit_chair", formation: "rows", seated: true, back: true },
   audience: { pool: "city", posture: "sit_chair", formation: "rows", seated: true, back: true },
 };
-export const SEATED_POOLS = ["jatra_audience", "waz", "iftar_rows", "classroom", "cinema"] as const;
 
 /** Which pool a crowd's `pool` name means; "people", "auto" or an unknown name reads the place (backdrop). */
 export function poolPick(name: string | undefined, backdrop?: string): PoolPick {

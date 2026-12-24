@@ -11,7 +11,7 @@
  * is a sputter, not a flash. Seeded draws only (seed.ts `rand`), so every render of a frame is the same.
  */
 import { rand } from "../stage/seed";
-import { TEXT_FX, type TextFx } from "../stage/types";
+import { TEXT_FX } from "../stage/types";
 import type { ClusterBox } from "./measure";
 
 export const KINETIC_FX = [...TEXT_FX, "typewriter", "bounce_in", "shake"] as const;
@@ -259,7 +259,3 @@ export function fxActive(fxList: readonly KineticFx[], sec: number, shotSec: num
   });
 }
 
-/** Contract effects only (for code that must hand a TextFx back to the stage). */
-export function asTextFx(list: readonly KineticFx[]): TextFx[] {
-  return list.filter((f): f is TextFx => (TEXT_FX as readonly string[]).includes(f.kind));
-}

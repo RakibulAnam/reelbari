@@ -105,11 +105,13 @@ function placed2(pl: Play, moves: ReadonlyMap<string, Move>): { actors: ActorNow
   });
   return { actors, depths };
 }
+/** an explainer's board has the top half of the picture: whoever talks stands whole below it */
+const besideBoard = (v: CamView, scene: Scene, shot: Shot): CamView => ({ ...v, frame: [scene.speaker ?? v.frame[0] ?? Object.keys(shot.actors ?? {})[0]].filter(Boolean), yaw: 0, pitch: 0, share: 0.3, at: [0.5, 0.62], near: undefined, stage: undefined, roll: undefined, move: undefined });
 const cuts = new WeakMap<SceneTimeline, Map<string, Cut>>();
 /** the set-up a key stands for, solved for everything that happens until the next one: one distance per cut, or the picture would jump when an arm goes up */
 function cutOf(t: SceneTimeline, scene: Scene, index: number, i: number, dur: number, from: number, standAt: (f: number) => Stood, ride: (s: Stood) => Ext | null): Cut {
   let m = cuts.get(t); if (!m) cuts.set(t, (m = new Map())); const id = `${index}|${dur}|${from}|${i}`, had = m.get(id); if (had) return had;
-  const shot = t.staging!.shots[index] as Shot, key = shot.cam[i], play3 = worldOf(shot), /* (at a game nobody is looked at so near that the game is gone) */ view: CamView = play3?.arena ? { ...key.lens!, share: Math.min(0.95, key.lens!.share), /* (nor does it run along with one of them: the field is what holds the picture together) */ ...(/^(?:track|lead|mount)$/.test(key.lens!.move?.kind ?? "") ? { move: undefined } : {}) } : key.lens!, f0 = Math.max(0, Math.ceil(key.t * dur - 1e-6)), f1 = Math.max(f0 + 1, Math.round((shot.cam[i + 1]?.t ?? 1) * dur)), n = Math.min(18, Math.max(2, Math.ceil((f1 - f0) / 5)));
+  const shot = t.staging!.shots[index] as Shot, key = shot.cam[i], asked = scene.visual ? besideBoard(key.lens!, scene, shot) : key.lens!, play3 = worldOf(shot), /* (at a game nobody is looked at so near that the game is gone) */ view: CamView = play3?.arena ? { ...asked, share: Math.min(0.95, asked.share), /* (nor does it run along with one of them: the field is what holds the picture together) */ ...(/^(?:track|lead|mount)$/.test(asked.move?.kind ?? "") ? { move: undefined } : {}) } : asked, f0 = Math.max(0, Math.ceil(key.t * dur - 1e-6)), f1 = Math.max(f0 + 1, Math.round((shot.cam[i + 1]?.t ?? 1) * dur)), n = Math.min(18, Math.max(2, Math.ceil((f1 - f0) / 5)));
   const frames = [...new Set(Array.from({ length: n }, (_, k) => Math.min(dur - 1, Math.round(f0 + ((f1 - 1 - f0) * k) / (n - 1)))))], stood = frames.map(standAt), mid = stood[Math.floor(stood.length / 2)], fps = t.fps || 30, proj = (mid.pl as Machined).road ? ("lens" as const) : projectionOf(t.template);
   const told = !!mid.p2.travel, flatRide = told && !/^(?:clay|retro3d)$/.test(t.template), projection = flatRide ? ("flat" as const) : proj, turns = projection === "lens", drop = new Set((play3?.arena ? [] : view.stage?.drop ?? []).filter((w) => !(mid.pl as Machined).aboard?.some((a) => a.who === w)));
   // where everybody is over the cut; a camera that goes along with somebody counts them from where they began
@@ -191,7 +193,7 @@ function cutOf(t: SceneTimeline, scene: Scene, index: number, i: number, dur: nu
   };
   for (let i = 0; i < 4 && acts.length; i++) { const out = sticksOut(cam); if (!out.size) break; list = list.map((b) => { const o = out.get(b.who); if (!o) return b; const n = { ...b, wide: [...(b.wide ?? []), ...o] }; all.set(b.who, n); return n; }); cam = solved3(used, list, { bubble, projection, t: key.t, low }); }
   // a drawn stage that is already seen whole cannot be seen from further off: whoever still sticks out stands that much nearer the middle for this cut (never somebody on a seat, or with a hand on somebody or something)
-  if (t.gen === 2 && cam.kind === "crop" && (cam.s < 1.02 || (slides && cam.s < 1.25)) && acts.length) for (const w of who) {
+  if (cam.kind === "crop" && (cam.s < 1.02 || (slides && cam.s < 1.25)) && acts.length) for (const w of who) {
     const mine = acts.filter((q) => q.a.who === w), c = cam; if (!mine.length || mine.some((q) => q.a.spot.includes(".") && !q.a.spot.startsWith("@")) || stood.some((s) => Object.entries(s.pl.touch ?? {}).some(([by, q]) => by === w || q.target?.split(".")[0] === w))) continue;
     const seen: { l: number; r: number }[] = []; sticksOut(c, seen); const own = acts.flatMap((q, n) => (q.a.who === w && seen[n] ? [seen[n]] : [])), l = Math.min(...own.map((q) => q.l)), r = Math.max(...own.map((q) => q.r)), px = l < 24 && r < W - 24 ? Math.min(24 - l, W - 24 - r) : r > W - 24 && l > 24 ? -Math.min(r - W + 24, l - 24) : 0; if (Math.abs(px) < 3) continue;
     const had = moves.get(w), m: Move = { dx: (had?.dx ?? 0) + (clamp(px, -70, 70) / c.s) * (mine[0].d / F), dz: had?.dz ?? 0, turn: had?.turn ?? 0 }, b = all.get(w); moves.set(w, m); if (b) all.set(w, moved(b, { dx: m.dx - (had?.dx ?? 0), dz: 0, turn: 0 }));
@@ -271,8 +273,8 @@ function towards(t: SceneTimeline, s: Stood, moves: Map<string, Move>, v: CamVie
 export type LensFrame = ReturnType<typeof lensFrame>;
 /** what is drawn and written flat goes by these: the same moment, everybody in picture px (1080 x 1920) */
 export type Pic = { pl: Play; v: { s: number; tx: number; ty: number }; toScreen: (p: Pt) => Pt; faceOf: (a: ActorNow) => FaceBox; faces: FaceBox[]; still?: FaceBox[]; crown?: number; camActors: ActorNow[] };
-/** the planned key that holds in this frame, -1: none (an old reel, a board, a key the plan left alone) */
-export const lensKey = (pl: Play, scene: Scene): number => (scene.visual || !pl.cam.lens ? -1 : pl.shot.cam.findIndex((k) => !!k.lens && k.t === pl.cam.t));
+/** which key holds in this frame */
+export const lensKey = (pl: Play): number => Math.max(0, pl.shot.cam.findIndex((k) => k.t === pl.cam.t));
 
 export function lensFrame(t: SceneTimeline, scene: Scene, index: number, i: number, frame: number, dur: number, from: number, headK: number, standAt: (f: number) => Stood, ride: (s: Stood) => Ext | null) {
   const s = standAt(frame), { p2, links } = s, cams = s.pl.shot.cam, cut = cutOf(t, scene, index, i, dur, from, standAt, ride), fps = t.fps || 30, sec = (from + frame) / fps;

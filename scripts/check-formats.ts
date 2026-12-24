@@ -21,7 +21,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FONTS } from "../src/remotion/fonts";
 import { CAM_MOVES } from "../src/remotion/stage/camera2";
-import { TRANSITIONS } from "../src/remotion/transitions/plan";
 import { STING_KINDS } from "../src/lib/sound/sfx";
 import { songForm } from "../src/lib/sound/music";
 import { ERA_YEARS } from "../src/remotion/kit/era";
@@ -57,11 +56,10 @@ for (const id of FORMAT_IDS) {
   for (const b of f.beats) {
     ok(b.sizes.length && b.sizes.every((s) => SIZES.includes(s)), `${id}/${b.role}: sizes known`);
     ok(b.moves.length && b.moves.every((m) => (CAM_MOVES as readonly string[]).includes(m)), `${id}/${b.role}: moves known`);
-    ok((TRANSITIONS as readonly string[]).includes(b.transitionIn), `${id}/${b.role}: transition known`);
     ok(!b.screen || (FORMAT_SCREENS as readonly string[]).includes(b.screen), `${id}/${b.role}: screen known`);
     ok(b.label.bn && b.label.en, `${id}/${b.role}: labelled in both languages`);
   }
-  ok(f.grammar.sizes.every((s) => SIZES.includes(s)) && f.grammar.moves.every((m) => (CAM_MOVES as readonly string[]).includes(m)) && f.grammar.transitions.every((t) => (TRANSITIONS as readonly string[]).includes(t)), `${id}: grammar words known`);
+  ok(f.grammar.sizes.every((s) => SIZES.includes(s)) && f.grammar.moves.every((m) => (CAM_MOVES as readonly string[]).includes(m)), `${id}: grammar words known`);
   ok([...f.abilities.core, ...f.abilities.allowed].every((a) => (ABILITY_IDS as readonly string[]).includes(a)), `${id}: abilities known`);
   ok(f.abilities.core.every((a) => allows(id, a)), `${id}: core abilities allowed`);
   ok(f.screens.every((s) => (FORMAT_SCREENS as readonly string[]).includes(s)), `${id}: screens known`);

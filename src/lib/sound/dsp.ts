@@ -16,7 +16,6 @@ export type Buf = Float32Array;
 export const fin = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, fin(v, lo)));
 export const dbToGain = (db: number) => Math.pow(10, fin(db) / 20);
-export const gainToDb = (g: number) => (g > 1e-9 ? 20 * Math.log10(g) : -180);
 
 /** A fresh buffer `sec` long (at most 5 minutes, so a bad length cannot exhaust memory). */
 export const bufOf = (sec: number, rate = RATE): Buf => new Float32Array(Math.max(1, Math.round(clamp(sec, 0, 300) * rate)));

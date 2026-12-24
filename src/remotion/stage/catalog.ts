@@ -80,7 +80,6 @@ export const PIECES: Record<string, PieceDef> = {
   rug: { w: 700, row: "floor", where: "room", spots: { sitL: ground(170, 1), sitR: ground(530, -1) }, mark: { dx: 350, dy: 450, h: 800 }, says: "floor rug; two can sit on it cross-legged (rug.sitL, rug.sitR)" },
   mat: { w: 620, row: "floor", where: "any", spots: { sitL: ground(150, 1), sitR: ground(470, -1) }, mark: { dx: 310, dy: 430, h: 760 }, says: "a woven mat (pati) on the floor or the ground; people sit on it cross-legged (mat.sitL, mat.sitR): a meal, a prayer, an evening chat" },
 };
-export type PieceKind = keyof typeof PIECES;
 
 export const BACKDROPS = ["village", "city", "field", "river", "market", "none"] as const;
 export const LIGHTS = ["day", "evening", "night", "lit"] as const;

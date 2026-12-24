@@ -89,8 +89,8 @@ let ready: Promise<void> | null = null;
 
 /**
  * Registers the caption font once and resolves when it is usable (by DOM and canvas textures). Pass more keys to
- * also load the title or kids fonts; with no argument it behaves exactly as before (Hind Siliguri only), so old reels
- * load the same files. Never rejects: a failed font logs and falls back.
+ * also load the title or kids fonts; with no argument it loads the caption font alone (Hind Siliguri).
+ * Never rejects: a failed font logs and falls back.
  */
 export function waitForFonts(extra?: readonly FontKey[]): Promise<void> {
   if (typeof document === "undefined") return Promise.resolve();

@@ -4,7 +4,6 @@ import { speakNumbers } from "./numbers";
 import { repair } from "./repair";
 import { cleanStagingV1 } from "../../remotion/stage/v1clean";
 import { cleanStaging } from "../../remotion/stage/contract";
-import { isNew } from "../../remotion/stage/quality";
 import type { Staging } from "../../remotion/stage/types";
 import { worldIn } from "../../remotion/world/read";
 
@@ -51,7 +50,7 @@ export function checkEdit(prev: SceneTimeline | null, incoming: SceneTimeline): 
   const gen = timeline.staging === undefined ? undefined : prev ? prev.gen : incoming.gen;
   // a staging sent with the edit is held to the stage contract before it is saved (it is played on every render)
   let staging = timeline.staging === undefined ? undefined : cleanStagingV1<Staging>(timeline.staging);
-  if (staging && isNew({ gen })) {
+  if (staging) {
     staging = cleanStaging(staging, timeline.characters).staging;
     // the contract looks at the world block from outside only; what is stored is read right through
     staging = { ...staging, shots: staging.shots.map((s) => { if (!s.world) return s; const { world: _raw, ...rest } = s, world = worldIn(s); return world ? { ...rest, world } : rest; }) };

@@ -18,7 +18,6 @@ export type MapMode = (typeof MAP_MODES)[number];
 export const HUD_KINDS = ["health", "speed", "timer", "score", "progress", "battery"] as const;
 export type HudKind = (typeof HUD_KINDS)[number];
 export const SPEC_KINDS = ["map", "chart", "counter", "hud", "label", "callout", "arrow", "flow", "icon", "lower_third", "caption", "dressing"] as const;
-export type SpecKind = (typeof SPEC_KINDS)[number];
 
 /** a point on the frame (px of the 1080 × 1920 picture) or a name the layer resolves (an actor, "floor", "wall_back") */
 export type Anchor = string | { x: number; y: number };

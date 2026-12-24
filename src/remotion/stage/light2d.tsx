@@ -97,9 +97,6 @@ export const CastShadow: React.FC<CastShadowProps> = ({ foot, sun, children, foo
   );
 };
 
-/** Only the pool under a body or a prop (cheap: one ellipse), shifted by the sun. */
-export const ContactShadow: React.FC<{ x: number; y: number; w: number; sun?: SunNow; opacity?: number }> = ({ x, y, w, sun, opacity }) =>
-  !Number.isFinite(x) || !Number.isFinite(y) ? null : <ellipse cx={f1(x + (sun?.dx ?? 0) * 30)} cy={f1(y + 4)} rx={f1(w)} ry={f1(w * 0.2)} fill="#000" opacity={clamp(fin(opacity, (sun?.opacity ?? 0.2) * 0.9))} style={{ filter: "blur(3px)" }} />;
 
 // ───────────── silhouettes ─────────────
 /** How much a shot wants silhouettes at an hour (0 none .. 1 full): a low sun behind the people. */
@@ -155,7 +152,6 @@ export const SilhouetteSky: React.FC<{ uid: string; kind?: "sunset" | "dawn" | "
 
 // ───────────── gobos ─────────────
 export const GOBO_KINDS = ["window", "blinds", "bars", "jali", "leaves", "fan", "caustics"] as const;
-export type GoboKind = (typeof GOBO_KINDS)[number];
 
 export type GoboProps = {
   kind: string;

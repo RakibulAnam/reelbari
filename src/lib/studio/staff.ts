@@ -19,7 +19,6 @@ export const STAFF = {
   camera: { opening: "You are the Cameraman of a short Bangla cartoon reel.", role: "camera", temperature: 0.3, maxTokens: 3000, timeoutMs: 26_000 },
   screens: { opening: "You are the Screen Designer of a short Bangla cartoon reel.", role: "camera", temperature: 0.3, maxTokens: 1800, timeoutMs: 20_000 },
 } as const;
-export type StaffName = keyof typeof STAFF;
 
 type Told = Parameters<typeof worldOf>[0];
 /**

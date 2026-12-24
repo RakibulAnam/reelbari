@@ -14,7 +14,7 @@ export { COUNTRIES, countryOf } from "./countries";
 export { countryIn } from "./words";
 
 type Told = {
-  language: string; staging?: unknown; gen?: number | null; title?: string | null;
+  language: string; title?: string | null;
   script?: { world?: StoryWorld; title?: string; sections?: { place?: string | null; items?: { text?: string }[] }[] } | null;
   scenes?: { voiceover?: string; shot?: string | null; place?: { detail?: string | null } | null }[] | null;
 };
@@ -35,14 +35,14 @@ function abroadBn(text: string, t: Told): string {
 
 /**
  * The story's world. Order: the script's own, what its words name, the user, the default (bn = "bd", en = "xx", nowhere
- * named). An English reel that was staged before there were worlds stays "bd", so it does not change.
+ * named).
  */
 export function worldOf(t: Told, words?: string, user?: Partial<StoryWorld>): StoryWorld {
   const had = t.script?.world;
   if (had) return had;
-  const bn = t.language === "bn", old = !!t.staging && t.gen !== 2 || t.gen === 1;
-  const text = old ? "" : `${words ?? ""}\n${wordsOf(t)}`, named = text.trim() ? countryIn(bn ? abroadBn(text, t) : text) : null, season = seasonIn(text);
-  const base: StoryWorld = { country: bn || old ? "bd" : "xx", setting: settingIn(text), year: yearIn(text) ?? 2026, means: "modest", ...(season ? { season } : {}), signLang: bn ? "bn" : "en", kind: imaginary(text) ? "imaginary" : "real", from: user?.country ? "user" : "default", ...user };
+  const bn = t.language === "bn";
+  const text = `${words ?? ""}\n${wordsOf(t)}`, named = text.trim() ? countryIn(bn ? abroadBn(text, t) : text) : null, season = seasonIn(text);
+  const base: StoryWorld = { country: bn ? "bd" : "xx", setting: settingIn(text), year: yearIn(text) ?? 2026, means: "modest", ...(season ? { season } : {}), signLang: bn ? "bn" : "en", kind: imaginary(text) ? "imaginary" : "real", from: user?.country ? "user" : "default", ...user };
   if (!named) return base;
   return { ...base, country: named.country, ...(named.place ? { region: named.place } : {}), signLang: user?.signLang ?? (bn && named.country === "bd" ? "bn" : "en"), from: "words" };
 }

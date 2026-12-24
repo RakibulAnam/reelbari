@@ -254,7 +254,7 @@ export async function buildPiece(call: Caller | null, style: TemplateId, order: 
   return { ...value, source };
 }
 
-// ───────────── machines with parts (new reels) ─────────────
+// ───────────── machines with parts ─────────────
 /** the eleven carriers of `shot.travel` are the ledger's: who sits where is remembered there */
 const LEDGERS = /^(?:rickshaw|cycle|motorbike|cng|car|bus|train|launch|boat|plane)$/;
 const rx = (r: RegExp) => new RegExp(r.source.normalize("NFC"), r.flags);

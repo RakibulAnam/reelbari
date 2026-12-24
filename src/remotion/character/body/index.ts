@@ -8,4 +8,4 @@ export * from "./types";
 export * from "./skin";
 export { BASE, BASE_HIP, dimsOf, solveFig, stooped, type Dims, type FigSolved } from "./proportions";
 export { GAIT_SPECS, gaitFor, gaitPhase, gaitPose, stepRoom } from "./gait";
-export { COSTUMES, composeFigure, figureSeed, type Costume, type CostumeId, type FigureHints, type Gender } from "./compose";
+export { COSTUMES, composeFigure, type Costume, type CostumeId, type FigureHints, type Gender } from "./compose";

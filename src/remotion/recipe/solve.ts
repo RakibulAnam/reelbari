@@ -2,7 +2,7 @@ import { BASE, BASE_HIP, dimsOf, solveFig } from "../character/body/proportions"
 import type { Mood, Pose } from "../stage/rig";
 import { bodyOf, legsAt, type Body, type Limb } from "./body";
 import { ID, add, along, at, bend, clamp, cross, dist, dot, into, len, links, mix, mix3, moved, mul, rad, scaled, smooth, sub, turned, unit, way, wordsOf, type P3, type Xf } from "./math";
-import type { Attach, Recipe } from "./schema";
+import type { Recipe } from "./schema";
 import { strike as strikeOf } from "../stage/strike";
 import { FREE_YAW, NONE, bendTo, boneWay, giveMore, handXf, heldIn, markAt, partOf, roundOf, signsOf, turning, within, type Aim, type Free, type Give, type HandSize, type Sign } from "./build/marks";
 import type { MarkName, Touch } from "./build/types";
@@ -777,20 +777,4 @@ function skirtBones(b: Body, bones: Record<string, Xf>, legs: LimbNow[], o: { ro
 /** the frame of a recipe directly, when the body itself is not needed */
 export const frameOf = (r: Recipe, a: Acting = {}, time = 0): Frame => solve(bodyOf(r), a, time);
 
-/** The joint something is attached to or held at (a recipe's `at`, a step's `part`). */
-export function jointAt(j: Joints, a: Attach): Joint {
-  switch (a) {
-    case "grasper": return j.graspers[0];
-    case "grasper2": return j.graspers[1] ?? j.graspers[0];
-    case "mouth": case "face": return j.mouth;
-    case "feet": return j.feet[0] ?? j.seat;
-    case "seat": return j.seat;
-    case "back": return j.back;
-    case "neck": return j.contacts.chin;
-    case "chest": case "belly": return j.contacts.belly;
-    case "waist": return j.contacts.hip;
-    case "top": return { ...j.head, at: add(j.head.at, [0, j.head.r, 0]), dir: [0, 1, 0] };
-    default: return j.head;
-  }
-}
 

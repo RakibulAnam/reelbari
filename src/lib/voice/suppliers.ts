@@ -6,7 +6,7 @@
  */
 import { VoiceDayLimit } from "./gemini";
 import { azureTts, chirpTts, edgeTts, type TtsResult } from "../tts";
-import { BASE_VOICES, VOICE_PRESETS, type SupplierId } from "./presets";
+import { BASE_VOICES, type SupplierId } from "./presets";
 import { supplierKeys, supplierOrder } from "./config";
 import type { CastVoice } from "./cast";
 
@@ -99,5 +99,3 @@ export async function rawSpeech(text: string, v: Pick<CastVoice, "base" | "suppl
   throw new Error(`every voice supplier failed: ${errors.slice(-4).join(" · ")}`);
 }
 
-/** A short description of who renders a preset right now (for previews and logs). */
-export const presetSummary = (id: string) => VOICE_PRESETS[id]?.label ?? id;

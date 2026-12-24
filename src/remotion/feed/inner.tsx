@@ -2,7 +2,9 @@ import React, { useMemo } from "react";
 import { Freeze } from "remotion";
 import type { Scene, SceneTimeline } from "../schema";
 import { isThreeD } from "../looks";
+import { shotFrame } from "../stage/shotframe";
 import { StageScene } from "../stage/Stage";
+import { artStyle } from "../stage/styles/registry";
 import type { CamKey, Shot, Staging } from "../stage/types";
 import { computeTimelineMeta } from "../utils";
 import type { FeedSrc, FeedSync } from "./contract";
@@ -30,7 +32,7 @@ export function firstShotIn(staging: Staging | undefined, set: number): number {
   return staging?.shots?.findIndex((s) => (s?.set ?? 0) === set) ?? -1;
 }
 
-export type InnerSpec = { shot: Shot; seedKey: string; template: string; srcFrames: number | null };
+export type InnerSpec = { shot: Shot; seedKey: string; template: string; srcFrames: number | null; /** whom the picture is about, when somebody says or is shown something in it */ who?: string };
 
 /**
  * What an inner picture plays: the shot a source names (a reel shot, an inline sub-shot, a set's first shot or the
@@ -50,6 +52,7 @@ export function innerSpecOf(timeline: SceneTimeline, src: FeedSrc, fallbackSet =
   }
   const shot: Shot = { ...(base ?? { cam: [{ t: 0, size: "wide" }] }) };
   for (const k of STRIP) delete (shot as Record<string, unknown>)[k];
+  const who = src.on ?? base?.say ?? base?.cam?.find((k) => k.on)?.on;
   shot.say = null;
   shot.seedKey = seedKey;
   // the source's camera replaces the shot's own: one framing held for the whole inner shot
@@ -60,7 +63,7 @@ export function innerSpecOf(timeline: SceneTimeline, src: FeedSrc, fallbackSet =
   if (!Array.isArray(shot.cam) || !shot.cam.length) shot.cam = [{ t: 0, size: "wide" }];
   const want = src.style ?? timeline.template;
   return { shot, seedKey, // a 3D reel's feeds are drawn in the flat style (no second WebGL context per feed)
-    template: isThreeD(want) ? "plain" : want, srcFrames };
+    template: isThreeD(want) ? "plain" : want, srcFrames, ...(who ? { who } : {}) };
 }
 
 /** the inner picture's own timeline: the reel with the inner shot alone at `slot`, behind empty shots in no set */
@@ -128,6 +131,20 @@ export function focusOf(shot: Shot): number {
   return s === "wide" ? 0.64 : s === "two" ? 0.56 : s === "close" ? 0.46 : 0.5;
 }
 
+/**
+ * The part of a tall picture a panel shows: whoever it is about stands in the middle of it with their head in its upper
+ * half, wherever the camera has them over the whole shot; one place for all of it, a panel does not slide about.
+ */
+function fitOn(it: { tl: SceneTimeline; from: number }, spec: InnerSpec, slot: number, dur: number, w: number, h: number): ReturnType<typeof coverFit> {
+  const plain = coverFit(w, h, focusOf(spec.shot));
+  try {
+    const all = [0.1, 0.5, 0.9].map((u) => { const sf = shotFrame(it.tl, it.tl.scenes[slot], slot, Math.round(u * (dur - 1)), dur, it.from, artStyle(it.tl.template).head); return (sf.lens?.pic.faces ?? sf.faces).filter((f) => f.x > -f.r && f.x < 1080 + f.r); }), mine = all.flatMap((l) => l.filter((f) => f.who === spec.who)), faces = mine.length ? mine : all.flat(); if (!faces.length) return plain;
+    const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2, k = plain.k, at = (size: number, box: number, p: number, share: number) => Math.max(box - size * k, Math.min(0, box * share - p * k)), top = Math.min(...faces.map((f) => f.y - f.r * 1.5));
+    // (a head that comes nearer in the shot never leaves by the top)
+    return { k, ox: at(1080, w, mid(faces.map((f) => f.x)), 0.5), oy: Math.max(at(1920, h, mid(faces.map((f) => f.y)), 0.38), Math.min(0, -top * k)) };
+  } catch { return plain; }
+}
+
 export type InnerViewProps = {
   timeline: SceneTimeline;
   spec: InnerSpec;
@@ -138,15 +155,17 @@ export type InnerViewProps = {
   dur: number;
   w: number; h: number;
   focus?: number;
+  /** a panel: the box goes to whoever the picture is about (fitOn) */
+  follow?: boolean;
   /** a CSS filter over the picture (CCTV's green, a panel's era grade) */
   filter?: string;
 };
 
 /** an inner picture covering a w x h box (positioned by the caller) */
-export const InnerView: React.FC<InnerViewProps> = ({ timeline, spec, slot, frame, dur, w, h, focus, filter }) => {
+export const InnerView: React.FC<InnerViewProps> = ({ timeline, spec, slot, frame, dur, w, h, focus, follow, filter }) => {
   // the inner timeline is made once per spec and length: a held still's memo needs the same object every frame
   const it = useMemo(() => innerTimeline(timeline, spec, slot, dur), [timeline, spec, slot, dur]);
-  const fit = coverFit(w, h, focus ?? focusOf(spec.shot));
+  const fit = useMemo(() => (follow && focus === undefined ? fitOn(it, spec, slot, dur, w, h) : coverFit(w, h, focus ?? focusOf(spec.shot))), [it, spec, slot, dur, w, h, focus, follow]);
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", filter, background: "#0b0e1e" }}>
       <div style={{ position: "absolute", left: fit.ox, top: fit.oy, width: 1080, height: 1920, transform: `scale(${fit.k.toFixed(5)})`, transformOrigin: "0 0" }}>

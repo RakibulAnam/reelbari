@@ -196,14 +196,10 @@ export const MODE_SUMMARY = `HOW A VIDEO CAN BE TOLD (the modes):
 - monologue: one character talks to the viewer in every scene, first person: a rant or a confession that gets more specific and worse, and turns on the speaker at the end.
 - pasted-script: the user's own words, laid out and never rewritten.`;
 
-/** The whole craft with no mode chosen (the dialogue sketch's): kept for code that has no plan. */
-export const STORY_CRAFT = craftFor("dialogue-sketch");
 /** What the analysis reads: the engines, the common rules and the modes in short. */
 export const ANALYSIS_CRAFT = [`${ENGINES}\nThe engines are for COMEDY (and surprise-fact for explainers). For any other kind of story set the engine to "none" and develop it from what its own kind needs, below.`, GENRE_MENU, `WHAT EVERY SCRIPT MUST DO (you plan for it; the writer writes it):
 - THE STRANGER TEST: the viewer has NOT read the user's idea and hears the lines once. After scene 2 they must know WHO these people are, WHERE they are and WHAT is being tried or wanted. The whole story fits one plain sentence: "X wants A, but B, so C, until D."
 - THE LAST LINE CARRIES THE SURPRISE: one idea, at most 10 plain words, a turn on something the viewer already knows (a punchline in a comedy; in any other kind, what its ending above asks for), never a recap or a lesson. It brings back a word or object planted in the first two scenes.
 - IT FITS ITS LENGTH: a short reel is a small complete story, never a long one with the end cut off.`, MODE_SUMMARY].join("\n");
-/** The rules alone, for the script doctor (it judges a draft; it does not need the examples). */
-export const CRAFT_RULES = COMMON;
 /** The rules of one mode, for the script doctor. */
 export const rulesFor = (mode: Mode) => (mode === "pasted-script" ? COMMON : [COMMON, MODE_CRAFT[mode][0]].join("\n"));

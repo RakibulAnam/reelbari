@@ -1,5 +1,5 @@
 /**
- * The world round the people of one shot (`shot.world`, new reels only): what surrounds them, what carries them, what
+ * The world round the people of one shot (`shot.world`): what surrounds them, what carries them, what
  * comes at them and how big it is. Facts, never a look. Types only: nothing here is downloaded.
  *
  * METRES, x right, y up, z towards us, origin on the ground in the middle. Every `t`, `d` and `warns` is a share 0..1 of

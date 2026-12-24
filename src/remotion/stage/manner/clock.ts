@@ -2,7 +2,7 @@ import type { SceneTimeline } from "../../schema";
 import type { Shot } from "../types";
 import { mannerOf } from "./index";
 
-/** Frames a pose stands in a new reel: its style's Manner.rate, one for the whole shot, so that time never runs back between two paces (the same as stage3d/world3.tsx rateOf; check-acting.ts compares them). */
+/** Frames a pose stands for: its style's Manner.rate, one for the whole shot, so that time never runs back between two paces (the same as stage3d/world3.tsx rateOf; check-acting.ts compares them). */
 export function rateAt(t: SceneTimeline, index: number): number {
   const s = t.staging?.shots[index], m = mannerOf(t.template).rate; if (!s) return m.talk;
   const keys = Object.values(s.actors ?? {}).flat() as { at?: string; t: number; walk?: boolean; mood?: string }[], deeds = !!s.actions?.length || !!s.combat || !!s.routine || !!s.travel;
