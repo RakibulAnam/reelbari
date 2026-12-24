@@ -10,11 +10,11 @@ const N = (s: string) => s.normalize("NFC");
 const HEAD = new RegExp(N("^(?:#+\\s*)?(?:SCENE|দৃশ্য|সিন)\\s*[\\d০-৯]*\\s*[:：.\\-–]?\\s*(.*)$"), "i"), LINE = /^\**((?:Mrs\.|Mr\.|Dr\.|Ms\.)?[^:：.!?।"“]{1,28}?)\**\s*[:：]\**\s*(.+)$/, TELLER = new RegExp(N("^(?:narrator|narration|voice ?-?over|v\\.?o\\.?|বর্ণনাকারী|বর্ণনা|কথক)$"), "i");
 export const wordsOf = (s: string): string[] => N(s).split(/\s+/).filter(Boolean);
 const bare = (w: string) => N(w).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
-/** at every full stop; "Mrs." and "3.5" are none */
+/** at every full stop; "Mrs.", "3.5", "a.m." and "J. K." are none */
 export function stops(text: string): string[] {
-  return (N(text).replace(/\b(Mrs|Mr|Dr|Ms|St)\./g, "$1\u0001").match(/(?:[^।.!?]|\.(?=\d))+[।.!?…]*["”’)]*|[।.!?]+/g) ?? []).map((x) => x.replace(/\u0001/g, ".").trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
+  return (N(text).replace(/\b(Mrs|Mr|Dr|Ms|St|Prof|vs|etc(?=\.,))\./g, "$1\u0001").replace(/\b([apAP])\.\s?[mM]\.(?=\s+\p{Ll}|,|;)/gu, "$1\u0001m\u0001").replace(/\b([ap])\.(?=m\b)/gi, "$1\u0001").replace(/\b\p{Lu}(?:\.\s?\p{Lu})+\.(?=\s\p{Lu})/gu, (m) => m.replace(/\./g, "\u0001")).match(/(?:[^।.!?]|\.(?=\d))+[।.!?…]*["”’)]*|[।.!?]+/g) ?? []).map((x) => x.replace(/\u0001/g, ".").trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
 }
-type Unit = { text: string; label?: string; picture?: true };
+type Unit = { text: string; label?: string; picture?: true; /** a line of a play with no name before it: told or only shown, the reel says which */ open?: true };
 /** the script as it was typed: who says what, and what is only to be seen */
 export function unitsOf(source: string): Unit[] {
   const out: Unit[] = [], play = source.split("\n").some((l) => LINE.test(l.trim()));
@@ -23,7 +23,7 @@ export function unitsOf(source: string): Unit[] {
     const h = HEAD.exec(l); if (h && /^(?:#|scene|সিন|দৃশ্য)/i.test(N(l))) { out.push(...stops(h[1]).map((text) => ({ text, picture: true as const }))); continue; }
     if (/^[([].*[)\]]$/.test(l)) { out.push(...stops(l.slice(1, -1)).map((text) => ({ text, picture: true as const }))); continue; }
     const m = LINE.exec(l);
-    if (!m) { out.push(...stops(l).map((text): Unit => ({ text, ...(play ? { picture: true } : {}) }))); continue; }
+    if (!m) { out.push(...stops(l).map((text): Unit => ({ text, ...(play ? { open: true } : {}) }))); continue; }
     // a direction inside a line ("(crying) Help!") is not read aloud
     const said = m[2].replace(/\s*[([][^)\]]{1,60}[)\]]\s*/g, " ").trim(), label = m[1].trim(); if (!said) continue;
     if (TELLER.test(N(label))) out.push(...stops(said).map((text) => ({ text }))); else out.push({ text: said, label });
@@ -42,6 +42,8 @@ export function sentencesOf(t: SceneTimeline, source?: string): Sentence[] {
   const speaker = (n: number) => { const s = t.scenes[n]; return s && s.speaker && s.narrated !== true && (t.characters ?? []).some((c) => c.id === s.speaker) || s?.speaker && s.narrated !== true && (t.things ?? []).some((x) => x.id === s.speaker) ? s.speaker! : undefined; };
   const units = source?.trim() ? unitsOf(source) : [], a = units.flatMap((u, n) => (u.picture ? [] : wordsOf(u.text).map((w) => ({ w: bare(w), n })))), hit = pairs(a.map((x) => x.w), flat.map((x) => x.w));
   const real = flat.filter((x) => x.w).length;
+  // in a script with names before the lines, what has none is a direction, unless the reel reads it aloud
+  units.forEach((u, i) => { if (!u.open) return; const l = a.flatMap((x, k) => (x.n === i && x.w ? [hit.has(k)] : [])); if (l.filter(Boolean).length < 0.6 * l.length) { u.picture = true; a.forEach((x, k) => { if (x.n === i) hit.delete(k); }); } });
   if (units.length && real && hit.size >= 0.7 * real) {
     let at = 0; const out: Sentence[] = [];
     units.forEach((u, i) => {

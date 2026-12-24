@@ -66,7 +66,7 @@ export async function make(engine: Engine, s: Story): Promise<Made> {
   // the app would ask one question back: this user answers "make it as I wrote it"
   if (d.kind !== "draft") { settled = settleInput({ ...base, limit: 70, cutOk: true, as: "script" }); d = await composeDraft({ ...base, ...settled }); }
   if (d.kind !== "draft") throw new Error("no draft");
-  const r = await work({ budgetMs: 1_500_000 }, () => directStage(d.timeline, { gen: 2, page: `bench-${s.id}` }));
+  const r = await work({ budgetMs: 1_500_000 }, () => directStage(d.timeline, { page: `bench-${s.id}`, source: s.text /* the user's own words, as the app passes them */ }));
   const scenes = r.timeline.scenes.map((x: Any) => (x.voiceover.trim() ? { ...x, audioUrl: null, ...silentLine(x.voiceover.trim()) } : { ...x, audioUrl: null, audioDurationSec: null, words: null }));
   return { timeline: retimeShots(fitVoicedLength(SceneTimelineSchema.parse({ ...r.timeline, scenes }))), draft: d.timeline, ok: r.ok, notes: (r.notes ?? []).map(String), seconds: (Date.now() - t0) / 1000 };
 }

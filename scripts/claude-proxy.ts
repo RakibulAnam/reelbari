@@ -31,10 +31,13 @@ const slot = async <T>(fn: () => Promise<T>): Promise<T> => {
 type Msg = { role: string; content: string | { type: string; text?: string }[] };
 const text = (c: Msg["content"]) => (typeof c === "string" ? c : c.map((p) => p.text ?? "").join("\n"));
 
-function ask(system: string, prompt: string, gone?: AbortSignal): Promise<{ result: string; inTok: number; outTok: number }> {
+/** what the app asks of the model's thinking (OpenRouter's `reasoning`): off, or little; without it the CLI thinks as it likes */
+type Reasoning = { enabled?: boolean; effort?: string };
+function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoning): Promise<{ result: string; inTok: number; outTok: number }> {
   return new Promise((resolve, reject) => {
     if (gone?.aborted) return reject(new Error("the client went away"));
-    const p = spawn("claude", ["-p", "--model", MODEL, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"] });
+    const effort = /^(low|medium|high)$/.test(think?.effort ?? "") ? ["--effort", think!.effort!] : [];
+    const p = spawn("claude", ["-p", "--model", MODEL, ...effort, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"], env: think?.enabled === false ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env });
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
@@ -89,14 +92,14 @@ http.createServer((req, res) => {
     if (res.headersSent) return;
     if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
     try {
-      const j = JSON.parse(body) as { messages: Msg[]; response_format?: { type: string; json_schema?: { schema?: unknown } } };
+      const j = JSON.parse(body) as { messages: Msg[]; reasoning?: Reasoning; response_format?: { type: string; json_schema?: { schema?: unknown } } };
       const system = j.messages.filter((m) => m.role === "system").map((m) => text(m.content)).join("\n\n");
       const turns = j.messages.filter((m) => m.role !== "system");
       let prompt = turns.length === 1 ? text(turns[0].content) : turns.map((m) => `${m.role === "assistant" ? "YOUR EARLIER ANSWER" : "USER"}:\n${text(m.content)}`).join("\n\n");
       const wantsJson = j.response_format?.type === "json_schema" || j.response_format?.type === "json_object";
       if (j.response_format?.type === "json_schema" && j.response_format.json_schema?.schema) prompt += `\n\nAnswer with ONE JSON value that matches this JSON Schema, and nothing else (no prose, no code fences):\n${JSON.stringify(j.response_format.json_schema.schema)}`;
       else if (wantsJson) prompt += "\n\nAnswer with ONE JSON object and nothing else (no prose, no code fences).";
-      const r = await slot(() => ask(system, prompt, gone.signal));
+      const r = await slot(() => ask(system, prompt, gone.signal, j.reasoning));
       const content = wantsJson ? jsonOnly(r.result) : r.result;
       console.log(`${new Date().toISOString().slice(11, 19)} ${((Date.now() - t0) / 1000).toFixed(1)} s  in ${r.inTok} out ${r.outTok}  ${system.split("\n")[0].slice(0, 70)}`);
       res.setHeader("content-type", "application/json");
