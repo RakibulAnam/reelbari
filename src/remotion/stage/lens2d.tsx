@@ -136,7 +136,7 @@ function shellSet(s: LensSet, cam: Cam): SetParts { return { back: <g transform=
 /** the same place with only the things its id names: no sky, no ground, no far line. null: it names none */
 export function namedIn(plan: PlacePlan): PlacePlan | null { const layers = plan.layers.map((l) => ({ ...l, items: l.items.filter((u) => setThing(u.part)) })).filter((l) => l.items.length); return layers.length ? { ...plan, layers } : null; }
 /** things that hang in nothing are seen at the height of the lens, however deep it has gone */
-const groundOrCards = (k: Kit, cam: Cam, solid: boolean): SetParts => (solid ? groundSet(k, cam.kind === "lens" && cam.eye[1] < 2 && !k.s.matter?.ground ? { ...cam, eye: [cam.eye[0], 2, cam.eye[2]] } : (cam as Lens), true) : cardSet(k, cam, true));
+const groundOrCards = (k: Kit, cam: Cam, solid: boolean): SetParts => (solid ? groundSet(k, cam.kind === "lens" && !k.s.matter?.ground ? { ...cam, pitch: 0, eye: [cam.eye[0], 2, cam.eye[2]] } : (cam as Lens), true) : cardSet(k, cam, true));
 
 /** cards: the drawn layers as they are, each at its own distance */
 function cardSet(k: Kit, cam: Cam, only = false): SetParts {

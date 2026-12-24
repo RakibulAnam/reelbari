@@ -75,8 +75,8 @@ export function holdsOf(p: HoldProps): React.ReactNode | null {
   for (const s of p.now.surfaces) if (!s.id.startsWith("piece.") && !p.has?.(s.id)) one(s);
   // whoever stands on moving water or slides down a slope has a board under the feet
   for (const [who, q] of Object.entries(p.now.supports)) {
-    const on = p.now.surfaces.find((s) => s.id === q.s.on); if (!on || q.s.by !== "feet" || q.s.move !== "glide" || !/^(?:breaker|waves|slope)$/.test(on.kind) || p.has?.("board")) continue;
-    const m = normalAt(on, q.at[0], q.at[2], p.now.sec), yaw = ((q.free?.yaw ?? 90) * Math.PI) / 180, d = Math.sin(yaw) < 0 ? -1 : 1, t: P3 = [m[1] * d, -m[0] * d, 0], half = on.kind === "slope" ? 0.75 : 1.02, wide = on.kind === "slope" ? 0.13 : 0.27, P = (u: number, w: number, h = 0): P3 => [q.at[0] + t[0] * u * half + m[0] * h, q.at[1] + t[1] * u * half + m[1] * h, q.at[2] + w];
+    const on = p.now.surfaces.find((s) => s.id === q.s.on); /* (nobody stands or lies on the sea without one) */ if (!on || !(q.s.by === "feet" && (q.s.move === "glide" || q.s.move === "still" && on.kind !== "slope") || q.s.by === "belly" && on.kind !== "slope") || !/^(?:breaker|waves|slope)$/.test(on.kind) || p.has?.("board")) continue;
+    const m = normalAt(on, q.at[0], q.at[2], p.now.sec), yaw = ((q.free?.yaw ?? 90) * Math.PI) / 180, d = Math.sin(yaw) < 0 ? -1 : 1, t: P3 = [m[1] * d, -m[0] * d, 0], half = on.kind === "slope" ? 0.75 : 1.02, wide = on.kind === "slope" ? 0.13 : 0.27, low0 = q.s.by === "belly" ? -0.13 : 0 /* (under the chest) */, P = (u: number, w: number, h = 0): P3 => [q.at[0] + t[0] * u * half + m[0] * (h + low0), q.at[1] + t[1] * u * half + m[1] * (h + low0), q.at[2] + w];
     const rim = Array.from({ length: 24 }, (_, i) => { const e = (i / 24) * Math.PI * 2, u = Math.cos(e), w = Math.sin(e) * wide * (1 - 0.25 * u * u); return P(u, w, 0.1 * Math.max(0, u - 0.55)); }), low = rim.map((a) => [a[0] - m[0] * 0.07, a[1] - m[1] * 0.07, a[2]] as P3);
     face(`b${who}u`, low, "#b23a2e"); face(`b${who}`, rim, "#fff1d2"); bar(`b${who}l`, [P(-0.95, 0), P(0.95, 0, 0.04)], 0.045, "#e0523f");
   }

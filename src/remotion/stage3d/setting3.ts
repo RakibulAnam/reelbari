@@ -198,6 +198,8 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
       const build = SET[u.part] ?? OWN[u.part] ?? TREES[u.part] ?? BUILT[u.part] ?? THINGS[u.part]; if (!build) return;
       const b = new Bench(look, layer === "mid" ? paint(0.1) : undefined), info = build(b.on(), u, ctxOf(plan, L, layer)), y = Math.max(FLOOR - 40, Math.min(FLOOR + 90, fin(u.y, 1290))), k = Math.min(1.1, fin(u.s, 1)) * (SET[u.part] ? 1 : /palm|bamboo|shimul/.test(u.part) ? 0.8 : TREES[u.part] && !/tufts|bush|reeds|kash|lotus|hyacinth/.test(u.part) ? (/banyan/.test(u.part) ? 0.3 : 0.42) : 1);
       if (layer === "mid") { const g = b.build({ size: 0.5, seed: Math.round(u.x) }); stand(g, u.x, y - 70, depthAt(y - 70), METRE * k); if (u.flip) g.scale.x *= -1; void info; add(g);
+        // (nothing of the place stands on the field: it goes back behind the game, as wide of the middle as it looked)
+        if (o.reach) { const z = Math.min(g.position.z, -30 - o.reach * 3.14 - 8 + R(`far${u.x}`) * 4), k = (z - 12) / (g.position.z - 12); g.position.set(g.position.x * k, g.position.y, z); }
         // from behind them these houses would stand between us and the people, and the far picture hangs behind everybody: they are not there then
         if (round) sides.push({ o: g, at: [0, 0, g.position.z + 1], n: [0, 0, 1] });
         // the lane goes on to both sides: the same houses and trees once more, seen from where we now stand
