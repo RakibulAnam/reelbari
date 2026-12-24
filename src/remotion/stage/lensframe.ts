@@ -236,7 +236,7 @@ export function spanOf(c: Cam, b: Box3): { l: number; r: number; t: number; b: n
  */
 function restage(s: Stood, v: CamView, all: Map<string, Box3>, turns: boolean, shot: { steps?: { who: string; target?: string; part?: string }[]; binds?: unknown[] }): Map<string, Move> {
   const out = new Map<string, Move>(), limit = (b: Box3, q: Move): Move => ({ dx: clamp(q.dx, -0.35 * b.h, 0.35 * b.h), dz: clamp(q.dz, -0.8 * b.h, 0.8 * b.h), turn: clamp(q.turn, -35, 35) });
-  for (const [w, q] of Object.entries(v.stage?.who ?? {})) { const b = all.get(w); if (b) out.set(w, limit(b, { dx: q.dx ?? 0, dz: q.dz ?? 0, turn: q.turn ?? 0 })); }
+  for (const [w, q] of Object.entries(v.stage?.who ?? {})) { const b = all.get(w), who = s.pl.actors.find((a) => a.who === w); if (b && !(who && carriedOf(who)?.free) /* (whoever the world carries has their room from carry.ts) */) out.set(w, limit(b, { dx: q.dx ?? 0, dz: q.dz ?? 0, turn: q.turn ?? 0 })); }
   if (!turns || s.p2.travel || (s.pl as Machined).machines?.length || shot.binds?.length) return out;
   const free = (w: string) => { const a = s.pl.actors.find((q) => q.who === w); return !!a && !carriedOf(a) && a.layer === "floor" && !a.spot.includes(".") && !a.lift && !a.ride; };
   const hold = (a: string, b: string) => !!shot.steps?.some((q) => (q.who === a && q.target?.startsWith(`${b}.`)) || (q.who === b && q.target?.startsWith(`${a}.`)));

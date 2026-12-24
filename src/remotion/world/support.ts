@@ -87,20 +87,27 @@ export function carried(s: WorldSupport, m: Medium, w: SupportNow): { free: Carr
   if (s.move === "climb" && (s.by === "hands+feet" || s.by === "hands" || s.by === "harness" || s.by === "feet")) {
     const rope = w.on?.kind === "rope", gone = w.gone ?? hz * STRIDE * k * t, c = climbNow(gone, k), n = w.normal ?? ([-1, 0, 0] as P3), len = Math.hypot(n[0], n[2]);
     if (len > 0.2) yaw = (Math.atan2(-n[0], -n[2]) * 180) / Math.PI;
-    const upright = turned([0, 0, 0], 0, yaw), slope: P3 = len > 0.2 ? [(-n[0] * n[1]) / len, len, (-n[2] * n[1]) / len] : [0, 1, 0];
+    const upright = turned([0, 0, 0], 0, yaw), way0 = (((yaw % 360) + 540) % 360) - 180, slope: P3 = len > 0.2 ? [(-n[0] * n[1]) / len, len, (-n[2] * n[1]) / len] : [0, 1, 0];
     at = add(at, mul(slope, c.body - gone)); pitch += (Math.atan2(-n[1], Math.max(0.2, len)) * 180) / Math.PI * -0.7 + (rope ? 0 : 9); roll += (c.moving === 0 || c.moving === 1 ? 1 : -1) * 2.2 * (c.moving < 0 ? 0 : 1);
+    // (whoever has something to say turns out from the wall to say it, over the shoulder: the hands and feet stay where they hold)
+    if (talk > 0) yaw = way0 - Math.sign(way0 || 1) * Math.min(Math.abs(way0), 40) * soft(0, 1, talk);
     const gap = (rope ? OFF.rope : OFF.wall) * k, wide = rope ? 0.02 : 0.27, f = turned(at, pitch, yaw, roll), at0 = c.body, pts = c.limbs.map((h, j): P3 => { const side = j === 0 || j === 3 ? -1 : 1, lift = c.moving === j ? 0.09 * k : 0; return add(add(add(at, mul(n, lift - gap)), mul(slope, h - at0)), mul(upright.x, side * (j % 2 ? wide * 0.6 : wide) * k)); });
+    // (and the hands come down to hold at the shoulder, so that no arm is before the face)
+    if (talk > 0) for (const j of [0, 2]) { const high = dot([pts[j][0] - at[0], pts[j][1] - at[1], pts[j][2] - at[2]], slope) - 0.44 * k; if (high > 0) pts[j] = add(pts[j], mul(slope, -high * soft(0, 1, talk))); }
     const into = (p: P3, joint: P3) => { const o = [p[0] - f.p[0], p[1] - f.p[1], p[2] - f.p[2]] as P3; return [dot(o, f.y) - joint[1], dot(o, f.z) - joint[2]] as const; };
     const hand = (j: number) => { const [y, z] = into(pts[j], [0, 0.5 * k, 0]); return two(y, z, 0.3 * k, 0.32 * k, 1); }, foot = (j: number) => { const [y, z] = into(pts[j], [0, 0, 0]); return two(y, z, 0.43 * k, 0.43 * k, -1); };
     return out({ armN: hand(0), armF: hand(2), legN: foot(3), legF: foot(1), head: 16, reach: { clear: !rope, ...(rope ? {} : { into: mul(n, -1), knobs: knobsOf(add(at, mul(slope, -c.body)), slope, upright.x, k, w.on, mul(n, -gap)) }), hand: [pts[0], pts[2]], foot: s.by === "hands" && !rope ? undefined : [pts[3], pts[1]] } });
   }
   // ── hanging by the hands: the body is a pendulum under them, the legs come late
   if (s.by === "hands") {
-    const L = 1.12 * k, T = TAU * Math.sqrt((L * 1.25) / Math.max(1.6, m.g || 1.6)), sway = 5 + 4 * e, shake = e >= 3 ? 1.3 * Math.sin(t * 43 + seed) : 0, hold = add(at, [0, L, 0]), q = (TAU * t) / T + seed;
+    const L = 1.12 * k, T = TAU * Math.sqrt((L * 1.25) / Math.max(1.6, m.g || 1.6)), sway = 5 + 4 * e, shake = e >= 3 ? 1.3 * Math.sin(t * 43 + seed) : 0, pivot = add(at, [0, L, 0]), q = (TAU * t) / T + seed; let hold = pivot;
     pitch += sway * Math.sin(q) + shake; roll += 2 * d(3.4, 1);
-    const b = turned([0, 0, 0], pitch, yaw, roll); at = add(hold, mul(b.y, -L));
-    const late = Math.sin(q - 0.9), side = mul(turned([0, 0, 0], 0, yaw).x, 0.2 * k), alone = s.move === "grip" && e >= 3;
-    return out({ armN: arm(174, 6), armF: alone ? arm(28 + 10 * d(1.1, 2), 40) : arm(172, 7), legN: leg(6 + sway * 1.3 * late, 20 + 10 * late), legF: leg(-4 + sway * 1.1 * Math.sin(q - 1.2), 14 + 8 * late), head: 14, reach: { clear: !alone, hand: [add(hold, mul(side, -1)), alone ? null : add(hold, side)] } });
+    const b = turned([0, 0, 0], pitch, yaw, roll); at = add(pivot, mul(b.y, -L));
+    // (beside the end of a roof, or before its front: the body hangs clear of the slab and the hands reach in over its edge)
+    const flat = w.on?.kind === "flat" && w.on.from && w.on.to && w.at ? w.on : undefined, x0 = flat ? Math.min(flat.from![0], flat.to![0]) : 0, x1 = flat ? Math.max(flat.from![0], flat.to![0]) : 0, X = w.at?.[0] ?? 0, front = !!flat && X > x0 && X < x1 && (w.at?.[2] ?? 0) > 0.62;
+    if (flat && X <= x0) hold = [x0 + 0.05 * k, hold[1], hold[2]]; else if (flat && X >= x1) hold = [x1 - 0.05 * k, hold[1], hold[2]]; else if (front) hold = [hold[0], hold[1], 0.57];
+    const late = Math.sin(q - 0.9), side: P3 = front ? [(Math.cos((yaw * Math.PI) / 180) < 0 ? -1 : 1) * 0.24 * k, 0, 0] : mul(turned([0, 0, 0], 0, yaw).x, 0.2 * k);
+    return out({ armN: arm(174, 6), armF: arm(172, 7), legN: leg(6 + sway * 1.3 * late, 20 + 10 * late), legF: leg(-4 + sway * 1.1 * Math.sin(q - 1.2), 14 + 8 * late), head: 14, reach: { clear: true, hand: [add(hold, mul(side, -1)), add(hold, side)] } });
   }
   // ── on the ground on all fours, or flat on the belly under smoke or a wire
   if (s.move === "crawl" || s.by === "knees" || s.by === "hands+feet") {
@@ -166,9 +173,64 @@ function crawlArms(ph: number): { armN: Two; armF: Two } {
   return { armN: one(ph), armF: one(ph + Math.PI) };
 }
 
-/** from one way of being carried to the next: angles go the short way round, holds let go at the start and take at the end */
-export function mixPose(a: Carried, b: Carried, u: number): Carried {
-  if (u <= 0) return a; if (u >= 1) return b;
-  const k = soft(0, 1, u), near = (x: number, y: number) => x + ((((y - x) % 360) + 540) % 360 - 180) * k, both = (x: Two, y: Two): Two => { const up = near(x[0], y[0]); return [up, up + mix(x[1] - x[0], y[1] - y[0], k)]; };
-  return { pitch: near(a.pitch, b.pitch), roll: near(a.roll, b.roll), yaw: near(a.yaw, b.yaw), armN: both(a.armN, b.armN), armF: both(a.armF, b.armF), legN: both(a.legN, b.legN), legF: both(a.legF, b.legF), head: mix(a.head, b.head, k), plant: u < 0.3 ? a.plant : u > 0.7 ? b.plant : false, ...(u > 0.7 && b.reach ? { reach: b.reach } : u < 0.3 && a.reach ? { reach: a.reach } : {}) };
+// ───────────── from one way of being carried to the next, as a body does it ─────────────
+/**
+ * One pose on the way. `hip`: how high the hips are over what he gets up from or down to, 1 is his own standing hip height;
+ * `along`: how much of the way (over the ground) is done. Angles are in the body as everywhere here: what hangs straight down in
+ * the world is at the pitch.
+ */
+type Stop = { sec: number; hip: number; along: number; free: Pick<Carried, "pitch" | "armN" | "armF" | "legN" | "legF" | "head">; /** the hands still hold what he hung from */ holds?: true };
+const stop = (sec: number, hip: number, along: number, pitch: number, armN: Two, armF: Two, legN: Two, legF: Two, head: number, holds?: true): Stop => ({ sec, hip, along, free: { pitch, armN, armF, legN, legF, head }, ...(holds ? { holds } : {}) });
+const FOURS = stop(0.42, 0.51, 1, 82, arm(80, 8), arm(80, 8), leg(82, 90), leg(82, 90), 30);
+/** upright on both knees; one foot set down before him with a hand on that knee; pushing up over it */
+const KNEES = (sec: number) => stop(sec, 0.52, 1, 14, arm(34, 30), arm(26, 30), leg(14, 90), leg(14, 90), 4), KNEE = (sec: number) => stop(sec, 0.55, 1, 26, arm(62, 22), arm(30, 34), leg(104, 82), leg(20, 88), 6), PUSH = (sec: number) => stop(sec, 0.8, 1, 32, arm(54, 20), arm(24, 30), leg(80, 62), leg(16, 40), 8);
+/** sitting on the floor with a hand behind him; feet under him, knees at the chest; both legs push */
+const SITS = (sec: number) => stop(sec, 0.2, 0.15, -16, arm(-26, 6), arm(48, 24), leg(98, 98), leg(92, 88), 2), SQUAT = (sec: number) => stop(sec, 0.36, 0.8, 42, arm(84, 20), arm(76, 24), leg(146, 126), leg(140, 122), 14), RISES = (sec: number) => stop(sec, 0.74, 1, 36, arm(52, 24), arm(40, 26), leg(92, 80), leg(86, 76), 10);
+/** up over an edge: the chin over it, the arms pressing with the belly on it, a knee on top. `hip` counts from the edge itself */
+const CHIN = stop(0.5, -0.78, 0.02, 6, arm(150, 60), arm(148, 62), leg(24, 44), leg(-4, 30), 8, true), PRESS = stop(0.46, 0.04, 0.3, 44, arm(56, 40), arm(52, 44), leg(34, 26), leg(20, 34), 20, true), OVER = stop(0.42, 0.44, 0.75, 66, arm(66, 14), arm(62, 16), leg(142, 128), leg(48, 40), 24);
+export type Kind = "feet" | "fours" | "belly" | "back" | "hang" | "other";
+export const kindOf = (s: Pick<WorldSupport, "by" | "move">): Kind => s.by === "feet" ? (/^(?:still|walk|run)$/.test(s.move) ? "feet" : "other") : s.by === "belly" ? "belly" : s.by === "back" ? (s.move === "slide" ? "other" : "back") : s.by === "knees" || (s.by === "hands+feet" && s.move !== "climb") ? "fours" : s.by === "hands" && s.move !== "climb" ? "hang" : "other";
+/** what lies between two ways of being carried, and the seconds from the last of it to the new one */
+function stopsOf(a: Kind, b: Kind): { stops: Stop[]; last: number } {
+  const up = [{ ...KNEES(0.34), along: 0.12 }, { ...KNEE(0.32), along: 0.4 }, { ...PUSH(0.28), along: 0.85 }];
+  if (b === "feet") { if (a === "fours") return { stops: up, last: 0.3 }; if (a === "belly") return { stops: [{ ...FOURS, along: 0.05 }, ...up], last: 0.3 }; if (a === "back") return { stops: [SITS(0.88), SQUAT(0.38), RISES(0.26)], last: 0.3 }; if (a === "hang") return { stops: [CHIN, PRESS, OVER, KNEE(0.36), PUSH(0.28)], last: 0.3 }; }
+  if (a === "feet") { if (b === "fours") return { stops: [{ ...KNEE(0.38), along: 0.3 }, { ...KNEES(0.26), along: 0.6 }], last: 0.38 }; if (b === "belly") return { stops: [{ ...KNEE(0.38), along: 0.3 }, { ...KNEES(0.26), along: 0.6 }, FOURS], last: 0.42 }; if (b === "back") return { stops: [SQUAT(0.4), { ...SITS(0.32), along: 1 }], last: 0.86 }; if (b === "hang") return { stops: [], last: 0.45 }; }
+  const low = (k: Kind) => k === "fours" || k === "belly" || k === "back"; if (low(a) && low(b)) return { stops: [], last: (a === "back") !== (b === "back") ? 0.8 : 0.5 };
+  return { stops: [], last: 0.36 };
+}
+/** one end of the way: where the middle of his hips is, how high that is over the ground there, and his pose */
+export type End = { kind: Kind; hips: P3; ground: number; free: Carried };
+/** he gets up a little before the spot he will stand on: the foot goes there first, and the head was further ahead than the feet */
+const SHORT = 0.5;
+export type Passing = { sec: number; /** metres a second he crawls on his way out before he gets up */ first: number };
+/** how long it takes, and how much of it he only goes there: whoever lies under a table comes out first and gets up then */
+export function passing(a: Kind, b: Kind, far: number): Passing { const q = stopsOf(a, b), sec = q.stops.reduce((n, s) => n + s.sec, q.last), first = b === "feet" && (a === "fours" || a === "belly") && far > 0.8 ? clamp((far - SHORT) / 0.95, 0.2, 1.8) : 0; return { sec: sec + first, first }; }
+const nums = (f: Carried, hip: number, along: number, y: number): number[] => [f.pitch, f.roll, f.yaw, f.armN[0], f.armN[1] - f.armN[0], f.armF[0], f.armF[1] - f.armF[0], f.legN[0], f.legN[1] - f.legN[0], f.legF[0], f.legF[1] - f.legF[0], f.head, hip, along, y];
+/** through all of `q` at their times without a corner and without swinging past any of them */
+function through(ts: readonly number[], q: readonly (readonly number[])[], t: number): number[] {
+  const n = ts.length - 1; if (t <= ts[0]) return [...q[0]]; if (t >= ts[n]) return [...q[n]]; let i = 1; while (ts[i] < t) i++;
+  const T = ts[i] - ts[i - 1], u = (t - ts[i - 1]) / T, u2 = u * u, u3 = u2 * u, rise = (j: number, k: number) => (q[j][k] - q[j - 1][k]) / Math.max(1e-6, ts[j] - ts[j - 1]);
+  const way = (j: number, k: number) => { if (j <= 0 || j >= n) return 0; const l = rise(j, k), r = rise(j + 1, k); return l * r <= 0 ? 0 : (2 * l * r) / (l + r); };
+  return q[0].map((_, k) => (2 * u3 - 3 * u2 + 1) * q[i - 1][k] + (u3 - 2 * u2 + u) * T * way(i - 1, k) + (3 * u2 - 2 * u3) * q[i][k] + (u3 - u2) * T * way(i, k));
+}
+/**
+ * `t` seconds into the change from `a` to `b`, which has `sec` seconds for all of it. Both ends move on while it lasts. `leg` is his
+ * standing hip height in metres. The hips are what is placed, never the soles, so nobody turns about his feet into the floor.
+ */
+export function change(a: End, b: End, t: number, sec: number, leg: number): { hips: P3; ground: number | undefined; free: Carried } {
+  const { stops, last } = stopsOf(a.kind, b.kind), far = Math.hypot(b.hips[0] - a.hips[0], b.hips[2] - a.hips[2]), p = passing(a.kind, b.kind, far), all = p.sec, s = all > 0 ? sec / all : 1, first = p.first * s;
+  const near1 = first > 0 ? 1 - SHORT / far : 0, from = a.hips[1] - a.ground, to = b.hips[1] - b.ground, edge = a.kind === "hang", base = (k: number) => (edge ? to : mix(from, to, k));
+  const out = first > 0 ? soft(0, first, t) : 0, ts = [first], q = [nums(a.free, 0, near1, a.hips[1])]; let at = first;
+  for (const g of stops) { at += g.sec * s; ts.push(at); const along = near1 + (1 - near1) * g.along; q.push(nums({ ...a.free, ...g.free, roll: 0, yaw: 0 }, g.hip, along, base(along) + g.hip * leg)); }
+  ts.push(at + last * s); q.push(nums(b.free, 1, 1, b.hips[1]));
+  // (angles go the short way round, each from the one before; the way he faces turns over the whole of it)
+  const near = (x: number, y: number) => x + ((((y - x) % 360) + 540) % 360) - 180, yaw0 = a.free.yaw, yaw1 = near(yaw0, b.free.yaw); q.forEach((v, i) => { v[2] = i === q.length - 1 ? yaw1 : mix(yaw0, yaw1, (ts[i] - ts[0]) / Math.max(1e-6, ts[ts.length - 1] - ts[0])); if (i) for (const k of [0, 1, 3, 5, 7, 9]) v[k] = near(q[i - 1][k], v[k]); });
+  if (!stops.length) for (const v of q) v[13] = v === q[0] ? 0 : 1;
+  const v = through(ts, q, t), along = first && t < first ? near1 * out : v[13], k = clamp((t - first) / Math.max(1e-6, sec - first), 0, 1), held = edge && t < first + (CHIN.sec + PRESS.sec) * s, low = a.kind !== "other" && b.kind !== "other" && a.kind !== "hang" && b.kind !== "hang" || edge && !held;
+  const hips: P3 = [mix(a.hips[0], b.hips[0], along), v[14], mix(a.hips[2], b.hips[2], along)];
+  // the hands let go of the edge one arm's movement long, and the feet come up on it in the same time: neither jumps
+  const past = edge && !held ? soft(0, 0.5, t - first - (CHIN.sec + PRESS.sec) * s) : 1, kept = a.free.reach?.hand;
+  const loose = past < 1 && kept ? kept.map((p, i): P3 | null => { if (!p) return null; const f = turned(hips, v[0], v[2], v[1]), q: Two = i ? [v[5], v[5] + v[6]] : [v[3], v[3] + v[4]], k1 = leg / 0.9, y = k1 * (0.5 - 0.3 * Math.cos((q[0] * Math.PI) / 180) - 0.32 * Math.cos((q[1] * Math.PI) / 180)), z = k1 * (0.3 * Math.sin((q[0] * Math.PI) / 180) + 0.32 * Math.sin((q[1] * Math.PI) / 180)), o = add(add(add(f.p, mul(f.y, y)), mul(f.z, z)), mul(f.x, (i ? 1 : -1) * 0.2 * k1)); return [mix(p[0], o[0], past), mix(p[1], o[1], past), mix(p[2], o[2], past)]; }) : undefined;
+  const free: Carried = { pitch: v[0], roll: v[1], yaw: v[2], armN: [v[3], v[3] + v[4]], armF: [v[5], v[5] + v[6]], legN: [v[7], v[7] + v[8]], legF: [v[9], v[9] + v[10]], head: v[11], plant: low, ...(held && a.free.reach?.hand ? { reach: { hand: a.free.reach.hand } } : loose ? { reach: { hand: loose } } : !edge && k > 0.7 && b.free.reach ? { reach: b.free.reach } : !edge && k < 0.3 && a.free.reach ? { reach: a.free.reach } : {}) };
+  return { hips, ground: low ? Math.max(0, hips[1] - (edge ? to : base(along)) + (edge ? (1 - past) * 0.5 * leg : 0)) : undefined, free };
 }

@@ -432,11 +432,11 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
       o.position.set(-(grip && hp ? (grip.x / Math.max(hp.w, hp.h)) * 0.94 : mid) * H, -up * H, 0.05); if (so) { o.position.set(-so.grip[0] * H, -so.grip[1] * H, so.grip[2] * H); o.rotation.set((so.tip * Math.PI) / 180, (so.turn * Math.PI) / 180, 0); } w.add(o); w.rotation.z = -((a.heldRot ?? 0) * Math.PI) / 180;
       const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(...h.at.x).normalize(), new THREE.Vector3(...h.at.y).normalize(), new THREE.Vector3(...h.at.z).normalize()), hold = new THREE.Group(); hold.quaternion.setFromRotationMatrix(m);
       // a plate, a folded shirt: level and turned to us, however the wrist is bent
-      if ((so && !both && !ear) || heldTh.picture) hold.quaternion.setFromEuler(new THREE.Euler(0, (-v.yaw * Math.PI) / 180, 0)); hold.position.set(...h.at.p); if (T1 && !both && !ear && !heldTh.picture && /\.(?:front|hand|hip)$/.test(T1.target ?? "") && !T1.target!.startsWith("self.")) { const e = (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * (T1.k ?? 1), y = (v.yaw * Math.PI) / 180; hold.position.y += e * 1.7; hold.position.x -= Math.sin(y) * e * 1.5; hold.position.z += Math.cos(y) * e * 1.5; } /* (between two hands it stands clear of both fists, on our side of them) */ hold.scale.setScalar(100 / px); hold.add(w); n.hand.add(hold);
+      if ((so && !both && !ear) || heldTh.picture) hold.quaternion.setFromEuler(new THREE.Euler(0, (-v.yaw * Math.PI) / 180, 0)); hold.position.set(...h.at.p); if (T1 && !both && !ear && !heldTh.picture && /\.(?:front|hand|hip)$/.test(T1.target ?? "") && !T1.target!.startsWith("self.")) { const e = (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * (T1.k ?? 1), y = (v.yaw * Math.PI) / 180; hold.position.y += e * 1.7; hold.position.x -= Math.sin(y) * e * 1.5; hold.position.z += Math.cos(y) * e * 1.5; } /* (between two hands it stands clear of both fists, on our side of them) */ if (T1?.target === "self.over" && (T1.k ?? 1) > 0.4) { hold.quaternion.setFromEuler(new THREE.Euler(0, (-v.yaw * Math.PI) / 180, 0)); hold.position.y += (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * 0.8 + (hpx / px) * 0.4; } hold.scale.setScalar(100 / px); hold.add(w); n.hand.add(hold);
     }
     // one finger up, or out: pressed onto the fist for as long as the pose shows it
     if ((a.pose.finger ?? 0) > 0.5 && !heldTh && f.bones["arm0.e"]) { const E = f.bones["arm0.e"], r = body.limbs[0].end, c = recipe.colors.skin, o = e.form(`fg|${c}|${r.toFixed(3)}`, () => { const b = new Bench(look, (h) => look.tint(h, "skin")); b.on().stick([0, 0, 0], [0, r * 1.75, r * 0.12], r * 0.34, c); return b.build({ size: 0.12, kind: "small", seed: 3 }); }); o.position.set(E.p[0] + E.y[0] * r * 0.9, E.p[1] + E.y[1] * r * 0.9, E.p[2] + E.y[2] * r * 0.9); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...E.x).normalize(), new THREE.Vector3(...E.y).normalize(), new THREE.Vector3(...E.z).normalize())); n.hand.add(o); }
-    for (const wn of a.worn ?? []) { if (wn.kind === "stain") { n.hand.add(stainOn(e, look, f)); continue; } const o = e.form(`wn|${wn.kind}|${wn.thing ?? ""}`, () => wornForm(wn.kind, `${wn.thing ?? ""} ${wn.thing ? things.get(wn.thing)?.what ?? "" : ""}`, look)); fitWorn(o, wn.kind, f); n.hand.add(o); }
+    for (const wn of a.worn ?? []) { if (wn.kind === "stain") { n.hand.add(stainOn(e, look, f)); continue; } const o = e.form(`wn|${wn.kind}|${wn.thing ?? ""}`, () => wornForm(wn.kind, `${wn.thing ?? ""} ${wn.thing ? things.get(wn.thing)?.what ?? "" : ""}`, look)); fitWorn(o, wn.kind, f, wn.slot); n.hand.add(o); }
     if (heldTh) hpxOf.set(a.who, hpx / px); n.outer.userData.who = a.who; n.outer.userData.frame = f; n.hand.userData.held = heldTh ? String(a.held) : undefined; add(n.outer);
   }
   // ── two who hug: hands on each other's back ──
@@ -627,7 +627,7 @@ const caned = (r: Recipe): Recipe => { let q = canes.get(r); if (!q) canes.set(r
 /** the few things the stage names without designing them */
 const builtIn = (name: string): Thing | undefined => { if (!WORDS[name]) return undefined; let t = kit.get(name); if (!t) { t = { id: `kit-${name}`, what: WORDS[name], height: 0.28, parts: [], repeat: null, prop: { words: WORDS[name], seed: 3 } } as unknown as Thing; kit.set(name, t); } return t; };
 /** a worn thing at its joint: made for a head of half height 1 */
-function fitWorn(o: THREE.Object3D, kind: string, f: ReturnType<typeof solve>) {
+function fitWorn(o: THREE.Object3D, kind: string, f: ReturnType<typeof solve>, slot?: string) {
   const b = f.body, H = f.bones.head, on = kind === "bag" || kind === "medal" || kind === "scarf" ? f.joints.contacts.chin : null, q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...H.x).normalize(), new THREE.Vector3(...H.y).normalize(), new THREE.Vector3(...H.z).normalize()));
   if (kind === "ring") { const j = f.joints.graspers[0]; if (j) { o.position.set(...j.at); o.scale.setScalar(j.r); } return; }
   // what is strapped to the back or the waist goes with the chest, however the head turns: made in the head's measures, hung from where the head sits on a straight back
@@ -636,6 +636,8 @@ function fitWorn(o: THREE.Object3D, kind: string, f: ReturnType<typeof solve>) {
   const T = kind === "tank" ? f.bones[`s${b.spine.n - 1}`] : undefined; if (T) { const v = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]).normalize(), Y = v(T.y); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(v(T.x), Y, v(T.z))); o.position.set(...T.p).addScaledVector(Y, Math.hypot(H.p[0] - T.p[0], H.p[1] - T.p[1], H.p[2] - T.p[2])); o.scale.set(b.head.rx, b.head.h, b.head.rz); return; }
   if (on) { o.position.set(on.at[0], on.at[1] - b.head.h * 0.3, on.at[2]); o.scale.setScalar(b.head.h); return; }
   o.quaternion.copy(q); o.position.set(...H.p); o.scale.set(b.head.rx, b.head.h, b.head.rz);
+  // pushed up onto the hair: turned back over the brow, clear of the hair by a little
+  if (slot === "crown") { o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.82)); o.scale.multiplyScalar(1.1); }
 }
 
 /**

@@ -64,7 +64,7 @@ export type FigNow = {
   /** seated: how far below the spot the floor is, px */
   floorPx?: number;
   /** hands that touch something: a point of the stage, px, and how far they are on their way (0..1) */
-  reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** a hug: the arms go round, the body stays */ hug?: boolean | "hand"; /** between two hands: what is held stands clear of both */ give?: boolean; /** higher than their own chin: the arm goes up behind their own head */ past?: boolean; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
+  reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** a hug: the arms go round, the body stays */ hug?: boolean | "hand"; /** between two hands: what is held stands clear of both */ give?: boolean; /** higher than their own chin: the arm goes up behind their own head */ past?: boolean; /** what is held is up over their own head: it stands on the hands */ over?: boolean; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
   /** the hand that holds (the near one, 0, when it is not said) */
   by?: 0 | 1;
   /** draw this limb alone: the near arm of whoever is behind in a hug, over the one they hold */
@@ -197,6 +197,8 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
       // by the corner nearest the arm that holds it, so that neither the sleeve nor the fist lies over what it shows
       turn = Math.max(-7, Math.min(7, rot * 0.2)) + (n.held.turn ?? 0); if (limb) { const s = fig.at(limb.points[0]), e = fig.at(limb.points[limb.points.length - 2]), dx = fig.head.x - s[0], to = Math.abs(dx) > n.held.size * 0.1 ? dx : p[0] - e[0]; x += Math.sign(to || 1) * n.held.size * 0.36; }
     }
+    // held up over the head it stands on the hands, seen whole
+    else if (limb && (n.reach ?? []).some((q) => q.over && q.k > 0.4)) { turn = n.held.turn ?? 0; y -= limb.limb.end * fig.px * 0.7 + n.held.size * 0.4; }
     // held out to somebody it stands upright over the hand, between the two
     else if (limb && (n.reach ?? []).some((q) => !q.ear && q.by === h.grasper && q.k > 0.4) && !/bag|basket|case|bucket|lantern|cane|staff|stick|broom|pole|spear|lathi|oar/i.test(word)) { turn = Math.max(-8, Math.min(8, rot * 0.2)) + (n.held.turn ?? 0); { const e = limb.limb.end * fig.px; y -= n.held.full && e < 0.05 * fig.px * fig.frame.body.H ? n.held.size * 0.27 + e * 0.1 : /* (on an open hand it stands; a big fist it must clear) */ e * Math.max(0.7, Math.min((n.reach ?? []).some((q) => q.by === h.grasper && q.give) ? 1.7 : 0.85, 2.4 - (n.held.size / e) * 0.35)); /* (something small stands clear of both fists) */ } }
     else if (limb && !call && !/bag|basket|case|bucket|lantern|cane|staff|stick|broom|pole|spear|lathi|oar/i.test(word) && n.held.size < 0.5 * fig.px * fig.frame.body.H) {

@@ -4,7 +4,7 @@ import { hash32 } from "../stage/seed";
 import { floodAt, inSeconds, isFlood, runOf, sourceOf, strengthAt, wayOf } from "./force";
 import { fallen, fallSpeed, mediumAt, MEDIUMS } from "./medium";
 import { scaleOf } from "./scale";
-import { carried, mixPose, rateOf, OFF, STANDS, STRIDE, type Carried } from "./support";
+import { carried, change, kindOf, passing, rateOf, OFF, STANDS, STRIDE, type Carried, type End } from "./support";
 import { along, bounceAt, heightAt, normalAt, onFace } from "./surface";
 import type { Force, Medium, MediumKind, Mediums, WorldBlock, WorldNow, WorldSupport, WorldSurface } from "./types";
 
@@ -18,17 +18,17 @@ export { worldIn } from "./read";
 
 /** the parts of the medium now, metres: smoke under a ceiling, air in a cabin. WorldNow.border tells only the water line */
 export type Layer = { kind: MediumKind; x0: number; y0: number; x1: number; y1: number };
-export type WorldFull = WorldNow & { layers: Layer[] };
+export type WorldFull = Omit<WorldNow, "supports"> & { layers: Layer[]; supports: Record<string, WorldNow["supports"][string] & { /** on the way from one support to the next: `at` is the middle of his hips, this high over the ground under him (metres; left out where there is none) */ passes?: { ground?: number } }> };
 export type Moment = {
   /** seconds into the shot, and its length */
   sec: number; dur: number; seed?: number;
   /** where a thing or a person on set is, metres; without it only marks, surfaces and carried people are found */
   at?: (id: string) => P3 | null | undefined;
   talking?: (who: string) => boolean | number; height?: (who: string) => number;
+  /** the hips of somebody who stands, metres over the soles; and how the stage has them stand, so a change ends in that very pose */
+  hips?: (who: string) => number; stands?: (who: string) => Carried | undefined;
 };
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), soft = (a: number, b: number, v: number) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); };
-/** seconds of push off, let go, catch or land between two ways of being carried */
-const CHANGE = 0.36;
 
 /** where a path is at a share of the shot: through all its points without a corner */
 export function pathAt(p: readonly { t: number; at: P3 }[], t: number): P3 {
@@ -116,7 +116,7 @@ export function worldAt(w: WorldBlock, c: Moment): WorldFull {
       } else {
         if (climbs && level && !p) at = [Math.min(hill[0], top[0]) + 0.5 + gone!, 0, at[2]];
         else if (!p && on.from && on.to && (s.move === "slide" || s.move === "glide") && on.kind === "slope") { const run = clamp(since / Math.max(0.5, dur * (1 - s.t))); at = along(on, on.from[1] >= on.to[1] ? run : 1 - run, sec); }
-        const y = heightAt(on, at[0], at[2], sec); normal = normalAt(on, at[0], at[2], sec);
+        const hx = s.by === "hands" && on.kind === "flat" && on.from && on.to ? clamp(at[0], Math.min(on.from[0], on.to[0]), Math.max(on.from[0], on.to[0])) : at[0] /* (whoever hangs is beside the edge, not on it) */, y = heightAt(on, hx, at[2], sec); normal = normalAt(on, hx, at[2], sec);
         at = [at[0], s.by === "hands" ? y - (climbs ? 1.06 : 1.12) * ks : s.by === "medium" || s.by === "none" ? (p ? at[1] : y - 0.35 * ks) : y + (s.by === "belly" || s.by === "back" ? 0.16 * ks : s.by === "knees" || (s.by === "hands+feet" && !climbs) ? 0.46 * ks : 0) + (on.kind === "bounce" ? Math.max(0, bounceAt(on, sec).y) : 0), at[2]];
       }
     } else if (!p && s.by !== "feet" && s.by !== "seat") at = [0, s.by === "belly" || s.by === "back" ? (m0.kind === "water" ? sized.m * 0.5 : 0.16 * ks) : s.by === "knees" || (s.by === "hands+feet" && !climbs) ? 0.46 * ks : s.by === "hands+feet" ? 0.95 * ks + (gone ?? 0) : s.by === "head" ? 0.95 * ks : sized.m * 0.5, 0];
@@ -139,13 +139,23 @@ export function worldAt(w: WorldBlock, c: Moment): WorldFull {
     const r = carried({ ...s, turn }, m, { t: sec, seed: seed + (hash32(s.who) % 89), talking: c.talking?.(s.who) ?? false, normal, at, h, on, gone });
     return { at: r.at, free: r.free };
   };
-  const supports: WorldNow["supports"] = {};
+  const supports: WorldFull["supports"] = {};
   for (const who of new Set((w.supports ?? []).map((s) => s.who))) {
     const all = w.supports!.filter((s) => s.who === who).sort((a, b) => a.t - b.t); let i = 0; while (i + 1 < all.length && all[i + 1].t * dur <= sec + 1e-9) i++;
     // his first support holds from the start of the shot: nobody is seen before he is held by something
-    const s = all[i], now = one(s), before = i > 0 ? all[i - 1] : undefined, u = before ? (sec - s.t * dur) / CHANGE : 1; let { at, free } = now;
-    if (before && u < 1) { const was = one(before), k = soft(0, 1, u), up = was.free ?? { ...STANDS, yaw: free?.yaw ?? 90 }, to = free ?? { ...STANDS, yaw: up.yaw }; at = [0, 1, 2].map((q) => was.at[q] + (now.at[q] - was.at[q]) * k) as P3; free = was.free || free ? mixPose(up, to, u) : null; }
-    supports[who] = { s: { ...s, t: s.t * dur, turn: { pitch: valueAt(s.turn.pitch, t, 0), roll: valueAt(s.turn.roll, t, 0), yaw: free?.yaw ?? valueAt(s.turn.yaw, t, 90) }, ...(s.path ? { path: s.path.map((q) => ({ ...q, t: q.t * dur })) } : {}) }, at, free };
+    const s = all[i], now = one(s), before = i > 0 ? all[i - 1] : undefined; let { at, free } = now, passes: { ground?: number } | undefined;
+    if (before && (sec - s.t * dur) < 5) {
+      const was = one(before); if (was.free || free) {
+        // both ends by the middle of the hips; whoever stands does it as the stage has them
+        const h = c.height?.(who) ?? 1.7, leg = c.hips?.(who) ?? 0.53 * h, stands = c.stands?.(who) ?? STANDS, end = (q: WorldSupport, r: { at: P3; free: Carried | null }, other: Carried | null): End => {
+          const kind = kindOf(q), soles = q.by === "feet" || !r.free, up = soles ? leg * Math.cos(((r.free?.pitch ?? 0) * Math.PI) / 180) : 0;
+          return { kind: r.free || kind === "feet" ? kind : "other", hips: [r.at[0], r.at[1] + up, r.at[2]], ground: soles ? leg : kind === "fours" ? 0.46 * (h / 1.7) : kind === "belly" || kind === "back" ? 0.16 * (h / 1.7) : 0, free: r.free ?? { ...stands, ...(c.stands?.(who) ? {} : { yaw: other?.yaw ?? 90 }) } };
+        };
+        const A = end(before, was, free), B = end(s, now, was.free), since = sec - s.t * dur, whole = passing(A.kind, B.kind, Math.hypot(B.hips[0] - A.hips[0], B.hips[2] - A.hips[2])).sec, room = ((all[i + 1]?.t ?? 1) - s.t) * dur, last = Math.max(0.3, Math.min(whole, room * 0.92));
+        if (since < last) { const m = change(A, B, since, last, leg); at = m.hips; free = m.free; passes = m.ground === undefined ? {} : { ground: m.ground }; }
+      }
+    }
+    supports[who] = { s: { ...s, t: s.t * dur, turn: { pitch: valueAt(s.turn.pitch, t, 0), roll: valueAt(s.turn.roll, t, 0), yaw: free?.yaw ?? valueAt(s.turn.yaw, t, 90) }, ...(s.path ? { path: s.path.map((q) => ({ ...q, t: q.t * dur })) } : {}) }, at, free, ...(passes ? { passes } : {}) };
   }
 
   const said = w.explain?.find((e) => t >= e.t && t < e.t + e.d);

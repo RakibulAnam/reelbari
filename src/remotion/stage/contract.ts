@@ -18,7 +18,7 @@ import {
   type ActorKey, type ActorKeyV2, type Bind, type Bridge, type CamKey, type CamKeyV2, type CastRecord, type ClothAction, type Combat, type CombatBeat, type Crowd,
   type Curve, type FramePlan, type Grapple, type GrappleKind, type Gravity, type Intensity, type Line, type OverlayItem, type Paint, type PanelItem, type Panels,
   type Routine, type SetMotion, type SetMotionKey, type Shot, type ShotEvent, type ShotLink, type ShotV2, type SoundPlan, type Staging, type StagingV2,
-  STEP_KINDS, STEP_PARTS, EASES, type Keyed, type Step, type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan, type GlassKey, type LightKey, type ShadeKey,
+  STEP_KINDS, STEP_PARTS, EASES, type Keyed, type Step, type TextFx, type TypeTrack, type Vec3, type WaterPlan, type Write, REPLAY_WORDS, type FpShotPlan, type ReplayPlan, type GlassKey, type LightKey, type ShadeKey, type ShotCue,
 } from "./types";
 
 /**
@@ -182,9 +182,9 @@ function readOwn(v: unknown): ShotV2["own"] {
 
 // ───────────── the shot ─────────────
 /** the v2 keys a direction's shot may carry (and the spellings a model may use for them) */
-export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps", "shades", "shadows", "glass", "reflections", "lights", "world", "join", "own", "told"] as const;
+export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps", "shades", "shadows", "glass", "reflections", "lights", "world", "join", "own", "told", "cues"] as const;
 /** the keys of the cleaned ShotV2 (what a stored staging may hold) */
-export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps", "shades", "glass", "lights", "world", "join", "own", "told"] as const;
+export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps", "shades", "glass", "lights", "world", "join", "own", "told", "cues"] as const;
 
 /** A shot's id: lower case, unique in the reel (a duplicate is dropped by readShotIds). */
 export const shotId = (v: unknown) => { const s = str(v, 24)?.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, ""); return s || undefined; };
@@ -838,6 +838,8 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
   const j = obj(r.join), joinId = NAME(j?.id), told = has("told") ? TOLD(r.told) : undefined;
   if (joinId) { const d = optN(j!.d, 0, 60); out.join = { id: joinId, ...(d !== undefined ? { d } : {}) }; }
   if (told?.length) out.told = told;
+  const cues = list(r.cues, 24).flatMap((v): ShotCue[] => { const k = obj(v), t = num(k?.t), s = num(k?.s); if (!k || t === undefined || s === undefined) return []; const n = (x: unknown) => num(x); const word = n(k.word), dt = n(k.dt), deed = n(k.deed), a = n(k.a), b = n(k.b); return [{ t: clampN(t, 0, 1, 0), s: Math.round(s), ...(word !== undefined ? { word: Math.round(word) } : {}), ...(dt !== undefined ? { dt: clampN(dt, -3, 6, 0) } : {}), ...(deed !== undefined ? { deed: Math.round(deed) } : {}), ...(a !== undefined ? { a: clampN(a, 0, 1, 0) } : {}), ...(b !== undefined ? { b: clampN(b, 0, 1, 0) } : {}) }]; });
+  if (cues.length) out.cues = cues;
   for (const [k, v] of [["world", readWorld(r.world)], ["own", readOwn(r.own)]] as const) { if (v) (out as O)[k] = v; else if (has(k)) say(c, `nothing in "${k}" could be read; it was left out`); }
 
   // ── a shot may name its own era (sugar over the reel's era track) ──

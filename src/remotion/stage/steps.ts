@@ -36,11 +36,11 @@ Object.assign(POSES, { crouch: CROUCH, kneel: KNEEL, jumpUp: JUMP_UP });
 const bodyOf = (a: ActorNow): BindBody => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face, pose: a.pose, fig: a.fig });
 /** a point on somebody, by the word a step uses for it (stage px) */
 export function partPoint(a: ActorNow, part: string | undefined): V2 {
-  if (a.thingPx) { const h = a.thingPx; return { x: a.x + a.face * h * (part === "back" ? -0.2 : part === "hand" ? 0.28 : 0.1), y: a.y - h * (/head|face|ear|mouth|cheek|hair|forehead/.test(part ?? "") ? 0.72 : part === "foot" ? 0.04 : 0.42) }; }
+  if (a.thingPx) { const h = a.thingPx; return { x: a.x + a.face * h * (part === "back" ? -0.2 : part === "hand" ? 0.28 : 0.1), y: a.y - h * (/head|face|ear|mouth|cheek|hair|forehead|crown|over/.test(part ?? "") ? 0.72 : part === "foot" ? 0.04 : 0.42) }; }
   const b = bodyOf(a), j = lensOf(a).solve(a.pose), R = DIM.headR, up = j.headRot / R2D;
   const onHead = (fx: number, uy: number): V2 => ({ x: j.head.x + fx * R * Math.cos(up) + uy * R * Math.sin(up), y: j.head.y + fx * R * Math.sin(up) - uy * R * Math.cos(up) });
   const L: Record<string, V2> = {
-    head: onHead(0.1, 0.75), hair: onHead(0, 0.95), face: onHead(0.8, 0), eyes: onHead(0.95, 0.15), mouth: onHead(0.95, -0.45), cheek: onHead(0.85, -0.2), forehead: onHead(0.78, 0.45), ear: onHead(-0.1, -0.05), headN: onHead(0.98, 0.42), headB: onHead(-0.98, 0.36), earN: onHead(0.86, 0), earB: onHead(-0.95, 0), nose: onHead(0.88, -0.3),
+    head: onHead(0.1, 0.75), hair: onHead(0, 0.95), /* the hair over the forehead, where glasses are pushed up to; and what is held up over the head */ crown: onHead(0.08, 1), crownN: onHead(0.62, 0.86), crownB: onHead(-0.62, 0.86), over: onHead(0.1, 1.9), face: onHead(0.8, 0), eyes: onHead(0.95, 0.15), mouth: onHead(0.95, -0.45), cheek: onHead(0.85, -0.2), forehead: onHead(0.78, 0.45), ear: onHead(-0.1, -0.05), headN: onHead(0.98, 0.42), headB: onHead(-0.98, 0.36), earN: onHead(0.86, 0), earB: onHead(-0.95, 0), nose: onHead(0.88, -0.3),
     hand: j.haN, handF: j.haF, shoulder: { x: j.shN.x + 8, y: j.shN.y + 6 }, back: { x: j.chest.x - 30, y: (j.chest.y + j.hip.y) / 2 }, chest: { x: j.chest.x + 34, y: j.chest.y + 46 }, pocket: { x: j.hip.x + 26, y: j.hip.y - 26 }, hip: j.hip, wave: { x: j.shN.x + 72, y: j.shN.y - 122 }, lap: { x: j.hip.x + 60, y: j.hip.y - 20 }, foot: j.ftN, knee: { x: j.knN.x + 10, y: j.knN.y - 4 }, sleeve: j.elN, sleeveF: j.elF, nape: onHead(-0.85, -0.1), neck: { x: j.neck.x + 26, y: j.neck.y + 16 }, front: { x: j.chest.x + 104, y: j.chest.y + 92 },
   };
   // (the points of the trunk turn with it once it lies down)
@@ -86,7 +86,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
     if (other && other !== me && part === "sleeve") { const a = partPoint(other, "sleeve"), b = partPoint(other, "sleeveF"); return Math.abs(a.x - me.x) <= Math.abs(b.x - me.x) ? a : b; }
     // a thing is held to the side of the head that is turned to whoever holds it
     if (other && other !== me && part === "ear") return partPoint(other, (me.x - other.x) * other.face > 0 ? "cheek" : "nape");
-    if (other && other !== me && /^(?:forehead|cheek|face|eyes|mouth|hair)$/.test(part ?? "") && Math.abs(other.pose.lean) < 45 && (me.x - other.x) * other.face < 0) return partPoint(other, "headB");
+    if (other && other !== me && /^(?:forehead|cheek|face|eyes|mouth|hair|crown)$/.test(part ?? "") && Math.abs(other.pose.lean) < 45 && (me.x - other.x) * other.face < 0) return partPoint(other, "headB");
     if (other) return partPoint(other, part);
     const w = (x: number, y: number) => toWorld(bodyOf(me), { x, y });
     // the rim of a tank somebody looks out of: the edge of its lid on the side of whoever reaches
@@ -166,7 +166,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
       if (!own && a.pose.hip > 60 && Math.abs(tx) > 30) a = { ...a, face: tx > 0 ? 1 : -1 };
       const goalOf = (q: StepNow, v: number): V2 => {
         const t = find(a!, q.target), sh = partPoint(a!, "shoulder"), dx = sh.x - t.x, dy = sh.y - t.y, l = Math.hypot(dx, dy) || 1, back = { x: dx / l, y: dy / l };
-        const side = (q.part === "graspers" || q.do === "tear") ? (other ? 1 : -1) : 0, base = side && /\.(?:head|ear)$/.test(q.target ?? "") && q.target!.startsWith("self") ? partPoint(a!, `${q.target!.split(".")[1]}${other ? "B" : "N"}`) : { x: t.x + a!.face * side * 20, y: t.y + side * 8 };
+        const side = (q.part === "graspers" || q.do === "tear") ? (other ? 1 : -1) : 0, base = side && /\.(?:head|ear|crown)$/.test(q.target ?? "") && q.target!.startsWith("self") ? partPoint(a!, `${q.target!.split(".")[1]}${other ? "B" : "N"}`) : { x: t.x + a!.face * side * 20, y: t.y + side * 8 };
         if (q.do === "press") { const n = Math.max(1, Math.round(q.amount ?? 1)), p = Math.max(0, Math.sin(v * n * Math.PI * 2 - Math.PI / 2)) ; const off = n > 1 || v < 0.5 ? (1 - p) * 46 : 0; return { x: base.x + back.x * off, y: base.y + back.y * off }; }
         if (q.do === "wipe") return { x: base.x + Math.sin(v * Math.PI * 6) * 46 * clamp(q.amount ?? 1, 0.2, 2) * Math.sin(Math.PI * clamp(v * 1.2)), y: base.y };
         if (q.do === "turn") return { x: base.x + Math.cos(v * Math.PI * 2 * (q.amount ?? 1)) * 20, y: base.y + Math.sin(v * Math.PI * 2 * (q.amount ?? 1)) * 20 };
@@ -187,7 +187,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
       let pose: Pose = a.pose;
       // (to somebody's face only the arm goes: a body that leaned in after it would put its own head over theirs)
       const kk0 = w * (chained ? 1 : smooth(u / Math.max(0.01, share)));
-      const theirs: ActorNow | undefined = now.get((s.target ?? "").split(".")[0]), atFace = !!theirs && theirs.who !== who && !theirs.thingPx && Math.abs(theirs.pose.lean) < 45 && /\.(?:forehead|cheek|face|eyes|mouth|hair|ear|head)$/.test(s.target ?? "");
+      const theirs: ActorNow | undefined = now.get((s.target ?? "").split(".")[0]), atFace = !!theirs && theirs.who !== who && !theirs.thingPx && Math.abs(theirs.pose.lean) < 45 && /\.(?:forehead|cheek|face|eyes|mouth|hair|crown|ear|head)$/.test(s.target ?? "");
       if (atFace && !foot && pose.hip > 60) pose = { ...pose, lean: mix(pose.lean, -6, kk0) };
       const lens = lensOf(a), reachLen = foot ? (DIM.thigh + DIM.shin) * lens.legK : lens.l1 + lens.l2;
       const target = { x: mix(aim.x, goal.x, 0.5), y: mix(aim.y, goal.y, 0.5) }, kk = w * (chained ? 1 : smooth(u / Math.max(0.01, share)));

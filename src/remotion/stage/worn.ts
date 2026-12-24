@@ -9,7 +9,7 @@ import type { WearKey } from "./types";
  */
 export const WORN = ["wig", "helmet", "glasses", "hat", "ring", "bag", "medal", "scarf", "stain", "stick", "mask", "tank", "harness"] as const;
 export type WornKind = (typeof WORN)[number];
-export type WornSlot = "hair" | "eyes" | "head" | "hand" | "shoulder" | "neck" | "chest";
+export type WornSlot = "hair" | "eyes" | "head" | "hand" | "shoulder" | "neck" | "chest" | /** pushed up onto the hair: glasses, goggles */ "crown";
 const WORDS: [WornKind, RegExp][] = [
   ["mask", /\b(?:div(?:ing|er'?s)|scuba|snorkel\w*|swim\w*) (?:mask|goggles)|\bsnorkels?\b|ডুবুরির মুখোশ/i], ["tank", /\b(?:air|oxygen|scuba|diving) (?:tank|cylinder)s?\b|অক্সিজেন সিলিন্ডার/i], ["harness", /\b(?:climbing |safety )?harness\b/i],
   ["wig", /\bwigs?\b|toupee|hairpiece|পরচুলা/i], ["helmet", /helmet|হেলমেট/i], ["glasses", /glasses|spectacles|চশমা/i],
@@ -47,6 +47,8 @@ export function charWithout(c: Character, kinds: readonly string[]): Character {
   return out;
 }
 
+/** what sits before the eyes can be pushed up onto the hair (`slot: "crown"` on the key); everything else has the one place */
+const slotOf = (k: WearKey): WornSlot => ((k as { slot?: unknown }).slot === "crown" && SLOT[k.kind as WornKind] === "eyes" ? "crown" : SLOT[k.kind as WornKind]);
 export type WornNow = { kind: WornKind; slot: WornSlot; thing?: string };
 /** What somebody wears that is drawn on its own by now, and what has left their own drawing, from every wear key so far. */
 export function wornAt(who: string, keys: readonly (WearKey & { f: number })[], g: number): { off: string[]; on: WornNow[] } {
@@ -55,7 +57,7 @@ export function wornAt(who: string, keys: readonly (WearKey & { f: number })[], 
     if (k.f > g) break;
     if (k.who !== who || !isWorn(k.kind)) continue;
     off.add(k.kind);
-    if (k.on) on.set(k.kind, { kind: k.kind, slot: SLOT[k.kind], ...(k.thing ? { thing: k.thing } : {}) }); else on.delete(k.kind);
+    if (k.on) on.set(k.kind, { kind: k.kind, slot: slotOf(k), ...(k.thing ? { thing: k.thing } : {}) }); else on.delete(k.kind);
   }
   return { off: [...off], on: [...on.values()] };
 }
@@ -98,6 +100,8 @@ return { height: 0.27, parts: [P("round", 17, 72, 32, 54, c, { round: 0.6 }), P(
 export function wornPlace(w: WornNow, headR: number): { joint: "head" | "neck" | "haN" | "chest"; dx: number; dy: number; px: number; turn: boolean } {
   if (w.kind === "wig") return { joint: "head", dx: -headR * 0.04, dy: headR * 0.78, px: headR * 2.5, turn: true };
   if (w.kind === "helmet" && w.thing && SPACE.test(w.thing)) return { joint: "head", dx: headR * 0.04, dy: headR * 1.12, px: headR * 3.1, turn: true };
+  // (up on the hair: over the forehead and tipped back a little, both rings to be seen against it)
+  if (w.slot === "crown") return { joint: "head", dx: headR * 0.16, dy: -headR * 0.42, px: headR * (w.kind === "mask" ? 1.8 : 1.35), turn: true };
   if (w.kind === "mask") return { joint: "head", dx: headR * 0.24, dy: headR * 0.72, px: headR * 2, turn: true };
   if (w.kind === "tank") return { joint: "chest", dx: -headR * 0.95, dy: headR * 1.15, px: headR * 2, turn: false };
   if (w.kind === "harness") return { joint: "chest", dx: headR * 0.04, dy: headR * 2.35, px: headR * 2.2, turn: false };

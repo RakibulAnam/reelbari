@@ -344,7 +344,7 @@ export type Step = {
 };
 
 /** something worn that comes off, goes on or changes head from this moment on, for the rest of the reel */
-export type WearKey = { t: number; who: string; /** a worn kind (worn.ts) */ kind: string; on: boolean; /** the thing it is in a hand or on the floor */ thing?: string };
+export type WearKey = { t: number; who: string; /** a worn kind (worn.ts) */ kind: string; on: boolean; /** the thing it is in a hand or on the floor */ thing?: string; /** glasses, goggles: pushed up onto the hair */ slot?: "crown" };
 /** the lights of the place at this moment: out or back on; a flame or a torch still lights its own circle */
 export type LightKey = { t: number; on: boolean; /** how dark it gets (1: only shapes are left) */ k?: number; /** only this flame or torch goes out or is lit; the place stays as it is */ source?: string; /** it lights up in this person's pocket (a phone that rings) */ who?: string };
 /** a thing lying somewhere from this moment on: on a piece, on the floor at a spot, or on the wall; null takes it away */
@@ -418,7 +418,16 @@ export type ShotV2 = {
   own?: Partial<Record<TemplateId, unknown>>;
   /** the moments the camera plan was made from, so it can be made again for other lengths */
   told?: Moment[];
+  /** the deeds of the story record in this shot, each tied to its word, so they move with the voice (lib/story/stage/cues.ts) */
+  cues?: ShotCue[];
 };
+/**
+ * A deed of the record and where its contact lies: `t` is the share of the shot it has NOW, `word` the number of its word in the
+ * scene's voiceover, `dt` how many seconds after the start of that word. When the voices are recorded every time of the shot is
+ * bent so that each contact is on its word again, and `t` is written anew: doing it twice is doing it once. No `word`: the
+ * scene has no voice, the deed keeps its share. `a`, `b`: where its preparation begins and its result has been seen.
+ */
+export type ShotCue = { t: number; word?: number; dt?: number; /** sentence and deed of the record */ s: number; deed?: number; a?: number; b?: number };
 export const REPLAY_WORDS = ["plain", "replay", "instant", "slowmo", "rewind", "freeze"] as const;
 export type ReplayPlan = { mode: (typeof REPLAY_WORDS)[number]; speed?: number; from?: number; to?: number; at?: number; badge?: boolean | string; marker?: "rewind" | "split" | "none"; focus?: number };
 /** a first-person shot as the director wrote it: whose eyes, the hands' keys (≤ 24), a built-in tutorial, extra props */

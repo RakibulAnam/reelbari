@@ -75,10 +75,12 @@ function marked(a: ActorNow, r: Recipe): Recipe {
   if (!a.marks?.length) return r; const k = a.marks.join(); let m = hurt.get(r); if (!m) hurt.set(r, (m = new Map())); let q = m.get(k); if (!q) m.set(k, (q = { ...aged(a.marks, r), state: a.marks })); return q;
 }
 export const unladen = (a: ActorNow, r: Recipe): Recipe => marked(a, without(a, r));
-const bald = new WeakMap<Recipe, Recipe>();
+const bald = new WeakMap<Recipe, Recipe>(), bare = new WeakMap<Recipe, Recipe>();
 function without(a: ActorNow, r0: Recipe): Recipe {
   // whoever wears a wig has nothing under it, on the head or on the floor
   let r = r0; if (a.off?.includes("wig") && !/^(?:bald|none)$/.test(r0.hair.style)) { let q = bald.get(r0); if (!q) bald.set(r0, (q = { ...r0, hair: { ...r0.hair, style: "bald" } })); r = q; }
+  // whoever has taken their glasses off, or pushed them up, does not look through a second pair
+  if (a.off?.includes("glasses") && r.face.eyes.glasses) { let q = bare.get(r); if (!q) bare.set(r, (q = { ...r, face: { ...r.face, eyes: { ...r.face.eyes, glasses: "" } } })); r = q; }
   if (!a.off?.includes("stick") || !r.carried.length) return r;
   let q = light.get(r); if (!q) light.set(r, (q = { ...r, carried: r.carried.filter((c) => !/cane|staff|stick|lathi/i.test(c.what)) })); return q;
 }
@@ -87,7 +89,7 @@ const pillow = (a: ActorNow, at: BodySpots): number => { if (a.spot.endsWith(".m
 /** somebody looking out of a tank: only the head is over the rim, however tall they are; an animal sits up in it, its chest and forepaws over the rim */
 const rim = (a: ActorNow, at: BodySpots): number => (a.spot.endsWith(".mouth") ? -186 - (at.head.y + at.r) - (a.thingPx ? at.r * 0.95 : 0) : 0);
 /** in a modelled world a seat has a top the body is put on (stage3d/seats3.ts), so nobody is let down through it; and a bed is sat on at the middle of its long open side, not at the footboard */
-const MODELLED = new Set<unknown>(["clay", "retro3d"]);
+export const MODELLED = new Set<unknown>(["clay", "retro3d"]);
 const bedside = (a: ActorNow, placed?: readonly { id: string; kind: string; flip?: boolean }[]): number => { if (!a.spot.endsWith(".sit") || a.from === null && a.moveT < 1) return 0; const b = placed?.find((p) => p.kind === "bed" && a.spot === `${p.id}.sit`); return b ? (b.flip ? 195 : -195) * smooth(a.walking || a.from?.endsWith(".lie") ? a.moveT : 1) : 0; };
 /** Everybody in a frame, with the spots of the body that is drawn (`at`). */
 export function withSpots(t: SceneTimeline, actors: ActorNow[], sec: number, placed?: readonly { id: string; kind: string; flip?: boolean }[]): ActorNow[] {
@@ -97,11 +99,11 @@ export function withSpots(t: SceneTimeline, actors: ActorNow[], sec: number, pla
 /** the point of somebody's body a step names ("cheek", "hand"), where it is really drawn */
 export function partAt(a: ActorNow, part: string | undefined): Pt | null {
   const s = a.at; if (!s) return null; const p = part ?? "chest", face = a.face;
-  const q: Pt = /^(?:hand|sleeve)$/.test(p) ? s.hand : /^handF|sleeveF$/.test(p) ? s.handF : /mouth/.test(p) ? s.mouth : /^(?:head|hair)$/.test(p) ? { x: s.head.x, y: s.head.y - s.r * 0.8 } : /ear$|headB|nape/.test(p) ? { x: s.head.x - face * s.r * 0.6, y: s.head.y } : /cheek|face|nose|headN|earN/.test(p) ? { x: s.head.x + face * s.r * 0.75, y: s.head.y + s.r * 0.25 } : /eyes|forehead/.test(p) ? { x: s.head.x + face * s.r * 0.7, y: s.head.y - s.r * 0.35 } : /neck|chin/.test(p) ? s.chin : /back/.test(p) ? s.back : /shoulder/.test(p) ? s.chest : /hip|pocket|lap/.test(p) ? s.hip : p === "wave" ? { x: s.head.x + face * (s.r + 74), y: s.head.y - s.r * 0.35 } : /foot|knee/.test(p) ? s.foot : s.belly;
+  const q: Pt = /^(?:hand|sleeve)$/.test(p) ? s.hand : /^handF|sleeveF$/.test(p) ? s.handF : /mouth/.test(p) ? s.mouth : p === "crown" ? { x: s.head.x + face * s.r * 0.08, y: s.head.y - s.r * 0.86 } : p === "over" ? { x: s.head.x + face * s.r * 0.2, y: s.head.y - s.r * 1.55 } : /^(?:head|hair)$/.test(p) ? { x: s.head.x, y: s.head.y - s.r * 0.8 } : /ear$|headB|nape/.test(p) ? { x: s.head.x - face * s.r * 0.6, y: s.head.y } : /cheek|face|nose|headN|earN/.test(p) ? { x: s.head.x + face * s.r * 0.75, y: s.head.y + s.r * 0.25 } : /eyes|forehead/.test(p) ? { x: s.head.x + face * s.r * 0.7, y: s.head.y - s.r * 0.35 } : /neck|chin/.test(p) ? s.chin : /back/.test(p) ? s.back : /shoulder/.test(p) ? s.chest : /hip|pocket|lap/.test(p) ? s.hip : p === "wave" ? { x: s.head.x + face * (s.r + 74), y: s.head.y - s.r * 0.35 } : /foot|knee/.test(p) ? s.foot : s.belly;
   return { x: a.x + q.x, y: a.y + q.y };
 }
 
-const UP_THERE = /\.(?:ear|cheek|face|head|hair|mouth|eyes|nose|forehead|neck|chin)$/;
+const UP_THERE = /\.(?:ear|cheek|face|head|hair|crown|mouth|eyes|nose|forehead|neck|chin)$/;
 /** a hand sent to a face that is far above the sender's own (a small man, a tall one's ear) */
 export function tooHigh(actors: readonly ActorNow[], who: string, target: string): boolean {
   if (!UP_THERE.test(target)) return false; const a = actors.find((q) => q.who === who), b = actors.find((q) => q.who === target.split(".")[0]); if (!a?.at || !b?.at || a === b) return false;
@@ -120,7 +122,7 @@ export function bow(t: SceneTimeline, actors: ActorNow[], touch: Record<string, 
     const k = Math.min(1, q.k ?? 1); if (k < 0.02 || !q.target || q.part === "graspers" || q.target.startsWith("self.")) continue;
     // a hand to a hand is an arm's length: whoever stands on the floor keeps their head clear of the other one's (somebody up on a bench is not spaced by spread)
     const shows = /\.eyes$/.test(q.target) && !!out.find((x) => x.who === who)?.held; /* (what is held before somebody's eyes is held out, not up beside one's own head) */
-    if (shows || /\.(?:hand|handF|front|hip|sleeve|pocket)$/.test(q.target)) { const stoops = (z: ActorNow) => (recipeFor(t, z.who)?.torso.hunch ?? 0) > 0.25, a = out.find((x) => x.who === who), b = out.find((x) => x.who === q.target!.split(".")[0]), free = (x: ActorNow) => !x.ride && !x.lift && !x.thingPx && !x.walking && x.layer === "floor" && x.pose.hip > 100 && !/\.(?:top|sit|lie|seat)/.test(x.spot); if (!a?.at || !b?.at || a === b) continue; const m = free(a) ? a : free(b) ? b : undefined, o = m === a ? b : a; if (!m) continue; const R = m.at!.r + o.at!.r, hx = m.x + m.at!.head.x - o.x - o.at!.head.x, hy = Math.abs(m.y + m.at!.head.y - o.y - o.at!.head.y), over = (R * (shows ? 2.2 : solid ? (stoops(m) || stoops(o) ? 2.1 : 1.7) : stoops(m) || stoops(o) ? 1.85 : 1.5) - Math.abs(hx)) * smooth((R * 1.35 - hy) / (R * 0.4)), d = Math.sign(hx || m.x - o.x) || 1; if (over > 0.5) { const x = Math.max(m.at!.half + 10, Math.min(1070 - m.at!.half, m.x + d * over * smooth(k))), n = { ...m, x }, rest = free(o) ? Math.max(0, over * smooth(k) - Math.abs(x - m.x)) : 0; out = out.map((z) => (z.who === m.who ? n : z.who === o.who && rest > 0 ? { ...z, x: z.x - d * rest } : z)); } continue; }
+    if (shows || /\.(?:hand|handF|front|hip|sleeve|pocket)$/.test(q.target)) { const stoops = (z: ActorNow) => (recipeFor(t, z.who)?.torso.hunch ?? 0) > 0.25, a = out.find((x) => x.who === who), b = out.find((x) => x.who === q.target!.split(".")[0]), free = (x: ActorNow) => !x.ride && !x.lift && !x.thingPx && !x.walking && x.layer === "floor" && x.pose.hip > 100 && !/\.(?:top|sit|lie|seat)/.test(x.spot); if (!a?.at || !b?.at || a === b) continue; const m = free(a) ? a : free(b) ? b : undefined, o = m === a ? b : a; if (!m) continue; const R = m.at!.r + o.at!.r, hx = m.x + m.at!.head.x - o.x - o.at!.head.x, hy = Math.abs(m.y + m.at!.head.y - o.y - o.at!.head.y), over = (R * (shows ? 2.2 : solid ? (stoops(m) || stoops(o) ? 2.1 : 1.7) : /* (soft bodies bend further than their pose says) */ t.template === "rubberHose" ? 2.15 : stoops(m) || stoops(o) ? 1.85 : 1.5) - Math.abs(hx)) * smooth((R * 1.35 - hy) / (R * 0.4)), d = Math.sign(hx || m.x - o.x) || 1; if (over > 0.5) { const x = Math.max(m.at!.half + 10, Math.min(1070 - m.at!.half, m.x + d * over * smooth(k))), n = { ...m, x }, rest = free(o) ? Math.max(0, over * smooth(k) - Math.abs(x - m.x)) : 0; out = out.map((z) => (z.who === m.who ? n : z.who === o.who && rest > 0 ? { ...z, x: z.x - d * rest } : z)); } continue; }
     if (!UP_THERE.test(q.target)) continue;
     const a = out.find((x) => x.who === who), b = out.find((x) => x.who === q.target!.split(".")[0]); if (!a?.at || !b?.at || a === b || a.ride || b.ride) continue;
     const high = tooHigh(actors, who, q.target), T = high ? b : a, S = high ? a : b, r = recipeFor(t, T.who), far = S.y + S.at!.head.y - T.y - T.at!.head.y; if (!r || T.lift || T.pose.hip < 60) continue;
