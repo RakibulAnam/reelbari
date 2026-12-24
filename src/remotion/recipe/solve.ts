@@ -1,9 +1,11 @@
 import { BASE, BASE_HIP, dimsOf, solveFig } from "../character/body/proportions";
 import type { Mood, Pose } from "../stage/rig";
 import { bodyOf, legsAt, type Body, type Limb } from "./body";
-import { ID, add, along, at, bend, clamp, cross, dist, into, len, links, mix, mix3, moved, mul, rad, scaled, smooth, sub, turned, unit, way, wordsOf, type P3, type Xf } from "./math";
+import { ID, add, along, at, bend, clamp, cross, dist, dot, into, len, links, mix, mix3, moved, mul, rad, scaled, smooth, sub, turned, unit, way, wordsOf, type P3, type Xf } from "./math";
 import type { Attach, Recipe } from "./schema";
 import { strike as strikeOf } from "../stage/strike";
+import { FREE_YAW, NONE, bendTo, boneWay, giveMore, handXf, heldIn, markAt, partOf, roundOf, signsOf, turning, within, type Aim, type Free, type Give, type HandSize, type Sign } from "./build/marks";
+import type { MarkName, Touch } from "./build/types";
 import { boundsOf, groupsOf } from "./view";
 
 /**
@@ -31,7 +33,7 @@ export type Joints = {
   feet: Foot[]; seat: Joint; back: Joint;
   contacts: { chin: Joint; belly: Joint; hip: Joint };
 };
-export const POSTS = ["stand", "sit", "ground", "lie", "ride"] as const;
+export const POSTS = ["stand", "sit", "ground", "lie", "ride", "free"] as const;
 export type Post = (typeof POSTS)[number];
 export type Hold = {
   /** what it is (the stage's word or a thing's id) */
@@ -68,6 +70,10 @@ export type Acting = {
   life?: { /** faces of the people beside them, in the picture (x the way this body faces, y up, from its spot): its hands keep out of them */ faces?: { x: number; y: number; r: number }[]; x: number; z: number; dip: number; roll: number; turn: number; front: number; side?: number; /** hands held clear of the body: out, up and forward from the shoulder in arm lengths */ hands?: { by: 0 | 1; to: P3; k: number }[]; /** on the way from one pose to the next */ strike?: { from: Pose; to: Pose; k: number; /** how much of `to` the pose already has, when it is not told by k */ e?: number }; /** which hand an act is done with is settled by the act, on the way down from it too */ hand?: { by: Pose; k: number }; /** the arms in the frames around this one, the middle one now */ near?: { armN: [number, number]; armF: [number, number] }[] };
   /** off the ground by this much */
   lift?: number;
+  /** hands on named places of a body, this one's own (another's: that point as a P3, from marks.ts markAt): they win over the pose's angles. Only for a body made for a style */
+  touches?: Touch[];
+  /** post "free": a body carried by water, air, a rope or its hands (marks.ts freeOf makes it from the world's numbers) */
+  free?: Free;
 };
 export type FaceState = {
   mood: Mood;
@@ -104,6 +110,10 @@ export type Frame = {
   kneels?: string;
   /** 0..1 turned to face us, half way round (view.ts) */
   front?: number;
+  /** what the hands of a body made for a style touch now, and how far each is from it (body units): more than .02 of its height means it cannot get there */
+  touched?: { hand: 0 | 1; name: string; at: P3; miss: number }[];
+  /** the hand that lacks most, for another round of giving way */
+  short?: { by: 0 | 1; d: number; flat: P3; /** 1 straight above the shoulder: no bow brings it nearer */ rise: number };
 };
 
 const ADULT = dimsOf({ age: "adult", build: "average", height: "medium", jitter: 0 });
@@ -124,9 +134,12 @@ const GAIT: Record<Recipe["movement"]["walk"], Gait> = {
   slither: { step: 0.9, lift: 0.05, duty: 0.75, sway: 4, bob: 0, lean: 2, arms: 0.4 }, roll: { step: 1, lift: 0.1, duty: 0.7, sway: 0, bob: 0, lean: 3, arms: 0.5 }, scuttle: { step: 0.6, lift: 0.22, duty: 0.56, sway: 2, bob: 0.02, lean: 4, arms: 0.5 },
 };
 /** how far one whole step cycle takes this body, in grown-ups */
+const wraps = new WeakMap<Body, number>();
+/** (a sari or a lungi goes round both legs: whoever wears one takes shorter steps, and the hem is no bell) */
+const wrapStep = (b: Body): number => { if (!b.recipe.build) return 1; let k = wraps.get(b); if (k === undefined) { k = b.recipe.garments.some((g) => /sari|saree|lungi|sarong|wrap|dhoti|thami/i.test(`${g.what} ${g.shape}`) && g.length > 0.6 && ["bottom", "full"].includes(g.slot)) ? 0.72 : 1; wraps.set(b, k); } return k; };
 export function strideOf(b: Body): number {
   const leg = b.limbs.find((l) => l.use === "leg"), L = leg ? leg.seg.reduce((a, c) => a + c, 0) : 0.35 * b.H;
-  return Math.max(0.12, (leg?.kind === "tentacle" ? 0.8 : b.form === "level" && b.limbs.filter((l) => l.use === "leg").length > 4 ? 0.9 : 1.7) * L * GAIT[b.recipe.movement.walk].step);
+  return Math.max(0.12, (leg?.kind === "tentacle" ? 0.8 : b.form === "level" && b.limbs.filter((l) => l.use === "leg").length > 4 ? 0.9 : 1.7) * L * GAIT[b.recipe.movement.walk].step) * wrapStep(b);
 }
 /** how far somebody walking is turned to the side (view.ts at `forward` 1): a step is seen this much shorter */
 const WALK_YAW = 62;
@@ -143,8 +156,14 @@ const sideWord = (s: number) => (s < 0 ? "right" : s > 0 ? "left" : "middle") as
 
 /** Every bone and joint of a body for one moment. `time` is in seconds and drives what never stops: breath, tails, tentacles. */
 export function solve(b: Body, a: Acting = {}, time = 0): Frame {
-  const post = a.post ?? "stand"; if ((post !== "ground" && post !== "lie") || a.ride) return frame(b, a, time);
-  const up = sinkOf(b, post) * clamp(a.settle ?? 1); return frame(b, up ? { ...a, lift: (a.lift ?? 0) + up } : a, time);
+  const post = a.post ?? "stand"; if ((post !== "ground" && post !== "lie") || a.ride) return giving(b, a, time);
+  const up = sinkOf(b, post) * clamp(a.settle ?? 1); return giving(b, up ? { ...a, lift: (a.lift ?? 0) + up } : a, time);
+}
+/** a hand that is too far away: the chest turns to it, then the back leans, then a step is taken. An older body does it its own way, in frame() */
+function giving(b: Body, a: Acting, time: number): Frame {
+  let f = frame(b, a, time); if (!b.recipe.build || a.post === "free" || (!a.reach?.length && !a.touches?.length)) return f;
+  const o = { L: b.spine.n * b.spine.seg, X: Math.abs(b.limbs.find((l) => l.use === "arm")?.at[0] ?? 0), H: b.H, turns: a.post !== "lie", leans: a.post === "lie" ? 0 : 15, steps: (a.post ?? "stand") === "stand" && !a.walk && !a.ride };
+  let g = NONE; for (let i = 0; i < 4 && f.short; i++) { g = giveMore(g, f.short.d, f.short.flat, f.short.by, { ...o, leans: o.leans * (1 - smooth(0.25, 0.75, f.short.rise)) }); f = frame(b, a, time, g); } return f;
 }
 /** how far a body has to come up so that its belly, its skirt or its shell rests ON the floor: measured once per body */
 const sinks = new Map<string, number>();
@@ -153,9 +172,11 @@ function sinkOf(b: Body, post: "ground" | "lie"): number {
   let up = 0; for (let i = 0; i < 2; i++) { const f = frame(b, { post, settle: 1, lift: up }, 0); up += Math.max(0, boundsOf(groupsOf(f)).y1 - 0.012 * b.H); }
   up = Math.min(up, 0.25 * b.H); if (sinks.size > 400) sinks.clear(); sinks.set(k, up); return up;
 }
-function frame(b: Body, a: Acting, time: number): Frame {
+function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const r = b.recipe, H = b.H, bones: Record<string, Xf> = {}, limbsNow: LimbNow[] = [], h = b.head.h;
-  const asked = a.post ?? "stand", K = asked === "stand" ? 0 : clamp(a.settle ?? 1), posed = a.pose ?? STAND, up = b.form === "upright", level = b.form === "level";
+  const asked = a.post ?? "stand", K = asked === "stand" ? 0 : clamp(a.settle ?? 1), fr = a.post === "free" && b.form === "upright" ? a.free : undefined, posed = fr ? STAND : a.pose ?? STAND, up = b.form === "upright", level = b.form === "level";
+  // a body made for a style (recipe/build): it stands as that style stands, its joints have limits and its hands know this body's places
+  const B = up && !b.head.onBody ? r.build : undefined, LM = B ? b.limits : undefined, bow = (root: P3, to: P3, p: number, q: number, pole: P3) => (LM ? bendTo(root, to, p, q, pole, LM.knee[1]) : bend(root, to, p, q, pole));
   // a body that is all head has no back to lie on: it settles where it is and shuts its eyes
   const roll = asked === "lie" && (b.head.onBody || b.barrel > 0 || b.limbs.some((l) => l.kind === "wheel")), post: Post = roll ? "ground" : asked;
   const seated = post === "sit" || post === "ride" ? K : 0, onGround = post === "ground" ? K : 0, lying = post === "lie" ? K : 0, down = Math.max(seated, onGround, lying);
@@ -198,7 +219,12 @@ function frame(b: Body, a: Acting, time: number): Frame {
   const lieY = up ? (r.plan === "blob" ? sitY : Math.max(b.girth(0.5).rz * 0.95, 0.04 * H)) : level ? b.girth(0.5).rz * 0.92 : b.form === "fish" ? b.girth(0.5).rz : g0.rz * 0.8;
   let rootY = mix(mix(standY, sitY, Math.max(seated, onGround)), lieY, lying) + (a.lift ?? 0);
   // the weight: the hips go over one foot, both feet stay down
-  const life = a.life, onFeet = life ? (1 - down) * (1 - wk) : 0; if (life) rootY -= life.dip * H * onFeet;
+  const life = fr ? undefined : a.life, onFeet = life ? (1 - down) * (1 - wk) : 0; if (life) rootY -= life.dip * H * onFeet;
+  // ... and somebody who simply stands has it on one leg: that hip is the higher one, the chest leans back over it, the other knee is loose
+  const S0 = B?.stance, eased = S0 && !fr ? (1 - down) * (1 - wk) * (1 - kneel) * (1 - smooth(0, 0.15, crouch)) * (a.aside ? 0 : 1) : 0, over = r.seed % 2 ? 1 : -1, relax = (S0?.hip ?? 0) * eased, stepped = len(give.step), legAll = two ? legs[0].seg[0] + legs[0].seg[1] : 0;
+  // (the hips are as high as a nearly straight leg under them lets them be)
+  if (eased) { const X = (life ? life.x * H * onFeet : 0) + over * 0.024 * H * relax, Z = life ? life.z * H * onFeet : 0; let top = Infinity; for (const l of legs) { const s = l.side || 1, up1 = s * over * Math.abs(l.at[0]) * Math.sin(rad(5.5 * relax)); top = Math.min(top, l.stand[1] + Math.sqrt(Math.max(0, (legAll * 0.9985) ** 2 - (l.stand[0] - X - l.at[0]) ** 2 - (l.stand[2] - Z + (s === over ? 0 : 0.05 * H * relax)) ** 2)) - up1); } if (Number.isFinite(top) && two) rootY = mix(rootY, top - (life?.dip ?? 0) * H * 0.7, eased); }
+  if (B) rootY -= (stepped ? legAll - Math.sqrt(Math.max(0.2 * legAll * legAll, legAll * legAll - (0.78 * stepped) ** 2)) : 0);
   if (b.barrel) bones.barrel = turned(root0(rootY), 0);
   // ───── the spine ─────
   const hunch = r.torso.hunch * (1 - lieBack), gl = (g.lean + run * 9) * wk;
@@ -206,23 +232,25 @@ function frame(b: Body, a: Acting, time: number): Frame {
   const rest = b.spine.pitch, sitPitch = many ? rest - 6 : level ? 34 : b.form === "bird" ? 44 : rest, up0 = mix(rest, up ? (hunch > 0 ? 0 : hunch * 10) : sitPitch, level || b.form === "bird" ? Math.max(seated, onGround) : up ? 1 : 0);
   // what is out of an arm's reach is leaned to
   // ... first with the shoulder brought forward, then with the back; deep only for something low
-  let stoop = 0, twist = 0; const far = up && !b.head.onBody && !lying && a.reach?.length ? b.limbs.find((l) => l.use === "arm") : undefined;
-  if (far) for (const q of a.reach!) { if (q.long) continue; const k = clamp(q.k ?? 1), sh: P3 = [0, rootY + L * 0.86, stiff ? 0 : Math.abs(far.at[0]) * TWIST * k], arm = far.seg.reduce((x, y) => x + y, 0), d = Math.hypot(q.to[1] - sh[1], q.to[2] - sh[2]) - arm * STRETCH * 0.97; if (d > 0) stoop = Math.max(stoop, Math.min(clamp(d / (L * 0.8)) * 55, mix(16, 40, smooth(0.05 * H, 0.4 * H, sh[1] - q.to[1]))) * k); twist += (q.by ? -1 : 1) * k; }
+  let stoop = give.lean, twist = 0; const far = up && !b.head.onBody && !lying && a.reach?.length ? b.limbs.find((l) => l.use === "arm") : undefined;
+  if (far) for (const q of a.reach!) { if (q.long) continue; const k = clamp(q.k ?? 1), sh: P3 = [0, rootY + L * 0.86, stiff ? 0 : Math.abs(far.at[0]) * TWIST * k], arm = far.seg.reduce((x, y) => x + y, 0), d = Math.hypot(q.to[1] - sh[1], q.to[2] - sh[2]) - arm * STRETCH * 0.97; if (B) { /* (this body gives way by rounds, see giving(): only what lies low is bowed to at once) */ const low = smooth(0.3 * H, 0.62 * H, sh[1] - q.to[1]); if (d > 0) stoop = Math.max(stoop, clamp(d / (L * 0.8)) * 60 * low * k); continue; } if (d > 0) stoop = Math.max(stoop, Math.min(clamp(d / (L * 0.8)) * 55, mix(16, 40, smooth(0.05 * H, 0.4 * H, sh[1] - q.to[1]))) * k); twist += (q.by ? -1 : 1) * k; }
   const back = up ? mix(lean * (onGround ? 0.8 : 1), -84, lieBack) + gl + stoop : lean * leanK * (1 - down * 0.6);
   let root: P3 = [0, rootY, -(a.ride?.back ?? 0)];
   if (level || b.form === "bird") { const c = Math.sin(rad(rest)) * L * 0.5; root = [0, rootY, mix(-c, level ? -c * 0.55 : -c, Math.max(seated, onGround))]; }
   if (life) root = [root[0] + life.x * H * onFeet, root[1], root[2] + life.z * H * onFeet];
+  if (B) root = [root[0] + over * 0.024 * H * relax + give.step[0], root[1], root[2] + give.step[2]];
   let p = root;
   if (b.form === "snake" || b.form === "fish") p = snakeSpine(b, bones, a, { cyc: a.walk?.dist ?? 0, wk, down, tt, seed, rootY, H });
   else for (let i = 0; i < b.spine.n; i++) {
     const t = (i + 0.5) / b.spine.n, bendK = stiff ? mix(0.45, 1, lieBack) : up ? mix(0.55, 1.2, t) : 1;
-    const f = turned(p, up0 + back * bendK + (up ? hunch * 60 * t * t * 1.3 : hunch * -14 * t) + breath * 0.35 * t, stiff ? 0 : turn * -5 * wk * (t - 0.3) + clamp(twist, -1, 1) * Math.asin(TWIST) * 57.3 * smooth(0, 0.8, t), sway * (stiff ? 1 : 0.4 + t * 0.6));
+    const own = S0 && !fr ? (S0.spine * mix(0.5, 1.2, t) * (i ? 1 : 1 - 0.85 * down) + (-S0.chest * (i === b.spine.n - 1 ? 1 : 0.2)) * (1 - down * 0.5)) * (1 - lieBack) : 0;
+    const f = fr ? turned(p, breath * 0.35 * t - (i === 0 && fr.reach?.foot ? 12 : 0)) : turned(p, up0 + back * bendK + (up ? hunch * (B ? 26 : 60) * t * t * 1.3 : hunch * -14 * t) + breath * 0.35 * t + own, stiff ? 0 : turn * -5 * wk * (t - 0.3) + clamp(twist, -1, 1) * Math.asin(TWIST) * 57.3 * smooth(0, 0.8, t) + (B ? give.turn * smooth(0, 0.8, t) : 0), sway * (stiff ? 1 : 0.4 + t * 0.6) + (relax ? over * relax * [5.5, 0.5, -4.5][Math.min(2, i)] : 0));
     const puff = 1 + breath * 0.012 * t;
     bones[`s${i}`] = scaled(f, puff, 1, puff); p = add(p, mul(f.y, b.spine.seg));
   }
   const spineEnd = p, last = bones[`s${b.spine.n - 1}`];
   // ───── neck and head: the head keeps itself nearly upright whatever the back does ─────
-  const tilt = pose.head + breath * 0.8 + (idle === "look-around" ? Math.sin(tt * 0.7 + seed) * 2 : 0), lk = a.look ?? [0, 0], lookYaw = (life?.turn ?? 0) + (idle === "look-around" ? Math.sin(tt * 0.55 + seed) * 14 : 0) + (idle === "twitch" ? Math.max(0, Math.sin(tt * 5 + seed) - 0.86) * 60 : 0);
+  const tilt = pose.head + (S0?.head ?? 0) - (fr?.head ?? 0) + breath * 0.8 + (idle === "look-around" ? Math.sin(tt * 0.7 + seed) * 2 : 0), lk = a.look ?? [0, 0], lookYaw = (life?.turn ?? 0) + (idle === "look-around" ? Math.sin(tt * 0.55 + seed) * 14 : 0) + (idle === "twitch" ? Math.max(0, Math.sin(tt * 5 + seed) - 0.86) * 60 : 0);
   const nod = (a.talk ?? 0) * 2.2 * Math.sin(tt * 9);
   let headX: Xf;
   const gazeAt = (o: P3): { yaw: number; pitch: number } | null => { if (!a.lookAt) return null; const d = sub(a.lookAt, o), yaw = clamp((Math.atan2(d[0], Math.max(0.02, d[2])) * 180) / Math.PI, -55, 55), pitch = clamp((-Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180) / Math.PI, -35, 35); return { yaw, pitch }; };
@@ -260,7 +288,24 @@ function frame(b: Body, a: Acting, time: number): Frame {
   if (muzzleAt) { const my = Math.min(r.face.nose.y * h, -0.12 * h); bones.muzzle = { p: at(headX, [0, my, b.front(0, my) * 0.72]), x: headX.x, y: headX.z, z: mul(headX.y, -1) }; }
 
   // ───── legs ─────
-  const spineOf = (l: Limb) => at(bones[l.bone] ?? bones.s0, l.at);
+  const spineOf = (l: Limb) => at(bones[l.bone] ?? bones.s0, l.at), touched: NonNullable<Frame["touched"]> = [];
+  // carried: the whole body is turned at the end, about the middle of its hips or its soles; what its hands and feet hold on to in the world is brought back into it here
+  const head0 = fr?.heading ?? FREE_YAW, seenBack = turned([0, 0, 0], 0, -head0), fromSeen = (q: P3): P3 => way(seenBack, q), mid0: P3 = fr?.from === "feet" ? [0, 0, 0] : root, T0 = fr ? turning(fr, fr.yaw - head0, mid0, [0, 0, 0]) : null;
+  /** from the wrist to the middle of the palm, from the ankle to the sole */
+  const past = (l: Limb) => (l.use === "leg" ? l.stand[1] : b.marks[l.side < 0 ? "palmR" : "palmL"]?.at[1] ?? l.end * 0.85);
+  // (the world holds people of ordinary build: shorter arms hang nearer to the rope, so the whole body goes there)
+  let shift: P3 = [0, 0, 0]; if (fr?.reach && T0) { const pulls = b.limbs.flatMap((l) => { const q = l.seg.length === 2 ? (l.use === "arm" ? fr.reach!.hand : l.use === "leg" ? fr.reach!.foot : undefined)?.[l.side < 0 ? 0 : 1] : null; return q ? [{ to: fromSeen(q), root: T0.at(spineOf(l)), most: (l.seg[0] + l.seg[1]) * 0.985 + past(l) * 0.96, arm: l.use === "arm" }] : []; }).sort((p1, p2) => Number(p1.arm) - Number(p2.arm)); for (let n = 0; n < 12; n++) for (const q of pulls) { const d = sub(q.to, add(q.root, shift)), over1 = len(d) - q.most; if (over1 > 0) shift = add(shift, mul(unit(d), over1)); } }
+  const T = fr ? turning(fr, fr.yaw - head0, mid0, shift) : null;
+  const freeLimb = (l: Limb, from: P3, A: readonly number[], to: P3 | null | undefined, round: number, most: number): P3[] => {
+    const [p1, q1] = l.seg, s = l.side || 1, d0 = boneWay(A[0], s, round, 0.06), mid = add(from, mul(d0, p1)), end = add(mid, mul(boneWay(A[1], s, round, 0.03), q1)), hold = to && T ? T.back(fromSeen(to)) : null, pole = sub(mid, mix3(from, end, 0.5)); let goal = hold;
+    // (on hands and knees: what is nearly on the ground is on it)
+    if (!goal && T && fr!.ground !== undefined) { const w = T.at(end), y = -fr!.ground + l.end * 0.55; if (Math.abs(w[1] - y) < 0.16 * H || w[1] < y) goal = T.back([w[0], y, w[2]]); }
+    if (!goal) return [from, mid, end];
+    // (legs too short for that ledge find one higher up on the same wall)
+    if (hold && l.use === "leg") { const w = add(T!.way(sub(hold, from)), [0, 0, 0]), r1 = (p1 + q1) * 0.985 + past(l) * 0.96, flat = Math.hypot(w[0], w[2]); if (Math.hypot(...w) > r1 && flat < r1) { const y = Math.sign(w[1]) * Math.sqrt(r1 * r1 - flat * flat); for (let k = 0; k < 3; k++) hold[k] += [T!.way([1, 0, 0])[1], T!.way([0, 1, 0])[1], T!.way([0, 0, 1])[1]][k] * (y - w[1]); } }
+    let q = bendTo(from, goal!, p1, q1, pole, most); if (hold) { for (let n = 0; n < 4; n++) q = bendTo(from, sub(hold, mul(unit(sub(q.end, q.mid)), past(l))), p1, q1, pole, most); touched.push({ hand: l.side < 0 ? 0 : 1, name: l.use === "leg" ? "foothold" : "hold", at: hold, miss: dist(hold, add(q.end, mul(unit(sub(q.end, q.mid)), past(l)))) }); }
+    return [from, q.mid, q.end];
+  };
   // a body lets itself down until its planted feet are within its legs' reach
   for (const l of legs) {
     const root = spineOf(l), N = l.seg.length, total = l.seg.reduce((x, y) => x + y, 0);
@@ -273,6 +318,8 @@ function frame(b: Body, a: Acting, time: number): Frame {
         const A = l.side < 0 ? pose.legN : pose.legF, S = l.seg[0] / ADULT.thigh, fz = (Math.sin(rad(A[0])) * ADULT.thigh + Math.sin(rad(A[1])) * ADULT.shin) * S, fy = (Math.cos(rad(A[0])) * ADULT.thigh + Math.cos(rad(A[1])) * ADULT.shin) * S;
         to = [l.stand[0], Math.max(l.stand[1] + jump, standY - fy + (total - (ADULT.thigh + ADULT.shin) * S)), l.stand[2] + fz * 0.8];
         if (A[1] < -20) pole = [l.side * 0.2, 0.2, 1];
+        if (relax && l.side !== over) to = add(to, [0, 0, 0.05 * H * relax]);
+        if (stepped) to = add(to, mul(give.step, l.side > 0 === (give.turn < 0) ? 1.35 : 0.25));
         // one knee: the front foot is planted ahead of the belly with the knee bent over it, the other knee is on the ground and its foot behind
         if (a.aside && !kneel) {
           // a step to the side: the foot on that side goes first and the other one after it; each is set down and stays there while the body comes over it
@@ -314,14 +361,17 @@ function frame(b: Body, a: Acting, time: number): Frame {
     if (lying) { const s: P3 = up ? [l.side * w * 1.05, Math.max(l.end * 0.9, rootY * 0.7), total * 0.985] : [l.stand[0] * 1.15, l.end * 0.5, root[2] + (l.stand[2] > 0 ? 1 : -0.3) * total * 0.8]; to = mix3(to, s, lying); if (!up) pole = [l.side, 0.6, 0]; }
     if (a.lift) to = [to[0], to[1] + a.lift, to[2] - (a.ride ? 0 : 0.05 * H)];
     // short legs stretch a little to reach a pedal, as short arms do to reach a hand
-    const long = N === 2 && up && (onGround || (a.ride?.rests && seated)) ? clamp(dist(root, to) / (total * (onGround ? 0.8 : 0.98)), 1, onGround ? 1.9 : STRETCH) : 1;
+    const long = B ? (N === 2 && a.ride?.rests && seated ? clamp(dist(root, to) / (total * 0.985), 1, B.stretch) : 1) : N === 2 && up && (onGround || (a.ride?.rests && seated)) ? clamp(dist(root, to) / (total * (onGround ? 0.8 : 0.98)), 1, onGround ? 1.9 : STRETCH) : 1;
     let pts: P3[];
     if (N > 2) pts = links(root, to, N, l.seg[0], [l.at[0], 0.25 * H, l.at[2]], [Math.sign(to[0] - root[0]) * 0.5, seated && l.at[2] > 0 ? -1 : 0.1, 0.1]);
-    else { const q = bend(root, to, l.seg[0] * long, l.seg[1] * long, pole); pts = [root, q.mid, q.end]; }
+    else if (fr && N === 2) pts = freeLimb(l, root, l.side < 0 ? fr.legN : fr.legF, fr.reach?.foot?.[l.side < 0 ? 0 : 1], 0, LM?.knee[1] ?? 150);
+    else { const q = bow(root, to, l.seg[0] * long, l.seg[1] * long, pole); pts = [root, q.mid, q.end]; }
     for (let i = 0; i < N; i++) { const f = along(pts[i], sub(pts[i + 1], pts[i]), [0, 0, 1]); bones[`${l.id}.${i}`] = long > 1 ? scaled(f, 1, long, 1) : f; }
-    if (toe > 0 && N === 2) { const q = bend(root, add(to, [0, Math.sin(rad(toe)) * l.end * 1.35, 0]), l.seg[0], l.seg[1], pole); pts = [root, q.mid, q.end]; bones[`${l.id}.0`] = along(pts[0], sub(pts[1], pts[0]), [0, 0, 1]); bones[`${l.id}.1`] = along(pts[1], sub(pts[2], pts[1]), [0, 0, 1]); }
+    if (toe > 0 && N === 2 && !fr) { const q = bow(root, add(to, [0, Math.sin(rad(toe)) * l.end * 1.35, 0]), l.seg[0], l.seg[1], pole); pts = [root, q.mid, q.end]; bones[`${l.id}.0`] = along(pts[0], sub(pts[1], pts[0]), [0, 0, 1]); bones[`${l.id}.1`] = along(pts[1], sub(pts[2], pts[1]), [0, 0, 1]); }
     const tip = pts[N], air = !seated && !lying && tip[1] > l.stand[1] + 0.02 * H && !wk;
     bones[`${l.id}.e`] = l.kind === "wheel" ? turned(tip, ((a.walk?.dist ?? 0) / Math.max(0.01, l.end)) * 57.3) : turned(tip, lying && up ? mix(0, -78, lying) : toe + (air ? 25 : 0) + (seated && up && tip[1] > -seat + l.end ? 14 * seated : 0), up || b.form === "bird" ? l.side * mix(9, 4, wk) : l.side * 4);
+    // (carried: the foot goes on along the shin, its toes pointed unless it stands on something)
+    if (fr && l.kind !== "wheel") { const d = sub(pts[N], pts[N - 1]); bones[`${l.id}.e`] = turned(tip, (-Math.atan2(d[2], -d[1]) * 180) / Math.PI + (fr.plant || fr.reach?.foot?.[l.side < 0 ? 0 : 1] ? 0 : 48), l.side * 5); }
     limbsNow.push({ limb: l, points: pts });
   }
 
@@ -359,7 +409,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
     let to = add(root, mul(v, arm)), pole: P3 = [s * mix(0.45, 1, raised), mix(-0.3, -0.5, busy), mix(-1, -0.45, busy)];
     // a hand at the stage's face goes to this face (a facepalm, a phone, a cup, a chin in thought)
     const dx = (ha.x - can.head.x) / HR, dy = -(ha.y - can.head.y) / HR, near0 = (1 - smooth(1.15, 1.9, Math.hypot(dx, dy))) * (1 - smooth(0.45, 0.8, dy));
-    if (near0 > 0 && !b.head.onBody) to = mix3(to, at(headX, [s * b.head.rx * mix(0.42, 1.2, smooth(0, 0.5, dy)), dy * h * 0.9, Math.max(0.35, dx) * b.head.rz * 1.1 + l.end * 0.5]), near0), pole = mix3(pole, [s * 0.5, -1, 0], near0); // the elbow hangs under it, out of a neighbour's face
+    if (near0 > 0 && !b.head.onBody) to = mix3(to, at(headX, [s * b.head.rx * mix(B ? 1.02 : 0.42, 1.2, smooth(0, 0.5, dy)), dy * h * 0.9, Math.max(0.35, dx) * b.head.rz * 1.1 + l.end * 0.5]), near0), pole = mix3(pole, [s * 0.5, -1, 0], near0); // the elbow hangs under it, out of a neighbour's face
     // the other hand is at the chin and this forearm lies across: it props that elbow, close to the chest, and pokes nobody
     const ho = near ? can.haF : can.haN, prop = up && near0 < 0.05 ? (1 - smooth(1.15, 1.9, Math.hypot(ho.x - can.head.x, ho.y - can.head.y) / HR)) * smooth(75, 95, A[1]) * (1 - smooth(115, 135, A[1])) * (1 - smooth(60, 80, A[0])) : 0;
     if (prop > 0) { const u = 0.55, G = b.girth(u), f = bones[`s${Math.min(b.spine.n - 1, Math.floor(u * b.spine.n))}`]; to = mix3(to, at(f, [-s * G.rx * 0.4, 0, G.cz + G.rz + l.end]), prop); pole = mix3(pole, [s, -0.8, 0.1], prop); }
@@ -382,7 +432,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
     return { to, pole };
   };
   const swing = (l: Limb): P3 => [0, 0, Math.sin((cyc + (l.side < 0 ? 0.5 : 0)) * Math.PI * 2) * 0.42 * g.arms * (1 + 0.6 * run)];
-  const ahead = up && graspersAre(b) === "limb" ? clamp(Math.max(wk, ...(a.reach ?? []).map((q) => q.k ?? 1), life?.side ?? smooth(0.55, 0.9, Math.sin(rad(clamp(pose.armN[0], 0, 180)))) * smooth(0.5, 0.9, Math.sin(rad(clamp(pose.armN[1], 0, 180))))) * (1 - down)) : 0;
+  const ahead = up && graspersAre(b) === "limb" && !fr ? clamp(Math.max(wk, ...(a.reach ?? []).map((q) => q.k ?? 1), life?.side ?? smooth(0.55, 0.9, Math.sin(rad(clamp(pose.armN[0], 0, 180)))) * smooth(0.5, 0.9, Math.sin(rad(clamp(pose.armN[1], 0, 180))))) * (1 - down)) : 0;
   // (how this body is turned in the picture, as view.ts turns it)
   const turnedBy = rad(mix(b.barrel ? 56 : mix(30, 62, ahead), 42, seated)), across = [Math.cos(turnedBy), Math.sin(turnedBy)];
   // nor does a hand go into the face of whoever stands beside them: it stays on its own body's side of it, or goes over or under
@@ -393,6 +443,82 @@ function frame(b: Body, a: Acting, time: number): Frame {
       const m = (far - d) / d, mx = X * m; to = [to[0] + mx * across[0], to[1] + Y * m, to[2] + mx * across[1]];
     } to = outOf(to, l.end * 0.8, l.side || -1, true); }
     return w < 1 ? mix3(q, to, w) : to;
+  };
+  // ───── the hands of a body made for a style: they go to places on it, and the joints have limits ─────
+  const hands: Partial<Record<0 | 1, { up: P3; front: P3; k: number }>> = {}; let short: Frame["short"];
+  const M = (n: MarkName) => markAt({ bones, body: b }, n), own = (n: string, s: number) => M(`${n}${s < 0 ? "R" : "L"}` as MarkName);
+  const fwd = unit(last.z), upB = unit(last.y), left = unit(last.x), hf = unit(headX.z), hu = unit(headX.y), hx = unit(headX.x), sum3 = (...q: [P3, number][]): P3 => q.reduce((t, [v, k]) => add(t, mul(v, k)), [0, 0, 0] as P3);
+  /** a sign of a pose, as a place, a way to lie there and a side for the elbow; s -1 the right hand */
+  const aimOf = (sign: Sign, s: number, hs: HandSize, size: number, i: 0 | 1): Aim | null => {
+    const inn = mul(left, -s), out = mul(left, s), hin = mul(hx, -s), thin = hs.thick * 0.15, mk = (q: ReturnType<typeof M>, o: Omit<Aim, "at" | "n" | "gap" | "name"> & { gap?: number; at?: P3 }): Aim | null => (q ? { n: q.n, gap: thin, name: sign, ...o, at: o.at ?? q.at } : null);
+    switch (sign) {
+      // the tips under the chin, the hand coming up from below in front of the chest: nothing of it over the mouth
+      case "chin": return mk(M("chin"), { part: "tips", dir: sum3([hu, 0.9], [hin, 0.25], [hf, -0.22]), palm: sum3([hf, -1], [hin, 0.5]), pole: sum3([out, 0.35], [upB, -1], [fwd, 0.25]) });
+      case "hush": return mk(M("mouth"), { part: "tips", dir: sum3([hu, 1], [hin, 0.2], [hf, -0.1]), palm: sum3([hin, 1], [hf, -0.6]), pole: sum3([out, 0.5], [upB, -1]) });
+      // (short arms under a big head lay the palm lower, over the cheek)
+      case "brow": return mk(M("brow"), { at: (() => { const q = M("brow"), c = own("cheek", s); if (!q || !c) return undefined; const l = arms[i], o = spineOf(l), r1 = ((l.seg[0] + l.seg[1]) * 0.985 + hs.mid * 0.45) * B!.stretch; let lo = 0, hi = 1; const far1 = (v: P3) => dist(o, v) > r1 || dot(unit(sub(sub(v, mul(hu, hs.mid * 0.6)), o)), upB) > -Math.cos(rad(LM!.shoulderF[1] - 14)); if (!far1(q.at)) return q.at; for (let n = 0; n < 9; n++) { const u = (lo + hi) / 2; if (far1(mix3(q.at, c.at, u))) lo = u; else hi = u; } return mix3(q.at, c.at, hi); })(), part: "palm", dir: sum3([hu, 0.9], [hin, 0.6]), palm: mul(hf, -1), pole: sum3([out, 0.7], [upB, -1], [fwd, 0.3]) });
+      case "weep": return mk(own("cheek", s), { part: "palm", dir: sum3([hu, 1], [hin, 0.12], [hf, -0.15]), palm: sum3([hin, 0.7], [hf, -0.75]), pole: sum3([out, 0.45], [upB, -1], [fwd, 0.3]) });
+      case "salute": { const q = M("brow"), e = own("ear", s); return q && e ? mk(q, { at: mix3(q.at, e.at, 0.45), part: "tips", dir: sum3([hin, 0.8], [hu, 0.6]), palm: sum3([hf, 0.6], [upB, -0.8]), pole: sum3([out, 1], [upB, -0.35], [fwd, 0.2]) }) : null; }
+      case "heart": return mk(M("heart"), { part: "palm", dir: sum3([inn, 1], [upB, 0.35]), palm: mul(fwd, -1), pole: sum3([out, 0.9], [upB, -0.9], [fwd, -0.1]) });
+      case "join": { const q = M("chest"); return mk(q, { at: q ? add(q.at, sum3([fwd, hs.mid * 0.9], [upB, 0.02 * H], [out, hs.thick * 0.2])) : undefined, n: out, part: "palm", dir: sum3([upB, 1], [fwd, 0.35]), palm: inn, pole: sum3([out, 1], [upB, -0.7]) } as Parameters<typeof mk>[1]); }
+      case "hipR": case "hipL": return mk(own("hip", s), { part: "palm", dir: sum3([fwd, 0.75], [upB, -0.55], [inn, 0.25]), palm: inn, pole: sum3([out, 1], [fwd, -0.55]) });
+      case "fold": { const u = i ? 0.6 : 0.68, G = b.girth(u), f = bones[`s${Math.min(b.spine.n - 1, Math.floor(u * b.spine.n))}`], y = u * b.spine.n % 1 * b.spine.seg, x = -s * G.rx * 0.52, z = G.cz + G.rz * Math.sqrt(1 - 0.27); return { at: at(f, [x, y, z]), n: fwd, gap: 0.012 * H + l1 * (i ? 0.3 : 1.7), name: sign, part: "palm", dir: sum3([inn, 1], [upB, i ? 0.05 : 0.18], [fwd, -0.25]), palm: mul(fwd, -1), pole: sum3([out, 0.9], [upB, -0.8], [fwd, 0.25]) }; }
+      case "prop": { const e = limbsNow.find((q) => q.limb === arms[1 - i])?.points; if (!e) return null; return { at: add(e[1], mul(upB, -l1 * 1.15)), n: mul(upB, -1), gap: thin, name: sign, part: "palm", dir: sum3([inn, 1], [fwd, 0.15]), palm: upB, pole: sum3([out, 0.9], [upB, -1]) }; }
+      case "small": { const q = M("back"); return q ? { at: add(add(q.at, mul(upB, -0.36 * L)), mul(out, 0.02 * H)), n: q.n, gap: thin, name: sign, part: "back", dir: sum3([inn, 1], [upB, 0.1]), palm: mul(fwd, -1), pole: sum3([out, 1], [fwd, -0.8]) } : null; }
+      case "belly": { const q = M("belly"); return mk(q, { at: q ? add(q.at, mul(out, b.girth(0.3).rx * 0.22)) : undefined, part: "palm", dir: sum3([inn, 1], [upB, -0.1]), palm: mul(fwd, -1), pole: sum3([out, 1], [upB, -0.6]) }); }
+      // (what can one do: both hands out to the sides, open and up)
+      case "shrug": { const l = arms[i], o = spineOf(l), T1 = l.seg[0] + l.seg[1]; return { at: add(o, sum3([out, T1 * 0.5], [upB, -T1 * 0.34], [fwd, T1 * 0.42])), n: upB, gap: 0, name: sign, part: "palm", dir: sum3([out, 0.75], [fwd, 0.6], [upB, 0.12]), palm: upB, pole: sum3([out, 0.25], [upB, -1], [fwd, -0.3]) }; }
+      case "drink": { const q = M("mouth"); if (!q) return null; const U = unit(sum3([hu, 0.82], [hf, -0.42])), c = size * 0.62; hands[i] = { up: U, front: hf, k: 1 }; return { at: add(add(q.at, mul(U, -c)), mul(hf, size * 0.26)), n: hf, gap: 0, name: sign, part: "grip", dir: sum3([hin, 0.75], [hf, 0.15], [hu, 0.45]), palm: sum3([hin, 0.6], [hf, -0.7]), pole: sum3([out, 0.7], [upB, -1], [fwd, 0.2]) }; }
+      default: { const q = M(sign as MarkName); return q ? mk(q, { part: "palm", dir: sum3([inn, 0.7], [upB, 0.4]), palm: mul(q.n, -1), pole: sum3([out, 0.8], [upB, -0.8]) }) : null; }
+    }
+  };
+  const l1 = arms[0]?.r1 ?? 0.02 * H;
+  const armOn = (l: Limb, i: 0 | 1, root: P3, base: P3, pole0: P3, busy: number, want: NonNullable<Acting["reach"]>[number] | undefined, hold: Hold | undefined): void => {
+    const s = l.side < 0 ? -1 : 1, palm0 = b.marks[s < 0 ? "palmR" : "palmL"], total = l.seg[0] + l.seg[1], hs: HandSize = { long: l.tip ?? l.end * 1.9, mid: palm0?.at[1] ?? l.end * 0.85, thick: Math.abs(palm0?.at[0] ?? l.end * 0.4) }, most = LM!.elbow[1], carries = !!hold || b.carried.some((c) => c.grasper === i);
+    if (fr) { const A = s < 0 ? fr.armN : fr.armF, pts = freeLimb(l, root, A, fr.reach?.hand?.[s < 0 ? 0 : 1], roundOf(A[0]), most); lay(l, pts, 1, null); return; }
+    const size = hold?.size ?? 0.09, aims: { q: Aim; k: number }[] = [], wantK = want ? clamp(want.k ?? 1) : 0, said = (a.touches ?? []).filter((q) => q.hand === i), saidK = Math.max(0, ...said.map((q) => clamp(q.k ?? 1)));
+    let room = 1; const push = (q: Aim | null, k: number) => { const w = Math.min(room, k); if (q && w > 0.001) { aims.push({ q, k: w }); room -= w; } };
+    // what was asked for by name comes first, then a call, then what the pose says, then the lap
+    for (const t of said) { const m = typeof t.to === "string" ? M(t.to) : Array.isArray(t.to) ? { at: t.to, n: unit(sub(root, t.to)), r: 0 } : null; if (m) push({ at: m.at, n: m.n, gap: t.gap ?? hs.thick * 0.15, name: typeof t.to === "string" ? t.to : "point", part: t.part ?? "palm", dir: t.part === "tips" || t.part === "fist" ? mul(m.n, -1) : unit(sum3([unit(sub(m.at, root)), 1], [upB, 0.3])), palm: mul(m.n, -1), pole: sum3([left, s * 0.8], [upB, -0.9]) }, clamp(t.k ?? 1)); }
+    if (want?.ear) { const e = own("ear", s), c = own("cheek", s); if (e && c) { const U = unit(sum3([hu, 0.9], [hf, -0.38])), n = unit(sum3([hx, s], [hf, 0.12])); if (hold) hands[i] = { up: U, front: mul(n, -1), k: wantK }; push({ at: add(add(e.at, mul(U, -size * 0.42)), mul(n, (hold ? 0.012 * H : 0) + hs.thick * 0.4)), n, gap: hs.thick * 0.7, name: "ear", part: "grip", dir: sum3([U, 1], [hf, -0.15]), palm: mul(n, -1), pole: sum3([left, s * 0.55], [upB, -1], [fwd, 0.25]) }, wantK); } }
+    const gest = !want && !b.carried.some((c) => c.grasper === i) ? Math.min(1, Math.abs(life?.hands?.find((q) => q.by === i)?.k ?? 0)) : 0, sk = lying ? 0 : (1 - (want?.ear ? 0 : wantK)) * (1 - gest);
+    if (sk > 0) for (const [p, w] of (ways ? [[ways.a, 1 - ways.k], [ways.b, ways.k]] : [[pose, 1]]) as [Pose, number][]) for (const q of signsOf(p.armN, p.armF, [carries && i === 0, carries && i === 1])) if (q.hand === i && !(q.sign === "drink" && !hold && !carries)) { const keep = hands[i]; push(aimOf(q.sign, s, hs, size, i), q.k * w * sk); if (q.sign === "drink") hands[i] = { ...hands[i]!, k: Math.max(keep?.k ?? 0, q.k * w * sk) }; }
+    if ((seated || onGround) && !carries && !want && !holds.length) { const fore = s < 0 ? pose.armN[1] : pose.armF[1], m = own("lap", s), g = legs.find((q) => q.side === s), th = g ? bones[`${g.id}.0`] : undefined; if (m && th) { // (short arms rest higher up the thigh, they do not grow)
+      const room1 = total * 0.965 + hs.mid * 0.55; let lo = 0, hi = 0.6; const spot1 = (u: number): P3 => sub(m.at, mul(unit(th.y), u * g!.seg[0])); if (dist(root, spot1(0)) > room1) { for (let n = 0; n < 9; n++) { const u = (lo + hi) / 2; if (dist(root, spot1(u)) > room1) lo = u; else hi = u; } } else hi = 0;
+      push({ at: spot1(hi), n: m.n, gap: hs.thick * 0.1, name: "lap", part: "palm", dir: sum3([unit(bones[`${legs.find((q) => q.side === s)?.id ?? "leg0"}.0`]?.y ?? fwd), 1], [mul(left, -s), 0.3]), palm: [0, -1, 0], pole: sum3([left, s], [upB, -0.6], [fwd, -0.5]) }, Math.max(seated, onGround) * (1 - smooth(0.55, 0.95, Math.max(0, (fore - 62) / 40))) * (1 - gest)); } }
+    // the wrist of each of them; between two it goes round the body, on one it is exactly there
+    const W = aims.reduce((t, q) => t + q.k, 0), top = Math.max(0, ...aims.map((q) => q.k)), longest = B!.stretch;
+    let dirs = aims.map(({ q }) => unit(q.dir ?? sub(q.at, root))), wrist: P3 = base, pole = pole0, mid: P3 = root, end: P3 = base, long = 1, lean1 = 0;
+    const least = Math.sqrt(Math.max(0, l.seg[0] ** 2 + l.seg[1] ** 2 + 2 * l.seg[0] * l.seg[1] * Math.cos(rad(most)))) * 1.01;
+    for (let n = 0; n < (aims.length ? 9 : 1); n++) {
+      if (aims.length) {
+        let sumTo = mul(base, 1 - W); pole = mul(unit(pole0), 1 - W);
+        aims.forEach(({ q, k }, j) => { const X = handXf([0, 0, 0], dirs[j], q.palm ?? mul(q.n, -1), s); sumTo = add(sumTo, mul(sub(add(q.at, mul(q.n, q.gap)), at(X, partOf(q.part, hs, s))), k)); pole = add(pole, mul(unit(q.pole), k)); });
+        wrist = top > 0.999 ? sumTo : mix3(outOf(sumTo, l.end * 0.8, s, true), sumTo, smooth(0.75, 1, top));
+      }
+      const far = dist(root, wrist); long = want || said.length || aims.length ? clamp(far / (total * 0.985), 1, longest) : 1;
+      const S1 = l.seg[0] * long, S2 = l.seg[1] * long; let q = bendTo(root, wrist, S1, S2, pole, most);
+      const m2 = outOf(q.mid, l.r1 * 0.8, s); if (dist(m2, q.mid) > 1e-4) { const q2 = bendTo(root, wrist, S1, S2, sub(m2, mix3(root, wrist, 0.5)), most), ok1 = (v: P3) => { const d = unit(sub(v, root)); return dist(d, heldIn(d, last, LM!.shoulderF[1], LM!.shoulderB[1])) < 1e-4; }; /* (never pushed to where the shoulder cannot go) */ if (ok1(q2.mid) || !ok1(q.mid)) q = q2; }
+      // the shoulder goes only so far up and back; then the forearm makes the best of it
+      const d = unit(sub(q.mid, root)), d2 = heldIn(d, last, LM!.shoulderF[1], LM!.shoulderB[1]); mid = q.mid; end = q.end;
+      if (dist(d, d2) > 1e-4) { mid = add(root, mul(d2, S1)); const r2 = sub(wrist, mid); end = add(mid, mul(within(unit(r2), d2, most), S2)); }
+      const F = unit(sub(end, mid)); if (!aims.length) break; // (a wrist too near its own shoulder for this elbow, or too far from it, is brought there by turning the hand about what it touches)
+      const off1 = dist(root, wrist), wants1 = off1 < least ? (off1 - least) * 1.15 : Math.max(0, off1 - total * longest * 0.985), away = unit(sub(wrist, root)); lean1 += wants1 / Math.max(1e-6, hs.mid);
+      const nd = aims.map(({ q: v }) => within(unit(add(unit(v.dir ?? F), mul(away, clamp(lean1, -1.6, 1.6)))), F, 80)); if (nd.every((v, j) => dist(v, dirs[j]) < 1e-3)) break; dirs = nd;
+    }
+    const F = unit(sub(end, mid)), upTo = smooth(0.1, 0.7, F[1]), ahead1 = smooth(0.5, 0.9, F[2]) * smooth(12, 40, Math.abs((s < 0 ? pose.armN : pose.armF)[1] - (s < 0 ? pose.armN : pose.armF)[0]));
+    // a free hand: its palm to the thigh when it hangs, to whoever is waved at when it is up, upwards when it gives or asks
+    const free1: P3 = carries ? [-s, 0, 0.1] : [-s * (1 - upTo) * (1 - 0.6 * ahead1), 0.9 * ahead1 * (1 - upTo), upTo + 0.05];
+    let dir = mul(F, Math.max(0, 1 - W)), palm = mul(unit(free1), Math.max(0, 1 - W)); aims.forEach(({ q, k }, j) => { dir = add(dir, mul(dirs[j], k)); palm = add(palm, mul(unit(q.palm ?? mul(q.n, -1)), k)); });
+    const E = handXf(end, unit(dir, F), palm, s); lay(l, [root, mid, end], long, E);
+    aims.forEach(({ q, k }) => { if (k > 0.97) touched.push({ hand: i, name: q.name, at: q.at, miss: dist(at(E, partOf(q.part, hs, s)), add(q.at, mul(q.n, q.gap))) }); });
+    // still too far: said to giving(), with the way along the ground
+    if ((want && !want.ear) || said.length) { const k = Math.max(wantK, saidK), d = (dist(root, wrist) - total * longest * 0.985) * k; if (d > 0.002 * H && d > (short?.d ?? 0)) short = { by: i, d, flat: [wrist[0] - root[0], 0, wrist[2] - root[2]], rise: unit(sub(wrist, root))[1] }; if (want && !want.ear && wantK > 0.97) touched.push({ hand: i, name: "reach", at: want.to, miss: Math.max(0, dist(end, wrist)) }); }
+  };
+  /** an arm laid down as bones: the forearm shares the turn of the hand */
+  const lay = (l: Limb, pts: P3[], long: number, E: Xf | null) => {
+    const f0 = along(pts[0], sub(pts[1], pts[0]), [0, 0, 1]), f1 = along(pts[1], sub(pts[2], pts[1]), [0, 0, 1]), e = E ?? along(pts[2], sub(pts[2], pts[1]), [0, 0, 1]), half = add(f1.z, e.z), g1 = E && len(half) > 0.5 ? along(pts[1], sub(pts[2], pts[1]), half) : f1;
+    bones[`${l.id}.0`] = long > 1 ? scaled(f0, 1, long, 1) : f0; bones[`${l.id}.1`] = long > 1 ? scaled(g1, 1, long, 1) : g1; bones[`${l.id}.e`] = e; limbsNow.push({ limb: l, points: pts });
   };
   arms.forEach((l, i) => {
     const N = l.seg.length, root = spineOf(l), total = l.seg.reduce((x, y) => x + y, 0);
@@ -442,6 +568,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
     }
     // never into the floor
     const floor = (seated ? -seat : 0) + (l.tip ?? l.end); if (to[1] < floor) to = [to[0], floor, to[2]];
+    if (B && i < 2 && N === 2) { armOn(l, i as 0 | 1, root, to, pole, busy, want, hold); return; }
     let pts: P3[]; const long = (want || (pose.finger ?? 0) > 0.5 && l.side < 0) && N === 2 && up ? clamp(dist(root, to) / (total * 0.97), 1, want?.long ?? STRETCH) : 1;
     if (N > 2) pts = links(root, to, N, l.seg[0], [l.side, want && b.head.onBody ? -0.9 : busy > 0.4 ? 0.4 : -0.2, 0.3], [l.side * 0.4, 1, 0.2]);
     else { const S = l.seg.map((q) => q * long); let q = bend(root, to, S[0], S[1], pole); const mid = outOf(q.mid, l.r1 * 0.6, l.side || -1); if (dist(mid, q.mid) > 1e-4) q = bend(root, to, S[0], S[1], sub(mid, mix3(root, to, 0.5))); pts = [root, q.mid, q.end]; }
@@ -487,11 +614,14 @@ function frame(b: Body, a: Acting, time: number): Frame {
     bones[`${l.id}.e`] = along(pts[N], sub(pts[N], pts[N - 1])); limbsNow.push({ limb: l, points: pts });
   }
   if (b.parts.some((q) => q.group === "wing0")) { const u = level ? 0.7 : 0.8, i = Math.min(b.spine.n - 1, Math.floor(u * b.spine.n)), s = bones[`s${i}`], G = b.girth(u), flap = Math.sin(tt * (a.lift ? 12 : 2)) * (a.lift ? 34 : 4); for (const k of [-1, 1]) { const o = at(s, [k * G.rx * 0.35, (u * b.spine.n - i) * b.spine.seg, G.cz * 0 - G.rz * 0.9]), dir = unit([k * Math.cos(rad(38 + flap)), Math.sin(rad(38 + flap)), -0.35]); bones[`w${k < 0 ? 0 : 1}`] = { ...along(o, dir, [0, 0, 1]) }; const w = bones[`w${k < 0 ? 0 : 1}`]; w.x = unit(cross(w.y, w.z)); } }
-  const hem = skirtBones(b, bones, legs.map((l) => limbsNow.find((q) => q.limb === l)!).filter((q) => q.limb.seg.length === 2), { rootY, wk, turn, down });
+  const hem = skirtBones(b, bones, legs.map((l) => limbsNow.find((q) => q.limb === l)!).filter((q) => q.limb.seg.length === 2), { rootY, wk, turn, down: fr && B ? smooth(20, 65, (fr.legN[0] + fr.legF[0]) / 2) : down });
   if (b.cape) {
     const top = at(last, [0, b.spine.seg * 0.92, 0]), G = b.girth(0.9), seg = b.cape / 4, blow = wk * 0.35 + run * 0.35; let q = add(top, mul(last.z, -G.rz * 0.15));
     for (let i = 0; i < 4; i++) { let d: P3 = [Math.sin(tt * 1.5 + i * 0.8) * 0.05, -1, -(0.06 + blow * (0.3 + i * 0.25)) - (down ? 0.12 : 0) + Math.sin(tt * 4 - i) * 0.05 * blow]; if (lying && up) d = [0, -0.05, 1]; const floor = 0.012 * H; if (q[1] + unit(d)[1] * seg < floor) d = [0, (floor - q[1]) / seg, -1]; bones[`c${i}`] = along(q, unit(d)); q = add(q, mul(unit(d), seg)); }
   }
+
+  // ───── carried: the whole body turned at once. Its spot, and with it its shadow, is not ─────
+  if (T) { for (const k of Object.keys(bones)) bones[k] = T.bone(bones[k]); for (const q of limbsNow) q.points = q.points.map(T.at); headX = bones.head; }
 
   // ───── roles ─────
   const way2 = (f: Xf, v: P3): P3 => unit(way(f, v)), J = (atP: P3, dir: P3, rr: number): Joint => ({ at: atP, dir, r: rr });
@@ -509,7 +639,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
   const torsoAt = (u: number, x: number, z: number, d: P3): Joint => { const i = Math.min(b.spine.n - 1, Math.floor(u * b.spine.n)), f = bones[`s${i}`], G = b.girth(u); return J(at(f, [x * G.rx, (u * b.spine.n - i) * b.spine.seg, G.cz * Math.max(0, z) + z * G.rz]), way2(f, d), G.rx); };
   const joints: Joints = {
     head, mouth, graspers: gr, feet,
-    seat: up ? J([0, rootY - bottomR, -g0.rz * 0.2], [0, -1, 0], g0.rx) : level ? { ...torsoAt(0.5, 0, -1, [0, 0, -1]) } : torsoAt(0.45, 0, -1, [0, 0, -1]),
+    seat: T ? J(at(bones.s0, [0, -bottomR, -g0.rz * 0.2]), way2(bones.s0, [0, -1, 0]), g0.rx) : up ? J([0, rootY - bottomR, -g0.rz * 0.2], [0, -1, 0], g0.rx) : level ? { ...torsoAt(0.5, 0, -1, [0, 0, -1]) } : torsoAt(0.45, 0, -1, [0, 0, -1]),
     back: up ? torsoAt(0.6, 0, -1, [0, 0, -1]) : torsoAt(0.55, 0, -1, [0, 0, -1]),
     contacts: { chin: J(at(headX, [0, -h * 0.95, b.front(0, -h * 0.8) * 0.8]), way2(headX, [0, -1, 0]), h * 0.3), belly: up ? torsoAt(0.35, 0, 1, [0, 0, 1]) : torsoAt(0.5, 0, 1, [0, 0, 1]), hip: torsoAt(0.08, 1, 0, [1, 0, 0]) },
   };
@@ -518,6 +648,8 @@ function frame(b: Body, a: Acting, time: number): Frame {
   /** a grip: the thing stands up out of the fist, leaning away from the face */
   const grip = (i: number, what: string, size = 0): Xf => {
     const q = gr[Math.min(i, gr.length - 1)], hangs = HANGS.test(what), mouthy = q.by === "mouth" || q.by === "beak";
+    // (a cup at the lips tips towards them, a telephone lies along the cheek)
+    const at1 = hands[i as 0 | 1]; if (at1 && at1.k > 0.001 && !hangs) { const u0: P3 = [q.side === "right" ? -0.22 : 0.22, 1, 0.3]; return along(q.at, mix3(unit(u0), at1.up, at1.k), mix3([0, 0, 1], at1.front, at1.k)); }
     const high = q.at[1] > headX.p[1] - h * 0.4, away: P3 = [q.side === "right" ? -0.22 : q.side === "left" ? 0.22 : 0, 1, high ? 0.05 : 0.3];
     if (hangs) return { ...ID, p: q.at };
     if (TALL.test(what) && !lying && !high) return { ...ID, p: q.at };
@@ -534,7 +666,7 @@ function frame(b: Body, a: Acting, time: number): Frame {
 
   const m = MOODS[a.mood ?? "neutral"] ?? MOODS.neutral, talk = clamp(a.talk ?? 0);
   const face: FaceState = { ...m, mood: a.mood ?? "neutral", look: [clamp(lk[0], -1, 1), clamp(-lk[1], -1, 1)], lid: a.blink ? 1 : clamp(Math.max(m.lid, r.face.eyes.lid * (m.wide > 1.05 ? 0.3 : 0.8))), open: talk > 0.05 ? talk : a.mood === "shock" ? 0.75 : a.mood === "happy" ? 0.28 : 0, brow: clamp(m.brow + r.face.brows.tilt * 0.6, -1.2, 1.2) };
-  return { body: b, bones, joints, limbs: limbsNow, face, held, hidden, hem, ...(life?.front ? { front: life.front } : {}), post: K > 0.5 ? asked : "stand", settle: K, ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: ahead };
+  return { body: b, bones, joints, ...(touched.length ? { touched } : {}), ...(short ? { short } : {}), limbs: limbsNow, face, held, hidden, hem, ...(life?.front ? { front: life.front } : {}), post: K > 0.5 ? asked : "stand", settle: K, ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: ahead };
 }
 
 /** which way a body takes things when it has no hands */
@@ -566,17 +698,20 @@ function snakeSpine(b: Body, bones: Record<string, Xf>, a: Acting, o: { cyc: num
 
 /** Hanging cloth follows the legs under it: it stays outside both of them, bends over the lap, and never goes through the floor. */
 function skirtBones(b: Body, bones: Record<string, Xf>, legs: LimbNow[], o: { rootY: number; wk: number; turn: number; down: number }): Frame["hem"] {
-  if (b.form !== "upright" || !b.skirt.len) return undefined; const need: { x: number; z: number }[] = [];
+  if (b.form !== "upright" || !b.skirt.len) return undefined; const B = b.recipe.build; const need: { x: number; z: number }[] = [];
   const pt = (q: LimbNow, t: number): P3 => { const x = t * 2, i = Math.min(1, Math.floor(x)); return mix3(q.points[i], q.points[i + 1], x - i); };
   let from: P3 = legs.length ? mul(legs.reduce((s, q) => add(s, q.points[0]), [0, 0, 0] as P3), 1 / legs.length) : [0, o.rootY, 0];
   for (let i = 0; i < 4; i++) {
     const t = (i + 1) / 4, to: P3 = legs.length ? mul(legs.reduce((s, q) => add(s, pt(q, Math.min(0.97, t))), [0, 0, 0] as P3), 1 / legs.length) : add(from, [0, -b.skirt.len / 4, 0]);
     const f = along(from, sub(to, from), [0, 0, 1]), l = len(sub(to, from)) / (b.skirt.len / 4);
     if (!o.down) { const q = along(from, mix3(f.y, [0, -1, 0], 0.6), [0, 0, 1]); f.x = q.x; f.y = q.y; f.z = q.z; }
-    let sx = 0, sz = 0; for (const q of legs) for (const s of [t - 0.25, t]) { const c = into(f, pt(q, clamp(s, 0, 0.97))); sx = Math.max(sx, Math.abs(c[0]) + q.limb.r0 * 1.1); sz = Math.max(sz, Math.abs(c[2]) + q.limb.r0 * 1.1); }
+    let sx = 0, sz = 0; for (const q of legs) for (const s of B ? [t - 0.25, t - 0.12, t] : [t - 0.25, t]) { const c = into(f, pt(q, clamp(s, 0, 0.97))); const w = B ? b.limbR(q.limb, clamp(s, 0, 0.97)) : null; sx = Math.max(sx, Math.abs(c[0]) + (w ? w.rx * 1.2 : q.limb.r0 * 1.1)); sz = Math.max(sz, Math.abs(c[2]) + (w ? (w.rz + Math.abs(w.cz)) * 1.2 : q.limb.r0 * 1.1)); }
+    // (between the waist and the first ring below it the cloth runs straight: a thigh coming forward there pushes that ring out)
+    if (B && !i) for (const q of legs) { const u = 0.11, k = u / 0.19, c = into(f, pt(q, u)), w = b.limbR(q.limb, u); sx = Math.max(sx, (Math.abs(c[0]) + w.rx - (1 - k) * b.skirt.r0) / k); sz = Math.max(sz, (Math.abs(c[2]) + w.rz + Math.abs(w.cz) - (1 - k) * b.skirt.z0 * 0.7) / k + Math.abs(b.girth(0.03).cz)); }
     // (measured against how wide every skirt is cut in body.ts: its trunk, or its legs at rest. A 3D style that cuts it narrower opens it again: stage3d/fit.ts)
-    const A = legsAt(b.limbs, t - 0.25), B = legsAt(b.limbs, t), ref = { x: Math.max(1e-6, Math.min(A.x, B.x)), z: Math.max(1e-6, Math.min(A.z, B.z)) };
-    const lap = legs.length ? (legs[0].limb.r0 * 1.7) / Math.max(1e-6, b.skirt.z0) : 1, kx = Math.max(1, sx / Math.max(b.skirt.r0 * 0.96, ref.x)), kz = Math.max(o.down ? 0.55 : 1, sz / Math.max(b.skirt.z0 * 0.96, b.skirt.r0 * 0.48, ref.z));
+    const cut = (u: number) => { if (!B) return legsAt(b.limbs, u); let x = 0, z = 0; for (const q of b.limbs) if (q.use === "leg" && q.seg.length === 2) { const w = b.limbR(q, u); x = Math.max(x, Math.abs(mix(q.at[0], q.stand[0], u)) + w.rx); z = Math.max(z, Math.abs(mix(q.at[2], q.stand[2], u)) + w.rz + Math.abs(w.cz)); } return { x, z }; };
+    const A0 = cut(t - 0.25), B0 = cut(t), ref = { x: Math.max(1e-6, Math.min(A0.x, B0.x)), z: Math.max(1e-6, Math.min(A0.z, B0.z)) };
+    const lap = legs.length ? (legs[0].limb.r0 * (B ? 2 : 1.7)) / Math.max(1e-6, b.skirt.z0) : 1, kx = Math.max(1, sx / Math.max(b.skirt.r0 * 0.96, ref.x)), kz = Math.max(o.down ? 0.55 : 1, sz / Math.max(b.skirt.z0 * 0.96, b.skirt.r0 * 0.48, ref.z));
     bones[`k${i}`] = scaled(f, kx, l, o.down ? mix(kz, Math.min(kz, lap), o.down) : kz); need.push({ x: sx, z: sz }); from = to;
   }
   return need;

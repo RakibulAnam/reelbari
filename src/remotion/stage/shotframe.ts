@@ -42,8 +42,11 @@ const old = <T extends { v: Eye }>(q: T): T & More => { const cam: Cam = { kind:
 /** the frame before any camera, for the solver: it looks at several of them, and the last few are kept */
 const stands = new WeakMap<SceneTimeline, Map<string, ReturnType<typeof stood>>>();
 function lensed(t: SceneTimeline, scene: Scene, index: number, frame: number, dur: number, from: number, headK: number) {
-  const at = (f: number) => { let m = stands.get(t); if (!m) stands.set(t, (m = new Map())); const k = `${index}|${dur}|${from}|${f}`; let q = m.get(k); if (!q) { if (m.size > 24) m.delete(m.keys().next().value!); m.set(k, (q = stood(t, scene, index, f, dur, from))); } return q; };
-  const kit = lensKit(), now = at(frame), i = kit.lensKey(now.pl, scene); if (i < 0) return null;
+  const raw = (f: number) => { let m = stands.get(t); if (!m) stands.set(t, (m = new Map())); const k = `${index}|${dur}|${from}|${f}`; let q = m.get(k); if (!q) { if (m.size > 24) m.delete(m.keys().next().value!); m.set(k, (q = stood(t, scene, index, f, dur, from))); } return q; };
+  const kit = lensKit();
+  // people, what they hold and where they stand are those of the frame their pose began on (manner/clock.ts); the camera, the cut, the mouth and the world go on
+  const at = (f: number) => { const now = raw(f), h = kit.heldIn(t, index, f, dur); if (h === f) return now; const was = raw(h), sp = now.pl.speaker; return { ...now, links: was.links, pl: { ...now.pl, actors: was.pl.actors, touch: was.pl.touch, act: { ...was.pl.act, shake: now.pl.act.shake, bursts: now.pl.act.bursts }, speaker: sp && (was.pl.actors.find((a) => a.who === sp.who) ?? sp) } }; };
+  const now = at(frame), i = kit.lensKey(now.pl, scene); if (i < 0) return null;
   const q = kit.lensFrame(t, scene, index, i, frame, dur, from, headK, at, (s) => (s.p2.travel && s.p2.travelNow ? carrierExt(s.p2.travel) : null));
   return { pl: q.pl, p2: q.p2, links: q.links, camActors: q.camActors, rideCam: (k: CamKey) => k, carrier: null as Ext | null, board: false, v: q.v as ReturnType<typeof view>, toScreen: q.toScreen as (p: { x: number; y: number }, owner?: string | number | ActorNow) => { x: number; y: number }, faceOf: q.faceOf, faces: q.faces, still: q.pic.still, crown: q.crown, cam: q.cam, solved: q.solved, headingOf: q.headingOf, depthOf: q.depthOf, /** whole bodies as they act in this frame, round their feet */ drawn: q.drawn, lens: q.cam.kind === "lens" ? q : null as LensFrame | null };
 }

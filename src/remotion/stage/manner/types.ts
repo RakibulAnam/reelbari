@@ -1,3 +1,5 @@
+import type { Go } from "../perform";
+import type { Pose } from "../rig";
 /**
  * How a style's people ACT (pure numbers). One table per style in ./<id>.ts, reached as ArtStyle.manner; perform.ts reads
  * it for new reels before contacts are solved, so hands still meet. Frames are at 30 a second.
@@ -18,4 +20,28 @@ export type Manner = {
   idle: "none" | "breathe" | "bounce" | "weight";
   listener: "still" | "turnsHead" | "bobs" | "busy" | "shadowAnswers" | "holdsPose";
   walk: { bob: number; step: number; lean: number; arms: number };
+};
+
+/** what a mood asks of the hands: calm (neutral, sleepy, deadpan), glad, cross (angry, stern), low (sad), scared (nervous, shock) */
+export type Feeling = "calm" | "glad" | "cross" | "low" | "scared";
+export type { Go };
+/**
+ * The signs a style's people make: its own shapes, no other style's. Places of a hand are N (near) and F (far, the one that
+ * goes to the listener): out to its side, up from the shoulder, forward, in arm lengths; n and f are arm angles as in rig.tsx.
+ *   a comic point: { F: [0.35, 0.1, 0.93], n: [-42, 46], lean: 13 }
+ */
+export type Signs = {
+  /** how a speaker stands between two signs, how a listener stands: the first that suits */ home: Record<Feeling, Go>; hear: Record<Feeling, Go[]>;
+  talk: Record<Feeling, Go[]>; /** when the line is over */ after: Go[]; /** nobody speaks: one small thing after the other */ idle: Go[];
+  /** the wind-up of a big sign as a pose of its own */ draw?: Go;
+  /** the big acts in this style's own shape, over the pose of that name; `slip` is the moment before a fall. `hip` here is added to the standing one, in its units */
+  big: Partial<Record<"startled" | "laugh" | "fallen" | "slip", Partial<Pose> & Pick<Go, "N" | "F">>>;
+  /** how a laugh shakes them: down (body heights), back and forth (degrees), and one shake in frames */ shake: { dip: number; lean: number; head: number; len: number };
+  /** walking: where the arms hang while they swing (angles), a held head, how far the body rocks from foot to foot (degrees) */ stride: { n: [number, number]; f: [number, number]; head?: number; rock: number };
+  /** how much of a lean also goes across the picture, so the whole body is one bent line */ tilt: number;
+  /** the share of a move that goes the other way first */ ant: number;
+  /** shares of today's sway, change of foot and throb on the word */ sway: number; weight: number; bump: number;
+  /** frames the eyes go before the head */ lead: number;
+  /** frames between two things a listener or an idler does */ every: number;
+  /** the longest anybody may stand without a visible move, in seconds: the speaker, everybody else (check-acting.ts) */ quiet: [number, number];
 };

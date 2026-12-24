@@ -5,6 +5,7 @@ import { worldIn } from "../../../remotion/world";
 import type { Moment, Temper } from "../../looks/direction/types";
 import type { Ev, Ledger } from "../ledger";
 import { factsOf, type Facts } from "./facts";
+import { mendedHints, mendedLedger, mendedReel, why } from "./safe";
 
 /** a real catastrophe: no gag in it, no face on the wave */
 const DISASTER = /\b(?:tsunami|flood(?:s|ed|ing)?|earthquake|cyclone|hurricane|landslide|shipwreck|famine)\b|সুনামি|বন্যা|ভূমিকম্প|ঘূর্ণিঝড়|জলোচ্ছ্বাস|দুর্ভিক্ষ|লঞ্চডুবি/i;
@@ -34,11 +35,19 @@ function heatOf(t: SceneTimeline, staging: Staging, f: Facts): Moment["heat"] {
  * hook, a new place, a reaction, the turn, the end) may be shown by any carrier the director counts.
  */
 export function momentsOf(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: readonly Moment[] = []): Moment[] {
+  const whole = (l: Moment[]): Moment[] => { if (l.some((m) => !(m.t0 >= 0 && m.t1 >= m.t0 && m.t1 <= 1))) throw new Error("a moment without a time"); return l; };
+  try { return whole(readMoments(t, staging, ledger, hints)); } catch (e) { console.warn(`[shots] the reel is mended before its moments are read: ${why(e)}`); }
+  // it never throws: what is broken is left out, and if even that does not help each scene is one moment
+  const m = mendedReel(t, staging);
+  try { return whole(readMoments(m.t, m.staging, mendedLedger(ledger), mendedHints(hints))); } catch (e) { console.warn(`[shots] one moment a scene: ${why(e)}`); }
+  return m.staging.shots.map((_, i): Moment => ({ id: `m${i}.0`, t0: 0, t1: 1, purpose: i ? "deed" : "hook", must: !i, heat: 1, scene: i, newPlace: !i }));
+}
+function readMoments(t: SceneTimeline, staging: Staging, ledger: Ledger, hints: readonly Moment[]): Moment[] {
   const facts = factsOf(t, staging), people = new Set((t.characters ?? []).map((c) => c.id)), comic = staging.tone ? staging.tone.register === "comic" : (t.script?.genres ?? []).some((g) => /comed|comic|funny/i.test(g));
   const words = t.scenes.map((s) => `${s.voiceover} ${s.shot ?? ""}`).join(" "), real = DISASTER.test(words) && !comic, met = new Set<string>(); let turned = false, flown = -1;
   const beats = t.scenes.map((_, i) => t.brief?.scenes?.[i]?.beat), turnAt = beats.includes("turn") ? beats.indexOf("turn") : beats.includes("payoff") && facts.length > 1 ? beats.lastIndexOf("payoff") : facts.length > 2 ? Math.round((facts.length - 1) * 0.72) : -1;
   return facts.flatMap((f): Moment[] => {
-    const { sec, shot: sh, i } = f, heat = heatOf(t, staging, f), sc = t.scenes[i], last = i === facts.length - 1, cast = f.here.filter((w) => people.has(w)), W: Win[] = [], events = ledger.scenes[i]?.events ?? [];
+    const { sec, shot: sh, i } = f, heat = heatOf(t, staging, f), sc = t.scenes[i], last = i === facts.length - 1, cast = f.here.filter((w) => people.has(w)), W: Win[] = [], events = ledger.scenes?.[i]?.events ?? [];
     const add = (w: Win) => { const a = Math.max(0, w.a), b = Math.min(sec, w.b); if (b - a > 0.2) W.push({ ...w, a, b }); };
     // ── what must be seen whole ──
     (sh.actions ?? []).forEach((ac, act) => {

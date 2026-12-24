@@ -6,6 +6,7 @@ import type { Moment, Proposal } from "../../looks/direction/types";
 import { cutTimes } from "./clock";
 import { isLocked, secondsOf } from "./facts";
 import { clockOf } from "./plan";
+import { why } from "./safe";
 
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 /** a stretch of the plan: one part with its key, or one of the style's own pages with all of its parts and keys */
@@ -35,6 +36,10 @@ export function toldNow(sh: Pick<Shot, "told" | "cam">): Moment[] {
  * itself is made again for the new times.
  */
 export function retimeShots(t: SceneTimeline): SceneTimeline {
+  // (a plan that cannot be read keeps its shares of each scene, which is never wrong, only less exact)
+  try { return retimed(t); } catch (e) { console.warn(`[shots] the cuts stay on their shares: ${why(e)}`); return t; }
+}
+function retimed(t: SceneTimeline): SceneTimeline {
   const st = t.staging; if (!isNew(t) || !st) return t; const p = DIRECTORS[t.template]; if (!p) return t;
   const secs = secondsOf(t); let from = 0;
   const shots = (st.shots as Shot[]).map((sh, i): Shot => {
@@ -47,9 +52,10 @@ export function retimeShots(t: SceneTimeline): SceneTimeline {
     const cam: CamKey[] = runs.flatMap((r, n): CamKey[] => {
       const first = r.cells.findIndex((c) => !times[c].skip), skip = first < 0, a = times[r.cells[skip ? 0 : first]].at / sec, next = runs.slice(n + 1).flatMap((x) => x.cells).find((c) => !times[c].skip), b = next === undefined ? 1 : times[next].at / sec;
       const page: Proposal | undefined = r.page ? asked?.proposals.find((x) => x.id === r.keys[0].lens!.setup && x.keys.length === r.keys.length || x.keys.length === r.keys.length && x.covers.length === r.cells.length && x.covers.every((id, z) => id === told[r.cells[z]].id)) : undefined;
+      // the pictures inside a page keep apart, also when the voice is quicker than thought: too near to each other they share the page evenly
+      const inner = r.keys.map((k, j) => { if (!j) return a; const own1 = page?.keys[j]?.t, was = Math.max(0, Math.min(1, (k.t - r.keys[0].t) / Math.max(1e-6, spanOf(sh.cam, r) - r.keys[0].t))); return own1 !== undefined ? Math.max(a, Math.min(b, own1)) : a + (b - a) * was; }), close = inner.some((x, j) => ((inner[j + 1] ?? b) - x) * sec < 0.5);
       return r.keys.map((k, j): CamKey => {
-        // inside a page: as the style lays it now, or where it was between the page's own ends
-        const own1 = page?.keys[j]?.t, was = j === 0 ? 0 : Math.max(0, Math.min(1, (k.t - r.keys[0].t) / Math.max(1e-6, spanOf(sh.cam, r) - r.keys[0].t))), at = j === 0 ? a : own1 !== undefined ? Math.max(a, Math.min(b, own1)) : a + (b - a) * was;
+        const at = close && r.keys.length > 1 ? a + ((b - a) * j) / r.keys.length : inner[j];
         const { skip: _s, ...lens } = k.lens!; void _s; const { cut: _c, ...key } = k; void _c;
         return { ...key, t: r5(at), ...(at > 0.001 ? { cut: true } : {}), lens: { ...lens, ...(skip ? { skip: true } : {}) } };
       });

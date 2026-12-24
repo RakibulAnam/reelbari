@@ -7,6 +7,8 @@ import { add, clamp, mix, rad, type P3 } from "./math";
 import { faceMarks } from "./face";
 import { hiddenFace } from "./repair";
 import { graspersAre, solve, strideOf, STRETCH, TWIST, type Acting, type Frame, type Post } from "./solve";
+import { freeOf } from "./build/marks";
+import type { FreePose, Touch } from "./build/types";
 import { boundsOf, covers, groupsOf, project, RIDE_YAW, type View } from "./view";
 
 /**
@@ -19,6 +21,14 @@ export const GROWNUP = BASE_HIP + BASE.torso + BASE.neck + BASE.headR * 1.86;
 export const unitPx = (a: Pick<ActorNow, "scale" | "thingPx" | "tall">, b: Body): number => (a.thingPx ? a.thingPx / Math.max(0.05, b.H) : (GROWNUP * a.scale) / (a.tall && a.tall > 0 ? a.tall : 1));
 
 export type Speech = { /** 0..1 */ talk?: number; blink?: boolean; /** seated: how far below the spot the floor is, in stage px */ floorPx?: number };
+/**
+ * What the world says about somebody it carries (world/index.ts `worldAt().supports[who]`), put on the actor as `carried` by whoever
+ * places them: the middle of their hips (their soles, for `by: "feet"`) is then at the actor's spot, at `at` in metres. `h` is how
+ * tall they are in metres, `heading` the turn the figure is drawn at (degrees, as in the picture); without it the plain side view.
+ * `touches`: hands on named places, for an act whose pose does not say it.
+ */
+export type CarriedNow = { at: P3; free: (FreePose & { head?: number }) | null; s?: { by?: string }; h?: number; heading?: number };
+export type Placing = { carried?: CarriedNow; touches?: Touch[] };
 /** What an actor of the stage is doing, for its body. Thrown together from numbers only; never throws. */
 export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
   const p = a.pose, u = unitPx(a, b), settle = clamp((BASE_HIP - p.hip) / (BASE_HIP - 20));
@@ -37,6 +47,10 @@ export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
   if (a.lift?.dy) out.lift = 0; // the stage has already lifted the spot
   // (a deck is as high as the vehicle is big, not as somebody's legs are long: they stand on it, never in the air above)
   if (a.ride?.stand && p.hip > BASE_HIP) out.pose = { ...p, hip: BASE_HIP };
+  const more = a as ActorNow & Placing, up = b.form === "upright";
+  if (more.touches?.length && b.recipe.build) out.touches = more.touches;
+  // in water, in the air, on a rope or a wall: nothing of standing is left, the world's own pose is taken
+  if (more.carried?.free && up && b.recipe.build && !a.ride) { const c = more.carried, { walk: _w, aside: _a, reach: _r, lift: _l, ...rest } = out; void _w; void _a; void _r; void _l; return { ...rest, post: "free", settle: 1, free: { ...freeOf({ at: c.at, free: c.free!, s: c.s }, b.H, c.h ?? b.H * 1.72, a.face), ...(c.heading === undefined ? {} : { heading: c.heading }) } }; }
   if (a.ride) {
     // the vehicle is drawn, so its bar and pedals are points of the picture: found again on the body as it is turned there.
     // Somebody standing at an oar stands on the deck; a seat may be a little higher than the spot

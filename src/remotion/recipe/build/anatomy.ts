@@ -37,7 +37,7 @@ export function anatomyOf(b: BuildSpec, H: number, heads: number) {
     const N = 18, ts = new Set<number>(); for (let i = 0; i <= N; i++) { const t = i / N; if (t > t0 + 0.012 && t < t1 - 0.012 && Math.abs(t - 0.5) > 0.03) ts.add(t); } ts.add(t0); ts.add(t1); if (t0 < 0.48 && t1 > 0.52) { ts.add(0.486); ts.add(0.514); }
     const out: Ring[] = [...ts].sort((p, q) => p - q).map((t) => { const i = t <= 0.5 ? 0 : 1, g = limb(use, t), p = pad(t); return { bone: `${id}.${i}`, y: (t * 2 - i) * len(use, i), rx: g.rx + p, rz: g.rz + p, ...(g.cz ? { cz: g.cz } : {}) }; });
     // a round top inside the shoulder or the hip
-    if (t0 <= 0 && cap) { const g = limb(use, 0), p = pad(0); out.unshift({ bone: `${id}.0`, y: -(g.rz + p) * 0.92, rx: (g.rx + p) * 0.36, rz: (g.rz + p) * 0.36 }, { bone: `${id}.0`, y: -(g.rz + p) * 0.6, rx: (g.rx + p) * 0.8, rz: (g.rz + p) * 0.8 }); }
+    if (t0 <= 0 && cap) { const g = limb(use, 0), p = pad(0); out.unshift({ bone: `${id}.0`, y: -(g.rz + p) * (use === "arm" ? 0.66 : 0.92), rx: (g.rx + p) * 0.36, rz: (g.rz + p) * 0.36 }, { bone: `${id}.0`, y: -(g.rz + p) * (use === "arm" ? 0.42 : 0.6), rx: (g.rx + p) * 0.8, rz: (g.rz + p) * 0.8 }); }
     return out;
   };
   /**

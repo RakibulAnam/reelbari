@@ -66,11 +66,11 @@ async function see2(t: SceneTimeline, sf: ShotFrame): Promise<Sight> {
   for (const a of order) {
     if (a.variant === "none" || a.variant === "hidden" || a.spot.endsWith(".outside")) continue;
     let fn: ReturnType<typeof figNow>; try { fn = figNow(t, pl, a, { char: {} as never, pose: a.pose, mood: a.mood, talk: 0, look: a.look, blink: false, held: null, frame: 0 } as never, { blink: false, talk: 0, bound: links.bodies[a.who]?.w ?? 0, on: !!links.bodies[a.who]?.on, scale: a.scale, draw }); } catch { continue; }
-    if (!fn) continue; const y0 = fn.y, fig = figureAt(fn.now), at = (q: P): P => { const c = toScreen({ x: a.x + q[0] * a.face, y: y0 + q[1] }); return [c.x / K, c.y / K]; };
+    if (!fn) continue; const y0 = fn.y, grow = fn.k, fig = figureAt(fn.now), at = (q: P): P => { const c = toScreen({ x: a.x + q[0] * a.face * grow, y: y0 + q[1] * grow }); return [c.x / K, c.y / K]; };
     for (const g of fig.groups) {
       const hold = async () => { for (const h of g.held) {
           const id = String(a.held ?? "role"), size = fn.now.held?.size ?? 60, d = await picture(h.node, size, `${t.template}|${id}|${size.toFixed(0)}`), L = label(s, a.who, "held", id), m = s.masks.get(L) ?? []; s.masks.set(L, m);
-          const c = Math.cos((h.rot * Math.PI) / 180), n = Math.sin((h.rot * Math.PI) / 180), R = d.px * 1.42, o = at([h.x, h.y]), sc = sf.v.s / K, r = R * sc;
+          const c = Math.cos((h.rot * Math.PI) / 180), n = Math.sin((h.rot * Math.PI) / 180), R = d.px * 1.42, o = at([h.x, h.y]), sc = (sf.v.s * grow) / K, r = R * sc;
           for (let y = Math.max(0, Math.floor(o[1] - r)); y < Math.min(SH, o[1] + r); y++) for (let x = Math.max(0, Math.floor(o[0] - r)); x < Math.min(SW, o[0] + r); x++) { const u = ((x + 0.5 - o[0]) / sc) * a.face, v = (y + 0.5 - o[1]) / sc, X = u * c + v * n, Y = -u * n + v * c, i = Math.floor(((X + d.px) / (2 * d.px)) * d.n), j = Math.floor(((Y + d.px) / (2 * d.px)) * d.n); if (i < 0 || j < 0 || i >= d.n || j >= d.n) continue; const q = (j * d.n + i) * 4; if (d.rgba[q + 3] < 120) continue; const p = y * SW + x; m.push(p); s.ids[p] = L; for (let k = 0; k < 3; k++) s.rgb[p * 3 + k] = d.rgba[q + k]; }
         } };
       // (a rubber-hose arm is a thin hose under what it holds, only the glove lies over it; every other pen draws the whole arm over it)
@@ -78,10 +78,10 @@ async function see2(t: SceneTimeline, sf: ShotFrame): Promise<Sight> {
       const part: Part = g.kind === "head" ? "head" : g.kind === "arm" || g.kind === "wing" ? "arm" : g.kind === "leg" ? "leg" : g.kind === "held" ? "carried" : "body", L = label(s, a.who, part, g.name), m = s.masks.get(L) ?? []; s.masks.set(L, m);
       const base = hex(g.regions[0]?.color ?? "#888888"); fill(g.line.map((l) => l.map(at)), (p) => { m.push(p); s.ids[p] = L; s.rgb.set(base, p * 3); });
       for (const r of g.regions) { if (r.behind) continue; const c = hex(r.color); fill(r.line.map((l) => l.map(at)), (p) => { if (s.ids[p] === L) s.rgb.set(c, p * 3); }); }
-      if (hose) { await hold(); const h = fig.frame.held[0], e = fig.frame.limbs.find((q) => q.limb.id === g.name)?.limb.end ?? 0, c = h && at(fig.at(h.at.p)), r = (e * fig.px * 1.15 * sf.v.s) / K; if (c) for (const p of m) if (Math.hypot((p % SW) + 0.5 - c[0], Math.floor(p / SW) + 0.5 - c[1]) < r) { s.ids[p] = L; s.rgb.set(base, p * 3); } }
+      if (hose) { await hold(); const h = fig.frame.held[0], e = fig.frame.limbs.find((q) => q.limb.id === g.name)?.limb.end ?? 0, c = h && at(fig.at(h.at.p)), r = (e * fig.px * 1.15 * sf.v.s * grow) / K; if (c) for (const p of m) if (Math.hypot((p % SW) + 0.5 - c[0], Math.floor(p / SW) + 0.5 - c[1]) < r) { s.ids[p] = L; s.rgb.set(base, p * 3); } }
     }
     behind.set(a.who, { fig, at });
-    const c = at([fig.head.x, fig.head.y]), shut = fig.eyes.length === 0; const inn = (q: P): P => [q[0] + (c[0] - q[0]) * 0.2, q[1] + (c[1] - q[1]) * 0.2]; /* (an eye in profile sits on the very edge of the outline) */ s.face.set(a.who, { eyes: fig.eyes.map((q) => inn(at(q))), mouth: shut ? null : inn(at(fig.mouth)), head: c, r: (fig.head.r * sf.v.s) / K });
+    const c = at([fig.head.x, fig.head.y]), shut = fig.eyes.length === 0; const inn = (q: P): P => [q[0] + (c[0] - q[0]) * 0.2, q[1] + (c[1] - q[1]) * 0.2]; /* (an eye in profile sits on the very edge of the outline) */ s.face.set(a.who, { eyes: fig.eyes.map((q) => inn(at(q))), mouth: shut ? null : inn(at(fig.mouth)), head: c, r: (fig.head.r * sf.v.s * grow) / K });
   }
   // the near arm of whoever is behind in a hug goes round the other one (Stage.tsx roundThem)
   for (const [w, h] of hugsIn(pl.touch, order)) { const q = behind.get(w); if (h.k < 0.2 || !q || order.findIndex((a) => a.who === w) > order.findIndex((a) => a.who === h.with)) continue; const g = q.fig.groups.find((x) => x.name === "arm0"); if (g) { const L = label(s, w, "arm", "arm0"); fill(g.line.map((l) => l.map(q.at)), (p) => { s.ids[p] = L; }); } const o = behind.get(h.with), hd = o?.fig.groups.find((x) => x.name === "head"); if (o && hd) { const L = label(s, h.with, "head", "head"); fill(hd.line.map((l) => l.map(o.at)), (p) => { s.ids[p] = L; }); } }

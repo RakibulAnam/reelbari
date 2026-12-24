@@ -21,7 +21,7 @@ function sameCamera(a: Film, p: Shown, b: Film, q: Shown): boolean {
   return Math.abs(p.v.yaw - q.v.yaw) < 25 && Math.abs(p.v.pitch - q.v.pitch) < 15 && Math.abs(RANK[c.size] - RANK[d.size]) < 2;
 }
 /** WHAT is on the picture, without the angle: what carries it, who is in it, near or far, and the thing only this director shows */
-const what = (f: Film, q: Shown) => { const c = cand(f, q); return [q.v.by ?? "person", q.v.stage?.drop?.length && !q.v.frame.length ? "nobody" : [...q.v.frame].sort().join("+"), c ? (RANK[c.size] > 3 ? "near" : RANK[c.size] < 0.5 ? "far" : "whole") : "", c?.own ? c.id : ""].join("|"); };
+const what = (f: Film, q: Shown) => { const c = cand(f, q); return [q.v.by ?? "person", q.v.stage?.drop?.length && !q.v.frame.length ? "nobody" : [...q.v.frame].sort().join("+"), c ? (RANK[c.size] > 3 ? "near" : RANK[c.size] < 0.5 ? "far" : "whole") : "", c ? (c.own ? c.id : "") : q.v.setup /* a page of the style's own */].join("|"); };
 
 void (async () => {
   const bad: string[] = []; let checks = 0; const ok = (y: boolean, x: string) => { checks++; if (!y) bad.push(x); };

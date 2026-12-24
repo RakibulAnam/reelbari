@@ -1,4 +1,5 @@
 import { add, at, clamp, cross, mix, mul, unit, way, type P3 } from "./math";
+import { lookIn } from "./build/faces";
 import type { Frame } from "./solve";
 
 /**
@@ -9,24 +10,30 @@ import type { Frame } from "./solve";
 export type Mark = { id: string; what: "white" | "pupil" | "glint" | "lid" | "brow" | "mouth" | "teeth" | "tongue" | "visor"; pts: P3[]; closed: boolean; /** a line's thickness, body units */ w?: number; color: string; n: P3; c: P3 };
 export function faceMarks(f: Frame): Mark[] {
   const b = f.body, r = b.recipe, H = f.bones.head, S = f.face, out: Mark[] = [], h = b.head.h, ink = "#1d1513", onDark = "#f3ece0";
-  const lum = (c: string) => { const v = parseInt(c.slice(1), 16); return (0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) / 255; }, dark = lum(r.colors.skin) < 0.2, lineCol = dark ? onDark : ink;
+  const lum = (c: string) => { const v = parseInt(c.slice(1), 16); return (0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) / 255; }, dark = lum(r.colors.skin) < 0.2, lineCol = dark ? onDark : ink, K = lookIn(r.build), real = !!K && K.real > 0.8, small = K?.age === "child" || K?.age === "toddler";
+  const toward = (a: string, c: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(c.slice(i, i + 2), 16), k)).toString(16).padStart(2, "0")).join("")}`;
   const base = (p: P3, n0: P3) => { const n = unit(way(H, n0)), up = unit(way(H, [0, 1, 0])), x = unit(cross(up, n)), y = cross(n, x), c = at(H, p); return { c, n, on: (u: number, v: number, o = 0): P3 => add(c, add(add(mul(x, u), mul(y, v)), mul(n, o))) }; };
   const oval = (q: ReturnType<typeof base>, rx: number, ry: number, o: number, dx = 0, dy = 0, from = 0, to = 1): P3[] => Array.from({ length: 22 }, (_, i) => { const a = mix(from, to, i / (to - from >= 1 ? 22 : 21)) * Math.PI * 2; return q.on(dx + Math.cos(a) * rx, dy + Math.sin(a) * ry, o); });
   const kind = r.face.eyes.kind, col = r.face.eyes.color;
   // a spirit looks out of them: they burn in one colour, with no pupil
   const haunt = r.state?.find((q) => q.startsWith("possessed:"))?.slice(10);
   // the lines of many years: across the forehead, and out from the corner of each eye
-  if (r.state?.includes("older") && b.face.eyes.length) {
-    const es = b.face.eyes, m = es[0], mid: P3 = [0, m.at[1], m.at[2]], q = base(es.length > 1 ? mid : m.at, [0, 0, 1]), g = Math.max(...es.map((e) => Math.abs(e.at[0]))) || m.r, line = (id: string, z: typeof q, pts: [number, number][]) => out.push({ id, what: "lid", pts: pts.map(([u, v]) => z.on(u, v, 0.03 * h)), closed: false, w: 0.022 * h, color: lineCol, n: z.n, c: z.c });
-    for (const [i, v] of [2.1, 2.7].entries()) line(`wr${i}`, q, [-1, -0.4, 0.3, 1].map((u) => [u * g * (0.95 - i * 0.2), m.r * v + Math.cos(u * 2) * m.r * 0.18]));
-    for (const e of es) { const z = base(e.at, e.n), d = Math.sign(e.at[0]) || 1; for (const v of [-0.55, 0, 0.55]) line(`cf${e.side}${v}`, z, [[d * e.r * 1.35, v * e.r * 0.5], [d * e.r * 1.95, v * e.r * 1.1]]); line(`bg${e.side}`, z, [-0.8, 0, 0.8].map((u) => [u * e.r, -e.r * (1.5 - Math.abs(u) * 0.3)])); }
+  if ((r.state?.includes("older") || (real && K.age === "old")) && b.face.eyes.length) {
+    const es = b.face.eyes, m = es[0], mid: P3 = [0, m.at[1], m.at[2]], q = base(es.length > 1 ? mid : m.at, [0, 0, 1]), g = Math.max(...es.map((e) => Math.abs(e.at[0]))) || m.r, line = (id: string, z: typeof q, pts: [number, number][]) => out.push({ id, what: "lid", pts: pts.map(([u, v]) => z.on(u, v, 0.03 * h)), closed: false, w: 0.022 * h, color: real ? toward(r.colors.skin, lineCol, 0.5) : lineCol, n: z.n, c: z.c });
+    const aged = !r.state?.includes("older"); // (old by nature: a line on the brow and one under each eye are enough)
+    for (const [i, v] of (aged ? [3.4] : [2.1, 2.7]).entries()) line(`wr${i}`, q, [-1, -0.4, 0.3, 1].map((u) => [u * g * (0.95 - i * 0.2), m.r * v + Math.cos(u * 2) * m.r * 0.18]));
+    for (const e of es) { const z = base(e.at, e.n), d = Math.sign(e.at[0]) || 1; if (!aged) for (const v of [-0.55, 0, 0.55]) line(`cf${e.side}${v}`, z, [[d * e.r * 1.35, v * e.r * 0.5], [d * e.r * 1.95, v * e.r * 1.1]]); line(`bg${e.side}`, z, [-0.8, 0, 0.8].map((u) => [u * e.r, -e.r * (1.5 - Math.abs(u) * 0.3)])); }
   }
+  // from the wings of the nose down past the corners of the mouth
+  if (real && K.age === "old" && r.face.beard.kind === "none") for (const s of [-1, 1]) { const y0 = b.face.nose[1] - 0.02 * h, y1 = b.face.mouth.at[1] - 0.04 * h, on3 = (x: number, y: number): P3 => [x * h, y, b.front(x * h, y) + 0.012 * h], pts = [on3(s * 0.19, y0), on3(s * 0.27, mix(y0, y1, 0.55)), on3(s * 0.31, y1)]; out.push({ id: `cheek${s}`, what: "lid", pts: pts.map((p) => at(H, p)), closed: false, w: 0.022 * h, color: toward(r.colors.skin, lineCol, 0.45), n: unit(way(H, [s * 0.45, 0, 1])), c: at(H, pts[1]) }); }
   for (const e of b.face.eyes) {
     if (haunt && kind !== "visor") { const q = base(e.at, e.n), R = e.r * Math.max(1, S.wide) * (kind === "dot" || kind === "button" ? 1.7 : 1); out.push({ id: `eye${e.side}`, what: "visor", pts: oval(q, R * 1.06, R * 0.96, 0.014 * h), closed: true, color: haunt, n: q.n, c: q.c }); continue; }
-    const q = base(e.at, e.n), R = e.r * S.wide, id = `eye${e.side}`, lid = S.lid;
+    const q0 = base(e.at, e.n), R = e.r * S.wide, id = `eye${e.side}`, lid = K && S.wide < 1.1 ? Math.max(S.lid, K.fold * (K.age === "old" ? 0.24 : small ? 0 : 0.1) * K.real) : S.lid;
+    // (nobody's eyes lie quite level: the outer corner a little higher or lower)
+    const lean = K && e.side ? (K.tilt * K.real * e.side * Math.PI) / 180 : 0, q = lean ? { ...q0, on: (u: number, v: number, o = 0) => q0.on(u * Math.cos(lean) - v * Math.sin(lean), u * Math.sin(lean) + v * Math.cos(lean), o) } : q0;
     if (kind === "visor") { const w = b.head.rx * 0.72; const face = (x: number, y: number) => at(H, [x, e.at[1] + y, b.front(x, e.at[1]) + 0.02 * h]); out.push({ id, what: "visor", pts: Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return face(Math.cos(a) * w, Math.sin(a) * e.r * 0.8 * (1 - lid * 0.8)); }), closed: true, color: col === "#241a16" ? "#ffcf3a" : col, n: q.n, c: q.c }); continue; }
     if (kind === "dot" || kind === "button") { if (lid > 0.85) out.push({ id, what: "lid", pts: [-1, -0.5, 0, 0.5, 1].map((u) => q.on(u * R * 1.1, -Math.cos(u * 1.4) * R * 0.3, 0.01 * h)), closed: false, w: 0.045 * h, color: lineCol, n: q.n, c: q.c }); else { out.push({ id, what: "pupil", pts: oval(q, R, R * (1 - lid * 0.55), 0.01 * h, S.look[0] * R * 0.3, S.look[1] * R * 0.3), closed: true, color: dark ? onDark : col, n: q.n, c: q.c }); if (kind === "button") out.push({ id: `${id}g`, what: "glint", pts: oval(q, R * 0.3, R * 0.3, 0.02 * h, R * 0.3, R * 0.35), closed: true, color: "#fff", n: q.n, c: q.c }); } continue; }
-    const ry = R * (kind === "oval" ? 1.3 : kind === "almond" ? 0.72 : 1), rx = R * (kind === "oval" ? 0.86 : kind === "almond" ? 1.18 : 1);
+    const ry = R * (kind === "oval" ? 1.3 : kind === "almond" ? 0.72 * (real ? K.open : 1) : 1), rx = R * (kind === "oval" ? 0.86 : kind === "almond" ? 1.18 : 1);
     if (lid > 0.9) { out.push({ id: `${id}l`, what: "lid", pts: [-1, -0.6, -0.2, 0.2, 0.6, 1].map((u) => q.on(u * rx, -Math.cos(u * 1.4) * ry * 0.35, 0.02 * h)), closed: false, w: 0.045 * h, color: lineCol, n: q.n, c: q.c }); continue; }
     out.push({ id, what: "white", pts: oval(q, rx, ry, 0.012 * h), closed: true, color: /\bglow(?:ing|s)? \w*\s?eyes?\b|\beyes? (?:that )?glow|চোখ জ্বল/i.test(r.says) ? "#ffe04d" : "#fffaf0", n: q.n, c: q.c });
     const pr = R * (S.wide > 1.2 ? 0.34 : 0.5), lx = S.look[0] * (rx - pr) * 0.8, ly = clamp(S.look[1] * (ry - pr) * 0.8 - lid * ry * 0.35, -(ry - pr), ry - pr);
@@ -37,7 +44,7 @@ export function faceMarks(f: Frame): Mark[] {
       out.push({ id: `${id}l`, what: "lid", pts: top, closed: true, color: r.colors.skin, n: q.n, c: q.c });
     }
   }
-  for (const w of b.face.brows) { const lift = (S.raise * 0.16 + (S.wide - 1) * 0.4) * h, t = S.brow * 0.15 * h, a = add(w.inner, [0, lift - t, 0]), c = add(w.outer, [0, lift + (w.side ? t * 0.7 : -t), 0]), m: P3 = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 0.05 * h, Math.max(a[2], c[2])]; if (!w.side) { m[1] = (a[1] + c[1]) / 2 - S.brow * 0.12 * h; } out.push({ id: `brow${w.side}`, what: "brow", pts: [a, m, c].map((p) => at(H, p)), closed: false, w: w.thick, color: r.hair.style === "bald" || r.plan !== "biped" ? (dark ? onDark : r.hair.color) : r.hair.color, n: unit(way(H, [w.side * 0.35, 0, 1])), c: at(H, m) }); }
+  for (const w of b.face.brows) { const lift = (S.raise * 0.16 + (S.wide - 1) * 0.4) * h, t = S.brow * 0.15 * h, a = add(w.inner, [0, lift - t, 0]), c = add(w.outer, [0, lift + (w.side ? t * 0.7 : -t), 0]), m: P3 = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 0.05 * h, Math.max(a[2], c[2])]; if (!w.side) { m[1] = (a[1] + c[1]) / 2 - S.brow * 0.12 * h; } out.push({ id: `brow${w.side}`, what: "brow", pts: [a, m, c].map((p) => at(H, p)), closed: false, w: w.thick, color: r.hair.style === "bald" || r.plan !== "biped" ? (dark ? onDark : r.hair.color) : small ? toward(r.hair.color, r.colors.skin, 0.35) : r.hair.color, n: unit(way(H, [w.side * 0.35, 0, 1])), c: at(H, m) }); }
   const mk = r.face.mouth.kind, M = b.face.mouth, q = base(M.at, M.n), W = M.w * S.stretch * (S.open > 0.5 && S.mood === "shock" ? 0.6 : 1), beak = r.face.nose.kind === "beak" || mk === "beak";
   if (mk === "none") return out;
   const curve = clamp(S.smile + /* (somebody who smiles by nature does not beam while they say something flat, sad or cross) */ (mk === "smile" ? (S.mood === "happy" ? 0.25 : S.mood !== "neutral" ? 0 : S.open > 0.06 ? -0.12 : 0.18) : mk === "frown" ? -0.45 : 0), -1, 1), line = (o: number): P3[] => Array.from({ length: 9 }, (_, i) => { const u = i / 4 - 1; return q.on((u * W) / 1, (u * u - 0.5) * curve * W * 0.42 + o, 0.015 * h); });

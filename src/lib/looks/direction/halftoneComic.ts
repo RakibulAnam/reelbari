@@ -7,7 +7,7 @@ export const profile: DirectorProfile = {
   projection: "lens",
   sizes: { est: 6, wide: 28, two: 14, full: 24, medium: 14, close: 8, insert: 6 },
   angles: { three: 18, front: 10, low: 34, high: 22, top: 6, behind: 10 },
-  idioms: { hook: [["splash", 0.9], ["fist-at-the-glass", 0.7]], talk: [["ots", 0.6], ["two-low", 0.6]], deed: [["full-low", 0.8]], turn: [["worm", 0.8]], contact: [["fist-at-the-glass", 0.7], ["two-low", 0.6]], result: [["full-high", 0.7]], thing: [["insert-hand", 0.7], ["two-low", 0.7]], ride: [["ride-mount", 0.7], ["ride-low", 0.6], ["ride-behind", 0.5]], place: [["roof-view", 0.6], ["est-high", 0.4]], scale: [["worm", 0.6], ["scale", 0.7]] },
+  idioms: { hook: [["splash", 0.9], ["fist-at-the-glass", 0.7]], talk: [["ots", 0.6], ["two-low", 0.6]], deed: [["full-low", 0.8]], turn: [["worm", 0.8]], contact: [["fist-at-the-glass", 0.7], ["two-low", 0.6], ["wide-low", 0.6]], result: [["full-high", 0.7]], thing: [["insert-hand", 0.7], ["two-low", 0.7], ["wide-low", 0.6]], ride: [["ride-mount", 0.7], ["ride-low", 0.6], ["ride-behind", 0.5]], place: [["roof-view", 0.6], ["est-high", 0.4]], scale: [["worm", 0.6], ["scale", 0.7]] },
   never: ["arc", "dissolve", "glitch", "iris", "page", "clay_pass", "clay_squash", "clay_turntable", "doodle_fold", "doodle_rubout", "doodle_tear", "doodle_turn", "hose_iris", "hose_pass", "kantha_pullthread", "kantha_sewover", "kantha_turncloth", "kantha_unroll", "light_lampdown", "light_match", "retro_door", "retro_steps"],
   lens: { normal: 34, tender: 28, power: 50, warpMax: 2.2 },
   moves: { hold: 30, creep: 26, pan: 14, push: 14, crane: 8, pull: 6, crash: 2 },

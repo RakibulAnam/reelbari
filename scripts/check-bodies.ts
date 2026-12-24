@@ -2,10 +2,15 @@
  * The bodies of a new reel (src/remotion/recipe/build), checked without a browser or any AI:
  *   npx tsx scripts/check-bodies.ts
  * twelve people in seven styles: as many heads tall as the style wants, the same bones from one moment to the next, no
- * skin through cloth, feet on the ground, marks on the skin; and an older reel gets the very recipes it always got.
+ * skin through cloth, feet on the ground, marks on the skin; hands on what they mean in twelve poses, joints inside their
+ * limits, bodies carried by water, air, a rope and a wall; and an older reel gets the very recipes it always got.
  */
 import { acting, BODY_ROWS, bodyFor, bodyOf, boundsOf, castApart, covers, creatureRecipe, groupsOf, hiddenFace, isHuman, meshOf, project, readRecipe, recipesOf, repairRecipe, ringPoints, solve, strideOf, tooAlike, viewOf, whoIs, type Acting, type Body, type BodyStyle, type Frame, type Part, type Recipe } from "../src/remotion/recipe";
-import { at } from "../src/remotion/recipe/math";
+import { at, type P3 } from "../src/remotion/recipe/math";
+import { bentBy, freeOf, jointOf, markAt } from "../src/remotion/recipe/build/marks";
+import type { Pose } from "../src/remotion/stage/rig";
+import { MEDIUMS, worldAt, type WorldBlock } from "../src/remotion/world";
+import type { WorldSupport } from "../src/remotion/world/types";
 import { TALL, withBody } from "../src/remotion/recipe/build/who";
 import { SAMPLE_CAST } from "../src/remotion/recipe/samples";
 import { recipeFor, DRIVER } from "../src/remotion/stage/styles/figure/where";
@@ -79,12 +84,50 @@ function throughCloth(f: Frame, name: string): string[] {
   for (const q of all) for (const act of ACTS) {
     const f = solve(q.body, act.a(q.body), 0.7), n = `${q.name} ${act.name}`; frames++;
     if (Object.values(f.bones).some((x) => [...x.p, ...x.x, ...x.y, ...x.z].some((v) => !Number.isFinite(v)))) { nan.push(n); continue; }
-    for (const l of f.limbs) l.limb.seg.forEach((s, i) => { const d = Math.hypot(...[0, 1, 2].map((k) => l.points[i + 1][k] - l.points[i][k])); if (Math.abs(d / s - 1) > (q.recipe.build!.soft ? 0.06 : 0.035)) bones.push(`${n} ${l.limb.id}.${i}: ${(d / s).toFixed(3)} of its length`); });
+    for (const l of f.limbs) l.limb.seg.forEach((s, i) => { const d = Math.hypot(...[0, 1, 2].map((k) => l.points[i + 1][k] - l.points[i][k])); if (Math.abs(d / s - 1) > Math.max(q.recipe.build!.soft ? 0.06 : 0.035, q.recipe.build!.stretch < 1.2 ? q.recipe.build!.stretch - 0.995 : 0)) bones.push(`${n} ${l.limb.id}.${i}: ${(d / s).toFixed(3)} of its length`); });
     const under = boundsOf(groupsOf(f, { yaw: 60 })).y1 - (act.seat ?? 0); if (under > 0.05 * q.body.H || (!act.seat && under < -0.03 * q.body.H)) low.push(`${n}: ${under.toFixed(3)}`);
     skin.push(...throughCloth(f, n)); if (act.name === "stand") { const h = hiddenFace(f); if (h.length) face.push(`${n}: ${h[0].what} behind ${h[0].by}`); }
   }
   ok(`${frames} frames of real numbers`, nan); ok("a bone keeps its length", bones); ok("feet on the ground, nobody sinks or floats", low); ok("no skin through cloth, from the front, the side, behind and as it is filmed", skin); ok("every face shows", face);
   const ms = (Date.now() - t0) / frames; ok(`fast enough (${ms.toFixed(1)} ms a frame, all of it)`, ms > 60 ? [`${ms}`] : []); }
+
+// ───── hands touch what they mean, joints stay inside their limits, limbs keep their length ─────
+const POSE = (n: number[], f: number[], more: Partial<Pose> = {}): Partial<Acting> => ({ pose: { ...acting("idle").pose!, armN: n as [number, number], armF: f as [number, number], ...more } });
+type Said = { name: string; a: (b: Body) => Acting; /** what each hand touches */ wants: string[]; /** no hand before the face */ clear?: boolean };
+const cup = { hold: [{ what: "cup", size: 0.08 }] }, phone = [{ what: "phone", size: 0.09 }];
+const TOUCHING: Said[] = [
+  { name: "think", a: () => acting("think"), wants: ["chin", "prop"], clear: true }, { name: "drink", a: () => acting("drink", "stand", cup), wants: ["drink"] },
+  { name: "call", a: () => acting("idle", "stand", { hold: phone, reach: [{ by: 0, to: [0, 1, 0], ear: true }] }), wants: ["ear"], clear: true }, { name: "hips", a: () => acting("handsHips"), wants: ["hipR", "hipL"], clear: true },
+  { name: "arms folded", a: () => acting("armsCrossed"), wants: ["fold", "fold"], clear: true }, { name: "pray", a: () => acting("idle", "stand", POSE([22, 150], [30, 148], { head: 6 })), wants: ["join", "join"], clear: true },
+  { name: "facepalm", a: () => acting("facepalm"), wants: ["brow"] }, { name: "cry", a: () => acting("cry", "stand", { mood: "sad" }), wants: ["weep", "weep"] },
+  { name: "salaam", a: () => acting("idle", "stand", POSE([-20, 123], [-6, 4])), wants: ["heart"], clear: true }, { name: "adab", a: () => acting("idle", "stand", POSE([100, 219], [-6, 4])), wants: ["salute"] },
+  { name: "sit", a: () => acting("idle", "sit", { seat: 0.26 }), wants: ["lap", "lap"], clear: true }, { name: "cover the mouth", a: () => acting("idle", "stand", { touches: [{ hand: 0, to: "mouth" }] }), wants: ["mouth"] },
+];
+const limitsOf = (f: Frame, n: string): string[] => { const b = f.body, L = b.limits!, out: string[] = []; for (const q of f.limbs) { if (q.points.length !== 3) continue; const arm = q.limb.use === "arm", most = arm ? L.elbow[1] : L.knee[1], v = bentBy(q.points); if (v > most + 1) out.push(`${n}: ${q.limb.id} bent ${v.toFixed(0)}, may ${most}`);
+    const up: P3 = [0, 1, 2].map((k) => q.points[1][k] - q.points[0][k]) as P3, l = Math.hypot(...up), j = jointOf([up[0] / l, up[1] / l, up[2] / l], f.bones[arm ? `s${b.spine.n - 1}` : "s0"]), [hi, lo] = arm ? [L.shoulderF[1], L.shoulderB[1]] : [L.hipF[1], L.hipB[1]]; if (j.up > hi + 1.5 && j.back < 1) out.push(`${n}: ${q.limb.id} up ${j.up.toFixed(0)}, may ${hi}`); if (arm && j.back > lo + 1.5) out.push(`${n}: ${q.limb.id} back ${j.back.toFixed(0)}, may ${lo}`); } return out; };
+const lengths = (f: Frame, n: string): string[] => f.limbs.flatMap((l) => l.limb.seg.flatMap((s, i) => { const d = Math.hypot(...[0, 1, 2].map((k) => l.points[i + 1][k] - l.points[i][k])) / s; return d < 0.995 || d > f.body.recipe.build!.stretch + 0.005 ? [`${n} ${l.limb.id}.${i}: ${d.toFixed(3)} of its length`] : []; }));
+{ const miss: string[] = [], joint: string[] = [], long: string[] = [], hidden: string[] = [], palms: string[] = []; let far = 0, count = 0;
+  for (const q of all) for (const t of TOUCHING) { const f = solve(q.body, t.a(q.body), 0.7), n = `${q.name} ${t.name}`, got = f.touched ?? [];
+    for (const w of new Set(t.wants)) if (got.filter((g) => g.name === w).length < t.wants.filter((x) => x === w).length) miss.push(`${n}: no hand at ${w}`);
+    for (const g of got) { count++; far = Math.max(far, g.miss / q.body.H); if (g.miss > 0.02 * q.body.H) miss.push(`${n}: ${g.name} missed by ${(g.miss / q.body.H).toFixed(3)}`); }
+    joint.push(...limitsOf(f, n)); long.push(...lengths(f, n)); if (t.clear) { const h = hiddenFace(f).filter((x) => /arm|hand/.test(x.by)); if (h.length) hidden.push(`${n}: ${h[0].what} behind ${h[0].by}`); }
+    if (t.name === "sit") for (const g of got) if (g.name === "lap") { const m = markAt(f, g.hand ? "palmL" : "palmR")!; if (m.n[1] > -0.5) palms.push(`${n}: palm ${m.n.map((v) => v.toFixed(2)).join()}`); } }
+  ok(`${count} contacts within .02 of the body's height (the worst ${far.toFixed(4)})`, miss); ok("joints inside their limits", joint); ok("limbs keep their length, and stretch no more than their style lets them", long); ok("no hand over eyes, nose or mouth", hidden); ok("hands in the lap lie palm down", palms); }
+// carried by water, air, a rope or a wall
+{ const wrong: string[] = [], joint: string[] = [], long: string[] = [], say = (n: string, s: WorldSupport, more: Omit<WorldBlock, "supports"> = {}) => ({ n, w: { ...more, supports: [s] } as WorldBlock }), water = { medium: { base: MEDIUMS.water } }, still = { pitch: 0 };
+  const FREE = [say("swim", { who: "a", t: 0, by: "medium", turn: { pitch: 80 }, move: "stroke" }, water), say("float", { who: "a", t: 0, by: "medium", turn: still, move: "still" }, { medium: { base: MEDIUMS.vacuum } }), say("fall", { who: "a", t: 0, by: "none", turn: still, move: "still", path: [{ t: 0, at: [0, 6, 0] }] }),
+    say("climb", { who: "a", t: 0, by: "hands+feet", on: "c", turn: still, move: "climb" }, { surfaces: [{ id: "c", kind: "wall", mat: "stone", grip: 0.9, angle: 85, A: 6 }] as never }), say("hang", { who: "a", t: 0, by: "hands", on: "r", turn: still, move: "still" }, { surfaces: [{ id: "r", kind: "rope", mat: "cloth", grip: 1, at: [0, 4, 0], angle: 0, L: 6 }] as never }), say("crawl", { who: "a", t: 0, by: "knees", turn: { pitch: 82 }, move: "crawl" })];
+  let holds = 0; for (const q of all) for (const { n: name, w } of FREE) for (const sec of [0.4, 1.7, 3.1]) { const n = `${q.name} ${name} ${sec}`, now = worldAt(w, { sec, dur: 5 }).supports.a; if (!now?.free) { wrong.push(`${n}: the world does not carry them`); continue; }
+    const f = solve(q.body, { post: "free", free: freeOf(now as never, q.body.H) }, sec), up = f.bones.s1.y[1]; if (Object.values(f.bones).some((x) => [...x.p, ...x.x, ...x.y, ...x.z].some((v) => !Number.isFinite(v)))) wrong.push(`${n}: not a number`);
+    if (name === "swim" && Math.abs(up) > 0.55) wrong.push(`${n}: swims upright`); if (name === "hang" && f.joints.graspers[0].at[1] < f.joints.head.at[1]) wrong.push(`${n}: hands below the head`);
+    for (const g of f.touched ?? []) { holds++; if (g.miss > 0.02 * q.body.H) wrong.push(`${n}: ${g.name} missed by ${(g.miss / q.body.H).toFixed(3)}`); } joint.push(...limitsOf({ ...f, limbs: f.limbs.filter((l) => l.limb.use === "leg") }, n)); long.push(...lengths(f, n)); }
+  ok(`carried bodies: turned as a whole, ${holds} hands and feet on what they hold`, wrong); ok("carried bodies: knees and hips inside their limits", joint); ok("carried bodies: limbs keep their length", long); }
+// out of reach: chest, back, a step; and the change from one pose to the next never leaps
+{ const wrong: string[] = [], leaps: string[] = [], K = 24; for (const q of all) { const arm = q.body.limbs.find((l) => l.use === "arm")!, A = arm.seg[0] + arm.seg[1], root = solve(q.body, acting("give")).limbs.find((l) => l.limb.id === arm.id)!.points[0], to: P3 = [root[0], root[1] - 0.05 * q.body.H, root[2] + A * 1.05 + 0.2 * q.body.H], f = solve(q.body, acting("give", "stand", { reach: [{ by: 0, to }] })), g = f.touched?.find((x) => x.name === "reach"); if (!g || g.miss > 0.02 * q.body.H) wrong.push(`${q.name}: .2 of a height too far, missed by ${((g?.miss ?? 9) / q.body.H).toFixed(3)}`); wrong.push(...lengths(f, q.name));
+    for (const [x, y] of [["idle", "think"], ["handsHips", "think"], ["idle", "drink"], ["armsCrossed", "idle"], ["cry", "handsHips"]] as const) { const P = acting(x).pose!, Q = acting(y).pose!; let had: P3 | null = null; for (let i = 0; i <= K; i++) { const u = i / K, e = u * u * (3 - 2 * u), m = (r: readonly number[], t: readonly number[]) => [r[0] + (t[0] - r[0]) * e, r[1] + (t[1] - r[1]) * e] as [number, number], h = solve(q.body, { pose: { ...P, armN: m(P.armN, Q.armN), armF: m(P.armF, Q.armF) }, life: { x: 0, z: 0, dip: 0, roll: 0, turn: 0, front: 0, strike: { from: P, to: Q, k: u, e } } }, 0.7).joints.graspers[0].at; if (had) { const d = Math.hypot(h[0] - had[0], h[1] - had[1], h[2] - had[2]) / q.body.H; if (d > 0.12) { leaps.push(`${q.name} ${x} to ${y}: ${d.toFixed(2)} at ${u.toFixed(2)}`); break; } } had = h; } } }
+  ok("what is a little out of reach is reached: chest, back, a step", wrong); ok("no hand leaps on its way from pose to pose", leaps); }
+// a hem in a full stride is no bell
+ok("a sari or lungi in a stride is no wide bell", all.filter((q) => /^(woman|grandmother|a stout man)$/.test(q.c.id)).flatMap((q) => [0.05, 0.3, 0.55, 0.8].flatMap((k) => { const f = solve(q.body, acting("idle", "stand", { walk: { dist: strideOf(q.body) * k } }), 0.7), z = f.limbs.filter((l) => l.limb.use === "leg").flatMap((l) => l.points.map((v) => v[2])), legs = Math.max(...z) - Math.min(...z), hem = Math.max(...(f.hem ?? []).map((h) => h.z)) * 2, own = Math.max(q.body.girth(0.05).rz, q.body.girth(0.05).rx) * 2; return hem > Math.max(own * 1.15, legs + 0.16 * q.body.H) ? [`${q.name} ${k}: ${hem.toFixed(2)} wide over a step of ${legs.toFixed(2)}`] : []; })));
 
 // ───── marks lie on the skin; meshes can be made ─────
 ok("marks are on the body and point out of it", all.flatMap((q) => { const f = solve(q.body), m = q.body.marks, out: string[] = [], names = Object.keys(m); if (names.length !== 25) out.push(`${q.name}: ${names.length} marks`);

@@ -1,6 +1,6 @@
 import type { Scene, SceneTimeline } from "../schema";
 import type { Cam, CamView, P3, Seen, Solved } from "./cam";
-import { movedCam, project, relYaw, SAFE, shareOf, solveCam, wideFront, mixCam, type Box3 } from "./camera3";
+import { intoLens, movedCam, project, relYaw, SAFE, shareOf, solveCam, wideFront, mixCam, type Box3 } from "./camera3";
 import { BASE, FLOOR, H, W, frameOf, type Placed } from "./catalog";
 import { DIM } from "./dims";
 import type { linksForPlay } from "./grapple";
@@ -140,7 +140,7 @@ function cutOf(t: SceneTimeline, scene: Scene, index: number, i: number, dur: nu
       const cm = through ? through(u) : slides ? movedCam(c, used.move, u, p, gone) : c, q = project(cm, p), k = (q.k * d) / F; if (q.z < 1.2) continue;
       const back = behind && !/\.(?:sit|lie|seat)/.test(a.spot) ? { yaw: 180 - clamp(Math.abs((facing.get(`${a.who}|${a.face}`) ?? 45) * a.face + turn) * 0.8, 18, 50), mirror: a.face < 0 } : null;
       const v = back ?? (solid ? relYaw(a.face * (facing.get(`${a.who}|${a.face}`) ?? 45) + turn, page ? pageEye(view.yaw) : cm) : null); let b = { l: a.at!.box.l * k, r: a.at!.box.r * k };
-      try { b = spotsOf({ ...a, pose: now.pose, life: now.life, x: q.x, y: q.y, scale: a.scale * k, ...(v ? { face: v.mirror ? -1 : 1, seen: { yaw: v.yaw, pitch: cm.kind === "lens" ? cm.pitch : 0, from: a, k } } : {}) } as SeenActor, r, sec).box; } catch { /* as it stands */ }
+      try { b = spotsOf({ ...a, pose: now.pose, life: now.life, x: q.x, y: q.y, scale: a.scale * k, ...(v ? { face: v.mirror ? -1 : 1, seen: { yaw: v.yaw, pitch: cm.kind === "lens" ? cm.pitch : 0, from: a, k, ...(cm.kind === "lens" && !page ? { lens: intoLens(cm, p), unit: d / F } : {}) } } : {}) } as SeenActor, r, sec).box; } catch { /* as it stands */ }
       seen?.push({ l: q.x + b.l, r: q.x + b.r });
       const base: P3 = [p[0] - gone[0], p[1], p[2] - gone[2]], q0 = project(c, base);
       // (the solver keeps SAFE.side free; a hand may come as near as EDGE)
@@ -248,10 +248,21 @@ export function lensFrame(t: SceneTimeline, scene: Scene, index: number, i: numb
   };
   // a crop keeps the drawn stage: everybody stays in stage px and the whole picture is moved, as ever; they may only be turned
   const crop = cam.kind === "crop" ? cam : null, onPic = (p: Pt): Pt => (crop ? { x: p.x * crop.s + crop.tx, y: p.y * crop.s + crop.ty } : p);
+  /** (as players do: nobody turns their face out of the picture to look at somebody, they stop at the profile) */
+  const cheat = (yaw: number, gaze: number) => (yaw < 90 ? Math.min(gaze, Math.max(0, 76 - yaw)) : Math.max(gaze, -45));
+  /** how big somebody is as this set-up begins: their drawing keeps that size and the camera's move only grows it */
+  const startK = (a: ActorNow, d: number, p: P3): number => { if (cut.cam.kind === "crop") return 1; const tall = ((a.at ? -a.at.top.y : a.thingPx ?? 500 * a.scale) * d) / F; return (project(cut.cam, [p[0], p[1] + tall * 0.5, p[2]]).k * d) / F; };
+  /** a head turns to whoever is speaking (the speaker: to the nearest one before them), where they stand in the room and not where they stand on the page */
+  const gazeOf = (a: ActorNow): number => {
+    if (!a.at || a.thingPx || a.walking || !shown(a)) return 0; const from = placeOf(a, depthOf(a)), h = headingOf(a), said = pl.speaker && pl.speaker.who !== a.who ? pl.actors.filter((q) => q.who === pl.speaker!.who) : pl.actors.filter((q) => q.who !== a.who);
+    let best = 0, near = 9; for (const q of said) { if (!q.at || !shown(q)) continue; const to = placeOf(q, depthOf(q)), dx = to[0] - from[0], dz = to[2] - from[2], l = Math.hypot(dx, dz), turn = (((Math.atan2(dx, dz) / RAD - h) % 360) + 540) % 360 - 180; if (l > 0.4 && Math.abs(turn) < 100 && l < near) { near = l; best = turn; } }
+    return clamp(best, -45, 45);
+  };
   const cast: ActorNow[] = [], stageOf = new Map<string, ActorNow>(), sees = new Map<string, ReturnType<typeof see>>();
   for (const a of pl.actors) {
     const e = see(a); if (e.q.z < 1.2) continue; const { k, face } = e, q = crop ? a : e.q, pitch = cam.kind === "lens" && turning ? cam.pitch : 0;
-    const b: SeenActor = { ...a, x: q.x, y: q.y, scale: a.scale * k, face, look: face === a.face ? a.look : a.look, ...(a.thingPx ? { thingPx: a.thingPx * k } : {}), ...(a.clip ? { clip: { x: q.x + (a.clip.x - a.x) * k, y: q.y + (a.clip.y - a.y) * k, w: a.clip.w * k, h: a.clip.h * k } } : {}), ...(a.lift ? { lift: { ...a.lift, dx: a.lift.dx * k, dy: a.lift.dy * k } } : {}), ...((turning || fromBehind) && !a.ride ? { seen: { yaw: e.yaw, pitch, from: a, k } } : { seen: undefined }) };
+    const d = depthOf(a), spot = placeOf(a, d), k0 = startK(a, d, spot);
+    const b: SeenActor = { ...a, x: q.x, y: q.y, scale: a.scale * k, face, look: face === a.face ? a.look : a.look, ...(a.thingPx ? { thingPx: a.thingPx * k } : {}), ...(a.clip ? { clip: { x: q.x + (a.clip.x - a.x) * k, y: q.y + (a.clip.y - a.y) * k, w: a.clip.w * k, h: a.clip.h * k } } : {}), ...(a.lift ? { lift: { ...a.lift, dx: a.lift.dx * k, dy: a.lift.dy * k } } : {}), ...((turning || fromBehind) && !a.ride ? { seen: { yaw: e.yaw, pitch, from: a, k, k0, gaze: fromBehind ? 0 : cheat(e.yaw, gazeOf(a) * (relYaw(headingOf(a), seenFrom).mirror ? -1 : 1)), ...(cam.kind === "lens" && turning ? { lens: intoLens(cam, spot), unit: d / F } : {}) } } : { seen: undefined }) };
     const r = recipeFor(t, a.who); if (r && a.at) { try { b.at = (turning || fromBehind) && !a.ride ? spotsOf(b, r, sec) : sized(a.at, k); } catch { b.at = sized(a.at, k); } }
     cast.push(b); stageOf.set(a.who, a); sees.set(a.who, e);
   }

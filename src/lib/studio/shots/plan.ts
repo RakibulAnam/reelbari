@@ -10,6 +10,7 @@ import { chance, stepCost, tooAlike, type Fingerprint, type Used } from "./cost"
 import { factsOf, looksOf, type Facts, type Look } from "./facts";
 import { boxesIn, camOf, projectCam, EMPTY_BOX, faultsAt, quickCam, restaged, sightOf, thingBox, type Fault, type Sight } from "./guards";
 import { isStrict, momentsOf } from "./moments";
+import { mendedHints, mendedLedger, mendedReel, why } from "./safe";
 import { AIRY, candidatesOf, carrierIn, carries, hasNeeds, isEmpty, isFlat, type Cand } from "./setups";
 import { tell } from "./tell";
 
@@ -27,6 +28,13 @@ type Page = { p: Proposal; from: number; to: number; first: Used; last: Used };
 type State = { c: Cand; side: 1 | -1 };
 type Cell = { m: Moment; f: Facts; /** seconds of the reel */ a: number; b: number; /** the next part of the same place */ fresh: boolean; /** the last picture that starts in time to show a new place */ sets: boolean; bodies: Box3[]; vehicles: Box3[]; raised: string[]; looks: Look[] };
 
+const MOST = 10;
+/** what it costs to open or to end like one of this customer's last reels */
+const USED = 11;
+/** how often a picture that is not good through the real lens is chosen again, before it is the plain wide */
+const ROUNDS = 8;
+/** a thing in a hand is at most this share of the picture's height: the hands and the arm that hold it are in it too, and an arm that swings a little stays there */
+const INSERT = 0.15;
 const r3 = (v: number) => Math.round(v * 1000) / 1000, r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 const uniq = (l: (string | undefined)[]) => [...new Set(l.filter((x): x is string => !!x))];
 /** the word an older reader has for a size */
@@ -37,15 +45,27 @@ export function clockOf(t: SceneTimeline, sh: Shot, i: number, sec: number, from
 }
 
 /** The camera of the whole reel, one entry a shot. After it nothing writes `sh.cam`. fallbacks: shots that ended as plain `wide-front`. Same input and seed, same plan. */
-export function shoot(t: SceneTimeline, staging: Staging, o: { profile: DirectorProfile; ledger: Ledger; wishes?: Wish[]; seed: number; hints?: readonly Moment[]; recent?: Fingerprint[] }): Plan {
+export function shoot(t: SceneTimeline, staging: Staging, o: Order): Plan {
+  try { return planReel(t, staging, o); } catch (e) { const said = why(e), m = mendedReel(t, staging), had = Array.isArray(staging?.shots) ? staging.shots : [], keep = (i: number): Planned => ({ cam: Array.isArray(had[i]?.cam) && had[i].cam.length ? had[i].cam : [{ t: 0, size: "wide" }] });
+    // it never throws: a broken reel is mended and planned; if that fails too every shot keeps the camera it has, and it is said
+    try { const p = planReel(m.t, m.staging, { ...o, ledger: mendedLedger(o.ledger), hints: mendedHints(o.hints) }); return { ...p, shots: had.map((_, i) => p.shots[i] ?? keep(i)), notes: [`the reel was mended before it was planned: ${said}`, ...p.notes] }; }
+    catch (e2) { return { shots: had.map((_, i) => keep(i)), notes: [`no plan, the camera is as it was: ${said}; ${why(e2)}`], fallbacks: had.length, keys: 0, used: { style: o.profile.id, opening: "", ending: "", signatures: [], joke: o.profile.telling.joke } }; } }
+}
+type Order = { profile: DirectorProfile; ledger: Ledger; wishes?: Wish[]; seed: number; hints?: readonly Moment[]; recent?: Fingerprint[] };
+function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
   const { profile: p, seed } = o, facts = factsOf(t, staging), secs = facts.map((f) => f.sec), flat = isFlat(p.projection), notes: string[] = [], people = new Set((t.characters ?? []).map((c) => c.id));
-  const told = tell(momentsOf(t, staging, o.ledger, o.hints), p, secs);
+  // (a vehicle cannot be taken out of the picture: without its people it would drive about empty, so there somebody is always seen)
+  const told = tell(momentsOf(t, staging, o.ledger, o.hints), p, secs).map((m) => (isEmpty(m.by) && facts[m.scene].vehicles.length ? { ...m, by: "person" as const } : m));
   // ── when: every part finds its word or its act, and the frame this director may cut on ──
+  // (who cuts on a movement, a pose, the light or the beat does not wait for a word)
+  const near = p.cutOn === "word" || p.cutOn === "hit" || p.cutOn === "stroke" ? 0.45 : 0.2;
   const live: Moment[][] = facts.map((f) => {
     const mine = told.filter((m) => m.scene === f.i), words = wordStarts(t.scenes[f.i], f.sec);
-    for (const m of mine) if (m.t0 > 0 && m.cue?.act === undefined && words.length > 2) { const at = m.t0 * f.sec - AFTER[p.cutOn]; let w = 0; words.forEach((x, k) => { if (Math.abs(x - at) < Math.abs(words[w] - at)) w = k; }); if (w && Math.abs(words[w] - at) < 0.45) m.cue = { word: w }; }
+    for (const m of mine) if (m.t0 > 0 && m.cue?.act === undefined && words.length > 2) { const at = m.t0 * f.sec - AFTER[p.cutOn]; let w = 0; words.forEach((x, k) => { if (Math.abs(x - at) < Math.abs(words[w] - at)) w = k; }); if (w && Math.abs(words[w] - at) < near) m.cue = { word: w }; }
     return mine;
   });
+  // a saved shot holds twelve keys, and a page of the style may bring more than one: ten parts at most, the least of them goes first
+  for (const l of live) while (l.length > MOST) { let w = -1; l.forEach((m, k) => { if (k && !isStrict(m) && m.purpose !== "close-out" && (w < 0 || +m.must < +l[w].must || m.must === l[w].must && m.t1 - m.t0 < l[w].t1 - l[w].t0)) w = k; }); w = w < 0 ? l.length - 1 : w; l[w - 1].t1 = l[w].t1; l.splice(w, 1); }
   const context = (i: number) => ({ t, staging, scene: i, seed, seconds: secs[i] });
   const asked = facts.map((f) => { if (f.locked || !p.own) return null; try { return p.own.propose({ ...context(f.i), moments: live[f.i] }); } catch (e) { notes.push(`scene ${f.i + 1}: the style's own pages were left out: ${e instanceof Error ? e.message : e}`); return null; } });
   // (a part there is no room for as planned is no part of the plan; `skip` is for what a recording makes too short)
@@ -71,7 +91,7 @@ export function shoot(t: SceneTimeline, staging: Staging, o: { profile: Director
   const nearest = (q: Cell, who?: string) => { const me = q.bodies.find((b) => b.who === who); return me && q.bodies.filter((b) => b !== me).sort((a, b) => Math.abs(a.at[0] - me.at[0]) - Math.abs(b.at[0] - me.at[0]))[0]?.who; };
   /** what the camera is framed on */
   const boxes = (q: Cell, frame: readonly string[], bodies: readonly Box3[] = q.bodies): Box3[] => boxesOf(t, q.f, frame, bodies, q.vehicles, (q.a - q.f.from) / q.f.sec);
-  const viewOf = (q: Cell, s: State, by: Carrier | undefined, frame: string[]): CamView => ({ setup: s.c.id, why: q.m.purpose, ...(by ? { by } : {}), ...(q.m.cue ? { cue: q.m.cue } : {}), ...(q.m.must ? { must: true } : {}), frame, yaw: s.c.yaw * s.side, pitch: s.c.pitch, fov: Math.round(s.c.fov), share: s.c.share[1] });
+  const viewOf = (q: Cell, s: State, by: Carrier | undefined, frame: string[]): CamView => ({ setup: s.c.id, why: q.m.purpose, ...(by ? { by } : {}), ...(q.m.cue ? { cue: q.m.cue } : {}), ...(q.m.must ? { must: true } : {}), frame, yaw: s.c.yaw * s.side, pitch: s.c.pitch, fov: Math.round(s.c.fov), share: s.c.size === "insert" ? Math.min(INSERT, s.c.share[1]) : s.c.share[1] });
   type Geo = { sight: Sight; faults: string[]; used: Used; head: number };
   const geos = new Map<string, Geo>();
   const geo = (k: number, s: State): Geo => { const key = `${k}|${s.c.id}|${s.side}`, had = geos.get(key); if (had) return had;
@@ -93,11 +113,13 @@ export function shoot(t: SceneTimeline, staging: Staging, o: { profile: Director
     // nobody who is spoken of is left with an arm cut off, and nothing is shown in a hand that is empty
     if ((c.size === "close" || c.size === "medium") && q.raised.includes(m.who ?? "") || c.size === "insert" && (!m.thing || !carries(c, m.by) && m.purpose !== "thing" && m.purpose !== "hook")) return NO;
     if (c.size === "insert" && !Object.values(f.holds).includes(m.thing!) && !f.shot.lays?.some((l) => l.thing === m.thing)) return NO;
+    // a thing is looked at from the side its holder faces, or their own arm and back are before it
+    let round = 0; if (c.size === "insert" && c.yaw) { const has = holderOf(f, m.thing!, (q.a - f.from) / f.sec), him = q.bodies.find((b) => b.who === has); if (him && him.heading && Math.sign(him.heading) !== s.side) round = 3; }
     let serve = c.serves[m.purpose] ?? 0.2; if (opening || ending) serve = Math.max(serve, 0.95);
     if (m.must && serve < 0.6) return 1e5 * (1 - serve);
-    let cost = (1 - serve) * 3 + (d < c.min ? (c.min - d) * 1.5 : 0) + (price.get(`s:${c.size}`) ?? 0) + (price.get(`a:${c.angle}`) ?? 0) + (extra.get(`${m.id}|${c.id}`) ?? 0) + chance(`${seed}|${m.id}|${c.id}|${s.side}`) * (first || end ? 1.4 : 0.5);
+    let cost = round + (1 - serve) * 3 + (d < c.min ? (c.min - d) * 1.5 : 0) + (price.get(`s:${c.size}`) ?? 0) + (price.get(`a:${c.angle}`) ?? 0) + (extra.get(`${m.id}|${c.id}`) ?? 0) + chance(`${seed}|${m.id}|${c.id}|${s.side}`) * (first || end ? 1.4 : 0.5);
     cost -= (p.idioms[m.purpose]?.find(([id]) => id === c.id)?.[1] ?? 0) * 1.6; if (c.own) cost -= flat ? 1.1 : 0.45;
-    if (first) cost += opening ? (oldOpen.has(c.id) ? 7 : 0) : 14; if (end) cost += ending ? (oldEnd.has(c.id) ? 6 : 0) : 12; if (c.own) cost += worn(c.id);
+    if (first) cost += opening ? (oldOpen.has(c.id) ? USED : 0) : 14; if (end) cost += ending ? (oldEnd.has(c.id) ? USED : 0) : 12; if (c.own) cost += worn(c.id);
     if (!carries(c, m.by)) cost += strict ? NO : c.own && carrierIn(c, m.by, !!m.thing, p.telling.shows) !== "person" || opening && c.own ? 0.6 : isEmpty(m.by) ? 9 : 5; // what is shown first is the heart of how he tells
     if ((m.purpose === "talk" || m.purpose === "turn" || m.purpose === "listen") && serve < 0.45 && !isEmpty(m.by)) cost += 3;
     if (q.sets && !c.own && !["est", "wide", "scale", "two"].includes(c.size)) cost += 6; // the last chance to see where we are
@@ -114,12 +136,14 @@ export function shoot(t: SceneTimeline, staging: Staging, o: { profile: Director
   const pages: Page[] = facts.flatMap((f) => (asked[f.i]?.proposals ?? []).flatMap((x): Page[] => {
     const at = x.covers.map((id) => cells.findIndex((q) => q.m.id === id)); if (!x.keys.length || !at.length || at.some((n, k) => n < 0 || n !== at[0] + k)) return [];
     const views = x.keys.map((k) => k.lens); if (views.some((v) => !v || p.never.includes(v.setup) || v.move && p.never.includes(v.move.kind)) || p.never.includes(x.id)) { notes.push(`scene ${f.i + 1}: ${x.id} was left out: it uses what this style never does`); return []; }
+    // whoever speaks is seen for the greater part of the line, whatever the page would rather show
+    if (f.say) { const inPage = at.map((n) => cells[n]), ends = inPage.at(-1)!.b - f.from, away = x.keys.reduce((a, k, j) => a + (views[j]!.frame.includes(f.say!) || views[j]!.by && views[j]!.by !== "person" && !isEmpty(views[j]!.by) ? 0 : Math.max(0, (x.keys[j + 1] ? x.keys[j + 1].t * f.sec : ends) - k.t * f.sec)), 0), rest = cells.reduce((a, q) => a + (q.f === f && !inPage.includes(q) && isEmpty(q.m.by) ? q.b - q.a : 0), 0); if (away > 0 && away + rest > 0.42 * f.sec) { notes.push(`scene ${f.i + 1}: ${x.id} was left out: ${f.say} speaks and would be hidden too long`); return []; } }
     // what has to be seen whole is whole in one of its pictures too
     if (at.some((n) => isStrict(cells[n].m) && !views.some((v) => cells[n].m.frame!.filter((w) => people.has(w) || f.vehicles.includes(w)).every((w) => v!.frame.includes(w))))) return [];
     const use = (v: CamView): Used => { const base = cands.find((c) => c.id === v.setup), share = v.share, c: Cand = base ?? { id: x.id, size: share < 0.24 ? "est" : share < 0.36 ? "wide" : share < 0.44 ? "two" : "full", angle: "front", yaw: Math.abs(v.yaw), pitch: v.pitch, fov: v.fov, share: [share, share], serves: {}, min: 1, own: true, page: true, max: 2 }; return { c, side: v.yaw < 0 ? -1 : 1, ...(v.frame[0] ? { subject: v.frame[0] } : {}), x: {} }; };
     return [{ p: x, from: at[0], to: at.at(-1)!, first: use(views[0]!), last: use(views.at(-1)!) }];
   }));
-  const pageCost = (g: Page): number => { if (banned.has(`page|${g.p.id}|${cells[g.from].m.id}`)) return NO; let c = -g.p.love * 2.2 - 0.6 + chance(`${seed}|${g.p.id}|${g.from}`) * 0.5 + (extra.get(`page|${g.p.id}`) ?? 0); for (let k = g.from; k <= g.to; k++) { const m = cells[k].m; c += 0.15 + (m.must && !g.p.by.some((b) => p.telling.shows.includes(b)) ? 3 : 0); } if (g.from === 0) c += oldOpen.has(g.p.id) ? 6 : p.openings.includes(g.p.id) ? 0 : 5; if (g.to === last) c += oldEnd.has(g.p.id) ? 6 : p.endings.includes(g.p.id) ? 0 : 5; c += worn(g.p.id); return c + (price.get(`s:${g.first.c.size}`) ?? 0); };
+  const pageCost = (g: Page): number => { if (banned.has(`page|${g.p.id}|${cells[g.from].m.id}`)) return NO; let c = -g.p.love * 2.2 - 0.6 + chance(`${seed}|${g.p.id}|${g.from}`) * 0.5 + (extra.get(`page|${g.p.id}`) ?? 0); for (let k = g.from; k <= g.to; k++) { const m = cells[k].m; c += 0.15 + (m.must && !g.p.by.some((b) => p.telling.shows.includes(b)) ? 3 : 0); } if (g.from === 0) c += oldOpen.has(g.p.id) ? USED : p.openings.includes(g.p.id) ? 0 : 5; if (g.to === last) c += oldEnd.has(g.p.id) ? USED : p.endings.includes(g.p.id) ? 0 : 5; c += worn(g.p.id); return c + (price.get(`s:${g.first.c.size}`) ?? 0); };
 
   type Pick = { k: number; to: number; s?: State; g?: Page; used: Used };
   const total = cells.reduce((a, q) => a + q.b - q.a, 0), N = states.length;
@@ -204,8 +228,8 @@ export function shoot(t: SceneTimeline, staging: Staging, o: { profile: Director
     return out;
   };
   let mended = 0;
-  for (let round = 0; round < 5; round++) {
-    talks.length = 0; views = path.map((u, n) => (u.g ? null : frameIt(u, n))); const bad = path.flatMap((u, n) => (views[n]?.faults.length && !plain.has(u.k) ? [n] : [])); if (!bad.length) break; if (round === 4) { mended = bad.length; break; }
+  for (let round = 0; round < ROUNDS; round++) {
+    talks.length = 0; views = path.map((u, n) => (u.g ? null : frameIt(u, n))); const bad = path.flatMap((u, n) => (views[n]?.faults.length && !plain.has(u.k) ? [n] : [])); if (!bad.length) break; if (round === ROUNDS - 1) { mended = bad.length; break; }
     for (const n of bad) { const u = path[n]; banned.add(`${cells[u.k].m.id}|${u.s!.c.id}|${u.s!.side}`); } path = twice(settle(round ? 2 : 4));
   }
   // the last resort is the plain wide from the front, and it is said
@@ -249,10 +273,11 @@ export function shoot(t: SceneTimeline, staging: Staging, o: { profile: Director
   return { shots, notes, fallbacks, keys: path.length, used: { style: p.id, opening: idOf(firstPick), ending: idOf(lastPick), signatures: uniq(path.filter((u) => u.g || u.used.c.own).map(idOf)), joke: p.telling.joke } };
 }
 
+/** who has just been given it: after a hand-over it is in the other hand */
+const givenTo = (f: Facts, thing: string, at: number): string | undefined => (f.shot.actions ?? []).filter((a) => a.kind === "give" && a.thing === thing && a.t <= at + 0.02).at(-1)?.to;
+const holderOf = (f: Facts, thing: string, at: number): string | undefined => givenTo(f, thing, at) ?? Object.keys(f.holds).find((w) => f.holds[w] === thing);
 export function boxesOf(t: SceneTimeline, f: Facts, frame: readonly string[], bodies: readonly Box3[], vehicles: readonly Box3[], at: number): Box3[] {
-  // after a hand-over it is in the other hand
-  const handOf = (thing: string) => (f.shot.actions ?? []).filter((a) => a.kind === "give" && a.thing === thing && a.t <= at + 0.02).at(-1)?.to;
-  const out = frame.flatMap((w): Box3[] => { const b = bodies.find((x) => x.who === w) ?? vehicles.find((x) => x.who === w), th = b ? undefined : t.things?.find((x) => x.id === w); return b ? [b] : th && frame.length === 1 ? [thingBox(w, (th.height ?? 0.2) * 5.4, bodies, f.holds, handOf(w))] : [] /* between two whole bodies it needs no box */; });
+  const out = frame.flatMap((w): Box3[] => { const b = bodies.find((x) => x.who === w) ?? vehicles.find((x) => x.who === w), th = b ? undefined : t.things?.find((x) => x.id === w); return b ? [b] : th && frame.length === 1 ? [thingBox(w, (th.height ?? 0.2) * 5.4, bodies, f.holds, givenTo(f, w, at))] : [] /* between two whole bodies it needs no box */; });
   return out.length ? out : [EMPTY_BOX];
 }
 /** What the guards still find in a finished plan, for the checks: every planned key looked at again from the saved reel. */

@@ -35,8 +35,8 @@ export function shapeOf(w: Who, push = 1) {
   const m = clamp(w.mass, -1, 1), fat = Math.max(0, m), thin = Math.max(0, -m), s = clamp(w.strength), f = w.sex === "f", small = w.age === "toddler" || w.age === "child", old = w.age === "old", P = (v: number) => 1 + (v - 1) * push;
   const by = (stout: number, lean: number, strong: number) => P((1 + (stout - 1) * fat) * (1 - (1 - lean) * thin) * (1 + (strong - 1) * s));
   return {
-    chest: by(1.2, 0.86, f ? 1.07 : 1.13), waist: by(1.5, 0.8, 1.04), low: by(1.26, 0.82, 1.03), deep: by(1.4, 0.82, f ? 1.05 : 1.1) * (small ? 1.05 : 1), shoulder: by(1.06, 0.94, f ? 1.08 : 1.13),
-    arm: by(1.3, 0.78, f ? 1.2 : 1.26) * (small ? 1 : old ? 0.86 : 1), leg: by(1.24, 0.82, 1.12) * (small ? 1.03 : old ? 0.88 : 1), neck: by(1.25, 0.88, f ? 1.12 : 1.22) * (old ? 0.93 : 1),
+    chest: by(1.2, 0.86, f ? 1.1 : 1.2), waist: by(1.5, 0.8, 1.04), low: by(1.26, 0.82, 1.03), deep: by(1.4, 0.82, f ? 1.05 : 1.1) * (small ? 1.05 : 1), shoulder: by(1.06, 0.94, f ? 1.11 : 1.2),
+    arm: by(1.3, 0.78, f ? 1.26 : 1.42) * (small ? 1 : old ? 0.86 : 1), leg: by(1.24, 0.82, 1.12) * (small ? 1.03 : old ? 0.88 : 1), neck: by(1.25, 0.88, f ? 1.12 : 1.22) * (old ? 0.93 : 1),
     belly: clamp(fat * (small ? 0.5 : 0.95) + (old ? 0.22 : 0) + (w.age === "toddler" ? 0.45 : 0)) * push,
   };
 }
@@ -62,7 +62,7 @@ export function rows(style: BodyStyle, heads: BodyRows["heads"], b: Bend, heroHe
         hand: { len: 0.108 * big, kind: b.handKind }, foot: { len: 0.152 * b.foot * (small ? 1.03 : 1), wide: 0.056 * b.foot, high: 0.04 * b.foot },
         // shares of the head's height from the chin up; a child's features sit lower
         face: { eyeY: small ? 0.45 : 0.5, browY: small ? 0.56 : 0.6, hair: b.hair, noseY: small ? 0.31 : 0.36, mouthY: small ? 0.18 : 0.22, eye: b.eye * (small ? 1.15 : 1) },
-        limits, stretch: b.stretch, soft: b.soft, weight: b.weight * (1 + 0.25 * w.mass), stance: { ...b.stance, hip: b.stance.hip * (old || small ? 0.4 : 1), spine: b.stance.spine + 38 * w.stoop },
+        limits, stretch: b.stretch, soft: b.soft, weight: b.weight * (1 + 0.25 * w.mass), stance: { ...b.stance, hip: b.stance.hip * (old || small ? 0.4 : 1), feet: b.stance.feet * (f || old || small ? 0.72 : 1), spine: b.stance.spine + 22 * w.stoop },
       };
     },
   };

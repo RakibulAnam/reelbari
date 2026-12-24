@@ -13,7 +13,7 @@ export function actingFor(n: FigNow, body: Body, px: number): Acting {
   if (n.held && act.hold?.[0]) act.hold = [{ ...act.hold[0], size: n.held.size / px }];
   if (n.held && !act.hold) act.hold = [{ what: "thing", size: n.held.size / px }];
   if (n.by && act.hold) act.hold = act.hold.map((h) => ({ ...h, by: n.by! }));
-  if (n.reach?.length && !act.ride) {
+  if (n.reach?.length && !act.ride && act.post !== "free") {
     // the body turns a little as an arm goes out, so the point is found on it as it will stand
     const probe = solve(body, act, n.sec), v = viewOf(probe);
     const reach = n.reach.map((q) => { const j = probe.joints.graspers[Math.min(q.by, probe.joints.graspers.length - 1)]; return { by: q.by, k: q.k, ...(q.ear ? { ear: q.ear } : {}), ...(q.long ? { long: q.long } : {}), to: fromPicture(((q.at.x - n.a.x) * n.a.face) / px, (n.a.y - q.at.y) / px, v, j.root[0] * 0.5) }; });

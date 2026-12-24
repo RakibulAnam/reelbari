@@ -123,6 +123,24 @@ export function shownOf(t: SceneTimeline): Shown[] {
 }
 const usedOf = (v: Shown["v"], cands: readonly Cand[]): Used | null => { const c = cands.find((x) => x.id === v.setup); return c ? { c, side: v.yaw < 0 ? -1 : 1, ...(v.frame[0] ? { subject: v.frame[0] } : {}), x: {} } : null; };
 
+/** broken data never stops a reel: any part of the reel, its staging, its ledger or its plan may be rubbish */
+async function nonsense(ok: (y: boolean, x: string) => void): Promise<void> {
+  const J: unknown[] = [undefined, null, 7, "x", [], {}, [null], NaN, -1, true], warn = console.warn; let r = 5; const rnd = () => (r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const spoil = <T,>(o: T, n: number): T => { const c = structuredClone(o); for (let k = 0; k < n; k++) { let x = c as Record<string, unknown>; for (let d = 0; d < 9; d++) { const ks = Object.keys(x); if (!ks.length) break; const y = ks[Math.floor(rnd() * ks.length)]; if (x[y] && typeof x[y] === "object" && rnd() > 0.3) x = x[y] as Record<string, unknown>; else { x[y] = J[Math.floor(rnd() * J.length)]; break; } } } return c; };
+  const run = <T,>(w: string, f: () => T, good: (x: T) => boolean) => { let y = false, e = ""; try { y = good(f()); } catch (x) { e = String(x).slice(0, 160); } ok(y, `nonsense: ${w} ${e || "gave something wrong"}`); };
+  console.warn = () => undefined;
+  try {
+    for (const s of SCRIPTS.slice(0, 6)) {
+      const { t, staging, plan } = await planOf(s, "clay"), { ledger } = await staged(s), p = DIRECTORS.clay, saved = savedOf(t, staging, plan), moments = (x: unknown) => Array.isArray(x) && x.every((m) => m.t0 >= 0 && m.t1 <= 1 && m.t1 >= m.t0);
+      for (let k = 0; k < 40; k++) { const st = spoil(staging, 3), t2 = spoil(t, 2), l = spoil(ledger, 2); run("moments", () => momentsOf(t2, st, l), moments); if (k % 5) continue;
+        run("a plan", () => shoot(t, st, { profile: p, ledger: l, seed: 1 }), (x) => x.shots.length === (Array.isArray(st.shots) ? st.shots.length : 0) && x.shots.every((q) => q.cam.length > 0)); const broken = { ...saved, staging: spoil(saved.staging, 3) } as SceneTimeline; run("new lengths", () => retimeShots(broken), (x) => !!x); }
+      for (const j of J as never[]) { run("a ledger", () => momentsOf(t, staging, j), moments); run("a staging", () => momentsOf(t, j, ledger), moments); run("hints", () => momentsOf(t, staging, ledger, j ?? undefined), moments); run("a reel", () => momentsOf(j, staging, ledger), moments); }
+      // a very long scene has no more keys than a saved shot can hold, and each still belongs to its part
+      const far = { ...t, scenes: t.scenes.map((x) => ({ ...x, durationSec: 40 })) } as SceneTimeline; run("a long scene", () => shoot(far, staging, { profile: p, ledger, seed: 1 }), (x) => x.shots.every((q) => q.cam.length <= 12 && (q.told ?? []).length <= 10));
+    }
+  } finally { console.warn = warn; }
+}
+
 async function main(): Promise<void> {
   const [only, onlyStyle] = process.argv.slice(2), bad: string[] = [], say = (x: string) => bad.push(x); let checks = 0; const ok = (y: boolean, x: string) => { checks++; if (!y) say(x); };
   // before anything is planned: each director can show every purpose in two ways at least
@@ -132,6 +150,7 @@ async function main(): Promise<void> {
     for (const [what, sh] of [["sizes", p.sizes], ["angles", p.angles], ["moves", p.moves], ["joins", p.joins]] as const) { const sum = Object.values(sh).reduce((a: number, b) => a + (b ?? 0), 0); ok(Math.abs(sum - 100) <= 2, `${id}: ${what} add up to ${sum}`); }
     for (const x of Object.keys(p.moves)) ok(!p.never.includes(x), `${id}: moves with ${x}, which he never does`); }
   ok(new Set(SETUPS.map((s) => s.id)).size === SETUPS.length, "two set-ups with one id");
+  if (!only) await nonsense(ok);
   console.log("style            set-ups/30s  shown/30s  alike   plain  own   move    worst script");
   for (const id of STYLES.filter((x) => !onlyStyle || x === onlyStyle)) {
     const p = DIRECTORS[id], cands = candidatesOf(p), flat = isFlat(p.projection), sums = { cuts: 0, alike: 0, keys: 0, plain: 0, sec: 0, shown: 0, own: 0, move: 0 }; let least = Infinity, worst = ""; const sizes: Record<string, number> = {}, angles: Record<string, number> = {};

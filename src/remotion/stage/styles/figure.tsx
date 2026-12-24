@@ -3,7 +3,7 @@ import type { Acting, Body, Frame, Mark, P2, P3, Part, Piece, Recipe, View } fro
 import type { ActorNow } from "../play";
 import type { ActorDraw } from "../rig";
 import { actingFor } from "./figure/acting";
-import { bodyOf, faceMarks, groupsOf, project, recipeOf, solve, unitPx, viewOf } from "./figure/late"; // the neutral pen is on every page, the recipe core is not
+import { bodyOf, faceMarks, groupsOf, project, recipeOf, recipesOf, solve, stepped, unitPx, viewOf } from "./figure/late"; // the neutral pen is on every page, the recipe core is not
 import { melt, soft, straight } from "./figure/melt";
 
 /**
@@ -77,6 +77,8 @@ export type FigNow = {
   worn?: { key: string; joint: "head" | "neck" | "hand" | "shoulder"; node: (r: number) => React.ReactNode }[];
   /** a head is never turned further than this from the viewer, however far the body turns (degrees): a style whose faces only work in three-quarter view */
   headYaw?: number;
+  /** a page of its own: head, trunk and legs each turned their own way, degrees (common.tsx ArtStyle.turn; kantha: 90, 20, 80). They stay joined at the neck and the hip */
+  turn?: { head: number; trunk: number; legs: number };
   /** an acting of one's own instead of the actor's (sheets) */
   acting?: Acting;
 };
@@ -109,28 +111,67 @@ export type Fig = {
   eyes: P2[]; mouth: P2;
   box: { x0: number; y0: number; x1: number; y1: number };
   at: (p: P3) => P2;
+  /** the same for a point of one group, where a page turns the parts of a body their own way (FigNow.turn) */
+  atOf: (group: string, p: P3) => P2;
 };
+/** the outlines of a body in one stand, without its face and what it holds */
+type Drawn = { groups: FigGroup[]; box: Fig["box"] };
 
 const KINDS: [RegExp, FigGroup["kind"]][] = [[/^torso/, "torso"], [/^head/, "head"], [/^arm/, "arm"], [/^leg/, "leg"], [/^skirt/, "skirt"], [/^(?:back|barrel)/, "back"], [/^(?:tail|pony|trunk)/, "tail"], [/^wing/, "wing"], [/^held/, "held"]];
 const within = (l: readonly P2[], x: number, y: number): boolean => { let s = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) s = !s; } return s; };
 /** is this point inside a shape (its lines, even-odd) */
 export const inShape = (ls: readonly (readonly P2[])[], x: number, y: number): boolean => ls.reduce((s, l) => (within(l, x, y) ? !s : s), false);
 
-/** somebody drawn without a stage (a sheet, a picker): their recipe in the pose they were given */
-export const alone = (d: ActorDraw): FigNow => ({ recipe: recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });
+/** somebody drawn without a stage (a sheet, a picker): their recipe in the pose they were given. With the reel's style and `gen` they have the body they have in the reel */
+export const alone = (d: ActorDraw, reel?: { template?: string; gen?: 1 | 2 }): FigNow => ({ recipe: reel?.gen === 2 ? castOf(d.char, reel) : recipeOf(d.char), sec: d.frame / 30, talk: d.talk, blink: d.blink, a: { who: d.char.id, x: 0, y: 0, scale: 1, face: 1, pose: d.pose, mood: d.mood, held: null, look: d.look, moveT: 1, walking: false, spot: "" } as unknown as FigNow["a"] });
+/** (the cast is kept by its list: one list for each person) */
+const lists = new WeakMap<object, ActorDraw["char"][]>();
+const castOf = (c: ActorDraw["char"], reel: { template?: string; gen?: 1 | 2 }): Recipe => { let l = lists.get(c); if (!l) lists.set(c, (l = [c])); return recipesOf({ characters: l, template: reel.template, gen: reel.gen } as Parameters<typeof recipesOf>[0]).get(c.id) ?? recipeOf(c); };
 
-const recent = new Map<string, Fig>();
-/** The groups of one actor at one moment. Never throws on a recipe that was read by readRecipe. */
+const recent = new Map<string, Fig>(), shapes = new Map<string, Drawn>();
+/** what has been worked out and what was kept, for a measurement (scripts) */
+export const figureWork = { asked: 0, kept: 0, reused: 0, built: 0, /** lumps taken from before, lumps outlined anew */ lumps: 0, melted: 0 };
+/** begin with nothing kept (a check that the pictures are the same without it) */
+export const forget = () => { recent.clear(); shapes.clear(); lumps.clear(); };
+/** one lump of a body (an arm, the head) as it was last drawn: while an arm goes up, the trunk is not drawn again */
+const lumps = new Map<string, Pick<FigGroup, "line" | "d" | "regions">>();
+/** the points of a lump as one number, to a third of a px (two seeds, so that two lumps never pass for one) */
+const printOf = (g: { pieces: Piece[] }, px: number): string => { let a = 17, b = 7919; for (const p of g.pieces) { a = (Math.imul(a, 31) + (p.behind ? 5 : 3)) | 0; for (const q of p.polys) { b = (Math.imul(b, 37) + q.length) | 0; for (const [x, y] of q) { const u = Math.round(x * px * 3), v = Math.round(y * px * 3); a = (Math.imul(a, 31) + u) | 0; a = (Math.imul(a, 31) + v) | 0; b = (Math.imul(b ^ u, 16777619) + v) | 0; } } } return `${a},${b}`; };
+/**
+ * A pose as a drawing holds it: whole degrees and small steps, and what sways by itself goes on in every fourth frame. A slow lean is
+ * then a few drawings and not one for every frame. A walk and a run stay as smooth as they are told.
+ */
+const HELD = 4 / 30;
+function settled(act: Acting): Acting {
+  const to = (v: unknown, n: number): unknown => (typeof v === "number" ? Math.round(v / n) * n : Array.isArray(v) ? v.map((q) => to(q, n)) : v), all = <T extends object>(o: T | undefined, n: (key: string) => number): T | undefined => o && (Object.fromEntries(Object.entries(o).map(([k, v]) => [k, to(v, n(k))])) as T), deg = (p?: Acting["pose"]) => all(p, () => 1) as Acting["pose"];
+  const life = act.life && { ...all(act.life, (k) => (/^(?:x|z|dip)$/.test(k) ? 0.004 : /^(?:roll|turn|side)$/.test(k) ? 1 : 0.02)), ...(act.life.strike ? { strike: { ...act.life.strike, from: deg(act.life.strike.from), to: deg(act.life.strike.to), k: to(act.life.strike.k, 0.04) } } : {}) };
+  return { ...act, pose: act.pose && ({ ...deg(act.pose), ...(act.pose.finger === undefined ? {} : { finger: act.pose.finger }) } as Acting["pose"]), ...(life ? { life: life as Acting["life"] } : {}), ...(act.reach ? { reach: act.reach.map((q) => ({ ...q, to: to(q.to, 0.004) as P3, k: to(q.k ?? 1, 0.04) as number })) } : {}), ...(act.lookAt ? { lookAt: act.lookAt.map((v) => Math.round(v)) as P3 } : {}) };
+}
+const keep = <T,>(m: Map<string, T>, k: string, v: T, most: number): T => { if (m.size >= most) m.delete(m.keys().next().value!); m.set(k, v); return v; };
+/** numbers finer than anyone sees do not make another drawing */
+const fine = (_: string, v: unknown) => (typeof v === "number" ? Math.round(v * 500) / 500 : v);
+/**
+ * The groups of one actor at one moment. Never throws on a recipe that was read by readRecipe.
+ *
+ * A figure seen by a planned camera is drawn ONCE per pose and kept: the way it is turned goes in steps (recipe/view.ts stepped), its
+ * size is the one the set-up began with (stage.tsx `k`), and as long as its bones stand where they stood the outlines are the same
+ * ones, however the mouth and the eyes go. A creep or a push never works a figure out again; a step, a cut and an arc do.
+ */
 export function figureAt(n: FigNow): Fig {
   if (n.only) { const f = figureAt({ ...n, only: undefined }); return { ...f, shadow: null, groups: f.groups.filter((g) => g.name === n.only) }; }
-  const body = bodyOf(n.recipe), px = unitPx(n.a, body), act = n.acting ?? actingFor(n, body, px);
-  const key = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(2)}|${n.sec.toFixed(3)}|${n.held ? 1 : 0}|${n.worn?.length ?? 0}${n.stain ? "s" : ""}${n.headYaw ?? ""}|${JSON.stringify(act)}`, had = recent.get(key);
+  const body = bodyOf(n.recipe), px = unitPx(n.a, body), act0 = n.acting ?? actingFor(n, body, px), seen = (act0 as { seen?: View }).seen, held = !!seen && !act0.walk && !n.a.ride, act = held ? settled(act0) : act0; figureWork.asked++;
+  if (held) n = { ...n, sec: Math.floor(n.sec / HELD + 1e-6) * HELD };
+  const key = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(2)}|${n.sec.toFixed(3)}|${n.held ? 1 : 0}|${n.worn?.length ?? 0}${n.stain ? "s" : ""}${n.headYaw ?? ""}${n.turn ? JSON.stringify(n.turn) : ""}|${seen ? JSON.stringify({ ...act, seen: stepped(seen) }, fine) : JSON.stringify(act)}`, had = recent.get(key);
   // the drawing is the same; what is in the hand moves by itself
-  if (had) return n.held || n.worn?.length ? { ...had, groups: dress(had.groups, n, had) } : had;
-  const fig = build(n, body, px, act, key);
-  if (recent.size > 40) recent.delete(recent.keys().next().value!);
-  recent.set(key, fig);
-  return fig;
+  if (had) { figureWork.kept++; return n.held || n.worn?.length ? { ...had, groups: dress(had.groups, n, had) } : had; }
+  return keep(recent, key, build(n, body, px, act, key), 40);
+}
+/** where every bone stands and how it is seen, as a word: the outlines of a body are the same whenever this is */
+function standing(f: Frame, v: View, body: Body, px: number, n: FigNow): string {
+  let s = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(1)}|${v.yaw}|${v.pitch}|${v.lens?.map((q) => q.toFixed(3)) ?? ""}|${f.post}${f.kneels ?? ""}${[...f.hidden].join()}|${n.turn ? JSON.stringify(n.turn) : ""}`;
+  // half a stage px of a grown-up: nobody sees less
+  for (const id in f.bones) { const b = f.bones[id]; s += `|${b.p.map((q) => Math.round(q * 1000)).join()}`; for (const q of [b.x, b.y, b.z]) s += `,${q.map((w) => Math.round(w * 100)).join()}`; }
+  return s;
 }
 
 /** a phone at an ear lies along the cheek, from the ear down to the mouth, whichever way the wrist is turned */
@@ -183,19 +224,30 @@ function dress(groups: FigGroup[], n: FigNow, fig: Look & Pick<Fig, "px">): FigG
 /** hair, beards and fur run together softly; a hat's brim and a shoe keep their corners */
 const softness = (p: Part) => (p.what === "hair" || p.what === "beard" ? 0.022 : p.what === "limb" || p.what === "body" || p.what === "sleeve" || p.what === "leg-cloth" || p.what === "garment" ? 0.012 : 0.006);
 function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig {
-  const frame = solve(body, act, n.sec), view = viewOf(frame), H = body.H, turned = n.headYaw !== undefined && view.yaw > n.headYaw + 1 && body.form === "upright" && !body.head.onBody && !view.pitch, hv: View = turned ? { ...view, yaw: n.headYaw! } : view, all1 = groupsOf(frame, view), peeps = n.a.spot?.endsWith(".mouth") && body.form !== "upright";
+  const frame = solve(body, act, n.sec), view0 = viewOf(frame), H = body.H, up = body.form === "upright" && !body.head.onBody, parts = n.turn && up ? n.turn : null, view: View = parts ? { ...view0, yaw: parts.trunk } : view0, peeps = n.a.spot?.endsWith(".mouth") && body.form !== "upright";
+  const turned = !parts && n.headYaw !== undefined && view.yaw > n.headYaw + 1 && up && !view.real, hv: View = turned ? { ...view, yaw: n.headYaw! } : parts ? { ...view, yaw: parts.head } : view, lv: View = parts ? { ...view, yaw: parts.legs } : view;
+  // the head as it looks from less far round, on the spot where the turned one was; legs turned their own way stay under the hip
+  const off = (p: P3, v: View): P2 => { if (v === view) return [0, 0]; const a = project(p, view), b = project(p, v); return [a.x - b.x, a.y - b.y]; }, [sx, sy] = off(parts ? (frame.bones.n0 ?? frame.bones.head).p : frame.bones.head.p, hv), [lx, ly] = off(frame.bones.s0.p, lv);
+  const below = (name: string) => /^(?:leg|skirt)/.test(name), atHead = (p: P3): P2 => { const q = project(p, hv); return [(q.x + sx) * px, (q.y + sy) * px]; };
+  const at = (p: P3): P2 => { const q = project(p, view); return [q.x * px, q.y * px]; }, atLegs = (p: P3): P2 => { const q = project(p, lv); return [(q.x + lx) * px, (q.y + ly) * px]; }, atOf = (name: string, p: P3): P2 => (parts && name === "head" ? atHead(p) : parts && below(name) ? atLegs(p) : at(p));
+  const sk = view.real ? standing(frame, view, body, px, n) : "", kept = sk ? shapes.get(sk) : undefined; if (kept) figureWork.reused++; else figureWork.built++;
+  const shape = kept ?? outlines(); if (sk && !kept) keep(shapes, sk, shape, 60);
+  const box = shape.box, groups: FigGroup[] = shape.groups.map((g) => ({ ...g, marks: [] })), torso = groups.find((g) => g.name === "torso");
+  function outlines(): Drawn {
+  const all1 = groupsOf(frame, view), moved = (g: ReturnType<typeof groupsOf>[number], x0: number, y0: number) => ({ ...g, pieces: g.pieces.map((p) => ({ ...p, polys: p.polys.map((q) => q.map(([x, y]) => [x + x0, y + y0] as P2)) })) });
+  const swap = (l: typeof all1, v: View, is: (name: string) => boolean, x: number, y: number) => { const o = groupsOf(frame, v); return l.map((g) => { const h = is(g.name) ? o.find((q) => q.name === g.name) : undefined; return h ? moved(h, x, y) : g; }); };
+  const all2 = turned || parts ? swap(all1, hv, (q) => q === "head", sx, sy) : all1, all0 = parts ? swap(all2, lv, below, lx, ly) : all2;
   // looking out of something: the rest of a long body is down inside it, not out at the back
-  const hp0 = project(frame.bones.head.p, view), hp1 = project(frame.bones.head.p, hv), sx = hp0.x - hp1.x, sy = hp0.y - hp1.y;
-  // the head as it looks from less far round, on the spot where the turned one was
-  const all0 = turned ? (() => { const h = groupsOf(frame, hv).find((g) => g.name === "head"); return h ? all1.map((g) => (g.name === "head" ? { ...h, pieces: h.pieces.map((p) => ({ ...p, polys: p.polys.map((q) => q.map(([x, y]) => [x + sx, y + sy] as P2)) })) } : g)) : all1; })() : all1;
   const raw = peeps ? all0.filter((g) => (frame.post === "sit" ? !/^(?:tail|skirt|leg[2-9])/.test(g.name) : /^(?:head|held|arm)/.test(g.name))) : all0;
-  const atHead = (p: P3): P2 => { const q = project(p, hv); return [(q.x + sx) * px, (q.y + sy) * px]; };
-  const at = (p: P3): P2 => { const q = project(p, view); return [q.x * px, q.y * px]; };
   const cell = Math.max(3.4, Math.min(6, H * px * 0.0105));
   const big = (q: P2[][]) => q.map((l) => l.map(([x, y]) => [x * px, y * px] as P2));
   const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const groups: FigGroup[] = raw.map((g) => {
     const kind = KINDS.find(([re]) => re.test(g.name))?.[1] ?? "other";
+    const grainOf = (part: Part): Region["grain"] => { const s = part.shape, bone = frame.bones[s.kind === "loft" ? s.rings[0].bone : s.bone], o = bone ? atOf(g.name, bone.p) : ([0, 0] as P2), t = bone ? atOf(g.name, [bone.p[0] + bone.y[0], bone.p[1] + bone.y[1], bone.p[2] + bone.y[2]]) : ([0, -1] as P2); return { x: o[0], y: o[1], rot: (Math.atan2(t[0] - o[0], -(t[1] - o[1])) * 180) / Math.PI }; };
+    const lk = sk ? `${body.key}|${g.name}|${px.toFixed(1)}|${printOf(g, px)}` : "", same0 = lk ? lumps.get(lk) : undefined;
+    if (same0) { figureWork.lumps++; for (const l of same0.line) for (const [x, y] of l) { if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y; } return { name: g.name, kind, ...same0, regions: same0.regions.map((r) => ({ ...r, grain: grainOf(r.part) })), ink: same0.line.map((pts) => ({ pts, closed: true })), inkD: "", marks: [], held: [], worn: [], joint: null }; }
+    figureWork.melted++;
     // runs of one colour of one thing
     const runs = new Map<string, { p: Piece; polys: P2[][] }>();
     for (const p of g.pieces) {
@@ -212,21 +264,23 @@ function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig
       const size = Math.max(x1 - x0, y1 - y0), mark = r.p.part.what === "mark", one = r.polys.length === 1, small = size < cell * 5;
       const same = runs.size === 1; // the whole lump is one thing: its line is the outline
       const l = same ? line : mark || one ? r.polys : melt(r.polys, { blend: softness(r.p.part) * H * px, cell: small ? 2.4 : cell });
-      const s = r.p.part.shape, bone = frame.bones[s.kind === "loft" ? s.rings[0].bone : s.bone], o = bone ? at(bone.p) : ([0, 0] as P2), t = bone ? at([bone.p[0] + bone.y[0], bone.p[1] + bone.y[1], bone.p[2] + bone.y[2]]) : ([0, -1] as P2);
-      return { key: k, part: r.p.part, color: r.p.part.color, behind: !!r.p.behind, mark, line: l, d: l.map((q) => (mark || (one && q.length < 7) ? straight(q) : soft(q))).join(""), grain: { x: o[0], y: o[1], rot: (Math.atan2(t[0] - o[0], -(t[1] - o[1])) * 180) / Math.PI }, size };
+      return { key: k, part: r.p.part, color: r.p.part.color, behind: !!r.p.behind, mark, line: l, d: l.map((q) => (mark || (one && q.length < 7) ? straight(q) : soft(q))).join(""), grain: grainOf(r.p.part), size };
     });
-    return { name: g.name, kind, line, d: line.map((q) => soft(q)).join(""), ink: line.map((pts) => ({ pts, closed: true })), inkD: "", regions, marks: [], held: [], worn: [], joint: null };
+    const d = line.map((q) => soft(q)).join(""); if (lk) keep(lumps, lk, { line, d, regions }, 400);
+    return { name: g.name, kind, line, d, ink: line.map((pts) => ({ pts, closed: true })), inkD: "", regions, marks: [], held: [], worn: [], joint: null };
   });
   const torso = groups.find((g) => g.name === "torso"), skirt = groups.find((g) => g.name === "skirt"), order = (g?: FigGroup) => (g ? groups.indexOf(g) : -1);
   // where a limb grows out of the trunk its line stays open
   for (const g of groups) {
     const limb = frame.limbs.find((q) => q.limb.id === g.name); let root: P2 | null = null, R = 0;
-    if (limb) { root = at(limb.points[0]); R = limb.limb.r0 * px * (g.kind === "leg" ? 1.9 : 1.75); }
+    if (limb) { root = atOf(g.name, limb.points[0]); R = limb.limb.r0 * px * (g.kind === "leg" ? 1.9 : 1.75); }
     else if (g.kind === "head" && !body.head.onBody) { const nk = frame.bones.n0?.p ?? frame.bones.head.p; root = at(nk); R = Math.max(body.neck.r, 0.02) * px * 1.7; }
     if (root && torso && torso !== g) {
       const host = [torso, ...(skirt && order(skirt) < order(g) ? [skirt] : [])].filter((h) => order(h) < order(g)); if (host.length) g.joint = { x: root[0], y: root[1], r: R }; if (host.length) g.ink = g.ink.flatMap((l) => openAt(l.pts, (p) => Math.hypot(p[0] - root![0], p[1] - root![1]) < R && host.some((h) => inShape(h.line, p[0], p[1]))));
     }
     g.inkD = g.ink.map((l) => soft(l.pts, l.closed)).join("");
+  }
+  return { groups, box };
   }
   // the face
   const face = groups.find((g) => g.name === (body.head.onBody ? "torso" : "head")), eyes: P2[] = []; let mouth: P2 | null = null;
@@ -240,13 +294,13 @@ function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig
   const fin = (act.pose?.finger ?? 0), a0 = frame.limbs.find((q) => q.limb.use === "arm"), onto = a0 && groups.find((g) => g.name === a0.limb.id);
   if (fin > 0.55 && a0 && onto && !act.hold?.length) { const e = at(frame.joints.graspers[0].at), p = at(a0.points[a0.points.length - 2]), l = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1, w = Math.max(5, a0.limb.end * px * 0.36); onto.finger = { x: e[0], y: e[1], rot: (Math.atan2((e[0] - p[0]) / l, -(e[1] - p[1]) / l) * 180) / Math.PI * 0.6, l: a0.limb.end * px * 2.5 * fin, w, color: onto.regions.find((q) => q.part.what === "hand")?.color ?? n.recipe.colors.skin }; }
   if (n.stain && torso) { /* on the chest, over the arms at rest, and broad: seen from the front, from the side and in a picture of the face */ const c = project(frame.joints.contacts.belly.at, view), n0 = frame.bones.n0?.p, top = n0 ? project(n0, view) : c, G = body.girth(0.6), r = Math.max(18, G.rx * px * 0.56), k = 0.52; torso.stain = { x: (c.x * 0.72 * (1 - k) + (top.x * 0.55 + c.x * 0.4) * k) * px, y: Math.max((c.y * (1 - k) + top.y * k) * px, top.y * px + r * 0.8), r }; }
-  const hp = at(frame.bones.head.p), up = at([frame.bones.head.p[0] + frame.bones.head.y[0], frame.bones.head.p[1] + frame.bones.head.y[1], frame.bones.head.p[2] + frame.bones.head.y[2]]);
-  const head = { x: hp[0], y: hp[1], r: Math.max(body.head.h, body.head.rx) * px, rot: (Math.atan2(up[0] - hp[0], -(up[1] - hp[1])) * 180) / Math.PI };
-  const low = [...frame.joints.feet.map((q) => at(q.at)), ...(frame.post === "ground" || frame.post === "lie" ? [[box.x0 * 0.8, 0] as P2, [box.x1 * 0.8, 0] as P2] : [])], xs = low.filter((p) => p[1] > -0.12 * H * px).map((p) => p[0]);
+  const hp = atOf("head", frame.bones.head.p), top0 = atOf("head", [frame.bones.head.p[0] + frame.bones.head.y[0], frame.bones.head.p[1] + frame.bones.head.y[1], frame.bones.head.p[2] + frame.bones.head.y[2]]);
+  const head = { x: hp[0], y: hp[1], r: Math.max(body.head.h, body.head.rx) * px, rot: (Math.atan2(top0[0] - hp[0], -(top0[1] - hp[1])) * 180) / Math.PI };
+  const low = [...frame.joints.feet.map((q) => atOf("leg0", q.at)), ...(frame.post === "ground" || frame.post === "lie" ? [[box.x0 * 0.8, 0] as P2, [box.x1 * 0.8, 0] as P2] : [])], xs = low.filter((p) => p[1] > -0.12 * H * px).map((p) => p[0]);
   const wide = body.girth(0.3).rx * px, mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : (box.x0 + box.x1) / 2, rx = Math.max(wide * 1.25, xs.length ? (Math.max(...xs) - Math.min(...xs)) / 2 + wide * 0.7 : (box.x1 - box.x0) * 0.4);
   const shadow = act.lift || n.a.lift || frame.post === "ride" || (frame.post === "sit" && frame.settle > 0.5) || body.form === "fish" ? null : { x: mid, y: 0, rx, ry: Math.min(rx * 0.2, 24) };
   const look = { head, at, frame, view, px };
-  return { key, px, body, frame, view, groups: dress(groups, n, look), shadow, head, eyes, mouth: mouth ?? [head.x, head.y + head.r * 0.4], box, at };
+  return { key, px, body, frame, view, groups: dress(groups, n, look), shadow, head, eyes, mouth: mouth ?? [head.x, head.y + head.r * 0.4], box, at, atOf };
 }
 /** a closed line without the points that `drop` names: what is left, in open pieces */
 function openAt(l: P2[], drop: (p: P2) => boolean): { pts: P2[]; closed: boolean }[] {

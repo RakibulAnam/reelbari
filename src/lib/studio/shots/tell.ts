@@ -46,9 +46,11 @@ export function tell(m: readonly Moment[], p: DirectorProfile, seconds: readonly
     const parts: Moment[] = [], put = (o: Partial<Moment>, a: number, b: number) => parts.push({ ...x, ...o, id: parts.length ? `${x.id}${"bcdefgh"[parts.length - 1]}` : x.id, t0: r3(x.t0 + a / sec), t1: r3(x.t0 + b / sec), newPlace: x.newPlace && !parts.length, must: x.must && (!parts.length || !!o.must) });
     let at = 0;
     // something else comes before the person: a light, a shadow, a shoe, the empty room. Not longer than he may keep them from us
-    const lead = told[0] ?? "person", hide = Math.min(T.delay.max, d * Math.min(0.5, T.delay.share)), left = isEmpty(lead) ? HIDDEN * sec - (gone.get(x.scene) ?? 0) : 9, room = Math.min(left, first ? Math.min(1.3, Math.max(0.9, d * 0.5)) : hide);
+    const lead = told[0] ?? "person", hide = Math.min(T.delay.max, d * Math.min(0.5, T.delay.share)), left = isEmpty(lead) ? HIDDEN * Math.min(1, T.delay.share * 2) * sec - (gone.get(x.scene) ?? 0) : 9, room = Math.min(left, first ? Math.min(1.3, Math.max(0.85, Math.min(d * 0.5, 0.45 + T.delay.max / 2))) : hide);
+    // (in the hook something new comes within 1.3 s; who likes to keep us waiting takes all of it, who does not cuts sooner)
     // (what stands in for them for the whole moment is in `shows`; a light or an empty place alone never carries it to the end)
-    if (lead !== "person" && d - room >= 0.85 && room >= 0.7 && (first || x.purpose !== "talk") && x.purpose !== "close-out") { if (isEmpty(lead)) gone.set(x.scene, (gone.get(x.scene) ?? 0) + room); put({ by: lead, must: x.must && T.shows.includes(lead) }, 0, room); at = room; }
+    // (a patient director does not take a short moment apart: then the person has all of it)
+    if (lead !== "person" && d - room >= (first ? 0.85 : Math.max(0.85, Math.min(1.5, plan.min * 0.8))) && room >= 0.7 && (first || x.purpose !== "talk") && x.purpose !== "close-out") { if (isEmpty(lead)) gone.set(x.scene, (gone.get(x.scene) ?? 0) + room); put({ by: lead, must: x.must && T.shows.includes(lead) }, 0, room); at = room; }
     const rest = told.filter((c) => c !== lead), by: Carrier = at ? rest.find((c) => !isEmpty(c) && T.shows.includes(c)) ?? "person" : !isEmpty(lead) && T.shows.includes(lead) && (x.purpose === "listen" || x.purpose === "thing" || x.purpose === "result" || x.purpose === "turn" || d < 1.5) ? lead : "person";
     const long = d - at, seq = x.purpose === "talk" ? turns.talk : x.purpose === "ride" ? turns.ride : x.purpose === "deed" || x.purpose === "crowd" ? turns.deed : null;
     const want = x.purpose === "talk" && temperOf(x) === "comic" ? p.talk : plan.seconds, change = Math.max(plan.change, 1), most = Math.max(want, change), fit = Math.max(1, Math.min(4, Math.round(long / most)));
@@ -69,16 +71,16 @@ export function tell(m: readonly Moment[], p: DirectorProfile, seconds: readonly
 /** Seconds by which each director cuts before (minus) or after the moment something new begins: one runs into it, one waits until it is over. Nobody else's rhythm is his. */
 const LEAN: Record<DirectorProfile["cutOn"], number> = { stroke: -0.85, hit: -0.55, word: -0.25, beat: 0.05, movement: 0.42, pose: 0.65, light: 0.95 };
 function leaned(l: Moment[], p: DirectorProfile, seconds: readonly number[]): Moment[] {
-  for (let k = 1; k < l.length; k++) { const a = l[k - 1], b = l[k], sec = seconds[b.scene] ?? 4; if (a.scene !== b.scene || isStrict(a) || isStrict(b)) continue;
+  for (let k = 1; k < l.length; k++) { const a = l[k - 1], b = l[k], sec = seconds[b.scene] ?? 4; if (a.scene !== b.scene || isStrict(a) || isStrict(b) || b.purpose === "close-out" && isEmpty(b.by)) continue; // (the empty end has its own time: ending)
     const at = Math.max(a.t0 + 0.95 / sec, Math.min(b.t1 - 0.95 / sec, isEmpty(a.by) ? Math.max(b.t0, a.t0 + HIDDEN) : 1, b.t0 + LEAN[p.cutOn] / sec)); if (at > a.t0 + 0.9 / sec && at < b.t1 - 0.9 / sec) a.t1 = b.t0 = r3(at); }
   return l;
 }
 /** the last second: the people, and then, when there is time, what he lets us keep (the light, the empty place, a border, a note) */
 function ending(l: Moment[], p: DirectorProfile, seconds: readonly number[]): Moment[] {
-  const m = l.at(-1), by = p.telling.reveal["close-out"]?.[0]; if (!m || m.purpose !== "close-out" || !by || by === "person") return l; const sec = seconds[m.scene] ?? 4, d = (m.t1 - m.t0) * sec;
+  const m = l.at(-1), T = p.telling.delay, by = p.telling.reveal["close-out"]?.[0]; if (!m || m.purpose !== "close-out" || !by || by === "person") return l; const sec = seconds[m.scene] ?? 4, d = (m.t1 - m.t0) * sec;
   if (!isEmpty(by)) { m.by = by; return l; } if (d < 2.2) { const b = l.at(-2); if (!b || b.scene !== m.scene || isStrict(b) || (b.t1 - b.t0) * sec < 1.9) return l; }
-  // the light goes and the place stays empty only after the last word
-  const mid = r3(1 - 1.05 / sec), before = d < 2.2 ? [] : [{ ...m, t1: mid, by: "person" as const, purpose: "talk" as const }]; if (d < 2.2) l.at(-2)!.t1 = mid; return [...l.slice(0, -1), ...before, { ...m, id: `${m.id}y`, t0: mid, by }];
+  // the light goes and the place stays empty only after the last word; who hides more leaves it longer
+  const mid = r3(1 - Math.max(0.95, Math.min(1.35, T.share * 2.6)) / sec), before = d < 2.2 ? [] : [{ ...m, t1: mid, by: "person" as const, purpose: "talk" as const }]; if (d < 2.2) l.at(-2)!.t1 = mid; return [...l.slice(0, -1), ...before, { ...m, id: `${m.id}y`, t0: mid, by }];
 }
 /** how soon he comes near a thing that has just changed hands: only who counts hands, things or drawings among what he shows */
 function shown(l: readonly Moment[], p: DirectorProfile, seconds: readonly number[]): Moment[] {

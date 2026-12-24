@@ -1,6 +1,6 @@
 import React from "react";
 import type { SceneTimeline, Thing } from "../../../schema";
-import { bodyOf, unitPx } from "./late";
+import { bodyOf, unitPx, type SeenActor } from "./late";
 import { FLOOR, BASE } from "../../catalog";
 import type { ActorNow, Play } from "../../play";
 import { heldItem, type ActorDraw, type Held } from "../../rig";
@@ -33,13 +33,22 @@ function inOwnRoom(pl: Play, a: ActorNow, a0: ActorNow, body: ReturnType<typeof 
   return { ...a.pose, armN: held(a.pose.armN), armF: held(a.pose.armF) };
 }
 
+/**
+ * The same person at the size the set-up began with: the camera's move then only grows the group they are drawn in (`k`), and the
+ * drawing itself is the one of the frame before (figure.tsx figureAt).
+ */
+function atStart(now: FigNow, k: number): FigNow {
+  if (Math.abs(k - 1) < 1e-4) return now; const a = now.a, by = <T extends { x: number; y: number }>(p: T): T => ({ ...p, x: a.x + (p.x - a.x) / k, y: a.y + (p.y - a.y) / k }), seen = (a as SeenActor).seen;
+  return { ...now, a: { ...a, scale: a.scale / k, ...(a.thingPx ? { thingPx: a.thingPx / k } : {}), ...(seen ? { seen: { ...seen, k: seen.k / k } } : {}) } as ActorNow, ...(now.floorPx ? { floorPx: now.floorPx / k } : {}), ...(now.reach ? { reach: now.reach.map((q) => ({ ...q, at: by(q.at), ...(q.beside ? { beside: by(q.beside) } : {}) })) } : {}), ...(now.held ? { held: { ...now.held, size: now.held.size / k, node: <g transform={`scale(${(1 / k).toFixed(4)})`}>{now.held.node}</g> } } : {}) };
+}
+
 /** the hand somebody is reaching out with, where it really is: that is the hand another one takes hold of */
 function workingHand(t: SceneTimeline, pl: Play, a: ActorNow): { x: number; y: number } | null {
   const q = pl.touch?.[a.who], r = recipeFor(t, a.who); if (!q || (q.k ?? 0) < 0.3 || q.part === "foot" || !r || !a.at) return null;
   const [id, part] = (q.target ?? "").split("."), o = id === "self" ? a : pl.actors.find((x) => x.who === id), to = (o && part ? partAt(o, part) : null) ?? q.at, body = bodyOf(r), arm = body.limbs.find((l) => l.use === "arm"), long = (arm ? arm.seg.reduce((s, v) => s + v, 0) : 0.3) * unitPx(a, body) * 1.1;
   const s = { x: a.x + a.at.chest.x, y: a.y + a.at.chest.y }, k = Math.min(1, long / Math.max(1, Math.hypot(to.x - s.x, to.y - s.y))); return { x: s.x + (to.x - s.x) * k, y: s.y + (to.y - s.y) * k };
 }
-export function figNow(t: SceneTimeline, pl: Play, a0: ActorNow, d: ActorDraw, o: { blink: boolean; talk: number; bound: number; on: boolean; scale: number; draw: FigDraw }): { now: FigNow; y: number } | null {
+export function figNow(t: SceneTimeline, pl: Play, a0: ActorNow, d: ActorDraw, o: { blink: boolean; talk: number; bound: number; on: boolean; scale: number; draw: FigDraw }): { now: FigNow; y: number; /** draw it this many times as big (a camera that comes nearer) */ k: number } | null {
   const own = recipeFor(t, a0.who); if (!own) return null; const recipe = unladen(a0, own);
   const fps = t.fps || 30, a = raised({ ...a0, pose: d.pose, look: d.look, scale: o.scale }, o.on && o.bound > 0.5 && !a0.ride), body = bodyOf(recipe), px = unitPx(a, body), H = body.H * px; if (o.bound < 0.5) a.pose = inOwnRoom(pl, a, a0, body, px);
   // what is in the hand
@@ -103,5 +112,7 @@ export function figNow(t: SceneTimeline, pl: Play, a0: ActorNow, d: ActorDraw, o
   if (mic && held && a0.at && body.form === "upright" && !a.ride && !hug && o.bound < 0.5 && !reach.some((q) => q.by === 0)) reach.push({ by: 0, at: { x: a.x + a0.at.head.x + a.face * a0.at.r * 1.25, y: a.y + a0.at.head.y + a0.at.r * 1.7 }, k: 1, long: 1.5 });
   const stain = a0.worn?.some((w) => w.kind === "stain"), worn = a0.worn?.filter((w) => w.kind !== "stain").map((w) => ({ key: w.kind, joint: ({ head: "head", neck: "neck", haN: "hand", chest: "shoulder" } as const)[wornPlace(w, 1).joint], node: (r: number) => { const q = wornPlace(w, r); return <g transform={`translate(${q.dx.toFixed(1)} ${q.dy.toFixed(1)})`}>{o.draw.worn(w.thing, w.kind, q.px)}</g>; } }));
   const below = a.pose.hip < 100 && !a.ride ? Math.min(Math.max(0, GROUND - a.y), 0.26 * px) : undefined;
-  return { now: { recipe, a, talk: o.talk, blink: o.blink, sec: pl.g / fps, ...(far1 ? { by: 1 as const } : {}), floorPx: below && below > 30 ? below : undefined, reach, held, worn, stain }, y: a.y };
+  // (somebody who walks is drawn anew in every frame anyway)
+  const seen = (a as SeenActor).seen, k = seen?.k0 && !a.walking && !a.ride ? seen.k / seen.k0 : 1;
+  return { k, now: atStart({ recipe, a, talk: o.talk, blink: o.blink, sec: pl.g / fps, ...(far1 ? { by: 1 as const } : {}), floorPx: below && below > 30 ? below : undefined, reach, held, worn, stain }, k), y: a.y };
 }

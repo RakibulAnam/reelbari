@@ -7,7 +7,7 @@ export const profile: DirectorProfile = {
   projection: "lens",
   sizes: { est: 15, wide: 38, two: 8, full: 12, medium: 14, close: 5, insert: 8 },
   angles: { high: 36, front: 14, three: 20, low: 26, top: 4 },
-  idioms: { hook: [["empty-corner", 0.9]], place: [["corner-watcher", 0.8], ["long-lane", 0.6]], talk: [["depth-shoulder", 0.7], ["corner-watcher", 0.5], ["two-high", 0.6]], listen: [["depth-shoulder", 0.6]], deed: [["kerb-eye", 0.7]], turn: [["fog-door", 0.7]], thing: [["big-small-thing", 0.8], ["two-high", 0.7]], contact: [["two-high", 0.8]], ride: [["ride-mount", 0.7]], look: [["wide-through", 0.6]] },
+  idioms: { hook: [["empty-corner", 0.9]], place: [["corner-watcher", 0.8], ["long-lane", 0.6]], talk: [["depth-shoulder", 0.7], ["corner-watcher", 0.5], ["two-high", 0.6]], listen: [["depth-shoulder", 0.6]], deed: [["kerb-eye", 0.7]], turn: [["fog-door", 0.7], ["kerb-eye", 0.9]], thing: [["big-small-thing", 0.8], ["two-high", 0.7]], contact: [["two-high", 0.8]], ride: [["ride-mount", 0.7]], look: [["wide-through", 0.6]] },
   never: ["crash", "dissolve", "glitch", "iris", "page", "two-low", "whip", "clay_pass", "clay_squash", "clay_turntable", "comic_impact", "comic_panels", "doodle_fold", "doodle_rubout", "doodle_tear", "doodle_turn", "hose_iris", "hose_pass", "kantha_pullthread", "kantha_sewover", "kantha_turncloth", "kantha_unroll", "light_lampdown", "light_match"],
   lens: { normal: 44, tender: 34, power: 56, warpMax: 1.4 },
   moves: { hold: 66, track: 14, pull: 6, arc: 4, crane: 4, mount: 6 },

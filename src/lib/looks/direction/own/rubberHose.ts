@@ -1,5 +1,84 @@
-// STUB: proposes nothing of its own; `proposals` and then the style write it
-import type { StyleOwn } from "../types";
+import { beatIn, beatMap, beatsIn } from "../../../../remotion/stage/beatmap";
+import { eyeOf, row, sheet, touching, unitsOf, type FlatPic, type Put } from "./flat";
+import { close, during, has, hasThing, hook, mid, only, people, plainTalk, styleOwn, type Pic, type Sc } from "./kit";
 
-/** what only rubberHose knows: see StyleOwn */
-export const own: StyleOwn = { propose: () => ({ proposals: [], ticks: [] }), plan: () => undefined };
+/**
+ * The bandleader in the stalls. ONE tempo for the whole reel; the joke happens INSIDE an unbroken picture, eight beats long
+ * (set-up, again, freeze, hit, hold, the look at us), and the view hardly ever moves. Low, high, top, near and far without a
+ * lens: giant boots at our nose, a stair of three storeys, a plate seen from above with hats on it, a head that is blown up
+ * like a balloon, a hole of light in black.
+ *
+ *   { beat: { T: 15, perBar: 4, from: 3 }, bounce: 1, pics: [{ t: 0, d: 0.6, id: "eight-beat-gag", eye: "level", lay: "stage", turn: 0, put: [...],
+ *     gag: { what: "long-arm", who: "tom", at: { set: 0, again: 4, freeze: 5, hit: 6, look: 7 } } }] }
+ */
+export type HosePic = FlatPic & {
+  lay: "stage" | "drum" | "seesaw" | "ladder" | "hole" | "plate" | "boots" | "balloon" | "bow" | "band";
+  /** how fast the ground turns under them, radians a second */ turn: number;
+  /** a row of beats counted from the picture's first beat; what: the thing that happens on the hit */ gag?: { what: "long-arm" | "door-swells" | "hat-jumps" | "sun-looks" | "houses-hop" | "dust-ball" | "wrong-shoe" | "echo" | "goalpost-ducks" | "knees-knock" | "stage-hook"; who?: string; at: Partial<Record<"set" | "again" | "freeze" | "hit" | "look", number>> };
+  /** the round hole of light: middle and radius, px; it follows this many beats late */ hole?: [number, number, number]; late?: number; /** who tips the seesaw */ up?: string;
+  /** the wave: a wall that tiptoes away or comes. plain: a real disaster has no face and no fingers */ wall?: { does: "tiptoe" | "returns" | "drips"; plain?: true };
+};
+/** beat.from: which beat of the reel is the first in this shot, and `lead` frames until it; bounce 0..1: how much everybody bobs; faces: things may have faces */
+export type Hose = { beat: { T: number; perBar: number; from: number; lead: number }; bounce: number; faces?: true; pics: HosePic[] };
+
+const L = 90, R = 990, FOOT = 1420;
+const GAGS = ["hat-jumps", "sun-looks", "door-swells", "echo", "wrong-shoe"] as const;
+function gagOf(s: Sc, p: Pic): HosePic["gag"] {
+  const T = beatMap(s.c.t).T, n = Math.floor((p.d * s.frames) / T); if (s.grave || n < 4) return undefined;
+  // as many of the eight beats as there is time for; the hit and the look never go
+  const at = n >= 8 ? { set: 0, again: 4, freeze: 5, hit: 6, look: 7 } : n >= 6 ? { set: 0, freeze: 3, hit: 4, look: 5 } : { set: 0, hit: 2, look: 3 }, act = (s.f.shot.actions ?? []).some((a) => a.t >= p.t && a.t < p.t + p.d && a.to);
+  const what = s.is === "chase" ? "houses-hop" : s.is === "fight" ? "dust-ball" : s.is === "sport" ? "goalpost-ducks" : s.is === "fear" ? "knees-knock" : act && p.m?.to ? "long-arm" : s.ending && p.t + p.d > 0.99 ? "stage-hook" : GAGS[Math.floor(s.rnd(`gag|${p.id}`) * GAGS.length)];
+  return { what, ...(p.m?.who ? { who: p.m.who } : {}), at };
+}
+function picture(s: Sc, p: Pic): HosePic {
+  const eye = eyeOf(p), u = unitsOf(s, p), touch = touching(p), line = (o: Partial<Parameters<typeof row>[1]> = {}): Put[] => row(u, { l: L, r: R, y: FOOT, man: u.length > 2 ? 580 : 700, touch, most: 860, ...o }), gag = gagOf(s, p);
+  const base = { t: p.t, d: p.d, id: p.id, ...(p.n ? { n: p.n } : {}), eye, turn: 0 }, plain = s.real ? { plain: true as const } : {};
+  switch (p.id) {
+    case "funnel-chase": return p.n === 1 ? { ...base, eye: "high", lay: "ladder", turn: 0.4, put: row(u, { l: L, r: R, y: 1500, man: 250, most: 300 }).map((q, k) => ({ ...q, y: [1500, 1010, 520, 520][Math.min(3, k)] })), gag } : { ...base, lay: "drum", turn: 0.75, put: line({ man: 420, most: 520, gap: p.n ? 60 : 170, ...(p.n === 2 ? { y: 1500 } : {}) }), gag };
+    case "wall-of-water": return p.n === 0 ? { ...base, eye: "far", lay: "stage", put: line({ man: 460 }), wall: { does: s.stage === "before" ? "tiptoe" : "returns", ...plain } } : p.n === 1 ? { ...base, eye: "low", lay: "boots", put: line({ man: 230, most: 300, l: 520 }), wall: { does: "returns", ...plain } } : { ...base, eye: "high", lay: "drum", turn: 0.5, put: line({ man: 300, y: 900 }), wall: { does: "returns", ...plain } };
+    case "wrung-out": return { ...base, lay: "stage", put: line(), wall: { does: "drips", ...plain } };
+    case "climbing-stairs": return { ...base, eye: p.n ? "far" : "low", lay: "ladder", put: line({ y: [1500, 1010, 560][Math.min(2, p.n)], man: 300, most: 380 }), gag };
+    case "under-the-drum": return { ...base, lay: "drum", turn: -0.18, put: line({ y: [1240, 980, 1360][Math.min(2, p.n)], man: 460 }), gag };
+    case "seesaw-talk": return { ...base, lay: "seesaw", up: p.m?.who, put: line({ man: 760 }), gag };
+    case "balloon-face": case "eyes-in-the-dark": if (eye === "near") return { ...base, lay: "balloon", put: row(u.slice(0, 1), { l: L, r: R, y: 1380, man: 960, most: 960 }) }; return { ...base, lay: "hole", hole: [540, 900, 330], late: 1, put: line({ man: 520 }), gag };
+    case "hole-in-the-dark": return p.n ? { ...base, lay: "stage", put: line(), gag } : { ...base, lay: "hole", hole: [540, 980, 340], late: 1, put: line({ man: 520, y: 1250 }) };
+    case "prop-bow": if (p.v.by === "thing") return { ...base, eye: "near", lay: "bow", put: row(u, { l: 200, r: 880, y: 1300, man: 480, most: 560 }) }; break;
+    case "shoes-first": if (!p.n) return { ...base, eye: "low", lay: "boots", put: line({ man: 860, most: 1000 }) }; break;
+    case "everybody-band": return { ...base, lay: "band", put: line({ man: 560 }), gag };
+    case "iris-on-the-tail": return { ...base, lay: p.n ? "hole" : "stage", ...(p.n ? { hole: [540, 1180, s.grave ? 420 : 130] as [number, number, number] } : {}), put: line(), ...(p.n ? {} : { gag }) };
+  }
+  if (eye === "top") return { ...base, lay: "plate", put: plate(u) }; if (eye === "near" && p.v.by === "person") return { ...base, lay: "balloon", put: row(u.slice(0, 1), { l: L, r: R, y: 1380, man: 960, most: 960 }) };
+  if (eye === "low") return { ...base, lay: "boots", put: line({ man: 980, most: 1050 }) }; if (eye === "high") return { ...base, lay: "ladder", put: line({ y: 1500, man: 330 }) };
+  return { ...base, lay: s.f.moving ? "drum" : "stage", turn: s.f.moving ? 0.22 : 0, put: line({ man: p.v.share < 0.24 ? 470 : p.v.share >= 0.44 ? 860 : 700 }), gag };
+}
+/** a round plate from straight above, 860 px across: everybody a hat and two shoes on its rim */
+function plate(u: ReturnType<typeof unitsOf>): Put[] { return u.slice(0, 7).map((q, i, l) => { const a = Math.PI * (0.5 + (2 * i) / l.length); return { who: q.who, x: Math.round(540 + Math.cos(a) * 270), y: Math.round(900 + Math.sin(a) * 270), h: q.on.length ? 230 : 170, as: "hat" as const, ...(q.on.length ? { on: q.on } : {}) }; }); }
+
+const f = { yaw: 0 }, side = { yaw: 62 };
+export const own = styleOwn({
+  id: "rubberHose", projection: "drum", cutOn: "beat", lens: 22, face: 0.42,
+  // the band's own beats, on the frames of the whole reel; the first of a bar is the strong one
+  ticks: (s) => beatsIn(beatMap(s.c.t), s.first, s.frames).map((b) => ({ at: b.at / s.fps, kind: "beat" as const, strong: b.bar })),
+  pages: [
+    { id: "funnel-chase", on: (s, p) => s.is === "chase" && mid(s, p), love: 1, cells: [1, 3], looks: [{ ...side, share: 0.22, who: "all", move: { kind: "track", amount: 0.75 } }, { yaw: 0, pitch: 24, share: 0.14, who: "all" }, { yaw: -62, share: 0.24, who: "all", move: { kind: "track", amount: 0.75 } }] },
+    { id: "wall-of-water", on: (s, p) => s.is === "flood" && s.stage !== "after" && mid(s, p), love: 1, cells: [1, 3], looks: [{ ...f, share: 0.26, who: "all" }, { ...side, pitch: -14, share: 0.13, who: "all" }, { ...f, pitch: 20, share: 0.17, who: "all" }] },
+    { id: "wrung-out", on: (s, p) => s.is === "flood" && s.stage === "after" && mid(s, p), love: 0.7, looks: [{ ...f, share: 0.36, who: "ab" }, { ...side, share: 0.26, who: "all" }] },
+    { id: "climbing-stairs", on: during("space"), love: 0.9, looks: [{ ...f, pitch: -14, share: 0.24, who: "a" }, { ...side, share: 0.14, who: "all", move: { kind: "crane", amount: 1 } }, { ...f, pitch: 20, share: 0.2, who: "a" }] },
+    { id: "under-the-drum", on: during("water"), love: 0.9, looks: [{ ...side, share: 0.28, who: "ab", move: { kind: "track", amount: 0.18 } }, { ...f, share: 0.16, who: "all" }, { yaw: -62, share: 0.34, who: "a" }] },
+    { id: "goalpost-ducks", on: during("sport"), love: 0.9, looks: [{ ...f, share: 0.24, who: "all" }, { ...f, pitch: 75, share: 0.14, who: "all" }, { ...side, share: 0.32, who: "ab" }] },
+    { id: "eight-beat-round", on: during("fight"), love: 0.9, cells: [1, 3], hold: true, step: 2, looks: [{ ...f, share: 0.36, who: "ab" }] },
+    { id: "eyes-in-the-dark", on: (s, p) => s.is === "fear" && mid(s, p) && people(s, p) > 0, love: 0.8, looks: [{ ...f, share: 0.3, who: "a" }, { ...f, share: 1.2, who: "a" }] },
+    { id: "eight-beat-gag", on: (s, p) => mid(s, p) && !s.grave && s.is !== "chase" && !s.f.moving && has(p, "deed", "contact", "talk", "result"), love: 0.55, cells: [1, 3], hold: true, step: 2.4, looks: [{ ...f, share: 0.36, who: "ab" }] },
+    { id: "seesaw-talk", on: (s, p) => plainTalk(s, p) && people(s, p) > 1, love: 0.6, looks: [{ ...f, share: 0.42, who: "ab" }, { ...side, share: 0.3, who: "ab" }] },
+    { id: "turning-road", on: (s, p) => s.f.moving && s.is !== "chase" && mid(s, p), love: 0.7, looks: [{ ...side, share: 0.2, who: "all", move: { kind: "track", amount: 0.22 } }, { ...f, pitch: 75, share: 0.13, who: "all" }, { ...side, share: 0.34, who: "all" }] },
+    { id: "from-the-boots-up", on: (s, p) => mid(s, p) && has(p, "turn") && !s.f.moving && people(s, p) > 0, love: 0.6, looks: [{ ...f, pitch: -16, share: 0.46, who: "a" }, { ...f, share: 0.26, who: "ab" }] },
+    { id: "hats-on-a-plate", on: (s, p) => mid(s, p) && has(p, "place", "crowd") && !s.f.moving, love: 0.5, looks: [{ ...f, pitch: 75, share: 0.13, who: "all" }, { ...f, share: 0.36, who: "ab" }] },
+    { id: "curtain-stage", on: (s, p) => hook(s, p), love: 0.5, looks: [{ ...f, share: 0.22, who: "all" }, { ...side, share: 0.38, who: "a" }] },
+    { id: "prop-bow", on: (s, p) => hook(s, p) && hasThing(s, p), love: 0.65, looks: [{ ...f, share: 0.26, who: "th", by: "thing" }, { ...f, share: 0.36, who: "ab" }] },
+    { id: "shoes-first", on: (s, p) => hook(s, p) && only(p, "hook") && people(s, p) > 0, love: 0.6, looks: [{ ...f, pitch: -12, share: 0.44, who: "a" }, { ...f, share: 0.26, who: "ab" }] },
+    { id: "hole-in-the-dark", on: (s, p) => hook(s, p) && !s.f.moving, love: 0.6, looks: [{ ...f, share: 0.4, who: "a" }, { ...f, share: 0.24, who: "all" }] },
+    { id: "iris-on-the-tail", on: close, love: 0.65, looks: [{ ...f, share: 0.36, who: "ab" }, { ...f, share: 0.18, who: "a" }] },
+    { id: "everybody-band", on: (s, p) => close(s, p) && !s.grave, love: 0.6, looks: [{ ...f, share: 0.38, who: "ab" }, { ...side, share: 0.24, who: "all" }] },
+  ],
+  draw: (s, pics, had, keys) => { const m = beatMap(s.c.t), b = beatIn(m, s.first); return sheet<HosePic, Hose>(s, pics, had, keys, (p) => picture(s, p), () => ({ beat: { T: m.T, perBar: m.perBar, ...b }, bounce: s.real ? 0 : s.grave ? 0.25 : s.is === "fear" ? 0.1 : 1, ...(s.grave ? {} : { faces: true as const }) })); },
+});

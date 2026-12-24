@@ -1,16 +1,17 @@
-// STUB: the tables are here; perform.ts does not read them until `acting` makes it
+/** Seven ways of acting: the tables. manner/ways.ts turns them into a performance, stage/perform.ts lays it over the poses of a new reel. */
 import type { TemplateId } from "../../schema";
-import { manner as clay } from "./clay";
-import { manner as halftoneComic } from "./halftoneComic";
-import { manner as lightShadow } from "./lightShadow";
-import { manner as nakshiKantha } from "./nakshiKantha";
-import { manner as notebookDoodle } from "./notebookDoodle";
-import { manner as retro3d } from "./retro3d";
-import { manner as rubberHose } from "./rubberHose";
-import type { ActKind, Beat5, Manner } from "./types";
+import { manner as clay, signs as claySigns } from "./clay";
+import { manner as halftoneComic, signs as halftoneComicSigns } from "./halftoneComic";
+import { manner as lightShadow, signs as lightShadowSigns } from "./lightShadow";
+import { manner as nakshiKantha, signs as nakshiKanthaSigns } from "./nakshiKantha";
+import { manner as notebookDoodle, signs as notebookDoodleSigns } from "./notebookDoodle";
+import { manner as retro3d, signs as retro3dSigns } from "./retro3d";
+import { manner as rubberHose, signs as rubberHoseSigns } from "./rubberHose";
+import type { ActKind, Beat5, Manner, Signs } from "./types";
 
 export type * from "./types";
 export const MANNERS: Record<TemplateId, Manner> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle };
+export const SIGNS: Record<TemplateId, Signs> = { clay: claySigns, lightShadow: lightShadowSigns, nakshiKantha: nakshiKanthaSigns, rubberHose: rubberHoseSigns, halftoneComic: halftoneComicSigns, retro3d: retro3dSigns, notebookDoodle: notebookDoodleSigns };
 const beat: Beat5 = { wind: 4, go: 14, over: 0.09, hold: 38, settle: 10 };
 const KINDS: ActKind[] = ["gesture", "look", "walk", "run", "jump", "give", "take", "hit", "fall", "sit", "shock", "laugh", "cry"];
 /** what perform.ts does for everybody today (one stroke for all acts): for a style nobody knows */
