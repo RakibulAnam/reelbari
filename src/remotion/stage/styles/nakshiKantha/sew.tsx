@@ -1,5 +1,6 @@
 import React from "react";
 import type { P2 } from "../../../recipe";
+import { useQuality } from "../../quality";
 import { hsl, lum, num, parse, type Paint } from "../../restyle";
 import { CLOTH, FAR_INK, GOLD, INK, along, flatten, hexMix, jog, lie, sew, threadOf, type Grain, type Stitches, type Thread } from "./thread";
 
@@ -11,16 +12,22 @@ import { CLOTH, FAR_INK, GOLD, INK, along, flatten, hexMix, jog, lie, sew, threa
  */
 const none = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 /** the threads of one filled patch; `w` is how thick the thread is */
-export const Threads: React.FC<{ st: Stitches; t: Thread; w: number; plain?: boolean }> = ({ st, t, w, plain }) => (
-  <g {...none} strokeWidth={w}>
-    {st.map((d, i) => (d ? <path key={i} d={d} stroke={t.tints[i]} /> : null))}
-    {plain || !st[0] ? null : <path d={st[0]} stroke={t.shine} strokeWidth={w * 0.28} transform={`translate(${(-w * 0.12).toFixed(2)} ${(-w * 0.17).toFixed(2)})`} opacity={0.6} />}
-  </g>
-);
+export const Threads: React.FC<{ st: Stitches; t: Thread; w: number; plain?: boolean }> = ({ st, t, w, plain }) => {
+  // On a weak phone every stitch stays, but the light on it goes: that is the longest path of a patch, drawn a second time.
+  // What stands further off has two tints there, not three
+  const lite = useQuality().lite, by = lite && plain ? [st[0], st[1] + st[2]] : st;
+  return <g {...none} strokeWidth={w}>
+    {by.map((d, i) => (d ? <path key={i} d={d} stroke={t.tints[i]} /> : null))}
+    {plain || lite || !st[0] ? null : <path d={st[0]} stroke={t.shine} strokeWidth={w * 0.28} transform={`translate(${(-w * 0.12).toFixed(2)} ${(-w * 0.17).toFixed(2)})`} opacity={0.6} />}
+  </g>;
+};
+/** the shade under the stitches of a crowd's clothes: all of them once more, so a weak phone goes without */
+const Under: React.FC<{ d: string; w: number; by: string }> = ({ d, w, by }) => (useQuality().lite ? null : <path d={d} stroke="#2a1420" strokeWidth={w} opacity={0.24} transform={by} />);
 /** a dark back stitch over a faint line, so an outline holds together at the size of a phone */
-export const Outline: React.FC<{ under: string; d: string; w: number; color?: string; plain?: boolean }> = ({ under, d, w, color = INK, plain }) => (
-  <g {...none}><path d={under} stroke={color} strokeWidth={w * 0.62} opacity={0.5} /><path d={d} stroke={color} strokeWidth={w} />{plain ? null : <path d={d} stroke={hexMix(color, "#e9c9d8", 0.42)} strokeWidth={w * 0.22} transform={`translate(${(-w * 0.1).toFixed(2)} ${(-w * 0.18).toFixed(2)})`} opacity={0.8} />}</g>
-);
+export const Outline: React.FC<{ under: string; d: string; w: number; color?: string; plain?: boolean }> = ({ under, d, w, color = INK, plain }) => {
+  const lite = useQuality().lite;
+  return <g {...none}><path d={under} stroke={color} strokeWidth={w * 0.62} opacity={0.5} /><path d={d} stroke={color} strokeWidth={w} />{plain || lite ? null : <path d={d} stroke={hexMix(color, "#e9c9d8", 0.42)} strokeWidth={w * 0.22} transform={`translate(${(-w * 0.1).toFixed(2)} ${(-w * 0.18).toFixed(2)})`} opacity={0.8} />}</g>;
+};
 
 export type Depth = "far" | "mid" | "near";
 /** how the needlework is done at each distance: far things in thin pale thread, near ones thick and full */
@@ -66,7 +73,7 @@ export function sewShape(tag: string, p: Record<string, unknown>, depth: Depth, 
   // a colour only the browser knows (a crowd's clothes): its own cloth, with light and dark threads laid over it
   if (filled && String(p.fill).startsWith("var(")) {
     const st = least > 9 ? sew(rows, grainFor(box, "#7a5a9a", W, Ht), { gap: 7.4 / s, len: 17 / s, rest: 4 / s, seed: Math.round(box.w * 3) }) : null, line = stroke || p.stroke;
-    return keep(key, <g transform={G}><path d={d} fill={String(p.fill)} />{st ? <g {...none}><path d={st.join("")} stroke="#2a1420" strokeWidth={6.6 / s} opacity={0.24} transform={`translate(${n2(0.7 / s)} ${n2(1.5 / s)})`} /><path d={st[0] + st[2]} stroke={String(p.fill)} strokeWidth={5.4 / s} /><path d={st[1]} stroke="#fff6e2" strokeWidth={5.4 / s} opacity={0.3} /></g> : null}{line && line !== "none" ? <Outline under={d} d={polys.map((q) => along(q.line, q.closed, 11 / s, 3 / s)).join("")} w={3.4 / s} /> : null}</g>);
+    return keep(key, <g transform={G}><path d={d} fill={String(p.fill)} />{st ? <g {...none}><Under d={st.join("")} w={6.6 / s} by={`translate(${n2(0.7 / s)} ${n2(1.5 / s)})`} /><path d={st[0] + st[2]} stroke={String(p.fill)} strokeWidth={5.4 / s} /><path d={st[1]} stroke="#fff6e2" strokeWidth={5.4 / s} opacity={0.3} /></g> : null}{line && line !== "none" ? <Outline under={d} d={polys.map((q) => along(q.line, q.closed, 11 / s, 3 / s)).join("")} w={3.4 / s} /> : null}</g>);
   }
   if (light) { if (least < 60) return keep(key, null); const rings = [0.45, 0.7, 0.95].map((q) => along(ellipse(box.x, box.y, (box.w / 2) * q, (box.h / 2) * q), true, 15 / s, 17 / s)); return keep(key, <g transform={G} {...none}><path d={rings.join("")} stroke={GOLD} strokeWidth={4.4 / s} opacity={0.8} /></g>); }
   if (op < 0.6 && fill) fill = hexMix(fill, night ? "#2a3768" : CLOTH, 0.4);

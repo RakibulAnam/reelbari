@@ -43,8 +43,10 @@ const kept = new WeakMap<object, Map<string, number[]>>();
 /** the drawn frame for each frame of the shot */
 export function heldPicture(t: SceneTimeline, index: number, dur: number, q: Quality, into: TransitionPlan | null, out: TransitionPlan | null): number[] {
   let m = kept.get(t); if (!m) kept.set(t, (m = new Map())); const key = `${index}|${dur}|${q.picture}`, had = m.get(key); if (had) return had;
+  // where a road runs past, ten pictures a second are a stutter; people who act bear it
+  const hold = (t.staging?.shots[index] as Shot | undefined)?.travel ? Math.min(2, q.picture) : q.picture;
   const quick = quickIn(t, index, dur, into, out), cuts = new Set(((t.staging?.shots[index] as Shot | undefined)?.cam ?? []).map((k) => Math.max(0, Math.ceil(k.t * dur - 1e-6)))), all: number[] = [];
-  let base = 0; for (let f = 0; f < dur; f++) { const fast = quick.some(([a, b]) => f >= a && f < b); if (fast || cuts.has(f)) base = f; all.push(base + Math.floor((f - base) / q.picture) * q.picture); }
+  let base = 0; for (let f = 0; f < dur; f++) { const fast = quick.some(([a, b]) => f >= a && f < b); if (fast || cuts.has(f)) base = f; all.push(base + Math.floor((f - base) / hold) * hold); }
   m.set(key, all); return all;
 }
 /**

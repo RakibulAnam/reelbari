@@ -1,19 +1,21 @@
 {
  "clay": {
-  "tris": 80762
+  "tris": 80296
  },
- "retro3d": {},
+ "retro3d": {
+  "tris": 41810
+ },
  "lightShadow": {},
  "nakshiKantha": {
-  "nodes": 3746,
-  "kb": 870
+  "nodes": 4877,
+  "kb": 1094
  },
  "rubberHose": {},
  "halftoneComic": {
-  "kb": 511
+  "kb": 531
  },
  "notebookDoodle": {
-  "nodes": 1904,
-  "kb": 516
+  "nodes": 2228,
+  "kb": 548
  }
 }

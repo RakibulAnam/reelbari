@@ -22,6 +22,7 @@ import {
   FP_VERBS, FPLayerAt, TUTORIALS, VERBS, armOf, expandCloth, familyOf, fpFrame, planFp, planTutorial, povLook, readClothAction, readFpShot, readVerb,
   type FpFrame, type FpPlan, type FpScene,
 } from "../src/remotion/fp";
+import "../src/remotion/stage/styles"; // (a script loads the art styles itself; a page waits for loadStyle)
 import { CLOTH_SAMPLES, VERB_SAMPLES } from "../src/remotion/fp/samples";
 import { GOLDEN_FILE, stageGolden } from "./stage-golden";
 

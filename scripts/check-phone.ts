@@ -38,6 +38,8 @@ for (const kind of ["flat", "solid"] as const) {
 // ── which pictures are held ──
 for (const s of STYLES) {
   const t = read(s), full = picturesOf(t, null, qualityAt("flat", 0)), wrong: string[] = [];
+  // (a road that runs past at ten pictures a second is a stutter)
+  t.staging?.shots.forEach((shot: unknown, n: number) => { if ((shot as { travel?: unknown }).travel && heldPicture(t, n, 120, qualityAt("flat", 4), null, null).some((f, i) => i - f > 1)) wrong.push(`ride ${n} is held for three`); });
   if (!full.every((f, i) => f === i)) wrong.push("full quality holds something");
   for (const r of WORTH.flat.slice(1)) {
     const q = qualityAt("flat", r), p = picturesOf(t, null, q); let from = 0;
@@ -88,7 +90,7 @@ async function costs(): Promise<void> {
       for (const r of l.worth) {
         const w: Window[] = []; for (const range of [l.windows.busy, l.windows.cut, [250, 265] as [number, number]]) w.push(await lab.call("go", s, r, range));
         // (a held reel once drew a wrong, much cheaper picture: its later shots were cut off)
-        const now = w[2].svgNodes + w[2].calls; if (r === 0) ride = now; else if (r === l.worth.at(-1)) ok(`${s}: a held picture holds as much as the full one`, Math.abs(now - ride) < ride * (isThreeD(s) ? 0.5 : 0.05) + 2, { full: ride, held: now });
+        const now = w[2].svgNodes + w[2].calls; if (r === 0) ride = now; else if (r === l.worth.at(-1)) ok(`${s}: a held picture holds as much as the full one`, Math.abs(now - ride) < ride * (isThreeD(s) ? 0.5 : s === "nakshiKantha" ? 0.12 /* the sheen on the threads is left out on purpose */ : 0.05) + 2, { full: ride, held: now });
         const frames = w.reduce((n, q) => n + q.frames, 0), drawn = w.reduce((n, q) => n + q.drawn, 0), top = (k: "calls" | "tris" | "svgNodes" | "svgKb" | "canvasMpx") => Math.max(...w.map((q) => q[k])), units = (w.reduce((n, q) => n + q.mean * q.drawn, 0) / frames) / speed;
         const step = ORDER[isThreeD(s) ? "solid" : "flat"][r], wait = Math.max(...w.map((q) => q.max)) / speed;
         console.log(`${s.padEnd(15)}${String(step).padStart(3)}${String(r).padStart(5)}${units.toFixed(0).padStart(7)}${String(b.units).padStart(8)}${wait.toFixed(0).padStart(9)}${`${drawn}/${frames}`.padStart(7)}${top("calls").toFixed(0).padStart(8)}${top("tris").toFixed(0).padStart(11)}${top("svgNodes").toFixed(0).padStart(7)}${top("svgKb").toFixed(0).padStart(7)}${top("canvasMpx").toFixed(1).padStart(6)}`);

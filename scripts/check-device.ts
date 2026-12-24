@@ -51,7 +51,8 @@ async function main() {
     await send("Page.navigate", { url: `${BASE}/studio/${id}` });
     if (rung !== null) { await sleep(1500); await js(`localStorage.setItem(${JSON.stringify(`reelbari.step.${timeline.template}`)},JSON.stringify({rung:${rung},size:${rung === 4 ? 720 : 1080},at:Date.now(),ua:navigator.userAgent}))`); await send("Page.reload"); await sleep(1500); }
     const press = `document.querySelector('button[data-download]:not([disabled])')`;
-    for (let i = 0; i < 90 && !(await js(`!!${press}&&document.readyState==='complete'`)); i++) await sleep(1000);
+    // (a dev server that builds again while the page loads hands out half a file: the page is then opened once more)
+    for (let i = 0; i < 120 && !(await js(`!!${press}&&document.readyState==='complete'&&!/ChunkLoadError|Unhandled Runtime Error/.test(document.querySelector('nextjs-portal')?.shadowRoot?.textContent??document.body.innerText)`)); i++) { await sleep(1000); if (i % 30 === 29) await send("Page.reload"); }
     await sleep(3000);
     await js(`${press}.click()`);
     const t0 = Date.now();
@@ -81,7 +82,7 @@ async function main() {
     ok("H.264 with AAC sound", v.codec_name === "h264" && a?.codec_name === "aac");
     ok("picture and sound have the same length", Math.abs(Number(v.duration) - Number(a.duration)) < 0.12);
     // the pictures that were drawn, each on its frame: a held one simply stays longer
-    const { ladderOf } = await import("../src/lib/render/device/draw"), l = ladderOf({ timeline: timeline as never, watermark: false, appName: "", maxDurationSec: null }), kept = JSON.parse(String(await js(`localStorage.getItem(${JSON.stringify(`reelbari.step.${timeline.template}`)})`))) as { rung: number; size: number } | null;
+    const { ladderOf } = await import("../src/lib/render/device/draw"), /* (the app has recorded the voices since, and moved the cuts to the words) */ l = ladderOf({ timeline: (s.projects.find((x) => (x as { id: string }).id === id) as { timeline: never }).timeline, watermark: false, appName: "", maxDurationSec: null }), kept = JSON.parse(String(await js(`localStorage.getItem(${JSON.stringify(`reelbari.step.${timeline.template}`)})`))) as { rung: number; size: number } | null;
     ok("the step is remembered for this style", !!kept && (rung === null || kept.rung === rung), JSON.stringify(kept));
     if (kept) ok("the file holds the drawn pictures and no others", Math.abs(Number(v.nb_frames) - l.drawn[kept.rung]) <= 8, `${v.nb_frames} pictures for ${Math.round(l.seconds * 30)} frames, ${l.drawn[kept.rung]} expected and one more for a piece that begins in the middle of a held one`);
     ok("and lasts as long as the reel", Math.abs(Number(v.duration) - l.seconds) < 0.1, `${v.duration} of ${l.seconds} s`);

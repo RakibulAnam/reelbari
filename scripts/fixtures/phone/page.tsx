@@ -8,6 +8,8 @@ import type { SceneTimeline } from "@/remotion/schema";
 
 type Count = { calls: number; tris: number; svgs: number; svgNodes: number; svgKb: number; canvasMpx: number; bufMb: number; texMb: number; touched: number; built: number; melted: number; asked: number };
 const c: Count = { calls: 0, tris: 0, svgs: 0, svgNodes: 0, svgKb: 0, canvasMpx: 0, bufMb: 0, texMb: 0, touched: 0, built: 0, melted: 0, asked: 0 };
+/** the last drawings, as they were written out: where the weight of a style sits */
+const last: string[] = [];
 type Fn = (...a: never[]) => unknown;
 const before = (proto: object, name: string, f: (a: number[]) => void) => { const o = proto as Record<string, Fn>, was = o[name]; if (was) o[name] = function (this: unknown, ...a: never[]) { f(a as unknown as number[]); return was.apply(this, a); }; };
 {
@@ -20,7 +22,7 @@ const before = (proto: object, name: string, f: (a: number[]) => void) => { cons
   before(P, "texImage2D", (a) => { const s = a[5] as unknown as { width?: number; height?: number } | undefined, big = a.length >= 9, w = big ? a[3] : s?.width, h = big ? a[4] : s?.height; if (w && h && a[1] === 0) put(tex, (w * h * (px[a[2]] ?? 4)) / 1048576, "texMb"); });
   before(P, "renderbufferStorage", (a) => put(buf, (a[2] * a[3] * (px[a[1]] ?? 4)) / 1048576, "bufMb")); before(P, "renderbufferStorageMultisample", (a) => put(buf, (a[1] * a[3] * a[4] * (px[a[2]] ?? 4)) / 1048576, "bufMb"));
   before(P, "deleteTexture", drop("texMb")); before(P, "deleteRenderbuffer", drop("bufMb"));
-  const was = XMLSerializer.prototype.serializeToString; XMLSerializer.prototype.serializeToString = function (n) { const s = was.call(this, n); c.svgs++; c.svgKb += s.length / 1024; c.svgNodes += (n as Element).querySelectorAll?.("*").length ?? 0; return s; };
+  const was = XMLSerializer.prototype.serializeToString; XMLSerializer.prototype.serializeToString = function (n) { const s = was.call(this, n); c.svgs++; c.svgKb += s.length / 1024; last.unshift(s); last.length = Math.min(last.length, 4); c.svgNodes += (n as Element).querySelectorAll?.("*").length ?? 0; return s; };
   globalThis.OffscreenCanvas = new Proxy(OffscreenCanvas, { construct(t, a: [number, number]) { c.canvasMpx += (a[0] * a[1]) / 1e6; return new t(...a); } });
   new MutationObserver((l) => { for (const m of l) c.touched += m.type === "childList" ? m.addedNodes.length + m.removedNodes.length : 1; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 }
@@ -32,6 +34,7 @@ async function reelOf(id: string) { let r = reels.get(id); if (!r) reels.set(id,
 const sum = () => { let best = 1e9; for (let k = 0; k < 5; k++) { const t = performance.now(), a = new Float64Array(4096); let s = 0; for (let i = 0; i < 4e6; i++) { const x = i * 0.37; a[i & 4095] = Math.hypot(x - Math.floor(x), a[(i * 7) & 4095]); s += a[i & 4095]; } best = Math.min(best, performance.now() - t); (globalThis as { __s?: number }).__s = s; } return best / 42; };
 const lab = {
   sum,
+  drawings: () => last,
   ladder: async (id: string) => { const l = ladderOf(await reelOf(id)); return { ...l, frames: Math.round(l.seconds * 30) }; },
   /** draws a stretch of the reel; averages are per DRAWN picture, the first one left out */
   go: async (id: string, rung: number, range: [number, number], save = ""): Promise<Window> => {
