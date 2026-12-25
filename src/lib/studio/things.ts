@@ -13,6 +13,7 @@ import { kitCreatureOf } from "../../remotion/creature/stagewire";
 import { machineSize } from "../../remotion/prop/machines";
 import { pictureKindOf, readyMade } from "./details";
 import { madeFor, plainShape } from "../../remotion/prop/made";
+import { ACTS, kindNamed, namedWhole } from "../../remotion/prop/kinds";
 
 /**
  * The creature and prop designer (prompt in src/lib/director/creature.ts): anything alive that acts (a ghost,
@@ -46,6 +47,8 @@ const standInAlive = (t: Pick<Thing, "id" | "what" | "look">) => { const said = 
 const KNOWN: [RegExp, string][] = [[/foot.?ball|soccer|ফুটবল|\bball\b|বল/i, "football"], [/\bcans?\b|cola|coke|soda|ক্যান|কোলা/i, "cola-cans"], [/gift|prize|present|hamper|উপহার|পুরস্কার|গিফট/i, "gift-box"], [/\bpot\b|dekchi|handi|হাঁড়ি|ডেকচি|পাতিল/i, "cooking-pot"], [/fish|hilsa|ilish|ইলিশ|মাছ/i, "hilsa"], [/(?<!micro|mega|gramo|head|ear|tele|saxo|xylo)phone|mobile|(?<!মাইক্রো|টেলি|হেড|গ্রামো|মেগা)ফোন|মোবাইল/i, "phone"], [/\bbat\b|ব্যাট/i, "cricket-bat"], [/\bcup\b|\btea\b|cha\b|চা|কাপ/i, "tea-cup"]];
 function standInFor(t: Thing, accent: string): unknown {
   const made = readyMade(t); if (made) return made;
+  // (its own drawing in the library, by its full name; then the sort of thing it is; and only then something that is named alike)
+  const sort = kindNamed(t.what || t.id.replace(/-/g, " ")); if (sort) { const plain = plainShape(t.what || t.id.replace(/-/g, " "), accent); return (namedWhole(t.what || t.id.replace(/-/g, " ")) ? null : libraryThing(t, true)) ?? { ...t, height: t.height && t.height !== 1 && t.height !== 0.6 ? t.height : plain.height, motion: "still", parts: plain.parts }; }
   // (what it is, not what is on it: a school bag with a fish patch is a bag)
   const said = `${t.id} ${t.what}`, itself = `${t.id} ${t.what.split(/\s(?:with|holding|showing|under|for)\s/)[0]}`, hit = KNOWN.find(([re]) => re.test(itself)), ex = hit && PROP_EXAMPLES.find((e) => e.id === hit[1]);
   // not one of the hand-drawn examples: the prop library (a kettle, a hand fan, a rickshaw, different in every reel), else a parcel
@@ -69,6 +72,8 @@ export function libraryProp(t: Pick<Thing, "id" | "what">, exact = false): strin
   const said = (t.what || t.id.replace(/-/g, " ")).slice(0, 120);
   // (several of a thing, or one that floats or burns, is that thing: "floating cars")
   const one = nounsIn(said)[0]?.name ?? said.replace(/\b(?:tethers?|lifeline|mooring lines?|tow line)\b/i, "rope").replace(/\b[a-z]{3,}ing (?=[a-z])/gi, "").replace(/(?<=[a-z]{2}(?:[^s\s]))s\s*$/i, ""), m0 = matchProp(said), m = m0.how === "none" && /^[\x00-\x7f]+$/.test(said) ? matchProp(one) : m0;
+  // (both its words together are a sort of their own: a phone box is no box)
+  if (m.how !== "id" && m.how !== "name" && namedWhole(said)) return null;
   if (!m.id && !m.group || m.how === "word" && !ofHead(said, m)) {
     // ("a rope cargo net with a steel hook ring" is a net)
     const head = normWords(said).split(/\s(?:held|carried|on|in|inside|with|from|for|that|which|by|near|under|at|of|beside|behind|over|to|full|made|tied|lying|standing|hanging|being)\s/)[0].split(" ").pop()!, h = head === normWords(said) ? null : matchProp(head); return h && (h.how === "id" || h.how === "name" || h.how === "group") ? head : null;
@@ -111,11 +116,11 @@ function stateWords(said: string): string {
 /** the grey blob with eyes the repair desk gives a thing that came without a drawing (director/repair.ts): not a drawing */
 export const isBlank = (t: Pick<Thing, "parts">) => t.parts.length === 3 && t.parts[0].shape === "blob" && t.parts[0].color === "#9a9a9a" && t.parts[1].role === "eye" && t.parts[2].role === "eye";
 /** a car that comes, a vending machine that hums: it acts and is a thing all the same, so nobody designs a body with a face for it */
-export const isEngine = (t: Pick<Thing, "id" | "what" | "voice" | "creature"> & Partial<Pick<Thing, "feels">>): boolean => !t.voice && !t.feels && !t.creature && !kitCreatureThing(t as Thing) && !!(libraryProp(t, true) || madeFor(t.what || t.id));
+export const isEngine = (t: Pick<Thing, "id" | "what" | "voice" | "creature"> & Partial<Pick<Thing, "feels">>): boolean => !t.voice && !t.feels && !t.creature && !kitCreatureThing(t as Thing) && !!(libraryProp(t, true) || madeFor(t.what || t.id) || ACTS.has(kindNamed(t.what || t.id.replace(/-/g, " "))?.sort ?? "thing"));
 export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c81e"): Thing[] {
   things = things.map((t) => (isBlank(t) ? { ...t, parts: [] } : t));
   // (an object the hand-drawn examples know, a hilsa for the pot, stays an object; any other animal is a kit creature)
-  const objectWord = (t: Thing) => KNOWN.some(([re]) => re.test(`${t.id} ${t.what}`)) || !!readyMade(t);
+  const objectWord = (t: Thing) => KNOWN.some(([re]) => re.test(`${t.id} ${t.what}`)) || !!readyMade(t) || !!kindNamed(t.what || t.id.replace(/-/g, " "));
   return things.map((t) => (t.parts.length ? t : alive.has(t.id) || t.voice || t.creature ? kitCreatureThing(t)?.thing ?? ThingSchema.parse(/* (a car that comes, a machine that hums, is that machine, with no eyes) */ isEngine(t) ? standInFor(t, accent) : { ...t, parts: standInAlive(t) }) : (!objectWord(t) ? kitCreatureThing(t)?.thing : null) ?? ThingSchema.parse(standInFor(t, accent))));
 }
 
@@ -129,6 +134,7 @@ export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c
  */
 export function kitCreatureThing(th: Thing, seed = 0): { thing: Thing; solid: boolean } | null {
   try {
+    if (namedWhole(th.what || th.id.replace(/-/g, " "))) return null; // (a hot dog is no dog)
     const hit = kitCreatureOf({ id: th.id, what: th.what ?? "", look: th.look ?? null }, hash32(`${seed}|${th.id}`));
     if (!hit) return null;
     const parsed = ThingSchema.safeParse({ ...th, creature: th.creature ?? hit.creature, height: hit.height, motion: th.motion === "still" ? "walk" : th.motion, parts: th.parts.length ? th.parts : STAND_IN_CREATURE });

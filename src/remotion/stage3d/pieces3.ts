@@ -141,6 +141,7 @@ export function buildForm(b: Build, look: Look3, night: boolean): THREE.Group {
     const put = (g: THREE.BufferGeometry, up = 0) => m.add(g, col, x * k + Math.sin(rz) * up, y * k - Math.cos(rz) * up, Z, { rz });
     if (s.shape === "ball") put(look.shapes.ball(w / 2, h / 2, d / 2));
     else if (s.shape === "cone") put(look.shapes.cone(w / 2, h, d / 2, false), h / 2);
+    /* (as high as it is wide and thin: a wheel seen from its flat side, no can) */ else if (s.shape === "cyl" && !s.lie && Math.abs(w - h) < w * 0.25 && d < w * 0.45) m.add(look.shapes.cyl(w / 2, w / 2, d, 1, 1), col, x * k, y * k, Z - d / 2, { rx: Math.PI / 2 });
     else if (s.shape === "cyl") { if (s.lie) m.add(look.shapes.cyl(h / 2, h / 2, w, 1, d / Math.max(1e-3, h)), col, x * k + w / 2, y * k, Z, { rz: Math.PI / 2 + rz }); else put(look.shapes.cyl(w / 2, w / 2, h, 1, d / Math.max(1e-3, w)), h / 2); }
     else put(look.shapes.box(w, h, Math.max(d, 0.05)), h / 2);
     if (s.label) { const l = label(s.label, w * 0.9, h * 0.8, lum(col) > 0.55 ? "#2a2230" : "#fff6df"); l.position.set(x * k, y * k, Z + d / 2 + 0.03); l.rotation.z = rz; bench.put(l); }

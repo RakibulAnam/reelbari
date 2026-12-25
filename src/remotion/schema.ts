@@ -178,6 +178,8 @@ export const ThingPartSchema = z.object({
   taper: optNum(0.1, 3),
   /** line, arc, ring: the thickness of the stroke, in canvas units */
   thick: optNum(0.4, 30),
+  /** its own outline (a line's own way) in place of the shape's: x, y, x, y ... as shares of w and h round its middle, y downwards; `round: 1` = turned on a wheel */
+  pts: z.preprocess((v) => (Array.isArray(v) && v.length >= 4 && v.length % 2 === 0 && v.length <= 120 && v.every((q) => typeof q === "number" && Number.isFinite(q)) ? v.map((q: number) => Math.round(Math.max(-0.5, Math.min(0.5, q)) * 1000) / 1000) : undefined), z.array(z.number()).optional()),
   /** the second colour: of the pattern, of a cylinder's top */
   color2: nullish(hexOpt),
   pattern: z.preprocess((v) => (typeof v === "string" && v.trim().toLowerCase() !== "none" && (THING_PATTERNS as readonly string[]).includes(v.trim().toLowerCase()) ? v.trim().toLowerCase() : undefined), z.enum(THING_PATTERNS).optional()),

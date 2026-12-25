@@ -40,6 +40,7 @@ import { hash32 } from "../../remotion/stage/seed";
 import { addDetails } from "./details";
 import { beastOf, trueBodies } from "./beasts";
 import { designThings, kitCreatureThing, libraryProp, withStandIns } from "./things";
+import { namedWhole } from "../../remotion/prop/kinds";
 import { creaturePiecesOf, fightsAndSports, kit6Budget, reelPackOf, swarmsAndHerds, wildOffPieces } from "./kit6";
 import { W4, kit4Budget, shotKit4 } from "./kit4";
 import { shotKit2 } from "./kit2";
@@ -210,7 +211,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // Phase 4: a small object the script names that the prop library has (a hurricane lantern, a kolshi, a tin trunk)
     // is a library thing, not a built piece: drawn from the prop system with its own seed, states and sockets
     const fromLibrary = brief.places.flatMap((pl) => pl.pieces).filter((o, i, l) => !(story && formFor(o.id)) /* (what is carried on or in it is known there: forms.ts) */ && o.use === "decor" && o.size !== "large" && l.findIndex((x) => x.id === o.id) === i)
-      .filter((o) => !(story && OWN_PIECES[o.what]) && ![...(t0.things ?? []), ...held, ...knocked].some((x) => pieceId(x.id) === o.id) && !!libraryProp({ id: o.id, what: o.what }, true))
+      .filter((o) => !(story && OWN_PIECES[o.what]) && ![...(t0.things ?? []), ...held, ...knocked].some((x) => pieceId(x.id) === o.id) && (!!libraryProp({ id: o.id, what: o.what }, true) || namedWhole(o.what)))
       .map((o) => ThingSchema.parse({ id: o.id, what: o.what, motion: "still", parts: [] }));
     // Phase 6: an animal the script puts in a place (a cow tied to the post, a cat on the wall) is a kit creature
     // standing in the set, never a box-built piece

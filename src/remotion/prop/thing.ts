@@ -1,4 +1,5 @@
 import type { THING_PATTERNS, Thing, ThingPart } from "../schema";
+import { fits, movedBy, spanOf, thin, traceOf } from "./trace";
 import type { Prim, PropPlan } from "./types";
 
 /**
@@ -16,7 +17,7 @@ const at = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const inRange = (p: ThingPart): ThingPart => ({
   shape: p.shape, role: p.role, x: at(p.x, -20, 120), y: at(p.y, -20, 120), w: at(p.w, 0.5, 120), h: at(p.h, 0.5, 120), rot: at(p.rot, -180, 180), color: p.color.toLowerCase(), opacity: at(p.opacity, 0.1, 1),
   ...(p.sides !== undefined ? { sides: p.sides } : {}), ...(p.round !== undefined ? { round: p.round } : {}), ...(p.taper !== undefined ? { taper: p.taper } : {}), ...(p.thick !== undefined ? { thick: p.thick } : {}),
-  ...(p.color2 !== undefined ? { color2: p.color2.toLowerCase() } : {}), ...(p.pattern !== undefined ? { pattern: p.pattern, count: p.count } : {}), ...(p.text !== undefined ? { text: p.text.trim() || undefined } : {}),
+  ...(p.color2 !== undefined ? { color2: p.color2.toLowerCase() } : {}), ...(p.pattern !== undefined ? { pattern: p.pattern, count: p.count } : {}), ...(p.pts !== undefined ? { pts: p.pts.map((v) => Math.round(at(v, -0.5, 0.5) * 1000) / 1000) } : {}), ...(p.text !== undefined ? { text: p.text.trim() || undefined } : {}),
 });
 
 export function planToThing(plan: PropPlan, id?: string, opts: { height?: number } = {}): Thing {
@@ -33,6 +34,20 @@ export function planToThing(plan: PropPlan, id?: string, opts: { height?: number
       continue;
     }
     const h = p.hint;
+    if (p.role !== "shadow" && p.role !== "steam" && p.role !== "smoke" && !p.text && (p.op ?? 1) >= 0.15) {
+      // (drawn with an outline of its own: that outline, not the shape that comes nearest to it)
+      const color = (p.fill ?? p.stroke ?? "").slice(0, 7), way = /^#[0-9a-fA-F]{6}$/.test(color) ? (p.tf ? movedBy(p.tf, traceOf(p.d)) ?? [] : traceOf(p.d)).filter((t) => t.pts.length > 1 && t.pts.every((q) => q.every(Number.isFinite))) : [], own = p.fill ? way.filter((t) => t.pts.length > 2).sort((a, b) => { const x = spanOf(a.pts), y = spanOf(b.pts); return y.w * y.h - x.w * x.h; }).filter((t, i, l) => { /* (several leaves of one mark; one inside another is a hole) */ const a = spanOf(t.pts); return !l.slice(0, i).some((q) => { const b = spanOf(q.pts); return Math.abs(a.cx - b.cx) + a.w / 2 < b.w * 0.52 && Math.abs(a.cy - b.cy) + a.h / 2 < b.h * 0.52; }); }).slice(0, 8) : way.slice(0, 10);
+      if (own.length && !(h && own.length === 1 && way.length === 1 && !p.tf && fits(h, own[0]))) {
+        for (const t of own) {
+          const sp = spanOf(t.pts), thick = Math.max(0.4, Math.min(30, (p.sw ?? 3) * s)), w = Math.max(0.6, sp.w * s), hh = Math.max(0.6, sp.h * s); let e = Math.max(sp.w, sp.h) * 0.003, q = thin(t.pts, e); while (q.length > 56) q = thin(t.pts, (e *= 1.5));
+          if (p.fill ? w * hh < 1.2 : Math.max(w, hh) < 2) continue;
+          if (!p.fill) q = q.length > 1 ? q : t.pts;
+          if (p.fill) bySrc.set(p.d, parts.length);
+          parts.push({ role: ROLE[p.role ?? "body"] ?? (parts.length ? "detail" : "body"), x: X(sp.cx), y: Y(sp.cy), w, h: hh, rot: 0, color, opacity: Math.max(0.1, Math.min(1, p.op ?? 1)), shape: p.fill ? "poly" : "line", ...(p.fill ? { sides: 6, ...(h?.turned ? { round: 1 } : {}) } : { thick }), pts: q.flatMap(([a, b]) => [(a - sp.cx) / Math.max(1e-6, sp.w, 0.6 / s), (b - sp.cy) / Math.max(1e-6, sp.h, 0.6 / s)]), _area: p.fill ? w * hh : Math.max(w, hh) * thick * 2 } as (typeof parts)[number]);
+        }
+        continue;
+      }
+    }
     if (!h || p.role === "shadow" || p.role === "steam" || p.role === "smoke" || (p.op ?? 1) < 0.15) continue;
     const color = (p.fill ?? p.stroke ?? "").slice(0, 7);
     if (!/^#[0-9a-fA-F]{6}$/.test(color)) continue;

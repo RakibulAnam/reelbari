@@ -11,7 +11,7 @@ import { craftFor } from "../src/lib/director/craft";
 import { englishCraft } from "../src/lib/director/craft-en";
 import { createHash } from "node:crypto";
 import { SceneTimelineSchema, type SceneTimeline, type TemplateId } from "../src/remotion/schema";
-import { DOC_EXAMPLE_EN, docFormatRules } from "../src/lib/director/scriptdoc";
+import { DOC_EXAMPLE_EN, docFormatRules, toldAbout } from "../src/lib/director/scriptdoc";
 import { analysisPrompt, offlineAnalysis } from "../src/lib/director/analysis";
 import { speakNumbers } from "../src/lib/director/numbers";
 import { docFromLines } from "../src/lib/director/pasted";
@@ -30,6 +30,10 @@ const ok = (c: unknown, what: string) => { if (c) good++; else { failed++; conso
 const part = (name: string) => console.log(`-- ${name} (${good} ok so far)`);
 const BN = /[\u0980-\u09ff\u09f3]/;
 const HOME_ONLY = /\b(?:lungi|saree|sari|panjabi|kameez|salwar|gamcha|jilapi|rickshaw|taka|dhaka|bangladeshi?)\b/i;
+
+// ───────────── a line about somebody is told, not said by them ─────────────
+part("told about");
+for (const [t, n, w] of [["কৃষক কোদাল দিয়ে মাটি কোপায়।", "কৃষক", true], ["নীলার ভাই ফুল আনে।", "নীলা", true], ["আমি রহিম, আসেন ভাই।", "রহিম", false], ["আমার নাম মিনা।", "মিনা", false], ["ওই, রিমোট কই থুইছস?", "নানা", false], ["Emma opens the oven.", "Emma", true], ["Sam's boat drifts away.", "Sam", true], ["I'm Emma and I cook.", "Emma", false], ["The samosa is hot.", "Sam", false], ["Give me that!", "Sam", false]] as const) ok(toldAbout(t, n) === w, `told about ${n}: ${t}`);
 
 // ───────────── numbers ─────────────
 part("numbers");

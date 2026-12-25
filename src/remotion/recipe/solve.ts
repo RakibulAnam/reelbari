@@ -3,6 +3,7 @@ import { BASE, BASE_HIP, dimsOf, solveFig } from "../character/body/proportions"
 import type { Mood, Pose } from "../stage/rig";
 import { bodyOf, legsAt, type Body, type Limb } from "./body";
 import { ID, add, along, at, bend, clamp, cross, dist, dot, into, len, links, mix, mix3, moved, mul, rad, scaled, smooth, sub, turned, unit, way, wordsOf, type P3, type Xf } from "./math";
+import { BIRDS, kinOf } from "./kin";
 import type { Recipe } from "./schema";
 import { strike as strikeOf } from "../stage/strike";
 import { FREE_YAW, NONE, bendTo, boneWay, giveMore, handXf, heldIn, markAt, partOf, roundOf, signsOf, turning, within, type Aim, type Free, type Give, type HandSize, type Sign } from "./build/marks";
@@ -287,7 +288,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   }
   bones.head = headX;
   const muzzleAt = b.parts.find((q) => q.id === "muzzle");
-  if (muzzleAt) { const my = Math.min(r.face.nose.y * h, -0.12 * h); bones.muzzle = { p: at(headX, [0, my, b.front(0, my) * 0.72]), x: headX.x, y: headX.z, z: mul(headX.y, -1) }; }
+  if (muzzleAt) { const my = Math.min(r.face.nose.y * h, -0.12 * h); const dip = rad(kinOf(r)?.droop ?? 0), c = Math.cos(dip), s = Math.sin(dip); bones.muzzle = { p: at(headX, [0, my, b.front(0, my) * 0.72]), x: headX.x, y: add(mul(headX.z, c), mul(headX.y, -s)), z: add(mul(headX.y, -c), mul(headX.z, -s)) }; }
 
   // ───── legs ─────
   const spineOf = (l: Limb) => at(bones[l.bone] ?? bones.s0, l.at), touched: NonNullable<Frame["touched"]> = [];
@@ -626,10 +627,11 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
       let to = add(root, add(mul(out, total * 0.72), [wag * total, (high - 0.32) * total, 0]));
       // behind a broad back it swings out to the side, where it is seen
       if (up && !down) to = add(root, [-(g0.rx * 1.15 + total * 0.2) * clamp(total / Math.max(1e-6, g0.rx * 1.6)) + wag * total * 0.5, total * (0.16 + 0.05 * Math.sin(tt * 1.7 + seed)), -total * 0.36]);
+      const kin = kinOf(b.recipe), cock = b.form === "bird" ? BIRDS[b.recipe.kin]?.tail : undefined, sting = b.recipe.kin === "scorpion"; if (sting) to = add(root, [wag * total * 0.4, total * 0.62, total * 0.12]); if (cock) to = add(root, [wag * total, cock * total * 0.8, -total * 0.45]); if (kin) to = add(root, [(wag + 0.06) * total, kin.tail.up * total * 0.86, -kin.tail.out * total * 0.86]);
       const floor = l.r0; if (to[1] < floor) to = [to[0], floor, to[2]];
       if (down) to = [root[0] + total * 0.45 + wag * total * 0.3, floor, root[2] - total * 0.4];
       // on two legs it drops from the seat, sweeps out and turns up at the end
-      pts = links(root, to, N, l.seg[0], up && !down ? [0, -1, -0.4] : out, up && !down ? [-0.35, -1, -0.3] : [wag, 0.6, -0.2]); pts = pts.map((q) => [q[0], Math.max(q[1], l.r1), q[2]] as P3);
+      pts = links(root, to, N, l.seg[0], up && !down ? [0, -1, -0.4] : out, up && !down ? [-0.35, -1, -0.3] : sting ? [0, 0.2, -1] : cock ? [0, 0.7, -0.9] : kin ? [wag, kin.tail.up < 0 ? 0.35 : -0.5, -0.9] : [wag, 0.6, -0.2]); pts = pts.map((q) => [q[0], Math.max(q[1], l.r1), q[2]] as P3);
     }
     for (let k = 0; k < N; k++) bones[`${l.id}.${k}`] = along(pts[k], sub(pts[k + 1], pts[k]));
     bones[`${l.id}.e`] = along(pts[N], sub(pts[N], pts[N - 1])); limbsNow.push({ limb: l, points: pts });

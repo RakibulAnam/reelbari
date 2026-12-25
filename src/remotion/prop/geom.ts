@@ -99,7 +99,7 @@ export const line = (p: Pt[], color: string, sw: number, o: Opt & { smooth?: boo
 export function cyl(cx: number, y: number, wb: number, wt: number, h: number, fill: string, rim: string | null, o: Opt & { e?: number } = {}): Prim[] {
   const e = o.e ?? 0.13, eb = (wb / 2) * e * 1.4, et = (wt / 2) * e * 1.4;
   const d = `M${f(cx - wb / 2)} ${f(y - eb)}A${f(wb / 2)} ${f(eb)} 0 0 0 ${f(cx + wb / 2)} ${f(y - eb)}L${f(cx + wt / 2)} ${f(y - h)}A${f(wt / 2)} ${f(et)} 0 0 1 ${f(cx - wt / 2)} ${f(y - h)}Z`;
-  const out: Prim[] = [fillP(d, fill, { shape: "cylinder", cx, cy: y - h / 2, w: Math.max(wb, wt), h }, o)];
+  const out: Prim[] = [fillP(d, fill, { shape: "cylinder", cx, cy: y - h / 2, w: Math.max(wb, wt), h, turned: true }, o)];
   if (rim) out.push(fillP(ellD(cx, y - h, wt / 2, et), rim, { shape: "ellipse", cx, cy: y - h, w: wt, h: et * 2 }, { ...o, role: "detail" }));
   return out;
 }
@@ -115,7 +115,7 @@ export function lathe(cx: number, prof: Pt[], fill: string, o: Opt = {}): Prim {
   const left = [...prof].reverse().map(([hw, y]) => [cx - hw, y] as Pt);
   const d = `M${f(cx - prof[0][0])} ${f(prof[0][1])}` + smoothD(right, false) + smoothD(left, false) + "Z";
   const w = Math.max(...prof.map((p) => p[0])) * 2, y0 = Math.min(...prof.map((p) => p[1])), y1 = Math.max(...prof.map((p) => p[1]));
-  return fillP(d, fill, { shape: "ellipse", cx, cy: (y0 + y1) / 2, w, h: y1 - y0 }, o);
+  return fillP(d, fill, { shape: "ellipse", cx, cy: (y0 + y1) / 2, w, h: y1 - y0, turned: true }, o);
 }
 
 /** a half-ellipse: a bowl (down) under a rim line, or a dome (up) on a base line */

@@ -1,3 +1,4 @@
+import { wornKindOf } from "../../remotion/stage/worn";
 import { isLowWall } from "./stage/supports";
 import { WATERY } from "./stage/spots";
 import { partOf } from "./relations";
@@ -16,7 +17,7 @@ export const before = (a: Mark, b: Mark) => a.s < b.s || (a.s === b.s && a.k < b
 export const within = (m: Mark, a: Mark, b: Mark) => !before(m, a) && before(m, b);
 /** what is true at a moment */
 export const nowOf = <T>(l: readonly Span<T>[] | undefined, m: Mark): T | undefined => l?.find((x) => within(m, x.a, x.b))?.v ?? (l?.length && !before(m, l[l.length - 1].a) ? l[l.length - 1].v : undefined);
-const SLOT: [RegExp, HoldAt][] = [[/\bpocket|jacket|coat|shirt|bag\b/, "pocket"], [/\bback\b|shoulder/, "back"], [/\bneck\b/, "neck"], [/\beyes?\b|face|nose/, "eyes"], [/\bhead|hair\b/, "head"], [/\bmouth\b/, "mouth"], [/\b(?:hands|arms|lap)\b/, "hands"], [/\bhands?\b/, "hand"]];
+const SLOT: [RegExp, HoldAt][] = [/* (on a body: worn, or round it, and in no hand) */ [/\bbody\b/, "back"], [/\bpocket|jacket|coat|shirt|bag\b/, "pocket"], [/\bback\b|shoulder/, "back"], [/\bneck\b/, "neck"], [/\beyes?\b|face|nose/, "eyes"], [/\bhead|hair\b/, "head"], [/\bmouth\b/, "mouth"], [/\b(?:hands|arms|lap)\b/, "hands"], [/\bhands?\b/, "hand"]];
 /** nobody sits on a ladder as on a chair: they are up on its rungs */
 /** "on kader-back" is on Kader */
 const ONES = /-(?:back|shoulders?|lap|neck|head|arms?)$/;
@@ -150,7 +151,7 @@ export function play(rec0: Rec): Told {
         if (d.do === "give" && d.to && cast.has(d.to)) hold(thing, d.to, "hand", at);
         else if (d.do === "put" && !d.with && d.to && /^(?:foot|feet|head|mouth|hands?)$/.test(d.part ?? "") && /\b(?:into|in|onto|on|to|under)\b/.test(d.how ?? "")) { /* (a foot dipped into the bucket: the bucket stays) */ } else if (d.do === "put") { const q = d.to ? (cast.has(d.to) ? { hold: { who: d.to, at: hand } } : /jacket|pocket|coat|bag|shirt/.test(d.to) ? { hold: { who: d.who, at: "pocket" as const } } : { lie: { rel: "on" as const, of: GROUND.test(d.to) ? "ground" : d.to } }) : { lie: { rel: "on" as const, of: "ground" } }; if (q.hold) hold(thing, q.hold.who, q.hold.at, at); else lie(thing, q.lie!.rel, q.lie!.of, at); }
         else if (/^(?:drop|throw|kick|hit|shoot)$/.test(d.do) && !(/* (a stick that hits stays in the hand, a ball does not) */ d.do === "hit" && own?.who === d.who && d.to && (cast.has(d.to) || !/ball|puck|shuttle/.test(thing)))) lie(thing, d.do === "shoot" || d.to && !cast.has(d.to) && d.to !== thing ? "in" : "on", d.to && !cast.has(d.to) && d.to !== thing ? d.to : "ground", at);
-        else if (d.do === "wear") hold(thing, d.who, d.part === "back" ? "back" : /glass|specs|goggle|mask/.test(thing) ? "eyes" : "head", at);
+        else if (d.do === "wear") hold(thing, d.who, d.part === "back" ? "back" : /glass|specs|goggle|mask/.test(thing) ? "eyes" : /* (hay, a blanket, a sheet over somebody is on them, and nothing for the head or the hand) */ wornKindOf(thing.replace(/-/g, " ")) || /hat|cap|crown|turban|helmet|wreath|veil|hood|wig/.test(thing) ? "head" : "back", at);
         else if (d.do === "takeoff") hold(thing, d.who, "hand", at);
         else if (!/ride|row|drive/.test(d.do) && (d.with ? KEEPS.has(d.do) || GIVES.has(d.do) : GIVES.has(d.do) && d.do !== "reach") && !worn) hold(thing, d.who, d.do === "lift" && d.with && d.with !== d.to && !d.then?.[thing] ? "head" : hand, at);
       }

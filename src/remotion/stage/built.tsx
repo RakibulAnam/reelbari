@@ -69,6 +69,9 @@ function SolidView({ s, f, night }: { s: Solid; f: BuildFrame; night: boolean })
     }
     if (s.finish === "glass" && w > 50 && h > 50) kids.push(<path key="g" d={`M${n1(x0 + w * 0.18)} ${n1(y0 + h * 0.62)} L${n1(x0 + w * 0.5)} ${n1(y0 + h * 0.16)} M${n1(x0 + w * 0.42)} ${n1(y0 + h * 0.72)} L${n1(x0 + w * 0.62)} ${n1(y0 + h * 0.44)}`} stroke="#ffffff" strokeWidth={5} strokeLinecap="round" fill="none" />);
     if (s.finish === "water" && w > 80) kids.push(<path key="g" d={`M${n1(x0 + w * 0.15)} ${n1(cy)} q${n1(w * 0.09)} -12 ${n1(w * 0.18)} 0 t${n1(w * 0.18)} 0 t${n1(w * 0.18)} 0`} stroke="#ffffff" strokeWidth={4} strokeLinecap="round" fill="none" />);
+  } else if (s.shape === "cyl" && !s.lie && Math.abs(s.size[0] - s.size[1]) < s.size[0] * 0.25 && s.size[2] < s.size[0] * 0.45) {
+    // as high as it is wide and thin: a wheel seen from its flat side
+    kids.push(<ellipse key="f" cx={n1(cx)} cy={n1(cy)} rx={n1(w / 2)} ry={n1(h / 2)} fill={fill} {...o} />);
   } else if (s.shape === "cyl") {
     if (s.lie) {
       // on its side, along the stage: a bar with rounded ends

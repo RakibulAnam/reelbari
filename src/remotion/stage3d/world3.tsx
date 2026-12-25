@@ -667,7 +667,7 @@ function aside3(s: Setting, cut: Cut, people: { x: number; y: number; z: number;
     o.visible = true; box.setFromObject(o); if (box.isEmpty()) continue; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, d0 = 1e9, d1 = -1e9; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) { const q = seen(x, y, z); d0 = Math.min(d0, q.d); d1 = Math.max(d1, q.d); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
     if (d1 < 0) continue; if (behind.has(o)) { o.visible = false; continue; } const mid = (d0 + d1) / 2, wide = Math.max(0, Math.min(W, x1) - Math.max(0, x0)) * Math.max(0, Math.min(1920, y1) - Math.max(0, y0));
     // over somebody, or a wall of it at the lens
-    o.visible = !(d0 < 1.2 || (wide > W * 1920 * 0.22 && who.every((q) => mid < q.d)) || who.some((q) => mid < q.d - 0.4 && Math.min(x1, q.x1) - Math.max(x0, q.x0) > (q.x1 - q.x0) * 0.12 && Math.min(y1, q.y1) - Math.max(y0, q.y0) > (q.y1 - q.y0) * 0.3));
+    o.visible = !(d0 < 1.2 || (/* (with nobody there it is what the picture is of) */ who.length > 0 && wide > W * 1920 * 0.22 && who.every((q) => mid < q.d)) || who.some((q) => mid < q.d - 0.4 && Math.min(x1, q.x1) - Math.max(x0, q.x0) > (q.x1 - q.x0) * 0.12 && Math.min(y1, q.y1) - Math.max(y0, q.y0) > (q.y1 - q.y0) * 0.3));
   }
 }
 /** somebody less high than this in the picture (of 1920) is far */

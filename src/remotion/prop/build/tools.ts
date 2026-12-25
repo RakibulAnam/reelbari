@@ -90,7 +90,7 @@ export const INSTRUMENTS: Record<string, Builder> = {
   },
   hand_bell: (v) => {
     const col = v.main("c", PAL.brass);
-    return { prims: [stick([0, 0], [0, -34], 9, "#8a5a2b"), lathe(0, [[30, -80], [24, -72], [12, -46], [6, -34]], col), ellipse(0, -82, 4, 4, "#3a3d48")], w: 64, h: 84, sockets: { grip: { x: 0, y: -12 } } };
+    return { prims: [stick([0, -46], [0, -84], 9, "#8a5a2b"), ellipse(0, -3, 6, 6, "#3a3d48"), lathe(0, [[5, -50], [13, -45], [18, -28], [22, -12], [32, -4]], col)], w: 64, h: 88, sockets: { grip: { x: 0, y: -70 } } };
   },
   drum: (v) => {
     const col = v.main("c", ["#c8323a", "#2f6fb8", "#e8e8ec", "#3aa060"]), w = v.n("w", 110, 130);
@@ -360,7 +360,7 @@ export const TOYS: Record<string, Builder> = {
     return { prims: [rrect(-6, -70, 12, 70, 5, grip, { role: "handle" }), blade, line([[0, -90], [0, -240]], dark(col, 0.15), 3)], w: 44, h: 264, sockets: { grip: { x: 0, y: -24 }, grip2: { x: 0, y: -50 }, tip: { x: 0, y: -264 } } };
   },
   cricket_ball: (v) => {
-    const col = v.main("c", ["#c8202a", "#e8e4d8", "#f2d030"]);
+    const col = v.main("c", ["#c8202a", "#b01c28"]);
     return { prims: [ellipse(0, -16, 16, 16, col), { d: "M-6 -31Q-12 -16 -6 -1M-2 -31Q-8 -16 -2 -1", stroke: "#fbf8f0", sw: 1.5, role: "detail" }], w: 34, h: 32, sockets: { grip: { x: 0, y: -16 } } };
   },
   stumps: (v) => {

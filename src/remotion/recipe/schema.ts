@@ -134,6 +134,8 @@ export const RecipeSchema = z.preprocess(withPlan, z.object({
   /** who this is to look at, in one sentence */
   says: text(300),
   plan: one(BODY_PLANS, "biped"),
+  /** which animal's build it has (kin.ts); empty: read from its feet and girth */
+  kin: text(12),
   /** plan "mix": what the upper and the lower half are (a mermaid: biped over serpent) */
   mix: group({ upper: one(BODY_PLANS, "biped"), lower: one(BODY_PLANS, "serpent") }),
   /** next to a grown-up: 0.5 a child, 1 a grown-up, 2 an elephant */

@@ -1,6 +1,7 @@
 import type { ThingPart } from "../schema";
 import type { PartMove } from "./moving";
 import { MACHINES } from "./machines";
+import { kindNamed, namedWhole } from "./kinds";
 
 /**
  * THINGS MADE HERE: objects the prop library has no drawing of, with parts that move (a chest whose drawer slides, a
@@ -99,7 +100,7 @@ const MADE: Maker[] = [
   { re: /light ?house|বাতিঘর/i, kind: "lighthouse", height: 1.5, make: (c = "#c8382c") => [p("trapezoid", 50, 60, 42, 76, "#f4efe0", { ...body, taper: 0.62 }), p("trapezoid", 50, 86, 41, 16, c, { taper: 0.92 }), p("trapezoid", 50, 55, 34, 15, c, { taper: 0.9 }), p("rect", 50, 22, 36, 4, "#3a3d49"), p("rect", 50, 15, 19, 12, "#ffe9a0"), p("dome", 50, 6, 26, 9, c), p("round", 50, 93, 9, 12, "#6d4824", { round: 0.3 })] },
   { re: /ferris|big wheel|giant wheel|নাগরদোলা/i, kind: "ferris wheel", height: 1.7, make: (c = "#c8382c") => [p("line", 36, 72, 4, 58, "#59616b", { thick: 4, rot: 27 }), p("line", 64, 72, 4, 58, "#59616b", { thick: 4, rot: -27 }), p("ring", 50, 45, 84, 84, c, { ...body, thick: 4 }), ...[0, 45, 90, 135].map((a) => p("line", 50, 45, 1.8, 82, light(c, 0.4), { thick: 1.8, rot: a })), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const r = (i * Math.PI) / 4; return p("round", 50 + Math.sin(r) * 41, 48 - Math.cos(r) * 41, 12, 9, ["#e9b92f", "#3b74bd", "#4b8f55", "#e2557a"][i % 4], { round: 0.4 }); }), p("ellipse", 50, 45, 10, 10, G)] },
   { re: /binoculars?|field glasses|দুরবিন/i, kind: "binoculars", height: 0.16, make: (c = "#34333d") => [...[-1, 1].flatMap((s) => [p("trapezoid", 50 + s * 24, 56, 40, 64, c, { ...(s < 0 ? body : {}), taper: 0.66 }), p("ellipse", 50 + s * 24, 88, 40, 16, "#8fc4d8"), p("round", 50 + s * 22, 18, 26, 16, dark(c, 0.4), { round: 0.4 })]), p("round", 50, 44, 20, 14, light(c, 0.2), { round: 0.4 })] },
-  { re: /\bbuoys?\b|life ?(?:buoy|ring|belt)|বয়া|লাইফবয়/i, kind: "life ring", height: 0.34, make: (c = "#e0622c") => [p("ring", 50, 50, 78, 78, c, { ...body, thick: 20 }), ...[0, 90, 180, 270].map((a) => { const r = (a * Math.PI) / 180; return p("rect", 50 + Math.sin(r) * 39, 50 - Math.cos(r) * 39, 14, 21, "#f4efe0", { rot: a }); })] },
+  { re: /life ?(?:buoy|ring|belt)|বয়া|লাইফবয়/i, kind: "life ring", height: 0.34, make: (c = "#e0622c") => [p("ring", 50, 50, 78, 78, c, { ...body, thick: 20 }), ...[0, 90, 180, 270].map((a) => { const r = (a * Math.PI) / 180; return p("rect", 50 + Math.sin(r) * 39, 50 - Math.cos(r) * 39, 14, 21, "#f4efe0", { rot: a }); })] },
   { re: /mega ?phone|loud ?hailer|bull ?horn|মেগাফোন/i, kind: "megaphone", height: 0.24, make: (c = "#c8382c") => [p("trapezoid", 48, 44, 62, 70, "#f4efe0", { ...body, rot: -90, taper: 0.3 }), p("ellipse", 86, 44, 16, 66, c), p("round", 12, 44, 14, 24, c, { round: 0.3 }), p("round", 34, 78, 10, 34, "#34333d", { round: 0.4, rot: 10 })] },
   { re: /control (?:panel|desk|board)|\blevers?\b|\bconsole\b|dash ?board|কন্ট্রোল প্যানেল/i, kind: "control panel", height: 0.5, make: (c = "#5b7a8a") => [p("rect", 50, 78, 80, 44, dark(c, 0.3), body), p("round", 50, 48, 96, 36, c, { round: 0.12 }), ...[18, 32, 46].map((x, i) => p("ellipse", x, 56, 8, 8, ["#c8382c", "#e9b92f", "#4b8f55"][i])), p("ellipse", 26, 40, 16, 14, "#f4efe0"), p("line", 27, 39, 1.6, 9, "#c8382c", { thick: 1.6, rot: 30 }), p("line", 72, 28, 4, 40, "#c9ccd4", { thick: 4, rot: 16 }), p("ellipse", 77, 9, 12, 12, "#c8382c")] },
   { re: /\bpropellers?\b|প্রপেলার/i, kind: "propeller", height: 0.5, make: (c = "#8a5a2b") => [...[0, 120, 240].map((a) => { const r = (a * Math.PI) / 180; return p("lens", 50 + Math.sin(r) * 25, 50 - Math.cos(r) * 25, 16, 50, c, { rot: a, ...(a ? {} : body) }); }), p("ellipse", 50, 50, 17, 17, G)] },
@@ -150,7 +151,8 @@ export function madeFor(said: string, fixtures = false): Made | null {
 }
 /** a plain well-made thing of the kind the words belong to: the net under a designer who failed. What belongs to none is not drawn (kind "none"): never a box, a globe or a cup in its place */
 export function plainShape(said: string, accent = "#c8743c"): Made {
-  const own = madeFor(said); if (own) return own;
+  const own = madeFor(said), sort = kindNamed(said); if (own && !(sort && namedWhole(said))) return own;
+  if (sort) return { kind: sort.kind, height: sort.height, parts: sort.make(colourIn(said), said.toLowerCase()) };
   // the last word that names a kind is the thing itself: "a box of old toys" is asked for its head noun first
   const head = said.toLowerCase().split(/\s(?:of|with|in|on|from|for|that|which|by|near|under|holding|made)\s/)[0], last = head.trim().split(/\s+/), k = /* (what it is made of is not what it is: a stone lion) */ KINDS.find((q) => q.re.test(last.slice(-1)[0])) ?? KINDS.find((q) => q.re.test(last.slice(-2).join(" "))), c = colourIn(said);
   if (k) return { kind: k.kind, height: k.height, parts: k.make(c, said) };

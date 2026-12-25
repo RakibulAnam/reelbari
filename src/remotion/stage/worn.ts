@@ -14,7 +14,7 @@ const WORDS: [WornKind, RegExp][] = [
   ["mask", /\b(?:div(?:ing|er'?s)|scuba|snorkel\w*|swim\w*) (?:mask|goggles)|\bsnorkels?\b|ডুবুরির মুখোশ/i], ["tank", /\b(?:air|oxygen|scuba|diving) (?:tank|cylinder)s?\b|অক্সিজেন সিলিন্ডার/i], ["harness", /\b(?:climbing |safety )?harness\b/i],
   ["facemask", /\bmasks?\b|মাস্ক|মুখোশ/i], ["crown", /\b(?:crown|tiara)s?\b|মুকুট/i], ["gloves", /\b(?:gloves?|mittens?)\b|দস্তানা/i], ["shoes", /\b(?:shoes?|sandals?|slippers?|sneakers?|boots?|flip-?flops?)\b|জুতা|জুতো|স্যান্ডেল/i], ["necklace", /\b(?:necklaces?|garlands?|pendant|beads)\b|\bmala\b|মালা/i], ["tie", /\b(?:neck|bow ?)?tie\b/i],
   ["wig", /\bwigs?\b|toupee|hairpiece|পরচুলা/i], ["helmet", /helmet|হেলমেট/i], ["glasses", /glasses|spectacles|চশমা/i],
-  ["medal", /medal|মেডেল|পদক|ribbon like a medal/i], ["ring", /\brings?\b|আংটি/i], ["hat", /\b(?:hat|cap|topi)\b|টুপি/i],
+  ["medal", /medal|মেডেল|পদক|ribbon like a medal/i], ["ring", /(?<!\b(?:swim|swimming|rubber|life|boxing|key|onion|smoke|circus|teething) )\brings?\b(?! light)|আংটি/i], ["hat", /\b(?:hat|cap|topi)\b|টুপি/i],
   ["scarf", /scarf|gamcha|gamchha|orna|গামছা|ওড়না|মাফলার/i], ["bag", /\b(?:bag|backpack|satchel)\b|ব্যাগ|ঝোলা/i],
 ];
 /** the worn thing some words name, or null ("a new sky blue scooter helmet" -> helmet) */
@@ -122,7 +122,7 @@ export function wornPlace(w: WornNow, headR: number): { joint: "head" | "neck" |
 /** a thing that is something worn, given its drawing when it has none of its own */
 export function dressThing(t: Thing): Thing {
   const kind = wornKindOf(`${t.id} ${t.what}`);
-  if (!kind || GARMENT[kind] /* (in a hand or on the floor it is drawn as the thing it is) */ || (kind === "bag" && (t.prop || t.parts.length > 6)) || t.creature) return t;
+  if (!kind || /* (the library has a drawing of this very one: a party hat is no bowler) */ ["hat", "mask", "ring"].includes(kind) && /from the prop library/.test(t.look ?? "") || GARMENT[kind] /* (in a hand or on the floor it is drawn as the thing it is) */ || (kind === "bag" && (t.prop || t.parts.length > 6)) || t.creature) return t;
   const d = wornParts(kind, `${t.id} ${t.what}`);
   return { ...t, parts: d.parts as unknown as Thing["parts"], height: d.height, prop: undefined, repeat: undefined };
 }

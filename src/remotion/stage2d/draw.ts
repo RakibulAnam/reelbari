@@ -77,6 +77,7 @@ const rimOf = (p: ThingPart) => Math.min(p.w * 0.16, p.h * 0.2);
 function outlineOf(p: ThingPart, seed: number): { path: Pth; evenodd?: boolean } | null {
   const w = p.w, h = p.h, hw = w / 2, hh = h / 2, P = new Pth(), short = Math.min(hw, hh);
   const box = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+  if (p.pts && !OPEN.has(p.shape)) return { path: P.poly(Array.from({ length: p.pts.length / 2 }, (_, i) => [p.pts![i * 2] * w, p.pts![i * 2 + 1] * h]), 0) };
   switch (p.shape) {
     case "line": case "arc": case "text": return null;
     case "rect": return { path: P.poly(box, (p.round ?? 0) * short) };
@@ -208,7 +209,7 @@ export function paintPart(p: ThingPart, medium: Medium, L: number, o: { seed?: n
   }
   if (OPEN.has(p.shape)) {
     const hw = w / 2, hh = h / 2, arc = p.shape === "arc";
-    const d = arc ? `M${n2(-hw)} ${n2(-hh)}Q0 ${n2(hh)} ${n2(hw)} ${n2(-hh)}` : h >= w ? `M0 ${n2(-hh)}L0 ${n2(hh)}` : `M${n2(-hw)} 0L${n2(hw)} 0`;
+    const d = p.pts ? Array.from({ length: p.pts.length / 2 }, (_, i) => `${i ? "L" : "M"}${n2(p.pts![i * 2] * w)} ${n2(p.pts![i * 2 + 1] * h)}`).join("") : arc ? `M${n2(-hw)} ${n2(-hh)}Q0 ${n2(hh)} ${n2(hw)} ${n2(-hh)}` : h >= w ? `M0 ${n2(-hh)}L0 ${n2(hh)}` : `M${n2(-hw)} 0L${n2(hw)} 0`;
     const thick = p.thick ?? (arc ? Math.max(1.2, L * 0.9) : Math.max(1.2, short));
     // a bar or a curved handle: its colour with the pen round it; too thin to fill, it is just a line
     if (medium.outline && !face && thick > L * 1.6) out.under.push({ k: "path", d, stroke: ink, sw: thick + pen * 2 }, { k: "path", d, stroke: paintOf(base), sw: thick });

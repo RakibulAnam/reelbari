@@ -226,7 +226,7 @@ export const PROPS: PropDef[] = R([
   ["motorbike", "motorbike", "মোটরসাইকেল", "motorbike|motorcycle|bike|honda|হোন্ডা|মোটর সাইকেল", "vehicle", "motorbike", "ground", null, VEH, "vehicle road", { years: { from: 1920 }, swap: "bicycle" }],
   ["rickshaw_van", "rickshaw van", "ভ্যান", "van|rickshaw van|van gari|ভ্যানগাড়ি", "vehicle", "rickshaw_van", "ground", null, VEH, "vehicle road village market bangla", { years: { from: 1970 }, swap: "bullock_cart" }],
   ["bullock_cart", "bullock cart", "গরুর গাড়ি", "bullock cart|gorur gari|ox cart|cart|গাড়ি", "vehicle", "bullock_cart", "ground", null, VEH, "vehicle village old bangla"],
-  ["dingi", "small boat (dingi)", "ডিঙি নৌকা", "boat|dingi|nouka|nauka|নৌকা|sampan|কোষা|kosha|raft|canoe|kayak|dinghy|lifeboat|rowing boat|fishing boat|sailing boat|sailboat|yacht|ship|paper boat|paper ship|ভেলা|জাহাজ|কাগজের নৌকা", "vehicle", "dingi", "ground", null, ["on", "broken", "burning", "wet", "dirty", "wear"], "vehicle river village bangla"],
+  ["dingi", "small boat (dingi)", "ডিঙি নৌকা", "boat|dingi|nouka|nauka|নৌকা|sampan|কোষা|kosha|raft|lifeboat|fishing boat|ship|paper boat|paper ship|ভেলা|জাহাজ|কাগজের নৌকা", "vehicle", "dingi", "ground", null, ["on", "broken", "burning", "wet", "dirty", "wear"], "vehicle river village bangla"],
   ["push_cart", "vendor's push cart", "ঠেলাগাড়ি", "push cart|thela gari|vendor cart|cart stall|ঠেলা|fruit cart|tea cart", "vehicle", "push_cart", "ground", null, VEH, "vendor street market"],
   ["wheelbarrow", "wheelbarrow", "ঠেলা", "wheelbarrow|barrow", "vehicle", "wheelbarrow", "ground", null, VEH, "work building"],
   ["car", "car", "গাড়ি", "car|gari|motor car|taxi|private car|প্রাইভেট কার", "vehicle", "car", "ground", null, VEH, "vehicle road city", { years: { from: 1910 }, swap: "bullock_cart" }],
@@ -242,7 +242,7 @@ export const PROPS: PropDef[] = R([
   // ── toys ──
   ["football", "football", "ফুটবল", "football|ball|soccer ball|bol|বল", "toy", "football", "hand", "flask", ["dirty", "wet", "wear", "broken"], "sport play", { years: { from: 1870 } }],
   ["cricket_bat", "cricket bat", "ক্রিকেট ব্যাট", "bat|cricket bat|ব্যাট", "toy", "cricket_bat", "hand", "lathi", SOLID, "sport cricket play", { years: { from: 1800 } }],
-  ["cricket_ball", "cricket ball", "ক্রিকেট বল", "cricket ball|tennis ball|টেনিস বল", "toy", "cricket_ball", "hand", "flask", ["dirty", "wet", "wear"], "sport cricket", { years: { from: 1800 } }],
+  ["cricket_ball", "cricket ball", "ক্রিকেট বল", "cricket ball|টেনিস বল", "toy", "cricket_ball", "hand", "flask", ["dirty", "wet", "wear"], "sport cricket", { years: { from: 1800 } }],
   ["stumps", "cricket stumps", "স্টাম্প", "stumps|wicket|স্টাম্প", "toy", "stumps", "ground", null, ["broken", "wear"], "sport cricket", { years: { from: 1800 } }],
   ["kite", "kite (ghuri)", "ঘুড়ি", "kite|ghuri|ghudi|ঘুড়ি|patang", "toy", "kite", "hand", "card", ["broken", "wet", "wear", "burning"], "play sky festival bangla"],
   ["marbles", "marbles", "মার্বেল", "marbles|marble|guli|গুলি|মার্বেল", "toy", "marbles", "hand", "money", ["dirty"], "play village child"],

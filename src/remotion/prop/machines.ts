@@ -1,5 +1,6 @@
 import type { ThingPart } from "../schema";
 import type { PartMove } from "./moving";
+import { kindNamed } from "./kinds";
 
 /**
  * BIG THINGS THAT ACT: what drives, flies, lifts and hums in a story, each in its own real parts and proportions, seen
@@ -12,7 +13,7 @@ const p = (shape: string, x: number, y: number, w: number, h: number, color: str
 const body = { role: "body" as const }, INK = "#23222b", GLASS = "#bfe3ee", STEEL = "#aeb8c2", GOLD = "#e2b13a";
 const mix = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
 const dark = (c: string, k = 0.35) => mix(c, "#1d1420", k), light = (c: string, k = 0.35) => mix(c, "#fff6e0", k);
-const wheel = (x: number, r: number, y = 100 - r): ThingPart[] => [p("ellipse", x, y, r * 2, r * 2, INK, { role: "wheel" }), p("ellipse", x, y, r, r, "#c9ced4", { role: "wheel" }), p("ellipse", x, y, r * 0.36, r * 0.36, INK)];
+const wheel = (x: number, r: number, y = 100 - r): ThingPart[] => [p("ellipse", x, y, r * 2, r * 2, INK, { role: "wheel" }), p("ellipse", x, y, r, r, "#c9ced4", { role: "wheel" }), ...[0, 60, 120].map((d) => p("rect", x, y, r * 0.96, r * 0.12, "#8b939b", { role: "wheel", rot: d })), p("ellipse", x, y, r * 0.3, r * 0.3, "#6d757d", { role: "wheel" })];
 const spin = (x: number, y: number, rate: number, amount = 0): More => ({ move: { k: "spin", x, y, rate, amount, by: "on", own: true } as PartMove });
 const windows = (x0: number, x1: number, n: number, y: number, h: number, c = GLASS): ThingPart[] => Array.from({ length: n }, (_, i) => p("round", x0 + ((i + 0.5) / n) * (x1 - x0), y, ((x1 - x0) / n) * 0.8, h, c, { round: 0.2 }));
 /** lattice of a mast between two heights or along an arm */
@@ -27,11 +28,11 @@ export const MACHINES: MachineRow[] = [
     p("rect", 32, 97, 26, 6, "#8d8f98"), ...lattice(32, 24, 95, 8, 8, c), p("round", 32, 20, 12, 11, dark(c, 0.1), { ...body, round: 0.2 }), p("rect", 35, 19, 6, 6, GLASS), p("triangle", 32, 8, 7, 14, c),
     p("rect", 53, 13, 90, 1.8, c), p("rect", 57, 17.6, 82, 1.8, c), ...Array.from({ length: 11 }, (_, i) => p("line", 20 + i * 7.4, 15.3, 8.4, 1.3, c, { thick: 1.3, rot: i % 2 ? 32 : -32 })), p("line", 65, 8, 67, 1, INK, { thick: 1, rot: 8 }), p("line", 20, 8, 25, 1, INK, { thick: 1, rot: -20 }),
     p("rect", 11, 20, 12, 11, "#7d828c"), p("line", 82, 37, 1.2, 38, INK, { thick: 1.2 }), p("arc", 82, 57, 5, 5, INK, { thick: 2 }), p("line", 77, 63, 12, 1, INK, { thick: 1, rot: -40 }), p("line", 87, 63, 12, 1, INK, { thick: 1, rot: 40 }), p("rect", 82, 69, 33, 5, "#b5533a")] },
-  { re: /steam (?:train|engine)|locomotive|\btrains?\b|\btrams?\b|\bmetro\b|ট্রেন|রেলগাড়ি/i, not: /trains? (?:ticket|tracks?|station|driver|set|carriage|seat|window|door|platform)|toy/i, kind: "train", height: 2.4, make: (c = "#2f6f4f") => [
+  { re: /steam (?:train|engine)|locomotive|\btrains?\b|\bmetro\b|ট্রেন|রেলগাড়ি/i, not: /trains? (?:ticket|tracks?|station|driver|set|carriage|seat|window|door|platform)|toy/i, kind: "train", height: 2.4, make: (c = "#2f6f4f") => [
     p("rect", 50, 99, 100, 2, "#6d6f78"), p("round", 24, 76, 47, 34, dark(c, 0.1), { ...body, round: 0.1 }), p("round", 24, 58, 49, 4, INK, { round: 0.5 }), ...windows(3, 45, 4, 71, 12, "#f6e3b0"), p("rect", 24, 86, 47, 3, GOLD), p("rect", 49, 90, 5, 3, INK),
     p("round", 60, 68, 18, 42, c, { round: 0.08 }), p("round", 60, 47, 22, 4, INK, { round: 0.4 }), p("rect", 60, 60, 11, 12, GLASS), p("round", 81, 75, 30, 24, c, { round: 0.3 }), p("rect", 76, 75, 2, 24, GOLD), p("rect", 87, 75, 2, 24, GOLD), p("ellipse", 96, 75, 7, 22, INK), p("ellipse", 98, 68, 4, 5, "#ffe08a"),
     p("trapezoid", 88, 55, 8, 18, INK, { taper: 1.5 }), p("dome", 78, 61, 7, 7, GOLD), p("triangle", 97, 95, 9, 9, "#c8382c"), ...[7, 17, 32, 42].flatMap((x) => wheel(x, 4.4, 94)), ...[58, 70].flatMap((x) => wheel(x, 7, 92)), ...[82, 91].flatMap((x) => wheel(x, 4.6, 94)), p("line", 64, 92, 16, 1.8, STEEL, { thick: 1.8 })] },
-  { re: /\brockets?\b|space ?ship|space ?craft|space shuttle|রকেট|মহাকাশযান/i, not: /launcher|toy|(?:pad|field|site|cent(?:er|re))\b/i, kind: "rocket", height: 2, make: (c = "#d8412f") => [
+  { re: /\brockets?\b|space ?ship|space ?craft|রকেট|মহাকাশযান/i, not: /launcher|toy|(?:pad|field|site|cent(?:er|re))\b/i, kind: "rocket", height: 2, make: (c = "#d8412f") => [
     p("triangle", 50, 91, 13, 18, "#ffb347", { role: "glow", rot: 180 }), p("triangle", 50, 88, 7, 11, "#fff0a8", { role: "glow", rot: 180 }), p("trapezoid", 50, 81, 14, 6, INK, { taper: 0.7 }),
     p("triangle", 35, 70, 15, 24, c, { rot: 8 }), p("triangle", 65, 70, 15, 24, c, { rot: -8 }), p("round", 50, 48, 24, 62, "#efeee6", { ...body, round: 0.35 }), p("triangle", 50, 11, 24, 22, c), p("rect", 50, 23, 24, 3, dark(c, 0.2)), p("ellipse", 50, 37, 13, 13, INK), p("ellipse", 50, 37, 9.6, 9.6, "#8fcbe6"), p("rect", 50, 63, 24, 4, c), p("round", 50, 71, 5, 17, dark(c, 0.1), { round: 0.4 })] },
   { re: /helicopter|\bchopper\b|হেলিকপ্টার/i, not: /toy/i, kind: "helicopter", height: 2, make: (c = "#c8382c") => [
@@ -81,4 +82,4 @@ export const MACHINES: MachineRow[] = [
 /** the text names a machine of the same kind, in any of the languages this file reads */
 export const namesMachine = (id: string, text: string): boolean => MACHINES.some((q) => q.re.test(id) && q.re.test(text) && !q.not?.test(text));
 /** the true size of such a thing beside a grown-up, whatever somebody guessed; none for a toy of one */
-export const machineSize = (said: string): number | undefined => (/\b(?:toy|paper|model|miniature|cardboard|remote)\b|খেলনা/i.test(said) ? undefined : MACHINES.find((q) => q.re.test(said) && !q.not?.test(said))?.height);
+export const machineSize = (said: string): number | undefined => (/\b(?:toy|paper|model|miniature|cardboard|remote)\b|খেলনা/i.test(said) ? undefined : MACHINES.find((q) => q.re.test(said) && !q.not?.test(said))?.height ?? /* (a kart, a mosque, a volcano: by the sort of thing it is) */ (() => { const k = kindNamed(said); return k && k.height >= 0.9 && k.sort !== "furniture" ? k.height : undefined; })());

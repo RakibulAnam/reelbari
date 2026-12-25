@@ -23,6 +23,8 @@ export type Hint = {
   shape: "ellipse" | "rect" | "round" | "triangle" | "trapezoid" | "dome" | "cylinder" | "line" | "capsule" | "ring" | "lens" | "poly" | "drop" | "blob" | "moon" | "sheet";
   cx: number; cy: number; w: number; h: number;
   rot?: number; taper?: number; round?: number; thick?: number;
+  /** turned on a wheel: round from above, whatever its profile */
+  turned?: boolean;
 };
 
 /** A moving mark: a flame flickers, smoke and steam drift up, a fan spins, a cloth sways, a screen blinks. */

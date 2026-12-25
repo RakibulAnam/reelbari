@@ -1,0 +1,9 @@
+{
+  "animals": ["pigeon", "robin", "jellyfish", "starfish", "lobster"],
+  "vehicles": ["river ferry", "tram", "sailing boat", "fishing trawler", "flying saucer", "lunar rover", "space shuttle", "go kart", "kayak", "rescue boat", "water tanker"],
+  "buildings": ["brick kiln", "mosque", "pillar box", "phone box", "pub", "oil rig", "space station", "launch pad", "stadium", "swimming pool", "ice rink", "cyclone shelter", "embankment"],
+  "furniture": ["shelf", "wardrobe", "coffee table", "sun lounger", "camp bed"],
+  "tools": ["hand pump", "lawnmower", "buoy", "robot arm", "tennis ball", "hockey stick", "sandbag", "stretcher"],
+  "food": ["puffed rice", "rice pudding", "hot dog", "energy bar", "emergency rations"],
+  "nature": ["sugarcane", "date palm", "oak", "coral reef", "seaweed", "kelp forest", "moon", "comet", "asteroid", "sun", "ski slope", "volcano", "rubble"]
+}

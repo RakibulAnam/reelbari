@@ -52,7 +52,7 @@ export function spotsOf(a: ActorNow, recipe: Recipe, sec: number): BodySpots {
   const c = Math.abs(Math.cos((v.yaw * Math.PI) / 180)), s = Math.abs(Math.sin((v.yaw * Math.PI) / 180)), turned = (rx: number, rz: number) => Math.hypot(rx * c, rz * s) * px;
   const arm = body.limbs.find((l) => l.use === "arm"), half = body.form === "upright" ? Math.max(...[0.1, 0.45, 0.8].map((u) => { const q = body.girth(u); return turned(q.rx, q.rz); }), turned(body.head.rx, body.head.rz), turned(Math.abs(arm?.at[0] ?? 0) + (arm?.r0 ?? 0) * 1.6, 0)) : (body.H * px) * 0.5;
   const box = { l: head.x - r, r: head.x + r, t: head.y - r, b: 6 }, take = (p: Pt, k: number) => { box.l = Math.min(box.l, p.x - k); box.r = Math.max(box.r, p.x + k); box.t = Math.min(box.t, p.y - k); };
-  for (const l of f.limbs) for (const p of l.points) take(at(p), Math.max(l.limb.r1, l.limb.end) * px);
+  /* (a tail is looked at by its root: its tip may leave the picture, and makes nobody taller) */ for (const l of f.limbs) for (const p of l.limb.use === "tail" && l.limb.kind === "tail" && l.limb.id !== "tail99" ? l.points.slice(0, 3) : l.points) take(at(p), Math.max(l.limb.r1, l.limb.end) * px);
   for (let i = 0; i < body.spine.n; i++) take(at(f.bones[`s${i}`].p), (() => { const q = body.girth((i + 0.5) / body.spine.n); return turned(q.rx, q.rz); })());
   return { half, box, head, r, mouth: at(j.mouth.at), hand: at(g[0].at), handF: at((g[1] ?? g[0]).at), chest: at(f.bones[`s${body.spine.n - 1}`].p), belly: at(j.contacts.belly.at), chin: at(j.contacts.chin.at), back: at(j.back.at), hip: at(j.contacts.hip.at), foot: at(j.feet[0]?.at ?? j.seat.at), top: { x: head.x, y: head.y - r } };
 }

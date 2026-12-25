@@ -36,7 +36,6 @@ import { direct, headlineFrom, stagingBrief } from "./director";
 import { applyDoctor, DOCTOR_FORMATS, DOCTOR_JSON_SCHEMA, doctorSystem, doctorUser } from "./director/doctor";
 import { CONTRACT } from "./director/contract";
 import { WRITING } from "./looks";
-import { isThreeD } from "../remotion/looks";
 import { askFor, repair, type Problem } from "./director/repair";
 import { COMIC_ENGINES, craftFor, genreCraft, genresOf, isComic, type Genre } from "./director/craft";
 import { streamed } from "./stream";
@@ -45,7 +44,7 @@ import { countWords, fitScenes, layoutPasted, lengthBudget, readInput, saysExact
 import { docFromLines, putLinesBack, speakersOf } from "./director/pasted";
 import { englishCraft } from "./director/craft-en";
 import { homely, worldLine } from "./world";
-import { docFormatRules, dropLabelTail, FORMAT_RESIDUE, trimDoc, docJsonSchema, docProblems, IN_BANGLA, WHO_DOES, docText, DOC_EXAMPLE, DOC_EXAMPLE_EN, keptLines, MAX_SHOTS, nameSections, recipeFromWords, repairDoc, scenesFromDoc, type CastRef } from "./director/scriptdoc";
+import { docFormatRules, dropLabelTail, FORMAT_RESIDUE, trimDoc, docJsonSchema, docProblems, IN_BANGLA, WHO_DOES, docText, DOC_EXAMPLE, DOC_EXAMPLE_EN, keptLines, MAX_SHOTS, nameSections, recipeFromWords, repairDoc, scenesFromDoc, toldAbout, type CastRef } from "./director/scriptdoc";
 import { isFixedSound } from "./director/soundwords";
 import type { ScriptDoc } from "../remotion/schema";
 import { alertOwner } from "./alert";
@@ -1126,7 +1125,7 @@ function withTheirWords(raw: Record<string, unknown>, layout: Layout, input: Gen
     const words = (t: unknown) => (typeof t === "string" ? tokens(t).join(" ") : "");
     // the writer's headline belongs to this line only when it laid out this very line
     const mine = same || words(base.voiceover) === words(u.text);
-    const who = u.narration ? { speaker: "", narrated: true } : u.label ? { speaker: idOf(u.label), narrated: false } : mine && typeof base.speaker === "string" && base.speaker && base.narrated !== true ? { speaker: base.speaker, narrated: false } : { speaker: "", narrated: true };
+    const who = u.narration ? { speaker: "", narrated: true } : u.label ? { speaker: idOf(u.label), narrated: false } : mine && typeof base.speaker === "string" && base.speaker && base.narrated !== true && !toldAbout(u.text, people.find((c) => c.id === base.speaker)?.name) ? { speaker: base.speaker, narrated: false } : { speaker: "", narrated: true };
     // a storyboard's beat: its own seconds, its own description of what is seen, silence where nobody speaks
     if (u.sec != null) {
       const silent = !u.text;
@@ -1357,8 +1356,8 @@ function scriptTimeline(input: GenerateInput, layout: Layout): SceneTimeline {
     if (sample.scenes[0].cast?.length) scene.cast = sample.scenes[0].cast.map((c) => ({ ...c, mood: "neutral", pose: "idle" }));
     const who = u.label && ids.length ? ids[labels.indexOf(u.label)] : "";
     if (who) Object.assign(scene, { speaker: who, narrated: false });
-    else if (u.narration || labels.length) Object.assign(scene, { speaker: "", narrated: true });
-    else if (WRITING[input.template].acted && !isThreeD(input.template)) scene.speaker = ids[i % 2] ?? "";
+    // (a line with nobody's name before it is told, never put into the mouth of whoever is there)
+    else Object.assign(scene, { speaker: "", narrated: true });
     return scene;
   });
   // read as the user's script by the code alone, so their words are kept as they are typed

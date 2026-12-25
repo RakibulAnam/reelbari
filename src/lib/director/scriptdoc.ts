@@ -549,3 +549,10 @@ export function docText(doc: ScriptDoc): string {
     ...((doc.notes ?? []).length ? ["Production Notes:", ...(doc.notes ?? []).map((n) => `* ${n.label}: ${n.text}`)] : []),
   ].filter((l, i, a) => l || a[i - 1]).join("\n");
 }
+
+/** "The farmer digs the soil" is told about the farmer, not said by them: their own name and no "I" or "we" */
+export function toldAbout(text: string, name?: string): boolean {
+  const l = text.normalize("NFC").toLowerCase(), n = (name ?? "").normalize("NFC").trim().toLowerCase();
+  if (n.length < 2 || /(?:^|[^\p{L}\p{M}])(?:i|me|my|mine|we|us|our|আমি|আমার|আমাকে|আমারে|আমায়|আমরা|আমাদের|মোরা|মোর)(?![\p{L}\p{M}])/u.test(l)) return false;
+  return new RegExp(`(?:^|[^\\p{L}\\p{M}])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${/[a-z]$/.test(n) ? "(?!\\p{L})" : ""}`, "u").test(l);
+}

@@ -228,7 +228,9 @@ function cutOf(t: SceneTimeline, scene: Scene, index: number, i: number, dur: nu
     const q = spanOf(cam, b), inside = (Math.min(W, q.r) - Math.max(0, q.l)) / Math.max(1, q.r - q.l), h = project(cam, b.head), cut3 = h.z < 1 || (inside > 0.02 && inside < 0.8) || (inside > 0.02 && (h.y - b.headR * h.k < 40)), hides = who.some((x) => { const n = all.get(x); if (!n) return false; const g = project(cam, n.head), r = n.headR * g.k; return q.z < g.z && q.l < g.x + r && q.r > g.x - r && q.t < g.y + r; });
     // half a head behind somebody's shoulder tells nothing either
     const lost = who.some((x) => { const n = all.get(x); if (!n) return false; const g = spanOf(cam, n); return g.z < h.z && h.x > g.l && h.x < g.r && h.y > g.t && h.y < g.b; });
-    if (cut3 || hides || lost) cut.out.add(w);
+    // (in a told story a picture of a thing takes nobody away whose place is in it: they stood there a moment ago. No other picture brings them back, the lens itself left them out)
+    const c = project(cam, [b.at[0], b.at[1] + b.h * 0.5, b.at[2]]), there = !!t.story && !who.some((x) => stood.some((s) => s.pl.actors.some((a) => a.who === x && !a.thingPx))) && !drop.has(w) && h.z >= 1 && c.x > 0 && c.x < W && c.y > 0 && c.y < H;
+    if ((cut3 || hides || lost) && !there) cut.out.add(w);
   }
   if (near && all.has(near) && !who.includes(near)) { cut.out.add(near); cut.near = near; }
   if (m.size > 60) m.delete(m.keys().next().value!); m.set(id, cut); return cut;
