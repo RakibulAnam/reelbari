@@ -1,10 +1,11 @@
 import React from "react";
-import type { ActorDraw } from "../../rig";
+import type { Act, ActorDraw } from "../../rig";
 import type { Recipe } from "../../../recipe";
-import { at as onBone, bodyOf, project, solve, unitPx, viewOf, type P2, type P3 } from "../../../recipe";
-import { lum, parse } from "../../restyle";
+import { acting, at as onBone, bodyOf, project, solve, unitPx, viewOf, type P2, type P3 } from "../../../recipe";
 import { alone, Held, WornOn, actingFor, figureAt, scan, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
-import { blend, lampFor, paper, type Lamp } from "./lamp";
+import { blend, lampFor, tone, type Lamp } from "./lamp";
+import { shine, type Shine } from "./light";
+import { fromHsl, hsl, lum, parse } from "../../restyle";
 
 /**
  * The puppets: near-black leather, jointed, the head always in profile the way a shadow puppet is cut, a thin lit edge
@@ -33,18 +34,36 @@ export function inProfile(n0: FigNow): FigNow {
   return { ...n, acting: { ...act, lookAt: [h[0] + Math.sin(w) * 40, h[1] - look * 4, h[2] + Math.cos(w) * 40] } };
 }
 
+const CLOTHED = /hijab|veil|scarf|hood|orna|ghomta|shawl|turban|pagri|হিজাব|ওড়না|ঘোমটা/i, recipes = new WeakMap<object, string>();
+const what = (r: Region): string => recipes.get(r.part) ?? "";
+/** which of the parts of this body are a cloth round the head (looked up once a body) */
+const named = new WeakSet<object>();
+function nameCloth(fig: Fig): void { const b = fig.body; if (named.has(b)) return; named.add(b); for (const g of fig.groups) for (const r of g.regions) if (r.part.of?.list === "garments") { const q = b.recipe.garments[r.part.of.i]; if (q?.slot === "head") recipes.set(r.part, q.what); } }
 type Ink = { lamp: Lamp; w: number };
-/** what a region is cut from */
-function stuff(r: Region, k: Ink): { fill: string; cloth: boolean; hair: boolean; pale: boolean } {
-  const p = r.part, L = k.lamp, y = lum(parse(p.color) ?? [0, 0, 0]), hair = p.mat === "hair" || p.what === "hair" || p.what === "beard", body = p.layer === 0 && p.what !== "garment";
-  if (hair) return { fill: y > 0.42 ? blend(L.near, L.cream, 0.45 + y * 0.45) : blend(L.black, p.color, 0.05), cloth: false, hair: true, pale: y > 0.42 };
-  if (p.mat === "skin" || p.what === "nose" || p.what === "ear" || p.what === "hand" || (body && p.mat !== "fur" && p.mat !== "feather" && p.mat !== "scale" && p.mat !== "metal" && p.mat !== "wood" && p.mat !== "cloth")) return { fill: skinOf(L, p.color), cloth: false, hair: false, pale: false };
-  if (p.mat === "fur" || p.mat === "feather" || p.mat === "scale") return { fill: blend(paper(p.color, L, 0.09, 0.3, 0.12), L.black, 0.34), cloth: false, hair: false, pale: y > 0.75 };
-  if (p.mat === "metal") return { fill: y > 0.4 ? blend(L.near, L.hole, 0.62) : paper(p.color, L, 0.12, 0.34, 0.15), cloth: false, hair: false, pale: true };
-  const fill = paper(p.color, L, 0.17, 0.4, 0.08, true); return { fill, cloth: true, hair: false, pale: lum(parse(fill) ?? [0, 0, 0]) > 0.6 };
+/** what a region is cut from: nobody has a colour of skin or of cloth before the lamp, everybody is the same black. Cloth keeps a breath of its own colour, white hair and white cloth let a little light through */
+function stuff(r: Region, L: Lamp): string {
+  const p = r.part, y = lum(parse(p.color) ?? [0, 0, 0]), hair = p.mat === "hair" || p.what === "hair" || p.what === "beard";
+  if (hair) return y > 0.42 ? blend(tone(L, 72), "#d9d6d0", 0.6) : L.black; // (white hair is the one pale thing: the light goes through it)
+  if (r.key && p.of && CLOTHED.test(what(r))) return blend(tone(L, 21), p.color, 0.1); // (a cloth round the head: or she would be bald)
+  // the face and the hands are a shade off the black of the hair, the same shade for everybody
+  if (p.mat === "skin" || p.what === "nose" || p.what === "ear" || p.what === "hand") return blend(L.black, L.lean, 0.2);
+  if (p.mat === "metal") return y > 0.4 ? blend(L.near, L.hole, 0.5) : L.black;
+  if (p.mat === "fur" || p.mat === "feather" || p.mat === "scale") return blend(L.black, y > 0.7 ? L.cream : p.color, y > 0.7 ? 0.3 : 0.12);
+  if (p.what === "garment" || p.of) return blend(L.black, y > 0.76 ? L.cream : p.color, y > 0.76 ? 0.17 : 0.13);
+  return L.black;
 }
-/** skin is thinner leather than hair: the lamp comes through it warm, so a face is read apart from the hair on it */
-const skinOf = (L: Lamp, c: string) => blend(blend(L.black, "#7a3c1c", 0.2), c, 0.2);
+/** the one thing on somebody that has a colour: a scarf, a cap, a bag; without one, the hem of what they wear, in beads of light. Never more */
+type Spark = { key: string; hem: boolean; color: string };
+const sparks = new WeakMap<Recipe, string>();
+const vivid = (c: string): number => { const q = parse(c); if (!q) return 0; const [, s, l] = hsl(q); return s * (1 - Math.abs(2 * l - 1) * 0.6); };
+/** a colour of the story as light shines through it: its hue stays */
+export const glowing = (c: string, L: Lamp): string => { const q = parse(c); if (!q) return L.hole; const [h, s] = hsl(q); return s < 0.2 ? L.hole : fromHsl(h, clamp(s, 0.6, 0.9), h > 200 && h < 290 ? 0.66 : 0.56); };
+function sparkOf(fig: Fig, L: Lamp): Spark | null {
+  const all = fig.groups.flatMap((g) => g.regions).filter((r) => r.part.of && !r.behind && !r.mark), tall = fig.body.H * fig.px, small = all.filter((r) => r.part.of!.list === "extras" && r.size < tall * 0.24 && r.size > tall * 0.02 && vivid(r.color) > 0.25).sort((p, q) => vivid(q.color) - vivid(p.color))[0];
+  const rec = fig.body.recipe; let own = sparks.get(rec); if (!own) { const l = [...(rec.garments ?? []).map((g) => (g as { color?: string }).color ?? ""), ...all.map((r) => r.color)].filter(Boolean).sort((p, q) => vivid(q) - vivid(p)); sparks.set(rec, own = l[0] ?? L.hole); }
+  if (small) return { key: small.key, hem: false, color: glowing(small.color, L) };
+  const top = all.filter((r) => r.part.of!.list === "garments" && r.size > tall * 0.12).sort((p, q) => (q.part.what === "garment" ? 1 : 0) - (p.part.what === "garment" ? 1 : 0) || q.size - p.size)[0]; return top ? { key: top.key, hem: true, color: glowing(own, L) } : null;
+}
 /** on the chest, clear of arms that fold or rest on the belly */
 const spill = (g: FigGroup, tall: number) => { const s = g.stain!, r = Math.max(s.r, tall * 0.045), top = Math.min(...g.line.flatMap((l) => l.map((p) => p[1]))); return blot(s.x, Math.min(s.y - r * 0.5, top + (s.y - top) * 0.5), r); };
 /** tea on a white shirt: a dark wet patch, its edge a shade darker, and a run or two going down */
@@ -57,38 +76,29 @@ export function flower(x: number, y: number, r: number, turn = 0, n = 6): string
 }
 export const dot = (x: number, y: number, r: number) => (r < 0.35 ? "" : `M${f1(x - r)} ${f1(y)}a${f1(r)} ${f1(r)} 0 1 0 ${f1(2 * r)} 0a${f1(r)} ${f1(r)} 0 1 0 ${f1(-2 * r)} 0Z`);
 
-/** a plain cloth is still cut, each garment in its own way: only a border, sprigs, seeds, long slits */
-const PLAIN = ["border", "flowers", "border", "slits", "seeds"] as const;
-const mark = (r: Region): number => { let h = 7; for (const ch of `${r.part.of?.list}${r.part.of?.i}${r.part.color}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h >> 3; };
-/** the holes punched in a piece of cloth. They sit on the cloth's own grain, so they move with it, and shrink to nothing at an edge instead of popping */
-function holes(r: Region, tall: number): string {
-  if (r.size < tall * 0.09) return "";
-  const { x, y, rot } = r.grain, a = (rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), P = (u: number, v: number): P2 => [x + u * c - v * s, y + u * s + v * c], unit = clamp(tall / 620, 0.45, 1.15);
-  let lo = Infinity, hi = -Infinity; for (const l of r.line) for (const [px, py] of l) { const v = -(px - x) * s + (py - y) * c; if (v < lo) lo = v; if (v > hi) hi = v; }
-  const span = hi - lo, plain = !r.part.pattern || r.part.pattern === "none", kind = plain ? PLAIN[mark(r) % PLAIN.length] : r.part.pattern, edge = 7 * unit; let d = "";
-  /** the runs of a row, as from..to along the grain */
-  const row = (v: number): [number, number][] => { const o = P(0, v); return scan(r.line, rot, 1e5, o[0], o[1]).map(([p, q]) => [(p[0] - x) * c + (p[1] - y) * s, (q[0] - x) * c + (q[1] - y) * s]); };
-  const along = (v: number, step: number, off: number, room: number, put: (u: number, v: number, k: number) => string, k0 = 1) => { for (const [a0, b0] of row(v)) for (let i = Math.ceil((a0 - off) / step); i * step + off < b0; i++) { const u = i * step + off, k = clamp((Math.min(u - a0, b0 - u) - room * 0.8) / (room * 0.7)) * k0; if (k > 0.12) d += put(u, v, k); } };
-  const at = (u: number, v: number, f: (x: number, y: number) => string) => { const p = P(u, v); return f(p[0], p[1]); };
-  if (span < 34 * unit) { along(hi - span * 0.45, 15 * unit, 0, 6 * unit, (u, v, k) => at(u, v, (X, Y) => dot(X, Y, 2.6 * unit * k))); return d; }
-  // the border: a row of beads, and above it a row of slits
-  along(hi - edge - 5 * unit, 15 * unit, 0, 6 * unit, (u, v, k) => at(u, v, (X, Y) => dot(X, Y, 3.1 * unit * k)));
-  if (span > 90 * unit) along(hi - edge - 21 * unit, 22 * unit, 7 * unit, 9 * unit, (u, v, k) => { const p = P(u - 7 * unit * k, v), q = P(u, v - 4.2 * unit * k), e = P(u + 7 * unit * k, v), g = P(u, v + 4.2 * unit * k); return `M${f1(p[0])} ${f1(p[1])}L${f1(q[0])} ${f1(q[1])}L${f1(e[0])} ${f1(e[1])}L${f1(g[0])} ${f1(g[1])}Z`; });
-  const top = lo + 20 * unit, low = hi - 46 * unit; if (low - top < 14 * unit || kind === "border") return d;
-  if (kind === "stripes" || kind === "checks") { const step = kind === "checks" ? 30 * unit : 24 * unit; for (let v = Math.ceil(top / step) * step; v < low; v += step) along(v, 27 * unit, 0, 12 * unit, (u, q, k) => { const p = P(u - 9.5 * unit * k, q), e = P(u + 9.5 * unit * k, q), h = 1.5 * unit; return `M${f1(p[0])} ${f1(p[1] - h)}L${f1(e[0])} ${f1(e[1] - h)}L${f1(e[0])} ${f1(e[1] + h)}L${f1(p[0])} ${f1(p[1] + h)}Z` + (kind === "checks" ? at(u + 13.5 * unit, q + step / 2, (X, Y) => dot(X, Y, 2 * unit * k)) : ""); }, clamp((low - v) / (10 * unit))); return d; }
-  if (kind === "slits") { const g = 40 * unit; for (let v = Math.ceil(top / g) * g; v < low; v += g) along(v, 26 * unit, Math.round(v / g) % 2 ? 13 * unit : 0, 7 * unit, (u, q, k) => { const p = P(u, q - 10 * unit * k), m1 = P(u + 2.6 * unit * k, q), e = P(u, q + 10 * unit * k), m2 = P(u - 2.6 * unit * k, q); return `M${f1(p[0])} ${f1(p[1])}Q${f1(m1[0])} ${f1(m1[1])} ${f1(e[0])} ${f1(e[1])}Q${f1(m2[0])} ${f1(m2[1])} ${f1(p[0])} ${f1(p[1])}Z`; }, clamp((low - v) / (12 * unit)) * clamp((v - lo - 12 * unit) / (12 * unit))); return d; }
-  const seeds = kind === "dots" || kind === "seeds", step = (kind === "dots" ? 27 : seeds ? 38 : 54) * unit;
-  for (let v = Math.ceil(top / step) * step; v < low; v += step) { const odd = Math.round(v / step) % 2 ? step / 2 : 0, k0 = clamp((low - v) / (12 * unit)) * clamp((v - lo - 12 * unit) / (12 * unit)); along(v, step, odd, (seeds ? 7 : 17) * unit, (u, q, k) => at(u, q, (X, Y) => (seeds ? dot(X, Y, (kind === "dots" ? 4 : 2.4) * unit * k) : flower(X, Y, 14.5 * unit * k, a))), k0); }
+const isHair = (r: Region) => r.part.mat === "hair" || r.part.what === "hair" || r.part.what === "beard", isPale = (r: Region) => isHair(r) && lum(parse(r.part.color) ?? [0, 0, 0]) > 0.42;
+/** a row of beads along the hem, on the cloth's own grain, so it moves with it; a bead shrinks to nothing at an edge instead of popping */
+function hem(r: Region, tall: number): string {
+  const { x, y, rot } = r.grain, a = (rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), unit = clamp(tall / 620, 0.45, 1.6); let lo = Infinity, hi = -Infinity, d = "";
+  for (const l of r.line) for (const [px, py] of l) { const v = -(px - x) * s + (py - y) * c; if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (hi - lo < 40 * unit) return ""; const v = hi - 15 * unit, step = 17 * unit;
+  for (const [p, q] of scan(r.line, rot, 1e5, x - v * s, y + v * c)) { const a0 = (p[0] - x) * c + (p[1] - y) * s, b0 = (q[0] - x) * c + (q[1] - y) * s; for (let i = Math.ceil(a0 / step); i * step < b0; i++) { const u = i * step, k = clamp((Math.min(u - a0, b0 - u) - 5 * unit) / (5 * unit)); if (k > 0.12) d += dot(x + u * c - v * s, y + u * s + v * c, 3.9 * unit * k); } }
   return d;
 }
-/** strands cut in dark hair, short scratches in fur */
-function strands(r: Region, tall: number): string {
-  const { x, y, rot } = r.grain, gap = r.part.mat === "hair" ? Math.max(8, tall * 0.021) : Math.max(15, tall * 0.036); let d = "", i = 0;
-  if (r.size < tall * 0.07) return "";
-  for (const [a, b] of scan(r.line, rot - 64, gap, x, y)) { i++; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < gap * 2) continue; const t0 = 0.2 + 0.12 * Math.sin(i * 2.3), t1 = r.part.mat === "hair" ? 0.78 + 0.1 * Math.sin(i * 1.7) : t0 + Math.min(0.3, (gap * 1.1) / l), q = (t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], m = q((t0 + t1) / 2), p = q(t0), e = q(t1), bow = l * 0.05; d += `M${f1(p[0])} ${f1(p[1])}Q${f1(m[0] + bow)} ${f1(m[1] - bow)} ${f1(e[0])} ${f1(e[1])}`; }
+/** the whole person as one shape, for a shadow: every outline turned the same way round, so that no overlap becomes a hole */
+function shape(fig: Fig): string {
+  let d = ""; for (const g of fig.groups) for (const l of g.line) { if (l.length < 3) continue; let area = 0; for (let i = 0, j = l.length - 1; i < l.length; j = i++) area += (l[j][0] - l[i][0]) * (l[j][1] + l[i][1]); const step = l.length > 60 ? 3 : l.length > 24 ? 2 : 1, q: string[] = []; for (let i = 0; i < l.length; i += step) q.push(`${Math.round(l[i][0])} ${Math.round(l[i][1])}`); d += `M${(area < 0 ? q.reverse() : q).join("L")}Z`; }
   return d;
 }
 
+const LOOSE = /scarf|gamcha|orna|dupatta|shawl|chador|cape|cloak|sari|saree|kameez|hijab|veil|coat|robe|গামছা|ওড়না|শাড়ি|চাদর/i;
+/** the end of a loose cloth, that lags behind whoever moves and breathes when they stand: what makes an outline alive. "" for whoever wears nothing loose */
+export function tail(fig: Fig, sec: number, go: number): string {
+  const b = fig.body, B = fig.frame.bones; if (b.form !== "upright" || b.head.onBody || !b.recipe.garments.some((g) => LOOSE.test(g.what)) || Math.abs(fig.head.rot) > 50) return "";
+  const n = fig.at(B.head.p), t = b.H * fig.px, h = b.head.h * fig.px, L = t * (0.2 + 0.1 * go), w = t * 0.05, a0 = 1.42 - go * 1.12, x0 = n[0] - h * 0.25, y0 = n[1] + h * 0.42, up: P2[] = [], dn: P2[] = [];
+  let x = x0, y = y0; for (let i = 0; i <= 6; i++) { const u = i / 6, a = a0 + Math.sin(sec * (2.1 + go * 6) - u * 3.2) * (0.1 + 0.3 * go) * u, c = Math.cos(a), s = Math.sin(a), q = w * (0.5 + 0.75 * u); up.push([x + s * q, y + c * -q * -1]); dn.push([x - s * q, y - c * q]); x -= (c * L) / 6; y += (s * L) / 6; }
+  const pt = (p: P2) => `${f1(p[0])} ${f1(p[1])}`; return `M${pt(up[0])}L${up.slice(1).map(pt).join("L")}L${dn.reverse().map(pt).join("L")}Z`;
+}
 /** lips, chin and brow ridge: what makes the front of a ball a profile. Only for people with a human face */
 function profileOf(fig: Fig): string {
   const b = fig.body, r = b.recipe, H = fig.frame.bones.head, h = b.head.h; if (b.head.onBody || b.form !== "upright" || ["snout", "beak", "trunk"].includes(r.face.nose.kind) || r.face.mouth.kind === "grille" || r.face.eyes.kind === "visor") return "";
@@ -109,13 +119,13 @@ function face(fig: Fig, g: FigGroup, k: Ink): React.ReactNode {
   for (const v of g.marks) if (v.what === "visor") out.push(<path key={`v${v.id}`} d={v.d} fill={b.recipe.state ? v.color : L.hole} stroke={L.black} strokeWidth={k.w} />); // (a visor, or a possessed one's burning eyes)
   for (const [id, ms] of eyes) {
     if (ms[0].what === "visor") continue;
-    const R0 = b.face.eyes.find((e) => `eye${e.side}` === id)?.r ?? 0.1, R = clamp(R0 * fig.px, hr * 0.13, hr * 0.25) * (0.7 + 0.3 * S.wide), c = ms[0].c, shut = S.lid > 0.85, open = clamp(1 - S.lid * 0.95, 0.16, 1), rx = R * (side ? 1.42 : 1.2) * own.long, up = R * 0.92 * own.tall * open * S.wide, dn = R * 0.62;
+    const R0 = b.face.eyes.find((e) => `eye${e.side}` === id)?.r ?? 0.1, R = clamp(R0 * fig.px, hr * 0.12, hr * 0.17) * (0.7 + 0.3 * S.wide), c = ms[0].c, shut = S.lid > 0.85, open = clamp(1 - S.lid * 0.95, 0.16, 1), rx = R * (side ? 1.42 : 1.2) * own.long, up = R * 0.92 * own.tall * open * S.wide, dn = R * 0.62;
     const lx = clamp((S.look[0] || 0) * 0.35 + (side ? 0.28 : 0), -0.6, 0.6) * rx, pr = R * (S.wide > 1.2 ? 0.34 : 0.45), py = clamp(-S.look[1] * R * 0.3 + (1 - open) * R * 0.25, -up + pr * 0.6, dn - pr * 0.6);
     const front = rx * 0.95, back = rx * (side ? 1.35 : 1.05), browY = -up - R * (0.62 + S.raise * 0.5), cross = S.brow * R * 0.62;
     out.push(<g key={id} transform={`translate(${f1(c[0] - (side ? R * 0.55 : 0))} ${f1(c[1])}) rotate(${f1(rot + own.slant)})`}>
       {shut ? <path d={`M${f1(front)} 0Q0 ${f1(R * 0.75)} ${f1(-back)} ${f1(-R * 0.1)}`} fill="none" stroke={L.hole} strokeWidth={Math.max(2.4, R * 0.24)} strokeLinecap="round" />
         : <><path d={`M${f1(front)} ${f1(R * 0.12)}Q${f1(front * 0.2)} ${f1(-up * 1.95)} ${f1(-back)} ${f1(-R * 0.05)}Q${f1(-back * 0.1)} ${f1(dn * 1.8)} ${f1(front)} ${f1(R * 0.12)}Z`} fill={L.hole} /><circle cx={f1(lx)} cy={f1(py)} r={f1(pr)} fill={L.black} /></>}
-      {b.recipe.face.brows?.kind === "none" && !S.brow && !S.raise ? null : <path d={`M${f1(front * 1.05)} ${f1(browY + cross)}Q${f1(-rx * 0.1)} ${f1(browY - R * own.arch - cross * 0.2)} ${f1(-back * (side ? 0.62 : 1))} ${f1(browY + R * 0.2 - cross * 0.35)}`} fill="none" stroke={L.rim} strokeWidth={Math.max(2.2, R * (b.recipe.face.brows?.kind === "bushy" || b.recipe.face.brows?.kind === "thick" ? 0.36 : 0.24) * own.brow)} strokeLinecap="round" />}
+      {b.recipe.face.brows?.kind === "none" && !S.brow && !S.raise ? null : <path d={`M${f1(front * 1.05)} ${f1(browY + cross)}Q${f1(-rx * 0.1)} ${f1(browY - R * own.arch - cross * 0.2)} ${f1(-back * (side ? 0.62 : 1))} ${f1(browY + R * 0.2 - cross * 0.35)}`} fill="none" stroke={L.hole} strokeWidth={Math.max(2.2, R * (b.recipe.face.brows?.kind === "bushy" || b.recipe.face.brows?.kind === "thick" ? 0.36 : 0.24) * own.brow)} strokeLinecap="round" />}
       {wired.has(b.key) ? <g fill="none" stroke={L.rim} strokeWidth={Math.max(2.4, R * 0.2)} strokeLinecap="round"><ellipse cx={f1(side ? -rx * 0.1 : 0)} cy={f1(R * 0.1)} rx={f1(rx * 1.42)} ry={f1(R * 1.5)} fill={L.hole} fillOpacity={0.12} />{side ? <path d={`M${f1(-rx * 1.5)} ${f1(-R * 0.1)}L${f1(-hr * 0.98)} ${f1(-R * 0.35)}`} /> : null}</g> : null}
     </g>);
   }
@@ -133,35 +143,29 @@ function face(fig: Fig, g: FigGroup, k: Ink): React.ReactNode {
   return <g>{out}</g>;
 }
 
-/** the pins that hold a puppet together: at the shoulder and the elbow or the knee */
-function pins(fig: Fig, g: FigGroup, w: number): string {
-  const l = fig.frame.limbs.find((q) => q.limb.id === g.name); if (!l || l.points.length !== 3 || l.limb.kind === "tentacle") return "";
-  return l.points.slice(0, 2).map((p, i) => { const q = fig.at(p); return i || g.kind === "arm" ? dot(q[0], q[1], w * 1.25) : ""; }).join("");
-}
+/** one path when it is only a shadow; `k` how dark at the feet and at the far end */
+const Fall: React.FC<{ d: string; id: string; m: string; top: number; from: number; to: number; ink: string }> = ({ d, id, m, top, from, to, ink }) => <g transform={m}><defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={0} y2={f1(top)}><stop offset="0" stopColor={ink} stopOpacity={from.toFixed(2)} /><stop offset="1" stopColor={ink} stopOpacity={to.toFixed(2)} /></linearGradient></defs><path d={d} fill={`url(#${id})`} /></g>;
 
-export const Puppet: React.FC<{ fig: Fig; lamp: Lamp }> = ({ fig, lamp }) => {
-  const tall = fig.body.H * fig.px, w = clamp(1.5 + tall * 0.0024, 1.9, 3.4), k: Ink = { lamp, w }, bumps = profileOf(fig), all = fig.groups.map((g) => g.d).join("");
+/**
+ * Somebody before the lamp: one black shape, and along every piece of it the edge that is turned to the lamp is lit (the same
+ * piece again, pushed a few px away from the lamp). `lit` says where the lamp is, seen from them, in their own coordinates.
+ */
+export const Puppet: React.FC<{ fig: Fig; lamp: Lamp; lit?: { x: number; y: number; k: number }; /** a loose end of cloth */ loose?: string }> = ({ fig, lamp, lit = { x: 0.7, y: -0.7, k: 1 }, loose = "" }) => {
+  const tall = fig.body.H * fig.px, w = clamp(1.5 + tall * 0.0024, 1.9, 3.4), k: Ink = { lamp, w }, bumps = profileOf(fig), e = clamp(tall * 0.0088, 2.6, 9), push = `translate(${f1(-lit.x * e)} ${f1(-lit.y * e)})`, rim = blend(lamp.black, lamp.rim, clamp(0.35 + lit.k * 0.65)), spark = sparkOf(fig, lamp); nameCloth(fig);
   return (
     <g strokeLinejoin="round" strokeLinecap="round">
-      {fig.shadow ? <g fill={lamp.black}><ellipse cx={f1(fig.shadow.x)} cy={2} rx={f1(fig.shadow.rx * 1.12)} ry={f1(fig.shadow.ry * 0.9)} opacity={0.22} /><ellipse cx={f1(fig.shadow.x)} cy={2} rx={f1(fig.shadow.rx * 0.86)} ry={f1(fig.shadow.ry * 0.55)} opacity={0.4} /></g> : null}
-      {/* the soft edge a puppet has when it hangs a little off the cloth */}
-      <path d={all} fill="none" stroke={lamp.black} strokeWidth={w * 8} opacity={0.1} /><path d={all} fill="none" stroke={lamp.black} strokeWidth={w * 4.4} opacity={0.14} />
+      {loose ? <><path d={loose} fill={rim} /><path d={loose} transform={push} fill={blend(lamp.black, spark?.color ?? lamp.lean, 0.16)} /></> : null}
       {fig.groups.map((g) => {
-        const head = g.kind === "head", pin = pins(fig, g, w), cut = head ? bumps : "";
+        const head = g.kind === "head", cut = head ? bumps : "";
         return (
           <g key={g.name}>
             <Held of={g} />
-            <path d={g.d + cut} fill={lamp.rim} stroke={lamp.rim} strokeWidth={w * 1.7} />
-            <path d={g.d} fill={lamp.black} fillRule="evenodd" />
-            {cut ? <path d={cut} fill={skinOf(lamp, fig.body.recipe.colors.skin)} /> : null}
-            {g.regions.map((r) => {
-              const s = stuff(r, k); if (r.behind) return <path key={r.key} d={r.d} fill={blend(s.fill, lamp.black, 0.55)} stroke={lamp.rim} strokeWidth={w * 0.4} strokeOpacity={0.6} />;
-              if (r.mark) return <path key={r.key} d={r.d} fill={blend(s.fill, lum(parse(r.color) ?? [0, 0, 0]) > 0.6 ? lamp.pale : lamp.black, 0.5)} />;
-              const line = g.regions.length > 1 && !(r.part.layer === 0 && (r.part.what === "limb" || r.part.what === "body" || r.part.what === "neck" || r.part.what === "head" || r.part.what === "nose")), cl = s.cloth && !r.part.of?.list.startsWith("carried") ? holes(r, tall) : "", st = s.hair || r.part.mat === "fur" ? strands(r, tall) : "";
-              return <g key={r.key}>{/* (the corner at the temple is cut round) */ r.part.what === "hair" ? <path d={r.d} fill="none" stroke={s.fill} strokeWidth={w * 4} /> : null}<path d={r.d} fill={s.fill} fillRule="evenodd" {...(line ? { stroke: lamp.rim, strokeWidth: w * 0.62, strokeOpacity: 0.75 } : {})} />{cl ? <path d={cl} fill={s.pale ? blend(lamp.lean, lamp.pale, 0.35) : lamp.hole} opacity={0.88} /> : null}{st ? <path d={st} fill="none" stroke={s.pale ? (s.hair ? lamp.black : lamp.pale) : lamp.rim} strokeWidth={w * (s.hair ? 0.6 : 0.45)} opacity={s.hair ? 0.55 : 0.4} /> : null}</g>;
-            })}
-            {g.stain ? <g><path d={spill(g, tall)} fill="#7a3a12" opacity={0.82} /><path d={spill(g, tall)} fill="none" stroke="#4a1d0a" strokeWidth={w * 0.9} opacity={0.75} /></g> : null}
-            {pin ? <path d={pin} fill={lamp.rim} stroke={lamp.black} strokeWidth={w * 0.5} /> : null}
+            <path d={g.d + cut} fill={rim} />
+            <g transform={push}>
+              <path d={g.d} fill={lamp.black} stroke={lamp.black} strokeWidth={1} />{cut ? <path d={cut} fill={blend(lamp.black, lamp.lean, 0.2)} /> : null}
+              {g.regions.map((r) => { const c = stuff(r, lamp), own = spark?.key === r.key; return c === lamp.black && !own && !isPale(r) && !(head && isHair(r)) ? null : <g key={r.key}><path d={r.d} fill={own && !spark!.hem ? spark!.color : c} fillRule="evenodd" />{head && !isPale(r) && (isHair(r) || r.part.layer > 0) ? <path d={r.d} fill="none" stroke={rim} strokeWidth={w * 0.6} opacity={0.5} /> : null}{own && spark!.hem && r.size > tall * 0.12 && g.kind !== "arm" ? <path d={hem(r, tall)} fill={spark!.color} /> : null}</g>; })}
+              {g.stain ? <path d={spill(g, tall)} fill={lamp.hole} opacity={0.75} /> : null}
+            </g>
             {g.marks.length ? face(fig, g, k) : null}
             <WornOn of={g} />
           </g>
@@ -171,4 +175,24 @@ export const Puppet: React.FC<{ fig: Fig; lamp: Lamp }> = ({ fig, lamp }) => {
   );
 };
 
-export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => <Puppet fig={figureAt(inProfile(d.now ?? alone(d)))} lamp={lampFor(!!d.dark)} />;
+/** what a feeling does when nobody looks: the shadow on the wall does it, while its owner stands still */
+const FELT: Partial<Record<string, Act>> = { nervous: "hide", shock: "startled", sad: "cry", angry: "swing", stern: "point", happy: "cheer" };
+const felt = (d: ActorDraw, own: string, top: number): { d: string; top: number } => { const n = d.now!, act = FELT[n.a.mood]; if (!act || n.a.walking || n.a.ride || Math.abs(n.a.pose.lean) > 40) return { d: own, top }; try { const f = figureAt(inProfile({ ...n, reach: undefined, held: null, acting: acting(act, "stand", { mood: n.a.mood }) })); return { d: shape(f), top: f.box.y0 }; } catch { return { d: own, top }; } };
+/** their long shadow on the ground, that turns with the lamp; and their shape once more for the wall (shine.tsx draws it there, behind everything that stands in the room) */
+function shadows(d: ActorDraw, fig: Fig, S: Shine, id: string, loose: string): { node: React.ReactNode; alone: boolean } {
+  const a = d.now!.a, tall = fig.body.H * fig.px, path = shape(fig) + loose, floor = fig.shadow?.y ?? 0, d0 = clamp((a.x - S.lx) / 800, -1, 1), dx = (Math.sign(d0) || 1) * Math.max(0.42, Math.abs(d0)) * a.face, mine = S.shades.filter((q) => q.who === a.who), wall = mine.find((q) => q.on !== "floor"), ground = mine.find((q) => q.on === "floor") ?? (S.inside ? undefined : wall), alone = S.inside && !!wall?.alone && S.speaker !== a.who && wall.u * wall.d * S.sec < 1.2;
+  const high = clamp((S.foot - S.ly) / 1100), long = (0.24 + 0.3 * (1 - high)) * (ground ? clamp(ground.from + (ground.to - ground.from) * ground.u, 1, 1.9) : 1);
+  return { alone, node: <>{wall && S.inside ? <defs><g id={`${S.key}${a.who.replace(/\W/g, "_")}`}>{(() => { const q = wall.inner ? felt(d, path, fig.box.y0) : { d: path, top: fig.box.y0 }, k = Math.min(wall.from + (wall.to - wall.from) * wall.u, (S.foot - 40) / Math.max(60, floor - q.top)); return <path d={q.d} transform={`scale(${k.toFixed(3)}) translate(0 ${f1(-floor)})`} />; })()}</g></defs> : null}{fig.shadow && !alone ? <Fall id={id} d={path} m={`matrix(1 0 ${(-dx * (0.75 + 0.5 * (1 - high)) * (ground ? 1.35 : 1)).toFixed(3)} ${(-long).toFixed(3)} 0 ${f1(floor)})`} top={-tall} from={0.85 * S.k} to={0.1} ink={S.lamp.black} /> : null}</> };
+}
+
+/** the lamp favours who speaks: light behind their head and hands, so that a black face never stands on black. By day it is lost in the day */
+const halos = (fig: Fig, S: Shine, id: string, who: string): React.ReactNode => {
+  // whoever is drawn first draws it for everybody, or the light of the one in front would lie over the one behind
+  S.first ??= who; const me = S.stand.find((p) => p.who === who); if (S.first !== who || !me) return null; const k = clamp(me.tall / Math.max(60, -fig.box.y0), 0.05, 6);
+  return <g transform={`scale(${(1 / (k * (me.face || 1))).toFixed(4)} ${(1 / k).toFixed(4)}) translate(${f1(-me.x)} ${f1(-me.y)})`}><defs><radialGradient id={id}><stop offset="0" stopColor={S.lamp.glow[1]} stopOpacity={0.95} /><stop offset="0.4" stopColor={blend(S.lamp.glow[2], S.lamp.glow[1], 0.55)} stopOpacity={0.8} /><stop offset="1" stopColor={S.lamp.glow[2]} stopOpacity={0} /></radialGradient></defs>{S.stand.filter((p) => p.tall > 140).sort((p, q) => +(q.who === S.speaker) - +(p.who === S.speaker) || q.tall - p.tall).slice(0, 4).map((p) => { const r = clamp(p.tall * 0.55, 90, 620), o = S.k * (S.speaker === p.who ? 0.95 : S.speaker ? 0.55 : 0.65); return <ellipse key={p.who} cx={f1(p.x)} cy={f1(p.y - p.tall * 0.82)} rx={f1(r)} ry={f1(r * 0.95)} fill={`url(#${id})`} opacity={o.toFixed(2)} />; })}</g>;
+};
+export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
+  const id = React.useId().replace(/[^a-zA-Z0-9]/g, ""), n = d.now ?? alone(d), fig = figureAt(inProfile(n)), S = d.now ? shine(d.frame) : null; if (!S) return <Puppet fig={fig} lamp={lampFor(!!d.dark)} />;
+  const a = d.now!.a, vx = (S.lx - a.x) * a.face, vy = S.ly - (a.y - fig.body.H * fig.px * 0.6), l = Math.hypot(vx, vy) || 1, loose = tail(fig, n.sec, a.ride ? 1 : a.walking ? 0.6 : 0), shade = shadows(d, fig, S, `ls${id}`, loose);
+  return <>{halos(fig, S, `hl${id}`, a.who)}{shade.node}{shade.alone ? null : <Puppet fig={fig} lamp={S.lamp} loose={loose} lit={{ x: vx / l, y: vy / l, k: S.k * (1 - (S.hidden ?? 0) * 0.5) }} />}</>;
+};

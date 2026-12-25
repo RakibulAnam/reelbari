@@ -9,7 +9,7 @@
 export type LightMove = { t: number; d: number; kind: "hold" | "rise" | "set" | "pass" | "swing" | "gutter" | "out" | "on" | "door" | "approach" | "sweep" | "eclipse" | "flash"; x?: number; y?: number; r?: number; k?: number; /** the thing it comes from */ from?: string };
 export type LightPlan = { lamp: string; x: number; y: number; r: number; k: number; mask?: "none" | "door" | "window" | "blinds" | "arch" | "keyhole" | "leaves"; moves: LightMove[]; shades?: Shade[] };
 /** a shadow that acts: size against its owner at the start and at the end; alone: its owner is not in the picture yet */
-export type Shade = { t: number; d: number; who: string; on: "wall" | "floor" | "door"; from: number; to: number; alone?: boolean };
+export type Shade = { t: number; d: number; who: string; on: "wall" | "floor" | "door"; from: number; to: number; alone?: boolean; /** it does not do what its owner does but what they feel and do not show */ inner?: boolean };
 /** open: how wide a door of light stands, 0..1; flip: the picture is shown as its negative; hidden: how much of the lamp something covers */
 export type LightNow = { x: number; y: number; r: number; k: number; open?: number; flip?: boolean; hidden?: number };
 const KINDS: readonly string[] = ["hold", "rise", "set", "pass", "swing", "gutter", "out", "on", "door", "approach", "sweep", "eclipse", "flash"], MASKS: readonly string[] = ["none", "door", "window", "blinds", "arch", "keyhole", "leaves"];
@@ -32,7 +32,8 @@ export const DARK = 0.8, SLIT = 0.06;
  */
 export function lightAt(p: LightPlan, t: number, seed: number, sec = 4): LightNow {
   let x = p.x, y = p.y, r = p.r, k = p.k, open = p.mask === "door" ? 1 : undefined, flip = false, hidden = 0; const s = t * sec;
-  for (const m of p.moves) {
+  // what goes past goes past wherever the lamp is moved to meanwhile
+  for (const m of p.moves.some((q) => q.kind === "pass") ? [...p.moves.filter((q) => q.kind !== "pass"), ...p.moves.filter((q) => q.kind === "pass")] : p.moves) {
     const a = m.t * sec, d = Math.max(1 / 30, m.d * sec), u = (s - a) / d, on = u >= 0, e = soft(u), live = u >= 0 && u < 1, to = (v: number | undefined, d0: number) => (v === undefined ? d0 : v);
     if (m.kind === "door") open = on ? e : 0;
     if (!on) continue;
@@ -45,7 +46,7 @@ export function lightAt(p: LightPlan, t: number, seed: number, sec = 4): LightNo
       case "pass": if (live) { const q = clamp(u); x = mix(to(m.x, -0.2), 1 - to(m.x, -0.2), q); y = to(m.y, 0.5); r = mix(0.05, to(m.r, 0.22), q); k = Math.max(k, to(m.k, 1)); } break;
       // a hanging bulb: 2.6 s a swing, dying down over 8 s
       case "swing": { const q = s - a; x += Math.sin((q / 2.6) * Math.PI * 2) * mix(0.09, 0.03, clamp(q / 8)); break; }
-      case "gutter": if (live) { const f = s * 30; k *= 1 - 0.1 * Math.abs(wander(seed, f / 3)) - 0.06 * Math.abs(wander(seed + 7, f / 11)); for (const at of [0.35 + 0.2 * wander(seed, 91), 0.8]) if (Math.abs(s - a - at * d) < 0.05) k = Math.min(k, 0.45 * p.k); } break;
+      case "gutter": if (live) { const f = s * 30; k *= 1 - 0.1 * Math.abs(wander(seed, f / 3)) - 0.06 * Math.abs(wander(seed + 7, f / 11)); for (const at of [0.35 + 0.2 * wander(seed, 91), 0.8]) if (Math.abs(s - a - at * d) < 0.05) k = Math.min(k, 0.68 * p.k); } break;
       case "out": k = mix(k, to(m.k, SLIT), clamp((s - a) / 0.2)); break;
       case "on": k = mix(k, to(m.k, p.k), clamp((s - a) / Math.min(0.33, d))); x = to(m.x, x); y = to(m.y, y); r = to(m.r, r); break;
       // a torch or a lighthouse

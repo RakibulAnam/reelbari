@@ -4,14 +4,17 @@ import type { PartUse } from "../../../place/types";
 import { H, W } from "../../catalog";
 import { hsl, lum, num, parse, restyle, type Paint, type ShapeProps } from "../../restyle";
 import { rand } from "../../seed";
-import { handDown, type PlaceHand } from "../common";
+import { handDown, type MatterProps, type PlaceHand } from "../common";
+import { lensKit } from "../figure/late";
 import { EmoteMark } from "../../emote";
 import { mix } from "../../travelview";
 import { partOf } from "../../../place/parts";
 import { Card } from "./crowd";
 import type { Pose } from "../../../crowd/cards";
 import type { BodyType, Outfit } from "../../../crowd/pools";
-import { LAMPS, blend, lampFor, lampOf, paper, type Lamp } from "./lamp";
+import { LAMPS, blend, lampFor, lampOf, paper, tone, type Lamp } from "./lamp";
+import { shine } from "./light";
+import { Floor, cloth } from "./shine";
 import { dot, flower } from "./people";
 
 /**
@@ -41,7 +44,7 @@ export const Cloth: React.FC<{ lamp: Lamp; uid: string; cx?: number; cy?: number
 function sheet(d: string, lamp: Lamp, depth: Depth, o: { col?: string; cuts?: string; rule?: "evenodd"; k?: number } = {}): React.ReactNode {
   const base = o.col ?? (depth === "far" ? lamp.far : depth === "mid" ? lamp.mid : lamp.near);
   if (depth === "far") return <g opacity={(o.k ?? 1) * 0.42} strokeLinejoin="round"><path d={d} fill="none" stroke={base} strokeWidth={17} opacity={0.22} /><path d={d} fill="none" stroke={base} strokeWidth={8} opacity={0.36} /><path d={d} fill={base} fillRule={o.rule} />{o.cuts ? <path d={o.cuts} fill={lamp.hole} opacity={0.6} /> : null}</g>;
-  return <g strokeLinejoin="round">{depth === "mid" ? <path d={d} fill="none" stroke={base} strokeWidth={9} opacity={0.2} /> : null}<path d={d} fill={base} fillRule={o.rule} opacity={depth === "mid" ? 0.84 : 1} stroke={lamp.rim} strokeWidth={depth === "mid" ? 1.6 : 2.4} strokeOpacity={depth === "mid" ? 0.45 : 0.7} />{o.cuts ? <path d={o.cuts} fill={lamp.hole} opacity={depth === "mid" ? 0.66 : 0.85} /> : null}</g>;
+  return <g strokeLinejoin="round">{depth === "mid" ? <path d={d} fill="none" stroke={base} strokeWidth={9} opacity={0.2} /> : null}<path d={d} fill={base} fillRule={o.rule} opacity={depth === "mid" ? 0.84 : 1} stroke={lamp.rim} strokeWidth={depth === "mid" ? 1.6 : 2.4} strokeOpacity={depth === "mid" ? 0.2 : 0.35} />{o.cuts ? <path d={o.cuts} fill={lamp.hole} opacity={depth === "mid" ? 0.66 : 0.85} /> : null}</g>;
 }
 const depthOf = (c: Pick<Ctx, "layer">): Depth => (c.layer === "sky" || c.layer === "far" ? "far" : c.layer === "mid" ? "mid" : "near");
 
@@ -96,7 +99,7 @@ function crown(u: PartUse, cx: number, cy: number, rx: number, ry: number, n = 1
 }
 const trunk = (h: number, w: number, lean = 0) => `M${f1(-w * 1.5)} 0Q${f1(-w * 0.7)} ${f1(-h * 0.2)} ${f1(lean * 0.4 - w * 0.6)} ${f1(-h * 0.55)}L${f1(lean - w * 0.55)} ${f1(-h)}H${f1(lean + w * 0.55)}L${f1(lean * 0.4 + w * 0.6)} ${f1(-h * 0.55)}Q${f1(w * 0.7)} ${f1(-h * 0.2)} ${f1(w * 1.5)} 0Z`;
 /** leaf papers: every tree a dark green, red or brown the lamp shows through a little */
-const leaf = (c: string, lamp: Lamp, depth: Depth) => (depth === "far" ? lamp.far : blend(paper(c, lamp, 0.13, 0.27, 0.22), depth === "mid" ? lamp.mid : lamp.near, depth === "mid" ? 0.35 : 0.3));
+const leaf = (c: string, lamp: Lamp, depth: Depth) => (depth === "far" ? lamp.far : blend(tone(lamp, depth === "mid" ? 34 : 24), c, 0.08));
 function tree(u: PartUse, lamp: Lamp, depth: Depth, h: number, w: number, crowns: [number, number, number, number][], green: string, fruit?: string): React.ReactNode {
   const l = (R(u, "l") - 0.5) * 40, cs = crowns.map(([x, y, a, b], i) => crown({ ...u, v: (u.v * (3.1 + i)) % 1 }, x + l, y, a, b));
   return <g>{sheet(trunk(h, w, l), lamp, depth)}{cs.map((q, i) => <React.Fragment key={i}>{sheet(q.d, lamp, depth, { col: leaf(green, lamp, depth), cuts: q.cuts })}</React.Fragment>)}{fruit && depth !== "far" ? <path d={[...Array(9)].map((_, i) => { const [x, y, a, b] = crowns[i % crowns.length]; return dot(x + l + (R(u, `fx${i}`) - 0.5) * a * 1.5, y + (R(u, `fy${i}`) - 0.4) * b * 1.3, 9); }).join("")} fill={paper(fruit, lamp, 0.3, 0.55, 0.1)} stroke={lamp.rim} strokeWidth={1.4} /> : null}</g>;
@@ -127,14 +130,10 @@ function grown(id: string, u: PartUse, c: Ctx, lamp: Lamp): React.ReactNode | un
 }
 
 // ───────────── rooms ─────────────
-/** a fringe of cut paper along the top of a room: every room is a little stage */
-function valance(y: number, cols: [string, string], lamp: Lamp, v: number): React.ReactNode {
-  const w = 108, n = 18, x0 = -w * 9; return <g><path d={[-506, 506].map((x) => `M${x - 9} ${y}V0H${x + 9}V${y}Z`).join("")} fill={lamp.black} stroke={lamp.rim} strokeWidth={1.8} strokeOpacity={0.6} /><path d={`M${x0} ${y - 260}H${-x0}V${y}H${x0}Z`} fill={cols[0]} stroke={lamp.rim} strokeWidth={2.4} strokeOpacity={0.7} /><path d={[...Array(n * 3)].map((_, i) => dot(x0 + 18 + i * 36, y - 24, 5.4)).join("")} fill={lamp.hole} opacity={0.8} />{[...Array(n)].map((_, i) => { const x = x0 + i * w; return <g key={i}><path d={v < 0.5 ? `M${x} ${y}h${w}a${w / 2} ${w / 2} 0 0 1 ${-w} 0Z` : `M${x} ${y}h${w}L${x + w / 2} ${y + 62}Z`} fill={cols[i % 2]} stroke={lamp.rim} strokeWidth={2} strokeOpacity={0.7} /><path d={flower(x + w / 2, y + 22, v < 0.5 ? 16 : 13, 0, 8)} fill={lamp.hole} opacity={0.85} /></g>; })}</g>;
-}
 const WALLTOP = -1240;
 function room(id: string, u: PartUse, c: Ctx, lamp: Lamp): React.ReactNode | undefined {
   // a wall is the lit cloth itself with a thin tissue on it: a dado at the foot, and what the wall is made of as faint lines
-  const tis = (d: string, k = 0.2) => <path d={d} fill={lamp.far} opacity={k} />, ln = (d: string, w = 3, k = 0.26) => <path d={d} fill="none" stroke={lamp.far} strokeWidth={w} opacity={k} strokeLinecap="round" />, dado = (h: number) => <g>{tis(`M-900 ${-h}H900V0H-900Z`, 0.2)}<path d={`M-900 ${-h}H900`} stroke={lamp.rim} strokeWidth={2.2} opacity={0.65} /><path d={[...Array(38)].map((_, i) => (i % 2 ? dot(-888 + i * 48, -h + 26, 5) : flower(-888 + i * 48, -h + 26, 13, 0, 4))).join("")} fill={lamp.hole} opacity={0.55} /></g>;
+  const tis = (d: string, k = 0.2) => <path d={d} fill={lamp.black} opacity={k * 0.7} />, ln = (d: string, w = 3, k = 0.26) => <path d={d} fill="none" stroke={lamp.black} strokeWidth={w} opacity={k * 0.8} strokeLinecap="round" />, dado = (h: number) => <g>{tis(`M-900 ${-h}H900V0H-900Z`, 0.22)}</g>;
   switch (id) {
     case "wall_plaster": case "wall_concrete": return <g>{dado(380)}</g>;
     case "wall_mud": return <g>{tis("M-900 -170Q-500 -210 0 -176T900 -190V0H-900Z", 0.26)}{ln([...Array(9)].map((_, i) => `M${f1((R(u, `a${i}`) - 0.5) * 1000)} ${f1(-260 - R(u, `b${i}`) * 800)}q40 -18 84 0`).join(""), 4)}</g>;
@@ -143,7 +142,8 @@ function room(id: string, u: PartUse, c: Ctx, lamp: Lamp): React.ReactNode | und
     case "wall_brick": return <g>{ln([...Array(46)].map((_, i) => { const r = Math.floor(R(u, `r${i}`) * 26), k = Math.floor(R(u, `k${i}`) * 13) - 6; return `M${k * 96 + (r % 2) * 48} ${-44 - r * 44}h88v36h-88Z`; }).join(""), 3, 0.34)}{dado(150)}</g>;
     case "wall_tile": return <g>{tis("M-900 -600H900V0H-900Z", 0.13)}{ln([...Array(8)].map((_, i) => `M-900 ${-600 + i * 75}H900`).join("") + [...Array(24)].map((_, k) => `M${-900 + k * 75} -600V0`).join(""), 2.4, 0.24)}<path d="M-900 -600H900" stroke={lamp.rim} strokeWidth={2.4} opacity={0.6} /></g>;
     case "wall_wood": return <g>{ln([...Array(16)].map((_, i) => `M${-900 + i * 120} ${WALLTOP}V0`).join(""), 4, 0.28)}{dado(480)}</g>;
-    case "ceiling_concrete": return valance(WALLTOP + 150, [paper(c.pal.cloth[0] ?? "#b8322b", lamp, 0.16, 0.36, 0.12), paper(c.pal.cloth[1] ?? "#d8922e", lamp, 0.2, 0.44, 0.12)], lamp, u.v);
+    // (a beam goes off into the dark: nothing hangs from it)
+    case "ceiling_concrete": return <path d={`M-900 ${WALLTOP - 400}H900V${WALLTOP + 60}H-900Z`} fill={lamp.black} opacity={0.4} />;
     case "ceiling_tin": case "ceiling_thatch": { const n = 60; return <g><path d={`M-900 ${WALLTOP - 200}H900V${WALLTOP + 140}${[...Array(n)].map((_, i) => (id === "ceiling_tin" ? `q-7.5 26 -15 0t-15 0` : `l${f1(-10)} ${f1(26 + R(u, `t${i}`) * 34)}l-20 ${f1(-26 - R(u, `t${i}`) * 34)}`)).join("")}Z`} fill={lamp.near} stroke={lamp.rim} strokeWidth={2.2} strokeOpacity={0.6} /><path d={[...Array(34)].map((_, i) => `M${-890 + i * 54} ${WALLTOP + 96}h30v5h-30Z`).join("")} fill={lamp.hole} opacity={0.6} /></g>; }
     case "overlay_peel": return ln([...Array(6)].map((_, i) => `M${f1((R(u, `x${i}`) - 0.5) * 1000)} ${f1(-240 - R(u, `y${i}`) * 800)}l26 40l-16 34l34 46m-34 -46l-34 22`).join(""), 4, 0.5);
     case "overlay_soot": return <g><ellipse cy={-520} rx={230} ry={420} fill={lamp.black} opacity={0.1} /><ellipse cy={-460} rx={150} ry={320} fill={lamp.black} opacity={0.13} /></g>;
@@ -165,19 +165,20 @@ function ground(id: string, u: PartUse, c: Ctx, lamp: Lamp): React.ReactNode {
       case "ground_mud_path": case "ground_road": { const road = id === "ground_road"; return <g><path d="M-120 0Q-230 260 -640 800H640Q230 260 120 0Z" fill={lamp.floor[0]} opacity={0.5} /><path d="M-120 0Q-230 260 -640 800M120 0Q230 260 640 800" fill="none" stroke={lamp.rim} strokeWidth={2.4} opacity={0.45} />{cut(road ? [0, 1, 2, 3, 4].map((i) => { const y = 34 + i * i * 22 + i * 44, s = S(y); return `M${f1(-5 * s)} ${f1(y)}h${f1(10 * s)}l${f1(2 * s)} ${f1(30 * s)}h${f1(-14 * s)}Z`; }).join("") : some(14, (x, y, s) => slit(x * 0.5, y, 16 * s, 3 * s)), 0.4)}{road ? null : <path d={some(12, (x, y, s) => tuft(x > 0 ? 240 + x : -240 + x, y, s))} fill={leaf(GREEN, lamp, "near")} />}</g>; }
       case "ground_water": case "flood_water": return <g>{waves(h * shore)}{shore < 1 ? <g transform={`translate(0 ${f1(h * shore)})`}><path d="M-1500 0Q-300 -30 0 4T1500 -8V1300H-1500Z" fill={`url(#${gid})`} stroke={lamp.rim} strokeWidth={2.4} strokeOpacity={0.6} /><path d={some(14, (x, y, s) => slit(x, y * 0.7, 18 * s, 3 * s))} fill={lamp.hole} opacity={0.3} /></g> : null}</g>;
       case "ground_sand": return <g>{cut(some(44, (x, y, s) => dot(x, y, 2.6 * s)), 0.42)}{cut(some(8, (x, y, s) => slit(x, y, 46 * s, 5 * s)), 0.28)}{num(u.o?.surf) ? waves(90) : null}</g>;
-      case "ground_brick": case "ground_footpath": case "ground_roof": case "floor_tile": case "floor_mosaic": case "void_grid": { const rows = [0, 26, 60, 106, 168, 250, 358, 500, 690], cols = 13; return <path d={rows.map((y) => `M-1500 ${y}H1500`).join("") + (id === "ground_brick" ? rows.slice(0, -1).map((y, r) => [...Array(26)].map((_, i) => { const x = (i - 12.5 + (r % 2) / 2) * 62; return `M${f1(x * (1 + y / 190))} ${y}L${f1(x * (1 + rows[r + 1] / 190))} ${rows[r + 1]}`; }).join("")).join("") : [...Array(cols)].map((_, i) => { const x = (i - 6) * 96; return `M${x} 0L${f1(x * 5)} 760`; }).join(""))} fill="none" stroke={lamp.rim} strokeWidth={2} opacity={0.24} />; }
-      case "floor_wood": case "floor_deck": return <g><path d={[...Array(15)].map((_, i) => `M${(i - 7) * 90} 0L${(i - 7) * 420} 760`).join("")} fill="none" stroke={lamp.rim} strokeWidth={2.2} opacity={0.26} />{cut(some(12, (x, y, s) => slit(x, y, 20 * s, 2.4 * s)), 0.3)}</g>;
+      case "ground_brick": case "ground_footpath": case "ground_roof": case "floor_tile": case "floor_mosaic": case "void_grid": { const rows = [0, 26, 60, 106, 168, 250, 358, 500, 690], cols = 13; return <path d={rows.map((y) => `M-1500 ${y}H1500`).join("") + (id === "ground_brick" ? rows.slice(0, -1).map((y, r) => [...Array(26)].map((_, i) => { const x = (i - 12.5 + (r % 2) / 2) * 62; return `M${f1(x * (1 + y / 190))} ${y}L${f1(x * (1 + rows[r + 1] / 190))} ${rows[r + 1]}`; }).join("")).join("") : [...Array(cols)].map((_, i) => { const x = (i - 6) * 96; return `M${x} 0L${f1(x * 5)} 760`; }).join(""))} fill="none" stroke={lamp.black} strokeWidth={3} opacity={0.22} />; }
+      case "floor_wood": case "floor_deck": return <g><path d={[...Array(15)].map((_, i) => `M${(i - 7) * 90} 0L${(i - 7) * 420} 760`).join("")} fill="none" stroke={lamp.black} strokeWidth={3} opacity={0.24} />{cut(some(12, (x, y, s) => slit(x, y, 20 * s, 2.4 * s)), 0.3)}</g>;
       case "floor_carpet": return <g transform="translate(0 130)"><path d="M-400 0H400L540 350H-540Z" fill={paper("#b8322b", lamp, 0.14, 0.32, 0.15)} stroke={lamp.rim} strokeWidth={2.6} /><path d={[...Array(16)].map((_, i) => dot(-385 + i * 51, 22, 5) + dot(-500 + i * 66, 322, 7)).join("") + flower(0, 170, 74, 0, 12) + flower(-230, 170, 46, 0, 8) + flower(230, 170, 46, 0, 8)} fill={lamp.hole} opacity={0.6} /></g>;
       default: return cut(some(26, (x, y, s, i) => (i % 3 ? slit(x, y, 20 * s, 3 * s) : dot(x, y, 3 * s))), 0.3);
     }
   })();
   const wet = c.L.wx.wet > 0.3 && !water && !id.startsWith("floor") ? <g>{[0, 1, 2].map((i) => { const x = (R(u, `qx${i}`) - 0.5) * 900, y = 170 + i * 150, s = 0.9 + i * 0.3; return <ellipse key={i} cx={f1(x)} cy={y} rx={104 * s} ry={15 * s} fill={lamp.glow[2]} opacity={0.5} stroke={lamp.rim} strokeWidth={2} />; })}</g> : null;
   return <g>
+    {shine()?.bed ? <Floor uid={gid} x={u.x} y={u.y} /> : null}
     <defs><linearGradient id={gid} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="720"><stop offset="0" stopColor={f[0]} /><stop offset="0.38" stopColor={f[1]} /><stop offset="0.86" stopColor={f[2]} /></linearGradient></defs>
-    <rect x={-wide} y={0} width={wide * 2} height={h + 700} fill={water ? blend(f[0], lamp.glow[2], 0.3) : `url(#${gid})`} />
-    {water ? <rect x={-wide} y={0} width={wide * 2} height={h + 700} fill={`url(#${gid})`} opacity={0.55} /> : null}
+    <rect x={-wide} y={0} width={wide * 2} height={h + 700} fill={water ? tone(lamp, 34) : `url(#${gid})`} opacity={shine() ? (water ? 0.55 : 0) : 1} />
+    {water && !shine() ? <rect x={-wide} y={0} width={wide * 2} height={h + 700} fill={`url(#${gid})`} opacity={0.55} /> : null}
     {body}{wet}
-    <path d={`M${-wide} 0H${wide}`} stroke={lamp.rim} strokeWidth={3} opacity={0.75} />
+    <path d={`M${-wide} 0H${wide}`} stroke={lamp.black} strokeWidth={4} opacity={0.3} />
   </g>;
 }
 
@@ -211,11 +212,12 @@ const pens = new Map<string, Paint>();
 const penFor = (depth: Depth | "front", lamp: Lamp): Paint => { const k = depth + lamp.id; let p = pens.get(k); if (!p) pens.set(k, (p = worldPaint(depth, lamp))); return p; };
 export function drawPart(id: string, u: PartUse, c: Ctx): React.ReactNode | undefined {
   const inside = INDOORS.has(c.uid), lamp = roomLamp(c.L, !inside, c.mods);
-  if (id.startsWith("ground_") || id.startsWith("floor_") || id === "void_grid" || id === "flood_water") return inside ? <g>{pool(u, c.uid, lamp)}{ground(id, u, c, lamp)}</g> : ground(id, u, c, lamp);
+  if (id.startsWith("ground_") || id.startsWith("floor_") || id === "void_grid" || id === "flood_water") return inside && !shine() ? <g>{pool(u, c.uid, lamp)}{ground(id, u, c, lamp)}</g> : ground(id, u, c, lamp);
   if (id === "stall_tarp") return stall(u, c, lamp);
   if (id === "ghat_steps" || id === "jetty_bamboo") return landing(u, lamp, id === "ghat_steps");
   if (id === "crowd_strip") return strip(u, c, lamp);
   if (id === "sky_dome") return null;
+  if ((id === "sun" || id === "moon") && shine()) return null;
   if (id === "stars" || id === "sun" || id === "moon") return sky(id, u, c, lamp) ?? null;
   const own = sky(id, u, c, lamp) ?? far(id, u, c, lamp) ?? room(id, u, c, lamp) ?? grown(id, u, c, lamp);
   if (own !== undefined) return own;
@@ -236,16 +238,18 @@ const pool = (u: PartUse, uid: string, lamp: Lamp): React.ReactNode => {
  * How a shape of a set piece, a prop, a creature or a vehicle is cut: its own colour as tinted paper, darker the nearer it
  * is; its outline is the lit edge; what was a thin line is a slit of light; what was a painted glow is light.
  */
+/** what is not in anybody's hand has no colour of its own: it is a sheet of this lamp's light, the lighter in the story the lighter here, and always light enough for a black person before it */
+const sheetOf = (c: string, L: Lamp, depth: Depth | "front"): string => { const y = lum(parse(c) ?? [90, 90, 90]); return blend(tone(L, depth === "front" ? 5 + y * 6 : depth === "far" ? 44 + y * 12 : 36 + y * 24), c, depth === "front" ? 0 : 0.07); };
 const SHAPES = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text"]);
 export function worldPaint(depth: Depth | "front", fixed?: Lamp, held = false): Paint {
-  const lo = depth === "far" ? 0.2 : depth === "mid" ? 0.13 : depth === "near" ? 0.12 : 0.045, hi = depth === "far" ? 0.4 : depth === "mid" ? 0.3 : depth === "near" ? 0.32 : 0.11, lean = depth === "far" ? 0.62 : depth === "mid" ? 0.3 : depth === "near" ? 0.14 : 0.06, op = depth === "far" ? 0.4 : depth === "mid" ? 0.92 : 1, rimW = depth === "far" ? 0 : depth === "mid" ? 1.6 : 2.4;
+  const rimK = held ? 1 : 0.45, lo = depth === "far" ? 0.2 : depth === "mid" ? 0.13 : depth === "near" ? 0.12 : 0.045, hi = depth === "far" ? 0.4 : depth === "mid" ? 0.3 : depth === "near" ? 0.32 : 0.11, lean = depth === "far" ? 0.62 : depth === "mid" ? 0.3 : depth === "near" ? 0.14 : 0.06, op = depth === "far" ? 0.4 : depth === "mid" ? 0.92 : 1, rimW = depth === "far" ? 0 : depth === "mid" ? 1.6 : 2.4;
   return (tag, p, { dark }): ShapeProps | ShapeProps[] | null => {
     const L = fixed ?? lampFor(dark), fill = typeof p.fill === "string" ? p.fill : undefined, rgb = parse(fill), hasLine = !!p.stroke && p.stroke !== "none", o = num(p.opacity, 1), w0 = num(p.strokeWidth, hasLine ? 1 : 0);
     if (!SHAPES.has(tag)) return p;
     if (tag === "text") return { ...p, fill: rgb && lum(rgb) < 0.45 ? L.black : L.hole, stroke: "none" };
     if (fill?.startsWith("url(")) return o < 0.5 && !hasLine ? null : { ...p, fill: L.glow[1], opacity: 0.75, stroke: hasLine ? L.rim : "none", strokeWidth: rimW };
     if (fill?.startsWith("rgba")) return hasLine ? { ...p, fill: "none", stroke: L.rim, strokeWidth: Math.min(w0, 3), opacity: 0.5 } : null;
-    const paint = (c: string) => (depth === "far" ? blend(paper(c, L, lo, hi, lean), L.far, 0.45) : paper(c, L, lo, hi, lean, held));
+    const paint = (c: string) => (!held ? sheetOf(c, L, depth) : depth === "far" ? blend(paper(c, L, lo, hi, lean), L.far, 0.45) : paper(c, L, lo, hi, lean, held));
     // only a line: a thick one is a bar or a leg, a thin one a slit cut with a knife
     if (!rgb || fill === "none") {
       if (!hasLine) return fill === undefined && tag !== "line" ? { ...p, fill: L.near } : p;
@@ -257,12 +261,12 @@ export function worldPaint(depth: Depth | "front", fixed?: Lamp, held = false): 
     const y = lum(rgb), [hue, sat] = hsl(rgb);
     // a glow or a flame shines; a pale shine on something and a shadow under it do not belong to paper
     if (o < 0.5 && !hasLine) return y > 0.6 && sat > 0.4 && hue > 20 && hue < 70 ? { ...p, fill: LAMPS.oil.glow[1], opacity: o * 0.8 } : y > 0.6 ? null : { ...p, fill: L.black, opacity: o * 0.6 };
-    const out: ShapeProps = { ...p, fill: paint(fill!), opacity: op * o, stroke: rimW ? L.rim : "none", strokeWidth: rimW ? (hasLine ? rimW : rimW * 0.45) : 0, strokeOpacity: hasLine ? 0.75 : 0.4, strokeLinejoin: "round" };
+    const out: ShapeProps = { ...p, fill: paint(fill!), opacity: op * o, stroke: rimW ? L.rim : "none", strokeWidth: rimW ? (hasLine ? rimW : rimW * 0.45) : 0, strokeOpacity: (hasLine ? 0.75 : 0.4) * rimK, strokeLinejoin: "round" };
     // the panes of a lit window and a lamp's glass: the brightest paper there is
     if (y > 0.86 && sat > 0.55 && hue > 28 && hue < 66) return { ...out, fill: LAMPS.oil.glow[1] };
     // a broad front (a counter, a chest, a desk) gets two rows of slits, as the puppet makers cut theirs
     const bw = num(p.width), bh = num(p.height);
-    if (tag === "rect" && depth !== "far" && !p.clipPath && bw >= 150 && bw < 1300 && bh >= 56 && bh < 420 && y < 0.8) { const x = num(p.x), n = Math.floor((bw - 28) / 34), g = (bw - n * 34) / 2, rows = bh > 130 ? [0.24, 0.76] : [0.5]; return [out, { as: "path", transform: p.transform, d: rows.map((r) => [...Array(n)].map((_, i) => `M${f1(x + g + i * 34 + 7)} ${f1(num(p.y) + bh * r)}q10 -5 20 0q-10 5 -20 0Z`).join("")).join(""), fill: L.hole, opacity: depth === "front" ? 0.3 : 0.5 }]; }
+    if (held && tag === "rect" && !p.clipPath && bw >= 150 && bw < 1300 && bh >= 56 && bh < 420 && y < 0.8) { const x = num(p.x), n = Math.floor((bw - 28) / 34), g = (bw - n * 34) / 2, rows = bh > 130 ? [0.24, 0.76] : [0.5]; return [out, { as: "path", transform: p.transform, d: rows.map((r) => [...Array(n)].map((_, i) => `M${f1(x + g + i * 34 + 7)} ${f1(num(p.y) + bh * r)}q10 -5 20 0q-10 5 -20 0Z`).join("")).join(""), fill: L.hole, opacity: 0.5 }]; }
     return out;
   };
 }
@@ -369,6 +373,35 @@ export const thingSew = (node: unknown, k: number): React.ReactNode => {
   const z = Math.max(0.15, k), thin = (q: ShapeProps): ShapeProps => (q.strokeWidth === undefined ? q : { ...q, strokeWidth: num(q.strokeWidth) / z });
   return walk(handDown(node as React.ReactNode), (tag, p, ctx) => { const out = HELD(tag, p.strokeWidth === undefined ? p : { ...p, strokeWidth: num(p.strokeWidth) * z }, ctx); return Array.isArray(out) ? out.map(thin) : out && thin(out); }, { dark: false, uid: "th" }, "th");
 };
+/** how broad a shape of straight lines is: a roof, a deck and a jetty are ground to stand on, not things that act */
+const wideOf = (d: string): number => { if (/[a-zHVCQAS]/.test(d.replace(/[Zz]/g, ""))) return 0; const n = d.match(/-?\d+(?:\.\d+)?/g); if (!n || n.length > 80) return 0; let a = Infinity, b = -Infinity; for (let i = 0; i < n.length; i += 2) { const x = Number(n[i]); if (x < a) a = x; if (x > b) b = x; } return b - a; };
+/** machines and what a game is played with act too: they are as black as the people, with the same lit edge. Broad ground and smoke are not */
+const gearPaint: Paint = (tag, p, ctx) => {
+  if (!SHAPES.has(tag) || tag === "text") return SHEET(tag, p, ctx);
+  const L = lampFor(ctx.dark), rgb = parse(p.fill), o = num(p.opacity, 1), line = parse(p.stroke), w = num(p.strokeWidth, 1);
+  if ((tag === "rect" && num(p.width) >= 1000)) return SHEET(tag, p, ctx);
+  if (!rgb) { if (!line) return SHEET(tag, p, ctx); return w >= 6 ? [{ ...p, stroke: L.rim, strokeWidth: w + 3, opacity: o * 0.8 }, { ...p, stroke: tone(L, 6 + lum(line) * 12) }] : { ...p, stroke: lum(line) > 0.75 ? L.rim : tone(L, 10), strokeWidth: Math.max(1.6, w) }; }
+  const [, q] = hsl(rgb), y = lum(rgb);
+  if (tag === "circle" && num(p.r) > 10 && !line && (o < 0.99 || q < 0.12)) return { ...p, fill: L.glow[1], stroke: "none", opacity: o * 0.3 };
+  const out = SHEET(tag, p, ctx); if (!out || Array.isArray(out) || o < 0.5 || (tag === "path" && wideOf(String(p.d)) > 640) || out.fill === LAMPS.oil.glow[1] || out.fill === L.glow[0]) return out;
+  return { ...out, fill: blend(tone(L, 5 + y * 17), p.fill!, 0.1), stroke: L.rim, strokeWidth: 2.2, strokeOpacity: 0.55 };
+};
+/** an animal is one more black shape: its lit edge, its eyes and whiskers, and a breath of its own colour */
+export const creaturePaint: Paint = (tag, p, ctx) => {
+  if (!SHAPES.has(tag)) return p; const L = lampFor(ctx.dark), rgb = parse(p.fill), line = parse(p.stroke), w = num(p.strokeWidth, 1), o = num(p.opacity, 1);
+  if (!rgb) { if (!line) return p; return w >= 6 ? { ...p, stroke: lum(line) < 0.2 ? L.rim : tone(L, 9) } : { ...p, stroke: L.rim, opacity: o * 0.7 }; }
+  const y = lum(rgb), small = tag === "circle" || tag === "ellipse" ? num(p.r ?? p.rx) < 16 : false; if (o < 0.5) return { ...p, fill: L.black, stroke: "none" };
+  if (small && y > 0.55) return { ...p, fill: L.hole, stroke: "none" }; if (small && y < 0.2) return { ...p, fill: L.black, stroke: "none" };
+  return { ...p, fill: blend(tone(L, 5 + y * 9), p.fill!, 0.12), stroke: line ? L.rim : "none", strokeWidth: line ? Math.max(1.6, w * 0.6) : 0 };
+};
+/** water, mud, sand and snow are this lamp's light on them, from black in the deep to a glitter on top; fire is the one thing with a light of its own */
+const matterPaint: Paint = (tag, p) => {
+  const L = lampFor(false), tint = (c: unknown): string | undefined => { const rgb = parse(c); if (!rgb) return c as string | undefined; const y = lum(rgb), [h, q] = hsl(rgb); return q > 0.72 && h < 58 && y > 0.3 ? light(c) : blend(tone(L, 10 + 74 * y ** 1.25), c as string, 0.1); };
+  if (tag === "stop") return { ...p, stopColor: tint(p.stopColor) }; if (!SHAPES.has(tag)) return p;
+  return { ...p, ...(p.fill && p.fill !== "none" ? { fill: tint(p.fill) } : {}), ...(p.stroke && p.stroke !== "none" ? { stroke: tint(p.stroke) } : {}) };
+};
+export const matter = (p: MatterProps): React.ReactNode | null => { const n = lensKit().matter(p); return n ? restyle(n, matterPaint, { dark: false, uid: p.uid }, "mt") : null; };
+const SHEET = worldPaint("mid");
 /** the set's own pieces, what people hold, and everything the stage lays over them (by the name the stage gives it) */
 export const nearPaint: Paint = Object.assign(((tag, p, ctx) => NEAR(tag, p, ctx)) as Paint, {
   tree: (node: React.ReactNode, ctx: { dark: boolean; uid: string }, key: string) => {
@@ -394,9 +427,9 @@ function rickshaw(L: Lamp): React.ReactNode {
 }
 
 export const place: PlaceHand = {
-  page: (plan, L, o) => { if (o.outdoor) INDOORS.delete(o.uid); else { if (INDOORS.size > 400) INDOORS.clear(); INDOORS.add(o.uid); } return <Cloth lamp={roomLamp(L, o.outdoor, plan.mods)} uid={`${o.uid}pg`} />; },
+  page: (plan, L, o) => { if (o.outdoor) INDOORS.delete(o.uid); else { if (INDOORS.size > 400) INDOORS.clear(); INDOORS.add(o.uid); } const S = shine(o.frame); return S?.back ? <g transform={S.back}>{cloth(`${o.uid}pg`)}</g> : S ? cloth(`${o.uid}pg`) : <Cloth lamp={roomLamp(L, o.outdoor, plan.mods)} uid={`${o.uid}pg`} />; },
   part: drawPart,
   piece: (kind, frame, dark) => (kind === "tree" ? <g transform={`translate(190 60)`}>{sheet(trunk(420, 34), LAMPS.oil, "near")}<g transform={`rotate(${f1(Math.sin(frame / 40) * 0.8)} 0 -400)`}>{tree({ part: "", x: 0, y: 0, s: 1, v: 0.37 }, LAMPS.oil, "near", 440, 26, [[-90, -520, 170, 130], [92, -530, 172, 136], [0, -620, 180, 130]], GREEN)}</g></g> : kind === "rickshaw" ? rickshaw(lampFor(!!dark)) : undefined),
-  paint: (depth) => worldPaint(depth),
+  paint: (depth) => (depth === "mid" ? gearPaint : worldPaint(depth)),
   ride: ridePaint,
 };

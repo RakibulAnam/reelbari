@@ -1,17 +1,21 @@
 import React from "react";
 import { EDGE_POSES, skeleton, type Pose } from "../../../crowd/cards";
+import { lampFor, tone } from "./lamp";
 import { BODY, type BodyType, type Outfit } from "../../../crowd/pools";
 
 /**
  * People in the crowd: small flat puppets, one dark shape with a little of their own cloth showing through and a thin
- * lit edge. No eyes: they are farther from the cloth than whoever acts. The colours are the crowd layer's own variables.
+ * lit edge. No eyes: they are farther from the cloth than whoever acts, so they are only a shade darker than the wall and never
+ * as black as the leads.
  */
 type P = { x: number; y: number };
-const f1 = (n: number) => n.toFixed(1), INK = "#2a1216", RIM = "#ffcf86";
-const limb = (key: string, pts: P[], w: number, cloth?: string) => { const d = `M${pts.map((p) => `${f1(p.x)} ${f1(p.y)}`).join("L")}`; return <g key={key} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={RIM} strokeWidth={w + 1} opacity={0.6} /><path d={d} stroke={INK} strokeWidth={w} />{cloth ? <path d={d} stroke={cloth} strokeWidth={w} opacity={0.4} /> : null}</g>; };
-const cut = (key: string, d: string, cloth?: string, k = 0.42) => <g key={key}><path d={d} fill={INK} stroke={RIM} strokeWidth={1} strokeOpacity={0.65} strokeLinejoin="round" />{cloth ? <path d={d} fill={cloth} opacity={k} /> : null}</g>;
+const f1 = (n: number) => n.toFixed(1);
+let INK = "#54301c", RIM = "#a5602c";
+const limb = (key: string, pts: P[], w: number, cloth?: string) => { const d = `M${pts.map((p) => `${f1(p.x)} ${f1(p.y)}`).join("L")}`; return <g key={key} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={RIM} strokeWidth={w + 1} opacity={0.6} /><path d={d} stroke={INK} strokeWidth={w} />{cloth ? <path d={d} stroke={cloth} strokeWidth={w} opacity={0.1} /> : null}</g>; };
+const cut = (key: string, d: string, cloth?: string, k = 0.42) => <g key={key}><path d={d} fill={INK} stroke={RIM} strokeWidth={1} strokeOpacity={0.65} strokeLinejoin="round" />{cloth ? <path d={d} fill={cloth} opacity={k * 0.3} /> : null}</g>;
 
 export function Card({ body, outfit: o, pose, frame, back, ghost }: { body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }): React.ReactElement {
+  const lamp = lampFor(false); INK = tone(lamp, 30); RIM = tone(lamp, 46);
   const s = skeleton(body, pose, frame), B = BODY[body] ?? BODY.slim, H = B.h, w = B.w, r = s.r * 1.22, cx = s.head.x, hy = s.head.y, ny = s.sy + 0.02 * H, out: React.ReactNode[] = [], sw = s.sw * 1.1, hw = s.hw * 1.25;
   const edge = EDGE_POSES.has(pose), dress = o.top === "sari" || o.top === "robe", long = dress || o.bottom === "lungi" || o.bottom === "skirt", tunic = o.top === "panjabi" || o.top === "kameez" || o.top === "frock", top = "var(--top)", bot = "var(--bot)", acc = "var(--acc)", lw = 0.06 * H * w, aw = 0.046 * H * Math.min(1.15, w);
   const hem = Math.max(s.fL.y, s.fR.y) - 0.045 * H;
