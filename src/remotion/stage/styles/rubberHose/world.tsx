@@ -7,7 +7,7 @@ import type { PlaceLight } from "../../../place/light";
 import type { PartUse } from "../../../place/types";
 import { lum, num, parse, type Paint, type ShapeProps } from "../../restyle";
 import { BONE, INK, blend, dark, line, living, poster } from "./ink";
-import { drop, fan, pulse, show, swing, take } from "./show";
+import { drop, fan, kick, pulse, show, swing, take } from "./show";
 import { washTile } from "./tile";
 import { Fence, House, Lamp, Pole, Sign, Skyline, lookOf } from "./town";
 
@@ -73,8 +73,8 @@ const blanket = (uid: string, r: number, col: string, skin: string): React.React
 const scale = (d: string, kx: number, ky: number, dx: number, dy: number) => { let i = 0; return d.replace(/-?\d+(?:\.\d+)?/g, (v) => { const x = !(i++ % 2); return f1(Number(v) * (x ? kx : ky) + (x ? dx : dy)); }); };
 const hides = () => /^(?:danger|worry)$/.test(show().mood) && show().alive;
 const Sun = ({ uid, up, frame, x }: { uid: string; up: number; frame: number; x: number }): React.ReactNode => {
-  const s = show(), sad = s.mood === "grief" || s.mood === "real", col = sad ? "#d9cfae" : s.mood === "danger" ? "#e08a3c" : up < 0.55 ? "#e8924a" : "#efc25a", k = s.alive ? pulse() * s.bounce : 0, t = take(s.hit), n = 12;
-  return <g transform={`translate(0 ${f1((1 - up) * 520 + (sad ? 60 : 0) + k * 9)}) scale(${(1 + k * 0.035 - t * 0.08).toFixed(3)} ${(1 - k * 0.045 + t * 0.14).toFixed(3)})`}>{sad ? <circle r={132} fill="#efe6c8" opacity={0.25} /> : <g transform={`rotate(${f1(s.still ? 0 : swing() * 7 + s.n * 15)})`}>{[...Array(n)].map((_, i) => { const l = i % 2 ? 142 + 16 * (1 - k) : 150 - 12 * (1 - k); return <path key={i} transform={`rotate(${(i * 360) / n})`} d={`M-17 -110Q-12 ${f1(-l * 0.9)} 0 ${f1(-l)}Q12 ${f1(-l * 0.9)} 17 -110Z`} fill={blend(col, "#d9782f", 0.35)} stroke="#7a4a24" strokeWidth={3} {...round} />; })}</g>}{wash(uid, "M-96 0A96 96 0 1 1 96 0A96 96 0 1 1 -96 0Z", poster2(col), { edge: "#7a4a24", w: 4.5, k: 0.6 })}{smiley(frame, 96, "#4a2a18", "#c4432f", x)}{hides() && s.mood === "danger" ? blanket(uid, 96, "#e9d4ae", col) : null}</g>;
+  const s = show(), sad = s.mood === "grief" || s.mood === "real", col = sad ? "#d9cfae" : s.mood === "danger" ? "#e08a3c" : up < 0.55 ? "#e8924a" : "#efc25a", k = s.alive ? pulse() * s.bounce : 0, t = take(s.hit), n = 12, looks = s.pic?.gag?.what === "sun-looks" && s.mood === "glad" ? Math.max(0, kick(s)) : 0, to = s.lead ? Math.sign(s.lead.x - x) || -1 : -1; // (it leans down to see better, nearer each time)
+  return <g transform={`translate(${f1(looks * to * 120)} ${f1((1 - up) * 520 + (sad ? 60 : 0) + k * 9 + looks * 150)}) scale(${((1 + k * 0.035 - t * 0.08) * (1 + looks * 0.55)).toFixed(3)} ${((1 - k * 0.045 + t * 0.14) * (1 + looks * 0.55)).toFixed(3)})`}>{sad ? <circle r={132} fill="#efe6c8" opacity={0.25} /> : <g transform={`rotate(${f1(s.still ? 0 : swing() * 7 + s.n * 15)})`}>{[...Array(n)].map((_, i) => { const l = i % 2 ? 142 + 16 * (1 - k) : 150 - 12 * (1 - k); return <path key={i} transform={`rotate(${(i * 360) / n})`} d={`M-17 -110Q-12 ${f1(-l * 0.9)} 0 ${f1(-l)}Q12 ${f1(-l * 0.9)} 17 -110Z`} fill={blend(col, "#d9782f", 0.35)} stroke="#7a4a24" strokeWidth={3} {...round} />; })}</g>}{wash(uid, "M-96 0A96 96 0 1 1 96 0A96 96 0 1 1 -96 0Z", poster2(col), { edge: "#7a4a24", w: 4.5, k: 0.6 })}{smiley(frame, 96, "#4a2a18", "#c4432f", x)}{hides() && s.mood === "danger" ? blanket(uid, 96, "#e9d4ae", col) : null}</g>;
 };
 /** a light's own yellow, in the stock of the film */
 const poster2 = (c: string) => blend(c, poster(c), 0.4);
@@ -212,6 +212,7 @@ export function drawPart(id: string, u: PartUse, c: Ctx): React.ReactNode | unde
   }
   if (/^(?:wall_clock|round_clock)$/.test(id)) return <g transform={id === "round_clock" ? "translate(0 -68)" : "translate(0 -55)"}><Clock x={show().x(u.x, c.layer)} r={id === "round_clock" ? 74 : 62} hour={c.L.day.hour} /></g>;
   if (id === "photo_frame") return <g transform="translate(0 -70)"><Portrait x={show().x(u.x, c.layer)} n={nOf(u)} /></g>;
+  if (id === "stands") return stand(u, c, <Stands n={nOf(u)} dark={dark} />);
   if (id === "street_lamp") return stand(u, c, <g transform="scale(1.7)"><Lamp x={show().x(u.x, c.layer)} n={nOf(u)} lit={c.L.lit} /></g>);
   if (id === "round_tree" || id === "autumn_tree") return stand(u, c, <g transform="scale(1.5)">{grown("tree_generic", u, c)}</g>, 1.7);
   if (id === "terrace") return <>{[-1, 0, 1].map((i) => <React.Fragment key={i}>{stand({ ...u, x: u.x + i * 500 * u.s }, c, <g transform={`translate(${i * 500} 0)`}><House q={lookOf(id, nOf(u) + i * 7)!} n={nOf(u) + i * 7} x={show().x(u.x + i * 500 * u.s, c.layer)} uid={c.uid} air={0.12} dark={dark} lit={c.L.lit} /></g>)}</React.Fragment>)}</>;
@@ -225,6 +226,18 @@ function Clock({ x, r, hour }: { x: number; r: number; hour: number }): React.Re
   return <g transform={`rotate(${f1(tick)})`}><g transform={`rotate(${f1(p)} 0 ${f1(r * 0.7)})`}><path d={`M0 ${f1(r * 0.7)}V${f1(r * 1.9)}`} {...line(7)} /><circle cy={f1(r * 1.98)} r={f1(r * 0.24)} fill={brass} stroke={INK} strokeWidth={5} /></g><path d={`M${f1(-r * 0.72)} ${f1(-r * 0.78)}L${f1(-r * 0.95)} ${f1(-r * 1.2)}M${f1(r * 0.72)} ${f1(-r * 0.78)}L${f1(r * 0.95)} ${f1(-r * 1.2)}`} {...line(8)} /><circle cx={f1(-r * 0.92)} cy={f1(-r * 1.1)} r={f1(r * 0.24)} fill={brass} stroke={INK} strokeWidth={5} /><circle cx={f1(r * 0.92)} cy={f1(-r * 1.1)} r={f1(r * 0.24)} fill={brass} stroke={INK} strokeWidth={5} />
     <circle r={f1(r * 1.1)} fill={poster("#8f3f30")} stroke={INK} strokeWidth={6} /><circle r={f1(r * 0.88)} fill={BONE} stroke={INK} strokeWidth={4} />{s.alive ? <g transform={`translate(0 ${f1(-r * 0.12)})`}>{smiley(s.g, r * 0.8, INK, "#d98a6a", x)}</g> : null}
     <path d={[...Array(12)].map((_, i) => { const q = (i / 6) * Math.PI, k = i % 3 ? 0.78 : 0.7; return `M${f1(Math.sin(q) * r * k)} ${f1(-Math.cos(q) * r * k)}L${f1(Math.sin(q) * r * 0.84)} ${f1(-Math.cos(q) * r * 0.84)}`; }).join("")} {...line(4)} /><path d={`M0 0L${f1(Math.sin(a * Math.PI / 180) * r * 0.42)} ${f1(-Math.cos(a * Math.PI / 180) * r * 0.42)}M0 0L${f1(Math.sin(a * 12 * Math.PI / 180) * r * 0.64)} ${f1(-Math.cos(a * 12 * Math.PI / 180) * r * 0.64)}`} {...line(6)} /></g>;
+}
+/** a full stand: four benches of the same pale people the crowd is made of, a few paths for all of them. They nod by halves on the beat, and rise with their arms up when there is joy */
+function Stands({ n, dark: d }: { n: number; dark: number }): React.ReactNode {
+  const s = show(), pale = (c: string) => blend(blend(poster(c), "#dcc9a0", 0.62), "#262b3a", d), pen1 = blend("#86694c", "#262b3a", d), cloth = ["#c4432f", "#4f8f88", "#e3ad3b", "#56809c"].map(pale), skins = ["#e2b98a", "#c29468"].map((c) => blend(c, "#262b3a", d)), rows: React.ReactNode[] = [];
+  for (let r = 3; r >= 0; r--) {
+    const y = -150 - r * 140, body = ["", "", "", ""], head = ["", ""], hair = [0, 1].map(() => ""), eyes: string[] = []; let arms = "";
+    for (let i = 0; i < 13; i++) { const q = n * 7 + r * 31 + i; if (rand(q, "sg") < 0.08) continue; const x = -690 + i * 115 + (r % 2 ? 50 : 0) + (rand(q, "sx") - 0.5) * 26, up = s.joy ? 24 + 16 * pulse(q % 2 ? 0.5 : 0) : 7 * pulse(q % 2 ? 0.5 : 0) * s.bounce, hy = y - 78 - up, R0 = 30 + rand(q, "sr") * 5, k = Math.floor(rand(q, "sk") * 2);
+      body[Math.floor(rand(q, "sc") * 4)] += `M${f1(x - 44)} ${f1(y + 14)}C${f1(x - 44)} ${f1(hy + 38)} ${f1(x - 24)} ${f1(hy + 26)} ${f1(x)} ${f1(hy + 26)}C${f1(x + 24)} ${f1(hy + 26)} ${f1(x + 44)} ${f1(hy + 38)} ${f1(x + 44)} ${f1(y + 14)}Z`; head[k] += `M${f1(x - R0)} ${f1(hy)}a${f1(R0)} ${f1(R0)} 0 1 1 ${f1(R0 * 2)} 0a${f1(R0)} ${f1(R0)} 0 1 1 ${f1(-R0 * 2)} 0Z`; hair[rand(q, "sh") < 0.75 ? 0 : 1] += `M${f1(x - R0)} ${f1(hy)}C${f1(x - R0)} ${f1(hy - R0 * 1.45)} ${f1(x + R0)} ${f1(hy - R0 * 1.45)} ${f1(x + R0)} ${f1(hy)}Q${f1(x)} ${f1(hy - R0 * 0.75)} ${f1(x - R0)} ${f1(hy)}Z`;
+      const glad = s.joy || s.mood === "glad"; eyes.push(`M${f1(x - 10)} ${f1(hy + 1)}v7M${f1(x + 10)} ${f1(hy + 1)}v7M${f1(x - 9)} ${f1(hy + 17)}q9 ${glad ? 9 : q % 3 ? 2 : -2} 18 0`); if (s.joy && q % 4) arms += `M${f1(x - 38)} ${f1(hy + 44)}Q${f1(x - 66)} ${f1(hy)} ${f1(x - 46)} ${f1(hy - 48)}M${f1(x + 38)} ${f1(hy + 44)}Q${f1(x + 66)} ${f1(hy)} ${f1(x + 46)} ${f1(hy - 48)}`; }
+    rows.push(<g key={r} {...round}>{arms ? <><path d={arms} {...line(19, pen1)} /><path d={arms} {...line(14, skins[0])} /></> : null}{body.map((b, i) => (b ? <path key={i} d={b} fill={cloth[i]} stroke={pen1} strokeWidth={3} /> : null))}{head.map((b, i) => (b ? <path key={`h${i}`} d={b} fill={skins[i]} stroke={pen1} strokeWidth={3} /> : null))}<path d={hair[0]} fill={blend(INK, "#dcc9a0", 0.35)} />{hair[1] ? <path d={hair[1]} fill={blend("#94623c", "#dcc9a0", 0.3)} /> : null}<path d={eyes.join("")} {...line(4.5, "#4d3828")} /><path d={`M-768 ${y + 4}H768V${y + (r ? 144 : 154)}H-768Z`} fill={blend(r % 2 ? "#c7b48c" : "#b7a27c", "#262b3a", d)} stroke={pen1} strokeWidth={4} /></g>);
+  }
+  return <g>{rows}</g>;
 }
 /** somebody's great-aunt in a frame: she sees everything, and it hangs a little askew after every hit */
 function Portrait({ x, n }: { x: number; n: number }): React.ReactNode {
@@ -288,12 +301,16 @@ export function worldPaint(depth: "far" | "mid" | "near"): Paint {
     return [solo, { ...p, fill: `url(#${uid}${wall ? "pool" : "wash"})`, stroke: "none" }, ...(depth === "far" ? [] : clad(tag, p, f))];
   };
 }
+const PAVE = ["#bfae90", "#a08e72"] as const;
 /** the world on a ride: the bands of land are washes without an edge, wheels keep their spokes, the sun is this style's */
 function ridePaint(): Paint {
   const near = worldPaint("near"), far = worldPaint("mid");
   return (tag, p, ctx) => {
     // (the sun of the page plays its part there too)
     if (tag === "circle" && num(p.r) === 84) return null;
+    // on foot through a town the ground is the paving of that town: slabs whose joints go by, no path of earth between lawns
+    if (show().paved && tag === "ellipse" && num(p.cy) > 1300 && num(p.ry) < 12) { const x = num(p.cx), y = num(p.cy); return { d: `M${f1(x)} ${f1(y - 46)}L${f1(x + (x - 540) * 0.07)} ${f1(y + 46)}`, as: "path", fill: "none", stroke: PAVE[1], strokeWidth: 4, ...round } as ShapeProps; }
+    if (show().paved && tag === "rect" && num(p.width) >= 1000 && num(p.y) > 40) { const f = blend(PAVE[0], show().night ? "#2a3143" : PAVE[0], 0.5), y = num(p.y), j = [96, 210, 360].map((d) => `M0 ${f1(y + d)}H${W}`).join(""); return [{ ...p, fill: f, stroke: "none" }, { ...p, fill: `url(#${ctx.uid}pool)`, stroke: "none" }, ...(num(p.height) > 200 ? [{ as: "path", d: j, fill: "none", stroke: PAVE[1], strokeWidth: 4 } as ShapeProps] : [])]; }
     // the clouds go by without a line, as they do in every other sky
     if (tag === "ellipse" && parse(p.fill) && lum(parse(p.fill)!) > 0.86) return [{ ...p, fill: "#f3e5c4", stroke: "none" }, { ...p, fill: `url(#${ctx.uid}wash)`, stroke: "none" }];
     if (tag === "rect" && num(p.width) >= 1000) { if (num(p.y) < 40 || !parse(p.fill)) return null; const f = blend(poster(p.fill), "#dccba2", 0.18); return [{ ...p, fill: f, stroke: "none" }, { ...p, fill: `url(#${ctx.uid}pool)`, stroke: "none" }]; }

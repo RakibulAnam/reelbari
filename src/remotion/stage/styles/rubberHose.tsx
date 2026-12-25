@@ -12,7 +12,7 @@ import { Film, weather } from "./rubberHose/film";
 import { Marks } from "./rubberHose/marks";
 import { matter } from "./rubberHose/matter";
 import { join } from "./rubberHose/joins";
-import { frame } from "./rubberHose/over";
+import { frame, mute } from "./rubberHose/over";
 import { page } from "./rubberHose/page";
 import { readOwn } from "./rubberHose/show";
 import { Actor } from "./rubberHose/people";
@@ -80,6 +80,7 @@ export const rubberHose: ArtStyle = {
   page,
   readOwn,
   frame,
+  mute,
   join,
   matter,
   manner,

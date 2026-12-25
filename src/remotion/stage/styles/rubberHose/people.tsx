@@ -4,7 +4,8 @@ import { lapped, type LimbNow, type P2 } from "../../../recipe";
 import { alone, Held, WornOn, figureAt, inShape, scan, soft, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
 import { lum, parse } from "../../restyle";
 import { BONE, INK, blend, dark, line, living, poster } from "./ink";
-import { pulse, show, take } from "./show";
+import { POSES, type Pose } from "../../rig";
+import { kick, pulse, show, take } from "./show";
 import { Aura, Drip, OWN, Tresses, spiritOf } from "./spirit";
 
 /**
@@ -247,10 +248,16 @@ function limbArt(g: FigGroup, q: LimbNow, fig: Fig, w: number, b: Bob, n: FigNow
     const legs = fig.frame.limbs.filter((x) => x.limb.use === "leg"), mine = legs[limb.id === "arm0" ? 0 : 1], hipX = fig.at(fig.frame.joints.contacts.hip.at)[0];
     if (mine) { const len = limb.seg.reduce((s, v) => s + v, 0) * px, u = clamp((fig.at(mine.points[mine.points.length - 1])[0] - hipX) / (0.24 * H * px), -1, 1), a = p2[0], hx = a[0] - u * len * 1.02, hy = a[1] + len * (0.62 - 0.5 * u * u); p2[2] = [hx, hy]; p2[1] = [a[0] - u * len * 0.36, a[1] + len * (0.5 + 0.12 * Math.abs(u))]; }
   }
-  const busyHand = (n.reach ?? []).some((c) => c.k > 0.02) || g.held.length > 0;
+  // the end of a chase: the one has the other by the wrist, and keeps it
+  const S1 = show(), grab = !leg && S1.caught && limb.id === "arm0" && p2.length === 3 && (S1.caught.by === n.a.who || S1.caught.who === n.a.who) ? S1.caught : null;
+  if (grab) { const me = S1.faces.find((q) => q.who === n.a.who), o = S1.faces.find((q) => q.who === (grab.by === n.a.who ? grab.who : grab.by)); if (me && o) { const k = grab.k, u = fig.head.r / me.r, side1 = o.x > me.x ? 1 : -1, X = (me.x + o.x) / 2 + (grab.by === n.a.who ? 0 : side1 * me.r * 0.3), Y = (me.y + o.y) / 2 + (me.r + o.r) * 1.32, t: P2 = [fig.head.x + (X - me.x) * u * (n.a.face < 0 ? -1 : 1), fig.head.y + (Y - me.y) * u]; p2[2] = [p2[2][0] + (t[0] - p2[2][0]) * k, p2[2][1] + (t[1] - p2[2][1]) * k]; const mid: P2 = [(p2[0][0] + p2[2][0]) / 2, (p2[0][1] + p2[2][1]) / 2 + limb.seg[0] * px * 0.3]; p2[1] = [p2[1][0] + (mid[0] - p2[1][0]) * k, p2[1][1] + (mid[1] - p2[1][1]) * k]; } }
+  // somebody slips over there and the arm goes after them, as long as it has to be
+  const goes = !leg && !grab && S1.link && S1.link.by === n.a.who && limb.id === "arm0" && p2.length === 3 ? S1.link : null;
+  if (goes) { const me = S1.faces.find((q) => q.who === n.a.who), o = S1.faces.find((q) => q.who === goes.who); if (me && o && Math.hypot(o.x - me.x, o.y - me.y) > (me.r + o.r) * 1.25) { const u = fig.head.r / me.r, side1 = o.x > me.x ? 1 : -1, t: P2 = [fig.head.x + (o.x - side1 * o.r * 0.7 - me.x) * u * (n.a.face < 0 ? -1 : 1), fig.head.y + (clamp(o.y + o.r * 1.4, me.y + me.r * 1.3, me.y + me.r * 2) - me.y) * u]; p2[2] = [p2[2][0] + (t[0] - p2[2][0]) * goes.k, p2[2][1] + (t[1] - p2[2][1]) * goes.k]; p2[1] = [(p2[0][0] + p2[2][0]) / 2, (p2[0][1] + p2[2][1]) / 2 + limb.seg[0] * px * 0.12]; } }
+  const busyHand = !!grab || (n.reach ?? []).some((c) => c.k > 0.02) || g.held.length > 0;
   // a cup is held up in front of the fingers, not behind them, and drunk from its rim: the hand stays under the lips
   const cup = !leg && g.held.length > 0 && n.a.held === "cup"; if (cup) { const l = p2.length - 1, t = p2[l], R = fig.head.r, near = clamp(1.5 - Math.hypot(t[0] - fig.mouth[0], t[1] - fig.mouth[1]) / R, 0, 1), dx = R * 0.42 * near, dy = R * 0.86 * near; p2[l] = [t[0] + dx, t[1] + dy]; const o = g.held[0]; held = <g transform={`translate(${f1(p2[l][0] - 6)} ${f1(p2[l][1] - 6)}) rotate(${f1(26 * near)}) scale(-1.35 1.35) translate(${f1(-o.x)} ${f1(-o.y)}) rotate(${f1(-o.rot)} ${f1(o.x)} ${f1(o.y)})`}><Held of={g} /></g>; }
-  const h = bend(p2, leg ? Math.max(0, b.dy) * 0.7 : 0, leg ? (p2[0][0] < 0 ? 1 : -1) : side, leg ? (fig.frame.post === "stand" ? 0.012 : 0.06) : busyHand ? 0.16 : 0.3, leg ? 0.02 : 0.05), thin = (r: number) => Math.max(4.6, (r * 0.34 + 0.0098 * H) * px), r = thin((limb.r0 + limb.r1) / 2);
+  const h = bend(p2, leg ? Math.max(0, b.dy) * 0.7 : 0, leg ? (p2[0][0] < 0 ? 1 : -1) : side, leg ? (fig.frame.post === "stand" ? 0.012 : 0.06) : busyHand ? 0.16 + (S1.pic?.gag?.what === "long-arm" && S1.pic.gag.who === n.a.who ? 0.5 * kick(S1) : 0) : 0.3, leg ? 0.02 : 0.05), thin = (r: number) => Math.max(4.6, (r * 0.34 + 0.0098 * H) * px), r = thin((limb.r0 + limb.r1) / 2);
   const base = g.regions.find((x) => x.part.what === "limb"), skin = base ? paintOf(base) : "#e2b184", total = limb.seg.reduce((s, v) => s + v, 0) || 1, id = limb.id;
   if (soft0) { const t = taper(h, limb.r0 * px * 0.9, Math.max(3.4, limb.r1 * px * 0.85)); return { art: <g><path d={t.fill} fill={skin} /><path d={t.ink} {...line(w)} /><Held of={g} /></g> }; }
   // sleeves, trouser legs, boots: from where to where along the hose, and how wide
@@ -271,7 +278,7 @@ function limbArt(g: FigGroup, q: LimbNow, fig: Fig, w: number, b: Bob, n: FigNow
     end = <Shoe at={tip} turn={clamp((Math.atan2(dy, Math.max(0.3, far)) * 180) / Math.PI, -70, 75)} flip={flip} long={fr * (1.6 + 1.05 * Math.min(1, far * 1.15))} r={fr} sole={Math.max(limb.end * px * 0.6, 3)} fill={endFill} bare={last ? /skin|fur/.test(last.part.mat) : true} w={w} />;
   } else if (!leg && natural.length && limb.kind !== "claw") {
     const dir = Math.atan2(tip[1] - back[1], tip[0] - back[0]), points = pointer(fig) === id, hr = Math.max(limb.end * px * 0.88, r * 1.42) * ((n.reach ?? []).some((c) => c.face && c.k > 0.25 && c.by === (id === "arm0" ? 0 : 1)) ? 0.8 : 1), G = fig.frame.joints.graspers[id === "arm0" ? 0 : 1], pose = n.a.pose as { finger?: number } | undefined, busy = g.held.length > 0 || fig.frame.held.some((x) => fig.frame.joints.graspers[x.grasper] === G) || fig.body.carried.some((c) => c.grasper === (id === "arm0" ? 0 : 1) && !fig.frame.hidden.size);
-    const kind = (n.reach ?? []).some((c) => c.face && c.k > 0.25 && c.by === (id === "arm0" ? 0 : 1)) && !g.held.length ? "point" : busy || fig.frame.post === "ride" ? "fist" : points && (pose?.finger ?? 0) > 0.6 ? "point" : Math.sin(dir) < -0.35 ? "open" : "fist";
+    const kind = grab ? (grab.by === n.a.who ? "fist" : "open") : (n.reach ?? []).some((c) => c.face && c.k > 0.25 && c.by === (id === "arm0" ? 0 : 1)) && !g.held.length ? "point" : busy || fig.frame.post === "ride" ? "fist" : points && (pose?.finger ?? 0) > 0.6 ? "point" : Math.sin(dir) < -0.35 ? "open" : "fist";
     end = <Mitt kind={kind} r={hr} at={[tip[0] + Math.cos(dir) * hr * 0.45, tip[1] + Math.sin(dir) * hr * 0.45]} turn={(dir * 180) / Math.PI} flip={Math.cos(dir) < 0} fill={endFill} w={w} />;
   } else if (ends.length) end = ends.map((x) => region(x, w, false, fig.head));
   const cut = natural.length ? L : L + r * 0.4, worn = Math.max(0, ...tubes.filter((t) => t.from < 0.12).map((t) => Math.min(0.9, t.to) * L - r - w * 2));
@@ -340,14 +347,17 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
   // the beat: full on one's feet, a nod when seated, nothing for a rider, a sleeper or a hand that has to stay where it is
   const S = show(), me = n.a.who, free = 1 - Math.min(1, Math.max(0, ...(n.reach ?? []).map((q) => q.k))), dances = S.bounce * (S.lead && S.pic?.gag?.who === me || (n.talk ?? 0) > 0.02 ? 1 : 0.62), much = (post === "stand" ? 1 : post === "sit" || post === "ground" ? 0.45 : 0) * (0.4 + 0.6 * free) * (n.a.lift ? 0.3 : 1), k = pulse(0, S) * much * 1.45 * dances;
   // a take: whoever is hit by what they see goes down like a spring and up out of their own collar, before they do anything about it
-  const own0 = n.a.act && /shock|startl|recoil|gasp|scared|cheer|surpris/i.test(n.a.act.name) ? S.g - n.a.act.at : -1, gagged = S.pic?.gag && (!S.pic.gag.who || S.pic.gag.who === me || S.faces.length < 4) ? S.hit : -1, jolt = (S.mood === "real" || S.mood === "grief" ? 0 : take(own0 >= 0 && own0 < 27 ? own0 : gagged)) * (post === "ride" || post === "lie" ? 0.3 : 1) * free, said = (n.talk ?? 0) * 0.03 * much, wide = fig.frame.face.wide > 1.2 ? 0.035 * much : 0;
+  const own0 = n.a.act && /shock|startl|recoil|gasp|scared|cheer|surpris/i.test(n.a.act.name) ? S.g - n.a.act.at : -1, gagged = /^(?:edge-bird|sun-looks|knees-knock)$/.test(S.pic?.gag?.what ?? "") ? S.hit : -1, jolt = (S.mood === "real" || S.mood === "grief" ? 0 : take(own0 >= 0 && own0 < 27 ? own0 : gagged)) * (post === "ride" || post === "lie" ? 0.3 : 1) * free, said = (n.talk ?? 0) * 0.03 * much, wide = fig.frame.face.wide > 1.2 ? 0.035 * much : 0;
   /** knees that knock */
-  const quake = S.mood === "fear" && S.alive && post === "stand" && !n.a.walking ? Math.sin(S.g * 2.1) * tall * 0.004 : 0;
+  const quake = S.mood === "fear" && S.alive && post === "stand" && !n.a.walking ? Math.sin(S.g * 2.1) * tall * 0.004 * (S.pic?.gag?.what === "knees-knock" ? 1 + 2.6 * Math.abs(kick(S)) : 1) : 0;
   const hip = -fig.frame.joints.contacts.hip.at[1] * fig.px, b: Bob = { hip, dy: post === "stand" && fig.body.form !== "fish" && fig.frame.limbs.some((l) => l.limb.use === "leg") ? k * tall * 0.034 - Math.min(0, jolt) * tall * 0.03 : 0, sy: 1 - 0.05 * k + said + wide + 0.012 * much + jolt * (jolt > 0 ? 0.13 : 0.16), sx: 1 + 0.045 * k - said * 0.7 - wide * 0.7 - jolt * (jolt > 0 ? 0.08 : 0.15) }, bob = `matrix(${b.sx.toFixed(4)} 0 0 ${b.sy.toFixed(4)} ${quake.toFixed(2)} ${(b.hip + b.dy - b.hip * b.sy).toFixed(2)})`;
   // a head too small for a cartoon grows, from the neck up
   const grow = fig.body.form === "upright" && !fig.body.head.onBody ? clamp((tall * 0.128) / fig.head.r, 1, 1.22) : 1, nk = fig.at((fig.frame.bones.n0 ?? fig.frame.bones.head).p), big = grow > 1.01 ? ` translate(${f1(nk[0])} ${f1(nk[1])}) scale(${grow.toFixed(3)}) translate(${f1(-nk[0])} ${f1(-nk[1])})` : "";
   // two heads that would lie over each other give way, each from its own neck, as rubber does
-  const mine = S.faces.find((q) => q.who === me), apart = mine && fig.body.form === "upright" && !fig.body.head.onBody ? S.faces.reduce((s, q) => { if (q === mine) return s; const dx = mine.x - q.x, sum = (mine.r + q.r) * 1.5, over = Math.abs(mine.y - q.y) < sum * 0.62 ? sum - Math.abs(dx) : 0; return over > 0 ? s + (dx === 0 ? (String(me) < q.who ? -1 : 1) : Math.sign(dx)) * Math.min(over / 2, mine.r * 0.85) : s; }, 0) / mine.r : 0, give = clamp(apart, -0.7, 0.7) * (n.a.face < 0 ? -1 : 1) /* (a body that faces left is drawn mirrored) */, bent = Math.abs(give) > 0.02 ? ` translate(${f1(give * fig.head.r)} 0) rotate(${f1(give * 14)} ${f1(nk[0])} ${f1(nk[1])})` : "";
+  const mine = S.faces.find((q) => q.who === me), apart = mine && fig.body.form === "upright" && !fig.body.head.onBody ? S.faces.reduce((s, q) => { if (q === mine) return s; const dx = mine.x - q.x, sum = (mine.r + q.r) * 1.5, over = Math.abs(mine.y - q.y) < sum * 0.62 ? sum - Math.abs(dx) : 0; return over > 0 ? s + (dx === 0 ? (String(me) < q.who ? -1 : 1) : Math.sign(dx)) * Math.min(over / 2, mine.r * 0.85) : s; }, 0) / mine.r : 0, give = clamp(apart, -0.7, 0.7) * (n.a.face < 0 ? -1 : 1) /* (a body that faces left is drawn mirrored) */, 
+    // the joke of the neck: the head goes up out of its collar, a little, more, and right up; the joke of the echo: one tilts, the next one copies it, then all of them
+    at0 = S.faces.findIndex((q) => q.who === me), jest = S.mood === "glad" && fig.body.form === "upright" && !fig.body.head.onBody && !fig.frame.held.length ? S.pic?.gag : undefined, pops = jest?.what === "head-pops" && jest.who === me ? kick(S) * free * 1.5 : 0, copies = jest?.what === "echo" && S.step >= 0 && (S.step === 2 || at0 % 2 === S.step) ? kick(S) * free * 15 * (n.a.face < 0 ? -1 : 1) * (S.step === 2 && at0 % 2 ? -1 : 1) : 0,
+    bent = pops ? ` translate(0 ${f1(-pops * fig.head.r)})` : copies ? ` rotate(${f1(copies)} ${f1(nk[0])} ${f1(nk[1])})` : Math.abs(give) > 0.02 ? ` translate(${f1(give * fig.head.r)} 0) rotate(${f1(give * 14)} ${f1(nk[0])} ${f1(nk[1])})` : "";
   const cut = cutOf(fig, tall);
   // the arm that holds a phone to the ear is in front of the head, whichever arm it is: a call is seen
   const calls = (n.reach ?? []).filter((c) => c.ear && c.k > 0.3).map((c) => `arm${c.by}`), order = calls.length && fig.frame.held.length ? [...fig.groups.filter((g) => !calls.includes(g.name)), ...fig.groups.filter((g) => calls.includes(g.name))] : fig.groups;
@@ -371,7 +381,8 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
             {ghost && g.kind === "head" ? <Tresses fig={fig} look={ghost} sec={n.sec} w={w} /> : null}
             {at === trunk ? fig.groups.slice(at + 1).map((q) => <React.Fragment key={q.name}>{limbs.get(q.name)?.cap}</React.Fragment>) : null}
             {/* the neck is a hose as well: it reaches after the head */}
-            {g.kind === "head" && Math.abs(give) > 0.12 && !ghost ? [w * 2, 0].map((o) => <path key={`nk${o}`} d={`M${f1(nk[0])} ${f1(nk[1])}Q${f1(nk[0])} ${f1(nk[1] - fig.head.r * 0.02)} ${f1(nk[0] - give * fig.head.r * 0.9)} ${f1(nk[1] + fig.head.r * 0.06)}`} fill="none" stroke={o ? INK : skin} strokeWidth={f1(fig.head.r * 0.3 + o)} strokeLinecap="round" />) : null}
+            {g.kind === "head" && pops > 0.05 ? [w * 2, 0].map((o) => <path key={`np${o}`} d={`M${f1(nk[0])} ${f1(nk[1] - fig.head.r * 0.1)}Q${f1(nk[0] + fig.head.r * 0.2 * Math.sin(S.g))} ${f1(nk[1] + pops * fig.head.r * 0.5)} ${f1(nk[0])} ${f1(nk[1] + pops * fig.head.r + 4)}`} fill="none" stroke={o ? INK : skin} strokeWidth={f1(fig.head.r * 0.34 + o)} strokeLinecap="round" />) : null}
+            {g.kind === "head" && !pops && Math.abs(give) > 0.12 && !ghost ? [w * 2, 0].map((o) => <path key={`nk${o}`} d={`M${f1(nk[0])} ${f1(nk[1])}Q${f1(nk[0])} ${f1(nk[1] - fig.head.r * 0.02)} ${f1(nk[0] - give * fig.head.r * 0.9)} ${f1(nk[1] + fig.head.r * 0.06)}`} fill="none" stroke={o ? INK : skin} strokeWidth={f1(fig.head.r * 0.3 + o)} strokeLinecap="round" />) : null}
             <Held of={g} />
             {g.regions.map((r) => region(r, w, solo, fig.head))}
             {g.stain ? spilt(g, cut) : null}
@@ -389,4 +400,19 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
 
 /** nobody smiles who is running for it, whatever face the shot came with */
 const FLEES = /^(?:chase|flood)$/;
-export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const m = d.now ?? alone(d), sp = spiritOf(m.recipe), n: FigNow = { ...m, ...(sp ? { recipe: sp.recipe } : {}), headYaw: 32, ...(FLEES.test(show().is) && show().mood === "danger" && m.a.mood === "happy" ? { a: { ...m.a, mood: "nervous" as const } } : {}) }; return <FigArt fig={figureAt(n)} n={n} />; };
+/** who has been caught hangs their head; who caught them stands tall with a fist on the hip */
+const SHAME: Pose = { ...POSES.stand, lean: 9, head: 26, armF: [-14, 8] } as Pose, PROUD: Pose = { ...POSES.handsHips, lean: -5 } as Pose;
+const toPose = (a: Pose, b: Pose, k: number): Pose => Object.fromEntries(Object.entries(a).map(([q, v]) => { const w = (b as unknown as Record<string, unknown>)[q]; return [q, typeof v === "number" && typeof w === "number" ? v + (w - v) * k : Array.isArray(v) && Array.isArray(w) ? v.map((x, i) => x + ((w[i] ?? x) - x) * k) : v]; })) as unknown as Pose;
+/** whoever lies on their back keeps the head on the pillow, so that the face is seen and not the chin from below, and the arms beside them */
+const lies = (p: Pose): Pose => { const k = clamp((-p.lean - 55) / 25, 0, 1), arm = (q: [number, number], w: [number, number]): [number, number] => (q[0] < -60 && q[1] < -60 ? [q[0] + (w[0] - q[0]) * k, q[1] + (w[1] - q[1]) * k] : q); return k <= 0 ? p : { ...p, head: Math.max(p.head, p.head + (66 - p.head) * k), armN: arm(p.armN, [64, 104]), armF: arm(p.armF, [70, 96]) }; };
+/** the face and the stance the story gives them here, where the shot says something else */
+function felt(m: FigNow): Partial<FigNow["a"]> | null {
+  const s = show(), who = m.a.who, mood = m.a.mood, happy = /^(?:happy|love|excited|proud)$/.test(mood), c = s.caught;
+  if (c && (c.who === who || c.by === who)) return { mood: c.who === who ? "sad" : "angry", pose: toPose(m.a.pose, c.who === who ? SHAME : PROUD, c.k) };
+  // nobody smiles on the run from somebody, in the water, or over a grave; nobody mourns who carries the winner
+  if (happy && ((FLEES.test(s.is) && s.mood === "danger") || (Math.abs(s.run) > 6 && s.mood !== "glad") || (s.mood === "grief" && s.is === "flood"))) return { mood: "nervous" };
+  if (s.bear && who !== s.weeps && /^(?:sad|nervous)$/.test(mood)) return { mood: "happy" };
+  return !happy && mood === "neutral" && (s.mood === "danger" || (s.mood === "worry" && Math.abs(s.run) > 6)) ? { mood: "nervous" } : null;
+}
+export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const m = d.now ?? alone(d), sp = spiritOf(m.recipe), n: FigNow = { ...m, ...(sp ? { recipe: sp.recipe } : {}), headYaw: 32 }, f = felt(m), up = show().moved[m.a.who]; if (f) n.a = { ...m.a, ...f }; n.a = { ...n.a, pose: lies(n.a.pose) }; const one = <FigArt fig={figureAt(n)} n={n} />; if (!up) return one;
+  const mine = show().faces.find((q) => q.who === m.a.who); if (!mine) return one; const [dx, dy] = up, fig = figureAt(n), u = fig.head.r / mine.r; return <g transform={`translate(${f1(dx * u * (m.a.face < 0 ? -1 : 1))} ${f1(dy * u)})`}>{one}</g>; };

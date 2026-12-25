@@ -1,7 +1,7 @@
 import React from "react";
 import { rand } from "../../seed";
 import { BONE, CREAM, INK, blend, line, poster } from "./ink";
-import { fan, pulse, show, swing, take } from "./show";
+import { kick, fan, pulse, show, swing, take } from "./show";
 
 /**
  * The town that plays along. A house is a body like everybody else: its walls bow out, it bends from the ground up, sinks into
@@ -15,10 +15,10 @@ type Pt = [number, number];
 export type Body = { h: number; bow: number; lean: number; sink: number };
 /** the bend of a thing that stands on the ground: `x` where it is on the picture, `n` which of them it is */
 export function bodyAt(h: number, x: number, n: number, far = 1, stiff = 1): Body {
-  const s = show(), k = far * stiff, hop = s.pic?.gag?.what === "houses-hop" || s.is === "chase" ? 1 : 0, start = take(s.hit) * 0.09;
+  const s = show(), k = far * stiff, hop = s.pic?.gag?.what === "houses-hop" || s.is === "chase" ? 1 : 0, gag = s.pic?.gag?.what, go = kick(s), start = take(s.hit) * 0.09 + /* a run makes them hop in turn, every third one a go, and then all */ (gag === "houses-hop" && (s.step === 2 || n % 3 === s.step) ? go * 0.16 : 0), swell = gag === "door-swells" ? go * 0.34 : 0;
   // over the street and back: in danger everything leans towards the middle, and shakes with it
   const over = s.mood === "danger" ? (x < 540 ? 1 : -1) * (0.13 + 0.03 * swing(n * 0.5)) : s.mood === "worry" ? (x < 540 ? 1 : -1) * 0.05 : 0, dance = s.alive ? swing(n % 2 ? 1 : 0) * 0.06 * s.bounce : 0;
-  return { h, bow: 0.07 + 0.02 * k, lean: (over + dance) * k, sink: ((s.alive ? pulse(n % 2 ? 0.5 : 0) * 0.05 * (s.bounce + hop * 0.6) : 0) - start) * k };
+  return { h, bow: 0.07 + 0.02 * k + swell, lean: (over + dance) * k, sink: ((s.alive ? pulse(n % 2 ? 0.5 : 0) * 0.05 * (s.bounce + hop * 0.6) : 0) - start) * k };
 }
 /** a point of the straight house on the bent one */
 export const on = (b: Body, x: number, y: number): Pt => { const t = Math.max(0, -y / b.h); return [x * (1 + b.bow * 2.6 * t * (1 - Math.min(1, t)) + b.sink * 0.6) + b.lean * b.h * t * t, y * (1 - b.sink)]; };

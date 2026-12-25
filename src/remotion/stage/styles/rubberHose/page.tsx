@@ -23,14 +23,15 @@ function where(s: Show, speaker: string | undefined): { at: At; jump: number } |
     o.s = 1 + blow * room * end; o.sy = 1 + 0.018 * Math.sin(s.g / 4) * room; o.px = clamp(q.x, 330, 750); o.py = clamp(q.y, 500, 1100); on = room > 0;
   }
   // the hit: the strip slips a third of a picture and is caught again
-  if (s.pic?.gag && s.hit >= 0 && s.hit < 4 && (s.mood === "glad" || s.is === "chase") && s.pic.gag.what !== "long-arm") jump = [150, -70, 26, -8][s.hit];
+  if (s.pic?.gag && s.hit >= 0 && s.hit < 4 && (s.mood === "glad" || s.is === "chase") && /^(?:houses-hop|door-swells|knees-knock)$/.test(s.pic.gag.what)) jump = [150, -70, 26, -8][s.hit];
   if (s.hit >= 0 && s.hit < 14 && s.pic?.gag) { o.s *= 1 + 0.02 * Math.max(0, take(s.hit)); on = true; }
   return on || jump ? { at: o, jump } : null;
 }
 const go = (o: At, f: FaceBox): FaceBox => { const c = Math.cos(o.a * RAD), n = Math.sin(o.a * RAD), x = (f.x - o.px) * o.s, y = (f.y - o.py) * o.s * o.sy; return { ...f, x: o.px + x * c - y * n + o.x, y: o.py + x * n + y * c + o.y, r: f.r * o.s }; };
 export const page: StylePage = { at: (sf, dur, _fps, more) => {
   const own = (more?.own as Hose | null | undefined) ?? readOwn(null), s = put(sf, dur, own); if (!more || sf.pl.blackout > 0) return null;
-  const w = where(s, sf.pl.talking ? sf.pl.speaker?.who : undefined); if (!w) return null; const { at: o, jump } = w, faces = sf.faces.map((f) => { const q = go(o, f); return { ...q, y: q.y + jump }; });
+  const w0 = where(s, sf.pl.talking ? sf.pl.speaker?.who : undefined), shift = Object.keys(s.moved).length > 0; if (!w0 && !shift && s.crown === undefined) return null;
+  const { at: o, jump } = w0 ?? { at: { x: 0, y: 0, s: 1, sy: 1, a: 0, px: 0, py: 0 }, jump: 0 }, faces = sf.faces.map((f0) => { const m = s.moved[f0.who], f = m ? { ...f0, x: f0.x + m[0], y: f0.y + m[1] } : f0, q = go(o, f); return { ...q, y: q.y + jump }; });
   s.faces = s.faces.map((f) => faces.find((q) => q.who === f.who) ?? f); if (s.lead) { const l = s.lead as FaceBox; s.lead = faces.find((q) => q.who === l.who) ?? l; }
-  return { faces, pics: true, draw: (_one: unknown, uid: string, pic?: (frame: number, key: string, small?: boolean) => React.ReactNode) => { if (!pic) return null; const one = <g transform={`translate(${f3(o.x + o.px)} ${f3(o.y + o.py)}) rotate(${f3(o.a)}) scale(${f3(o.s)} ${f3(o.s * o.sy)}) translate(${f3(-o.px)} ${f3(-o.py)})`}>{pic(s.f, "p0")}</g>; return <g><rect width={W} height={H} fill="#120c0a" />{jump ? <><clipPath id={`${uid}sc`}><rect width={W} height={H} /></clipPath><g id={`${uid}st`} transform={`translate(0 ${jump})`}><g clipPath={`url(#${uid}sc)`}>{one}</g></g><use href={`#${uid}st`} transform={`translate(0 ${jump > 0 ? -H - 26 : H + 26})`} /></> : one}</g>; } };
+  return { faces, crown: s.crown ?? null, pics: true, draw: (_one: unknown, uid: string, pic?: (frame: number, key: string, small?: boolean) => React.ReactNode) => { if (!pic) return null; const one = <g transform={`translate(${f3(o.x + o.px)} ${f3(o.y + o.py)}) rotate(${f3(o.a)}) scale(${f3(o.s)} ${f3(o.s * o.sy)}) translate(${f3(-o.px)} ${f3(-o.py)})`}>{pic(s.f, "p0")}</g>; return <g><rect width={W} height={H} fill="#120c0a" />{jump ? <><clipPath id={`${uid}sc`}><rect width={W} height={H} /></clipPath><g id={`${uid}st`} transform={`translate(0 ${jump})`}><g clipPath={`url(#${uid}sc)`}>{one}</g></g><use href={`#${uid}st`} transform={`translate(0 ${jump > 0 ? -H - 26 : H + 26})`} /></> : one}</g>; } };
 } };
