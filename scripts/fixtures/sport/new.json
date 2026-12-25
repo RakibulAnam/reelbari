@@ -1,0 +1,99 @@
+[
+ {
+  "id": "n01-judo",
+  "style": "clay",
+  "text": "Aiko grabs Ben by the jacket and throws him over her hip onto the mat.",
+  "facts": {
+   "striker": "aiko",
+   "does": "throw|pull|push|hit",
+   "foe": "ben",
+   "result": "down"
+  }
+ },
+ {
+  "id": "n02-archery",
+  "style": "halftoneComic",
+  "text": "Tara pulls back the bow and her arrow hits the middle of the target.",
+  "facts": {
+   "striker": "tara",
+   "does": "shoot|throw"
+  }
+ },
+ {
+  "id": "n03-volley",
+  "style": "nakshiKantha",
+  "text": "Rosa jumps at the net and smashes the volleyball past two blockers.",
+  "facts": {
+   "striker": "rosa",
+   "does": "hit|throw"
+  }
+ },
+ {
+  "id": "n04-knights",
+  "style": "rubberHose",
+  "text": "Two knights fight with swords in the castle yard until the red one drops to his knees.",
+  "facts": {
+   "striker": "red|knight",
+   "does": "hit"
+  }
+ },
+ {
+  "id": "n05-fair",
+  "style": "notebookDoodle",
+  "text": "At the fair, Grandpa throws a ring and it lands around the bottle.",
+  "facts": {
+   "striker": "grandpa",
+   "does": "throw"
+  }
+ },
+ {
+  "id": "n06-tug",
+  "style": "retro3d",
+  "text": "Two village teams pull the rope until the blue team falls over the line.",
+  "facts": {
+   "striker": "dorin|blue|red|green|team",
+   "does": "pull"
+  }
+ },
+ {
+  "id": "n07-header",
+  "style": "lightShadow",
+  "text": "Ivan jumps above the defender and heads the football into the net.",
+  "facts": {
+   "striker": "ivan",
+   "does": "shoot|hit|throw",
+   "result": "goal"
+  }
+ },
+ {
+  "id": "n08-karate",
+  "style": "halftoneComic",
+  "text": "Mina blocks the punch and kicks Paul in the chest, and he falls on the mat.",
+  "facts": {
+   "striker": "mina",
+   "does": "kick",
+   "foe": "paul",
+   "result": "down"
+  }
+ },
+ {
+  "id": "n09-stump",
+  "style": "clay",
+  "text": "Arif runs in and bowls, and the ball knocks down the middle stump.",
+  "facts": {
+   "striker": "arif",
+   "does": "throw",
+   "result": "bowled"
+  }
+ },
+ {
+  "id": "n10-steal",
+  "style": "rubberHose",
+  "text": "Little Kofi steals the basketball, runs down the whole court and drops it into the hoop.",
+  "facts": {
+   "striker": "kofi",
+   "does": "shoot",
+   "result": "goal"
+  }
+ }
+]
