@@ -9,7 +9,7 @@ import type { Shapes } from "../parts3";
 const kept = new Map<string, THREE.BufferGeometry>();
 const keep = (k: string, make: () => THREE.BufferGeometry) => { let g = kept.get(k); if (!g) { g = make(); if (kept.size > 900) kept.clear(); kept.set(k, g); } return g; };
 const q = (v: number) => Math.round(v * 200) / 200;
-const cuts = (l: number) => Math.max(1, Math.min(8, Math.round(l / 1.6)));
+const cuts = (l: number) => Math.max(1, Math.min(5, Math.round(l / 2.6)));
 const geo = (p: number[], i: number[]): THREE.BufferGeometry => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(i); g.computeVertexNormals(); return g; };
 /** a profile (radius, height; from the bottom up) turned round y, closed with flat ends */
 function turned(prof: [number, number][], seg: number, kx = 1, kz = 1): THREE.BufferGeometry {

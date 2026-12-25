@@ -4,7 +4,8 @@ import { hood } from "./cast";
 import { heightOf, legRoom, outside, rank } from "../fit";
 import { isSari, isSariEnd } from "../../recipe/dress";
 import { sits } from "../lap3";
-import { shade } from "../../place/light";
+import { mix, shade } from "../../place/light";
+import { hair } from "./hair";
 
 /**
  * THE CUT OF A BODY FOR A PICTURE OF 360 DOTS. A stout recipe is as round as a drum: at this size that is one blob of
@@ -50,7 +51,11 @@ function tucked(b: Body, parts: Part[]): Part[] {
   return parts.map((p) => { const w = p.what === "garment" && p.shape.kind === "loft" && p.group === "torso" ? wraps.find((q) => q !== p && q.of?.i !== p.of?.i) : undefined; if (!w || p.shape.kind !== "loft") return p; const band = hemOf(w), rings = p.shape.rings; if (band < 0 || band > 0.6 || rings.some((r) => /^k/.test(r.bone) || r.arc)) return p; const keep = rings.filter((r) => { const t = heightOf(b, r); return t === null || t > band - 0.07; }); return keep.length < 2 || keep.length === rings.length ? p : { ...p, shape: { ...p.shape, rings: keep } }; });
 }
 
-export const tailor = (b: Body): Part[] => [...tucked(b, cutOut(b)), ...hood(b)].map((p) => spectacles(b, p));
+/** a shirt over trousers hangs clear of the hips at its hem, or they come through it in rags */
+const clear = (b: Body, p: Part): Part => { if (p.what !== "garment" || p.group !== "torso" || p.shape.kind !== "loft" || p.shape.rings.some((r) => /^k/.test(r.bone) || r.arc)) return p; return { ...p, shape: { ...p.shape, rings: p.shape.rings.map((r) => { const t = heightOf(b, r); if (t === null || t > 0.34) return r; const w = 1 + 0.13 * Math.min(1, (0.34 - t) / 0.24); return { ...r, rx: r.rx * w, rz: r.rz * w }; }) } }; };
+/** whoever only stands about in a crowd wears the dust of the place: the eye goes to the ones the story is about */
+const dusty = (b: Body, p: Part): Part => (/^crowd/.test((b.recipe as { id?: string }).id ?? "") ? { ...p, color: mix(shade(p.color, -0.34), "#5a5868", 0.3), ...(p.color2 ? { color2: mix(shade(p.color2, -0.34), "#5a5868", 0.3) } : {}) } : p);
+export const tailor = (b: Body): Part[] => { hair.is(b.recipe.hair.color); return [...tucked(b, cutOut(b)), ...hood(b)].map((p) => dusty(b, spectacles(b, clear(b, p)))); };
 /** glasses lie on the face and turn round it with the brow; as flat rings before the eyes the far one hangs in the air beside the head */
 function spectacles(b: Body, p: Part): Part {
   if (p.what !== "glasses" || p.shape.kind !== "solid" || p.shape.solid !== "ring" || b.head.onBody) return p; const { at, size } = p.shape, side = at[0] / b.head.rx, z = b.head.rz * Math.sqrt(Math.max(0.1, 1 - (at[1] / b.head.h) ** 2 - side ** 2)) + size[1] * 0.6;

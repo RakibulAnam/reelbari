@@ -474,7 +474,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
     const pop = easeBack(clamp((frame - 2) / 9));
     bubble = (
       <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop * zoom})`, transformOrigin: `${clamp(hx - best.x, 0, bw)}px ${best.down ? "100%" : "0%"}`, opacity: clamp(frame / 3) * fade }}>
-        <style.Bubble text={said} tailX={clamp(hx - best.x, 70, bw - 70)} tailDown={best.down} width={bw} pop={pop} tip={best.me ? { x: hx - best.x, y: Math.max(0, best.down ? best.me.y - best.me.r * 0.9 - best.box.y1 : best.box.y0 - best.me.y - best.me.r * 0.9) / zoom } : undefined} />
+        <style.Bubble text={said} tailX={clamp(hx - best.x, 70, bw - 70)} tailDown={best.down} width={bw} pop={pop} who={timeline.characters.find((c) => c.id === speaker.who)?.name} said={frame / Math.max(1, (scene.audioDurationSec || durationInFrames / timeline.fps) * timeline.fps)} tick={frame} tip={best.me ? { x: hx - best.x, y: Math.max(0, best.down ? best.me.y - best.me.r * 0.9 - best.box.y1 : best.box.y0 - best.me.y - best.me.r * 0.9) / zoom } : undefined} />
       </div>
     );
   }

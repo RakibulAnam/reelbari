@@ -12,10 +12,10 @@ export const retro3d: StyleLook = {
   info: {
     name: "Retro 3D",
     nameBn: "রেট্রো থ্রিডি",
-    description: "An early home-console game: chunky low-poly people with faces painted in big dots, tiny textures, fog, a bare warm bulb at night, and message boxes for speech.",
+    description: "An early 3D adventure game: slender people with painted faces, small hand-painted textures, long shadows, cameras that watch from the corner, and message boxes for speech.",
     bestFor: "Horror, internet humour, nostalgia",
   },
-  shelf: { color: "#5b4bb7", tags: ["Low-poly", "Pixels", "90s game"] },
+  shelf: { color: "#5b4bb7", tags: ["Low-poly", "Pixels", "Adventure game"] },
   suits: { story: 6 },
   starters: [
     { bn: "রাত ৩টার পরে যে গেমটা নিজে নিজে চালু হয়", en: "The game that turns itself on after 3 a.m." },

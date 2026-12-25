@@ -85,7 +85,7 @@ const SHOWN = /\b(?:painting|portrait|picture|canvas|poster|mirror|sign)\b/i;
 /** what would fall or spill off when it is tipped */
 const LEVEL = /\b(?:cake|plate|tray|bowl|pot|box|crate|basket)\b/i;
 const camOf = (look: Look3, sf: ShotFrame, now?: WorldNow): Cam => {
-  const c = look.eye?.(sf.solved, now) ?? sf.cam; if (c.kind !== "lens" || c.eye[1] >= 0.35 || sf.pl.plan.place !== "room") return c; return { ...c, eye: [c.eye[0], 0.35, c.eye[2]] }; // (a lens under the boards of a room sees nothing but their back)
+  const c = look.eye?.(sf.solved, now, sf) ?? sf.cam; if (c.kind !== "lens" || c.eye[1] >= 0.35 || sf.pl.plan.place !== "room") return c; return { ...c, eye: [c.eye[0], 0.35, c.eye[2]] }; // (a lens under the boards of a room sees nothing but their back)
 };
 const nowOf = (sf: ShotFrame): WorldFull | undefined => (sf.pl as Worldly).world;
 

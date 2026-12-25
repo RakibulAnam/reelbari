@@ -36,7 +36,7 @@ export function tailTo(p: { tailX: number; width: number; tip?: { x: number; y: 
 /** where a tail's drawing hangs: at its root on the lower (or the upper) edge, `in` px inside the box */
 export const tailAt = (root: number, down: boolean, inside: number): React.CSSProperties => ({ position: "absolute", left: root, overflow: "visible", ...(down ? { bottom: inside } : { top: inside, transform: "scaleY(-1)" }) });
 /** `tip`: whoever speaks, from the box; without it the picture does not show them and no bubble is drawn */
-export type BubbleProps = { text: string; tailX: number; tailDown: boolean; width: number; pop: number; /** the speaker's face from the box: across from its left edge, and how far below (or above) it, px */ tip?: { x: number; y: number } };
+export type BubbleProps = { text: string; tailX: number; tailDown: boolean; width: number; pop: number; /** the speaker's face from the box: across from its left edge, and how far below (or above) it, px */ tip?: { x: number; y: number }; /** the name of whoever speaks */ who?: string; /** 0..1 how much of the line has been said */ said?: number; /** the frame of the shot */ tick?: number };
 /** one thing that goes by on a ride (stage/travel.ts TravelItem) */
 export type RoadItem = { kind: string; i: number; v: number; layer: string };
 /** How a style draws composed places (place/PlaceLayer.tsx) in its own material. What it leaves out is drawn as designed and repainted with `paint`. */

@@ -75,7 +75,7 @@ export type Look3 = {
   /** the last hand on the bones of somebody who is not riding */
   stance?: (f: Frame) => void;
   dots?: number;
-  eye?: (solved: Solved, now: WorldNow | undefined) => Cam;
+  eye?: (solved: Solved, now: WorldNow | undefined, sf?: ShotFrame) => Cam;
   setting?: (plan: PlacePlan | null, now: Opts3) => Setting | null;
   near?: (sf: ShotFrame) => THREE.Object3D[];
   far: { blur: number };

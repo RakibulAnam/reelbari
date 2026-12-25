@@ -3,9 +3,11 @@ import { at, faceMarks, type Frame, type Mark, type P3 } from "../../recipe";
 import type { Face3 } from "../face3";
 import type { Look3 } from "../look3";
 import { glows } from "./cast";
+import { paintable, paintedFace } from "./paintedface";
 
 /**
- * A face painted in big dots. recipe/face.ts says where eyes, brows and mouth lie on the head; here each of them is
+ * A person's face is one painted picture on the skin of the head (paintedface.ts). Beaks, muzzles, kettles and whatever
+ * burns in a spirit's head are here: a face painted in big dots. recipe/face.ts says where eyes, brows and mouth lie on the head; here each of them is
  * filled in on a grid of square dots that belongs to the head, so the dots turn and lean with it as a painted texture
  * does, whatever kind of head it is. Painted again for every held pose; a few hundred triangles.
  */
@@ -15,10 +17,12 @@ type Flat = { u: number; v: number; d: number }[];
 const inside = (p: Flat, x: number, y: number) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i].v > y !== p[j].v > y && x < ((p[j].u - p[i].u) * (y - p[i].v)) / (p[j].v - p[i].v) + p[i].u) c = !c; return c; };
 const near = (p: Flat, x: number, y: number) => { let m = Infinity; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], dx = b.u - a.u, dy = b.v - a.v, t = Math.max(0, Math.min(1, ((x - a.u) * dx + (y - a.v) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(a.u + dx * t - x, a.v + dy * t - y)); } return m; };
 
-export function face(look: Look3, paintOn: THREE.Material): Face3 {
+export function face(look: Look3, paintOn: THREE.Material, paper: (t: THREE.Texture) => THREE.Material): Face3 {
   const root = new THREE.Group(), mesh = new THREE.Mesh(new THREE.BufferGeometry(), paintOn); mesh.frustumCulled = false; root.add(mesh);
-  const col = new THREE.Color();
+  const col = new THREE.Color(); let one: ReturnType<typeof paintedFace> | null = null;
   const set = (f: Frame) => {
+    const whole = paintable(f.body) && !glows(f.body.recipe) && !f.body.recipe.state?.some((q) => q.startsWith("possessed:")); if (one) one.mesh.visible = whole;
+    if (whole) { if (!one) { one = paintedFace(look, paper); root.add(one.mesh); } mesh.visible = false; one.set(f); return; }
     // a black line for a mouth is a moustache at this size: lips are the skin gone red, redder on women and children
     const r0 = f.body.recipe, lip = `#${new THREE.Color(look.tint(r0.colors.skin, "skin")).lerp(new THREE.Color("#8a1420"), /\b(?:woman|girl|mother|wife|granny|grandmother|aunt|child|boy|kid|sister|daughter)\b/i.test(JSON.stringify(r0).slice(0, 400)) || f.body.H < 0.86 ? 0.72 : 0.55).multiplyScalar(0.8).getHexString()}`;
     const P: number[] = [], N: number[] = [], C: number[] = [], h = f.body.head.h, s = 0.088 * h, up = f.bones.head.y, skin = look.tint(f.body.recipe.colors.skin, "skin");
@@ -27,7 +31,7 @@ export function face(look: Look3, paintOn: THREE.Material): Face3 {
       // everything of one eye is painted on that eye's own grid
       const id = /^eye-?\d/.exec(m.id)?.[0] ?? m.id, b = base.get(id) ?? { c: m.c, n: unit(m.n) }; base.set(id, b);
       const n = b.n, U = unit(cross(up, n)), W = cross(n, U), p: Flat = m.pts.map((q) => { const d = sub(q, b.c); return { u: dot(d, U), v: dot(d, W), d: dot(d, n) }; }), us = p.map((q) => q.u), vs = p.map((q) => q.v), half = Math.max(o.fat ?? (m.w ?? 0) / 2, 0.52 * s);
-      const x0 = Math.floor(Math.min(...us) / s) - 1, x1 = Math.ceil(Math.max(...us) / s) + 1, y0 = Math.floor(Math.min(...vs) / s) - 1, y1 = Math.ceil(Math.max(...vs) / s) + 1, lift = (0.028 + 0.012 * layer++) * h;
+      const x0 = Math.floor(Math.min(...us) / s) - 1, x1 = Math.ceil(Math.max(...us) / s) + 1, y0 = Math.floor(Math.min(...vs) / s) - 1, y1 = Math.ceil(Math.max(...vs) / s) + 1, lift = (0.016 + 0.007 * layer++) * h;
       // eyes and mouths are laid round the head, or their outer half would stand off the cheek
       const bend = /^(eye|mouth)/.test(id) ? 0.4 / f.body.head.rx : 0, deep = (x: number, y: number) => { let a = 0, w = 0; for (const q of p) { const k = 1 / ((q.u - x) ** 2 + (q.v - y) ** 2 + 1e-7); a += q.d * k; w += k; } return a / w + lift - bend * (x * x + y * y); };
       const on = (x: number, y: number) => (o.test ? o.test(x, y, p) : m.closed ? inside(p, x, y) : near(p, x, y) <= half), put = (x: number, y: number): V => { const d = deep(x, y); return [0, 1, 2].map((i) => b.c[i] + U[i] * x + W[i] * y + n[i] * d) as V; };
