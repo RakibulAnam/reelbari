@@ -1,6 +1,6 @@
 /**
  * What a viewer sees at once and nobody forgives: words over a face, a hand or the thing it is about; a body cut at the neck, the knee
- * or through the face right after a cut; a crowd as large as the leads, with heads growing out of theirs. Five stories staged beforehand
+ * or through the face right after a cut; a feeling that is the news with nobody there to read it on; a crowd as large as the leads, with heads growing out of theirs. Five stories staged beforehand
  * (fixtures/direction) are filmed in all seven styles and looked at frame by frame through the camera that draws them (words-kit.ts).
  * No AI, no browser.
  *   npm run check:words [-- style,style [story]]
@@ -11,7 +11,9 @@ import nodePath from "node:path";
 process.env.FRESHNESS_FILE ??= nodePath.join(nodeOs.tmpdir(), `check-words-${process.pid}.json`);
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import type { SceneMust } from "../src/lib/story/types";
-import { engineOf, lookAt, type Engine, type Look } from "./words-kit";
+import type { Staging } from "../src/remotion/stage/types";
+import { newsOf } from "../src/lib/studio/shots/feels";
+import { engineOf, feltIn, lookAt, type Engine, type Look } from "./words-kit";
 
 const STYLES = ["clay", "retro3d", "lightShadow", "halftoneComic", "nakshiKantha", "rubberHose", "notebookDoodle"], STORIES = ["en", "bn", "comedy", "final", "flood"];
 let failed = 0, passed = 0; const ok = (y: unknown, what: string) => { if (y) passed++; else { failed++; console.log(`FAIL ${what}`); } };
@@ -45,6 +47,11 @@ async function main(): Promise<void> {
     for (const name of names) { const fx = JSON.parse(nodeFs.readFileSync(nodePath.join(process.cwd(), "scripts/fixtures/direction", `${name}.json`), "utf8")) as { timeline: object; musts: SceneMust[] }, raw = SceneTimelineSchema.parse({ ...fx.timeline, template: id }), quiet = console.warn;
       console.warn = () => undefined; let r; try { r = film(raw, { seed: 7, musts: raw.scenes.map((_, i) => fx.musts.filter((m) => m.scene === i)) }); } finally { console.warn = quiet; } ok(r.planned, `${id}/${name}: not planned`);
       const t = SceneTimelineSchema.parse(JSON.parse(JSON.stringify(r.timeline))); filmed ??= t; l.push({ name, look: lookAt(e, t) }); }
+    // eight sentences whose news is a feeling: whoever feels it is there at that word, turned to us, whole in the face, a quarter of the picture high
+    if (!story || story === "feelings") { const fx = JSON.parse(nodeFs.readFileSync(nodePath.join(process.cwd(), "scripts/fixtures/direction/feelings.json"), "utf8")) as Record<string, { timeline: object; musts: SceneMust[] }>, felt = Object.entries(fx).flatMap(([name, x]) => { const raw = SceneTimelineSchema.parse({ ...x.timeline, template: id }), quiet = console.warn; console.warn = () => undefined; let r; try { r = film(raw, { seed: 7, musts: raw.scenes.map((_, i) => x.musts.filter((m) => m.scene === i)) }); } finally { console.warn = quiet; }
+        const t = SceneTimelineSchema.parse(JSON.parse(JSON.stringify(r.timeline))), m = e.computeTimelineMeta(t, null); return feltIn(e, t, newsOf(t, t.staging as Staging, (m.sceneFrames as number[]).map((q) => q / m.fps))).map((q) => ({ ...q, name })); }), bad = felt.filter((q) => !q.ok);
+      console.log(`${id.padEnd(16)} feelings read: ${felt.length - bad.length} of ${felt.length}`); ok(felt.length > 7 && share(bad.length, felt.length) <= 0.15, `${id}: feelings nobody can read: ${bad.map((q) => `${q.name} ${q.sec}s ${q.who} ${q.feel}`).join("; ")}`); }
+    if (!l.length) continue;
     const s = sumOf(l), n = (v: number, of: number, w: number) => pct(share(v, of)).padStart(w); console.log(`${id.padEnd(16)} ${String(s.words).padStart(5)} ${n(s.head.length, s.words, 6)} ${n(s.hand.length, s.words, 6)} ${n(s.thing.length, s.words, 7)} ${n(s.hops, s.phrases, 5)} ${String(s.cuts).padStart(15)} ${n(s.bad.length, s.cuts, 10)} ${n(s.big, s.crowds, 15)} ${n(s.grows.length, s.crowds, 14)}`);
     ok(s.words > 5 * names.length && s.cuts > 5 * names.length, `${id}: there is something to look at`); const f = faults(s); ok(!f.length, `${id}: ${f.join("\n     ")}`); }
   if (filmed) wrongOnes(e, filmed);

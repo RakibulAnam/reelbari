@@ -1,3 +1,4 @@
+import { projectionOf } from "../../../remotion/stage/styles/registry";
 import type { Build } from "../../../remotion/stage/design";
 import { FLOOR, frameOf, topOf, type Placed } from "../../../remotion/stage/catalog";
 import type { LayKey } from "../../../remotion/stage/types";
@@ -28,6 +29,8 @@ export const caseFor = (id: string): Case | undefined => CASES.find((c) => c.is.
 export const inCase = (rec: Rec, id: string): boolean => !!caseFor(id) && Object.values(rec.things).some((s) => new RegExp(`\\b(?:in|inside)\\s+(?:the\\s+)?${id}\\b`).test(s) || /shel|rack|bookcase/.test(id) && s.endsWith(` ${id}`));
 export const caseOf = (p: Placed | undefined): Case | undefined => (p?.build ? CASES.find((c) => c.what === p.build!.what) : undefined);
 
+/** how high the leaves over a bough are, seen in the row the tree stands in */
+const boughOf = (S: Scene): number => (/^(?:lens|cards)$/.test(projectionOf(S.t.template)) ? /* (a tree with depth has its leaves higher) */ 900 : 640);
 const WALLED = /^(?:walls?|ceiling)$/, SILL = /(?:^|-)(?:window-?)?sill$|^window$/;
 /** the wall between its doors, windows and boards, stage px */
 const freeWall = (S: Scene): number => { const l = S.L.placed.filter((p) => p.def.row === "wall" || p.def.tall).map((p) => [p.x - 60, p.x + p.w + 60]); return [330, 540, 750, 200, 880].find((x) => l.every(([a, b]) => x < a || x > b) && !S.lays.some((q) => q.wall && Math.abs(Number(/^@(\d+)/.exec(q.at ?? "")?.[1] ?? -999) - x) < 150)) ?? 540; };
@@ -41,7 +44,7 @@ export function layFor(S: Scene, thing: string, rel: string, of: string): Omit<L
   if (p && sill) { const m = p.def.mark, bottom = p.def.wallY && !p.build ? FLOOR - p.def.wallY - 320 : m ? -(m.dy + m.h / 2) : 250; return { thing, at: p.id, wall: true, lift: Math.round(Math.max(120, bottom)), dx: [0, 90, -90][same(p.id) % 3] }; }
   if (!p && WALLED.test(of)) return { thing, at: at(metres(freeWall(S), ROW)), wall: true };
   // (in a tree it hangs from the bough people sit on, where it is seen)
-  const bough = p?.kind === "tree" && /^(?:on|in)$/.test(rel) ? S.L.spots[`${p.id}.branch`] : undefined; if (p && bough) { const n = S.lays.filter((l, i, all) => l.at?.startsWith("@") && l.lift === 480 && l.thing !== thing && all.findIndex((q) => q.thing === l.thing) === i).length; return { thing, at: `@${Math.round(bough.x + [20, 110, -70][n % 3])},${ROW}`, lift: 480 }; }
+  const bough = p?.kind === "tree" && /^(?:on|in)$/.test(rel) ? S.L.spots[`${p.id}.branch`] : undefined; if (p && bough) { const n = S.lays.filter((l, i, all) => l.at?.startsWith("@") && (l.lift ?? 0) >= 640 && l.thing !== thing && all.findIndex((q) => q.thing === l.thing) === i).length; return { thing, at: `@${Math.round(bough.x + [20, 110, -70][n % 3])},${BACK}`, lift: boughOf(S) }; }
   if (p) {
     const c = caseOf(p), m = metres(p.x + p.w / 2, BACK), half = (metres(p.x + p.w, BACK) - metres(p.x, BACK)) / 2, n = same(p.id);
     if (rel === "under") return { thing, at: p.id, under: true, ...(n ? { dx: [0, 70, -70][n % 3] } : {}) };

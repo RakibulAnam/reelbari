@@ -1,5 +1,5 @@
 import { fliesByName } from "../../remotion/stage/airborne";
-import { floodsIn } from "./rules";
+import { CHASED, floodsIn } from "./rules";
 import { ANIMAL, GROUND, wordAt } from "./repair";
 import { wordsOf } from "./sentences";
 import type { Deed, Feel, Hold, HoldAt, Is, Mark, Must, Rec, Rel, Span, Told, World } from "./types";
@@ -33,6 +33,7 @@ const LEVEL: [RegExp, number][] = [[/roof|over (?:the )?head|drown|chimney|subme
 export const levelOf = (what: World, how: string | undefined): number | undefined => (what === "flood" ? LEVEL.find(([r]) => r.test(how ?? ""))?.[1] ?? 1 : undefined);
 const GIVES = new Set(["take", "catch", "lift", "reach"]), KEEPS = new Set(["hold", "carry", "play", "read", "eat", "drink", "write", "call", "work", "cook", "dribble", "lift", "other", "wave", "point"]);
 
+const BANK = /\b(?:bank|shore|side|beach|ghat)$/;
 /** a following that is no chase */
 const CALMLY = /\b(?:behind|quiet\w*|slow\w*|walk\w*|along|calm\w*)\b/;
 const WATER = /\b(?:water|river|lake|pond|sea|ocean|pool|canal|stream)\b/, CLIMBED = /\b(?:ladder|tree|palm|banyan|rope|wall|stairs?|staircase|steps)\b/;
@@ -78,7 +79,7 @@ export function play(rec: Rec): Told {
     // a jump is over with its sentence: nobody stays up in the air through the next line
     for (const w of cast) if (state(w).pose === "fly" && /* (what has wings stays up) */ !fliesByName({ id: w }) && deeds.filter((d) => d.who === w).pop()?.do === "jump" && deeds.filter((d) => d.who === w).pop()!.at.s < b.s) put(w, at0, { pose: "stand" }, state(w).place);
     // whoever is followed goes on ahead, also when nothing more is said of them: nobody follows somebody who stands there
-    const ahead = (d: Deed): Deed[] => (d.do === "follow" && d.to && d.to !== d.who && cast.has(d.to) && cast.has(d.who) && state(d.to).pose === "stand" && !state(d.to).of && /* (to end beside them is to go up to them) */ d.end?.of !== d.to && !b.deeds.some((q) => q.who === d.to) && !deeds.some((q) => q.who === d.to) ? [{ who: d.to, do: CALMLY.test(d.how ?? "") ? "go" : "run", ...(d.word ? { word: d.word } : {}), made: true } as Deed] : []);
+    const ahead = (d: Deed): Deed[] => ((d.do === "follow" || d.do === "run" && CHASED.test(d.word ?? "")) && d.to && d.to !== d.who && cast.has(d.to) && cast.has(d.who) && (state(d.to).pose === "stand" && !state(d.to).of || d.do === "run" && state(d.to).pose === "gone") && /* (to end beside them is to go up to them) */ d.end?.of !== d.to && !b.deeds.some((q) => q.who === d.to) && !deeds.some((q) => q.who === d.to) ? [{ who: d.to, do: CALMLY.test(d.how ?? "") ? "go" : "run", ...(d.word ? { word: d.word } : {}), made: true } as Deed] : []);
     for (const d0 of b.deeds.flatMap((d) => [...ahead(d), d])) {
       const end0 = /* (up something they went: up that) */ d0.end?.pose === "climb" && !d0.end.of && d0.to && !cast.has(d0.to) ? { ...d0.end, rel: "on" as const, of: d0.to } : d0.end ?? (cast.has(d0.who) ? endOf(d0, state(d0.who), place?.has ?? []) : undefined), d = end0 ? { ...d0, end: end0 } : d0;
       // R14: two deeds at one word come one after the other
@@ -86,7 +87,12 @@ export function play(rec: Rec): Told {
       const me = cast.has(d.who), was = me ? state(d.who) : undefined, changes = !!d.end && !!was && `${was.pose}|${was.rel}|${was.of}` !== `${d.end.pose}|${d.end.rel}|${d.end.of}`;
       // whoever goes is gone when they are out of the picture, not when they set off
       // (and who is simply not there any more, without a word about their going, is gone from its first word)
-      if (me && d.end) put(d.who, d.end.pose !== "gone" ? at : d.made && d.do === "leave" ? at0 : { s: b.s, k: 0.98 }, d.end, b.place);
+      // (who swims or crawls somewhere and stands up there is seen swimming first)
+      const way = me && was && d.end && /^(?:swim|crawl)$/.test(d.do) && !/^(?:swim|crawl|float)$/.test(d.end.pose) ? endOf(d, was, place?.has ?? []) ?? (was.pose === d.do ? undefined : { pose: d.do as Is["pose"] }) : undefined; if (way) {
+        // (nothing before it, nothing after it: the whole picture is the swim, they are in the water from the first moment to the last)
+        const all = d.do === "swim" && !!way.of, own = rec.beats.flatMap((q) => q.deeds.filter((x) => x.who === d.who && !x.made)), dry = (i: Is) => i.pose === "stand" && (!i.of || BANK.test(i.of) || i.of === way.of); if (all && is[d.who].length === 1 && dry(state(d.who)) && !deeds.some((q) => q.who === d.who && q.n < deeds.length - 1)) is[d.who][0].v = { ...way, place: b.place };
+        else put(d.who, at, way, b.place); if (d.end!.pose !== "gone" && !(all && own.at(-1) === d0 && dry(d.end!))) put(d.who, { s: b.s, k: 0.98 }, d.end!, b.place); }
+      if (me && d.end && !(way && d.end.pose !== "gone")) put(d.who, d.end.pose !== "gone" ? at : d.made && d.do === "leave" ? at0 : { s: b.s, k: 0.98 }, d.end, b.place);
       const thing = isThing(d.with) ? d.with : isThing(d.to) ? d.to : undefined, hand: HoldAt = d.part === "head" && d.with ? "head" : d.part === "hands" ? "hands" : "hand";
       for (const [x, v] of Object.entries(d.then ?? {})) if (cast.has(x)) { if (typeof v !== "string") put(x, v.pose === "gone" ? { s: b.s, k: 1 } : at, v, b.place); }
       if (me && thing) {

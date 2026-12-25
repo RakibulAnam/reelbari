@@ -3,6 +3,7 @@ import type { CamKey, Shot, Staging } from "../../../remotion/stage/types";
 import { DIRECTORS } from "../../looks/direction";
 import type { Moment, Proposal } from "../../looks/direction/types";
 import { cutTimes } from "./clock";
+import { newsOf } from "./feels";
 import { mendReel } from "./edges";
 import { factsOf, isLocked, secondsOf } from "./facts";
 import { clockOf } from "./plan";
@@ -73,7 +74,8 @@ function retimed(t: SceneTimeline): SceneTimeline {
   });
   // the pictures begin elsewhere now, and whoever moves stands elsewhere then: their edges are looked at again
   const now = shots.map((s) => ({ ...s })), out = { ...t, staging: { ...st, shots: now } }, facts = factsOf(out, out.staging as Staging);
-  mendReel(out, out.staging as Staging, facts, now, (f, a, z) => [...(f.shot.steps ?? []).filter((q) => q.t < z && q.t + q.d > a).flatMap((q) => [q.who, q.target?.split(".")[0] ?? ""]), ...(f.shot.actions ?? []).filter((q) => q.t >= a - 0.02 && q.t < z).map((q) => q.who ?? "")]);
+  const news = newsOf(out, out.staging as Staging, facts.map((f) => f.sec)); // (whoever has just been struck by something stays as large as they were)
+  mendReel(out, out.staging as Staging, facts, now, (f, a, z) => [...news.filter((q) => q.scene === f.i && q.on < z * f.sec && q.on + 1.5 > a * f.sec).flatMap((q) => q.who), ...(f.shot.steps ?? []).filter((q) => q.t < z && q.t + q.d > a).flatMap((q) => [q.who, q.target?.split(".")[0] ?? ""]), ...(f.shot.actions ?? []).filter((q) => q.t >= a - 0.02 && q.t < z).map((q) => q.who ?? "")]);
   return out;
 }
 /** seconds a picture stands at the least */

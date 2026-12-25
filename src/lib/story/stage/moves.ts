@@ -6,7 +6,7 @@ import { evAt, gapIn, groupOf, type Loc, type Scene } from "./scene";
 import { BACK, half, metres, middle, pieceAt, px, ROW, seatsOf, STAIRCASE, STEPS, TOP, words } from "./spots";
 import { VEHICLE } from "../repair";
 import { ROUND, SPLASH } from "../rules";
-import { footOf, holdsOf, holdSurfaces, isUp, LADDER_TOP, perch, trunks, underOf } from "./supports";
+import { footOf, holdsOf, holdSurfaces, isUp, LADDER_TOP, LOW_WALL, perch, trunks, trunkX, underOf } from "./supports";
 import { inWater, isBoat, machineWords } from "./world";
 import { attrsOf } from "../../../remotion/world/kits/words";
 import { flies } from "./beasts";
@@ -19,6 +19,7 @@ export type D = Told["deeds"][number];
 /** stages one deed of going; false: it is not one of these, and the old rows of scene.ts have it */
 export function movesAct(S: Scene, who: string, d: D, s: number): boolean {
   if (d.do === "turn" && spins(S, who, d, s)) { S.rungs[d.n] = "a"; return true; }
+  if (d.do === "jump" && leapsOver(S, who, d, s)) { S.rungs[d.n] = "a"; return true; }
   if (d.do === "jump" && doneOf(S).has(d.n)) { S.rungs[d.n] = "a"; return true; } if (!/^(?:go|run|follow|slip|fall)$/.test(d.do)) return false; const m = S.mem.men.get(who), full = () => { S.rungs[d.n] = "a"; return true; }; if (!m) return false;
   // a slip that leaves them on their feet: down they go, and up again
   if (/^(?:slip|fall)$/.test(d.do)) {
@@ -36,6 +37,13 @@ export function movesAct(S: Scene, who: string, d: D, s: number): boolean {
   const run = d.do !== "go", all = [...S.mem.men.keys()], goal0 = d.to && !S.isOne(d.to) ? S.x(d.to) : undefined, /* (who runs to where they stand already runs on past it) */ goal = goal0 !== undefined && run && S.mem.cars.has(d.to!) && Math.abs(goal0 - m.loc.x) < 0.7 ? undefined : goal0, left = d.to && S.isOne(d.to) ? S.mem.men.get(S.who(d.to)[0])?.loc : undefined, dir = goal !== undefined && Math.abs(goal - m.loc.x) > 0.7 ? Math.sign(goal - m.loc.x) : left?.kind === "off" && Math.abs(m.loc.x) < 0.8 ? Math.sign(left.x) : m.loc.x > 0.1 ? -1 : m.loc.x < -0.1 ? 1 : m.face, high = m.loc.kind === "high", range = highRange(S, m.loc) ?? [-1.3, 1.3];
   const end = goal === undefined && (run || !d.to) ? (run ? runEnd(S, who, dir, all, high ? TOP : ROW) : goEnd(S, who, dir, range, all, high ? TOP : ROW)) : { x: S.free(who, goal !== undefined ? /* (whoever is beside them already runs round to their other side) */ goal - (run && Math.abs(goal - m.loc.x) <= 0.7 ? Math.sign(goal - m.loc.x) || 1 : dir) * (run && Math.abs(goal - m.loc.x) <= 0.7 ? -0.62 : 0.5) : m.loc.x + dir * 1.1, m.is.pose, range, all), row: high ? TOP : ROW }, /* (no room beside them on a roof: they stay where they are) */ full0 = high && S.tight && left?.kind === "high", x = full0 ? m.loc.x : Math.max(range[0], Math.min(range[1], end.x)), /* (who sat before and is not said to have got up for good sits down again there) */ loc: Loc = { ...m.loc, x, at: S.floor(x, m.is.pose === "sit", end.row) }; delete loc.row; if (end.row === BACK) loc.row = BACK;
   m.face = x > m.loc.x ? 1 : -1; const was = m.loc; m.loc = loc; walkTo(S, who, Math.min(s, Math.max(0.05, S.sec - 1.5)), was, loc, run, all); if (m.act === "holdUp") S.step(who, s, Math.min(S.sec - s, 3), { do: "reach", part: "graspers", path: [[20, -200]] }); return full();
+}
+/** Over something low that lies or stands there, and down on its other side: a puddle, a gate, a log. Whoever ends on it or in it does not go over it. */
+function leapsOver(S: Scene, who: string, d: D, s: number): boolean {
+  const m = S.mem.men.get(who), p = pieceAt(S.L, d.to), c = p ? middle(S.L, p.id) : undefined; if (!m || !p || c === undefined || m.loc.kind !== "floor" || d.end?.of === d.to && /^(?:on|in|under)$/.test(d.end?.rel ?? "") || p.kind === "tree" || (p.build?.size[1] ?? 0) > 130) return false;
+  const half = Math.min(0.85, (metres(p.x + p.w, BACK) - metres(p.x, BACK)) / 2 + 0.3), side = m.loc.x > c + 0.05 || Math.abs(m.loc.x - c) <= 0.05 && c < 0 ? 1 : -1, a = Math.max(-1.35, Math.min(1.35, c + side * half)), b = Math.max(-1.35, Math.min(1.35, c - side * half)), row = m.loc.row ?? ROW, t = Math.min(Math.max(s, 0.7), S.sec - 0.9), was = m.loc, at = (x: number): Loc => { const l: Loc = { kind: "floor", x, at: S.floor(x, false, row) }; if (m.loc.row) l.row = m.loc.row; return l; };
+  m.face = -side as 1 | -1; if (Math.abs(was.x - a) > 0.12) { const go = Math.abs(was.x - a) * 358 / RUN; if (t - go < 0.1) { /* (no time to walk there: they stand before it from the start) */ const k0 = S.keys[who]?.find((k) => k.t === 0); if (k0) { k0.at = at(a).at; k0.face = m.face; } else S.key(who, 0, { at: at(a).at, face: m.face }); } else walkTo(S, who, Math.max(0.05, t - go - 0.1), was, at(a), true, []); }
+  m.loc = at(b); m.is = { pose: "stand" }; S.key(who, t, { at: m.loc.at, by: "leap", pose: "stand", face: m.face } as ActorKey); return true;
 }
 /** Round and round on the spot, on one leg or two, till something else is done; whoever only turns round is turned by the hands' row. */
 function spins(S: Scene, who: string, d: D, s: number): boolean {
@@ -195,7 +203,8 @@ export function locate(S: Scene, who: string, is: Is, from: Loc | undefined, oth
   // off a ride they step down behind it, clear of whoever goes on with it
   if (from?.kind === "in" && !isBoat(from.of ?? "")) want = from.x - 1.15 < range[0] - 0.2 ? from.x + 1.15 : from.x - 1.15;
   const down = from && isStep(from) ? stepsOf(S, from.of) : undefined; if (down) want = down.x0 - 0.35;
-  want = Math.max(range[0], Math.min(range[1], want)); S.tight = false; let row = wall ? (is.rel === "behind" ? 1390 : BACK) : S.mem.back.has(who) && !S.isOne(of) ? BACK : ROW, x = S.free(who, want, is.pose, range, others, row, of);
+  /* (who hides behind a tree or a low wall is behind it, half seen, not before it) */ const veil = !!p && is.rel === "behind" && !sits && (p.kind === "tree" || p.build?.what === LOW_WALL); if (veil) want = p!.kind === "tree" ? trunkX(p!) + (from && from.x < trunkX(p!) ? -0.2 : 0.2) : middle(S.L, p!.id)!;
+  want = Math.max(range[0], Math.min(range[1], want)); S.tight = false; let row = veil ? 1390 : wall ? (is.rel === "behind" ? 1390 : BACK) : S.mem.back.has(who) && !S.isOne(of) ? BACK : ROW, x = S.free(who, want, is.pose, range, others, row, of);
   // (at a thing of the room with somebody before it: past them, in the other row)
   if (p && !sits && !wall && !S.tight && Math.abs(x - want) > 0.4) { const o = row === ROW ? BACK : ROW, x2 = S.free(who, want, is.pose, range, others, o, of); if (!S.tight && Math.abs(x2 - want) < Math.abs(x - want) - 0.3) { x = x2; row = o; } S.tight = false; }
   // (no room left in S row: the other one)

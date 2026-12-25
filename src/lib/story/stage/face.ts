@@ -47,6 +47,7 @@ export function acting(S: Scene, who: string, v: string, a: number, b: number, s
   const x = BODY[v], m = S.mem.men.get(who); S.key(who, a, moodKey(v)); const held = inHand(S, who, a + 0.05); if (!x || !m || m.loc.kind === "off" || m.loc.kind === "hang" || x.comes && !fresh || m.act) return;
   if (AT_EASE.test(says && x.say || x.act) && bodyAt(S, who, a + 0.25).body) return;
   const act = says && x.say || x.act, end = x.comes ? Math.min(b, a + 1.4) : b, l = S.keys[who] ?? [], ta = S.T(a), tb = S.T(end); if (act === "idle" || held && (isBig(S, held) || !/^(?:laugh|slump|weary|cry|proudly|relieved|giggle|disgusted|ashamed)$/.test(act)) || l.some((k) => k.t > ta - 0.003 && k.t < tb && (k.walk || k.pose && k.pose !== S.pose(who) && k.pose !== S.pose(who, act) && Math.abs(k.t - ta) > 0.003))) return;
+  /* (still on their feet, or not yet up: the posture they end in is not the one they have now) */ const kind = (p: string) => /^(?:lie|sit|kneel|crawl|crouch)/.exec(p)?.[0] ?? "", now = l.filter((k) => k.pose && k.t <= ta + 1e-4).sort((x, y) => x.t - y.t).at(-1); if (now && kind(now.pose!) !== kind(S.pose(who))) return;
   const old = l.find((k) => Math.abs(k.t - ta) < 1e-4 && k.pose); if (old && old.pose !== S.pose(who)) return; S.key(who, a, { pose: S.pose(who, act) }); if (held && act === "cry") S.step(who, a, end - a, { do: "hold", part: "grasper", target: "self.front", amount: 0 }); /* (the thing stays low, the other hand goes to the eyes) */ if (end < S.sec - 0.3) S.key(who, end, { pose: S.pose(who) });
 }
 

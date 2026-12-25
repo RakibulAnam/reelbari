@@ -185,6 +185,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   const nearer = (a: ActorNow, b: ActorNow) => a.y + shows(a) - b.y - shows(b);
   /** somebody drawn a second time, as their own shadow or in a glass: the body alone, in `pose` when it does something its owner does not */
   let copy: { pose?: Pose; only?: string } | null = null;
+  /* (set further down, once the world is known; the shadows are drawn before that) */ let afloat = false;
   const drawCopy = (a: ActorNow, pose?: Pose) => { copy = { pose }; try { return drawActor({ ...a, clip: undefined, tune: undefined, variant: undefined, emote: null, ...(pose ? { pose, held: null } : {}) } as ActorNow); } finally { copy = null; } };
   /** in a hug the near arm of whoever is behind goes round the one in front: that arm is drawn once more, over both */
   const roundThem = () => [...hugsIn(pl.touch, actors)].flatMap(([w, h]) => { const a = actors.find((q) => q.who === w)!, b = actors.find((q) => q.who === h.with)!; if (h.k < 0.2 || nearer(a, b) > 0 || (nearer(a, b) === 0 && actors.indexOf(a) > actors.indexOf(b))) return []; try { copy = { only: "arm0" }; const arm = drawActor(a); /* (and never over the face of a small one) */ copy = { only: "head" }; return [<g key={`round${w}`}>{arm}{drawActor(b)}</g>]; } finally { copy = null; } });
@@ -628,7 +629,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   /** the deep or the dark round everything: no sky, no village, and without a ground nobody throws a shade on one. (A room keeps its walls) */
   /** players, ball and posts of a game share one ground: whoever stands nearer is before the rest */
   const onField = !gear && worldMatter?.reach ? () => [...worldMatter!.items.filter((q) => q.y >= FLOOR + 222), ...actors.filter((a) => a.layer === "floor").map((a) => ({ key: `a${a.who}`, y: a.y, node: drawActor(a) }))].sort((a, b) => a.y - b.y).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>) : null;
-  const noAir = !!worldMatter?.sky && !(p2.place ? !p2.place.outdoor : room), afloat = noAir && !worldMatter?.ground;
+  const noAir = !!worldMatter?.sky && !(p2.place ? !p2.place.outdoor : room); afloat = noAir && !worldMatter?.ground;
   /** a planned set-up through a real lens (lens2d.tsx): every piece, body and thing on its own plane, the farthest from THIS camera first */
   const lensView = (q: NonNullable<typeof lf>) => {
     const inPiece = new Set(pps.map((x) => x.p.id)), all = pps.filter((x) => !replaced?.has(x.p.id)), back = pl.act.loose.length;

@@ -104,3 +104,21 @@ export function lookAt(e: Engine, t: Any, step = 0.4): Look {
   });
   return out;
 }
+
+/** a feeling that is news: is there a stretch of it in which whoever feels it is in the picture, turned to us, whole in the face and a quarter of it high */
+export type Felt = { sec: number; who: string; feel: string; there: boolean; turned: boolean; whole: boolean; large: boolean; ok: boolean; /** nobody else in that picture is nearer; undefined: they are alone in it */ nearest?: boolean };
+export function feltIn(e: Engine, t: Any, news: readonly { scene: number; on: number; until: number; who: string[]; feel: string }[]): Felt[] {
+  const meta = e.computeTimelineMeta(t, null), fps = meta.fps as number, people = new Set((t.characters ?? []).map((c: Any) => c.id)), starts = (meta.sceneFrames as number[]).map((_, i) => (meta.sceneFrames as number[]).slice(0, i).reduce((a, b) => a + b, 0));
+  return news.flatMap((n) => n.who.map((who): Felt => {
+    const dur = meta.sceneFrames[n.scene] as number, a = n.on * fps, b = Math.min(dur - 1, n.until * fps, a + (n.on < 0.6 ? 3 : 2.2) * fps), l: (Omit<Felt, "who" | "feel">)[] = [];
+    for (let f = Math.round(a); f <= b; f += Math.round(fps / 5)) {
+      const q = e.wordBoxes(t, n.scene, f, dur, starts[n.scene], e.FULL), sf = q.sf0, faces = (q.page?.faces ?? sf.faces) as Any[], own = (sf.faces as Any[]).find((x) => x.who === who), h = faces.find((x) => x.who === who), me = sf.pl.actors.find((x: Any) => x.who === who && !/^off/.test(x.spot)), sec = +((starts[n.scene] + f) / fps).toFixed(2);
+      const k = own && h ? (h.r / Math.max(1, own.r)) * (sf.lens ? 1 : sf.v.s) : 1, box = me?.at?.box, r = h?.r ?? 0, there = !!h && !!me && r > 8 && !q.sfs.lens?.cut.out.has(who) && h.x > -r * 0.3 && h.x < W + r * 0.3 && h.y > -r * 0.3 && h.y < H + r * 0.3, others = there ? faces.filter((x) => !n.who.includes(x.who) && people.has(x.who) && x.r > 8 && x.x > 0 && x.x < W && x.y > 0 && x.y < H) : [];
+      const v = { there, turned: there && Math.abs(me.seen?.yaw ?? 0) < 100, whole: there && h.x - r * 0.8 > 0 && h.x + r * 0.8 < W && h.y - r > 0 && h.y + r < H, large: there && !!box && (Math.max(box.b - box.t, (box.r - box.l) * 0.8) * k) / H >= 0.25 };
+      l.push({ sec, ...v, ok: v.turned && v.whole && v.large, ...(others.length ? { nearest: others.every((x) => x.r <= r * 1.06) } : {}) });
+    }
+    // three looks running are long enough to read it; where that never is, the best single look says what was missing
+    const run = l.findIndex((_, i) => [0, 1, 2].every((d) => l[i + d]?.ok || i + d >= l.length && l.length < 3)), best = run >= 0 ? l[run + (l[run + 1] ? 1 : 0)] : [...l].sort((x, y) => +y.there + +y.whole + +y.turned + +y.large - (+x.there + +x.whole + +x.turned + +x.large))[0];
+    return { ...(best ?? { sec: 0, there: false, turned: false, whole: false, large: false }), ok: run >= 0, who, feel: n.feel };
+  }));
+}

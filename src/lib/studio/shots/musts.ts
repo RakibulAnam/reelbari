@@ -21,7 +21,7 @@ const ONE = 1.05;
 const KIND: Record<string, Purpose> = {
   give: "thing", take: "thing", put: "thing", open: "thing", close: "thing", write: "thing", read: "thing", wear: "thing", takeoff: "thing", cut: "thing", cook: "thing",
   hug: "contact", pull: "contact", push: "contact", catch: "contact", hit: "contact", kick: "contact", bump: "contact", fall: "contact", slip: "contact", lift: "contact", carry: "contact", throw: "contact", drop: "contact", jump: "contact", shoot: "contact",
-  laugh: "turn", cry: "turn", shout: "turn", nod: "turn", wipe: "turn", hide: "deed", look: "look", search: "look", point: "look",
+  laugh: "turn", cry: "turn", shout: "turn", nod: "turn", wipe: "turn", hide: "deed", feels: "turn", look: "look", search: "look", point: "look",
 };
 export const kindOf = (m: Pick<SceneMust, "what">): Purpose => { for (const w of m.what.toLowerCase().split(/\s+/)) if (KIND[w]) return KIND[w]; return "deed"; };
 

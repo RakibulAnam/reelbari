@@ -17,5 +17,5 @@ export const sound: StyleSound = {
     { id: "kantha_flap", name: { en: "quilt shaken out" }, family: "household", tags: ["cloth", "transition"], says: "a heavy quilt is shaken out: one soft deep flap and the air going from under it", render: (o, r) => { const b = bufOf(0.8), g = 0.55 + 0.4 * o.strength; noise(b, 0, { dur: 0.22, gain: 0.6 * g, attack: 0.05, decay: 0.1, filter: "lowpass", f: 500, fTo: 1500, q: 0.8 }, r); membrane(b, 0.13, 130, 62, 0.14, 0.8 * g, r, 0.12); noise(b, 0.16, { dur: 0.42, gain: 0.34 * g, attack: 0.02, decay: 0.2, filter: "bandpass", f: 900, fTo: 260, q: 0.7 }, r); return b; } },
   ],
   default: "courtyard",
-  replace: { "music:comic": "courtyard", "music:tender": "courtyard", "sting:boing": "kantha_stitch" },
+  replace: { "music:comic": "courtyard", "sting:boing": "kantha_stitch" },
 };

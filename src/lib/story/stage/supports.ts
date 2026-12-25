@@ -21,7 +21,7 @@ export const footbridge = (id: string): Build => ({ id, what: FOOTBRIDGE, use: "
 
 /** a wall, a railing or a bridge that people only sit or stand on is a piece of the set; one that somebody hangs from or leaps off is high ground (world.ts) */
 export function lowHere(told: { is: Record<string, { v: Is & { place: string } }[]> }, place: string, id: string): boolean {
-  if (!isLowWall(id) && !isBridge(id)) return false; const all = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === place).map((s) => s.v)); return !all.some((v) => /^(?:hang|fly)$/.test(v.pose)) && all.some((v) => v.of === id && v.rel === "on" && v.pose !== "gone");
+  if (!isLowWall(id) && !isBridge(id)) return false; const all = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === place).map((s) => s.v)); return !all.some((v) => /^(?:hang|fly)$/.test(v.pose)) && all.some((v) => v.of === id && (v.rel === "on" || v.rel === "behind" && isLowWall(id)) && v.pose !== "gone");
 }
 /** what is held on to and stands in no set */
 export const isLadder = (id: string) => /(?:^|-)(?:step-?)?ladder$/.test(id), isRope = (id: string) => /(?:^|-)(?:rope|vine|cable|wire|chain)$/.test(id), isLimb = (id: string) => /(?:^|-)(?:branch|branches|limb|bough)$/.test(id), isTree = (id: string) => /(?:^|-)(?:tree|palm|banyan)$/.test(id);
@@ -40,7 +40,7 @@ export function holdSurfaces(S: Scene) {
 
 /** the trunk of a tree somebody climbs, where the picture has it: the tree draws it, the body only needs to know */
 export const trunks = (S: Scene) => S.L.placed.filter((p) => p.kind === "tree" && Object.values(S.told.is).some((l) => l.some(({ v }) => v.place === S.place && v.pose === "climb" && !!v.of && pieceAt(S.L, v.of) === p))).map((p) => { const x = trunkX(p); return { id: `piece.${p.id}`, kind: "wall" as const, mat: "bark", grip: 0.8, from: [x, 0] as [number, number], to: [x, 5] as [number, number], dir: 1 as const }; });
-const trunkX = (p: { x: number; w: number }) => metres(p.x + p.w / 2 - 34, BACK);
+export const trunkX = (p: { x: number; w: number }) => metres(p.x + p.w / 2 - 34, BACK);
 /** made to sit or lie on: its own place comes before its top */
 const isSeat = (p: { kind: string; build?: Build }) => (p.build ? /^(?:seat|bed)$/.test(p.build.use) : /^(?:bench|chair|bed|sofa)$/.test(p.kind));
 /** the place on a piece for a body in this posture; null: nothing there carries them */
@@ -54,7 +54,7 @@ export function perch(S: Scene, who: string, is: Is, from: Loc | undefined): Loc
   const at = names.map((n) => `${p.id}.${n}`).find((n) => spots[n] && !taken(n)); return !at ? null : from?.at === at ? from : { kind: "seat", x: metres(spots[at].x, BACK), at, of: p.id };
 }
 /** too big to be a thing that lies about */
-export const BULKY = /\b(?:almirah|almari|wardrobe|cupboard|cabinet|shelf|shelves|bookcase|fridge|table|desk|bed|sofa|couch|bench|chair|stool|tank|stove|oven|counter|stall|cart|crates?|ladder|stairs?|steps|tree|door|window|gate|wall|fence|pole|post|pillar|well|statue|piano|barrel|drum|haystack|rock|boulder|log)$/;
+export const BULKY = /\b(?:almirah|almari|wardrobe|cupboard|cabinet|shelf|shelves|bookcase|fridge|table|desk|bed|sofa|couch|bench|chair|stool|tank|stove|oven|counter|stall|cart|crates?|ladder|stairs?|steps|tree|door|window|gate|wall|fence|pole|post|pillar|well|statue|piano|barrel|drum|haystack|rock|boulder|log|puddle)$/;
 /** what has a body on it, in it or under it at some moment of the record, or carries things and is too big for a thing itself */
 export function supportsOf(rec: { cast: { id: string }[]; places: { has: string[] }[]; things: Record<string, string>; start: Record<string, Is>; beats: { deeds: { who: string; end?: Is; then?: Record<string, Is | string> }[] }[] }): Set<string> {
   const cast = new Set(rec.cast.map((c) => c.id)), out = new Set<string>(), see = (v: Is | string | undefined) => { if (v && typeof v !== "string" && v.rel === "under" && v.of && v.of in rec.things && !BULKY.test(v.of.replace(/-/g, " "))) return; if (v && typeof v !== "string" && v.of && !cast.has(v.of) && /^(?:on|in|under)$/.test(v.rel ?? "") && v.pose !== "gone") out.add(v.of); };

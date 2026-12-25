@@ -198,6 +198,8 @@ function ledger(t: SceneTimeline, rec: Rec) {
     for (const x of Object.keys(has)) delete has[x]; Object.assign(has, sc.end.holds);
   });
 }
+/** a running after somebody who runs away, also where the record only says "run to" */
+export const CHASED = /^chas(?:e|es|ed|ing)$|^(?:তাড়া|তাড়া|ধাওয়া|ধাওয়া)/i;
 /** a turn that goes round and round, in the plain English of `how` */
 export const ROUND = /\b(?:spins?|spinning|whirl\w*|twirl\w*|pirouette\w*|round and round|(?:right |all the way )?a?round|circles?)\b/;
 /** the sound of somebody going into the water, as a word in the picture */

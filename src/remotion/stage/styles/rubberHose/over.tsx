@@ -42,8 +42,8 @@ function closing(s: Show): React.ReactNode {
 function hole(s: Show): React.ReactNode {
   const p = s.pic; if (!p) return null; const c = ringOf(s, 1.04), opens = p.id === "hole-in-the-dark" && s.own?.open;
   // the film begins in the black: a small round light looks for them, finds them on the beat, and the black runs off to the sides
-  if (p.lay === "hole" && opens && s.pic === s.own!.pics[0]) { const a = clamp(s.age / Math.max(10, s.T * 0.9)), b = clamp((s.age - (s.long - 9)) / 8), find = 1 - (1 - a) ** 3, sway = (1 - find) * 230; return <g>{iris(c.x + Math.sin(a * 5) * sway, c.y - sway * 0.4, mix(110, c.r, find) + b ** 2 * 1300, s.g)}{b < 0.3 && s.alive ? watchers(s, c) : null}</g>; }
-  if (p.lay === "hole" && !(s.own?.end && p.id === "iris-on-the-tail")) { const a = clamp(s.age / 8), b = clamp((s.age - (s.long - 7)) / 6); return <g>{iris(c.x, c.y, mix(1400, c.r, 1 - (1 - a) ** 3) + b ** 2 * 1300, s.g)}{a > 0.9 && b < 0.2 && s.alive && s.mood === "fear" ? watchers(s, c) : null}</g>; }
+  if (p.lay === "hole" && opens && s.pic === s.own!.pics[0]) { const a = clamp(s.age / (s.talks ? 7 : Math.max(10, s.T * 0.9))), b = clamp((s.age - (s.talks ? 6 : s.long - 9)) / 8), find = 1 - (1 - a) ** 3, sway = (1 - find) * 230; return <g>{iris(c.x + Math.sin(a * 5) * sway, c.y - sway * 0.4, mix(110, c.r, find) + b ** 2 * 1300, s.g)}{b < 0.3 && s.alive ? watchers(s, c) : null}</g>; }
+  if (p.lay === "hole" && !(s.own?.end && p.id === "iris-on-the-tail")) { /* (on a talk it only opens, within half a second: who listens to a head in the dark sees nothing of what it tells) */ const a = s.talks ? 1 : clamp(s.age / 8), b = clamp((s.age - (s.talks ? 5 : s.long - 7)) / (s.talks ? 9 : 6)); return <g>{iris(c.x, c.y, mix(1400, c.r, 1 - (1 - a) ** 3) + b ** 2 * 1300, s.g)}{a > 0.9 && b < 0.2 && s.alive && s.mood === "fear" ? watchers(s, c) : null}</g>; }
   return null;
 }
 /** the red curtain of the first picture: it goes up in three pulls and leaves its hem at the top */
