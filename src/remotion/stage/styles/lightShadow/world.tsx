@@ -370,8 +370,14 @@ function walk(node: React.ReactNode, paint: Paint, ctx: { dark: boolean; uid: st
 }
 /** a thing made for one story, drawn in a box of 100 units that is shown k times as large: the same knife, its lines kept as thin */
 export const thingSew = (node: unknown, k: number): React.ReactNode => {
-  const z = Math.max(0.15, k), thin = (q: ShapeProps): ShapeProps => (q.strokeWidth === undefined ? q : { ...q, strokeWidth: num(q.strokeWidth) / z });
-  return walk(handDown(node as React.ReactNode), (tag, p, ctx) => { const out = HELD(tag, p.strokeWidth === undefined ? p : { ...p, strokeWidth: num(p.strokeWidth) * z }, ctx); return Array.isArray(out) ? out.map(thin) : out && thin(out); }, { dark: false, uid: "th" }, "th");
+  const z = Math.max(0.15, k), thin = (q: ShapeProps): ShapeProps => (q.strokeWidth === undefined ? q : { ...q, strokeWidth: num(q.strokeWidth) / z }), tree = handDown(node as React.ReactNode), hues: number[] = [], ctx = { dark: false, uid: "th" };
+  walk(tree, (_, p) => { const c = parse(p.fill); if (c) { const [h, q] = hsl(c); if (q > 0.25 && lum(c) > 0.08 && lum(c) < 0.94) hues.push(h); } return p; }, ctx, "tc");
+  // a cat, a sack or a pot is all of one colour: a puppet like the others, with a breath of its own colour. A picture of many colours keeps them
+  const one = hues.length > 1 && hues.every((h) => { const d = Math.abs(h - hues[0]) % 360; return Math.min(d, 360 - d) < 34; });
+  return walk(tree, (tag, p, c) => {
+    const L = lampFor(c.dark), rgb = parse(p.fill), out = HELD(tag, p.strokeWidth === undefined ? p : { ...p, strokeWidth: num(p.strokeWidth) * z }, c), own = one && rgb && SHAPES.has(tag) && tag !== "text" && out && !Array.isArray(out) ? { ...out, fill: lum(rgb) > 0.86 ? L.hole : blend(tone(L, 9 + lum(rgb) * 24), String(p.fill), 0.14), stroke: L.rim, strokeWidth: 2.4, strokeOpacity: 0.85 } : out;
+    return Array.isArray(own) ? own.map(thin) : own && thin(own);
+  }, ctx, "th");
 };
 /** how broad a shape of straight lines is: a roof, a deck and a jetty are ground to stand on, not things that act */
 const wideOf = (d: string): number => { if (/[a-zHVCQAS]/.test(d.replace(/[Zz]/g, ""))) return 0; const n = d.match(/-?\d+(?:\.\d+)?/g); if (!n || n.length > 80) return 0; let a = Infinity, b = -Infinity; for (let i = 0; i < n.length; i += 2) { const x = Number(n[i]); if (x < a) a = x; if (x > b) b = x; } return b - a; };

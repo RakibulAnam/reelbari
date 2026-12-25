@@ -50,7 +50,7 @@ export const lightShadow: ArtStyle = {
   ownFinger: true,
   Shell,
   // (an animal is drawn with this same pen; its drawing is named with a k at the end: creature/draw.tsx)
-  paint: (tag, p, ctx) => (/k$/.test(ctx.uid) ? creaturePaint : nearPaint)(tag, p, ctx),
+  paint: Object.assign(((tag, p, ctx) => (/k$/.test(ctx.uid) ? creaturePaint : nearPaint)(tag, p, ctx)) as typeof nearPaint, { tree: nearPaint.tree }),
   place,
   Card,
   spill,
