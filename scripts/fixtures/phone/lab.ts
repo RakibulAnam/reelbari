@@ -13,9 +13,10 @@ const HERE = nodePath.join(process.cwd(), "scripts", "fixtures", "phone"), BIN =
 export const ff = (tool: "ffmpeg" | "ffprobe", ...a: string[]): string => execFileSync(nodePath.join(BIN, tool), a, { env: { ...process.env, DYLD_LIBRARY_PATH: BIN, LD_LIBRARY_PATH: BIN } }).toString();
 type Call = <K extends keyof Lab>(name: K, ...a: Parameters<Lab[K]>) => Promise<Awaited<ReturnType<Lab[K]>>>;
 /** `slow`: the processor is slowed so many times (6 is about a cheap phone; the graphics chip is not slowed) */
-export async function openLab(o: { slow?: number; plugins?: Plugin[]; limitMs?: number } = {}): Promise<{ call: Call; dir: string; slow: (n: number) => Promise<void>; close: () => Promise<void> }> {
+export async function openLab(o: { slow?: number; plugins?: Plugin[]; limitMs?: number; /** drawings already bundled by another lab of this run (its `dir`) */ from?: string } = {}): Promise<{ call: Call; dir: string; /** the browser's own tools (a profile) */ send: (method: string, params?: object) => Promise<unknown>; slow: (n: number) => Promise<void>; close: () => Promise<void> }> {
   const dir = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "phone-lab-"));
-  await build({ entryPoints: [nodePath.join(HERE, "page.tsx")], bundle: true, splitting: true, format: "esm", outdir: nodePath.join(dir, "js"), jsx: "automatic", target: "es2022", logLevel: "error", alias: { "@": "./src" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: o.plugins });
+  if (o.from) nodeFs.cpSync(nodePath.join(o.from, "js"), nodePath.join(dir, "js"), { recursive: true });
+  else await build({ entryPoints: [nodePath.join(HERE, "page.tsx")], bundle: true, splitting: true, format: "esm", outdir: nodePath.join(dir, "js"), jsx: "automatic", target: "es2022", logLevel: "error", alias: { "@": "./src" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: o.plugins });
   ff("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "12", "-c:a", "aac", "-f", "mp4", "-y", nodePath.join(dir, "sound.m4a"));
   const type: Record<string, string> = { ".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
   const srv = nodeHttp.createServer((q, s) => {
@@ -40,6 +41,6 @@ export async function openLab(o: { slow?: number; plugins?: Plugin[]; limitMs?: 
       for (const t0 = Date.now(); Date.now() - t0 < (o.limitMs ?? 180_000); ) { const r = (await page.js(`window.${id}`)) as { v?: never; e?: string } | null; if (r) { if (r.e) throw new Error(`${name} ${JSON.stringify(a)}: ${r.e.slice(0, 600)}`); return r.v as never; } await new Promise((q) => setTimeout(q, 150)); }
       throw new Error(`${name} ${JSON.stringify(a)}: no answer in time`);
     };
-    return { call, dir, slow, close };
+    return { call, dir, send: page.send, slow, close };
   } catch (e) { await close(); throw e; }
 }

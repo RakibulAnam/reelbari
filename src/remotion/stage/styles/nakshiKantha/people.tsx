@@ -1,7 +1,7 @@
 import React from "react";
 import type { ActorDraw } from "../../rig";
 import { type P2 } from "../../../recipe";
-import { alone, Held, WornOn, figureAt, inShape, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
+import { alone, Held, WornOn, figureAt, seenOnly, inShape, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
 import { CLOTH, GOLD, INK, RED, along, hexMix, sew, sewAlong, threadOf, type Grain, type SewOptions, type Stitches } from "./thread";
 import { Outline, Threads } from "./sew";
 
@@ -210,5 +210,5 @@ const Still = React.memo(FigArt);
 const TURN = { head: 48, trunk: 24, legs: 78 };
 export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
   const m = d.now ?? alone(d), yaw = Math.abs((m.a as { seen?: { yaw: number } }).seen?.yaw ?? 45), n: FigNow = yaw > 105 || m.a.ride ? m : { ...m, turn: TURN };
-  return <Still fig={figureAt(n)} mood={n.a.mood} dark={d.dark} />;
+  return <Still fig={figureAt(seenOnly(n, d.win))} mood={n.a.mood} dark={d.dark} />;
 };

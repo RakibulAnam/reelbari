@@ -16,6 +16,7 @@
  * code in a real Chrome whose processor is slowed 6 times (about a cheap phone; its graphics chip is NOT slowed). On a busy machine only the
  * ratios between the steps mean something, so the steps of one style are timed back to back, in rounds.
  *   npx tsx scripts/bench-render.ts --device    options: --rounds=2, --slow=6, --only=clay
+ *   npx tsx scripts/bench-render.ts --device --seconds=30,60 --slow=4    whole reels of that length on the last step, --tale=crowd for another story
  *
  * No AI or paid calls: the timeline is a stored fixture. Exits 1 if any render fails, so it doubles as a check.
  */
@@ -27,6 +28,18 @@ import { getServeUrl, renderTimelineToFile } from "../src/lib/render/remotion";
 import { isThreeD } from "../src/remotion/looks";
 import { SceneTimelineSchema, TEMPLATE_IDS } from "../src/remotion/schema";
 
+/** whole reels on the step weak phones take. The sum before and after says how busy this machine was */
+async function whole(): Promise<void> {
+  const { openLab } = await import("./fixtures/phone/lab"), { reelId } = await import("./fixtures/phone/make"), slow = Number(opt("slow")) || 6, lab = await openLab({ slow, limitMs: 3_000_000 });
+  try {
+    console.log(`the last step, processor ${slow}x slower; load: how much slower the machine itself was than when quiet\nstyle           video   ready in   work a second   drawn        pieces, s   load`);
+    for (const s of STYLES.filter((q) => !only.length || only.includes(q))) for (const sec of opt("seconds")!.split(",").map(Number)) {
+      const id = reelId(s, (opt("tale") ?? "street") as "street"), l = await lab.call("ladder", id); await lab.call("go", id, 0, [0, 3]);
+      const a = await lab.call("sum"), w = await lab.call("whole", id, l.worth.at(-1)!, sec), b = await lab.call("sum");
+      console.log(`${s.padEnd(15)}${`${sec} s`.padStart(6)}${`${Math.round(w.ms / 1000)} s`.padStart(11)}${(w.ms / 1000 / sec).toFixed(1).padStart(16)}${`${w.drawn}/${w.frames}`.padStart(12)}   ${w.pieces.map((q) => Math.round(q / 1000)).join(" ")}   ${((a + b) / 2 / slow).toFixed(2)}`);
+    }
+  } finally { await lab.close(); }
+}
 async function device(): Promise<void> {
   const { openLab, ff } = await import("./fixtures/phone/lab"), { ORDER } = await import("../src/remotion/stage/quality");
   const rounds = Number(opt("rounds")) || 2, slow = Number(opt("slow")) || 6, lab = await openLab({ slow, limitMs: 900_000 }); let bad = 0;
@@ -187,6 +200,7 @@ const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
 
 (async () => {
+  if (flag("device") && opt("seconds")) { await whole(); process.exit(0); }
   if (flag("device")) { await device(); process.exit(process.exitCode ?? 0); }
   const outDir = path.join(os.tmpdir(), "reelbari-bench");
   await fs.mkdir(outDir, { recursive: true });

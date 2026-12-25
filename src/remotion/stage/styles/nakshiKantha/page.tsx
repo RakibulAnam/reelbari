@@ -54,6 +54,8 @@ export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
   const frame = Math.round(sf.pl.shotT * dur), i = own ? Math.max(0, own.pics.findLastIndex((q) => q.t * dur <= frame + 1e-6)) : 0, p: Pic = own?.pics[i] ?? { t: 0, d: 1, id: "", n: 0, lay: "field", now: 0 }, a = Math.max(0, Math.ceil(p.t * dur - 1e-6)), b = Math.min(dur - 1, Math.max(a, Math.round((p.t + p.d) * dur) - 1)), grow = (frame - a) / 26, dark = hour.night;
   const span = (f0: number, f1_: number) => [0.05, 0.5, 0.95].map((u) => look(Math.round(f0 + (f1_ - f0) * u))), /* upstairs is what was before the two storeys began, not their own first half */ first = own ? own.pics.slice(0, i + 1).reduce((k, q, j) => (q.lay === "storeys" && k >= 0 && own.pics[k].lay === "storeys" ? k : j), -1) : 0, before = first > 0 ? { a: Math.ceil(own!.pics[first - 1].t * dur), b: Math.round(own!.pics[first].t * dur) - 2 } : null, lead = sf.pl.speaker?.who ?? p.thread;
   const page = (faces: FaceBox[], draw: Draw, crown?: number) => ({ faces, ...(crown !== undefined ? { crown } : {}), pics: true, draw });
+  /** pictures laid on one another, each on a sheet of its own: what stands still upstairs is not read again for every picture downstairs (common.tsx `sheets`) */
+  type Sheets = NonNullable<NonNullable<ReturnType<StylePage["at"]>>["sheets"]>; const laid = (faces: FaceBox[], sheets: Sheets, crown?: number) => ({ ...page(faces, (one, uid, pic) => { if (!pic) return null; const { under, over } = sheets(one, uid, pic); return <g>{under.map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}{over}</g>; }, crown), sheets });
   const field = (q: At) => page(sf.faces.map((f) => put(f, q)), (_one, _uid, pic) => pic ? <g transform={`translate(${f1(q.tx)} ${f1(q.ty)}) scale(${q.s.toFixed(4)})`}>{pic(frame, "f")}</g> : null, sf.crown !== undefined ? sf.crown * q.s + q.ty : undefined);
   // (a second picture of a full street costs a phone as much as the first: there the cloth stays one field, and the border tells it)
   const said = sf.pl.shot as { crowds?: unknown[]; world?: { formations?: unknown[] } }, busy = !!said.crowds?.length || !!said.world?.formations?.length || sf.pl.actors.length > 5;
@@ -61,14 +63,14 @@ export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
   // ── upstairs what has been, downstairs what is
   if (p.lay === "storeys" && before && before.b - before.a > 8) {
     const f0 = [0.9, 0.6, 0.3].map((u) => Math.round(before.a + (before.b - before.a) * u)).find((f) => { const l = look(f); return l.pl.actors.length > 0 && l.faces.some((q) => q.r > 14 && q.x > 0 && q.x < W && q.y > 0 && q.y < H); }); if (f0 === undefined) return field(BASE); const up: Box = [34, 132, 1012, 560], low: Box = [34, 714, 1012, 1074], top = into([look(f0)], up, 0.8), q = into(span(a, b), low), u = ease((frame - a + 1) / 9), rise = (1 - u) * 700, mine = sf.faces.map((f) => put(f, q)), to = mine.find((f) => f.who === lead) ?? mine[0], x = to?.x ?? 540;
-    return page(mine, (_one, uid, pic) => pic ? <g>
-      <defs>{clip(`${uid}up`, up)}{clip(`${uid}lo`, [low[0], low[1], low[2], low[3]])}</defs>
-      <g clipPath={`url(#${uid}lo)`}><g transform={`translate(${f1(q.tx)} ${f1(q.ty)}) scale(${q.s.toFixed(4)})`}>{pic(frame, "f")}</g></g>
-      <g clipPath={`url(#${uid}up)`}><g transform={`translate(${f1(top.tx)} ${f1(top.ty + rise)}) scale(${top.s.toFixed(4)})`}>{pic(f0, "u")}</g><rect x={34} y={132} width={1012} height={560} fill={dark ? "#2b3a70" : CLOTH} opacity={0.34} /></g>
+    return laid(mine, (_one, uid, pic) => ({ under: [
+      { key: "lo", node: <><defs>{clip(`${uid}lo`, [low[0], low[1], low[2], low[3]])}</defs>
+      <g clipPath={`url(#${uid}lo)`}><g transform={`translate(${f1(q.tx)} ${f1(q.ty)}) scale(${q.s.toFixed(4)})`}>{pic(frame, "f")}</g></g></> },
+      { key: "up", node: <><defs>{clip(`${uid}up`, up)}</defs><g clipPath={`url(#${uid}up)`}><g transform={`translate(${f1(top.tx)} ${f1(top.ty + rise)}) scale(${top.s.toFixed(4)})`}>{pic(f0, "u")}</g><rect x={34} y={132} width={1012} height={560} fill={dark ? "#2b3a70" : CLOTH} opacity={0.34} /></g></> }], over: <g>
       <path d={along(loop(540, 412, 478, 254), true, 20, 13)} {...none} stroke={dark ? GOLD : RED} strokeWidth={7} />
       {band(692, GREEN)}
       <path d={along([[x + 150, 676], [x + 168, 720], [x + 150, 770], [x + 110, Math.max(780, (to?.y ?? 900) - (to?.r ?? 90) * 1.7)]], false, 18, 9)} {...none} stroke={RED} strokeWidth={7} />
-    </g> : null, Math.max(760, Math.min(...mine.map((f) => f.y - f.r * 1.6), 1200)));
+    </g> }), Math.max(760, Math.min(...mine.map((f) => f.y - f.r * 1.6), 1200)));
   }
   // ── one road that folds back on itself: where they were stays on the cloth, where they are now runs
   if (p.lay === "lanes") {
@@ -76,11 +78,11 @@ export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
     const n = Math.min(2, own!.pics.slice(0, i).filter((q) => q.lay === "lanes").length), lanes = own!.pics.filter((q) => q.lay === "lanes").slice(0, n + 1), e = n ? ease((frame - a) / 9) : 1, old = n === 2 ? 336 : 500, top = (k: number) => 132 + k * (old + 24), live0 = n ? 132 + (n - 1) * (old + 24) + (old + 24) * e : 132, now0: Box = [34, live0, 1012, 1788 - live0], goal: Box = n ? [34, top(n), 1012, 1788 - top(n)] : FULL;
     if (!n) return field(BASE);
     const live = into(span(a, b), goal, 1.05), was = lanes.slice(0, n).map((q, k) => { const f0 = Math.round((q.t + q.d * 0.55) * dur), bx: Box = [34, top(k), 1012, old]; return { f0, k, bx, at: into([look(f0)], bx, 0.95) }; });
-    return page(sf.faces.map((f) => put(f, live)), (_one, uid, pic) => pic ? <g><Cloth uid={uid} />
-      {was.map((q) => <g key={q.k}><defs>{clip(`${uid}l${q.k}`, q.bx)}</defs><g clipPath={`url(#${uid}l${q.k})`}><g transform={`translate(${f1(q.at.tx)} ${f1(q.at.ty)}) scale(${q.at.s.toFixed(4)})`}>{pic(q.f0, `l${q.k}`)}</g></g></g>)}
-      <defs>{clip(`${uid}ln`, now0)}</defs><g clipPath={`url(#${uid}ln)`}><g transform={`translate(${f1(live.tx)} ${f1(live.ty)}) scale(${live.s.toFixed(4)})`}>{pic(frame, "f")}</g></g>
+    return laid(sf.faces.map((f) => put(f, live)), (_one, uid, pic) => ({ under: [{ key: "bed", node: <Cloth uid={uid} /> },
+      ...was.map((q) => ({ key: `l${q.k}`, node: <g><defs>{clip(`${uid}l${q.k}`, q.bx)}</defs><g clipPath={`url(#${uid}l${q.k})`}><g transform={`translate(${f1(q.at.tx)} ${f1(q.at.ty)}) scale(${q.at.s.toFixed(4)})`}>{pic(q.f0, `l${q.k}`)}</g></g></g> })),
+      { key: "ln", node: <><defs>{clip(`${uid}ln`, now0)}</defs><g clipPath={`url(#${uid}ln)`}><g transform={`translate(${f1(live.tx)} ${f1(live.ty)}) scale(${live.s.toFixed(4)})`}>{pic(frame, "f")}</g></g></> }], over: <g>
       {was.map((q) => <g key={`b${q.k}`}>{band((q.k === n - 1 ? live0 : top(q.k + 1)) - 24, "#8a5a6a", 24)}</g>)}
-    </g> : null, top(n) + 20);
+    </g> }), top(n) + 20);
   }
   // ── people taken off the stage and set on bare cloth
   const two = [...sf.pl.actors].filter((q) => (sf.faces.find((f) => f.who === q.who)?.r ?? 0) > 12).sort((q, w) => q.x - w.x);

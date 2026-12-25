@@ -67,6 +67,9 @@ export type FigNow = {
   reach?: { by: 0 | 1; at: { x: number; y: number }; k: number; ear?: boolean | "mid"; /** the arm may get this much longer (solve.ts) */ long?: number; /** a hug: the arms go round, the body stays */ hug?: boolean | "hand"; /** between two hands: what is held stands clear of both */ give?: boolean; /** higher than their own chin: the arm goes up behind their own head */ past?: boolean; /** what is held is up over their own head: it stands on the hands */ over?: boolean; /** the point is on somebody else's face: a fingertip there, not a flat hand */ face?: boolean; /** beside another one's head, as drawn: a style whose arms stretch brings the phone all the way (`at` is as far as an arm goes) */ beside?: { x: number; y: number } }[];
   /** the hand that holds (the near one, 0, when it is not said) */
   by?: 0 | 1;
+  /** what of them the picture shows, in the figure's own px (Stage.tsx): what lies far outside it is not worked out. A style asks for it (`seenOnly`) */
+  win?: Win;
+  /** a smaller picture (720 lines): the outlines are worked out as much coarser as its pixels are */ coarse?: number;
   /** draw this limb alone: the near arm of whoever is behind in a hug, over the one they hold */
   only?: string;
   /** what was spilled on their clothes stays there */
@@ -82,18 +85,21 @@ export type FigNow = {
   /** an acting of one's own instead of the actor's (sheets) */
   acting?: Acting;
 };
+export type Win = { x0: number; y0: number; x1: number; y1: number };
 export type Region = {
   key: string; part: Part; color: string; behind: boolean; /** a stripe, a spot: no line round it */ mark: boolean;
   line: P2[][]; d: string;
   /** where it sits (px) and how far its up is turned from the picture's up (degrees), and the size of a body unit */
   grain: { x: number; y: number; rot: number };
   /** its longer side, px */ size: number;
+  /** the box of the whole thing, where only a part of it is seen (seenOnly) */ whole?: Win;
 };
 export type FaceMark = { id: string; what: Mark["what"]; d: string; pts: P2[]; closed: boolean; color: string; w: number; c: P2 };
 export type FigGroup = {
   name: string; kind: "torso" | "head" | "arm" | "leg" | "skirt" | "back" | "tail" | "wing" | "held" | "other";
   line: P2[][]; d: string; ink: { pts: P2[]; closed: boolean }[]; inkD: string;
   regions: Region[]; marks: FaceMark[];
+  /** there is more in it than `regions` has: the rest lies outside the picture (seenOnly) */ more?: boolean;
   held: { node: React.ReactNode; x: number; y: number; rot: number }[];
   worn: { key: string; x: number; y: number; rot: number; node: React.ReactNode }[];
   /** one finger held up or pointing: from the fist's middle, the way it points (degrees from up), its length and half width */
@@ -128,13 +134,33 @@ export const alone = (d: ActorDraw, reel?: { template?: string }): FigNow => ({ 
 const lists = new WeakMap<object, ActorDraw["char"][]>();
 const castOf = (c: ActorDraw["char"], reel: { template?: string }): Recipe => { let l = lists.get(c); if (!l) lists.set(c, (l = [c])); return recipesOf({ characters: l, template: reel.template } as Parameters<typeof recipesOf>[0]).get(c.id) ?? recipeOf(c); };
 
+/**
+ * Close up, most of a body is outside the picture: legs of two metres that nobody sees, with all their dots. The pieces are cut off well
+ * outside of what is seen, so no line, shade or dot in the picture knows of it. The cut goes in steps, or a slow move would make a new
+ * drawing in every frame. Somebody who is wholly in the picture is not touched at all.
+ */
+const ASIDE = 170, STEP = 120;
+export function seenOnly(n: FigNow, w: Win | undefined): FigNow {
+  if (!w || n.a.ride) return n; const b = bodyOf(n.recipe), tall = b.H * unitPx(n.a, b);
+  if (w.x0 < -tall && w.x1 > tall && w.y0 < -tall * 1.5 && w.y1 > tall * 0.4) return n;
+  const lo = (v: number) => Math.floor((v - ASIDE) / STEP) * STEP, hi = (v: number) => Math.ceil((v + ASIDE) / STEP) * STEP; return { ...n, win: { x0: lo(w.x0), y0: lo(w.y0), x1: hi(w.x1), y1: hi(w.y1) } };
+}
+const out = (b: Win, w: Win) => b.x0 < w.x0 || b.x1 > w.x1 || b.y0 < w.y0 || b.y1 > w.y1;
+/** a convex piece without what lies outside; [] when nothing is left */
+function cutTo(q: P2[], w: Win): P2[] {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of q) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x0 >= w.x0 && x1 <= w.x1 && y0 >= w.y0 && y1 <= w.y1) return q; if (x1 < w.x0 || x0 > w.x1 || y1 < w.y0 || y0 > w.y1) return [];
+  let l = q; for (const [i, at, s] of [[0, w.x0, 1], [0, w.x1, -1], [1, w.y0, 1], [1, w.y1, -1]] as const) { const out: P2[] = []; for (let k = 0, j = l.length - 1; k < l.length; j = k++) { const a = l[j], b = l[k], u = (a[i] - at) * s, v = (b[i] - at) * s; if (u < 0 !== v < 0) { const t = u / (u - v); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } if (v >= 0) out.push(b); } l = out; }
+  return l.length > 2 ? l : [];
+}
+
 const recent = new Map<string, Fig>(), shapes = new Map<string, Drawn>();
 /** what has been worked out and what was kept, for a measurement (scripts) */
 export const figureWork = { asked: 0, kept: 0, reused: 0, built: 0, /** lumps taken from before, lumps outlined anew */ lumps: 0, melted: 0 };
 /** begin with nothing kept (a check that the pictures are the same without it) */
 export const forget = () => { recent.clear(); shapes.clear(); lumps.clear(); };
 /** one lump of a body (an arm, the head) as it was last drawn: while an arm goes up, the trunk is not drawn again */
-const lumps = new Map<string, Pick<FigGroup, "line" | "d" | "regions">>();
+const lumps = new Map<string, Pick<FigGroup, "line" | "d" | "regions" | "more">>();
 /** the points of a lump as one number, to a third of a px (two seeds, so that two lumps never pass for one) */
 const printOf = (g: { pieces: Piece[] }, px: number): string => { let a = 17, b = 7919; for (const p of g.pieces) { a = (Math.imul(a, 31) + (p.behind ? 5 : 3)) | 0; for (const q of p.polys) { b = (Math.imul(b, 37) + q.length) | 0; for (const [x, y] of q) { const u = Math.round(x * px * 3), v = Math.round(y * px * 3); a = (Math.imul(a, 31) + u) | 0; a = (Math.imul(a, 31) + v) | 0; b = (Math.imul(b ^ u, 16777619) + v) | 0; } } } return `${a},${b}`; };
 /**
@@ -161,14 +187,15 @@ export function figureAt(n: FigNow): Fig {
   if (n.only) { const f = figureAt({ ...n, only: undefined }); return { ...f, shadow: null, groups: f.groups.filter((g) => g.name === n.only) }; }
   const body = bodyOf(n.recipe), px = unitPx(n.a, body), act0 = n.acting ?? actingFor(n, body, px), seen = (act0 as { seen?: View }).seen, held = !!seen && !act0.walk && !n.a.ride, act = held ? settled(act0) : act0; figureWork.asked++;
   if (held) n = { ...n, sec: Math.floor(n.sec / HELD + 1e-6) * HELD };
-  const key = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(2)}|${n.sec.toFixed(3)}|${n.held ? 1 : 0}|${n.worn?.length ?? 0}${n.stain ? "s" : ""}${n.headYaw ?? ""}${n.turn ? JSON.stringify(n.turn) : ""}|${seen ? JSON.stringify({ ...act, seen: stepped(seen) }, fine) : JSON.stringify(act)}`, had = recent.get(key);
+  const key = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(2)}|${n.sec.toFixed(3)}|${n.held ? 1 : 0}|${n.worn?.length ?? 0}${n.stain ? "s" : ""}${n.headYaw ?? ""}${n.turn ? JSON.stringify(n.turn) : ""}${winKey(n)}|${seen ? JSON.stringify({ ...act, seen: stepped(seen) }, fine) : JSON.stringify(act)}`, had = recent.get(key);
   // the drawing is the same; what is in the hand moves by itself
   if (had) { figureWork.kept++; return n.held || n.worn?.length ? { ...had, groups: dress(had.groups, n, had) } : had; }
   return keep(recent, key, build(n, body, px, act, key), 40);
 }
+const winKey = (n: FigNow): string => (n.win ? `w${n.win.x0},${n.win.y0},${n.win.x1},${n.win.y1}` : "") + (n.coarse ? `c${n.coarse}` : "");
 /** where every bone stands and how it is seen, as a word: the outlines of a body are the same whenever this is */
 function standing(f: Frame, v: View, body: Body, px: number, n: FigNow): string {
-  let s = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(1)}|${v.yaw}|${v.pitch}|${v.lens?.map((q) => q.toFixed(3)) ?? ""}|${f.post}${f.kneels ?? ""}${[...f.hidden].join()}|${n.turn ? JSON.stringify(n.turn) : ""}`;
+  let s = `${body.key}${n.a.spot?.endsWith(".mouth") ? "^" : ""}|${px.toFixed(1)}|${v.yaw}|${v.pitch}|${v.lens?.map((q) => q.toFixed(3)) ?? ""}|${f.post}${f.kneels ?? ""}${[...f.hidden].join()}|${n.turn ? JSON.stringify(n.turn) : ""}${winKey(n)}`;
   // half a stage px of a grown-up: nobody sees less
   for (const id in f.bones) { const b = f.bones[id]; s += `|${b.p.map((q) => Math.round(q * 1000)).join()}`; for (const q of [b.x, b.y, b.z]) s += `,${q.map((w) => Math.round(w * 100)).join()}`; }
   return s;
@@ -241,17 +268,17 @@ function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig
   const box = shape.box, groups: FigGroup[] = shape.groups.map((g) => ({ ...g, marks: [] })), torso = groups.find((g) => g.name === "torso");
   function outlines(): Drawn {
   const all1 = groupsOf(frame, view), moved = (g: ReturnType<typeof groupsOf>[number], x0: number, y0: number) => ({ ...g, pieces: g.pieces.map((p) => ({ ...p, polys: p.polys.map((q) => q.map(([x, y]) => [x + x0, y + y0] as P2)) })) });
-  const swap = (l: typeof all1, v: View, is: (name: string) => boolean, x: number, y: number) => { const o = groupsOf(frame, v); return l.map((g) => { const h = is(g.name) ? o.find((q) => q.name === g.name) : undefined; return h ? moved(h, x, y) : g; }); };
+  const swap = (l: typeof all1, v: View, is: (name: string) => boolean, x: number, y: number) => { const o = groupsOf(frame, v, is); return l.map((g) => { const h = is(g.name) ? o.find((q) => q.name === g.name) : undefined; return h ? moved(h, x, y) : g; }); };
   const all2 = turned || parts ? swap(all1, hv, (q) => q === "head", sx, sy) : all1, all0 = parts ? swap(all2, lv, below, lx, ly) : all2;
   // looking out of something: the rest of a long body is down inside it, not out at the back
   const raw = peeps ? all0.filter((g) => (frame.post === "sit" ? !/^(?:tail|skirt|leg[2-9])/.test(g.name) : /^(?:head|held|arm)/.test(g.name))) : all0;
-  const cell = Math.max(3.4, Math.min(6, H * px * 0.0105));
+  const fineness = n.coarse ?? 1, cell = Math.max(3.4, Math.min(6, H * px * 0.0105)) * fineness;
   const big = (q: P2[][]) => q.map((l) => l.map(([x, y]) => [x * px, y * px] as P2));
-  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }, win = n.win;
   const groups: FigGroup[] = raw.map((g) => {
     const kind = KINDS.find(([re]) => re.test(g.name))?.[1] ?? "other";
     const grainOf = (part: Part): Region["grain"] => { const s = part.shape, bone = frame.bones[s.kind === "loft" ? s.rings[0].bone : s.bone], o = bone ? atOf(g.name, bone.p) : ([0, 0] as P2), t = bone ? atOf(g.name, [bone.p[0] + bone.y[0], bone.p[1] + bone.y[1], bone.p[2] + bone.y[2]]) : ([0, -1] as P2); return { x: o[0], y: o[1], rot: (Math.atan2(t[0] - o[0], -(t[1] - o[1])) * 180) / Math.PI }; };
-    const lk = sk ? `${body.key}|${g.name}|${px.toFixed(1)}|${printOf(g, px)}` : "", same0 = lk ? lumps.get(lk) : undefined;
+    const lk = sk ? `${body.key}|${g.name}|${px.toFixed(1)}|${printOf(g, px)}${winKey(n)}` : "", same0 = lk ? lumps.get(lk) : undefined;
     if (same0) { figureWork.lumps++; for (const l of same0.line) for (const [x, y] of l) { if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y; } return { name: g.name, kind, ...same0, regions: same0.regions.map((r) => ({ ...r, grain: grainOf(r.part) })), ink: same0.line.map((pts) => ({ pts, closed: true })), inkD: "", marks: [], held: [], worn: [], joint: null }; }
     figureWork.melted++;
     // runs of one colour of one thing
@@ -261,19 +288,23 @@ function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig
       const had = runs.get(k), polys = big(p.polys); if (had) had.polys.push(...polys); else runs.set(k, { p, polys });
     }
     // (the rims of glasses stand out past a turned face: they are not part of its outline)
+    // (how fine a line is goes by the whole lump, and how big a thing is by the whole thing)
+    const wide = (l: P2[][]) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of l) for (const [x, y] of q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }, long = (b: Win) => Math.max(b.x1 - b.x0, b.y1 - b.y0), whole = new Map([...runs].map(([k, r]) => [k, wide(r.polys)])), size0 = win ? long(wide([...runs.values()].flatMap((r) => r.polys))) : 0;
+    const count = runs.size, alone1 = count === 1;
+    // (a pattern is laid out over the whole of its cloth)
+    if (win) for (const [k, r] of runs) { if (r.p.part.pattern && r.p.part.pattern !== "none") continue; r.polys = r.polys.flatMap((q) => { const c = cutTo(q, win); return c.length ? [c] : []; }); if (!r.polys.length) runs.delete(k); }
     const all: P2[][] = []; for (const r of runs.values()) if (r.p.part.what !== "glasses" && (!r.p.behind || kind === "skirt" || g.pieces.length === 1)) for (const q of r.polys) all.push(q);
     if (!all.length) for (const r of runs.values()) all.push(...r.polys);
-    const line = melt(all, { blend: 0.012 * H * px, cell });
+    const line = melt(all, { blend: 0.012 * H * px, cell: Math.max(cell, size0 / 150) });
     for (const l of line) for (const [x, y] of l) { if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y; }
     const regions: Region[] = [...runs].map(([k, r]) => {
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of r.polys) for (const [x, y] of q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const size = Math.max(x1 - x0, y1 - y0), mark = r.p.part.what === "mark", one = r.polys.length === 1, small = size < cell * 5;
-      const same = runs.size === 1; // the whole lump is one thing: its line is the outline
-      const l = same ? line : mark || one ? r.polys : melt(r.polys, { blend: softness(r.p.part) * H * px, cell: small ? 2.4 : cell });
-      return { key: k, part: r.p.part, color: r.p.part.color, behind: !!r.p.behind, mark, line: l, d: l.map((q) => (mark || (one && q.length < 7) ? straight(q) : soft(q))).join(""), grain: grainOf(r.p.part), size };
+      const size = long(whole.get(k)!), mark = r.p.part.what === "mark", one = r.polys.length === 1, small = size < cell * 5;
+      const same = alone1; // the whole lump is one thing: its line is the outline
+      const l = same ? line : mark || one ? r.polys : melt(r.polys, { blend: softness(r.p.part) * H * px, cell: Math.max(small ? 2.4 * fineness : cell, win ? size / 150 : 0) });
+      return { key: k, part: r.p.part, color: r.p.part.color, behind: !!r.p.behind, mark, line: l, d: l.map((q) => (mark || (one && q.length < 7) ? straight(q) : soft(q))).join(""), grain: grainOf(r.p.part), size, ...(win && out(whole.get(k)!, win) ? { whole: whole.get(k)! } : {}) };
     });
-    const d = line.map((q) => soft(q)).join(""); if (lk) keep(lumps, lk, { line, d, regions }, 400);
-    return { name: g.name, kind, line, d, ink: line.map((pts) => ({ pts, closed: true })), inkD: "", regions, marks: [], held: [], worn: [], joint: null };
+    const more = regions.length < count, d = line.map((q) => soft(q)).join(""); if (lk) keep(lumps, lk, { line, d, regions, more }, 400);
+    return { name: g.name, kind, line, d, more, ink: line.map((pts) => ({ pts, closed: true })), inkD: "", regions, marks: [], held: [], worn: [], joint: null };
   });
   const torso = groups.find((g) => g.name === "torso"), skirt = groups.find((g) => g.name === "skirt"), order = (g?: FigGroup) => (g ? groups.indexOf(g) : -1);
   // where a limb grows out of the trunk its line stays open
@@ -286,6 +317,8 @@ function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig
     }
     g.inkD = g.ink.map((l) => soft(l.pts, l.closed)).join("");
   }
+  // (nothing of them in the picture: where they stand is still a place)
+  if (box.x0 > box.x1) { box.x0 = box.x1 = 0; box.y0 = box.y1 = 0; }
   return { groups, box };
   }
   // the face

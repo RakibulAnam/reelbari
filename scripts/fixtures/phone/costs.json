@@ -1,18 +1,29 @@
 {
  "clay": {
-  "tris": 80296
+  "tris": 90053
  },
  "retro3d": {
-  "tris": 41810
+  "calls": 64,
+  "tris": 86764
  },
  "lightShadow": {},
  "nakshiKantha": {
-  "nodes": 2202,
-  "kb": 627
+  "nodes": 2205,
+  "kb": 754
  },
  "rubberHose": {},
  "halftoneComic": {
-  "kb": 531
+  "nodes": 2961,
+  "kb": 1140,
+  "units": {
+   "crowd": 31,
+   "chase": 33,
+   "flood": 46
+  }
  },
- "notebookDoodle": {}
+ "notebookDoodle": {
+  "units": {
+   "flood": 29
+  }
+ }
 }

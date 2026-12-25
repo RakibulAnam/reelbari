@@ -4,7 +4,7 @@ import { type P2 } from "../../../recipe";
 import { lum, parse } from "../../restyle";
 import { useQuality } from "../../quality";
 import { spiritOf, type Spirit } from "../../spirit";
-import { alone, Held, WornOn, figureAt, scan, soft, type Fig, type FigGroup, type Region } from "../figure";
+import { alone, Held, WornOn, figureAt, seenOnly, scan, soft, type Fig, type FigGroup, type Region } from "../figure";
 import { INK, LX, LY, PAPER, atNight, blend, boxOf, dotsIn, flesh, outside, pen, print, rowsOf, shadeOf, shineOf, strip, swell, type Page } from "./ink";
 
 /**
@@ -49,7 +49,7 @@ function folds(fig: Fig, g: FigGroup, w: number): string {
     const dir = Math.atan2(m[1], m[0]), x = b[0] + (m[0] / bend) * r * 0.92, y = b[1] + (m[1] / bend) * r * 0.92; return [-0.62, 0.05, 0.7].map((e, i) => cut(x, y, dir + Math.PI + e, len * [1.05, 0.75, 1.15][i], q)).join("");
   }
   if (g.kind !== "torso") return "";
-  const b = boxOf(cloth.line), W = b.x1 - b.x0, H = b.y1 - b.y0; if (W < 40) return "";
+  const b = cloth.whole ?? boxOf(cloth.line), W = b.x1 - b.x0, H = b.y1 - b.y0; if (W < 40) return "";
   return cut(b.x0 + W * 0.16, b.y0 + H * 0.36, 0.55, W * 0.3, w * 0.6) + cut(b.x1 - W * 0.14, b.y0 + H * 0.4, 2.5, W * 0.34, w * 0.7) + cut(b.x1 - W * 0.1, b.y1 - H * 0.24, 2.75, W * 0.4, w * 0.7) + cut(b.x0 + W * 0.12, b.y1 - H * 0.2, 0.3, W * 0.26, w * 0.6);
 }
 
@@ -187,7 +187,7 @@ export const FigArt: React.FC<{ fig: Fig; mood?: string; at?: Page; night?: bool
       {!aloft && !fig.shadow && fig.frame.post === "sit" && fig.frame.settle > 0.6 ? cast({ x: (fig.box.x0 + fig.box.x1) / 2, y: fig.box.y1 - 2, rx: (fig.box.x1 - fig.box.x0) * 0.4, ry: 13 }, !!at.flip) : null}
       {fig.shadow && !aloft ? cast({ ...fig.shadow, y: Math.min(fig.shadow.y, fig.box.y1 - 4) }, !!at.flip) : null}
       {fig.groups.map((g, i) => {
-        const solo = g.regions.length === 1, out = outside(g.line), lit = at.flip ? -1 : 1;
+        const solo = g.regions.length === 1 && !g.more, out = outside(g.line), lit = at.flip ? -1 : 1;
         const under = g.kind === "torso" && headAt > i && !fig.body.head.onBody ? thrown(g, { x: hd.x + lit * hd.r * 0.16, y: hd.y + hd.r * 0.34, r: hd.r * 0.98 }, k) : "";
         const fold = folds(fig, g, w), col = g.regions.find((r) => !r.behind && !r.mark && r.part.what !== "neck")?.color;
         return (
@@ -245,5 +245,5 @@ Still.displayName = "Still";
 export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
   const small = useQuality().lite, n = d.now ?? alone(d), a = n.a, spirit = spiritOf(d.char as { look?: string });
   if (spirit) return <SpiritArt fig={figureAt(n)} kind={spirit} mood={a.mood} at={{ x: a.x, y: a.y, flip: a.face < 0 }} frame={d.frame} k={a.tune?.alpha ?? 1} zoom={d.zoom ?? 1} />;
-  return <Still fig={figureAt(n)} mood={a.mood} night={!!d.dark} zoom={d.zoom} small={small} aloft={/\.branch/.test(a.spot)} palm={n.reach?.find((q) => q.face && q.k > 0.6)?.by} x={a.x} y={a.y} flip={a.face < 0} />;
+  return <Still fig={figureAt(seenOnly(n, d.win))} mood={a.mood} night={!!d.dark} zoom={d.zoom} small={small} aloft={/\.branch/.test(a.spot)} palm={n.reach?.find((q) => q.face && q.k > 0.6)?.by} x={a.x} y={a.y} flip={a.face < 0} />;
 };

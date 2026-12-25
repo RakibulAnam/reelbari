@@ -59,9 +59,10 @@ const keep = (k: string, v: React.ReactElement | null) => { if (memo.size > 5000
 export const stepOf = (k: number) => Math.pow(1.3, Math.round(Math.log(Math.max(0.01, k)) / Math.log(1.3)));
 
 /** One shape, sewn. `k`: how much larger than its own numbers it is shown. */
-export function sewShape(tag: string, p: Record<string, unknown>, depth: Depth, k: number, night = false): React.ReactElement | null {
+export function sewShape(tag: string, p: Record<string, unknown>, depth: Depth, shown: number, night = false): React.ReactElement | null {
   const d = pathOf(tag, p); if (!d) return null;
-  const s = stepOf(k), op = num(p.opacity, 1) * (p.fill !== "none" ? num(p.fillOpacity, 1) : 1), blur = /blur/.test(String((p.style as { filter?: string } | undefined)?.filter ?? "")), key = `${depth}${night ? "n" : ""}|${s.toFixed(3)}|${p.fill}|${p.stroke}|${p.strokeWidth}|${op.toFixed(2)}|${blur ? 1 : 0}|${p.fillRule ?? ""}|${p.strokeDasharray ?? ""}|${p.transform ?? ""}|${d}`;
+  // (sewn for the step, not for the size itself: what is kept goes by the step, and the frame that happens to be drawn first must not decide)
+  const s = stepOf(shown), k = s, op = num(p.opacity, 1) * (p.fill !== "none" ? num(p.fillOpacity, 1) : 1), blur = /blur/.test(String((p.style as { filter?: string } | undefined)?.filter ?? "")), key = `${depth}${night ? "n" : ""}|${s.toFixed(3)}|${p.fill}|${p.stroke}|${p.strokeWidth}|${op.toFixed(2)}|${blur ? 1 : 0}|${p.fillRule ?? ""}|${p.strokeDasharray ?? ""}|${p.transform ?? ""}|${d}`;
   const had = memo.get(key); if (had !== undefined) return had;
   const H = HAND[depth], filled = p.fill !== "none" && p.fill !== undefined && p.fill !== "transparent" && tag !== "line", stroke = p.stroke === "none" ? null : hexOf(p.stroke), sw = num(p.strokeWidth, 1) * k;
   let fill = filled ? hexOf(p.fill) ?? (String(p.fill).startsWith("url(") && !blur && num(p.width) < 1000 ? "#a9b7c4" : null) : null;

@@ -1,6 +1,5 @@
 import React from "react";
 import type { ShotFrame } from "../../shotframe";
-import type { ActorNow } from "../../play";
 import type { FaceBox } from "../../screenfit";
 import type { StylePage } from "../common";
 import { GUTTER, INK } from "./ink";
@@ -84,18 +83,20 @@ export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
   const mine = sf.faces.map((f) => put(f, live)).filter((f) => inside(f, live.box)), faces = [...mine, ...panels.filter((q) => !q.live).flatMap((q) => look(q.frame).faces.map((f) => put(f, q)).filter((f) => f.r > 12 && inside(f, q.box)).map((f) => ({ ...f, who: `~${q.key}${f.who}` })))];
   const nth = p.panels.findLastIndex((q) => q.t * dur <= frame + 1e-6), hang = p.wrong && nth === p.panels.length - 1 && nth > 1 ? frame - Math.ceil(p.panels[nth].t * dur) - 12 : -1, gap = p.gap === "black" ? INK : GUTTER, hero = out ? sf.pl.actors.filter((a) => mine.some((f) => f.who === a.who)).sort((a, b) => Math.max(...mine.filter((f) => f.who === b.who).map((f) => f.r)) - Math.max(...mine.filter((f) => f.who === a.who).map((f) => f.r)))[0] : undefined, head = hero && mine.find((f) => f.who === hero.who), broke = !!hero && !!head && head.r > 46 && head.y - head.r * 1.5 < live.box[1];
   if (pages.size > 90) pages.clear(); pages.set(pageKey(seed, frame), { live: live.box, broke, s: live.s, tx: live.tx, ty: live.ty, ...(p.inks === "hot" && mine[0] ? { fast: { age: frame - Math.ceil(p.panels[Math.max(0, nth)].t * dur - 1e-6), x: mine[0].x, y: mine[0].y } } : {}) });
-  return {
-    faces, ...(mine.length ? { crown: Math.max(live.box[1] + 250, Math.min(...mine.map((f) => f.y - f.r * 1.5))) } : {}), pics: true,
-    draw: (one: (a: ActorNow, zoom: number) => React.ReactNode, uid: string, pic?: (frame: number, key: string, small?: boolean) => React.ReactNode) => !pic ? null : <g>
+  const sheets: NonNullable<NonNullable<ReturnType<StylePage["at"]>>["sheets"]> = (one, uid, pic) => ({
+    under: [{ key: "bed", node: <>
       <rect width={W} height={H} fill={gap} />
       {/* the end: the last panel comes apart into dots on the white of the page */}
       {p.lay === "below" && live.box[1] + live.box[3] < 1800 ? <Dots box={{ x0: 40, y0: live.box[1] + live.box[3] + 20, x1: W - 40, y1: H - 30 }} gap={30} color={INK} tone={(_, y) => 0.8 * (1 - (y - live.box[1] - live.box[3]) / (H - 40 - live.box[1] - live.box[3])) ** 1.4} /> : null}
-      {panels.map((q) => <g key={q.key} transform={hang > 0 && q.key === "p1" ? `rotate(${swing(hang).toFixed(2)} ${f1(q.box[0] + 20)} ${f1(q.box[1] + 14)})` : undefined}>
+      </> }, ...panels.map((q) => ({ key: q.key, ...(q.live || (hang > 0 && q.key === "p1") ? {} : { slid: { pic: pic(q.frame, q.key, true), tx: q.tx, ty: q.ty, s: q.s, clip: q.poly, edge: <path d={lineOf(q.poly)} fill="none" stroke={gap === INK ? GUTTER : INK} strokeWidth={9} strokeLinejoin="miter" /> } }), node: <g transform={hang > 0 && q.key === "p1" ? `rotate(${swing(hang).toFixed(2)} ${f1(q.box[0] + 20)} ${f1(q.box[1] + 14)})` : undefined}>
         <clipPath id={`${uid}cp${q.key}`}><path d={lineOf(q.poly)} /></clipPath>
         <g clipPath={`url(#${uid}cp${q.key})`}><g transform={`translate(${q.tx.toFixed(2)} ${q.ty.toFixed(2)}) scale(${q.s.toFixed(4)})`}>{pic(q.frame, q.key, !q.live)}</g></g>
         <path d={lineOf(q.poly)} fill="none" stroke={gap === INK ? GUTTER : INK} strokeWidth={q.live ? 12 : 9} strokeLinejoin="miter" />
-      </g>)}
-      {broke ? <g><clipPath id={`${uid}cpo`}><rect x={0} y={live.box[1] - 150} width={W} height={150 + 30} /></clipPath><g clipPath={`url(#${uid}cpo)`}><g transform={`translate(${live.tx.toFixed(2)} ${live.ty.toFixed(2)}) scale(${live.s.toFixed(4)})`}>{one(hero!, live.s)}</g></g></g> : null}
-    </g>,
+      </g> }))],
+    over: broke ? <g><clipPath id={`${uid}cpo`}><rect x={0} y={live.box[1] - 150} width={W} height={150 + 30} /></clipPath><g clipPath={`url(#${uid}cpo)`}><g transform={`translate(${live.tx.toFixed(2)} ${live.ty.toFixed(2)}) scale(${live.s.toFixed(4)})`}>{one(hero!, live.s)}</g></g></g> : null,
+  });
+  return {
+    faces, ...(mine.length ? { crown: Math.max(live.box[1] + 250, Math.min(...mine.map((f) => f.y - f.r * 1.5))) } : {}), pics: true,
+    draw: (one, uid, pic) => { if (!pic) return null; const { under, over } = sheets(one, uid, pic); return <g>{under.map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}{over}</g>; }, sheets,
   };
 };

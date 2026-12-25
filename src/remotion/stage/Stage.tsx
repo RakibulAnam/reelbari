@@ -257,8 +257,10 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
     })() : null;
     const drawn: ActorDraw = { char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: lively.mood, talk: Math.max(speaking ? talk : 0, laughs(a.act, g)), look: al ? [clamp(lively.look[0] + dart[0], -1, 1), clamp(lively.look[1] + dart[1], -1, 1)] : lively.look, blink, held: rigHeld(a.held), screen: style.hardCut ? "#8fe3ff" : screen, frame: g, dark: ownDark, zoom: typeof zoom === "number" && page ? zoom : v.s };
     const fn = p3 && p3.hide >= 1 ? null : figNow(timeline, copy?.pose ? { ...pl, touch: {} } : pl, { ...a, mood: lively.mood, life: lively.life }, drawn, { blink, talk: drawn.talk, bound: boundW, on: !!links.bodies[a.who]?.on, scale: sc, draw: { ...figDraw, role: p3?.held } });
+    // (a shade, a mirror, a body turned or sized as a whole, one that breaks out of its panel: each shows more of them than the picture does)
+    const win = fn && lf && (!copy || copy.only) && zoom === undefined && !p2.regions.length && !a.tune && !a.clip ? (() => { const at = (x: number) => (x - a.x) / (a.face * fn.k), l = at(0), r = at(W); return { x0: Math.min(l, r), x1: Math.max(l, r), y0: (0 - fn.y) / fn.k, y1: (H - fn.y) / fn.k }; })() : undefined;
     const body0 = fn ? (
-      <g transform={fn.k === 1 ? `translate(${a.x} ${fn.y}) scale(${a.face} 1)` : `translate(${a.x} ${fn.y}) scale(${a.face * fn.k} ${fn.k})`} opacity={th?.seeThrough ? 1 - th.seeThrough : undefined}><style.Actor d={{ ...drawn, now: copy?.only ? { ...fn.now, only: copy.only } : fn.now }} /></g>
+      <g transform={fn.k === 1 ? `translate(${a.x} ${fn.y}) scale(${a.face} 1)` : `translate(${a.x} ${fn.y}) scale(${a.face * fn.k} ${fn.k})`} opacity={th?.seeThrough ? 1 - th.seeThrough : undefined}><style.Actor d={{ ...drawn, ...(win ? { win } : {}), now: { ...fn.now, ...(copy?.only ? { only: copy.only } : {}), ...(quality.px < 1080 ? { coarse: 1080 / quality.px } : {}) } }} /></g>
     ) : th && cPlan ? (
       <CreatureDraw plan={cPlan} frame={g} fps={timeline.fps || 30} gait={creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait })} mood={a.mood} talk={speaking ? talk : 0} x={a.x} y={a.y} scale={creatureScaleFor(cPlan, a.thingPx!)} flip={a.face < 0} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, creatureScaleFor(cPlan, a.thingPx!))))} uid={`${uid}cr${a.who}`} opacity={th.seeThrough ? 1 - th.seeThrough : undefined} />
     ) : th ? (
@@ -428,7 +430,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
               const on = g % 40 < 26 ? 1 : 0, j = Math.sin(g * 2.6) * on, cy = l0.y - l0.lift - (l0.lift > 4 ? 46 : 8), k = on ? 0.75 + 0.25 * Math.sin(g * 0.9) : 0.4;
               return <g key={l0.id}><g fill="#5fc8ff"><ellipse cx={l0.x} cy={cy} rx={150} ry={l0.lift > 4 ? 120 : 74} opacity={0.16 * k} /><ellipse cx={l0.x} cy={cy} rx={104} ry={l0.lift > 4 ? 84 : 48} opacity={0.24 * k} /></g>{resting({ ...l0, x: l0.x + j * 5, y: l0.y - Math.abs(j) * 5, rot: l0.rot + j * 5 })}
                 {on ? <g fill="none" stroke="#bfeaff" strokeWidth={5} strokeLinecap="round" opacity={0.9}>{[-1, 1].map((s) => [58, 80].map((r) => <path key={`${s}${r}`} d={`M${l0.x + s * r} ${cy - r * 0.42}Q${l0.x + s * r * 1.24} ${cy} ${l0.x + s * r} ${cy + r * 0.42}`} />))}</g> : null}</g>; };
-  const resting = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = muralPx(th, l0) ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : style.bare ? Math.min(l0.back ? 420 : 260, Math.max(84, (th.height ?? 0.3) * 400)) : Math.min(l0.back ? 420 : 260, Math.max(140, (th.height ?? 0.3) * 540)));
+  const resting = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = muralPx(th, l0) ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : style.bare ? Math.min(l0.back ? 420 : 260, Math.max(84, (th.height ?? 0.3) * 400)) : Math.min(l0.back ? 420 : 260, Math.max(92, (th.height ?? 0.3) * 540)));
               // a boat rides on a flood, its hull a little under
               const flood = boat && !l0.lift ? actorCut(p2.regions, { x: l0.x, y: l0.y, scale: 1.2 }, g) : null, l = flood ? { ...l0, lift: Math.max(0, l0.y - flood.lineY - 46), rot: l0.rot + Math.sin(g / 24) * 1.6 } : l0;
               const plan = propOf(th);
@@ -463,7 +465,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   // speech: the bubble goes where it covers nobody's face (nor an emote mark)
   let bubble: React.ReactNode = null;
   let bubbleBox: Rect | null = null;
-  const said = scene.voiceover.trim();
+  const line = scene.voiceover.trim(), said = style.sheet ? style.sheet(line, frame / Math.max(1, (scene.audioDurationSec || durationInFrames / timeline.fps) * timeline.fps)) : line;
   // the bubble goes once the line has been said
   const fade = bubbleFade(scene.audioDurationSec, frame, timeline.fps);
   if (speaker && said && !board && fade > 0) {
@@ -690,6 +692,15 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   };
   const cts = contactsOf(pl as unknown as Record<string, unknown>);
   const contacts = [...cts.bus, ...cts.written];
+  const picOf = (g: number, key: string, small?: boolean) => { const p = <PanelPicture key={key} scene={scene} index={index} timeline={timeline} durationInFrames={durationInFrames} from={from} panel={{ frame: g, key }} />; const Q = qualityContext().Provider; return small ? <Q key={key} value={smallOf(quality)}>{p}</Q> : p; };
+  // Each panel of a page on a sheet of its own: the phone keeps the picture of an <svg> that did not change, so a panel that stands still is read once and not in every frame
+  const sheets = page?.sheets && !lit?.horror ? page.sheets((a, zoom) => drawActor(a, zoom), uid, picOf) : null, sheet = (key: string, n: React.ReactNode, blend?: "multiply") => <svg key={key} viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, ...(blend ? { mixBlendMode: blend } : {}) }}>{n}</svg>;
+  type Slid = NonNullable<NonNullable<typeof sheets>["under"][number]["slid"]>; const pc = (n: number, of: number) => `${((n / of) * 100).toFixed(4)}%`;
+  // (a panel may look past the edge of its picture: the sheet reaches as far, in steps, so that it stays the same one while it slides)
+  const slid = (key: string, q: Slid) => { const past = (n: number) => Math.max(0, Math.ceil(n / 120)) * 120, xs = q.clip.map(([x]) => (x - q.tx) / q.s), ys = q.clip.map(([, y]) => (y - q.ty) / q.s), l = past(-Math.min(...xs)), t = past(-Math.min(...ys)), w = W + l + past(Math.max(...xs) - W), h = H + t + past(Math.max(...ys) - H);
+    return <React.Fragment key={key}><div style={{ position: "absolute", inset: 0, clipPath: `polygon(${q.clip.map(([x, y]) => `${pc(x, W)} ${pc(y, H)}`).join(", ")})` }}><svg viewBox={`${-l} ${-t} ${w} ${h}`} style={{ position: "absolute", left: 0, top: 0, width: pc(w, W), height: pc(h, H), transformOrigin: "0 0", transform: `translate(${pc(q.tx - l * q.s, w)}, ${pc(q.ty - t * q.s, h)}) scale(${q.s.toFixed(4)})` }}><svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ overflow: "visible" }}>{q.pic}</svg></svg></div>{sheet(`${key}e`, q.edge)}</React.Fragment>; };
+  /** the hour's colour and the tone's, laid over the whole picture */
+  const tints = [...(day && day.tintOp > 0.005 && nm.mode !== "own" /* (such a style has the hour in its own inks) */ ? [{ c: day.tint, o: day.tintOp * GRADE_K[skey].tint }] : []), ...(tl.tintOp > 0 ? [{ c: tl.tint, o: tl.tintOp }] : [])];
   /** the picture itself, without a word laid over it */
   const plain = () => <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, ...(panel ? { overflow: "visible" } : {}), transformOrigin: "50% 55%", transform: page?.pics ? undefined : [pl.shake ? `translate(${pl.shake * 16}px, ${-pl.shake * 10}px) scale(1.02)` : "", tiltX || tiltY ? `perspective(2300px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${(1 + Math.max(Math.abs(tiltX), Math.abs(tiltY)) * 0.018).toFixed(3)})` : ""].join(" ").trim() || undefined }}>
         <defs>
@@ -702,7 +713,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
           {style.defs?.(uid)}
           {tl.vignette > 0 ? <radialGradient id={`${uid}vig`} cx="50%" cy="48%" r="72%"><stop offset="0.55" stopColor="#000" stopOpacity={0} /><stop offset="1" stopColor="#000" stopOpacity={tl.vignette} /></radialGradient> : null}
         </defs>
-        {page ? page.draw((a, zoom) => drawActor(a, zoom), uid, (g, key, small) => { const p = <PanelPicture key={key} scene={scene} index={index} timeline={timeline} durationInFrames={durationInFrames} from={from} panel={{ frame: g, key }} />; const Q = qualityContext().Provider; return small ? <Q key={key} value={smallOf(quality)}>{p}</Q> : p; }) : <g transform={`translate(${v.tx} ${v.ty}) scale(${v.s})`}>
+        {page ? (sheets ? sheets.over : page.draw((a, zoom) => drawActor(a, zoom), uid, picOf)) : <g transform={`translate(${v.tx} ${v.ty}) scale(${v.s})`}>
           {lf ? lensView(lf) : tr && trNow ? (
             // a ride: the world scrolls past the carrier, or past the windows from inside; the set's own pieces stay home
             <g>
@@ -796,20 +807,18 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
           </>}
         </g>}
         {lit?.horror ? <HorrorLight kind={lit.horror} frame={g} uid={`${uid}hl`} seed={pl.seed} x={W / 2} y={0} floorY={FLOOR + 300} /> : null}
-        {/* the hour's colour and the tone's, laid over the whole picture */}
-        {day && day.tintOp > 0.005 && nm.mode !== "own" /* (such a style has the hour in its own inks) */ ? <rect width={W} height={H} fill={day.tint} opacity={day.tintOp * GRADE_K[skey].tint} style={{ mixBlendMode: "multiply" }} /> : null}
-        {tl.tintOp > 0 ? <rect width={W} height={H} fill={tl.tint} opacity={tl.tintOp} style={{ mixBlendMode: "multiply" }} /> : null}
+        {sheets ? null : tints.map((t, i) => <rect key={`t${i}`} width={W} height={H} fill={t.c} opacity={t.o} style={{ mixBlendMode: "multiply" }} />)}
         {tl.vignette > 0 ? <rect width={W} height={H} fill={`url(#${uid}vig)`} /> : null}
       </svg>;
   if (panel) return plain();
   return (
     <AbsoluteFill style={{ background: "#0b0e1e" }}>
-      {style.World ? <><style.World sf={lf ? sfs : sf} timeline={timeline} scene={scene} index={index} frame={frame} durationInFrames={durationInFrames} from={from} />{worldMatter ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{worldMatter.back}{worldMatter.mid}{worldMatter.front}</svg> : null}</> : <Filtered filter={tl.filter}>{plain()}</Filtered>}
+      {style.World ? <><style.World sf={lf ? sfs : sf} timeline={timeline} scene={scene} index={index} frame={frame} durationInFrames={durationInFrames} from={from} />{worldMatter ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{worldMatter.back}{worldMatter.mid}{worldMatter.front}</svg> : null}</> : <Filtered filter={tl.filter}>{sheets?.under.map((q) => (q.slid ? slid(q.key, q.slid) : sheet(q.key, q.node)))}{plain()}{sheets ? tints.map((t, i) => sheet(`t${i}`, <rect width={W} height={H} fill={t.c} opacity={t.o} />, "multiply")) : null}</Filtered>}
       {pl.blackout > 0 ? <Blackout k={pl.blackout} modelled={!!style.World} frame={g} uid={uid} glows={glowsOf(pl, { hand: (who) => toScreen(pointOf(actors.find((a) => a.who === who)!, "haN")), loose: (id) => { const l = pl.act.loose.find((q) => q.id === id); return l ? toScreen({ x: l.x, y: l.y - l.lift - 90 }) : null; }, piece: (id) => (pl.layout.marks[id] ? toScreen(pl.layout.marks[id]) : null) }, v.s)} /> : null}
       {actors.map((a) => { const age = pl.pocketLit.get(a.who); if (age === undefined || !a.at || a.spot.startsWith("off") || v.s > 2.4) return null; const p = toScreen({ x: a.x + a.face * a.at.half * 0.5, y: a.y + a.at.hip.y - a.at.r * 0.1 }); return <PocketLight key={`pk${a.who}`} x={p.x} y={p.y} r={a.at.r * v.s} age={age} uid={`${uid}pk${a.who}`} />; })}
       {ownWeather !== undefined ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{ownWeather}</svg> : <WeatherLayer kind={style.World && /^(rain|storm|snow)$/.test(shot.weather ?? "") ? undefined : shot.weather} frame={frame + from} seed={(shot.set ?? 0) + 1} uid={`${uid}w`} intensity={weatherIntensityOn(shot) ? pl.weatherIntensity : undefined} />}
       {style.film?.(frame + from, `${uid}fm`)}
-      {inHand(<VfxLayer vfx={shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`${uid}v`} trailOf={trailOf} glow={style.glow} />, "vfx")}
+      {inHand(<VfxLayer vfx={style.ownVfx ? shot.vfx?.filter((q) => !style.ownVfx!.includes(q.kind)) : shot.vfx} frame={frame} dur={durationInFrames} resolve={(id) => anchorIn(pl, id)} uid={`${uid}v`} trailOf={trailOf} glow={style.glow} />, "vfx")}
       {inHand(<Marks soft={!!style.World} contacts={contacts} avoid={[...faceBoxes.map((f) => faceRect(f, WORD_FACE_MARGIN)), ...overBoxes, ...(style.World ? actors.map((a) => { const q = toScreen({ x: a.x, y: a.y }), k = a.scale * v.s; return { x0: q.x - 95 * k, x1: q.x + 95 * k, y0: q.y - 400 * k, y1: q.y }; }) : [])]} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} place={comicAt} style={skey} dark={ownDark} lang={timeline.language === "en" ? "en" : "bn"} quiet={!!pl.staging?.tone && pl.tone.register === "grave"} {...(drowned || (rainy && (p2.place ? p2.place.outdoor : plan.place === "outdoor")) ? { wet: true } : {})} />, "comic")}
       {style.frame ? <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>{style.frame(ownDark, own === undefined ? undefined : { frame, scene: index, own, faces: faceBoxes })}</svg> : null}
       {(shot.fx ?? []).map((x, i) => {
