@@ -25,7 +25,7 @@ import type { Ease, SetMotion } from "./types";
 // ───────────── the vocabulary ─────────────
 export const CARRIERS = ["feet", "rickshaw", "cycle", "motorbike", "cng", "car", "bus", "train", "boat", "launch", "plane"] as const;
 export type Carrier = (typeof CARRIERS)[number];
-export const REGIONS = ["city", "village", "field", "river", "highway", "forest", "beach", "sky"] as const;
+export const REGIONS = ["city", "village", "field", "river", "highway", "forest", "beach", "sky", "roofs"] as const;
 export type Region = (typeof REGIONS)[number];
 export const TRAVEL_VIEWS = ["side", "window"] as const;
 export type TravelView = (typeof TRAVEL_VIEWS)[number];
@@ -73,6 +73,10 @@ export type Travel = {
   stands?: boolean;
   /** by the road, and left behind as the ride goes on */
   roadside?: string[];
+  /** on foot: who runs or walks along with the picture, each at the place their keys give them, so a distance between two can shrink or grow; everybody else is as they are */
+  gait?: Record<string, "run" | "walk">;
+  /** how far each of them gains (+) or falls back (-) while the shot lasts, px: nobody goes in fits and starts */
+  drift?: Record<string, number>;
 };
 
 // ───────────── lenient reading ─────────────
@@ -82,7 +86,7 @@ const ALIAS: Record<string, string> = {
   rikshaw: "rickshaw", riksha: "rickshaw", bicycle: "cycle", bike: "cycle", motorcycle: "motorbike", scooter: "motorbike", autorickshaw: "cng", tempo: "cng", taxi: "car", jeep: "car", microbus: "car", coach: "bus", rail: "train",
   nouka: "boat", nauka: "boat", ship: "launch", ferry: "launch", steamer: "launch", aeroplane: "plane", airplane: "plane", flight: "plane", walk: "feet", run: "feet", foot: "feet",
   town: "city", street: "city", market: "city", bazaar: "city", haat_bazar: "city", old_dhaka_lane: "city", road: "highway", motorway: "highway", paddy: "field", paddy_field: "field", fields: "field",
-  village_path: "village", gram: "village", nodi: "river", river_bank: "river", riverbank: "river", jungle: "forest", sundarbans: "forest", woods: "forest", sea: "beach", coast: "beach", clouds: "sky", air: "sky",
+  village_path: "village", gram: "village", nodi: "river", river_bank: "river", riverbank: "river", jungle: "forest", sundarbans: "forest", woods: "forest", sea: "beach", coast: "beach", clouds: "sky", air: "sky", rooftop: "roofs", rooftops: "roofs", roof: "roofs", terrace: "roofs",
 };
 const norm = (s: unknown) => (typeof s === "string" ? s.trim().toLowerCase().replace(/[\s-]+/g, "_") : "");
 const asCarrier = (s: unknown): Carrier | undefined => { const k = ALIAS[norm(s)] ?? norm(s); return (CARRIERS as readonly string[]).includes(k) ? (k as Carrier) : undefined; };
@@ -127,6 +131,7 @@ export function readTravel(raw: unknown): Travel | null {
       if (r.size !== undefined) out.size = clamp(fin(r.size, 1), 0.4, 1.2);
       if (r.stands === true) { out.stands = true; out.speedKeys = [{ t: 0, v: 0 }]; }
       if (Array.isArray(r.roadside)) out.roadside = r.roadside.filter((x): x is string => typeof x === "string").slice(0, 6);
+      if (r.gait && typeof r.gait === "object") { const g = Object.fromEntries(Object.entries(r.gait).filter((x): x is [string, "run" | "walk"] => x[1] === "run" || x[1] === "walk").slice(0, 8)); if (Object.keys(g).length) out.gait = g; if (r.drift && typeof r.drift === "object") out.drift = Object.fromEntries(Object.entries(r.drift).filter(([k]) => k in g).map(([k, v]) => [k, clamp(fin(v, 0), -1400, 1400)])); }
       if (Array.isArray(r.with)) { const l = r.with.map((x) => readTravel(x)).filter((x): x is Travel => !!x).slice(0, 2); if (l.length) out.with = l; }
     }
     return out;
@@ -186,6 +191,8 @@ const R: Record<Region, Recipe> = {
   highway: { sky: [["cloud", 3], ["none", 2]], far: [["treeline", 3], ["hill", 2], ["tower", 1]], mid: [["tree", 4], ["factory", 1], ["billboard", 2], ["paddy", 2], ["none", 1]], near: [["pole", 3], ["kmpost", 2], ["tree", 2], ["sign", 1]], front: [["pole", 2], ["none", 3]], traffic: 0.8, pool: [["bus", 3], ["truck", 3], ["car", 3], ["cng", 1]] },
   forest: { sky: [["cloud", 2], ["birds", 2], ["none", 2]], far: [["treeline", 5], ["hill", 1]], mid: [["tree", 5], ["palm", 1], ["bush", 2]], near: [["tree", 3], ["bush", 3], ["none", 1]], front: [["tree", 2], ["grass", 2], ["none", 2]], traffic: 0.15, pool: [["cycle", 1], ["car", 1]] },
   beach: { sky: [["cloud", 3], ["birds", 2]], far: [["sea", 1]], mid: [["palm", 3], ["boat", 2], ["none", 3]], near: [["palm", 2], ["none", 3], ["bush", 1]], front: [["grass", 1], ["none", 4]], traffic: 0.2, pool: [["cng", 1], ["cycle", 1]], water: "mid" },
+  // over the roofs of a town: the tops of the houses beyond a low rail, the towers far off
+  roofs: { sky: [["cloud", 3], ["birds", 2], ["none", 1]], far: [["skyline", 4], ["tower", 2]], mid: [["building", 6], ["none", 1]], near: [["fence", 6], ["pole", 1]], front: [["none", 1]], traffic: 0, pool: [["car", 1]] },
   sky: { sky: [["cloud", 5]], far: [["fields", 1]], mid: [["cloud", 3], ["none", 2]], near: [["cloud", 2], ["none", 3]], front: [["none", 1]], traffic: 0.05, pool: [["plane", 1]] },
 };
 /** regions whose parts are seen through a gate, a culvert or a bridge where they meet the next */
@@ -203,6 +210,8 @@ export type TravelItem = {
   /** the absolute cell index: a stable key, the same item frame after frame */
   i: number;
   region: Region;
+  /** the ground it stands on is this much lower than ours, px: houses seen from a roof */
+  sink?: number;
   /** the item stands at a join between two regions */
   join?: boolean;
 };
@@ -289,8 +298,8 @@ export function travelAt(tr: Travel, t: number, durSec: number, seed: number): T
       if (sx < -L.cell - 260 || sx > W + L.cell + 260) continue;
       const v = rand(seed, `tr.${name}.${i}.v`);
       const s = name === "far" ? 0.85 + v * 0.4 : name === "mid" ? 0.8 + v * 0.35 : name === "near" ? 0.9 + v * 0.25 : name === "front" ? 1.6 + v * 0.6 : 0.7 + v * 0.6;
-      const y = name === "sky" ? 140 + rand(seed, `tr.sky.${i}.y`) * 640 : L.y + (name === "mid" ? (rand(seed, `tr.mid.${i}.y`) - 0.5) * 30 : 0);
-      items.push({ layer: name, kind, x: tr.dir === 1 ? sx : W - sx, y, s, v, i, region, ...(join ? { join } : {}) });
+      const y = name === "sky" ? 140 + rand(seed, `tr.sky.${i}.y`) * 640 : L.y + (name === "mid" ? (rand(seed, `tr.mid.${i}.y`) - 0.5) * 30 : 0), sink = region === "roofs" && name === "mid" ? 190 : 0;
+      items.push({ layer: name, kind, x: tr.dir === 1 ? sx : W - sx, y, s, v, i, region, ...(sink ? { sink } : {}), ...(join ? { join } : {}) });
     }
   }
   const others = otherVehicles(tr, tt, dur, seed, dist);

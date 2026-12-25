@@ -485,7 +485,7 @@ function Sky({ P, uid, night, light, overcast }: { P: Pal; uid: string; night: b
 export const roadPalette = (light: TravelLight): Record<string, string> => PAL[light] ?? PAL.day;
 export const roadsideArt = (it: TravelItem, light: TravelLight, look: TravelLook, sec: number): React.ReactNode => drawItem(it, ctxFor(PAL[light] ?? PAL.day, look, it.layer, sec, light === "night"));
 
-function BedBand({ bed, now, k, dir }: { bed: Bed; now: TravelNow; k: Ctx; dir: 1 | -1 }) {
+function BedBand({ bed, now, k, dir, roof }: { bed: Bed; now: TravelNow; k: Ctx; dir: 1 | -1; roof?: boolean }) {
   const per = BED_PERIOD[bed], ph = bedPhase(now, bed) * dir;
   const reps = Math.ceil(W / per) + 2;
   const xs = [...Array(reps)].map((_, j) => j * per - ph - per);
@@ -510,6 +510,15 @@ function BedBand({ bed, now, k, dir }: { bed: Bed; now: TravelNow; k: Ctx; dir: 
   if (bed === "air") return null;
   // road or path: verge, tarmac or dirt with scrolling marks, the near shoulder with pebbles
   const top = LAYERS.bed.y, road = bed === "road";
+  // a flat roof: a low wall at its edge, bare slabs with their joints going by, nothing that grows
+  if (roof) { const slab = mix(P.wall, "#8b8d94", 0.45), joint = mix(slab, "#000000", 0.22), wall = mix(slab, "#ffffff", 0.22), wide = per * 2; return (
+    <g>
+      <rect x={0} y={top - 34} width={W} height={H - top + 34} fill={k.c(slab)} />
+      <rect x={0} y={top - 74} width={W} height={56} fill={k.c(wall)} /><path d={`M0 ${top - 74} H${W} M0 ${top - 18} H${W}`} stroke={k.c(joint)} strokeWidth={6} />
+      {[GROUND_Y - 40, GROUND_Y + 90, GROUND_Y + 300].map((y) => <path key={y} d={`M0 ${y} H${W}`} stroke={k.c(joint)} strokeWidth={5} opacity={0.7} />)}
+      {[...Array(Math.ceil(W / wide) + 3)].map((_, j) => { const x = (j - 1) * wide - (((now.offset.bed % wide) + wide) % wide) * dir; return <path key={j} d={`M${x + 70} ${top - 18} L${x} ${GROUND_Y + 90} L${x - 120} ${H}`} stroke={k.c(joint)} strokeWidth={5} fill="none" opacity={0.7} />; })}
+    </g>
+  ); }
   return (
     <g>
       <rect x={0} y={LAYERS.mid.y - 10} width={W} height={top - LAYERS.mid.y + 20} fill={k.c(P.verge)} />
@@ -531,7 +540,7 @@ export const TravelWorld: React.FC<TravelProps & { part?: "back" | "front" | "al
   const now = travelAt(travel, t, durSec, seed);
   const P = PAL[travel.light] ?? PAL.day, night = travel.light === "night", sec = t * durSec;
   const k = (layer: LayerName) => ctxFor(P, look, layer, sec, night);
-  const at = (it: TravelItem) => `translate(${it.x.toFixed(1)} ${it.y.toFixed(1)}) scale(${it.s.toFixed(3)})`;
+  const at = (it: TravelItem) => `translate(${it.x.toFixed(1)} ${(it.y + (it.sink ?? 0)).toFixed(1)}) scale(${it.s.toFixed(3)})`;
   const items = (layer: LayerName) => now.items.filter((it) => it.layer === layer);
   const fast = now.speed * LAYERS.front.factor > 1400;
   const blurId = `${uid}trblur`;
@@ -557,7 +566,7 @@ export const TravelWorld: React.FC<TravelProps & { part?: "back" | "front" | "al
       {/* a region with water in the middle distance (a river, the sea) draws its band cell by cell, so it ends where the region does */}
       <MidWater now={now} k={km} travel={travel} durSec={durSec} />
       {items("mid").map((it) => <g key={`m${it.i}`} transform={at(it)}>{drawItem(it, km)}</g>)}
-      <BedBand bed={now.bed} now={now} k={kn} dir={travel.dir} />
+      <BedBand bed={now.bed} now={now} k={kn} dir={travel.dir} roof={travel.through[0] === "roofs"} />
       {poles.slice(1).map((b, j) => { const a = poles[j]; const y = (p: TravelItem) => p.y - 548 * p.s; return <path key={`w${b.i}`} d={`M${a.x} ${y(a)} Q${(a.x + b.x) / 2} ${(y(a) + y(b)) / 2 + 40} ${b.x} ${y(b)} M${a.x} ${y(a) + 10} Q${(a.x + b.x) / 2} ${(y(a) + y(b)) / 2 + 52} ${b.x} ${y(b) + 10}`} fill="none" stroke={look.ink} strokeWidth={2} opacity={0.7} />; })}
       {items("near").map((it) => <g key={`n${it.i}`} transform={`translate(${it.x.toFixed(1)} ${(now.bed === "water" ? FLOOR + 160 : it.y).toFixed(1)}) scale(${it.s.toFixed(3)})`}>{drawItem(it, kn)}</g>)}
       {now.others.map((o) => <OtherOne key={`o${o.k}`} o={o} k={kn} turn={now.dist} />)}
