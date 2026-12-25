@@ -113,7 +113,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
     if (id === "away") return w(620, -430);
     const l = ctx.loose.find((q) => q.id === id);
     // (a tool goes into the mouth of a pot, not into its side)
-    if (l && me.held && me.held !== id && TOOL.test(me.held) && VESSEL.test(id)) return { x: l.x, y: l.y - l.lift - Math.max(36, Math.min(l.back ? 420 : 260, ctx.thingTall(id) * (l.stands ? 420 : 540)) * 0.85) };
+    if (l && me.held && me.held !== id && TOOL.test(me.held) && VESSEL.test(id)) return { x: l.x, y: l.y - l.lift - Math.max(36, Math.min(l.back ? 420 : 260, ctx.thingTall(id) * (l.stands ? 420 : 540)) * 0.62) }; // (the tip is inside, not at the rim: the hand stays before the chest)
     if (l) return { x: l.x, y: l.lift > 300 && ctx.thingTall(l.id) > 0.5 && !me.thingPx ? Math.max(l.y - l.lift - 36, partPoint(me, "shoulder").y - 60 * me.scale) : l.y - l.lift - 36 };
     const holder = [...now.values()].find((a) => a.held === id), lain = holder?.who === me.who ? ctx.lain?.get(id) : undefined;
     if (lain) return lain;

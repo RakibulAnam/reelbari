@@ -1,3 +1,4 @@
+import { FORMS } from "./forms";
 import { isMountPart, mountOf } from "./mount";
 import { z } from "zod";
 import type { SetPlan } from "../../remotion/stage/catalog";
@@ -192,6 +193,10 @@ export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: Pla
 /** the stage is about 320 cm wide in the builds' own centimetres, and the engine keeps 11 cm between pieces */
 const STAGE_CM = 320, GAP_CM = 11;
 const SLOT_X: Record<Slot, number> = { left: 20, center: 50, right: 80 };
+/** a plain known form (forms.ts) is itself, also when somebody designed a picture of it: its surface and its opening are known */
+const plain = (b: BuiltPiece) => !!b.build && FORMS.some((f) => f.what === b.build!.what);
+/** this seat belongs to that table: made for it, or the only seat beside the only table */
+export const chairOf = (seat: string, table: string, all: readonly string[]): boolean => seat !== table && (new RegExp(`^${table}-?chair2?$`).test(seat) || all.length === 2 && /(?:chair|stool)$/.test(seat) && /(?:table|desk)$/.test(table));
 /** a kit piece's width on the same scale (catalog.ts draws 3.3 px per cm) */
 const widthOf = (b: BuiltPiece) => b.build?.size[0] ?? (b.kit ? 150 : 75);
 /** a build made narrower (x only: heights, and so where people sit, stay true) */
@@ -265,15 +270,18 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
   const xOf = new Map<string, number>();
   floor.forEach((k, i) => xOf.set(k.b.order.id, crowded ? Math.round(((i + 0.5) / floor.length) * 100) : SLOT_X[k.slot]));
   for (const k of keep) if (hung(k.b)) xOf.set(k.b.order.id, SLOT_X[k.slot]);
+  // (the chair somebody sits on at a table stands at that table, not across the room)
+  if (floor.length < 4) for (const k of floor) { const t = floor.find((q) => q !== k && chairOf(k.b.order.id, q.b.order.id, floor.map((x) => x.b.order.id))); if (!t) continue; const two = floor.filter((q) => chairOf(q.b.order.id, t.b.order.id, floor.map((x) => x.b.order.id))).length > 1; /* (hands meet over it) */ if (two && t.b.build && widthOf(t.b) > 84) t.b = { ...t.b, build: narrowed(t.b.build, 84 / widthOf(t.b)) }; const wide = widthOf(t.b), own = k.b.build ? widthOf(k.b) : 56, right = two ? /2$/.test(k.b.order.id) : xOf.get(k.b.order.id)! >= xOf.get(t.b.order.id)!, all = two ? 50 : floor.length === 2 ? 50 - ((right ? 1 : -1) * own * 50) / STAGE_CM : xOf.get(t.b.order.id)!; xOf.set(t.b.order.id, Math.round(all)); xOf.set(k.b.order.id, Math.round(Math.max(10, Math.min(90, all + ((right ? 1 : -1) * (wide + own) * 50) / STAGE_CM)))); }
+  keep = keep.map((k) => floor.find((q) => q.b.order.id === k.b.order.id) ?? k);
   const { light } = lightFor(place, scenes, built);
   const surf = look.places[pi] ?? look.places[0] ?? { wall: "#bfe0d2", floor: "#b9644c" };
   const pieces = keep.map(({ b }) => {
     const x = xOf.get(b.order.id) ?? 50;
-    if (things.has(b.order.id)) return { id: b.order.id, kind: "thing", thing: things.get(b.order.id), x };
+    if (things.has(b.order.id) && !plain(b)) return { id: b.order.id, kind: "thing", thing: things.get(b.order.id), x };
     if (b.kit) return { id: b.order.id, kind: b.kit, x };
     return { id: b.order.id, kind: "built", build: b.order.id, x };
   });
   const must = floor.filter((k) => k.b.order.usedBy.length).map((k) => k.b.order.id);
   const plan = { place: place.indoor ? "room" : "outdoor", light, wall: surf.wall, floor: surf.floor, backdrop: place.indoor ? "none" : place.backdrop, pieces, recipe: placeRecipe, ...(must.length ? { must } : {}) } as SetPlan;
-  return { plan, builds: keep.flatMap((k) => (k.b.build && !things.has(k.b.order.id) ? [k.b.build] : [])), pieces: keep.map((k) => k.b) };
+  return { plan, builds: keep.flatMap((k) => (k.b.build && (!things.has(k.b.order.id) || plain(k.b)) ? [k.b.build] : [])), pieces: keep.map((k) => k.b) };
 }

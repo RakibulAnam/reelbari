@@ -20,7 +20,7 @@ export const DO = [/* going */ "go", "come", "leave", "run", "follow", "jump", "
   /* hands */ "reach", "touch", "take", "put", "give", "hold", "lift", "pull", "push", "carry", "throw", "catch", "kick", "hit", "bump", "drop", "open", "close",
   "wear", "takeoff", "wipe", "blow", "cut", "write", "read", "cook", "work", "play", "eat", "drink", "call", "hug",
   /* games */ "shoot", "dribble", /* face */ "laugh", "cry", "shout", "other"] as const;
-export const FEEL = ["calm", "happy", "laugh", "sad", "cry", "angry", "afraid", "shock", "worried", "tired", "proud", "shy", "love"] as const;
+export const FEEL = ["calm", "happy", "laugh", "sad", "cry", "angry", "afraid", "shock", "worried", "tired", "proud", "shy", "love", "relief", "disgust", "mischief", "shame"] as const;
 export const WORLD = ["calm", "rain", "storm", "fog", "snow", "wind", "flood", "fire", "smoke", "quake", "dark", "light", "burst", "crowd"] as const;
 export type Pose = (typeof POSE)[number];
 export type Rel = (typeof REL)[number];
@@ -45,7 +45,7 @@ export type Deed = {
   /** what it changes for others: a person's state, or where a thing is ("in mina hand", "on roof") */ then?: Record<string, Is | string>;
   key?: true; /** added by code */ made?: true;
 };
-export type Beat = { s: number; place: string; time?: string; deeds: Deed[]; feel?: Record<string, Feel>; world?: { what: World; how?: string; word?: string }[] };
+export type Beat = { s: number; place: string; time?: string; deeds: Deed[]; feel?: Record<string, Feel>; /** a feeling that begins at a word of the sentence, and towards whom or what */ turns?: { who: string; v: Feel; word: string; about?: string }[]; world?: { what: World; how?: string; word?: string }[] };
 export type Sentence = {
   n: number; text: string; /** cast id of whoever says it */ says?: string;
   /** a direction: nobody reads it aloud */ picture?: true;
@@ -53,7 +53,7 @@ export type Sentence = {
   scene: number; /** word numbers in that scene's voiceover, `to` included; -1 for a silent picture */ from: number; to: number;
 };
 export type RecPlace = { id: string; what: string; in: boolean; time?: string; has: string[] };
-export type RecCast = { id: string; what: string; n?: number; living?: true };
+export type RecCast = { id: string; what: string; n?: number; living?: true; sex?: "male" | "female"; age?: "child" | "young" | "adult" | "old" };
 export type Rec = {
   v: 1; by: "ai" | "rules" | "mixed"; sentences: Sentence[]; places: RecPlace[]; cast: RecCast[];
   start: Record<string, Is>; /** "in lucia hand", "on table" */ things: Record<string, string>; beats: Beat[];

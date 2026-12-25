@@ -1,3 +1,4 @@
+import { HALTS } from "../stage/vehicles";
 import type { SceneTimeline } from "../../../remotion/schema";
 import { gameDraws } from "../stage/contest";
 import type { Shot, Staging } from "../../../remotion/stage/types";
@@ -53,10 +54,10 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
   for (const c of rec.cast) {
     if (isMob(c.id, rec)) continue;
     // (whoever leaves has a while to get out; after that they are in no picture of the place, scene by scene)
-    for (const who of teamOf(c.id, rec) ?? [c.id]) for (const { a, b, v } of told.is[c.id] ?? []) { if (v.pose !== "gone") continue; const s0 = when(a), s1 = when(b); for (const [scene, all] of inScene) { const l = all.filter((x) => x.t > s0 + (s0 > 0.1 ? 1.6 : 0) && x.t < s1 - 0.4), there = l.filter((x) => { const q = find(x, who); return !!q && q.inside > 0.3 && !q.moving; }); if (there.length > 1 && there.length > l.length * 0.6) out.push({ code: "C12", t: there[0].t, who: [who], why: `${who} is gone and still in the picture`, scene, s: C.from(scene).s }); } }
+    for (const who of teamOf(c.id, rec) ?? [c.id]) for (const { a, b, v } of told.is[c.id] ?? []) { if (v.pose !== "gone") continue; const s0 = when(a), s1 = when(b); for (const [scene, all] of inScene) { /* (who does something is there while doing it, whatever they are before and after) */ const acts = told.deeds.filter((d) => d.who === c.id || d.to === c.id).map((d) => when(d.at)), l = all.filter((x) => x.t > s0 + (s0 > 0.1 ? 1.6 : 0) && x.t < s1 - 0.4 && !acts.some((q) => x.t > q - 2.2 && x.t < q + 3)), there = l.filter((x) => { const q = find(x, who); return !!q && q.inside > 0.3 && !q.moving; }); if (there.length > 1 && there.length > l.length * 0.6) out.push({ code: "C12", t: there[0].t, who: [who], why: `${who} is gone and still in the picture`, scene, s: C.from(scene).s }); } }
     for (const who of teamOf(c.id, rec) ?? [c.id]) for (const { a, b, v } of told.is[c.id] ?? []) {
       const s0 = when(a), s1 = when(b); if (s1 - s0 < 0.9 || v.pose === "fly") continue; const scene = C.at(a).scene, from = nowOf(told.is[c.id], { ...a, k: a.k - 0.01 }), l = lookAt(Math.min(s0 + /* (out from under something first, then up) */ (from?.rel === "under" ? 2.2 : 0.8), s1 - 0.1), scene), body = find(l, who); if (!l || l.t > s1) continue;
-      if (v.pose === "gone") continue;
+      if (v.pose === "gone" || /* (whoever drives up here sits on it from the first) */ v.pose === "stand" && !v.of && told.is[c.id].some((x) => x.a.s === a.s && x.a.k > a.k && /^(?:ride|sit)$/.test(x.v.pose) && told.deeds.some((d) => d.at.s === a.s && HALTS.test(d.how ?? "")))) continue;
       const settled = (inScene.get(scene) ?? []).filter((x) => x.t >= l.t && x.t <= Math.min(Math.max(l.t + 0.01, s0 + (from?.pose === "hang" ? 2.5 : /* (up on something takes a walk and a climb) */ v.of && /^(?:on|in)$/.test(`${v.rel}`) ? 2.9 : 1.9)), s1 - 0.05)).flatMap((x) => find(x, who) ?? []); if (body && ![body, ...settled].some((x) => LIKE[v.pose]?.test(x.pose) || /* (who stands on a ladder holds on to it) */ v.pose === "stand" && v.rel === "on" && x.pose === "climb")) out.push({ code: s0 > 0.1 && /hang|crawl|lie|ride/.test(body.pose) ? "C5" : "C2", t: l.t, who: [who], why: `${who} should ${v.pose}, the picture has ${body.pose}`, scene, s: a.s });
       if (!body && !seen.looks.some((x) => x.t >= s0 && x.t <= s1 && find(x, who))) out.push({ code: "C3", t: l.t, who: [who], why: `${who} should ${v.pose} here and is never seen`, scene, s: a.s });
     }

@@ -1,5 +1,8 @@
+import { isLowWall } from "./stage/supports";
+import { WATERY } from "./stage/spots";
+import { partOf } from "./relations";
 import { fliesByName } from "../../remotion/stage/airborne";
-import { CHASED, floodsIn, UPWARD } from "./rules";
+import { CHASED, floodsIn, SINKING, UPWARD } from "./rules";
 import { ANIMAL, GROUND, VEHICLE, wordAt } from "./repair";
 import { wordsOf } from "./sentences";
 import type { Deed, Feel, Hold, HoldAt, Is, Mark, Must, Rec, Rel, Span, Told, World } from "./types";
@@ -31,7 +34,7 @@ export function spotOf(text: string, cast: ReadonlySet<string>, known: readonly 
 }
 const LEVEL: [RegExp, number][] = [[/roof|over (?:the )?head|drown|chimney|submerg/, 3], [/window|chest|neck|waist|shoulder|deep(?! enough)/, 2], [/knee|thigh|hip/, 1], [/ankle|puddle|shallow/, 0.5]];
 export const levelOf = (what: World, how: string | undefined): number | undefined => (what === "flood" ? LEVEL.find(([r]) => r.test(how ?? ""))?.[1] ?? 1 : undefined);
-const GIVES = new Set(["take", "catch", "lift", "reach"]), KEEPS = new Set(["hold", "carry", "play", "read", "eat", "drink", "write", "call", "work", "cook", "dribble", "lift", "other", "wave", "point"]);
+const GIVES = new Set(["take", "catch", "lift", "reach"]), KEEPS = new Set(["hold", "carry", "play", "read", "eat", "drink", "write", "call", "work", "cook", "dribble", "lift", "other", "wave", "point", "cut", "wipe", "wash", "stir", "draw", "paint", "sew", "mix", "dig", "open", "press", "tap", "touch", "break", "build", "fix"]);
 
 const BANK = /\b(?:bank|shore|side|beach|ghat)$/;
 /** a following that is no chase */
@@ -61,12 +64,28 @@ const AFLOAT_OR_ALOFT = /\b(?:boat|canoe|dinghy|raft|ship|ferry|launch|rocket|pl
  * somewhere before it fell. Both go into the record itself, so that casting, stage and check know the same.
  */
 export function known(rec: Rec): Rec {
+  /* (a model that names every weather and disaster there is has copied the list, not read the story) */ const flat = rec.beats.some((b) => (b.world?.length ?? 0) > 5) ? { ...rec, beats: rec.beats.map((b) => ((b.world?.length ?? 0) > 5 ? { ...b, world: undefined } : b)) } : rec; rec = flat;
   const cast = new Set(rec.cast.map((c) => c.id)), aboard = (id: string) => [...Object.values(rec.start), ...rec.beats.flatMap((b) => b.deeds.flatMap((d) => [d.end, ...Object.values(d.then ?? {})]))].some((v) => typeof v === "object" && v?.of === id && /^(?:on|in)$/.test(v.rel ?? "")), seen = new Set<string>(); let out = rec;
+  // (a deed that is a way of resting ends in it, on what it is done to: "sleeps on a bench", "crows sit on a wire")
+  { const rests = (d: Deed): Is | undefined => { const e = d.end; if (!e || !/^(?:lie|sit)$/.test(d.do) || !/^(?:lie|sit)$/.test(e.pose) || /\b(?:up|awake|wakes?)\b/.test(d.how ?? "")) return undefined; const on = !e.of && d.to && !cast.has(d.to) && !GROUND.test(d.to) ? { rel: "on" as const, of: d.to } : {}; return e.pose === d.do && !on.of ? undefined : { ...e, pose: d.do as Is["pose"], ...on }; };
+    for (const [n, b] of out.beats.entries()) for (const d of b.deeds) { const is = rests(d); if (!is) continue; const s0 = out.start[d.who], opens = !n && b.deeds.find((q) => q.who === d.who) === d && s0?.pose === is.pose && !s0.of; out = { ...out, start: opens ? { ...out.start, [d.who]: is } : out.start, beats: out.beats.map((q) => ({ ...q, deeds: q.deeds.map((x) => (x === d ? { ...x, end: is } : x)) })) }; } }
+  // (who swings on a rope hangs on it)
+  for (const b of out.beats) for (const d of b.deeds) if (cast.has(d.who) && d.end && !(d.end.pose === "hang" && d.end.rel === "on") && /\bsw[iu]ng/.test(`${d.how ?? ""} ${d.word ?? ""}`) && !/\b(?:arm|leg|bat|axe|hammer|bag|sword)/.test(d.how ?? "")) { const rope = [d.to, d.with].find((x) => /(?:^|-)(?:rope|vine)$/.test(x ?? "")); if (rope) out = { ...out, beats: out.beats.map((q) => ({ ...q, deeds: q.deeds.map((x) => (x.who === d.who && x.word === d.word && x.do === d.do ? { ...x, end: { pose: "hang" as const, rel: "on" as const, of: rope } } : x)) })) }; }
+  // (who hangs on it in their very first deed hung there before it, and a bird that is sent to a roof or a bough sits down on it)
+  for (const c of rec.cast) { const mine = out.beats.flatMap((q) => q.deeds.filter((x) => x.who === c.id)), last = mine.at(-1), first = mine[0]; if (first?.end?.pose === "hang" && out.start[c.id]?.pose === "gone") out = { ...out, start: { ...out.start, [c.id]: first.end } };
+    if (last?.to && last.end?.pose === "fly" && ANIMAL.test(c.id.replace(/-/g, " ")) && /(?:^|-)(?:roof|branch|bough|wire|ledge|sill|fence|chimney|pole)$/.test(last.to)) { const is: Is = { pose: "sit", rel: "on", of: last.to }; out = { ...out, beats: out.beats.map((q) => ({ ...q, deeds: q.deeds.map((x) => (x === last ? { ...x, end: is } : x)) })) }; } }
+  // (who falls into deep water is in it, and who sinks is under it: nobody lies or stands on the sea)
+  for (const [n, b] of out.beats.entries()) { const p = rec.places.find((q) => q.id === b.place); if (!p || p.in) continue; const open = /\b(?:sea|ocean|river|lake|pond)\b/.test(p.what); for (const d of b.deeds) { if (!cast.has(d.who) || !d.end) continue; const sinks = SINKING.test(`${d.word}`) || /\bs[iau]nk/.test(d.how ?? ""), falls = (/^(?:fall|slip|jump)$/.test(d.do) || /* (lets go of the rope over the water) */ d.do === "drop" && /(?:^|-)(?:rope|vine)$/.test(d.with ?? "")) && !!d.to && WATERY.test(d.to), was = d.end; if (!(sinks && open) && !falls || /^(?:swim|float)$/.test(was.pose) || was.pose === "gone" && (d.do !== "jump" || !b.deeds.includes(d) || n < out.beats.length - 1)) continue; const is: Is = { pose: "swim", ...(sinks ? { rel: "under" as const, of: p.has.find((h) => WATERY.test(h)) ?? (d.to && WATERY.test(d.to) ? d.to : p.id) } : {}) }; out = { ...out, beats: out.beats.map((q, k) => (k !== n ? q : { ...q, deeds: q.deeds.map((x) => (x.who === d.who && x.do === d.do && x.word === d.word ? { ...x, end: is } : x)) })) }; } }
+  // (who peeks over a wall has it before them)
+  const over = (d: Deed) => d.do !== "jump" && d.do !== "climb" && !!d.to && isLowWall(d.to) && /\b(?:peek|peep|peer|look|lean|gaz|star)\w*\b.*\bover\b/.test(d.how ?? "") && d.end?.pose === "stand" && /^(?:at|beside|undefined)$/.test(`${d.end.rel}`);
+  for (const b of rec.beats) for (const d of b.deeds) if (over(d)) { const is: Is = { pose: "stand", rel: "behind", of: d.to! }, s0 = out.start[d.who], first = rec.beats.flatMap((q) => q.deeds).find((q) => q.who === d.who) === d; out = { ...out, start: first && s0?.pose === "stand" ? { ...out.start, [d.who]: is } : out.start, beats: out.beats.map((q) => ({ ...q, deeds: q.deeds.map((x) => (x === d ? { ...x, end: is, ...(x.then?.[d.who] ? { then: { ...x.then, [d.who]: is } } : {}) } : x)) })) }; }
+  // (who only swims in this story is in the water from the first moment)
+  for (const c of rec.cast) { const mine = rec.beats.flatMap((q) => q.deeds.filter((x) => x.who === c.id)), s0 = out.start[c.id]; if (mine.length === 1 && mine[0].do === "swim" && s0?.pose === "stand" && !s0.of && mine[0].end?.pose === "swim") out = { ...out, start: { ...out.start, [c.id]: mine[0].end } }; }
   for (const b of rec.beats) for (const d of b.deeds) {
     const id = d.who, w = id.replace(/-/g, " "); if (cast.has(id) || seen.has(id)) continue; seen.add(id);
     if (/^(?:go|run|ride|drive|come|leave|turn|follow)$/.test(d.do) && VEHICLE.test(w) && !AFLOAT_OR_ALOFT.test(w) && !ANIMAL.test(w) && !aboard(id)) {
       const who = `${id}-driver`, ride = { pose: "ride" as const, rel: "on" as const, of: id }, at = b.place;
-      out = { ...out, cast: [...out.cast, { id: who, what: `who drives the ${w}` }], start: { ...Object.fromEntries(Object.entries(out.start).filter(([k]) => k !== id)), [who]: ride }, places: out.places.map((p) => (p.id === at && !p.has.includes(id) ? { ...p, has: [...p.has, id] } : p)), beats: out.beats.map((q) => ({ ...q, deeds: q.deeds.map((x) => (x.who !== id ? x : { ...x, who, do: /^(?:go|run|ride|drive|come|turn|follow)$/.test(x.do) ? ("ride" as const) : x.do, with: id, ...(x.to && !cast.has(x.to) ? { to: undefined } : {}), end: x.do === "leave" ? { pose: "gone" as const } : ride })) })) };
+      out = { ...out, cast: [...out.cast, { id: who, what: `who drives the ${w}` }], start: { ...Object.fromEntries(Object.entries(out.start).filter(([k]) => k !== id)), [who]: /* (what drives up in a later place is not there from the first picture) */ at === rec.beats[0]?.place ? ride : { pose: "gone" as const } }, places: out.places.map((p) => (p.id === at && !p.has.includes(id) ? { ...p, has: [...p.has, id] } : p)), beats: out.beats.map((q) => ({ ...q, deeds: q.deeds.map((x) => (x.who !== id ? x : { ...x, who, do: /^(?:go|run|ride|drive|come|turn|follow)$/.test(x.do) ? ("ride" as const) : x.do, with: id, ...(x.to && !cast.has(x.to) ? { to: undefined } : {}), end: x.do === "leave" ? { pose: "gone" as const } : ride })) })) };
     } else if (d.do === "fall" && id in out.things && (!d.to || GROUND.test(d.to) || d.to === b.place) && /^(?:in place$|(?:lying )?(?:on|in) (?:the )?(?:ground|floor|grass|road|street|yard|garden|field|water|[\w-]+-surface)\b)/.test(out.things[id])) {
       const up = rec.places.find((p) => p.id === b.place)?.has.find((h) => h !== id && ABOVE.test(h)); if (up) out = { ...out, things: { ...out.things, [id]: `on ${up}` } };
     }
@@ -88,7 +107,7 @@ export function play(rec0: Rec): Told {
   // things
   const heldNow = new Map<string, Span<Hold>>();
   const drop = (thing: string, a: Mark) => { const h = heldNow.get(thing); if (h) { if (before(h.a, a)) h.b = a; else holds.splice(holds.indexOf(h), 1); heldNow.delete(thing); } const l = lies[thing]?.[lies[thing].length - 1]; if (l && !before(l.b, last)) { if (before(l.a, a)) l.b = a; else { lies[thing].pop(); /* (nobody downstream meets a thing with no place in its list) */ if (!lies[thing].length) delete lies[thing]; } } };
-  const hold = (thing: string, who: string, at: HoldAt, a: Mark) => { if (/^(?:river-?|pond-?|sea-?)?water$/.test(thing)) return; /* (water runs through the fingers: it is held in a cup) */ const h = heldNow.get(thing); if (h?.v.who === who && h.v.at === at) return; drop(thing, a); const s = { a, b: last, v: { thing, who, at } }; holds.push(s); heldNow.set(thing, s); };
+  const hold = (thing: string, who: string, at: HoldAt, a: Mark) => { if (/^(?:river-?|pond-?|sea-?)?water$/.test(thing) || partOf(thing, rec)) return; /* (water runs through the fingers: it is held in a cup) */ const h = heldNow.get(thing); if (h?.v.who === who && h.v.at === at) return; drop(thing, a); const s = { a, b: last, v: { thing, who, at } }; holds.push(s); heldNow.set(thing, s); };
   const lie = (thing: string, rel: Rel, of0: string, a: Mark) => { const of = /-(?:floor|ground|pavement|grass)$/.test(of0) ? "ground" : of0; drop(thing, a); (lies[thing] ??= []).push({ a, b: last, v: { rel, of } }); };
   const zero: Mark = { s: 1, k: 0 }, firstPlace = rec.beats[0]?.place ?? rec.places[0].id;
   for (const [id, s] of Object.entries(rec.things)) { if (cast.has(id)) continue; const q = spotOf(s, cast, names.filter((n) => n !== id)); if (q.hold) hold(id, q.hold.who, q.hold.at, zero); else if (q.lie) lie(id, q.lie.rel, q.lie.of, zero); }
@@ -107,10 +126,12 @@ export function play(rec0: Rec): Told {
     let k0 = -1;
     // a jump is over with its sentence: nobody stays up in the air through the next line
     for (const w of cast) if (state(w).pose === "fly" && /* (what has wings stays up) */ !fliesByName({ id: w }) && deeds.filter((d) => d.who === w).pop()?.do === "jump" && deeds.filter((d) => d.who === w).pop()!.at.s < b.s) put(w, at0, { pose: "stand" }, state(w).place);
+    // (who runs after somebody has left the stairs they sat on, the tree they hid behind)
+    const off = (d: Deed): Is | undefined => { const v = state(d.who); return (/^(?:follow|run)$/.test(d.do) && d.to && d.to !== d.who && cast.has(d.to) || /^(?:run|go)$/.test(d.do) && !d.to && v.rel === "behind") && v.of && !cast.has(v.of) && /^(?:sit|stand|lie|kneel|crouch)$/.test(v.pose) && /^(?:on|behind|under|in)$/.test(`${v.rel}`) && !VEHICLE.test(v.of) && !/roof|deck/.test(v.of) ? { pose: "stand" } : undefined; };
     // whoever is followed goes on ahead, also when nothing more is said of them: nobody follows somebody who stands there
     const ahead = (d: Deed): Deed[] => ((d.do === "follow" || d.do === "run" && CHASED.test(d.word ?? "")) && d.to && d.to !== d.who && cast.has(d.to) && cast.has(d.who) && (state(d.to).pose === "stand" && !state(d.to).of || d.do === "run" && state(d.to).pose === "gone") && /* (to end beside them is to go up to them) */ d.end?.of !== d.to && !b.deeds.some((q) => q.who === d.to) && !deeds.some((q) => q.who === d.to) ? [{ who: d.to, do: CALMLY.test(d.how ?? "") ? "go" : "run", ...(d.word ? { word: d.word } : {}), made: true } as Deed] : []);
     for (const d0 of b.deeds.flatMap((d) => [...ahead(d), d])) {
-      const end0 = /* (up something they went: up that) */ d0.end?.pose === "climb" && !d0.end.of && d0.to && !cast.has(d0.to) ? { ...d0.end, rel: "on" as const, of: d0.to } : d0.end ?? (cast.has(d0.who) ? endOf(d0, state(d0.who), place?.has ?? []) : undefined), d = end0 ? { ...d0, end: end0 } : d0;
+      const end0 = /* (up something they went: up that) */ d0.end?.pose === "climb" && !d0.end.of && d0.to && !cast.has(d0.to) ? { ...d0.end, rel: "on" as const, of: d0.to } : d0.end ?? (cast.has(d0.who) ? endOf(d0, state(d0.who), place?.has ?? []) ?? off(d0) : undefined), d = end0 ? { ...d0, end: end0 } : d0;
       // R14: two deeds at one word come one after the other
       const w = Math.max(0, wordAt(s.text, d.word)) / n, together = deeds.length && deeds[deeds.length - 1].at.s === b.s && deeds[deeds.length - 1].who !== d.who && deeds[deeds.length - 1].do === d.do && Math.abs(deeds[deeds.length - 1].at.k - w) < 1e-6, k = together ? w : Math.min(0.97, Math.max(w, k0 + (d.made ? 0.02 : 0.07))), at: Mark = { s: b.s, k }; k0 = Math.max(k0, k); deeds.push({ ...d, ...(d.to && settle(cast, { pose: "stand", of: d.to }).of !== d.to ? { to: settle(cast, { pose: "stand", of: d.to }).of } : {}), n: deeds.length, at });
       const me = cast.has(d.who), was = me ? state(d.who) : undefined, changes = !!d.end && !!was && `${was.pose}|${was.rel}|${was.of}` !== `${d.end.pose}|${d.end.rel}|${d.end.of}`;
@@ -135,12 +156,16 @@ export function play(rec0: Rec): Told {
       }
       // both hands are needed for somebody: what was in them is laid down beside them until it is wanted again
       if (me && /^(?:pull|lift|carry|catch|hug)$/.test(d.do) && d.to && cast.has(d.to)) for (const [id, h] of [...heldNow]) if (h.v.who === d.who && /^hands?$/.test(h.v.at) && id !== d.with) lie(id, "beside", d.who, at);
-      for (const [x, v] of Object.entries(d.then ?? {})) if (!cast.has(x) && typeof v === "string") { const q = spotOf(v, cast, names.filter((n) => n !== x)); if (v === "gone") drop(x, at); else if (q.hold) hold(x, q.hold.who, q.hold.at, at); else if (q.lie) lie(x, q.lie.rel, q.lie.of, at); }
+      // (what is made out of something is in the hands instead of it)
+      const made = me && !!d.to && !!d.with && d.to !== d.with && rec.things[d.to] === "gone" && !(d.then && d.to in d.then); if (made) { drop(d.with!, at); hold(d.to!, d.who, "hands", at); }
+      for (const [x, v] of Object.entries(d.then ?? {})) if (!cast.has(x) && typeof v === "string" && !(made && x === d.with)) { const q = spotOf(v, cast, names.filter((n) => n !== x)); if (v === "gone") drop(x, at); else if (q.hold) hold(x, q.hold.who, q.hold.at, at); else if (q.lie) lie(x, q.lie.rel, q.lie.of, at); }
       if (!me && d.end?.of && isThing(d.who)) lie(d.who, d.end.rel ?? "on", d.end.of, at); else if (!me && d.end?.pose === "gone") drop(d.who, at); else if (!me && isThing(d.who) && /^(?:fall|drop|slip)$/.test(d.do)) lie(d.who, "on", "ground", at);
       const others = [d.to, ...Object.keys(d.then ?? {})].filter((x): x is string => !!x && cast.has(x) && x !== d.who), things = [thing, ...(me ? [] : [d.who])].filter((x): x is string => !!x);
       if (d.key || changes || !d.made) see.push({ s: b.s, deed: deeds.length - 1, who: [...new Set([...(me ? [d.who] : []), ...others])], ...(things.length ? { things: [...new Set(things)] } : {}), what: [d.who, d.do === "other" ? d.how ?? d.do : d.do, d.to, d.with ? `with ${d.with}` : ""].filter(Boolean).join(" "), a: at, b: { s: b.s, k: Math.min(1, k + 0.45) }, strict: !!d.key });
     }
     for (const [w, f] of Object.entries(b.feel ?? {})) if (cast.has(w)) open((feel[w] ??= []), { s: b.s, k: b.deeds.find((d) => d.who === w && (d.do === "laugh" || d.do === "cry")) ? deeds.find((d) => d.at.s === b.s && d.who === w)?.at.k ?? 0 : 0 }, f as Feel);
+    // (a feeling that turns within the sentence: from its word on)
+    for (const t of (b.turns ?? []).map((t) => ({ ...t, k: Math.max(0, wordAt(rec.sentences[b.s - 1]?.text ?? "", t.word)) / Math.max(1, wordsOf(rec.sentences[b.s - 1]?.text ?? "").length) })).sort((x, y) => x.k - y.k)) if (cast.has(t.who)) open((feel[t.who] ??= []), { s: b.s, k: t.k }, t.v);
     if (s.says) see.push({ s: b.s, who: [s.says], what: `${s.says} says it`, a: at0, b: { s: b.s, k: 1 }, strict: true, says: true });
   });
   // what lies there is seen when its sentence is told: where its own word stands, else (nobody ever touches it) as the reel begins

@@ -1,3 +1,4 @@
+import { highest } from "./high";
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { OneWordCaption } from "../components/Overlays";
@@ -399,7 +400,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
               const on = g % 40 < 26 ? 1 : 0, j = Math.sin(g * 2.6) * on, cy = l0.y - l0.lift - (l0.lift > 4 ? 46 : 8), k = on ? 0.75 + 0.25 * Math.sin(g * 0.9) : 0.4;
               return <g key={l0.id}><g fill="#5fc8ff"><ellipse cx={l0.x} cy={cy} rx={150} ry={l0.lift > 4 ? 120 : 74} opacity={0.16 * k} /><ellipse cx={l0.x} cy={cy} rx={104} ry={l0.lift > 4 ? 84 : 48} opacity={0.24 * k} /></g>{resting({ ...l0, x: l0.x + j * 5, y: l0.y - Math.abs(j) * 5, rot: l0.rot + j * 5 })}
                 {on ? <g fill="none" stroke="#bfeaff" strokeWidth={5} strokeLinecap="round" opacity={0.9}>{[-1, 1].map((s) => [58, 80].map((r) => <path key={`${s}${r}`} d={`M${l0.x + s * r} ${cy - r * 0.42}Q${l0.x + s * r * 1.24} ${cy} ${l0.x + s * r} ${cy + r * 0.42}`} />))}</g> : null}</g>; };
-  const resting = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = muralPx(th, l0) ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : style.bare ? Math.min(l0.back ? 420 : 260, Math.max(84, (th.height ?? 0.3) * 400)) : Math.min(l0.back ? 420 : 260, Math.max(l0.wall ? 128 : 92, (th.height ?? 0.3) * (l0.stands ? 420 : 540))));
+  const resting = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = muralPx(th, l0) ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : style.bare ? Math.min(highest(th.height, !!l0.back), Math.max(84, (th.height ?? 0.3) * 400)) : Math.min(highest(th.height, !!l0.back), Math.max(l0.wall ? 128 : 92, (th.height ?? 0.3) * (l0.stands ? 420 : 540))));
               // a boat rides on a flood, its hull a little under
               const flood = boat && !l0.lift ? actorCut(p2.regions, { x: l0.x, y: l0.y, scale: 1.2 }, g) : null, l = flood ? { ...l0, lift: Math.max(0, l0.y - flood.lineY - 46), rot: l0.rot + Math.sin(g / 24) * 1.6 } : l0;
               const plan = propOf(th);

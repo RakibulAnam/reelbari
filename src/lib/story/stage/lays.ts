@@ -47,5 +47,6 @@ export function layFor(S: Scene, thing: string, rel: string, of: string): Omit<L
   if (on && base !== thing) { const { t: _t, ...l } = on; return /^(?:on|in)$/.test(rel) ? { ...l, thing, lift: Math.round((l.lift ?? 0) + tall(base!) * (rel === "in" ? 0.7 : 0.95)) } : { ...l, thing, dx: (l.dx ?? 0) + 110 }; }
   if (S.mem.cars.has(of)) { const x = S.x(of) ?? 0.6; return /^(?:on|in)$/.test(rel) ? { thing, at: at(x, BACK), lift: 150 } : { thing, at: at(rel === "under" ? x : freeFloor(S, x > 0 ? x - 0.9 : x + 0.9, ROW), rel === "under" ? BACK + 60 : ROW) }; }
   const man = S.isOne(of) ? S.mem.men.get(S.who(of)[0]) : undefined; if (man && man.loc.kind !== "off") return { thing, at: at(man.loc.x + (man.loc.x > 0.9 ? -0.36 : 0.36)) };
+  /* (what is as high as a house stands behind them all, to one side) */ if ((S.t.things?.find((x) => x.id === thing)?.height ?? 0) > 1.7) return { thing, at: at(0.75, 1390) };
   return GROUND.test(of) || !of ? { thing, at: at(freeFloor(S, 0.1, ROW)) } : { thing, at: at(freeFloor(S, 0.3, ROW)) };
 }

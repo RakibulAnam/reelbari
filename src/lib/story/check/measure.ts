@@ -11,9 +11,11 @@ import { standDepth, WALL_D, pieceDepth } from "../../../remotion/stage/lensfram
 import { roomAt, METRE, fromMetres } from "../../../remotion/stage/room";
 import { shotFrame, stood as standing } from "../../../remotion/stage/shotframe";
 import { playedDeeds, playedLook } from "../../../remotion/sports/seen";
-import { worldIn } from "../../../remotion/world";
+import { pathAt, worldIn } from "../../../remotion/world";
+import { machineOf } from "../../../remotion/world/kits";
 import "../../../remotion/stage/styles/index";
 import "../../studio/core";
+import { highest } from "../../../remotion/stage/high";
 import { carriedOut, depthIn, freeOf, patchesOf } from "./cover";
 import type { Do, Fault, Look, Pose, Rel, Seen, SeenBody, SeenDeed, SeenPic, World } from "../types";
 
@@ -202,7 +204,7 @@ function picsOf(q: Any, w: Any, u: number, stage: Any[], bodies: SeenBody[], lie
     const has = [typeof a.held === "string" ? a.held : null, a.grip?.k > 0.4 ? a.grip.what : null].filter((x): x is string => !!x); has.forEach((id, n) => { const h = b.hands[n % Math.max(1, b.hands.length)]; if (!h) return; const px = inHand(things.get(id)) * scale, [ax, ay] = aspect(id); const at = box(h[0] * W, h[1] * H + (px * ay) / 2, px * ax, px * ay); out.push({ id, name: name(id), box: at, how: "held", who: a.who, clear: clearOf(at, z, (x) => x === a.who), at: b.at, ...changed(id) }); });
   }
   for (const l of pl.act.loose ?? []) {
-    const p = q.toScreen({ x: l.x, y: l.y - (l.lift ?? 0) }, l.id), k = q.lens?.kAt ? q.lens.kAt(l, l.id) : q.v?.s ?? 1, th = things.get(l.id), px = (solid && inHand(th) < 130 ? inHand(th) : Math.min(l.back ? 420 : 260, Math.max(92, (th?.height ?? 0.3) * 540))) * k, [ax, ay] = aspect(l.id), turned = Math.abs(Math.sin(((l.rot ?? 0) * Math.PI) / 180)) > 0.7, at = box(p.x, p.y, px * (turned ? ay : ax), px * (turned ? ax : ay)), m = roomAt(l.x, l.y), z = cam ? project(cam, m).z : 0, under = lies.find((x) => !x.piece && x.thing.startsWith(l.id))?.of ?? "";
+    const p = q.toScreen({ x: l.x, y: l.y - (l.lift ?? 0) }, l.id), k = q.lens?.kAt ? q.lens.kAt(l, l.id) : q.v?.s ?? 1, th = things.get(l.id), px = (solid && inHand(th) < 130 ? inHand(th) : Math.min(highest(th?.height, !!l.back), Math.max(92, (th?.height ?? 0.3) * 540))) * k, [ax, ay] = aspect(l.id), turned = Math.abs(Math.sin(((l.rot ?? 0) * Math.PI) / 180)) > 0.7, at = box(p.x, p.y, px * (turned ? ay : ax), px * (turned ? ax : ay)), m = roomAt(l.x, l.y), z = cam ? project(cam, m).z : 0, under = lies.find((x) => !x.piece && x.thing.startsWith(l.id))?.of ?? "";
     out.push({ id: l.id, name: name(l.id), box: at, how: "loose", clear: clearOf(at, z, (x) => under.startsWith(x)), at: [m[0] / METRE, (l.lift ?? 0) / 357, (m[2] + 30) / METRE], ...changed(l.id) });
   }
   if (!pl.shot?.travel) for (const p of pl.layout.placed) {
@@ -210,7 +212,7 @@ function picsOf(q: Any, w: Any, u: number, stage: Any[], bodies: SeenBody[], lie
     out.push({ id: p.id, name: [p.id, p.kind, p.label, p.thing, th?.what, p.build?.name].filter(Boolean).join(" "), box: at, how: "piece", clear: clearOf(at, cam ? project(cam, g).z : 0, (x) => x === p.id), at: [g[0] / METRE, 0, (g[2] + 30) / METRE], ...(p.thing ? changed(p.thing) : {}) });
   }
   for (const b of bodies) if (b.thing) out.push({ id: b.who, name: b.name, box: b.box, how: "body", clear: b.clear ?? 1, at: b.at, ...changed(b.who) });
-  for (const m of w.assemblies ?? []) { const path: Any[] = (w.supports ?? []).filter((x: Any) => x.who === m.id).at(-1)?.path ?? [], at = path.filter((k) => k.t <= u).at(-1)?.at ?? path[0]?.at; if (!cam || !at) continue; const [L, T] = [m.size?.[0] > 0.3 ? m.size[0] : 2, m.size?.[1] > 0.3 ? m.size[1] : 1.5], pts = ([[-1, 0], [1, 0], [-1, 1], [1, 1]] as const).map(([s, h]) => project(cam, fromMetres([at[0] + (s * L) / 2, at[1] + T * h, at[2]]))); if (pts.some((p) => !(p.k > 0))) continue; const xs = pts.map((p) => p.x / W), ys = pts.map((p) => p.y / H); out.push({ id: String(m.id), name: `${m.id} ${m.kind ?? ""} ${m.what ?? ""}`, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], how: "machine", clear: 1, at }); }
+  for (const m of w.assemblies ?? []) { const path: Any[] = (w.supports ?? []).filter((x: Any) => x.who === m.id).at(-1)?.path ?? [], at = path.length ? pathAt(path, u) : undefined; if (!cam || !at) continue; const /* (as long and as high as it is drawn) */ own = m.size?.[0] > 0.3 ? m.size : machineOf(m).size, [L, T] = [own[0] > 0.3 ? own[0] : 2, own[1] > 0.3 ? own[1] : 1.5], pts = ([[-1, 0], [1, 0], [-1, 1], [1, 1]] as const).map(([s, h]) => project(cam, fromMetres([at[0] + (s * L) / 2, at[1] + T * h, at[2]]))); if (pts.some((p) => !(p.k > 0))) continue; const xs = pts.map((p) => p.x / W), ys = pts.map((p) => p.y / H); out.push({ id: String(m.id), name: `${m.id} ${m.kind ?? ""} ${m.what ?? ""}`, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], how: "machine", clear: 1, at }); }
   const tr = pl.shot?.travel; if (tr) for (const v of [tr, ...(tr.with ?? [])]) { const on = bodies.filter((b) => b.who === v.driver || v.riders?.includes(b.who)); if (!on.length || !v.carrier) continue; const l = Math.min(...on.map((b) => b.box[0])), r = Math.max(...on.map((b) => b.box[2])), t0 = Math.min(...on.map((b) => b.box[1])), d = Math.max(...on.map((b) => b.box[3])), wide = r - l; out.push({ id: String(v.id ?? v.carrier), name: `${v.id ?? ""} ${v.carrier} ${(v.what ?? "")}`, box: [l - wide * 0.6, (t0 + d) / 2, r + wide * 0.6, d + (d - t0) * 0.15], how: "machine", clear: 1, at: on[0].at }); }
   return out;
 }

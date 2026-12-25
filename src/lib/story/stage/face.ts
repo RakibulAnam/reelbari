@@ -7,9 +7,9 @@ import { groupOf, type Scene } from "./scene";
 import { isMob } from "./spots";
 import { busy, inHand, isBig } from "./tools";
 /** Mood and face from told.feel, and the drawn pose for a state with something done in it. */
-export const MOOD: Record<Feel, Mood> = { calm: "neutral", happy: "happy", laugh: "happy", sad: "sad", cry: "sad", angry: "angry", afraid: "nervous", shock: "shock", worried: "nervous", tired: "sleepy", proud: "happy", shy: "nervous", love: "happy" };
-/** feelings the record may come to tell as well (worlds/requests/writer.md): the stage knows them already */
-const MORE: Record<string, Mood> = { relief: "happy", disgust: "stern", mischief: "happy", shame: "nervous", joytears: "happy", yawn: "sleepy" };
+export const MOOD: Record<Feel, Mood> = { calm: "neutral", happy: "happy", laugh: "happy", sad: "sad", cry: "sad", angry: "angry", afraid: "nervous", shock: "shock", worried: "nervous", tired: "sleepy", proud: "happy", shy: "nervous", love: "happy", relief: "happy", disgust: "angry", mischief: "happy", shame: "sad" };
+/** what no record says by itself: read from a feeling and a deed together */
+const MORE: Record<string, Mood> = { joytears: "happy", yawn: "sleepy" };
 /** A cheap writer puts the finer part of a feeling into HOW something is done (its own few English words): "a sly grin", "face wrinkles up at the smell" */
 const HOW: [RegExp, string][] = [
   [/\byawn\w*\b/i, "yawn"], [/\b(?:sly|smirk\w*|mischiev\w*|naughty|impish|cheeky|giggl\w*)\b/i, "mischief"], [/\b(?:disgust\w*|revolt\w*|(?:nose|face)\s+(?:wrinkl|crinkl|scrunch|screw)\w*|wrinkl\w*\s+(?:\w+\s+)?(?:nose|face)|gag\w*|press\w*\s+(?:own\s+)?nose|hold\w*\s+(?:own\s+)?nose)\b/i, "disgust"],

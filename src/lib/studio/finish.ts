@@ -1,3 +1,5 @@
+import type { WorldScene } from "./worldwords";
+import type { Rec } from "../story/types";
 import type { SceneTimeline, TemplateId } from "../../remotion/schema";
 import { plainStaging } from "../../remotion/stage/direct";
 import type { Shot, Staging } from "../../remotion/stage/types";
@@ -24,10 +26,16 @@ import { applyWorld, type WorldAnswer } from "./worldwords";
 /** something a planner wants seen; it used to write camera keys for it */
 export type Hint = Omit<Moment, "id" | "heat" | "newPlace"> & { heat?: Moment["heat"] };
 
+/** The story's record says who climbs. Where nobody does, words about a wall ("rises from behind its edge") hang nobody on it. */
+const afoot = <L extends { scenes?: { world?: WorldScene }[] }>(led: L, t: SceneTimeline): L => {
+  const rec = t.story as Rec | undefined; if (!rec?.beats || rec.by === "rules" || !Array.isArray(led.scenes) || rec.beats.some((b) => b.deeds.some((d) => /^(?:climb|jump)$/.test(d.do) || [d.end, ...Object.values(d.then ?? {})].some((v) => typeof v === "object" && /^(?:climb|hang)$/.test(v.pose)))) || Object.values(rec.start).some((v) => /^(?:climb|hang)$/.test(v.pose))) return led;
+  const down = (l: WorldScene["start"]): WorldScene["start"] => Object.fromEntries(Object.entries(l).filter(([, v]) => v.move !== "climb"));
+  return { ...led, scenes: led.scenes.map((s) => (s.world && [s.world.start, s.world.end].some((l) => Object.keys(down(l)).length < Object.keys(l).length) ? { ...s, world: { ...s.world, start: down(s.world.start), end: down(s.world.end), ...(s.world.surface?.kind === "wall" ? { surface: undefined } : {}) } } : s)) };
+};
 /** The world block on every shot, and what cannot be shown, in words for the customer (they stand in `timeline.gaps` with do: "world"). */
 export function tellWorld(t: SceneTimeline, ai?: WorldAnswer): { timeline: SceneTimeline; gaps: string[] } {
   try {
-    const led = readLedger(t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(dryLand(aboard(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), t.staging as Staging, t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
+    const led = afoot(readLedger(t), t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(dryLand(aboard(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), t.staging as Staging, t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
     return { timeline: { ...t, staging, ...(said.length ? { gaps: [...(t.gaps ?? []), ...said] } : {}) } as SceneTimeline, gaps };
   } catch (e) { console.warn(`[studio] the world was left out: ${e instanceof Error ? e.message : e}`); return { timeline: t, gaps: [] }; }
 }

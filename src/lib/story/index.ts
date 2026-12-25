@@ -34,7 +34,7 @@ function peopled(rec: Rec, t: SceneTimeline): SceneTimeline {
   return { ...out, characters: (out.characters ?? []).map((c) => (had.has(c.id) ? c : { ...c, ...sexAge({ id: c.id, name: c.name, what: rec.cast.find((x) => x.id === c.id)?.what }, rec.sentences) })) };
 }
 /** a harbour quay has no walls and no ceiling, whatever the record says */
-const outdoors = <T extends { rec: Rec }>(f: T): T => { for (const p of f.rec.places) if (p.in && openAir(p.what || p.id)) p.in = false; return f; };
+const outdoors = <T extends { rec: Rec }>(f: T): T => { for (const p of f.rec.places) if (p.in && (openAir(p.what || p.id) || /* (a tree grows in no room) */ p.has.some((h) => /(?:^|-)(?:tree|palm|banyan)$/.test(h) && !/christmas|paper|toy/.test(h)))) p.in = false; return f; };
 /** written by the rules alone, without a model */
 export const byCode = (r: Rec): boolean => r.by === "rules";
 /** The record of this text, its reel cut where the record changes. Without a model the rules write it. The spoken words are the same before and after. */

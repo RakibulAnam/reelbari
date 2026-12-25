@@ -34,19 +34,13 @@ export function goings(told: Told, rec: Rec): Going[] {
     else if (d.do === "go" && (!d.to || place(d.to)) && !/* (who wades is in the water of this place, not on a road that runs past) */ depthIn(rec.places.find((p) => p.id === rec.beats.find((b) => b.s === d.at.s)?.place)?.what ?? "")) start({ by: "walk" });
     else if (/^(?:ride|drive|row)$/.test(d.do)) { const now = nowOf(told.is[d.who], d.at), on = now?.of ?? d.with; if (on && !one(on) && (aboard(now, on) || aboard(d.end, on))) start({ by: "ride", on }); }
   }
-  // a new pose, another place or being gone ends it as well; and whoever ran after somebody who is no longer there to run after
-  for (const g of out) for (const s of told.is[g.who] ?? []) { if (!before(g.a, s.a) || !before(s.a, g.b)) continue; if (g.by === "ride" ? aboard(s.v, g.on!) : /^(?:stand|fly)$/.test(s.v.pose) && !(s.v.rel === "on" || s.v.rel === "in" || s.v.rel === "under")) continue; if (g.by === "run" && s.v.pose === "stand" && place(s.v.of)) continue; g.b = s.a; delete g.open; break; }
+  /* a new pose, another place or being gone ends it as well; and whoever ran after somebody who is no longer there to run after */ for (const g of out) for (const s of told.is[g.who] ?? []) { if (!before(g.a, s.a) || !before(s.a, g.b)) continue; if (g.by === "ride" ? aboard(s.v, g.on!) : /^(?:stand|fly)$/.test(s.v.pose) && !(s.v.rel === "on" || s.v.rel === "in" || s.v.rel === "under")) continue; if (g.by === "run" && s.v.pose === "stand" && place(s.v.of)) continue; g.b = s.a; delete g.open; break; }
   for (const g of out) { const prey = g.after ? out.filter((q) => q.who === g.after && !before(g.a, q.a)).pop() : undefined; if (prey && before(prey.b, g.b)) { g.b = prey.b; delete g.open; } }
-  // (nobody gets off while it rolls: with the first who steps down it stands, till it is told to drive on)
-  for (const g of out) if (g.by === "ride") for (const c of rec.cast) for (const s of told.is[c.id] ?? []) if (c.id !== g.who && aboard(s.v, g.on!) && before(g.a, s.b) && before(s.b, g.b) && !aboard(nowOf(told.is[c.id], { s: s.b.s, k: s.b.k + 0.01 }), g.on!)) { g.b = s.b; delete g.open; }
-  // (nor does anybody get on: it has come alongside, and stands till it is told to go on)
-  for (const g of out) if (g.by === "ride") for (const c of rec.cast) for (const s of told.is[c.id] ?? []) if (c.id !== g.who && aboard(s.v, g.on!) && before(g.a, s.a) && before(s.a, g.b)) { g.b = { s: s.a.s, k: 0 }; delete g.open; }
-  // (over the gap and away: whoever ran after them stops at the edge)
-  for (const g of out) if (g.after) { const d = deeds.find((x) => x.who === g.after && x.do === "jump" && place(x.to) && before(g.a, x.at) && before(x.at, g.b) && !deeds.some((y) => y.who === g.who && y.do === "jump" && y.to === x.to && before(x.at, y.at))); if (d) { g.b = { s: d.at.s, k: Math.min(1, d.at.k + 0.5) }; delete g.open; } }
-  // (two who set out together on foot stop together)
-  for (const g of out) if (g.by === "walk" && g.open) { const q = out.find((x) => x !== g && x.by === "walk" && !x.open && x.a.s === g.a.s && before(g.a, x.b)); if (q) { g.b = q.b; delete g.open; } }
-  // (somebody alone who says something has stopped to say it; in a chase it is shouted running, and two on their way talk as they go)
-  for (const g of out) if (/* (or to listen to somebody who stands there) */ g.by !== "ride") for (const s of rec.sentences) if (s.says && rec.cast.some((c) => c.id === s.says) && s.n > g.a.s && s.n <= g.b.s && !out.some((q) => q !== g && q.by === g.by && !before(q.b, { s: s.n, k: 0 }) && q.a.s <= s.n)) { g.b = { s: s.n, k: 0 }; delete g.open; break; }
+  /* (nobody gets off while it rolls: with the first who steps down it stands, till it is told to drive on) */ for (const g of out) if (g.by === "ride") for (const c of rec.cast) for (const s of told.is[c.id] ?? []) if (c.id !== g.who && aboard(s.v, g.on!) && before(g.a, s.b) && before(s.b, g.b) && !aboard(nowOf(told.is[c.id], { s: s.b.s, k: s.b.k + 0.01 }), g.on!)) { g.b = s.b; delete g.open; }
+  /* (nor does anybody get on: it has come alongside, and stands till it is told to go on) */ for (const g of out) if (g.by === "ride") for (const c of rec.cast) for (const s of told.is[c.id] ?? []) if (c.id !== g.who && aboard(s.v, g.on!) && before(g.a, s.a) && before(s.a, g.b)) { g.b = { s: s.a.s, k: 0 }; delete g.open; }
+  /* (over the gap and away: whoever ran after them stops at the edge) */ for (const g of out) if (g.after) { const d = deeds.find((x) => x.who === g.after && x.do === "jump" && place(x.to) && before(g.a, x.at) && before(x.at, g.b) && !deeds.some((y) => y.who === g.who && y.do === "jump" && y.to === x.to && before(x.at, y.at))); if (d) { g.b = { s: d.at.s, k: Math.min(1, d.at.k + 0.5) }; delete g.open; } }
+  /* (two who set out together on foot stop together) */ for (const g of out) if (g.by === "walk" && g.open) { const q = out.find((x) => x !== g && x.by === "walk" && !x.open && x.a.s === g.a.s && before(g.a, x.b)); if (q) { g.b = q.b; delete g.open; } }
+  /* (somebody alone who says something has stopped to say it; in a chase it is shouted running, and two on their way talk as they go) */ for (const g of out) if (/* (or to listen to somebody who stands there) */ g.by !== "ride") for (const s of rec.sentences) if (s.says && rec.cast.some((c) => c.id === s.says) && s.n > g.a.s && s.n <= g.b.s && !out.some((q) => q !== g && q.by === g.by && !before(q.b, { s: s.n, k: 0 }) && q.a.s <= s.n)) { g.b = { s: s.n, k: 0 }; delete g.open; break; }
   return out.filter((g) => before(g.a, g.b));
 }
 
@@ -71,13 +65,12 @@ function travels(S: Scene, shot: Shot): Shot {
   if (S.low || shot.travel || shot.combat || shot.routine || shot.world?.arena) return shot; const { rec } = S.o, region = countryOf(rec, S.place); if (!region) return shot;
   const now = goings(S.told, rec).map((g) => ({ ...g, s0: S.at(g.a), s1: S.at(g.b) })).filter((g) => g.s0 <= S.sec * 0.8 && g.s1 > S.sec * 0.55 && nowOf(S.told.is[g.who], S.b)?.place === S.place); if (!now.some((g) => g.s0 <= S.sec * 0.4)) return shot;
   const by = now.some((g) => g.by === "ride") ? "ride" : now.some((g) => g.by === "run") ? "run" : "walk", go = now.filter((g) => g.by === by || by === "ride" && g.by === "run"), names = (id: string) => S.who(id), stop = Math.min(...go.map((g) => (g.s1 >= S.sec ? S.sec : g.s1))), mine = new Set(go.flatMap((g) => names(g.who)));
-  // (a walk ends where the text says what lies there: on a road that goes by nothing lies anywhere)
-  if (by === "walk" && S.told.see.some((m) => / lies$/.test(m.what) && S.C.at(m.a).scene === S.i)) return shot;
+  /* (a walk ends where the text says what lies there: on a road that goes by nothing lies anywhere) */ if (by === "walk" && S.told.see.some((m) => / lies$/.test(m.what) && S.C.at(m.a).scene === S.i)) return shot;
   // whoever does or says something here without going along keeps the picture where it is; so does a deed at a thing of the place
   const here = S.told.deeds.filter((d) => S.C.at(d.at).scene === S.i), sc = S.t.scenes[S.i], says = !sc.narrated && sc.speaker ? names(sc.speaker) : [], rider = (w: string) => by === "ride" && go.some((g) => g.on && aboard(nowOf(S.told.is[groupOf(w, rec)], S.a), g.on!));
   const person = (id: string | undefined) => !id || rec.cast.some((c) => c.id === id); if (here.some((d) => names(d.who).some((w) => !mine.has(w) && !rider(w)) || !person(d.to) && !!pieceAt(S.L, d.to!)) || says.some((w) => !mine.has(w) && !rider(w))) return shot;
   if (region === "roofs" && here.some((d) => /^(?:jump|climb|slip|fall)$/.test(d.do))) return shot;
-  if ([...mine].some((w) => (nowOf(S.told.is[groupOf(w, rec)], S.b)?.pose ?? "gone") === "gone" && stop >= S.sec)) return shot;
+  if ([...mine].some((w) => (nowOf(S.told.is[groupOf(w, rec)], S.b)?.pose ?? "gone") === "gone" && stop >= S.sec * 0.85)) return shot;
   return by === "ride" ? onWheels(S, shot, go, region, stop) : onFoot(S, shot, go, [...mine].filter((w) => !isMob(w, rec)), by, region, stop);
 }
 type Now = Going & { s0: number; s1: number };

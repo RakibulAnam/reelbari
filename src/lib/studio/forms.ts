@@ -25,6 +25,7 @@ export const FORMS: Form[] = [
   { what: "wooden post", is: /(?:^|-)(?:poles?|posts?|pillar|column|lamp-?post|sign-?post|stake)$/, use: "decor", size: [40, 236, 40], on: 236, hang: 214, parts: () => [cyl([0, 118, 20], [17, 236, 17], DARK, "wood"), cyl([0, 5, 20], [38, 10, 38], STONE), box([0, 216, 24], [40, 6, 6], WOOD, "wood")] },
   { what: "hook board on the wall", is: /(?:^|-)(?:hooks?|pegs?|hanger|coat-?rack|nail-on-wall)$/, use: "wall", size: [84, 26, 14], hangs: 152, hang: 158, parts: () => [box([0, 13, 3], [84, 18, 5], WOOD, "wood"), ...[-26, 0, 26].flatMap((x) => [box([x, 12, 9], [5, 5, 12], IRON, "metal"), box([x, 15, 13], [5, 12, 4], IRON, "metal")])] },
   { what: "line between two poles", is: /(?:^|-)(?:clothes-?line|washing-?line|line|wire)$/, use: "decor", size: [300, 184, 30], hang: 172, parts: () => [...[-144, 144].flatMap((x) => [cyl([x, 92, 15], [10, 184, 10], DARK, "wood"), cyl([x, 4, 15], [28, 8, 28], STONE)]), box([0, 173, 15], [290, 2.4, 2.4], "#e9e2d0")] },
+  { what: "wall shelf", is: /(?:^|-)shel(?:f|ves)$/, use: "wall", size: [150, 30, 26], hangs: 140, on: 168, parts: () => [box([0, 26, 12], [150, 5, 24], WOOD, "wood"), ...[-1, 1].map((x) => box([x * 56, 13, 8], [5, 24, 14], DARK, "wood"))] },
   { what: "window with a sill", is: /(?:^|-)(?:window|(?:window-?)?(?:sill|ledge))$/, use: "wall", size: [136, 134, 22], hangs: 84, on: 92, hang: 206, parts: () => [box([0, 70, 2], [112, 112, 3], "#8ecbe6", "glass"), ...[-1, 1].map((x) => box([x * 58, 70, 5], [10, 124, 8], "#efe7d6", "wood")), box([0, 129, 5], [126, 10, 8], "#efe7d6", "wood"), box([0, 70, 5], [6, 112, 5], "#efe7d6", "wood"), box([0, 78, 5], [112, 5, 5], "#efe7d6", "wood"), box([0, 4, 11], [136, 8, 22], "#dccfb6", "wood")] },
   { what: TALL_WALL, is: /^house-wall$/, use: "decor", size: [250, 232, 16], on: 150, hang: 158, parts: () => [box([0, 112, 7], [244, 224, 13], "#d9b48a"), box([0, 14, 8], [248, 28, 16], "#a5705a", "brick"), box([0, 228, 8], [250, 8, 16], "#8a5a44"), ...[[-70, 176], [40, 120], [-30, 70], [84, 62]].map(([x, y]) => box([x, y, 13.8], [34, 11, 1], "#c49a72"))] },
   { what: "wooden fence", is: /(?:^|-)(?:fence|railings?|rails?|hand-?rail|barrier|parapet|balustrade|banister)$/, use: "decor", size: [280, 104, 18], on: 104, hang: 98, parts: () => [...[-132, -66, 0, 66, 132].map((x) => box([x, 50, 8], [11, 100, 9], DARK, "wood")), ...[42, 72].map((y) => box([0, y, 13], [276, 9, 5], WOOD, "wood")), box([0, 101, 10], [280, 7, 14], "#c08a58", "wood")] },
@@ -49,8 +50,14 @@ export const FORM_PIECES: Record<string, (id: string) => Build> = Object.fromEnt
 
 /** px over the foot of the furniture line at which something is on, in or hung from a piece; undefined: it has no such place */
 export function heightOf(p: Placed, rel: "on" | "in" | "hang"): number | undefined {
-  const f = formOf(p); if (f && p.build) { const cm = f[rel] ?? f.on ?? f.hang; if (cm === undefined) return undefined; const g = frameOf(p.build); return Math.round(cm * (f.hangs ? CM : g.k) + g.d * g.ok * 0.5); }
+  const f = formOf(p); if (f && p.build) { const cm = f[rel] ?? f.on ?? f.hang; if (cm === undefined) return undefined; const g = frameOf(p.build); return Math.round(cm * (f.hangs ? CM : (g.k * p.build.size[1]) / f.size[1]) + g.d * g.ok * 0.5); }
   const t = topOf(p); return t ? Math.round(FLOOR + BASE - t.y) : undefined;
+}
+const WORKTOP = /(?:^|-)(?:tables?|desks?|counter(?:-?top)?|work-?(?:top|bench)|stoves?|cookers?|hearth|(?:potter'?s?-?|clay-?)?wheel|stand)$/;
+/** a surface somebody works at is no higher than the hip of the smallest of them (a table by the book reaches our big-headed people to the chin): lowered, never raised (for who sits on the ground at it, to their knees) */
+export function lowered(b: Build, smallest: number, ground = false): Build {
+  const max = (ground ? 24 : 58) * Math.max(0.72, Math.min(1, smallest / 0.92)), k = max / b.size[1]; if (k >= 0.97 || b.hangs !== undefined || /^(?:seat|bed|wall|vehicle|doorway)$/.test(b.use) || !WORKTOP.test(b.id) && !(FORMS.some((f) => f.what === b.what && f.on !== undefined && f.on === f.size[1] && WORKTOP.test(f.what.replace(/ /g, "-"))))) return b;
+  return { ...b, size: [b.size[0], max, b.size[2]], parts: b.parts.map((p) => ({ ...p, at: [p.at[0], p.at[1] * k, p.at[2]] as typeof p.at, size: (p.shape === "ball" || p.shape === "cyl" && p.tilt ? p.size : [p.size[0], p.size[1] * k, p.size[2]]) as typeof p.size })) };
 }
 export const SMALL_TABLE = "small square wooden table";
 /** that table, from code: high enough for somebody on all fours, narrow enough to stand beside a sofa */

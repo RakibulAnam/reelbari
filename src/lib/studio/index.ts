@@ -18,6 +18,8 @@ import { boards, KNOWN, pieceId, runsOf, seedBrief, settle, type Brief } from ".
 import { buildPiece, type BuiltPiece } from "./builds";
 import { cameraContext, plainCamera, wishReel } from "./camera";
 import type { Wish } from "../looks/direction/types";
+import { heightOf } from "../../remotion/stage/look";
+import { formFor, lowered } from "./forms";
 import { contestsOf } from "./contests";
 import { OWN_PIECES, TREE } from "../story/stage/needs";
 import { sized } from "../story/stage/props";
@@ -31,7 +33,7 @@ import { creaturesOutOfTheCast, designCast, livingThings, peopleOutOfTheThings, 
 import { designScreenKits, designScreens, needsScreen } from "./screens";
 import { clockIn, isDayInLife, kit5Budget, shotKit5 } from "./kit5";
 import { formatFor, formatNotes, formatSound, readFormatId, type FormatId } from "../formats";
-import { designSet, lightFor, planSet, repairPlacement } from "./sets";
+import { chairOf, designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { stageActs, type ToldStep } from "./acts";
 import { hash32 } from "../../remotion/stage/seed";
@@ -207,7 +209,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       .map((o) => ThingSchema.parse({ id: o.id, what: o.what, height: o.size === "small" ? 0.3 : 0.42, motion: "still", parts: [] }));
     // Phase 4: a small object the script names that the prop library has (a hurricane lantern, a kolshi, a tin trunk)
     // is a library thing, not a built piece: drawn from the prop system with its own seed, states and sockets
-    const fromLibrary = brief.places.flatMap((pl) => pl.pieces).filter((o, i, l) => o.use === "decor" && o.size !== "large" && l.findIndex((x) => x.id === o.id) === i)
+    const fromLibrary = brief.places.flatMap((pl) => pl.pieces).filter((o, i, l) => !(story && formFor(o.id)) /* (what is carried on or in it is known there: forms.ts) */ && o.use === "decor" && o.size !== "large" && l.findIndex((x) => x.id === o.id) === i)
       .filter((o) => !(story && OWN_PIECES[o.what]) && ![...(t0.things ?? []), ...held, ...knocked].some((x) => pieceId(x.id) === o.id) && !!libraryProp({ id: o.id, what: o.what }, true))
       .map((o) => ThingSchema.parse({ id: o.id, what: o.what, motion: "still", parts: [] }));
     // Phase 6: an animal the script puts in a place (a cow tied to the post, a cat on the wall) is a kit creature
@@ -219,7 +221,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     if (reel.pack || reel.region) sources.pack = "code";
     const t: SceneTimeline = extra.length ? { ...t0, things: [...(t0.things ?? []), ...extra] } : t0;
     // a designed thing placed in a set is found by its piece id (letters and digits only)
-    const thingOf = new Map((t.things ?? []).map((x) => [pieceId(x.id), x.id]));
+    const thingOf = new Map((t.things ?? []).filter((x) => !(story && formFor(x.id) && brief.places.some((pl) => pl.pieces.some((o) => o.id === pieceId(x.id))))) /* (a sink, a shelf is furniture) */.map((x) => [pieceId(x.id), x.id]));
     // what something is aimed at must be standing there: a target that is a designed thing is placed in its scene's set
     brief.scenes.forEach((sc, n) => (sc.happens ?? []).forEach((h) => {
       const id = h.to ? pieceId(h.to) : "", pl = brief.places[sc.place];
@@ -268,8 +270,11 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     });
     const plans: SetPlan[] = sets.map((s) => s.plan);
     // two pieces stand well apart: people go round them, under them and sit down on them
-    if (story) for (const p of plans) { const l = p.pieces.filter((q) => q.x !== undefined); if (l.length === 2) { l.sort((a, b) => a.x - b.x); l[0].x = 18; l[1].x = 80; } }
-    const builds: Build[] = [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, b])).values()];
+    if (story) for (const p of plans) { const l = p.pieces.filter((q) => q.x !== undefined); if (l.length === 2 && /* (a table and the chair that belongs to it stay together) */ !l.some((q) => l.some((o) => chairOf(q.id, o.id, l.map((x) => x.id))))) { l.sort((a, b) => a.x - b.x); l[0].x = 18; l[1].x = 80; } }
+    // (what hangs on the wall and is reached from a chair, a ladder, a bed hangs over it)
+    if (story) for (const b of story.rec.beats) for (const d of b.deeds) { const up = d.to ? pieceId(d.to) : "", on = d.end?.rel === "on" && d.end.of ? pieceId(d.end.of) : ""; for (const p of plans) { const a = p.pieces.find((q) => q.id === up), c = p.pieces.find((q) => q.id === on); if (a && c && a !== c && a.x !== undefined && c.x !== undefined && sets.some((q) => q.builds.some((x) => x.id === a.id && x.hangs !== undefined))) a.x = Math.max(20, Math.min(80, c.x + (c.x < 50 ? 14 : -14))); } }
+    const smallest = Math.min(1, ...cast.cast.characters.map((c) => heightOf(c)).filter((h) => h >= 0.55));
+    const builds: Build[] = [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, story ? lowered(b, smallest, Object.values(story.rec.start).some((q) => /^(?:sit|kneel|crouch)$/.test(q.pose ?? "") && !!q.of && pieceId(q.of) === b.id) && !sets.some((s) => s.plan.pieces.some((q) => /(?:chair|stool|bench|sofa)$/.test(q.id)))) : b])).values()];
     // a creature that acts beside people is kept near their size, so it never fills the frame or hides them
     // (a kit creature keeps its species' own size against people, a crow small and an elephant big, within reason)
     // (a living thing the writer already drew from parts, a crow on the fence, is still the creature kit's when the
