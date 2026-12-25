@@ -62,29 +62,33 @@ export function near(look: Look3, sf: ShotFrame): THREE.Object3D[] {
   POOL.uPool.value.set(mx, mz, reach, (room ? 8 : 16) - (lamp ? 3 * ease((t - lamp.t) / lamp.d) : 0)); POOL.uPoolK.value.set(k, low, 0.02 + d * 0.12 + (hour?.out ? 0.1 : 0), sf.p2.sec ?? 0);
   if (room && d < 0.45 && !hour!.out) POOL.uPane.value.set(0.42, 0, -26.2, 6.4);
   // ── the table turns under a lamp that stands still: the shadows go round it ──
-  const turn = own?.table?.find((q) => q.deg && t >= q.t && t <= q.t + q.d); if (turn && lampAt.key) { const key = lampAt.key, c = key.target.position, a = (turn.deg! * ease((t - turn.t) / turn.d) * Math.PI) / 180, x = key.position.x - c.x, z = key.position.z - c.z; key.position.set(c.x + x * Math.cos(a) + z * Math.sin(a), key.position.y, c.z - x * Math.sin(a) + z * Math.cos(a)); }
+  const from = (pl.shot.cam ?? []).reduce((m, q) => (q.cut && q.t <= t + 1e-6 && q.t > m ? q.t : m), 0), turned = (own?.table ?? []).reduce((m, q) => (q.deg && t >= q.t && q.t >= from - 1e-6 ? m + q.deg * ease((t - q.t) / q.d) : m), 0); /* (it stays where it was turned to until the next cut) */
+  if (turned && lampAt.key) { const key = lampAt.key, c = key.target.position, a = (turned * Math.PI) / 180, x = key.position.x - c.x, z = key.position.z - c.z; key.position.set(c.x + x * Math.cos(a) + z * Math.sin(a), key.position.y, c.z - x * Math.sin(a) + z * Math.cos(a)); }
   // ── the lens: sharp from the nearest to the farthest of those the picture is about ──
   const names = view?.frame ?? [], about = who.filter((q) => names.includes(q.a.who)), sharp = (about.length ? about : who).map((q) => seen(eye, [q.p[0], q.p[1] + 1.8, q.p[2]], ax).z).filter((z) => z > 0.5);
   if (sharp.length) { const a = Math.min(...sharp), b = Math.max(...sharp); lampAt.focus = { a: Math.max(0.3, a * 0.62), b: b + 1.6 + a * 0.06, blur: Math.max(7, Math.min(17, 190 / a)), corner: 0.26 }; } else lampAt.focus = { a: 0, b: 999, blur: 0, corner: 0.26 };
   // ── something soft before the lens, at a free corner: never before a face, a hand or a foot ──
-  const setup = view?.setup ?? "", h = hash(`${sf.pl.shot === undefined ? "" : setup}|${view?.yaw ?? 0}|${room}`), want = !!view?.near || /^(?:table-turns|eye-to-eye|two-|wide-|deadpan|little-world|over-|full-three)/.test(setup) && h % 3 < 2;
+  const setup = view?.setup ?? "", h = hash(`${sf.pl.shot === undefined ? "" : setup}|${view?.yaw ?? 0}|${room}`), want = !!view?.near || /^(?:table-turns|eye-to-eye|two-|wide-|deadpan|little-world|over-|full-three)/.test(setup) && h % 3 < 1;
   if (want && !/insert|top|worm/.test(setup)) {
     const box = inPic.map((q) => { const f = seen(eye, q.p, ax), c = seen(eye, [q.p[0], q.p[1] + q.h * 1.1, q.p[2]], ax), w = Math.abs(f.y - c.y) * 0.34; return f.z > 0.4 && c.z > 0.4 ? { l: Math.min(f.x, c.x) - w, r: Math.max(f.x, c.x) + w, t: Math.min(c.y, f.y), b: Math.max(f.y, c.y) + 20 } : null; });
     const kind = "leaves" as const, size = room ? 460 : 520, first = view?.near?.edge === "r" ? 1 : view?.near?.edge === "l" ? 0 : (h >> 4) % 2;
     for (const s of [first, 1 - first]) {
       const l = s ? 1080 - size * 0.72 : 0, r = s ? 1080 : size * 0.72, top = 1920 - size * 0.78; if (box.some((b) => b && b.r > l && b.l < r && b.b > top)) continue; const m = soft(kind); if (!m) break;
-      const D = 1.4, w = (size / eye.f) * D, cx = s ? 1080 - size / 2 + 40 : size / 2 - 40, cy = 1920 - size / 2 + 60; m.position.set(...eye.eye).addScaledVector(ax[0], ((cx - eye.cx) / eye.f) * D).addScaledVector(ax[1], ((eye.cy - cy) / eye.f) * D).addScaledVector(ax[2], -D);
-      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(...ax)); m.scale.set(s ? -w : w, w, 1); const g = room ? 0.62 - d * 0.25 : 0.8 - d * 0.55; (m.material as THREE.MeshBasicMaterial).color.setRGB(g, g * (1 - d * 0.1), g * (1 + d * 0.15)); (m.material as THREE.MeshBasicMaterial).side = THREE.DoubleSide; out.push(m); break;
+      m.userData.at = { cx: s ? 1080 - size / 2 + 40 : size / 2 - 40, cy: 1920 - size / 2 + 60, size, flip: !!s }; const g = room ? 0.62 - d * 0.25 : 0.8 - d * 0.55; (m.material as THREE.MeshBasicMaterial).color.setRGB(g, g * (1 - d * 0.1), g * (1 + d * 0.15)); (m.material as THREE.MeshBasicMaterial).side = THREE.DoubleSide; out.push(m); break;
     }
   }
   // ── the small thing: there from the cut on, on the floor behind the people ──
-  const sm = own?.small; if (sm && t >= sm.t - 0.12 && view && Math.abs(view.pitch) < 24) {
-    const side = sm.side === "left" ? -1 : 1, yaw = (view.yaw * Math.PI) / 180; let best: P | null = null;
-    for (const s of [side, -side] as const) for (const [dx, dz] of [[4.4, 3.4], [3.4, 4.6], [5.4, 2.2]] as const) {
-      const p: P = [s * dx * Math.cos(yaw) - dz * Math.sin(yaw), 0, -30.5 - s * dx * Math.sin(yaw) - dz * Math.cos(yaw)]; if (room && (Math.abs(p[0]) > 9.4 || p[2] < -36.6 || p[2] > -23)) continue;
-      const f = seen(eye, p, ax), c = seen(eye, [p[0], 1.6, p[2]], ax); if (f.z < 2 || f.x < 110 || f.x > 970 || f.y > 1750 || c.y < 420) continue; if (inPic.some((q) => { const z = seen(eye, q.p, ax); return z.z > 0.5 && Math.abs(z.x - f.x) < (eye.f / z.z) * 1.15 + 70; }) || pl.layout.placed.some((q) => Math.abs(at(q.x + q.w / 2, 1462, 30)[0] - p[0]) < q.w / 200 + 0.9 && p[2] < -29)) continue; best = p; break;
-    }
-    if (best) { const o = smallThing(look, sm.what, (t - sm.t) / Math.max(0.04, sm.d), side); o.position.set(...best); o.rotation.y = yaw; o.scale.setScalar(1.25); out.push(o); }
+  const sm = own?.small; if (sm && t >= sm.t - 0.12 && view && Math.abs(view.pitch) < 32 && sharp.length) {
+    const side = sm.side === "left" ? -1 : 1, first = (about.length ? about : who)[0], up = first.p[1] > 0.6 ? first.p[1] : 0, z0 = Math.max(...sharp); let best: P | null = null;
+    // (on a roof only a leaf goes by: nobody knows what floor there is behind)
+    const air = sm.what === "leaf-falls" || sm.what === "bulb-drops"; if (!up || air) for (const X of side > 0 ? [880, 200, 960, 120, 760, 320] : [200, 880, 120, 960, 320, 760]) { if (best) break; for (const back of [3.5, 5, 7]) {
+      // the floor where the lens looks through that point of the picture, on a net of whole steps: a lens that creeps does not take it along
+      const z = z0 + back, q = new THREE.Vector3(...eye.eye).addScaledVector(ax[0], ((X - eye.cx) / eye.f) * z).addScaledVector(ax[2], -z), p: P = [Math.round(q.x), up, Math.round(q.z)];
+      if (room && (Math.abs(p[0]) > 9.6 || p[2] < -36.8 || p[2] > -23)) continue; const f = seen(eye, p, ax), c = seen(eye, [p[0], up + 1.8, p[2]], ax), px = eye.f / f.z; if (f.z < 2 || f.x < 70 || f.x > 1010 || (air ? c.y < 300 || c.y > 1700 : f.y > 1840 || f.y < 700)) continue;
+      if (inPic.some((o) => { const g = seen(eye, [o.p[0], o.p[1] + 1.2, o.p[2]], ax); return g.z > 0.5 && g.z < f.z + 1.5 && Math.abs(g.x - f.x) < (eye.f / g.z) * 1.35 + px * (air ? 1.2 : 0.5); })) continue;
+      if (room && !air && pl.layout.placed.some((o) => o.def.row === "floor" && Math.abs(at(o.x + o.w / 2, 1462, 30)[0] - p[0]) < o.w / 200 + 0.7 && p[2] < -28.5 && p[2] > -34)) continue; best = p; break;
+    } }
+    if (best) { const o = smallThing(look, sm.what, (t - sm.t) / Math.max(0.04, sm.d), side); o.position.set(...best); o.rotation.y = (view.yaw * Math.PI) / 180; o.scale.setScalar(/cat|ball/.test(sm.what) ? 0.85 : 1.2); out.push(o); }
   }
   return out;
 }

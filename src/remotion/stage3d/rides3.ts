@@ -108,11 +108,13 @@ export function sideForm(look: Look3, kind: string, v: number, paint?: (h: strin
   if (q) { const b = new Bench(look, paint), u = { part: kind, x: 0, y: 0, s: 1, v }; q[0](b.on(), u as never, ctxNow()); const g = b.build({ size: 1 / q[1], seed: Math.round(v * 90) }); g.scale.setScalar(q[1]); const w = new THREE.Group(); w.add(g); return w; }
   const p = new Px(look, 0); (own[kind] ?? own.treeline)(p, v); return p.build(Math.round(v * 90) + kind.length);
 }
-export const REGION_GROUND: Record<Region, string> = { city: "#c9a78a", village: "#8fbe58", field: "#a3c650", river: "#8fbe58", highway: "#a8b85a", forest: "#6fa84a", beach: "#ecca88", sky: "#8fbe58" };
+export const REGION_GROUND: Record<Region, string> = { city: "#c9a78a", village: "#8fbe58", field: "#a3c650", river: "#8fbe58", highway: "#a8b85a", forest: "#6fa84a", beach: "#ecca88", sky: "#8fbe58", roofs: "#b9a58e" };
 /** the strip the wheels run on, longer than the picture by one period so that it can slide without an end */
-export function bedForm(look: Look3, bed: ReturnType<typeof bedOf>): THREE.Group {
+export function bedForm(look: Look3, bed: ReturnType<typeof bedOf>, roof = false): THREE.Group {
   const P = BED_PERIOD[bed] / 100, b = new Bench(look), m = b.on("ground"), y1 = FLOOR + 560, y0 = FLOOR + 262, d0 = depthAt(y0), d1 = depthAt(y1), mid = (d0 + d1) / 2, deep = d0 - d1, N = Math.ceil(24 / P) + 2;
-  if (bed === "road" || bed === "path") { const road = bed === "road" ? "#77727f" : "#c8935c"; for (let i = 0; i < N; i++) { const x = (i - N / 2) * P; m.box(P + 0.02, 0.14, deep, i % 2 ? road : shade(road, 0.02), x, -0.07, -mid); if (bed === "road") { m.box(P * 0.55, 0.1, 0.16, "#f4e3b0", x, 0.0, -mid + 0.2); } for (const z of [-d0, -d1]) m.box(P * 0.94, 0.26, 0.34, bed === "road" ? "#d9c7a4" : "#a87848", x, -0.04, z); } }
+  // (on a flat roof: bare slabs with a joint between them)
+  if (roof) for (let i = 0; i < N; i++) m.box(P - 0.05, 0.14, deep, shade("#c3b8a6", i % 2 ? 0 : -0.04), (i - N / 2) * P, -0.07, -mid);
+  else if (bed === "road" || bed === "path") { const road = bed === "road" ? "#77727f" : "#c8935c"; for (let i = 0; i < N; i++) { const x = (i - N / 2) * P; m.box(P + 0.02, 0.14, deep, i % 2 ? road : shade(road, 0.02), x, -0.07, -mid); if (bed === "road") { m.box(P * 0.55, 0.1, 0.16, "#f4e3b0", x, 0.0, -mid + 0.2); } for (const z of [-d0, -d1]) m.box(P * 0.94, 0.26, 0.34, bed === "road" ? "#d9c7a4" : "#a87848", x, -0.04, z); } }
   else if (bed === "rail") { for (let i = 0; i < N; i++) m.box(0.34, 0.14, deep * 0.8, "#8a5a3a", (i - N / 2) * P, 0, -mid); m.box(30, 0.1, deep, "#a89a86", 0, -0.08, -mid); for (const z of [-mid - deep * 0.25, -mid + deep * 0.25]) b.on("metal").box(30, 0.16, 0.14, "#b9c0cc", 0, 0.14, z); }
   return b.build({ seed: 5, shadow: false });
 }
@@ -127,10 +129,10 @@ export function rideNow(r: RideForms, tr: Travel, now: TravelNow, sec: number, f
     if (inside && it.layer === "front") continue;
     const q = Math.floor(it.v * 4) / 4 + 0.1, stageY = it.layer === "front" ? 1900 : it.y, d = it.layer === "far" ? depthAt(FLOOR - 30) + 2 : inside ? Math.max(33, depthAt(stageY)) : depthAt(stageY); if (it.layer === "sky") { if (it.kind !== "cloud") continue; const o = r.form(`cl|${q}`, () => { const p = new Px(r.look, 0); for (let i = 0; i < 5; i++) p.ball((i - 2) * 62, i % 2 ? -26 : 0, 62 + (i === 2 ? 26 : 0), 46 + (i === 2 ? 22 : 0), mix("#ffffff", r.hour.hor, 0.2)); return p.build(7); }); stand(o, it.x, it.y, 70, it.s); r.add(o); continue; }
     if (it.layer === "front" && it.kind !== "grass" && it.kind !== "reeds") continue; // (nothing tall between the viewer and the riders)
-    const o = r.form(`sd|${it.kind}|${q}|${it.layer === "far"}`, () => sideForm(r.look, it.kind, q, it.layer === "far" ? far : undefined)), k = it.s * (it.layer === "far" ? 0.9 : it.kind === "boat" || it.kind === "launch" ? 0.45 : it.layer === "front" ? 0.8 : 1); stand(o, it.x, stageY + (it.layer === "far" ? 26 : 0), d, k); r.add(o);
+    const o = r.form(`sd|${it.kind}|${q}|${it.layer === "far"}`, () => sideForm(r.look, it.kind, q, it.layer === "far" ? far : undefined)), k = it.s * (it.layer === "far" ? 0.9 : it.kind === "boat" || it.kind === "launch" ? 0.45 : it.layer === "front" ? 0.8 : 1); stand(o, it.x, stageY + (it.layer === "far" ? 26 : 0) + (it.sink ?? 0), d, k); r.add(o);
   }
   if (inside) return;
-  if (!S && bed !== "air") { const o = r.form(`bed|${bed}`, () => bedForm(r.look, bed)), mid = (depthAt(FLOOR + 262) + depthAt(FLOOR + 560)) / 2; o.position.set((-tr.dir * bedPhase(now, bed) * pxAt(mid) * 1), 0.03, 0); o.scale.setScalar(1); r.add(o); }
+  if (!S && bed !== "air") { const roof = tr.through[0] === "roofs", o = r.form(`bed|${bed}|${roof}`, () => bedForm(r.look, bed, roof)), mid = (depthAt(FLOOR + 262) + depthAt(FLOOR + 560)) / 2; o.position.set((-tr.dir * bedPhase(now, bed) * pxAt(mid) * 1), 0.03, 0); o.scale.setScalar(1); r.add(o); }
   for (const c of now.others) { const o = r.form(`ve|${c.kind}|${Math.floor(c.v * 4)}`, () => vehicleForm(r.look, c.kind, c.v)); rollWheels(o, now.dist * 0.6 + sec * 300); stand(o, c.x, c.y, depthAt(c.y), c.s); o.scale.x *= c.face; r.add(o); }
   if (tr.carrier === "feet") return;
   fleetOf(tr).forEach((v, i) => vehicleNow(r, v, now, i, fits?.[v.id ?? v.carrier]));

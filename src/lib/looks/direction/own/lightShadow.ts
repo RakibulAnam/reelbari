@@ -7,19 +7,22 @@ import { clamp, close, during, has, hook, mid, only, people, plainTalk, styleOwn
  * tell what is not shown. A change of light every two seconds or so, and none longer dark than 0.8 s.
  */
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
+const CARRIAGE = /\btrain|\bbus\b|carriage|berth|compartment|ট্রেন|বাস(?:ে|ের)?(?![\u0980-\u09ff])|রেল/i, wordsOf = (s: Sc) => `${s.f.line} ${s.c.t.scenes[s.f.i]?.shot ?? ""} ${s.c.t.title ?? ""}`;
 type Lamp = Omit<LightPlan, "moves" | "shades">;
 /** which lamp burns in this place at this hour, and where it hangs */
 function lampOf(s: Sc): Lamp {
   const left = s.rnd("side") < 0.5, x = left ? 0.26 : 0.74, words = `${s.f.line} ${s.c.t.scenes[s.f.i]?.shot ?? ""}`;
   if (s.is === "space") return { lamp: "void", x, y: 0.2, r: 0.12, k: 1 }; if (s.is === "water") return { lamp: "deep", x: 0.5, y: 0.08, r: 0.5, k: 0.8 }; if (s.is === "flood") return { lamp: "rain", x, y: 0.24, r: 0.6, k: 0.85, mask: s.f.indoor ? "window" : "none" };
   if ((s.f.shot.vfx ?? []).some((q) => /rain|storm/.test(q.kind)) || /\brain|storm\b|বৃষ্টি|ঝড়/i.test(words)) return { lamp: "rain", x, y: 0.22, r: 0.65, k: 0.8 };
-  if (s.f.indoor) return /hospital|office|corridor|হাসপাতাল|অফিস/i.test(words) ? { lamp: "tube", x: 0.5, y: 0.1, r: 0.5, k: 0.85, mask: "none" } : s.f.night ? { lamp: "oil", x, y: 0.36, r: 0.5, k: 0.9 } : { lamp: "day", x, y: 0.28, r: 0.65, k: 0.9, mask: s.f.door && !s.f.window ? "door" : "window" };
+  // on and beside brown water the light is the storm's, until it is over
+  const wet = (s.f.shot as { world?: { medium?: { parts?: { kind?: string; region?: string }[] } } }).world?.medium?.parts?.some((q) => q.kind === "water" && q.region === "below"); if (wet && !s.f.indoor && !s.f.night) return { lamp: s.ending ? "dawn" : "rain", x, y: 0.2, r: 0.7, k: 0.95 };
+  if (s.f.indoor) return /hospital|office|corridor|হাসপাতাল|অফিস/i.test(words) ? { lamp: "tube", x: 0.5, y: 0.1, r: 0.5, k: 0.85, mask: "none" } : s.f.night || /\bnight\b(?! ?stand)|\bmidnight|রাত/i.test(words) ? { lamp: "oil", x, y: 0.36, r: 0.5, k: 0.9 } : { lamp: "day", x, y: 0.28, r: 0.65, k: 0.9, mask: s.f.door && !s.f.window ? "door" : "window" };
   return s.f.night ? { lamp: "moon", x, y: 0.16, r: 0.6, k: 0.8 } : s.opening || s.ending ? { lamp: "ember", x, y: 0.42, r: 0.75, k: 0.95 } : { lamp: "day", x, y: 0.2, r: 0.9, k: 0.95 };
 }
 function plan(s: Sc, pics: readonly Pic[]): LightPlan {
   const lamp = lampOf(s), moves: LightMove[] = [], shades: Shade[] = [], other = r3(1 - lamp.x), fr = (n: number) => n / s.frames;
   const add = (p: Pic, at: number, frames: number, kind: LightMove["kind"], o: Partial<LightMove> = {}) => { const t = p.t + p.d * at; moves.push({ t: r3(t), d: r3(Math.min(fr(frames), Math.max(fr(3), 1 - t))), kind, ...o }); };
-  const shade = (p: Pic, on: Shade["on"], from: number, to: number, alone?: boolean) => { const who = p.v.frame[0] ?? p.m?.who ?? s.f.here[0]; if (who) shades.push({ t: p.t, d: p.d, who, on, from, to, ...(alone ? { alone } : {}) }); };
+  const shade = (p: Pic, on: Shade["on"], from: number, to: number, alone?: boolean, inner?: boolean) => { const who = p.v.frame[0] ?? p.m?.who ?? s.f.here[0]; if (who) shades.push({ t: p.t, d: p.d, who, on, from, to, ...(alone ? { alone } : {}), ...(inner ? { inner } : {}) }); };
   // where the lamp stands after a cut: never two pictures with the same light
   pics.forEach((p, i) => {
     const x = i % 2 ? other : lamp.x, sec = p.d * s.sec; if (i) add(p, 0, 1, "approach", { x, y: r3(clamp(lamp.y + (i % 3 === 2 ? 0.14 : 0), 0.06, 0.6)) });
@@ -34,13 +37,17 @@ function plan(s: Sc, pics: readonly Pic[]): LightPlan {
       case "shadow-first": shade(p, "wall", p.n ? 1.3 : 2.4, p.n ? 1.2 : 1.8, p.n === 0); if (p.n) add(p, 0.05, 20, "approach", { r: r3(lamp.r * 1.2) }); break;
       case "light-finds": if (!p.n) { moves.push({ t: r3(p.t), d: r3(fr(1)), kind: "approach", r: 0.08, k: 0.7 }); add(p, 0.1, 30, "approach", { r: 0.3, k: 1 }); } else add(p, 0, 16, "approach", { r: lamp.r, k: lamp.k }); break;
       case "door-slab": if (!p.n) add(p, 0.06, 36, "door", { x: 0.5, k: 1 }); break;
-      case "last-light": case "long-road-end": case "two-shadows": add(p, 0.1, sec * 24, "set", { y: r3(clamp(lamp.y + 0.2, 0, 0.62)), ...(p.n === p.of - 1 ? { k: 0.35, r: r3(lamp.r * 0.5) } : {}) }); shade(p, "floor", 1.2, 1.9); break;
-      case "two-on-the-wall": case "bigger-than-he-is": shade(p, "wall", p.n ? 2.1 : 1.2, p.n ? 2.4 : 1.4); add(p, 0.1, 36, "approach", { y: r3(clamp(lamp.y + 0.12, 0, 0.6)) }); break;
+      case "last-light": case "long-road-end": case "two-shadows": add(p, 0.1, sec * 24, "set", { y: r3(clamp(lamp.y + 0.2, 0, 0.62)), ...(p.n === p.of - 1 ? { k: 0.55, r: r3(lamp.r * 0.6) } : {}) }); shade(p, "floor", 1.2, 1.9); break;
+      case "two-on-the-wall": case "bigger-than-he-is": shade(p, "wall", p.n ? 2.1 : 1.2, p.n ? 2.4 : 1.4, false, p.n > 0); add(p, 0.1, 36, "approach", { y: r3(clamp(lamp.y + 0.12, 0, 0.6)) }); break;
       default:
         if (p.m?.purpose === "turn") add(p, 0.1, 24, "approach", { k: 0.6, r: r3(lamp.r * 0.6) }); else if (s.f.moving) add(p, 0.2, 28, "pass", { x: -0.2, y: 0.5, r: 0.2, k: 1 }); else if (lamp.lamp === "oil") add(p, 0.2, Math.min(50, sec * 20), "gutter"); else if (sec > 1.6) add(p, 0.1, sec * 24, i % 2 ? "rise" : "set", { y: r3(clamp(lamp.y + (i % 2 ? -0.05 : 0.08), 0.05, 0.62)) });
-        if (p.v.by === "shadow" || p.m?.joke) shade(p, "wall", 1.5, p.m?.joke ? 2.3 : 1.7, p.v.by === "shadow");
+        if (p.v.by === "shadow" || p.m?.joke) shade(p, "wall", 1.5, p.m?.joke ? 2.3 : 1.7);
     }
   });
+  // in a train or a bus at night the lights outside go through the carriage, one after the other
+  if (s.f.indoor && lamp.lamp === "oil" && CARRIAGE.test(wordsOf(s))) for (let i = 0, at = 0.9 + s.rnd("rail"); at < s.sec - 0.6; at += 2.6 + 0.7 * s.rnd(`rail${i}`), i++) moves.push({ t: r3(at / s.sec), d: r3(Math.min(0.6 / s.sec, 1 - at / s.sec)), kind: "pass", x: -0.2, y: 0.34, r: 0.3, k: 1 });
+  // whoever does not speak answers on the wall: their shadow does what they feel (light at the draw: people.tsx felt)
+  const last = pics[pics.length - 1], hears = s.f.here.filter((w) => w !== s.f.say); if (last && s.f.indoor && !s.f.moving && s.sec > 2 && s.f.here.length < 5 && !shades.some((q) => q.on === "wall" && q.t >= last.t - 0.01)) { const who = last.v.frame.find((w) => hears.includes(w)) ?? (s.f.say ? undefined : last.v.frame[0]); if (who && s.f.here.includes(who)) shades.push({ t: r3(last.t + last.d * 0.12), d: r3(last.d * 0.88), who, on: "wall", from: 1.35, to: 1.75, inner: true }); }
   return { ...lamp, moves: moves.sort((a, b) => a.t - b.t).slice(0, 26), ...(shades.length ? { shades: shades.slice(0, 12) } : {}) };
 }
 const wall = { yaw: 62 };

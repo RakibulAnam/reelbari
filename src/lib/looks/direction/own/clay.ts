@@ -17,8 +17,14 @@ function plan(s: Sc, pics: readonly Pic[]): ClayOwn {
     else if (p.id === "one-lamp-left" && p.n === p.of - 1) turn(p, { lamp: true }, 0.4, 0.3); else if (["table-turns", "round-the-ring", "round-the-globe", "round-the-pitch"].includes(p.id)) turn(p, { deg: p.n % 2 ? -18 : 24 }, 0.15, 0.7);
   }
   // after the last line, or when the joke has been said: never beside somebody's grief, never in a real disaster
-  const j = s.c.moments.find((m) => m.joke), last = pics.at(-1)!, calm = !s.grave && s.is !== "flood" && s.is !== "chase" && s.is !== "fight", at = j ? Math.min(0.86, j.t1) : last.t + last.d * 0.55, kinds = s.f.indoor ? (["chair-tips", "lid-rattles", "cat-sits", "bulb-drops"] as const) : (["bird-lands", "sign-tilts", "ball-rolls", "leaf-falls"] as const);
-  const small: Small | undefined = calm && (j || s.rnd("small") < 0.6) ? { t: r3(at), d: r3(Math.min(1 - at, 0.8 / s.sec)), what: kinds[Math.floor(s.rnd("what") * 4)], side: s.rnd("where") < 0.5 ? "left" : "right" } : undefined;
+  const j = s.c.moments.find((m) => m.joke), last = pics.at(-1)!, /* (brown water in the street is nobody's joke, whatever the scene is about) */ soaked = /"(?:mud|flow)"/.test(JSON.stringify((s.f.shot as { world?: unknown }).world ?? "")), calm = !s.grave && !s.real && !soaked && s.is !== "flood" && s.is !== "chase" && s.is !== "fight", at = j ? Math.min(0.86, j.t1) : last.t + last.d * 0.55, kinds = s.f.indoor ? (["chair-tips", "lid-rattles", "cat-sits", "bulb-drops"] as const) : (["bird-lands", "sign-tilts", "ball-rolls", "leaf-falls"] as const);
+  const small: Small | undefined = calm && (j || s.rnd("small") < 0.4) ? { t: r3(at), d: r3(Math.min(1 - at, 0.8 / s.sec)), what: kinds[Math.floor(s.rnd("what") * 4)], side: s.rnd("where") < 0.5 ? "left" : "right" } : undefined;
+  // a talk that stays where it is: between two sentences the maker gives the table a nudge, and every shadow goes round with it
+  if (!table.length && !soaked && !s.f.moving && s.sec >= 2.8 && s.is !== "flood" && s.is !== "chase" && last.d * s.sec >= 1.2 && s.rnd("nudge") < 0.45) turn(last, { deg: s.rnd("way") < 0.5 ? -26 : 26 }, 0.3, Math.min(0.5, 0.9 / (last.d * s.sec)));
+  // in brown water and beside a grief nobody nudges anything: the lamp itself goes round them, slowly, as an hour goes by
+  if (!table.length && (soaked || s.grave) && !s.f.moving && !s.ending && last.d * s.sec >= 1.4 && s.rnd("hour") < 0.75) turn(last, { deg: s.rnd("way") < 0.5 ? -14 : 14 }, 0.1, 0.8);
+  // the last picture of a reel: one lamp, drawn in until only the people are left in it
+  if (s.ending && !table.some((q) => q.lamp)) turn(last, { lamp: true }, 0.45, 0.4);
   return { ...(table.length ? { table } : {}), ...(small ? { small } : {}), hold: s.grave ? 1.2 : j ? 1 : 0.5 };
 }
 export const own = styleOwn({
@@ -37,7 +43,7 @@ export const own = styleOwn({
     { id: "table-turns", on: (s, p) => plainTalk(s, p) && people(s, p) > 0, love: 0.7, looks: [{ yaw: 22, share: 0.36, who: "ab", move: { kind: "arc", amount: 24 } }, { yaw: -26, share: 0.42, who: "a", move: { kind: "arc", amount: -18 } }] },
     { id: "tiny-trouble", on: (s, p) => mid(s, p) && has(p, "thing") && hasThing(s, p), love: 0.8, looks: [{ yaw: 12, pitch: -6, share: 0.34, who: "ab" }, { yaw: -10, pitch: 16, fov: 28, share: 0.26, who: "th", by: "thing" }] },
     { id: "small-wrong-thing", on: (s, p) => hook(s, p) && hasThing(s, p), love: 0.9, looks: [{ yaw: 14, pitch: 16, fov: 28, share: 0.24, who: "th", by: "thing" }, { yaw: -20, share: 0.36, who: "ab" }] },
-    { id: "little-world", on: (s, p) => hook(s, p) && only(p, "hook"), love: 0.8, looks: [{ yaw: 18, pitch: 22, fov: 36, share: 0.18, who: "all" }, { yaw: -18, share: 0.36, who: "ab" }] },
+    { id: "little-world", on: (s, p) => hook(s, p) && only(p, "hook"), love: 1.2, looks: [{ yaw: 18, pitch: 22, fov: 36, share: 0.18, who: "all" }, { yaw: -18, share: 0.36, who: "ab" }] },
     { id: "one-lamp-left", on: close, love: 0.8, looks: [{ yaw: -16, share: 0.36, who: "ab" }, { yaw: 18, pitch: 20, fov: 36, share: 0.18, who: "all", move: { kind: "pull", amount: 0.15 } }] },
     { id: "deadpan", on: (s, p) => close(s, p) && !s.grave, love: 0.75, looks: [{ yaw: 26, share: 0.32, who: "ab" }, { yaw: 0, fov: 28, share: 0.46, who: "a" }] },
   ],

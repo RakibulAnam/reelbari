@@ -30,6 +30,6 @@ const Turntable: React.FC<{ half: "out" | "in"; k: number }> = ({ half, k }) => 
 const Pass: React.FC<{ half: "out" | "in"; k: number }> = ({ half, k }) => { const wide = W + 1000; return <div style={{ position: "absolute", top: 0, bottom: 0, left: across(half, k, wide), width: wide, background: "linear-gradient(90deg, rgba(74,45,34,0), rgba(74,45,34,.55) 13%, #4a2d22 24%, #7a4c36 50%, #3a231c 76%, rgba(58,35,28,.55) 87%, rgba(58,35,28,0))" }} />; };
 export const join: NonNullable<ArtStyle["join"]> = ({ id, half, k: k0, uid }) => {
   // (the last step before the cut and the first after it cover the picture whole)
-  const n = id === "clay_pass" ? 6 : 8, k = id === "clay_pass" ? k0 : half === "out" ? Math.min(1, Math.ceil((k0 * n) / 2 - 1e-6) / (n / 2)) : Math.floor((k0 * n) / 2 + 1e-6) / (n / 2);
+  const n = id === "clay_pass" ? 5 : id === "clay_turntable" ? 6 : 8, k = id === "clay_pass" ? k0 : half === "out" ? Math.min(1, Math.ceil((k0 * n) / 2 - 1e-6) / (n / 2)) : Math.floor((k0 * n) / 2 + 1e-6) / (n / 2);
   return id === "clay_squash" ? <Squash half={half} k={k} uid={uid} /> : id === "clay_turntable" ? <Turntable half={half} k={k} /> : id === "clay_pass" ? <Pass half={half} k={k} /> : null;
 };

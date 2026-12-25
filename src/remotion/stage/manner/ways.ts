@@ -126,7 +126,9 @@ function planIn(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: nu
     }
   } else {
     // nobody speaks for himself: one thing after the other, the one it is about first and more often
-    const l = part === "lead" && FEEL[mood] !== "calm" ? [...S.idle.slice(0, 2), ...S.hear[feel], ...S.idle.slice(2)] : S.idle, step = Math.round(S.every * (part === "lead" ? 0.8 : 1)); let k = (Math.floor(R("first") * l.length) + nth) % l.length; begin(S.hear[feel][nth % S.hear[feel].length]);
+    // (in fear, or face to face with it, nobody passes the time with their hands on their hips)
+    const tense = feel === "scared" || feel === "cross" && Object.keys(pl.shot.actors ?? {}).some((w) => [0.35, 0.8].some((q) => FEEL[pl.moodAt?.(w, Math.round(dur * q)) ?? "neutral"] === "scared")), grim = tense ? [...S.hear[feel], ...S.hear.scared].filter((q) => q.n?.[0] !== -42) : [];
+    const l = grim.length ? grim : part === "lead" && FEEL[mood] !== "calm" ? [...S.idle.slice(0, 2), ...S.hear[feel], ...S.idle.slice(2)] : S.idle, step = Math.round(S.every * (part === "lead" ? 0.8 : 1)); let k = (Math.floor(R("first") * l.length) + nth) % l.length; begin(grim.length ? grim[nth % grim.length] : S.hear[feel][nth % S.hear[feel].length]);
     if (M.ease === "snap" && M.idle === "bounce") { const T = beatMap(t).T; for (let f = Math.ceil((pl.from + 6) / T) * T - pl.from + (nth % 2) * T; f < dur + 10; f += T * 4) { add(l[k++ % l.length], f, 1, { calm: part !== "lead" }); eyes(k % 2 ? 20 : -20, 4, f + T * 2); } }
     else for (let f = (part === "lead" ? 10 : 18) + Math.round(R("start") * 12); f < dur + 10; f += step) { add(l[k++ % l.length], f, 1, { calm: part !== "lead" }); if (step > 50 && M.idle !== "none") eyes((k % 2 ? 1 : -1) * 28, 2, f + step * 0.55); }
   }

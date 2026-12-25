@@ -9,10 +9,10 @@ export const lightShadow: StyleLook = {
   info: {
     name: "Light and Shadow",
     nameBn: "আলো-ছায়া",
-    description: "A shadow-puppet theatre: jointed dark figures with gold cut-work and coloured cloth, layered paper scenery, and one lamp glowing behind the screen.",
+    description: "Black figures before one moving light. Long shadows turn with the lamp, and what nobody says is told by the shadow on the wall.",
     bestFor: "Folk tales, horror, romance",
   },
-  shelf: { color: "#f0a13a", tags: ["Shadow puppets", "Paper theatre", "Lamp glow"] },
+  shelf: { color: "#f0a13a", tags: ["Silhouettes", "Long shadows", "One moving lamp"] },
   suits: { story: 2, myth: 1 },
   starters: [
     { bn: "বটগাছের পেত্নী যে মানুষকে ভয় পেত", en: "The banyan tree ghost who was afraid of people" },

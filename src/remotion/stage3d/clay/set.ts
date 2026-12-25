@@ -48,6 +48,9 @@ export function clayRoom(o: Opts): Setting | null {
   if (HOME.test(plan?.recipe ?? "room")) slab.add(rug(look, seed));
   // two crumbs and a ball of the clay it was made of, left at the foot of the slab
   const b = new Bench(look), rnd = (k: number) => ((Math.sin(seed * 12.9 + k * 78.2) * 43758.5) % 1 + 1) % 1; for (let i = 0; i < 6; i++) { const r = 0.12 + rnd(i) * 0.3; b.on().ball(r, [pale, "#c8453a", "#2f7f8a", "#e2a63a"][i % 4], -9 + rnd(i + 9) * 18, BENCH + r * 0.8, EDGE + 0.9 + rnd(i + 20) * 2.2); } slab.add(b.build({ seed, kind: "small" }));
+  // who looks from behind the people looks out of the set: there, far off in the dusk, is the wall of the workshop with one shelf (one-sided: a lens beyond it looks through)
+  const shop = mix(set.wall, "#a8704c", 0.6), wall = new THREE.PlaneGeometry(170, 60, 6, 3).rotateY(Math.PI).translate(0, 29, 39), board = new THREE.PlaneGeometry(90, 1.2, 4, 1).rotateY(Math.PI).translate(6, 9, 38.6);
+  slab.add(grounded(look, wall, shop, look.material("ground"), seed), grounded(look, board, mix(shop, "#8a5a3a", 0.5), look.material("ground"), seed + 3));
   s.near.add(slab);
   // walls to the left and right and the ceiling end with the slab; the one behind the lens is not built: there sits the maker, in the dark
   for (const q of s.sides ?? []) { if (q.n[2] < 0) { s.near.remove(q.o); q.o.traverse((m) => (m as THREE.Mesh).geometry?.dispose()); continue; } if (q.n[2] > 0) continue; cutOff(q.o);

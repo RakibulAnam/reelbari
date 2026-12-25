@@ -66,7 +66,7 @@ const made = new Map<string, THREE.Material>();
 function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): THREE.Material {
   const key = `${kind}|${o.skinned ? 1 : 0}|${o.see ?? 1}`, had = made.get(key); if (had) return had;
   if (kind === "glow") { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); made.set(key, m); return m; }
-  const rough = kind === "gloss" ? 0.16 : kind === "metal" ? 0.42 : kind === "glass" || kind === "water" ? 0.2 : 0.8;
+  const rough = kind === "gloss" ? 0.16 : kind === "metal" ? 0.42 : kind === "glass" ? 0.2 : kind === "water" ? 0.42 : 0.8;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: kind === "metal" ? 0.25 : 0, side: o.skinned ? THREE.DoubleSide : THREE.FrontSide, ...(kind === "glass" ? { transparent: true, opacity: 0.45, depthWrite: false } : {}), ...(o.see !== undefined && o.see < 1 ? { transparent: true, opacity: o.see } : {}) });
   made.set(key, m);
   if (kind === "gloss") return m;
@@ -90,7 +90,7 @@ function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): T
         vec3 pw=pow(abs(normalize(vPn)),vec3(4.));pw/=pw.x+pw.y+pw.z;vec3 pq=vPr*${wide.toFixed(3)}+uBoil;
         float pH=${flat ? "(texture2D(uPrints,pq.yz).r*pw.x+texture2D(uPrints,pq.xz).r*pw.y+texture2D(uPrints,pq.xy).r*pw.z)*.42+(texture2D(uPrints,pq.yz*.23+.3).r*pw.x+texture2D(uPrints,pq.zx*.23+.3).r*pw.y+texture2D(uPrints,pq.yx*.23+.3).r*pw.z)*1.1-.26" : "texture2D(uPrints,pq.yz).g*pw.x+texture2D(uPrints,pq.xz).g*pw.y+texture2D(uPrints,pq.xy).g*pw.z"};
         ${o.skinned ? `float bump=mix(${deep.toFixed(3)},.034,vSk);{vec2 wq=(pw.x>.5?vPr.zy:pw.y>.5?vPr.xz:vPr.xy)*30.;float wf=1.-smoothstep(.3,1.1,max(fwidth(wq.x),fwidth(wq.y)));pH+=sin(wq.x)*sin(wq.y)*.035*wf*(1.-vSk);}` : `float bump=${deep.toFixed(4)};`}
-        ${kind === "water" ? "{vec2 f=vWo.xz+vec2(uPoolK.w*.9,uPoolK.w*.35);float w1=sin(f.x*.9+sin(f.y*.7)*1.3),w2=sin(f.y*1.9+sin(f.x*.55+uPoolK.w)*1.7);pH+=(w1*.5+w2*.8)*.55;float cr=smoothstep(.86,.97,w2)*smoothstep(-.2,.5,w1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.93,.92),cr*.62);}" : ""}
+        ${kind === "water" ? "{vec2 f=vWo.xz+vec2(uPoolK.w*.7,uPoolK.w*.3);f.y+=sin(f.x*.55)*.8+sin(f.x*1.7+f.y*.4)*.22;float w1=sin(f.x*.8+sin(f.y*.9)*1.6),w2=sin(f.y*2.3),w3=sin(f.y*5.1+sin(f.x*.9)*2.);pH+=(w1*.4+w2*.8+w3*.22)*.5;float th=.955-.05*w1,cr=smoothstep(th,th+.03,w2)*smoothstep(-.1,.7,w1)*(.75+.25*w3);diffuseColor.rgb=mix(diffuseColor.rgb*(.9+.12*w2),mix(diffuseColor.rgb,vec3(.9,.95,.93),.68),cr);}" : ""}
         diffuseColor.rgb*=mix(.84+.32*pH,.95+.1*pH,vSk);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         {vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);float hx=dFdx(pH)*bump,hy=dFdy(pH)*bump;
