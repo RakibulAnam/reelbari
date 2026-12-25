@@ -21,7 +21,7 @@ export function tone(c: string | undefined): Tone {
   if (rgb) {
     const [h, s, l] = hsl(rgb), y = lum(rgb);
     if (y < 0.17 || (y < 0.3 && s < 0.3)) t = { fill: "#98a4d2", dark: 2 };
-    else if (s < 0.17 || (l > 0.86 && s < 0.6)) t = l > 0.8 ? { fill: null, dark: 0 } : l > 0.55 ? { fill: "#d8dcea", dark: 0 } : { fill: "#bfc7de", dark: 1 };
+    else if (s < 0.17 || (l > 0.86 && s < 0.6)) t = l > 0.62 ? { fill: null, dark: 0 } : l > 0.45 ? { fill: "#e4e6ee", dark: 0 } : { fill: "#d3d9ea", dark: 1 };
     else if (h >= 12 && h < 48 && l < 0.5 && s < 0.72) t = { fill: l < 0.32 ? "#b98458" : "#d3a06c", dark: l < 0.32 ? 1 : 0 };
     else {
       const f = h < 12 || h >= 345 ? "#f2796d" : h < 38 ? "#ffa95c" : h < 62 ? "#ffd952" : h < 95 ? "#bfdc6c" : h < 160 ? "#84cd93" : h < 190 ? "#74cbc6" : h < 215 ? "#86c4f3" : h < 252 ? "#8aa4f0" : h < 292 ? "#b79aec" : "#f5a0c4";

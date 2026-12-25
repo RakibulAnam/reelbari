@@ -92,11 +92,12 @@ export function knobsAt(now: WorldFull): { at: P3; w: number; key: string; mat: 
   return Object.entries(now.supports).flatMap(([who, q]) => { const on = now.surfaces.find((s) => s.id === q.s.on && s.kind === "wall" && !/ladder|bark/.test(s.mat)); return on ? (q.free?.reach?.knobs ?? []).map((at, i) => ({ at, w: 0.13 + 0.05 * r(i, 31), key: `${who}${i}`, mat: on.mat, dir: on.dir ?? 1 })) : []; });
 }
 /** the shade under whoever is a little above solid ground, picture px; nobody throws one in the deep, in the dark or from high up */
-export function shadesOf(p: Pick<HoldProps, "now" | "to" | "uid">): React.ReactNode | null {
+export function shadesOf(p: Pick<HoldProps, "now" | "to" | "uid"> & { /** by pen strokes, not by a wash */ hatch?: boolean }): React.ReactNode | null {
   if (!p.now.shadow) return null; const out: React.ReactNode[] = [], g = p.now.surfaces.find((s) => s.id === "ground" && !/^(?:wall|rope|waves|breaker)$/.test(s.kind));
   for (const [who, q] of Object.entries(p.now.supports)) {
     if (!q.free) continue; const on = p.now.surfaces.find((s) => s.id === q.s.on), floor = on && /^(?:slope|deck|steps|dunes)$/.test(on.kind) ? on : g, y = floor ? heightAt(floor, q.at[0], q.at[2], p.now.sec) : 0, up = q.at[1] - y; if (up > 3.2 || up < -0.05 || (on && /^(?:breaker|waves)$/.test(on.kind)) || (p.now.border !== undefined && y < p.now.border)) continue;
     const c = p.to(fromMetres([q.at[0], y, q.at[2]])), e = p.to(fromMetres([q.at[0], y, q.at[2] + 0.3])); if (c.z < 0.3) continue; const lies = Math.abs(Math.sin((q.free.pitch * Math.PI) / 180)), rx = c.k * 3.14 * (0.24 + 0.5 * lies) * (1 + up * 0.12);
+    if (p.hatch) { let d = ""; for (let i = -4; i <= 4; i++) { const h = Math.sqrt(1 - (i / 4.6) ** 2) * Math.max(8, rx * 0.16), x = c.x + (i / 4.6) * rx; d += `M${f1(x + h * 0.7)} ${f1(c.y - h * 0.4)}L${f1(x - h * 0.7)} ${f1(c.y + h * 0.6)}`; } out.push(<path key={who} d={d} fill="none" stroke="#20307c" strokeWidth={3} strokeLinecap="round" opacity={0.5} />); continue; }
     out.push(<ellipse key={who} cx={f1(c.x)} cy={f1(c.y)} rx={f1(rx)} ry={f1(Math.max(rx * 0.14, Math.min(rx * 0.6, Math.abs(e.y - c.y))))} fill="#120e18" opacity={(0.34 * (1 - up / 3.6)).toFixed(2)} />);
   }
   return out.length ? <g key="shades">{out}</g> : null;

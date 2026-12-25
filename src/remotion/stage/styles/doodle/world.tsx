@@ -27,25 +27,28 @@ const mark = (d: string, color: string, w = 30, op = 0.6) => <path d={d} fill="n
 
 // ───────────── the page ─────────────
 const X0 = -320, X1 = W + 320, Y0 = -320, Y1 = H + 320;
-const RULES = [...Array(41)].map((_, i) => `M${X0} ${36 + (i - 5) * 62}H${X1}`).join("");
+const RULES = [...Array(41)].map((_, i) => `M${X0} ${130 + (i - 7) * 62}H${X1}`).join("");
+/** the page itself, where nothing is drawn yet: its rules, its margin and three holes */
+export const Sheet: React.FC = () => <g><Page /><path d="M40 300v0.1M40 960v0.1M40 1620v0.1" {...line(40, "#d8cfb8")} /></g>;
 export const Page: React.FC = () => (
   <g>
     <rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill={PAPER} />
     <path d={RULES} stroke={RULE} strokeWidth={2.4} opacity={0.6} />
-    <path d={`M74 ${Y0}V${Y1}`} stroke={MARGIN} strokeWidth={3.2} opacity={0.6} />
+    <path d={`M96 ${Y0}V${Y1}`} stroke={MARGIN} strokeWidth={3.2} opacity={0.6} />
   </g>
 );
 /** night: the sky is filled in with the pen, stroke by stroke, and left white round the moon and the stars */
-const NIGHT = (() => { // back and forth across the page, a little uphill, as a hand fills in a sky (strokes that fall would be rain)
-  const out: string[][] = [[], [], []], n = Math.ceil((X1 - X0) / 210); for (let row = 0; row < Math.ceil((FLOOR - Y0) / 21); row++) for (let i = 0; i < n; i++) { const s = row * 100 + i, x = X0 + i * 210 + (row % 5) * 42 + rand(s, "x") * 50, y = Y0 + 20 + row * 21 + rand(s, "y") * 9, l = 190 + rand(s, "l") * 90; if (y > FLOOR - 24) continue; out[(row + i) % 3].push(`M${f1(x)} ${f1(y)}Q${f1(x + l * 0.5)} ${f1(y - l * 0.17)} ${f1(x + l)} ${f1(y - l * 0.24)}`); }
-  return out.map((q) => q.join(""));
+const NIGHT = (() => { // back and forth, a little uphill, thickest in the upper corners: ballpoint takes long, so the middle stays paper
+  const out = ["", ""]; let n = 0; for (let row = 0; row < 40; row++) for (let i = 0; i < 6; i++) { const s = row * 100 + i, x = X0 + 160 + i * 235 + (row % 4) * 52 + rand(s, "x") * 40, y = Y0 + 200 + row * 27 + rand(s, "y") * 8, side = Math.abs(x + 90 - W / 2) / 640, deep = side ** 1.5 + (1 - (y - Y0) / 1300) * 0.55 + rand(s, "k") * 0.12; if (deep < 0.62 || y > FLOOR - 40) continue; const l = 170 + rand(s, "l") * 90; out[n++ % 2] += `M${f1(x)} ${f1(y)}Q${f1(x + l * 0.5)} ${f1(y - l * 0.17)} ${f1(x + l)} ${f1(y - l * 0.24)}`; }
+  return out;
 })();
 const star = (x: number, y: number, r: number) => `M${f1(x - r)} ${f1(y)}h${f1(2 * r)}M${f1(x)} ${f1(y - r)}v${f1(2 * r)}M${f1(x - r * 0.62)} ${f1(y - r * 0.62)}l${f1(r * 1.24)} ${f1(r * 1.24)}M${f1(x + r * 0.62)} ${f1(y - r * 0.62)}l${f1(-r * 1.24)} ${f1(r * 1.24)}`;
+const STARS = Array.from({ length: 11 }, (_, i) => star(200 + rand(7, `sx${i}`) * 680, 60 + rand(7, `sy${i}`) * 720, 9 + rand(7, `sr${i}`) * 9)).join("");
 const NightSky: React.FC = () => (
   <g>
-    <rect x={X0} y={Y0} width={X1 - X0} height={FLOOR - Y0} fill="#c3cdf0" opacity={0.75} />
-    {NIGHT.map((d, i) => <path key={i} d={d} {...line(i === 1 ? 5 : 6.4, i === 2 ? "#4254a0" : "#31438f")} opacity={0.62} />)}
-    {[...Array(13)].map((_, i) => { const x = 60 + rand(7, `sx${i}`) * 960, y = 60 + rand(7, `sy${i}`) * 760, r = 9 + rand(7, `sr${i}`) * 9; return <g key={i}><circle cx={x} cy={y} r={r * 1.45} fill={PAPER} /><path d={star(x, y, r)} {...line(3.4, "#d79a1c")} /></g>; })}
+    <rect x={X0} y={Y0} width={X1 - X0} height={FLOOR - Y0} fill="#c6d1f5" />
+    {NIGHT.map((d, i) => <path key={i} d={d} {...line(i ? 6 : 8, i ? "#31438f" : "#26367f")} opacity={0.85} />)}
+    <path d={STARS} {...line(4, "#d79a1c")} />
   </g>
 );
 
@@ -64,17 +67,14 @@ const sun = (c: Ctx): React.ReactNode => {
     <path transform={`rotate(${f1(turn)})`} d={[...Array(12)].map((_, i) => { const a = (i / 12) * Math.PI * 2, r0 = 92 + (i % 2) * 6, r1 = r0 + 26 + (i % 3) * 12; return `M${f1(Math.cos(a) * r0)} ${f1(Math.sin(a) * r0)}L${f1(Math.cos(a + 0.05) * r1)} ${f1(Math.sin(a + 0.05) * r1)}`; }).join("")} {...line(5, low ? "#ef7d3c" : "#e8a91e")} />
   </g>;
 };
-const moon = (c: Ctx): React.ReactNode => (c.L.dark < 0.45 ? null : <g><circle r={100} fill={PAPER} opacity={0.96} /><path d="M20 -70A72 72 0 1 0 66 34A60 60 0 1 1 20 -70Z" fill="#ffdc58" transform="translate(5 5)" /><path d="M20 -70A72 72 0 1 0 66 34A60 60 0 1 1 20 -70Z" {...line(5)} /><path d="M-46 -14q10 8 20 0M-34 24q14 12 28 2" {...line(3.4)} /></g>);
+const moon = (c: Ctx): React.ReactNode => (c.L.dark < 0.45 ? null : <g><path d="M20 -70A72 72 0 1 0 66 34A60 60 0 1 1 20 -70Z" fill="#ffdc58" transform="translate(5 5)" /><path d="M20 -70A72 72 0 1 0 66 34A60 60 0 1 1 20 -70Z" {...line(5)} /><path d="M-46 -14q10 8 20 0M-34 24q14 12 28 2" {...line(3.4)} /></g>);
 const birds = (u: PartUse, c: Ctx) => { const x = ((u.x + c.frame * 1.3) % (W + 500)) - 250 - u.x; return <path transform={`translate(${f1(x)} 0)`} d={[...Array(4)].map((_, i) => { const bx = (i % 2 ? -1 : 1) * i * 46, by = i * 26, w = 20 - i * 2, f = 8 + 7 * Math.sin(Math.floor(c.frame / 4) * 0.9 + i * 2); return `M${bx - w} ${f1(by - f)}Q${bx - w * 0.4} ${f1(by - f - 5)} ${bx} ${by}Q${bx + w * 0.4} ${f1(by - f - 5)} ${bx + w} ${f1(by - f)}`; }).join("")} {...line(3.6, SOFT)} />; };
 
 // ───────────── far lines ─────────────
-/** a bumpy line of crowns or hills: one pen line, a pale swash of marker under it, some strokes of shade */
-function ridge(u: PartUse, base: number, high: number, step: number, col: string, round: boolean): React.ReactNode {
-  const w = (u.w ?? W) + 260, n = Math.round(w / step); let d = `M${f1(-w / 2)} 0`, fill = d, shade = "", x = -w / 2, y = -base;
-  d = `M${f1(x)} ${f1(y)}`; fill += `L${f1(x)} ${f1(y)}`;
-  for (let i = 0; i < n; i++) { const x1 = x + w / n, y1 = -base - (R(u, `r${i}`) - 0.35) * high, top = Math.min(y, y1) - (round ? step * 0.42 : high * 0.22), s = `C${f1(x + (x1 - x) * 0.12)} ${f1(top)} ${f1(x1 - (x1 - x) * 0.12)} ${f1(top)} ${f1(x1)} ${f1(y1)}`; d += s; fill += s; if (R(u, `h${i}`) > 0.35) for (let k = 0; k < 3; k++) shade += `M${f1(x1 - 14 - k * 15)} ${f1(y1 + 22 + k * 5)}l-22 26`; x = x1; y = y1; }
-  return <g><path d={`${fill}L${f1(x)} 6Z`} fill={PAPER} /><path d={`${fill}L${f1(x)} 6Z`} fill={col} opacity={0.5} transform="translate(5 9)" /><path d={shade} {...line(2.4, SOFT)} opacity={0.6} /><path d={d} {...line(3.4, SOFT)} /></g>;
-}
+/** a few bushes in one spot, never a line of them across the page */
+function clump(u: PartUse, col: string, k: number): React.ReactNode { const x = (R(u, "cx") < 0.5 ? -1 : 1) * (300 + R(u, "cd") * 120), d = "M-130 0C-170 -10 -160 -66 -112 -62C-104 -112 -30 -118 -14 -76C10 -128 92 -112 88 -58C134 -64 150 -8 118 0Z"; return <g transform={`translate(${f1(x)} 0) scale(${f1(k)})`}><path d={d} fill={col} fillOpacity={0.55} stroke={SOFT} strokeWidth={3.4} strokeLinejoin="round" /><path d="M-96 -20l20 -22M-70 -14l22 -26M20 -18l22 -26M46 -12l24 -28" {...line(2.6, SOFT)} opacity={0.7} /></g>; }
+/** two hills, drawn in one go, one behind the other */
+function humps(u: PartUse): React.ReactNode { const s = R(u, "hs") < 0.5 ? -1 : 1; return <g transform={`translate(${s * 190} 0) scale(${s} 1)`}><path d="M-60 0Q90 -230 300 -10M-300 0Q-120 -300 90 0" fill={PAPER} stroke={SOFT} strokeWidth={3.8} strokeLinecap="round" strokeLinejoin="round" /><path d="M-60 -56l34 40M-92 -80l52 62M-122 -96l58 70M196 -86l30 34M170 -98l40 48" {...line(2.8, SOFT)} opacity={0.65} /></g>; }
 const GREEN = "#c4e0b0", BLUE = "#a9d3f5";
 
 // ───────────── the ground ─────────────
@@ -115,7 +115,7 @@ function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
       default: return <>{mark(swash(-520, 520, 150, 170, sd, 60), "#f3dcb6", 44, 0.45)}{strokes(g, 13)}{pebbles(g, 4)}</>;
     }
   })();
-  return <g><rect x={X0 - 220} y={0} width={X1 - X0} height={g.h + 400} fill={PAPER} /><path d={[...Array(12)].map((_, i) => `M${X0 - 220} ${36 + 62 * (i + 20) - FLOOR}H${X1}`).join("")} stroke={RULE} strokeWidth={2.4} opacity={0.6} />{body}{puddles(g)}{horizon(id.startsWith("floor") ? 1.1 : 1)}</g>;
+  return <g><rect x={X0 - 220} y={0} width={X1 - X0} height={g.h + 400} fill={PAPER} /><path d={[...Array(12)].map((_, i) => `M${X0 - 220} ${130 + 62 * (i + 18) - FLOOR}H${X1}`).join("")} stroke={RULE} strokeWidth={2.4} opacity={0.6} />{body}{puddles(g)}{horizon(id.startsWith("floor") ? 1.1 : 1)}</g>;
 }
 
 // ───────────── what grows ─────────────
@@ -167,11 +167,8 @@ export function drawPart(id: string, u: PartUse, c: Ctx): React.ReactNode | unde
     case "cloud_cumulus": case "cloud_wisp": return cloud(u, c, false);
     case "cloud_monsoon": case "cloud_anvil": return cloud(u, c, true);
     case "birds": return birds(u, c);
-    case "treeline_village": return <g>{ridge(u, 74, 60, 84, GREEN, true)}</g>;
-    case "jungle_canopy": return ridge(u, 120, 90, 96, GREEN, true);
-    case "hills_low": case "hills_tea": return <g>{ridge(u, 120, 150, 300, "#d5e2f6", false)}{ridge({ ...u, v: (u.v * 3.7) % 1 }, 52, 60, 210, GREEN, false)}</g>;
-    case "field_horizon": return ridge(u, 26, 26, 92, GREEN, true);
-    case "river_far_bank": return ridge(u, 34, 30, 74, GREEN, true);
+    case "treeline_village": case "jungle_canopy": case "field_horizon": case "river_far_bank": return clump(u, GREEN, id === "jungle_canopy" ? 1.5 : 1);
+    case "hills_low": case "hills_tea": return humps(u);
   }
   return grown(id, u, c);
 }
@@ -179,25 +176,32 @@ export function drawPart(id: string, u: PartUse, c: Ctx): React.ReactNode | unde
 const PALE = "#eef0ee";
 /** a place's other shapes: the far ones hardly there, the near ones in full pen; a wall or a whole room stays paper */
 export function worldPaint(depth: "far" | "mid" | "near"): Paint {
-  const ink = depth === "far" ? "#93a1cf" : depth === "mid" ? "#6f80bd" : THING, w = depth === "far" ? 2.2 : depth === "mid" ? 2.8 : 3.3, k = depth === "far" ? 0.35 : depth === "mid" ? 0.62 : 0.85;
+  const ink = depth === "far" ? "#93a1cf" : depth === "mid" ? "#6f80bd" : THING, w = depth === "far" ? 2.2 : depth === "mid" ? 2.8 : 3.3, k = depth === "far" ? 0.25 : depth === "mid" ? 0.45 : 0.8;
   return (tag, p, { uid }) => {
     const bw = num(p.width), bh = num(p.height), hadStroke = !!p.stroke && p.stroke !== "none", rgb = parse(p.fill);
     if (tag === "text") return { ...p, fill: PEN };
     if (tag === "image") return p;
     if (num(p.opacity, 1) < 0.5 && !hadStroke) return null;
     if (tag === "rect" && bw >= 700 && bh >= 300 && (rgb || String(p.fill).startsWith("url("))) return null;
+    // nobody draws every window of a far tower: about half of them, here and there
+    if (depth === "far" && tag === "rect" && bh === 20 && bw > 24 && bw < 60) { const q = Math.sin(num(p.x) * 12.9 + num(p.y) * 7.23) * 437.5; if (q - Math.floor(q) > 0.45) return null; }
     // a painted glow or a see-through shadow has no place on the page; a gradient is one flat wash
     if (!rgb && String(p.fill).startsWith("rgba")) return null;
     if (!rgb && String(p.fill).startsWith("url(")) return { ...p, fill: "#d3def7", stroke: ink, strokeWidth: w };
     if (!rgb) return hadStroke ? { ...p, stroke: ink, strokeWidth: Math.max(w * 0.8, Math.min(num(p.strokeWidth, 4), 6)), strokeLinecap: "round" } : p;
     const t = tone(p.fill), solo = { ...p, stroke: ink, strokeWidth: w, strokeLinejoin: "round", strokeLinecap: "round" };
     // whatever was only a line keeps being one
-    const small = tag === "circle" ? num(p.r) < 9 : tag === "ellipse" ? num(p.rx) < 11 : tag === "rect" ? Math.min(bw, bh) < 12 : false;
-    if (t.dark === 2) return { ...solo, fill: depth === "far" ? PALE : small ? ink : `url(#${uid}cross)` };
-    if (!t.fill || small) return { ...solo, fill: small && t.fill ? t.fill : PAPER };
-    return [{ ...p, fill: PAPER, stroke: "none", opacity: undefined }, { ...p, fill: t.fill, stroke: "none", opacity: k, transform: `${p.transform ?? ""} translate(4 4)` }, ...(t.dark && depth !== "far" ? [{ ...p, fill: `url(#${uid}hatch)`, stroke: "none", opacity: 0.5 }] : []), { ...solo, fill: "none", opacity: undefined }];
+    const small = tag === "circle" ? num(p.r) < 9 : tag === "ellipse" ? num(p.rx) < 11 : tag === "rect" ? Math.min(bw, bh) < 12 : false, large = tag === "rect" ? bw * bh > 9000 : tag === "circle" ? num(p.r) > 46 : tag === "path" || tag === "polygon" ? String(p.d ?? p.points ?? "").length > 12 : false;
+    if (t.dark === 2) return { ...solo, opacity: undefined, fill: depth === "far" ? PALE : small ? ink : `url(#${uid}cross)` };
+    if (!t.fill || small) return { ...solo, opacity: undefined, fill: small && t.fill ? t.fill : PAPER };
+    if (t.dark && depth !== "far") return [{ ...solo, opacity: undefined, fill: mixed(t.fill, k) }, { ...p, fill: `url(#${uid}hatch)`, stroke: "none", opacity: 0.45 }];
+    // the marker slips a little off a large near thing: a strip of paper is left where the light falls
+    if (depth === "near" && large) return [{ ...p, fill: PAPER, stroke: "none", opacity: undefined }, { ...p, fill: t.fill, stroke: "none", opacity: k, transform: `${p.transform ?? ""} translate(6 6)` }, { ...solo, fill: "none", opacity: undefined }];
+    return { ...solo, opacity: undefined, fill: mixed(t.fill, k) };
   };
 }
+const mixes = new Map<string, string>();
+export const mixed = (c: string, k: number): string => { const key = `${c}${k}`, had = mixes.get(key); if (had) return had; const a = parse(c), b = parse(PAPER)!; if (!a) return c; const m = `#${a.map((v, i) => Math.round(b[i] + (v - b[i]) * k).toString(16).padStart(2, "0")).join("")}`; mixes.set(key, m); return m; };
 const RAYS = [...Array(12)].map((_, i) => { const a = (i / 12) * Math.PI * 2, r0 = 92 + (i % 2) * 6, r1 = r0 + 26 + (i % 3) * 12; return `M${f1(Math.cos(a) * r0)} ${f1(Math.sin(a) * r0)}L${f1(Math.cos(a + 0.05) * r1)} ${f1(Math.sin(a + 0.05) * r1)}`; }).join("");
 /** the world on a ride: bands of ground are paper with a thin wash, the sky is the page, wheels stay open */
 function ridePaint(): Paint {
@@ -229,7 +233,6 @@ export const place: PlaceHand = {
       {o.outdoor && L.dark > 0.55 ? <NightSky /> : null}
       {/* an evening or a dawn: a few warm swashes over where the sun goes down; a grey day the same in blue */}
       {o.outdoor && L.dark <= 0.55 && L.day.sun < 0.55 && L.wx.cloud < 0.6 ? <g>{mark(swash(-40, 1120, 880, 300, 5, 90), L.day.hour < 12 ? "#ffe89a" : "#ffc48c", 52, 0.4)}{mark(swash(60, 1000, 700, 130, 9, 90), L.day.hour < 12 ? "#b8dcf4" : "#f9b3c4", 40, 0.34)}</g> : null}
-      {o.outdoor && L.wx.cloud >= 0.6 && L.dark <= 0.55 ? <g>{mark(swash(-80, 1160, 80, 640, 13, 120), "#b9c5e4", 60, 0.38)}</g> : null}
     </g>
   ),
   part: drawPart,

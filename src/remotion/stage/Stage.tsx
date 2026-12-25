@@ -36,6 +36,7 @@ import type { Machined } from "../world/kits/stage";
 import { qualityContext, useQuality, type Quality } from "./quality";
 import { Filtered } from "./filtered";
 import type { Light } from "./types";
+import { laughs } from "./strike";
 import { MadeLayer, type SurfaceBox } from "../text/MadeLayer";
 import { PlaceLayer } from "../place/PlaceLayer";
 import { CrowdLayer } from "../crowd/CrowdLayer";
@@ -254,7 +255,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
       const px = Math.min(a.thingPx! * 0.62, Math.max(84, (what.height ?? 0.3) * 460)), plan = propOf(what), drop = m ? px * 0.3 : px * 0.5;
       return <g transform={`translate(${(at.x + a.face * (m ? 6 : 10)).toFixed(1)} ${(at.y + drop).toFixed(1)}) rotate(${(a.heldRot ?? 0).toFixed(1)})`}>{plan ? propArt(plan, px / Math.max(1, plan.w, plan.h), `h${a.who}`, { noUnder: true }) : <ThingView thing={what} medium={style.thing} px={px} f={g} shadow={false} />}</g>;
     })() : null;
-    const drawn: ActorDraw = { char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: lively.mood, talk: speaking ? talk : 0, look: al ? [clamp(lively.look[0] + dart[0], -1, 1), clamp(lively.look[1] + dart[1], -1, 1)] : lively.look, blink, held: rigHeld(a.held), screen: style.hardCut ? "#8fe3ff" : screen, frame: g, dark: ownDark, zoom: typeof zoom === "number" && page ? zoom : v.s };
+    const drawn: ActorDraw = { char: chars.find((c) => c.id === a.who) ?? DEFAULT_CHAR(a.who), pose, mood: lively.mood, talk: Math.max(speaking ? talk : 0, laughs(a.act, g)), look: al ? [clamp(lively.look[0] + dart[0], -1, 1), clamp(lively.look[1] + dart[1], -1, 1)] : lively.look, blink, held: rigHeld(a.held), screen: style.hardCut ? "#8fe3ff" : screen, frame: g, dark: ownDark, zoom: typeof zoom === "number" && page ? zoom : v.s };
     const fn = p3 && p3.hide >= 1 ? null : figNow(timeline, copy?.pose ? { ...pl, touch: {} } : pl, { ...a, mood: lively.mood, life: lively.life }, drawn, { blink, talk: drawn.talk, bound: boundW, on: !!links.bodies[a.who]?.on, scale: sc, draw: { ...figDraw, role: p3?.held } });
     const body0 = fn ? (
       <g transform={fn.k === 1 ? `translate(${a.x} ${fn.y}) scale(${a.face} 1)` : `translate(${a.x} ${fn.y}) scale(${a.face * fn.k} ${fn.k})`} opacity={th?.seeThrough ? 1 - th.seeThrough : undefined}><style.Actor d={{ ...drawn, now: copy?.only ? { ...fn.now, only: copy.only } : fn.now }} /></g>
@@ -655,7 +656,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
     const games = style.World ? null : gamesOf(block), many = games?.manyAt(block, { sec: frame / (timeline.fps || 30), dur: durationInFrames / (timeline.fps || 30), seed: pl.seed, q: quality, ground: now0.surfaces.find((q) => /^(?:steps|slope)$/.test(q.kind)), backdrop: plan.backdrop, cast: Object.values(now0.supports).map((q) => q.at) });
     const items = many ? games!.drawGame(block, many, { to, pen: style.place?.paint?.("mid"), Card: style.Card as never, dark: ownDark, uid: `${uid}ga`, hand: timeline.template === "notebookDoodle" ? "doodle" : "flat", yaw: lf?.cam.kind === "lens" ? lf.cam.yaw : 0 }, g) : [], reach = block.arena && games ? games.depthOfGame(block.arena) : 0;
     if (style.World) return { sky: null, ground, wet: false, items, reach, back: layer("back"), mid: layer("mid"), front: layer("front") };
-    return { sky: now.medium.kind === "water" || now.medium.kind === "vacuum" ? kit.surround({ now, layer: "back", to, pal, q: quality, uid: `${uid}ms` }) : null, ground, wet: now.medium.kind === "water", back: <>{layer("back")}{kit.holdsOf({ now, to, pen: style.place?.paint?.("mid"), dark: ownDark, uid, has: (w) => (timeline.things ?? []).some((q) => q.id === w || (w === "board" && /\b(?:surf|snow|skate)?board\b|\bskis?\b/i.test(q.what))) })}{kit.shadesOf({ now: (sfs.pl as Machined).machines?.length ? { ...now, supports: Object.fromEntries(Object.entries(now.supports).filter(([w]) => !(sfs.pl as Machined).machines!.some((n) => n.m.id === w) && !(sfs.pl as Machined).aboard?.some((a) => a.who === w))) } : now, to, uid })}</>, mid: layer("mid"), front: layer("front"), items, reach };
+    return { sky: now.medium.kind === "water" || now.medium.kind === "vacuum" ? kit.surround({ now, layer: "back", to, pal, q: quality, uid: `${uid}ms` }) : null, ground, wet: now.medium.kind === "water", back: <>{layer("back")}{kit.holdsOf({ now, to, pen: style.place?.paint?.("mid"), dark: ownDark, uid, has: (w) => (timeline.things ?? []).some((q) => q.id === w || (w === "board" && /\b(?:surf|snow|skate)?board\b|\bskis?\b/i.test(q.what))) })}{kit.shadesOf({ now: (sfs.pl as Machined).machines?.length ? { ...now, supports: Object.fromEntries(Object.entries(now.supports).filter(([w]) => !(sfs.pl as Machined).machines!.some((n) => n.m.id === w) && !(sfs.pl as Machined).aboard?.some((a) => a.who === w))) } : now, to, uid, ...(style.projection === "page" ? { hatch: true } : {}) })}</>, mid: layer("mid"), front: layer("front"), items, reach };
   })();
   /** the machines of the shot through this frame's camera, in the style's own hand (world/kits) */
   const mach = sfs.pl as Machined, machTo = (p: [number, number, number]) => { const kit = lensKit(), off = (sfs.pl as Worldly).off; return kit.project(lf ? lf.cam : { kind: "crop", s: 1, tx: 0, ty: 0 }, off ? [p[0] - off[0] * kit.METRE, p[1] - off[1] * kit.METRE, p[2]] : p); };
@@ -824,7 +825,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
       {shot.type && !(shot as { show?: unknown }).show ? <TypeLayer shot={shot} scene={scene} frame={frame} fps={timeline.fps || 30} durationInFrames={durationInFrames} fill={style.caption.color} stroke={style.caption.stroke} seed={pl.seed} low={board || ovSpecs.some((s) => s.kind === "map" || s.kind === "chart")} /> : null}
       {bubble}
       {emotes.map(({ a, at }) => <React.Fragment key={a.who}>{inHand(<EmoteMark kind={a.emote!} x={at.x} y={at.y} size={at.size} age={a.emoteAge} pen={comicPen(skey, !!style.World)} />, a.who)}</React.Fragment>)}
-      {pl.dip > 0 ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
+      {pl.dip > 0 && style.projection !== "page" ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
       {captioned ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={`${capTop * 100}%`} look={style.words} /> : null}
       {shot.title && !fxTitle ? <TitleCard text={shot.title.text} frame={frame} f0={Math.round(shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[capTop * H - 50, capTop * H + 150]] : []} high={highCard} /> : null}
     </AbsoluteFill>

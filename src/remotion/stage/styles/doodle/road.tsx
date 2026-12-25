@@ -4,7 +4,7 @@ import type { Ctx } from "../../../place/parts/kit";
 import type { PartUse } from "../../../place/types";
 import type { RoadItem } from "../common";
 import { PAPER, SOFT, THING, line } from "./pen";
-import { CLOUD, drawPart, hand, swash } from "./world";
+import { CLOUD, drawPart, hand, mixed, swash } from "./world";
 
 /**
  * What goes by on a ride, in the same pen as every other page: crowns of leaves in one scalloped line, houses whose
@@ -13,7 +13,7 @@ import { CLOUD, drawPart, hand, swash } from "./world";
  */
 const f1 = (v: number) => v.toFixed(1);
 const GREEN = "#c4e0b0", STREAK = ["#ffd952", "#f5a0c4", "#86c4f3", "#ffa95c", "#84cd93", "#d8dcea"];
-const fill = (d: string, col: string, op = 0.7) => <><path d={d} fill={PAPER} /><path d={d} fill={col} opacity={op} transform="translate(6 5)" /></>;
+const fill = (d: string, col: string, op = 0.7) => <path d={d} fill={mixed(col, op)} />;
 /** a box drawn side by side with four strokes that run a little past the corners */
 const box = (x: number, y: number, w: number, h: number, k = 0, over = 7) => hand(x - over, y, x + w + over * 0.4, y, k) + hand(x + w, y - over * 0.6, x + w, y + h, k + 1) + hand(x, y - over, x, y + h, k) + hand(x, y + h, x + w + over, y + h, k + 1);
 const area = (x: number, y: number, w: number, h: number) => `M${f1(x)} ${f1(y)}h${f1(w)}v${f1(h)}h${f1(-w)}Z`;
@@ -28,16 +28,16 @@ function house(i: number, v: number, far: boolean): React.ReactNode {
 function skyline(i: number): React.ReactNode {
   let d = "", m = "", s = "";
   for (let j = 0; j < 3; j++) { const w = 70 + rand(i, `w${j}`) * 60, h = 140 + rand(i, `h${j}`) * 260, x = -120 + j * 80; d += box(x, -h, w, h, j, 4); m += area(x, -h, w, h); for (let k = 0; k < 5; k++) if (rand(i, `l${j}${k}`) > 0.4) s += `M${f1(x + 14)} ${f1(-h + 24 + k * 30)}h${f1(w * 0.3)}m10 0h${f1(w * 0.22)}`; }
-  return <g><path d={m} fill={PAPER} /><path d={m} fill="#d5e2f6" opacity={0.5} transform="translate(5 6)" /><path d={s} {...line(2.4, "#93a1cf")} opacity={0.8} /><path d={d} {...line(2.8, "#8494cb")} /></g>;
+  return <g>{fill(m, "#d5e2f6", 0.5)}<path d={s} {...line(2.4, "#93a1cf")} opacity={0.8} /><path d={d} {...line(2.8, "#8494cb")} /></g>;
 }
 /** the crowns of a far wood, or a hill: one bumpy line over a pale wash */
 function woods(i: number): React.ReactNode {
   let d = "M-190 0", shade = ""; for (let j = 0; j < 5; j++) { const x = -190 + j * 76, h = 78 + rand(i, `t${j}`) * 66; d += `C${f1(x + 4)} ${f1(-h - 34)} ${f1(x + 74)} ${f1(-h - 30)} ${x + 76} ${j === 4 ? 0 : f1(-h * 0.62)}`; shade += `M${f1(x + 60)} ${f1(-h * 0.66)}l-18 24M${f1(x + 46)} ${f1(-h * 0.6)}l-17 23`; }
-  return <g><path d={`${d}Z`} fill={PAPER} /><path d={`${d}Z`} fill={GREEN} opacity={0.55} transform="translate(5 8)" /><path d={shade} {...line(2.4, SOFT)} opacity={0.6} /><path d={d} {...line(3.2, SOFT)} /></g>;
+  return <g>{fill(`${d}Z`, GREEN, 0.55)}<path d={shade} {...line(2.4, SOFT)} opacity={0.6} /><path d={d} {...line(3.2, SOFT)} /></g>;
 }
 function hill(v: number): React.ReactNode {
   const d = `M-270 4Q-110 ${f1(-200 - v * 160)} 0 ${f1(-150 - v * 100)}Q120 ${f1(-210 - v * 80)} 270 4`;
-  return <g><path d={d} fill={PAPER} /><path d={d} fill="#d5e2f6" opacity={0.55} transform="translate(5 9)" /><path d={[0, 1, 2, 3, 4].map((k) => `M${60 + k * 26} ${f1(-128 - v * 60 + k * 14)}l-26 36`).join("")} {...line(2.4, SOFT)} opacity={0.6} /><path d={d} {...line(3.2, SOFT)} /></g>;
+  return <g>{fill(d, "#d5e2f6", 0.55)}<path d={[0, 1, 2, 3, 4].map((k) => `M${60 + k * 26} ${f1(-128 - v * 60 + k * 14)}l-26 36`).join("")} {...line(2.4, SOFT)} opacity={0.6} /><path d={d} {...line(3.2, SOFT)} /></g>;
 }
 function hut(i: number, v: number): React.ReactNode {
   const w = 170 + v * 60, h = 110, x = -w / 2, roof = `M${f1(x - 28)} ${-h}Q${f1(x * 0.4)} ${-h - 62} -4 ${-h - 98}Q${f1(-x * 0.5)} ${-h - 58} ${f1(-x + 28)} ${-h}Q0 ${-h + 12} ${f1(x - 28)} ${-h}Z`;

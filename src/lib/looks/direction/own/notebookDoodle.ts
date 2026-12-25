@@ -7,27 +7,25 @@ import { close, during, has, hasThing, hook, mid, only, people, plainTalk, style
  * boss is drawn far too big, the one who is ashamed far too small), a place from above is a map with its houses tipped over,
  * near is the same thing drawn again, bigger, beside itself; and the red pen comments, corrects and measures.
  *
- *   { page: 2, turned: true, pics: [{ t: 0, d: 0.4, id: "rule-road", eye: "level", lay: "road", go: [0, 0], rules: { n: [7, 13, 19], does: "road" }, put: [...], notes: [{ t: 0.2, kind: "arrow", to: "tom", say: "late" }] }] }
+ *   { page: 2, turned: true, pics: [{ t: 0, d: 0.4, id: "rule-road", eye: "level", lay: "road", go: [0, 0], rules: { n: [7, 13, 19], does: "road" }, put: [...], notes: [{ t: 0.2, kind: "arrow", to: "tom"}] }] }
  */
-export type Note = { t: number; kind: "arrow" | "ring" | "cross" | "measure" | "underline" | "tick" | "vs"; to?: string; /** one to three words, or nothing */ say?: string; /** metres, for a measure, one correction after the other */ m?: number[] };
+export type Note = { t: number; kind: "arrow" | "ring" | "cross" | "measure" | "underline" | "tick" | "vs"; to?: string; /** metres, for a measure, one correction after the other */ m?: number[] };
 export type PagePic = FlatPic & {
   lay: "rule" | "road" | "map" | "stand" | "bigsmall" | "again" | "house" | "margin" | "navy" | "whole" | "bare" | "scribble";
   /** where on the page this is drawn, in px from where the scene began: the page slides there */ go: [number, number];
   /** which ruled lines count (y = 130 + 62 n) and what they do */ rules?: { n: number[]; does: "road" | "stand" | "end" | "rubbed" | "waves" }; notes?: Note[]; /** drawn 3 to 5 times bigger in this box: middle, width, height */ bigger?: [number, number, number, number]; /** how much of it the pen still has to draw when it begins */ pen?: number;
 };
-export type Trail = { /** which page of the notebook, and whether it was just turned to */ page: number; turned?: true; pics: PagePic[] };
+export type Trail = { /** which page of the notebook, and whether it was just turned to */ page: number; turned?: true; /** nothing to scrawl about */ grave?: true; /** danger, a chase, a fight: he does not scrawl in the margin meanwhile */ tense?: true; /** the mark the line itself ends on */ punct?: "?" | "!"; pics: PagePic[] };
 
 export const ruleY = (n: number): number => 130 + 62 * n;
 const L = 130, R = 990, FOOT = ruleY(21);
-const bangla = (s: Sc) => /[\u0980-\u09ff]/.test(s.f.line), SAY = { late: ["too late", "দেরি"], big: ["not to scale", "মাপ ঠিক নেই"], really: ["really?", "সত্যি?"], oops: ["oops", "এই রে"], here: ["here", "এখানে"], end: ["the end", "শেষ"], this: ["this one", "এইটা"] } as const;
-const say = (s: Sc, k: keyof typeof SAY) => SAY[k][bangla(s) ? 1 : 0];
 /** the red pen: at most two notes in a picture, none where it hurts */
 function notesOf(s: Sc, p: Pic, lay: PagePic["lay"]): Note[] | undefined {
   if (s.grave && !(s.is === "flood")) return undefined; const who = p.v.frame[0], at = Math.round((p.t + p.d * 0.45) * 1000) / 1000, out: Note[] = [];
   // (in a real flood he measures nothing he does not know)
   if (lay === "stand" && !(p.n && s.stage === "before")) out.push({ t: at, kind: "measure", ...(s.real ? {} : { m: s.stage === "before" ? [5] : [5, 12, 30] }) }); if (s.grave) return out.length ? out : undefined;
-  if (lay === "bigsmall") out.push({ t: at, kind: "underline", say: say(s, "big") }); else if (lay === "map" && who) out.push({ t: at, kind: "cross", to: who, say: say(s, "here") }); else if (s.is === "fight" && p.v.frame.length > 1) out.push({ t: p.t, kind: "vs" }, { t: at, kind: "tick" });
-  else if (p.v.by === "note" && who) out.push({ t: at, kind: "arrow", to: who, say: p.id === "last-word" ? say(s, "end") : s.is === "chase" ? say(s, "late") : p.m?.joke ? say(s, "really") : say(s, "oops") }); else if (lay === "again" && p.m?.thing) out.push({ t: at, kind: "ring", to: p.m.thing, say: say(s, "this") }); else if (p.m?.joke && who) out.push({ t: at, kind: "arrow", to: who, say: say(s, "really") });
+  if (lay === "bigsmall") return undefined; else if (lay === "map" && who) out.push({ t: at, kind: "cross", to: who }); else if (s.is === "fight" && p.v.frame.length > 1) out.push({ t: p.t, kind: "vs" }, { t: at, kind: "tick" });
+  else if (p.v.by === "note" && who) out.push({ t: at, kind: "arrow", to: who }); else if (lay === "again" && p.m?.thing) out.push({ t: at, kind: "ring", to: p.m.thing }); else if (p.m?.joke && who) out.push({ t: at, kind: "arrow", to: who });
   return out.length ? out : undefined;
 }
 function picture(s: Sc, p: Pic, i: number): PagePic {
@@ -90,7 +88,7 @@ export const own = styleOwn({
     { id: "pen-taken", on: (s, p) => close(s, p) && !s.grave && people(s, p) > 0, love: 0.85, looks: [{ ...side, share: 0.26, who: "ab" }, { yaw: 0, share: 0.4, who: "a" }] },
   ],
   draw: (s, pics, had, keys) => {
-    let page = 0; for (let i = 1; i <= s.f.i; i++) if ((s.c.staging.shots[i].set ?? 0) !== (s.c.staging.shots[i - 1].set ?? 0)) page++; const turned = s.f.i > 0 && (s.f.shot.set ?? 0) !== (s.c.staging.shots[s.f.i - 1].set ?? 0);
-    return sheet<PagePic, Trail>(s, pics, had, keys, (p, i) => picture(s, p, i), () => ({ page, ...(turned ? { turned: true as const } : {}) }));
+    const mark = /[?!](?=["”’\s]*$)/.exec(s.f.line)?.[0]; let page = 0; for (let i = 1; i <= s.f.i; i++) if ((s.c.staging.shots[i].set ?? 0) !== (s.c.staging.shots[i - 1].set ?? 0)) page++; const turned = s.f.i > 0 && (s.f.shot.set ?? 0) !== (s.c.staging.shots[s.f.i - 1].set ?? 0);
+    return sheet<PagePic, Trail>(s, pics, had, keys, (p, i) => picture(s, p, i), () => ({ page, ...(turned ? { turned: true as const } : {}), ...(s.grave ? { grave: true as const } : {}), ...(/^(?:flood|chase|fight|fear|water|space)$/.test(String(s.is)) ? { tense: true as const } : {}), ...(mark ? { punct: mark as "?" | "!" } : {}) }));
   },
 });

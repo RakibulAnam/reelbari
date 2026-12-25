@@ -7,15 +7,12 @@
  },
  "lightShadow": {},
  "nakshiKantha": {
-  "nodes": 4877,
-  "kb": 1094
+  "nodes": 2202,
+  "kb": 627
  },
  "rubberHose": {},
  "halftoneComic": {
   "kb": 531
  },
- "notebookDoodle": {
-  "nodes": 2228,
-  "kb": 548
- }
+ "notebookDoodle": {}
 }
