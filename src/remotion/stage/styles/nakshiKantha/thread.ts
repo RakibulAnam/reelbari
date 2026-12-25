@@ -13,7 +13,6 @@ export type Grain = { x: number; y: number; rot: number };
 /** three tints of one thread (most, lighter, darker), each a path to stroke with round ends */
 export type Stitches = [string, string, string];
 
-const n1 = (v: number) => (Math.round(v * 10) / 10).toString();
 /** a steady number 0..1 for a row and a stitch */
 export const jog = (a: number, b = 0, c = 0): number => { let h = (Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1103515245); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 
@@ -39,10 +38,16 @@ export function threadOf(color: string | undefined, soft = 0): Thread {
 
 // ───────────── filling a shape ─────────────
 export type SewOptions = { /** from row to row, px */ gap: number; /** a stitch, px */ len: number; /** between two stitches of a row, px */ rest?: number; seed?: number; /** how far a stitch stays off the edge, px */ inset?: number };
-const put = (out: string[], ax: number, ay: number, bx: number, by: number, r: number) => { out[r < 0.52 ? 0 : r < 0.78 ? 1 : 2] += `M${n1(ax)} ${n1(ay)}l${n1(bx - ax)} ${n1(by - ay)}`; };
+/** numbers in tenths, written as short as a path allows: "3.4-.6" */
+const t10 = (v: number, first = false): string => { const a = Math.abs(v), w = Math.floor(a / 10), r = a % 10, q = `${w || !r ? w : ""}${r ? `.${r}` : ""}`; return v < 0 ? `-${q}` : first ? q : ` ${q}`; };
+/** A line of separate stitches, each written from where the last one ended: a frame holds thousands, and this is half the text. The first is absolute, so two such lines can be set one after the other. */
+export class Row { d = ""; private x = 0; private y = 0;
+  add(ax: number, ay: number, bx: number, by: number, q?: P2): void { const X = Math.round(ax * 10), Y = Math.round(ay * 10), U = Math.round(bx * 10), V = Math.round(by * 10); this.d += this.d ? `m${t10(X - this.x, true)}${t10(Y - this.y)}` : `M${t10(X, true)}${t10(Y)}`; this.d += q ? `q${t10(Math.round(q[0] * 10) - X, true)}${t10(Math.round(q[1] * 10) - Y)}${t10(U - X)}${t10(V - Y)}` : `l${t10(U - X, true)}${t10(V - Y)}`; this.x = U; this.y = V; } }
+const three = (): Row[] => [new Row(), new Row(), new Row()], said = (r: Row[]): Stitches => [r[0].d, r[1].d, r[2].d];
+const put = (out: Row[], ax: number, ay: number, bx: number, by: number, r: number) => out[r < 0.52 ? 0 : r < 0.78 ? 1 : 2].add(ax, ay, bx, by);
 /** Rows of running stitch across a shape (its lines, even-odd), turned by the grain. */
 export function sew(ls: readonly (readonly P2[])[], g: Grain, o: SewOptions): Stitches {
-  const { gap, len, rest = 3.5, seed = 0, inset = gap * 0.34 } = o, a = (g.rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), per = len + rest, rows = new Map<number, number[]>(), out = ["", "", ""];
+  const { gap, len, rest = 3.5, seed = 0, inset = gap * 0.34 } = o, a = (g.rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), per = len + rest, rows = new Map<number, number[]>(), out = three();
   for (const l of ls) for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
     const ax = l[j][0] - g.x, ay = l[j][1] - g.y, bx = l[i][0] - g.x, by = l[i][1] - g.y, u0 = ax * c + ay * s, v0 = (-ax * s + ay * c) / gap, u1 = bx * c + by * s, v1 = (-bx * s + by * c) / gap; if (v0 === v1) continue;
     const lo = Math.min(v0, v1), hi = Math.max(v0, v1); for (let k = Math.ceil(lo - 0.5); k + 0.5 < hi; k++) { const t = (k + 0.5 - v0) / (v1 - v0); let r = rows.get(k); if (!r) rows.set(k, (r = [])); r.push(u0 + (u1 - u0) * t); }
@@ -59,12 +64,12 @@ export function sew(ls: readonly (readonly P2[])[], g: Grain, o: SewOptions): St
       }
     }
   }
-  return out as Stitches;
+  return said(out);
 }
 const inside = (ls: readonly (readonly P2[])[], x: number, y: number): boolean => { let s = false; for (const l of ls) for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) s = !s; } return s; };
 /** Rows of stitches that run ALONG a bent axis (an arm through its elbow, a tail, a leaning back): they bend with it. `wide`: half as far across as rows go. */
 export function sewAlong(ls: readonly (readonly P2[])[], axis: readonly P2[], wide: number, o: SewOptions): Stitches {
-  const { gap, len, rest = 3.5, seed = 0 } = o, out = ["", "", ""], pts: P2[] = [axis[0]]; for (const p of axis) { const q = pts[pts.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 3) pts.push(p); }
+  const { gap, len, rest = 3.5, seed = 0 } = o, out = three(), pts: P2[] = [axis[0]]; for (const p of axis) { const q = pts[pts.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 3) pts.push(p); }
   if (pts.length < 2) return sew(ls, { x: axis[0][0], y: axis[0][1], rot: 90 }, o);
   const at: number[] = [0], dir: P2[] = []; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); at.push(at[i - 1] + l); dir.push([(pts[i][0] - pts[i - 1][0]) / l, (pts[i][1] - pts[i - 1][1]) / l]); }
   const L = at[at.length - 1], soft = Math.max(6, wide * 0.7);
@@ -82,7 +87,7 @@ export function sewAlong(ls: readonly (readonly P2[])[], axis: readonly P2[], wi
     if (!ia || !ib) { const m = (a + b) / 2; if (!ia && !ib) { if (!ok(spot(m, t))) continue; } let lo = m, hi = m; if (ia) lo = a; if (ib) hi = b; if (!ia) { let q = a, w = ib ? b : m; for (let i = 0; i < 4; i++) { const z = (q + w) / 2; if (ok(spot(z, t))) w = z; else q = z; } lo = w; } if (!ib) { let q = b, w = ia ? a : m; for (let i = 0; i < 4; i++) { const z = (q + w) / 2; if (ok(spot(z, t))) w = z; else q = z; } hi = w; } a = lo + (ia ? 0 : gap * 0.3); b = hi - (ib ? 0 : gap * 0.3); if (b - a < gap * 0.25) continue; }
     const p = spot(a, t), q = spot(b, t); put(out, p[0], p[1], q[0], q[1], jog(n, k, 11 + seed));
   }
-  return out as Stitches;
+  return said(out);
 }
 
 // ───────────── sewing along a line ─────────────
@@ -94,12 +99,12 @@ function anchorOn(l: readonly P2[], closed: boolean, at: number[], ray: { x: num
 /** Back stitch (or running stitch, with a longer `rest`) along a line, both ways from a fixed point, so a stitch stays where it was sewn. */
 export function along(l: readonly P2[], closed: boolean, len: number, rest: number, ray?: { x: number; y: number; dx: number; dy: number }): string {
   const N = l.length; if (N < 2) return ""; const at = [0]; for (let i = 1; i <= (closed ? N : N - 1); i++) at.push(at[i - 1] + Math.hypot(l[i % N][0] - l[i - 1][0], l[i % N][1] - l[i - 1][1]));
-  const L = at[at.length - 1]; if (L < 2) return ""; const from = (ray && anchorOn(l, closed, at, ray)) ?? (closed ? 0 : 0), per = len + rest; let d = "";
+  const L = at[at.length - 1]; if (L < 2) return ""; const from = (ray && anchorOn(l, closed, at, ray)) ?? (closed ? 0 : 0), per = len + rest, d = new Row();
   const spot = (s: number): [P2, number] => { let q = closed ? ((s % L) + L) % L : Math.max(0, Math.min(L, s)); let lo = 0, hi = at.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at[m] <= q) lo = m; else hi = m; } const a = l[lo % N], b = l[(lo + 1) % N], w = at[lo + 1] - at[lo] || 1, t = (q - at[lo]) / w; return [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], lo]; };
-  const one = (a: number, b: number) => { if (b - a < Math.min(2, len * 0.25)) return; const [p] = spot(a), [m] = spot((a + b) / 2), [q] = spot(b), bend = Math.abs((m[0] - p[0]) * (q[1] - p[1]) - (m[1] - p[1]) * (q[0] - p[0])) / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1); d += bend > 0.6 ? `M${n1(p[0])} ${n1(p[1])}Q${n1(2 * m[0] - (p[0] + q[0]) / 2)} ${n1(2 * m[1] - (p[1] + q[1]) / 2)} ${n1(q[0])} ${n1(q[1])}` : `M${n1(p[0])} ${n1(p[1])}L${n1(q[0])} ${n1(q[1])}`; };
-  if (closed) { const half = L / 2; for (let s = rest / 2; s < half; s += per) { one(from + s, from + Math.min(half - rest / 2, s + len)); one(from - Math.min(half - rest / 2, s + len), from - s); } }
+  const one = (a: number, b: number) => { if (b - a < Math.min(2, len * 0.25)) return; const [p] = spot(a), [m] = spot((a + b) / 2), [q] = spot(b), bend = Math.abs((m[0] - p[0]) * (q[1] - p[1]) - (m[1] - p[1]) * (q[0] - p[0])) / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1); d.add(p[0], p[1], q[0], q[1], bend > 0.6 ? [2 * m[0] - (p[0] + q[0]) / 2, 2 * m[1] - (p[1] + q[1]) / 2] : undefined); };
+  if (closed) { const half = L / 2; for (let s = rest / 2; s < half; s += per) one(from + s, from + Math.min(half - rest / 2, s + len)); for (let s = rest / 2; s < half; s += per) one(from - Math.min(half - rest / 2, s + len), from - s); }
   else { for (let s = from + rest / 2; s < L; s += per) one(s, Math.min(L, s + len)); for (let s = from - rest / 2; s > 0; s -= per) one(Math.max(0, s - len), s); }
-  return d;
+  return d.d;
 }
 
 // ───────────── any SVG shape as lines ─────────────

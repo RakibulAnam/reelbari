@@ -7,7 +7,7 @@ import { num, type Paint } from "../../restyle";
 import { rand } from "../../seed";
 import type { PlaceHand } from "../common";
 import { Outline, Threads, needle, sewShape, sewn, type Depth } from "./sew";
-import { CLOTH, FAR_INK, GOLD, GREEN, INDIGO, INK, MAGENTA, RED, along, flatten, hexMix, jog, sew, threadOf } from "./thread";
+import { CLOTH, FAR_INK, GOLD, INDIGO, INK, MAGENTA, RED, Row, along, flatten, hexMix, jog, sew, threadOf } from "./thread";
 
 /**
  * The world on the quilt. The cloth itself is the sky and the air: cream by day, rose at dusk, dyed indigo at night, held
@@ -48,15 +48,19 @@ function airOf(dark: number, sun: number, cloud: number, outdoor: boolean): Air 
   return { cloth: "#efe3c6", thread: "#fffaf0" };
 }
 export const Page: React.FC<{ uid: string; dark: number; sun: number; cloud: number; outdoor: boolean; dawn?: boolean }> = ({ uid, dark, sun, cloud, outdoor, dawn }) => {
-  const a = dawn && outdoor && dark <= 0.55 && cloud < 0.6 && sun < 0.5 ? { cloth: "#f7e0a8", thread: "#fff3d2" } : airOf(dark, sun, cloud, outdoor), id = `${uid}cloth`; 
+  const a = dawn && outdoor && dark <= 0.55 && cloud < 0.6 && sun < 0.5 ? { cloth: "#f7e0a8", thread: "#fff3d2" } : airOf(dark, sun, cloud, outdoor), id = `${uid}cloth`; last = a;
   return <g><defs>{clothTile(id, a.cloth, a.thread)}</defs><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill={`url(#${id})`} />{outdoor ? <><SkyRows kind={dark > 0.55 ? "night" : cloud >= 0.6 ? "grey" : sun < 0.5 ? (dawn ? "dawn" : "dusk") : "day"} /><Motifs kind={dark > 0.55 ? "night" : cloud >= 0.6 ? "grey" : sun < 0.5 ? "dusk" : "day"} /></> : null}</g>;
 };
+/** the bare cloth of the hour and nothing on it: where a page has no picture (page.tsx). It is the cloth the picture was sewn on last */
+let last: Air = { cloth: "#efe3c6", thread: "#fffaf0" };
+export const Cloth: React.FC<{ uid: string }> = ({ uid }) => <g><defs>{clothTile(`${uid}pg`, last.cloth, last.thread)}</defs><rect width={W} height={H} fill={`url(#${uid}pg)`} /></g>;
 /** the sky's own colour: rows of blue (or rose, or grey) running stitch between the cream ones, closer together higher up */
 const SKY = { day: ["#8fbccb", "#a9cdd2"], dusk: ["#e08a62", "#d9718a"], dawn: ["#e9a83f", "#e98f7a"], grey: ["#8b9aa8", "#a3adb4"], night: ["#7d8fd0", "#46589a"] } as const;
 const skies = new Map<string, React.ReactElement>();
 const SkyRows: React.FC<{ kind: keyof typeof SKY }> = ({ kind }) => {
   let el = skies.get(kind); if (!el) {
-    const d = ["", ""]; let y = Y0 + 30, k = 0; while (y < FLOOR - 40) { const rest = 14 + Math.max(0, (y - 100) / 1100) * 58; for (let x = X0 + jog(k, 3) * 60; x < X1; x += 30 + rest) { const j = jog(k, x | 0); d[j < 0.6 ? 0 : 1] += `M${f1(x + j * 8)} ${f1(y + Math.sin(x / 150 + k) * 4)}l${f1(27)} ${f1((j - 0.5) * 3)}`; } y += 22; k++; }
+    const d0 = [new Row(), new Row()]; let y = Y0 + 30, k = 0; while (y < FLOOR - 40) { const rest = 14 + Math.max(0, (y - 100) / 1100) * 58; for (let x = X0 + jog(k, 3) * 60; x < X1; x += 30 + rest) { const j = jog(k, x | 0); const ax = Math.round(x + j * 8), ay = Math.round(y + Math.sin(x / 150 + k) * 4); d0[j < 0.6 ? 0 : 1].add(ax, ay, ax + 27, ay + Math.round((j - 0.5) * 4)); } y += 22; k++; }
+    const d = d0.map((q) => q.d);
     el = <g {...none} strokeWidth={5}>{d.map((q, i) => <path key={i} d={q} stroke={SKY[kind][i]} opacity={0.85} />)}</g>; skies.set(kind, el);
   }
   return el;
@@ -113,7 +117,7 @@ const motifs = new Map<string, React.ReactElement>();
 const Motifs: React.FC<{ kind: keyof typeof TONES }> = ({ kind }) => {
   const had = motifs.get(kind); if (had) return had;
   const all = kind === "night" ? [kalka(150, 760, 0.8, 1), kalka(930, 800, 0.8, -1), lotus(540, 640, 0.75), sprig(330, 560, 0.9, 1), sprig(760, 590, 0.9, -1), kalka(-170, 500, 1, 1), kalka(1250, 520, 1, -1)]
-    : [lotus(540, 250, 1.12), kalka(170, 300, 1.12, 1), kalka(920, 560, 1, -1), pakhi(330, 520, 0.95, 1), pakhi(700, 640, 0.8, -1), sprig(350, 120, 1.1, 1), sprig(740, 120, 1.1, -1), lotus(150, 680, 0.66), sprig(560, 480, 1, 1), sprig(420, 780, 0.9, -1), kalka(-180, 520, 1.1, 1), lotus(-150, 150, 0.9), kalka(1270, 260, 1.1, -1), lotus(1240, 760, 0.8), pakhi(200, -120, 1, 1), lotus(540, -150, 1), pakhi(860, -130, 1, -1)];
+    : [lotus(540, 250, 1.12), kalka(170, 300, 1.12, 1), kalka(920, 560, 1, -1), pakhi(330, 520, 0.95, 1), sprig(350, 120, 1.1, 1), sprig(740, 120, 1.1, -1), lotus(150, 680, 0.66), sprig(560, 480, 1, 1), sprig(420, 780, 0.9, -1), kalka(-180, 520, 1.1, 1), lotus(-150, 150, 0.9), kalka(1270, 260, 1.1, -1), lotus(1240, 760, 0.8), pakhi(200, -120, 1, 1), lotus(540, -150, 1), pakhi(860, -130, 1, -1)];
   const d = ["", "", ""]; for (const m of all) m.forEach((q, i) => { d[i] += q; });
   const el = <g {...none} strokeWidth={6} opacity={kind === "night" ? 0.6 : 0.72}>{d.map((q, i) => <path key={i} d={q} stroke={TONES[kind][i]} />)}</g>; motifs.set(kind, el); return el;
 };
@@ -121,9 +125,9 @@ const Motifs: React.FC<{ kind: keyof typeof TONES }> = ({ kind }) => {
 // ───────────── the land: rows of thread that follow it ─────────────
 /** rows of stitches between a top line and a flat foot, each row the top line again, flatter the lower it is */
 function furrows(top: (x: number) => number, x0: number, x1: number, deep: number, gap: number, len: number, rest: number, seed: number): [string, string, string] {
-  const out: [string, string, string] = ["", "", ""], per = len + rest;
-  for (let r = 0, y = gap * 0.6; y < deep; y += gap, r++) { const k = Math.max(0, 1 - y / deep); for (let i = 0, x = x0 + jog(r, seed) * per; x + len * 0.4 < x1; x += per, i++) { const j = jog(r, i, seed), b = Math.min(x1, x + len * (0.86 + j * 0.2)), ya = top(x) * k + y, yb = top(b) * k + y; out[j < 0.5 ? 0 : j < 0.78 ? 1 : 2] += `M${f1(x)} ${f1(ya + (j - 0.5) * 2)}L${f1(b)} ${f1(yb)}`; } }
-  return out;
+  const out = [new Row(), new Row(), new Row()], per = len + rest;
+  for (let r = 0, y = gap * 0.6; y < deep; y += gap, r++) { const k = Math.max(0, 1 - y / deep); for (let i = 0, x = x0 + jog(r, seed) * per; x + len * 0.4 < x1; x += per, i++) { const j = jog(r, i, seed), b = Math.min(x1, x + len * (0.86 + j * 0.2)), ya = top(x) * k + y, yb = top(b) * k + y; out[j < 0.5 ? 0 : j < 0.78 ? 1 : 2].add(Math.round(x), Math.round(ya + (j - 0.5) * 2), Math.round(b), Math.round(yb)); } }
+  return [out[0].d, out[1].d, out[2].d];
 }
 function ridge(u: PartUse, base: number, high: number, step: number, color: string, round: boolean, depth: Depth): React.ReactNode {
   const w = (u.w ?? W) + 260, n = Math.round(w / step), ys = Array.from({ length: n + 1 }, (_, i) => -base - (R(u, `r${i}`) - 0.35) * high), at = (x: number) => { const q = (x + w / 2) / (w / n), i = Math.max(0, Math.min(n - 1, Math.floor(q))), t = q - i, s = t * t * (3 - 2 * t); return ys[i] + (ys[i + 1] - ys[i]) * s - (round ? Math.sin(Math.min(1, Math.max(0, t)) * Math.PI) * step * 0.4 : 0); };
@@ -133,22 +137,27 @@ function ridge(u: PartUse, base: number, high: number, step: number, color: stri
 }
 
 const lands = new Map<string, React.ReactElement>();
-type Land = { color: string; second?: string; gap?: number; len?: number };
-/** the floor of the world: long stitches lying down, a back-stitched edge where it meets the sky, and a border near its foot */
+type Land = { color: string; second?: string; gap?: number; len?: number; /** water and roads are what they are from edge to edge */ full?: boolean };
+/** where the bold band of the ground begins, below the line where a room or a sky ends: people stand along its upper edge */
+const BAND = 176;
+/**
+ * The ground is no plane that runs away from us. Bare cloth goes on down to the feet, with a few rows of the ground's own thread in
+ * it, and there lies one bold band, sewn close, with a row of flowers: things stand on it as on a shelf, and what is farther off stands higher.
+ */
 function land(o: Land, h: number, more?: React.ReactNode, border = true, wave = 0): React.ReactNode {
-  const n = hour.night, col = n ? hexMix(o.color, "#232f5e", 0.5) : o.color, key = `${col}|${o.second}|${h}|${wave}|${o.gap}`; let base = lands.get(key);
+  const n = hour.night, col = n ? hexMix(o.color, "#232f5e", 0.5) : hexMix(o.color, CLOTH, o.full ? 0 : 0.3), top0 = o.full ? 0 : BAND, key = `${col}|${o.second}|${h}|${wave}|${o.gap}|${border}`; let base = lands.get(key);
   if (!base) {
-    const t = threadOf(col), x0 = X0 - 200, x1 = X1 + 200, top = wave ? (x: number) => Math.sin(x / 90) * wave : () => 0, a = furrows(top, X0 - 440, X1 - 640, Math.min(h + 60, 780), o.gap ?? 12.5, o.len ?? 42, 5, 17), soft = { ...t, base: hexMix(t.base, t.tints[0], 0.3) };
-    base = <g><rect x={x0 - 540} y={0} width={x1 - x0} height={h + 420} fill={soft.base} /><Threads st={a} t={soft} w={8.4} plain /></g>; if (lands.size > 24) lands.clear(); lands.set(key, base);
+    const t = threadOf(col), x0 = X0 - 200, x1 = X1 + 200, top = wave ? (x: number) => Math.sin(x / 90) * wave : () => 0, a = furrows(top, X0 - 440, X1 - 640, Math.min(h + 60 - top0, 620), o.gap ?? 14, o.len ?? 42, 7, 17), soft = { ...t, base: hexMix(t.base, t.tints[0], 0.45) };
+    let far = "", dots = ""; if (!o.full) for (let r = 0; r < 4; r++) { const y = 26 + r * 40; for (let x = X0 - 440 + jog(r, 5) * 60; x < X1 - 600; x += 74 - r * 8) { const j = jog(r, x | 0, 9); far += `M${f1(x)} ${f1(y + (j - 0.5) * 6)}l${f1(30 + j * 8)} 0`; if (j > 0.82) dots += `M${f1(x + 52)} ${f1(y + 3)}l-7 -13M${f1(x + 52)} ${f1(y + 3)}v-16M${f1(x + 52)} ${f1(y + 3)}l7 -13`; } }
+    const edge: P2[] = Array.from({ length: 40 }, (_, i) => [X0 - 540 + i * 50, Math.sin(i * 1.3) * 2]);
+    base = <g>{far ? <g {...none} strokeWidth={6}><path d={far} stroke={t.tints[0]} /><path d={dots} stroke={t.tints[2]} /></g> : null}<g transform={`translate(0 ${top0})`}><rect x={x0 - 540} y={0} width={x1 - x0} height={h + 420} fill={soft.base} /><Threads st={a} t={soft} w={9} plain /><Outline under="M-900 1H1100" d={along(edge, false, 24, 4)} w={6} color={n ? "#141b3c" : INK} />
+      {border ? <g transform="translate(0 330)"><g {...none} strokeWidth={7}><path d={chevrons(-840, 840, -62, 26, 7)} stroke={n || /^#[c-f]/.test(o.color) ? RED : GOLD} /></g>{[...Array(11)].map((_, i) => <Star key={i} x={(i - 5) * 143} y={3} r={36} a={n ? "#a9b6e6" : "#fffaf0"} b={RED} />)}</g> : null}</g></g>; if (lands.size > 24) lands.clear(); lands.set(key, base);
   }
-  const edge: P2[] = Array.from({ length: 40 }, (_, i) => [X0 - 540 + i * 50, Math.sin(i * 1.3) * 2]);
-  return <g>{base}{more}<Outline under="M-900 1H1100" d={along(edge, false, 24, 4)} w={5} color={n ? "#141b3c" : INK} />
-    {border ? <g transform="translate(0 566)"><g {...none} strokeWidth={6}><path d={chevrons(-840, 840, -52, 26, 6)} stroke={RED} /><path d={chevrons(-840, 840, 58, 26, 6)} stroke={n ? "#6fa79c" : GREEN} /></g>{[...Array(11)].map((_, i) => <Star key={i} x={(i - 5) * 143} y={3} r={38} b={n || /^#[c-f]/.test(o.color) ? RED : GOLD} />)}</g> : null}
-  </g>;
+  return <g>{base}{more}</g>;
 }
-const tuft = (u: PartUse, n: number, cols: [string, string]) => { const d = ["", ""]; for (let i = 0; i < n; i++) { const y = 46 + Math.pow(R(u, `ty${i}`), 0.85) * 420, x = (R(u, `tx${i}`) - 0.5) * 1160, s = 0.8 + y / 520; for (let k = -2; k <= 2; k++) d[k % 2 ? 1 : 0] += `M${f1(x + k * 6 * s)} ${f1(y)}l${f1(k * 5 * s)} ${f1(-(27 - Math.abs(k) * 5) * s)}`; } return <g {...none} strokeWidth={6}>{d.map((q, i) => <path key={i} d={q} stroke={cols[i]} />)}</g>; };
-/** tiles or bricks: a grid of dark stitches lying in the floor's perspective */
-function grid(step: number, color: string, first = 34): React.ReactNode { let d = ""; for (let i = 0, y = first; y < 720; i++, y += first + i * 14) for (let x = -760; x < 760; x += 24) d += `M${x} ${f1(y)}h17`; for (let i = -9; i <= 9; i++) for (let y = 8; y < 700; y += 24) { const q = i * step * (1 + y / 560), z = i * step * (1 + (y + 17) / 560); if (Math.abs(q) < 800) d += `M${f1(q)} ${y}L${f1(z)} ${y + 17}`; } return <path d={d} {...none} stroke={color} strokeWidth={5} opacity={0.8} />; }
+/** what a floor is made of, told by one row of its pattern along the top of the band, not by lines that run away */
+const row = (kind: "tile" | "brick" | "board" | "road", c: string): React.ReactNode => { let d = ""; for (let x = -840, i = 0; x < 840; x += 60, i++) d += kind === "tile" ? `M${x} ${BAND + 46}l28 -24l28 24l-28 24z` : kind === "brick" ? `M${x} ${BAND + 24}h52v22h-52zM${x + 30} ${BAND + 54}h52v22h-52z` : kind === "road" ? (i % 2 ? "" : `M${x} ${BAND + 96}h64`) : `M${x} ${BAND + 30}h44M${x + 26} ${BAND + 56}h44`; return <path d={d} {...none} stroke={c} strokeWidth={kind === "road" ? 12 : 6} />; };
+const tuft = (u: PartUse, n0: number, cols: [string, string]) => { const d = ["", ""]; const n = Math.ceil(n0 * 0.6); for (let i = 0; i < n; i++) { const y = 46 + Math.pow(R(u, `ty${i}`), 0.85) * 420, x = (R(u, `tx${i}`) - 0.5) * 1160, s = 0.8 + y / 520; for (let k = -2; k <= 2; k++) d[k % 2 ? 1 : 0] += `M${f1(x + k * 6 * s)} ${f1(y)}l${f1(k * 5 * s)} ${f1(-(27 - Math.abs(k) * 5) * s)}`; } return <g {...none} strokeWidth={6}>{d.map((q, i) => <path key={i} d={q} stroke={cols[i]} />)}</g>; };
 const ripples = (u: PartUse, c: Ctx, h: number) => { const t = c.frame, a = ["", ""]; for (let i = 0; i < 26; i++) { const y = 24 + Math.pow((i + 1) / 27, 1.3) * (h - 40), s = 0.6 + y / 420, x = ((R(u, `w${i}`) * 1500 + t * 0.9 * s) % 1500) - 750; a[i % 2] += `M${f1(x)} ${f1(y)}q${f1(12 * s)} ${f1(-15 * s)} ${f1(25 * s)} 0M${f1(x + 31 * s)} ${f1(y)}q${f1(12 * s)} ${f1(-15 * s)} ${f1(25 * s)} 0M${f1(x + 62 * s)} ${f1(y)}q${f1(12 * s)} ${f1(-15 * s)} ${f1(25 * s)} 0`; } return <g {...none} strokeWidth={5.5}><path d={a[0]} stroke="#eef4ee" /><path d={a[1]} stroke={INDIGO} /></g>; };
 const WATER = "#4f8fb0";
 function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
@@ -157,17 +166,18 @@ function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
   switch (id) {
     case "ground_grass": return land({ color: "#86a552" }, h, <>{tuft(u, 13, leaf)}{wet}</>);
     case "ground_paddy": case "ground_mustard": { const y = id === "ground_mustard" || c.mods.season === "hemonto"; return land({ color: y ? "#dcae45" : "#7da552" }, h, <>{[...Array(5)].map((_, r) => { const yy = 54 + r * r * 13 + r * 34, s = 0.7 + yy / 400; let d = "", e = ""; for (let i = 0; i <= 15 / s; i++) { const x = -590 + i * 78 * s + (r % 2) * 32; d += `M${f1(x)} ${f1(yy)}v${f1(-38 * s)}M${f1(x)} ${f1(yy)}l${f1(-13 * s)} ${f1(-27 * s)}M${f1(x)} ${f1(yy)}l${f1(13 * s)} ${f1(-27 * s)}`; e += `M${f1(x)} ${f1(yy - 45 * s)}v-4M${f1(x - 15 * s)} ${f1(yy - 32 * s)}v-3M${f1(x + 15 * s)} ${f1(yy - 32 * s)}v-3`; } return <g key={r} {...none} strokeWidth={5.6}><path d={d} stroke={y ? "#7c7a2e" : leaf[1]} /><path d={e} stroke={y ? "#f7d64a" : "#e2d27a"} strokeWidth={8} /></g>; })}{wet}</>); }
-    case "ground_mud_path": case "ground_road": { const road = id === "ground_road", P = "M-118 2L122 2L640 800H-640Z"; return land({ color: road ? "#8fa35e" : "#86a552" }, h, <>{tuft(u, 9, leaf)}{sewShape("path", { d: P, fill: hour.night ? "#5b5570" : road ? "#8b8691" : "#cf9f64", stroke: INK, strokeWidth: 5 }, "mid", 1)}{road ? <path d="M0 26v26M2 92v38M4 174v50M6 270v62M8 384v74" {...none} stroke="#f7ecd0" strokeWidth={10} /> : null}{wet}</>); }
+    case "ground_mud_path": return land({ color: "#cf9f64" }, h, <>{tuft(u, 9, leaf)}{wet}</>);
+    case "ground_road": return land({ color: "#8a6a78" }, h, <>{row("road", GOLD)}{wet}</>);
     case "ground_sand": return land({ color: "#e0bf80" }, h, <>{tuft(u, 4, ["#b98d45", "#c79a55"])}{num(u.o?.surf) ? <g>{sewShape("rect", { x: -900, y: 0, width: 1800, height: 92, fill: WATER }, "near", 1)}{ripples(u, c, 96)}</g> : null}{wet}</>);
-    case "ground_water": case "flood_water": { const sh = Math.max(0.05, Math.min(1, num(u.o?.shore, 1))), y = h * sh; return <g>{land({ color: hour.night ? "#3a5f95" : WATER, gap: 11.5, len: 34 }, h, ripples(u, c, y), sh >= 1, 5)}{sh < 1 ? <g transform={`translate(0 ${f1(y)})`}>{land({ color: "#cf9f64" }, h - y, tuft(u, 5, leaf), false)}</g> : null}</g>; }
-    case "ground_brick": return land({ color: "#c9775a" }, h, <>{grid(120, "#7e3a2e", 30)}{wet}</>);
-    case "ground_footpath": case "ground_roof": return land({ color: "#c3ae93" }, h, <>{grid(150, "#7d6656")}{wet}</>);
-    case "floor_tile": case "floor_mosaic": return land({ color: "#d9c3a4" }, h, grid(140, "#9c5b4c"));
-    case "void_grid": return land({ color: "#7a78b4" }, h, grid(150, "#e6e2f4"));
-    case "floor_wood": return land({ color: "#bd8450" }, h, grid(190, "#6d3f28", 900));
-    case "floor_deck": return land({ color: "#b98352" }, h, grid(900, "#6d3f28", 44));
+    case "ground_water": case "flood_water": { const sh = Math.max(0.05, Math.min(1, num(u.o?.shore, 1))), y = h * sh; return <g>{land({ color: hour.night ? "#3a5f95" : WATER, gap: 11.5, len: 34, full: true }, h, ripples(u, c, y), sh >= 1, 5)}{sh < 1 ? <g transform={`translate(0 ${f1(y)})`}>{land({ color: "#cf9f64", full: true }, h - y, tuft(u, 5, leaf), false)}</g> : null}</g>; }
+    case "ground_brick": return land({ color: "#c9775a" }, h, <>{row("brick", "#7e3a2e")}{wet}</>);
+    case "ground_footpath": case "ground_roof": return land({ color: "#c3ae93" }, h, <>{row("brick", "#7d6656")}{wet}</>);
+    case "floor_tile": case "floor_mosaic": return land({ color: "#d9c3a4" }, h, row("tile", "#9c5b4c"));
+    case "void_grid": return land({ color: "#7a78b4" }, h, row("tile", "#e6e2f4"));
+    case "floor_wood": return land({ color: "#bd8450" }, h, row("board", "#6d3f28"));
+    case "floor_deck": return land({ color: "#b98352" }, h, row("board", "#6d3f28"));
     case "floor_red_cement": return land({ color: "#bf5a45" }, h);
-    case "floor_carpet": return <g>{land({ color: "#cda878" }, h, undefined, false)}<g transform="translate(0 130)">{sewShape("path", { d: "M-400 0H400L560 360H-560Z", fill: RED, stroke: INK, strokeWidth: 5 }, "near", 1)}<path d={chevrons(-400, 400, 34, 26, 6) + chevrons(-520, 520, 326, 26, 6)} {...none} stroke={GOLD} strokeWidth={6} />{[-2, -1, 0, 1, 2].map((i) => <Star key={i} x={i * 170} y={180} r={52} a={CLOTH} b={GOLD} w={7} />)}</g></g>;
+    case "floor_carpet": return land({ color: RED }, h, row("tile", GOLD));
     case "floor_clay": return land({ color: "#c99a66" }, h);
     default: return land({ color: "#d3a566" }, h, <>{tuft(u, 5, leaf)}{wet}</>);
   }
@@ -214,6 +224,8 @@ function grown(id: string, u: PartUse, c: Ctx): React.ReactNode | undefined {
 export function drawPart(id: string, u: PartUse, c: Ctx): React.ReactNode | undefined {
   hour.night = c.L.dark > 0.55;
   if (id.startsWith("ground_") || id.startsWith("floor_") || id === "void_grid" || id === "flood_water") return ground(id, u, c);
+  // (leaves and heads close before a lens: this cloth has no lens)
+  if (id.startsWith("frame_")) return null;
   const k = depthOf(c);
   switch (id) {
     case "sky_dome": case "fog_bank": return null;

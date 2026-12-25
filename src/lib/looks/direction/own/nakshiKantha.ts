@@ -13,7 +13,7 @@ import { close, during, has, hasThing, hook, mid, only, people, plainTalk, style
 export type Motif = "lotus" | "paddy" | "wave" | "fish" | "diamond" | "eye" | "scorpion" | "ladder" | "wheel" | "amulet" | "star" | "pen" | "flag" | "ball";
 export type Border = { motif: Motif; /** flow along; count down; look at who is meant; jump (echo); the tiny people do the opposite (gossip); come loose and climb in (break); stitches vanish (unpick); the last knot (close); open like a gate */ does: "flow" | "count" | "look" | "echo" | "gossip" | "break" | "unpick" | "close" | "gate"; t: number; d: number; dir?: 1 | -1; who?: string };
 export type ClothPic = FlatPic & {
-  lay: "field" | "storeys" | "lanes" | "map" | "column" | "bigsmall" | "patch" | "bare" | "rows" | "quilt";
+  lay: "field" | "storeys" | "lanes" | "map" | "column" | "bigsmall" | "patch" | "bare" | "rows" | "quilt" | "tree" | "medal";
   /** line of the lanes, and which one the present is in; the road joins them at their ends */ lanes?: { y: number[]; now: number };
   /** the second storey, with what is told in it */ up?: { y: [number, number]; of: "memory" | "wish" | "elsewhere" | "danger" };
   /** a patch of its own: middle, width, height */ patch?: [number, number, number, number]; /** how much of the field the great thing fills, from which side */ big?: { fills: number; from: "left" | "right" | "below" };
@@ -44,12 +44,16 @@ function picture(s: Sc, p: Pic): ClothPic {
     case "rows-of-water": return { ...base, lay: "rows", put: line({ y: [1100, 760, 1300][Math.min(2, p.n)], man: 420 }), slide: [Math.round(40 * p.d * s.sec), 0] };
     case "three-signs": return { ...base, lay: "field", put: line({ man: 560, ...(p.n === 1 ? {} : { touch: false, gap: 260 }) }), stars: Math.min(9, (s.f.shot.actions ?? []).filter((a) => (a.kind === "hit" || a.kind === "kick") && a.t <= p.t + p.d).length) };
     case "pucker": return { ...base, lay: p.n === 2 ? "patch" : "field", put: line({ man: p.n === 1 ? 300 : 460 }), pucker: [0.1, 0.45, 0.8][Math.min(2, p.n)], ...(p.n === 2 ? { patch: [540, 780, 760, 620] as [number, number, number, number] } : {}) };
-    case "two-storeys": case "upstairs-memory": { const up = { y: Y.up, of: /\b(?:will|would|want|wish|hope|tomorrow)\b|চাই|হবে|কাল\b/i.test(s.f.line) ? "wish" as const : "memory" as const }; return p.n === 1 ? { ...base, lay: "storeys", up, put: [...row(u, { l: 240, r: 840, y: 700, man: 400, most: 440, as: "ghost" }), ...row(u, { l: L, r: R, y: Y.ground, man: 420, most: 520 })], thread } : { ...base, lay: "storeys", up, put: line({ man: 560, most: 620 }) }; }
+    case "two-storeys": case "upstairs-memory": { /* (upstairs is what has been: at the start of a scene nothing has) */ if (p.t <= 0) break; const up = { y: Y.up, of: /\b(?:will|would|want|wish|hope|tomorrow)\b|চাই|হবে|কাল\b/i.test(s.f.line) ? "wish" as const : "memory" as const }; return p.n === 1 ? { ...base, lay: "storeys", up, put: [...row(u, { l: 240, r: 840, y: 700, man: 400, most: 440, as: "ghost" }), ...row(u, { l: L, r: R, y: Y.ground, man: 420, most: 520 })], thread } : { ...base, lay: "storeys", up, put: line({ man: 560, most: 620 }) }; }
     case "whole-quilt": if (!p.n && p.of > 1) return { ...base, lay: "field", put: rideRow(u, p, { l: L, r: R, y: Y.ground, man: 560 }) ?? line() }; return { ...base, eye: "far", lay: "quilt", put: line({ man: 220, y: 1120 }), slide: [0, 0] };
     case "last-knot": case "empty-place": return { ...base, lay: "bare", put: none || p.v.by === "border" ? row(u, { l: L, r: R, y: Y.ground, man: 420, as: "ghost" }) : line(), thread };
   }
   const riding = s.f.moving && eye !== "top" && eye !== "near" ? rideRow(u, p, { l: L, r: R, y: Y.ground, man: 560 }) : null; if (riding) return { ...base, lay: "field", put: riding };
   if (eye === "top") return { ...base, lay: "map", put: ring(u) }; if (eye === "near") return { ...base, lay: "patch", patch: p.v.share >= 0.6 ? [540, 780, 760, 620] : [540, 780, 700, 700], put: line({ man: p.v.by === "thing" || p.v.by === "hands" ? 340 : 520, most: 560 }), thread };
+  // two who only talk: a tree of life grows between them, or each has a round of their own on the cloth and a thread runs from mouth to ear
+  const calm = !/^(?:flood|fight|chase|sport|water|space)$/.test(s.is) && !s.f.moving, talk = calm && !!s.f.say && !/^(?:deed|thing|contact|hook)$/.test(p.m?.purpose ?? "deed"), pair = Object.keys(s.f.shot.actors ?? {}).length >= 2;
+  if (pair && (p.id === "tree-between" || (talk && p.id === "full-profile"))) return { ...base, lay: "tree", put: line({ man: 600 }) };
+  if (pair && talk && /^(?:two-profile|two-front|two-storeys|upstairs-memory|close-two)$/.test(p.id)) return { ...base, lay: "medal", put: line({ man: 600 }) };
   if (eye === "low") return { ...base, lay: "bigsmall", put: bigSmall(u, p) }; if (eye === "far" || eye === "high") return { ...base, lay: "bare", put: line({ man: eye === "far" ? 230 : 300, l: 520, r: R }) };
   return { ...base, lay: "field", put: line({ man: p.v.share < 0.24 ? 470 : p.v.share >= 0.44 ? 760 : 600, most: 960 }), ...(thread && has2(p) ? { thread } : {}) };
 }
@@ -63,7 +67,7 @@ const side = 62, pan = (amount: number) => ({ kind: "pan" as const, amount });
 export const own = styleOwn({
   id: "nakshiKantha", projection: "flat", cutOn: "stroke", lens: 20, lean: -0.22, face: 0.42,
   pages: [
-    { id: "folding-road", on: (s, p) => s.is === "chase" && !close(s, p) && !hook(s, p) && s.f.moving, love: 3, cells: [1, 3], looks: [{ yaw: side, share: 0.12, who: "all", move: pan(0.24) }, { yaw: -side, share: 0.17, who: "all", move: pan(-0.24) }, { yaw: side, share: 0.12, who: "all", move: pan(0.24) }] },
+    { id: "folding-road", on: (s, p) => s.is === "chase" && !close(s, p) && !hook(s, p), love: 3, cells: [1, 3], looks: [{ yaw: side, share: 0.12, who: "all", move: pan(0.24) }, { yaw: -side, share: 0.17, who: "all", move: pan(-0.24) }, { yaw: side, share: 0.12, who: "all", move: pan(0.24) }] },
     { id: "one-road", on: (s, p) => s.f.moving && s.is !== "chase" && mid(s, p), love: 1, looks: [{ yaw: side, share: 0.14, who: "all", move: pan(0.2) }, { yaw: 0, pitch: 75, share: 0.12, who: "all" }, { yaw: side, share: 0.3, who: "all" }] },
     { id: "tide-from-the-border", on: (s, p) => s.is === "flood" && s.stage !== "after" && !close(s, p) && !hook(s, p), love: 3, cells: [1, 3], looks: [{ yaw: side, share: 0.24, who: "all", by: "border" }, { yaw: side, pitch: -14, share: 0.12, who: "all" }, { yaw: side, pitch: 20, share: 0.14, who: "all", by: "border" }] },
     { id: "after-the-water", on: (s, p) => s.is === "flood" && s.stage === "after" && mid(s, p), love: 1.1, looks: [{ yaw: side, share: 0.3, who: "ab" }, { yaw: side, share: 0.15, who: "all", by: "border" }] },

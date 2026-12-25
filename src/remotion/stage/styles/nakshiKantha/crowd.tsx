@@ -18,7 +18,9 @@ function draw(body: BodyType, o: Outfit, pose: Pose, frame: number, back: boolea
   const s = skeleton(body, pose, frame), B = BODY[body] ?? BODY.slim, H = B.h, r = s.r * 1.42, cx = s.head.x, hy = s.head.y - s.r * 0.2, ny = s.sy + 0.02 * H, sw = s.sw * 1.12, hw = s.hw * 1.25, out: React.ReactNode[] = [];
   const dress = o.top === "sari" || o.top === "robe", long = dress || o.bottom === "lungi" || o.bottom === "skirt", tunic = o.top === "panjabi" || o.top === "kameez" || o.top === "frock", edge = EDGE_POSES.has(pose);
   const top = ghost ? "#cdd6ea" : "var(--top)", bot = "var(--bot)", skin = ghost ? "#e4e9f4" : "var(--skin)", acc = "var(--acc)", hair = o.head === "bald" || body === "elder" ? "#ddd5c6" : "var(--hair)";
-  const put = (k: string, d: string, fill: string, line = true) => out.push(<path key={k} d={d} fill={fill} stroke={line ? INK : "none"} strokeWidth={1.4} />);
+  /** they are the cloth's own people: paler than whoever the story is about */
+  const pale = (f: string) => (f.startsWith("var(") ? `color-mix(in srgb, ${f} ${/skin|hair/.test(f) ? 78 : 50}%, #efe3c6)` : f);
+  const put = (k: string, d: string, fill: string, line = true) => out.push(<path key={k} d={d} fill={pale(fill)} stroke={line ? "#8a4a52" : "none"} strokeWidth={1.2} />);
   if (o.head === "long" && !ghost) put("lh", `M${f1(cx - r)} ${f1(hy)}H${f1(cx + r)}L${f1(cx + r * 1.05)} ${f1(ny + 0.11 * H)}H${f1(cx - r * 1.05)}Z`, hair);
   if (!ghost) {
     for (const [k, ft, d] of [[s.kL, s.fL, -1], [s.kR, s.fR, 1]] as [P, P, number][]) { put(`l${d}`, band([{ x: d * hw * 0.55 + cx * 0.5, y: s.hip }, k, ft], 0.078 * H * B.w), long || o.bottom === "shorts" || o.top === "frock" ? skin : bot); put(`f${d}`, `M${f1(ft.x - 4)} ${f1(ft.y)}q0 -4 4 -4.4q5 0 6 4.4Z`, INK, false); }

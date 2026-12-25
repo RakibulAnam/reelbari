@@ -12,21 +12,21 @@ import { CLOTH, FAR_INK, GOLD, INK, along, flatten, hexMix, jog, lie, sew, threa
  */
 const none = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 /** the threads of one filled patch; `w` is how thick the thread is */
-export const Threads: React.FC<{ st: Stitches; t: Thread; w: number; plain?: boolean }> = ({ st, t, w, plain }) => {
+export const Threads: React.FC<{ st: Stitches; t: Thread; w: number; plain?: boolean; /** without the light on it: that is for people */ dull?: boolean; /** in a group that has round ends already */ capped?: boolean }> = ({ st, t, w, plain, dull, capped }) => {
   // On a weak phone every stitch stays, but the light on it goes: that is the longest path of a patch, drawn a second time.
   // What stands further off has two tints there, not three
-  const lite = useQuality().lite, by = lite && plain ? [st[0], st[1] + st[2]] : st;
-  return <g {...none} strokeWidth={w}>
-    {by.map((d, i) => (d ? <path key={i} d={d} stroke={t.tints[i]} /> : null))}
-    {plain || lite || !st[0] ? null : <path d={st[0]} stroke={t.shine} strokeWidth={w * 0.28} transform={`translate(${(-w * 0.12).toFixed(2)} ${(-w * 0.17).toFixed(2)})`} opacity={0.6} />}
-  </g>;
+  // (the cloth under them is the darkest tint: two threads of lighter tints over it are enough. What stands further off gets one)
+  const lite = useQuality().lite, ends = capped ? ({ fill: "none" } as const) : none, W = Math.round(w * 100) / 100, by = plain ? [st[0] + st[1]] : [st[0], st[1] + (lite ? "" : st[2])];
+  return <>
+    {by.map((d, i) => (d ? <path key={i} d={d} {...ends} strokeWidth={W} stroke={t.tints[i]} /> : null))}
+    {plain || dull || lite || !st[0] ? null : <path d={st[0]} {...ends} stroke={t.shine} strokeWidth={Math.round(w * 28) / 100} transform={`translate(${(-w * 0.12).toFixed(2)} ${(-w * 0.17).toFixed(2)})`} opacity={0.6} />}
+  </>;
 };
-/** the shade under the stitches of a crowd's clothes: all of them once more, so a weak phone goes without */
-const Under: React.FC<{ d: string; w: number; by: string }> = ({ d, w, by }) => (useQuality().lite ? null : <path d={d} stroke="#2a1420" strokeWidth={w} opacity={0.24} transform={by} />);
 /** a dark back stitch over a faint line, so an outline holds together at the size of a phone */
 export const Outline: React.FC<{ under: string; d: string; w: number; color?: string; plain?: boolean }> = ({ under, d, w, color = INK, plain }) => {
-  const lite = useQuality().lite;
-  return <g {...none}><path d={under} stroke={color} strokeWidth={w * 0.62} opacity={0.5} /><path d={d} stroke={color} strokeWidth={w} />{plain || lite ? null : <path d={d} stroke={hexMix(color, "#e9c9d8", 0.42)} strokeWidth={w * 0.22} transform={`translate(${(-w * 0.1).toFixed(2)} ${(-w * 0.18).toFixed(2)})`} opacity={0.8} />}</g>;
+  // further off, or small: the line itself, broken as a back stitch is
+  if (plain) return <path d={under} {...none} stroke={color} strokeWidth={w} strokeDasharray={`${(w * 5).toFixed(1)} ${(w * 1.7).toFixed(1)}`} />;
+  return <g {...none}><path d={under} stroke={color} strokeWidth={w * 0.62} opacity={0.5} /><path d={d} stroke={color} strokeWidth={w} /></g>;
 };
 
 export type Depth = "far" | "mid" | "near";
@@ -67,19 +67,21 @@ export function sewShape(tag: string, p: Record<string, unknown>, depth: Depth, 
   let fill = filled ? hexOf(p.fill) ?? (String(p.fill).startsWith("url(") && !blur && num(p.width) < 1000 ? "#a9b7c4" : null) : null;
   // gloss, soft shadows and haze are painter's tricks: thread has none. A soft light becomes rings of gold stitches
   const light = String(p.fill).startsWith("url(") && (tag === "circle" || tag === "ellipse") ? true : fill && op < 0.6 && !stroke && (() => { const [h, sat, l] = hsl(parse(fill)!); return h > 35 && h < 65 && sat > 0.5 && l > 0.55; })();
-  if (fill && (op < 0.42 || blur) && !stroke && !light) return keep(key, null);
+  if (fill && (op < 0.42 || blur || (tag === "ellipse" && lum(parse(fill)!) < 0.3 && num(p.rx) > num(p.ry) * 2.6 && op < 0.95)) && !stroke && !light) return keep(key, null);
   const polys = flatten(d, Math.max(0.4, 5 / s)), rows = polys.map((q) => q.line), box = lie(rows), W = box.w * k, Ht = box.h * k, least = Math.min(W, Ht), G = p.transform as string | undefined;
   if (!rows.length || !(Math.max(W, Ht) > 1.2)) return keep(key, null);
   // a colour only the browser knows (a crowd's clothes): its own cloth, with light and dark threads laid over it
-  if (filled && String(p.fill).startsWith("var(")) {
-    const st = least > 9 ? sew(rows, grainFor(box, "#7a5a9a", W, Ht), { gap: 7.4 / s, len: 17 / s, rest: 4 / s, seed: Math.round(box.w * 3) }) : null, line = stroke || p.stroke;
-    return keep(key, <g transform={G}><path d={d} fill={String(p.fill)} />{st ? <g {...none}><Under d={st.join("")} w={6.6 / s} by={`translate(${n2(0.7 / s)} ${n2(1.5 / s)})`} /><path d={st[0] + st[2]} stroke={String(p.fill)} strokeWidth={5.4 / s} /><path d={st[1]} stroke="#fff6e2" strokeWidth={5.4 / s} opacity={0.3} /></g> : null}{line && line !== "none" ? <Outline under={d} d={polys.map((q) => along(q.line, q.closed, 11 / s, 3 / s)).join("")} w={3.4 / s} /> : null}</g>);
+  if (filled && /^(?:var|color-mix)\(/.test(String(p.fill))) {
+    // (one edge, one row of light thread: there are many of them)
+    const st = least > 26 ? sew(rows, grainFor(box, "#7a5a9a", W, Ht), { gap: 7.4 / s, len: 17 / s, rest: 4 / s, seed: Math.round(box.w * 3) }) : null, line = stroke ? hexMix(stroke, INK, 0.3) : null;
+    return keep(key, <g transform={G}><path d={d} fill={String(p.fill)} stroke={line ?? "none"} strokeWidth={3.4 / s} strokeDasharray={`${n2(15 / s)} ${n2(4 / s)}`} strokeLinecap="round" strokeLinejoin="round" />{st ? <path d={st[0] + st[1]} {...none} stroke="#fff6e2" strokeWidth={4.4 / s} opacity={0.34} /> : null}</g>);
   }
   if (light) { if (least < 60) return keep(key, null); const rings = [0.45, 0.7, 0.95].map((q) => along(ellipse(box.x, box.y, (box.w / 2) * q, (box.h / 2) * q), true, 15 / s, 17 / s)); return keep(key, <g transform={G} {...none}><path d={rings.join("")} stroke={GOLD} strokeWidth={4.4 / s} opacity={0.8} /></g>); }
   if (op < 0.6 && fill) fill = hexMix(fill, night ? "#2a3768" : CLOTH, 0.4);
   const out: React.ReactNode[] = [], rule = p.fillRule === "evenodd" ? ("evenodd" as const) : undefined;
   if (fill) {
-    const big = W * Ht > 200000 && least > 260, soft = H.soft + (big ? 0.2 : 0), t = threadOf(fill, soft);
+    const big = W * Ht > 200000 && least > 260; if (big && !night) { const [, sat, lig] = hsl(parse(fill)!); if (sat < 0.12 && lig > 0.25 && lig < 0.86) fill = hexMix(fill, "#dcae84", 0.42); }
+    const soft = Math.min(0.62, H.soft + (big ? 0.42 : 0)), t = threadOf(fill, soft);
     if (least < 11) out.push(<path key="f" d={d} fill={t.tints[0]} fillRule={rule} />);
     else {
       const g = grainFor(box, fill, W, Ht), fine = least < 26 ? 0.62 : least < 54 ? 0.8 : 1;
@@ -87,7 +89,7 @@ export function sewShape(tag: string, p: Record<string, unknown>, depth: Depth, 
       const st = big ? sew(rows, g, { gap: 21 / s, len: 27 / s, rest: 17 / s, seed: 5 }) : sew(rows, g, { gap: (H.gap * fine) / s, len: (H.len * fine) / s, rest: (H.rest * fine) / s, seed: Math.round(box.w * 3 + box.h) });
       out.push(<path key="f" d={d} fill={big ? hexMix(t.tints[0], t.tints[1], 0.35) : depth === "far" ? hexMix(t.base, t.tints[1], 0.62) : depth === "mid" ? hexMix(t.base, t.tints[0], 0.35) : t.base} fillRule={rule} />);
       if (big) out.push(<g key="q" {...none} strokeWidth={5 / s}><path d={st.join("")} stroke={t.base} opacity={0.5} transform={`translate(${n2(1 / s)} ${n2(2.4 / s)})`} /><path d={st.join("")} stroke={t.tints[1]} /></g>);
-      else out.push(<Threads key="t" st={st} t={t} w={(H.w * fine) / s} plain={depth !== "near"} />);
+      else out.push(<Threads key="t" st={st} t={t} w={(H.w * fine) / s} plain={depth !== "near"} dull />);
     }
   }
   if (stroke) {
@@ -100,11 +102,12 @@ export function sewShape(tag: string, p: Record<string, unknown>, depth: Depth, 
     } else {
       // a thick line (a pole, a handlebar, a rope) is a cord: a dark edge, its colour, and threads laid over it
       const t = threadOf(stroke, H.soft), n = Math.max(1, Math.min(16, Math.round(sw / 9))), dash = polys.flatMap((q) => Array.from({ length: n }, (_, i) => along(shifted(q.line, (((i + 0.5) / n - 0.5) * sw * 0.86) / k), q.closed, (20 + 5 * jog(i, 1)) / s, 4 / s)));
-      out.push(<g key="o" {...none}>{dark ? null : <path d={d} stroke={H.ink} strokeWidth={(sw + (depth === "near" ? 6 : 3)) / k} />}<path d={d} stroke={t.base} strokeWidth={sw / k} />{dash.map((q, i) => <path key={i} d={q} stroke={t.tints[i % 3]} strokeWidth={Math.min(7, (sw / n) * 0.8) / s} />)}</g>);
+      out.push(<g key="o" {...none}>{dark ? null : <path d={d} stroke={H.ink} strokeWidth={(sw + (depth === "near" ? 6 : 3)) / k} />}<path d={d} stroke={t.base} strokeWidth={sw / k} />{[0, 1, 2].map((c) => dash.filter((_, i) => i % 3 === c).join("")).map((q, i) => (q ? <path key={i} d={q} stroke={t.tints[i]} strokeWidth={Math.min(7, (sw / n) * 0.8) / s} /> : null))}</g>);
     }
   }
   if (!out.length) return keep(key, null);
-  return keep(key, <g transform={G} opacity={op < 0.98 && op >= 0.6 ? op : undefined}>{out}</g>);
+  const thin = op < 0.98 && op >= 0.6 ? op : undefined;
+  return keep(key, G || thin !== undefined ? <g transform={G} opacity={thin}>{out}</g> : <React.Fragment>{out}</React.Fragment>);
 }
 const ellipse = (x: number, y: number, a: number, b: number): P2[] => Array.from({ length: 40 }, (_, i) => { const q = (i / 40) * Math.PI * 2 - 1.57; return [x + Math.cos(q) * a, y + Math.sin(q) * b]; });
 /** a line moved sideways */

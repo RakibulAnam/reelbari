@@ -1,8 +1,8 @@
 import React from "react";
 import type { ActorDraw } from "../../rig";
 import { type P2 } from "../../../recipe";
-import { alone, Held, WornOn, figureAt, inShape, type Fig, type FigGroup, type Region } from "../figure";
-import { CLOTH, GOLD, INK, INDIGO, RED, along, hexMix, sew, sewAlong, threadOf, type Grain, type SewOptions, type Stitches } from "./thread";
+import { alone, Held, WornOn, figureAt, inShape, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
+import { CLOTH, GOLD, INK, RED, along, hexMix, sew, sewAlong, threadOf, type Grain, type SewOptions, type Stitches } from "./thread";
 import { Outline, Threads } from "./sew";
 
 /**
@@ -69,13 +69,14 @@ function regionArt(r: Region, n: Needle, axis: ReturnType<typeof axisOf>, tall: 
   if (r.mark) return <path key={r.key} d={r.d} fill={t.tints[0]} />;
   if (r.behind) return <g key={r.key}><path d={r.d} fill={hexMix(t.base, INK, 0.25)} fillRule="evenodd" /><Threads st={sew(r.line, { ...r.grain, rot: r.grain.rot + 90 }, { gap: n.gap, len: n.len, rest: n.rest })} t={{ ...t, tints: [t.tints[2], t.tints[2], t.base] }} w={n.w} plain /></g>;
   const small = r.size < 20, fine = r.size < 44 ? 0.72 : r.size < 80 ? 0.88 : 1, edge = into ? parts(r.line, true, into) : r.line.map((pts) => ({ pts, closed: true })), own = axis && p.what !== "hand" && p.what !== "foot" && p.what !== "held";
+  const bareEdge = p.layer === 0 && (p.what === "limb" || p.what === "body" || p.what === "neck");
   return (
-    <g key={r.key}>
-      <path d={r.d} fill={small ? t.tints[0] : t.base} fillRule="evenodd" />
-      {small ? null : <Threads st={fill(r, { ...r.grain, rot: r.grain.rot + turn(r) }, own ? axis : null, { gap: n.gap * fine, len: n.len * (p.mat === "skin" ? 0.86 : 1) * fine, rest: n.rest, seed: seedOf(p.id) })} t={t} w={n.w * fine} />}
+    <React.Fragment key={r.key}>
+      <path d={r.d} fill={small ? t.tints[0] : t.base} fillRule="evenodd" {...(bareEdge || into ? {} : { stroke: hexMix(t.base, INK, 0.6), strokeWidth: n.line * 0.5 })} />
+      {small ? null : <Threads st={fill(r, { ...r.grain, rot: r.grain.rot + turn(r) }, own ? axis : null, { gap: n.gap * fine, len: n.len * (p.mat === "skin" ? 0.86 : 1) * fine, rest: n.rest, seed: seedOf(p.id) })} t={t} w={n.w * fine} plain={r.size < 80} dull={r.size < 150} capped />}
       {own ? null : trim(r, n, tall, !into)}
-      {p.layer === 0 && (p.what === "limb" || p.what === "body" || p.what === "neck") ? null : <g {...none}><path d={into ? edge.map(pen).join("") : r.d} stroke={hexMix(t.base, INK, 0.55)} strokeWidth={n.line * 0.5} opacity={0.75} /><path d={edge.map((l) => along(l.pts, l.closed, 11 * fine, 3, { x: r.grain.x, y: r.grain.y, dx: Math.sin((r.grain.rot * Math.PI) / 180), dy: -Math.cos((r.grain.rot * Math.PI) / 180) })).join("")} stroke={hexMix(t.base, INK, 0.7)} strokeWidth={n.line * (p.what === "nose" || small ? 0.55 : 0.72)} /></g>}
-    </g>
+      {bareEdge ? null : <path fill="none" d={edge.map((l) => along(l.pts, l.closed, 11 * fine, 3, { x: r.grain.x, y: r.grain.y, dx: Math.sin((r.grain.rot * Math.PI) / 180), dy: -Math.cos((r.grain.rot * Math.PI) / 180) })).join("")} stroke={hexMix(t.base, INK, 0.7)} strokeWidth={n.line * (p.what === "nose" || small ? 0.55 : 0.72)} />}
+    </React.Fragment>
   );
 }
 
@@ -86,22 +87,34 @@ function scar(g: FigGroup, n: Needle, says: string): React.ReactNode {
   return <g {...none}><path d={`M${f1(x - R)} ${f1(y - R * 0.35)}Q${f1(x)} ${f1(y + R * 0.75)} ${f1(x + R)} ${f1(y - R * 0.35)}`} stroke="#f0b9a4" strokeWidth={n.line * 1.15} /><path d={[-0.5, 0, 0.5].map((q) => `M${f1(x + q * R)} ${f1(y - R * 0.22)}v${f1(R * 0.62)}`).join("")} stroke="#8d2f2f" strokeWidth={n.line * 0.5} /></g>;
 }
 
-function face(g: FigGroup, n: Needle, mood: string): React.ReactNode {
+/** the lines of a face on the deepest skins: in ink they would sink into it, so a shut eye, a brow and lips are sewn in light thread */
+const faceLine = (g: FigGroup, fig: Fig, ink: string): string => { const c = (g.regions.find((r) => r.part.what === "head") ?? fig.groups.flatMap((q) => q.regions).find((r) => r.part.what === "head"))?.part.color; return c && threadOf(c).light < 0.24 ? "#dba878" : ink; };
+/** the long eye of the quilts, seen from the front in a face seen from the side: an almond as long as half the face, the pupil hanging from its upper lid */
+function longEye(g: FigGroup, n: Needle, fig: Fig): React.ReactNode {
+  const { x, y, r, rot } = fig.head, m = g.marks.filter((q) => q.what === "white"), p = g.marks.find((q) => q.what === "pupil"), shut = g.marks.some((q) => q.what === "lid" && q.closed && !m.length) || !m.length;
+  const ys = m[0]?.pts.map((q) => q[1]) ?? [0], open = Math.max(0.55, Math.min(1.5, (Math.max(...ys) - Math.min(...ys)) / (r * 0.44))), L = r * 0.41, h = r * 0.23 * open, look = p && m[0] ? Math.max(-0.4, Math.min(0.4, (p.c[0] - m[0].c[0]) / (r * 0.3))) : 0.15, w = n.line;
+  const lid = `M${f1(-L)} ${f1(h * 0.12)}Q${f1(-L * 0.1)} ${f1(-h * 1.75)} ${f1(L)} 0`, low = `Q${f1(-L * 0.05)} ${f1(h * 1.35)} ${f1(-L)} ${f1(h * 0.12)}Z`;
+  return <g transform={`translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)}) translate(${f1(r * 0.44)} ${f1(-r * 0.02)})`}>{shut ? <path d={`M${f1(-L)} 0Q0 ${f1(h * 1.1)} ${f1(L)} 0`} {...none} stroke={faceLine(g, fig, INK)} strokeWidth={w * 1.2} /> : <><path d={lid + low} fill="#fffaf0" stroke={INK} strokeWidth={w * 0.7} strokeLinejoin="round" /><circle cx={f1(L * (0.05 + look * 0.8))} cy={f1(-h * 0.2)} r={f1(Math.min(h * 0.72, r * 0.17))} fill="#1f1226" /><path d={`${lid}`} {...none} stroke={INK} strokeWidth={w * 1.35} /></>}</g>;
+}
+function face(g: FigGroup, n: Needle, mood: string, fig: Fig): React.ReactNode {
+  const folk = fig.body.form === "upright" && !fig.body.head.onBody && fig.view.yaw < 60 && !g.marks.some((m) => m.what === "visor") && g.marks.some((m) => m.what === "mouth" || m.what === "white" || m.what === "lid");
   const w = n.line, mouth = g.marks.find((m) => m.what === "mouth"), glad = mood === "happy" || mood === "nervous";
   // spectacles are one round of couched thread about each eye, a bridge between and an arm to the ear
   const eyes = g.regions.some((r) => r.part.what === "glasses") ? g.marks.filter((m) => m.what === "white").map((m) => { const xs = m.pts.map((p) => p[0]), ys = m.pts.map((p) => p[1]); return { x: m.c[0], y: m.c[1], rx: (Math.max(...xs) - Math.min(...xs)) / 2 + w * 0.95, ry: (Math.max(...ys) - Math.min(...ys)) / 2 + w * 0.95 }; }).sort((a, b) => a.x - b.x) : [];
   const specs = eyes.length ? <g {...none} stroke={INK} strokeWidth={w * 0.72}>{eyes.map((e, i) => <ellipse key={i} cx={f1(e.x)} cy={f1(e.y)} rx={f1(e.rx)} ry={f1(Math.max(e.ry, e.rx * 0.86))} />)}{eyes.length > 1 && eyes[1].x - eyes[1].rx > eyes[0].x + eyes[0].rx ? <path d={`M${f1(eyes[0].x + eyes[0].rx)} ${f1(eyes[0].y)}L${f1(eyes[1].x - eyes[1].rx)} ${f1(eyes[1].y)}`} /> : null}</g> : null;
   return <g>
     {mouth && glad ? g.marks.filter((m) => m.what === "pupil").map((m) => { const x = m.c[0] + (m.c[0] - mouth.c[0]) * 0.4, y = mouth.c[1] + (m.c[1] - mouth.c[1]) * 0.26, s = Math.max(3.4, Math.abs(m.c[1] - mouth.c[1]) * 0.17); return <path key={`b${m.id}`} d={star(x, y, s, 3)} {...none} stroke={RED} strokeWidth={Math.max(2, w * 0.55)} opacity={0.85} />; }) : null}
+    {folk ? longEye(g, n, fig) : null}
     {g.marks.map((m) => {
+      if (folk && /^(?:white|pupil|glint|lid)$/.test(m.what)) return null;
       switch (m.what) {
         // a white of satin stitch: spokes of thread from the edge
         case "white": { const R = Math.max(...m.pts.map((p) => Math.hypot(p[0] - m.c[0], p[1] - m.c[1]))); return <g key={m.id}><path d={m.d} fill="#fffaf0" stroke={INK} strokeWidth={w * 0.78} strokeLinejoin="round" />{R > 9 ? <path d={m.pts.filter((_, i) => i % 2 === 0).map((p) => `M${f1(m.c[0] + (p[0] - m.c[0]) * 0.84)} ${f1(m.c[1] + (p[1] - m.c[1]) * 0.84)}L${f1(m.c[0] + (p[0] - m.c[0]) * 0.5)} ${f1(m.c[1] + (p[1] - m.c[1]) * 0.5)}`).join("")} {...none} stroke="#d8cbb4" strokeWidth={1.3} /> : null}</g>; }
         case "pupil": return <path key={m.id} d={m.d} fill="#1f1226" />;
         case "glint": return <path key={m.id} d={m.d} fill="#fff" />;
-        case "lid": return m.closed ? <g key={m.id}><path d={m.d} fill={threadOf(m.color).tints[2]} stroke={INK} strokeWidth={w * 0.5} strokeLinejoin="round" /></g> : <path key={m.id} d={m.d} {...none} stroke={INK} strokeWidth={Math.max(w * 0.8, m.w * 0.8)} />;
-        case "brow": return <path key={m.id} d={m.d} {...none} stroke="#2a1722" strokeWidth={Math.max(w * 1.15, m.w)} />;
-        case "mouth": return m.closed ? <path key={m.id} d={m.d} fill={m.id === "beak" ? GOLD : "#6d1f2a"} stroke={INK} strokeWidth={w * 0.7} strokeLinejoin="round" /> : <path key={m.id} d={m.d} {...none} stroke="#5a1a26" strokeWidth={Math.max(w * 0.9, m.w * 0.85)} />;
+        case "lid": return m.closed ? <g key={m.id}><path d={m.d} fill={threadOf(m.color).tints[2]} stroke={INK} strokeWidth={w * 0.5} strokeLinejoin="round" /></g> : <path key={m.id} d={m.d} {...none} stroke={faceLine(g, fig, INK)} strokeWidth={Math.max(w * 0.8, m.w * 0.8)} />;
+        case "brow": return <path key={m.id} d={m.d} {...none} stroke={faceLine(g, fig, "#2a1722")} strokeWidth={Math.max(w * 1.15, m.w)} />;
+        case "mouth": return m.closed ? <path key={m.id} d={m.d} fill={m.id === "beak" ? GOLD : "#6d1f2a"} stroke={INK} strokeWidth={w * 0.7} strokeLinejoin="round" /> : <path key={m.id} d={m.d} {...none} stroke={faceLine(g, fig, "#5a1a26")} strokeWidth={Math.max(w * 0.9, m.w * 0.85)} />;
         case "teeth": return <path key={m.id} d={m.d} fill="#fffaf0" />;
         case "tongue": return <path key={m.id} d={m.d} fill="#d8574e" />;
         case "visor": return <path key={m.id} d={m.d} fill={threadOf(m.color).tints[0]} stroke={INK} strokeWidth={w * 0.7} />;
@@ -143,22 +156,39 @@ function spilt(s: NonNullable<FigGroup["stain"]>, n: Needle): React.ReactNode {
 
 /** the far side of long loose hair hangs behind the shoulders, not down the front of the dress */
 const fallen = (r: Region) => r.behind && r.part.what === "hair";
-export const FigArt: React.FC<{ fig: Fig; mood?: string }> = ({ fig, mood = "neutral" }) => {
+/** a knot of hair at the back of a head that looks at us is behind that head, whoever drew it (a game brings its own people, with no camera of theirs) */
+const nape = (g: FigGroup, fig: Fig, n: Needle): React.ReactNode => {
+  // whoever turns their back shows hair down to the collar: a bare round there reads as a face without eyes
+  if (g.name !== "head" || g.marks.length) return null; const h = g.regions.find((r) => r.part.what === "hair" && !r.behind), s = g.regions.find((r) => r.part.what === "head"); if (!h || !s || /bald/.test(fig.body.recipe.hair.style)) return null;
+  const ys = s.line.flat().map((p) => p[1]), y0 = Math.min(...ys), low = y0 + (Math.max(...ys) - y0) * 0.86, cut = s.line.map((l) => l.map((p): P2 => [p[0], Math.min(p[1], low)])), t = yarn(h);
+  return <g><path d={cut.map((pts) => `M${pts.map((p) => `${f1(p[0])} ${f1(p[1])}`).join("L")}Z`).join("")} fill={t.base} /><Threads st={sew(cut, { ...h.grain, rot: h.grain.rot + 84 }, { gap: n.gap, len: n.len, rest: n.rest, seed: 11 })} t={t} w={n.w} /></g>;
+};
+/** (see fallen) */
+const knot = (r: Region, fig: Fig) => fallen(r) || (r.part.what === "worn" && r.part.mat === "hair" && Math.abs(fig.view.yaw) < 100);
+/** an outline in whole pixels, every third point: under a rim this wide nobody sees the difference, and it is a tenth of the text */
+const rough = (l: P2[]): string => { let d = "", x = 0, y = 0; l.forEach((p, i) => { if (i % 3 && i !== l.length - 1) return; const X = Math.round(p[0]), Y = Math.round(p[1]); d += d ? `l${X - x} ${Y - y}` : `M${X} ${Y}`; x = X; y = Y; }); return `${d}Z`; };
+/** a figure is a patch of its own: a rim of bare cloth and one round of running stitch that follows it wherever it goes */
+const Rim: React.FC<{ fig: Fig; n: Needle; dark?: boolean }> = ({ fig, n, dark }) => {
+  const d = fig.groups.map((g) => g.line.map(rough).join("")).join(""), w = n.w * 1.5;
+  return <g fill="none" strokeLinejoin="round"><path d={d} stroke={dark ? "#8fa2dc" : "#b4574a"} strokeWidth={w * 2 + n.line * 2.1} strokeDasharray={`${f1(n.len * 0.8)} ${f1(n.len * 0.5)}`} /><path d={d} stroke={dark ? "#33437e" : CLOTH} strokeWidth={w * 2} /></g>;
+};
+export const FigArt: React.FC<{ fig: Fig; mood?: string; dark?: boolean }> = ({ fig, mood = "neutral", dark }) => {
   const tall = fig.body.H * fig.px, n = needleFor(tall), skirt = fig.groups.find((g) => g.name === "skirt"), hung = wears(skirt);
   // the torso's half of a garment that runs on into the skirt; and the seat of the trousers beneath it, which nobody sees
   const shared = (r: Region) => r.part.what === "garment" && r.part.of?.list === "garments" && hung.has(r.part.of.i), under = (r: Region) => r.part.what === "garment" && r.part.of?.list === "garments" && !hung.has(r.part.of.i) && fig.body.recipe.garments[r.part.of.i]?.slot === "bottom";
   return (
-    <g>
-      {fig.shadow ? <path d={ground(fig.shadow, n)} {...none} stroke={INDIGO} strokeWidth={n.w * 0.8} opacity={0.36} /> : null}
-      {fig.groups.flatMap((g) => g.regions.filter(fallen).map((r) => <g key={`f${g.name}${r.key}`}><path d={r.d} {...none} stroke={INK} strokeWidth={n.line * 1.6} />{regionArt(r, n, null, tall)}</g>))}
+    <g strokeLinecap="round" strokeLinejoin="round">
+      {fig.shadow ? <path d={ground(fig.shadow, n)} {...none} stroke={dark ? "#a9b6e6" : "#8a4a52"} strokeWidth={n.w * 0.8} /> : null}
+      <Rim fig={fig} n={n} dark={dark} />
+      {fig.groups.flatMap((g) => g.regions.filter((r) => knot(r, fig)).map((r) => <g key={`f${g.name}${r.key}`}><path d={r.d} {...none} stroke={INK} strokeWidth={n.line * 1.6} />{regionArt(r, n, null, tall)}</g>))}
       {fig.groups.map((g) => {
         const art = (): React.ReactNode => {
           const axis = axisOf(fig, g), o = g.regions[0]?.grain ?? { x: 0, y: 0, rot: 0 }, tip = axis?.pts, end = tip && tip.length > 1 ? tip[tip.length - 1] : null, a = (o.rot * Math.PI) / 180;
           const was = end && tip ? tip.slice(0, -1).reverse().find((q) => Math.hypot(q[0] - end[0], q[1] - end[1]) > 4) : null, both = g.name === "torso" && skirt && g.regions.some(shared) ? skirt : null, ink: Lines[] = both ? g.ink.flatMap((l) => parts([l.pts], l.closed, both)) : g.ink, ray = end && was ? { x: was[0], y: was[1], dx: end[0] - was[0], dy: end[1] - was[1] } : { x: o.x, y: o.y, dx: Math.sin(a), dy: -Math.cos(a) };
           return <>
             <path d={both ? g.regions.filter((r) => !under(r) && !r.behind).map((r) => above(r, both).d).join("") : g.d} fill={threadOf((both && g.regions.find(shared) || g.regions[0])?.color).base} fillRule={both ? "nonzero" : "evenodd"} />
-            {(both ? g.regions.map((r) => above(r, both)) : g.regions).map((r) => (fallen(r) || (both && under(r)) ? null : regionArt(r, n, axis, tall, both && shared(r) ? both : undefined)))}
-            {g.marks.length ? face(g, n, mood) : null}{g.marks.length ? fig.body.recipe.face.marks.filter((m) => /scar/.test(m)).map((m) => <React.Fragment key={m}>{scar(g, n, m)}</React.Fragment>) : null}
+            {(both ? g.regions.map((r) => above(r, both)) : g.regions).map((r) => (knot(r, fig) || (both && under(r)) ? null : regionArt(r, n, axis, tall, both && shared(r) ? both : undefined)))}
+            {nape(g, fig, n)}{g.marks.length ? face(g, n, mood, fig) : null}{g.marks.length ? fig.body.recipe.face.marks.filter((m) => /scar/.test(m)).map((m) => <React.Fragment key={m}>{scar(g, n, m)}</React.Fragment>) : null}
             {g.stain ? spilt(g.stain, n) : null}
             <Outline under={both ? ink.map(pen).join("") : g.inkD} d={ink.map((l) => along(l.pts, l.closed, n.len * 0.74, 2.8, ray)).join("")} w={n.line} />
             {g.finger ? <Finger q={g.finger} n={n} /> : null}
@@ -176,4 +206,9 @@ function ground(s: NonNullable<Fig["shadow"]>, n: Needle): string {
 
 /** a pose that stands is the same Fig (figureAt), and so the same drawing: its tree is not worked out again */
 const Still = React.memo(FigArt);
-export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const n = d.now ?? alone(d); return <Still fig={figureAt(n)} mood={n.a.mood} />; };
+/** how the old quilts turn a body: the face from the side, the chest nearly to us, the feet the way they go. Whoever is seen from behind stays so */
+const TURN = { head: 48, trunk: 24, legs: 78 };
+export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
+  const m = d.now ?? alone(d), yaw = Math.abs((m.a as { seen?: { yaw: number } }).seen?.yaw ?? 45), n: FigNow = yaw > 105 || m.a.ride ? m : { ...m, turn: TURN };
+  return <Still fig={figureAt(n)} mood={n.a.mood} dark={d.dark} />;
+};

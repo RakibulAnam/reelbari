@@ -1,16 +1,22 @@
 import React from "react";
 import { FONT_STACK } from "../../fonts";
 import { FLOOR, H, W } from "../catalog";
+import { ComicLayer, type MarksProps } from "../comic";
 import type { PartUse } from "../../place/types";
 import type { Ctx } from "../../place/parts/kit";
 import { tailAt, tailTo, type ArtStyle, type BubbleProps, type ShellProps } from "./common";
+import { border } from "./nakshiKantha/border";
+import { readOwn } from "./nakshiKantha/cloth";
 import { Card } from "./nakshiKantha/crowd";
 import { Actor } from "./nakshiKantha/people";
 import { needle, sewShape, sewn } from "./nakshiKantha/sew";
+import { join } from "./nakshiKantha/joins";
+import { matter } from "./nakshiKantha/matter";
+import { pageOf } from "./nakshiKantha/page";
 import { spill } from "./nakshiKantha/spill";
-import { CLOTH, GOLD, GREEN, INK, RED, along } from "./nakshiKantha/thread";
+import { CLOTH, INK, RED } from "./nakshiKantha/thread";
 import { weather } from "./nakshiKantha/weather";
-import { Page, Star, chevrons, drawPart, place } from "./nakshiKantha/world";
+import { Page, drawPart, place } from "./nakshiKantha/world";
 
 /**
  * Nakshi Kantha: a Bangladeshi embroidered quilt that moves. Everything is thread on layered cloth. nakshiKantha/thread.ts
@@ -32,7 +38,6 @@ const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
   );
 };
 
-const rowOf = (x0: number, y0: number, x1: number, y1: number, len: number, rest: number) => along([[x0, y0], [x1, y1]], false, len, rest);
 /** words said aloud are a patch of white cloth sewn on with red thread */
 const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width, tip }) => {
   if (!tip) return null;
@@ -50,18 +55,6 @@ const Bubble: React.FC<BubbleProps> = ({ text, tailX, tailDown, width, tip }) =>
   );
 };
 
-/** the hem of the quilt: a bound edge with the arrow border all the way round, over every picture */
-const HEM = 30;
-const hem = (() => {
-  const v = (x: number, flip: number) => { let d = ""; for (let i = 0, y = HEM + 8; y < H - HEM - 14; y += 24, i++) d += `M${x + (i % 2 ? -5 : 5) * flip} ${y}l${(i % 2 ? 10 : -10) * flip} 16`; return d; }, q = HEM / 2;
-  const edge = rowOf(HEM, HEM, W - HEM, HEM, 19, 6) + rowOf(HEM, H - HEM, W - HEM, H - HEM, 19, 6) + rowOf(HEM, HEM, HEM, H - HEM, 19, 6) + rowOf(W - HEM, HEM, W - HEM, H - HEM, 19, 6);
-  return <g fill="none" strokeLinecap="round">
-    <path d={`M0 0H${W}V${H}H0ZM${HEM} ${HEM}V${H - HEM}H${W - HEM}V${HEM}Z`} fill={CLOTH} stroke="none" /><path d={`M${HEM + 2} ${HEM + 3}H${W - HEM}M${HEM + 3} ${HEM}V${H - HEM}`} stroke="#3a1a28" strokeWidth={6} opacity={0.2} />
-    <g strokeWidth={5.4}><path d={chevrons(HEM + 8, W - HEM, q, 24, 5) + chevrons(HEM + 8, W - HEM, H - q, 24, 5)} stroke={RED} /><path d={v(q, 1) + v(W - q, -1)} stroke={GREEN} /><path d={edge} stroke={INK} strokeWidth={4.4} /></g>
-    {[[q, q], [W - q, q], [q, H - q], [W - q, H - q]].map(([x, y]) => <Star key={`${x}.${y}`} x={x} y={y} r={13} a={RED} b={GOLD} w={3.6} />)}
-  </g>;
-})();
-
 /**
  * What the stage paints with gradients has no thread colour of its own: the sky past a vehicle's window is pale blue
  * cloth and a pond is blue thread (the stage names which drawing it hands over).
@@ -71,7 +64,10 @@ const SCREEN = needle("near", (_tag, p) => (String(p.fill).startsWith("url(") ? 
 const plain = needle("near"), WINDOW = washed("#a9cdd6", "mid"), POND = washed("#4f8fb0", "near");
 const paint = needle("near");
 // (a first-person picture is a whole page of the quilt: it gets the hem that every other picture has)
-paint.tree = (node, ctx, key) => (key === "fp" ? <>{plain.tree!(node, ctx, key)}<svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0 }}>{hem}</svg></> : (key === "vw" ? WINDOW : key === "screen" ? SCREEN : key === "water" ? POND : plain).tree!(node, ctx, key));
+paint.tree = (node, ctx, key) => (key === "fp" ? <>{plain.tree!(node, ctx, key)}<svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0 }}>{border()}</svg></> : (key === "vw" ? WINDOW : key === "screen" ? SCREEN : key === "water" ? POND : plain).tree!(node, ctx, key));
+
+/** stars, dust, streaks and sound words: the common ones, sewn */
+const Marks: NonNullable<ArtStyle["Marks"]> = (p) => <>{sewn((ComicLayer as (q: MarksProps) => React.ReactNode)({ ...p, style: "flat", soft: false }), { depth: "near", k: 1 })}</>;
 
 export const nakshiKantha: ArtStyle = {
   Actor,
@@ -90,5 +86,14 @@ export const nakshiKantha: ArtStyle = {
   spill,
   words: { color: "#fffaf0", said: "#ffd35a", stroke: "#5a1524", line: 0.2, shadow: "0 5px 0 rgba(58,16,28,.45)" },
   board: (uid, dark) => <Page uid={`${uid}bd`} dark={dark ? 1 : 0} sun={1} cloud={0} outdoor={dark} />,
-  frame: () => hem,
+  frame: (_dark, more) => border(more),
+  page: { at: pageOf },
+  readOwn,
+  draws: { medium: ["water"], surface: ["waves", "breaker"], force: ["flow", "heat", "burst"] },
+  matter,
+  join,
+  Marks,
+  projection: "flat",
+  fullRate: "cloth",
+  near: (dark) => (dark ? { ink: "#1b2550", rim: "#7d8fd0" } : { ink: "#7a3f4a", rim: "#d9a98a" }),
 };

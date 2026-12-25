@@ -41,5 +41,5 @@ export const signs: Signs = {
   shake: { dip: 0, lean: 0, head: 5, len: 12 },
   seat: { lean: -2, head: 0, turn: 0, roll: 0, n: 0, f: 6 },
   stride: { n: [24, 96], f: [20, 92], rock: 0 },
-  into: 3, tilt: 0, ant: 0.12, sway: 0, weight: 0, bump: 0, lead: 0, every: 54, quiet: [2.2, 2.4],
+  into: 3, tilt: 0, ant: 0.12, sway: 0, weight: 0, bump: 0, lead: 0, every: 66, quiet: [2.2, 2.4],
 };
