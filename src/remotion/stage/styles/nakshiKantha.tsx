@@ -11,7 +11,8 @@ import { Card } from "./nakshiKantha/crowd";
 import { Actor } from "./nakshiKantha/people";
 import { needle, sewShape, sewn } from "./nakshiKantha/sew";
 import { join } from "./nakshiKantha/joins";
-import { matter } from "./nakshiKantha/matter";
+import { Dipped } from "./nakshiKantha/dark";
+import { deep, matter } from "./nakshiKantha/matter";
 import { pageOf } from "./nakshiKantha/page";
 import { spill } from "./nakshiKantha/spill";
 import { CLOTH, INK, RED } from "./nakshiKantha/thread";
@@ -91,6 +92,8 @@ export const nakshiKantha: ArtStyle = {
   readOwn,
   draws: { medium: ["water"], surface: ["waves", "breaker"], force: ["flow", "heat", "burst"] },
   matter,
+  deep,
+  dipped: Dipped,
   join,
   Marks,
   projection: "flat",

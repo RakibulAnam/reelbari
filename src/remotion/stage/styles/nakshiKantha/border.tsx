@@ -2,7 +2,7 @@ import React from "react";
 import type { P2 } from "../../../recipe";
 import { H, W } from "../../catalog";
 import type { FaceBox } from "../../screenfit";
-import { SIDE, STRIP, now, type Edge, type Motif, type Own } from "./cloth";
+import { SIDE, STRIP, now, type Dye, type Edge, type Motif, type Own } from "./cloth";
 import { CLOTH, GOLD, GREEN, INDIGO, INK, MAGENTA, RED, along, flatten, sew, threadOf } from "./thread";
 
 /**
@@ -42,11 +42,15 @@ const PITCH = 120, N = 11;
 /** cloth, chevrons and the bound edge: they never move */
 const bed = (() => {
   const v = (x: number, flip: number) => { let d = ""; for (let i = 0, y = STRIP + 14; y < H - STRIP - 20; y += 26, i++) d += `M${f1(x + (i % 2 ? -5 : 5) * flip)} ${y}l${(i % 2 ? 10 : -10) * flip} 18`; return d; };
-  const strip = (y: number) => <g><rect y={y} width={W} height={STRIP} fill={CLOTH} /><path d={[34, 50, 66, 82, 98].map((q, j) => along([[j % 2 ? 14 : 0, y + q], [W, y + q]], false, 20, 18)).join("")} {...none} stroke="#fffaf0" strokeWidth={4} /></g>;
+  const strip = (y: number, c = CLOTH, thread = "#fffaf0") => <g><rect y={y} width={W} height={STRIP} fill={c} /><path d={[34, 50, 66, 82, 98].map((q, j) => along([[j % 2 ? 14 : 0, y + q], [W, y + q]], false, 20, 18)).join("")} {...none} stroke={thread} strokeWidth={4} /></g>;
   return { strip, sides: <g><path d={`M0 ${STRIP}H${SIDE}V${H - STRIP}H0ZM${W - SIDE} ${STRIP}H${W}V${H - STRIP}H${W - SIDE}Z`} fill={CLOTH} /><path d={v(SIDE / 2, 1) + v(W - SIDE / 2, -1)} {...none} stroke={GREEN} strokeWidth={5.4} /></g>,
     edge: <path d={along([[SIDE, STRIP], [W - SIDE, STRIP], [W - SIDE, H - STRIP], [SIDE, H - STRIP]], true, 21, 6)} {...none} stroke={INK} strokeWidth={5} />, pull: <path d={`M${SIDE + 4} ${H - STRIP}V${STRIP + 4}H${W - SIDE}`} {...none} stroke="#3a1a28" strokeWidth={7} opacity={0.2} />,
     teeth: (y: number, a: string, b: string) => <g {...none} strokeWidth={6}><path d={chevrons(0, W, y + 16, 26, 7)} stroke={a} /><path d={chevrons(0, W, y + STRIP - 20, 26, 7)} stroke={b} /></g> };
 })();
+/** the four baths: anger, fear, grief, joy. A border that has been in one shows its motifs on patches of the undyed cloth */
+const BATH: Record<Dye, [string, string, string]> = { madder: ["#b23a34", "#d56a55", "#f6d06a"], indigo: ["#2c3f78", "#5268a8", "#e8c25a"], slate: ["#6d8aa3", "#9db6c6", "#fffaf0"], turmeric: ["#e2a83c", "#f6d47e", "#b23a34"] };
+const baths = new Map<string, React.ReactNode>();
+const bathOf = (d: Dye, low: boolean): React.ReactNode => { const k = `${d}${+low}`, had = baths.get(k); if (had) return had; const [c, t, tooth] = BATH[d], y = low ? H - STRIP : 0, n = <g>{bed.strip(y, c, t)}{bed.teeth(y, tooth, low ? tooth : "#fffaf0")}</g>; baths.set(k, n); return n; };
 const strips = [<g key="t">{bed.strip(0)}{bed.teeth(0, RED, GREEN)}</g>, <g key="b">{bed.strip(H - STRIP)}{bed.teeth(H - STRIP, GREEN, RED)}</g>];
 
 /** a needle, its point at 0,0, going to the right */
@@ -67,7 +71,7 @@ export function border(more?: { frame: number; scene: number; own: unknown; face
       if (does === "unpick" && x > W * (1.05 - ease(u * 1.4) * 0.72)) continue;
       if (does === "count" && x < W * u * 1.1) k = 0.5;
       if (does === "close" && low && x > W - 90 && age < 16) continue;
-      items.push(<g key={i} transform={`translate(${f1(x + dx)} ${f1(y + dy)})${rot ? ` rotate(${f1(rot)})` : ""}${k !== 1 ? ` scale(${k})` : motif === "fish" && e.dir < 0 ? " scale(-1 1)" : ""}`}>{motif === "eye" ? eye(who ? clamp((who.x - x) / 260, -1, 1) : Math.sin(step / 40)) : artOf(motif, n)}</g>);
+      items.push(<g key={i} transform={`translate(${f1(x + dx)} ${f1(y + dy)})${rot ? ` rotate(${f1(rot)})` : ""}${k !== 1 ? ` scale(${k})` : motif === "fish" && e.dir < 0 ? " scale(-1 1)" : ""}`}>{e.dye || (e.was && wet < 1) ? <ellipse rx={50} ry={39} fill={CLOTH} stroke={INK} strokeWidth={3} strokeDasharray="10 5" /> : null}{motif === "eye" ? eye(who ? clamp((who.x - x) / 260, -1, 1) : Math.sin(step / 40)) : artOf(motif, n)}</g>);
     }
     // what came undone hangs down as one loose thread
     if (does === "unpick" && u > 0.05) { const x = W * (1.05 - ease(u * 1.4) * 0.72) - 30, s = Math.sin(step / 14) * 14, q = low ? -1 : 1; items.push(<path key="loose" d={`M${f1(x)} ${y}q40 ${20 * q} 60 ${70 * q}q${f1(24 + s)} ${70 * q} ${f1(-10 + s)} ${150 * q}q-30 ${50 * q} ${f1(10 + s)} ${96 * q}`} {...none} stroke={RED} strokeWidth={7} />); }
@@ -75,5 +79,7 @@ export function border(more?: { frame: number; scene: number; own: unknown; face
   };
   // the last knot: the needle comes up out of the row and pulls its thread tight
   const knot = does === "close" && age > -4 ? (() => { const a = clamp(age / 16), b = clamp((age - 16) / 10), x = W - 60, y = H - STRIP / 2 - 2, nx = x - 420 * (1 - a) + 60 * b, ny = y - 90 * Math.sin(a * Math.PI) - 130 * b; return <g><path d={b < 1 ? `M${f1(nx - 470)} ${y}Q${f1((nx + x) / 2 - 200)} ${f1(y + 40 * (1 - b))} ${f1(nx - 108)} ${f1(ny)}` : `M${x} ${y}q-26 -30 -8 -44q22 -10 18 14q-10 26 -40 12`} {...none} stroke={RED} strokeWidth={7} />{b < 1 ? <Needle x={nx} y={ny} rot={-50 * b + 20 * Math.cos(a * Math.PI)} /> : null}</g>; })() : null;
-  return <g>{bed.sides}{bed.pull}{[false, true].map((low) => <g key={+low} transform={shut > 0.001 ? `translate(0 ${f1((low ? -1 : 1) * shut * 560)})` : undefined}>{shut > 0.001 ? <rect x={0} y={low ? H - 4 : -700} width={W} height={704} fill={CLOTH} /> : null}{strips[+low]}{row(low)}</g>)}{shut > 0.001 ? null : bed.edge}{knot}</g>;
+  // (it creeps along the cloth from the left in the first third of a second; a row of the hand's own stitches goes before it)
+  const wet = e.dye === e.was ? 1 : ease(frame / 11), strip = (low: boolean) => { const d = e.dye, w = e.was; if (wet >= 1) return d ? bathOf(d, low) : strips[+low]; const y = low ? H - STRIP : 0, x = Math.min(W - 1, W * wet); return <g>{d ? bathOf(d, low) : strips[+low]}<svg x={x} y={y} width={W - x} height={STRIP} viewBox={`${x} ${y} ${W - x} ${STRIP}`}>{w ? bathOf(w, low) : strips[+low]}</svg><path d={`M${f1(x)} ${y}V${y + STRIP}`} {...none} stroke={INK} strokeWidth={5} strokeDasharray="14 9" /></g>; };
+  return <g>{bed.sides}{bed.pull}{[false, true].map((low) => <g key={+low} transform={shut > 0.001 ? `translate(0 ${f1((low ? -1 : 1) * shut * 560)})` : undefined}>{shut > 0.001 ? <rect x={0} y={low ? H - 4 : -700} width={W} height={704} fill={CLOTH} /> : null}{strip(low)}{row(low)}</g>)}{shut > 0.001 ? null : bed.edge}{knot}</g>;
 }

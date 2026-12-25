@@ -11,7 +11,8 @@ import { close, during, has, hasThing, hook, mid, only, people, plainTalk, style
  *     pics: [{ t: 0, d: 0.5, id: "folding-road", eye: "level", lay: "lanes", lanes: { y: [560, 1010, 1460], now: 0 }, put: [{ who: "cycle", x: 760, y: 560, h: 300, on: ["vik"] }] }] }
  */
 export type Motif = "lotus" | "paddy" | "wave" | "fish" | "diamond" | "eye" | "scorpion" | "ladder" | "wheel" | "amulet" | "star" | "pen" | "flag" | "ball";
-export type Border = { motif: Motif; /** flow along; count down; look at who is meant; jump (echo); the tiny people do the opposite (gossip); come loose and climb in (break); stitches vanish (unpick); the last knot (close); open like a gate */ does: "flow" | "count" | "look" | "echo" | "gossip" | "break" | "unpick" | "close" | "gate"; t: number; d: number; dir?: 1 | -1; who?: string };
+export type Border = { motif: Motif; /** flow along; count down; look at who is meant; jump (echo); the tiny people do the opposite (gossip); come loose and climb in (break); stitches vanish (unpick); the last knot (close); open like a gate */ does: "flow" | "count" | "look" | "echo" | "gossip" | "break" | "unpick" | "close" | "gate"; t: number; d: number; dir?: 1 | -1; who?: string; /** the bath the border was dyed in, by the feeling of this part of the story; and the one it had just before (it is dyed over as we look) */ dye?: Dye; was?: Dye };
+export type Dye = "madder" | "indigo" | "slate" | "turmeric";
 export type ClothPic = FlatPic & {
   lay: "field" | "storeys" | "lanes" | "map" | "column" | "bigsmall" | "patch" | "bare" | "rows" | "quilt" | "tree" | "medal";
   /** line of the lanes, and which one the present is in; the road joins them at their ends */ lanes?: { y: number[]; now: number };
@@ -23,8 +24,10 @@ export type Cloth = { /** column and row of this place on the whole cloth */ at:
 
 const Y = { ground: 1450, up: [160, 740] as [number, number], lanes: [560, 1010, 1460] }, L = 96, R = 984;
 const SAYS: [Motif, RegExp][] = [["wave", /\b(?:river|sea|water|boat|flood|rain|tsunami)\b|নদী|সাগর|পানি|নৌকা|বন্যা|বৃষ্টি/i], ["diamond", /\b(?:money|pay|price|rent|debt|steal|stole|thief|lie|lied|bag)\b|টাকা|ভাড়া|বাকি|চোর|মিথ্যা|দাম/i], ["pen", /\b(?:letter|school|exam|book|phone|write|pen|ticket)\b|চিঠি|স্কুল|কলেজ|পরীক্ষা|বই|ফোন|কলম|টিকিট/i], ["star", /\b(?:promise|wish|luck|pray|god|sky)\b|দোয়া|ভাগ্য|স্বপ্ন|আকাশ/i], ["paddy", /\b(?:tea|rice|food|soup|sugar|village|farm|cook)\b|চা|ভাত|খাব|গ্রাম|মিষ্টি|ধান/i], ["lotus", /\b(?:home|love|mother|father|marry|son|daughter)\b|মা\b|বাবা|ঘর|ভালোবাস|বিয়ে|ছেলে|মেয়ে/i]];
+const DYE: Record<string, Dye> = { angry: "madder", stern: "madder", shock: "indigo", nervous: "indigo", sad: "slate", happy: "turmeric" };
+const dyed = (s: Sc): Pick<Border, "dye" | "was"> => { const at = (i: number) => DYE[s.c.t.brief?.scenes?.[i]?.emotion ?? ""], dye = at(s.f.i), was = at(s.f.i - 1); return { ...(dye ? { dye } : {}), ...(was ? { was } : {}) }; };
 function borderOf(s: Sc, pics: readonly { id: string; t: number; d: number }[]): Border {
-  const words = `${s.f.line} ${s.c.t.scenes[s.f.i]?.shot ?? ""}`, motif: Motif = s.is === "flood" || s.is === "water" ? (s.stage === "before" ? "fish" : "wave") : s.is === "chase" || s.f.moving ? "wheel" : s.is === "fight" ? "flag" : s.is === "sport" ? "ball" : s.is === "space" ? "star" : s.is === "fear" ? "scorpion" : SAYS.find(([, re]) => re.test(words))?.[0] ?? (["lotus", "paddy", "eye"] as const)[Math.floor(s.rnd("motif") * 3)];
+  const words = `${s.f.line} ${s.c.t.scenes[s.f.i]?.shot ?? ""}`, motif: Motif = s.is === "flood" || s.is === "water" ? (s.stage === "before" ? "fish" : "wave") : s.is === "chase" || s.f.moving ? "wheel" : s.is === "fight" ? "flag" : s.is === "sport" && /\b(?:ball|match|goal|hoop|team|court|pitch|cricket|bat)\b|বল|খেলা|গোল|ম্যাচ|ক্রিকেট|মাঠ/i.test(words) ? "ball" : s.is === "space" ? "star" : s.is === "fear" ? "scorpion" : SAYS.find(([, re]) => re.test(words))?.[0] ?? (["lotus", "paddy", "eye"] as const)[Math.floor(s.rnd("motif") * 3)];
   const joke = s.c.moments.find((m) => m.joke), last = pics.at(-1), dir = (s.f.shot.travel?.dir ?? 1) < 0 ? -1 as const : 1 as const, act = (s.f.shot.actions ?? []).find((a) => a.kind === "hit" || a.kind === "kick" || a.kind === "fall"), whole = { t: 0, d: 1 };
   if (s.ending && last) return { motif, does: "close", t: last.t, d: last.d }; if (s.is === "flood") return s.stage === "before" ? { motif, does: "flow", dir: -1, ...whole } : s.stage === "now" ? { motif, does: "break", t: pics[0]?.t ?? 0, d: 0.6 } : { motif, does: s.real ? "unpick" : "flow", ...whole };
   if (s.is === "space") return { motif, does: "count", t: 0, d: 0.5 }; if (act) return { motif, does: "echo", t: Math.round(act.t * 1000) / 1000, d: 0.15 }; if (joke && !s.grave) return { motif, does: "gossip", t: joke.t0, d: Math.max(0.1, joke.t1 - joke.t0) };
@@ -87,5 +90,5 @@ export const own = styleOwn({
     { id: "whole-quilt", on: close, love: 0.85, looks: [{ yaw: side, share: 0.32, who: "ab" }, { yaw: 0, share: 0.12, who: "all", by: "border", move: { kind: "pull", amount: 0.6 } }] },
     { id: "empty-place", on: (s, p) => close(s, p) && s.grave, love: 1, looks: [{ yaw: side, share: 0.3, who: "ab" }, { yaw: side, share: 0.15, who: "a", by: "drawing" }] },
   ],
-  draw: (s, pics, had, keys) => sheet<ClothPic, Cloth>(s, pics, had, keys, (p) => picture(s, p), (l) => ({ ...address(s), border: borderOf(s, l) })),
+  draw: (s, pics, had, keys) => sheet<ClothPic, Cloth>(s, pics, had, keys, (p) => picture(s, p), (l) => ({ ...address(s), border: { ...borderOf(s, l), ...dyed(s) } })),
 });

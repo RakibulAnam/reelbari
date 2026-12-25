@@ -5,7 +5,7 @@ import type { FaceBox } from "../../screenfit";
 import type { ShotFrame } from "../../shotframe";
 import type { StylePage } from "../common";
 import { FIELD, now, type Own, type Pic } from "./cloth";
-import { Cloth, hour } from "./world";
+import { Cloth, airAt, hour } from "./world";
 import { CLOTH, GOLD, GREEN, INDIGO, INK, MAGENTA, RED, along, sew, threadOf } from "./thread";
 
 /**
@@ -51,7 +51,7 @@ const clip = (id: string, [x, y, w, h]: Box) => <clipPath id={id}><rect x={x} y=
 
 export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
   now.dur = dur; const own = more?.own as Own | null | undefined, m = more as { look?: (f: number) => ShotFrame } | undefined, look = m?.look; if (!look || sf.pl.blackout > 0.6) return null;
-  const frame = Math.round(sf.pl.shotT * dur), i = own ? Math.max(0, own.pics.findLastIndex((q) => q.t * dur <= frame + 1e-6)) : 0, p: Pic = own?.pics[i] ?? { t: 0, d: 1, id: "", n: 0, lay: "field", now: 0 }, a = Math.max(0, Math.ceil(p.t * dur - 1e-6)), b = Math.min(dur - 1, Math.max(a, Math.round((p.t + p.d) * dur) - 1)), grow = (frame - a) / 26, dark = hour.night;
+  const frame = Math.round(sf.pl.shotT * dur), i = own ? Math.max(0, own.pics.findLastIndex((q) => q.t * dur <= frame + 1e-6)) : 0, p: Pic = own?.pics[i] ?? { t: 0, d: 1, id: "", n: 0, lay: "field", now: 0 }, a = Math.max(0, Math.ceil(p.t * dur - 1e-6)), b = Math.min(dur - 1, Math.max(a, Math.round((p.t + p.d) * dur) - 1)), grow = (frame - a) / 26, air = airAt(sf), dark = air.night; hour.night = dark;
   const span = (f0: number, f1_: number) => [0.05, 0.5, 0.95].map((u) => look(Math.round(f0 + (f1_ - f0) * u))), /* upstairs is what was before the two storeys began, not their own first half */ first = own ? own.pics.slice(0, i + 1).reduce((k, q, j) => (q.lay === "storeys" && k >= 0 && own.pics[k].lay === "storeys" ? k : j), -1) : 0, before = first > 0 ? { a: Math.ceil(own!.pics[first - 1].t * dur), b: Math.round(own!.pics[first].t * dur) - 2 } : null, lead = sf.pl.speaker?.who ?? p.thread;
   const page = (faces: FaceBox[], draw: Draw, crown?: number) => ({ faces, ...(crown !== undefined ? { crown } : {}), pics: true, draw });
   /** pictures laid on one another, each on a sheet of its own: what stands still upstairs is not read again for every picture downstairs (common.tsx `sheets`) */
@@ -78,7 +78,7 @@ export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
     const n = Math.min(2, own!.pics.slice(0, i).filter((q) => q.lay === "lanes").length), lanes = own!.pics.filter((q) => q.lay === "lanes").slice(0, n + 1), e = n ? ease((frame - a) / 9) : 1, old = n === 2 ? 336 : 500, top = (k: number) => 132 + k * (old + 24), live0 = n ? 132 + (n - 1) * (old + 24) + (old + 24) * e : 132, now0: Box = [34, live0, 1012, 1788 - live0], goal: Box = n ? [34, top(n), 1012, 1788 - top(n)] : FULL;
     if (!n) return field(BASE);
     const live = into(span(a, b), goal, 1.05), was = lanes.slice(0, n).map((q, k) => { const f0 = Math.round((q.t + q.d * 0.55) * dur), bx: Box = [34, top(k), 1012, old]; return { f0, k, bx, at: into([look(f0)], bx, 0.95) }; });
-    return laid(sf.faces.map((f) => put(f, live)), (_one, uid, pic) => ({ under: [{ key: "bed", node: <Cloth uid={uid} /> },
+    return laid(sf.faces.map((f) => put(f, live)), (_one, uid, pic) => ({ under: [{ key: "bed", node: <Cloth uid={uid} air={air.air} /> },
       ...was.map((q) => ({ key: `l${q.k}`, node: <g><defs>{clip(`${uid}l${q.k}`, q.bx)}</defs><g clipPath={`url(#${uid}l${q.k})`}><g transform={`translate(${f1(q.at.tx)} ${f1(q.at.ty)}) scale(${q.at.s.toFixed(4)})`}>{pic(q.f0, `l${q.k}`)}</g></g></g> })),
       { key: "ln", node: <><defs>{clip(`${uid}ln`, now0)}</defs><g clipPath={`url(#${uid}ln)`}><g transform={`translate(${f1(live.tx)} ${f1(live.ty)}) scale(${live.s.toFixed(4)})`}>{pic(frame, "f")}</g></g></> }], over: <g>
       {was.map((q) => <g key={`b${q.k}`}>{band((q.k === n - 1 ? live0 : top(q.k + 1)) - 24, "#8a5a6a", 24)}</g>)}
@@ -88,7 +88,7 @@ export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
   const two = [...sf.pl.actors].filter((q) => (sf.faces.find((f) => f.who === q.who)?.r ?? 0) > 12).sort((q, w) => q.x - w.x);
   if ((p.lay === "tree" || p.lay === "map" || p.lay === "bigsmall" || p.lay === "bare" || p.lay === "column") && free(sf) && free(look(a)) && free(look(b))) {
     const lay = p.lay === "column" ? "bare" : p.lay, spots = standAt(look(a), lay, lead); 
-    if (spots) return page(facesOn(sf, spots), (one, uid) => { const x = spots.reduce((s, q) => s + q.x, 0) / spots.length, wide = (Math.max(...spots.map((q) => q.x)) - Math.min(...spots.map((q) => q.x))) / 2; return <g><Cloth uid={uid} />
+    if (spots) return page(facesOn(sf, spots), (one, uid) => { const x = spots.reduce((s, q) => s + q.x, 0) / spots.length, wide = (Math.max(...spots.map((q) => q.x)) - Math.min(...spots.map((q) => q.x))) / 2; return <g><Cloth uid={uid} air={air.air} />
       {lay === "tree" ? <Tree x={540} y={1500} grow={grow} night={dark} /> : lay === "map" ? <Carpet y={1000} grow={grow} c={dark ? INDIGO : "#5f8f8a"} /> : lay === "bare" ? <Echo x={x} y={1170} a={wide + 210} b={410} grow={grow} dark={dark} /> : <Echo x={spots[0].x} y={1060} a={330} b={690} grow={grow} dark={dark} n={3} />}
       {lay === "map" ? null : <Ground y={spots[0].y - 12} dark={dark} />}{people(sf, spots, one)}
     </g>; });
@@ -98,7 +98,7 @@ export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
     const l = span(a, b), say = sf.pl.speaker?.who ?? lead, big = two.findIndex((q) => q.who === say), R = two.map((_, j) => (big < 0 ? 340 : big === j ? 398 : 288)), mid = [{ x: 60 + R[0], y: (big === 0 ? 326 : 206) + R[0] }, { x: 1020 - R[1], y: 1700 - R[1] }];
     // (one stands always up on the left, the other down on the right: as they stand in the room)
     const q = two.map((w, j): At | null => { const near = l.filter((m) => m.faces.some((v) => v.who === w.who)), all = near.flatMap((m) => m.faces.filter((v) => v.who === w.who)), now = sf.faces.filter((v) => v.who === w.who), f = now.length ? now : all; if (!f.length) return null; const r = Math.max(...all.map((v) => v.r), 1), s = clamp((R[j] * 0.37) / r, 0.5, 2.1), x = f.reduce((m, v) => m + v.x, 0) / f.length, y = f.reduce((m, v) => m + v.y, 0) / f.length; return { s, tx: mid[j].x - x * s, ty: mid[j].y - R[j] * 0.2 - y * s }; });
-    if (q[0] && q[1]) { const faces = two.flatMap((w, j) => sf.faces.filter((f) => f.who === w.who).map((f) => put(f, q[j]!))); return page(faces, (_one, uid, pic) => pic ? <g><Cloth uid={uid} />
+    if (q[0] && q[1]) { const faces = two.flatMap((w, j) => sf.faces.filter((f) => f.who === w.who).map((f) => put(f, q[j]!))); return page(faces, (_one, uid, pic) => pic ? <g><Cloth uid={uid} air={air.air} />
       <path d={along(curve([mid[0].x + 40, mid[0].y + R[0] + 6], [mid[0].x + 60, mid[1].y - 60], [mid[1].x - R[1] - 130, mid[1].y + 40], [mid[1].x - R[1] - 14, mid[1].y]), false, 22, 11)} {...none} stroke={RED} strokeWidth={9} />
       {two.map((w, j) => <g key={w.who}><Echo x={mid[j].x} y={mid[j].y} a={R[j] + 26} b={R[j] + 26} grow={grow} dark={dark} n={big === j ? 3 : 1} step={30} /><clipPath id={`${uid}md${j}`}><circle cx={mid[j].x} cy={mid[j].y} r={R[j]} /></clipPath><g clipPath={`url(#${uid}md${j})`}><g transform={`translate(${f1(q[j]!.tx)} ${f1(q[j]!.ty)}) scale(${q[j]!.s.toFixed(4)})`}>{pic(frame, `m${j}`)}</g></g><circle cx={mid[j].x} cy={mid[j].y} r={R[j]} fill="none" stroke={INK} strokeWidth={9} strokeDasharray="22 6" /></g>)}
     </g> : null, Math.min(...faces.map((f) => f.y - f.r * 1.6))); }
@@ -106,12 +106,12 @@ export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
   // ── the whole quilt is held up: the picture it ends on is one patch of many
   if (p.lay === "quilt") {
     const u = ease((frame - a) / 22), s = BASE.s * (1 - 0.42 * u), q: At = { s, tx: 540 - 540 * s, ty: 980 - 960 * s }, w = W * s, h = 1700 * s, x0 = 540 - w / 2, y0 = 980 - h / 2;
-    return page(sf.faces.map((f) => put(f, q)), (_one, uid, pic) => pic ? <g><Cloth uid={uid} /><Medallions u={u} dark={dark} /><defs>{clip(`${uid}q`, [x0, y0, w, h])}</defs><g clipPath={`url(#${uid}q)`}><g transform={`translate(${f1(q.tx)} ${f1(q.ty)}) scale(${q.s.toFixed(4)})`}>{pic(frame, "f")}</g></g><path d={along([[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]], true, 20, 7)} {...none} stroke={RED} strokeWidth={9} /></g> : null);
+    return page(sf.faces.map((f) => put(f, q)), (_one, uid, pic) => pic ? <g><Cloth uid={uid} air={air.air} /><Medallions u={u} dark={dark} /><defs>{clip(`${uid}q`, [x0, y0, w, h])}</defs><g clipPath={`url(#${uid}q)`}><g transform={`translate(${f1(q.tx)} ${f1(q.ty)}) scale(${q.s.toFixed(4)})`}>{pic(frame, "f")}</g></g><path d={along([[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]], true, 20, 7)} {...none} stroke={RED} strokeWidth={9} /></g> : null);
   }
   // ── what counts gets a patch of its own
   if (p.lay === "patch") {
     const box: Box = [110, 330, 860, 1180], q = into(span(a, b), box, 1.3);
-    return page(sf.faces.map((f) => put(f, q)), (_one, uid, pic) => pic ? <g><Cloth uid={uid} /><Echo x={540} y={920} a={462} b={622} grow={grow} dark={dark} n={3} step={40} /><defs>{clip(`${uid}p`, box)}</defs><g clipPath={`url(#${uid}p)`}><g transform={`translate(${f1(q.tx)} ${f1(q.ty)}) scale(${q.s.toFixed(4)})`}>{pic(frame, "f")}</g></g><path d={along([[box[0], box[1]], [box[0] + box[2], box[1]], [box[0] + box[2], box[1] + box[3]], [box[0], box[1] + box[3]]], true, 22, 8)} {...none} stroke={RED} strokeWidth={10} />{[[110, 330], [970, 330], [110, 1510], [970, 1510]].map(([x, y]) => <path key={`${x}${y}`} d={`M${x - 16} ${y - 16}l32 32M${x + 16} ${y - 16}l-32 32`} {...none} stroke={INK} strokeWidth={8} />)}</g> : null);
+    return page(sf.faces.map((f) => put(f, q)), (_one, uid, pic) => pic ? <g><Cloth uid={uid} air={air.air} /><Echo x={540} y={920} a={462} b={622} grow={grow} dark={dark} n={3} step={40} /><defs>{clip(`${uid}p`, box)}</defs><g clipPath={`url(#${uid}p)`}><g transform={`translate(${f1(q.tx)} ${f1(q.ty)}) scale(${q.s.toFixed(4)})`}>{pic(frame, "f")}</g></g><path d={along([[box[0], box[1]], [box[0] + box[2], box[1]], [box[0] + box[2], box[1] + box[3]], [box[0], box[1] + box[3]]], true, 22, 8)} {...none} stroke={RED} strokeWidth={10} />{[[110, 330], [970, 330], [110, 1510], [970, 1510]].map(([x, y]) => <path key={`${x}${y}`} d={`M${x - 16} ${y - 16}l32 32M${x + 16} ${y - 16}l-32 32`} {...none} stroke={INK} strokeWidth={8} />)}</g> : null);
   }
   return field(BASE);
 };

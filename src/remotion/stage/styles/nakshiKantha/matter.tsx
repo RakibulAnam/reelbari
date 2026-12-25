@@ -8,7 +8,8 @@ import { fromMetres } from "../../room";
 import type { MatterProps } from "../common";
 import { driftAt, matter as plain } from "../matter";
 import { sewShape } from "./sew";
-import { GOLD, INDIGO, INK, RED, along, threadOf } from "./thread";
+import { GOLD, INDIGO, INK, RED, Row, along, threadOf } from "./thread";
+import { Page } from "./world";
 
 /**
  * Water on a quilt is rows of long stitches that lie along the wave, dark and pale by turns, with curls along its top. A flood comes
@@ -51,7 +52,19 @@ const FISH = "M-46 0C-20 -34 34 -30 52 0C34 30 -20 34 -46 0ZM-40 0L-78 -26L-66 0
 const lined = (n: React.ReactNode): React.ReactNode => {
   if (Array.isArray(n)) return n.map((q, i) => { const o = lined(q); return React.isValidElement(o) && o.key === null ? React.cloneElement(o, { key: i }) : o; });
   if (!React.isValidElement(n)) return n; const el = n as React.ReactElement<Record<string, unknown> & { children?: React.ReactNode }>, p = el.props; if (el.type === "g" || el.type === React.Fragment) return React.cloneElement(el, {}, lined(p.children));
+  // (light that fades is paint: the deep has its own rows of light thread, `deep`)
+  if (el.type === "defs" || String(p.fill).startsWith("url(")) return null;
   if (el.type !== "path" || typeof p.fill !== "string" || !p.fill.startsWith("#") || p.stroke || (typeof p.opacity === "number" && p.opacity < 0.4) || String(p.d ?? "").split("M").length > 14) return el; return React.cloneElement(el, { stroke: INK, strokeWidth: 4.5, strokeLinejoin: "round", strokeLinecap: "round", strokeDasharray: "17 5" });
+};
+
+/** where there is no sky: under water row upon row of blue thread, darker the deeper; in space the dark cloth with its stars. One drawing, the same in every frame */
+const DEEP = ["#5fa5b8", "#3f86a6", "#316a94", "#2a4f7c"]; let sea: React.ReactElement | undefined;
+export const deep = (kind: string, uid: string): React.ReactNode | null => {
+  if (kind === "vacuum") return <Page uid={`${uid}sp`} dark={1} sun={0} cloud={0} outdoor />;
+  if (kind !== "water") return null; if (sea) return sea;
+  const light = new Row(), low = new Row(); for (let r = 0, y = 10; y < H; y += 24, r++) for (let x = -40 + (r % 2) * 34; x < W; x += 68) { const j = Math.sin(r * 12.9 + x * 0.71) * 0.5 + 0.5, k = Math.round(6 * Math.sin(x / 120 + r * 0.6)); (j < 0.55 ? light : low).add(Math.round(x), y + k, Math.round(x + 34 + j * 12), y + Math.round(6 * Math.sin((x + 40) / 120 + r * 0.6))); }
+  const beam = [0, 1, 2].map((i) => Array.from({ length: 13 }, (_, j) => { const x = 210 + i * 330 - j * 26, y = 30 + j * 78 + i * 22; return `M${x} ${y}l-13 38M${x + 46} ${y + 30}l-13 38`; }).join("")).join("");
+  return (sea = <g>{DEEP.map((c, i) => <path key={i} d={`M-20 ${i * 480 - 20}${Array.from({ length: 12 }, (_, j) => `q45 ${j % 2 ? 26 : -26} 90 0`).join("")}V${H + 20}H-20Z`} fill={c} />)}<path d={light.d} {...none} stroke="#a9cdd2" strokeWidth={5} opacity={0.55} /><path d={low.d} {...none} stroke="#223f6c" strokeWidth={5} opacity={0.6} /><path d={beam} {...none} stroke="#f3e6b4" strokeWidth={6} opacity={0.75} /></g>);
 };
 
 export const matter = (p: MatterProps): React.ReactNode | null => {

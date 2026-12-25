@@ -32,9 +32,9 @@ export const Outline: React.FC<{ under: string; d: string; w: number; color?: st
 export type Depth = "far" | "mid" | "near";
 /** how the needlework is done at each distance: far things in thin pale thread, near ones thick and full */
 const HAND: Record<Depth, { gap: number; len: number; rest: number; w: number; soft: number; line: number; ink: string }> = {
-  far: { gap: 11, len: 26, rest: 9, w: 6, soft: 0.42, line: 3, ink: "#b98a83" },
-  mid: { gap: 10, len: 26, rest: 6, w: 7, soft: 0.2, line: 3.6, ink: FAR_INK },
-  near: { gap: 8.6, len: 23, rest: 4, w: 7.4, soft: 0.04, line: 4.6, ink: INK },
+  far: { gap: 11, len: 26, rest: 9, w: 6, soft: 0.16, line: 3, ink: "#7a4a58" },
+  mid: { gap: 10, len: 26, rest: 6, w: 7, soft: 0.07, line: 3.6, ink: FAR_INK },
+  near: { gap: 8.6, len: 23, rest: 4, w: 7.4, soft: 0, line: 4.6, ink: INK },
 };
 const NAMED: Record<string, string> = { white: "#ffffff", black: "#000000", red: "#d0342c", gold: "#e3ac3a", yellow: "#f2c53d", gray: "#888888", grey: "#888888" };
 const hexOf = (c: unknown): string | null => { if (typeof c !== "string") return null; const q = NAMED[c.toLowerCase()] ?? c; const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?/.exec(q); if (m) return m[4] !== undefined && Number(m[4]) < 0.3 ? null : `#${[m[1], m[2], m[3]].map((v) => Math.round(Number(v)).toString(16).padStart(2, "0")).join("")}`; const p = parse(q); return p ? `#${p.map((v) => v.toString(16).padStart(2, "0")).join("")}` : null; };
@@ -81,15 +81,15 @@ export function sewShape(tag: string, p: Record<string, unknown>, depth: Depth, 
   if (op < 0.6 && fill) fill = hexMix(fill, night ? "#2a3768" : CLOTH, 0.4);
   const out: React.ReactNode[] = [], rule = p.fillRule === "evenodd" ? ("evenodd" as const) : undefined;
   if (fill) {
-    const big = W * Ht > 200000 && least > 260; if (big && !night) { const [, sat, lig] = hsl(parse(fill)!); if (sat < 0.12 && lig > 0.25 && lig < 0.86) fill = hexMix(fill, "#dcae84", 0.42); }
-    const soft = Math.min(0.62, H.soft + (big ? 0.42 : 0)), t = threadOf(fill, soft);
+    const big = W * Ht > 200000 && least > 260; if (big && !night) { const c = parse(fill)!, [, , lig] = hsl(c); if (Math.max(...c) - Math.min(...c) < 62 && lig > 0.25 && fill !== "#fffaf0") fill = hexMix(fill, dyeOf(fill, lig), lig > 0.7 ? 0.82 : 0.66); }
+    const soft = H.soft + (big ? 0.06 : 0), t = threadOf(fill, soft);
     if (least < 11) out.push(<path key="f" d={d} fill={t.tints[0]} fillRule={rule} />);
     else {
       const g = grainFor(box, fill, W, Ht), fine = least < 26 ? 0.62 : least < 54 ? 0.8 : 1;
       // a whole wall is a patch of cloth, quilted down with a few rows of running stitch; everything smaller is filled with thread
-      const st = big ? sew(rows, g, { gap: 21 / s, len: 27 / s, rest: 17 / s, seed: 5 }) : sew(rows, g, { gap: (H.gap * fine) / s, len: (H.len * fine) / s, rest: (H.rest * fine) / s, seed: Math.round(box.w * 3 + box.h) });
+      const st = big ? sew(rows, g, { gap: 28 / s, len: 34 / s, rest: 22 / s, seed: 5 }) : sew(rows, g, { gap: (H.gap * fine) / s, len: (H.len * fine) / s, rest: (H.rest * fine) / s, seed: Math.round(box.w * 3 + box.h) });
       out.push(<path key="f" d={d} fill={big ? hexMix(t.tints[0], t.tints[1], 0.35) : depth === "far" ? hexMix(t.base, t.tints[1], 0.62) : depth === "mid" ? hexMix(t.base, t.tints[0], 0.35) : t.base} fillRule={rule} />);
-      if (big) out.push(<g key="q" {...none} strokeWidth={5 / s}><path d={st.join("")} stroke={t.base} opacity={0.5} transform={`translate(${n2(1 / s)} ${n2(2.4 / s)})`} /><path d={st.join("")} stroke={t.tints[1]} /></g>);
+      if (big) out.push(<path key="q" d={st.join("")} {...none} stroke={t.tints[1]} strokeWidth={5 / s} />);
       else out.push(<Threads key="t" st={st} t={t} w={(H.w * fine) / s} plain={depth !== "near"} dull />);
     }
   }
@@ -110,6 +110,9 @@ export function sewShape(tag: string, p: Record<string, unknown>, depth: Depth, 
   const thin = op < 0.98 && op >= 0.6 ? op : undefined;
   return keep(key, G || thin !== undefined ? <g transform={G} opacity={thin}>{out}</g> : <React.Fragment>{out}</React.Fragment>);
 }
+/** nobody quilts with plaster and concrete: a big pale or grey surface is a length of dyed cloth, always the same one for the same colour */
+const LIGHT_DYE = ["#e2ad48", "#d9866a", "#93b56c", "#74aeb2"], DEEP_DYE = ["#b95a44", "#4f7796", "#bf8436", "#5f8f63"];
+export const dyeOf = (fill: string, light: number): string => { const c = parse(fill)!, q = jog(c[0], c[1], c[2] + 3); return (light > 0.6 ? LIGHT_DYE : DEEP_DYE)[Math.floor(q * 3.999)]; };
 const ellipse = (x: number, y: number, a: number, b: number): P2[] => Array.from({ length: 40 }, (_, i) => { const q = (i / 40) * Math.PI * 2 - 1.57; return [x + Math.cos(q) * a, y + Math.sin(q) * b]; });
 /** a line moved sideways */
 export const shifted = (l: readonly P2[], by: number): P2[] => (Math.abs(by) < 0.01 ? [...l] : l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1; return [p[0] - (dy / m) * by, p[1] + (dx / m) * by]; }));

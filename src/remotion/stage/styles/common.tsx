@@ -119,6 +119,10 @@ export type ArtStyle = {
   draws?: { medium?: MediumKind[]; surface?: WorldSurface["kind"][]; force?: Force["kind"][] };
   /** water, waves, fire, dust in the style's own hand, one layer at a time; null: nothing here. `to` puts a room point on the picture */
   matter?: (p: MatterProps) => React.ReactNode | null;
+  /** the lamps of the place are out, in the style's own hand; absent: the shared Blackout (stage/blackout.tsx) */
+  dipped?: React.FC<{ k: number; glows: { x: number; y: number; r: number; color: string; beam?: 1 | -1 }[]; frame: number; uid: string }>;
+  /** the water or the dark that is behind everything where there is no sky, in the style's own hand; null: the shared one (styles/matter.tsx surround) */
+  deep?: (kind: string, uid: string) => React.ReactNode | null;
   /** how his people act (manner/<id>.ts) */
   manner?: Manner;
   /** which solver the camera uses; check:direction tests that it equals the profile's */

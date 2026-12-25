@@ -10,6 +10,9 @@ import { sewn } from "./sew";
  * and frame.
  */
 type P = { x: number; y: number };
+const DYES = ["#a8483c", "#3f5f8c", "#c08a34", "#4c7f58", "#8a4468", "#3d7f86", "#b86a3c"];
+/** a steady number for a sort of person: body and clothes */
+const kindOf = (body: BodyType, o: Outfit): number => { let h = 5; for (const c of `${body}${o.top}${o.bottom}${o.head}${o.extra}`) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; };
 const f1 = (n: number) => n.toFixed(1), at = (p: P) => `${f1(p.x)} ${f1(p.y)}`;
 /** a limb as a patch: a band round its bones */
 function band(pts: P[], w: number): string { const n = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: (-dy / l) * w * 0.5, y: (dx / l) * w * 0.5 }; }), up = pts.map((p, i) => ({ x: p.x + n[i].x, y: p.y + n[i].y })), dn = pts.map((p, i) => ({ x: p.x - n[i].x, y: p.y - n[i].y })).reverse(); return `M${up.map(at).join("L")}L${dn.map(at).join("L")}Z`; }
@@ -18,8 +21,8 @@ function draw(body: BodyType, o: Outfit, pose: Pose, frame: number, back: boolea
   const s = skeleton(body, pose, frame), B = BODY[body] ?? BODY.slim, H = B.h, r = s.r * 1.42, cx = s.head.x, hy = s.head.y - s.r * 0.2, ny = s.sy + 0.02 * H, sw = s.sw * 1.12, hw = s.hw * 1.25, out: React.ReactNode[] = [];
   const dress = o.top === "sari" || o.top === "robe", long = dress || o.bottom === "lungi" || o.bottom === "skirt", tunic = o.top === "panjabi" || o.top === "kameez" || o.top === "frock", edge = EDGE_POSES.has(pose);
   const top = ghost ? "#cdd6ea" : "var(--top)", bot = "var(--bot)", skin = ghost ? "#e4e9f4" : "var(--skin)", acc = "var(--acc)", hair = o.head === "bald" || body === "elder" ? "#ddd5c6" : "var(--hair)";
-  /** they are the cloth's own people: paler than whoever the story is about */
-  const pale = (f: string) => (f.startsWith("var(") ? `color-mix(in srgb, ${f} ${/skin|hair/.test(f) ? 78 : 50}%, #efe3c6)` : f);
+  /** they are the cloth's own people, sewn with what is left in the basket: a few dyes, deeper and quieter than those of whoever the story is about. The colour of each still shines through */
+  const own = kindOf(body, o), pale = (f: string) => (!f.startsWith("var(") ? f : /hair/.test(f) ? f : /skin/.test(f) ? `color-mix(in srgb, ${f} 62%, #b5784c)` : `color-mix(in srgb, ${f} 34%, ${DYES[(own + (/top/.test(f) ? 0 : /bot/.test(f) ? 3 : 1)) % DYES.length]})`);
   const put = (k: string, d: string, fill: string, line = true) => out.push(<path key={k} d={d} fill={pale(fill)} stroke={line ? "#8a4a52" : "none"} strokeWidth={1.2} />);
   if (o.head === "long" && !ghost) put("lh", `M${f1(cx - r)} ${f1(hy)}H${f1(cx + r)}L${f1(cx + r * 1.05)} ${f1(ny + 0.11 * H)}H${f1(cx - r * 1.05)}Z`, hair);
   if (!ghost) {
@@ -42,6 +45,6 @@ function draw(body: BodyType, o: Outfit, pose: Pose, frame: number, back: boolea
   return out;
 }
 export const Card: React.FC<{ body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }> = ({ body, outfit, pose, frame, back, ghost }) => {
-  const s = skeleton(body, pose, frame), r = s.r * 1.42, x = s.head.x, y = s.head.y - s.r * 0.2 + r * 0.12, e = r * 0.38, glad = /cheer/.test(pose), scared = pose === "panic" || ghost;
-  return <g>{sewn(draw(body, outfit, pose, frame, back, ghost), { depth: "near", k: 3 })}{back ? null : <g data-sewn="1" fill="none" stroke={INK} strokeLinecap="round" strokeWidth={2.4}><path d={`M${f1(x - e)} ${f1(y - 0.8)}v1.6M${f1(x + e)} ${f1(y - 0.8)}v1.6`} />{scared ? <path d={`M${f1(x)} ${f1(y + r * 0.4)}v2.4`} strokeWidth={3} /> : <path d={glad ? `M${f1(x - r * 0.34)} ${f1(y + r * 0.3)}q${f1(r * 0.34)} ${f1(r * 0.5)} ${f1(r * 0.68)} 0` : `M${f1(x - r * 0.24)} ${f1(y + r * 0.42)}q${f1(r * 0.24)} ${f1(r * 0.18)} ${f1(r * 0.48)} 0`} stroke="#7a1f2c" strokeWidth={1.8} />}</g>}</g>;
+  const s = skeleton(body, pose, frame), r = s.r * 1.42, x = s.head.x, y = s.head.y - s.r * 0.2 + r * 0.12, e = r * 0.38, glad = /cheer/.test(pose), way = kindOf(body, outfit) % 4, scared = pose === "panic" || ghost;
+  return <g>{sewn(draw(body, outfit, pose, frame, back, ghost), { depth: "near", k: 3 })}{back ? null : <g data-sewn="1" fill="none" stroke={INK} strokeLinecap="round" strokeWidth={2.4}><path d={`M${f1(x - e)} ${f1(y - 0.8)}v1.6M${f1(x + e)} ${f1(y - 0.8)}v1.6`} />{scared ? <path d={`M${f1(x)} ${f1(y + r * 0.4)}v2.4`} strokeWidth={3} /> : <path d={glad ? `M${f1(x - r * 0.34)} ${f1(y + r * 0.3)}q${f1(r * 0.34)} ${f1(r * 0.5)} ${f1(r * 0.68)} 0` : `M${f1(x - r * 0.24)} ${f1(y + r * 0.42)}${way === 0 ? `h${f1(r * 0.4)}` : way === 1 ? `q${f1(r * 0.24)} ${f1(-r * 0.14)} ${f1(r * 0.48)} 0` : way === 2 ? `m${f1(r * 0.2)} 0h.1` : `q${f1(r * 0.24)} ${f1(r * 0.18)} ${f1(r * 0.48)} 0`}`} stroke="#7a1f2c" strokeWidth={!glad && way === 2 ? 3.4 : 1.8} />}</g>}</g>;
 };

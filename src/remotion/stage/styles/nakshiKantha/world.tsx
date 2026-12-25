@@ -1,10 +1,12 @@
 import React from "react";
 import type { Ctx } from "../../../place/parts/kit";
+import { placeLight, type PlaceLight } from "../../../place/light";
 import type { PartUse } from "../../../place/types";
 import type { P2 } from "../../../recipe";
 import { FLOOR, H, W } from "../../catalog";
 import { num, type Paint } from "../../restyle";
 import { rand } from "../../seed";
+import type { ShotFrame } from "../../shotframe";
 import type { PlaceHand } from "../common";
 import { Outline, Threads, needle, sewShape, sewn, type Depth } from "./sew";
 import { CLOTH, FAR_INK, GOLD, INDIGO, INK, MAGENTA, RED, Row, along, flatten, hexMix, jog, sew, threadOf } from "./thread";
@@ -38,24 +40,34 @@ function clothTile(id: string, cloth: string, thread: string): React.ReactElemen
   if (cloths.size > 60) cloths.clear(); cloths.set(k, el); return el;
 }
 const X0 = -340, Y0 = -340, X1 = W + 340, Y1 = H + 340;
-type Air = { cloth: string; thread: string };
+export type Air = { cloth: string; thread: string };
 /** the cloth and its thread for an hour and a sky */
 function airOf(dark: number, sun: number, cloud: number, outdoor: boolean): Air {
-  if (dark > 0.55) return outdoor ? { cloth: "#2b3a70", thread: "#5a6ca8" } : { cloth: "#c9bfc4", thread: "#ece4dc" };
-  if (!outdoor) return { cloth: CLOTH, thread: "#fffaf0" };
-  if (cloud >= 0.6) return { cloth: "#cfd2cc", thread: "#f1f0ea" };
-  if (sun < 0.5) return { cloth: "#f0c9a4", thread: "#fbe8cd" };
-  return { cloth: "#efe3c6", thread: "#fffaf0" };
+  if (dark > 0.55) return outdoor ? { cloth: "#2b3a70", thread: "#5a6ca8" } : { cloth: "#6d6f9c", thread: "#a9abd0" };
+  if (!outdoor) return { cloth: "#e6b85c", thread: "#fbe6b0" };
+  if (cloud >= 0.6) return { cloth: "#9db3bd", thread: "#dfe6e4" };
+  if (sun < 0.5) return { cloth: "#e99a5c", thread: "#fbd9a0" };
+  return { cloth: "#86bcc2", thread: "#e9efe0" };
+}
+/** a low sun behind a few clouds is still a low sun */
+const cloudOf = (L: PlaceLight) => (L.day.sun < 0.5 && L.wx.cloud < 0.9 && !(L.wx.grey > 0.3) ? Math.min(L.wx.cloud, 0.55) : L.wx.cloud), DAWN: Air = { cloth: "#f0c05e", thread: "#fff0c4" }, dawnNow = (dark: number, sun: number, cloud: number, outdoor: boolean, dawn?: boolean) => !!dawn && outdoor && dark <= 0.55 && cloud < 0.6 && sun < 0.5;
+/** the cloth of a frame and whether it is night in it */
+export function airAt(sf: ShotFrame): { air: Air; night: boolean } {
+  const { pl } = sf, p = sf.p2.place, w = (pl.shot as { weather?: string }).weather;
+  if (!p) { const dark = pl.dark ? 1 : 0, sun = pl.dark ? 0 : pl.plan.light === "evening" ? 0.3 : 1; return { air: airOf(dark, sun, 0.25, pl.plan.place === "outdoor"), night: pl.dark }; }
+  const L = placeLight(w && /^(?:rain|storm|fog|snow|overcast)$/.test(w) ? { ...p, mods: { ...p.mods, weather: w as typeof p.mods.weather } } : p, pl.timeOfDay, w ? pl.weatherIntensity : undefined), cloud = cloudOf(L);
+  return { air: dawnNow(L.dark, L.day.sun, cloud, p.outdoor, L.day.hour < 12) ? DAWN : airOf(L.dark, L.day.sun, cloud, p.outdoor), night: L.dark > 0.55 };
 }
 export const Page: React.FC<{ uid: string; dark: number; sun: number; cloud: number; outdoor: boolean; dawn?: boolean }> = ({ uid, dark, sun, cloud, outdoor, dawn }) => {
-  const a = dawn && outdoor && dark <= 0.55 && cloud < 0.6 && sun < 0.5 ? { cloth: "#f7e0a8", thread: "#fff3d2" } : airOf(dark, sun, cloud, outdoor), id = `${uid}cloth`; last = a;
+  const a = dawnNow(dark, sun, cloud, outdoor, dawn) ? DAWN : airOf(dark, sun, cloud, outdoor), id = `${uid}cloth`;
   return <g><defs>{clothTile(id, a.cloth, a.thread)}</defs><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill={`url(#${id})`} />{outdoor ? <><SkyRows kind={dark > 0.55 ? "night" : cloud >= 0.6 ? "grey" : sun < 0.5 ? (dawn ? "dawn" : "dusk") : "day"} /><Motifs kind={dark > 0.55 ? "night" : cloud >= 0.6 ? "grey" : sun < 0.5 ? "dusk" : "day"} /></> : null}</g>;
 };
-/** the bare cloth of the hour and nothing on it: where a page has no picture (page.tsx). It is the cloth the picture was sewn on last */
-let last: Air = { cloth: "#efe3c6", thread: "#fffaf0" };
-export const Cloth: React.FC<{ uid: string }> = ({ uid }) => <g><defs>{clothTile(`${uid}pg`, last.cloth, last.thread)}</defs><rect width={W} height={H} fill={`url(#${uid}pg)`} /></g>;
+/** bare cloth is undyed, whatever colour the sky or the wall of the picture has; only the night dyes it */
+const bareOf = (a: Air): [string, string] => (/^#(?:2b3a70|6d6f9c)$/.test(a.cloth) ? [a.cloth, a.thread] : [CLOTH, "#fffaf0"]);
+/** the bare cloth of the hour and nothing on it: where a page has no picture (page.tsx). Told by the frame itself: the cloth of the picture sewn last would be another one on a phone that begins in the middle */
+export const Cloth: React.FC<{ uid: string; air: Air }> = ({ uid, air }) => <g><defs>{clothTile(`${uid}pg`, ...bareOf(air))}</defs><rect width={W} height={H} fill={`url(#${uid}pg)`} /></g>;
 /** the sky's own colour: rows of blue (or rose, or grey) running stitch between the cream ones, closer together higher up */
-const SKY = { day: ["#8fbccb", "#a9cdd2"], dusk: ["#e08a62", "#d9718a"], dawn: ["#e9a83f", "#e98f7a"], grey: ["#8b9aa8", "#a3adb4"], night: ["#7d8fd0", "#46589a"] } as const;
+const SKY = { day: ["#4f8fae", "#c8dfdc"], dusk: ["#cf5a44", "#f3c05c"], dawn: ["#dd7a3a", "#fff0c4"], grey: ["#647d92", "#c3cfd2"], night: ["#7d8fd0", "#46589a"] } as const;
 const skies = new Map<string, React.ReactElement>();
 const SkyRows: React.FC<{ kind: keyof typeof SKY }> = ({ kind }) => {
   let el = skies.get(kind); if (!el) {
@@ -107,7 +119,7 @@ const birds = (u: PartUse, c: Ctx) => { const x = ((u.x + c.frame * 1.3) % (W + 
  * What fills the sky of a real kantha: paislies, lotuses, small birds and sprigs, sewn in thread a little stronger than
  * the cloth so that people, clouds and words stay in front. One drawing for each kind of sky, the same in every frame.
  */
-const TONES = { day: ["#d98f78", "#d9ab4c", "#7fa886"], dusk: ["#c95f58", "#d98a35", "#9a6a8c"], grey: ["#a5848c", "#a89c78", "#7f98a0"], night: ["#7f8fd6", "#b9a868", "#6fa0a8"] } as const;
+const TONES = { day: ["#c94f42", "#f3cf62", "#2f7f73"], dusk: ["#a8323c", "#f6d06a", "#7a3f7a"], grey: ["#7d4f66", "#dfd3a4", "#4f6f86"], night: ["#7f8fd6", "#b9a868", "#6fa0a8"] } as const;
 const oval = (x: number, y: number, a: number, b: number, rot: number): P2[] => ring(0, 0, 1, 22).map(([u, v]) => { const c = Math.cos(rot), s = Math.sin(rot); return [x + u * a * c - v * b * s, y + u * a * s + v * b * c]; });
 const kalka = (x: number, y: number, k: number, f: 1 | -1): string[] => { const d = (q: number) => flatten(`M0 ${78 * q}C${-62 * q} ${74 * q} ${-66 * q} ${-6 * q} ${-18 * q} ${-44 * q}C${6 * q} ${-64 * q} ${44 * q} ${-66 * q} ${46 * q} ${-98 * q}C${74 * q} ${-52 * q} ${66 * q} ${72 * q} 0 ${78 * q}Z`, 5).map((p) => along(p.line.map(([u, v]) => [x + u * k * f, y + v * k] as P2), true, 13, 6)).join(""); return [d(1) + d(0.42), spokes(x, y + 18 * k, 30 * k, 44 * k, 9), d(0.72)]; };
 const lotus = (x: number, y: number, k: number): string[] => { const pet = (n: number, r: number, a: number, b: number, off: number) => Array.from({ length: n }, (_, i) => { const q = ((i + off) / n) * Math.PI * 2; return along(oval(x + Math.cos(q) * r * k, y + Math.sin(q) * r * k, a * k, b * k, q), true, 12, 5); }).join(""); return [pet(8, 54, 27, 15, 0), pet(8, 84, 15, 8, 0.5) + spokes(x, y, 4 * k, 15 * k, 8), pet(1, 0, 22, 22, 0)]; };
@@ -145,12 +157,12 @@ const BAND = 176;
  * it, and there lies one bold band, sewn close, with a row of flowers: things stand on it as on a shelf, and what is farther off stands higher.
  */
 function land(o: Land, h: number, more?: React.ReactNode, border = true, wave = 0): React.ReactNode {
-  const n = hour.night, col = n ? hexMix(o.color, "#232f5e", 0.5) : hexMix(o.color, CLOTH, o.full ? 0 : 0.3), top0 = o.full ? 0 : BAND, key = `${col}|${o.second}|${h}|${wave}|${o.gap}|${border}`; let base = lands.get(key);
+  const n = hour.night, col = n ? hexMix(o.color, "#232f5e", 0.5) : hexMix(o.color, CLOTH, 0), top0 = o.full ? 0 : BAND, key = `${col}|${o.second}|${h}|${wave}|${o.gap}|${border}`; let base = lands.get(key);
   if (!base) {
     const t = threadOf(col), x0 = X0 - 200, x1 = X1 + 200, top = wave ? (x: number) => Math.sin(x / 90) * wave : () => 0, a = furrows(top, X0 - 440, X1 - 640, Math.min(h + 60 - top0, 620), o.gap ?? 14, o.len ?? 42, 7, 17), soft = { ...t, base: hexMix(t.base, t.tints[0], 0.45) };
     let far = "", dots = ""; if (!o.full) for (let r = 0; r < 4; r++) { const y = 26 + r * 40; for (let x = X0 - 440 + jog(r, 5) * 60; x < X1 - 600; x += 74 - r * 8) { const j = jog(r, x | 0, 9); far += `M${f1(x)} ${f1(y + (j - 0.5) * 6)}l${f1(30 + j * 8)} 0`; if (j > 0.82) dots += `M${f1(x + 52)} ${f1(y + 3)}l-7 -13M${f1(x + 52)} ${f1(y + 3)}v-16M${f1(x + 52)} ${f1(y + 3)}l7 -13`; } }
     const edge: P2[] = Array.from({ length: 40 }, (_, i) => [X0 - 540 + i * 50, Math.sin(i * 1.3) * 2]);
-    base = <g>{far ? <g {...none} strokeWidth={6}><path d={far} stroke={t.tints[0]} /><path d={dots} stroke={t.tints[2]} /></g> : null}<g transform={`translate(0 ${top0})`}><rect x={x0 - 540} y={0} width={x1 - x0} height={h + 420} fill={soft.base} /><Threads st={a} t={soft} w={9} plain /><Outline under="M-900 1H1100" d={along(edge, false, 24, 4)} w={6} color={n ? "#141b3c" : INK} />
+    base = <g>{o.full ? null : <rect x={x0 - 540} y={0} width={x1 - x0} height={BAND + 4} fill={hexMix(t.tints[0], n ? "#2b3a70" : "#f6e2a8", n ? 0.3 : 0.28)} />}{far ? <g {...none} strokeWidth={6}><path d={far} stroke={t.tints[0]} /><path d={dots} stroke={t.tints[2]} /></g> : null}<g transform={`translate(0 ${top0})`}><rect x={x0 - 540} y={0} width={x1 - x0} height={h + 420} fill={soft.base} /><Threads st={a} t={soft} w={9} plain /><Outline under="M-900 1H1100" d={along(edge, false, 24, 4)} w={6} color={n ? "#141b3c" : INK} />
       {border ? <g transform="translate(0 330)"><g {...none} strokeWidth={7}><path d={chevrons(-840, 840, -62, 26, 7)} stroke={n || /^#[c-f]/.test(o.color) ? RED : GOLD} /></g>{[...Array(11)].map((_, i) => <Star key={i} x={(i - 5) * 143} y={3} r={36} a={n ? "#a9b6e6" : "#fffaf0"} b={RED} />)}</g> : null}</g></g>; if (lands.size > 24) lands.clear(); lands.set(key, base);
   }
   return <g>{base}{more}</g>;
@@ -164,22 +176,22 @@ function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
   const h = num(u.o?.h, 760), leaf: [string, string] = hour.night ? ["#4f7a5a", "#2f5548"] : ["#6fa04c", "#2f6d49"];
   const wet = c.L.wx.wet > 0.3 ? <g>{[0, 1, 2].map((i) => <g key={i} transform={`translate(${f1((R(u, `qx${i}`) - 0.5) * 860)} ${140 + i * 130})`}>{sewShape("ellipse", { cx: 0, cy: 0, rx: 92 + i * 22, ry: 19 + i * 5, fill: "#8fb6c4", stroke: INDIGO, strokeWidth: 4 }, "near", 1)}</g>)}</g> : null;
   switch (id) {
-    case "ground_grass": return land({ color: "#86a552" }, h, <>{tuft(u, 13, leaf)}{wet}</>);
-    case "ground_paddy": case "ground_mustard": { const y = id === "ground_mustard" || c.mods.season === "hemonto"; return land({ color: y ? "#dcae45" : "#7da552" }, h, <>{[...Array(5)].map((_, r) => { const yy = 54 + r * r * 13 + r * 34, s = 0.7 + yy / 400; let d = "", e = ""; for (let i = 0; i <= 15 / s; i++) { const x = -590 + i * 78 * s + (r % 2) * 32; d += `M${f1(x)} ${f1(yy)}v${f1(-38 * s)}M${f1(x)} ${f1(yy)}l${f1(-13 * s)} ${f1(-27 * s)}M${f1(x)} ${f1(yy)}l${f1(13 * s)} ${f1(-27 * s)}`; e += `M${f1(x)} ${f1(yy - 45 * s)}v-4M${f1(x - 15 * s)} ${f1(yy - 32 * s)}v-3M${f1(x + 15 * s)} ${f1(yy - 32 * s)}v-3`; } return <g key={r} {...none} strokeWidth={5.6}><path d={d} stroke={y ? "#7c7a2e" : leaf[1]} /><path d={e} stroke={y ? "#f7d64a" : "#e2d27a"} strokeWidth={8} /></g>; })}{wet}</>); }
-    case "ground_mud_path": return land({ color: "#cf9f64" }, h, <>{tuft(u, 9, leaf)}{wet}</>);
-    case "ground_road": return land({ color: "#8a6a78" }, h, <>{row("road", GOLD)}{wet}</>);
-    case "ground_sand": return land({ color: "#e0bf80" }, h, <>{tuft(u, 4, ["#b98d45", "#c79a55"])}{num(u.o?.surf) ? <g>{sewShape("rect", { x: -900, y: 0, width: 1800, height: 92, fill: WATER }, "near", 1)}{ripples(u, c, 96)}</g> : null}{wet}</>);
+    case "ground_grass": return land({ color: "#6d9c42" }, h, <>{tuft(u, 13, leaf)}{wet}</>);
+    case "ground_paddy": case "ground_mustard": { const y = id === "ground_mustard" || c.mods.season === "hemonto"; return land({ color: y ? "#dcae45" : "#639a45" }, h, <>{[...Array(5)].map((_, r) => { const yy = 54 + r * r * 13 + r * 34, s = 0.7 + yy / 400; let d = "", e = ""; for (let i = 0; i <= 15 / s; i++) { const x = -590 + i * 78 * s + (r % 2) * 32; d += `M${f1(x)} ${f1(yy)}v${f1(-38 * s)}M${f1(x)} ${f1(yy)}l${f1(-13 * s)} ${f1(-27 * s)}M${f1(x)} ${f1(yy)}l${f1(13 * s)} ${f1(-27 * s)}`; e += `M${f1(x)} ${f1(yy - 45 * s)}v-4M${f1(x - 15 * s)} ${f1(yy - 32 * s)}v-3M${f1(x + 15 * s)} ${f1(yy - 32 * s)}v-3`; } return <g key={r} {...none} strokeWidth={5.6}><path d={d} stroke={y ? "#7c7a2e" : leaf[1]} /><path d={e} stroke={y ? "#f7d64a" : "#e2d27a"} strokeWidth={8} /></g>; })}{wet}</>); }
+    case "ground_mud_path": return land({ color: "#c98540" }, h, <>{tuft(u, 9, leaf)}{wet}</>);
+    case "ground_road": return land({ color: "#5d5a86" }, h, <>{row("road", GOLD)}{wet}</>);
+    case "ground_sand": return land({ color: "#dba347" }, h, <>{tuft(u, 4, ["#b98d45", "#c79a55"])}{num(u.o?.surf) ? <g>{sewShape("rect", { x: -900, y: 0, width: 1800, height: 92, fill: WATER }, "near", 1)}{ripples(u, c, 96)}</g> : null}{wet}</>);
     case "ground_water": case "flood_water": { const sh = Math.max(0.05, Math.min(1, num(u.o?.shore, 1))), y = h * sh; return <g>{land({ color: hour.night ? "#3a5f95" : WATER, gap: 11.5, len: 34, full: true }, h, ripples(u, c, y), sh >= 1, 5)}{sh < 1 ? <g transform={`translate(0 ${f1(y)})`}>{land({ color: "#cf9f64", full: true }, h - y, tuft(u, 5, leaf), false)}</g> : null}</g>; }
     case "ground_brick": return land({ color: "#c9775a" }, h, <>{row("brick", "#7e3a2e")}{wet}</>);
-    case "ground_footpath": case "ground_roof": return land({ color: "#c3ae93" }, h, <>{row("brick", "#7d6656")}{wet}</>);
-    case "floor_tile": case "floor_mosaic": return land({ color: "#d9c3a4" }, h, row("tile", "#9c5b4c"));
+    case "ground_footpath": case "ground_roof": return land({ color: "#bd7a4c" }, h, <>{row("brick", "#7d6656")}{wet}</>);
+    case "floor_tile": case "floor_mosaic": return land({ color: "#b34a3c" }, h, row("tile", "#f6dca0"));
     case "void_grid": return land({ color: "#7a78b4" }, h, row("tile", "#e6e2f4"));
-    case "floor_wood": return land({ color: "#bd8450" }, h, row("board", "#6d3f28"));
-    case "floor_deck": return land({ color: "#b98352" }, h, row("board", "#6d3f28"));
+    case "floor_wood": return land({ color: "#a9633a" }, h, row("board", "#6d3f28"));
+    case "floor_deck": return land({ color: "#a9633a" }, h, row("board", "#6d3f28"));
     case "floor_red_cement": return land({ color: "#bf5a45" }, h);
     case "floor_carpet": return land({ color: RED }, h, row("tile", GOLD));
-    case "floor_clay": return land({ color: "#c99a66" }, h);
-    default: return land({ color: "#d3a566" }, h, <>{tuft(u, 5, leaf)}{wet}</>);
+    case "floor_clay": return land({ color: "#c07a42" }, h);
+    default: return land({ color: "#cf8f3e" }, h, <>{tuft(u, 5, leaf)}{wet}</>);
   }
 }
 
@@ -248,10 +260,30 @@ export function drawPart(id: string, u: PartUse, c: Ctx): React.ReactNode | unde
 const dye = (c: unknown) => (typeof c === "string" && c[0] === "#" ? hexMix(c, "#24305f", 0.42) : c);
 /** a lamp's own yellow stays bright; everything else is dyed with the night */
 const dyed = (depth: Depth) => (tag: string, p: Record<string, unknown>, k: number) => (/^#ff[c-f]/i.test(String(p.fill)) || num(p.opacity, 1) < 0.6 ? undefined : sewShape(tag, { ...p, fill: dye(p.fill), stroke: dye(p.stroke) }, depth, k, true));
+/**
+ * What people stand on high up (stage/holds.tsx: the roof, the ledge) comes as a box seen through a lens: a top and a side that run away. On a cloth it is a block
+ * set on the ground: its front only, up to where the feet are, with a border along its edge and rows of windows, each a flower in a frame.
+ */
+type Raw = React.ReactElement<{ d?: string; fill?: string; children?: React.ReactNode }>;
+const spotsOf = (d: string): P2[] => (d.match(/-?[\d.]+/g) ?? []).reduce<P2[]>((l, v, i) => { if (i % 2) l[l.length - 1][1] = +v; else l.push([+v, 0]); return l; }, []);
+function stacked(node: React.ReactNode): React.ReactNode {
+  const root = node as Raw, l = React.isValidElement(root) ? (React.Children.toArray(root.props.children) as Raw[]) : []; if (!l.length) return node; const by = new Map(l.map((q) => [String(q.key).replace(/^\.\$/, ""), q])), out: React.ReactNode[] = [], gone = new Set<string>();
+  for (const [k, q] of by) {
+    const id = k.slice(0, -1), top = by.get(`${id}t`), under = by.get(`${id}u`); if (!k.endsWith("f") || !top || !under || !q.props.d || !top.props.d) continue;
+    const F = spotsOf(q.props.d), T = spotsOf(top.props.d); if (F.length < 3 || T.length < 4) continue; for (const e of ["f", "s", "t", "u", "e"]) gone.add(id + e);
+    // (the top runs back from its front edge: the feet are a ninth of the way along it)
+    const y0 = Math.min(T[0][1], T[1][1]) * 0.8 + Math.min(T[2][1], T[3][1]) * 0.2, x0 = Math.max(-500, Math.min(...F.map((a) => a[0]))), x1 = Math.min(1580, Math.max(...F.map((a) => a[0]))), y1 = Math.min(2500, Math.max(...F.map((a) => a[1]))), left = Math.max(-500, Math.min(T[0][0], T[1][0])), right = Math.min(1580, Math.max(T[0][0], T[1][0]));
+    if (x1 - x0 < 30 || y1 - y0 < 40) continue; const col = hour.night ? "#7a4a5a" : "#b95a44", pane = hour.night ? "#e8c25a" : "#3f6f94"; let d = "";
+    out.push(<rect key={`${id}B`} x={x0} y={y0 + 56} width={x1 - x0} height={y1 - y0} fill={col} stroke={INK} strokeWidth={5} />, <rect key={`${id}C`} x={left} y={y0} width={right - left} height={58} fill={GOLD} stroke={INK} strokeWidth={5} />);
+    for (let x = left + 20, i = 0; x < right - 24; x += 40, i++) d += `M${f1(x)} ${f1(y0 + (i % 2 ? 42 : 16))}L${f1(x + 26)} ${f1(y0 + (i % 2 ? 16 : 42))}`; out.push(<path key={`${id}z`} data-sewn="1" d={d} fill="none" stroke={RED} strokeWidth={8} strokeLinecap="round" />);
+    const nx = Math.max(1, Math.min(6, Math.floor((x1 - x0) / 190))), step = (x1 - x0) / nx; for (let r = 0; r < 5 && y0 + 130 + r * 270 + 160 < y1; r++) for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * step, y = y0 + 130 + r * 270; if (x < -80 || x > W + 80 || y > H) continue; out.push(<rect key={`${id}w${r}.${i}`} x={x - 48} y={y} width={96} height={150} fill={(i + r) % 3 ? pane : "#2f7f73"} stroke="#f6dca0" strokeWidth={7} />); }
+  }
+  if (!gone.size) return node; return React.cloneElement(root, {}, [...out, ...l.filter((q) => !gone.has(String(q.key).replace(/^\.\$/, "")))]);
+}
 const HANDS: Record<string, Paint> = {};
 export const worldPaint = (depth: Depth): Paint => {
   const paint: Paint = (_t, p) => p;
-  paint.tree = (node, ctx) => sewn(node, { depth, k: 1, night: ctx.dark, own: ctx.dark ? dyed(depth) : undefined });
+  paint.tree = (node, ctx, key) => sewn(key === "holds" ? stacked(node) : node, { depth, k: 1, night: ctx.dark, own: ctx.dark ? dyed(depth) : undefined });
   return (HANDS[depth] ??= paint);
 };
 /** the world on a ride: bands of colour are land, the sky is the cloth, the vehicle is sewn like everything near */
@@ -266,7 +298,7 @@ const ride = needle("near", (tag, p, k) => {
 });
 
 export const place: PlaceHand = {
-  page: (_plan, L, o) => ((hour.night = L.dark > 0.55), <Page uid={o.uid} dark={L.dark} sun={L.day.sun} cloud={L.day.sun < 0.5 && L.wx.cloud < 0.9 && !(L.wx.grey > 0.3) ? Math.min(L.wx.cloud, 0.55) : L.wx.cloud} outdoor={o.outdoor} dawn={L.day.hour < 12} />),
+  page: (_plan, L, o) => ((hour.night = L.dark > 0.55), <Page uid={o.uid} dark={L.dark} sun={L.day.sun} cloud={cloudOf(L)} outdoor={o.outdoor} dawn={L.day.hour < 12} />),
   part: drawPart,
   piece: (kind, _frame, dark) => ((hour.night = !!dark), kind === "tree" ? <g transform="translate(190 60)">{trunk(420, 40, 0, "near")}{crown({ part: "", x: 0, y: 0, s: 1, v: 0.37 }, 0, -540, 222, 176, "near", "#6fa877", "#e9b13c")}</g> : undefined),
   paint: worldPaint,
