@@ -1,0 +1,115 @@
+{
+ "id": "p205-goruchor",
+ "lang": "bn",
+ "kind": [
+  "crime",
+  "village",
+  "comedy"
+ ],
+ "tags": [],
+ "style": "halftoneComic",
+ "text": "অমাবস্যার রাত। কালু চোর গোয়ালঘরে ঢুকল।\nঅন্ধকারে হাতড়ে গরুর দড়ি খুলল।\nগরু নড়ে না। কালু সামনে থেকে টানে, পিছন থেকে ঠেলে।\nগরু ঘুরে কালুর লুঙ্গি চিবাতে লাগল।\nহঠাৎ আলো। দরজায় ময়না বিবি, এক হাতে হারিকেন, আরেক হাতে ঝাড়ু।\nময়না: ও ভাই, যাইতেছ যখন, দুধটা দোহায়া দিয়া যাও।\nকালু মাটিতে বসে দুধ দোহাচ্ছে, ময়না ঝাড়ু হাতে পাশে দাঁড়িয়ে।",
+ "sentences": [
+  "অমাবস্যার রাত। কালু চোর গোয়ালঘরে ঢুকল।",
+  "অন্ধকারে হাতড়ে গরুর দড়ি খুলল।",
+  "গরু নড়ে না। কালু সামনে থেকে টানে, পিছন থেকে ঠেলে।",
+  "গরু ঘুরে কালুর লুঙ্গি চিবাতে লাগল।",
+  "হঠাৎ আলো। দরজায় ময়না বিবি, এক হাতে হারিকেন, আরেক হাতে ঝাড়ু।",
+  "ময়না: ও ভাই, যাইতেছ যখন, দুধটা দোহায়া দিয়া যাও।",
+  "কালু মাটিতে বসে দুধ দোহাচ্ছে, ময়না ঝাড়ু হাতে পাশে দাঁড়িয়ে।"
+ ],
+ "cast": {
+  "kalu": {
+   "what": "cow thief, thin",
+   "aka": "কালু|kalu|thief|chor|চোর"
+  },
+  "moyna": {
+   "what": "farmer's wife",
+   "aka": "ময়না বিবি|moyna|farmer|wife|বউ"
+  },
+  "cow": {
+   "what": "black cow",
+   "aka": "গরু|cow|goru"
+  }
+ },
+ "things": {
+  "rope": {
+   "aka": "rope|দড়ি"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "world": "dark"
+  },
+  {
+   "s": 1,
+   "who": "kalu",
+   "deed": "go|come"
+  },
+  {
+   "s": 2,
+   "who": "kalu",
+   "deed": "open|take|reach|touch|pull",
+   "with": "rope"
+  },
+  {
+   "s": 3,
+   "who": "kalu",
+   "deed": "pull",
+   "to": "cow|rope"
+  },
+  {
+   "s": 3,
+   "who": "kalu",
+   "deed": "push",
+   "to": "cow"
+  },
+  {
+   "s": 4,
+   "who": "cow",
+   "deed": "eat|pull|take|turn"
+  },
+  {
+   "s": 5,
+   "who": "moyna",
+   "is": {
+    "pose": "stand",
+    "rel": "in|at|beside",
+    "of": "door|দরজা"
+   }
+  },
+  {
+   "s": 5,
+   "who": "moyna",
+   "holds": "lantern|হারিকেন|lamp"
+  },
+  {
+   "s": 5,
+   "who": "moyna",
+   "holds": "broom|ঝাড়ু"
+  },
+  {
+   "s": 7,
+   "who": "kalu",
+   "is": {
+    "pose": "sit|crouch|kneel"
+   }
+  },
+  {
+   "s": 7,
+   "who": "kalu",
+   "deed": "pull|work|other|reach|touch",
+   "to": "cow"
+  },
+  {
+   "s": 7,
+   "who": "moyna",
+   "is": {
+    "pose": "stand",
+    "rel": "beside",
+    "of": "kalu|cow"
+   }
+  }
+ ]
+}

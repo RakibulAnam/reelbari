@@ -1,0 +1,118 @@
+{
+ "id": "p207-nouka71",
+ "lang": "bn",
+ "kind": [
+  "history",
+  "action"
+ ],
+ "tags": [],
+ "style": "notebookDoodle",
+ "text": "১৯৭১। রাতের অন্ধকারে করিম মাঝি ঘাটে বসে আছে।\nএক আহত মুক্তিযোদ্ধা ধানক্ষেত থেকে হামাগুড়ি দিয়ে এল।\nকরিম তাকে টেনে নৌকায় তুলে খড় দিয়ে ঢেকে দিল।\nদুই সৈন্য এসে টর্চ মারল।\nসৈন্য: নৌকায় কী?\nকরিম: খড়, সাহেব। গরুর খাবার।\nসৈন্য খড়ের ভিতর বন্দুকের নল ঢুকিয়ে দিল।\nকোনো শব্দ নেই। সৈন্যরা চলে গেল।\nমাঝনদীতে করিম খড় সরাল। ছেলেটা নিজের হাত কামড়ে ধরে আছে।",
+ "sentences": [
+  "১৯৭১। রাতের অন্ধকারে করিম মাঝি ঘাটে বসে আছে।",
+  "এক আহত মুক্তিযোদ্ধা ধানক্ষেত থেকে হামাগুড়ি দিয়ে এল।",
+  "করিম তাকে টেনে নৌকায় তুলে খড় দিয়ে ঢেকে দিল।",
+  "দুই সৈন্য এসে টর্চ মারল।",
+  "সৈন্য: নৌকায় কী?",
+  "করিম: খড়, সাহেব। গরুর খাবার।",
+  "সৈন্য খড়ের ভিতর বন্দুকের নল ঢুকিয়ে দিল।",
+  "কোনো শব্দ নেই। সৈন্যরা চলে গেল।",
+  "মাঝনদীতে করিম খড় সরাল। ছেলেটা নিজের হাত কামড়ে ধরে আছে।"
+ ],
+ "cast": {
+  "korim": {
+   "what": "old boatman",
+   "aka": "করিম|korim|karim|মাঝি|boatman"
+  },
+  "bir": {
+   "what": "young freedom fighter, wounded",
+   "aka": "মুক্তিযোদ্ধা|fighter|bir|ছেলে"
+  },
+  "sena": {
+   "what": "soldier with a rifle",
+   "aka": "সৈন্য|soldier|sena|সেনা"
+  }
+ },
+ "things": {
+  "boat": {
+   "aka": "boat|নৌকা"
+  },
+  "straw": {
+   "aka": "straw|hay|খড়"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "world": "dark"
+  },
+  {
+   "s": 1,
+   "who": "korim",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 2,
+   "who": "bir",
+   "deed": "crawl|come"
+  },
+  {
+   "s": 3,
+   "who": "korim",
+   "deed": "pull|lift|hold|take",
+   "to": "bir"
+  },
+  {
+   "s": 3,
+   "who": "korim",
+   "deed": "put",
+   "to": "bir",
+   "with": "straw"
+  },
+  {
+   "s": 3,
+   "who": "bir",
+   "is": {
+    "pose": "lie",
+    "rel": "in|on|under",
+    "of": "boat|straw"
+   }
+  },
+  {
+   "s": 4,
+   "who": "sena",
+   "deed": "come|go"
+  },
+  {
+   "s": 4,
+   "who": "sena",
+   "holds": "torch|flashlight|light|টর্চ"
+  },
+  {
+   "s": 7,
+   "who": "sena",
+   "deed": "push|hit|put|other",
+   "to": "straw",
+   "with": "rifle|gun|বন্দুক"
+  },
+  {
+   "s": 8,
+   "who": "sena",
+   "deed": "leave|go"
+  },
+  {
+   "s": 9,
+   "who": "korim",
+   "deed": "take|lift|pull|push",
+   "with": "straw"
+  },
+  {
+   "s": 9,
+   "who": "bir",
+   "deed": "touch|reach|eat|other",
+   "to": "mouth|hand|face"
+  }
+ ]
+}

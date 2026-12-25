@@ -1,0 +1,116 @@
+{
+ "id": "p305-dalan",
+ "lang": "bn",
+ "kind": [
+  "work",
+  "disaster",
+  "action"
+ ],
+ "tags": [],
+ "style": "halftoneComic",
+ "text": "গার্মেন্টসের চারতলায় সেলাই চলছে। শেফালি পোড়া গন্ধ পেল।\nসিঁড়ি দিয়ে কালো ধোঁয়া উঠছে।\nশেফালি: আগুন! সবাই বের হন!\nগেটে তালা। ম্যানেজার চাবি খুঁজে পায় না।\nশেফালি একটা লোহার টুল তুলে তালায় মারল।\nগেট খুলে গেল। সবাই দৌড়ে নামছে।\nমিনা টেবিলের নিচে আটকে আছে। শেফালি ফিরে গেল।\nসে মিনাকে কাঁধে তুলে ধোঁয়ার ভিতর দিয়ে বেরিয়ে এল।\nরাস্তায় বসে দুইজন কাশতে কাশতে আকাশ দেখছে।",
+ "sentences": [
+  "গার্মেন্টসের চারতলায় সেলাই চলছে। শেফালি পোড়া গন্ধ পেল।",
+  "সিঁড়ি দিয়ে কালো ধোঁয়া উঠছে।",
+  "শেফালি: আগুন! সবাই বের হন!",
+  "গেটে তালা। ম্যানেজার চাবি খুঁজে পায় না।",
+  "শেফালি একটা লোহার টুল তুলে তালায় মারল।",
+  "গেট খুলে গেল। সবাই দৌড়ে নামছে।",
+  "মিনা টেবিলের নিচে আটকে আছে। শেফালি ফিরে গেল।",
+  "সে মিনাকে কাঁধে তুলে ধোঁয়ার ভিতর দিয়ে বেরিয়ে এল।",
+  "রাস্তায় বসে দুইজন কাশতে কাশতে আকাশ দেখছে।"
+ ],
+ "cast": {
+  "shefali": {
+   "what": "garment worker, twenty five",
+   "aka": "শেফালি|shefali"
+  },
+  "malik": {
+   "what": "factory manager",
+   "aka": "ম্যানেজার|manager|malik"
+  },
+  "mina": {
+   "what": "her friend, stuck",
+   "aka": "মিনা|mina"
+  }
+ },
+ "things": {
+  "door": {
+   "aka": "gate|door|গেট|দরজা"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "shefali",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 1,
+   "who": "shefali",
+   "deed": "work|write|push|other"
+  },
+  {
+   "s": 2,
+   "world": "smoke|fire"
+  },
+  {
+   "s": 4,
+   "who": "malik",
+   "deed": "search|reach|look|touch"
+  },
+  {
+   "s": 5,
+   "who": "shefali",
+   "deed": "lift|take|hold",
+   "with": "stool|টুল"
+  },
+  {
+   "s": 5,
+   "who": "shefali",
+   "deed": "hit",
+   "to": "door|lock|তালা"
+  },
+  {
+   "s": 6,
+   "open": "door"
+  },
+  {
+   "s": 7,
+   "who": "mina",
+   "is": {
+    "pose": "lie|sit|crouch|kneel",
+    "rel": "under",
+    "of": "table|টেবিল"
+   }
+  },
+  {
+   "s": 7,
+   "who": "shefali",
+   "deed": "go|run|come"
+  },
+  {
+   "s": 8,
+   "who": "shefali",
+   "deed": "lift|carry",
+   "to": "mina"
+  },
+  {
+   "s": 9,
+   "who": "mina",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "road|ground|street"
+   }
+  },
+  {
+   "s": 9,
+   "who": "shefali",
+   "deed": "look",
+   "to": "sky|আকাশ"
+  }
+ ]
+}

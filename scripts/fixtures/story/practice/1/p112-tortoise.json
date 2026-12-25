@@ -1,0 +1,107 @@
+{
+ "id": "p112-tortoise",
+ "lang": "en",
+ "kind": [
+  "animals",
+  "everyday"
+ ],
+ "tags": [
+  "nopunct"
+ ],
+ "style": "halftoneComic",
+ "text": "a tortoise is crossing the highway and he is not in a hurry a truck stops right in front of him the driver gets out and says come on mate he bends down to pick him up and the tortoise pulls his head in behind the truck twenty cars are honking a girl gets off her bicycle walks past everyone and puts a lettuce leaf on the other side the tortoise looks at the leaf and starts to run well almost the driver sits down on the road and laughs till he cries",
+ "sentences": [
+  "a tortoise is crossing the highway and he is not in a hurry",
+  "a truck stops right in front of him",
+  "the driver gets out and says come on mate",
+  "he bends down to pick him up and the tortoise pulls his head in",
+  "behind the truck twenty cars are honking",
+  "a girl gets off her bicycle walks past everyone and puts a lettuce leaf on the other side",
+  "the tortoise looks at the leaf and starts to run well almost",
+  "the driver sits down on the road and laughs till he cries"
+ ],
+ "cast": {
+  "tort": {
+   "what": "old tortoise",
+   "aka": "tortoise|turtle"
+  },
+  "dan": {
+   "what": "truck driver, big beard",
+   "aka": "driver|trucker|man|Gus"
+  },
+  "girl": {
+   "what": "girl on a bicycle",
+   "aka": "girl|cyclist|kid"
+  }
+ },
+ "things": {},
+ "facts": [
+  {
+   "s": 1,
+   "who": "tort",
+   "deed": "go|crawl"
+  },
+  {
+   "s": 1,
+   "who": "tort",
+   "is": {
+    "pose": "stand|crawl",
+    "rel": "on",
+    "of": "road|highway"
+   }
+  },
+  {
+   "s": 2,
+   "who": "truck",
+   "here": true
+  },
+  {
+   "s": 3,
+   "who": "dan",
+   "deed": "come|go|leave"
+  },
+  {
+   "s": 4,
+   "who": "dan",
+   "deed": "bend|lift|reach|take"
+  },
+  {
+   "s": 5,
+   "who": "car",
+   "here": true
+  },
+  {
+   "s": 6,
+   "who": "girl",
+   "deed": "go|come"
+  },
+  {
+   "s": 6,
+   "who": "girl",
+   "deed": "put",
+   "with": "leaf|lettuce"
+  },
+  {
+   "s": 6,
+   "lies": "leaf|lettuce",
+   "rel": "on",
+   "of": "road|ground|grass"
+  },
+  {
+   "s": 7,
+   "who": "tort",
+   "deed": "look",
+   "to": "leaf|lettuce"
+  },
+  {
+   "s": 7,
+   "who": "tort",
+   "deed": "go|run|crawl"
+  },
+  {
+   "s": 8,
+   "who": "dan",
+   "deed": "laugh"
+  }
+ ]
+}

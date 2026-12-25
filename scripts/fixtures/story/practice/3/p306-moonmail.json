@@ -1,0 +1,109 @@
+{
+ "id": "p306-moonmail",
+ "lang": "en",
+ "kind": [
+  "space",
+  "comedy"
+ ],
+ "tags": [],
+ "style": "retro3d",
+ "text": "Bolt had crossed four hundred thousand kilometres to deliver one parcel.\nHe rang the bell of the moon base.\nNobody came, so he rang again, and a flag fell over.\nGus opened the hatch in his slippers.\nGus: I ordered that nine years ago.\nBolt held out the parcel and a pen.\nGus signed, opened the box, and pulled out a pair of ice skates.\nThey looked at each other. They looked at the big frozen crater.\nTen minutes later the robot was lying on his back, and Gus was dancing round him.",
+ "sentences": [
+  "Bolt had crossed four hundred thousand kilometres to deliver one parcel.",
+  "He rang the bell of the moon base.",
+  "Nobody came, so he rang again, and a flag fell over.",
+  "Gus opened the hatch in his slippers.",
+  "Gus: I ordered that nine years ago.",
+  "Bolt held out the parcel and a pen.",
+  "Gus signed, opened the box, and pulled out a pair of ice skates.",
+  "They looked at each other. They looked at the big frozen crater.",
+  "Ten minutes later the robot was lying on his back, and Gus was dancing round him."
+ ],
+ "cast": {
+  "bo": {
+   "what": "delivery robot",
+   "aka": "Bolt|robot"
+  },
+  "gus": {
+   "what": "grumpy astronaut on the moon",
+   "aka": "Gus|astronaut"
+  }
+ },
+ "things": {
+  "parcel": {
+   "aka": "parcel|box|package|pizza"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "bo",
+   "holds": "parcel"
+  },
+  {
+   "s": 2,
+   "who": "bo",
+   "deed": "touch|push|reach|hit|other",
+   "to": "bell|door|base"
+  },
+  {
+   "s": 3,
+   "who": "flag",
+   "deed": "fall"
+  },
+  {
+   "s": 4,
+   "who": "gus",
+   "deed": "open",
+   "to": "hatch|door"
+  },
+  {
+   "s": 4,
+   "who": "gus",
+   "wears": "slippers|slipper"
+  },
+  {
+   "s": 6,
+   "who": "bo",
+   "deed": "give|hold|reach",
+   "to": "gus",
+   "with": "parcel|pen"
+  },
+  {
+   "s": 7,
+   "who": "gus",
+   "deed": "write"
+  },
+  {
+   "s": 7,
+   "who": "gus",
+   "deed": "open",
+   "to": "parcel"
+  },
+  {
+   "s": 7,
+   "who": "gus",
+   "holds": "skates|skate"
+  },
+  {
+   "s": 8,
+   "who": "gus",
+   "deed": "look",
+   "to": "bolt|robot|crater"
+  },
+  {
+   "s": 9,
+   "who": "bo",
+   "is": {
+    "pose": "lie",
+    "rel": "on",
+    "of": "ice|ground"
+   }
+  },
+  {
+   "s": 9,
+   "who": "gus",
+   "deed": "dance|jump|go"
+  }
+ ]
+}

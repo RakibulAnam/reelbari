@@ -1,0 +1,119 @@
+{
+ "id": "p312-alibi",
+ "lang": "en",
+ "kind": [
+  "crime",
+  "comedy"
+ ],
+ "tags": [],
+ "style": "halftoneComic",
+ "text": "Detective Reyes put the photo of the stolen cake on the table.\nLou folded his arms. There was cream on his chin.\nLou: I was home all night. Ask my parrot.\nThe parrot sat on his shoulder and looked at the ceiling.\nReyes leaned across the table and held out a biscuit.\nParrot: Close the door, Lou, somebody will see the cake!\nLou put his head down on the table.\nReyes took out the handcuffs, then stopped, and wiped the cream off Lou's chin.\nLater the two of them and the parrot sat on the steps and ate the evidence.",
+ "sentences": [
+  "Detective Reyes put the photo of the stolen cake on the table.",
+  "Lou folded his arms. There was cream on his chin.",
+  "Lou: I was home all night. Ask my parrot.",
+  "The parrot sat on his shoulder and looked at the ceiling.",
+  "Reyes leaned across the table and held out a biscuit.",
+  "Parrot: Close the door, Lou, somebody will see the cake!",
+  "Lou put his head down on the table.",
+  "Reyes took out the handcuffs, then stopped, and wiped the cream off Lou's chin.",
+  "Later the two of them and the parrot sat on the steps and ate the evidence."
+ ],
+ "cast": {
+  "cop": {
+   "what": "tired detective",
+   "aka": "Reyes|detective|inspector"
+  },
+  "lou": {
+   "what": "big man, suspect",
+   "aka": "Lou|suspect"
+  },
+  "parrot": {
+   "what": "green parrot",
+   "aka": "parrot|bird"
+  }
+ },
+ "things": {
+  "cake": {
+   "aka": "cake"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "cop",
+   "deed": "put",
+   "to": "table",
+   "with": "photo|picture"
+  },
+  {
+   "s": 1,
+   "lies": "photo|picture",
+   "rel": "on",
+   "of": "table"
+  },
+  {
+   "s": 2,
+   "who": "lou",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 3,
+   "who": "lou",
+   "says": true
+  },
+  {
+   "s": 4,
+   "who": "parrot",
+   "is": {
+    "pose": "sit|stand",
+    "rel": "on",
+    "of": "lou|shoulder"
+   }
+  },
+  {
+   "s": 4,
+   "who": "parrot",
+   "deed": "look"
+  },
+  {
+   "s": 5,
+   "who": "cop",
+   "deed": "bend|give|hold|reach",
+   "with": "biscuit|cookie|cracker"
+  },
+  {
+   "s": 7,
+   "who": "lou",
+   "deed": "bend|put|touch|other"
+  },
+  {
+   "s": 8,
+   "who": "cop",
+   "holds": "handcuffs|cuffs"
+  },
+  {
+   "s": 8,
+   "who": "cop",
+   "deed": "wipe|touch|reach",
+   "to": "lou|face|chin"
+  },
+  {
+   "s": 9,
+   "who": "cop",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "steps|stairs"
+   }
+  },
+  {
+   "s": 9,
+   "who": "lou",
+   "deed": "eat",
+   "with": "cake"
+  }
+ ]
+}

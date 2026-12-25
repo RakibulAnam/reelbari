@@ -1,0 +1,118 @@
+{
+ "id": "p212-bridge",
+ "lang": "en",
+ "kind": [
+  "love",
+  "comedy"
+ ],
+ "tags": [
+  "oblique"
+ ],
+ "style": "halftoneComic",
+ "text": "Owen had practised the sentence for a month.\nHe stopped in the middle of the bridge and went down on one knee.\nPriti: Did you drop something?\nHe had not, until then.\nThe little box jumped out of his hand and rolled to the edge.\nThey both dived for it and banged heads.\nA duck looked up as the ring went into the river.\nPriti sat down on the planks, rubbed her forehead and held out her hand.\nOwen pulled a blade of grass from the rail and tied it round her finger.",
+ "sentences": [
+  "Owen had practised the sentence for a month.",
+  "He stopped in the middle of the bridge and went down on one knee.",
+  "Priti: Did you drop something?",
+  "He had not, until then.",
+  "The little box jumped out of his hand and rolled to the edge.",
+  "They both dived for it and banged heads.",
+  "A duck looked up as the ring went into the river.",
+  "Priti sat down on the planks, rubbed her forehead and held out her hand.",
+  "Owen pulled a blade of grass from the rail and tied it round her finger."
+ ],
+ "cast": {
+  "tom": {
+   "what": "nervous man in a suit",
+   "aka": "Owen|man"
+  },
+  "kate": {
+   "what": "his girlfriend",
+   "aka": "Priti|girlfriend|woman"
+  }
+ },
+ "things": {
+  "ring": {
+   "aka": "ring|box"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "tom",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 2,
+   "who": "tom",
+   "is": {
+    "pose": "kneel",
+    "rel": "on",
+    "of": "bridge|ground"
+   }
+  },
+  {
+   "s": 4,
+   "who": "tom",
+   "deed": "look"
+  },
+  {
+   "s": 5,
+   "lies": "box|ring",
+   "rel": "on",
+   "of": "bridge|ground|edge"
+  },
+  {
+   "s": 6,
+   "who": "kate",
+   "deed": "hit|bump|touch|reach|fall|jump"
+  },
+  {
+   "s": 6,
+   "who": "tom",
+   "deed": "touch|reach|hold",
+   "to": "head"
+  },
+  {
+   "s": 7,
+   "who": "duck",
+   "here": true
+  },
+  {
+   "s": 7,
+   "not": true,
+   "who": "tom",
+   "holds": "ring"
+  },
+  {
+   "s": 8,
+   "who": "kate",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "bridge|ground|planks"
+   }
+  },
+  {
+   "s": 8,
+   "who": "kate",
+   "deed": "touch|wipe|reach",
+   "to": "head|forehead"
+  },
+  {
+   "s": 8,
+   "who": "kate",
+   "deed": "reach|give|hold",
+   "to": "tom"
+  },
+  {
+   "s": 9,
+   "who": "tom",
+   "deed": "put|give|touch|hold",
+   "to": "kate",
+   "with": "grass"
+  }
+ ]
+}

@@ -1,0 +1,114 @@
+{
+ "id": "p106-wrench",
+ "lang": "en",
+ "kind": [
+  "space",
+  "action"
+ ],
+ "tags": [],
+ "style": "retro3d",
+ "text": "The antenna was broken, and only Maya could go outside.\nShe floated along the station, one hand on the rail.\nThe wrench slipped out of her glove and drifted away.\nShe stretched, let go of the rail, and caught it.\nThen she saw that the rope was not tied to anything.\nSol: Throw the wrench, Maya. Hard. Away from us.\nShe threw it into the dark, and slowly, slowly, she moved back.\nSol pulled her in through the hatch by one boot.\nThey lay on the floor of the airlock and laughed.",
+ "sentences": [
+  "The antenna was broken, and only Maya could go outside.",
+  "She floated along the station, one hand on the rail.",
+  "The wrench slipped out of her glove and drifted away.",
+  "She stretched, let go of the rail, and caught it.",
+  "Then she saw that the rope was not tied to anything.",
+  "Sol: Throw the wrench, Maya. Hard. Away from us.",
+  "She threw it into the dark, and slowly, slowly, she moved back.",
+  "Sol pulled her in through the hatch by one boot.",
+  "They lay on the floor of the airlock and laughed."
+ ],
+ "cast": {
+  "maya": {
+   "what": "astronaut, woman",
+   "aka": "Maya"
+  },
+  "sol": {
+   "what": "astronaut, man, inside the station",
+   "aka": "Sol"
+  }
+ },
+ "things": {
+  "wrench": {
+   "aka": "wrench|spanner|tool"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "maya",
+   "wears": "helmet|suit|spacesuit"
+  },
+  {
+   "s": 2,
+   "who": "maya",
+   "is": {
+    "pose": "float|fly|hang"
+   }
+  },
+  {
+   "s": 2,
+   "who": "maya",
+   "deed": "hold",
+   "to": "rail|station|handle"
+  },
+  {
+   "s": 3,
+   "not": true,
+   "who": "maya",
+   "holds": "wrench"
+  },
+  {
+   "s": 3,
+   "who": "wrench",
+   "here": true
+  },
+  {
+   "s": 4,
+   "who": "maya",
+   "deed": "catch|take|reach",
+   "with": "wrench"
+  },
+  {
+   "s": 5,
+   "who": "maya",
+   "holds": "rope|line|tether"
+  },
+  {
+   "s": 5,
+   "who": "maya",
+   "feel": "afraid|shock|worried"
+  },
+  {
+   "s": 7,
+   "who": "maya",
+   "deed": "throw",
+   "with": "wrench"
+  },
+  {
+   "s": 8,
+   "who": "sol",
+   "deed": "pull|take|hold",
+   "to": "maya"
+  },
+  {
+   "s": 9,
+   "who": "maya",
+   "is": {
+    "pose": "lie",
+    "rel": "on",
+    "of": "floor"
+   }
+  },
+  {
+   "s": 9,
+   "who": "sol",
+   "is": {
+    "pose": "lie",
+    "rel": "on",
+    "of": "floor"
+   }
+  }
+ ]
+}

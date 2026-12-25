@@ -1,0 +1,112 @@
+{
+ "id": "p104-relay",
+ "lang": "en",
+ "kind": [
+  "sport",
+  "motivation"
+ ],
+ "tags": [],
+ "style": "rubberHose",
+ "text": "Last leg of the relay, and Zoe's goggles broke.\nLena touched the wall, three metres behind the leader.\nCoach: Go without them. Go!\nZoe threw the goggles away and dived.\nShe swam with her eyes shut and counted her strokes.\nOn stroke twenty two she reached out and hit the wall.\nShe pulled off her cap and looked at the board.\nFirst. Lena jumped back into the water and hugged her.",
+ "sentences": [
+  "Last leg of the relay, and Zoe's goggles broke.",
+  "Lena touched the wall, three metres behind the leader.",
+  "Coach: Go without them. Go!",
+  "Zoe threw the goggles away and dived.",
+  "She swam with her eyes shut and counted her strokes.",
+  "On stroke twenty two she reached out and hit the wall.",
+  "She pulled off her cap and looked at the board.",
+  "First. Lena jumped back into the water and hugged her."
+ ],
+ "cast": {
+  "zoe": {
+   "what": "girl swimmer, fourteen",
+   "aka": "Zoe"
+  },
+  "lena": {
+   "what": "teammate",
+   "aka": "Lena"
+  },
+  "coach": {
+   "what": "swimming coach, man",
+   "aka": "coach"
+  }
+ },
+ "things": {
+  "cap": {
+   "aka": "cap"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "zoe",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 1,
+   "who": "zoe",
+   "holds": "goggles"
+  },
+  {
+   "s": 2,
+   "who": "lena",
+   "is": {
+    "pose": "swim|float|hang|stand"
+   }
+  },
+  {
+   "s": 4,
+   "who": "zoe",
+   "deed": "throw|drop",
+   "with": "goggles"
+  },
+  {
+   "s": 4,
+   "who": "zoe",
+   "deed": "jump"
+  },
+  {
+   "s": 5,
+   "who": "zoe",
+   "is": {
+    "pose": "swim"
+   }
+  },
+  {
+   "s": 5,
+   "world": "flood"
+  },
+  {
+   "s": 6,
+   "who": "zoe",
+   "deed": "touch|reach|hit",
+   "to": "wall"
+  },
+  {
+   "s": 7,
+   "who": "zoe",
+   "deed": "takeoff|pull|take",
+   "with": "cap"
+  },
+  {
+   "s": 7,
+   "who": "zoe",
+   "deed": "look",
+   "to": "board|scoreboard"
+  },
+  {
+   "s": 8,
+   "who": "lena",
+   "deed": "jump"
+  },
+  {
+   "s": 8,
+   "who": "lena",
+   "deed": "hug",
+   "to": "zoe"
+  }
+ ]
+}

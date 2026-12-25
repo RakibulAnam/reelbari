@@ -1,0 +1,123 @@
+{
+ "id": "p110-desks",
+ "lang": "en",
+ "kind": [
+  "disaster",
+  "school"
+ ],
+ "tags": [],
+ "style": "nakshiKantha",
+ "text": "The lamps began to swing in the middle of the maths lesson.\nMrs Okoro: Under your desks. Now!\nTwenty children dived under their desks.\nThe shelf came down and books flew across the room.\nPablo saw that Nina could not get out of her wheelchair.\nHe crawled out and pushed her chair against the wall.\nThe ceiling lamp fell exactly where his desk had been.\nNina was shaking so hard that the brakes of the chair rattled.\nPablo: Count with me. One, two, three, four.\nHe held his schoolbag over her head until it stopped.\nThen it was quiet. Dust, and the sound of a bell.\nNina took the bag down and put it on her knees.\nMrs Okoro crawled out with chalk in her hair and counted the children twice.\nTwenty two. She sat down on the floor and only then began to cry.\nOut in the yard the whole school stood in rows, very quiet, looking at the crack in the wall.\nNina: You forgot to duck.",
+ "sentences": [
+  "The lamps began to swing in the middle of the maths lesson.",
+  "Mrs Okoro: Under your desks. Now!",
+  "Twenty children dived under their desks.",
+  "The shelf came down and books flew across the room.",
+  "Pablo saw that Nina could not get out of her wheelchair.",
+  "He crawled out and pushed her chair against the wall.",
+  "The ceiling lamp fell exactly where his desk had been.",
+  "Nina was shaking so hard that the brakes of the chair rattled.",
+  "Pablo: Count with me. One, two, three, four.",
+  "He held his schoolbag over her head until it stopped.",
+  "Then it was quiet. Dust, and the sound of a bell.",
+  "Nina took the bag down and put it on her knees.",
+  "Mrs Okoro crawled out with chalk in her hair and counted the children twice.",
+  "Twenty two. She sat down on the floor and only then began to cry.",
+  "Out in the yard the whole school stood in rows, very quiet, looking at the crack in the wall.",
+  "Nina: You forgot to duck."
+ ],
+ "cast": {
+  "mrs": {
+   "what": "teacher, woman",
+   "aka": "Mrs Okoro|Okoro|teacher"
+  },
+  "pablo": {
+   "what": "boy, eight",
+   "aka": "Pablo"
+  },
+  "nina": {
+   "what": "girl, eight, in a wheelchair",
+   "aka": "Nina"
+  }
+ },
+ "things": {
+  "desk": {
+   "aka": "desk|table"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "world": "quake"
+  },
+  {
+   "s": 3,
+   "who": "pablo",
+   "is": {
+    "pose": "crouch|lie|kneel|sit|crawl",
+    "rel": "under",
+    "of": "desk"
+   }
+  },
+  {
+   "s": 4,
+   "who": "shelf",
+   "deed": "fall"
+  },
+  {
+   "s": 5,
+   "who": "pablo",
+   "deed": "look",
+   "to": "nina"
+  },
+  {
+   "s": 5,
+   "who": "nina",
+   "is": {
+    "pose": "sit",
+    "rel": "on|in",
+    "of": "wheelchair|chair"
+   }
+  },
+  {
+   "s": 6,
+   "who": "pablo",
+   "deed": "crawl|go|run"
+  },
+  {
+   "s": 6,
+   "who": "pablo",
+   "deed": "push",
+   "to": "nina|wheelchair|chair"
+  },
+  {
+   "s": 7,
+   "who": "lamp",
+   "deed": "fall"
+  },
+  {
+   "s": 13,
+   "who": "mrs",
+   "deed": "crawl|come|go|stand"
+  },
+  {
+   "s": 13,
+   "who": "mrs",
+   "deed": "point|look|other|touch"
+  },
+  {
+   "s": 14,
+   "who": "mrs",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "floor|ground"
+   }
+  },
+  {
+   "s": 14,
+   "who": "mrs",
+   "deed": "cry"
+  }
+ ]
+}

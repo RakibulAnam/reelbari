@@ -1,0 +1,117 @@
+{
+ "id": "p211-kheya",
+ "lang": "bn",
+ "kind": [
+  "sport",
+  "school",
+  "motivation"
+ ],
+ "tags": [],
+ "style": "rubberHose",
+ "text": "স্কুলের দৌড় প্রতিযোগিতা। রুনার পায়ে জুতা নেই।\nতুলি নিজের নতুন জুতা দেখিয়ে হাসল।\nস্যার বাঁশি বাজালেন।\nসবাই দৌড় দিল। রুনা সবার আগে।\nশেষ বাঁকে তুলি হোঁচট খেয়ে পড়ে গেল।\nরুনা থামল। পিছন ফিরে তাকাল।\nরুনা ফিরে গিয়ে তুলির হাত ধরে টেনে তুলল।\nদুইজন হাত ধরে একসাথে ফিতা ছুঁল।\nতুলি জুতাজোড়া খুলে রুনার হাতে দিল।",
+ "sentences": [
+  "স্কুলের দৌড় প্রতিযোগিতা। রুনার পায়ে জুতা নেই।",
+  "তুলি নিজের নতুন জুতা দেখিয়ে হাসল।",
+  "স্যার বাঁশি বাজালেন।",
+  "সবাই দৌড় দিল। রুনা সবার আগে।",
+  "শেষ বাঁকে তুলি হোঁচট খেয়ে পড়ে গেল।",
+  "রুনা থামল। পিছন ফিরে তাকাল।",
+  "রুনা ফিরে গিয়ে তুলির হাত ধরে টেনে তুলল।",
+  "দুইজন হাত ধরে একসাথে ফিতা ছুঁল।",
+  "তুলি জুতাজোড়া খুলে রুনার হাতে দিল।"
+ ],
+ "cast": {
+  "rumi": {
+   "what": "schoolgirl runner, barefoot",
+   "aka": "রুনা|runa|rumi"
+  },
+  "tuli": {
+   "what": "girl in new shoes",
+   "aka": "তুলি|tuli"
+  },
+  "sir": {
+   "what": "sports teacher with whistle",
+   "aka": "স্যার|sir|teacher"
+  }
+ },
+ "things": {
+  "shoe": {
+   "aka": "shoe|shoes|জুতা"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "not": true,
+   "who": "rumi",
+   "wears": "shoe"
+  },
+  {
+   "s": 2,
+   "who": "tuli",
+   "deed": "point|laugh|look"
+  },
+  {
+   "s": 3,
+   "who": "sir",
+   "deed": "blow",
+   "with": "whistle|বাঁশি"
+  },
+  {
+   "s": 4,
+   "who": "rumi",
+   "deed": "run"
+  },
+  {
+   "s": 4,
+   "who": "tuli",
+   "deed": "run|follow"
+  },
+  {
+   "s": 5,
+   "who": "tuli",
+   "deed": "fall|slip"
+  },
+  {
+   "s": 5,
+   "who": "tuli",
+   "is": {
+    "pose": "lie|sit|kneel",
+    "rel": "on",
+    "of": "ground|field|track"
+   }
+  },
+  {
+   "s": 6,
+   "who": "rumi",
+   "deed": "turn|look"
+  },
+  {
+   "s": 7,
+   "who": "rumi",
+   "deed": "pull|lift|hold",
+   "to": "tuli"
+  },
+  {
+   "s": 8,
+   "who": "rumi",
+   "deed": "run|go|touch|hold"
+  },
+  {
+   "s": 8,
+   "who": "rumi",
+   "is": {
+    "pose": "stand",
+    "rel": "beside",
+    "of": "tuli"
+   }
+  },
+  {
+   "s": 9,
+   "who": "tuli",
+   "deed": "give",
+   "to": "rumi",
+   "with": "shoe"
+  }
+ ]
+}

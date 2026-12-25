@@ -1,0 +1,124 @@
+{
+ "id": "p206-roofrun",
+ "lang": "en",
+ "kind": [
+  "action"
+ ],
+ "tags": [],
+ "style": "retro3d",
+ "text": "Kit ran along the roof of the moving train with a steel case in her hand.\nBehind her a man with a scar climbed up between the carriages.\nHe grabbed the case, and for a moment they both pulled.\nScar: You don't even know what's in it!\nThe wind tore the hat off his head. A bridge flew past, and far below them there was a river.\nHe pushed her back, step by step, until her heels were over the edge.\nShe kicked his knee.\nA tunnel! Kit threw herself flat.\nHe looked round too late.\nIn the dark there was only the sound of wheels.\nWhen the light came back, she sat alone and opened the case.\nAt the next station the man limped along the platform, holding an identical case, and he was smiling.\nThen he looked inside too, and stopped smiling.\nA sandwich. Wrong case.",
+ "sentences": [
+  "Kit ran along the roof of the moving train with a steel case in her hand.",
+  "Behind her a man with a scar climbed up between the carriages.",
+  "He grabbed the case, and for a moment they both pulled.",
+  "Scar: You don't even know what's in it!",
+  "The wind tore the hat off his head. A bridge flew past, and far below them there was a river.",
+  "He pushed her back, step by step, until her heels were over the edge.",
+  "She kicked his knee.",
+  "A tunnel! Kit threw herself flat.",
+  "He looked round too late.",
+  "In the dark there was only the sound of wheels.",
+  "When the light came back, she sat alone and opened the case.",
+  "At the next station the man limped along the platform, holding an identical case, and he was smiling.",
+  "Then he looked inside too, and stopped smiling.",
+  "A sandwich. Wrong case."
+ ],
+ "cast": {
+  "kit": {
+   "what": "courier, young woman",
+   "aka": "Kit"
+  },
+  "scar": {
+   "what": "man with a scar",
+   "aka": "Scar|man|villain"
+  }
+ },
+ "things": {
+  "case": {
+   "aka": "case|briefcase|suitcase"
+  },
+  "train": {
+   "aka": "train|carriage|wagon"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "kit",
+   "deed": "run"
+  },
+  {
+   "s": 1,
+   "who": "kit",
+   "is": {
+    "pose": "stand",
+    "rel": "on",
+    "of": "train|roof"
+   }
+  },
+  {
+   "s": 2,
+   "who": "scar",
+   "deed": "climb"
+  },
+  {
+   "s": 3,
+   "who": "scar",
+   "deed": "pull|hold|take|catch",
+   "to": "case|kit"
+  },
+  {
+   "s": 3,
+   "who": "kit",
+   "deed": "pull|hold",
+   "to": "case|scar"
+  },
+  {
+   "s": 5,
+   "not": true,
+   "who": "scar",
+   "wears": "hat"
+  },
+  {
+   "s": 6,
+   "who": "scar",
+   "deed": "push",
+   "to": "kit"
+  },
+  {
+   "s": 6,
+   "who": "kit",
+   "is": {
+    "pose": "stand",
+    "rel": "on",
+    "of": "edge|train|roof"
+   }
+  },
+  {
+   "s": 7,
+   "who": "kit",
+   "deed": "kick|hit",
+   "to": "scar"
+  },
+  {
+   "s": 8,
+   "who": "kit",
+   "is": {
+    "pose": "lie",
+    "rel": "on",
+    "of": "train|roof"
+   }
+  },
+  {
+   "s": 9,
+   "who": "scar",
+   "deed": "look|turn"
+  },
+  {
+   "s": 9,
+   "not": true,
+   "who": "scar",
+   "here": true
+  }
+ ]
+}

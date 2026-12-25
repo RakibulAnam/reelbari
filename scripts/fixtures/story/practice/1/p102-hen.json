@@ -1,0 +1,123 @@
+{
+ "id": "p102-hen",
+ "lang": "en",
+ "kind": [
+  "comedy",
+  "village"
+ ],
+ "tags": [],
+ "style": "lightShadow",
+ "text": "Joe wanted chicken soup, but nobody had told the hen.\nHe crept up behind her with a sack.\nShe jumped onto the fence, so he jumped too, and landed in the mud.\nShe ran through the kitchen, over the table, and out of the window.\nJoe got stuck in the window, half in, half out.\nMartha: Joe, supper's ready.\nOn the table stood a bowl of vegetable soup.\nThe hen sat down beside him and looked at the soup as well.",
+ "sentences": [
+  "Joe wanted chicken soup, but nobody had told the hen.",
+  "He crept up behind her with a sack.",
+  "She jumped onto the fence, so he jumped too, and landed in the mud.",
+  "She ran through the kitchen, over the table, and out of the window.",
+  "Joe got stuck in the window, half in, half out.",
+  "Martha: Joe, supper's ready.",
+  "On the table stood a bowl of vegetable soup.",
+  "The hen sat down beside him and looked at the soup as well."
+ ],
+ "cast": {
+  "joe": {
+   "what": "farmer, fat, fifty",
+   "aka": "Joe|farmer"
+  },
+  "hen": {
+   "what": "brown hen",
+   "aka": "hen|chicken"
+  },
+  "wife": {
+   "what": "farmer's wife",
+   "aka": "wife|Martha"
+  }
+ },
+ "things": {
+  "pot": {
+   "aka": "pot|pan"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "joe",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 1,
+   "who": "hen",
+   "here": true
+  },
+  {
+   "s": 2,
+   "who": "joe",
+   "holds": "sack"
+  },
+  {
+   "s": 2,
+   "who": "joe",
+   "deed": "go|crawl|follow|bend"
+  },
+  {
+   "s": 3,
+   "who": "hen",
+   "is": {
+    "pose": "stand|sit",
+    "rel": "on",
+    "of": "fence"
+   }
+  },
+  {
+   "s": 3,
+   "who": "joe",
+   "is": {
+    "pose": "lie|sit|kneel",
+    "rel": "in|on",
+    "of": "mud|ground"
+   }
+  },
+  {
+   "s": 4,
+   "who": "hen",
+   "deed": "run"
+  },
+  {
+   "s": 4,
+   "who": "joe",
+   "deed": "run|follow"
+  },
+  {
+   "s": 5,
+   "who": "joe",
+   "is": {
+    "pose": "stand|hang|lie|climb",
+    "rel": "in|on|at",
+    "of": "window"
+   }
+  },
+  {
+   "s": 7,
+   "lies": "bowl",
+   "rel": "on",
+   "of": "table"
+  },
+  {
+   "s": 8,
+   "who": "hen",
+   "is": {
+    "pose": "sit",
+    "rel": "beside",
+    "of": "joe"
+   }
+  },
+  {
+   "s": 8,
+   "who": "joe",
+   "is": {
+    "pose": "sit"
+   }
+  }
+ ]
+}

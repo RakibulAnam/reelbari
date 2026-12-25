@@ -1,0 +1,115 @@
+{
+ "id": "p107-kolpar",
+ "lang": "bn",
+ "kind": [
+  "village",
+  "comedy"
+ ],
+ "tags": [
+  "dialect"
+ ],
+ "style": "notebookDoodle",
+ "text": "কলপাড়ে রহিমা আর জরিনার কাইজা লাগছে, কার কলসি আগে।\nরহিমা কল ধইরা আছে, জরিনা ওর শাড়ির আঁচল টানতাছে।\nজরিনা: আমি ফজরের আগে আইছি!\nরহিমা কলসি মাটিতে আছাড় মারলো।\nজরিনা তখন মাটি থেইকা কাদা তুইলা রহিমার মুখে মারলো।\nকলসি ভাইঙ্গা পানি সব দিকে।\nতখন চাচা একটা বালতি নিয়া আইসা চুপচাপ পানি ভরলো।\nপানি ভইরা চাচা হাঁটা দিলো।\nদুইজন হা কইরা চাইয়া রইলো।",
+ "sentences": [
+  "কলপাড়ে রহিমা আর জরিনার কাইজা লাগছে, কার কলসি আগে।",
+  "রহিমা কল ধইরা আছে, জরিনা ওর শাড়ির আঁচল টানতাছে।",
+  "জরিনা: আমি ফজরের আগে আইছি!",
+  "রহিমা কলসি মাটিতে আছাড় মারলো।",
+  "জরিনা তখন মাটি থেইকা কাদা তুইলা রহিমার মুখে মারলো।",
+  "কলসি ভাইঙ্গা পানি সব দিকে।",
+  "তখন চাচা একটা বালতি নিয়া আইসা চুপচাপ পানি ভরলো।",
+  "পানি ভইরা চাচা হাঁটা দিলো।",
+  "দুইজন হা কইরা চাইয়া রইলো।"
+ ],
+ "cast": {
+  "rohima": {
+   "what": "village woman, thirty",
+   "aka": "রহিমা|rohima"
+  },
+  "jorina": {
+   "what": "village woman, loud",
+   "aka": "জরিনা|jorina"
+  },
+  "chacha": {
+   "what": "old man with a goat",
+   "aka": "চাচা|chacha|uncle|old man"
+  }
+ },
+ "things": {
+  "kolshi": {
+   "aka": "pitcher|kolshi|কলসি|jug"
+  },
+  "tubewell": {
+   "aka": "tubewell|well|pump|tap|কল"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "jorina",
+   "holds": "kolshi"
+  },
+  {
+   "s": 2,
+   "who": "rohima",
+   "deed": "hold",
+   "to": "tubewell"
+  },
+  {
+   "s": 2,
+   "who": "jorina",
+   "deed": "pull",
+   "to": "rohima"
+  },
+  {
+   "s": 4,
+   "who": "rohima",
+   "deed": "throw|drop|put",
+   "with": "kolshi"
+  },
+  {
+   "s": 5,
+   "who": "jorina",
+   "deed": "take|lift",
+   "with": "mud|কাদা"
+  },
+  {
+   "s": 5,
+   "who": "jorina",
+   "deed": "throw|hit|touch|put",
+   "to": "rohima"
+  },
+  {
+   "s": 6,
+   "lies": "kolshi",
+   "rel": "on",
+   "of": "ground"
+  },
+  {
+   "s": 7,
+   "who": "chacha",
+   "deed": "come|go"
+  },
+  {
+   "s": 7,
+   "who": "chacha",
+   "holds": "bucket|বালতি"
+  },
+  {
+   "s": 8,
+   "who": "chacha",
+   "deed": "go|leave"
+  },
+  {
+   "s": 9,
+   "who": "rohima",
+   "deed": "look",
+   "to": "chacha"
+  },
+  {
+   "s": 9,
+   "who": "jorina",
+   "feel": "shock"
+  }
+ ]
+}

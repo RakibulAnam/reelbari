@@ -1,0 +1,115 @@
+{
+ "id": "p105-kadam",
+ "lang": "bn",
+ "kind": [
+  "love"
+ ],
+ "tags": [
+  "nopunct"
+ ],
+ "style": "halftoneComic",
+ "text": "প্রতিদিন সন্ধ্যায় শিলা রাফির রিকশায় বাসায় ফিরে ভাড়া দেয় কথা কয় না একদিন রাফি রিকশার হাতলে একটা কদম ফুল বাইন্ধা রাখলো শিলা উইঠা ফুলটা দেখলো কিছু কইলো না খালি একটু হাসলো পরদিন বৃষ্টি শিলা আইলো না রাফি ভিজতে ভিজতে রিকশার পাশে দাঁড়ায়া রইলো এক ঘণ্টা পরে শিলা ছাতা হাতে দৌড়ায়া আইলো\nশিলা: ভাড়া তো কালকে বাকি ছিল ওর চুলে কদম ফুল",
+ "sentences": [
+  "প্রতিদিন সন্ধ্যায় শিলা রাফির রিকশায় বাসায় ফিরে",
+  "ভাড়া দেয় কথা কয় না",
+  "একদিন রাফি রিকশার হাতলে একটা কদম ফুল বাইন্ধা রাখলো",
+  "শিলা উইঠা ফুলটা দেখলো কিছু কইলো না খালি একটু হাসলো",
+  "পরদিন বৃষ্টি শিলা আইলো না",
+  "রাফি ভিজতে ভিজতে রিকশার পাশে দাঁড়ায়া রইলো",
+  "এক ঘণ্টা পরে শিলা ছাতা হাতে দৌড়ায়া আইলো",
+  "শিলা: ভাড়া তো কালকে বাকি ছিল",
+  "ওর চুলে কদম ফুল"
+ ],
+ "cast": {
+  "rafi": {
+   "what": "rickshaw puller, twenty two",
+   "aka": "রাফি|rafi"
+  },
+  "shila": {
+   "what": "girl from the garments factory",
+   "aka": "শিলা|shila"
+  }
+ },
+ "things": {
+  "flower": {
+   "aka": "flower|ফুল|কদম"
+  },
+  "rickshaw": {
+   "aka": "rickshaw|রিকশা"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "shila",
+   "is": {
+    "pose": "sit|ride",
+    "rel": "in|on",
+    "of": "rickshaw"
+   }
+  },
+  {
+   "s": 1,
+   "who": "rafi",
+   "deed": "ride|drive|pull"
+  },
+  {
+   "s": 2,
+   "who": "shila",
+   "deed": "give",
+   "to": "rafi",
+   "with": "money|fare|note|taka|টাকা|coin"
+  },
+  {
+   "s": 3,
+   "lies": "flower",
+   "rel": "on|at|in",
+   "of": "rickshaw|handlebar|হাতল"
+  },
+  {
+   "s": 4,
+   "who": "shila",
+   "deed": "look",
+   "to": "flower"
+  },
+  {
+   "s": 4,
+   "who": "shila",
+   "feel": "happy|shy|laugh"
+  },
+  {
+   "s": 5,
+   "world": "rain"
+  },
+  {
+   "s": 5,
+   "not": true,
+   "who": "shila",
+   "here": true
+  },
+  {
+   "s": 6,
+   "who": "rafi",
+   "is": {
+    "pose": "stand",
+    "rel": "beside",
+    "of": "rickshaw"
+   }
+  },
+  {
+   "s": 7,
+   "who": "shila",
+   "deed": "run|come"
+  },
+  {
+   "s": 7,
+   "who": "shila",
+   "holds": "umbrella|ছাতা"
+  },
+  {
+   "s": 9,
+   "who": "shila",
+   "wears": "flower"
+  }
+ ]
+}

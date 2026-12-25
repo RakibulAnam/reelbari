@@ -1,0 +1,119 @@
+{
+ "id": "p302-stonesoup",
+ "lang": "en",
+ "kind": [
+  "village",
+  "comedy"
+ ],
+ "tags": [],
+ "style": "lightShadow",
+ "text": "A hungry traveller knocked at the first door in the village.\nThe old woman opened it, said \"nothing here\", and shut it again.\nSo he lit a fire in the square and put his pot on it.\nHe took a stone from his pocket, washed it, and dropped it in.\nThe woman came out with her arms folded.\nTraveller: Delicious. If only it had a carrot.\nShe brought a carrot. The blacksmith brought a cabbage and a bone.\nTraveller: Now, a king would add a little salt.\nA boy ran home and came back with salt, and with his three sisters.\nSomebody brought a bench, somebody else brought a fiddle and started to play.\nThe old woman forgot that her arms were folded, and she danced with the blacksmith.\nBy evening the whole village was eating out of one pot.\nThe traveller fished out his stone, wiped it and put it back in his pocket.",
+ "sentences": [
+  "A hungry traveller knocked at the first door in the village.",
+  "The old woman opened it, said \"nothing here\", and shut it again.",
+  "So he lit a fire in the square and put his pot on it.",
+  "He took a stone from his pocket, washed it, and dropped it in.",
+  "The woman came out with her arms folded.",
+  "Traveller: Delicious. If only it had a carrot.",
+  "She brought a carrot. The blacksmith brought a cabbage and a bone.",
+  "Traveller: Now, a king would add a little salt.",
+  "A boy ran home and came back with salt, and with his three sisters.",
+  "Somebody brought a bench, somebody else brought a fiddle and started to play.",
+  "The old woman forgot that her arms were folded, and she danced with the blacksmith.",
+  "By evening the whole village was eating out of one pot.",
+  "The traveller fished out his stone, wiped it and put it back in his pocket."
+ ],
+ "cast": {
+  "tramp": {
+   "what": "traveller with a beard",
+   "aka": "traveller|tramp|stranger|beggar"
+  },
+  "widow": {
+   "what": "old village woman",
+   "aka": "woman|widow"
+  },
+  "smith": {
+   "what": "village blacksmith",
+   "aka": "blacksmith|smith"
+  }
+ },
+ "things": {
+  "pot": {
+   "aka": "pot|cauldron"
+  },
+  "stone": {
+   "aka": "stone"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "tramp",
+   "deed": "hit|touch|knock|other",
+   "to": "door"
+  },
+  {
+   "s": 2,
+   "who": "widow",
+   "deed": "open",
+   "to": "door"
+  },
+  {
+   "s": 2,
+   "who": "widow",
+   "deed": "close",
+   "to": "door"
+  },
+  {
+   "s": 3,
+   "lies": "pot",
+   "rel": "on|above|at",
+   "of": "fire"
+  },
+  {
+   "s": 4,
+   "who": "tramp",
+   "deed": "take|hold",
+   "with": "stone"
+  },
+  {
+   "s": 4,
+   "who": "tramp",
+   "deed": "drop|put",
+   "to": "pot",
+   "with": "stone"
+  },
+  {
+   "s": 5,
+   "who": "widow",
+   "deed": "come|go|leave"
+  },
+  {
+   "s": 7,
+   "who": "widow",
+   "deed": "give|put|bring|hold",
+   "with": "carrot"
+  },
+  {
+   "s": 9,
+   "who": "boy",
+   "deed": "run|come"
+  },
+  {
+   "s": 10,
+   "who": "bench",
+   "here": true
+  },
+  {
+   "s": 10,
+   "who": "someone",
+   "deed": "play",
+   "with": "fiddle|violin"
+  },
+  {
+   "s": 11,
+   "who": "widow",
+   "deed": "dance"
+  }
+ ]
+}

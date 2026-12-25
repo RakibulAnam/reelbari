@@ -1,0 +1,117 @@
+{
+ "id": "p201-napit",
+ "lang": "bn",
+ "kind": [
+  "comedy",
+  "everyday"
+ ],
+ "tags": [
+  "dialect",
+  "nopunct"
+ ],
+ "style": "clay",
+ "text": "বাবলুর সেলুনে কাকা চেয়ারে বইসা ঘুমায়া গেছে বাবলু কাঁচি চালাইতে চালাইতে টিভিতে খেলা দ্যাখে গোল হইছে বাবলু এক লাফ কাঁচির এক টানে কাকার অর্ধেক মোচ নাই বাবলু ঘামতাছে আয়নাডা উল্টায়া দিলো কাকা উইঠা মোচে হাত দিছে\nকাকা: আমার মোচ কই রে বাবলু? বাবলু নিজের মোচ কামাইয়া কাকার হাতে দিলো কাকা চিরুনি হাতে বাবলুরে সারা বাজার দৌড়ানি দিতাছে",
+ "sentences": [
+  "বাবলুর সেলুনে কাকা চেয়ারে বইসা ঘুমায়া গেছে",
+  "বাবলু কাঁচি চালাইতে চালাইতে টিভিতে খেলা দ্যাখে",
+  "গোল হইছে বাবলু এক লাফ",
+  "কাঁচির এক টানে কাকার অর্ধেক মোচ নাই",
+  "বাবলু ঘামতাছে আয়নাডা উল্টায়া দিলো",
+  "কাকা উইঠা মোচে হাত দিছে",
+  "কাকা: আমার মোচ কই রে বাবলু?",
+  "বাবলু নিজের মোচ কামাইয়া কাকার হাতে দিলো",
+  "কাকা চিরুনি হাতে বাবলুরে সারা বাজার দৌড়ানি দিতাছে"
+ ],
+ "cast": {
+  "bablu": {
+   "what": "barber, thirty",
+   "aka": "বাবলু|bablu|barber|নাপিত"
+  },
+  "kaka": {
+   "what": "customer with a big moustache",
+   "aka": "কাকা|kaka|customer|uncle"
+  }
+ },
+ "things": {
+  "scissors": {
+   "aka": "scissors|কাঁচি|razor|ক্ষুর"
+  },
+  "mirror": {
+   "aka": "mirror|আয়না"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "kaka",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "chair"
+   }
+  },
+  {
+   "s": 2,
+   "who": "bablu",
+   "deed": "cut|hold",
+   "with": "scissors"
+  },
+  {
+   "s": 2,
+   "who": "bablu",
+   "deed": "look",
+   "to": "tv|television|টিভি"
+  },
+  {
+   "s": 3,
+   "who": "bablu",
+   "deed": "jump"
+  },
+  {
+   "s": 4,
+   "who": "bablu",
+   "deed": "cut|touch|reach",
+   "to": "kaka|moustache|মোচ"
+  },
+  {
+   "s": 5,
+   "who": "bablu",
+   "deed": "turn|take|push|put",
+   "to": "mirror"
+  },
+  {
+   "s": 5,
+   "who": "bablu",
+   "feel": "afraid|worried|shock"
+  },
+  {
+   "s": 6,
+   "who": "kaka",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 6,
+   "who": "kaka",
+   "deed": "touch|reach",
+   "to": "face|mouth|moustache"
+  },
+  {
+   "s": 8,
+   "who": "bablu",
+   "deed": "give",
+   "to": "kaka"
+  },
+  {
+   "s": 9,
+   "who": "kaka",
+   "deed": "run|follow"
+  },
+  {
+   "s": 9,
+   "who": "bablu",
+   "deed": "run"
+  }
+ ]
+}

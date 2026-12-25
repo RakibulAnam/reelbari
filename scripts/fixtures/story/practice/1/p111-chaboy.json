@@ -1,0 +1,114 @@
+{
+ "id": "p111-chaboy",
+ "lang": "bn",
+ "kind": [
+  "motivation",
+  "work"
+ ],
+ "tags": [],
+ "style": "rubberHose",
+ "text": "সজল সারাদিন চায়ের দোকানে কাপ ধোয়।\nরাতে দোকান বন্ধ হলে ল্যাম্পপোস্টের নিচে বসে বই পড়ে।\nএকদিন মামা বইটা কেড়ে নিয়ে রাস্তায় ছুড়ে মারল।\nসজল কিছু বলল না। বই কুড়িয়ে ধুলা মুছল।\nপনেরো বছর পর মামা হাসপাতালের বিছানায় শুয়ে আছে।\nসাদা কোট পরা এক ডাক্তার এসে তার হাত ধরল।\nসজল: মামা, চা খাবেন?\nমামার চোখে পানি।",
+ "sentences": [
+  "সজল সারাদিন চায়ের দোকানে কাপ ধোয়।",
+  "রাতে দোকান বন্ধ হলে ল্যাম্পপোস্টের নিচে বসে বই পড়ে।",
+  "একদিন মামা বইটা কেড়ে নিয়ে রাস্তায় ছুড়ে মারল।",
+  "সজল কিছু বলল না। বই কুড়িয়ে ধুলা মুছল।",
+  "পনেরো বছর পর মামা হাসপাতালের বিছানায় শুয়ে আছে।",
+  "সাদা কোট পরা এক ডাক্তার এসে তার হাত ধরল।",
+  "সজল: মামা, চা খাবেন?",
+  "মামার চোখে পানি।"
+ ],
+ "cast": {
+  "shajal": {
+   "what": "tea stall boy, twelve, later a doctor",
+   "aka": "সজল|shajal|sajal|boy|doctor"
+  },
+  "mama": {
+   "what": "tea stall owner, fifty",
+   "aka": "মামা|mama|owner|দোকানদার"
+  }
+ },
+ "things": {
+  "book": {
+   "aka": "book|বই"
+  },
+  "kettle": {
+   "aka": "kettle|কেটলি|cup|কাপ|চা"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "shajal",
+   "deed": "wash|wipe|work",
+   "with": "cup|কাপ"
+  },
+  {
+   "s": 2,
+   "who": "shajal",
+   "is": {
+    "pose": "sit",
+    "rel": "under|beside|at",
+    "of": "lamp|lamppost|post|ল্যাম্পপোস্ট"
+   }
+  },
+  {
+   "s": 2,
+   "who": "shajal",
+   "deed": "read"
+  },
+  {
+   "s": 2,
+   "world": "dark"
+  },
+  {
+   "s": 3,
+   "who": "mama",
+   "deed": "take|pull",
+   "with": "book"
+  },
+  {
+   "s": 3,
+   "who": "mama",
+   "deed": "throw",
+   "with": "book"
+  },
+  {
+   "s": 4,
+   "who": "shajal",
+   "deed": "take|lift",
+   "with": "book"
+  },
+  {
+   "s": 4,
+   "who": "shajal",
+   "deed": "wipe",
+   "with": "book"
+  },
+  {
+   "s": 5,
+   "who": "mama",
+   "is": {
+    "pose": "lie",
+    "rel": "on",
+    "of": "bed"
+   }
+  },
+  {
+   "s": 6,
+   "who": "shajal",
+   "wears": "coat|কোট"
+  },
+  {
+   "s": 6,
+   "who": "shajal",
+   "deed": "hold|touch",
+   "to": "mama"
+  },
+  {
+   "s": 8,
+   "who": "mama",
+   "feel": "sad|cry"
+  }
+ ]
+}

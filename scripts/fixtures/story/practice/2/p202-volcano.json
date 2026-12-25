@@ -1,0 +1,111 @@
+{
+ "id": "p202-volcano",
+ "lang": "en",
+ "kind": [
+  "school",
+  "comedy"
+ ],
+ "tags": [],
+ "style": "lightShadow",
+ "text": "Ravi carried his volcano into the hall like a birthday cake.\nHe put it on table nine, between a potato clock and a dead plant.\nThe headmaster came along the tables in his new white suit.\nHe leaned right over the top.\nMs Tran: Ravi, how much baking soda did you use?\nRavi: All of it.\nIt went off like a fountain.\nWhen the red foam came down, the headmaster was pink from head to foot.\nEveryone held their breath. He licked one finger.\nThen he pinned the blue ribbon on Ravi's shirt.",
+ "sentences": [
+  "Ravi carried his volcano into the hall like a birthday cake.",
+  "He put it on table nine, between a potato clock and a dead plant.",
+  "The headmaster came along the tables in his new white suit.",
+  "He leaned right over the top.",
+  "Ms Tran: Ravi, how much baking soda did you use?",
+  "Ravi: All of it.",
+  "It went off like a fountain.",
+  "When the red foam came down, the headmaster was pink from head to foot.",
+  "Everyone held their breath. He licked one finger.",
+  "Then he pinned the blue ribbon on Ravi's shirt."
+ ],
+ "cast": {
+  "ravi": {
+   "what": "boy, eleven",
+   "aka": "Ravi"
+  },
+  "ms": {
+   "what": "science teacher, woman",
+   "aka": "Ms Tran|teacher|Tran"
+  },
+  "judge": {
+   "what": "headmaster in a white suit",
+   "aka": "headmaster|judge|principal|Mr Fox"
+  }
+ },
+ "things": {
+  "volcano": {
+   "aka": "volcano|model"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "ravi",
+   "deed": "carry|hold|go|come",
+   "with": "volcano"
+  },
+  {
+   "s": 2,
+   "lies": "volcano",
+   "rel": "on",
+   "of": "table"
+  },
+  {
+   "s": 3,
+   "who": "judge",
+   "deed": "come|go"
+  },
+  {
+   "s": 4,
+   "who": "judge",
+   "deed": "bend|look"
+  },
+  {
+   "s": 5,
+   "who": "ms",
+   "says": true
+  },
+  {
+   "s": 6,
+   "who": "ravi",
+   "says": true
+  },
+  {
+   "s": 7,
+   "world": "burst"
+  },
+  {
+   "s": 8,
+   "who": "judge",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 8,
+   "who": "judge",
+   "feel": "shock|angry|calm"
+  },
+  {
+   "s": 9,
+   "who": "judge",
+   "deed": "touch|reach|eat|other",
+   "to": "mouth|face|finger"
+  },
+  {
+   "s": 10,
+   "who": "judge",
+   "deed": "give|put|touch|reach",
+   "to": "ravi",
+   "with": "ribbon"
+  },
+  {
+   "s": 10,
+   "who": "ravi",
+   "holds": "ribbon",
+   "wears": "ribbon"
+  }
+ ]
+}

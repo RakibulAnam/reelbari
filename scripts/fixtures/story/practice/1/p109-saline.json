@@ -1,0 +1,95 @@
+{
+ "id": "p109-saline",
+ "lang": "bn",
+ "kind": [
+  "explainer",
+  "everyday"
+ ],
+ "tags": [],
+ "style": "lightShadow",
+ "text": "ডায়রিয়া হলে ভয় পাবেন না। খাবার স্যালাইন ঘরেই বানানো যায়।\nপ্রথমে সাবান দিয়ে হাত ধুয়ে নিন।\nআধা লিটার ফুটানো ঠান্ডা পানি নিন।\nএক মুঠ গুড় বা চিনি দিন।\nতিন আঙুলের এক চিমটি লবণ দিন।\nচামচ দিয়ে ভালো করে নাড়ুন।\nবাচ্চাকে অল্প অল্প করে খাওয়ান।\nছয় ঘণ্টা পর এই স্যালাইন ফেলে দিন, নতুন বানান।",
+ "sentences": [
+  "ডায়রিয়া হলে ভয় পাবেন না। খাবার স্যালাইন ঘরেই বানানো যায়।",
+  "প্রথমে সাবান দিয়ে হাত ধুয়ে নিন।",
+  "আধা লিটার ফুটানো ঠান্ডা পানি নিন।",
+  "এক মুঠ গুড় বা চিনি দিন।",
+  "তিন আঙুলের এক চিমটি লবণ দিন।",
+  "চামচ দিয়ে ভালো করে নাড়ুন।",
+  "বাচ্চাকে অল্প অল্প করে খাওয়ান।",
+  "ছয় ঘণ্টা পর এই স্যালাইন ফেলে দিন, নতুন বানান।"
+ ],
+ "cast": {
+  "you": {
+   "what": "ordinary person",
+   "aka": "you|me|person|mother|মা|আপনি"
+  }
+ },
+ "things": {
+  "glass": {
+   "aka": "glass|jug|গ্লাস|জগ|water|পানি"
+  },
+  "sugar": {
+   "aka": "sugar|gur|গুড়|চিনি"
+  },
+  "salt": {
+   "aka": "salt|লবণ"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "not": true,
+   "world": "crowd"
+  },
+  {
+   "s": 2,
+   "who": "someone",
+   "deed": "wash|wipe",
+   "with": "soap|সাবান|water"
+  },
+  {
+   "s": 3,
+   "who": "someone",
+   "deed": "take|hold|put|pour|other",
+   "with": "glass"
+  },
+  {
+   "s": 4,
+   "who": "someone",
+   "deed": "put|give|drop|pour",
+   "to": "glass",
+   "with": "sugar"
+  },
+  {
+   "s": 5,
+   "who": "someone",
+   "deed": "put|give|drop|pour",
+   "to": "glass",
+   "with": "salt"
+  },
+  {
+   "s": 6,
+   "who": "someone",
+   "holds": "spoon|চামচ"
+  },
+  {
+   "s": 6,
+   "who": "someone",
+   "deed": "turn|cook|other|work",
+   "to": "glass"
+  },
+  {
+   "s": 7,
+   "who": "someone",
+   "deed": "give",
+   "to": "child|baby|kid|বাচ্চা",
+   "with": "glass|spoon"
+  },
+  {
+   "s": 8,
+   "who": "someone",
+   "deed": "throw|drop|put|pour|other",
+   "with": "glass"
+  }
+ ]
+}

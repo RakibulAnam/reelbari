@@ -1,0 +1,88 @@
+{
+ "id": "p208-tyre",
+ "lang": "en",
+ "kind": [
+  "explainer",
+  "everyday"
+ ],
+ "tags": [],
+ "style": "clay",
+ "text": "Flat tyre? Don't panic, you can do this in fifteen minutes.\nFirst, switch on your hazard lights and get out on the safe side.\nLoosen the nuts a little while the wheel is still on the ground.\nNow put the jack under the car and lift it.\nTake the nuts off and pull the old wheel towards you.\nHang the spare on, and tighten the nuts like a star, not in a circle.\nLet the car down, wipe your hands, and drive slowly to the next garage.",
+ "sentences": [
+  "Flat tyre? Don't panic, you can do this in fifteen minutes.",
+  "First, switch on your hazard lights and get out on the safe side.",
+  "Loosen the nuts a little while the wheel is still on the ground.",
+  "Now put the jack under the car and lift it.",
+  "Take the nuts off and pull the old wheel towards you.",
+  "Hang the spare on, and tighten the nuts like a star, not in a circle.",
+  "Let the car down, wipe your hands, and drive slowly to the next garage."
+ ],
+ "cast": {
+  "you": {
+   "what": "ordinary driver",
+   "aka": "you|driver|me|person|woman"
+  }
+ },
+ "things": {
+  "wheel": {
+   "aka": "wheel|tyre|tire"
+  },
+  "jack": {
+   "aka": "jack"
+  },
+  "car": {
+   "aka": "car"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "car",
+   "here": true
+  },
+  {
+   "s": 2,
+   "who": "someone",
+   "deed": "leave|go|come|open"
+  },
+  {
+   "s": 3,
+   "who": "someone",
+   "deed": "turn|pull|push|work|other",
+   "to": "wheel|nut"
+  },
+  {
+   "s": 3,
+   "who": "someone",
+   "holds": "wrench|spanner|tool"
+  },
+  {
+   "s": 4,
+   "lies": "jack",
+   "rel": "under|beside",
+   "of": "car"
+  },
+  {
+   "s": 5,
+   "who": "someone",
+   "deed": "pull|take",
+   "to": "wheel"
+  },
+  {
+   "s": 6,
+   "who": "someone",
+   "deed": "put|lift|hold|push",
+   "with": "wheel"
+  },
+  {
+   "s": 7,
+   "who": "someone",
+   "deed": "wipe"
+  },
+  {
+   "s": 7,
+   "who": "someone",
+   "deed": "drive|ride"
+  }
+ ]
+}

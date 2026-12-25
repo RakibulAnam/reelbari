@@ -1,0 +1,128 @@
+{
+ "id": "p101-saltpot",
+ "lang": "bn",
+ "kind": [
+  "everyday",
+  "comedy"
+ ],
+ "tags": [
+  "nopunct"
+ ],
+ "style": "clay",
+ "text": "মা চুলায় ডাল বসাইয়া ফোনে কথা কইতাছে তনু চুপি চুপি আইসা ডালে এক চামচ লবণ দিলো একটু পরে বাবা আইসা ভাবলো লবণ দেয় নাই সেও এক চামচ দিলো মা ফোন রাইখা আবার এক চামচ রাতে তিনজন টেবিলে বইসা প্রথম লোকমা মুখে দিছে তিনজনই একসাথে পানির গ্লাসের দিকে দৌড়\nমা: আমি তো ঠিকমতোই লবণ দিছি! তনু আর বাবা টেবিলের নিচে লুকাইলো",
+ "sentences": [
+  "মা চুলায় ডাল বসাইয়া ফোনে কথা কইতাছে",
+  "তনু চুপি চুপি আইসা ডালে এক চামচ লবণ দিলো",
+  "একটু পরে বাবা আইসা ভাবলো লবণ দেয় নাই সেও এক চামচ দিলো",
+  "মা ফোন রাইখা আবার এক চামচ",
+  "রাতে তিনজন টেবিলে বইসা প্রথম লোকমা মুখে দিছে",
+  "তিনজনই একসাথে পানির গ্লাসের দিকে দৌড়",
+  "মা: আমি তো ঠিকমতোই লবণ দিছি!",
+  "তনু আর বাবা টেবিলের নিচে লুকাইলো"
+ ],
+ "cast": {
+  "ma": {
+   "what": "mother, forty",
+   "aka": "মা|ma|mother|amma"
+  },
+  "tonu": {
+   "what": "son, ten",
+   "aka": "তনু|tonu"
+  },
+  "baba": {
+   "what": "father",
+   "aka": "বাবা|baba|father|abba"
+  }
+ },
+ "things": {
+  "pot": {
+   "aka": "pot|হাঁড়ি|ডাল"
+  },
+  "salt": {
+   "aka": "salt|লবণ|jar"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "ma",
+   "deed": "call|play",
+   "with": "phone"
+  },
+  {
+   "s": 2,
+   "who": "tonu",
+   "deed": "come|go"
+  },
+  {
+   "s": 2,
+   "who": "tonu",
+   "deed": "put|give|other",
+   "to": "pot",
+   "with": "salt|spoon|চামচ"
+  },
+  {
+   "s": 3,
+   "who": "baba",
+   "deed": "put|give|other",
+   "to": "pot",
+   "with": "salt|spoon|চামচ"
+  },
+  {
+   "s": 4,
+   "who": "ma",
+   "deed": "put",
+   "to": "pot",
+   "with": "salt|spoon|চামচ"
+  },
+  {
+   "s": 4,
+   "not": true,
+   "who": "ma",
+   "holds": "phone"
+  },
+  {
+   "s": 5,
+   "who": "ma",
+   "is": {
+    "pose": "sit",
+    "rel": "at",
+    "of": "table"
+   }
+  },
+  {
+   "s": 5,
+   "who": "tonu",
+   "is": {
+    "pose": "sit",
+    "rel": "at",
+    "of": "table"
+   }
+  },
+  {
+   "s": 5,
+   "who": "baba",
+   "deed": "eat"
+  },
+  {
+   "s": 6,
+   "who": "tonu",
+   "deed": "reach|take|run|drink",
+   "to": "glass|water|পানি|গ্লাস"
+  },
+  {
+   "s": 7,
+   "who": "ma",
+   "says": true
+  },
+  {
+   "s": 8,
+   "who": "tonu",
+   "is": {
+    "pose": "crouch|sit|lie|kneel|crawl",
+    "rel": "under",
+    "of": "table"
+   }
+  }
+ ]
+}

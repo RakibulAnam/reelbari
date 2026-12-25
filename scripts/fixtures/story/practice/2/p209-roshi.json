@@ -1,0 +1,114 @@
+{
+ "id": "p209-roshi",
+ "lang": "bn",
+ "kind": [
+  "everyday",
+  "comedy"
+ ],
+ "tags": [
+  "nopunct"
+ ],
+ "style": "lightShadow",
+ "text": "ছাদে দড়িতে কাপড় শুকাইতেছে ভাবি মোড়ায় বইসা চোখ বুজছে হঠাৎ মেঘ ডাকলো ঝুম বৃষ্টি\nশাশুড়ি: ও বউ কাপড় ভিজলো রে! দুইজনে দৌড়ায়া কাপড় টানে শাশুড়ি একটা বিছানার চাদরে প্যাঁচায়া গেছে কিছুই দেখে না তখন ভাইয়া অফিস থেইকা ছাদে উঠলো সামনে সাদা ভূত ভাইয়া চিৎকার দিয়া ব্যাগ ফালায়া সিঁড়ি দিয়া নাইমা গেছে বৃষ্টিতে ভিজা দুইজন হাসতে হাসতে মাটিতে",
+ "sentences": [
+  "ছাদে দড়িতে কাপড় শুকাইতেছে ভাবি মোড়ায় বইসা চোখ বুজছে",
+  "হঠাৎ মেঘ ডাকলো ঝুম বৃষ্টি",
+  "শাশুড়ি: ও বউ কাপড় ভিজলো রে!",
+  "দুইজনে দৌড়ায়া কাপড় টানে",
+  "শাশুড়ি একটা বিছানার চাদরে প্যাঁচায়া গেছে কিছুই দেখে না",
+  "তখন ভাইয়া অফিস থেইকা ছাদে উঠলো সামনে সাদা ভূত",
+  "ভাইয়া চিৎকার দিয়া ব্যাগ ফালায়া সিঁড়ি দিয়া নাইমা গেছে",
+  "বৃষ্টিতে ভিজা দুইজন হাসতে হাসতে মাটিতে"
+ ],
+ "cast": {
+  "bhabi": {
+   "what": "young wife",
+   "aka": "ভাবি|bhabi|bou|বউ"
+  },
+  "shashuri": {
+   "what": "mother in law",
+   "aka": "শাশুড়ি|shashuri|mother"
+  },
+  "babu": {
+   "what": "husband, in office clothes",
+   "aka": "ভাইয়া|husband|babu|bhaiya"
+  }
+ },
+ "things": {
+  "clothes": {
+   "aka": "clothes|cloth|কাপড়|shirt|sari"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "lies": "clothes",
+   "rel": "on",
+   "of": "rope|line|দড়ি"
+  },
+  {
+   "s": 1,
+   "who": "bhabi",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "stool|মোড়া"
+   }
+  },
+  {
+   "s": 2,
+   "world": "rain|storm"
+  },
+  {
+   "s": 4,
+   "who": "bhabi",
+   "deed": "run"
+  },
+  {
+   "s": 4,
+   "who": "shashuri",
+   "deed": "take|pull|reach",
+   "with": "clothes"
+  },
+  {
+   "s": 5,
+   "who": "shashuri",
+   "deed": "turn|go|reach|other"
+  },
+  {
+   "s": 6,
+   "who": "babu",
+   "deed": "come|climb|go"
+  },
+  {
+   "s": 6,
+   "who": "babu",
+   "feel": "afraid|shock"
+  },
+  {
+   "s": 7,
+   "who": "babu",
+   "deed": "drop|throw",
+   "with": "bag|ব্যাগ"
+  },
+  {
+   "s": 7,
+   "who": "babu",
+   "deed": "run|leave|go"
+  },
+  {
+   "s": 8,
+   "who": "bhabi",
+   "deed": "laugh"
+  },
+  {
+   "s": 8,
+   "who": "shashuri",
+   "is": {
+    "pose": "sit|lie",
+    "rel": "on",
+    "of": "ground|floor|roof"
+   }
+  }
+ ]
+}

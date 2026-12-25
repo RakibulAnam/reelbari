@@ -1,0 +1,120 @@
+{
+ "id": "p310-cobbler",
+ "lang": "en",
+ "kind": [
+  "history",
+  "work"
+ ],
+ "tags": [
+  "oblique"
+ ],
+ "style": "nakshiKantha",
+ "text": "Winter, 1943. Emil hammered a heel and did not look up when the bell rang.\nThe officer put his boots on the counter and stood in his socks.\nBehind the leather in the cupboard a girl held her breath.\nThe officer wandered about the shop. He laid a hand on the cupboard door.\nEmil: Your boots, sir. No charge.\nThe officer turned, pulled them on, and stamped twice.\nThe bell rang again. The snow outside took his footsteps.\nEmil opened the cupboard and gave the girl half his bread.",
+ "sentences": [
+  "Winter, 1943. Emil hammered a heel and did not look up when the bell rang.",
+  "The officer put his boots on the counter and stood in his socks.",
+  "Behind the leather in the cupboard a girl held her breath.",
+  "The officer wandered about the shop. He laid a hand on the cupboard door.",
+  "Emil: Your boots, sir. No charge.",
+  "The officer turned, pulled them on, and stamped twice.",
+  "The bell rang again. The snow outside took his footsteps.",
+  "Emil opened the cupboard and gave the girl half his bread."
+ ],
+ "cast": {
+  "hans": {
+   "what": "shoemaker, seventy",
+   "aka": "Emil|shoemaker|cobbler"
+  },
+  "officer": {
+   "what": "officer in a grey coat",
+   "aka": "officer|soldier"
+  },
+  "girl": {
+   "what": "girl hiding, eight",
+   "aka": "girl|Ruth|child"
+  }
+ },
+ "things": {
+  "boot": {
+   "aka": "boot|boots"
+  },
+  "cupboard": {
+   "aka": "cupboard|closet|wardrobe"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "hans",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 1,
+   "who": "hans",
+   "deed": "hit|work",
+   "with": "hammer"
+  },
+  {
+   "s": 2,
+   "lies": "boot",
+   "rel": "on",
+   "of": "counter|table"
+  },
+  {
+   "s": 3,
+   "who": "girl",
+   "is": {
+    "pose": "stand|sit|crouch",
+    "rel": "in|behind",
+    "of": "cupboard|leather"
+   }
+  },
+  {
+   "s": 4,
+   "who": "officer",
+   "deed": "go"
+  },
+  {
+   "s": 4,
+   "who": "officer",
+   "deed": "touch|reach|hold|put",
+   "to": "cupboard|door"
+  },
+  {
+   "s": 6,
+   "who": "officer",
+   "deed": "turn|come|go"
+  },
+  {
+   "s": 6,
+   "who": "officer",
+   "deed": "wear|pull|take",
+   "with": "boot"
+  },
+  {
+   "s": 7,
+   "not": true,
+   "who": "officer",
+   "here": true
+  },
+  {
+   "s": 7,
+   "world": "snow"
+  },
+  {
+   "s": 8,
+   "who": "hans",
+   "deed": "open",
+   "to": "cupboard"
+  },
+  {
+   "s": 8,
+   "who": "hans",
+   "deed": "give",
+   "to": "girl",
+   "with": "bread"
+  }
+ ]
+}

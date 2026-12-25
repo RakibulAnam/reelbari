@@ -1,0 +1,113 @@
+{
+ "id": "p204-window",
+ "lang": "en",
+ "kind": [
+  "work",
+  "love"
+ ],
+ "tags": [],
+ "style": "rubberHose",
+ "text": "Thirty floors up, Abe hung outside the glass with a bucket and a sponge.\nInside, a woman in a yellow dress was crying at her desk.\nHe knocked on the window.\nShe didn't look up.\nSo he drew a big smile in the soap.\nThen he slipped, and hung upside down on his rope, still waving.\nLin ran to the window with both hands on her mouth.\nAnd then she laughed.\nOn Monday there was a note on the inside of the glass: coffee?",
+ "sentences": [
+  "Thirty floors up, Abe hung outside the glass with a bucket and a sponge.",
+  "Inside, a woman in a yellow dress was crying at her desk.",
+  "He knocked on the window.",
+  "She didn't look up.",
+  "So he drew a big smile in the soap.",
+  "Then he slipped, and hung upside down on his rope, still waving.",
+  "Lin ran to the window with both hands on her mouth.",
+  "And then she laughed.",
+  "On Monday there was a note on the inside of the glass: coffee?"
+ ],
+ "cast": {
+  "abe": {
+   "what": "window cleaner, forty",
+   "aka": "Abe|cleaner"
+  },
+  "lin": {
+   "what": "woman at a desk on the 30th floor",
+   "aka": "Lin|woman"
+  }
+ },
+ "things": {
+  "sponge": {
+   "aka": "sponge|cloth"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "abe",
+   "holds": "sponge"
+  },
+  {
+   "s": 2,
+   "who": "lin",
+   "is": {
+    "pose": "sit",
+    "rel": "at",
+    "of": "desk"
+   }
+  },
+  {
+   "s": 2,
+   "who": "lin",
+   "deed": "cry"
+  },
+  {
+   "s": 3,
+   "who": "abe",
+   "deed": "hit|touch|knock|other",
+   "to": "window|glass"
+  },
+  {
+   "s": 4,
+   "who": "lin",
+   "is": {
+    "pose": "sit",
+    "rel": "at",
+    "of": "desk"
+   }
+  },
+  {
+   "s": 5,
+   "who": "abe",
+   "deed": "write|wipe|touch|reach|other",
+   "to": "window|glass"
+  },
+  {
+   "s": 6,
+   "who": "abe",
+   "is": {
+    "pose": "hang"
+   }
+  },
+  {
+   "s": 6,
+   "who": "abe",
+   "deed": "wave"
+  },
+  {
+   "s": 7,
+   "who": "lin",
+   "deed": "run|go"
+  },
+  {
+   "s": 7,
+   "who": "lin",
+   "deed": "touch|reach",
+   "to": "mouth|face"
+  },
+  {
+   "s": 8,
+   "who": "lin",
+   "deed": "laugh"
+  },
+  {
+   "s": 9,
+   "lies": "note",
+   "rel": "on",
+   "of": "window|glass"
+  }
+ ]
+}

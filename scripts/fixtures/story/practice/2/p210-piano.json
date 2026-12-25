@@ -1,0 +1,114 @@
+{
+ "id": "p210-piano",
+ "lang": "en",
+ "kind": [
+  "ghost"
+ ],
+ "tags": [],
+ "style": "nakshiKantha",
+ "text": "Every night at two, somebody played the piano downstairs.\nEllen took a candle and went down the stairs in her bare feet.\nThe stool was empty, but the keys were moving.\nShe sat down and put her hands on the keys.\nThe candle went out.\nA small cold hand lay down on hers.\nBoy: You always get the end wrong.\nThey played it together, and this time she got it right.\nIn the morning there was a wet, small footprint on the floor.",
+ "sentences": [
+  "Every night at two, somebody played the piano downstairs.",
+  "Ellen took a candle and went down the stairs in her bare feet.",
+  "The stool was empty, but the keys were moving.",
+  "She sat down and put her hands on the keys.",
+  "The candle went out.",
+  "A small cold hand lay down on hers.",
+  "Boy: You always get the end wrong.",
+  "They played it together, and this time she got it right.",
+  "In the morning there was a wet, small footprint on the floor."
+ ],
+ "cast": {
+  "ellen": {
+   "what": "woman, thirty",
+   "aka": "Ellen"
+  },
+  "boy": {
+   "what": "pale boy in old clothes",
+   "aka": "boy|ghost|child"
+  }
+ },
+ "things": {
+  "piano": {
+   "aka": "piano"
+  },
+  "candle": {
+   "aka": "candle"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "piano",
+   "here": true
+  },
+  {
+   "s": 1,
+   "world": "dark"
+  },
+  {
+   "s": 2,
+   "who": "ellen",
+   "deed": "go|come|climb"
+  },
+  {
+   "s": 3,
+   "not": true,
+   "who": "boy",
+   "here": true
+  },
+  {
+   "s": 4,
+   "who": "ellen",
+   "is": {
+    "pose": "sit"
+   }
+  },
+  {
+   "s": 4,
+   "who": "ellen",
+   "deed": "touch|reach|play|put",
+   "to": "piano|keys"
+  },
+  {
+   "s": 5,
+   "not": true,
+   "who": "ellen",
+   "is": {
+    "pose": "gone"
+   }
+  },
+  {
+   "s": 6,
+   "who": "boy",
+   "here": true
+  },
+  {
+   "s": 6,
+   "who": "boy",
+   "deed": "touch|hold|reach|put",
+   "to": "ellen"
+  },
+  {
+   "s": 8,
+   "who": "boy",
+   "is": {
+    "pose": "sit",
+    "rel": "beside",
+    "of": "ellen"
+   }
+  },
+  {
+   "s": 8,
+   "who": "ellen",
+   "deed": "play",
+   "to": "piano"
+  },
+  {
+   "s": 9,
+   "not": true,
+   "who": "boy",
+   "here": true
+  }
+ ]
+}

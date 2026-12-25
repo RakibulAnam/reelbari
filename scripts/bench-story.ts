@@ -2,11 +2,13 @@
  * The test bench (STORY.md 9): does the picture do what the words say? Users' texts go through the app's own steps with
  * recorded AI answers, the finished film is measured by code, and hand-written facts are looked for in it.
  *   npx tsx scripts/bench-story.ts [ids...]          the open stories; prints every number
+ *     --stories scripts/fixtures/story/practice/1     practice lot 1, 2 or 3: twelve stories nobody has built for (use --live the first time, with your own --answers <folder>)
  *     --root <folder>     another copy of the engine      --stories <folder>  other stories (the sealed ones: only their score is shown)
  *     --answers <folder>  recorded answers                --live              ask the local proxy for answers not recorded yet
  *     --at-once <n>      films made side by side (2)
  *     --made <folder>     measure finished timelines there instead of making them (and --keep <folder>: write them)
  *     --facts             every fact with what was seen, a miss with its cause (writer, moves, hands, world, games, camera, measure)
+ *     --by-kind           facts right of all, for every kind of story and every kind of fact
  *     --prove             six kinds of fact broken by hand must turn red
  *     --keep-check        only the pictures the strangers praised (fixtures/story/keep): are they still there?
  *     --json <file>       the numbers, for comparing
@@ -16,7 +18,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { factText, judge, spans, type Verdict } from "./fixtures/story/judge";
+import { byKind, factText, judge, spans, type Verdict } from "./fixtures/story/judge";
 import { KINDS, score, type Kind, type Scored } from "./fixtures/story/record";
 import { measurer } from "./fixtures/story/measure";
 import { engineAt, make, safeEnv, withAnswers, type Any } from "./fixtures/story/run";
@@ -24,7 +26,7 @@ import { lost, type Kept } from "./fixtures/story/kept";
 import type { Seen, Story } from "./fixtures/story/types";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), WITH = ["--root", "--stories", "--answers", "--made", "--keep", "--json", "--one", "--at-once"], opt = (k: string): string | undefined => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; }, flag = (k: string) => args.includes(k);
-const ids = args.filter((a, i) => !a.startsWith("--") && !WITH.includes(args[i - 1])), root = path.resolve(opt("--root") ?? path.join(here, "..")), stories = path.resolve(opt("--stories") ?? path.join(here, "fixtures/story/open")), answers = path.resolve(opt("--answers") ?? path.join(here, "fixtures/story/answers")), sealed = !!opt("--stories");
+const ids = args.filter((a, i) => !a.startsWith("--") && !WITH.includes(args[i - 1])), root = path.resolve(opt("--root") ?? path.join(here, "..")), stories = path.resolve(opt("--stories") ?? path.join(here, "fixtures/story/open")), answers = path.resolve(opt("--answers") ?? path.join(here, "fixtures/story/answers")), sealed = !!opt("--stories") && !stories.startsWith(path.join(here, "fixtures/story"));
 const say = console.log, pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)} %` : "none");
 /** the second every scene begins, by the looks */
 const cutsOf = (t: Any, meta: (t: Any, cap: null) => { sceneFrames: number[]; fps: number }): number[] => { const m = meta(t, null), at = [0]; for (const n of m.sceneFrames) at.push(at.at(-1)! + n / m.fps); return at; };
@@ -73,7 +75,8 @@ async function makeAll(list: Story[], dir: string): Promise<void> {
   say(`picture facts right     ${pct(sum.right, sum.facts)}  (${sum.right} of ${sum.facts}); worst story ${Math.min(...rows.map((r) => Math.round((100 * r.right) / r.facts)))} %; under 75 %: ${rows.filter((r) => r.right / r.facts < 0.75).length} of ${rows.length}`);
   say(`hard faults per reel    ${(hard / n).toFixed(1)}  (${Object.entries(faults).map(([k, x]) => `${k} ${x}`).join(", ")}); reels without one: ${rows.filter((r) => !r.faults).length}`);
   say(`sentences said          ${pct(sum.told, sum.told + sum.lost)}  (${sum.lost} of the text's own sentences are nowhere in the film)`); say(`speaker seen            ${pct(sum.seen, sum.lines)} of ${sum.lines} lines`); say(`films ${n}${sum.failed ? `, FAILED ${sum.failed}` : ""}, ${Math.round(sum.sec)} s of film; answers not recorded ${sum.missing}; took ${Math.round((Date.now() - t0) / 1000)} s`);
-  if (opt("--json")) fs.writeFileSync(opt("--json")!, JSON.stringify({ right: sum.right, facts: sum.facts, faults, lines: sum.lines, seen: sum.seen, record: rec, rows }, null, 1));
+  if (flag("--by-kind")) for (const [of, m] of Object.entries(byKind(done))) { say(`\nright by kind of ${of}`); for (const [k, x] of Object.entries(m).sort((a, b) => a[1].right / a[1].all - b[1].right / b[1].all)) say(`  ${k.padEnd(24)} ${pct(x.right, x.all).padStart(7)}  (${x.right} of ${x.all}${of === "story" ? `, ${x.n} ${x.n === 1 ? "story" : "stories"}` : ""})`); }
+  if (opt("--json")) fs.writeFileSync(opt("--json")!, JSON.stringify({ right: sum.right, facts: sum.facts, faults, lines: sum.lines, seen: sum.seen, record: rec, kinds: byKind(done), rows }, null, 1));
   let bad = 0; if (flag("--prove")) bad = prove(done, measure, (t) => cutsOf(t, computeTimelineMeta));
   if (fresh) fs.rmSync(fresh, { recursive: true, force: true }); fs.rmSync(process.env.FRESHNESS_FILE!, { force: true }); process.exit(bad || sum.failed ? 1 : 0);
 })();
@@ -84,7 +87,7 @@ function prove(done: { s: Story; t: Any; seen: Seen; v: Verdict[] }[], measure: 
   const kinds: Record<string, { fits: (v: Verdict) => boolean; hurt: (t: Any, s: Story, v: Verdict) => void }> = {
     "somebody is not there": { fits: (v) => !!v.fact.is && !v.fact.not && v.fact.who !== "someone", hurt: (t, s, v) => { for (const w of people(t, s, v.fact.who!)) for (const h of shots(t)) { delete h.actors?.[w]; if (h.travel) delete h.travel; if (h.say === w) h.say = null; } } },
     "another pose": { fits: (v) => !!v.fact.is && !v.fact.not && /^(?:sit|lie)$/.test(v.fact.is.pose), hurt: (t, s, v) => { for (const w of people(t, s, v.fact.who!)) for (const h of shots(t)) { if (h.actors?.[w]) h.actors[w] = [{ t: 0, at: "@540,1640", pose: "stand" }]; if (h.world) delete h.world.supports; delete h.travel; delete h.steps; delete h.binds; } } },
-    "nothing in the hand": { fits: (v) => !!v.fact.holds && !v.fact.not, hurt: (t) => { for (const h of shots(t)) { for (const k of Object.values<Any[]>(h.actors ?? {})) for (const q of k) q.hold = null; h.actions = []; h.steps = []; h.binds = []; } } },
+    "nothing in the hand": { fits: (v) => !!v.fact.holds && !v.fact.not, hurt: (t) => { for (const h of shots(t)) { for (const k of Object.values<Any[]>(h.actors ?? {})) for (const q of k) q.hold = null; h.actions = []; h.steps = []; h.binds = []; if (h.world) { delete h.world.play; delete h.world.arena; } } } },
     "the deed is left out": { fits: (v) => !!v.fact.deed && /step|action|bind/.test(v.why), hurt: (t) => { for (const h of shots(t)) { h.steps = []; h.actions = []; h.binds = []; h.setKeys = []; for (const [w, k] of Object.entries<Any[]>(h.actors ?? {})) h.actors[w] = [{ t: 0, at: k.find((q) => q.at)?.at ?? "@540,1640", pose: "stand" }]; } } },
     "another world": { fits: (v) => !!v.fact.world && !v.fact.not && !/crowd/.test(v.fact.world), hurt: (t) => { for (const x of t.staging.sets) { x.light = "day"; delete x.time; } for (const h of shots(t)) { delete h.weather; delete h.world; delete h.water; delete h.lights; delete h.vfx; delete h.travel; } } },
     "the speaker is not shown": { fits: (v) => !!v.fact.says && v.ok, hurt: (t, _s, v) => { void v; for (const h of shots(t)) { delete h.world; delete h.travel; h.cam = [{ t: 0, size: "wide" }]; if (h.say && h.actors) h.actors[h.say] = [{ t: 0, at: "off" }]; } } },

@@ -1,0 +1,109 @@
+{
+ "id": "p304-lighthouse",
+ "lang": "en",
+ "kind": [
+  "sea",
+  "motivation"
+ ],
+ "tags": [],
+ "style": "rubberHose",
+ "text": "The keeper lay in bed with a broken leg when the storm came.\nDad: The lamp, Moira. There's a ship out there.\nShe ran up a hundred and ten steps with a can of oil.\nThe wind had smashed the window and the lamp was out.\nShe lit it once. It died. She lit it again.\nThen she stood in front of the hole with her coat held open, and the flame stayed.\nAll night she stood there like a door.\nIn the morning a ship lay in the bay, and forty sailors waved their caps at a sleeping girl.",
+ "sentences": [
+  "The keeper lay in bed with a broken leg when the storm came.",
+  "Dad: The lamp, Moira. There's a ship out there.",
+  "She ran up a hundred and ten steps with a can of oil.",
+  "The wind had smashed the window and the lamp was out.",
+  "She lit it once. It died. She lit it again.",
+  "Then she stood in front of the hole with her coat held open, and the flame stayed.",
+  "All night she stood there like a door.",
+  "In the morning a ship lay in the bay, and forty sailors waved their caps at a sleeping girl."
+ ],
+ "cast": {
+  "ada": {
+   "what": "lighthouse keeper's daughter, fifteen",
+   "aka": "Moira|girl|daughter"
+  },
+  "dad": {
+   "what": "lighthouse keeper with a broken leg",
+   "aka": "keeper|father|dad"
+  }
+ },
+ "things": {
+  "lamp": {
+   "aka": "lamp|light|lantern"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "dad",
+   "is": {
+    "pose": "lie",
+    "rel": "on|in",
+    "of": "bed"
+   }
+  },
+  {
+   "s": 1,
+   "world": "storm|rain|wind"
+  },
+  {
+   "s": 3,
+   "who": "ada",
+   "deed": "run|climb|go"
+  },
+  {
+   "s": 3,
+   "who": "ada",
+   "holds": "can|oil"
+  },
+  {
+   "s": 4,
+   "world": "dark"
+  },
+  {
+   "s": 5,
+   "who": "ada",
+   "deed": "touch|reach|work|open|other",
+   "to": "lamp"
+  },
+  {
+   "s": 6,
+   "who": "ada",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 6,
+   "who": "ada",
+   "holds": "coat"
+  },
+  {
+   "s": 7,
+   "who": "ada",
+   "is": {
+    "pose": "stand",
+    "rel": "beside|before|at",
+    "of": "lamp|window"
+   }
+  },
+  {
+   "s": 8,
+   "who": "ship",
+   "here": true
+  },
+  {
+   "s": 8,
+   "who": "sailor",
+   "deed": "wave"
+  },
+  {
+   "s": 8,
+   "who": "ada",
+   "is": {
+    "pose": "sit|lie"
+   }
+  }
+ ]
+}

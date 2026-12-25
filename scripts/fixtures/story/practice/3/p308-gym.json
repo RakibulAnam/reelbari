@@ -1,0 +1,106 @@
+{
+ "id": "p308-gym",
+ "lang": "en",
+ "kind": [
+  "motivation",
+  "comedy"
+ ],
+ "tags": [
+  "nopunct"
+ ],
+ "style": "clay",
+ "text": "day one pat walks into the gym with a new headband he picks up the smallest weight and drops it on his foot he hops around holding his toes an old lady next to him lifts the big one like a cup of tea\nRosie: Same time tomorrow, sweetheart day thirty he is still on the treadmill and she is still faster day one hundred he runs up the hill behind the house rosie is already sitting on the bench at the top with two ice creams he falls down on the grass beside her and holds up one hand",
+ "sentences": [
+  "day one pat walks into the gym with a new headband",
+  "he picks up the smallest weight and drops it on his foot",
+  "he hops around holding his toes",
+  "an old lady next to him lifts the big one like a cup of tea",
+  "Rosie: Same time tomorrow, sweetheart",
+  "day thirty he is still on the treadmill and she is still faster",
+  "day one hundred he runs up the hill behind the house",
+  "rosie is already sitting on the bench at the top with two ice creams",
+  "he falls down on the grass beside her and holds up one hand"
+ ],
+ "cast": {
+  "pat": {
+   "what": "overweight man in new sportswear",
+   "aka": "Pat"
+  },
+  "rosie": {
+   "what": "old lady in the gym, seventy",
+   "aka": "Rosie|old lady|grandma"
+  }
+ },
+ "things": {},
+ "facts": [
+  {
+   "s": 1,
+   "who": "pat",
+   "deed": "go|come"
+  },
+  {
+   "s": 1,
+   "who": "pat",
+   "wears": "headband"
+  },
+  {
+   "s": 2,
+   "who": "pat",
+   "deed": "lift|take",
+   "with": "weight|dumbbell"
+  },
+  {
+   "s": 2,
+   "who": "pat",
+   "deed": "drop",
+   "with": "weight|dumbbell"
+  },
+  {
+   "s": 3,
+   "who": "pat",
+   "deed": "jump"
+  },
+  {
+   "s": 3,
+   "who": "pat",
+   "deed": "hold|touch|reach",
+   "to": "foot|toes|feet"
+  },
+  {
+   "s": 4,
+   "who": "rosie",
+   "deed": "lift|hold",
+   "with": "weight|dumbbell|barbell"
+  },
+  {
+   "s": 6,
+   "who": "pat",
+   "deed": "run"
+  },
+  {
+   "s": 6,
+   "who": "rosie",
+   "deed": "run"
+  },
+  {
+   "s": 7,
+   "who": "pat",
+   "deed": "run|climb|go"
+  },
+  {
+   "s": 8,
+   "who": "rosie",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "bench"
+   }
+  },
+  {
+   "s": 9,
+   "who": "pat",
+   "deed": "give|reach|hold|wave|take|point",
+   "to": "rosie"
+  }
+ ]
+}

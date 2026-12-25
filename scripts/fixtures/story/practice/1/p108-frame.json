@@ -1,0 +1,120 @@
+{
+ "id": "p108-frame",
+ "lang": "en",
+ "kind": [
+  "crime"
+ ],
+ "tags": [
+  "oblique"
+ ],
+ "style": "clay",
+ "text": "Closing time. Vera walked past the little blue painting, as she had for thirty years.\nA cleaner was mopping the same spot for the third time.\nShe sat down on the bench and closed her eyes.\nThe mop stopped.\nHe lifted the painting off the wall and slid it under his coat.\nVera: It's hung crooked since 1994. You may as well fix it.\nHe turned round. Her eyes were still shut.\nHe hung it back, straight this time, picked up the mop and went.\nVera got up and tilted it a little.",
+ "sentences": [
+  "Closing time. Vera walked past the little blue painting, as she had for thirty years.",
+  "A cleaner was mopping the same spot for the third time.",
+  "She sat down on the bench and closed her eyes.",
+  "The mop stopped.",
+  "He lifted the painting off the wall and slid it under his coat.",
+  "Vera: It's hung crooked since 1994. You may as well fix it.",
+  "He turned round. Her eyes were still shut.",
+  "He hung it back, straight this time, picked up the mop and went.",
+  "Vera got up and tilted it a little."
+ ],
+ "cast": {
+  "vera": {
+   "what": "museum guard, sixty",
+   "aka": "Vera|guard"
+  },
+  "thief": {
+   "what": "young man in a cleaner's coat",
+   "aka": "thief|cleaner|man|boy"
+  }
+ },
+ "things": {
+  "painting": {
+   "aka": "painting|picture|canvas"
+  },
+  "mop": {
+   "aka": "mop"
+  }
+ },
+ "facts": [
+  {
+   "s": 1,
+   "who": "vera",
+   "deed": "go|come"
+  },
+  {
+   "s": 1,
+   "who": "painting",
+   "here": true
+  },
+  {
+   "s": 2,
+   "who": "thief",
+   "deed": "wipe|work|other",
+   "with": "mop"
+  },
+  {
+   "s": 3,
+   "who": "vera",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "bench"
+   }
+  },
+  {
+   "s": 4,
+   "who": "thief",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 5,
+   "who": "thief",
+   "deed": "take|lift|hold",
+   "with": "painting"
+  },
+  {
+   "s": 7,
+   "who": "thief",
+   "deed": "turn|look"
+  },
+  {
+   "s": 7,
+   "who": "vera",
+   "is": {
+    "pose": "sit",
+    "rel": "on",
+    "of": "bench"
+   }
+  },
+  {
+   "s": 8,
+   "who": "thief",
+   "deed": "put|hold|reach",
+   "with": "painting",
+   "to": "wall"
+  },
+  {
+   "s": 8,
+   "who": "thief",
+   "deed": "leave|go"
+  },
+  {
+   "s": 9,
+   "who": "vera",
+   "is": {
+    "pose": "stand"
+   }
+  },
+  {
+   "s": 9,
+   "who": "vera",
+   "deed": "touch|reach|push|other",
+   "to": "painting"
+  }
+ ]
+}
