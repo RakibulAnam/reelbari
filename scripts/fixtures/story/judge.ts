@@ -4,8 +4,8 @@ import type { Fact, Look, Seen, SeenBody, SeenDeed, Story } from "./types";
 
 const nfc = (s: string) => s.normalize("NFC").toLowerCase();
 /** one name of a pattern in some text: whole words in Latin letters; in Bangla the word may carry an ending, a very short one may not */
-const has = (text: string, one: string): boolean => { const a = nfc(text), b = nfc(one); if (/^[\x00-\x7f]+$/.test(b)) return new RegExp(`(?:^|[^a-z])${b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es)?(?:[^a-z]|$)`).test(a); return a.split(/[\s,।.;:]+/).some((w) => w === b || ([...b].length > 2 && w.startsWith(b))); };
-const any = (text: string, pattern: string): boolean => pattern.split("|").some((p) => p.trim() && has(text, p.trim()));
+export const has = (text: string, one: string): boolean => { const a = nfc(text), b = nfc(one); if (/^[\x00-\x7f]+$/.test(b)) return new RegExp(`(?:^|[^a-z])${b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es)?(?:[^a-z]|$)`).test(a); return a.split(/[\s,।.;:]+/).some((w) => w === b || ([...b].length > 2 && w.startsWith(b))); };
+export const any = (text: string, pattern: string): boolean => pattern.split("|").some((p) => p.trim() && has(text, p.trim()));
 
 // ───────────── which seconds a sentence has ─────────────
 export type Span = { a: number; b: number; heard: boolean };
@@ -23,9 +23,9 @@ export function spans(s: Story, t: Any, sceneAt: number[], sec: number): Span[] 
 }
 
 // ───────────── who is who ─────────────
-const GROUND = /^(?:floor|ground|road|street|grass|snow|sand|beach|canvas|ring|field|yard|courtyard|sheet|mat)$/, WET = /^(?:water|lake|flood|sea|river)$/, BODY = /^(?:shoulders?|neck|back|head|chest|lap|arms?)$/;
+export const GROUND = /^(?:floor|ground|road|street|grass|snow|sand|beach|canvas|ring|field|yard|courtyard|sheet|mat)$/, WET = /^(?:water|lake|flood|sea|river)$/, BODY = /^(?:shoulders?|neck|back|head|chest|lap|arms?)$/;
 type Who = { ids: Set<string>; known: boolean };
-function cast(s: Story, t: Any) {
+export function cast(s: Story, t: Any) {
   const chars = (t.characters ?? []) as Any[], things = (t.things ?? []) as Any[], memo = new Map<string, Who>();
   const look = (ref: string): Who => {
     const had = memo.get(ref); if (had) return had; const names = (s.cast[ref]?.aka ?? s.things[ref]?.aka ?? ref).split("|"); let ids: string[] = [];
@@ -37,18 +37,18 @@ function cast(s: Story, t: Any) {
   return { look, /** a text of the staging (an id with its names) means one of these */ means: (text: string, pattern: string): boolean => pattern.split("|").some((p) => { const names = s.cast[p]?.aka ?? s.things[p]?.aka ?? p, w = look(p); return any(text.replace(/[-_]+/g, " "), names) || [...w.ids].some((id) => text.split(" ")[0] === id); }) };
 }
 
-const LIKE: Record<string, string[]> = {
+export const LIKE: Record<string, string[]> = {
   go: ["go", "come", "leave", "run", "follow", "ride", "drive", "row", "climb"], come: ["come", "go", "run"], leave: ["leave", "go", "run", "ride", "drive"], follow: ["follow", "run", "go", "come"], run: ["run"],
   take: ["take", "hold", "pull", "catch"], hold: ["hold", "take", "carry"], catch: ["catch", "take", "hold"], reach: ["reach", "touch", "hold", "give", "take", "push"], touch: ["touch", "reach", "hold", "push", "pull", "take", "wipe"], put: ["put", "drop", "give"], give: ["give"], drop: ["drop", "throw"], throw: ["throw"], lift: ["lift", "carry"], carry: ["carry", "lift", "hold"], pull: ["pull"], push: ["push"],
   hit: ["hit", "kick", "push"], fall: ["fall", "slip"], slip: ["slip", "fall"], hug: ["hug"], laugh: ["laugh"], cry: ["cry"], shout: ["shout"], look: ["look", "search", "turn"], search: ["search", "look", "reach"], turn: ["turn", "go", "look"], play: ["play"], eat: ["eat"], drink: ["drink"], open: ["open"], close: ["close"], wipe: ["wipe"], work: ["wipe", "work", "push", "pull"], write: ["write"], read: ["read"], jump: ["jump"], ride: ["ride", "drive"], drive: ["drive", "ride"], row: ["row"],
 };
-const POSES: Record<string, string[]> = { stand: ["stand"], sit: ["sit", "ride"], ride: ["ride"], lie: ["lie"], kneel: ["kneel", "crouch"], crouch: ["crouch", "kneel"], swim: ["swim", "float"], float: ["float", "swim"], climb: ["climb"], crawl: ["crawl"], hang: ["hang"], fly: ["fly", "float"] };
+export const POSES: Record<string, string[]> = { stand: ["stand"], sit: ["sit", "ride"], ride: ["ride"], lie: ["lie"], kneel: ["kneel", "crouch"], crouch: ["crouch", "kneel"], swim: ["swim", "float"], float: ["float", "swim"], climb: ["climb"], crawl: ["crawl"], hang: ["hang"], fly: ["fly", "float"] };
 const MOOD: Record<string, RegExp> = { calm: /neutral|happy|deadpan/, happy: /happy/, laugh: /happy/, sad: /sad/, cry: /sad/, angry: /angry|stern/, afraid: /nervous|shock/, shock: /shock/, worried: /nervous|sad/, tired: /sleepy/, proud: /happy/, shy: /nervous|happy/, love: /happy/ };
 
 /** a hand of the one at the body of the other, in the picture and in the room */
 const touching = (p: SeenBody, q: SeenBody): boolean => { const tall = q.box[3] - q.box[1], wide = q.box[2] - q.box[0]; return p.pose === "ride" || p.touches === q.who || Math.abs(p.at[2] - q.at[2]) < 1.3 && p.hands.some(([x, y]) => x > q.box[0] - Math.max(0.02, wide * 0.12) && x < q.box[2] + Math.max(0.02, wide * 0.12) && y > q.box[1] - tall * 0.06 && y < q.box[3] + tall * 0.06); };
 export type Verdict = { fact: Fact; ok: boolean; why: string; /** the second to look at */ t: number };
-export const factText = (f: Fact): string => `${f.not ? "not " : ""}${f.who ?? f.lies ?? f.open ?? ""} ${f.is ? `${f.is.pose}${f.is.of ? ` ${f.is.rel} ${f.is.of}` : ""}` : f.deed ? `does ${f.deed}${f.to ? ` to ${f.to}` : ""}${f.with ? ` with ${f.with}` : ""}` : f.holds ? `holds ${f.holds}` : f.wears ? `wears ${f.wears}` : f.lies ? `lies ${f.rel} ${f.of}` : f.world ? `world ${f.world}` : f.feel ? `feels ${f.feel}` : f.count ? `count ${f.count}` : f.says ? "says it" : f.open ? "open" : "here"}`.trim();
+export const factText = (f: Fact): string => `${f.not ? "not " : ""}${f.who ?? f.lies ?? f.open ?? ""} ${f.is ? `${f.is.pose}${f.is.of ? ` ${f.is.rel} ${f.is.of}` : ""}` : f.deed ? `does ${f.deed}${f.to ? ` to ${f.to}` : ""}${f.with ? ` with ${f.with}` : ""}` : f.holds ? `holds ${f.holds}${f.at ? ` at the ${f.at}` : ""}` : f.wears ? `wears ${f.wears}` : f.lies ? `lies ${f.rel} ${f.of}` : f.world ? `world ${f.world}` : f.feel ? `feels ${f.feel}` : f.count ? `count ${f.count}` : f.says ? "says it" : f.open ? "open" : "here"}`.trim();
 
 export function judge(s: Story, t: Any, seen: Seen, sceneAt: number[]): Verdict[] {
   const when = spans(s, t, sceneAt, seen.sec), who = cast(s, t), step = 0.26;

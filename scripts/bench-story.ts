@@ -6,7 +6,8 @@
  *     --answers <folder>  recorded answers                --live              ask the local proxy for answers not recorded yet
  *     --at-once <n>      films made side by side (2)
  *     --made <folder>     measure finished timelines there instead of making them (and --keep <folder>: write them)
- *     --facts             every fact with what was seen   --prove             six kinds of fact broken by hand must turn red
+ *     --facts             every fact with what was seen, a miss with its cause (writer, moves, hands, world, games, camera, measure)
+ *     --prove             six kinds of fact broken by hand must turn red
  *     --keep-check        only the pictures the strangers praised (fixtures/story/keep): are they still there?
  *     --json <file>       the numbers, for comparing
  */
@@ -16,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { factText, judge, spans, type Verdict } from "./fixtures/story/judge";
+import { KINDS, score, type Kind, type Scored } from "./fixtures/story/record";
 import { measurer } from "./fixtures/story/measure";
 import { engineAt, make, safeEnv, withAnswers, type Any } from "./fixtures/story/run";
 import { lost, type Kept } from "./fixtures/story/kept";
@@ -45,7 +47,9 @@ async function makeAll(list: Story[], dir: string): Promise<void> {
     fs.writeFileSync(file, JSON.stringify(out)); fs.rmSync(process.env.FRESHNESS_FILE!, { force: true }); process.exit(0);
   }
   const fresh = opt("--made") ? null : fs.mkdtempSync(path.join(os.tmpdir(), "bench-films-")); if (fresh) await makeAll(list, fresh);
-  const sum = { right: 0, facts: 0, lines: 0, seen: 0, sec: 0, missing: 0, failed: 0, told: 0, lost: 0 }, faults: Record<string, number> = { C5: 0, C8: 0, C9: 0, C11: 0, C12: 0 }, rows: { id: string; right: number; facts: number; faults: number }[] = [], done: { s: Story; t: Any; seen: Seen; v: Verdict[] }[] = [];
+  const sum = { right: 0, facts: 0, lines: 0, seen: 0, sec: 0, missing: 0, failed: 0, told: 0, lost: 0 }, faults: Record<string, number> = { C5: 0, C8: 0, C9: 0, C11: 0, C12: 0 }, rows: { id: string; right: number; facts: number; faults: number }[] = [], done: { s: Story; t: Any; seen: Seen; v: Verdict[] }[] = [], rec = { right: 0, facts: 0, luck: 0, reels: 0, rules: 0, none: 0, kinds: Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<Kind, number> };
+  // (an engine of before the record has no such file)
+  const play = await engine<Any>("lib/story/play.ts").then((m) => m.play as (r: Any) => Any, () => null);
   for (const s of list) {
     let t: Any, note = "";
     try {
@@ -53,19 +57,23 @@ async function makeAll(list: Story[], dir: string): Promise<void> {
       else { const m = JSON.parse(fs.readFileSync(path.join(fresh!, `${s.id}.json`), "utf8")); if (m.error) throw new Error(m.error); const n = m.n; t = m.t; sum.missing += n.missing; if (n.missing) note = ` (${n.missing} answers not recorded)`; if (opt("--keep")) { fs.mkdirSync(opt("--keep")!, { recursive: true }); fs.writeFileSync(path.join(opt("--keep")!, `${s.id}.json`), JSON.stringify(t)); } }
     } catch (e) { sum.failed++; sum.facts += s.facts.length; rows.push({ id: s.id, right: 0, facts: s.facts.length, faults: 0 }); say(`${s.id.padEnd(14)} NO FILM: ${e instanceof Error ? e.message.slice(0, 120) : e}`); continue; }
     const seen = measure(t), v = judge(s, t, seen, cutsOf(t, computeTimelineMeta)), right = v.filter((x) => x.ok).length, hard = [...seen.faults];
-    for (const x of spans(s, t, cutsOf(t, computeTimelineMeta), seen.sec)) if (x.heard) sum.told++; else sum.lost++;
+    const when = spans(s, t, cutsOf(t, computeTimelineMeta), seen.sec); let blame: Scored[] | null = null;
+    if (play && t.story) { blame = score(s, t, seen, v, play(t.story), (n) => when[n - 1]); rec.reels++; if (t.story.by === "rules") rec.rules++; blame.forEach((q, i) => { rec.facts++; if (q.inRecord) rec.right++; else if (v[i].ok) rec.luck++; if (q.kind) rec.kinds[q.kind]++; }); }
+    else if (play) rec.none += v.filter((x) => !x.ok).length;
+    for (const x of when) if (x.heard) sum.told++; else sum.lost++;
     // C5: what the text says is over by then is still there
     for (const x of v) if (x.fact.not && !x.ok && (x.fact.is || x.fact.world)) hard.push({ code: "C5", t: x.t, who: x.fact.who ? [x.fact.who] : [], why: `${factText(x.fact)}: still so` });
     for (const f of hard) faults[f.code]++; sum.right += right; sum.facts += v.length; sum.sec += seen.sec; sum.lines += seen.lines.length; sum.seen += seen.lines.filter((l) => l.share >= 0.6).length; rows.push({ id: s.id, right, facts: v.length, faults: hard.length }); done.push({ s, t, seen, v });
     say(`${s.id.padEnd(14)} ${s.style.padEnd(14)} ${String(right).padStart(2)} of ${v.length}   hard faults ${hard.length}   lines with the speaker seen ${seen.lines.filter((l) => l.share >= 0.6).length} of ${seen.lines.length}${note}`);
-    if (flag("--facts") && (!sealed || flag("--unseal"))) { for (const x of v) say(`   ${x.ok ? "ok" : "NO"} ${x.t.toFixed(1)}s  ${x.fact.s}. ${factText(x.fact)}  <- ${x.why}`); for (const f of hard) say(`   ${f.code} ${f.t.toFixed(1)}s  ${f.why}`); }
+    if (flag("--facts") && (!sealed || flag("--unseal"))) { v.forEach((x, i) => say(`   ${x.ok ? "ok" : "NO"} ${x.t.toFixed(1)}s  ${x.fact.s}. ${factText(x.fact)}  <- ${x.why}${blame?.[i].kind ? `   [${blame[i].kind}; record: ${blame[i].what}]` : !x.ok && play && !t.story ? "   [no record in this reel]" : ""}`)); for (const f of hard) say(`   ${f.code} ${f.t.toFixed(1)}s  ${f.why}`); }
   }
   const n = Math.max(1, rows.length - sum.failed), hard = Object.values(faults).reduce((a, b) => a + b, 0);
-  say(`\nrecord facts right      ${done.some((d) => d.t.story) ? "the timelines carry a record: score it with src/lib/story" : "no record in this engine"}`);
+  say(`\nrecord facts right      ${rec.reels ? `${pct(rec.right, rec.facts)}  (${rec.right} of ${rec.facts}; ${rec.reels} reels with a record${rec.rules ? `, ${rec.rules} written by the rules alone` : ""}; ${rec.luck} right in the picture although the record has them wrong)` : "no record in this engine"}`);
+  if (rec.reels) { const k = rec.kinds, picture = k.moves + k.hands + k.world + k.games + k.camera; say(`why facts are missed    the record has it wrong ${k.writer} (writer), the record has it and the picture does not ${picture} (${(["moves", "hands", "world", "games", "camera"] as const).map((x) => `${x} ${k[x]}`).join(", ")}), the bench cannot see it ${k.measure}${rec.none ? `; ${rec.none} more in ${n - rec.reels} reels that carry no record at all` : ""}`); }
   say(`picture facts right     ${pct(sum.right, sum.facts)}  (${sum.right} of ${sum.facts}); worst story ${Math.min(...rows.map((r) => Math.round((100 * r.right) / r.facts)))} %; under 75 %: ${rows.filter((r) => r.right / r.facts < 0.75).length} of ${rows.length}`);
   say(`hard faults per reel    ${(hard / n).toFixed(1)}  (${Object.entries(faults).map(([k, x]) => `${k} ${x}`).join(", ")}); reels without one: ${rows.filter((r) => !r.faults).length}`);
   say(`sentences said          ${pct(sum.told, sum.told + sum.lost)}  (${sum.lost} of the text's own sentences are nowhere in the film)`); say(`speaker seen            ${pct(sum.seen, sum.lines)} of ${sum.lines} lines`); say(`films ${n}${sum.failed ? `, FAILED ${sum.failed}` : ""}, ${Math.round(sum.sec)} s of film; answers not recorded ${sum.missing}; took ${Math.round((Date.now() - t0) / 1000)} s`);
-  if (opt("--json")) fs.writeFileSync(opt("--json")!, JSON.stringify({ right: sum.right, facts: sum.facts, faults, lines: sum.lines, seen: sum.seen, rows }, null, 1));
+  if (opt("--json")) fs.writeFileSync(opt("--json")!, JSON.stringify({ right: sum.right, facts: sum.facts, faults, lines: sum.lines, seen: sum.seen, record: rec, rows }, null, 1));
   let bad = 0; if (flag("--prove")) bad = prove(done, measure, (t) => cutsOf(t, computeTimelineMeta));
   if (fresh) fs.rmSync(fresh, { recursive: true, force: true }); fs.rmSync(process.env.FRESHNESS_FILE!, { force: true }); process.exit(bad || sum.failed ? 1 : 0);
 })();
