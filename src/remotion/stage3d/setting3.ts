@@ -45,7 +45,7 @@ function plate(w: number, h: number, t: number): THREE.BufferGeometry { return n
 
 const FLOORS: [RegExp, Paving][] = [[/wood|plank|deck|parquet/, "planks"], [/brick|cobble|paver/, "bricks"], [/mosaic|tile|marble|concrete|lino|cement/, "tiles"]];
 /** a floor as one piece whose joints are worked out where they are seen (surface3.ts); a plain one is a sheet of the look's ground */
-function layFloor(look: Look3, kind: Paving, col: string, seed: number, x: number, z0: number, z1: number, cell = 1.4): THREE.Mesh {
+function layFloor(look: Look3, kind: Paving, col: string, seed: number, x: number, z0: number, z1: number, cell = look.lite ? 2.8 : 1.4): THREE.Mesh {
   if (kind !== "plain") return laid(look, kind, col, seed, -x, x, z0, z1, cell);
   const n = (l: number) => Math.max(1, Math.min(72, Math.round(l / cell))); return grounded(look, new THREE.PlaneGeometry(x * 2, z1 - z0, n(x * 2), n(z1 - z0)).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2), col, look.material("ground"), seed);
 }

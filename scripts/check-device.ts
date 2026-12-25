@@ -63,7 +63,7 @@ async function main() {
       const [step, pct] = state.split("|");
       if (step !== last) { console.log(`   ${((Date.now() - t0) / 1000).toFixed(0)} s ${state}`); last = step; if (step === "test") await shot("test"); }
       if (step === "draw" && Number(pct) > 25 && !shotDraw) { shotDraw = true; await shot("draw"); }
-      if (step === "draw" && !reloaded && Number(pct) >= 45) { reloaded = true; before = Number(pct); console.log(`   reload at ${pct}%`); await send("Page.reload"); await sleep(1500); last = ""; continue; }
+      if (step === "draw" && !reloaded && Number(pct) >= 60 /* (a piece is 8 s: of a reel of 16 s the first is kept by then) */) { reloaded = true; before = Number(pct); console.log(`   reload at ${pct}%`); await send("Page.reload"); await sleep(1500); last = ""; continue; }
       // (a slow dev server may let the old page finish the drawing before the new one opens)
       if (before && after < 0 && ["draw", "sound", "join", "upload", "ready"].includes(step)) after = step === "draw" ? Number(pct) : 100;
       if (["ready", "cannot", "failed", "gone", "elsewhere"].includes(step)) break;
@@ -88,7 +88,7 @@ async function main() {
     ok("and lasts as long as the reel", Math.abs(Number(v.duration) - l.seconds) < 0.1, `${v.duration} of ${l.seconds} s`);
     // every packet decodes, and time never runs backwards
     const small = path.join(out, "decoded.mp4");
-    ff("-xerror", "-i", mine, "-vf", "scale=90:160", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", small);
+    ff("-xerror", "-i", mine, "-vf", "scale=90:160", /* (pictures that are held come at uneven times: none is left out or put in) */ "-fps_mode", "passthrough", "-enc_time_base:v", "1:90000", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", small);
     ok("every frame decodes", Math.abs(Number(probe(small).streams.find((x) => x.codec_type === "video")!.nb_frames) - Number(v.nb_frames)) <= 1);
     // a page that starts afresh must wait for its fonts and its art style: a whole piece once came out blank
     const blank: string[] = [];

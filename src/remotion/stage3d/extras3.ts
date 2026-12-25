@@ -20,7 +20,7 @@ export type Extras = {
   sf: ShotFrame; look: Look3; hour: Hour3; fps: number; dur: number; frame: number;
   /** the comic layer draws the hits of this shot (stage/comic.tsx) */ comic: boolean;
   form: (key: string, make: () => THREE.Object3D) => THREE.Object3D; add: (o: THREE.Object3D) => void;
-  figure: (who: string, recipe: Recipe) => { fig: Figure3; outer: THREE.Group; inner: THREE.Group };
+  figure: (who: string, recipe: Recipe, /** where they stand and how high they are, in the scene */ at?: readonly [number, number, number], high?: number) => { fig: Figure3; outer: THREE.Group; inner: THREE.Group };
 };
 export function extras3(x: Extras): void {
   const { shot } = x.sf.pl; crowds(x); if (x.sf.p2.regions.length && !x.sf.p2.travel) x.sf.p2.regions.forEach((r, i) => water(x, r, i));
@@ -65,9 +65,9 @@ function crowds(x: Extras) {
   for (const { n, id } of vis) {
     const m = n.m, row = n.sortZ, d = Math.min(fine ? 58 : 37.2, depthAt(Math.max(FLOOR + 6, row)));
     if (m.vehicle) { const o = x.form(`ve|${m.vehicle}|${m.i % 4}`, () => vehicleForm(x.look, m.vehicle!, (m.i % 4) / 4)); rollWheels(o, n.x * n.face); stand(o, n.x, n.y, d, n.unit * 0.34); o.scale.x *= n.face; x.add(o); continue; }
-    const r = memberRecipe(m), a = x.figure(`crowd${id}`, r), body = bodyOf(r), px = (BODY[m.body].h * n.unit * 1.02) / Math.max(0.3, body.H), post: Post = POST[n.pose] ?? "stand", act: Acting = acting((n.pose === "panic" ? "scared" : /cheer/.test(n.pose) ? "cheer" : "idle") as never, post, { mood: (/cheer/.test(n.pose) ? "happy" : n.pose === "panic" ? "scared" : "neutral") as never, blink: (x.frame + m.i * 17) % 91 < 4, ...(post === "sit" ? { seat: 0.2 } : {}), ...(n.pose === "walk" ? { walk: { dist: (n.x * n.face) / px, k: 1 } } : {}) });
+    const p = at(n.x, n.y, d), high = BODY[m.body].h * n.unit * 1.02, r = memberRecipe(m), a = x.figure(`crowd${id}`, r, p, high * pxAt(d)), body = bodyOf(r), px = high / Math.max(0.3, body.H), post: Post = POST[n.pose] ?? "stand", act: Acting = acting((n.pose === "panic" ? "scared" : /cheer/.test(n.pose) ? "cheer" : "idle") as never, post, { mood: (/cheer/.test(n.pose) ? "happy" : n.pose === "panic" ? "scared" : "neutral") as never, blink: (x.frame + m.i * 17) % 91 < 4, ...(post === "sit" ? { seat: 0.2 } : {}), ...(n.pose === "walk" ? { walk: { dist: (n.x * n.face) / px, k: 1 } } : {}) });
     const f = solve(body, act, x.frame / x.fps + m.phase * 9), v = viewOf(f); a.fig.pose(f); a.inner.rotation.set(((v.pitch ?? 0) * Math.PI) / 180, m.back ? Math.PI - 0.5 : (v.yaw * Math.PI) / 180, 0);
-    const p = at(n.x, n.y, d), k = px * pxAt(d); a.outer.position.set(p[0], p[1], p[2]); a.outer.scale.set(k * n.face, k, k); a.outer.rotation.set(0, 0, (-n.rot * Math.PI) / 180); x.add(a.outer);
+    const k = px * pxAt(d); a.outer.position.set(p[0], p[1], p[2]); a.outer.scale.set(k * n.face, k, k); a.outer.rotation.set(0, 0, (-n.rot * Math.PI) / 180); x.add(a.outer);
     // the face is painted by whoever gave the figure: its own `set`
     (a as unknown as { face?: { set: (f: unknown) => void } }).face?.set(f);
   }
@@ -76,7 +76,7 @@ function crowds(x: Extras) {
 
 // ───────────── water ─────────────
 function water(x: Extras, r: WaterRegion, n: number) {
-  const g = x.sf.pl.g, up = raised(r), d0 = Math.min(up ? 37.6 : 58, depthAt(Math.max(FLOOR - 60, r.y0))), d1 = Math.max(19, depthAt(r.y1 + (r.y1 > 1800 ? 200 : 0))), mid = (d0 + d1) / 2, wide = r.x1 - r.x0 > 1000 ? 26 : ((r.x1 - r.x0) / 100) * 100 * pxAt(mid), cx = wide > 25 ? 0 : at((r.x0 + r.x1) / 2, 0, mid)[0], tall = up ? r.level * 1000 * pxAt(30) * 0.86 : 0.07, col = mix(r.palette.top, r.palette.deep, 0.35), dark = x.hour.dark;
+  const g = x.sf.pl.g, up = raised(r), d0 = Math.min(up ? 37.6 : 58, depthAt(Math.max(FLOOR - 60, r.y0))), d1 = Math.max(19, depthAt(r.y1 + (r.y1 > 1800 ? 200 : 0))), mid = (d0 + d1) / 2, wide = r.x1 - r.x0 > 1000 ? 26 : Math.round((r.x1 - r.x0) * pxAt(mid) * 10) / 10, cx = wide > 25 ? 0 : at((r.x0 + r.x1) / 2, 0, mid)[0], tall = up ? Math.round(r.level * 1000 * pxAt(30) * 86) / 100 : 0.07, col = mix(r.palette.top, r.palette.deep, 0.35), dark = x.hour.dark;
   const o = x.form(`wt|${r.id}|${n}|${wide.toFixed(1)}|${tall.toFixed(2)}|${dark > 0.5}`, () => {
     const b = new Bench(x.look), deep = d0 - d1; if (r.place === "pool" || (wide < 25 && !r.container)) { b.on("water").ball(1, col, 0, tall * 0.4, 0, { sx: wide / 2, sy: tall, sz: deep / 2 }); b.on().add(x.look.shapes.ring(1, 0.09), "#a87848", 0, 0.02, 0, { rx: Math.PI / 2, sx: wide / 2, sy: deep / 2, sz: 1.4 }); }
     else b.on("water").add(new THREE.BoxGeometry(wide, tall + 0.4, deep, 30, 1, 26), col, 0, tall / 2 - 0.2, 0);

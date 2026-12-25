@@ -67,7 +67,7 @@ const LID: Record<Mood, [number, number]> = { laugh: [0, 0], joy: [4, 0.26], fea
 export function clayFace(look: Look3): Face3 {
   const root = new THREE.Group(), g0 = new THREE.BufferGeometry(); g0.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3));
   const mesh = new THREE.Mesh(g0, look.material("matte")); mesh.frustumCulled = false; mesh.receiveShadow = true; root.add(mesh);
-  const lite = look.round.small <= 5, N = (n: number) => (lite ? Math.max(7, Math.round(n * 0.62)) : n);
+  const lite = look.round.small <= 5, N = (n: number) => (lite ? Math.max(look.round.small < 5 ? 5 : 7, Math.round(n * (look.round.small < 5 ? 0.42 : 0.62))) : n);
   const set = (f0: Frame) => {
     const beak = f0.body.recipe.face.nose.kind === "beak", mood = moodOf(f0), s0 = f0.face, f = { ...f0, face: { ...s0, ...PUSH[mood](s0) } } as Frame, S = f.face, M = new Pile(), h = f.body.head.h, skin = look.tint(f.body.recipe.colors.skin, "skin"), dark = look.tint(mix(f.body.recipe.colors.skin, "#3a1410", 0.62), "set"), up = f.bones.head.y, off = 0.004, blinks = s0.lid > 0.9;
     const eyes = new Map<string, { c: Vec; u: Vec; v: Vec; n: P3; deep: number; side: number }>(), mids = (pts: P3[]) => mid(pts), axes = (pts: P3[]) => { const c = mids(pts), k = pts.length, q = (i: number) => pts[Math.round(i) % k]; return { c, u: sub(q(0), c), v: sub(q(k / 4), c) }; };

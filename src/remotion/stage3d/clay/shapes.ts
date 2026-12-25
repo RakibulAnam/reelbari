@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Shapes } from "../parts3";
+import { evenly, roundly, type Shapes } from "../parts3";
 
 /**
  * The forms clay is pressed into: nothing has a sharp edge, boards are thick, leaves are fat lenses, sticks are rolls
@@ -12,7 +12,7 @@ const geo = (p: number[], i: number[]): THREE.BufferGeometry => {
 };
 const kept = new Map<string, THREE.BufferGeometry>();
 const keep = (k: string, make: () => THREE.BufferGeometry) => { let g = kept.get(k); if (!g) { g = make(); if (kept.size > 900) kept.clear(); kept.set(k, g); } return g; };
-const q = (v: number) => Math.round(v * 200) / 200;
+const q = roundly;
 
 /** slices along one side: close together where the edge is rounded, about `step` apart in between */
 const slices = (h: number, r: number, step: number, fine: boolean): number[] => {
@@ -21,7 +21,8 @@ const slices = (h: number, r: number, step: number, fine: boolean): number[] => 
   return [...e.map((k) => -h + r * k), ...mid, ...e.map((k) => h - r * k).reverse()];
 };
 /** a slab with round edges, centred */
-export function slab(w: number, h: number, d: number, round?: number): THREE.BufferGeometry {
+export function slab(w0: number, h0: number, d0: number, round0?: number): THREE.BufferGeometry {
+  const w = q(w0), h = q(h0), d = q(d0), round = round0 === undefined ? undefined : q(round0);
   const least = Math.min(w, h, d), r = Math.max(1e-3, Math.min(least * 0.48, round ?? Math.min(0.16, least * 0.42)));
   return keep(`b${q(w)}|${q(h)}|${q(d)}|${q(r)}`, () => {
     const big = Math.max(w, h, d), step = big > 6 ? 0.9 : 0.55, fine = big > 0.6, S = [slices(w / 2, r, step, fine), slices(h / 2, r, step, fine), slices(d / 2, r, step, fine)], half = [w / 2, h / 2, d / 2];
@@ -70,7 +71,7 @@ function gable(w: number, h: number, d: number): THREE.BufferGeometry {
 }
 const egg = (rx: number, ry: number, rz: number, seg = around(Math.max(rx, ry, rz)) + 2) => { const n = Math.max(5, Math.round(seg * 0.6)); return lathe(Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n - 0.5) * Math.PI; return [Math.cos(a), Math.sin(a) * ry * (1 + 0.5 / (n * n))] as [number, number]; }), seg, rx, rz); };
 
-export const clayShapes: Shapes = {
+export const clayShapes: Shapes = evenly({
   // thin boards are given a body: clay cannot be a hair thick
   box: (w, h, d) => { const f = (v: number) => Math.max(v, 0.035); return keep(`B${q(w)}|${q(h)}|${q(d)}`, () => slab(f(w), f(h), f(d)).clone().translate(0, h / 2, 0)); },
   cyl: (r0, r1, h, kx, kz) => keep(`c${q(r0)}|${q(r1)}|${q(h)}|${q(kx)}|${q(kz)}`, () => lathe(rolled(Math.max(r0, 0.02), Math.max(r1, 0.02), h, Math.min(h * 0.4, Math.max(r0, r1) * 0.4, 0.14)), around(Math.max(r0 * kx, r1 * kx, r1 * kz)), kx, kz)),
@@ -82,5 +83,5 @@ export const clayShapes: Shapes = {
   card: (w, h) => keep(`s${q(w)}|${q(h)}`, () => slab(w, h, Math.max(0.05, Math.min(0.12, Math.min(w, h) * 0.08))).clone().translate(0, h / 2, 0)),
   ring: (r, t) => keep(`r${q(r)}|${q(t)}`, () => { const g = new THREE.TorusGeometry(r, Math.max(t, 0.03), 7, Math.max(12, around(r) + 6)); return g; }),
   stick: (r, len) => keep(`t${q(r)}|${q(len)}`, () => { const k = Math.max(r, 0.022); return lathe(rolled(k, k, len, Math.min(k, len * 0.4)), around(k)); }),
-};
+});
 export { egg };

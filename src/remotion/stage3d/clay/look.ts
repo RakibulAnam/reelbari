@@ -118,9 +118,8 @@ function light(): Rig3 {
   const c = key.shadow.camera; c.left = -10; c.right = 10; c.top = 12; c.bottom = -10; c.near = 1; c.far = 60; c.updateProjectionMatrix();
   rim.position.set(9, 9, -52); rim.target = key.target; front.position.set(2, 8, 0); front.target = key.target;
   const fire = new THREE.PointLight("#ffb257", 0, 34, 1.7); group.add(hemi, key, rim, front, key.target, fire);
-  lampAt.key = key; lampAt.fire = fire; lampAt.front = front;
   const set = (h: Hour3) => {
-    fire.intensity = 0; lampAt.hour = h;
+    lampAt.key = key; lampAt.fire = fire; lampAt.front = front; fire.intensity = 0; lampAt.hour = h;
     const out = h.out && !h.lamp, d = out ? h.dark : Math.min(h.dark, h.indoor ? 0.75 : 1), sun = C("#ffe3bd").lerp(C("#ffab6a"), h.low * 0.8), from = h.indoor ? [-9, 17, -12] : [-13 - h.low * 5, 20 - h.low * 8, -14];
     key.position.set(from[0], from[1], from[2]);
     if (h.indoor) {

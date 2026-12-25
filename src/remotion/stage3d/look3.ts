@@ -75,6 +75,8 @@ export type Look3 = {
   /** the last hand on the bones of somebody who is not riding */
   stance?: (f: Frame) => void;
   dots?: number;
+  /** the coarser copy of a look that weak phones draw */
+  lite?: boolean;
   eye?: (solved: Solved, now: WorldNow | undefined, sf?: ShotFrame) => Cam;
   setting?: (plan: PlacePlan | null, now: Opts3) => Setting | null;
   near?: (sf: ShotFrame) => THREE.Object3D[];

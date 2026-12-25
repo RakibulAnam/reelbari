@@ -31,7 +31,8 @@ let wet = (): THREE.Material | null => null;
 export const setWet = (f: () => THREE.Material) => { wet = f; };
 export function film(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, w: number, h: number): void {
   // (the brown water of a flood is wet clay too: rolled in folds, with pale thumbed crests)
-  if (lampAt.brown) for (const g of scene.children) for (const q of g.children) { const o = q as THREE.Mesh; if (o.isMesh && !o.castShadow && (Array.isArray(o.userData.n) || o.geometry.getAttribute("position")?.count === 73 * 57)) o.material = wet() ?? o.material; }
+  // (the sheet is kept from picture to picture: where the water is not brown it gets its own surface back)
+  for (const g of scene.children) for (const q of g.children) { const o = q as THREE.Mesh; if (o.isMesh && !o.castShadow && (Array.isArray(o.userData.n) || o.geometry.getAttribute("position")?.count === 73 * 57)) { o.userData.dry ??= o.material; o.material = lampAt.brown ? wet() ?? o.material : o.userData.dry; } }
   // what is soft at the edge belongs to the lens: it goes with every picture of it, also while the puppets hold still
   for (const g of scene.children) for (const o of g.children) { const q = o.userData.at as { cx: number; cy: number; size: number; flip: boolean } | undefined; if (!q) continue; const P = cam.projectionMatrix.elements, D = 1.4, k = 2 / 1080 / P[0] * D; cam.updateMatrixWorld(); o.position.set((((q.cx / 540 - 1) + P[8]) / P[0]) * D, ((1 - q.cy / 960 + P[9]) / P[5]) * D, -D).applyMatrix4(cam.matrixWorld); o.quaternion.setFromRotationMatrix(cam.matrixWorld); o.scale.set((q.flip ? -1 : 1) * q.size * k, q.size * k, 1); o.updateMatrixWorld(); }
   const f = lampAt.focus, plain = () => { r.setRenderTarget(null); r.render(scene, cam); };

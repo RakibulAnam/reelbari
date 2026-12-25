@@ -18,5 +18,5 @@ export const lampAt = {
   /** brown water lies over the street */
   brown: false,
   /** everything at rest: nothing of the picture before is left in the far picture, which is taken before `near` is asked */
-  still(_pose: number) { POOL.uPoolK.value.set(0, 0.4, 0, 0); POOL.uPane.value.set(0, 0, 0, 0); this.focus = { a: 0, b: 999, blur: 0, corner: 0 }; },
+  still(_pose: number) { POOL.uPoolK.value.set(0, 0.4, 0, 0); POOL.uPane.value.set(0, 0, 0, 0); POOL.uSea.value = 0; this.brown = false; this.focus = { a: 0, b: 999, blur: 0, corner: 0 }; },
 };

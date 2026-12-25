@@ -16,12 +16,14 @@ import { stance, tailor } from "./tailor";
  * hard dots. Speech and captions are laid over it by the stage, at full size: they stay crisp.
  */
 export const WIDE = 360;
+/** how far leaves stay thin before the lens until a picture says so */
+const CLEAR = 0;
 /** dots of texture to one stage unit (100 px), as share of a 64-dot tile */
 const DENSE = 15 / 64;
 
-/** the skins given out so far, by the ratio of their colours: finish() gets one merged body and has to tell skin from cloth */
+/** the skins given out for the body that is being made, by the ratio of their colours: finish() gets one merged body and has to tell skin from cloth */
 const skins: [number, number][] = [];
-/** the colours of hair given out so far (tailor.ts tells them): hair is painted in strands, not woven */
+/** and the colours of its hair (tailor.ts tells them): hair is painted in strands, not woven */
 const hairs: [number, number, number][] = [];
 function hairIs(hex: string) { const k = T.set(retro.tint(hex, "cloth")); if (!hairs.some((q) => Math.abs(q[0] - k.r) + Math.abs(q[1] - k.g) + Math.abs(q[2] - k.b) < 0.004)) { if (hairs.length > 60) hairs.shift(); hairs.push([k.r, k.g, k.b]); } }
 const isHair = (r: number, g: number, b: number) => hairs.some((q) => Math.abs(q[0] - r) + Math.abs(q[1] - g) + Math.abs(q[2] - b) < 0.006);
@@ -52,7 +54,7 @@ function finish(g: THREE.BufferGeometry, o: { size: number; kind: string; seed: 
 /** the light of the shot, one set of numbers for every material */
 const U = {
   uKeyDir: { value: new THREE.Vector3(0, 1, 0) }, uKey: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uRim: { value: new THREE.Color() },
-  uLampAt: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uFogD: { value: new THREE.Vector3(40, 110, 0.5) }, uDots: { value: new THREE.Vector2(WIDE, 640) }, uSec: { value: 0 }, /** leaves nearer than this are let through: a crown between the lens and the people would be the whole picture */ uClear: { value: 0 }, uHigh: { value: new THREE.Color() },
+  uLampAt: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uFogD: { value: new THREE.Vector3(40, 110, 0.5) }, uDots: { value: new THREE.Vector2(WIDE, 640) }, uSec: { value: 0 }, /** leaves nearer than this are let through: a crown between the lens and the people would be the whole picture */ uClear: { value: CLEAR }, uHigh: { value: new THREE.Color() },
 };
 const VERT = /* glsl */`
 attribute vec3 aTex;attribute float aTile;varying vec3 vTx;varying vec3 vNr;varying float vTile;varying vec3 vLow;varying vec3 vKeyL;varying float vFar;varying vec3 vVw;
@@ -207,7 +209,10 @@ function draw(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, w: 
 
 const hsl = { h: 0, s: 0, l: 0 }, T = new THREE.Color();
 export const retro: Look3 = {
-  id: "retro3d", round: { limb: 10, along: 1, small: 5 }, shapes: retroShapes, finish, material, light, draw, face: (look) => face(look, material("face"), paper), tailor, stance, setting: (_p, o) => retroSet(o), near: (sf) => { clockTo(sf.pl.g / 30); return near(retro, sf); }, eye: eye as Look3["eye"],
+  id: "retro3d", round: { limb: 10, along: 1, small: 5 }, shapes: retroShapes, finish, material, light, draw, face: (look) => face(look, material("face"), paper), /* (what is skin and hair on one body is told by that body alone: black hair next to a dark face made before it would be painted as skin) */ tailor: (b) => { skins.length = hairs.length = 0; return tailor(b); }, stance, setting: (_p, o) => retroSet(o),
+  // nothing of the picture before is left in the far picture, which is taken before `near` and `draw` say what is now
+  onPose: () => { U.uSec.value = 0; U.uClear.value = CLEAR; U.uDots.value.set(WIDE, 640); },
+  near: (sf) => { clockTo(sf.pl.g / 30); return near(retro, sf); }, eye: eye as Look3["eye"],
   // paint of those years: a little dusty, never neon, never pure black or white
   tint: (hex, what) => {
     if (what === "set" && /^#(?:8a6a48|85683f)$/i.test(hex)) return FLOOD;

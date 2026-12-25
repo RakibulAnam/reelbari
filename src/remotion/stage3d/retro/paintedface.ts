@@ -32,11 +32,13 @@ export function paintedFace(look: Look3, paper: (t: THREE.Texture) => THREE.Mate
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, c = a + NX + 1; I.push(a, a + 1, c + 1, a, c + 1, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.setAttribute("aFu", new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.computeVertexNormals(); mesh.geometry.dispose(); mesh.geometry = g;
   };
-  const set = (f: Frame) => {
-    const b = f.body, r = b.recipe, h = b.head.h, H = f.bones.head, K = lookIn(r.build), small = K?.age === "child" || K?.age === "toddler", woman = K?.sex === "f", old = K?.age === "old";
+  const set = (f0: Frame) => {
+    const b = f0.body, r = b.recipe, h = b.head.h, A = f0.bones.head, K = lookIn(r.build), small = K?.age === "child" || K?.age === "toddler", woman = K?.sex === "f", old = K?.age === "old";
     if (cut !== b.key) { cut = b.key; sheet(b); }
-    mesh.matrix.set(H.x[0], H.y[0], H.z[0], H.p[0], H.x[1], H.y[1], H.z[1], H.p[1], H.x[2], H.y[2], H.z[2], H.p[2], 0, 0, 0, 1); mesh.matrixWorldNeedsUpdate = true;
-    const now = `${b.key}|${JSON.stringify(f.face, (_k, v) => (typeof v === "number" ? Math.round(v * 24) : v))}`; if (now === last) return; last = now;
+    mesh.matrix.set(A.x[0], A.y[0], A.z[0], A.p[0], A.x[1], A.y[1], A.z[1], A.p[1], A.x[2], A.y[2], A.z[2], A.p[2], 0, 0, 0, 1); mesh.matrixWorldNeedsUpdate = true;
+    const face = JSON.stringify(f0.face, (_k, v) => (typeof v === "number" ? Math.round(v * 24) / 24 : v)), now = `${b.key}|${face}`; if (now === last) return; last = now;
+    // (painted from the face as it is named here, on a head that looks straight on: the picture is kept, and must not hang on which frame of a smile was drawn first)
+    const H: Frame["bones"][string] = { ...A, x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], p: [0, 0, 0] }, f: Frame = { ...f0, face: JSON.parse(face) as Frame["face"], bones: { ...f0.bones, head: H } };
     const skin = rgb(look.tint(r.colors.skin, "skin")), dark = (skin[0] + skin[1] + skin[2]) / 3 < 95, sx = 1 / (H.x[0] ** 2 + H.x[1] ** 2 + H.x[2] ** 2), sy = 1 / (H.y[0] ** 2 + H.y[1] ** 2 + H.y[2] ** 2);
     for (let i = 0; i < W * HH; i++) { data[i * 4] = skin[0]; data[i * 4 + 1] = skin[1]; data[i * 4 + 2] = skin[2]; data[i * 4 + 3] = 0; }
     const PX = W / (2 * SPAN * b.head.rx) /* dots to a unit, across the middle */, PY = HH / ((TOP - LOW) * h), flat = (x: number, y: number): Q => ({ x: (Math.asin(clamp(x / wide(b, y), -1, 1)) / (2 * SPAN) + 0.5) * W, y: ((y / h - LOW) / (TOP - LOW)) * HH });

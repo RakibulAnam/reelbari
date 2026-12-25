@@ -38,7 +38,8 @@ export const UNIT = {
   blade: new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5).toNonIndexed(),
 };
 const cylCache = new Map<string, THREE.BufferGeometry>();
-const cylGeo = (r0: number, r1: number, seg: number) => {
+const cylGeo = (a: number, b: number, seg: number) => {
+  const r0 = Math.round(a * 1000) / 1000, r1 = Math.round(b * 1000) / 1000;
   const k = `${r0.toFixed(3)}.${r1.toFixed(3)}.${seg}`;
   let g = cylCache.get(k);
   if (!g) { g = new THREE.CylinderGeometry(r0, r1, 1, seg, 1).translate(0, 0.5, 0).toNonIndexed(); if (cylCache.size < 400) cylCache.set(k, g); }
@@ -49,6 +50,9 @@ const cylGeo = (r0: number, r1: number, seg: number) => {
  * The forms a look makes everything of. Sizes are full sizes in the mould's own units; all stand on y 0 (a ball is
  * centred, a card stands on y 0 facing +z, a blade runs out along +z). Not indexed or indexed, with normals; cache them.
  */
+/** a size as round as it is in the name a form is kept under (5 thousandths; a thin one finer). It is MADE of that size too: else the first who asks for "about 1.2" decides by a hair how long everybody's is */
+export const roundly = (v: number) => (Math.abs(v) < 0.1 ? Math.round(v * 1000) / 1000 : Math.round(v * 200) / 200);
+export const evenly = (s: Shapes): Shapes => Object.fromEntries(Object.entries(s).map(([k, f]) => [k, (...a: (number | boolean)[]) => (f as (...a: (number | boolean)[]) => THREE.BufferGeometry)(...a.map((v) => (typeof v === "number" ? roundly(v) : v)))])) as Shapes;
 export type Shapes = {
   box: (w: number, h: number, d: number) => THREE.BufferGeometry;
   /** r0 the top, r1 the bottom; kx, kz squash it */

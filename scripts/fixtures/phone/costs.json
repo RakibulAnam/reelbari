@@ -1,11 +1,6 @@
 {
- "clay": {
-  "tris": 90053
- },
- "retro3d": {
-  "calls": 64,
-  "tris": 86764
- },
+ "clay": {},
+ "retro3d": {},
  "lightShadow": {},
  "nakshiKantha": {
   "nodes": 2205,

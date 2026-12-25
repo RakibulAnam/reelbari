@@ -53,9 +53,9 @@ export class Px {
 const labels = new Map<string, { m: THREE.Material; k: number }>();
 /** words painted on a board: as big as fits in w x h (units), facing +z */
 export function label(words: string, w: number, h: number, col: string): THREE.Mesh {
-  const key = `${words}|${(w / h).toFixed(2)}|${col}`; let l = labels.get(key);
+  const wide = Number((w / h).toFixed(2)), key = `${words}|${wide}|${col}`; let l = labels.get(key);
   if (!l) {
-    const c = document.createElement("canvas"), H = 160, W = Math.max(64, Math.min(1024, Math.round((H * w) / h))); c.width = W; c.height = H; const g = c.getContext("2d")!;
+    const c = document.createElement("canvas"), H = 160, W = Math.max(64, Math.min(1024, Math.round(H * wide))); c.width = W; c.height = H; const g = c.getContext("2d")!;
     let s = H * 0.72; g.font = `800 ${s}px ${FONT_STACK}`; const mw = g.measureText(words).width; if (mw > W * 0.94) { s *= (W * 0.94) / mw; g.font = `800 ${s}px ${FONT_STACK}`; }
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = col; g.fillText(words, W / 2, H / 2 + s * 0.04);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;

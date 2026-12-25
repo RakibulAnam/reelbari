@@ -49,7 +49,7 @@ function lump(part: Part, rest: Frame, boneAt: (n: string) => number, look: Look
     for (let i = 0; i < m.skin.length; i++) { const l: P3 = [m.local[i * 3], m.local[i * 3 + 1], m.local[i * 3 + 2]]; push(at(f, l), b, b, 0, l[0] / cell, l[1] / cell); }
     return { p, n: normals(p, [...m.index]), i: [...m.index], bone, w, pat, part };
   }
-  const all0 = rounded(part.shape.rings).filter((r) => rest.bones[r.bone]), rings = look.round.along < 2 && look.round.limb > 6 && look.eyes === "bead" ? fewer(all0) : all0; if (rings.length < 2) return null;
+  const all0 = rounded(part.shape.rings).filter((r) => rest.bones[r.bone]), rings = look.lite || (look.round.along < 2 && look.round.limb > 6 && look.eyes === "bead") ? fewer(all0) : all0; if (rings.length < 2) return null;
   const open = rings.some((r) => r.arc), wide = Math.max(...rings.map((r) => Math.max(r.rx, r.rz))), K = wide < 0.022 ? look.round.small : look.round.limb, cols = K + 1;
   // a sash or a sari's end is a flat strip in a recipe: here it lies round the chest it crosses, instead of standing off it like a board
   const torso = rest.body, sash = part.what === "worn" && part.layer === 2 && (part.group === "torso" || part.group === "back") && rings.every((r) => !r.arc && r.rz < 0.02 * torso.H && r.rx > r.rz * 2.5 && /^s\d/.test(r.bone));

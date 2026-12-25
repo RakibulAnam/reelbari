@@ -114,6 +114,7 @@ async function work(src: Source, onState: (s: State) => void, signal: AbortSigna
 
   const begunAs = await store.get(`${id}/begun`).then((b) => b?.text()), [print, was, px] = begunAs?.split("|") ?? [];
   let level: Level, resumed = false;
+  let work: number | undefined;
   if (print === src.print && was && (px === "1080" || px === "720")) { level = { rung: Number(was), size: Number(px) as Size }; resumed = true; }
   else {
     onState({ step: "test" });
@@ -125,17 +126,18 @@ async function work(src: Source, onState: (s: State) => void, signal: AbortSigna
       onState(outcome === "retry" ? { step: "cannot", why } : { step: "failed", message: why, outcome });
       return;
     }
-    level = c.level;
+    level = c.level; work = c.work;
   }
   // our server mixes the sound while the picture is drawn here
   const sound = fetchSound(id, signal);
   sound.catch(() => undefined);
   for (;;) {
-    try { await store.put(`${id}/begun`, new Blob([`${src.print}|${level.rung}|${level.size}`])); await drawAll(src, level, resumed, sound, onState, signal); return; }
+    try { await store.put(`${id}/begun`, new Blob([`${src.print}|${level.rung}|${level.size}`])); await drawAll(src, level, resumed, sound, onState, signal, work); return; }
     catch (e) {
       signal.throwIfAborted();
-      if (e instanceof Refused) throw e;
-      await store.clear(id);
+      // no fault of the drawing: what is done stays, and another try goes on from there
+      if (e instanceof Refused || e instanceof NoSound || /ChunkLoadError|Loading (CSS )?chunk|dynamically imported module/i.test(text(e))) throw e;
+      await store.clear(id); work = undefined;
       resumed = false;
       // it grew hot and stayed slow: from the beginning, at a step it can keep up with
       if (e instanceof TooHot) { console.warn(`[device] too slow at rung ${level.rung}, going on at ${e.level.rung}`); level = e.level; remember(src.timeline.template, level); continue; }
@@ -163,20 +165,33 @@ async function fetchSound(id: string, signal: AbortSignal): Promise<Blob> {
   }
 }
 
+/** the pieces are drawn, but the sound does not come: the internet is away */
+class NoSound extends Error {}
+/** How long this page was not on the screen since `from`: a locked phone draws nothing, and that is neither slowness nor heat. */
+function awayClock() {
+  let sum = 0, since = document.visibilityState === "hidden" ? performance.now() : null as number | null;
+  const turn = () => { if (document.visibilityState === "hidden") since ??= performance.now(); else if (since !== null) { sum += performance.now() - since; since = null; } };
+  document.addEventListener("visibilitychange", turn);
+  return { ms: () => sum + (since === null ? 0 : performance.now() - since), stop: () => document.removeEventListener("visibilitychange", turn) };
+}
 /** thrown when the reel has to begin again one step lower */
 class TooHot extends Error { constructor(public level: Level) { super("the device is too hot for this step"); } }
 const rest = (ms: number, signal: AbortSignal) => new Promise<void>((r) => { const t = setTimeout(done, ms); function done() { clearTimeout(t); signal.removeEventListener("abort", done); r(); } signal.addEventListener("abort", done, { once: true }); });
 
-async function drawAll(src: Source, level: Level, resumed: boolean, sound: Promise<Blob>, onState: (s: State) => void, signal: AbortSignal): Promise<void> {
+async function drawAll(src: Source, level: Level, resumed: boolean, sound: Promise<Blob>, onState: (s: State) => void, signal: AbortSignal, /** seconds of work per second of video, from the test: what the time left goes by until enough is drawn */ work?: number): Promise<void> {
+  const away = awayClock();
+  try { return await drawPieces(src, level, resumed, sound, onState, signal, away.ms, work); } finally { away.stop(); }
+}
+async function drawPieces(src: Source, level: Level, resumed: boolean, sound: Promise<Blob>, onState: (s: State) => void, signal: AbortSignal, away: () => number, work?: number): Promise<void> {
   const { drawnIn, drawPiece, join, ladderOf, LostGraphics, PiecesDiffer, qualityOf } = await import("./draw"), { rung, size } = level, ladder = ladderOf(src);
   const id = src.renderId, seconds = src.frames / src.fps, bitrate = bitrateFor(seconds, size, src.maxUploadMb);
   const list = pieces(src.frames, src.fps), key = (i: number) => `${id}/${src.print}/${rung}-${size}/${i}`;
   for (let again = false; ; again = true) {
     const parts: { blob: Blob; at: number[]; to: number }[] = [], each: number[] = [];
     let done = 0, drawn = 0, lastTold = 0, rests = 0, rested = 0, before: number | undefined;
-    const t0 = performance.now();
+    const t0 = performance.now(), away0 = away();
     const report = (resting = false) => {
-      const per = drawn > src.fps ? (performance.now() - t0 - rested) / drawn : null, progress = done / src.frames;
+      const per = drawn > src.fps ? (performance.now() - t0 - rested - (away() - away0)) / drawn : work ? (work * 1000) / src.fps : null, progress = done / src.frames;
       onState({ step: "draw", progress, msLeft: per === null ? null : per * (src.frames - done), size, resumed, ...(resting ? { resting } : {}) });
       // our server hears from us now and then, so the reel's page on another device can show it
       if (Date.now() - lastTold > 10_000) { lastTold = Date.now(); void tell(id, { do: "progress", progress }, 1).catch(() => undefined); }
@@ -186,9 +201,9 @@ async function drawAll(src: Source, level: Level, resumed: boolean, sound: Promi
       if (blob) { done = range[1] + 1; report(); }
       for (let t = 0; !blob; t++) {
         try {
-          const at: number[] = []; let was = 0;
+          const at: number[] = [], hid = away(); let was = 0;
           blob = await drawPiece(src, level, range, { bitrate, signal, onFrame: (n) => { at.push(performance.now()); done = range[0] + n; drawn += n - was; was = n; if (at.length % 5 === 0) report(); } });
-          if (at.length > 5) each.push((at.at(-1)! - at[0]) / (at.length - 1));
+          if (at.length > 5 && away() === hid) each.push((at.at(-1)! - at[0]) / (at.length - 1));
         } catch (e) {
           signal.throwIfAborted();
           done = range[0];
@@ -208,7 +223,7 @@ async function drawAll(src: Source, level: Level, resumed: boolean, sound: Promi
       if (next === "lower") throw new TooHot({ rung: lower!, size: size === 720 ? 720 : qualityOf(src, lower!).px });
     }
     onState({ step: "sound" });
-    const track = await sound;
+    const track = await sound.catch((e: unknown) => { if (e instanceof Refused) throw e; return fetchSound(id, signal); }).catch((e: unknown) => { if (e instanceof Refused || signal.aborted) throw e; throw new NoSound(text(e)); });
     onState({ step: "join" });
     try {
       const file = await join(parts, track, src.fps, seconds);

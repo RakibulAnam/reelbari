@@ -108,8 +108,8 @@ export function DeviceRender({ renderId, title, canAskServer, onServer, onClose,
   const [head, line] = ((): [string, string] => {
     switch (state.step) {
       case "load": return [t("রিল আনা হচ্ছে", "Getting the reel"), ""];
-      case "test": return [t("আপনার ডিভাইস পরীক্ষা হচ্ছে", "Checking your device"), t("এক সেকেন্ডের ভিডিও বানিয়ে দেখা হচ্ছে কোন মানে ভালো হবে।", "Making one second of video to see which quality suits it.")];
-      case "draw": return [t(`ভিডিও তৈরি হচ্ছে: ${n(Math.floor(state.progress * 100))}%`, `Making the video: ${Math.floor(state.progress * 100)}%`), state.resting ? t("ফোন গরম হয়ে গেছে, একটু ঠান্ডা হলে আবার চলবে।", "The phone is hot. It rests for a moment, then goes on.") : state.msLeft === null ? (state.resumed ? t("যেখানে থেমেছিল সেখান থেকে চলছে।", "Going on from where it stopped.") : "") : t(leftBn(state.msLeft), leftEn(state.msLeft))];
+      case "test": return [t("আপনার ডিভাইস পরীক্ষা হচ্ছে", "Checking your device"), t("এক সেকেন্ডের ভিডিও বানিয়ে দেখা হচ্ছে কোন মানে ভালো হবে। ধীর ফোনে এক-দুই মিনিট লাগতে পারে।", "Making one second of video to see which quality suits it. On a slow phone this can take a minute or two.")];
+      case "draw": return [t(`ভিডিও তৈরি হচ্ছে: ${n(Math.floor(state.progress * 100))}%`, `Making the video: ${Math.floor(state.progress * 100)}%`), state.resting ? t("ফোন গরম হয়ে গেছে, ২০ সেকেন্ড ঠান্ডা হয়ে নিজে থেকেই আবার চলবে।", "The phone is hot. It rests for 20 seconds, then goes on by itself.") : state.msLeft === null ? (state.resumed ? t("যেখানে থেমেছিল সেখান থেকে চলছে।", "Going on from where it stopped.") : "") : t(leftBn(state.msLeft), leftEn(state.msLeft))];
       case "sound": return [t("শব্দ যোগ হচ্ছে", "Adding the sound"), t("কণ্ঠ, শব্দ আর মিউজিক এক করা হচ্ছে।", "Mixing the voices, sounds and music.")];
       case "join": return [t("ভিডিও জোড়া হচ্ছে", "Joining the video"), t("আর কয়েক সেকেন্ড।", "A few more seconds.")];
       case "upload": return [t(`কপি রাখা হচ্ছে: ${n(Math.floor(state.progress * 100))}%`, `Keeping a copy: ${Math.floor(state.progress * 100)}%`), t("ভিডিও তৈরি হয়ে গেছে। চাইলে এখনই সেভ করতে পারেন।", "The video is made. You can save it now.")];
@@ -139,7 +139,7 @@ export function DeviceRender({ renderId, title, canAskServer, onServer, onClose,
       ) : null}
       {working && state.step !== "upload" ? (
         <p className="rounded-[14px] bg-marigold px-4 py-2 text-[16px] font-bold text-ink">
-          {t("এই পাতা খোলা রাখুন।", "Keep this page open.")} {hidden ? t("অন্য অ্যাপে গেলে কাজ ধীর হয় বা থেমে যায়।", "In another app the work slows down or stops.") : t("ভিডিও আপনার ডিভাইসেই তৈরি হচ্ছে।", "The video is being made on your device.")}
+          {t("এই পাতা খোলা রাখুন।", "Keep this page open.")} {hidden ? t("অন্য অ্যাপে গেলে বা স্ক্রিন লক হলে কাজ থেমে থাকে, ফিরে এলে নিজে থেকেই চলে।", "In another app or with the screen locked the work waits. It goes on by itself when you come back.") : t("ভিডিও আপনার ডিভাইসেই তৈরি হচ্ছে।", "The video is being made on your device.")}
         </p>
       ) : null}
       <div className="flex flex-wrap justify-center gap-3">
