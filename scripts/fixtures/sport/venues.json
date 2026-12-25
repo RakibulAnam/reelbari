@@ -1,0 +1,87 @@
+[
+ {
+  "id": "s21-boxnight",
+  "style": "retro3d",
+  "text": "The hall is packed for the boxing final. Nora and Vega circle each other in the ring. Vega throws a punch, and Nora ducks under it. Nora answers with one hard right on Vega's jaw. Vega's knees fold and she falls on the canvas. The crowd roars and Nora lifts both arms.",
+  "facts": {
+   "striker": "nora",
+   "does": "hit",
+   "foe": "vega",
+   "result": "down",
+   "venue": "gym"
+  }
+ },
+ {
+  "id": "s22-shuttle",
+  "style": "halftoneComic",
+  "text": "The last point of the badminton match in the sports hall. Lin serves the shuttle high over the net. Omar runs back and hits it. Lin smashes it down past him. Omar drops his racket and laughs, and the two shake hands.",
+  "facts": {
+   "striker": "lin",
+   "does": "hit",
+   "foe": "omar",
+   "result": "point",
+   "venue": "gym"
+  }
+ },
+ {
+  "id": "s23-pingpong",
+  "style": "rubberHose",
+  "text": "Office lunch break, and the table tennis table is waiting in the club room. Bella serves. Mr. Finch hits it back over the net. Bella hits it again, right into the corner, and Mr. Finch misses. Bella raises her paddle and dances.",
+  "facts": {
+   "striker": "bella",
+   "does": "hit",
+   "foe": "finch",
+   "result": "point",
+   "venue": "room|gym|office"
+  }
+ },
+ {
+  "id": "s24-kabaddi",
+  "style": "retro3d",
+  "text": "It is the kabaddi final of two villages. Rafi runs into the other half and touches the big defender on the arm. The defenders rush at him. Rafi turns and runs back over the line. His whole team cheers.",
+  "facts": {
+   "striker": "rafi",
+   "venue": ".",
+   "result": "touch",
+   "foe": "defender"
+  }
+ },
+ {
+  "id": "s25-swim",
+  "style": "rubberHose",
+  "text": "Three girls stand at the edge of the swimming pool. The whistle blows and they jump in. Mina swims ahead of the others. She touches the wall first and lifts her fist out of the water.",
+  "facts": {
+   "striker": "mina",
+   "venue": "tiles|stands|pool",
+   "result": "first"
+  }
+ },
+ {
+  "id": "s26-carrom",
+  "style": "halftoneComic",
+  "text": "Two old friends sit at the carrom board in the tea stall. Karim flicks the striker and the red queen drops into the pocket. Salam holds his head in both hands. Karim laughs and pours him a cup of tea.",
+  "facts": {
+   "striker": "karim",
+   "venue": "."
+  }
+ },
+ {
+  "id": "s27-sprint",
+  "style": "retro3d",
+  "text": "Three runners wait at the start of the hundred meter race. The gun goes off and they run. Little Dani is behind, then she runs past Vera. Dani breaks the finish tape first and throws her arms up.",
+  "facts": {
+   "striker": "dani",
+   "result": "first",
+   "venue": "track|stadium|stands|grass"
+  }
+ },
+ {
+  "id": "s28-chess",
+  "style": "retro3d",
+  "text": "Grandpa Otto and little Nia play chess in the park. Otto rubs his chin. Nia moves her white queen and smiles. Otto looks at the board, laughs and shakes her hand.",
+  "facts": {
+   "striker": "nia",
+   "venue": "."
+  }
+ }
+]

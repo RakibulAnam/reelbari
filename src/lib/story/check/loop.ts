@@ -66,7 +66,7 @@ function offTheLine(b: Block): Block {
  */
 export function carriersOf(t: SceneTimeline): SceneTimeline {
   const st = t.staging as Staging, w = tellWorld({ ...t, gaps: undefined } as SceneTimeline).timeline, had = w.staging as Staging; let any = false;
-  const own = (x: Staging["shots"][number]) => { const b = x.world; return !!(b?.surfaces?.length || b?.medium || b?.assemblies?.length || b?.forces?.length || b?.supports?.some((q) => /* (a swimmer alone is not a world: the water is) */ q.by !== "medium")); };
+  const own = (x: Staging["shots"][number]) => { const b = x.world; return !!(b?.arena || b?.surfaces?.length || b?.medium || b?.assemblies?.length || b?.forces?.length || b?.supports?.some((q) => /* (a swimmer alone is not a world: the water is) */ q.by !== "medium")); };
   // nature only: a crowd that "erupts" is no explosion, a match is the record's own, and how a body holds itself is the record's to say
   const shots = st.shots.map((sh, i) => {
     const q = had.shots[i], b = q?.world && offTheLine(q.world); if (!q || !b || own(sh)) return sh; /* (stairs are a piece of the record's place, never read out of the words once more: somebody who carries a thing "down" got steps through every room) */ if (b.surfaces?.some((x) => x.kind === "steps")) return sh; const forces = (b.forces ?? []).filter((f) => f.kind === "wind" || f.kind === "flow"); if (!b.surfaces?.length && !b.medium && !forces.length) return sh; any = true;

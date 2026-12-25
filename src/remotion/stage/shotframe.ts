@@ -14,6 +14,7 @@ import { withLenses } from "./plainlens";
 import { aboard, fitted, rideSize, seatInside } from "./styles/figure/ride";
 import { pillions, toldFleet, toldRow } from "./styles/figure/told";
 import { asides, gripped, stepped, type Aside } from "./aside";
+import { onShoulders } from "../sports/shoulders";
 import { backOff, bow, embrace, fitRow, spread, tooHigh, withSpots, recipeFor, spotsOf } from "./styles/figure/where";
 
 /** Somebody who is going up with a piece (or flying) as they were before it: the camera does not follow a lift. */
@@ -83,7 +84,7 @@ function rowOf(timeline: SceneTimeline, scene: Scene, index: number, frame: numb
   // Phase 3: bodies acting on each other (holding hands, a carry, a shove, a fight's grapples); a shot with no
   // binds and no combat hands the very same actors back
   const links = linksForPlay(pl1, frame, durationInFrames, timeline.fps);
-  const bound0 = liftComposed(applyBinds(pl1.actors, links), links);
+  const bound0 = onShoulders(timeline, liftComposed(applyBinds(pl1.actors, links), links), pl1.shot.binds, (from + frame) / (timeline.fps || 30));
   // Phase 5 (A18): a dance routine puts its performers in their formation slot, in their move, on the beat
   const bound = pl1.shot.routine ? danceActors(bound0, pl1.shot.routine, frame / (timeline.fps || 30)) : bound0;
   // a thing handed over passes through the air between two whole bodies: they stand an arm apart

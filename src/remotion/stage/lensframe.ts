@@ -306,7 +306,7 @@ export function lensFrame(t: SceneTimeline, scene: Scene, index: number, i: numb
   if (prev >= 0) { const gl = clamp((frame - cut.f0) / Math.max(8, Math.min(26, (cut.f1 - cut.f0) * 0.5)), 0, 1); if (gl < 1) { const c0 = cutOf(t, scene, index, prev, dur, from, standAt, ride); cam = mixCam(at(c0, c0.f1 - 1), cam, gl * gl * (3 - 2 * gl)); } }
   const solved: Solved = { cam, view: cut.view, restage: { who: Object.fromEntries(moves) } }, proj = (s.pl as Machined).road ? ("lens" as const) : projectionOf(t.template), turning = cam.kind === "lens" ? proj === "lens" : !p2.travel && /^(?:drum|page)$/.test(proj);
   // a drawn world has no other side, its people have: a set-up from behind shows their backs where they stand
-  const fromBehind = !p2.travel && proj !== "lens" && Math.abs(((cut.view.yaw % 360) + 540) % 360 - 180) > 100;
+  const fromBehind = !p2.travel && proj !== "lens" && !worldOf(t.staging!.shots[index] as Shot)?.arena && Math.abs(((cut.view.yaw % 360) + 540) % 360 - 180) > 100;
   /** degrees in the room: 0 to the audience, 90 to the right of the stage */
   const headingOf = (a: ActorNow): number => { const c = carriedOf(a); if (c?.free) return c.free.yaw; const h0 = cut.toward.get(`${a.who}|${a.face}`) ?? 45, T = pl.touch?.[a.who], to = T && /\.(?:front|hand)$/.test(T.target ?? "") && !T.target!.startsWith("self.") ? pl.actors.find((q) => T.target!.startsWith(`${q.who}.`)) : undefined, /* (from hand to hand they turn to each other, or an arm that goes out goes only towards us) */ h = to && (to.x - a.x) * a.face > 0 && !a.ride && h0 < 74 ? mix(h0, 74, soft(0, 1, T!.k ?? 1)) : h0, own = moves.get(a.who)?.turn ?? 0; return a.face * h + own; };
   const seenFrom: Cam = cam.kind === "lens" ? cam : pageEye(cut.view.yaw);

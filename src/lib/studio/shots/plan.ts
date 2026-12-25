@@ -162,7 +162,7 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
       const eye = p.projection === "lens" ? c.yaw * s.side : /^(?:drum|page)$/.test(p.projection) ? Math.max(-36, Math.min(36, c.yaw * s.side * 0.6)) : undefined, who = strict ? m.frame![0] : f.say ?? m.who, him = q.bodies.find((b) => b.who === who);
       if (led && him && eye !== undefined && c.size !== "insert" && !["place", "crowd", "scale", "ride"].includes(m.purpose)) { const turn = Math.abs(((him.heading - eye + 540) % 360) - 180); cost += turn > 94 ? (strict || f.say ? 7 : 3) : turn > 84 ? 1.5 : 0; }
       // who acts is large enough that hands and face can be read; the air round them is the director's
-      if (led && !["place", "crowd", "scale", "ride"].includes(m.purpose) && c.size !== "insert") { const z = g.used.subject ? g.sight.rects[g.used.subject] : undefined, tall = z ? Math.max(z.b - z.t, (z.r - z.l) * 0.8) / 1920 : 0; cost += Math.max(0, (strict ? 0.33 : 0.28) - tall) * (strict ? 45 : 18); }
+      if (led && !["place", "crowd", "scale", "ride"].includes(m.purpose) && c.size !== "insert") { const z = g.used.subject ? g.sight.rects[g.used.subject] : undefined, tall = z ? Math.max(z.b - z.t, (z.r - z.l) * 0.8) / 1920 : 0; const blow = strict && m.purpose === "contact" && (f.shot.world?.arena?.uprights ?? []).every((u) => u.what === "ring") && !!f.shot.world?.arena; cost += Math.max(0, (blow ? 0.56 : strict ? 0.33 : 0.28) - tall) * (strict ? 45 : 18); }
       if (led) { for (const w of q.seated) if (g.sight.cut.includes(w) && !g.used.x[w]) cost += 2; if (c.angle === "behind") cost += (f.say ? 5 : 0) + (strict ? 5 : 0) + Math.max(0, d - 1.5) * 2; } }
     return cost;
   };

@@ -5,7 +5,7 @@ import type { BodyType, Outfit } from "../crowd/pools";
 import type { P3 } from "../recipe/math";
 import { restyle, type Paint } from "../stage/restyle";
 import { fromMetres, METRE, toStage } from "../stage/room";
-import { seenR, type GameNow, type PlayerNow } from "../world/arena";
+import { isPool, seenR, type GameNow, type PlayerNow } from "../world/arena";
 import type { FormationNow, MemberAt } from "../world/formation";
 import type { Arena } from "../world/types";
 
@@ -20,20 +20,30 @@ export type CardOf = React.FC<{ body: BodyType; outfit: Outfit; pose: Pose; fram
 export type ViewProps = { to: (p: P3) => { x: number; y: number; z: number; k: number }; pen?: Paint; Card?: CardOf; dark?: boolean; uid: string; /** the hand of the plain card */ hand?: "flat" | "doodle"; /** the place draws these itself */ has?: (what: string) => boolean; /** the turn of the lens, degrees */ yaw?: number };
 type Pt = { x: number; y: number };
 const NEAR = 0.6, f1 = (v: number) => (Math.abs(v) < 2e4 ? v : Math.sign(v) * 2e4).toFixed(1), RAD = Math.PI / 180;
-const far = (p: ViewProps, x: number, z: number) => p.to(fromMetres([x, 0, z])).z, HERE = 0.05 * METRE;
+export const far = (p: ViewProps, x: number, z: number) => p.to(fromMetres([x, 0, z])).z, HERE = 0.05 * METRE;
 const rowOf = (z: number) => toStage(fromMetres([0, 0, Math.min(z, 6)])).y;
 const TEAM = [["#e4483a", "#fff3e0"], ["#2f6fd0", "#f4d35e"], ["#f0b429", "#23314f"], ["#3a9a68", "#ffffff"]];
 
+/** a face that reaches far past the picture is cut to a frame round it: paint and paper never have to fill what nobody sees */
+function boxed(q: Pt[]): Pt[] {
+  let l = q; for (const [k, lim, s] of [["x", -700, 1], ["x", 1780, -1], ["y", -700, 1], ["y", 2620, -1]] as const) { const out: Pt[] = []; l.forEach((a, i) => { const b = l[(i + 1) % l.length], u = (a[k] - lim) * s, v = (b[k] - lim) * s; if (u >= 0) out.push(a); if (u >= 0 !== v >= 0) { const t = u / (u - v); out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); } }); l = out; } return l;
+}
 /** lines, faces and bars through the lens; what begins behind it is cut where it comes into view */
 function hand(p: ViewProps) {
-  const at = (q: P3) => p.to(fromMetres(q)), path = (q: readonly P3[], close: boolean): string => { const all = q.map((a) => ({ a, s: at(a) })), n = all.length, pts: Pt[] = []; for (let i = 0; i < n; i++) { const A = all[i], B = all[(i + 1) % n]; if (A.s.z >= NEAR) pts.push(A.s); if ((close || i < n - 1) && A.s.z >= NEAR !== B.s.z >= NEAR) { const u = (NEAR - A.s.z) / (B.s.z - A.s.z), s = at([0, 1, 2].map((j) => A.a[j] + (B.a[j] - A.a[j]) * u) as P3); pts.push(s); } } return pts.length < 2 ? "" : `M${pts.map((s) => `${f1(s.x)} ${f1(s.y)}`).join("L")}${close ? "Z" : ""}`; };
+  const at = (q: P3) => p.to(fromMetres(q)), path = (q: readonly P3[], close: boolean): string => { const all = q.map((a) => ({ a, s: at(a) })), n = all.length, pts: Pt[] = []; for (let i = 0; i < n; i++) { const A = all[i], B = all[(i + 1) % n]; if (A.s.z >= NEAR) pts.push(A.s); if ((close || i < n - 1) && A.s.z >= NEAR !== B.s.z >= NEAR) { const u = (NEAR - A.s.z) / (B.s.z - A.s.z), s = at([0, 1, 2].map((j) => A.a[j] + (B.a[j] - A.a[j]) * u) as P3); pts.push(s); } } const l = close && pts.some((s) => Math.abs(s.x - 540) > 2600 || Math.abs(s.y - 960) > 2600) ? boxed(pts) : pts; return l.length < 2 ? "" : `M${l.map((s) => `${f1(s.x)} ${f1(s.y)}`).join("L")}${close ? "Z" : ""}`; };
   const wide = (q: readonly P3[], w: number) => { const s = q.map(at).filter((a) => a.z > NEAR); return s.length ? (s.reduce((a, b) => a + b.k, 0) / s.length) * METRE * w : 0; };
   return { at, path, face: (key: string, q: readonly P3[], fill: string, o?: number) => { const d = path(q, true); return d ? <path key={key} d={d} fill={fill} opacity={o} /> : null; }, bar: (key: string, q: readonly P3[], w: number, col: string, least = 2) => { const d = path(q, false), k = wide(q, w); return d && k ? <path key={key} d={d} fill="none" stroke={col} strokeWidth={f1(Math.max(least, Math.min(70, k)))} strokeLinecap="round" strokeLinejoin="round" /> : null; } };
 }
 const styled = (p: ViewProps, n: React.ReactNode, key: string): React.ReactNode => (p.pen ? restyle(<g>{n}</g>, p.pen, { dark: !!p.dark, uid: `${p.uid}${key}` }, key) : n);
 
+/** the wall they swim to, right behind it the lens */
+export const POOL = -0.55;
 /** the ground a game is played on: its lines, painted as strips that lie on it */
-export function linesOf(a: Arena, p: ViewProps): Drawn | null {
+export function linesOf(a: Arena, p: ViewProps, g?: GameNow | null): Drawn | null {
+  if (isPool(a)) { // the pool: water from the edge they jump from to the wall they touch, with floats between the lanes
+    const h = hand(p), z0 = Math.max(-36, (g?.edge ?? -36) + 0.35), l = a.lines[0], x0 = l.at[0], x1 = l.at[2], n = l.n ?? 8, box = (y: number, a0: number, a1: number): P3[] => [[x0, y, a0], [x1, y, a0], [x1, y, a1], [x0, y, a1]];
+    return { key: "lines", z: 1e6, y: -1e6, node: styled(p, [h.face("deck", [[-16, 0.002, -40], [16, 0.002, -40], [16, 0.002, 6], [-16, 0.002, 6]], "#d9d2c3"), h.face("rim", box(0.004, z0 - 0.18, POOL + 0.18).map(([x, y, z]) => [x + Math.sign(x) * 0.18, y, z] as P3), "#f6f2e8"), h.face("water", box(0.006, z0, POOL), "#3f9fc4"), ...Array.from({ length: 12 }, (_, i) => { const z = z0 + ((POOL - z0) * (i + 0.5)) / 12, x = x0 + ((i * 7.3) % (x1 - x0 - 2)); return h.bar(`w${i}`, [[x, 0.01, z], [x + 0.5, 0.01, z + 0.05], [x + 1.1, 0.01, z]], 0.03, "#a9dcea", 1); }), ...Array.from({ length: n - 1 }, (_, j) => { const x = x0 + ((x1 - x0) * (j + 1)) / n, k = Math.min(26, Math.round((POOL - z0) / 0.6)); return Array.from({ length: k }, (_, i) => h.bar(`r${j}.${i}`, [[x, 0.05, z0 + ((POOL - z0) * i) / k], [x, 0.05, z0 + ((POOL - z0) * (i + 0.86)) / k]], 0.1, i % 2 ? "#f6f2e8" : "#d8402f", 1)); }).flat()], "lines") };
+  }
   if (!a.lines.length) return null; const h = hand(p), out: React.ReactNode[] = [], col = "#fbfaf2", W = 0.06, strip = (key: string, q: P3[]) => { const l: P3[] = [], r: P3[] = []; q.forEach((c, i) => { const A = q[Math.max(0, i - 1)], B = q[Math.min(q.length - 1, i + 1)], d = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1, nx = (-(B[2] - A[2]) / d) * W, nz = ((B[0] - A[0]) / d) * W; l.push([c[0] + nx, 0.004, c[2] + nz]); r.push([c[0] - nx, 0.004, c[2] - nz]); }); out.push(h.face(key, [...l, ...r.reverse()], col, 0.92)); };
   a.lines.forEach((l, i) => {
     const q = l.at, line = (x0: number, z0: number, x1: number, z1: number, k: string) => strip(`${i}${k}`, [[x0, 0, z0], [x1, 0, z1]]);
@@ -48,9 +58,18 @@ export function linesOf(a: Arena, p: ViewProps): Drawn | null {
 function net(h: ReturnType<typeof hand>, key: string, at: (u: number, v: number) => P3, nu: number, nv: number, col: string, w = 0.018): React.ReactNode {
   const d: string[] = []; for (let i = 0; i <= nu; i++) d.push(h.path(Array.from({ length: 11 }, (_, j) => at(i / nu, j / 10)), false)); for (let j = 0; j <= nv; j++) d.push(h.path(Array.from({ length: 17 }, (_, i) => at(i / 16, j / nv)), false)); const k = h.at(at(0.5, 0.5)); if (k.z < NEAR) return null; return <path key={key} d={d.join("")} fill="none" stroke={col} strokeWidth={f1(Math.max(1, Math.min(4, k.k * METRE * w)))} opacity={0.8} />;
 }
+/** what lies on a board, in halves of its width: dark squares, and men [x, z, colour, height (0: flat)] */
+export function menOf(what: string): { squares: [number, number][]; men: [number, number, string, number][] } {
+  const squared = /chess|draughts|checkers/.test(what), squares: [number, number][] = []; if (squared) for (let i = 0; i < 8; i++) for (let j = i % 2; j < 8; j += 2) squares.push([-0.86 + i * 0.215, -0.86 + j * 0.215]);
+  if (squared) { const tall = /chess/.test(what) ? 0.085 : 0; return { squares, men: ([[-3.5, -2.5, 0], [-3.5, 0.5, 1], [-3.5, 3.5, 0], [-2.5, -0.5, 0], [-2.5, 2.5, 0], [-0.5, 0.5, 0], [0.5, -1.5, 1], [2.5, -2.5, 1], [2.5, 1.5, 1], [3.5, -0.5, 1], [3.5, 2.5, 0]] as const).map(([i, j, big], n) => [i * 0.215, j * 0.215, n < 6 ? "#fbf6ea" : "#2b2422", tall * (big ? 1.4 : 1)]) }; }
+  return { squares, men: Array.from({ length: 13 }, (_, i) => { const r = i ? 0.16 + 0.42 * ((i * 7) % 5) / 5 : 0, a = i * 2.4; return [Math.cos(a) * r, Math.sin(a) * r, i ? (i % 2 ? "#2b2422" : "#fbf6ea") : "#c93a2e", 0] as [number, number, string, number]; }) };
+}
 /** what stands on the ground of a game, and what the ball does to it */
 export function uprightsOf(a: Arena, g: GameNow | null, p: ViewProps): Drawn[] {
   const h = hand(p), out: Drawn[] = [], hit = g?.hit, put = (key: string, z: number, n: React.ReactNode) => out.push({ key, z: far(p, X0, z), y: rowOf(z), node: styled(p, n, key) }); let X0 = 0;
+  // the water before whoever is in it: what is under it is not seen
+  if (isPool(a)) for (const q of g?.players ?? []) if (!q.freed && q.act !== "dive" && q.at[1] < -0.01) { X0 = q.at[0]; const stands = q.at[1] < -0.3, z = q.at[2] + (stands ? 0.02 : 0.62), l = stands ? 0.12 : 0.34, w = stands ? 0.42 : 0.5; put(`in${q.id}`, z + 0.03, <>{h.face("b", [[X0 - w * 1.5, 0.008, z + (stands ? 0.04 : 0.3)], [X0 + w * 1.5, 0.008, z + (stands ? 0.04 : 0.3)], [X0 + w * 1.5, 0.008, Math.max(z + 0.7, POOL)], [X0 - w * 1.5, 0.008, Math.max(z + 0.7, POOL)]], "#3f9fc4")}{h.face("f", Array.from({ length: 14 }, (_, i) => { const t = (i / 14) * 6.283, r = 1 + 0.16 * Math.sin(i * 2.4 + z * 5); return [X0 + Math.cos(t) * w * r, 0.012, z + (stands ? 0.06 : 0.3) + Math.sin(t) * l * r] as P3; }), "#e8f6f8", 0.85)}</>); }
+  /* (and the edge they touch, before the legs of whoever stands there) */ if (isPool(a) && (g?.players ?? []).some((q) => !q.freed && q.at[1] < -0.3)) { X0 = 0; put("edge", POOL + 0.02, <>{h.face("d", [[-16, 0.01, POOL], [16, 0.01, POOL], [16, 0.01, 6], [-16, 0.01, 6]], "#d9d2c3")}{h.face("r", [[a.lines[0].at[0], 0.012, POOL], [a.lines[0].at[2], 0.012, POOL], [a.lines[0].at[2], 0.012, POOL + 0.18], [a.lines[0].at[0], 0.012, POOL + 0.18]], "#f6f2e8")}</>); }
   a.uprights.forEach((u, i) => {
     if (p.has?.(u.what)) return; const [x, z] = u.at, w = u.w ?? 1, key = `${u.what}${i}`; X0 = x; const H = u.h, away = z < 1 ? -1 : 1, near = hit && Math.hypot(hit.at[0] - x, hit.at[2] - z) < Math.max(3, w) ? hit : undefined;
     if (u.what === "goal") {
@@ -66,7 +85,10 @@ export function uprightsOf(a: Arena, g: GameNow | null, p: ViewProps): Drawn[] {
     } else if (u.what === "net") {
       const nu = Math.min(40, Math.round(w / 0.3)); put(key, z, <>{net(h, "m", (s, v) => [x + (s - 0.5) * w, H - Math.min(H, 1) * v, z], nu, 6, p.dark ? "#cfd6e2" : "#5d6672", 0.014)}{h.bar("t", [[x - w / 2, H, z], [x + w / 2, H, z]], 0.07, "#ffffff", 2.5)}{[-1, 1].map((s) => h.bar(`p${s}`, [[x + (s * w) / 2, 0, z], [x + (s * w) / 2, H + 0.04, z]], 0.08, "#6b5a49", 3))}</>);
     } else if (u.what === "table") {
-      const d = a.ball ? 1.37 : 0.9, L = x - w / 2, R = x + w / 2; put(key, z, <>{[[L, -d], [R, -d], [L, d], [R, d]].map(([X, D], j) => h.bar(`g${j}`, [[X * 0.9 + x * 0.1, 0, z + D * 0.85], [X * 0.9 + x * 0.1, H, z + D * 0.85]], 0.07, "#4a4f58"))}{h.face("t", [[L, H, z - d], [R, H, z - d], [R, H, z + d], [L, H, z + d]], a.ball ? "#2f7d74" : "#a8764a")}{h.face("e", [[L, H - 0.05, z + d], [R, H - 0.05, z + d], [R, H, z + d], [L, H, z + d]], a.ball ? "#205a54" : "#7e5533")}{a.ball ? <>{h.bar("c", [[x, H, z - d], [x, H, z + d]], 0.02, "#fff")}{net(h, "n", (s, v) => [x + (s - 0.5) * w * 1.1, H + 0.153 * (1 - v), z], 16, 3, "#f4f4ee", 0.01)}</> : null}</>);
+      const d = a.ball ? 1.37 : 0.9, L = x - w / 2, R = x + w / 2; /* (it is where its near edge is: whoever stands at the far end is behind all of it) */ put(key, z + d * 0.8, <>{[[L, -d], [R, -d], [L, d], [R, d]].map(([X, D], j) => h.bar(`g${j}`, [[X * 0.9 + x * 0.1, 0, z + D * 0.85], [X * 0.9 + x * 0.1, H, z + D * 0.85]], 0.07, "#4a4f58"))}{h.face("t", [[L, H, z - d], [R, H, z - d], [R, H, z + d], [L, H, z + d]], a.ball ? "#2f7d74" : "#a8764a")}{h.face("e", [[L, H - 0.05, z + d], [R, H - 0.05, z + d], [R, H, z + d], [L, H, z + d]], a.ball ? "#205a54" : "#7e5533")}{a.ball ? <>{h.bar("c", [[x, H, z - d], [x, H, z + d]], 0.02, "#fff")}{net(h, "n", (s, v) => [x + (s - 0.5) * w * 1.1, H + 0.153 * (1 - v), z], 16, 3, "#f4f4ee", 0.01)}</> : null}</>);
+    } else if (u.what.startsWith("board:")) {
+      const d = w / 2, sq = (k: string, a0: number, b0: number, a1: number, b1: number, y: number, c: string) => h.face(k, [[x + a0 * d, y, z + b0 * d], [x + a1 * d, y, z + b0 * d], [x + a1 * d, y, z + b1 * d], [x + a0 * d, y, z + b1 * d]], c), men = menOf(u.what);
+      put(key, z + d, <>{[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a0, b0], j) => h.bar(`g${j}`, [[x + a0 * d * 0.86, 0, z + b0 * d * 0.86], [x + a0 * d * 0.86, H, z + b0 * d * 0.86]], 0.05, "#5a3a22"))}{h.face("e", [[x - d, H - 0.07, z + d], [x + d, H - 0.07, z + d], [x + d, H, z + d], [x - d, H, z + d]], "#6b4427")}{sq("t", -1, -1, 1, 1, H, "#7e5230")}{sq("i", -0.86, -0.86, 0.86, 0.86, H + 0.004, "#efd3a0")}{men.squares.map(([a0, b0], j) => sq(`q${j}`, a0, b0, a0 + 0.215, b0 + 0.215, H + 0.006, "#7a4a2c"))}{men.men.map(([a0, b0, c, tall], j) => { const a1 = h.at([x + a0 * d, H + 0.01, z + b0 * d]), k = a1.k * METRE; return a1.z < NEAR ? null : tall ? h.bar(`m${j}`, [[x + a0 * d, H, z + b0 * d], [x + a0 * d, H + tall, z + b0 * d]], 0.032, c) : <ellipse key={`m${j}`} cx={f1(a1.x)} cy={f1(a1.y)} rx={f1(0.028 * k)} ry={f1(0.014 * k)} fill={c} />; })}</>);
     } else if (u.what === "ring") {
       const r = w / 2, F = 0.0, C2: P3[] = [[x - r, F, z - r], [x + r, F, z - r], [x + r, F, z + r], [x - r, F, z + r]], rope = (A: P3, B: P3, k: string) => [0.4, 0.7, 1, 1.3].map((y, j) => h.bar(`${k}${j}`, [[A[0], y, A[2]], [B[0], y, B[2]]], 0.045, ["#e4483a", "#f6f1e6", "#2f6fd0", "#e4483a"][j]));
       put(`${key}b`, z - r - 0.05, <>{h.face("m", C2, "#dfe7ee")}{[0, 1].map((j) => h.bar(`p${j}`, [C2[j], [C2[j][0], H + 0.15, C2[j][2]]], 0.13, "#39424e"))}{rope(C2[0], C2[1], "a")}{rope(C2[0], C2[3], "l")}{rope(C2[1], C2[2], "r")}</>);
@@ -110,7 +132,8 @@ export function playerOf(q: PlayerNow, side: number, p: ViewProps, frame: number
 function cardDef(p: ViewProps, id: string, defs: Map<string, React.ReactNode>, c: { body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean }): string { if (!defs.has(id)) defs.set(id, <g id={id} key={id}>{p.Card ? <p.Card {...c} ghost={false} /> : <CardArt style={p.hand ?? "flat"} {...c} ghost={false} />}</g>); return id; }
 
 /** many people: rows of heads far off, cards nearer by; one entry a row, so the cast can stand between the rows */
-export function formationOf(f: FormationNow, p: ViewProps, defs: Map<string, React.ReactNode>, key: string): Drawn[] {
+export function formationOf(f0: FormationNow, p: ViewProps, defs: Map<string, React.ReactNode>, key: string, /** nobody of them stands nearer to the lens than this: the game is behind them */ clear = -Infinity): Drawn[] {
+  const open = (x: number, z: number) => far(p, x, z) >= clear, f = clear === -Infinity ? f0 : { ...f0, members: f0.members.filter((m) => open(m.at[0], m.at[2])), bands: f0.bands.filter((b) => open((b.x0 + b.x1) / 2, b.z)), steps: f0.steps.filter((q) => open((q.x0 + q.x1) / 2, q.z)) };
   // (rows as the lens has them, so they are right from the side too)
   const h = hand(p), rows = new Map<number, { z: number; y: number; n: React.ReactNode[] }>(), at = (x: number, z: number) => { const d = far(p, x, z), k = Math.round(d / (0.8 * METRE)); let r = rows.get(k); if (!r) rows.set(k, (r = { z: k * 0.8 * METRE, y: rowOf(z), n: [] })); return r; };
   f.steps.forEach((s, i) => { const n = <g key={`st${i}`}>{h.face("f", [[s.x0, s.y - s.rise, s.z], [s.x1, s.y - s.rise, s.z], [s.x1, s.y, s.z], [s.x0, s.y, s.z]], "#6f7683")}{h.face("t", [[s.x0, s.y, s.z], [s.x1, s.y, s.z], [s.x1, s.y, s.z - 0.85], [s.x0, s.y, s.z - 0.85]], "#8f96a3")}</g>; at((s.x0 + s.x1) / 2, s.z - 0.45).n.unshift(<React.Fragment key={`s${i}`}>{styled(p, n, `${key}s${i}`)}</React.Fragment>); });
