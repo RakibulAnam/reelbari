@@ -10,11 +10,11 @@ import { eye, type EyeKind, type EyeSays } from "./eye";
  */
 type Cam = Shot["cam"][number];
 type Way = { share: number; yaw?: number; pitch?: number; /** the doer and what is in the hands, nothing else */ alone?: true };
-/** near for a small thing or a face, everybody for somebody who was left out, from the side for what is covered */
-const NEAR: readonly Way[] = [{ share: 0.62 }, { share: 0.95, alone: true }, { share: 0.95, alone: true, yaw: 35 }, { share: 0.95, alone: true, yaw: -35 }, { share: 1.3, alone: true }];
+/** wide with air first, near only for a small thing or a face that is not read otherwise, everybody for somebody who was left out, from the side for what is covered */
+const NEAR: readonly Way[] = [{ share: 0.62 }, { share: 0.74, alone: true }, { share: 0.74, alone: true, yaw: 35 }, { share: 0.74, alone: true, yaw: -35 }, { share: 0.95, alone: true }];
 const ALL: readonly Way[] = [{ share: 0.42 }, { share: 0.55 }, { share: 0.36, yaw: 30 }, { share: 0.36, yaw: -30 }];
 const SIDE: readonly Way[] = [{ share: 0.5, yaw: 45 }, { share: 0.5, yaw: -45 }, { share: 0.6 }, { share: 0.45, pitch: 16 }];
-const FACE: readonly Way[] = [{ share: 1.6, alone: true }, { share: 1.6, alone: true, yaw: 30 }, { share: 1.2, alone: true }];
+const FACE: readonly Way[] = [{ share: 0.74, alone: true }, { share: 1.05, alone: true }, { share: 1.05, alone: true, yaw: 30 }, { share: 1.4, alone: true }];
 const CURE: Partial<Record<EyeKind, readonly Way[]>> = { small: NEAR, limb: ALL, doer: ALL, thing: ALL, covered: SIDE, face: FACE };
 /** what a camera can cure: nothing is wrong with it but the picture (what stays wrong from every side is not worth a try) */
 export const curable = (x: EyeSays) => !x.right && x.why.every((w) => CURE[w.kind]);
@@ -32,7 +32,7 @@ export type Look1 = { timeline: SceneTimeline; seen: Seen; faults: Fault[]; says
 export function* closer(told: Told, first: Look1, rec: Rec, again: (t: SceneTimeline, was: Seen, only: Set<number>, from: SceneTimeline) => { seen: Seen | null; faults: Fault[] }, weigh: (l: readonly Fault[]) => number, open: () => boolean): Generator<void, Look1 & { did: string[] }, void> {
   let best = first; const did: string[] = [], C = clockOf(first.timeline, rec), start: number[] = []; first.timeline.scenes.reduce((a, _, i) => { start[i] = a; return a + C.sec(i); }, 0);
   for (const x0 of first.says.filter(curable)) {
-    const ways = [...new Set(x0.why.flatMap((w) => CURE[w.kind] ?? []))].slice(0, 4), bad = (l: readonly EyeSays[]) => l.filter((q) => q.scene === x0.scene).reduce((a, q) => a + (q.right ? 0 : 10 + q.why.length), 0);
+    const ways = [...new Set(x0.why.flatMap((w) => CURE[w.kind] ?? []))].slice(0, 5), bad = (l: readonly EyeSays[]) => l.filter((q) => q.scene === x0.scene).reduce((a, q) => a + (q.right ? 0 : 10 + q.why.length), 0);
     /* (somebody else does something at that very moment: they stay in the picture) */ const t0 = (d: { at: { s: number; k: number } }) => { const q = C.at(d.at); return start[q.scene] + q.u * C.sec(q.scene); }, too = [...new Set(told.deeds.filter((d) => !d.made && !x0.who.includes(d.who) && Math.abs(t0(d) - x0.t) < 1.5).map((d) => d.who))];
     for (const way of ways) {
       if (way.alone && too.length) continue;

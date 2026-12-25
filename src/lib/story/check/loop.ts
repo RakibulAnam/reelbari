@@ -2,6 +2,7 @@ import type { SceneTimeline } from "../../../remotion/schema";
 import { rowKeeper } from "../../../remotion/stage/shotframe";
 import type { Shot, Staging } from "../../../remotion/stage/types";
 import { film, tellWorld, type Film, type FilmOrder } from "../../studio/finish";
+import { repaged } from "../../studio/shots/retime";
 import { clockOf } from "../recut";
 import { compile, type Order } from "../stage";
 import { mustsOn } from "../stage/cues";
@@ -12,6 +13,7 @@ import { compare, unplayed } from "./compare";
 import { eye } from "./eye";
 import { measure } from "./measure";
 import { mend } from "./mend";
+import { subjectsSeen } from "./subjects";
 
 /** for the checks: hears what the compiler is given and what the camera is given */
 export const heardStory: { stage?: (told: Told, t: SceneTimeline, order: Order) => void; film?: (t: SceneTimeline, o: FilmOrder) => void; /** every try of the mending: which, how many looks it took, what the reel weighed before and after */ tried?: (x: { what: string; looks: number; was: number; now: number; done: number }) => void } = {};
@@ -25,9 +27,9 @@ const BODIES = /^C(?:5|8|11|12)$/;
  * What the check of a reel may cost, counted in work and never by the clock: a look is one played moment of one scene. The same
  * reel gets the same work on a busy server as on an idle one, so the same story and record make the same reel, byte for byte.
  * Measured on 36 stories nobody built for: the faults left (weighed) are 15.3 at 2 looks per second of film, 13.2 at 4, 12.5 at 8 and the same
- * from 12 on without any limit; before the camera nothing is gained after 4. Per second of film: `stage` before there is a camera, `film` with it, `near` for the other pictures of closer.ts.
+ * from 12 on without any limit; before the camera nothing is gained after 4. Per second of film: `stage` before there is a camera, `film` with it, `near` for the other pictures of closer.ts, `told` for those of subjects.ts.
  */
-export const MOST = { stage: 8, film: 16, near: 12 };
+export const MOST = { stage: 8, film: 16, near: 12, told: 16 };
 /** only against a check that hangs, ms of its own work (what other reels do meanwhile does not count): about five times the longest seen */
 const FAR = 60_000;
 type Clock2 = { ms: number; hung: boolean };
@@ -157,6 +159,14 @@ export function withAll(t: SceneTimeline, faults: readonly Fault[], rec: Rec, wa
   });
   return { timeline: { ...t, staging: { ...(t.staging as Staging), shots } }, scenes };
 }
+/** Somebody brought back after a cut is gone at the next one instead, as long as they are left out there too: they come back into those pictures with it, and it is one change. */
+function carried(w: { timeline: SceneTimeline; scenes: Set<number> }, l: readonly Fault[]): { timeline: SceneTimeline; groups: Set<number>[] } {
+  const st = w.timeline.staging as Staging, shots = [...st.shots], edits = [...w.scenes].sort((p, q) => p - q).map((i) => {
+    const mine = new Set([i]), who = l.filter((f) => f.code === "C9" && f.scene === i).flatMap((f) => f.who), left = (k: Shot["cam"][number]) => (k.lens as { stage?: { drop?: string[] } } | undefined)?.stage?.drop ?? [];
+    for (let n = i + 1; who.length && n < shots.length && shots[n].set === shots[i].set && shots[n].cam.some((k) => left(k).some((x) => who.includes(x))); n++) { mine.add(n); shots[n] = { ...shots[n], cam: shots[n].cam.map((k) => (left(k).some((x) => who.includes(x)) ? ({ ...k, lens: { ...k.lens, stage: { ...k.lens!.stage, drop: left(k).filter((x) => !who.includes(x)) } } } as typeof k) : k)) }; }
+    return { scenes: mine }; });
+  return { timeline: { ...w.timeline, staging: { ...st, shots } }, groups: groups(edits) };
+}
 /** A filmed reel with its faults: other ways to look first, then where people stand. `src`: the people as the compiler has them. */
 export function righted(told: Told, order: Order, first: Judged, src: Staging, notes: string[], w: Work = work(first.timeline, order.rec, MOST.film)): Judged { return drained(rightedSteps(told, order, first, src, notes, w)); }
 const drained = <T>(g: Steps<T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
@@ -168,7 +178,7 @@ function* rightedSteps(told: Told, order: Order, first: Judged, src: Staging, no
     // a camera may leave somebody out of a picture who would be in the way. Nobody is left out who acts, speaks, sits or lies there in the story. Every way for all scenes at once: each keeps it only if it is better
     // (and only for people who are on the stage of that scene: no camera shows somebody who is not there)
     const there = (x: Fault) => x.code === "C9" || x.scene === undefined || x.who.some((w) => (best.timeline.staging as Staging).shots[x.scene!]?.actors?.[w] || (best.timeline.staging as Staging).shots[x.scene!]?.travel);
-    for (const way of WAYS) { const l = best.faults.filter((x) => /^C(?:1|9|10)$/.test(x.code) && there(x)); if (!l.length || !open(work)) break; const w = withAll(best.timeline, l, order.rec, way); if (w.scenes.size) best = tried(told, order, best, w.timeline, [...w.scenes].sort((p, q) => p - q).map((i) => new Set([i])), (g) => [`${[...new Set(l.filter((x) => g.has(x.scene ?? -1)).map((x) => x.code))].join("+") || "C9"} scene ${[...g].map((i) => i + 1).join()}: camera${way.yaw ? ` ${way.yaw}` : ""}${way.pitch ? " higher" : ""}${way.alone ? " alone" : ""}`], o).best; yield;
+    for (const way of WAYS) { const l = best.faults.filter((x) => /^C(?:1|9|10)$/.test(x.code) && there(x)); if (!l.length || !open(work)) break; const w = withAll(best.timeline, l, order.rec, way), c = carried(w, l); if (w.scenes.size) best = tried(told, order, best, c.timeline, c.groups, (g) => [`${[...new Set(l.filter((x) => g.has(x.scene ?? -1)).map((x) => x.code))].join("+") || "C9"} scene ${[...g].map((i) => i + 1).join()}: camera${way.yaw ? ` ${way.yaw}` : ""}${way.pitch ? " higher" : ""}${way.alone ? " alone" : ""}`], o).best; yield;
       // (the plain way first, then where people stand, then the other sides for what is still not seen)
       if (way === WAYS[0]) best = yield* mended(told, order, best, src, o); }
     best = yield* mended(told, order, best, src, o);
@@ -186,6 +196,9 @@ function* filmed(told: Told, t: SceneTimeline, order: Order, o: FilmOrder, clock
   yield; let best = yield* rightedSteps(told, order, { timeline, ...j, did: [] }, src, notes, work(timeline, order.rec, MOST.film, clock)); const right = cpu(); let says = best.seen ? safely(() => eye(told, best.seen!, best.timeline, order.rec), []) : [];
   // what an eye still misses, and another picture of the same moment would show
   if (best.seen) try { const w = work(best.timeline, order.rec, MOST.near, clock), T = clockOf(best.timeline, order.rec), near = yield* closer(told, { timeline: best.timeline, seen: best.seen, faults: best.faults, says }, order.rec, (x, was, only, from) => { w.done += looksOf(T, only, per); return judge(told, x, order.rec, per, true, notes, { was, only, from }); }, weigh, () => open(w)); best = { timeline: near.timeline, seen: near.seen, faults: near.faults, did: [...best.did, ...near.did] }; says = near.says; } catch (e) { notes.push(`no other picture: ${e instanceof Error ? e.message : e}`); }
+  // and what each sentence is about is in the picture while it is said
+  if (best.seen) try { const w = work(best.timeline, order.rec, MOST.told, clock), T = clockOf(best.timeline, order.rec), q = yield* subjectsSeen(told, { timeline: best.timeline, seen: best.seen, faults: best.faults, says }, order.rec, (x, was, only, from) => { w.done += looksOf(T, only, per); return judge(told, x, order.rec, per, true, notes, { was, only, from }); }, (x, l) => eye(told, l, x, order.rec), weigh, () => open(w)); best = { timeline: q.timeline, seen: q.seen, faults: q.faults, did: [...best.did, ...q.did] }; says = q.says; notes.push(...q.left.map((x) => `sentence ${x.s}: ${x.ids[0]} ${x.face ? "cannot be read" : "is hardly seen"}`)); } catch (e) { notes.push(`no picture of the subject: ${e instanceof Error ? e.message : e}`); }
+  best = { ...best, timeline: repaged(best.timeline, f.timeline) };
   if (clock.hung) hung(notes); const missed = says.filter((x) => !x.right);
   const asked = factsIn(told), not = best.seen ? unplayed(told, best.seen, best.timeline, order.rec) : []; console.info(`[story] filmed in ${(cpu() - began).toFixed(1)} s (the camera ${(shot - began).toFixed(1)}, the mending ${(right - shot).toFixed(1)}, other pictures ${(cpu() - right).toFixed(1)}): ${says.length} moments looked for, ${says.length - missed.length} seen${missed.length ? ` (not: ${missed.map((x) => `${x.what}: ${x.why.map((w) => w.text).join(", ")}`).join("; ")})` : ""}; ${asked} facts asked, ${best.faults.length} faults left, ${best.did.length} mended${best.did.length ? ` (${best.did.join("; ")})` : ""}${not.length ? `; deeds not seen: ${not.map((d) => `${d.who} ${d.do}${d.to ? ` ${d.to}` : ""}`).join(", ")}` : ""}`);
   return { ...f, timeline: best.timeline, notes: [...notes, ...best.did.map((x) => `mended ${x}`), ...best.faults.map((x) => `check ${x.code} at ${x.t.toFixed(1)} s: ${x.why}`), ...missed.map((x) => `not seen at ${x.t.toFixed(1)} s: ${x.what} (${x.why.map((w) => w.text).join("; ")})`)] };

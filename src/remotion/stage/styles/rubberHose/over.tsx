@@ -49,7 +49,7 @@ function hole(s: Show): React.ReactNode {
 /** the red curtain of the first picture: it goes up in three pulls and leaves its hem at the top */
 function curtain(s: Show): React.ReactNode {
   const p = s.pic; if (!p || p.id !== "curtain-stage" || !s.own?.open || p !== s.own.pics[0] || s.mood === "real") return null;
-  const n = Math.min(3, s.age / (s.T * 0.5)), k = clamp((Math.floor(n) + (1 - (1 - (n % 1)) ** 3)) / 3), end = clamp((s.age - (s.long - 8)) / 8), red = poster("#c4432f"), shade = blend(red, INK, 0.4), y = mix(H + 60, 118, k) - end * 320; let folds = "", hem = "";
+  /* (the story is told from the first word: it is up within half a second and only its hem stays) */ const n = Math.min(3, s.age / Math.min(5, s.T * 0.5)), k = clamp((Math.floor(n) + (1 - (1 - (n % 1)) ** 3)) / 3), end = clamp((s.age - (s.long - 8)) / 8), red = poster("#c4432f"), shade = blend(red, INK, 0.4), y = mix(H * 0.7, 36, k) - end * 320; let folds = "", hem = "";
   for (let i = 0; i <= 9; i++) { const x = i * 120; folds += `M${x + 60} -40Q${f1(x + 60 + (540 - x) * 0.1 * k)} ${f1(y * 0.5)} ${x + 60} ${f1(y + 20)}`; } for (let i = 0; i < 9; i++) hem += `Q${i * 120 + 60} ${f1(y + 70 + 10 * swing(i % 2))} ${i * 120 + 120} ${f1(y)}`;
   return <g><path d={`M0 -40H${W}V${f1(y)}V-40H0ZM0 -40V${f1(y)}${hem}V-40Z`} fill={red} stroke={INK} strokeWidth={8} {...round} /><path d={folds} fill="none" stroke={shade} strokeWidth={30} opacity={0.5} strokeLinecap="round" /><path d={`M0 ${f1(y)}${hem}`} {...line(13, poster("#e3ad3b"))} /></g>;
 }

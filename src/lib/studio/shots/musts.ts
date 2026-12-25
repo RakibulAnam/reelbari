@@ -50,7 +50,7 @@ export function mustWins(musts: readonly SceneMust[], f: Facts): MustWin[] {
   }
   rows.forEach((r, k) => {
     const next = rows[k + 1], a = Math.max(k ? out.at(-1)!.b : 0, r.first - BEFORE), b = Math.min(f.sec, next ? Math.min(r.last + 1.1, next.first - BEFORE) : r.last + 1.1), cue = cueOf(r.m, f), thing = r.things[0];
-    out.push({ a, b: Math.max(b, Math.min(f.sec, r.last + 0.55)), purpose: kindOf(r.m), who: r.who[0], ...(r.who[1] ? { to: r.who[1] } : {}), ...(thing ? { thing } : {}), must: true, frame: uniq([...r.who, ...(Object.values(f.holds).includes(thing) || f.machines.some((q) => q.id === thing) ? [thing] : [])]), ...(cue ? { cue } : {}), rank: 9 });
+    out.push({ a, b: Math.max(b, Math.min(f.sec, r.last + 0.55)), purpose: kindOf(r.m), who: r.who[0], ...(r.who[1] ? { to: r.who[1] } : {}), ...(thing ? { thing } : {}), must: true, frame: uniq([...r.who, ...(Object.values(f.holds).includes(thing) || f.machines.some((q) => q.id === thing) || /* (what lies there is as much what is told as what is held) */ f.shot.lays?.some((l) => l.thing === thing && !!l.at) ? [thing] : [])]), ...(cue ? { cue } : {}), rank: 9 });
   });
   for (const m of deeds) if (!m.strict) { const at = timeOf(m) * f.sec, who = m.who.filter(here); out.push({ a: at - BEFORE, b: at + 1.2, purpose: kindOf(m), who: who[0], ...(who[1] ? { to: who[1] } : {}), ...(m.things?.[0] ? { thing: m.things[0] } : {}), must: true, rank: 4 }); }
   return out;

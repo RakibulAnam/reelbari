@@ -82,3 +82,13 @@ function retimed(t: SceneTimeline): SceneTimeline {
 const SHORTEST = 0.45;
 /** where the page ends as the keys stand now */
 function spanOf(cam: readonly CamKey[], r: Run): number { const k = cam.indexOf(r.keys.at(-1)!); return cam.slice(k + 1).find((x) => !x.lens?.skip)?.t ?? 1; }
+
+/** Pictures that were put in or changed after the plan (the mending, story/check): the style's own page of such a shot is laid out again for the pictures it has now, or its panels would go on showing the old ones */
+export function repaged(t: SceneTimeline, was: SceneTimeline): SceneTimeline {
+  const st = t.staging as Staging | undefined, own = DIRECTORS[t.template]?.own, old = was.staging?.shots as Shot[] | undefined; if (!st || !own || !old) return t; const secs = secondsOf(t);
+  return { ...t, staging: { ...st, shots: (st.shots as Shot[]).map((sh, i): Shot => {
+    const told = sh.told, cam = sh.cam?.filter((k) => !k.lens?.skip); if (sh.cam === old[i]?.cam || !told?.length || !cam?.length || cam.some((k) => !k.lens) || isLocked(sh)) return sh;
+    const now: Moment[] = runsOf(told, sh.cam) ? toldNow(sh) : cam.map((k, n) => { const m = [...told].reverse().find((x) => x.t0 <= k.t + 0.01) ?? told[0], { cue: _c, ...rest } = m; void _c; return { ...rest, id: `${m.id}.${n}`, t0: k.t, t1: cam[n + 1]?.t ?? 1 }; });
+    try { const v = own.plan({ t, staging: st, scene: i, seed: st.seed ?? 0, seconds: secs[i], moments: now, chosen: cam }); return v === undefined ? sh : { ...sh, own: { ...sh.own, [t.template]: v } }; } catch { return sh; }
+  }) } };
+}

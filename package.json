@@ -68,6 +68,7 @@
     "check:bundle": "tsx scripts/check-bundle.ts",
     "listener:test": "tsx --conditions=react-server scripts/listener-test.ts",
     "check:framing": "tsx scripts/check-framing.ts",
+    "check:seen": "tsx --require ./scripts/fixtures/record/server.cjs scripts/check-seen.ts",
     "check:words": "tsx scripts/check-words.ts",
     "check:poses": "tsx scripts/check-poses.ts",
     "check:overlap": "tsx scripts/check-overlap.ts",

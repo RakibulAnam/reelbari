@@ -46,6 +46,8 @@ const TRIES = 12;
 const INSERT = 0.15;
 /** a machine is held whole below this share (lensframe.ts) */
 const WHOLE = 0.38;
+/** the largest a body is drawn while nobody feels anything new: feet and hair are in it, with air */
+const CALM = 0.6;
 const r3 = (v: number) => Math.round(v * 1000) / 1000, r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 const uniq = (l: (string | undefined)[]) => [...new Set(l.filter((x): x is string => !!x))];
 /** the word an older reader has for a size */
@@ -68,7 +70,7 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
   // (a vehicle cannot be taken out of the picture: without its people it would drive about empty, so there somebody is always seen)
   const asIs: Musts = o.musts?.some((l) => l.length) ? facts.map((f) => o.musts![f.i] ?? []) : [], led = asIs.length > 0;
   // (a feeling that is news is a must like a deed: the record tells it by the actors' own keys)
-  const felt = led ? feelMusts(newsOf(t, staging, secs), asIs, secs, (i) => facts[i].newPlace, (i, w) => facts[i].here.includes(w) && !facts[i].locked) : [], musts: Musts = led ? asIs.map((l, i) => [...l, ...felt[i]]) : [], told0 = tell(momentsOf(t, staging, o.ledger, o.hints, musts), p, secs);
+  const hot = led ? newsOf(t, staging, secs) : [], felt = led ? feelMusts(hot, asIs, secs, (i) => facts[i].newPlace, (i, w) => facts[i].here.includes(w) && !facts[i].locked) : [], musts: Musts = led ? asIs.map((l, i) => [...l, ...felt[i]]) : [], told0 = tell(momentsOf(t, staging, o.ledger, o.hints, musts), p, secs);
   const told = (led ? speakersSeen(fewEmpty(othersToo(told0, musts, facts, people, p), musts, facts, (i) => (facts[i].locked ? [] : looksOf(t, staging, i)), p), musts, facts) : told0).map((m) => (isEmpty(m.by) && (facts[m.scene].vehicles.length || facts[m.scene].borne.length) ? { ...m, by: "person" as const } : m));
   // ── when: every part finds its word or its act, and the frame this director may cut on ──
   // (who cuts on a movement, a pose, the light or the beat does not wait for a word)
@@ -122,7 +124,9 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
   const nearest = (q: Cell, who?: string) => { const me = q.bodies.find((b) => b.who === who); return me && q.bodies.filter((b) => b !== me).sort((a, b) => Math.abs(a.at[0] - me.at[0]) - Math.abs(b.at[0] - me.at[0]))[0]?.who; };
   /** what the camera is framed on */
   const boxes = (q: Cell, frame: readonly string[], bodies: readonly Box3[] = q.bodies): Box3[] => boxesOf(t, q.f, frame, bodies, q.vehicles, (q.a - q.f.from) / q.f.sec);
-  const viewOf = (q: Cell, s: State, by: Carrier | undefined, frame: string[]): CamView => ({ setup: s.c.id, why: q.m.purpose, ...(by ? { by } : {}), ...(q.m.cue ? { cue: q.m.cue } : {}), ...(q.m.must ? { must: true } : {}), frame, yaw: s.c.yaw * s.side, pitch: s.c.pitch, fov: Math.round(s.c.fov), share: aboardNear(q, s.c) ? rideShare() : isStrict(q.m) && frame.some((w) => q.f.machines.some((x) => x.id === w)) ? Math.min(WHOLE, s.c.share[1]) : s.c.size === "insert" ? Math.min(INSERT, s.c.share[1]) : s.c.share[1] });
+  // (in a told story a near picture is for the face at a moment of feeling: plain telling is seen from head to foot)
+  const calm = (q: Cell, c: Cand): boolean => led && !c.own && /^(?:medium|close)$/.test(c.size) && !hot.some((n) => n.scene === q.f.i && n.on < q.m.t1 * q.f.sec + 0.1 && n.until > q.m.t0 * q.f.sec - 0.1);
+  const viewOf = (q: Cell, s: State, by: Carrier | undefined, frame: string[]): CamView => ({ setup: s.c.id, why: q.m.purpose, ...(by ? { by } : {}), ...(q.m.cue ? { cue: q.m.cue } : {}), ...(q.m.must ? { must: true } : {}), frame, yaw: s.c.yaw * s.side, pitch: s.c.pitch, fov: Math.round(s.c.fov), share: aboardNear(q, s.c) ? rideShare() : isStrict(q.m) && frame.some((w) => q.f.machines.some((x) => x.id === w)) ? Math.min(WHOLE, s.c.share[1]) : s.c.size === "insert" ? Math.min(INSERT, s.c.share[1]) : calm(q, s.c) ? Math.min(CALM, s.c.share[1]) : s.c.share[1] });
   type Geo = { sight: Sight; faults: string[]; used: Used; head: number };
   const geos = new Map<string, Geo>();
   const geo = (k: number, s: State): Geo => { const key = `${k}|${s.c.id}|${s.side}`, had = geos.get(key); if (had) return had;
@@ -270,7 +274,7 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
       // whoever sits, kneels or crawls would leave half the picture to the floor: they come lower in it, and as near as somebody who stands
       if (led && s.c.size !== "insert" && s.c.size !== "close" && !q.f.borne.includes(me.who)) { const low = me.half * 1.7 > me.h; if (low && v.share < 0.6) out.share = r3(Math.min(0.6, v.share * 1.5)); const z = geo(u0(q), s).sight.rects[me.who], tall = z ? ((z.b - z.t) / 1920) * (low ? 1.4 : 1) : v.share; out.at[1] = r3(Math.max(p.place.face[1], Math.min(0.54, 0.6 - tall / 2))); } }
     const over = s.c.id === "ots" || out.near?.kind === "shoulder";
-    if (over && me && him && who && !q.f.aboard[who]) { // the one who listens comes to the lens, only their shoulder at the edge; the one who speaks stays back and whole
+    if (over && me && him && who && !q.f.aboard[who] && !/* (nobody in the air or the water is a shoulder at the edge) */ q.f.borne.includes(him.who)) { // the one who listens comes to the lens, only their shoulder at the edge; the one who speaks stays back and whole
       const edge = him.at[0] < me.at[0] ? "l" as const : "r" as const; out.near = { kind: "shoulder", who: other, edge }; out.stage = { who: { [other!]: { dz: 3.4, dx: edge === "l" ? -0.5 : 0.5, turn: edge === "l" ? 25 : -25 } } };
     } else if (out.near?.kind === "shoulder") delete out.near;
     // every so often two who talk stand one behind the other, so both a face and air fit into a tall picture

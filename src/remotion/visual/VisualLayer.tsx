@@ -3,6 +3,7 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import type { Scene, SceneTimeline } from "../schema";
 import { LOOKS, type VisualCard } from "../looks";
 import { artStyle } from "../stage/styles/registry";
+import { boardBox, peopled } from "./box";
 import { VisualView, type VisualLook } from "./VisualView";
 
 /**
@@ -39,9 +40,8 @@ export const VisualLayer: React.FC<{ scene: Scene; timeline: SceneTimeline; dura
   // scenes with their own code draw their visual themselves
   // a scene that cuts to a screen close-up shows the screen, not a board on top of it
   if (!scene.visual || scene.code || scene.screen || NATIVE_DATA.has(timeline.template)) return null;
-  const people = scene.cast.length > 0;
-  // a board below the title band and above the captions; a smaller panel when people act below it
-  const box = people ? { x: 60, y: 130, w: 960, h: 700 } : { x: 60, y: 260, w: 960, h: 960 };
+  // a board as high as its rows need, below the title band; people act below it
+  const box = boardBox(scene.visual, peopled(timeline, timeline.scenes.indexOf(scene)) || scene.cast.length > 0);
   const fade = Math.min(1, n / 6, (durationInFrames - n) / 6);
   const view = <VisualView v={scene.visual} n={n} dur={durationInFrames} look={lookFor(timeline)} box={box} />, tree = LOOKS[timeline.template]?.threeD ? undefined : artStyle(timeline.template).paint?.tree;
   return (

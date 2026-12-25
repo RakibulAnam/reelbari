@@ -236,10 +236,12 @@ export const latinEm = (text: string): number => { const n = clusterCount(text),
  */
 export function captionPhrases(words: readonly { text: string }[], latin = false): [number, number][] {
   const n = words.length, out: [number, number][] = [];
-  const stop = (i: number) => (/[।.!?…]+["'”’]*$/u.test(words[i].text) ? 3 : /[,;:—–-]+["'”’]*$/u.test(words[i].text) ? 2 : 0);
-  for (let i = 0; i < n; ) {
-    const left = n - i;
-    if (left <= 6 && !(left === 6 && stop(i + 2))) { out.push([i, n - 1]); break; }
+  const stop = (i: number) => (/[।.!?…]+["'”’]*$/u.test(words[i].text) ? 3 : /[,;:—–-]+["'”’]*$/u.test(words[i].text) ? 2 : 0), ends = (i: number) => i === n - 1 || (stop(i) === 3 && !(latin && LEANS.test(words[i].text)));
+  // a caption never runs from one sentence into the next; only tiny ones ("Run! Run!") share a caption
+  const parts: [number, number][] = []; for (let i = 0, a = 0; i < n; i++) if (ends(i)) { const l = parts.at(-1); if (l && l[1] - l[0] < 2 && i - a < 2) l[1] = i; else parts.push([a, i]); a = i + 1; }
+  for (const [first, last] of parts) for (let i = first; i <= last; ) {
+    const left = last + 1 - i;
+    if (left <= 6 && !(left === 6 && stop(i + 2))) { out.push([i, last]); break; }
     let best = 4, score = -Infinity;
     for (let k = 3; k <= 6; k++) { const rest = left - k; if (rest > 0 && rest < 3) continue; const v = stop(i + k - 1) * 2 - Math.abs(k - 4.4) * 0.6 - (latin && LEANS.test(words[i + k - 1].text) ? 4 : 0); if (v > score) { score = v; best = k; } }
     out.push([i, i + best - 1]);
@@ -248,16 +250,28 @@ export function captionPhrases(words: readonly { text: string }[], latin = false
   return out;
 }
 
+const bare = (x: string) => x.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+/**
+ * The words of a line with the times of the voice. Some voices give their words back without commas and full stops: the
+ * script's own words are taken then, wherever they are the same words, so that a phrase can end where the sentence does.
+ */
+export function spokenWords(scene: Pick<Scene, "voiceover" | "words" | "audioDurationSec">, total: number): Word[] {
+  const text = scene.voiceover.trim(); if (!text) return []; if (!scene.words?.length) return estimateWordTimings(text, scene.audioDurationSec ?? total * 0.9);
+  const own = text.split(/\s+/).filter((x) => bare(x)), out = scene.words.map((w) => ({ ...w })); let k = 0;
+  for (const w of out) { const b = bare(w.text); if (!b) continue; const at = own.slice(k, k + 4).findIndex((o) => bare(o) === b); if (at < 0) continue; k += at; w.text = own[k++]; }
+  return out;
+}
+
 /** the phrase captioned at a moment of the scene, and from when to when it stands there (seconds); null when nothing is said then */
 export function phraseSpan(scene: Scene, sec: number, total: number): [number, number] | null {
-  const text = scene.voiceover.trim(); if (!text) return null; const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(text, scene.audioDurationSec ?? total * 0.9); if (!words.length) return null;
+  const text = scene.voiceover.trim(); if (!text) return null; const words = spokenWords(scene, total); if (!words.length) return null;
   let current = 0; for (let i = 0; i < words.length; i++) if (sec >= words[i].start) current = i;
   const ps = captionPhrases(words, latinCaption(text)), k = Math.max(0, ps.findIndex(([a, b]) => current >= a && current <= b)); return [k ? words[ps[k][0]].start : 0, ps[k + 1] ? words[ps[k + 1][0]].start : Math.min(total, words[ps[k][1]].end + 0.6)];
 }
 
 /** every phrase of a scene with the stretch it stands on the picture, seconds of the scene */
 export function phraseSpans(scene: Scene, total: number): { from: number; to: number; text: string }[] {
-  const text = scene.voiceover.trim(); if (!text) return []; const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(text, scene.audioDurationSec ?? total * 0.9); if (!words.length) return [];
+  const text = scene.voiceover.trim(); if (!text) return []; const words = spokenWords(scene, total); if (!words.length) return [];
   const ps = captionPhrases(words, latinCaption(text)); return ps.map(([a, b], k) => ({ from: k ? words[a].start : 0, to: ps[k + 1] ? words[ps[k + 1][0]].start : Math.min(total, words[b].end + 0.6), text: words.slice(a, b + 1).map((w) => w.text.replace(/।+$/u, "")).join(" ") })).filter((p) => p.to > p.from);
 }
 /** the letters of a phrase in a room so many px wide: one line while it stays easy to read, else two, else three. `box`: the style puts it in a box of its own */
@@ -276,7 +290,7 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
   // only what is said is captioned: a silent shot's headline is a label for the editor, not words for the viewer
   const text = scene.voiceover.trim();
   if (!text) return null;
-  const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(text, scene.audioDurationSec ?? (durationInFrames / fps) * 0.9);
+  const words = spokenWords(scene, durationInFrames / fps);
   if (words.length === 0) return null;
   let current = 0;
   for (let i = 0; i < words.length; i++) if (t >= words[i].start) current = i;

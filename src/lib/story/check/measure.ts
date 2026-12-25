@@ -18,6 +18,15 @@ import "../../studio/core";
 import { highest } from "../../../remotion/stage/high";
 import { carriedOut, depthIn, freeOf, patchesOf } from "./cover";
 import type { Do, Fault, Look, Pose, Rel, Seen, SeenBody, SeenDeed, SeenPic, World } from "../types";
+import { cornersOf } from "../../../remotion/world/kits/stage";
+import type { MachineNow } from "../../../remotion/world/assembly";
+
+/** does the line of sight from the eye to this point go through the box (its corners as `cornersOf` gives them) */
+function walled(c: readonly (readonly number[])[], eye: readonly number[], to: readonly number[]): boolean {
+  const ax = [4, 2, 1].map((n) => [0, 1, 2].map((j) => c[n][j] - c[0][j])), long = ax.map((a) => a[0] ** 2 + a[1] ** 2 + a[2] ** 2);
+  for (let n = 1; n <= 40; n++) { const u = 0.3 + (0.7 * n) / 40, d = [0, 1, 2].map((j) => eye[j] + (to[j] - eye[j]) * u - c[0][j]); if (ax.every((a, m) => { const v = (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) / Math.max(1e-6, long[m]); return v > 0.08 && v < 0.92; })) return true; }
+  return false;
+}
 
 // the played frame is read as it comes: what a style adds to it is its own
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -150,6 +159,8 @@ export function measure(t: Any, PER_SEC = 4, again?: { was: Seen; only: Readonly
       });
       // a face behind somebody or something that is nearer is not seen
       if (cam) { const deep = bodies.map((b) => ({ b, z: depthIn(cam, [b.at[0], 0, b.at[2]]) })), patches = carriedOut(patchesOf(q, w, u, !!shot.travel, things), deep.filter((x) => q.lens?.view?.frame?.includes(x.b.who))); for (const { b, z } of deep) { if (b.thing || !(b.inside > 0.03)) continue; const f = freeOf(b, z, patches, deep, solid); if (!f.face) b.face = false; b.clear = f.clear; if (f.by) b.behind = f.by; } }
+      // (a closed machine, a ship's hull or a bus, hides whoever stands behind it or in it without being aboard)
+      if (cam?.kind === "lens" && solid) for (const n of (pl.machines ?? []) as MachineNow[]) if (n.m.size[1] > 1.9 && n.m.size[2] > 1.5) for (const b of bodies) if (!b.thing && b.inside > 0.03 && !(pl.aboard ?? []).some((r: Any) => r.who === b.who) && walled(cornersOf(n), cam.eye, fromMetres([b.at[0], b.at[1] + b.h * 0.6, b.at[2]]))) { b.clear = 0; b.face = false; b.behind = n.m.id; }
       else for (const b of bodies) if (b.face && b.head) for (const o of bodies) { if (o === b || o.at[2] <= b.at[2] + 0.05) continue; const mx = (o.box[2] - o.box[0]) * 0.22, my = (o.box[3] - o.box[1]) * 0.04; if (b.head[0] > o.box[0] + mx && b.head[0] < o.box[2] - mx && b.head[1] > o.box[1] + my && b.head[1] < o.box[3]) b.face = false; }
       const drops = new Set<string>(); for (const b of bodies) if (b.inside < 0.03) drops.add(b.who);
       const lies: Look["lies"] = []; for (const l of pl.act.loose ?? []) { const p = q.toScreen({ x: l.x, y: l.y - (l.lift ?? 0) }), lay = lastLays.get(l.id), s = lay && lay.set === (shot.set ?? 0) ? spotOf(lay.at) : {}; if (l.from && !(l.fell >= 1)) continue; lies.push({ at: roomAt(l.x, l.y).map((v: number, n: number) => (n === 2 ? v + 30 : v) / METRE) as [number, number, number], thing: pieceName(l.id), rel: l.under ? "under" : s.rel ?? "on", of: s.of && !s.of.startsWith("@") ? s.of : deckAt(w, roomAt(l.x, l.y)[0] / METRE, (l.lift ?? 0) / 357) ?? "ground floor", seen: p.x > 0 && p.x < W && p.y > 0 && p.y < H && /* (nobody stands before it: a body is about half as wide as its box) */ !bodies.some((b) => !b.thing && !l.wall && b.at[2] > (l.back ? 0.05 : roomAt(l.x, l.y)[2] / METRE + 30 / METRE + 0.1) && p.x / W > b.box[0] + (b.box[2] - b.box[0]) * 0.24 && p.x / W < b.box[2] - (b.box[2] - b.box[0]) * 0.24 && p.y / H > b.box[1] && p.y / H < b.box[3]) }); }
@@ -204,7 +215,7 @@ function picsOf(q: Any, w: Any, u: number, stage: Any[], bodies: SeenBody[], lie
     const has = [typeof a.held === "string" ? a.held : null, a.grip?.k > 0.4 ? a.grip.what : null].filter((x): x is string => !!x); has.forEach((id, n) => { const h = b.hands[n % Math.max(1, b.hands.length)]; if (!h) return; const px = inHand(things.get(id)) * scale, [ax, ay] = aspect(id); const at = box(h[0] * W, h[1] * H + (px * ay) / 2, px * ax, px * ay); out.push({ id, name: name(id), box: at, how: "held", who: a.who, clear: clearOf(at, z, (x) => x === a.who), at: b.at, ...changed(id) }); });
   }
   for (const l of pl.act.loose ?? []) {
-    const p = q.toScreen({ x: l.x, y: l.y - (l.lift ?? 0) }, l.id), k = q.lens?.kAt ? q.lens.kAt(l, l.id) : q.v?.s ?? 1, th = things.get(l.id), px = (solid && inHand(th) < 130 ? inHand(th) : Math.min(highest(th?.height, !!l.back), Math.max(92, (th?.height ?? 0.3) * 540))) * k, [ax, ay] = aspect(l.id), turned = Math.abs(Math.sin(((l.rot ?? 0) * Math.PI) / 180)) > 0.7, at = box(p.x, p.y, px * (turned ? ay : ax), px * (turned ? ax : ay)), m = roomAt(l.x, l.y), z = cam ? project(cam, m).z : 0, under = lies.find((x) => !x.piece && x.thing.startsWith(l.id))?.of ?? "";
+    const by = l.wall && solid ? WALL_D - 0.3 : l.id, p = q.toScreen({ x: l.x, y: l.y - (l.lift ?? 0) }, by), k = q.lens?.kAt ? q.lens.kAt(l, by) : q.v?.s ?? 1, th = things.get(l.id), px = (solid && inHand(th) < 130 ? inHand(th) : Math.min(highest(th?.height, !!l.back), Math.max(92, (th?.height ?? 0.3) * 540))) * k, [ax, ay] = aspect(l.id), turned = Math.abs(Math.sin(((l.rot ?? 0) * Math.PI) / 180)) > 0.7, at = box(p.x, p.y, px * (turned ? ay : ax), px * (turned ? ax : ay)), m = typeof by === "number" ? roomAt(l.x, l.y, by) : roomAt(l.x, l.y), z = cam ? project(cam, m).z : 0, under = lies.find((x) => !x.piece && x.thing.startsWith(l.id))?.of ?? "";
     out.push({ id: l.id, name: name(l.id), box: at, how: "loose", clear: clearOf(at, z, (x) => under.startsWith(x)), at: [m[0] / METRE, (l.lift ?? 0) / 357, (m[2] + 30) / METRE], ...changed(l.id) });
   }
   if (!pl.shot?.travel) for (const p of pl.layout.placed) {
@@ -239,7 +250,7 @@ function hard(looks: Look[], shots: Any[], sets: Any[], people: Set<unknown>, fr
   let at = 0; for (let i = 0; i < shots.length - 1; i++) {
     at += frames[i] / fps; if ((shots[i].set ?? 0) !== (shots[i + 1].set ?? 0) || !!shots[i].travel !== !!shots[i + 1].travel) continue; const a = looks.filter((l) => l.scene === i).at(-1), b = looks.find((l) => l.scene === i + 1); if (!a || !b) continue;
     const drives = new Set<string>((shots[i].world?.assemblies ?? []).filter((m: Any) => (shots[i].world?.supports ?? []).some((s: Any) => s.who === m.id && s.path?.length > 1)).map((m: Any) => m.id)); for (const p of a.bodies) { if (!people.has(p.who) || p.inside < 0.4 || drives.has(String(p.on ?? "").split(".")[0])) continue; const q = b.bodies.find((x) => x.who === p.who), key = shots[i + 1].actors?.[p.who]?.[0];
-      if (!q) { if (!b.stood.includes(p.who) && (p.pose === "sit" || p.pose === "lie")) out.push({ code: "C9", t: at, who: [p.who], why: `${p.who} sat there and is gone after the cut` }); continue; }
+      if (!q) { if (!b.stood.includes(p.who) && (p.pose === "sit" || p.pose === "lie")) out.push({ code: "C9", t: at, scene: i + 1, who: [p.who], why: `${p.who} sat there and is gone after the cut` }); continue; }
       const seat = /sit|lie/; if (seat.test(p.pose) && seat.test(q.pose) && p.on !== q.on && p.rel === "on") out.push({ code: "C9", t: at, who: [p.who], why: `${p.who} changes from ${p.on} to ${q.on} in the cut` }); else if (Math.abs(q.at[0] - p.at[0]) > 1.6 && !key?.walk && seat.test(q.pose)) out.push({ code: "C9", t: at, who: [p.who], why: `${p.who} is ${Math.abs(q.at[0] - p.at[0]).toFixed(1)} m elsewhere after the cut` }); }
   }
   // left out of one picture although their seat is in it: cut out inside a scene

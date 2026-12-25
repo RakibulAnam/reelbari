@@ -72,6 +72,8 @@ export function solveCam(v: CamView, bodies: readonly Box3[], o: { bubble: boole
   return flat ? cropOf(v, need, o.bubble) : lensOf(v, need, o);
 }
 
+/** how far a drawn page may slide past the edge of its stage */
+const PAST = 190;
 /** a flat page, a cloth, a drum: no lens, only how near; the angle words are the style's own to translate */
 function cropOf(v: CamView, need: readonly Box3[], bubble: boolean): Cam {
   const one: Cam = { kind: "crop", s: 1, tx: 0, ty: 0 }, top = bubble ? SAFE.said : SAFE.top, sub = need[0], tight = v.share > 0.66;
@@ -80,7 +82,9 @@ function cropOf(v: CamView, need: readonly Box3[], bubble: boolean): Cam {
   // the drawn stage ends at its edges: the crop stays inside it
   const face = project(one, sub.head), wantX = v.at ? v.at[0] * W - face.x * s : W / 2 - ((b.l + b.r) / 2) * s, wantY = v.at ? v.at[1] * H - face.y * s : clamp(1020 - ((b.t + b.b) / 2) * s, top - b.t * s, SAFE.bottom - b.b * s);
   const tx = clamp(wantX, Math.max(W - W * s, Math.min(SAFE.side - b.l * s, W - SAFE.side - b.r * s)), Math.min(0, Math.max(SAFE.side - b.l * s, W - SAFE.side - b.r * s)));
-  return { kind: "crop", s, tx: clamp(tx, W - W * s, 0), ty: clamp(wantY, H - H * s, 0) };
+  // (whoever lies on a bed at the very edge has the head outside it: then the page slides on, as far as that body needs and no more)
+  const in0 = clamp(tx, W - W * s, 0), left = b.l * s + in0 - 24, right = b.r * s + in0 + 24, slide = left < 0 && right - left < W ? Math.min(PAST, -left) : right > W && right - left < W ? -Math.min(PAST, right - W) : 0;
+  return { kind: "crop", s, tx: in0 + slide, ty: clamp(wantY, H - H * s, 0) };
 }
 
 function lensOf(v: CamView, need: readonly Box3[], o: { bubble: boolean; projection: Projection; walls?: readonly P3[][]; low?: number }): Lens {
@@ -164,14 +168,14 @@ export function movedCam(c: Cam, m: CamView["move"], u: number, aim: P3, gone: P
 }
 function moveCrop(c: Extract<Cam, { kind: "crop" }>, kind: string, amount: number, e: number, aim: P3, gone: P3): Cam {
   // how far it may go is settled first, then it eases over that way: a move that ran into the edge of the drawn stage would stop dead
-  const q = project(c, aim), put = (s: number): Cam => { const z = clamp(s, 1, 3.6), p = toStage(aim); return { kind: "crop", s: z, tx: clamp(q.x - p.x * z, W - W * z, 0), ty: clamp(q.y - p.y * z, H - H * z, 0) }; };
+  const q = project(c, aim), put = (s: number): Cam => { const z = clamp(s, 1, 3.6), p = toStage(aim); return { kind: "crop", s: z, tx: clamp(q.x - p.x * z, Math.min(c.kind === "crop" ? c.tx : 0, W - W * z), Math.max(c.kind === "crop" ? c.tx : 0, 0)), ty: clamp(q.y - p.y * z, H - H * z, 0) }; };
   if (kind === "creep" || kind === "push" || kind === "crash") return put(c.s * (1 + clamp(amount, 0, 0.8) * e));
   if (kind === "pull") return put(c.s / (1 + clamp(amount, 0, Math.min(1.5, c.s - 1)) * e));
   if (kind === "crane") return { ...c, ty: c.ty + clamp(amount * 220, H - H * c.s - c.ty, -c.ty) * e };
-  const room = (d: number) => clamp(d, W - W * c.s - c.tx, -c.tx), slides = kind === "track" || kind === "lead", w = slides ? clamp(Math.abs(gone[0]) / 1.5, 0, 1) : 0;
+  /* (a page that already lies past its edge stays where it is) */ const lo = Math.min(c.tx, W - W * c.s), hi = Math.max(c.tx, 0), room = (d: number) => clamp(d, lo - c.tx, hi - c.tx), slides = kind === "track" || kind === "lead", w = slides ? clamp(Math.abs(gone[0]) / 1.5, 0, 1) : 0;
   // a drawing cannot be walked round: an arc is a slide past it
   const dx = kind === "arc" ? -Math.sin((Math.abs(amount) > 2 ? amount : amount * 90) * RAD) * W * 0.25 : slides ? -clamp(amount, -0.3, 0.3) * W * 0.5 * (1 - w) : -amount * W;
-  return { ...c, tx: clamp(c.tx + room(dx) * e - (slides ? gone[0] * 0.92 * q.k : 0), W - W * c.s, 0) };
+  return { ...c, tx: clamp(c.tx + room(dx) * e - (slides ? gone[0] * 0.92 * q.k : 0), lo, hi) };
 }
 /** half way between two cameras of the same shot (a key that is not a cut glides to its set-up) */
 export function mixCam(a: Cam, b: Cam, u: number): Cam {
