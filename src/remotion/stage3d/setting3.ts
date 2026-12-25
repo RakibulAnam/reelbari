@@ -131,7 +131,7 @@ function around(o: Opts, L: PlaceLight | null, col: string, skirt: string, seed:
   add(wall(long, col, 11, row([[win, at0(-29, -1), 4.2, k], ["photo_frame", at0(-22, -1), 6.6, 2.4], ["calendar", at0(-35, -1), 5.6, 2.4]])), [-ROOM.x, 0, mid], [1, 0, 0], Math.PI / 2);
   add(wall(long, col, 12, row([[door, at0(-33.4, 1), 0, 2.9], ["wall_clock", at0(-28, 1), 8.6, 2.6], [win, at0(-22.5, 1), 4.2, k]])), [ROOM.x, 0, mid], [-1, 0, 0], -Math.PI / 2);
   add(wall(ROOM.x * 2 + 0.2, col, 13, row([[door, -5, 0, 2.9], [win, 4, 4.2, k]])), [0, 0, ROOM.z], [0, 0, -1], Math.PI);
-  const lid = sheet(ROOM.x * 2 + 0.2, long, mix(col, "#fff6e6", 0.55), 14); lid.geometry.rotateX(Math.PI / 2); lid.position.set(0, ROOM.y, mid); out.push({ o: lid, at: [0, ROOM.y, 0], n: [0, -1, 0] }); return out;
+  const lid = sheet(ROOM.x * 2 + 0.2, long, mix(col, "#fff6e6", 0.55), 14); lid.geometry.rotateX(Math.PI / 2); /* (no lamp ever shines on it from below: it has the light of the room in its own colour) */ { const c = lid.geometry.getAttribute("color") as THREE.BufferAttribute, d = new THREE.Color(shade(mix(col, "#fff6e6", 0.4), -0.08 - 0.72 * hour.dark)); for (let i = 0; i < c.count; i++) c.setXYZ(i, d.r, d.g, d.b); lid.material = look.material("glow"); lid.receiveShadow = false; } lid.position.set(0, ROOM.y, mid); out.push({ o: lid, at: [0, ROOM.y, 0], n: [0, -1, 0] }); return out;
 }
 /** a wall of trees: trunks in the gloom under crowns no bigger than a hand's worth of clay */
 const grove: typeof FAR[string] = (m, u, c, span) => { const pal = c.plan.pal, R = (k: string) => rand(Math.round(u.v * 1e4), k); for (let i = 0; i < 46; i++) { const x = -span / 2 + (i + R(`x${i}`)) * (span / 46), back = i % 2, r = 2.3 + R(`r${i}`) * 1.5, y = 7.2 + back * 3.2 + R(`y${i}`) * 2, z = -back * 5; m.cyl(0.38, 0.55, y, "#6e4a34", x, 0, z); m.ball(r, i % 3 ? shade(mix(pal.farA, pal.leaf, 0.5), -0.1 - back * 0.12) : mix(pal.farB, pal.leaf2, 0.5), x, y + 0.6, z, { sy: 0.85 }); m.ball(r * 0.7, shade(pal.leaf, back * -0.16), x + r * 0.7, y - 0.4, z + 0.8, { sy: 0.8 }); if (i % 3 === 0) m.ball(1.5, shade(pal.leaf2, -0.1), x + 1.4, 0.7, 2, { sy: 0.8 }); } };
@@ -239,7 +239,8 @@ function aboard(look: Look3, col: string, seed: number, rail: boolean): THREE.Gr
   bar([-X, 0, z0], [X, 0, z0]); for (const s of [-1, 1]) { bar([s * X, 0, z0], [s * X, 0, -20]); for (let z = z0; z <= -20; z += 3.6) q.cyl(0.1, 0.12, 2.6, "#f4f1e8", s * X, 0, z); } for (let x = -X; x <= X; x += 2.75) q.cyl(0.1, 0.12, 2.6, "#f4f1e8", x, 0, z0); g.add(r.build({ seed })); return g;
 }
 /** what is behind a room whose nearest wall is away: the dark of the studio in the room's own colour, never a black hole */
-function beyond(h: Hour3, wall: string): THREE.Mesh { const c = shade(mix(wall, "#6a6070", 0.45), -0.35 - h.dark * 0.3); return dome({ ...h, top: shade(c, -0.12), hor: c }); }
+/** what is round a room seen from outside or over its walls: the paint of its own walls going on, a shade deeper, never a grey nothing */
+function beyond(h: Hour3, wall: string): THREE.Mesh { const c = shade(rich(wall, 0), -0.1 - h.dark * 0.55); return dome({ ...h, top: shade(mix(c, "#fff6e6", 0.3 * (1 - h.dark)), -0.02), hor: c }); }
 /** a sky all round and overhead, painted by how high one looks; it goes where the eye goes (world3.tsx) */
 function dome(h: Hour3): THREE.Mesh {
   const g = new THREE.SphereGeometry(300, 16, 18), p = g.getAttribute("position"), c = new Float32Array(p.count * 3), top = new THREE.Color(h.top), hor = new THREE.Color(h.hor), k = new THREE.Color();

@@ -56,10 +56,10 @@ export const VFX_KINDS = ["bolt", "beam", "sparks", "burst", "smoke", "steam", "
 export type VfxKind = (typeof VFX_KINDS)[number];
 export type Vfx = { t: number; d?: number; kind: VfxKind; from?: string; to?: string; color?: string };
 /** the weather of a scene, drawn over the whole picture: falling rain or snow, drifting fog, dust or leaves */
-export const WEATHERS = ["rain", "storm", "snow", "fog", "wind", "dust", "leaves"] as const;
+export const WEATHERS = ["rain", "storm", "snow", "fog", "wind", "dust", "leaves", "overcast"] as const;
 export type Weather = (typeof WEATHERS)[number];
 export type ActionKind = (typeof ACTION_KINDS)[number];
-export type Action = { t: number; kind: ActionKind; who?: string; thing?: string; to?: string; result?: "hit" | "miss" | "catch"; count?: number };
+export type Action = { t: number; kind: ActionKind; who?: string; thing?: string; to?: string; result?: "hit" | "miss" | "catch"; count?: number; /** where a blow lands (absent: the chest) */ part?: "head" | "chest" | "belly" | "leg" };
 export type Shot = {
   /** what happens in this scene, in order */
   actions?: Action[];
@@ -362,6 +362,8 @@ export type ShotV2 = {
   shades?: ShadeKey[];
   glass?: GlassKey[];
   lights?: LightKey[];
+  /** furniture that has fallen over by itself: since when in this shot (t < 0: it lay there before), and to which side */
+  down?: { t: number; piece: string; to: 1 | -1 }[];
   lays?: LayKey[];
   /** the shot's small steps, in time order, at most 24 (cleaned by contract.ts) */
   steps?: Step[];

@@ -86,7 +86,7 @@ function colorOf(k: Kit, u: PartUse | undefined, layer: PlanLayer["name"], other
 /** The whole picture of a planned set-up, picture px. */
 export function LensPicture(s: LensSet): React.ReactNode {
   const cam = s.lf.cam, solid = cam.kind === "lens" && !s.cards;
-  const place = s.place && s.weather && /^(?:rain|storm|fog|snow)$/.test(s.weather) ? { ...s.place, mods: { ...s.place.mods, weather: s.weather as PlacePlan["mods"]["weather"] } } : s.place;
+  const place = s.place && s.weather && /^(?:rain|storm|fog|snow|overcast)$/.test(s.weather) ? { ...s.place, mods: { ...s.place.mods, weather: s.weather as PlacePlan["mods"]["weather"] } } : s.place;
   const L = place ? placeLight(place, s.hour, s.weatherK) : null, kit: Kit | null = place && L ? { s, L, plan: place } : null, outdoor = place ? place.outdoor : s.plan.place === "outdoor";
   // under water and in space only what one stands on is left of a place; a room or a cabin keeps its walls
   const indoors = !outdoor, bare = !!s.matter?.sky && !indoors;

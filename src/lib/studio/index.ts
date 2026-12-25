@@ -17,8 +17,11 @@ import { cameraContext, plainCamera, wishReel } from "./camera";
 import type { Wish } from "../looks/direction/types";
 import { contestsOf } from "./contests";
 import { SMALL_TABLE, smallTable } from "../story/stage/needs";
+import { STAIRCASE, staircase } from "../story/stage/spots";
+import { sized } from "../story/stage/props";
 import { briefOf, clockTime } from "../story/stage/order";
 import { byCode, filmStory, keptRecord, stageStory, tellStory } from "../story";
+import { fromRecord, type Held } from "../story/check/rescue";
 import { film, shownByWorld, tellWorld, type Hint } from "./finish";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
 import type { Staging } from "../../remotion/stage/types";
@@ -143,6 +146,8 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
   // every role is told once where the story plays; a Bangla reel at home gets its caller, and its prompts, back as they are
   const call: Caller | null = plainCall && worldCaller(plainCall, input);
   const country = worldOf(input).country;
+  // the record and what has been made for it so far: whatever breaks below, the reel is staged from these (story/check/rescue.ts)
+  let telling: ReturnType<typeof tellStory> | null = null, held0: Held | null = null;
   try {
     // L0
     // a person the writer listed as a thing joins the cast; then anybody in the cast who is not human leaves it
@@ -158,11 +163,12 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const prior = opts.reuse && input.brief ? { ...(input.brief as Brief), style: input.template } : undefined; // a stored brief may name a retired style
     const same = !!prior && Array.isArray(prior.scenes) && prior.scenes.length === t00.scenes.length && !!prior.look && Array.isArray(prior.places) && prior.places.length > 0;
     // the story record is written beside them (lib/story): from here on it alone says who is where and does what
-    const tells = seed.people !== "none" && ((t00.characters ?? []).length > 0), kept = tells && opts.reuse ? keptRecord(input) : null;
+    // (whoever explains something shows it with their own hands: the record casts them)
+    const tells = (t00.characters ?? []).length > 0 || seed.people === "none", kept = tells && opts.reuse ? keptRecord(input) : null;
     const [sup, art, read] = await Promise.all([
       same ? Promise.resolve({ brief: prior!, source: "code" as const, kit: {} as KitReelRaw }) : superviseScript(call, t00, seed, ends.l1, ends.briefTries),
       same ? Promise.resolve(null) : chooseLook(call, t00, seed, ends.l1),
-      !tells ? Promise.resolve(null) : tellStory(call, t00, opts.source, kept, ends.l2),
+      !tells ? Promise.resolve(null) : (telling = tellStory(call, t00, opts.source, kept, ends.l2)),
     ]);
     if (read) { sources.story = read.source; console.info(`[studio] story record: ${read.source}, ${read.rec.sentences.length} sentences, ${read.told.deeds.length} deeds${read.notes.length ? `; ${read.notes.join("; ")}` : ""}`); }
     // a record nobody but the rules wrote is too poor to stage from: riders, waves, ropes and hand-overs are read by the ledger then, as ever
@@ -227,7 +233,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       if (orders.has(o.id)) continue;
       // an object already designed as a thing stands in the set as it is
       const had = opts.reuse ? (t.builds ?? []).find((b) => b.id === o.id) : undefined;
-      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : o.what === SMALL_TABLE ? Promise.resolve({ order: o, build: smallTable(o.id), source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, ends.l2, t.language));
+      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : o.what === SMALL_TABLE || o.what === STAIRCASE ? Promise.resolve({ order: o, build: (o.what === STAIRCASE ? staircase : smallTable)(o.id), source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, ends.l2, t.language));
     }
     const placedThings = [...orders.keys()].flatMap((id) => (thingOf.has(id) ? [thingOf.get(id)!] : []));
     // (a kit creature is drawn by the creature kit: nobody designs it)
@@ -267,9 +273,10 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const withKit = (x: Thing): Thing => (!x.creature && (alive.has(x.id) || brief.roster.some((r) => r.id === x.id && r.kind === "creature")) ? kitCreatureThing(x, kitTitle)?.thing ?? x : x);
     const allThings: Thing[] = things.things.map(withKit).map((x) => (x.creature ? { ...x, height: Math.max(0.12, Math.min(1.3, x.height ?? 1)) } : alive.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x)).map((x) => (cast.cast.recipes?.[x.id] ? { ...x, recipe: cast.cast.recipes[x.id], height: Math.max(0.15, Math.min(1.5, cast.cast.recipes[x.id].height)) } : x));
     const production = t.production ? { ...t.production, cast: t.production.cast.map((c) => (c.delivery?.trim() || !cast.cast.delivery[c.id] ? c : { ...c, delivery: cast.cast.delivery[c.id] })) } : t.production;
-    const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: allThings, builds, production };
-    const heights = Object.fromEntries(allThings.map((x) => [x.id, x.height ?? 1]));
+    const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: story ? sized(allThings) : allThings, builds, production };
+    const heights = Object.fromEntries((staged.things ?? []).map((x) => [x.id, x.height ?? 1]));
     const layouts = plans.map((p) => layoutSet(p, heights, builds));
+    if (story && told0) held0 = { told: story.told, rec: story.rec, t: { ...staged, story: story.rec, staging: { sets: plans, shots: [], seed: reelSeed(staged) } as unknown as Staging } as SceneTimeline, order: { rec: story.rec, sets: told0.sets, layouts } };
 
     const reelKit = () => {
     // the Phase 1 kit, reel-wide: tone, seed, sound and voices. A new version keeps what the reel already had.
@@ -305,13 +312,15 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     if (story && told0) {
       const kit = reelKit(), order = { rec: story.rec, sets: told0.sets, layouts }, plans1 = plans.map((p, i): SetPlan => { const h = clockTime(told0.sets[i]?.time), q = p as SetPlan & { recipe?: { time?: number } }; return h !== undefined && q.recipe ? ({ ...q, recipe: { ...q.recipe, time: h } } as SetPlan) : p; });
       const bare = { ...staged, scenes: staged.scenes.map((sc) => (sc.screen ? { ...sc, screen: null } : sc)), story: story.rec, staging: { sets: plans1, shots: [], seed: kit.seedN, tone: kit.tone.tone, sound: kit.sound, cast: kit.voices.cast } as unknown as Staging } as SceneTimeline;
+      held0 = { told: story.told, rec: story.rec, t: bare, order };
       const done = stageStory(story.told, bare, order), notes = [...story.notes.map((n) => `story: ${n}`), ...done.notes, ...kit.voices.notes];
       const sheet: Brief = { ...brief, cast: cast.cast.sheet, sets: sets.map((s, i) => ({ place: brief.places[i].id, look: s.look, pieces: s.plan.pieces.map((p) => p.id) })), blocking: (done.timeline.staging as Staging).shots.map((s) => ({ present: Object.keys(s.actors ?? {}) })), sources: sources as Brief["sources"] };
       const fresh = await (await import("../freshness")).freshen({ timeline: done.timeline, staging: done.timeline.staging as Staging, notes, brief: sheet, reuse: opts.reuse, ...(opts.page ? { page: opts.page } : {}), ...(opts.freshness ? { store: opts.freshness } : {}) });
       // (the hour of a story is told: freshness may choose colours, never the time of day)
-      const lit = { ...fresh.staging, sets: fresh.staging.sets.map((s, i) => ({ ...s, light: plans1[i].light, ...((plans1[i] as { recipe?: object }).recipe ? { recipe: (plans1[i] as { recipe?: object }).recipe } : {}) })) } as Staging;
+      const planOf = (i: number) => plans1[i] as { light?: (typeof plans1)[number]["light"]; recipe?: object } | undefined; /* (a carrier's own set stands behind the planned ones and has no plan) */
+      const lit = { ...fresh.staging, sets: fresh.staging.sets.map((s, i) => ({ ...s, ...(planOf(i) ? { light: planOf(i)!.light } : {}), ...(planOf(i)?.recipe ? { recipe: planOf(i)!.recipe } : {}) })) } as Staging;
       const shot = filmStory(story.told, { ...done.timeline, staging: lit, brief: sheet } as SceneTimeline, order, { recent: fresh.recent, seed: kit.seedN });
-      if (shot.planned && shot.used && fresh.keep) await fresh.keep(shot.timeline.staging as Staging, shot.used);
+      if (shot.planned && shot.used && fresh.keep) await Promise.resolve(fresh.keep(shot.timeline.staging as Staging, shot.used)).catch((e) => console.warn(`[studio] not remembered: ${e instanceof Error ? e.message : e}`));
       const seconds = (Date.now() - start) / 1000, ai = Object.values(sources).some((s) => s === "ai" || s === "retry"), degraded = !!call && !ai;
       if (times.length) console.info(`[studio] who worked when (s): ${times.join(", ")}`);
       console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${lit.shots.length} shots from the story record in ${seconds.toFixed(1)} s`);
@@ -595,7 +604,12 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     return { timeline: read && !story ? { ...safe.timeline, story: read.rec } : safe.timeline, notes: [...said, ...final.notes, ...missing, ...safe.notes], ok: true, degraded, sources, seconds };
   } catch (err) {
     // a bug of ours, not a provider's: the reel still plays, on the plain staging
-    console.error(`[studio] failed, using the plain staging: ${err instanceof Error ? err.stack ?? err.message : err}`);
+    console.error(`[studio] failed: ${err instanceof Error ? err.stack ?? err.message : err}`);
+    // the record outlives whatever broke: who is where and does what is staged from it
+    try {
+      const read = held0 ? null : await (telling as ReturnType<typeof tellStory> | null), h: Held | null = held0 ?? (read ? { told: read.told, rec: read.rec, t: read.timeline } : null), made = h && fromRecord(h, { seed: reelSeed(input) });
+      if (made) { console.warn("[studio] staged from the story record all the same"); return { timeline: made.timeline, notes: ["the studio failed: the reel was staged from its story record", ...made.notes], ok: true, degraded: true, sources: { ...sources, studio: "fallback" }, seconds: (Date.now() - start) / 1000 }; }
+    } catch (e) { console.error(`[studio] nor from its record: ${e instanceof Error ? e.message : e}`); }
     const seconds = (Date.now() - start) / 1000;
     try {
       const plain: SceneTimeline = { ...input, staging: plainStaging(input) }, shot = film(tellWorld(plain).timeline, { seed: reelSeed(input) });

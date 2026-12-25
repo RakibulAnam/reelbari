@@ -83,7 +83,7 @@ export function worldAt(w: WorldBlock, c: Moment): WorldFull {
   const surfaces: WorldSurface[] = (w.surfaces ?? []).map((s) => {
     const q: WorldSurface = { ...s, ...(s.curl !== undefined ? { curl: valueAt(s.curl, t, 0) } : {}), ...(s.breaks ? { breaks: { ...s.breaks, t: s.breaks.t * dur } } : {}) };
     if (s.kind !== "waves" && s.kind !== "breaker") return q;
-    if (!q.from && border !== undefined) { q.from = s.kind === "waves" ? [-1e4, border] : [0, border]; if (s.kind === "waves") q.to = [1e4, border]; }
+    if ((!q.from || s.mat === "mud") && border !== undefined) { /* (brown water over land stands as high as the block says now) */ q.from = s.kind === "waves" ? [-1e4, border] : [0, border]; if (s.kind === "waves") q.to = [1e4, border]; }
     // a sea that is pulled away lies lower and calm, until the front brings it back
     const pull = forces.find(({ f }) => f.kind === "pull" && (f.carries?.surface?.id === s.id || f.carries?.medium === "water" || (w.forces ?? []).some((r) => r.id === f.id && r.from === s.id)));
     if (pull && s.kind === "waves") { const y = pull.f.size * 0.4 * pull.k; q.from = [q.from?.[0] ?? -1e4, (q.from?.[1] ?? 0) - y]; q.to = [q.to?.[0] ?? 1e4, (q.to?.[1] ?? 0) - y]; q.A = (q.A ?? 0.3) * (1 - 0.75 * pull.k); }

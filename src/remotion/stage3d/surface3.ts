@@ -56,9 +56,9 @@ export function grounded(look: Look3, g: THREE.BufferGeometry, col: string, mat:
 }
 
 // ───────────── ground with a shape ─────────────
-export const MAT: Record<string, [Surface, string]> = { water: ["water", "#3f9cc4"], sea: ["water", "#2f86b8"], sand: ["ground", "#e6c27e"], snow: ["ground", "#eef2fa"], ice: ["water", "#cfe6f2"], rock: ["ground", "#8f8a90"], grass: ["ground", "#7fae4e"], earth: ["ground", "#b98a54"], wood: ["ground", "#a5703a"], concrete: ["ground", "#b3aa9e"], metal: ["metal", "#9aa4b0"], mud: ["water", "#8a6a48"], lava: ["glow", "#ff7a2a"] };
+export const MAT: Record<string, [Surface, string]> = { water: ["water", "#3f9cc4"], sea: ["water", "#2f86b8"], sand: ["ground", "#e6c27e"], snow: ["ground", "#eef2fa"], ice: ["water", "#cfe6f2"], rock: ["ground", "#8f8a90"], grass: ["ground", "#7fae4e"], earth: ["ground", "#b98a54"], wood: ["ground", "#a5703a"], concrete: ["ground", "#b3aa9e"], metal: ["metal", "#9aa4b0"], mud: ["ground", "#8a6a48"], lava: ["glow", "#ff7a2a"] };
 /** which surfaces are drawn as a net: the others (a wall, a rope, a deck) are things and belong to the set */
-export const netted = (s: WorldSurface): boolean => /^(?:waves|breaker|dunes|slope|steps|bounce)$/.test(s.kind);
+export const netted = (s: WorldSurface): boolean => !s.id.startsWith("piece.") && /^(?:waves|breaker|dunes|slope|steps|bounce)$/.test(s.kind);
 export type Net = { mesh: THREE.Mesh; /** its shape at `sec` seconds into the shot */ at: (s: WorldSurface, sec: number) => void };
 /**
  * The net of one surface, made once and moved for every pose. `half`: half its width, `far`/`near`: how far it reaches away

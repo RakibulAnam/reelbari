@@ -75,7 +75,7 @@ export function weatherLook(w: PlaceMods["weather"], k = 1): Weather {
   const s = clamp(k);
   switch (w) {
     case "cloudy": return { ...z, cloud: 0.7, grey: 0.12 * s };
-    case "overcast": return { ...z, cloud: 1, grey: 0.45 * s, dim: 0.1 * s };
+    case "overcast": return { ...z, cloud: 1, grey: 0.5 * s, dim: 0.24 * s, wind: 0.35 * s };
     case "drizzle": return { ...z, cloud: 1, grey: 0.4 * s, dim: 0.12 * s, wet: 0.5 * s };
     case "rain": return { ...z, cloud: 1, grey: 0.55 * s, dim: 0.2 * s, wet: 1 * s, fog: 0.15 * s };
     case "storm": return { ...z, cloud: 1, grey: 0.6 * s, dim: 0.38 * s, wet: 1 * s, wind: 1 * s, fog: 0.1 * s };

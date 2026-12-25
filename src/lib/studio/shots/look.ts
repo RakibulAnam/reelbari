@@ -2,6 +2,7 @@ import type { SceneTimeline } from "../../../remotion/schema";
 import type { CamKey, Staging } from "../../../remotion/stage/types";
 import type { ActorNow } from "../../../remotion/stage/play";
 import { carrierExt } from "../../../remotion/stage/frame2d";
+import { roughly } from "../../../remotion/stage/lensframe";
 import { stood } from "../../../remotion/stage/shotframe";
 import { lensKit } from "../../../remotion/stage/styles/figure/late";
 import { projectionOf } from "../../../remotion/stage/styles/registry";
@@ -27,7 +28,7 @@ export function pictured(t: SceneTimeline, staging: Staging, i: number, cam: rea
   const bare = bareOf(t, staging), secs = secondsOf(t), fps = t.fps || 30, dur = Math.round((secs[i] ?? 4) * fps), from = Math.round(secs.slice(0, i).reduce((a, b) => a + b, 0) * fps), sc = bare.scenes[i], kit = lensKit();
   // the stage is worked out without a camera; the lens asks it for the pictures of the shot, so they are laid back in
   const bareAt = standing(t, staging, i, dur, from, cam), at = (f: number): Stood => { const s = bareAt(f); return { ...s, pl: { ...s.pl, shot: { ...s.pl.shot, cam: cam as CamKey[] } } }; };
-  const q = kit.lensFrame(framed(bare, i, cam), sc, i, k, frame, dur, from, 1, at, (s: Stood) => (s.p2.travel && s.p2.travelNow ? carrierExt(s.p2.travel) : null)) as ReturnType<typeof kit.lensFrame>;
+  const q = roughly(() => kit.lensFrame(framed(bare, i, cam), sc, i, k, frame, dur, from, 1, at, (s: Stood) => (s.p2.travel && s.p2.travelNow ? carrierExt(s.p2.travel) : null))) as ReturnType<typeof kit.lensFrame>;
   const crop = q.cam.kind === "crop" ? q.cam : null, put = (x: number, y: number, a: ActorNow) => (crop ? { x: x * crop.s + crop.tx, y: y * crop.s + crop.ty } : q.toScreen({ x, y }, a)), pitch = q.cam.kind === "lens" ? q.cam.pitch : 0;
   // (a crop has its people where the stage has them; a lens has put them on the picture already)
   const bodies = q.pic.pl.actors.filter((a) => people.has(a.who) && !/^off/.test(a.spot) && !!a.at).map((a) => {

@@ -84,12 +84,12 @@ export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: 
     const scenes = written.scenes.map((s) => { const same = before.get(`${s.speaker ?? ""}|${s.voiceover.trim()}`); return same?.audioUrl ? { ...s, audioUrl: same.audioUrl, audioDurationSec: same.audioDurationSec, words: same.words } : s; });
     await onStep("stage", scope);
     const looks = new Map((prev.characters ?? []).map((c) => [c.id, c]));
-    const carried = SceneTimelineSchema.parse({ ...written, scenes, characters: (written.characters ?? []).map((c) => (looks.has(c.id) ? { ...c, ...looks.get(c.id)! } : c)), builds: prev.builds, staging: undefined, gen: undefined });
+    const carried = SceneTimelineSchema.parse({ ...written, scenes, characters: [...(written.characters ?? []).map((c) => (looks.has(c.id) ? { ...c, ...looks.get(c.id)! } : c)), /* (whom only the record added: a defender, a team) */ ...(prev.characters ?? []).filter((c) => !(written.characters ?? []).some((x) => x.id === c.id) && ((prev.story as { cast?: { id: string }[] } | undefined)?.cast ?? []).some((x) => x.id === c.id))].slice(0, 6), builds: prev.builds, story: prev.story, staging: undefined, gen: undefined });
     return { timeline: (await directStage(carried, { ...by, reuse: true })).timeline, scope };
   }
   await onStep("stage", scope);
   // the words stay: the same scenes and voices, staged again
   // a change of action or camera keeps the place as it was (the brief is reused); a change of look designs it again
-  const base = SceneTimelineSchema.parse({ ...prev, staging: undefined, gen: undefined, ...(scope === "direction" ? {} : { brief: undefined }) });
+  const base = SceneTimelineSchema.parse({ ...prev, staging: undefined, gen: undefined, ...(scope === "direction" ? { story: prev.story ? { ...(prev.story as object), ask: feedback } : undefined } : { brief: undefined }) });
   return { timeline: (await directStage(base, { ...by, reuse: scope === "direction" })).timeline, scope };
 }

@@ -124,7 +124,7 @@ export function fitScenes<T extends Line>(scenes: T[], b: Budget): { scenes: T[]
 
 // ───────────── reading what the user pasted ─────────────
 
-import { aboutScript, cuesToLabels, deedOf, headingOf, labelOf, listRows, partLabel, partOf, sluglineOf, spokenOf, timedPart, TITLE_DOT } from "./spoken";
+import { aboutScript, CAMERA, cuesToLabels, deedOf, headingOf, labelOf, listRows, partLabel, partOf, sluglineOf, spokenOf, timedPart, TITLE_DOT } from "./spoken";
 import { beatScenes, fieldsOf, readStoryboard, type Storyboard } from "./storyboard";
 
 export type ScriptLine = { n: number; label: string; narration: boolean; text: string; /** the headings and directions that stand before it, for staging it when no model does; `scene`: a heading */ before?: { text: string; scene?: boolean }[]; /** the same after the very last line */ after?: { text: string; scene?: boolean }[] };
@@ -185,6 +185,9 @@ function readRows(text: string, dashes: boolean): Rows {
   const names = [...new Set(rows.flatMap((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !fieldOf(m.label) && !partLabel(m.label) && !NARRATOR_LABEL.test(m.label) ? [m.label] : []; }))], told = rows.some((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && NARRATOR_LABEL.test(m.label); }), scripted = (names.length > 0 || told) && rows.filter((r) => { const m = r.row ? labelOf(r.row, dashes) : null; return m && !aboutScript(m.label) && !fieldOf(m.label); }).length >= 2;
   // HOOK / BODY / CTA alone on their rows, with no speakers on the page
   const parted = en && rows.filter((r) => r.row && !/[0-9]/.test(r.row) && partOf(r.row)).length >= 2;
+  // A told story with a line of speech here and there, or a play? One answer for the whole script: when the narrator reads some of the rows without a
+  // name, he reads all of them, or the hook and the ending of the user's own words would be missing. In a play every such row says what is seen.
+  const bare = rows.filter((r) => r.row && !r.slug && !r.dash && !labelOf(r.row, dashes) && !partOf(r.row) && spokenOf(r.row).said && !CAMERA.test(r.row)), tale = scripted && bare.length > 1 && bare.some((r) => deedOf(spokenOf(r.row).said, names, false) !== "now");
   let opens = true; // nobody has spoken yet in this part
   let before: NonNullable<ScriptLine["before"]> = []; const leave = (text: string, scene = false) => { out.unsaid.push(text); before.push({ text: text.replace(/[([]\s*([^()[\]]*?)\s*[)\]]\s*$/u, "$1"), ...(scene ? { scene } : {}) }); };
   for (const r of rows) {
@@ -200,7 +203,7 @@ function readRows(text: string, dashes: boolean): Rows {
     // what is seen, heard or written on the screen is not said, and is nobody's name
     const field = m && (scripted || (en && SILENT_EN.test(m.label))) ? fieldOf(m.label) : null;
     if (m && field && field !== "dialogue" && field !== "vo") { if (field === "visual") leave(m.rest); else out.unsaid.push(r.row); continue; }
-    const deed = !m && scripted && !r.dash ? deedOf(spokenOf(r.row).said, names, opens) : null; if (deed === "now") { leave(r.row); continue; }
+    const deed = !m && scripted && !r.dash ? deedOf(spokenOf(r.row).said, names, opens) : null; if (deed === "now" && !(tale && !CAMERA.test(r.row))) { leave(r.row); continue; }
     const { said, left } = spokenOf(m ? m.rest : r.row, !!m);
     if (m?.how) out.unsaid.push(m.how);
     left.forEach((x) => leave(x));

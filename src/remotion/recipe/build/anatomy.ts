@@ -9,14 +9,15 @@ import type { BuildSpec, LimbRows } from "./types";
  */
 type Girth = { rx: number; rz: number; cz: number; n: number };
 type Table = readonly (readonly number[])[];
+const slope = (rows: Table, a: number, k: number): number => (rows[a + 1][k] - rows[a][k]) / Math.max(1e-6, rows[a + 1][0] - rows[a][0]);
 /** a smooth line through a table's rows, sorted by their first number; no overshoot, so a thin ankle stays an ankle */
 export function along(rows: Table, x: number, k: number): number {
   const n = rows.length; if (x <= rows[0][0]) return rows[0][k]; if (x >= rows[n - 1][0]) return rows[n - 1][k];
   let i = 0; while (i < n - 2 && x > rows[i + 1][0]) i++;
-  const slope = (a: number) => (rows[a + 1][k] - rows[a][k]) / Math.max(1e-6, rows[a + 1][0] - rows[a][0]);
-  const tan = (a: number) => { if (a <= 0) return slope(0); if (a >= n - 1) return slope(n - 2); const p = slope(a - 1), q = slope(a); return p * q <= 0 ? 0 : (2 * p * q) / (p + q); };
+  // (asked for a hundred thousand times while a reel is planned: no functions are made in here)
+  const s = slope(rows, i, k), p = i > 0 ? slope(rows, i - 1, k) : s, q = i + 2 < n ? slope(rows, i + 1, k) : s, m0 = i > 0 ? (p * s <= 0 ? 0 : (2 * p * s) / (p + s)) : s, m1 = i + 2 < n ? (s * q <= 0 ? 0 : (2 * s * q) / (s + q)) : s;
   const w = rows[i + 1][0] - rows[i][0], t = (x - rows[i][0]) / Math.max(1e-6, w), t2 = t * t, t3 = t2 * t;
-  return (2 * t3 - 3 * t2 + 1) * rows[i][k] + (t3 - 2 * t2 + t) * w * tan(i) + (3 * t2 - 2 * t3) * rows[i + 1][k] + (t3 - t2) * w * tan(i + 1);
+  return (2 * t3 - 3 * t2 + 1) * rows[i][k] + (t3 - 2 * t2 + t) * w * m0 + (3 * t2 - 2 * t3) * rows[i + 1][k] + (t3 - t2) * w * m1;
 }
 export type Anatomy = ReturnType<typeof anatomyOf>;
 export type HandPart = { rings: Ring[] } | { ball: { at: P3; size: P3 } };

@@ -1,5 +1,6 @@
 import type { P3 } from "../recipe/math";
 import { hash32 } from "../stage/seed";
+import { carry, getsAbout, mine, shaken, wayOf, type Ev, type Way } from "./onfoot";
 import { STANDS, type Carried } from "./support";
 import type { Arena, Play1, WorldBlock, WorldNow } from "./types";
 
@@ -14,7 +15,7 @@ import type { Arena, Play1, WorldBlock, WorldNow } from "./types";
  */
 export type Role = string;
 export type Touch1 = { sec: number; at: P3; who?: string; via: Play1["via"] | "net" | "ground" | "target"; result?: string };
-export type PlayerNow = { id: string; role: Role; who?: string; side?: string; at: P3; yaw: number; h: number; by: "feet" | "none" | "back"; free: Carried; act: "ready" | "watch" | "run" | "strike" | "dive" | "cheer" | "slump" | "down" | "sit"; /** what is in the hands, from the grip to its tip */ tool?: { what: string; a: P3; b: P3 }; /** how far along a stride, 0..1 */ step: number };
+export type PlayerNow = { id: string; role: Role; who?: string; side?: string; at: P3; yaw: number; h: number; by: "feet" | "none" | "back"; free: Carried; act: "ready" | "watch" | "run" | "strike" | "dive" | "cheer" | "slump" | "down" | "sit"; /** what is in the hands, from the grip to its tip */ tool?: { what: string; a: P3; b: P3 }; /** how far along a stride, 0..1 */ step: number; /** the stage has this one again */ freed?: boolean };
 export type GameNow = {
   ball?: { at: P3; r: number; what: string; turn: number; held?: string };
   /** something gave way: the net where the ball went in, a wicket, a stack; `ago` seconds */
@@ -98,8 +99,7 @@ function onLeg(l: Leg, sec: number, r: number): P3 {
 
 export type GameMoment = { sec: number; dur: number; seed?: number; height?: (who: string) => number };
 type Post = { id: string; role: Role; who?: string; side?: string; at: P3; faces?: string; keeps?: string; h: number };
-type Ev = Play1 & { sec: number };
-type Story = { posts: Post[]; evs: Ev[]; legs: Leg[]; touches: Touch1[]; end?: { sec: number; at: P3; dir: P3; ev: Ev; v: number }; target?: Arena["uprights"][number]; r: number; strike?: Ev; goal?: P3 };
+type Story = { posts: Post[]; evs: Ev[]; legs: Leg[]; touches: Touch1[]; end?: { sec: number; at: P3; dir: P3; ev: Ev; v: number }; target?: Arena["uprights"][number]; r: number; strike?: Ev; goal?: P3; /** players get about in it (onfoot.ts) */ about?: boolean; /** the ball is on the ring from this second */ rim?: number };
 const stories = new WeakMap<object, Map<string, Story>>();
 const isWin = (r?: string) => !!r && /^(?:goal|in|six|four|point|touch|win|down|score|hit)$/.test(r);
 
@@ -110,18 +110,19 @@ function reachOf(p: Post, via: Play1["via"], aim: P3, r: number, serve = false):
 }
 /** all of a shot's contest that does not change from frame to frame */
 function storyOf(arena: Arena, play: readonly Play1[], c: GameMoment): Story {
-  const H = (w?: string) => (w ? c.height?.(w) : undefined) ?? 1.72, key = `${c.dur.toFixed(3)}|${arena.posts.map((p) => H(splitRole(p.role).who).toFixed(3)).join()}`; let had = stories.get(play); if (!had) stories.set(play, (had = new Map())); const hit = had.get(key); if (hit) return hit;
-  const posts: Post[] = arena.posts.map((p) => { const { role, who } = splitRole(p.role); return { id: who ?? role, role, who, side: p.side, at: [p.at[0], 0, p.at[1]] as P3, faces: p.faces, keeps: p.keeps, h: H(who) }; });
-  const find = (id?: string) => posts.find((p) => p.id === id || p.role === id), r = arena.ball?.r ?? 0.05, evs: Ev[] = play.map((e) => ({ ...e, sec: e.t * c.dur })).sort((a, b) => a.sec - b.sec);
+  const H = (w?: string) => (w ? c.height?.(w) : undefined) ?? 1.72, key = `${c.dur.toFixed(3)}|${arena.posts.map((p) => (p.h ?? H(splitRole(p.role).who)).toFixed(3)).join()}`; let had = stories.get(play); if (!had) stories.set(play, (had = new Map())); const hit = had.get(key); if (hit) return hit;
+  const posts: Post[] = arena.posts.map((p) => { const { role, who } = splitRole(p.role); return { id: who ?? role, role, who, side: p.side, at: [p.at[0], 0, p.at[1]] as P3, faces: p.faces, keeps: p.keeps, h: p.h ?? H(who) }; });
+  const find = (id?: string) => posts.find((p) => p.id === id || p.role === id), r = arena.ball?.r ?? 0.05, evs: Ev[] = play.map((e) => ({ ...e, sec: e.t * c.dur, ...(e.d !== undefined ? { dur: e.d * c.dur } : {}) })).sort((a, b) => a.sec - b.sec);
   const target = arena.uprights.find((u) => /goal|hoop|stumps|basket|ring|hole|stack|pins|target|tape/.test(u.what)) ?? arena.uprights[0], legs: Leg[] = [], touches: Touch1[] = [], net = arena.uprights.find((u) => u.what === "net" || u.what === "table");
   const goal: P3 | undefined = target ? [target.at[0], target.what === "goal" ? target.h * 0.55 : target.h * (target.what === "stumps" ? 0.7 : 1), target.at[1]] : undefined, center: P3 = [0, 0, 0];
-  const lead = (e?: Ev) => (e ? find(e.who) : undefined), hits = evs.filter((e) => e.phase === "serve" || e.phase === "contact" || e.phase === "travel"), end = evs.find((e) => e.phase === "result");
+  const lead = (e?: Ev) => (e ? find(e.who) : undefined), hits = evs.filter((e) => e.phase === "serve" || e.phase === "contact" || e.phase === "travel" || e.phase === "take"), end = evs.find((e) => e.phase === "result"), about = getsAbout(evs), rim = evs.find((e) => e.phase === "rim");
+  /** a player where they are at that second */ const then = (p: Post | undefined, sec: number): Post | undefined => (p && about ? { ...p, at: wayOf(p, evs, sec).at } : p);
   // a point for every touch first, from the way it is played; then the ways between them
-  const spot = (e: Ev): P3 | undefined => (Array.isArray(e.to) ? (e.to as P3) : typeof e.to === "string" ? (find(e.to)?.at ?? (e.to === "goal" || e.to === target?.what ? goal : undefined)) : undefined);
-  const pts = hits.map((e, i) => { const p = lead(e), next = hits[i + 1], to = spot(e) ?? lead(next)?.at ?? goal ?? center, prev = lead(hits[i - 1]); if (!p) return add(center, [0, r, 0]); return reachOf(p, e.via, toward(p.at, e.phase === "contact" && prev && arena.goal === "past" ? prev.at : to), r, e.phase === "serve"); });
+  const spot = (e: Ev): P3 | undefined => (Array.isArray(e.to) ? (e.to as P3) : typeof e.to === "string" ? (then(find(e.to), hits[hits.indexOf(e) + 1]?.sec ?? e.sec + 0.6)?.at ?? (e.to === "goal" || e.to === target?.what ? goal : undefined)) : undefined);
+  const pts = hits.map((e, i) => { const p = then(lead(e), e.sec), next = hits[i + 1], to = spot(e) ?? lead(next)?.at ?? goal ?? center, prev = lead(hits[i - 1]); if (!p) return add(center, [0, r, 0]); if (e.phase === "take") { const q = lead(hits[i - 1]); return e.via === "foot" ? reachOf(p, "foot", toward(p.at, goal ?? to), r) : add(add(p.at, toward(p.at, q?.at ?? to), 0.24 * p.h), [0, 0.78 * p.h, 0]); } return reachOf(p, e.via, toward(p.at, e.phase === "contact" && prev && arena.goal === "past" ? prev.at : to), r, e.phase === "serve"); });
   let v = 8, dir: P3 = [0, 0, -1], last: P3 = pts[pts.length - 1] ?? goal ?? center;
   if (arena.ball) hits.forEach((e, i) => {
-    const a = pts[i], next = hits[i + 1], stop = end && (!next || end.sec <= next.sec) ? end : undefined, aimed = spot(e);
+    if (e.phase === "take") { last = pts[i]; return; } const a = pts[i], next = hits[i + 1], stop0 = rim ?? end, stop = stop0 && (!next || stop0.sec <= next.sec) ? stop0 : undefined, aimed = rim && stop === rim && goal ? add(goal, [0, r, 0]) : spot(e);
     // where it goes: into the next one's hands or onto their bat, or to the point it was played at
     const b: P3 = next && !stop ? pts[i + 1] : aimed ? (Array.isArray(e.to) || !find(e.to as string) ? aimed : reachOf(find(e.to as string)!, "hand", toward(aimed, a), r)) : goal ?? add(a, [0, 0, -12]);
     const dist = Math.max(0.4, flat(a, b)), own = dist / speedOf(arena, e, dist), t1 = next && !stop ? next.sec : stop ? Math.max(stop.sec, e.sec + 0.12) : e.sec + own;
@@ -133,13 +134,14 @@ function storyOf(arena: Arena, play: readonly Play1[], c: GameMoment): Story {
     if (leg.bounce) touches.push({ sec: whenAt(leg, leg.bounce), at: onLeg(leg, whenAt(leg, leg.bounce), r), via: "ground" });
     v = dist / Math.max(0.1, t1 - e.sec); dir = toward(a, b); last = b;
   });
-  else hits.forEach((e) => { const p = lead(e), q = find(e.to as string); if (p && e.phase !== "travel") { const at = q ? touchedAt(p, q, e.via) : p.at; touches.push({ sec: e.sec, at, who: p.id, via: e.via }); last = at; } });
+  else hits.forEach((e) => { const p = then(lead(e), e.sec), q = then(find(e.to as string), e.sec); if (p && e.phase !== "travel") { const at = q ? touchedAt(p, q, e.via, e.part, /miss/.test(e.result ?? "")) : p.at; touches.push({ sec: e.sec, at, who: p.id, via: e.via }); last = at; } });
   const strike = [...hits].reverse().find((e) => e.phase === "contact" || e.phase === "travel") ?? hits[hits.length - 1], who = lead(end);
   if (end) touches.push({ sec: end.sec, at: last, who: who?.id, via: who && /saved|caught|blocked/.test(end.result ?? "") ? "hand" : isWin(end.result) && target ? "target" : "ground", result: end.result });
-  const out: Story = { posts, evs, legs, touches, target, r, strike, goal, ...(end ? { end: { sec: end.sec, at: last, dir, ev: end, v } } : {}) }; if (had.size > 12) had.clear(); had.set(key, out); return out;
+  const out: Story = { posts, evs, legs, touches, target, r, strike, goal, ...(about ? { about } : {}), ...(rim && goal ? { rim: rim.sec } : {}), ...(end ? { end: { sec: end.sec, at: rim && goal ? goal : last, dir, ev: end, v } } : {}) }; if (had.size > 12) had.clear(); had.set(key, out); return out;
 }
 /** the hand of one on the body of the other: shoulder to shoulder height, on the near side */
-function touchedAt(p: Post, q: Post, via: Play1["via"]): P3 { const d = toward(q.at, p.at); return via === "foot" ? add(q.at, [d[0] * 0.12, q.h * 0.55, d[2] * 0.12]) : add(q.at, [d[0] * 0.21, q.h * 0.86, d[2] * 0.21]); }
+const LANDS: Record<string, number> = { head: 0.9, chest: 0.74, belly: 0.6, leg: 0.3 };
+function touchedAt(p: Post, q: Post, via: Play1["via"], part?: Play1["part"], misses = false): P3 { const d = toward(q.at, p.at); if (misses) return add(q.at, [d[0] * 0.3, q.h * 0.93, d[2] * 0.3]); if (part) return add(q.at, [d[0] * (part === "head" ? 0.17 : 0.21), q.h * LANDS[part], d[2] * (part === "head" ? 0.17 : 0.21)]); return via === "foot" ? add(q.at, [d[0] * 0.12, q.h * 0.55, d[2] * 0.12]) : add(q.at, [d[0] * 0.21, q.h * 0.86, d[2] * 0.21]); }
 const whenAt = (l: Leg, s: number): number => { const k = l.drag * 0.5, u = k > 0.01 ? -Math.log(1 - s * (1 - Math.exp(-k))) / k : s; return l.t0 + ((u - l.u0) / (1 - l.u0)) * (l.t1 - l.t0); };
 /** m/s of a ball that nobody has given a time to arrive */
 export const speedOf = (arena: Arena, e: Pick<Play1, "via" | "phase">, dist: number): number => { const b = arena.ball; if (!b) return 5; const g = Object.values(GAMES).find((q) => q.ball?.what === b.what && q.goal === arena.goal); return clamp(g?.speed ?? (e.via === "hand" ? 8 : e.via === "foot" ? 14 : 12), 3, Math.max(4, dist / 0.45)); };
@@ -175,17 +177,33 @@ const runs = (cyc: number, k = 1): Partial<Carried> => { const s = Math.sin(cyc 
  * last quarter of a second. At the touch itself it is exactly what it does, or the ball would be there without the foot.
  */
 function playerNow(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: number) => P3 | null): PlayerNow {
-  const real = playerOf(p, s, arena, c, ballAt), off = Math.min(9, ...s.touches.filter((t) => t.who === p.id).map((t) => Math.abs(c.sec - t.sec))), span = 0.28 * clamp((off - 0.06) / 0.34); if (span < 0.003) return real;
+  const real = whoNow(p, s, arena, c, ballAt), off = Math.min(9, ...s.touches.filter((t) => t.who === p.id).map((t) => Math.abs(c.sec - t.sec))), span = 0.28 * clamp((off - 0.06) / 0.34); if (span < 0.003) return real;
   // (only what he did before is mixed in: a runner's own steps stay whole)
-  const N = 9, all: PlayerNow[] = []; for (let i = 1; i <= N; i++) all.push(playerOf(p, s, arena, { ...c, sec: Math.max(0, c.sec - (span * i) / N) }, ballAt));
+  const N = 9, all: PlayerNow[] = []; for (let i = 1; i <= N; i++) all.push(whoNow(p, s, arena, { ...c, sec: Math.max(0, c.sec - (span * i) / N) }, ballAt));
   // where he is: the mean of the way he came, and what is in his hands with him
   const same = [real, ...all].filter((q) => q.by === real.by), by = add([0, 1, 2].map((i) => same.reduce((a, q) => a + q.at[i], 0) / same.length) as P3, real.at, -1), shift = (q: P3): P3 => add(q, by), pair = (q?: [P3?, P3?] | P3[]) => q?.map((v) => v && shift(v)) as never, R = real.free.reach, now: PlayerNow = Math.hypot(...by) < 1e-4 ? real : { ...real, at: shift(real.at), free: { ...real.free, ...(R ? { reach: { ...(R.hand ? { hand: pair(R.hand as P3[]) } : {}), ...(R.foot ? { foot: pair(R.foot as P3[]) } : {}) } } : {}) }, ...(real.tool ? { tool: { ...real.tool, a: shift(real.tool.a), b: shift(real.tool.b) } } : {}) };
   const had: PlayerNow[] = []; for (const q of all) { if (q.by === now.by && (q.act !== now.act || Math.abs(((q.yaw - now.yaw + 540) % 360) - 180) > 25)) had.push(q); } if (!had.length) return now;
   const n = had.length, k = soft(0, 1, n / (N + 1)), mean = (f: (q: PlayerNow) => number) => mix(f(now), had.reduce((a, q) => a + f(q), 0) / n, k), two = (j: "armN" | "armF" | "legN" | "legF"): [number, number] => [mean((q) => q.free[j][0]), mean((q) => q.free[j][1])], yaw = now.yaw + mean((q) => ((((q.yaw - now.yaw) % 360) + 540) % 360) - 180);
   return { ...now, yaw, free: { ...now.free, yaw, pitch: mean((q) => q.free.pitch), roll: mean((q) => q.free.roll), head: mean((q) => q.free.head), armN: two("armN"), armF: two("armF"), legN: two("legN"), legF: two("legF") } };
 }
-function playerOf(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: number) => P3 | null): PlayerNow {
-  const sec = c.sec, seed = (hash32(p.id) % 97) / 97, h = p.h, res = s.end?.ev.result, since = s.end ? sec - s.end.sec : -1, evs = s.evs.filter((e) => (e.who === p.id || e.who === p.role) && e.phase !== "ready" && e.phase !== "after"), over = s.evs.find((e) => e.phase === "after"), done = since > 0.28 || (!!over && sec >= over.sec), winner = isWin(res ?? over?.result) ? "a" : (res ?? over?.result) ? "b" : undefined;
+/** which way somebody looks who has the ball: at what they play for, or at whoever they talk to */
+const looksTo = (p: Post, s: Story): number => { const o = p.faces?.startsWith("talk:") ? s.posts.find((q) => q.id === p.faces!.slice(5)) : undefined; return o ? Math.sign(o.at[0] - p.at[0]) * 52 : p.faces === "camera" ? 0 : s.goal ? yawOf(toward(p.at, s.goal)) : 180; };
+/** who has the ball in their hands or at their feet at this second */
+function holderAt(s: Story, arena: Arena, sec: number): Post | undefined {
+  if (!arena.ball || (s.end && sec >= s.end.sec) || (s.rim !== undefined && sec >= s.rim)) return undefined; const find = (e?: Ev) => (e ? s.posts.find((p) => p.id === e.who || p.role === e.who) : undefined), l = s.evs.filter((e) => /^(?:serve|contact|travel|take)$/.test(e.phase)), was = l.filter((e) => e.sec <= sec).at(-1);
+  if (was) return was.phase === "take" ? find(was) : undefined; if (s.evs.some((e) => e.phase === "after")) return undefined; return l[0]?.phase === "take" ? undefined : find(l[0]) ?? s.posts.find((p) => p.role === "striker");
+}
+/** the ball with whoever has it, and how they carry it */
+function carried(p: Post, s: Story, arena: Arena, sec: number) {
+  const w: Way = wayOf(p, s.evs, sec), own = s.evs.filter((e) => e.phase === "move" && mine(p, e)), last = own[own.length - 1], bounces = !!last && arena.ball!.bounce > 0.7 && sec > own[0].sec - 0.7 && sec < last.sec + (last.dur ?? 1) + 0.12, foot = arena.goal === "into" && s.evs.some((e) => e.via === "foot");
+  return { w, ...carry({ ...p, at: [w.at[0], 0, w.at[2]] }, w, sec, looksTo({ ...p, at: w.at }, s), s.r, { foot, still: !bounces, shows: p.faces === "camera" }) };
+}
+/** somebody at a second, wherever the game has taken them */
+function whoNow(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: number) => P3 | null): PlayerNow {
+  if (!s.about) return playerOf(p, s, arena, c, ballAt); const posts = s.posts.map((q) => ({ ...q, at: wayOf(q, s.evs, c.sec).at })), here = posts[s.posts.indexOf(p)] ?? p; return playerOf(here, { ...s, posts }, arena, c, ballAt, p);
+}
+function playerOf(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: number) => P3 | null, /** where they began */ from0?: Post): PlayerNow {
+  const sec = c.sec, seed = (hash32(p.id) % 97) / 97, h = p.h, res = s.end?.ev.result, since = s.end ? sec - s.end.sec : -1, evs = s.evs.filter((e) => (e.who === p.id || e.who === p.role) && /^(?:serve|contact|travel|result)$/.test(e.phase)), over = s.evs.find((e) => e.phase === "after"), done = since > 0.28 || (!!over && sec >= over.sec), winner = isWin(res ?? over?.result) ? "a" : (res ?? over?.result) ? "b" : undefined;
   // his eyes follow a little late; the body turns to what the eyes follow
   const seen = ballAt(Math.max(0, sec - 0.2)) ?? s.posts.find((q) => q.id === (p.role === "striker" ? s.evs.find((e) => typeof e.to === "string")?.to : "striker") || (p.role !== "striker" && q.role === "striker"))?.at ?? [0, 1, 0], other = p.faces?.startsWith("talk:") ? s.posts.find((q) => q.id === p.faces!.slice(5)) : undefined, faces = other ? /* half to each other, half to us */ Math.sign(other.at[0] - p.at[0]) * 52 : p.faces === "camera" ? 0 : p.faces === "goal" && s.goal ? yawOf(toward(p.at, s.goal)) : yawOf(toward(p.at, seen as P3));
   const base = (over1: Partial<PlayerNow>): PlayerNow => ({ id: p.id, role: p.role, who: p.who, side: p.side, at: p.at, yaw: faces, h, by: "feet", free: pose({ yaw: faces }), act: "watch", step: 0, ...over1 });
@@ -198,10 +216,15 @@ function playerOf(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: 
     if (wet) return out([p.at[0], -0.1, z], 0, "run", { pitch: 84, head: 30, plant: false, armN: [((sec * 330 + seed * 360) % 360) - 90, ((sec * 330 + seed * 360) % 360) - 90 + 30], armF: [((sec * 330 + 180 + seed * 360) % 360) - 90, ((sec * 330 + 180 + seed * 360) % 360) - 60], legN: [12 * Math.sin(sec * 14), 6 * Math.sin(sec * 14) - 6], legF: [-12 * Math.sin(sec * 14), -6 * Math.sin(sec * 14) - 6] }, { by: "none" });
     const cyc = z / 2.3 + seed, sp = clamp(1 - Math.max(0, t) / 1.1); if (sp > 0.25) { const r = runs(cyc, 0.5 + 0.6 * sp); return out([p.at[0], 0.05 * Math.abs(Math.sin(cyc * TAU)), z], 0, "run", mine && t > -0.1 ? { ...r, armN: [148, 164], armF: [146, 160], pitch: 2, head: 14 } : r, { step: ((cyc % 1) + 1) % 1 }); } return mine || (!!over && !i) ? glad(out, p, [p.at[0], 0, z], 0, sec, seed) : out([p.at[0], 0, z], 0, "slump", { pitch: 44, armN: [38, 14], armF: [34, 12], legN: [28, -6], legF: [22, -12], head: 4 });
   }
+  // ── on foot: struck, ducking, down; with the ball; or only on the way somewhere
+  const way0 = from0 ? wayOf(from0, s.evs, sec) : undefined, moved = !!from0 && s.evs.some((e) => e.phase === "move" && mine(p, e)), soonest = Math.min(9, ...evs.filter((e) => e.phase === "contact" || e.phase === "serve").map((e) => (sec < e.sec ? e.sec - sec : sec - e.sec < 0.62 ? 0 : 9)));
+  if (from0) { const q = shaken(p, s.evs, sec, (id) => s.posts.find((x) => x.id === id || x.role === id)?.at); if (q && (q.by === "none" || soonest > 0.16)) return out(q.at, q.yaw ?? faces, q.act, q.free, { by: q.by }); }
+  { const has = arena.ball && !p.role.startsWith("bowler") && arena.goal !== "past" && arena.goal !== "over" ? holderAt(s, arena, sec) : undefined; if (has && has.id === p.id && (from0 || (soonest > 0.5 && s.r > 0.08 && arena.goal === "into" && !s.evs.some((e) => e.via === "foot"))) && soonest > 0.14) { const q = carried(from0 ?? p, s, arena, sec); return out(p.at, q.yaw, q.act, q.free, { step: ((q.w.gone / 1.7) % 1 + 1) % 1 }); } }
+  if (way0 && way0.v > 0.25 && soonest > 0.3) { const guard = arena.goal === "down", r0 = runs(way0.gone / (guard ? 1.1 : 1.8), clamp(way0.v / 4, 0.3, 0.95)); return out(p.at, guard || !way0.dir ? faces : yawOf(way0.dir), "run", guard ? { ...r0, armN: [44, 130], armF: [38, 124], pitch: 8 } : r0, { step: ((way0.gone / 1.8) % 1 + 1) % 1 }); }
   // ── what this one does with hand, foot or bat, round the moment it is done
-  const strike = evs.filter((e) => e.phase !== "result" && e.phase !== "travel").map((e) => ({ e, t: sec - e.sec })).sort((a, b) => Math.abs(a.t) - Math.abs(b.t))[0], touch = strike && s.touches.find((q) => q.who === p.id && Math.abs(q.sec - strike.e.sec) < 1e-6);
+  const strike = evs.filter((e) => e.phase === "serve" || e.phase === "contact").map((e) => ({ e, t: sec - e.sec })).sort((a, b) => Math.abs(a.t) - Math.abs(b.t))[0], touch = strike && s.touches.find((q) => q.who === p.id && Math.abs(q.sec - strike.e.sec) < 1e-6);
   // the opening stance of whoever is about to do it: behind the ball, a run-up away
-  const first = s.evs.find((e) => (e.who === p.id || e.who === p.role) && (e.phase === "contact" || e.phase === "serve")), runUp = p.role === "striker" && arena.goal === "into" && first?.via !== "hand" && arena.ball ? 2.4 : p.role === "bowler" ? 3.4 : arena.goal === "touch" && p.role === "striker" ? 0.9 : 0, only = !first && p.role === "striker" && s.evs.every((e) => e.phase === "ready") && arena.goal === "into" ? (arena.ball?.what === "football" ? 2.4 : 0) : 0;
+  const first = s.evs.find((e) => (e.who === p.id || e.who === p.role) && (e.phase === "contact" || e.phase === "serve")), runUp = p.role === "striker" && arena.goal === "into" && first?.via !== "hand" && arena.ball && !moved ? 2.4 : p.role === "bowler" ? 3.4 : arena.goal === "touch" && p.role === "striker" ? 0.9 : 0, only = !first && p.role === "striker" && s.evs.every((e) => e.phase === "ready") && arena.goal === "into" ? (arena.ball?.what === "football" && !moved ? 2.4 : 0) : 0;
   const bowler = arena.goal === "past" && p.role === "striker" ? s.posts.find((q) => q.role === "bowler") : undefined, aim = bowler ? toward(p.at, bowler.at) : touch ? toward(p.at, arena.ball ? (s.legs.find((l) => l.t0 === strike!.e.sec)?.b ?? s.goal ?? touch.at) : touch.at) : s.goal ? toward(p.at, s.goal) : ([0, 0, -1] as P3), T = 1.05, back = (t: number) => (runUp ? runUp * (1 - soft(-T, -0.16, t)) : 0);
   // (a kicker comes at the ball from the side of the other foot: so it is also seen, not hidden by them)
   const slant = p.role === "striker" && arena.goal === "into" && arena.ball?.what === "football" && (first ? first.via !== "hand" : !!only) ? 0.5 : 0, swung = (by: number): P3 => [aim[0] * Math.cos(by) - aim[2] * Math.sin(by), 0, aim[2] * Math.cos(by) + aim[0] * Math.sin(by)], from = swung(slant);
@@ -226,7 +249,7 @@ function playerOf(p: Post, s: Story, arena: Arena, c: GameMoment, ballAt: (sec: 
     // a hand: a throw, a bowl, a serve, a blow, a touch
     const blow = !arena.ball, reachesOut = blow ? soft(-0.2, 0, t) * (1 - soft(0.04, 0.3, t)) : k, armN: [number, number] = blow ? [keyed([[-0.3, 36], [-0.14, 4], [0, 84], [0.4, 40]], t), keyed([[-0.3, 118], [-0.14, 112], [0, 88], [0.4, 108]], t)] : p.role === "bowler" ? [keyed([[-0.24, -70], [0, 172], [0.2, 60], [0.6, 20]], t), keyed([[-0.24, -60], [0, 176], [0.2, 50], [0.6, 40]], t)] : [keyed([[-0.5, 60], [-0.2, 128], [0, 158], [0.25, 110], [0.6, 20]], t), keyed([[-0.5, 140], [-0.2, 196], [0, 168], [0.25, 96], [0.6, 40]], t)];
     const lunge = blow ? keyed([...(arena.goal === "touch" ? ([[-1.05, 0], [-0.4, 0.62]] as [number, number][]) : ([[-0.5, 0]] as [number, number][])), [0, 1], [0.25, arena.goal === "touch" ? 0.96 : 0.4], [0.62, arena.goal === "touch" ? 0.9 : 0]], t) : 0, room = Math.max(0, flat(p.at, B) - (arena.goal === "down" ? 0.5 : 0.4) * h), /* a boxer turns the shoulder in with the blow */ yaw1 = arena.goal === "down" && blow ? yaw0 + 38 * lunge : yaw0, P = add(at, aim, room * lunge), own = limbEnd(P, yaw1, h, 0.82, 0.17, armN, -1, 0.1), K: P3 = blow ? B : add(B, aim, -s.r);
-    return out(P, yaw1, "strike", { pitch: blow ? (arena.goal === "touch" ? 6 + 16 * lunge : -3) : keyed([[-0.5, -4], [-0.2, -10], [0, 6], [0.3, 18], [0.6, 6]], t), armN, armF: blow ? [44, 120] : arena.goal === "into" && t < 0.02 ? [armN[0] - 10, armN[1] - 6] : [70 - 50 * soft(-0.2, 0.2, t), 90 - 50 * soft(-0.2, 0.2, t)], legN: [blow ? 34 * lunge + 6 : 14, blow ? 6 - 18 * lunge : 2], legF: [blow ? -26 * lunge - 6 : -14, blow ? -30 * lunge - 14 : -26], plant: true, head: 6, ...(blow && arena.goal === "touch" && t < -0.3 && t > -1.05 ? (({ legN, legF }) => ({ legN, legF, plant: false }))(runs((room * lunge) / 1.5) as Carried) : {}), reach: { hand: [mix3(own, K, reachesOut), null] } });
+    return out(P, yaw1, "strike", { pitch: blow ? (arena.goal === "touch" ? 6 + 16 * lunge : -3) : keyed([[-0.5, -4], [-0.2, -10], [0, 6], [0.3, 18], [0.6, 6]], t), armN, armF: blow ? [44, 120] : arena.goal === "into" && t < 0.02 ? [armN[0] - 10, armN[1] - 6] : [70 - 50 * soft(-0.2, 0.2, t), 90 - 50 * soft(-0.2, 0.2, t)], legN: [blow ? 34 * lunge + 6 : 14, blow ? 6 - 18 * lunge : 2], legF: [blow ? -26 * lunge - 6 : -14, blow ? -30 * lunge - 14 : -26], plant: p.at[1] < 0.03, head: 6, ...(blow && arena.goal === "touch" && t < -0.3 && t > -1.05 ? (({ legN, legF }) => ({ legN, legF, plant: false }))(runs((room * lunge) / 1.5) as Carried) : {}), reach: { hand: [mix3(own, K, reachesOut), null] } });
   }
   // ── the one it comes to: gloves behind the ball, or just short of it
   const stop = s.end && p.role === "keeper" && arena.ball && arena.goal === "into" ? s.end : undefined;
@@ -273,20 +296,25 @@ export function gameAt(w: Pick<WorldBlock, "arena" | "play">, c: GameMoment): Ga
     if (via === "foot" || (via === "bat" && by?.phase !== "contact")) return { at: first?.a ?? reachOf(p, "foot", s.goal ? toward(p.at, s.goal) : [0, 0, -1], s.r) };
     const back = p.role === "bowler" && by ? 3.4 * (1 - soft(-1.05, -0.16, sec - by.sec)) : 0, aim: P3 = first ? toward(first.a, first.b) : [0, 0, -1], up = by ? soft(-0.5, 0, sec - by.sec) : 0, low: P3 = add(add(p.at, [0, 0.62 * p.h, 0]), aim, 0.2 * p.h - back); return { at: first ? mix3(low, first.a, up) : low, held: p.id };
   };
+  /** round the ring it goes, slower and slower, stands still on the edge, and tips in */
+  const onRing = (sec: number): P3 => { const T = Math.max(0.3, (s.end?.sec ?? c.dur * 1.15) - s.rim!), u = clamp((sec - s.rim!) / T), R = (s.target?.w ?? 0.45) / 2, turns = Math.max(1, Math.min(2.6, T / 0.75)), a = turns * TAU * (1 - (1 - clamp(u / 0.76)) ** 1.7) + 0.6, tip = soft(0.9, 1, u); return [s.goal![0] + Math.sin(a) * R * (1 - tip), s.goal![1] + s.r * (1 - 0.6 * tip), s.goal![2] + Math.cos(a) * R * (1 - tip)]; };
   const ball = (sec: number): { at: P3; held?: string; hit?: GameNow["hit"] } | null => {
-    if (!arena.ball) return null; if (s.end && sec >= s.end.sec && (first || s.end.ev.t <= 0)) return afterwards(s, arena, sec); const over = s.evs.find((e) => e.phase === "after"); if (over && !first && !s.end) { const won = isWin(over.result); return { at: won && s.target && s.goal ? [s.goal[0] + 1.1, s.r, s.goal[2] - (s.target.what === "goal" ? 1 : -0.8)] : [2.4, s.r, -4] }; }
+    if (!arena.ball) return null; if (s.rim !== undefined && sec >= s.rim && (!s.end || sec < s.end.sec)) return { at: onRing(sec) };
+    const has = arena.goal !== "past" && arena.goal !== "over" && arena.goal !== "touch" ? holderAt(s, arena, sec) : undefined; if (has && (s.about || (s.r > 0.08 && !s.evs.some((e) => e.via === "foot")))) { const q = carried(has, s, arena, sec), l = s.legs.find((x) => x.t0 > sec), k = l && l.t0 - sec < 0.16 ? soft(-0.16, 0, sec - l.t0) : 0; return { at: k ? mix3(q.ball, l!.a, k) : q.ball, held: has.id }; }
+    if (s.end && sec >= s.end.sec && (first || s.rim !== undefined || s.end.ev.t <= 0)) return afterwards(s, arena, sec); const over = s.evs.find((e) => e.phase === "after"); if (over && !first && !s.end) { const won = isWin(over.result); return { at: won && s.target && s.goal ? [s.goal[0] + 1.1, s.r, s.goal[2] - (s.target.what === "goal" ? 1 : -0.8)] : [2.4, s.r, -4] }; }
     if (!first || sec < first.t0) return lies(sec); const l = [...s.legs].reverse().find((q) => q.t0 <= sec)!; if (sec <= l.t1) return { at: onLeg(l, sec, s.r) }; const d = toward(l.a, l.b), v = flat(l.a, l.b) / Math.max(0.1, l.t1 - l.t0), t = sec - l.t1; return { at: [l.b[0] + d[0] * v * 0.6 * (1 - Math.exp(-t / 0.6)), dropY(l.b[1], 0, arena.ball.bounce, s.r, t), l.b[2] + d[2] * v * 0.6 * (1 - Math.exp(-t / 0.6))] };
   };
-  const now = ball(c.sec), players = s.posts.map((p) => playerNow(p, s, arena, c, (t) => ball(t)?.at ?? null)), run = s.legs.reduce((q, l) => q + flat(l.a, l.b) * clamp((c.sec - l.t0) / Math.max(0.05, l.t1 - l.t0)), 0);
+  const now = ball(c.sec), players = s.posts.map((p): PlayerNow => { const q = playerNow(p, s, arena, c, (t) => ball(t)?.at ?? null); return s.evs.some((e) => e.phase === "free" && e.sec <= c.sec && mine(p, e)) ? { ...q, freed: true } : q; }), run = s.legs.reduce((q, l) => q + flat(l.a, l.b) * clamp((c.sec - l.t0) / Math.max(0.05, l.t1 - l.t0)), 0);
   // whoever holds it has it in the hand he really has
-  const held = now?.held ? players.find((p) => p.id === now.held || p.role === now.held) : undefined, hand = held?.free.reach?.hand?.[0];
-  return { ...(now ? { ball: { at: now.held && hand && (!first || c.sec > first.t0) ? hand : now.at, r: s.r, what: arena.ball!.what, turn: (run / Math.max(0.03, s.r)) * 0.25, ...(now.held ? { held: now.held } : {}) } } : {}), ...(now?.hit ? { hit: now.hit } : {}), players, touches: s.touches, ...(s.end ? { result: s.end.ev.result } : {}), ago: s.end ? c.sec - s.end.sec : -1 };
+  const held = now?.held ? players.find((p) => p.id === now.held || p.role === now.held) : undefined, hand = held?.free.reach?.hand?.[0], ours = !!held && !s.end && holderAt(s, arena, c.sec)?.id === held.id && (s.about || s.r > 0.08), base = ours ? s.posts.find((p) => p.id === held!.id) : undefined, lag = base ? add(held!.at, s.about ? wayOf(base, s.evs, c.sec).at : base.at, -1) : undefined;
+  // (a body goes on a little behind where it is sent, and the ball with it)
+  return { ...(now ? { ball: { at: lag ? add(now.at, lag) : now.held && hand && (!first || c.sec > first.t0) ? hand : now.at, r: s.r, what: arena.ball!.what, turn: (run / Math.max(0.03, s.r)) * 0.25, ...(now.held ? { held: now.held } : {}) } } : {}), ...(now?.hit ? { hit: now.hit } : {}), players, touches: s.touches, ...(s.end ? { result: s.end.ev.result } : {}), ago: s.end ? c.sec - s.end.sec : -1 };
 }
 const NONE: readonly Play1[] = [];
 
 /** the players of the cast as people the world carries: what stage/carry.ts puts on an actor (WorldNow.supports) */
 export function castIn(g: GameNow): WorldNow["supports"] {
-  const out: WorldNow["supports"] = {}; for (const p of g.players) if (p.who) out[p.who] = { s: { who: p.who, t: 0, by: p.by === "back" ? "back" : p.by, turn: { pitch: p.free.pitch, roll: p.free.roll, yaw: p.yaw }, move: "still" }, at: p.at, free: p.free }; return out;
+  const out: WorldNow["supports"] = {}; for (const p of g.players) if (p.who && !p.freed) out[p.who] = { s: { who: p.who, t: 0, by: p.by === "back" ? "back" : p.by, turn: { pitch: p.free.pitch, roll: p.free.roll, yaw: p.yaw }, move: "still" }, at: p.at, free: p.free }; return out;
 }
 /** what the picture has to show at this moment, metres: the one who does it, the ball, and the place where it is decided */
 /** who a picture of this game is about: somebody it asks for, or whoever of the story has the next touch, or just whoever has it */
@@ -307,7 +335,7 @@ export const seenR = (b: { at: P3; r: number }): number => Math.max(b.r, 0.0058 
 export function gameFrame(w: Pick<WorldBlock, "arena" | "play">, c: GameMoment, lead?: string): P3[] {
   const g = gameAt(w, c); if (!g) return []; const { who } = leadOf(g, c.sec, lead); if (!who) return [];
   // (a six flies forty metres: a ball far off or high up is left to go out of the picture, or whoever hit it would be an ant)
-  const near = (p: P3, d: number) => Math.hypot(p[0] - who.at[0], p[2] - who.at[2]) < d && p[1] < 2.6, out: P3[] = [who.at, add(who.at, [0, who.h, 0])]; if (who.tool) out.push(who.tool.b); if (g.ball && near(g.ball.at, 3)) out.push(g.ball.at);
+  const near = (p: P3, d: number) => Math.hypot(p[0] - who.at[0], p[2] - who.at[2]) < d && p[1] < 2.6, out: P3[] = [who.at, add(who.at, [0, who.h, 0])]; if (getsAbout(w.play ?? [])) out.push(add(who.at, [0.34, who.h * 0.6, 0]), add(who.at, [-0.34, who.h * 0.6, 0])); if (who.tool) out.push(who.tool.b); if (g.ball && near(g.ball.at, 3)) out.push(g.ball.at);
   for (const t of w.arena!.uprights) if (t.what === "stumps" && near([t.at[0], 0, t.at[1]], 4)) out.push([t.at[0] - (t.w ?? 1) / 2, 0, t.at[1]], [t.at[0] + (t.w ?? 1) / 2, t.h, t.at[1]]);
   // (of a wide goal the middle is enough: its posts may stand at the edge)
   const to = flownTo(w, c, who) ?? facedBy(w.arena!, g, who, c.sec); if (to) out.push([to.at[0] - to.w * 0.3, to.at[1], to.at[2]], [to.at[0] + to.w * 0.3, to.at[1] + to.h, to.at[2]]);
@@ -324,7 +352,7 @@ export function gameView(w: Pick<WorldBlock, "arena" | "play">, c: GameMoment, w
   const g = w.arena && w.arena.goal !== "first" ? gameAt(w, c) : null, who = g ? leadOf(g, c.sec, lead).who : undefined, away = g && who ? flownTo(w, c, who) : null, to = away ?? (g && who ? facedBy(w.arena!, g, who, c.sec) : null); if (!who || !to) return null;
   const D = flat(who.at, to.at); if (D < 2.2) return null; const d = toward(who.at, to.at), along = yawOf([-d[0], 0, -d[2]]), turn = (a: number) => ((((a % 360) + 540) % 360) - 180);
   // a long lens looks flat, a wide one makes ants of the far end
-  const share = clamp(Math.max(wish.share, 0.4), 0, 0.48), fov = clamp(wish.fov, 34, 50), z0 = who.h / (share * 2 * Math.tan((fov * Math.PI) / 360)), page = 2 * Math.tan((fov * Math.PI) / 360) * (1080 / 1920);
+  const share = clamp(Math.max(wish.share, 0.4), 0, 0.48), fov = clamp(wish.fov, 34, 50), /* (a child is not gone nearer to than a grown-up, or the others are giants at the edge) */ z0 = Math.max(who.h, 1.5) / (share * 2 * Math.tan((fov * Math.PI) / 360)), page = 2 * Math.tan((fov * Math.PI) / 360) * (1080 / 1920);
   // every angle on both sides of the line is tried: all that matters close together on the page, nobody straight behind whoever is near, and then as near as can be to the angle that was asked for
   const rel = turn(wish.yaw - along), want = Math.abs(rel) > 90 ? (rel < 0 ? -180 : 180) - rel : rel, pts = gameFrame(w, c, lead), dist = z0 + 0.4;
   const x = (p: P3, v: number) => { const y = ((along + v) * Math.PI) / 180, q: P3 = [p[0] - who.at[0], 0, p[2] - who.at[2]]; return (q[0] * Math.cos(y) - q[2] * Math.sin(y)) / Math.max(0.8, dist - q[0] * Math.sin(y) - q[2] * Math.cos(y)) / page; };

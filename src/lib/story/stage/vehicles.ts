@@ -1,2 +1,31 @@
+import type { WorldSupport } from "../../../remotion/world/types";
+import type { Told } from "../types";
+import { ground } from "./moves";
+import { r4, type Scene } from "./scene";
+import { isBoat } from "./world";
+
+/** a boat lies on the water behind the bank that people stand on */
+const BANK_Z = -3.1;
+/** as long as a house: it stands behind the people, and whoever gets off steps out of it towards us */
+const BIG = /\b(?:train|tram|metro|bus|truck|lorry|van|plane)\b/;
+/** when it comes and when it goes by the record: its own deeds and states, or those of whoever came with it. Seconds of this scene */
+function hours(S: Scene, id: string): { comes?: number; goes?: number; away: boolean } {
+  const own = S.told.is[id] ?? [], come = S.told.deeds.filter((d) => /^(?:come|run|go|ride|drive)$/.test(d.do) && d.who === id || d.do === "come" && d.with === id).map((d) => S.at(d.at)), was = own.filter((s) => S.at(s.a) <= 0.02 && S.at(s.b) > 0).pop(), here = (s: (typeof own)[number]) => s.v.pose !== "gone" && s.v.place === S.place;
+  const first = own.length ? own.find((s) => here(s) && S.at(s.a) > 0.02) : undefined, startsGone = own.length ? !here(own[0]) : false, comes = first && (!was || !here(was)) ? S.at(first.a) : !own.length && come.length ? come[0] : undefined, left = own.find((s) => !here(s) && own.some((q) => here(q) && S.at(q.a) < S.at(s.a)));
+  return { ...(comes !== undefined && comes > 0.02 && comes <= S.sec ? { comes } : {}), ...(left && S.at(left.a) > 0 && S.at(left.a) <= S.sec ? { goes: S.at(left.a) } : {}), away: own.length ? !!(was ? !here(was) : startsGone) && !(comes !== undefined && comes <= S.sec) : comes !== undefined && comes > S.sec };
+}
 /** Boats, bicycles, scooters: who sits where, from where to where. */
-export {};
+export function vehicles(S: Scene, deeds: Told["deeds"]) {
+  ground(S);
+  for (const [id, x] of S.mem.cars) {
+    const ridden = Object.entries(S.told.is).flatMap(([who, l]) => l.filter((s) => s.v.of === id && s.v.place === S.place && /^(?:in|on)$/.test(s.v.rel ?? "on")).map((s) => ({ who, a: S.at(s.a), b: S.at(s.b), last: s.b.s === S.o.rec.sentences.length && s.b.k >= 1 }))), any = ridden.filter((r) => r.b > 0 && r.a <= S.sec), first = Math.min(...ridden.map((r) => r.a)), boat = isBoat(id);
+    const drives = deeds.filter((d) => /^(?:ride|row|drive|go|leave|come|follow|run)$/.test(d.do) && any.some((r) => r.who === d.who)), bank = !!(S.mem.tr as { bank?: boolean }).bank, /* (to a bank it is not sent for: it lies there) */ arrive = boat && !bank && Number.isFinite(first) && first > 0 && first <= S.sec, unseen = boat && !bank && first > S.sec, over = !any.length && ridden.some((r) => r.b <= 0) && !boat && !S.lying(id); if (unseen || over) continue; const h = boat ? { away: false } as ReturnType<typeof hours> : hours(S, id); if (h.away) continue;
+    const path: NonNullable<WorldSupport["path"]> = [], P = (s: number, m: number) => path.push({ t: S.T(s), at: [r4(m), 0, boat ? (bank ? BANK_Z : 0.2) : BIG.test(id.replace(/-/g, " ")) ? -3.4 : 0.4] }), out = drives.filter((d) => d.do !== "come").pop(), leaves = !!out && any.some((r) => { const next = r.who === out.who ? S.told.is[r.who].find((s) => S.at(s.a) > S.at(out.at) + 0.05 && s.v.of !== id) : null; return r.who === out.who && (r.last || !next || (next.v.pose === "gone" || next.v.place !== S.place) && S.at(next.a) <= S.sec + 0.99); });
+    const side = boat && S.mem.tr.high ? -1 : 1; if (arrive) { P(0, -3.4); P(first, -3.2); P(Math.min(S.sec - 0.2, first + 2.6), x); } else if (h.comes !== undefined) { P(0, -9); P(Math.max(0.05, h.comes - 0.6), -9); P(Math.min(S.sec - 0.1, h.comes + 1.4), x); } else P(0, x);
+    if (h.goes !== undefined) { const s = Math.min(h.goes, S.sec - 1.4); P(s, x); P(S.sec, x + Math.min(12, (S.sec - s) * 4)); }
+    let turns: { t: number; v: number }[] | undefined; if (leaves && !arrive && h.goes === undefined) { const aboard = Math.max(0, ...ridden.filter((r) => r.a > 0.05 && r.a < S.sec).map((r) => r.a + 1)), s = Math.min(Math.max(S.at(out!.at) + 0.15, aboard), S.sec - 1.2); /* (a boat that goes back the way it came turns round first: whoever sits in it stays where they sit) */ if (side < 0) turns = [{ t: 0, v: 90 }, { t: S.T(Math.max(0, s - 0.5)), v: 90 }, { t: S.T(s + 0.5), v: -90 }]; P(s, x); P(S.sec, x + side * (BIG.test(id) ? 14 : boat ? 4.2 : 9) * Math.min(1, 0.15 + (S.sec - s) * 0.45)); }
+    const fell = deeds.find((d) => d.who === id && d.do === "fall") ?? (S.told.deeds.some((d) => d.who === id && d.do === "fall" && S.at(d.at) < 0) ? "before" : undefined), roll = fell === "before" ? 78 : fell ? [{ t: 0, v: 0 }, { t: S.T(S.at(fell.at)), v: 0 }, { t: S.T(S.at(fell.at) + 0.6), v: 78 }] : 0;
+    S.cars.push({ who: id, t: 0, by: "none", move: path.length > 1 ? "glide" : "still", turn: { pitch: 0, yaw: (turns ?? 90) as never, ...(roll ? { roll: roll as never } : {}) }, path });
+  }
+}
+export function lying(S: Scene, id: string) { return (S.told.lies[id] ?? []).some((l) => S.at(l.b) > 0 && S.at(l.a) <= S.sec); }

@@ -15,7 +15,7 @@ import type { MatterProps } from "./common";
  *   pal    [deep water, water, light water, foam, fire, dark, mud]; what is missing is taken from PLAIN
  * `surround` is what takes the place of the SKY where there is none: under water, in space. Draw it under the set.
  */
-const PLAIN = ["#174a5e", "#2b7a92", "#8fc7d1", "#f2f8f6", "#ef7d22", "#141a26", "#6f6152"] as const;
+const PLAIN = ["#174a5e", "#2b7a92", "#8fc7d1", "#f2f8f6", "#ef7d22", "#141a26", "#85683f"] as const;
 const W = 1080, H = 1920;
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), soft = (a: number, b: number, v: number) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); }, f1 = (v: number) => (Number.isFinite(v) ? Math.round(clamp(v, -9000, 9000) * 10) / 10 : 0);
 /** a number 0..1 that belongs to piece i for ever */
@@ -63,6 +63,53 @@ function seaRows(k: Kit, s: WorldSurface, rows: readonly number[], see: number):
       {bits ? <path d={bits} fill={foam} /> : null}
     </g>;
   });
+}
+
+/** the same hand with brown water in it */
+const muddy = (k: Kit): Kit => { const [, , , foam, , dark, mud] = k.c; return { ...k, c: [mixc(mud, dark, 0.42), mud, mixc(mud, "#cdb98f", 0.5), mixc(foam, mud, 0.3), ...k.c.slice(4)] }; };
+/** what a flood takes along, half under water: a barrel, a crate, a plank, a chair, a trunk, a rock */
+function afloat(k: Kit, what: string, at: P3, size: number, turn: number, key: React.Key, dry = false): React.ReactNode {
+  const c = k.pt(...at); if (!c.k || c.x < -300 || c.x > W + 300) return null; const q = size * c.k, wood = "#9a6a3c", low = "#6d4726", pale = "#c08d55", R = (x: number, y: number, w: number, h: number, f: string, rx = 0) => <rect x={f1(x * q)} y={f1(y * q)} width={f1(w * q)} height={f1(h * q)} rx={f1(rx * q)} fill={f} />, wet = mixc(k.c[6], k.c[5], 0.12);
+  const it = /barrel|drum|keg/.test(what) ? <>{R(-0.34, -0.5, 0.68, 0.95, "#b5532f", 0.14)}{R(-0.36, -0.34, 0.72, 0.09, "#5b3a28")}{R(-0.36, 0.06, 0.72, 0.09, "#5b3a28")}{R(-0.26, -0.5, 0.12, 0.95, "#d4754d", 0.06)}</>
+    : /chair|stool|table|furniture/.test(what) ? <>{R(-0.34, -0.72, 0.09, 1.2, low)}{R(-0.34, -0.72, 0.64, 0.12, wood)}{R(-0.34, -0.46, 0.64, 0.1, pale)}{R(-0.36, -0.16, 0.76, 0.12, wood)}{R(0.3, -0.12, 0.09, 0.6, low)}</>
+    : /plank|board|door|log|trunk|tree/.test(what) ? <>{R(-0.95, -0.14, 1.9, 0.28, /log|trunk|tree/.test(what) ? low : wood, /log|trunk|tree/.test(what) ? 0.14 : 0.03)}{R(-0.9, -0.09, 1.7, 0.05, pale)}</>
+    : /rock|stone|boulder/.test(what) ? <path d={`M${f1(-0.5 * q)} ${f1(0.34 * q)}L${f1(-0.42 * q)} ${f1(-0.12 * q)}L${f1(-0.08 * q)} ${f1(-0.4 * q)}L${f1(0.36 * q)} ${f1(-0.24 * q)}L${f1(0.5 * q)} ${f1(0.34 * q)}Z`} fill="#7d7468" />
+    : <>{R(-0.42, -0.42, 0.84, 0.8, wood)}{R(-0.42, -0.42, 0.84, 0.11, pale)}{R(-0.42, -0.06, 0.84, 0.08, low)}{R(-0.42, -0.42, 0.1, 0.8, pale)}{R(0.32, -0.42, 0.1, 0.8, low)}</>;
+  return <g key={key}><g transform={`translate(${f1(c.x)} ${f1(c.y)}) rotate(${f1(turn)})`}>{it}</g>{dry ? null : <path d={`M${f1(c.x - q * 1.05)} ${f1(c.y + q * 0.16)}q${f1(q * 0.5)} ${f1(-q * 0.12)} ${f1(q * 1.05)} 0t${f1(q * 1.05)} 0L${f1(c.x + q * 0.8)} ${f1(c.y + q * 0.62)}Q${f1(c.x)} ${f1(c.y + q * 0.8)} ${f1(c.x - q * 0.8)} ${f1(c.y + q * 0.62)}Z`} fill={wet} />}{dry ? null : <path d={`M${f1(c.x - q * 1.05)} ${f1(c.y + q * 0.16)}q${f1(q * 0.5)} ${f1(-q * 0.12)} ${f1(q * 1.05)} 0t${f1(q * 1.05)} 0`} stroke={mixc(k.c[3], k.c[6], 0.35)} strokeWidth={clamp(c.k * 0.02, 1.5, 6)} fill="none" strokeLinecap="round" />}</g>;
+}
+/** things that drift by on water that stands over land */
+export const DRIFT = ["barrel", "crate", "plank", "chair", "log", "crate", "barrel", "plank"] as const;
+export const driftAt = (i: number, sec: number, y: number): { what: string; at: P3; size: number; turn: number } => { const near = i % 4 === 3, wide = 11, x = ((((r(i, 51) * wide + i * 2.9 + sec * (0.2 + 0.16 * r(i, 52))) % wide) + wide) % wide) - wide / 2; return { what: DRIFT[i % DRIFT.length], at: [x, y + 0.04 * Math.sin(sec * 1.7 + i * 2), near ? 0.9 + 0.5 * r(i, 53) : -0.9 - 3.6 * r(i, 53)], size: 0.34 + 0.16 * r(i, 54), turn: (r(i, 55) - 0.5) * 34 + 7 * Math.sin(sec * 1.3 + i) }; };
+const drifting = (k: Kit, y: number, layer: MatterProps["layer"]): React.ReactNode => (y < 0.06 || layer === "mid" ? null : Array.from({ length: 8 }, (_, i) => driftAt(i, k.sec, y)).filter((b) => (layer === "front") === b.at[2] > 0).sort((a, b) => a.at[2] - b.at[2]).map((b, i) => afloat(k, b.what, b.at, b.size, b.turn, i)));
+
+// ── a dam or a hillside behind a place, and how it gives way: cracks, then a hole with brown water shooting out; or a scar with mud and rocks running down
+const BACK_Z = -9;
+function bulk(k: Kit, s: WorldSurface): React.ReactNode {
+  const [x0] = s.from ?? [-16, 0], [x1, h] = s.to ?? [16, 6], z = BACK_Z, P = (x: number, y: number) => k.pt(x, y, z), L = (q: Pt[]) => `M${q.map((a) => `${f1(a.x)} ${f1(a.y)}`).join("L")}Z`, b = s.breaks, u = b ? k.sec - b.t : -9, old = b?.x === 0.001, go = old ? 1 : soft(0, 0.7, u), mud = k.c[6], dark = k.c[5], foam = k.c[3], kk = P(0, 1).k, out: React.ReactNode[] = [], N = 16; if (!kk) return null;
+  // (its foot stands on ground of its own, which hides the town that is painted there)
+  { const g = -4.2, a = k.pt(x0, 0, g), c = k.pt(x1, 0, g); if (a.k && c.k) out.push(<path key="a" d={L([P(x0, 0.05), P(x1, 0.05), c, a])} fill={s.mat === "dam" ? "#8b8468" : "#74904b"} />); }
+  if (s.mat === "dam") {
+    const wall = "#a9a79f", quad = (a: number, c: number, y0: number, y1: number) => L([P(a, y0), P(a, y1), P(c, y1), P(c, y0)]);
+    out.push(<path key="w" d={quad(x0, x1, 0, h)} fill={wall} />, <path key="t" d={quad(x0, x1, h - 0.5, h)} fill={mixc(wall, "#ffffff", 0.35)} />, <path key="u" d={quad(x0, x1, h - 0.72, h - 0.5)} fill={mixc(wall, dark, 0.45)} />);
+    let ribs = "", stain = ""; for (let i = -5; i <= 5; i++) { ribs += quad(i * 2.6 - 0.22, i * 2.6 + 0.22, 0, h - 0.72); stain += quad(i * 2.6 + 0.9, i * 2.6 + 1.2, h * (0.15 + 0.3 * r(i + 9, 1)), h - 0.72); } out.push(<path key="r" d={ribs} fill={mixc(wall, dark, 0.2)} />, <path key="s" d={stain} fill={mixc(wall, "#4e6a5c", 0.4)} opacity={0.5} />);
+    // cracks that leak long before
+    let crack = ""; for (let j = 0; j < 5; j++) { let x = (j - 2) * 0.7, y = h * 0.62; const a = P(x, y); crack += `M${f1(a.x)} ${f1(a.y)}`; for (let e = 1; e < 6; e++) { x += (r(j, e) - 0.5) * 0.9 + (j - 2) * 0.16; y += (j % 2 ? 0.45 : -0.5) * (0.6 + r(e, j)); const q = P(x, clamp(y, 0.1, h - 0.8)); crack += `L${f1(q.x)} ${f1(q.y)}`; } } out.push(<path key="c" d={crack} fill="none" stroke={mixc(wall, dark, 0.75)} strokeWidth={Math.max(3, kk * 0.05)} strokeLinejoin="round" />);
+    if (go > 0) {
+      const R = (b!.r ?? 2) * go, edge = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2, q = R * (0.8 + 0.35 * r(i, 3)); return P(Math.cos(a) * q * 1.15, Math.max(0, h * 0.5 + Math.sin(a) * q * 1.1)); }), notch = L([P(-R * 0.8, h * 0.5), P(-R * 1.1, h + 0.05), P(R * 1.05, h + 0.05), P(R * 0.75, h * 0.5)]);
+      out.push(<path key="h" d={L(edge)} fill={mixc(mud, dark, 0.5)} stroke={mixc(wall, dark, 0.6)} strokeWidth={kk * 0.09} strokeLinejoin="round" />, go > 0.8 ? <path key="n" d={notch} fill={mixc(mud, dark, 0.35)} /> : null);
+      // the water comes through and falls, wider and wider, white at its edges
+      const w0 = R * 0.95, w1 = R * (1.2 + 1.5 * soft(0, 1.6, old ? 9 : u)), foot = k.pt(0, 0, z + 1.5), top = P(0, h * (go > 0.8 ? 0.94 : 0.62)), side = (d: 1 | -1) => Array.from({ length: 9 }, (_, i) => { const v = i / 8; return { x: top.x + d * (w0 + (w1 - w0) * v * v) * kk * (1 + 0.05 * Math.sin(i * 2.1 + k.sec * 9)), y: top.y + (foot.y - top.y) * v }; }), a = side(-1), c = side(1), body = `M${a.map((q) => `${f1(q.x)} ${f1(q.y)}`).join("L")}L${c.reverse().map((q) => `${f1(q.x)} ${f1(q.y)}`).join("L")}Z`;
+      let run = "", spray = ""; for (let j = 0; j < k.n(34); j++) { const e = r(j, 6) * 2 - 1, v = ((k.sec * (0.9 + 0.5 * r(j, 7)) + r(j, 8)) % 1 + 1) % 1, y = top.y + (foot.y - top.y) * v, X = (vv: number) => top.x + e * (w0 + (w1 - w0) * vv * vv) * kk * 0.92; run += `M${f1(X(v))} ${f1(y)}L${f1(X(Math.min(1, v + 0.14)))} ${f1(y + (foot.y - top.y) * 0.13)}`; } for (let j = 0; j < k.n(26); j++) spray += dot(foot.x + (r(j, 9) - 0.5) * 2.3 * w1 * kk, foot.y - Math.abs(Math.sin(k.sec * 4 + j * 1.7)) * kk * 0.7 * r(j, 10), kk * (0.12 + 0.24 * r(j, 11)));
+      out.push(<path key="f" d={body} fill={mixc(mud, "#cdb98f", 0.22)} stroke={mixc(mud, dark, 0.45)} strokeWidth={kk * 0.07} strokeLinejoin="round" />, <path key="e" d={run} stroke={mixc(foam, mud, 0.25)} strokeWidth={kk * 0.09} strokeLinecap="round" fill="none" opacity={0.8} />, <path key="g" d={spray} fill={mixc(foam, mud, 0.3)} />);
+      if (!old && u < 2.4) { let bits = ""; for (let j = 0; j < 11; j++) { const v = 1.5 + 3 * r(j, 13), up = 1 + 3.4 * r(j, 14), y = Math.max(0, h * 0.6 + up * u - 4.9 * u * u), q = P((r(j, 15) - 0.5) * 2 * (1 + v * u), y), e = q.k * (0.24 + 0.36 * r(j, 16)), t = j + u * 5 * (r(j, 17) - 0.5); bits += `M${[0, 1, 2, 3].map((n) => `${f1(q.x + Math.cos(t + n * 1.57) * e)} ${f1(q.y + Math.sin(t + n * 1.57) * e * 0.8)}`).join("L")}Z`; } out.push(<path key="b" d={bits} fill={mixc(wall, dark, 0.25)} stroke={mixc(wall, dark, 0.7)} strokeWidth={3} />); }
+    }
+    return out;
+  }
+  // a hill: its own line against the sky, trees on it
+  const line = (x: number) => h * (0.52 + 0.48 * Math.exp(-((x / 6.5) ** 2))) * (1 + 0.03 * Math.sin(x * 1.3)), green = "#7f9a52", q = Array.from({ length: 33 }, (_, i) => x0 + ((x1 - x0) * i) / 32); out.push(<path key="w" d={L([...q.map((x) => P(x, line(x))), P(x1, 0), P(x0, 0)])} fill={green} />, <path key="t" d={L([...q.map((x) => P(x, line(x))), ...[...q].reverse().map((x) => P(x, line(x) - 0.5))])} fill={mixc(green, "#ffffff", 0.25)} />);
+  let crowns = "", trunks = ""; for (let j = 0; j < 22; j++) { const x = x0 + (x1 - x0) * r(j, 21), y = line(x) * (0.25 + 0.6 * r(j, 22)), hit = Math.abs(x) < 2.6, fall = hit && b ? soft(0, 1.3, u - (1 - y / h) * 0.3) : 0; if (fall > 0.95 || (hit && old)) continue; const p = P(x, y - fall * y * 0.9), e = p.k * (0.42 + 0.25 * r(j, 23)); trunks += `M${f1(p.x)} ${f1(p.y)}v${f1(e * 0.9)}`; crowns += dot(p.x, p.y - e * 0.4, e); } 
+  if (go > 0) { const all = old ? 1 : soft(0, 1.6, u), low = (v: number) => h * 0.97 * (1 - v * all), half = (v: number) => 0.5 + 2.3 * v ** 0.8 + 0.18 * Math.sin(v * 17), L1 = Array.from({ length: 13 }, (_, i) => P(-half(i / 12), low(i / 12))), R1 = Array.from({ length: 13 }, (_, i) => P(half(i / 12), low(i / 12))).reverse(); out.push(<path key="f" d={L([...L1, ...R1])} fill={mud} stroke={mixc(mud, dark, 0.4)} strokeWidth={kk * 0.08} strokeLinejoin="round" />); let run = "", rocks = ""; const moves = old || u > 3.2 ? 0 : 1; for (let j = 0; j < k.n(18); j++) { const v = (((moves * k.sec * (0.5 + 0.3 * r(j, 31)) + r(j, 32)) % 1) + 1) % 1, p = P((r(j, 33) * 2 - 1) * half(v) * 0.85, low(v)); if (j % 2) run += `M${f1(p.x)} ${f1(p.y)}l${f1((r(j, 34) - 0.5) * p.k * 0.2)} ${f1(p.k * 0.7)}`; else rocks += dot(p.x, p.y, p.k * (0.12 + 0.24 * r(j, 35))); } out.push(<path key="e" d={run} stroke={mixc(mud, dark, 0.35)} strokeWidth={kk * 0.08} strokeLinecap="round" fill="none" />, <path key="g" d={rocks} fill="#8d8478" stroke={mixc(mud, dark, 0.5)} strokeWidth={2.5} />); }
+  out.push(<path key="k" d={trunks} stroke="#5d4327" strokeWidth={kk * 0.12} fill="none" />, <path key="c" d={crowns} fill={mixc(green, "#1d4a2c", 0.5)} />); return out;
 }
 
 // ── a breaking wave: slices along its crest, so that one looks down the tube
@@ -118,9 +165,11 @@ function flood(k: Kit, f: Force, layer: MatterProps["layer"]): React.ReactNode {
     for (let j = 0; j < k.n(8) && q.length > 1; j++) { const a = q[Math.floor((((r(j, id + 40) + (side ? way[0] : 0) * k.sec * 0.1) % 1) + 1) % 1 * q.length)], w = a.k * (0.4 + r(j, id + 41)); if (a.h > 0.3 && runOf(f, k.sec) - pathTo(f, side ? [a.m, 0, z] : [0, 0, z]) > 1.6) lines += `M${f1(a.x - w / 2)} ${f1(a.y + a.k * a.h * (0.1 + 0.5 * r(j, id + 42)))}q${f1(w / 2)} ${f1(-w * 0.09)} ${f1(w)} ${f1(w * 0.03)}`; }
     out.push(<g key={id}><path d={wall + lid} fill={body} stroke={side ? body : undefined} strokeWidth={1.5} />{q.length > 1 ? <path d={strip(q, (a) => Math.min(24, a.k * 0.09) * Math.min(1, high(a.m, z)))} fill={top} /> : null}{lines ? <path d={lines} stroke={top} strokeWidth={clamp((q[0]?.k ?? 60) * 0.02, 1.5, 7)} fill="none" strokeLinecap="round" opacity={0.7} /> : null}{bits ? <path d={bits} fill={mixc(foam, dirty, 0.14 + 0.2 * away)} /> : null}</g>);
   });
-  if (layer !== "front") out.push(<path key="bits" d={debrisOf(f, k.n(12), k.sec).filter((b) => (layer === "mid" ? b.at[2] > 0.2 : b.at[2] <= 0.2)).map((b) => piece(k, b.at, b.size * 0.62, b.turn, b.i)).join("")} fill={mixc(dark, "#8a6a45", 0.55)} />);
+  if (layer !== "front") out.push(<path key="bits" d={debrisOf(f, k.n(12), k.sec).filter((b) => (layer === "mid" ? b.at[2] > 0.2 : b.at[2] <= 0.2)).filter((b) => !f.carries?.debris?.some((d) => FLOATS.test(d))).map((b) => piece(k, b.at, b.size * 0.62, b.turn, b.i)).join("")} fill={mixc(dark, "#8a6a45", 0.55)} />);
+  if (layer !== "front") debrisOf(f, k.n(12), k.sec).filter((b) => FLOATS.test(b.what) && (layer === "mid" ? b.at[2] > 0.2 : b.at[2] <= 0.2)).forEach((b) => out.push(afloat(k, b.what, b.at, b.size * 0.55, b.turn, `fl${b.i}`)));
   return out;
 }
+const FLOATS = /barrel|drum|keg|chair|stool|table|furniture|plank|board|door|log|trunk|tree|rock|stone|boulder|crate|box/;
 /** a broken plank, a crate, a sheet: a turned four-sided thing */
 function piece(k: Kit, at: P3, size: number, turn: number, i: number): string {
   const c = k.pt(...at); if (!c.k) return ""; const a = (turn * Math.PI) / 180, w = size * c.k * 0.75, h = size * c.k * [0.12, 0.5, 0.2][i % 3], cs = Math.cos(a), sn = Math.sin(a);
@@ -163,7 +212,7 @@ function wind(k: Kit, f: Force, i: number, layer: MatterProps["layer"]): React.R
   if (layer === "mid") return null; const on = strengthAt(f, k.sec), d = (wayOf(f)?.[0] ?? 1) < 0 ? -1 : 1, v = (f.speed ?? 14) * 62; let s = "", dust = ""; if (on <= 0) return null;
   for (let j = layer === "back" ? 0 : 50; j < (layer === "back" ? k.n(9) : 50 + k.n(5)); j++) { const len = 180 + 330 * r(j, 1), x = ((((r(j, 2) * 1900 + d * k.sec * v * (0.6 + 0.6 * r(j, 3))) % 1900) + 1900) % 1900) - 410, y = 260 + r(j, 4) * 1180, b = 16 + 22 * r(j, 5); s += `M${f1(x)} ${f1(y)}c${f1(len * 0.3)} ${f1(-b)} ${f1(len * 0.6)} ${f1(b)} ${f1(len)} ${f1(-b * 0.3)}${j % 3 ? "" : `c${f1(d * 40)} -14 ${f1(d * 46)} -58 ${f1(d * 6)} -52`}`; }
   // dust runs along the ground in low clouds, each a few puffs with a flat foot and a tail
-  if (f.power >= 2) for (let j = 0; j < k.n(6); j++) { const z = layer === "back" ? -1 - 8 * r(j, 6) : 0.7 + 1.4 * r(j, 6), a = k.pt(0, 0, z), big = a.k * (0.3 + 0.3 * r(j, 3)) * (0.6 + 0.2 * f.power), x = ((((r(j, 8) * 1900 + d * k.sec * v * 0.55 * (0.7 + r(j, 9) * 0.5)) % 1900) + 1900) % 1900) - 410; for (let e = 0; e < 7; e++) { const q = big * (1 - e * 0.115) * (0.62 + 0.12 * Math.sin(k.sec * 5 + e + j)); dust += dot(x - d * (e + r(e, j)) * big * 0.42, a.y - q * 0.5 - big * 0.3 * r(j, e + 3), q * (0.6 + 0.6 * r(j, e + 11))); } }
+  if (f.power >= 2 && layer === "back") for (let j = 0; j < k.n(6); j++) { const z = -2.6 - 7 * r(j, 6), a = k.pt(0, 0, z), big = a.k * (0.3 + 0.3 * r(j, 3)) * (0.6 + 0.2 * f.power), x = ((((r(j, 8) * 1900 + d * k.sec * v * 0.55 * (0.7 + r(j, 9) * 0.5)) % 1900) + 1900) % 1900) - 410; for (let e = 0; e < 7; e++) { const q = big * (1 - e * 0.115) * (0.62 + 0.12 * Math.sin(k.sec * 5 + e + j)); dust += dot(x - d * (e + r(e, j)) * big * 0.42, a.y - q * 0.5 - big * 0.3 * r(j, e + 3), q * (0.6 + 0.6 * r(j, e + 11))); } }
   return <g key={i} opacity={on}><path d={dust} fill={mixc(k.c[6], "#efe3cc", 0.7)} opacity={0.6} /><path d={s} stroke={k.c[3]} strokeWidth={layer === "back" ? 6 : 10} strokeLinecap="round" fill="none" opacity={0.85} /></g>;
 }
 function shaken(k: Kit, f: Force, i: number, layer: MatterProps["layer"]): React.ReactNode {
@@ -246,8 +295,10 @@ export const matter = (p: MatterProps): React.ReactNode | null => {
   if (p.thin) { put("falls", falling(k, p.layer)); if (p.layer === "mid") { put("splash", splashes(k, p.layer)); put("bubbles", bubbles(k)); } return out.length ? <g>{out}</g> : null; }
   // the water before somebody who has gone under is thin: they are what the picture is about, not the foam
   const under0 = now.border === undefined ? 0 : Math.max(0, ...Object.values(now.supports).map((s) => (s.free && !s.s.on ? soft(0.25, 0.9, now.border! - s.at[1]) : 0))), see = Object.values(now.supports).some((s) => s.free) ? 0.9 - 0.72 * under0 : 0;
+  if (p.layer === "back") for (const s of now.surfaces) if (s.mat === "dam" || s.mat === "hill") put(s.id, bulk(k, s));
   for (const s of now.surfaces) {
-    if (s.kind === "breaker") { if (p.layer === "back") put(`f${s.id}`, seaRows(k, { ...s, kind: "waves", A: (s.A ?? 2) * 0.06, L: 7, curl: undefined, from: undefined, to: undefined }, FAR.slice(0, 5), 0)); put(s.id, breaker(k, s, p.layer)); }
+    if (s.kind === "waves" && s.mat === "mud" && now.medium.kind !== "water") { const y = s.from?.[1] ?? 0, m = muddy(k); if (y > -0.04) { put(s.id, seaRows(m, s, p.layer === "back" ? FAR.slice(2) : p.layer === "mid" ? [0.6] : [2.6], see || 0.92)); put(`${s.id}d`, drifting(m, y, p.layer)); } }
+    else if (s.kind === "breaker") { if (p.layer === "back") put(`f${s.id}`, seaRows(k, { ...s, kind: "waves", A: (s.A ?? 2) * 0.06, L: 7, curl: undefined, from: undefined, to: undefined }, FAR.slice(0, 5), 0)); put(s.id, breaker(k, s, p.layer)); }
     else if (s.kind === "waves" && now.medium.kind !== "water") put(s.id, seaRows(k, s, p.layer === "back" ? FAR : p.layer === "mid" ? [0.6] : [2.6], see));
   }
   // a water line without waves of its own is a calm sea

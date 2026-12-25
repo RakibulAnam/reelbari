@@ -14,7 +14,9 @@ const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), soft = (
 const SPEED: Record<Force["kind"], number> = { push: Infinity, pull: Infinity, shake: 3000, burst: 340, flow: 8, wind: 14, heat: Infinity, cold: 2, spread: 0, light: Infinity, sound: 340 };
 export const speedOf = (f: Force): number => (f.speed !== undefined && f.speed > 0 ? f.speed : f.kind === "spread" ? f.size / Math.max(0.1, f.d) : SPEED[f.kind]);
 /** shares of a shot to seconds: starts, ends and warnings keep their share when the shot gets longer, speeds stay m/s */
-export const inSeconds = (f: Force, dur: number): Force => ({ ...f, t: f.t * dur, d: f.d * dur, ...(f.warns !== undefined ? { warns: f.warns * dur } : {}) });
+/** what burns, blows or shakes from the first frame was there before the cut, and what goes on to the last frame goes on after it: neither swells nor dies at a cut */
+const GOES_ON = /^(?:heat|wind|shake)$/;
+export const inSeconds = (f: Force, dur: number): Force => ({ ...f, t: (f.t - (GOES_ON.test(f.kind) && f.t <= 0 ? 0.7 : 0)) * dur, d: (f.d + (GOES_ON.test(f.kind) ? (f.t <= 0 ? 0.7 : 0) + (f.t + f.d >= 0.999 ? 0.4 * f.d + 0.5 : 0) : 0)) * dur, ...(f.warns !== undefined ? { warns: f.warns * dur } : {}) });
 /** where a force comes from. A side is just outside the picture, so that it comes IN; null: an id nobody has placed */
 export function sourceOf(from: Force["from"], s: Scale = PERSON): P3 | null {
   if (typeof from !== "string") return from;

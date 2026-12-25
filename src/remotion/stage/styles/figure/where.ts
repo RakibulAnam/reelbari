@@ -44,7 +44,7 @@ export function raised(a: ActorNow, on: boolean): ActorNow {
   return { ...a, y: a.y - up, pose: { ...a.pose, hip: 20 } };
 }
 export function spotsOf(a: ActorNow, recipe: Recipe, sec: number): BodySpots {
-  const body = bodyOf(recipe), px = pxOf(a, recipe), f = solve(body, actingFor({ recipe, a, sec }, body, px), sec), v = viewOf(f), j = f.joints;
+  const body = bodyOf(recipe), px = pxOf(a, recipe), f = solve(body, { ...actingFor({ recipe, a, sec }, body, px), bare: true }, sec), v = viewOf(f), j = f.joints;
   const at = (p: P3): Pt => { const q = project(p, v); return { x: q.x * px * a.face, y: q.y * px }; }, g = j.graspers;
   const head = at(j.head.at), r = Math.max(body.head.h, body.head.rx) * px;
   const c = Math.abs(Math.cos((v.yaw * Math.PI) / 180)), s = Math.abs(Math.sin((v.yaw * Math.PI) / 180)), turned = (rx: number, rz: number) => Math.hypot(rx * c, rz * s) * px;
@@ -75,12 +75,15 @@ function marked(a: ActorNow, r: Recipe): Recipe {
   if (!a.marks?.length) return r; const k = a.marks.join(); let m = hurt.get(r); if (!m) hurt.set(r, (m = new Map())); let q = m.get(k); if (!q) m.set(k, (q = { ...aged(a.marks, r), state: a.marks })); return q;
 }
 export const unladen = (a: ActorNow, r: Recipe): Recipe => marked(a, without(a, r));
+/** a coat somebody has laid round them: it hangs open from the shoulders */
+const coated = new WeakMap<Recipe, Recipe>(), COAT = { what: "brown coat", slot: "outer", shape: "loose", color: "#8a5a34", pattern: "none", length: 0.6, flare: 0.2, parts: [] } as Recipe["garments"][number];
 const bald = new WeakMap<Recipe, Recipe>(), bare = new WeakMap<Recipe, Recipe>();
 function without(a: ActorNow, r0: Recipe): Recipe {
   // whoever wears a wig has nothing under it, on the head or on the floor
   let r = r0; if (a.off?.includes("wig") && !/^(?:bald|none)$/.test(r0.hair.style)) { let q = bald.get(r0); if (!q) bald.set(r0, (q = { ...r0, hair: { ...r0.hair, style: "bald" } })); r = q; }
   // whoever has taken their glasses off, or pushed them up, does not look through a second pair
   if (a.off?.includes("glasses") && r.face.eyes.glasses) { let q = bare.get(r); if (!q) bare.set(r, (q = { ...r, face: { ...r.face, eyes: { ...r.face.eyes, glasses: "" } } })); r = q; }
+  if (a.worn?.some((w) => w.kind === "coat")) { let q = coated.get(r); if (!q) coated.set(r, (q = { ...r, garments: [...r.garments.filter((g) => g.slot !== "outer"), COAT] })); r = q; }
   if (!a.off?.includes("stick") || !r.carried.length) return r;
   let q = light.get(r); if (!q) light.set(r, (q = { ...r, carried: r.carried.filter((c) => !/cane|staff|stick|lathi/i.test(c.what)) })); return q;
 }

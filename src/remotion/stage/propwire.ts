@@ -74,9 +74,9 @@ export function pieceScale(plan: PropPlan, th: Thing): number {
   return (px * 0.94) / Math.max(1, plan.w, plan.h);
 }
 /** a prop in a hand, in the rig's own units: about its real size, never bigger than an armful */
-export function heldScale(plan: PropPlan): number {
-  const big = Math.max(1, plan.w, plan.h);
-  return Math.min(0.9, 260 / big);
+export function heldScale(plan: PropPlan, th?: Pick<Thing, "height">): number {
+  const big = Math.max(1, plan.w, plan.h), h = th?.height ?? 0;
+  return h > 0.42 ? Math.min(1.6, Math.min(420, h * 520) / big) : Math.min(0.9, 260 / big);
 }
 
 /**

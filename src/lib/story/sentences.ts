@@ -37,9 +37,11 @@ function pairs(a: string[], b: string[]): Map<number, number> {
   for (let i = 0, j = 0; i < a.length && j < b.length;) if (a[i] && a[i] === b[j]) { out.set(i, j); i++; j++; } else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) i++; else j++;
   return out;
 }
+/** who says a scene's line, when nobody tells it */
+export function speakerOf(t: SceneTimeline, n: number): string | undefined { const s = t.scenes[n]; return s?.speaker && s.narrated !== true && [...(t.characters ?? []), ...(t.things ?? [])].some((c) => c.id === s.speaker) ? s.speaker : undefined; }
 export function sentencesOf(t: SceneTimeline, source?: string): Sentence[] {
   const said = t.scenes.map((s) => wordsOf(s.voiceover ?? "")), flat = said.flatMap((w, scene) => w.map((x, k) => ({ w: bare(x), scene, k })));
-  const speaker = (n: number) => { const s = t.scenes[n]; return s && s.speaker && s.narrated !== true && (t.characters ?? []).some((c) => c.id === s.speaker) || s?.speaker && s.narrated !== true && (t.things ?? []).some((x) => x.id === s.speaker) ? s.speaker! : undefined; };
+  const speaker = (n: number) => speakerOf(t, n);
   const units = source?.trim() ? unitsOf(source) : [], a = units.flatMap((u, n) => (u.picture ? [] : wordsOf(u.text).map((w) => ({ w: bare(w), n })))), hit = pairs(a.map((x) => x.w), flat.map((x) => x.w));
   const real = flat.filter((x) => x.w).length;
   // in a script with names before the lines, what has none is a direction, unless the reel reads it aloud
@@ -76,7 +78,8 @@ export function sentencesOf(t: SceneTimeline, source?: string): Sentence[] {
   });
   return out.map((s, k) => ({ ...s, n: k + 1 }));
 }
-function own(t: SceneTimeline, scene: number, words: string[], says?: string): Sentence[] {
+/** a scene's own words as sentences */
+export function own(t: SceneTimeline, scene: number, words: string[], says?: string): Sentence[] {
   if (says) return [{ n: 0, text: t.scenes[scene].voiceover, says, scene, from: 0, to: words.length - 1 }];
   let k = 0; return stops(t.scenes[scene].voiceover).map((text) => { const n = wordsOf(text).length, from = Math.min(k, words.length - 1); k += n; return { n: 0, text, scene, from, to: Math.min(words.length - 1, k - 1) }; });
 }

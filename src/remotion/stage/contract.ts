@@ -103,7 +103,7 @@ export type ShotCtx = {
 const say = (c: ShotCtx, m: string) => c.notes.push(`scene ${c.index + 1}: ${m}`);
 
 // budgets per shot (T8)
-export const BUDGET = { curves: 4, crowds: 2, crowdCount: 200, onCarrier: 60, binds: 2, bindWho: 6, beats: 8, performers: 8, overlays: 6, stageOverlays: 2, handoffs: 2, events: 2, paints: 1, writes: 4, writeChars: 40, cloth: 2, panels: 3, lines: 8, inShot: 6, setKeys: 12, setEvents: 4, steps: 24, stepPath: 8 } as const;
+export const BUDGET = { curves: 4, crowds: 2, crowdCount: 200, onCarrier: 60, binds: 2, bindWho: 6, beats: 8, performers: 8, overlays: 6, stageOverlays: 2, handoffs: 2, events: 2, paints: 1, writes: 4, writeChars: 40, cloth: 2, panels: 3, lines: 8, inShot: 6, setKeys: 12, setEvents: 4, steps: 48, stepPath: 8 } as const;
 
 /** sensible ranges for curve values, by parameter; anything else is kept within ±10000 */
 const RANGE: Record<string, [number, number]> = {
@@ -182,9 +182,9 @@ function readOwn(v: unknown): ShotV2["own"] {
 
 // ───────────── the shot ─────────────
 /** the v2 keys a direction's shot may carry (and the spellings a model may use for them) */
-export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps", "shades", "shadows", "glass", "reflections", "lights", "world", "join", "own", "told", "cues"] as const;
+export const SHOT_V2_KEYS = ["id", "seedKey", "seed_key", "link", "time", "bridge", "timeOfDay", "time_of_day", "weatherIntensity", "weather_intensity", "water", "curves", "setMotion", "set_motion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "overlays", "events", "paints", "writes", "cloth", "cloth_action", "clothActions", "panels", "type", "frame", "lines", "era", "year", "travel", "ride", "paths", "along_path", "surfaces", "lighting", "subject", "replay", "fp", "pov", "povWho", "pov_who", "hands", "tutorial", "steps", "shades", "shadows", "glass", "reflections", "lights", "down", "world", "join", "own", "told", "cues"] as const;
 /** the keys of the cleaned ShotV2 (what a stored staging may hold) */
-export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps", "shades", "glass", "lights", "world", "join", "own", "told", "cues"] as const;
+export const SHOT_V2_FIELDS = ["id", "seedKey", "link", "time", "bridge", "timeOfDay", "weatherIntensity", "water", "curves", "setMotion", "gravity", "crowds", "binds", "combat", "routine", "overlay", "events", "paints", "writes", "cloth", "panels", "type", "frame", "lines", "travel", "paths", "surfaces", "lighting", "subject", "replay", "fp", "steps", "shades", "glass", "lights", "down", "world", "join", "own", "told", "cues"] as const;
 
 /** A shot's id: lower case, unique in the reel (a duplicate is dropped by readShotIds). */
 export const shotId = (v: unknown) => { const s = str(v, 24)?.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, ""); return s || undefined; };
@@ -811,6 +811,7 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
   if (glass.length) out.glass = glass;
   const lights = objs(r.lights).slice(0, 8).flatMap((k): LightKey[] => { const on = bool(k.on), dark = optN(k.k, 0, 1), source = ident(k.source, 40), who = ident(k.who, 24); return on === undefined ? [] : /* (the things of the reel are not known here: a flame nobody has does nothing) */ [{ t: t01(k.t ?? k.at), on, ...(dark !== undefined ? { k: dark } : {}), ...(source ? { source, ...(who && c.who.has(who) ? { who } : {}) } : {}) }]; }).sort((a, b) => a.t - b.t);
   if (lights.length) out.lights = lights;
+  const down = objs(r.down).slice(0, 6).flatMap((k) => { const piece = ident(k.piece, 40), t = optN(k.t, -1, 1); return piece && t !== undefined ? [{ t, piece, to: k.to === -1 ? -1 as const : 1 as const }] : []; }); if (down.length) out.down = down;
 
   // ── the small steps of an acted beat: only for somebody in the cast, in time order ──
   if (has("steps")) {

@@ -100,6 +100,16 @@ function rowOf(timeline: SceneTimeline, scene: Scene, index: number, frame: numb
   const seen0 = withSpots(timeline, bound, (from + frame) / (timeline.fps || 30), pl1.layout.placed), seen1 = clear(seen0), seen = Object.keys(links.bodies).length || pl1.shot.routine ? seen1 : fitRow(timeline, seen1, pl1.shot.actors, pl1.layout.spots), placed = spread(timeline, seen, { start: from, spots: { ...pl1.layout.marks, ...pl1.layout.spots }, fixed: (a) => links.bodies[a.who]?.w ?? 0, apart: (a, b) => (gives(a, b) ? 124 : reaches(a, b) ? 34 : serves(a, b) ? (atEyes(a, b) ? 110 : 60) : undefined), touching: (a, b) => !gives(a, b) && !reaches(a, b) && !serves(a, b) && !!pl1.shot.steps?.some((s) => ((s.who === a && s.target?.startsWith(`${b}.`)) || (s.who === b && s.target?.startsWith(`${a}.`))) && !tooHigh(seen, s.who, s.target!)) });
   return { pl1, p2, links, seen: pl0.actors, placed };
 }
+/**
+ * Whoever gets on or off a machine asks where they were a moment before and where they will stand a moment after (world/kits/stage.ts),
+ * and at those moments others ask the same: two of them would ask each other for ever. It ends at the second question, and the answers are kept.
+ */
+let deep = 0;
+const answers = new WeakMap<SceneTimeline, Map<string, Play>>();
+function asked(t: SceneTimeline, scene: Scene, index: number, f: number, dur: number, from: number): Play {
+  let m = answers.get(t); if (!m) answers.set(t, (m = new Map())); const k = `${index}|${dur}|${from}|${f}|${deep}`; let q = m.get(k); if (q) return q;
+  deep++; try { q = stood(t, scene, index, f, dur, from).pl; } finally { deep--; } if (m.size > 40) m.delete(m.keys().next().value!); m.set(k, q); return q;
+}
 /** who is where, bowed, bound and seated, before any camera looks at it */
 export function stood(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number): { pl: Play; p2: Phase2; links: ReturnType<typeof linksForPlay> } {
   const { row: { pl1, p2, links }, placed } = rowed(timeline, scene, index, frame, durationInFrames, from);
@@ -112,7 +122,7 @@ export function stood(timeline: SceneTimeline, scene: Scene, index: number, fram
   // whoever the world carries (water, a wall, a wave, nothing at all) is where the world has them: carry.ts
   const fps = timeline.fps || 30, world = (pl0c.shot as { world?: unknown }).world ? lensKit().carry(timeline, pl0c, frame / fps, durationInFrames / fps, (from + frame) / fps) : pl0c;
   // who sits in a machine is where its seat is, and a told ride of a style with a lens is a machine on a road (world/kits/stage.ts)
-  if ((world.shot.travel || (world.shot as { world?: { assemblies?: unknown[] } }).world?.assemblies?.length)) return { ...lensKit().boarded(timeline, world, p2, frame / fps, durationInFrames / fps, (from + frame) / fps, (sec) => stood(timeline, scene, index, Math.round(sec * fps), durationInFrames, from).pl), links };
+  if ((world.shot.travel || (world.shot as { world?: { assemblies?: unknown[] } }).world?.assemblies?.length)) return { ...lensKit().boarded(timeline, world, p2, frame / fps, durationInFrames / fps, (from + frame) / fps, deep >= 2 ? undefined : (sec) => asked(timeline, scene, index, Math.round(sec * fps), durationInFrames, from)), links };
   return { pl: world, p2, links };
 }
 export type ShotFrame = ReturnType<typeof shotFrame>;

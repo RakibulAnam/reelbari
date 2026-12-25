@@ -36,6 +36,8 @@ const USED = 11;
 /** how often a picture that is not good through the real lens is chosen again, before it is the plain wide */
 const ROUNDS = 8;
 /** how many of his next best set-ups are tried where a picture does not hold through the real lens */
+/** pictures looked at for one reel before the search for better ones gets short: somebody waits for it */
+const LOOKS = 260;
 const TRIES = 12;
 /** a thing in a hand is at most this share of the picture's height: the hands and the arm that hold it are in it too, and an arm that swings a little stays there */
 const INSERT = 0.15;
@@ -329,7 +331,7 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
   function mendOne(u: Pick, n: number): boolean {
     const now = views[n]!, wrong = verdict(u, alone(u, now.v)), first = heavy(wrong) + now.faults.length * 2; if (first < 1.6) return false; const small = !now.faults.length && wrong.every((x) => x.why.includes(" small in "));
     const k = u.k, prev = path[n - 1]?.g?.last ?? path[n - 1]?.used, after = path[n + 1], cost = (s: State): number => { const c = own(k, s); if (c >= 9e4) return NO; const used = geo(k, s).used; return c + (prev ? stepCost(prev, used, cells[k].fresh, flat) : 0) + (after ? stepCost(used, after.used, cells[after.k].fresh, flat) : 0); };
-    const row = states.map((s) => ({ s, c: cost(s) })).filter((x) => x.c < NO).sort((a, b) => a.c - b.c).slice(0, small ? TRIES / 2 : /* (a cut deed or a speaker nobody sees is worth a longer search) */ wrong.some((x) => x.w >= 7) ? TRIES * 3 : TRIES), here = u.s ? cost(u.s) : 0; let best = { score: first * 1.6 + Math.min(here, 60), u, w: now }, changed = false;
+    const row = states.map((s) => ({ s, c: cost(s) })).filter((x) => x.c < NO).sort((a, b) => a.c - b.c).slice(0, small ? TRIES / 2 : /* (a cut deed or a speaker nobody sees is worth a longer search) */ looked.size > LOOKS ? 3 : wrong.some((x) => x.w >= 7) ? TRIES * 3 : TRIES), here = u.s ? cost(u.s) : 0; let best = { score: first * 1.6 + Math.min(here, 60), u, w: now }, changed = false;
     for (const x of row) {
       if (x.c >= best.score) break; const nu: Pick = { ...u, s: x.s, used: geo(k, x.s).used }, w = frameIt(nu, n), l = [w], v0 = verdict(nu, alone(nu, w.v)), faceless = v0.some((y) => /cannot be read|without a face/.test(y.why));
       // (who speaks or acts may turn a little to the lens for this one picture, as an actor would)

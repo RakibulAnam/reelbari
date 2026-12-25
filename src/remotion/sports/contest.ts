@@ -53,6 +53,8 @@ export function gameFromShape(text: string): Game | null {
   if (!fly && B("\\b(?:push|pull|throw|shove|pin|drag)\\w* (?:\\w+ ){0,3}(?:out of|down|over the line|to the ground)|\\btug of war|\\bstick fight(?:ing)? (?:game|contest)|দড়ি টানাটানি|লাঠি ?খেলা|বলী ?খেলা").test(t)) return row("down", [], area[1] / 2, { via: "body", lines: [{ d: "circle", at: [0, area[1] / 2, Math.min(4, area[0] / 2)] }] });
   return null;
 }
+/** a game by its name alone */
+export const namedGame = (text: string): Game | null => { const t = text.normalize("NFC"), row = NAMED.find(([, r]) => r.test(t)); return row ? GAMES[row[0]] : null; };
 /** the game some words are about: by its name, or else by its shape */
 export function gameIn(text: string): Game | null { const t = text.normalize("NFC"); for (const [id, r] of NAMED) if (r.test(t)) return GAMES[id]; return gameFromShape(t); }
 

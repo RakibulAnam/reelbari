@@ -1,3 +1,4 @@
+import type { Build } from "../../../remotion/stage/design";
 import type { Layout } from "../../../remotion/stage/catalog";
 import { fromMetres, METRE, roomAt, toStage } from "../../../remotion/stage/room";
 import { footprint } from "../../../remotion/stage/footprint";
@@ -7,8 +8,8 @@ import type { Is, Mark, Rec, Told } from "../types";
 /** Places for bodies (STORY 5.3). Metres across, 0 in the middle; the front row of the stage is where people act. */
 export const ROW = 1610, BACK = 1462, /** on a roof they stand on it, not before it */ TOP = 1480;
 /** what somebody can stand on high above the ground, and hang from */
-export const HIGH = /roof|ledge|cliff|balcony|parapet|chimney|branch|treetop|wall-?top|battlement|scaffold|platform-edge|bridge/;
-export const WATERY = /water|flood|river|sea|lake|wave/;
+export const HIGH = /roof|\bledges?\b|cliff|balcony|parapet|chimney|\bbranch(?:es)?\b|treetop|wall-?top|battlement|scaffold|platform-edge|\b(?:foot)?bridges?\b/;
+export const WATERY = /\b(?:(?:flood|river|sea)?waters?|floods?|rivers?(?:bank|side)?|sea(?:s|side|shore)?|lakes?(?:side|shore)?|ponds?|waves?)\b/;
 export const words = (id: string) => id.replace(/[-_]+/g, " ").trim();
 export const px = (m: number, y = ROW) => Math.round(toStage(fromMetres([m, 0, roomAt(540, y)[2] / METRE + 30 / METRE])).x);
 export const metres = (x: number, y = ROW) => roomAt(x, y)[0] / METRE;
@@ -24,6 +25,13 @@ export const teamOf = (id: string, rec: Rec): string[] | null => { const c = rec
 export const isMob = (id: string, rec: Rec): boolean => { const c = rec.cast.find((x) => x.id === id); return !!c && MOB.test(id) && (c.n ?? 9) > 1; };
 /** somebody of such a group */
 export const member = (id: string, rec: Rec) => rec.cast.some((c) => (c.n ?? 1) > 1 && teamOf(c.id, rec)?.includes(id));
+
+// ───────────── stairs ─────────────
+/** what the set planner is asked for, and how many steps it has */
+export const STAIRCASE = "wooden staircase", STEPS = 7;
+export const isStairs = (id: string) => /stair|(?:^|-)steps$/.test(id);
+/** a flight of steps from code, side on, low on the left: people stand on it, sit on it and go up it (moves.ts stepsOf knows its sizes) */
+export const staircase = (id: string): Build => ({ id, what: STAIRCASE, use: "decor", size: [250, 119, 70], places: 0, parts: Array.from({ length: STEPS }, (_, i) => ({ shape: "box" as const, at: [(-0.5 + (i + 0.5) / STEPS) * 250, (i + 1) * 8.5, 35], size: [250 / STEPS, (i + 1) * 17, 70], color: i % 2 ? "#a9927a" : "#b79f86", finish: "wood" as const })) as Build["parts"] });
 
 // ───────────── seats ─────────────
 export type Seat = { at: string; x: number; y: number };

@@ -108,6 +108,7 @@ export function paced(t: number, n: number): number {
   const a = Math.min(0.34, 7 / Math.max(1, n)), b = Math.min(0.34, 8 / Math.max(1, n)), v = 1 / (1 - a / 2 - b / 2);
   return t < a ? (v * t * t) / (2 * a) : t <= 1 - b ? v * (t - a / 2) : 1 - (v * (1 - t) * (1 - t)) / (2 * b);
 }
+const LONG = /\b(?:stick|staff|cane|rod|pole|spear|sword|broom|oar|bat|umbrella)\b/i;
 /** the hour a set's light stands for, when a shot gives no time of day */
 const HOUR_OF: Record<string, number> = { day: 12, evening: 18, night: 23, lit: 21 };
 
@@ -430,6 +431,32 @@ export type Play = ReturnType<typeof playScene>;
  * bus (contact.ts) asks it where the people stand at the frame an action happens.
  */
 export function castAt(timeline: SceneTimeline, index: number, g: number) {
+  const c = castOf(timeline, index), { things, layout, starts, keysOf, ids } = c;
+  const actors0 = ids.map((who) => {
+    const keys = keysOf.get(who)!;
+    const char = (timeline.characters ?? []).find((c) => c.id === who);
+    const th = things.get(who);
+    // Phase 3: a character with a composed body walks its own gait; its proportions already carry its height
+    const fig = !th && char ? figureOf(char) : null;
+    const a = actorAt(who, keys, g, layout.spots, fig);
+    // a designed thing (a ghost, a goat) can act too: it takes spots, moves and speaks, drawn from its parts
+    if (a && th) return { ...a, thingPx: Math.min(780, (th.height ?? 1) * 600) };
+    // a designed character has its own height: a child is small wherever it stands, sits or lies
+    const tall = a && !fig ? heightOf(char) : 1;
+    const b = a && tall !== 1 ? { ...a, scale: a.scale * tall, tall } : a;
+    return b ? onRide(b, layout.spots[b.spot], fig) : b;
+  }).filter((a): a is ActorNow => !!a);
+  return { ...c, cast: c, actors0: passBehind(actors0, layout.spots, Math.max(...starts.filter((f) => f <= g), 0)) };
+}
+/** what castAt has to know and no frame changes: worked out once for a timeline and a shot (a timeline is never written into once it is looked at) */
+type Cast = { staging: Staging; shot: Shot; setIdx: number; plan: SetPlan; things: Map<string, Thing>; layout: Layout; meta: ReturnType<typeof computeTimelineMeta>; starts: number[]; run: { sh: Shot; i: number }[]; ids: string[]; keysOf: Map<string, (ActorKey & { f: number })[]>; /** the side and the mood the direction gives somebody at a frame */ ways: Map<string, Map<number, { face?: 1 | -1; mood?: Mood }>> };
+const casts = new WeakMap<SceneTimeline, { staging: unknown; m: Map<number, Cast> }>();
+function wayAt(c: Cast, who: string, f: number): { face?: 1 | -1; mood?: Mood } {
+  let m = c.ways.get(who); if (!m) c.ways.set(who, (m = new Map())); let q = m.get(f);
+  if (!q) { const a = actorAt(who, c.keysOf.get(who)!, f, c.layout.spots); m.set(f, (q = a ? { face: a.face, mood: a.mood } : {})); } return q;
+}
+function castOf(timeline: SceneTimeline, index: number): Cast {
+  let had = casts.get(timeline); if (!had || had.staging !== timeline.staging) casts.set(timeline, (had = { staging: timeline.staging, m: new Map() })); const old = had.m.get(index); if (old) return old;
   const staging = timeline.staging as Staging;
   const shot: Shot = staging.shots[index] ?? { cam: [{ t: 0, size: "wide" }] };
   const setIdx = shot.set ?? 0;
@@ -449,26 +476,18 @@ export function castAt(timeline: SceneTimeline, index: number, g: number) {
   const ids = [...new Set(run.flatMap(({ sh }) => Object.keys(sh.actors ?? {})))];
   const keysOf = new Map(ids.map((who) => [who, run.flatMap(({ sh, i }) => (sh.actors?.[who] ?? []).map((k) => ({ ...k, f: Math.round(starts[i] + k.t * meta.sceneFrames[i]) }))).sort((a, b) => a.f - b.f)]));
   onFeet(keysOf, starts, meta.sceneFrames, layout.spots); walkIns(staging, run, keysOf, starts, meta.sceneFrames, layout.spots);
-  const actors0 = ids.map((who) => {
-    const keys = keysOf.get(who)!;
-    const char = (timeline.characters ?? []).find((c) => c.id === who);
-    const th = things.get(who);
-    // Phase 3: a character with a composed body walks its own gait; its proportions already carry its height
-    const fig = !th && char ? figureOf(char) : null;
-    const a = actorAt(who, keys, g, layout.spots, fig);
-    // a designed thing (a ghost, a goat) can act too: it takes spots, moves and speaks, drawn from its parts
-    if (a && th) return { ...a, thingPx: Math.min(780, (th.height ?? 1) * 600) };
-    // a designed character has its own height: a child is small wherever it stands, sits or lies
-    const tall = a && !fig ? heightOf(char) : 1;
-    const b = a && tall !== 1 ? { ...a, scale: a.scale * tall, tall } : a;
-    return b ? onRide(b, layout.spots[b.spot], fig) : b;
-  }).filter((a): a is ActorNow => !!a);
-  return { staging, shot, setIdx, plan, things, layout, meta, starts, run, keysOf, actors0: passBehind(actors0, layout.spots, Math.max(...starts.filter((f) => f <= g), 0)) };
+  const made: Cast = { staging, shot, setIdx, plan, things, layout, meta, starts, run, ids, keysOf, ways: new Map() }; had.m.set(index, made); return made;
+}
+/** the camera key that is live at this frame (its set-up is a lens: lensframe.ts), and how the picture shakes: an impact flips sign every frame and dies away over 7 frames */
+export function cameraNow(shot: Shot, hit: number, frame: number, dur: number, fps: number): { cams: CamKey[]; ci: number; cam: CamKey; shake: number } {
+  const cams: CamKey[] = shot.cam.length ? shot.cam : [{ t: 0, size: "wide" }]; let ci = 0, shake = hit; cams.forEach((c, i) => { if (frame >= c.t * dur) ci = i; });
+  for (const t of [...(shot.shakes ?? []), ...(shot.fx ?? []).map((x) => x.t)]) { const d = frame - Math.round(t * dur); if (d >= 0 && d < 7) shake = (d % 2 ? -1 : 1) * (1 - d / 7); }
+  if (!shake) shake = shakeAt(cams, ci, frame, dur, fps); return { cams, ci, cam: cams[ci], shake };
 }
 
 export function playScene(timeline: SceneTimeline, scene: Scene, index: number, frame: number, durationInFrames: number, from: number) {
   const g = from + frame;
-  const { staging, shot: told, setIdx, plan, things: still, layout, meta, starts, run, keysOf, actors0 } = castAt(timeline, index, g);
+  const { staging, shot: told, setIdx, plan, things: still, layout, meta, starts, run, keysOf, cast, actors0 } = castAt(timeline, index, g);
   // things with parts of their own that move (a fan's blade, a lid, a wrapping) are, from here on, as they are at this frame
   const things = movedNow(still, layout, run, starts, meta.sceneFrames, g, timeline.fps || 30);
 
@@ -490,6 +509,10 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const bodyOfActor = (a: ActorNow) => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face, ...(a.fig ? { shod: true } : {}) });
   const act = playActions(acts, g, actors0.map(bodyOfActor), layout, (id) => things.get(id)?.height ?? 0.3, (id) => things.get(id)?.motion === "float",
     (f) => [...keysOf].flatMap(([who, keys]) => { const c = (timeline.characters ?? []).find((x) => x.id === who), th = things.get(who), fig = !th && c ? figureOf(c) : null, a = actorAt(who, keys, f, layout.spots, fig); return a ? [bodyOfActor(th || fig ? a : { ...a, scale: a.scale * heightOf(c) })] : []; }), (id) => FLAT_THING.test(`${id} ${things.get(id)?.what ?? ""}`));
+  // a gale leans on every tree that stands in the set: it bends away and swings, as long as the wind blows
+  { const gale = ((told.world as { forces?: { kind: string; t: number; d: number; power?: number; from?: unknown }[] } | undefined)?.forces ?? []).find((f) => f.kind === "wind" && shotT >= f.t && shotT <= f.t + f.d); if (gale) { const k = Math.min(1, ((shotT - gale.t) * durationInFrames) / 24 + (gale.t <= 0 ? 1 : 0)), a = k * (4 + 3 * (gale.power ?? 1)) * (1 + 0.35 * Math.sin(g / 9) + 0.2 * Math.sin(g / 3.7)); for (const p of layout.placed) if (/^(?:tree|plant|banana|palm|bamboo|bush)/.test(p.kind) || p.build && /\b(?:tree|palm|bamboo|bush|plant)\b/i.test(p.build.what)) act.topple[p.id] ??= { angle: a, slide: 0 }; } }
+  // furniture that a quake or a word brought down, in this shot or in an earlier one of the place: it lies there from then on
+  for (const k of at((sh) => sh.down)) if (g >= k.f && !act.topple[k.piece]) { const u = clamp((g - k.f) / 13), v = u < 0.72 ? (u / 0.72) ** 2 : 1 - 0.1 * Math.sin(((u - 0.72) / 0.28) * Math.PI); act.topple[k.piece] = { angle: k.to * 86 * v, slide: k.to * 40 * u }; if (g - k.f >= 9 && g - k.f < 16) act.shake = (g % 2 ? -1 : 1) * (1 - (g - k.f - 9) / 7); }
   // an action pulls its people into the wind-up, the strike, the stagger, and moves things between hands
   for (const { who } of falls) { const q = act.pose[who]; if (q?.name === "fallen") { if (q.under) act.pose[who] = q.under; else delete act.pose[who]; } }
   const acted: ActorNow[] = actors0.map((a) => {
@@ -517,6 +540,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
       if (moved > k.f) continue;
       act.loose = act.loose.filter((l) => l.id !== k.thing);
       const p = at0;
+      if (p && !p.rot && !k.wall && !k.hung && !k.fly && LONG.test(`${k.thing} ${things.get(k.thing)?.what ?? ""}`)) p.rot = 88;
       if (p) act.loose.push(p);
     }
   }
@@ -559,11 +583,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   // a curve on a piece sets that parameter outright (open, value, fill, burn ...)
   const pieces = layout.placed.map((p) => { const st = stateOf(p); const cv = shot.curves ? curvesFor(curves, p.id) : null; return { p, st: cv && Object.keys(cv).length ? { ...st, ...cv } : st }; });
 
-  // camera: the key that is live now (its set-up is a lens: lensframe.ts)
-  const cams: CamKey[] = shot.cam.length ? shot.cam : [{ t: 0, size: "wide" }];
-  let ci = 0;
-  cams.forEach((c, i) => { if (frame >= c.t * durationInFrames) ci = i; });
-  const cam = cams[ci];
+  const { ci, cam, cams, shake } = cameraNow(shot, act.shake, frame, durationInFrames, timeline.fps || 30);
 
   // speech
   const speaker = shot.say ? actors.find((a) => a.who === shot.say) : undefined;
@@ -571,10 +591,6 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const talking = frame > 3 && frame < audio;
   const talk = talking && Math.sin(frame * 0.33) > -0.7 ? 0.3 + 0.7 * Math.abs(Math.sin(frame * 0.8)) : 0;
   const screen = SCREENS[Math.floor(g / 22) % SCREENS.length];
-  // an impact shakes the picture: it flips sign every frame and dies away over 7 frames
-  let shake = act.shake;
-  for (const t of [...(shot.shakes ?? []), ...(shot.fx ?? []).map((x) => x.t)]) { const d = frame - Math.round(t * durationInFrames); if (d >= 0 && d < 7) shake = (d % 2 ? -1 : 1) * (1 - d / 7); }
-  if (!shake) shake = shakeAt(cams, ci, frame, durationInFrames, timeline.fps || 30);
   // a new place dips in from black
   const prevSet = index > 0 ? staging.shots[index - 1]?.set ?? 0 : setIdx;
   const dip = prevSet !== setIdx && frame < 7 ? 1 - frame / 7 : 0;
@@ -617,11 +633,11 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const gravity: Vec3 | "set_down" = gk?.dir ?? (gr?.dir === "set_down" || isVec(gr?.dir) ? gr!.dir : [0, -1, 0]);
   /** how far somebody is turned to face us in the middle of turning round (0 not at all): nobody flips over between two frames */
   const turnedAt = (who: string, face: number): number => {
-    const keys = keysOf.get(who); if (!keys) return 0; const at = (f: number) => actorAt(who, keys, f, layout.spots)?.face; if (at(g) !== face) return 0;
+    if (!keysOf.has(who)) return 0; const at = (f: number) => wayAt(cast, who, f).face; if (at(g) !== face) return 0;
     for (let d = 1; d <= 4; d++) { const was = at(g - d), next = at(g + d); if (was !== undefined && was !== face) return 1 - (d - 0.5) / 5; if (next !== undefined && next !== face) return 1 - (d - 0.5) / 5; } return 0;
   };
   /** the mood the direction gives somebody at a frame of this shot */
-  const moodAt = (who: string, f: number): Mood | undefined => { const keys = keysOf.get(who); return keys ? actorAt(who, keys, from + f, layout.spots)?.mood : undefined; };
+  const moodAt = (who: string, f: number): Mood | undefined => { return keysOf.has(who) ? wayAt(cast, who, from + f).mood : undefined; };
   return { act, from, turnedAt, moodAt, targets, shake, dip, g, staging, shot, plan, layout, things, actors: shown, pieces, dark, night, cam, speaker, talking, /** the seconds of the scene in which somebody speaks */ speech: [3 / timeline.fps, audio / timeline.fps] as const, talk, screen, chars: dressed.size ? (timeline.characters ?? []).map((c) => { const w = dressed.get(c.id); return w ? charWithout(c, w.off) : c; }) : timeline.characters ?? [],
     /** what hands touch this frame (steps.ts), and 0..1 how far the lights of the place are out (blackout.tsx draws it) */
     touch: stepped.touch, blackout, unlit, /** a phone alight in somebody's pocket, and for how many frames */ pocketLit,

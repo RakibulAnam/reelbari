@@ -100,6 +100,20 @@ export function ownSounds(bank: Record<string, string>, mix: PlannedMix): Record
 
 /** the accent each register gives a smash cut or a crash zoom */
 const STING_OF: Record<string, string> = { comic: "boing", warm: "chime", tense: "dun_dun", heroic: "brass_hit", grave: "low_bell" };
+/** the noise of what comes over a place, on the frame it begins: water, a blast, flames, a quake, a gale, many who cheer */
+const NOISE: Partial<Record<string, [string, number, number]>> = { flow: ["river", 1, -3], burst: ["impact", 1, -2], heat: ["sizzle", 0.7, -8], shake: ["thunder", 0.8, -5], wind: ["wind", 0.8, -6] };
+export function worldHits(st: Staging | undefined, sceneFrames: readonly number[], total: number, seed: number): MixHit[] {
+  const out: MixHit[] = []; let start = 0;
+  (Array.isArray(st?.shots) ? st!.shots : []).forEach((shot, i) => {
+    const len = sceneFrames[i] ?? 0, w = (shot as { world?: { forces?: { kind: string; t: number }[]; formations?: { does?: { t: number; act: string }[] }[] } } | undefined)?.world, had = new Set<string>();
+    const add = (t: number, id: string, strength: number, gainDb: number, why: string) => { const f = Math.round(start + t * len); if (had.has(id) || out.length >= 8 || f < 0 || f >= total) return; had.add(id); const ref: SfxRef = { kind: "sfx", id, strength, seed: seed + i }; out.push({ frame: f, ref, key: soundKey(ref), gainDb, why }); };
+    // (what was there before the cut has been heard)
+    for (const f of w?.forces ?? []) { const n = NOISE[f.kind]; if (n && f.t > 0) add(f.t, n[0], n[1], n[2], `${f.kind} in shot ${i + 1}`); }
+    for (const d of w?.formations?.[0]?.does ?? []) if (d.act === "cheer" && d.t > 0) add(d.t, "crowd_murmur", 1, -2, `cheering in shot ${i + 1}`);
+    start += len;
+  });
+  return out;
+}
 /**
  * Stings follow the edit: the director's loud camera and cut choices get their sound, so a reel that moves gets
  * accents without anybody placing them. A whip (a cut or a move) is a whoosh, a page turn a swish, a crash zoom or a
@@ -232,7 +246,7 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
       for (const s of [0, 1 / 3, 2 / 3, 1]) palette.push({ kind: "sfx", id: "impact", strength: s, seed: 1 });
       for (const surf of new Set(surfaces)) palette.push({ kind: "sfx", id: "step", variant: surf, strength: 0, seed: 1 });
     } else flags.push("sfx off: contacts are silent");
-    const hits: MixHit[] = timeline.sfx === false ? [] : stingsFor(st, registers, meta.sceneFrames, fps, total, seed, timeline.template, own);
+    const hits: MixHit[] = timeline.sfx === false ? [] : [...stingsFor(st, registers, meta.sceneFrames, fps, total, seed, timeline.template, own), ...worldHits(st, meta.sceneFrames, total, seed)];
     // the style's own takes beside the common ones, and which key stands for which
     const alias: Record<string, string> = {};
     if (own?.replace) for (const r of [...palette]) {

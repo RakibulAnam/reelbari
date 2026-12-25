@@ -35,6 +35,7 @@ export function holdsOf(p: HoldProps): React.ReactNode | null {
   const one = (s: WorldSurface) => {
     const id = s.id, sec = p.now.sec, c = MAT[s.mat] ?? MAT.rock, a = s.from ?? [0, 0], b = s.to ?? [a[0] + (s.kind === "wall" ? 0 : 6), a[1] + (s.kind === "wall" ? 6 : 0)], lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]);
     const upright = s.kind === "wall" || (s.kind === "rope" && Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) * 0.35);
+    if (s.mat === "dam" || s.mat === "hill") return; // (styles/matter.tsx)
     if (s.kind === "wall") {
       const d = s.dir ?? 1, at = (y: number) => a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1] || 1), thin = s.mat === "ladder" ? 0.09 : s.mat === "bark" ? 0.46 : 9, back = s.mat === "ladder" ? 0.34 : 0;
       if (back) { const w = MAT.plaster; face(`${id}w`, [[at(lo) + d * back, lo, 1.1], [at(hi) + d * back, hi - 0.5, 1.1], [at(hi) + d * 9, hi - 0.5, 1.1], [at(lo) + d * 9, lo, 1.1]], w); face(`${id}v`, [[at(lo) + d * back, lo, 1.1], [at(hi) + d * back, hi - 0.5, 1.1], [at(hi) + d * back, hi - 0.5, -5], [at(lo) + d * back, lo, -5]], tone(w, -0.16)); }

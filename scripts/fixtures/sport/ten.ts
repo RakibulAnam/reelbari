@@ -1,0 +1,30 @@
+/**
+ * Ten sport and fight stories as a user writes them, through the app's own steps with recorded answers: is the right one the striker, the right
+ * one in the way, is there one ball, and does it end as told? Asked of the picture (measure and the played game), not of the record.
+ *   npx tsx scripts/fixtures/sport/ten.ts [id…] [--live] [--save <dir>] [--root <copy of the tree>]      --live: new requests go to the local proxy
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { engineAt, make, safeEnv, withAnswers, type Any } from "../story/run";
+
+type Ten = { id: string; style: string; text: string; facts: { striker: string; does?: string; foe?: string; foeDoes?: string; result: string } };
+export async function ten(args: string[]): Promise<number> {
+  safeEnv("sport"); const here = path.join(process.cwd(), "scripts/fixtures/sport"), opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined), root = opt("--root") ?? process.cwd(), engine = engineAt(root), all = JSON.parse(fs.readFileSync(path.join(here, "ten.json"), "utf8")) as Ten[], ids = args.filter((a) => /^s\d\d/.test(a)), live = args.includes("--live");
+  const warn = console.warn; console.warn = () => {}; const { measure, compare } = await engine<Any>("lib/story/check/index.ts"), { play } = await engine<Any>("lib/story/play.ts"), { keptRecord } = await engine<Any>("lib/story/index.ts"); let good = 0; const list = all.filter((s) => !ids.length || ids.some((i) => s.id.startsWith(i)));
+  for (const s of list) {
+    const bad: string[] = []; let line = "";
+    try {
+      const { r, n } = await withAnswers(path.join(here, "answers", `${s.id}.json`), live, () => make(engine, { id: s.id, lang: "en", style: s.style, text: s.text } as never)), t = r.timeline, seen = measure(t), rec = keptRecord(t), rx = (p: string) => new RegExp(p, "i"), f = s.facts;
+      if (opt("--save")) fs.writeFileSync(path.join(opt("--save")!, `${s.id}.json`), JSON.stringify(t)); if (n.missing) bad.push(`${n.missing} answers not recorded`);
+      const did = (who: string, what: string) => seen.deeds.some((d: Any) => (rx(who).test(d.who) || rx(who).test(d.name)) && rx(`^(?:${what})$`).test(d.do));
+      for (const d of (f.does ?? "").split(",").filter(Boolean)) if (!did(f.striker, d)) bad.push(`${f.striker} does not ${d}`); if (f.foeDoes && !did(f.foe!, f.foeDoes)) bad.push(`${f.foe} does not ${f.foeDoes}`); if (f.foe && !seen.looks.some((l: Any) => l.bodies.some((b: Any) => (rx(f.foe!).test(b.who) || rx(f.foe!).test(b.name)) && b.inside > 0.3))) bad.push(`${f.foe} is never seen`);
+      const games = (t.staging?.shots ?? []).filter((x: Any) => x.world?.arena?.posts?.length), ev = games.flatMap((x: Any) => x.world.play ?? []); if (!games.length) bad.push("no game is played");
+      if (f.result === "down") { if (!ev.some((e: Any) => e.phase === "fall" && games.some((x: Any) => x.world.arena.posts.some((p: Any) => p.role === `${e.who}` || p.role.endsWith(`:${e.who}`))) && rx(f.foe!).test(e.who))) bad.push(`${f.foe} does not go down`); } else if (!ev.some((e: Any) => e.phase === "result" && e.result === f.result)) bad.push(`ends "${ev.filter((e: Any) => e.phase === "result").map((e: Any) => e.result).join() || "nothing"}", not "${f.result}"`);
+      const two = seen.looks.filter((l: Any) => new Set([...l.bodies.flatMap((b: Any) => b.holds.filter((h: string) => /ball|coconut/.test(h)).map(() => b.who)), ...l.lies.filter((x: Any) => /^(?:ball|football|basketball|coconut)$/.test(x.thing) && !x.piece).map(() => "loose")]).size > 1); if (two.length) bad.push(`two balls at ${two[0].t.toFixed(1)} s`);
+      const hard = rec ? compare(play(rec), seen, t, rec).filter((x: Any) => /^(?:C5|C8|C9|C12)$/.test(x.code)) : []; for (const h of hard) bad.push(`${h.code} at ${h.t.toFixed(1)} s ${h.why}`); if (!rec) bad.push("no record"); line = `${r.seconds.toFixed(0)} s, asked ${n.live}`;
+    } catch (e) { bad.push(e instanceof Error ? e.message : String(e)); }
+    if (!bad.length) good++; console.log(`${bad.length ? "✗" : "✓"} ${s.id} ${s.style} (${line})${bad.map((b) => `\n    ${b}`).join("")}`);
+  }
+  console.warn = warn; console.log(`sport stories: ${good} of ${list.length} right`); return list.length - good;
+}
+if (/ten\.ts$/.test(process.argv[1] ?? "")) void ten(process.argv.slice(2)).then((n) => process.exit(n ? 1 : 0));

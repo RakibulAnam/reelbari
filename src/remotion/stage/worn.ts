@@ -7,7 +7,7 @@ import type { WearKey } from "./types";
  * character; from the first moment the story touches it, the character is drawn without it and the thing itself is
  * drawn at the joint it sits on, in a hand, or on the floor: one drawing, in the open thing grammar, for every style.
  */
-export const WORN = ["wig", "helmet", "glasses", "hat", "ring", "bag", "medal", "scarf", "stain", "stick", "mask", "tank", "harness"] as const;
+export const WORN = ["wig", "helmet", "glasses", "hat", "ring", "bag", "medal", "scarf", "stain", "stick", "mask", "tank", "harness", /** laid round the shoulders: it is part of the drawn body (figure/where.ts) */ "coat"] as const;
 export type WornKind = (typeof WORN)[number];
 export type WornSlot = "hair" | "eyes" | "head" | "hand" | "shoulder" | "neck" | "chest" | /** pushed up onto the hair: glasses, goggles */ "crown";
 const WORDS: [WornKind, RegExp][] = [
@@ -19,7 +19,7 @@ const WORDS: [WornKind, RegExp][] = [
 /** the worn thing some words name, or null ("a new sky blue scooter helmet" -> helmet) */
 export const wornKindOf = (words: string): WornKind | null => WORDS.find(([, re]) => re.test(words))?.[0] ?? null;
 export const isWorn = (k: unknown): k is WornKind => (WORN as readonly unknown[]).includes(k);
-export const SLOT: Record<WornKind, WornSlot> = { wig: "hair", helmet: "hair", glasses: "eyes", hat: "head", ring: "hand", bag: "shoulder", medal: "neck", scarf: "neck", stain: "chest", stick: "hand", mask: "eyes", tank: "shoulder", harness: "chest" };
+export const SLOT: Record<WornKind, WornSlot> = { wig: "hair", helmet: "hair", glasses: "eyes", hat: "head", ring: "hand", bag: "shoulder", medal: "neck", scarf: "neck", stain: "chest", stick: "hand", mask: "eyes", tank: "shoulder", harness: "chest", coat: "chest" };
 
 type Fig = { hair?: string; head?: string; acc?: string[]; drape?: string } & Record<string, unknown>;
 const without = <T,>(l: T[] | undefined, re: RegExp): T[] | undefined => (l ? l.filter((x) => !re.test(String((x as { kind?: unknown })?.kind ?? x))) : l);

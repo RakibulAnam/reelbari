@@ -134,7 +134,7 @@ export function partOf(row: string): boolean {
   return !/[।!?…,]/u.test(m[1]) && wordCount(m[1]) <= 6 && /[(\[]|[0-9০-৯][:：][0-9০-৯]{2}|[0-9০-৯]\s*(?:s|sec|secs|seconds?|সে\.?|সেকেন্ডে?র?)\s*[)\]]?\s*[:：|]?(?:\s|$)/iu.test(t.replace(m[1], " "));
 }
 
-const CAMERA = /(?<![\p{L}\p{M}])(?:(?:wide|close|medium|long|full|tracking|over[- ]the[- ]shoulder|aerial|drone|pov|establishing|low[- ]angle|high[- ]angle)[- ]?(?:up|shot|angle)?\s*(?:shot|on|of)?(?=\s*[।.,:—–-])|cut to|fade (?:in|out|to)|zoom (?:in|out)|camera\s|ক্যামেরা|ক্লোজ ?আপ|ওয়াইড শট|লং শট|মিড শট|জুম)/iu;
+export const CAMERA = /(?<![\p{L}\p{M}])(?:(?:wide|close|medium|long|full|tracking|over[- ]the[- ]shoulder|aerial|drone|pov|establishing|low[- ]angle|high[- ]angle)[- ]?(?:up|shot|angle)?\s*(?:shot|on|of)?(?=\s*[।.,:—–-])|cut to|fade (?:in|out|to)|zoom (?:in|out)|camera\s|ক্যামেরা|ক্লোজ ?আপ|ওয়াইড শট|লং শট|মিড শট|জুম)/iu;
 
 /** openings of a sentence that end in a colon and name nobody ("মনে রাখবেন: পানিই জীবন।") */
 const NOT_A_NAME = /(?:^|\s)(?:কথা|কথাটা|মনে রাখবেন|মনে রাখুন|মনে রেখো|মনে রাখো|কারণ|যেমন|উদাহরণ|অর্থাৎ|মানে|উত্তর|প্রশ্ন|সমাধান|ফলাফল|ফল|টিপস|নিয়ম|উপায়|ধাপ|সময়|দাম|তারিখ|সাবধান|বিঃ? ?দ্রঃ?|https?|remember|note|answer|question|because|example|reason|result|solution|tip|tips|rule|step|lesson|moral|fact|warning|thing|truth|time|price)(?:\s+[0-9০-৯]{1,2})?$/iu;

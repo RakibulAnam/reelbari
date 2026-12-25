@@ -1,0 +1,22 @@
+[
+ {"id":"s01-penalty","style":"clay","text":"It is the last kick of the cup final. Nadia puts the football on the spot and takes four steps back. The goalkeeper, Bruno, spreads his arms on the goal line. Nadia runs and kicks the ball hard to the left. Bruno dives and saves it with both hands.",
+  "facts":{"striker":"nadia","does":"kick","foe":"bruno","foeDoes":"catch","result":"saved"}},
+ {"id":"s02-pitch","style":"halftoneComic","text":"Leo has the football in the middle of the muddy pitch. He dribbles past the first defender. He turns around the second defender and shoots. The ball flies past the goalkeeper into the net. His whole team jumps on him.",
+  "facts":{"striker":"leo|rafi","does":"dribble,shoot","foe":"defender|first|second","result":"goal"}},
+ {"id":"s03-six","style":"rubberHose","text":"Six runs to win, one ball left. The bowler, tall Imran, runs in and bowls. Priya swings her bat and hits the cricket ball high into the air. It sails over the stand for six. The crowd goes wild, and Priya lifts her bat to the sky.",
+  "facts":{"striker":"priya","does":"hit","foe":"imran|bowler","foeDoes":"throw","result":"six"}},
+ {"id":"s04-stumps","style":"retro3d","text":"Old Mr. Hall takes guard with his bat at the village cricket match. Young Tess runs up and bowls the ball. He swings and misses. The ball hits the stumps and the bails fly. Tess throws her arms up, and Mr. Hall laughs and shakes her hand.",
+  "facts":{"striker":"hall","foe":"tess","foeDoes":"throw","result":"bowled"}},
+ {"id":"s05-boxer","style":"retro3d","text":"Round two in the boxing ring. The champion swings, and Rosa ducks under the big glove. The champion swings again and Rosa ducks again. Then Rosa steps in and lands one clean left on the champion's chin. The champion falls on the canvas. Rosa kneels down and helps her up.",
+  "facts":{"striker":"rosa","does":"hit,bend","foe":"champion","foeDoes":"fall","result":"down"}},
+ {"id":"s06-coconut","style":"clay","text":"On the beach the children play their own game: kick a coconut into the old fishing basket. Tiko has the coconut at his feet. His big sister Lani stands in the way. Tiko runs around her and kicks the coconut. It drops into the basket. Lani laughs and lifts him up.",
+  "facts":{"striker":"tiko","does":"kick","foe":"lani","result":"goal"}},
+ {"id":"s07-rooftop","style":"notebookDoodle","text":"Every evening the two neighbours throw a wet sponge ball into a bucket on the roof. Mrs. Okoye throws the ball, but it bounces off the edge of the bucket. Then Mr. Silva throws his ball. It circles the rim of the bucket and drops in. Mr. Silva dances around the roof.",
+  "facts":{"striker":"silva","does":"throw|shoot","result":"goal"}},
+ {"id":"s08-duel","style":"lightShadow","text":"A bandit blocks the mountain path and raises his fists. The old monk Wen only bows. The bandit punches at his head, and Wen ducks. The bandit kicks, and Wen steps aside. Then Wen kicks the bandit once in the belly. The bandit sits down in the dust, holding his stomach.",
+  "facts":{"striker":"wen|monk","does":"kick,bend","foe":"bandit","foeDoes":"hit|kick","result":"down"}},
+ {"id":"s09-tennis","style":"halftoneComic","text":"Match point on the tennis court. Grandma Ruth serves the ball over the net. Her grandson Ben runs and hits it back. Ruth hits it again, right into the corner. Ben dives and misses. Ruth lifts her racket and the neighbours clap.",
+  "facts":{"striker":"ruth","does":"hit","foe":"ben","foeDoes":"hit","result":"point"}},
+ {"id":"s10-pass","style":"nakshiKantha","text":"Last seconds of the school basketball game. Amara has the ball, but a tall defender stands before her. She throws the ball to little Joon. Joon catches it, jumps and shoots. The ball drops through the hoop. Amara runs over and hugs Joon.",
+  "facts":{"striker":"joon","does":"catch,shoot","foe":"defender","result":"goal"}}
+]

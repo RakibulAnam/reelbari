@@ -58,11 +58,11 @@ export const PIECES: Record<string, PieceDef> = {
   // against the back
   door: { w: 306, row: "back", tall: true, where: "room", spots: { in: stand(153, 8, 1.1, "piece", true), outside: stand(430, 8, 1.1, "piece", true) }, mark: { dx: 113, dy: -345, h: 1000 }, can: ["open", "knock"], says: "door to the next room. Someone arriving starts at door.outside (unseen), and walks to door.in when it opens" },
   bed: { w: 660, row: "back", mirror: true, where: "room", spots: { lie: { dx: 342, dy: 90, scale: 1.2, kind: "lie", layer: "piece", face: 1 }, sit: sit(570, 1) }, mark: { dx: 330, dy: 10, h: 900 }, says: "bed with pillow and blanket (the blanket covers whoever lies in it)" },
-  sofa: { w: 560, row: "back", where: "room", spots: { sitL: sit(170, 1), sitR: sit(390, -1) }, mark: { dx: 280, dy: -20, h: 900 }, says: "two-seat sofa; the two sit facing each other" },
+  sofa: { w: 560, row: "back", where: "room", spots: { sitL: sit(148, 1), sitR: sit(412, -1) }, mark: { dx: 280, dy: -20, h: 900 }, says: "two-seat sofa; the two sit facing each other" },
   desk: { w: 470, row: "back", mirror: true, where: "room", spots: { sit: sit(120, 1, "piece") }, mark: { dx: 250, dy: -40, h: 900 }, says: "study or office desk with a chair, books and a lamp" },
   table: { w: 540, row: "back", where: "any", spots: { sitL: sit(86, 1, "piece"), sitR: sit(454, -1, "piece") }, mark: { dx: 270, dy: -20, h: 900 }, says: "dining table with a chair at each end" },
   chair: { w: 200, row: "back", mirror: true, where: "any", spots: { sit: sit(92, 1) }, mark: { dx: 100, dy: -20, h: 800 }, says: "a chair" },
-  bench: { w: 460, row: "back", where: "any", spots: { sitL: sit(130, 1), sitR: sit(330, -1) }, mark: { dx: 230, dy: 0, h: 860 }, says: "wooden bench for two" },
+  bench: { w: 460, row: "back", where: "any", spots: { sitL: sit(98, 1), sitR: sit(362, -1) }, mark: { dx: 230, dy: 0, h: 860 }, says: "wooden bench for two" },
   almirah: { w: 270, row: "back", tall: true, where: "room", mark: { dx: 135, dy: -260, h: 1000 }, says: "steel almirah (wardrobe)" },
   shelf: { w: 260, row: "back", tall: true, where: "room", mark: { dx: 130, dy: -260, h: 1000 }, says: "bookshelf" },
   fridge: { w: 220, row: "back", tall: true, where: "room", mark: { dx: 110, dy: -200, h: 900 }, can: ["open"], says: "fridge" },
@@ -92,6 +92,8 @@ export type SetPlan = {
   backdrop: (typeof BACKDROPS)[number];
   /** a piece something is kicked or thrown at in this place: the back row leaves it in clear view */
   aim?: string;
+  /** pieces the story touches: none of them is ever left out, however full the place is */
+  must?: string[];
   /** kind "built" = a piece designed for this script: `build` is the id of a Build (design.ts) on the timeline */
   pieces: { id: string; kind: string; x: number; color?: string; label?: string; thing?: string; height?: number; build?: string }[];
 };
@@ -277,7 +279,10 @@ export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> =
   const tight = back.some((p) => p.build);
   // what a scene's action is aimed at (plan.aim) is never the piece left out
   const aimId = (plan.aim ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  while (back.length > 1 && widths() + (tight ? 36 : 70) * (back.length - 1) > W - 20) {
+  const plain = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, ""), must = new Set((plan.must ?? []).map(plain)), over = () => widths() + (tight ? 36 : 70) * (back.length - 1) > W - 20;
+  // what the story touches stays: the others go, then the wide things stand closer (a hoop's place is its post, not its height)
+  if (must.size) { while (over() && back.some((p) => !must.has(p.id))) { let k = back.length - 1; while (must.has(back[k].id)) k--; back.splice(k, 1); } if (over()) for (const p of back) if (p.kind === "thing" && p.w > 240) { p.x += (p.w - 240) / 2; p.w = 240; } }
+  while (!must.size && back.length > 1 && widths() + (tight ? 36 : 70) * (back.length - 1) > W - 20) {
     // what the story is about stays: a seat or a plant goes before a vehicle, or a thing of the story, does
     const dear = (p: Placed) => p.kind === "thing" || RIDEABLE.test(p.kind); let drop = back.length - 1;
     if (dear(back[drop])) for (let k = drop; k >= 0; k--) if (!dear(back[k]) && back[k].id !== aimId && /^(?:chair|bench|stool|plant|shelf|lamp|bin|pots?)/.test(back[k].kind)) { drop = k; break; }
@@ -285,7 +290,7 @@ export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> =
     if (aimId && back[drop].id === aimId) break;
     back.splice(drop, 1);
   }
-  const GAP = tight && back.length > 1 ? Math.max(36, Math.min(70, Math.floor((W - 20 - widths()) / (back.length - 1)))) : 70;
+  const GAP = (tight || must.size) && back.length > 1 ? Math.max(must.size ? 14 : 36, Math.min(70, Math.floor((W - 20 - widths()) / (back.length - 1)))) : 70;
   back.sort((a, b) => a.x - b.x);
   // somebody lying on a bed is seen from head to foot: the bed stands far enough in for the head, as far as there is room
   const spare = Math.max(0, W - 20 - widths() - GAP * (back.length - 1)), headIn = (p: Placed | undefined, right: boolean) => { const lie = p?.def.spots?.lie; if (!p || !lie || (lie.face ?? 1) < 0) return 10; const flip = !!p.def.mirror && right; return flip === right ? Math.max(10, Math.min(10 + spare, 430 - lie.dx)) : 10; };
@@ -299,6 +304,8 @@ export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> =
     if (first && first.x < l0) first.x = l0;
     if (last && last.x + last.w > W - r0) last.x = Math.max(back.length > 1 ? -W : l0, W - r0 - last.w);
   }
+  // whoever sits at a table reaches what stands on it: a seat the story uses stands close to the table it uses
+  if (must.size) { const say = (p: Placed) => `${p.id} ${p.kind} ${p.build?.what ?? ""}`, isTable = (p: Placed) => /table|desk/.test(say(p)), isSeat = (p: Placed) => !isTable(p) && /chair|stool|sofa|couch|bench/.test(say(p)), ti = back.findIndex((p) => must.has(p.id) && isTable(p)); if (ti >= 0) { for (const d of [-1, 1] as const) { const q = back[ti + d], t = back[ti]; if (q && must.has(q.id) && isSeat(q)) { const to = d < 0 ? t.x - 24 - q.w : t.x + t.w + 24; if (d < 0 ? q.x < to : q.x > to) q.x = to; } } } }
   for (const p of back) p.flip = !!p.def.mirror && p.x + p.w / 2 > W / 2;
   // the wall: free of tall pieces and of each other
   const walls: Placed[] = [];

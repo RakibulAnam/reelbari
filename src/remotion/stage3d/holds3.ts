@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { floodAt, heightAt, isFlood, normalAt, type Force, type WorldFull, type WorldSurface } from "../world";
 import { worldOf } from "../stage/carry";
 import type { Look3 } from "./look3";
+import { disasters3 } from "./disaster3";
 import { grounded } from "./surface3";
 import { D0, METRE } from "./space3";
 import { EAVE, knobsAt } from "../stage/holds";
@@ -50,10 +51,10 @@ function made(look: Look3, s: WorldSurface): THREE.Object3D | null {
 
 /** the water of a front, metres deep at every point; `at` moves it */
 function floodNet(look: Look3, f: Force): THREE.Mesh {
-  const nx = 90, nz = 26, g = new THREE.PlaneGeometry(1, 1, nx, nz).rotateX(-Math.PI / 2), m = grounded(look, g, f.carries?.surface?.mat === "water" || !f.carries?.debris?.length ? "#3a86a8" : "#5f8791", look.material("water"), 3, 0.6); m.frustumCulled = false; m.userData.n = [nx, nz]; return m;
+  const nx = 90, nz = 26, g = new THREE.PlaneGeometry(1, 1, nx, nz).rotateX(-Math.PI / 2), m = grounded(look, g, f.carries?.surface?.mat === "mud" || f.carries?.debris?.length ? "#85683f" : "#3a86a8", look.material(f.carries?.surface?.mat || !f.carries?.debris?.length ? "water" : "ground"), 3, 0.6); m.frustumCulled = false; m.userData.n = [nx, nz]; return m;
 }
 function flow(m: THREE.Mesh, f: Force, sec: number): void {
-  const [nx, nz] = m.userData.n as [number, number], p = m.geometry.getAttribute("position") as THREE.BufferAttribute, C = m.geometry.getAttribute("color") as THREE.BufferAttribute, base = (m.userData.c ??= new THREE.Color(C.getX(0), C.getY(0), C.getZ(0))) as THREE.Color, foam = new THREE.Color("#eef6f6"), c = new THREE.Color();
+  const [nx, nz] = m.userData.n as [number, number], p = m.geometry.getAttribute("position") as THREE.BufferAttribute, C = m.geometry.getAttribute("color") as THREE.BufferAttribute, base = (m.userData.c ??= new THREE.Color(C.getX(0), C.getY(0), C.getZ(0))) as THREE.Color, foam = new THREE.Color(f.carries?.debris?.length ? "#cdbb98" : "#eef6f6"), c = new THREE.Color();
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const u = (i / nx) * 2 - 1, x = 22 * u * (0.5 + 0.5 * u * u), v = j / nz, /* (it goes on behind the lens: its near end is never in the picture) */ z = v < 0.86 ? -19 + (30 * v) / 0.86 : 11 + 40 * ((v - 0.86) / 0.14) ** 1.5, y = floodAt(f, [x, 0, z], sec), run = Math.sin(x * 1.1 + sec * 3.2 + z * 0.7) * 0.6 + Math.sin(x * 2.3 - sec * 2.1 + z * 1.9) * 0.4, q = j * (nx + 1) + i;
     // a front has a nose of foam; before it the net lies under the street
@@ -80,10 +81,10 @@ export function besides(now: WorldFull | undefined, sf: { pl: { shot: object } }
   return add.length ? { ...now, surfaces: [...add, ...now.surfaces] } : now;
 }
 
-export function holds3(e: Forms, now: WorldFull, has: (w: string) => boolean): void {
-  const { look } = e;
+export function holds3(e: Forms, now: WorldFull, has: (w: string) => boolean, eye?: readonly number[]): void {
+  const { look } = e; disasters3(e, now, eye);
   for (const s of now.surfaces) {
-    if (s.id.startsWith("piece.") || has(s.id)) continue;
+    if (s.id.startsWith("piece.") || has(s.id) || s.mat === "dam" || s.mat === "hill") continue;
     if (s.kind === "rope") { const a = s.from ?? [-5, 3], b = s.to ?? [5, 3], up = Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) * 0.35, o = group(rod(look, Array.from({ length: 11 }, (_, i) => { const u = i / 10, x = a[0] + (b[0] - a[0]) * u; return [x, up ? a[1] + (b[1] - a[1]) * u : heightAt(s, x, 0, now.sec), 0] as P3; }), 0.05, MAT.rope, 2), ...(up ? [] : [a, b].map(([x, y]) => rod(look, [[x, Math.min(0, y - 1), 0], [x, y + 0.15, 0]], 0.14, MAT.wood, 3)))); o.userData.once = true; e.add(o); continue; }
     if (!/^(?:wall|flat|deck)$/.test(s.kind)) continue; const key = `hold|${s.id}|${s.kind}|${s.mat}|${s.from}|${s.to}|${s.dir}`; const o = e.form(key, () => made(look, s) ?? new THREE.Group());
     if (s.kind === "deck") { const y0 = heightAt(s, 0, 0, now.sec), y1 = heightAt(s, 1, 0, now.sec); o.position.set(0, y0 * METRE, -D0); o.rotation.z = Math.atan(y1 - y0); } e.add(o);

@@ -77,7 +77,7 @@ export function boarded(t: SceneTimeline, pl0: Play, p20: Phase2, sec: number, d
   let off: [number, number] = (pl as { off?: [number, number] }).off ?? [0, 0];
   // (carry.ts goes along with whatever moves: a rocket nobody rides leaves the page instead)
   const mine = new Set(ms.map((n) => n.m.id)); if (page && !Object.entries(world.supports).some(([w, s]) => s.free && !mine.has(w))) off = [0, 0]; const goes = page ? ms.find((n) => (block.supports ?? []).some((s) => s.on?.split(".")[0] === n.m.id)) : undefined;
-  if (goes) { const half = PAGE_W * (30 - goes.f.p[2] * METRE) / 60, k = Math.max(0, Math.min(1.2, half - goes.m.size[0] * 0.62)), way = goes.f.x[0] < 0 ? -1 : 1; off = [goes.f.p[0] - (goes.v > 0.1 ? way * k * (1.4 * pl.shotT - 0.9) : 0), /^(?:underwater|space)$/.test(goes.m.goes?.on ?? "") ? goes.f.p[1] + goes.m.size[1] * 0.5 - roomAt(0, 900, 30 - goes.f.p[2] * METRE)[1] / METRE : Math.max(0, goes.f.p[1] - (goes.low ?? 0) - 2.6)]; }
+  if (goes && !leftBehind(pl, block)) { const half = PAGE_W * (30 - goes.f.p[2] * METRE) / 60, k = Math.max(0, Math.min(1.2, half - goes.m.size[0] * 0.62)), way = goes.f.x[0] < 0 ? -1 : 1; off = [goes.f.p[0] - (goes.v > 0.1 ? way * k * (1.4 * pl.shotT - 0.9) : 0), /^(?:underwater|space)$/.test(goes.m.goes?.on ?? "") ? goes.f.p[1] + goes.m.size[1] * 0.5 - roomAt(0, 900, 30 - goes.f.p[2] * METRE)[1] / METRE : Math.max(0, goes.f.p[1] - (goes.low ?? 0) - 2.6)]; }
   // a board under somebody who glides on a wave is where their feet are (assembly.ts): they are on it, too
   const board = ms.find((n) => n.m.seats[0]?.support === "feet" && n.m.size[2] < 1 && !(block.supports ?? []).some((q) => q.who === n.m.id)); if (board) { const who = Object.keys(world.supports).find((w) => world.supports[w].s.by === "feet" && world.supports[w].s.move === "glide"); if (who) aboard.push({ who, machine: board.m.id, seat: board.m.seats[0].id, at: world.supports[who].at }); }
   const actors = pl.actors.map((a) => {
@@ -95,6 +95,8 @@ export function boarded(t: SceneTimeline, pl0: Play, p20: Phase2, sec: number, d
   });
   return { pl: again({ ...pl, actors, machines: ms, aboard, off } as Machined), p2: p20 };
 }
+/** somebody is on foot in this shot: before they get on, after they got off, or all the time */
+const leftBehind = (pl: Play, block: NonNullable<ReturnType<typeof worldIn>>): boolean => Object.entries(pl.shot.actors ?? {}).some(([who, keys]) => (keys ?? []).some((k) => k.at !== undefined && !/^off/.test(k.at)) && ((l) => !l.length || l.some((s) => s.by !== "seat"))((block.supports ?? []).filter((s) => s.who === who)));
 /** metres a page shows across at the play line */
 const PAGE_W = (W / F) * (30 / METRE);
 /** on a page nothing but distance makes a long or a tall machine whole: it stands as far back as it needs, everything on it with it. A drawn meadow ends at its hedge, so on land it comes down to the row before that; the sea goes on to the horizon */

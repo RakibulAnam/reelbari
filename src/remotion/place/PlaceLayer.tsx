@@ -77,7 +77,7 @@ function filterDefs(uid: string) {
 }
 
 export const PlaceLayer: React.FC<PlaceLayerProps> = ({ plan: plan0, weather, frame, part = "all", style, pan, hour, weatherK, setT, worldT, ownLight = true, uid = "pl", only }) => {
-  const plan = plan0 && weather && /^(rain|storm|fog|snow)$/.test(weather) && artStyle(style ?? "").place ? { ...plan0, mods: { ...plan0.mods, weather: weather as PlacePlan["mods"]["weather"] } } : plan0;
+  const plan = plan0 && weather && /^(rain|storm|fog|snow|overcast)$/.test(weather) && artStyle(style ?? "").place ? { ...plan0, mods: { ...plan0.mods, weather: weather as PlacePlan["mods"]["weather"] } } : plan0;
   if (!plan || !Array.isArray(plan.layers)) return null;
   const art = artStyle(style ?? "plain");
   const id = `${uid}p`;

@@ -158,7 +158,8 @@ export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: Pla
   const id0 = word && !word.drawn ? bareId(word.is, BY_NATURE[word.key]) : told && told.id !== "memory_flashback" && fits(told) && (village || !told.tags.includes("village")) && !(word?.drawn && !told.words.some((w) => w === word.key)) ? told.id : word?.drawn && recipeOf(word.key) ? word.key : m.score >= 4 && fits(m.recipe) && (village || !/village/.test(m.recipe.id)) && !(lane && m.recipe.id === "dhaka_street") ? m.recipe.id : byKind;
   const away = elsewhere(`${place.name} ${place.detail ?? ""} ${said} ${scenes.map((s) => s.line).join(" ")}`, country), where = `${place.name} ${place.detail ?? ""}`, own = told && ANY_IDS.includes(told.id) && id0 === told.id;
   // (its own name tells the place nearer than its kind does; what only happens there does not)
-  const near = away && !own && !word ? NEARER.find(([re, , inside]) => inside === place.indoor && re.test(where))?.[1] ?? (place.kind === "street" && /\bsuburb\w*|\bneighbou?rhood|\bfront (?:yard|lawn|porch)|\bdrive ?way/i.test(said) ? "suburb_street" : undefined) : undefined;
+  // (a station and a gym look alike everywhere, and their own name is surer than "a bare floor under the sky")
+  const sure = /\bgym|\bplatform\b|\bstation\b/i.test(where), near = (away || sure) && !own && (!word || sure) ? NEARER.find(([re, , inside]) => inside === place.indoor && re.test(where))?.[1] ?? (place.kind === "street" && /\bsuburb\w*|\bneighbou?rhood|\bfront (?:yard|lawn|porch)|\bdrive ?way/i.test(said) ? "suburb_street" : undefined) : undefined;
   const placed = near ?? (away ? ELSEWHERE[id0] ?? id0 : ANY_IDS.includes(id0) ? byKind : id0);
   // what the script names there stands there, unless the set has it already or somebody carries it
   const has = [...place.pieces.map((q) => `${q.id} ${q.what}`), ...scenes.map((s) => s.focus ?? "")].join(" "), id = withThings(placed, thingsIn(`${where} ${said}`, has));
@@ -230,7 +231,9 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     const k = (total - over()) / total;
     if (k >= 0.72) { keep = keep.map((x) => (hung(x.b) || !x.b.build ? x : { ...x, b: { ...x.b, build: narrowed(x.b.build, k - 0.01) } })); if (floorOf().every((x) => x.b.build)) break; }
     if (over() > 0 && floorOf().filter(furniture).length === 1 && floorOf().length === 1) { keep = keep.map((x) => (hung(x.b) || !x.b.build ? x : { ...x, b: { ...x.b, build: narrowed(x.b.build, (STAGE_CM - 10) / widthOf(x.b)) } })); break; }
-    if (over() > 0 && floorOf().length > 1) { const drop = spare([...floorOf()]).sort((x, y) => x.b.order.usedBy.length - y.b.order.usedBy.length || widthOf(y.b) - widthOf(x.b))[0]; keep = keep.filter((x) => x !== drop); }
+    // (what a scene uses is made narrower once more and then stands closer: a place without its table is a worse place than a tight one)
+    if (over() > 0 && floorOf().every((x) => x.b.order.usedBy.length)) { if (pass > 1) break; keep = keep.map((x) => (hung(x.b) || !x.b.build ? x : { ...x, b: { ...x.b, build: narrowed(x.b.build, 0.85) } })); continue; }
+    if (over() > 0 && floorOf().length > 1) { const free = floorOf().filter((x) => !x.b.order.usedBy.length), drop = spare(free.length ? free : [...floorOf()]).sort((x, y) => x.b.order.usedBy.length - y.b.order.usedBy.length || widthOf(y.b) - widthOf(x.b))[0]; keep = keep.filter((x) => x !== drop); }
   }
   // an outdoor place composed from a recipe draws its own trees, banana plants and bushes (place/parts/veg.tsx):
   // a box-built stand-in for them would stand in front of the real ones, so greenery that is only decor is left out
@@ -259,6 +262,7 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     if (b.kit) return { id: b.order.id, kind: b.kit, x };
     return { id: b.order.id, kind: "built", build: b.order.id, x };
   });
-  const plan = { place: place.indoor ? "room" : "outdoor", light, wall: surf.wall, floor: surf.floor, backdrop: place.indoor ? "none" : place.backdrop, pieces, recipe: placeRecipe } as SetPlan;
+  const must = floor.filter((k) => k.b.order.usedBy.length).map((k) => k.b.order.id);
+  const plan = { place: place.indoor ? "room" : "outdoor", light, wall: surf.wall, floor: surf.floor, backdrop: place.indoor ? "none" : place.backdrop, pieces, recipe: placeRecipe, ...(must.length ? { must } : {}) } as SetPlan;
   return { plan, builds: keep.flatMap((k) => (k.b.build && !things.has(k.b.order.id) ? [k.b.build] : [])), pieces: keep.map((k) => k.b) };
 }
