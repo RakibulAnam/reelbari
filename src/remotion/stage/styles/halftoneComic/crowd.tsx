@@ -1,6 +1,7 @@
 import React from "react";
 import { EDGE_POSES, skeleton, type Pose } from "../../../crowd/cards";
 import { BODY, type BodyType, type Outfit } from "../../../crowd/pools";
+import { useQuality } from "../../quality";
 import { INK } from "./ink";
 
 /**
@@ -14,10 +15,12 @@ const run = (p: P[]) => `M${p.map((q) => `${f1(q.x)} ${f1(q.y)}`).join("L")}`;
 const limb = (key: string, p: P[], w: number, fill: string) => <g key={key} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={run(p)} stroke={INK} strokeWidth={w + LW * 2} /><path d={run(p)} stroke={fill} strokeWidth={w} /></g>;
 /** the shade's edge breaks into the same dots the cast has: rows that thin out towards the light, `x` where the shade begins, `w` how far they run */
 const dots = (x: number, w: number, y0: number, y1: number) => { let a = "", b = "", c = ""; for (let i = 0, y = y0 + 3; y < y1 - 2; i++, y += 3.6) { const o = i % 2 ? 2.1 : 0; if (x - o - 2 > x - w) a += `M${f1(x - o - 2)} ${f1(y)}h.01`; if (o + 6.2 < w) b += `M${f1(x - o - 6.2)} ${f1(y)}h.01`; if (o + 10.4 < w) c += `M${f1(x - o - 10.4)} ${f1(y)}h.01`; } return <g fill="none" stroke={SH} strokeLinecap="round"><path d={a} strokeWidth={3.5} /><path d={b} strokeWidth={2.5} /><path d={c} strokeWidth={1.6} /></g>; };
-const shape = (key: string, d: string, fill: string, shade?: string, spots?: [number, number, number, number]) => <g key={key}><path d={d} fill={fill} />{shade ? <path d={shade} fill={SH} /> : null}{spots ? dots(...spots) : null}<path d={d} fill="none" stroke={INK} strokeWidth={LW} strokeLinejoin="round" /></g>;
+type Spots = [number, number, number, number];
+const shapeOf = (lite: boolean) => (key: string, d: string, fill: string, shade?: string, spots?: Spots) => <g key={key}><path d={d} fill={fill} />{shade ? <path d={shade} fill={SH} /> : null}{spots && !lite ? dots(...spots) : null}<path d={d} fill="none" stroke={INK} strokeWidth={LW} strokeLinejoin="round" /></g>;
 
 export function Card({ body, outfit: o, pose, frame, back, ghost }: { body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }): React.ReactElement {
-  const s = skeleton(body, pose, frame), H = (BODY[body] ?? BODY.slim).h, w = (BODY[body] ?? BODY.slim).w, r = s.r * 1.36, cx = s.head.x, hy = s.head.y - s.r * 0.15, ny = s.sy + 0.02 * H, out: React.ReactNode[] = [];
+  // (in a small panel, or on a slow phone, a crowd is flat colour and black)
+  const shape = shapeOf(useQuality().lite), s = skeleton(body, pose, frame), H = (BODY[body] ?? BODY.slim).h, w = (BODY[body] ?? BODY.slim).w, r = s.r * 1.36, cx = s.head.x, hy = s.head.y - s.r * 0.15, ny = s.sy + 0.02 * H, out: React.ReactNode[] = [];
   const sw = s.sw * 1.12, hw = s.hw * 1.25, edge = EDGE_POSES.has(pose), dress = o.top === "sari" || o.top === "robe", long = dress || o.bottom === "lungi" || o.bottom === "skirt", tunic = o.top === "panjabi" || o.top === "kameez" || o.top === "frock";
   const skin = ghost ? "#c9f3ff" : "var(--skin)", top = ghost ? "#c9f3ff" : "var(--top)", bot = "var(--bot)", acc = "var(--acc)", grey = o.head === "bald" || body === "elder", hair = grey ? "#d5d8ea" : INK, lw = 0.062 * H * w, aw = 0.05 * H * Math.min(1.15, w), hem = Math.max(s.fL.y, s.fR.y) - 0.045 * H;
   if (o.head === "long" && !ghost) out.push(shape("lh", `M${f1(cx - r)} ${f1(hy)}H${f1(cx + r)}L${f1(cx + r * 1.15)} ${f1(ny + 0.1 * H)}H${f1(cx - r * 1.15)}Z`, hair));

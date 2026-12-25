@@ -6,6 +6,7 @@ import { KIND, LIFE, MIN, SYMBOL, comicWordSpots, wordOf, type MarksProps } from
 import { comicPen, symbolArt } from "../../emote";
 import { GUTTER, INK, PAPER } from "./ink";
 import { Dots } from "./world";
+import { pageNow } from "./page";
 
 /**
  * What the printer lays over the picture: the page's gutter with the panel's black edge, and what happens to them when
@@ -49,14 +50,20 @@ const Sound: React.FC<{ text: string; w: number; seed: number; hot: boolean }> =
 };
 
 /** the paper round the panel. `hit` 0..1 throws it aslant; `open` 0..1 is the panel being laid down */
-function panel(W: number, H: number, seed: number, hit: number, open: number, flash: boolean): React.ReactNode {
+function panel(W: number, H: number, seed: number, hit: number, open: number, flash: boolean, frame: number): React.ReactNode {
+  // a page of several panels has its own edges (page.tsx)
+  if (pageNow(seed, frame)) return null;
   const m = 26 + (1 - open) * 54, s = (q: string, a: number) => (rand(seed, q) - 0.5) * a, tilt = hit * 60 * (rand(seed, "way") < 0.5 ? -1 : 1), L = m, T = m, R = W - m, B = H - m;
   const p = [[L + s("a", 8), T + s("b", 22) + Math.max(0, tilt)], [R + s("c", 8), T + s("d", 22) + Math.max(0, -tilt)], [R + s("e", 8), B + s("f", 22) - Math.max(0, tilt)], [L + s("g", 8), B + s("h", 22) - Math.max(0, -tilt)]].map((q) => q.map(f1).join(" "));
   return <g><path fillRule="evenodd" d={`M-60 -60H${W + 60}V${H + 60}H-60ZM${p.join("L")}Z`} fill={flash ? "#ffe11a" : GUTTER} /><path d={`M${p.join("L")}Z`} fill="none" stroke={INK} strokeWidth={13} strokeLinejoin="miter" /></g>;
 }
 
-export const Marks: React.FC<MarksProps> = ({ contacts, frame, dur, fps = 30, seed, place, lang, quiet, W = 1080, H = 1920, wet, avoid = [] }) => {
+export const Marks: React.FC<MarksProps> = ({ contacts, frame, dur, fps = 30, seed, place: place0, lang, quiet, W = 1080, H = 1920, wet, avoid = [] }) => {
+  // on a page of panels everything happens in the live one, which shows its own cut of the picture
+  const pg = pageNow(seed, frame), place: typeof place0 = (a, d) => { const q = place0(a, d); return q && pg ? { ...q, x: q.x * pg.s + pg.tx, y: q.y * pg.s + pg.ty } : q; };
   const sp = fps / 30, pen = comicPen("flat"), items: React.ReactNode[] = [], under: React.ReactNode[] = [], spot = comicWordSpots(contacts, dur, fps, seed, place, lang, W, H, avoid); let hit = 0, flash = false;
+  // a panel of a fast page lands with its lines still running
+  if (!quiet && pg?.fast && pg.fast.age < 8) under.push(<g key="land"><clipPath id={`hcl${seed}`}><rect x={pg.live[0]} y={pg.live[1]} width={pg.live[2]} height={pg.live[3]} /></clipPath><path clipPath={`url(#hcl${seed})`} d={rush(pg.fast.x, pg.fast.y, W, H, seed + (pg.fast.age >> 1), 0.42 * (1 - pg.fast.age / 9), 46)} fill={INK} /></g>);
   if (!quiet) contacts.forEach((c, i) => {
     const draw = KIND[c.kind]; if (c.walk || !draw || c.strength < (MIN[c.kind] ?? 0)) return;
     const f0 = c.f !== undefined ? c.f : clamp(c.t) * dur, raw = (frame - f0) / sp, age = Math.floor(raw / 2) * 2; if (raw < 0 || raw > 44) return;
@@ -64,7 +71,9 @@ export const Marks: React.FC<MarksProps> = ({ contacts, frame, dur, fps = 30, se
     const k = (0.6 + 0.8 * c.strength) * clamp(at.k, 0.6, 1.8), g = `translate(${f1(at.x)} ${f1(at.y)})`, sd = seed + i * 7;
     if (draw === "impact") {
       if (raw <= 11) items.push(<g key={`c${i}`} transform={g}><Burst k={k} age={age} seed={sd} /></g>);
-      if (c.strength >= 0.45 && raw <= 14) { under.push(<path key={`r${i}`} d={rush(at.x, at.y, W, H, sd + (age >> 1), 0.62 * (1 - raw / 20))} fill={INK} />); hit = Math.max(hit, c.strength * (raw < 2 ? 1 : 1 - (raw - 2) / 14)); flash ||= raw < 5; }
+      // the frame of the blow itself is only ink: black and paper change places, and the blow stays in sight
+      if (c.strength >= 0.55 && raw < 2) under.push(<g key={`i${i}`}><path fillRule="evenodd" d={`M0 0H${W}V${H}H0ZM${f1(at.x - 330)} ${f1(at.y)}a330 330 0 1 0 660 0a330 330 0 1 0 -660 0Z`} fill={INK} /><path d={rush(at.x, at.y, W, H, sd + 3, 0.9, 40)} fill="#ffffff" /></g>);
+      else if (c.strength >= 0.45 && raw <= 14) { under.push(<path key={`r${i}`} d={rush(at.x, at.y, W, H, sd + (age >> 1), 0.62 * (1 - raw / 20))} fill={INK} />); hit = Math.max(hit, c.strength * (raw < 2 ? 1 : 1 - (raw - 2) / 14)); flash ||= raw < 5; }
     }
     if (draw === "dust" && raw <= LIFE.dust) { items.push(<g key={`c${i}`} transform={g}><Puffs k={k} age={age} seed={sd} wet={wet} /></g>); if (c.strength >= 0.6 && raw < 12) hit = Math.max(hit, c.strength * 0.6 * (1 - raw / 12)); }
     if (draw === "speed" && raw <= LIFE.speed) items.push(<g key={`c${i}`} transform={g}><Dash k={k} age={age} dir={c.dir} seed={sd} /></g>);
@@ -74,7 +83,7 @@ export const Marks: React.FC<MarksProps> = ({ contacts, frame, dur, fps = 30, se
       items.push(<g key={`w${i}`} transform={`translate(${f1(s.x)} ${f1(s.y)}) rotate(${f1((rand(seed, `contact.${i}.tilt`) * 2 - 1) * 9 - 3)}) scale(${q.toFixed(3)})`}><Sound text={word.text} w={w} seed={sd} hot={draw !== "dust"} /></g>);
     }
   });
-  return <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>{under}{panel(W, H, seed, hit, clamp(back(frame / sp / 7), 0, 1.1), flash)}{items}</svg>;
+  return <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>{under}{panel(W, H, seed, hit, 1, flash, frame)}{items}</svg>;
 };
 
 /** where the rain hits the ground: small crowns, on the floor of the set and so behind whoever stands on it, never in a panel */

@@ -1,6 +1,7 @@
 import React from "react";
 import type { P2 } from "../../../recipe";
-import { lum, num, parse, type Paint, type ShapeProps } from "../../restyle";
+import { hsl, lum, num, parse, type Paint, type ShapeProps } from "../../restyle";
+import { inksNow } from "./mood";
 import { INK, PAPER, atNight, blend, boxOf, dotsIn, flatten, outside, pen, print, rowsOf, shadeOf, shineOf, strip, swell, type Page } from "./ink";
 
 /**
@@ -55,11 +56,19 @@ export function pathOfShape(tag: string, p: ShapeProps): string | null {
 }
 
 const small = (tag: string, p: ShapeProps) => (tag === "circle" ? num(p.r) < 8 : tag === "ellipse" ? Math.max(num(p.rx), num(p.ry)) < 9 : tag === "rect" ? Math.min(num(p.width), num(p.height)) < 9 : false);
+/** a wall or a floor seen through a lens comes back here in the ink it already has, or a shade of it: it is not mixed twice */
+const isInk = (c: string): boolean => { const q = parse(c); if (!q) return false; const [h, s] = hsl(q), i = inksNow(); return [i.wall, i.floor, i.lid].some((w) => { const [a, b] = hsl(parse(w)!); return Math.abs(((h - a + 540) % 360) - 180) < 13 && s < b + 0.45; }); };
 /** How the plain shapes of a set piece, a prop or a building are inked, by how far away they stand. */
+/** Smoke is drawn as a small cloud of solid paper with one hard shadow: it does not fade, it shrinks, and nothing is seen through it. */
+function puff(cx: number, cy: number, r: number, fill: string, w: number, transform?: string): object[] {
+  const n = 6, turn = (Math.round(cx * 0.05) % 6) * 0.35, at = (i: number, k: number) => { const a = turn + (i / n) * Math.PI * 2; return `${(cx + Math.cos(a) * r * k).toFixed(1)} ${(cy + Math.sin(a) * r * k * 0.86).toFixed(1)}`; }, a = (r * 0.52).toFixed(1);
+  const d = `M${at(0, 0.82)}${Array.from({ length: n }, (_, i) => `A${a} ${a} 0 0 1 ${at(i + 1, 0.82)}`).join("")}Z`, x = cx + r * 0.72, y = cy + r * 0.5;
+  return [{ as: "path", transform, d, fill, stroke: INK, strokeWidth: w * 1.2, strokeLinejoin: "round" }, { as: "path", transform, d: `M${(x - r * 0.1).toFixed(1)} ${(y - r * 0.75).toFixed(1)}Q${x.toFixed(1)} ${y.toFixed(1)} ${(x - r * 1.15).toFixed(1)} ${(y + r * 0.12).toFixed(1)}Q${(x - r * 0.35).toFixed(1)} ${(y - r * 0.12).toFixed(1)} ${(x - r * 0.1).toFixed(1)} ${(y - r * 0.75).toFixed(1)}Z`, fill: shadeOf(fill), stroke: "none" }];
+}
 export function inked(depth: "far" | "mid" | "near", o: { night?: boolean; black?: boolean; /** another way to mix a colour */ mix?: (c: string) => string; /** what a window's glass is filled with */ sky?: string } = {}): Paint {
   const base = depth === "far" ? 2.4 : depth === "mid" ? 3.4 : 4.4, plain = memoStroke();
   return (tag, p, ctx) => {
-    const night = o.night ?? ctx.dark, sw = num(p.strokeWidth), had = !!p.stroke && p.stroke !== "none" && sw !== 0, rgb = parse(p.fill), op = num(p.opacity, 1), tone = (c: unknown) => (o.black ? INK : night ? lampOr(String(c)) : (o.mix ?? print)(String(c)));
+    const night = o.night ?? ctx.dark, sw = num(p.strokeWidth), had = !!p.stroke && p.stroke !== "none" && sw !== 0, rgb = parse(p.fill), op = num(p.opacity, 1), tone = (c: unknown) => (o.black ? INK : night ? lampOr(String(c)) : (o.mix ?? (isInk(String(c)) ? String : print))(String(c)));
     if (tag === "image") return p;
     if (tag === "text") return { ...p, fill: o.black ? PAPER : rgb && lum(rgb) > 0.4 ? print(String(p.fill)) : INK, stroke: undefined };
     if (op < 0.5 && !had) return null;
@@ -75,8 +84,12 @@ export function inked(depth: "far" | "mid" | "near", o: { night?: boolean; black
     const keepT = { as: "path", transform: p.transform, clipPath: p.clipPath, ...(op < 1 ? { opacity: Math.max(0.8, op) } : {}) }, big = tag === "rect" && num(p.width) >= 700 && num(p.height) >= 300;
     if (big || url) return { ...keepT, d, fill: tone(fill), stroke: big ? "none" : INK, strokeWidth: w * 1.3 };
     if (small(tag, p)) return { ...keepT, d, fill: lum(rgb!) < 0.2 ? INK : tone(fill), ...(had ? { stroke: INK, strokeWidth: w * 0.75 } : { stroke: "none" }) };
-    if (!had) return { ...keepT, d, fill: tone(fill), stroke: "none", ...(p.fillRule ? { fillRule: p.fillRule } : {}) };
-    return passes(d, fill, { w, unit, night, gap: depth === "far" ? 9 : 11 }).map(({ key: _, ...q }) => ({ ...keepT, ...q })) as unknown as ShapeProps[];
+    const rx = num(p.rx) || num(p.r), ry = num(p.ry) || num(p.r);
+    if (!had && ry > 14 && rx < ry * 1.3 && p.opacity !== undefined && (tag === "circle" || tag === "ellipse")) return puff(num(p.cx), num(p.cy), ry * 0.72 * Math.sqrt(Math.max(0.15, op)), tone(fill), w, keepT.transform as string | undefined) as unknown as ShapeProps[];
+    if (!had) return { ...keepT, d, fill: tone(fill), ...(tag === "circle" && num(p.r) > 24 || tag === "ellipse" && num(p.ry) > 24 ? /* a puff of smoke is a shape with an edge */ { stroke: INK, strokeWidth: w } : { stroke: "none" }), ...(p.fillRule ? { fillRule: p.fillRule } : {}) };
+    // far things fade into the paper of the page: they are never louder than whoever stands in front
+    const own = !night && !o.mix && isInk(fill), faded = depth === "far" && !night && !own;
+    return passes(d, faded ? blend(print(fill), inksNow().far, 0.55) : fill, { w, unit, night, raw: faded || own, gap: depth === "far" ? 9 : 11 }).map(({ key: _, ...q }) => ({ ...keepT, ...q })) as unknown as ShapeProps[];
   };
 }
 /** lines that are only lines: dark ones are ink, coloured ones keep their colour, a thick one gets an edge by its dark side only */

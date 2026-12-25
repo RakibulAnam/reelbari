@@ -24,16 +24,17 @@ export const print = (c: string | undefined): string => keep(`p${c}`, () => {
   const [h, s, l] = hsl(rgb), y = lum(rgb);
   if (y < 0.13) return INK;
   if (s < 0.14) return y > 0.88 ? PAPER : y > 0.7 ? "#dcdff0" : y > 0.45 ? "#a5abd0" : y > 0.25 ? "#5d6096" : "#35305e";
-  const q = parse(fromHsl(h, Math.min(1, s * 1.3 + 0.12), l > 0.86 ? l - 0.05 : l < 0.3 ? l + 0.04 : l))!;
+  /* (a screaming green would be the loudest thing on every page with a tree or a roof on it) */ const leaf = h > 75 && h < 165;
+  const q = parse(fromHsl(h, leaf ? Math.min(0.42, s * 0.8) : Math.min(1, s * 1.3 + 0.12), l > 0.86 ? l - 0.05 : l < 0.3 ? l + 0.04 : l))!;
   return hex(q.map((v) => 255 - Math.round((255 - v) / 51) * 51 + (v > 230 ? 0 : 5)) as RGB);
 });
-/** skin and fur keep their own colour, only warmer and fuller */
-export const flesh = (c: string): string => keep(`f${c}`, () => { const rgb = parse(c); if (!rgb) return "#d9915f"; const [h, s, l] = hsl(rgb); if (lum(rgb) < 0.11) return "#2b2140"; return s < 0.12 ? print(c) : fromHsl(h, Math.min(0.95, s * 1.25 + 0.06), Math.min(0.86, l * 1.02)); });
+/** Skin and fur keep their own colour, only warmer and fuller. The deepest skins are printed with light in them, each still darker than the next: every line of a face is black ink, and must be read on all of them. */
+export const flesh = (c: string): string => keep(`f${c}`, () => { const rgb = parse(c); if (!rgb) return "#d9915f"; const [h, s, l0] = hsl(rgb), y = lum(rgb), l = y < 0.4 && y > 0.02 && h > 8 && h < 40 && s > 0.2 ? l0 * ((0.21 + 0.47 * y) / y) : l0; if (y < 0.11 && l === l0) return "#2b2140"; return s < 0.12 ? print(c) : fromHsl(h, Math.min(0.95, s * 1.25 + 0.06), Math.min(0.86, l * 1.02)); });
 /** the same colour in shadow: darker and turned towards violet */
 export const shadeOf = (c: string): string => keep(`s${c}`, () => { const rgb = parse(c); if (!rgb) return "#8a7fae"; const y = lum(rgb); if (y < 0.13) return "#05030a"; if (y > 0.88) return "#a9b0dd"; return hex([rgb[0] * 0.66, rgb[1] * 0.5, rgb[2] * 0.68 + 14] as RGB); });
 /** the light on something black */
 export const shineOf = (c: string): string => keep(`h${c}`, () => { const rgb = parse(c); if (!rgb) return "#4f63c8"; const [h, s] = hsl(rgb); return s > 0.3 && lum(rgb) > 0.06 ? fromHsl(h, Math.min(0.8, s + 0.1), 0.42) : "#4a5cc4"; });
-const NIGHT: [number, string][] = [[0, "#150e2e"], [0.25, "#2c1c5e"], [0.5, "#4a349a"], [0.75, "#6d62cf"], [1, "#a9b4f2"]];
+const NIGHT: [number, string][] = [[0, "#0b0818"], [0.25, "#1b1340"], [0.5, "#35297a"], [0.75, "#5d59bc"], [1, "#b4c0f4"]];
 /** a colour of the place after dark: violet by how light it is; what shines (a lit window, a lamp) stays yellow */
 export const atNight = (c: string): string => keep(`n${c}`, () => {
   const rgb = parse(c); if (!rgb) return NIGHT[2][1]; const [h, s, l] = hsl(rgb), y = lum(rgb);

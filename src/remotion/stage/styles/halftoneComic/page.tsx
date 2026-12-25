@@ -1,83 +1,101 @@
 import React from "react";
 import type { ShotFrame } from "../../shotframe";
 import type { ActorNow } from "../../play";
-import { headOf } from "../../play";
 import type { FaceBox } from "../../screenfit";
 import type { StylePage } from "../common";
 import { GUTTER, INK } from "./ink";
+import { setInks } from "./mood";
 import { Dots } from "./world";
+import { FULL, LAYS, boxesAt, type Box, type Lay } from "./panels";
 
 /**
- * The page inside the page: when the director cuts to two people's faces, the frame splits into slanted panels with a
- * cream gutter, one face in each on one loud flat colour; when he goes close on somebody who feels something, the place
- * falls away behind them. Only for moments that are all face: nobody walks, gives, holds or drops anything in them.
+ * The comic's own way of telling (shot.own.halftoneComic): a scene is a page that fills up. A picture that is over does
+ * not go away: it stands still on its last drawing and makes room, and the next one is laid down beside it, larger. What
+ * is shown in a panel is the stage's own picture of that moment, cut to the people in it. Pure: everything comes from the frame.
  */
-const W = 1080, H = 1920, f1 = (v: number) => v.toFixed(1), clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-type Paper = { base: string; ray?: string; dot: string; rush?: boolean };
-const DAY: Record<string, Paper> = {
-  angry: { base: "#ffd21a", ray: "#ff8a1a", dot: "#e4002b" }, stern: { base: "#ffb01a", dot: "#d6241f" }, shock: { base: "#ffe11a", dot: "#ff8a1a", rush: true }, sad: { base: "#4f9be8", dot: "#1b4fae" }, nervous: { base: "#b59bf0", dot: "#5a35b8" },
-  happy: { base: "#35c9c0", ray: "#7fe6d6", dot: "#0c8f96" }, neutral: { base: "#35c3bd", dot: "#0f8f96" }, sleepy: { base: "#8d9be0", dot: "#4650a8" }, deadpan: { base: "#a5abd0", dot: "#5d6096" },
-};
-const NIGHT: Record<string, Paper> = {
-  angry: { base: "#d8203a", ray: "#ff5a2a", dot: "#5c0a35" }, stern: { base: "#b52a5a", dot: "#4a0d3a" }, shock: { base: "#ffc21a", dot: "#d6401f", rush: true }, sad: { base: "#4a3fb0", dot: "#1f1460" }, nervous: { base: "#7a4fd0", dot: "#2c1468" },
-  happy: { base: "#1f8fa8", ray: "#35b8b8", dot: "#123a7a" }, neutral: { base: "#5631ab", dot: "#1f0f4c" }, sleepy: { base: "#3f3c84", dot: "#191440" }, deadpan: { base: "#4a4890", dot: "#1f1c50" },
-};
-const paperOf = (mood: string, dark: boolean): Paper => (dark ? NIGHT : DAY)[mood] ?? (dark ? NIGHT : DAY).neutral;
-
-type Panel = { who: string; view: { s: number; tx: number; ty: number }; poly: [number, number][]; mood: string; paper: Paper };
-const kept = new Map<string, React.ReactNode>();
-/** one flat colour: rays or black wedges run to the face, dots gather towards the edges and leave the face clear */
-function backOf(p: Panel, at: { x: number; y: number; r: number }): React.ReactNode {
-  const x = Math.round(at.x / 40) * 40, y = Math.round(at.y / 40) * 40, y0 = Math.min(...p.poly.map((q) => q[1])), y1 = Math.max(...p.poly.map((q) => q[1])), key = `${p.paper.base}|${p.paper.dot}|${x}|${y}|${Math.round(y0)}|${Math.round(y1)}`, had = kept.get(key); if (had) return had;
-  let rays = ""; if (p.paper.ray || p.paper.rush) for (let i = 0, n = p.paper.rush ? 44 : 14; i < n; i++) { const a = ((i + 0.1) / n) * Math.PI * 2, b = a + (Math.PI / n) * (p.paper.rush ? 0.5 + ((i * 7) % 5) * 0.16 : 1), r0 = p.paper.rush ? at.r * (1.9 + ((i * 13) % 7) * 0.14) : 0, m = (a + b) / 2; rays += `M${f1(x + Math.cos(m) * r0)} ${f1(y + Math.sin(m) * r0)}L${f1(x + Math.cos(a) * 2300)} ${f1(y + Math.sin(a) * 2300)}L${f1(x + Math.cos(b) * 2300)} ${f1(y + Math.sin(b) * 2300)}Z`; }
-  const node = <g><rect x={-20} y={y0 - 20} width={W + 40} height={y1 - y0 + 40} fill={p.paper.base} />{rays ? <path d={rays} fill={p.paper.rush ? INK : p.paper.ray} /> : null}<Dots box={{ x0: -20, y0: y0 - 20, x1: W + 20, y1: y1 + 20 }} gap={26} color={p.paper.dot} tone={(u, v) => clamp((Math.hypot(u - x, (v - y) * 0.92) - at.r * 1.35) / (at.r * 4.2)) * 0.98} /></g>;
-  if (kept.size > 30) kept.clear(); kept.set(key, node); return node;
+const W = 1080, H = 1920, f1 = (v: number) => v.toFixed(1), clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a: number, b: number, u: number) => a + (b - a) * u;
+/** a panel lands hard: it is there after six frames and gives a little */
+const land = (u: number) => { const x = clamp(u); return 1 - (1 - x) ** 3; };
+/** a panel that hangs by one corner: it falls, swings and stays crooked */
+const swing = (f: number) => 9 * (1 - Math.exp(-f / 7) * Math.cos(f / 3.2));
+type OwnPanel = { t: number; gutter: number; slant: number; out?: 1 };
+export type OwnPage = { id: string; t: number; d: number; lay: Lay; from: "left" | "right" | "below"; gap: "paper" | "black"; panels: OwnPanel[]; wrong?: 1; inks?: string };
+export type Own = { pages: OwnPage[] };
+const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+export function readOwn(v: unknown): Own | null {
+  const l = (v as Own | null)?.pages; if (!Array.isArray(l)) return null;
+  const pages = l.filter((p) => p && num(p.t) && num(p.d) && LAYS.includes(p.lay) && Array.isArray(p.panels) && p.panels.length > 0 && p.panels.every((q) => q && num(q.t))); return pages.length ? { pages } : null;
 }
 
-/** the camera key that holds now, and when the next one takes over (share of the shot) */
-function keyNow(sf: ShotFrame): { t: number; end: number; size: string; on?: string; cut: boolean } | null {
-  const cam = sf.pl.shot.cam ?? [], i = cam.findIndex((k, n) => k.t <= sf.pl.shotT && (cam[n + 1]?.t ?? 1.01) > sf.pl.shotT); if (i < 0) return null;
-  const k = cam[i]; return { t: k.t, end: Math.min(1, cam[i + 1]?.t ?? 1), size: String(k.size), on: k.on, cut: i === 0 || !!k.cut };
+type Pt = [number, number];
+type Panel = { key: string; frame: number; box: Box; poly: Pt[]; live: boolean; s: number; tx: number; ty: number };
+/** what the ink over the picture (over.tsx) needs to know of the page it lies on */
+export type PageNow = { live: Box; broke: boolean; /** from the stage's picture to the live panel */ s: number; tx: number; ty: number; /** a fast page: frames since the live panel landed, and whom it is about */ fast?: { age: number; x: number; y: number } };
+const pages = new Map<string, PageNow>(), pageKey = (seed: number, frame: number) => `${seed}|${Math.round(frame)}`;
+export const pageNow = (seed: number, frame: number): PageNow | undefined => pages.get(pageKey(seed, frame));
+export const lineOf = (p: Pt[]) => `M${p.map((q) => q.map(f1).join(" ")).join("L")}Z`;
+
+/** a box with its inner edges cut aslant; the page's own edge stays straight */
+function polyOf([x, y, w, h]: Box, sl: number, free: boolean): Pt[] {
+  const top = free || y > FULL[1] + 2 ? sl : 0, low = free || y + h < FULL[1] + FULL[3] - 2 ? sl : 0, u = (q: number) => (q - W / 2) / W;
+  return [[x, y - top * u(x)], [x + w, y - top * u(x + w)], [x + w, y + h - low * u(x + w)], [x, y + h - low * u(x)]].map(([a, b]) => [a, b] as Pt);
 }
-/** in a panel an arm that only points out of it hangs down: a face, not a limb across the page (a finger held up, a hand at the head stay) */
-const calm = (a: ActorNow): ActorNow => { const out = ([u, l]: [number, number]) => u > 28 && l < 118; if (a.held) return a.pose.armN[1] > 118 ? { ...a, pose: { ...a.pose, armN: [12, 84] } } : a; /* (what is in the hand is not pressed on the eyes) */ return (a.pose.finger ?? 0) > 0.55 ? a : { ...a, pose: { ...a.pose, armN: out(a.pose.armN) ? [9, 18] : a.pose.armN, armF: out(a.pose.armF) ? [6, 14] : a.pose.armF } }; };
-/** the panels of this frame, or null for the plain picture */
-export const pageOf: StylePage["at"] = (sf, dur, fps) => {
-  const { pl, p2 } = sf, shot = pl.shot, k = keyNow(sf); if (!k || !k.cut || !/^(two|medium|close)$/.test(k.size) || (k.end - k.t) * dur < fps * 0.9) return null;
-  if (p2.travel || sf.board || p2.regions.length || shot.binds?.length || shot.routine || shot.combat || shot.title || pl.blackout > 0 || pl.shades || pl.glass.size || pl.dip > 0) return null;
-  const busy = (t: number, d = 0) => t + d > k.t - 0.02 && t < k.end;
-  if (shot.actions?.some((a) => busy(a.t, 0.25)) || shot.steps?.some((s) => busy(s.t, s.d)) || (shot as { vfx?: { t: number; d?: number }[] }).vfx?.some((v) => busy(v.t, v.d ?? 0.2))) return null;
-  const good = (a: ActorNow | undefined): a is ActorNow => !!a?.at && !a.ride && !a.lift && !a.clip && !a.thingPx && !a.spot.startsWith("off") && Math.abs(a.pose.lean) < 45 && !(shot.actors?.[a.who] ?? []).some((q) => q.at !== undefined && q.by !== "cut" && busy(q.t, 0.12));
-  const lead = pl.actors.find((a) => a.who === (k.on ?? pl.speaker?.who)) ?? pl.speaker ?? undefined; if (!good(lead)) return null;
-  const others = pl.actors.filter((a) => a !== lead && good(a)).sort((a, b) => (b.mood !== "neutral" ? 1 : 0) - (a.mood !== "neutral" ? 1 : 0) || Math.abs(a.x - lead.x) - Math.abs(b.x - lead.x));
-  // one face: only when it feels something and says so; two or three: when the director frames them together
-  // somebody listens while another speaks: both faces, the one who speaks first
-  const voice = pl.speaker && pl.speaker.who !== lead.who ? pl.actors.find((a) => a.who === pl.speaker!.who) : undefined, heard = k.size !== "two" && good(voice) ? voice : undefined;
-  const many = k.size === "two" || !!heard, cast = heard ? [heard, lead] : many ? [lead, ...others].slice(0, others.length > 1 ? 3 : 2) : [lead]; if (many ? cast.length < 2 : lead.mood === "neutral" || !!voice) return null;
-  // whoever speaks is on the page, or the words would seem to be somebody else's
-  if (pl.speaker && !cast.some((a) => a.who === pl.speaker!.who)) return null;
-  const dark = pl.dark, age = (pl.shotT - k.t) * dur, slant = lead.face > 0 ? -1 : 1, g = 15, n = cast.length;
-  // where the gutters run: the speaker's panel is the tall one, so there is room over the head for what is said
-  const cuts = n === 1 ? [] : n === 2 ? [1010] : pl.speaker ? [800, 1350] : [980, 1440], tilt = n === 3 ? 60 : 86;
-  const faces: FaceBox[] = [], panels = cast.map((a, i): Panel & { a: ActorNow; at: { x: number; y: number; r: number } } => {
-    const top = i ? cuts[i - 1] : 0, low = cuts[i] ?? H, st = (i % 2 ? -1 : 1) * slant * tilt, sp = ((i - 1) % 2 ? -1 : 1) * slant * tilt;
-    const poly: [number, number][] = [[-20, i ? top + g - sp : -20], [W + 20, i ? top + g + sp : -20], [W + 20, cuts[i] ? low - g + st : H + 20], [-20, cuts[i] ? low - g - st : H + 20]];
-    const h = headOf(a), r0 = a.at!.r, /* a finger or a hand held up over the head keeps its room under the panel's edge */ over = Math.max(0, (h.y - (a.y + Math.min(a.at!.hand.y, a.at!.handF.y))) / r0) + ((a.pose.finger ?? 0) > 0.55 ? 1.1 : 0.4), say = pl.speaker ? pl.speaker.who === a.who : !i, tall = low - top, /* what was spilled on the chest is what the quarrel is about: it stays in the panel */ soiled = n < 3 && !!a.worn?.some((w) => w.kind === "stain"), r1 = soiled ? 146 : n === 1 ? 205 : Math.min(i ? 176 : 170, tall * (n === 3 ? 0.235 : 0.2)), r = over > 1.6 && n > 1 ? Math.min(r1, (tall - 110) / (over + 1.75)) : r1, s = r / r0;
-    // a slow push keeps the held picture alive
-    const push = 1 + 0.035 * clamp(age / 90), cx = n === 1 ? W / 2 - a.face * 40 : W / 2 + (i % 2 ? 1 : -1) * slant * -120, cy = n === 1 ? (soiled ? 820 : 900) : over > 1.6 ? low - r * 1.75 : i ? top + tall * (n === 3 ? 0.44 : 0.4) : say ? low - r * (soiled ? 3.3 : 1.75) : top + tall * 0.55, S = s * push;
-    const slide = n > 1 && i ? (1 - clamp((age - (i - 1) * 3 + 1) / 6)) ** 2 * (i % 2 ? 1 : -1) * W : 0, tx = cx - h.x * S + slide, ty = cy - h.y * S, at = { x: cx + slide, y: cy, r: r * push };
-    faces.push({ who: a.who, x: at.x, y: at.y, r: at.r });
-    return { a, who: a.who, view: { s: S, tx, ty }, poly: poly.map(([x, y]) => [x + slide, y]), mood: a.mood, paper: paperOf(a.mood, dark), at };
+type Look = { faces: FaceBox[]; lead?: string; talk?: boolean };
+/** the part of a picture a panel shows: whoever it is about, with their hands while they act, small ones closer. The same for the whole life of the panel */
+function cropOf(l: Look[], [x, y, w, h]: Box, live: boolean, out: boolean): { s: number; tx: number; ty: number } {
+  const seen = l.flatMap((q) => q.faces.filter((f) => f.r > 14 && f.x > -f.r * 0.3 && f.x < W + f.r * 0.3 && f.y > 0 && f.y < H).map((f) => ({ ...f, lead: q.lead === f.who }))), whole = w / W;
+  if (!seen.length) { const s = Math.max(whole, live ? 0.8 : h / 1500); return { s, tx: x + w / 2 - (W / 2) * s, ty: y + h / 2 - 960 * s }; }
+  const big = Math.max(...seen.map((f) => f.r)), lead = seen.filter((f) => f.lead), main = lead.length ? lead : seen.filter((f) => f.r > big * 0.72), all = live ? seen.filter((f) => f.r > big * 0.45) : main;
+  const x0 = Math.min(...all.map((f) => f.x - f.r * 1.7)), x1 = Math.max(...all.map((f) => f.x + f.r * 1.7)), y0 = Math.min(...all.map((f) => f.y - f.r * 1.6)), small = !live && big < 74, /* what was a wide picture stays one: a page of faces only says nothing */ y1 = Math.max(...all.map((f) => f.y + f.r * (live ? 9 : small ? 7 : 2.6))), r = Math.max(...main.map((f) => f.r));
+  let s = live ? clamp(Math.min(w / (x1 - x0), (h * 0.86) / (Math.min(1900, y1) - y0)), Math.max(0.74, whole, h / H), 1.12) : clamp(Math.min((h * (small ? 0.15 : 0.27)) / r, w / (x1 - x0), (h * 0.94) / (y1 - y0)), Math.max(whole, h / H), 1.9);
+  if (live && w > 1000 && h > 1700) s = 1;
+  if (s === 1 && w > 1000 && h > 1700) return { s: 1, tx: 0, ty: 0 };
+  // no farther aside than the set is drawn
+  const bleed = 10, vw = w / s, vh = h / s, cx = clamp((x0 + x1) / 2, vw / 2 - bleed, W + bleed - vw / 2), head = out ? -64 / s : live ? (l.some((q) => q.talk) ? Math.min(h * 0.32, 430) : Math.min(h * 0.24, 300)) / s : Math.max(0.03 * vh, (vh - (y1 - y0)) / 2), top = clamp(y0 - head, -bleed, Math.max(-bleed, H - vh));
+  return { s, tx: x + w / 2 - cx * s, ty: y - top * s };
+}
+
+type Kit = { look: (f: number) => ShotFrame; frame: number; dur: number; seed: number };
+const looks = new WeakMap<object, Map<string, Look[]>>();
+function looksOf(shot: object, k: Kit, a: number, b: number): Look[] {
+  let m = looks.get(shot); if (!m) looks.set(shot, (m = new Map())); const key = `${a}|${b}|${k.dur}`, had = m.get(key); if (had) return had;
+  const l = [0.06, 0.5, 0.96].map((u): Look => { const q = k.look(Math.round(mix(a, b, u))); return { faces: q.faces, lead: q.pl.speaker?.who, talk: !!q.pl.speaker }; }); m.set(key, l); return l;
+}
+function build(sf: ShotFrame, p: OwnPage, k: Kit): { panels: Panel[]; live: Panel; out: boolean } | null {
+  const at = p.panels.map((q) => Math.max(0, Math.ceil(q.t * k.dur - 1e-6))), end = Math.min(k.dur, Math.round((p.t + p.d) * k.dur)), i = at.findLastIndex((f) => f <= k.frame); if (i < 0 || (i === 0 && p.lay !== "below")) return null;
+  const n = p.panels.length, g = (j: number) => p.panels[Math.max(1, j)]?.gutter ?? 24, now = boxesAt(p.lay, n, i, g(i)), was = i ? boxesAt(p.lay, n, i - 1, g(i - 1)) : now, u = i ? land((k.frame - at[i] + 1) / 6) : 1, /* (a caption stands over the head, just where they would break out: only somebody who speaks does) */ outs = (j: number) => !!p.panels[j].out && !sf.pl.shot.weather && looksOf(sf.pl.shot, k, at[j], (at[j + 1] ?? end) - 1).every((q) => q.talk), out = outs(i) && k.frame - at[i] > 3;
+  const panels = now.flatMap((box, j): Panel[] => {
+    const from = was[j] ?? (p.from === "below" ? [box?.[0] ?? 0, H + 40, box?.[2] ?? W, box?.[3] ?? 400] : [(p.from === "left" ? -1 : 1) * (W + 60) + (box?.[0] ?? 0), box?.[1] ?? 0, box?.[2] ?? W, box?.[3] ?? 400]) as Box, live = j === i;
+    if (!box) return [];
+    const b = (live ? from : (was[j] ?? box)).map((v, q) => mix(v, box[q], u)) as Box, stop = (at[j + 1] ?? end) - 1, l = looksOf(sf.pl.shot, k, at[j], stop), c1 = cropOf(l, box, live, live && outs(j));
+    // (a panel that shrinks keeps its people in the middle all the way)
+    const c0 = live || !was[j] ? { ...c1, tx: c1.tx + b[0] - box[0], ty: c1.ty + b[1] - box[1] } : cropOf(l, was[j]!, j === i - 1, false), c = live || !was[j] ? c0 : { s: mix(c0.s, c1.s, u), tx: mix(c0.tx, c1.tx, u), ty: mix(c0.ty, c1.ty, u) };
+    return [{ key: `p${j}`, frame: live ? k.frame : Math.max(at[j], stop - 1), box: b, poly: polyOf(b, p.panels[j].slant, p.lay === "inset" || p.lay === "corner" ? j !== (p.lay === "corner" ? i : 0) : false), live, ...c }];
   });
-  // two of one colour side by side would run together
-  panels.forEach((p, i) => { if (i && p.paper.base === panels[i - 1].paper.base) p.paper = paperOf(p.mood === "neutral" || p.mood === "happy" ? "nervous" : "neutral", dark); });
-  const line = (p: Panel) => `M${p.poly.map((q) => q.map(f1).join(" ")).join("L")}Z`;
+  // whoever is laid over the others comes last
+  if (p.lay === "corner") panels.sort((a, b) => Number(b.live) - Number(a.live));
+  const live = panels.find((q) => q.live); return live ? { panels, live, out } : null;
+}
+
+export const pageOf: StylePage["at"] = (sf, dur, _fps, more) => {
+  const own = more?.own as Own | null | undefined, look = (more as { look?: (frame: number) => typeof sf } | undefined)?.look; setInks(own?.pages[0]?.inks); if (!own || !look || sf.pl.blackout > 0) return null;
+  const frame = Math.round(sf.pl.shotT * dur), p = own.pages.findLast((q) => q.t * dur <= frame + 1e-6) ?? own.pages[0], seed = sf.pl.seed, made = build(sf, p, { look, frame, dur, seed }); if (!made) { pages.delete(pageKey(seed, frame)); return null; }
+  const { panels, live, out } = made, put = (f: FaceBox, q: Panel): FaceBox => ({ ...f, x: f.x * q.s + q.tx, y: f.y * q.s + q.ty, r: f.r * q.s }), inside = (f: FaceBox, [x, y, w, h]: Box) => f.x > x - f.r * 0.3 && f.x < x + w + f.r * 0.3 && f.y > y - f.r * 1.2 && f.y < y + h;
+  const mine = sf.faces.map((f) => put(f, live)).filter((f) => inside(f, live.box)), faces = [...mine, ...panels.filter((q) => !q.live).flatMap((q) => look(q.frame).faces.map((f) => put(f, q)).filter((f) => f.r > 12 && inside(f, q.box)).map((f) => ({ ...f, who: `~${q.key}${f.who}` })))];
+  const nth = p.panels.findLastIndex((q) => q.t * dur <= frame + 1e-6), hang = p.wrong && nth === p.panels.length - 1 && nth > 1 ? frame - Math.ceil(p.panels[nth].t * dur) - 12 : -1, gap = p.gap === "black" ? INK : GUTTER, hero = out ? sf.pl.actors.filter((a) => mine.some((f) => f.who === a.who)).sort((a, b) => Math.max(...mine.filter((f) => f.who === b.who).map((f) => f.r)) - Math.max(...mine.filter((f) => f.who === a.who).map((f) => f.r)))[0] : undefined, head = hero && mine.find((f) => f.who === hero.who), broke = !!hero && !!head && head.r > 46 && head.y - head.r * 1.5 < live.box[1];
+  if (pages.size > 90) pages.clear(); pages.set(pageKey(seed, frame), { live: live.box, broke, s: live.s, tx: live.tx, ty: live.ty, ...(p.inks === "hot" && mine[0] ? { fast: { age: frame - Math.ceil(p.panels[Math.max(0, nth)].t * dur - 1e-6), x: mine[0].x, y: mine[0].y } } : {}) });
   return {
-    faces, crown: faces[0].y - faces[0].r * 1.3,
-    draw: (one, uid) => <g><rect width={W} height={H} fill={GUTTER} />{panels.map((p, i) => <g key={p.who}>
-      <clipPath id={`${uid}pp${i}`}><path d={line(p)} /></clipPath>
-      <g clipPath={`url(#${uid}pp${i})`}><g transform={`translate(${f1(p.at.x - faces[i].x)} 0)`}>{backOf(p, { ...p.at, r: Math.round(p.at.r / 20) * 20 })}</g><g transform={`translate(${p.view.tx.toFixed(2)} ${p.view.ty.toFixed(2)}) scale(${p.view.s.toFixed(4)})`}>{one(calm(p.a), p.view.s)}</g></g>
-      {panels.length > 1 ? <path d={line(p)} fill="none" stroke={INK} strokeWidth={11} strokeLinejoin="miter" /> : null}
-    </g>)}</g>,
+    faces, ...(mine.length ? { crown: Math.max(live.box[1] + 250, Math.min(...mine.map((f) => f.y - f.r * 1.5))) } : {}), pics: true,
+    draw: (one: (a: ActorNow, zoom: number) => React.ReactNode, uid: string, pic?: (frame: number, key: string, small?: boolean) => React.ReactNode) => !pic ? null : <g>
+      <rect width={W} height={H} fill={gap} />
+      {/* the end: the last panel comes apart into dots on the white of the page */}
+      {p.lay === "below" && live.box[1] + live.box[3] < 1800 ? <Dots box={{ x0: 40, y0: live.box[1] + live.box[3] + 20, x1: W - 40, y1: H - 30 }} gap={30} color={INK} tone={(_, y) => 0.8 * (1 - (y - live.box[1] - live.box[3]) / (H - 40 - live.box[1] - live.box[3])) ** 1.4} /> : null}
+      {panels.map((q) => <g key={q.key} transform={hang > 0 && q.key === "p1" ? `rotate(${swing(hang).toFixed(2)} ${f1(q.box[0] + 20)} ${f1(q.box[1] + 14)})` : undefined}>
+        <clipPath id={`${uid}cp${q.key}`}><path d={lineOf(q.poly)} /></clipPath>
+        <g clipPath={`url(#${uid}cp${q.key})`}><g transform={`translate(${q.tx.toFixed(2)} ${q.ty.toFixed(2)}) scale(${q.s.toFixed(4)})`}>{pic(q.frame, q.key, !q.live)}</g></g>
+        <path d={lineOf(q.poly)} fill="none" stroke={gap === INK ? GUTTER : INK} strokeWidth={q.live ? 12 : 9} strokeLinejoin="miter" />
+      </g>)}
+      {broke ? <g><clipPath id={`${uid}cpo`}><rect x={0} y={live.box[1] - 150} width={W} height={150 + 30} /></clipPath><g clipPath={`url(#${uid}cpo)`}><g transform={`translate(${live.tx.toFixed(2)} ${live.ty.toFixed(2)}) scale(${live.s.toFixed(4)})`}>{one(hero!, live.s)}</g></g></g> : null}
+    </g>,
   };
 };

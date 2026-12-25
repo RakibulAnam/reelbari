@@ -7,6 +7,7 @@ import type { PlaceLight } from "../../../place/light";
 import { partOf, type Ctx } from "../../../place/parts";
 import type { PartUse } from "../../../place/types";
 import { INK, PAPER, atNight, blend, field, pen, print, shadeOf, type Box } from "./ink";
+import { inkId, inksNow } from "./mood";
 import { Shape, inked, passes } from "./solid";
 
 /**
@@ -29,7 +30,7 @@ const skyHour = (L: PlaceLight): Hour => { const h = hourOf(L); return (h === "l
 const SKY: Record<Hour, { base: string; ray: string | null; dot: string; low?: string }> = {
   dawn: { base: "#ffeeb0", ray: "#fff8dc", dot: "#6fc3e8" },
   day: { base: "#8fe3f5", ray: "#c4f3f2", dot: "#1b9ede" }, low: { base: "#ffd23f", ray: "#ff8a3d", dot: "#e02a42" }, dusk: { base: "#ff6a52", ray: "#ff8a4d", dot: "#6a1f86" },
-  night: { base: "#5631ab", ray: null, dot: "#1f0f4c", low: "#8a4fd0" }, grey: { base: "#b4c0dc", ray: null, dot: "#5468a0" }, greynight: { base: "#3f3c84", ray: null, dot: "#191440" },
+  night: { base: "#35247e", ray: null, dot: "#0d0828", low: "#7a48c0" }, grey: { base: "#b4c0dc", ray: null, dot: "#5468a0" }, greynight: { base: "#2f2d68", ray: null, dot: "#0f0c2a" },
 };
 const skies = new Map<string, React.ReactNode>();
 export function sky(hour: Hour, sx: number, sy: number): React.ReactNode {
@@ -87,7 +88,7 @@ function boards(h: number, across: boolean, n: number, seed: number, stagger: bo
 }
 const waves = (u: PartUse, c: Ctx, h: number, n: number) => { const t = Math.floor(c.frame / 4) * 4; let a = "", b = ""; for (let i = 0; i < n; i++) { const y = 18 + Math.pow((i + 1) / (n + 1), 1.35) * (h - 30), s = 0.5 + y / 380, l = (60 + R(u, `l${i}`) * 90) * s, x = ((R(u, `w${i}`) * 1500 + t * 0.7 * s) % 1500) - 750, q = `M${f1(x)} ${f1(y)}Q${f1(x + l * 0.5)} ${f1(y - 11 * s)} ${f1(x + l)} ${f1(y)}Q${f1(x + l * 0.5)} ${f1(y - 3 * s)} ${f1(x)} ${f1(y)}Z`; if (i % 3) a += q; else b += q; } return [a, b]; };
 function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
-  const g = FLOORS[id] ?? { col: "#e8ad68", mark: "grit" as const }, h = num(u.o?.h, 760), dark = nightly(c), wet = c.L.wx.wet > 0.3 && u.y >= FLOOR - 5 && c.L.wx.wet > 0, col = ink(c, g.col), tone = dark ? blend(col, "#0d0722", 0.55) : shadeOf(col), lite = blend(col, "#ffffff", dark ? 0.12 : 0.34);
+  const g = FLOORS[id] ?? { col: "#e8ad68", mark: "grit" as const }, h = num(u.o?.h, 760), dark = nightly(c), wet = c.L.wx.wet > 0.3 && u.y >= FLOOR - 5 && c.L.wx.wet > 0, own = id.startsWith("floor_") ? blend(inksNow().floor, g.col, 0.25) : g.col, col = ink(c, own), tone = dark ? blend(col, "#0d0722", 0.55) : shadeOf(col), lite = blend(col, "#ffffff", dark ? 0.12 : 0.34);
   const plane = (y0: number, y1: number, base: string, deep: string, k = 1) => <g><rect x={X0 - 300} y={y0} width={X1 - X0 + 300} height={y1 - y0} fill={base} /><Dots box={{ x0: X0 - 300, y0: y0 + 14, x1: X1, y1 }} gap={20} color={deep} tone={(x, y) => k * (0.05 + 0.9 * Math.pow((y - y0) / 640, 1.25) + 0.16 * Math.abs(x) / 540)} /></g>;
   let marks: React.ReactNode = null;
   const strokes = (n: number, w0: number) => { let d = ""; for (let i = 0; i < n; i++) { const y = 46 + Math.pow(R(u, `by${i}`), 0.85) * 600, x = (R(u, `bx${i}`) - 0.5) * 1120, s = 0.55 + y / 380, l = w0 * s; d += `M${f1(x)} ${f1(y)}Q${f1(x + l * 0.4)} ${f1(y - 7 * s)} ${f1(x + l)} ${f1(y - 1)}Q${f1(x + l * 0.45)} ${f1(y - 1.5 * s)} ${f1(x)} ${f1(y)}Z`; } return d; };
@@ -153,16 +154,16 @@ function grown(id: string, u: PartUse, c: Ctx): React.ReactNode | undefined {
 // ───────────── rooms ─────────────
 /** the light in a room comes in from the upper left: the far corner is a black wedge, and dots gather all round */
 function walled(c: Ctx, u: PartUse): React.ReactNode {
-  const dark = nightly(c), lamp = lampLit(c), v = dark ? "#120a2e" : lamp ? "#1f0f4c" : "#2c1858", top = -1240;
-  const key = `w${dark}${lamp}`, had = skies.get(key); if (had) return had;
+  const dark = nightly(c), lamp = lampLit(c), v = dark ? "#0c0720" : lamp ? "#1f0f4c" : inksNow().dot, top = -1240;
+  const key = `w${dark}${lamp}${inkId()}`, had = skies.get(key); if (had) return had;
   const node = <g opacity={dark ? 0.92 : lamp ? 0.96 : 0.74}>{lamp ? <Dots box={{ x0: -700, y0: top, x1: 640, y1: -120 }} gap={26} color="#ffd93b" tone={(x, y) => 0.85 * Math.max(0, 1 - Math.hypot(x + 90, (y + 760) * 0.8) / 470)} /> : null}<Dots box={{ x0: -870, y0: top - 330, x1: 870, y1: -34 }} gap={26} color={v} tone={(x, y) => { const r = Math.hypot((x + 110) * 0.95, (y + 560) * 0.74), corner = (x * 0.75 - y * 0.62 - 760) / 420; return Math.max((r - (dark ? 200 : lamp ? 330 : 270)) / (lamp ? 300 : 500), corner); }} />{lamp ? <path d={`M-870 ${top - 40}H-300L-420 -1000L-560 -900L-640 -640L-760 -420L-870 -300ZM870 ${top - 40}H250L430 -1040L560 -880L650 -560L760 -330L870 -240Z`} fill="#120a2e" opacity={0.86} /> : null}</g>;
   skies.set(key, node); return node;
 }
 
-/** a wall is a colour, never a pale tint: whoever stands in front of it needs something to stand out from */
-const wallInk = (c: string): string => { const q = parse(c); if (!q) return "#35b8b0"; const [h, s, l] = hsl(q); return l < 0.3 ? print(c) : s < 0.1 ? "#9c96dc" : fromHsl(h, Math.max(0.55, Math.min(0.86, s * 1.5)), l > 0.86 ? 0.74 : 0.42 + l * 0.27); };
+/** a wall is the page's own ink with a breath of its own colour in it */
+const wallInk = (c: string): string => { const q = parse(c); if (!q) return "#35b8b0"; const [h, s, l] = hsl(q); if (l < 0.3) return print(c); const b = inksNow().wall, own = s < 0.1 ? b : blend(b, fromHsl(h, Math.min(0.7, s * 1.2), 0.62), 0.24); return l < 0.6 ? blend(own, shadeOf(own), (0.6 - l) * 1.3) : own; };
 const lidLamp = inked("far", { night: false, mix: () => "#1f0f4c" });
-const lid = inked("far", { night: false, mix: (c) => blend(shadeOf(wallInk(c)), "#2c1858", 0.55) });
+const lid = inked("far", { night: false, mix: () => inksNow().lid });
 const wallLit = inked("mid", { night: false, mix: wallInk }), wallDark = inked("mid", { night: true }), wallLamp = inked("mid", { night: false, mix: (c) => blend(wallInk(c), "#5a2a6a", 0.3) }), nightGlass = inked("mid", { night: false, sky: "#3a2490" });
 /** a grilled window: what is outside in two flat inks (sky and trees, or roofs with a lit window), the bars solid black, the curtains swept aside */
 function windowed(u: PartUse, c: Ctx, w: number, h: number, city: boolean): React.ReactNode {

@@ -2,6 +2,7 @@ import React from "react";
 import type { ActorDraw } from "../../rig";
 import { type P2 } from "../../../recipe";
 import { lum, parse } from "../../restyle";
+import { useQuality } from "../../quality";
 import { spiritOf, type Spirit } from "../../spirit";
 import { alone, Held, WornOn, figureAt, scan, soft, type Fig, type FigGroup, type Region } from "../figure";
 import { INK, LX, LY, PAPER, atNight, blend, boxOf, dotsIn, flesh, outside, pen, print, rowsOf, shadeOf, shineOf, strip, swell, type Page } from "./ink";
@@ -28,15 +29,39 @@ function pattern(r: Region, w: number, col: string): React.ReactNode {
   return <path d={run(rot, gap)} {...pen(gap * 0.4, col)} strokeLinecap="butt" />;
 }
 
-function regionArt(r: Region, k: Look, solo: boolean): React.ReactNode {
+/** a part's own line, left open where the limb grows out of the trunk: sleeve and coat are one cloth */
+function openLine(r: Region, j: FigGroup["joint"]): string {
+  if (!j) return r.d; const R = j.r * 1.25, out: string[] = []; for (const l of r.line) {
+    const n = l.length, off = l.map(([x, y]) => Math.hypot(x - j.x, y - j.y) > R); if (off.every(Boolean)) { out.push(`M${l.map((p) => p.map(f1).join(" ")).join("L")}Z`); continue; }
+    const s = off.findIndex((q, i) => q && !off[(i + n - 1) % n]); let run: string[] = []; if (s < 0) continue;
+    for (let i = 0; i <= n; i++) { const q = (s + i) % n; if (off[q] && i < n) run.push(l[q].map(f1).join(" ")); else { if (run.length > 1) out.push(`M${run.join("L")}`); run = []; } }
+  } return out.join("");
+}
+/** where cloth is pulled: strokes of the brush that run out from the inside of a bent elbow or knee, and from the armpit across the chest */
+function folds(fig: Fig, g: FigGroup, w: number): string {
+  const px = fig.px, cloth = g.regions.find((r) => r.part.layer > 0 && !r.behind && !r.mark && r.part.what === "garment"); if (!cloth || cloth.size < 40) return "";
+  const cut = (x: number, y: number, a: number, l: number, q: number) => { const c = Math.cos(a), s = Math.sin(a); return `M${f1(x - s * q)} ${f1(y + c * q)}Q${f1(x + c * l * 0.5 - s * l * 0.16)} ${f1(y + s * l * 0.5 + c * l * 0.16)} ${f1(x + c * l)} ${f1(y + s * l)}Q${f1(x + c * l * 0.5 - s * l * 0.02)} ${f1(y + s * l * 0.5 + c * l * 0.02)} ${f1(x + s * q)} ${f1(y - c * q)}Z`; };
+  if (g.kind === "arm" || g.kind === "leg") {
+    const l = fig.frame.limbs.find((q) => q.limb.id === g.name); if (!l || l.points.length !== 3) return ""; const [a, b, c] = l.points.map((p) => fig.atOf(g.name, p)), r = ((l.limb.r0 + l.limb.r1) / 2) * px, u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(u[0], u[1]) || 1, lv = Math.hypot(v[0], v[1]) || 1, m = [u[0] / lu + v[0] / lv, u[1] / lu + v[1] / lv], bend = Math.hypot(m[0], m[1]);
+    // a sleeve that ends above the elbow has nothing to fold there
+    if (!cloth.line.some((q) => { let n = 0; for (const p of q) if (Math.hypot(p[0] - b[0], p[1] - b[1]) < r * 2.2) n++; return n > 3; })) return "";
+    const len = r * 1.5, q = w * 0.62; if (bend < 0.35) { const x = Math.atan2(v[1], v[0]); return cut(b[0] - Math.cos(x + 1.57) * r * 0.85, b[1] - Math.sin(x + 1.57) * r * 0.85, x + 1.15, len * 0.9, q); }
+    const dir = Math.atan2(m[1], m[0]), x = b[0] + (m[0] / bend) * r * 0.92, y = b[1] + (m[1] / bend) * r * 0.92; return [-0.62, 0.05, 0.7].map((e, i) => cut(x, y, dir + Math.PI + e, len * [1.05, 0.75, 1.15][i], q)).join("");
+  }
+  if (g.kind !== "torso") return "";
+  const b = boxOf(cloth.line), W = b.x1 - b.x0, H = b.y1 - b.y0; if (W < 40) return "";
+  return cut(b.x0 + W * 0.16, b.y0 + H * 0.36, 0.55, W * 0.3, w * 0.6) + cut(b.x1 - W * 0.14, b.y0 + H * 0.4, 2.5, W * 0.34, w * 0.7) + cut(b.x1 - W * 0.1, b.y1 - H * 0.24, 2.75, W * 0.4, w * 0.7) + cut(b.x0 + W * 0.12, b.y1 - H * 0.2, 0.3, W * 0.26, w * 0.6);
+}
+
+function regionArt(r: Region, k: Look, solo: boolean, joint: FigGroup["joint"] = null): React.ReactNode {
   const p = r.part, body = p.layer === 0 && (p.mat === "skin" || p.mat === "fur" || p.mat === "feather" || p.mat === "scale"), hair = p.mat === "hair" || p.what === "hair" || p.what === "beard", { w, at, gap } = k;
-  const raw = body ? flesh(p.color) : print(p.color), base = k.night ? blend(raw, atNight(raw), 0.22) : raw, y = darkOf(p.color), black = y < 0.2 || (hair && y < 0.36);
+  const raw = body ? flesh(p.color) : print(p.color), base = k.night ? blend(raw, atNight(raw), 0.22) : raw, y = darkOf(p.color), /* (skin is never the black plate: a face without its lines is nobody) */ black = !(body && p.mat === "skin") && y < 0.2 || (hair && y < 0.36);
   if (p.what === "nose") return <Nose key={r.key} r={r} w={w} fill={base} tone={shadeOf(base)} black={black} />;
   if (p.what === "glasses") return null; // (Rims)
   if (r.mark) return <path key={r.key} d={r.d} fill={y < 0.2 ? INK : base} />;
   // what is seen behind somebody (the inside of a skirt, long hair at the back) is simply black
   if (r.behind) return <path key={r.key} d={r.d} fill={black ? INK : blend(shadeOf(base), INK, 0.45)} stroke={INK} strokeWidth={w * 0.9} strokeLinejoin="round" />;
-  const small = r.size < 26, line = solo || (p.layer === 0 && (p.what === "limb" || p.what === "body" || p.what === "neck")) ? null : <path d={r.d} {...pen(p.what === "ear" || p.what === "hand" ? w * 0.62 : w * 0.8)} />;
+  const small = r.size < 26, line = solo || (p.layer === 0 && (p.what === "limb" || p.what === "body" || p.what === "neck")) ? null : <path d={joint && p.layer > 0 ? openLine(r, joint) : r.d} {...pen(p.what === "ear" || p.what === "hand" ? w * 0.62 : w * 0.8)} />;
   if (black) {
     // solid black, with the light combed along its lit side
     const g = Math.max(4, w), rows = small ? [] : rowsOf(r.line, g, at), hot = shineOf(p.color), wide = Math.min(r.size * 0.24, 30);
@@ -45,14 +70,20 @@ function regionArt(r: Region, k: Look, solo: boolean): React.ReactNode {
   }
   const dark = shadeOf(base), rows = small ? [] : rowsOf(r.line, gap, at), fine = small ? [] : gap > 5 ? rowsOf(r.line, 5, at) : rows;
   const clean = p.what === "head" || p.what === "ear", deep = (l: number) => Math.min(l * (clean ? 0.17 : 0.3), 15 + r.size * 0.07), hard = strip(fine, Math.min(5, gap), at, (a, b) => [b - deep(b - a), b]);
+  const g5 = Math.min(5, gap), core = !small && p.what === "garment" && r.size > 60 ? strip(fine, g5, at, (a, b, n) => { const l = b - a; return l < 26 ? null : [b - deep(l) * (0.42 + 0.16 * Math.sin(n * 0.55)), b]; }) : "";
+  /* after dark a lamp draws the lit edge of everybody, whatever the colour of their skin */
+  const rim = k.night && !small && !hair ? strip(fine, g5, at, (a, b) => (b - a < 16 ? null : [a + w * 0.3, a + w * 0.3 + Math.max(3, Math.min(9, (b - a) * 0.07))])) : "";
   const mid = dotsIn(rows, gap, at, (u, a, b) => { const l = b - a, s = b - deep(l), run = Math.min(l * (clean ? 0.22 : 0.42), gap * (clean ? 3 : 5.5)); return u > s ? 0 : 0.95 * (1 - (s - u) / run); });
   return (
     <g key={r.key}>
       <path d={r.d} fill={small ? base : PAPER} fillRule="evenodd" />
-      {small ? null : <path d={r.d} fill={base} fillRule="evenodd" transform={`translate(${f1(at.flip ? -w * 0.42 : w * 0.42)} ${f1(w * 0.36)})`} />}
+      {small ? null : <path d={r.d} fill={base} fillRule="evenodd" transform={joint ? undefined : `translate(${f1(at.flip ? -w * 0.42 : w * 0.42)} ${f1(w * 0.36)})`} />}
       {pattern(r, w, p.color2 ? (darkOf(p.color2) < 0.2 ? INK : print(p.color2)) : dark)}
       {hard ? <path d={hard} fill={dark} /> : null}
       {mid.map((q) => <path key={q.w} d={q.d} {...pen(q.w, dark)} />)}
+      {/* the far edge of cloth goes over into solid black: that is what gives a body its weight */}
+      {core ? <path d={core} fill={INK} /> : null}
+      {rim ? <path d={rim} fill={clean ? "#ffd98a" : "#8fb4ff"} /> : null}
       {/* pale hair and fur get a few strokes of the brush */}
       {hair && !small ? <path d={strip(fine, Math.min(5, gap), at, (a, b, n) => { const l = b - a; if (n % 4 || l < 14) return null; return [a + l * 0.45, a + l * 0.5]; })} fill={INK} /> : null}
       {line}
@@ -148,8 +179,8 @@ function cast(s: NonNullable<Fig["shadow"]>, flip: boolean): React.ReactNode {
 
 /** the ear on the side turned away from us */
 const backEar = (r: Region) => r.part.what === "ear" && r.part.id === "ear1";
-export const FigArt: React.FC<{ fig: Fig; mood?: string; at?: Page; night?: boolean; /** how close the camera is: a pen keeps its weight on the page, so close up its line is finer on the body */ zoom?: number; /** the arm whose open hand lies on somebody's face */ palm?: 0 | 1; /** on a branch, a roof, a wall: nothing under the feet to throw a shadow on */ aloft?: boolean }> = ({ fig, mood = "neutral", at = { x: 0, y: 0 }, night = false, zoom = 1, palm, aloft }) => {
-  const tall = fig.body.H * fig.px, near = Math.pow(Math.max(1, zoom), 0.62), w = inkFor(tall) / near, k: Look = { w, at, night, gap: Math.max(4, Math.min(9, tall * 0.0155) / near) }, hd = fig.head, headAt = fig.groups.findIndex((g) => g.name === "head"), far = farSide(fig);
+export const FigArt: React.FC<{ fig: Fig; mood?: string; at?: Page; night?: boolean; /** how close the camera is: a pen keeps its weight on the page, so close up its line is finer on the body */ zoom?: number; /** the arm whose open hand lies on somebody's face */ palm?: 0 | 1; /** in a small panel: the dots stay as big on the page as anywhere */ small?: boolean; /** on a branch, a roof, a wall: nothing under the feet to throw a shadow on */ aloft?: boolean }> = ({ fig, mood = "neutral", at = { x: 0, y: 0 }, night = false, zoom = 1, palm, aloft, small }) => {
+  const tall = fig.body.H * fig.px, near = Math.pow(Math.max(1, zoom), 0.62), w = inkFor(tall) / near, k: Look = { w, at, night, gap: Math.max(4, Math.min(9, tall * 0.0155) / near) * (small ? 1.8 : 1) }, hd = fig.head, headAt = fig.groups.findIndex((g) => g.name === "head"), far = farSide(fig);
   return (
     <g>
       {/* solid black shows any gap: the shadow lies right under whatever touches the ground, a knee, a back, a shoe */}
@@ -158,12 +189,13 @@ export const FigArt: React.FC<{ fig: Fig; mood?: string; at?: Page; night?: bool
       {fig.groups.map((g, i) => {
         const solo = g.regions.length === 1, out = outside(g.line), lit = at.flip ? -1 : 1;
         const under = g.kind === "torso" && headAt > i && !fig.body.head.onBody ? thrown(g, { x: hd.x + lit * hd.r * 0.16, y: hd.y + hd.r * 0.34, r: hd.r * 0.98 }, k) : "";
-        const col = g.regions.find((r) => !r.behind && !r.mark && r.part.what !== "neck")?.color;
+        const fold = folds(fig, g, w), col = g.regions.find((r) => !r.behind && !r.mark && r.part.what !== "neck")?.color;
         return (
           <g key={g.name}>
             <Held of={g} />
             {/* (the ear round the far side goes under the head, or it is a loose ring beside the eye; the nose lies over a moustache, with a rim of skin between the two) */}
-            {g.regions.filter((r) => backEar(r)).map((r) => regionArt(r, k, solo))}{g.regions.filter((r) => r.part.what !== "nose" && !backEar(r)).map((r) => regionArt(r, k, solo))}{g.regions.filter((r) => r.part.what === "nose").map((r) => regionArt(r, k, solo))}
+            {g.regions.filter((r) => backEar(r)).map((r) => regionArt(r, k, solo))}{g.regions.filter((r) => r.part.what !== "nose" && !backEar(r)).map((r) => regionArt(r, k, solo, g.joint))}{g.regions.filter((r) => r.part.what === "nose").map((r) => regionArt(r, k, solo))}
+            {fold ? <path d={fold} fill={INK} /> : null}
             {under ? <path d={under} fill={col && darkOf(col) > 0.24 ? blend(shadeOf(print(col)), INK, 0.35) : INK} /> : null}
             {g.marks.length ? face(g, w, mood, far) : null}{g.name === (fig.body.head.onBody ? "torso" : "head") ? <Rims fig={fig} w={w} far={far} /> : null}
             {g.stain ? <Blot {...g.stain} w={w} /> : null}
@@ -211,7 +243,7 @@ const Still = React.memo(({ x, y, flip, ...p }: Omit<React.ComponentProps<typeof
 Still.displayName = "Still";
 
 export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => {
-  const n = d.now ?? alone(d), a = n.a, spirit = spiritOf(d.char as { look?: string });
+  const small = useQuality().lite, n = d.now ?? alone(d), a = n.a, spirit = spiritOf(d.char as { look?: string });
   if (spirit) return <SpiritArt fig={figureAt(n)} kind={spirit} mood={a.mood} at={{ x: a.x, y: a.y, flip: a.face < 0 }} frame={d.frame} k={a.tune?.alpha ?? 1} zoom={d.zoom ?? 1} />;
-  return <Still fig={figureAt(n)} mood={a.mood} night={!!d.dark} zoom={d.zoom} aloft={/\.branch/.test(a.spot)} palm={n.reach?.find((q) => q.face && q.k > 0.6)?.by} x={a.x} y={a.y} flip={a.face < 0} />;
+  return <Still fig={figureAt(n)} mood={a.mood} night={!!d.dark} zoom={d.zoom} small={small} aloft={/\.branch/.test(a.spot)} palm={n.reach?.find((q) => q.face && q.k > 0.6)?.by} x={a.x} y={a.y} flip={a.face < 0} />;
 };

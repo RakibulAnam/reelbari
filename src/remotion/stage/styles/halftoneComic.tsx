@@ -12,7 +12,9 @@ import { Marks, splashes, weather } from "./halftoneComic/over";
 import { Card } from "./halftoneComic/crowd";
 import { spill } from "./halftoneComic/spill";
 import { Dots, drawPart, place } from "./halftoneComic/world";
-import { pageOf } from "./halftoneComic/page";
+import { join } from "./halftoneComic/joins";
+import { matter } from "./halftoneComic/matter";
+import { pageOf, readOwn } from "./halftoneComic/page";
 
 /**
  * Halftone Comic: a printed page come alive. One light from the upper left, brush ink that swells on the dark side, solid
@@ -75,7 +77,12 @@ export const halftoneComic: ArtStyle = {
   bare: true,
   night: { mode: "own", color: "#4a349a", deep: 0, glow: 0 },
   thing: { ink: INK, line: 4.4, fill: "solid", outline: true, shade: false, paper: PAPER, sew: (n, k) => inDots(n as React.ReactNode, Math.max(0.2, k)) },
+  readOwn,
+  join,
+  matter,
   page: { at: pageOf },
+  projection: "lens",
+  fullRate: "panels",
   spill,
   hardCut: true,
   glow,
