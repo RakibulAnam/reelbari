@@ -101,6 +101,8 @@ const leftBehind = (pl: Play, block: NonNullable<ReturnType<typeof worldIn>>): b
 const PAGE_W = (W / F) * (30 / METRE);
 /** on a page nothing but distance makes a long or a tall machine whole: it stands as far back as it needs, everything on it with it. A drawn meadow ends at its hedge, so on land it comes down to the row before that; the sea goes on to the horizon */
 function standsBack(n: MachineNow, sea: boolean): MachineNow {
+  // (what goes past a train's roof stands on the drawn land, which ends at its hedge and not at the eye's own horizon)
+  if (n.m.under) { const far = n.m.far ?? {}, low = n.m.low ?? 0; return { ...n, parts: new Map([...n.parts].map(([id, q]) => { const z = far[id]; if (z === undefined) return [id, q]; const dy = Math.min(0, roomAt(0, FLOOR + 14 - z * 0.6, 30 - z * METRE)[1] / METRE + low); return [id, { ...q, p: [q.p[0], q.p[1] + dy, q.p[2]] as P3 }]; })) }; }
   const [L, H] = n.m.size, on = n.m.goes?.on, land = !/^(?:water|underwater|space)$/.test(on ?? "") || (on === "water" && !sea) || n.m.goes?.by === "rocket", d = Math.min(150, 30 * Math.max(1, L / (PAGE_W * 0.66), land ? H / 3 : H / (PAGE_W * 1.02))), dz = Math.min(0, (30 - d) / METRE - n.f.p[2]), D = 30 - (n.f.p[2] + dz) * METRE, dy = land ? Math.min(0, roomAt(0, FLOOR + 50, D)[1] / METRE) : 0; if (dz > -0.02 && dy > -0.02) return n;
   const by = (f: MachineNow["f"]) => ({ ...f, p: [f.p[0], f.p[1] + dy, f.p[2] + dz] as P3 }), f = by(n.f); return { ...n, f, low: dy, r: { ...n.r, f }, parts: new Map([...n.parts].map(([id, q]) => [id, by(q)])) };
 }

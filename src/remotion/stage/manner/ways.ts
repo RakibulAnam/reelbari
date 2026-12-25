@@ -140,7 +140,7 @@ function planIn(pl: Play, t: SceneTimeline, scene: Scene, index: number, dur: nu
   const told: { f: number }[] = []; p.beats.filter((b) => !b.keep).sort((a, b) => a.f - b.f).reduce<Go>((was, b) => { if (b.f > 0 && apart(was, b.go)) told.push(b); return b.go; }, p.beats[0]?.go ?? {});
   // (never on top of a look: the head would be pulled two ways)
   const looks = p.beats.filter((b) => b.keep).map((b) => b.f).sort((a, b) => a - b), free = (f: number): number => looks.reduce((q, x) => (Math.abs(q - x) < 12 ? x + 12 : q), f);
-  { const most = S.quiet[part === "talk" ? 0 : 1] * fps * 0.6, at = [0, ...told.map((b) => b.f), dur].sort((a, b) => a - b); at.forEach((f, i) => { if (!i) return; const gap = f - at[i - 1], n = Math.floor(gap / most); for (let j = 1; j <= n; j++) add(S.shift[(i + j) % 2 ? 0 : 1], free(at[i - 1] + (gap * j) / (n + 1)), 1, { keep: true, b: { ...L, go: Math.max(L.go, B.go) } }); }); }
+  { const most = S.quiet[part === "talk" ? 0 : 1] * fps * 0.6, at = [0, ...told.map((b) => b.f), dur].sort((a, b) => a - b); at.forEach((f, i) => { if (!i) return; const gap = f - at[i - 1], n = Math.floor(gap / most); for (let j = 1; j <= n; j++) add(S.shift[(i + j) % 2 ? 0 : 1], free(at[i - 1] + (gap * j) / (n + 1)), 1, { keep: true, b: { ...L, go: Math.max(L.go, B.go), /* (where the head leads, it has set out while the body still draws back: head and body against each other within three frames is a shiver, not a look) */ wind: M.ease === "snap" && S.lead ? 0 : L.wind } }); }); }
   p.beats.sort((a, b) => a.f - a.d - (b.f - b.d) || a.f - b.f); out.set(who, p); return out;
 }
 
@@ -164,9 +164,9 @@ export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways {
   // ── a fall: held before it, down in this style's time (on the floor on the frame the blow is heard), and lying as this style lies ──
   let pz: { name: string; w: number } | undefined; const falls = pl.shot.actions?.find((x) => x.kind === "fall" && (x.to ?? x.who) === a.who);
   if (falls && !a.walking && !a.lift && !a.ride) {
-    const F = M.acts.fall, c = (g - Math.round(falls.t * o.dur)) * K, from = LAND - Math.min(F.go, 9), old = c > 44;
-    if (c >= from - F.wind - 3 && c < 70 && (pl.act.pose[a.who] || c < 0)) {
-      const W0 = a.act ? blendPose(of(a.act.was ?? "stand"), NP, clamp(e)) : rest, up = blendPose(W0, rest, gone(0) ?? 0), slip = { ...up, ...plain(S.big.slip ?? {}), hip: up.hip + (S.big.slip?.hip ?? 0) }, tip = clamp((c - from + F.wind + 3) / 3), down = c < from ? 0 : c >= LAND ? 1 : ((c - from) / (LAND - from)) ** (M.ease === "soft" ? 2 : 1.6), back = old ? smooth(clamp((70 - c) / 26)) : 1, w = Math.min(down, back);
+    const F = M.acts.fall, c = (g - Math.round(falls.t * o.dur)) * K, from = LAND - Math.min(F.go, 9), old = c > 44, early = M.ease === "soft" ? F.wind + 6 : 3; /* (a soft style has no pose that is there all at once: the hands take the whole wind-up to go back) */
+    if (c >= from - F.wind - (M.ease === "soft" ? 6 : 3) && c < 70 && (pl.act.pose[a.who] || c < 0)) {
+      const W0 = a.act ? blendPose(of(a.act.was ?? "stand"), NP, clamp(e)) : rest, up = blendPose(W0, rest, gone(0) ?? 0), slip = { ...up, ...plain(S.big.slip ?? {}), hip: up.hip + (S.big.slip?.hip ?? 0) }, tip = clamp((c - from + F.wind + (M.ease === "soft" ? 6 : 3)) / early), down = c < from ? 0 : c >= LAND ? 1 : ((c - from) / (LAND - from)) ** (M.ease === "soft" ? 2 : 1.6), back = old ? smooth(clamp((70 - c) / 26)) : 1, w = Math.min(down, back);
       const wheel = M.ease === "snap" && c < LAND ? Math.sin(c * 0.95) * 0.55 * tip : 0, hop = c > LAND && c < LAND + F.settle ? Math.sin((Math.PI * (c - LAND)) / F.settle) * F.over * 60 : 0, P = blendPose(old ? up : blendPose(up, slip, M.ease === "soft" ? smooth(tip) : tip), of("fallen"), w);
       pose = { ...P, hip: P.hip + hop }; const q = S.big.slip; if (q && !old) hands = { N: q.N && [q.N[0], q.N[1] + wheel, q.N[2]], F: q.F && [q.F[0], q.F[1] - wheel, q.F[2]], k: tip * (1 - down) }; pz = { name: "fallen", w: old ? w : Math.max(w, tip * 0.9) };
     }
@@ -193,6 +193,8 @@ export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways {
   if (name === "laugh" && a.act && !a.walking) {
     const Q = S.shake, k = clamp(e) * (1 - (gone(0) ?? 0)), u = ((G - a.act.at) * K) / Q.len, w = M.ease === "hard" || M.ease === "set" ? (u % 1 < 0.5 ? 1 : -0.2) : Math.sin(u * 6.283);
     add.dip += Q.dip * (0.5 + 0.5 * w) * k; add.lean += Q.lean * w * k; add.head -= Q.head * w * k;
+    // (nobody holds one laugh for a whole line: when it has lasted as long as this style may hold a picture they come up for air, and it takes them again)
+    const on = u * Q.len - S.quiet[1] * 30 * 0.55, air = on > 0 ? 0.5 - 0.5 * Math.cos((on / 50) * 6.283) : 0; add.lean -= Math.sign(NP.lean || 1) * 9 * air * k; add.head -= Math.sign(NP.head || 1) * 6 * air * k; add.roll += (a.who.length % 2 ? 1 : -1) * 9 * air * k; /* (whoever faces us shows it by the side) */
   }
   if (a.walking && !a.ride) {
     // the count of the steps is the solver's own, so the arms and the head go with the feet

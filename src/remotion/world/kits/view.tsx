@@ -74,7 +74,7 @@ function solid(e: Eye, s: Shape, put: (p: P3) => P3, turn: (n: P3) => P3, now: M
 
 export type ViewProps = { ms: readonly MachineNow[]; /** room units through this frame's lens */ to: To; pen?: Paint; dark: boolean; uid: string; /** who sits where, the hips in metres */ riders?: { who: string; machine: string; at: P3 }[]; /** show this one open (an explaining shot) */ open?: string; night?: boolean };
 /** What to paint, the farthest first, each with its distance; and how far whoever is aboard is, so that they are painted inside it. */
-export function machineItems(p: ViewProps): { items: { key: string; z: number; node: React.ReactNode }[]; riderZ: Record<string, number> } {
+export function machineItems(p: ViewProps): { items: { key: string; z: number; node: React.ReactNode }[]; riderZ: Record<string, number>; /** how much lower than the people's own floor the land lies, room units (kits/mount.ts) */ low?: number } {
   const items: { key: string; z: number; node: React.ReactNode }[] = [], riderZ: Record<string, number> = {}, to = (w: P3) => p.to(fromMetres(w)), ink = (n: React.ReactNode, key: string) => (p.pen ? restyle(n, p.pen, { dark: p.dark, uid: `${p.uid}ma` }, key) : n);
   for (const n of p.ms) {
     const aboard = (p.riders ?? []).filter((r) => r.machine === n.m.id), e: Eye = { to, cut: !!n.m.closed && (aboard.length > 0 || p.open === n.m.id) }, here = to(at(n.f, [0, n.m.size[1] * 0.4, 0])), base = here.z; if (base < 0.5) continue;
@@ -91,7 +91,7 @@ export function machineItems(p: ViewProps): { items: { key: string; z: number; n
     for (const r of rows) if (r.who) { flush(); riderZ[r.who] = base - 1e-4 * k++; } else run.push(r); flush();
     const over = givesOf(n, to, "over"); if (over) items.push({ key: `g${n.m.id}o`, z: base - 1e-4 * k - 0.01, node: ink(over, `${n.m.id}go`) });
   }
-  return { items, riderZ };
+  const low = p.ms.find((n) => n.m.under)?.m.low; return { items, riderZ, ...(low ? { low: low * METRE } : {}) };
 }
 
 // ───────────── what it gives off ─────────────

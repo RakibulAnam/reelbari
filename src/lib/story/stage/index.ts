@@ -7,7 +7,7 @@ import type { Rec, Rung, Told } from "../types";
 import { gapIn, groupOf, Scene, type Memory } from "./scene";
 import { motionEnd } from "./motion";
 import { homes, isMob, teamOf } from "./spots";
-import { isBoat, terrainOf } from "./world";
+import { isBoat, saidIn, terrainOf } from "./world";
 
 export type Compiled = { staging: Staging; /** by number of the deed */ rungs: Record<number, Rung>; notes: string[] };
 /** a set of the reel: a place at an hour */
@@ -32,7 +32,7 @@ export function compile(told: Told, t: SceneTimeline, o: Order): Compiled {
 }
 
 function fresh(told: Told, rec: Rec, place: string, set: number): Memory {
-  const tr = terrainOf(told, place, rec.places.find((p) => p.id === place)?.has ?? []), who = rec.cast.flatMap((c) => (isMob(c.id, rec) ? [] : teamOf(c.id, rec) ?? [c.id])), here = who.filter((w) => (told.is[w] ?? told.is[groupOf(w, rec)] ?? []).some((s) => s.v.place === place && s.v.pose !== "gone"));
+  const tr = terrainOf(told, rec.places.find((p) => p.id === place) ?? { id: place, what: "", in: false, has: [] }, saidIn(rec, place)), who = rec.cast.flatMap((c) => (isMob(c.id, rec) ? [] : teamOf(c.id, rec) ?? [c.id])), here = who.filter((w) => (told.is[w] ?? told.is[groupOf(w, rec)] ?? []).some((s) => s.v.place === place && s.v.pose !== "gone"));
   const loose = here.filter((w) => (told.is[w] ?? told.is[groupOf(w, rec)]).some((s) => s.v.place === place && !/^(?:gone|hang|ride|fly)$/.test(s.v.pose)));
   const busy = (w: string) => told.deeds.filter((d) => d.who === w || d.to === w).length * 2 + (w === groupOf(w, rec) ? 1 : 0) + rec.sentences.filter((s) => s.says === w).length * 3, sits = (w: string) => (told.is[w] ?? []).some((s) => s.v.place === place && /sit|lie/.test(s.v.pose) && !!s.v.of), feet = loose.filter((w) => !sits(w)).sort((a, b) => busy(b) - busy(a)), front = feet.slice(0, feet.length > 4 ? 3 : 4), back = feet.slice(front.length);
   const fore = homes(told, place, [...loose.filter(sits), ...front], tr.vehicles.some((v) => !isBoat(v)) ? [-1.2, 0.1] : undefined);

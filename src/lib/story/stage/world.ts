@@ -1,7 +1,9 @@
 import type { Shot } from "../../../remotion/stage/types";
 import type { Force, WorldBlock } from "../../../remotion/world/types";
-import type { Told } from "../types";
+import { depthIn } from "../rules";
+import type { Rec, Told } from "../types";
 import { pieceId } from "../../studio/brief";
+import { adrift, freeOf, isOther, mountFor, underfoot, type Mount } from "../../studio/mount";
 import { VEHICLE } from "../repair";
 import { crowdOf, glad } from "./crowd";
 import type { Scene } from "./scene";
@@ -16,11 +18,19 @@ export type Terrain = {
   sea?: boolean;
   /** somebody is in the water of this place: it lies behind the people on foot */
   wade?: boolean;
+  /** everybody here stands in it, up to there (rules.ts depthIn) */
+  deep?: string;
+  /** as deep as the script says the flood gets */
+  rises?: string;
   /** that water came over land: brown, with a town behind it */
   mud?: boolean;
   /** ground that belongs to a piece of the set and is drawn by it (the steps of a staircase, moves.ts) */
   more?: NonNullable<WorldBlock["surfaces"]>;
   vehicles: string[];
+  /** the place is on something that carries it: that is the floor, at height 0 (studio/mount.ts) */
+  mount?: Mount;
+  /** nothing holds them down here: they hang and drift */
+  adrift?: "open" | "cabin";
 };
 /** a vehicle in the words the machine builder reads (remotion/world/kits). An open boat is asked for as a craft: its "boat" has a roof that hides who sits in it */
 export const machineWords = (id: string): string => (/boat|canoe|raft|dinghy/.test(id) ? "orange floating water craft" : /scoot|moped/.test(id) ? "red scooter" : /motor/.test(id) ? "motorbike" : /cycle|bike/.test(id) ? "bicycle" : id.replace(/-/g, " "));
@@ -30,16 +40,26 @@ const ROOF = 2.3, EAVE = 1.7;
 
 /** swimming, or standing in a lake or a river */
 export const inWater = (v: { pose: string; rel?: string; of?: string }): boolean => /^(?:swim|float)$/.test(v.pose) || v.rel === "in" && !!v.of && WATERY.test(words(v.of)) && !/bank|side|shore/.test(v.of);
-export function terrainOf(told: Told, place: string, has: readonly string[]): Terrain {
+/** ... and by the part of the body: grown-ups in the drawn styles have half the legs */
+const PARTS: Record<string, [number, number]> = { ankle: [0.1, 0.08], knee: [0.46, 0.3], waist: [0.95, 0.62], chest: [1.22, 0.82], neck: [1.42, 1.02] };
+const deepAt = (S: Scene, part: string): number => PARTS[part][/^(?:clay|rubberHose|notebookDoodle|nakshiKantha)$/.test(S.t.template) ? 1 : 0];
+/** what the script says while the story is in this place */
+export const saidIn = (rec: Rec, place: string): string => { let at = rec.beats[0]?.place ?? ""; const of = new Map(rec.beats.map((b) => [b.s, b.place])); return rec.sentences.filter((s) => (at = of.get(s.n) ?? at) === place).map((s) => `${s.text} ${s.seen ?? ""}`).join(" "); };
+export function terrainOf(told: Told, p: { id: string; what: string; in: boolean; has: readonly string[] }, said = ""): Terrain {
+  const place = p.id, has = p.has, mount = mountFor(told, p), /* (over the rail of a deck there is a drop: that is drawn as an edge) */ over = mount?.part === "deck" && Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && v.pose === "hang" && HIGH.test(v.of ?? ""))); if (mount && !over) return { mount: mount.over === "water" && [...has, p.what].some((h) => isOther(h, mount)) ? { ...mount, what: `${mount.what} +ship` } : mount, vehicles: [] };
+  const free = adrift(`${p.id}, ${p.what}`, p.in); if (free) return { adrift: free, vehicles: [] };
   const used = new Set<string>(), sea0 = told.world.some((w) => w.v.what === "flood" && w.v.place === place), ofs = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === place && s.v.of).map((s) => s.v)), near = new Set([...ofs.map((v) => v.of!), ...told.deeds.map((d) => d.to ?? ""), ...told.deeds.map((d) => d.with ?? "")]);
   for (const id of [...has, ...ofs.map((v) => v.of!)]) if (VEHICLE.test(id.replace(/-/g, " ")) && near.has(id)) used.add(id);
   const vehicles = [...used], sea = (sea0 || WATERY.test(place) || has.some((h) => WATERY.test(h))) && vehicles.some(isBoat), highs = [...new Set([...(HIGH.test(place) ? [place] : []), ...ofs.filter((v) => HIGH.test(v.of!) && !lowHere(told, place, v.of!) && (v.rel === "on" || v.pose === "hang" || v.pose === "fly")).map((v) => v.of!)])], hangs = ofs.some((v) => v.pose === "hang" && HIGH.test(v.of!)), leaps = ofs.some((v) => v.pose === "fly") && told.deeds.some((d) => d.do === "jump"), far = highs.find((id) => /next|other|second|far|opposite/.test(id));
   const high = !highs.length || (!far && HIGH.test(place) && !hangs && !leaps && !sea) ? undefined : far || leaps && !sea ? { h: ROOF, ids: highs, ...(far ? { far } : {}), left: [-9, -0.42] as [number, number], right: [0.36, 9] as [number, number] } : { h: sea ? EAVE : ROOF, ids: highs, right: [0.42, 9] as [number, number] };
   const wade = !sea && !high && Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && inWater(v)));
-  return { ...(high ? { high } : {}), ...(wade ? { wade } : {}), ...(sea ? { sea } : {}), ...(sea0 ? { mud: true } : {}), vehicles };
+  // (with somebody on the bank the water lies behind them; else it is where they all stand)
+  const deep = sea || high ? undefined : depthIn(`${p.what}. ${said}`) ?? (/\b(?:flooded|water-?logged|submerged)\b/.test(p.what) ? "knee" : undefined), ashore = Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && /\b(?:banks?|shore|beach|boat|bridge|jetty|pier|roof)\b/.test(words(v.of ?? "")) && v.pose !== "gone"));
+  if (deep && !ashore && !sea0) return { deep, vehicles };
+  return { ...(deep && sea0 ? { rises: deep } : {}), ...(high ? { high } : {}), ...(wade ? { wade } : {}), ...(sea ? { sea } : {}), ...(sea0 ? { mud: true } : {}), vehicles };
 }
 /** knee, waist and chest deep, metres */
-const DEEP: [number, number][] = [[0.5, 0.15], [1, 0.42], [2, 0.5], [3, 0.95]];
+const DEEP: [number, number][] = [[0.1, 0.035], [0.5, 0.15], [1, 0.42], [2, 0.5], [3, 0.95]];
 export const deepOf = (level: number) => DEEP.find(([l]) => level <= l)?.[1] ?? 0.95;
 
 /** the solid ground of a place that has more than a floor. "ground" is not drawn: it carries whoever crosses the gap */
@@ -47,6 +67,7 @@ export function groundOf(tr: Terrain): Pick<WorldBlock, "surfaces" | "place" | "
   const surfaces: NonNullable<WorldBlock["surfaces"]> = [], flat = (id: string, from: number, to: number, h: number) => surfaces.push({ id, kind: "flat", mat: "tiles", grip: 0.8, from: [from, h], to: [to, h], edges: "drop" });
   if (tr.high) { if (tr.high.left) flat("nearroof", ...tr.high.left, tr.high.h); flat("farroof", ...tr.high.right, tr.high.h); }
   surfaces.push(...(tr.more ?? []));
+  if (tr.adrift) return { ...(surfaces.length ? { surfaces } : {}), ...freeOf(tr.adrift) };
   if (!tr.sea) return surfaces.length ? { surfaces } : {};
   surfaces.push({ id: "ground", kind: "waves", mat: tr.mud ? "mud" : "water", grip: 0.2, A: 0.1, L: 9 });
   return { surfaces, place: { shell: "open", ground: "water", horizon: { kind: tr.mud ? "city" : "sea", at: 0.45 }, marks: [], fill: [] }, medium: { base: { kind: "air", g: 9.8, vt: 50, tempo: 1, see: 200 }, parts: [{ kind: "water", region: "below", y: 0 }] } };
@@ -57,7 +78,7 @@ export { WATERY };
 // ───────────── what comes over a place: it begins on its word, grows, lasts, and ends when the story ends it ─────────────
 type Now = { /** seconds of this scene; 0 or less: from before */ s: number; e: number; what: string; how: string; level: number };
 const spans = (S: Scene, re: RegExp): Now[] => S.told.world.filter((x) => re.test(x.v.what) && (!x.v.place || x.v.place === S.place)).map((x) => ({ s: S.at(x.a), e: S.at(x.b), what: x.v.what, how: x.v.how ?? "", level: x.v.level ?? 1 })).filter((x) => x.e > 0.05 && x.s < S.sec - 0.05);
-const homeOf = (S: Scene) => S.o.rec.places.find((p) => p.id === S.place), indoor = (S: Scene) => !!homeOf(S)?.in;
+const homeOf = (S: Scene) => S.o.rec.places.find((p) => p.id === S.place), indoor = (S: Scene) => !!homeOf(S)?.in && !S.mem.tr.mount;
 /** ground that is higher than everything and can give way: it stands behind the place */
 const BULK: [RegExp, "dam" | "hill", number][] = [[/\b(?:dam|dyke|dike|levee|embankment)\b/, "dam", 4.4], [/\b(?:hill|hillside|mountain|mountainside|slope|volcano)\b/, "hill", 5.6]];
 const bulkOf = (S: Scene) => { const p = homeOf(S); return !p || p.in || S.mem.tr.sea ? undefined : BULK.find(([re]) => re.test(words(`${p.has.join(" ")} ${p.what}`))); };
@@ -93,14 +114,24 @@ function forcesOf(S: Scene): Force[] {
   return out.slice(0, 6);
 }
 
+/** the tunnel or the bridge the record brings over whoever is on top of something that goes: its near end is overhead at the word */
+function overhead(S: Scene): NonNullable<WorldBlock["assemblies"]>[number]["parts"] {
+  const m = S.mem.tr.mount!; if (!/^(?:roof|bed)$/.test(m.part) || m.still) return []; const V = 14, has = homeOf(S)?.has ?? [];
+  return (["tunnel", "bridge"] as const).flatMap((id) => {
+    const re = new RegExp(`\\b${id}`), d = S.told.deeds.find((q) => S.at(q.at) > -5 && S.at(q.at) <= S.sec && [q.who, q.to, q.with, q.how].some((v) => v && re.test(words(v)))), w = S.told.world.find((q) => re.test(q.v.how ?? "") && S.at(q.a) > -5 && S.at(q.a) <= S.sec), s = d ? S.at(d.at) : w ? S.at(w.a) : has.some((h) => re.test(words(h))) ? S.sec * 0.55 : undefined; if (s === undefined) return [];
+    const at = (q: number) => 1.6 - (q - s - 0.35) * V, keys = [{ t: 0, v: at(0) }, { t: 1, v: at(S.sec) }]; return [{ id, solids: [], drive: { keys } }];
+  }) as never;
+}
+
 /** the world of one shot: water, a crowd, machines, what comes over the place, and what carries whom */
 export function worldOf(S: Scene): WorldBlock | undefined {
   // a candle burns from the moment somebody takes it in hand to light it; one that is blown out or falls was burning before
   for (const id of new Set([...Object.keys(S.told.lies), ...S.told.holds.map((h) => h.v.thing)])) { if (!/\b(?:candle|lantern|oil ?lamp|torch|match|diya)s?\b/.test(words(id))) continue; const d = S.told.deeds.find((q) => q.with === id || q.to === id); if (!d || !/^(?:take|hold|lift|touch|other|work|reach|open)$/.test(d.do)) continue; const s = S.at(d.at); if (s > 0) { S.lights.push({ t: 0, on: false, source: id }); if (s <= S.sec) S.lights.push({ t: S.T(s + 0.5), on: true, source: id }); } }
   const { tr } = S.mem, base = groundOf(tr), w: WorldBlock = { ...base }, parts = [...(base.medium?.parts ?? [])], more = (s: NonNullable<WorldBlock["surfaces"]>[number]) => { w.surfaces = [...(w.surfaces ?? []), s]; }; if (tr.high?.left) more({ id: "ground", kind: "flat", mat: "tiles", grip: 0.8, from: [-9, tr.high.h], to: [9, tr.high.h], edges: "drop" });
   // water only rises until the record says it is over; then it runs off
-  const wet = spans(S, /^flood$/); if (wet.length && !tr.sea) {
-    const keys: { t: number; v: number }[] = []; let v0 = 0; for (const x of wet) { const v = Math.max(v0, deepOf(x.level)); if (x.s <= 0.05) keys.splice(0, keys.length, { t: 0, v }); else { if (!keys.length) keys.push({ t: 0, v: -0.3 }); keys.push({ t: S.T(x.s + (v0 ? 0 : 0.5)), v: v0 || -0.3 }, { t: S.T(Math.min(S.sec, x.s + 2.4)), v }); } v0 = v; }
+  const wet = spans(S, /^flood$/), stands = tr.deep ? deepAt(S, tr.deep) : 0; if (tr.deep && !wet.length) { parts.push({ kind: "water", region: "below", y: stands }); more({ id: "shallows", kind: "waves", mat: "water", grip: 0.2, A: 0.03, L: 5, from: [-1e4, 0], to: [1e4, 0] }); }
+  if (wet.length && !tr.sea) {
+    const keys: { t: number; v: number }[] = []; let v0 = 0; for (const x of wet) { const v = Math.max(v0, tr.rises && x.level >= 0.5 ? deepAt(S, tr.rises) : deepOf(x.level)); if (x.s <= 0.05) keys.splice(0, keys.length, { t: 0, v }); else { if (!keys.length) keys.push({ t: 0, v: -0.3 }); keys.push({ t: S.T(x.s + (v0 ? 0 : 0.5)), v: v0 || -0.3 }, { t: S.T(Math.min(S.sec, x.s + 2.4)), v }); } v0 = v; }
     const end = Math.max(...wet.map((x) => x.e)); if (end < S.sec) keys.push({ t: S.T(end), v: v0 }, { t: S.T(end + 2.5), v: -0.3 });
     parts.push({ kind: "water", region: "below", y: keys.length > 1 ? (keys.filter((k, i) => !i || k.t > keys[i - 1].t) as never) : keys[0].v }); more({ id: "flood", kind: "waves", mat: "mud", grip: 0.2, A: 0.05, L: 5, from: [-1e4, 0], to: [1e4, 0] });
   }
@@ -111,6 +142,7 @@ export function worldOf(S: Scene): WorldBlock | undefined {
   const bulk = bulkOf(S); if (bulk) { const gone = S.told.world.filter((x) => x.v.what === "burst" && x.v.place === S.place && S.at(x.a) < S.sec)[0], s = gone ? S.at(gone.a) : 0; more({ id: bulk[1], kind: "wall", mat: bulk[1], grip: 0.5, from: [-16, 0], to: [16, bulk[2]], ...(gone ? { breaks: { t: Math.max(0, S.T(s)), x: s > 0 ? 0 : 0.001, r: 2.1 } } : {}) }); }
   const forces = forcesOf(S), crowd = crowdOf(S, indoor(S), spans(S, /^(?:crowd|burst)$/).filter((x) => x.what === "crowd" || kindOf(S, x) === "joy")); if (forces.length) w.forces = forces; if (crowd) w.formations = [crowd];
   if (S.cars.length) w.assemblies = S.cars.map((c) => ({ id: c.who, what: machineWords(c.who), size: isBoat(c.who) ? [3.4, 1.1, 1.5] : [0, 0, 0], parts: [], seats: [] })) as WorldBlock["assemblies"];
+  if (tr.mount) { const u = underfoot(tr.mount, overhead(S)); w.assemblies = [...(w.assemblies ?? []), ...u.assemblies]; S.cars.push(...u.supports); }
   const sups = [...S.cars, ...S.sups].sort((a, b) => a.t - b.t); if (sups.length) w.supports = sups; return Object.keys(w).length ? w : undefined;
 }
 
@@ -124,7 +156,8 @@ function fallenOf(S: Scene, quake?: number): NonNullable<Shot["down"]> {
 export function airOf(S: Scene): Partial<Shot> {
   const rank = ["storm", "snow", "rain", "fog", "wind"], falls = spans(S, /^(?:rain|storm|fog|snow|wind)$/).sort((a, b) => rank.indexOf(a.what) - rank.indexOf(b.what)), bad = spans(S, /^(?:flood|fire|smoke|quake|burst)$/).filter((x) => x.what !== "burst" || kindOf(S, x) !== "joy"), out: Partial<Shot> = {};
   // (a burst never ends by itself: the sky clears with the last of the others)
-  const q = falls[0], sky = q ?? bad[0]; if (sky && (q || !indoor(S))) { const e = Math.max(...(q ? falls.filter((x) => x.what === q.what) : bad).map((x) => x.e)); out.weather = q && q.what !== "wind" ? (q.what as Shot["weather"]) : "overcast"; if (sky.s > 0 || e < S.sec) out.weatherIntensity = [{ t: 0, v: sky.s > 0 ? 0 : 1 }, ...(sky.s > 0 ? [{ t: Math.max(0.001, S.T(sky.s - 0.3)), v: 0 }, { t: S.T(sky.s + 1.2), v: 1 }] : []), ...(e < S.sec ? [{ t: S.T(e), v: 1 }, { t: S.T(e + 1.6), v: 0 }] : [])] as Shot["weatherIntensity"]; } else out.weather = undefined;
+  // (in a room it rains behind the window: order.ts gives the set its weather)
+  const q = indoor(S) ? falls.find((x) => /^(?:fog|wind)$/.test(x.what)) : falls[0], sky = q ?? bad[0]; if (sky && (q || !indoor(S))) { const e = Math.max(...(q ? falls.filter((x) => x.what === q.what) : bad).map((x) => x.e)); out.weather = q && q.what !== "wind" ? (q.what as Shot["weather"]) : "overcast"; if (sky.s > 0 || e < S.sec) out.weatherIntensity = [{ t: 0, v: sky.s > 0 ? 0 : 1 }, ...(sky.s > 0 ? [{ t: Math.max(0.001, S.T(sky.s - 0.3)), v: 0 }, { t: S.T(sky.s + 1.2), v: 1 }] : []), ...(e < S.sec ? [{ t: S.T(e), v: 1 }, { t: S.T(e + 1.6), v: 0 }] : [])] as Shot["weatherIntensity"]; } else out.weather = undefined;
   const shakes = spans(S, /^quake$/); if (shakes.length && bulkOf(S)?.[1] !== "hill") { const s = Math.max(0, shakes[0].s), e = Math.min(S.sec, Math.max(...shakes.map((x) => x.e))); out.setMotion = { frame: "world", pivot: "centre", keys: [], events: Array.from({ length: Math.max(1, Math.min(6, Math.ceil((e - s) / 1.8))) }, (_, k) => ({ t: S.T(s + k * 1.8), kind: "quake" as const })), loose: "fixed", actors: "stagger" }; }
   const down = fallenOf(S, shakes[0]?.s); if (down.length) out.down = down;
   return out;

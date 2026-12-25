@@ -1,4 +1,5 @@
-import { TIMELESS, type KitRecord } from "./record";
+import type { KitRecord } from "./record";
+import { TIMELESS } from "./timeless";
 
 /**
  * The era ladder (MASTER §3.1) and the world era packs (11 §1.0), as year ranges, plus the era filter.

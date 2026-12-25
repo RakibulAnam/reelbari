@@ -60,7 +60,7 @@ export type LensSet = {
   /** anything else drawn in stage px: at the row `y`, before (`over`) or behind who stands there */
   rest: { key: string; y: number; node: React.ReactNode; over?: boolean }[];
   /** machines, each part at its own distance, and how far whoever is in one is (world/kits/view.tsx) */
-  things?: { items: { key: string; z: number; node: React.ReactNode }[]; riderZ: Record<string, number> };
+  things?: { items: { key: string; z: number; node: React.ReactNode }[]; riderZ: Record<string, number>; low?: number };
   /** a ride: the road and what stands along it, in place of the set (world/kits/road.tsx) */
   road?: SetParts;
 };
@@ -177,7 +177,9 @@ function ring(k: Kit, l: PlanLayer, cam: Lens, far: number, foot: number, grow: 
 /** flat shapes in the style's own paint */
 const inPaint = (k: Kit, n: React.ReactNode, key: string, near: "far" | "mid" | "near" = "mid"): React.ReactNode => { const p: Paint | undefined = k.s.style.place?.paint?.(near); return p ? restyle(n, p, { dark: k.s.dark, uid: `${k.s.uid}lp` }, key) : n; };
 
-function groundSet(k: Kit, cam: Lens, only = false): SetParts {
+function groundSet(k: Kit, cam0: Lens, only = false): SetParts {
+  // (from the roof of a train the land is as much further down as the train is high)
+  const cam: Lens = k.s.things?.low ? { ...cam0, eye: [cam0.eye[0], cam0.eye[1] + k.s.things.low, cam0.eye[2]] } : cam0;
   const { s, plan, L } = k, line = clamp(groundLine(cam), -400, H + 200), page = only ? null : s.style.place?.page(plan, L, { uid: `${s.uid}lp`, frame: s.frame, outdoor: true }), pick = (n: string) => plan.layers.filter((l) => l.name === n), g = pick("ground").flatMap((l) => l.items), under = g[0], wide = colorOf(k, under, "ground", "#c9a877"), /* (water with a near bank: people stand on the bank, the water lies behind them) */ shore = under?.part === "ground_water" && Number((under.o as { shore?: unknown } | undefined)?.shore ?? 1) < 1, bank = (under?.o as { bank?: string } | undefined)?.bank, base = shore ? bank ?? colorOf(k, { ...under!, part: "ground_grass", o: undefined }, "ground", "#8fae5f") : wide, sky = clamp(line / FLOOR, 0.5, 2.4);
   const subject = project(cam, [0, 0, -30]).z, kind = shore ? (bank ? "ground_sand" : "ground_grass") : under?.part ?? "";
   const ground = only ? null : <>{inPaint(k, <g><rect x={-20} y={line} width={W + 40} height={Math.max(0, H + 40 - line)} fill={base} /></g>, "gd")}{inPaint(k, marksOnGround(cam, kind, base), "gm", "near")}{shore ? inPaint(k, waterBehind(cam, wide, base), "gw") : null}</>;

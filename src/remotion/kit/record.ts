@@ -1,5 +1,6 @@
 import { TEMPLATE_IDS } from "../schema";
 import { SOUND_TIERS } from "../stage/types";
+import { TIMELESS } from "./timeless";
 
 /**
  * The catalogue record (MASTER §1.2 "Catalogue" spine, §1.5 contract 1, 08 §5.1): one record per thing in the kit,
@@ -52,8 +53,7 @@ export type SoundTierK = (typeof SOUND_TIERS)[number];
 export const PRIORITIES = ["P0", "P1", "P2"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
-/** The era every generic part has unless it says otherwise: it passes every era filter (MASTER §3.1). */
-export const TIMELESS = "timeless";
+export { TIMELESS } from "./timeless";
 
 export type KitSpot = { kind: SpotKindK; pose?: string };
 export type KitLicence = {

@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Internals } from "remotion";
 import { SceneTimelineSchema, ThingSchema, type SceneTimeline, type Thing } from "../src/remotion/schema";
 import { computeTimelineMeta } from "../src/remotion/utils";
-import { toStaging } from "../src/remotion/stage/direct";
+import { toStaging } from "../src/remotion/stage/fromdirection";
 import { StageScene } from "../src/remotion/stage/Stage";
 import type { Shot, Staging } from "../src/remotion/stage/types";
 import { libraryThing } from "../src/lib/studio/things";

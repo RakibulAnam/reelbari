@@ -60,6 +60,8 @@ function layoutOf(plan: SetPlan, things: Map<string, Thing>, builds: SceneTimeli
 const OVER: Pose = { lean: 14, head: -6, armN: [84, 112], armF: [-62, -34], legN: [72, 34], legF: [-46, -74], hip: POSES.stand.hip };
 export type ActorNow = { who: string; x: number; y: number; scale: number; layer: string; clip?: Spot["clip"]; thingPx?: number; face: 1 | -1; pose: Pose; mood: Mood; held: Held | string; emote: string | null; emoteAge: number; look: [number, number]; spot: string; from: string | null; moveT: number; walking: boolean;
   /** going up with a piece that takes off, or flying up by themselves: already added to x and y */
+  /** moved over for somebody who lies or crawls (carry.ts): perhaps past the edge of the flat stage, where a lens still sees them */
+  madeRoom?: true;
   lift?: Lift & { piece?: string; /** a jump on the spot: they still have their place on the floor */ hop?: true };
   /** contract v2, views: drawn as this variant in the main view (a shadow, a double); moved by somebody else */
   variant?: string; controlledBy?: string;
@@ -301,11 +303,14 @@ export function makeRoom(actors: ActorNow[]): ActorNow[] {
         if (!movable(m)) return null;
         const o = m === p ? q : p, hm = headNow(m), ho = headNow(o);
         const away = hm.x !== ho.x ? Math.sign(hm.x - ho.x) : m.x < 540 ? -1 : 1, cap = 190 * m.scale;
+        // (two straight behind each other: the side is told by where their feet are, not by two heads that sway as they cough, or
+        // somebody changes sides in the middle of a line, 300 px in three frames)
+        const line = Math.abs(hm.x - ho.x) < rr * 0.5 && !m.walking && !o.walking && m.x !== o.x, feet = (sd: number) => { const x = o.x + dx.get(o.who)! + sd * rr; return people.reduce((n, a) => (a === m || a === o || Math.abs(a.y - m.y) > 420 ? n : n + Math.max(0, rr - Math.abs(a.x + dx.get(a.who)! - x))), (x < 90 ? 90 - x : x > 990 ? x - 990 : 0) * 2); }, to = Math.sign(m.x - o.x), way = line ? (feet(-to) < feet(to) ? -to : to) : 0;
         // to whichever side of the other is clear (away from them first)
-        const opts = [away, -away].map((sd) => clamp(ho.x + sd * rr - (hm.x - dx.get(m.who)!), -cap, cap));
+        const opts = (way ? [way] : [away, -away]).map((sd) => clamp(ho.x + sd * rr - (hm.x - dx.get(m.who)!), -cap, cap));
         const pick = opts.map((d) => ({ d, c: clash(m, headOf(m).x + d) })).sort((x, y) => x.c - y.c || Math.abs(x.d) - Math.abs(y.d))[0];
         // a crowded row with no room anywhere: stay (stepping into the next head is no better)
-        return pick.c <= clash(m, hm.x) * 0.6 && Math.abs(pick.d * w - dx.get(m.who)!) >= 0.5 ? { m, d: pick.d } : null;
+        return (way !== 0 || pick.c <= clash(m, hm.x) * 0.6) && Math.abs(pick.d * w - dx.get(m.who)!) >= 0.5 ? { m, d: pick.d } : null;
       };
       const step = tryStep(first) ?? tryStep(first === p ? q : p);
       if (!step) continue;

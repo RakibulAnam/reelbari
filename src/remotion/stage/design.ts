@@ -1,4 +1,5 @@
 import * as z from "zod"; // the namespace form: the player then leaves zod's 50 languages out
+import { ANCHORS } from "./lookclean";
 
 /**
  * Made-to-order design: nothing in a reel is picked from a fixed menu.
@@ -74,8 +75,7 @@ export const MarkSchema = z.object({
   behind: z.boolean().optional(),
 });
 export type Mark = z.infer<typeof MarkSchema>;
-/** where a mark is pinned: it moves with that part of the skeleton */
-export const ANCHORS = ["head", "neck", "chest", "waist", "handNear", "handFar", "back", "feet"] as const;
+export { ANCHORS };
 export const GarmentSchema = z.object({
   color: hex,
   color2: hex.optional(),

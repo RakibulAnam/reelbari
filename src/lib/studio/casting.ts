@@ -21,6 +21,7 @@ import { figureFromLook } from "../../remotion/character/wire";
 import { packLooks } from "../../remotion/packs/costume";
 import { installPackLooks } from "../../remotion/packs/lookinstall";
 import { reelPackOf } from "./kit6";
+import { isEngine } from "./things";
 import { ageOfPerson, eraOfPeople, personText, type PersonRaw } from "./kit3";
 import { ARM_KINDS, ATTACH, BEARD_KINDS, BODY_PLANS, BODY_TALK, BROW_KINDS, EAR_KINDS, EXTRA_KINDS, EYE_KINDS, GARMENT_SHAPES, GARMENT_SLOTS, HAIR_STYLES, HEAD_SHAPES, IDLES, LEG_KINDS, MOUSTACHE_KINDS, MOUTH_KINDS, NOSE_KINDS, PATTERNS, TORSO_SHAPES, WALKS, asAnimal, castApart, fieldsRecipe, madeOf, readRecipe, repairRecipe, tooAlike, wordsOf, type CastFields, type Recipe, styleOf } from "../../remotion/recipe/design";
 
@@ -459,7 +460,7 @@ Return {"cast":[...]} with every id you were given, as JSON only.`;
 /** who is alive in this reel besides the people: animals, ghosts and talking objects, which are designed with them */
 export function livingThings(t: SceneTimeline, brief: Brief): Thing[] {
   const seen = new Set(brief.scenes.flatMap((s) => [...s.present, ...(s.watchers ?? [])])), roster = new Set(brief.roster.filter((r) => r.kind === "creature").map((r) => r.id));
-  return (t.things ?? []).filter((x) => seen.has(x.id) || roster.has(x.id) || x.voice || x.creature);
+  return (t.things ?? []).filter((x) => x.voice || x.creature || (seen.has(x.id) || roster.has(x.id)) && !isEngine(x));
 }
 /** the objects the plot moves about: the stage draws them, in a hand or on a table, so no body may have one built in */
 export function plotThings(t: SceneTimeline, brief: Brief): string[] {

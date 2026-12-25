@@ -8,7 +8,7 @@ import { StageScene } from "./stage/Stage";
 import { loadStyle } from "./stage/styles/lazy";
 import { scene3D } from "./stage3d/lazy";
 import { isThreeD } from "./looks";
-import { screensOf } from "./late";
+import { plainOf, screensOf } from "./late";
 import { computeTimelineMeta } from "./utils";
 import { heldPicture } from "./stage/heldpicture";
 import { atStep, useQuality } from "./stage/quality";
@@ -50,7 +50,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
   useEffect(() => { if (fontsReady) continueRender(handle); }, [continueRender, fontsReady, handle]);
 
   // what this device can draw in time (stage/quality.ts): the reel carries it to everybody who works out where people stand
-  const quality = useQuality(), timeline = useMemo(() => atStep(ensureStaging(timelineIn), quality), [timelineIn, quality]);
+  const quality = useQuality(), timeline = useMemo(() => atStep(ensureStaging(timelineIn), quality), [timelineIn, quality, /* a reel nobody directed is staged when the parts are here */ fontsReady]);
   // only built if a shot fails to draw: the same reel with the plain staging every timeline can fall back to
   const plainRef = React.useRef<SceneTimeline | null>(null);
   const plainTimeline = () => (plainRef.current ??= { ...timeline, staging: plainStaging(timeline) });
@@ -145,7 +145,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
               <Sequence key={scene.id} from={from} durationInFrames={duration} name={`Scene ${index + 1}`}>
                 <SceneFx into={into} out={out} durationInFrames={duration} uid={`tx${index}`}>
                   {/* a shot that throws while drawing is drawn again from a plain staging, so one bad shot never fails the reel */}
-                  <ShotBoundary fallback={() => <ShotBoundary fallback={() => null}>{draw(plainTimeline(), index)}</ShotBoundary>}>
+                  <ShotBoundary fallback={() => <ShotBoundary fallback={() => null}><Plainly>{() => draw(plainTimeline(), index)}</Plainly></ShotBoundary>}>
                     {quality.picture > 1 ? <Hold frames={heldPicture(timeline, index, duration, quality, into, out)}>{picture(index)}</Hold> : picture(index)}
                   </ShotBoundary>
                 </SceneFx>
@@ -175,6 +175,14 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
 /** on a weak phone: the picture stands for two or three frames, the voices and the sounds beside it go on */
 const Hold: React.FC<{ frames: number[]; children: React.ReactNode }> = ({ frames, children }) => { const f = useCurrentFrame(); return <Freeze frame={frames[Math.max(0, Math.min(frames.length - 1, f))] ?? f}>{children}</Freeze>; };
 
+/** the plain staging of a shot that threw: hardly ever wanted, so it is loaded only then, and the frame waits for it */
+const Plainly: React.FC<{ children: () => React.ReactNode }> = ({ children }) => {
+  const [here, setHere] = useState(() => !!plainOf()), { delayRender, continueRender, cancelRender } = useDelayRender(), [handle] = useState(() => (here ? null : delayRender("Loading the plain staging")));
+  useEffect(() => { if (!here) loadParts(["plain"]).then(() => setHere(true)).catch(cancelRender); }, [here, cancelRender]);
+  useEffect(() => { if (here && handle !== null) continueRender(handle); }, [here, handle, continueRender]);
+  useEffect(() => () => { if (handle !== null) continueRender(handle); }, [continueRender, handle]);
+  return here ? <>{children()}</> : null;
+};
 /** a close-up of a screen, when the scene has one (late.ts) */
 const Screen: React.FC<React.ComponentProps<NonNullable<ReturnType<typeof screensOf>>["ScreenLayer"]>> = (p) => { const L = p.scene.screen ? screensOf()?.ScreenLayer : undefined; return L ? <L {...p} /> : null; };
 /** the pictures within a shot's picture, when the reel has any (parts.ts); else the shot as it is */

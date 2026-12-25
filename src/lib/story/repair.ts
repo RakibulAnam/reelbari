@@ -39,6 +39,8 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
   const rec: Rec = structuredClone(rec0), notes: string[] = [], N = (s: string) => notes.push(s), of = (s: number): Sentence | undefined => rec.sentences[s - 1];
   // a sentence left out holds the picture: its states go on
   rec.beats = rec.sentences.map((s, i): Beat => rec.beats.find((b) => b.s === s.n) ?? { s: s.n, place: rec.beats.filter((b) => b.s < i + 1).pop()?.place ?? rec.beats[0]?.place ?? rec.places[0].id, deeds: [] });
+  // (and one that plays in a place nobody described, as parts written apart may have it, plays where the story just was)
+  rec.beats.forEach((b, i) => { if (!rec.places.some((p) => p.id === b.place)) b.place = rec.beats[i - 1]?.place ?? rec.places[0].id; });
 
   // where nobody says where it is, it is where such a thing is done, and not an empty plain
   if (rec.places.length === 1 && rec.places[0].what === "a plain place") { const all = [...rec.beats.flatMap((b) => b.deeds.flatMap((d) => [d.do, d.to, d.with, d.how, d.end?.of])), ...Object.keys(rec.things)].filter(Boolean).join(" ").replace(/-/g, " "), row = HOMES.find(([re]) => re.test(all)) ?? HOMES[HOMES.length - 1], p = rec.places[0], id = p.id; p.id = row[1]; p.what = row[2]; p.in = row[3]; for (const b of rec.beats) if (b.place === id) b.place = p.id; N(`nobody says where it is: ${p.what}`); }
@@ -119,7 +121,7 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
   const vehicleOf = (d: Deed): string | undefined => [d.with, d.to, d.end?.of].find((x): x is string => !!x && !cast.has(x) && VEHICLE.test(x.replace(/-/g, " ")));
 
   for (const b of rec.beats) {
-    const out: Deed[] = [], s = of(b.s)!, was0 = new Map(st);
+    const out: Deed[] = [], s = of(b.s)!, was0 = new Map(st), /** who was put under what for this sentence: once is enough */ under0 = new Set<string>();
     const make = (d: Deed, end: Is, do_: Deed["do"], to?: string) => { out.push({ who: d.who, do: do_, ...(to ? { to } : {}), word: d.word, end, made: true }); st.set(d.who, end); N(`s${b.s} ${d.who} ${do_}: ${text(end)}`); };
     // R2: whoever speaks is there
     if (s.says && cast.has(s.says) && (st.get(s.says)?.pose ?? "gone") === "gone" && !b.deeds.some((d) => d.who === s.says)) make({ who: s.says, do: "come", word: wordsOf(s.text)[0] ?? "" }, { pose: "stand" }, "come");
@@ -142,15 +144,15 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
       if (/^(?:stand|sit|lie|kneel|crouch)$/.test(d.do) && same(d.end, st.get(d.who)) && !d.with && !d.key) continue;
       // R3: out from under it, or a head against it: they were under it
       const under = st.get(d.who);
-      if ((d.do === "crawl" && d.end?.rel !== "under" || d.do === "bump" && d.part === "head") && to && !cast.has(to) && under?.of !== to && !GROUND.test(to)) {
-        const end: Is = { pose: "crawl", rel: "under", of: to }, going: Deed = { who: d.who, do: "crawl", to, word: "", end, made: true }, before = rec.beats.filter((q) => q.s < b.s && q.place === b.place && (of(q.s)?.says === d.who || q.deeds.some((x) => x.who === d.who && x.to === to))).pop();
+      if ((d.do === "crawl" && (d.end?.rel !== "under" || /* (who knocks their head on it in the same breath was on the way out) */ b.deeds.slice(b.deeds.indexOf(d) + 1).some((x) => x.who === d.who && x.to === to && /^(?:bump|hit)$/.test(x.do))) || d.do === "bump" && d.part === "head") && to && !cast.has(to) && !(under?.of === to && under.rel === "under") && !GROUND.test(to) && !under0.has(`${d.who} ${to}`)) {
+        under0.add(`${d.who} ${to}`); const end: Is = { pose: "crawl", rel: "under", of: to }, going: Deed = { who: d.who, do: "crawl", to, word: "", end, made: true }, before = rec.beats.filter((q) => q.s < b.s && q.place === b.place && (of(q.s)?.says === d.who || q.deeds.some((x) => x.who === d.who && x.to === to))).pop();
         if (before) { going.word = wordsOf(of(before.s)!.text)[0] ?? ""; before.deeds.push(going); N(`s${before.s} ${d.who} goes under ${to}`); } else { going.word = wordsOf(s.text)[0] ?? ""; out.push(going); N(`s${b.s} ${d.who} goes under ${to}`); } st.set(d.who, end);
       }
       // R4: a low state ends before an upright deed
       const now = st.get(d.who)!;
       // (whoever is said to lie there afterwards as before does it lying: a laugh on the floor)
       const stays = !!d.end && d.end.pose === now.pose && (now.pose === "lie" || now.pose === "hang") && !/^(?:dance|run|jump|follow|leave|go|kick|cook|work)$/.test(d.do);
-      if (!stays && LOW.has(now.pose) && now.pose !== "climb" && now.pose !== "swim" && UPRIGHT.has(d.do) && !(now.pose === "hang" && /^(?:give|wave)$/.test(d.do))) make(d, now.of ? { pose: "stand", rel: "beside", of: now.of } : { pose: "stand" }, "stand");
+      if (!stays && (LOW.has(now.pose) || /* (told to stand afterwards: they got up for it) */ /^(?:kneel|crouch)$/.test(now.pose) && d.end?.pose === "stand") && now.pose !== "climb" && now.pose !== "swim" && UPRIGHT.has(d.do) && !(now.pose === "hang" && /^(?:give|wave)$/.test(d.do))) make(d, now.of ? { pose: "stand", rel: "beside", of: now.of } : { pose: "stand" }, "stand");
       // R6: whoever rows or rides sits in it
       if (/^(?:row|drive|ride)$/.test(d.do)) { const v = vehicleOf(d); if (v && st.get(d.who)?.of !== v) make(d, d.do === "ride" ? { pose: "ride", rel: "on", of: v } : { pose: "sit", rel: "in", of: v }, "sit", v); if (v && !d.with) d.with = v; }
       // (who was up and is down after it got there by it: a dive under the desk)

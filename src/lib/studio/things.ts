@@ -1,3 +1,4 @@
+import { nounsIn } from "../../remotion/world/kits/words";
 import { z } from "zod";
 import { ThingSchema, type SceneTimeline, type Thing } from "../../remotion/schema";
 import { creatureSystem, creatureUser } from "../director/creature";
@@ -10,7 +11,7 @@ import type { Look } from "./brief";
 import { STAFF } from "./staff";
 import { kitCreatureOf } from "../../remotion/creature/stagewire";
 import { pictureKindOf, readyMade } from "./details";
-import { plainShape } from "../../remotion/prop/made";
+import { madeFor, plainShape } from "../../remotion/prop/made";
 
 /**
  * The creature and prop designer (prompt in src/lib/director/creature.ts): anything alive that acts (a ghost,
@@ -54,15 +55,21 @@ function standInFor(t: Thing, accent: string): unknown {
 // ───────────── the prop library (src/remotion/prop) ─────────────
 /** words that only colour, age or describe an object: "an old red umbrella" is still exactly an umbrella */
 const MODIFIERS = /\b(a|an|the|one|small|big|large|little|old|new|broken|cracked|wet|dirty|empty|full|half|open|closed|lit|unlit|hot|steaming|burning|red|blue|green|yellow|black|white|pink|orange|purple|brown|golden|gold|silver|grey|gray|clay|brass|steel|plastic|wooden|tin|glass|of|tea|cha|hanging|aluminium|aluminum|metal|iron|bamboo|paper|cloth|shiny|rusty|dented|worn|tiny|huge|tall|short|round|square|simple|plain|traditional|village|family|his|her|their|its|hard|soft|leather|rubber|heavy|light|thin|thick|long|fine|neat|bright|dark|cheap|fancy|favourite|favorite|trusty|battered)\b|লাল|নীল|সবুজ|হলুদ|কালো|সাদা|পুরনো|নতুন|ভাঙা|ভেজা|খালি|ভরা|মাটির|একটা|একটি|ছোট|বড়/g;
+/** the word that was known is the thing itself and not what it is made of or for: a stone lion is no stone, fish crates are no fish */
+const ofHead = (said: string, m: { id: string | null; group?: string }): boolean => {
+  const l = normWords(normWords(said).split(/\s(?:held|carried|on|in|inside|with|from|for|that|which|by|near|under|at|of|beside|behind|over|to|full|made|tied|lying|standing|hanging|being)\s/)[0].replace(MODIFIERS, " ")).split(" ").filter(Boolean); if (!l.length || /[^\x00-\x7f]/.test(l.join(""))) return true;
+  return [1, 2, 3].some((n) => { const w = l.slice(-n).join(" "); return [w, w.replace(/(?<=[a-z]{2})s$/, ""), w.replace(/(?<=[a-z]{2})es$/, "")].some((q) => { const c = matchProp(q); return c.how !== "none" && c.id === m.id && c.group === m.group && (n === 1 || c.how !== "word"); }); });
+};
 /**
  * The library prop a thing's words name, or null. `exact`: only when the words are the prop's name plus describing
  * words ("a red umbrella", "পুরনো ট্রাঙ্ক"), never a phrase that is about something else ("an umbrella-shaped ghost").
  */
 export function libraryProp(t: Pick<Thing, "id" | "what">, exact = false): string | null {
   const said = (t.what || t.id.replace(/-/g, " ")).slice(0, 120);
-  const m = matchProp(said);
-  if (!m.id && !m.group) return null;
-  if (!exact) return m.how === "none" ? null : said;
+  // (several of a thing, or one that floats or burns, is that thing: "floating cars")
+  const one = nounsIn(said)[0]?.name ?? said.replace(/\b(?:tethers?|lifeline|mooring lines?|tow line)\b/i, "rope").replace(/\b[a-z]{3,}ing (?=[a-z])/gi, "").replace(/(?<=[a-z]{2}(?:[^s\s]))s\s*$/i, ""), m0 = matchProp(said), m = m0.how === "none" && /^[\x00-\x7f]+$/.test(said) ? matchProp(one) : m0;
+  if (!m.id && !m.group || m.how === "word" && !ofHead(said, m)) return null;
+  if (!exact) return m.how === "none" ? null : m === m0 ? said : one;
   if (m.how === "id" || m.how === "name") return said;
   // the object is named before any clause that only says where it is or who has it: "a hanging lantern on a hook",
   // "a big black umbrella held by a constable", "a cup of milk tea". Cut there, drop describing words, and try the
@@ -99,11 +106,13 @@ function stateWords(said: string): string {
 /** a thing with nothing drawn gets a stand-in: a friendly blob if it is alive; an object, a known one by its name or a plain parcel */
 /** the grey blob with eyes the repair desk gives a thing that came without a drawing (director/repair.ts): not a drawing */
 export const isBlank = (t: Pick<Thing, "parts">) => t.parts.length === 3 && t.parts[0].shape === "blob" && t.parts[0].color === "#9a9a9a" && t.parts[1].role === "eye" && t.parts[2].role === "eye";
+/** a car that comes, a vending machine that hums: it acts and is a thing all the same, so nobody designs a body with a face for it */
+export const isEngine = (t: Pick<Thing, "id" | "what" | "voice" | "creature">): boolean => !t.voice && !t.creature && !kitCreatureThing(t as Thing) && !!(libraryProp(t, true) || madeFor(t.what || t.id));
 export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c81e"): Thing[] {
   things = things.map((t) => (isBlank(t) ? { ...t, parts: [] } : t));
   // (an object the hand-drawn examples know, a hilsa for the pot, stays an object; any other animal is a kit creature)
   const objectWord = (t: Thing) => KNOWN.some(([re]) => re.test(`${t.id} ${t.what}`)) || !!readyMade(t);
-  return things.map((t) => (t.parts.length ? t : alive.has(t.id) || t.voice || t.creature ? kitCreatureThing(t)?.thing ?? ThingSchema.parse({ ...t, parts: standInAlive(t) }) : (!objectWord(t) ? kitCreatureThing(t)?.thing : null) ?? ThingSchema.parse(standInFor(t, accent))));
+  return things.map((t) => (t.parts.length ? t : alive.has(t.id) || t.voice || t.creature ? kitCreatureThing(t)?.thing ?? ThingSchema.parse(/* (a car that comes, a machine that hums, is that machine, with no eyes) */ isEngine(t) ? standInFor(t, accent) : { ...t, parts: standInAlive(t) }) : (!objectWord(t) ? kitCreatureThing(t)?.thing : null) ?? ThingSchema.parse(standInFor(t, accent))));
 }
 
 // ───────────── the creature kit (src/remotion/creature, MASTER item 34) ─────────────

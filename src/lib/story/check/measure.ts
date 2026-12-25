@@ -15,7 +15,7 @@ import { worldIn } from "../../../remotion/world";
 import "../../../remotion/stage/styles/index";
 import "../../studio/core";
 import { carriedOut, depthIn, freeOf, patchesOf } from "./cover";
-import type { Do, Fault, Look, Pose, Rel, Seen, SeenBody, SeenDeed, World } from "../types";
+import type { Do, Fault, Look, Pose, Rel, Seen, SeenBody, SeenDeed, SeenPic, World } from "../types";
 
 // the played frame is read as it comes: what a style adds to it is its own
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,8 +34,14 @@ const ACTION_DO: Record<string, Do> = { kick: "kick", throw: "throw", give: "giv
 const BIND_DO: Record<string, Do> = { carry_person: "carry", carry: "carry", tug: "pull", push: "push", pull: "pull", hold: "hold", lift: "lift", ride: "ride", lead: "pull", lean: "stand" };
 const WEATHER: Record<string, World[]> = { rain: ["rain"], storm: ["storm", "rain", "wind"], snow: ["snow"], fog: ["fog"], wind: ["wind"], dust: ["wind"], leaves: ["wind"] };
 
-/** `again`: only these scenes are looked at anew, the rest is as it was seen before */
-export function measure(t: Any, PER_SEC = 4, again?: { was: Seen; only: ReadonlySet<number> }, /** before there is a camera: the stage itself is looked at, everybody whole */ bare = false): Seen {
+/** Two versions of a scene of which only the camera differs: is the set-up at this moment, and the one it glides from, the same in both? */
+function sameCam(was: Any, now: Any): ((u: number) => boolean) | null {
+  if (!was?.cam || !now?.cam || Object.keys({ ...was, ...now }).some((k) => k !== "cam" && was[k] !== now[k])) return null;
+  const at = (cam: Any[], u: number) => cam.findLastIndex((k) => k.t <= u + 1e-9);
+  return (u) => { const a = at(was.cam, u), b = at(now.cam, u); return a >= 0 && b >= 0 && was.cam[a] === now.cam[b] && was.cam[a + 1]?.t === now.cam[b + 1]?.t && (now.cam[b].cut || was.cam[a - 1] === now.cam[b - 1]); };
+}
+/** `again`: only these scenes are looked at anew, the rest is as it was seen before; `from`: the timeline that was seen then, and of a scene in which only the camera is another one the set-ups that stayed are not solved again */
+export function measure(t: Any, PER_SEC = 4, again?: { was: Seen; only: ReadonlySet<number>; from?: Any }, /** before there is a camera: the stage itself is looked at, everybody whole */ bare = false): Seen {
   const meta = computeTimelineMeta(t, null), fps: number = meta.fps, frames: number[] = meta.sceneFrames, shots: Any[] = t.staging?.shots ?? [], sets: Any[] = t.staging?.sets ?? [];
   const nameOf = new Map<string, string>([...(t.characters ?? []).map((c: Any) => [c.id, c.name]), ...(t.things ?? []).map((x: Any) => [x.id, x.what ?? x.id])] as [string, string][]), people = new Set((t.characters ?? []).map((c: Any) => c.id));
   const looks: Look[] = [], deeds: SeenDeed[] = [], faults: Fault[] = [], lines: Seen["lines"] = []; let from = 0;
@@ -108,8 +114,12 @@ export function measure(t: Any, PER_SEC = 4, again?: { was: Seen; only: Readonly
     let litBefore: Any; for (let j = i - 1; j >= 0 && (t.staging!.shots[j]?.set ?? 0) === (shot.set ?? 0) && !litBefore; j--) litBefore = ((t.staging!.shots[j] as Any).lights ?? []).filter((x: Any) => !x.source && !x.who).at(-1);
     // ── what is there, four times a second ──
     const n = Math.max(3, Math.round(sec * PER_SEC)), sat = new Map<string, readonly number[]>(), /** who stood still in this scene and was seen */ stands = new Map<string, readonly number[]>(), rolls = new Set<string>((w.supports ?? []).filter((x: Any) => (x.path ?? []).some((q: Any) => Math.abs(q.at[0] - x.path[0].at[0]) > 0.5)).map((x: Any) => String(x.who)));
+    const keep = (b: SeenBody): void => { if (/sit|lie/.test(b.pose) && b.inside > 0.4 && !/* (whoever drives off is on the way out of the picture) */ rolls.has(String(b.on ?? "").split(".")[0])) sat.set(b.who, b.at); else if (b.inside > 0.4) { sat.delete(b.who); if (b.pose === "stand" && !b.moving && !w.arena) stands.set(b.who, b.at); else stands.delete(b.who); } };
+    const kept = again?.from && !edit && again.from.staging?.sets === t.staging?.sets && again.from.scenes === t.scenes ? sameCam(again.from.staging?.shots?.[i], shot) : null, before = kept ? again!.was.looks.filter((l) => l.scene === i) : [];
     for (let k = 0; k < n; k++) {
-      const f = clamp(Math.round(((k + 0.5) / n) * dur), 0, dur - 1), u = f / dur; let q: Any; try { q = bare && !edit ? onStage(standing(t, sc, i, f, dur, from)) : edit ? shotFrame(edit.tl, edit.tl.scenes[edit.src], edit.src, sourceFrame(edit, f) ?? 0, frames[edit.src], starts[edit.src], 1) : shotFrame(t, sc, i, f, dur, from, 1); } catch { continue; }
+      const f = clamp(Math.round(((k + 0.5) / n) * dur), 0, dur - 1), u = f / dur, old = kept?.(u) ? before.find((l) => Math.abs(l.t - t0 - f / fps) < 1e-4) : undefined;
+      if (old) { looks.push(old); for (const b of old.bodies) keep(b); continue; }
+      let q: Any; try { q = bare && !edit ? onStage(standing(t, sc, i, f, dur, from)) : edit ? shotFrame(edit.tl, edit.tl.scenes[edit.src], edit.src, sourceFrame(edit, f) ?? 0, frames[edit.src], starts[edit.src], 1) : shotFrame(t, sc, i, f, dur, from, 1); } catch { continue; }
       const pl = q.pl, cam = q.solved?.cam, stage: Any[] = pl.actors, lit = q.camActors;
       const bodies: SeenBody[] = stage.filter((a) => (!/^off/.test(a.spot) || /* (on the way out they are still in it) */ (!!a.from && a.moveT < 1 && a.x > -60 && a.x < 1140)) && a.variant !== "none" && a.variant !== "hidden").map((a): SeenBody => {
         const d = standDepth(pl, a), box = a.at?.box ?? (a.thingPx ? { l: -a.thingPx * 0.4, r: a.thingPx * 0.4, t: -a.thingPx, b: 0 } : { l: -110 * a.scale, r: 110 * a.scale, t: -620 * a.scale, b: 0 }), foot = roomAt(a.x, a.y + (box.b > 20 ? box.b : 0), d), m = d / 3000 / METRE;
@@ -125,12 +135,13 @@ export function measure(t: Any, PER_SEC = 4, again?: { was: Seen; only: Readonly
         const drawn: Pose = wet && !/lie|hang|climb|fly/.test(pose) ? (pose === "swim" ? "swim" : "float") : boat && /boat|nouka|raft|canoe/.test(boat) && !rolls0 && fleet.some((v) => v.driver === a.who) ? "stand" : pose;
         const tc = pl.touch?.[a.who], touches = tc?.target && (tc.k ?? 1) > 0.55 ? String(tc.target).split(".")[0] : "";
         const standsOn = (w.supports ?? []).filter((q: Any) => q.who === a.who && q.t <= u + 0.01).at(-1)?.on;
-        const s = spotOf(a.spot), hands = (a.at ? [a.at.hand, a.at.handF] : []).map((h: Any) => q.toScreen({ x: a.x + h.x, y: a.y + h.y }, a)).map((p: Any): [number, number] => [p.x / W, p.y / H]);
+        const s = spotOf(a.spot), hands = (a.at ? handsAt(a, tc) : []).map((h: Any) => q.toScreen({ x: a.x + h.x, y: a.y + h.y }, a)).map((p: Any): [number, number] => [p.x / W, p.y / H]);
         const rec = (t.characters ?? []).find((x: Any) => x.id === a.who)?.recipe, words = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(words) : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => (/^(?:what|kind|name|slot|of)$/.test(k) ? words(x) : [])) : []);
         const dress = [...words(rec?.garments), ...words(rec?.gear), ...words(rec?.extras), ...words(rec?.props), ...(rec?.face?.eyes?.glasses ? ["glasses"] : []), ...(a.worn ?? []).filter((x: Any) => x.on !== false).flatMap(words), ...(a.marks ?? [])].filter((x) => !(a.off ?? []).includes(x));
         const inHand = [a.held, a.grip?.k > 0.4 ? a.grip.what : null, /* (and what sits on them) */ ...(pl.act.loose ?? []).filter((l: { on?: { who: string } }) => l.on?.who === a.who).map((l: { id: string }) => l.id)].filter((x): x is string => typeof x === "string" && !!x).map(pieceName);
         return {
           who: a.who, name: nameOf.get(a.who) ?? a.who, ...(a.thingPx ? { thing: true as const } : {}), pose: drawn, act, ...(bind ? { on: pieceName(bind.who[0]), rel: "on" as const } : told?.on?.startsWith("piece.") && /^(?:feet|seat)$/.test(told.by) ? { on: pieceName(told.on.slice(6)), rel: "on" as const } : sup?.by === "medium" && !sup.on || standsOn === "pondbed" ? { on: "water lake river pond sea", rel: "in" as Rel } : sup?.on ? { on: String(sup.on).replace(/\.under$/, ""), rel: (/\.under$/.test(String(sup.on)) ? "under" : "on") as Rel } : boat ? { on: String(boat), rel: "on" as const } : s.of && !s.of.startsWith("@") ? { on: s.of, rel: s.rel } : pose !== "hang" && deckAt(w, foot[0] / METRE, foot[1] / METRE) ? { on: deckAt(w, foot[0] / METRE, foot[1] / METRE), rel: "on" as const } : pose === "hang" ? { on: "edge hold", rel: "on" as const } : a.layer === "floor" || foot[1] < 0.6 ? { on: "ground floor", rel: "on" as const } : {}),
+          ...(a.at ? { feet: [a.at.foot, a.at.footF ?? a.at.foot].map((h: Any) => q.toScreen({ x: a.x + h.x, y: a.y + h.y }, a)).map((p: Any): [number, number] => [p.x / W, p.y / H]), mouth: ((p: Any): [number, number] => [p.x / W, p.y / H])(q.toScreen({ x: a.x + a.at.mouth.x, y: a.y + a.at.mouth.y }, a)) } : {}), sunk: clamp((line - foot[1] / METRE) / Math.max(0.2, (box.b - box.t) * m), 0, 1),
           at: [foot[0] / METRE, foot[1] / METRE, (foot[2] + 30) / METRE], half: Math.max(0.1, ((box.r - box.l) / 2) * m), h: Math.max(0.2, (box.b - box.t) * m), box: [x0 / W, y0 / H, x1 / W, y1 / H], head: [fc.x / W, fc.y / H, fc.r / W], hands, inside, face: fc.r > 14 && fc.x > fc.r * 0.3 && fc.x < W - fc.r * 0.3 && fc.y > 0 && fc.y < H && turned < 118, ...(a.walking || (a.moveT < 1 && a.from) ? { moving: true as const } : {}), ...(wet ? { wet: true as const } : {}),
           holds: [...new Set(inHand)], ...(touches && touches !== "self" ? { touches, ...(Number.isFinite(tc.gap) ? { gap: tc.gap / 357 } : {}) } : {}), wears: dress, mood: a.mood,
         };
@@ -144,6 +155,7 @@ export function measure(t: Any, PER_SEC = 4, again?: { was: Seen; only: Readonly
       const game = w.arena ? playedLook(w, u, sec) : null; if (game) for (const b of bodies) { const p = game.pose[b.who]; if (p) b.pose = p; const h = game.tools?.[b.who]; if (h && !b.holds.includes(h)) b.holds.push(h); } if (game?.ball) { const { at: b, held, rel, of } = game.ball, who = held && bodies.find((x) => x.who === held); if (who && !who.holds.some((h) => /ball/.test(h))) who.holds.push("ball"); if (!held) lies.push({ at: b, thing: "ball", rel, of, seen: true }); }
       // a machine that has gone over lies there
       for (const m of w.assemblies ?? []) { const s = (w.supports ?? []).filter((x: Any) => x.who === m.id).at(-1), roll = s?.turn?.roll, now = Array.isArray(roll) ? roll.filter((k: Any) => k.t <= u).at(-1)?.v : roll, on = s?.path?.filter((k: Any) => k.t <= u).at(-1)?.at ?? s?.path?.[0]?.at; if (Math.abs(now ?? 0) > 60 && on) lies.push({ at: on, thing: pieceName(m.id), rel: "on", of: (w.medium?.parts ?? []).some((p: Any) => p.kind === "water") ? "ground in water" : "ground floor", seen: true }); }
+      const pics = bare ? undefined : picsOf(q, w, u, stage, bodies, lies, things, solid, cam);
       const world = new Set<World>(), wf = pl.world, seenAt = (x: number, y: number, z: number): boolean => { if (!cam) return true; try { const r = cam.kind === "crop" ? null : project(cam, fromMetres([x, y, z])); return !r || (r.k > 0 && r.x > 0 && r.x < W && r.y > 0 && r.y < H); } catch { return true; } };
       for (const x of WEATHER[shot.weather] ?? []) world.add(x);
       if (wf?.medium?.kind === "water" || wf?.border > 0.05 || (w.medium?.parts ?? []).some((p: Any) => p.kind === "water" && p.region === "below" && (typeof p.y === "number" ? p.y : -1) > -0.1)) world.add("flood"); if (shot.water && (typeof shot.water.level === "number" ? shot.water.level : Math.max(...(shot.water.level ?? []).map((k: Any) => k.v), 0)) > 0.02) world.add("flood"); if (shot.travel?.through?.includes?.("river")) world.add("flood");
@@ -157,8 +169,8 @@ export function measure(t: Any, PER_SEC = 4, again?: { was: Seen; only: Readonly
       if (mob.length || bodies.filter((b) => !b.thing && b.inside > 0.4).length >= 6) world.add("crowd");
       const open = [...new Set<string>((shot.setKeys ?? []).filter((x: Any) => x.t <= u && x.open !== undefined).map((x: Any) => String(x.piece)))].filter((id: Any) => ((shot.setKeys ?? []) as Any[]).filter((x) => x.piece === id && x.t <= u && x.open !== undefined).at(-1).open > 0.3).map(pieceName);
       const stood = stage.map((a) => String(a.who)), miss = [...sat, ...stands].filter(([w, p]) => !stood.includes(w) && seenAt(p[0], p[1] + 0.5, p[2])).map(([w]) => w);
-      for (const b of bodies) if (/sit|lie/.test(b.pose) && b.inside > 0.4 && !/* (whoever drives off is on the way out of the picture) */ rolls.has(String(b.on ?? "").split(".")[0])) sat.set(b.who, b.at); else if (b.inside > 0.4) { sat.delete(b.who); if (b.pose === "stand" && !b.moving && !w.arena) stands.set(b.who, b.at); else stands.delete(b.who); }
-      looks.push({ stood, miss, t: t0 + f / fps, scene: i, set: shot.set ?? 0, bodies: bodies.filter((b) => !drops.has(b.who)), lies, world: [...world], open });
+      for (const b of bodies) keep(b);
+      looks.push({ stood, miss, t: t0 + f / fps, scene: i, set: shot.set ?? 0, bodies: bodies.filter((b) => !drops.has(b.who)), lies, world: [...world], open, ...(pics ? { pics } : {}), ...(typeof pl.world?.border === "number" ? { water: pl.world.border } : {}) });
     }
     // ── the speaker of the line ──
     if (sc.voiceover?.trim() && !sc.narrated && sc.speaker) {
@@ -169,6 +181,38 @@ export function measure(t: Any, PER_SEC = 4, again?: { was: Seen; only: Readonly
   });
   faults.push(...hard(looks, shots, sets, people, frames, fps, /^(?:clay|retro3d)$/.test(t.template)));
   return { sec: from / fps, looks, deeds, faults, lines };
+}
+
+/** where the drawn hands are: at rest where the pose has them, at work where the touch sends them, as far as the arm is long (styles/figure/stage.tsx) */
+function handsAt(a: Any, tc: Any): { x: number; y: number }[] {
+  const rest = [a.at.hand, a.at.handF]; if (!tc?.at || !((tc.k ?? 1) > 0.02) || /foot|mouth/.test(String(tc.part)) || a.ride) return rest; const H = a.at.box.b - a.at.box.t, sh = a.at.chest, far = { x: tc.at.x - a.x, y: tc.at.y - a.y }, l = Math.hypot(far.x - sh.x, far.y - sh.y), q = String(tc.target).startsWith("self") ? 1 : Math.min(1, (0.37 * H) / Math.max(1, l)), k = tc.k ?? 1;
+  const go = (r: { x: number; y: number }, by?: { x: number; y: number }) => ({ x: r.x + (sh.x + (far.x - sh.x) * q + (by?.x ?? 0) - r.x) * k, y: r.y + (sh.y + (far.y - sh.y) * q + (by?.y ?? 0) - r.y) * k }); return tc.part === "graspers" ? [go(rest[0]), go(rest[1])] : tc.part === "grasper2" ? [rest[0], go(rest[1])] : [go(rest[0]), rest[1]];
+}
+/** how big a thing is in a hand, stage px (as both engines size it, near enough for an eye) */
+const inHand = (th: Any): number => Math.min((th?.height ?? 0) > 0.42 ? 400 : 250, Math.max(52, (th?.height ?? 0.2) * 520));
+/** every thing, piece and machine of this picture with its box in it: what an eye would find, whatever row put it there */
+function picsOf(q: Any, w: Any, u: number, stage: Any[], bodies: SeenBody[], lies: Look["lies"], things: ReadonlyMap<string, Any>, solid: boolean, cam: Any): SeenPic[] {
+  const pl = q.pl, out: SeenPic[] = [], now: ReadonlyMap<string, Any> = pl.things ?? things, patches = cam ? patchesOf(q, w, u, !!pl.shot?.travel, things) : [], deep = cam ? bodies.map((b) => ({ b, z: depthIn(cam, [b.at[0], 0, b.at[2]]) })) : [];
+  const name = (id: string) => `${id} ${things.get(id)?.what ?? ""}`.trim(), changed = (id: string): { changed?: string } => { const a = things.get(id), b = now.get(id); return a && b && a !== b ? { changed: "drawn anew" } : {}; };
+  const clearOf = (box: SeenPic["box"], z: number, own: (id: string) => boolean): number => { let free = 0, n = 0; for (const fx of [0.2, 0.5, 0.8]) for (const fy of [0.2, 0.5, 0.8]) { const x = box[0] + (box[2] - box[0]) * fx, y = box[1] + (box[3] - box[1]) * fy; n++; if (!patches.some((p) => p.z < z - 0.25 && !own(p.id) && x > p.box[0] && x < p.box[2] && y > p.box[1] && y < p.box[3]) && !deep.some(({ b, z: k }) => { const m = (b.box[2] - b.box[0]) * 0.24; return !b.thing && !own(b.who) && k < z - 0.25 && x > b.box[0] + m && x < b.box[2] - m && y > b.box[1] && y < b.box[3]; })) free++; } return free / n; };
+  const box = (x: number, y: number, wide: number, tall: number): SeenPic["box"] => [(x - wide / 2) / W, (y - tall) / H, (x + wide / 2) / W, y / H];
+  const aspect = (id: string): [number, number] => { const l: Any[] = (things.get(id)?.parts ?? []).filter((p: Any) => (p.opacity ?? 1) > 0.3); if (!l.length) return [1, 1]; const x = Math.max(...l.map((p) => p.x + p.w / 2)) - Math.min(...l.map((p) => p.x - p.w / 2)), y = Math.max(...l.map((p) => p.y + p.h / 2)) - Math.min(...l.map((p) => p.y - p.h / 2)), m = Math.max(x, y, 1); return [Math.max(0.2, x / m), Math.max(0.2, y / m)]; };
+  for (const a of stage) {
+    const b = bodies.find((x) => x.who === a.who); if (!b || !a.at) continue; const k = b.box, scale = ((k[3] - k[1]) * H) / Math.max(60, a.at.box.b - a.at.box.t), z = cam ? depthIn(cam, [b.at[0], 0, b.at[2]]) : 0;
+    const has = [typeof a.held === "string" ? a.held : null, a.grip?.k > 0.4 ? a.grip.what : null].filter((x): x is string => !!x); has.forEach((id, n) => { const h = b.hands[n % Math.max(1, b.hands.length)]; if (!h) return; const px = inHand(things.get(id)) * scale, [ax, ay] = aspect(id); const at = box(h[0] * W, h[1] * H + (px * ay) / 2, px * ax, px * ay); out.push({ id, name: name(id), box: at, how: "held", who: a.who, clear: clearOf(at, z, (x) => x === a.who), at: b.at, ...changed(id) }); });
+  }
+  for (const l of pl.act.loose ?? []) {
+    const p = q.toScreen({ x: l.x, y: l.y - (l.lift ?? 0) }, l.id), k = q.lens?.kAt ? q.lens.kAt(l, l.id) : q.v?.s ?? 1, th = things.get(l.id), px = (solid && inHand(th) < 130 ? inHand(th) : Math.min(l.back ? 420 : 260, Math.max(92, (th?.height ?? 0.3) * 540))) * k, [ax, ay] = aspect(l.id), turned = Math.abs(Math.sin(((l.rot ?? 0) * Math.PI) / 180)) > 0.7, at = box(p.x, p.y, px * (turned ? ay : ax), px * (turned ? ax : ay)), m = roomAt(l.x, l.y), z = cam ? project(cam, m).z : 0, under = lies.find((x) => !x.piece && x.thing.startsWith(l.id))?.of ?? "";
+    out.push({ id: l.id, name: name(l.id), box: at, how: "loose", clear: clearOf(at, z, (x) => under.startsWith(x)), at: [m[0] / METRE, (l.lift ?? 0) / 357, (m[2] + 30) / METRE], ...changed(l.id) });
+  }
+  if (!pl.shot?.travel) for (const p of pl.layout.placed) {
+    const d = pieceDepth(p), mark = pl.layout.marks[p.id], own = patches.filter((x) => x.id === p.id), c = q.toScreen({ x: p.x + p.w / 2, y: mark?.y ?? 1100 }, d), k = q.lens?.kAt ? q.lens.kAt({ x: p.x, y: mark?.y ?? 1100 }, d) : q.v?.s ?? 1, th = p.thing ? things.get(p.thing) : undefined, tall = Math.min(1100, th?.height ? th.height * 520 : p.kind === "thing" ? 400 : (mark?.h ?? 700) * 0.5) * k, at: SeenPic["box"] = own.length ? [Math.min(...own.map((x) => x.box[0])), Math.min(...own.map((x) => x.box[1])), Math.max(...own.map((x) => x.box[2])), Math.max(...own.map((x) => x.box[3]))] : box(c.x, c.y + tall / 2, p.w * k, tall), g = roomAt(p.x + p.w / 2, 1700, d);
+    out.push({ id: p.id, name: [p.id, p.kind, p.label, p.thing, th?.what, p.build?.name].filter(Boolean).join(" "), box: at, how: "piece", clear: clearOf(at, cam ? project(cam, g).z : 0, (x) => x === p.id), at: [g[0] / METRE, 0, (g[2] + 30) / METRE], ...(p.thing ? changed(p.thing) : {}) });
+  }
+  for (const b of bodies) if (b.thing) out.push({ id: b.who, name: b.name, box: b.box, how: "body", clear: b.clear ?? 1, at: b.at, ...changed(b.who) });
+  for (const m of w.assemblies ?? []) { const path: Any[] = (w.supports ?? []).filter((x: Any) => x.who === m.id).at(-1)?.path ?? [], at = path.filter((k) => k.t <= u).at(-1)?.at ?? path[0]?.at; if (!cam || !at) continue; const [L, T] = [m.size?.[0] > 0.3 ? m.size[0] : 2, m.size?.[1] > 0.3 ? m.size[1] : 1.5], pts = ([[-1, 0], [1, 0], [-1, 1], [1, 1]] as const).map(([s, h]) => project(cam, fromMetres([at[0] + (s * L) / 2, at[1] + T * h, at[2]]))); if (pts.some((p) => !(p.k > 0))) continue; const xs = pts.map((p) => p.x / W), ys = pts.map((p) => p.y / H); out.push({ id: String(m.id), name: `${m.id} ${m.kind ?? ""} ${m.what ?? ""}`, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], how: "machine", clear: 1, at }); }
+  const tr = pl.shot?.travel; if (tr) for (const v of [tr, ...(tr.with ?? [])]) { const on = bodies.filter((b) => b.who === v.driver || v.riders?.includes(b.who)); if (!on.length || !v.carrier) continue; const l = Math.min(...on.map((b) => b.box[0])), r = Math.max(...on.map((b) => b.box[2])), t0 = Math.min(...on.map((b) => b.box[1])), d = Math.max(...on.map((b) => b.box[3])), wide = r - l; out.push({ id: String(v.id ?? v.carrier), name: `${v.id ?? ""} ${v.carrier} ${(v.what ?? "")}`, box: [l - wide * 0.6, (t0 + d) / 2, r + wide * 0.6, d + (d - t0) * 0.15], how: "machine", clear: 1, at: on[0].at }); }
+  return out;
 }
 
 /** half a body's depth on the floor, by pose, metres for a grown-up (STORY.md 5.3) */

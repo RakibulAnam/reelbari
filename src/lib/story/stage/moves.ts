@@ -1,3 +1,4 @@
+import { TILT } from "../../studio/mount";
 import type { ActorKey } from "../../../remotion/stage/types";
 import type { Deed, Is, Told } from "../types";
 import { nowOf } from "../play";
@@ -139,6 +140,8 @@ export function locate(S: Scene, who: string, is: Is, from: Loc | undefined, oth
   // whoever has somebody on their shoulders stays under them
   if (from && is.pose === "stand" && [...S.mem.men.values()].some((m) => m.loc.kind === "on" && S.who(m.loc.of!).includes(who))) return from;
   if (of && S.mem.cars.has(of) && (is.rel === "on" || is.rel === "in")) return { kind: "in", x: S.mem.cars.get(of)!, at: S.floor(S.mem.cars.get(of)!, false), of };
+  // (where nothing holds them down they are where they would stand, off the floor)
+  if (tr.adrift) { const c = S.isOne(of) ? S.mem.men.get(S.who(of)[0]) : undefined, p = pieceAt(S.L, of), x0 = c && c.loc.kind !== "off" ? c.loc.x + (home < c.loc.x ? -0.75 : 0.75) : p ? Math.max(-0.9, Math.min(0.9, middle(S.L, p.id)! * 0.6)) : from && from.kind !== "off" ? from.x : home; S.tight = false; const x = S.free(who, x0, "stand", [-1.2, 1.2], others); S.tight = false; return { kind: "swim", x, at: S.floor(x, false) }; }
   if (is.pose === "fly") return { kind: "air", x: from && from.kind !== "off" ? from.x : home, at: S.floor(home, false) };
   if (tr.high) {
     const hi = tr.high, edge = hi.right[0]; if (is.pose === "hang") return { kind: "hang", x: edge + 0.14, at: S.floor(edge + 0.14, false, TOP), of: "farroof" };
@@ -209,6 +212,10 @@ export function support(S: Scene, who: string, loc: Loc, is: Is, s: number) {
   else if (loc.kind === "air") { const f = S.mem.men.get(who)?.face ?? 1, y = S.mem.tr.high ? S.mem.tr.high.h + 1.3 : 2.35; S.sup(who, s, { by: "none", move: "glide", turn: { pitch: 80, yaw: 90 * f }, path: [{ t: S.T(s), at: [loc.x - 0.7 * f, y - 0.1, -0.2] }, { t: S.T((s + S.sec) / 2), at: [loc.x, y + 0.15, -0.2] }, { t: 1, at: [loc.x + 0.7 * f, y, -0.2] }] }); }
   else if (loc.kind === "swim" && S.mem.tr.wade && !/^(?:swim|float)$/.test(is.pose)) S.sup(who, s, { by: "feet", on: "pondbed", move: "still", turn: { pitch: 0, yaw: 90 * (S.mem.men.get(who)?.face ?? 1) }, path: [{ t: S.T(s), at: [loc.x, 0, WATER_Z] }] });
   else if (loc.kind === "swim" && S.mem.tr.wade) { const f = S.mem.men.get(who)?.face ?? 1, swims = is.pose === "swim", far = swims ? Math.min(1.1, (S.sec - s) * 0.22) : 0; S.sup(who, s, { by: "medium", move: swims ? "kick" : is.pose === "float" ? "paddle" : "still", turn: { pitch: swims ? 78 : /* (on the back, face to the sky) */ is.pose === "float" ? -78 : 0, yaw: 90 * f }, path: [{ t: S.T(s), at: [loc.x - far * f, swims ? -0.04 : 0.12, WATER_Z] }, { t: 1, at: [loc.x + far * f, swims ? -0.04 : 0.12, WATER_Z] }] }); }
+  // (each a little differently turned; who hangs head down does)
+  else if (loc.kind === "swim" && S.mem.tr.adrift) { const f = S.mem.men.get(who)?.face ?? 1, k = [...S.mem.men.keys()].indexOf(who), over = is.pose === "hang"; S.sup(who, s, { by: "medium", move: "still", turn: { pitch: over ? 168 : is.pose === "lie" ? 70 : TILT[k % 4], yaw: (over ? 30 : 50) * f } }); }
+  // (overboard: in the water beyond the deck, which lies that much lower)
+  else if (loc.kind === "swim" && S.mem.tr.mount) { const low = S.mem.tr.mount.part === "deck" ? 1.3 : 0.25, z = low > 1 ? -8 : -3.4; S.sup(who, s, { by: "medium", move: is.pose === "swim" ? "kick" : "paddle", turn: { pitch: 8, yaw: 90 * (S.mem.men.get(who)?.face ?? 1) }, path: [{ t: S.T(s), at: [loc.x * 1.5, -low - 0.95, z] }] }); }
   else if (loc.kind === "swim") S.sup(who, s, { by: "medium", move: is.pose === "swim" ? "kick" : "paddle", turn: { pitch: 10 } });
   else if (loc.kind === "high" && loc.of === "farroof") S.sup(who, s, { by: "feet", on: "farroof", move: "still" });
   else if (is.pose === "crawl" && loc.kind === "floor") S.sup(who, s, { by: "hands+feet", move: "crawl", turn: { pitch: 82 } });
@@ -245,7 +252,7 @@ export function move(S: Scene, who: string, is: Is, s: number, others: string[],
   if (moved && was.kind !== "seat" && loc.kind !== "seat" && Math.abs(loc.x - was.x) > 0.1) m.face = loc.x > was.x ? 1 : -1;
   // (to a saddle they walk first, and sit when they are there)
   if (loc.kind === "in" && was.kind === "floor" && Math.abs(loc.x - was.x) > 0.5 && s > 0.9) S.key(who, s - 0.85, { at: S.floor(loc.x + (was.x < loc.x ? -0.35 : 0.35), false), face: was.x < loc.x ? 1 : -1, pose: "stand", walk: true } as ActorKey);
-  const by = isStep(loc) || isStep(was) ? (D === "run" || D === "follow" ? "run" : undefined) : D === "jump" ? "leap" : wasPose === "hang" || deed === undefined && was.kind === "hang" || loc.kind === "on" ? "pulled" : D === "climb" || (was.kind === "in" && loc.kind === "high") || (was.kind === "high" && loc.kind === "in") ? "climb" : D === "run" || D === "follow" ? "run" : was.kind === "hang" || loc.kind === "hang" ? "leap" : undefined;
+  const by = S.mem.tr.adrift ? undefined : isStep(loc) || isStep(was) ? (D === "run" || D === "follow" ? "run" : undefined) : D === "jump" ? "leap" : wasPose === "hang" || deed === undefined && was.kind === "hang" || loc.kind === "on" ? "pulled" : D === "climb" || (was.kind === "in" && loc.kind === "high") || (was.kind === "high" && loc.kind === "in") ? "climb" : D === "run" || D === "follow" ? "run" : was.kind === "hang" || loc.kind === "hang" ? "leap" : undefined;
   // (off the steps, off a table, off a chair they go headlong, and lie where they land: nobody walks down to lie down)
   if ((D === "fall" || D === "slip") && moved && is.pose === "lie" && loc.kind === "floor" && (isStep(was) || isUp(was) || was.kind === "seat")) { const side = isStep(was) ? Math.sign(loc.x - was.x) || -1 : was.x > 0.4 ? -1 : was.x < -0.4 ? 1 : m.face, x = Math.max(-0.95, Math.min(0.95, was.x + side * (isStep(was) ? 1.25 : 0.75))); m.loc = { kind: "floor", x, at: S.floor(x, false) }; m.face = side as 1 | -1; S.sup(who, s, { by: "feet", move: "still" }); S.key(who, s, { at: m.loc.at, by: "leap", pose: S.pose(who), face: m.face } as ActorKey); S.support(who, m.loc, is, s + 0.6); return; }
   const walk = !by && moved && (was.kind === "floor" || was.kind === "off" || was.kind === "high") && loc.kind !== "in" && loc.kind !== "hang" && loc.kind !== "swim";

@@ -21,7 +21,7 @@ export type Msg = { role: "system" | "user" | "assistant"; content: string };
 export const TIME_SCALE = Math.min(4, Math.max(1, Number(process.env.LLM_TIMEOUT_SCALE) || 1));
 /** `signal`: aborted when the role stops waiting for this call (its time limit, its layer's deadline, the studio's end),
  *  so the provider request is cancelled and its concurrency slot freed, never left running for nobody. */
-export type CallRequest = { messages: Msg[]; temperature: number; maxTokens: number; timeoutMs?: number; step?: number; signal?: AbortSignal; /** false: the model answers at once, without its silent thinking */ think?: false };
+export type CallRequest = { messages: Msg[]; temperature: number; maxTokens: number; timeoutMs?: number; step?: number; signal?: AbortSignal; /** false: the model answers at once, without its silent thinking */ think?: false; /** told all that has been written so far, whenever more arrives; a provider that answers in one piece never calls it */ onText?: (soFar: string) => void };
 /** What a role did, for the reel's own record (`brief.notes`): who answered, how long it took, and why when it fell back. */
 export type RoleReport = { name: string; role: StudioRole; source: Source; seconds: number; calls: number; why?: string };
 export type Caller = ((role: StudioRole, req: CallRequest) => Promise<string>) & { report?: (r: RoleReport) => void };

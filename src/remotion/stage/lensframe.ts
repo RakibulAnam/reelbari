@@ -75,7 +75,7 @@ const carriedOf = (a: ActorNow) => (a as ActorNow & Placing).carried;
 const taken = (pl: readonly Stood[], who: string): boolean => { const a = pl.map((s) => s.pl.actors.find((q) => q.who === who)).filter((q): q is ActorNow => !!q && !!carriedOf(q)); if (a.length < 2) return false; if (a.some((q) => carriedOf(q)!.s?.by === "none")) return true; const p = a.map((q) => carriedOf(q)!.at); return [0, 1].some((i) => Math.max(...p.map((q) => q[i])) - Math.min(...p.map((q) => q[i])) > 1.8); };
 /** the height of the water line, where the shot has one with air above it */
 const deepest = (w: NonNullable<ReturnType<typeof worldOf>>, dur: number): number | undefined => { const n = worldAt({ ...w, supports: undefined }, { sec: 0, dur }); return n.medium.kind === "water" ? undefined : n.border; };
-const shown = (a: ActorNow) => !a.spot.startsWith("off") && a.variant !== "none" && a.variant !== "hidden" && (!!carriedOf(a) || (a.x > -120 && a.x < W + 120));
+const shown = (a: ActorNow) => !a.spot.startsWith("off") && a.variant !== "none" && a.variant !== "hidden" && (!!carriedOf(a) || /* (who made room for somebody who lies or crawls is no less there for it) */ !!a.madeRoom || (a.x > -120 && a.x < W + 120));
 const placeOf = (a: ActorNow, d: number): P3 => roomAt(a.x, a.y, d);
 /** how far a body is turned by itself for what it does, 0..90 */
 function ownYaw(t: SceneTimeline, a: ActorNow, sec: number): number {

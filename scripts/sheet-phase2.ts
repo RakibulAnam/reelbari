@@ -17,7 +17,7 @@ import path from "node:path";
 import { getServeUrl } from "../src/lib/render/remotion";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import { computeTimelineMeta } from "../src/remotion/utils";
-import { toStaging } from "../src/remotion/stage/direct";
+import { toStaging } from "../src/remotion/stage/fromdirection";
 import { shotKit2 } from "../src/lib/studio/kit2";
 import { recipeFor } from "../src/lib/studio/sets";
 import type { BriefPlace } from "../src/lib/studio/brief";

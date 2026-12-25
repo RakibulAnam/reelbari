@@ -11,7 +11,7 @@
  */
 import fs from "node:fs";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
-import { toStaging } from "../src/remotion/stage/direct";
+import { toStaging } from "../src/remotion/stage/fromdirection";
 import { castAt } from "../src/remotion/stage/play";
 import { FLOOR } from "../src/remotion/stage/catalog";
 import type { Staging } from "../src/remotion/stage/types";

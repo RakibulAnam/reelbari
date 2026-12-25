@@ -2,11 +2,10 @@ import React from "react";
 import { AbsoluteFill, Freeze, useCurrentFrame } from "remotion";
 import type { Scene } from "../schema";
 import { KineticType } from "../kinetic/KineticType";
-import { OverlayLayer, StageOverlayGroup, endStates } from "../overlay/OverlayLayer";
-import { planCarry, type CarryOut } from "../overlay/handoff";
+import type { CarryOut } from "../overlay/handoff";
 import { STAMP_ID } from "../overlay/stamp";
-import { specsFromShot, type OverlayData, type OverlaySpec } from "../overlay/spec";
-import { screensOf } from "../late";
+import type { OverlayData, OverlaySpec } from "../overlay/spec";
+import { overlaysOf, screensOf } from "../late";
 import type { Presentation } from "../screen/kitTypes";
 import type { MountKind } from "../screen/mount";
 import type { PovId } from "../screen/pov";
@@ -155,8 +154,9 @@ export function shotOverlays(shot: Shot | undefined, data?: OverlayData): Overla
   if (!shot || !Array.isArray(shot.overlay) || !shot.overlay.length) return [];
   const hit = specCache.get(shot);
   if (hit) return hit;
+  const K = overlaysOf(); if (!K) return [];
   let out: OverlaySpec[] = [];
-  try { out = specsFromShot(shot.overlay, data ?? {}); } catch { out = []; }
+  try { out = K.specsFromShot(shot.overlay, data ?? {}); } catch { out = []; }
   // a day-in-the-life time stamp owns the top of the frame: an item that would sit in the top slot too (a counter, a
   // label, an icon) starts below the stamp's pill instead of under it
   if (out.some((x) => x.kind === "caption" && STAMP_ID.test(x.id))) {
@@ -172,12 +172,13 @@ const carryCache = new WeakMap<object, Set<string>[]>();
 /** which ids arrive carried from the shot before, and that shot's end states (nothing for a reel without overlays) */
 export function carryInto(st: Staging | undefined, index: number): { carried?: Set<string>; carry?: CarryOut } {
   if (!st?.shots?.length || index <= 0 || !st.shots.some((s) => s?.overlay?.length)) return {};
+  const K = overlaysOf(); if (!K) return {};
   try {
     let plan = carryCache.get(st);
-    if (!plan) { const data = overlayDataOf(st); plan = planCarry(st.shots.map((s) => shotOverlays(s, data))); carryCache.set(st, plan); }
+    if (!plan) { const data = overlayDataOf(st); plan = K.planCarry(st.shots.map((s) => shotOverlays(s, data))); carryCache.set(st, plan); }
     const carried = plan[index];
     if (!carried?.size) return {};
-    return { carried, carry: endStates(shotOverlays(st.shots[index - 1], overlayDataOf(st))) };
+    return { carried, carry: K.endStates(shotOverlays(st.shots[index - 1], overlayDataOf(st))) };
   } catch { return {}; }
 }
 
@@ -229,15 +230,14 @@ export const ScreenSpaceLayers: React.FC<{ shot: Shot | undefined; scene: Scene;
   // piece to point at here (3D has no stage anchors) and would sit under the board: those are left out
   const board = !!scene.visual && !scene.code && !scene.screen && !specs.some((s) => s.kind === "map" || s.kind === "chart");
   const flat = specs.filter((s) => !(board && (s.kind === "label" || s.kind === "arrow" || s.kind === "callout"))).map((s) => (s.layer === "stage" ? { ...s, layer: "overlay" as const } : s));
-  const t = clamp(frame / Math.max(1, durationInFrames)), sec = durationInFrames / fps;
+  const t = clamp(frame / Math.max(1, durationInFrames)), sec = durationInFrames / fps, Labels = overlaysOf()?.OverlayLayer;
   return (
     <>
-      {flat.length ? <OverlayLayer specs={flat} t={t} sec={sec} style={template} lang={lang} curves={shot?.curves} events={shot?.events} {...carryInto(staging, index)} uid={`ov3${index}`} fps={fps} /> : null}
+      {Labels && flat.length ? <Labels specs={flat} t={t} sec={sec} style={template} lang={lang} curves={shot?.curves} events={shot?.events} {...carryInto(staging, index)} uid={`ov3${index}`} fps={fps} /> : null}
       {/* a broadcast's straps and ticker hold the lower third: its words are already on screen */}
       {(shot as { show?: unknown } | undefined)?.show ? null : <TypeLayer shot={shot} scene={scene} frame={frame} fps={fps} durationInFrames={durationInFrames} fill="#ffffff" stroke="#1c1020" accent="#ffd23f" low={!!scene.visual || specs.some((s) => s.kind === "map" || s.kind === "chart")} />}
     </>
   );
 };
 
-export { OverlayLayer, StageOverlayGroup };
 export { danceActors } from "./dance";

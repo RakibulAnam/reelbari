@@ -269,7 +269,7 @@ export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, cloc
   /** what the staging said they are on, a piece they are under as well (settled() needs no surface for that) */
   const onOf = (who: string) => (w.supports ?? []).filter((q) => q.who === who && q.t * dur <= sec + 1e-9).at(-1)?.on;
   const actors = pl.actors.map((a1): ActorNow => {
-    const by = made.aside.get(a1.who), a0 = by ? { ...a1, x: a1.x + (by * METRE * F) / standDepth(pl, a1) } : a1, s = world.supports[a0.who], h = tall.get(a0.who); if (!h || held.has(a0.who) || a0.ride) return a0;
+    const by = made.aside.get(a1.who), a0 = by ? { ...a1, x: a1.x + (by * METRE * F) / standDepth(pl, a1), madeRoom: true as const } : a1, s = world.supports[a0.who], h = tall.get(a0.who); if (!h || held.has(a0.who) || a0.ride) return a0;
     if (!s?.free) return stands(pl, a0, world, s, off, block, h);
     // on a board both feet are on it, one before the other along the water or the snow, however steep that is
     const on = world.surfaces.find((q) => q.id === s.s.on); let free = s.free;

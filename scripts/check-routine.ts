@@ -17,7 +17,7 @@ import { MODERN_MOODS, asSongForm, modernMoodOf, renderMusic2, songForm2 } from 
 import { fingerprint, lufs, peakOf, toWav, RATE } from "../src/lib/sound/dsp";
 import { sectionAt, snapToMarker } from "../src/lib/sound/music";
 import { SceneTimelineSchema } from "../src/remotion/schema";
-import { toStaging } from "../src/remotion/stage/direct";
+import { toStaging } from "../src/remotion/stage/fromdirection";
 import type { Routine, Staging } from "../src/remotion/stage/types";
 import { ACTIVITY_IDS, MIN_GAP, MIN_SHOT, floorToStage, hungarian, planDay, planFormations, routineAt, routineDirection, routineScenes, routineShots, shapeSlots, stampOf } from "../src/remotion/routine";
 

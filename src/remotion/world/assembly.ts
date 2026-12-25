@@ -30,7 +30,7 @@ export function turnOf(m: Machine, id: string, r: Running, deep = 0): number {
 }
 /** what its joint shows of that: a joint with a range swings between its ends */
 function shown(p: Machine["parts"][number], turn: number): number {
-  const g = p.joint?.range; if (!g) return turn; if (p.drive && "keys" in p.drive) return clamp(turn, Math.min(...g), Math.max(...g) + 360); return (g[0] + g[1]) / 2 + ((g[1] - g[0]) / 2) * Math.sin(turn * RAD);
+  const g = p.joint?.range; if (!g) return turn; if ((p.joint as { loop?: boolean }).loop) { const w = g[1] - g[0]; return g[0] + ((((turn - g[0]) % w) + w) % w); } if (p.drive && "keys" in p.drive) return clamp(turn, Math.min(...g), Math.max(...g) + 360); return (g[0] + g[1]) / 2 + ((g[1] - g[0]) / 2) * Math.sin(turn * RAD);
 }
 /** degrees about an axis through a point */
 function about(axis: "x" | "y" | "z", deg: number, p: P3): Xf { const f = axis === "x" ? turned([0, 0, 0], deg) : axis === "y" ? turned([0, 0, 0], 0, deg) : turned([0, 0, 0], 0, 0, deg); return { ...f, p: sub(p, way(f, p)) }; }

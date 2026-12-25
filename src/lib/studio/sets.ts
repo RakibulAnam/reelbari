@@ -1,3 +1,4 @@
+import { isMountPart, mountOf } from "./mount";
 import { z } from "zod";
 import type { SetPlan } from "../../remotion/stage/catalog";
 import type { Build } from "../../remotion/stage/design";
@@ -135,8 +136,16 @@ const THRONG_WORDS = /\b(?:crowd(?:s|ed)?|busy|packed|thronged|bustling|rush|jam
 const TIME_HOUR: Record<BriefPlace["time"], number> = { day: 12, evening: 18.3, night: 22 };
 /** the modifiers a role may name, each checked against the place system's own lists */
 const MOD_LISTS: Record<string, readonly string[]> = { season: SEASONS, weather: PLACE_WEATHERS, condition: CONDITIONS, wealth: WEALTHS, crowd: CROWDS, era: Object.keys(ERA_YEARS) };
+/** what a place is on: the record's word (story/stage/order.ts), or its own name */
+const carrierOf = (place: BriefPlace) => place.mount ?? (place.indoor ? undefined : mountOf(`${place.name}, ${place.detail ?? ""}`)), /* (at a station the train stands, and the station is there) */ standsAt = (place: BriefPlace) => !!place.mount?.still && !mountOf(place.name);
+/** what lies round a roof, a deck, a wing: the land of its words, the open sea or the clouds, going past while it goes. What stands along the way belongs to the carrier (world/kits/mount.ts) */
+function underway(place: BriefPlace, m: NonNullable<BriefPlace["mount"]>, said: string): ReturnType<typeof recipeFor> {
+  const words = `${place.name} ${place.detail ?? ""}`, l = landIn(words, said), dry = l.shell === "open" && !/^(?:water|cloud|none|planks|metal|tiles)$/.test(l.ground) && l.horizon !== "stars" ? l : undefined, id = bareId(m.over === "water" ? { shell: "open", ground: "water", horizon: "sea" } : m.over === "cloud" ? { shell: "open", ground: "cloud", horizon: "sky" } : { shell: "open", ground: dry && dry.ground !== "earth" ? dry.ground : "grass", horizon: /\b(?:city|town|street|downtown)\b|শহর/i.test(words) ? "city" : dry && /^(?:mountains|forest|city)$/.test(dry.horizon) ? dry.horizon : "hills" }), w = modsFromText(words).weather;
+  return { id, time: TIME_HOUR[place.time] ?? 12, ...(typeof w === "string" ? { weather: w } : {}), ...(m.still || m.over !== "land" ? {} : { travel: /cart|tractor/.test(m.noun) ? 1.5 : 9 }) };
+}
 export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: PlaceRecipeRaw, country?: string): { id: string; time: number; [k: string]: string | number } {
   const said = scenes.map((s) => `${s.seen ?? ""}`).join(" ");
+  const on = carrierOf(place); if (on && !standsAt(place)) return underway(place, on, said);
   const named = matchRecipe(place.name);
   // the writer's own words for the place pick among the recipes of its kind (a clay stove makes the kitchen a village one);
   // a judge at home does not turn his bedroom into a court
@@ -170,6 +179,7 @@ export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: Pla
   const done: { id: string; time: number; [k: string]: string | number } = { id, time: bareOf(id)?.night && place.time === "day" ? 23 : TIME_HOUR[place.time] ?? 12 };
   for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = mods[k]; if (typeof v === "string") done[k] = v; }
   // a modifier the Supervisor named wins over the words' guess, when it is a real one
+  if (place.weather) done.weather = place.weather;
   for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = ai?.[k]?.trim().toLowerCase().replace(/[\s-]+/g, "_"); if (v && MOD_LISTS[k].includes(v)) done[k] = v; }
   // a busy or packed place fills the background with people (and a packed one frames the picture with heads): only
   // where the words or the place itself say people throng (a bazaar, a station, a fair), never a quiet field or yard
@@ -207,6 +217,7 @@ function ownThings(id: unknown): Set<string> {
 export function planSet(place: BriefPlace, look: Look, pi: number, placement: Placement, built: BuiltPiece[], scenes: BriefScene[], things: Map<string, string>, recipe?: PlaceRecipeRaw, reel?: ReelPack, country?: string): { plan: SetPlan; builds: Build[]; pieces: BuiltPiece[] } {
   const hung = (b: BuiltPiece) => b.build?.hangs !== undefined;
   let keep = placement.pieces.flatMap((p) => { const b = built.find((x) => x.order.id === p.build); return b ? [{ b, slot: p.slot }] : []; });
+  const mount = carrierOf(place); if (mount) keep = keep.filter((k) => /rail(?:ing)?$/.test(k.b.order.id) || !isMountPart(k.b.order.id, mount) && !isMountPart((k.b.order.what ?? "").split(" ").pop()!, mount));
   const floorOf = () => keep.filter((k) => !hung(k.b));
   // what something is kicked, thrown or swung AT is the point of its scene: it is the last thing ever left out
   const aimedAt = new Set(scenes.flatMap((sc) => (sc.happens ?? []).map((h) => h.to ?? "")));
@@ -247,7 +258,7 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     keep = keep.filter((k) => !decorGreen(k));
   }
   // a place that has its own cooker, sink or bus shelter needs no second one built in front of it (the country is given)
-  if (country) { const own = ownThings(placeRecipe?.id); if (own.size) keep = keep.filter((k) => !(k.b.kit !== "window" && /* (a tree somebody uses, by the name needs.ts gives it) */ k.b.order.what !== "big shady tree with a low limb" && /^(?:decor|wall|light|screen)$/.test(k.b.order.use) && !things.has(k.b.order.id) && !aimedAt.has(k.b.order.id) && sameThings(`${k.b.order.id.replace(/[-_]+/g, " ")} ${k.b.order.what}`).some((id) => own.has(id)))); }
+  if (country) { const own = ownThings(placeRecipe?.id); if (own.size) keep = keep.filter((k) => !(k.b.kit !== "window" && /* (a tree somebody uses, by the name needs.ts gives it) */ k.b.order.what !== "big shady tree with a low limb" && /* (nor a window something lies in or somebody sits in) */ k.b.order.what !== "window" && /^(?:decor|wall|light|screen)$/.test(k.b.order.use) && !things.has(k.b.order.id) && !aimedAt.has(k.b.order.id) && sameThings(`${k.b.order.id.replace(/[-_]+/g, " ")} ${k.b.order.what}`).some((id) => own.has(id)))); }
   const rank = (s: Slot) => SLOTS.indexOf(s);
   const floor = keep.filter((k) => !hung(k.b)).sort((x, y) => rank(x.slot) - rank(y.slot));
   const crowded = floor.length > 3 || new Set(floor.map((k) => k.slot)).size < floor.length;

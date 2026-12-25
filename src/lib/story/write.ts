@@ -1,6 +1,7 @@
 import type { SceneTimeline } from "../../remotion/schema";
 import { firstJsonObject } from "../json";
 import { slug, type Caller } from "../studio/ask";
+import { arrived, share } from "./partial";
 import { STAFF } from "../studio/staff";
 import { storyPurse } from "../cost";
 import { TIME_SCALE } from "../studio/ask";
@@ -76,24 +77,62 @@ export function askFor(t: SceneTimeline, sentences: Sentence[], part?: { from: n
 const MOST = 3000, MOST_LOOK = 700;
 type Ask = { call: Caller; until: number; purse: ReturnType<typeof storyPurse> };
 /** one question, within its time and its share of the money */
-async function ask({ call, until, purse }: Ask, system: string, user: string, most: number, seconds: number, think = false): Promise<string> {
+async function ask({ call, until, purse }: Ask, system: string, user: string, most: number, seconds: number, think = false, more: { onText?: (soFar: string) => void; signal?: AbortSignal; step?: number } = {}): Promise<string> {
   if (!purse.may((system.length + user.length) / 3.4, most)) throw new Error("the record has cost its share");
   const ms = Math.min(seconds * 1000 * TIME_SCALE, until - Date.now()); if (ms < 2500) throw new Error("no time left");
-  const ac = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
+  let soFar = ""; const ac = new AbortController(), stop = () => ac.abort(); more.signal?.addEventListener("abort", stop, { once: true }); let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const text = await Promise.race([call("story", { messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: STAFF.story.temperature, maxTokens: most, timeoutMs: ms, ...(think ? {} : { think: false as const }), signal: ac.signal }), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`no answer in ${Math.round(ms / 1000)} s`)), ms + 250); })]);
-    if (!think) purse.back(most - text.length / 2.5); return text;
-  } finally { clearTimeout(timer); ac.abort(); }
+    const text = await Promise.race([call("story", { messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: STAFF.story.temperature, maxTokens: most, timeoutMs: ms, ...(think ? {} : { think: false as const }), signal: ac.signal, ...(more.onText ? { onText: (x: string) => { soFar = x; if (!ac.signal.aborted) more.onText!(x); } } : {}), ...(more.step ? { step: more.step } : {}) }), new Promise<never>((_, no) => { ac.signal.addEventListener("abort", () => no(new Error("no longer needed")), { once: true }); timer = setTimeout(() => no(new Error(`no answer in ${Math.round(ms / 1000)} s`)), ms + 250); })]);
+    soFar = text; return text;
+  } finally { if (!think && soFar) purse.back(most - soFar.length / 2.5); clearTimeout(timer); more.signal?.removeEventListener("abort", stop); ac.abort(); }
 }
 type Raw = Record<string, unknown>;
 async function read(a: Ask, user: string, think: boolean): Promise<Raw> {
-  const raw = firstJsonObject(await ask(a, think ? SYSTEM : SYSTEM + DIRECT, user, think ? STAFF.story.maxTokens : MOST, think ? STAFF.story.timeoutMs / 1000 : 14, think)) as Raw | null;
-  if (!raw || !Array.isArray(raw.beats) || !raw.beats.length) throw new Error("no record in the answer"); return tidy(raw);
+  const text = await ask(a, think ? SYSTEM : SYSTEM + DIRECT, user, think ? STAFF.story.maxTokens : MOST, think ? STAFF.story.timeoutMs / 1000 : READ, think);
+  return rawOf(text);
+}
+/** an answer as a record: whole, or every sentence of it that can be read */
+function rawOf(text: string): Raw {
+  let raw: Raw | null = null; try { raw = firstJsonObject(text) as Raw; } catch { /* cut off or broken: what is whole in it is taken */ }
+  if (!raw || !Array.isArray(raw.beats) || !raw.beats.length) { const got = arrived(text); raw = got.beats.length ? { ...got.head, beats: got.beats } : null; }
+  if (!raw) throw new Error("no record in the answer"); return tidy(raw);
+}
+/** What one reading of the story may take: the answer by then (READ), with the small second look (LOOKS) behind it. An answer that is late takes the look's time too: a sentence that is there is worth more than one looked at twice. */
+const READ = 14, LOOKS = 7, BESIDE = 4;
+const nOf = (b: Raw) => Math.round(Number(b.s));
+/**
+ * The record of `own`, read while it is written. When the pace says that the answer will be late, the sentences it will not reach are
+ * asked for beside it, once its places, people and things are there for all to use. When the time is up, whatever is whole counts.
+ */
+async function readAll(a: Ask, user: string, own: Sentence[], step: number): Promise<{ raw: Raw; lack: Sentence[]; beside: number }> {
+  const t0 = Date.now(), sec = 1000 * TIME_SCALE, end = Math.min((READ + LOOKS) * sec, a.until - t0), texts: string[] = [""], quit = new AbortController(); let first = 0, split = false, ended = false, on = 1, finish: () => void = () => undefined; const over = new Promise<void>((r) => { finish = r; }), whys: string[] = [];
+  const merged = (): Raw => {
+    let main: Raw | null = null; try { main = rawOf(texts[0]); } catch { /* not yet */ }
+    const head = main ?? arrived(texts[0]).head ?? {}, beats = [...list<Raw>(main?.beats)], extra: Raw[] = texts.slice(1).flatMap((x) => { try { return [rawOf(x)]; } catch { return []; } });
+    for (const x of extra) for (const b of list<Raw>(x.beats)) if (!beats.some((y) => nOf(y) === nOf(b))) beats.push(b);
+    const cast = [...list<Raw>(head.cast)]; for (const x of extra) for (const c of list<Raw>(x.cast)) if (!cast.some((y) => rid(y.id) === rid(c.id))) cast.push(c);
+    return tidy({ ...head, cast, things: { ...Object.assign({}, ...extra.map((x) => x.things)), ...((head.things ?? {}) as Raw) }, beats: beats.filter((b) => own.some((s) => s.n === nOf(b))).sort((x, y) => nOf(x) - nOf(y)) });
+  }, skipped = (raw: Raw) => own.filter((s) => !list<Raw>(raw.beats).some((b) => nOf(b) === s.n)),
+    // (an answer that is over and left out a sentence or two found nothing to see in them)
+    lacking = (raw: Raw) => { const l = skipped(raw); return ended && l.length <= own.length / 5 ? [] : l; };
+  const one = (text: string, k: number, most: number) => ask(a, SYSTEM + DIRECT, text, most, (end - (Date.now() - t0)) / sec, false, { signal: quit.signal, step, onText: (x) => { texts[k] = x; heard(k); } }).then((x) => { texts[k] = x; if (!k) { try { ended = list<Raw>((firstJsonObject(x) as Raw)?.beats).length > 0; } catch { /* cut off or broken */ } if (!list<Raw>(merged().beats).length) whys.push("no record in the answer"); if (lacking(merged()).length) beside(0, 1, 0); } }, (e) => { whys.push(e instanceof Error ? e.message : String(e)); }).finally(() => { if (!--on || !lacking(merged()).length) finish(); });
+  /** what the first answer will not reach by then, or has left out, is asked for beside it */
+  function beside(by: number, pace: number, wait: number) {
+    const got = arrived(texts[0]), left = by - (Date.now() - t0), todo = own.filter((s) => !got.beats.some((b) => nOf(b) === s.n)); if (split || !got.beats.length && !got.head || !todo.length) return; split = true;
+    const rest = wait ? share(todo, pace, left, wait, BESIDE).rest : [todo]; if (!rest.length) { split = false; return; }
+    for (const g of rest) { const at = texts.push("") - 1; on++; void one(`${user.replace(/\n[^\n]*$/, "")}\nThe record is begun, and other sentences are being written by others: ${got.headText}}\nUse exactly these ids for places, people and things. Write ONLY {"beats":[...]} and only for sentence${g.length > 1 ? "s" : ""} ${g.map((s) => s.n).join(", ")}.\n${ATONCE}`, at, 200 * g.length + 200); }
+  }
+  function heard(k: number) {
+    const now = Date.now(); if (!k && !first) first = now; const got = arrived(texts[k]); if (got.beats.length && !lacking(merged()).length) return finish();
+    if (!k && got.head && now - first >= 700) beside(READ * sec * 0.93, texts[0].length / (now - first), first - t0);
+  }
+  const timer = setTimeout(finish, Math.max(0, end)); void one(user, 0, Math.min(MOST, 800 + 220 * own.length)); await over; clearTimeout(timer); quit.abort();
+  const raw = merged(); if (!list<Raw>(raw.beats).length) throw new Error(whys[0] ?? `no answer in ${Math.round(end / 1000)} s`); return { raw, lack: lacking(raw), beside: texts.length - 1 };
 }
 /** the small second look; when it does not answer in time it changes nothing */
-async function looked(a: Ask, raw: Raw, sentences: Sentence[], names: Record<string, string>): Promise<Raw> {
+async function looked(a: Ask, raw: Raw, sentences: Sentence[], names: Record<string, string>, seconds = LOOKS): Promise<Raw> {
   const p = planOf(raw, sentences, names);
-  try { return mend(raw, sentences, await ask(a, LOOK, `${p.text}${p.doubts.length ? `\n\nLook here first:\n${p.doubts.join("\n")}` : ""}\n\nWrite the corrections now, lines only. Do not think first.`, MOST_LOOK, 7)).o; } catch (e) { console.info(`[story] no second look: ${e instanceof Error ? e.message : e}`); return raw; }
+  try { return mend(raw, sentences, await ask(a, LOOK, `${p.text}${p.doubts.length ? `\n\nLook here first:\n${p.doubts.join("\n")}` : ""}\n\nWrite the corrections now, lines only. Do not think first.`, MOST_LOOK, seconds)).o; } catch (e) { console.info(`[story] no second look: ${e instanceof Error ? e.message : e}`); return raw; }
 }
 const wordsIn = (v: string) => v.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => [...w].length > 3);
 /** how alike two places are: words of their names and descriptions that begin alike ("roof", "rooftops") */
@@ -136,21 +175,24 @@ export type Written = { /** how everybody is after each sentence, in the answer'
 export async function writeRecord(call: Caller | null, t: SceneTimeline, sentences: Sentence[], until = Infinity, plan: Plan = PLAN): Promise<Written> {
   const t0 = Date.now(), done = (rec: Rec, source: Written["source"], why?: string): Written => { const seconds = Math.round((Date.now() - t0) / 100) / 10; call?.report?.({ name: "story", role: "story", source, seconds, calls: source === "ai" ? 1 : 2, ...(why ? { why } : {}) }); return { rec: acted(rec, t, sentences), source, seconds, ...(why ? { why } : {}) }; };
   if (!call || !sentences.length) return done(byRules(t, sentences), "fallback", "no AI provider");
-  const n = sentences.length, whys: string[] = [], a: Ask = { call, until, purse: storyPurse() }, said: Said = {}, names = Object.fromEntries((t.characters ?? []).map((c) => [c.id, c.name ?? c.id])), k = n <= plan.whole ? 1 : Math.ceil(n / plan.part), size = Math.ceil(n / k), parts = Array.from({ length: k }, (_, i) => ({ from: i * size + 1, to: Math.min(n, (i + 1) * size) })); let missed = 0, rules: Rec | undefined;
-  const got = await Promise.all(parts.map(async (p) => {
-    const mine = (r: Rec): Rec => ({ ...r, beats: r.beats.filter((b) => b.s >= p.from && b.s <= p.to) });
+  const n = sentences.length, whys: string[] = [], notes: string[] = [], a: Ask = { call, until, purse: storyPurse() }, said: Said = {}, names = Object.fromEntries((t.characters ?? []).map((c) => [c.id, c.name ?? c.id])), k = n <= plan.whole ? 1 : Math.ceil(n / plan.part), size = Math.ceil(n / k), parts = Array.from({ length: k }, (_, i) => ({ from: i * size + 1, to: Math.min(n, (i + 1) * size) })); let missed = 0, rules: Rec | undefined;
+  const only = (r: Rec, of: Sentence[]): Rec => ({ ...r, beats: r.beats.filter((b) => of.some((s) => s.n === b.s)) });
+  const got = (await Promise.all(parts.map(async (p): Promise<Rec[]> => {
     const own = sentences.filter((s) => s.n >= p.from && s.n <= p.to), acts = (o: Raw) => list<Raw>(o.beats).filter((b) => list<Raw>(b.deeds).some((d) => rid(d.who) === "me")).length >= 0.6 * own.length;
     for (let i = 0; i < 3; i++) try {
-      const think = plan.think && !i, user = askFor(t, sentences, k > 1 ? p : undefined, think); let raw = await read(a, user, think); raw.beats = list<Raw>(raw.beats).filter((b) => own.some((s) => s.n === Math.round(Number(b.s)))); if (!(raw.beats as Raw[]).length) throw new Error("no beats of its own");
+      const at = Date.now(), think = plan.think && !i, user = askFor(t, sentences, k > 1 ? p : undefined, think), whole = think ? { raw: await read(a, user, think), lack: [] as Sentence[], beside: 0 } : await readAll(a, user, own, i); let { raw, lack } = whole; raw.beats = list<Raw>(raw.beats).filter((b) => own.some((s) => s.n === nOf(b))); if (!(raw.beats as Raw[]).length) throw new Error("no beats of its own");
+      const spare = () => READ + LOOKS - (Date.now() - at) / 1000 / TIME_SCALE;
       // (an explainer in which nobody does anything is asked for once more)
-      if (!t.characters?.length && !acts(raw)) { const more = await read(a, `${user} "me" does what every sentence says.`, false).catch(() => null); if (more && acts(more)) raw = { ...more, beats: list<Raw>(more.beats).filter((b) => own.some((s) => s.n === Math.round(Number(b.s)))) }; }
-      const mineSaid: Said = {}, rec = recordNow(plan.again ? await looked(a, raw, own, names) : raw, sentences, [], mineSaid); if (!rec) throw new Error("no record in the answer"); Object.assign(said, mineSaid); return mine(rec);
+      if (!t.characters?.length && !acts(raw) && spare() > 9) { const more = await read(a, `${user} "me" does what every sentence says.`, false).catch(() => null); if (more && acts(more)) { raw = { ...more, beats: list<Raw>(more.beats).filter((b) => own.some((s) => s.n === nOf(b))) }; lack = own.filter((s) => !list<Raw>(raw.beats).some((b) => nOf(b) === s.n)); } }
+      if (whole.beside) notes.push(`${whole.beside} part${whole.beside > 1 ? "s" : ""} written beside it`); if (lack.length) { whys.push(`sentence ${lack.map((s) => s.n).join(", ")} did not arrive`); missed += lack.length; }
+      const has = own.filter((s) => !lack.includes(s)), mineSaid: Said = {}, rec = recordNow(plan.again ? await looked(a, raw, has, names, think ? LOOKS : Math.min(LOOKS, Math.max(0, spare()))) : raw, sentences, [], mineSaid); if (!rec) throw new Error("no record in the answer"); Object.assign(said, mineSaid);
+      return [only(rec, has), ...(lack.length ? [only((rules ??= byRules(t, sentences)), lack)] : [])];
     } catch (e) { whys.push(e instanceof Error ? e.message : String(e)); }
-    missed++; rules ??= byRules(t, sentences); return mine(rules);
-  }));
-  // a part the rules had to write plays where the model has those scenes, not in a second set of the same place
-  if (rules && missed < k) { const theirs = new Map<string, string>(), of = new Map(rules.beats.map((b) => [b.s, b.place])), ai = got.filter((g) => g.by !== "rules"); for (const g of ai) for (const b of g.beats) { const r = of.get(b.s); if (r && !theirs.has(r)) theirs.set(r, b.place); } got.forEach((g, i) => { if (g.by === "rules") got[i] = { ...g, places: g.places.filter((p) => g.beats.some((b) => b.place === p.id) && !theirs.has(p.id)), beats: g.beats.map((b) => ({ ...b, place: theirs.get(b.place) ?? b.place })) }; }); got.sort((a, b) => Number(a.by === "rules") - Number(b.by === "rules")); }
-  const rec = got.reduce((x, y) => join(x, y, said)); return missed === k ? done(rec, "fallback", whys.join("; ")) : { ...done({ ...rec, by: missed ? "mixed" : "ai" }, whys.length ? "retry" : "ai", whys.join("; ") || undefined), said };
+    missed += own.length; return [only((rules ??= byRules(t, sentences)), own)];
+  }))).flat();
+  // a sentence the rules had to write plays where the model has the scene it stands in, not in a second set of the same place
+  if (rules && missed < n) { const of = new Map(rules.beats.map((b) => [b.s, b.place])), ai = got.filter((g) => g.by !== "rules").flatMap((g) => g.beats), near = (s: number, place: string) => ai.filter((b) => of.get(b.s) === place).sort((x, y) => Math.abs(x.s - s) - Math.abs(y.s - s) || x.s - y.s)[0]?.place; got.forEach((g, i) => { if (g.by !== "rules") return; const beats = g.beats.map((b) => ({ ...b, place: near(b.s, b.place) ?? b.place })); got[i] = { ...g, places: g.places.filter((p) => beats.some((b) => b.place === p.id)), beats }; }); got.sort((a, b) => Number(a.by === "rules") - Number(b.by === "rules")); }
+  const rec = got.reduce((x, y) => join(x, y, said)); return missed === n ? done(rec, "fallback", whys.join("; ")) : { ...done({ ...rec, by: missed ? "mixed" : "ai" }, whys.length ? "retry" : "ai", [...whys, ...notes].join("; ") || undefined), said };
 }
 
 /** Only what the customer changed is read again; when nobody answers, a changed line is written by the rules and a wish stays unheard. */

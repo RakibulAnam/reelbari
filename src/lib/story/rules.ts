@@ -60,6 +60,17 @@ const WORLDS: [RegExp, Beat["world"]][] = [[rx("flood\\w*|broke its banks|water 
 const SKY: Record<string, RegExp | undefined> = { rain: rx("rain\\w*", "বৃষ্টি"), storm: rx("storm\\w*", "ঝড়"), snow: rx("snow\\w*", "তুষার") };
 const STOPS = rx("(?:rain|storm|snow|wind)\\w* (?:has |had )?(?:stop\\w*|ends?|ended|is over)", "(?:বৃষ্টি|ঝড়) (?:থাম|থেমে|শেষ|ধরে এ)");
 const HOURS: [RegExp, string][] = [[rx("night|midnight", "রাত"), "night"], [rx("dawn|sunrise", "ভোর"), "dawn"], [rx("evening|dusk|sunset", "সন্ধ্যা"), "evening"], [rx("afternoon", "বিকেল"), "afternoon"], [rx("morning|noon", "সকাল|দুপুর"), "day"]];
+/** the hour some words of the script say; the light of a low sun is the evening's */
+export const hourIn = (text: string): string | undefined => HOURS.find(([r]) => r.test(N(text)))?.[1] ?? (rx("golden (?:hour|light)|(?:sinking|setting|low) sun|sun (?:sinks|sets|goes down|was setting)|gloaming", "গোধূলি|পড়ন্ত|সূর্য (?:ডোবা|ডুব|অস্ত)|শেষ বিকেল").test(N(text)) ? "evening" : undefined);
+/** how deep somebody stands in water, by the part of the body it comes up to */
+const DEPTHS: [string, string, string][] = [["neck", "neck|chin|shoulder", "গলা|কাঁধ"], ["chest", "chest|breast", "বুক"], ["waist", "waist|hip|belly", "কোমর|পেট"], ["knee", "knee|thigh|shin|calf", "হাঁটু|উরু"], ["ankle", "ankle|toe", "গোড়ালি|পায়ের পাতা"]];
+const WETS = "water|sea|river|lake|pond|stream|flood|surf|waves|paddy|mud|shallows", up = (en: string) => `${en}s?[- ](?:deep|high)|(?:up to|above|to|at|past|over|round|around|reach\\w*|covers?) (?:his|her|their|the|my|our) ${en}s?(?=[^.!?]{0,30}\\b(?:${WETS})\\b)|(?:${WETS})\\b[^.!?]{0,24}(?:up to|to|at|past|over|round|around|reach\\w*|covers?) (?:his|her|their|the|my|our) ${en}s?`;
+export function depthIn(text: string): string | undefined {
+  const t = N(text); return DEPTHS.find(([, en, bn]) => new RegExp(`\\b(?:${en.split("|").map(up).join("|")})\\b(?! (?:in|with) (?:snow|debt|trouble|work|grass|paper|sand))`, "i").test(t) || new RegExp(N(`(?<![\u0980-\u09ff])(?:${bn})(?:ে|র|য়)? ?(?:সমান |পর্যন্ত |অব্দি )?(?:পানি|জল)|(?:পানি|জল)\\S* [^।!?]{0,16}(?:${bn})(?:ে|র|য়)? ?(?:সমান|পর্যন্ত|অব্দি)`)).test(t))?.[0];
+}
+/** water comes over the place, or it only got wet: a broken pot, a tap, washing */
+const FLOODS = rx("floods?|flooded|flooding|flood ?waters?|rivers?|rising|rises|risen|rose|surg\\w+|bursts?|dams?|dykes?|embankment|tides?|tsunami|waves?|deluge|drown\\w*|submerge\\w*|under ?water|water (?:level|climbs?|climbed|pours in|poured in|rushed in|comes in|came in|covers|covered)|swept", "বন্যা|বান(?=[\\s।,ে])|ঢল|ডুব|জোয়ার|নদী|জলোচ্ছ্বাস|তলিয়ে|বাঁধ|ঢেউ|সুনামি|(?:পানি|জল)\\S* (?:\\S+ )?(?:উঠ|বাড়|ঢুক|ঢোক)");
+export const floodsIn = (text: string): boolean => FLOODS.test(N(text)) || depthIn(text) !== undefined;
 
 /** a thing that moves or lies by itself; days that pass between two sentences */
 const FLIES = rx("fl(?:y|ies|ew|own)|lands?|landed|roll(?:s|ed)? (?:away|off|down|out)|falls?|fell|slips?|slipped|bl(?:ows|ew) away|lay|lies|lying", "উড়ে|উইড়া|প(?:ড়ে|ইড়া) (?:যা|গে|আছ|থা|র)|ছুটে গেল|গড়িয়ে"), WET = /\b(?:water|sea|river|pond|lake)\b|পানি|জলে|নদী|পুকুর|সাগর/i;

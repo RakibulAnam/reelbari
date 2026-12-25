@@ -24,6 +24,9 @@ export function spans(s: Story, t: Any, sceneAt: number[], sec: number): Span[] 
 
 // ───────────── who is who ─────────────
 export const GROUND = /^(?:floor|ground|road|street|grass|snow|sand|beach|canvas|ring|field|yard|courtyard|sheet|mat)$/, WET = /^(?:water|lake|flood|sea|river)$/, BODY = /^(?:shoulders?|neck|back|head|chest|lap|arms?)$/;
+/** one place or thing under several names: a part that is there only with the whole (a deck is on a ship), and two words for one thing. Nothing that looks different on the picture belongs here */
+const ALIKE: readonly string[][] = [["boat", "ship", "trawler", "ferry", "launch"], ["road", "highway", "street"], ["glass", "tumbler", "cup", "mug"], ["sugar", "jaggery", "gur"], ["tap", "tubewell", "kol", "kolpar", "handpump"], ["mud", "kadha", "kada"], ["hay", "straw", "khor"], ["wheel", "tyre", "tire", "spare"], ["wrench", "spanner"]], PARTS: Record<string, string> = { boat: "deck|stern|bow", ship: "deck|stern|bow", trawler: "deck|stern|bow", bridge: "planks|plank|railing", highway: "verge", road: "verge" };
+const alike = (names: string): string => { const l = names.split("|"); return [...new Set([...l, ...l.flatMap((n) => [...(ALIKE.find((g) => g.includes(n)) ?? []), ...(PARTS[n]?.split("|") ?? [])])])].join("|"); };
 type Who = { ids: Set<string>; known: boolean };
 export function cast(s: Story, t: Any) {
   const chars = (t.characters ?? []) as Any[], things = (t.things ?? []) as Any[], memo = new Map<string, Who>();
@@ -34,7 +37,7 @@ export function cast(s: Story, t: Any) {
     if (!ids.length && s.cast[ref]) for (const n of names) { ids = chars.filter((c) => has(`${c.recipe?.says ?? ""} ${c.look ?? ""}`, n) && !Object.keys(s.cast).some((o) => o !== ref && s.cast[o].aka.split("|").slice(0, 2).some((x) => has(`${c.id} ${c.name}`, x)))).map((c) => c.id); if (ids.length) break; }
     const r = { ids: new Set(ids), known: ids.length > 0 }; memo.set(ref, r); return r;
   };
-  return { look, /** a text of the staging (an id with its names) means one of these */ means: (text: string, pattern: string): boolean => pattern.split("|").some((p) => { const names = s.cast[p]?.aka ?? s.things[p]?.aka ?? p, w = look(p); return any(text.replace(/[-_]+/g, " "), names) || [...w.ids].some((id) => text.split(" ")[0] === id) || /* (an id runs its words together: secondchair) */ names.split("|").some((n) => /^[a-z]{4,}$/.test(n) && text.split(" ")[0].endsWith(n)); }) };
+  return { look, /** a text of the staging (an id with its names) means one of these */ means: (text: string, pattern: string): boolean => pattern.split("|").some((p) => { const names = s.cast[p]?.aka ?? alike(s.things[p]?.aka ?? p), w = look(p); return any(text.replace(/[-_]+/g, " "), names) || [...w.ids].some((id) => text.split(" ")[0] === id) || /* (an id runs its words together: secondchair) */ names.split("|").some((n) => /^[a-z]{4,}$/.test(n) && text.split(" ")[0].endsWith(n)); }) };
 }
 
 export const LIKE: Record<string, string[]> = {

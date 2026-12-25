@@ -87,6 +87,7 @@
     "check:machines": "tsx scripts/check-machines.ts",
     "see:grey": "tsx scripts/see-grey.ts",
     "sheet:manner": "tsx scripts/sheet-manner.ts",
+    "check:eye": "tsx scripts/check-eye.ts",
     "check:record": "tsx --require ./scripts/fixtures/record/server.cjs scripts/check-record.ts",
     "check:footprint": "tsx scripts/check-footprint.ts",
     "check:moves": "tsx scripts/check-moves.ts",

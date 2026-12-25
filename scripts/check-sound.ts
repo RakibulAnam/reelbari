@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  BED_IDS, BED_LUFS, MODERN_MOODS, MUSIC_LUFS, MUSIC_MOODS, SFX, SFX_IDS, SURFACES, bedFor, dbToGain, fingerprint, fromWav, isSfx, lufs, peakOf, readManifest, renderBed, renderMusic,
+  BED_IDS, BED_LUFS, MODERN_MOODS, MOODS, STYLE_SOUNDS, MUSIC_LUFS, MUSIC_MOODS, SFX, SFX_IDS, SURFACES, bedFor, dbToGain, fingerprint, fromWav, isSfx, lufs, peakOf, readManifest, renderBed, renderMusic,
   renderRef, renderSfx, resolveSound, rmsOf, snapToMarker, songForm, soundRecords, toWav, writeMixFiles, planReelSound, RATE,
 } from "../src/lib/sound";
 import { recordProblems } from "../src/remotion/kit/record";
@@ -202,7 +202,11 @@ async function plans() {
   const { mix, refs } = planReelSound(tl as typeof base);
   check("plan: a reel with a sound field is enabled", mix.enabled, mix.flags);
   check("plan: beds cover the reel without gaps", mix.beds.length > 0 && mix.beds[0].from === 0 && mix.beds[mix.beds.length - 1].to === mix.totalFrames && mix.beds.every((b, i) => i === 0 || b.from === mix.beds[i - 1].to), mix.beds.map((b) => [b.ref.id, b.from, b.to]));
-  check("plan: comic reel plays comic music on a form", mix.music?.ref.mood === "comic" && (mix.music?.form.sections.length ?? 0) >= 3);
+  // every style has its own band: a comic reel plays what the style puts in the place of "comic" (its one mood for everything, or its own comic one), or "comic" itself; always on a form
+  for (const [id, own] of Object.entries(STYLE_SOUNDS)) {
+    const m = planReelSound({ ...tl, template: id } as typeof base).mix.music, mood = own.default ?? "comic", want = own.replace?.[`music:${mood}`] ?? mood;
+    check(`plan: a comic ${id} reel plays ${want}, on a form`, m?.ref.mood === want && !!MOODS[want] && (m?.form.sections.length ?? 0) >= 3, [m?.ref.mood, m?.form.sections.length]);
+  }
   check("plan: every shot has a floor and a register", mix.surfaces.length === tl.scenes.length && mix.registers.length === tl.scenes.length);
   const contacts = contactsFor(tl.staging as Staging, tl as typeof base, mix.fps);
   check("plan: the staged shake and sound word are contacts", contacts.length >= 2, contacts.map((c) => `${c.kind}@${c.f}`));

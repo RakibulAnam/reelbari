@@ -17,7 +17,7 @@ import path from "node:path";
 import { getServeUrl } from "../src/lib/render/remotion";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import { computeTimelineMeta } from "../src/remotion/utils";
-import { toStaging } from "../src/remotion/stage/direct";
+import { toStaging } from "../src/remotion/stage/fromdirection";
 
 const args = process.argv.slice(2);
 const [outArg, ...only] = args.filter((a) => !a.startsWith("--"));

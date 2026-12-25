@@ -10,7 +10,9 @@ import { playContests } from "./contests";
 import { putOnGear } from "./gear";
 import { readLedger } from "./ledger";
 import { isLocked, shoot, type Fingerprint, type Plan } from "./shots";
+import { adrift, freeOf, mountOf, TILT, underfoot } from "./mount";
 import type { SceneMust } from "../story/types";
+import type { WorldBlock } from "../../remotion/world/types";
 import { applyWorld, type WorldAnswer } from "./worldwords";
 
 /**
@@ -25,7 +27,7 @@ export type Hint = Omit<Moment, "id" | "heat" | "newPlace"> & { heat?: Moment["h
 /** The world block on every shot, and what cannot be shown, in words for the customer (they stand in `timeline.gaps` with do: "world"). */
 export function tellWorld(t: SceneTimeline, ai?: WorldAnswer): { timeline: SceneTimeline; gaps: string[] } {
   try {
-    const led = readLedger(t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
+    const led = readLedger(t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(dryLand(aboard(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), t.staging as Staging, t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
     return { timeline: { ...t, staging, ...(said.length ? { gaps: [...(t.gaps ?? []), ...said] } : {}) } as SceneTimeline, gaps };
   } catch (e) { console.warn(`[studio] the world was left out: ${e instanceof Error ? e.message : e}`); return { timeline: t, gaps: [] }; }
 }
@@ -36,6 +38,33 @@ function oneOfEach(st: Staging, t: SceneTimeline): Staging {
   for (const s of st.shots) { const n = s.set ?? 0; if (s.travel) for (const v of [s.travel, ...(s.travel.with ?? [])]) (ridden.get(n) ?? ridden.set(n, new Set()).get(n)!).add(v.carrier); for (const l of Object.values(s.actors ?? {})) for (const k of l) if (typeof k.at === "string" && !/^(?:@|off)/.test(k.at)) used.add(`${n}|${k.at.split(".")[0]}`); }
   if (!ridden.size) return st;
   return { ...st, sets: st.sets.map((q, n) => { const on = ridden.get(n); if (!on || !q.pieces?.length) return q; const pieces = q.pieces.filter((p) => { const x = p as { id: string; kind?: string; build?: string; thing?: string }, words = `${x.kind === "built" || x.kind === "thing" ? "" : x.kind ?? ""} ${t.builds?.find((b) => b.id === x.build)?.what ?? ""} ${t.things?.find((y) => y.id === (x.thing ?? x.id))?.what ?? ""}`.normalize("NFC"); return used.has(`${n}|${x.id}`) || ![...on].some((c) => CARRIER_WORDS[c]?.test(words)); }); return pieces.length === q.pieces.length ? q : { ...q, pieces }; }) };
+}
+/**
+ * A place on something that carries it, or where nothing holds anybody down, for a reel without a record: the roof is the floor
+ * and the land runs past, outside a station everybody drifts. (A picture without people may show the whole train from outside.)
+ */
+function aboard(st: Staging, t: SceneTimeline): Staging {
+  const places = ((t as { brief?: { places?: { name: string; detail?: string; indoor?: boolean }[] } }).brief?.places ?? []).map((p) => { const said = `${p.name}, ${p.detail ?? ""}`; return { on: p.indoor ? undefined : mountOf(said), free: adrift(p.name, !!p.indoor) }; }); if (!places.some((p) => p.on || p.free)) return st;
+  return { ...st, shots: st.shots.map((s) => {
+    const p = places[s.set ?? 0], w = s.world as WorldBlock | undefined, who = Object.keys(s.actors ?? {}); if (!p || !p.on && !p.free || !who.length && w?.assemblies?.length || w?.assemblies?.some((a) => a.id === "underfoot")) return s;
+    const { place: _p, scale: _s, surfaces: _f, assemblies: _a, supports, medium: _m, ...rest } = w ?? {}; void _p; void _s; void _f; void _a; void _m;
+    if (p.on) { const u = underfoot(p.on), had = (supports ?? []).filter((q) => who.includes(q.who) && !q.on && q.by !== "medium"); return { ...s, travel: undefined, world: { ...rest, ...u, supports: [...u.supports, ...had] } } as typeof s; }
+    return { ...s, weather: undefined, world: { ...rest, ...freeOf(p.free!), supports: who.map((q, k) => ({ who: q, t: 0, by: "medium", move: "still", turn: { pitch: TILT[k % 4] } })) } } as typeof s;
+  }) };
+}
+/**
+ * A reel with a record: who swims, sails or stands in the sea is said there. Where the record has everybody on a quay, a beach or
+ * in a street, the words "black water" or "waves" (of a hand, too) put no sea under them.
+ */
+function dryLand(st: Staging, was: Staging, t: SceneTimeline): Staging {
+  const rec = (t as { story?: { sentences: { n: number; scene: number }[]; places: { id: string; what: string }[]; start?: Record<string, { pose?: string }>; beats: { s: number; place: string; deeds: { do: string; to?: string; end?: { pose?: string; of?: string } }[] }[] } }).story; if (!rec?.beats?.length) return st;
+  const WET = /\b(?:sea|ocean|river|lake|pond|pool|canal|stream|flood\w*|water|waves?|boat|ship|raft|deck|under ?water|reef|surf\w*|swim\w*)\b/i, DRY = /\b(?:beach|shore|quay|pier|jetty|landing|ghat|harbou?r|bank|side|street|road|riverside|seaside|lakeside)\b/i, IN = /^(?:swim|float|dive|surf|sail|row|drown|paddle|ride|wade)$/;
+  return { ...st, shots: st.shots.map((s, i) => {
+    const w = s.world as WorldBlock | undefined, wet = !!w?.surfaces?.some((x) => x.kind === "waves" || x.kind === "breaker") || !!w?.medium?.parts?.some((x) => x.kind === "water"); if (!wet) return s;
+    const beats = rec.beats.filter((b) => rec.sentences.some((q) => q.n === b.s && q.scene === i)), what = beats.map((b) => { const p = rec.places.find((q) => q.id === b.place); return `${b.place.replace(/-/g, " ")}, ${p?.what ?? ""}`; });
+    if (!beats.length || !what.every((q) => !WET.test(q) || DRY.test(q)) || beats.some((b) => b.deeds.some((d) => IN.test(d.do) || IN.test(d.end?.pose ?? "") || /\b(?:water|sea|river|waves?|boat|raft|board)\b/.test(`${d.to ?? ""} ${d.end?.of ?? ""}`.replace(/-/g, " ")))) || i === 0 && Object.values(rec.start ?? {}).some((v) => IN.test(v.pose ?? ""))) return s;
+    const old = was.shots[i]; return { ...s, set: old?.set, actors: old?.actors ?? s.actors, world: old?.world } as typeof s;
+  }) };
 }
 /** the scene a sentence for the customer names ("Scene 3: …", "দৃশ্য 3: …"), from 0 */
 const sceneIn = (s: string): number => Math.max(0, Number(/\d+/.exec(s)?.[0] ?? 1) - 1);

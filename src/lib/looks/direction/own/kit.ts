@@ -41,6 +41,7 @@ export type PageDef = {
   /** against his ordinary set-ups: about 0.8 is a wish, 1.5 and more is how he always tells such an event */ love: number;
   /** how many moments it may cover; 1..2 when missing */ cells?: [number, number];
   /** the shortest picture in it, seconds */ step?: number;
+  /** how long its pictures stand against each other, 1 each when missing */ pace?: readonly number[];
   /** one unbroken picture for all of its time: what happens in it is in the style's own data */ hold?: boolean;
 };
 /** one chosen picture, for `draw` */
@@ -115,8 +116,8 @@ function shareOut(ms: readonly Moment[], n: number, hold?: boolean): number[] {
   return out;
 }
 /** seconds at which the pictures start: a part on its cut, the ones inside a part on his nearest tick. brief: pictures nobody who speaks is seen in; they get less time */
-function starts(s: Sc, lean: number, p: readonly Part[], counts: readonly number[], brief: readonly boolean[]): number[] {
-  let n = 0; return p.flatMap((q, k) => { const w = Array.from({ length: counts[k] }, () => (brief[n++] ? 0.45 : 1)), sum = w.reduce((a, b) => a + b, 0), len = q.b - q.a; let last = q.a; return w.map((_, j) => { if (!j) return q.a; const step = (len / sum) * Math.min(w[j], w[j - 1]), want = q.a + (len / sum) * w.slice(0, j).reduce((a, b) => a + b, 0) + step * lean; let best = Math.round(want * s.fps) / s.fps, e = step * 0.2; for (const x of s.ticks) { const d = Math.abs(x.t * s.sec - want) - (x.strong ? step * 0.05 : 0); if (d < e && x.t * s.sec - last > 0.6 && q.b - x.t * s.sec > 0.6) { e = d; best = x.t * s.sec; } } return (last = best); }); });
+function starts(s: Sc, lean: number, p: readonly Part[], counts: readonly number[], brief: readonly boolean[], pace?: readonly number[]): number[] {
+  let n = 0; return p.flatMap((q, k) => { const w = Array.from({ length: counts[k] }, () => { const j = n++; return brief[j] ? 0.45 : pace?.[j] ?? 1; }), sum = w.reduce((a, b) => a + b, 0), len = q.b - q.a; let last = q.a; return w.map((_, j) => { if (!j) return q.a; const step = (len / sum) * Math.min(w[j], w[j - 1]), want = q.a + (len / sum) * w.slice(0, j).reduce((a, b) => a + b, 0) + step * lean; let best = Math.round(want * s.fps) / s.fps, e = step * 0.2; for (const x of s.ticks) { const d = Math.abs(x.t * s.sec - want) - (x.strong ? step * 0.05 : 0); if (d < e && x.t * s.sec - last > 0.6 && q.b - x.t * s.sec > 0.6) { e = d; best = x.t * s.sec; } } return (last = best); }); });
 }
 
 // ───────────── the picture itself ─────────────
@@ -146,7 +147,9 @@ function viewOf(style: Style, s: Sc, l: Look, m: Moment, setup: string, a: numbe
   // whoever is no part of it steps out of this one picture; then another side, then a step back
   const out = uniq(bad.filter((x) => x.startsWith("cut by")).map((x) => x.slice("cut by the edge: ".length))).filter((w) => !v.frame.includes(w) && !s.f.borne.includes(w)); if (out.length) { const w = { ...v, stage: { who: {}, drop: out } }, e = test(w); if (e.length < bad.length) { v = w; bad = e; } if (!bad.length) return v; }
   // (the side of a page is one side for everybody: another yaw is only for his lens)
-  for (const y of style.projection === "lens" || style.projection === "cards" ? [-v.yaw, v.yaw + 14, v.yaw - 14, v.yaw / 2] : [-v.yaw, v.yaw / 2, 0]) for (const k of [1, 0.85]) { const w = { ...v, yaw: r3(y), share: r3(v.share * k) }, e = test(w); if (!e.length) return w; }
+  // (two on one saddle hide each other's faces from any other place than the side of the road: there the page comes round to it as far as it must)
+  const saddle = strict && s.f.vehicles.length > 1 && frame.some((w) => people.has(w) && frame.some((x) => x !== w && people.has(x) && s.f.aboard[x] === s.f.aboard[w] && s.f.aboard[w])) ? [v.yaw / 5] : [];
+  for (const y of style.projection === "lens" || style.projection === "cards" ? [-v.yaw, v.yaw + 14, v.yaw - 14, v.yaw / 2, ...saddle] : [-v.yaw, v.yaw / 2, ...saddle, 0]) for (const k of [1, 0.85]) { const w = { ...v, yaw: r3(y), share: r3(v.share * k) }, e = test(w); if (!e.length) return w; }
   const hid = bad.find((x) => x.startsWith("face hidden"))?.slice(13), him = hid ? bodies.find((x) => x.who === hid) : undefined;
   if (him && !s.f.aboard[him.who]) for (const dx of [1.1, -1.1]) { const w: CamView = { ...v, stage: { ...(v.stage ?? {}), who: { [him.who]: { dx, dz: 0.8 } } } }; if (!test(w).length && bodies.every((x) => x === him || Math.hypot(x.at[0] - him.at[0] - dx, x.at[2] - him.at[2] - 0.8) > Math.min(1.5, x.half + him.half))) return w; }
   return null;
@@ -173,10 +176,12 @@ function savedPlan(c: StyleContext): { shot: Shot; runs: Run[] } | null {
 function build(style: Style, s: Sc, def: PageDef, p: Part[], room: number): Proposal | null {
   const step = def.step ?? 0.95, ms = p.map((q) => q.m), end = p.at(-1)!.b, d = end - p[0].a, soft = ms.some((m) => !once(m)), t = (sec: number) => sec / s.sec;
   const most = def.hold ? 1 : Math.max(p.length, Math.min(def.looks.length, soft ? Math.floor(d / (step * 0.85)) : p.length, p.length + room));
+  // (a page that ends on the picture it began with has only the one between them to tell with two)
+  const back = def.looks.length > 2 && JSON.stringify(def.looks[0]) === JSON.stringify(def.looks.at(-1));
   // (a page that does not work with three pictures may work with two; one alone is no page)
   for (let n = most; n >= (def.hold ? 1 : Math.max(2, p.length)); n--) {
-    const counts = shareOut(ms, n, def.hold), cell = counts.flatMap((k, i) => Array.from({ length: k }, () => i)), inner = counts.flatMap((k) => Array.from({ length: k }, () => k > 1)), look = (j: number) => (j === n - 1 && !def.hold ? def.looks.at(-1)! : def.looks[Math.min(j, def.looks.length - 1)]);
-    let at: number[] = [], ends: number[] = []; const times = (brief: boolean[]) => { at = starts(s, style.lean, p, counts, brief); ends = at.map((_, j) => at[j + 1] ?? end); };
+    const counts = shareOut(ms, n, def.hold), cell = counts.flatMap((k, i) => Array.from({ length: k }, () => i)), inner = counts.flatMap((k) => Array.from({ length: k }, () => k > 1)), look = (j: number) => (j === n - 1 && !def.hold ? (n === 2 && back ? def.looks[1] : def.looks.at(-1)!) : def.looks[Math.min(j, def.looks.length - 1)]);
+    let at: number[] = [], ends: number[] = []; const times = (brief: boolean[]) => { at = starts(s, style.lean, p, counts, brief, def.pace); ends = at.map((_, j) => at[j + 1] ?? end); };
     const see = () => at.map((x, j) => viewOf(style, s, look(j), def.hold ? ms.find(isStrict) ?? ms[0] : ms[cell[j]], j ? `${def.id}.${j + 1}` : def.id, x, ends[j]));
     times(at.map(() => false)); let views = see(); if (views.some((v) => !v)) continue;
     // their times are known only when it is known who is seen in them; what stands there is then looked at once more
@@ -191,7 +196,7 @@ function build(style: Style, s: Sc, def: PageDef, p: Part[], room: number): Prop
 function propose(style: Style, c: StyleContext): { proposals: Proposal[]; ticks: Tick[] } {
   const saved = savedPlan(c), s = sceneOf(style, c, !!saved), t = (sec: number) => sec / s.sec;
   if (saved) return { ticks: s.ticks, proposals: saved.runs.filter((r) => r.page).map((r): Proposal => {
-    const p = r.cells.map((k) => s.parts[k]), old = r.keys.map((k) => saved.shot.cam[k]), id = old[0].lens!.setup, def = style.pages.find((x) => x.id === id), counts = shareOut(p.map((q) => q.m), old.length, def?.hold || old.length < p.length), at = starts(s, style.lean, p, counts, old.map((k) => unseen(s, k.lens!)));
+    const p = r.cells.map((k) => s.parts[k]), old = r.keys.map((k) => saved.shot.cam[k]), id = old[0].lens!.setup, def = style.pages.find((x) => x.id === id), counts = shareOut(p.map((q) => q.m), old.length, def?.hold || old.length < p.length), at = starts(s, style.lean, p, counts, old.map((k) => unseen(s, k.lens!)), def?.pace);
     return { id, covers: p.map((q) => q.m.id), by: [], love: 1, own: null, keys: old.map((k, j) => ({ ...k, t: t(at[j] ?? p[0].a) })) };
   }) };
   let room = 12 - s.parts.length; const proposals: Proposal[] = [];

@@ -29,6 +29,7 @@ export type Machine = Assembly & {
   /** people sit behind its walls: the near half is cut away when somebody named is in it */ closed?: boolean;
   /** how high the ceiling is over a seat, m; none: open */ roof?: Record<string, number>;
   /** its origin is the water line */ floats?: boolean;
+  /** it is the ground of the scene (mount.ts), and the land lies this much under it, m */ under?: boolean; low?: number; /** and so far off its parts stand that go past, m */ far?: Record<string, number>;
 };
 
 /** the round of a circle at p, facing n */
@@ -50,12 +51,12 @@ const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 /** darker below 0, lighter above */
 export const tone = (h: string, by: number): string => (/^#[0-9a-f]{6}$/i.test(h) ? `#${hex(h).map((v) => Math.round(by < 0 ? v * (1 + by) : v + (255 - v) * by).toString(16).padStart(2, "0")).join("")}` : h);
 
-type JointOf = NonNullable<Part["joint"]>;
+type JointOf = NonNullable<Part["joint"]> & { /** a slide that comes round again: out at one end of its range, in at the other */ loop?: boolean };
 /** The bench a machine is put together on: a part, then what it is made of. */
 export class Bench {
   m: Machine; private now!: Part;
   constructor(id: string, what: string, size: P3) { this.m = { id, what, size, parts: [], seats: [], shapes: [], grips: {}, on: {} }; }
-  part(id: string, o: Omit<Partial<Part>, "id" | "solids"> = {}): this { this.now = { id, solids: [], ...o }; this.m.parts.push(this.now); return this; }
+  part(id: string, o: Omit<Partial<Part>, "id" | "solids" | "joint"> & { joint?: JointOf } = {}): this { this.now = { id, solids: [], ...o }; this.m.parts.push(this.now); return this; }
   /** go on with a part that is there */
   again(id: string): this { this.now = this.m.parts.find((p) => p.id === id) ?? this.now; return this; }
   add(...s: Shape[]): this { for (const q of s) { this.now.solids.push(this.m.shapes.length); this.m.shapes.push(this.side && !q.on ? { ...q, out: this.side, rank: this.rank } : q); } return this; }

@@ -60,14 +60,14 @@ import { GlassView, GroundShade, WallShade, paneBack, paneOf, type Pane } from "
 import { wornParts } from "./worn";
 import { PropDraw, type PropPlan } from "../prop";
 import { partPoint } from "./steps";
-import { CreatureDraw, creatureSocket, HerdDraw, SwarmDraw, creatureGaitNow, creaturePlanOfThing, creatureScaleFor } from "../creature";
+import { creaturesOf, overlaysOf } from "../late";
 import { TV_SHOW } from "../prop/picture";
 import { heldScale, muralPx, pieceScale, planOfThing, propShows, propStateOf } from "./propwire";
 import { gripFor } from "../character/hands/grips";
 import { replacedPieces } from "./events";
 import { DRESSINGS, PieceStates, ShotEvents, TransformDressing, TransformView, shotTransform } from "./eventsview";
 import type { Thing } from "../schema";
-import { OverlayLayer, StageOverlayGroup, TypeLayer, captionOverlay, carryInto, overlayDataOf, shotOverlays, stampOn } from "./phase5";
+import { TypeLayer, captionOverlay, carryInto, overlayDataOf, shotOverlays, stampOn } from "./phase5";
 
 /** another set's layout, for a place that becomes another inside a shot (transform_set): made once per set plan */
 const otherLayouts = new WeakMap<object, ReturnType<typeof layoutSet>>();
@@ -179,6 +179,8 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   const uid = `st${index}${panel?.key ?? ""}`;
   // Phase 3 per actor: a role's idle and props, shaped hands, persistent states, possession and ageing (stagewire.tsx)
   const minors = minorsOf(chars, pl.staging?.cast);
+  // the animals' own drawings (../late.ts): here whenever the reel has one
+  const Kit = creaturesOf()!;
   const p3ctx: Phase3Ctx = { staging: pl.staging, chars, shot: index, frame, dur: durationInFrames, fps: timeline.fps || 30, template: timeline.template, tone: pl.staging?.tone ? pl.tone : null, minors, seed: pl.seed, things: new Set(things.keys()) };
   const prep = statesPrepOf(pl.staging, chars, minors);
   // ───── Phase 4: library props drawn by the prop system; events and prop states; another place for a transform ─────
@@ -248,12 +250,12 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
     const blink = a.mood === "sleepy" && a.pose.lean < -45 ? true : p3?.blink === false ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
     // Phase 6: a kit creature (thing.creature) is drawn by the creature rigs in this art style: it walks, flies or
     // swims as its species does and its mouth follows the line; a plain designed thing keeps its parts
-    const cPlan = th?.creature ? creaturePlanOfThing(th, timeline.template, crCtx) : null;
+    const cPlan = th?.creature ? creaturesOf()?.creaturePlanOfThing(th, timeline.template, crCtx) ?? null : null;
     // what a creature has: a beast carries it in its mouth or beak, a ghost or a designed thing at the end of its arm
     const beastHeld = th && a.held ? (() => {
       const what = typeof a.held === "string" ? things.get(a.held) : undefined; if (!what) return null;
-      const gait = cPlan ? creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait }) : undefined, k = cPlan ? creatureScaleFor(cPlan, a.thingPx!) : 1;
-      const m = cPlan && ["Q4", "BW", "FS", "IN"].includes(cPlan.plan) ? creatureSocket(cPlan, "mouth", { frame: g, fps: timeline.fps || 30, gait, x: a.x, y: a.y, scale: k, flip: a.face < 0 }) : undefined, at = m ?? partPoint(a, "hand");
+      const gait = cPlan ? Kit.creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait }) : undefined, k = cPlan ? Kit.creatureScaleFor(cPlan, a.thingPx!) : 1;
+      const m = cPlan && ["Q4", "BW", "FS", "IN"].includes(cPlan.plan) ? Kit.creatureSocket(cPlan, "mouth", { frame: g, fps: timeline.fps || 30, gait, x: a.x, y: a.y, scale: k, flip: a.face < 0 }) : undefined, at = m ?? partPoint(a, "hand");
       const px = Math.min(a.thingPx! * 0.62, Math.max(84, (what.height ?? 0.3) * 460)), plan = propOf(what), drop = m ? px * 0.3 : px * 0.5;
       return <g transform={`translate(${(at.x + a.face * (m ? 6 : 10)).toFixed(1)} ${(at.y + drop).toFixed(1)}) rotate(${(a.heldRot ?? 0).toFixed(1)})`}>{plan ? propArt(plan, px / Math.max(1, plan.w, plan.h), `h${a.who}`, { noUnder: true }) : <ThingView thing={what} medium={style.thing} px={px} f={g} shadow={false} />}</g>;
     })() : null;
@@ -264,7 +266,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
     const body0 = fn ? (
       <g transform={fn.k === 1 ? `translate(${a.x} ${fn.y}) scale(${a.face} 1)` : `translate(${a.x} ${fn.y}) scale(${a.face * fn.k} ${fn.k})`} opacity={th?.seeThrough ? 1 - th.seeThrough : undefined}><style.Actor d={{ ...drawn, ...(win ? { win } : {}), now: { ...fn.now, ...(copy?.only ? { only: copy.only } : {}), ...(quality.px < 1080 ? { coarse: 1080 / quality.px } : {}) } }} /></g>
     ) : th && cPlan ? (
-      <CreatureDraw plan={cPlan} frame={g} fps={timeline.fps || 30} gait={creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait })} mood={a.mood} talk={speaking ? talk : 0} x={a.x} y={a.y} scale={creatureScaleFor(cPlan, a.thingPx!)} flip={a.face < 0} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, creatureScaleFor(cPlan, a.thingPx!))))} uid={`${uid}cr${a.who}`} opacity={th.seeThrough ? 1 - th.seeThrough : undefined} />
+      <Kit.CreatureDraw plan={cPlan} frame={g} fps={timeline.fps || 30} gait={Kit.creatureGaitNow(cPlan, { walking: a.walking, lifted: !!a.lift, asked: th.creature?.gait })} mood={a.mood} talk={speaking ? talk : 0} x={a.x} y={a.y} scale={Kit.creatureScaleFor(cPlan, a.thingPx!)} flip={a.face < 0} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, Kit.creatureScaleFor(cPlan, a.thingPx!))))} uid={`${uid}cr${a.who}`} opacity={th.seeThrough ? 1 - th.seeThrough : undefined} />
     ) : th ? (
       <g transform={`translate(${a.x} ${a.y})`}><ThingView thing={th} medium={style.thing} px={a.thingPx!} f={g} facing={a.face} talk={speaking ? talk : null} /></g>
     ) : p3 && p3.hide >= 1 ? (
@@ -410,10 +412,10 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
       const plan = propOf(th, p.id);
       if (plan) return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}>{propArt(plan, pieceScale(plan, th), p.id)}{glassOver(p.thing!, th, paneOf(th, plan, pieceScale(plan, th)), p.x + p.w / 2)}</g>;
       // a kit creature standing in the set (a cow in the yard, a crow on the wall) idles in its own rest gait
-      const cp = th.creature ? creaturePlanOfThing(th, timeline.template, crCtx) : null;
+      const cp = th.creature ? creaturesOf()?.creaturePlanOfThing(th, timeline.template, crCtx) ?? null : null;
       const rc = th.creature ? recipeFor(timeline, th.id) : undefined;
       if (rc) return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}><style.Actor d={{ char: DEFAULT_CHAR(th.id), now: poseNow(rc, px / bodyOf(rc).H, acting("idle", "stand"), { sec: g / (timeline.fps || 30) + p.id.length }) } as ActorDraw} /></g>;
-      if (cp) { const k = creatureScaleFor(cp, px); return <CreatureDraw key={p.id} plan={cp} frame={g} fps={timeline.fps || 30} gait={creatureGaitNow(cp, { asked: th.creature?.gait })} phase={(p.id.length * 0.137) % 1} x={p.x + p.w / 2} y={FLOOR + BASE - 30} scale={k} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, k)))} uid={`${uid}cp${p.id}`} />; }
+      if (cp) { const k = Kit.creatureScaleFor(cp, px); return <Kit.CreatureDraw key={p.id} plan={cp} frame={g} fps={timeline.fps || 30} gait={Kit.creatureGaitNow(cp, { asked: th.creature?.gait })} phase={(p.id.length * 0.137) % 1} x={p.x + p.w / 2} y={FLOOR + BASE - 30} scale={k} style={timeline.template} lw={Math.max(2, Math.min(8, 4 / Math.max(0.15, k)))} uid={`${uid}cp${p.id}`} />; }
       return <g key={p.id} transform={`translate(${p.x + p.w / 2} ${FLOOR + BASE - 30})`}><ThingView thing={th} medium={style.thing} px={px} f={g} />{glassOver(p.thing!, th, paneOf(th, null, px / 100), p.x + p.w / 2)}</g>;
     }
     const C = ART[p.kind]?.[part];
@@ -635,7 +637,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   const fxTitle = !!shot.title?.fx?.length;
   // Phase 5 (A11): overlays. The stage layer is drawn in the set's depth (stage px), the rest over the picture (frame
   // px); both find people and pieces by name. A shot with no overlay items draws nothing here.
-  const ovSpecs = shotOverlays(shot, overlayDataOf(pl.staging ?? undefined));
+  const Labels = overlaysOf(), ovSpecs = shotOverlays(shot, overlayDataOf(pl.staging ?? undefined));
   const ovAnchors = (screen: boolean): Record<string, { x: number; y: number }> => {
     const out: Record<string, { x: number; y: number }> = {};
     const at = (p: { x: number; y: number }) => (screen ? toScreen(p) : p), layout = screen ? pl.layout : sp.layout, actors = screen ? pl.actors : sp.actors;
@@ -686,8 +688,8 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
         { key: "evb", y: FLOOR + 6, node: evs ? <ShotEvents shot={shot} layout={sp.layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="back" uid={`${uid}eb`} paint={style.paint} dark={ownDark} penUid={uid} /> : null },
         { key: "p4", y: FLOOR + 222, node: phase4Set, over: true }, { key: "wet", y: FLOOR + 20, node: wetGround || water || benches ? <>{wetGround}{water}{benches}</> : null },
         { key: "cr0", y: FLOOR + 120, node: crowdIn([-1e9, FLOOR + 300], 0) }, { key: "cr1", y: FLOOR + 330, node: crowdIn([FLOOR + 300, 1e9], 1) }, { key: "path", y: FLOOR + 380, node: shot.paths?.length ? paths : null, over: true },
-        { key: "herd", y: FLOOR + 160, node: shot.herds?.length ? <>{shot.herds.slice(0, 2).map((h, n) => <HerdDraw key={`hd${n}`} spec={{ seed: pl.seed + n, ...h }} frame={frame} fps={timeline.fps || 30} style={timeline.template} scale={(y: number) => clamp(0.55 + ((y - FLOOR) / 370) * 0.5, 0.35, 1.1)} uid={`${uid}hd${n}`} />)}</> : null },
-        { key: "swarm", y: FLOOR + 400, node: shot.swarms?.length ? <>{shot.swarms.slice(0, 2).map((sw, n) => <SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />)}</> : null, over: true },
+        { key: "herd", y: FLOOR + 160, node: Kit && shot.herds?.length ? <>{shot.herds.slice(0, 2).map((h, n) => <Kit.HerdDraw key={`hd${n}`} spec={{ seed: pl.seed + n, ...h }} frame={frame} fps={timeline.fps || 30} style={timeline.template} scale={(y: number) => clamp(0.55 + ((y - FLOOR) / 370) * 0.5, 0.35, 1.1)} uid={`${uid}hd${n}`} />)}</> : null },
+        { key: "swarm", y: FLOOR + 400, node: Kit && shot.swarms?.length ? <>{shot.swarms.slice(0, 2).map((sw, n) => <Kit.SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />)}</> : null, over: true },
         { key: "lit", y: FLOOR + 240, node: lighting, over: true }, { key: "evf", y: FLOOR + 400, node: evs ? <ShotEvents shot={shot} layout={sp.layout} t={pl.shotT} sec={p2.sec} frame={g} seed={pl.seed} layer="front" uid={`${uid}ef`} paint={style.paint} dark={ownDark} penUid={uid} /> : null, over: true },
       ],
     });
@@ -755,11 +757,11 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
             {row("floor").filter((pp) => !pl.targets.has(pp.p.id)).map((pp, i) => <g key={pp.p.id} transform={toppled(pp.p) ?? broad(pp.p)}>{piece(pp, "Back", i)}</g>)}
             {phase4Set}
             {ownRoom?.(bulb ? { x: bulb.x, y: bulb.y } : null)}
-            {ovSpecs.some((s) => s.layer === "stage") ? <StageOverlayGroup specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(false)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} uid={`${uid}sov`} fps={timeline.fps} /> : null}
+            {Labels && ovSpecs.some((s) => s.layer === "stage") ? <Labels.StageOverlayGroup specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(false)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} uid={`${uid}sov`} fps={timeline.fps} /> : null}
             {wetGround}{water}{benches}
             {crowdIn([-1e9, FLOOR + 300], 0)}
             {/* Phase 6: a herd walking its path (cows home at dusk, ducklings behind their mother), sized by how far back it walks */}
-            {shot.herds?.length ? shot.herds.slice(0, 2).map((h, n) => <HerdDraw key={`hd${n}`} spec={{ seed: pl.seed + n, ...h }} frame={frame} fps={timeline.fps || 30} style={timeline.template} scale={(y: number) => clamp(0.55 + ((y - FLOOR) / 370) * 0.5, 0.35, 1.1)} uid={`${uid}hd${n}`} />) : null}
+            {Kit && shot.herds?.length ? shot.herds.slice(0, 2).map((h, n) => <Kit.HerdDraw key={`hd${n}`} spec={{ seed: pl.seed + n, ...h }} frame={frame} fps={timeline.fps || 30} style={timeline.template} scale={(y: number) => clamp(0.55 + ((y - FLOOR) / 370) * 0.5, 0.35, 1.1)} uid={`${uid}hd${n}`} />) : null}
             {shadeLayer}
             {/* the people watching from the back row, then what is being aimed at (never hidden by them), then the front */}
             {pl.act.loose.filter((l) => l.back).map(lying)}
@@ -773,7 +775,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
             {roundThem()}{onField ? onField() : worldMatter?.items.filter((q) => q.y >= FLOOR + 222).map((q) => <React.Fragment key={q.key}>{q.node}</React.Fragment>)}{worldMatter?.mid}
             {paths}
             {/* Phase 6: a flock, a swarm or fireflies, in the air in front of the set */}
-            {shot.swarms?.length ? shot.swarms.slice(0, 2).map((sw, n) => <SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />) : null}
+            {Kit && shot.swarms?.length ? shot.swarms.slice(0, 2).map((sw, n) => <Kit.SwarmDraw key={`sw${n}`} spec={{ seed: pl.seed + n, ...sw }} frame={frame} fps={timeline.fps || 30} style={timeline.template} uid={`${uid}sw${n}`} />) : null}
             {/* what is in the air or has come to rest on the ground: the ball, the shoe, the dropped glass */}
             {pl.act.loose.filter((l) => !l.back && !lowBack(l)).map(lying)}{splash}
             {/* the moment of impact */}
@@ -832,7 +834,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
         return <div key={i} style={{ position: "absolute", left: p.left, top: p.top, width: 600, textAlign: "center", fontFamily: FONT_STACK, fontWeight: 700, fontSize: 104, color: style.caption.color, WebkitTextStroke: `12px ${style.caption.stroke}`, paintOrder: "stroke fill", transform: `scale(${pop}) rotate(${i % 2 ? 7 : -8}deg)` }}>{x.text}</div>;
       })}
       <MadeLayer writes={shot.writes} paints={shot.paints} title={fxTitle ? shot.title : null} frame={frame} dur={durationInFrames} fps={timeline.fps} seed={pl.seed} surface={surfaceOf} />
-      {ovSpecs.length ? inHand(<OverlayLayer specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(true)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} {...ovCarry} uid={`${uid}ov`} fps={timeline.fps} />, "ov") : null}
+      {Labels && ovSpecs.length ? inHand(<Labels.OverlayLayer specs={ovSpecs} t={ovT} sec={ovSec} style={timeline.template} lang={ovLang} anchors={ovAnchors(true)} curves={shot.curves} events={shot.events} tone={pl.staging?.tone ? { register: pl.tone.register } : undefined} {...ovCarry} uid={`${uid}ov`} fps={timeline.fps} />, "ov") : null}
       {shot.type && !(shot as { show?: unknown }).show ? <TypeLayer shot={shot} scene={scene} frame={frame} fps={timeline.fps || 30} durationInFrames={durationInFrames} fill={style.caption.color} stroke={style.caption.stroke} seed={pl.seed} low={board || ovSpecs.some((s) => s.kind === "map" || s.kind === "chart")} /> : null}
       {bubble}
       {emotes.map(({ a, at }) => <React.Fragment key={a.who}>{inHand(<EmoteMark kind={a.emote!} x={at.x} y={at.y} size={at.size} age={a.emoteAge} pen={comicPen(skey, !!style.World)} />, a.who)}</React.Fragment>)}

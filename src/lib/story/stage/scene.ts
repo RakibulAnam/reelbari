@@ -27,7 +27,7 @@ export type Man = { who: string; loc: Loc; is: Is; face: 1 | -1; /** what goes o
 /** what goes on from one scene to the next inside a place */
 export type Memory = { set: number; men: Map<string, Man>; seats: Map<string, string>; home: Map<string, number>; /** more than four on the floor stand in two rows */ back: Set<string>; cars: Map<string, number>; crew: Map<string, string[]>; /** who has been in the picture here: the stage goes on showing them until it is told */ seen: Set<string>; tr: Terrain; side: Map<string, 1 | -1> };
 const POCKET = /pocket|jacket|coat|bag\b/;
-const PHONE = /(?<!micro|head|ear|mega)phone|mobile|tablet/;
+const PHONE = /(?<!micro|mega|gramo|head|ear)phone|mobile|tablet/;
 /** the place in the second row that is farthest from those in front and from its own neighbours */
 export function gapIn(front: readonly number[], row: readonly number[]): number { let best = 0, room = -1; for (let x = -1.4; x <= 1.41; x += 0.1) { const d = Math.min(9, ...front.map((y) => Math.abs(y - x) * 1.1), ...row.map((y) => Math.abs(y - x))); if (d > room + 0.01) { room = d; best = x; } } return best; }
 export const groupOf = (w: string, rec: Rec) => rec.cast.find((c) => teamOf(c.id, rec)?.includes(w))?.id ?? w;
@@ -80,7 +80,7 @@ export class Scene {
   mood(who: string, s: number) { const m = this.mark(s), f = nowOf(this.told.feel[groupOf(who, this.o.rec)], m); return f ? MOOD[f] : undefined; }
   /** the mark of a second: only good enough to ask for a mood */
   mark(s: number): Mark { let best = this.a; for (const d of this.told.deeds) if (this.at(d.at) >= 0 && this.at(d.at) <= s + 0.02) best = d.at; return s >= this.sec - 0.05 ? this.b : best; }
-  pose(who: string, act?: string): string { const m = this.mem.men.get(who)!; if (m.loc.huddle) return poseOf("sit", act ?? m.act ?? "cower", true); return poseOf(m.loc.kind === "in" || m.loc.kind === "on" ? "sit" : m.is.pose, act ?? m.act ?? "", /:g$/.test(m.loc.at)); }
+  pose(who: string, act?: string): string { const m = this.mem.men.get(who)!; if (m.loc.huddle) return poseOf("sit", act ?? m.act ?? "cower", true); return poseOf(m.loc.kind === "in" || m.loc.kind === "on" ? "sit" : /* (who clings to a moving roof lies flat on it) */ m.is.pose === "hang" && this.mem.tr.mount && m.loc.kind === "floor" ? "lie" : m.is.pose, act ?? m.act ?? "", /:g$/.test(m.loc.at)); }
   turn(who: string, to: string | undefined, s: number) { const m = this.mem.men.get(who), x = this.x(to); if (!m || x === undefined || m.loc.kind === "in" || Math.abs(x - m.loc.x) < 0.05) return; const f = x > m.loc.x ? 1 : -1; if (f !== m.face) { m.face = f; this.key(who, s, { face: f }); } }
   enter(who: string, loc: Loc, is: Is, face: 1 | -1) { const act = this.goesOn(who, this.a); this.mem.men.set(who, { who, loc, is, face, ...(act ? { act } : {}) }); if (loc.kind === "off") this.mem.side.delete(who); this.key(who, 0, { at: loc.at, face, pose: this.pose(who), ...(this.mood(who, 0) ? { mood: this.mood(who, 0) } : {}) } as ActorKey); this.support(who, loc, is, 0); }
   goesOn(who: string, m: Mark): string | undefined { const act = handsGoesOn(this, who, m); /* (a bird or a cat on the head holds on by itself) */ return act === "holdUp" && this.told.holds.some((q) => q.v.at === "head" && this.who(q.v.who).includes(who) && !before(m, q.a) && this.alive(q.v.thing)) ? undefined : act; }

@@ -20,6 +20,10 @@ import { standDepth } from "../src/remotion/stage/lensframe";
 import { METRE } from "../src/remotion/stage/room";
 import { perform } from "../src/remotion/stage/perform";
 import { shotFrame } from "../src/remotion/stage/shotframe";
+import { bodyOf, solve, unitPx, viewOf } from "../src/remotion/stage/styles/figure/late";
+import { project } from "../src/remotion/recipe";
+import { actingFor } from "../src/remotion/stage/styles/figure/acting";
+import { partAt, recipeFor } from "../src/remotion/stage/styles/figure/where";
 
 const args = process.argv.slice(2), opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined), names = args.filter((a, i) => !a.startsWith("--") && !/^--(?:style|save|idle)$/.test(args[i - 1] ?? ""));
 const PEOPLE = [["asha", "Asha", "female", "adult"], ["omar", "Omar", "male", "adult"], ["nani", "Nani", "female", "elder"], ["bilu", "Bilu", "male", "child"]] as const;
@@ -125,6 +129,17 @@ function idles(t: SceneTimeline): { n: number; wrong: { who: string; sec: number
   });
   return { n, wrong };
 }
+/**
+ * How far the drawn hand is from a place of its own body, px of the stage. The stage's rig is one narrow body with arms of one length, and a
+ * short-armed granny's rig ends 7 cm under her own crown; what is drawn sends the hand of HER body to HER crown (figure/stage.tsx), so that is what is asked.
+ */
+function ownGap(t: SceneTimeline, scene: number, dur: number, fr: Any, a0: Any, target: string): number | null {
+  const r = recipeFor(t, a0.who), to = partAt(a0, target.split(".")[1]); if (!r || !to || a0.ride) return null;
+  const a = perform(a0, fr.pl, { timeline: t, scene: t.scenes[scene], index: scene, dur, bound: fr.links.bodies[a0.who]?.w ?? 0 } as Any), b = bodyOf(r), px = unitPx(a, b), sec = fr.pl.g / (t.fps || 30);
+  const F = solve(b, actingFor({ recipe: r, a, sec, talk: 0, reach: [{ by: 0, at: to, k: Math.min(1, fr.pl.touch?.[a0.who]?.k ?? 1) }] } as Any, b, px), sec), v = viewOf(F), arms = F.limbs.filter((l) => l.limb.use === "arm"); if (!arms.length) return null;
+  // (from the wrist to the finger tips it is all hand: the nearest point of it counts)
+  return Math.min(...arms.map((l) => { const q = project(l.points[l.points.length - 1], v); return Math.max(0, Math.hypot(a.x + q.x * px * a.face - to.x, a.y + q.y * px - to.y) - l.limb.end * px); }));
+}
 const said = new Set<string>(); let bad = 0; const fail = (s: string) => { bad++; console.log(`  ✗ ${s}`); };
 async function one(c: Case, style: string, stills: { tl: string; sec: number; name: string }[]) {
   const { t: draft, answer } = build(c, style), warn = console.warn; console.warn = () => {}; const r = await runStudio(draft, (async (role: string) => { if (role !== "story") throw new Error("not recorded"); return answer; }) as never, { page: "check", source: "", freshness: memoryStore() } as never).finally(() => { console.warn = warn; });
@@ -139,12 +154,15 @@ async function one(c: Case, style: string, stills: { tl: string; sec: number; na
   for (const d of told.deeds) {
     if (!HANDY.test(d.do)) continue; const q = C.at(d.at), sh = (t.staging as Any).shots[q.scene], f0 = Math.min(N[q.scene] - 1, Math.round(q.u * N[q.scene]) + 1);
     // (the word is spoken for a third of a second: a hand that chews, wipes or stirs is on its place somewhere in it)
-    let tc: Any, a: Any, cm = Infinity; for (let f = f0; f <= Math.min(N[q.scene] - 1, f0 + 9); f += 3) { const fr = shotFrame(t, t.scenes[q.scene], q.scene, f, N[q.scene], starts[q.scene], 1) as Any, c = fr.pl.touch?.[d.who], b = fr.pl.actors.find((x: Any) => x.who === d.who); if (c?.target && b) { const v = (c.gap * standDepth(fr.pl, b)) / 30 / METRE; if (v < cm) { cm = v; tc = c; a = b; } } }
+    let tc: Any, a: Any, cm = Infinity; for (let f = f0; f <= Math.min(N[q.scene] - 1, f0 + 9); f += 3) { const fr = shotFrame(t, t.scenes[q.scene], q.scene, f, N[q.scene], starts[q.scene], 1) as Any, c = fr.pl.touch?.[d.who], b = fr.pl.actors.find((x: Any) => x.who === d.who); if (c?.target && b) { const own = c.target.startsWith("self.") ? ownGap(t, q.scene, N[q.scene], fr, b, c.target) : null, v = ((own ?? c.gap) * standDepth(fr.pl, b)) / 30 / METRE; if (v < cm) { cm = v; tc = c; a = b; } } }
     const act = (sh.actions ?? []).some((x: Any) => (x.who === d.who || x.to === d.who) && Math.abs(x.t - q.u) < 0.03); if (!tc?.target && !act) { no(`${d.who} ${d.do}: no hand goes anywhere at the word`); continue; }
     if (tc?.target && a && /* (held out into the air there is nothing to meet) */ !/^(?:ahead|up|away|down|behind|self\.over)$/.test(tc.target)) { if (cm > 6) no(`${d.who} ${d.do}: the hand is ${Math.round(cm)} cm off ${tc.target} at the word`); }
   }
-  // (what is worn is not in a hand as well)
-  for (const l of seen.looks) for (const b of l.bodies) for (const x of b.holds) { const a = shotFrame(t, t.scenes[l.scene], l.scene, Math.min(N[l.scene] - 1, Math.max(0, Math.round((l.t - from[l.scene]) * 30))), N[l.scene], starts[l.scene], 1).pl.actors.find((q) => q.who === b.who) as Any, k = `${c.id}|${style}|${b.who}|${x}|twice`; if ((a?.worn ?? []).some((w: Any) => w.on !== false && w.thing && x.split(" ").includes(w.thing)) && !said.has(k)) { /* (the hand still closes on it for a moment) */ if (!said.has(`${k}1`)) { said.add(`${k}1`); continue; } said.add(k); no(`${b.who} has the ${x} on and in the hand at ${l.t.toFixed(1)} s`); } }
+  // (what is worn is not in a hand as well. A hand that lets go still closes for nine frames, stage/aside.ts gripOf, and a style that draws every third or fourth frame shows it a little longer: 0.45 s in all. What is really held is a fault on the first frame)
+  const both = new Map<string, number>(); for (const l of seen.looks) for (const b of l.bodies) for (const x of b.holds) {
+    const a = shotFrame(t, t.scenes[l.scene], l.scene, Math.min(N[l.scene] - 1, Math.max(0, Math.round((l.t - from[l.scene]) * 30))), N[l.scene], starts[l.scene], 1).pl.actors.find((q) => q.who === b.who) as Any, k = `${c.id}|${style}|${b.who}|${x}|twice`, w = (a?.worn ?? []).find((q: Any) => q.on !== false && q.thing && x.split(" ").includes(q.thing)); if (!w) { both.delete(k); continue; }
+    if (!both.has(k)) both.set(k, l.t); if (said.has(k) || !(a.held === w.thing || l.t - both.get(k)! > 0.45)) continue; said.add(k); no(`${b.who} has the ${x} on and in the hand at ${l.t.toFixed(1)} s`);
+  }
   // ── what is held is held by whom the record says: after the deed, at the end, in the next scene ──
   for (const l of seen.looks) {
     const sc = l.scene, u = (l.t - from[sc]) / C.sec(sc); if (u > 0.97) continue; const near = told.deeds.some((d) => { const q = C.at(d.at), s = from[q.scene] + q.u * C.sec(q.scene); return l.t > s - 0.7 && l.t < s + 0.75; }); if (near) continue;

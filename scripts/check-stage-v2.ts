@@ -8,7 +8,8 @@ import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema"
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { cleanStaging, SHOT_V2_FIELDS, STAGING_V2_KEYS } from "../src/remotion/stage/contract";
 import { curveAt, readKeys, valueAt } from "../src/remotion/stage/curves";
-import { ensureStaging, plainStaging, toStaging } from "../src/remotion/stage/direct";
+import { ensureStaging, plainStaging } from "../src/remotion/stage/direct";
+import { toStaging } from "../src/remotion/stage/fromdirection";
 import { eraAt, readEras } from "../src/remotion/stage/eras";
 import { playScene } from "../src/remotion/stage/play";
 import { rand, shotSeed, shotSeedKey } from "../src/remotion/stage/seed";

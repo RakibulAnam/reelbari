@@ -1,4 +1,4 @@
-import { THING_PATTERNS, ThingSchema, type Thing, type ThingPart } from "../schema";
+import type { THING_PATTERNS, Thing, ThingPart } from "../schema";
 import type { Prim, PropPlan } from "./types";
 
 /**
@@ -10,6 +10,14 @@ import type { Prim, PropPlan } from "./types";
  */
 const PAT: Record<string, (typeof THING_PATTERNS)[number]> = { stripes: "stripes", bands: "bands", band: "band", border: "bands", checks: "checks", weave: "checks", dots: "dots", floral: "dots", alpona: "dots" };
 const ROLE: Partial<Record<NonNullable<Prim["role"]>, ThingPart["role"]>> = { wheel: "wheel", flame: "flame", glow: "glow", leaf: "leaf", glass: "window", screen: "window", lid: "roof" };
+
+// The numbers are put in range here as ThingSchema would (check:props compares the two): a page draws props too, and would load the whole reader of schemas for it.
+const at = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const inRange = (p: ThingPart): ThingPart => ({
+  shape: p.shape, role: p.role, x: at(p.x, -20, 120), y: at(p.y, -20, 120), w: at(p.w, 0.5, 120), h: at(p.h, 0.5, 120), rot: at(p.rot, -180, 180), color: p.color.toLowerCase(), opacity: at(p.opacity, 0.1, 1),
+  ...(p.sides !== undefined ? { sides: p.sides } : {}), ...(p.round !== undefined ? { round: p.round } : {}), ...(p.taper !== undefined ? { taper: p.taper } : {}), ...(p.thick !== undefined ? { thick: p.thick } : {}),
+  ...(p.color2 !== undefined ? { color2: p.color2.toLowerCase() } : {}), ...(p.pattern !== undefined ? { pattern: p.pattern, count: p.count } : {}), ...(p.text !== undefined ? { text: p.text.trim() || undefined } : {}),
+});
 
 export function planToThing(plan: PropPlan, id?: string, opts: { height?: number } = {}): Thing {
   const W = Math.max(1, plan?.w ?? 100), H = Math.max(1, plan?.h ?? 100);
@@ -50,10 +58,8 @@ export function planToThing(plan: PropPlan, id?: string, opts: { height?: number
   let keep = parts;
   if (keep.length > 32) { const cut = [...keep].sort((a, b) => b._area - a._area)[31]._area; keep = keep.filter((p) => p._area >= cut).slice(0, 32); }
   const clean = keep.map(({ _area, _d, ...p }) => { void _area; void _d; return p; });
-  const raw = {
-    id: (id ?? plan?.id ?? "prop").slice(0, 24), what: plan?.name?.en ?? "prop", look: `${plan?.says ?? ""} (from the prop library: ${plan?.signature ?? ""})`.slice(0, 900),
-    height: Math.max(0.08, Math.min(5, opts.height ?? Math.max(W, H) / 600)), motion: "still", parts: clean,
-  };
-  const parsed = ThingSchema.safeParse(raw);
-  return parsed.success ? parsed.data : ThingSchema.parse({ id: raw.id, what: raw.what, parts: [] });
+  const name = { id: (id ?? plan?.id ?? "prop").slice(0, 24).trim().toLowerCase().replace(/\s+/g, "-"), what: (plan?.name?.en ?? "prop").trim().slice(0, 120) }, tall = opts.height ?? Math.max(W, H) / 600;
+  // (a part whose place is not a number spoils the whole prop: it comes without parts, as from the schema)
+  if (![tall, ...clean.flatMap((p) => [p.x, p.y, p.w, p.h, p.rot, p.opacity])].every(Number.isFinite)) return { ...name, height: 1, motion: "still", seeThrough: 0, glow: null, parts: [], voice: "" };
+  return { ...name, look: `${plan?.says ?? ""} (from the prop library: ${plan?.signature ?? ""})`.slice(0, 900).trim(), height: at(tall, 0.08, 5), motion: "still", seeThrough: 0, glow: null, parts: clean.map((p) => inRange(p as ThingPart)), voice: "" };
 }

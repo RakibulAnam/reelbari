@@ -100,10 +100,14 @@ export type SeenBody = {
   holds: string[]; wears: string[]; mood?: string; moving?: true; wet?: true; touches?: string;
   /** share of the body with nothing before it (set pieces, machines, people), and what is before it */ clear?: number; behind?: string;
   /** how far the hand still is from what it is at, metres */ gap?: number;
+  /** feet and mouth in the picture, 0..1 */ feet?: [number, number][]; mouth?: [number, number];
+  /** how much of the body is under the water line, 0..1 */ sunk?: number;
 };
+/** a thing, a piece of the set or a machine as it is drawn: its box in the picture, 0..1 each way */
+export type SeenPic = { id: string; name: string; box: [number, number, number, number]; how: "held" | "loose" | "piece" | "body" | "machine"; who?: string; /** share with nothing before it */ clear: number; at?: [number, number, number]; /** it is drawn another way than it began */ changed?: string; open?: number };
 export type SeenDeed = { who: string; name: string; do: Do; to?: string; with?: string; part?: string; a: number; b: number; from: string };
 export type SeenThing = { thing: string; rel: Rel; of: string; seen: boolean; at: [number, number, number]; piece?: true; half?: number };
-export type Look = { t: number; scene: number; set: number; stood: string[]; miss: string[]; bodies: SeenBody[]; lies: SeenThing[]; world: World[]; open: string[] };
+export type Look = { t: number; scene: number; set: number; stood: string[]; miss: string[]; bodies: SeenBody[]; lies: SeenThing[]; world: World[]; open: string[]; /** what the things are in the picture (eye.ts) */ pics?: SeenPic[]; water?: number };
 export type FaultCode = "C1" | "C2" | "C3" | "C4" | "C5" | "C6" | "C7" | "C8" | "C9" | "C10" | "C11" | "C12" | "C13" | "C14";
 export type Fault = { code: FaultCode; t: number; who: string[]; why: string; scene?: number; s?: number; deed?: number; /** C6: the thing */ thing?: string; /** C7: what of the world */ what?: World; /** C10, C14: for how long */ d?: number };
 export type Seen = { sec: number; looks: Look[]; deeds: SeenDeed[]; faults: Fault[]; lines: { who: string; a: number; b: number; share: number }[] };

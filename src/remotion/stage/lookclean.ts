@@ -1,10 +1,13 @@
-import { ANCHORS, LookSchema, type Look, type Mark } from "./design";
+import type { Look, Mark } from "./design";
 
 /**
  * Reads a stored character design however it arrives. Designs come from a cheap model: every number is clamped,
  * every list capped, a mark that would bury the face is left out, and nothing here ever throws. (Kept free of
- * drawing code so the schema can use it on the server.)
+ * drawing code so the schema can use it on the server, and of the reader of schemas, which a page would load for this alone: what
+ * leaves here is in range already, and check:look holds it against LookSchema.)
  */
+/** where a mark is pinned: it moves with that part of the skeleton */
+export const ANCHORS = ["head", "neck", "chest", "waist", "handNear", "handFar", "back", "feet"] as const;
 type Garment = Look["top"];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const parse = (c: string): number[] | null => {
@@ -53,7 +56,7 @@ export function cleanLook(raw: unknown): Look | undefined {
   if (!r) return undefined;
   try {
     const h = numOf(r.height, 0.01, 400, 1);
-    const built = {
+    return {
       says: typeof r.says === "string" ? r.says.slice(0, 160) : "",
       // a height given in centimetres is still a height
       height: clamp(h > 3 ? h / 170 : h, 0.55, 1.2),
@@ -69,7 +72,5 @@ export function cleanLook(raw: unknown): Look | undefined {
         // What is worn on the body is said by the garment itself; free shapes stay where they read: on the head and on the back. What is held in a hand is a story object, drawn by the engine at a size that reads; a loose ring or bar by the hand looked like a mistake.
         .filter((e) => e.on === "head" || e.on === "back").slice(0, 4),
     };
-    const out = LookSchema.safeParse(built);
-    return out.success ? out.data : undefined;
   } catch { return undefined; }
 }

@@ -52,7 +52,7 @@ function layFloor(look: Look3, kind: Paving, col: string, seed: number, x: numbe
 
 /** the same place is the same place in every shot of the reel: its seed is the plan's, not the shot's */
 const placeSeed = (o: Opts): number => (o.plan ? o.plan.seed % 9973 : o.set.wall.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7));
-export type Opts = { /** what lies round a described place in this shot (holds3.ts deepOf) */ deep?: "water" | "vacuum" | null; /** how far back a game goes, room metres: the place stands behind it */ reach?: number; set: SetPlan; plan: PlacePlan | null; placed: readonly Placed[]; hour?: number; weatherK?: number; seed: number; out: boolean; lamp?: boolean; dark: number; look: Look3; weather?: string; /** travelling: only the ground and what is far; the roadside goes by itself (rides3.ts) */ ride?: { region: Region; water: boolean }; /** ground of the world block that has a shape of its own lies here (surface3.ts): no flat one is laid, only its colour far out; water or not */ bare?: { col: string; wet: boolean; /** water to the skyline: nothing stands round it */ sea?: boolean } };
+export type Opts = { /** what lies round a described place in this shot (holds3.ts deepOf) */ deep?: "water" | "vacuum" | null; /** how far back a game goes, room metres: the place stands behind it */ reach?: number; /** how far under the people's floor the land lies, room units */ low?: number; set: SetPlan; plan: PlacePlan | null; placed: readonly Placed[]; hour?: number; weatherK?: number; seed: number; out: boolean; lamp?: boolean; dark: number; look: Look3; weather?: string; /** travelling: only the ground and what is far; the roadside goes by itself (rides3.ts) */ ride?: { region: Region; water: boolean }; /** ground of the world block that has a shape of its own lies here (surface3.ts): no flat one is laid, only its colour far out; water or not */ bare?: { col: string; wet: boolean; /** water to the skyline: nothing stands round it */ sea?: boolean } };
 /** a described place as the shot has it: under water and in space its own ground and things, and the deep or the stars instead of its day */
 const landIn = (o: Opts): Land | null => { const l = !o.ride ? landOf(o.plan) : null; return l && o.deep ? { ...l, sky: o.deep === "water" ? "deep" : "stars", sea: false, on: l.on === "water" ? null : l.on } : l; };
 export function setting3(o: Opts): Setting {
@@ -63,6 +63,8 @@ export function setting3(o: Opts): Setting {
   // a black sky over ground in full sun, and the blue of the deep that is brighter above
   if (land?.sky === "stars") Object.assign(hour, { dark: 0.3, low: 0, top: "#04050f", hor: "#0c1026", dull: 0 }); else if (land?.sky === "deep") Object.assign(hour, { dark: Math.min(hour.dark, 0.35), low: 0, top: "#3aa6c8", hor: "#17566f", dull: 0.5 });
   const near = new THREE.Group(), sides: Setting["sides"] = [];
+  // (on the roof of a train the land lies as much further down as the train is high)
+  if (!indoor && o.low) { const far = outdoors(o, L, near, hour, sides); for (const g of [near, far]) for (const c of g.children) c.position.y -= o.low; return { near, far, sky: dome(hour), hour, seed: o.seed, sides }; }
   return indoor ? { near: room(o, L, near, hour, sides), far: null, sky: beyond(hour, o.set.wall), hour, seed: o.seed, sides } : { near, far: outdoors(o, L, near, hour, sides), sky: dome(hour), hour, seed: o.seed, sides };
 }
 

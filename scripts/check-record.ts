@@ -25,6 +25,7 @@ import { byRules } from "../src/lib/story/rules";
 import { sentencesOf } from "../src/lib/story/sentences";
 import { acted, askFor } from "../src/lib/story/write";
 import { readInput } from "../src/lib/director/plan";
+import { late } from "./fixtures/record/late";
 import { nowOf, play } from "../src/lib/story/play";
 import { align, mend, recordNow, type Said } from "../src/lib/story/now";
 import { repair } from "../src/lib/story/repair";
@@ -68,9 +69,13 @@ function holds(f: FactRow, c: Case): boolean {
   return false;
 }
 
+/** which question of the story an answer belongs to: the reading, a part of it, or the second look */
+const askedFor = (m: { content: string }[]) => (/^You check/.test(m[0].content) ? `look ${/^\d+/m.exec(m.at(-1)!.content)?.[0]}` : /The record is begun/.test(m.at(-1)!.content) ? `beside ${/only for sentences? (\d+)/.exec(m.at(-1)!.content)?.[1]}` : `read ${/ONLY for sentences? ([\d]+)/.exec(m.at(-1)!.content)?.[1] ?? 1}`);
+/** a recording holds every answer by its question; one that was never asked for fails like a provider that is down */
+const recorded = (file: string, m: { content: string }[]): string => { const all = JSON.parse(file) as Record<string, unknown>, a = all[askedFor(m)]; if (a === undefined) throw new Error(`not recorded: ${askedFor(m)}`); return typeof a === "string" ? a : JSON.stringify(a); };
 async function one(id: string, style: string, mode: "recorded" | "live" | "none" | "halves") {
   const s = json<{ text: string; draft: SceneTimeline }>(`stories/${id}.json`), answer = mode === "recorded" ? (opt("--answers") ? fs.readFileSync(`${opt("--answers")}/${id}.json`, "utf8") : read(`answers/${id}.json`)) : "", draft = { ...s.draft, template: style } as SceneTimeline;
-  const call = mode === "none" ? null : mode === "live" ? studioCall : async (role: string, o: { messages: { content: string }[] }) => { if (role !== "story") throw new Error("not recorded"); if (mode !== "halves") return answer; /* (a long script is written in two halves that do not know each other's names) */ const from = Number(/ONLY for sentences (\d+)/.exec(o.messages.at(-1)!.content)?.[1] ?? 1); return JSON.stringify(json<{ beats: { s: number }[] }[]>("answers/halves.json").find((h) => h.beats[0].s === from)); };
+  const call = mode === "none" ? null : mode === "live" ? studioCall : async (role: string, o: { messages: { content: string }[] }) => { if (role !== "story") throw new Error("not recorded"); if (mode === "recorded") return recorded(answer, o.messages); /* (a long script is written in two halves that do not know each other's names) */ const from = Number(/ONLY for sentences (\d+)/.exec(o.messages.at(-1)!.content)?.[1] ?? 1); return JSON.stringify(json<{ beats: { s: number }[] }[]>("answers/halves.json").find((h) => h.beats[0].s === from)); };
   const warn = console.warn; console.warn = () => {}; const t0 = Date.now(), r = await runStudio(draft, call as never, { page: "check", source: s.text, freshness: memoryStore() } as never).finally(() => { console.warn = warn; }), t = r.timeline as SceneTimeline; if (opt("--save")) fs.writeFileSync(`${opt("--save")}/${id}-${style}-${mode}.json`, JSON.stringify(t));
   const tag = `${id} ${style} ${mode}`, rec = mode === "none" ? (t.story as Rec | undefined) ?? null : keptRecord(t); if (!r.ok || !rec) return void fail(`${tag}: no record in the reel`);
   // ── the words and the length
@@ -128,6 +133,8 @@ function code() {
     if (!ss[0].seen || ss[1].seen) fail("the shot text of a spoken scene is not read"); if (!askFor(t, ss).includes("Tara gets off")) fail("the model is not told the shot text");
     if (end(1, "omar")?.pose !== "ride" || end(1, "tara")?.pose !== "ride" || end(1, "tara")?.of !== "bicycle") fail("without AI two on one bicycle do not ride it"); if (end(3, "tara")?.pose !== "stand" || end(3, "omar")?.pose !== "ride") fail("without AI nobody gets off a bicycle");
   }
+  // ── answers that are late, cut off, empty or broken
+  if (!live && !only.length) { const s = json<{ text: string; draft: SceneTimeline }>("stories/comedy.json"); const w = [console.warn, console.info]; console.warn = console.info = () => {}; try { await late(fail, s.draft, s.text, JSON.parse(String(json<Record<string, string>>("answers/comedy.json")["read 1"]))); } finally { [console.warn, console.info] = w; } }
   if (!live && !only.length) {
     // ── no words of the user's may be missing: whatever the reader leaves unsaid of a told text is a lost sentence
     const texts = path.join(root, "scripts/fixtures/story/open");

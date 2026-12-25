@@ -14,7 +14,7 @@ const ROW = /bleacher|stand|tribune|pew|audience|front-row|seats/;
 const NONE = /^(?:window-?light|light|lamp-?light|sky|sun|moon|cloud|rain|river|sea|edge|gap|wall|walls|ceiling|roofs?|dam|bank|people|crowd)s?$/;
 
 /** a part of somebody is no furniture either */
-const BODY = /(?:^|-)(?:eye|mouth|hand|face|head|arm|leg|foot|finger|lap|shoulder|back|neck|chest|hair)s?$/;
+export const BODY = /(?:^|-)(?:eye|mouth|hand|face|head|arm|leg|foot|finger|lap|shoulder|back|neck|chest|hair)s?$/;
 /** water by its own word: neither a seat nor a driver nor a microwave */
 const WET = /(?:^|-)(?:flood-?|river-?|sea-?)?(?:waters?|flood|river|sea|lake|pond|waves?)$/;
 

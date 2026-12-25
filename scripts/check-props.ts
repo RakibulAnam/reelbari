@@ -118,6 +118,10 @@ ok(renderToStaticMarkup(React.createElement("svg", {}, React.createElement(PropD
 
 // ───────────── 8. the studio Thing and the kit records ─────────────
 const thingBad = PROPS.filter((p) => { const t = planToThing(propFor(p.id, { seed: 2 })); return !ThingSchema.safeParse(t).success || t.parts.length < 1 || t.parts.length > 32; }).map((p) => p.id);
+// (planToThing puts its numbers in range by itself, so that a page needs no reader of schemas: the reader must find nothing left to change)
+const bare = (o: unknown): string => JSON.stringify(o, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+const thingOff = PROPS.flatMap((p) => [{}, { open: 1, lit: true, fill: 0.5 }, { broken: true, wet: true, dirty: true }].flatMap((state) => [undefined, 0.01, 9].flatMap((height) => { const t = planToThing(propFor(p.id, { seed: 7, state: state as never, tint: "#AA3311", text: "\u099a\u09be 10" }), undefined, { height }), z = ThingSchema.safeParse(t); return z.success && bare(z.data) === bare(t) ? [] : [p.id]; })));
+ok(!thingOff.length, `planToThing leaves nothing for ThingSchema to change${thingOff.length ? `: ${[...new Set(thingOff)].slice(0, 5)}` : ""}`);
 ok(!thingBad.length, `every prop becomes a valid studio Thing${thingBad.length ? `; ${thingBad.slice(0, 8).join(", ")}` : ""}`);
 ok(libraryProp({ id: "x", what: "a red umbrella" }, true) !== null && libraryProp({ id: "x", what: "an umbrella-shaped ghost that sings" }, true) === null, "the studio uses the library only for exact names");
 ok(libraryThing({ id: "kettle1", what: "kettle", parts: [], height: 1, motion: "still", seeThrough: 0, glow: null, voice: "" } as never)?.parts.length! >= 3, "the studio turns a kettle into library parts");

@@ -124,7 +124,7 @@ export const PROPS: PropDef[] = R([
   ["bashi", "bamboo flute (bashi)", "বাঁশি", "bashi|banshi|flute|bansuri|বাঁশি", "instrument", "bashi", "hand", "trumpet", SOLID, "music folk bangla"],
   ["guitar", "guitar", "গিটার", "guitar|gitar|গিটার", "instrument", "guitar", "hand", "ektara", SOLID, "music band", { years: { from: 1800 } }],
   ["violin", "violin", "বেহালা", "violin|behala|fiddle|বেহালা", "instrument", "violin", "hand", "ektara", SOLID, "music", { years: { from: 1600 } }],
-  ["keyboard", "keyboard (synth)", "কিবোর্ড", "keyboard|synth|piano|পিয়ানো|organ", "instrument", "keyboard", "ground", null, ["on", ...SOLID], "music band", { years: { from: 1980 }, swap: "harmonium" }],
+  ["keyboard", "keyboard (synth)", "কিবোর্ড", "keyboard|synth|electric piano|organ", "instrument", "keyboard", "ground", null, ["on", ...SOLID], "music band", { years: { from: 1980 }, swap: "harmonium" }],
   ["trumpet", "trumpet", "ট্রাম্পেট", "trumpet|bugle|বিউগল|horn", "instrument", "trumpet", "hand", "trumpet", SOLID, "music band parade", { years: { from: 1800 } }],
   ["hand_bell", "hand bell", "ঘণ্টা", "bell|hand bell|ghonta|ঘন্টা|school bell", "instrument", "hand_bell", "hand", "hand_bell", SOLID, "school temple announce"],
   ["drum", "drum", "ড্রাম", "drum|snare|ড্রাম", "instrument", "drum", "ground", null, SOLID, "music band world"],

@@ -39,6 +39,7 @@ import { WRITING } from "./looks";
 import { isThreeD } from "../remotion/looks";
 import { askFor, repair, type Problem } from "./director/repair";
 import { COMIC_ENGINES, craftFor, genreCraft, genresOf, isComic, type Genre } from "./director/craft";
+import { streamed } from "./stream";
 import { AnalysisSchema, analysisAnswerProblem, analysisJsonSchema, analysisPrompt, applyAnalysis, briefForWriter, offlineAnalysis, settlePlan, THING_STYLES, type Analysis } from "./director/analysis";
 import { countWords, fitScenes, layoutPasted, lengthBudget, readInput, saysExactly, scriptFit, totalWords, type Budget, type InputAs, type Layout, type Mode, type Reading, type ScriptLine } from "./director/plan";
 import { docFromLines, putLinesBack, speakersOf } from "./director/pasted";
@@ -533,7 +534,7 @@ const MAX_BUSY_WAIT = 20_000;
 /** Whether every model of a role is resting after failures: a caller with another way to do the job goes straight to it. */
 const resting = (role: Role) => { const l = env.llm().roles[role].filter((m) => clientFor(m)); return !l.length || l.every((m) => (DOWN.get(m) ?? 0) > Date.now()); };
 
-export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal; /** no silent thinking, whatever the role does otherwise */ plain?: boolean } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal; /** no silent thinking, whatever the role does otherwise */ plain?: boolean; /** the answer is read while it is written: told everything so far */ onText?: (soFar: string) => void } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
   const now = Date.now();
   const signal = opts.signal;
   if (signal?.aborted) throw new DOMException("the caller stopped waiting", "AbortError");
@@ -571,7 +572,7 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
       }
       // whole milliseconds: the studio shares out what is left of its time in fractions, and the client refuses those
       const timeout = Math.floor(Math.min(baseTimeout, timeLeft() - 1000));
-      const t0 = Date.now();
+      const t0 = Date.now(); let soFar = "";
       try {
         // Google's own models: the long instructions at the head of the request are read from a cache at a tenth of
         // the price (src/lib/promptcache.ts). If the cache is refused or gone, the request is sent whole.
@@ -579,7 +580,12 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
         const cacheName = spec.startsWith("direct:") && head?.role === "system" && typeof head.content === "string" ? await cachedSystem(model, head.content) : null;
         const whole = params;
         const lean = cacheName ? ({ ...params, messages: params.messages.slice(1), extra_body: { google: { cached_content: cacheName } } } as typeof params) : params;
-        const send0 = (p: typeof params, reasoning: Record<string, unknown> | undefined) => slot(spec.startsWith("direct:") ? "direct" : "router", () => ai.chat.completions.create({ ...p, model, ...(spec.startsWith("direct:") ? { reasoning_effort: thinking ?? "low" } : {}), ...(!spec.startsWith("direct:") ? ({ reasoning } as object) : {}) }, { timeout, ...(signal ? { signal } : {}) }), signal);
+        const send0 = (p: typeof params, reasoning: Record<string, unknown> | undefined) => slot(spec.startsWith("direct:") ? "direct" : "router", () => {
+          const body = { ...p, model, ...(spec.startsWith("direct:") ? { reasoning_effort: thinking ?? "low" } : {}), ...(!spec.startsWith("direct:") ? ({ reasoning } as object) : {}) }, how = { timeout, ...(signal ? { signal } : {}) }, onText = opts.onText;
+          if (!onText) return ai.chat.completions.create(body, how);
+          // (the client's own time limit ends with the first byte, so the reading has one of its own)
+          const late = AbortSignal.timeout(timeout); return ai.chat.completions.create({ ...body, stream: true, stream_options: { include_usage: true } }, how).asResponse().then((res) => streamed(res, (x) => { soFar = x; onText(x); }, signal ? AbortSignal.any([signal, late]) : late));
+        }, signal);
         const send = (reasoning: Record<string, unknown> | undefined) => (cacheName ? send0(lean, reasoning).catch((err) => {
           // only a problem with the cache itself (expired, deleted, not accepted) sends the request whole; any other error is the caller's
           if (!(err instanceof Error) || !/cach/i.test(err.message) || signal?.aborted) throw err;
@@ -604,6 +610,8 @@ export async function chat(role: Role, { thinking, ...params }: ChatParams, opts
       } catch (err) {
         // the model's safety block, sent as an error: the same answer from every retry, so none is made
         if (isBlockedError(err)) throw new RefusalError();
+        // what was written before it broke off is paid for as well (reckoned: the bill comes only with the end)
+        if (soFar) USAGE.push({ role, model: spec, inTok: Math.round(params.messages.reduce((n, m) => n + String(m.content).length, 0) / 3.4), outTok: Math.round(soFar.length / 3), ms: Date.now() - t0 });
         // the caller stopped waiting: no retry, no next model, nobody marked down for it
         if (signal?.aborted) throw err;
         last = err;
@@ -1366,7 +1374,7 @@ function scriptTimeline(input: GenerateInput, layout: Layout): SceneTimeline {
 // "JSON only" and the answers are read leniently.
 export const studioCall: import("./studio").Caller = async (role, req) => {
   // (the story's record is read by the model that writes the brief)
-  const ask = (strict: boolean) => chat(role === "story" ? "brief" : role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.think === false ? { plain: true } : {}), ...(req.signal ? { signal: req.signal } : {}) });
+  const ask = (strict: boolean) => chat(role === "story" ? "brief" : role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.think === false ? { plain: true } : {}), ...(req.signal ? { signal: req.signal } : {}), ...(req.onText ? { onText: req.onText } : {}) });
   try {
     return (await ask(true)).choices[0]?.message?.content ?? "";
   } catch (err) {

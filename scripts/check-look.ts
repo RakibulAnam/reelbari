@@ -23,6 +23,16 @@ const valid = (l: LookRecord) => {
   return parsed.success && !!again && again.face.length === g.face.length && again.hair.length === g.hair.length && again.extras.length === g.extras.length;
 };
 
+// ───────────── what a page reads by itself is what the schema would have let through ─────────────
+{
+  const sorted = (o: unknown): string => JSON.stringify(o, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([p], [q]) => (p < q ? -1 : 1))) : v));
+  let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, one = (l: unknown[]) => l[Math.floor(R() * l.length)];
+  const junk = () => one([undefined, null, NaN, Infinity, "", "x", "12", 0, -5, 1e9, 0.5, 1.2, "#fff", "#AABBCC", "red", [], {}, [1, 2], ["3", null], { x: 1, y: 2 }, true, false, "stripes", "Head", "back", "ankle", "long", "tri", "a".repeat(300)]);
+  const list = (f: () => unknown) => (R() < 0.1 ? junk() : Array.from({ length: Math.floor(R() * 12) }, f)), mark = () => (R() < 0.1 ? junk() : { shape: one(["blob", "tri", junk()]), at: one([[R() * 6 - 3, R() * 9 - 3], junk()]), size: one([[R() * 5, R() * 5], junk()]), color: one(["#112233", junk()]), turn: junk(), behind: junk() }), garment = () => (R() < 0.2 ? junk() : { color: junk(), color2: junk(), pattern: junk(), length: junk(), sleeves: junk(), cut: junk() });
+  let read = 0, off = ""; for (let i = 0; i < 4000; i++) { const l = cleanLook({ says: junk(), height: junk(), weight: junk(), skin: junk(), hair: list(mark), face: list(mark), top: garment(), bottom: garment(), shoes: junk(), extras: list(() => ({ on: one(["head", "back", junk()]), what: junk(), marks: list(mark) })) }); if (!l) continue; read++; const z = LookSchema.safeParse(l); if (!z.success || sorted(z.data) !== sorted(l)) off ||= `${sorted(l).slice(0, 200)} -> ${z.success ? sorted(z.data).slice(0, 200) : z.error.message.slice(0, 200)}`; }
+  check("cleanLook leaves nothing for LookSchema to change", read > 1000 && !off, off || `${read} read`);
+}
+
 // ───────────── never throws, deterministic ─────────────
 noThrow("junk input", () => {
   for (const x of [null, undefined, 0, 42, {}, [], "", "   ", "x".repeat(5000), { a: 1 }, NaN, "🙂🙂", "<script>"]) castLook(x as never);

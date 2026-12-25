@@ -1,3 +1,4 @@
+import type { Mount } from "./mount";
 import { z } from "zod";
 import type { SceneTimeline, TemplateId } from "../../remotion/schema";
 import { BACKDROPS, PIECES } from "../../remotion/stage/catalog";
@@ -35,7 +36,7 @@ export const FRONT_ROW = 3, ON_STAGE = 6;
 
 /** a set piece ordered for a place: what it is, what it is for, and the scenes that use it */
 export type BriefPiece = { id: string; what: string; use: Use; size: (typeof SIZES)[number]; usedBy: number[] };
-export type BriefPlace = { id: string; name: string; kind: PlaceKind; indoor: boolean; time: "day" | "evening" | "night"; backdrop: (typeof BACKDROPS)[number]; pieces: BriefPiece[]; /** the writer's own words for the place, when the script has them */ detail?: string };
+export type BriefPlace = { id: string; name: string; /** what falls outside a room, seen through its window */ weather?: "rain" | "storm" | "snow"; kind: PlaceKind; indoor: boolean; time: "day" | "evening" | "night"; backdrop: (typeof BACKDROPS)[number]; pieces: BriefPiece[]; /** the writer's own words for the place, when the script has them */ detail?: string; /** it is on something that carries it: a train's roof, a deck (studio/mount.ts) */ mount?: Mount };
 export type BriefScene = {
   line: string; speaker: string; narrated: boolean;
   /** what is SEEN: the user's own shot description when they wrote one (a storyboard), else the writer's */
