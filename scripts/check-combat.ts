@@ -10,6 +10,7 @@
  * Writes a stills sheet of fights at their moments: test-videos/combat/combat-sheet.png (LOOK at it).
  *   npm run check:combat            (--no-sheet skips the sheet)
  */
+import { ten } from "./fixtures/sport/ten";
 import { planFight, cappedLevel, levelOf, applyPatch, type FightAsk, type FightCtx, type PatchHint, type ShotPatch } from "../src/remotion/combat";
 import { readShotV2, type ShotCtx } from "../src/remotion/stage/contract";
 import { contactsFor } from "../src/remotion/stage/contact";
@@ -140,6 +141,8 @@ const CELLS: Cell[] = [
     ok(!errors.length, `the stills sheet draws${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
     console.log(`sheet ${file}`);
   }
+  // whole stories from recorded answers: who does it, against whom, with one ball, and how it ends
+  const wrong = await ten(["s05","s08"]); ok(!wrong, `2 told stories end as told${wrong ? `: ${wrong} do not` : ""}`);
   console.log(`\ncheck:combat ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

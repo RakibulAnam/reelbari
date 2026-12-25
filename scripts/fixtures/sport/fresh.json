@@ -1,0 +1,116 @@
+[
+ {
+  "id": "s11-freekick",
+  "style": "rubberHose",
+  "text": "Marta puts the football down for a free kick. Three meters away stands the tall defender Olga. Marta shoots and the ball hits the post. It rolls away, and Marta falls on her knees.",
+  "facts": {
+   "striker": "marta",
+   "does": "kick|shoot|hit",
+   "foe": "olga",
+   "result": "post"
+  }
+ },
+ {
+  "id": "s12-dunk",
+  "style": "clay",
+  "text": "The gym is full. Little Jamal bounces the basketball and runs past the big guard Viktor. He jumps and throws the ball at the hoop. It misses. Viktor pats him on the shoulder.",
+  "facts": {
+   "striker": "jamal",
+   "does": "dribble|run|go,throw|shoot",
+   "foe": "viktor",
+   "result": "wide|post"
+  }
+ },
+ {
+  "id": "s13-catch",
+  "style": "halftoneComic",
+  "text": "Arjun bowls a fast ball to Captain Reed. Reed hits it high with his bat. Arjun runs back and catches the ball with both hands. Reed walks away with his head down.",
+  "facts": {
+   "striker": "reed",
+   "does": "hit",
+   "foe": "arjun",
+   "foeDoes": "throw|catch",
+   "result": "caught"
+  }
+ },
+ {
+  "id": "s14-karate",
+  "style": "notebookDoodle",
+  "text": "In the karate hall Mina and her brother Theo bow to each other. Theo kicks, but Mina blocks it. Mina pushes him and Theo falls on his back. Mina gives him her hand and pulls him up.",
+  "facts": {
+   "striker": "mina",
+   "does": "push|hit",
+   "foe": "theo",
+   "foeDoes": "kick",
+   "result": "down"
+  }
+ },
+ {
+  "id": "s15-ringtoss",
+  "style": "nakshiKantha",
+  "text": "At the fair Grandpa Joe throws an old shoe at a tall barrel. The first shoe falls next to it. Then little Ana throws her shoe, and it lands in the barrel. Everybody claps for Ana.",
+  "facts": {
+   "striker": "ana",
+   "does": "throw|shoot",
+   "result": "goal"
+  }
+ },
+ {
+  "id": "s16-corner",
+  "style": "clay",
+  "text": "Hana takes the corner kick. The ball flies to her friend Bea. Bea shoots with her left foot, and the goalkeeper Ruth jumps and catches the ball. Bea holds her head in both hands.",
+  "facts": {
+   "striker": "bea",
+   "does": "kick|shoot|hit",
+   "foe": "ruth",
+   "result": "saved|caught"
+  }
+ },
+ {
+  "id": "s17-lastshot",
+  "style": "halftoneComic",
+  "text": "Three seconds are left on the clock of the basketball hall. Dmitri dribbles past Paul. He throws the ball at the hoop. It bounces on the rim twice and falls in. Dmitri hugs his grandmother.",
+  "facts": {
+   "striker": "dmitri",
+   "does": "dribble,throw|shoot",
+   "foe": "paul",
+   "result": "goal"
+  }
+ },
+ {
+  "id": "s18-village",
+  "style": "rubberHose",
+  "text": "On the village field Samir holds the bat. His cousin Lila bowls slowly. Samir hits the ball over the fence. Lila laughs and runs after it.",
+  "facts": {
+   "striker": "samir",
+   "does": "hit",
+   "foe": "lila",
+   "foeDoes": "throw",
+   "result": "six|four"
+  }
+ },
+ {
+  "id": "s19-knights",
+  "style": "retro3d",
+  "text": "Two men stand in the old courtyard. Viktor punches at Anton, but Anton ducks. Anton punches Viktor in the stomach. Viktor sinks to his knees. Anton walks away.",
+  "facts": {
+   "striker": "anton",
+   "does": "hit,bend",
+   "foe": "viktor",
+   "foeDoes": "hit",
+   "result": "down"
+  }
+ },
+ {
+  "id": "s20-badminton",
+  "style": "nakshiKantha",
+  "text": "Mother and son play badminton in the garden. Mother hits the shuttle high over the net. Her son Nils jumps and smashes it back. The shuttle lands on the grass behind her. Nils dances.",
+  "facts": {
+   "striker": "nils",
+   "does": "hit",
+   "foe": "mother",
+   "foeDoes": "hit",
+   "result": "point"
+  }
+ }
+]

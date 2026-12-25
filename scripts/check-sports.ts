@@ -11,6 +11,7 @@
  * Writes a stills sheet: test-videos/sports/sports-sheet.png (LOOK at it).
  *   npm run check:sports            (--no-sheet skips the sheet)
  */
+import { ten } from "./fixtures/sport/ten";
 import { planBadminton, planBoatRace, planCarrom, planCricket, planDoc, planDocReel, planFootball, planKabaddi, planKiteFight, planRace, planSport, readSportBeat, type SportCtx, type SportPlan } from "../src/remotion/sports";
 import { readShotV2, type ShotCtx } from "../src/remotion/stage/contract";
 import { bodyFor, bodyOf, fieldsRecipe, solve, whoIs } from "../src/remotion/recipe";
@@ -169,6 +170,8 @@ const CELLS: Cell[] = [
     ok(!errors.length, `the stills sheet draws${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
     console.log(`sheet ${file}`);
   }
+  // whole stories from recorded answers: who does it, against whom, with one ball, and how it ends
+  const wrong = await ten(["s01","s02","s03","s04","s06","s07","s09","s10"]); ok(!wrong, `8 told stories end as told${wrong ? `: ${wrong} do not` : ""}`);
   console.log(`\ncheck:sports ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();
