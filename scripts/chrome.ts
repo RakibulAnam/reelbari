@@ -11,7 +11,7 @@ type Answer = { result?: { value?: unknown }; data?: string };
 export async function openPage(cookie: string[], base: string, out: string, size = [1280, 1000]) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "device-check-")), port = 9700 + Math.floor(Math.random() * 250);
   const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--no-first-run", "--mute-audio", `--window-size=${size.join(",")}`, `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, "about:blank"], { stdio: "ignore" });
-  const close = async () => { chrome.kill(); await new Promise((r) => setTimeout(r, 500)); fs.rmSync(profile, { recursive: true, force: true }); };
+  const close = async () => { chrome.kill(); await new Promise((r) => setTimeout(r, 500)); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* it is still writing: a folder left in the system's own scratch is no fault of the page */ } };
   try {
     let page: { webSocketDebuggerUrl: string } | undefined;
     for (let i = 0; i < 60 && !page; i++) { await new Promise((r) => setTimeout(r, 200)); page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => (l as { type: string; webSocketDebuggerUrl: string }[]).find((x) => x.type === "page")).catch(() => undefined); }

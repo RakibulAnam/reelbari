@@ -18,6 +18,10 @@ import { sayTime } from "@/lib/ui/lang";
 import { styleName } from "@/lib/ui/styles";
 import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
 import type { JobView } from "@/lib/jobs/view";
+import { arm } from "@/lib/render/device/finish";
+import { rangeOf, takesBn, takesEn, takesMs } from "@/lib/render/device/plan";
+import { only720, uplink, workOn } from "@/lib/render/device/remember";
+import { lasting } from "@/lib/render/device/store";
 import { DeviceRender, note, noted } from "./device-render";
 import { JobSteps, pollJob } from "./making";
 import { computeTimelineMeta, trialCapSec } from "@/remotion/utils";
@@ -161,6 +165,8 @@ export function ReelView({ projectId, initialTimeline, initialReel, initialChang
 
   /** Makes the video: on this device, unless `where` says our server (offered only where that is switched on). */
   async function download(where: "device" | "server" = "device") {
+    // (in the tap itself: later no browser lets a sound out)
+    if (where === "device") arm();
     if (missingAudio > 0 && !(await recordVoiceover())) return;
     setBusy(true);
     setMessage(null);
@@ -183,6 +189,13 @@ export function ReelView({ projectId, initialTimeline, initialReel, initialChang
   // what the script asked for and the picture does not show (the studio's own notes about single acts are not for them)
   const notShown = [...new Set((timeline.gaps ?? []).filter((g) => g.do === "world").map((g) => g.why))].slice(0, 4);
   const long = Math.round(meta.durationInFrames / meta.fps);
+  // how long it takes here: this device's own figure once it has made a video in this style, an honest range before
+  const [small, setSmall] = useState(false);
+  useEffect(() => { void only720().then(setSmall, () => undefined); }, []);
+  const [known, setKnown] = useState<number | null>(null), [lasts, setLasts] = useState(true);
+  useEffect(() => { const w = workOn(timeline.template); setKnown(w === null ? null : takesMs(w, long, uplink())); }, [timeline.template, long, device]);
+  useEffect(() => { void lasting().then(setLasts, () => setLasts(false)); }, []);
+  const [least, most] = rangeOf(long), takes = known === null ? t(`${n(least)} থেকে ${n(most)} মিনিট লাগে, ডিভাইস অনুযায়ী`, `Takes ${least} to ${most} minutes, depending on the device`) : t(`এই ডিভাইসে ${takesBn(known)} লাগে`, `Takes ${takesEn(known)} on this device`);
   const rows: [string, string][] = [
     [t("স্টাইল", "Style"), styleName(timeline.template, lang)],
     [t("কত বড়", "Length"), t(`${n(long)} সেকেন্ড`, `${long} seconds`)],
@@ -201,7 +214,7 @@ export function ReelView({ projectId, initialTimeline, initialReel, initialChang
       </p>
       <div className={cn("mt-6 grid gap-7 lg:items-start", timeline.aspectRatio === "16:9" ? "lg:grid-cols-[minmax(0,1fr)_400px]" : "lg:grid-cols-[calc(40.5vh+2.5rem)_minmax(0,560px)] lg:gap-10")}>
         <div className="relative min-w-0 rounded-[24px] bg-screen p-3 sm:p-5 lg:sticky lg:top-20">
-          {device ? <DeviceRender key={device} renderId={device} title={timeline.title} canAskServer={serverRenders} onServer={() => void download("server")} onClose={closeDevice} onRefunded={refunded} />
+          {device ? <DeviceRender key={device} renderId={device} title={timeline.title} wide={timeline.aspectRatio === "16:9"} told720={small} canAskServer={serverRenders} onServer={() => void download("server")} onClose={closeDevice} onRefunded={refunded} />
             : <VideoPreview timeline={timeline} watermark={watermark} appName={appName} maxDurationSec={previewCap} />}
           {voice === "recording" ? (
             <div className="absolute inset-x-0 top-5 flex justify-center">
@@ -223,14 +236,17 @@ export function ReelView({ projectId, initialTimeline, initialReel, initialChang
                   <Link href="/pricing" className={buttonVariants({ variant: "ink", size: "lg", className: "w-full" })}>{t("ক্রেডিট কিনুন", "Buy credits")}</Link>
                 </>
               ) : (
-                <Button size="lg" className="w-full" data-download onClick={() => void download()} disabled={busy || voice === "recording"}>
+                <Button size="lg" className="h-auto min-h-14 w-full py-2.5" data-download onClick={() => void download()} disabled={busy || voice === "recording"}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  {reel.paid ? (reel.versions.length > 1 ? t(`${n(shown)} নম্বর ভিডিও ডাউনলোড করুন`, `Download version ${shown}`) : t("ভিডিও ডাউনলোড করুন", "Download the video")) : credits > 0 ? t("১ ক্রেডিটে ডাউনলোড করুন", "Download for 1 credit") : t("ফ্রি ডাউনলোড করুন", "Download it free")}
+                  <span className="flex min-w-0 flex-col items-center whitespace-normal leading-snug"><span>{reel.paid ? (reel.versions.length > 1 ? t(`${n(shown)} নম্বর ভিডিও ডাউনলোড করুন`, `Download version ${shown}`) : t("ভিডিও ডাউনলোড করুন", "Download the video")) : credits > 0 ? t("১ ক্রেডিটে ডাউনলোড করুন", "Download for 1 credit") : t("ফ্রি ডাউনলোড করুন", "Download it free")}</span>
+                  <span className="text-[14px] font-semibold" data-takes>{takes}</span></span>
                 </Button>
               )}
               {voice === "error" ? <Button className="mt-3 w-full" variant="secondary" onClick={() => void recordVoiceover()}><Mic className="h-4 w-4" /> {t("কণ্ঠ আবার রেকর্ড করুন", "Record the voices again")}</Button> : null}
               <p className="mt-3 text-[15px] text-muted-foreground">
-                {t(`ভিডিও এই ডিভাইসেই তৈরি হয়, কয়েক মিনিট লাগতে পারে। আমাদের কাছে একটা কপি থাকে ${n(VIDEO_KEEP_HOURS)} ঘণ্টা।`, `The video is made on this device, which can take a few minutes. We keep a copy for ${VIDEO_KEEP_HOURS} hours.`)}{" "}
+                {t(`ভিডিও এই ডিভাইসেই তৈরি হয়। আমাদের কাছে একটা কপি থাকে ${n(VIDEO_KEEP_HOURS)} ঘণ্টা।`, `The video is made on this device. We keep a copy for ${VIDEO_KEEP_HOURS} hours.`)}{" "}
+                {small ? <strong className="font-bold text-ink">{t("এই ডিভাইসে ভিডিও 720p হবে, একটু কম ঝকঝকে, বাকি সব একই। পুরো 1080p চাইলে অন্য ফোন বা কম্পিউটারে খুলুন।", "On this device the video is made in 720p: a little less sharp, everything else the same. For full 1080p open the reel on another phone or computer.")}{" "}</strong> : null}
+                {lasts ? null : <strong className="font-bold text-ink">{t("এই উইন্ডো কিছু জমা রাখে না (হয়তো প্রাইভেট উইন্ডো)। ভিডিও তৈরির মাঝে পাতা রিলোড করলে কাজ হারিয়ে যাবে। সাধারণ উইন্ডোতে খুললে জমা থাকে।", "This window keeps nothing (it may be a private one). If you reload the page while the video is being made, the work is lost. In a normal window it is kept.")}{" "}</strong>}
                 {watermark ? t("ফ্রি রিলে ছোট একটা ওয়াটারমার্ক থাকে।", "A free reel carries a small watermark.") : null}
                 {!reel.paid && credits > 0 ? t(` আপনার ${n(credits)} ক্রেডিট আছে।`, ` You have ${credits} ${credits === 1 ? "credit" : "credits"}.`) : null}
               </p>

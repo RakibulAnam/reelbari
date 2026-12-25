@@ -5,9 +5,14 @@
 export type Size = 1080 | 720;
 export type Verdict = Size | "cannot";
 
-/** Seconds of work per second of video. Up to GOOD a step is taken at once (a 70 s reel is ready in under 5 minutes); up to MOST it will do (under 10). */
-export const GOOD = 4, MOST = 8;
-/** a test of one step that runs longer than this is stopped, loading not counted: the device is too slow for that step whatever the rest would have shown */
+/**
+ * The finished video is ALWAYS made at the full step (rung 0, 1080p): a slow phone takes longer, it does not get a worse video. The test only
+ * tells the time. What would take longer than LONG_MS comes with a choice of a quicker, lighter one, taken by nobody but the customer.
+ */
+export const LONG_MS = 10 * 60_000;
+/** seconds of work per second of video the quicker one is looked for at */
+export const QUICK = 4;
+/** the test is stopped after this, loading not counted: what was drawn until then tells the time */
 export const TEST_LIMIT_MS = 25_000;
 /** The picture is made in pieces of this many seconds. A finished piece is kept on the device, so a closed page loses at most one. */
 export const PIECE_SEC = 8;
@@ -41,29 +46,23 @@ export const workOf = (m: { each: number; cut: number; drawn: number; cuts: numb
 export function measured(busy: readonly number[], cut: readonly number[]): { each: number; cut: number } | null {
   if (busy.length < 2) return null; const s = [...busy].sort((a, b) => a - b), each = s.reduce((a, b) => a + b, 0) / s.length; return { each, cut: Math.max(0, cut.reduce((a, b) => a + b, 0) - each * cut.length) };
 }
-/**
- * The next rung to try after `rung` took `work`, of those worth it (stage/quality.ts WORTH): the first that should be good, by how many
- * pictures it still draws; one that draws as many (light 3D, the small picture) is tried when up to half is missing. null: none is left.
- */
-export function nextRung(rung: number, work: number, drawn: readonly number[], worth: readonly number[]): number | null {
-  const rest = worth.filter((r) => r > rung); if (!rest.length) return null;
-  return rest.find((r) => (work * drawn[r]) / Math.max(1, drawn[rung]) <= (drawn[r] < drawn[rung] ? GOOD : GOOD * 1.5)) ?? rest.at(-1)!;
-}
-/** Which of the tried rungs is taken: the first good one, else the fastest that will do; null: hand the reel over to another device. */
-export function takeRung(tried: readonly { rung: number; work: number | null }[]): number | null {
-  const ok = tried.flatMap((q) => (q.work !== null && q.work <= MOST ? [{ rung: q.rung, work: q.work }] : [])), good = ok.filter((q) => q.work <= GOOD);
-  return good.length ? Math.min(...good.map((q) => q.rung)) : ok.length ? ok.reduce((a, b) => (b.work < a.work ? b : a)).rung : null;
+/** The quicker way that is offered: the first lighter rung that should do it in QUICK, by how many pictures it still draws, else the lightest. null: none would save a third. */
+export function quickRung(work: number, drawn: readonly number[], worth: readonly number[]): number | null {
+  const rest = worth.filter((r) => r > 0 && drawn[r] < drawn[0] * 0.67); if (!rest.length) return null;
+  return rest.find((r) => (work * drawn[r]) / Math.max(1, drawn[0]) <= QUICK) ?? rest.at(-1)!;
 }
 /**
- * A phone grows hot and slow. After each piece: go on, rest (it cools down, nothing is lost), or, when rests did not help and what is left
- * would take longer than everything one rung lower, begin again there. `each`: ms per drawn picture of every piece so far. A busy shot after
- * a quiet one looks like heat too: a rest that changed nothing (`before`: the ms it was taken at) is not taken twice.
+ * A phone grows hot and slow. Between two pieces a small fixed sum is timed (`probe`): a hot processor is slower at that, a busy shot is not. Then
+ * it rests, longer each time a rest did not help, and goes on at the SAME quality. Nothing is lost by it. ms to rest; 0: go on.
  */
-export const REST_MS = 20_000, RESTS = 3;
-export function afterPiece(p: { each: readonly number[]; rests: number; before?: number; left: number; /** drawn pictures in the whole reel now, and one rung lower; null: there is no lower one */ all: number; lower: number | null }): "go" | "rest" | "lower" {
-  if (p.each.length < 2 || p.left <= 0) return "go"; const now = p.each.at(-1)!, best = Math.min(...p.each.slice(0, -1)); if (now < best * 1.6) return "go";
-  if (p.rests < RESTS && (p.before === undefined || now < p.before * 0.85)) return "rest";
-  return p.lower !== null && now > best * 2 && p.left > p.lower * 1.15 ? "lower" : "go";
+export const RESTS = [20_000, 45_000, 90_000] as const;
+export type Rest = { ms: number; /** the probe when it was taken */ at: number };
+export function restFor(p: { probe: readonly number[]; rests: readonly Rest[]; /** ms of drawing so far */ drawing: number }): number {
+  if (p.probe.length < 2) return 0; const now = p.probe.at(-1)!, best = Math.min(...p.probe), last = p.rests.at(-1); if (now < best * 1.5) return 0;
+  // (rests never take more than half as long as the work itself)
+  const spent = p.rests.reduce((n, r) => n + r.ms, 0); if (spent > 60_000 + p.drawing / 2) return 0;
+  if (!last) return RESTS[0]; if (now < last.at * 0.85) return last.ms;
+  const longer = RESTS.find((ms) => ms > last.ms); return longer ?? (now > last.at * 1.3 ? last.ms : 0);
 }
 
 /**
@@ -85,3 +84,15 @@ export function leftBn(ms: number): string {
   if (ms < 55_000) return `প্রায় ${bn(Math.ceil(ms / 10_000) * 10)} সেকেন্ড বাকি`;
   return `প্রায় ${bn(Math.ceil(ms / 60_000))} মিনিট বাকি`;
 }
+
+// ───────────── how long it takes, said before and meanwhile ─────────────
+/** After the last picture: the sound is mixed in and the file is joined, then our copy goes out over their line. */
+export const afterMs = (bytes: number, bytesPerSec: number): number => 3000 + (bytes / Math.max(20_000, bytesPerSec)) * 1000;
+/** On a device that is not known yet, minutes from and to, at full quality: a new phone draws nearly as quickly as the reel plays, a cheap one takes SLOW seconds for one (scripts/phone-times.ts). */
+const SLOW = 16;
+export const rangeOf = (seconds: number): [number, number] => [Math.max(1, Math.round(seconds / 60)), Math.max(2, Math.ceil((seconds * SLOW) / 60) + 1)];
+/** the figure of a device that is known */
+export const takesMs = (work: number, seconds: number, bytesPerSec: number): number => work * seconds * 1000 + afterMs(seconds * 500_000, bytesPerSec);
+const mins = (ms: number) => Math.ceil(ms / 60_000);
+export const takesBn = (ms: number): string => (ms < 55_000 ? `প্রায় ${bn(Math.max(1, Math.ceil(ms / 10_000)) * 10)} সেকেন্ড` : `প্রায় ${bn(mins(ms))} মিনিট`);
+export const takesEn = (ms: number): string => (ms < 55_000 ? `about ${Math.max(1, Math.ceil(ms / 10_000)) * 10} seconds` : `about ${mins(ms)} ${mins(ms) === 1 ? "minute" : "minutes"}`);

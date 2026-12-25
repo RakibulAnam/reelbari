@@ -14,8 +14,8 @@
  */
 import nodeFs from "node:fs";
 import nodePath from "node:path";
-import { drawnIn, qualityOf } from "../src/lib/render/device/draw";
-import { afterPiece, GOOD, measured, MOST, nextRung, takeRung, testWindows, workOf } from "../src/lib/render/device/plan";
+import { drawnIn, lessOf, qualityOf } from "../src/lib/render/device/draw";
+import { measured, testWindows, workOf } from "../src/lib/render/device/plan";
 import { FEED_SHOT_KEYS, readFeedPlan } from "../src/remotion/feed/contract";
 import { isThreeD } from "../src/remotion/looks";
 import { packPropMenu } from "../src/remotion/packs/props";
@@ -69,15 +69,22 @@ for (const s of STYLES) {
   ok("the pictures of a piece, each held until the next, are the pictures of the reel", d.at[0] === 100 && all.slice(100, 140).every((f, i) => d.frame[d.at.findLastIndex((a) => a <= 100 + i)] === f));
 }
 
-// ── how a step is chosen ──
+// ── the finished video is full, on every device ──
 {
-  const drawn = [600, 600, 600, 300, 200], w = WORTH.flat;
-  ok("slow by half: the rung that holds the picture is tried next, not one that saves nothing", nextRung(0, 6, drawn, w) === 3 && nextRung(0, 20, drawn, w) === 4 && nextRung(4, 9, drawn, w) === null);
-  ok("the best good rung is taken, else the fastest that will do, else none", takeRung([{ rung: 0, work: GOOD + 1 }, { rung: 3, work: GOOD - 1 }]) === 3 && takeRung([{ rung: 0, work: 7 }, { rung: 3, work: 6 }]) === 3 && takeRung([{ rung: 0, work: null }, { rung: 4, work: MOST + 0.1 }]) === null);
+  const code = ["make", "plan", "draw"].map((f) => nodeFs.readFileSync(`src/lib/render/device/${f}.ts${f === "draw" ? "x" : ""}`, "utf8")).join("\n");
+  // (a lighter step was once taken for whoever had a slow phone: only a tap may do that)
+  ok("a lighter step comes from nowhere but the customer's tap", /plan\.quick && lighter \? lighter : \{ rung: 0, size: plan\.size \}/.test(code) && (code.match(/quick = /g) ?? []).length === 1 && /quick = o\.want === "quick"/.test(code));
+  const f = qualityAt("solid", 0), g = qualityAt("flat", 0); ok("full is every picture, 1080p, every person, every shadow", f === qualityAt("solid", -1) && [f, g].every((q) => q.picture === 1 && q.figures === 1 && q.px === 1080 && !q.lite && !q.still && q.shadow === 2048 && q.msaa && q.particles === 1));
+}
+{
+  const less = (id: string, r: number) => lessOf({ timeline: read(id), watermark: false, appName: "", maxDurationSec: null }, r, 1080);
+  // (the quicker way once kept quiet about the crowd)
+  ok("the quicker way names what is less in this reel, and nothing that is not in it", less("rubberHose-crowd", 4).join() === "smooth,crowd,sharp" && less("rubberHose-chase", 4).join() === "smooth,sharp" && less("clay-crowd", 2).join() === "crowd,shadow" && less("rubberHose-flood", 3).includes("effects") && !less("clay", 0).length, [less("rubberHose-crowd", 4), less("rubberHose-chase", 4), less("clay-crowd", 2), less("rubberHose-flood", 3)]);
+}
+// ── how long it takes ──
+{
   const m = measured([10, 10, 10], [10, 510, 10])!; ok("a cut's extra time counts once a cut", m.each === 10 && m.cut === 500 && Math.abs(workOf({ ...m, drawn: 600, cuts: 10, seconds: 20 }) - 0.55) < 1e-9);
   const x = testWindows([{ frames: 90, weight: 1, place: "0" }, { frames: 90, weight: 6, place: "0" }, { frames: 90, weight: 3, place: "1" }], 270); ok("the busiest shot and the cut into another place are tested", x.busy[0] > 90 && x.busy[1] < 180 && x.cut[0] < 180 && x.cut[1] > 180, x);
-  const hot = { left: 500, all: 600, lower: 300 };
-  ok("a hot phone rests, not twice for nothing, and only then begins again lower", afterPiece({ ...hot, each: [10, 11], rests: 0 }) === "go" && afterPiece({ ...hot, each: [10, 25], rests: 0 }) === "rest" && afterPiece({ ...hot, each: [10, 25, 26], rests: 1, before: 25 }) === "lower" && afterPiece({ ...hot, left: 100, each: [10, 25, 26], rests: 1, before: 25 }) === "go");
 }
 {
   const forms: unknown[] = [{}, { kind: "phone" }, [{}], [{ kind: "phone" }], 2, "2x2", true], missed = FEED_SHOT_KEYS.flatMap((k) => forms.filter((v) => { const o = { [k]: v }; try { return readFeedPlan(o).plan && !ASKS.feed.test(JSON.stringify(o)); } catch { return false; } }).map((v) => `${k}: ${JSON.stringify(v)}`));
@@ -120,13 +127,13 @@ async function costs(): Promise<void> {
   try {
     // (times are what --table is for: it draws alone)
     if (!table) for (let i = 1; i < LANES; i++) labs.push(await openLab({ from: first.dir }));
-    const jobs = styles.flatMap((s) => tales.map((tale) => ({ s, tale }))), todo = [...jobs], seen = new Map<string, { looks: Look[]; ranges: [number, number][]; last: number }>(), limit = (s: string, tale: TaleId) => Math.max(BUDGET[s].units, kept[s]?.units?.[tale] ?? 0) * SPARE;
+    const jobs = styles.flatMap((s) => tales.map((tale) => ({ s, tale }))), todo = [...jobs], seen = new Map<string, { looks: Look[]; ranges: [number, number][]; last: number; /** what the still stretch holds when its pictures are drawn one by one */ alone?: number }>(), limit = (s: string, tale: TaleId) => Math.max(BUDGET[s].units, kept[s]?.units?.[tale] ?? 0) * SPARE;
     await Promise.all(labs.map(async (lab) => {
       for (let j = todo.shift(); j; j = todo.shift()) {
         const id = reelId(j.s, j.tale), l = await lab.call("ladder", id), last = l.worth.at(-1)!, ranges: [number, number][] = [l.windows.busy, l.windows.cut, [250, 265]], looks: Look[] = [];
-        // (counts are the same every time: a few pictures and one look will do; only the street's still stretch is held against the last step)
-        for (const r of l.worth) if (needed(j.s, j.tale, r, last)) { looks.push(await look(lab, id, r, table || r === last ? ranges : ranges.map(([a, b], i) => (r === 0 && i === 2 && j.tale === "street" ? [a, b] : [a, Math.min(b, a + (r === 0 ? 3 : 7))])), table ? rounds : 1, table || r === last)); }
-        seen.set(id, { looks, ranges, last });
+        // (counts are the same every time: a few pictures and one look will do)
+        for (const r of l.worth) if (needed(j.s, j.tale, r, last)) { looks.push(await look(lab, id, r, table || r === last ? ranges : ranges.map(([a, b]) => [a, Math.min(b, a + (r === 0 ? 3 : 7))]), table ? rounds : 1, table || r === last)); }
+        seen.set(id, { looks, ranges, last, ...(!table && j.tale === "street" ? { alone: await lab.call("alone", id, last, ranges[2]) } : {}) });
       }
     }));
     // whoever seemed too slow beside the others is looked at again alone, before anything is said; what is to be kept, too
@@ -139,10 +146,10 @@ async function costs(): Promise<void> {
     for (const s of styles) {
       const b = BUDGET[s], light = isThreeD(s) ? 2 : 0, most = { calls: 0, tris: 0, nodes: 0, kb: 0 }, long: Partial<Record<TaleId, number>> = {};
       for (const tale of tales) {
-        const { looks, last } = seen.get(reelId(s, tale))!; let ride = 0;
+        const { looks, last, alone } = seen.get(reelId(s, tale))!;
         for (const { r, w, units } of looks) {
-          // (a held reel once drew a wrong, much cheaper picture: its later shots were cut off)
-          const now = w[2].svgNodes + w[2].calls; if (r === 0) ride = now; else if (!table && tale === "street" && r === last) ok(`${s}: a held picture holds as much as the full one`, Math.abs(now - ride) < ride * (isThreeD(s) ? 0.5 : s === "nakshiKantha" ? 0.12 /* the sheen on the threads is left out on purpose */ : 0.05) + 2, { full: ride, held: now });
+          // (a held reel once drew a wrong, much cheaper picture: its later shots were cut off. The same moments at the same step: what a weak step leaves out on purpose is no fault of the holding)
+          const now = w[2].svgNodes + w[2].calls; if (alone !== undefined && r === last) ok(`${s}: a held picture holds as much as the same one drawn by itself`, Math.abs(now - alone) <= alone * 0.01 + 0.5, { alone, held: now });
           const frames = w.reduce((n, q) => n + q.frames, 0), drawn = w.reduce((n, q) => n + q.drawn, 0), top = (k: "calls" | "tris" | "svgNodes" | "svgKb" | "canvasMpx") => Math.max(...w.map((q) => q[k])), timed = table || r === last;
           console.log(`${s.padEnd(15)}${tale.padEnd(7)}${String(ORDER[isThreeD(s) ? "solid" : "flat"][r]).padStart(4)}${String(r).padStart(5)}${(timed ? units.toFixed(0) : "-").padStart(7)}${String(b.units).padStart(8)}${(timed ? Math.max(...w.map((q) => q.max)).toFixed(0) : "-").padStart(9)}${`${drawn}/${frames}`.padStart(7)}${top("calls").toFixed(0).padStart(8)}${top("tris").toFixed(0).padStart(11)}${top("svgNodes").toFixed(0).padStart(7)}${top("svgKb").toFixed(0).padStart(7)}${top("canvasMpx").toFixed(1).padStart(6)}`);
           if (r >= light) for (const [k, v] of [["calls", top("calls")], ["tris", top("tris")], ["nodes", top("svgNodes")], ["kb", top("svgKb")]] as const) most[k] = Math.max(most[k], Math.round(v));

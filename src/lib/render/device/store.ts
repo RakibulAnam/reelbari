@@ -30,6 +30,14 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   });
 }
 
+/** Whether what is put here is still there after a reload. Asked by writing something and reading it back: a private window that refuses says so nowhere else. */
+export async function lasting(): Promise<boolean> {
+  const key = "probe/lasting"; await run("readwrite", (s) => s.put({ key, blob: new Blob(["1"]), at: Date.now() }));
+  const row = (await run("readonly", (s) => s.get(key))) as Row | undefined; void run("readwrite", (s) => s.delete(key)); return row?.blob.size === 1;
+}
+/** Asks the browser not to throw the pieces away when the disk is full. A refusal is no fault: they are only a little less safe. */
+export const persist = (): void => { try { void navigator.storage?.persist?.().catch(() => undefined); } catch { /* an old browser */ } };
+
 export async function put(key: string, blob: Blob): Promise<void> {
   const row = { key, blob, at: Date.now() };
   // stored and readable again, or kept in memory (a full disk fails the write)

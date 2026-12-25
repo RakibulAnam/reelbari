@@ -2,7 +2,7 @@
  * The page that measures: it draws a stored reel exactly as a customer's browser does (lib/render/device/draw.tsx), and counts what
  * that takes. Bundled and opened by lab.ts; nothing of it is in the product.
  */
-import { drawPiece, drawnIn, join, ladderOf, qualityOf } from "@/lib/render/device/draw";
+import { drawPiece, drawnIn, join, ladderOf, qualityOf, UNSEEN, whileDrawing } from "@/lib/render/device/draw";
 import { pieces } from "@/lib/render/device/plan";
 import { figureWork, forget } from "@/remotion/stage/styles/figure";
 import { renderStillOnWeb } from "@remotion/web-renderer";
@@ -53,13 +53,26 @@ const lab = {
   },
   /** single frames as the device draws them, pixel for pixel, in the order asked: PNG files `<save>-<frame>.png`, and a print of each */
   stills: async (id: string, rung: number, frames: number[], save: string, scale = 1): Promise<Record<number, string>> => {
-    const reel = structuredClone(await reelOf(id)), m = computeTimelineMeta(reel.timeline, null), quality = qualityOf(reel, rung), Q = qualityContext(), out: Record<number, string> = {}; forget();
-    const One = (p: VideoProps) => <Q.Provider value={quality}><MainVideo {...p} /></Q.Provider>, inputProps = { timeline: withoutSound(reel.timeline), watermark: false, appName: reel.appName, maxDurationSec: null };
+    const reel = structuredClone(await reelOf(id)), m = computeTimelineMeta(reel.timeline, null), quality = qualityOf(reel, rung), Q = qualityContext(), out: Record<number, string> = {}; forget(); const restore = whileDrawing();
+    const One = (p: VideoProps) => <div className={UNSEEN} style={{ position: "absolute", inset: 0 }}><Q.Provider value={quality}><MainVideo {...p} /></Q.Provider></div>, inputProps = { timeline: withoutSound(reel.timeline), watermark: false, appName: reel.appName, maxDurationSec: null };
+    try {
     for (const frame of frames) {
       const r = await renderStillOnWeb({ composition: { component: One, id: reel.timeline.template, width: m.width, height: m.height, fps: m.fps, durationInFrames: m.durationInFrames, defaultProps: inputProps }, inputProps, frame, scale, delayRenderTimeoutInMilliseconds: 90_000, allowHtmlInCanvas: false }), blob = await r.blob({ format: "png" });
       out[frame] = [...new Uint8Array(await crypto.subtle.digest("SHA-1", await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12);
       if (save) await fetch(`/save/${save}-${frame}.png`, { method: "POST", body: blob });
     }
+    } finally { restore(); }
+    return out;
+  },
+  /** What the pictures of a stretch hold (nodes and calls, the first left out) when each is drawn by itself, not held: what the held ones are measured against */
+  alone: async (id: string, rung: number, range: [number, number]): Promise<number> => {
+    const at = drawnIn(structuredClone(await reelOf(id)), rung, range).frame; let first = now(); await lab.stills(id, rung, at.slice(0, 1), "", 0.2); first = now(); await lab.stills(id, rung, at.slice(1), "", 0.2); const last = now();
+    return (last.svgNodes + last.calls - first.svgNodes - first.calls) / Math.max(1, at.length - 1);
+  },
+  /** Stretches of the reel one after the other, as the pieces of an export are: what is kept from one is there for the next. ms to the first picture, and between pictures */
+  stretches: async (id: string, rung: number, ranges: [number, number][]): Promise<{ load: number; each: number[]; all: number; speed: number }[]> => {
+    const reel = structuredClone(await reelOf(id)), out: { load: number; each: number[]; all: number; speed: number }[] = []; forget(); let a = sum();
+    for (const range of ranges) { const at: number[] = [], t0 = performance.now(); await drawPiece(reel, { rung, size: qualityOf(reel, rung).px }, range, { bitrate: 8e6, onFrame: () => { at.push(performance.now()); } }); const t1 = performance.now(), z = sum(); out.push({ load: at[0] - t0, each: at.slice(1).map((v, i) => v - at[i]), all: t1 - t0, speed: (a + z) / 2 }); a = z; }
     return out;
   },
   /** A whole reel of so many seconds, in pieces as the product draws them, without the sound: the stored reel told over again until it is long enough. Milliseconds, and those of each piece */

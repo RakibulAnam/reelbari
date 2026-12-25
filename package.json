@@ -83,6 +83,7 @@
     "check:english": "tsx scripts/check-english.ts",
     "check:phone": "tsx scripts/check-phone.ts",
     "check:order": "tsx scripts/check-order.ts",
+    "check:waiting": "tsx scripts/check-waiting.ts",
     "check:machines": "tsx scripts/check-machines.ts",
     "see:grey": "tsx scripts/see-grey.ts",
     "sheet:manner": "tsx scripts/sheet-manner.ts",

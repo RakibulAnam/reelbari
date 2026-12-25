@@ -4,7 +4,8 @@
  *   npx tsx scripts/check-device.ts <out-folder> <timeline.json> [--reload] [--server] [--slow N]
  * --reload: the page is reloaded half-way, the work must go on and not start again.
  * --server: the server renders the same reel too, and three frames of both are put side by side (compare.png).
- * --rung N: as if the test had found this rung of the quality ladder (stage/quality.ts): 3 and 4 hold their pictures, so the file has fewer.
+ * --quick: the quicker way is tapped once it is offered (this device is made to look slow): its pictures are held, so the file has fewer. Without it the file must be full.
+ * --minutes N: how long it may take (9).
  * --slow N: the processor is slowed N times, like a weak phone.
  */
 import { execFileSync } from "node:child_process";
@@ -15,7 +16,7 @@ import sharp from "sharp"; // comes with Next
 import { openPage } from "./chrome";
 
 const args = process.argv.slice(2), [out, tl] = args, has = (f: string) => args.includes(f);
-const rung = has("--rung") ? Number(args[args.indexOf("--rung") + 1]) : null;
+const quick = has("--quick"), minutes = has("--minutes") ? Number(args[args.indexOf("--minutes") + 1]) : 9;
 const slow = has("--slow") ? Number(args[args.indexOf("--slow") + 1]) : 1;
 const BASE = process.env.CHECK_BASE ?? "http://localhost:3000", STORE = path.join(process.cwd(), ".demo", "store.json");
 const BIN = path.join(process.cwd(), "node_modules", "@remotion", `compositor-${process.platform}-${process.arch}`);
@@ -49,19 +50,20 @@ async function main() {
     const at = () => js(`(()=>{const e=document.querySelector('[data-device]');return e?e.dataset.device+'|'+(e.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')??'')+'|'+e.innerText.slice(0,160).replace(/\\n+/g,' / '):''})()`) as Promise<string>;
     if (slow > 1) await send("Emulation.setCPUThrottlingRate", { rate: slow });
     await send("Page.navigate", { url: `${BASE}/studio/${id}` });
-    if (rung !== null) { await sleep(1500); await js(`localStorage.setItem(${JSON.stringify(`reelbari.step.${timeline.template}`)},JSON.stringify({rung:${rung},size:${rung === 4 ? 720 : 1080},at:Date.now(),ua:navigator.userAgent}))`); await send("Page.reload"); await sleep(1500); }
+    if (quick) { await sleep(1500); await js(`localStorage.setItem(${JSON.stringify(`reelbari.work.${timeline.template}`)},JSON.stringify({work:99,at:Date.now(),ua:navigator.userAgent}))`); await send("Page.reload"); await sleep(1500); }
     const press = `document.querySelector('button[data-download]:not([disabled])')`;
     // (a dev server that builds again while the page loads hands out half a file: the page is then opened once more)
     for (let i = 0; i < 120 && !(await js(`!!${press}&&document.readyState==='complete'&&!/ChunkLoadError|Unhandled Runtime Error/.test(document.querySelector('nextjs-portal')?.shadowRoot?.textContent??document.body.innerText)`)); i++) { await sleep(1000); if (i % 30 === 29) await send("Page.reload"); }
     await sleep(3000);
     await js(`${press}.click()`);
     const t0 = Date.now();
-    let state = "", reloaded = !has("--reload"), before = 0, after = -1, shotDraw = false, last = "";
-    while (Date.now() - t0 < 540_000) {
+    let chosen = !quick, state = "", reloaded = !has("--reload"), before = 0, after = -1, shotDraw = false, last = "";
+    while (Date.now() - t0 < minutes * 60_000) {
       await sleep(400);
       state = (await at()) ?? "";
       const [step, pct] = state.split("|");
       if (step !== last) { console.log(`   ${((Date.now() - t0) / 1000).toFixed(0)} s ${state}`); last = step; if (step === "test") await shot("test"); }
+      if (step === "draw" && !chosen && (await js("(()=>{const w=document.querySelector('[data-way=quick]');if(!w)return false;w.click();return true})()"))) { chosen = true; await sleep(800); continue; }
       if (step === "draw" && Number(pct) > 25 && !shotDraw) { shotDraw = true; await shot("draw"); }
       if (step === "draw" && !reloaded && Number(pct) >= 60 /* (a piece is 8 s: of a reel of 16 s the first is kept by then) */) { reloaded = true; before = Number(pct); console.log(`   reload at ${pct}%`); await send("Page.reload"); await sleep(1500); last = ""; continue; }
       // (a slow dev server may let the old page finish the drawing before the new one opens)
@@ -82,9 +84,9 @@ async function main() {
     ok("H.264 with AAC sound", v.codec_name === "h264" && a?.codec_name === "aac");
     ok("picture and sound have the same length", Math.abs(Number(v.duration) - Number(a.duration)) < 0.12);
     // the pictures that were drawn, each on its frame: a held one simply stays longer
-    const { ladderOf } = await import("../src/lib/render/device/draw"), /* (the app has recorded the voices since, and moved the cuts to the words) */ l = ladderOf({ timeline: (s.projects.find((x) => (x as { id: string }).id === id) as { timeline: never }).timeline, watermark: false, appName: "", maxDurationSec: null }), kept = JSON.parse(String(await js(`localStorage.getItem(${JSON.stringify(`reelbari.step.${timeline.template}`)})`))) as { rung: number; size: number } | null;
-    ok("the step is remembered for this style", !!kept && (rung === null || kept.rung === rung), JSON.stringify(kept));
-    if (kept) ok("the file holds the drawn pictures and no others", Math.abs(Number(v.nb_frames) - l.drawn[kept.rung]) <= 8, `${v.nb_frames} pictures for ${Math.round(l.seconds * 30)} frames, ${l.drawn[kept.rung]} expected and one more for a piece that begins in the middle of a held one`);
+    const { ladderOf } = await import("../src/lib/render/device/draw"), { quickRung } = await import("../src/lib/render/device/plan"), { qualityAt } = await import("../src/remotion/stage/quality"), { isThreeD } = await import("../src/remotion/looks"), /* (the app has recorded the voices since, and moved the cuts to the words) */ l = ladderOf({ timeline: (s.projects.find((x) => (x as { id: string }).id === id) as { timeline: never }).timeline, watermark: false, appName: "", maxDurationSec: null }), step = quick ? quickRung(99, l.drawn, l.worth)! : 0, px = quick ? qualityAt(isThreeD(timeline.template) ? "solid" : "flat", step).px : 1080;
+    ok(quick ? "the quicker way was made as it was tapped" : "full quality: 1080p, whatever the device", Math.min(Number(v.width), Number(v.height)) === px, `${v.width}x${v.height}`);
+    ok(quick ? "the file holds the drawn pictures and no others" : "and every picture is drawn", quick ? Math.abs(Number(v.nb_frames) - l.drawn[step]) <= 8 : Number(v.nb_frames) === Math.round(l.seconds * 30), `${v.nb_frames} pictures for ${Math.round(l.seconds * 30)} frames, ${l.drawn[step]} expected`);
     ok("and lasts as long as the reel", Math.abs(Number(v.duration) - l.seconds) < 0.1, `${v.duration} of ${l.seconds} s`);
     // every packet decodes, and time never runs backwards
     const small = path.join(out, "decoded.mp4");

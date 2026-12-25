@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, BufferTarget, EncodedAudioPacketSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output } from "mediabunny";
+import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, EncodedAudioPacketSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output } from "mediabunny";
 import { canRenderMediaOnWeb, renderMediaOnWeb } from "@remotion/web-renderer";
 import React from "react";
 import { Freeze, useCurrentFrame } from "remotion";
@@ -38,10 +38,20 @@ export function ladderOf(reel: Reel): { rungs: number; /** the rungs that save s
   return { rungs, worth: WORTH[kindOf(reel)], drawn: Array.from({ length: rungs }, (_, r) => pictures(reel, r).filter((f, i, all) => !i || f !== all[i - 1]).length), cuts: shots.reduce((n, s) => n + Math.max(1, s.cam?.length ?? 1), 0) - 1, seconds: m.durationInFrames / m.fps,
     windows: testWindows(m.sceneFrames.map((frames, i) => ({ frames, weight: weigh(shots[i]), place: String(shots[i]?.set ?? 0) })), m.durationInFrames) };
 }
+/** people in numbers: a crowd of the old kind, or rows of them in the world of the shot */
+const manyIn = (s: Shot): boolean => !!s.crowds?.length || !!(s.world as { formations?: unknown[] } | undefined)?.formations?.length;
+/** what somebody would really miss in this reel at a lighter rung (the page names nothing else) */
+export type Less = "smooth" | "crowd" | "shadow" | "effects" | "sharp";
+export function lessOf(reel: Reel, rung: number, size: Size): Less[] {
+  const q = qualityOf(reel, rung), shots = (reel.timeline.staging?.shots ?? []) as Shot[], stuff = shots.some((s) => s.vfx?.length || s.water || s.weather || /"(?:matter|medium)":/.test(JSON.stringify(s.world ?? {})));
+  return [...(q.picture > 1 || q.figures > 1 ? ["smooth" as const] : []), ...(q.lite && shots.some(manyIn) ? ["crowd" as const] : []), ...(q.lite && kindOf(reel) === "solid" ? ["shadow" as const] : []), ...(q.particles < 1 && stuff ? ["effects" as const] : []), ...(q.px < size ? ["sharp" as const] : [])];
+}
 type StepProps = VideoProps & { /** only the pictures that are drawn, one a frame; none: every frame */ frames?: number[]; quality: Quality };
 const Reel = React.memo(MainVideo);
 /** the reel at one step, for the renderer: what stands for two frames is one frame here, and gets its time back when the file is joined */
-const AtStep: React.FC<StepProps> = ({ frames, quality, ...reel }) => { const f = useCurrentFrame(), Q = qualityContext(); return <Q.Provider value={quality}>{frames ? <Freeze frame={frames[Math.min(f, frames.length - 1)]}><Reel {...reel} /></Freeze> : <Reel {...reel} />}</Q.Provider>; };
+const AtStep: React.FC<StepProps> = ({ frames, quality, ...reel }) => { const f = useCurrentFrame(), Q = qualityContext(); return <div className={UNSEEN} style={{ position: "absolute", inset: 0 }}><Q.Provider value={quality}>{frames ? <Freeze frame={frames[Math.min(f, frames.length - 1)]}><Reel {...reel} /></Freeze> : <Reel {...reel} />}</Q.Provider></div>; };
+/** Nobody looks at the page the reel is drawn from: only the drawings written out of it are seen, and those do not know this page's styles. So the browser need not work out where each line of them lies. */
+export const UNSEEN = "reel-unseen";
 
 /** The graphics chip was taken away while a piece was drawn (a phone call, another app): some of its frames may be blank, so it is drawn again. */
 export class LostGraphics extends Error { constructor() { super("the graphics chip was taken away"); } }
@@ -55,16 +65,27 @@ export async function canDraw(size: Size, reel: Reel): Promise<boolean> {
   return !!r?.canRender;
 }
 
+/** all that an address may not hold as it is (writing out every sign doubles its length, and a large drawing then costs what was saved) */
+const ESC: Record<string, string> = { "%": "%25", "#": "%23", "\n": "%0A", "\r": "%0D", "\t": "%09" };
 /**
- * Outlined letters (captions, sound words) as a page draws them: CSS cuts a sharp corner's point at 4 times the line's
- * width, a canvas at 10, and the renderer does not set it, so spikes stuck out of the letters. In force while drawing.
+ * In force while drawing.
+ * 1. Outlined letters (captions, sound words) as a page draws them: CSS cuts a sharp corner's point at 4 times the line's width, a canvas at
+ *    10, and the renderer does not set it, so spikes stuck out of the letters.
+ * 2. Every drawing goes through a file address that the renderer asks the browser for, and the whole page stands still until it has one: a fifth
+ *    of the time of a drawn style. The same drawing written into the address itself needs nobody's answer.
+ * 3. The lines inside the drawings are not laid out on the page (UNSEEN): they are only written out.
  */
-function cssOutlines(): () => void {
+export function whileDrawing(): () => void {
   const undo = [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D].filter(Boolean).map((C) => {
     const proto = C.prototype as CanvasRenderingContext2D, was = proto.strokeText;
     proto.strokeText = function (this: CanvasRenderingContext2D, ...a: Parameters<CanvasRenderingContext2D["strokeText"]>) { const m = this.miterLimit; this.miterLimit = 4; was.apply(this, a); this.miterLimit = m; };
     return () => { proto.strokeText = was; };
   });
+  const text = new WeakMap<object, string>(), B = globalThis.Blob, address = URL.createObjectURL;
+  globalThis.Blob = new Proxy(B, { construct(T, a: ConstructorParameters<typeof Blob>, N) { const b = Reflect.construct(T, a, N) as Blob; if (/^image\/svg/.test(a[1]?.type ?? "") && a[0]?.length === 1 && typeof a[0][0] === "string") text.set(b, a[0][0]); return b; } });
+  URL.createObjectURL = (b) => { const t = text.get(b); return t !== undefined ? `data:image/svg+xml;charset=utf-8,${t.replace(/[%#\n\r\t]/g, (c) => ESC[c])}` : address.call(URL, b); };
+  const sheet = document.createElement("style"); sheet.textContent = `.${UNSEEN} svg > * { display: none !important }`; document.head.append(sheet); undo.push(() => sheet.remove());
+  undo.push(() => { globalThis.Blob = B; URL.createObjectURL = address; });
   return () => undo.forEach((f) => f());
 }
 
@@ -74,7 +95,7 @@ export async function drawPiece(reel: Reel, { rung, size }: Level, range: [numbe
   const quality = qualityOf(reel, rung), { at, frame } = drawnIn(reel, rung, range), held = frame.length < range[1] - range[0] + 1;
   const inputProps: StepProps = { quality, ...(held ? { frames: frame } : {}), timeline: withoutSound(reel.timeline), watermark: reel.watermark, appName: reel.appName, maxDurationSec: reel.maxDurationSec };
   let done = 0;
-  const restore = cssOutlines(), lost = new AbortController(), gone = () => lost.abort();
+  const restore = whileDrawing(), lost = new AbortController(), gone = () => lost.abort();
   window.addEventListener("reelbari:lost3d", gone);
   try {
     const r = await renderMediaOnWeb({
@@ -98,6 +119,16 @@ const same = (a: AllowSharedBufferSource | undefined, b: AllowSharedBufferSource
   const p = u(a), q = u(b);
   return p.length === q.length && p.every((v, i) => v === q[i]);
 };
+
+/** Two small pictures out of a finished piece, for the page to show meanwhile (JPEG, a few KB). None is no fault. */
+export async function stillsOf(piece: Blob, high = 240): Promise<Blob[]> {
+  const input = new Input({ source: new BlobSource(piece), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack(); if (!track) return []; const long = await track.computeDuration(), sink = new CanvasSink(track, { height: high }), out: Blob[] = [];
+    for await (const w of sink.canvasesAtTimestamps([long * 0.25, long * 0.75])) if (w) out.push("convertToBlob" in w.canvas ? await w.canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 }) : await new Promise<Blob>((ok, no) => (w.canvas as HTMLCanvasElement).toBlob((b) => (b ? ok(b) : no(new Error("no picture"))), "image/jpeg", 0.8)));
+    return out;
+  } catch { return []; } finally { input.dispose(); }
+}
 
 /** One MP4 from the pieces, in order, and the sound file. Packets are copied, never encoded again; `at`: the reel's frame on which each picture of a piece comes on, `to`: its last frame. A picture stays until the next. */
 export async function join(parts: { blob: Blob; at: number[]; to: number }[], sound: Blob, fps: number, seconds: number): Promise<Blob> {
