@@ -84,7 +84,7 @@ export type ArtStyle = {
   /** one person of a crowd, drawn once per clothes, pose and frame (crowd/CrowdLayer.tsx); without it: the cards the crowd comes with */
   Card?: React.FC<{ body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }>;
   /** rain, snow, wind and the rest in the style's own hand, over the picture (1080 x 1920); undefined for a kind: as designed */
-  weather?: (kind: string, frame: number, seed: number, k: number) => React.ReactNode | undefined;
+  weather?: (kind: string, frame: number, seed: number, k: number, on?: { seed: number; frame: number }) => React.ReactNode | undefined;
   /** the part of a long line that stands in the bubble now (`said`: 0..1 of it has been spoken): the bubble is as big as that part */
   sheet?: (line: string, said: number) => string;
   /** effects of a shot this style's World makes itself (`shot.vfx`): the stage does not lay its own over them */

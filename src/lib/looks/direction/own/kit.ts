@@ -108,9 +108,10 @@ function sceneOf(style: Style, c: StyleContext, again: boolean): Sc {
 
 // ───────────── which picture belongs to which part, and when it starts ─────────────
 /** n pictures over these moments: each gets one, the longest that need not be whole get more. Read from the plan's own shares, so it never changes with the voices */
+const once = (m: Moment) => isStrict(m) && m.purpose !== "ride";
 function shareOut(ms: readonly Moment[], n: number, hold?: boolean): number[] {
   if (hold) return ms.map((_, k) => (k ? 0 : 1)); const out = ms.map(() => 1);
-  for (let left = n - ms.length; left > 0; left--) { let best = -1; ms.forEach((m, k) => { if (!isStrict(m) && (best < 0 || (m.t1 - m.t0) / out[k] > (ms[best].t1 - ms[best].t0) / out[best] + 1e-9)) best = k; }); if (best < 0) break; out[best]++; }
+  for (let left = n - ms.length; left > 0; left--) { let best = -1; ms.forEach((m, k) => { if (!once(m) && (best < 0 || (m.t1 - m.t0) / out[k] > (ms[best].t1 - ms[best].t0) / out[best] + 1e-9)) best = k; }); if (best < 0) break; out[best]++; }
   return out;
 }
 /** seconds at which the pictures start: a part on its cut, the ones inside a part on his nearest tick. brief: pictures nobody who speaks is seen in; they get less time */
@@ -170,7 +171,7 @@ function savedPlan(c: StyleContext): { shot: Shot; runs: Run[] } | null {
 }
 /** this page over these parts, with as many of its pictures as there is time and room for; null when the guards will not have it */
 function build(style: Style, s: Sc, def: PageDef, p: Part[], room: number): Proposal | null {
-  const step = def.step ?? 0.95, ms = p.map((q) => q.m), end = p.at(-1)!.b, d = end - p[0].a, soft = ms.some((m) => !isStrict(m)), t = (sec: number) => sec / s.sec;
+  const step = def.step ?? 0.95, ms = p.map((q) => q.m), end = p.at(-1)!.b, d = end - p[0].a, soft = ms.some((m) => !once(m)), t = (sec: number) => sec / s.sec;
   const most = def.hold ? 1 : Math.max(p.length, Math.min(def.looks.length, soft ? Math.floor(d / (step * 0.85)) : p.length, p.length + room));
   // (a page that does not work with three pictures may work with two; one alone is no page)
   for (let n = most; n >= (def.hold ? 1 : Math.max(2, p.length)); n--) {

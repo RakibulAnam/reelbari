@@ -1,3 +1,4 @@
+import { isWeak } from "./mood";
 import React from "react";
 import type { ActorDraw } from "../../rig";
 import { type P2 } from "../../../recipe";
@@ -16,7 +17,7 @@ import { INK, LX, LY, PAPER, atNight, blend, boxOf, dotsIn, flesh, outside, pen,
 const f1 = (v: number) => v.toFixed(1);
 const inkFor = (tall: number) => Math.max(3, Math.min(8, 2 + tall * 0.0086));
 const darkOf = (c: string) => lum(parse(c) ?? [128, 128, 128]);
-type Look = { w: number; at: Page; gap: number; night: boolean; };
+type Look = { w: number; at: Page; gap: number; night: boolean; /** for a weak device or a small panel: one pass of ink where there are three */ lean?: boolean; /** far away on a weak device: flat colour and a line, nothing inside */ far?: boolean };
 
 function pattern(r: Region, w: number, col: string): React.ReactNode {
   const k = r.part.pattern; if (!k || k === "none" || r.size < 30) return null;
@@ -54,30 +55,33 @@ function folds(fig: Fig, g: FigGroup, w: number): string {
 }
 
 function regionArt(r: Region, k: Look, solo: boolean, joint: FigGroup["joint"] = null): React.ReactNode {
-  const p = r.part, body = p.layer === 0 && (p.mat === "skin" || p.mat === "fur" || p.mat === "feather" || p.mat === "scale"), hair = p.mat === "hair" || p.what === "hair" || p.what === "beard", { w, at, gap } = k;
+  const p = r.part, body = p.layer === 0 && (p.mat === "skin" || p.mat === "fur" || p.mat === "feather" || p.mat === "scale"), hair = p.mat === "hair" || p.what === "hair" || p.what === "beard", { w, at, gap, lean } = k;
   const raw = body ? flesh(p.color) : print(p.color), base = k.night ? blend(raw, atNight(raw), 0.22) : raw, y = darkOf(p.color), /* (skin is never the black plate: a face without its lines is nobody) */ black = !(body && p.mat === "skin") && y < 0.2 || (hair && y < 0.36);
   if (p.what === "nose") return <Nose key={r.key} r={r} w={w} fill={base} tone={shadeOf(base)} black={black} />;
   if (p.what === "glasses") return null; // (Rims)
   if (r.mark) return <path key={r.key} d={r.d} fill={y < 0.2 ? INK : base} />;
   // what is seen behind somebody (the inside of a skirt, long hair at the back) is simply black
   if (r.behind) return <path key={r.key} d={r.d} fill={black ? INK : blend(shadeOf(base), INK, 0.45)} stroke={INK} strokeWidth={w * 0.9} strokeLinejoin="round" />;
-  const small = r.size < 26, line = solo || (p.layer === 0 && (p.what === "limb" || p.what === "body" || p.what === "neck")) ? null : <path d={joint && p.layer > 0 ? openLine(r, joint) : r.d} {...pen(p.what === "ear" || p.what === "hand" ? w * 0.62 : w * 0.8)} />;
+  const small = r.size < 26 || !!k.far, line = solo || (p.layer === 0 && (p.what === "limb" || p.what === "body" || p.what === "neck")) ? null : <path d={joint && p.layer > 0 ? openLine(r, joint) : r.d} {...pen(p.what === "ear" || p.what === "hand" ? w * 0.62 : w * 0.8)} />;
   if (black) {
     // solid black, with the light combed along its lit side
-    const g = Math.max(4, w), rows = small ? [] : rowsOf(r.line, g, at), hot = shineOf(p.color), wide = Math.min(r.size * 0.24, 30);
+    const g = Math.max(4, w) * (lean ? 1.7 : 1), rows = small ? [] : rowsOf(r.line, g, at), hot = shineOf(p.color), wide = Math.min(r.size * 0.24, 30);
     const shine = strip(rows, g, at, (a, b, n) => { const l = b - a; if (l < g * 4) return null; const s = a + Math.min(l * 0.16, 12), tooth = n % 3 === 0 ? 0.35 : n % 3 === 1 ? 1 : 0.66; return [s, s + Math.min(l * 0.3, wide) * (hair ? tooth : 0.8)]; });
     return <g key={r.key}><path d={r.d} fill={INK} fillRule="evenodd" />{shine ? <path d={shine} fill={hot} /> : null}{pattern(r, w, p.color2 ? print(p.color2) : hot)}</g>;
   }
-  const dark = shadeOf(base), rows = small ? [] : rowsOf(r.line, gap, at), fine = small ? [] : gap > 5 ? rowsOf(r.line, 5, at) : rows;
-  const clean = p.what === "head" || p.what === "ear", deep = (l: number) => Math.min(l * (clean ? 0.17 : 0.3), 15 + r.size * 0.07), hard = strip(fine, Math.min(5, gap), at, (a, b) => [b - deep(b - a), b]);
-  const g5 = Math.min(5, gap), core = !small && p.what === "garment" && r.size > 60 ? strip(fine, g5, at, (a, b, n) => { const l = b - a; return l < 26 ? null : [b - deep(l) * (0.42 + 0.16 * Math.sin(n * 0.55)), b]; }) : "";
+  const dark = shadeOf(base), rows = small ? [] : rowsOf(r.line, gap, at), edgy = lean ? 9 : 5, fine = small ? [] : gap > edgy ? rowsOf(r.line, edgy, at) : rows;
+  const clean = p.what === "head" || p.what === "ear", deep = (l: number) => Math.min(l * (clean ? 0.17 : 0.3), 15 + r.size * 0.07), hard = strip(fine, Math.min(edgy, gap), at, (a, b) => [b - deep(b - a), b]);
+  const g5 = Math.min(edgy, gap), core = !small && p.what === "garment" && r.size > 60 ? strip(fine, g5, at, (a, b, n) => { const l = b - a; return l < 26 ? null : [b - deep(l) * (0.42 + 0.16 * Math.sin(n * 0.55)), b]; }) : "";
   /* after dark a lamp draws the lit edge of everybody, whatever the colour of their skin */
   const rim = k.night && !small && !hair ? strip(fine, g5, at, (a, b) => (b - a < 16 ? null : [a + w * 0.3, a + w * 0.3 + Math.max(3, Math.min(9, (b - a) * 0.07))])) : "";
-  const mid = dotsIn(rows, gap, at, (u, a, b) => { const l = b - a, s = b - deep(l), run = Math.min(l * (clean ? 0.22 : 0.42), gap * (clean ? 3 : 5.5)); return u > s ? 0 : 0.95 * (1 - (s - u) / run); });
+  // (a face drawn small has no dots: a few coarse ones on a cheek are a rash)
+  const mid = lean && clean ? [] : dotsIn(rows, gap, at, (u, a, b) => { const l = b - a, s = b - deep(l), run = Math.min(l * (clean ? 0.22 : 0.42), gap * (clean ? 3 : lean ? 2.6 : 5.5)); return u > s ? 0 : 0.95 * (1 - (s - u) / run); }, lean ? 3 : 7);
+  // (one closed shape: its colour and its line are one path)
+  const one = lean && !!line && !(joint && p.layer > 0) && !r.behind;
   return (
     <g key={r.key}>
-      <path d={r.d} fill={small ? base : PAPER} fillRule="evenodd" />
-      {small ? null : <path d={r.d} fill={base} fillRule="evenodd" transform={joint ? undefined : `translate(${f1(at.flip ? -w * 0.42 : w * 0.42)} ${f1(w * 0.36)})`} />}
+      <path d={r.d} fill={small || lean ? base : PAPER} fillRule="evenodd" {...(one ? { stroke: INK, strokeWidth: p.what === "ear" || p.what === "hand" ? w * 0.62 : w * 0.8, strokeLinejoin: "round" as const } : {})} />
+      {small || lean ? null : <path d={r.d} fill={base} fillRule="evenodd" transform={joint ? undefined : `translate(${f1(at.flip ? -w * 0.42 : w * 0.42)} ${f1(w * 0.36)})`} />}
       {pattern(r, w, p.color2 ? (darkOf(p.color2) < 0.2 ? INK : print(p.color2)) : dark)}
       {hard ? <path d={hard} fill={dark} /> : null}
       {mid.map((q) => <path key={q.w} d={q.d} {...pen(q.w, dark)} />)}
@@ -85,8 +89,8 @@ function regionArt(r: Region, k: Look, solo: boolean, joint: FigGroup["joint"] =
       {core ? <path d={core} fill={INK} /> : null}
       {rim ? <path d={rim} fill={clean ? "#ffd98a" : "#8fb4ff"} /> : null}
       {/* pale hair and fur get a few strokes of the brush */}
-      {hair && !small ? <path d={strip(fine, Math.min(5, gap), at, (a, b, n) => { const l = b - a; if (n % 4 || l < 14) return null; return [a + l * 0.45, a + l * 0.5]; })} fill={INK} /> : null}
-      {line}
+      {hair && !small ? <path d={strip(fine, g5, at, (a, b, n) => { const l = b - a; if (n % 4 || l < 14) return null; return [a + l * 0.45, a + l * 0.5]; })} fill={INK} /> : null}
+      {one ? null : line}
     </g>
   );
 }
@@ -180,7 +184,7 @@ function cast(s: NonNullable<Fig["shadow"]>, flip: boolean): React.ReactNode {
 /** the ear on the side turned away from us */
 const backEar = (r: Region) => r.part.what === "ear" && r.part.id === "ear1";
 export const FigArt: React.FC<{ fig: Fig; mood?: string; at?: Page; night?: boolean; /** how close the camera is: a pen keeps its weight on the page, so close up its line is finer on the body */ zoom?: number; /** the arm whose open hand lies on somebody's face */ palm?: 0 | 1; /** in a small panel: the dots stay as big on the page as anywhere */ small?: boolean; /** on a branch, a roof, a wall: nothing under the feet to throw a shadow on */ aloft?: boolean }> = ({ fig, mood = "neutral", at = { x: 0, y: 0 }, night = false, zoom = 1, palm, aloft, small }) => {
-  const tall = fig.body.H * fig.px, near = Math.pow(Math.max(1, zoom), 0.62), w = inkFor(tall) / near, k: Look = { w, at, night, gap: Math.max(4, Math.min(9, tall * 0.0155) / near) * (small ? 1.8 : 1) }, hd = fig.head, headAt = fig.groups.findIndex((g) => g.name === "head"), far = farSide(fig);
+  const tall = fig.body.H * fig.px, near = Math.pow(Math.max(1, zoom), 0.62), w = inkFor(tall) / near, k: Look = { w, at, night, lean: small, far: !!small && isWeak() && tall < 460, gap: Math.max(4, Math.min(9, tall * 0.0155) / near) * (small ? 1.8 : 1) }, hd = fig.head, headAt = fig.groups.findIndex((g) => g.name === "head"), far = farSide(fig);
   return (
     <g>
       {/* solid black shows any gap: the shadow lies right under whatever touches the ground, a knee, a back, a shoe */}
@@ -188,8 +192,8 @@ export const FigArt: React.FC<{ fig: Fig; mood?: string; at?: Page; night?: bool
       {fig.shadow && !aloft ? cast({ ...fig.shadow, y: Math.min(fig.shadow.y, fig.box.y1 - 4) }, !!at.flip) : null}
       {fig.groups.map((g, i) => {
         const solo = g.regions.length === 1 && !g.more, out = outside(g.line), lit = at.flip ? -1 : 1;
-        const under = g.kind === "torso" && headAt > i && !fig.body.head.onBody ? thrown(g, { x: hd.x + lit * hd.r * 0.16, y: hd.y + hd.r * 0.34, r: hd.r * 0.98 }, k) : "";
-        const fold = folds(fig, g, w), col = g.regions.find((r) => !r.behind && !r.mark && r.part.what !== "neck")?.color;
+        const under = g.kind === "torso" && headAt > i && !fig.body.head.onBody && !k.far ? thrown(g, { x: hd.x + lit * hd.r * 0.16, y: hd.y + hd.r * 0.34, r: hd.r * 0.98 }, k) : "";
+        const fold = k.far ? "" : folds(fig, g, w), col = g.regions.find((r) => !r.behind && !r.mark && r.part.what !== "neck")?.color;
         return (
           <g key={g.name}>
             <Held of={g} />
@@ -199,7 +203,7 @@ export const FigArt: React.FC<{ fig: Fig; mood?: string; at?: Page; night?: bool
             {under ? <path d={under} fill={col && darkOf(col) > 0.24 ? blend(shadeOf(print(col)), INK, 0.35) : INK} /> : null}
             {g.marks.length ? face(g, w, mood, far) : null}{g.name === (fig.body.head.onBody ? "torso" : "head") ? <Rims fig={fig} w={w} far={far} /> : null}
             {g.stain ? <Blot {...g.stain} w={w} /> : null}
-            <path d={g.inkD} {...pen(w)} /><path d={swell(g.ink, w * 1.15, !!at.flip, out)} fill={INK} />
+            <path d={g.inkD} {...pen(small ? w * 1.2 : w)} />{small ? null : <path d={swell(g.ink, w * 1.15, !!at.flip, out)} fill={INK} />}
             {g.finger ? <Finger q={g.finger} w={w} /> : null}
             {palm !== undefined && g.name === `arm${palm}` && !g.held.length ? (() => { const j = fig.frame.joints.graspers[palm], l = fig.frame.limbs.find((q) => q.limb.id === g.name); if (!j || !l) return null; const [x, y] = fig.at(j.at); return <Palm x={x} y={y} r={l.limb.end * fig.px * 0.92} color={g.regions.find((q) => q.part.what === "hand")?.color ?? fig.body.recipe.colors.skin} w={w} />; })() : null}
             <WornOn of={g} />

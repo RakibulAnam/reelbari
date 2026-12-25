@@ -9,14 +9,15 @@ import { close, during, has, hasThing, hook, mid, only, people, plainTalk, style
  *
  *   { pages: [{ id: "chase-strips", t: 0, d: 0.6, lay: "strips", from: "left", gap: "paper", panels: [{ r: [26, 26, 1028, 1868], t: 0, key: 0, gutter: 0, slant: 12 }, ...] }] }
  */
-export type Panel = { /** x, y, width, height while it is the live one */ r: Box; t: number; /** the picture of the page it shows */ key: number; /** px of paper before it: 12 the same second, 28 moments later, 60 much later */ gutter: number; slant: number; /** whoever is in it breaks out over its edge */ out?: 1 };
+export type Panel = { /** x, y, width, height while it is the live one */ r: Box; t: number; /** the picture of the page it shows */ key: number; /** px of paper before it: 12 the same second, 28 moments later, 60 much later */ gutter: number; slant: number; /** whoever is in it breaks out over its edge */ out?: 1; /** it stands for long: after a while the page lays the face of whoever it is about beside it */ long?: 1 };
 export type ComicPage = { id: string; t: number; d: number; lay: Lay; /** the side the panels slide in from, in 6 frames */ from: "left" | "right" | "below"; /** between the panels: paper, or black where nobody knows */ gap: "paper" | "black"; panels: Panel[]; /** the joke: one of the panels on the page comes loose and hangs crooked */ wrong?: 1; /** the few inks the page is printed in (stage/styles/halftoneComic/mood.ts) */ inks: InkId };
 export type ComicOwn = { pages: ComicPage[] };
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const LAY: Record<string, Lay> = { "chase-strips": "strips", "water-line": "strips", "small-small-huge": "splash", splash: "splash", "scene-and-inset": "inset", "held-object": "inset", "shrinking-panels": "shrink", "white-below": "below", "tall-tower": "column", worm: "splash", "blow-by-blow": "splash", "kick-and-map": "splash", "eye-strip": "strips", "deep-strips": "strips", "ride-strips": "strips" };
 /** the inks go by what happens, and in plain scenes by the place, so a room keeps its colour; a long fight or match burns every other scene only, and what ends one is told softly */
-const inksOf = (s: Sc): InkId => (s.is === "fear" || s.is === "water" || s.is === "flood" || s.real && !s.ending ? "cold" : (s.is === "fight" || s.is === "chase" || s.is === "sport") && !s.ending && s.turn[0] % 2 === 0 ? "hot" : s.grave || s.ending && s.turn[1] > 1 ? "tender" : (["sun", "mint", "rose"] as const)[(Math.trunc(s.f.shot.set ?? 0) + Math.trunc(Math.abs(Number(s.c.staging.seed) || 0))) % 3]);
+const airless = (s: Sc) => s.is === "space" || !s.f.indoor && Object.keys(s.f.shot.actors ?? {}).some((id) => s.c.staging.cast?.some((c) => c.id === id && /astronaut|cosmonaut/i.test(String((c as { role?: string }).role ?? ""))));
+const inksOf = (s: Sc): InkId => (airless(s) ? "space" : s.is === "fear" || s.is === "water" || s.is === "flood" || s.real && !s.ending ? "cold" : (s.is === "fight" || s.is === "chase" || s.is === "sport") && !s.ending && s.turn[0] % 2 === 0 ? "hot" : s.grave || s.ending && s.turn[1] > 1 ? "tender" : (["sun", "mint", "rose"] as const)[(Math.trunc(s.f.shot.set ?? 0) + Math.trunc(Math.abs(Number(s.c.staging.seed) || 0))) % 3]);
 function pageOf(s: Sc, l: Pic[], nth: number): ComicPage {
   const n = l.length, end = l[n - 1].t + l[n - 1].d, id = l.find((p) => LAY[p.id] && LAY[p.id] !== "below")?.id ?? l.at(-1)!.id, dir = (s.f.shot.travel?.dir ?? 1) < 0 ? "right" as const : "left" as const, hot = s.is === "chase" || s.is === "fight" || s.is === "sport", dark = s.is === "fear" || s.is === "water";
   const last = l[n - 1], close = last.id === "white-below" || !!last.m && last.m.purpose === "close-out", big = last.v.share >= 0.44 && last.v.frame.length === 1, thing = last.v.by === "thing";
@@ -25,6 +26,8 @@ function pageOf(s: Sc, l: Pic[], nth: number): ComicPage {
   if (lay === "column" && n < 3) lay = "tiers"; if (lay === "inset" && !thing) lay = "tiers"; if (lay === "column" && last.v.frame.length > 1) lay = "tiers";
   const slant = s.grave || lay === "column" || lay === "below" ? 0 : hot ? 34 : lay === "inset" ? 6 : 13, joke = l.findIndex((p) => p.m?.joke);
   const panels = l.map((p, i): Panel => { const wait = i ? p.t - l[i - 1].t : 0, gutter = i ? (hot ? 14 : s.grave ? 34 : wait * s.sec > 4 ? 40 : 24) : 0; return { r: boxesAt(lay, n, i, gutter || 24)[i]!.map(Math.round) as Box, t: p.t, key: i, gutter, slant, ...(i && i === n - 1 && !s.grave && lay !== "inset" && lay !== "below" && p.v.frame.length < 3 && (hot || nth % 2 === 0) ? { out: 1 as const } : {}) }; });
+  // no picture stands for more than two and a half seconds: the page may answer with the face of whoever it is about (page.tsx lays it down)
+  if (last.d * s.sec > 2.6 && n < 4 && last.v.frame.length > 0 && !thing && last.v.share < 0.42 && !s.f.moving && lay !== "below" && lay !== "inset" && lay !== "shrink") panels[n - 1].long = 1;
   return { id, inks: inksOf(s), t: l[0].t, d: r3(end - l[0].t), lay, from: lay === "column" ? "below" : dir, gap: dark ? "black" : "paper", panels, ...(joke > 0 && n > 2 && !s.grave ? { wrong: 1 as const } : {}) };
 }
 /** a scene's pictures in pages of two to four: those that belong together stay together, and one alone is a splash */
@@ -41,7 +44,7 @@ export const own = styleOwn({
   // every contact is a place to cut, and a panel may land a little before it
   ticks: (s) => (s.f.shot.actions ?? []).flatMap((a) => [{ at: a.t * s.sec, kind: "hit" as const, strong: true }, { at: a.t * s.sec - 8 / 30, kind: "hit" as const }]),
   pages: [
-    { id: "chase-strips", on: during("chase"), love: 3, cells: [1, 3], step: 0.7, looks: [strip(64, 0.2, "all"), strip(-20, 0.4, "a", { pitch: -12, fov: 48 }), strip(146, 0.3, "a"), { yaw: 24, pitch: 38, share: 0.16, who: "all", by: "panel" }] },
+    { id: "chase-strips", on: during("chase"), love: 3, cells: [1, 3], step: 0.6, looks: [strip(64, 0.2, "all"), strip(-20, 0.4, "a", { pitch: -12, fov: 48 }), strip(146, 0.3, "a"), { yaw: 24, pitch: 38, share: 0.16, who: "all", by: "panel" }] },
     { id: "water-line", on: (s, p) => s.is === "flood" && s.stage !== "after" && mid(s, p), love: 3, cells: [1, 3], looks: [strip(10, 0.24, "all"), strip(40, 0.4, "a", { pitch: -10 }), strip(-30, 0.18, "all", { pitch: 26 })] },
     { id: "what-is-left", on: (s, p) => s.is === "flood" && s.stage === "after" && mid(s, p), love: 1.2, looks: [strip(24, 0.2, "all", { pitch: 34 }), strip(-16, 0.4, "ab")] },
     { id: "tall-tower", on: during("space"), love: 2.5, looks: [strip(16, 0.3, "a", { pitch: -16, fov: 48 }), strip(50, 0.18, "all"), strip(-20, 0.34, "a", { pitch: 22 })] },

@@ -7,7 +7,7 @@ import type { PlaceLight } from "../../../place/light";
 import { partOf, type Ctx } from "../../../place/parts";
 import type { PartUse } from "../../../place/types";
 import { INK, PAPER, atNight, blend, field, pen, print, shadeOf, type Box } from "./ink";
-import { inkId, inksNow } from "./mood";
+import { inkId, inksNow, isWeak } from "./mood";
 import { Shape, inked, passes } from "./solid";
 
 /**
@@ -20,11 +20,11 @@ const R = (u: { v: number }, i: number | string) => rand(Math.floor(u.v * 429496
 const X0 = -330, X1 = W + 330, Y0 = -330;
 
 /** a field of dots as elements; `clip` nothing: it is planned to fit */
-export const Dots: React.FC<{ box: Box; gap: number; color: string; tone: (x: number, y: number) => number }> = ({ box, gap, color, tone }) => <g>{field(box, gap, tone).map((q) => <path key={q.w} d={q.d} fill="none" stroke={color} strokeWidth={q.w.toFixed(1)} strokeLinecap="round" strokeDasharray={`0.01 ${(q.gap - 0.01).toFixed(2)}`} />)}</g>;
+export const Dots: React.FC<{ box: Box; gap: number; color: string; tone: (x: number, y: number) => number }> = ({ box, gap, color, tone }) => <g>{field(box, isWeak() ? gap * 1.6 : gap, tone).map((q) => <path key={q.w} d={q.d} fill="none" stroke={color} strokeWidth={q.w.toFixed(1)} strokeLinecap="round" strokeDasharray={`0.01 ${(q.gap - 0.01).toFixed(2)}`} />)}</g>;
 
 // ───────────── the sky ─────────────
 type Hour = "day" | "low" | "dawn" | "dusk" | "night" | "grey" | "greynight";
-export const hourOf = (L: PlaceLight): Hour => { const lid = L.wx.cloud >= 0.9 || L.wx.grey > 0.3; /* a closed sky is grey however hard it rains: it never opens on a sunset in the middle of a shot */ return L.dark > 0.72 ? (L.wx.cloud > 0.8 ? "greynight" : "night") : lid ? (L.dark > 0.5 ? "greynight" : "grey") : L.dark > 0.42 ? "dusk" : L.day.sun < 0.42 ? "low" : "day"; };
+export const hourOf = (L: PlaceLight): Hour => { if (inkId() === "space") return "night"; const lid = L.wx.cloud >= 0.9 || L.wx.grey > 0.3 || /* a page printed cold (a flood, a fear) has no sunny sky */ inkId() === "cold"; /* a closed sky is grey however hard it rains: it never opens on a sunset in the middle of a shot */ return L.dark > 0.72 ? (L.wx.cloud > 0.8 ? "greynight" : "night") : lid ? (L.dark > 0.5 ? "greynight" : "grey") : L.dark > 0.42 ? "dusk" : L.day.sun < 0.42 ? "low" : "day"; };
 /** the sky's own hour: a low sun in the morning is a pale, cool one, never a sunset */
 const skyHour = (L: PlaceLight): Hour => { const h = hourOf(L); return (h === "low" || h === "dusk") && L.day.hour < 12 ? "dawn" : h; };
 const SKY: Record<Hour, { base: string; ray: string | null; dot: string; low?: string }> = {
@@ -34,9 +34,9 @@ const SKY: Record<Hour, { base: string; ray: string | null; dot: string; low?: s
 };
 const skies = new Map<string, React.ReactNode>();
 export function sky(hour: Hour, sx: number, sy: number): React.ReactNode {
-  const key = `${hour}|${Math.round(sx)}|${Math.round(sy)}`, had = skies.get(key); if (had) return had;
-  const c = SKY[hour], n = 30; let rays = ""; for (let i = 0; i < n; i += 2) { const a = (i / n) * Math.PI * 2 + 0.1, b = ((i + 1) / n) * Math.PI * 2 + 0.1, r = 2400; rays += `M${f1(sx)} ${f1(sy)}L${f1(sx + Math.cos(a) * r)} ${f1(sy + Math.sin(a) * r)}L${f1(sx + Math.cos(b) * r)} ${f1(sy + Math.sin(b) * r)}Z`; }
-  let stars = ""; if (hour === "night") for (let i = 0; i < 34; i++) { const x = X0 + rand(5, `x${i}`) * (X1 - X0), y = -60 + rand(5, `y${i}`) * 900, r = 4 + rand(5, `r${i}`) ** 3 * 20; if (Math.hypot(x - sx, y - sy) > 190) stars += `M${f1(x)} ${f1(y - r)}Q${f1(x)} ${f1(y)} ${f1(x + r)} ${f1(y)}Q${f1(x)} ${f1(y)} ${f1(x)} ${f1(y + r)}Q${f1(x)} ${f1(y)} ${f1(x - r)} ${f1(y)}Q${f1(x)} ${f1(y)} ${f1(x)} ${f1(y - r)}Z`; }
+  const airless = inkId() === "space", key = `${isWeak() ? 1 : 0}${airless ? 1 : 0}${hour}|${Math.round(sx)}|${Math.round(sy)}`, had = skies.get(key); if (had) return had;
+  const c = airless ? { base: "#120c2c", ray: null, dot: "#05030f", low: "#33226e" } : SKY[hour], n = 30; let rays = ""; for (let i = 0; i < n; i += 2) { const a = (i / n) * Math.PI * 2 + 0.1, b = ((i + 1) / n) * Math.PI * 2 + 0.1, r = 2400; rays += `M${f1(sx)} ${f1(sy)}L${f1(sx + Math.cos(a) * r)} ${f1(sy + Math.sin(a) * r)}L${f1(sx + Math.cos(b) * r)} ${f1(sy + Math.sin(b) * r)}Z`; }
+  let stars = ""; if (hour === "night") for (let i = 0; i < (airless ? 90 : 34); i++) { const x = X0 + rand(5, `x${i}`) * (X1 - X0), y = -60 + rand(5, `y${i}`) * (airless ? 1300 : 900), r = 4 + rand(5, `r${i}`) ** 3 * 20; if (Math.hypot(x - sx, y - sy) > 190) stars += `M${f1(x)} ${f1(y - r)}Q${f1(x)} ${f1(y)} ${f1(x + r)} ${f1(y)}Q${f1(x)} ${f1(y)} ${f1(x)} ${f1(y + r)}Q${f1(x)} ${f1(y)} ${f1(x - r)} ${f1(y)}Q${f1(x)} ${f1(y)} ${f1(x)} ${f1(y - r)}Z`; }
   const node = <g><rect x={X0} y={Y0} width={X1 - X0} height={FLOOR - Y0 + 60} fill={c.base} />{c.ray ? <path d={rays} fill={c.ray} /> : null}
     {c.low ? <Dots box={{ x0: X0, y0: 700, x1: X1, y1: FLOOR + 40 }} gap={24} color={c.low} tone={(_, y) => (y - 700) / 620} /> : null}
     <Dots box={{ x0: X0, y0: Y0, x1: X1, y1: 1000 }} gap={24} color={c.dot} tone={(x, y) => (1.02 - (y + 160) / 1080) * Math.min(1, Math.max(0.12, (Math.hypot(x - sx, y - sy) - 130) / 300))} />
@@ -48,10 +48,11 @@ const sun = (c: Ctx): React.ReactNode => { const h = hourOf(c.L); if (h !== "day
 const moon = (c: Ctx): React.ReactNode => { const h = hourOf(c.L); return h !== "night" && h !== "dusk" ? null : <g><path d={disc(98)} fill="#fff6d8" stroke={INK} strokeWidth={9} /><path d="M34 -86A92 92 0 0 1 -6 92A98 98 0 0 0 34 -86Z" fill="#ffd96a" /><path d="M-40 -28a17 17 0 1 0 .1 0M-8 30a11 11 0 1 0 .1 0M-52 34a7 7 0 1 0 .1 0" fill="#ffe59a" stroke={INK} strokeWidth={3.4} /></g>; };
 const CLOUD = "M-168 12C-206 8 -204 -46 -156 -50C-158 -100 -92 -120 -58 -86C-34 -142 62 -138 76 -80C122 -104 172 -64 150 -28C186 -22 178 14 144 12Z";
 const cloud = (u: PartUse, c: Ctx, heavy: boolean) => {
+  if (inkId() === "space") return null;
   const span = W + 700, x = ((((u.x + 350 + c.frame * 0.16 * (0.6 + u.v)) % span) + span) % span) - 350 - u.x, k = 0.9 + u.v * 0.6, h = hourOf(c.L), dark = h === "night" || h === "greynight", col = dark ? "#6a55c4" : heavy || h === "grey" ? "#8794c4" : h === "low" ? "#ffe9b8" : h === "dusk" ? "#b0409a" : PAPER;
   return <g transform={`translate(${f1(x / Math.max(0.2, u.s))} 0) scale(${f1(k * (u.v > 0.5 ? -1 : 1))} ${f1(k)})`}><Shape d={CLOUD} fill={col} o={{ w: 5, deep: 0.16, gap: 12, raw: true }} /></g>;
 };
-const birds = (u: PartUse, c: Ctx) => { const x = ((u.x + c.frame * 1.3) % (W + 500)) - 250 - u.x; return <path transform={`translate(${f1(x)} 0)`} d={[...Array(4)].map((_, i) => { const bx = (i % 2 ? -1 : 1) * i * 46, by = i * 26, w = 24 - i * 2, f = 9 + 8 * Math.sin(Math.floor(c.frame / 4) * 0.9 + i * 2); return `M${bx - w} ${f1(by - f)}Q${bx - w * 0.4} ${f1(by - f - 6)} ${bx} ${by}Q${bx + w * 0.4} ${f1(by - f - 6)} ${bx + w} ${f1(by - f)}Q${bx + w * 0.4} ${f1(by - f + 3)} ${bx} ${by + 7}Q${bx - w * 0.4} ${f1(by - f + 3)} ${bx - w} ${f1(by - f)}Z`; }).join("")} fill={INK} />; };
+const birds = (u: PartUse, c: Ctx) => { if (inkId() === "space") return null; const x = ((u.x + c.frame * 1.3) % (W + 500)) - 250 - u.x; return <path transform={`translate(${f1(x)} 0)`} d={[...Array(4)].map((_, i) => { const bx = (i % 2 ? -1 : 1) * i * 46, by = i * 26, w = 24 - i * 2, f = 9 + 8 * Math.sin(Math.floor(c.frame / 4) * 0.9 + i * 2); return `M${bx - w} ${f1(by - f)}Q${bx - w * 0.4} ${f1(by - f - 6)} ${bx} ${by}Q${bx + w * 0.4} ${f1(by - f - 6)} ${bx + w} ${f1(by - f)}Q${bx + w * 0.4} ${f1(by - f + 3)} ${bx} ${by + 7}Q${bx - w * 0.4} ${f1(by - f + 3)} ${bx - w} ${f1(by - f)}Z`; }).join("")} fill={INK} />; };
 
 // ───────────── far away ─────────────
 const nightly = (c: Ctx) => c.L.dark > 0.5;
@@ -88,7 +89,7 @@ function boards(h: number, across: boolean, n: number, seed: number, stagger: bo
 }
 const waves = (u: PartUse, c: Ctx, h: number, n: number) => { const t = Math.floor(c.frame / 4) * 4; let a = "", b = ""; for (let i = 0; i < n; i++) { const y = 18 + Math.pow((i + 1) / (n + 1), 1.35) * (h - 30), s = 0.5 + y / 380, l = (60 + R(u, `l${i}`) * 90) * s, x = ((R(u, `w${i}`) * 1500 + t * 0.7 * s) % 1500) - 750, q = `M${f1(x)} ${f1(y)}Q${f1(x + l * 0.5)} ${f1(y - 11 * s)} ${f1(x + l)} ${f1(y)}Q${f1(x + l * 0.5)} ${f1(y - 3 * s)} ${f1(x)} ${f1(y)}Z`; if (i % 3) a += q; else b += q; } return [a, b]; };
 function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
-  const g = FLOORS[id] ?? { col: "#e8ad68", mark: "grit" as const }, h = num(u.o?.h, 760), dark = nightly(c), wet = c.L.wx.wet > 0.3 && u.y >= FLOOR - 5 && c.L.wx.wet > 0, own = id.startsWith("floor_") ? blend(inksNow().floor, g.col, 0.25) : g.col, col = ink(c, own), tone = dark ? blend(col, "#0d0722", 0.55) : shadeOf(col), lite = blend(col, "#ffffff", dark ? 0.12 : 0.34);
+  const g = FLOORS[id] ?? { col: "#e8ad68", mark: "grit" as const }, h = num(u.o?.h, 760), dark = nightly(c), wet = c.L.wx.wet > 0.3 && u.y >= FLOOR - 5 && c.L.wx.wet > 0, airless = inkId() === "space" && !id.startsWith("floor_"), own = id.startsWith("floor_") ? blend(inksNow().floor, g.col, 0.25) : airless ? "#9a97b4" : g.col, col = airless ? own : ink(c, own), tone = dark ? blend(col, "#0d0722", 0.55) : shadeOf(col), lite = blend(col, "#ffffff", dark ? 0.12 : 0.34);
   const plane = (y0: number, y1: number, base: string, deep: string, k = 1) => <g><rect x={X0 - 300} y={y0} width={X1 - X0 + 300} height={y1 - y0} fill={base} /><Dots box={{ x0: X0 - 300, y0: y0 + 14, x1: X1, y1 }} gap={20} color={deep} tone={(x, y) => k * (0.05 + 0.9 * Math.pow((y - y0) / 640, 1.25) + 0.16 * Math.abs(x) / 540)} /></g>;
   let marks: React.ReactNode = null;
   const strokes = (n: number, w0: number) => { let d = ""; for (let i = 0; i < n; i++) { const y = 46 + Math.pow(R(u, `by${i}`), 0.85) * 600, x = (R(u, `bx${i}`) - 0.5) * 1120, s = 0.55 + y / 380, l = w0 * s; d += `M${f1(x)} ${f1(y)}Q${f1(x + l * 0.4)} ${f1(y - 7 * s)} ${f1(x + l)} ${f1(y - 1)}Q${f1(x + l * 0.45)} ${f1(y - 1.5 * s)} ${f1(x)} ${f1(y)}Z`; } return d; };

@@ -1,7 +1,7 @@
 import React from "react";
 import type { P2 } from "../../../recipe";
 import { hsl, lum, num, parse, type Paint, type ShapeProps } from "../../restyle";
-import { inksNow } from "./mood";
+import { inksNow, isWeak } from "./mood";
 import { INK, PAPER, atNight, blend, boxOf, dotsIn, flatten, outside, pen, print, rowsOf, shadeOf, shineOf, strip, swell, type Page } from "./ink";
 
 /**
@@ -19,7 +19,7 @@ const memo = new Map<string, Pass[]>();
 export const lampOr = (c: string): string => { const q = parse(c); return q && q[0] > 215 && q[1] > 165 && q[2] < 185 && q[0] - q[2] > 60 ? "#ffd21a" : atNight(c); };
 /** the passes that draw one outline, in order */
 export function passes(d: string, fill: string, o: Solid): Pass[] {
-  const key = `${d}|${fill}|${o.w}|${o.unit ?? 1}|${o.gap ?? 0}|${o.deep ?? 0}|${o.night ? 1 : 0}${o.bare ? 1 : 0}${o.raw ? 1 : 0}`, had = memo.get(key); if (had) return had;
+  const weak = isWeak(), key = `${weak ? 1 : 0}${d}|${fill}|${o.w}|${o.unit ?? 1}|${o.gap ?? 0}|${o.deep ?? 0}|${o.night ? 1 : 0}${o.bare ? 1 : 0}${o.raw ? 1 : 0}`, had = memo.get(key); if (had) return had;
   const u = o.unit ?? 1, ls = flatten(d, 9 * u), b = boxOf(ls), size = Math.max(b.x1 - b.x0, b.y1 - b.y0) / u, thin = Math.min(b.x1 - b.x0, b.y1 - b.y0) / u, dark = lum(parse(fill) ?? [128, 128, 128]) < 0.17, col = o.night ? lampOr(fill) : o.raw ? fill : print(fill), out: Pass[] = [];
   const line: Pass[] = o.bare ? [] : [{ key: "l", d, ...pen(o.w) }];
   if (dark && !o.night) {
@@ -29,12 +29,12 @@ export function passes(d: string, fill: string, o: Solid): Pass[] {
   } else {
     out.push({ key: "f", d, fill: col, fillRule: "evenodd" });
     if (size > 34 && thin > 14) {
-      const gap = (o.gap ?? 11) * u, g = Math.max(3, Math.min(6, size / 40)) * u, tone = o.night ? blend(col, "#0d0722", 0.5) : shadeOf(col), k = o.deep ?? 0.22, cap = 74 * u, deep = (l: number) => Math.min(l * k, cap), hard = strip(rowsOf(ls, g, HERE), g, HERE, (a, c) => [c - deep(c - a), c]);
+      const gap = (o.gap ?? 11) * (weak ? 1.9 : /* (something wide is seen from farther: its dots are the coarser screen) */ size > 420 ? 1.35 : 1) * u, g = Math.max(3, Math.min(6, size / 40)) * (weak ? 2 : 1) * u, tone = o.night ? blend(col, "#0d0722", 0.5) : shadeOf(col), k = o.deep ?? 0.22, cap = 74 * u, deep = (l: number) => Math.min(l * k, cap), hard = strip(rowsOf(ls, g, HERE), g, HERE, (a, c) => [c - deep(c - a), c]);
       if (hard) out.push({ key: "s", d: hard, fill: tone });
-      for (const q of dotsIn(rowsOf(ls, gap, HERE), gap, HERE, (x, a, c) => { const l = c - a, s = c - deep(l), run = Math.min(l * 0.55, gap * 8); return x > s ? 0 : 1 - (s - x) / run; })) out.push({ key: `d${q.w.toFixed(1)}`, d: q.d, ...pen(q.w, tone) });
+      for (const q of dotsIn(rowsOf(ls, gap, HERE), gap, HERE, (x, a, c) => { const l = c - a, s = c - deep(l), run = Math.min(l * 0.55, gap * (weak ? 2.6 : 8)); return x > s ? 0 : 1 - (s - x) / run; }, weak ? 3 : 5)) out.push({ key: `d${q.w.toFixed(1)}`, d: q.d, ...pen(q.w, tone) });
     }
     out.push(...line);
-    if (!o.bare && size > 60) { const e = swell(ls.map((pts) => ({ pts: close(pts), closed: false })), o.w * 0.9, false, outside(ls)); if (e) out.push({ key: "b", d: e, fill: INK }); }
+    if (!o.bare && size > (weak ? 200 : 60)) { const e = swell(ls.map((pts) => ({ pts: close(pts), closed: false })), o.w * 0.9, false, outside(ls)); if (e) out.push({ key: "b", d: e, fill: INK }); }
   }
   if (memo.size > 2600) memo.clear(); memo.set(key, out); return out;
 }

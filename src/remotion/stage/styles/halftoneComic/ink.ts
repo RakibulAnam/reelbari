@@ -114,15 +114,15 @@ export function strip(rows: Row[], gap: number, at: Page, cut: (a: number, b: nu
 export type Dots = { w: number; d: string }[];
 const LEVELS = 7;
 /** Dots over a shape, each on the page's grid; `tone` 0..1 is how much ink there is at a point of a span. Stroke each `d` round, `w` wide. */
-export function dotsIn(rows: Row[], gap: number, at: Page, tone: (u: number, a: number, b: number) => number): Dots {
+export function dotsIn(rows: Row[], gap: number, at: Page, tone: (u: number, a: number, b: number) => number, /** how many sizes of dots */ sizes = LEVELS): Dots {
   // (each dot is written as the step from the one before: a third less to read for the phone)
-  const by: string[] = Array(LEVELS + 1).fill(""), px = new Float64Array(LEVELS + 1), py = new Float64Array(LEVELS + 1);
+  const by: string[] = Array(sizes + 1).fill(""), px = new Float64Array(sizes + 1), py = new Float64Array(sizes + 1);
   for (const { k, spans } of rows) for (const [a, b] of spans) for (let i = Math.ceil(a / gap - (k & 1) / 2); ; i++) {
-    const u = (i + (k & 1) / 2) * gap; if (u >= b) break; const q = Math.round(Math.max(0, Math.min(1, tone(u, a, b))) * LEVELS); if (!q) continue;
+    const u = (i + (k & 1) / 2) * gap; if (u >= b) break; const q = Math.round(Math.max(0, Math.min(1, tone(u, a, b))) * sizes); if (!q) continue;
     const v = k * gap, x0 = u * LX - v * LY - at.x, x = at.flip ? -x0 : x0, y = u * LY + v * LX - at.y, dx = Math.round((x - px[q]) * 10) / 10, dy = Math.round((y - py[q]) * 10) / 10;
     by[q] += `${by[q] ? "m" : "M"}${dx}${dy < 0 ? "" : " "}${dy}h.01`; px[q] += dx + 0.01; py[q] += dy;
   }
-  return by.flatMap((d, q) => (d ? [{ w: gap * (0.2 + (0.98 * q) / LEVELS), d }] : []));
+  return by.flatMap((d, q) => (d ? [{ w: gap * (0.2 + (0.98 * q) / sizes), d }] : []));
 }
 /** A big field of dots (a sky, a wall): `tone` by place. Rows lie level here and equal dots are one dashed line, so ten thousand of them are a few short paths. */
 export function field(b: Box, gap: number, tone: (x: number, y: number) => number): { w: number; d: string; gap: number }[] {

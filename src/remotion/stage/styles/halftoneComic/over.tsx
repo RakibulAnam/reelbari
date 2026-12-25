@@ -42,6 +42,8 @@ const Dash: React.FC<{ k: number; age: number; dir?: { x: number; y: number }; s
   return <path fill={INK} stroke={PAPER} strokeWidth={2} d={[...Array(8)].map((_, i) => { const o = (i - 3.5) * 30 * k, b = (50 + rand(seed, `b${i}`) * 60 + u * 70) * k; return wedge(-dx * b - dy * o, -dy * b + dx * o, -dx, -dy, (150 + rand(seed, `l${i}`) * 190) * k * (1 - u * 0.7), 6 * k); }).join("")} />;
 };
 /** a sound word: letters that step up in size, red to yellow, on a spiked burst of dots with a black block under it */
+/** a heavy thing comes down: the word lies on the ground it shook, in letters as wide as the blow, flat like paint on a road */
+const Ground: React.FC<{ text: string }> = ({ text }) => <g transform="skewX(-24) scale(1.5 0.74)">{([[INK, 24, 10, 14], [INK, 18, 0, 0], ["#ffffff", 0, 0, 0]] as const).map(([c, sw, x, y]) => <text key={`${sw}`} x={x} y={32 + y} textAnchor="middle" fontFamily={FONT_STACK} fontWeight={700} fontSize={112} fill={c} stroke={c} strokeWidth={sw} strokeLinejoin="round">{text}</text>)}</g>;
 const Sound: React.FC<{ text: string; w: number; seed: number; hot: boolean }> = ({ text, w, seed, hot }) => {
   const rx = w * 0.7, ry = 96;
   return <g><path d={spikes(13, rx, ry, 0.72, seed, 0.5)} transform="translate(12 14)" fill={INK} /><path d={spikes(13, rx, ry, 0.72, seed, 0.5)} fill={hot ? "#e4002b" : "#0a6fd6"} stroke={INK} strokeWidth={8} strokeLinejoin="miter" /><path d={spikes(13, rx * 0.84, ry * 0.8, 0.74, seed, 0.4)} fill={hot ? "#ff8a1a" : "#8fe3f5"} />
@@ -80,7 +82,7 @@ export const Marks: React.FC<MarksProps> = ({ contacts, frame, dur, fps = 30, se
     if (draw === "symbol" && raw <= LIFE.symbol) { const art = symbolArt(SYMBOL[c.kind] ?? c.kind, pen, age); if (art) items.push(<g key={`c${i}`} transform={`${g} scale(${f1(back(raw / 6) * k)})`}>{art}</g>); }
     if (word && raw <= LIFE.word) {
       const s = spot(i); if (!s) return; const q = back(raw / 5) * k * (raw > LIFE.word - 4 ? Math.max(0.01, (LIFE.word - raw) / 4) : 1), w = Math.max(130, word.text.length * 92 * (lang === "en" ? 0.34 : 0.3)) + 30;
-      items.push(<g key={`w${i}`} transform={`translate(${f1(s.x)} ${f1(s.y)}) rotate(${f1((rand(seed, `contact.${i}.tilt`) * 2 - 1) * 9 - 3)}) scale(${q.toFixed(3)})`}><Sound text={word.text} w={w} seed={sd} hot={draw !== "dust"} /></g>);
+      items.push(<g key={`w${i}`} transform={`translate(${f1(s.x)} ${f1(s.y)}) rotate(${f1((rand(seed, `contact.${i}.tilt`) * 2 - 1) * 9 - 3)}) scale(${q.toFixed(3)})`}>{draw === "dust" && c.strength >= 0.6 && !wet ? <Ground text={word.text} /> : <Sound text={word.text} w={w} seed={sd} hot={draw !== "dust"} />}</g>);
     }
   });
   return <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>{under}{panel(W, H, seed, hit, 1, flash, frame)}{items}</svg>;
@@ -94,7 +96,12 @@ export function splashes(frame: number, seed: number, k: number): React.ReactNod
 }
 
 /** rain is cut in white wedges with black ones among them, wind and dust are strokes of the brush, fog is a screen of dots */
-export function weather(kind: string, frame: number, seed: number, k: number): React.ReactNode | undefined {
+export function weather(kind: string, frame: number, seed: number, k: number, on?: { seed: number; frame: number }): React.ReactNode | undefined {
+  const node = air(kind, frame, seed, k), pg = on && pageNow(on.seed, on.frame); if (!node || !pg) return node;
+  // on a page it rains in the live panel, never over the gutter
+  return <g><clipPath id={`hcw${on.seed}`}><rect x={pg.live[0]} y={pg.live[1]} width={pg.live[2]} height={pg.live[3]} /></clipPath><g clipPath={`url(#hcw${on.seed})`}>{node}</g></g>;
+}
+function air(kind: string, frame: number, seed: number, k: number): React.ReactNode | undefined {
   const r = (i: number, q: string) => rand(seed * 31 + 7, `${q}${i}`), t = Math.floor(frame / 2) * 2;
   if (kind === "rain" || kind === "storm") {
     const n = Math.round((kind === "storm" ? 110 : 80) * clamp(k, 0.25, 1.4)); let w = "", b = "";
