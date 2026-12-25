@@ -16,7 +16,7 @@ import { fixture, reelId, STYLES, TALE_IDS, type TaleId } from "./fixtures/phone
 import { openLab } from "./fixtures/phone/lab";
 
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split("=")[1]?.split(","), only = arg("only"), tales = (arg("tales") as TaleId[] | undefined) ?? TALE_IDS, given = arg("frames")?.map(Number), step = arg("rung")?.map(Number)[0];
-const styles = STYLES.filter((s) => !only || only.includes(s)), LANES = 3, OUT = nodePath.join(nodeOs.tmpdir(), "check-order");
+const styles = STYLES.filter((s) => !only || only.includes(s)), /* (each is a Chrome of its own: --lanes=1 opens one) */ LANES = Number(arg("lanes")?.[0] ?? 1), OUT = nodePath.join(nodeOs.tmpdir(), "check-order");
 /** the first picture of a set-up, one in its middle, one before a cut: spread over the shots, each time others */
 function framesOf(t: SceneTimeline): number[] {
   const cuts: [number, number][] = []; let n = 0; t.scenes.forEach((s, i) => { const d = Math.round(s.durationSec * 30), k = [0, ...(t.staging?.shots[i]?.cam ?? []).filter((c: { cut?: boolean }, j: number) => j > 0 && c.cut).map((c: { t: number }) => Math.ceil(c.t * d - 1e-6)), d]; for (let j = 1; j < k.length; j++) if (k[j] - k[j - 1] > 4) cuts.push([n + k[j - 1], n + k[j] - 1]); n += d; });

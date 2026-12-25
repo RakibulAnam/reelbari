@@ -109,6 +109,8 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   /** the same moment in stage px: the set, and all that is drawn on it, goes by this one */
   const sp = sfs.pl, own = ownOf(timeline, style, sp.shot);
   // a style's own page (comic panels) says where the faces are on it; everything laid over the picture goes by that
+  // (before the page is asked: the places are found by looking at other frames, and a style remembers the frame it was asked about last. That has to be this one)
+  const words = panel ? { bubble: null, caption: null } : wordsAt(timeline, index, frame, durationInFrames, from, quality);
   const page = panel ? null : pageAt(style, sf0, durationInFrames, timeline.fps || 30, own, quality, (g) => flatOf(shotFrame(timeline, scene, index, g, durationInFrames, from, style.head))), sf = page ? { ...sf0, faces: page.faces, faceOf: (a: ActorNow) => page.faces.find((f) => f.who === a.who) ?? { ...sf0.faceOf(a), x: -999 }, crown: page.crown ?? undefined } : sf0;
   const { pl, p2, links, board, v, toScreen } = sf;
   const { g, shot, plan, things, actors, speaker, talking, talk, screen, chars } = pl, layout = sp.layout;
@@ -426,7 +428,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   const row = (r: string) => pps.filter((pp) => pp.p.def.row === r && !replaced?.has(pp.p.id));
 
   // marks and words laid over the picture keep off every face (screenfit.ts, shared with scripts/check-overlap.ts)
-  const faceBoxes = sf.faces, words = panel ? { bubble: null, caption: null } : wordsAt(timeline, index, frame, durationInFrames, from, quality);
+  const faceBoxes = sf.faces;
   const emoteFaces = actors.filter((a) => a.emote).map((a) => ({ a, f: sf.faceOf(a) }));
   // speech: the bubble stands where it covers nothing that must be seen, one place for as long as the camera holds (words.ts)
   let bubble: React.ReactNode = null;

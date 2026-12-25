@@ -11,7 +11,11 @@ type Answer = { result?: { value?: unknown }; data?: string };
 export async function openPage(cookie: string[], base: string, out: string, size = [1280, 1000]) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "device-check-")), port = 9700 + Math.floor(Math.random() * 250);
   const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--no-first-run", "--mute-audio", `--window-size=${size.join(",")}`, `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, "about:blank"], { stdio: "ignore" });
-  const close = async () => { chrome.kill(); await new Promise((r) => setTimeout(r, 500)); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* it is still writing: a folder left in the system's own scratch is no fault of the page */ } };
+  // it never outlives the check: not when the check ends early, and not when the check itself is killed (a small watcher of its own sees to that)
+  const end = () => { try { chrome.kill("SIGKILL"); } catch { /* it is gone already */ } };
+  process.once("exit", end); for (const s of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(s, () => { end(); process.exit(1); });
+  if (chrome.pid) spawn("/bin/sh", ["-c", `while kill -0 ${process.pid} 2>/dev/null && kill -0 ${chrome.pid} 2>/dev/null; do sleep 1; done; kill -9 ${chrome.pid} 2>/dev/null`], { stdio: "ignore", detached: true }).unref();
+  const close = async () => { const gone = new Promise((r) => { if (chrome.exitCode !== null || chrome.signalCode) r(0); else chrome.once("exit", r); }); chrome.kill(); await Promise.race([gone, new Promise((r) => setTimeout(r, 1500))]); end(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* it is still writing: a folder left in the system's own scratch is no fault of the page */ } };
   try {
     let page: { webSocketDebuggerUrl: string } | undefined;
     for (let i = 0; i < 60 && !page; i++) { await new Promise((r) => setTimeout(r, 200)); page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => (l as { type: string; webSocketDebuggerUrl: string }[]).find((x) => x.type === "page")).catch(() => undefined); }
