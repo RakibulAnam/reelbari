@@ -1,4 +1,5 @@
 import type { SceneTimeline } from "../../../remotion/schema";
+import { gameDraws } from "../stage/contest";
 import type { Shot, Staging } from "../../../remotion/stage/types";
 import { pieceId } from "../../studio/brief";
 import { nowOf } from "../play";
@@ -29,6 +30,16 @@ export function stirs(sh: Shot | undefined, sec: number, looks: readonly Look[])
 
 /** what a place of the record has by itself, so that nobody has to tell of it */
 const OF_PLACE = { flood: /water|sea|river|lake|pond|pool|boat|beach|flood|canal|harbou?r/, rain: /rain|storm|monsoon|wet|shower/, snow: /snow|winter|ice|mountain/, fire: /fire|stove|burn|kitchen|candle|forge|flame/ } as const;
+const STATE: Record<string, RegExp> = { sit: /^(?:sit|ride)$/, stand: /^stand$/, kneel: /^kneel$/, lie: /^lie$/, ride: /^ride$/ }, NAMED = /^(?:take|give|hug|hit|kick|throw|catch|fall|call|slip|search|run|ride|drive|row|lift|jump|dance|cut|cook|climb|crawl|swim|blow|write|wear|takeoff|open)$/;
+/** The deeds of people that the picture does not show, for the log only: a state is read off the body, a deed off what is played; a deed the measuring has no name for is not judged */
+export function unplayed(told: Told, seen: Seen, t: SceneTimeline, rec: Rec): Told["deeds"][number][] {
+  const C = clockOf(t, rec), start: number[] = [], people = new Set((t.characters ?? []).map((c) => c.id)); t.scenes.reduce((a, _, i) => { start[i] = a; return a + C.sec(i); }, 0);
+  return told.deeds.filter((d) => {
+    if (isMob(d.who, rec)) return false; const who = (teamOf(d.who, rec) ?? [d.who]).filter((x) => people.has(x)), q = C.at(d.at), s = start[q.scene] + q.u * C.sec(q.scene), pose = STATE[d.do]; if (!who.length) return false;
+    if (pose || d.do === "hold") return !seen.looks.some((l) => l.t >= s - 0.3 && l.t <= s + 2.2 && l.bodies.some((b) => who.includes(b.who) && (pose ? pose.test(b.pose) : b.holds.length > 0)));
+    return NAMED.test(d.do) && !seen.deeds.some((x) => who.includes(x.who) && x.do === d.do && x.a <= s + 1.6 && x.b >= s - 1);
+  });
+}
 /** What the picture shows against what the record says (STORY 7, C1 to C14). Pure; it never throws. `filmed`: there is a camera, so C1, C10 and C14 can be asked. */
 export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, filmed = true): Fault[] {
   const C = clockOf(t, rec), start: number[] = []; t.scenes.reduce((a, _, i) => { start[i] = a; return a + C.sec(i); }, 0);
@@ -69,7 +80,7 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
   // ── C6: what is held is in that hand, what lies there lies there
   for (const { a, b, v } of told.holds) {
     const who = oneOf(v.who), id = pieceId(v.thing), s0 = when(a), s1 = when(b); if (!who || !/^hands?$/.test(v.at) || !drawn.has(id) || s1 - s0 < 1.2) continue;
-    for (let i = sceneOf(s0); i <= sceneOf(s1 - 0.05); i++) { const l0 = Math.max(s0, start[i]) + 0.9, l1 = Math.min(s1, start[i] + C.sec(i)) - 0.3, l = (inScene.get(i) ?? []).filter((x) => x.t >= l0 && x.t <= l1), mine = l.flatMap((x) => find(x, who) ?? []); if (mine.length < 2) continue; if (!mine.some((x) => x.holds.some((h) => has(h, id)) || pieceId(x.touches ?? "") === id) && !l.some((x) => x.bodies.some((q) => pieceId(q.who) === id))) out.push({ code: "C6", t: l[0].t, who: [who], why: `${v.thing} should be in the hand of ${who} and is not`, scene: i, s: a.s, thing: v.thing }); }
+    for (let i = sceneOf(s0); i <= sceneOf(s1 - 0.05); i++) { if (shots[i] && gameDraws(shots[i], v.thing)) continue; const l0 = Math.max(s0, start[i]) + 0.9, l1 = Math.min(s1, start[i] + C.sec(i)) - 0.3, l = (inScene.get(i) ?? []).filter((x) => x.t >= l0 && x.t <= l1), mine = l.flatMap((x) => find(x, who) ?? []); if (mine.length < 2) continue; if (!mine.some((x) => x.holds.some((h) => has(h, id)) || pieceId(x.touches ?? "") === id) && !l.some((x) => x.bodies.some((q) => pieceId(q.who) === id))) out.push({ code: "C6", t: l[0].t, who: [who], why: `${v.thing} should be in the hand of ${who} and is not`, scene: i, s: a.s, thing: v.thing }); }
   }
   for (const [thing, l] of Object.entries(told.lies)) if (drawn.has(pieceId(thing))) for (const { a, b, v } of l) {
     const s0 = when(a), s1 = when(b), i = sceneOf(s1 - 0.05), look = (inScene.get(i) ?? []).filter((x) => x.t >= Math.max(s0 + 1.2, start[i]) && x.t < s1); if (s1 - s0 < 1.6 || !look.length || shots[i]?.world?.arena /* (the ball of a game is where the game has it) */) continue;

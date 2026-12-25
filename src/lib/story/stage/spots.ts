@@ -4,6 +4,7 @@ import { fromMetres, METRE, roomAt, toStage } from "../../../remotion/stage/room
 import { footprint } from "../../../remotion/stage/footprint";
 import { pieceId } from "../../studio/brief";
 import type { Is, Mark, Rec, Told } from "../types";
+import { before } from "../play";
 
 /** Places for bodies (STORY 5.3). Metres across, 0 in the middle; the front row of the stage is where people act. */
 export const ROW = 1610, BACK = 1462, /** on a roof they stand on it, not before it */ TOP = 1480;
@@ -50,7 +51,9 @@ export function homes(told: Told, place: string, who: readonly string[], range: 
   const out = new Map<string, number>(), n = who.length; if (!n) return out; const [a, b] = range, gap = Math.min(0.98, (b - a) / Math.max(1, n - 1)), mid = (a + b) / 2;
   // the pair that has the most to do with each other stands in the middle
   const near = (x: string) => told.deeds.filter((d) => (d.who === x && who.includes(d.to ?? "")) || d.to === x).length, order = [...who].sort((x, y) => near(y) - near(x)), line: string[] = []; order.forEach((w, k) => (k % 2 ? line.push(w) : line.unshift(w))); void place;
-  (n === 2 ? who : line).forEach((w, k) => out.set(w, mid + (k - (n - 1) / 2) * (n === 2 ? Math.min(1.15, gap * 1.2) : gap))); return out;
+  // (vehicles look to the right: whoever gets on second waits behind it, or they would climb over the one in front)
+  const on = (w: string) => told.is[w]?.find((s) => s.v.pose === "ride" && s.v.of), two = [...who]; if (n === 2) { const p = on(who[0]), q = on(who[1]); if (p && q && p.v.of === q.v.of && before(p.a, q.a)) two.reverse(); }
+  (n === 2 ? two : line).forEach((w, k) => out.set(w, mid + (k - (n - 1) / 2) * (n === 2 ? Math.min(1.15, gap * 1.2) : gap))); return out;
 }
 /** pushes people on one floor apart until nobody stands in anybody; who is fixed stays */
 export function apart(l: { who: string; x: number; half: number; fixed?: boolean }[], range: [number, number]): Map<string, number> {

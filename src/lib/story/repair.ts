@@ -1,6 +1,6 @@
 import { goalOf } from "./stage/goals";
-import { unreal, weatherIn } from "./rules";
-import { wordsOf } from "./sentences";
+import { allDo, darkIn, goneIn, lightAfter, manyIn, unreal, weatherIn } from "./rules";
+import { soundOf, wordsOf } from "./sentences";
 import type { Beat, Deed, Is, Pose, Rec, Sentence } from "./types";
 
 /**
@@ -14,6 +14,7 @@ export const VEHICLE = /\bcng\b|auto-?rickshaw|motor-?bike|\blaunch\b|metro|boat
 export const GROUND = /^(?:the-)?(?:ground|floor|road|street|lane|path|court|field|yard|grass|sand|beach|pavement|sidewalk|footpath|water|flood-?water|earth|snow|mud|room|here|there|place|outside|inside|air|sky|side|edge-of-road|roadside|middle|cent(?:er|re))$/;
 /** where things float and people swim */
 export const WET = /(?:^|-)(?:water|sea|river|lake|pond|canal|ocean|stream|waves|flood(?:-?water)?|mid-?river)$/;
+const ANIMAL = /\b(?:cat|kitten|dog|puppy|bird|crow|parrot|pigeon|sparrow|owl|hen|chicken|rooster|duck|goose|cow|calf|goat|sheep|lamb|horse|donkey|monkey|elephant|tiger|lion|bear|fox|rabbit|mouse|rat|squirrel|frog|snake|turtle|fish|robot|dragon)$/;
 const EDGE = /^(.*?)-?(?:edge|ledge|rim|brink|gutter|eaves?|side|top|end)$/;
 export const text = (i: Is | undefined) => (i ? [i.pose, i.rel, i.of].filter(Boolean).join(" ") : "");
 const same = (a: Is | undefined, b: Is | undefined) => text(a) === text(b);
@@ -26,13 +27,18 @@ export function wordAt(sentence: string, word: string): number {
 const SAID: [RegExp, Deed["do"]][] = [[/\b(?:casts?|flings?|throws?)\b.*\b(?:net|line)\b/, "throw"], [/\b(?:oars?|paddles?)\b.*\bwater\b|\b(?:pulls?|strokes?|works?|plies)\b.*\b(?:oars?|paddles?)\b/, "row"], [/\b(?:swings?|throws?)\b.*\b(?:gloves?|fists?|punch(?:es)?)\b/, "hit"], [/^(?:\w+ (?:in|up|over|closer) and )?(?:speaks?|talks?|says?|tells?|asks?|explains?|answers?|replies)\b/, "call"], [/\bbarks?\b/, "shout"]];
 const near = (a: string, b: string) => { const x = a.toLowerCase(), y = b.toLowerCase(); let n = 0; while (n < x.length && x[n] === y[n]) n++; return (2 * n) / (x.length + y.length || 1); };
 
-export function repair(rec0: Rec, /** ids of things that are drawn already */ known: readonly string[] = []): { rec: Rec; notes: string[] } {
+export function repair(rec0: Rec, /** ids of things that are drawn already */ known: readonly string[] = [], /** what the cast is called in the script */ names: Record<string, string> = {}): { rec: Rec; notes: string[] } {
   const rec: Rec = structuredClone(rec0), notes: string[] = [], N = (s: string) => notes.push(s), of = (s: number): Sentence | undefined => rec.sentences[s - 1];
   // a sentence left out holds the picture: its states go on
   rec.beats = rec.sentences.map((s, i): Beat => rec.beats.find((b) => b.s === s.n) ?? { s: s.n, place: rec.beats.filter((b) => b.s < i + 1).pop()?.place ?? rec.beats[0]?.place ?? rec.places[0].id, deeds: [] });
 
+  // R23: somebody of the cast under a second id, their name in Latin letters ("person1", called গুল্টু, and "gultu")
+  { const ids = new Set([...rec.cast.map((c) => c.id), ...Object.keys(rec.things), ...rec.beats.flatMap((b) => b.deeds.map((d) => d.who))]); for (const [id, name] of Object.entries(names)) { const n = soundOf(name), twin = n.length > 1 && !known.includes(id) ? [...ids].find((x) => x !== id && !(x in names) && !known.includes(x) && (x === name.toLowerCase() || !/-/.test(x) && soundOf(x) === n && x.length < 14)) : undefined; if (!twin) continue; const was = rec.start[id]; rec.cast = rec.cast.filter((c) => c.id !== twin || !rec.cast.some((q) => q.id === id)); delete rec.things[twin]; rename(rec, twin, id); if (was && was.pose !== "gone" && rec.start[id]?.pose === "gone") rec.start[id] = was; if (!rec.cast.some((c) => c.id === id)) rec.cast.push({ id, what: name }); N(`${twin} is ${id}`); } }
+
   // R15: whoever speaks is in the cast; an id nobody knows goes to the nearest name
-  for (const s of rec.sentences) if (s.says && !rec.cast.some((c) => c.id === s.says) ) { const like = rec.cast.find((c) => c.id.split("-").includes(s.says!) || s.says!.split("-").includes(c.id)); if (like) { rename(rec, like.id, s.says); N(`${like.id} is ${s.says}`); } else rec.cast.push({ id: s.says, what: "" }); }
+  // ("ref" is the referee: a shortened word, as long as only one of the cast fits it)
+  const cut = (id: string) => { const l = rec.cast.filter((c) => Math.min(c.id.length, id.length) > 2 && (c.id.startsWith(id) || id.startsWith(c.id))); return l.length === 1 ? l[0] : undefined; };
+  for (const s of rec.sentences) if (s.says && !rec.cast.some((c) => c.id === s.says) ) { const like = rec.cast.find((c) => c.id.split("-").includes(s.says!) || s.says!.split("-").includes(c.id)) ?? cut(s.says); if (like) { rename(rec, like.id, s.says); N(`${like.id} is ${s.says}`); } else rec.cast.push({ id: s.says, what: "" }); }
   // a cast entry that does nothing, says nothing and is handled like a thing is one (a cat that is only carried)
   for (const c of [...rec.cast]) if (c.id in rec.things) { if (rec.beats.some((b) => b.deeds.some((d) => d.who === c.id)) || rec.sentences.some((s) => s.says === c.id)) delete rec.things[c.id]; else { rec.cast = rec.cast.filter((x) => x !== c); delete rec.start[c.id]; } }
   // what the reel has a drawing of already keeps that name
@@ -41,10 +47,11 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
   const real = rec.cast.filter((c) => c.id !== "me"); if (real.length && rec.cast.length > real.length) { /* R10 */ rec.cast = real; delete rec.start.me; for (const b of rec.beats) b.deeds = b.deeds.filter((d) => d.who !== "me"); N("me is nobody in a story"); }
   // who does something and is not in the cast: a thing that acts (a ball that rolls), or somebody the model forgot to list
   for (const b of rec.beats) for (const d of b.deeds) if (!rec.cast.some((c) => c.id === d.who) && !isThing(d.who)) {
-    const like = rec.cast.find((c) => c.id.split("-").includes(d.who) || d.who.split("-").includes(c.id)) ?? rec.cast.map((c) => ({ c, k: near(c.id, d.who) })).filter((x) => x.k > 0.7).sort((x, y) => y.k - x.k)[0]?.c;
+    const like = rec.cast.find((c) => c.id.split("-").includes(d.who) || d.who.split("-").includes(c.id)) ?? cut(d.who) ?? rec.cast.map((c) => ({ c, k: near(c.id, d.who) })).filter((x) => x.k > 0.7).sort((x, y) => y.k - x.k)[0]?.c;
     if (like) d.who = like.id; else if (d.end || /^(?:other|fall|burst|open|close)$/.test(d.do)) rec.things[d.who] ??= "in place"; else rec.cast.push({ id: d.who, what: d.who.replace(/-/g, " ") });
   }
   // a living thing the model put with the things but lets act by its own will is somebody (a cat that jumps); one that is only handled stays a thing
+  for (const id of Object.keys(rec.things)) if (known.includes(id) && ANIMAL.test(id.replace(/-/g, " ")) && !rec.cast.some((c) => c.id === id) && rec.beats.some((b) => b.deeds.some((d) => d.who === id && !/^(?:other|fall|open|close)$/.test(d.do)))) { const m = /^(on|in|under|beside|behind|before|at) (\S+)/.exec(rec.things[id]); rec.start[id] ??= { pose: "stand", ...(m ? { rel: m[1] as Is["rel"], of: m[2] } : {}) }; delete rec.things[id]; rec.cast.push({ id, what: id.replace(/-/g, " "), living: true }); N(`${id} lives`); }
   const cast = new Set(rec.cast.map((c) => c.id));
 
   // our own words for a deed that has a name
@@ -59,6 +66,9 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
   // R19: weather the sentence names and the record forgot
   { const on = new Map<string, Set<string>>(); for (const b of rec.beats) { const now = on.get(b.place) ?? new Set<string>(); on.set(b.place, now); for (const w of b.world ?? []) if (w.what === "calm") now.clear(); else now.add(w.what); const x = of(b.s), w = x && !x.says ? weatherIn(x.text) : undefined; if (w && !now.has(w) && !(w === "rain" && now.has("storm")) && !b.world?.some((q) => q.what === "calm")) { b.world = [...(b.world ?? []), { what: w }]; now.add(w); N(`s${b.s} ${w}`); } } }
 
+  // R20: many people, and light again, that the sentence names and the record forgot
+  { let dark = false; for (const b of rec.beats) { const x = of(b.s); if (!x) continue; for (const w of b.world ?? []) dark = w.what === "dark" || dark && w.what !== "light"; if (x.says) continue; const out = dark || b.world?.some((w) => w.what === "dark") ? undefined : darkIn(x.text); if (out) { b.world = [{ what: "dark", word: out }, ...(b.world ?? [])]; dark = true; N(`s${b.s} it goes dark`); } const lit = dark ? lightAfter(x.text) : undefined, many = manyIn(x.text); if (lit) { b.world = [...(b.world ?? []), { what: "light", word: lit }]; dark = false; N(`s${b.s} it is light again`); } if (many && !b.world?.some((w) => w.what === "crowd") && !rec.cast.some((c) => (c.n ?? 1) > 2)) { b.world = [...(b.world ?? []), { what: "crowd", word: many }]; N(`s${b.s} many people`); } } }
+
   // R17: what a silent picture shows and the next voice tells again happens once, with the voice: the picture has them about to go
   rec.beats.forEach((b, i) => {
     const s = rec.sentences[b.s - 1]; if (!s || s.picture || s.says || b.deeds.length) return;
@@ -70,6 +80,8 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
     const to = rec.places.find((p) => p.id === d.to || p.id === d.end?.of), from = rec.places.find((p) => p.id === (rec.beats[i].place === to?.id ? rec.beats[i - 1]?.place : rec.beats[i].place)); if (!to || !from || to === from) continue;
     from.has = [...new Set([...from.has, ...to.has, to.id])]; for (const b of rec.beats) if (b.place === to.id) b.place = from.id; rec.places = rec.places.filter((p) => p !== to); N(`${to.id} is part of ${from.id}`);
   }
+  // R26: a place that is a staircase has one people climb and sit on
+  for (const p of rec.places) if (/(?:^|-)(?:stairs?|steps|staircase|ladder)$/.test(p.id) && !p.has.some((h) => /stair|steps|ladder/.test(h)) && rec.beats.some((b) => b.place === p.id && b.deeds.some((d) => d.to === p.id || d.end?.of === p.id))) { /* (the place takes another name: a piece called like its place is never built) */ const id = p.id, at = `${id}-place`; p.has = [id, ...p.has]; p.id = at; for (const b of rec.beats) if (b.place === id) b.place = at; N(`${id} stands in ${at}`); }
   const placeIds = new Set(rec.places.map((p) => p.id));
   /** R12: an edge belongs to its piece, the ground is no piece, anything else is ordered for the place */
   const settle = (i: Is | undefined, place: string): Is | undefined => {
@@ -101,6 +113,10 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
       }
       // R9: only thought of, or denied
       if (!d.made && !(/* (words somebody says deny nothing they do meanwhile) */ s.says && /^(?:call|shout|ride|row|drive|sit)$/.test(d.do)) && unreal(s.text, d.word)) { N(`s${b.s} ${d.who} ${d.do} is only thought of`); continue; }
+      // R24: what is taken from where something was just put is that thing
+      if (d.do === "take" && !d.with && d.to && !cast.has(d.to) && !isThing(d.to)) { const p = [...rec.beats.filter((q) => q.s < b.s).flatMap((q) => q.deeds), ...out].filter((x) => x.with && x.to === d.to && /^(?:put|drop)$/.test(x.do)).pop(); if (p) d.with = p.with; }
+      // R22: "sits, to the steps" sits on them
+      if (/^(?:sit|lie|kneel)$/.test(d.do) && d.end && !d.end.of && /^(?:sit|lie|kneel)$/.test(d.end.pose) && d.to && !cast.has(d.to) && !GROUND.test(d.to) && (!placeIds.has(d.to) || !!rec.places.find((p) => p.id === b.place)?.has.includes(d.to))) d.end = { ...d.end, rel: d.end.rel ?? "on", of: d.to };
       d.end = settle(d.end, b.place); if (d.to && EDGE.test(d.to) && !rec.places.some((p) => p.has.includes(d.to!))) { const q = settle({ pose: "stand", rel: "on", of: d.to }, b.place); if (q?.of) d.to = q.of; }
       const was = st.get(d.who) ?? { pose: "gone" as const }, to = d.to ?? "";
       if (was.pose === "gone" && !COMES.has(d.do) && d.end?.pose !== "gone" && !(/* (found there, in that state: nobody walks in) */ d.end?.of && !cast.has(d.end.of) && (d.end.rel === "in" || d.end.rel === "under" || d.end.pose !== "stand"))) make(d, { pose: "stand" }, "come");
@@ -127,6 +143,10 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
       if (CARRIES.has(d.do) && o && o !== d.who && !d.then?.[o]) { const h = st.get(o)?.pose, here = st.get(d.who), end: Is | null = d.do === "lift" || d.do === "carry" ? { pose: "ride", rel: "on", of: d.who } : d.do === "pull" && h && LOW.has(h) ? (here?.of && !cast.has(here.of) && /^(?:sit|ride)$/.test(here.pose) ? { ...here } : { pose: "sit", rel: "beside", of: d.who }) : null; if (end) { d.then = { ...d.then, [o]: end }; st.set(o, end); N(`s${b.s} then ${o} ${text(end)}`); } }
       out.push(d);
     }
+    // R21: "everybody laughs": each of them who is there and has nothing else to do
+    { const all = s.says ? undefined : allDo(s.text, !out.length); if (all) for (const c of rec.cast) if (!c.living && !(names[c.id] && s.text.normalize("NFC").toLowerCase().includes(names[c.id].normalize("NFC").toLowerCase())) && st.get(c.id)?.pose !== "gone" && !out.some((d) => d.who === c.id) && !all.rest.toLowerCase().includes(c.id)) { out.push({ who: c.id, do: all.do, ...(all.to ? { to: all.to } : {}), word: all.word, end: st.get(c.id), made: true }); N(`s${b.s} ${c.id} ${all.do}s with everybody`); } }
+    // R25: nobody is there any more: the only other one who was is gone
+    { const g = s.says ? undefined : goneIn(s.text), busy = new Set(out.map((d) => d.who)), left = rec.cast.filter((c) => !c.n && !c.living && !ANIMAL.test(c.id.replace(/-/g, " ")) && st.get(c.id)?.pose !== "gone"); if (g && !out.some((d) => d.end?.pose === "gone") && left.length === 2) { const o = left.filter((c) => !busy.has(c.id)); if (o.length === 1) { out.push({ who: o[0].id, do: "leave", word: g, end: { pose: "gone" }, made: true }); st.set(o[0].id, { pose: "gone" }); N(`s${b.s} ${o[0].id} is not there any more`); } } }
     // R8: a laugh or a cry is a deed, for each of them
     for (const [k, v] of Object.entries(b.feel ?? {})) if ((v === "laugh" || v === "cry") && cast.has(k) && st.get(k)?.pose !== "gone" && !out.some((d) => d.who === k && (d.do === v || v === "cry" && d.do === "wipe"))) { out.push({ who: k, do: v, word: wordsOf(s.text).pop() ?? "", end: st.get(k), made: true }); N(`s${b.s} ${k} ${v}s`); }
     // R11: the word is the sentence's own

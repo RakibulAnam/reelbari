@@ -4,6 +4,7 @@ import { nowOf } from "../play";
 import { gapIn, groupOf, type Loc, type Scene } from "./scene";
 import { BACK, half, metres, middle, pieceAt, px, ROW, seatsOf, STAIRCASE, STEPS, TOP } from "./spots";
 import { isBoat } from "./world";
+import { goings } from "./motion";
 import { projectionOf } from "../../../remotion/stage/styles/registry";
 import { pieceId } from "../../studio/brief";
 
@@ -11,7 +12,7 @@ import { pieceId } from "../../studio/brief";
 export type D = Told["deeds"][number];
 /** stages one deed of going; false: it is not one of these, and the old rows of scene.ts have it */
 export function movesAct(S: Scene, who: string, d: D, s: number): boolean {
-  if (!/^(?:go|run|follow|slip|fall)$/.test(d.do)) return false; const m = S.mem.men.get(who), full = () => { S.rungs[d.n] = "a"; return true; }; if (!m) return false;
+  if (d.do === "jump" && doneOf(S).has(d.n)) { S.rungs[d.n] = "a"; return true; } if (!/^(?:go|run|follow|slip|fall)$/.test(d.do)) return false; const m = S.mem.men.get(who), full = () => { S.rungs[d.n] = "a"; return true; }; if (!m) return false;
   // a slip that leaves them on their feet: down they go, and up again
   if (/^(?:slip|fall)$/.test(d.do)) {
     if (!/^(?:floor|high)$/.test(m.loc.kind) || isStep(m.loc) || m.is.pose !== "stand" || (S.keys[who] ?? []).some((k) => k.pose && k.t > 0 && Math.abs(k.t * S.sec - s) < 1.5)) return false;
@@ -190,6 +191,20 @@ export function support(S: Scene, who: string, loc: Loc, is: Is, s: number) {
 }
 /** whoever drives it in the story has the first seat, else whoever got in first; everybody keeps their seat */
 export function place1(S: Scene, who: string, car: string): string { const l = S.mem.crew.get(car) ?? S.mem.crew.set(car, [...S.told.deeds.filter((d) => /^(?:drive|row)$/.test(d.do) && (d.end?.of === car || d.to === car || d.with === car)).flatMap((d) => S.who(d.who)), /* (what others drive keeps its first seat free) */ ...(/\b(?:bus|train|tram|metro|plane|launch|cng|taxi)\b/.test(car) ? [""] : [])].slice(0, 1)).get(car)!; if (!l.includes(who)) l.push(who); return l.indexOf(who) ? `seat${l.indexOf(who) + 1}` : "driver"; }
+/** A leap from roof to roof: a run up to the very edge, over the gap through the air, down on the other side, and a few steps on. Whoever is after them comes to the edge and has to stop there. */
+function overGap(S: Scene, who: string, s: number, was: Loc, loc: Loc, is: Is): boolean {
+  const hi = S.mem.tr.high, edge = hi?.left?.[1]; if (!hi || edge === undefined || edge > 1 || was.x > edge || loc.x < hi.right[0]) return false; const m = S.mem.men.get(who)!, T = (x: number) => S.floor(x, false, TOP), RUNUP = 1.05, from = Math.max(-1.55, edge - 0.12 - RUNUP), secs = ((edge - 0.12 - from) * 358) / RUN;
+  s = Math.min(Math.max(s, secs + 0.35), S.sec - 1.6); const others = [...S.mem.men.values()].filter((o) => o !== m && o.loc.kind === "high").map((o) => o.who), end = S.free(who, 1.25, is.pose, [hi.right[0] + 0.2, 1.62], others, TOP), land = Math.min(hi.right[0] + 0.34, end), a = s - secs, /* (past whoever stands on the way, a step farther back) */ row = others.some((w) => S.mem.men.get(w)!.loc.x < edge) ? TOP - 80 : TOP, R = (x: number) => S.floor(x, false, row); m.face = 1;
+  // (whoever has been running comes into the picture running; whoever stood there goes back for the run first)
+  const runs = goings(S.told, S.o.rec).some((g) => g.by === "run" && S.who(g.who).includes(who) && S.at(g.a) <= s + 0.05 && S.at(g.b) >= -0.05); if (runs) S.key(who, 0, { at: a > 0.35 ? "off" : `@-140,${row}`, face: 1, pose: "stand" } as ActorKey);
+  if (runs) { const t0 = Math.max(0.02, a - 0.45); S.key(who, t0, { at: `@-140,${row}`, by: "cut", face: 1, pose: "stand" } as ActorKey); S.key(who, t0 + 0.04, { at: R(edge - 0.12), face: 1, pose: "stand", walk: true, by: "run" } as ActorKey); s = t0 + 0.04 + (px(edge - 0.12, TOP) + 140) / RUN; }
+  else { if (Math.abs(was.x - from) > 0.15 && a > 0.7) S.key(who, Math.max(0.05, a - 0.65), { at: R(from), face: 1, pose: "stand", walk: true } as ActorKey); S.key(who, a, { at: R(edge - 0.12), face: 1, pose: "stand", walk: true, by: "run" } as ActorKey); }
+  S.key(who, s, { at: T(land), face: 1, pose: "stand", by: "leap" } as ActorKey); if (end > land + 0.1) S.key(who, s + 0.69, { at: T(end), face: 1, pose: S.pose(who), walk: true, by: "run" } as ActorKey); m.loc = { ...loc, x: end, at: T(end) }; /* (over there they turn round, out of breath: is anybody coming after them?) */ if (runs && s + 1.15 < S.sec - 0.2) { S.key(who, s + 1.15, { face: -1, pose: "leanIn", mood: "nervous" } as ActorKey); m.face = -1; } S.sup(who, s, { by: "feet", on: "ground", move: "still" }); /* (as high as the roofs all the way over) */ S.support(who, m.loc, is, s + 0.62);
+  S.keys[who] = S.keys[who].filter((k) => !(k.face === -1 && k.at === undefined && k.t < S.T(s + 0.9)));
+  // whoever ran after them stops short at the edge
+  for (const g of S.told.deeds) { if (!/^(?:run|follow)$/.test(g.do) || !g.to || !S.isOne(g.to) || !S.who(g.to).includes(who) || S.at(g.at) > s || g.at.s < S.a.s - 5) continue; const h = S.who(g.who)[0], H = S.mem.men.get(h); if (!H || h === who || H.loc.kind !== "high" || H.loc.x > edge || S.told.deeds.some((d) => S.who(d.who).includes(h) && d.do === "jump" && S.C.at(d.at).scene === S.i)) continue; const t = Math.min(s + 0.25, S.sec - 1.2), x = edge - 0.42; H.loc = { ...H.loc, x, at: T(x) }; H.face = 1; S.keys[h] = [{ t: 0, at: "off", face: 1, pose: "stand", mood: "angry" } as ActorKey]; S.key(h, t, { at: `@-140,${TOP}`, by: "cut", face: 1, pose: "stand" } as ActorKey); S.key(h, t + 0.04, { at: T(x), face: 1, pose: "stand", walk: true, by: "run" } as ActorKey); const stop = t + 0.04 + (px(x, TOP) + 140) / RUN; if (stop < S.sec - 0.2) S.key(h, stop, { pose: "startled", mood: "shock" }); if (stop + 0.7 < S.sec) S.key(h, stop + 0.7, { pose: "leanIn", mood: "angry" }); }
+  return true;
+}
 /** from here to there, the way the deed says */
 export function move(S: Scene, who: string, is: Is, s: number, others: string[], deed?: Deed) {
   S.soon = s; const m = S.mem.men.get(who)!, was = m.loc, wasPose = m.is.pose; if (deed && is.pose === "stand" && /^(?:run|follow)$/.test(deed.do) && (doneOf(S).has((deed as D).n) || was.kind === "off" && chaseOf(S, who, deed as D, s))) { m.is = is; return; } let loc = S.locate(who, is, was, others, deed);
@@ -206,7 +221,10 @@ export function move(S: Scene, who: string, is: Is, s: number, others: string[],
     // (from under something they crawl out, and get up when they are out)
     if (was.kind === "under" && there < S.sec - 0.4) { S.sup(who, s0, { by: "hands+feet", move: "crawl", turn: { pitch: 82 } }); S.support(who, loc, is, there); return; }
     if (!isStep(was) && !isStep(loc)) S.support(who, loc, is, s0); return; }
-  if (was.kind === "hang" && by === "pulled") s = Math.max(0.05, s - 0.5);
+  if (was.kind === "hang" && by === "pulled") {
+    s = Math.max(0.05, s - 0.5);
+  }
+  if (by === "leap" && was.kind === "high" && loc.kind === "high" && overGap(S, who, s, was, loc, is)) { if (deed) doneOf(S).add((deed as D).n); return; }
   S.key(who, s, { ...(moved ? { at: loc.at } : {}), pose: S.pose(who), ...(moved ? { face: m.face } : {}), ...(by && moved ? { by, ...(by === "run" ? { walk: true } : {}) } : walk ? { walk: true } : {}) } as ActorKey); if (loc.kind === "on") { const k = S.keys[who].at(-1)!; k.pose = "stand"; S.key(who, Math.min(S.sec * 0.98, s + 0.95), { pose: S.pose(who) }); } S.support(who, loc, is, by === "pulled" ? s + 0.15 : s);
   // (over an edge they first come up on their knees, and sit down when they are up)
   if (was.kind === "hang" && /^(?:sit|lie)$/.test(is.pose) && s + 2.4 < S.sec - 0.3) { const k = S.keys[who].at(-1)!; k.at = S.floor(loc.x, false, TOP); k.pose = "kneel"; S.key(who, s + 2.3, { at: loc.at, pose: S.pose(who) }); }

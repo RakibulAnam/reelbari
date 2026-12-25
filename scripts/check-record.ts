@@ -26,7 +26,8 @@ import { sentencesOf } from "../src/lib/story/sentences";
 import { acted, askFor } from "../src/lib/story/write";
 import { readInput } from "../src/lib/director/plan";
 import { play } from "../src/lib/story/play";
-import { keptRecord } from "../src/lib/story";
+import { repair } from "../src/lib/story/repair";
+import { keptRecord, tellStory } from "../src/lib/story";
 import { wordsOf } from "../src/lib/story/sentences";
 import { computeTimelineMeta, MAX_REEL_SEC } from "../src/remotion/meta";
 import type { Shot } from "../src/remotion/stage/types";
@@ -134,6 +135,16 @@ function code() {
     const x = SceneTimelineSchema.parse({ title: "x", template: "clay", characters: [], scenes: ["Your phone steals your sleep.", "Put the phone in a drawer. Read a book.", "Tomorrow you wake up early."].map((voiceover) => ({ voiceover, shot: "", speaker: null })) }) as SceneTimeline, xs = sentencesOf(x);
     for (const [name, r] of [["the rules", acted(byRules(x, xs), x, xs)], ["a model that forgot", acted({ v: 1, by: "ai", sentences: xs, places: [{ id: "room", what: "a room", in: true, has: [] }], cast: [], start: {}, things: {}, beats: xs.map((q) => ({ s: q.n, place: "room", deeds: [] })) }, x, xs)]] as [string, Rec][])
       for (const k of [0, 1, 2]) if (!r.beats.some((b) => xs[b.s - 1].scene === k && b.deeds.some((d) => r.cast.some((c) => c.id === d.who)))) fail(`an explainer by ${name}: nobody acts in scene ${k + 1}`);
+    // ── a place that is a staircase holds one to climb, under a name of its own
+    { const r = repair({ v: 1, by: "ai", sentences: [{ n: 1, text: "Ann climbed the steps.", from: 0, to: 22, scene: 0 }], places: [{ id: "steps", what: "stone steps", in: false, has: ["door"] }], cast: [{ id: "ann", what: "a woman" }], start: { ann: { pose: "stand" } }, things: {}, beats: [{ s: 1, place: "steps", deeds: [{ who: "ann", do: "climb", to: "steps", word: "climbed", end: { pose: "stand", rel: "on", of: "steps" }, key: true }] }] } as never).rec;
+      if (!r.places[0].has.includes("steps") || r.places[0].id === "steps" || r.beats[0].place !== r.places[0].id || r.beats[0].deeds[0].to !== "steps") fail(`the steps of a place called steps are not built: ${JSON.stringify([r.places, r.beats])}`); }
+    // ── a shortened word for one of the cast makes no second person
+    { const r = repair({ v: 1, by: "ai", sentences: [{ n: 1, text: "Stop!", from: 0, to: 5, scene: 0, says: "referee" }], places: [{ id: "ring", what: "a ring", in: true, has: [] }], cast: [{ id: "ref", what: "a referee" }], start: { ref: { pose: "stand" } }, things: {}, beats: [{ s: 1, place: "ring", deeds: [{ who: "ref", do: "point", word: "Stop", end: { pose: "stand" }, key: true }] }] } as never).rec;
+      if (r.cast.length !== 1 || r.cast[0].id !== "referee" || r.beats[0].deeds.some((d) => d.who !== "referee")) fail(`one referee became two people: ${JSON.stringify(r.cast)}`); }
+    // ── and no card with a word or a number stands before whoever acts, while a chart stays
+    { const board = (kind: string) => ({ kind, title: "x", value: 3, unit: "", items: [], points: [] }), cards = SceneTimelineSchema.parse({ ...x, scenes: x.scenes.map((q, k) => ({ ...q, visual: board(["number", "text", "bars"][k]) })) }) as SceneTimeline;
+      const told = await tellStory((async () => JSON.stringify({ places: [{ id: "room", what: "a room", in: true, has: ["bed"] }], cast: [{ id: "me", what: "somebody" }], start: { me: "stand" }, things: {}, beats: xs.map((q) => ({ s: q.n, place: "room", deeds: [{ who: "me", do: "look", word: q.text.split(" ")[0], end: "stand", key: true }] })) })) as never, cards, undefined, null, Date.now() + 60_000);
+      if (told.timeline.scenes[0].visual || told.timeline.scenes[1].visual) fail("a card hides whoever acts the explainer"); if (cards.scenes[2].visual && !told.timeline.scenes[2].visual) fail("a chart of the explainer is gone"); }
     // ── without AI: who does it and whom it is done to, a thing that falls by itself, a root inside another word
     const y = SceneTimelineSchema.parse({ title: "x", template: "clay", characters: [{ id: "ruth", name: "Ruth", gender: "female" }, { id: "sam", name: "Sam" }], scenes: ["Sam climbed the wall, lifted Ruth off the ground and laughed.", "Her hat fell into the river.", "They wash their hands with সাবান."].map((voiceover) => ({ voiceover, shot: "", speaker: null })) }) as SceneTimeline, yr = byRules(y, sentencesOf(y)), did = yr.beats.map((b) => b.deeds.map((d) => `${d.who} ${d.do} ${d.to ?? ""}`.trim()));
     if (!did[0].includes("sam lift ruth") || did[0].some((d) => d.startsWith("ruth"))) fail(`without AI the one who is lifted lifts: ${did[0].join(", ")}`);

@@ -276,8 +276,8 @@ export const MAX_SPEAKERS = 6;
 export function exactPieces(text: string, max = PIECE_WORDS): string[] {
   if (countWords(text) <= max) return [text];
   const pack = (parts: string[]) => parts.reduce<string[]>((a, p) => { const l = a.length - 1; if (l >= 0 && countWords(a[l]) + countWords(p) <= max) a[l] = `${a[l]} ${p}`; else a.push(p); return a; }, []);
-  const by = (t: string, re: RegExp) => t.split(re).filter(Boolean);
-  return pack(by(text, /(?<=[।!?.…]["”’']?)\s+/u).flatMap((s) => (countWords(s) <= max ? [s] : pack(by(s, /(?<=[,;:،—–])\s+/u).flatMap((c) => (countWords(c) <= max ? [c] : pack(c.split(/\s+/))))))));
+  const by = (t: string, re: RegExp) => t.split(re).filter(Boolean); /* ("Mrs." and "Dr." end no sentence) */ const whole = (l: string[]) => l.reduce<string[]>((o, x) => (o.length && TITLE_DOT.test(o[o.length - 1]) ? [...o.slice(0, -1), `${o[o.length - 1]} ${x}`] : [...o, x]), []);
+  return pack(whole(by(text, /(?<=[।!?.…]["”’']?)\s+/u)).flatMap((s) => (countWords(s) <= max ? [s] : pack(by(s, /(?<=[,;:،—–])\s+/u).flatMap((c) => (countWords(c) <= max ? [c] : pack(c.split(/\s+/))))))));
 }
 
 export type ScriptFit = {

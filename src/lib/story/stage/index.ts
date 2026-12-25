@@ -5,6 +5,7 @@ import { nowOf } from "../play";
 import { clockOf } from "../recut";
 import type { Rec, Rung, Told } from "../types";
 import { gapIn, groupOf, Scene, type Memory } from "./scene";
+import { motionEnd } from "./motion";
 import { homes, isMob, teamOf } from "./spots";
 import { isBoat, terrainOf } from "./world";
 
@@ -24,7 +25,7 @@ export function compile(told: Told, t: SceneTimeline, o: Order): Compiled {
   const { rec } = o, C = clockOf(t, rec), { of } = setsOf(told, rec, t), rungs: Record<number, Rung> = {}, notes: string[] = [], shots: Shot[] = [], places = new Map<string, Memory>();
   t.scenes.forEach((_, i) => {
     const place = o.sets[of[i]]?.place ?? rec.places[0].id, had = places.get(place) ?? fresh(told, rec, place, of[i]), keep = (m: Memory): Memory => ({ ...m, men: new Map([...m.men].map(([w, x]) => [w, { ...x }])), seats: new Map(m.seats), cars: new Map(m.cars), crew: new Map([...m.crew].map(([k, v]) => [k, [...v]])), side: new Map(m.side), seen: new Set(m.seen) });
-    const go = (low: boolean) => { const mem = keep(had), one = new Scene(told, t, o, C, i, of[i], place, mem, low), shot = one.make(); places.set(place, mem); Object.assign(rungs, one.rungs); notes.push(...one.notes); return shot; };
+    const go = (low: boolean) => { const mem = keep(had), one = new Scene(told, t, o, C, i, of[i], place, mem, low), shot = motionEnd(one, one.make()); places.set(place, mem); Object.assign(rungs, one.rungs); notes.push(...one.notes); return shot; };
     const low = !!o.low?.has(i); try { shots.push(go(low)); } catch (e) { notes.push(`scene ${i + 1}: staged as it ends (${e instanceof Error ? e.message : e})`); try { shots.push(go(true)); } catch { shots.push({ set: of[i], cam: [{ t: 0, size: "wide" }], actors: {}, say: t.scenes[i].narrated ? null : t.scenes[i].speaker } as Shot); } }
   });
   return { staging: { ...(t.staging as Staging), shots }, rungs, notes };

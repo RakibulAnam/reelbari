@@ -1,4 +1,6 @@
 import { ThingSchema, type SceneTimeline, type Screen, type Thing } from "../../remotion/schema";
+import { putOnGear } from "./gear";
+import { readLedger } from "./ledger";
 import { realWeather } from "./ledger";
 import { insideSaid } from "./ledger-stage";
 import { layoutSet, type SetPlan } from "../../remotion/stage/catalog";
@@ -319,7 +321,9 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       // (the hour of a story is told: freshness may choose colours, never the time of day)
       const planOf = (i: number) => plans1[i] as { light?: (typeof plans1)[number]["light"]; recipe?: object } | undefined; /* (a carrier's own set stands behind the planned ones and has no plan) */
       const lit = { ...fresh.staging, sets: fresh.staging.sets.map((s, i) => ({ ...s, ...(planOf(i) ? { light: planOf(i)!.light } : {}), ...(planOf(i)?.recipe ? { recipe: planOf(i)!.recipe } : {}) })) } as Staging;
-      const shot = filmStory(story.told, { ...done.timeline, staging: lit, brief: sheet } as SceneTimeline, order, { recent: fresh.recent, seed: kit.seedN });
+      // (what the place asks people to wear, a mask under the sea, a suit on the moon: the ledger knows it, the record seldom says it)
+      const geared = ((x: SceneTimeline): Staging => { try { return putOnGear(lit, x, readLedger(x)); } catch { return lit; } })({ ...done.timeline, staging: lit } as SceneTimeline);
+      const shot = filmStory(story.told, { ...done.timeline, staging: geared, brief: sheet } as SceneTimeline, order, { recent: fresh.recent, seed: kit.seedN });
       if (shot.planned && shot.used && fresh.keep) await Promise.resolve(fresh.keep(shot.timeline.staging as Staging, shot.used)).catch((e) => console.warn(`[studio] not remembered: ${e instanceof Error ? e.message : e}`));
       const seconds = (Date.now() - start) / 1000, ai = Object.values(sources).some((s) => s === "ai" || s === "retry"), degraded = !!call && !ai;
       if (times.length) console.info(`[studio] who worked when (s): ${times.join(", ")}`);

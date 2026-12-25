@@ -1,4 +1,5 @@
 import type { SceneTimeline } from "../../../remotion/schema";
+import { gameDraws } from "../stage/contest";
 import type { Layout } from "../../../remotion/stage/catalog";
 import type { ActorKey, Shot, Staging } from "../../../remotion/stage/types";
 import type { WorldSupport } from "../../../remotion/world/types";
@@ -124,7 +125,7 @@ const thing: Answer = function thingAgain(e, f) {
   return put(e, i, { actors, lays: [...(now.lays ?? []).filter((l) => pieceId(l.thing) !== id), ...(src.lays ?? []).filter((l) => pieceId(l.thing) === id)].sort((a, b) => a.t - b.t) });
 };
 const intoHand: Answer = function intoTheHand(e, f) {
-  const i = f.scene!, s = e.st.shots[i], id = e.t.things?.find((x) => pieceId(x.id) === pieceId(f.thing ?? ""))?.id, span = e.ctx.told.holds.filter((h) => h.v.thing === f.thing && /^hands?$/.test(h.v.at)).find((h) => { const a = e.C.at(h.a), b = e.C.at(h.b); return e.start[a.scene] + a.u * e.C.sec(a.scene) <= f.t + 0.1 && e.start[b.scene] + b.u * e.C.sec(b.scene) >= f.t - 0.1; }); if (!id) return false; const u = Math.max(0, (f.t - e.start[i] - 0.9) / e.C.sec(i)), actors: Record<string, ActorKey[]> = { ...s.actors };
+  const i = f.scene!, s = e.st.shots[i], id = e.t.things?.find((x) => pieceId(x.id) === pieceId(f.thing ?? ""))?.id, span = e.ctx.told.holds.filter((h) => h.v.thing === f.thing && /^hands?$/.test(h.v.at)).find((h) => { const a = e.C.at(h.a), b = e.C.at(h.b); return e.start[a.scene] + a.u * e.C.sec(a.scene) <= f.t + 0.1 && e.start[b.scene] + b.u * e.C.sec(b.scene) >= f.t - 0.1; }); if (!id || gameDraws(s, id)) return false; const u = Math.max(0, (f.t - e.start[i] - 0.9) / e.C.sec(i)), actors: Record<string, ActorKey[]> = { ...s.actors };
   const set = (w: string, hold: string | null) => { const l = actors[w]; if (!l) return; const t = r4(u); actors[w] = [...l.map((k) => (k.t > t + 1e-4 && k.hold !== undefined && (hold || k.hold === id) ? (({ hold: _h, ...r }) => { void _h; return r as ActorKey; })(k) : k)).filter((k) => Math.abs(k.t - t) > 1e-4), { ...(l.find((k) => Math.abs(k.t - t) < 1e-4) ?? {}), t, hold } as ActorKey].sort((a, b) => a.t - b.t); };
   if (span) { set(f.who[0], id); return put(e, i, { actors, lays: (s.lays ?? []).filter((l) => l.thing !== id) }); }
   const lie = e.ctx.told.lies[f.thing ?? ""]?.at(-1)?.v, L = e.ctx.layouts[s.set ?? 0], p = lie && L?.placed.find((q) => q.id === pieceId(lie.of)), me = bodyAt(e, f, f.who[0]); set(f.who[0], null); return put(e, i, { actors, lays: [...(s.lays ?? []).filter((l) => l.thing !== id), { t: r4(u), thing: id, at: p ? p.id : `@${px((me?.at[0] ?? 0) + 0.34)},${ROW}` }] });

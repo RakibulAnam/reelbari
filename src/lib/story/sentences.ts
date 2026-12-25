@@ -8,6 +8,9 @@ import type { Sentence } from "./types";
  */
 const N = (s: string) => s.normalize("NFC");
 const HEAD = new RegExp(N("^(?:#+\\s*)?(?:SCENE|দৃশ্য|সিন)\\s*[\\d০-৯]*\\s*[:：.\\-–]?\\s*(.*)$"), "i"), LINE = /^\**((?:Mrs\.|Mr\.|Dr\.|Ms\.)?[^:：.!?।"“]{1,28}?)\**\s*[:：]\**\s*(.+)$/, TELLER = new RegExp(N("^(?:narrator|narration|voice ?-?over|v\\.?o\\.?|বর্ণনাকারী|বর্ণনা|কথক)$"), "i");
+const LATIN: Record<string, string> = Object.fromEntries("ক খ গ ঘ ঙ চ ছ জ ঝ ট ঠ ড ঢ ণ ত থ দ ধ ন প ফ ব ভ ম য র ল শ ষ স হ ং ৎ".split(" ").map((c, i) => [c, "k k g g n s s j j t t d d n t t d d n p p b b m j r l s s s h n t".split(" ")[i]]));
+/** a name by its consonants, in whichever letters it is written: "গুল্টু" and "gultu" are the same person */
+export const soundOf = (name: string): string => (/[\u0980-\u09ff]/.test(name) ? [...name.normalize("NFD")].map((c) => LATIN[c] ?? "").join("") : name.toLowerCase().replace(/ph/g, "p").replace(/bh|v|w(?=[aeiou])/g, "b").replace(/ch|c(?=[eih])/g, "s").replace(/([kgtdsj])h/g, "$1").replace(/z/g, "j").replace(/[cq]/g, "k").replace(/f/g, "p").replace(/[^bdghjklmnprst]/g, "")).replace(/(.)\1+/g, "$1");
 export const wordsOf = (s: string): string[] => N(s).split(/\s+/).filter(Boolean);
 const bare = (w: string) => N(w).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
 /** at every full stop; "Mrs.", "3.5", "a.m." and "J. K." are none */
