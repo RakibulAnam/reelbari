@@ -10,14 +10,15 @@ import { Card } from "./doodle/crowd";
 import { Actor } from "./doodle/people";
 import { nightRoom } from "./doodle/night";
 import { weather } from "./doodle/weather";
-import { glow, spill } from "./doodle/things";
+import { glow, ownThing, spill } from "./doodle/things";
 import { roadItem } from "./doodle/road";
 import { join } from "./doodle/joins";
 import { over } from "./doodle/over";
 import { pageOf } from "./doodle/page";
 import { readOwn } from "./doodle/plan";
+import { Marks } from "./doodle/marks";
 import { matter } from "./doodle/matter";
-import { Page, defs, drawPart, place, worldPaint } from "./doodle/world";
+import { Page, deep, defs, drawPart, place, worldPaint } from "./doodle/world";
 
 /**
  * Notebook Doodle: drawn in the back of an exercise book, by somebody who draws well. Everybody is a confident ballpoint
@@ -60,12 +61,14 @@ export const doodle: ArtStyle = {
   bare: true, glow, spill,
   night: { mode: "wash", color: "#eef1fd", deep: 0, glow: 0 },
   nightRoom,
-  thing: { ink: PEN, line: 3.6, fill: "tint", outline: true, shade: false, paper: PAPER },
+  thing: { ink: PEN, line: 3.6, fill: "tint", outline: true, shade: false, paper: PAPER, ...({ own: ownThing } as object) },
   Bubble,
   caption: { color: "#ffe45c", stroke: PEN },
   weather,
+  Marks,
   draws: { medium: ["water"], surface: ["waves", "breaker"], force: ["flow", "heat", "burst"] },
   matter,
+  deep,
   page: { at: pageOf },
   readOwn,
   join,

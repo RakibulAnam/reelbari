@@ -794,7 +794,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
               {dk > 0.3 && nm.glow > 0 ? lightsIn(lights.map((l, i) => l.kind === "spot"
                 ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.9} fill={`url(#${uid}g${i})`} style={{ mixBlendMode: "screen" }} opacity={Math.min(1, nm.glow) * dk} />
                 : <path key={i} d={l.d} fill={l.color} opacity={l.strength * 0.14 * nm.glow * dk} style={{ mixBlendMode: "screen", filter: "blur(30px)" }} />)) : null}
-              {dk > 0.3 && nm.mode === "wash" && !ownRoom ? lightsIn(lights.map((l, i) => l.kind === "spot" ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.5} fill="#ffe45c" opacity={0.4 * dk} style={{ mixBlendMode: "multiply", filter: "blur(8px)" }} /> : null)) : null}
+              {dk > 0.3 && nm.mode === "wash" && !ownRoom && !/stars|space|moon|orbit/.test(p2.place?.recipe ?? "") ? lightsIn(lights.map((l, i) => l.kind === "spot" ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.5} fill="#ffe45c" opacity={0.4 * dk} style={{ mixBlendMode: "multiply", filter: "blur(8px)" }} /> : null)) : null}
             </>
           ) : <>
           {/* a composed place already colours itself for its hour and weather (place/light.ts): only a touch of the warm light, for the people */}
@@ -805,7 +805,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
             ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.9} fill={`url(#${uid}g${i})`} style={{ mixBlendMode: "screen" }} opacity={Math.min(1, nm.glow)} />
             : <path key={i} d={l.d} fill={l.color} opacity={l.strength * 0.14 * nm.glow} style={{ mixBlendMode: "screen", filter: "blur(30px)" }} />)) : null}
           {/* on paper a light is a swipe of yellow highlighter */}
-          {dark && nm.mode === "wash" && !ownRoom ? lights.map((l, i) => l.kind === "spot" ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.5} fill="#ffe45c" opacity={0.4} style={{ mixBlendMode: "multiply", filter: "blur(8px)" }} /> : null) : null}
+          {dark && nm.mode === "wash" && !ownRoom && !/stars|space|moon|orbit/.test(p2.place?.recipe ?? "") ? lights.map((l, i) => l.kind === "spot" ? <circle key={i} cx={l.x} cy={l.y} r={l.r * 0.5} fill="#ffe45c" opacity={0.4} style={{ mixBlendMode: "multiply", filter: "blur(8px)" }} /> : null) : null}
           </>}
         </g>}
         {lit?.horror ? <HorrorLight kind={lit.horror} frame={g} uid={`${uid}hl`} seed={pl.seed} x={W / 2} y={0} floorY={FLOOR + 300} /> : null}

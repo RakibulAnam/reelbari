@@ -98,7 +98,7 @@ function paving({ u }: G, kind: "brick" | "tile" | "plank" | "deck"): React.Reac
 const waves = ({ u, c, h }: G, col: string) => { const t = Math.floor(c.frame / 5) * 5; return <g>{mark(swash(-560, 560, 34, Math.min(h, 620) * 0.9, 11 + Math.floor(u.v * 99), 46), col, 50, 0.42)}<path d={[...Array(20)].map((_, i) => { const y = 20 + Math.pow((i + 1) / 21, 1.4) * (h - 40), s = 0.5 + y / 420, x = ((R(u, `w${i}`) * 1300 + t * 0.8 * s) % 1300) - 650; return `M${f1(x)} ${f1(y)}q${f1(14 * s)} ${f1(-13 * s)} ${f1(28 * s)} 0t${f1(28 * s)} 0t${f1(28 * s)} 0`; }).join("")} {...line(3.6, "#4a86cf")} /></g>; };
 const puddles = ({ u, c }: G) => (c.L.wx.wet < 0.3 ? null : <g>{[0, 1, 2].map((i) => { const x = (R(u, `qx${i}`) - 0.5) * 900, y = 150 + i * 170, s = 0.8 + i * 0.35; return <g key={i} transform={`translate(${f1(x)} ${y}) scale(${s})`}><path d="M-86 0C-80 -22 -20 -26 14 -20C60 -24 100 -8 82 8C60 26 -70 24 -86 0Z" fill={BLUE} opacity={0.7} /><path d="M-86 0C-80 -22 -20 -26 14 -20C60 -24 100 -8 82 8C60 26 -70 24 -86 0Z" {...line(3, SOFT)} /><path d="M-30 -4q14 -8 34 0M8 8q12 -6 26 0" {...line(2.6, SOFT)} /></g>; })}</g>);
 function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
-  const g: G = { u, c, h: num(u.o?.h, 760) }, sd = Math.floor(u.v * 9999);
+  if (id === "void_grid") return null; const g: G = { u, c, h: num(u.o?.h, 760) }, sd = Math.floor(u.v * 9999);
   const body = ((): React.ReactNode => {
     switch (id) {
       case "ground_grass": return <>{mark(swash(-600, 600, 30, 70, sd, 30), GREEN, 34, 0.7)}{tufts(g, 17, GREEN)}</>;
@@ -177,7 +177,8 @@ const PALE = "#eef0ee";
 /** a place's other shapes: the far ones hardly there, the near ones in full pen; a wall or a whole room stays paper */
 export function worldPaint(depth: "far" | "mid" | "near"): Paint {
   const ink = depth === "far" ? "#93a1cf" : depth === "mid" ? "#6f80bd" : THING, w = depth === "far" ? 2.2 : depth === "mid" ? 2.8 : 3.3, k = depth === "far" ? 0.25 : depth === "mid" ? 0.45 : 0.8;
-  return (tag, p, { uid }) => {
+  return (tag, p, { uid: at }) => {
+    /* the ground and the walls of a lens picture use the patterns of their stage */ const uid = at.replace(/(?:ga|ho|ma)$/, "");
     const bw = num(p.width), bh = num(p.height), hadStroke = !!p.stroke && p.stroke !== "none", rgb = parse(p.fill);
     if (tag === "text") return { ...p, fill: PEN };
     if (tag === "image") return p;
@@ -193,6 +194,8 @@ export function worldPaint(depth: "far" | "mid" | "near"): Paint {
     // whatever was only a line keeps being one
     const small = tag === "circle" ? num(p.r) < 9 : tag === "ellipse" ? num(p.rx) < 11 : tag === "rect" ? Math.min(bw, bh) < 12 : false, large = tag === "rect" ? bw * bh > 9000 : tag === "circle" ? num(p.r) > 46 : tag === "path" || tag === "polygon" ? String(p.d ?? p.points ?? "").length > 12 : false;
     if (t.dark === 2) return { ...solo, opacity: undefined, fill: depth === "far" ? PALE : small ? ink : `url(#${uid}cross)` };
+    // a slab of concrete is paper as well: its edge in pen, a few tiles here and there, never a grey board
+    if (!small && large && (/^#(?:e4e6ee|d3d9ea)$/.test(t.fill ?? "") || (!t.fill && lum(rgb) < 0.86))) return [{ ...solo, opacity: undefined, fill: PAPER }, ...(depth === "far" ? [] : [{ ...p, fill: `url(#${uid}slab)`, stroke: "none", opacity: undefined }])];
     if (!t.fill || small) return { ...solo, opacity: undefined, fill: small && t.fill ? t.fill : PAPER };
     if (t.dark && depth !== "far") return [{ ...solo, opacity: undefined, fill: mixed(t.fill, k) }, { ...p, fill: `url(#${uid}hatch)`, stroke: "none", opacity: 0.45 }];
     // the marker slips a little off a large near thing: a strip of paper is left where the light falls
@@ -222,12 +225,13 @@ function ridePaint(): Paint {
 export const defs = (uid: string) => (
   <>
     <pattern id={`${uid}hatch`} width={11} height={11} patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 5H11" stroke="#4b5ca6" strokeWidth={2} /></pattern>
+    <pattern id={`${uid}slab`} width={620} height={470} patternUnits="userSpaceOnUse"><path d="M60 70h92l-7 30h-92ZM154 70h70M38 104h60M52 108l-6 26h70M400 300h84l-6 26h-84ZM340 330h66M474 330h80M470 334l-6 24h56M250 190l18 24l-8 20l22 26M520 90l26 -22M534 98l26 -22M548 106l24 -20M120 390l26 -22M134 398l26 -22" fill="none" stroke="#a3afd6" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></pattern>
     <pattern id={`${uid}cross`} width={9} height={9} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={9} height={9} fill="#a9b4dc" /><path d="M0 4.5H9" stroke="#40519b" strokeWidth={4} /></pattern>
   </>
 );
 
 export const place: PlaceHand = {
-  page: (_plan, L, o) => (
+  page: (plan, L, o) => /star|space|moon|orbit|asteroid/.test(plan.recipe) && (o.outdoor || /void/.test(plan.recipe)) ? <>{deep("vacuum")}</> : (
     <g>
       <Page />
       {o.outdoor && L.dark > 0.55 ? <NightSky /> : null}
@@ -241,3 +245,16 @@ export const place: PlaceHand = {
   ride: ridePaint(),
 };
 
+
+/** where there is no ground and no sky. Space: he has turned to the cover, which is dark blue, and draws on it with a white pencil. Deep water: rows of waves, closer and darker the deeper they lie */
+const CHALK = "#e9eefc";
+const DARK_SIDE = (() => { let d = "", s = "", big = ""; for (let i = 0; i < 64; i++) d += `M${f1(X0 + rand(61, `a${i}`) * 1700)} ${f1(Y0 + i * 40)}q${f1(180 + rand(61, `b${i}`) * 160)} ${f1(-20 + rand(61, `c${i}`) * 30)} ${f1(420 + rand(61, `l${i}`) * 200)} -34`; for (let i = 0; i < 44; i++) s += `M${f1(rand(62, `x${i}`) * W)} ${f1(rand(62, `y${i}`) * H)}h0.1`; for (let i = 0; i < 9; i++) big += star(60 + rand(63, `x${i}`) * 960, 60 + rand(63, `y${i}`) * 1700, 8 + rand(63, `r${i}`) * 12); return { d, s, big }; })();
+const DEPTHS = (() => { let soft = "", hard = ""; for (let i = 0; i < 26; i++) { const y = 60 + i * 72, n = 1 + (i % 3); for (let j = 0; j < n; j++) { const x = rand(71, `x${i}${j}`) * 1000 - 40, w = `M${f1(x)} ${y}q24 -20 48 0t48 0t48 0t48 0`; if (i > 13 && j % 2 === 0) hard += w; else soft += w; } } return { soft, hard }; })();
+export function deep(kind: string): React.ReactNode | null {
+  if (kind === "vacuum") return <g><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill="#3a4b98" /><path d={DARK_SIDE.d} {...line(9, "#33438c")} /><path d={DARK_SIDE.s} {...line(7, CHALK)} /><path d={DARK_SIDE.big} {...line(3.4, "#ffe27a")} />
+    {/* the earth, small and far away, and a world with a ring */}
+    <g transform="translate(850 1610)"><circle r={120} fill="#4a7fcb" stroke={CHALK} strokeWidth={5} /><path d="M-96 -44Q-60 -96 -18 -84Q8 -60 -28 -34Q-40 0 -78 -4ZM10 -14Q60 -40 92 -20Q84 40 40 62Q12 40 10 -14Z" fill="#84cd93" stroke={CHALK} strokeWidth={3.4} strokeLinejoin="round" /><path d="M-70 60q50 26 90 14M-20 -104q50 0 80 30" {...line(5, CHALK)} /></g>
+    <g transform="translate(180 330) rotate(-16)"><circle r={46} fill="#e9a35c" stroke={CHALK} strokeWidth={4.4} /><path d="M-44 -6C-108 16 -96 40 -20 26C60 14 116 -18 92 -30Q80 -34 44 -18" {...line(4.4, CHALK)} /><path d="M-30 -20h34M-12 8h38" {...line(3, CHALK)} /></g></g>;
+  if (kind === "water") return <g><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill="#cfe4f8" /><rect x={X0} y={760} width={X1 - X0} height={Y1 - 760} fill="#a9cdf0" opacity={0.55} /><rect x={X0} y={1400} width={X1 - X0} height={Y1 - 1400} fill="#86aede" opacity={0.5} /><path d={DEPTHS.soft} {...line(3.4, "#7ea6e6")} /><path d={DEPTHS.hard} {...line(4.4, "#4a78c8")} /></g>;
+  return null;
+}

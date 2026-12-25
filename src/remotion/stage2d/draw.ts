@@ -19,6 +19,8 @@ export type Medium = {
   shade: boolean;
   /** the page / paper colour */
   paper: string;
+  /** a thing the style draws itself, on the 100 x 100 canvas, looking right; null: its shapes, as designed */
+  own?: (thing: Thing, f: number) => import("react").ReactNode | null;
   /** a style whose material is not paint (thread) redraws the finished parts itself (thing.tsx); `k`: stage px to a canvas unit */
   sew?: (drawing: unknown, k: number) => unknown;
 };

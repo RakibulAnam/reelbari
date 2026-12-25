@@ -135,7 +135,7 @@ export const ThingView: React.FC<{ thing: Thing; medium: Medium; px: number; f: 
       {shadow ? <ellipse cx={((b.x0 + b.x1) / 2 - 50) * k * facing} cy={0} rx={Math.max(px * 0.12, ((b.x1 - b.x0) / 2) * k * (grounded ? 1.02 : 0.7))} ry={Math.max(4, Math.min(22, px * 0.035))} fill="#000" opacity={lifted || !grounded ? 0.09 : 0.17} /> : null}
       <g transform={`scale(${k * facing} ${k}) translate(-50 -100)`} style={thing.glow ? { filter: `drop-shadow(0 0 ${Math.round(12 / k)}px ${thing.glow})` } : undefined} opacity={op}>
         <g transform={`translate(${m.dx} ${m.dy}) rotate(${m.rot} ${pivot}) ${"s" in m && m.s ? `translate(50 100) scale(${m.s}) translate(-50 -100)` : ""}`}>
-          <ThingParts thing={thing} medium={medium} f={f} talk={talk} dim={dim} px={px} />
+          {medium.own?.(thing, f) ?? <ThingParts thing={thing} medium={medium} f={f} talk={talk} dim={dim} px={px} />}
         </g>
       </g>
     </g>

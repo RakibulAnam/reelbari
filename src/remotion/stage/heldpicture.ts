@@ -30,7 +30,7 @@ const LAYER: Record<string, (o: Own, dur: number, hold: number) => [number, numb
   lightShadow: (o, n) => (o.moves ?? []).filter((m) => m.d * n <= 12).map((m) => [m.t * n, (m.t + m.d) * n + 1]),
   halftoneComic: (o, n, hold) => (hold > 2 ? [] : o.pages ?? []).flatMap((p) => ((p.panels?.length ?? 0) > 1 ? p.panels! : [])).map((p) => [p.t * n, p.t * n + 7]),
   clay: (o, n) => (o.table ?? []).filter((m) => m.rush || Math.abs(m.deg ?? 0) / Math.max(1, m.d * n) > 0.8).map((m) => [m.t * n, (m.t + m.d) * n + 1]),
-  notebookDoodle: (o, n) => (o.pics ?? []).flatMap((p, i, all): [number, number][] => [...(i && p.go && all[i - 1].go && String(p.go) !== String(all[i - 1].go) ? [[p.t * n, p.t * n + 9] as [number, number]] : []), ...(p.notes ?? []).map((q): [number, number] => [q.t * n, q.t * n + 7])]),
+  notebookDoodle: (o, n, hold) => (hold > 2 ? [] : o.pics ?? []).flatMap((p, i, all): [number, number][] => [...(i && p.go && all[i - 1].go && String(p.go) !== String(all[i - 1].go) ? [[p.t * n, p.t * n + 9] as [number, number]] : []), ...(p.notes ?? []).map((q): [number, number] => [q.t * n, q.t * n + 7])]),
 };
 function layerIn(t: SceneTimeline, index: number, dur: number, hold: number): [number, number][] {
   try {

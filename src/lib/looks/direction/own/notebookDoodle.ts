@@ -9,7 +9,7 @@ import { close, during, has, hasThing, hook, mid, only, people, plainTalk, style
  *
  *   { page: 2, turned: true, pics: [{ t: 0, d: 0.4, id: "rule-road", eye: "level", lay: "road", go: [0, 0], rules: { n: [7, 13, 19], does: "road" }, put: [...], notes: [{ t: 0.2, kind: "arrow", to: "tom"}] }] }
  */
-export type Note = { t: number; kind: "arrow" | "ring" | "cross" | "measure" | "underline" | "tick" | "vs"; to?: string; /** metres, for a measure, one correction after the other */ m?: number[] };
+export type Note = { t: number; kind: "arrow" | "ring" | "cross" | "measure" | "underline" | "tick" | "vs" | "xray"; to?: string; /** metres, for a measure, one correction after the other */ m?: number[] };
 export type PagePic = FlatPic & {
   lay: "rule" | "road" | "map" | "stand" | "bigsmall" | "again" | "house" | "margin" | "navy" | "whole" | "bare" | "scribble";
   /** where on the page this is drawn, in px from where the scene began: the page slides there */ go: [number, number];
@@ -19,13 +19,23 @@ export type Trail = { /** which page of the notebook, and whether it was just tu
 
 export const ruleY = (n: number): number => 130 + 62 * n;
 const L = 130, R = 990, FOOT = ruleY(21);
+/** the red pen points only at who the line itself names */
+const named = (s: Sc, who?: string): boolean => { const n = String((s.c.t.characters ?? []).find((c) => c.id === who)?.name ?? "").trim().split(/\s+/).filter((w) => w.length > 1), l = s.f.line.toLowerCase(); return n.some((w) => l.includes(w.toLowerCase())); };
+const BLOWS = /\b(?:punch|hook|jab|uppercut|kick|struck|hits?\b|smack|slapp|knocked|whack|bump|bang(?:s|ed)\b)|ঘুষি|লাথি|ঠুক|চড়|থাপ্পড়/i;
+/** who takes a blow in this picture, and when: a hit on the record, or a line that tells one and somebody who starts at it */
+function blowIn(s: Sc, p: Pic): { t: number; who: string } | null {
+  const inside = (t: number) => t >= p.t && t < p.t + p.d, at = (t: number) => Math.round(t * 1000) / 1000, a = (s.f.shot.actions ?? []).find((x) => x.kind === "hit" && x.to && x.result !== "miss" && s.f.here.includes(x.to) && inside(x.t)); if (a) return { t: at(a.t), who: a.to! };
+  if (!BLOWS.test(s.f.line)) return null; for (const who of p.v.frame) { const k = (s.f.shot.actors?.[who] ?? []).find((q) => q.t > 0 && inside(q.t) && q.mood === "shock"); if (k) return { t: at(k.t), who }; } return null;
+}
 /** the red pen: at most two notes in a picture, none where it hurts */
 function notesOf(s: Sc, p: Pic, lay: PagePic["lay"]): Note[] | undefined {
   if (s.grave && !(s.is === "flood")) return undefined; const who = p.v.frame[0], at = Math.round((p.t + p.d * 0.45) * 1000) / 1000, out: Note[] = [];
   // (in a real flood he measures nothing he does not know)
   if (lay === "stand" && !(p.n && s.stage === "before")) out.push({ t: at, kind: "measure", ...(s.real ? {} : { m: s.stage === "before" ? [5] : [5, 12, 30] }) }); if (s.grave) return out.length ? out : undefined;
-  if (lay === "bigsmall") return undefined; else if (lay === "map" && who) out.push({ t: at, kind: "cross", to: who }); else if (s.is === "fight" && p.v.frame.length > 1) out.push({ t: p.t, kind: "vs" }, { t: at, kind: "tick" });
-  else if (p.v.by === "note" && who) out.push({ t: at, kind: "arrow", to: who }); else if (lay === "again" && p.m?.thing) out.push({ t: at, kind: "ring", to: p.m.thing }); else if (p.m?.joke && who) out.push({ t: at, kind: "arrow", to: who });
+  // a blow that lands on somebody: for a moment he draws their bones
+  const blow = blowIn(s, p); if (blow) return [{ t: blow.t, kind: "xray", to: blow.who }];
+  if (lay === "bigsmall") return undefined; else if (lay === "map" && who && named(s, who)) out.push({ t: at, kind: "cross", to: who }); else if (s.is === "fight" && p.v.frame.length > 1) out.push({ t: p.t, kind: "vs" });
+  else if (p.v.by === "note" && who && named(s, who)) out.push({ t: at, kind: "arrow", to: who }); else if (lay === "again" && p.m?.thing) out.push({ t: at, kind: "ring", to: p.m.thing }); else if (p.m?.joke && who && named(s, who)) out.push({ t: at, kind: "arrow", to: who });
   return out.length ? out : undefined;
 }
 function picture(s: Sc, p: Pic, i: number): PagePic {
