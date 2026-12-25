@@ -111,7 +111,9 @@ export class Scene {
     vehicles(this, deeds); contestOf(this, deeds);
     for (const { s, e, d } of line) { if (e) this.move(e.who, e.is, Math.max(0.05, s), on(), e.deed); else if (d) { const w = this.C.word(d.at); this.cues.push({ t: this.T(s), ...(w ?? {}), s: d.at.s, deed: d.n }); const low = this.low || !!this.o.lowDeeds?.has(d.n); this.rungs[d.n] = low ? "d" : "c"; if (!low) for (const who of this.who(d.who)) try { this.act(who, d, s); } catch (e) { /* (a broken row costs its own deed: what is true after it is staged all the same) */ this.rungs[d.n] = "d"; this.notes.push(`${who} ${d.do}: ${e instanceof Error ? e.message : e}`); } else if (d.do === "laugh" || d.do === "cry") for (const who of this.who(d.who)) this.key(who, s, { pose: this.pose(who, d.do) }); } }
     for (const who of Object.keys(this.keys)) for (const f of told.feel[groupOf(who, rec)] ?? []) { const s = this.at(f.a); if (s > 0.02 && s < this.sec) this.key(who, s, { mood: MOOD[f.v] }); }
-    this.things(); handsEnd(this, say); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; return { ...full, ...contestEnd(this, full) };
+    this.things(); handsEnd(this, say); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
+    // (the field brings its own goal: the one the story names does not lie about on the floor as well)
+    const goals = new Set((end.world?.arena?.uprights ?? []).map((u) => u.what as string)); return goals.size && end.lays?.length ? { ...end, lays: end.lays.filter((l) => !l.thing.split(/[-_ ]/).some((w) => goals.has(w))) } : end;
   }
 
   // ───────────── deeds (STORY 5.4) ─────────────

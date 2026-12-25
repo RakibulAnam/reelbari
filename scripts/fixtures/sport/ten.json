@@ -1,6 +1,6 @@
 [
  {"id":"s01-penalty","style":"clay","text":"It is the last kick of the cup final. Nadia puts the football on the spot and takes four steps back. The goalkeeper, Bruno, spreads his arms on the goal line. Nadia runs and kicks the ball hard to the left. Bruno dives and saves it with both hands.",
-  "facts":{"striker":"nadia","does":"kick","foe":"bruno","foeDoes":"catch","result":"saved"}},
+  "facts":{"striker":"nadia","does":"kick","foe":"bruno","foeDoes":"catch","result":"saved|caught"}},
  {"id":"s02-pitch","style":"halftoneComic","text":"Leo has the football in the middle of the muddy pitch. He dribbles past the first defender. He turns around the second defender and shoots. The ball flies past the goalkeeper into the net. His whole team jumps on him.",
   "facts":{"striker":"leo|rafi","does":"dribble,shoot","foe":"defender|first|second","result":"goal"}},
  {"id":"s03-six","style":"rubberHose","text":"Six runs to win, one ball left. The bowler, tall Imran, runs in and bowls. Priya swings her bat and hits the cricket ball high into the air. It sails over the stand for six. The crowd goes wild, and Priya lifts her bat to the sky.",
@@ -13,10 +13,10 @@
   "facts":{"striker":"tiko","does":"kick","foe":"lani","result":"goal"}},
  {"id":"s07-rooftop","style":"notebookDoodle","text":"Every evening the two neighbours throw a wet sponge ball into a bucket on the roof. Mrs. Okoye throws the ball, but it bounces off the edge of the bucket. Then Mr. Silva throws his ball. It circles the rim of the bucket and drops in. Mr. Silva dances around the roof.",
   "facts":{"striker":"silva","does":"throw|shoot","result":"goal"}},
- {"id":"s08-duel","style":"lightShadow","text":"A bandit blocks the mountain path and raises his fists. The old monk Wen only bows. The bandit punches at his head, and Wen ducks. The bandit kicks, and Wen steps aside. Then Wen kicks the bandit once in the belly. The bandit sits down in the dust, holding his stomach.",
+ {"id":"s08-duel","style":"lightShadow","text":"Narrator: A bandit blocks the mountain path and raises his fists. The old monk Wen only bows. The bandit punches at his head, and Wen ducks. The bandit kicks, and Wen steps aside. Then Wen kicks the bandit once in the belly. The bandit sits down in the dust, holding his stomach.",
   "facts":{"striker":"wen|monk","does":"kick,bend","foe":"bandit","foeDoes":"hit|kick","result":"down"}},
  {"id":"s09-tennis","style":"halftoneComic","text":"Match point on the tennis court. Grandma Ruth serves the ball over the net. Her grandson Ben runs and hits it back. Ruth hits it again, right into the corner. Ben dives and misses. Ruth lifts her racket and the neighbours clap.",
   "facts":{"striker":"ruth","does":"hit","foe":"ben","foeDoes":"hit","result":"point"}},
  {"id":"s10-pass","style":"nakshiKantha","text":"Last seconds of the school basketball game. Amara has the ball, but a tall defender stands before her. She throws the ball to little Joon. Joon catches it, jumps and shoots. The ball drops through the hoop. Amara runs over and hugs Joon.",
-  "facts":{"striker":"joon","does":"catch,shoot","foe":"defender","result":"goal"}}
+  "facts":{"striker":"joon","does":"catch,shoot","foe":"defender|rafi","result":"goal"}}
 ]

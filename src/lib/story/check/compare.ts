@@ -27,6 +27,8 @@ export function stirs(sh: Shot | undefined, sec: number, looks: readonly Look[])
   for (const l of looks) if (l.bodies.some((b) => b.moving && b.inside > 0.3)) out.push(l.t); return out.sort((a, b) => a - b);
 }
 
+/** what a place of the record has by itself, so that nobody has to tell of it */
+const OF_PLACE = { flood: /water|sea|river|lake|pond|pool|boat|beach|flood|canal|harbou?r/, rain: /rain|storm|monsoon|wet|shower/, snow: /snow|winter|ice|mountain/, fire: /fire|stove|burn|kitchen|candle|forge|flame/ } as const;
 /** What the picture shows against what the record says (STORY 7, C1 to C14). Pure; it never throws. `filmed`: there is a camera, so C1, C10 and C14 can be asked. */
 export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, filmed = true): Fault[] {
   const C = clockOf(t, rec), start: number[] = []; t.scenes.reduce((a, _, i) => { start[i] = a; return a + C.sec(i); }, 0);
@@ -39,9 +41,11 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
   // ── C2, C3, C5, C12: how and where everybody is
   for (const c of rec.cast) {
     if (isMob(c.id, rec)) continue;
+    // (whoever leaves has a while to get out; after that they are in no picture of the place, scene by scene)
+    for (const who of teamOf(c.id, rec) ?? [c.id]) for (const { a, b, v } of told.is[c.id] ?? []) { if (v.pose !== "gone") continue; const s0 = when(a), s1 = when(b); for (const [scene, all] of inScene) { const l = all.filter((x) => x.t > s0 + (s0 > 0.1 ? 1.6 : 0) && x.t < s1 - 0.4), there = l.filter((x) => { const q = find(x, who); return !!q && q.inside > 0.3 && !q.moving; }); if (there.length > 1 && there.length > l.length * 0.6) out.push({ code: "C12", t: there[0].t, who: [who], why: `${who} is gone and still in the picture`, scene, s: C.from(scene).s }); } }
     for (const who of teamOf(c.id, rec) ?? [c.id]) for (const { a, b, v } of told.is[c.id] ?? []) {
       const s0 = when(a), s1 = when(b); if (s1 - s0 < 0.9 || v.pose === "fly") continue; const scene = C.at(a).scene, from = nowOf(told.is[c.id], { ...a, k: a.k - 0.01 }), l = lookAt(Math.min(s0 + /* (out from under something first, then up) */ (from?.rel === "under" ? 2.2 : 0.8), s1 - 0.1), scene), body = find(l, who); if (!l || l.t > s1) continue;
-      if (v.pose === "gone") { if (body && body.inside > 0.3 && l.t > s0 + 1.6) out.push({ code: "C12", t: l.t, who: [who], why: `${who} is gone and still in the picture`, scene, s: a.s }); continue; }
+      if (v.pose === "gone") continue;
       const settled = (inScene.get(scene) ?? []).filter((x) => x.t >= l.t && x.t <= Math.min(Math.max(l.t + 0.01, s0 + (from?.pose === "hang" ? 2.5 : 1.9)), s1 - 0.05)).flatMap((x) => find(x, who) ?? []); if (body && ![body, ...settled].some((x) => LIKE[v.pose]?.test(x.pose))) out.push({ code: s0 > 0.1 && /hang|crawl|lie|ride/.test(body.pose) ? "C5" : "C2", t: l.t, who: [who], why: `${who} should ${v.pose}, the picture has ${body.pose}`, scene, s: a.s });
       if (!body && !seen.looks.some((x) => x.t >= s0 && x.t <= s1 && find(x, who))) out.push({ code: "C3", t: l.t, who: [who], why: `${who} should ${v.pose} here and is never seen`, scene, s: a.s });
     }
@@ -53,7 +57,7 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
     if (d.key && filmed && near.length && !near.some((x) => { const b = find(x, who); return (b?.inside ?? 0) >= BODY && (b?.clear ?? 1) >= 0.45; })) { const b = near.map((x) => find(x, who)).find(Boolean); out.push({ code: "C1", t: s, ...base, why: `${who} ${d.do}: ${b && b.inside >= BODY ? `behind ${b.behind} when it happens` : "not in the picture when it happens"}` }); }
     if (HANDS.has(d.do) && d.to && oneOf(d.to) !== who) {
       const to = pieceId(oneOf(d.to) ?? d.to), touch = (inScene.get(scene) ?? []).filter((x) => x.t > s - 0.6 && x.t < s + 1.6).flatMap((x) => { const b = find(x, who); return b?.touches && pieceId(b.touches) === to && b.gap !== undefined ? [b.gap] : []; });
-      if (touch.length && Math.min(...touch) > NEAR) out.push({ code: "C4", t: s, ...base, why: `${who} ${d.do} ${d.to}: the hand stays ${Math.round(Math.min(...touch) * 100)} cm away` });
+      if (touch.length && Math.min(...touch) > NEAR) out.push({ code: "C4", t: s, ...base, who: [who, ...(oneOf(d.to) ? [oneOf(d.to)!] : [])], why: `${who} ${d.do} ${d.to}: the hand stays ${Math.round(Math.min(...touch) * 100)} cm away` });
     }
     const kind = ONCE[d.do]; if (kind) counted.set(`${scene}|${who}|${kind}`, (counted.get(`${scene}|${who}|${kind}`) ?? 0) + 1);
   }
@@ -77,7 +81,7 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
     if (!/^(?:rain|storm|fog|snow|flood|fire|smoke|dark)$/.test(v.what)) continue; const s0 = when(a), s1 = when(b); if (s1 - s0 < 1.2) continue;
     for (let i = sceneOf(s0); i <= sceneOf(s1 - 0.05); i++) { if (v.place && places(i) !== v.place) continue; const l = (inScene.get(i) ?? []).filter((x) => x.t >= s0 + 0.8 && x.t <= s1 - 0.1); if (l.length > 1 && !l.some((x) => x.world.includes(v.what))) out.push({ code: "C7", t: l[0].t, who: [], why: `${v.what} is told and is not there`, scene: i, s: a.s, what: v.what }); }
   }
-  for (const [i, l] of inScene) for (const what of ["flood", "fire", "rain", "snow"] as const) { const n = l.filter((x) => x.world.includes(what)); if (n.length < l.length * 0.6 || !n.length) continue; if (!told.world.some((w) => (w.v.what === what || what === "rain" && w.v.what === "storm") && when(w.a) < n.at(-1)!.t && when(w.b) > n[0].t) && !/water|sea|river|lake|pond|pool|boat|beach|rain|snow|fire|stove|burn/.test(JSON.stringify([rec.places.find((p) => p.id === places(i)), t.scenes[i].shot ?? ""])) && !told.deeds.some((d) => /^(?:swim|row)$/.test(d.do))) out.push({ code: "C7", t: n[0].t, who: [], why: `${what} is there and nobody told of it`, scene: i, what }); }
+  for (const [i, l] of inScene) for (const what of ["flood", "fire", "rain", "snow"] as const) { const n = l.filter((x) => x.world.includes(what)); if (n.length < l.length * 0.6 || !n.length) continue; if (!told.world.some((w) => (w.v.what === what || what === "rain" && w.v.what === "storm") && when(w.a) < n.at(-1)!.t && when(w.b) > n[0].t) && !OF_PLACE[what].test(JSON.stringify(rec.places.find((p) => p.id === places(i)) ?? "")) && !(what === "flood" && told.deeds.some((d) => /^(?:swim|row)$/.test(d.do)))) out.push({ code: "C7", t: n[0].t, who: [], why: `${what} is there and nobody told of it`, scene: i, what }); }
   if (!filmed) return out;
   // ── C10: whoever says a line is seen saying it
   for (const l of seen.lines) { const who = oneOf(l.who); if (!who || l.share >= LINE || nowOf(told.is[l.who], C.from(sceneOf(l.a)))?.pose === "gone" && !(told.is[l.who] ?? []).some((x) => x.v.pose !== "gone" && when(x.a) < l.b && when(x.b) > l.a)) continue; const scene = sceneOf(l.a + 0.01), b = (inScene.get(scene) ?? []).flatMap((x) => find(x, who) ?? []).find((x) => !x.face); out.push({ code: "C10", t: l.a, who: [who], why: `${who} speaks and is seen for ${Math.round(l.share * 100)} % of it${b?.behind ? ` (${b.behind} is before them)` : ""}`, scene, s: C.from(scene).s, d: l.b - l.a }); }

@@ -1,4 +1,4 @@
-import { gameAt } from "../world/arena";
+import { gameAt, tryAt } from "../world/arena";
 import { wayOf, type Ev } from "../world/onfoot";
 import type { P3 } from "../recipe/math";
 import type { WorldBlock } from "../world/types";
@@ -20,19 +20,20 @@ export function playedDeeds(w: W, sec: number): PlayedDeed[] {
       if (e.result === "spin") put("turn", foe ? { to: foe } : {}); put(ball ? "dribble" : "run", { ...(foe ? { to: foe } : {}), ...(ball ? { with: "ball" } : {}) });
     } else if (e.phase === "jump") { if (e.result !== "up") put("jump"); } else if (e.phase === "duck") put("bend"); else if (e.phase === "take") put("catch", { with: "ball" }); else if (e.phase === "rise") put("stand");
     else if (e.phase === "fall") { put("fall"); put(e.result === "sit" || e.result === "kneel" ? e.result : "lie"); }
-    else if (e.phase === "result" && e.result === "saved") put("catch", { with: "ball" });
+    else if (e.phase === "result" && /^(?:saved|caught)$/.test(e.result ?? "")) put("catch", { with: "ball" });
     else if (e.phase === "contact" || e.phase === "serve") {
       if (!arena.ball) put(e.via === "foot" ? "kick" : "hit", to ? { to } : {}); else if (e.to === "goal" || (Array.isArray(e.to) && arena.goal === "into")) { put("shoot", { to: goal, with: "ball" }); put(e.via === "foot" ? "kick" : "throw", { to: goal, with: "ball" }); } else put(e.via === "foot" ? "kick" : e.via === "bat" || e.via === "racket" ? "hit" : "throw", { with: "ball", ...(to ? { to } : {}) });
     }
   }
   return out;
 }
-export type PlayedLook = { /** the ball: in whose hands, on what or in what, metres of the place */ ball?: { at: P3; held?: string; rel: "on" | "in" | "above"; of: string }; pose: Record<string, "stand" | "sit" | "lie" | "kneel" | "fly"> };
+export type PlayedLook = { /** the ball: in whose hands, on what or in what, metres of the place */ ball?: { at: P3; held?: string; rel: "on" | "in" | "above"; of: string }; pose: Record<string, "stand" | "sit" | "lie" | "kneel" | "fly">; /** what the game itself puts into their hands: a bat, a racket (only what is really drawn) */ tools: Record<string, string> };
 /** the game at a share of the shot; null: there is none */
 export function playedLook(w: W, u: number, sec: number): PlayedLook | null {
-  const { arena } = w; if (!arena) return null; const s = u * sec, g = gameAt(w, { sec: s, dur: sec }), out: PlayedLook = { pose: {} }; if (!g) return null; const evs: Ev[] = (w.play ?? []).map((e) => ({ ...e, sec: e.t * sec, ...(e.d !== undefined ? { dur: e.d * sec } : {}) })), up = arena.uprights[0], rim = evs.find((e) => e.phase === "rim"), end = evs.find((e) => e.phase === "result" || e.phase === "after");
+  const { arena } = w; if (!arena) return null; const s = u * sec, g = gameAt(w, { sec: s, dur: sec }), out: PlayedLook = { pose: {}, tools: {} }; if (!g) return null; const evs: Ev[] = tryAt(w.play ?? [], s, sec).map((e) => ({ ...e, sec: e.t * sec, ...(e.d !== undefined ? { dur: e.d * sec } : {}) })), up = arena.uprights[0], rim = evs.find((e) => e.phase === "rim"), end = evs.find((e) => e.phase === "result" || e.phase === "after");
   for (const p of g.players) if (p.who && !p.freed) {
     const post = { id: p.who, role: p.id, at: p.at, h: 1.7 }, last = evs.filter((e) => /^(?:fall|rise)$/.test(e.phase) && castOf(w, e.who) === p.who && e.sec <= s).at(-1), way = wayOf(post, evs.filter((e) => e.phase === "jump" || e.phase === "contact").map((e) => ({ ...e, who: castOf(w, e.who) })), s);
+    if (p.tool) out.tools[p.who] = p.tool.what;
     out.pose[p.who] = last?.phase === "fall" ? (last.result === "sit" || last.result === "kneel" ? last.result : "lie") : way.up > 0.12 ? "fly" : "stand";
   }
   if (g.ball) { const who = end && s >= end.sec && /^(?:saved|caught)$/.test(end.result ?? "") ? castOf(w, end.who) : g.players.find((p) => p.id === g.ball!.held || p.who === g.ball!.held)?.who, onRim = !!rim && s >= rim.sec && (!end || s < end.sec), scored = !!end && s >= end.sec && end.result === "goal" && !!up; out.ball = { at: g.ball.at, ...(who ? { held: who } : {}), ...(onRim && up ? { rel: "on" as const, of: up.what } : scored && s < end!.sec + 1.4 ? { rel: "in" as const, of: up!.what } : { rel: g.ball.at[1] > g.ball.r + 0.15 ? ("above" as const) : ("on" as const), of: "ground floor" }) }; }

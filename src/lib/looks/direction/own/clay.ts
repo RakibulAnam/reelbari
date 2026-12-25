@@ -34,7 +34,7 @@ export const own = styleOwn({
     { id: "round-the-pitch", on: during("sport"), love: 2.5, looks: [{ yaw: 16, pitch: 20, fov: 38, share: 0.17, who: "all" }, { yaw: -20, pitch: -10, fov: 44, share: 0.34, who: "ab" }] },
     { id: "round-the-ring", on: during("fight"), love: 2.5, cells: [1, 3], step: 0.8, looks: [{ yaw: 50, share: 0.34, who: "ab" }, { yaw: -24, pitch: -10, share: 0.36, who: "ab" }, { yaw: 14, pitch: 20, share: 0.22, who: "all" }] },
     { id: "light-under-the-door", on: during("fear"), love: 1, looks: [{ yaw: 20, pitch: -8, fov: 28, share: 0.32, who: "ab" }, { yaw: -26, fov: 26, share: 0.5, who: "a" }] },
-    { id: "table-turns", on: (s, p) => plainTalk(s, p) && people(s, p) > 0, love: 0.7, looks: [{ yaw: 22, share: 0.36, who: "ab" }, { yaw: -26, share: 0.42, who: "a" }] },
+    { id: "table-turns", on: (s, p) => plainTalk(s, p) && people(s, p) > 0, love: 0.7, looks: [{ yaw: 22, share: 0.36, who: "ab", move: { kind: "arc", amount: 24 } }, { yaw: -26, share: 0.42, who: "a", move: { kind: "arc", amount: -18 } }] },
     { id: "tiny-trouble", on: (s, p) => mid(s, p) && has(p, "thing") && hasThing(s, p), love: 0.8, looks: [{ yaw: 12, pitch: -6, share: 0.34, who: "ab" }, { yaw: -10, pitch: 16, fov: 28, share: 0.26, who: "th", by: "thing" }] },
     { id: "small-wrong-thing", on: (s, p) => hook(s, p) && hasThing(s, p), love: 0.9, looks: [{ yaw: 14, pitch: 16, fov: 28, share: 0.24, who: "th", by: "thing" }, { yaw: -20, share: 0.36, who: "ab" }] },
     { id: "little-world", on: (s, p) => hook(s, p) && only(p, "hook"), love: 0.8, looks: [{ yaw: 18, pitch: 22, fov: 36, share: 0.18, who: "all" }, { yaw: -18, share: 0.36, who: "ab" }] },

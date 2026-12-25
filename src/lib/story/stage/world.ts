@@ -110,7 +110,7 @@ export function worldOf(S: Scene): WorldBlock | undefined {
 
 /** furniture that comes down in this shot: when the record says so, else in a quake whatever is tall and nobody uses */
 function fallenOf(S: Scene, quake?: number): NonNullable<Shot["down"]> {
-  const back = S.L.placed.filter((p) => p.def.row === "back"), said = S.told.deeds.filter((d) => d.do === "fall").flatMap((d) => { const id = pieceId(S.o.rec.cast.some((c) => c.id === d.who) ? d.to : d.who), p = back.find((q) => q.id === id); return p ? [{ p, s: S.at(d.at) }] : []; }), used = new Set(Object.values(S.told.is).flatMap((l) => l.map((x) => pieceId(x.v.of))));
+  const back = S.L.placed.filter((p) => p.def.row === "back"), said = S.told.deeds.filter((d) => d.do === "fall" || d.do === "other" && /\b(?:fall|fell|topple|tumble|collapse|tip|crash)/.test(d.how ?? "")).flatMap((d) => { const id = pieceId(S.o.rec.cast.some((c) => c.id === d.who) ? d.to : d.who), p = back.find((q) => q.id === id); return p ? [{ p, s: S.at(d.at) }] : []; }), used = new Set(Object.values(S.told.is).flatMap((l) => l.map((x) => pieceId(x.v.of))));
   const tall = quake === undefined || quake < 0 || said.length ? [] : back.filter((p) => p.def.tall && !used.has(p.id)).slice(0, 2).map((p, k) => ({ p, s: quake + 1 + k * 0.7 }));
   return [...said, ...tall].flatMap(({ p, s }) => (s < 0 || s > S.sec ? [] : [{ t: S.T(s), piece: p.id, to: p.x + p.w / 2 > 540 ? 1 as const : -1 as const }]));
 }

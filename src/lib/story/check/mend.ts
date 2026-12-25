@@ -99,6 +99,11 @@ const out: Answer = function outOfThePicture(e, f) {
   return true;
 };
 /** back on the ground, where they are */
+/** what they stand on is not the compiler's: its own ground again; and a flight of steps that is no piece of the place goes */
+const footing: Answer = function ownGround(e, f) {
+  const i = f.scene!, s = e.st.shots[i], had = s.world?.surfaces, own = e.ctx.src.shots[i]?.world?.surfaces, next = (JSON.stringify(own ?? []) !== JSON.stringify(had ?? []) ? own : had?.filter((q) => q.kind !== "steps" || String(q.id).startsWith("piece."))) ?? [];
+  if (!had || JSON.stringify(next) === JSON.stringify(had)) return false; const { surfaces: _s, ...w } = s.world!; void _s; return put(e, i, { world: { ...w, ...(next.length ? { surfaces: next } : {}) } as Shot["world"] });
+};
 const ground: Answer = function onTheGround(e, f) { const i = f.scene!, s = e.st.shots[i], u = (f.t - e.start[i]) / e.C.sec(i); for (const who of f.who) { const me = bodyAt(e, f, who), l = s.actors?.[who]; if (!me || !l) return false; const from = Math.max(0, ...sups(s).filter((q) => q.who === who && q.t <= u + 0.01).map((q) => q.t)), at = floorSpot(Math.max(-1.35, Math.min(1.35, me.at[0])), ROW, me.pose === "sit"); put(e, i, { actors: { ...s.actors, [who]: l.some((k) => k.at !== undefined && k.t >= from - 1e-4 && k.t <= u + 0.01) ? l.map((k) => (k.at !== undefined && k.t >= from - 1e-4 && k.t <= u + 0.01 ? { ...k, at } : k)) : [...l, { t: r4(from), at } as ActorKey].sort((a, b) => a.t - b.t) }, ...withSups(s, sups(s).filter((q) => q.who !== who || q.t < from - 1e-4 || q.t > u + 0.01)) }); } return true; };
 /** the doer goes near enough before the word, on their own side of it */
 const nearer: Answer = function stepNearer(e, f) {
@@ -150,5 +155,5 @@ const gesture: Answer = function openGesture(e, f) {
 };
 const ANSWERS: Partial<Record<Fault["code"], Answer[]>> = {
   C1: [clear, aside], C2: [again, state, lower], C3: [again, state], C4: [again, ownBody, nearer, otherHand, leans], C5: [again, state, lower], C6: [thing, intoHand], C7: [world, worldTold], C8: [again, free, seat, freeToo, past, backRow, lower],
-  C9: [again, back], C10: [clear, aside], C11: [again, ground, lower], C12: [again, out], C13: [again, order], C14: [gesture],
+  C9: [again, back], C10: [clear, aside], C11: [footing, again, ground, lower], C12: [again, out], C13: [again, order], C14: [gesture],
 };

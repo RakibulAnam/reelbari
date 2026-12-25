@@ -1,7 +1,11 @@
 import * as THREE from "three";
 import type { Hour3, Look3, Rig3, Surface } from "../look3";
 import { clayShapes } from "./shapes";
+import { film, setWet } from "./film";
+import { near } from "./near";
+import { clayRoom } from "./set";
 import { stance, tailor } from "./tailor";
+import { lampAt, POOL } from "./table";
 
 /**
  * CLAY: what it is made of. One small texture of thumb prints, dents and scratches, made once, is pressed into every
@@ -53,6 +57,11 @@ function finish(g: THREE.BufferGeometry, o: { size: number; kind: string; seed: 
 
 // ───────────── the surface ─────────────
 const boil = { value: 0 };
+/** the lamp over the table and the light of a window that is not in the picture: worked out for every point of the set and of the people */
+const LAMP = `uniform vec4 uPool;uniform vec4 uPoolK;uniform vec4 uPane;varying vec3 vWo;
+float lampAt(){vec2 q=(vWo.xz-uPool.xy)*vec2(1.,1.15);float d=length(vec3(q,max(0.,vWo.y-4.2)*1.1));return mix(1.,mix(uPoolK.y,1.,1.-smoothstep(uPool.z,uPool.z+uPool.w,d)),uPoolK.x);}
+float paneAt(){if(uPane.x<.01)return 0.;vec3 d=vec3(-.8,.42,.25);float t=(vWo.x+11.)/.8;vec2 q=vec2(vWo.z+.25*t-uPane.z,vWo.y+.42*t-uPane.w)/vec2(2.5,1.9);float s=.05+.012*t;
+vec2 a=abs(q);float in1=(1.-smoothstep(1.-s,1.+s,a.x))*(1.-smoothstep(1.-s,1.+s,a.y));vec2 b=abs(fract(q*vec2(1.,.75)+.5)-.5);return in1*smoothstep(.02,.05+s,b.x)*smoothstep(.02,.05+s,b.y);}\n`;
 const made = new Map<string, THREE.Material>();
 function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): THREE.Material {
   const key = `${kind}|${o.skinned ? 1 : 0}|${o.see ?? 1}`, had = made.get(key); if (had) return had;
@@ -62,11 +71,12 @@ function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): T
   made.set(key, m);
   if (kind === "gloss") return m;
   // a floor and a wall are rolled out, not pressed: broad soft dents at two sizes, so the pattern never shows itself
-  const flat = kind === "ground" || kind === "water", deep = flat ? 0.16 : kind === "glass" ? 0.1 : 0.155, wide = flat ? 0.34 : 0.36;
+  const flat = kind === "ground" || kind === "water", deep = kind === "water" ? 0.06 : flat ? 0.12 : kind === "glass" ? 0.06 : o.skinned ? 0.1 : 0.125, wide = flat ? 0.34 : 0.36;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uPrints = { value: printTexture() }; s.uniforms.uBoil = o.skinned ? boil : { value: 0 };
-    s.vertexShader = `attribute vec3 aPrint;varying vec3 vPr;varying vec3 vPn;\n${o.skinned ? "attribute vec3 aCol2;attribute vec3 aPat;varying vec3 vCol2;varying vec3 vPat;\n" : ""}` + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\nvPr=aPrint;vPn=normal;${o.skinned ? "vCol2=aCol2;vPat=aPat;" : ""}`);
-    s.fragmentShader = `varying vec3 vPr;varying vec3 vPn;uniform sampler2D uPrints;uniform float uBoil;\n${o.skinned ? "varying vec3 vCol2;varying vec3 vPat;\n" : ""}` + s.fragmentShader
+    s.uniforms.uPrints = { value: printTexture() }; s.uniforms.uBoil = o.skinned ? boil : { value: 0 }; Object.assign(s.uniforms, POOL);
+    s.vertexShader = `attribute vec3 aPrint;varying vec3 vPr;varying vec3 vPn;varying vec3 vWo;varying float vSk;\n${o.skinned ? "attribute vec3 aCol2;attribute vec3 aPat;varying vec3 vCol2;varying vec3 vPat;\n" : ""}` + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\nvPr=aPrint;vPn=normal;${o.skinned ? "vCol2=aCol2;vPat=aPat;" : ""}
+      vSk=0.;${o.skinned ? "{float bl=color.b<.0031308?color.b*12.92:1.055*pow(color.b,1./2.4)-.055;vSk=1.-step(.5,mod(floor(bl*255.+.5),2.));}" : ""}`).replace("#include <project_vertex>", "#include <project_vertex>\nvWo=(modelMatrix*vec4(transformed,1.)).xyz;");
+    s.fragmentShader = `varying vec3 vPr;varying vec3 vPn;varying float vSk;uniform sampler2D uPrints;uniform float uBoil;\n${LAMP}${o.skinned ? "varying vec3 vCol2;varying vec3 vPat;\n" : ""}` + s.fragmentShader
       .replace("#include <color_fragment>", `#include <color_fragment>
         ${o.skinned ? `if(vPat.z>.5){float k=0.;vec2 q=vPat.xy;
           if(vPat.z<1.5)k=smoothstep(-.12,.12,sin(q.y*6.2832)-.15);
@@ -79,10 +89,14 @@ function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): T
           diffuseColor.rgb=mix(diffuseColor.rgb,vCol2,k);}` : ""}
         vec3 pw=pow(abs(normalize(vPn)),vec3(4.));pw/=pw.x+pw.y+pw.z;vec3 pq=vPr*${wide.toFixed(3)}+uBoil;
         float pH=${flat ? "(texture2D(uPrints,pq.yz).r*pw.x+texture2D(uPrints,pq.xz).r*pw.y+texture2D(uPrints,pq.xy).r*pw.z)*.42+(texture2D(uPrints,pq.yz*.23+.3).r*pw.x+texture2D(uPrints,pq.zx*.23+.3).r*pw.y+texture2D(uPrints,pq.yx*.23+.3).r*pw.z)*1.1-.26" : "texture2D(uPrints,pq.yz).g*pw.x+texture2D(uPrints,pq.xz).g*pw.y+texture2D(uPrints,pq.xy).g*pw.z"};
-        diffuseColor.rgb*=.84+.32*pH;`)
+        ${o.skinned ? `float bump=mix(${deep.toFixed(3)},.034,vSk);{vec2 wq=(pw.x>.5?vPr.zy:pw.y>.5?vPr.xz:vPr.xy)*30.;float wf=1.-smoothstep(.3,1.1,max(fwidth(wq.x),fwidth(wq.y)));pH+=sin(wq.x)*sin(wq.y)*.035*wf*(1.-vSk);}` : `float bump=${deep.toFixed(4)};`}
+        ${kind === "water" ? "{vec2 f=vWo.xz+vec2(uPoolK.w*.9,uPoolK.w*.35);float w1=sin(f.x*.9+sin(f.y*.7)*1.3),w2=sin(f.y*1.9+sin(f.x*.55+uPoolK.w)*1.7);pH+=(w1*.5+w2*.8)*.55;float cr=smoothstep(.86,.97,w2)*smoothstep(-.2,.5,w1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.93,.92),cr*.62);}" : ""}
+        diffuseColor.rgb*=mix(.84+.32*pH,.95+.1*pH,vSk);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        {vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);float hx=dFdx(pH)*${deep.toFixed(4)},hy=dFdy(pH)*${deep.toFixed(4)};
-         vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(hx*r1+hy*r2);normal=normalize(abs(dt)*normal-gr);}`);
+        {vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);float hx=dFdx(pH)*bump,hy=dFdy(pH)*bump;
+         vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(hx*r1+hy*r2);normal=normalize(abs(dt)*normal-gr);}`)
+      .replace("#include <opaque_fragment>", `{float lp=lampAt();vec3 shade=mix(vec3(.8,.84,1.12),vec3(1.),lp);outgoingLight*=lp*shade;${o.skinned ? "outgoingLight+=diffuseColor.rgb*vSk*uPoolK.z;" : "outgoingLight*=1.+uPane.x*(paneAt()-.12)*vec3(1.,.86,.62);"}}
+        #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => key;
   return m;
@@ -96,15 +110,16 @@ function light(): Rig3 {
   const c = key.shadow.camera; c.left = -10; c.right = 10; c.top = 12; c.bottom = -10; c.near = 1; c.far = 60; c.updateProjectionMatrix();
   rim.position.set(9, 9, -52); rim.target = key.target; front.position.set(2, 8, 0); front.target = key.target;
   const fire = new THREE.PointLight("#ffb257", 0, 34, 1.7); group.add(hemi, key, rim, front, key.target, fire);
+  lampAt.key = key;
   const set = (h: Hour3) => {
-    fire.intensity = 0;
+    fire.intensity = 0; lampAt.hour = h;
     const d = h.dark, sun = C("#ffe3bd").lerp(C("#ffab6a"), h.low * 0.8), from = h.indoor ? [-9, 17, -12] : [-13 - h.low * 5, 20 - h.low * 8, -14];
     key.position.set(from[0], from[1], from[2]);
     if (h.indoor) {
       // a room at night has its lamp on; with the lights out a little blue comes in
       const lamp = h.out ? 0 : 1;
-      key.color.copy(h.out ? C("#6f8dff") : C("#ffe0b4").lerp(C("#ffc98a"), d)); key.intensity = h.out ? 1.5 : 2.7 - d * 0.3;
-      hemi.color.copy(h.out ? C("#3446d0") : C("#d6dcff").lerp(C("#c0a8c8"), d)); hemi.groundColor.copy(h.out ? C("#1c1840") : C("#8a5a58")); hemi.intensity = h.out ? 0.6 : 1.35 - d * 0.3;
+      key.color.copy(h.out ? C("#6f8dff") : C("#ffe0b4").lerp(C("#ffc98a"), d)); key.intensity = h.out ? 1.5 : 3 - d * 0.35;
+      hemi.color.copy(h.out ? C("#3446d0") : C("#d6dcff").lerp(C("#c0a8c8"), d)); hemi.groundColor.copy(h.out ? C("#1c1840") : C("#8a5a58")); hemi.intensity = h.out ? 0.6 : 1.12 - d * 0.3;
       rim.color.copy(C("#8fb0ff")); rim.intensity = 1.1 * (lamp ? 1 : 1.2); front.intensity = h.out ? 0.25 : 0.55;
     } else {
       key.color.copy(sun).lerp(C("#a8bcff"), d); key.intensity = (2.8 - h.dull * 1.3) * (1 - d) + 1.9 * d;
@@ -115,6 +130,7 @@ function light(): Rig3 {
   return { group, set, key, flame: (p, color, k) => { fire.position.set(...p); fire.color.set(color); fire.intensity = 46 * k; } };
 }
 
+setWet(() => material("water"));
 const hsl = { h: 0, s: 0, l: 0 }, T = new THREE.Color();
 export const clay: Look3 = {
   id: "clay", round: { limb: 16, along: 3, small: 9 }, shapes: clayShapes, finish, material, light, tailor, stance,
@@ -123,8 +139,10 @@ export const clay: Look3 = {
     T.set(hex).getHSL(hsl, THREE.SRGBColorSpace); let { s, l } = hsl; const { h } = hsl;
     if (what === "skin") { s = Math.min(0.85, s * 1.04); l = Math.max(0.16, Math.min(0.8, l)); }
     else { s = s < 0.06 ? s + 0.03 : Math.min(0.9, s * 1.04 + 0.03); l = Math.max(0.1, Math.min(0.9, l)); }
-    return `#${T.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace)}`;
+    // (the last step of blue tells the shader what is skin: even; cloth and the rest: odd)
+    const n = parseInt(T.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace), 16); return `#${(what === "skin" ? n & ~1 : n | 1).toString(16).padStart(6, "0")}`;
   },
   tone: { mapping: THREE.ACESFilmicToneMapping, exposure: 1.12 }, eyes: "bead", far: { blur: 7 }, shadow: { size: 2048, radius: 5 },
-  onPose: (n) => { boil.value = (((n * 7) % 5) + 5) % 5 * 0.013; },
+  setting: (_plan, o) => clayRoom(o), near: (sf) => near(clay, sf), draw: film,
+  onPose: (n) => { lampAt.still(n); boil.value = (((n * 7) % 5) + 5) % 5 * 0.013; },
 };

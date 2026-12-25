@@ -23,7 +23,8 @@ import { compare, measure } from "../src/lib/story/check";
 import { warp } from "../src/lib/story/stage/cues";
 import { byRules } from "../src/lib/story/rules";
 import { sentencesOf } from "../src/lib/story/sentences";
-import { askFor } from "../src/lib/story/write";
+import { acted, askFor } from "../src/lib/story/write";
+import { readInput } from "../src/lib/director/plan";
 import { play } from "../src/lib/story/play";
 import { keptRecord } from "../src/lib/story";
 import { wordsOf } from "../src/lib/story/sentences";
@@ -124,6 +125,19 @@ function code() {
     const ss = sentencesOf(t), rec = byRules(t, ss), end = (n: number, w: string) => rec.beats.slice(0, n).flatMap((b) => b.deeds).filter((d) => d.who === w).at(-1)?.end;
     if (!ss[0].seen || ss[1].seen) fail("the shot text of a spoken scene is not read"); if (!askFor(t, ss).includes("Tara gets off")) fail("the model is not told the shot text");
     if (end(1, "omar")?.pose !== "ride" || end(1, "tara")?.pose !== "ride" || end(1, "tara")?.of !== "bicycle") fail("without AI two on one bicycle do not ride it"); if (end(3, "tara")?.pose !== "stand" || end(3, "omar")?.pose !== "ride") fail("without AI nobody gets off a bicycle");
+  }
+  if (!live && !only.length) {
+    // ── no words of the user's may be missing: whatever the reader leaves unsaid of a told text is a lost sentence
+    const texts = path.join(root, "scripts/fixtures/story/open");
+    for (const f of fs.readdirSync(texts)) { const { text } = JSON.parse(fs.readFileSync(path.join(texts, f), "utf8")) as { text: string }, r = readInput(text, "script"); if (r.unsaid.length) fail(`${f}: the narrator leaves out "${JSON.stringify(r.unsaid[0]).slice(0, 80)}"`); }
+    // ── an explainer has nobody in it until the record casts one, who acts it: also when the model forgot, also without a model
+    const x = SceneTimelineSchema.parse({ title: "x", template: "clay", characters: [], scenes: ["Your phone steals your sleep.", "Put the phone in a drawer. Read a book.", "Tomorrow you wake up early."].map((voiceover) => ({ voiceover, shot: "", speaker: null })) }) as SceneTimeline, xs = sentencesOf(x);
+    for (const [name, r] of [["the rules", acted(byRules(x, xs), x, xs)], ["a model that forgot", acted({ v: 1, by: "ai", sentences: xs, places: [{ id: "room", what: "a room", in: true, has: [] }], cast: [], start: {}, things: {}, beats: xs.map((q) => ({ s: q.n, place: "room", deeds: [] })) }, x, xs)]] as [string, Rec][])
+      for (const k of [0, 1, 2]) if (!r.beats.some((b) => xs[b.s - 1].scene === k && b.deeds.some((d) => r.cast.some((c) => c.id === d.who)))) fail(`an explainer by ${name}: nobody acts in scene ${k + 1}`);
+    // ── without AI: who does it and whom it is done to, a thing that falls by itself, a root inside another word
+    const y = SceneTimelineSchema.parse({ title: "x", template: "clay", characters: [{ id: "ruth", name: "Ruth", gender: "female" }, { id: "sam", name: "Sam" }], scenes: ["Sam climbed the wall, lifted Ruth off the ground and laughed.", "Her hat fell into the river.", "They wash their hands with সাবান."].map((voiceover) => ({ voiceover, shot: "", speaker: null })) }) as SceneTimeline, yr = byRules(y, sentencesOf(y)), did = yr.beats.map((b) => b.deeds.map((d) => `${d.who} ${d.do} ${d.to ?? ""}`.trim()));
+    if (!did[0].includes("sam lift ruth") || did[0].some((d) => d.startsWith("ruth"))) fail(`without AI the one who is lifted lifts: ${did[0].join(", ")}`);
+    if (yr.beats[1].deeds.find((d) => d.who === "hat")?.end?.of !== "water") fail(`without AI a hat does not fall into the river: ${did[1].join(", ")}`); if (yr.beats[2].world?.length) fail("a word inside a word is weather");
   }
   for (const id of stories) { if (live) { await one(id, styles[0], "live"); continue; } for (const st of styles) await one(id, st, "recorded"); await one(id, styles[0], "none"); if (id === "en" && !opt("--answers")) await one(id, styles[0], "halves"); }
   console.log(bad ? `\n${bad} faults` : "\nall good"); process.exit(bad ? 1 : 0);

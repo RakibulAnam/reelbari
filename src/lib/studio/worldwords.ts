@@ -515,7 +515,8 @@ export function applyWorld(staging: Staging, ledger: Ledger, t: SceneTimeline, a
       const head = /^[^.।!?\n]{2,60}/u.exec((t.scenes[i]?.shot ?? "").trim())?.[0] ?? "", named = !inside && head.split(/\s+/).length <= 6 ? placeWord(head, true)?.is : undefined;
       const sea = ways.includes("breaker") || !inside && (ways.includes("waves") || block.place?.ground === "water" || block.place?.horizon.kind === "sea"), high = !inside && ways.some((k) => k === "wall" || k === "rope" || k === "slope" || k === "dunes");
       const is: Bare | undefined = w.place?.is.shell === "open" && !ways.includes("breaker") ? w.place.is : sea ? { shell: "open", ground: block.place?.ground === "sand" ? "sand" : "water", horizon: "sea" } : high ? w.place?.is.shell === "open" ? w.place.is : { shell: "open", ground: ways.includes("dunes") ? "sand" : ways.includes("rope") && WATER.test(here) ? "water" : "rock", horizon: "mountains" } : named?.shell === "open" ? named : undefined;
-      if (is) { shot.set = put[i] = outdoors(n0, is);
+      // (a reel with a record has its places from the record: a room there stays a room)
+      if (is && !(t as { story?: unknown }).story) { shot.set = put[i] = outdoors(n0, is);
         // the furniture stays in the room: whoever sat on it sits on the ground there
         const left = new Map((set.pieces ?? []).map((p) => [p.id, p.x ?? 50] as const));
         shot.actors = Object.fromEntries(Object.entries(shot.actors ?? {}).map(([who, keys]) => [who, keys.map((k) => { const m = /^([\w-]+)\.(\w+)$/.exec(k.at ?? ""), x = m ? left.get(m[1]) : undefined; return x === undefined ? k : { ...k, at: `@${Math.round(Math.max(150, Math.min(930, x * 10.8)))},${/sit|lie/.test(m![2]) ? "1650:g" : "1634"}` }; })])) as typeof shot.actors; block.place ??= { shell: "open", ground: is.ground, horizon: { kind: is.horizon, at: 0.45 }, marks: [], fill: [] }; }

@@ -186,8 +186,8 @@ function readRows(text: string, dashes: boolean): Rows {
   // HOOK / BODY / CTA alone on their rows, with no speakers on the page
   const parted = en && rows.filter((r) => r.row && !/[0-9]/.test(r.row) && partOf(r.row)).length >= 2;
   // A told story with a line of speech here and there, or a play? One answer for the whole script: when the narrator reads some of the rows without a
-  // name, he reads all of them, or the hook and the ending of the user's own words would be missing. In a play every such row says what is seen.
-  const bare = rows.filter((r) => r.row && !r.slug && !r.dash && !labelOf(r.row, dashes) && !partOf(r.row) && spokenOf(r.row).said && !CAMERA.test(r.row)), tale = scripted && bare.length > 1 && bare.some((r) => deedOf(spokenOf(r.row).said, names, false) !== "now");
+  // name, he reads all of them, or the hook and the ending of the user's own words would be missing. In a play every such row says what is seen; a page with a title, a cast list or scene headings is one, and is read row by row.
+  const bare = rows.filter((r) => r.row && !r.slug && !r.dash && !labelOf(r.row, dashes) && !partOf(r.row) && spokenOf(r.row).said && !CAMERA.test(r.row)), page = rows.some((r) => r.heading || r.slug || (!!r.row && (!!partOf(r.row) || !!fieldOf(labelOf(r.row, dashes)?.label ?? "")))), tale = scripted && !page && bare.length > 1 && bare.some((r) => deedOf(spokenOf(r.row).said, names, false) !== "now");
   let opens = true; // nobody has spoken yet in this part
   let before: NonNullable<ScriptLine["before"]> = []; const leave = (text: string, scene = false) => { out.unsaid.push(text); before.push({ text: text.replace(/[([]\s*([^()[\]]*?)\s*[)\]]\s*$/u, "$1"), ...(scene ? { scene } : {}) }); };
   for (const r of rows) {

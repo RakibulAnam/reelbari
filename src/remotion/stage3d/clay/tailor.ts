@@ -50,6 +50,22 @@ function sari(b: Body, parts: Part[], wrap: Part, end: Part | undefined): Part[]
   return [...parts.filter((p) => p !== wrap && p.of?.i !== wrap.of?.i && !(end && p.of?.list === "garments" && p.of?.i === end.of?.i)), ...out];
 }
 
+/**
+ * The crown and the hair round the head are one skin of clay: a ledge where the crown ends and the hair opens for the face shows as flat
+ * chips. So the rings are smoothed until they run into each other, the opening begins as a point, and there are twice as many of them.
+ */
+function smoothHair(b: Body, parts: Part[]): Part[] {
+  if (b.head.onBody) return parts;
+  return parts.map((p): Part => {
+    if (p.what !== "hair" || p.group !== "head" || p.shape.kind !== "loft") return p; const rs = p.shape.rings; if (rs.length < 6 || !rs.every((r) => r.bone === "head") || rs[0].arc || !rs.some((r) => r.arc)) return p;
+    let l = rs.map((r) => ({ ...r })); const top = l.findIndex((r) => r.arc);
+    // (never thinner than it was: the skull lies right under it)
+    for (let n = 0; n < 4; n++) l = l.map((r, i) => (i < 1 || i >= l.length - 1 ? r : { ...r, rx: Math.max(rs[i].rx, (l[i - 1].rx + 2 * r.rx + l[i + 1].rx) / 4), rz: Math.max(rs[i].rz, (l[i - 1].rz + 2 * r.rz + l[i + 1].rz) / 4) }));
+    const half = l.map((r, i) => (r.arc ? r.arc[0] : i === top - 1 ? 3 : 0)), out: Ring[] = [];
+    l.forEach((r, i) => { const put = (q: Ring, h: number) => out.push({ ...q, arc: h > 0.5 ? [h, 360 - h] : undefined } as Ring); put(r, half[i]); const n = l[i + 1]; if (n && i < top + 3) { const m = (x: number, y: number) => (x + y) / 2; put({ ...r, y: m(r.y, n.y), rx: Math.max(m(r.rx, n.rx), 0) * (i < 3 ? 1.02 : 1), rz: m(r.rz, n.rz) * (i < 3 ? 1.02 : 1), cz: m(r.cz ?? 0, n.cz ?? 0) }, m(half[i], half[i + 1])); } });
+    return { ...p, shape: { ...p.shape, rings: out } };
+  });
+}
 /** hair combed from a parting to both sides and gathered behind: a cap that ends in flaps over the ears is a helmet */
 function combed(b: Body, parts: Part[]): Part[] {
   const st = b.recipe.hair.style; if (b.head.onBody || !/^(bob|bun|braid|ponytail|long)$/.test(st) || b.recipe.garments.some((g) => g.slot === "head")) return parts;
@@ -61,18 +77,14 @@ function combed(b: Body, parts: Part[]): Part[] {
     if (st !== "long" && rs.every((r) => r.bone === "head" && r.arc)) { const y0 = rs[0].y, n = rs.length; return { ...p, shape: { ...p.shape, rings: rs.map((r, i) => { const u = i / (n - 1); return { ...r, y: y0 + (-0.52 * h - y0) * u, rx: Math.min(r.rx, rx * (1.1 - 0.12 * u)), rz: Math.min(r.rz, rz * (1.1 - 0.08 * u)), arc: [82 + u * 14, 278 - u * 14] as [number, number] }; }) } }; }
     return p;
   });
-  // two locks swept from the middle of the brow over the temples, and the parting between them
-  const line = Math.max(b.recipe.face.eyes.y * h + b.recipe.face.eyes.size * h * 1.3 + 0.16 * h, 0.42 * h);
-  for (const s of [-1, 1]) { const a = 0.62, y = line + 0.2 * h, q = Math.sqrt(Math.max(0.1, 1 - (y / h) ** 2)); ball(`lock${s}`, [s * Math.sin(a) * rx * q * 0.9, y, Math.cos(a) * rz * q * 0.9], [0.52 * rx, 0.14 * h, 0.1 * rz], [0, s * 36, -s * 26]); ball(`side${s}`, [s * 0.93 * rx, line - 0.02 * h, 0.1 * rz], [0.09 * rx, 0.3 * h, 0.4 * rz]); }
-  out.push({ ...some, id: `${some.id}.part`, color: shade(c, -0.35), layer: 2, shape: { kind: "loft", rings: [0.78, 0.52, 0.2, -0.1].map((z) => ({ bone: "head", y: Math.sqrt(Math.max(0, 1 - z * z)) * h * 1.02 + 0.01 * h, rx: 0.022 * rx, rz: 0.012 * h, cz: z * rz * 1.02 })) } } as Part);
   if (st === "bob") { ball("bun", [0, 0.18 * h, -1.3 * rz], [0.46 * rx, 0.44 * h, 0.42 * rz]); ball("tie", [0, 0.16 * h, -1.02 * rz], [0.3 * rx, 0.3 * h, 0.12 * rz], undefined, shade(c, -0.3)); }
   return [...keep, ...out];
 }
 
 
 export function tailor(b: Body): Part[] {
-  if (b.form !== "upright") return inOnePiece(b.parts);
-  const skirt = b.parts.find((p) => p.group === "skirt" && wrapped(b, p)), stout = stoutly(b), g = cut(b, !!skirt), src = combed(b, b.parts); if (!stout && !skirt) return outside(b, inOnePiece(src));
+  if (b.form !== "upright") return inOnePiece(smoothHair(b, b.parts));
+  const skirt = b.parts.find((p) => p.group === "skirt" && wrapped(b, p)), stout = stoutly(b), g = cut(b, !!skirt), src = combed(b, smoothHair(b, b.parts)); if (!stout && !skirt) return outside(b, inOnePiece(src));
   const flat = (p: Part) => p.layer === 2 && (p.group === "torso" || p.group === "back") && p.what === "worn";
   let parts = src.map((p): Part => {
     // shoes that look out from under the hem

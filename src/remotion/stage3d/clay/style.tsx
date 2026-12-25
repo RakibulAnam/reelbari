@@ -2,6 +2,7 @@ import React from "react";
 import { FONT_STACK } from "../../fonts";
 import { tailAt, tailTo, type ArtStyle, type BubbleProps } from "../../stage/styles/common";
 import { makeWorld } from "../world3";
+import { join } from "./joins";
 import { clay } from "./look";
 import { Marks } from "./marks";
 
@@ -19,5 +20,5 @@ export const clayStyle: ArtStyle = {
   Actor: Nothing, Shell: Nothing, World: makeWorld(clay), head: 1.05, ownFinger: true,
   night: { mode: "own", color: "#5f6fc0", deep: 0, glow: 1 },
   thing: { ink: INK, line: 0, fill: "solid", outline: false, shade: true, paper: CREAM },
-  Bubble, Marks, caption: { color: "#fff6e4", stroke: "#4a2415" },
+  Bubble, Marks, join, hardCut: true, caption: { color: "#fff6e4", stroke: "#4a2415" },
 };

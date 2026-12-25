@@ -7,6 +7,7 @@ import { TIME_SCALE } from "../studio/ask";
 import { askAgain, patch, type Carried } from "./edit";
 import { LOOK_AGAIN, SYSTEM } from "./prompt";
 import { byRules } from "./rules";
+import { wordsOf } from "./sentences";
 import { DO, FEEL, POSE, REL, WORLD, type Beat, type Deed, type DeedPart, type Do, type Feel, type Is, type Pose, type Rec, type Rel, type Sentence, type World } from "./types";
 
 /**
@@ -66,7 +67,7 @@ const DIRECT = '\n\nAnswer directly. Do not reason, plan or draft before the ans
 export function askFor(t: SceneTimeline, sentences: Sentence[], part?: { from: number; to: number }, think = true): string {
   const p = t.production, sheet = new Map((p?.cast ?? []).map((c) => [c.id, c.role])), people = (t.characters ?? []).map((c) => `${c.id} (${[c.name && c.name.toLowerCase() !== c.id ? c.name : "", `${c.age ?? "adult"} ${c.gender === "female" ? "woman" : "man"}`.replace("child woman", "girl").replace("child man", "boy"), sheet.get(c.id) ?? ""].filter(Boolean).join(", ")})`), things = (t.things ?? []).map((x) => `${x.id} (${(x.what ?? "").slice(0, 60)})`);
   const lines = sentences.map((s) => `${s.n}. [${s.says ? `${s.says} says` : s.picture ? "picture" : "narrator"}] ${s.text}${s.seen ? `\n   (in the picture meanwhile: ${s.seen.replace(/\s+/g, " ")})` : ""}`);
-  return [people.length ? `Cast (use these ids): ${people.join(", ")}` : "FORMAT: explainer, nobody in it", ...(things.length ? [`Things already drawn (use these ids): ${things.join(", ")}`] : []), ...lines, ...(sentences.some((s) => s.seen) ? ['What stands behind "in the picture meanwhile" is not spoken: it happens while that sentence is said. Write it as deeds of that sentence, "word" = the word of the sentence they fit best.'] : []), ...(part ? [`Write beats ONLY for sentences ${part.from} to ${part.to}. "start" and "things" say how everybody and everything is just before sentence ${part.from}.`] : []), think ? "Write the record. JSON only." : ATONCE].join("\n");
+  return [people.length ? `Cast (use these ids): ${people.join(", ")}` : 'FORMAT: explainer. Nobody is cast yet: cast one person, id "me", an ordinary viewer, who ACTS every sentence with body and real things (rule 8). No beat without a deed of "me"; things never do deeds by themselves.', ...(things.length ? [`Things already drawn (use these ids): ${things.join(", ")}`] : []), ...lines, ...(sentences.some((s) => s.seen) ? ['What stands behind "in the picture meanwhile" is not spoken: it happens while that sentence is said. Write it as deeds of that sentence, "word" = the word of the sentence they fit best.'] : []), ...(part ? [`Write beats ONLY for sentences ${part.from} to ${part.to}. "start" and "things" say how everybody and everything is just before sentence ${part.from}.`] : []), think ? "Write the record. JSON only." : ATONCE].join("\n");
 }
 const SHORT = 2000, LOOK = 1500;
 async function once(call: Caller, user: string, think: boolean, sentences: Sentence[], until: number, purse: ReturnType<typeof storyPurse>, known?: Rec["places"], /** what was answered before, for a second look at it */ had?: string): Promise<{ rec: Rec; text: string }> {
@@ -99,9 +100,23 @@ function second(a: Rec, b: Rec): Rec {
   for (const y of b.beats) if (!beats.some((x) => x.s === y.s) && y.deeds.length) beats.push(y);
   return { ...a, places: [...a.places, ...b.places.filter((p) => !a.places.some((q) => q.id === p.id) && beats.some((x) => x.place === p.id))], cast: [...a.cast, ...b.cast.filter((c) => !a.cast.some((x) => x.id === c.id))], start: { ...a.start, ...b.start }, things: { ...a.things, ...b.things }, beats: beats.sort((x, y) => x.s - y.s) };
 }
+/** An explainer is acted, whoever wrote it: a scene in which nobody does anything gets what the rules read in its sentences, and somebody who thinks it over where they read nothing */
+export function acted(rec: Rec, t: SceneTimeline, sentences: Sentence[]): Rec {
+  if (t.characters?.length) return rec;
+  const me = rec.cast.find((c) => !c.living)?.id ?? "me", cast = rec.cast.some((c) => c.id === me) ? rec.cast : [...rec.cast, { id: me, what: "an ordinary viewer" }], by = rec.by === "rules" ? rec : byRules(t, sentences), things = { ...rec.things }; let is: Is = rec.start[me] ?? { pose: "stand" };
+  const does = (b?: Beat) => !!b?.deeds.some((d) => d.who === me), beats = rec.beats.map((b): Beat => {
+    if (does(b)) { is = b.deeds.filter((d) => d.who === me && d.end).pop()?.end ?? is; return b; }
+    const read = (by.beats.find((x) => x.s === b.s)?.deeds ?? []).filter((d) => d.who === "me"), scene = sentences[b.s - 1]?.scene, first = rec.beats.find((x) => sentences[x.s - 1]?.scene === scene) === b;
+    for (const d of read) if (d.with && !things[d.with]) things[d.with] = "in place";
+    if (read.length) { is = read[read.length - 1].end ?? is; return { ...b, deeds: [...b.deeds.map((d) => ({ ...d, key: undefined })), ...read.map((d) => ({ ...d, who: me }))] }; }
+    if (!first || rec.beats.some((x) => sentences[x.s - 1]?.scene === scene && does(x))) return b;
+    return { ...b, deeds: [...b.deeds, { who: me, do: is.pose === "lie" ? "turn" : "look", word: wordsOf(sentences[b.s - 1].text)[0] ?? "", end: is.pose === "gone" ? { pose: "stand" } : is, made: true }] };
+  });
+  return { ...rec, cast, things, start: { ...rec.start, [me]: rec.start[me] ?? { pose: "stand" } }, beats };
+}
 export type Written = { rec: Rec; source: "ai" | "retry" | "fallback"; seconds: number; why?: string };
 export async function writeRecord(call: Caller | null, t: SceneTimeline, sentences: Sentence[], until = Infinity, plan: Plan = PLAN): Promise<Written> {
-  const t0 = Date.now(), done = (rec: Rec, source: Written["source"], why?: string): Written => { const seconds = Math.round((Date.now() - t0) / 100) / 10; call?.report?.({ name: "story", role: "story", source, seconds, calls: source === "ai" ? 1 : 2, ...(why ? { why } : {}) }); return { rec, source, seconds, ...(why ? { why } : {}) }; };
+  const t0 = Date.now(), done = (rec: Rec, source: Written["source"], why?: string): Written => { const seconds = Math.round((Date.now() - t0) / 100) / 10; call?.report?.({ name: "story", role: "story", source, seconds, calls: source === "ai" ? 1 : 2, ...(why ? { why } : {}) }); return { rec: acted(rec, t, sentences), source, seconds, ...(why ? { why } : {}) }; };
   if (!call || !sentences.length) return done(byRules(t, sentences), "fallback", "no AI provider");
   const n = sentences.length, whys: string[] = [], purse = storyPurse(), k = n <= plan.whole ? 1 : Math.ceil(n / plan.part), size = Math.ceil(n / k), parts = Array.from({ length: k }, (_, i) => ({ from: i * size + 1, to: Math.min(n, (i + 1) * size) })); let missed = 0, rules: Rec | undefined;
   const got = await Promise.all(parts.map(async (p) => {
