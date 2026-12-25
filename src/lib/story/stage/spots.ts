@@ -8,7 +8,7 @@ import type { Is, Mark, Rec, Told } from "../types";
 /** Places for bodies (STORY 5.3). Metres across, 0 in the middle; the front row of the stage is where people act. */
 export const ROW = 1610, BACK = 1462, /** on a roof they stand on it, not before it */ TOP = 1480;
 /** what somebody can stand on high above the ground, and hang from */
-export const HIGH = /roof|\bledges?\b|cliff|balcony|parapet|chimney|\bbranch(?:es)?\b|treetop|wall-?top|battlement|scaffold|platform-edge|\b(?:foot)?bridges?\b/;
+export const HIGH = /roof|\bledges?\b|cliff|balcony|parapet|chimney|\bbranch(?:es)?\b|treetop|wall-?top|battlement|scaffold|platform-edge|\brailings?\b|\bedge\b|\b(?:foot)?bridges?\b/;
 export const WATERY = /\b(?:(?:flood|river|sea)?waters?|floods?|rivers?(?:bank|side)?|sea(?:s|side|shore)?|lakes?(?:side|shore)?|ponds?|waves?)\b/;
 export const words = (id: string) => id.replace(/[-_]+/g, " ").trim();
 export const px = (m: number, y = ROW) => Math.round(toStage(fromMetres([m, 0, roomAt(540, y)[2] / METRE + 30 / METRE])).x);
