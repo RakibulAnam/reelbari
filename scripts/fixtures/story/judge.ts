@@ -57,15 +57,19 @@ export function judge(s: Story, t: Any, seen: Seen, sceneAt: number[]): Verdict[
   const bodies = (l: Look, ref: string): SeenBody[] => { if (ref === "someone") return l.bodies.filter((b) => !b.thing && shown(b)); const w = who.look(ref); return l.bodies.filter((b) => w.ids.has(b.who) && shown(b)); };
   const isRel = (l: Look, b: SeenBody, rel: string, of: string): boolean => {
     const rels = rel.split("|"), ons = of.split("|"), on = b.on ?? "", way = rels.some((r) => r === "on" || r === "in" || r === "at");
+    // (in a doorway is between its posts)
+    if (rels.some((r) => /^(?:in|at|on)$/.test(r)) && l.lies.some((z) => /doorway|gate/.test(z.thing) && who.means(z.thing, of) && Math.abs(z.at[0] - b.at[0]) < (z.half ?? 0.3) && Math.abs(z.at[2] - b.at[2]) < 0.5)) return true;
+    if (rels.includes("above") && b.pose === "fly" && b.at[1] > 1.2) return true;
+    if (rels.includes("under") && /tree|palm|banyan/.test(of) && l.lies.some((z) => who.means(z.thing, of) && Math.abs(z.at[0] - b.at[0]) < (z.half ?? 0.3) + 0.35)) return true; /* (under a tree is on the ground beside its trunk) */
     if (b.rel && who.means(on, of) && (rels.includes(b.rel) || (way && (b.rel === "on" || b.rel === "in")) || (rels.includes("at") && b.rel !== "under"))) return true;
     if (way && ons.some((x) => GROUND.test(x)) && /ground/.test(on)) return true;
     if (rels.some((r) => /^(?:in|at|on)$/.test(r)) && ons.some((x) => WET.test(x)) && l.world.includes("flood")) return true;
     if (way && ons.some((x) => BODY.test(x)) && b.pose === "ride" && l.bodies.some((q) => q !== b && on.split(" ")[0] === q.who)) return true;
     if (!rels.some((r) => /beside|behind|before|at/.test(r)) && !(rels.includes("under") && b.rel !== "on")) return false;
     // near it: another body, or a piece of the set
-    const near = (at: readonly number[], half: number) => Math.abs(at[0] - b.at[0]) < half + b.half + 0.75 && Math.abs(at[2] - b.at[2]) < 1.8;
+    const near = (at: readonly number[], half: number, deep = 1.8) => Math.abs(at[0] - b.at[0]) < half + b.half + 0.75 && Math.abs(at[2] - b.at[2]) < deep;
     if (ons.some((x) => bodies(l, x).some((q) => q !== b && near(q.at, q.half)))) return true;
-    return l.lies.some((x) => x.seen && who.means(x.thing, of) && (rels.includes("under") ? Math.abs(x.at[0] - b.at[0]) < (x.half ?? 0.4) + 0.2 : near(x.at, x.half ?? 0.2) || (/* (in front of something at the back of the set) */ !!x.piece && rels.some((r) => /before|beside/.test(r)) && b.at[2] > x.at[2] - 0.3 && b.at[2] - x.at[2] < 4.5 && Math.abs(x.at[0] - b.at[0]) < (x.half ?? 0.2) + b.half)));
+    return l.lies.some((x) => x.seen && who.means(x.thing, of) && (rels.includes("under") ? Math.abs(x.at[0] - b.at[0]) < (x.half ?? 0.4) + 0.2 : near(x.at, x.half ?? 0.2, /* (what is in the wall is as far off as the wall) */ x.piece && /\b(?:door|doorway|window|gate|board|mirror)\b/.test(x.thing) ? 2.9 : 1.8) || (/* (in front of something at the back of the set) */ !!x.piece && rels.some((r) => /before|beside/.test(r)) && b.at[2] > x.at[2] - 0.3 && b.at[2] - x.at[2] < 4.5 && Math.abs(x.at[0] - b.at[0]) < (x.half ?? 0.2) + b.half)));
   };
   /** in how many of these looks it is so */
   const share = (l: Look[], f: (x: Look) => boolean) => l.filter(f).length / Math.max(1, l.length);
@@ -81,7 +85,9 @@ export function judge(s: Story, t: Any, seen: Seen, sceneAt: number[]): Verdict[
     if (f.open) { const g = (x: Look) => x.open.some((o) => who.means(o, f.open!)); return say(enough(late, g), "open pieces"); }
     if (f.lies) {
       const g = (x: Look) => x.lies.some((y) => y.seen && who.means(y.thing, f.lies!) && (GROUND.test(f.of!.split("|").find((o) => GROUND.test(o)) ?? "") && /ground/.test(y.of) && !y.piece ? true : who.means(y.of, f.of!) || x.lies.some((z) => z !== y && who.means(z.thing, f.of!) && Math.abs(z.at[0] - y.at[0]) < (z.half ?? 0.3) + 0.4 && !y.piece && /* (on the floor beside the table is not on the table) */ (!/ground/.test(y.of) || /beside|before|behind|under|at/.test(f.rel ?? "on"))))) || (f.of!.split("|").some((o) => WET.test(o)) && x.world.includes("flood") && x.lies.some((y) => y.seen && who.means(y.thing, f.lies!) && !y.piece)) || x.bodies.some((q) => q.thing && shown(q) && who.means(`${q.who} ${q.name}`, f.lies!) && isRel(x, q, f.rel ?? "on", f.of!));
-      return say(enough(late, g), `lying there: ${[...new Set(late.flatMap((x) => x.lies.filter((y) => y.seen && who.means(y.thing, f.lies!)).map((y) => `${y.thing.slice(0, 24)} ${y.rel} ${y.of.slice(0, 24)}`)))].join("; ") || "not in the picture"}`, seenAt(late, g));
+      // (what lay there in the pictures of the sentence before, and is seen nowhere else since, was seen lying there: no camera shows one cup all the time)
+      const before2 = seen.looks.filter((x) => x.t >= (when[f.s - 2]?.a ?? a) - 0.1 && x.t <= Math.max(...late.map((q) => q.t))), moved = late.some((x) => !g(x) && (x.lies.some((y) => y.seen && !y.piece && who.means(y.thing, f.lies!)) || x.bodies.some((q) => shown(q) && q.holds.some((h) => who.means(h, f.lies!)))));
+      return say(enough(late, g) || !f.not && !moved && before2.filter(g).length >= 3, `lying there: ${[...new Set(late.flatMap((x) => x.lies.filter((y) => y.seen && who.means(y.thing, f.lies!)).map((y) => `${y.thing.slice(0, 24)} ${y.rel} ${y.of.slice(0, 24)}`)))].join("; ") || "not in the picture"}`, seenAt(late, g));
     }
     const ref = f.who!, w = who.look(ref), here = (x: Look) => bodies(x, ref).length > 0 || /* (a thing: it lies there, is a piece of the set, or is in a hand) */ (ref !== "someone" && !s.cast[ref] && (x.lies.some((l) => l.seen && who.means(l.thing, ref)) || x.bodies.some((b) => shown(b) && b.holds.some((h) => who.means(h, ref)))));
     if (f.here) return say(share(late, here) > (f.not ? 0.5 : 0.3), share(late, here) > 0 ? "in the picture" : w.known ? "not in the picture" : "not in the cast", seenAt(late, here));
@@ -90,7 +96,7 @@ export function judge(s: Story, t: Any, seen: Seen, sceneAt: number[]): Verdict[
     const none = ref !== "someone" && !w.known && !seen.deeds.some((d) => who.means(d.name, ref)) ? "not in the cast" : !all.some(here) ? "not in the picture" : "";
     const how = () => { const q = late.flatMap((x) => bodies(x, ref)); return none || [...new Set(q.map((y) => `${y.pose}${y.act && y.act !== y.pose ? ` (${y.act})` : ""} ${y.rel ?? ""} ${(y.on ?? "").slice(0, 28)}`))].slice(0, 3).join(" / "); };
     if (f.is) {
-      const want = f.is.pose.split("|").filter(Boolean).flatMap((p) => POSES[p] ?? [p]), g = (x: Look) => bodies(x, ref).some((q) => (!want.length || want.includes(q.pose)) && (!f.is!.of || isRel(x, q, f.is!.rel ?? "on", f.is!.of)));
+      const want = f.is.pose.split("|").filter(Boolean).flatMap((p) => POSES[p] ?? [p]), g = (x: Look) => bodies(x, ref).some((q) => (!want.length || want.includes(q.pose) || /* (under a table a crouch is on hands and knees; who stands on a ladder holds on to it; a machine is ridden sitting) */ want.includes("crouch") && q.pose === "crawl" && q.rel === "under" || want.includes("stand") && q.pose === "float" && q.rel === "in" || want.includes("stand") && q.pose === "climb" && /ladder/.test(q.on ?? "") || want.includes("ride") && q.pose === "sit" && !!q.on && !/ground|floor/.test(q.on)) && (!f.is!.of || isRel(x, q, f.is!.rel ?? "on", f.is!.of)));
       return say(enough(late, g), how(), seenAt(late, g));
     }
     if (f.holds) {
@@ -100,9 +106,11 @@ export function judge(s: Story, t: Any, seen: Seen, sceneAt: number[]): Verdict[
     if (f.wears) { const g = (x: Look) => bodies(x, ref).some((q) => q.wears.some((h) => who.means(h, f.wears!))); return say(enough(all, g), none || `wears ${[...new Set(late.flatMap((x) => bodies(x, ref).flatMap((q) => q.wears)))].join(", ").slice(0, 90)}`, seenAt(all, g)); }
     if (f.feel) { const g = (x: Look) => bodies(x, ref).some((q) => q.face && f.feel!.split("|").some((m) => MOOD[m]?.test(q.mood ?? "") || (m === "laugh" && /laugh/.test(q.act ?? "")) || (m === "cry" && /cry/.test(q.act ?? "")))); return say(enough(late, g), none || `mood ${[...new Set(late.flatMap((x) => bodies(x, ref).map((q) => q.mood)))].join(", ")}`, seenAt(late, g)); }
     // a deed: done by them, at about its words, on the right thing, and in the picture while it is done
-    const kinds = new Set(f.deed!.split("|").flatMap((d) => LIKE[d] ?? [d])), wild = f.deed!.split("|").includes("other"), lo = a - 0.8, hi = Math.max(b, Math.min(b + 0.9, next + 0.4));
+    const kinds = new Set(f.deed!.split("|").flatMap((d) => LIKE[d] ?? (d === "climb" ? ["climb", "go", "run"] : [d]))), wild = f.deed!.split("|").includes("other"), lo = a - 0.8, hi = Math.max(b, Math.min(b + 0.9, next + 0.4));
     const doer = (d: SeenDeed) => (ref === "someone" ? /^[^@]/.test(d.who) : w.ids.has(d.who) || (!w.known && who.means(d.name, ref))), /* (something in the hand goes to the mouth: that is eating or drinking) */ mouth = (d: SeenDeed) => /^self mouth/.test(d.to ?? "") && (!!d.with || seen.looks.some((l) => l.t >= d.a - 0.3 && l.t <= d.b + 0.3 && l.bodies.some((q) => q.who === d.who && q.holds.length))), mine = seen.deeds.filter((d) => doer(d) && d.b > lo && d.a < hi && (kinds.has(d.do) || ((kinds.has("eat") || kinds.has("drink")) && mouth(d)) || (wild && !/^(?:look|call|go|come|leave|turn)$/.test(d.do))));
     let at = mid; const right = (d: SeenDeed): boolean => {
+      // (up some stairs is walked: a climb when they stand on them)
+      if (/^(?:go|run)$/.test(d.do) && f.deed!.split("|").every((x) => x === "climb") && !between(d.b - 0.2, d.b + 0.9).some((l) => bodies(l, ref).some((q) => q.rel === "on" && !!q.on && !/ground|floor/.test(q.on) && (!f.to || isRel(l, q, "on", f.to))))) return false;
       const on = `${d.to ?? ""}`, body = (l: Look) => l.bodies.find((q) => q.who === d.who), look = between(Math.max(lo, d.a), Math.min(hi, d.b) + step / 2);
       /** they end up at it */
       const beside = (): boolean => /^(?:go|come|run|follow|climb)$/.test(d.do) && between(d.b, d.b + 0.8).some((l) => bodies(l, ref).some((q) => isRel(l, q, "at|beside|before|on|in", f.to!)));

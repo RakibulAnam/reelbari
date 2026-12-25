@@ -12,6 +12,7 @@
  *   Span  { a: { s: 4, k: 0.3 }, b: { s: 6, k: 0 }, v: { pose: "sit", rel: "on", of: "branch", place: "yard" } }
  *   Must  { s: 4, deed: 7, who: ["nani", "rana"], what: "nani pull rana", a: { s: 4, k: 0.2 }, b: { s: 4, k: 0.6 }, strict: true }
  */
+import type { After } from "../../remotion/prop/after";
 export const POSE = ["stand", "sit", "lie", "kneel", "crouch", "crawl", "hang", "climb", "swim", "float", "ride", "fly", "gone"] as const;
 export const REL = ["on", "in", "under", "above", "beside", "behind", "before", "at"] as const;
 export const DO = [/* going */ "go", "come", "leave", "run", "follow", "jump", "climb", "crawl", "swim", "fall", "slip", "ride", "row", "drive",
@@ -30,8 +31,15 @@ export type World = (typeof WORLD)[number];
 /** how somebody is; on the wire "sit on sofa" */
 export type Is = { pose: Pose; rel?: Rel; of?: string };
 export type DeedPart = "head" | "hand" | "hands" | "foot" | "back" | "mouth";
+/** the parts a movement is put together from (move.ts) */
+export type Limb = "hand" | "hands" | "foot" | "head" | "mouth" | "body";
+export type Path = "press" | "hold" | "rub" | "tap" | "strike" | "pull" | "push" | "tear" | "join" | "turn" | "tilt" | "scoop" | "shake" | "wave" | "lift" | "lower" | "point" | "strum" | "blow";
+/** `at`: "own head" | "omar knee" | a thing | up | down | ahead | aside; `n`: how often. On the wire "hand tap own head x3" */
+export type Move = { by: Limb; path: Path; at?: string; force?: "soft" | "hard"; n?: number };
+export type { After } from "../../remotion/prop/after";
 export type Deed = {
   who: string; do: Do; how?: string; to?: string; with?: string; part?: DeedPart;
+  /** how the body does it, in general parts */ move?: Move; /** what is true of the thing afterwards */ after?: After;
   /** the word of the sentence at which it happens, letter by letter */ word: string;
   /** what is true of the doer when it is over */ end?: Is;
   /** what it changes for others: a person's state, or where a thing is ("in mina hand", "on roof") */ then?: Record<string, Is | string>;

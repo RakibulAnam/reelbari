@@ -8,7 +8,7 @@ import { isMob, teamOf } from "../stage/spots";
 import type { Do, Fault, Look, Mark, Pose, Rec, Seen, SeenBody, Told } from "../types";
 
 /** the families a pose may be drawn as */
-export const LIKE: Partial<Record<Pose, RegExp>> = { stand: /stand|crouch/, sit: /sit|ride|crouch/, lie: /lie/, kneel: /kneel|crouch|sit/, crouch: /crouch|kneel|sit/, crawl: /crawl|lie|kneel/, hang: /hang/, climb: /climb|stand/, swim: /swim|float/, float: /float|swim/, ride: /ride|sit|stand/ };
+export const LIKE: Partial<Record<Pose, RegExp>> = { stand: /stand|crouch/, sit: /sit|ride|crouch/, lie: /lie/, kneel: /kneel|crouch|sit/, crouch: /crouch|kneel|sit|crawl/, crawl: /crawl|lie|kneel/, hang: /hang/, climb: /climb|stand/, swim: /swim|float/, float: /float|swim/, ride: /ride|sit|stand/ };
 /** deeds of a hand at somebody or something: it has to get there */
 const HANDS: ReadonlySet<Do> = new Set(["touch", "take", "give", "pull", "push", "lift", "open", "close", "wipe", "catch"]);
 /** deeds that happen once and can be counted in the staging */
@@ -57,7 +57,7 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
     for (const who of teamOf(c.id, rec) ?? [c.id]) for (const { a, b, v } of told.is[c.id] ?? []) {
       const s0 = when(a), s1 = when(b); if (s1 - s0 < 0.9 || v.pose === "fly") continue; const scene = C.at(a).scene, from = nowOf(told.is[c.id], { ...a, k: a.k - 0.01 }), l = lookAt(Math.min(s0 + /* (out from under something first, then up) */ (from?.rel === "under" ? 2.2 : 0.8), s1 - 0.1), scene), body = find(l, who); if (!l || l.t > s1) continue;
       if (v.pose === "gone") continue;
-      const settled = (inScene.get(scene) ?? []).filter((x) => x.t >= l.t && x.t <= Math.min(Math.max(l.t + 0.01, s0 + (from?.pose === "hang" ? 2.5 : 1.9)), s1 - 0.05)).flatMap((x) => find(x, who) ?? []); if (body && ![body, ...settled].some((x) => LIKE[v.pose]?.test(x.pose))) out.push({ code: s0 > 0.1 && /hang|crawl|lie|ride/.test(body.pose) ? "C5" : "C2", t: l.t, who: [who], why: `${who} should ${v.pose}, the picture has ${body.pose}`, scene, s: a.s });
+      const settled = (inScene.get(scene) ?? []).filter((x) => x.t >= l.t && x.t <= Math.min(Math.max(l.t + 0.01, s0 + (from?.pose === "hang" ? 2.5 : /* (up on something takes a walk and a climb) */ v.of && /^(?:on|in)$/.test(`${v.rel}`) ? 2.9 : 1.9)), s1 - 0.05)).flatMap((x) => find(x, who) ?? []); if (body && ![body, ...settled].some((x) => LIKE[v.pose]?.test(x.pose) || /* (who stands on a ladder holds on to it) */ v.pose === "stand" && v.rel === "on" && x.pose === "climb")) out.push({ code: s0 > 0.1 && /hang|crawl|lie|ride/.test(body.pose) ? "C5" : "C2", t: l.t, who: [who], why: `${who} should ${v.pose}, the picture has ${body.pose}`, scene, s: a.s });
       if (!body && !seen.looks.some((x) => x.t >= s0 && x.t <= s1 && find(x, who))) out.push({ code: "C3", t: l.t, who: [who], why: `${who} should ${v.pose} here and is never seen`, scene, s: a.s });
     }
   }

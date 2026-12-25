@@ -76,8 +76,12 @@ const COLOURS: [RegExp, string][] = [[/\bred\b|লাল/i, "#cf3a30"], [/\bblue
 const NUM: Record<string, number> = { one: 1, a: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, এক: 1, দুই: 2, দু: 2, তিন: 3, চার: 4, পাঁচ: 5, ছয়: 6, আট: 8, দশ: 10 };
 const count = (t: string, thing: string, some: number): number => { const m0 = new RegExp(`(?:(\\d+|[a-z]+|[\\u0980-\\u09ff]+)[ -]?(?:টা |টি |টা|টি|জোড়া )?(?:[a-z]+ )?)?(?:${thing})`, "iu"), said = new RegExp(`(?<![a-z\\u0980-\\u09ff])(\\d+|[০-৯]+|${Object.keys(NUM).join("|")})(?:টা|টি|জোড়া)?[ -](?:[a-z]+ )?(?:${thing})`, "iu").exec(t), m = said ?? m0.exec(t); if (!m) return 0; const w = (m[1] ?? "").toLowerCase().replace(/(?:টা|টি)$/, ""), n = /^[০-৯0-9]+$/.test(w) ? Number([...w].map((c) => (c >= "০" ? "০১২৩৪৫৬৭৮৯".indexOf(c) : c)).join("")) : NUM[w]; return Math.max(1, Math.min(10, n || some)); };
 
-/** what the words say it is; a listed noun gives the plain facts and the other words change them */
+/** what the words say it is; a listed noun gives the plain facts and the other words change them. Read once for the same words: a ride is asked for several times in every picture */
 export function attrsOf(what: string, seed = 1): Attrs & { noun: string | null } {
+  const k = `${seed}|${what}`; let a = known.get(k); if (!a) { if (known.size > 400) known.clear(); known.set(k, (a = read(what, seed))); } return structuredClone(a);
+}
+const known = new Map<string, Attrs & { noun: string | null }>();
+function read(what: string, seed: number): Attrs & { noun: string | null } {
   const t = ` ${what} `, hit = nounIn(t), row = hit ? ROWS.find((r) => r[0] === hit.name)![2] : undefined, has = (r: RegExp) => r.test(t);
   const flies = has(/\bfl(?:y|ies|ying)|winged|\bair\b|\bsky\b|উড়|আকাশ/i), swims = has(/\bwater|\bsea\b|\briver|float|amphib|পানি|জল|সমুদ্র|নদী|ভাস/i), deep = has(/under ?water|deep|dive|diving|ডুব|পানির নিচে/i), space = has(/\bspace|\bmoon|\bmars|মহাকাশ|চাঁদ/i), snow = has(/\bsnow|\bice\b|বরফ|তুষার/i);
   const legs = count(t, "leg(?:s|ged)?|পা(?:য়ের|ওয়ালা|য়ে)?(?= )|walking", 4), wheels = count(t, "wheel(?:s|ed)?|চাকা(?:র|ওয়ালা)?", 4), wings = count(t, "wing(?:s|ed)?|ডানা(?:র|ওয়ালা)?|পাখাওয়ালা", 2), arms = count(t, "arm(?:s|ed)?(?= )|হাত(?:ওয়ালা|ের)?(?= )|claws?", 2), rotors = count(t, "rotors?|propellers?|প্রপেলার|পাখা(?= )", 1);

@@ -29,6 +29,9 @@ export type MustWin = { a: number; b: number; purpose: Purpose; who?: string; to
 const uniq = (l: (string | undefined)[]): string[] => [...new Set(l.filter((x): x is string => !!x))];
 const timeOf = (m: SceneMust): number => m.at ?? (m.t0 + m.t1) / 2;
 
+const AT = / is at /;
+/** the things and pieces a scene's pictures have in them besides the people, when there is room: what lies there, what somebody is at */
+export const namedIn = (musts: readonly SceneMust[] | undefined): string[] => uniq((musts ?? []).filter((m) => !m.strict && !m.says && (AT.test(m.what) || / lies$/.test(m.what))).flatMap((m) => m.things ?? [])).slice(0, 3);
 /** the cue of a deed: its place among the acts of the shot's clock (the actions first, then the cues of the record: plan.ts clockOf) */
 function cueOf(m: SceneMust, f: Facts): Moment["cue"] {
   const cues = f.shot.cues ?? [], n = cues.findIndex((c) => (c.deed !== undefined && c.deed === m.deed) || Math.abs(c.t - timeOf(m)) < 0.004);
@@ -38,7 +41,7 @@ function cueOf(m: SceneMust, f: Facts): Moment["cue"] {
 /** The musts of one scene as windows in seconds. Strict ones never overlap: too near to each other they are one picture of all of them. */
 export function mustWins(musts: readonly SceneMust[], f: Facts): MustWin[] {
   const here = (w: string) => f.here.includes(w), out: MustWin[] = [];
-  const deeds = musts.filter((m) => !m.says && m.who.some(here)).sort((a, b) => timeOf(a) - timeOf(b)), hard = deeds.filter((m) => m.strict);
+  const deeds = musts.filter((m) => !m.says && !AT.test(m.what) && m.who.some(here)).sort((a, b) => timeOf(a) - timeOf(b)), hard = deeds.filter((m) => m.strict);
   type Row = { m: SceneMust; first: number; last: number; who: string[]; things: string[] }; const rows: Row[] = [];
   for (const m of hard) {
     const at = timeOf(m) * f.sec, who = m.who.filter(here), p = rows.at(-1);

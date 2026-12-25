@@ -61,6 +61,8 @@ export type PartUse = {
   /** scale; a strip part (a skyline) uses `w` for its width instead */
   s: number;
   flip?: boolean;
+  /** of a strip: from where to where the lens looks at it (its own px, with room to spare). The rest need not be drawn */
+  seen?: [number, number];
   /** a seeded number 0..1 the drawer uses for its own small variation (window count, leaf angle, colour pick) */
   v: number;
   /** width in stage px, for strips and full-width parts */

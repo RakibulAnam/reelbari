@@ -18,8 +18,7 @@ import { buildPiece, type BuiltPiece } from "./builds";
 import { cameraContext, plainCamera, wishReel } from "./camera";
 import type { Wish } from "../looks/direction/types";
 import { contestsOf } from "./contests";
-import { SMALL_TABLE, smallTable } from "../story/stage/needs";
-import { STAIRCASE, staircase } from "../story/stage/spots";
+import { OWN_PIECES, TREE } from "../story/stage/needs";
 import { sized } from "../story/stage/props";
 import { briefOf, clockTime } from "../story/stage/order";
 import { byCode, filmStory, keptRecord, stageStory, tellStory } from "../story";
@@ -207,7 +206,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // Phase 4: a small object the script names that the prop library has (a hurricane lantern, a kolshi, a tin trunk)
     // is a library thing, not a built piece: drawn from the prop system with its own seed, states and sockets
     const fromLibrary = brief.places.flatMap((pl) => pl.pieces).filter((o, i, l) => o.use === "decor" && o.size !== "large" && l.findIndex((x) => x.id === o.id) === i)
-      .filter((o) => ![...(t0.things ?? []), ...held, ...knocked].some((x) => pieceId(x.id) === o.id) && !!libraryProp({ id: o.id, what: o.what }, true))
+      .filter((o) => !(story && OWN_PIECES[o.what]) && ![...(t0.things ?? []), ...held, ...knocked].some((x) => pieceId(x.id) === o.id) && !!libraryProp({ id: o.id, what: o.what }, true))
       .map((o) => ThingSchema.parse({ id: o.id, what: o.what, motion: "still", parts: [] }));
     // Phase 6: an animal the script puts in a place (a cow tied to the post, a cat on the wall) is a kit creature
     // standing in the set, never a box-built piece
@@ -235,7 +234,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       if (orders.has(o.id)) continue;
       // an object already designed as a thing stands in the set as it is
       const had = opts.reuse ? (t.builds ?? []).find((b) => b.id === o.id) : undefined;
-      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : o.what === SMALL_TABLE || o.what === STAIRCASE ? Promise.resolve({ order: o, build: (o.what === STAIRCASE ? staircase : smallTable)(o.id), source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, ends.l2, t.language));
+      orders.set(o.id, thingIds.has(o.id) ? Promise.resolve({ order: o, source: "ai" as const }) : story && o.what === TREE ? /* (the kit's tree has the limb and the trunk people use) */ Promise.resolve({ order: o, kit: "tree", source: "ai" as const }) : OWN_PIECES[o.what] ? Promise.resolve({ order: o, build: OWN_PIECES[o.what](o.id), source: "ai" as const }) : had ? Promise.resolve({ order: o, build: had, source: "ai" as const }) : buildPiece(call, t.template, o, pl, look, brief.logline, ends.l2, t.language));
     }
     const placedThings = [...orders.keys()].flatMap((id) => (thingOf.has(id) ? [thingOf.get(id)!] : []));
     // (a kit creature is drawn by the creature kit: nobody designs it)

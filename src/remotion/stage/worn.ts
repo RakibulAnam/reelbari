@@ -7,11 +7,12 @@ import type { WearKey } from "./types";
  * character; from the first moment the story touches it, the character is drawn without it and the thing itself is
  * drawn at the joint it sits on, in a hand, or on the floor: one drawing, in the open thing grammar, for every style.
  */
-export const WORN = ["wig", "helmet", "glasses", "hat", "ring", "bag", "medal", "scarf", "stain", "stick", "mask", "tank", "harness", /** laid round the shoulders: it is part of the drawn body (figure/where.ts) */ "coat"] as const;
+export const WORN = ["wig", "helmet", "glasses", "hat", "ring", "bag", "medal", "scarf", "stain", "stick", "mask", "tank", "harness", /** laid round the shoulders: it is part of the drawn body (figure/where.ts) */ "coat", /** these too are garments of the drawn body */ "crown", "necklace", "tie", "gloves", "shoes", /** cloth before mouth and nose */ "facemask", /** what a player wears while the game is on (sports/dress.ts): clothes too */ "kit"] as const;
 export type WornKind = (typeof WORN)[number];
 export type WornSlot = "hair" | "eyes" | "head" | "hand" | "shoulder" | "neck" | "chest" | /** pushed up onto the hair: glasses, goggles */ "crown";
 const WORDS: [WornKind, RegExp][] = [
   ["mask", /\b(?:div(?:ing|er'?s)|scuba|snorkel\w*|swim\w*) (?:mask|goggles)|\bsnorkels?\b|ডুবুরির মুখোশ/i], ["tank", /\b(?:air|oxygen|scuba|diving) (?:tank|cylinder)s?\b|অক্সিজেন সিলিন্ডার/i], ["harness", /\b(?:climbing |safety )?harness\b/i],
+  ["facemask", /\bmasks?\b|মাস্ক|মুখোশ/i], ["crown", /\b(?:crown|tiara)s?\b|মুকুট/i], ["gloves", /\b(?:gloves?|mittens?)\b|দস্তানা/i], ["shoes", /\b(?:shoes?|sandals?|slippers?|sneakers?|boots?|flip-?flops?)\b|জুতা|জুতো|স্যান্ডেল/i], ["necklace", /\b(?:necklaces?|garlands?|pendant|beads)\b|\bmala\b|মালা/i], ["tie", /\b(?:neck|bow ?)?tie\b/i],
   ["wig", /\bwigs?\b|toupee|hairpiece|পরচুলা/i], ["helmet", /helmet|হেলমেট/i], ["glasses", /glasses|spectacles|চশমা/i],
   ["medal", /medal|মেডেল|পদক|ribbon like a medal/i], ["ring", /\brings?\b|আংটি/i], ["hat", /\b(?:hat|cap|topi)\b|টুপি/i],
   ["scarf", /scarf|gamcha|gamchha|orna|গামছা|ওড়না|মাফলার/i], ["bag", /\b(?:bag|backpack|satchel)\b|ব্যাগ|ঝোলা/i],
@@ -19,7 +20,9 @@ const WORDS: [WornKind, RegExp][] = [
 /** the worn thing some words name, or null ("a new sky blue scooter helmet" -> helmet) */
 export const wornKindOf = (words: string): WornKind | null => WORDS.find(([, re]) => re.test(words))?.[0] ?? null;
 export const isWorn = (k: unknown): k is WornKind => (WORN as readonly unknown[]).includes(k);
-export const SLOT: Record<WornKind, WornSlot> = { wig: "hair", helmet: "hair", glasses: "eyes", hat: "head", ring: "hand", bag: "shoulder", medal: "neck", scarf: "neck", stain: "chest", stick: "hand", mask: "eyes", tank: "shoulder", harness: "chest", coat: "chest" };
+export const SLOT: Record<WornKind, WornSlot> = { wig: "hair", helmet: "hair", glasses: "eyes", hat: "head", ring: "hand", bag: "shoulder", medal: "neck", scarf: "neck", stain: "chest", stick: "hand", mask: "eyes", tank: "shoulder", harness: "chest", coat: "chest", crown: "hair", necklace: "neck", tie: "neck", gloves: "hand", shoes: "chest", facemask: "head", kit: "chest" };
+/** what the drawn body puts on itself, as a garment of its recipe (figure/where.ts), and in which colour when no word gives one */
+export const GARMENT: Partial<Record<WornKind, { what: string; slot: string; shape: string; color: string; length: number }>> = { coat: { what: "brown coat", slot: "outer", shape: "loose", color: "#8a5a34", length: 0.6 }, crown: { what: "gold crown", slot: "head", shape: "band", color: "#f0b52c", length: 0 }, necklace: { what: "necklace of beads", slot: "neck", shape: "band", color: "#e8b830", length: 0 }, tie: { what: "tie", slot: "neck", shape: "fitted", color: "#a83232", length: 0 }, gloves: { what: "gloves", slot: "hands", shape: "fitted", color: "#c8382c", length: 0 }, shoes: { what: "shoes", slot: "feet", shape: "fitted", color: "#c8382c", length: 0 }, /** (several garments at once: figure/where.ts asks sports/dress.ts for them) */ kit: { what: "kit", slot: "top", shape: "fitted", color: "#c8382c", length: 0 } };
 
 type Fig = { hair?: string; head?: string; acc?: string[]; drape?: string } & Record<string, unknown>;
 const without = <T,>(l: T[] | undefined, re: RegExp): T[] | undefined => (l ? l.filter((x) => !re.test(String((x as { kind?: unknown })?.kind ?? x))) : l);
@@ -81,6 +84,7 @@ return { height: 0.26, parts: [P("blob", 15, 70, wavy ? 32 : 24, wavy ? 58 : 40,
   if (kind === "helmet" && SPACE.test(what)) return { height: 0.3, parts: [P("ellipse", 50, 48, 94, 90, "#cfe8f4", { role: "body", opacity: 0.22 }), P("ring", 50, 48, 94, 90, "#eef1f4", { thick: 5 }), P("round", 5, 50, 9, 26, "#d5dae0", { round: 0.6 }), P("arc", 66, 24, 28, 14, "#ffffff", { thick: 4, rot: 28 }), P("round", 50, 92, 76, 12, "#d5dae0", { round: 0.8 }), P("round", 50, 92, 76, 3, "#e8703a", { round: 1 })] };
   // (the pane is only a breath of blue: the eyes under it do the acting)
   if (kind === "mask") { const q = colourIn(what, "#2f6fb8"); return { height: 0.16, parts: [P("round", 14, 46, 26, 9, "#2a2a34", { round: 1 }), P("ellipse", 60, 50, 74, 54, "#d3edf6", { opacity: 0.16 }), P("ring", 60, 50, 78, 58, q, { role: "body", thick: 8 }), P("line", 17, 34, 6, 60, "#f0a030", { thick: 6 })] }; }
+  if (kind === "facemask") { const q = colourIn(what, "#cfe4ea"); return { height: 0.12, parts: [P("round", 50, 50, 78, 62, q, { role: "body", round: 0.5 }), P("line", 50, 38, 62, 3, tone(q, -0.18), { thick: 3 }), P("line", 50, 52, 62, 3, tone(q, -0.18), { thick: 3 }), P("line", 50, 66, 62, 3, tone(q, -0.18), { thick: 3 }), P("line", 4, 36, 26, 3, tone(q, -0.25), { thick: 4, rot: 14 })] }; }
   if (kind === "tank") return { height: 0.34, parts: [P("round", 50, 56, 40, 80, colourIn(what, "#f0bd38"), { role: "body", round: 1 }), P("round", 50, 40, 42, 6, "#5f6875", { round: 0.4 }), P("round", 50, 72, 42, 6, "#5f6875", { round: 0.4 }), P("round", 50, 12, 14, 12, "#5f6875", { round: 0.4 })] };
   if (kind === "harness") { const q = colourIn(what, "#e8703a"); return { height: 0.36, parts: [P("line", 30, 32, 56, 8, q, { thick: 8, rot: 76 }), P("line", 70, 32, 56, 8, q, { thick: 8, rot: -76 }), P("round", 50, 34, 44, 8, q, { round: 0.5 }), P("round", 50, 64, 74, 11, tone(q, -0.2), { role: "body", round: 0.5 }), P("line", 30, 84, 34, 8, q, { thick: 7, rot: 104 }), P("line", 70, 84, 34, 8, q, { thick: 7, rot: 76 }), P("ring", 50, 52, 13, 15, "#d5dae0", { thick: 4 })] }; }
   if (kind === "helmet") {
@@ -102,6 +106,7 @@ export function wornPlace(w: WornNow, headR: number): { joint: "head" | "neck" |
   if (w.kind === "helmet" && w.thing && SPACE.test(w.thing)) return { joint: "head", dx: headR * 0.04, dy: headR * 1.12, px: headR * 3.1, turn: true };
   // (up on the hair: over the forehead and tipped back a little, both rings to be seen against it)
   if (w.slot === "crown") return { joint: "head", dx: headR * 0.16, dy: -headR * 0.42, px: headR * (w.kind === "mask" ? 1.8 : 1.35), turn: true };
+  if (w.kind === "facemask") return { joint: "head", dx: headR * 0.3, dy: headR * 1.12, px: headR * 1.2, turn: true };
   if (w.kind === "mask") return { joint: "head", dx: headR * 0.24, dy: headR * 0.72, px: headR * 2, turn: true };
   if (w.kind === "tank") return { joint: "chest", dx: -headR * 0.95, dy: headR * 1.15, px: headR * 2, turn: false };
   if (w.kind === "harness") return { joint: "chest", dx: headR * 0.04, dy: headR * 2.35, px: headR * 2.2, turn: false };
@@ -117,7 +122,7 @@ export function wornPlace(w: WornNow, headR: number): { joint: "head" | "neck" |
 /** a thing that is something worn, given its drawing when it has none of its own */
 export function dressThing(t: Thing): Thing {
   const kind = wornKindOf(`${t.id} ${t.what}`);
-  if (!kind || (kind === "bag" && (t.prop || t.parts.length > 6)) || t.creature) return t;
+  if (!kind || GARMENT[kind] /* (in a hand or on the floor it is drawn as the thing it is) */ || (kind === "bag" && (t.prop || t.parts.length > 6)) || t.creature) return t;
   const d = wornParts(kind, `${t.id} ${t.what}`);
   return { ...t, parts: d.parts as unknown as Thing["parts"], height: d.height, prop: undefined, repeat: undefined };
 }

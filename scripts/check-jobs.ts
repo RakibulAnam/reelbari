@@ -75,7 +75,7 @@ async function main() {
   const { demoRepo } = await import("../src/lib/demo/device");
   const { splitLines } = await import("../src/lib/voice/together");
   const { wavDurationSec } = await import("../src/lib/voice/wav");
-  const { bitrateFor, leftBn, pieces, takeRung, testWindows } = await import("../src/lib/render/device/plan");
+  const { bitrateFor, leftBn, pieces, quickRung, restFor, testWindows } = await import("../src/lib/render/device/plan");
   const { JAN_2027, llmCost, voiceCost } = await import("../src/lib/cost");
   const { pruneLegacySounds } = await import("../src/lib/sound/bank");
   const out = (globalThis as { __voiceDayOut?: Map<string, number> }).__voiceDayOut!;
@@ -291,8 +291,25 @@ async function main() {
   ok("a tiny tail joins the piece before", pieces(250, 30).length === 1 && pieces(30, 30).length === 1);
   { const w = testWindows([{ frames: 60, weight: 1, place: "a" }, { frames: 90, weight: 5, place: "b" }], 150); ok("the test windows lie inside the reel, on the busiest shot and on a cut", w.busy[0] >= 60 && w.busy[1] < 150 && w.cut[0] < 60 && w.cut[1] >= 60 && testWindows([{ frames: 10, weight: 1, place: "a" }], 10).busy[1] <= 9); }
   ok("a 70 s reel fits the 50 MB limit", (bitrateFor(70, 1080, 50) + 192_000) * 70 / 8 < 50 * 1024 * 1024 * 0.86 && bitrateFor(20, 1080, 50) === 8_000_000);
-  ok("speeds choose the step", takeRung([{ rung: 0, work: 3.9 }]) === 0 && takeRung([{ rung: 0, work: 7 }, { rung: 3, work: 5 }]) === 3 && takeRung([{ rung: 0, work: null }, { rung: 4, work: 8.1 }]) === null);
+  ok("a quicker way is one that saves a third, the lightest when none is quick enough", quickRung(6, [600, 600, 600, 300, 200], [0, 3, 4]) === 3 && quickRung(20, [600, 600, 600, 300, 200], [0, 3, 4]) === 4 && quickRung(20, [600, 600, 600, 550, 500], [0, 3, 4]) === null);
+  {
+    const hot = (probe: number[], rests: { ms: number; at: number }[] = [], drawing = 600_000) => restFor({ probe, rests, drawing });
+    ok("a hot phone rests, longer when that did not help, and at last goes on as it is", hot([10, 11, 12]) === 0 && hot([10, 16]) === 20_000 && hot([10, 16, 16], [{ ms: 20_000, at: 16 }]) === 45_000 && hot([10, 16, 12, 17], [{ ms: 20_000, at: 25 }]) === 20_000 && hot([10, 16, 16], [{ ms: 90_000, at: 16 }]) === 0 && hot([10, 40], [{ ms: 90_000, at: 41 }], 10_000) === 0);
+  }
   ok("the time left is said in Bangla", leftBn(61_000) === "প্রায় ২ মিনিট বাকি" && leftBn(3000) === "আর কয়েক সেকেন্ড");
+
+  {
+    const { firstRung, judge, paceOf } = await import("../src/lib/render/device/watch"), { rangeOf, takesBn, takesEn, takesMs } = await import("../src/lib/render/device/plan");
+    ok("the preview begins in the middle, lower on a weak phone, by its own figure once that is known", firstRung([0, 3, 4], {}) === 3 && firstRung([0, 2, 3, 4], { cores: 2 }) === 4 && firstRung([0, 3, 4], { work: 9 }) === 4 && firstRung([0, 3, 4], { work: 0.4 }) === 0);
+    ok("what is drawn unseen says up, stay or down", judge([5, 6, 5], 30) === "room" && judge([15, 16, 17], 30) === "good" && judge([40, 40, 45], 30) === "poor");
+    /** plays so many seconds, a frame every `ms` (a cut that takes 300 ms every three seconds): when it went down */
+    const play = (p: ReturnType<typeof paceOf>, ms: number, sec: number, cuts = false) => { let t = 0, cut = 3000; const down: number[] = []; p.restart(0); while (t < sec * 1000) { t += cuts && t > cut ? ((cut += 3000), 300) : ms; if (p.frame(t)) down.push(t); } return down; };
+    const a = paceOf([0, 3, 4], 3, 30), b = paceOf([0, 3, 4], 3, 30), c = paceOf([0, 3, 4], 3, 30), d = paceOf([0, 3, 4], 0, 30);
+    ok("a stutter goes down within two seconds, and only as far as there are steps", (play(a, 70, 6)[0] ?? 9e9) < 2000 && a.rung() === 4 && !a.rest(), a.rung());
+    ok("cuts that build a set are no stutter", !play(b, 1000 / 30, 20, true).length && b.rung() === 3);
+    ok("a calm preview goes up when it pauses, and not again to a step that stuttered", !play(c, 1000 / 30, 6).length && c.rest() && c.rung() === 0 && play(d, 60, 3).length > 0 && (play(d, 1000 / 30, 6), !d.rest()), [c.rung(), d.rung()]);
+    ok("how long it takes is said before the start", rangeOf(70)[0] === 1 && rangeOf(70)[1] > rangeOf(30)[1] && takesBn(130_000) === "প্রায় ৩ মিনিট" && takesEn(41_000) === "about 50 seconds" && takesMs(2, 20, 400_000) === 40_000 + 3000 + 25_000);
+  }
 
   // ── prices ──
   const say = { kind: "speak" as const, model: "gemini-3.8-flash-tts", chars: 1, seconds: 10, ms: 1, ok: true };

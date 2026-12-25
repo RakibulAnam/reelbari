@@ -1,3 +1,4 @@
+import { colourIn, GARMENT } from "../../worn";
 import type { Character, SceneTimeline } from "../../../schema";
 import type { P3, Recipe } from "../../../recipe";
 import { bodyOf, project, readRecipe, recipeOf, recipesOf, solve, unitPx, viewOf } from "./late";
@@ -5,6 +6,7 @@ import { BASE, FLOOR } from "../../catalog";
 import { DEFAULT_CHAR, type ActorNow } from "../../play";
 import { POSES } from "../../rig";
 import { actingFor } from "./acting";
+import { kitted } from "../../../sports/dress";
 
 /**
  * Where the parts of a recipe's body are on the stage, for everything that is not drawing: the camera, the bubble, an
@@ -76,14 +78,16 @@ function marked(a: ActorNow, r: Recipe): Recipe {
 }
 export const unladen = (a: ActorNow, r: Recipe): Recipe => marked(a, without(a, r));
 /** a coat somebody has laid round them: it hangs open from the shoulders */
-const coated = new WeakMap<Recipe, Recipe>(), COAT = { what: "brown coat", slot: "outer", shape: "loose", color: "#8a5a34", pattern: "none", length: 0.6, flare: 0.2, parts: [] } as Recipe["garments"][number];
+const coated = new WeakMap<Recipe, Map<string, Recipe>>();
 const bald = new WeakMap<Recipe, Recipe>(), bare = new WeakMap<Recipe, Recipe>();
 function without(a: ActorNow, r0: Recipe): Recipe {
   // whoever wears a wig has nothing under it, on the head or on the floor
   let r = r0; if (a.off?.includes("wig") && !/^(?:bald|none)$/.test(r0.hair.style)) { let q = bald.get(r0); if (!q) bald.set(r0, (q = { ...r0, hair: { ...r0.hair, style: "bald" } })); r = q; }
   // whoever has taken their glasses off, or pushed them up, does not look through a second pair
   if (a.off?.includes("glasses") && r.face.eyes.glasses) { let q = bare.get(r); if (!q) bare.set(r, (q = { ...r, face: { ...r.face, eyes: { ...r.face.eyes, glasses: "" } } })); r = q; }
-  if (a.worn?.some((w) => w.kind === "coat")) { let q = coated.get(r); if (!q) coated.set(r, (q = { ...r, garments: [...r.garments.filter((g) => g.slot !== "outer"), COAT] })); r = q; }
+  // (a tie takes the place of a scarf, a crown the place of a cap; one recipe for each set of them)
+  const on = a.worn?.filter((w) => GARMENT[w.kind] && w.kind !== "kit") ?? []; if (on.length) { const key = on.map((w) => `${w.kind}:${w.thing ?? ""}`).join("|"); let m = coated.get(r); if (!m) coated.set(r, (m = new Map())); let q = m.get(key); if (!q) { const add = on.map((w) => { const g = GARMENT[w.kind]!; return { ...g, color: colourIn((w.thing ?? "").replace(/[-_]/g, " "), g.color), pattern: "none", flare: g.slot === "outer" ? 0.2 : 0, parts: [] } as unknown as Recipe["garments"][number]; }); m.set(key, (q = { ...r, garments: [...r.garments.filter((g) => !add.some((x) => x.slot === g.slot)), ...add] })); } r = q; }
+  r = kitted(r, a.worn?.find((w) => w.kind === "kit")?.thing);
   if (!a.off?.includes("stick") || !r.carried.length) return r;
   let q = light.get(r); if (!q) light.set(r, (q = { ...r, carried: r.carried.filter((c) => !/cane|staff|stick|lathi/i.test(c.what)) })); return q;
 }
@@ -102,7 +106,7 @@ export function withSpots(t: SceneTimeline, actors: ActorNow[], sec: number, pla
 /** the point of somebody's body a step names ("cheek", "hand"), where it is really drawn */
 export function partAt(a: ActorNow, part: string | undefined): Pt | null {
   const s = a.at; if (!s) return null; const p = part ?? "chest", face = a.face;
-  const q: Pt = /^(?:hand|sleeve)$/.test(p) ? s.hand : /^handF|sleeveF$/.test(p) ? s.handF : /mouth/.test(p) ? s.mouth : p === "crown" ? { x: s.head.x + face * s.r * 0.08, y: s.head.y - s.r * 0.86 } : p === "over" ? { x: s.head.x + face * s.r * 0.2, y: s.head.y - s.r * 1.55 } : /^(?:head|hair)$/.test(p) ? { x: s.head.x, y: s.head.y - s.r * 0.8 } : /ear$|headB|nape/.test(p) ? { x: s.head.x - face * s.r * 0.6, y: s.head.y } : /cheek|face|nose|headN|earN/.test(p) ? { x: s.head.x + face * s.r * 0.75, y: s.head.y + s.r * 0.25 } : /eyes|forehead/.test(p) ? { x: s.head.x + face * s.r * 0.7, y: s.head.y - s.r * 0.35 } : /neck|chin/.test(p) ? s.chin : /back/.test(p) ? s.back : /shoulder/.test(p) ? s.chest : /hip|pocket|lap/.test(p) ? s.hip : p === "wave" ? { x: s.head.x + face * (s.r + 74), y: s.head.y - s.r * 0.35 } : /foot|knee/.test(p) ? s.foot : s.belly;
+  const q: Pt = /^(?:hand|sleeve)$/.test(p) ? s.hand : /^handF|sleeveF$/.test(p) ? s.handF : /mouth/.test(p) ? s.mouth : p === "crown" ? { x: s.head.x + face * s.r * 0.08, y: s.head.y - s.r * 0.86 } : p === "over" ? { x: s.head.x + face * s.r * 0.2, y: s.head.y - s.r * 1.55 } : /^(?:head|hair)$/.test(p) ? { x: s.head.x, y: s.head.y - s.r * 0.8 } : /ear$|headB|nape/.test(p) ? { x: s.head.x - face * s.r * 0.6, y: s.head.y } : /cheek|face|nose|headN|earN/.test(p) ? { x: s.head.x + face * s.r * 0.75, y: s.head.y + s.r * 0.25 } : /eyes|forehead/.test(p) ? { x: s.head.x + face * s.r * 0.7, y: s.head.y - s.r * 0.35 } : /neck|chin/.test(p) ? s.chin : /back/.test(p) ? s.back : /shoulder/.test(p) ? s.chest : /hip|pocket|lap/.test(p) ? s.hip : p === "wave" ? { x: s.head.x + face * (s.r + 74), y: s.head.y - s.r * 0.35 } : /* (a hand that carries the voice: before the chin, past the face) */ p === "call" ? { x: s.head.x + face * s.r * 1.5, y: s.head.y + s.r * 0.8 } : p === "knee" ? { x: s.hip.x + (s.foot.x - s.hip.x) * 0.45 + face * s.r * 0.3, y: s.hip.y + (s.foot.y - s.hip.y) * 0.42 } : /foot/.test(p) ? s.foot : s.belly;
   return { x: a.x + q.x, y: a.y + q.y };
 }
 

@@ -1,3 +1,4 @@
+import { sexAge } from "../story/sentences";
 import { fliesByName } from "../../remotion/stage/airborne";
 import { CAST_IDS, CharacterSchema, type Character, type Scene, type SceneTimeline, type Thing } from "../../remotion/schema";
 import { isThreeD } from "../../remotion/looks";
@@ -142,8 +143,8 @@ export function repair(input: SceneTimeline, opts: RepairOpts = {}): Repaired {
       if (near) { byKey.set(ref, near.id); continue; }
       // everybody who speaks in the user's own script is a person of their own, also in a style that plans for fewer
       if (characters.length < (opts.keep ? 6 : c.characters[1])) {
-        // a role word tells the gender ("girl", "মা"); the stand-in brings a real name and a look unlike the others
-        const female = /girl|woman|mother|mom|^ma$|^amma|sister|apu|aunt|grand(ma|mother)|lady|wife|মা|মেয়ে|বোন|আপু|দাদি|নানি|খালা|ফুপু/.test(ref);
+        // a role word, a name or the "she" behind it tells the gender ("girl", "মা"); the stand-in brings a real name and a look unlike the others
+        const female = /girl|woman|mother|mom|^ma$|^amma|sister|apu|aunt|grand(ma|mother)|lady|wife|মা|মেয়ে|বোন|আপু|দাদি|নানি|খালা|ফুপু/.test(ref) || sexAge({ id: ref }, scenes.map((x, k) => ({ n: k + 1, text: x.voiceover, scene: k, from: 0, to: 0 }))).gender === "female";
         const pool = STAND_INS.filter((x) => (x.gender === "female") === female && !characters.some((ch) => ch.id === x.id || similar(ch.topColor ?? "#888888", x.topColor ?? "#888888")));
         const base = pool[0] ?? STAND_INS.find((x) => (x.gender === "female") === female) ?? STAND_INS[0];
         const looksLikeName = !/^(boy|girl|man|woman|kid|child|friend|person|guy|lady|father|mother|teacher|student|doubter|guide)\d*$/.test(ref);

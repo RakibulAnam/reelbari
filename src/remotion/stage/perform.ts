@@ -57,7 +57,7 @@ type Vec = { N: P3; F: P3; Nk: number; Fk: number };
 // ───────────── who they are ─────────────
 export type Nature = { /** how long a movement takes against a grown-up's */ slow: number; /** how big it is */ size: number; heavy: number; young: boolean; old: boolean; /** an animal: it says it with its head */ beast: boolean };
 const natures = new WeakMap<object, Map<string, Nature>>();
-function natureOf(t: SceneTimeline, who: string): Nature {
+export function natureOf(t: SceneTimeline, who: string): Nature {
   let m = natures.get(t); if (!m) natures.set(t, (m = new Map())); const had = m.get(who); if (had) return had;
   const c = t.characters?.find((x) => x.id === who), age = String(c?.age ?? ""), old = /old|elder|senior/.test(age), young = /child|kid|baby|toddler/.test(age);
   let weight = c?.build === "heavy" ? 0.8 : 0.4, talk = "small", beast = false; try { const r = recipeFor(t, who); if (r) { beast = bodyOf(r).form !== "upright"; weight = r.movement.weight; talk = r.movement.talk; } } catch { /* the plain ones do */ }
@@ -144,7 +144,7 @@ function act(a: ActorNow, pl0: Play, o: PerformIn, Y: Ways): ActorNow {
   // (what the hands were at is put away in good time before the new pose, and nothing else begins until it stands)
   const leave = (j: number) => { if (bound > 0.5) return 0; const w = wait - j * K, s = since + j * K; return Math.min(0.999, w < 12 ? smooth(1 - w / 12) : a.act && a.act.at > 0 && !(a.went !== undefined && Math.abs(a.act.at - a.went) < 2) ? 1 - smooth(s / 9) : 0); };
   // ── what is free to act ──
-  const given = !struck && (KEEPS.test(name) || p0.armN[1] > 128), arms = (1 - bound) * (1 - clamp(hand * 1.6)) * (1 - walk) * (a.ride || o.faceOnly || o.handsBusy || given ? 0 : struck ? gone : 1) * (1 - leave(0)), armsAt = (j: number) => (arms < 0.001 ? arms : ((arms / (1 - leave(0))) * (1 - leave(j)) * (struck ? goneAt(j) : 1)) / (struck ? gone : 1)), head = (1 - bound) * (T && /^self\.(?:ear|mouth|eyes|face|head|cheek|nose)/.test(T.target ?? "") ? 1 - (T.k ?? 0) : T?.kind === "look" ? 0.3 : 1) * (name === "facepalm" || name === "cry" ? gone : 1), body = (1 - bound) * (1 - walk) * (a.ride ? 0 : 1);
+  const given = !struck && (KEEPS.test(name) || p0.armN[1] > 128), arms = (1 - bound) * (1 - clamp(hand * 1.6)) * (1 - walk) * (a.ride || o.faceOnly || o.handsBusy || given ? 0 : struck ? gone : 1) * (1 - (a.bodily ?? 0)) * (1 - leave(0)), armsAt = (j: number) => (arms < 0.001 ? arms : ((arms / (1 - leave(0))) * (1 - leave(j)) * (struck ? goneAt(j) : 1)) / (struck ? gone : 1)), head = (1 - bound) * (T && /^self\.(?:ear|mouth|eyes|face|head|cheek|nose)/.test(T.target ?? "") ? 1 - (T.k ?? 0) : T?.kind === "look" ? 0.3 : 1) * (name === "facepalm" || name === "cry" ? gone : 1), body = (1 - bound) * (1 - walk) * (a.ride ? 0 : 1);
   // hands that carry something: the free one talks
   const beats = a.held ? (plan.free ??= plan.beats.map((b) => (b.go.n && !b.go.f && !b.go.F ? { ...b, go: { ...b.go, n: undefined, f: b.go.n } } : b))) : plan.beats, own = a.held ? 0.25 : 1, sit = seated ? 14 : 0, seen = new Map<number, ReturnType<typeof beatAt>>(), beat = (f: number) => { let q = seen.get(f); if (!q) seen.set(f, (q = beatAt(beats, f, Y.stroke))); return q; };
   const B = beat(g), lag = beat(g - 2), first = beat(g + Y.lead);

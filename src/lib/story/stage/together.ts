@@ -2,7 +2,7 @@ import type { Scene } from "./scene";
 import { holderOf, work, type D } from "./tools";
 
 /** the last steps to somebody before the word, for whoever can walk and stands further off than an arm's length */
-function near(S: Scene, who: string, to: string, s: number, gap: number): void {
+export function near(S: Scene, who: string, to: string, s: number, gap: number): void {
   const me = S.mem.men.get(who)!, other = S.mem.men.get(to)!, still = me.loc.kind === "floor" || me.loc.kind === "high"; if (!still || me.is.pose !== "stand" || other.loc.kind === "floor" && me.loc.row !== other.loc.row || Math.abs(me.loc.x - other.loc.x) < gap + 0.08 || s < 0.5) return;
   const x = other.loc.x + (me.loc.x > other.loc.x ? gap : -gap); me.loc = { ...me.loc, x, at: S.floor(x, false, me.loc.row ?? (me.loc.kind === "high" ? 1480 : 1610)) }; S.key(who, Math.max(0.02, s - 0.9), { at: me.loc.at, walk: true });
 }

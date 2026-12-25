@@ -22,7 +22,7 @@ export type ActorKey = { t: number; at?: string; pose?: PoseName; mood?: Mood; f
 /** angle (3D): eye level, low (looking up, for drama), high (looking down), side (a profile two-shot) */
 export type CamKey = { t: number; size: "wide" | "medium" | "close" | "two" | "insert"; on?: string; cut?: boolean; push?: number; angle?: "eye" | "low" | "high" | "side" } & CamKeyV2;
 /** something a piece does: a door opens (0..1) or is knocked on, a clock is set or runs to a value, a TV turns on */
-export type SetKey = { t: number; piece: string; open?: number; knock?: number; value?: number; on?: number; /** which side of it is seen: a sheet turned over, a door from the side with no handle */ side?: number; over?: number };
+export type SetKey = { t: number; piece: string; open?: number; knock?: number; value?: number; on?: number; /** which side of it is seen: a sheet turned over, a door from the side with no handle */ side?: number; over?: number; /** what is true of it from here on: torn, broken, wet, empty (prop/after.ts) */ after?: string };
 /**
  * Something that HAPPENS, so a story is shown and not only said. The engine plays each one out physically:
  * the doer winds up and strikes on `t`, the object travels on an arc, the target reacts.
@@ -319,7 +319,7 @@ export type WaterPlan = { level: Keyed; flow?: number; color?: string;
   floats?: { kind: string; x?: number; y?: number; size?: number; state?: "bob" | "drift" | "sink"; sinkAt?: number }[] };
 
 // ───────────── steps: the small moves an acted beat is made of ─────────────
-export const STEP_KINDS = ["reach", "grip", "move", "turn", "press", "release", "lean", "kneel", "climb", "look", "hold", "wipe", "pull", "push", "tear", "open", "close", "jump"] as const;
+export const STEP_KINDS = ["reach", "grip", "move", "turn", "press", "release", "lean", "kneel", "climb", "look", "hold", "wipe", "pull", "push", "tear", "open", "close", "jump", /* a deed put together from parts (story/stage/parts.ts): what the hand, the foot, the head or the body does there, `n` times */ "strike", "tap", "tilt", "scoop", "shake", "wave", "join", "strum", "lift", "lower"] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 /** the part of the body that does it: a role every body plan has (src/remotion/recipe/joints.ts), never a bone */
 export const STEP_PARTS = ["head", "mouth", "grasper", "grasper2", "graspers", "foot", "seat", "back"] as const;
@@ -340,6 +340,8 @@ export type Step = {
   path?: [number, number][];
   /** how far: a drawer's 0..1, a lean's or a turn's share of full */
   amount?: number;
+  /** how often, for what is done again and again (a tap, a stir, a shake) */
+  n?: number;
   ease?: Ease;
 };
 

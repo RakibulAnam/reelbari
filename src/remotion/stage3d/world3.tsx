@@ -1,3 +1,4 @@
+import { onCarriers } from "./carried3";
 import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { useVideoConfig } from "remotion";
 import * as THREE from "three";
@@ -52,6 +53,8 @@ import { before as near, inGlass, shadeCasters, isMirror, isScreen, mirrorPx, sh
 import { paneOf, type Pane } from "../stage/shadesview";
 import { back3, glassPicture, pane3, pond3, shades3, type Twin, type TwinOf } from "./shades3";
 import { extentOf, isCup, modelOf, thingForm, thingOfPlan } from "./things3";
+import { laughs } from "../stage/strike";
+import { GARMENT } from "../stage/worn";
 import { wornForm } from "./worn3";
 
 /**
@@ -94,6 +97,13 @@ const nowOf = (sf: ShotFrame): WorldFull | undefined => (sf.pl as Worldly).world
  * middle and last frame: the far picture and what is put away. Worked out from the frame numbers alone, so any frame
  * of a video made in pieces has the same.
  */
+/**
+ * What is painted first among things of the same depth: by the kind of their surface, by how far they are, then as they hang on the stage. three.js
+ * goes by the numbers it gave things when they were made, so an edge would hang on which frame a phone happened to draw first.
+ */
+const ranks = new WeakMap<THREE.Material, number>(), rankOf = (m: THREE.Material): number => { let n = ranks.get(m); if (n === undefined) { n = 7; for (const c of `${m.type}|${m.side}|${m.customProgramCacheKey()}`) n = (Math.imul(n, 31) + c.charCodeAt(0)) | 0; ranks.set(m, n); } return n; };
+type Drawn = { groupOrder: number; renderOrder: number; material: THREE.Material; z: number };
+const nearFirst = (a: Drawn, b: Drawn) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rankOf(a.material) - rankOf(b.material) || a.z - b.z, farFirst = (a: Drawn, b: Drawn) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z;
 type Cut = { key: string; eyes: [Eye, Eye, Eye]; mid: ShotFrame };
 const cuts = new WeakMap<SceneTimeline, Map<string, Cut>>();
 function cutOf(look: Look3, p: WorldProps, sf: ShotFrame): Cut {
@@ -101,7 +111,7 @@ function cutOf(look: Look3, p: WorldProps, sf: ShotFrame): Cut {
   const j = keys.findIndex((k, q) => q > i && k.cut), key = `${look.id}|${p.index}|${n}|${p.from}|${i}`, had = m.get(key); if (had) return had;
   const shot = (f: number) => shotFrame(p.timeline, p.scene, p.index, Math.max(0, Math.min(n - 1, f)), n, p.from, 1), t0 = keys[i]?.t ?? 0, t1 = j > 0 ? keys[j].t : 1;
   let a = Math.floor(t0 * n), b = Math.ceil(t1 * n) - 1; if (i > 0) while (a < n - 1 && shot(a).pl.cam.t < t0) a++; if (j > 0) while (b > a && shot(b).pl.cam.t >= t1) b--;
-  const mid = shot((a + b) >> 1), eyes = [shot(a), mid, shot(b)].map((q) => eyeOf(camOf(look, q, nowOf(q)))) as Cut["eyes"];
+  const mid = shot((a + b) >> 1), eyes = [shot(a), mid, shot(b)].map((q) => { const e = eyeOf(camOf(look, q, nowOf(q))), r = (n: number) => Math.round(n * 1000) / 1000; return { ...e, eye: e.eye.map(r) as Eye["eye"], yaw: r(e.yaw), pitch: r(e.pitch), roll: r(e.roll), f: r(e.f), cx: r(e.cx), cy: r(e.cy) }; }) as Cut["eyes"]; // (as round as in the name below)
   // (named by where the eye is, not by its shot: a talk that cuts back to the same place finds its picture again)
   const cut: Cut = { key: eyes.map((e) => [...e.eye, e.yaw, e.pitch, e.roll, e.f, e.cx, e.cy].map((n) => n.toFixed(3)).join()).join("|"), eyes, mid }; if (m.size > 40) m.delete(m.keys().next().value!); m.set(key, cut); return cut;
 }
@@ -141,15 +151,19 @@ class Engine {
   posed = ""; /** the browser has taken the graphics card away */ lost = false; /** put away for one of another step */ gone = false; /** the set of the pose, and the set-up it is seen in */ private set: Made | null = null;
   /** the look with a coarser cut, for the many people of a crowd */
   readonly rough: Look3;
+  /** and on a weak phone the coarsest, for whoever is small in the picture */
+  readonly tiny: Look3;
   constructor(public look: Look3, bare?: THREE.WebGLRenderer, public q?: Quality) {
-    this.rough = { ...look, ...(q?.lite && look.round.limb > 12 ? { shapes: coarse(look.shapes) } : {}), round: q?.lite ? { limb: Math.min(8, look.round.limb), along: 1, small: Math.min(5, look.round.small) } : { limb: Math.max(8, look.round.limb - 6), along: 1, small: Math.max(6, look.round.small - 2) } };
+    this.rough = { ...look, ...(q?.lite ? { lite: true } : {}), ...(q?.lite && look.round.limb > 12 ? { shapes: coarse(look.shapes) } : {}), round: q?.lite ? (look.round.limb > 12 ? { limb: 8, along: 1, small: 5 } : { limb: 7, along: 1, small: 4 }) : { limb: Math.max(8, look.round.limb - 6), along: 1, small: Math.max(6, look.round.small - 2) } };
+    this.tiny = { ...this.rough, round: look.round.limb > 12 ? { limb: 6, along: 1, small: 4 } : { limb: 5, along: 1, small: 3 } };
     this.r = bare ?? new THREE.WebGLRenderer({ canvas: document.createElement("canvas"), antialias: q?.msaa !== false, alpha: false, powerPreference: "high-performance" });
     if (!bare) this.r.domElement.addEventListener("webglcontextlost", (ev) => { if (this.gone) return; ev.preventDefault(); this.lost = true; if (engines.get(look.id) === this) engines.delete(look.id); for (const f of redraws) f(); window.dispatchEvent(new Event("reelbari:lost3d")); /* (a video that is being made draws the piece again: lib/render/device/draw.tsx) */ });
     this.r.toneMapping = look.tone.mapping; this.r.toneMappingExposure = look.tone.exposure; this.r.shadowMap.enabled = !!look.shadow; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false;
+    this.r.setOpaqueSort?.(nearFirst as never); this.r.setTransparentSort?.(farFirst as never);
     this.rig = look.light(); if (look.shadow) { const n = Math.min(look.shadow.size, q?.shadow ?? 4096); this.rig.key.shadow.mapSize.set(n, n); this.rig.key.shadow.radius = look.shadow.radius; }
     this.scene.add(this.rig.group, this.stage);
     // the far picture hangs behind everything (hang)
-    this.backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false })); this.backdrop.renderOrder = -5; this.scene.add(this.backdrop);
+    this.backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ /* (laid over the sky at once, before anybody stands before it. Painted last, over edges already there, it came out a hair different whenever the card had put the picture aside to take in something new) */ blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true, depthWrite: false })); this.backdrop.renderOrder = -5; this.scene.add(this.backdrop);
     const mat = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: "varying vec2 u;uniform sampler2D t;uniform vec2 d;void main(){vec4 s=texture2D(t,u)*.1964;s+=(texture2D(t,u+d*1.411)+texture2D(t,u-d*1.411))*.2969;s+=(texture2D(t,u+d*3.294)+texture2D(t,u-d*3.294))*.0944;s+=(texture2D(t,u+d*5.176)+texture2D(t,u-d*5.176))*.0104;gl_FragColor=s;}" });
     const qs = new THREE.Scene(); qs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat)); this.quad = { scene: qs, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mat };
   }
@@ -170,7 +184,7 @@ class Engine {
       // half as many dots as the picture has: it is out of focus, or drawn in big dots anyway
       const sharp = Math.min(0.5 * eye.f, 1100 / (x1 - x0), 1800 / (y1 - y0)), w = Math.round((x1 - x0) * sharp), h = Math.round((y1 - y0) * sharp), a = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.q?.msaa === false ? 0 : 4 }), b = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }), cam = new THREE.PerspectiveCamera();
       aim(cam, eye, 1, 520); cam.projectionMatrix.makePerspective(x0, x1, y1, y0, 1, 520); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); const rig = (this.farRig ??= this.look.light()); rig.set(s.hour); rig.key.castShadow = false; s.far!.add(rig.group); this.faces(s, eye);
-      const clear = this.r.getClearAlpha(); this.r.setClearColor(0, 0); this.r.setRenderTarget(a); this.r.clear(); this.r.render(s.far!, cam); s.far!.remove(rig.group);
+      const clear = this.r.getClearAlpha(); this.r.setClearColor(0, 0); this.whole(s.far!, () => { this.r.setRenderTarget(a); this.r.clear(); this.r.render(s.far!, cam); }); s.far!.remove(rig.group);
       const px = (this.look.far.blur / 5) * (sharp / eye.f) * Math.max(0.6, Math.min(1.6, eye.f / 3000)); for (let i = 0; i < 4 && this.look.far.blur > 0; i++) { this.quad.mat.uniforms.t.value = (i % 2 ? b : a).texture; this.quad.mat.uniforms.d.value.set(i % 2 ? 0 : px / w, i % 2 ? px / h : 0); this.r.setRenderTarget(i % 2 ? a : b); this.r.render(this.quad.scene, this.quad.cam); }
       photo.rt = this.keep(a, w, h); photo.tex = photo.rt.texture; b.dispose(); this.r.setRenderTarget(null); this.r.setClearColor(0, clear);
     }
@@ -198,9 +212,9 @@ class Engine {
     if (!c) { c = { o: n ? this.forms.get(key)!.o.clone() : make(), used: 0 }; this.forms.set(k, c); }
     c.used = this.tick; c.o.rotation.set(0, 0, 0); return c.o;
   }
-  actor(who: string, recipe: Recipe, see: number, rough = false): Actor3 {
-    rough ||= !!this.q?.lite; const k = `${who}|${bodyOf(recipe).key}|${see.toFixed(1)}`; let a = this.actors.get(k);
-    if (!a) { const fig = figure3(recipe, rough ? this.rough : this.look, see), face = (this.look.face ?? face3)(this.look), outer = new THREE.Group(), inner = new THREE.Group(), hand = new THREE.Group(); inner.add(fig.root, face.root, hand); outer.add(inner); a = { fig, face, outer, inner, hand }; if (this.actors.size > 90) this.actors.clear(); this.actors.set(k, a); }
+  actor(who: string, recipe: Recipe, see: number, rough = false, far = false): Actor3 {
+    const lite = !!this.q?.lite; rough ||= lite; far &&= lite; const cut = far ? this.tiny : rough ? this.rough : this.look, k = `${who}|${bodyOf(recipe).key}|${see.toFixed(1)}${far ? "|far" : ""}`; let a = this.actors.get(k);
+    if (!a) { const fig = figure3(recipe, cut, see), face = (this.look.face ?? face3)(lite ? cut : this.look), outer = new THREE.Group(), inner = new THREE.Group(), hand = new THREE.Group(); inner.add(fig.root, face.root, hand); outer.add(inner); a = { fig, face, outer, inner, hand }; if (this.actors.size > 90) this.actors.clear(); this.actors.set(k, a); }
     return a;
   }
   /** the picture in a glass (shades3.ts): taken with the lamps of the place, the rest of it put away */
@@ -213,14 +227,34 @@ class Engine {
   }
   flame(p: [number, number, number], color: string, k: number) { this.rig.flame?.(p, color, k); }
   light(s: Made, cut: Cut) {
-    this.rig.set(s.hour); this.set = s; this.stage.add(s.near); if (s.sky) { s.sky.renderOrder = -9; this.stage.add(s.sky); } this.hang(s, cut);
+    // (the far picture first: it has lamps of its own, and those set last are the ones a look goes on to move, dim and put a fire into)
+    this.set = s; this.stage.add(s.near); if (s.sky) { s.sky.renderOrder = -9; this.stage.add(s.sky); } this.hang(s, cut); this.rig.set(s.hour);
   }
   /** the engine's camera as the shot's eye */
-  look3(e: Eye) { aim(this.cam, e); if (this.set) this.faces(this.set, e); if (this.set?.sky) this.set.sky.position.set(...e.eye); }
+  look3(e: Eye) { aim(this.cam, e); for (const o of this.stage.children) (o.userData.seen as ((e: Eye) => void) | undefined)?.(e); if (this.set) this.faces(this.set, e); if (this.set?.sky) this.set.sky.position.set(...e.eye); }
+  /**
+   * A list or a texture that goes to the card in the middle of a picture makes it put the half-finished one aside, and the edges come out a
+   * hair different from those of the same picture drawn later. So what is new is sent ahead: a drawing of one corner of each new form.
+   */
+  private whole(scene: THREE.Scene, take: () => void) {
+    const fresh: THREE.Mesh[] = [], known: THREE.Mesh[] = []; scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const u = [m.geometry.index, ...(Array.isArray(m.material) ? m.material : [m.material])].filter((q) => !!q); (u.every((q) => this.sent.has(q!)) ? known : fresh).push(m); u.forEach((q) => this.sent.add(q!)); });
+    if (fresh.length) {
+      const sh = this.r.shadowMap, due = sh.needsUpdate, had = fresh.map((m) => [m.geometry, m.geometry.drawRange.start, m.geometry.drawRange.count, m.frustumCulled] as const), masks = known.map((m) => m.layers.mask); sh.needsUpdate = false;
+      for (const m of known) m.layers.disableAll(); for (const m of fresh) { m.geometry.setDrawRange(0, 3); m.frustumCulled = false; } take();
+      // (back to front: two meshes may share a form)
+      for (let i = fresh.length - 1; i >= 0; i--) { const [g, a, n, cull] = had[i]; g.setDrawRange(a, n); fresh[i].frustumCulled = cull; } known.forEach((m, i) => { m.layers.mask = masks[i]; }); sh.needsUpdate = due;
+    }
+    const m = this.r.info?.memory, t = m?.textures; take(); if (m && m.textures !== t) take();
+  }
+  private sent = new WeakSet<object>();
+  /** three.js sorts by a ball round every form and measures it once: of what bends, waves or comes in numbers it would be the ball of the pose that was drawn first */
+  measured() {
+    this.stage.traverse((o) => { const m = o as THREE.SkinnedMesh & THREE.InstancedMesh; if (m.isSkinnedMesh) m.boundingSphere ??= new THREE.Sphere(new THREE.Vector3(), 3); else if (m.isInstancedMesh) (m as { boundingSphere: THREE.Sphere | null }).boundingSphere = null; else if (m.isMesh) { const p = m.geometry.getAttribute("position") as THREE.BufferAttribute | undefined, u = m.geometry.userData; if (p && p.version !== (u.seen ?? 0)) { u.seen = p.version; m.geometry.boundingSphere = null; } } });
+  }
   draw(out: HTMLCanvasElement, v: Eye, shadows: boolean) {
     const w = out.width, h = out.height, size = this.r.getSize(new THREE.Vector2()); if (size.x !== w || size.y !== h) { this.r.setPixelRatio(1); this.r.setSize(w, h, false); }
     this.look3(v); this.r.shadowMap.needsUpdate = shadows;
-    if (this.look.draw) this.look.draw(this.r, this.scene, this.cam, w, h); else this.r.render(this.scene, this.cam);
+    this.whole(this.scene, () => { if (this.look.draw) this.look.draw(this.r, this.scene, this.cam, w, h); else this.r.render(this.scene, this.cam); });
     out.getContext("2d")!.drawImage(this.r.domElement, 0, 0);
   }
 }
@@ -228,7 +262,7 @@ const engines = new Map<string, Engine>();
 const boards = new Map<string, THREE.BufferGeometry>();
 /** a board with every edge cut off once, its foot at 0: 44 triangles. A house has seventy (sills, crosses, awning strips), and none of them is wide enough for a thumb dent */
 function board(w: number, h: number, d: number): THREE.BufferGeometry {
-  const s = [w, h, d].map((v) => Math.max(v, 0.035) / 2), key = s.map((v) => v.toFixed(3)).join(), had = boards.get(key); if (had) return had;
+  const s = [w, h, d].map((v) => Math.round(Math.max(v, 0.035) * 500) / 1000), key = s.map((v) => v.toFixed(3)).join(), had = boards.get(key); if (had) return had;
   const r = Math.min(0.16, Math.min(...s) * 0.8), p: number[] = [], idx: number[] = [], id = (a: number, x: number, y: number, z: number) => (((x + 1) * 2 + (y + 1) + (z + 1) / 2) * 3 + a);
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) for (let a = 0; a < 3; a++) p.push(x * (s[0] - (a === 0 ? 0 : r)), y * (s[1] - (a === 1 ? 0 : r)) + s[1], z * (s[2] - (a === 2 ? 0 : r)));
   // each piece is turned outwards by where it lies
@@ -281,7 +315,7 @@ const smallKey = (s: Record<string, number>) => Object.entries(s).filter(([, v])
 
 function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look3, cut: Cut) {
   const { pl, p2, links } = sf, { layout, things, g } = pl, fps = p.timeline.fps || 30, indoor = p2.place ? !p2.place.outdoor : pl.plan.place === "room", hour = typeof pl.timeOfDay === "number" && (pl.shot as { timeOfDay?: unknown }).timeOfDay !== undefined ? Math.round(pl.timeOfDay * 2) / 2 : undefined;
-  const wk = pl.shot.weather ? pl.weatherIntensity : undefined, out = indoor && (pl.dark || pl.blackout > 0.25), setNo = pl.shot.set ?? 0, add = (o: THREE.Object3D) => { e.stage.add(o); return o; };
+  const wk = pl.shot.weather && pl.weatherIntensity !== undefined ? /* (as round as it is in the name of the place below: who asks first must not decide) */ Math.round(pl.weatherIntensity * 10) / 10 : undefined, out = indoor && (pl.dark || pl.blackout > 0.25), setNo = pl.shot.set ?? 0, add = (o: THREE.Object3D) => { e.stage.add(o); return o; };
   e.begin();
   const waits = parkedHere(p.timeline, p.index, pl.actors.map((a) => a.x));
   // the set belongs to the place, its hour, its weather and its state; the same one in every shot that plays there
@@ -398,7 +432,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     if (!recipe) { if (th) { const o = thing(th, a.thingPx!); const h = new THREE.Group(); h.add(o); stand(h, a.x, a.y, depth); h.scale.x *= a.face; const mo = thingMotion(th, g) as { dx?: number; dy?: number; rot?: number }; o.position.set((mo.dx ?? 0) / 100, -(mo.dy ?? 0) / 100, 0); o.rotation.z = -((mo.rot ?? 0) * Math.PI) / 180; add(h); } continue; }
     const n = e.actor(a.who, recipe, Math.round(alpha * 10) / 10), body = n.fig.body, px = unitPx(a, body), speaking = pl.speaker?.who === a.who && pl.talking;
     const toRim = !!a.held && !!drawn.get(a.spot.split(".")[0])?.rim && a.spot.endsWith(".mouth"), rimTh = toRim && !eaten(a.who, String(a.held)) ? things.get(a.held as string) : undefined, heldTh = a.held && !toRim && bound < 0.5 && !((hugs.get(a.who) as { k: number } | undefined)?.k! > 0.35) /* (in a hug it is out of the way) */ ? stoodOff(things.get(a.held) ?? builtIn(a.held), recipe) : undefined, hp = heldTh ? planned(heldTh) : null, share3 = heldTh ? sharedSize(p.timeline, heldTh.id) : null, child = Math.max(0.5, Math.min(1, (share3?.H ?? body.H) * 1.05)), own = heldTh ? handy(heldTh, hp) : 0, shown = !!heldTh && SHOWN.test(`${heldTh.id} ${heldTh.what}`), laid = heldTh && !a.ride && !shown ? solidOf(heldTh)?.carry : undefined, hpx0 = !heldTh ? 0 : /* (what came off a head is as big in the hand as it was on it) */ /\bwig|পরচুলা/i.test(`${heldTh.id} ${heldTh.what}`) ? 1.9 * (share3?.head ?? body.head.rx) * px : heldTh.picture ? Math.max(own * (share3 ? px / GROWNUP : a.scale), (share3?.H ?? body.H) * px * 0.42) : laid && body.form === "upright" ? Math.min(own * a.scale, 2 * chestOf(body) * laid * px) : own < 130 ? own : hp ? own * (share3 ? px / GROWNUP : a.scale) * ((share3?.H ?? body.H) < 0.8 ? child : 1) : Math.max(70, own * child) * Math.min(1.1, share3 ? px / GROWNUP : a.scale); /* (nothing held is so small that the fist round it hides it) */ const hpx = heldTh && !heldTh.picture && !laid ? Math.max(hpx0, Math.min((share3?.H ?? body.H) * px * 0.4, (share3?.end ?? body.limbs.find((l) => l.use === "arm")?.end ?? 0) * px * 3)) : hpx0;
-    const held3 = (a as ActorNow & Placing).carried, act: Acting = actingFor3(held3?.free ? ({ ...a, carried: { ...held3, heading: held3.free.yaw * a.face } } as ActorNow) : a, body, px, { talk: speaking ? pl.talk : 0, blink: a.mood === "sleepy" && a.pose.lean < -45 ? true : (g + a.who.length * 31) % 96 < 5, floorPx: a.pose.hip < 100 && !a.ride && !a.lift ? seatDrop(spot3.y === at(a.x, ay, depth)[1] ? rowOf(depth) - a.y : spot3.y / pxAt(depth), px) : undefined, held: heldTh ? hpx : 0, frame: g, speaking, links: bound, seed: pl.seed, sec: g / fps, recipe, touch: hugs.has(a.who) ? undefined : sinks(a.who) ?? pl.touch?.[a.who], shield: pl.act.pose[a.who]?.name === "startled" && !!pl.shot.actions?.some((x: { to?: string; kind: string }) => x.to === a.who && /throw|hit|kick/.test(x.kind)) ? pl.act.pose[a.who].w : 0, far: !a.ride && recipe.plan === "biped" && !!pl.shot.steps?.some((x: { who: string; target?: string; part?: string }) => x.who === a.who && x.part !== "graspers" && /\.(?:ear|mouth|cheek|face|eyes|forehead|chin|nose|head|hair)$/.test(x.target ?? "") && !x.target!.startsWith("self.")), self: a0, actors: people });
+    const held3 = (a as ActorNow & Placing).carried, act: Acting = actingFor3(held3?.free ? ({ ...a, carried: { ...held3, heading: held3.free.yaw * a.face } } as ActorNow) : a, body, px, { talk: Math.max(speaking ? pl.talk : 0, laughs(a.act, g)), blink: a.mood === "sleepy" && a.pose.lean < -45 ? true : (g + a.who.length * 31) % 96 < 5, floorPx: a.pose.hip < 100 && !a.ride && !a.lift ? seatDrop(spot3.y === at(a.x, ay, depth)[1] ? rowOf(depth) - a.y : spot3.y / pxAt(depth), px) : undefined, held: heldTh ? hpx : 0, frame: g, speaking, links: bound, seed: pl.seed, sec: g / fps, recipe, touch: hugs.has(a.who) ? undefined : sinks(a.who) ?? pl.touch?.[a.who], shield: pl.act.pose[a.who]?.name === "startled" && !!pl.shot.actions?.some((x: { to?: string; kind: string }) => x.to === a.who && /throw|hit|kick/.test(x.kind)) ? pl.act.pose[a.who].w : 0, far: !a.ride && recipe.plan === "biped" && !!pl.shot.steps?.some((x: { who: string; target?: string; part?: string }) => x.who === a.who && x.part !== "graspers" && /\.(?:ear|mouth|cheek|face|eyes|forehead|chin|nose|head|hair)$/.test(x.target ?? "") && !x.target!.startsWith("self.")), self: a0, actors: people });
     // an animal looking out of a tank stands up in it, its paws on the rim, everything below the neck inside
     const mouth = a.spot.endsWith(".mouth") ? drawn.get(a.spot.split(".")[0]) : undefined, inTank = mouth?.rim && body.form === "level" ? mouth : undefined; if (inTank) { act.post = "sit"; act.settle = 1; act.walk = undefined; }
     const f = solve(body, act, g / fps); if (!a.ride && !inTank && !held3) look.stance?.(f);
@@ -444,7 +478,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     }
     // one finger up, or out: pressed onto the fist for as long as the pose shows it
     if ((a.pose.finger ?? 0) > 0.5 && !heldTh && f.bones["arm0.e"]) { const E = f.bones["arm0.e"], r = body.limbs[0].end, c = recipe.colors.skin, o = e.form(`fg|${c}|${r.toFixed(3)}`, () => { const b = new Bench(look, (h) => look.tint(h, "skin")); b.on().stick([0, 0, 0], [0, r * 1.75, r * 0.12], r * 0.34, c); return b.build({ size: 0.12, kind: "small", seed: 3 }); }); o.position.set(E.p[0] + E.y[0] * r * 0.9, E.p[1] + E.y[1] * r * 0.9, E.p[2] + E.y[2] * r * 0.9); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...E.x).normalize(), new THREE.Vector3(...E.y).normalize(), new THREE.Vector3(...E.z).normalize())); n.hand.add(o); }
-    for (const wn of a.worn ?? []) { if (wn.kind === "coat") continue; if (wn.kind === "stain") { n.hand.add(stainOn(e, look, f)); continue; } const o = e.form(`wn|${wn.kind}|${wn.thing ?? ""}`, () => wornForm(wn.kind, `${wn.thing ?? ""} ${wn.thing ? things.get(wn.thing)?.what ?? "" : ""}`, look)); fitWorn(o, wn.kind, f, wn.slot); n.hand.add(o); }
+    for (const wn of a.worn ?? []) { if (GARMENT[wn.kind]) continue; if (wn.kind === "stain") { n.hand.add(stainOn(e, look, f)); continue; } const o = e.form(`wn|${wn.kind}|${wn.thing ?? ""}`, () => wornForm(wn.kind, `${wn.thing ?? ""} ${wn.thing ? things.get(wn.thing)?.what ?? "" : ""}`, look)); fitWorn(o, wn.kind, f, wn.slot); n.hand.add(o); }
     if (heldTh) hpxOf.set(a.who, hpx / px); n.outer.userData.who = a.who; n.outer.userData.frame = f; n.hand.userData.held = heldTh ? String(a.held) : undefined; add(n.outer);
   }
   // ── two who hug: hands on each other's back ──
@@ -465,6 +499,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   for (const s of solved) { const T = pl.touch?.[s.a.who], x = s.a.held && pl.shot.actions?.find((q) => q.kind === "give" && q.who === s.a.who && q.to && q.thing === s.a.held), w = x && solved.find((q) => q.a.who === x.to), hold = s.n.hand.children[0]; if (!w || !hold || !T || solidOf(things.get(String(s.a.held)) ?? ({ id: "", what: "" } as Thing))?.carry) continue; const r = (w.f.body.H * w.k) / (s.f.body.H * s.k); if (r < 0.95) hold.scale.multiplyScalar(1 - (1 - Math.max(0.5, r)) * Math.min(1, T.k ?? 1)); }
   // ── what is held to another one's mouth is no bigger than suits their face ──
   for (const s of solved) { const T = pl.touch?.[s.a.who], w = T && s.a.held && !T.target?.startsWith("self.") && /\.(?:mouth|face|eyes|nose)$/.test(T.target ?? "") ? solved.find((q) => T.target!.startsWith(`${q.a.who}.`)) : undefined, hold = s.n.hand.children[0]; if (!w || !hold) continue; const size = (hpxOf.get(s.a.who) ?? 0) * s.k, most = Math.max(1.9 * w.f.body.head.h * w.k, 2.5 * (s.f.body.limbs.find((l) => l.use === "arm")?.end ?? 0) * s.k); if (size > most) hold.scale.multiplyScalar(1 - (1 - most / size) * Math.min(1, (T!.k ?? 1) * 1.5)); }
+  onCarriers(solved, links);
   // ── a phone held to somebody else's ear: it lies there, along the jaw on their side of the head, past no eye and no mouth, and whoever holds it stretches to it ──
   for (const s of solved) {
     const T = pl.touch?.[s.a.who], w = T?.target?.endsWith(".ear") && (T.k ?? 0) > 0.02 && s.a.held && s.f.held[0] && !s.a.ride ? solved.find((q) => q !== s && T.target === `${q.a.who}.ear`) : undefined, hold = s.n.hand.children[0]; if (!T || !w || !hold || w.f.body.head.onBody || s.f.body.form !== "upright") continue;
@@ -518,7 +553,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   }
   // ── nobody spills: what is full is carried level, but for the last bit of the way to the mouth ──
   for (const s of solved) {
-    const hold = s.n.hand.children[0], th = s.a.held ? things.get(String(s.a.held)) : undefined; if (!hold || !s.a.held || s.f.body.form !== "upright" || /\.mouth$/.test(pl.touch?.[s.a.who]?.target ?? "") || !/\b(?:cups?|mugs?|glass|bowls?|tumblers?|plates?|trays?|saucers?|pots?|jugs?|teacups?|buckets?|candles?|lamps?)\b|কাপ|গ্লাস|বাটি|থালা|প্লেট/i.test(`${s.a.held} ${th?.what ?? ""}`)) continue;
+    const hold = s.n.hand.children[0], th = s.a.held ? things.get(String(s.a.held)) : undefined; if (!hold || !s.a.held || Math.abs(s.a.heldRot ?? 0) > 60 || s.f.body.form !== "upright" || /\.mouth$/.test(pl.touch?.[s.a.who]?.target ?? "") || !/\b(?:cups?|mugs?|glass|bowls?|tumblers?|plates?|trays?|saucers?|pots?|jugs?|teacups?|buckets?|candles?|lamps?)\b|কাপ|গ্লাস|বাটি|থালা|প্লেট/i.test(`${s.a.held} ${th?.what ?? ""}`)) continue;
     s.n.outer.updateMatrixWorld(true); const c = headOf(s), at = hold.getWorldPosition(new THREE.Vector3()), h = s.f.body.head, d = c ? Math.hypot(at.x - c.x, at.y - c.y, at.z - c.z) / Math.max(1e-3, h.h * s.k) : 9, k = Math.max(0, Math.min(1, (d - 1.1) / 0.8)); if (k < 0.01) continue;
     const q = hold.getWorldQuaternion(new THREE.Quaternion()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), want = new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 1, 0)).multiply(q), par = hold.parent!.getWorldQuaternion(new THREE.Quaternion()).invert(); hold.quaternion.slerp(par.multiply(want), k * k * (3 - 2 * k));
   }
@@ -575,10 +610,12 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   // ── tea on its way from a cup to a shirt ──
   if (spill) { const A = solved.find((s) => s.a.who === spill.by), B = solved.find((s) => s.a.who === spill.on), h = A?.f.bones["arm0.e"], c = B?.f.joints.contacts.belly; if (A && B && h && c) { const up = B.f.body.girth(0.5).rx * 0.5, o = splashOf(look, inScene(as3(A), h.p), inScene(as3(B), [c.at[0], c.at[1] + up, c.at[2]]), spill.age); if (o) add(o); } }
   const ct = contactsOf(pl as unknown as Record<string, unknown>);
-  extras3({ ...forms, comic: ct.bus.length > 0 || ct.written.length > 0, sf, fps, dur: p.durationInFrames, frame: q, figure: (who, r) => e.actor(who, r, 1, true) });
+  // whoever is small in the picture, judged once for the set-up: nobody changes while one looks
+  const passer = (who: string, r: Recipe, p?: readonly [number, number, number], h = 0) => { const small = !!p && h * cut.eyes[1].f < FAR_PX * Math.max(0.1, ahead(cut.eyes[1], new THREE.Vector3(...p))[2]), a = e.actor(who, r, 1, true, small); a.outer.userData.high = h; a.outer.visible = true; return a; };
+  extras3({ ...forms, comic: ct.bus.length > 0 || ct.written.length > 0, sf, fps, dur: p.durationInFrames, frame: q, figure: passer });
   happen3({ ...forms, sf });
   // games and crowds in metres
-  const many = gamesOf(wb)?.manyAt(wb, { sec: q / fps, dur: p.durationInFrames / fps, seed: pl.seed, solid: look.id === "retro3d" ? "light" : true, q: e.q?.crowd ? e.q : { crowd: e.q?.lite ? { real: 5, cards: 16 } : { real: 14, cards: 40 } }, ground: now?.surfaces.find((n) => /^(?:steps|slope)$/.test(n.kind)), cast: Object.values(now?.supports ?? {}).map((n) => n.at) }); if (many) games3()?.many3({ ...forms, figure: (who, r) => e.actor(who, r, 1, true) }, wb!, many, q);
+  const many = gamesOf(wb)?.manyAt(wb, { sec: q / fps, dur: p.durationInFrames / fps, seed: pl.seed, solid: look.id === "retro3d" ? "light" : true, q: e.q?.crowd ? e.q : { crowd: e.q?.lite ? { real: 5, cards: 16 } : { real: 14, cards: 40 } }, ground: now?.surfaces.find((n) => /^(?:steps|slope)$/.test(n.kind)), cast: Object.values(now?.supports ?? {}).map((n) => n.at) }); if (many) games3()?.many3({ ...forms, figure: passer }, wb!, many, q);
   // ── what nobody holds ──
   const inHands = new Set((p.timeline.staging?.shots ?? []).flatMap((x: { actors?: Record<string, unknown[]> }) => Object.values(x.actors ?? {}).flat().map((k) => (k as { hold?: string }).hold).filter(Boolean) as string[]));
   // a small thing on the ground lies clear of everybody's shoes
@@ -587,16 +624,17 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     const th = things.get(l.id); if (!th) continue;
     // a spilt cup lies there while the spill is the matter; by the next scene somebody has cleared it, unless the story comes back to it
     const cup = isCup(th), spilt = cup ? ((pl.shot.actions ?? []) as { thing?: string; kind: string }[]).find((x: { thing?: string }) => x.thing === l.id) : undefined; if (cup && !spilt && !(p.timeline.staging?.shots ?? []).slice(p.index).some((x: { lays?: unknown; steps?: unknown; actors?: unknown }) => JSON.stringify([x.lays, x.steps, x.actors]).includes(`"${l.id}"`))) continue;
-    const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), big = muralPx(th, l), px = big ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : handy(th, planned(th)) < 130 || inHands.has(l.id) ? handy(th, planned(th)) : Math.min(l.back ? 420 : 260, Math.max(140, (th.height ?? 0.3) * 540))), plan = planned(th), ex = extentOf(flatOf(th, plan).parts), sd = solidOf(th);
+    const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), big = muralPx(th, l), px = big ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : handy(th, planned(th)) < 130 || inHands.has(l.id) ? handy(th, planned(th)) : Math.min(l.back ? 420 : 260, Math.max(92, (th.height ?? 0.3) * 540))), plan = planned(th), ex = extentOf(flatOf(th, plan).parts), sd = solidOf(th);
     const o = thing(th, px); if (isMirror(th) || isScreen(th)) glassOn(l.id, th, paneIn(th, px), l.x, 0.01, o); const h = new THREE.Group(), pivot = new THREE.Group(), tall = ((100 - ex.y0) * px) / 100, wide = ((ex.x1 - ex.x0) * px) / 100, ra = (l.rot * Math.PI) / 180, sink = (tall - (Math.abs(tall * Math.cos(ra)) + Math.abs(wide * Math.sin(ra)))) / 2;
     o.position.y = -tall / 200; if (sd) o.rotation.y = (sd.turn * Math.PI) / 180; if (/^(?:prints|stain)$/.test(th.picture?.kind ?? "") && !l.back) o.rotation.x = -Math.PI / 2 + 0.12; pivot.add(o); pivot.rotation.z = -ra; pivot.position.y = tall / 200 - sink / 100; h.add(pivot); stand(h, l.x + (sd?.air ? 0 : cup || modelOf(th) || sd ? beside(l.x, sd ? sd.px * 0.5 : 0) : 0), l.y - l.lift, l.wall ? WALL - 0.3 : l.back ? Math.min(depthAt(l.y), WALL - 0.3) : depthAt(Math.max(l.y, FLOOR + 40))); add(h);
     // it falls out of the hand that had it, wherever that hand really was
     { const s = l.from !== undefined && l.fell !== undefined ? solved.find((q) => q.a.who === l.from) : undefined, e = s?.f.bones["arm0.e"]; if (s && e) { const u = Math.min(1, l.fell! * 1.35), w = inScene(as3(s), e.p), y0 = at(l.x, l.y, depthAt(Math.max(l.y, FLOOR + 40)))[1]; h.position.set(w.x + (h.position.x - w.x) * u, w.y + (y0 - w.y) * u * u, w.z + 0.12 + (h.position.z - w.z - 0.12) * u); } }
+    { const s = l.on ? solved.find((q) => q.a.who === l.on!.who) : undefined, b = s && l.on ? s.f.bones[l.on.part === "head" ? "head" : l.on.part === "arm" ? "arm0.1" : "arm1.0"]?.p : undefined; if (s && b) { const w = inScene(as3(s), [b[0], b[1] + (l.on!.part === "head" ? s.f.body.head.h * 0.86 : l.on!.part === "arm" ? 0.03 * s.f.body.H : 0.05 * s.f.body.H), b[2]]); const out = l.on!.part === "shoulder" ? Math.sign(w.x - s.n.outer.position.x) * 0.05 * s.f.body.H * s.k : 0; h.position.set(w.x + out, w.y, w.z + (l.on!.part === "arm" ? 0.1 : 0)); } }
     h.userData.loose = l.id;
     if (spilt && l.lift < 3 && spilt.kind === "drop") { const o1 = e.form("spill", () => { const b = new Bench(look), m = b.on("water"); for (const [x, z, r] of [[0, 0, 0.62], [0.55, 0.12, 0.36], [-0.5, 0.18, 0.32], [0.95, -0.12, 0.13], [-0.86, -0.2, 0.1], [0.3, 0.5, 0.2]] as const) m.ball(r, "#80461f", x, 0.02, z, { sy: 0.06, sz: 0.62 }); return b.build({ size: 0.7, seed: 4 }); }), h1 = new THREE.Group(); h1.add(o1); stand(h1, l.x + 34, l.y + 4, depthAt(Math.max(l.y, FLOOR + 40)) - 0.05, 0.9); add(h1); }
   }
   for (const o of look.near?.(sf) ?? []) add(o); aside3(s, cut, solved.map((q) => ({ x: q.n.outer.position.x, y: q.n.outer.position.y, z: q.n.outer.position.z, h: q.f.body.H * q.k, on: q.a.spot.split(".")[0] })), drawn);
-  if (e.q?.lite) thrift(e, solved.map((q) => ({ n: q.n, x: q.n.outer.position.x, z: q.n.outer.position.z })));
+  e.measured(); if (e.q?.lite) thrift(e, s, cut, solved.map((q) => ({ n: q.n, x: q.n.outer.position.x, z: q.n.outer.position.z })));
   // ── the only light left: a candle where it stands, a torch in a hand ──
   if (out || pl.blackout > 0.05) {
     const burns = (id: unknown) => { if (typeof id !== "string" || pl.unlit.has(id)) return null; const th = things.get(id) ?? builtIn(id); return glowOf(`${id} ${th?.what ?? ""}`); };
@@ -624,15 +662,43 @@ function aside3(s: Setting, cut: Cut, people: { x: number; y: number; z: number;
     o.visible = !(d0 < 1.2 || (wide > W * 1920 * 0.22 && who.every((q) => mid < q.d)) || who.some((q) => mid < q.d - 0.4 && Math.min(x1, q.x1) - Math.max(x0, q.x0) > (q.x1 - q.x0) * 0.12 && Math.min(y1, q.y1) - Math.max(y0, q.y0) > (q.y1 - q.y0) * 0.3));
   }
 }
+/** somebody less high than this in the picture (of 1920) is far */
+const FAR_PX = 520;
+/**
+ * A body's shadow needs few of its corners: all that lie in one small box, on one bone, become one. Those triangles are kept behind the
+ * others in the same list, and only the shadow's drawing reads them.
+ */
+function lightShadow(m: THREE.SkinnedMesh) {
+  const g = m.geometry, u = g.userData as { all?: number; few?: number }; if (u.all === undefined) {
+    const p = g.getAttribute("position"), b = g.getAttribute("skinIndex"), n = g.index ? g.index.count : p.count, I = (i: number) => (g.index ? g.index.getX(i) : i), first = new Map<string, number>(), to = new Int32Array(p.count); g.computeBoundingBox(); const s = Math.max(0.001, g.boundingBox!.max.y - g.boundingBox!.min.y) / 26, r = (v: number) => Math.round(v / s);
+    for (let i = 0; i < p.count; i++) { const k = `${r(p.getX(i))},${r(p.getY(i))},${r(p.getZ(i))},${b.getX(i)}`, had = first.get(k); if (had === undefined) first.set(k, i); to[i] = had ?? i; }
+    const out = new Uint32Array(n * 2), seen = new Set<string>(); let q = n; for (let i = 0; i < n; i++) out[i] = I(i);
+    for (let i = 0; i < n; i += 3) { const a = to[I(i)], c = to[I(i + 1)], d = to[I(i + 2)]; if (a === c || c === d || a === d) continue; const k = [a, c, d].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); out[q++] = a; out[q++] = c; out[q++] = d; }
+    g.setIndex(new THREE.BufferAttribute(out.slice(0, q), 1)); u.all = n; u.few = q - n; g.setDrawRange(0, n);
+  }
+  m.onBeforeShadow = (_r, _o, _c, _s, geo) => { const w = geo.userData as { all?: number; few?: number }; if (w.few) geo.setDrawRange(w.all!, w.few); };
+  m.onAfterShadow = (_r, _o, _c, _s, geo) => { const w = geo.userData as { all?: number }; if (w.all !== undefined) geo.setDrawRange(0, w.all); };
+}
 /** On a weak phone the shadow is the second drawing of everything: only people, and what is big and beside them, have one. (A form is shared by poses, so the mark is put back each time.) */
-function thrift(e: Engine, people: { n: Actor3; z: number; x: number }[]) {
+const behindIt = new WeakMap<THREE.Object3D, Map<string, boolean>>();
+/** Is somebody of the crowd wholly behind the forms of the back wall (the steps of a stand), from every place the lens has in this set-up? Told from rounded places alone, so a frame drawn first says the same. */
+function behindWall(back: THREE.Object3D, cut: Cut, o: THREE.Object3D): boolean {
+  const high = (o.userData.high as number | undefined) ?? 0; if (!high || cut.eyes.some((q) => q.eye[2] < -WALL + 1)) return false;
+  let had = behindIt.get(back); if (!had) behindIt.set(back, (had = new Map())); const r = (v: number) => Math.round(v * 4) / 4, p = [r(o.position.x), r(o.position.y), r(o.position.z)], h = Math.ceil(high * 4) / 4, key = `${p}|${h}|${cut.eyes.map((q) => q.eye).join()}`, was = had.get(key); if (was !== undefined) return was;
+  const ray = new THREE.Raycaster(), from = new THREE.Vector3(), to = new THREE.Vector3(), shut = cut.eyes.every((q) => ([[0, 1.3], [-0.45, 1], [0.45, 1], [-0.45, 0.5], [0.45, 0.5], [0, 0.05]] as const).every(([x, y]) => { from.set(...q.eye); to.set(p[0] + x * h, p[1] + y * h, p[2] + 0.2 * h).sub(from); ray.far = to.length(); ray.set(from, to.normalize()); return ray.intersectObject(back, true).length > 0; }));
+  if (had.size > 400) had.clear(); had.set(key, shut); return shut;
+}
+function thrift(e: Engine, s: Setting, cut: Cut, people: { n: Actor3; z: number; x: number }[]) {
   const ball = new THREE.Sphere(), at3 = new THREE.Vector3(); e.stage.updateMatrixWorld(true);
   for (const top of e.stage.children) {
-    if (top.userData.who) continue; top.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || !(m.userData.cast ??= m.castShadow)) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere!).applyMatrix4(m.matrixWorld); m.castShadow = ball.radius > 0.9 && people.some((p) => ball.distanceToPoint(at3.set(p.x, 2, p.z)) < 2.4); });
+    if (top.userData.who) continue; top.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || !(m.userData.cast ??= m.castShadow)) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere!).applyMatrix4(m.matrixWorld); /* (what is as long as the room, a stand or its rail, lies in its own shade) */ m.castShadow = ball.radius > 0.9 && ball.radius < 9 && people.some((p) => ball.distanceToPoint(at3.set(p.x, 2, p.z)) < 2.4); });
   }
   for (const p of people) p.n.face.root.traverse((q) => { q.castShadow = false; });
+  // who is beside the picture is not drawn there: a ball round all their bones, as they stand now, with room for a head and a wide skirt
+  e.stage.traverse((q) => { const m = q as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; if (m.castShadow) lightShadow(m); const b = m.skeleton.bones.map((n) => new THREE.Vector3().setFromMatrixPosition(n.matrixWorld)), g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); m.boundingSphere = new THREE.Sphere().setFromPoints(b); m.boundingSphere.radius += (g.boundingBox!.max.y - g.boundingBox!.min.y) * 0.35; m.frustumCulled = true; });
+  const back = s.sides?.find((q) => q.n[2] > 0)?.o; if (back) for (const o of e.stage.children) if (!o.userData.who && o.userData.high && behindWall(back, cut, o)) o.visible = false;
   // of the passers-by the two nearest, in a crowd the nearest
-  const passers = e.stage.children.filter((o) => !o.userData.who).flatMap((o) => { const l: THREE.SkinnedMesh[] = []; o.traverse((q) => { if ((q as THREE.SkinnedMesh).isSkinnedMesh) l.push(q as THREE.SkinnedMesh); }); return l.length ? [{ o, l, z: at3.setFromMatrixPosition(l[0].matrixWorld).z }] : []; }).sort((a, b) => b.z - a.z);
+  const passers = e.stage.children.filter((o) => !o.userData.who && o.visible).flatMap((o) => { const l: THREE.SkinnedMesh[] = []; o.traverse((q) => { if ((q as THREE.SkinnedMesh).isSkinnedMesh) l.push(q as THREE.SkinnedMesh); }); return l.length ? [{ o, l, z: at3.setFromMatrixPosition(l[0].matrixWorld).z }] : []; }).sort((a, b) => b.z - a.z);
   passers.forEach((p, i) => { p.o.traverse((q) => { if ((q as THREE.Mesh).isMesh && !p.l.includes(q as THREE.SkinnedMesh)) q.castShadow = false; }); for (const m of p.l) m.castShadow = (m.userData.cast ??= m.castShadow) && i < (passers.length > 6 ? 1 : 2); });
 }
 /** a spill pressed onto the chest: a few flat pats of brown clay and two drips, lying on whatever is worn there */

@@ -135,6 +135,8 @@ const GAIT: Record<Recipe["movement"]["walk"], Gait> = {
   hop: { step: 1.2, lift: 0.4, duty: 0.4, sway: 0, bob: 0.25, lean: 4, arms: 0.8 }, glide: { step: 0.9, lift: 0.04, duty: 0.75, sway: 0, bob: 0, lean: 3, arms: 0.2 },
   slither: { step: 0.9, lift: 0.05, duty: 0.75, sway: 4, bob: 0, lean: 2, arms: 0.4 }, roll: { step: 1, lift: 0.1, duty: 0.7, sway: 0, bob: 0, lean: 3, arms: 0.5 }, scuttle: { step: 0.6, lift: 0.22, duty: 0.56, sway: 2, bob: 0.02, lean: 4, arms: 0.5 },
 };
+/** a run: how long a foot is on the ground in its round (both are off it between two steps) */
+const RUN = 0.3;
 /** how far one whole step cycle takes this body, in grown-ups */
 const wraps = new WeakMap<Body, number>();
 /** (a sari or a lungi goes round both legs: whoever wears one takes shorter steps, and the hem is no bell) */
@@ -196,7 +198,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   // and a shrug say something else altogether, and the hand would leap there and back.) What was laid over the pose goes along
   const ways = st && up && free ? (() => { const e = st.e ?? strikeOf(st.k), mid = (k: "armN" | "armF"): [number, number] => two2(st.from[k], st.to[k], e), over = (q: Pose): Pose => { const m = (k: "armN" | "armF"): [number, number] => { const c = mid(k); return [q[k][0] + posed[k][0] - c[0], q[k][1] + posed[k][1] - c[1]]; }; return ready({ ...posed, finger: q.finger, armN: m("armN"), armF: m("armF") }); }; return { a: over(st.from), b: over(st.to), k: smooth(0, 1, st.k) }; })() : null;
   const pace = a.life?.gait, alive = 1 - clamp(a.life?.still ?? 0), g0w = GAIT[r.movement.walk], g = pace ? { ...g0w, bob: g0w.bob * (pace.bob ?? 1), arms: g0w.arms * (pace.arms ?? 1) } : g0w, stride = strideOf(b) * (pace?.step ?? 1), wk = a.walk ? clamp(a.walk.k ?? 1) * (1 - down) : 0, run = a.walk?.run ? 1 : 0;
-  const planned = a.walk?.cyc !== undefined && !!a.walk.stride, cyc = planned ? a.walk!.cyc! + (run ? 0.42 : g.duty) / 2 : a.walk ? a.walk.dist / (stride * (1 + 0.5 * run)) : 0, turn = Math.sin(cyc * Math.PI * 2);
+  const planned = a.walk?.cyc !== undefined && !!a.walk.stride, cyc = planned ? a.walk!.cyc! + (run ? RUN : g.duty) / 2 : a.walk ? a.walk.dist / (stride * (1 + 0.5 * run)) : 0, turn = Math.sin(cyc * Math.PI * 2);
   const seed = (r.seed % 97) / 9, tt = time * r.movement.speed;
   const idle = r.movement.idle, breath = Math.sin(tt * 2.1 + seed) * (idle === "still" ? 0.3 : 1) * alive;
   const swayI = (idle === "sway" ? 3 : idle === "fidget" || idle === "twitch" ? 1.5 : 0.6) * Math.sin(tt * 1.3 + seed * 2) * (1 - lying) * alive;
@@ -212,7 +214,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const skip = two && r.movement.walk === "hop" && r.garments.some((q) => ["top", "bottom", "full", "outer"].includes(q.slot));
   const hop = skip ? (0.5 - 0.5 * Math.cos((cyc - g.duty / 2) * Math.PI * 4)) * wk : (r.movement.walk === "hop" || feetFlat && !merm && b.form === "upright" && !["glide", "slither", "roll"].includes(r.movement.walk)) && wk ? Math.abs(Math.sin(cyc * Math.PI * (legs.length ? 1 : 2))) * wk : 0;
   const glide = feetFlat && up && !["blob"].includes(r.plan) && wk && !hop ? 0.03 * H * wk : 0;
-  const bob = legs.length && !skip ? Math.cos(cyc * Math.PI * 4) * -0.5 * g.bob * b.spine.hip * wk : 0;
+  const bob = run && two && !skip ? /* (off the ground between two steps) */ (Math.max(0, -Math.cos((cyc - RUN / 2) * Math.PI * 4)) * 0.075 * H - 0.01 * H) * wk : legs.length && !skip ? Math.cos(cyc * Math.PI * 4) * -0.5 * g.bob * b.spine.hip * wk : 0;
   /** down on one knee, 0..1: said by a pose whose one shin lies back along the floor under a bent hip */
   const kneel = two && post === "stand" && !a.walk ? smooth(20, 80, Math.max(-pose.legF[1], -pose.legN[1])) * smooth(0.12, 0.42, crouch) : 0;
   let standY = b.spine.hip * (1 - crouch * mix(0.9, 1 / Math.max(0.2, crouch) * 0.42, kneel)) + jump + bob + hop * (skip ? 0.035 : legs.length ? 0.12 : 0.1) * Math.min(H, 0.9) + glide;
@@ -230,7 +232,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   if (B) rootY -= (stepped ? legAll - Math.sqrt(Math.max(0.2 * legAll * legAll, legAll * legAll - (0.78 * stepped) ** 2)) : 0);
   if (b.barrel) bones.barrel = turned(root0(rootY), 0);
   // ───── the spine ─────
-  const hunch = r.torso.hunch * (1 - lieBack), gl = (g.lean + run * 9) * wk;
+  const hunch = r.torso.hunch * (1 - lieBack), gl = (g.lean + run * 13) * wk;
   const leanK = up ? 1 : level ? 0.12 : b.form === "bird" ? 0.35 : 0.2, sway = (turn * g.sway * wk + (life ? swayI * 0.5 + life.roll : swayI)) * (up ? 1 : 0.4), stiff = r.plan === "object" || (r.plan === "machine" && r.torso.shape === "box");
   const rest = b.spine.pitch, sitPitch = many ? rest - 6 : level ? 34 : b.form === "bird" ? 44 : rest, up0 = mix(rest, up ? (hunch > 0 ? 0 : hunch * 10) : sitPitch, level || b.form === "bird" ? Math.max(seated, onGround) : up ? 1 : 0);
   // what is out of an arm's reach is leaned to
@@ -339,9 +341,9 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
         if (kneel > 0.01) { const G = b.girth(0.2), front = pose.legF[1] < pose.legN[1] ? l.side < 0 : l.side > 0, s: P3 = front ? [l.side * Math.max(Math.abs(l.at[0]) * 1.25, l.r0), l.stand[1], Math.max(G.rz + G.cz + l.end * 0.9, total * 0.52)] : [l.stand[0], l.end * 0.7, -total * 0.5]; to = mix3(to, s, kneel); pole = mix3(pole, front ? [l.side * 0.35, 1, 0.7] : [l.side * 0.1, -1, 0.9], kneel); }
       }
       if (wk) {
-        const ph = wrap(cyc + l.phase), limp = r.movement.walk === "limp" && l.side > 0 ? 0.55 : 1, duty = run ? 0.42 : g.duty, half = ((planned ? duty * a.walk!.stride! : duty * stride * (1 + 0.5 * run)) / (many ? 1 : Math.sin(rad(WALK_YAW)))) / 2, both = r.movement.walk === "hop" && !skip;
+        const ph = wrap(cyc + l.phase), limp = r.movement.walk === "limp" && l.side > 0 ? 0.55 : 1, duty = run ? RUN : g.duty, half = ((planned ? duty * a.walk!.stride! : duty * stride * (1 + 0.5 * run)) / (many ? 1 : Math.sin(rad(WALK_YAW)))) / 2, both = r.movement.walk === "hop" && !skip;
         const q = both ? wrap(cyc) : ph, sw = q < duty ? 0 : (q - duty) / (1 - duty);
-        const z = q < duty ? half - (q / duty) * half * 2 : -half + smooth(0, 1, sw) * half * 2, y = q < duty ? 0 : Math.sin(Math.PI * sw) * g.lift * (1 + run) * Math.max(b.spine.hip * 0.7, 0.1 * H) * limp;
+        const back = run && two ? 0.13 * total : 0, /* (a runner comes down nearly under the hips and pushes off far behind them; the heel comes up to the seat, the knee goes through in front) */ z = (q < duty ? half - (q / duty) * half * 2 : -half + smooth(0, 1, sw) * half * 2) - back + (back ? Math.sin(Math.PI * Math.max(0, sw * 1.5 - 0.5)) * 0.14 * total : 0), y = q < duty ? 0 : back ? Math.sin(Math.PI * Math.pow(sw, 0.72)) * 0.56 * total * limp : Math.sin(Math.PI * sw) * g.lift * (1 + run) * Math.max(b.spine.hip * 0.7, 0.1 * H) * limp;
         // (how the feet stood is let go of as the walk begins, and taken up again as it ends: nothing leaps on the first frame or the last)
         const A1 = l.side < 0 ? STAND.legN : STAND.legF, fz1 = B && up && two ? (Math.sin(rad(A1[0])) * ADULT.thigh + Math.sin(rad(A1[1])) * ADULT.shin) * (l.seg[0] / ADULT.thigh) * 0.8 + (l.side !== over ? 0.05 * H * (S0?.hip ?? 0) : 0) : 0;
         const was: P3 = [0, 0, clamp(fz1, -0.1 * H, 0.1 * H)], keeps = planned && fz1 ? (1 - smooth(0, 0.8, wk)) * (1 - down) : 0;
@@ -586,7 +588,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
     // never into the floor
     const floor = (seated ? -seat : 0) + (l.tip ?? l.end); if (to[1] < floor) to = [to[0], floor, to[2]];
     // (somebody who runs has their elbows bent and their hands swinging past the ribs, not one at the brow)
-    if (B && i < 2 && run && wk && !want && !hold) { const w = wk * (1 - smooth(14, 40, Math.max(Math.hypot(pose.armN[0] - 70, pose.armN[1] - 150), Math.hypot(pose.armF[0] + 50, pose.armF[1] - 40)))), sw = Math.sin((cyc + (l.side < 0 ? 0.5 : 0)) * Math.PI * 2) * Math.min(1.4, g.arms); to = mix3(to, add(root, sum3([left, l.side * total * 0.16], [upB, total * (-0.52 + 0.24 * sw)], [fwd, total * (0.22 + 0.4 * sw)])), w); pole = mix3(pole, sum3([left, l.side * 0.3], [upB, -0.5], [fwd, -1]), w); }
+    if (B && i < 2 && run && wk && !want && !hold) { const w = wk * (1 - smooth(105, 135, Math.max(pose.armN[0], pose.armF[0]))), /* (elbows bent and pumping, unless the arms are up) */ sw = Math.sin((cyc + (l.side < 0 ? 0.5 : 0)) * Math.PI * 2) * Math.min(1.4, g.arms); to = mix3(to, add(root, sum3([left, l.side * total * 0.16], [upB, total * (-0.52 + 0.24 * sw)], [fwd, total * (0.22 + 0.4 * sw)])), w); pole = mix3(pole, sum3([left, l.side * 0.3], [upB, -0.5], [fwd, -1]), w); }
     if (B && i < 2 && N === 2) { armOn(l, i as 0 | 1, root, to, pole, busy, want, hold); return; }
     let pts: P3[]; const long = (want || (pose.finger ?? 0) > 0.5 && l.side < 0) && N === 2 && up ? clamp(dist(root, to) / (total * 0.97), 1, want?.long ?? STRETCH) : 1;
     if (N > 2) pts = links(root, to, N, l.seg[0], [l.side, want && b.head.onBody ? -0.9 : busy > 0.4 ? 0.4 : -0.2, 0.3], [l.side * 0.4, 1, 0.2]);

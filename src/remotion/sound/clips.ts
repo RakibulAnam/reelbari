@@ -127,6 +127,11 @@ export function reelClips(timeline: SceneTimeline, maxDurationSec: number | null
   return { clips: clips.filter((c) => c.from < meta.durationInFrames), frames: meta.durationInFrames, fps };
 }
 
+/** the most sounds that are on the page at once: a player hands out that many audio tags, and one more stops the whole reel */
+export function soundsAtOnce(timeline: SceneTimeline, maxDurationSec: number | null): number {
+  const { clips } = reelClips(timeline, maxDurationSec); return clips.reduce((most, c) => Math.max(most, clips.filter((q) => q.from <= c.from && q.from + q.frames >= c.from).length), 0);
+}
+
 /** The reel without its sound files: what a silent picture render draws. Nothing on screen reads these fields. */
 export function withoutSound(timeline: SceneTimeline): SceneTimeline {
   const { soundMix: _mix, ...rest } = timeline as SceneTimeline & { soundMix?: unknown };

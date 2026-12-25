@@ -9,7 +9,7 @@ type Garment = Recipe["garments"][number];
 const G = (what: string, slot: Garment["slot"], color: string, more: Partial<Garment> = {}): Garment => ({ what, slot, shape: "fitted", color, pattern: "none", length: 0.5, flare: 0.15, parts: [], ...more } as Garment);
 const SHOES = (c = "#f4f1ea") => G("sports shoes", "feet", c, { length: 0 });
 const ROWS: Record<string, (c: string) => Garment[]> = {
-  boxing: (c) => [G("boxing gloves", "hands", c), G("boxing boots", "feet", "#26262c", { length: 0.35 })],
+  /* (a vest and wide shorts: nobody boxes in the shirt they came in) */ boxing: (c) => [G("boxing vest tank top", "top", c), G("boxing shorts", "bottom", "#f1ede4", { length: 0.34, flare: 0.3 }), G("boxing gloves", "hands", c), G("boxing boots", "feet", "#26262c", { length: 0.35 })],
   batter: (c) => [G("batting gloves", "hands", "#f3efe4"), G("white batting pad boots", "feet", "#f3efe4", { length: 0.86 }), G("cricket helmet", "head", c, { shape: "shell" })],
   gloves: (c) => [G("goalkeeper gloves", "hands", c), SHOES()],
   shoes: () => [SHOES()],

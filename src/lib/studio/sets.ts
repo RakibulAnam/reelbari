@@ -247,7 +247,7 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     keep = keep.filter((k) => !decorGreen(k));
   }
   // a place that has its own cooker, sink or bus shelter needs no second one built in front of it (the country is given)
-  if (country) { const own = ownThings(placeRecipe?.id); if (own.size) keep = keep.filter((k) => !(/^(?:decor|wall|light|screen)$/.test(k.b.order.use) && !things.has(k.b.order.id) && !aimedAt.has(k.b.order.id) && sameThings(`${k.b.order.id.replace(/[-_]+/g, " ")} ${k.b.order.what}`).some((id) => own.has(id)))); }
+  if (country) { const own = ownThings(placeRecipe?.id); if (own.size) keep = keep.filter((k) => !(k.b.kit !== "window" && /* (a tree somebody uses, by the name needs.ts gives it) */ k.b.order.what !== "big shady tree with a low limb" && /^(?:decor|wall|light|screen)$/.test(k.b.order.use) && !things.has(k.b.order.id) && !aimedAt.has(k.b.order.id) && sameThings(`${k.b.order.id.replace(/[-_]+/g, " ")} ${k.b.order.what}`).some((id) => own.has(id)))); }
   const rank = (s: Slot) => SLOTS.indexOf(s);
   const floor = keep.filter((k) => !hung(k.b)).sort((x, y) => rank(x.slot) - rank(y.slot));
   const crowded = floor.length > 3 || new Set(floor.map((k) => k.slot)).size < floor.length;

@@ -14,7 +14,7 @@ import type { LayKey, Step } from "./types";
  */
 export type StepNow = Step & { f0: number; f1: number };
 /** what a hand is doing this frame, for the checks and for a style that shapes its hands */
-export type Touch = { at: V2; gap: number; kind: Step["do"]; target?: string; part: NonNullable<Step["part"]>; /** 0..1 how far the limb has gone from its rest to the work */ k?: number };
+export type Touch = { at: V2; /** how far the near and the far hand are from the still point they work at, now: the stroke of a rub, the way of a blow (px of the stage) */ off?: V2; off2?: V2; gap: number; kind: Step["do"]; target?: string; part: NonNullable<Step["part"]>; /** 0..1 how far the limb has gone from its rest to the work */ k?: number };
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -22,7 +22,10 @@ const smooth = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); 
 const R2D = 180 / Math.PI;
 /** frames a hand takes home after its last step, and the longest pause two steps bridge without going home */
 export const HOME = 11, BRIDGE = 26;
-const HANDS = new Set(["reach", "grip", "move", "turn", "press", "release", "hold", "wipe", "pull", "push", "tear", "open", "close"]);
+const HANDS = new Set(["reach", "grip", "move", "turn", "press", "release", "hold", "wipe", "pull", "push", "tear", "open", "close", "strike", "tap", "tilt", "scoop", "shake", "wave", "join", "strum", "lift", "lower"]);
+/** what the head and the whole body do by themselves: not a matter of the arms */
+const STROKES = new Set(["strike", "tap", "tilt", "scoop", "shake", "wave", "join", "strum", "lift", "lower"]);
+const OF_BODY = new Set(["head", "back", "seat"]);
 const CROUCH: Pose = { lean: 26, head: -6, armN: [20, 50], armF: [14, 44], legN: [78, -38], legF: [62, -60], hip: 120 };
 const KNEEL: Pose = { lean: 6, head: 2, armN: [14, 50], armF: [8, 44], legN: [84, 2], legF: [6, -86], hip: 122 };
 const PEEK: Pose = { lean: 58, head: 10, armN: [40, 70], armF: [10, 40], legN: [40, -20], legF: [20, -40], hip: 178 };
@@ -40,8 +43,8 @@ export function partPoint(a: ActorNow, part: string | undefined): V2 {
   const b = bodyOf(a), j = lensOf(a).solve(a.pose), R = DIM.headR, up = j.headRot / R2D;
   const onHead = (fx: number, uy: number): V2 => ({ x: j.head.x + fx * R * Math.cos(up) + uy * R * Math.sin(up), y: j.head.y + fx * R * Math.sin(up) - uy * R * Math.cos(up) });
   const L: Record<string, V2> = {
-    head: onHead(0.1, 0.75), hair: onHead(0, 0.95), /* the hair over the forehead, where glasses are pushed up to; and what is held up over the head */ crown: onHead(0.08, 1), crownN: onHead(0.62, 0.86), crownB: onHead(-0.62, 0.86), over: onHead(0.1, 1.9), face: onHead(0.8, 0), eyes: onHead(0.95, 0.15), mouth: onHead(0.95, -0.45), cheek: onHead(0.85, -0.2), forehead: onHead(0.78, 0.45), ear: onHead(-0.1, -0.05), headN: onHead(0.98, 0.42), headB: onHead(-0.98, 0.36), earN: onHead(0.86, 0), earB: onHead(-0.95, 0), nose: onHead(0.88, -0.3),
-    hand: j.haN, handF: j.haF, shoulder: { x: j.shN.x + 8, y: j.shN.y + 6 }, back: { x: j.chest.x - 30, y: (j.chest.y + j.hip.y) / 2 }, chest: { x: j.chest.x + 34, y: j.chest.y + 46 }, pocket: { x: j.hip.x + 26, y: j.hip.y - 26 }, hip: j.hip, wave: { x: j.shN.x + 72, y: j.shN.y - 122 }, lap: { x: j.hip.x + 60, y: j.hip.y - 20 }, foot: j.ftN, knee: { x: j.knN.x + 10, y: j.knN.y - 4 }, sleeve: j.elN, sleeveF: j.elF, nape: onHead(-0.85, -0.1), neck: { x: j.neck.x + 26, y: j.neck.y + 16 }, front: { x: j.chest.x + 104, y: j.chest.y + 92 },
+    head: onHead(0.1, 0.75), hair: onHead(0, 0.95), call: onHead(1.7, -0.7), /* the hair over the forehead, where glasses are pushed up to; and what is held up over the head */ crown: onHead(0.08, 1), crownN: onHead(0.62, 0.86), crownB: onHead(-0.62, 0.86), over: onHead(0.1, 1.9), face: onHead(0.8, 0), eyes: onHead(0.95, 0.15), mouth: onHead(0.95, -0.45), cheek: onHead(0.85, -0.2), forehead: onHead(0.78, 0.45), ear: onHead(-0.1, -0.05), headN: onHead(0.98, 0.42), headB: onHead(-0.98, 0.36), earN: onHead(0.86, 0), earB: onHead(-0.95, 0), nose: onHead(0.88, -0.3),
+    hand: j.haN, handF: j.haF, shoulder: { x: j.shN.x + 8, y: j.shN.y + 6 }, back: { x: j.chest.x - 30, y: (j.chest.y + j.hip.y) / 2 }, chest: { x: j.chest.x + 34, y: j.chest.y + 46 }, pocket: { x: j.hip.x + 26, y: j.hip.y - 26 }, hip: j.hip, wave: { x: j.shN.x + 72, y: j.shN.y - 122 }, lap: { x: j.hip.x + 60, y: j.hip.y - 20 }, foot: j.ftN, belly: { x: mix(j.chest.x, j.hip.x, 0.62) + 40, y: mix(j.chest.y, j.hip.y, 0.62) }, knee: { x: j.knN.x + 10, y: j.knN.y - 4 }, sleeve: j.elN, sleeveF: j.elF, nape: onHead(-0.85, -0.1), neck: { x: j.neck.x + 26, y: j.neck.y + 16 }, front: { x: j.chest.x + 104, y: j.chest.y + 92 },
   };
   // (the points of the trunk turn with it once it lies down)
   if (Math.abs(a.pose.lean) > 45 && /^(?:chest|front|back|pocket|lap|neck)$/.test(part ?? "chest")) { const o = part === "pocket" || part === "lap" ? j.hip : j.chest, p = L[part ?? "chest"], r = a.pose.lean / R2D, dx = p.x - o.x, dy = p.y - o.y; return toWorld(b, { x: o.x + dx * Math.cos(r) - dy * Math.sin(r), y: o.y + dx * Math.sin(r) + dy * Math.cos(r) }); }
@@ -66,7 +69,8 @@ export function layPoint(k: LayKey, layout: Layout): Loose | null {
   if (!k.at) return null;
   const p = layout.placed.find((q) => q.id === k.at), ground = FLOOR + BASE + 40, more = { rest: true as const, ...(k.ring ? { ring: true as const } : {}), ...(k.below ? { below: true as const } : {}), ...(k.hung ? { hung: true as const } : {}) }, tilt = k.below ? -13 * (Math.sign(k.dx ?? 1) || 1) : 0;
   if (p && k.under) return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), /* (between its feet, not out in front of them) */ y: FLOOR + BASE - 6, lift: 0, rot: 0, back: true, under: true, ...more };
-  if (k.wall) { const s = layout.spots[k.at], x = (p ? p.x + p.w / 2 : s?.x ?? 540) + (k.dx ?? 0); return { id: k.thing, x, y: ground, lift: ground - (FLOOR - 190), rot: 0, back: true, wall: true, ...more }; }
+  if (k.wall) { const s = layout.spots[k.at], x = (p ? p.x + p.w / 2 : s?.x ?? 540) + (k.dx ?? 0); return { id: k.thing, x, y: ground, lift: k.lift !== undefined ? /* (on a sill, so high over the floor) */ ground - FLOOR + k.lift : ground - (FLOOR - 190), rot: 0, back: true, wall: true, ...more }; }
+  if (p && k.lift !== undefined) return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), y: ground, lift: k.lift + 40, rot: 0, back: true, ...more }; // (in an open compartment of it)
   if (p) { const t = topOf(p); if (t) return { id: k.thing, x: t.x + (k.dx ?? 0), y: ground, lift: ground - t.y - 2, rot: tilt, back: true, ...more }; return { id: k.thing, x: p.x + p.w / 2 + (k.dx ?? 0), y: ground, lift: 0, rot: 0, ...more }; }
   const s = layout.spots[k.at];
   return s ? { id: k.thing, x: clamp(s.x + (k.dx ?? 0), 60, 1020), y: Math.max(ground, s.y), lift: k.lift ?? 0, rot: tilt, ...(k.hung ? { back: true as const } : {}), ...more } : null;
@@ -120,9 +124,15 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
     let kneeling = false;
     // ── the whole body: a jump, a kneel, a lean, a climb, a look ──
     for (const s of mine) {
-      if (g < s.f0 || HANDS.has(s.do) || !a) continue;
+      if (g < s.f0 || HANDS.has(s.do) && !OF_BODY.has(s.part ?? "") || !a) continue;
       const next = mine.find((x) => x.f0 >= s.f1 && x.do === s.do), k = env(s, next), u = clamp((g - s.f0) / Math.max(1, s.f1 - s.f0)), amt = s.amount ?? 1;
-      if (s.do === "jump") {
+      if (OF_BODY.has(s.part ?? "") && s.do !== "lean" && s.do !== "look" && s.do !== "jump" && s.do !== "kneel" && s.do !== "climb") {
+        // the head shakes, nods, tilts, turns; the body sways, shakes, turns round, stretches
+        const n = Math.max(1, s.n ?? 2), w = Math.sin(u * n * Math.PI * 2) * k, big0 = amt, P: Pose = a.pose, look = (x: number, y: number): [number, number] => [mix(a!.look[0], x, k), mix(a!.look[1], y, k)];
+        if (s.part === "head") a = s.do === "shake" || s.do === "wave" || s.do === "turn" && (s.n ?? 1) > 1 ? { ...a, look: look(w * a.face * 1, 0), pose: { ...P, head: P.head + Math.abs(w) * 3 * big0 } } : s.do === "turn" ? { ...a, look: look(-a.face, 0) } : s.do === "tilt" || s.do === "lower" || s.do === "press" ? { ...a, look: look(a.look[0], 0.8), pose: { ...P, head: P.head + 20 * big0 * k } } : s.do === "lift" ? { ...a, look: look(a.look[0], -0.9), pose: { ...P, head: P.head - 20 * big0 * k } } : { ...a, look: look(a.look[0], 0.5 * Math.abs(w)), pose: { ...P, lean: P.lean + 5 * Math.max(0, w) * big0, head: P.head + 24 * Math.max(0, w) * big0 } };
+        else a = s.do === "tilt" ? { ...a, look: look(a.look[0], 0.7), pose: { ...P, lean: P.lean + (P.hip < 100 ? 24 : 44) * big0 * k, head: P.head + 14 * big0 * k } } : s.do === "turn" ? { ...a, face: ((s.n ?? 1) > 1 ? (Math.floor(u * n * 2) % 2 ? -a.face : a.face) : u < 0.4 ? a.face : -a.face) as 1 | -1 } : s.do === "lift" ? { ...a, pose: { ...P, lean: P.lean - 10 * big0 * k, head: P.head - 12 * big0 * k } } : s.do === "lower" || s.do === "press" ? { ...a, pose: P.hip < 100 ? { ...P, lean: P.lean + 26 * big0 * k } : { ...blendPose(P, CROUCH, 0.75 * big0 * k), armN: P.armN, armF: P.armF } } : s.do === "shake" ? { ...a, x: a.x + Math.sin(g * 1.9) * 5 * big0 * k * a.scale, pose: { ...P, lean: P.lean + Math.sin(g * 1.7) * 3 * big0 * k, head: P.head + Math.sin(g * 1.9 + 1) * 4 * big0 * k } } : { ...a, pose: { ...P, lean: P.lean + w * 19 * big0, head: P.head - w * 9 * big0 } };
+        a = { ...a, bodily: Math.max(a.bodily ?? 0, k) };
+      } else if (s.do === "jump") {
         if (g > s.f1 + 6 || a.thingPx && u >= 1) continue;
         const n = Math.max(1, Math.round(s.amount ?? 1)), v = u >= 1 ? 1 : (u * n) % 1, air = clamp((v - 0.24) / 0.58), h: number = 4 * air * (1 - air) * 215 * a.scale;
         const down = v < 0.24 ? Math.sin((v / 0.24) * Math.PI * 0.9) : v > 0.82 ? Math.sin(((v - 0.82) / 0.18) * Math.PI) : 0;
@@ -142,7 +152,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
     { const h = mine.find((s) => s.target === "self.knee" && g >= s.f0 && g < s.f1 + HOME); if (h && a.pose.hip < 90) { const k = env(h); a = { ...a, pose: { ...a.pose, lean: mix(a.pose.lean, 14, k), legN: [mix(a.pose.legN[0], 138, k), mix(a.pose.legN[1], 26, k)], legF: [mix(a.pose.legF[0], 130, k), mix(a.pose.legF[1], 20, k)] } }; } }
     // ── the limbs: each hand (and the foot) goes through its own steps ──
     const limbs = new Map<string, StepNow[]>();
-    for (const s of mine) { if (!HANDS.has(s.do)) continue; const part = s.part ?? "grasper"; for (const l of part === "graspers" || s.do === "tear" ? ["grasper", "grasper2"] : [part === "grasper2" || part === "foot" ? part : "grasper"]) limbs.set(l, [...(limbs.get(l) ?? []), s]); }
+    for (const s of mine) { if (!HANDS.has(s.do) || OF_BODY.has(s.part ?? "")) continue; const part = s.part ?? "grasper"; for (const l of part === "graspers" || s.do === "tear" || s.do === "join" ? ["grasper", "grasper2"] : [part === "grasper2" || part === "foot" ? part : "grasper"]) limbs.set(l, [...(limbs.get(l) ?? []), s]); }
     for (const [limb, list] of limbs) {
       let i = -1;
       list.forEach((s, n) => { if (s.f0 <= g) i = n; });
@@ -166,17 +176,29 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
       if (!own && a.pose.hip > 60 && Math.abs(tx) > 30) a = { ...a, face: tx > 0 ? 1 : -1 };
       const goalOf = (q: StepNow, v: number): V2 => {
         const t = find(a!, q.target), sh = partPoint(a!, "shoulder"), dx = sh.x - t.x, dy = sh.y - t.y, l = Math.hypot(dx, dy) || 1, back = { x: dx / l, y: dy / l };
-        const side = (q.part === "graspers" || q.do === "tear") ? (other ? 1 : -1) : 0, base = side && /\.(?:head|ear|crown)$/.test(q.target ?? "") && q.target!.startsWith("self") ? partPoint(a!, `${q.target!.split(".")[1]}${other ? "B" : "N"}`) : { x: t.x + a!.face * side * 20, y: t.y + side * 8 };
+        const side = (q.part === "graspers" || q.do === "tear" || q.do === "join") ? (other ? 1 : -1) : 0, base = side && /\.(?:head|ear|crown)$/.test(q.target ?? "") && q.target!.startsWith("self") ? partPoint(a!, `${q.target!.split(".")[1]}${other ? "B" : "N"}`) : { x: t.x + a!.face * side * 20, y: t.y + side * 8 };
         if (q.do === "press") { const n = Math.max(1, Math.round(q.amount ?? 1)), p = Math.max(0, Math.sin(v * n * Math.PI * 2 - Math.PI / 2)) ; const off = n > 1 || v < 0.5 ? (1 - p) * 46 : 0; return { x: base.x + back.x * off, y: base.y + back.y * off }; }
+        // ── the strokes of a deed put together from parts: `n` times, each with its own way to the point and off it ──
+        const n0 = Math.max(1, q.n ?? 1), c = (v * n0) % 1, big = q.amount ?? 1, f = a!.face;
+        // a blow: slowly back and up, all at once onto it, a little off it again
+        if (q.do === "strike") { const z = c < 0.5 ? -smooth(c / 0.5) : c < 0.62 ? -1 + smooth((c - 0.5) / 0.12) : -0.22 * Math.sin(((c - 0.62) / 0.38) * Math.PI), w = foot ? 170 : 130; return { x: base.x + (foot ? -f * w : back.x * w * 0.8 - f * 30) * -z * big, y: base.y + (foot ? 40 : back.y * w * 0.5 - 95) * -z * big }; }
+        if (q.do === "tap") { const z = (0.5 + 0.5 * Math.cos((other ? c + 0.5 : c) * Math.PI * 2)) ** 1.5; return { x: base.x + (foot ? 0 : back.x * 26) * z, y: base.y - (foot ? 60 : 62) * z * big }; }
+        if (q.do === "scoop") { const z = c * Math.PI * 2; return { x: base.x + f * (50 * Math.sin(z) - 20) * big, y: base.y + (c < 0.5 ? 40 * Math.sin(z) : 190 * Math.sin(z)) * big }; }
+        if (q.do === "shake") return { x: base.x + Math.sin(v * n0 * Math.PI * 4 + (other ? 1 : 0)) * 20 * big, y: base.y + Math.cos(v * n0 * Math.PI * 4) * 26 * big };
+        if (q.do === "wave") return { x: base.x + Math.sin(v * n0 * Math.PI * 2) * 84 * big, y: base.y - Math.abs(Math.cos(v * n0 * Math.PI * 2)) * 22 };
+        if (q.do === "join") { const z = Math.abs(Math.cos(v * n0 * Math.PI)); return { x: base.x + f * (56 + (other ? 1 : -1) * (3 + 26 * z * big)), y: base.y - 56 + (other ? -1 : 1) * 50 * z * big }; } // (seen from the side the hands part up and down, never behind the own back)
+        if (q.do === "tilt" && q.target?.startsWith("self")) return { x: base.x + f * 130, y: base.y - 40 };
+        if (q.do === "strum") { const z = Math.sin(v * n0 * Math.PI * 2); return { x: base.x + f * 14 * z, y: base.y + 48 * z * big }; }
+        if (q.do === "lift" || q.do === "lower") { const e = smooth(clamp((v - 0.2) / 0.6)) * (q.do === "lift" ? 1 : -1); return { x: base.x, y: base.y - 210 * e * big }; }
         if (q.do === "wipe") return { x: base.x + Math.sin(v * Math.PI * 6) * 46 * clamp(q.amount ?? 1, 0.2, 2) * Math.sin(Math.PI * clamp(v * 1.2)), y: base.y };
-        if (q.do === "turn") return { x: base.x + Math.cos(v * Math.PI * 2 * (q.amount ?? 1)) * 20, y: base.y + Math.sin(v * Math.PI * 2 * (q.amount ?? 1)) * 20 };
+        if (q.do === "turn") return { x: base.x + Math.cos(v * Math.PI * 2 * (q.amount ?? 1)) * 34, y: base.y + Math.sin(v * Math.PI * 2 * (q.amount ?? 1)) * 24 };
         if (q.do === "pull") { const to = toWorld(bodyOf(a!), { x: 58, y: -300 }), e = smooth(clamp((v - 0.25) / 0.75)); return { x: mix(base.x, to.x, e), y: mix(base.y, to.y, e) }; }
         if (q.do === "push") { const e = smooth(clamp((v - 0.3) / 0.7)); return { x: base.x + a!.face * 74 * e, y: base.y }; }
-        if (q.do === "tear") { const e = smooth(clamp((v - 0.3) / 0.5)), c = toWorld(bodyOf(a!), { x: 78, y: -310 }); return { x: c.x + a!.face * (other ? 1 : -1) * (12 + 64 * e), y: c.y - (other ? 26 : -18) * e }; }
+        if (q.do === "tear") { const e = smooth(clamp((v - 0.3) / 0.5)), c = toWorld(bodyOf(a!), { x: 112, y: -330 }); return { x: c.x + a!.face * (other ? 1 : -1) * (10 + 50 * e), y: c.y - (other ? 40 : -26) * e }; }
         if (q.path?.length) { const pts = [[0, 0] as [number, number], ...q.path], z = v * (pts.length - 1), n = Math.min(pts.length - 2, Math.floor(z)), e = smooth(z - n); return { x: base.x + mix(pts[n][0], pts[n + 1][0], e), y: base.y + mix(pts[n][1], pts[n + 1][1], e) }; }
         return base;
       };
-      const travels = s.do === "reach" || s.do === "grip" || s.do === "move" || s.do === "press" || s.do === "hold" || s.do === "push" || s.do === "pull" || s.do === "wipe" || s.do === "open" || s.do === "close";
+      const travels = s.do === "reach" || s.do === "grip" || s.do === "move" || s.do === "press" || s.do === "hold" || s.do === "push" || s.do === "pull" || s.do === "wipe" || s.do === "open" || s.do === "close" || STROKES.has(s.do);
       const goal = goalOf(s, s.do === "reach" || s.do === "grip" ? 1 : u);
       const rest = (b: ActorNow) => { const j = lensOf(b).solve(b.pose); return toWorld(bodyOf(b), foot ? j.ftN : other ? j.haF : j.haN); };
       const from = chained ? goalOf(prev!, 1) : rest(a);
@@ -217,9 +239,11 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
       pose = foot ? { ...pose, legN: arm } : other ? { ...pose, armF: arm } : { ...pose, armN: arm };
       // eyes follow the hand
       if (!foot && !other) { const hd = partPoint(a, "eyes"), ang = clamp(Math.atan2(goal.y - hd.y, Math.max(60, Math.abs(goal.x - hd.x))) * R2D, -26, 34); if (!s.target?.startsWith("self")) { pose = { ...pose, head: pose.head + ang * 0.35 * kk }; a = { ...a, look: [mix(a.look[0], 0.8, kk), mix(a.look[1], clamp(ang / 30, -1, 1), kk)] }; } }
-      a = { ...a, pose, ...(s.do === "turn" ? { heldRot: Math.sin(u * Math.PI * 2) * 38 * w } : {}) };
+      a = { ...a, pose, ...(s.do === "turn" ? { heldRot: Math.sin(u * Math.PI * 2) * 38 * w } : s.do === "tilt" && !other ? { heldRot: 105 * (s.amount ?? 1) * smooth(u / 0.3) * w + Math.sin(g / 3) * 3 } : s.do === "shake" && !other ? { heldRot: Math.sin(g * 1.1) * 14 * w } : s.do === "strike" && !other && !foot ? { heldRot: (goal.y < find(a, s.target).y - 30 ? -34 : 42) * w } : {}) };
       const end = rest(a);
-      if (!touch[who] || limb === "grasper") touch[who] = { at: end, gap: Math.hypot(end.x - goal.x, end.y - goal.y), kind: s.do, target: s.target, part: (s.part ?? "grasper"), k };
+      // (where the hand is on its stroke, seen from the still point: a drawn body has its own cheek and its own belly, and adds the stroke to them)
+      const still = find(a, s.target), ks = s.do === "reach" || s.do === "grip" ? 0 : smooth(clamp(u / (chained ? 0.07 : share))), stroke = { x: (goal.x - still.x) * ks, y: (goal.y - still.y) * ks };
+      if (other && touch[who]) touch[who].off2 = stroke; if (!touch[who] || limb === "grasper") touch[who] = { off: stroke, at: end, gap: Math.hypot(end.x - goal.x, end.y - goal.y), kind: s.do, target: s.target, part: (s.part ?? "grasper"), k };
     }
     now.set(who, a);
   }

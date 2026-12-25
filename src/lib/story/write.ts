@@ -5,7 +5,10 @@ import { STAFF } from "../studio/staff";
 import { storyPurse } from "../cost";
 import { TIME_SCALE } from "../studio/ask";
 import { askAgain, patch, type Carried } from "./edit";
-import { LOOK_AGAIN, SYSTEM } from "./prompt";
+import { mend, planOf, recordNow, tidy, type Said } from "./now";
+import { LOOK, SYSTEM } from "./prompt";
+import { afterOf, moveOf } from "./move";
+import { rename } from "./repair";
 import { byRules } from "./rules";
 import { wordsOf } from "./sentences";
 import { DO, FEEL, POSE, REL, WORLD, type Beat, type Deed, type DeedPart, type Do, type Feel, type Is, type Pose, type Rec, type Rel, type Sentence, type World } from "./types";
@@ -15,7 +18,7 @@ import { DO, FEEL, POSE, REL, WORLD, type Beat, type Deed, type DeedPart, type D
  * leniently and joins the parts of a long script. It never fails: a late or broken answer is asked for once more without
  * thinking, and after that the rules (rules.ts) write a poorer record that is never wrong.
  */
-/** One call up to `whole` sentences; a longer script goes out in parts of at most `part` at once. `think`: the first try may think; `again`: each part reads its own record against the script once more. */
+/** One call up to `whole` sentences; a longer script goes out in parts of at most `part` at once. `think`: the first try may think; `again`: a small second look at what each part wrote. */
 export type Plan = { whole: number; part: number; think: boolean; again: boolean };
 export const PLAN: Plan = { whole: 14, part: 9, think: false, again: true };
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : v && typeof v === "object" ? [v] : []) as T[];
@@ -27,16 +30,17 @@ const RELS: Record<string, Rel> = { near: "beside", by: "beside", with: "beside"
 /** "sit on sofa" */
 export function isOf(v: unknown): Is | undefined {
   if (v && typeof v === "object") { const o = v as Record<string, unknown>; return isOf(`${s0(o.pose)} ${s0(o.rel)} ${s0(o.of)}`); }
-  const w = s0(v).toLowerCase().replace(/in front of/, "before").replace(/next to/, "beside").replace(/\b(?:the|a|an)\b/g, " ").split(/\s+/).filter(Boolean); if (!w.length) return undefined;
+  const w = s0(v).toLowerCase().replace(/in front of/g, "before").replace(/next to/g, "beside").replace(/\bon top of\b/g, "on").replace(/\b(on|in|at)\s+(?:the\s+)?(?:front|back|middle|foot|bottom|other side) of\b/g, "$1").replace(/\b(?:the|a|an|his|her|their)\b/g, " ").split(/\s+/).filter(Boolean); if (!w.length) return undefined;
   const pose = (POSE as readonly string[]).includes(w[0]) ? (w[0] as Pose) : POSES[w[0]] ?? "stand", k = w.findIndex((x, i) => i > 0 && ((REL as readonly string[]).includes(x) || x in RELS)); if (k < 0 || pose === "gone") return { pose };
-  const rel = (REL as readonly string[]).includes(w[k]) ? (w[k] as Rel) : RELS[w[k]], of = rid(w.slice(k + 1).join("-")); return of ? { pose, rel, of } : { pose };
+  // ("sit beside mina on sofa", "lie on floor in hall": one of them is what they are on; where two are told, on and in say more than beside, and the first more than the second)
+  const isRel = (x: string) => (REL as readonly string[]).includes(x) || x in RELS && x !== "with" && x !== "by", at = w.flatMap((x, i) => (i === k || i > k + 1 && isRel(x) ? [i] : [])), all = at.map((i, n) => ({ rel: (REL as readonly string[]).includes(w[i]) ? (w[i] as Rel) : RELS[w[i]], of: rid(w.slice(i + 1, at[n + 1] ?? w.length).join("-")) })).filter((x) => x.of), { rel, of } = (pose === "stand" ? undefined : all.find((x) => /^(?:on|in|under)$/.test(x.rel))) ?? all[0] ?? { rel: "on" as Rel, of: "" }; return of ? { pose, rel, of } : { pose };
 }
 const DOS: Record<string, Do> = { walk: "go", move: "go", enter: "come", arrive: "come", exit: "leave", chase: "follow", grab: "take", pick: "take", catch_: "catch", grip: "hold", show: "hold", offer: "give", hand: "give", drag: "pull", say: "call", speak: "call", talk: "call", tell: "call", ask: "call", scream: "shout", yell: "shout", cheer: "shout", smile: "laugh", weep: "cry", sleep: "lie", wake: "sit", paddle: "row", fly: "go", land: "stand", spin: "turn", embrace: "hug", kiss: "hug", strike: "hit", knock: "hit", place: "put", lay: "put", set: "put", pour: "work", dig: "work", plant: "work", clean: "wipe", wash: "wipe" };
 export function deedOf(d: Record<string, unknown>): Deed | null {
   const who = rid(d.who); if (!who) return null; const raw = s0(d.do).toLowerCase().replace(/[^a-z]/g, ""), known = (DO as readonly string[]).includes(raw), do_: Do = known ? (raw as Do) : DOS[raw] ?? "other";
   const then = d.then && typeof d.then === "object" && !Array.isArray(d.then) ? Object.fromEntries(Object.entries(d.then as Record<string, unknown>).map(([k, v]) => [rid(k), /^\s*(?:in|on|under|beside|at|above|behind|before)\b/i.test(s0(v)) ? s0(v).toLowerCase() : isOf(v) ?? s0(v)] as const).filter(([k, v]) => k && v)) : undefined, end = isOf(d.end);
-  const part = /^(?:head|hand|hands|foot|back|mouth)$/.test(s0(d.part)) ? (s0(d.part) as DeedPart) : undefined;
-  return { who, do: do_, ...(s0(d.how) ? { how: s0(d.how).slice(0, 90) } : do_ === "other" && raw ? { how: s0(d.do) } : {}), ...(rid(d.to) ? { to: rid(d.to) } : {}), ...(rid(d.with) ? { with: rid(d.with) } : {}), ...(part ? { part } : {}), word: s0(d.word), ...(end ? { end } : {}), ...(then && Object.keys(then).length ? { then } : {}), ...(d.key === true ? { key: true as const } : {}) };
+  const part = /^(?:head|hand|hands|foot|back|mouth)$/.test(s0(d.part)) ? (s0(d.part) as DeedPart) : undefined, move = moveOf(d.move), after = afterOf(d.after);
+  return { who, do: do_, ...(s0(d.how) ? { how: s0(d.how).slice(0, 90) } : do_ === "other" && raw ? { how: s0(d.do) } : {}), ...(rid(d.to) ? { to: rid(d.to) } : {}), ...(rid(d.with) ? { with: rid(d.with) } : {}), ...(part ? { part } : {}), ...(move ? { move } : {}), ...(after ? { after } : {}), word: s0(d.word), ...(end ? { end } : {}), ...(then && Object.keys(then).length ? { then } : {}), ...(d.key === true ? { key: true as const } : {}) };
 }
 const FEELS: Record<string, Feel> = { scared: "afraid", fear: "afraid", surprised: "shock", shocked: "shock", excited: "happy", joy: "happy", glad: "happy", relieved: "happy", nervous: "worried", anxious: "worried", laughing: "laugh", crying: "cry", exhausted: "tired", embarrassed: "shy", hopeful: "happy", determined: "proud" };
 const feelOf = (v: unknown): Feel | undefined => { const w = s0(v).toLowerCase(); return (FEEL as readonly string[]).includes(w) ? (w as Feel) : FEELS[w]; };
@@ -66,44 +70,58 @@ const DIRECT = '\n\nAnswer directly. Do not reason, plan or draft before the ans
 /** the user message: who there is, then the script, numbered */
 export function askFor(t: SceneTimeline, sentences: Sentence[], part?: { from: number; to: number }, think = true): string {
   const p = t.production, sheet = new Map((p?.cast ?? []).map((c) => [c.id, c.role])), people = (t.characters ?? []).map((c) => `${c.id} (${[c.name && c.name.toLowerCase() !== c.id ? c.name : "", `${c.age ?? "adult"} ${c.gender === "female" ? "woman" : "man"}`.replace("child woman", "girl").replace("child man", "boy"), sheet.get(c.id) ?? ""].filter(Boolean).join(", ")})`), things = (t.things ?? []).map((x) => `${x.id} (${(x.what ?? "").slice(0, 60)})`);
-  const lines = sentences.map((s) => `${s.n}. [${s.says ? `${s.says} says` : s.picture ? "picture" : "narrator"}] ${s.text}${s.seen ? `\n   (in the picture meanwhile: ${s.seen.replace(/\s+/g, " ")})` : ""}`);
+  const lines = sentences.map((s) => `${s.n}. [${s.says ? `${s.says} says${/* (typed without a break the teller goes on in the same breath) */ sentences[s.n - 2]?.says === s.says ? ", or the narrator goes on: then it happens" : ""}` : s.picture ? "picture" : "narrator"}] ${s.text}${s.seen ? `\n   (in the picture meanwhile: ${s.seen.replace(/\s+/g, " ")})` : ""}`);
   return [people.length ? `Cast (use these ids): ${people.join(", ")}` : 'FORMAT: explainer. Nobody is cast yet: cast one person, id "me", an ordinary viewer, who ACTS every sentence with body and real things (rule 8). No beat without a deed of "me"; things never do deeds by themselves.', ...(things.length ? [`Things already drawn (use these ids): ${things.join(", ")}`] : []), ...lines, ...(sentences.some((s) => s.seen) ? ['What stands behind "in the picture meanwhile" is not spoken: it happens while that sentence is said. Write it as deeds of that sentence, "word" = the word of the sentence they fit best.'] : []), ...(part ? [`Write beats ONLY for sentences ${part.from} to ${part.to}. "start" and "things" say how everybody and everything is just before sentence ${part.from}.`] : []), think ? "Write the record. JSON only." : ATONCE].join("\n");
 }
-const SHORT = 2000, LOOK = 1500;
-async function once(call: Caller, user: string, think: boolean, sentences: Sentence[], until: number, purse: ReturnType<typeof storyPurse>, known?: Rec["places"], /** what was answered before, for a second look at it */ had?: string): Promise<{ rec: Rec; text: string }> {
-  const most = think ? STAFF.story.maxTokens : had ? LOOK : SHORT; if (!purse.may((SYSTEM.length + user.length + (had?.length ?? 0) * 1.4) / 3.4, most)) throw new Error("the record has cost its share");
-  const ms = Math.min((think ? STAFF.story.timeoutMs : 12_000) * TIME_SCALE, until - Date.now()); if (ms < 2500) throw new Error("no time left");
+const MOST = 3000, MOST_LOOK = 700;
+type Ask = { call: Caller; until: number; purse: ReturnType<typeof storyPurse> };
+/** one question, within its time and its share of the money */
+async function ask({ call, until, purse }: Ask, system: string, user: string, most: number, seconds: number, think = false): Promise<string> {
+  if (!purse.may((system.length + user.length) / 3.4, most)) throw new Error("the record has cost its share");
+  const ms = Math.min(seconds * 1000 * TIME_SCALE, until - Date.now()); if (ms < 2500) throw new Error("no time left");
   const ac = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const text = await Promise.race([call("story", { messages: [{ role: "system", content: think ? SYSTEM : SYSTEM + DIRECT }, { role: "user", content: user }, ...(had ? [{ role: "assistant" as const, content: had }, { role: "user" as const, content: LOOK_AGAIN }] : [])], temperature: STAFF.story.temperature, maxTokens: most, timeoutMs: ms, ...(think ? {} : { think: false as const }), signal: ac.signal }), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`no answer in ${Math.round(ms / 1000)} s`)), ms + 250); })]);
-    if (!think) purse.back(most - text.length / 2.5); const raw = firstJsonObject(text) as Record<string, unknown> | null, rec = recordOf(raw, sentences, known); if (!rec && !(had && raw)) throw new Error("no record in the answer"); return { rec: rec ?? recordOf({ ...raw, beats: [{ s: 1 }] }, sentences, known)!, text, ...(rec ? {} : { none: true }) };
+    const text = await Promise.race([call("story", { messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: STAFF.story.temperature, maxTokens: most, timeoutMs: ms, ...(think ? {} : { think: false as const }), signal: ac.signal }), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`no answer in ${Math.round(ms / 1000)} s`)), ms + 250); })]);
+    if (!think) purse.back(most - text.length / 2.5); return text;
   } finally { clearTimeout(timer); ac.abort(); }
+}
+type Raw = Record<string, unknown>;
+async function read(a: Ask, user: string, think: boolean): Promise<Raw> {
+  const raw = firstJsonObject(await ask(a, think ? SYSTEM : SYSTEM + DIRECT, user, think ? STAFF.story.maxTokens : MOST, think ? STAFF.story.timeoutMs / 1000 : 14, think)) as Raw | null;
+  if (!raw || !Array.isArray(raw.beats) || !raw.beats.length) throw new Error("no record in the answer"); return tidy(raw);
+}
+/** the small second look; when it does not answer in time it changes nothing */
+async function looked(a: Ask, raw: Raw, sentences: Sentence[], names: Record<string, string>): Promise<Raw> {
+  const p = planOf(raw, sentences, names);
+  try { return mend(raw, sentences, await ask(a, LOOK, `${p.text}${p.doubts.length ? `\n\nLook here first:\n${p.doubts.join("\n")}` : ""}\n\nWrite the corrections now, lines only. Do not think first.`, MOST_LOOK, 7)).o; } catch (e) { console.info(`[story] no second look: ${e instanceof Error ? e.message : e}`); return raw; }
 }
 const wordsIn = (v: string) => v.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => [...w].length > 3);
 /** how alike two places are: words of their names and descriptions that begin alike ("roof", "rooftops") */
 const alike = (p: Rec["places"][number], q: Rec["places"][number]): number => { const hit = (x: string[], y: string[]) => x.filter((w) => y.some((v) => v.startsWith(w) || w.startsWith(v))).length, n = hit(wordsIn(p.id), wordsIn(q.id)); return p.in !== q.in ? 0 : n * 3 + hit(wordsIn(p.what), wordsIn(q.what)); };
+/** One class is "children" in the first part and "classmates" in the next: somebody only the later part has is the one of the first whose name shares a word, a group also the one that is described alike */
+function samePeople(a: Rec, b0: Rec, said: Said): Rec {
+  const b = structuredClone(b0), mob = (c: Rec["cast"][number]) => (c.n ?? 1) > 1, shares = (x: string, y: string) => wordsIn(x).some((w) => wordsIn(y).some((v) => v.startsWith(w) || w.startsWith(v)));
+  for (const c of b0.cast) { if (a.cast.some((x) => x.id === c.id)) continue; const like = a.cast.filter((x) => mob(x) === mob(c) && !b.cast.some((y) => y.id === x.id) && (shares(x.id, c.id) || mob(c) && shares(`${x.id} ${x.what}`, `${c.id} ${c.what}`))); if (like.length !== 1) continue;
+    rename(b, c.id, like[0].id); for (const q of b.beats) { const rows = said[q.s]; if (!rows) continue; if (rows[c.id]) { rows[like[0].id] = rows[c.id]; delete rows[c.id]; } for (const n of Object.values(rows)) if (n.is?.of === c.id) n.is = { ...n.is, of: like[0].id }; } }
+  return b;
+}
 /** The later part in the first one's words: the halves are written apart, and the same roof has two names in them. A place that is another one keeps its own. */
-function sameNames(a: Rec, b: Rec): Rec {
+function sameNames(a: Rec, b0: Rec, said: Said): Rec {
+  const b = samePeople(a, b0, said);
   const to = new Map<string, string>(), used = new Set<string>(); for (const p of b.places) { if (a.places.some((q) => q.id === p.id)) { used.add(p.id); continue; } const best = a.places.filter((q) => !used.has(q.id) && !b.places.some((x) => x.id === q.id)).map((q) => ({ q, n: alike(p, q) })).sort((x, y) => y.n - x.n)[0]; if (best && best.n >= 2) { to.set(p.id, best.q.id); used.add(best.q.id); } }
-  if (!to.size) return b; const id = (v: string) => to.get(v) ?? v, is = <T extends Is | string>(v: T): T => (typeof v === "object" && v.of !== undefined && to.has(v.of) ? { ...v, of: id(v.of) } : v);
+  if (!to.size) return b; for (const x of b.beats) for (const n of Object.values(said[x.s] ?? {})) if (n.is?.of && to.has(n.is.of)) n.is = { ...n.is, of: to.get(n.is.of)! };
+  const id = (v: string) => to.get(v) ?? v, is = <T extends Is | string>(v: T): T => (typeof v === "object" && v.of !== undefined && to.has(v.of) ? { ...v, of: id(v.of) } : v);
   return { ...b, places: b.places.map((p) => ({ ...p, id: id(p.id) })), start: Object.fromEntries(Object.entries(b.start).map(([w, v]) => [w, is(v)])), beats: b.beats.map((x) => ({ ...x, place: id(x.place), deeds: x.deeds.map((d) => ({ ...d, ...(d.to !== undefined ? { to: id(d.to) } : {}), ...(d.end ? { end: is(d.end) } : {}), ...(d.then ? { then: Object.fromEntries(Object.entries(d.then).map(([w, v]) => [w, is(v)])) } : {}) })) })) };
 }
 /** two parts of one story: the first is right about people, the second about things the first never named */
-function join(a: Rec, b0: Rec): Rec {
-  const b = sameNames(a, b0), places = [...a.places]; for (const p of b.places) { const had = places.find((q) => q.id === p.id); if (had) had.has = [...new Set([...had.has, ...p.has])]; else places.push(p); }
+function join(a: Rec, b0: Rec, said: Said): Rec {
+  const b = sameNames(a, b0, said), places = [...a.places]; for (const p of b.places) { const had = places.find((q) => q.id === p.id); if (had) had.has = [...new Set([...had.has, ...p.has])]; else places.push(p); }
   return { ...a, places, cast: [...a.cast, ...b.cast.filter((c) => !a.cast.some((x) => x.id === c.id))], start: { ...Object.fromEntries(Object.entries(b.start).filter(([k]) => !a.cast.some((x) => x.id === k))), ...a.start }, things: { ...b.things, ...a.things }, beats: [...a.beats, ...b.beats.filter((x) => !a.beats.some((y) => y.s === x.s))].sort((x, y) => x.s - y.s) };
-}
-/** the record after the second look: a beat written again replaces its old one unless it forgot what the first had in it */
-function second(a: Rec, b: Rec): Rec {
-  // (a corrected beat that names no place reads as the first one: it stays where it was)
-  const beats = a.beats.map((x) => { const y0 = b.beats.find((q) => q.s === x.s && q.deeds.length + Object.keys(q.feel ?? {}).length + (q.world?.length ?? 0) > 0); if (!y0) return x; const y = { ...y0, place: y0.place === a.places[0]?.id ? x.place : y0.place }; const lost = x.deeds.filter((d) => d.key && !y.deeds.some((q) => q.who === d.who || q.do === d.do)); return { ...y, deeds: [...y.deeds, ...lost], ...(y.feel || x.feel ? { feel: { ...x.feel, ...y.feel } } : {}), ...(y.world ?? x.world ? { world: y.world ?? x.world } : {}) }; });
-  for (const y of b.beats) if (!beats.some((x) => x.s === y.s) && y.deeds.length) beats.push(y);
-  return { ...a, places: [...a.places, ...b.places.filter((p) => !a.places.some((q) => q.id === p.id) && beats.some((x) => x.place === p.id))], cast: [...a.cast, ...b.cast.filter((c) => !a.cast.some((x) => x.id === c.id))], start: { ...a.start, ...b.start }, things: { ...a.things, ...b.things }, beats: beats.sort((x, y) => x.s - y.s) };
 }
 /** An explainer is acted, whoever wrote it: a scene in which nobody does anything gets what the rules read in its sentences, and somebody who thinks it over where they read nothing */
 export function acted(rec: Rec, t: SceneTimeline, sentences: Sentence[]): Rec {
   if (t.characters?.length) return rec;
-  const me = rec.cast.find((c) => !c.living)?.id ?? "me", cast = rec.cast.some((c) => c.id === me) ? rec.cast : [...rec.cast, { id: me, what: "an ordinary viewer" }], by = rec.by === "rules" ? rec : byRules(t, sentences), things = { ...rec.things }; let is: Is = rec.start[me] ?? { pose: "stand" };
+  const does0 = (id: string) => rec.beats.filter((b) => b.deeds.some((d) => d.who === id)).length, me = rec.cast.some((c) => c.id === "me") ? "me" : rec.cast.filter((c) => !c.living && !/child|baby|kid|patient|girl|boy/.test(`${c.id} ${c.what}`)).sort((a, b) => does0(b.id) - does0(a.id))[0]?.id ?? "me", cast = rec.cast.some((c) => c.id === me) ? rec.cast : [...rec.cast, { id: me, what: "an ordinary viewer" }], by = rec.by === "rules" ? rec : byRules(t, sentences), things = { ...rec.things }; let is: Is = rec.start[me] ?? { pose: "stand" };
   const does = (b?: Beat) => !!b?.deeds.some((d) => d.who === me), beats = rec.beats.map((b): Beat => {
     if (does(b)) { is = b.deeds.filter((d) => d.who === me && d.end).pop()?.end ?? is; return b; }
     const read = (by.beats.find((x) => x.s === b.s)?.deeds ?? []).filter((d) => d.who === "me"), scene = sentences[b.s - 1]?.scene, first = rec.beats.find((x) => sentences[x.s - 1]?.scene === scene) === b;
@@ -114,28 +132,31 @@ export function acted(rec: Rec, t: SceneTimeline, sentences: Sentence[]): Rec {
   });
   return { ...rec, cast, things, start: { ...rec.start, [me]: rec.start[me] ?? { pose: "stand" } }, beats };
 }
-export type Written = { rec: Rec; source: "ai" | "retry" | "fallback"; seconds: number; why?: string };
+export type Written = { /** how everybody is after each sentence, in the answer's own words (now.ts align) */ said?: Said; rec: Rec; source: "ai" | "retry" | "fallback"; seconds: number; why?: string };
 export async function writeRecord(call: Caller | null, t: SceneTimeline, sentences: Sentence[], until = Infinity, plan: Plan = PLAN): Promise<Written> {
   const t0 = Date.now(), done = (rec: Rec, source: Written["source"], why?: string): Written => { const seconds = Math.round((Date.now() - t0) / 100) / 10; call?.report?.({ name: "story", role: "story", source, seconds, calls: source === "ai" ? 1 : 2, ...(why ? { why } : {}) }); return { rec: acted(rec, t, sentences), source, seconds, ...(why ? { why } : {}) }; };
   if (!call || !sentences.length) return done(byRules(t, sentences), "fallback", "no AI provider");
-  const n = sentences.length, whys: string[] = [], purse = storyPurse(), k = n <= plan.whole ? 1 : Math.ceil(n / plan.part), size = Math.ceil(n / k), parts = Array.from({ length: k }, (_, i) => ({ from: i * size + 1, to: Math.min(n, (i + 1) * size) })); let missed = 0, rules: Rec | undefined;
+  const n = sentences.length, whys: string[] = [], a: Ask = { call, until, purse: storyPurse() }, said: Said = {}, names = Object.fromEntries((t.characters ?? []).map((c) => [c.id, c.name ?? c.id])), k = n <= plan.whole ? 1 : Math.ceil(n / plan.part), size = Math.ceil(n / k), parts = Array.from({ length: k }, (_, i) => ({ from: i * size + 1, to: Math.min(n, (i + 1) * size) })); let missed = 0, rules: Rec | undefined;
   const got = await Promise.all(parts.map(async (p) => {
     const mine = (r: Rec): Rec => ({ ...r, beats: r.beats.filter((b) => b.s >= p.from && b.s <= p.to) });
+    const own = sentences.filter((s) => s.n >= p.from && s.n <= p.to), acts = (o: Raw) => list<Raw>(o.beats).filter((b) => list<Raw>(b.deeds).some((d) => rid(d.who) === "me")).length >= 0.6 * own.length;
     for (let i = 0; i < 3; i++) try {
-      const think = plan.think && !i, user = askFor(t, sentences, k > 1 ? p : undefined, think), a = await once(call, user, think, sentences, until, purse), first = mine(a.rec); if (!first.beats.length) throw new Error("no beats of its own"); if (!plan.again) return first;
-      try { return second(first, mine((await once(call, user, false, sentences, until, purse, first.places, a.text)).rec)); } catch (e) { console.info(`[story] no second look: ${e instanceof Error ? e.message : e}`); return first; }
+      const think = plan.think && !i, user = askFor(t, sentences, k > 1 ? p : undefined, think); let raw = await read(a, user, think); raw.beats = list<Raw>(raw.beats).filter((b) => own.some((s) => s.n === Math.round(Number(b.s)))); if (!(raw.beats as Raw[]).length) throw new Error("no beats of its own");
+      // (an explainer in which nobody does anything is asked for once more)
+      if (!t.characters?.length && !acts(raw)) { const more = await read(a, `${user} "me" does what every sentence says.`, false).catch(() => null); if (more && acts(more)) raw = { ...more, beats: list<Raw>(more.beats).filter((b) => own.some((s) => s.n === Math.round(Number(b.s)))) }; }
+      const mineSaid: Said = {}, rec = recordNow(plan.again ? await looked(a, raw, own, names) : raw, sentences, [], mineSaid); if (!rec) throw new Error("no record in the answer"); Object.assign(said, mineSaid); return mine(rec);
     } catch (e) { whys.push(e instanceof Error ? e.message : String(e)); }
     missed++; rules ??= byRules(t, sentences); return mine(rules);
   }));
   // a part the rules had to write plays where the model has those scenes, not in a second set of the same place
   if (rules && missed < k) { const theirs = new Map<string, string>(), of = new Map(rules.beats.map((b) => [b.s, b.place])), ai = got.filter((g) => g.by !== "rules"); for (const g of ai) for (const b of g.beats) { const r = of.get(b.s); if (r && !theirs.has(r)) theirs.set(r, b.place); } got.forEach((g, i) => { if (g.by === "rules") got[i] = { ...g, places: g.places.filter((p) => g.beats.some((b) => b.place === p.id) && !theirs.has(p.id)), beats: g.beats.map((b) => ({ ...b, place: theirs.get(b.place) ?? b.place })) }; }); got.sort((a, b) => Number(a.by === "rules") - Number(b.by === "rules")); }
-  const rec = got.reduce(join); return missed === k ? done(rec, "fallback", whys.join("; ")) : done({ ...rec, by: missed ? "mixed" : "ai" }, whys.length ? "retry" : "ai", whys.join("; ") || undefined);
+  const rec = got.reduce((x, y) => join(x, y, said)); return missed === k ? done(rec, "fallback", whys.join("; ")) : { ...done({ ...rec, by: missed ? "mixed" : "ai" }, whys.length ? "retry" : "ai", whys.join("; ") || undefined), said };
 }
 
 /** Only what the customer changed is read again; when nobody answers, a changed line is written by the rules and a wish stays unheard. */
 export async function rewriteRecord(call: Caller | null, t: SceneTimeline, c: Carried, until = Infinity): Promise<Written> {
-  const t0 = Date.now(), whys: string[] = [], purse = storyPurse(), { sentences } = c.rec, user = `${askFor(t, sentences, undefined, false).replace(/\n[^\n]*$/, "")}\n${askAgain(c)}\n${ATONCE}`;
+  const t0 = Date.now(), whys: string[] = [], said: Said = {}, { sentences } = c.rec, user = `${askFor(t, sentences, undefined, false).replace(/\n[^\n]*$/, "")}\n${askAgain(c)}\n${ATONCE}`;
   const done = (rec: Rec, source: Written["source"]): Written => { const seconds = Math.round((Date.now() - t0) / 100) / 10, why = whys.join("; "); call?.report?.({ name: "story", role: "story", source, seconds, calls: whys.length + 1, ...(why ? { why } : {}) }); return { rec, source, seconds, ...(why ? { why } : {}) }; };
-  if (call) for (let i = 0; i < 2; i++) try { return done(patch(c.rec, (await once(call, user, false, sentences, until, purse, c.rec.places)).rec, c.open), i ? "retry" : "ai"); } catch (e) { whys.push(e instanceof Error ? e.message : String(e)); } else whys.push("no AI provider");
+  const purse = storyPurse(); if (call) for (let i = 0; i < 2; i++) try { const got = recordNow(await read({ call, until, purse }, user, false), sentences, c.rec.places, said); if (!got) throw new Error("no record in the answer"); for (const s of Object.keys(said)) if (!(c.open.length ? c.open.includes(+s) : got.beats.some((b) => b.s === +s))) delete said[+s]; return { ...done(patch(c.rec, got, c.open), i ? "retry" : "ai"), said }; } catch (e) { whys.push(e instanceof Error ? e.message : String(e)); } else whys.push("no AI provider");
   return done(c.open.length ? { ...patch(c.rec, byRules(t, sentences), c.open), by: "mixed" } : c.rec, "fallback");
 }

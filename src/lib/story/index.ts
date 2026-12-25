@@ -1,14 +1,15 @@
 import type { SceneTimeline } from "../../remotion/schema";
 import type { Caller, Source } from "../studio/ask";
 import { carryOver, type Carried, type Prior } from "./edit";
+import { align } from "./now";
 import { play } from "./play";
 import { recut } from "./recut";
 import { repair } from "./repair";
 import { wordsOf } from "./sentences";
-import { sentencesOf } from "./sentences";
+import { sentencesOf, sexAge } from "./sentences";
 import { castOf } from "./stage/order";
 import type { Rec, Told } from "./types";
-import { rewriteRecord, writeRecord } from "./write";
+import { rewriteRecord, writeRecord, type Written } from "./write";
 export { carriersOf, filmStory, stagedBy, stageStory } from "./check/loop";
 
 /** The story of a reel, end to end: text -> record -> reel (types.ts has the picture of it). Nothing here blocks a reel. */
@@ -26,23 +27,28 @@ function bare(t: SceneTimeline, rec: Rec): SceneTimeline {
   const cast = new Set(rec.cast.map((c) => c.id)), acts = new Set(rec.beats.flatMap((b) => (b.deeds.some((d) => cast.has(d.who)) ? [rec.sentences[b.s - 1]?.scene] : [])));
   return t.scenes.some((s, i) => s.visual && acts.has(i)) ? { ...t, scenes: t.scenes.map((s, i): typeof s => (acts.has(i) && s.visual && /^(?:text|number)$/.test(s.visual.kind) ? { ...s, visual: null, kpi: null } : s)) } : t;
 }
+/** the people only the record knows are the man, woman or child it says they are */
+function peopled(rec: Rec, t: SceneTimeline): SceneTimeline {
+  const had = new Set((t.characters ?? []).map((c) => c.id)), out = castOf(rec, t);
+  return { ...out, characters: (out.characters ?? []).map((c) => (had.has(c.id) ? c : { ...c, ...sexAge({ id: c.id, name: c.name, what: rec.cast.find((x) => x.id === c.id)?.what }, rec.sentences) })) };
+}
 /** written by the rules alone, without a model */
 export const byCode = (r: Rec): boolean => r.by === "rules";
 /** The record of this text, its reel cut where the record changes. Without a model the rules write it. The spoken words are the same before and after. */
 export async function tellStory(call: Caller | null, t: SceneTimeline, source: string | undefined, kept: Rec | null, until: number): Promise<Story> {
   if (kept && !(kept as Prior).ask) return { rec: kept, told: play(kept), timeline: castOf(kept, t), source: "code", notes: [] };
   const carried = t.story ? carryOver(t, t.story as Prior) : null; if (carried) return again(call, t, carried, until);
-  const w = await writeRecord(call, t, sentencesOf(t, source), until), fixed = repair(w.rec, [...(t.things ?? []).map((x) => x.id)], namesOf(t));
+  const w = await writeRecord(call, t, sentencesOf(t, source), until), fixed = repair(w.rec, [...(t.things ?? []).map((x) => x.id)], namesOf(t)); if (w.said) fixed.notes.push(`${align(fixed.rec, w.said).n} states made as they were said`);
   // (nobody read the story: the words-reader of the studio stages it, in the draft's own scenes; the record is only there to measure with)
   if (byCode(fixed.rec)) return { rec: fixed.rec, told: play(fixed.rec), timeline: t, source: w.source, notes: [...(w.why ? [w.why] : []), ...fixed.notes] };
   const cut = recut(t, fixed.rec), notes = [...(w.why ? [w.why] : []), ...fixed.notes];
   const same = said(t) === said(cut.timeline), timeline = same ? cut.timeline : t, rec = same ? cut.rec : fixed.rec; if (!same) notes.push("the cut would have changed the words: the draft's scenes were kept");
-  return { rec, told: play(rec), timeline: bare(castOf(rec, timeline), rec), source: w.source, notes };
+  return { rec, told: play(rec), timeline: bare(peopled(rec, timeline), rec), source: w.source, notes };
 }
 
 /** a reel the customer changed: the scenes stay, only the changed sentences are read; one that now tells of two places is cut there */
 async function again(call: Caller | null, t: SceneTimeline, c: Carried, until: number): Promise<Story> {
-  const w = c.open.length || c.ask ? await rewriteRecord(call, t, c, until) : { rec: c.rec, source: "code" as const, why: undefined }, fixed = repair(w.rec, (t.things ?? []).map((x) => x.id), namesOf(t)), places = t.scenes.map((_, i) => new Set(fixed.rec.sentences.filter((s) => s.scene === i).map((s) => fixed.rec.beats[s.n - 1]?.place)).size);
+  const w: Pick<Written, "rec" | "why" | "said"> & { source: Story["source"] } = c.open.length || c.ask ? await rewriteRecord(call, t, c, until) : { rec: c.rec, source: "code" }, fixed = repair(w.rec, (t.things ?? []).map((x) => x.id), namesOf(t)), aligned = w.said ? align(fixed.rec, w.said).n : 0, places = t.scenes.map((_, i) => new Set(fixed.rec.sentences.filter((s) => s.scene === i).map((s) => fixed.rec.beats[s.n - 1]?.place)).size);
   const cut = places.some((n) => n > 1) ? recut(t, fixed.rec) : { timeline: t, rec: fixed.rec }, fine = said(t) === said(cut.timeline), timeline = fine ? cut.timeline : t, rec = fine ? cut.rec : fixed.rec;
-  return { rec, told: play(rec), timeline: bare(castOf(rec, timeline), rec), source: w.source, notes: [`an edited reel: ${c.open.length ? `sentences ${c.open.join(", ")} read again` : c.ask ? "the wish read into it" : "nothing to read again"}`, ...(w.why ? [w.why] : []), ...fixed.notes] };
+  return { rec, told: play(rec), timeline: bare(peopled(rec, timeline), rec), source: w.source, notes: [`an edited reel: ${c.open.length ? `sentences ${c.open.join(", ")} read again` : c.ask ? "the wish read into it" : "nothing to read again"}`, ...(w.why ? [w.why] : []), ...fixed.notes, ...(aligned ? [`${aligned} states made as they were said`] : [])] };
 }

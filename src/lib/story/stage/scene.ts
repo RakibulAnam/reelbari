@@ -14,13 +14,15 @@ import { handsAct, handsEnd, handsGoesOn, handsThings } from "./hands";
 import type { Order } from "./index";
 import { crewed, locate, move, movesAct, place1, support } from "./moves";
 import { soundOf } from "./sound";
+import { layFor } from "./lays";
+import { carriedOnes, danceOn, holdX, isUp } from "./supports";
 import { apart, BACK, half, HIGH, isMob, metres, middle, pieceAt, px, ROW, TOP, seatsOf, teamOf } from "./spots";
 import { lying, vehicles } from "./vehicles";
 import { isBoat, worldOf, type Terrain } from "./world";
 
 /** where a body is */
 export const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
-export type Loc = { /** stage row, when it is not the front one */ row?: number; kind: "floor" | "seat" | "high" | "hang" | "under" | "in" | "on" | "off" | "swim"; x: number; at: string; /** seat, piece, machine or person */ of?: string };
+export type Loc = { /** at something in the wall: nobody stands before them */ wall?: boolean; /** stage row, when it is not the front one */ row?: number; kind: "floor" | "seat" | "high" | "hang" | "under" | "in" | "on" | "off" | "swim" | /** flying */ "air" | /** on a ladder, a rope, a trunk, under a limb */ "hold"; x: number; at: string; /** seat, piece, machine or person */ of?: string; /** hunched beside others under a piece */ huddle?: boolean };
 export type Man = { who: string; loc: Loc; is: Is; face: 1 | -1; /** what goes on till something else is done: thumbs on a phone, a bowl held over the head */ act?: string };
 /** what goes on from one scene to the next inside a place */
 export type Memory = { set: number; men: Map<string, Man>; seats: Map<string, string>; home: Map<string, number>; /** more than four on the floor stand in two rows */ back: Set<string>; cars: Map<string, number>; crew: Map<string, string[]>; /** who has been in the picture here: the stage goes on showing them until it is told */ seen: Set<string>; tr: Terrain; side: Map<string, 1 | -1> };
@@ -51,7 +53,7 @@ export class Scene {
   mouth(id: string): number { const x = this.t.things?.find((q) => q.id === id || q.id === pieceId(id)), ring = x?.parts?.find((p) => p.shape === "ring"); return Math.round(Math.min(1400, (x?.height ?? 1) * 520 * (ring ? (100 - ring.y) / 100 : 0.75))); }
   who(id: string): string[] { return isMob(id, this.o.rec) ? [] : teamOf(id, this.o.rec) ?? [id]; }
   isOne(id: string | undefined): id is string { return !!id && this.o.rec.cast.some((c) => c.id === id); }
-  x(who: string | undefined): number | undefined { if (!who) return undefined; const p = this.who(who)[0]; return this.mem.men.get(p)?.loc.x ?? this.mem.cars.get(who) ?? middle(this.L, who) ?? (this.mem.tr.high?.ids.includes(who) ? 0.9 : undefined); }
+  x(who: string | undefined): number | undefined { if (!who) return undefined; const p = this.who(who)[0]; return this.mem.men.get(p)?.loc.x ?? this.mem.cars.get(who) ?? holdX(this, who) ?? middle(this.L, who) ?? (this.mem.tr.high?.ids.includes(who) ? 0.9 : undefined); }
   floor(x: number, sits: boolean, row = ROW): string { return `@${px(x, row)},${row}${sits ? ":g" : ""}`; }
   /** the seat somebody has, or the next free one of the piece; a neighbour's seat is left to them */
   seat(who: string, piece: string, kind: "sit" | "lie"): Loc | null {
@@ -60,7 +62,9 @@ export class Scene {
   /** the last place asked for had nobody's room left */ tight = false;
   /** a free place on the floor near `want`, clear of everybody who stays where they are */
   free(who: string, want: number, pose: string, range: [number, number], others: string[], row = ROW, beside?: string): number {
-    const taken = others.filter((w) => w !== who).flatMap((w) => { const m = this.mem.men.get(w); return m && m.loc.kind !== "off" && m.loc.kind !== "seat" && m.loc.kind !== "hang" && m.loc.kind !== "on" && (m.loc.kind !== "floor" || (m.loc.row ?? ROW) === row) ? [{ x: m.loc.x, h: half(m.is.pose) }] : []; }).concat(row === ROW ? [...this.mem.cars].filter(([id]) => !isBoat(id) && id !== beside && !this.crewed(id)).map(([, x]) => ({ x, h: 0.75 })) : []), h = half(pose), ok = (x: number) => x >= range[0] && x <= range[1] && taken.every((q) => Math.abs(q.x - x) >= q.h + h + 0.06);
+    const taken = others.filter((w) => w !== who).flatMap((w) => { const m = this.mem.men.get(w); return m && (m.loc.kind === "hold" || isUp(m.loc) || m.loc.wall && row === ROW) ? /* (nobody stands before whoever is up on something) */ [{ x: m.loc.x, h: m.is.pose === "lie" ? 0.8 : 0.5 }] : m && m.loc.kind !== "off" && m.loc.kind !== "seat" && m.loc.kind !== "hang" && m.loc.kind !== "on" && (m.loc.kind !== "floor" || (m.loc.row ?? ROW) === row) ? [{ x: m.loc.x, h: half(m.is.pose) }] : []; }).concat(row === ROW ? [...this.mem.cars].filter(([id]) => !isBoat(id) && id !== beside && !this.crewed(id)).map(([, x]) => ({ x, h: 0.75 })) : []), h = half(pose), ok = (x: number) => x >= range[0] && x <= range[1] && taken.every((q) => Math.abs(q.x - x) >= q.h + h + 0.06);
+    // (nor before a piece with something on it or in it that the story shows, as long as there is other room)
+    if (row === ROW) { const show = this.L.placed.filter((p) => p.id !== (beside ? pieceId(beside) : "") && Object.values(this.told.lies).some((l) => l.some((q) => pieceId(q.v.of) === p.id && this.at(q.b) > 0 && this.at(q.a) <= this.sec))).map((p) => ({ x: /^(?:clay|retro3d)$/.test(this.t.template) ? metres(p.x + p.w / 2, BACK) * 1.25 : metres(p.x + p.w / 2, ROW), h: Math.min(0.42, (metres(p.x + p.w, BACK) - metres(p.x, BACK)) * 0.45) })), clear = (x: number) => ok(x) && show.every((q) => Math.abs(q.x - x) >= q.h + h * 0.6); if (show.length) for (let d = 0; d < 1.5; d += 0.06) { if (clear(want - d)) return want - d; if (clear(want + d)) return want + d; } }
     for (let d = 0; d < 2.6; d += 0.06) { if (ok(want - d)) return want - d; if (ok(want + d)) return want + d; } this.tight = true; return Math.max(range[0], Math.min(range[1], want));
   }
   /** where the back row cannot stand: a piece of furniture is there */
@@ -76,10 +80,10 @@ export class Scene {
   mood(who: string, s: number) { const m = this.mark(s), f = nowOf(this.told.feel[groupOf(who, this.o.rec)], m); return f ? MOOD[f] : undefined; }
   /** the mark of a second: only good enough to ask for a mood */
   mark(s: number): Mark { let best = this.a; for (const d of this.told.deeds) if (this.at(d.at) >= 0 && this.at(d.at) <= s + 0.02) best = d.at; return s >= this.sec - 0.05 ? this.b : best; }
-  pose(who: string, act?: string): string { const m = this.mem.men.get(who)!; return poseOf(m.loc.kind === "in" || m.loc.kind === "on" ? "sit" : m.is.pose, act ?? m.act ?? "", /:g$/.test(m.loc.at)); }
+  pose(who: string, act?: string): string { const m = this.mem.men.get(who)!; if (m.loc.huddle) return poseOf("sit", act ?? m.act ?? "cower", true); return poseOf(m.loc.kind === "in" || m.loc.kind === "on" ? "sit" : m.is.pose, act ?? m.act ?? "", /:g$/.test(m.loc.at)); }
   turn(who: string, to: string | undefined, s: number) { const m = this.mem.men.get(who), x = this.x(to); if (!m || x === undefined || m.loc.kind === "in" || Math.abs(x - m.loc.x) < 0.05) return; const f = x > m.loc.x ? 1 : -1; if (f !== m.face) { m.face = f; this.key(who, s, { face: f }); } }
   enter(who: string, loc: Loc, is: Is, face: 1 | -1) { const act = this.goesOn(who, this.a); this.mem.men.set(who, { who, loc, is, face, ...(act ? { act } : {}) }); if (loc.kind === "off") this.mem.side.delete(who); this.key(who, 0, { at: loc.at, face, pose: this.pose(who), ...(this.mood(who, 0) ? { mood: this.mood(who, 0) } : {}) } as ActorKey); this.support(who, loc, is, 0); }
-  goesOn(who: string, m: Mark): string | undefined { return handsGoesOn(this, who, m); }
+  goesOn(who: string, m: Mark): string | undefined { const act = handsGoesOn(this, who, m); /* (a bird or a cat on the head holds on by itself) */ return act === "holdUp" && this.told.holds.some((q) => q.v.at === "head" && this.who(q.v.who).includes(who) && !before(m, q.a) && this.alive(q.v.thing)) ? undefined : act; }
 
   make(): Shot {
     const { told } = this, rec = this.o.rec, sc = this.t.scenes[this.i], same = this.mem.set === this.set && this.mem.men.size > 0; this.mem.set = this.set;
@@ -88,7 +92,7 @@ export class Scene {
     const open: { who: string; is: Is }[] = [], evs: Ev[] = [];
     for (const c of rec.cast) for (const who of this.who(c.id)) {
       const l = told.is[c.id] ?? [], here = (p: string) => p === this.place; let first: Is | undefined;
-      for (const s of l) { const u = this.at(s.a), e = this.at(s.b); if (e <= 0 && !(s === l[l.length - 1])) continue; const v: Is = here(s.v.place) ? { pose: s.v.pose, rel: s.v.rel, of: s.v.of } : { pose: "gone" }; if (u <= 0.02 || !before(this.a, s.a)) first = v; else if (u <= this.sec) { const deed = told.deeds.find((d) => d.at.s === s.a.s && Math.abs(d.at.k - s.a.k) < 1e-6 && (d.who === c.id || d.to === c.id || !!d.then && c.id in d.then)); evs.push({ who, s: u, is: v, ...(deed ? { deed } : {}) }); } }
+      for (const s of l) { const u = this.at(s.a), e = this.at(s.b); if (e <= 0 && !(s === l[l.length - 1])) continue; const v: Is = here(s.v.place) ? { pose: s.v.pose, rel: s.v.rel, of: s.v.of } : { pose: "gone" }; if (u <= 0.02 || !before(this.a, s.a)) first = v; else if (u <= this.sec) { /* (whoever leaves sets off at the word, and is gone at the end of the sentence) */ const goes = v.pose === "gone" && s.a.k === 1 ? told.deeds.filter((d) => d.at.s === s.a.s && (d.who === c.id && d.end?.pose === "gone" || !!d.then && (d.then[c.id] as Is | undefined)?.pose === "gone") && this.C.at(d.at).scene === this.i).pop() : undefined; if (goes) { evs.push({ who, s: this.at(goes.at), is: v, deed: goes }); continue; } const deed = told.deeds.find((d) => d.at.s === s.a.s && Math.abs(d.at.k - s.a.k) < 1e-6 && (d.who === c.id || d.to === c.id || !!d.then && c.id in d.then)); evs.push({ who, s: u, is: v, ...(deed ? { deed } : {}) }); } }
       if (first) open.push({ who, is: first });
     }
     // a leap is on the way to somewhere: only a jump that ends the scene in the air is a hop
@@ -99,11 +103,11 @@ export class Scene {
     for (const { who } of open) if (!same) this.mem.men.delete(who);
     // (somebody who comes in this scene is not in the picture before)
     const rank = (i: Is) => (i.pose === "gone" ? 0 : i.of && !this.isOne(i.of) ? 1 : !i.of ? 2 : 3), all = open.sort((p, q) => rank(p.is) - rank(q.is));
-    for (const { who, is } of all) { const m = this.mem.men.get(who), stay = m && m.is.pose === is.pose && m.is.rel === is.rel && m.is.of === is.of && m.loc.kind !== "off"; const i0: Is = is.pose === "fly" ? { pose: "stand" } : is, loc = stay ? m.loc : this.locate(who, i0, m?.loc.kind === "off" ? undefined : m?.loc, all.map((q) => q.who)); this.mem.men.set(who, { who, loc, is: i0, face: m?.face ?? 1 }); }
+    for (const { who, is } of all) { const m = this.mem.men.get(who), stay = m && m.is.pose === is.pose && m.is.rel === is.rel && m.is.of === is.of && m.loc.kind !== "off"; const i0: Is = is, loc = stay ? m.loc : this.locate(who, i0, m?.loc.kind === "off" ? undefined : m?.loc, all.map((q) => q.who)); this.mem.men.set(who, { who, loc, is: i0, face: m?.face ?? 1 }); }
     const on = () => [...this.mem.men.values()].filter((m) => m.loc.kind !== "off").map((m) => m.who), say = !sc.narrated && sc.speaker ? sc.speaker : null;
     const near = (w: string) => { const me = this.mem.men.get(w)!; if (say && say !== w && this.mem.men.get(say)?.loc.kind !== "off") return say; return on().filter((x) => x !== w).sort((p, q) => Math.abs(this.mem.men.get(p)!.loc.x - me.loc.x) - Math.abs(this.mem.men.get(q)!.loc.x - me.loc.x))[0]; };
     if (!same) for (const row of [ROW, BACK]) { const loose = [...this.mem.men.values()].filter((m) => m.loc.kind === "floor" && (m.loc.row ?? ROW) === row), x = apart(loose.map((m) => ({ who: m.who, x: m.loc.x, half: half(m.is.pose) })), [-1.3, 1.3]); for (const m of loose) { m.loc.x = x.get(m.who)!; m.loc.at = this.floor(m.loc.x, m.is.pose === "sit", row); } }
-    if (!same) { const rear: number[] = [], fore = [...this.mem.men.values()].filter((m) => m.loc.kind === "seat" || m.loc.kind === "floor" && (m.loc.row ?? ROW) === ROW).map((m) => m.loc.x); for (const m of this.mem.men.values()) if (m.loc.kind === "floor" && m.loc.row === BACK) { m.loc.x = gapIn([...fore, ...this.solid()], rear); rear.push(m.loc.x); m.loc.at = this.floor(m.loc.x, m.is.pose === "sit", BACK); } }
+    if (!same) { const rear: number[] = [], fore = [...this.mem.men.values()].filter((m) => m.loc.kind === "seat" || m.loc.kind === "floor" && (m.loc.row ?? ROW) === ROW).map((m) => m.loc.x); for (const m of this.mem.men.values()) if (m.loc.kind === "floor" && m.loc.row === BACK && !m.loc.wall) { m.loc.x = gapIn([...fore, ...this.solid()], rear); rear.push(m.loc.x); m.loc.at = this.floor(m.loc.x, m.is.pose === "sit", BACK); } }
     for (const { who } of all) { const m = this.mem.men.get(who)!, comes = real.some((e) => e.who === who); if (m.loc.kind === "off") { if (comes || this.mem.seen.has(who)) this.enter(who, { ...m.loc }, m.is, m.loc.x > 0 ? -1 : 1); continue; } this.mem.seen.add(who); const o = near(who), x = this.x(o); this.enter(who, m.loc, m.is, x === undefined || same ? m.face : x > m.loc.x ? 1 : -1); }
     if (same) for (const w of on()) this.turn(w, near(w), 0);
     // ── deeds and changes in the order they happen
@@ -111,7 +115,7 @@ export class Scene {
     vehicles(this, deeds); contestOf(this, deeds);
     for (const { s, e, d } of line) { if (e) this.move(e.who, e.is, Math.max(0.05, s), on(), e.deed); else if (d) { const w = this.C.word(d.at); this.cues.push({ t: this.T(s), ...(w ?? {}), s: d.at.s, deed: d.n }); const low = this.low || !!this.o.lowDeeds?.has(d.n); this.rungs[d.n] = low ? "d" : "c"; if (!low) for (const who of this.who(d.who)) try { this.act(who, d, s); } catch (e) { /* (a broken row costs its own deed: what is true after it is staged all the same) */ this.rungs[d.n] = "d"; this.notes.push(`${who} ${d.do}: ${e instanceof Error ? e.message : e}`); } else if (d.do === "laugh" || d.do === "cry") for (const who of this.who(d.who)) this.key(who, s, { pose: this.pose(who, d.do) }); } }
     for (const who of Object.keys(this.keys)) for (const f of told.feel[groupOf(who, rec)] ?? []) { const s = this.at(f.a); if (s > 0.02 && s < this.sec) this.key(who, s, { mood: MOOD[f.v] }); }
-    this.things(); handsEnd(this, say); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
+    this.things(); carriedOnes(this); handsEnd(this, say); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
     // (the field brings its own goal: the one the story names does not lie about on the floor as well)
     const goals = new Set((end.world?.arena?.uprights ?? []).map((u) => u.what as string)); return goals.size && end.lays?.length ? { ...end, lays: end.lays.filter((l) => !l.thing.split(/[-_ ]/).some((w) => goals.has(w))) } : end;
   }
@@ -130,7 +134,7 @@ export class Scene {
       case "reach": case "catch": if (to) { this.step(who, pre, d.do === "catch" ? 1.4 : 1.2, { do: d.do === "catch" ? "grip" : "reach", part: "grasper", target: `${to}.hand` }); return full(); } if (thing) this.step(who, pre, 0.6, { do: "reach", part: "grasper", target: thing }); return;
       case "hold": case "carry": if (d.part === "head" && thing) { m.act = "holdUp"; this.key(who, s, { pose: this.pose(who) }); return full(); } return;
       case "pull": case "lift": case "push": if (!to) { if (d.to) this.step(who, pre, 1, { do: d.do === "push" ? "push" : "pull", part: "graspers", target: thing ?? pieceId(d.to) }); return; }
-        if (this.mem.men.get(to)?.loc.kind === "on") { const g = this.who(d.who); if (g[0] === who) this.binds.push({ kind: "carry_person", who: g, on: to, t: this.T(s), d: /* (past the end: nobody is set down in the last picture) */ r4(1.4 - this.T(s)), grapple: g.length > 1 || d.part === "back" || /shoulder/.test(`${d.how}`) ? "shoulder_ride" : "cradle_carry" }); return full(); }
+        if (this.mem.men.get(to)?.loc.kind === "on") { const g = this.who(d.who); if (g[0] === who) this.binds.push({ kind: "carry_person", who: g, on: to, t: this.T(s), d: /* (past the end: nobody is set down in the last picture) */ r4(1.4 - this.T(s)), grapple: g.length > 1 || d.part === "back" || /shoulder/.test(`${d.how}`) ? "shoulder_ride" : /* (who rides on somebody is on the back) */ this.mem.men.get(to)?.is.pose === "ride" ? "piggyback" : "cradle_carry" }); return full(); }
         this.step(who, Math.max(0, s - 0.5), 1.1, { do: "grip", part: "graspers", target: `${to}.hand` }); this.step(who, s, 0.9, { do: "pull", part: "graspers", target: `${to}.hand` }); return full();
       case "throw": case "shoot": case "kick": if (thing) { const at = d.to && d.to !== d.with ? to ?? pieceId(d.to) : "off", goal = !to && at !== "off" ? pieceAt(this.L, d.to!) : undefined;
         // what it is thrown at stands on, unless the story has it fall: the thing gets there, stays a moment, and comes down when the words say so (or soon)
@@ -140,7 +144,7 @@ export class Scene {
       case "hit": if (d.to) { this.acts.push({ t: this.T(s), kind: "hit", who, to: to ?? pieceId(d.to) }); return full(); } return;
       case "go": case "run": case "crawl": case "swim": case "follow": if (!evAt(this.keys[who], this.T(s)) && m.loc.kind === "floor") { const way = m.loc.x > 0.35 ? -1 : m.loc.x < -0.35 ? 1 : m.face, x = this.free(who, m.loc.x + way * 1.1, m.is.pose, [-1.3, 1.3], [...this.mem.men.keys()]); m.loc = { kind: "floor", x, at: this.floor(x, false) }; m.face = way as 1 | -1; this.key(who, s, { at: m.loc.at, face: m.face, pose: this.pose(who), ...(d.do === "run" ? { by: "run" } : { walk: true }) } as ActorKey); if (m.act === "holdUp") this.step(who, s, Math.min(sec - s, 3), { do: "reach", part: "graspers", path: [[20, -200]] }); } return full();
       case "jump": if (!evAt(this.keys[who], this.T(s))) this.step(who, s, 0.7, { do: "jump" }); return full();
-      case "dance": pose("cheer", sec); return full();
+      case "dance": danceOn(this, who, s); return full();
       case "slip": this.key(who, s, { mood: "shock", emote: "sweat" }); return full();
       case "bend": this.step(who, s, 0.7, { do: "lean", amount: 0.4 }); return full();
       /* (these are states: move() has staged them) */ case "come": case "leave": case "climb": case "fall": case "ride": case "row": case "drive": case "sit": case "stand": case "lie": case "kneel": return full();
@@ -154,13 +158,14 @@ export class Scene {
   things() {
     if (handsThings(this)) return;
     const { told } = this, rec = this.o.rec, ids = new Set([...told.holds.map((h) => h.v.thing), ...Object.keys(told.lies)]);
-    for (const id of ids) {
+    /* (what others lie on or in comes first) */ const under = new Set(Object.values(told.lies).flat().map((l) => l.v.of));
+    for (const id of [...ids].sort((a, b) => Number(under.has(b)) - Number(under.has(a)))) {
       if (this.mem.cars.has(id) || GROUND.test(id) || HIGH.test(id)) continue; const thing = this.drawn(id), kind = wornKindOf(id.replace(/-/g, " ")) ?? undefined;
       const spans = [...told.holds.filter((h) => h.v.thing === id).map((h) => ({ a: h.a, b: h.b, hold: h.v, lie: undefined as { rel: string; of: string } | undefined })), ...(told.lies[id] ?? []).map((l) => ({ a: l.a, b: l.b, hold: undefined as Told["holds"][number]["v"] | undefined, lie: l.v as { rel: string; of: string } }))].map((q) => ({ ...q, s: this.at(q.a), e: this.at(q.b) })).filter((q) => (q.e > 0 || q.e < 0 && q.b.s === rec.sentences.length) && q.s <= this.sec).sort((p, q) => p.s - q.s);
       let holder: string | undefined, lay = false;
       if (thing && this.alive(id)) { this.animal(thing, spans); continue; }
       for (const q of spans) {
-        if (q.lie && this.mem.cars.has(q.lie.of)) { const driver = Object.entries(told.is).find(([, l]) => l.some((x) => x.v.of === q.lie!.of && this.at(x.b) > 0 && this.at(x.a) <= this.sec))?.[0]; if (driver) q.hold = { thing: id, who: driver, at: "hand" }; else continue; }
+        if (q.lie && this.mem.cars.has(q.lie.of)) { const driver = Object.entries(told.is).find(([, l]) => l.some((x) => x.v.of === q.lie!.of && this.at(x.b) > 0 && this.at(x.a) <= this.sec))?.[0]; if (driver && /^(?:on|in)$/.test(q.lie.rel)) q.hold = { thing: id, who: driver, at: "hand" }; }
         // (what goes into a pocket is seen in the hand that puts it there)
         const putter = q.lie && POCKET.test(q.lie.of) ? told.deeds.find((d) => d.with === id && d.at.s === q.a.s)?.who : undefined; if (putter) q.hold = { thing: id, who: putter, at: "hand" }; else if (q.hold?.at === "pocket" && q.s > 0.02) q.hold = { ...q.hold, at: "hand" };
         const s = q.s <= 0.02 || !before(this.a, q.a) ? 0 : q.s, given = this.acts.find((x) => x.thing === thing && Math.abs(x.t - this.T(s)) < 0.01);
@@ -168,10 +173,10 @@ export class Scene {
           const who = this.who(q.hold.who)[0], here = who && this.mem.men.get(who); if (kind && /^(?:head|eyes|neck|back)$/.test(q.hold.at)) { if (here) this.wears.push({ t: this.T(s), who, kind, on: true, ...(q.hold.at === "head" ? { slot: "crown" as const } : {}), ...(thing ? { thing } : {}) }); continue; }
           if (lay && thing) { this.lays.push({ t: this.T(s), thing, at: null }); lay = false; } if (holder && holder !== who && !given) this.key(holder, s, { hold: null as never }); holder = undefined;
           if (!thing || !here || !this.keys[who] || q.hold.at === "pocket" || q.hold.at === "back") continue; holder = who; if (!given) this.key(who, s, { hold: thing });
-        } else if (q.lie && thing) { /* (what was worn and lies there now has come off) */ const wore = this.wears.filter((x) => x.thing === thing && x.on !== false).pop(); if (wore && s > 0.02) this.wears.push({ ...wore, t: this.T(s), on: false });
+        } else if (q.lie && thing) { const l0 = layFor(this, thing, q.lie.rel, q.lie.of); /* (what was worn and lies there now has come off) */ const wore = this.wears.filter((x) => x.thing === thing && x.on !== false).pop(); if (wore && s > 0.02) this.wears.push({ ...wore, t: this.T(s), on: false });
           if (holder) { if (!given) this.key(holder, s, { hold: null as never }); holder = undefined; } const place = rec.places.find((p) => p.has.includes(id) || p.has.includes(q.lie!.of))?.id ?? rec.beats.find((b) => b.s === q.a.s)?.place; if (place !== this.place || given && given.kind !== "give" && given.to !== undefined) continue;
-          const of = q.lie.of, p = pieceAt(this.L, of), man = this.isOne(of) ? this.mem.men.get(of) : undefined, hi = !!this.mem.tr.high && (this.mem.tr.high.ids.includes(of) || HIGH.test(of)) || man?.loc.kind === "high"; if (p && p.id === pieceId(id)) continue; const x = man ? man.loc.x + (man.loc.x > 0.9 ? -0.34 : 0.34) : hi ? 1.5 : 0.3;
-          this.lays.push({ t: this.T(s), thing, at: p ? p.id : `@${px(x, hi ? TOP : ROW)},${hi ? TOP : ROW}`, ...(q.lie.rel === "under" ? { under: true } : {}), ...(hi ? { lift: Math.round(this.mem.tr.high!.h * 357) } : {}) }); lay = true;
+          const of = q.lie.of, man = this.isOne(of) ? this.mem.men.get(of) : undefined, hi = !!this.mem.tr.high && (this.mem.tr.high.ids.includes(of) || HIGH.test(of)) || man?.loc.kind === "high"; if (pieceAt(this.L, of)?.id === pieceId(id) || !l0 && !hi) continue;
+          this.lays.push({ t: this.T(s), ...(hi ? { thing, at: `@${px(man ? man.loc.x + (man.loc.x > 0.9 ? -0.34 : 0.34) : 1.5, TOP)},${TOP}`, lift: Math.round(this.mem.tr.high!.h * 357) } : l0!) }); lay = true;
         }
       }
     }
@@ -181,8 +186,8 @@ export class Scene {
   /** an animal stands where it lies or sits, and is in the arms of whoever has it: in a jacket nobody would see it */
   animal(id: string, spans: { s: number; e: number; hold?: Told["holds"][number]["v"]; lie?: { rel: string; of: string } }[]) {
     for (const q of spans) {
-      const s = Math.max(0, q.s), who = q.hold ? this.who(q.hold.who)[0] : undefined; if (who) { if (this.mem.men.get(who) && this.keys[who]) { this.key(who, s, { hold: id }); if (this.keys[id]) this.key(id, s, { at: "offRight", by: "cut" } as never); } continue; }
-      const of = q.lie!.of, hi = this.mem.tr.high?.ids.includes(of) || !!this.mem.tr.high && /chimney/.test(of), man = this.isOne(of) ? this.mem.men.get(of) : undefined, x = man ? man.loc.x + 0.5 : hi ? 1.25 : middle(this.L, of) ?? 0.9; this.key(id, s, { at: this.floor(x, false, hi ? TOP - 40 : ROW), pose: "stand", face: -1 } as ActorKey); if (hi) this.sup(id, s, { by: "feet", on: "farroof", move: "still" });
+      const s = Math.max(0, q.s), who = q.hold ? this.who(q.hold.who)[0] : undefined; if (who) { if (this.mem.men.get(who) && this.keys[who]) { /* (on a head, a shoulder, an arm it sits by itself) */ const on = /^(?:head|shoulders?|arm|back)$/.exec(q.hold!.at)?.[0].replace(/s$/, ""); if (on) this.lays.push({ t: this.T(s), thing: id, at: `${who}.${on}` }); else { if (this.lays.some((l) => l.thing === id)) this.lays.push({ t: this.T(s), thing: id, at: null }); this.key(who, s, { hold: id }); } if (this.keys[id]) this.key(id, s, { at: "offRight", by: "cut" } as never); } continue; }
+      const of = q.lie!.of, hi = this.mem.tr.high?.ids.includes(of) || !!this.mem.tr.high && /chimney/.test(of), man = this.isOne(of) ? this.mem.men.get(of) : undefined, x = man ? man.loc.x + 0.5 : hi ? 1.25 : middle(this.L, of) ?? 0.9; const top = q.lie && /^(?:on|in)$/.test(q.lie.rel) && !hi ? `${pieceAt(this.L, of)?.id}.top` : ""; this.key(id, s, { at: this.L.spots[top] ? top : this.floor(x, false, hi ? TOP - 40 : ROW), pose: /^(?:on|in|under)$/.test(q.lie!.rel) && of !== "ground" && !hi ? "lie" : "stand", face: -1 } as ActorKey); if (hi) this.sup(id, s, { by: "feet", on: "farroof", move: "still" });
     }
   }
 

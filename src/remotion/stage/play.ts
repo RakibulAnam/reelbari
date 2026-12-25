@@ -23,8 +23,9 @@ import { busyArm, dimsFor, fitRide, rigFor } from "./ride";
 import type { RideRig } from "./ride";
 import { contactsFor, contactsNear } from "./contact";
 import { hasMoves, movedThing, stateAt, type StateKey } from "../prop/moving";
-import { JUMP_UP, climbPose, layPoint, playSteps, type StepNow } from "./steps";
+import { JUMP_UP, climbPose, layPoint, partPoint, playSteps, type StepNow } from "./steps";
 import { charWithout, wornAt, type WornNow } from "./worn";
+import { afterThing } from "../prop/after";
 import { STRUCK, letGo, plainName, strike, strikeLen } from "./strike";
 
 /**
@@ -77,6 +78,8 @@ export type ActorNow = { who: string; x: number; y: number; scale: number; layer
   off?: string[];
   /** degrees the held thing is turned by the hand (a key in a lock, a mirror swung round) */
   heldRot?: number;
+  /** 0..1 the whole body or the head is at a deed (a bow, a sway): nothing else is gestured meanwhile */
+  bodily?: number;
   /** riding: the seat's handlebar, pedals and saddle in this body's own frame (ride.ts); the pose is fitted to it last */
   ride?: RideRig;
   /** where the head and the hands are on a body drawn from its recipe (styles/figure/where.ts), from this spot; absent, the rig's */
@@ -412,8 +415,9 @@ function walkIns(staging: Staging, run: { sh: Shot; i: number }[], keysOf: Map<s
 
 /** every thing of the reel as it is at frame g: its moving parts where they are by now (prop/moving.ts). The same map when nothing moves. */
 function movedNow(things: Map<string, Thing>, layout: Layout, run: readonly { sh: Shot; i: number }[], starts: readonly number[], frames: readonly number[], g: number, fps: number): Map<string, Thing> {
-  let out = things;
-  for (const [id, th] of things) {
+  let out = things; const says = run.some(({ sh }) => sh.setKeys?.some((k) => k.after));
+  for (const [id, th0] of things) {
+    let th = th0; if (says) { const k = run.flatMap(({ sh, i }) => (sh.setKeys ?? []).filter((q) => q.after && q.piece === id).map((q) => ({ after: q.after!, f: starts[i] + q.t * frames[i] }))).filter((q) => q.f <= g).pop(); if (k && k.after !== "closed") { th = afterThing(th0, k.after); if (th !== th0) { if (out === things) out = new Map(things); out.set(id, th); continue; } } }
     const prop = !!th.prop; if (!prop && !hasMoves(th)) continue;
     const names = new Set([id, ...layout.placed.filter((p) => p.thing === id).map((p) => p.id)]), keys: StateKey[] = run.flatMap(({ sh, i }) => (sh.setKeys ?? []).filter((k) => names.has(k.piece)).map((k) => ({ ...k, f: starts[i] + k.t * frames[i] })));
     // (a library prop has its own drawing of itself open; one standing in the set is opened by the stage already)
@@ -535,6 +539,8 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     const last = new Map<string, (typeof lays)[number]>();
     for (const k of lays) if (k.f <= g) last.set(k.thing, k);
     for (const k of last.values()) {
+      const sits = /^([\w-]+)\.(head|shoulder|arm|back)$/.exec(k.at ?? ""), host = sits ? acted.find((a) => a.who === sits[1]) : undefined;
+      if (host && sits) { if (!host.spot.startsWith("off")) { const p = partPoint(host, sits[2] === "head" ? "over" : sits[2] === "arm" ? "hand" : "shoulder"); act.loose = [...act.loose.filter((l) => l.id !== k.thing), { id: k.thing, x: p.x, y: host.y + 4, lift: Math.max(0, host.y - p.y), rot: 0, rest: true, on: { who: host.who, part: sits[2] } }]; } continue; }
       const at0 = layPoint(k, layout);
       if (at0) lain.set(k.thing, { x: at0.x, y: at0.y - at0.lift - 36 });
       if (at0 && k.fly) { const u = (g - k.f) / 30, drop = clamp((u - 2.6) / 0.7); at0.lift = mix(690 + Math.sin(u * 5.2) * 46, 0, drop * drop); at0.x += Math.sin(u * 3.1) * 130 * (1 - drop); at0.rot = Math.sin(u * 4.3) * 38 * (1 - drop); }
@@ -562,7 +568,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   // the lights of the place: out or on again, a few frames of change
   let blackout = 0;
   const unlit = new Set<string>(), pocketLit = new Map<string, number>();
-  for (const k of at((sh) => sh.lights)) if (g >= k.f) { if (k.who) { if (k.on) pocketLit.set(k.who, g - k.f); else pocketLit.delete(k.who); } else if (k.source) { if (k.on) unlit.delete(k.source); else unlit.add(k.source); } else { blackout = mix(blackout, k.on ? 0 : k.k ?? 1, clamp((g - k.f + 1) / (k.on ? 5 : 3))); /* eyes get used to the dark: after a moment the faces can be read again */ if (!k.on && blackout > 0.62) blackout = mix(blackout, 0.62, clamp((g - k.f - 30) / 40)); } }
+  for (const k of at((sh) => sh.lights)) if (g >= k.f) { if (k.who) { if (k.on) pocketLit.set(k.who, g - k.f); else pocketLit.delete(k.who); } else if (k.source) { if (k.on) unlit.delete(k.source); else unlit.add(k.source); } else if (k.on || plan?.place !== "outdoor" || plan.light !== "day") { blackout = mix(blackout, k.on ? 0 : k.k ?? (plan.place === "outdoor" ? 0.25 : 1), clamp((g - k.f + 1) / (k.on ? 5 : 3))); /* eyes get used to the dark: after a moment the faces can be read again */ if (!k.on && blackout > 0.62) blackout = mix(blackout, 0.62, clamp((g - k.f - 30) / 40)); } }
 
   const shades = shadesAt(at((sh) => sh.shades), g), glass = glassAt(at((sh) => sh.glass), g);
 

@@ -68,10 +68,11 @@ export type Arena = {
   area: [number, number]; lines: { d: "line" | "rect" | "circle" | "arc" | "lane"; at: number[]; n?: number }[]; uprights: { what: string; at: [number, number]; h: number; w?: number }[];
   sides: { id: string; faces: number; colour: number }[]; posts: { role: string; side?: string; at: [number, number]; /** how tall they are, metres: hand, ball and camera all go by it */ h?: number; faces?: string; keeps?: "line" | "zone" | "mark" | "lane"; zone?: number[] }[];
   ball?: { what: string; r: number; bounce: number; drag: number; curve?: number }; goal: "into" | "over" | "past" | "touch" | "down" | "first" | "none";
+  /** what each of two who fight has in the hand: a sword, a stick */ tool?: string;
 };
 /** Play1, because `Play` already names what playScene returns */
 export type Play1 = {
-  phase: "ready" | "serve" | "travel" | "contact" | "result" | "after" | /* a pass is in their hands */ "take" | /* on foot, with the ball if they have it; result "spin": once round on the way */ "move" | /* result "up": in the air already */ "jump" | /* the ball goes round the ring until the result */ "rim" | "duck" | /* result "sit", "kneel" or flat */ "fall" | "rise" | /* from here on the stage has this person again */ "free";
+  phase: "ready" | "serve" | "travel" | "contact" | "result" | "after" | /* a pass is in their hands */ "take" | /* on foot, with the ball if they have it; result "spin": once round on the way */ "move" | /* result "up": in the air already */ "jump" | /* the ball goes round the ring until the result */ "rim" | "duck" | /* result "sit", "kneel" or flat */ "fall" | "rise" | /* from here on the stage has this person again */ "free" | /* until here the stage has them */ "join";
   t: number; who?: string; to?: string | P3; via: "foot" | "hand" | "bat" | "head" | "racket" | "body"; peak?: number; result?: string; /** how long it takes, share of the shot */ d?: number; /** where a blow lands */ part?: "head" | "chest" | "belly" | "leg";
 };
 export type Formation = {

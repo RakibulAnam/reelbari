@@ -828,6 +828,7 @@ export function readShotV2(raw: unknown, c: ShotCtx, extraCurves: Curve[] = []):
       const path = list(k.path, BUDGET.stepPath).flatMap((p): [number, number][] => (Array.isArray(p) && num(p[0]) !== undefined && num(p[1]) !== undefined ? [[clampN(p[0], -2000, 2000, 0), clampN(p[1], -2000, 2000, 0)]] : []));
       if (path.length) step.path = path;
       if (amount !== undefined) step.amount = amount;
+      const n = optN(k.n, 1, 12); if (n !== undefined) step.n = Math.round(n);
       if (ease) step.ease = ease;
       steps.push(step);
     }

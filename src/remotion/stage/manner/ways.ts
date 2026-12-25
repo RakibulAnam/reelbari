@@ -1,6 +1,6 @@
 import type { Scene, SceneTimeline } from "../../schema";
 import { beatMap } from "../beatmap";
-import { stressesOf, type Go, type Nature, type Part, type PerformIn, type Plan, type Stress, type Ways } from "../perform";
+import { natureOf, stressesOf, type Go, type Nature, type Part, type PerformIn, type Plan, type Stress, type Ways } from "../perform";
 import type { ActorNow, Play } from "../play";
 import { POSES, blendPose, type Mood, type Pose } from "../rig";
 import { rand } from "../seed";
@@ -212,5 +212,5 @@ export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways {
     else if (kind2 === "jump") { add.dip += back * 0.05 * big; add.lean += back * 8 * big; }
   }
   const nod = NOD[M.ease]!;
-  return { g, plan, stroke: (f, b) => way(M, S.ant, { wind: b.wind ?? 0, go: Math.max(1, b.d - (b.wind ?? 0)), over: b.over ?? 0, settle: b.settle ?? 4 }, f - (b.f - b.d)), sway: S.sway, weight: S.weight, bump: S.bump, soft: M.ease === "soft" && r <= 2, lead: S.lead, nod, tilt: S.tilt, beatsOf: (q) => planIn(pl, t, o.scene, o.index, o.dur, q.who, N).get(q.who)?.beats, gait: { step: clamp(M.walk.step / 0.4, 0.55, 1.2), arms: M.walk.arms }, still: M.idle === "none" ? 1 : M.idle === "bounce" ? 0.6 : 0, of, pz, hands, pose, e, gone, wind: Math.max(1, M.acts[KIND[plainName(a.act?.name ?? "")] ?? "gesture"].wind), ant: M.ease === "soft" ? 0.7 : M.size, add };
+  return { g, plan, stroke: (f, b) => way(M, S.ant, { wind: b.wind ?? 0, go: Math.max(1, b.d - (b.wind ?? 0)), over: b.over ?? 0, settle: b.settle ?? 4 }, f - (b.f - b.d)), sway: S.sway, weight: S.weight, bump: S.bump, soft: M.ease === "soft" && r <= 2, lead: S.lead, nod, tilt: S.tilt, /* (by their own nature, not by that of whoever asks: the plan is kept, and who is drawn first must not decide it) */ beatsOf: (q) => planIn(pl, t, o.scene, o.index, o.dur, q.who, natureOf(t, q.who)).get(q.who)?.beats, gait: { step: clamp(M.walk.step / 0.4, 0.55, 1.2), arms: M.walk.arms }, still: M.idle === "none" ? 1 : M.idle === "bounce" ? 0.6 : 0, of, pz, hands, pose, e, gone, wind: Math.max(1, M.acts[KIND[plainName(a.act?.name ?? "")] ?? "gesture"].wind), ant: M.ease === "soft" ? 0.7 : M.size, add };
 }

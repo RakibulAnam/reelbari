@@ -35,11 +35,15 @@ function sideOf(f: Frame): View {
   if ((f.post === "sit" || f.post === "ride") && b.form === "upright") return { yaw: mix(side, f.post === "ride" ? RIDE_YAW : 42, f.settle) };
   return { yaw: side };
 }
+// the turn that was asked last: a body is a thousand points seen from one side
+let yaw0 = NaN, yawC = 1, yawS = 0, pitch0 = NaN, pitchC = 1, pitchS = 0;
 /** a body-space point in the picture; `z` grows towards the viewer */
 export function project(p: P3, v: View): { x: number; y: number; z: number } {
-  const c = Math.cos(rad(v.yaw)), s = Math.sin(rad(v.yaw)), x = p[0] * c + p[2] * s, z = -p[0] * s + p[2] * c;
+  if (v.yaw !== yaw0) { yaw0 = v.yaw; yawC = Math.cos(rad(yaw0)); yawS = Math.sin(rad(yaw0)); }
+  const c = yawC, s = yawS, x = p[0] * c + p[2] * s, z = -p[0] * s + p[2] * c;
   if (!v.pitch && !v.lens) return { x, y: -p[1], z };
-  const cp = Math.cos(rad(v.pitch ?? 0)), sp = Math.sin(rad(v.pitch ?? 0)), up = p[1] * cp - z * sp, near = p[1] * sp + z * cp; if (!v.lens) return { x, y: -up, z: near };
+  const pitch = v.pitch ?? 0; if (pitch !== pitch0) { pitch0 = pitch; pitchC = Math.cos(rad(pitch)); pitchS = Math.sin(rad(pitch)); }
+  const cp = pitchC, sp = pitchS, up = p[1] * cp - z * sp, near = p[1] * sp + z * cp; if (!v.lens) return { x, y: -up, z: near };
   const [X, Y, D] = v.lens, k = Math.min(NEAREST, D / Math.max(1e-3, D - near)), g = 1 - (MID * sp) / D; return { x: ((X + x) * k - X) * g, y: -((Y + up) * k - Y) * g, z: near };
 }
 /** (whoever calls says how big the middle of the body is, not its feet: half a grown-up up from the spot) */
@@ -55,10 +59,24 @@ export function stepped(v: View): View {
 }
 /** the smallest convex outline round some points */
 export function hull(pts: P2[]): P2[] {
-  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;
-  const side = (o: P2, a: P2, b: P2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (list: P2[]) => { const h: P2[] = []; for (const q of list) { while (h.length > 1 && side(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); } h.pop(); return h; };
-  return [...half(p), ...half(p.reverse())];
+  const N = pts.length; if (N > 250) return hullOf(pts, [...pts.keys()].sort((a, b) => pts[a][0] - pts[b][0] || pts[a][1] - pts[b][1] || a - b));
+  // (few points, mostly in order already: laid in one by one, without a call for each pair)
+  const at = ORDER; for (let i = 0; i < N; i++) { const x = pts[i][0], y = pts[i][1]; let j = i - 1; while (j >= 0) { const q = pts[at[j]]; if (q[0] < x || (q[0] === x && q[1] <= y)) break; at[j + 1] = at[j]; j--; } at[j + 1] = i; }
+  return hullOf(pts, at);
 }
+const ORDER = new Uint8Array(256);
+function hullOf(pts: P2[], at: ArrayLike<number>): P2[] {
+  const N = pts.length, h: P2[] = []; if (N < 3) return Array.from({ length: N }, (_, i) => pts[at[i]]);
+  for (const back of [false, true]) { const from = h.length; for (let i = 0; i < N; i++) { const q = pts[at[back ? N - 1 - i : i]]; for (let n = h.length; n > from + 1; n--) { const o = h[n - 2], a = h[n - 1]; if ((a[0] - o[0]) * (q[1] - o[1]) - (a[1] - o[1]) * (q[0] - o[0]) > 0) break; h.pop(); } h.push(q); } h.pop(); }
+  return h;
+}
+/** the points of a ring in its bone's own space: a body's rings never change, only its bones move */
+const rounds = new WeakMap<Ring, P3[][]>(), bars = new WeakMap<Ring[], Ring[]>();
+function pointsOf(r: Ring, k: number): P3[] { let m = rounds.get(r); if (!m) rounds.set(r, (m = [])); return (m[k] ??= ringPoints(r, k)); }
+const barOf = (r: Ring[]): Ring[] => { let q = bars.get(r); if (!q) bars.set(r, (q = rounded(r))); return q; };
+/** the same, all the way round where it is open or not */
+const opened = new WeakMap<Ring, Ring>();
+const openOf = (r: Ring): Ring => { if (r.arc) return r; let q = opened.get(r); if (!q) opened.set(r, (q = { ...r, arc: [0, 360] })); return q; };
 export type Piece = { part: Part; polys: P2[][]; /** towards the viewer */ z: number; /** the far side of open cloth or back hair: painted before the body it goes round */ behind?: boolean };
 const TURN = Array.from({ length: 20 }, (_, i) => (i / 20) * Math.PI * 2);
 /** `v` is how it is drawn, `o` how near it counts when parts are laid over one another */
@@ -67,14 +85,14 @@ function piecesOf(shape: Shape, f: Frame, v: View, o: View = v): { polys: P2[][]
   if (shape.kind === "loft") {
     const rings = shape.rings, rows: P2[][] = []; let z = 0, n = 0;
     if (rings[0].dir) {
-      for (const r of rounded(rings)) { const b = f.bones[r.bone]; if (b) { rows.push(ringPoints(r, 12).map((p) => flat(at(b, p)))); } }
+      for (const r of barOf(rings)) { const b = f.bones[r.bone]; if (b) { rows.push(pointsOf(r, 12).map((p) => flat(at(b, p)))); } }
       for (const r of rings) { const b = f.bones[r.bone]; if (b) { z += project(at(b, [r.cx ?? 0, r.y, r.cz ?? 0]), o).z; n++; } }
       return { polys: [hull(rows.flat())], z: z / Math.max(1, n) };
     }
     if (v.real && rings.some((r) => r.arc)) {
       // from any side: each piece of the cloth says by itself which way it looks (the crown of a head of hair looks up, so from above it is all in front)
       const rows3: { p: P2; w: P3 }[][] = [], mids: P3[] = [], polys: P2[][] = [], behind: P2[][] = [];
-      for (const r of rings) { const b = f.bones[r.bone]; if (!b) continue; mids.push(at(b, [r.cx ?? 0, r.y, r.cz ?? 0])); rows3.push(ringPoints({ ...r, arc: r.arc ?? [0, 360] }, 24).map((q) => { const w = at(b, q); z += project(w, o).z; n++; return { p: flat(w), w }; })); }
+      for (const r of rings) { const b = f.bones[r.bone]; if (!b) continue; mids.push(at(b, [r.cx ?? 0, r.y, r.cz ?? 0])); rows3.push(pointsOf(openOf(r), 24).map((q) => { const w = at(b, q); z += project(w, o).z; n++; return { p: flat(w), w }; })); }
       for (let i = 1; i < rows3.length; i++) {
         const A = rows3[i - 1], B = rows3[i], m = [0, 1, 2].map((k) => (mids[i - 1][k] + mids[i][k]) / 2);
         const out = (j: number): boolean => {
@@ -88,11 +106,11 @@ function piecesOf(shape: Shape, f: Frame, v: View, o: View = v): { polys: P2[][]
     if (rings.some((r) => r.arc)) {
       // open cloth, back hair: the side that shows its outside is in front of the body, the side that shows its inside behind it
       const pts: { p: P2; out: boolean }[][] = [], polys: P2[][] = [], behind: P2[][] = [];
-      for (const r of rings) { const b = f.bones[r.bone]; if (!b) continue; const c = project(at(b, [r.cx ?? 0, r.y, r.cz ?? 0]), v).z; pts.push(ringPoints({ ...r, arc: r.arc ?? [0, 360] }, 24).map((p) => { const w = at(b, p), q = project(w, v); z += o === v ? q.z : project(w, o).z; n++; return { p: [q.x, q.y] as P2, out: q.z >= c }; })); }
+      for (const r of rings) { const b = f.bones[r.bone]; if (!b) continue; const c = project(at(b, [r.cx ?? 0, r.y, r.cz ?? 0]), v).z; pts.push(pointsOf(openOf(r), 24).map((p) => { const w = at(b, p), q = project(w, v); z += o === v ? q.z : project(w, o).z; n++; return { p: [q.x, q.y] as P2, out: q.z >= c }; })); }
       for (let i = 1; i < pts.length; i++) { const A = pts[i - 1], B = pts[i]; let from = 0; const side = (j: number) => A[j].out && B[j].out; for (let j = 1; j <= 24; j++) { const s = side(j - 1) && side(j); if (j < 24 && s === (side(j) && side(j + 1))) continue; (s ? polys : behind).push(hull([...A.slice(from, j + 1), ...B.slice(from, j + 1)].map((q) => q.p))); from = j; } }
       return { polys, behind, z: z / Math.max(1, n) };
     }
-    for (const r of rings) { const b = f.bones[r.bone]; if (!b) continue; rows.push(ringPoints(r, 18).map((p) => { const w = at(b, p), q = project(w, v); z += o === v ? q.z : project(w, o).z; n++; return [q.x, q.y] as P2; })); }
+    for (const r of rings) { const b = f.bones[r.bone]; if (!b) continue; rows.push(pointsOf(r, 18).map((p) => { const w = at(b, p), q = project(w, v); z += o === v ? q.z : project(w, o).z; n++; return [q.x, q.y] as P2; })); }
     return { polys: rows.length < 2 ? rows.map(hull) : rows.slice(1).map((r, i) => hull([...rows[i], ...r])), z: z / Math.max(1, n) };
   }
   const b = f.bones[shape.bone]; if (!b) return { polys: [], z: 0 };
@@ -138,7 +156,7 @@ function facing(shape: Shape, f: Frame, v: View): number | null {
 /** round the far side by this much, nothing of it can look out past the body any more */
 const GONE = -0.45;
 /** Everything a frame shows, group by group from the back to the front; within a group from the skin outwards. The face goes on the "head" group (or "torso" when the body is the head). */
-export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
+export function groupsOf(f: Frame, v: View = viewOf(f), /** only what belongs to these groups of the body's parts (a style that turns the head its own way asks for the head alone) */ only?: (group: string) => boolean): Group[] {
   const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright", /* (on a chair too the cloth lies over the thighs and falls from the knees; whoever lies has it along the legs, not blown up round them) */ lap = lapped(f) || (up && !!b.recipe.build && !!b.skirt.len && (f.post === "sit" || f.post === "lie") && f.settle > 0.5), real = !!v.real && up;
   // which part lies over which is asked level with the body: from high above, the top of a hanging arm is nearer to the lens than the chest beside it and still not before it
   const o: View = real && f.post !== "lie" ? { yaw: v.yaw } : v, far = new Set<Piece>();
@@ -149,7 +167,7 @@ export function groupsOf(f: Frame, v: View = viewOf(f)): Group[] {
   // a long shirt goes over the lap as a skirt does: its trunk as it is, its tails along the thighs, and the strips that mark folds and slits are left out
   const tails = (s: Shape): s is Extract<Shape, { kind: "loft" }> => lap && !!b.recipe.build && s.kind === "loft" && s.rings.some((r) => /^k\d/.test(r.bone)), shirt = b.parts.some((p) => p.group === "torso" && p.what === "garment" && tails(p.shape));
   for (const part of b.parts) {
-    if (tails(part.shape) && part.what === "mark") continue;
+    if ((only && !only(part.group)) || (tails(part.shape) && part.what === "mark")) continue;
     // the knot of a lungi is under the lap then; and a beard is not seen from behind
     if (b.recipe.build && ((lap && part.group === "skirt" && part.what === "worn") || (hz < -0.55 && part.what === "beard"))) continue;
     if (part.of?.list === "carried" && f.hidden.has(`carried${part.of.i}`)) continue;

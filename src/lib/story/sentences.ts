@@ -17,19 +17,34 @@ const bare = (w: string) => N(w).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, 
 export function stops(text: string): string[] {
   return (N(text).replace(/\b(Mrs|Mr|Dr|Ms|St|Prof|vs|etc(?=\.,))\./g, "$1\u0001").replace(/\b([apAP])\.\s?[mM]\.(?=\s+\p{Ll}|,|;)/gu, "$1\u0001m\u0001").replace(/\b([ap])\.(?=m\b)/gi, "$1\u0001").replace(/\b\p{Lu}(?:\.\s?\p{Lu})+\.(?=\s\p{Lu})/gu, (m) => m.replace(/\./g, "\u0001")).match(/(?:[^।.!?]|\.(?=\d))+[।.!?…]*["”’)]*|[।.!?]+/g) ?? []).map((x) => x.replace(/\u0001/g, ".").trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
 }
+/** Text typed without stops is one sentence of fifty words to `stops`, and whoever has to say what happens in it says two things. It is cut into clauses: in Bangla behind the verb that ends one, in English before the next one's subject. Only a long stretch without any stop or comma is cut; no word changes. */
+const ENDS = new RegExp(N("(?:লো|[িেইা]ছে|তেছে|তাছে|চ্ছে|ছিল|ছেন|লেন|লাম|ছি|ছস|ছো|বেন?)$|^(?:দিল|নিল|গেল|এল|হল|উঠল|বসল|পড়ল|বলল|করল|আইল|কইল|নাই|নেই|আছে|দেয়|নেয়|খায়|যায়|পায়|চায়|দ্?যা?খে|দেখে|টানে|হাসে|কান্দে|কাঁদে|দৌড়|শেষ|শ্যাষ)$")), TAIL = new RegExp(N("^(?:না|নাই|নি|নাকি|গা|রে|তো|যে|আছে|ছিল|দিল[োো]?|দিছে|গেছে|গেল[োো]?|রইল[োো]?|রাখল[োো]?|ফেলল[োো]?|আছেন?)$"));
+const LINKS = /^(?:and|but|or|so|then|that|when|if|because|as|while|till|until|where|what|which|who|whom|than|how|why|whether|after|before|since|though|although|to|of|in|on|at|by|for|from|with|into|onto|over|under|behind|beside|past|through|across|around|near|off|up|down|out|like|about|towards?|against|between|is|are|was|were|be|not|no|the|a|an|his|her|their|my|your|our|its|this|these|those|gives?|gave|takes?|took|sees?|saw|tells?|told|asks?|asked|says?|said|makes?|made|lets?|puts?|and)$/i, WHO = /^(?:he|she|they|we|i|it|everyone|everybody|nobody|someone|somebody)$/i, DET = /^(?:the|a|an|his|her|their|my|our|one|two|three|four|five|six|seven|eight|nine|ten|twenty|all|some|many|another)$/i, VERB = /^(?:is|are|was|were|has|had|can|could|will|would|did|does|\p{Ll}{2,}(?:s|ed)|came|went|ran|sat|stood|fell|took|got|put|saw|said|told|gave|made|threw|held|found|left|began|broke|woke|kept|came|let|lost|met|rang|shook|slept|spoke|stole|swam|wore|wrote)$/iu, CUE = /^(?:then|suddenly|meanwhile|finally|later|next|but|so)$/i;
+export function clauses(text: string): string[] {
+  const w = text.trim().split(/\s+/); if (w.length < 11 || /[,;:।.!?—–](?=\s+\S)/u.test(text)) return [text]; const bangla = /[\u0980-\u09ff]/.test(text), cuts: number[] = []; let from = 0;
+  for (let i = 1; i < w.length; i++) {
+    if (i - from < 3 || w.length - i < 3) continue; const x = bare(w[i]), y = bare(w[i - 1]);
+    const here = bangla ? (ENDS.test(y) || TAIL.test(y) && ENDS.test(bare(w[i - 2]))) && !TAIL.test(x) : i - from >= 4 && (CUE.test(x) && !LINKS.test(y) || (WHO.test(x) || DET.test(x) && [1, 2, 3].some((k) => VERB.test(bare(w[i + k] ?? "")) && k > 0 && ![...Array(k).keys()].some((j) => j > 0 && LINKS.test(bare(w[i + j] ?? ""))))) && (!LINKS.test(y) || WHO.test(x) && /^(?:out|up|down|off)$/.test(y)));
+    const and = !bangla && x === "and" && i - from >= 4 && (WHO.test(bare(w[i + 1] ?? "")) || DET.test(bare(w[i + 1] ?? "")) && [2, 3].some((k) => VERB.test(bare(w[i + k] ?? ""))));
+    if (here || and) { cuts.push(i); from = i; }
+  }
+  return [0, ...cuts].map((c, k) => w.slice(c, cuts[k] ?? w.length).join(" "));
+}
+/** what is told, sentence by sentence and in run-on text clause by clause */
+const tells = (text: string): string[] => stops(text).flatMap(clauses);
 type Unit = { text: string; label?: string; picture?: true; /** a line of a play with no name before it: told or only shown, the reel says which */ open?: true };
 /** the script as it was typed: who says what, and what is only to be seen */
 export function unitsOf(source: string): Unit[] {
-  const out: Unit[] = [], play = source.split("\n").some((l) => LINE.test(l.trim()));
+  const out: Unit[] = [], play = source.split("\n").some((l) => LINE.test(l.trim())), /* (typed almost without stops: what is told goes on behind a spoken line, with nothing between them) */ loose = wordsOf(source).length > 12 * stops(source.replace(/\n/g, "। ")).length;
   for (const raw of source.split("\n")) {
     const l = raw.trim(); if (!l) continue;
     const h = HEAD.exec(l); if (h && /^(?:#|scene|সিন|দৃশ্য)/i.test(N(l))) { out.push(...stops(h[1]).map((text) => ({ text, picture: true as const }))); continue; }
     if (/^[([].*[)\]]$/.test(l)) { out.push(...stops(l.slice(1, -1)).map((text) => ({ text, picture: true as const }))); continue; }
     const m = LINE.exec(l);
-    if (!m) { out.push(...stops(l).map((text): Unit => ({ text, ...(play ? { open: true } : {}) }))); continue; }
+    if (!m) { out.push(...tells(l).map((text): Unit => ({ text, ...(play ? { open: true } : {}) }))); continue; }
     // a direction inside a line ("(crying) Help!") is not read aloud
     const said = m[2].replace(/\s*[([][^)\]]{1,60}[)\]]\s*/g, " ").trim(), label = m[1].trim(); if (!said) continue;
-    if (TELLER.test(N(label))) out.push(...stops(said).map((text) => ({ text }))); else out.push({ text: said, label });
+    if (TELLER.test(N(label))) out.push(...tells(said).map((text) => ({ text }))); else out.push(...(loose ? tells(said) : [said]).map((text) => ({ text, label })));
   }
   return out;
 }
@@ -57,6 +72,8 @@ export function sentencesOf(t: SceneTimeline, source?: string): Sentence[] {
       if (!u.picture && !mine.length) { if (wordsOf(u.text).length > 2 && !u.label) out.push({ n, text: u.text, picture: true, scene: at, from: -1, to: -1 }); return; }
       if (u.picture) { out.push({ n, text: u.text, picture: true, scene: at, from: -1, to: -1 }); return; }
       // (one sentence read over two scenes belongs to the one with most of it)
+      // (a clause the draft cut in two has its words in both; half a sentence of three words and more is one of its own)
+      const runs = mine.reduce<(typeof mine)[]>((l, m) => { const q = l[l.length - 1]; if (q && q[0].scene === m.scene) q.push(m); else l.push([m]); return l; }, []); if (!u.label && runs.length > 1 && runs.every((q) => q.length > 2)) { for (const q of runs) { at = q[0].scene; out.push({ n: out.length + 1, text: wordsOf(t.scenes[at].voiceover).slice(q[0].k, q[q.length - 1].k + 1).join(" "), scene: at, from: q[0].k, to: q[q.length - 1].k }); } return; }
       const count = new Map<number, number>(); for (const m of mine) count.set(m.scene, (count.get(m.scene) ?? 0) + 1);
       const scene = [...count].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0][0], ks = mine.filter((m) => m.scene === scene).map((m) => m.k); at = scene;
       const who = u.label ? speaker(scene) ?? named(t, u.label) : undefined;
@@ -84,10 +101,21 @@ export function sentencesOf(t: SceneTimeline, source?: string): Sentence[] {
 /** a scene's own words as sentences */
 export function own(t: SceneTimeline, scene: number, words: string[], says?: string): Sentence[] {
   if (says) return [{ n: 0, text: t.scenes[scene].voiceover, says, scene, from: 0, to: words.length - 1 }];
-  let k = 0; return stops(t.scenes[scene].voiceover).map((text) => { const n = wordsOf(text).length, from = Math.min(k, words.length - 1); k += n; return { n: 0, text, scene, from, to: Math.min(words.length - 1, k - 1) }; });
+  let k = 0; return tells(t.scenes[scene].voiceover).map((text) => { const n = wordsOf(text).length, from = Math.min(k, words.length - 1); k += n; return { n: 0, text, scene, from, to: Math.min(words.length - 1, k - 1) }; });
 }
 /** the person a label in the script names */
 export function named(t: SceneTimeline, label: string): string | undefined {
   const l = N(label).toLowerCase(), w = wordsOf(l).map(bare).filter((x) => x.length > 1);
   return [...(t.characters ?? []).map((c) => ({ id: c.id, name: c.name ?? "" })), ...(t.things ?? []).map((x) => ({ id: x.id, name: x.what ?? "" }))].map((c) => ({ id: c.id, k: wordsOf(`${c.id.replace(/[-_]/g, " ")} ${c.name}`).map(bare).filter((x) => w.includes(x)).length })).filter((x) => x.k).sort((x, y) => y.k - x.k)[0]?.id;
+}
+
+const HER = /\b(?:wom[ae]n|girls?|mothers?|mom|mum|mama's girl|grandm\w*|granny|aunt\w*|sisters?|daughters?|wife|lady|ladies|bride|queen|princess|nurse|widow|waitress|actress|niece|female|ma|amma|apa|apu|bhabi|khala|dadi|nani|chachi|fupu|bua|didi|begum|bibi)\b|(?:মা|মেয়ে|বোন|আপা|আপু|ভাবি|ভাবী|খালা|দাদি|নানি|চাচি|ফুপু|বুয়া|দিদি|বেগম|বিবি|বউ|বুড়ি|মহিলা)(?![\p{L}\p{M}])/iu;
+const HIS = /\b(?:m[ae]n|boys?|fathers?|dad|grandf\w*|grandpa|uncle|brothers?|sons?|husband|king|prince|male|baba|abba|bhai|vai|bhaiya|chacha|kaka|dada|nana|mia|sahib)\b|(?:বাবা|আব্বা|ছেলে|ভাই|চাচা|কাকা|দাদা|নানা|মিয়া|লোক|বুড়ো)(?![\p{L}\p{M}])/iu;
+const HER_NAME = /^(?:mina|rina|mim|tia|tara|sita|rita|lina|nina|mita|sumi|rumi|shila|jorina|rohima|rahima|fatema|ayesha|aisha|amina|salma|nadia|sadia|maya|moyna|priya|priti|lucy|lucia|anna?|emma|ella|ellen|lena|zoe|kate|mary|martha|sara|sarah|ruth|lin|kit|nora|rosa|julia|laura|olivia|sophia|mia|lily|alice|jane|eva|meena|মিনা|রিনা|মিম|টিয়া|তারা|সীতা|রীতা|লিনা|মিতা|সুমি|শিলা|জরিনা|রহিমা|ফাতেমা|আয়েশা|আমিনা|সালমা|নাদিয়া|সাদিয়া|মায়া|ময়না|প্রিয়া|প্রীতি)$/iu;
+/** Man or woman, and how old: read from what somebody is called, then from "she" and "he" behind the name, then from the name. Undefined: nothing says it. */
+export function sexAge(who: { id: string; name?: string; what?: string }, sentences: readonly Sentence[]): { gender?: "male" | "female"; age?: "child" | "young" | "adult" | "old" } {
+  const said = `${who.id.replace(/-/g, " ")} ${who.name ?? ""} ${who.what ?? ""}`, name = (who.name || who.id).trim().split(/\s+/)[0], age = /\b(?:child|kid|baby|toddler|little|small|schoolgirl|schoolboy|girl|boy|son|daughter)\b|বাচ্চা|শিশু|মেয়ে|ছেলে/i.test(said) ? "child" as const : /\b(?:old|elderly|aged|grand\w+|granny|dadi|nani|dada|nana)\b|বুড়|দাদি|নানি|দাদা|নানা/i.test(said) ? "old" as const : /\b(?:young|teen\w*|student)\b/i.test(said) ? "young" as const : undefined;
+  const role = HER.test(said) ? "female" as const : HIS.test(said) ? "male" as const : undefined; let gender = role ?? (HER_NAME.test(name) ? "female" as const : undefined);
+  if (!role) { const at = sentences.findIndex((s) => wordsOf(s.text).some((w) => bare(w).toLowerCase() === name.toLowerCase())), text = at < 0 ? "" : sentences.slice(at, at + 2).map((s) => s.text).join(" "), i = text.toLowerCase().indexOf(name.toLowerCase()), m = /\b(she|her|hers|he|his|him)\b/i.exec(text.slice(Math.max(0, i))); if (m) gender = /^(?:she|hers?)$/i.test(m[1]) ? "female" : "male"; }
+  return { ...(gender ? { gender } : {}), ...(age ? { age } : {}) };
 }

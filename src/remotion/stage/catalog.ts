@@ -502,6 +502,8 @@ function moreSpots(spots: Record<string, Spot>, placed: Placed[]): void {
   for (const p of placed) {
     const top = topOf(p), mid = p.x + p.w / 2;
     if (top) put(`${p.id}.top`, { ...top, scale: 1.08, kind: "stand", layer: "floor" });
+    // long enough to lie on: a sofa, a bench, a table, a wall
+    if (top && p.w >= 380 && !p.def.spots?.lie && p.kind !== "thing") put(`${p.id}.lie2`, { ...top, scale: 1.1, kind: "lie", layer: "floor", face: 1 });
     // beside its trunk, on the side away from the middle of the stage: somebody far off, half behind it
     if (p.kind === "tree") put(`${p.id}.far`, { x: Math.max(100, Math.min(W - 100, mid > W / 2 ? p.x + p.w - 60 : p.x + 60)), y: FLOOR + 160, scale: 0.92, kind: "stand", layer: `behind:${p.id}` });
     if (p.kind === "tree") put(`${p.id}.branch`, { x: p.flip ? p.x + p.w - BRANCH.dx : p.x + BRANCH.dx, y: FLOOR + BRANCH.dy, scale: 0.98, kind: "sit", layer: "floor", face: p.flip ? -1 : 1 });

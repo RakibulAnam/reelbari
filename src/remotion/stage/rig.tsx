@@ -194,6 +194,8 @@ export type ActorDraw = {
   zoom?: number;
   /** the body itself, from the recipe (styles/figure.tsx); the rest of this is only a hint. Absent when somebody is drawn without a stage */
   now?: import("./styles/figure").FigNow;
+  /** what of this body the picture shows, in its own px (seen through a lens only): a style may leave out what lies far outside (figure.tsx seenOnly) */
+  win?: import("./styles/figure").Win;
 };
 const figCache = new WeakMap<object, Figure | null>();
 /** the composed body somebody is planned as, if any: read leniently once per stored object, never throws */

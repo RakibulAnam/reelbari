@@ -48,7 +48,7 @@ export function planeOf(cam: Cam, x: number, y: number, d: number, o: { /** flat
 export type LensSet = {
   /** whoever's shoulder is before the lens, seen from behind: their outlines, head at (0, 0), its radius 1 (Stage.tsx) */
   shoulder?: { d: { d: string; c?: string }[] } | null;
-  lf: LensFrame; style: ArtStyle; template: string; uid: string; frame: number; dark: boolean; cards: boolean;
+  lf: LensFrame; style: ArtStyle; template: string; /** which scene of the reel: a style has a lamp or inks of its own for it */ scene?: number; uid: string; frame: number; dark: boolean; cards: boolean;
   place: PlacePlan | null; plan: SetPlan; hour?: number; weather?: string; weatherK?: number;
   /** the world's water, fire, dust (styles/matter.tsx or the style's own hand), picture px; `sky`: the dark or the deep in place of a sky; `ground`: what there is to stand on in it (a sea bed) */
   matter?: { sky?: React.ReactNode; ground?: string; wet?: boolean; back?: React.ReactNode; mid?: React.ReactNode; front?: React.ReactNode; /** games and crowds (sports/scene.tsx): each with its own distance before the lens */ items?: { key: string; z: number; node: React.ReactNode }[]; /** how far back a game goes, metres */ reach?: number } | null;
@@ -66,21 +66,28 @@ export type LensSet = {
 };
 
 // ───────────── the drawings of the place, kept while nothing in them moves ─────────────
-const kept = new WeakMap<object, { key: string; node: React.ReactNode }>(), fills = new WeakMap<object, string>();
+const kept = new WeakMap<object, { key: string; node: React.ReactNode }>(), fills = new WeakMap<object, { key: string; color: string }>();
+/** what the drawings of a place hang on besides their own frame. All of the light, and the scene, whose lamp or inks the style chose: a floor once kept the colour of the shot that happened to be drawn first */
+const lightOf = (k: Kit) => `${k.s.template}|${k.s.scene}|${k.s.dark}|${k.L.dark.toFixed(3)}|${k.L.top}|${k.L.low}|${k.plan.mods.weather}`;
 type Kit = { s: LensSet; L: PlaceLight; plan: PlacePlan };
 function ctxOf(k: Kit, layer: PlanLayer["name"]): Ctx { return { layer, c: (x) => x, glow: (x) => x, L: k.L, pal: k.plan.pal, mods: k.plan.mods, frame: layer === "sky" ? k.s.frame : Math.floor(k.s.frame / 5) * 5, ink: "#1d1b2e", lw: 3, uid: `${k.s.uid}lp` }; }
 /** one part of the place in the style's own hand, its foot at (0, 0) of the stage point it has */
-function useNode(k: Kit, u: PartUse, layer: PlanLayer["name"], n: number): React.ReactNode {
-  const def = partOf(u.part); if (!def) return null; const c = ctxOf(k, layer), key = `${k.s.template}|${c.frame}|${k.L.dark.toFixed(2)}|${n}`, had = kept.get(u); if (had?.key === key) return had.node;
-  const h = k.s.style.place, own = h?.part?.(u.part, u, c); let node: React.ReactNode = null; try { node = own !== undefined ? own : def.draw(u, c); } catch { node = null; }
+function useNode(k: Kit, u: PartUse, layer: PlanLayer["name"], n: number, seen?: [number, number]): React.ReactNode {
+  const def = partOf(u.part); if (!def) return null; const c = ctxOf(k, layer), key = `${lightOf(k)}|${c.frame}|${n}|${seen?.join() ?? ""}`, had = kept.get(u); if (had?.key === key) return had.node;
+  const h = k.s.style.place, own = h?.part?.(u.part, u, c); let node: React.ReactNode = null; try { node = own !== undefined ? own : def.draw(seen ? { ...u, seen } : u, c); } catch { node = null; }
   if (own === undefined && h?.paint && node) node = restyle(handDown(node), h.paint(layer === "sky" || layer === "far" ? "far" : layer === "mid" ? "mid" : "near"), { dark: k.s.dark, uid: c.uid }, `lu${layer}${n}`);
   const out = node ? <g key={`${layer}${n}`} transform={def.strip ? `translate(${f1(u.x)} ${f1(u.y)})${u.flip ? " scale(-1 1)" : ""}` : `translate(${f1(u.x)} ${f1(u.y)}) scale(${f3((u.flip ? -1 : 1) * u.s)} ${f3(u.s)})`}>{node}</g> : null; kept.set(u, { key, node: out }); return out;
 }
+/** from where to where a strip is seen through this plane (planeOf), its own px: in steps, with 300 px to spare, so that no shade in the picture knows of the cut */
+function stretchOf(plane: string, u: PartUse): [number, number] | undefined {
+  const [a, b, c, d, e, f] = plane.slice(7, -1).split(" ").map(Number), q = a * d - b * c; if (!(Math.abs(q) > 1e-4)) return undefined;
+  const xs = [[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => (((x - e) * d - (y - f) * c) / q - u.x) * (u.flip ? -1 : 1)); return [Math.floor((Math.min(...xs) - 300) / 200) * 200, Math.ceil((Math.max(...xs) + 300) / 200) * 200];
+}
 /** the colour a style gives a floor or a wall: the first it paints there */
 function colorOf(k: Kit, u: PartUse | undefined, layer: PlanLayer["name"], other: string): string {
-  if (!u) return other; const had = fills.get(u); if (had) return had; let out = "";
+  if (!u) return other; const key = `${lightOf(k)}|${ctxOf(k, layer).frame}`, had = fills.get(u); if (had?.key === key) return had.color; let out = "";
   const walk = (n: React.ReactNode): void => { if (out) return; if (Array.isArray(n)) { n.forEach(walk); return; } if (!React.isValidElement(n)) return; const el = n as React.ReactElement<{ fill?: string; stopColor?: string; children?: React.ReactNode }>; if (typeof el.type === "function") { try { walk((el.type as (p: unknown) => React.ReactNode)(el.props)); } catch { /* a part with a will of its own keeps its colour to itself */ } return; } const c = el.props.stopColor ?? el.props.fill; if (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) { out = c; return; } walk(el.props.children); };
-  walk(useNode(k, u, layer, -1)); fills.set(u, out || other); return out || other;
+  walk(useNode(k, u, layer, -1)); fills.set(u, { key, color: out || other }); return out || other;
 }
 
 /** The whole picture of a planned set-up, picture px. */
@@ -245,7 +252,7 @@ function roomSet(k: Kit, cam: Lens): SetParts {
     {inPaint(k, <g>{shapes}{corner}{top.length > 2 && eye[1] < T ? <path d={path(top)} fill={ceil} /> : null}</g>, "rw", "far")}
     {hung.map((q) => flat(q, "b", `hb${q.l}${q.i}`))}{again.map((q, i) => flat(q, i % 2 ? "r" : "l", `hs${q.l}${q.i}`))}
   </>;
-  return { back, items: stood.flatMap(({ u, l, i }) => { const n = useNode(k, u, l, i), d = Math.min(WALL_D - 0.3, roomDepth(u.y)), z = intoLens(cam, roomAt(u.x, u.y, d))[2]; return n && z > 2.5 ? [{ z, key: `s${l}${i}`, node: <g transform={planeOf(cam, u.x, u.y, d, { wall: partOf(u.part)?.strip })}>{n}</g> }] : []; }) };
+  return { back, items: stood.flatMap(({ u, l, i }) => { const strip = partOf(u.part)?.strip, d = Math.min(WALL_D - 0.3, roomDepth(u.y)), t = planeOf(cam, u.x, u.y, d, { wall: strip }), n = useNode(k, u, l, i, strip ? stretchOf(t, u) : undefined), z = intoLens(cam, roomAt(u.x, u.y, d))[2]; return n && z > 2.5 ? [{ z, key: `s${l}${i}`, node: <g transform={t}>{n}</g> }] : []; }) };
 }
 /** boards, tiles: lines that run on the floor to where they meet */
 function floorLines(cam: Lens, kind: string, color: string): React.ReactNode {

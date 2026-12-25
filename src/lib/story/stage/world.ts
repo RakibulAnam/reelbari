@@ -6,6 +6,7 @@ import { VEHICLE } from "../repair";
 import { crowdOf, glad } from "./crowd";
 import type { Scene } from "./scene";
 import { HIGH, WATERY, words } from "./spots";
+import { lowHere } from "./supports";
 
 /** Water, high ground and vehicles of a place, from the record (STORY 5.5). */
 export type Terrain = {
@@ -13,6 +14,8 @@ export type Terrain = {
   high?: { h: number; ids: string[]; far?: string; left?: [number, number]; right: [number, number] };
   /** a boat is used here: the ground is water */
   sea?: boolean;
+  /** somebody is in the water of this place: it lies behind the people on foot */
+  wade?: boolean;
   /** that water came over land: brown, with a town behind it */
   mud?: boolean;
   /** ground that belongs to a piece of the set and is drawn by it (the steps of a staircase, moves.ts) */
@@ -25,12 +28,15 @@ export const isBoat = (id: string) => /boat|canoe|raft|dinghy|ship|ferry/.test(i
 /** floor heights: a story on roofs only needs the gap to be seen, a flooded one needs air between the water and the eaves */
 const ROOF = 2.3, EAVE = 1.7;
 
+/** swimming, or standing in a lake or a river */
+export const inWater = (v: { pose: string; rel?: string; of?: string }): boolean => /^(?:swim|float)$/.test(v.pose) || v.rel === "in" && !!v.of && WATERY.test(words(v.of)) && !/bank|side|shore/.test(v.of);
 export function terrainOf(told: Told, place: string, has: readonly string[]): Terrain {
   const used = new Set<string>(), sea0 = told.world.some((w) => w.v.what === "flood" && w.v.place === place), ofs = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === place && s.v.of).map((s) => s.v)), near = new Set([...ofs.map((v) => v.of!), ...told.deeds.map((d) => d.to ?? ""), ...told.deeds.map((d) => d.with ?? "")]);
   for (const id of [...has, ...ofs.map((v) => v.of!)]) if (VEHICLE.test(id.replace(/-/g, " ")) && near.has(id)) used.add(id);
-  const vehicles = [...used], sea = (sea0 || WATERY.test(place) || has.some((h) => WATERY.test(h))) && vehicles.some(isBoat), highs = [...new Set([...(HIGH.test(place) ? [place] : []), ...ofs.filter((v) => HIGH.test(v.of!) && (v.rel === "on" || v.pose === "hang" || v.pose === "fly")).map((v) => v.of!)])], hangs = ofs.some((v) => v.pose === "hang"), leaps = ofs.some((v) => v.pose === "fly"), far = highs.find((id) => /next|other|second|far|opposite/.test(id));
+  const vehicles = [...used], sea = (sea0 || WATERY.test(place) || has.some((h) => WATERY.test(h))) && vehicles.some(isBoat), highs = [...new Set([...(HIGH.test(place) ? [place] : []), ...ofs.filter((v) => HIGH.test(v.of!) && !lowHere(told, place, v.of!) && (v.rel === "on" || v.pose === "hang" || v.pose === "fly")).map((v) => v.of!)])], hangs = ofs.some((v) => v.pose === "hang" && HIGH.test(v.of!)), leaps = ofs.some((v) => v.pose === "fly") && told.deeds.some((d) => d.do === "jump"), far = highs.find((id) => /next|other|second|far|opposite/.test(id));
   const high = !highs.length || (!far && HIGH.test(place) && !hangs && !leaps && !sea) ? undefined : far || leaps && !sea ? { h: ROOF, ids: highs, ...(far ? { far } : {}), left: [-9, -0.42] as [number, number], right: [0.36, 9] as [number, number] } : { h: sea ? EAVE : ROOF, ids: highs, right: [0.42, 9] as [number, number] };
-  return { ...(high ? { high } : {}), ...(sea ? { sea } : {}), ...(sea0 ? { mud: true } : {}), vehicles };
+  const wade = !sea && !high && Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && inWater(v)));
+  return { ...(high ? { high } : {}), ...(wade ? { wade } : {}), ...(sea ? { sea } : {}), ...(sea0 ? { mud: true } : {}), vehicles };
 }
 /** knee, waist and chest deep, metres */
 const DEEP: [number, number][] = [[0.5, 0.15], [1, 0.42], [2, 0.5], [3, 0.95]];

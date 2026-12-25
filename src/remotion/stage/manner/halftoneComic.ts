@@ -38,7 +38,7 @@ export const signs: Signs = {
   idle: [{ n: [-42, 46], f: [-6, 14], lean: 7, head: -8 }, { n: [30, 100], f: [28, 98], lean: -6, turn: 30 }, { F: [0.4, 0.3, 0.76], n: [-42, 46], lean: 10, head: -9 }, { n: [-8, 58], f: [-6, 52], lean: 10, head: 6, dip: 1.4 }, { n: [-42, 46], f: [44, -34], lean: -8, turn: -34, head: -6 }],
   draw: { N: [0.6, -0.2, -0.66], F: [0.44, -0.3, -0.2], lean: -12, head: 7, dip: 2.4 },
   shift: [{ lean: 10, head: -8, turn: 20 }, { lean: -10, head: 4, turn: -34 }],
-  big: { startled: { lean: -21, head: 6, armN: [20, 30], armF: [60, 80], N: [0.84, -0.36, -0.3], F: [0.42, 0.2, 0.88], legN: [22, 4], legF: [-26, -4], hip: -30 }, laugh: { lean: -20, head: -20, armN: [-42, 46], armF: [44, -34] }, fallen: { armN: [212, 240], armF: [20, 14], legN: [-150, -40], legF: [-138, -140] }, slip: { lean: -24, head: 12, armN: [20, 30], armF: [60, 80], N: [0.96, 0.2, -0.2], F: [0.6, 0.66, 0.4], hip: -20 } },
+  big: { startled: { lean: -21, head: 6, armN: [20, 30], armF: [60, 80], N: [0.84, -0.36, -0.3], F: [0.42, 0.2, 0.88], legN: [22, 4], legF: [-26, -4], hip: -30 }, laugh: { lean: -13, head: -13, armN: [24, 104], armF: [44, -34], on: { n: "belly" } }, fallen: { armN: [212, 240], armF: [20, 14], legN: [-150, -40], legF: [-138, -140] }, slip: { lean: -24, head: 12, armN: [20, 30], armF: [60, 80], N: [0.96, 0.2, -0.2], F: [0.6, 0.66, 0.4], hip: -20 } },
   shake: { dip: 0, lean: 1.5, head: 2, len: 8 },
   seat: { lean: 6, head: -8, turn: -12, roll: -2, n: -20, f: 18 },
   stride: { n: [10, 56], f: [-10, 56], head: -8, rock: 4 },

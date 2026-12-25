@@ -81,7 +81,8 @@ export const PlaceLayer: React.FC<PlaceLayerProps> = ({ plan: plan0, weather, fr
   if (!plan || !Array.isArray(plan.layers)) return null;
   const art = artStyle(style ?? "plain");
   const id = `${uid}p`;
-  const L0 = placeLight(plan, hour, weatherK);
+  // (a style with its own hand keeps its drawings while the light stands still: in small steps, so that a slow evening has the same ones whichever frame was drawn first)
+  const even = (v: number | undefined, n: number) => (art.place && v !== undefined ? Math.round(v * n) / n : v), L0 = placeLight(plan, even(hour, 20), even(weatherK, 50));
   const Lr = roomLight(plan, L0);
   const flat = !art.place;
   const px = Number.isFinite(pan?.x) ? pan!.x : 0, py = Number.isFinite(pan?.y) ? pan!.y : 0;

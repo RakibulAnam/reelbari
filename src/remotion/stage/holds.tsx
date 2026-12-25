@@ -11,7 +11,7 @@ import { fromMetres } from "./room";
  */
 type Pt = { x: number; y: number; k: number };
 export type HoldProps = { now: WorldFull; to: (p: P3) => { x: number; y: number; z: number; k: number }; pen?: Paint; dark: boolean; uid: string; /** what is on set already under that name */ has?: (word: string) => boolean };
-const MAT: Record<string, string> = { rock: "#8f8a82", brick: "#a8624a", concrete: "#aeb0ae", ladder: "#b08a55", bark: "#7a5a3c", wood: "#a87c4f", metal: "#7f8a96", ice: "#bfe0ee", snow: "#eaf2f7", sand: "#d9b878", grass: "#7ba05b", earth: "#8b6a4a", rope: "#c9a873", tiles: "#b5a99a", glass: "#a9c9d6", plaster: "#d9cdb8", cloth: "#4a5f9a" };
+const MAT: Record<string, string> = { rock: "#8f8a82", brick: "#a8624a", concrete: "#aeb0ae", ladder: "#b08a55", bark: "#7a5a3c", bar: "#7f8a96", wood: "#a87c4f", metal: "#7f8a96", ice: "#bfe0ee", snow: "#eaf2f7", sand: "#d9b878", grass: "#7ba05b", earth: "#8b6a4a", rope: "#c9a873", tiles: "#b5a99a", glass: "#a9c9d6", plaster: "#d9cdb8", cloth: "#4a5f9a" };
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /** darker below 0, lighter above */
 const tone = (h: string, by: number) => `#${hex(h).map((v) => Math.round(by < 0 ? v * (1 + by) : v + (255 - v) * by).toString(16).padStart(2, "0")).join("")}`;
@@ -36,6 +36,12 @@ export function holdsOf(p: HoldProps): React.ReactNode | null {
     const id = s.id, sec = p.now.sec, c = MAT[s.mat] ?? MAT.rock, a = s.from ?? [0, 0], b = s.to ?? [a[0] + (s.kind === "wall" ? 0 : 6), a[1] + (s.kind === "wall" ? 6 : 0)], lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]);
     const upright = s.kind === "wall" || (s.kind === "rope" && Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1]) * 0.35);
     if (s.mat === "dam" || s.mat === "hill") return; // (styles/matter.tsx)
+    // a step ladder stands by itself: two flights of rungs that lean on each other (its climbing side is the surface)
+    if (s.kind === "wall" && s.mat === "ladder" && Math.abs(b[0] - a[0]) > 0.15) { const top = b[0], foot = a[0], far = 2 * top - foot; for (const z of [-0.26, 0.26]) bar(`${id}g${z}`, [[top + 0.05, hi - 0.06, z * 0.8], [far, lo, z]], 0.06, tone(c, -0.35)); bar(`${id}h`, [[foot + (top - foot) * 0.42, hi * 0.42, 0.2], [far - (far - top) * 0.42, hi * 0.42, 0.2]], 0.03, tone(c, -0.35)); for (let i = 1; i <= 6; i++) { const u = i / 7, x = foot + (top - foot) * u, y = lo + (hi - lo) * u; face(`${id}s${i}`, [[x - 0.03, y, -0.24], [x + 0.13, y, -0.24], [x + 0.13, y, 0.26], [x - 0.03, y, 0.26]], tone(c, 0.2)); bar(`${id}n${i}`, [[x - 0.03, y, 0.26], [x + 0.13, y, 0.26]], 0.04, tone(c, -0.12)); } for (const z of [-0.26, 0.26]) bar(`${id}r${z}`, [[foot, lo, z], [top, hi, z * 0.8]], 0.075, z < 0 ? tone(c, -0.2) : c); face(`${id}p`, [[top - 0.1, hi, -0.24], [top + 0.16, hi, -0.24], [top + 0.16, hi, 0.26], [top - 0.1, hi, 0.26]], tone(c, 0.25)); bar(`${id}q`, [[top - 0.1, hi - 0.02, 0.26], [top + 0.16, hi - 0.02, 0.26]], 0.07, c); return; }
+    // the limb of a tree somebody hangs from: thick where it leaves the trunk, twigs and leaves at its end
+    // (a bar to hang from: straight, on two stays that go up out of the picture)
+    if (s.kind === "flat" && s.mat === "bar") { const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]); for (const x of [x0 + 0.1, x1 - 0.1]) bar(`${id}s${f1(x)}`, [[x, lo, 0], [x, lo + 4, 0]], 0.05, tone(c, -0.25)); bar(`${id}b`, [[x0, lo - 0.04, 0], [x1, lo - 0.04, 0]], 0.09, c); return; }
+    if (s.kind === "flat" && s.mat === "bark") { const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), left = (x0 + x1) / 2 < 0, [r0, r1] = left ? [x1, x0] : [x0, x1], e = Math.sign(r0 - r1); face(`${id}l`, [[r0 + e * 1.6, lo - 0.95, -0.1], [r0 + e * 0.5, lo - 0.42, -0.1], [r0, lo - 0.2, 0], [(r0 + r1) / 2, lo - 0.13, 0], [r1, lo - 0.06, 0], [r1, lo, 0], [(r0 + r1) / 2, lo, 0], [r0, lo + 0.02, 0], [r0 + e * 0.5, lo - 0.14, -0.1], [r0 + e * 1.6, lo - 0.6, -0.1]], c); for (let i = 0; i < 6; i++) { const q = raw(r1 + e * (i * 0.16 - 0.2), lo + 0.12 + 0.16 * r(i, 3), 0.05); if (q.z > near) out.push(<circle key={`${id}c${i}`} cx={f1(q.x)} cy={f1(q.y)} r={f1(q.k * 3.14 * (0.17 + 0.09 * r(i, 6)))} fill={tone("#5d8f4e", i % 2 ? -0.1 : 0.1)} />); } return; }
     if (s.kind === "wall") {
       const d = s.dir ?? 1, at = (y: number) => a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1] || 1), thin = s.mat === "ladder" ? 0.09 : s.mat === "bark" ? 0.46 : 9, back = s.mat === "ladder" ? 0.34 : 0;
       if (back) { const w = MAT.plaster; face(`${id}w`, [[at(lo) + d * back, lo, 1.1], [at(hi) + d * back, hi - 0.5, 1.1], [at(hi) + d * 9, hi - 0.5, 1.1], [at(lo) + d * 9, lo, 1.1]], w); face(`${id}v`, [[at(lo) + d * back, lo, 1.1], [at(hi) + d * back, hi - 0.5, 1.1], [at(hi) + d * back, hi - 0.5, -5], [at(lo) + d * back, lo, -5]], tone(w, -0.16)); }
@@ -55,6 +61,8 @@ export function holdsOf(p: HoldProps): React.ReactNode | null {
       if (!upright) for (const [x, y] of [a, b]) bar(`${id}p${x}`, [[x, Math.min(0, y - 1), 0], [x, y + 0.12, 0]], 0.13, MAT.wood);
       bar(`${id}r`, q, 0.045, tone(c, -0.3)); bar(`${id}i`, q, 0.024, tone(c, 0.2)); return;
     }
+    // the water of a pond or a river behind the people on foot (compiled from the story, stage/moves.ts)
+    if (s.kind === "flat" && s.mat === "water") { const w = "#5fa8c9", e = (i: number) => 0.12 * Math.sin(i * 1.7) ; const front: P3[] = Array.from({ length: 13 }, (_, i) => [-6 + i, 0.02, -1.45 + e(i)] as P3), rear: P3[] = Array.from({ length: 13 }, (_, i) => [6 - i, 0.02, -4.6 + e(i + 3) * 0.6] as P3); face(`${id}w`, [...front, ...rear], w); bar(`${id}e`, front, 0.05, tone(w, 0.45)); for (let i = 0; i < 9; i++) { const x = -3.2 + r(i, 3) * 6.4 + 0.12 * Math.sin(sec * 1.3 + i), z = -4.2 + 2.4 * r(i, 5), l = 0.25 + 0.4 * r(i, 7); bar(`${id}r${i}`, [[x, 0.03, z], [x + l, 0.03, z]], 0.028, tone(w, 0.4)); } return; }
     if (s.kind === "flat") {
       // the floor of the set is the set's own; only what ends in the air is drawn here
       if (id === "ground" || !s.from || a[1] < 0.6) return; const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), wall = tone(c, 0.2);

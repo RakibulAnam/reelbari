@@ -31,12 +31,12 @@ const LENS = /^(?:halftoneComic|lightShadow)$/;
 export const lensRide = (t: SceneTimeline, pl: Play, tr: Travel | null | undefined): tr is Travel => !!tr && LENS.test(t.template) && tr.carrier !== "feet" && tr.view !== "window" && pl.shot.cam.some((k) => k.lens);
 
 /** Somebody of this shot in a seat now: the same body, placed and posed by the machine. */
-function seated(t: SceneTimeline, pl: Play, a0: ActorNow, n: MachineNow, seat: string, clock: number, i: number, since = 9, off: readonly [number, number] = [0, 0], was: End2 | null = null): { a: ActorNow; on: Aboard } | null {
+function seated(t: SceneTimeline, pl: Play, a0: ActorNow, n: MachineNow, seat: string, clock: number, i: number, since = 9, off: readonly [number, number] = [0, 0], was: End2 | null = null, upright = false): { a: ActorNow; on: Aboard } | null {
   // (the drawn ride had scaled its riders to its own seats: here they are as tall as they are)
   const r = recipeFor(t, a0.who); if (!r || a0.thingPx) return null; const b = bodyOf(r), d0 = standDepth(pl, a0), ride = !!a0.ride || a0.layer === "ride", h = (a0 as ActorNow & Placed).carried?.h ?? Math.max(0.6, Math.min(2.4, (b.H * (ride ? GROWNUP * 30 : unitPx(a0, b) * d0)) / F / METRE));
-  const q = riderOn(n, seat, h, { seed: i, talking: pl.speaker?.who === a0.who && !!pl.talking }); if (!q) return null; const way = since < OUT ? was ?? { hips: hipsOf(pl, a0, b, h, off), free: null } : null, on = { who: a0.who, machine: n.m.id, seat, at: q.at };
+  const q = riderOn(n, seat, h, { seed: i, talking: pl.speaker?.who === a0.who && !!pl.talking }); if (!q) return null; /* (whoever stands up in a boat stands on its floor, a shin and a thigh higher than they sit) */ if (upright && q.by === "seat") { q.at = [q.at[0], q.at[1] + 0.3 * h, q.at[2]]; q.free = { ...STANDS, pitch: 0, roll: 0, head: 0, yaw: q.yaw } as Carried; } const way = since < OUT ? was ?? { hips: hipsOf(pl, a0, b, h, off), free: null } : null, on = { who: a0.who, machine: n.m.id, seat, at: q.at };
   const now = way && since < wayTime(way.hips, q.at) && q.by === "seat" ? between(way, { hips: q.at, free: q.free }, since / wayTime(way.hips, q.at), h, n.m.goes?.on === "water" ? "in" : null) : null;
-  return { a: set(a0, r, b, now?.hips ?? q.at, now?.free ?? q.free, now ? "change" : q.by, q.yaw, h, off, clock), on };
+  return { a: set(a0, r, b, now?.hips ?? q.at, now?.free ?? q.free, now ? "change" : upright ? "feet" : q.by, q.yaw, h, off, clock, `${n.m.id}.${seat}`), on };
 }
 type End2 = { hips: P3; free: Carried | null };
 /** the middle of somebody's hips in metres as this picture shows them, carried or on the floor of the stage */
@@ -57,10 +57,10 @@ function between(a: End2, b: End2, u: number, h: number, over: "in" | "out" | nu
   const { reach, ...rest } = u > 0.8 ? B : A; return { hips: [a.hips[0] + (b.hips[0] - a.hips[0]) * k, y, a.hips[2] + (b.hips[2] - a.hips[2]) * k], free: { ...rest, pitch: one(A.pitch, B.pitch) + (over ? 14 * m : 0), roll: one(A.roll, B.roll), yaw: one(A.yaw, B.yaw), head: one(A.head, B.head), armN: two("armN"), armF: two("armF"), legN: two("legN"), legF: two("legF"), ...(reach && u > 0.8 ? { reach } : {}) } };
 }
 /** the same body carried by the world at P, metres */
-function set(a0: ActorNow, r: NonNullable<ReturnType<typeof recipeFor>>, b: ReturnType<typeof bodyOf>, P: P3, free: Carried, by: string, yaw: number, h: number, off: readonly [number, number], clock: number): ActorNow {
+function set(a0: ActorNow, r: NonNullable<ReturnType<typeof recipeFor>>, b: ReturnType<typeof bodyOf>, P: P3, free: Carried, by: string, yaw: number, h: number, off: readonly [number, number], clock: number, on?: string): ActorNow {
   // a body on the floor of the stage is so many px at its row; this one is as big as it is, at its own distance
   const to = toStage(fromMetres([P[0] - off[0], P[1] - off[1], P[2]])), scale = (a0.scale * ((h * METRE * F) / to.d)) / Math.max(1e-6, b.H * unitPx(a0, b)), side = Math.sin((yaw * Math.PI) / 180), face = (side > 0.12 ? 1 : side < -0.12 ? -1 : a0.face) as 1 | -1;
-  const a = { ...a0, x: to.x, y: to.y, scale, face, layer: "floor", spot: "center", from: null, moveT: 1, walking: false, clip: undefined, lift: undefined, ride: undefined, pose: { ...a0.pose, lean: 0, hip: POSES.stand.hip }, carried: { at: P, free, s: { by }, h } } as unknown as Carries;
+  const a = { ...a0, x: to.x, y: to.y, scale, face, layer: "floor", spot: "center", from: null, moveT: 1, walking: false, clip: undefined, lift: undefined, ride: undefined, pose: { ...a0.pose, lean: 0, hip: POSES.stand.hip }, carried: { at: P, free, s: { by, ...(on ? { on } : {}) }, h } } as unknown as Carries;
   try { a.at = spotsCarried(a, r, clock); } catch { /* as it stood */ } return a;
 }
 
@@ -91,7 +91,7 @@ export function boarded(t: SceneTimeline, pl0: Play, p20: Phase2, sec: number, d
       const b = bodyOf(r), h0 = (p.a as ActorNow & Placed).carried!.h, h1 = (b.H * unitPx(g, b) * standDepth(there, g)) / F / METRE, to = hipsOf(there, g, b, h1, off), long = wayTime(p.end.hips, to), h = h0 + (h1 - h0) * smooth(0.1, 1, since / long); /* (as tall at the end as they stand there) */ if (Math.hypot(to[0] - p.end.hips[0], to[1] - p.end.hips[1]) < 0.25) return a; if (since >= long) return { ...g, pose: a.pose, face: a.face, life: a.life, at: a.at, act: a.act, held: a.held, mood: a.mood };
       const from = ms.find((q) => q.m.id === p.aboard!.machine), now = between(p.end, { hips: to, free: { ...STANDS, pitch: 0, roll: 0, head: 0, yaw: g.face * 45 } as Carried }, since / long, h, from?.m.goes?.on === "water" ? "out" : null); return set(a, r, b, now.hips, now.free, "change", now.free.yaw, h, off, clock);
     }
-    const q = seated(t, pl, a, n.n, n.seat, clock, i++, since, off, since < OUT ? prev()?.end ?? null : null); if (!q) return a; taken.push(`${q.on.machine}.${q.on.seat}`); aboard.push(q.on); return q.a;
+    const q = seated(t, pl, a, n.n, n.seat, clock, i++, since, off, since < OUT ? prev()?.end ?? null : null, s!.by === "feet" && n.n.m.goes?.on === "water"); if (!q) return a; taken.push(`${q.on.machine}.${q.on.seat}`); aboard.push(q.on); return q.a;
   });
   return { pl: again({ ...pl, actors, machines: ms, aboard, off } as Machined), p2: p20 };
 }

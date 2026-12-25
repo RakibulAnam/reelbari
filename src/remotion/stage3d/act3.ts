@@ -18,7 +18,7 @@ function meets(me: ActorNow, who: ActorNow, part: string, held = 0): { x: number
   const l = me.x + s * a.half, r = who.x - s * b.half, lap = (r - l) * s < 0 ? 0 : 0.5; return { x: l + (r - l) * lap, y: Math.max(me.y + a.belly.y, who.y + b.belly.y) - 34 };
 }
 /** the actor as the body sits on its spot: somebody carried is put up to the seat the bind gave them */
-export const drawnAt = (a: ActorNow, bound: number, on: boolean): ActorNow => raised(a, on && bound > 0.5 && !a.ride);
+export const drawnAt = (a: ActorNow, bound: number, on: boolean): ActorNow => { const r = raised(a, on && bound > 0.5 && !a.ride); return r === a || a.lift ? r : { ...r, lift: { dx: 0, dy: a.y - r.y } as ActorNow["lift"] }; };
 /**
  * What the stage says about somebody now (stage/perform.ts has acted it already), as an acting for their body: a hand at
  * work goes to what it works on, and hands a bind or a ride holds keep still.
@@ -43,7 +43,8 @@ export function actingFor3(a: ActorNow, body: Body, px: number, o: { talk: numbe
     // a voice message, a microphone: before the chin, not over the face
     if (part === "mouth" && who === o.self && who.at && /phone|mobile|\bmic/i.test(String(a.held ?? ""))) { to.x = who.x + who.at.head.x + who.face * who.at.r * 1.15; to.y = who.y + who.at.head.y + who.at.r * 1.75; }
     if (part === "wave" && who === o.self && who.at) { const r = who.at.r, s = o.held ? who.face : -who.face, up = 1 - (T.k ?? 1); /* on its way up it swings out to the side, not past the eyes */ to.x = who.x + who.at.head.x + s * r * (2 + 2.4 * up); to.y = who.y + who.at.head.y - r * (0.5 - 2.6 * up); }
-    if (part === "wave" && who) to.x += Math.sin(t / 3.1) * 34 * (T.kind === "wipe" ? 1 : 0); reach.push({ by: T.part === "grasper2" && !(id === "self" && !o.held && /^(?:front|chest|belly)$/.test(part ?? "")) ? 1 : 0, at: to, k: T.k ?? 1 }); if (T.part === "graspers") reach.push({ by: 1, at: { x: to.x + a.face * 16, y: to.y + 10 }, k: T.k ?? 1 });
+    const to2 = { x: to.x + a.face * 16 + (T.off2?.x ?? 0), y: to.y + 10 + (T.off2?.y ?? 0) }; if (T.off && !(part === "hand" && who !== o.self)) { to.x += T.off.x; to.y += T.off.y; }
+    if (part === "wave" && who) to.x += Math.sin(t / 3.1) * 34 * (T.kind === "wipe" && !T.off ? 1 : 0); reach.push({ by: T.part === "grasper2" && !(id === "self" && !o.held && /^(?:front|chest|belly)$/.test(part ?? "")) ? 1 : 0, at: to, k: T.k ?? 1 }); if (T.part === "graspers") reach.push({ by: 1, at: to2, k: T.k ?? 1 });
   }
   if (o.far || over) for (const r of reach) r.by = 1;
   const out = actingFor({ recipe: o.recipe, a: { ...a, pose: p }, talk: o.talk, blink: o.blink, sec: o.sec, floorPx: o.floorPx, reach, held: o.held ? { node: null, size: o.held } : null }, body, px);
