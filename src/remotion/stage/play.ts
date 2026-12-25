@@ -56,6 +56,7 @@ function layoutOf(plan: SetPlan, things: Map<string, Thing>, builds: SceneTimeli
 }
 
 // ───────────── actors ─────────────
+const OVER: Pose = { lean: 14, head: -6, armN: [84, 112], armF: [-62, -34], legN: [72, 34], legF: [-46, -74], hip: POSES.stand.hip };
 export type ActorNow = { who: string; x: number; y: number; scale: number; layer: string; clip?: Spot["clip"]; thingPx?: number; face: 1 | -1; pose: Pose; mood: Mood; held: Held | string; emote: string | null; emoteAge: number; look: [number, number]; spot: string; from: string | null; moveT: number; walking: boolean;
   /** going up with a piece that takes off, or flying up by themselves: already added to x and y */
   lift?: Lift & { piece?: string; /** a jump on the spot: they still have their place on the floor */ hop?: true };
@@ -66,6 +67,7 @@ export type ActorNow = { who: string; x: number; y: number; scale: number; layer
   /** Phase 3: the composed body this actor is drawn as (character/body), present only when the character carries one */
   fig?: Figure;
   /** Phase 3: while a composed body walks, its gait, the stage px it covers per frame and where it is in the cycle */
+  /** ground that went by under them while the picture went along, px */ gone?: number;
   stride?: { gait: Gait; vx: number; phase: number };
   /** worn things drawn on their own by now (worn.ts): a wig back on, somebody else's helmet, a ring put on */
   worn?: WornNow[];
@@ -126,7 +128,7 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     if (!move) return null;
     const t0 = move.f1 > move.f0 ? clamp((f - move.f0) / (move.f1 - move.f0)) : 1, t = move.walk ? paced(t0, move.f1 - move.f0) : t0;
     // a leap goes over in an arc after a small crouch; a climb (or a pull up) goes up first and over at the end
-    if (move.by === "leap") { const u = clamp((t - 0.2) / 0.7), hi = Math.max(0, Math.max(120, 60 + (move.from.y - move.to.y) * 0.25)); return { x: mix(move.from.x, move.to.x, u), y: mix(move.from.y, move.to.y, u) - 4 * u * (1 - u) * hi, scale: mix(move.from.scale, move.to.scale, u), t }; }
+    if (move.by === "leap") { const u = clamp((t - 0.2) / 0.7), hi = Math.max(120, 60 + (move.from.y - move.to.y) * 0.25, /* (the wider, the higher) */ Math.min(230, Math.abs(move.to.x - move.from.x) * 0.48)); return { x: mix(move.from.x, move.to.x, u), y: mix(move.from.y, move.to.y, u) - 4 * u * (1 - u) * hi, scale: mix(move.from.scale, move.to.scale, u), t }; }
     // off a ride or up onto it: down beside the seat first (up: along the ground to it), never over whoever is at the bars
     if (move.by === "climb" && /:on\./.test(`${spot}${fromSpot ?? ""}`)) { const down = move.to.y > move.from.y, v = down ? t : 1 - t, y = easeInOut(clamp(v / 0.5)), x = easeInOut(clamp((v - 0.42) / 0.58)), k = down ? y : 1 - y, kx = down ? x : 1 - x; return { x: mix(move.from.x, move.to.x, kx), y: mix(move.from.y, move.to.y, k), scale: mix(move.from.scale, move.to.scale, k), t }; }
     if (move.by === "climb" || move.by === "pulled") { const down = move.to.y > move.from.y, v = down ? 1 - t : t, a = move.by === "pulled" ? easeInOut(v) : clamp(v + Math.sin(v * Math.PI * 6) * 0.03), up = easeInOut(clamp(a / 0.85)), over = easeInOut(clamp((a - 0.35) / 0.65)); const k = down ? 1 - up : up, kx = down ? 1 - over : over; return { x: mix(move.from.x, move.to.x, kx), y: mix(move.from.y, move.to.y, k), scale: mix(move.from.scale, move.to.scale, k), t }; }
@@ -196,7 +198,7 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     const out = clamp((g - move.f1 + 8) / 8), home = blendPose(pose, walkPose(0), out * out * (3 - 2 * out)); if (out > 0) pose = { ...pose, armN: home.armN, armF: home.armF };
   } else if (!arrived && (move.by === "climb" || move.by === "leap" || move.by === "pulled")) {
     const base = POSES[prevPose] ?? POSES.stand, end = POSES[poseName] ?? POSES.stand;
-    const offRide = move.by === "climb" && /:on\./.test(`${spot}${fromSpot ?? ""}`), body = offRide ? (() => { const v = move.to.y > move.from.y ? p.t : 1 - p.t, s = Math.sin(clamp((v - 0.42) / 0.58) * Math.PI * 4) * clamp((1 - v) * 6) * clamp((v - 0.42) * 8), S0 = POSES.stand, /* (the legs straighten as the feet go down, told.ts, and no sooner: nobody stands up on the saddle) */ up = easeInOut(clamp(v / 0.5)) ** 2; return { ...blendPose(POSES.sit, S0, up), armN: [mix(30, S0.armN[0], clamp((v - 0.4) * 3)) - 14 * s, mix(60, S0.armN[1], clamp((v - 0.4) * 3)) - 14 * s] as [number, number], legN: [mix(88, 22 * s, up), Math.max(-30, -22 * Math.max(0, -s))] as [number, number], legF: [mix(84, -22 * s, up), -22 * Math.max(0, s)] as [number, number] }; })() : move.by === "climb" ? climbPose((g - move.f0) / 8) : move.by === "pulled" ? { ...climbPose((g - move.f0) / 10), armN: [18, 30] as [number, number], armF: [128, 134] as [number, number] } : p.t < 0.2 ? blendPose(base, POSES.crouch, p.t / 0.2) : JUMP_UP;
+    const offRide = move.by === "climb" && /:on\./.test(`${spot}${fromSpot ?? ""}`), body = offRide ? (() => { const v = move.to.y > move.from.y ? p.t : 1 - p.t, s = Math.sin(clamp((v - 0.42) / 0.58) * Math.PI * 4) * clamp((1 - v) * 6) * clamp((v - 0.42) * 8), S0 = POSES.stand, /* (the legs straighten as the feet go down, told.ts, and no sooner: nobody stands up on the saddle) */ up = easeInOut(clamp(v / 0.5)) ** 2; return { ...blendPose(POSES.sit, S0, up), armN: [mix(30, S0.armN[0], clamp((v - 0.4) * 3)) - 14 * s, mix(60, S0.armN[1], clamp((v - 0.4) * 3)) - 14 * s] as [number, number], legN: [mix(88, 22 * s, up), Math.max(-30, -22 * Math.max(0, -s))] as [number, number], legF: [mix(84, -22 * s, up), -22 * Math.max(0, s)] as [number, number] }; })() : move.by === "climb" ? climbPose((g - move.f0) / 8) : move.by === "pulled" ? { ...climbPose((g - move.f0) / 10), armN: [18, 30] as [number, number], armF: [128, 134] as [number, number] } : p.t < 0.2 ? blendPose(base, POSES.crouch, p.t / 0.2) : /* over a gap: one leg far before, the other far behind */ Math.abs(move.to.x - move.from.x) > 260 ? blendPose(POSES.crouch, OVER, clamp((p.t - 0.2) / 0.12)) : JUMP_UP;
     pose = blendPose(blendPose(base, body, clamp((g - move.f0) / 5)), end, clamp((p.t - 0.84) / 0.16));
     // hands reach for the next hold on the way: the hip rides a little higher than a standing one on a seat
   } else {
