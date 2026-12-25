@@ -273,11 +273,11 @@ function rugOf(cam: Lens, p: Placed, s: LensSet): React.ReactNode {
 // ───────────── the near layer ─────────────
 /** One dark flat shape at an edge, near the lens: somebody's shoulder, a door, a crowd's heads, leaves. What is not there is left out. */
 function nearOf(s: LensSet): React.ReactNode {
-  const n = s.lf.near; if (!n) return null; const ink = s.dark ? "#07060f" : "#17121f", rim = s.dark ? "#2a2740" : "#3a3148", flip = n.edge === "r" ? `translate(${W} 0) scale(-1 1)` : undefined, face = s.lf.faces[0], sway = Math.sin(s.frame / 38) * 5;
+  const n = s.lf.near; if (!n) return null; const own = s.style.near?.(s.dark), ink = own?.ink ?? (s.dark ? "#07060f" : "#17121f"), rim = own?.rim ?? (s.dark ? "#2a2740" : "#3a3148"), flip = n.edge === "r" ? `translate(${W} 0) scale(-1 1)` : undefined, face = s.lf.faces[0], sway = Math.sin(s.frame / 38) * 5;
   if (n.kind === "shoulder") {
     // the body itself, from behind and dark: a back of the head and a shoulder, a quarter of the width
-    if (!s.shoulder) return null; const y = clamp((face?.y ?? 800) + 90, 620, 1040), r = 128, own = (c: string) => mixTo(c, ink, s.dark ? 0.86 : 0.76);
-    return <g transform={flip}><g transform={`translate(${f1(66 + sway)} ${f1(y)}) scale(${r})`}>{s.shoulder.d.map((q, i) => <path key={i} d={q.d} fill={q.c ? own(q.c) : ink} stroke={q.c ? undefined : ink} strokeWidth={9 / r} strokeLinejoin="round" />)}</g></g>;
+    if (!s.shoulder) return null; const y = clamp((face?.y ?? 800) + 90, 620, 1040), r = 128, lit = (c: string) => mixTo(c, ink, s.dark ? 0.86 : 0.76);
+    return <g transform={flip}><g transform={`translate(${f1(66 + sway)} ${f1(y)}) scale(${r})`}>{s.shoulder.d.map((q, i) => <path key={i} d={q.d} fill={q.c ? lit(q.c) : ink} stroke={q.c ? undefined : ink} strokeWidth={9 / r} strokeLinejoin="round" />)}</g></g>;
   }
   if (n.kind === "door") return <g transform={flip}><rect x={-20} y={-20} width={166} height={H + 40} fill={ink} /><rect x={134} y={-20} width={16} height={H + 40} fill={rim} /></g>;
   if (n.kind === "leaves") return <g transform={flip}>{Array.from({ length: 9 }, (_, i) => { const y = -60 + i * 118, l = 170 + 90 * seeded(i, 4), a = 24 + 34 * seeded(i, 5) + sway * 0.5; return <path key={i} transform={`translate(-30 ${y}) rotate(${f1(a)})`} d={`M0 0C${f1(l * 0.3)} -58 ${f1(l * 0.8)} -44 ${f1(l)} 0C${f1(l * 0.8)} 40 ${f1(l * 0.3)} 46 0 0Z`} fill={i % 3 ? ink : rim} />; })}</g>;

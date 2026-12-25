@@ -125,6 +125,8 @@ export type ArtStyle = {
   fullRate?: "lamp" | "drum" | "cloth" | "panels" | "pen" | "camera";
   /** how a figure is turned and seen, when not simply through the camera (kantha: head 90, trunk 20, legs 80) */
   turn?: (yaw: number, what: { act?: string; ride: boolean }) => { head: number; trunk: number; legs: number };
+  /** the colours of what stands dark and close before the lens: leaves, a door post, heads (lens2d nearOf) */
+  near?: (dark: boolean) => { ink: string; rim: string };
   /** draws a join declared in transitions/styles/<id>.ts: k 0..1 of its half, `held` the other picture, standing still */
   join?: (p: { id: JoinId; half: "out" | "in"; k: number; held?: React.ReactNode; dir: 1 | -1; uid: string }) => React.ReactNode | null;
 };
