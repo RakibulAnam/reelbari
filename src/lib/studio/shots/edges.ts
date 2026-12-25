@@ -59,16 +59,16 @@ export function others(v: CamView, seen: Pictured, bad: readonly BadCut[], may: 
   return out.sort((a, b) => a.cost - b.cost);
 }
 /** does the other picture still show what this one shows: whoever it is about, their faces, large enough; nobody new left out */
-export function holds(a: Pictured, b: Pictured, v: CamView, keep: readonly string[], drop: readonly string[]): boolean {
-  // (who is left out for the edge's sake stood at the edge: nobody whose place is in the picture is taken out of it)
-  if (b.gone.some((g) => !a.gone.some((x) => x.who === g.who) && (g.mid || !drop.includes(g.who)))) return false;
+export function holds(a: Pictured, b: Pictured, v: CamView, keep: readonly string[], drop: readonly string[], told = false): boolean {
+  // (who is left out for the edge's sake stood at the edge: a seat is never emptied, and where the story says who is there (`told`) nobody whose place is in the picture is taken out of it)
+  if (b.gone.some((g) => !a.gone.some((x) => x.who === g.who) && (g.seat || told && g.mid || !drop.includes(g.who)))) return false;
   return [...new Set([...v.frame, ...keep])].every((w) => { const p = a.bodies.find((x) => x.who === w), q = b.bodies.find((x) => x.who === w); if (!p) return true; if (!q) return false; /* (half a face at the edge showed nothing that could be lost: whole is better, however much smaller) */ if (!p.face && p.inside < 0.45 && q.face && q.inside > 0.7) return true; const first = w === v.frame[0] || keep.includes(w); /* (whoever only stands by may have somebody before them for a moment, and whoever is walking out may be further out) */ return (q.inside >= Math.min(0.72, p.inside - (p.inside < 0.7 ? 0.16 : 0.06)) || q.tall > p.tall * 1.1 && q.inside > 0.42) && (q.face || !p.face || !first) && q.head.r >= Math.min(42, p.head.r * 0.9) && q.head.r >= p.head.r * 0.46; });
 }
 /**
  * One shot's pictures, each mended where its first moment cuts badly. `look`: the picture of key k at a share of the shot (null: it cannot
  * be drawn here); `spend`: how many pictures may still be looked at; `keep`: who speaks or acts in that stretch
  */
-function mendEdges(cam: readonly CamKey[], sec: number, style: string, look: (cam: readonly CamKey[], k: number, at: number) => Pictured | null, keep: (from: number, to: number) => string[], may: May, budget: { left: number }, flat: boolean): { cam: CamKey[] } {
+function mendEdges(cam: readonly CamKey[], sec: number, style: string, look: (cam: readonly CamKey[], k: number, at: number) => Pictured | null, keep: (from: number, to: number) => string[], may: May, budget: { left: number }, flat: boolean, told: boolean): { cam: CamKey[] } {
   const out = [...cam], e = windowOf(style);
   out.forEach((key, k) => {
     const v = key.lens; if (!v || v.skip || !v.frame?.length || budget.left <= 0) return; const next = out.slice(k + 1).find((x) => !x.lens?.skip)?.t ?? 1, start = Math.min(next, key.t + 0.12 / sec), later = [Math.min(key.t + (next - key.t) * 0.5, key.t + 0.5 / sec), next - Math.min((next - key.t) * 0.1, 0.1 / sec)];
@@ -78,8 +78,8 @@ function mendEdges(cam: readonly CamKey[], sec: number, style: string, look: (ca
     const bad0 = both(first0, soon0, v); if (!bad0.length) return; const at0 = cutsIn(first0, v, e), p0: Pictured = { ...first0, bodies: first0.bodies.map((b) => (bad0.some((q) => q.who === b.who) && !at0.some((q) => q.who === b.who) ? soon0?.bodies.find((q) => q.who === b.who) ?? b : b)).concat(/* (whoever only comes into it by then) */ (soon0?.bodies ?? []).filter((b) => bad0.some((q) => q.who === b.who) && !first0.bodies.some((q) => q.who === b.who))) }; const first = heavy(bad0), who = keep(key.t, next), was = [soon0, look(out, k, later[1])], own = new Set(who); budget.left--;
     let best: { score: number; lens: CamView } = { score: first, lens: v }, n = 0; const same = new Set<string>();
     for (const t of others(v, p0, bad0, { go: (w) => may.go(w) && !own.has(w), move: (w, up) => Math.min(may.move(w, up), own.has(w) ? 0.75 : 9) }, flat)) {
-      if (t.cost * 0.22 >= best.score || n++ > 60 || budget.left <= 0) break; const alt = out.map((x, j) => (j === k ? { ...x, lens: t.lens } : x)), p = look(alt, k, start); budget.left--; if (!p) continue; const print = p.bodies.map((q) => `${q.who}${q.head.x | 0}.${q.head.y | 0}.${q.head.r | 0}`).join(); if (same.has(print)) continue; same.add(print); const drop = t.lens.stage?.drop ?? []; if (heavy(cutsIn(p, t.lens, e)) + t.cost * 0.22 >= best.score - 0.05 || !holds(first0, p, v, who, drop)) continue;
-      const l = later.map((s) => look(alt, k, s)); budget.left -= 2; const score = heavy(both(p, l[0], t.lens)) + t.cost * 0.22; if (score >= best.score - 0.05) continue; if (l.some((q, j) => q && was[j] && !holds(was[j]!, q, v, who, drop))) continue; best = { score, lens: t.lens };
+      if (t.cost * 0.22 >= best.score || n++ > 60 || budget.left <= 0) break; const alt = out.map((x, j) => (j === k ? { ...x, lens: t.lens } : x)), p = look(alt, k, start); budget.left--; if (!p) continue; const print = p.bodies.map((q) => `${q.who}${q.head.x | 0}.${q.head.y | 0}.${q.head.r | 0}`).join(); if (same.has(print)) continue; same.add(print); const drop = t.lens.stage?.drop ?? []; if (heavy(cutsIn(p, t.lens, e)) + t.cost * 0.22 >= best.score - 0.05 || !holds(first0, p, v, who, drop, told)) continue;
+      const l = later.map((s) => look(alt, k, s)); budget.left -= 2; const score = heavy(both(p, l[0], t.lens)) + t.cost * 0.22; if (score >= best.score - 0.05) continue; if (l.some((q, j) => q && was[j] && !holds(was[j]!, q, v, who, drop, told))) continue; best = { score, lens: t.lens };
     }
     if (best.lens !== v) out[k] = { ...key, lens: best.lens, planned: { lens: v, of: markOf(best.lens) } } as Mended;
   });
@@ -88,7 +88,8 @@ function mendEdges(cam: readonly CamKey[], sec: number, style: string, look: (ca
 /** so many pictures may be looked at for the edges of one reel */
 const EDGES = 1600;
 /** All shots of a reel, in place. Done when it is planned, and once more when the voices have moved its cuts. `busy`: who does something in a stretch of a shot */
-export function mendReel(t: SceneTimeline, staging: Staging, facts: readonly Facts[], shots: readonly { cam: CamKey[] }[], busy: (f: Facts, from: number, to: number) => readonly string[]): void {
+export function mendReel(t: SceneTimeline, staging: Staging, facts: readonly Facts[], shots: readonly { cam: CamKey[] }[], busy: (f: Facts, from: number, to: number) => readonly string[], /** what the planner's own eye finds wrong in these pictures */ eye: (shots: readonly { cam: readonly CamKey[] }[]) => readonly { shot: number; key: number }[], /** the story's record says who is there */ told: boolean): void {
+  const old = shots.map((x) => ({ cam: x.cam }));
   const budget = { left: EDGES }, people = new Set((t.characters ?? []).map((c) => c.id)), flat = isFlat(projectionOf(t.template));
   shots.forEach((x, n) => {
     const f = facts[n]; if (!f || f.locked || !x.cam.some((k) => k.lens)) return; const sh = staging.shots[f.i] as { actors?: Record<string, { at?: string }[]>; binds?: { who?: string[]; on?: string }[] }, dur = Math.round(f.sec * (t.fps || 30));
@@ -96,6 +97,12 @@ export function mendReel(t: SceneTimeline, staging: Staging, facts: readonly Fac
     const seat = (w: string) => (sh.actors?.[w] ?? []).some((k) => !!k.at?.includes(".")), tied = (w: string) => !!f.aboard[w] || f.borne.includes(w) || (sh.binds ?? []).some((b) => b.on === w || b.who?.includes(w));
     const look = (cam: readonly CamKey[], k: number, at: number): Pictured | null => { try { return pictured(t, staging, f.i, cam, k, Math.max(0, Math.min(dur - 1, Math.round(at * dur))), people); } catch { return null; /* it cannot be drawn here (no body kit): the picture stays as it is */ } };
     // (it only makes a picture better: whatever goes wrong here, the plan stands)
-    try { x.cam = mendEdges(x.cam, f.sec, t.template, look, (a, z) => [...new Set([...(f.say ? [f.say] : []), ...busy(f, a, z)])].filter((w) => people.has(w)), { go: (w) => !tied(w) && !seat(w) && w !== f.say, move: (w, stands) => (tied(w) ? 0 : !seat(w) ? 9 : stands ? 0.75 : 0) }, budget, flat).cam; } catch (err) { console.warn(`[shots] the edges of scene ${f.i + 1} stay as they are: ${err instanceof Error ? err.message : err}`); }
+    try { x.cam = mendEdges(x.cam, f.sec, t.template, look, (a, z) => [...new Set([...(f.say ? [f.say] : []), ...busy(f, a, z)])].filter((w) => people.has(w)), { go: (w) => !tied(w) && !seat(w) && w !== f.say, move: (w, stands) => (tied(w) ? 0 : !seat(w) ? 9 : stands ? 0.75 : 0) }, budget, flat, told).cam; } catch (err) { console.warn(`[shots] the edges of scene ${f.i + 1} stay as they are: ${err instanceof Error ? err.message : err}`); }
   });
+  /** the mended picture, looked at once more: it cuts nobody and whoever it is about is in it */
+  const helped = (n: number, m: number): boolean => { const f = facts[n], cam = shots[n].cam, l = cam[m].lens!, next = cam.slice(m + 1).find((k) => !k.lens?.skip)?.t ?? 1, dur = Math.round(f.sec * (t.fps || 30)), e = windowOf(t.template); try { return [0.05, 0.5].every((u) => { const q = pictured(t, staging, f.i, cam, m, Math.max(0, Math.min(dur - 1, Math.round((cam[m].t + (next - cam[m].t) * u) * dur))), people); return !!q && !cutsIn(q, l, e).length && l.frame.every((w) => !people.has(w) || q.bodies.some((b) => b.who === w && b.inside > 0.4)); }); } catch { return false; } };
+  // a mend that the planner's eye likes less than the planned picture, and that did not help, is not taken: somebody was moved and is still in the way
+  // (not where the story says who is there: that eye is the rougher one, and there it would throw good mends away)
+  const count = (l: readonly { shot: number; key: number }[]) => { const m = new Map<string, number>(); for (const q of l) m.set(`${q.shot}.${q.key}`, (m.get(`${q.shot}.${q.key}`) ?? 0) + 1); return m; };
+  if (!told && shots.some((x, n) => x.cam.some((k, m) => k !== old[n].cam[m]))) { const a = count(eye(old)), b = count(eye(shots)); shots.forEach((x, n) => { if (x.cam.length === old[n].cam.length) x.cam = x.cam.map((k, m) => ((b.get(`${n}.${m}`) ?? 0) > (a.get(`${n}.${m}`) ?? 0) && !helped(n, m) ? old[n].cam[m] : k)); }); }
 }
