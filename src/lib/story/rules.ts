@@ -79,19 +79,12 @@ const LATER = rx("(?:the )?next (?:day|morning|week|month|year|night)|(?:days?|w
 export function weatherIn(text: string, names: readonly string[] = []): "rain" | "storm" | "snow" | "fog" | "wind" | undefined {
   const w = realWeather(text, names); if (w.over || !w.is || STOPS.test(N(text))) return undefined; const m = SKY[w.is] ? SKY[w.is]!.exec(N(text)) : null; return m && unreal(N(text), m[0]) ? undefined : w.is === "dust" || w.is === "leaves" ? "wind" : w.is;
 }
-const EVERY = rx("everyone|everybody|they all|all of them|the whole (?:family|class|bus|train|team|room|street|village|town|crowd|office|school|house|field|stadium)", "সবাই|সকলে|সবাইকে|(?:পুরা|পুরো|সারা) (?:বাস|মাঠ|অফিস|ক্লাস|ঘর|বাড়ি|পাড়া|দল|গ্রাম)"), BUT = rx("only|except|but", "শুধু|খালি|ছাড়া|কিন্তু"), MANY = rx("crowds?|people (?:run|ran|rush|scream|gather|push|cheer)\\w*|(?:hundreds|thousands|dozens) of (?:people|men|women)", "ভিড়|(?:শত শত|হাজার হাজার|হাজার|অনেক) (?:মানুষ|লোক)|মানুষ (?:ছুট|দৌড়|চিৎকার|জড়ো)");
+const EVERY = rx("everyone|everybody|they all|all of them|the whole (?:family|class|bus|train|team|room|street|village|town|crowd|office|school|house|field|stadium)", "সবাই|সকলে|সবাইকে|(?:পুরা|পুরো|সারা) (?:বাস|মাঠ|অফিস|ক্লাস|ঘর|বাড়ি|পাড়া|দল|গ্রাম)"), BUT = rx("only|except|but", "শুধু|খালি|ছাড়া|কিন্তু");
 /** "everybody looks up": what all who are there do, and what stands behind "only" is somebody else's. `nobody`: also when the sentence names no doer at all ("doubled up with laughter") */
-/** "nobody there", "he was gone": somebody who was there is not any more */
-const NOBODY = rx("nobody (?:was |is )?(?:there|behind)|no one (?:was |is )?(?:there|behind)|there (?:was|is) (?:nobody|no one)|(?<!\\bit )(?:was|were|is|had) gone|vanish\\w*|disappear\\w*", "কেউ (?:নাই|নেই|ছিল না)|উধাও|অদৃশ্য|গায়েব");
-export const goneIn = (text: string): string | undefined => { const m = NOBODY.exec(N(text)); return m && !unreal(N(text), m[0]) ? m[0].trim() : undefined; };
 export function allDo(text: string, nobody: boolean): { do: Do; word: string; rest: string; to?: string } | undefined {
   const t = N(text), e = EVERY.exec(t); if (!e && !nobody) return undefined; const from = e ? e.index + e[0].length : 0, cut = BUT.exec(t.slice(from)), part = t.slice(from, cut ? from + cut.index : undefined).split(/[.!?।]/)[0];
   const hit = ROWS.filter((r) => (e ? /^(?:look|laugh|cry|run|dance|shout|sit|stand|wave)$/ : /^laugh$/).test(r.do)).map((r) => ({ r, m: r.re.exec(part) })).filter((x) => x.m).sort((a, b) => a.m!.index - b.m!.index)[0]; if (!hit || unreal(t, hit.m![0])) return undefined; return { do: hit.r.do, word: hit.m![0].trim(), rest: cut ? t.slice(from + cut.index) : "", ...(hit.r.do === "look" && /\b(?:sky|moon|stars?|up)\b|আকাশ|চাঁদ|তারা/i.test(part) ? { to: "sky" } : {}) };
 }
-/** many people in the words, and "the lights came back" behind "the lights went out" */
-export const manyIn = (text: string): string | undefined => { const m = MANY.exec(N(text)); return m && !unreal(N(text), m[0]) ? m[0].trim() : undefined; };
-export const darkIn = (text: string): string | undefined => { const t = N(text), m = WORLDS.find(([, x]) => x![0].what === "dark")![0].exec(t); return m && !unreal(t, m[0]) ? m[0].trim() : undefined; };
-export const lightAfter = (text: string): string | undefined => { const t = N(text), re = (w: string) => WORLDS.find(([, x]) => x![0].what === w)![0], a = re("dark").exec(t), b = re("light").exec(t); return b && (!a || b.index > a.index) ? b[0].trim() : undefined; };
 export function byRules(t: SceneTimeline, sentences: Sentence[]): Rec {
   const people = (t.characters ?? []).map((c) => ({ id: c.id, names: [c.name ?? "", c.id].flatMap((x) => wordsOf(x.replace(/[-_]/g, " "))).map((x) => N(x).toLowerCase()).filter((x) => x.length > 1 && !/^(?:the|an|of|and|mr|mrs|old|young|little|big)$/.test(x)), she: c.gender === "female" })), things: Rec["things"] = Object.fromEntries((t.things ?? []).filter((x) => !x.voice).map((x) => [x.id, "in place"]));
   const places: Rec["places"] = [], start: Rec["start"] = {}, st = new Map<string, Is>(), beats: Beat[] = []; let last: string[] = [], key = "";
@@ -210,5 +203,3 @@ export const CHASED = /^chas(?:e|es|ed|ing)$|^(?:তাড়া|তাড়া
 export const ROUND = /\b(?:spins?|spinning|whirl\w*|twirl\w*|pirouette\w*|round and round|(?:right |all the way )?a?round|circles?)\b/;
 /** the sound of somebody going into the water, as a word in the picture */
 export const SPLASH = { bn: "ঝপাস!", en: "SPLASH!" };
-/** an order in somebody's line ("Take the shot!"): the bare verb opens the clause, and nobody has done it yet */
-export const ordered = (line: string, word: string): boolean => /^[a-z]+$/i.test(word) && !/(?:ed|ing|s)$/i.test(word) && new RegExp(`(?:^|[.!?,;:]\\s*|\\b(?:please|now|just|and)\\s+)["'\u201c]?${word}\\b`, "i").test(line);

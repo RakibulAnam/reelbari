@@ -19,6 +19,11 @@ export function arrived(text: string): Arrived {
   if (m) for (const b of text.slice(m.index).matchAll(/\{\s*"s"\s*:\s*"?\d/g)) { const v = parsed(whole(text, m.index + b.index)); if (v) beats.push(v); }
   return { head: headText ? parsed(`${headText}}`) ?? {} : null, headText, beats };
 }
+/** when no more will come: the sentence that was being written, if all its deeds are there and only what follows from them is not */
+export function almost(text: string): Raw | null {
+  const all = [...text.matchAll(/\{\s*"s"\s*:\s*"?\d/g)], at = all.at(-1)?.index; if (at === undefined || whole(text, at)) return null;
+  const d = /"deeds"\s*:\s*(?=\[)/.exec(text.slice(at)), from = d ? at + d.index + d[0].length : 0, deeds = d ? whole(text, from) : null; return deeds ? parsed(`${text.slice(at, from)}${deeds}}`) : null;
+}
 /** about how long the record of a sentence is, in letters: measured on 24 stories, right within a quarter */
 export const letters = (s: Sentence): number => 230 + 10 * s.text.trim().split(/\s+/).length;
 /** the sentences one answer can write within `ms` at `pace` letters a millisecond, and the rest in at most `most` groups for others to write beside it */
