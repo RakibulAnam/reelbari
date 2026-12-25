@@ -303,7 +303,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     const plan = planned(th, st, keyed), flat = plan ? thingOfPlan(plan) : modelOf(th) ?? th, o = e.form(`th|${th.id}|${plan ? `${plan.signature}|${JSON.stringify(plan.state)}` : flat.parts.length}`, () => thingForm(flat, look, th.id.length * 7)), w = new THREE.Group(); o.position.set(0, 0, 0); o.scale.setScalar(px / 100); w.add(o); return w;
   };
   /** how big a small thing is in a hand, and so everywhere else too: a phone is no bigger on the ground than at the ear */
-  const handy = (th: Thing, hp: ReturnType<typeof planned>) => (solidOf(th)?.px ?? /* (a cup is a cup, not a bucket, whatever height the story gave it) */ (isCup(th) ? Math.min(74, Math.max(60, (th.height ?? 0.12) * 520)) : hp ? heldScale(hp, th) * Math.max(hp.w, hp.h) : Math.min((th.height ?? 0) > 0.42 ? 400 : 250, Math.max(modelOf(th) ? 84 : 70, (th.height ?? 0.3) * 520))));
+  const handy = (th: Thing, hp: ReturnType<typeof planned>) => (solidOf(th)?.px ?? /* (a cup is a cup, not a bucket, whatever height the story gave it) */ (isCup(th) ? Math.min(74, Math.max(60, (th.height ?? 0.12) * 520)) : hp ? heldScale(hp, th) * Math.max(hp.w, hp.h) : Math.min((th.height ?? 0) > 0.42 ? 400 : 250, Math.max(modelOf(th) ? 60 : 46, (th.height ?? 0.3) * 520))));
   /** the outline a thing is measured by */
   const flatOf = (th: Thing, plan: ReturnType<typeof planned>) => solidOf(th) ?? (plan ? thingOfPlan(plan) : modelOf(th) ?? th);
   const acting = new Set(pl.actors.map((a) => a.who)), inHand = new Set(pl.actors.map((a) => a.held).filter(Boolean));

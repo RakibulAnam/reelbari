@@ -18,12 +18,13 @@ import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema"
 import { computeTimelineMeta } from "../src/remotion/meta";
 import { standDepth } from "../src/remotion/stage/lensframe";
 import { METRE } from "../src/remotion/stage/room";
+import { perform } from "../src/remotion/stage/perform";
 import { shotFrame } from "../src/remotion/stage/shotframe";
 
-const args = process.argv.slice(2), opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined), names = args.filter((a, i) => !a.startsWith("--") && !/^--(?:style|save)$/.test(args[i - 1] ?? ""));
+const args = process.argv.slice(2), opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined), names = args.filter((a, i) => !a.startsWith("--") && !/^--(?:style|save|idle)$/.test(args[i - 1] ?? ""));
 const PEOPLE = [["asha", "Asha", "female", "adult"], ["omar", "Omar", "male", "adult"], ["nani", "Nani", "female", "elder"], ["bilu", "Bilu", "male", "child"]] as const;
 /** `start` and `things` as on the wire; a line is a sentence: "who do with > to : part = end | other end" and ";" between two deeds; "who:" first makes it spoken by them */
-type Case = { id: string; start: string; things?: string; has?: string[]; out?: true; lines: string[]; feel?: Record<number, Record<string, string>> };
+type Case = { id: string; start: string; things?: string; has?: string[]; out?: true; lines: string[]; feel?: Record<number, Record<string, string>>; /** what goes on around them from a sentence on */ world?: Record<number, { what: string; how?: string }[]> };
 const CASES: Case[] = [
   { id: "give-note", start: "asha stand, omar stand", things: "note in asha hand", lines: ["asha give note > omar", "omar: read note", "asha look > omar"] },
   { id: "give-painting", start: "asha stand, omar stand", things: "painting in asha hand", lines: ["asha: hold painting", "asha give painting > omar", "omar laugh"] },
@@ -39,6 +40,24 @@ const CASES: Case[] = [
   { id: "free", start: "asha stand, omar sit on chair", has: ["chair"], lines: ["asha other (one finger raised before her face)", "asha other (both hands spread wide)", "omar other (shake head slowly)", "omar other (both hands rub both legs)", "asha other (cup hands and shout)", "asha other (arms up, cheering)"] },
   { id: "feel", start: "asha stand, omar stand, nani sit on chair", has: ["chair"], lines: ["asha look > omar", "omar: look > asha", "nani: look > asha", "asha look > nani"], feel: { 1: { asha: "sad", omar: "angry" }, 2: { asha: "shock", omar: "angry" }, 3: { nani: "worried", asha: "afraid" }, 4: { asha: "cry", nani: "sad" } } },
   { id: "face", start: "asha stand, omar stand", things: "cloth in asha hand", lines: ["asha wipe cloth > omar : mouth", "omar call phone", "asha touch : head", "omar hug > asha"] },
+  // ── bodies in what goes on and what they feel: speaker, listener and bystander ──
+  { id: "in-fire", start: "asha stand, omar stand, nani sit on chair", has: ["chair", "curtain"], lines: ["asha look > omar", "omar: look > asha", "nani look > omar", "asha: look > nani"], world: { 1: [{ what: "fire", how: "the curtain burns" }], 2: [{ what: "smoke", how: "smoke fills the room" }], 4: [{ what: "calm" }] } },
+  { id: "in-flood", start: "asha stand, omar stand", out: true, lines: ["asha look > omar", "omar: look > asha", "asha look > omar"], world: { 1: [{ what: "flood", how: "brown water rushes in" }] } },
+  { id: "in-snow", start: "asha stand, omar stand", out: true, lines: ["asha look > omar", "omar: look > asha"], world: { 1: [{ what: "snow", how: "thick snow" }] } },
+  { id: "grief", start: "asha stand, omar stand, nani sit on chair", has: ["chair"], lines: ["asha look > nani", "omar: look > asha", "asha look > omar"], feel: { 1: { asha: "sad", nani: "sad" }, 2: { omar: "sad" }, 3: { asha: "afraid", omar: "tired" } } },
+  { id: "all-laugh", start: "asha stand, omar stand, nani sit on chair", has: ["chair"], lines: ["asha look > nani", "asha laugh ; omar laugh ; nani laugh", "omar: look > nani"], feel: { 2: { asha: "laugh" } } },
+  { id: "after-run", start: "asha stand, omar stand", out: true, lines: ["omar run ; asha run > omar", "asha stand ; omar stand", "omar: look > asha"], feel: { 2: { asha: "angry" } } },
+  // ── two bodies that meet ──
+  { id: "pull-up", start: "asha lie, omar stand", lines: ["asha look > omar", "omar pull > asha : hand = stand | asha stand", "asha: look > omar"] },
+  { id: "help-up", start: "nani sit, omar stand", lines: ["omar take > nani : hand", "omar lift > nani = stand | nani stand", "nani hug > omar"] },
+  { id: "catch-her", start: "asha stand, omar stand", lines: ["asha slip = stand", "omar catch > asha", "omar hold > asha : hand"] },
+  { id: "hand-in-hand", start: "asha stand, bilu stand", out: true, lines: ["asha hold > bilu : hand", "bilu: look > asha", "asha hug > bilu"] },
+  // ── the thing that does the deed, at its true size ──
+  { id: "falls", start: "asha stand, omar stand", things: "candle on table", has: ["table", "curtain"], lines: ["asha look > candle", "candle fall > curtain | candle beside curtain", "omar: look > candle"] },
+  { id: "wash", start: "asha stand, omar stand", things: "soap in asha hand", has: ["sink"], lines: ["asha touch soap (both hands rub soap under running tap) : hands = stand at sink", "asha give soap > omar", "omar wipe soap > sink : hands = stand at sink"] },
+  { id: "phone", start: "asha stand, omar stand", things: "phone in asha hand", lines: ["asha look > phone", "asha give phone > omar", "omar: look > phone"] },
+  { id: "worn", start: "asha stand, omar stand", things: "helmet on asha head, poster in omar hands", out: true, lines: ["asha look > omar", "omar hold poster : hands", "omar: hold poster (raised high)"] },
+  { id: "eats", start: "asha stand, omar sit on chair", things: "singara in asha hand, bowl in omar hand", has: ["chair"], lines: ["asha eat singara", "omar eat bowl", "asha: look > omar"] },
   { id: "candle", start: "bilu stand, asha stand", things: "candle on table, paper on table", has: ["table"], lines: ["bilu blow > candle", "asha take paper", "asha write > paper", "asha read paper"] },
 ];
 /** every row in every position: the doer stands, sits, kneels and lies; what is asked of it is in `one` */
@@ -74,7 +93,7 @@ function build(c: Case, style: string): { t: SceneTimeline; answer: string } {
       const m = /^\s*(\S+)\s+(\S+)(?:\s+([^>:=|()\s]+))?(?:\s*\(([^)]*)\))?(?:\s*>\s*([^:=|]+?))?(?:\s*:\s*([^=|]+?))?(?:\s*=\s*([^|]+?))?(?:\s*\|\s*(\S+)\s+(.+))?\s*$/.exec(x); if (!m) throw new Error(`cannot read "${x}"`); const [, w, d, thing, how, to, part, end, other, otherEnd] = m, word = `${d}${k}`;
       said.push(`and then ${w} ${word} it slowly`); return { who: w, do: d, word, ...(how ? { how } : {}), ...(thing ? { with: thing } : {}), ...(to ? { to } : {}), ...(part ? { part } : {}), ...(end ? { end } : {}), ...(other ? { then: { [other]: otherEnd } } : {}), key: true };
     });
-    scenes.push({ id: `s${i}`, headline: "x", voiceover: `${said.join(", ")}.`, ...(says ? { speaker: says } : { narrated: true, speaker: "" }), durationSec: 3 }); return { s: i + 1, place: "here", deeds, ...(c.feel?.[i + 1] ? { feel: c.feel[i + 1] } : {}) };
+    scenes.push({ id: `s${i}`, headline: "x", voiceover: `${said.join(", ")}.`, ...(says ? { speaker: says } : { narrated: true, speaker: "" }), durationSec: 3 }); return { s: i + 1, place: "here", deeds, ...(c.feel?.[i + 1] ? { feel: c.feel[i + 1] } : {}), ...(c.world?.[i + 1] ? { world: c.world[i + 1] } : {}) };
   });
   const t = SceneTimelineSchema.parse({ title: "hands", template: style, language: "en", characters: who.map(([id, name, gender, age]) => ({ id, name, gender, age })), scenes }) as SceneTimeline;
   return { t, answer: JSON.stringify({ places: [{ id: "here", what: c.out ? "village road" : "living room", in: !c.out, time: "day", has: c.has ?? [] }], cast: who.map(([id]) => ({ id, what: id })), start: spots(c.start), things: spots(c.things ?? "").map((x) => ({ id: x.who, is: x.is })), beats }) };
@@ -82,6 +101,30 @@ function build(c: Case, style: string): { t: SceneTimeline; answer: string } {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
+/**
+ * The resting body and the face against the story: twice a second everybody who has nothing in hand and nothing to do is looked at as
+ * they are drawn. In fire, smoke, water, cold, fear, grief and right after a run nobody stands at ease (hands on the hips, folded arms) or
+ * straight up as if nothing were; and no face says the opposite of what is told.
+ */
+function idles(t: SceneTimeline): { n: number; wrong: { who: string; sec: number; why: string }[] } {
+  const rec = keptRecord(t), wrong: { who: string; sec: number; why: string }[] = []; if (!rec) return { n: 0, wrong }; const told = play(rec), C = clockOf(t, rec), N = computeTimelineMeta(t, null).sceneFrames; let n = 0, from = 0;
+  N.forEach((dur, i) => {
+    const shot = (t.staging as Any).shots[i], place = rec.beats.find((b) => rec.sentences.find((s) => s.n === b.s)?.scene === i)?.place;
+    if (!shot?.travel && !shot?.combat && !shot?.world?.arena) for (let f = 12; f < dur - 6; f += 15) {
+      const u = f / dur, on = (x: { a: { s: number; k: number }; b: { s: number; k: number } }) => { const p = C.at(x.a), q = C.at(x.b); return p.scene + p.u <= i + u - 0.03 && q.scene + q.u > i + u + 0.03; }, fr = shotFrame(t, t.scenes[i], i, f, dur, from, 1) as Any, around = told.world.filter((w) => (!w.v.place || w.v.place === place) && on(w)).map((w) => w.v.what);
+      for (const a0 of fr.pl.actors) {
+        const id = rec.cast.find((c) => c.id === a0.who)?.id; if (!id || a0.thingPx || a0.spot.startsWith("off") || a0.x < 0 || a0.x > 1080 || a0.walking || a0.ride || (fr.links.bodies[a0.who]?.w ?? 0) > 0.05 || (fr.pl.act.pose[a0.who]?.w ?? 0) > 0.05) continue;
+        const touch = fr.pl.touch?.[a0.who], feel = told.feel[id]?.filter(on).pop()?.v, peril = !/^(?:calm|happy|laugh|proud|love|angry)$/.test(feel ?? "") && around.some((w) => /^(?:fire|smoke|quake|flood)$/.test(w)), low = feel === "sad" || feel === "afraid" || around.includes("snow") && !feel, a = perform(a0, fr.pl, { timeline: t, scene: t.scenes[i], index: i, dur, bound: 0 } as Any) as Any, sec = (from + f) / (t.fps || 30), p = a.pose;
+        if (!peril && !low && !feel) continue; n++; const no = (why: string) => wrong.push({ who: id, sec, why });
+        const hips = p.armN[0] < -25 && p.armN[1] > 25 || p.armF[0] > 25 && p.armF[1] < -20 && p.head < 12; if ((peril || low) && !touch && hips) no(`stands at ease (${peril ? around.join(", ") : feel ?? around[0]})`);
+        const stands = p.hip > 180, plain = stands && p.hip > 216 && Math.abs(p.lean) < 7 && p.head < 10 && p.armN[1] < 60 && p.armF[1] < 60; if ((peril || low) && !touch && plain) no(`stands as if nothing were (${peril ? around.join(", ") : feel ?? around[0]})`);
+        const good = /laugh|happy|love|proud/.test(feel ?? ""), badly = /sad|cry|afraid|worried|shock/.test(feel ?? "") || peril; if (good ? !/happy/.test(a0.mood) : badly && /happy|neutral|deadpan/.test(a0.mood)) no(`the face is ${a0.mood} (${feel ?? around.join(", ")})`);
+      }
+    }
+    from += dur;
+  });
+  return { n, wrong };
+}
 const said = new Set<string>(); let bad = 0; const fail = (s: string) => { bad++; console.log(`  ✗ ${s}`); };
 async function one(c: Case, style: string, stills: { tl: string; sec: number; name: string }[]) {
   const { t: draft, answer } = build(c, style), warn = console.warn; console.warn = () => {}; const r = await runStudio(draft, (async (role: string) => { if (role !== "story") throw new Error("not recorded"); return answer; }) as never, { page: "check", source: "", freshness: memoryStore() } as never).finally(() => { console.warn = warn; });
@@ -90,6 +133,7 @@ async function one(c: Case, style: string, stills: { tl: string; sec: number; na
   told.deeds.forEach((d) => { const q = C.at(d.at), s = from[q.scene] + q.u * C.sec(q.scene); if (file) for (const [k, dt] of [["a", 0.05], ["b", 0.9]] as const) stills.push({ tl: file, sec: s + dt, name: `${c.id}-${style}-${String(d.n).padStart(2, "0")}${k}` }); });
   if (args.includes("--show")) console.log(JSON.stringify((t.staging as { shots: { actors: unknown; steps: unknown; actions: unknown; lays: unknown }[] }).shots.map((s) => ({ a: s.actors, s: s.steps, x: s.actions, l: s.lays })), null, 0).replace(/\},\{"a"/g, '},\n{"a"'));
   for (const f of seen.faults) fail(`${c.id} ${style}: ${f.code} at ${f.t.toFixed(1)} s, ${f.why}`);
+  { const q = idles(t), by = new Map<string, number[]>(); for (const w of q.wrong) by.set(`${w.who} ${w.why}`, [...(by.get(`${w.who} ${w.why}`) ?? []), w.sec]); for (const [k, l] of by) if (l.length > 1) fail(`${c.id} ${style}: ${k} at ${l.slice(0, 4).map((x) => x.toFixed(1)).join(", ")} s`); }
   // ── the hand at the word, on what it is for ──
   const N = computeTimelineMeta(t, null).sceneFrames, starts = N.map((_, i) => N.slice(0, i).reduce((a, b) => a + b, 0)), no = (why: string) => fail(`${c.id} ${style}: ${why}`);
   for (const d of told.deeds) {
@@ -97,7 +141,7 @@ async function one(c: Case, style: string, stills: { tl: string; sec: number; na
     // (the word is spoken for a third of a second: a hand that chews, wipes or stirs is on its place somewhere in it)
     let tc: Any, a: Any, cm = Infinity; for (let f = f0; f <= Math.min(N[q.scene] - 1, f0 + 9); f += 3) { const fr = shotFrame(t, t.scenes[q.scene], q.scene, f, N[q.scene], starts[q.scene], 1) as Any, c = fr.pl.touch?.[d.who], b = fr.pl.actors.find((x: Any) => x.who === d.who); if (c?.target && b) { const v = (c.gap * standDepth(fr.pl, b)) / 30 / METRE; if (v < cm) { cm = v; tc = c; a = b; } } }
     const act = (sh.actions ?? []).some((x: Any) => (x.who === d.who || x.to === d.who) && Math.abs(x.t - q.u) < 0.03); if (!tc?.target && !act) { no(`${d.who} ${d.do}: no hand goes anywhere at the word`); continue; }
-    if (tc?.target && a && /* (held out into the air there is nothing to meet) */ !/^(?:ahead|up|away|down|behind)$/.test(tc.target)) { if (cm > 6) no(`${d.who} ${d.do}: the hand is ${Math.round(cm)} cm off ${tc.target} at the word`); }
+    if (tc?.target && a && /* (held out into the air there is nothing to meet) */ !/^(?:ahead|up|away|down|behind|self\.over)$/.test(tc.target)) { if (cm > 6) no(`${d.who} ${d.do}: the hand is ${Math.round(cm)} cm off ${tc.target} at the word`); }
   }
   // (what is worn is not in a hand as well)
   for (const l of seen.looks) for (const b of l.bodies) for (const x of b.holds) { const a = shotFrame(t, t.scenes[l.scene], l.scene, Math.min(N[l.scene] - 1, Math.max(0, Math.round((l.t - from[l.scene]) * 30))), N[l.scene], starts[l.scene], 1).pl.actors.find((q) => q.who === b.who) as Any, k = `${c.id}|${style}|${b.who}|${x}|twice`; if ((a?.worn ?? []).some((w: Any) => w.on !== false && w.thing && x.split(" ").includes(w.thing)) && !said.has(k)) { /* (the hand still closes on it for a moment) */ if (!said.has(`${k}1`)) { said.add(`${k}1`); continue; } said.add(k); no(`${b.who} has the ${x} on and in the hand at ${l.t.toFixed(1)} s`); } }
@@ -107,6 +151,10 @@ async function one(c: Case, style: string, stills: { tl: string; sec: number; na
     const sec = (m: { s: number; k: number }) => { const q = C.at(m); return from[q.scene] + q.u * C.sec(q.scene); };
     for (const h of told.holds) if (/^hands?$/.test(h.v.at) && sec(h.a) < l.t - 0.05 && sec(h.b) > l.t + 0.05) for (const b of l.bodies) { if (b.who === h.v.who && b.holds.length && told.holds.some((o) => o !== h && o.v.who === h.v.who && b.holds.some((x) => new RegExp(`\\b${o.v.thing}\\b`).test(x)))) continue; /* (their other thing: laid down for as long) */ const has = b.holds.some((x) => new RegExp(`\\b${h.v.thing}\\b`).test(x)); if (has !== (b.who === h.v.who)) { const k = `${c.id}|${style}|${h.v.thing}|${b.who}|${sc}`; if (!said.has(k)) { said.add(k); no(`${b.who} ${has ? "still has" : "does not have"} the ${h.v.thing} at ${l.t.toFixed(1)} s`); } } }
   }
+}
+if (opt("--idle")) { // finished reels (a folder of timelines): how often a resting body or a face says the opposite of the story
+  let n = 0, w = 0; for (const f of fs.readdirSync(opt("--idle")!).filter((x) => x.endsWith(".json"))) { const j = JSON.parse(fs.readFileSync(path.join(opt("--idle")!, f), "utf8")), q = idles(SceneTimelineSchema.parse(j.t ?? j.timeline ?? j) as SceneTimeline); n += q.n; w += q.wrong.length; const by = new Map<string, number>(); for (const x of q.wrong) by.set(`${x.who} ${x.why}`, (by.get(`${x.who} ${x.why}`) ?? 0) + 1); console.log(`${f}: ${q.wrong.length} of ${q.n}${[...by].map(([k, v]) => `\n    ${v}x ${k}`).join("")}`); }
+  console.log(`resting bodies and faces against the story: ${w} of ${n} looks (${((100 * w) / Math.max(1, n)).toFixed(1)} %)`); process.exit(0);
 }
 (async () => {
   const styles = opt("--style")?.split(",") ?? ["clay", "nakshiKantha", "halftoneComic"], list = CASES.filter((c) => !names.length || names.includes(c.id)), stills: { tl: string; sec: number; name: string }[] = []; if (opt("--save")) fs.mkdirSync(opt("--save")!, { recursive: true });

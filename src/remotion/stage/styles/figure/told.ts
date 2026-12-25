@@ -6,6 +6,9 @@ import { POSES } from "../../rig";
 import { fleetOf, type Travel, type TravelNow } from "../../travel";
 import { fitted, measured, rideSize, seatInside } from "./ride";
 import { DRIVER, recipeFor } from "./where";
+import { dimsOf } from "../../../character/body/proportions";
+import { gaitPhase, gaitPose } from "../../../character/body/gait";
+import { blendPose, walkPose, type Pose } from "../../rig";
 
 /**
  * A ride the story's memory put together (travel.ts `told`). Who sits where is in the name of their spot
@@ -36,7 +39,17 @@ export function pillions(pl: Play, tr: Travel | null | undefined): Play {
   }
   return touch ? { ...pl, touch } : pl;
 }
+/** Running or walking with the picture: the ground goes by under them, their legs turn by the ground they cover, and their arms are the gait's own. Where the ground comes to a stop, so do they. */
+function onFoot(a: ActorNow, tr: Travel, now: TravelNow): ActorNow {
+  if (tr.roadside?.includes(a.who)) return { ...a, x: a.x - now.dist * tr.dir, layer: "ride" /* (nobody pushes them back into the picture) */ };
+  const by = tr.gait?.[a.who]; if (!by || a.layer !== "floor" || a.spot.startsWith("off") && a.moveT >= 1) return a; const k = Math.max(0, Math.min(1, (now.speed / Math.max(1, tr.speed)) * 2.5)); if (k < 0.04) return a;
+  const dist = now.dist + (a.x - W / 2) * tr.dir, size = Math.max(0.2, a.tall ?? 1), run = by === "run", fig = a.fig; let gait: Pose;
+  if (fig) { const g = run ? "run" : "walk"; gait = gaitPose(g, gaitPhase(g, dist, dimsOf(fig), fig), fig); }
+  else { const p = walkPose(dist / ((run ? 230 : 150) * size)); gait = run ? { ...p, lean: p.lean + 12, armN: [p.armN[0] * 1.4, p.armN[1] * 1.2 + 62], armF: [p.armF[0] * 1.4, p.armF[1] * 1.2 + 62], legN: [p.legN[0] * 1.45, p.legN[1] * 1.5], legF: [p.legF[0] * 1.45, p.legF[1] * 1.5] } : p; }
+  return { ...a, face: tr.dir, pose: k < 1 ? blendPose(a.pose, gait, k) : gait, walking: true, from: null, moveT: 0.5, gone: now.dist, way: undefined, stride: { gait: by, vx: (now.speed * tr.dir) / 30, phase: 0 } } as ActorNow;
+}
 export function toldRow(t: SceneTimeline, actors: ActorNow[], tr: Travel, now: TravelNow, ctx: RideCtx, sec: number, shotT: number): ActorNow[] {
+  if (tr.carrier === "feet") return actors.map((a) => onFoot(tr.drift?.[a.who] ? { ...a, x: a.x + tr.drift[a.who] * tr.dir * shotT } : a, tr, now));
   const REST = POSES.stand, fleet = fleetOf(tr), seated = new Map<ActorNow, ActorNow>(), extra: ActorNow[] = [];
   for (const v of fleet) {
     // on it now, or just getting off it: the seat they leave is where they set out from

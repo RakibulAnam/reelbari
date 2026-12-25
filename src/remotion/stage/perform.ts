@@ -84,7 +84,7 @@ function beatAt(list: readonly Beat[], g: number, how: (g: number, b: Beat) => n
 }
 
 /** hands that are busy with the pose itself */
-const KEEPS = /^(?:phone|read|drink|cry|holdUp|fingerUp|think|hide|beg|kneel|crouch|tiptoe|fallen|kick|kickBack|jumpUp|slump|frozen)$/;
+const KEEPS = /^(?:phone|read|drink|cry|holdUp|fingerUp|think|hide|beg|kneel|crouch|tiptoe|fallen|kick|kickBack|jumpUp|slump|frozen|brace|cough|cower|shiver|mourn|winded)$/;
 
 /** how far a lean takes a head to the side, as a share of its height over the feet (measured on the styles' own bodies) */
 const LEANT = 0.4;
@@ -134,6 +134,10 @@ function act(a: ActorNow, pl0: Play, o: PerformIn, Y: Ways): ActorNow {
   }
   const hot0 = p, rest = POSES[seated ? (p0.legN[1] < -40 ? "ground:idle" : "sit") : "stand"]; if (gone > 0) { const q = blendPose(p, rest, gone * (1 - struck![1])); p = { ...q, legN: p.legN, legF: p.legF, hip: p.hip }; }
   if (name === "fingerUp") p = { ...p, armN: [p.armN[0], p.armN[1] + Math.sin(g / 4.2) * 5] };
+  // (a cough comes in pairs, the cold shakes all the time, breath goes in and out of whoever has run)
+  if (name === "cough") { const u = (g % 54) / 9, c = u < 3 ? Math.max(0, Math.sin(u * Math.PI)) : 0; p = { ...p, lean: p.lean + c * 8, head: p.head + c * 7 }; }
+  if (name === "shiver" || name === "cower") p = { ...p, lean: p.lean + Math.sin(g * 1.7) * 0.9, head: p.head + Math.sin(g * 1.9 + 1) * 1.1 };
+  if (name === "winded") p = { ...p, lean: p.lean + Math.sin(g / 4.5) * 4, head: p.head - Math.sin(g / 4.5) * 3 };
   if (name === "cry") p = { ...p, lean: p.lean + Math.sin(g / 2.6) * 1.6 * (0.5 + 0.5 * Math.sin(g / 17)), head: p.head + Math.sin(g / 2.6 + 0.6) * 2 };
   // ── before a new pose: a breath the other way; after it, the arms go on a little ──
   const wait = a.act?.next !== undefined ? (a.act.next - pl.g) * K : 99, since = Math.min(age, a.walking && a.set !== undefined ? (pl.g - a.set) * K : 999), W7 = Y.wind, ant = hand < 0.1 ? Y.ant * (wait > 0 && wait < W7 ? Math.sin((Math.PI * (W7 - wait)) / W7 * 0.5) : since >= 0 && since < 7 && !(a.act && a.went !== undefined && Math.abs(a.act.at - a.went) < 2) ? 1 - smooth(since / 7) : 0) * (1 - bound) : 0;

@@ -18,6 +18,7 @@ const PART: [RegExp, DeedPart][] = [[/\bheads?\b|\bhair\b/, "head"], [/\b(?:both
 export type BodyGoal = { /** a pose of the rig */ act?: string; hand?: { do: StepKind; target: string; part?: StepPart; amount?: number }; mood?: Mood; /** the head goes from side to side */ no?: true; /** it is a state, and there already */ rest?: true };
 const self = (at: string, two = false, act: StepKind = "hold", mood?: Mood): BodyGoal => ({ hand: { do: act, target: `self.${at}`, part: two ? "graspers" : "grasper", ...(act === "hold" ? { amount: 0 } : {}) }, ...(mood ? { mood } : {}) });
 const BODY: [RegExp, BodyGoal][] = [
+  [/\b(?:digs?|digging|dug|claws?|scrapes?|shovels?|burrow\w*)\b/, { act: "leanIn", hand: { do: "wipe", part: "graspers", target: "down", amount: 0.6 } }],
   // things and water do what they do elsewhere (world.ts, contest.ts)
   [/\b(?:rim|hoop|net|flood\w*|water (?:breaks|bursts|rushes|spills|pours|climbs)|banks?|dam|trunk|stem|flame goes|snaps?|hinges|tail|grows?)\b/, { rest: true }],
   [/\b(?:tap|taps|tapping)\b.*\bhead\b/, self("head", false, "press")], [/\bcup(?:s|ped)? (?:both )?hands\b/, self("mouth", true)], [/\bhands? .*\b(?:to|over|on|cover\w*) (?:her |his |their )?(?:own )?mouths?\b/, self("mouth", true, "hold", "shock")], [/\bcovers? (?:her |his |their |own )*mouth\b/, self("mouth", true, "hold", "shock")], [/\bscratch\w* (?:her |his |their |own )*(?:head|hair)\b/, self("head", false, "press")], [/\bcovers? (?:her |his |their |both )?eyes\b/, self("eyes", true, "hold", "nervous")],

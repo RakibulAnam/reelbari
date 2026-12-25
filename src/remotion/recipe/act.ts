@@ -37,7 +37,7 @@ export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
   const post: Post = a.ride ? (a.ride.stand ? "stand" : "ride") : Math.abs(p.lean) > 55 && !kneels ? "lie" : p.hip < BASE_HIP * 0.62 && !kneels ? (p.legN[1] < -40 ? "ground" : "sit") : "stand";
   const out: Acting = { post, settle: post === "lie" ? smoothLie(p.lean) : post === "ride" ? 1 : post === "stand" ? 0 : settle, pose: p, mood: a.mood, look: a.look, talk: s.talk ?? 0, blink: s.blink };
   if (s.floorPx !== undefined) out.seat = Math.max(0, s.floorPx / u);
-  if (a.walking) out.walk = { dist: (a.x * a.face) / u, k: clamp(Math.min(a.moveT * 10, (1 - a.moveT) * 10)), run: a.stride?.gait === "run" };
+  if (a.walking) out.walk = { dist: (a.x * a.face + (a.gone ?? 0)) / u, k: clamp(Math.min(a.moveT * 10, (1 - a.moveT) * 10)), run: a.stride?.gait === "run" };
   // two feet: a whole number of steps from where it begins to where it ends, so it leaves and arrives with both feet under it and no foot slides on the way
   if (out.walk && a.way && b.form === "upright") { const s = strideOf(b) * (out.walk.run ? 1.5 : 0.9) * ((a.life as Acting["life"])?.gait?.step ?? 1), far = Math.abs(a.way) / u, n = Math.max(1, Math.round((2 * far * (a.grown ?? 1)) / s)); const off = (((a.x - (a.wayX ?? a.x)) * a.face) / u) * (n / (2 * far)); out.walk.cyc = (Math.sign(a.way) * a.moveT * n) / 2 + off; if (Math.abs(off) > 0.01) out.walk.gather = mix(1, clamp((1 - a.moveT) * 9), clamp(Math.abs(off) * 6)); out.walk.stride = (2 * far) / n; }
   if (typeof a.held === "string" && a.held) out.hold = [{ what: a.held }];

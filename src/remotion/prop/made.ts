@@ -76,6 +76,17 @@ const MADE: Maker[] = [
   { re: /passport|পাসপোর্ট/i, kind: "passport", height: 0.16, make: (c = "#1f6b4a") => [p("rect", 53, 53, 68, 88, "#f1ead6"), p("round", 50, 51, 70, 90, c, { ...body, round: 0.08 }), p("ring", 50, 44, 30, 30, "#e2b13a", { thick: 3 }), p("star", 50, 44, 16, 16, "#e2b13a"), p("rect", 50, 18, 42, 5, "#e2b13a"), p("rect", 50, 74, 34, 4, "#e2b13a"), p("rect", 50, 83, 22, 4, "#e2b13a")] },
   { re: /(?:stamp|photo|picture) ?album|\bdiary\b|\bjournal\b|অ্যালবাম|ডায়েরি/i, kind: "album", height: 0.24, make: (c = "#8a2f3c") => [p("rect", 52, 58, 82, 66, "#efe4c8"), p("line", 52, 47, 78, 1.4, "#c9b98a", { thick: 1.4, rot: 0 }), p("rect", 38, 56, 24, 20, "#8fbfd8"), p("rect", 68, 56, 22, 20, "#e2b48c"), p("round", 50, 57, 84, 70, c, { ...body, round: 0.05, ...mv({ k: "hinge", x: 9, y: 57, by: "open", amount: 78 }) }), p("rect", 14, 57, 8, 70, dark(c)), p("rect", 54, 46, 40, 14, "#efe4c8", mv({ k: "hinge", x: 9, y: 57, by: "open", amount: 78 })), p("round", 90, 58, 10, 9, G, { round: 0.4, ...mv({ k: "hide", x: 90, y: 58, by: "open" }) })] },
   { re: /robot vacuum|vacuum robot/i, kind: "robot vacuum", height: 0.16, make: (c = S) => [p("round", 50, 78, 96, 34, c, { ...body, round: 0.5 }), p("ellipse", 50, 62, 92, 18, light(c)), p("ellipse", 50, 60, 24, 7, "#3a3d49"), p("round", 80, 78, 12, 6, "#5fc8ff", { round: 1 }), p("round", 50, 95, 74, 6, "#23222b", { round: 1 })] },
+  // two lengths of cloth on a rod, drawn a little aside
+  { re: /\bcurtains?\b|\bdrapes?\b|পর্দা/i, not: /shower|stage|theatre|theater/i, kind: "curtain", height: 1.35, make: (c = "#b8443c") => [
+    p("rect", 50, 50, 60, 84, "#cfe3ea", { opacity: 0.55 }), ...([-1, 1] as const).flatMap((s) => [p("trapezoid", 50 + s * 27, 52, 40, 92, c, { ...(s < 0 ? body : {}), taper: 0.8 }), ...[-11, 0, 11].map((d) => p("rect", 50 + s * 27 + d, 54, 2.6, 86, dark(c, 0.22))), p("round", 50 + s * 29, 62, 34, 4, G, { round: 1 })]),
+    p("round", 50, 5, 98, 4, W, { round: 1 }), p("ellipse", 3, 5, 6, 6, dark(W)), p("ellipse", 97, 5, 6, 6, dark(W)),
+  ] },
+  // a basin on its foot with the tap over it
+  { re: /\b(?:sink|wash ?basin|wash ?stand|basin)\b|বেসিন/i, kind: "washbasin", height: 0.8, make: (c = "#e8eef0") => [
+    p("trapezoid", 50, 72, 28, 50, dark(c, 0.12), { taper: 0.7 }), p("round", 50, 97, 44, 6, dark(c, 0.2), { round: 0.5 }), p("dome", 50, 42, 84, 24, c, { ...body, rot: 180 }), p("round", 50, 31, 94, 9, light(c, 0.4), { round: 1 }), p("ellipse", 50, 29, 64, 5, "#7fb4c4"),
+    p("round", 50, 18, 7, 22, S, { round: 0.5 }), p("round", 58, 9, 22, 6, S, { round: 1 }), p("round", 67, 14, 6, 9, S, { round: 0.4 }), p("round", 41, 8, 13, 6, "#c8382c", { round: 1 }),
+  ] },
+  { re: /\bsoaps?\b|সাবান/i, not: /water|bottle|dispenser|bubble|dish|box/i, kind: "soap", height: 0.11, make: (c = "#f2a7b8") => [p("round", 50, 56, 96, 58, dark(c, 0.14), { ...body, round: 0.4 }), p("round", 50, 48, 94, 50, c, { round: 0.45 }), p("round", 50, 47, 56, 24, light(c, 0.35), { round: 0.6 }), p("ellipse", 14, 24, 15, 15, "#eef8fb"), p("ellipse", 28, 14, 10, 10, "#dff1f7"), p("ellipse", 84, 20, 12, 12, "#eef8fb")] },
 ];
 /** a clock's face: the rim, twelve marks, the hands going round (the hours, slower) */
 function clockFace(x: number, y: number, r: number, rim: string): ThingPart[] {
@@ -103,7 +114,7 @@ const KINDS: Maker[] = [
   { re: /stone|rock|fossil|crystal|meteor|shell|\begg\b|orb|পাথর|ঝিনুক|ডিম/i, kind: "stone", height: 0.2, make: (c = "#8d8f98") => [p("blob", 50, 62, 90, 72, c, body), p("blob", 40, 48, 44, 30, light(c, 0.25)), p("line", 62, 66, 26, 2.6, dark(c), { thick: 2.6, rot: 40 }), p("line", 72, 76, 14, 2.4, dark(c), { thick: 2.4, rot: -30 })] },
   { re: /trophy|award|statue|idol|figurine|monument|ট্রফি|মূর্তি|পুরস্কার/i, kind: "trophy", height: 0.32, make: (c = G) => [p("ring", 22, 32, 28, 34, dark(c, 0.15), { thick: 6 }), p("ring", 78, 32, 28, 34, dark(c, 0.15), { thick: 6 }), p("trapezoid", 50, 32, 58, 50, c, { ...body, taper: 1.5 }), p("round", 50, 64, 11, 20, dark(c, 0.15), { round: 0.3 }), p("round", 50, 76, 36, 8, c, { round: 0.6 }), p("rect", 50, 90, 50, 18, "#5c3a20"), p("rect", 50, 90, 26, 8, light(c, 0.3)), p("star", 50, 30, 22, 22, light(c, 0.55))] },
   { re: /bag|sack|purse|pouch|suitcase|briefcase|ব্যাগ|থলে|বস্তা|পোঁটলা/i, kind: "bag", height: 0.32, make: (c = "#8a5f33") => [p("arc", 50, 24, 42, 34, dark(c), { thick: 6, rot: 180 }), p("round", 50, 66, 84, 64, c, { ...body, round: 0.35 }), p("round", 50, 46, 84, 24, dark(c, 0.18), { round: 0.4 }), p("round", 50, 58, 13, 13, G, { round: 0.3 })] },
-  { re: /box|case|crate|parcel|package|safe\b|locker|vault|বাক্স|সিন্দুক|প্যাকেট/i, kind: "box with a lid", height: 0.3, make: (c, s) => MADE[2].make(c ?? "#a9713f", s) },
+  { re: /box|case|crate|parcel|package|safe\b|locker|vault|বাক্স|সিন্দুক|প্যাকেট/i, kind: "box with a lid", height: 0.3, make: (c, s) => MADE.find((q) => q.kind === "box with a lid")!.make(c ?? "#a9713f", s) },
 ];
 /** what these words name, when it is made here; null: the library or the designer has to say */
 export function madeFor(said: string): Made | null {

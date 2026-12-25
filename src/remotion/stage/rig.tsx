@@ -67,6 +67,15 @@ const BASE_POSES = {
   beg: { lean: 16, head: 10, armN: [64, 118], armF: [58, 112], legN: [10, 0], legF: [-6, 0], hip: STAND_HIP - 8 },
   clap: { lean: -2, head: -4, armN: [60, 124], armF: [56, 118], legN: [3, 0], legF: [-4, 0], hip: STAND_HIP },
   run: { lean: 14, head: -4, armN: [70, 150], armF: [-50, 40], legN: [46, -40], legF: [-34, 30], hip: STAND_HIP - 4 },
+  // how a body stands in what goes on around it, while it has nothing else to do (story/stage/face.ts): in danger behind a forearm, in smoke with a hand
+  // before the mouth, on its guard, small with fear, cold, in grief, out of breath
+  brace: { lean: 12, head: 8, armN: [104, 152], armF: [40, 104], legN: [34, -28], legF: [14, -38], hip: STAND_HIP - 30 },
+  cough: { lean: 26, head: 10, armN: [34, 146], armF: [16, 92], legN: [22, -18], legF: [4, -24], hip: STAND_HIP - 12 },
+  wary: { lean: 9, head: -6, armN: [26, 86], armF: [22, 82], legN: [30, -20], legF: [2, -34], hip: STAND_HIP - 22 },
+  cower: { lean: 12, head: 16, armN: [28, 146], armF: [34, 150], legN: [28, -26], legF: [16, -34], hip: STAND_HIP - 24 },
+  shiver: { lean: 12, head: 14, armN: [-10, 86], armF: [32, -70], legN: [14, -12], legF: [6, -16], hip: STAND_HIP - 8 },
+  mourn: { lean: 11, head: 28, armN: [8, 26], armF: [4, 22], legN: [3, 0], legF: [-4, 0], hip: STAND_HIP - 4 },
+  winded: { lean: 38, head: -12, armN: [16, 2], armF: [12, -2], legN: [22, -16], legF: [2, -22], hip: STAND_HIP - 14 },
   // on a seat: the spot is the seat's top edge
   sit: { lean: 3, head: 0, armN: [14, 62], armF: [10, 58], legN: [88, 2], legF: [84, 6], hip: 20 },
   sitPhone: { lean: 10, head: 14, armN: [34, 118], armF: [30, 112], legN: [88, 2], legF: [84, 6], hip: 20 },
@@ -99,7 +108,9 @@ export function poseFor(act: Act, kind: "stand" | "sit" | "lie"): PoseName {
   if (!POSES[name]) { const up = POSES[act] ?? POSES.stand; POSES[name] = { ...up, lean: up.lean * 0.6 + 2, legN: [88, 2], legF: [84, 6], hip: 20 }; }
   return name;
 }
-for (const a of ACTS) poseFor(a, "sit");
+/** the states of a body (not acts a direction asks for) */
+const BODIES = ["brace", "cough", "wary", "cower", "shiver", "mourn", "winded"] as unknown as readonly Act[];
+for (const a of [...ACTS, ...BODIES]) poseFor(a, "sit");
 /** cross-legged on the floor, a mat or a pati: the spot is the floor under the hip */
 export const GROUND_LEGS = { legN: [80, -96] as [number, number], legF: [78, -100] as [number, number], hip: 20 };
 /**
@@ -112,7 +123,7 @@ export function groundPoseFor(act: Act): PoseName {
   if (!POSES[name]) { const up = POSES[poseFor(act, "sit")] ?? POSES.sit; POSES[name] = { ...up, lean: up.lean + 4, ...GROUND_LEGS }; }
   return name;
 }
-for (const a of ACTS) groundPoseFor(a);
+for (const a of [...ACTS, ...BODIES]) groundPoseFor(a);
 
 /** A step of the walk cycle (phase 0..1). */
 export function walkPose(phase: number): Pose {

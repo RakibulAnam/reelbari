@@ -25,7 +25,7 @@ export type Man = { who: string; loc: Loc; is: Is; face: 1 | -1; /** what goes o
 /** what goes on from one scene to the next inside a place */
 export type Memory = { set: number; men: Map<string, Man>; seats: Map<string, string>; home: Map<string, number>; /** more than four on the floor stand in two rows */ back: Set<string>; cars: Map<string, number>; crew: Map<string, string[]>; /** who has been in the picture here: the stage goes on showing them until it is told */ seen: Set<string>; tr: Terrain; side: Map<string, 1 | -1> };
 const POCKET = /pocket|jacket|coat|bag\b/;
-const PHONE = /phone|mobile|tablet/;
+const PHONE = /(?<!micro|head|ear|mega)phone|mobile|tablet/;
 /** the place in the second row that is farthest from those in front and from its own neighbours */
 export function gapIn(front: readonly number[], row: readonly number[]): number { let best = 0, room = -1; for (let x = -1.4; x <= 1.41; x += 0.1) { const d = Math.min(9, ...front.map((y) => Math.abs(y - x) * 1.1), ...row.map((y) => Math.abs(y - x))); if (d > room + 0.01) { room = d; best = x; } } return best; }
 export const groupOf = (w: string, rec: Rec) => rec.cast.find((c) => teamOf(c.id, rec)?.includes(w))?.id ?? w;
