@@ -198,9 +198,17 @@ function ledger(t: SceneTimeline, rec: Rec) {
     for (const x of Object.keys(has)) delete has[x]; Object.assign(has, sc.end.holds);
   });
 }
+/** in the water itself, not at its edge */
+export const INTO_WATER = /\b(?:in|into|through) (?:the |a |an )?(?:\w+ ){0,2}(?:river|pond|lake|canal|stream|sea|water)\b|(?:নদী|পুকুর|খাল|বিল|দিঘি|সাগর|পানি|জল)(?:তে|ে)(?:র মধ্যে)?(?=[\s।,!?]|$)/i;
+/** down through water, slowly */
+export const SINKING = /^s[iau]nk|^ডুব|^তলিয়ে/i;
+/** something leaves the ground, whatever the deed is called */
+export const UPWARD = /\b(?:lifts? ?off|lifts|lifted|takes? off|took off|blast\w*|launch\w*|rises?|rose|soars?|soared)\b|উড়|উঠ|উড়/i;
 /** a running after somebody who runs away, also where the record only says "run to" */
 export const CHASED = /^chas(?:e|es|ed|ing)$|^(?:তাড়া|তাড়া|ধাওয়া|ধাওয়া)/i;
 /** a turn that goes round and round, in the plain English of `how` */
 export const ROUND = /\b(?:spins?|spinning|whirl\w*|twirl\w*|pirouette\w*|round and round|(?:right |all the way )?a?round|circles?)\b/;
 /** the sound of somebody going into the water, as a word in the picture */
 export const SPLASH = { bn: "ঝপাস!", en: "SPLASH!" };
+/** an order in somebody's line ("Take the shot!"): the bare verb opens the clause, and nobody has done it yet */
+export const ordered = (line: string, word: string): boolean => /^[a-z]+$/i.test(word) && !/(?:ed|ing|s)$/i.test(word) && new RegExp(`(?:^|[.!?,;:]\\s*|\\b(?:please|now|just|and)\\s+)["'\u201c]?${word}\\b`, "i").test(line);

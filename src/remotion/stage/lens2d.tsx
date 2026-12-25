@@ -222,6 +222,10 @@ function marksOnGround(cam: Lens, kind: string, base: string): React.ReactNode {
   const out: React.ReactNode[] = [], dark = tone(base, 0.34), pale = tone(base, 0.42, 255), quad = (x0: number, z0: number, x1: number, z1: number, fill: string, key: string) => { const p = polyOf(cam, [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]]); if (p.length > 2 && Math.max(...p.map((q) => q.x)) > 0 && Math.min(...p.map((q) => q.x)) < W && Math.max(...p.map((q) => q.y)) > 0 && Math.min(...p.map((q) => q.y)) < H) out.push(<path key={key} d={path(p)} fill={fill} />); };
   const line = (a: P3, b: P3, key: string, w: number) => { const p = polyOf(cam, [a, b, b]); if (p.length > 1) out.push(<path key={key} d={path(p.slice(0, 2), false)} fill="none" stroke={dark} strokeWidth={w} strokeLinecap="round" />); };
   if (/road/.test(kind)) { quad(-60, -44, 60, -36.6, tone(base, 0.3, 255), "walk"); quad(-60, -36.6, 60, -36.1, dark, "kerb"); for (let i = -9; i < 10; i++) quad(i * 7, -24.4, i * 7 + 3.6, -23.9, "#fff8e4", `d${i}`); quad(-60, -12, 60, -11.4, pale, "edge"); }
+  else if (/_tea$/.test(kind)) {
+    // clipped bushes in combed rows behind the people, the earth between them
+    for (let r = 9; r >= 0; r--) { const z = -39 - r * 5.2, c = r % 2 ? "#3f7d3c" : "#2f6a34", top: P3[] = Array.from({ length: 61 }, (_, i): P3 => [-60 + i * 2, 1.75 + (i % 2 ? 0.5 : 0) + 0.25 * seeded(r * 70 + i, 1), z - (i % 2 ? 0.4 : 0)]), p = polyOf(cam, [...top, [60, 0, z + 1.4], [-60, 0, z + 1.4]]); if (p.length > 2) out.push(<path key={`t${r}`} d={path(p)} fill={c} stroke={tone(c, 0.45)} strokeWidth={3.4} strokeLinejoin="round" />); }
+  }
   else if (/brick|footpath|roof/.test(kind)) { for (let i = -12; i <= 12; i++) line([i * 2.6, 0, -58], [i * 2.6, 0, 6], `x${i}`, 2.4); for (let i = -24; i <= 3; i++) line([-40, 0, i * 2.6], [40, 0, i * 2.6], `z${i}`, 2.4); }
   else {
     const soft = /grass|paddy|mustard|path/.test(kind); for (let i = 0; i < 74; i++) {

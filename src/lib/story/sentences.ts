@@ -1,4 +1,6 @@
 import type { SceneTimeline } from "../../remotion/schema";
+import { namesMachine } from "../../remotion/prop/machines";
+import { namesBeast } from "../../remotion/recipe/species";
 import type { Sentence } from "./types";
 
 /**
@@ -121,7 +123,24 @@ export function sexAge(who: { id: string; name?: string; what?: string }, senten
 }
 
 /** the part of a body a sentence names, both languages, the finest word first; hands are what does it and count last */
-const PART_SAID: [RegExp, string][] = ([["fore-?heads?|\\bbrow\\b|temples?\\b|কপাল", "forehead"], ["\\blips?\\b|mouth|teeth|tooth|tongue|ঠোঁট|মুখে|দাঁত|জিভ|জিব", "mouth"], ["\\bnos(?:e|trils?)\\b|নাক", "nose"], ["\\bears?\\b|\\bকান", "ear"], ["\\beyes?\\b|চোখ", "eyes"], ["\\bcheeks?\\b|গাল(?!ি)", "cheek"], ["\\bchins?\\b|\\bjaw|\\bbeard|থুতনি|চিবুক|দাড়ি", "chin"], ["\\bnecks?\\b|throat|ঘাড়|গলা", "neck"], ["\\bhair\\b|\\bbraid|চুল|বেণী", "hair"], ["shoulders?|কাঁধ", "shoulder"], ["\\bchests?\\b|\\bheart\\b|বুক", "chest"], ["\\bbelly|stomach|\\bwaist|পেট|কোমর", "belly"], ["\\blaps?\\b|\\bthighs?|কোল|উরু", "lap"], ["\\bknees?\\b|হাঁটু", "knee"], ["\\bcal(?:f|ves)\\b|\\bshins?\\b", "knee"], ["\\bankles?\\b|\\bfeet\\b|\\bfoot\\b|\\btoes?\\b|\\bheels?\\b|গোড়ালি|পায়ে", "foot"], ["\\belbows?|\\bsleeves?|\\bwrists?|কনুই|কব্জি|আস্তিন", "sleeve"], ["\\bfaces?\\b|মুখ", "face"], ["\\bheads?\\b|মাথা", "head"]] as const).map(([r, v]) => [new RegExp(r.normalize("NFC"), "i"), v]);
+const PART_SAID: [RegExp, string][] = ([["fore-?heads?|\\bbrow\\b|(?:his|her|their|my|your|own) temples?\\b|কপাল", "forehead"], ["\\blips?\\b|mouth|teeth|tooth|tongue|ঠোঁট|মুখে|দাঁত|জিভ|জিব", "mouth"], ["\\bnos(?:e|trils?)\\b|নাক", "nose"], ["\\bears?\\b|\\bকান", "ear"], ["\\beyes?\\b|চোখ", "eyes"], ["\\bcheeks?\\b|গাল(?!ি)", "cheek"], ["\\bchins?\\b|\\bjaw|\\bbeard|থুতনি|চিবুক|দাড়ি", "chin"], ["\\bnecks?\\b|throat|ঘাড়|গলা", "neck"], ["\\bhair\\b|\\bbraid|চুল|বেণী", "hair"], ["shoulders?|কাঁধ", "shoulder"], ["\\bchests?\\b|\\bheart\\b|বুক", "chest"], ["\\bbelly|stomach|\\bwaist|পেট|কোমর", "belly"], ["\\blaps?\\b|\\bthighs?|কোল|উরু", "lap"], ["\\bknees?\\b|হাঁটু", "knee"], ["\\bcal(?:f|ves)\\b|\\bshins?\\b", "knee"], ["\\bankles?\\b|\\bfeet\\b|\\bfoot\\b|\\btoes?\\b|\\bheels?\\b|গোড়ালি|পায়ে", "foot"], ["\\belbows?|\\bsleeves?|\\bwrists?|কনুই|কব্জি|আস্তিন", "sleeve"], ["\\bfaces?\\b|মুখ", "face"], ["\\bheads?\\b|মাথা", "head"]] as const).map(([r, v]) => [new RegExp(r.normalize("NFC"), "i"), v]);
 /** how big a sentence calls a thing: the word stands up to two words before its name */
+/** somebody looks, leans or peeps over something: they are behind it */
+export const overSaid = (text: string): boolean => /\b(?:peek|peep|look|lean|peer|glanc|star|gaz|watch)\w*\b.*\bover\b|(?:ওপর|উপর) দিয়ে/i.test(text.normalize("NFC"));
 export const sizeSaid = (texts: readonly string[], id: string): "large" | "small" | undefined => { const n = id.split("-").pop()!.toLowerCase().replace(/s$/, ""); if (n.length < 3) return undefined; const r = new RegExp(`\\b(large|big|huge|giant|enormous|great|heavy|massive|tiny|small|little)\\s+(?:[\\w-]+\\s+){0,2}?${n.replace(/[^a-z]/g, "")}(?:s|es)?\\b`, "i"); for (const t of texts) { const m = r.exec(t); if (m) return /^(?:tiny|small|little)$/i.test(m[1]) ? "small" : "large"; } return undefined; };
 export const partSaid = (text: string): string | undefined => PART_SAID.find(([r]) => r.test(text.normalize("NFC")))?.[1];
+/** a sentence names this animal or machine: by its name or its kind, in English or Bangla */
+export const saysName = (text: string, id: string, what = ""): boolean => { const plain = id.replace(/-/g, " ").replace(/\d+$/, "").trim(); return plain.toLowerCase().split(" ").some((q) => q.length > 2 && new RegExp(`(?<![\\p{L}\\p{M}])${q}(?:s|es)?(?![\\p{L}\\p{M}])`, "iu").test(text)) || [plain, what].some((q) => !!q && (namesBeast(q, text) || namesMachine(q, text))); };
+/** "it", "the animal": it speaks of whichever of them was spoken of last */
+export const saysIt = (text: string): boolean => /(?<![\p{L}\p{M}])(?:it|its|itself|they|them|their|the (?:animal|beast|creature|bird|machine|vehicle)s?|সে|সেটা|সেটি|ওটা|এটা|এটি|ওটি|তাকে|ওকে|তার|ওর|তারা|তাদের|ওরা|ওদের|জন্তু(?:টা|টি)?|প্রাণী(?:টা|টি)?|পশু(?:টা|টি)?|পাখি(?:টা|টি)?|গাড়ি(?:টা|টি)?)(?![\p{L}\p{M}])/iu.test(text.normalize("NFC"));
+
+/** is this thing (our English id) among the script's words? A script in another alphabet cannot say: yes */
+export function textHas(text: string, id: string): boolean { if (!/[a-z]{3}/i.test(text) || /[^\x00-\u024f\u2000-\u206f]/.test(text.replace(/[\p{P}\p{S}\s]/gu, ""))) return true; const w = id.split("-").pop()!.replace(/(?:es|s)$/, ""); return w.length > 1 && new RegExp(`\\b${w.replace(/[^a-z0-9]/g, "")}`, "i").test(text); }
+/** what an English sentence says of a deed: its verb and what stands behind it, up to the next deed or the next stop. "" in any other language */
+export function phraseAt(text: string, word: string, others: readonly string[] = []): string {
+  if (!text || !/^[\x00-\u024f\u2000-\u206f]*$/.test(text)) return ""; const l = text.toLowerCase().split(/\s+/).filter(Boolean), plain = (x: string) => x.replace(/[^a-z0-9'-]/g, ""), w0 = plain(word.toLowerCase().split(/\s+/)[0] ?? ""), k = l.findIndex((x) => plain(x) === w0); if (!w0 || k < 0) return ""; const rest = new Set(others.map((x) => plain(x.toLowerCase().split(/\s+/)[0] ?? "")).filter((x) => x && x !== w0)), out: string[] = [];
+  for (const x of l.slice(k, k + 12)) { if (out.length && (rest.has(plain(x)) || /^(?:and|but|while|then|when|as|so)$/.test(plain(x)))) break; out.push(plain(x)); if (/[,.;:!?\u2014]$/.test(x)) break; } while (out.length > 1 && /^(?:a|an|the|to|of|with|his|her|their|its|my|for|by|from|and|at|on|in|into|onto|under|over)$/.test(out[out.length - 1])) out.pop(); return out.filter(Boolean).join(" ");
+}
+/** it speaks to its viewer: it explains or advises */
+const READER = /\b(?:you|your|yours|yourself|we|our|us|i|my|me|let's)\b|আপনি|আপনার|আপনাকে|তুমি|তোমার|তোমাকে|তোমরা|তুই|আমরা|আমাদের|আমি|আমার|আমাকে/i;
+export const toViewer = (text: string): boolean => READER.test(text);

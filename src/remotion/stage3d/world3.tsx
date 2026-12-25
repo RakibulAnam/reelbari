@@ -640,7 +640,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     h.userData.loose = l.id;
     if (spilt && l.lift < 3 && spilt.kind === "drop") { const o1 = e.form("spill", () => { const b = new Bench(look), m = b.on("water"); for (const [x, z, r] of [[0, 0, 0.62], [0.55, 0.12, 0.36], [-0.5, 0.18, 0.32], [0.95, -0.12, 0.13], [-0.86, -0.2, 0.1], [0.3, 0.5, 0.2]] as const) m.ball(r, "#80461f", x, 0.02, z, { sy: 0.06, sz: 0.62 }); return b.build({ size: 0.7, seed: 4 }); }), h1 = new THREE.Group(); h1.add(o1); stand(h1, l.x + 34, l.y + 4, depthAt(Math.max(l.y, FLOOR + 40)) - 0.05, 0.9); add(h1); }
   }
-  for (const o of look.near?.(sf) ?? []) add(o); aside3(s, cut, solved.map((q) => ({ x: q.n.outer.position.x, y: q.n.outer.position.y, z: q.n.outer.position.z, h: q.f.body.H * q.k, on: q.a.spot.split(".")[0] })), drawn);
+  for (const o of look.near?.(sf) ?? []) add(o); aside3(s, cut, solved.map((q) => ({ x: q.n.outer.position.x, y: q.n.outer.position.y, z: q.n.outer.position.z, h: q.f.body.H * q.k, on: q.a.spot.split(".")[0] })), drawn, (pl.shot.lays ?? []).flatMap((l) => (l.at ? [l.at.split(".")[0]] : [])));
   e.measured(); if (e.q?.lite) thrift(e, s, cut, solved.map((q) => ({ n: q.n, x: q.n.outer.position.x, z: q.n.outer.position.z })));
   // ── the only light left: a candle where it stands, a torch in a hand ──
   if (out || pl.blackout > 0.05) {
@@ -656,10 +656,10 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
  * What stands between the lens and the people is carried out for this set-up, as on a film set: a tree at the picture's edge,
  * a cupboard seen from behind. Judged once, from the middle of the set-up, so nothing comes or goes while one looks.
  */
-function aside3(s: Setting, cut: Cut, people: { x: number; y: number; z: number; h: number; on: string }[], pieces: Map<string, { o: THREE.Object3D; depth: number }>) {
+function aside3(s: Setting, cut: Cut, people: { x: number; y: number; z: number; h: number; on: string }[], pieces: Map<string, { o: THREE.Object3D; depth: number }>, bears: string[]) {
   const eye = cut.eyes[1], ax = axes(eye), v = new THREE.Vector3(), box = new THREE.Box3(), seen = (x: number, y: number, z: number) => { const [a, b, d] = ahead(eye, v.set(x, y, z), ax); return { x: eye.cx + (eye.f * a) / Math.max(0.1, d), y: eye.cy - (eye.f * b) / Math.max(0.1, d), d }; };
   const who = people.map((p) => { const a = seen(p.x, p.y, p.z), b = seen(p.x, p.y + p.h, p.z), w = (eye.f * p.h * 0.26) / Math.max(0.1, a.d); return { x0: a.x - w, x1: a.x + w, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y), d: a.d }; }).filter((q) => q.d > 0.5 && q.x1 > 0 && q.x0 < W && q.y1 > 0 && q.y0 < 1920);
-  const used = new Set(people.map((p) => p.on)), things = [...s.near.children.filter((o) => o.userData.prop), ...(cut.eyes.every((e) => Math.abs(e.yaw) < 12 && e.pitch < 12) ? [] : [...pieces].filter(([id]) => !used.has(id)).map(([, q]) => q.o))];
+  /* (nor what carries a thing: a kettle without its stove hangs in the air) */ const used = new Set([...people.map((p) => p.on), ...bears]), things = [...s.near.children.filter((o) => o.userData.prop), ...(cut.eyes.every((e) => Math.abs(e.yaw) < 12 && e.pitch < 12) ? [] : [...pieces].filter(([id]) => !used.has(id)).map(([, q]) => q.o))];
   // (from behind the back wall, what is built into it is gone with it)
   const behind = new Set(eye.eye[2] < -WALL ? [...pieces.values()].filter((q) => q.depth > WALL - 0.8).map((q) => q.o) : []);
   for (const o of things) {

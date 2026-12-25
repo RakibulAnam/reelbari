@@ -34,22 +34,25 @@ const text = (c: Msg["content"]) => (typeof c === "string" ? c : c.map((p) => p.
 /** what the app asks of the model's thinking (OpenRouter's `reasoning`): off, or little; without it the CLI thinks as it likes */
 type Reasoning = { enabled?: boolean; effort?: string };
 /** `onText`: told every new piece of the answer while it is written (the CLI's stream-json); without it the answer comes in one */
-function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoning, onText?: (piece: string) => void): Promise<{ result: string; inTok: number; outTok: number }> {
+function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoning, onText?: (piece: string) => void, tries = 9): Promise<{ result: string; inTok: number; outTok: number }> {
   return new Promise((resolve, reject) => {
     if (gone?.aborted) return reject(new Error("the client went away"));
     // (measured on a 9-sentence story: MAX_THINKING_TOKENS=0 alone still thought for 11,393 tokens, low effort wrote 1,094)
     const effort = think?.enabled === false ? ["--effort", "low"] : /^(low|medium|high)$/.test(think?.effort ?? "") ? ["--effort", think!.effort!] : [];
-    const p = spawn("claude", ["-p", "--model", MODEL, ...effort, ...(onText ? ["--output-format", "stream-json", "--include-partial-messages", "--verbose"] : ["--output-format", "json"]), "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"], env: think?.enabled === false ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env });
+    // (even so it thinks before every second long answer, 10,000 tokens and a minute, which a model with thinking off never does: then it is stopped at its first thought and asked again)
+    const quiet = think?.enabled === false, live = !!onText || quiet; let again = false;
+    const p = spawn("claude", ["-p", "--model", MODEL, ...effort, ...(live ? ["--output-format", "stream-json", "--include-partial-messages", "--verbose"] : ["--output-format", "json"]), "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"], env: think?.enabled === false ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env });
     let out = "", err = "", rest = "";
     // (a letter cut in two by the pipe is put together again by the stream itself)
     p.stdout.setEncoding("utf8");
     p.stdout.on("data", (d: string) => {
-      if (!onText) { out += d; return; }
+      if (!live) { out += d; return; }
       const lines = (rest + d).split("\n"); rest = lines.pop() ?? "";
       for (const l of lines) {
-        let j: { type?: string; event?: { type?: string; delta?: { type?: string; text?: string } } }; try { j = JSON.parse(l); } catch { continue; }
+        let j: { type?: string; event?: { type?: string; content_block?: { type?: string }; delta?: { type?: string; text?: string } } }; try { j = JSON.parse(l); } catch { continue; }
         if (j.type === "result") out = l;
-        else if (j.type === "stream_event" && j.event?.type === "content_block_delta" && j.event.delta?.type === "text_delta" && j.event.delta.text) onText(j.event.delta.text);
+        else if (quiet && tries > 1 && j.event?.type === "content_block_start" && /thinking/.test(j.event.content_block?.type ?? "")) { again = true; p.kill("SIGTERM"); return; }
+        else if (j.type === "stream_event" && j.event?.type === "content_block_delta" && j.event.delta?.type === "text_delta" && j.event.delta.text) onText?.(j.event.delta.text);
       }
     });
     p.stderr.on("data", (d) => (err += d));
@@ -59,7 +62,8 @@ function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoni
     gone?.addEventListener("abort", kill, { once: true });
     p.on("close", (code) => {
       gone?.removeEventListener("abort", kill);
-      if (onText && !out) out = rest;
+      if (again) { ask(system, prompt, gone, think, onText, tries - 1).then(resolve, reject); return; }
+      if (live && !out) out = rest;
       try {
         const j = JSON.parse(out) as { result?: string; is_error?: boolean; usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number } };
         if (j.is_error || typeof j.result !== "string") return reject(new Error(`claude: ${j.result ?? err.slice(0, 300)}`));

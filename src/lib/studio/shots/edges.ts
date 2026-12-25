@@ -25,6 +25,10 @@ export function cutsIn(p: Pictured, v: Pick<CamView, "share" | "near">, e: Edge)
     const upright = !b.aboard && low - hip > r * 1.2 && hip - chin > r * 0.6; return upright && e.y1 > hip + (low - hip) * 0.36 && e.y1 < low - r * 0.08 ? [{ who: b.who, w: 0.9, how: "leg" }] : [];
   }));
 }
+/** a mended picture keeps the one that was planned: when the voices move the cuts it is mended anew from that, so there and back is the same reel */
+type Mended = CamKey & { planned?: { lens: CamView; /** which mended lens it belongs to: one that somebody has changed since is a plan of its own */ of: number } };
+const markOf = (l: CamView): number => { const { skip: _s, ...v } = l; void _s; let h = 7; for (const c of JSON.stringify(v)) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return h; };
+export function asPlanned(key: CamKey): CamKey { const { planned: p, ...k } = key as Mended; return p && k.lens && markOf(k.lens) === p.of ? { ...k, lens: { ...p.lens, ...(k.lens.skip ? { skip: true } : {}) } } : k; }
 const heavy = (l: readonly BadCut[]) => l.reduce((a, x) => a + x.w, 0);
 
 /** who may be left out of a picture, and who may take a step for it */
@@ -36,7 +40,12 @@ export function others(v: CamView, seen: Pictured, bad: readonly BadCut[], may: 
   const aside: { d: number; at?: [number, number] }[] = [{ d: 0 }]; if (at0) for (const [dx, dy] of [[0.08, 0], [-0.08, 0], [0.16, 0], [-0.16, 0], [0, -0.06], [0, 0.06], [0, -0.13], [0.26, 0], [-0.26, 0]]) aside.push({ d: Math.abs(dx) * 5 + Math.abs(dy) * 7, at: [round(Math.max(0.14, Math.min(0.86, at0[0] + dx))), round(Math.max(0.12, Math.min(0.66, at0[1] + dy)))] });
   // who stands at the very edge of a drawn stage takes a step in: that stage has nothing beside it to step back to
   const stands = (who: string) => { const b = seen.bodies.find((x) => x.who === who); return !!b && (b.foot ?? 0) - (b.hip ?? 0) > b.head.r * 1.2; }, half = bad.filter((b) => b.how === "side" && may.move(b.who, stands(b.who)) > 0), step = (over: number): CamView | null => { const cos = flat ? 1 : Math.cos((v.yaw * Math.PI) / 180); if (!half.length || Math.abs(cos) < 0.4) return null; const s = { ...(v.stage?.who ?? {}) }; for (const b of half) { const h = seen.bodies.find((x) => x.who === b.who)?.head; if (!h) continue; const px = h.x < 540 ? h.r * over - h.x : 1080 - h.r * over - h.x, u = (px / h.r) * 0.5 / cos, most = may.move(b.who, stands(b.who)); if (Math.abs(u) > most) continue; s[b.who] = { ...(s[b.who] ?? {}), dx: round((s[b.who]?.dx ?? 0) + u) }; } return { ...v, stage: { ...(v.stage ?? {}), who: s } }; };
-  const leg = bad.some((b) => b.how === "leg"), who: { c: number; v: CamView }[] = [{ c: 0, v }]; if (sides.length) who.push({ c: 0.9, v: { ...v, frame: [...v.frame, ...sides] } }); if (sides.length && sides.every(may.go)) who.push({ c: 1.5, v: { ...v, stage: { ...(v.stage ?? { who: {} }), drop: [...(v.stage?.drop ?? []), ...sides] } } });
+  const leg = bad.some((b) => b.how === "leg"), who: { c: number; v: CamView }[] = [{ c: 0, v }]; if (sides.length) who.push({ c: 0.9, v: { ...v, frame: [...v.frame, ...sides] } }); if (sides.length) {
+    // (room for everybody who is in it anyway, or else the one taken in pushes the next one over the edge; a drawn page seen askew is seen straight)
+    const all = [...new Set([...v.frame, ...sides, ...seen.bodies.filter((b) => b.inside > 0.4).map((b) => b.who)])]; if (all.length > v.frame.length + sides.length) who.push({ c: 1.1, v: { ...v, frame: all } });
+    if (flat && v.yaw) who.push({ c: 1.2, v: { ...v, yaw: 0 } }, { c: 1.3, v: { ...v, yaw: 0, frame: all } });
+  }
+  if (sides.length && sides.every(may.go)) who.push({ c: 1.5, v: { ...v, stage: { ...(v.stage ?? { who: {} }), drop: [...(v.stage?.drop ?? []), ...sides] } } });
   for (const [c, over] of flat ? [[0.3, 1.35], [0.5, 1.9]] : [[0.7, 1.35], [1, 1.9]]) { const s = step(over); if (s) who.push({ c, v: s }); }
   // (from the floor the feet sink under the picture: a little higher they are in it)
   if (leg && v.pitch < 0) who.push({ c: 0.5, v: { ...v, pitch: round(v.pitch / 2) } }, { c: 0.9, v: { ...v, pitch: 0 } });
@@ -51,8 +60,9 @@ export function others(v: CamView, seen: Pictured, bad: readonly BadCut[], may: 
 }
 /** does the other picture still show what this one shows: whoever it is about, their faces, large enough; nobody new left out */
 export function holds(a: Pictured, b: Pictured, v: CamView, keep: readonly string[], drop: readonly string[]): boolean {
-  if (b.gone.some((g) => !a.gone.some((x) => x.who === g.who) && !drop.includes(g.who))) return false;
-  return [...new Set([...v.frame, ...keep])].every((w) => { const p = a.bodies.find((x) => x.who === w), q = b.bodies.find((x) => x.who === w); if (!p) return true; if (!q) return false; const first = w === v.frame[0] || keep.includes(w); /* (whoever only stands by may have somebody before them for a moment, and whoever is walking out may be further out) */ return (q.inside >= Math.min(0.72, p.inside - (p.inside < 0.7 ? 0.16 : 0.06)) || q.tall > p.tall * 1.1 && q.inside > 0.42) && (q.face || !p.face || !first) && q.head.r >= Math.min(42, p.head.r * 0.9) && q.head.r >= p.head.r * 0.52; });
+  // (who is left out for the edge's sake stood at the edge: nobody whose place is in the picture is taken out of it)
+  if (b.gone.some((g) => !a.gone.some((x) => x.who === g.who) && (g.mid || !drop.includes(g.who)))) return false;
+  return [...new Set([...v.frame, ...keep])].every((w) => { const p = a.bodies.find((x) => x.who === w), q = b.bodies.find((x) => x.who === w); if (!p) return true; if (!q) return false; /* (half a face at the edge showed nothing that could be lost: whole is better, however much smaller) */ if (!p.face && p.inside < 0.45 && q.face && q.inside > 0.7) return true; const first = w === v.frame[0] || keep.includes(w); /* (whoever only stands by may have somebody before them for a moment, and whoever is walking out may be further out) */ return (q.inside >= Math.min(0.72, p.inside - (p.inside < 0.7 ? 0.16 : 0.06)) || q.tall > p.tall * 1.1 && q.inside > 0.42) && (q.face || !p.face || !first) && q.head.r >= Math.min(42, p.head.r * 0.9) && q.head.r >= p.head.r * 0.46; });
 }
 /**
  * One shot's pictures, each mended where its first moment cuts badly. `look`: the picture of key k at a share of the shot (null: it cannot
@@ -71,7 +81,7 @@ function mendEdges(cam: readonly CamKey[], sec: number, style: string, look: (ca
       if (t.cost * 0.22 >= best.score || n++ > 60 || budget.left <= 0) break; const alt = out.map((x, j) => (j === k ? { ...x, lens: t.lens } : x)), p = look(alt, k, start); budget.left--; if (!p) continue; const print = p.bodies.map((q) => `${q.who}${q.head.x | 0}.${q.head.y | 0}.${q.head.r | 0}`).join(); if (same.has(print)) continue; same.add(print); const drop = t.lens.stage?.drop ?? []; if (heavy(cutsIn(p, t.lens, e)) + t.cost * 0.22 >= best.score - 0.05 || !holds(first0, p, v, who, drop)) continue;
       const l = later.map((s) => look(alt, k, s)); budget.left -= 2; const score = heavy(both(p, l[0], t.lens)) + t.cost * 0.22; if (score >= best.score - 0.05) continue; if (l.some((q, j) => q && was[j] && !holds(was[j]!, q, v, who, drop))) continue; best = { score, lens: t.lens };
     }
-    if (best.lens !== v) out[k] = { ...key, lens: best.lens };
+    if (best.lens !== v) out[k] = { ...key, lens: best.lens, planned: { lens: v, of: markOf(best.lens) } } as Mended;
   });
   return { cam: out };
 }

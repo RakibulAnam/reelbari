@@ -1,4 +1,4 @@
-import { TILT } from "../../studio/mount";
+import { LOW_WALL } from "../../studio/pieces"; import { pulledBy } from "../kinds"; import { TILT } from "../../studio/mount";
 import type { ActorKey } from "../../../remotion/stage/types";
 import type { Deed, Is, Told } from "../types";
 import { nowOf } from "../play";
@@ -6,16 +6,17 @@ import { evAt, gapIn, groupOf, type Loc, type Scene } from "./scene";
 import { BACK, half, metres, middle, pieceAt, px, ROW, seatsOf, STAIRCASE, STEPS, TOP, words } from "./spots";
 import { VEHICLE } from "../repair";
 import { ROUND, SPLASH } from "../rules";
-import { footOf, holdsOf, holdSurfaces, isUp, LADDER_TOP, LOW_WALL, perch, trunks, trunkX, underOf } from "./supports";
+import { footOf, holdsOf, holdSurfaces, isUp, LADDER_TOP, perch, trunks, underOf } from "./supports";
 import { inWater, isBoat, machineWords } from "./world";
 import { attrsOf } from "../../../remotion/world/kits/words";
-import { flies } from "./beasts";
+import { hovers, flies } from "./beasts";
 import { goings } from "./motion";
 import { projectionOf } from "../../../remotion/stage/styles/registry";
 import { pieceId } from "../../studio/brief";
 
 /** Ways a body changes place, by row (STORY 5.4). `S` is the writer of the shot (scene.ts). */
 export type D = Told["deeds"][number];
+/** what the wind takes: it lifts, turns over and is carried off the way the wind goes */ export function blownOff(S: Scene) { for (const d of S.told.deeds) { const s = S.at(d.at), th = S.drawn(d.who); if (!th || S.mem.men.has(d.who) || S.alive(th) || s < 0 || s > S.sec - 0.6 || !/^(?:blow|fly|leave|go|drift|run)$/.test(d.do) || (d.do !== "blow" && !S.told.world.some((w) => /wind|storm/.test(w.v.what) && w.v.place === S.place))) continue; const at = S.lays.filter((l) => l.thing === th && l.t <= S.T(s) + 0.001).at(-1)?.at, m = /^@(-?\d+)/.exec(at ?? ""); if (!m) continue; const near = [...S.mem.men.values()].filter((q) => q.loc.kind === "floor").map((q) => q.loc.x), x0 = Math.min(0.2, near.some((x) => x < -0.6) ? 0.2 : -0.1), T = Math.min(3.2, S.sec - s); S.lays = S.lays.filter((l) => l.thing !== th); S.lays.push({ t: 0, thing: th, at: S.floor(x0, false, ROW) }); for (let k = 0; k <= 16; k++) { const u = k / 16; S.lays.push({ t: S.T(s + u * T), thing: th, at: S.floor(x0 + 1.9 * u ** 1.6, false, ROW), lift: Math.round(560 * u ** 0.8 + 70 * Math.sin(u * 9)), turn: Math.round(170 * u + 22 * Math.sin(u * 11)) }); } S.rungs[d.n] = "a"; } }
 /** stages one deed of going; false: it is not one of these, and the old rows of scene.ts have it */
 export function movesAct(S: Scene, who: string, d: D, s: number): boolean {
   if (d.do === "turn" && spins(S, who, d, s)) { S.rungs[d.n] = "a"; return true; }
@@ -76,7 +77,7 @@ export function walkTo(S: Scene, who: string, s: number, from: Loc, to: Loc, run
   const [x0, y0] = spotOf(S, from), [x1, y1] = spotOf(S, to), m = S.mem.men.get(who)!, f = (x1 > x0 ? 1 : x1 < x0 ? -1 : m.face) as 1 | -1, lo = Math.min(x0, x1) + 60, hi = Math.max(x0, x1) - 60;
   // what begins in a picture ends in it: they set off earlier, and hurry when even that is too late
   const stair = stepsOf(S, from.of === to.of ? undefined : isStep(to) ? to.of : from.of), way = stair ? Math.hypot(px(stair.x0 - 0.12, stair.row) - x0, stair.row - y0) + Math.hypot(x1 - px(stair.x0 - 0.12, stair.row), y1 - stair.row) + 40 : Math.hypot(x1 - x0, y1 - y0), busy = busyOf(S), before = Math.max(0, busy.get(who) ?? 0, ...(S.keys[who] ?? []).filter((k) => k.at !== undefined && k.t * S.sec < s - 0.02).map((k) => k.t * S.sec)), latest = (q: number) => Math.max(before + 0.05, S.sec - 0.15 - way / q);
-  if (!run && latest(WALK) + way / WALK > S.sec - 0.1) run = true; const v = run ? RUN : WALK, gait = { walk: true, ...(run ? { by: "run" as const } : {}) }; s = Math.max(Math.min(s, latest(v)), busy.get(who) ?? 0);
+  if (!run && latest(WALK) + way / WALK > S.sec - 0.1) run = true; const /* (three horses go by one behind the other, each on its own line) */ nth = S.told.is[who] || !S.alive(who) ? 0 : Math.max(0, Number(/(\d)$/.exec(who)?.[1] ?? 1) - 1); s += nth * 0.32; const v = run ? RUN : WALK, gait = { walk: true, ...(run ? { by: "run" as const } : {}) }; s = Math.max(Math.min(s, latest(v)), busy.get(who) ?? 0);
   const there = [...others].flatMap((w) => { const o = S.mem.men.get(w); if (w === who || !o || !/^(?:floor|high)$/.test(o.loc.kind)) return []; const [x, y] = spotOf(S, o.loc); return x > lo && x < hi ? [{ x, y }] : []; }).sort((p, q) => (p.x - q.x) * f);
   const near = there.filter((o) => Math.abs(o.y - (y0 + ((y1 - y0) * (o.x - x0)) / (x1 - x0 || 1))) < 75); let s1 = s, x = x0, y = y0;
   const outside = S.keys[who]?.find((k) => k.t === 0); if (from.kind === "off" && outside && /^(?:off|@-220|@1300)/.test(`${outside.at}`)) { outside.at = "off"; S.key(who, s1, { at: from.at, by: "cut", face: f, pose: "stand" } as ActorKey); s1 += 0.04; }
@@ -85,7 +86,7 @@ export function walkTo(S: Scene, who: string, s: number, from: Loc, to: Loc, run
     if (!S.sups.some((q) => q.who === who)) S.sup(who, 0, { by: "feet", move: "still", ...(up ? {} : { on: from.of }) }); if (!up) S.sup(who, s1, { by: "feet", move: "still", on: from.of }); S.key(who, s1, { at: `@${ax},${ay}`, face: g(ax - x0), pose: "stand", ...gait } as ActorKey); s1 += leg + 0.02;
     S.sup(who, s1, { by: "feet", move: "still", ...(up ? { on: to.of } : {}) }); S.key(who, s1, { at: to.at, face: g(x1 - ax), pose: "stand", ...gait } as ActorKey); const end = s1 + Math.max(0.36, Math.hypot(x1 - ax, y1 - ay) / v); if (up && m.is.pose === "sit" && end < S.sec) { S.key(who, end, { pose: "sit", face: -1 }); S.sup(who, end + 0.05, { by: "seat", on: to.of, move: "still" }); m.face = -1; } else if (!up && m.is.pose !== "stand" && to.kind !== "off" && end < S.sec) S.key(who, end, { pose: S.pose(who) }); if (to.kind === "off" && end + 0.05 < S.sec) S.key(who, end + 0.05, { at: "off" } as ActorKey); busy.set(who, end); return end; }
   if (near.length) {
-    const lines = from.kind === "high" ? [TOP - 80] : [1500, 1545, 1690], line = lines.map((q) => ({ q, room: Math.min(...there.map((o) => Math.abs(o.y - q))) })).sort((p, q) => Math.min(75, q.room) - Math.min(75, p.room))[0].q, vias = near.length > 1 ? [near[0].x, near[near.length - 1].x] : [near[0].x];
+    const lines = from.kind === "high" ? [TOP - 80] : [1500, 1545, 1690], line = lines.map((q) => ({ q, room: Math.min(...there.map((o) => Math.abs(o.y - q))) })).sort((p, q) => Math.min(75, q.room) - Math.min(75, p.room))[nth % lines.length].q, vias = near.length > 1 ? [near[0].x, near[near.length - 1].x] : [near[0].x];
     for (const vx of vias) { const d = Math.max(0.52, Math.hypot(vx - x, line - y) / v); if (s1 + d > S.sec - 0.3) break; S.key(who, s1, { at: `@${Math.round(vx)},${line}`, face: f, pose: "stand", ...gait } as ActorKey); s1 += d + 0.02; x = vx; y = line; }
   }
   S.key(who, s1, { at: to.at, face: f, pose: to.kind === "off" ? "stand" : S.pose(who), ...gait } as ActorKey); const end = s1 + Math.hypot(x1 - x, y1 - y) / v; if (to.kind === "off" && end + 0.1 < S.sec) S.key(who, end + 0.1, { at: "off" } as ActorKey); busy.set(who, end); return end;
@@ -195,22 +196,24 @@ export function locate(S: Scene, who: string, is: Is, from: Loc | undefined, oth
   if (p && is.rel === "under" && is.pose !== "stand") { const x = middle(S.L, p.id)!;
     // (one creeps under it on all fours; several sit there hunched, shoulder to shoulder)
     const n = underOf(S.told, S.place, of!, (w) => S.who(w).length); if (!S.alive(who) && is.pose !== "lie" && n > 1) { if (from?.kind === "under" && from.of === p.id) return from; const there = [...S.mem.men.values()].filter((m) => m.who !== who && m.loc.kind === "under" && m.loc.of === p.id).map((m) => m.loc.x), x0 = [...Array(9).keys()].map((k) => x + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.62 + (n % 2 ? 0 : 0.31)).find((v) => there.every((y) => Math.abs(y - v) > 0.55)) ?? x; return { kind: "under", x: x0, at: S.floor(x0, true, BACK + 20), of: p.id, huddle: true }; }
-    return { kind: "under", x, at: S.floor(x, false, S.alive(who) ? BACK + 20 : ROW), of: p.id }; }
+    return { kind: "under", x, at: S.floor(x, false, S.alive(who) ? BACK + 20 : is.pose === "lie" ? BACK : ROW), of: p.id }; }
   let want = from && from.kind === "floor" ? from.x : home; /* (a door, a window, a board are in the wall: whoever has to do with them goes to the back of the room, whoever hides behind a door right to the wall) */ const wall = !!p && WALL.test(p.id) && !sits;
   if (p) { const m = middle(S.L, p.id)!, w = metres(p.x + p.w, BACK) - metres(p.x, BACK), s = m > 0.25 ? -1 : m < -0.25 ? 1 : from && from.x < m ? -1 : 1; const hid = [...S.mem.men.values()].some((o) => o.who !== who && o.loc.kind === "under" && o.loc.of === p.id); /* (not in front of whoever hides there) */ want = is.rel === "on" || is.rel === "under" || wall && is.rel !== "behind" && is.rel !== "beside" ? m : m + s * (wall ? w / 2 - 0.12 : w / 2 + (hid ? 0.6 : 0.25)); if (from?.kind === "floor" && !hid && Math.abs(from.x - m) < w / 2 + 0.7 && is.rel !== "on" && is.rel !== "under" && !wall) want = from.x; }
+  else if (of && S.mem.cars.has(of) && pulledBy(S.told, S.o.rec, of).includes(who.replace(/\d$/, ""))) { /* (harnessed: before the cart, side by side, seen both) */ const l = pulledBy(S.told, S.o.rec, of).flatMap((w) => S.who(w)), k = Math.max(0, l.indexOf(who)), x = S.mem.cars.get(of)! + 1.75 - k * 0.22, row = k % 2 ? BACK : 1560; return { kind: "floor", x, at: S.floor(x, false, row), row }; }
   else if (of && S.mem.cars.has(of)) { const c = S.mem.cars.get(of)!; if (from?.kind !== "in") want = c + ((from && from.kind !== "off" ? from.x : home) < c ? -0.46 : 0.46); }
-  else if (S.isOne(of)) { const m = S.mem.men.get(S.who(of)[0]), g = half(is.pose) + half(m?.is.pose ?? "stand") + 0.22; if (m && m.loc.kind !== "off") { const s = (from && from.kind === "floor" ? from.x : home) < m.loc.x ? -1 : 1; if (Math.abs(want - m.loc.x) > g + 0.35 || Math.abs(want - m.loc.x) < g) want = m.loc.x + s * g; } }
+  else if (S.isOne(of)) { const m = S.mem.men.get(S.who(of)[0]), g = half(is.pose) + half(m?.is.pose ?? "stand") + 0.22 + Math.min(0.8, bulk(S, who) + bulk(S, S.who(of)[0])); if (m && m.loc.kind !== "off") { const /* (a herd that runs after somebody comes from one side) */ lead = !S.told.is[who] && S.alive(who) && !bulk(S, who) ? S.mem.men.get(who.replace(/\d$/, "1"))?.loc : undefined, s = (lead && lead.kind === "floor" ? lead.x : from && from.kind === "floor" ? from.x : home) < m.loc.x ? -1 : 1; if (Math.abs(want - m.loc.x) > g + 0.35 || Math.abs(want - m.loc.x) < g) want = m.loc.x + s * g; } }
   // off a ride they step down behind it, clear of whoever goes on with it
   if (from?.kind === "in" && !isBoat(from.of ?? "")) want = from.x - 1.15 < range[0] - 0.2 ? from.x + 1.15 : from.x - 1.15;
   const down = from && isStep(from) ? stepsOf(S, from.of) : undefined; if (down) want = down.x0 - 0.35;
-  /* (who hides behind a tree or a low wall is behind it, half seen, not before it) */ const veil = !!p && is.rel === "behind" && !sits && (p.kind === "tree" || p.build?.what === LOW_WALL); if (veil) want = p!.kind === "tree" ? trunkX(p!) + (from && from.x < trunkX(p!) ? -0.2 : 0.2) : middle(S.L, p!.id)!;
-  want = Math.max(range[0], Math.min(range[1], want)); S.tight = false; let row = veil ? 1390 : wall ? (is.rel === "behind" ? 1390 : BACK) : S.mem.back.has(who) && !S.isOne(of) ? BACK : ROW, x = S.free(who, want, is.pose, range, others, row, of);
+  /* (who hides behind a tree or a low wall is behind it, half seen, not before it) */ const veil = !!p && is.rel === "behind" && !sits && (p.kind === "tree" || p.build?.what === LOW_WALL); if (veil) { const at = `${p!.id}.rear`, q = S.L.spots[at]; want = q ? metres(q.x, BACK) : middle(S.L, p!.id)!; if (q && !others.some((o) => o !== who && S.mem.men.get(o)?.loc.at === at)) return { kind: "floor", x: want, at, row: 1390 }; }
+  want = Math.max(range[0], Math.min(range[1], want)); S.tight = false; let row = veil ? 1390 : wall ? (is.rel === "behind" ? 1390 : BACK) : S.mem.back.has(who) && !S.isOne(of) || /* (a large animal beside somebody hides nobody) */ bulk(S, who) ? BACK : ROW, x = S.free(who, want, is.pose, range, others, row, of);
   // (at a thing of the room with somebody before it: past them, in the other row)
   if (p && !sits && !wall && !S.tight && Math.abs(x - want) > 0.4) { const o = row === ROW ? BACK : ROW, x2 = S.free(who, want, is.pose, range, others, o, of); if (!S.tight && Math.abs(x2 - want) < Math.abs(x - want) - 0.3) { x = x2; row = o; } S.tight = false; }
   // (no room left in S row: the other one)
   if (S.tight && !sits && !wall) { S.tight = false; const o = row === ROW ? BACK : ROW, x2 = S.free(who, want, is.pose, range, others, o, of); if (!S.tight) { x = x2; row = o; } }
   return { kind: "floor", x, at: S.floor(x, sits, row), ...(row !== ROW ? { row } : {}), ...(wall ? { wall } : {}) };
 }
+/** half the length of an animal as high as a person's chest or higher, metres; 0 for everybody else */ const bulk = (S: Scene, who: string): number => { const h = S.alive(who) ? S.t.things?.find((q) => q.id === who)?.height ?? 0 : 0; return h > 0.75 ? h * 0.6 : 0; };
 /** parts of a wall */
 const WALL = /(?:^|-)(?:door|doorway|gate|window|blackboard|whiteboard|board|painting|picture|mirror|noticeboard|poster)$/;
 /** water with nothing before it, as near as can be */
@@ -223,6 +226,7 @@ function ownSide(S: Scene, who: string, piece: string, kind: "sit" | "lie", from
 /** how far behind the people on foot the water of a place lies */
 const WATER_Z = -2.6, solid = (S: Scene) => /^(?:clay|retro3d)$/.test(S.t.template);
 export function support(S: Scene, who: string, loc: Loc, is: Is, s: number) {
+  if (hovers(S, who, loc, s)) return;
   // on a ladder, a trunk, a rope, under a limb: they come up to their place on it and stay there
   if (loc.kind === "hold") { const kind = holdsOf(S.told, S.place).get(loc.of!), on = kind ? `hold.${loc.of}` : loc.of, hangs = is.pose === "hang", top = is.pose === "stand" && kind === "ladder" ? LADDER_TOP - 0.55 : hangs ? 1.75 : /* (up a trunk one is seen to get somewhere) */ kind ? 1.45 : 2.05, rises = s > 0.05; if (rises && !S.sups.some((q) => q.who === who)) S.sup(who, 0, { by: "feet", move: "still" }); return void S.sup(who, s, hangs && kind !== "rope" ? { by: "hands", on, move: "grip", effort: 2 } : { by: hangs ? "hands" : "hands+feet", on, move: hangs ? "grip" : "climb", path: rises ? [{ t: S.T(s), at: [0, 0.95, 0] }, { t: S.T(Math.min(S.sec, s + 1 + (top - 0.95) * 1.3)), at: [0, top, 0] }] : [{ t: 0, at: [0, top, 0] }] }); }
   const had = S.sups.some((q) => q.who === who); if (isStep(loc)) return void S.sup(who, s, { by: is.pose === "sit" ? "seat" : "feet", on: loc.of, move: "still" });

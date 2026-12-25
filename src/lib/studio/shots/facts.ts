@@ -20,7 +20,7 @@ export type Facts = {
   say?: string; line: string; newPlace: boolean; indoor: boolean; night: boolean; door: boolean; window: boolean; water: boolean; crowd: boolean;
   /** the vehicles of the shot, the one in front first; `aboard`: who sits on which */
   vehicles: string[]; moving: boolean; aboard: Record<string, string>; /** who is carried by whom, on a back or in the arms */ carried: Record<string, string>; /** whom the world itself carries (a wall, a rope, water, a bed): no picture leaves them out */ borne: string[];
-  /** the machines of the world (a rocket, a crane): `leaves`: it goes up from the ground in this shot; `goes`: it moves */ machines: { id: string; leaves: boolean; goes: boolean }[];
+  /** the machines of the world (a rocket, a crane): `leaves`: it goes up from the ground in this shot; `goes`: it moves; `stops`: when it has come to where the people are, 0..1 */ machines: { id: string; leaves: boolean; goes: boolean; stops?: number }[];
   /** a thing of the story that is held or lies here, and who has it as the scene opens */
   thing?: string; holds: Record<string, string>;
   /** the shot's own picture (a feed, a page, eyes of somebody): the planner leaves its camera alone */
@@ -30,7 +30,7 @@ export type Facts = {
 const OFF = /^off/;
 /** whom the world carries: by anything but their feet, or on feet that slide (a wave, a slope); in a flood that is everybody */
 const borneIn = (w: ReturnType<typeof worldIn>, here: ReadonlySet<string>): string[] => [...new Set([...(w?.supports ?? []).filter((x) => x.by !== "feet" || /^(?:glide|slide|spin|bounce|climb)$/.test(x.move)).map((x) => x.who), ...((w?.forces ?? []).some((f) => f.kind === "flow") ? here : [])])].filter((x) => here.has(x));
-const machinesIn = (w: ReturnType<typeof worldIn>): Facts["machines"] => (w?.assemblies ?? []).map((a) => { const p = (w?.supports ?? []).find((s) => s.who === a.id)?.path ?? [], ys = p.map((q) => q.at[1]); return { id: a.id, leaves: ys.length > 1 && Math.max(...ys) - ys[0] > 2, goes: p.length > 1 }; });
+const machinesIn = (w: ReturnType<typeof worldIn>): Facts["machines"] => (w?.assemblies ?? []).map((a) => { const p = (w?.supports ?? []).find((s) => s.who === a.id)?.path ?? [], ys = p.map((q) => q.at[1]); return { id: a.id, leaves: ys.length > 1 && Math.max(...ys) - ys[0] > 2, goes: p.length > 1, ...(p.length > 1 && Math.abs(p[p.length - 1].at[0]) < 4 && Math.abs(p[0].at[0]) > 6 ? { stops: p[p.length - 1].t } : {}) }; });
 const FULL_SCREEN = ["fp", "rig", "cctv", "feed", "show", "comic", "panels"] as const;
 export const isLocked = (sh: Shot): boolean => FULL_SCREEN.some((k) => !!(sh as unknown as Record<string, unknown>)[k]) || !!sh.cam?.some((k) => !!k.mount || !!k.pov || (!!k.view && k.view !== "main"));
 export const secondsOf = (t: SceneTimeline): number[] => { const m = computeTimelineMeta(t, null); return m.sceneFrames.map((n) => n / m.fps); };

@@ -11,7 +11,7 @@ import { LOOK, SYSTEM } from "./prompt";
 import { afterOf, moveOf } from "./move";
 import { rename } from "./repair";
 import { byRules } from "./rules";
-import { wordsOf } from "./sentences";
+import { toViewer, wordsOf } from "./sentences";
 import { DO, FEEL, POSE, REL, WORLD, type Beat, type Deed, type DeedPart, type Do, type Feel, type Is, type Pose, type Rec, type Rel, type Sentence, type World } from "./types";
 
 /**
@@ -68,11 +68,14 @@ export function recordOf(raw: unknown, sentences: Sentence[], /** places that ar
 }
 /** Said twice, before and behind the script: a model whose thinking cannot be switched off (some routes, the local proxy) then leaves it: 1,000 tokens and 6 to 13 s for nine sentences instead of 9,000 and 40 s, measured */
 const DIRECT = '\n\nAnswer directly. Do not reason, plan or draft before the answer: the first character you produce is "{".', ATONCE = 'Write the record. JSON only. Do not think first. Your very first character is "{".';
+/** Nobody has a name in it, and yet it tells what happens: a dog digs, a farmer ploughs, a ball rolls. Whoever it tells of does it, no viewer in their stead */
+export const isTale = (t: SceneTimeline, sentences: Sentence[]): boolean => !t.characters?.length && !sentences.some((s) => toViewer(s.text)) && (sentences.length <= 2 || byRules(t, sentences).cast.some((c) => c.id !== "me"));
+const TALE = 'Nobody is cast yet: cast exactly those the sentences tell of, people and animals, each with an id of their own ("dog", "farmer", "boy1", "boy2"; several of a kind: one with "n"), and THEY do the deeds, never somebody in their stead. No "me", no viewer, nobody who only looks on. What falls, rolls, flies or lies by itself is a thing: if the sentences tell of things alone, cast nobody and let the things do the deeds.';
 /** the user message: who there is, then the script, numbered */
 export function askFor(t: SceneTimeline, sentences: Sentence[], part?: { from: number; to: number }, think = true): string {
   const p = t.production, sheet = new Map((p?.cast ?? []).map((c) => [c.id, c.role])), people = (t.characters ?? []).map((c) => `${c.id} (${[c.name && c.name.toLowerCase() !== c.id ? c.name : "", `${c.age ?? "adult"} ${c.gender === "female" ? "woman" : "man"}`.replace("child woman", "girl").replace("child man", "boy"), sheet.get(c.id) ?? ""].filter(Boolean).join(", ")})`), things = (t.things ?? []).map((x) => `${x.id} (${(x.what ?? "").slice(0, 60)})`);
   const lines = sentences.map((s) => `${s.n}. [${s.says ? `${s.says} says${/* (typed without a break the teller goes on in the same breath) */ sentences[s.n - 2]?.says === s.says ? ", or the narrator goes on: then it happens" : ""}` : s.picture ? "picture" : "narrator"}] ${s.text}${s.seen ? `\n   (in the picture meanwhile: ${s.seen.replace(/\s+/g, " ")})` : ""}`);
-  return [people.length ? `Cast (use these ids): ${people.join(", ")}` : 'FORMAT: explainer. Nobody is cast yet: cast one person, id "me", an ordinary viewer, who ACTS every sentence with body and real things (rule 8). No beat without a deed of "me"; things never do deeds by themselves.', ...(things.length ? [`Things already drawn (use these ids): ${things.join(", ")}`] : []), ...lines, ...(sentences.some((s) => s.seen) ? ['What stands behind "in the picture meanwhile" is not spoken: it happens while that sentence is said. Write it as deeds of that sentence, "word" = the word of the sentence they fit best.'] : []), ...(part ? [`Write beats ONLY for sentences ${part.from} to ${part.to}. "start" and "things" say how everybody and everything is just before sentence ${part.from}.`] : []), think ? "Write the record. JSON only." : ATONCE].join("\n");
+  return [people.length ? `Cast (use these ids): ${people.join(", ")}` : isTale(t, sentences) ? TALE : 'Nobody is cast yet. If the script TELLS what somebody, an animal or a thing does or how it lies there, cast them and nobody else, never "me". Only if it explains or advises: cast one person, id "me", an ordinary viewer, who ACTS every sentence with body and real things (rule 5): no beat without a deed of "me", and things never do deeds by themselves.', ...(things.length ? [`Things already drawn (use these ids): ${things.join(", ")}`] : []), ...lines, ...(sentences.some((s) => s.seen) ? ['What stands behind "in the picture meanwhile" is not spoken: it happens while that sentence is said. Write it as deeds of that sentence, "word" = the word of the sentence they fit best.'] : []), ...(part ? [`Write beats ONLY for sentences ${part.from} to ${part.to}. "start" and "things" say how everybody and everything is just before sentence ${part.from}.`] : []), think ? "Write the record. JSON only." : ATONCE].join("\n");
 }
 const MOST = 3000, MOST_LOOK = 700;
 type Ask = { call: Caller; until: number; purse: ReturnType<typeof storyPurse> };
@@ -159,7 +162,7 @@ function join(a: Rec, b0: Rec, said: Said): Rec {
 }
 /** An explainer is acted, whoever wrote it: a scene in which nobody does anything gets what the rules read in its sentences, and somebody who thinks it over where they read nothing */
 export function acted(rec: Rec, t: SceneTimeline, sentences: Sentence[]): Rec {
-  if (t.characters?.length) return rec;
+  if (t.characters?.length || isTale(t, sentences) || /* (it tells of an animal, or of people nobody had cast: they act, and nobody shows it) */ rec.by !== "rules" && !rec.cast.some((c) => c.id === "me") && rec.beats.filter((b) => b.deeds.length).length > rec.beats.length / 2) return rec;
   const does0 = (id: string) => rec.beats.filter((b) => b.deeds.some((d) => d.who === id)).length, me = rec.cast.some((c) => c.id === "me") ? "me" : rec.cast.filter((c) => !c.living && !/child|baby|kid|patient|girl|boy/.test(`${c.id} ${c.what}`)).sort((a, b) => does0(b.id) - does0(a.id))[0]?.id ?? "me", cast = rec.cast.some((c) => c.id === me) ? rec.cast : [...rec.cast, { id: me, what: "an ordinary viewer" }], by = rec.by === "rules" ? rec : byRules(t, sentences), things = { ...rec.things }; let is: Is = rec.start[me] ?? { pose: "stand" };
   const does = (b?: Beat) => !!b?.deeds.some((d) => d.who === me), beats = rec.beats.map((b): Beat => {
     if (does(b)) { is = b.deeds.filter((d) => d.who === me && d.end).pop()?.end ?? is; return b; }
@@ -183,7 +186,7 @@ export async function writeRecord(call: Caller | null, t: SceneTimeline, sentenc
       const at = Date.now(), think = plan.think && !i, user = askFor(t, sentences, k > 1 ? p : undefined, think), whole = think ? { raw: await read(a, user, think), lack: [] as Sentence[], beside: 0 } : await readAll(a, user, own, i); let { raw, lack } = whole; raw.beats = list<Raw>(raw.beats).filter((b) => own.some((s) => s.n === nOf(b))); if (!(raw.beats as Raw[]).length) throw new Error("no beats of its own");
       const spare = () => READ + LOOKS - (Date.now() - at) / 1000 / TIME_SCALE;
       // (an explainer in which nobody does anything is asked for once more)
-      if (!t.characters?.length && !acts(raw) && spare() > 9) { const more = await read(a, `${user} "me" does what every sentence says.`, false).catch(() => null); if (more && acts(more)) { raw = { ...more, beats: list<Raw>(more.beats).filter((b) => own.some((s) => s.n === nOf(b))) }; lack = own.filter((s) => !list<Raw>(raw.beats).some((b) => nOf(b) === s.n)); } }
+      if (!t.characters?.length && !isTale(t, sentences) && !acts(raw) && spare() > 9) { const more = await read(a, `${user} "me" does what every sentence says.`, false).catch(() => null); if (more && acts(more)) { raw = { ...more, beats: list<Raw>(more.beats).filter((b) => own.some((s) => s.n === nOf(b))) }; lack = own.filter((s) => !list<Raw>(raw.beats).some((b) => nOf(b) === s.n)); } }
       if (whole.beside) notes.push(`${whole.beside} part${whole.beside > 1 ? "s" : ""} written beside it`); if (lack.length) { whys.push(`sentence ${lack.map((s) => s.n).join(", ")} did not arrive`); missed += lack.length; }
       const has = own.filter((s) => !lack.includes(s)), mineSaid: Said = {}, rec = recordNow(plan.again ? await looked(a, raw, has, names, think ? LOOKS : Math.min(LOOKS, Math.max(0, spare()))) : raw, sentences, [], mineSaid); if (!rec) throw new Error("no record in the answer"); Object.assign(said, mineSaid);
       return [only(rec, has), ...(lack.length ? [only((rules ??= byRules(t, sentences)), lack)] : [])];

@@ -1,3 +1,4 @@
+import { depthIn } from "../rules";
 import type { ActorKey, Shot } from "../../../remotion/stage/types";
 import { readTravel, type Region, type Travel } from "../../../remotion/stage/travel";
 import { before, nowOf } from "../play";
@@ -30,7 +31,7 @@ export function goings(told: Told, rec: Rec): Going[] {
     const mine = out.find((g) => g.open && g.who === d.who), start = (g: Omit<Going, "a" | "b" | "who" | "deed">) => { if (mine && mine.by === g.by) { if (g.after) mine.after = g.after; return; } if (mine) { mine.b = d.at; delete mine.open; } out.push({ who: d.who, ...g, a: d.at, b: last, deed: d.n, open: true }); };
     const rides = /^(?:run|follow|go|come)$/.test(d.do) ? [d.with, nowOf(told.is[d.who], d.at)?.of].find((x) => !!x && !one(x) && VEHICLE.test(words(x)) && (aboard(nowOf(told.is[d.who], d.at), x) || aboard(d.end, x))) : undefined; if (rides) start({ by: "ride", on: rides, ...(one(d.to) ? { after: d.to } : {}) });
     else if (d.do === "run" || d.do === "follow") { const to = one(d.to) ? d.to! : undefined, flees = to ? runsAt(to, d.at) : false; if (to ? flees : d.do === "run" && (!d.to || place(d.to))) start({ by: "run", ...(to ? { after: to } : {}) }); else if (mine) { mine.b = d.at; delete mine.open; } }
-    else if (d.do === "go" && (!d.to || place(d.to))) start({ by: "walk" });
+    else if (d.do === "go" && (!d.to || place(d.to)) && !/* (who wades is in the water of this place, not on a road that runs past) */ depthIn(rec.places.find((p) => p.id === rec.beats.find((b) => b.s === d.at.s)?.place)?.what ?? "")) start({ by: "walk" });
     else if (/^(?:ride|drive|row)$/.test(d.do)) { const now = nowOf(told.is[d.who], d.at), on = now?.of ?? d.with; if (on && !one(on) && (aboard(now, on) || aboard(d.end, on))) start({ by: "ride", on }); }
   }
   // a new pose, another place or being gone ends it as well; and whoever ran after somebody who is no longer there to run after
@@ -102,7 +103,7 @@ function onWheels(S: Scene, shot: Shot, go: Now[], region: Region, stop: number)
   }
   const [travel, ...more2] = fleet; if (more2.length) travel.with = more2; if (T1 < 1) travel.speedKeys = [{ t: 0, v: 1 }, { t: Math.max(0, T1 - 0.25), v: 1 }, { t: T1, v: 0 }, { t: 1, v: 0 }];
   for (const u of units) if (!u.car) { const [w] = u.who, x = Math.round(at.get(u)! + (flees(u) ? 60 : -60)), m = S.mem.men.get(w); actors[w] = off(w).filter((q) => q.t === 0 || Object.keys(q).length > 1).map((q) => { delete q.face; if (q.t === 0) { Object.assign(q, { at: `@${x},${ROW}`, face: 1, pose: "stand", mood: q.mood ?? (chase ? (flees(u) ? "nervous" : "angry") : "happy") }); } else delete q.pose; return q as ActorKey; }); (travel.gait ??= {})[w] = "run"; if (chase) (travel.drift ??= {})[w] = flees(u) ? -70 : 70; if (m) { m.loc = { kind: "floor", x: (x - 540) / 358, at: `@${x},${ROW}` }; m.face = 1; m.is = { pose: "stand" }; S.mem.seen.add(w); } }
-  const { world: _w, lays: _l, crowds: _c, steps, binds: _b, ...more } = shot as Shot & { crowds?: unknown }; return { ...more, ...(steps && !feet.length ? { steps } : {}), ...(feet.length ? {} : _b ? { binds: _b } : {}), actors, travel } as Shot;
+  const { world: _w, lays, crowds: _c, steps, binds: _b, ...more } = shot as Shot & { crowds?: unknown }, worn = lays?.filter((l) => all.some((w) => l.at?.startsWith(`${w}.`))) ?? []; return { ...more, ...(worn.length ? { lays: worn } : {}), ...(steps && !feet.length ? { steps } : {}), ...(feet.length ? {} : _b ? { binds: _b } : {}), actors, travel } as Shot;
 }
 function onFoot(S: Scene, shot: Shot, go: Now[], who: string[], by: "run" | "walk", region: Region, stop: number): Shot {
   const { rec } = S.o, first = (id: string) => S.who(id)[0], chase = go.find((g) => g.after && go.some((q) => q.who === g.after)), dir = 1; if (!who.length || who.length > 4) return shot;
@@ -127,8 +128,8 @@ function onFoot(S: Scene, shot: Shot, go: Now[], who: string[], by: "run" | "wal
   for (const w of left) { const k0 = shot.actors![w].find((k) => k.t === 0); const p = /^@(-?\d+),(\d+)/.exec(`${k0?.at ?? ""}`), near = p ? who.map((q) => at.get(q)![0]).find((x) => Math.abs(x - +p[1]) < 215) : undefined; actors[w] = [{ ...k0, t: 0, ...(p && near !== undefined ? { at: `@${Math.round(near - 235)},${p[2]}` } : {}) } as ActorKey]; S.mem.men.get(w)!.loc = { kind: "off", x: -2.6, at: "offLeft" }; }
   const drift = Object.fromEntries(who.map((w) => [w, Math.round(at.get(w)![1])]).filter(([, v]) => v)), keys = T1 < 1 ? [{ t: 0, v: 1 }, { t: Math.max(0, T1 - 0.12), v: 1 }, { t: Math.min(1, T1 + 0.04), v: 0 }, { t: 1, v: 0 }] : undefined;
   const travel = readTravel({ carrier: "feet", told: true, through: [region], speed: by === "run" ? 720 : 300, dir, light: lightOf(S), traffic: 0, gait: Object.fromEntries(who.map((w) => [w, by])), drift, ...(left.length ? { roadside: left } : {}), ...(keys ? { speedKeys: keys } : {}) }) as Travel;
-  const { world: _w, binds: _b, crowds: _c, lays: _l, steps, ...more } = shot as Shot & { crowds?: unknown }, ours = steps?.filter((s) => who.includes(s.who) && s.do !== "jump" && (!s.target || who.some((w) => s.target!.startsWith(w)))) ?? [];
+  const { world: _w, binds: _b, crowds: _c, lays, steps, ...more } = shot as Shot & { crowds?: unknown }, /* (what is on their head, back or shoulder goes along) */ worn = lays?.filter((l) => who.some((w) => l.at?.startsWith(`${w}.`))) ?? [], ours = steps?.filter((s) => who.includes(s.who) && s.do !== "jump" && (!s.target || s.target.startsWith("self.") || who.some((w) => s.target!.startsWith(w)))) ?? [];
   // the one in front looks back over the shoulder once
   if (chase && S.sec > 2) ours.push({ t: S.T(S.sec * 0.45), d: S.T(0.8), who: first(chase.after!), do: "look", target: first(chase.who) });
-  return { ...more, actors, travel, ...(ours.length ? { steps: ours.sort((p, q) => p.t - q.t) } : {}) } as Shot;
+  return { ...more, actors, travel, ...(worn.length ? { lays: worn } : {}), ...(ours.length ? { steps: ours.sort((p, q) => p.t - q.t) } : {}) } as Shot;
 }

@@ -147,7 +147,15 @@ const web = (): Solid3 => ({ px: 330, grip: [0, 0, 0], tip: 0, turn: 0, air: tru
 const spoon = (w: string): Solid3 => ({ px: 128, grip: [0, 0.2, 0], tip: 0, turn: 0, parts: boxed(30, 100), make: (look) => {
   const b = new Bench(look), m = b.on("metal"), c = colourIn(w, "#dfe5ee"); m.stick([0, 0.04, 0], [0, 0.66, 0], 0.036, c); m.ball(0.05, c, 0, 0.04, 0); m.ball(0.16, c, 0, 0.82, 0, { sy: 1.25, sz: 0.36 }); m.ball(0.115, shade(c, -0.3), 0, 0.83, 0.035, { sy: 1.25, sz: 0.3 }); return b.build({ size: 0.4, kind: "small", seed: 3 });
 } });
+/** an open umbrella: eight pointed cloths on their ribs, a stick, a hooked handle; put down it leans on its rim, so that its round is seen */
+const umbrella = (w: string): Solid3 => ({ px: 300, grip: [0, 0.12, 0], tip: 0, turn: 0, parts: boxed(96, 100), make: (look) => {
+  const b = new Bench(look), m = b.on(), c = colourIn(w, "#d2382d"), N = 8, R = 0.48, P = (i: number, u: number): [number, number, number] => { const a = (i / N) * Math.PI * 2; return [Math.cos(a) * R * u, 0.98 - 0.27 * u ** 1.9, Math.sin(a) * R * u]; };
+  for (let i = 0; i < N; i++) { const pos: number[] = [], K = 5, v = (j: number, k: number) => { const u = k / K, s = j / 4, p = P(i, u), q = P(i + 1, u), dip = Math.sin(s * Math.PI) * 0.035 * u * u; return [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s + dip, p[2] + (q[2] - p[2]) * s]; }; for (let k = 0; k < K; k++) for (let j = 0; j < 4; j++) { const A = v(j, k), B = v(j + 1, k), C = v(j, k + 1), D = v(j + 1, k + 1); for (const t of [A, B, C, B, D, C, A, C, B, B, C, D]) pos.push(...t); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); m.add(g, i % 2 ? c : shade(c, 0.22), 0, 0, 0); for (let k = 0; k < K; k++) m.stick(P(i, k / K), P(i, (k + 1) / K), 0.008, "#3a3a46"); }
+  m.stick([0, 0.06, 0], [0, 1.03, 0], 0.014, "#3a3a46"); for (const [p, q] of [[[0, 0.1], [0, 0.03]], [[0, 0.03], [0.05, 0]], [[0.05, 0], [0.09, 0.04]]]) m.stick([p[0], p[1], 0], [q[0], q[1], 0], 0.024, "#8a5a2b"); return b.build({ size: 0.4, kind: "small", seed: 9 });
+} });
 const FORMS: [RegExp, (words: string) => Solid3][] = [
+  [/^(?!.*(?:closed|folded|furled|shut|stand)).*(?:\bumbrella\b|\bparasol\b|ছাতা)/i, umbrella],
   [/\btrophy\b|ট্রফি/i, trophy],
   [/^(?!.*(?:plate|bowl|cup|pot)).*(?:\bspoon\b|\bladle\b|চামচ)/i, spoon],
   [/\breceiver\b|\bhandset\b|রিসিভার/i, receiver],

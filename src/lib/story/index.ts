@@ -3,7 +3,7 @@ import type { SceneTimeline } from "../../remotion/schema";
 import type { Caller, Source } from "../studio/ask";
 import { carryOver, type Carried, type Prior } from "./edit";
 import { align } from "./now";
-import { play } from "./play";
+import { known, play } from "./play";
 import { recut } from "./recut";
 import { repair } from "./repair";
 import { wordsOf } from "./sentences";
@@ -30,7 +30,7 @@ function bare(t: SceneTimeline, rec: Rec): SceneTimeline {
 }
 /** the people only the record knows are the man, woman or child it says they are */
 function peopled(rec: Rec, t: SceneTimeline): SceneTimeline {
-  const had = new Set((t.characters ?? []).map((c) => c.id)), out = castOf(rec, t);
+  const had = new Set((t.characters ?? []).map((c) => c.id)), out = castOf(rec, t, play(rec));
   return { ...out, characters: (out.characters ?? []).map((c) => (had.has(c.id) ? c : { ...c, ...sexAge({ id: c.id, name: c.name, what: rec.cast.find((x) => x.id === c.id)?.what }, rec.sentences) })) };
 }
 /** a harbour quay has no walls and no ceiling, whatever the record says */
@@ -39,9 +39,9 @@ const outdoors = <T extends { rec: Rec }>(f: T): T => { for (const p of f.rec.pl
 export const byCode = (r: Rec): boolean => r.by === "rules";
 /** The record of this text, its reel cut where the record changes. Without a model the rules write it. The spoken words are the same before and after. */
 export async function tellStory(call: Caller | null, t: SceneTimeline, source: string | undefined, kept: Rec | null, until: number): Promise<Story> {
-  if (kept && !(kept as Prior).ask) return { rec: kept, told: play(kept), timeline: castOf(kept, t), source: "code", notes: [] };
+  if (kept && !(kept as Prior).ask) return { rec: kept, told: play(kept), timeline: castOf(kept, t, play(kept)), source: "code", notes: [] };
   const carried = t.story ? carryOver(t, t.story as Prior) : null; if (carried) return again(call, t, carried, until);
-  const w = await writeRecord(call, t, sentencesOf(t, source), until), fixed = outdoors(repair(w.rec, [...(t.things ?? []).map((x) => x.id)], namesOf(t))); if (w.said) fixed.notes.push(`${align(fixed.rec, w.said).n} states made as they were said`);
+  const w = await writeRecord(call, t, sentencesOf(t, source), until), fixed = outdoors(repair(w.rec, [...(t.things ?? []).map((x) => x.id)], namesOf(t))); if (w.said) fixed.notes.push(`${align(fixed.rec, w.said).n} states made as they were said`); fixed.rec = known(fixed.rec);
   // (nobody read the story: the words-reader of the studio stages it, in the draft's own scenes; the record is only there to measure with)
   if (byCode(fixed.rec)) return { rec: fixed.rec, told: play(fixed.rec), timeline: t, source: w.source, notes: [...(w.why ? [w.why] : []), ...fixed.notes] };
   const cut = recut(t, fixed.rec), notes = [...(w.why ? [w.why] : []), ...fixed.notes];

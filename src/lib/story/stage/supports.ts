@@ -9,15 +9,8 @@ import { BACK, metres, pieceAt, px, ROW } from "./spots";
  * drawn (catalog.ts gives every piece with a top the hidden places `.top`, `.lie2`, `.branch`). What stands in no set, a ladder, a
  * rope, a branch to hang from, is a surface of the world: `hold.<id>`, there from the first picture of the place to the last.
  */
-type P = Build["parts"][number];
-const box = (at: [number, number, number], size: [number, number, number], color: string, finish: P["finish"] = "plain"): P => ({ shape: "box", at, size, color, finish });
-/** pieces nobody has to design: asked for by these words, made here */
-export const LOW_WALL = "low brick wall", FOOTBRIDGE = "small stone footbridge", /** what was spilt lies flat on the floor: one slips on it */ PUDDLE = "puddle on the floor";
 export const isPuddle = (id: string) => /(?:^|-)(?:puddle|spill|slick|wet-(?:floor|patch|spot))$/.test(id);
-export const puddle = (id: string): Build => { const c = /oil|slick/.test(id) ? "#4a4438" : /milk/.test(id) ? "#f2efe6" : /tea|coffee/.test(id) ? "#9a6a3c" : "#8fc4dd", flat = (x: number, z: number, w: number, d: number, y: number, color: string): P => ({ shape: "cyl", at: [x, y, z], size: [w, 3, d], color, finish: "glass" }); return { id, what: PUDDLE, use: "decor", size: [240, 8, 110], places: 0, parts: [flat(0, 50, 220, 96, 2, c), flat(-70, 70, 100, 60, 3, c), flat(80, 34, 90, 56, 3, c), flat(-20, 46, 90, 30, 5, "#ffffff")] as P[] }; };
 export const isLowWall = (id: string) => /(?:^|-)(?:walls?|fence|railings?|parapet)$/.test(id), isBridge = (id: string) => /(?:^|-)(?:foot)?bridge$/.test(id);
-export const lowWall = (id: string): Build => ({ id, what: LOW_WALL, use: "seat", size: [250, 78, 36], places: 2, seatHeight: 78, parts: [box([0, 36, 18], [244, 72, 32], "#b56a4c"), ...[14, 38, 60].flatMap((y, j) => [-88, -30, 28, 86].map((x) => box([x + (j % 2 ? 26 : 0) - 10, y, 34.4], [46, 14, 1.6], j % 2 ? "#a55b40" : "#c47a5a"))), box([0, 75, 18], [250, 6, 36], "#d8cbb4")] as P[] });
-export const footbridge = (id: string): Build => ({ id, what: FOOTBRIDGE, use: "decor", size: [330, 92, 70], places: 0, parts: [box([-125, 40, 35], [80, 80, 70], "#a79d8e"), box([125, 40, 35], [80, 80, 70], "#a79d8e"), box([0, 24, 20], [170, 48, 10], "#4a6f80"), box([0, 70, 35], [330, 22, 70], "#b9af9f"), box([0, 88, 35], [330, 8, 70], "#d2c9ba")] as P[] });
 
 /** a wall, a railing or a bridge that people only sit or stand on is a piece of the set; one that somebody hangs from or leaps off is high ground (world.ts) */
 export function lowHere(told: { is: Record<string, { v: Is & { place: string } }[]> }, place: string, id: string): boolean {
@@ -48,9 +41,9 @@ export function perch(S: Scene, who: string, is: Is, from: Loc | undefined): Loc
   if (!is.of || S.isOne(is.of) || !/^(?:on|in|at|undefined)$/.test(`${is.rel}`)) return null;
   const hold = holdsOf(S.told, S.place).get(is.of); if (hold && !(hold === "limb" && is.pose !== "hang")) { const x = holdX(S, is.of)!, at = hold === "ladder" ? x - 0.42 : hold === "limb" ? x - 0.95 : x - 0.1; return { kind: "hold", x: at, at: S.floor(at, false), of: is.of }; }
   /* (a platform is ground: its top is where its roof ends) */ if (/(?:^|-)(?:platform|pavement|footpath|sidewalk|kerb)$/.test(is.of)) return null;
-  const p = pieceAt(S.L, is.of); if (!p) return null; if (is.pose === "climb") { const x = p.kind === "tree" ? trunkX(p) - 0.25 : metres(p.x, BACK) - 0.2; return { kind: "hold", x, at: S.floor(x, false), of: `piece.${p.id}` }; }
+  const p = pieceAt(S.L, is.of); if (!p) return null; if (is.pose === "climb" && /* (an animal that runs up a tree sits on its bough) */ !(S.alive(who) && p.kind === "tree")) { const x = p.kind === "tree" ? trunkX(p) - 0.25 : metres(p.x, BACK) - 0.2; return { kind: "hold", x, at: S.floor(x, false), of: `piece.${p.id}` }; }
   if (is.rel === "at") return null; const spots = S.L.spots, taken = (at: string) => [...S.mem.men.values()].some((m) => m.who !== who && m.loc.kind !== "off" && m.loc.at === at);
-  const names = is.rel === "in" ? (/^(?:stand|crouch|kneel)$/.test(is.pose) ? ["in"] : []) : S.alive(who) ? ["branch", "branch2", ...(isSeat(p) ? [is.pose === "lie" ? "lie" : "sit"] : []), "top"] : is.pose === "lie" ? ["lie2", ...(isSeat(p) ? [] : ["top"])] : /^(?:sit|stand|kneel|crouch|crawl)$/.test(is.pose) ? ["branch", "branch2", ...(is.pose === "sit" ? ["edge"] : []), ...(is.pose === "sit" && isSeat(p) ? [] : ["top"])] : [];
+  const names = is.rel === "in" && !(isSeat(p) && /^(?:sit|lie)$/.test(is.pose)) ? (/^(?:stand|crouch|kneel)$/.test(is.pose) ? ["in"] : []) : S.alive(who) ? ["branch", "branch2", ...(isSeat(p) ? [is.pose === "lie" ? "lie" : "sit"] : []), "top"] : is.pose === "lie" ? ["lie2", ...(isSeat(p) ? [] : ["top"])] : /^(?:sit|stand|kneel|crouch|crawl)$/.test(is.pose) ? ["branch", "branch2", ...(is.pose === "sit" ? ["edge"] : []), ...(is.pose === "sit" && isSeat(p) ? [] : ["top"])] : [];
   const at = names.map((n) => `${p.id}.${n}`).find((n) => spots[n] && !taken(n)); return !at ? null : from?.at === at ? from : { kind: "seat", x: metres(spots[at].x, BACK), at, of: p.id };
 }
 /** too big to be a thing that lies about */
@@ -62,15 +55,12 @@ export function supportsOf(rec: { cast: { id: string }[]; places: { has: string[
   for (const id of Object.keys(rec.things)) if (BULKY.test(id.replace(/-/g, " ")) && !/\bhands?$/.test(rec.things[id])) out.add(id); return out;
 }
 /** what is spread on the floor to lie or sit on */
-export const CLOTH = "blanket spread on the floor", isCloth = (id: string) => /(?:^|-)(?:blanket|quilt|mat|rug|carpet|towel|sheet|mattress|kantha|sacking|newspaper)$/.test(id);
-export const cloth = (id: string): Build => { const h = /mattress/.test(id) ? 14 : 5, c = /mat$|sacking/.test(id) ? "#c8a86a" : /towel|sheet|newspaper/.test(id) ? "#e8e4d8" : "#b5544a"; return { id, what: CLOTH, use: "decor", size: [130, h, 80], places: 0, parts: [box([0, h / 2, 45], [126, h, 78], c), ...[-48, 48].map((x) => box([x, h + 0.6, 45], [9, 1.4, 76], "#f0dcb0"))] as P[] }; };
+export const isCloth = (id: string) => /(?:^|-)(?:blanket|quilt|mat|rug|carpet|towel|sheet|mattress|kantha|sacking|newspaper)$/.test(id);
 /** a full sack, a heap of clothes, hay, cushions: soft, knee high, somebody lies or sits on it */
-export const HEAP = "soft heap knee high", isHeap = (id: string) => /(?:^|-)(?:sacks?|heap|pile|bales?|haystack|hay|cushions)$/.test(id);
-export const heap = (id: string): Build => { const c = /hay|straw/.test(id) ? ["#d9b24c", "#c99f3c"] : /cloth|laundry|cushion|pillow/.test(id) ? ["#e4dcc8", "#6d93b8"] : ["#cdb184", "#b99a6b"]; return { id, what: HEAP, use: "decor", size: [150, 46, 70], places: 0, parts: [{ ...box([-36, 14, 36], [74, 28, 66], c[0]), round: 0.45 }, { ...box([37, 14, 36], [74, 28, 66], c[1]), round: 0.45 }, { ...box([0, 34, 36], [118, 24, 60], c[0]), round: 0.45 }] as P[] }; };
+export const isHeap = (id: string) => /(?:^|-)(?:sacks?|heap|pile|bales?|haystack|hay|cushions)$/.test(id);
 /** hay where a cart stands: it is loaded on that cart, two big wheels and the shafts ahead, and whoever is on the hay is up there */
-export const HAY_CART = "cart loaded high with hay", isCart = (id: string) => /(?:^|-)(?:cart|wagon|barrow)$/.test(id);
+export const isCart = (id: string) => /(?:^|-)(?:cart|wagon|barrow)$/.test(id);
 export const onCart = (told: Told, has: readonly string[], id: string): boolean => /(?:^|-)(?:hay|straw|haystack|bales?)$/.test(id) && has.some(isCart) && !(told.lies[id] ?? []).some((l) => l.v.of && !isCart(l.v.of));
-export const hayCart = (id: string): Build => { const w = "#8a5a34", d = "#5f3b22", disc = (x: number, z: number): P[] => [{ shape: "ball", at: [x, 38, z], size: [76, 76, 5], color: d, finish: "plain" }, { shape: "ball", at: [x, 38, z + 2], size: [60, 60, 5], color: "#c79a62", finish: "plain" }, { shape: "ball", at: [x, 38, z + 4], size: [16, 16, 6], color: d, finish: "plain" }] as P[]; return { id, what: HAY_CART, use: "decor", size: [230, 104, 84], places: 0, parts: [box([25, 58, 42], [170, 8, 74], w), box([25, 66, 78], [170, 8, 4], d), box([-88, 56, 20], [70, 5, 5], d), box([-88, 56, 66], [70, 5, 5], d), box([-121, 56, 43], [6, 6, 60], d), { ...box([62, 76, 42], [86, 32, 72], "#c99f3c"), round: 0.45 }, { ...box([-12, 76, 42], [82, 32, 72], "#d9b24c"), round: 0.45 }, { ...box([26, 94, 42], [124, 20, 62], "#e0bd5a"), round: 0.45 }, ...disc(25, 84)] as P[] }; };
 export const isUp = (l: Loc) => l.kind === "seat" && /\.(?:top|branch2?|lie2|edge)$/.test(l.at);
 /** the foot of it: where they stand before they climb up, and where they come down to */
 export const footOf = (S: Scene, l: Loc, from: number): string => S.floor(Math.max(-1.35, Math.min(1.35, l.x + (from < l.x ? -0.3 : 0.3))), false, ROW - 60);

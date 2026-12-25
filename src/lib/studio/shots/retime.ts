@@ -4,7 +4,7 @@ import { DIRECTORS } from "../../looks/direction";
 import type { Moment, Proposal } from "../../looks/direction/types";
 import { cutTimes } from "./clock";
 import { newsOf } from "./feels";
-import { mendReel } from "./edges";
+import { asPlanned, mendReel } from "./edges";
 import { factsOf, isLocked, secondsOf } from "./facts";
 import { clockOf } from "./plan";
 import { why } from "./safe";
@@ -44,7 +44,7 @@ export function retimeShots(t: SceneTimeline): SceneTimeline {
 function retimed(t: SceneTimeline): SceneTimeline {
   const st = t.staging; if (!st) return t; const p = DIRECTORS[t.template]; if (!p) return t;
   const secs = secondsOf(t); let from = 0;
-  const shots = (st.shots as Shot[]).map((sh0, i): Shot => {
+  const shots = (st.shots as Shot[]).map((x) => ({ ...x, cam: x.cam?.map(asPlanned) })).map((sh0, i): Shot => {
     // (first the deeds go back to their words, then the cuts go back to the deeds)
     const sec = secs[i], at0 = from, sh = sec && t.scenes[i] ? warp(sh0, t.scenes[i], sec) : sh0; from += sec ?? 0; const told = sh.told; if (!sec || !told?.length || !t.scenes[i] || isLocked(sh)) return sh;
     const runs = runsOf(told, sh.cam); if (!runs) return sh; const seed = st.seed ?? 0, own = p.own, context = { t, staging: st, scene: i, seed, seconds: sec };

@@ -55,8 +55,10 @@ function picture(s: Sc, p: Pic): ClothPic {
   if (eye === "top") return { ...base, lay: "map", put: ring(u) }; if (eye === "near") return { ...base, lay: "patch", patch: p.v.share >= 0.6 ? [540, 780, 760, 620] : [540, 780, 700, 700], put: line({ man: p.v.by === "thing" || p.v.by === "hands" ? 340 : 520, most: 560 }), thread };
   // two who only talk: a tree of life grows between them, or each has a round of their own on the cloth and a thread runs from mouth to ear
   const calm = !/^(?:flood|fight|chase|sport|water|space)$/.test(s.is) && !s.f.moving, talk = calm && !!s.f.say && !/^(?:deed|thing|contact|hook)$/.test(p.m?.purpose ?? "deed"), pair = Object.keys(s.f.shot.actors ?? {}).length >= 2;
-  if (pair && (p.id === "tree-between" || (talk && p.id === "full-profile"))) return { ...base, lay: "tree", put: line({ man: 600 }) };
-  if (pair && talk && /^(?:two-profile|two-front|two-storeys|upstairs-memory|close-two)$/.test(p.id)) return { ...base, lay: "medal", put: line({ man: 600 }) };
+  // (a lorry is not cut round: it stands on the cloth, whole)
+  const engine = u.some((q) => s.f.machines.some((x) => x.id === q.who));
+  if (pair && !engine && (p.id === "tree-between" || (talk && p.id === "full-profile"))) return { ...base, lay: "tree", put: line({ man: 600 }) };
+  if (pair && talk && !engine && /^(?:two-profile|two-front|two-storeys|upstairs-memory|close-two)$/.test(p.id)) return { ...base, lay: "medal", put: line({ man: 600 }) };
   if (eye === "low") return { ...base, lay: "bigsmall", put: bigSmall(u, p) }; if (eye === "far" || eye === "high") return { ...base, lay: "bare", put: line({ man: eye === "far" ? 230 : 300, l: 520, r: R }) };
   return { ...base, lay: "field", put: line({ man: p.v.share < 0.24 ? 470 : p.v.share >= 0.44 ? 760 : 600, most: 960 }), ...(thread && has2(p) ? { thread } : {}) };
 }

@@ -1,4 +1,4 @@
-import type { SceneTimeline } from "../../../remotion/schema";
+import { pulledBy } from "../kinds"; import type { SceneTimeline } from "../../../remotion/schema";
 import type { Layout } from "../../../remotion/stage/catalog";
 import type { Shot, Staging } from "../../../remotion/stage/types";
 import { nowOf } from "../play";
@@ -38,6 +38,6 @@ function fresh(told: Told, rec: Rec, place: string, set: number): Memory {
   const fore = homes(told, place, [...loose.filter(sits), ...front], tr.vehicles.some((v) => !isBoat(v)) ? [-1.2, 0.1] : undefined);
   // the second row looks through the gaps of the first
   const rear = new Map<string, number>(); for (const w of back) rear.set(w, gapIn([...fore.values()], [...rear.values()]));
-  return { set, men: new Map(), seats: new Map(), back: new Set(back), home: new Map([...rear, ...fore]), cars: new Map(tr.vehicles.map((v, k) => [v, isBoat(v) ? (tr.high ? -0.78 : 0) : 0.62 - k * 1.2])), crew: new Map(), seen: new Set(), tr, side: new Map() };
+  return { set, men: new Map(), seats: new Map(), back: new Set(back), home: new Map([...rear, ...fore]), cars: new Map(tr.vehicles.map((v, k) => [v, isBoat(v) ? (tr.high ? -0.78 : 0) : /* (room before it for whoever pulls it) */ pulledBy(told, rec, v).length ? -0.75 : 0.62 - k * 1.2])), crew: new Map(), seen: new Set(), tr, side: new Map() };
 }
 export { setsOf as placesFor };

@@ -223,7 +223,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // what something is aimed at must be standing there: a target that is a designed thing is placed in its scene's set
     brief.scenes.forEach((sc, n) => (sc.happens ?? []).forEach((h) => {
       const id = h.to ? pieceId(h.to) : "", pl = brief.places[sc.place];
-      if (!id || !pl || !thingOf.has(id) || (t.characters ?? []).some((c) => c.id === h.to)) return;
+      if (!id || !pl || !thingOf.has(id) || (t.characters ?? []).some((c) => c.id === h.to) || /* (a thing the record says the place of is laid there by the stage) */ story && (thingOf.get(id)! in story.told.lies || story.told.holds.some((q) => q.v.thing === thingOf.get(id)))) return;
       const there = pl.pieces.find((x) => x.id === id);
       if (there) { if (!there.usedBy.includes(n)) there.usedBy.push(n); }
       else pl.pieces.unshift({ id, what: (t.things ?? []).find((x) => x.id === thingOf.get(id))?.what ?? id, use: "decor", size: "small", usedBy: [n] });

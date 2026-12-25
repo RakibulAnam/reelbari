@@ -1,6 +1,11 @@
 import { nowOf, play } from "./play";
-import { GROUND } from "./repair";
+import { machineSize } from "../../remotion/prop/machines";
+import { beastRecipe } from "../../remotion/recipe/species";
+import { GROUND, VEHICLE } from "./repair";
+import { saysIt, saysName } from "./sentences";
 import type { Deed, Is, Rec, Sentence } from "./types";
+import { clean, nounOf, sameOne } from "./names";
+import { textHas } from "./sentences";
 import { isOf, recordOf, rid } from "./write";
 
 /**
@@ -20,7 +25,7 @@ const table = (v: unknown): Record<string, unknown> => (Array.isArray(v) ? Objec
 /** the same answer with `start`, `things` and every `now` as tables */
 export const tidy = (o: Record<string, unknown>): Record<string, unknown> => ({ ...o, start: table(o.start), things: table(o.things), beats: (Array.isArray(o.beats) ? o.beats : []).filter((b) => b && typeof b === "object").map((b: Record<string, unknown>) => ({ ...b, now: table(b.now) })) });
 export function recordNow(o: Record<string, unknown> | null, sentences: Sentence[], known: Rec["places"] = [], said: Said = {}): Rec | null {
-  if (!o) return null; o = tidy(o); const start0 = o.start as Record<string, unknown>, things0 = o.things as Record<string, unknown>, one = (v: unknown) => (typeof v === "string" ? v.split(";")[0] : v);
+  if (!o) return null; o = tidy(o); const start0 = o.start as Record<string, unknown>, things0 = o.things as Record<string, unknown>, one = (v: unknown) => (typeof v === "string" ? v.split(";")[0].replace(/^(?=(?:on|in|under|beside|behind|at|before) \S)/, /* (a place without a pose) */ "stand ") : v);
   const beats = (Array.isArray(o.beats) ? o.beats : []) as Record<string, unknown>[];
   const rec = recordOf({ ...o, start: Object.fromEntries(Object.entries(start0).map(([k, v]) => [k, one(v)])), things: Object.entries(things0).map(([id, is]) => ({ id, is })), beats: beats.map((b) => ({ ...b, deeds: (Array.isArray(b.deeds) ? b.deeds : []).map((d: Record<string, unknown>) => ({ ...d, end: one(d.end) })) })) }, sentences, known); if (!rec) return null;
   const isThing = (id: string) => id in rec.things || (o.places as { has?: unknown[] }[] | undefined)?.some?.((p) => Array.isArray(p.has) && p.has.map(rid).includes(id));
@@ -32,6 +37,8 @@ export function recordNow(o: Record<string, unknown> | null, sentences: Sentence
     for (const [k, v] of Object.entries(now)) { const w = rid(k), n = nowIs(v), last = b.deeds.filter((d) => d.who === w).pop(); if (n.is && last) last.end = n.is; for (const x of n.has ?? []) if (fine(x.id, rec) && !(x.id in rec.things)) rec.things[x.id] = "in place"; (said[b.s] ??= {})[w] = n; }
     for (const d of b.deeds) if (d.with && !(d.with in rec.things) && !rec.cast.some((c) => c.id === d.with)) rec.things[d.with] = "in place";
   }
+  // (what the answer names where things are named, and what a deed is done to: the rest was only said in passing)
+  clean(rec, said, [...Object.keys(things0).map(rid), ...rec.places.flatMap((p) => p.has), ...Object.values(start0).flatMap((v) => (nowIs(v).has ?? []).map((h) => h.id)), ...rec.beats.flatMap((b) => b.deeds.flatMap((d) => [d.to, d.with].filter((x): x is string => !!x)))]);
   for (const b of rec.beats) together(b, rec); letGo(rec, said); return rec;
 }
 /**
@@ -61,6 +68,26 @@ function letGo(rec: Rec, said: Said): void {
 export type Said = { [s: number]: { [who: string]: ReturnType<typeof nowIs> } };
 const PARTS = /^(?:hands?|feet|foot|face|eyes?|head|hair|mouth|arms?|legs?|knees?|fingers?|back|tears?|smile)(?:-\w+ed)?$/;
 const fine = (id: string, rec: Rec) => !PARTS.test(id) && !rec.cast.some((c) => c.id === id);
+const plain = (id: string) => id.replace(/-/g, " ").replace(/\d+$/, "").trim();
+/** an animal or a machine, by its own name ("man in a tiger shirt" is a man) */
+const noPerson = (id: string) => !!beastRecipe(plain(id)) || VEHICLE.test(plain(id)) || machineSize(plain(id)) !== undefined;
+/** The sentence has it there: by its name, its kind or a word that stands for it; or its record gives it a deed, a look, somebody who acts on it or is beside it. */
+function spokenOf(rec: Rec, b: Rec["beats"][number], w: string): boolean {
+  const text = (n: number) => rec.sentences[n - 1]?.text ?? "", inDeed = (q: Rec["beats"][number], id: string) => q.deeds.some((d) => !d.made && ([d.who, d.to, d.with, d.end?.of, d.move?.at].includes(id) || !!d.then && id in d.then)), told = (q: Rec["beats"][number], id: string) => inDeed(q, id) || saysName(text(q.s), id, rec.cast.find((c) => c.id === id)?.what);
+  if (told(b, w) || rec.sentences[b.s - 1]?.says === w) return true; if (!saysIt(text(b.s))) return false;
+  const l = rec.cast.map((c) => c.id).filter(noPerson), last = rec.beats.filter((q) => q.s < b.s && l.some((id) => told(q, id))).pop(); return !!last && told(last, w);
+}
+const LEADS = /^(?:take|pull|hold|carry|lift|catch|ride|drive|push|hug)$/, ALONG = /\b(?:follow\w*|along|alongside|after|behind|lead\w*|led|drag\w*|tether\w*|tied|rein\w*|bring\w*|brought|walks? with)\b/, LOOSE = /\b(?:lets? go|releas\w*|frees?|unt\w+|leaves? behind)\b/;
+/** Does it go where the people of this sentence go? Ridden, led, carried, driven or before their cart; or an earlier sentence has it follow somebody, and nothing since has parted them. */
+function goesAlong(rec: Rec, rows: Said[number], b: Rec["beats"][number], w: string): boolean {
+  const told = play(rec), end = { s: b.s, k: 0.999 }, here = new Set(rec.cast.map((c) => c.id).filter((p) => { const i = nowOf(told.is[p], end); return p !== w && !noPerson(p) && (!!i && i.pose !== "gone" && i.place === b.place || rows[p]?.is && rows[p].is!.pose !== "gone"); })), sits = (p: string) => [rows[p]?.is?.of, nowOf(told.is[p], end)?.of], mine = rows[w]?.is;
+  if ([...here].some((p) => sits(p).includes(w) || rows[p]?.has?.some((h) => h.id === w)) || mine?.of && here.has(mine.of) && /^(?:on|in)$/.test(mine.rel ?? "")) return true;
+  const ties = new Set<string>();
+  for (const q of rec.beats) { if (q.s > b.s) break; for (const d of q.deeds) { if (d.made) continue; const how = d.how ?? "", other = d.who === w ? d.to ?? d.with : d.to === w || d.with === w ? d.who : undefined;
+    if (d.who === w && d.do === "leave" || other && (LOOSE.test(how) || /^(?:drop|throw)$/.test(d.do))) ties.clear();
+    else if (other && (d.who === w ? /^(?:follow|pull|carry)$/.test(d.do) || ALONG.test(how) : LEADS.test(d.do) || ALONG.test(how))) ties.add(other); } }
+  return [...ties].some((x) => here.has(x) || [...here].some((p) => sits(p).includes(x)));
+}
 /** The record as it plays is made to agree with what was said of everybody at the end of each sentence: what no deed brought about becomes a quiet deed. */
 export function align(rec: Rec, said: Said): { rec: Rec; n: number } {
   let n = 0; const ids = new Set(rec.cast.map((c) => c.id));
@@ -71,7 +98,7 @@ export function align(rec: Rec, said: Said): { rec: Rec; n: number } {
         // (somebody told to be somewhere else, in another place of the story, is not in this picture)
         const away = !!i.of && i.of !== place.id && rec.places.some((q) => q.id === i.of) && !place.has.includes(i.of) && !mine.length;
         if (i.pose === "gone" || away) { if (here && !mine.length && !moved && rec.sentences[b.s - 1].says !== w) { b.deeds.push({ who: w, do: "leave", word: text[0], end: { pose: "gone" }, made: true }); n++; } }
-        else if (!here) { if (!mine.length) { b.deeds.unshift({ who: w, do: "come", word: text[0], end: stands, made: true }); n++; } }
+        else if (!here) { /* (the crocodile of the river does not walk into the street, nor does what the story has not come to yet) */ const last = told.is[w]?.filter((q) => q.v.pose !== "gone" && (q.a.s < b.s || q.a.s === b.s && q.a.k <= end.k)).pop()?.v.place; if (!mine.length && !(last !== b.place && noPerson(w) && !spokenOf(rec, b, w) && !goesAlong(rec, rows, b, w))) { b.deeds.unshift({ who: w, do: "come", word: text[0], end: stands, made: true }); n++; } }
         else if (p.pose !== stands.pose || stands.of && p.of !== stands.of && !(stands.rel === "beside" || stands.rel === "at" && p.of)) { const last = mine[mine.length - 1]; if (last?.end && !last.made) last.end = stands; else if (!moved) b.deeds.push({ who: w, do: /^(?:sit|lie|kneel)$/.test(stands.pose) ? (stands.pose as Deed["do"]) : "stand", word: text[0], end: stands, made: true }); if (stands.of && !ids.has(stands.of) && !(stands.of in rec.things) && !place.has.includes(stands.of)) place.has.push(stands.of); n++; } }
       if (i?.pose !== "gone") for (const h of x.has ?? []) { if (!fine(h.id, rec) || !(h.id in rec.things)) continue; const now = play(rec).holds.filter((q) => q.v.thing === h.id && (q.a.s < b.s || q.a.s === b.s && q.a.k < end.k) && (q.b.s > b.s || q.b.s === b.s && q.b.k > end.k))[0]?.v.who; if (now === w || now && rows[now]?.has?.some((q) => q.id === h.id)) continue;
         // (given, dropped or thrown in this very sentence: the deed knows better)
@@ -96,9 +123,9 @@ export function planOf(o: J, sentences: Sentence[], names: Record<string, string
 /** the short lines of the second look, written into the plan */
 export function mend(o0: J, sentences: Sentence[], states: string): { o: J; n: number } {
   const o = structuredClone(o0), beats = (Array.isArray(o.beats) ? o.beats : []) as J[], cast = ((Array.isArray(o.cast) ? o.cast : (o.cast = [])) as J[]); let n = 0; const beat = (s: number): J | undefined => { if (!sentences.some((q) => q.n === s)) return undefined; let b = beats.find((x) => Math.round(Number(x.s)) === s); if (!b) { b = { s, place: beats.filter((x) => Number(x.s) < s).pop()?.place, deeds: [], now: {} }; beats.push(b); beats.sort((x, y) => Number(x.s) - Number(y.s)); o.beats = beats; } if (!Array.isArray(b.deeds)) b.deeds = []; if (!b.now || typeof b.now !== "object") b.now = {}; return b; };
-  const rows = (t: string) => t.split("\n").map((l) => l.replace(/^[\s*`-]+/, "").split("|").map((x) => x.trim())).filter((c) => c.length > 2 && /^\d+$/.test(c[0].replace(/^sentence\s+/i, ""))).map((c) => ({ s: Number(c[0].replace(/\D/g, "")), who: rid(c[1]), v: c[2], w: c[3] ?? "" })), isCast = (id: string) => cast.some((c) => rid(c.id) === id);
+  const rows = (t: string) => t.split("\n").map((l) => l.replace(/^[\s*`-]+/, "").split("|").map((x) => x.trim())).filter((c) => c.length > 2 && /^\d+$/.test(c[0].replace(/^sentence\s+/i, ""))).map((c) => ({ s: Number(c[0].replace(/\D/g, "")), who: rid(c[1]), v: c[2], w: c[3] ?? "" })), text = sentences.map((s) => s.text).join(" "), isCast = (id: string) => cast.some((c) => rid(c.id) === id);
   for (const r of rows(states)) { const b = beat(r.s); if (!b || !r.who) continue; if (r.who === "world") { b.world = [...(Array.isArray(b.world) ? b.world : b.world ? [b.world] : []), ...r.v.split(",").map((x) => ({ what: x.trim().split(/\s/)[0].toLowerCase() }))]; n++; continue; }
-    if (!isCast(r.who)) { const m = /^(?:lies? |lying )?((?:on|in|under|beside|behind|at|before|above)\s+.+)$/i.exec(r.v); if (!m) continue; const all = (o.things ??= {}) as J, l = b.deeds as J[]; if (!(r.who in all) || !beats.some((x) => Number(x.s) < r.s && ((x.deeds ?? []) as J[]).some((d) => rid(d.with) === r.who || rid(d.to) === r.who)) && /place/.test(String(all[r.who]))) all[r.who] = m[1]; else { const d = [...l].reverse().find((x) => rid(x.with) === r.who || rid(x.to) === r.who || rid(x.who) === r.who) ?? l[l.length - 1]; if (d) d.then = { ...((d.then as J) ?? {}), [r.who]: m[1] }; } n++; continue; }
+    if (!isCast(r.who)) { const m = /^(?:lies? |lying )?((?:on|in|under|beside|behind|at|before|above)\s+.+)$/i.exec(r.v); if (!m) continue; const all = (o.things ??= {}) as J, noun = nounOf(r.who), had0 = noun && sameOne(noun, Object.keys(all).map(rid)); /* (a thing nobody named is not there because the checker says so) */ if (!noun || !had0 && !textHas(text, noun)) continue; r.who = had0 || noun; const l = b.deeds as J[]; if (!(r.who in all) || !beats.some((x) => Number(x.s) < r.s && ((x.deeds ?? []) as J[]).some((d) => rid(d.with) === r.who || rid(d.to) === r.who)) && /place/.test(String(all[r.who]))) all[r.who] = m[1]; else { const d = [...l].reverse().find((x) => rid(x.with) === r.who || rid(x.to) === r.who || rid(x.who) === r.who) ?? l[l.length - 1]; if (d) d.then = { ...((d.then as J) ?? {}), [r.who]: m[1] }; } n++; continue; }
     const now = b.now as J, key = Object.keys(now).find((k) => rid(k) === r.who) ?? r.who, old = now[key], i = isOf(r.v.split(";")[0]); if (!i) continue; const had = r.v.includes(";") || i.pose === "gone" ? r.v : `${r.v}${typeof old === "string" && old.includes(";") ? `;${old.split(";").slice(1).join(";")}` : ""}`; now[key] = had; n++;
     // (what was wrong goes on being wrong in the sentences behind it, until they do something)
     for (const x of beats) if (Number(x.s) > r.s) { const m = (x.now ?? {}) as J; if (((x.deeds ?? []) as J[]).some((d) => rid(d.who) === r.who) || m[key] !== old || old === undefined) break; m[key] = had; } }

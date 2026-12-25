@@ -506,6 +506,8 @@ function moreSpots(spots: Record<string, Spot>, placed: Placed[]): void {
     if (top && p.w >= 380 && !p.def.spots?.lie && p.kind !== "thing") put(`${p.id}.lie2`, { ...top, scale: 1.1, kind: "lie", layer: "floor", face: 1 });
     // beside its trunk, on the side away from the middle of the stage: somebody far off, half behind it
     if (p.kind === "tree") put(`${p.id}.far`, { x: Math.max(100, Math.min(W - 100, mid > W / 2 ? p.x + p.w - 60 : p.x + 60)), y: FLOOR + 160, scale: 0.92, kind: "stand", layer: `behind:${p.id}` });
+    // behind it, whatever the style: half seen past a trunk, head and shoulders over a low wall
+    if (p.def.row === "back") put(`${p.id}.rear`, { x: p.kind === "tree" ? mid - 34 + 46 : mid, y: FLOOR + (p.kind === "tree" ? 50 : 150), scale: p.kind === "tree" ? 0.9 : 0.95, kind: "stand", layer: `behind:${p.id}` });
     if (p.kind === "tree") put(`${p.id}.branch`, { x: p.flip ? p.x + p.w - BRANCH.dx : p.x + BRANCH.dx, y: FLOOR + BRANCH.dy, scale: 0.98, kind: "sit", layer: "floor", face: p.flip ? -1 : 1 });
     // …with room for a second one nearer the trunk
     if (p.kind === "tree") put(`${p.id}.branch2`, { x: p.flip ? p.x + p.w - BRANCH.dx - 175 : p.x + BRANCH.dx + 175, y: FLOOR + BRANCH.dy - 6, scale: 0.98, kind: "sit", layer: "floor", face: p.flip ? -1 : 1 });

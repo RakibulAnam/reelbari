@@ -430,11 +430,11 @@ export const WeatherLayer: React.FC<{ kind: Weather | undefined; frame: number; 
   } else if (kind === "fog") {
     body = (
       <>
-        <defs><linearGradient id={`${uid}fg`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#eef2f6" stopOpacity={0.12} /><stop offset="0.55" stopColor="#eef2f6" stopOpacity={0.38} /><stop offset="1" stopColor="#eef2f6" stopOpacity={0.6} /></linearGradient></defs>
+        <defs><linearGradient id={`${uid}fg`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#eef2f6" stopOpacity={0.12} /><stop offset="0.55" stopColor="#eef2f6" stopOpacity={0.3} /><stop offset="1" stopColor="#eef2f6" stopOpacity={0.24} /></linearGradient></defs>
         <rect width={W} height={H} fill={`url(#${uid}fg)`} />
         {Array.from({ length: 10 }, (_, i) => {
           const y = 560 + i * 140 + Math.sin(f / 60 + i) * 30, x = (((rnd(S + i) * 1800 + f * (1.2 + rnd(S + i * 3) * 1.6) * (i % 2 ? 1 : -1)) % 2400) + 2400) % 2400 - 700;
-          return <ellipse key={i} cx={x} cy={y} rx={520 + rnd(S + i * 5) * 260} ry={110 + rnd(S + i * 7) * 60} fill="#f4f7fa" opacity={0.6} filter={`url(#${uid}wf)`} />;
+          return <ellipse key={i} cx={x} cy={y} rx={520 + rnd(S + i * 5) * 260} ry={110 + rnd(S + i * 7) * 60} fill="#f4f7fa" opacity={/* (it thins out at the feet: what happens there is still seen) */ 0.42 - i * 0.028} filter={`url(#${uid}wf)`} />;
         })}
       </>
     );

@@ -13,7 +13,7 @@ import { contestAct, contestEnd, contestOf } from "./contest";
 import { feelsOf, moodKey, poseOf } from "./face";
 import { handsAct, handsEnd, handsGoesOn, handsThings } from "./hands";
 import type { Order } from "./index";
-import { crewed, locate, move, movesAct, place1, support } from "./moves";
+import { blownOff, crewed, locate, move, movesAct, place1, support } from "./moves";
 import { soundOf } from "./sound";
 import { layFor } from "./lays";
 import { carriedOnes, danceOn, holdX, isUp } from "./supports";
@@ -114,9 +114,9 @@ export class Scene {
     // ── deeds and changes in the order they happen
     const deeds = told.deeds.filter((d) => this.C.at(d.at).scene === this.i), line = [...real.map((e) => ({ s: e.s, e, d: undefined as Told["deeds"][number] | undefined })), ...deeds.map((d) => ({ s: this.at(d.at), e: undefined as Ev | undefined, d }))].sort((p, q) => p.s - q.s || (p.e ? -1 : 1));
     vehicles(this, deeds); contestOf(this, deeds);
-    for (const { s, e, d } of line) { if (e) this.move(e.who, e.is, Math.max(0.05, s), on(), e.deed); else if (d) { const w = this.C.word(d.at); this.cues.push({ t: this.T(s), ...(w ?? {}), s: d.at.s, deed: d.n }); const low = this.low || !!this.o.lowDeeds?.has(d.n); this.rungs[d.n] = low ? "d" : "c"; if (!low) for (const who of this.who(d.who)) try { this.act(who, d, s); } catch (e) { /* (a broken row costs its own deed: what is true after it is staged all the same) */ this.rungs[d.n] = "d"; this.notes.push(`${who} ${d.do}: ${e instanceof Error ? e.message : e}`); } else if (d.do === "laugh" || d.do === "cry") for (const who of this.who(d.who)) this.key(who, s, { pose: this.pose(who, d.do) }); } }
+    for (const { s, e, d } of line) { if (e) this.move(e.who, e.is, Math.max(0.05, s), on(), e.deed); else if (d) { const w = this.C.word(d.at); this.cues.push({ t: this.T(s), ...(w ?? {}), s: d.at.s, deed: d.n }); const low = this.low || !!this.o.lowDeeds?.has(d.n); this.rungs[d.n] = low ? "d" : "c"; if (!low || /* (who is here for this deed alone does it, or is not seen at all) */ this.who(d.who).every((w) => this.mem.men.get(w)?.is.pose === "gone")) for (const who of this.who(d.who)) try { this.act(who, d, s); } catch (e) { /* (a broken row costs its own deed: what is true after it is staged all the same) */ this.rungs[d.n] = "d"; this.notes.push(`${who} ${d.do}: ${e instanceof Error ? e.message : e}`); } else if (d.do === "laugh" || d.do === "cry") for (const who of this.who(d.who)) this.key(who, s, { pose: this.pose(who, d.do) }); } }
     for (const who of Object.keys(this.keys)) for (const f of feelsOf(told, groupOf(who, rec))) { const s = this.at(f.a); if (s > 0.02 && s < this.sec) this.key(who, s, moodKey(f.v)); }
-    this.things(); beastEnd(this); carriedOnes(this); handsEnd(this, say); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
+    this.things(); blownOff(this); beastEnd(this); carriedOnes(this); handsEnd(this, say); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
     // (the field brings its own goal: the one the story names does not lie about on the floor as well)
     const goals = new Set((end.world?.arena?.uprights ?? []).map((u) => u.what as string)); return goals.size && end.lays?.length ? { ...end, lays: end.lays.filter((l) => !l.thing.split(/[-_ ]/).some((w) => goals.has(w))) } : end;
   }
@@ -175,7 +175,7 @@ export class Scene {
           if (lay && thing) { this.lays.push({ t: this.T(s), thing, at: null }); lay = false; } if (holder && holder !== who && !given) this.key(holder, s, { hold: null as never }); holder = undefined;
           if (!thing || !here || !this.keys[who] || q.hold.at === "pocket" || q.hold.at === "back") continue; holder = who; if (!given) this.key(who, s, { hold: thing });
         } else if (q.lie && thing) { const l0 = layFor(this, thing, q.lie.rel, q.lie.of); /* (what was worn and lies there now has come off) */ const wore = this.wears.filter((x) => x.thing === thing && x.on !== false).pop(); if (wore && s > 0.02) this.wears.push({ ...wore, t: this.T(s), on: false });
-          if (holder) { if (!given) this.key(holder, s, { hold: null as never }); holder = undefined; } const place = rec.places.find((p) => p.has.includes(id) || p.has.includes(q.lie!.of))?.id ?? rec.beats.find((b) => b.s === q.a.s)?.place; if (place !== this.place || given && given.kind !== "give" && given.to !== undefined) continue;
+          if (holder) { if (!given) this.key(holder, s, { hold: null as never }); holder = undefined; } const place = rec.places.find((p) => p.has.includes(id) || p.has.includes(q.lie!.of))?.id ?? /* (a thing no place names is where the story first touches it, not where the reel begins) */ rec.beats.find((b) => b.s >= q.a.s && b.s <= q.b.s && b.deeds.some((d) => [d.who, d.to, d.with].includes(id)))?.place ?? rec.beats.find((b) => b.s === q.a.s)?.place; if (place !== this.place || given && given.kind !== "give" && given.to !== undefined) continue;
           const of = q.lie.of, man = this.isOne(of) ? this.mem.men.get(of) : undefined, hi = !!this.mem.tr.high && (this.mem.tr.high.ids.includes(of) || HIGH.test(of)) || man?.loc.kind === "high"; if (pieceAt(this.L, of)?.id === pieceId(id) || !l0 && !hi) continue;
           this.lays.push({ t: this.T(s), ...(hi ? { thing, at: `@${px(man ? man.loc.x + (man.loc.x > 0.9 ? -0.34 : 0.34) : 1.5, TOP)},${TOP}`, lift: Math.round(this.mem.tr.high!.h * 357) } : l0!) }); lay = true;
         }
@@ -192,7 +192,6 @@ export class Scene {
     }
   }
 
-  // ───────────── the shot ─────────────
   shot(say: string | null): Shot {
     for (const l of Object.values(this.keys)) l.sort((a, b) => a.t - b.t); const world = worldOf(this), by = <T extends { t: number }>(l: T[]) => l.sort((a, b) => a.t - b.t), some = <T,>(k: string, l: T[]) => (l.length ? { [k]: l } : {});
     for (const x of this.told.world) if ((x.v.what === "dark") && x.v.place === this.place) { const a = this.at(x.a), b = this.at(x.b); if (a <= this.sec && b > 0) { this.lights.push({ t: this.T(a), on: false }); if (b < this.sec) this.lights.push({ t: this.T(b), on: true }); } }
