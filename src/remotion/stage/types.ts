@@ -18,7 +18,7 @@ export type Light = { kind: "poly"; d: string; strength: number; color: string }
 export const EMOTES = ["sweat", "anger", "question", "surprise", "love", "sleep", "music", "sparkle", "idea"] as const;
 export type Emote = (typeof EMOTES)[number];
 /** `hold` is one of the rig's own items, or the id of a designed thing (the fish, the marksheet): it is carried in the hand */
-export type ActorKey = { t: number; at?: string; pose?: PoseName; mood?: Mood; face?: 1 | -1; hold?: Held | string; look?: [number, number]; walk?: boolean; emote?: Emote | null } & ActorKeyV2;
+export type ActorKey = { t: number; at?: string; pose?: PoseName; mood?: Mood; /** with a mood: the feeling itself, finer than it (recipe/feel.ts), and how much of it shows, 0..1 (somebody who only looks on shows less) */ feel?: string; felt?: number; face?: 1 | -1; hold?: Held | string; look?: [number, number]; walk?: boolean; emote?: Emote | null } & ActorKeyV2;
 /** angle (3D): eye level, low (looking up, for drama), high (looking down), side (a profile two-shot) */
 export type CamKey = { t: number; size: "wide" | "medium" | "close" | "two" | "insert"; on?: string; cut?: boolean; push?: number; angle?: "eye" | "low" | "high" | "side" } & CamKeyV2;
 /** something a piece does: a door opens (0..1) or is knocked on, a clock is set or runs to a value, a TV turns on */
@@ -350,7 +350,7 @@ export type WearKey = { t: number; who: string; /** a worn kind (worn.ts) */ kin
 /** the lights of the place at this moment: out or back on; a flame or a torch still lights its own circle */
 export type LightKey = { t: number; on: boolean; /** how dark it gets (1: only shapes are left) */ k?: number; /** only this flame or torch goes out or is lit; the place stays as it is */ source?: string; /** it lights up in this person's pocket (a phone that rings) */ who?: string };
 /** a thing lying somewhere from this moment on: on a piece, on the floor at a spot, or on the wall; null takes it away */
-export type LayKey = { t: number; thing: string; at: string | null; dx?: number; wall?: boolean; /** in the air, turning in the wind of a fan */ fly?: boolean; /** pushed under the piece it is at: on the floor between its legs */ under?: boolean; /** ringing: it shakes and lights up */ ring?: boolean; /** hung this high over the floor, px */ lift?: number; /** half under the thing that stands there: a corner of it shows */ below?: boolean; /** it hangs from the ceiling, over everybody */ hung?: boolean };
+export type LayKey = { t: number; thing: string; at: string | null; dx?: number; /** turned this far, degrees: it rolls, or has fallen over */ turn?: number; wall?: boolean; /** in the air, turning in the wind of a fan */ fly?: boolean; /** pushed under the piece it is at: on the floor between its legs */ under?: boolean; /** ringing: it shakes and lights up */ ring?: boolean; /** hung this high over the floor, px */ lift?: number; /** half under the thing that stands there: a corner of it shows */ below?: boolean; /** it hangs from the ceiling, over everybody */ hung?: boolean };
 
 /** what a shadow does by itself: "follow" is what an honest shadow does */
 export type ShadeDoes = "follow" | "still" | "wave" | "point" | "reach" | "walk" | "dance" | "grow" | "turn" | "beckon";

@@ -1,4 +1,4 @@
-import { goalOf } from "./stage/goals";
+import { goalOf } from "./goals";
 import { allDo, darkIn, goneIn, lightAfter, manyIn, unreal, weatherIn } from "./rules";
 import { soundOf, wordsOf } from "./sentences";
 import { HIGH } from "./stage/spots";
@@ -10,7 +10,7 @@ import type { Beat, Deed, Is, Pose, Rec, Sentence } from "./types";
  */
 const LOW = new Set<Pose>(["crawl", "lie", "hang", "float", "swim", "climb"]), UPRIGHT = new Set(["laugh", "hug", "give", "open", "close", "dance", "throw", "kick", "shoot", "dribble", "run", "wave", "cook", "write", "work", "jump", "follow", "leave", "go"]);
 const CARRIES = new Set(["pull", "lift", "carry", "catch"]), COMES = new Set(["come", "go", "fall", "run", "ride", "row", "climb", "drive", "leave", "follow", "jump", "crawl", "swim"]);
-export const VEHICLE = /\bcng\b|auto-?rickshaw|motor-?bike|\blaunch\b|metro|boat|canoe|dinghy|raft|ship|ferry|launch|cycle|bike|scoot|rickshaw|\bcar\b|\bvan\b|truck|lorry|\bbus\b|taxi|jeep|train|tram|plane|horse|cart|wagon|sledge|sled/;
+export const VEHICLE = /\bcng\b|auto-?rickshaw|motor-?bike|\blaunch\b|metro|boat|canoe|dinghy|raft|ship|ferry|launch|cycle|bike|scoot|rickshaw|\bcar\b|\bvan\b|truck|lorry|\bbus\b|taxi|jeep|train|tram|plane|horse|cart|wagon|sledge|sled|(?<!toy.|paper.|bottle.)rocket(?!.?(?:toy|model))|helicopter|submarine|space.?(?:ship|craft)|hot.air.balloon/;
 /** our own words for the ground everybody stands on: no piece, no edge */
 export const GROUND = /^(?:the-)?(?:ground|floor|road|street|lane|path|court|field|yard|grass|sand|beach|pavement|sidewalk|footpath|water|flood-?water|earth|snow|mud|room|here|there|place|outside|inside|air|sky|side|edge-of-road|roadside|middle|cent(?:er|re))$/;
 /** where things float and people swim */

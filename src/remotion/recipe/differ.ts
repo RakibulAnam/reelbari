@@ -133,15 +133,59 @@ const GENTLE: typeof CHANGES = [
 const SPARE_TOPS = ["#2f7f8f", "#c8443c", "#e0a32e", "#7b55a0"], GENTLE_WORDS = ["build", "height", "hair", "hair", "hair", "strength", "sleeves", "how the shirt is worn", "moustache", "colour"];
 /** the other one seen from the other side, so that a change can also go the other way (when somebody else already stands on this side) */
 const mirror = (o: Recipe, r: Recipe): Recipe => ({ ...o, height: r.height >= o.height ? r.height * 1.01 : r.height * 0.99, heads: r.heads <= o.heads ? r.heads * 0.99 : r.heads * 1.01, torso: { ...o.torso, width: r.torso.width >= o.torso.width ? r.torso.width * 1.01 : r.torso.width * 0.99 }, legs: { ...o.legs, length: r.legs.length >= o.legs.length ? r.legs.length * 1.01 : r.legs.length * 0.99 } });
+/**
+ * Differing on three traits is enough for a check and not for an eye: a designer dresses every man in short hair, a shirt
+ * and dark trousers. What the story leaves open is dealt out here, so that of two people of one sex also the crown, what
+ * grows on the face, the light and dark of the clothes, the legs and the cut differ: seen from behind and as a shadow too.
+ * `said` (what the story itself says of somebody) and their signature are never touched.
+ */
+const grown = (w: ReturnType<typeof whoIs>) => w.age === "adult" || w.age === "old";
+const faceOf = (r: Recipe) => (r.face.beard.kind !== "none" && r.face.beard.kind !== "stubble" ? "beard" : r.face.moustache.kind !== "none" ? "moustache" : r.face.eyes.glasses ? "glasses" : "bare");
+const lower = (r: Recipe) => r.garments.find((g) => g.slot === "bottom");
+const TOPS = ["#efe2c4", "#2f6b4f", "#e0a32e", "#7b2f3b", "#3a3f58", "#5fa3b8", "#c8613c"], LEGS = ["#b9a37c", "#2c2f3a", "#4d6f96", "#6d6a45", "#8f9399", "#5a3d2e"];
+const furthest = (list: readonly string[], from: readonly string[], skin: string) => list.map((c) => ({ c, d: Math.min(colourGap(c, skin) * 1.3, ...from.map((o) => colourGap(c, o))) })).sort((a, b) => b.d - a.d)[0];
+function dealOut(done: ({ id: string; recipe: Recipe; said?: string; dressed?: "work" | "script" } & CastWords)[], style: BodyStyle, twins?: ReadonlySet<string>): string[][] {
+  const out: string[][] = done.map(() => []), groups = new Map<string, number[]>();
+  done.forEach((q, i) => { if (!isHuman(q.recipe)) return; const w = whoIs(q.recipe, q), k = `${w.sex}|${w.age === "child" || w.age === "toddler"}`; groups.set(k, [...(groups.get(k) ?? []), i]); });
+  for (const [k, l] of groups) l.forEach((i, n) => {
+    const q = done[i], first = l.slice(0, n).filter((j) => !twins?.has(`${done[j].id}|${q.id}`) && !twins?.has(`${q.id}|${done[j].id}`)), before = first.map((j) => done[j].recipe); if (!before.length) return;
+    // (a deal that brings two outlines closer than they were is dealt again without its hair or its cut)
+    const words = { age: q.age, gender: q.gender }, near = (x: Recipe) => before.map((o, j) => compareRecipes(o, x, style, [done[first[j]], words]).ok), had0 = near(repairRecipe(q.recipe).recipe);
+    for (const skip of ["", "cut", "hair", "hair cut", "hair cut face"]) { const d = deal(q, before, k, n, skip), now = near(d.recipe); if (skip !== "hair cut face" && now.some((ok, j) => !ok && had0[j])) continue; q.recipe = d.recipe; out[i] = d.did; break; }
+  });
+  return out;
+}
+function deal(q: { recipe: Recipe; said?: string; dressed?: "work" | "script" } & CastWords, before: readonly Recipe[], k: string, n: number, skip: string): { recipe: Recipe; did: string[] } {
+    const did: string[] = [], r = copy(q.recipe), w = whoIs(r, q), man = w.sex === "m", said = `${q.said ?? ""} ${r.signature.what}`, open = (re: RegExp) => !re.test(said);
+    if (!/hair/.test(skip) && !r.garments.some((g) => g.slot === "head") && r.signature.at !== "top" && r.hair.style !== "none" && open(/hair|bald|braid|bun\b|curl|locs|চুল|টাক|খোঁপা|বেণী/i) && before.some((o) => topOf(o) === topOf(r))) {
+      const list = (man ? [...(w.age === "teen" ? ["curly", "spiky", "short"] : w.age === "old" ? ["fringe-bald", "short", "curly"] : k.endsWith("true") ? ["spiky", "curly", "short"] : r.seed % 2 ? ["curly", "spiky", "short"] : ["spiky", "curly", "short"])] : ["bun", "long", "braid", "bob", "ponytail", "curly"]) as Recipe["hair"]["style"][];
+      const to = list.find((s) => { const t = copy(r); t.hair.style = s; return !before.some((o) => topOf(o) === topOf(t)); }); if (to) { r.hair.style = to; did.push("hair"); }
+    }
+    // (a head of curls has to stand out from the head, or from behind it is short hair again)
+    if (/^(?:curly|spiky|mop)$/.test(r.hair.style)) r.hair.volume = Math.max(r.hair.volume, 1.4);
+    if (!/face/.test(skip) && man && !k.endsWith("true") && r.signature.at !== "face" && open(/beard|moustache|mustache|shave|glasses|spectacles|দাড়ি|দাড়ি|গোঁফ|চশমা/i) && before.some((o) => faceOf(o) === faceOf(r))) {
+      const to = (grown(w) ? [...(r.seed % 3 ? ["beard", "moustache"] : ["moustache", "beard"]), "glasses", "bare"] : ["glasses", "beard", "bare"]).find((f) => !before.some((o) => faceOf(o) === f));
+      if (to && to !== faceOf(r)) { if (to === "moustache") r.face.moustache.kind = "thick"; if (to === "beard") r.face.beard = { ...r.face.beard, kind: grown(w) ? "full" : "short" }; if (to === "glasses") r.face.eyes.glasses = "round"; if (to === "bare") { r.face.beard.kind = "none"; r.face.moustache.kind = "none"; } did.push("face"); }
+    }
+    const plain = q.dressed !== "work" && r.garments.every((g) => !/uniform|suit|sari|saree|apron|coat|overall|robe|costume|jersey|armou?r/i.test(g.what)), upper = r.garments.find((g) => g.slot === "top"), legs = lower(r);
+    if (plain && !q.dressed && upper && !r.garments.some((g) => g.slot === "full" || g.slot === "outer") && open(/shirt|panjabi|kurta|vest|jacket|dress|kameez|শার্ট|পাঞ্জাবি|গেঞ্জি|জামা/i)) {
+      // light beside dark: two strong colours of one depth are one grey in lamp light
+      const had = before.map(mainColour), best = furthest(TOPS, had, r.colors.skin); if (Math.min(...had.map((c) => colourGap(c, upper.color))) < 40 && best.d > 40 && n > 1) { upper.color = best.c; did.push("colour"); }
+      const cut = (x: Recipe) => { const g = x.garments.find((v) => v.slot === "top"); return x.garments.some((v) => v.slot === "outer") ? "open" : !g ? "" : fallsTo(g) >= 0.2 ? "long" : (g.sleeve ?? (/t-shirt|half|short-sleeve/i.test(g.what) ? 0.35 : 1)) < 0.6 ? "half" : "whole"; };
+      if (man && !/cut/.test(skip) && before.some((o) => cut(o) === cut(r))) { const to = ["half", "whole", "long", "open"].find((c) => !before.some((o) => cut(o) === c) && (c !== "long" || !legs || legs.length > 0.6)); if (to === "half") upper.sleeve = 0.35; if (to === "whole") upper.sleeve = 1; if (to === "long") { upper.length = 0.34; upper.shape = "loose"; upper.what = `long ${upper.what.replace(/^long /, "")}`; } if (to === "open" && r.garments.length < 6) r.garments.push({ ...copy(r).garments[r.garments.indexOf(upper)], what: "open waistcoat", slot: "outer", shape: "loose", sleeve: 0, length: 0.04, color: furthest(["#3a3f58", "#6b4a35", "#8c8f74"], [upper.color], r.colors.skin).c } as Recipe["garments"][number]); if (to) did.push("cut"); }
+    }
+    if (plain && legs && open(/trousers|pants|jeans|lungi|shorts|skirt|লুঙ্গি|প্যান্ট/i)) { const had = before.flatMap((o) => lower(o)?.color ?? []), best = had.length ? furthest(LEGS, [...had, upper?.color ?? "#808080"], r.colors.skin) : null; if (best && Math.min(...had.map((c) => colourGap(c, legs.color))) < 30 && best.d > 12) { legs.color = best.c; did.push("trousers"); } }
+  return { recipe: repairRecipe(r).recipe, did };
+}
 export type Apart = { recipe: Recipe; /** what was changed to tell it from the others, in plain words, if anything */ changed: string[] };
 /**
  * A whole cast put right and told apart: each recipe repaired, then each later character changed (never its signature)
  * until it stands off everybody before it, then no two in one main colour. `known` are characters it must not look
  * like either: the customer's from earlier reels. `twins`: pairs the story wants alike, as "a|b".
  */
-export function castApart(cast: readonly ({ id: string; recipe: Recipe } & CastWords)[], o: { known?: readonly Recipe[]; twins?: ReadonlySet<string>; /** the style that draws them, for a reel of the new bodies */ style?: BodyStyle } = {}): Map<string, Apart> {
-  const out = new Map<string, Apart>(), done: ({ id: string; recipe: Recipe } & CastWords)[] = [];
-  for (const { id, recipe, age, gender } of cast) {
+export function castApart(cast: readonly ({ id: string; recipe: Recipe; /** what the story itself says of how they look */ said?: string; /** in the clothes of their work: left alone; in those the script names: only what it leaves open changes */ dressed?: "work" | "script" } & CastWords)[], o: { known?: readonly Recipe[]; twins?: ReadonlySet<string>; /** the style that draws them, for a reel of the new bodies */ style?: BodyStyle } = {}): Map<string, Apart> {
+  const out = new Map<string, Apart>(), done: ({ id: string; recipe: Recipe; said?: string; dressed?: "work" | "script" } & CastWords)[] = [];
+  for (const { id, recipe, age, gender, said, dressed } of cast) {
     let r = repairRecipe(recipe).recipe; const changed: string[] = [], real = Boolean(o.style) && isHuman(r), steps = !real ? CHANGES : whoIs(r, { age, gender }).sex === "f" ? GENTLE.filter((c) => c !== MOUSTACHED) : GENTLE;
     const others = [...(o.known ?? []).map((q): { id: string; recipe: Recipe } & CastWords => ({ id: "", recipe: q })), ...done].filter((q) => !o.twins?.has(`${q.id}|${id}`) && !o.twins?.has(`${id}|${q.id}`));
     // how far it still is from being told apart, over everybody; the change that helps most is made first
@@ -155,8 +199,9 @@ export function castApart(cast: readonly ({ id: string; recipe: Recipe } & CastW
       if (now.score < top.now.score) top = { r, now, n: changed.length };
     }
     if (real) { r = top.r; changed.length = top.n; }
-    done.push({ id, recipe: r, age, gender }); out.set(id, { recipe: r, changed });
+    done.push({ id, recipe: r, age, gender, said, dressed }); out.set(id, { recipe: r, changed });
   }
+  if (o.style) dealOut(done, o.style, o.twins).forEach((l, i) => { const a = out.get(done[i].id)!; for (const w of l) if (!a.changed.includes(w)) a.changed.push(w); });
   const painted = coloursApart(done.map((q) => q.recipe)); done.forEach((q, i) => { out.get(q.id)!.recipe = painted[i]; });
   return out;
 }

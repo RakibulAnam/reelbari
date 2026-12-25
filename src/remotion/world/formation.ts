@@ -13,9 +13,9 @@ import type { Force, Formation, WorldSurface } from "./types";
  * A reaction runs through them like a wave from where it began (force.ts `arrive`), nobody at exactly the same moment; and the one
  * who does not join in (`odd`) stands where he is seen.
  */
-export type MemberAt = { i: number; at: P3; yaw: number; act: string; pose: Pose; /** seconds since he began this act */ since: number; frame: number; hop: number; rot: number; body: BodyType; outfit: Outfit; vars: Record<string, string>; ring: "real" | "card"; odd?: true; back: boolean; h: number };
+export type MemberAt = { i: number; at: P3; yaw: number; act: string; pose: Pose; /** seconds since he began this act */ since: number; frame: number; hop: number; rot: number; body: BodyType; outfit: Outfit; vars: Record<string, string>; ring: "real" | "card"; odd?: true; back: boolean; h: number; /** drawn as if further off: how much smaller */ size?: number };
 /** one row of people too many to draw: from x0 to x1, heads `step` apart, `up` 0..1 arms in the air */
-export type Band = { row: number; x0: number; x1: number; y: number; z: number; step: number; up: (x: number) => number; seated: boolean; vars: Record<string, string> };
+export type Band = { row: number; x0: number; x1: number; y: number; z: number; step: number; up: (x: number) => number; seated: boolean; vars: Record<string, string>; size?: number };
 export type FormationNow = { members: MemberAt[]; bands: Band[]; /** the treads they stand on: tiers */ steps: { y: number; z: number; x0: number; x1: number; rise: number }[]; drawn: number; n: number; solemn: boolean };
 export type FormationMoment = { sec: number; dur: number; seed?: number; crowd: { real: number; cards: number }; /** where somebody or something is, metres */ at?: (id: string) => P3 | null | undefined; ground?: WorldSurface; /** people of the cast: nobody stands on them or before their face */ cast?: readonly P3[]; backdrop?: string };
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), rnd = (i: number, s: number) => (hash32(`${s}:${i}`) % 9973) / 9973;

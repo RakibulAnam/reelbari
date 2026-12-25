@@ -49,6 +49,11 @@ export function emoteSpot(f: FaceBox, face: 1 | -1, faces: readonly FaceBox[], a
 
 // ───────────── the speech bubble ─────────────
 export type BubbleSpot = { x: number; y: number; bw: number; bh: number; zoom: number; hx: number; down: boolean; cost: number; me: FaceBox | undefined; box: Rect; /** what each place would cost; one of them by its number (`pick`) keeps a bubble where it is while faces move a little */ costs: number[] };
+/** does the tail of a box, from its edge to the mouth of whoever speaks, run over this head */
+export function tailOver(r: Rect, me: { x: number; y: number; r: number }, down: boolean, f: { x: number; y: number; r: number }): boolean {
+  const ax = clamp(me.x, r.x0 + 40, Math.max(r.x0 + 40, r.x1 - 40)), ay = down ? r.y1 : r.y0, bx = me.x, by = down ? me.y - me.r * 0.9 : me.y + me.r * 0.9, l = (bx - ax) ** 2 + (by - ay) ** 2 || 1, u = clamp(((f.x - ax) * (bx - ax) + (f.y - ay) * (by - ay)) / l, 0, 1);
+  return Math.hypot(ax + (bx - ax) * u - f.x, ay + (by - ay) * u - f.y) < f.r * 1.05;
+}
 /**
  * The speech bubble goes where it covers nobody's face (nor an emote mark), near its speaker, above the face when it
  * can. While the speaker's face is not in the picture there is none (`me` unset, an empty box): its tail could only point
@@ -86,7 +91,9 @@ export function bubbleSpot(said: string, speaker: { who: string; x: number; face
       const cover = faceCover(r, faces) + faces.reduce((s, f) => s + overlapArea(r, headRect(f)), 0) * 0.35 + avoid.reduce((s, b) => s + overlapArea(r, b), 0);
       // near the speaker is best, a tail longer than a head is tall looks lost; over their body (below the face) is the last resort
       const gap = me ? Math.abs((down ? y + bh : y) - (down ? me.y - me.r : me.y + me.r)) : 0, far = me ? Math.abs((r.x0 + r.x1) / 2 - me.x) * 0.5 + Math.max(0, r.x0 + 40 - me.x, me.x - r.x1 + 40) * 3 + gap * 0.4 + Math.max(0, gap - Math.max(190, me.r * 2)) * 1.6 : 0;
-      const cost = cover * 0.5 + far + (down ? 0 : 1200) + i * 70;
+      // the tail belongs to the box: it does not run over somebody else's head on its way
+      const crossed = me ? faces.filter((f) => f.who !== me.who && tailOver(r, me, down, f)).length : 0;
+      const cost = cover * 0.5 + far + (down ? 0 : 1200) + i * 70 + (crossed ? 3000 : 0);
       costs[n] = cost; if (pick === undefined ? cost < best.cost : n === pick) best = { x, y, cost, down, bw, bh };
     }
   }

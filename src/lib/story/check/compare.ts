@@ -20,7 +20,7 @@ export const NEAR = 0.12, LINE = 0.6, BODY = 0.6, DEAD = 3;
 export function stirs(sh: Shot | undefined, sec: number, looks: readonly Look[]): number[] {
   if (!sh) return [0]; const out = [0], at = (u: number, d = 0) => { out.push(u * sec); if (d) out.push((u + d) * sec); };
   for (const l of Object.values(sh.actors ?? {})) for (const k of l) at(k.t);
-  for (const s of sh.steps ?? []) at(s.t, s.d); for (const l of [sh.actions, sh.wears, sh.lays, sh.lights, sh.fx, sh.setKeys, sh.cam] as ({ t: number }[] | undefined)[]) for (const x of l ?? []) at(x.t);
+  for (const s of sh.steps ?? []) { at(s.t, s.d); /* (again and again: it goes on all the while) */ if ((s as { n?: number }).n! > 1) for (let q = s.t * sec; q < (s.t + s.d) * sec; q++) out.push(q); } for (const l of [sh.actions, sh.wears, sh.lays, sh.lights, sh.fx, sh.setKeys, sh.cam] as ({ t: number }[] | undefined)[]) for (const x of l ?? []) at(x.t);
   for (const b of sh.binds ?? []) at(b.t, b.d); for (const s of sh.world?.supports ?? []) { at(s.t); for (const p of s.path ?? []) at(p.t); }
   // (a lens on its way, a walk, a storm, a swim: the picture is never still)
   const alive = !!sh.travel || !!sh.routine || !!sh.combat || !!sh.weather || !!sh.world?.forces?.length || (sh.world?.supports ?? []).some((s) => s.move !== "still"); if (alive) for (let s = 0; s < sec; s++) out.push(s);

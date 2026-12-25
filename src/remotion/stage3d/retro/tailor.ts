@@ -1,4 +1,4 @@
-import type { Body, Frame, Part, Ring } from "../../recipe";
+import { legsAt, type Body, type Frame, type Part, type Ring } from "../../recipe";
 import { inOnePiece } from "../body3";
 import { hood } from "./cast";
 import { heightOf, legRoom, outside, rank } from "../fit";
@@ -17,10 +17,10 @@ const squeeze = (r: number, lim: number) => (r <= lim ? r : lim + (r - lim) * 0.
 const hash = (s: string) => { let h = 7; for (const c of s) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; return h; };
 /** what is left of a girth: how wide, how deep, and how far forward the belly lies */
 const cut = (b: Body, woman: boolean) => {
-  const hr = b.head.rx, X = 1.42 * hr, Z = 1.12 * hr;
+  const hr = b.head.rx, X = 1.42 * hr, Z = 1.12 * hr, /* over the two thighs the trunk is never narrower than they are */ hips = legsAt(b.limbs, 0.04).x;
   return (r: Ring): Ring => {
     const t = heightOf(b, r), hem = /^k\d/.test(r.bone), w = woman && t !== null ? 1 - 0.13 * Math.exp(-(((t - 0.5) / 0.16) ** 2)) : 1, low = t !== null && t < 0.2 ? 0.9 + t * 0.5 : 1;
-    if (t === null && !hem) return r; const q = { ...r, rx: squeeze(r.rx, X) * w * (hem ? 0.96 : 1), rz: squeeze(r.rz, Z) * w * low * (hem ? 0.96 : 1), ...(r.cz ? { cz: r.cz * 0.55 } : {}) }; return hem ? legRoom(b, q) : q;
+    if (t === null && !hem) return r; const q = { ...r, rx: Math.max(squeeze(r.rx, X) * w * (hem ? 0.96 : 1), t !== null && !woman ? Math.min(r.rx, hips * Math.max(0, 1 - Math.max(0, t - 0.12) * 0.55)) : 0), rz: squeeze(r.rz, Z) * w * low * (hem ? 0.96 : 1), ...(r.cz ? { cz: r.cz * 0.55 } : {}) }; return hem ? legRoom(b, q) : q;
   };
 };
 const stoutly = (b: Body) => b.form === "upright" && !b.head.onBody && b.girth(0.4).rx > 1.35 * b.head.rx;
@@ -69,6 +69,8 @@ function cutOut(b: Body): Part[] {
   let parts = b.parts.map((p): Part => {
     // a buckle, a badge or a pocket moves in with the front it sits on
     if (p.shape.kind === "solid" && p.what === "worn" && p.group === "torso" && /^s\d/.test(p.shape.bone)) { const t = heightOf(b, { bone: p.shape.bone, y: p.shape.at[1] } as Ring) ?? 0.4, q = b.girth(t), n = g({ bone: p.shape.bone, y: p.shape.at[1], rx: q.rx, rz: q.rz, cz: q.cz } as Ring), s = p.shape.at[2] < 0 ? -1 : 1; return { ...p, shape: { ...p.shape, at: [p.shape.at[0], p.shape.at[1], p.shape.at[2] - s * (q.rz + s * (q.cz ?? 0) - n.rz - s * (n.cz ?? 0))] } }; }
+    // the seat of the trousers is cut with the trunk above it, or somebody stout stands in a tub
+    if (stout && p.shape.kind === "loft" && /^leg/.test(p.group) && /^s\d/.test(p.shape.rings[0].bone)) return { ...p, shape: { ...p.shape, rings: p.shape.rings.map((r) => { const cx = r.cx ?? 0, out = Math.abs(cx) + r.rx, n = g({ ...r, rx: out, cx: 0 }), k = Math.min(1, (n.rx + 0.003 * b.H) / out); return { ...r, rx: r.rx * k, cx: cx * k, rz: Math.min(r.rz, n.rz + 0.003 * b.H) }; }) } };
     if (p.shape.kind !== "loft" || /^(arm|leg|head)/.test(p.group)) return p.what === "foot" && skirt && p.shape.kind === "solid" ? { ...p, shape: { ...p.shape, at: [p.shape.at[0], p.shape.at[1], p.shape.at[2] + b.head.rx * 0.22], size: [p.shape.size[0] * 1.15, p.shape.size[1] * 1.1, p.shape.size[2] * 1.25] } } : p;
     // a scarf or a sash moves in with the chest under it
     if (flat(p)) return { ...p, shape: { ...p.shape, rings: p.shape.rings.map((r) => { const t = heightOf(b, r); if (t === null) return r; const q = b.girth(t), n = g({ bone: r.bone, y: r.y, rx: q.rx, rz: q.rz, cz: q.cz } as Ring), s = (r.cz ?? 0) < 0 ? -1 : 1; return { ...r, cz: (r.cz ?? 0) - s * (q.rz + s * (q.cz ?? 0) - n.rz - s * (n.cz ?? 0)) }; }) } };

@@ -30,17 +30,18 @@ import { DIM, solve } from "../src/remotion/stage/rig";
 import { dimsOf, solveFig } from "../src/remotion/character/body/proportions";
 import { bubbleFade } from "../src/remotion/stage/vfx";
 import { KIND, comicWordSpots, contactsOf, wordOf, type Contact, type Draw } from "../src/remotion/stage/comic";
-import { captionOverlay, stampOn } from "../src/remotion/stage/phase5";
 import { clamp, pointOf, type ActorNow } from "../src/remotion/stage/play";
 import { shotFrame, type ShotFrame } from "../src/remotion/stage/shotframe";
 import { perform } from "../src/remotion/stage/perform";
 import { bodyOf, solve as solveSeen, unitPx, viewOf, type SeenActor } from "../src/remotion/stage/styles/figure/late";
 import { actingFor } from "../src/remotion/stage/styles/figure/acting";
 import { recipeFor } from "../src/remotion/stage/styles/figure/where";
-import { WORD_FACE_MARGIN, bubbleSpot, captionBand, captionTop, emoteSpot, faceRect, fxRect, fxSpot, overlapArea, rectArea, type Rect } from "../src/remotion/stage/screenfit";
+import { WORD_FACE_MARGIN, bubbleSpot, emoteSpot, faceRect, fxRect, fxSpot, overlapArea, rectArea, type Rect } from "../src/remotion/stage/screenfit";
+import { wordBoxes } from "../src/remotion/stage/words";
+import { qualityAt } from "../src/remotion/stage/quality";
 import { fixtures } from "./fixtures/reels";
 
-const W = 1080, H = 1920;
+const W = 1080, H = 1920, FULL = qualityAt("flat", 0);
 type Issue = { reel: string; scene: number; t: number; frame: number; kind: string; sev: number; msg: string };
 /** severity 3 and 2 fail the check on the showcase reels; 1 is reported only */
 const SEV: Record<string, number> = {
@@ -109,15 +110,14 @@ export function measure(reel: string, tl: SceneTimeline, step = 0.25): { issues:
       const said = scene.voiceover.trim();
       const speaker = pl.speaker;
       const emoteFaces = shown.filter((a) => a.emote).map((a) => ({ a, f: sf.faceOf(a) }));
+      // (where Stage.tsx really puts the words: one place for the whole hold, stage/words.ts; the caption stands in for a bubble without room)
+      const drawn = wordBoxes(tl, i, frame, dur, from, FULL), headOn = (who: string): Rect => { const f = (drawn.page?.faces ?? drawn.sf0.faces).find((x) => x.who === who); return f ? faceRect(f) : { x0: -9, y0: -9, x1: -8, y1: -8 }; };
       let bub: Rect | null = null;
       if (speaker && said && !board && bubbleFade(scene.audioDurationSec, frame, fps) > 0) {
-        const spot0 = emoteFaces.map(({ a, f }) => emoteSpot(f, a.face, faces).box);
-        const b = bubbleSpot(said, speaker, faces.filter((f) => f.x > -f.r && f.x < W + f.r), stampOn(pl.shot) ? 310 : 60, spot0);
-        bub = b.box;
-        for (const A of acts) { const o = shareOf(bub, A.face); if (o > 0.12) push("bubble-over-face", `the bubble covers ${(o * 100) | 0}% of ${A.a.who}'s face (${A.a.who === speaker.who ? "the speaker" : "a listener"}, ${pl.cam.size})`); }
+        bub = drawn.bubble; for (const A of bub ? acts : []) { const o = shareOf(bub!, headOn(A.a.who)); if (o > 0.12) push("bubble-over-face", `the bubble covers ${(o * 100) | 0}% of ${A.a.who}'s face (${A.a.who === speaker.who ? "the speaker" : "a listener"}, ${pl.cam.size})`); }
         // what goes from hand to hand, or is held up to a face, is what the picture is about just then
-        for (const A of acts) { const T = pl.touch?.[A.a.who]; if (!A.a.held || !A.a.at || !T || (T.k ?? 0) < 0.6 || !/\.(?:front|hand|ear|mouth|face|eyes)$/.test(T.target ?? "")) continue; const c = toScreen({ x: A.a.x + A.a.at.hand.x, y: A.a.y + A.a.at.hand.y }), r = 34 * v.s, o = shareOf(bub, { x0: c.x - r, x1: c.x + r, y0: c.y - r * 1.6, y1: c.y + r * 0.4 }); if (o > 0.35) push("bubble-over-thing", `the bubble covers what ${A.a.who} holds out (${A.a.held})`); }
-        if (!b.me) push("speaker-offscreen", `${speaker.who} speaks off screen (${pl.cam.size} on ${pl.cam.on ?? "-"})`);
+        for (const A of bub ? acts : []) { const T = pl.touch?.[A.a.who]; if (!A.a.held || !A.a.at || !T || (T.k ?? 0) < 0.6 || !/\.(?:front|hand|ear|mouth|face|eyes)$/.test(T.target ?? "")) continue; const c = toScreen({ x: A.a.x + A.a.at.hand.x, y: A.a.y + A.a.at.hand.y }), r = 34 * v.s, o = shareOf(bub!, { x0: c.x - r, x1: c.x + r, y0: c.y - r * 1.6, y1: c.y + r * 0.4 }); if (o > 0.35) push("bubble-over-thing", `the bubble covers what ${A.a.who} holds out (${A.a.held})`); }
+        if (!drawn.sf0.faces.some((f) => f.who === speaker.who && f.x > f.r * 0.2 && f.x < W - f.r * 0.2 && f.y > 0 && f.y < H)) push("speaker-offscreen", `${speaker.who} speaks off screen (${pl.cam.size} on ${pl.cam.on ?? "-"})`);
       }
       const emotes = emoteFaces.map(({ a, f }) => ({ a, at: emoteSpot(f, a.face, faces, bub ? [bub] : []) }));
       for (const e of emotes) {
@@ -129,11 +129,9 @@ export function measure(reel: string, tl: SceneTimeline, step = 0.25): { issues:
       }
       const over: Rect[] = [...(bub ? [bub] : []), ...emotes.map((e) => e.at.box)];
       // the one-word caption
-      const titled = !!pl.shot.title && frame >= pl.shot.title.t * dur;
-      const captioned = (!speaker || board) && !(pl.shot.type && !(pl.shot as { show?: unknown }).show) && !captionOverlay(pl.shot);
-      if (captioned && said) {
-        const band = captionBand(captionTop(faces, board || titled, emotes.map((e) => e.at.box), sf.crown));
-        for (const A of acts) { const o = shareOf(band, A.face); if (o > 0.15) push("caption-over-face", `the caption covers ${(o * 100) | 0}% of ${A.a.who}'s face (${pl.cam.size}, zoom ${v.s.toFixed(2)})`); }
+      if (drawn.cap) {
+        const band = drawn.cap;
+        for (const A of acts) { const o = shareOf(band, headOn(A.a.who)); if (o > 0.15) push("caption-over-face", `the caption covers ${(o * 100) | 0}% of ${A.a.who}'s face (${pl.cam.size}, zoom ${v.s.toFixed(2)})`); }
       }
       // comic sound words (as ComicLayer places them)
       const cts = contactsOf(pl as unknown as Record<string, unknown>);

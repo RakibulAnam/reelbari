@@ -1,7 +1,6 @@
 import type { Step } from "../../../remotion/stage/types";
 import type { Told } from "../types";
 import type { Scene } from "./scene";
-
 /** What the rows of hands.ts, together.ts and face.ts share. */
 export type D = Told["deeds"][number];
 /** what somebody carries in front of them with both hands, by its English id; everything else is a thing for one hand */

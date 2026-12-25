@@ -26,11 +26,11 @@ globalThis.fetch = async (input, init) => {
   const url = String(input instanceof Request ? input.url : input), text = typeof init?.body === "string" ? init.body : "", net = NET.getStore();
   if (!net) return real(input, init); if (!url.startsWith("http://127.0.0.1:8788/")) throw new Error(`the bench talks to the local proxy only, not to ${new URL(url).host}`);
   const { had, used, n, live } = net, b = JSON.parse(text || "{}") as { messages?: unknown; model?: string }, key = crypto.createHash("sha1").update(JSON.stringify([b.model, b.messages])).digest("hex").slice(0, 16), k = used[key] ?? 0; used[key] = k + 1; net.touched.add(key);
-  const json = { "content-type": "application/json" }, row = had[key]?.[k] ?? (live ? undefined : had[key]?.at(-1));
-  if (row) { n.hit++; return new Response(row.body, { status: row.status, headers: json }); }
-  if (!live) { n.missing++; return new Response(JSON.stringify({ error: { message: "no recorded answer" } }), { status: 400, headers: json }); }
+  /* (a story that was streamed is read as a stream again: as plain JSON every record would fail and the reel would go by rules) */ const typed = (body: string) => ({ "content-type": /^\s*(?:data|event|:)/.test(body) ? "text/event-stream" : "application/json" }), row = had[key]?.[k] ?? (live ? undefined : had[key]?.at(-1));
+  if (row) { n.hit++; return new Response(row.body, { status: row.status, headers: typed(row.body) }); }
+  if (!live) { n.missing++; return new Response(JSON.stringify({ error: { message: "no recorded answer" } }), { status: 400, headers: typed("{") }); }
   n.live++; const res = await real(input, init), body = await res.text(); if (res.ok) { (had[key] ??= [])[k] = { status: res.status, body }; net.save(); }
-  return new Response(body, { status: res.status, headers: json });
+  return new Response(body, { status: res.status, headers: typed(body) });
 };
 /**
  * Runs one story with its recorded answers: a request seen before gets the answer it got then. A new one goes to the proxy

@@ -9,6 +9,7 @@ import type { Figure, Gait } from "../character/body/types";
 import { dimsOf, solveFig } from "../character/body/proportions";
 import { gaitFor, gaitPhase, gaitPose } from "../character/body/gait";
 import { playActions, type Lift } from "./action";
+import type { Felt } from "../recipe/feel";
 import type { ActorKey, CamKey, Register, Shot, Staging, Vec3 } from "./types";
 import { curvesAt, curvesFor, valueAt } from "./curves";
 import { rand, shotSeed, shotSeedKey } from "./seed";
@@ -58,7 +59,7 @@ function layoutOf(plan: SetPlan, things: Map<string, Thing>, builds: SceneTimeli
 
 // ───────────── actors ─────────────
 const OVER: Pose = { lean: 14, head: -6, armN: [84, 112], armF: [-62, -34], legN: [72, 34], legF: [-46, -74], hip: POSES.stand.hip };
-export type ActorNow = { who: string; x: number; y: number; scale: number; layer: string; clip?: Spot["clip"]; thingPx?: number; face: 1 | -1; pose: Pose; mood: Mood; held: Held | string; emote: string | null; emoteAge: number; look: [number, number]; spot: string; from: string | null; moveT: number; walking: boolean;
+export type ActorNow = { who: string; x: number; y: number; scale: number; layer: string; clip?: Spot["clip"]; thingPx?: number; face: 1 | -1; pose: Pose; mood: Mood; /** finer than the mood */ feel?: Felt; held: Held | string; emote: string | null; emoteAge: number; look: [number, number]; spot: string; from: string | null; moveT: number; walking: boolean;
   /** going up with a piece that takes off, or flying up by themselves: already added to x and y */
   /** moved over for somebody who lies or crawls (carry.ts): perhaps past the edge of the flat stage, where a lens still sees them */
   madeRoom?: true;
@@ -126,7 +127,7 @@ function restOf(name: PoseName, n: number): Pose {
 }
 /** Where an actor is and what they are doing at a global frame, from every key up to it. */
 export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: number, spots: Layout["spots"], fig?: Figure | null): ActorNow | null {
-  let spot: string | null = null, fromSpot: string | null = null, poseName: PoseName = "stand", prevPose: PoseName = "stand", mood: Mood = "neutral", face: 1 | -1 = 1, held: Held | string = null, emote: string | null = null, emoteAt = 0, look: [number, number] = [0, 0];
+  let spot: string | null = null, fromSpot: string | null = null, poseName: PoseName = "stand", prevPose: PoseName = "stand", mood: Mood = "neutral", feel: (Omit<Felt, "e"> & { at: number }) | undefined, face: 1 | -1 = 1, held: Held | string = null, emote: string | null = null, emoteAt = 0, look: [number, number] = [0, 0];
   let move: { from: { x: number; y: number; scale: number }; to: { x: number; y: number; scale: number }; f0: number; f1: number; walk: boolean; by?: ActorKey["by"]; /** the pose they set off from (not one they had long before: an arm would fly up for a moment) */ was?: PoseName } | null = null;
   let poseAt = -999, wasAt = -999, next: number | undefined;
   const where = (f: number) => {
@@ -150,6 +151,7 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
     // (whoever has just walked up and is about to turn turns once: not back to an old side for a frame or two in between)
     if (k.f > g) { if (fig && k.face && move?.walk && g >= move.f1 && k.f - move.f1 < 9 && Math.abs(move.to.x - move.from.x) > 20) face = ((move.to.x > move.from.x ? 1 : -1) * (move.by === "back" ? -1 : 1)) as 1 | -1; next = keys.find((q) => q.f > g && (q.walk || (q.pose && q.pose !== poseName)))?.f; break; }
     if (k.mood) mood = (MOODS as readonly string[]).includes(k.mood) ? k.mood : Object.hasOwn(MOOD_WORD, k.mood) ? MOOD_WORD[k.mood] : mood;
+    if (k.mood && (k.feel ?? mood) !== feel?.as) feel = k.feel || feel ? { as: k.feel ?? mood, k: k.felt ?? 1, was: feel?.as, at: k.t < 1e-3 ? k.f - 30 : k.f } : undefined; else if (k.mood && feel && (k.felt ?? 1) !== feel.k) feel = { ...feel, k: k.felt ?? 1 };
     if (k.face) face = k.face;
     if (k.hold !== undefined) held = k.hold;
     if (k.emote !== undefined) { emote = k.emote; emoteAt = k.f; }
@@ -226,7 +228,7 @@ export function actorAt(who: string, keys: (ActorKey & { f: number })[], g: numb
   // whoever comes to sit walks up to it the same way (a climb or a leap onto it is meant)
   const chair = (n: string | null) => { const q = n ? spots[n] : undefined; return q && /\.sit\d*$/.test(n!) && !q.ground && q.y > 1180 && q.y < 1500 ? Math.min(150 * p.scale, 1580 - q.y) : 0; };
   const onto = move.by === "climb" || move.by === "leap" || move.by === "pulled", up = clamp((pose.hip - 60) / 130), off = onto || pose.lean < -45 || pose.lean > 60 ? 0 : up * mix(arrived ? chair(spot) : chair(fromSpot), chair(spot), arrived ? 1 : p.t);
-  const out: ActorNow = { who, x: p.x, y: p.y + off, scale: p.scale, layer, clip, face, pose, mood, held, emote: emote && g - emoteAt < 48 ? emote : null, emoteAge: g - emoteAt, look, spot, from: fromSpot, moveT: p.t, walking: move.walk && !arrived, act: { name: poseName, at: poseAt, was: prevPose, wasAt, ...(next !== undefined ? { next } : {}) }, ...(move.walk ? { set: move.f0, went: move.f1, way: Math.hypot(move.to.x - move.from.x, move.to.y - move.from.y) * ((move.to.x - move.from.x) * face < 0 ? -1 : 1), wayX: p.x, grown: (2 * p.scale) / Math.max(0.01, move.from.scale + move.to.scale) } : {}) };
+  const out: ActorNow = { who, x: p.x, y: p.y + off, scale: p.scale, layer, clip, face, pose, mood, ...(feel ? { feel: { as: feel.as, k: feel.k, was: feel.was, e: easeInOut(clamp((g - feel.at + 1) / 7)) } } : {}), held, emote: emote && g - emoteAt < 48 ? emote : null, emoteAge: g - emoteAt, look, spot, from: fromSpot, moveT: p.t, walking: move.walk && !arrived, act: { name: poseName, at: poseAt, was: prevPose, wasAt, ...(next !== undefined ? { next } : {}) }, ...(move.walk ? { set: move.f0, went: move.f1, way: Math.hypot(move.to.x - move.from.x, move.to.y - move.from.y) * ((move.to.x - move.from.x) * face < 0 ? -1 : 1), wayX: p.x, grown: (2 * p.scale) / Math.max(0.01, move.from.scale + move.to.scale) } : {}) };
   if (fig) { out.fig = fig; if (stride) out.stride = stride; }
   return out;
 }
@@ -451,7 +453,7 @@ export function castAt(timeline: SceneTimeline, index: number, g: number) {
     const fig = !th && char ? figureOf(char) : null;
     const a = actorAt(who, keys, g, layout.spots, fig);
     // a designed thing (a ghost, a goat) can act too: it takes spots, moves and speaks, drawn from its parts
-    if (a && th) return { ...a, thingPx: Math.min(780, (th.height ?? 1) * 600) };
+    if (a && th) return { ...a, thingPx: Math.min(1500 /* (nothing but a bus or a crane is bigger than 1.5: studio/beasts.ts) */, (th.height ?? 1) * 600) };
     // a designed character has its own height: a child is small wherever it stands, sits or lies
     const tall = a && !fig ? heightOf(char) : 1;
     const b = a && tall !== 1 ? { ...a, scale: a.scale * tall, tall } : a;
@@ -544,8 +546,8 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     const last = new Map<string, (typeof lays)[number]>();
     for (const k of lays) if (k.f <= g) last.set(k.thing, k);
     for (const k of last.values()) {
-      const sits = /^([\w-]+)\.(head|shoulder|arm|back)$/.exec(k.at ?? ""), host = sits ? acted.find((a) => a.who === sits[1]) : undefined;
-      if (host && sits) { if (!host.spot.startsWith("off")) { const p = partPoint(host, sits[2] === "head" ? "over" : sits[2] === "arm" ? "hand" : "shoulder"); act.loose = [...act.loose.filter((l) => l.id !== k.thing), { id: k.thing, x: p.x, y: host.y + 4, lift: Math.max(0, host.y - p.y), rot: 0, rest: true, on: { who: host.who, part: sits[2] } }]; } continue; }
+      const sits = /^([\w-]+)\.(head|shoulder|arm|back|neck|nose|mouth|chest|belly|lap|knee|foot)$/.exec(k.at ?? ""), host = sits ? acted.find((a) => a.who === sits[1]) : undefined;
+      if (host && sits) { if (!host.spot.startsWith("off")) { const p = partPoint(host, sits[2] === "head" ? "over" : sits[2] === "arm" ? "hand" : /^(?:shoulder|back)$/.test(sits[2]) ? "shoulder" : sits[2]); act.loose = [...act.loose.filter((l) => l.id !== k.thing), { id: k.thing, x: p.x, y: host.y + 4, lift: Math.max(0, host.y - p.y), rot: 0, rest: true, on: { who: host.who, part: sits[2] } }]; } continue; }
       const at0 = layPoint(k, layout);
       if (at0) lain.set(k.thing, { x: at0.x, y: at0.y - at0.lift - 36 });
       if (at0 && k.fly) { const u = (g - k.f) / 30, drop = clamp((u - 2.6) / 0.7); at0.lift = mix(690 + Math.sin(u * 5.2) * 46, 0, drop * drop); at0.x += Math.sin(u * 3.1) * 130 * (1 - drop); at0.rot = Math.sin(u * 4.3) * 38 * (1 - drop); }
@@ -557,6 +559,9 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
       if (p) act.loose.push(p);
     }
   }
+  // (what is in, on or under another thing is where that is, and goes where it goes: rice in the pot, a letter in the envelope)
+  { const last = new Map<string, (typeof lays)[number]>(); for (const k of lays) if (k.f <= g) last.set(k.thing, k); for (let r = 0; r < 3; r++) for (const k of last.values()) { const m = /^([\w-]+)\.(in|on|under)$/.exec(k.at ?? ""); if (!m || heldNow.has(k.thing)) continue; const b = act.loose.find((l) => l.id === m[1]), who = b ? undefined : acted.find((a) => a.held === m[1] && !a.spot.startsWith("off")), h = who ? partPoint(who, "hand") : undefined; if (!b && !h) continue;
+    act.loose = act.loose.filter((l) => l.id !== k.thing); act.loose.push({ ...(b ?? { y: who!.y + 4, lift: Math.max(0, who!.y + 4 - h!.y - 60), rot: 0, rest: true as const }), id: k.thing, x: (b?.x ?? h!.x) + (k.dx ?? 0), lift: (b?.lift ?? Math.max(0, who!.y + 4 - h!.y - 60)) + (k.lift ?? 0), rot: 0, ...(m[2] === "on" ? {} : { below: true as const }), ...(b?.on ? { on: { ...b.on, up: (b.on.up ?? 0) + (k.lift ?? 0) } } : who ? { on: { who: who.who, part: "hand", up: k.lift ?? 0 } } : {}) }); } }
   // (what sticks out from under something is drawn before it)
   if (act.loose.some((l) => l.below)) act.loose = [...act.loose.filter((l) => l.below), ...act.loose.filter((l) => !l.below)];
   if (heldNow.size && act.loose.length) act.loose = act.loose.filter((l) => !heldNow.has(l.id));

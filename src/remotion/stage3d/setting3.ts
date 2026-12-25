@@ -208,6 +208,8 @@ function outdoors(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3,
       // what stands among the people keeps to the sides
       const side = u.x < W / 2 ? Math.min(u.x, 90) : Math.max(u.x, W - 90), row = Math.max(FLOOR + 190, Math.min(fin(u.y, FLOOR + 240), FLOOR + 330)), g = b.build({ size: 0.4, seed: Math.round(u.x) }); stand(g, side, row, depthAt(row), 2.5 * k); if (u.flip) g.scale.x *= -1; g.userData.prop = true; near.add(g);
     }, beside: THREE.Object3D[] = [];
+    // tea is combed over the slope in rows, from behind the people to the hills
+    if (gid === "ground_tea") { const b = new Bench(look); for (let r = 0; r < 10; r++) for (let i = -9; i <= 9; i++) { const x = i * 2.7 * (1 + r * 0.12) + (r % 2) * 1.2, y = 0.3 + r * 0.3, z = MID - 3.4 - r * 4.2, k = R(`tw${r}${i}`) * 0.25; b.on().ball(1.6 + k, mix(plan.pal.leaf, "#123a20", 0.35), x, y, z, { sy: 0.85 }); b.on().ball(1.25 + k, i % 3 ? plan.pal.leaf2 : mix(plan.pal.leaf2, "#d8e86a", 0.25), x, y + 0.62, z, { sy: 0.7 }); } add(b.build({ size: 0.9, seed })); }
     for (const u of items("mid")) if (!FLOATING.has(u.part) || wetGround) put(u, "mid");
     for (const u of items("near")) if (!FLOATING.has(u.part) && !(u.part in OWN) && !o.placed.some((p) => u.x > p.x - 60 && u.x < p.x + p.w + 60)) put(u, "near");
     for (const side of [-1, 1] as const) {

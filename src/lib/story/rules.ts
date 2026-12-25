@@ -198,3 +198,7 @@ function ledger(t: SceneTimeline, rec: Rec) {
     for (const x of Object.keys(has)) delete has[x]; Object.assign(has, sc.end.holds);
   });
 }
+/** a turn that goes round and round, in the plain English of `how` */
+export const ROUND = /\b(?:spins?|spinning|whirl\w*|twirl\w*|pirouette\w*|round and round|(?:right |all the way )?a?round|circles?)\b/;
+/** the sound of somebody going into the water, as a word in the picture */
+export const SPLASH = { bn: "ঝপাস!", en: "SPLASH!" };

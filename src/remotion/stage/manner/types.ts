@@ -37,7 +37,7 @@ export type Signs = {
   /** two small changes of the body (the hands stay), taken in turns by whoever would stand too long */ shift: [Go, Go];
   /** the wind-up of a big sign as a pose of its own */ draw?: Go;
   /** the big acts in this style's own shape, over the pose of that name; `slip` is the moment before a fall. `hip` here is added to the standing one, in its units */
-  big: Partial<Record<"startled" | "laugh" | "fallen" | "slip", Partial<Pose> & Pick<Go, "N" | "F"> & { /** the near and the far hand lie on this place of their own body */ on?: { n?: MarkName; f?: MarkName } }>>;
+  big: Partial<Record<"startled" | "laugh" | "fallen" | "slip" | "ashamed" | "relieved" | "disgusted" | "giggle" | "weary" | "yawn" | "glad" | "proudly" | "tender" | "rage" | "terror", Partial<Pose> & Pick<Go, "N" | "F"> & { /** the near and the far hand lie on this place of their own body */ on?: { n?: MarkName; f?: MarkName } }>>;
   /** how a laugh shakes them: down (body heights), back and forth (degrees), and one shake in frames */ shake: { dip: number; lean: number; head: number; len: number };
   /** seated: added to the pose of a seat (degrees); the near and the far shin go this much forward (+) or under the seat (-), and the head leans to one side */ seat?: { lean: number; head: number; turn: number; roll: number; n: number; f: number };
   /** walking: where the arms hang while they swing (angles), a held head, how far the body rocks from foot to foot (degrees) */ stride: { n: [number, number]; f: [number, number]; head?: number; rock: number };

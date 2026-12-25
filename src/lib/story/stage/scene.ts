@@ -8,8 +8,9 @@ import { before, nowOf } from "../play";
 import { GROUND } from "../repair";
 import type { Clock } from "../recut";
 import type { Deed, Is, Mark, Rec, Rung, Told } from "../types";
+import { beastAct, beastEnd } from "./beasts";
 import { contestAct, contestEnd, contestOf } from "./contest";
-import { MOOD, poseOf } from "./face";
+import { feelsOf, moodKey, poseOf } from "./face";
 import { handsAct, handsEnd, handsGoesOn, handsThings } from "./hands";
 import type { Order } from "./index";
 import { crewed, locate, move, movesAct, place1, support } from "./moves";
@@ -77,12 +78,12 @@ export class Scene {
   crewed(id: string) { return crewed(this, id); }
   lying(id: string) { return lying(this, id); }
 
-  mood(who: string, s: number) { const m = this.mark(s), f = nowOf(this.told.feel[groupOf(who, this.o.rec)], m); return f ? MOOD[f] : undefined; }
+  mood(who: string, s: number) { const m = this.mark(s), f = nowOf(feelsOf(this.told, groupOf(who, this.o.rec)), m); return f ? moodKey(f) : undefined; }
   /** the mark of a second: only good enough to ask for a mood */
   mark(s: number): Mark { let best = this.a; for (const d of this.told.deeds) if (this.at(d.at) >= 0 && this.at(d.at) <= s + 0.02) best = d.at; return s >= this.sec - 0.05 ? this.b : best; }
   pose(who: string, act?: string): string { const m = this.mem.men.get(who)!; if (m.loc.huddle) return poseOf("sit", act ?? m.act ?? "cower", true); return poseOf(m.loc.kind === "in" || m.loc.kind === "on" ? "sit" : /* (who clings to a moving roof lies flat on it) */ m.is.pose === "hang" && this.mem.tr.mount && m.loc.kind === "floor" ? "lie" : m.is.pose, act ?? m.act ?? "", /:g$/.test(m.loc.at)); }
   turn(who: string, to: string | undefined, s: number) { const m = this.mem.men.get(who), x = this.x(to); if (!m || x === undefined || m.loc.kind === "in" || Math.abs(x - m.loc.x) < 0.05) return; const f = x > m.loc.x ? 1 : -1; if (f !== m.face) { m.face = f; this.key(who, s, { face: f }); } }
-  enter(who: string, loc: Loc, is: Is, face: 1 | -1) { const act = this.goesOn(who, this.a); this.mem.men.set(who, { who, loc, is, face, ...(act ? { act } : {}) }); if (loc.kind === "off") this.mem.side.delete(who); this.key(who, 0, { at: loc.at, face, pose: this.pose(who), ...(this.mood(who, 0) ? { mood: this.mood(who, 0) } : {}) } as ActorKey); this.support(who, loc, is, 0); }
+  enter(who: string, loc: Loc, is: Is, face: 1 | -1) { const act = this.goesOn(who, this.a); this.mem.men.set(who, { who, loc, is, face, ...(act ? { act } : {}) }); if (loc.kind === "off") this.mem.side.delete(who); this.key(who, 0, { at: loc.at, face, pose: this.pose(who), ...this.mood(who, 0) } as ActorKey); this.support(who, loc, is, 0); }
   goesOn(who: string, m: Mark): string | undefined { const act = handsGoesOn(this, who, m); /* (a bird or a cat on the head holds on by itself) */ return act === "holdUp" && this.told.holds.some((q) => q.v.at === "head" && this.who(q.v.who).includes(who) && !before(m, q.a) && this.alive(q.v.thing)) ? undefined : act; }
 
   make(): Shot {
@@ -114,15 +115,15 @@ export class Scene {
     const deeds = told.deeds.filter((d) => this.C.at(d.at).scene === this.i), line = [...real.map((e) => ({ s: e.s, e, d: undefined as Told["deeds"][number] | undefined })), ...deeds.map((d) => ({ s: this.at(d.at), e: undefined as Ev | undefined, d }))].sort((p, q) => p.s - q.s || (p.e ? -1 : 1));
     vehicles(this, deeds); contestOf(this, deeds);
     for (const { s, e, d } of line) { if (e) this.move(e.who, e.is, Math.max(0.05, s), on(), e.deed); else if (d) { const w = this.C.word(d.at); this.cues.push({ t: this.T(s), ...(w ?? {}), s: d.at.s, deed: d.n }); const low = this.low || !!this.o.lowDeeds?.has(d.n); this.rungs[d.n] = low ? "d" : "c"; if (!low) for (const who of this.who(d.who)) try { this.act(who, d, s); } catch (e) { /* (a broken row costs its own deed: what is true after it is staged all the same) */ this.rungs[d.n] = "d"; this.notes.push(`${who} ${d.do}: ${e instanceof Error ? e.message : e}`); } else if (d.do === "laugh" || d.do === "cry") for (const who of this.who(d.who)) this.key(who, s, { pose: this.pose(who, d.do) }); } }
-    for (const who of Object.keys(this.keys)) for (const f of told.feel[groupOf(who, rec)] ?? []) { const s = this.at(f.a); if (s > 0.02 && s < this.sec) this.key(who, s, { mood: MOOD[f.v] }); }
-    this.things(); carriedOnes(this); handsEnd(this, say); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
+    for (const who of Object.keys(this.keys)) for (const f of feelsOf(told, groupOf(who, rec))) { const s = this.at(f.a); if (s > 0.02 && s < this.sec) this.key(who, s, moodKey(f.v)); }
+    this.things(); beastEnd(this); carriedOnes(this); handsEnd(this, say); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
     // (the field brings its own goal: the one the story names does not lie about on the floor as well)
     const goals = new Set((end.world?.arena?.uprights ?? []).map((u) => u.what as string)); return goals.size && end.lays?.length ? { ...end, lays: end.lays.filter((l) => !l.thing.split(/[-_ ]/).some((w) => goals.has(w))) } : end;
   }
 
   // ───────────── deeds (STORY 5.4) ─────────────
   act(who: string, d: Told["deeds"][number], s: number) {
-    if (contestAct(this, who, d, s) || movesAct(this, who, d, s) || handsAct(this, who, d, s)) return; const m = this.mem.men.get(who); if (!m || m.loc.kind === "off" && !["come"].includes(d.do)) return; const { sec } = this, to = d.to && this.isOne(d.to) ? this.who(d.to)[0] : undefined, thing = this.drawn(d.with) ?? (to ? undefined : this.drawn(d.to)), until = Math.min(sec, s + 2.4), pose = (act: string, end = until) => { this.key(who, s, { pose: this.pose(who, act) }); if (end < sec - 0.3) this.key(who, end, { pose: this.pose(who) }); };
+    if (contestAct(this, who, d, s) || beastAct(this, who, d, s) || movesAct(this, who, d, s) || handsAct(this, who, d, s)) return; const m = this.mem.men.get(who); if (!m || m.loc.kind === "off" && !["come"].includes(d.do)) return; const { sec } = this, to = d.to && this.isOne(d.to) ? this.who(d.to)[0] : undefined, thing = this.drawn(d.with) ?? (to ? undefined : this.drawn(d.to)), until = Math.min(sec, s + 2.4), pose = (act: string, end = until) => { this.key(who, s, { pose: this.pose(who, act) }); if (end < sec - 0.3) this.key(who, end, { pose: this.pose(who) }); };
     const full = () => { this.rungs[d.n] = "a"; }, pre = Math.max(0, s - 0.35); if (d.to && d.do !== "leave") this.turn(who, d.to, Math.max(0, s - 0.3));
     switch (d.do) {
       case "play": case "call": if (/phone|mobile|tablet/.test(d.with ?? "")) { m.act = "phone"; this.key(who, s, { pose: this.pose(who) }); } return full();

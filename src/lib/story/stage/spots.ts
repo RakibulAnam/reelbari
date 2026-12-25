@@ -2,6 +2,7 @@ import type { Build } from "../../../remotion/stage/design";
 import type { Layout } from "../../../remotion/stage/catalog";
 import { fromMetres, METRE, roomAt, toStage } from "../../../remotion/stage/room";
 import { footprint } from "../../../remotion/stage/footprint";
+import { beastRecipe } from "../../../remotion/recipe/species";
 import { pieceId } from "../../studio/brief";
 import type { Is, Mark, Rec, Told } from "../types";
 
@@ -20,8 +21,10 @@ export const EDGE = 1.18;
 
 // ───────────── people that are one word ("the team") ─────────────
 export const MOB = /crowd|audience|spectator|people|fans|villagers|onlookers|passers|everyone|students|public/;
-/** a few who act together are that many people of the cast; a crowd is part of the room */
-export const teamOf = (id: string, rec: Rec): string[] | null => { const c = rec.cast.find((x) => x.id === id); return c && (c.n ?? 1) > 1 && !MOB.test(id) ? [1, 2].map((k) => `${pieceId(id)}${k}`) : null; };
+const animals = new Map<string, boolean>();
+const isAnimal = (id: string): boolean => { let b = animals.get(id); if (b === undefined) animals.set(id, (b = !!beastRecipe(words(id).split(" ").pop()!))); return b; };
+/** a few who act together: two of them stand for people, animals are as many as the story tells, up to six; a crowd is part of the room */
+export const teamOf = (id: string, rec: Rec): string[] | null => { const c = rec.cast.find((x) => x.id === id), n = c?.n ?? 1; return n > 1 && !MOB.test(id) ? Array.from({ length: isAnimal(id) ? Math.min(6, n) : 2 }, (_, k) => `${pieceId(id)}${k + 1}`) : null; };
 export const isMob = (id: string, rec: Rec): boolean => { const c = rec.cast.find((x) => x.id === id); return !!c && MOB.test(id) && (c.n ?? 9) > 1; };
 /** somebody of such a group */
 export const member = (id: string, rec: Rec) => rec.cast.some((c) => (c.n ?? 1) > 1 && teamOf(c.id, rec)?.includes(id));

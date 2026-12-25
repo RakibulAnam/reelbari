@@ -37,7 +37,7 @@ export const signs: Signs = {
   after: [{ n: [4, 12], f: [-3, 8], head: 14, lean: 3 }, { n: [4, 12], f: [-3, 8], turn: 40, head: -3 }],
   idle: [{ n: [4, 12], f: [-3, 8], turn: 40, head: -4 }, { n: [-34, 20], f: [-30, 14], head: 12, lean: -2 }, { F: [0.5, -0.34, 0.68], n: [4, 12], head: 8, lean: 3 }, { n: [4, 12], f: [-3, 8], head: -16, lean: -4 }, { n: [9, 118], f: [-3, 8], head: 9 }],
   shift: [{ turn: 46, head: -3, lean: -9 }, { head: 13, lean: 12 }],
-  big: { startled: { lean: -11, head: 7, armN: [4, 10], armF: [66, 132], F: [0.5, 0.42, 0.5], legN: [6, 0], legF: [-10, 0] }, laugh: { lean: 7, head: 15, armN: [6, 12], armF: [28, 112], on: { n: "heart" } }, fallen: { armN: [170, 176], armF: [14, 10], legN: [-90, -90], legF: [-90, -90] }, slip: { lean: -8, head: 8, armN: [-20, -10], armF: [40, 60] } },
+  big: { startled: { lean: -11, head: 7, armN: [4, 10], armF: [66, 132], F: [0.5, 0.42, 0.5], legN: [6, 0], legF: [-10, 0] }, laugh: { lean: 7, head: 15, armN: [6, 12], armF: [28, 112], on: { n: "heart" } }, fallen: { armN: [170, 176], armF: [14, 10], legN: [-90, -90], legF: [-90, -90] }, slip: { lean: -8, head: 8, armN: [-20, -10], armF: [40, 60] }, ashamed: { lean: 9, head: 38, armN: [2, 8], armF: [14, 34] }, relieved: { lean: -10, head: -22, on: { n: "heart" } }, rage: { lean: 15, head: -8, N: [0.3, -0.5, -0.7], F: [0.24, -0.1, 0.94] }, terror: { lean: -16, head: 2, N: [0.4, 0.1, -0.7], F: [0.4, 0.5, 0.76] } },
   shake: { dip: 0.004, lean: 0.8, head: 3, len: 9 },
   seat: { lean: -5, head: 4, turn: 14, roll: 2.5, n: 16, f: -14 },
   stride: { n: [2, 10], f: [-4, 10], head: 4, rock: 0 },

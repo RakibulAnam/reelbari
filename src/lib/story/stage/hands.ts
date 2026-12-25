@@ -4,21 +4,20 @@ import { layPoint } from "../../../remotion/stage/steps";
 import { pieceId } from "../../studio/brief";
 import { before } from "../play";
 import type { Mark } from "../types";
-import { acting, resting } from "./face";
+import { acting, feelsOf, onlooking, resting } from "./face";
 import { guess, toolFor } from "../move";
-import { bodyGoal } from "./goals";
+import { bodyGoal } from "../goals";
+import { holdTrue } from "./hold";
 import { groupOf, type Scene } from "./scene";
 import { pieceAt, words } from "./spots";
 import { LOOSE, nowhere, onBody, playMove, preset } from "./parts";
 import { withSomebody } from "./together";
 import { busy, freeTill, holderOf, inHand, isBig, isShade, work, type D } from "./tools";
-
 /** Every deed with hands, things and other people (STORY 5.4). Reads no words of the script. */
 const PHONE = /(?<!micro|mega|gramo|head|ear)phone|mobile|tablet/, SKY = /^(?:(?:the-)?(?:sky|moon|new-moon|crescent|stars?|sun|clouds?|ceiling|heaven|kite|plane))$/, INSIDE = /jacket|coat|pocket|bag\b/;
 const BASIN = /(?:^|-)(?:sink|basin|washbasin|tap|tube-?well|bucket|tub)$/, DRY = /towel|gamchha|cloth|rag|napkin/, RUB = /\b(?:wash|rins|rub|scrub|lather|soap|clean)/;
 /** where a deed on one's own body goes */
 const OWN: Record<string, string> = { head: "forehead", mouth: "mouth", back: "back", foot: "knee", hand: "chest", hands: "chest" };
-
 /** stages one deed; false: it is not one of these */
 export function handsAct(S: Scene, who: string, d: D, s: number): boolean {
   const m = S.mem.men.get(who); if (!m || m.loc.kind === "off" || m.loc.kind === "hang") return false;
@@ -26,13 +25,13 @@ export function handsAct(S: Scene, who: string, d: D, s: number): boolean {
   const full = () => { S.rungs[d.n] = "a"; return true; }, go = (x: Omit<Step, "t" | "d" | "who">) => work(S, who, s, till, { part: "grasper", ...x }), hand = (a: number, len: number, x: Omit<Step, "t" | "d" | "who">) => S.step(who, a, Math.max(0.3, Math.min(sec - a, len)), { part: "grasper", ...x }), /** the hand that is free */ spare = inHand(S, who, s) ? "grasper2" as const : "grasper" as const, pose = (act: string, end = till) => { S.key(who, Math.max(0, s - 0.3), { pose: S.pose(who, act) }); if (end < sec - 0.3) S.key(who, end, { pose: S.pose(who) }); };
   // a thing the record names in this deed only: it is in their hand from just before, and stays there
   if (nowhere(S, d) && !inHand(S, who, s)) S.key(who, Math.max(0, s - 0.6), { hold: S.drawn(d.with) });
-  const mv = d.move && onBody(d, d.move, !!d.to && holderOf(S, d.to, s) === who); if (mv && (LOOSE.test(d.do) || mv !== d.move) && playMove(S, who, d, mv, s, till)) return full(); const own0 = preset(S, who, d, s); if (own0 && playMove(S, who, d, own0, s, till)) return full();
+  const mv = d.move && !/\byawn/i.test(d.how ?? "") /* (a yawn takes the whole body, not a hand) */ && onBody(d, d.move, !!d.to && holderOf(S, d.to, s) === who); if (mv && (LOOSE.test(d.do) || mv !== d.move) && playMove(S, who, d, mv, s, till)) return full(); const own0 = preset(S, who, d, s); if (own0 && playMove(S, who, d, own0, s, till)) return full();
   if (d.to && d.to !== who) S.turn(who, d.to, Math.max(0, s - 0.45)); if (to && to !== who && (handInHand(S, who, to, d, s) || withSomebody(S, who, to, d, s))) return true;
   // hands and what is in them are washed over the basin somebody stands at: both hands, rubbing, the eyes on them
   const basin = BASIN.test(d.to ?? "") ? d.to : S.told.is[groupOf(who, S.o.rec)]?.find((x) => S.at(x.a) <= s + 0.05 && S.at(x.b) > s + 0.05 && BASIN.test(x.v.of ?? ""))?.v.of;
   if (basin && S.x(basin) !== undefined && /^(?:touch|wipe|other|work|clean)$/.test(d.do) && !DRY.test(d.with ?? "") && (d.with || /hands?/.test(d.part ?? "") || RUB.test(d.how ?? ""))) { go({ do: "wipe", part: "graspers", target: "self.front", amount: 0.22 }); S.step(who, pre, till - pre, { do: "look", target: S.drawn(basin) ?? pieceId(basin) }); return full(); }
   switch (d.do) {
-    case "laugh": case "cry": acting(S, who, d.do, s, sec); /* (a good laugh slaps a knee, once the belly has been held) */ if (d.do === "laugh" && m.is.pose !== "lie" && !inHand(S, who, s) && till - s > 2.1) { S.step(who, s + 1.2, 0.95, { do: "lean", amount: 0.45 }); S.step(who, s + 1.2, 0.95, { do: "tap", part: "grasper", target: "self.knee", n: 3 }); } if (d.do === "cry" && !inHand(S, who, s)) hand(s + 0.9, 1.6, { do: "wipe", part: spare, target: "self.eyes", amount: 0.3 }); return full();
+    case "laugh": case "cry": acting(S, who, d.do === "cry" && feelsOf(S.told, groupOf(who, S.o.rec)).some((f) => f.v === "joytears" && S.at(f.a) <= s + 1 && S.at(f.b) > s) ? "joytears" : d.do, s, sec); /* (a good laugh slaps a knee, once the belly has been held) */ if (d.do === "laugh" && m.is.pose !== "lie" && !inHand(S, who, s) && till - s > 2.1) { S.step(who, s + 1.2, 0.95, { do: "lean", amount: 0.45 }); S.step(who, s + 1.2, 0.95, { do: "tap", part: "grasper", target: "self.knee", n: 3 }); } if (d.do === "cry" && !inHand(S, who, s)) hand(s + 0.9, 1.6, { do: "wipe", part: spare, target: "self.eyes", amount: 0.3 }); return full();
     case "read": pose("read", till); if (thing) S.step(who, s + 0.2, till - s - 0.2, { do: "look", target: thing }); return full();
     // (what is eaten stays before the belly, and the other hand brings it to the mouth: a cake before the face hides who eats)
     case "eat": go({ do: "press", part: thing ? "grasper2" : "grasper", target: "self.mouth", amount: 3, ...(thing ? { with: thing } : {}) }); return full();
@@ -53,8 +52,7 @@ export function handsAct(S: Scene, who: string, d: D, s: number): boolean {
     case "wipe": go({ do: "wipe", target: own ? d.part === "mouth" ? "self.mouth" : "self.forehead" : at, amount: own ? 0.4 : 1, ...(own ? { part: thing ? "grasper" : spare } : {}) }); return full();
     case "open": case "close": if (thing && holderOf(S, thing, s) === who) { if (!isShade(thing)) hand(pre, 1.2, { do: "press", part: "grasper2", target: "self.front", amount: 1 }); return full(); } if (!at) return false; hand(pre, 0.9, { do: d.do, target: at }); return full();
     case "blow": S.key(who, Math.max(0, s - 0.3), { pose: S.pose(who, "leanIn") }); if (till < sec - 0.3) S.key(who, Math.min(till, s + 1.4), { pose: S.pose(who) }); if (at) { S.step(who, pre, 1.4, { do: "look", target: at }); if (thing && /candle|lamp|lantern|flame|cake|match|diya/.test(d.to ?? "")) S.lights.push({ t: S.T(s + 0.15), on: false, source: thing }); } return full();
-    // (a paper in the own hand is held before the belly, and the other hand writes on it)
-    // (what the place does not show is looked for where it would be: down before them)
+    // (a paper in the own hand is held before the belly, and the other hand writes on it) (what the place does not show is looked for where it would be: down before them)
     case "look": if (!d.to || to || S.x(d.to) !== undefined) return false; hand(pre, 1.6, { do: "look", target: SKY.test(d.to) ? "up" : "down" }); return full();
     case "reach": if (to || thing) return false; hand(pre, 1.6, { do: "reach", target: at && S.x(d.to) !== undefined ? at : "ahead" }); return full();
     case "write": case "work": { const mine = holderOf(S, d.to, s) === who || holderOf(S, d.with, s) === who && !at, lent = toolFor(d), pen = lent && S.drawn(lent) && !inHand(S, who, s) ? S.drawn(lent) : undefined; if (pen) { S.key(who, Math.max(0, s - 0.6), { hold: pen }); if (till < sec - 0.2) S.key(who, till, { hold: null as never }); } go({ do: "wipe", ...(pen ? { with: pen } : S.drawn(d.with) && holderOf(S, d.with, s) === who ? { with: S.drawn(d.with) } : {}), part: mine ? "graspers" : "grasper", target: mine ? "self.front" : at ?? "self.front", amount: 0.3 }); S.step(who, pre, till - pre, { do: "look", target: mine ? "down" : at ?? "down" }); return full(); }
@@ -62,13 +60,12 @@ export function handsAct(S: Scene, who: string, d: D, s: number): boolean {
     case "point": S.key(who, Math.max(0, s - 0.3), { pose: S.pose(who, "point") }); if (at) S.step(who, s, 1.2, { do: "look", target: at }); if (till < sec - 0.3) S.key(who, till, { pose: S.pose(who) }); return full();
     case "wave": pose("wave"); return full();
     // a call across the field: the chest forward, a hand beside the open mouth (both would hide the face), and whoever it is for looks round
-    case "shout": { S.key(who, Math.max(0, s - 0.3), { mood: "angry" === S.mood(who, s) ? "angry" : "shock" }); S.step(who, pre, Math.min(2.2, till - pre), { do: "lean", amount: 0.3 }); go({ do: "hold", part: spare, target: "self.call", amount: 0 }); if (to) S.step(to, s + 0.4, 1.2, { do: "look", target: who }); return full(); }
+    case "shout": { if (!/^(?:afraid|shock|angry|cry|laugh|happy|joytears|proud)$/.test(S.mood(who, s)?.feel ?? "")) S.key(who, Math.max(0, s - 0.3), { mood: "shock" }); S.step(who, pre, Math.min(2.2, till - pre), { do: "lean", amount: 0.3 }); go({ do: "hold", part: spare, target: "self.call", amount: 0 }); if (to) S.step(to, s + 0.4, 1.2, { do: "look", target: who }); return full(); }
     case "turn": { if (d.to && S.x(d.to) !== undefined) { if (s > 1 && !busy(S, who, s - 0.9, s)) { S.key(who, s - 0.75, { face: -m.face as 1 | -1 }); S.key(who, s, { face: m.face }); } S.step(who, s, 1.2, { do: "look", target: to ?? at ?? "ahead" }); return full(); } hand(s, 0.9, { do: "turn", part: "back", n: 1, amount: 1 }); return full(); }
     case "other": return free(S, who, d, s, till);
   }
   return false;
 }
-
 /** somebody's hand is taken: a step up to them, and both hands meet between the two (a child's comes up, a grown one's goes down); held until one of them does something else */
 function handInHand(S: Scene, who: string, to: string, d: D, s: number): boolean {
   const me = S.mem.men.get(who)!, other = S.mem.men.get(to), feet = (l: string) => l === "floor" || l === "high"; if (!/^(?:take|hold)$/.test(d.do) || d.with || d.part && !/^hands?$/.test(d.part) || !other || other.loc.kind === "off" || other.loc.kind === "hang" || me.is.pose !== "stand" && other.is.pose === "stand" /* (they come down to whoever sits or lies: together.ts) */) return false;
@@ -77,33 +74,33 @@ function handInHand(S: Scene, who: string, to: string, d: D, s: number): boolean
   const end = Math.max(s + 0.8, Math.min(freeTill(S, who, s), freeTill(S, to, s), s + 5)); if (!inHand(S, to, s)) work(S, to, Math.max(0.05, s - 0.15), end, { do: "hold", part: "grasper", target: `${who}.front`, amount: 0 });
   work(S, who, s, end, { do: "hold", part: inHand(S, who, s) ? "grasper2" : "grasper", target: `${to}.hand`, amount: 0 }); S.step(to, s + 0.2, 1, { do: "look", target: who }); S.rungs[d.n] = "a"; return true;
 }
-
 /** a spot on the floor near a piece where nobody's legs hide what lies there */
 const openBy = (S: Scene, x: number): number => { const men = [...S.mem.men.values()].filter((m) => m.loc.kind === "floor").map((m) => +(/^@(-?\d+)/.exec(m.loc.at ?? "")?.[1] ?? 9999)), gap = (q: number) => Math.min(170, ...men.map((m) => Math.abs(m - q))); return [0, 80, -80, 150, -150, 230, -230, 310, -310].map((d) => Math.round(x + d)).filter((q) => q >= 130 && q <= 950).reduce((a, q) => (gap(q) > gap(a) + 12 ? q : a), Math.round(Math.max(130, Math.min(950, x)))); };
-/** a thing that falls by itself is seen falling: from where it stood, in an arc, down to what it falls against, and it stays there; nobody's hand is in it */
+/** A thing that moves by itself is seen moving at its word, from where it was to where it stays; nobody's hand is in it. What hangs or stands up on something falls straight and faster and faster; what stands on the floor goes over; what rolls or bounces crosses the floor. */
 function tumble(S: Scene): void {
   for (const d of S.told.deeds) {
-    const id = S.isOne(d.who) ? undefined : d.who, thing = S.drawn(id), s = S.at(d.at); if (!id || !thing || !/^(?:fall|drop|slip)$/.test(d.do) || S.alive(id) || S.mem.cars.has(id) || !(s > 0 && s < S.sec) || holderOf(S, id, s - 0.1)) continue;
-    const mine = S.lays.filter((l) => l.thing === thing), was = mine.filter((l) => l.t * S.sec < s - 0.05 && l.at).pop()?.at ?? undefined, next = mine.find((l) => Math.abs(l.t * S.sec - s) < 0.1)?.at ?? undefined, spot = (at: string | undefined) => { const p = at && !at.startsWith("@") ? S.L.placed.find((q) => q.id === at) : undefined, m = /^@(-?\d+)/.exec(at ?? ""); return p ? { x: p.x + p.w / 2, h: Math.min(420, layPoint({ t: 0, thing, at: p.id }, S.L)?.lift ?? 0) } : m ? { x: +m[1], h: 0 } : undefined; };
-    const goal = d.to ? pieceAt(S.L, d.to) : undefined, from = spot(was) ?? { x: 540, h: 260 }, end = goal ? goal.x + goal.w / 2 : spot(next)?.x ?? from.x + 110, to = openBy(S, end);
-    S.lays = S.lays.filter((l) => !(l.thing === thing && l.t * S.sec > s - 0.1 && l.t * S.sec < s + 0.75)); const N = 14, put = (k: number) => { const u = k / N, q = s + k / 30; if (q < S.sec) S.lays.push({ t: S.T(q), thing, at: `@${Math.round(from.x + (to - from.x) * u)},1610`, ...(u < 1 && from.h > 0 ? { lift: Math.round(from.h * (1 - u * u)) } : {}) }); }; for (let k = 1; k <= N; k++) put(k); S.rungs[d.n] = "a";
+    const id = S.isOne(d.who) ? undefined : d.who, thing = S.drawn(id), s = S.at(d.at), falls = /^(?:fall|drop|slip)$/.test(d.do), goes = /^(?:go|run|jump|come|leave|dance|turn|follow)$/.test(d.do); if (!id || !thing || !falls && !goes || S.alive(id) || S.mem.cars.has(id) || !(s > 0 && s < S.sec) || holderOf(S, id, s - 0.1)) continue;
+    const mine = S.lays.filter((l) => l.thing === thing), was = mine.filter((l) => l.t * S.sec < s - 0.05 && l.at).pop(), next = mine.find((l) => Math.abs(l.t * S.sec - s) < 0.1)?.at ?? undefined, spot = (l: { at?: string | null; lift?: number; dx?: number } | undefined) => { const at = l?.at, p = at && !at.startsWith("@") ? S.L.placed.find((q) => q.id === at) : undefined, m = /^@(-?\d+)/.exec(at ?? ""); return p ? { x: p.x + p.w / 2 + (l?.dx ?? 0), h: Math.min(700, layPoint({ dx: l?.dx, lift: l?.lift, t: 0, thing, at: p.id }, S.L)?.lift ?? 0) } : m ? { x: +m[1], h: l?.lift ?? 0 } : undefined; };
+    const goal = d.to ? pieceAt(S.L, d.to) : undefined, from = spot(was) ?? { x: 540, h: 260 }, tall = (S.t.things?.find((x) => x.id === thing)?.height ?? 0.3) * 430, dir = from.x > 560 ? -1 : 1, over = falls && from.h < 60 && tall > 150;
+    const end = goal ? goal.x + goal.w / 2 : falls ? spot({ at: next })?.x ?? from.x : from.x + dir * 560, to = over ? from.x : d.do === "dance" || d.do === "turn" ? from.x : falls ? (Math.abs(end - from.x) > 240 && !goal ? from.x + Math.sign(end - from.x) * 60 : openBy(S, end)) : Math.max(120, Math.min(960, end));
+    const T = falls ? (over ? 0.55 : Math.max(0.34, Math.sqrt(from.h / 1750) + 0.06)) : Math.min(1.8, S.sec - s - 0.1), N = Math.max(8, Math.round(T * 24)), hop = d.do === "jump" || d.do === "dance" ? Math.min(220, tall * 1.6) : 0, round = falls || hop ? 0 : ((to - from.x || dir * 400) / (Math.PI * Math.max(40, tall))) * 360;
+    S.lays = S.lays.filter((l) => !(l.thing === thing && l.t * S.sec > s - 0.1 && l.t * S.sec < s + T + 0.3));
+    for (let k = 1; k <= N; k++) { const u = k / N, q = s + u * T; if (q >= S.sec) break; const e = falls ? u : 1 - (1 - u) ** 1.7, lift = falls ? from.h * (1 - u * u) : from.h * (1 - e) + hop * Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u * 0.6), turn = over ? dir * 84 * u * u : round * e; S.lays.push({ t: S.T(q), thing, at: `@${Math.round(from.x + (to - from.x) * e)},1610`, ...(lift > 1 ? { lift: Math.round(lift) } : {}), ...(Math.abs(turn) > 1 ? { turn: Math.round(turn) } : {}) }); }
+    S.rungs[d.n] = "a";
   }
 }
-
 /** a deed only described in words: what it says of hands, look and body, or nothing at all */
 function free(S: Scene, who: string, d: D, s: number, till: number): boolean {
-  const g = bodyGoal(d.how ?? "", [...Object.keys(S.o.rec.things), ...S.o.rec.places.flatMap((p) => p.has)]), m0 = S.mem.men.get(who); if (!m0) return false; const mv = g && !g.rest && (!g.hand || g.hand.do === "hold" && g.hand.target.startsWith("self.")) ? null : guess(d.how ?? "", S.o.rec.cast.map((c) => c.id), [...Object.keys(S.o.rec.things), ...S.o.rec.places.flatMap((p) => p.has)]); if (mv && !g?.rest && playMove(S, who, d, mv, s, till)) { if (g?.mood) S.key(who, s, { mood: g.mood }); S.rungs[d.n] = "a"; return true; } if (!g) return false; const m = m0;
-  if (g.mood) S.key(who, s, { mood: g.mood }); if (g.act) { S.key(who, Math.max(0, s - 0.3), { pose: S.pose(who, g.act) }); if (till < S.sec - 0.3) S.key(who, till, { pose: S.pose(who) }); }
+  const g = bodyGoal(d.how ?? "", [...Object.keys(S.o.rec.things), ...S.o.rec.places.flatMap((p) => p.has)]), m0 = S.mem.men.get(who), /* (what the story says they feel stands above the face that goes with a movement) */ felt = Boolean(S.mood(who, s + 0.05)?.feel); if (!m0) return false; const mv = g && !g.rest && (!g.hand || g.hand.do === "hold" && g.hand.target.startsWith("self.")) ? null : guess(d.how ?? "", S.o.rec.cast.map((c) => c.id), [...Object.keys(S.o.rec.things), ...S.o.rec.places.flatMap((p) => p.has)]); if (mv && !g?.rest && playMove(S, who, d, mv, s, till)) { if (g?.mood && !felt) S.key(who, s, { mood: g.mood }); S.rungs[d.n] = "a"; return true; } if (!g) return false; const m = m0;
+  if (g.mood && !felt) S.key(who, s, { mood: g.mood }); if (g.act) { S.key(who, Math.max(0, s - 0.3), { pose: S.pose(who, g.act) }); if (till < S.sec - 0.3) S.key(who, till, { pose: S.pose(who) }); }
   if (g.no) for (const k of [0, 1, 2, 3]) S.key(who, s + k * 0.28, { look: [k % 2 ? -m.face : m.face, 0] });
   if (g.hand) { const t = g.hand.target, own = t.startsWith("self."); work(S, who, s, till, { part: "grasper", ...g.hand, target: own ? t : S.drawn(t) ?? pieceId(t) }); }
   S.rungs[d.n] = "a"; return true;
 }
-
 /** what is held, worn and laid down over the scene; false: the common way (scene.ts) */
 export function handsThings(S: Scene): boolean { void S; return false; }
 /** what goes on in the hands of somebody at a moment */
 export function handsGoesOn(S: Scene, who: string, m: Mark): string | undefined { const h = S.told.holds.filter((q) => S.who(q.v.who).includes(who) && !before(m, q.a) && before(m, q.b)); return h.some((q) => q.v.at === "head" && !wornKindOf(words(q.v.thing))) ? "holdUp" : h.some((q) => PHONE.test(q.v.thing)) ? "phone" : undefined; }
-
 /** the last word before the shot is written: what is held while nothing is done with it, and what face and shoulders say */
 export function handsEnd(S: Scene, say: string | null): void {
   for (const h of S.told.holds) {
@@ -129,6 +126,9 @@ export function handsEnd(S: Scene, say: string | null): void {
   }
   // a coat round the shoulders
   for (const h of S.told.holds) { const who = S.who(h.v.who)[0], k = words(h.v.thing), a = S.at(h.a); if (/^(?:back|neck|head|eyes)$/.test(h.v.at) && /\b(?:coat|jacket|shawl|blanket|quilt|towel|cloak)\b/.test(k) && !wornKindOf(k) && S.keys[who] && a < S.sec && S.at(h.b) > 0) { const thing = S.drawn(h.v.thing); S.wears.push({ t: S.T(Math.max(0, a)), who, kind: isWorn("coat") ? "coat" : "scarf", on: true, ...(thing ? { thing } : {}) }); if (S.at(h.b) < S.sec) S.wears.push({ t: S.T(S.at(h.b)), who, kind: isWorn("coat") ? "coat" : "scarf", on: false, ...(thing ? { thing } : {}) }); } }
-  for (const who of Object.keys(S.keys)) if (S.mem.men.has(who)) for (const f of S.told.feel[groupOf(who, S.o.rec)] ?? []) { const a = Math.max(0, S.at(f.a)), b = Math.min(S.sec, S.at(f.b)); if (S.at(f.b) > 0.3 && a < S.sec - 0.4 && !busy(S, who, a, b)) acting(S, who, f.v, a, b, say === who, S.at(f.a) >= 0); }
-  resting(S, say);
+  for (const who of Object.keys(S.keys)) if (S.mem.men.has(who)) for (const f of feelsOf(S.told, groupOf(who, S.o.rec))) { const a = Math.max(0, S.at(f.a)), b = Math.min(S.sec, S.at(f.b)); if (S.at(f.b) <= 0.3 || a >= S.sec - 0.4) continue; if (!busy(S, who, a, b)) { acting(S, who, f.v, a, b, say === who, S.at(f.a) >= 0); continue; }
+    // (hands that have something to do for a part of it: the body shows it while they are free, before and after)
+    let from = -1, first = true; for (let x = a; x <= b + 0.15; x += 0.15) { const idle = x < b && !busy(S, who, x, Math.min(b, x + 0.15)); if (idle && from < 0) from = x; if (!idle && from >= 0) { if (x - from > 0.75) acting(S, who, f.v, from, Math.min(b, x), say === who, first && S.at(f.a) >= 0 && from - a < 0.8); from = -1; first = false; } } }
+  onlooking(S); resting(S, say);
+  holdTrue(S);
 }

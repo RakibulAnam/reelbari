@@ -82,6 +82,7 @@ export function paintedFace(look: Look3, paper: (t: THREE.Texture) => THREE.Mate
       else if (m.what === "lid") stroke(p, half, /^eye/.test(m.id) ? ink : shade, { k: /^eye/.test(m.id) ? 1 : 0.75, thin: 0.3 });
       else if (m.what === "brow") { const c = rgb(look.tint(m.color, "cloth")); stroke(p, Math.max(woman || small ? 0.95 : 1.5, half * 1.05), c, { thin: 0.45 }); stroke(p.map((q) => ({ x: q.x, y: q.y - 0.8 })), 0.56, times(c, 0.6), { k: 0.6 }); }
       else if (m.what === "teeth") fill(p, [240, 231, 212]);
+      else if (m.what === "tear") { fill(p, [150, 206, 244]); stroke([...p, p[0]], 0.56, times(skin, 0.6), { k: 0.6 }); }
       else if (m.what === "tongue") fill(p, [176, 70, 76], { within: white });
       else if (m.what === "mouth") {
         const lip = blend(skin, woman ? [158, 34, 40] : [138, 40, 36], woman ? 0.55 : small ? 0.42 : 0.34), full = (K?.lips ?? 1) * (woman ? 1.15 : 0.95);

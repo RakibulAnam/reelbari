@@ -69,6 +69,7 @@ function cleanShot(sh: unknown, sets: number): Record<string, unknown> {
           // a mood or pose the engine does not know (or an inherited name such as "toString") is dropped: the
           // actor keeps the one before, where a lookup of it would throw and lose the whole shot
           if (key.mood !== undefined && !(typeof key.mood === "string" && (MOODS as readonly string[]).includes(key.mood))) key = (({ mood: _m, ...rest }) => rest)(key);
+          if (key.feel !== undefined && !(typeof key.feel === "string" && key.feel.length < 20)) key = (({ feel: _f, ...rest }) => rest)(key);
           if (key.pose !== undefined && !(typeof key.pose === "string" && Object.hasOwn(POSES, key.pose))) key = (({ pose: _p, ...rest }) => rest)(key);
           return key;
         });

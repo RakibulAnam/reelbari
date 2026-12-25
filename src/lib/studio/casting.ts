@@ -21,7 +21,7 @@ import { figureFromLook } from "../../remotion/character/wire";
 import { packLooks } from "../../remotion/packs/costume";
 import { installPackLooks } from "../../remotion/packs/lookinstall";
 import { reelPackOf } from "./kit6";
-import { isEngine } from "./things";
+import { beastOf, isBeing } from "./beasts";
 import { ageOfPerson, eraOfPeople, personText, type PersonRaw } from "./kit3";
 import { ARM_KINDS, ATTACH, BEARD_KINDS, BODY_PLANS, BODY_TALK, BROW_KINDS, EAR_KINDS, EXTRA_KINDS, EYE_KINDS, GARMENT_SHAPES, GARMENT_SLOTS, HAIR_STYLES, HEAD_SHAPES, IDLES, LEG_KINDS, MOUSTACHE_KINDS, MOUTH_KINDS, NOSE_KINDS, PATTERNS, TORSO_SHAPES, WALKS, asAnimal, castApart, fieldsRecipe, madeOf, readRecipe, repairRecipe, tooAlike, wordsOf, type CastFields, type Recipe, styleOf } from "../../remotion/recipe/design";
 
@@ -63,7 +63,7 @@ export function creaturesOutOfTheCast(t: SceneTimeline): SceneTimeline {
     // what they ARE is the role's head: "a village girl | herding a cow" is a girl, not a cow
     const head = headPhrase(role);
     if (PERSON_WORDS.test(`${c.id} ${c.name} ${head}`) && !NOT_A_PERSON.test(`${c.id} ${c.name} ${head}`)) return false;
-    return !have.has(c.id) && ((h !== null && h > 65 && h < 330) || CREATURE.test(`${c.id} ${c.name} ${head}`));
+    return !have.has(c.id) && ((h !== null && h > 65 && h < 330) || CREATURE.test(`${c.id} ${c.name} ${head}`) || !!beastOf({ id: c.id, what: head || c.id }));
   });
   if (!moved.length) return t;
   const things = [...(t.things ?? []), ...moved.map((c) => ({ id: c.id, what: `${c.name || c.id}: ${t.production?.cast?.find((x) => x.id === c.id)?.role ?? "a creature in this story"}`.slice(0, 118), height: 0.9, motion: "float" as const, seeThrough: 0, glow: null, parts: [], voice: c.voice ?? "" }))];
@@ -457,10 +457,10 @@ Colours are hex. ${away ? `Skin: every tone, whatever the part: ${TONES.join(" "
 Example of two (do not copy them): ${JSON.stringify(away ? { cast: EXAMPLE_ABROAD } : RECIPE_EXAMPLE)}
 Return {"cast":[...]} with every id you were given, as JSON only.`;
 }
-/** who is alive in this reel besides the people: animals, ghosts and talking objects, which are designed with them */
+/** who is alive in this reel besides the people: animals, ghosts and talking objects, which are designed with them. A thing that only acts, a balloon that rises, is no one of them */
 export function livingThings(t: SceneTimeline, brief: Brief): Thing[] {
   const seen = new Set(brief.scenes.flatMap((s) => [...s.present, ...(s.watchers ?? [])])), roster = new Set(brief.roster.filter((r) => r.kind === "creature").map((r) => r.id));
-  return (t.things ?? []).filter((x) => x.voice || x.creature || (seen.has(x.id) || roster.has(x.id)) && !isEngine(x));
+  return (t.things ?? []).filter((x) => x.voice || x.feels || x.creature || (seen.has(x.id) || roster.has(x.id)) && (isBeing(x) || !!beastOf(x)));
 }
 /** the objects the plot moves about: the stage draws them, in a hand or on a table, so no body may have one built in */
 export function plotThings(t: SceneTimeline, brief: Brief): string[] {
@@ -520,7 +520,7 @@ const fieldsOf = (t: SceneTimeline, brief: Brief, c: Character): CastFields => (
  * nobody here may look like. Never throws.
  */
 export async function designRecipes(call: Caller | null, t: SceneTimeline, brief: Brief, look: Look, o: { people?: readonly Character[]; deadline?: number; known?: readonly Recipe[] } = {}): Promise<RecipeCast> {
-  const people = o.people ?? t.characters ?? [], alive = livingThings(t, brief).slice(0, 6), ids = [...people.map((c) => c.id), ...alive.map((x) => x.id)], voices = new Map<string, VoiceSpec>();
+  const people = o.people ?? t.characters ?? [], alive = livingThings(t, brief).filter((x) => x.voice || !beastOf(x)).slice(0, 6) /* (an animal nobody speaks as has its own kind's body, made in code) */, ids = [...people.map((c) => c.id), ...alive.map((x) => x.id)], voices = new Map<string, VoiceSpec>();
   type Got = { id: string; recipe: Recipe }[]; let spare: Got | null = null;
   const plot = plotThings(t, brief), saidOf = (id: string) => { const c = people.find((q) => q.id === id), x = alive.find((q) => q.id === id); return [c?.look, ...(c?.extras ?? []), x?.what, x?.look, t.production?.cast?.find((q) => q.id === id)?.role].filter(Boolean).join(" "); };
   const worn = clothesSaid(t, people), world = worldOf(t), away = !homely(world), jobs = callingsOf(t, readLedger(t));
@@ -530,13 +530,16 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
   const tinted = (r: Recipe, c: Character | undefined): Recipe => (away && c?.skin ? { ...r, colors: { ...r.colors, skin: c.skin } } : r);
   // people are told apart as the bodies the style will draw
   const style = styleOf(t), ageOf = (id: string) => { const c = people.find((q) => q.id === id); return c ? { age: c.age, gender: c.gender } : {}; };
+  // (what the script itself says of somebody's looks is theirs; the rest may be dealt out so that two people differ)
+  const ownWords = (id: string) => { const c = people.find((q) => q.id === id); return [saidOf(id), t.production?.cast?.find((q) => q.id === id)?.personality, c?.look2?.says, plot.join(" ")].filter(Boolean).join(" "); };
   const settle = (got: Got) => castApart(ids.map((id, i) => {
     const mine = got.find((q) => q.id === id), c = people.find((x) => x.id === id), x = alive.find((q) => q.id === id);
+    const kind = x && !c ? beastOf({ ...x, what: `${x.what}${x.look ? `. ${x.look}` : ""}` }) : null; if (kind) return { id, recipe: ownThings(kind, saidOf(id), plot), c };
     const made = mine?.recipe ?? (c ? fieldsRecipe(fieldsOf(t, brief, c), i) : fieldsRecipe({ id, kind: "creature", look: [x?.what, x?.look].filter(Boolean).join(". "), voice: x?.voice }, i));
     if (c && worn.has(id)) { const own = fieldsRecipe({ ...fieldsOf(t, brief, c), topColor: worn.get(id)?.colour ?? c.topColor ?? look.clothes[i % look.clothes.length] }, i); return { id, recipe: tinted(ownThings(inTheirClothes(mine?.recipe ?? own, own, worn.get(id)), saidOf(id), plot), c) }; }
     // an animal that stands and dresses like a person is still that animal
     return { id, recipe: tinted(madeOf(ownThings(x && !c ? asAnimal(made, saidOf(id)) : made, saidOf(id), plot), saidOf(id)), c) };
-  }).map((q) => ({ ...q, recipe: atWork(q.id, q.recipe), ...ageOf(q.id) })), { known: o.known, style });
+  }).map((q) => ({ ...q, recipe: atWork(q.id, q.recipe), said: ownWords(q.id), ...(jobs?.get(q.id) ? { dressed: "work" as const } : worn.has(q.id) ? { dressed: "script" as const } : {}), ...ageOf(q.id) })), { known: o.known, style });
   const n = ids.length;
   const mended: Caller | null = call && Object.assign(async (...a: Parameters<Caller>) => mendCast(await call(...a), ids), { report: call.report });
   const { value, source } = n ? await ask<z.infer<typeof RecipeCastSchema>, Got>(mended, "characters", {

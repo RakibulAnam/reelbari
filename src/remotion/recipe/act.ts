@@ -35,7 +35,7 @@ export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
   // one shin back along the floor, the other foot planted: down on one knee, which the legs do standing (solve.ts)
   const kneels = p.hip > BASE_HIP * 0.36 && p.legN[0] > 50 && p.legF[1] < -55;
   const post: Post = a.ride ? (a.ride.stand ? "stand" : "ride") : Math.abs(p.lean) > 55 && !kneels ? "lie" : p.hip < BASE_HIP * 0.62 && !kneels ? (p.legN[1] < -40 ? "ground" : "sit") : "stand";
-  const out: Acting = { post, settle: post === "lie" ? smoothLie(p.lean) : post === "ride" ? 1 : post === "stand" ? 0 : settle, pose: p, mood: a.mood, look: a.look, talk: s.talk ?? 0, blink: s.blink };
+  const out: Acting = { post, settle: post === "lie" ? smoothLie(p.lean) : post === "ride" ? 1 : post === "stand" ? 0 : settle, pose: p, mood: a.mood, ...(a.feel ? { feel: a.feel } : {}), look: a.look, talk: s.talk ?? 0, blink: s.blink };
   if (s.floorPx !== undefined) out.seat = Math.max(0, s.floorPx / u);
   if (a.walking) out.walk = { dist: (a.x * a.face + (a.gone ?? 0)) / u, k: clamp(Math.min(a.moveT * 10, (1 - a.moveT) * 10)), run: a.stride?.gait === "run" };
   // two feet: a whole number of steps from where it begins to where it ends, so it leaves and arrives with both feet under it and no foot slides on the way

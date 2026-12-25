@@ -14,14 +14,15 @@ import { lensLooks, lensReels } from "./lens-scenes";
 import type { CamView } from "../src/remotion/stage/cam";
 import type { SceneTimeline } from "../src/remotion/schema";
 import { carrierExt } from "../src/remotion/stage/frame2d";
-import { captionBand, captionTop } from "../src/remotion/stage/screenfit";
+import { wordBoxes } from "../src/remotion/stage/words";
+import { qualityAt } from "../src/remotion/stage/quality";
 import { computeTimelineMeta } from "../src/remotion/utils";
 import { codeCamera, plainCamera, type CameraContext, type Framing } from "../src/lib/studio/camera";
 import { fixtures, STORIES, story } from "./fixtures/reels";
 
 let failed = 0, passed = 0;
 const ok = (cond: unknown, what: string) => { if (cond) passed++; else { failed++; console.log(`FAIL ${what}`); } };
-const W = 1080, H = 1920;
+const W = 1080, H = 1920, FULL = qualityAt("flat", 0);
 
 type Row = { reel: string; scene: number; setup: string; share: number; head: number; side: number; faceCap: number; n: number };
 
@@ -33,9 +34,9 @@ function measure(reel: string, tl: SceneTimeline): Row[] {
     for (const at of [0.05, 0.3, 0.55, 0.8, 0.97]) {
       const q = shotFrame(tl, sc, i, Math.floor(dur * at), dur, from, 1), p = q.lens?.pic ?? q, v = p.v, key = q.pl.cam.lens, about = new Set(key?.frame ?? []); if (sc.visual || q.pl.shot.subject) continue;
       let head = 0, side = 0, faceCap = 0, n = 0;
-      const faces = q.faces.filter((f) => f.x > 0 && f.x < W && f.y > 0 && f.y < H), band = captionBand(captionTop(faces, false, [], q.crown));
+      const words = sc.speaker ? null : wordBoxes(tl, i, Math.floor(dur * at), dur, from, FULL), band = words?.cap;
       for (const a of p.pl.actors) { if (!a.at || a.walking || a.thingPx || !about.has(a.who)) continue; n++; const b = a.at.box, x = a.x * v.s + v.tx, y = a.y * v.s + v.ty; if (y + b.t * v.s < -2) head++; if (x + b.l * v.s < -12 || x + b.r * v.s > W + 12) side++; }
-      if (!sc.speaker) for (const f of faces) if (f.y + f.r * 0.6 > band.y0 && f.y - f.r * 0.6 < band.y1) faceCap++;
+      if (words && band) for (const f of words.page?.faces ?? words.sf0.faces) if (f.x > 0 && f.x < W && f.y > 0 && f.y < H && f.y + f.r * 0.6 > band.y0 && f.y - f.r * 0.6 < band.y1 && f.x + f.r * 0.6 > band.x0 && f.x - f.r * 0.6 < band.x1) faceCap++;
       rows.push({ reel, scene: i, setup: key?.setup ?? "", share: key?.share ?? 0, head, side, faceCap, n });
     }
     from += dur;

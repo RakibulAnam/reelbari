@@ -71,23 +71,32 @@ const OBJECT = /\b(basket|plate|bowl|pot|pan|bag|box|net|jar|tray|bucket|crate|c
 const PERSON = /\b(girl|boy|man|woman|men|women|child|children|kid|kids|person|people|lady|gentleman|farmer|boatman|fisherman|villager|grandfather|grandmother|grandpa|grandma|uncle|aunt|mother|father|son|daughter|brother|sister|teacher|student|player|raider|king|queen|prince|princess|governor|minister|scribe|soldier|guard|merchant|seller|vendor|cowherd|herder|shepherd|collector|niece|nephew)\b(?!'s)|মেয়ে|ছেলে|লোক|মানুষ|মহিলা|শিশু|বালক|বালিকা|কৃষক|মাঝি|জেলে|রাখাল|দাদা|দাদি|নানা|নানি|চাচা|চাচি|মামা|খালা|ফুপু|বাবা|মা(?![ছংঠ])|ভাই|বোন|রাজা|রানি|খেলোয়াড়/i;
 
 /**
+ * What a living thing may be called by: the head of its words ("a crow on the cow's back" is a crow), its head after a
+ * colon, its id. Null for a sacred being, an object that holds or shows an animal, a person who is with one.
+ */
+export function namesOfLiving(t: Pick<Thing, "id" | "what">): { words: string; tries: string[] } | null {
+  const said = `${t.what ?? ""}`.trim();
+  // "a fox lady", "a crow uncle" of a fable is the animal: only its sex or its age is said
+  const words = (said || t.id.replace(/[-_]+/g, " ")).slice(0, 120).replace(/\b([a-z]+) (lady|gentleman|mother|father|grandmother|grandfather|grandma|grandpa|uncle|aunt|king|queen|prince|princess)\b/gi, (all, a: string) => (matchCreature(a).how === "none" ? all : a));
+  if (SACRED.test(`${t.id} ${words}`)) return null;
+  // an object that holds or shows an animal is still an object (a basket of hilsa, a fish curry, a goat statue)
+  if (OBJECT.test(words.split(/\bwith\b|\bwearing\b|\bcarrying\b|,/i)[0])) return null;
+  // a person who is with an animal is a person: the designer draws them, never the kit's cow
+  const head = headPhrase(words);
+  if (PERSON.test(head) || PERSON.test(t.id.replace(/[-_]+/g, " "))) return null;
+  // the phrase's head, or its head after a colon ("Moti: the family's old cow"), or the id
+  const tries = [head, headPhrase(words.split(/[:,—-]/).slice(1).join(" ")), t.id.replace(/[-_]+/g, " ")].map((w) => w.trim()).filter(Boolean);
+  return { words, tries };
+}
+
+/**
  * For the studio: the creature field a living thing gets from its own words (id, what it is, its look), or null when
  * the kit has nothing that is it (an alien, a jinn, a made-up monster: the AI designer draws those). `height` is the
  * species' own size against a grown-up, for the thing's `height`. Pure.
  */
 export function kitCreatureOf(t: Pick<Thing, "id" | "what"> & { look?: string | null }, seed: number): { creature: NonNullable<Thing["creature"]>; height: number; plan: CreaturePlan["plan"]; id: string } | null {
   try {
-    const said = `${t.what ?? ""}`.trim();
-    // "a fox lady", "a crow uncle" of a fable is the animal: only its sex or its age is said
-    const words = (said || t.id.replace(/[-_]+/g, " ")).slice(0, 120).replace(/\b([a-z]+) (lady|gentleman|mother|father|grandmother|grandfather|grandma|grandpa|uncle|aunt|king|queen|prince|princess)\b/gi, (all, a: string) => (matchCreature(a).how === "none" ? all : a));
-    if (SACRED.test(`${t.id} ${words}`)) return null;
-    // an object that holds or shows an animal is still an object (a basket of hilsa, a fish curry, a goat statue)
-    if (OBJECT.test(words.split(/\bwith\b|\bwearing\b|\bcarrying\b|,/i)[0])) return null;
-    // a person who is with an animal is a person: the designer draws them, never the kit's cow
-    const head = headPhrase(words);
-    if (PERSON.test(head) || PERSON.test(t.id.replace(/[-_]+/g, " "))) return null;
-    // the phrase's head, or its head after a colon ("Moti: the family's old cow"), or the id
-    const tries = [head, headPhrase(words.split(/[:,—-]/).slice(1).join(" ")), t.id.replace(/[-_]+/g, " ")].map((w) => w.trim()).filter(Boolean);
+    const named = namesOfLiving(t); if (!named) return null; const { words, tries } = named;
     let hit = tries.find((w) => matchCreature(w).how !== "none");
     if (!hit) return null;
     // a trait said after the head picks the kind within the same body plan ("a ghost with a long bendy neck" is the

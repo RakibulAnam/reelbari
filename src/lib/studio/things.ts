@@ -10,6 +10,7 @@ import { ask, type Caller, type Source } from "./ask";
 import type { Look } from "./brief";
 import { STAFF } from "./staff";
 import { kitCreatureOf } from "../../remotion/creature/stagewire";
+import { machineSize } from "../../remotion/prop/machines";
 import { pictureKindOf, readyMade } from "./details";
 import { madeFor, plainShape } from "../../remotion/prop/made";
 
@@ -110,7 +111,7 @@ function stateWords(said: string): string {
 /** the grey blob with eyes the repair desk gives a thing that came without a drawing (director/repair.ts): not a drawing */
 export const isBlank = (t: Pick<Thing, "parts">) => t.parts.length === 3 && t.parts[0].shape === "blob" && t.parts[0].color === "#9a9a9a" && t.parts[1].role === "eye" && t.parts[2].role === "eye";
 /** a car that comes, a vending machine that hums: it acts and is a thing all the same, so nobody designs a body with a face for it */
-export const isEngine = (t: Pick<Thing, "id" | "what" | "voice" | "creature">): boolean => !t.voice && !t.creature && !kitCreatureThing(t as Thing) && !!(libraryProp(t, true) || madeFor(t.what || t.id));
+export const isEngine = (t: Pick<Thing, "id" | "what" | "voice" | "creature"> & Partial<Pick<Thing, "feels">>): boolean => !t.voice && !t.feels && !t.creature && !kitCreatureThing(t as Thing) && !!(libraryProp(t, true) || madeFor(t.what || t.id));
 export function withStandIns(things: Thing[], alive: Set<string>, accent = "#f2c81e"): Thing[] {
   things = things.map((t) => (isBlank(t) ? { ...t, parts: [] } : t));
   // (an object the hand-drawn examples know, a hilsa for the pot, stays an object; any other animal is a kit creature)
@@ -148,7 +149,9 @@ const FLOATS = new Set(["float", "fly", "drift", "swim"]);
  */
 export function fitDesign(thing: Thing, alive: boolean): Thing {
   let parts = thing.parts;
-  if (!alive) parts = parts.map((p) => (["eye", "pupil", "mouth", "nose"].includes(p.role) ? { ...p, role: "detail" } : p));
+  // (an animal nobody has a body for is seen from the side: one eye. Two eyes or a mouth are a face, and that goes)
+  const isFace = parts.filter((p) => p.role === "eye").length > 1 || parts.some((p) => p.role === "mouth");
+  if (!alive) parts = parts.filter((p) => !isFace || !["eye", "pupil", "mouth", "nose"].includes(p.role)).map((p) => (["eye", "pupil", "nose"].includes(p.role) ? { ...p, role: "detail" } : p));
   const b = thingBounds(parts), w = b.x1 - b.x0, h = b.y1 - b.y0, span = Math.max(w, h);
   if (!parts.length || span < 1) return { ...thing, parts };
   const floats = FLOATS.has(thing.motion);
@@ -208,7 +211,7 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
     if (!alive.has(id) && !was.voice) {
       // a picture is said as data, a thing with parts that move is made in code: when its words say enough, nobody is asked
       const made = readyMade(was), drawn = pictureKindOf(was.what || id);
-      if (made && (!call || !(drawn ? /^(?:photo|painting|drawing|map)$/.test(drawn) : (was.what ?? "").split(/\s+/).length > 7))) { out[i] = made; sources[id] = "fallback"; console.info(`[studio] ${id}: made in code (${made.parts.length} parts)`); return; }
+      if (made && (!call || !(drawn ? /^(?:photo|painting|drawing|map)$/.test(drawn) : !machineSize(was.what || id) && (was.what ?? "").split(/\s+/).length > 7))) { out[i] = made; sources[id] = "fallback"; console.info(`[studio] ${id}: made in code (${made.parts.length} parts)`); return; }
       const lib = drawn ? null : libraryThing(was, true);
       if (lib) { out[i] = lib; sources[id] = "fallback"; console.info(`[studio] ${id}: from the prop library (${lib.parts.length} parts)`); return; }
       // not an object the library knows, but an animal the creature kit has (a goat standing in the yard)
@@ -216,7 +219,7 @@ export async function designThings(call: Caller | null, t: SceneTimeline, ids: s
       if (kit?.solid) { out[i] = kit.thing; sources[id] = "fallback"; console.info(`[studio] ${id}: from the creature kit (${kit.thing.creature?.words})`); return; }
     }
     const order = [
-      alive.has(id) ? "It is ALIVE and acts in the story like a character: give it a face." : pictureKindOf(was.what || id) ? `It is a PICTURE (${pictureKindOf(was.what || id)}): answer with "picture", saying what the story shows in it. No "parts" are needed. The people are: ${(t.characters ?? []).map((c) => `${c.id} (${c.name || c.id})`).join(", ") || "nobody"}.` : "It is an OBJECT: no eyes, no mouth.",
+      alive.has(id) ? "It is ALIVE and acts in the story like a character: give it a face." : pictureKindOf(was.what || id) ? `It is a PICTURE (${pictureKindOf(was.what || id)}): answer with "picture", saying what the story shows in it. No "parts" are needed. The people are: ${(t.characters ?? []).map((c) => `${c.id} (${c.name || c.id})`).join(", ") || "nobody"}.` : "It is an OBJECT: no eyes, no mouth, no arms, no legs of a person: its real parts in their real proportions, seen from the side that shows best what it is. Only if it is an ANIMAL: that animal from the side as it is really built, on its own number of legs, with one plain round eye, no eyebrows, never standing up like a person.",
       look ? `The reel's accent colour is ${look.accent}: use it for one detail where it fits.` : "",
     ].filter(Boolean).join(" ");
     // a design that parses but does not hold up is sent back with what is wrong; the best one seen is kept in case nothing better comes

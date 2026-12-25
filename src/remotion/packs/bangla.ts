@@ -73,7 +73,7 @@ export const BANGLA_PACKS: Pack[] = [
         layers: {
           sky: SKY([FOG, S("fog_bank", { p: 0.5, x: [0.5, 0.5], y: F - 60, w: 1800, when: { season: ["borsha", "sheet"] } })]),
           far: [far(["hills_tea"]), far(["hills_low"], { p: 0.4, y: F - 90 })],
-          mid: [S("shade_tree", { n: [3, 5], x: [0, 1], y: [F + 20, F + 120], s: [0.55, 0.85], flip: true })],
+          mid: [S("shade_tree", { n: [3, 5], x: [0, 1], y: [F + 20, F + 120], s: [0.55, 0.85], flip: true }), /* (the combed rows themselves) */ S("bush", { n: [9, 9], x: [0, 1], y: [F + 30, F + 34], s: [0.62, 0.7] }), S("bush", { n: [8, 8], x: [0, 1], y: [F + 96, F + 100], s: [0.8, 0.9] }), S("tree_broad", { n: [1, 2], x: [0, 1], y: [F, F + 10], s: [0.5, 0.6], flip: true })],
           ground: [ground(["ground_tea"])],
           near: [near(["bush", "grass_tufts"], { n: [1, 2], y: [F + 480, F + 600] })],
         },

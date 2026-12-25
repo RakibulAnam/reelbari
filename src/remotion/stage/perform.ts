@@ -83,13 +83,17 @@ function beatAt(list: readonly Beat[], g: number, how: (g: number, b: Beat) => n
   return o;
 }
 
+/** how the back and the head hang in a feeling, whatever else is done (degrees, + forward and down) */
+const HANG: Record<string, [number, number]> = { sad: [10, 14], cry: [10, 14], angry: [9, -3], nervous: [-3, 4], worried: [4, 9], afraid: [-11, -1], shock: [-11, -6], happy: [-4, -7], laugh: [-8, -12], joytears: [-4, -8], love: [5, 8], proud: [-8, -11], relief: [-7, -11], sleepy: [5, 10], tired: [13, 15], yawn: [-9, -16], shame: [8, 20], shy: [3, 14], disgust: [-10, -4], mischief: [8, 4] };
 /** hands that are busy with the pose itself */
-const KEEPS = /^(?:phone|read|drink|cry|holdUp|fingerUp|think|hide|beg|kneel|crouch|tiptoe|fallen|kick|kickBack|jumpUp|slump|frozen|brace|cough|cower|shiver|mourn|winded)$/;
+const KEEPS = /^(?:phone|read|drink|cry|holdUp|fingerUp|think|hide|beg|kneel|crouch|tiptoe|fallen|kick|kickBack|jumpUp|slump|frozen|brace|cough|cower|shiver|mourn|winded|ashamed|relieved|disgusted|giggle|weary|yawn|proudly|tender|rage|terror)$/;
 
 /** how far a lean takes a head to the side, as a share of its height over the feet (measured on the styles' own bodies) */
 const LEANT = 0.4;
 export type PerformIn = { timeline: SceneTimeline; scene: Scene; index: number; dur: number; /** 0..1 how much of the body a bind, a hug or a dance has */ bound?: number; /** a panel shows only a face: the arms keep still */ faceOnly?: boolean; /** the pose now, when something was laid over the actor's own (a role at its work, a stoop) */ pose?: Pose; /** that something works with the hands */ handsBusy?: boolean };
 /** Somebody as they act in this frame: the pose, the eyes, the face and the weight. The same actor back when nothing is free to act. Never throws. */
+/** the place on the drawn body that a word of the steps means, for the right and the left hand, and what of the hand touches it */
+const OWN_MARK: Record<string, { to: Touch["to"] & string | readonly [Touch["to"] & string, Touch["to"] & string]; part: "palm" | "tips"; up?: number; /** both hands before the body: so far off it, body heights */ off?: number; }> = { forehead: { to: "brow", part: "tips", up: 0.12 }, eyes: { to: "brow", part: "palm", up: -0.3 }, face: { to: ["cheekR", "cheekL"], part: "palm" }, cheek: { to: ["cheekR", "cheekL"], part: "palm" }, nose: { to: "mouth", part: "tips", up: 0.3 }, ear: { to: ["earR", "earL"], part: "tips" }, hair: { to: "crown", part: "palm" }, head: { to: "crown", part: "palm" }, crown: { to: "crown", part: "palm" }, neck: { to: "chin", part: "palm", up: -0.3 }, nape: { to: "nape", part: "palm" }, chest: { to: "heart", part: "palm" }, belly: { to: "belly", part: "palm" }, back: { to: "back", part: "palm" }, shoulder: { to: ["shoulderL", "shoulderR"], part: "palm" }, hip: { to: ["hipR", "hipL"], part: "palm" }, knee: { to: ["kneeR", "kneeL"], part: "palm" }, hand: { to: "heart", part: "palm", up: -0.35, off: 0.1 }, front: { to: "heart", part: "palm", up: -0.35, off: 0.1 } };
 export function perform(a: ActorNow, pl: Play, o: PerformIn): ActorNow {
   try { const Y = ways()?.(a, pl, o, natureOf(o.timeline, a.who)); return Y ? act(a, pl, o, Y) : o.pose ? { ...a, pose: o.pose } : a; } catch { return o.pose ? { ...a, pose: o.pose } : a; }
 }
@@ -136,7 +140,9 @@ function act(a: ActorNow, pl0: Play, o: PerformIn, Y: Ways): ActorNow {
   if (name === "fingerUp") p = { ...p, armN: [p.armN[0], p.armN[1] + Math.sin(g / 4.2) * 5] };
   // (a cough comes in pairs, the cold shakes all the time, breath goes in and out of whoever has run)
   if (name === "cough") { const u = (g % 54) / 9, c = u < 3 ? Math.max(0, Math.sin(u * Math.PI)) : 0; p = { ...p, lean: p.lean + c * 8, head: p.head + c * 7 }; }
-  if (name === "shiver" || name === "cower") p = { ...p, lean: p.lean + Math.sin(g * 1.7) * 0.9, head: p.head + Math.sin(g * 1.9 + 1) * 1.1 };
+  if (name === "shiver" || name === "cower" || name === "terror" || name === "rage") p = { ...p, lean: p.lean + Math.sin(g * 1.7) * 0.9, head: p.head + Math.sin(g * 1.9 + 1) * 1.1 };
+  if (name === "giggle") p = { ...p, lean: p.lean + Math.sin(g / 1.8) * 1.4 * (0.5 + 0.5 * Math.sin(g / 13)), head: p.head + Math.sin(g / 1.8 + 0.7) * 1.8 };
+  if (name === "relieved" || name === "proudly" || name === "weary") p = { ...p, lean: p.lean - Math.sin(g / 12) * 2.5, head: p.head - Math.sin(g / 12 - 0.5) * 2 };
   if (name === "winded") p = { ...p, lean: p.lean + Math.sin(g / 4.5) * 4, head: p.head - Math.sin(g / 4.5) * 3 };
   if (name === "cry") p = { ...p, lean: p.lean + Math.sin(g / 2.6) * 1.6 * (0.5 + 0.5 * Math.sin(g / 17)), head: p.head + Math.sin(g / 2.6 + 0.6) * 2 };
   // ── before a new pose: a breath the other way; after it, the arms go on a little ──
@@ -160,10 +166,10 @@ function act(a: ActorNow, pl0: Play, o: PerformIn, Y: Ways): ActorNow {
   let nod = 0, no = 0; for (const n of plan.nods) { const u = (g - n.f) / (20 * N.slow); if (u > 0 && u < 1) { const e = Math.sin(Math.PI * u) * n.k; if (n.no) no += Math.sin(u * Math.PI * 4) * 13 * e; else nod += Y.nod(u) * n.k; } }
   // …the voice goes through the whole body of whoever speaks: down on the word, up after it
   let bump = 0; for (const f of plan.bumps) { const u = (g - f + 5) / 16; if (u > 0 && u < 1) bump += Math.sin(Math.PI * u) * (1 - u * 0.5) * Y.bump; }
-  const mood: Mood = a.mood === "neutral" && plan.takes && g >= plan.takes.f ? plan.takes.mood : a.mood, hang = (m: Mood): [number, number] => ({ sad: [4, 7], angry: [3, -1], stern: [0, 0], nervous: [-3, 3], shock: [-5, -3], happy: [-1.5, -2], sleepy: [4, 8] } as Partial<Record<Mood, [number, number]>>)[m] ?? [0, 0], plain = given ? 0.3 : struck ? mix(0.3, 1, gone) : 1;
+  const mood: Mood = a.mood === "neutral" && plan.takes && g >= plan.takes.f ? plan.takes.mood : a.mood, hang = (m: string): [number, number] => HANG[m] ?? [0, 0], plain = given ? 0.3 : struck ? mix(0.3, 1, gone) : 1;
   // (a mood takes the body along over a few frames, the face alone changes at once)
-  let M: [number, number] = [0, 0]; for (let j = 0; j < 10; j++) { const own = g - j < 0 ? a.mood : pl.moodAt?.(a.who, g - j) ?? a.mood, h = hang(own === "neutral" && plan.takes && g - j >= plan.takes.f ? plan.takes.mood : own); M = [M[0] + h[0] / 10, M[1] + h[1] / 10]; }
-  const chuckle = mood === "happy" && plan.part !== "idle" ? Math.max(0, Math.sin(g / 23 + a.who.length)) ** 3 * Math.sin(g / 1.9) * Y.sway : 0;
+let M: [number, number] = [0, 0]; if (a.feel && a.mood !== "neutral") { const h = hang(a.feel.as), w = hang(a.feel.was ?? ""), e = a.feel.e ?? 1, k = 0.4 + 0.6 * (a.feel.k ?? 1); M = [mix(w[0], h[0] * k, e), mix(w[1], h[1] * k, e)]; } else for (let j = 0; j < 10; j++) { const own = g - j < 0 ? a.mood : pl.moodAt?.(a.who, g - j) ?? a.mood, h = hang(own === "neutral" && plan.takes && g - j >= plan.takes.f ? plan.takes.mood : own); M = [M[0] + h[0] / 10, M[1] + h[1] / 10]; }
+  const chuckle = a.feel?.as === "laugh" ? Math.sin(g / 1.8) * 2.2 * (a.feel.e ?? 1) : mood === "happy" && plan.part !== "idle" ? Math.max(0, Math.sin(g / 23 + a.who.length)) ** 3 * Math.sin(g / 1.9) * Y.sway : 0;
   // ── the weight ──
   let x = 0, over = 0; for (const s of plan.steps) { const u = clamp((g - s.f + s.d) / s.d); if (!u) break; x = mix(x, s.x, smooth(u)); over = Math.sin(Math.PI * u); }
   // whoever stops takes a moment to come to rest over their feet, whoever starts leans into it
@@ -235,5 +241,8 @@ function act(a: ActorNow, pl0: Play, o: PerformIn, Y: Ways): ActorNow {
   }
   // where the arms have just been and are about to be: a hand goes from the one place to the other (recipe/solve.ts), whatever the angles in between would say
   if (!walk && !life.strike && (Y.soft)) { const off = ([[pose.armN, armN], [pose.armF, armF]] as const).map(([q, c]) => [q[0] - c[0], q[1] - c[1]]), near = [-3, -2, -1, 0, 1, 2, 3].map((j) => { const q = j ? armsNow(j) : [armN, armF]; return { armN: [q[0][0] + off[0][0], q[0][1] + off[0][1]] as [number, number], armF: [q[1][0] + off[1][0], q[1][1] + off[1][1]] as [number, number] }; }); if (near.some((q) => Math.max(Math.abs(q.armN[0] - pose.armN[0]), Math.abs(q.armN[1] - pose.armN[1]), Math.abs(q.armF[0] - pose.armF[0]), Math.abs(q.armF[1] - pose.armF[1])) > 3)) life.near = near; }
+  // what a step does on their own body: that part of the hand on that very place of the body as it is drawn, its stroke on top
+  const own1 = T && !a.ride && (T.k ?? 0) > 0.02 && T.part !== "foot" && !(a.held && T.part !== "grasper2") ? OWN_MARK[/^self\.(?:hand|front)$/.test(T.target ?? "") && T.part !== "graspers" ? "" : /^self\.(\w+)$/.exec(T.target ?? "")?.[1] ?? ""] : undefined;
+  if (own1 && T) { const off = [T.off, T.off2], H1 = Math.max(60, tall); touches = (T.part === "graspers" ? [0, 1] as const : T.part === "grasper2" || !a.held && /^self\.(?:forehead|eyes|nose|mouth|cheek|face)$/.test(T.target ?? "") ? [1] as const : [0] as const).map((hand) => { const q = off[T.part === "graspers" ? hand : 0] ?? { x: 0, y: 0 }, rub = /^(?:wipe|shake|wave|turn|strum)$/.test(T.kind), n = Math.hypot(q.x, q.y) / H1; return { hand, to: typeof own1.to === "string" ? own1.to : own1.to[hand], part: own1.part, k: T.k, deed: true as const, by: [rub ? (q.x * 2.4) / H1 : 0, (own1.up ?? 0) + (rub ? -(q.y * 2.4) / H1 : 0)] as const, ...(own1.off ? { gap: own1.off + (hand ? 0.035 : 0) } : rub || n < 0.01 ? {} : { gap: n * 1.1 }) }; }); life.hands = life.hands?.filter((h) => !touches!.some((t) => t.hand === h.by)); }
   return { ...a, pose, mood, look, life, ...(touches ? { touches } : {}) };
 }

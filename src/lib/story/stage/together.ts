@@ -1,6 +1,5 @@
 import type { Scene } from "./scene";
 import { holderOf, work, type D } from "./tools";
-
 /** the last steps to somebody before the word, for whoever can walk and stands further off than an arm's length */
 export function near(S: Scene, who: string, to: string, s: number, gap: number): void {
   const me = S.mem.men.get(who)!, other = S.mem.men.get(to)!, still = me.loc.kind === "floor" || me.loc.kind === "high"; if (!still || me.is.pose !== "stand" || other.loc.kind === "floor" && me.loc.row !== other.loc.row || Math.abs(me.loc.x - other.loc.x) < gap + 0.08 || s < 0.5) return;

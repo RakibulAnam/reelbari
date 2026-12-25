@@ -40,6 +40,8 @@ export function layFor(S: Scene, thing: string, rel: string, of: string): Omit<L
   const same = (id: string) => S.lays.filter((l, i, all) => l.at === id && l.thing !== thing && all.findIndex((q) => q.thing === l.thing && q.at === id) === i).length;
   if (p && sill) { const m = p.def.mark, bottom = p.def.wallY && !p.build ? FLOOR - p.def.wallY - 320 : m ? -(m.dy + m.h / 2) : 250; return { thing, at: p.id, wall: true, lift: Math.round(Math.max(120, bottom)), dx: [0, 90, -90][same(p.id) % 3] }; }
   if (!p && WALLED.test(of)) return { thing, at: at(metres(freeWall(S), ROW)), wall: true };
+  // (in a tree it hangs from the bough people sit on, where it is seen)
+  const bough = p?.kind === "tree" && /^(?:on|in)$/.test(rel) ? S.L.spots[`${p.id}.branch`] : undefined; if (p && bough) { const n = S.lays.filter((l, i, all) => l.at?.startsWith("@") && l.lift === 480 && l.thing !== thing && all.findIndex((q) => q.thing === l.thing) === i).length; return { thing, at: `@${Math.round(bough.x + [20, 110, -70][n % 3])},${ROW}`, lift: 480 }; }
   if (p) {
     const c = caseOf(p), m = metres(p.x + p.w / 2, BACK), half = (metres(p.x + p.w, BACK) - metres(p.x, BACK)) / 2, n = same(p.id);
     if (rel === "under") return { thing, at: p.id, under: true, ...(n ? { dx: [0, 70, -70][n % 3] } : {}) };

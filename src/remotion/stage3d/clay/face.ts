@@ -44,25 +44,27 @@ const sub = (a: P3, b: P3): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add 
 
 
 const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-type Mood = "laugh" | "joy" | "fear" | "shock" | "grief" | "anger" | "calm";
+type Mood = "own" | "laugh" | "joy" | "fear" | "shock" | "grief" | "anger" | "calm";
 /** which box of pieces: laughter is a glad open mouth under a head thrown back */
 function moodOf(f: Frame): Mood {
-  const { mood, open } = f.face; if (mood === "happy") return open >= 0.5 && f.bones.head.z[1] > 0.2 && f.settle < 2 ? "laugh" : "joy";
+  const { mood, open, feel } = f.face; if (feel === "laugh") return "laugh"; if (Object.hasOwn(OWN, feel)) return "own"; if (mood === "happy") return open >= 0.5 && f.bones.head.z[1] > 0.2 && f.settle < 2 ? "laugh" : "joy";
   return mood === "nervous" ? "fear" : mood === "shock" ? "shock" : mood === "sad" ? "grief" : mood === "angry" || mood === "stern" ? "anger" : "calm";
 }
+/** feelings that are pressed as recipe/feel.ts has them: only how their lids lie is said here (as in LID) */
+const OWN: Record<string, [number, number]> = { love: [10, 0.28], proud: [4, 0.24], relief: [12, 0], mischief: [0, 0.26], shame: [18, 0], shy: [14, 0.12], disgust: [-14, 0.34], tired: [16, 0.08], worried: [18, 0] };
 type Face = Frame["face"];
 /** the numbers of the face, pushed: what is a hint in a drawn face has to be a piece of clay here */
 const PUSH: Record<Mood, (s: Face) => Partial<Face>> = {
-  laugh: (s) => ({ lid: 0, wide: 1, smile: 1, stretch: 1.5, open: clamp(0.5 + s.open * 0.34, 0.6, 0.84), brow: -0.35, raise: 0.95 }),
+  laugh: (s) => ({ arch: 0, lid: 0, wide: 1, smile: 1, stretch: 1.5, open: clamp(0.5 + s.open * 0.34, 0.6, 0.84), brow: -0.35, raise: 0.95 }),
   joy: (s) => ({ smile: 1, stretch: 1.38, open: s.open > 0.06 ? Math.max(0.34, s.open) : 0, brow: -0.25, raise: 0.5 }),
-  fear: (s) => ({ wide: 1.22, lid: s.lid > 0.9 ? 1 : 0, smile: -0.7, stretch: 1.2, brow: -1.25, raise: 0.85 }),
+  fear: (s) => ({ grit: 0, open: s.open > 0.5 ? s.open : 0, wide: 1.22, lid: s.lid > 0.9 ? 1 : 0, smile: -0.7, stretch: 1.2, brow: -1.25, raise: 0.85 }),
   shock: (s) => ({ wide: 1.34, lid: s.lid > 0.9 ? 1 : 0, raise: 1.25, brow: -0.5 }),
-  grief: (s) => ({ lid: s.lid > 0.9 ? 1 : 0.34, smile: -1, stretch: 1.05, brow: -1.3, raise: 0.35 }),
-  anger: (s) => ({ lid: Math.max(0.3, s.lid), brow: Math.max(1.05, s.brow), raise: -0.55, smile: Math.min(-0.6, s.smile), stretch: 1.12 }),
-  calm: (s) => ({ lid: Math.max(0.1, s.lid) }),
+  grief: (s) => ({ grit: 0, arch: 0, lid: s.lid > 0.9 ? 1 : 0.34, smile: -1, stretch: 1.05, brow: -1.3, raise: 0.35 }),
+  anger: (s) => ({ grit: 0, lid: Math.max(0.3, s.lid), brow: Math.max(1.05, s.brow), raise: -0.55, smile: Math.min(-0.6, s.smile), stretch: 1.12 }),
+  calm: (s) => ({ lid: Math.max(0.1, s.lid) }), own: (s) => ({ smile: Math.max(-1, Math.min(1, s.smile * 1.1)), stretch: s.stretch * 1.05, brow: s.brow * 1.1 }),
 };
 /** how the upper lid lies, degrees: + its outer end hangs (grief, fear), - it is cut down towards the nose; and how far the lower one is pushed up, 0..1 */
-const LID: Record<Mood, [number, number]> = { laugh: [0, 0], joy: [4, 0.26], fear: [16, 0], shock: [0, 0], grief: [22, 0.1], anger: [-20, 0.14], calm: [0, 0] };
+const LID: Record<Mood, [number, number]> = { laugh: [0, 0], joy: [4, 0.26], fear: [16, 0], shock: [0, 0], grief: [22, 0.1], anger: [-20, 0.14], calm: [0, 0], own: [0, 0] };
 
 export function clayFace(look: Look3): Face3 {
   const root = new THREE.Group(), g0 = new THREE.BufferGeometry(); g0.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3));
@@ -77,7 +79,7 @@ export function clayFace(look: Look3): Face3 {
     const ROW = N(9), rows = Array.from({ length: ROW }, (_, i) => (i / (ROW - 1)) * 2 - 1);
     /** the lids of one eye, as pieces laid over its ball */
     const lids = (w: { c: Vec; u: Vec; v: Vec; n: P3; deep: number; side: number }) => {
-      const [tilt, low] = LID[mood], a = ((tilt * Math.PI) / 180) * (w.side >= 0 ? -1 : 1), lu = len(w.u), lv = len(w.v), turn = { ...w, u: add(mul(w.u, Math.cos(a)), w.v, (Math.sin(a) * lu) / lv), v: add(mul(w.v, Math.cos(a)), w.u, (-Math.sin(a) * lv) / lu) };
+      const [tilt, low] = mood === "own" ? OWN[S.feel] : LID[mood], a = ((tilt * Math.PI) / 180) * (w.side >= 0 ? -1 : 1), lu = len(w.u), lv = len(w.v), turn = { ...w, u: add(mul(w.u, Math.cos(a)), w.v, (Math.sin(a) * lu) / lv), v: add(mul(w.v, Math.cos(a)), w.u, (-Math.sin(a) * lv) / lu) };
       if (S.lid > 0.02) { const y0 = 1 - 2 * S.lid, e = Math.sqrt(Math.max(0, 1 - y0 * y0)) * 0.96; M.color(skin).ball(turn.c, mul(turn.u, 1.1), mul(turn.v, 1.1), mul(w.n, w.deep * 1.16), clamp(y0, -0.95, 0.96), N(18)); M.color(dark).roll(rows.map((t) => on(turn, t * e, y0, 1.13)), h * 0.02, w.n, false, 0.5); }
       if (low > 0) M.color(skin).ball(w.c, mul(w.u, -1.1), mul(w.v, -1.1), mul(w.n, w.deep * 1.14), 1 - 2 * low, N(16));
     };
@@ -89,7 +91,7 @@ export function clayFace(look: Look3): Face3 {
       if (m.what === "white") {
         const a = axes(m.pts), deep = len(a.u) * 0.62, w = { ...a, c: add(a.c, m.n, -deep * 0.12), n: m.n, deep, side: Number(id?.[1] ?? 0) }; eyes.set(eye, w);
         if (mood === "laugh") { shut(w, true); continue; } gloss(1).color("#fbf6ec").ball(w.c, w.u, w.v, mul(m.n, deep), -1, N(18)); gloss(0); lids(w);
-        if (mood === "grief" && !blinks) { const o = add(add(w.c, w.v, -1.28), w.u, w.side * 0.35); gloss(1).color("#8fc4ea").ball(add(o, w.n, w.deep * 0.35), mul(w.u, 0.2), mul(up, len(w.v) * 0.34), mul(w.n, w.deep * 0.3), -1, N(9)); gloss(0); }
+        if (mood === "grief" && (!blinks || S.tears > 0.3)) { const o = add(add(w.c, w.v, -1.28), w.u, w.side * 0.35); gloss(1).color("#8fc4ea").ball(add(o, w.n, w.deep * 0.35), mul(w.u, S.tears > 0.3 ? 0.32 : 0.2), mul(up, len(w.v) * (S.tears > 0.3 ? 0.6 : 0.34)), mul(w.n, w.deep * 0.3), -1, N(9)); gloss(0); }
       } else if (m.what === "pupil") {
         const a = axes(m.pts), w = eyes.get(eye), R = len(a.u); if (mood === "laugh" && w) continue;
         if (w) {

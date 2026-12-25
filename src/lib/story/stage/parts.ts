@@ -5,22 +5,15 @@ import type { After, Move, Path } from "../types";
 import type { Scene } from "./scene";
 import { near } from "./together";
 import { holderOf, inHand, isBig, isShade, work, type D } from "./tools";
-
-/**
- * A DEED PLAYED FROM ITS PARTS (move.ts): one player for every movement, whether the record says the parts of a deed nobody foresaw or a
- * named verb brings its own. Limb, path, place, force and number become small steps, which both engines draw; what is true of the thing
- * afterwards becomes a key on the thing. No list of special moves: a verb is a row of parts, nothing more.
- */
+/** A DEED PLAYED FROM ITS PARTS (move.ts): one player for every movement, whether the record says the parts of a deed nobody foresaw or a named verb brings its own. Limb, path, place, force and number become small steps, which both engines draw; what is true of the thing afterwards becomes a key on the thing. No list of special moves: a verb is a row of parts, nothing more. */
 const KIND: Record<Path, StepKind> = { press: "press", hold: "hold", rub: "wipe", tap: "tap", strike: "strike", pull: "pull", push: "push", tear: "tear", join: "join", turn: "turn", tilt: "tilt", scoop: "scoop", shake: "shake", wave: "wave", lift: "lift", lower: "lower", point: "reach", strum: "strum", blow: "hold" };
 /** how often when nobody says it, and how long one time lasts */
 const TIMES: Partial<Record<Path, [number, number]>> = { tap: [4, 0.42], strike: [2, 0.85], scoop: [2, 1.1], shake: [3, 0.45], wave: [3, 0.6], join: [4, 0.5], strum: [5, 0.45], turn: [3, 0.6], rub: [4, 0.45], press: [2, 0.6], lift: [1, 1], lower: [1, 1] };
 const AIR: Partial<Record<Path, string>> = { wave: "self.wave", join: "self.front", shake: "self.front", strum: "self.front", scoop: "down", lower: "self.front", lift: "self.front", rub: "self.front", turn: "self.front", tap: "ahead", strike: "ahead", tear: "self.front", tilt: "self.front", press: "self.front", hold: "self.front", push: "ahead", pull: "ahead", point: "ahead" };
-
 /** a thing with no place of its own in the story: only the deed names it */
 export const nowhere = (S: Scene, d: D): boolean => !!d.with && !(d.with in S.o.rec.things) && !S.isOne(d.with) && !S.told.holds.some((h) => h.v.thing === d.with) && !!S.drawn(d.with);
 /** the chin, the hands, the hair given as if it were a thing: a place on the own body (two palms against each other: joined and rubbed) */
 export const onBody = (d: D, mv: Move, /** they have it in their hand already */ mine = false): Move => { const p = d.to ? PLACE[d.to.split("-").pop()!] : undefined; return !p ? /* (somebody or something else is named: that is where the hand goes, whatever part of the own body the record gives) */ d.to && d.to !== d.who && !mine && /^hands?$/.test(mv.by) && /^own\b/.test(mv.at ?? "") && /^(?:rub|tap|press|turn|strike|push|pull|strum)$/.test(mv.path) ? { ...mv, at: d.to } : mv : /^hands?$/.test(p) && mv.by === "hands" && /^(?:rub|press|hold)$/.test(mv.path) ? { ...mv, path: "join", at: undefined, force: "soft" } : { ...mv, at: `own ${p}` }; };
-
 /** plays one movement; false: there is nothing here to play it with */
 export function playMove(S: Scene, who: string, d: D, mv: Move, s: number, till0: number): boolean {
   const m = S.mem.men.get(who); if (!m) return false; const { sec } = S, [n0, len0] = TIMES[mv.path] ?? [1, 1.4], hard = mv.force === "hard", soft = mv.force === "soft", len = len0 * (soft ? 1.35 : hard ? 0.85 : 1), amount = soft ? 0.6 : hard ? 1.35 : 1;
@@ -45,7 +38,6 @@ function felt(S: Scene, them: string, who: string, mv: Move, s: number): void {
   const m = S.mem.men.get(them)!; if (mv.path !== "strike" && !(mv.path === "push" || mv.path === "pull") || mv.force === "soft") { S.step(them, s + 0.25, 1, { do: "look", target: who }); return; }
   S.key(them, s, { mood: "shock" }); if (m.is.pose === "stand") { S.key(them, s, { pose: S.pose(them, "startled") }); if (s + 1.2 < S.sec) S.key(them, s + 1.2, { pose: S.pose(them) }); } S.step(them, s, 0.7, { do: "tilt", part: "back", amount: -0.7, n: 1 }); if (mv.force === "hard" || mv.by === "foot") S.shakes.push(S.T(s));
 }
-
 const TOOL: [RegExp, Move][] = [[/spade|shovel|hoe|kodal|trowel|ladle/, { by: "hands", path: "scoop", at: "down", n: 3 }], [/hammer|axe|pickaxe|mallet|machete|dao/, { by: "hand", path: "strike", n: 3 }], [/broom|mop|brush|rag|cloth|rake|saw|iron|sponge|needle/, { by: "hand", path: "rub" }], [/rope|net|line/, { by: "hands", path: "pull" }], [/wrench|spanner|screwdriver|key|wheel/, { by: "hand", path: "turn" }]];
 const PLAYS: [RegExp, Move][] = [[/guitar|sitar|violin|ektara|dotara|ukulele|banjo|lute|sarod/, { by: "hand", path: "strum", at: "own belly", n: 7 }], [/drum|dhol|tabla|piano|keyboard|harmonium|xylophone|bongo/, { by: "hands", path: "tap", n: 8 }], [/flute|whistle|trumpet|bugle|shehnai|harmonica|horn/, { by: "hands", path: "hold", at: "own mouth" }], [/card|chess|carrom|ludo|domino|dice|marble/, { by: "hand", path: "tap", n: 2, force: "soft" }], [/bell/, { by: "hand", path: "shake" }]];
 const on = (at: string | undefined, mv: Move): Move => ({ ...mv, ...(mv.at || !at ? {} : { at }) });
@@ -67,7 +59,6 @@ export function preset(S: Scene, who: string, d: D, s: number): Move | undefined
 }
 /** deeds that say no more than that a limb is at work: the parts the record gives go before the common row */
 export const LOOSE = /^(?:other|touch|wipe|hit|kick|work|cook|cut|play|turn|nod|push|pull|bend|blow|write|reach|lift|wave|dance|point|open|shout)$/;
-
 /** what is true of things from a deed on, also of one in an earlier scene: keys on the thing itself, in every scene it is seen in */
 const MAKES: Partial<Record<D["do"], After>> = { cut: "cut", write: "written", open: "open", close: "closed" };
 export function aftersOf(S: Scene): NonNullable<Shot["setKeys"]> {

@@ -1,3 +1,4 @@
+import { shapeOfFeeling, type Felt } from "./feel";
 import { BASE, BASE_HIP, dimsOf, solveFig } from "../character/body/proportions";
 import type { Mood, Pose } from "../stage/rig";
 import { bodyOf, legsAt, type Body, type Limb } from "./body";
@@ -58,7 +59,7 @@ export type Acting = {
   aside?: { d: number; u: number };
   /** walking: how far it has come, in grown-ups, along its way (feet stay planted on it), and 0..1 how much of a walk it is */
   walk?: { dist: number; k?: number; run?: boolean; /** steps so far (2 to one), and how far two of them go, when the whole way is known */ cyc?: number; stride?: number; /** 1..0 the feet come together at the end of a way that was not a whole number of steps */ gather?: number };
-  mood?: Mood; /** 0..1 */ talk?: number; look?: [number, number]; blink?: boolean;
+  mood?: Mood; /** finer than the mood */ feel?: Felt; /** 0..1 */ talk?: number; look?: [number, number]; blink?: boolean;
   hold?: Hold[];
   /** a grasper sent to a point of the body's space, `k` 0..1 of the way (hand-overs, steps: grasper 0 or 1) */
   reach?: { by: 0 | 1; to: P3; k?: number; /** the arm may get this many times its length for it (default STRETCH) */ long?: number; /** a call: the hand goes to this body's own ear, on its own side, however big the head is ("mid": what is held is gripped in its middle, so the hand is beside the ear and not under it) */ ear?: boolean | "mid"; /** round somebody who stands at their chest already: the arms do it, the body does not dive after them ("hand": from hand to hand, the chest may turn to it and lean a little, nobody steps into the other) */ hug?: boolean | "hand" }[];
@@ -89,6 +90,8 @@ export type FaceState = {
   open: number; smile: number; stretch: number;
   /** -1 worried .. 1 cross, and how far the brows are raised (-1..1) */
   brow: number; raise: number;
+  /** what is felt, finer than the mood (feel.ts); the eyes shut in two arches, water from them, teeth set on each other, one corner higher (0..1 each) */
+  feel: string; arch: number; tears: number; grit: number; skew: number;
 };
 export type LimbNow = { limb: Limb; /** root, middle joints, tip */ points: P3[] };
 export type Frame = {
@@ -120,12 +123,6 @@ export type Frame = {
 
 const ADULT = dimsOf({ age: "adult", build: "average", height: "medium", jitter: 0 });
 export const STAND: Pose = { lean: 0, head: 0, armN: [6, 12], armF: [-6, 2], legN: [3, 0], legF: [-4, 0], hip: BASE_HIP };
-const MOODS: Record<string, Omit<FaceState, "mood" | "look" | "open">> = {
-  /* (level: whoever only listens to sad words must not seem to smile) */ neutral: { lid: 0, wide: 1, smile: 0.02, stretch: 1, brow: 0, raise: 0 }, happy: { lid: 0.08, wide: 1, smile: 1, stretch: 1.25, brow: -0.1, raise: 0.25 },
-  sleepy: { lid: 0.62, wide: 1, smile: -0.05, stretch: 0.7, brow: -0.2, raise: -0.15 }, shock: { lid: 0, wide: 1.28, smile: -0.15, stretch: 0.7, brow: -0.35, raise: 1 },
-  nervous: { lid: 0, wide: 1.1, smile: -0.35, stretch: 1.1, brow: -0.9, raise: 0.5 }, stern: { lid: 0.28, wide: 1, smile: -0.4, stretch: 0.9, brow: 0.75, raise: -0.35 },
-  deadpan: { lid: 0.5, wide: 1, smile: 0, stretch: 0.9, brow: 0, raise: -0.2 }, sad: { lid: 0.25, wide: 1, smile: -0.9, stretch: 0.85, brow: -1, raise: 0.3 }, angry: { lid: 0.24, wide: 1, smile: -0.7, stretch: 1.05, brow: 1, raise: -0.5 },
-};
 type Gait = { step: number; lift: number; duty: number; sway: number; bob: number; lean: number; arms: number };
 const GAIT: Record<Recipe["movement"]["walk"], Gait> = {
   steady: { step: 1, lift: 0.16, duty: 0.6, sway: 2, bob: 0.02, lean: 3, arms: 1 }, bouncy: { step: 1.05, lift: 0.3, duty: 0.54, sway: 3, bob: 0.1, lean: 2, arms: 1.3 },
@@ -495,10 +492,12 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const armOn = (l: Limb, i: 0 | 1, root: P3, base: P3, pole0: P3, busy: number, want: NonNullable<Acting["reach"]>[number] | undefined, hold: Hold | undefined): void => {
     const s = l.side < 0 ? -1 : 1, palm0 = b.marks[s < 0 ? "palmR" : "palmL"], total = l.seg[0] + l.seg[1], hs: HandSize = { long: l.tip ?? l.end * 1.9, mid: palm0?.at[1] ?? l.end * 0.85, thick: Math.abs(palm0?.at[0] ?? l.end * 0.4) }, most = LM!.elbow[1], carries = !!hold || b.carried.some((c) => c.grasper === i);
     if (fr) { const A = s < 0 ? fr.armN : fr.armF, pts = freeLimb(l, root, A, fr.reach?.hand?.[s < 0 ? 0 : 1], roundOf(A[0]), most), E1 = into0 && fr.reach?.hand?.[s < 0 ? 0 : 1] ? handXf(pts[2], unit(add(backWay(up0w), mul(backWay(into0), 0.12))), backWay(into0), s) : null; lay(l, pts, 1, E1); return; }
+    // (what is reached for is met by the palm, not by the wrist with the hand gone past it)
+    if (want && !want.ear && !want.hug && !hold && !a.ride && !b.carried.some((c) => c.grasper === i)) { const to = base; for (let n = 0; n < 3; n++) { const e = bendTo(root, base, l.seg[0], l.seg[1], pole0, most); base = sub(to, mul(unit(sub(e.end, e.mid)), hs.mid * clamp(want.k ?? 1))); } }
     const size = hold?.size ?? 0.09, aims: { q: Aim; k: number }[] = [], wantK = want ? clamp(want.k ?? 1) : 0, said = (a.touches ?? []).filter((q) => q.hand === i), saidK = Math.max(0, ...said.map((q) => clamp(q.k ?? 1)));
     let room = 1; const push = (q: Aim | null, k: number) => { const w = Math.min(room, k); if (q && w > 0.001) { aims.push({ q, k: w }); room -= w; } };
     // what was asked for by name comes first, then a call, then what the pose says, then the lap
-    for (const t of said) { const m = typeof t.to === "string" ? M(t.to) : Array.isArray(t.to) ? { at: t.to, n: unit(sub(root, t.to)), r: 0 } : null; if (m) push({ at: m.at, n: m.n, gap: t.gap ?? hs.thick * 0.15, name: typeof t.to === "string" ? t.to : "point", part: t.part ?? "palm", dir: t.part === "tips" || t.part === "fist" ? mul(m.n, -1) : unit(sum3([unit(sub(m.at, root)), 1], [upB, 0.3])), palm: mul(m.n, -1), pole: sum3([left, s * 0.8], [upB, -0.9]) }, clamp(t.k ?? 1)); }
+    for (const t of said) { const m = typeof t.to === "string" ? M(t.to) : Array.isArray(t.to) ? { at: t.to, n: unit(sub(root, t.to)), r: 0 } : null; if (m && t.by) m.at = add(m.at, sum3([hx, t.by[0] * h], [hu, t.by[1] * h])); if (m) push({ at: m.at, n: m.n, gap: t.gap ?? hs.thick * 0.15, name: typeof t.to === "string" ? t.to : "point", part: t.part ?? "palm", dir: t.part === "tips" || t.part === "fist" ? mul(m.n, -1) : unit(sum3([unit(sub(m.at, root)), 1], [upB, 0.3])), palm: mul(m.n, -1), pole: sum3([left, s * 0.8], [upB, -0.9]) }, clamp(t.k ?? 1)); }
     if (want?.ear) { const e = own("ear", s), c = own("cheek", s); if (e && c) { const U = unit(sum3([hu, 0.9], [hf, -0.38])), n = unit(sum3([hx, s], [hf, 0.12])); if (hold) hands[i] = { up: U, front: mul(n, -1), k: wantK }; push({ at: add(add(e.at, mul(U, -size * 0.42)), mul(n, (hold ? 0.012 * H : 0) + hs.thick * 0.4)), n, gap: hs.thick * 0.7, name: "ear", part: "grip", dir: sum3([U, 1], [hf, -0.15]), palm: mul(n, -1), pole: sum3([left, s * 0.55], [upB, -1], [fwd, 0.25]) }, wantK); } }
     const gest = !want && !b.carried.some((c) => c.grasper === i) ? Math.min(1, Math.abs(life?.hands?.find((q) => q.by === i)?.k ?? 0)) : 0, sk = lying ? 0 : (1 - (want?.ear ? 0 : wantK)) * (1 - gest);
     if (sk > 0) for (const [p, w] of (ways ? [[ways.a, 1 - ways.k], [ways.b, ways.k]] : [[pose, 1]]) as [Pose, number][]) for (const q of signsOf(p.armN, p.armF, [carries && i === 0, carries && i === 1])) if (q.hand === i && !(q.sign === "drink" && !hold && !carries)) { const keep = hands[i]; push(aimOf(q.sign, s, hs, size, i), q.k * w * sk); if (q.sign === "drink") hands[i] = { ...hands[i]!, k: Math.max(keep?.k ?? 0, q.k * w * sk) }; }
@@ -544,8 +543,9 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
     let to: P3, pole: P3 = [l.side, -0.4, -0.7], busy = 0;
     const want = i < 2 ? a.reach?.find((q) => q.by === i) : undefined, hold = i < 2 ? holds.find((q) => q.by === i) : undefined;
     if (l.kind === "wing" || (l.kind === "flipper" && !up)) {
-      // folded along the back; opened by a raised arm, a run or a flight
-      const q = handFor(l, root), open = clamp(Math.max(q.busy * clamp((Math.max(l.side < 0 ? pose.armN[0] : pose.armF[0], 0) - 40) / 80), a.lift ? 1 : 0, up ? 0.12 : 0)), beat = Math.sin(tt * 14) * 0.35 * (a.lift ? 1 : 0) + Math.sin(tt * 5) * 0.06 * open;
+      // folded along the back; opened by a raised arm, a run or a flight (the stage has lifted the spot already: `lift` is there, and 0)
+      const aloft = up ? !!a.lift : a.lift !== undefined;
+      const q = handFor(l, root), open = clamp(Math.max(q.busy * clamp((Math.max(l.side < 0 ? pose.armN[0] : pose.armF[0], 0) - 40) / 80), aloft ? 1 : 0, up ? 0.12 : 0)), beat = Math.sin(tt * 14) * 0.35 * (aloft ? 1 : 0) + Math.sin(tt * 5) * 0.06 * open;
       const s = bones[l.bone], fold = up ? add(root, [l.side * total * 0.22, -total * 0.92, -0.05 * H]) : b.form === "fish" ? add(root, [l.side * total * 0.75, -total * 0.35, -total * (0.4 + 0.2 * Math.sin(tt * 4))]) : add(add(root, mul(unit(s.y), -total * 0.95)), [l.side * total * 0.16, 0.02 * H, 0]);
       const spread = add(root, [l.side * total * 0.85, total * (0.45 + beat), total * 0.05]);
       to = mix3(fold, spread, open); pole = up ? [l.side, 0.3, -0.3] : [l.side * 0.6, 1, 0];
@@ -634,7 +634,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
     for (let k = 0; k < N; k++) bones[`${l.id}.${k}`] = along(pts[k], sub(pts[k + 1], pts[k]));
     bones[`${l.id}.e`] = along(pts[N], sub(pts[N], pts[N - 1])); limbsNow.push({ limb: l, points: pts });
   }
-  if (b.parts.some((q) => q.group === "wing0")) { const u = level ? 0.7 : 0.8, i = Math.min(b.spine.n - 1, Math.floor(u * b.spine.n)), s = bones[`s${i}`], G = b.girth(u), flap = Math.sin(tt * (a.lift ? 12 : 2)) * (a.lift ? 34 : 4); for (const k of [-1, 1]) { const o = at(s, [k * G.rx * 0.35, (u * b.spine.n - i) * b.spine.seg, G.cz * 0 - G.rz * 0.9]), dir = unit([k * Math.cos(rad(38 + flap)), Math.sin(rad(38 + flap)), -0.35]); bones[`w${k < 0 ? 0 : 1}`] = { ...along(o, dir, [0, 0, 1]) }; const w = bones[`w${k < 0 ? 0 : 1}`]; w.x = unit(cross(w.y, w.z)); } }
+  if (b.parts.some((q) => q.group === "wing0")) { const u = level ? 0.7 : 0.8, i = Math.min(b.spine.n - 1, Math.floor(u * b.spine.n)), s = bones[`s${i}`], G = b.girth(u), flap = Math.sin(tt * (a.lift !== undefined ? 12 : 2)) * (a.lift !== undefined ? 34 : 4); for (const k of [-1, 1]) { const o = at(s, [k * G.rx * 0.35, (u * b.spine.n - i) * b.spine.seg, G.cz * 0 - G.rz * 0.9]), dir = unit([k * Math.cos(rad(38 + flap)), Math.sin(rad(38 + flap)), -0.35]); bones[`w${k < 0 ? 0 : 1}`] = { ...along(o, dir, [0, 0, 1]) }; const w = bones[`w${k < 0 ? 0 : 1}`]; w.x = unit(cross(w.y, w.z)); } }
   const hem = a.bare ? undefined : skirtBones(b, bones, legs.map((l) => limbsNow.find((q) => q.limb === l)!).filter((q) => q.limb.seg.length === 2), { rootY, wk, turn, down: fr && B ? smooth(20, 65, (fr.legN[0] + fr.legF[0]) / 2) : down });
   if (b.cape) {
     const top = at(last, [0, b.spine.seg * 0.92, 0]), G = b.girth(0.9), seg = b.cape / 4, blow = wk * 0.35 + run * 0.35; let q = add(top, mul(last.z, -G.rz * 0.15));
@@ -685,8 +685,8 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const inHand = new Set(holds.map((q) => wordsOf(q.what).pop()));
   r.carried.forEach((c, i) => { if (inHand.has(wordsOf(c.what).pop() ?? "")) hidden.add(`carried${i}`); if ((c.at === "back" && lying > 0.4) || (c.at === "waist" && HANGS.test(c.what) && (lying > 0.4 || onGround > 0.5)) || (down > 0.5 && c.at.startsWith("grasper") && (lying > 0.4 || (onGround && (TALL.test(c.what) || HANGS.test(c.what)))))) hidden.add(`carried${i}`); const by = c.at === "grasper" ? 0 : c.at === "grasper2" ? 1 : -1; if (by >= 0 && (holds.some((q) => q.by === by) || a.reach?.some((q) => q.by === by && (q.k ?? 1) > 0.3))) hidden.add(`carried${i}`); });
 
-  const m = MOODS[a.mood ?? "neutral"] ?? MOODS.neutral, talk = clamp(a.talk ?? 0);
-  const face: FaceState = { ...m, mood: a.mood ?? "neutral", look: [clamp(lk[0], -1, 1), clamp(-lk[1], -1, 1)], lid: a.blink ? 1 : clamp(Math.max(m.lid, r.face.eyes.lid * (m.wide > 1.05 ? 0.3 : 0.8))), open: talk > 0.05 ? talk : a.mood === "shock" ? 0.75 : a.mood === "happy" ? 0.28 : 0, brow: clamp(m.brow + r.face.brows.tilt * 0.6, -1.2, 1.2) };
+  const m = shapeOfFeeling(a.mood ?? "neutral", a.feel), talk = clamp(a.talk ?? 0), gone = Math.max(Math.abs(lk[0]), Math.abs(lk[1])) > 0.45 ? 0.35 : 1;
+  const face: FaceState = { ...(({ gape: _g, down: _d, aside: _a, ...q }) => q)(m), mood: a.mood ?? "neutral", feel: a.feel?.as ?? a.mood ?? "neutral", look: [clamp(lk[0] + m.aside * 0.7 * gone, -1, 1), clamp(-lk[1] + m.down * 0.8 * gone, -1, 1)], lid: a.blink && m.arch < 0.5 ? 1 : clamp(Math.max(m.lid, r.face.eyes.lid * (m.wide > 1.05 ? 0.3 : 0.8))), /* (a laugh and a sob go on between two words) */ open: talk > 0.05 ? Math.max(talk, m.gape * 0.6) : m.gape, grit: talk > 0.3 ? 0 : m.grit, brow: clamp(m.brow + r.face.brows.tilt * 0.6, -1.6, 1.6) };
   return { body: b, bones, joints, ...(touched.length ? { touched } : {}), ...(short ? { short } : {}), limbs: limbsNow, face, held, hidden, hem, ...(life?.front ? { front: life.front } : {}), post: K > 0.5 ? asked : "stand", settle: K, ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: Math.max(ahead, ...(a.reach ?? []).map((q) => (q.hug === "hand" ? 1.15 * smooth(0, 1, q.k ?? 1) : 0))) };
 }
 

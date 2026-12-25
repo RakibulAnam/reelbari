@@ -1,3 +1,4 @@
+import { fliesByName } from "../../remotion/stage/airborne";
 import { floodsIn } from "./rules";
 import { ANIMAL, GROUND, wordAt } from "./repair";
 import { wordsOf } from "./sentences";
@@ -32,6 +33,8 @@ const LEVEL: [RegExp, number][] = [[/roof|over (?:the )?head|drown|chimney|subme
 export const levelOf = (what: World, how: string | undefined): number | undefined => (what === "flood" ? LEVEL.find(([r]) => r.test(how ?? ""))?.[1] ?? 1 : undefined);
 const GIVES = new Set(["take", "catch", "lift", "reach"]), KEEPS = new Set(["hold", "carry", "play", "read", "eat", "drink", "write", "call", "work", "cook", "dribble", "lift", "other", "wave", "point"]);
 
+/** a following that is no chase */
+const CALMLY = /\b(?:behind|quiet\w*|slow\w*|walk\w*|along|calm\w*)\b/;
 const WATER = /\b(?:water|river|lake|pond|sea|ocean|pool|canal|stream)\b/, CLIMBED = /\b(?:ladder|tree|palm|banyan|rope|wall|stairs?|staircase|steps)\b/;
 /** Some goings say by themselves how they end, and a writer leaves it out: who comes is there, who leaves is not, who crawls or swims is seen crawling or swimming, till they do something on their feet. */
 function endOf(d: Deed, was: Is, has: readonly string[]): Is | undefined {
@@ -73,9 +76,11 @@ export function play(rec: Rec): Told {
     for (const w of b.world ?? []) { /* (water that was spilt lies on the floor; washing floods no yard) */ const spilt = w.what === "flood" && !world.some((x) => x.v.what === "flood" && x.v.place === b.place && (x.v.level ?? 1) > 0.2) && !floodsIn(`${rec.sentences.filter((q) => Math.abs(q.n - b.s) < 2).map((q) => `${q.text} ${q.seen ?? ""}`).join(" ")} ${w.how ?? ""}`); if (spilt && !rec.places.find((p) => p.id === b.place)?.in) continue; const k = w.word ? Math.max(0, wordAt(s.text, w.word)) / n : 0, a: Mark = { s: b.s, k }; const ends = w.what === "calm" ? () => true : w.what === "light" ? (x: World) => x === "dark" : (x: World) => x === w.what; for (const x of world) if (!before(x.b, last) && x.v.place === b.place && ends(x.v.what)) x.b = a; if (w.what !== "calm" && w.what !== "light") { const level = spilt ? 0.1 : levelOf(w.what, w.how), was = world.filter((x) => x.v.what === w.what && x.v.place === b.place).pop()?.v.level ?? 0; world.push({ a, b: last, v: { what: w.what, ...(w.how ? { how: w.how } : {}), ...(level !== undefined ? { level: Math.max(level, was) } : {}), place: b.place } }); } }
     let k0 = -1;
     // a jump is over with its sentence: nobody stays up in the air through the next line
-    for (const w of cast) if (state(w).pose === "fly" && deeds.filter((d) => d.who === w).pop()?.do === "jump" && deeds.filter((d) => d.who === w).pop()!.at.s < b.s) put(w, at0, { pose: "stand" }, state(w).place);
-    for (const d0 of b.deeds) {
-      const end0 = d0.end ?? (cast.has(d0.who) ? endOf(d0, state(d0.who), place?.has ?? []) : undefined), d = end0 ? { ...d0, end: end0 } : d0;
+    for (const w of cast) if (state(w).pose === "fly" && /* (what has wings stays up) */ !fliesByName({ id: w }) && deeds.filter((d) => d.who === w).pop()?.do === "jump" && deeds.filter((d) => d.who === w).pop()!.at.s < b.s) put(w, at0, { pose: "stand" }, state(w).place);
+    // whoever is followed goes on ahead, also when nothing more is said of them: nobody follows somebody who stands there
+    const ahead = (d: Deed): Deed[] => (d.do === "follow" && d.to && d.to !== d.who && cast.has(d.to) && cast.has(d.who) && state(d.to).pose === "stand" && !state(d.to).of && /* (to end beside them is to go up to them) */ d.end?.of !== d.to && !b.deeds.some((q) => q.who === d.to) && !deeds.some((q) => q.who === d.to) ? [{ who: d.to, do: CALMLY.test(d.how ?? "") ? "go" : "run", ...(d.word ? { word: d.word } : {}), made: true } as Deed] : []);
+    for (const d0 of b.deeds.flatMap((d) => [...ahead(d), d])) {
+      const end0 = /* (up something they went: up that) */ d0.end?.pose === "climb" && !d0.end.of && d0.to && !cast.has(d0.to) ? { ...d0.end, rel: "on" as const, of: d0.to } : d0.end ?? (cast.has(d0.who) ? endOf(d0, state(d0.who), place?.has ?? []) : undefined), d = end0 ? { ...d0, end: end0 } : d0;
       // R14: two deeds at one word come one after the other
       const w = Math.max(0, wordAt(s.text, d.word)) / n, together = deeds.length && deeds[deeds.length - 1].at.s === b.s && deeds[deeds.length - 1].who !== d.who && deeds[deeds.length - 1].do === d.do && Math.abs(deeds[deeds.length - 1].at.k - w) < 1e-6, k = together ? w : Math.min(0.97, Math.max(w, k0 + (d.made ? 0.02 : 0.07))), at: Mark = { s: b.s, k }; k0 = Math.max(k0, k); deeds.push({ ...d, ...(d.to && settle(cast, { pose: "stand", of: d.to }).of !== d.to ? { to: settle(cast, { pose: "stand", of: d.to }).of } : {}), n: deeds.length, at });
       const me = cast.has(d.who), was = me ? state(d.who) : undefined, changes = !!d.end && !!was && `${was.pose}|${was.rel}|${was.of}` !== `${d.end.pose}|${d.end.rel}|${d.end.of}`;

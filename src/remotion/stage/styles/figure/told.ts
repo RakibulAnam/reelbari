@@ -66,6 +66,8 @@ export function toldRow(t: SceneTimeline, actors: ActorNow[], tr: Travel, now: T
   const out = actors.map((a): ActorNow => {
     const s = seated.get(a), on = onVehicle(a.spot);
     if (!s) {
+      // (on foot before a ride or after it)
+      if (tr.gait?.[a.who]) return onFoot(tr.drift?.[a.who] ? { ...a, x: a.x + tr.drift[a.who] * tr.dir * shotT } : a, tr, now);
       // by the road: the ride goes past them, on its far side
       if (tr.roadside?.includes(a.who) && !tr.stands && !a.spot.startsWith("off")) { const x = W / 2 - tr.dir * (300 + now.dist * 0.9); return { ...a, x, y: FLOOR + 262, scale: 0.74 * (a.tall ?? 1), layer: "ride" /* (nobody pushes them back into the picture) */ }; }
       // beside what stands on the road people are the size its riders are

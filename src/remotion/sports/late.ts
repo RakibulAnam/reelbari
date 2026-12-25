@@ -2,6 +2,16 @@ import type * as Games from "./inmetres";
 import type * as Games3 from "./scene3";
 
 /**
+ * A crowd BEHIND somebody the story is about stands further off than its place in the block says: smaller, in the paler colours of its
+ * style, and nobody of it where his head would grow out of a lead's. Said by the stage for each block (stage/words.ts), read where the crowd
+ * is made (scene.tsx), so the flat styles and the ones in the round show the same people.
+ */
+export type Behind = { /** who of a crowd is left out at a second of the shot: `<formation>.<who>` */ out: (sec: number) => ReadonlySet<string>; /** the air between: a colour and how much of it */ air?: readonly [string, number] };
+// (in Node the crowds are required, and so read a second copy of this file: both must find the same notes)
+const SHARED = Symbol.for("reel.behindLeads"), shelf = globalThis as unknown as Record<symbol, WeakMap<object, Behind> | undefined>;
+export const behindLeads: WeakMap<object, Behind> = (shelf[SHARED] ??= new WeakMap<object, Behind>());
+
+/**
  * Where the stage finds the games and crowds (inmetres.ts) once MainVideo has loaded them (parts.ts): nothing of them is in the first
  * download. In Node (checks, the planner) nobody waits for a page, so they are simply required, as the camera is (figure/late.ts).
  */

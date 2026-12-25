@@ -12,7 +12,7 @@ import { runStudio } from "../src/lib/studio";
 import { keptRecord } from "../src/lib/story";
 import { measure } from "../src/lib/story/check";
 import { play } from "../src/lib/story/play";
-import { bodyGoal, goalOf } from "../src/lib/story/stage/goals";
+import { bodyGoal, goalOf } from "../src/lib/story/goals";
 import { clockOf } from "../src/lib/story/recut";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import { computeTimelineMeta } from "../src/remotion/meta";

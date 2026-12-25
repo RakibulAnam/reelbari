@@ -76,6 +76,19 @@ const BASE_POSES = {
   shiver: { lean: 12, head: 14, armN: [-10, 86], armF: [32, -70], legN: [14, -12], legF: [6, -16], hip: STAND_HIP - 8 },
   mourn: { lean: 11, head: 28, armN: [8, 26], armF: [4, 22], legN: [3, 0], legF: [-4, 0], hip: STAND_HIP - 4 },
   winded: { lean: 38, head: -12, armN: [16, 2], armF: [12, -2], legN: [22, -16], legF: [2, -22], hip: STAND_HIP - 14 },
+  // what one feels, while the hands are free: head on the chest and hands clasped low; breath let go, a hand on the heart; turned from a smell with a hand
+  // before the nose and the other against it; a hand before a grin, the shoulders up; the chest out; both hands at the heart; fists down, neck forward; hands up before the face
+  ashamed: { lean: 9, head: 34, armN: [18, 40], armF: [22, 36], legN: [2, 0], legF: [-2, 0], hip: STAND_HIP - 6 },
+  relieved: { lean: -9, head: -16, armN: [34, 128], armF: [-8, 4], legN: [6, -4], legF: [-4, -4], hip: STAND_HIP - 6 },
+  disgusted: { lean: -15, head: -10, armN: [50, 164], armF: [84, 96], legN: [10, 0], legF: [-14, 0], hip: STAND_HIP - 4 },
+  weary: { lean: 24, head: 18, armN: [34, 26], armF: [27, 18], legN: [14, -20], legF: [-2, -20], hip: STAND_HIP - 18 },
+  yawn: { lean: -13, head: -20, armN: [150, 215], armF: [172, 200], legN: [6, -4], legF: [-6, 0], hip: STAND_HIP },
+  glad: { lean: -5, head: -9, armN: [62, 128], armF: [54, 122], legN: [5, 0], legF: [-5, 0], hip: STAND_HIP },
+  giggle: { lean: 11, head: 6, armN: [40, 112], armF: [34, 104], legN: [10, -10], legF: [-2, -12], hip: STAND_HIP - 8 },
+  proudly: { lean: -9, head: -12, armN: [-44, 48], armF: [46, -36], legN: [12, 0], legF: [-14, 0], hip: STAND_HIP + 2 },
+  tender: { lean: 6, head: 12, armN: [36, 126], armF: [40, 130], legN: [3, 0], legF: [-4, 0], hip: STAND_HIP },
+  rage: { lean: 13, head: -10, armN: [-30, 34], armF: [30, 74], legN: [18, -4], legF: [-18, 2], hip: STAND_HIP - 10 },
+  terror: { lean: -14, head: -4, armN: [52, 150], armF: [66, 138], legN: [26, -22], legF: [-6, -30], hip: STAND_HIP - 20 },
   // on a seat: the spot is the seat's top edge
   sit: { lean: 3, head: 0, armN: [14, 62], armF: [10, 58], legN: [88, 2], legF: [84, 6], hip: 20 },
   sitPhone: { lean: 10, head: 14, armN: [34, 118], armF: [30, 112], legN: [88, 2], legF: [84, 6], hip: 20 },
@@ -109,7 +122,7 @@ export function poseFor(act: Act, kind: "stand" | "sit" | "lie"): PoseName {
   return name;
 }
 /** the states of a body (not acts a direction asks for) */
-const BODIES = ["brace", "cough", "wary", "cower", "shiver", "mourn", "winded"] as unknown as readonly Act[];
+const BODIES = ["brace", "cough", "wary", "cower", "shiver", "mourn", "winded", "ashamed", "relieved", "disgusted", "giggle", "weary", "yawn", "glad", "proudly", "tender", "rage", "terror"] as unknown as readonly Act[];
 for (const a of [...ACTS, ...BODIES]) poseFor(a, "sit");
 /** cross-legged on the floor, a mat or a pati: the spot is the floor under the hip */
 export const GROUND_LEGS = { legN: [80, -96] as [number, number], legF: [78, -100] as [number, number], hip: 20 };
@@ -123,6 +136,7 @@ export function groundPoseFor(act: Act): PoseName {
   if (!POSES[name]) { const up = POSES[poseFor(act, "sit")] ?? POSES.sit; POSES[name] = { ...up, lean: up.lean + 4, ...GROUND_LEGS }; }
   return name;
 }
+for (const a of [...ACTS, ...BODIES]) groundPoseFor(a);
 for (const a of [...ACTS, ...BODIES]) groundPoseFor(a);
 
 /** A step of the walk cycle (phase 0..1). */

@@ -214,6 +214,8 @@ export const ThingSchema = z.object({
   repeat: nullish(ThingRepeatSchema.nullable().optional()),
   /** if it speaks: how its voice sounds */
   voice: nullish(shortText(200).default("")),
+  /** a thing that thinks or feels in the story, so it has a face though it never speaks */
+  feels: nullish(z.boolean().optional()),
   /**
    * Phase 4 (item 27): the prop library entry this thing was drawn from (src/remotion/prop): the words it was asked
    * for, the seed that chose its look, and optional state words, colour and painted text. A 2D stage redraws such a

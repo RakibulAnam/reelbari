@@ -12,6 +12,7 @@ import { factsOf, looksOf, type Facts, type Look } from "./facts";
 import { boxesIn, camOf, projectCam, EMPTY_BOX, faultsAt, quickCam, restaged, sightOf, thingBox, type Fault, type Sight } from "./guards";
 import { isStrict, momentsOf } from "./moments";
 import { facingOf, pictured, type Pictured } from "./look";
+import { mendReel } from "./edges";
 import { fewEmpty, namedIn, othersToo, speakersSeen, type Musts } from "./musts";
 import { mendedHints, mendedLedger, mendedReel, why } from "./safe";
 import { AIRY, candidatesOf, carrierIn, carries, hasNeeds, isEmpty, isFlat, type Cand } from "./setups";
@@ -388,6 +389,8 @@ function planReel(t: SceneTimeline, staging: Staging, o: Order): Plan {
   });
   // who carries somebody is seen with them on the back, in every picture there is of either
   shots.forEach((x, n) => { const f = facts[n], pairs = !f ? [] : (((staging.shots ?? [])[f.i] as { binds?: { kind?: string; who?: string[]; on?: string }[] } | undefined)?.binds ?? []).filter((b) => b.kind === "carry_person" && b.on).map((b) => [...(b.who ?? []), b.on!]); for (const k of x.cam) for (const l of pairs) if (k.lens?.frame?.some((w) => l.includes(w)) && k.size !== "close" && k.size !== "insert") { const drop = k.lens.stage?.drop?.filter((w) => !l.includes(w)); k.lens = { ...k.lens, frame: uniq([...k.lens.frame, ...l]), ...(k.lens.stage ? { stage: { ...k.lens.stage, drop: drop?.length ? drop : undefined } } : {}) }; } });
+  // and the first moment of every picture once more: an edge through a neck, a knee or half a face is mended (edges.ts)
+  mendReel(t, staging, facts, shots, (f, a, z) => (musts[f.i] ?? []).filter((m) => (m.at ?? m.t1) >= a - 0.02 && (m.at ?? m.t0) < z).flatMap((m) => m.who));
   const firstPick = path[0], lastPick = path.at(-1)!, idOf = (u: Pick) => u.g?.p.id ?? u.used.c.id;
   return { shots, notes, fallbacks, keys: path.length, used: { style: p.id, opening: idOf(firstPick), ending: idOf(lastPick), signatures: uniq(path.filter((u) => u.g || u.used.c.own).map(idOf)), joke: p.telling.joke } };
 }

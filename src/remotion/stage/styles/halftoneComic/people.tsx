@@ -161,6 +161,7 @@ function face(g: FigGroup, w: number, mood: string, far = 0): React.ReactNode {
       case "mouth": return m.closed ? <path key={m.id} d={m.d} fill={m.id === "beak" ? "#ffb21a" : "#4a0d22"} stroke={INK} strokeWidth={w * 0.6} strokeLinejoin="round" /> : <path key={m.id} d={m.d} {...pen(Math.max(w * 0.75, m.w * 0.75))} />;
       case "teeth": return <path key={m.id} d={m.d} fill="#ffffff" />;
       case "tongue": return <path key={m.id} d={m.d} fill="#f03a52" />;
+      case "tear": return <path key={m.id} d={m.d} fill="#a6e0ff" stroke={INK} strokeWidth={w * 0.5} strokeLinejoin="round" />;
       case "visor": return <path key={m.id} d={m.d} fill={print(m.color)} stroke={INK} strokeWidth={w * 0.7} />;
     }
   })}</g>;

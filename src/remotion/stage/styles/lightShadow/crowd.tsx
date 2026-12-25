@@ -15,7 +15,7 @@ const limb = (key: string, pts: P[], w: number, cloth?: string) => { const d = `
 const cut = (key: string, d: string, cloth?: string, k = 0.42) => <g key={key}><path d={d} fill={INK} stroke={RIM} strokeWidth={1} strokeOpacity={0.65} strokeLinejoin="round" />{cloth ? <path d={d} fill={cloth} opacity={k * 0.3} /> : null}</g>;
 
 export function Card({ body, outfit: o, pose, frame, back, ghost }: { body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }): React.ReactElement {
-  const lamp = lampFor(false); INK = tone(lamp, 30); RIM = tone(lamp, 46);
+  const lamp = lampFor(false); INK = tone(lamp, 40); RIM = tone(lamp, 53);
   const s = skeleton(body, pose, frame), B = BODY[body] ?? BODY.slim, H = B.h, w = B.w, r = s.r * 1.22, cx = s.head.x, hy = s.head.y, ny = s.sy + 0.02 * H, out: React.ReactNode[] = [], sw = s.sw * 1.1, hw = s.hw * 1.25;
   const edge = EDGE_POSES.has(pose), dress = o.top === "sari" || o.top === "robe", long = dress || o.bottom === "lungi" || o.bottom === "skirt", tunic = o.top === "panjabi" || o.top === "kameez" || o.top === "frock", top = "var(--top)", bot = "var(--bot)", acc = "var(--acc)", lw = 0.06 * H * w, aw = 0.046 * H * Math.min(1.15, w);
   const hem = Math.max(s.fL.y, s.fR.y) - 0.045 * H;

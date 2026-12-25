@@ -18,7 +18,7 @@ import { perform } from "./perform";
 import { GRADE_K, dayGrade, styleKeyOf, timeOfDayOn, toneLook, weatherIntensityOn } from "./grade";
 import { HOLDS, POSES, type ActorDraw, type Held, type Pose } from "./rig";
 import { shotFrame } from "./shotframe";
-import { flatOf, ownOf, pageAt, rectOf, wordsAt } from "./words";
+import { clearCrowd, flatOf, ownOf, pageAt, rectOf, wordsAt } from "./words";
 import { WORD_FACE_MARGIN, emoteSpot, faceRect, fxSpot, type Rect } from "./screenfit";
 import { artStyle, projectionOf } from "./styles/registry";
 import { figNow, type FigDraw } from "./styles/figure/stage";
@@ -110,7 +110,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   const sp = sfs.pl, own = ownOf(timeline, style, sp.shot);
   // a style's own page (comic panels) says where the faces are on it; everything laid over the picture goes by that
   // (before the page is asked: the places are found by looking at other frames, and a style remembers the frame it was asked about last. That has to be this one)
-  const words = panel ? { bubble: null, caption: null } : wordsAt(timeline, index, frame, durationInFrames, from, quality);
+  clearCrowd(timeline, index, durationInFrames, from); const words = panel ? { bubble: null, caption: null } : wordsAt(timeline, index, frame, durationInFrames, from, quality);
   const page = panel ? null : pageAt(style, sf0, durationInFrames, timeline.fps || 30, own, quality, (g) => flatOf(shotFrame(timeline, scene, index, g, durationInFrames, from, style.head))), sf = page ? { ...sf0, faces: page.faces, faceOf: (a: ActorNow) => page.faces.find((f) => f.who === a.who) ?? { ...sf0.faceOf(a), x: -999 }, crown: page.crown ?? undefined } : sf0;
   const { pl, p2, links, board, v, toScreen } = sf;
   const { g, shot, plan, things, actors, speaker, talking, talk, screen, chars } = pl, layout = sp.layout;
@@ -211,7 +211,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
     const pose = copy?.pose ?? (a.ride && boundW < 0.5 ? fitRide(lively.pose, a.ride, D!) : lively.pose);
     const th = a.thingPx ? things.get(a.who) : undefined;
     const sc = a.scale * (p3?.scaleK ?? 1);
-    const blink = a.mood === "sleepy" && a.pose.lean < -45 ? true : p3?.blink === false ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
+    const blink = a.mood === "sleepy" && a.pose.lean < -45 ? true : p3?.blink === false || /* (terror and shock hold the eyes wide: nobody blinks in them) */ /^(?:afraid|shock)$/.test(a.feel?.as ?? "") ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
     // Phase 6: a kit creature (thing.creature) is drawn by the creature rigs in this art style: it walks, flies or
     // swims as its species does and its mouth follows the line; a plain designed thing keeps its parts
     const cPlan = th?.creature ? creaturesOf()?.creaturePlanOfThing(th, timeline.template, crCtx) ?? null : null;
@@ -270,7 +270,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   /** somebody as a glass shows them: turned to face themselves, as old and in the mood the story says; null when the glass is empty */
   function glassBody(a: ActorNow, q: GlassNow): React.ReactNode {
     if (q.shows === "nobody") return null; const own = q.does && q.does !== "follow" ? shadeAct(q.does, q.since, fps0, a.pose) : null;
-    return drawCopy({ ...a, who: q.shows === "true" || q.shows === "back" ? a.who : q.shows, ...(q.mood ? { mood: q.mood } : {}), ...(q.age ? { marks: [...(a.marks ?? []), q.age] } : {}) } as ActorNow, own?.pose);
+    return drawCopy({ ...a, who: q.shows === "true" || q.shows === "back" ? a.who : q.shows, ...(q.mood ? { mood: q.mood, feel: undefined } : {}), ...(q.age ? { marks: [...(a.marks ?? []), q.age] } : {}) } as ActorNow, own?.pose);
   }
   /** the glass of a thing or a piece, at (gx, gy) = the middle of its foot, turned and moved with it */
   const glassOver = (id: string, th: Thing | undefined, pane: Pane | null, gx: number): React.ReactNode => {
@@ -398,7 +398,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
               const on = g % 40 < 26 ? 1 : 0, j = Math.sin(g * 2.6) * on, cy = l0.y - l0.lift - (l0.lift > 4 ? 46 : 8), k = on ? 0.75 + 0.25 * Math.sin(g * 0.9) : 0.4;
               return <g key={l0.id}><g fill="#5fc8ff"><ellipse cx={l0.x} cy={cy} rx={150} ry={l0.lift > 4 ? 120 : 74} opacity={0.16 * k} /><ellipse cx={l0.x} cy={cy} rx={104} ry={l0.lift > 4 ? 84 : 48} opacity={0.24 * k} /></g>{resting({ ...l0, x: l0.x + j * 5, y: l0.y - Math.abs(j) * 5, rot: l0.rot + j * 5 })}
                 {on ? <g fill="none" stroke="#bfeaff" strokeWidth={5} strokeLinecap="round" opacity={0.9}>{[-1, 1].map((s) => [58, 80].map((r) => <path key={`${s}${r}`} d={`M${l0.x + s * r} ${cy - r * 0.42}Q${l0.x + s * r * 1.24} ${cy} ${l0.x + s * r} ${cy + r * 0.42}`} />))}</g> : null}</g>; };
-  const resting = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = muralPx(th, l0) ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : style.bare ? Math.min(l0.back ? 420 : 260, Math.max(84, (th.height ?? 0.3) * 400)) : Math.min(l0.back ? 420 : 260, Math.max(92, (th.height ?? 0.3) * 540)));
+  const resting = (l0: Loose) => { const th = things.get(l0.id); if (!th) return null; const boat = /\bboat\b|নৌকা|dinghy|raft/i.test(`${th.id} ${th.what}`), px = muralPx(th, l0) ?? (boat ? 560 : isMirror(th) && (th.height ?? 0) > 0.6 ? mirrorPx(th.height!) : style.bare ? Math.min(l0.back ? 420 : 260, Math.max(84, (th.height ?? 0.3) * 400)) : Math.min(l0.back ? 420 : 260, Math.max(l0.wall ? 128 : 92, (th.height ?? 0.3) * (l0.stands ? 420 : 540))));
               // a boat rides on a flood, its hull a little under
               const flood = boat && !l0.lift ? actorCut(p2.regions, { x: l0.x, y: l0.y, scale: 1.2 }, g) : null, l = flood ? { ...l0, lift: Math.max(0, l0.y - flood.lineY - 46), rot: l0.rot + Math.sin(g / 24) * 1.6 } : l0;
               const plan = propOf(th);

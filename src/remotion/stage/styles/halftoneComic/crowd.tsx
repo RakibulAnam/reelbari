@@ -5,11 +5,11 @@ import { INK } from "./ink";
 
 /**
  * The crowd is what an inker makes of it: one dark shape a head, cut out with a full brush, a little smaller than the
- * cast and darker than anything they wear. The light from the upper left catches a shoulder and one cheek; every third
+ * cast and a violet paler than the ink of the leads: they are the ground, not the figures. The light from the upper left catches a shoulder and one cheek; every third
  * one has a face, the others are only there. One drawing per body, clothes, pose and frame.
  */
 type P = { x: number; y: number };
-const f1 = (n: number) => n.toFixed(1), NIGHT = "#2a2142", LIT = "#4d4170", SMALL = 0.9;
+const f1 = (n: number) => n.toFixed(1), NIGHT = "#5a4f82", LIT = "#7c70a6", /* (their outline too: full black belongs to whoever the story is about) */ LINE = "#3a3060", SMALL = 0.9;
 const run = (p: P[]) => `M${p.map((q) => `${f1(q.x)} ${f1(q.y)}`).join("L")}`;
 
 export function Card({ body, outfit: o, pose, frame, back, ghost }: { body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }): React.ReactElement {
@@ -26,12 +26,12 @@ export function Card({ body, outfit: o, pose, frame, back, ghost }: { body: Body
   const seen = !back && !ghost && (([...`${body}${o.top}${o.bottom}${o.head}`].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 3) % 5 < 2), glad = /cheer/.test(pose), gasp = pose === "panic", e = r * 0.34, y = hy + r * 0.05;
   return (
     <g transform={`scale(${SMALL})`} strokeLinecap="round" strokeLinejoin="round">
-      <path d={arms + legs} fill="none" stroke={INK} strokeWidth={0.056 * H * Math.min(1.2, w) + 3} /><path d={d} fill={dark} stroke={INK} strokeWidth={3} />
+      <path d={arms + legs} fill="none" stroke={LINE} strokeWidth={0.056 * H * Math.min(1.2, w) + 3} /><path d={d} fill={dark} stroke={LINE} strokeWidth={3} />
       <path d={arms} fill="none" stroke={dark} strokeWidth={0.046 * H * Math.min(1.2, w)} />
       {/* the lit edge: a shoulder, and the side of a head */}
       <path d={`M${f1(cx - sw * 0.94)} ${f1(ny + 0.07 * H)}Q${f1(cx - sw * 0.76)} ${f1(ny + 3)} ${f1(cx - r * 0.5)} ${f1(ny + 2)}M${f1(cx - sw * 0.86)} ${f1(ny + 0.09 * H)}L${f1(cx - hw * 0.95)} ${f1(s.hip - 0.02 * H)}`} fill="none" stroke={lit} strokeWidth={3.6} />
-      {seen ? <>{[["var(--skin)", 1], [NIGHT, 0.42]].map(([c, a]) => <path key={c} d={`M${f1(cx - r * 0.3)} ${f1(hy + r * 0.8)}H${f1(cx + r * 0.34)}L${f1(cx + r * 0.4)} ${f1(ny + 0.03 * H)}H${f1(cx - r * 0.42)}ZM${f1(cx - r * 0.84)} ${f1(hy - r * 0.2)}Q${f1(cx - r * 0.3)} ${f1(hy - r * 0.42)} ${f1(cx + r * 0.1)} ${f1(hy - r * 0.7)}Q${f1(cx + r * 0.4)} ${f1(hy - r * 0.3)} ${f1(cx + r * 0.84)} ${f1(hy - r * 0.2)}C${f1(cx + r * 0.8)} ${f1(hy + r * 1.3)} ${f1(cx - r * 0.8)} ${f1(hy + r * 1.3)} ${f1(cx - r * 0.84)} ${f1(hy - r * 0.2)}Z`} fill={c as string} opacity={a} />)}<path d={`M${f1(cx - e * 1.3)} ${f1(y)}h.01M${f1(cx + e * 0.5)} ${f1(y)}h.01`} fill="none" stroke={INK} strokeWidth={3} />
-        <path d={glad ? `M${f1(cx - r * 0.5)} ${f1(hy + r * 0.42)}Q${f1(cx - r * 0.1)} ${f1(hy + r * 0.95)} ${f1(cx + r * 0.2)} ${f1(hy + r * 0.4)}Z` : gasp ? `M${f1(cx - r * 0.2)} ${f1(hy + r * 0.42)}a${f1(r * 0.13)} ${f1(r * 0.2)} 0 1 0 .1 0Z` : `M${f1(cx - r * 0.4)} ${f1(hy + r * 0.55)}H${f1(cx + r * 0.12)}`} fill={glad || gasp ? INK : "none"} stroke={INK} strokeWidth={1.6} /></>
+      {seen ? <>{[["var(--skin)", 1], [NIGHT, 0.42]].map(([c, a]) => <path key={c} d={`M${f1(cx - r * 0.3)} ${f1(hy + r * 0.8)}H${f1(cx + r * 0.34)}L${f1(cx + r * 0.4)} ${f1(ny + 0.03 * H)}H${f1(cx - r * 0.42)}ZM${f1(cx - r * 0.84)} ${f1(hy - r * 0.2)}Q${f1(cx - r * 0.3)} ${f1(hy - r * 0.42)} ${f1(cx + r * 0.1)} ${f1(hy - r * 0.7)}Q${f1(cx + r * 0.4)} ${f1(hy - r * 0.3)} ${f1(cx + r * 0.84)} ${f1(hy - r * 0.2)}C${f1(cx + r * 0.8)} ${f1(hy + r * 1.3)} ${f1(cx - r * 0.8)} ${f1(hy + r * 1.3)} ${f1(cx - r * 0.84)} ${f1(hy - r * 0.2)}Z`} fill={c as string} opacity={a} />)}<path d={`M${f1(cx - e * 1.3)} ${f1(y)}h.01M${f1(cx + e * 0.5)} ${f1(y)}h.01`} fill="none" stroke={LINE} strokeWidth={3} />
+        <path d={glad ? `M${f1(cx - r * 0.5)} ${f1(hy + r * 0.42)}Q${f1(cx - r * 0.1)} ${f1(hy + r * 0.95)} ${f1(cx + r * 0.2)} ${f1(hy + r * 0.4)}Z` : gasp ? `M${f1(cx - r * 0.2)} ${f1(hy + r * 0.42)}a${f1(r * 0.13)} ${f1(r * 0.2)} 0 1 0 .1 0Z` : `M${f1(cx - r * 0.4)} ${f1(hy + r * 0.55)}H${f1(cx + r * 0.12)}`} fill={glad || gasp ? INK : "none"} stroke={LINE} strokeWidth={1.6} /></>
         : <path d={`M${f1(cx - r * 0.74)} ${f1(hy + r * 0.3)}Q${f1(cx - r * 0.92)} ${f1(hy - r * 0.7)} ${f1(cx - r * 0.2)} ${f1(hy - r * 0.96)}`} fill="none" stroke={lit} strokeWidth={3.2} />}
     </g>
   );

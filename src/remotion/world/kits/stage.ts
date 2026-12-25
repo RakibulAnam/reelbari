@@ -31,12 +31,17 @@ const LENS = /^(?:halftoneComic|lightShadow)$/;
 export const lensRide = (t: SceneTimeline, pl: Play, tr: Travel | null | undefined): tr is Travel => !!tr && LENS.test(t.template) && tr.carrier !== "feet" && tr.view !== "window" && pl.shot.cam.some((k) => k.lens);
 
 /** Somebody of this shot in a seat now: the same body, placed and posed by the machine. */
-function seated(t: SceneTimeline, pl: Play, a0: ActorNow, n: MachineNow, seat: string, clock: number, i: number, since = 9, off: readonly [number, number] = [0, 0], was: End2 | null = null, upright = false): { a: ActorNow; on: Aboard } | null {
+function seated(t: SceneTimeline, pl: Play, a0: ActorNow, n: MachineNow, seat: string, clock: number, i: number, since = 9, off: readonly [number, number] = [0, 0], was: End2 | null = null, upright = false, lies = false): { a: ActorNow; on: Aboard } | null {
   // (the drawn ride had scaled its riders to its own seats: here they are as tall as they are)
-  const r = recipeFor(t, a0.who); if (!r || a0.thingPx) return null; const b = bodyOf(r), d0 = standDepth(pl, a0), ride = !!a0.ride || a0.layer === "ride", h = (a0 as ActorNow & Placed).carried?.h ?? Math.max(0.6, Math.min(2.4, (b.H * (ride ? GROWNUP * 30 : unitPx(a0, b) * d0)) / F / METRE));
-  const q = riderOn(n, seat, h, { seed: i, talking: pl.speaker?.who === a0.who && !!pl.talking }); if (!q) return null; /* (whoever stands up in a boat stands on its floor, a shin and a thigh higher than they sit) */ if (upright && q.by === "seat") { q.at = [q.at[0], q.at[1] + 0.3 * h, q.at[2]]; q.free = { ...STANDS, pitch: 0, roll: 0, head: 0, yaw: q.yaw } as Carried; } const way = since < OUT ? was ?? { hips: hipsOf(pl, a0, b, h, off), free: null } : null, on = { who: a0.who, machine: n.m.id, seat, at: q.at };
+  if (a0.thingPx) return beside(pl, a0, n, seat, off); const r = recipeFor(t, a0.who); if (!r) return null; const b = bodyOf(r), d0 = standDepth(pl, a0), ride = !!a0.ride || a0.layer === "ride", h = (a0 as ActorNow & Placed).carried?.h ?? Math.max(0.6, Math.min(2.4, (b.H * (ride ? GROWNUP * 30 : unitPx(a0, b) * d0)) / F / METRE));
+  const q = riderOn(n, seat, h, { seed: i, talking: pl.speaker?.who === a0.who && !!pl.talking, lies, upright: upright && /^top/.test(seat) }); if (!q) return null; /* (whoever stands up in a boat stands on its floor, a shin and a thigh higher than they sit) */ if (upright && q.by === "seat" && !lies) { q.at = [q.at[0], q.at[1] + 0.3 * h, q.at[2]]; q.free = { ...STANDS, pitch: 0, roll: 0, head: 0, yaw: q.yaw } as Carried; } const way = since < OUT ? was ?? { hips: hipsOf(pl, a0, b, h, off), free: null } : null, on = { who: a0.who, machine: n.m.id, seat, at: q.at };
   const now = way && since < wayTime(way.hips, q.at) && q.by === "seat" ? between(way, { hips: q.at, free: q.free }, since / wayTime(way.hips, q.at), h, n.m.goes?.on === "water" ? "in" : null) : null;
-  return { a: set(a0, r, b, now?.hips ?? q.at, now?.free ?? q.free, now ? "change" : upright ? "feet" : q.by, q.yaw, h, off, clock, `${n.m.id}.${seat}`), on };
+  return { a: set(a0, r, b, now?.hips ?? q.at, now?.free ?? q.free, now ? "change" : lies ? "back" : upright ? "feet" : q.by, q.yaw, h, off, clock, `${n.m.id}.${seat}`), on };
+}
+/** an animal in a seat or on a roof: its feet are there, and it is as big as it is at that distance */
+function beside(pl: Play, a0: ActorNow, n: MachineNow, seat: string, off: readonly [number, number]): { a: ActorNow; on: Aboard } | null {
+  const q = riderOn(n, seat, 1); if (!q) return null; const at: P3 = [q.at[0], q.at[1] - 0.1, q.at[2]], to = toStage(fromMetres([at[0] - off[0], at[1] - off[1], at[2]])), k = standDepth(pl, a0) / to.d;
+  return { a: { ...a0, x: to.x, y: to.y, scale: a0.scale * k, thingPx: a0.thingPx! * k, layer: "floor", spot: "center", from: null, moveT: 1, walking: false, clip: undefined, carried: { at, free: null, s: { by: "seat", on: `${n.m.id}.${seat}` } } } as unknown as ActorNow, on: { who: a0.who, machine: n.m.id, seat, at } };
 }
 type End2 = { hips: P3; free: Carried | null };
 /** the middle of somebody's hips in metres as this picture shows them, carried or on the floor of the stage */
@@ -81,7 +86,7 @@ export function boarded(t: SceneTimeline, pl0: Play, p20: Phase2, sec: number, d
   // a board under somebody who glides on a wave is where their feet are (assembly.ts): they are on it, too
   const board = ms.find((n) => n.m.seats[0]?.support === "feet" && n.m.size[2] < 1 && !(block.supports ?? []).some((q) => q.who === n.m.id)); if (board) { const who = Object.keys(world.supports).find((w) => world.supports[w].s.by === "feet" && world.supports[w].s.move === "glide"); if (who) aboard.push({ who, machine: board.m.id, seat: board.m.seats[0].id, at: world.supports[who].at }); }
   const actors = pl.actors.map((a) => {
-    const s = world.supports[a.who]?.s, l = s ? (block.supports ?? []).filter((q) => q.who === a.who && q.t * dur <= sec + 1e-6).sort((p, q) => p.t - q.t) : [], own = l[l.length - 1], n = s && (s.by === "seat" || s.by === "feet") ? seatOf(ms, s, taken) : null; if (a.spot.startsWith("off")) return a;
+    const s = world.supports[a.who]?.s, l = s ? (block.supports ?? []).filter((q) => q.who === a.who && q.t * dur <= sec + 1e-6).sort((p, q) => p.t - q.t) : [], own = l[l.length - 1], n = s && /^(?:seat|feet|back)$/.test(s.by) ? seatOf(ms, s, taken) : null; if (a.spot.startsWith("off")) return a;
     // where the last support had them, one moment before this one took over
     const since = own && own.t > 0.01 ? sec - own.t * dur : 9, prev = () => { const w = since < STAYS && before ? (before(Math.max(0, own.t * dur - 0.05)) as Machined) : null, o = w?.actors.find((q) => q.who === a.who); if (!w || !o) return null; const c = (o as ActorNow & Placed).carried, r = recipeFor(t, a.who); return r ? { a: o, aboard: w.aboard?.find((q) => q.who === a.who), end: { hips: hipsOf(w, o, bodyOf(r), c?.h ?? (bodyOf(r).H * unitPx(o, bodyOf(r)) * standDepth(w, o)) / F / METRE, off), free: c?.free ?? null } } : null; };
     if (!n) {
@@ -91,7 +96,7 @@ export function boarded(t: SceneTimeline, pl0: Play, p20: Phase2, sec: number, d
       const b = bodyOf(r), h0 = (p.a as ActorNow & Placed).carried!.h, h1 = (b.H * unitPx(g, b) * standDepth(there, g)) / F / METRE, to = hipsOf(there, g, b, h1, off), long = wayTime(p.end.hips, to), h = h0 + (h1 - h0) * smooth(0.1, 1, since / long); /* (as tall at the end as they stand there) */ if (Math.hypot(to[0] - p.end.hips[0], to[1] - p.end.hips[1]) < 0.25) return a; if (since >= long) return { ...g, pose: a.pose, face: a.face, life: a.life, at: a.at, act: a.act, held: a.held, mood: a.mood };
       const from = ms.find((q) => q.m.id === p.aboard!.machine), now = between(p.end, { hips: to, free: { ...STANDS, pitch: 0, roll: 0, head: 0, yaw: g.face * 45 } as Carried }, since / long, h, from?.m.goes?.on === "water" ? "out" : null); return set(a, r, b, now.hips, now.free, "change", now.free.yaw, h, off, clock);
     }
-    const q = seated(t, pl, a, n.n, n.seat, clock, i++, since, off, since < OUT ? prev()?.end ?? null : null, s!.by === "feet" && n.n.m.goes?.on === "water"); if (!q) return a; taken.push(`${q.on.machine}.${q.on.seat}`); aboard.push(q.on); return q.a;
+    const q = seated(t, pl, a, n.n, n.seat, clock, i++, since, off, since < OUT ? prev()?.end ?? null : null, s!.by === "feet" && (n.n.m.goes?.on === "water" || /^top/.test(n.seat)), s!.by === "back"); if (!q) return a; taken.push(`${q.on.machine}.${q.on.seat}`); aboard.push(q.on); return q.a;
   });
   return { pl: again({ ...pl, actors, machines: ms, aboard, off } as Machined), p2: p20 };
 }

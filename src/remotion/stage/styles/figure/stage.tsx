@@ -3,6 +3,7 @@ import type { SceneTimeline, Thing } from "../../../schema";
 import { bodyOf, unitPx, type SeenActor } from "./late";
 import { FLOOR, BASE } from "../../catalog";
 import type { ActorNow, Play } from "../../play";
+import type { Placing } from "../../../recipe/act";
 import { heldItem, type ActorDraw, type Held } from "../../rig";
 import { GARMENT, wornPlace } from "../../worn";
 import type { FigNow } from "../figure";
@@ -74,16 +75,18 @@ export function figNow(t: SceneTimeline, pl: Play, a0: ActorNow, d: ActorDraw, o
   const touch = pl.touch?.[a.who] ?? (taken ? { ...taken[1], target: `${taken[0]}.hand`, part: undefined } : undefined), reach: FigNow["reach"] = [];
   const mic = /\bmic\b|microphone|মাইক/i.test(`${word} ${t.things?.find((x) => x.id === word)?.what ?? ""}`), hug = o.bound < 0.5 ? hugsIn(pl.touch, pl.actors).get(a.who) : undefined, dear = hug && pl.actors.find((q) => q.who === hug.with), far1 = !hug && o.bound < 0.5 && farHand(t, a, pl.shot.steps);
   // (the near arm hangs: the stage's own rig had sent that one)
-  const over = !far1 && o.bound < 0.5 && upHigh(a0, touch) && body.form === "upright" && body.limbs.filter((l) => l.use === "arm").length > 1;
+  const over = !far1 && !a0.held && o.bound < 0.5 && upHigh(a0, touch) && body.form === "upright" && body.limbs.filter((l) => l.use === "arm").length > 1;
   if (far1 || over) a.pose = { ...a.pose, armN: [14, 22] };
   if (hug && dear?.at) {
     // both hands lie on the other one's back, as high as their own chest and never above the other's shoulders; what they held is out of the way
     const y = Math.min(dear.y + dear.at.belly.y, Math.max(dear.y + dear.at.chest.y + dear.at.r * 0.25, a.y + (a0.at?.chest.y ?? -0.6 * H) + dear.at.r * 0.3)), tips = (body.limbs.find((l) => l.use === "arm")?.end ?? 0.04) * 1.9 * px, x = dear.x + a.face * Math.min(dear.at.half * 0.3, dear.at.half * 0.85 - tips); if (hug.k > 0.4) held = null;
     reach.push({ by: 0, at: { x, y }, k: hug.k, long: 1.5, hug: true }, { by: 1, at: { x, y: Math.min(y + Math.max(dear.at.r * 0.5, 0.09 * H), dear.y + dear.at.belly.y + 0.06 * H) }, k: hug.k, long: 1.5, hug: true });
-  } else if (touch && (touch.k ?? 0) > 0.02 && touch.part !== "foot" && !a.ride && !(a.thingPx && body.form !== "upright") && (!pl.shot.travel || pl.shot.travel.told)) {
+  } else if (touch?.part === "mouth" && a.thingPx && body.form !== "upright") reach.push({ by: 0, at: touch.at, k: touch.k ?? 1 });
+  else if (touch && !(a0 as ActorNow & Placing).touches?.some((q) => q.deed) && (touch.k ?? 0) > 0.02 && touch.part !== "foot" && !a.ride && !(a.thingPx && body.form !== "upright") && (!pl.shot.travel || pl.shot.travel.told)) {
     let half: { x: number; y: number } | null = null; const [id, part0] = (touch.target ?? "").split("."), /* (two who reach for each other at the same time meet, whatever part was named) */ part = part0 === "hip" && pl.touch?.[id]?.target?.startsWith(`${a.who}.`) && (pl.touch[id].k ?? 0) > 0.02 ? "hand" : part0, who = id === "self" ? a0 : pl.actors.find((q) => q.who === id), side = who && part === "hand" && who.at && who !== a0 && Math.abs(who.x + who.at.handF.x - a.x) < Math.abs(who.x + who.at.hand.x - a.x) ? "handF" : part, p = who && side ? (half = who !== a0 && a0.at ? meets(a0, who, part) : null) ?? (part === "hand" && who !== a0 ? workingHand(t, pl, who) : null) ?? partAt(who, side) : null;
     // on another one's cheek the hand lies along the jaw, from their front: the eyes and the mouth stay free
     if (p && who && who !== a0 && /^(?:cheek|ear|face|earN)$/.test(part ?? "") && who.at && (a.x - who.x) * who.face > 0) { p.x = who.x + who.at.head.x + who.face * who.at.r * (held ? 1.58 : 1.22); p.y = who.y + who.at.head.y + who.at.r * (part !== "ear" ? (held ? 1.25 : 1.1) : held ? 1.2 : 1.02); }
+    if (p && who && who !== a0 && /^(?:hair|head)$/.test(part ?? "") && who.at) { p.x = who.x + who.at.head.x + Math.sign(a.x - who.x || 1) * who.at.r * 0.8; p.y = who.y + who.at.head.y - who.at.r * 0.35; }
     // (a phone somebody holds to their ear, which they now take themselves: their hand goes to it, not to the bare ear)
     const lent = !held && a0.at && ((who === a0 && part === "ear") || (who && /^(?:hand|front)$/.test(part0 ?? ""))) ? pl.actors.find((q) => q !== a0 && (who === a0 || q === who) && q.held && pl.touch?.[q.who]?.target === `${a0.who}.ear` && (pl.touch[q.who].k ?? 0) > 0.5) : undefined; if (p && lent && a0.at) { half = null; p.x = a0.x + a0.at.head.x + Math.sign(lent.x - a0.x) * a0.at.r * 1.66; p.y = a0.y + a0.at.head.y + a0.at.r * 1.2; }
     // nobody dives after a point their arm is too short for: the hand goes that way, as far as it gets with a small lean

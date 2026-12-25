@@ -1,9 +1,10 @@
 import type { SceneTimeline } from "../../../remotion/schema";
-import type { CamKey, Shot } from "../../../remotion/stage/types";
+import type { CamKey, Shot, Staging } from "../../../remotion/stage/types";
 import { DIRECTORS } from "../../looks/direction";
 import type { Moment, Proposal } from "../../looks/direction/types";
 import { cutTimes } from "./clock";
-import { isLocked, secondsOf } from "./facts";
+import { mendReel } from "./edges";
+import { factsOf, isLocked, secondsOf } from "./facts";
 import { clockOf } from "./plan";
 import { why } from "./safe";
 import { warp } from "../../story/stage/cues";
@@ -70,7 +71,10 @@ function retimed(t: SceneTimeline): SceneTimeline {
     let mine = sh.own?.[t.template]; if (own) try { const v = own.plan({ ...context, moments: toldNow({ told, cam }), chosen: cam.filter((k) => !k.lens?.skip) }); if (v !== undefined) mine = v; } catch { /* as it was */ }
     return { ...sh, cam, ...(mine !== undefined ? { own: { ...sh.own, [t.template]: mine } } : {}) };
   });
-  return { ...t, staging: { ...st, shots } };
+  // the pictures begin elsewhere now, and whoever moves stands elsewhere then: their edges are looked at again
+  const now = shots.map((s) => ({ ...s })), out = { ...t, staging: { ...st, shots: now } }, facts = factsOf(out, out.staging as Staging);
+  mendReel(out, out.staging as Staging, facts, now, (f, a, z) => [...(f.shot.steps ?? []).filter((q) => q.t < z && q.t + q.d > a).flatMap((q) => [q.who, q.target?.split(".")[0] ?? ""]), ...(f.shot.actions ?? []).filter((q) => q.t >= a - 0.02 && q.t < z).map((q) => q.who ?? "")]);
+  return out;
 }
 /** seconds a picture stands at the least */
 const SHORTEST = 0.45;

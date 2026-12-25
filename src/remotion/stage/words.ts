@@ -6,12 +6,13 @@ import { H, W } from "./catalog";
 import { captionOverlay, stampOn } from "./phase5";
 import type { ActorNow } from "./play";
 import type { Quality } from "./quality";
-import { bubbleSpot, emoteSpot, headRect, overlapArea, rectArea, type BubbleSpot, type FaceBox, type Rect } from "./screenfit";
+import { bubbleSpot, emoteSpot, headRect, overlapArea, rectArea, tailOver, type BubbleSpot, type FaceBox, type Rect } from "./screenfit";
 import { shotFrame, type ShotFrame } from "./shotframe";
 import { artStyle } from "./styles/registry";
 import { lensKit } from "./styles/figure/late";
 import type { Shot } from "./types";
 import { bubbleFade } from "./vfx";
+import { behindLeads, gamesOf } from "../sports/late";
 
 /**
  * WHERE THE WORDS STAND. For as long as the camera holds, everything that must be seen is looked up beforehand in a few frames:
@@ -68,6 +69,8 @@ function seenAt(t: SceneTimeline, scene: Scene, i: number, f: number, dur: numbe
     const [xa, za, xb, zb] = m.area, rise = m.shape === "tiers" ? 1.7 : 0, l = [xa, xb].flatMap((x) => [at(x, 1.72 + rise, Math.min(za, zb)), at(x, 1.3 + (rise ? 0.45 : 0), Math.max(za, zb))]).filter((s) => s.z > 0.6).map((s) => anywhere(s)).filter((s): s is Pt & { k: number } => !!s); if (l.length < 2) continue;
     spare.push({ x0: Math.min(...l.map((s) => s.x)), x1: Math.max(...l.map((s) => s.x)), y0: Math.min(...l.map((s) => s.y)), y1: Math.max(...l.map((s) => s.y)) });
   }
+  // on a page that keeps what has been, the people of its small pictures are more than a face: words go beside them if they can
+  for (const x of page?.faces ?? []) if (!was.has(x.who)) spare.push({ x0: x.x - x.r * 1.7, x1: x.x + x.r * 1.7, y0: x.y - x.r * 1.6, y1: x.y + x.r * 4 });
   const who = q.pl.speaker?.who, me = who ? faces.find((x) => x.who === who && x.x > x.r * 0.2 && x.x < W - x.r * 0.2 && x.y > 0 && x.y < H) : undefined;
   for (const a of q.pl.actors) if (a.emote) { const face = faces.find((x) => x.who === a.who); if (face) spare.push(emoteSpot(face, a.face, faces).box); }
   return { f, faces: faces.filter((x) => x.r > 6 && x.x > -x.r && x.x < W + x.r && x.y > -x.r && x.y < H + x.r), ...(me ? { me } : {}), keep, spare, bodies, speaker: q.pl.speaker ?? null, board: q.board };
@@ -88,21 +91,25 @@ function holdsOf(t: SceneTimeline, i: number, dur: number, from: number, level: 
     const a = cuts[n], b = cuts[n + 1] - 1; if (b < a) continue; const mine = phrases.map((p) => ({ p, a: Math.max(a, Math.round(p.from * fps)), b: Math.min(b, Math.round(p.to * fps) - 1) })).filter((x) => x.b >= x.a), hold: Hold = { f0: a, f1: b, bubble: null, said: line, talk: false, captions: [] }; out.push(hold); if (!line || !mine.length) continue;
     // a few looks for each phrase: its first moment, its last and between
     const frames = new Set<number>(); for (const x of mine) { const k = Math.max(1, Math.min(4, Math.ceil((x.b - x.a) / 14))); for (let j = 0; j <= k; j++) frames.add(Math.round(x.a + ((x.b - x.a) * j) / k)); }
-    const looks = [...frames].sort((x, y) => x - y).flatMap((f): Seen[] => { try { return [seenAt(t, scene, i, f, dur, from, style, level)]; } catch { return []; } }); if (!looks.length) continue;
+    const seen = (f: number): Seen[] => [seenAt(t, scene, i, f, dur, from, style, level)], first = [...frames].sort((x, y) => x - y).flatMap(seen);
+    // somebody who jumps or is thrown is elsewhere between two looks: there it is looked at more closely, and only there
+    const looks = first.flatMap((s, k) => [s, ...(first[k + 1] ? between(s, first[k + 1], seen) : [])]); if (!looks.length) continue;
     const talks = looks.filter((s) => s.speaker && !s.board), mes = talks.filter((s) => s.me);
     if (talks.length && mes.length >= talks.length * 0.5) {
       // whoever speaks, where they are most of the time; everything else wherever it is meanwhile
       const mid = (g: (s: Seen) => number) => { const l = mes.map(g).sort((x, y) => x - y); return l[l.length >> 1]; }, me: FaceBox = { who: mes[0].speaker!.who, x: mid((s) => s.me!.x), y: mid((s) => s.me!.y), r: mid((s) => s.me!.r) }, said = style.sheet ? longest(style, line) : line;
       const best = bubbleSpot(said, { who: me.who, x: me.x, face: mes[0].speaker!.face }, [me, ...looks.flatMap((s) => s.faces)], top, looks.flatMap((s) => [...s.keep, ...s.keep, ...s.spare.map((r) => thin(r))]));
-      if (best.me) { hold.bubble = best; hold.talk = true; last = null; continue; }
+      // (no free place for the box or its tail: then the line is told by the caption, which is not bound to a mouth)
+      const over = looks.some((s) => s.faces.some((q) => overlapArea(best.box, headRect(q)) > 0.025 * rectArea(headRect(q)) || (!!s.me && q.who !== me.who && tailOver(best.box, s.me, best.down, q))) || s.keep.some((q) => overlapArea(best.box, core(q)) > 0.25 * rectArea(core(q))));
+      if (best.me && !over) { hold.bubble = best; hold.talk = true; last = null; continue; }
     }
     const each = mine.map((x) => ({ x, l: looks.filter((s) => s.f >= x.a && s.f <= x.b), fits: new Map<string, CaptionFit>() })).filter((x) => x.l.length);
     // the words' usual home: in the empty picture right over the tallest head; low when an explainer's board has the top
     const crown = Math.min(H, ...looks.flatMap((s) => s.faces.map((q) => headRect(q).y0))), low = looks.some((s) => s.board);
     const cost = (e: (typeof each)[number], y: number, align: Caption["align"]): number => {
-      const c = captionAt(e, y, align, box), r = rectOf(c); if (r.y1 > WORDS_END + 1) return 1e6; let bad = 0;
-      for (const s of e.l) { let v = 0; for (const q of s.faces) { const h = headRect(q), o = overlapArea(r, h); if (o > 0) v += 60 + (o / rectArea(h)) * 300; } for (const q of s.keep) { const o = overlapArea(r, q) / Math.max(1, rectArea(q)); if (o > 0.02) v += 34 + o * 160; } for (const q of s.spare) v += (overlapArea(r, q) / rectArea(r)) * 9; for (const q of s.bodies) v += (overlapArea(r, q) / rectArea(r)) * 7; bad += v; }
-      const home = low ? 1300 : crown - (r.y1 - r.y0) - 46; return bad / e.l.length * 1 + Math.max(...[0, bad ? 8 : 0]) + (Math.abs(y - Math.max(top, Math.min(1380, home))) / H) * 9 + (align === "center" ? 0 : 5) + Math.max(0, 62 - c.size) * 0.5 + (c.lines > 2 ? 3 : 0) + (last && (last.align !== align || Math.abs(last.y - y) > 1) ? 1.6 : 0);
+      const c = captionAt(e, y, align, box), r = rectOf(c); if (r.y1 > WORDS_END + 1) return 1e6; let bad = 0, worst = 0;
+      for (const s of e.l) { let v = 0, on = 0; for (const q of s.faces) { const h = headRect(q), o = overlapArea(r, h); if (o > 0) on += 60 + (o / rectArea(h)) * 300; } worst = Math.max(worst, on); for (const q of s.keep) { const o = overlapArea(r, q) / Math.max(1, rectArea(q)); if (o > 0.02) v += 34 + o * 160; } for (const q of s.spare) v += (overlapArea(r, q) / rectArea(r)) * 9; for (const q of s.bodies) v += (overlapArea(r, q) / rectArea(r)) * 7; bad += v; }
+      const home = low ? 1300 : crown - (r.y1 - r.y0) - 46; return worst + bad / e.l.length + (bad || worst ? 8 : 0) + (Math.abs(y - Math.max(top, Math.min(1380, home))) / H) * 9 + (align === "center" ? 0 : 5) + Math.max(0, 62 - c.size) * 0.5 + (c.lines > 2 ? 3 : 0) + (last && (last.align !== align || Math.abs(last.y - y) > 1) ? 1.6 : 0);
     };
     const places = (["center", "left", "right"] as const).flatMap((align) => Array.from({ length: Math.floor((1470 - top) / 45) + 1 }, (_, k) => ({ y: top + k * 45, align }))), table = places.map((p) => each.map((e) => cost(e, p.y, p.align))), sum = table.map((l) => l.reduce((x, y) => x + y, 0)), one = sum.indexOf(Math.min(...sum));
     each.forEach((e, k) => {
@@ -113,8 +120,15 @@ function holdsOf(t: SceneTimeline, i: number, dur: number, from: number, level: 
   }
   if (m.size > 40) m.delete(m.keys().next().value!); m.set(key, out); return out;
 }
+/** the looks between two looks, where a head (or a hand at work) went further than its own size or came or went; no nearer together than four frames */
+function between(a: Seen, b: Seen, seen: (f: number) => Seen[]): Seen[] {
+  if (b.f - a.f <= 4) return []; const moved = a.faces.length !== b.faces.length || a.faces.some((q) => { const n = b.faces.find((x) => x.who === q.who); return !n || Math.hypot(n.x - q.x, n.y - q.y) > q.r * 0.6; }) || a.keep.length !== b.keep.length || a.keep.some((q, k) => Math.hypot(q.x0 + q.x1 - b.keep[k].x0 - b.keep[k].x1, q.y0 + q.y1 - b.keep[k].y0 - b.keep[k].y1) > (q.x1 - q.x0) * 1.2); if (!moved && b.f - a.f <= 6) return [];
+  const m = seen(Math.round((a.f + b.f) / 2))[0]; return m ? [...between(a, m, seen), m, ...between(m, b, seen)] : [];
+}
 /** the longest sheet of a line that a style gives in parts: the box is made for it */
 const longest = (style: Style, line: string): string => { let l = ""; for (let k = 0; k <= 12; k++) { const q = style.sheet!(line, k / 12); if (q.length > l.length) l = q; } return l || line; };
+/** the middle of something: the hand itself, without the air round it */
+const core = (r: Rect): Rect => { const w = (r.x1 - r.x0) * 0.12, h = (r.y1 - r.y0) * 0.1; return { x0: r.x0 + w, x1: r.x1 - w, y0: r.y0 + h, y1: r.y1 - h }; };
 /** something that may be covered if need be counts by a part of itself */
 const thin = (r: Rect): Rect => { const h = (r.y1 - r.y0) * 0.12, y = (r.y0 + r.y1) / 2; return { ...r, y0: y - h / 2, y1: y + h / 2 }; };
 function captionAt(e: { x: { p: { text: string; from: number; to: number } }; fits: Map<string, CaptionFit> }, y: number, align: Caption["align"], box: boolean): Caption {
@@ -131,8 +145,30 @@ export function wordsAt(t: SceneTimeline, i: number, frame: number, dur: number,
   if ((shot?.type && !(shot as { show?: unknown }).show) || captionOverlay(shot)) return none;
   const sec = frame / (t.fps || 30); return { bubble: null, caption: h.captions.findLast((q) => q.from <= sec + 1e-6 && sec < q.to) ?? null };
 }
+/** the colour of the air before a crowd, where the style's own card does not pale it already */
+const AIR: Record<string, readonly [string, number]> = { clay: ["#b9a994", 0.45], retro3d: ["#7f8ba3", 0.42], rubberHose: ["#b7a88c", 0.35] };
+/**
+ * A crowd behind somebody: who of it stands so that his head grows out of theirs, for as long as the camera holds. They are left out for
+ * the whole hold, so nobody comes or goes while one looks. Nothing for a shot without a crowd or without leads.
+ */
+export function clearCrowd(t: SceneTimeline, i: number, dur: number, from: number): void {
+  const shot = t.staging?.shots[i] as Shot | undefined, w = shot && (shot as { world?: { formations?: unknown[] } }).world?.formations?.length ? lensKit().worldOf(shot) : undefined; if (!w || behindLeads.has(w)) return;
+  const games = gamesOf(w), scene = t.scenes[i], fps = t.fps || 30, style = artStyle(t.template), cuts = cutsOf(shot, dur), sets = new Map<number, ReadonlySet<string>>(), kit = lensKit(); if (!games) return;
+  const outOf = (n: number): ReadonlySet<string> => {
+    let had = sets.get(n); if (had) return had; const a = cuts[n], b = cuts[n + 1] - 1, hits = new Set<string>();
+    for (const u of [0.04, 0.27, 0.5, 0.73, 0.96]) {
+      const f = Math.max(a, Math.min(b, Math.round(a + (b - a) * u))), raw = shotFrame(t, scene, i, f, dur, from, style.head), faces = flatOf(raw).faces.filter((q) => q.r > 8 && q.x > -q.r && q.x < W + q.r); if (!faces.length) continue;
+      const off = (raw.pl as Worldly).off, cam = raw.lens ? raw.lens.cam : raw.cam, flat = !!w.arena && cam.kind !== "lens", now = (raw.pl as Worldly).world ?? kit.worldAt(w, { sec: f / fps, dur: dur / fps, seed: raw.pl.seed });
+      const many = games.manyAt(w, { sec: f / fps, dur: dur / fps, seed: raw.pl.seed, q: { crowd: { real: 14, cards: 40 } }, backdrop: raw.pl.plan.backdrop, cast: Object.values(now.supports).map((q) => q.at), plain: true });
+      many?.formations.forEach((q, k) => { const area = w.formations![k].area, size = games.sizeAt(Math.max(area[1], area[3])); for (const m of q.now.members) { const p0 = fromMetres([m.at[0], (m.at[1] + 1.55) * size, m.at[2]]), p = flat ? onPage(p0) : p0, s = kit.project(cam, off ? [p[0] - off[0] * METRE, p[1] - off[1] * METRE, p[2]] : p), r = s.k * METRE * 0.15 * size; if (s.z < 0.6) continue; if (faces.some((h) => Math.hypot((s.x - h.x) / 1.1, (s.y - h.y + h.r * 0.15) / 1.3) < h.r * 1.08 + r)) hits.add(`${q.id}.${m.i}`); } });
+    }
+    sets.set(n, (had = hits)); return had;
+  };
+  const people = Object.values(shot!.actors ?? {}).some((l) => l.some((k) => k.at && !/^off/.test(k.at))); if (!people) return;
+  behindLeads.set(w, { out: (sec) => outOf(Math.max(0, cuts.findLastIndex((c, n) => n < cuts.length - 1 && c <= Math.round(sec * fps)))), ...(AIR[t.template] ? { air: AIR[t.template] } : {}) });
+}
 /** (measure) the boxes of the words of one frame, with the picture they lie on */
 export function wordBoxes(t: SceneTimeline, i: number, frame: number, dur: number, from: number, level: Quality) {
-  const style = artStyle(t.template), scene = t.scenes[i], look = (f: number) => flatOf(shotFrame(t, scene, i, f, dur, from, style.head)), sfs = shotFrame(t, scene, i, frame, dur, from, style.head), sf0 = flatOf(sfs), w = wordsAt(t, i, frame, dur, from, level), page = pageAt(style, sf0, dur, t.fps || 30, ownOf(t, style, sfs.pl.shot), level, look);
-  return { bubble: w.bubble?.box ?? null, cap: w.caption && !style.mute?.() ? { ...rectOf(w.caption), from: w.caption.from, to: w.caption.to, size: w.caption.size } : null, sf0, page, sfs };
+  clearCrowd(t, i, dur, from); const style = artStyle(t.template), scene = t.scenes[i], look = (f: number) => flatOf(shotFrame(t, scene, i, f, dur, from, style.head)), sfs = shotFrame(t, scene, i, frame, dur, from, style.head), sf0 = flatOf(sfs), w = wordsAt(t, i, frame, dur, from, level), page = pageAt(style, sf0, dur, t.fps || 30, ownOf(t, style, sfs.pl.shot), level, look);
+  return { bubble: w.bubble?.box ?? null, down: w.bubble?.down ?? true, cap: w.caption && !style.mute?.() ? { ...rectOf(w.caption), from: w.caption.from, to: w.caption.to, size: w.caption.size } : null, sf0, page, sfs };
 }

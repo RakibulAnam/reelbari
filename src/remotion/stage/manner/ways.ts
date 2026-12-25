@@ -40,6 +40,11 @@ function way(m: Manner, ant: number, b: { wind: number; go: number; over: number
   return u < 1 ? mix(from, 1, smooth(u)) : 1 + b.over * Math.sin(Math.PI * clamp(after / Math.max(1, b.settle * 1.6)));
 }
 
+/** where the hands are in the bodies of a feeling, unless a style says otherwise */
+const HANDS: Signs["big"] = {
+  ashamed: { on: { n: "belly", f: "belly" } }, relieved: { on: { n: "heart" } }, tender: { on: { n: "heart", f: "heart" } }, giggle: { on: { n: "chest", f: "chest" } }, disgusted: { on: { n: "mouth" }, F: [0.24, 0.04, 0.95] },
+  rage: { N: [0.66, -0.55, -0.25], F: [0.5, -0.4, 0.6] }, terror: { N: [0.62, 0.42, 0.3], F: [0.42, 0.5, 0.72] },
+};
 const plain = ({ N, F, ...b }: NonNullable<Signs["big"]["slip"]>): Partial<Pose> => b;
 /** a pose of the directions in this style's own shape: only somebody who stands (or falls) takes it on */
 const owns = new WeakMap<object, Record<string, Pose>>();
@@ -160,7 +165,7 @@ export function waysOf(a: ActorNow, pl: Play, o: PerformIn, N: Nature): Ways {
     const d = (x: number, y: number) => (x - y) * busy, two = (q: [number, number], x: [number, number], y: [number, number]): [number, number] => [q[0] + d(x[0], y[0]), q[1] + d(x[1], y[1])];
     pose = { ...base, lean: base.lean + d(mine.lean, theirs.lean) + (NP.lean - rest.lean) * more * busy, head: base.head + d(mine.head, theirs.head) + (NP.head - rest.head) * more * busy, armN: two(base.armN, mine.armN, theirs.armN), armF: two(base.armF, mine.armF, theirs.armF), legN: two(base.legN, mine.legN, theirs.legN), legF: two(base.legF, mine.legF, theirs.legF), hip: base.hip + d(mine.hip, theirs.hip) };
   }
-  const shape = S.big[(a.act?.name ?? "") as "laugh"]; let hands: Ways["hands"] = !seated && shape && (shape.N || shape.F || shape.on) && !a.walking ? { N: shape.N, F: shape.F, on: shape.on, k: clamp(e, 0, 1.06) * (1 - (gone(0) ?? 0)) * (1 - clamp(2 * (pl.act.pose[a.who]?.w ?? 0))) } : undefined;
+  const own = (a.act?.name ?? "") as "laugh", shape = S.big[own] ?? HANDS[own]; let hands: Ways["hands"] = !seated && shape && (shape.N || shape.F || shape.on) && !a.walking ? { N: shape.N, F: shape.F, on: shape.on, k: clamp(e, 0, 1.06) * (1 - (gone(0) ?? 0)) * (1 - clamp(2 * (pl.act.pose[a.who]?.w ?? 0))) } : undefined;
   // ── a fall: held before it, down in this style's time (on the floor on the frame the blow is heard), and lying as this style lies ──
   let pz: { name: string; w: number } | undefined; const falls = pl.shot.actions?.find((x) => x.kind === "fall" && (x.to ?? x.who) === a.who);
   if (falls && !a.walking && !a.lift && !a.ride) {

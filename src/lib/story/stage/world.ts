@@ -3,12 +3,13 @@ import type { Force, WorldBlock } from "../../../remotion/world/types";
 import { depthIn } from "../rules";
 import type { Rec, Told } from "../types";
 import { pieceId } from "../../studio/brief";
-import { adrift, freeOf, isOther, mountFor, underfoot, type Mount } from "../../studio/mount";
+import { before } from "../play";
+import { adrift, deepDown, freeOf, isOther, mountFor, underfoot, type Mount } from "../../studio/mount";
 import { VEHICLE } from "../repair";
 import { crowdOf, glad } from "./crowd";
 import type { Scene } from "./scene";
 import { HIGH, WATERY, words } from "./spots";
-import { lowHere } from "./supports";
+import { isCart, lowHere, onCart } from "./supports";
 
 /** Water, high ground and vehicles of a place, from the record (STORY 5.5). */
 export type Terrain = {
@@ -30,10 +31,12 @@ export type Terrain = {
   /** the place is on something that carries it: that is the floor, at height 0 (studio/mount.ts) */
   mount?: Mount;
   /** nothing holds them down here: they hang and drift */
-  adrift?: "open" | "cabin";
+  adrift?: "open" | "cabin" | "deep";
 };
 /** a vehicle in the words the machine builder reads (remotion/world/kits). An open boat is asked for as a craft: its "boat" has a roof that hides who sits in it */
-export const machineWords = (id: string): string => (/boat|canoe|raft|dinghy/.test(id) ? "orange floating water craft" : /scoot|moped/.test(id) ? "red scooter" : /motor/.test(id) ? "motorbike" : /cycle|bike/.test(id) ? "bicycle" : id.replace(/-/g, " "));
+/** a place on it for everybody who is on it in this story, the same machine all through */
+const seatsFor = (S: Scene, car: string): string => { const n = S.o.rec.cast.reduce((k, c) => k + (S.told.is[c.id]?.some((q) => q.v.of === car && /^(?:on|in|undefined)$/.test(`${q.v.rel}`)) ? S.who(c.id).length : 0), 0); return n > 1 ? ` for ${Math.min(4, n)}` : ""; };
+export const machineWords = (id: string): string => (/boat|canoe|raft|dinghy/.test(id) ? "orange floating water craft" : /scoot|moped/.test(id) ? "red scooter" : /tuk-?tuk/.test(id) ? "cng" : /motor/.test(id) ? "motorbike" : /cycle|bike/.test(id) ? "bicycle" : id.replace(/-/g, " "));
 export const isBoat = (id: string) => /boat|canoe|raft|dinghy|ship|ferry/.test(id);
 /** floor heights: a story on roofs only needs the gap to be seen, a flooded one needs air between the water and the eaves */
 const ROOF = 2.3, EAVE = 1.7;
@@ -45,14 +48,19 @@ const PARTS: Record<string, [number, number]> = { ankle: [0.1, 0.08], knee: [0.4
 const deepAt = (S: Scene, part: string): number => PARTS[part][/^(?:clay|rubberHose|notebookDoodle|nakshiKantha)$/.test(S.t.template) ? 1 : 0];
 /** what the script says while the story is in this place */
 export const saidIn = (rec: Rec, place: string): string => { let at = rec.beats[0]?.place ?? ""; const of = new Map(rec.beats.map((b) => [b.s, b.place])); return rec.sentences.filter((s) => (at = of.get(s.n) ?? at) === place).map((s) => `${s.text} ${s.seen ?? ""}`).join(" "); };
+/** what drives or sails, a tuk-tuk too */
+const RIDE = new RegExp(`${VEHICLE.source}|tuk ?tuk`);
 export function terrainOf(told: Told, p: { id: string; what: string; in: boolean; has: readonly string[] }, said = ""): Terrain {
   const place = p.id, has = p.has, mount = mountFor(told, p), /* (over the rail of a deck there is a drop: that is drawn as an edge) */ over = mount?.part === "deck" && Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && v.pose === "hang" && HIGH.test(v.of ?? ""))); if (mount && !over) return { mount: mount.over === "water" && [...has, p.what].some((h) => isOther(h, mount)) ? { ...mount, what: `${mount.what} +ship` } : mount, vehicles: [] };
-  const free = adrift(`${p.id}, ${p.what}`, p.in); if (free) return { adrift: free, vehicles: [] };
+  const free = !p.in && deepDown(`${p.id}, ${p.what}`) ? "deep" as const : adrift(`${p.id}, ${p.what}`, p.in); if (free) return { adrift: free, vehicles: [] };
   const used = new Set<string>(), sea0 = told.world.some((w) => w.v.what === "flood" && w.v.place === place), ofs = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === place && s.v.of).map((s) => s.v)), near = new Set([...ofs.map((v) => v.of!), ...told.deeds.map((d) => d.to ?? ""), ...told.deeds.map((d) => d.with ?? "")]);
-  for (const id of [...has, ...ofs.map((v) => v.of!)]) if (VEHICLE.test(id.replace(/-/g, " ")) && near.has(id)) used.add(id);
+  for (const d of told.deeds) if (!(d.who in told.is) && !has.includes(d.who) && RIDE.test(d.who.replace(/-/g, " ")) && !ofs.some((v) => v.of === d.who) && Object.values(told.is).some((l) => l.some((s) => /* (where its sentence ends: who still stands in the last place does not bring it there) */ s.v.place === place && !before({ s: d.at.s, k: 1 }, s.a) && !before(s.b, { s: d.at.s, k: 1 })))) used.add(d.who);
+  for (const d of told.deeds) near.add(d.who); for (const id of [...has, ...ofs.map((v) => v.of!)]) if (RIDE.test(id.replace(/-/g, " ")) && near.has(id) && /* (its load is a piece, and the cart with it) */ !(isCart(id) && has.some((h) => onCart(told, has, h)))) used.add(id);
+  /* (a launch field, a bus stop is a place) */ for (const id of used) if (/-(?:field|pad|site|stop|stand|station|yard|park|track|road|lane)$/.test(id)) used.delete(id);
   const vehicles = [...used], sea = (sea0 || WATERY.test(place) || has.some((h) => WATERY.test(h))) && vehicles.some(isBoat), highs = [...new Set([...(HIGH.test(place) ? [place] : []), ...ofs.filter((v) => HIGH.test(v.of!) && !lowHere(told, place, v.of!) && (v.rel === "on" || v.pose === "hang" || v.pose === "fly")).map((v) => v.of!)])], hangs = ofs.some((v) => v.pose === "hang" && HIGH.test(v.of!)), leaps = ofs.some((v) => v.pose === "fly") && told.deeds.some((d) => d.do === "jump"), far = highs.find((id) => /next|other|second|far|opposite/.test(id));
   const high = !highs.length || (!far && HIGH.test(place) && !hangs && !leaps && !sea) ? undefined : far || leaps && !sea ? { h: ROOF, ids: highs, ...(far ? { far } : {}), left: [-9, -0.42] as [number, number], right: [0.36, 9] as [number, number] } : { h: sea ? EAVE : ROOF, ids: highs, right: [0.42, 9] as [number, number] };
   const wade = !sea && !high && Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && inWater(v)));
+  if (wade && !sea0 && WATERY.test(`${words(place)} ${p.what}`) && Object.values(told.is).every((l) => l.every(({ v }) => v.place !== place || v.pose === "gone" || v.pose === "fly" || /^(?:swim|float)$/.test(v.pose)))) return { sea: true, vehicles };
   // (with somebody on the bank the water lies behind them; else it is where they all stand)
   const deep = sea || high ? undefined : depthIn(`${p.what}. ${said}`) ?? (/\b(?:flooded|water-?logged|submerged)\b/.test(p.what) ? "knee" : undefined), ashore = Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && /\b(?:banks?|shore|beach|boat|bridge|jetty|pier|roof)\b/.test(words(v.of ?? "")) && v.pose !== "gone"));
   if (deep && !ashore && !sea0) return { deep, vehicles };
@@ -141,7 +149,7 @@ export function worldOf(S: Scene): WorldBlock | undefined {
   if (parts.length) w.medium = { base: base.medium?.base ?? { kind: "air", g: 9.8, vt: 50, tempo: 1, see: 200 }, parts };
   const bulk = bulkOf(S); if (bulk) { const gone = S.told.world.filter((x) => x.v.what === "burst" && x.v.place === S.place && S.at(x.a) < S.sec)[0], s = gone ? S.at(gone.a) : 0; more({ id: bulk[1], kind: "wall", mat: bulk[1], grip: 0.5, from: [-16, 0], to: [16, bulk[2]], ...(gone ? { breaks: { t: Math.max(0, S.T(s)), x: s > 0 ? 0 : 0.001, r: 2.1 } } : {}) }); }
   const forces = forcesOf(S), crowd = crowdOf(S, indoor(S), spans(S, /^(?:crowd|burst)$/).filter((x) => x.what === "crowd" || kindOf(S, x) === "joy")); if (forces.length) w.forces = forces; if (crowd) w.formations = [crowd];
-  if (S.cars.length) w.assemblies = S.cars.map((c) => ({ id: c.who, what: machineWords(c.who), size: isBoat(c.who) ? [3.4, 1.1, 1.5] : [0, 0, 0], parts: [], seats: [] })) as WorldBlock["assemblies"];
+  if (S.cars.length) w.assemblies = S.cars.map((c) => ({ id: c.who, what: machineWords(c.who) + seatsFor(S, c.who), size: isBoat(c.who) ? [3.4, 1.1, 1.5] : [0, 0, 0], parts: [], seats: [] })) as WorldBlock["assemblies"];
   if (tr.mount) { const u = underfoot(tr.mount, overhead(S)); w.assemblies = [...(w.assemblies ?? []), ...u.assemblies]; S.cars.push(...u.supports); }
   const sups = [...S.cars, ...S.sups].sort((a, b) => a.t - b.t); if (sups.length) w.supports = sups; return Object.keys(w).length ? w : undefined;
 }

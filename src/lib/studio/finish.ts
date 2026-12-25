@@ -32,6 +32,14 @@ export function tellWorld(t: SceneTimeline, ai?: WorldAnswer): { timeline: Scene
   } catch (e) { console.warn(`[studio] the world was left out: ${e instanceof Error ? e.message : e}`); return { timeline: t, gaps: [] }; }
 }
 const CARRIER_WORDS: Record<string, RegExp> = Object.fromEntries(Object.entries({ rickshaw: /\brickshaw|রিকশা/, van: /\brickshaw van|\bvan\b|ভ্যান/, cycle: /\bbi?cycle\b(?! rickshaw)|\bbike\b|সাইকেল/, motorbike: /\bmotor ?(?:bike|cycle)|\bscooter|মোটরসাইকেল|মোটর ?বাইক/, cng: /\bcng\b|auto.?rickshaw|সিএনজি/, car: /\b(?:car|taxi|cab|jeep)\b|গাড়ি|ট্যাক্সি/, bus: /\bbus\b(?! (?:stop|stand|shelter|station|sign))|বাস(?=\s|$)/, boat: /\b(?:boat|dinghy|canoe)\b|নৌকা|ডিঙি/, launch: /\b(?:launch|ferry|steamer)\b|লঞ্চ|ফেরি/, train: /\btrain\b(?! (?:station|sign))|ট্রেন/, plane: /\b(?:aero|air)?plane\b|বিমান/ }).map(([k, r]) => [k, new RegExp(r.source.normalize("NFC"), "i")]));
+/** somebody of the cast that is a vehicle is that machine of the world, and not a thing beside it as well */
+export function onceEach(t: SceneTimeline): SceneTimeline {
+  const st = t.staging as Staging | undefined; if (!st) return t;
+  return { ...t, staging: { ...st, shots: st.shots.map((s) => {
+    const cars = new Set((s.world?.assemblies ?? []).map((a) => a.id).filter((id) => s.actors?.[id])); if (!cars.size) return s; const seen = new Set<string>();
+    return { ...s, actors: Object.fromEntries(Object.entries(s.actors ?? {}).filter(([w]) => !cars.has(w))), world: { ...s.world!, supports: (s.world!.supports ?? []).filter((q) => !cars.has(q.who) || !!q.path?.length && !seen.has(q.who) && !!seen.add(q.who)) } };
+  }) } } as SceneTimeline;
+}
 /** what the story rides is in the picture once: the set does not show a second one of it */
 function oneOfEach(st: Staging, t: SceneTimeline): Staging {
   const ridden = new Map<number, Set<string>>(), used = new Set<string>();
@@ -99,6 +107,17 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export const unfilmed = (st: Staging): Staging => ({ ...st, shots: st.shots.map((s): Shot => { if (isLocked(s)) return s; const { join: _j, told: _t, own: _o, ...sh } = s; void _j; void _t; void _o; return { ...sh, cam: [{ t: 0, size: "wide" }] }; }) });
 
 /** what the planner answers, put on the shots; a shot it leaves alone (a feed, somebody's own eyes) keeps its camera and gets nothing else */
+/** how small somebody on a carrier is when it is to be seen what carries them, and where they stand in the picture then */
+const WHOLE: Record<string, { share: number; at: [number, number]; yaw: number; pitch: number }> = { roof: { share: 0.15, at: [0.5, 0.42], yaw: 18, pitch: 8 }, bed: { share: 0.17, at: [0.42, 0.46], yaw: 18, pitch: 8 }, raft: { share: 0.15, at: [0.5, 0.5], yaw: 16, pitch: 16 }, basket: { share: 0.125, at: [0.5, 0.74], yaw: 12, pitch: 0 }, wing: { share: 0.17, at: [0.5, 0.5], yaw: 12, pitch: 8 } };
+/** a roof seen from a step away is a floor, a basket a fence: in the first scene on it, and in every third, one wide picture shows the whole of it */
+function carriersSeen(st: Staging): Staging {
+  let last = "", n = 0;
+  return { ...st, shots: st.shots.map((s) => {
+    const on = (s.world as WorldBlock | undefined)?.assemblies?.find((a) => a.id === "underfoot")?.what.split(" ")[1] ?? "", v = WHOLE[on], key = `${s.set ?? 0}|${on}`; if (key !== last) { last = key; n = 0; } if (!v || n++ % 3) return s;
+    const long = s.cam.map((k, i) => ({ i, d: (s.cam[i + 1]?.t ?? 1) - k.t, k })).filter(({ k }) => k.size === "wide" && k.lens && !k.lens.skip && k.lens.by !== "thing").sort((a, b) => b.d - a.d)[0]; if (!long || long.k.lens!.share <= v.share) return s;
+    return { ...s, cam: s.cam.map((k, i) => { if (i !== long.i) return k; const { move: _m, stage: _s, near: _n, roll: _r, ...lens } = k.lens!; void _m; void _s; void _n; void _r; return { ...k, angle: undefined, lens: { ...lens, ...v } }; }) } as typeof s;
+  }) };
+}
 function put(staging: Staging, plan: Plan, style: TemplateId, seed: number): Staging {
   return { ...staging, seed, shots: staging.shots.map((s0, i): Shot => {
     const p = plan.shots[i], { join: _j, told: _t, own: _o, transition: _w, ...sh } = s0 as Shot & { transition?: unknown }; void _j; void _t; void _o; void _w; // the ways into a shot are the style's own
@@ -118,9 +137,9 @@ export function film(t0: SceneTimeline, o: FilmOrder): Film {
   const bare = safe.timeline, profile = DIRECTORS[style]; let t = bare, last: Film = { timeline: bare, notes, planned: false }; if (!profile || !t.staging) return last;
   const far = new Set<number>(), hints = (o.hints ?? []).map((h, k) => ({ id: `hint${k}`, newPlace: false, ...h })) as Moment[];
   for (let round = 0; round < 3; round++) {
-    const st = unfilmed(t.staging as Staging), plan = shoot({ ...t, staging: st } as SceneTimeline, st, { profile, ledger: readLedger(t), hints, seed: o.seed, ...(o.musts ? { musts: o.musts } : {}), ...(o.wishes?.length ? { wishes: o.wishes } : {}), ...(o.recent?.length ? { recent: o.recent } : {}), ...(far.size ? { far: [...far] } : {}) });
+    /* (planned with the seed it is played with: how everybody stands and sways hangs on it, and a picture planned for another one is never drawn) */ const st: Staging = { ...unfilmed(t.staging as Staging), seed: o.seed }, plan = shoot({ ...t, staging: st } as SceneTimeline, st, { profile, ledger: readLedger(t), hints, seed: o.seed, ...(o.musts ? { musts: o.musts } : {}), ...(o.wishes?.length ? { wishes: o.wishes } : {}), ...(o.recent?.length ? { recent: o.recent } : {}), ...(far.size ? { far: [...far] } : {}) });
     heard.plan?.(plan, t);
-    const filmed = { ...t, gen: 2 as const, staging: put(st, plan, style, o.seed) } as SceneTimeline, again = applySafety(filmed), now = again.timeline.staging as Staging, was = filmed.staging as Staging;
+    const filmed = { ...t, gen: 2 as const, staging: carriersSeen(put(st, plan, style, o.seed)) } as SceneTimeline, again = applySafety(filmed), now = again.timeline.staging as Staging, was = filmed.staging as Staging;
     const planned = plan.shots.some((s) => s.cam.some((k) => k.lens)) || plan.shots.length > 0 && plan.keys === 0 && plan.fallbacks === 0;
     last = { timeline: planned ? again.timeline : bare, notes, planned, used: plan.used }; if (!planned) { say(plan.notes); return last; }
     const moved = now.shots.flatMap((s, i) => (same(s.cam, was.shots[i]?.cam) ? [] : [i])), rest = now.shots.some((s, i) => !same({ ...s, cam: 0 }, { ...was.shots[i], cam: 0 }));

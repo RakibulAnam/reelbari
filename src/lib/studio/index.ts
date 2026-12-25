@@ -24,7 +24,7 @@ import { sized } from "../story/stage/props";
 import { briefOf, clockTime } from "../story/stage/order";
 import { byCode, filmStory, keptRecord, stageStory, tellStory } from "../story";
 import { fromRecord, type Held } from "../story/check/rescue";
-import { film, shownByWorld, tellWorld, type Hint } from "./finish";
+import { film, onceEach, shownByWorld, tellWorld, type Hint } from "./finish";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
 import type { Staging } from "../../remotion/stage/types";
 import { creaturesOutOfTheCast, designCast, livingThings, peopleOutOfTheThings, type Cast } from "./casting";
@@ -36,6 +36,7 @@ import { superviseScript } from "./supervisor";
 import { stageActs, type ToldStep } from "./acts";
 import { hash32 } from "../../remotion/stage/seed";
 import { addDetails } from "./details";
+import { beastOf, trueBodies } from "./beasts";
 import { designThings, kitCreatureThing, libraryProp, withStandIns } from "./things";
 import { creaturePiecesOf, fightsAndSports, kit6Budget, reelPackOf, swarmsAndHerds, wildOffPieces } from "./kit6";
 import { W4, kit4Budget, shotKit4 } from "./kit4";
@@ -229,6 +230,8 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     }));
     const thingIds = new Set(thingOf.keys());
     const alive = new Set(brief.scenes.flatMap((s) => s.present).filter((w) => (t.things ?? []).some((x) => x.id === w)));
+    // who of them has a face: whoever speaks or feels, a ghost, a robot. An animal has its own kind's body, and a thing that only acts is a thing
+    const faces = new Set(livingThings(t, brief).map((x) => x.id)), beasts = new Set((t.things ?? []).filter((x) => faces.has(x.id) && !!beastOf(x)).map((x) => x.id));
     // L2: everybody designs at once
     const orders = new Map<string, Promise<BuiltPiece>>();
     for (const pl of brief.places) for (const o of pl.pieces) {
@@ -240,15 +243,15 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const placedThings = [...orders.keys()].flatMap((id) => (thingOf.has(id) ? [thingOf.get(id)!] : []));
     // (a kit creature is drawn by the creature kit: nobody designs it)
     const kitMade = new Set((t.things ?? []).filter((x) => x.creature).map((x) => x.id));
-    const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)].filter((id) => !kitMade.has(id));
+    const toDesign = [...alive, ...extra.map((x) => x.id), ...placedThings, ...(t.things ?? []).filter((x) => x.parts.length < 8).map((x) => x.id)].filter((id) => !kitMade.has(id) && !beasts.has(id));
     // a reel of animals only still has a cast to design
-    const recipeZoo = !(t.characters ?? []).length && livingThings(t, brief).length > 0 && !(opts.reuse && (t.things ?? []).some((x) => x.recipe));
+    const recipeZoo = !(t.characters ?? []).length && [...faces].some((id) => !beasts.has(id) || (t.things ?? []).some((x) => x.id === id && !!x.voice)) && !(opts.reuse && (t.things ?? []).some((x) => x.recipe));
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
       (none && !recipeZoo) || (!(t.characters ?? []).length && !recipeZoo) || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, ends.l2, persons, opts.known),
       Promise.all([...orders.values()]),
       Promise.all(brief.places.map((_, i) => designSet(call, brief, i, ends.l2))),
-      toDesign.length ? designThings(call, t, toDesign, alive, look, ends.l2) : Promise.resolve({ things: withStandIns(t.things ?? [], alive, look.accent), sources: {} as Record<string, Source> }),
+      toDesign.length ? designThings(call, t, toDesign, faces, look, ends.l2) : Promise.resolve({ things: withStandIns(t.things ?? [], faces, look.accent), sources: {} as Record<string, Source> }),
     ]);
     cast.cast.characters.forEach((c, i) => { if (cast.sources[i]) sources[`casting:${c.id}`] = cast.sources[i]; });
     for (const b of built) if (!thingIds.has(b.order.id)) sources[`build:${b.order.id}`] = b.source;
@@ -273,9 +276,9 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // kit has it: its parts stay for anything that only knows parts)
     const kitTitle = hash32(t.title ?? "");
     const withKit = (x: Thing): Thing => (!x.creature && (alive.has(x.id) || brief.roster.some((r) => r.id === x.id && r.kind === "creature")) ? kitCreatureThing(x, kitTitle)?.thing ?? x : x);
-    const allThings: Thing[] = things.things.map(withKit).map((x) => (x.creature ? { ...x, height: Math.max(0.12, Math.min(1.3, x.height ?? 1)) } : alive.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x)).map((x) => (cast.cast.recipes?.[x.id] ? { ...x, recipe: cast.cast.recipes[x.id], height: Math.max(0.15, Math.min(1.5, cast.cast.recipes[x.id].height)) } : x));
+    const allThings: Thing[] = trueBodies(things.things.map(withKit).map((x) => (x.creature ? { ...x, height: Math.max(0.12, Math.min(1.3, x.height ?? 1)) } : faces.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x)).map((x) => (cast.cast.recipes?.[x.id] ? { ...x, recipe: cast.cast.recipes[x.id], height: Math.max(0.15, Math.min(1.5, cast.cast.recipes[x.id].height)) } : x)), (id) => faces.has(id), faces, t);
     const production = t.production ? { ...t.production, cast: t.production.cast.map((c) => (c.delivery?.trim() || !cast.cast.delivery[c.id] ? c : { ...c, delivery: cast.cast.delivery[c.id] })) } : t.production;
-    const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: story ? sized(allThings) : allThings, builds, production };
+    const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: story ? sized(allThings, t.scenes.map((q) => q.voiceover)) : allThings, builds, production };
     const heights = Object.fromEntries((staged.things ?? []).map((x) => [x.id, x.height ?? 1]));
     const layouts = plans.map((p) => layoutSet(p, heights, builds));
     if (story && told0) held0 = { told: story.told, rec: story.rec, t: { ...staged, story: story.rec, staging: { sets: plans, shots: [], seed: reelSeed(staged) } as unknown as Staging } as SceneTimeline, order: { rec: story.rec, sets: told0.sets, layouts } };
@@ -328,7 +331,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const seconds = (Date.now() - start) / 1000, ai = Object.values(sources).some((s) => s === "ai" || s === "retry"), degraded = !!call && !ai;
       if (times.length) console.info(`[studio] who worked when (s): ${times.join(", ")}`);
       console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${lit.shots.length} shots from the story record in ${seconds.toFixed(1)} s`);
-      return { timeline: shot.timeline, notes: [...(degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : []), ...fresh.notes, ...shot.notes], ok: true, degraded, sources, seconds };
+      return { timeline: onceEach(shot.timeline), notes: [...(degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : []), ...fresh.notes, ...shot.notes], ok: true, degraded, sources, seconds };
     }
 
     // L3: the director blocks each run of scenes in one set
@@ -605,7 +608,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const staffDown = !!call && !none && dirKeys.length > 0 && !dirKeys.some((k) => ai(sources[k])) && !ai(sources.camera);
     const degraded = allDown || staffDown;
     const said = allDown ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : staffDown ? ["the Director and the Cameraman fell back to code: the blocking and framing of this staging were made without a model"] : [];
-    return { timeline: read && !story ? { ...safe.timeline, story: read.rec } : safe.timeline, notes: [...said, ...final.notes, ...missing, ...safe.notes], ok: true, degraded, sources, seconds };
+    return { timeline: onceEach(read && !story ? { ...safe.timeline, story: read.rec } : safe.timeline), notes: [...said, ...final.notes, ...missing, ...safe.notes], ok: true, degraded, sources, seconds };
   } catch (err) {
     // a bug of ours, not a provider's: the reel still plays, on the plain staging
     console.error(`[studio] failed: ${err instanceof Error ? err.stack ?? err.message : err}`);
