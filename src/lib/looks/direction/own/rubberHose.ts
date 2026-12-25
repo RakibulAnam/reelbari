@@ -19,15 +19,22 @@ export type HosePic = FlatPic & {
   /** the wave: a wall that tiptoes away or comes. plain: a real disaster has no face and no fingers */ wall?: { does: "tiptoe" | "returns" | "drips"; plain?: true };
 };
 /** beat.from: which beat of the reel is the first in this shot, and `lead` frames until it; bounce 0..1: how much everybody bobs; faces: things may have faces */
-export type Hose = { beat: { T: number; perBar: number; from: number; lead: number }; bounce: number; faces?: true; pics: HosePic[] };
+export type Hose = { beat: { T: number; perBar: number; from: number; lead: number }; bounce: number; faces?: true; /** what happens in this scene, for the sky, the houses and the sun; a flood: before, now, after */ is?: string; stage?: string; /** nothing funny */ grave?: 1; real?: 1; /** the first and the last scene of the reel */ open?: 1; end?: 1; pics: HosePic[] };
 
 const L = 90, R = 990, FOOT = 1420;
+/** a town that already stands in the water is a flood too, also when no wave is told: no blue sky and no dancing over it */
+const wet = (s: Sc): boolean => s.is === "none" && s.c.t.staging?.sets?.[s.f.shot.set ?? 0]?.recipe?.condition === "flooded";
+/** somebody runs with another after them, or runs and is run after in the next scene: all of it is the chase */
+const runs = (s: Sc): boolean => { const l = s.c.t.staging?.shots ?? [], i = l.indexOf(s.f.shot), n = (k: number) => Object.values(l[k]?.travel?.gait ?? {}).filter((g) => g === "run").length; return s.is === "none" && i >= 0 && n(i) > 0 && (n(i) > 1 || n(i + 1) > 1 || n(i - 1) > 1); };
+/** the scene right after it still burns in the sky */
+const ran = (s: Sc): boolean => { const l = s.c.t.staging?.shots ?? [], i = l.indexOf(s.f.shot); return s.is === "none" && i > 0 && Object.values(l[i - 1]?.travel?.gait ?? {}).filter((g) => g === "run").length > 1; };
+const isOf = (s: Sc) => (wet(s) ? { is: "flood", stage: "now" } : runs(s) ? { is: "chase" } : ran(s) ? { is: "chase", stage: "after" } : s.is === "none" ? {} : { is: s.is, ...(s.is === "flood" ? { stage: s.stage } : {}) });
 const GAGS = ["hat-jumps", "sun-looks", "door-swells", "echo", "wrong-shoe"] as const;
 function gagOf(s: Sc, p: Pic): HosePic["gag"] {
-  const T = beatMap(s.c.t).T, n = Math.floor((p.d * s.frames) / T); if (s.grave || n < 4) return undefined;
+  const T = beatMap(s.c.t).T, n = Math.floor((p.d * s.frames) / T); if (s.grave || n < 3) return undefined;
   // as many of the eight beats as there is time for; the hit and the look never go
-  const at = n >= 8 ? { set: 0, again: 4, freeze: 5, hit: 6, look: 7 } : n >= 6 ? { set: 0, freeze: 3, hit: 4, look: 5 } : { set: 0, hit: 2, look: 3 }, act = (s.f.shot.actions ?? []).some((a) => a.t >= p.t && a.t < p.t + p.d && a.to);
-  const what = s.is === "chase" ? "houses-hop" : s.is === "fight" ? "dust-ball" : s.is === "sport" ? "goalpost-ducks" : s.is === "fear" ? "knees-knock" : act && p.m?.to ? "long-arm" : s.ending && p.t + p.d > 0.99 ? "stage-hook" : GAGS[Math.floor(s.rnd(`gag|${p.id}`) * GAGS.length)];
+  const at = n >= 8 ? { set: 0, again: 4, freeze: 5, hit: 6, look: 7 } : n >= 6 ? { set: 0, freeze: 3, hit: 4, look: 5 } : n >= 4 ? { set: 0, hit: 2, look: 3 } : { set: 0, hit: 2 }, act = (s.f.shot.actions ?? []).some((a) => a.t >= p.t && a.t < p.t + p.d && a.to);
+  const what = s.is === "chase" || runs(s) ? "houses-hop" : s.is === "fight" ? "dust-ball" : s.is === "sport" ? "goalpost-ducks" : s.is === "fear" ? "knees-knock" : act && p.m?.to ? "long-arm" : s.ending && p.t + p.d > 0.99 ? "stage-hook" : GAGS[Math.floor(s.rnd(`gag|${p.id}`) * GAGS.length)];
   return { what, ...(p.m?.who ? { who: p.m.who } : {}), at };
 }
 function picture(s: Sc, p: Pic): HosePic {
@@ -83,5 +90,5 @@ export const own = styleOwn({
     { id: "iris-on-the-tail", on: close, love: 0.95, looks: [{ ...f, share: 0.36, who: "ab" }, { ...f, share: 0.18, who: "a" }] },
     { id: "everybody-band", on: (s, p) => close(s, p) && !s.grave, love: 0.9, looks: [{ ...f, share: 0.38, who: "ab" }, { ...side, share: 0.24, who: "all" }] },
   ],
-  draw: (s, pics, had, keys) => { const m = beatMap(s.c.t), b = beatIn(m, s.first); return sheet<HosePic, Hose>(s, pics, had, keys, (p) => picture(s, p), () => ({ beat: { T: m.T, perBar: m.perBar, ...b }, bounce: s.real ? 0 : s.grave ? 0.25 : s.is === "fear" ? 0.1 : 1, ...(s.grave ? {} : { faces: true as const }) })); },
+  draw: (s, pics, had, keys) => { const m = beatMap(s.c.t), b = beatIn(m, s.first); return sheet<HosePic, Hose>(s, pics, had, keys, (p) => picture(s, p), () => ({ beat: { T: m.T, perBar: m.perBar, ...b }, bounce: s.real ? 0 : s.grave ? 0.25 : s.is === "fear" ? 0.1 : wet(s) || s.is === "flood" ? 0.4 : 1, ...(s.grave ? {} : { faces: true as const }), ...isOf(s), ...(s.real ? { real: 1 as const } : s.grave ? { grave: 1 as const } : {}), ...(s.opening ? { open: 1 as const } : {}), ...(s.ending ? { end: 1 as const } : {}) })); },
 });

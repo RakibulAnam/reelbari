@@ -2,7 +2,9 @@ import React from "react";
 import type { ActorDraw } from "../../rig";
 import { lapped, type LimbNow, type P2 } from "../../../recipe";
 import { alone, Held, WornOn, figureAt, inShape, scan, soft, type Fig, type FigGroup, type FigNow, type Region } from "../figure";
-import { BONE, INK, beat, blend, dark, line, living, poster } from "./ink";
+import { lum, parse } from "../../restyle";
+import { BONE, INK, blend, dark, line, living, poster } from "./ink";
+import { pulse, show, take } from "./show";
 import { Aura, Drip, OWN, Tresses, spiritOf } from "./spirit";
 
 /**
@@ -72,7 +74,9 @@ const Shoe: React.FC<{ at: P2; turn: number; flip: boolean; long: number; r: num
 
 // ───────────── what a region is painted with ─────────────
 const alive = (r: Region) => r.part.layer === 0 && /^(?:skin|fur|feather|scale)$/.test(r.part.mat) && !r.part.of;
-const paintOf = (r: Region) => (OWN.has(r.part.color) ? r.part.color : alive(r) || (r.part.what === "nose" && /skin|fur/.test(r.part.mat)) || r.part.mat === "skin" || r.part.mat === "fur" || r.part.mat === "feather" ? living(r.part.color) : poster(r.part.color));
+/** whatever is worn dark is worn black: the ink that holds a cel together (jeans, a grey suit, a navy coat) */
+const inkCloth = (r: Region) => { if (r.part.what !== "garment" || r.part.pattern && r.part.pattern !== "none") return false; const c = parse(r.part.color); return !!c && lum(c) < (r.part.id && /leg|trouser|pant|bottom|short|jean/i.test(r.part.id) ? 0.44 : 0.37); };
+const paintOf = (r: Region) => (OWN.has(r.part.color) ? r.part.color : alive(r) || (r.part.what === "nose" && /skin|fur/.test(r.part.mat)) || r.part.mat === "skin" || r.part.mat === "fur" || r.part.mat === "feather" ? living(r.part.color) : inkCloth(r) ? INK : poster(r.part.color));
 function pattern(r: Region, fill: string, w: number): React.ReactNode {
   const k = r.part.pattern; if (!k || k === "none" || r.size < 26) return null;
   const c2 = r.part.color2 ? poster(r.part.color2) : dark(fill) ? BONE : INK, col = c2 === fill ? (dark(fill) ? BONE : INK) : c2, { x, y, rot } = r.grain, gap = clamp(r.size * 0.16, 13, 30);
@@ -157,7 +161,7 @@ function face(g: FigGroup, fig: Fig, w0: number, skin: string): React.ReactNode 
       {eyes.map((e) => {
         if (e.shut) return <path key={e.id} d={`M${f1(e.x - e.rx)} ${f1(e.y + e.ry * 0.28)}Q${f1(e.x)} ${f1(e.y + e.ry * (S.mood === "happy" ? -0.62 : 0.86))} ${f1(e.x + e.rx)} ${f1(e.y + e.ry * 0.28)}`} {...line(w * 0.95, pen)} />;
         if (!e.white) { const low = 1 - S.lid * 0.6; return <path key={e.id} d={pie(e.x + e.px * 0.5, e.y, e.rx, e.ry * low, 1)} fill={pen} />; }
-        const small = S.wide > 1.2 ? 0.66 : 1, pr = e.rx * 0.56 * small, pq = e.ry * 0.6 * small, px = e.x + clamp(e.px * 1.35, -(e.rx - pr), e.rx - pr) * 0.86, py = e.y + clamp(e.py * 1.35 + e.ry * 0.1 + S.lid * e.ry * 0.3, -(e.ry - pq), e.ry - pq) * 0.86, cut = clamp(1 - 2 * S.lid, -0.9, 1), a = Math.asin(clamp(-cut, -1, 1)), X = Math.cos(a) * e.rx, Y = e.y - cut * e.ry;
+        const small = S.wide > 1.2 ? 0.66 : show().mood === "danger" || show().mood === "fear" ? 0.8 : 1, pr = e.rx * 0.56 * small, pq = e.ry * 0.6 * small, px = e.x + clamp(e.px * 1.35, -(e.rx - pr), e.rx - pr) * 0.86, py = e.y + clamp(e.py * 1.35 + e.ry * 0.1 + S.lid * e.ry * 0.3, -(e.ry - pq), e.ry - pq) * 0.86, cut = clamp(1 - 2 * S.lid, -0.9, 1), a = Math.asin(clamp(-cut, -1, 1)), X = Math.cos(a) * e.rx, Y = e.y - cut * e.ry;
         return (
           <g key={e.id}>
             <ellipse cx={f1(e.x)} cy={f1(e.y)} rx={f1(e.rx)} ry={f1(e.ry)} fill="#fffaea" />
@@ -235,6 +239,13 @@ function limbArt(g: FigGroup, q: LimbNow, fig: Fig, w: number, b: Bob, n: FigNow
     const o = g.held[0], l = p2.length - 1, t = p2[l], arm = limb.seg.reduce((s, v) => s + v, 0) * px, k = 1 - Math.min(1, Math.max(0, ...(n.reach ?? []).filter((c) => c.by === (limb.id === "arm0" ? 0 : 1)).map((c) => c.k))), dx = (p2[0][0] + arm * 0.62 - t[0]) * k, dy = (p2[0][1] + arm * 0.5 - t[1]) * k;
     p2[l] = [t[0] + dx, t[1] + dy]; if (p2.length === 3) p2[1] = [p2[1][0] + (p2[0][0] + arm * 0.12 - p2[1][0]) * k, p2[1][1] + (p2[0][1] + arm * 0.5 - p2[1][1]) * k];
     held = <g transform={`translate(${f1(dx)} ${f1(dy)}) rotate(${f1(-o.rot * 0.9)} ${f1(o.x)} ${f1(o.y)})`}><Held of={g} /></g>;
+  }
+  // an arm that goes up goes up beside the head: the elbow swings out and the hose bows round the face
+  if (!leg && clear && p2.length === 3) { const t = p2[2], a = p2[0]; if (t[1] < clear.y + clear.r * 0.9) { const s0 = Math.sign(t[0] - clear.x) || Math.sign(a[0] - clear.x) || side, wants = clear.x + s0 * clear.r * 1.5; if (Math.abs(t[0] - clear.x) < clear.r * 1.3 && t[1] > clear.y - clear.r * 2.3) p2[2] = [wants, t[1]]; p2[1] = [s0 > 0 ? Math.max(p2[1][0], wants + clear.r * 0.35) : Math.min(p2[1][0], wants - clear.r * 0.35), (a[1] + p2[2][1]) / 2]; } }
+  // on the run the arms go like the rods of an engine: each far out against its own leg, and the hose lags behind the hand
+  if (!leg && Math.abs(show().run) > 6 && fig.body.form === "upright" && fig.frame.post === "stand" && p2.length === 3 && !g.held.length && !(n.reach ?? []).some((c) => c.k > 0.02)) {
+    const legs = fig.frame.limbs.filter((x) => x.limb.use === "leg"), mine = legs[limb.id === "arm0" ? 0 : 1], hipX = fig.at(fig.frame.joints.contacts.hip.at)[0];
+    if (mine) { const len = limb.seg.reduce((s, v) => s + v, 0) * px, u = clamp((fig.at(mine.points[mine.points.length - 1])[0] - hipX) / (0.24 * H * px), -1, 1), a = p2[0], hx = a[0] - u * len * 1.02, hy = a[1] + len * (0.62 - 0.5 * u * u); p2[2] = [hx, hy]; p2[1] = [a[0] - u * len * 0.36, a[1] + len * (0.5 + 0.12 * Math.abs(u))]; }
   }
   const busyHand = (n.reach ?? []).some((c) => c.k > 0.02) || g.held.length > 0;
   // a cup is held up in front of the fingers, not behind them, and drunk from its rim: the hand stays under the lips
@@ -327,10 +338,16 @@ const Tears: React.FC<{ x: number; y: number; r: number; sec: number; w: number 
 export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
   const tall = fig.body.H * fig.px, w = penFor(tall), post = fig.frame.post, sk = fig.body.recipe.colors.skin, ghost = spiritOf(n.recipe)?.look, skin = OWN.has(sk) ? sk : living(sk);
   // the beat: full on one's feet, a nod when seated, nothing for a rider, a sleeper or a hand that has to stay where it is
-  const free = 1 - Math.min(1, Math.max(0, ...(n.reach ?? []).map((q) => q.k))), much = (post === "stand" ? 1 : post === "sit" || post === "ground" ? 0.45 : 0) * (0.4 + 0.6 * free) * (n.a.lift ? 0.3 : 1), k = beat(n.sec) * much * 1.25, said = (n.talk ?? 0) * 0.018 * much, wide = fig.frame.face.wide > 1.2 ? 0.035 * much : 0;
-  const hip = -fig.frame.joints.contacts.hip.at[1] * fig.px, b: Bob = { hip, dy: post === "stand" && fig.body.form !== "fish" && fig.frame.limbs.some((l) => l.limb.use === "leg") ? k * tall * 0.024 : 0, sy: 1 - 0.04 * k + said + wide + 0.012 * much, sx: 1 + 0.036 * k - said * 0.7 - wide * 0.7 }, bob = `matrix(${b.sx.toFixed(4)} 0 0 ${b.sy.toFixed(4)} 0 ${(b.hip + b.dy - b.hip * b.sy).toFixed(2)})`;
+  const S = show(), me = n.a.who, free = 1 - Math.min(1, Math.max(0, ...(n.reach ?? []).map((q) => q.k))), dances = S.bounce * (S.lead && S.pic?.gag?.who === me || (n.talk ?? 0) > 0.02 ? 1 : 0.62), much = (post === "stand" ? 1 : post === "sit" || post === "ground" ? 0.45 : 0) * (0.4 + 0.6 * free) * (n.a.lift ? 0.3 : 1), k = pulse(0, S) * much * 1.45 * dances;
+  // a take: whoever is hit by what they see goes down like a spring and up out of their own collar, before they do anything about it
+  const own0 = n.a.act && /shock|startl|recoil|gasp|scared|cheer|surpris/i.test(n.a.act.name) ? S.g - n.a.act.at : -1, gagged = S.pic?.gag && (!S.pic.gag.who || S.pic.gag.who === me || S.faces.length < 4) ? S.hit : -1, jolt = (S.mood === "real" || S.mood === "grief" ? 0 : take(own0 >= 0 && own0 < 27 ? own0 : gagged)) * (post === "ride" || post === "lie" ? 0.3 : 1) * free, said = (n.talk ?? 0) * 0.03 * much, wide = fig.frame.face.wide > 1.2 ? 0.035 * much : 0;
+  /** knees that knock */
+  const quake = S.mood === "fear" && S.alive && post === "stand" && !n.a.walking ? Math.sin(S.g * 2.1) * tall * 0.004 : 0;
+  const hip = -fig.frame.joints.contacts.hip.at[1] * fig.px, b: Bob = { hip, dy: post === "stand" && fig.body.form !== "fish" && fig.frame.limbs.some((l) => l.limb.use === "leg") ? k * tall * 0.034 - Math.min(0, jolt) * tall * 0.03 : 0, sy: 1 - 0.05 * k + said + wide + 0.012 * much + jolt * (jolt > 0 ? 0.13 : 0.16), sx: 1 + 0.045 * k - said * 0.7 - wide * 0.7 - jolt * (jolt > 0 ? 0.08 : 0.15) }, bob = `matrix(${b.sx.toFixed(4)} 0 0 ${b.sy.toFixed(4)} ${quake.toFixed(2)} ${(b.hip + b.dy - b.hip * b.sy).toFixed(2)})`;
   // a head too small for a cartoon grows, from the neck up
   const grow = fig.body.form === "upright" && !fig.body.head.onBody ? clamp((tall * 0.128) / fig.head.r, 1, 1.22) : 1, nk = fig.at((fig.frame.bones.n0 ?? fig.frame.bones.head).p), big = grow > 1.01 ? ` translate(${f1(nk[0])} ${f1(nk[1])}) scale(${grow.toFixed(3)}) translate(${f1(-nk[0])} ${f1(-nk[1])})` : "";
+  // two heads that would lie over each other give way, each from its own neck, as rubber does
+  const mine = S.faces.find((q) => q.who === me), apart = mine && fig.body.form === "upright" && !fig.body.head.onBody ? S.faces.reduce((s, q) => { if (q === mine) return s; const dx = mine.x - q.x, sum = (mine.r + q.r) * 1.5, over = Math.abs(mine.y - q.y) < sum * 0.62 ? sum - Math.abs(dx) : 0; return over > 0 ? s + (dx === 0 ? (String(me) < q.who ? -1 : 1) : Math.sign(dx)) * Math.min(over / 2, mine.r * 0.85) : s; }, 0) / mine.r : 0, give = clamp(apart, -0.7, 0.7) * (n.a.face < 0 ? -1 : 1) /* (a body that faces left is drawn mirrored) */, bent = Math.abs(give) > 0.02 ? ` translate(${f1(give * fig.head.r)} 0) rotate(${f1(give * 14)} ${f1(nk[0])} ${f1(nk[1])})` : "";
   const cut = cutOf(fig, tall);
   // the arm that holds a phone to the ear is in front of the head, whichever arm it is: a call is seen
   const calls = (n.reach ?? []).filter((c) => c.ear && c.k > 0.3).map((c) => `arm${c.by}`), order = calls.length && fig.frame.held.length ? [...fig.groups.filter((g) => !calls.includes(g.name)), ...fig.groups.filter((g) => calls.includes(g.name))] : fig.groups;
@@ -338,7 +355,7 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
   const limbs = new Map(fig.groups.flatMap((g) => { const q = g.kind === "arm" || g.kind === "leg" ? fig.frame.limbs.find((x) => x.limb.id === g.name && HOSED.test(x.limb.kind)) : undefined; return q ? [[g.name, { leg: q.limb.use === "leg", ...limbArt(g, q, fig, w, b, n, clear, { nk, grow }, cut) }] as const] : []; })), trunk = fig.groups.findIndex((g) => g.kind === "torso");
   const crying = fig.body.form === "upright" && fig.frame.face.mood === "sad" && fig.frame.limbs.filter((q) => { if (q.limb.use !== "arm") return false; const z = fig.at(q.points[q.points.length - 1]); return Math.hypot(z[0] - fig.head.x, z[1] - fig.head.y) < fig.head.r * 1.25; }).length > 1;
   // a skirt over folded legs lies on them
-  const heap = fig.groups.find((g) => g.kind === "skirt"), lap = heap && lapped(fig.frame) ? heap : null, seq = lap ? order.flatMap((g) => (g === lap ? [] : g === order.filter((q) => q.kind === "leg").at(-1) ? [g, lap] : [g])) : order;
+  const heap = fig.groups.find((g) => g.kind === "skirt"), lap = heap && (lapped(fig.frame) || (!!fig.body.recipe.build && post === "sit" && fig.frame.settle > 0.5)) ? heap : null, seq = lap ? order.flatMap((g) => (g === lap ? [] : g === order.filter((q) => q.kind === "leg").at(-1) ? [g, lap] : [g])) : order;
   return (
     <g>
       {ghost ? <Aura fig={fig} look={ghost} sec={n.sec} /> : null}
@@ -350,9 +367,11 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
         if (limb) return <g key={g.name} transform={limb.leg ? undefined : bob}>{at < trunk ? limb.cap : null}{limb.art}<WornOn of={g} /></g>;
         const solo = g.regions.length === 1;
         return (
-          <g key={g.name} transform={g.kind === "leg" ? undefined : g.kind === "head" ? `${bob}${big}` : bob}>
+          <g key={g.name} transform={g.kind === "leg" ? undefined : g.kind === "head" ? `${bob}${bent}${big}` : bob}>
             {ghost && g.kind === "head" ? <Tresses fig={fig} look={ghost} sec={n.sec} w={w} /> : null}
             {at === trunk ? fig.groups.slice(at + 1).map((q) => <React.Fragment key={q.name}>{limbs.get(q.name)?.cap}</React.Fragment>) : null}
+            {/* the neck is a hose as well: it reaches after the head */}
+            {g.kind === "head" && Math.abs(give) > 0.12 && !ghost ? [w * 2, 0].map((o) => <path key={`nk${o}`} d={`M${f1(nk[0])} ${f1(nk[1])}Q${f1(nk[0])} ${f1(nk[1] - fig.head.r * 0.02)} ${f1(nk[0] - give * fig.head.r * 0.9)} ${f1(nk[1] + fig.head.r * 0.06)}`} fill="none" stroke={o ? INK : skin} strokeWidth={f1(fig.head.r * 0.3 + o)} strokeLinecap="round" />) : null}
             <Held of={g} />
             {g.regions.map((r) => region(r, w, solo, fig.head))}
             {g.stain ? spilt(g, cut) : null}
@@ -368,4 +387,6 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
   );
 };
 
-export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const m = d.now ?? alone(d), sp = spiritOf(m.recipe), n: FigNow = { ...m, ...(sp ? { recipe: sp.recipe } : {}), headYaw: 32 }; return <FigArt fig={figureAt(n)} n={n} />; };
+/** nobody smiles who is running for it, whatever face the shot came with */
+const FLEES = /^(?:chase|flood)$/;
+export const Actor: React.FC<{ d: ActorDraw }> = ({ d }) => { const m = d.now ?? alone(d), sp = spiritOf(m.recipe), n: FigNow = { ...m, ...(sp ? { recipe: sp.recipe } : {}), headYaw: 32, ...(FLEES.test(show().is) && show().mood === "danger" && m.a.mood === "happy" ? { a: { ...m.a, mood: "nervous" as const } } : {}) }; return <FigArt fig={figureAt(n)} n={n} />; };

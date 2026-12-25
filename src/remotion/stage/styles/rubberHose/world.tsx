@@ -1,13 +1,15 @@
 import React from "react";
 import { rand } from "../../seed";
 import { FLOOR, H, W } from "../../catalog";
-import type { PlaceHand } from "../common";
+import type { PlaceHand, RoadItem } from "../common";
 import type { Ctx } from "../../../place/parts/kit";
 import type { PlaceLight } from "../../../place/light";
 import type { PartUse } from "../../../place/types";
 import { lum, num, parse, type Paint, type ShapeProps } from "../../restyle";
-import { BONE, INK, blend, dark, line, poster } from "./ink";
+import { BONE, INK, blend, dark, line, living, poster } from "./ink";
+import { drop, fan, pulse, show, swing, take } from "./show";
 import { washTile } from "./tile";
+import { Fence, House, Lamp, Pole, Sign, Skyline, lookOf } from "./town";
 
 /**
  * The painted backdrops of Rubber Hose. In the old cartoons the people were inked on cels and the world behind them was a
@@ -33,17 +35,20 @@ const SKY: Record<"day" | "low" | "dawn" | "grey" | "rain" | "night", Sky> = {
   day: { top: "#6fb0ad", mid: "#b7d3ab", low: "#fde4a2" }, low: { top: "#8d6a84", mid: "#e08a58", low: "#ffcf78" }, dawn: { top: "#93b4bf", mid: "#e3cfa8", low: "#fff0b4" },
   grey: { top: "#8fa8a0", mid: "#bdc4a4", low: "#f0dba4" }, rain: { top: "#2f6470", mid: "#5f9a98", low: "#e6d79c" }, night: { top: "#2a3143", mid: "#424a5e", low: "#7c7568" },
 };
+/** what the sky does when the story turns: it burns low over a chase, goes green and heavy over water, cold at a haunted hour, pale over a grave */
+const TURNED: Partial<Record<string, Sky>> = { danger: { top: "#4a3a48", mid: "#b2503a", low: "#f0a64e" }, water: { top: "#26434c", mid: "#4f7a78", low: "#c9b983" }, fear: { top: "#171b2b", mid: "#2c3650", low: "#5d6a68" }, grief: { top: "#77808a", mid: "#a9a99c", low: "#ddd0ae" }, real: { top: "#5d6a6e", mid: "#8a9490", low: "#c4bca0" } };
 const lid = (L: PlaceLight) => L.wx.wet > 0.25 || L.wx.grey > 0.38 || L.wx.wind > 0.5;
 export const skyOf = (L: PlaceLight): Sky => {
   // a cloud or two does not make a grey day: only rain does (deep blue-green, bright low down), or a lid of cloud
   const wet = L.wx.wet > 0.25 || L.wx.wind > 0.5, base = wet ? SKY.rain : lid(L) ? SKY.grey : SKY.day, dusk = wet ? 0 : Math.max(0, Math.min(1, (0.62 - L.day.sun) / 0.3)) * (L.dark < 0.5 ? 1 : 0.6), n = Math.max(0, Math.min(1, (L.dark - 0.2) / 0.5)), m = (a: Sky, b: Sky, k: number): Sky => ({ top: blend(a.top, b.top, k), mid: blend(a.mid, b.mid, k), low: blend(a.low, b.low, k) });
-  return m(m(base, L.day.hour < 12 ? SKY.dawn : SKY.low, dusk), SKY.night, n);
+  const s = show(), plain = m(m(base, L.day.hour < 12 ? SKY.dawn : SKY.low, dusk), SKY.night, n), late = s.is === "chase" && s.mood === "worry", to = TURNED[s.is === "flood" ? (s.mood === "real" ? "real" : "water") : late ? "danger" : s.mood]; if (!to) return plain;
+  return m(m(plain, to, s.mood === "danger" ? 0.82 : late ? 0.5 : 0.7), SKY.night, n * 0.55);
 };
 const Sky: React.FC<{ L: PlaceLight; uid: string }> = ({ L, uid }) => {
   const s = skyOf(L);
   return (
     <g>
-      <defs><linearGradient id={`${uid}sky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0.12" stopColor={s.top} /><stop offset="0.55" stopColor={s.mid} /><stop offset="0.86" stopColor={s.low} /></linearGradient><radialGradient id={`${uid}warm`} gradientUnits="userSpaceOnUse" cx={0} cy={0} r={1} gradientTransform="translate(540 1010) scale(760 720)"><stop offset="0" stopColor={L.dark > 0.5 ? "#e9d9a8" : "#fff2bd"} stopOpacity={L.dark > 0.5 ? 0.3 : 0.85} /><stop offset="1" stopColor="#fff2bd" stopOpacity={0} /></radialGradient></defs>
+      <defs><linearGradient id={`${uid}sky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0.12" stopColor={s.top} /><stop offset="0.55" stopColor={s.mid} /><stop offset="0.86" stopColor={s.low} /></linearGradient><radialGradient id={`${uid}warm`} gradientUnits="userSpaceOnUse" cx={0} cy={0} r={1} gradientTransform="translate(540 1010) scale(760 720)"><stop offset="0" stopColor={L.dark > 0.5 ? "#e9d9a8" : "#fff2bd"} stopOpacity={L.dark > 0.5 ? 0.3 : /^(?:danger|grief|real|fear)$/.test(show().mood) ? 0.35 : 0.85} /><stop offset="1" stopColor="#fff2bd" stopOpacity={0} /></radialGradient></defs>
       <rect x={X0} y={Y0} width={X1 - X0} height={FLOOR + 60 - Y0} fill={`url(#${uid}sky)`} />
       <rect x={X0} y={Y0} width={X1 - X0} height={FLOOR + 60 - Y0} fill={`url(#${uid}pool)`} opacity={0.9} />
       <rect x={X0} y={Y0} width={X1 - X0} height={FLOOR + 60 - Y0} fill={`url(#${uid}warm)`} />
@@ -51,17 +56,30 @@ const Sky: React.FC<{ L: PlaceLight; uid: string }> = ({ L, uid }) => {
     </g>
   );
 };
-/** the face on the sun and the moon: they watch, they blink, they enjoy the show */
-const smiley = (frame: number, r: number, ink: string, blush: string, sleepy: boolean): React.ReactNode => {
-  const b = frame % 130 < 6 || sleepy, e = (x: number) => (b ? <path d={`M${f1(x - r * 0.13)} ${f1(-r * 0.12)}q${f1(r * 0.13)} ${f1(r * 0.13)} ${f1(r * 0.26)} 0`} {...line(r * 0.06, ink)} /> : <ellipse cx={f1(x)} cy={f1(-r * 0.14)} rx={f1(r * 0.095)} ry={f1(r * 0.19)} fill={ink} />);
-  return <g>{e(-r * 0.27)}{e(r * 0.27)}<ellipse cx={f1(-r * 0.5)} cy={f1(r * 0.2)} rx={f1(r * 0.14)} ry={f1(r * 0.09)} fill={blush} opacity={0.55} /><ellipse cx={f1(r * 0.5)} cy={f1(r * 0.2)} rx={f1(r * 0.14)} ry={f1(r * 0.09)} fill={blush} opacity={0.55} /><path d={`M${f1(-r * 0.4)} ${f1(r * 0.26)}Q0 ${f1(r * 0.68)} ${f1(r * 0.4)} ${f1(r * 0.26)}`} {...line(r * 0.055, ink)} /></g>;
+/**
+ * The sun and the moon play a part. They watch whoever matters; a hit makes their jaw drop; when somebody runs for their life the sun
+ * pulls a cloud up to its eyes and looks over the edge; over a grave it shuts them. Where something terrible is true there is no face.
+ */
+const smiley = (frame: number, r: number, ink: string, blush: string, x: number): React.ReactNode => {
+  const s = show(), hit = s.hit >= 0 && s.hit < 24, m = hit ? "shock" : s.mood; if (!s.alive && m === "real") return null;
+  const b = (frame % 130 < 6 && !hit) || m === "grief", to = s.lead ? [Math.max(-1, Math.min(1, (s.lead.x - x) / 340)), Math.max(-1, Math.min(1, (s.lead.y - 330) / 420))] : [0, 0], big = m === "shock" || m === "danger" || m === "fear", rx = r * (big ? 0.2 : 0.16), ry = r * (big ? 0.34 : 0.27);
+  const e = (ex: number) => (b ? <path d={`M${f1(ex - r * 0.15)} ${f1(-r * 0.12)}q${f1(r * 0.15)} ${f1(r * 0.15)} ${f1(r * 0.3)} 0`} {...line(r * 0.06, ink)} /> : <g><ellipse cx={f1(ex)} cy={f1(-r * 0.16)} rx={f1(rx)} ry={f1(ry)} fill={BONE} stroke={ink} strokeWidth={f1(r * 0.045)} /><ellipse cx={f1(ex + to[0] * rx * 0.42)} cy={f1(-r * 0.16 + to[1] * ry * 0.42)} rx={f1(rx * (big ? 0.38 : 0.5))} ry={f1(ry * (big ? 0.38 : 0.52))} fill={ink} /></g>);
+  const brow = m === "glad" ? "" : `M${f1(-r * 0.5)} ${f1(-r * 0.5)}L${f1(-r * 0.18)} ${f1(-r * 0.62)}M${f1(r * 0.5)} ${f1(-r * 0.5)}L${f1(r * 0.18)} ${f1(-r * 0.62)}`, sing = 0.5 + 0.5 * pulse();
+  return <g>{e(-r * 0.26)}{e(r * 0.26)}{brow ? <path d={brow} {...line(r * 0.06, ink)} /> : null}<ellipse cx={f1(-r * 0.56)} cy={f1(r * 0.2)} rx={f1(r * 0.13)} ry={f1(r * 0.09)} fill={blush} opacity={0.5} /><ellipse cx={f1(r * 0.56)} cy={f1(r * 0.2)} rx={f1(r * 0.13)} ry={f1(r * 0.09)} fill={blush} opacity={0.5} />
+    {m === "shock" ? <ellipse cy={f1(r * 0.48)} rx={f1(r * 0.17)} ry={f1(r * 0.27)} fill="#54201a" stroke={ink} strokeWidth={f1(r * 0.05)} /> : m === "glad" ? <path d={`M${f1(-r * 0.4)} ${f1(r * 0.24)}Q0 ${f1(r * 0.36)} ${f1(r * 0.4)} ${f1(r * 0.24)}Q${f1(r * 0.24)} ${f1(r * (0.42 + 0.3 * sing))} 0 ${f1(r * (0.42 + 0.3 * sing))}Q${f1(-r * 0.24)} ${f1(r * (0.42 + 0.3 * sing))} ${f1(-r * 0.4)} ${f1(r * 0.24)}Z`} fill="#54201a" stroke={ink} strokeWidth={f1(r * 0.05)} {...round} /> : <path d={`M${f1(-r * 0.26)} ${f1(r * 0.46)}Q0 ${f1(r * (m === "worry" ? 0.36 : 0.26))} ${f1(r * 0.26)} ${f1(r * 0.46)}`} {...line(r * 0.06, ink)} />}</g>;
 };
-const sun = (c: Ctx): React.ReactNode => {
-  const up = c.L.day.sun; if (up * 4 < 0.3 || lid(c.L)) return null;
-  const col = up < 0.55 ? "#e8924a" : "#efc25a", bob = Math.sin((c.frame / 30) * Math.PI * 2) * 3, ray = Math.sin(c.frame / 30 * Math.PI) * 5;
-  return <g transform={`translate(0 ${f1((1 - up) * 520 + bob)})`}><g transform={`rotate(${f1(ray)})`}>{[...Array(12)].map((_, i) => <path key={i} transform={`rotate(${i * 30})`} d="M-15 -112L0 -154L15 -112Z" fill={blend(col, "#d9782f", 0.35)} stroke="#7a4a24" strokeWidth={3} {...round} />)}</g>{wash(c.uid, "M-96 0A96 96 0 1 1 96 0A96 96 0 1 1 -96 0Z", col, { edge: "#7a4a24", w: 4.5, k: 0.6 })}{smiley(c.frame, 96, "#4a2a18", "#c4432f", false)}</g>;
+/** the cloud a frightened sun has pulled up over itself, with both its hands on the hem */
+const blanket = (uid: string, r: number, col: string, skin: string): React.ReactNode => { const y = r * 0.34 + 4 * swing(0.25); return <g transform={`translate(${f1(3 * swing(0, show()) + 2 * Math.sin(show().g * 1.9))} ${f1(y)})`}>{wash(uid, scale("M-160 8C-214 6 -214 -62 -160 -64C-150 -100 -92 -110 -60 -84C-34 -116 60 -112 74 -84C116 -108 170 -84 152 -40C206 -34 206 8 156 8Z", r / 104, r / 78, 0, r * 0.72), col, { edge: "#5b4334", w: 4 })}{[-0.62, 0.62].map((x) => <g key={x} transform={`translate(${f1(x * r)} ${f1(-r * 0.12)})`}><path d={`M-24 6C-28 -22 -8 -26 -6 -8C-6 -30 12 -30 12 -8C16 -26 32 -18 28 6C24 26 -20 26 -24 6Z`} fill={skin} stroke="#5b4334" strokeWidth={4} {...round} /></g>)}</g>; };
+const scale = (d: string, kx: number, ky: number, dx: number, dy: number) => { let i = 0; return d.replace(/-?\d+(?:\.\d+)?/g, (v) => { const x = !(i++ % 2); return f1(Number(v) * (x ? kx : ky) + (x ? dx : dy)); }); };
+const hides = () => /^(?:danger|worry)$/.test(show().mood) && show().alive;
+const Sun = ({ uid, up, frame, x }: { uid: string; up: number; frame: number; x: number }): React.ReactNode => {
+  const s = show(), sad = s.mood === "grief" || s.mood === "real", col = sad ? "#d9cfae" : s.mood === "danger" ? "#e08a3c" : up < 0.55 ? "#e8924a" : "#efc25a", k = s.alive ? pulse() * s.bounce : 0, t = take(s.hit), n = 12;
+  return <g transform={`translate(0 ${f1((1 - up) * 520 + (sad ? 60 : 0) + k * 9)}) scale(${(1 + k * 0.035 - t * 0.08).toFixed(3)} ${(1 - k * 0.045 + t * 0.14).toFixed(3)})`}>{sad ? <circle r={132} fill="#efe6c8" opacity={0.25} /> : <g transform={`rotate(${f1(s.still ? 0 : swing() * 7 + s.n * 15)})`}>{[...Array(n)].map((_, i) => { const l = i % 2 ? 142 + 16 * (1 - k) : 150 - 12 * (1 - k); return <path key={i} transform={`rotate(${(i * 360) / n})`} d={`M-17 -110Q-12 ${f1(-l * 0.9)} 0 ${f1(-l)}Q12 ${f1(-l * 0.9)} 17 -110Z`} fill={blend(col, "#d9782f", 0.35)} stroke="#7a4a24" strokeWidth={3} {...round} />; })}</g>}{wash(uid, "M-96 0A96 96 0 1 1 96 0A96 96 0 1 1 -96 0Z", poster2(col), { edge: "#7a4a24", w: 4.5, k: 0.6 })}{smiley(frame, 96, "#4a2a18", "#c4432f", x)}{hides() && s.mood === "danger" ? blanket(uid, 96, "#e9d4ae", col) : null}</g>;
 };
-const moon = (c: Ctx): React.ReactNode => (c.L.dark < 0.45 ? null : <g transform={`translate(0 ${f1(Math.sin((c.frame / 60) * Math.PI * 2) * 4)})`}><circle r={146} fill="#f6e3b0" opacity={0.13} />{wash(c.uid, "M-104 0A104 104 0 1 1 104 0A104 104 0 1 1 -104 0Z", "#efe0b6", { edge: "#4a3b34", w: 4.5, k: 0.7 })}{smiley(c.frame, 104, "#3a2a20", "#c98a62", false)}</g>);
+/** a light's own yellow, in the stock of the film */
+const poster2 = (c: string) => blend(c, poster(c), 0.4);
+const sun = (c: Ctx, x = 850): React.ReactNode => { const up = c.L.day.sun; return up * 4 < 0.3 || lid(c.L) ? null : <Sun uid={c.uid} up={up} frame={c.frame} x={x} />; };
+const moon = (c: Ctx, x = 800): React.ReactNode => (c.L.dark < 0.45 ? null : <g transform={`translate(0 ${f1(5 * swing())})`}><circle r={150} fill="#f6e3b0" opacity={0.13} />{wash(c.uid, "M-104 0A104 104 0 1 1 104 0A104 104 0 1 1 -104 0Z", poster2("#efe0b6"), { edge: "#4a3b34", w: 4.5, k: 0.7 })}{smiley(c.frame, 104, "#3a2a20", "#c98a62", x)}{hides() ? blanket(c.uid, 104, "#6f7484", "#efe0b6") : null}</g>);
 export const nightfall = (frame: number, uid: string): React.ReactNode => <g><defs>{defs(uid)}</defs><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill="#1c2740" opacity={0.5} /><g transform="translate(850 610) scale(0.8)">{moon({ frame, uid, L: { dark: 1 } } as unknown as Ctx)}</g></g>;
 const PUFF = "M-160 8C-214 6 -214 -62 -160 -64C-160 -118 -92 -134 -60 -100C-34 -160 60 -154 74 -96C116 -122 170 -84 152 -40C206 -34 206 8 156 8Z";
 const cloud = (u: PartUse, c: Ctx, heavy: boolean) => {
@@ -74,26 +92,26 @@ const birds = (u: PartUse, c: Ctx) => { const x = ((u.x + c.frame * 1.3) % (W + 
 // ───────────── far away ─────────────
 /** a row of hills or crowns, painted in one go: it fades into the sky it stands before */
 function ridge(u: PartUse, c: Ctx, base: number, high: number, step: number, col: string, round0: boolean, far: number): React.ReactNode {
-  const w = (u.w ?? W) + 420, n = Math.max(3, Math.round(w / step)), s = skyOf(c.L); let x = -w / 2, y = -base, d = `M${f1(x)} 12L${f1(x)} ${f1(y)}`;
-  for (let i = 0; i < n; i++) { const x1 = x + w / n, y1 = -base - (R(u, `r${i}`) - 0.35) * high, top = Math.min(y, y1) - (round0 ? step * 0.46 : high * 0.3); d += round0 ? `C${f1(x - step * 0.06)} ${f1(top)} ${f1(x1 + step * 0.06)} ${f1(top)} ${f1(x1)} ${f1(y1)}` : `C${f1(x + step * 0.32)} ${f1(top)} ${f1(x1 - step * 0.32)} ${f1(top)} ${f1(x1)} ${f1(y1)}`; x = x1; y = y1; }
-  const f = blend(col, s.low, far); return wash(c.uid, `${d}L${f1(x)} 12Z`, f, { edge: blend(f, INK, 0.2), w: 2.6, big: !round0 });
+  const w = (u.w ?? W) + 420, n = Math.max(3, Math.round(w / step)), s = skyOf(c.L); const sx = (v: number) => show().x((u.x ?? 540) + v * u.s, c.layer), kk = Math.max(0.15, show().k(c.layer) * u.s), dip = (v: number) => drop(sx(v)) / kk; let x = -w / 2, y = -base + dip(-w / 2), d = `M${f1(x)} ${f1(dip(x) + 60)}L${f1(x)} ${f1(y)}`;
+  for (let i = 0; i < n; i++) { const x1 = x + w / n, y1 = -base - (R(u, `r${i}`) - 0.35) * high + dip(x1), top = Math.min(y, y1) - (round0 ? step * 0.46 : high * 0.3); d += round0 ? `C${f1(x - step * 0.06)} ${f1(top)} ${f1(x1 + step * 0.06)} ${f1(top)} ${f1(x1)} ${f1(y1)}` : `C${f1(x + step * 0.32)} ${f1(top)} ${f1(x1 - step * 0.32)} ${f1(top)} ${f1(x1)} ${f1(y1)}`; x = x1; y = y1; }
+  const f = blend(col, s.low, far); return wash(c.uid, `${d}L${f1(x)} ${f1(dip(x) + 60)}Q0 60 ${f1(-w / 2)} ${f1(dip(-w / 2) + 60)}Z`, f, { edge: blend(f, INK, 0.2), w: 2.6, big: !round0 });
 }
 const LEAF = "#7d9152", LEAF2 = "#5f7d58", EARTH = "#c79a62", GRASS = "#a3a45c";
 
 // ───────────── the ground ─────────────
-const ARC = 26;
-/** the field bulges a little towards the middle, as if the world were a ball to dance on */
-const field = (h: number) => `M${X0 - 260} ${ARC}Q${W * 0.05} ${-ARC * 0.6} ${X1 + 260} ${ARC}V${h + 460}H${X0 - 260}Z`;
+const ARC = 411;
+/** the world is a drum to dance on: its top is in the middle of the picture (show.ts drop) */
+const field = (h: number) => `M-1400 ${ARC}Q0 ${-ARC} 1400 ${ARC}V${h + 460}H-1400Z`;
 const spots = (u: PartUse, n: number, k: string, from = 50, deep = 620): [number, number, number][] => [...Array(n)].map((_, i) => { const y = from + Math.pow(R(u, `${k}y${i}`), 0.85) * deep; return [(((i + 0.5 + (R(u, `${k}x${i}`) - 0.5) * 0.9) / n) * 7.3 % 1 - 0.5) * 1140, y, 0.55 + y / 480]; });
 /** the small arcs that say grass in every old cartoon */
 const arcs = (u: PartUse, n: number, col: string) => <path d={spots(u, n, "a").map(([x, y, s]) => `M${f1(x - 24 * s)} ${f1(y)}q${f1(24 * s)} ${f1(-17 * s)} ${f1(48 * s)} 0`).join("")} {...line(4, col)} opacity={0.62} />;
 const tufts = (u: PartUse, n: number, col: string) => <path d={spots(u, n, "t").map(([x, y, s]) => `M${f1(x - 15 * s)} ${f1(y)}q${f1(-1 * s)} ${f1(-17 * s)} ${f1(-9 * s)} ${f1(-24 * s)}q${f1(12 * s)} ${f1(5 * s)} ${f1(14 * s)} ${f1(17 * s)}q${f1(1 * s)} ${f1(-22 * s)} ${f1(5 * s)} ${f1(-35 * s)}q${f1(9 * s)} ${f1(14 * s)} ${f1(7 * s)} ${f1(33 * s)}q${f1(5 * s)} ${f1(-13 * s)} ${f1(17 * s)} ${f1(-18 * s)}q${f1(-8 * s)} ${f1(13 * s)} ${f1(-8 * s)} ${f1(27 * s)}Z`).join("")} fill={col} stroke={blend(col, INK, 0.4)} strokeWidth={2.6} {...round} />;
 const stones = (u: PartUse, n: number, uid: string) => <g>{spots(u, n, "s", 90).map(([x, y, s], i) => <g key={i} transform={`translate(${f1(x)} ${f1(y)}) scale(${f1(s)})`}>{wash(uid, "M-24 6C-30 -14 -8 -24 8 -19C26 -16 30 0 22 6Z", "#b9a88a", { w: 3 })}</g>)}</g>;
 /** boards or tiles running to a point far away: a floor to stand on */
-function boards(col: string, uid: string, o: { rows: number[]; gap: number; tile?: boolean; k?: number }): React.ReactNode {
-  const edge = blend(col, INK, 0.3); let d = ""; for (let i = -9; i <= 9; i++) d += `M${f1(i * o.gap)} 0L${f1(i * o.gap * 2.35)} 900`;
-  if (o.tile) for (const y of o.rows) d += `M${X0 - 260} ${y}H${X1 + 260}`; else o.rows.forEach((y, r) => { for (let i = -8; i < 9; i += 2) { const k = i + (r % 2), s = 1 + (y / 900) * 1.35; d += `M${f1(k * o.gap * s)} ${y}H${f1((k + 1) * o.gap * s)}`; } });
-  return <g>{wash(uid, `M${X0 - 260} 0H${X1 + 260}V1300H${X0 - 260}Z`, col, { big: true, w: 0 })}<path d={d} {...line(3.4, edge)} opacity={o.k ?? 0.55} /></g>;
+function boards(col: string, uid: string, o: { rows: number[]; gap: number; tile?: boolean; k?: number; /** under the open sky it is a stretch of the drum */ out?: boolean }): React.ReactNode {
+  const edge = blend(col, INK, 0.3); let d = ""; for (let i = -9; i <= 9; i++) d += `M${f1(i * o.gap)} ${o.out ? f1(drop(540 + i * o.gap)) : 0}L${f1(i * o.gap * 2.35)} 900`;
+  if (o.tile) for (const y of o.rows) d += o.out ? `M-1400 ${f1(y + ARC * (1 - y / 900))}Q0 ${f1(y - ARC * (1 - y / 900))} 1400 ${f1(y + ARC * (1 - y / 900))}` : `M${X0 - 260} ${y}H${X1 + 260}`; else o.rows.forEach((y, r) => { for (let i = -8; i < 9; i += 2) { const k = i + (r % 2), s = 1 + (y / 900) * 1.35; d += `M${f1(k * o.gap * s)} ${y}H${f1((k + 1) * o.gap * s)}`; } });
+  return <g>{wash(uid, o.out ? field(900) : `M${X0 - 260} 0H${X1 + 260}V1300H${X0 - 260}Z`, col, { big: true, w: o.out ? 4 : 0 })}<path d={d} {...line(3.4, edge)} opacity={o.k ?? 0.55} /></g>;
 }
 const puddles = (u: PartUse, c: Ctx) => (c.L.wx.wet < 0.3 ? null : <g>{[0, 1, 2].map((i) => { const x = (R(u, `qx${i}`) - 0.5) * 900, y = 150 + i * 170, s = 0.8 + i * 0.35; return <g key={i} transform={`translate(${f1(x)} ${y}) scale(${s})`}>{wash(c.uid, "M-96 0C-90 -24 -20 -28 14 -22C64 -26 112 -8 90 9C64 28 -78 26 -96 0Z", "#8fa9a0", { w: 3 })}<path d="M-40 -6q18 -9 44 0M14 8q14 -7 32 0" {...line(3, BONE)} opacity={0.7} /></g>; })}</g>);
 const waves = (u: PartUse, c: Ctx, h: number, col: string) => { const t = Math.floor(c.frame / 5) * 5; return <path d={[...Array(22)].map((_, i) => { const y = 26 + Math.pow((i + 1) / 23, 1.4) * (h - 50), s = 0.55 + y / 420, x = ((R(u, `w${i}`) * 1400 + t * 0.8 * s) % 1400) - 700; return `M${f1(x)} ${f1(y)}q${f1(15 * s)} ${f1(-16 * s)} ${f1(30 * s)} 0t${f1(30 * s)} 0t${f1(30 * s)} 0`; }).join("")} {...line(4, col)} opacity={0.7} />; };
@@ -107,15 +125,15 @@ function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
       case "ground_mud_path": case "ground_road": { const road = id === "ground_road", col = plain(road ? "#8f8371" : EARTH); return <>{land(road ? "#b3a27a" : GRASS)}{wash(uid, "M-84 -4C-140 220 -330 480 -640 900H640C380 480 170 220 92 -4Z", col, { w: 4, edge: blend(col, INK, 0.4) })}{road ? <path d="M2 34l1 34M4 110l3 52M9 210l5 74M18 340l8 100M32 500l12 130" {...line(11, plain("#ecd9a8"))} strokeLinecap="butt" /> : null}{arcs({ ...u, v: (u.v * 5.1) % 1 }, 8, blend(col, INK, 0.45))}{road ? null : tufts(u, 6, plain(LEAF))}</>; }
       case "ground_sand": return <>{land("#e0c48c")}{arcs(u, 12, "#8d6c42")}{stones(u, 4, uid)}{num(u.o?.surf) ? waves(u, c, 100, "#f6ecd0") : null}</>;
       case "ground_water": case "flood_water": { const sh = Math.max(0.05, Math.min(1, num(u.o?.shore, 1))), col = plain("#6f9c96"); return <>{wash(uid, `M${X0 - 260} 0H${X1 + 260}V${h + 460}H${X0 - 260}Z`, col, { big: true, w: 0 })}{waves(u, c, h * sh, blend(col, BONE, 0.55))}{sh < 1 ? <g transform={`translate(0 ${f1(h * sh)})`}>{wash(uid, field(h), plain(EARTH), { big: true, w: 4 })}{arcs(u, 7, "#6d4d30")}</g> : null}</>; }
-      case "ground_brick": return boards(plain("#b9704c"), uid, { rows: [28, 62, 104, 156, 220, 298, 392, 504, 640], gap: 74, k: 0.5 });
-      case "ground_footpath": case "ground_roof": case "void_grid": return boards(plain("#bfae90"), uid, { rows: [40, 100, 184, 300, 456, 660], gap: 128, tile: true });
+      case "ground_brick": return boards(plain("#b9704c"), uid, { rows: [28, 62, 104, 156, 220, 298, 392, 504, 640], gap: 74, k: 0.5, out: true, tile: false });
+      case "ground_footpath": case "ground_roof": case "void_grid": return boards(plain("#bfae90"), uid, { rows: [40, 100, 184, 300, 456, 660], gap: 128, tile: true, out: true });
       // a room has a floor, never open ground with stones on it
       case "floor_mosaic": return boards(plain("#c9b08a"), uid, { rows: [60, 160, 310, 520], gap: 190, tile: true, k: 0.45 });
       case "floor_clay": return <>{wash(uid, `M${X0 - 260} 0H${X1 + 260}V1300H${X0 - 260}Z`, plain("#b98a5c"), { big: true, w: 0 })}{arcs(u, 7, "#7d5633")}</>;
       case "floor_tile": return boards(plain("#cdbb98"), uid, { rows: [40, 100, 184, 300, 456, 660], gap: 128, tile: true, k: 0.5 });
       case "floor_wood": return boards(plain("#a8713f"), uid, { rows: [70, 190, 340, 540], gap: 104 });
       case "floor_deck": return boards(plain("#9a6a40"), uid, { rows: [36, 84, 148, 232, 340, 480, 660], gap: 900, tile: true });
-      case "floor_red_cement": return <>{wash(uid, `M${X0 - 260} 0H${X1 + 260}V1300H${X0 - 260}Z`, plain("#a8503a"), { big: true, w: 0 })}{arcs(u, 6, "#6f2e20")}</>;
+      case "floor_red_cement": return <>{wash(uid, `M${X0 - 260} 0H${X1 + 260}V1300H${X0 - 260}Z`, plain("#a8503a"), { big: true, w: 0 })}{/* the black and cream border every red floor has, once along the wall and once before our feet */}{[[34, 22, 0.55], [470, 78, 1.5]].map(([y, d, k], j) => { const dark0 = blend(plain("#a8503a"), INK, 0.62); return <g key={j}><path d={`M-1300 ${y}H1300M-1300 ${y + d * 1.9}H1300`} {...line(7 * k, dark0)} /><path d={[...Array(j ? 17 : 41)].map((_, i) => { const x = (i - (j ? 8 : 20)) * 112 * k, m = y + d * 0.95; return `M${f1(x - 36 * k)} ${f1(m)}L${f1(x)} ${f1(m - d * 0.62)}L${f1(x + 36 * k)} ${f1(m)}L${f1(x)} ${f1(m + d * 0.62)}Z`; }).join("")} fill={plain("#dcb888")} stroke={dark0} strokeWidth={f1(3.4 * k)} {...round} /></g>; })}{arcs(u, 6, "#6f2e20")}</>;
       case "floor_carpet": return <g>{boards(plain("#a8713f"), uid, { rows: [70, 190, 340, 540], gap: 104 })}{wash(uid, "M-400 130H400L560 480H-560Z", "#a8473a", { w: 5 })}<path d="M-356 160H356L488 448H-488Z" {...line(6, "#e3b45c")} /></g>;
       default: return <>{land(EARTH)}{arcs(u, 13, blend(EARTH, INK, 0.5))}{stones(u, 4, uid)}</>;
     }
@@ -123,6 +141,14 @@ function ground(id: string, u: PartUse, c: Ctx): React.ReactNode {
   const inside = id.startsWith("floor");
   return <g>{body}{puddles(u, c)}{inside ? <path d={`M${X0 - 260} 0H${X1 + 260}`} {...line(5, PENCIL)} opacity={0.75} /> : null}</g>;
 }
+
+// ───────────── whatever stands on the drum ─────────────
+/** where a part of the place stands on the picture, and the turn that gives it: it goes down with the ground and leans out with it */
+function stand(u: PartUse, c: Ctx, node: React.ReactNode, sway = 0): React.ReactNode {
+  const x = show().x(u.x, c.layer), k = Math.max(0.15, show().k(c.layer) * u.s), b = sway * swing((u.v * 7) % 1 > 0.5 ? 1 : 0) * show().bounce;
+  return <g transform={`translate(0 ${f1(drop(x) / k)}) rotate(${f1(fan(x) + b)})`}>{node}</g>;
+}
+const nOf = (u: PartUse) => Math.floor(u.v * 9973);
 
 // ───────────── what grows ─────────────
 /** a crown like a heap of dumplings */
@@ -166,31 +192,92 @@ function grown(id: string, u: PartUse, c: Ctx): React.ReactNode | undefined {
 /** the parts of a place this style paints from scratch; every other part is repainted shape by shape by `worldPaint` */
 export function drawPart(id: string, u: PartUse, c: Ctx): React.ReactNode | undefined {
   if (id.startsWith("ground_") || id.startsWith("floor_") || id === "void_grid" || id === "flood_water") return ground(id, u, c);
+  const dark = Math.max(0, Math.min(0.5, (c.L.dark - 0.2) * 0.8));
   switch (id) {
     case "sky_dome": case "stars": return null;
     case "fog_bank": case "puddles": return null; // (the ground has its own when it is wet)
     case "sun": return <g transform={`translate(${f1(Math.max(0, 850 / Math.max(0.2, u.s) - u.x))} 0)`}>{sun(c)}</g>;
-    case "moon": return moon(c);
+    case "moon": return moon(c, show().x(u.x, "sky"));
     case "cloud_cumulus": case "cloud_wisp": return cloud(u, c, false);
     case "cloud_monsoon": case "cloud_anvil": return cloud(u, c, true);
-    case "birds": return birds(u, c);
+    case "birds": return show().mood === "danger" || show().mood === "real" ? null : birds(u, c);
     case "treeline_village": return ridge(u, c, 74, 60, 104, LEAF2, true, 0.34);
     case "jungle_canopy": return ridge(u, c, 120, 90, 120, LEAF2, true, 0.2);
     case "hills_low": case "hills_tea": return <g>{ridge(u, c, 130, 190, 380, "#8f8f78", false, 0.52)}{ridge({ ...u, v: (u.v * 3.7) % 1 }, c, 56, 80, 280, LEAF, false, 0.34)}</g>;
     case "field_horizon": return ridge(u, c, 30, 30, 110, LEAF, true, 0.36);
     case "river_far_bank": return ridge(u, c, 36, 34, 92, LEAF2, true, 0.4);
+    case "skyline_modern": case "skyline_old": case "skyline_colonial": case "skyline_future": return <Skyline n={nOf(u)} x={show().x(u.x, c.layer)} w={(u.w ?? W) + 260} air={skyOf(c.L).low} col={id === "skyline_modern" ? "#5f7d78" : id === "skyline_old" ? "#a5724e" : "#7d8a7c"} lit={c.L.lit} high={id === "skyline_modern" || id === "skyline_future" ? 1.25 : 0.8} />;
+    case "electric_pole": return stand(u, c, <Pole x={show().x(u.x, c.layer)} n={nOf(u)} />);
+    case "lamp_post": return stand(u, c, <Lamp x={show().x(u.x, c.layer)} n={nOf(u)} lit={c.L.lit} />);
   }
-  return grown(id, u, c);
+  if (/^(?:wall_clock|round_clock)$/.test(id)) return <g transform={id === "round_clock" ? "translate(0 -68)" : "translate(0 -55)"}><Clock x={show().x(u.x, c.layer)} r={id === "round_clock" ? 74 : 62} hour={c.L.day.hour} /></g>;
+  if (id === "photo_frame") return <g transform="translate(0 -70)"><Portrait x={show().x(u.x, c.layer)} n={nOf(u)} /></g>;
+  if (id === "street_lamp") return stand(u, c, <g transform="scale(1.7)"><Lamp x={show().x(u.x, c.layer)} n={nOf(u)} lit={c.L.lit} /></g>);
+  if (id === "round_tree" || id === "autumn_tree") return stand(u, c, <g transform="scale(1.5)">{grown("tree_generic", u, c)}</g>, 1.7);
+  if (id === "terrace") return <>{[-1, 0, 1].map((i) => <React.Fragment key={i}>{stand({ ...u, x: u.x + i * 500 * u.s }, c, <g transform={`translate(${i * 500} 0)`}><House q={lookOf(id, nOf(u) + i * 7)!} n={nOf(u) + i * 7} x={show().x(u.x + i * 500 * u.s, c.layer)} uid={c.uid} air={0.12} dark={dark} lit={c.L.lit} /></g>)}</React.Fragment>)}</>;
+  const q = lookOf(id, nOf(u)); if (q) return stand(u, c, <House q={q} n={nOf(u)} x={show().x(u.x, c.layer)} uid={c.uid} air={0.12} dark={dark} lit={c.L.lit} />);
+  const n = grown(id, u, c); return n === undefined || n === null ? n : stand(u, c, n, /tufts|reeds|kash|bush/.test(id) ? 0 : 1.7);
 }
+/** what goes by on a ride, in the same hand. The stage says where on the picture it is now (`x`) */
+/** a clock that lives on the wall: it ticks with the band, its hands are its moustache, its pendulum the tail of the beat */
+function Clock({ x, r, hour }: { x: number; r: number; hour: number }): React.ReactNode {
+  const s = show(), a = (hour / 12) * 360, tick = s.alive ? 3.5 * swing() * s.bounce : 0, brass = poster("#e3ad3b"), p = 16 * swing(0.5) * (s.alive ? 1 : 0.4);
+  return <g transform={`rotate(${f1(tick)})`}><g transform={`rotate(${f1(p)} 0 ${f1(r * 0.7)})`}><path d={`M0 ${f1(r * 0.7)}V${f1(r * 1.9)}`} {...line(7)} /><circle cy={f1(r * 1.98)} r={f1(r * 0.24)} fill={brass} stroke={INK} strokeWidth={5} /></g><path d={`M${f1(-r * 0.72)} ${f1(-r * 0.78)}L${f1(-r * 0.95)} ${f1(-r * 1.2)}M${f1(r * 0.72)} ${f1(-r * 0.78)}L${f1(r * 0.95)} ${f1(-r * 1.2)}`} {...line(8)} /><circle cx={f1(-r * 0.92)} cy={f1(-r * 1.1)} r={f1(r * 0.24)} fill={brass} stroke={INK} strokeWidth={5} /><circle cx={f1(r * 0.92)} cy={f1(-r * 1.1)} r={f1(r * 0.24)} fill={brass} stroke={INK} strokeWidth={5} />
+    <circle r={f1(r * 1.1)} fill={poster("#8f3f30")} stroke={INK} strokeWidth={6} /><circle r={f1(r * 0.88)} fill={BONE} stroke={INK} strokeWidth={4} />{s.alive ? <g transform={`translate(0 ${f1(-r * 0.12)})`}>{smiley(s.g, r * 0.8, INK, "#d98a6a", x)}</g> : null}
+    <path d={[...Array(12)].map((_, i) => { const q = (i / 6) * Math.PI, k = i % 3 ? 0.78 : 0.7; return `M${f1(Math.sin(q) * r * k)} ${f1(-Math.cos(q) * r * k)}L${f1(Math.sin(q) * r * 0.84)} ${f1(-Math.cos(q) * r * 0.84)}`; }).join("")} {...line(4)} /><path d={`M0 0L${f1(Math.sin(a * Math.PI / 180) * r * 0.42)} ${f1(-Math.cos(a * Math.PI / 180) * r * 0.42)}M0 0L${f1(Math.sin(a * 12 * Math.PI / 180) * r * 0.64)} ${f1(-Math.cos(a * 12 * Math.PI / 180) * r * 0.64)}`} {...line(6)} /></g>;
+}
+/** somebody's great-aunt in a frame: she sees everything, and it hangs a little askew after every hit */
+function Portrait({ x, n }: { x: number; n: number }): React.ReactNode {
+  const s = show(), hit = s.hit >= 0 && s.hit < 40, r = 44, tilt = s.alive ? (hit ? 9 * Math.exp(-s.hit / 14) * Math.cos(s.hit / 2.4) + 4 : (rand(n, "pt") - 0.5) * 4) : 0;
+  return <g transform={`rotate(${f1(tilt)} 0 -84)`}><path d="M-34 -78L0 -118L34 -78" {...line(4)} /><rect x={-66} y={-82} width={132} height={164} rx={8} fill={poster("#e3ad3b")} stroke={INK} strokeWidth={6} /><rect x={-48} y={-64} width={96} height={128} rx={46} fill="#cdbf9c" stroke={INK} strokeWidth={4} /><path d="M-40 52C-40 22 40 22 40 52C20 66 -20 66 -40 52Z" fill={poster("#6f6358")} stroke={INK} strokeWidth={4} /><circle cy={-8} r={r * 0.78} fill={living("#c89a72")} stroke={INK} strokeWidth={4} /><path d="M-35 -10C-38 -52 38 -52 35 -10C20 -30 -20 -30 -35 -10Z" fill={blend(BONE, INK, 0.25)} stroke={INK} strokeWidth={4} {...round} /><circle cy={-50} r={13} fill={blend(BONE, INK, 0.25)} stroke={INK} strokeWidth={4} /><g transform="translate(0 0)">{smiley(s.g + 60, r * 0.72, INK, "#b98a72", x)}</g></g>;
+}
+const GREEN: Record<string, string> = { tree: "tree_generic", palm: "palm_coconut", banana: "banana", bush: "bush", reeds: "reeds", grass: "grass_tufts" };
+export const roadItem = (it: RoadItem): React.ReactNode | undefined => {
+  const at = (it as { x?: number }).x ?? 0, x = at || 540, n = Math.abs(it.i) * 31 + Math.floor(it.v * 977), s = show(), night = s.night, y = at ? drop(x) : 0, put = (node: React.ReactNode, sway = 0) => <g transform={at ? `translate(0 ${f1(y)}) rotate(${f1(fan(x) + sway * swing(n % 2) * s.bounce)})` : undefined}>{node}</g>, air = it.layer === "far" ? 0.45 : 0.1;
+  const part = GREEN[it.kind]; if (part) return put(grown(part, { part, x: 0, y: 0, s: 1, v: (it.v * 7.31 + Math.abs(it.i) * 0.137) % 1 } as PartUse, { frame: s.g, uid: "none" } as Ctx), 2);
+  const q = lookOf(it.kind, n); if (q) return put(<House q={q} n={n} x={x} air={air} dark={night ? 0.35 : 0} lit={night} />);
+  switch (it.kind) {
+    case "skyline": return put(<Skyline n={n} x={x} w={330} air={night ? "#4a5468" : s.mood === "danger" ? "#d98a55" : "#ead9a6"} col="#5f7d78" lit={night} />);
+    case "treeline": case "hill": { const col = blend(poster(it.kind === "hill" ? "#8f8f78" : LEAF2), night ? "#343c4e" : s.mood === "danger" ? "#d98a55" : "#ead9a6", 0.45); let d = "M-190 40"; for (let j = 0; j < 5; j++) { const px = -190 + j * 76, h = (it.kind === "hill" ? 130 : 84) + rand(n, `t${j}`) * 66; d += `C${px + 4} ${f1(-h - 34)} ${px + 74} ${f1(-h - 30)} ${px + 76} ${j === 4 ? 40 : f1(-h * 0.62)}`; } return put(<path d={`${d}Z`} fill={col} stroke={blend(col, INK, 0.25)} strokeWidth={3} {...round} />); }
+    case "pole": return it.layer === "front" ? null : put(<Pole x={x} n={n} />);
+    case "lamp": return put(<Lamp x={x} n={n} lit={night} />);
+    case "sign": return put(<Sign x={x} n={n} />);
+    case "billboard": return put(<Sign x={x} n={n} big />);
+    case "fence": return put(<Fence n={n} />);
+    case "stall": return put(<House q={{ ...lookOf("shop", n)!, w: 210, h: 210, roof: "tin" }} n={n} x={x} air={air} dark={night ? 0.35 : 0} />);
+  }
+  return undefined;
+};
 
 // ───────────── everything else, shape by shape ─────────────
 const sizeOf = (tag: string, p: ShapeProps): number => (tag === "circle" ? num(p.r) * 2 : tag === "ellipse" ? Math.max(num(p.rx), num(p.ry)) * 2 : tag === "rect" ? Math.max(num(p.width), num(p.height)) : 90);
+/** the ground the stage lays down flat is a stretch of the drum here: its edge falls away to both sides, and a road goes over it with it */
+function bend(tag: string, p: ShapeProps): ShapeProps | null {
+  const s = show(); if (s.inside) return null;
+  if (tag === "rect") { const y = num(p.y); if (num(p.x) !== -20 || num(p.width) !== W + 40 || y < 60 || num(p.height) < 80) return null; const { x: _x, y: _y, width: _w, height: _h, ...o } = p; void _x; void _y; void _w; void _h; return { ...o, as: "path", d: `M-20 ${f1(y + drop(-20))}Q540 ${f1(y - drop(-20))} ${W + 20} ${f1(y + drop(-20))}V${H + 60}H-20Z` }; }
+  if (tag !== "path" || typeof p.d !== "string" || p.fill === "none" || !/^M[-\d. L]+Z$/.test(p.d)) return null;
+  const v = p.d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [], pts: [number, number][] = []; for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), top = Math.min(...ys); if (pts.length < 3 || pts.length > 9 || top < s.line - 30 || top > s.line + 640 || Math.max(...ys) - top > 900 && top > s.line + 200) return null;
+  const wide = Math.max(...xs) - Math.min(...xs), at = ([x, y]: [number, number]) => `${f1(x)} ${f1(y + drop(x) * Math.max(0, 1 - (y - s.line) / 760))}`, n = wide > 300 ? 9 : 1; if (wide < 20) return null;
+  return { ...p, d: `M${pts.flatMap((a, i) => { const b = pts[(i + 1) % pts.length], m = Math.abs(b[0] - a[0]) > 200 ? n : 1; return [...Array(m)].map((_, k) => at([a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m])); }).join("L")}Z` };
+}
+const pointsOf = (tag: string, p: ShapeProps): [number, number][] => { const t = tag === "polygon" ? String(p.points ?? "") : tag === "path" && /^M[-\d. ,LHVZ]+Z?$/i.test(String(p.d ?? "")) && !/[HVhvl]/.test(String(p.d)) ? String(p.d) : ""; const v = (t.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number), o: [number, number][] = []; if (tag === "rect") { const x = num(p.x), y = num(p.y), w = num(p.width), h = num(p.height); return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; } for (let i = 0; i + 1 < v.length; i += 2) o.push([v[i], v[i + 1]]); if (o.length === 5 && o[0][0] === o[4][0] && o[0][1] === o[4][1]) o.pop(); return o; };
+/** the bare front of whatever the story had built out of doors (a roof one stands on, a cliff of a house) is a house of this town too: rows of small windows and a few loose bricks */
+function clad(tag: string, p: ShapeProps, f: string): ShapeProps[] {
+  const s = show(), q = pointsOf(tag, p); if (s.inside || q.length !== 4) return []; const l = [...q].sort((a, b) => a[0] - b[0]), L = l.slice(0, 2).sort((a, b) => a[1] - b[1]), R = l.slice(2).sort((a, b) => a[1] - b[1]);
+  const w = R[0][0] - L[0][0], hl = L[1][1] - L[0][1], hr = R[1][1] - R[0][1]; if (Math.abs(L[0][0] - L[1][0]) > 14 || Math.abs(R[0][0] - R[1][0]) > 14 || w < 230 || Math.min(hl, hr) < 330 || (R[1][1] + L[1][1]) / 2 < s.line - 40) return [];
+  const at = (u: number, v: number) => { const y0 = L[0][1] + (R[0][1] - L[0][1]) * u, h = hl + (hr - hl) * u; return `${f1(L[0][0] + w * u)} ${f1(y0 + h * v)}`; }, h = (hl + hr) / 2, cols = Math.max(1, Math.round(w / 230)), rows = Math.max(1, Math.round(h / 300)); let win = "", lit = "", sill = "", brick = "";
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const u = (c + 0.5) / cols, v = (r + 0.5) / rows, a = 44 / w, b = 74 / h, on = s.night && rand(c * 7 + r, "cl") < 0.4, d = `M${at(u - a, v + b)}L${at(u - a, v - b * 0.5)}Q${at(u - a, v - b)} ${at(u, v - b)}Q${at(u + a, v - b)} ${at(u + a, v - b * 0.5)}L${at(u + a, v + b)}ZM${at(u, v - b)}L${at(u, v + b)}M${at(u - a, v)}L${at(u + a, v)}`; if (on) lit += d; else win += d; sill += `M${at(u - a * 1.4, v + b * 1.12)}L${at(u + a * 1.4, v + b * 1.12)}`; }
+  for (let i = 0; i < 9; i++) { const u = 0.04 + rand(i, "bu") * 0.86, v = 0.03 + rand(i, "bv") * 0.92; brick += `M${at(u, v)}L${at(u + 46 / w, v)}L${at(u + 46 / w, v + 20 / h)}L${at(u, v + 20 / h)}Z`; }
+  const o = { as: "path" as const, ...round }, base = {} as ShapeProps; return [...(brick ? [{ ...base, ...o, d: brick, fill: "none", stroke: blend(f, INK, 0.3), strokeWidth: 3 }] : []), ...(win ? [{ ...base, ...o, d: win, fill: blend(f, s.night ? "#141826" : "#3d4a4c", 0.7), stroke: blend(f, INK, 0.75), strokeWidth: 5 }] : []), ...(lit ? [{ ...base, ...o, d: lit, fill: "#f2c65a", stroke: INK, strokeWidth: 5 }] : []), { ...base, ...o, d: sill, fill: "none", stroke: blend(f, INK, 0.75), strokeWidth: 9 }];
+}
 export function worldPaint(depth: "far" | "mid" | "near"): Paint {
   const air = depth === "far" ? 0.3 : depth === "mid" ? 0.14 : 0, w = depth === "far" ? 2.4 : depth === "mid" ? 3.2 : 4.2;
-  return (tag, p, { uid }) => {
+  return (tag, p0, { uid }) => { let p = p0;
     if (tag === "text") { const f = parse(p.fill); return { ...p, fill: f && lum(f) > 0.6 ? BONE : poster(p.fill), stroke: "none" }; }
     if (tag === "image") return p;
     if (tag === "stop") return parse(p.stopColor) && num(p.stopOpacity, 1) > 0.9 ? { ...p, stopColor: blend(poster(p.stopColor as string), "#dccba2", 0.25) } : p;
+    const bent = bend(tag, p); if (bent) p = bent;
     const rgb = parse(p.fill), hasLine = !!p.stroke && p.stroke !== "none";
     if (!rgb) return hasLine ? { ...p, stroke: parse(p.stroke) ? blend(poster(p.stroke), "#d8c8a0", air) : p.stroke, strokeWidth: num(p.strokeWidth, 3), ...round } : p;
     const f = blend(poster(p.fill), "#dccba2", air + (depth === "near" ? 0.05 : 0)), big = sizeOf(tag, p), wall = tag === "rect" && num(p.width) >= 700;
@@ -198,14 +285,15 @@ export function worldPaint(depth: "far" | "mid" | "near"): Paint {
     if (num(p.opacity, 1) < 0.55 && !hasLine) return { ...p, fill: f };
     const edge = depth === "near" ? (dark(f) ? INK : PENCIL) : blend(f, INK, depth === "mid" ? 0.45 : 0.3), solo = { ...p, fill: f, stroke: wall ? "none" : edge, strokeWidth: wall ? 0 : Math.max(1.6, Math.min(w, big * 0.09)), ...round };
     if (big < 64) return solo;
-    return [solo, { ...p, fill: `url(#${uid}${wall ? "pool" : "wash"})`, stroke: "none" }];
+    return [solo, { ...p, fill: `url(#${uid}${wall ? "pool" : "wash"})`, stroke: "none" }, ...(depth === "far" ? [] : clad(tag, p, f))];
   };
 }
 /** the world on a ride: the bands of land are washes without an edge, wheels keep their spokes, the sun is this style's */
 function ridePaint(): Paint {
   const near = worldPaint("near"), far = worldPaint("mid");
   return (tag, p, ctx) => {
-    if (tag === "circle" && num(p.r) === 84) return [{ ...p, fill: "#efc25a", stroke: "#7a4a24", strokeWidth: 4.5 }, { ...p, r: 112, fill: "none", stroke: "#dd9a45", strokeWidth: 26, strokeDasharray: "14 44.6" }, ...[-23, 23].map((x) => ({ ...p, cx: num(p.cx) + x, cy: num(p.cy) - 12, r: 10, fill: "#4a2a18", stroke: "none" })), ...[-44, 44].map((x) => ({ ...p, cx: num(p.cx) + x, cy: num(p.cy) + 16, r: 11, fill: "#c4432f", stroke: "none", opacity: 0.45 })), { ...p, cy: num(p.cy) + 6, r: 38, fill: "none", stroke: "#4a2a18", strokeWidth: 5, strokeLinecap: "round", strokeDasharray: "80 400", transform: `rotate(30 ${num(p.cx)} ${num(p.cy) + 6})` }];
+    // (the sun of the page plays its part there too)
+    if (tag === "circle" && num(p.r) === 84) return null;
     // the clouds go by without a line, as they do in every other sky
     if (tag === "ellipse" && parse(p.fill) && lum(parse(p.fill)!) > 0.86) return [{ ...p, fill: "#f3e5c4", stroke: "none" }, { ...p, fill: `url(#${ctx.uid}wash)`, stroke: "none" }];
     if (tag === "rect" && num(p.width) >= 1000) { if (num(p.y) < 40 || !parse(p.fill)) return null; const f = blend(poster(p.fill), "#dccba2", 0.18); return [{ ...p, fill: f, stroke: "none" }, { ...p, fill: `url(#${ctx.uid}pool)`, stroke: "none" }]; }
@@ -215,11 +303,12 @@ function ridePaint(): Paint {
 }
 
 export const place: PlaceHand = {
-  page: (plan, L, o) => (o.outdoor ? <Sky L={L} uid={o.uid} /> : <g><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill="#d9c08c" /><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill={`url(#${o.uid}pool)`} /></g>),
+  page: (plan, L, o) => (o.outdoor ? <g><Sky L={L} uid={o.uid} />{plan.layers ? null : <g transform="translate(850 330)">{L.dark > 0.45 ? moon({ L, uid: o.uid, frame: o.frame } as unknown as Ctx) : sun({ L, uid: o.uid, frame: o.frame } as unknown as Ctx)}</g>}</g> : <g><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill="#d9c08c" /><rect x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} fill={`url(#${o.uid}pool)`} /></g>),
   part: drawPart,
   piece: (kind, frame) => (kind === "tree" ? <TreePiece frame={frame} /> : undefined),
   paint: worldPaint,
   ride: ridePaint(),
+  roadItem,
 };
 const TREE: PartUse = { part: "", x: 0, y: 0, s: 1, v: 0.37 };
 const TreePiece: React.FC<{ frame: number }> = ({ frame }) => <g transform="translate(190 60)"><defs>{defs("rhtree")}</defs>{trunk("rhtree", 420, 44, 0)}<g transform={`rotate(${f1(Math.sin((frame / 30) * Math.PI) * 0.9)} 0 -400)`}>{crown(TREE, "rhtree", 0, -540, 222, 176, LEAF)}</g></g>;

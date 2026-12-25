@@ -4,11 +4,17 @@ import { FLOOR } from "../catalog";
 import type { PartUse } from "../../place/types";
 import type { Ctx } from "../../place/parts/kit";
 import { placeLight } from "../../place/light";
+import { manner } from "../manner/rubberHose";
 import type { ArtStyle, BubbleProps, ShellProps } from "./common";
 import { BONE, INK } from "./rubberHose/ink";
 import { Card } from "./rubberHose/crowd";
 import { Film, weather } from "./rubberHose/film";
 import { Marks } from "./rubberHose/marks";
+import { matter } from "./rubberHose/matter";
+import { join } from "./rubberHose/joins";
+import { frame } from "./rubberHose/over";
+import { page } from "./rubberHose/page";
+import { readOwn } from "./rubberHose/show";
 import { Actor } from "./rubberHose/people";
 import { spill } from "./rubberHose/spill";
 import { defs, drawPart, nightfall, place, worldPaint } from "./rubberHose/world";
@@ -26,7 +32,7 @@ const Shell: React.FC<ShellProps> = ({ plan, frame, uid, night }) => {
   const at = (id: string, q: PartUse) => <g key={`${id}${q.v}`} transform={`translate(${q.x} ${q.y})`}>{drawPart(id, q, c)}</g>;
   return (
     <g>
-      {place.page({ outdoor: out } as Parameters<typeof place.page>[0], L, { uid, frame, outdoor: out })}
+      {place.page({ outdoor: out, layers: [] } as unknown as Parameters<typeof place.page>[0], L, { uid, frame, outdoor: out })}
       {out ? <>{at(night ? "moon" : "sun", u(0.4, 820, 300))}{at("cloud_cumulus", u(0.31, 260, 330))}{at("cloud_cumulus", u(0.72, 760, 560))}{at(town ? "field_horizon" : "hills_low", u(0.37, 540, FLOOR))}</> : null}
       {at(out ? (plan.backdrop === "river" ? "ground_water" : town ? "ground_footpath" : "ground_grass") : "floor_wood", u(0.61, 540, FLOOR, plan.backdrop === "river" ? { shore: 0.3 } : undefined))}
     </g>
@@ -71,5 +77,14 @@ export const rubberHose: ArtStyle = {
   film: (frame, uid) => <Film frame={frame} uid={uid} />,
   // light is painted as light was in ink: a pale wash and short rays that turn on twos, never a blur over a face
   glow: (at, r, age) => { const t = Math.floor(age / 6) % 2, q = r * 0.42; return <g transform={`translate(${at.x} ${at.y})`}><circle r={q} fill="#f2b53c" opacity={0.2} /><path d={[...Array(10)].map((_, i) => { const a = ((i + t * 0.5) / 10) * Math.PI * 2, k = r * (i % 2 ? 0.66 : 0.8); return `M${(Math.cos(a) * r * 0.5).toFixed(1)} ${(Math.sin(a) * r * 0.5).toFixed(1)}L${(Math.cos(a) * k).toFixed(1)} ${(Math.sin(a) * k).toFixed(1)}`; }).join("")} fill="none" stroke="#e3a02c" strokeWidth={7} strokeLinecap="round" /></g>; },
+  page,
+  readOwn,
+  frame,
+  join,
+  matter,
+  manner,
+  projection: "drum",
+  fullRate: "drum",
+  near: (d) => ({ ink: d ? "#0d0f18" : "#1c120d", rim: d ? "#232637" : "#3a271c" }),
   words: { color: "#fff3d6", said: "#f2b53c", stroke: INK, line: 0.24 },
 };

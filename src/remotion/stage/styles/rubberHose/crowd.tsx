@@ -2,21 +2,22 @@ import React from "react";
 import { EDGE_POSES, skeleton, type Pose } from "../../../crowd/cards";
 import { BODY, type BodyType, type Outfit } from "../../../crowd/pools";
 import { INK } from "./ink";
+import { show } from "./show";
 
 /**
  * People in the crowd: extras from the same studio, on the same hoses, with a thinner line and dots for eyes, so the
  * cast stays in front. Drawn once per body, clothes, pose and frame; the colours are the crowd layer's own variables.
  */
 type P = { x: number; y: number };
-const f1 = (n: number) => n.toFixed(1), LINE = "#3b2a20";
+const f1 = (n: number) => n.toFixed(1), LINE = "#5d4532";
 const pen = { fill: "none", stroke: LINE, strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 /** a hose from a to c that bends through b */
 const hose = (a: P, b: P, c: P) => { const q = { x: 2 * b.x - (a.x + c.x) / 2, y: 2 * b.y - (a.y + c.y) / 2 }; return `M${f1(a.x)} ${f1(a.y)}Q${f1(b.x + (q.x - b.x) * 0.8)} ${f1(b.y + (q.y - b.y) * 0.8)} ${f1(c.x)} ${f1(c.y)}`; };
-/** laid over a colour the crowd brings: cloth is yellowed, skin warmed so small faces still read at dusk */
-const over = (fill: string) => (fill === "var(--skin)" ? "#dda271" : fill.startsWith("var(--h") && fill !== "var(--hair)" ? "#a87a48" : undefined);
-const tube = (key: string, d: string, w: number, fill: string, cap: "round" | "butt" = "round") => <g key={key} fill="none" strokeLinecap={cap}><path d={d} stroke={LINE} strokeWidth={w + 3} /><path d={d} stroke={fill} strokeWidth={w} />{over(fill) ? <path d={d} stroke={over(fill)} strokeWidth={w} opacity={0.42} /> : null}</g>;
+/** laid over a colour the crowd brings: they are painted into the backdrop, thin and pale as on paper, so the cast in full ink stays in front */
+const over = (fill: string) => (fill === "var(--skin)" ? "#ecc493" : fill.startsWith("var(--h") && fill !== "var(--hair)" ? "#dcc296" : undefined);
+const tube = (key: string, d: string, w: number, fill: string, cap: "round" | "butt" = "round") => <g key={key} fill="none" strokeLinecap={cap}><path d={d} stroke={LINE} strokeWidth={w + 3} /><path d={d} stroke={fill} strokeWidth={w} />{over(fill) ? <path d={d} stroke={over(fill)} strokeWidth={w} opacity={fill === "var(--skin)" ? 0.72 : 0.58} /> : null}</g>;
 /** the crowd's bright cloth, yellowed like everything else on this film */
-const shape = (key: string, d: string, fill: string) => <g key={key}><path d={d} fill={fill} />{over(fill) ? <path d={d} fill={over(fill)} opacity={0.42} /> : null}<path d={d} fill="none" stroke={LINE} strokeWidth={1.5} strokeLinejoin="round" /></g>;
+const shape = (key: string, d: string, fill: string) => <g key={key}><path d={d} fill={fill} />{over(fill) ? <path d={d} fill={over(fill)} opacity={0.58} /> : null}<path d={d} fill="none" stroke={LINE} strokeWidth={1.5} strokeLinejoin="round" /></g>;
 
 export function Card({ body, outfit: o, pose, frame, back, ghost }: { body: BodyType; outfit: Outfit; pose: Pose; frame: number; back: boolean; ghost: boolean }): React.ReactElement {
   const s = skeleton(body, pose, frame), B = BODY[body] ?? BODY.slim, H = B.h, r = s.r * 1.55, cx = s.head.x, hy = s.head.y - s.r * 0.25, ny = s.sy + 0.02 * H, out: React.ReactNode[] = [], sw = s.sw, hw = s.hw * 1.3, edge = EDGE_POSES.has(pose);
@@ -40,20 +41,20 @@ export function Card({ body, outfit: o, pose, frame, back, ghost }: { body: Body
     const sh = { x: cx + d * sw * 0.78, y: ny + 0.05 * H }, el = { x: e.x + d * 1.8, y: e.y };
     out.push(tube(`a${d}`, hose(sh, el, a), aw, skin));
     if (!ghost && o.top !== "vest" && o.top !== "sari") out.push(tube(`s${d}`, tunic || dress ? hose(sh, el, { x: el.x + (a.x - el.x) * 0.75, y: el.y + (a.y - el.y) * 0.75 }) : `M${f1(sh.x)} ${f1(sh.y)}L${f1((sh.x + el.x) / 2)} ${f1((sh.y + el.y) / 2)}`, aw * 1.3, top, "butt"));
-    out.push(<circle key={`m${d}`} cx={f1(a.x)} cy={f1(a.y)} r={f1(aw * 0.95)} fill={skin} stroke={LINE} strokeWidth={1.4} />);
+    out.push(<g key={`m${d}`}><circle cx={f1(a.x)} cy={f1(a.y)} r={f1(aw * 0.95)} fill={skin} />{ghost ? null : <circle cx={f1(a.x)} cy={f1(a.y)} r={f1(aw * 0.95)} fill="#ecc493" opacity={0.72} />}<circle cx={f1(a.x)} cy={f1(a.y)} r={f1(aw * 0.95)} fill="none" stroke={LINE} strokeWidth={1.4} /></g>);
   }
   if (o.extra === "stick" && !s.lap) out.push(<path key="st" d={`M${f1(s.aR.x)} ${f1(s.aR.y - 5)}L${f1(s.aR.x + 3)} ${edge ? f1(0.27 * H) : 0}`} {...pen} strokeWidth={2.8} />);
   if (o.extra === "gamchha" || o.extra === "orna") out.push(shape("gm", `M${f1(cx - sw * 0.7)} ${f1(ny + 1)}Q${f1(cx)} ${f1(ny + 7)} ${f1(cx + sw * 0.7)} ${f1(ny + 1)}L${f1(cx + sw * 0.85)} ${f1(ny + 0.17 * H)}H${f1(cx + sw * 0.45)}L${f1(cx + sw * 0.35)} ${f1(ny + 6)}Q${f1(cx)} ${f1(ny + 10)} ${f1(cx - sw * 0.7)} ${f1(ny + 1)}Z`, acc));
   // the head
   if (o.head === "cover" && !ghost) out.push(shape("cv", `M${f1(cx - r * 1.28)} ${f1(ny + 3)}C${f1(cx - r * 1.5)} ${f1(hy - r * 1.75)} ${f1(cx + r * 1.5)} ${f1(hy - r * 1.75)} ${f1(cx + r * 1.28)} ${f1(ny + 3)}Q${f1(cx)} ${f1(ny + 6)} ${f1(cx - r * 1.28)} ${f1(ny + 3)}Z`, o.top === "sari" ? top : acc));
   const hidden = back && o.head !== "bald";
-  if (!(hidden && o.head === "cover")) out.push(<ellipse key="hd" cx={f1(cx)} cy={f1(hy)} rx={f1(r * 1.02)} ry={f1(r * 0.98)} fill={hidden ? hair : skin} stroke={LINE} strokeWidth={1.5} />); if (!(hidden && o.head === "cover") && !hidden && !ghost) out.push(<ellipse key="hw" cx={f1(cx)} cy={f1(hy)} rx={f1(r * 0.96)} ry={f1(r * 0.92)} fill="#dda271" opacity={0.42} />);
+  if (!(hidden && o.head === "cover")) out.push(<ellipse key="hd" cx={f1(cx)} cy={f1(hy)} rx={f1(r * 1.02)} ry={f1(r * 0.98)} fill={hidden ? hair : skin} stroke={LINE} strokeWidth={1.5} />); if (!(hidden && o.head === "cover") && !hidden && !ghost) out.push(<ellipse key="hw" cx={f1(cx)} cy={f1(hy)} rx={f1(r * 0.96)} ry={f1(r * 0.92)} fill="#ecc493" opacity={0.72} />);
   if (!back && !ghost && o.head !== "bald") out.push(shape("hr", `M${f1(cx - r * 1.02)} ${f1(hy + r * 0.05)}C${f1(cx - r * 1.15)} ${f1(hy - r * 1.42)} ${f1(cx + r * 1.15)} ${f1(hy - r * 1.42)} ${f1(cx + r * 1.02)} ${f1(hy + r * 0.05)}Q${f1(cx + r * 0.7)} ${f1(hy - r * 0.6)} ${f1(cx)} ${f1(hy - r * 0.52)}Q${f1(cx - r * 0.7)} ${f1(hy - r * 0.6)} ${f1(cx - r * 1.02)} ${f1(hy + r * 0.05)}Z`, hair));
   if (o.head === "bun") out.push(<circle key="bn" cx={f1(cx)} cy={f1(hy - r * 1.15)} r={f1(r * 0.42)} fill={hair} stroke={LINE} strokeWidth={1.5} />);
   if (o.head === "plait") out.push(tube("pl", hose({ x: cx + r * 0.9, y: hy + r * 0.2 }, { x: cx + r * 1.45, y: ny }, { x: cx + r * 1.1, y: ny + 0.12 * H }), 3.4, hair));
   if (!back) {
     const glad = pose === "cheer" || pose === "sitg_cheer" || pose === "site_cheer", scared = pose === "panic", ey = hy + r * 0.02, e = r * 0.33;
-    out.push(<g key="fc"><ellipse cx={f1(cx - e)} cy={f1(ey)} rx={1.5} ry={f1(r * 0.26)} fill={INK} /><ellipse cx={f1(cx + e)} cy={f1(ey)} rx={1.5} ry={f1(r * 0.26)} fill={INK} />{glad ? <path d={`M${f1(cx - r * 0.42)} ${f1(hy + r * 0.36)}Q${f1(cx)} ${f1(hy + r * 1.1)} ${f1(cx + r * 0.42)} ${f1(hy + r * 0.36)}Z`} fill="#7a2c20" stroke={LINE} strokeWidth={1.2} strokeLinejoin="round" /> : scared || ghost ? <ellipse cx={f1(cx)} cy={f1(hy + r * 0.56)} rx={f1(r * 0.17)} ry={f1(r * 0.24)} fill="#54201a" /> : <path d={`M${f1(cx - r * 0.34)} ${f1(hy + r * 0.42)}q${f1(r * 0.34)} ${f1(r * 0.3)} ${f1(r * 0.68)} 0`} {...pen} strokeWidth={1.3} />}</g>);
+    out.push(<g key="fc"><ellipse cx={f1(cx - e)} cy={f1(ey)} rx={1.5} ry={f1(r * 0.26)} fill={INK} /><ellipse cx={f1(cx + e)} cy={f1(ey)} rx={1.5} ry={f1(r * 0.26)} fill={INK} />{glad ? <path d={`M${f1(cx - r * 0.42)} ${f1(hy + r * 0.36)}Q${f1(cx)} ${f1(hy + r * 1.1)} ${f1(cx + r * 0.42)} ${f1(hy + r * 0.36)}Z`} fill="#7a2c20" stroke={LINE} strokeWidth={1.2} strokeLinejoin="round" /> : scared || ghost || show().mood === "danger" || show().mood === "fear" ? <ellipse cx={f1(cx)} cy={f1(hy + r * 0.56)} rx={f1(r * 0.17)} ry={f1(r * 0.24)} fill="#54201a" /> : <path d={`M${f1(cx - r * 0.3)} ${f1(hy + r * 0.5)}q${f1(r * 0.3)} ${f1(r * (show().mood === "glad" && Math.round(o.top.length + o.head.length) % 2 ? 0.26 : -0.05))} ${f1(r * 0.6)} 0`} {...pen} strokeWidth={1.3} />}</g>);
   }
   if (o.extra === "basket") out.push(shape("bk", `M${f1(cx - r * 1.35)} ${f1(hy - r * 1.75)}H${f1(cx + r * 1.35)}L${f1(cx + r * 0.95)} ${f1(hy - r * 0.9)}H${f1(cx - r * 0.95)}Z`, "#c4935c"));
   return <g>{out}</g>;

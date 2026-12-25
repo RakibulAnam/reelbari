@@ -1,7 +1,7 @@
 import React from "react";
 import { rand } from "../../seed";
 import { H, W } from "../../catalog";
-import { BONE, line } from "./ink";
+import { BONE, line, stockNow } from "./ink";
 import { grainTile } from "./tile";
 
 /**
@@ -12,7 +12,10 @@ import { grainTile } from "./tile";
 const f1 = (v: number) => v.toFixed(1);
 export const Film: React.FC<{ frame: number; uid: string }> = ({ frame, uid }) => {
   const c = Math.floor(frame / 3), s = Math.floor(frame / 54), x = 90 + rand(s, "sx") * 900, t = (frame % 54) / 54, dust = rand(c, "d");
-  return (
+  const st = stockNow();
+  return (<>
+    {/* the silver film: whatever a story brings with it, the colour goes out of the whole picture at once */}
+    {st === "silver" ? <div style={{ position: "absolute", inset: 0, background: "#8a8273", mixBlendMode: "color", opacity: 0.66 }} /> : null}
     <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
       <defs>
         <radialGradient id={`${uid}edge`} gradientUnits="userSpaceOnUse" cx={0} cy={0} r={1} gradientTransform="translate(540 940) scale(860 1300)"><stop offset="0.5" stopColor="#2a170c" stopOpacity={0} /><stop offset="0.8" stopColor="#2a170c" stopOpacity={0.14} /><stop offset="1" stopColor="#1c0f08" stopOpacity={0.44} /></radialGradient>
@@ -22,7 +25,7 @@ export const Film: React.FC<{ frame: number; uid: string }> = ({ frame, uid }) =
       <rect width={W} height={H} fill={`url(#${uid}grain)`} />
       {rand(s, "on") < 0.7 ? <path d={`M${f1(x + Math.sin(frame / 7) * 2)} -5L${f1(x + 5)} ${H + 5}`} {...line(2, BONE)} opacity={0.3 * Math.sin(t * Math.PI)} /> : null}
       {dust < 0.4 ? <g fill="#2a1a10" opacity={0.55}>{[0, 1, 2].map((i) => <circle key={i} cx={f1(rand(c, `x${i}`) * W)} cy={f1(rand(c, `y${i}`) * H)} r={f1(1.6 + rand(c, `r${i}`) * 3)} />)}</g> : null}
-    </svg>
+    </svg></>
   );
 };
 
