@@ -55,7 +55,7 @@ function isCarried(s: WorldSupport, on: WorldSurface | undefined, m: Medium): bo
   if (s.by !== "feet") return true;
   if (s.move === "slide" || s.move === "glide" || s.move === "spin" || s.move === "bounce" || s.move === "climb") return true;
   if (m.kind === "thin" && (s.move === "walk" || s.move === "run") && !on) return true;
-  return !!on && (on.kind === "rope" || on.kind === "bounce" || (s.move === "still" && (on.kind === "waves" || on.kind === "breaker" || on.kind === "deck" || (on.kind === "slope" && on.grip < 0.3))));
+  return !!on && (/* (the bed of a pond lies farther back than the rows of the stage go) */ on.id === "pondbed" && !!s.path || on.kind === "rope" || on.kind === "bounce" || (s.move === "still" && (on.kind === "waves" || on.kind === "breaker" || on.kind === "deck" || (on.kind === "slope" && on.grip < 0.3))));
 }
 
 /**
@@ -116,7 +116,7 @@ export function worldAt(w: WorldBlock, c: Moment): WorldFull {
       } else {
         if (climbs && level && !p) at = [Math.min(hill[0], top[0]) + 0.5 + gone!, 0, at[2]];
         else if (!p && on.from && on.to && (s.move === "slide" || s.move === "glide") && on.kind === "slope") { const run = clamp(since / Math.max(0.5, dur * (1 - s.t))); at = along(on, on.from[1] >= on.to[1] ? run : 1 - run, sec); }
-        const hx = s.by === "hands" && on.kind === "flat" && on.from && on.to ? clamp(at[0], Math.min(on.from[0], on.to[0]), Math.max(on.from[0], on.to[0])) : at[0] /* (whoever hangs is beside the edge, not on it) */, y = heightAt(on, hx, at[2], sec); normal = normalAt(on, hx, at[2], sec);
+        const hx = (s.by === "hands" || (s.by === "feet" && s.move === "still")) && on.kind === "flat" && on.from && on.to ? clamp(at[0], Math.min(on.from[0], on.to[0]), Math.max(on.from[0], on.to[0])) : at[0] /* (whoever hangs is beside the edge, not on it) */, y = heightAt(on, hx, at[2], sec); normal = normalAt(on, hx, at[2], sec);
         at = [at[0], s.by === "hands" ? y - (climbs ? 1.06 : 1.12) * ks : s.by === "medium" || s.by === "none" ? (p ? at[1] : y - 0.35 * ks) : y + (s.by === "belly" || s.by === "back" ? 0.16 * ks : s.by === "knees" || (s.by === "hands+feet" && !climbs) ? 0.46 * ks : 0) + (on.kind === "bounce" ? Math.max(0, bounceAt(on, sec).y) : 0), at[2]];
       }
     } else if (!p && s.by !== "feet" && s.by !== "seat") at = [0, s.by === "belly" || s.by === "back" ? (m0.kind === "water" ? sized.m * 0.5 : 0.16 * ks) : s.by === "knees" || (s.by === "hands+feet" && !climbs) ? 0.46 * ks : s.by === "hands+feet" ? 0.95 * ks + (gone ?? 0) : s.by === "head" ? 0.95 * ks : sized.m * 0.5, 0];

@@ -12,7 +12,7 @@ import { grounded, laid, type Paving } from "../surface3";
  * floor is quieter than its people: joints pressed in with a ruler, hardly another colour. In a home a woven rug lies in the middle.
  */
 /** where the slab ends towards the lens: just before the nearest row somebody can stand on */
-export const EDGE = -21.4;
+export const EDGE = -19;
 const SIDE = ROOM.x + 0.5, BENCH = -0.95;
 const KINDS: [RegExp, Exclude<Paving, "plain">][] = [[/wood|plank|deck|parquet/, "planks"], [/brick|cobble|paver/, "bricks"], [/mosaic|tile|marble|concrete|lino|cement/, "tiles"]];
 const HOME = /home|house|living|bed|flat|sitting|family|village_room|hut|study|parlou?r|room$/;
@@ -43,11 +43,14 @@ export function clayRoom(o: Opts): Setting | null {
   // the slab from the side: the floor's own roll, a pale layer, a dark foot
   const under = shade(col, -0.34), pale = mix(col, "#f2dfc0", 0.55), R: [number, number, string][] = [[0.24, -0.225, shade(col, -0.06)], [0.23, -0.52, pale], [0.27, -0.76, under]];
   R.forEach(([r, y, c], i) => { slab.add(roll(look, SIDE * 2 + r * 2, r, y, c, seed + i, "x", [0, EDGE])); for (const q of [-1, 1]) slab.add(roll(look, long, r, y, c, seed + 9 + i, "z", [q * SIDE, (z0 + EDGE) / 2])); });
-  // the maker's bench, dark round the lamp
-  const bench = laid(look, "planks", mix("#7a4a30", shade(col, -0.4), 0.25), 5, -80, 80, -110, 40, 12); bench.position.y = BENCH; slab.add(bench);
+  // the maker's bench, pale worn wood
+  const bench = laid(look, "planks", mix("#c98a5a", shade(col, 0.1), 0.25), 5, -80, 80, -110, 40, 12); bench.position.y = BENCH; slab.add(bench);
   if (HOME.test(plan?.recipe ?? "room")) slab.add(rug(look, seed));
   // two crumbs and a ball of the clay it was made of, left at the foot of the slab
-  const b = new Bench(look), rnd = (k: number) => ((Math.sin(seed * 12.9 + k * 78.2) * 43758.5) % 1 + 1) % 1; for (let i = 0; i < 6; i++) { const r = 0.12 + rnd(i) * 0.3; b.on().ball(r, [pale, "#c8453a", "#2f7f8a", "#e2a63a"][i % 4], -9 + rnd(i + 9) * 18, BENCH + r * 0.8, EDGE + 0.9 + rnd(i + 20) * 2.2); } slab.add(b.build({ seed, kind: "small" }));
+  const b = new Bench(look), rnd = (k: number) => ((Math.sin(seed * 12.9 + k * 78.2) * 43758.5) % 1 + 1) % 1; for (let i = 0; i < 6; i++) { const r = 0.12 + rnd(i) * 0.3; b.on().ball(r, [pale, "#c8453a", "#2f7f8a", "#e2a63a"][i % 4], -9 + rnd(i + 9) * 18, BENCH + r * 0.8, EDGE + 0.9 + rnd(i + 20) * 2.2); }
+  // and his tools, laid down where he left them: a roller, a wooden knife, a loop of wire on its handle
+  { const m = b.on(), y = BENCH, z = EDGE + 1.5, s = seed % 2 ? 1 : -1; m.stick([s * 2.2, y + 0.3, z + 1.1], [s * 5.6, y + 0.3, z + 0.5], 0.3, "#e0b070"); for (const q of [[1.6, 1.2], [5.6, 0.5]] as const) m.stick([s * q[0], y + 0.3, z + q[1]], [s * (q[0] + 0.55), y + 0.3, z + q[1] - 0.1], 0.13, "#8a4a2c"); m.stick([-s * 3, y + 0.12, z + 0.7], [-s * 5.4, y + 0.12, z + 1.5], 0.12, "#d8a868"); m.box(0.5, 0.07, 1.1, "#f0d8a8", -s * 2.7, y + 0.08, z + 0.55, { ry: 1.25 }); }
+  slab.add(b.build({ seed, kind: "small" }));
   // who looks from behind the people looks out of the set: there, far off in the dusk, is the wall of the workshop with one shelf (one-sided: a lens beyond it looks through)
   const shop = mix(set.wall, "#a8704c", 0.6), wall = new THREE.PlaneGeometry(170, 60, 6, 3).rotateY(Math.PI).translate(0, 29, 39), board = new THREE.PlaneGeometry(90, 1.2, 4, 1).rotateY(Math.PI).translate(6, 9, 38.6);
   slab.add(grounded(look, wall, shop, look.material("ground"), seed), grounded(look, board, mix(shop, "#8a5a3a", 0.5), look.material("ground"), seed + 3));

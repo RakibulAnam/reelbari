@@ -5,6 +5,7 @@ import type { ShotFrame } from "../../stage/shotframe";
 import { Bench } from "../cast3";
 import type { Look3 } from "../look3";
 import { at, axes, before, depthAt, eyeOf, type Eye } from "../space3";
+import { matter } from "./matter";
 import { lampAt, POOL } from "./table";
 
 /**
@@ -52,18 +53,21 @@ function smallThing(look: Look3, what: NonNullable<ClayOwn["small"]>["what"], u:
 }
 
 export function near(look: Look3, sf: ShotFrame): THREE.Object3D[] {
-  const { pl } = sf, eye = eyeOf(sf.cam), ax = axes(eye), t = pl.shotT, own = (pl.shot as { own?: { clay?: ClayOwn } }).own?.clay, hour = lampAt.hour, room = !!hour?.indoor, out: THREE.Object3D[] = [];
+  const { pl } = sf, eye = eyeOf(sf.cam), ax = axes(eye), t = pl.shotT, own = (pl.shot as { own?: { clay?: ClayOwn } }).own?.clay, hour = lampAt.hour, room = !!hour?.indoor, unlit = !!hour?.out && !hour.lamp, out: THREE.Object3D[] = [];
   const view = sf.lens?.solved?.view ?? sf.solved.view, inPic = pl.actors.map((a) => ({ a, ...standing(sf, a) })), list = inPic.filter(({ p }) => { const q = seen(eye, [p[0], p[1] + 1.8, p[2]], ax); return q.z > 0.6 && q.x > -80 && q.x < 1160; }), who = list.length ? list : inPic;
-  { const w = (pl as { world?: { surfaces: { kind: string; mat: string }[]; forces: { f: { kind?: string } }[] } }).world; lampAt.brown = !!w && (w.surfaces.some((q) => q.kind === "waves" && q.mat === "mud") || w.forces.some((q) => /flood/.test(JSON.stringify(q.f.kind ?? "")))); }
+  { const w = (pl as { world?: { surfaces: { kind: string; mat: string }[]; forces: { f: { kind?: string } }[] } }).world; lampAt.brown = !!w && (w.surfaces.some((q) => q.kind === "waves" && q.mat === "mud") || w.forces.some((q) => /flood/.test(JSON.stringify(q.f.kind ?? ""))));  POOL.uSea.value = (pl.staging?.shots ?? []).some((q) => (q.set ?? 0) === (pl.shot.set ?? 0) && ((w2) => w2?.place?.horizon?.kind === "sea" || !!w2?.surfaces?.some((x) => x.id === "beyond" && x.kind === "waves" && x.mat === "water"))((q as { world?: { place?: { horizon?: { kind?: string } }; surfaces?: { id: string; kind: string; mat: string }[] } }).world)) ? 1 : 0; }
   // ── the lamp: over the middle of those who are in the picture, wide enough for all of them ──
   const xs = who.map((q) => q.p[0]), zs = who.map((q) => q.p[2]), mx = who.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0, mz = who.length ? (Math.min(...zs) + Math.max(...zs)) / 2 : -30, wide = Math.max(0, ...who.map((q) => Math.hypot(q.p[0] - mx, q.p[2] - mz)));
-  const d = hour?.dark ?? 0; let k = room ? (hour!.out ? 0.35 : 0.92) : 0.3 + d * 0.3, low = room ? 0.4 - d * 0.12 : 0.55 - d * 0.1, reach = wide + 2.8;
+  const d = hour?.dark ?? 0; let k = room ? (unlit ? 0.35 : 0.92) : 0.3 + d * 0.3, low = room ? 0.4 - d * 0.12 : 0.55 - d * 0.1, reach = wide + 2.8;
   const lamp = own?.table?.find((q) => q.lamp); if (lamp) { const u = ease((t - lamp.t) / lamp.d); k += (1 - k) * u; low += ((room ? 0.12 : 0.24) - low) * u; reach -= 0.8 * u; }
-  POOL.uPool.value.set(mx, mz, reach, (room ? 8 : 16) - (lamp ? 3 * ease((t - lamp.t) / lamp.d) : 0)); POOL.uPoolK.value.set(k, low, 0.02 + d * 0.12 + (hour?.out ? 0.1 : 0), sf.p2.sec ?? 0);
-  if (room && d < 0.45 && !hour!.out) POOL.uPane.value.set(0.42, 0, -26.2, 6.4);
+  POOL.uPool.value.set(mx, mz, reach, (room ? 8 : 16) - (lamp ? 3 * ease((t - lamp.t) / lamp.d) : 0)); POOL.uPoolK.value.set(k, low, 0.02 + d * 0.12 + (unlit ? 0.1 : 0), sf.p2.sec ?? 0);
+  if (room && d < 0.45 && !unlit) POOL.uPane.value.set(0.42, 0, -26.2, 6.4);
   // ── the table turns under a lamp that stands still: the shadows go round it ──
   const from = (pl.shot.cam ?? []).reduce((m, q) => (q.cut && q.t <= t + 1e-6 && q.t > m ? q.t : m), 0), turned = (own?.table ?? []).reduce((m, q) => (q.deg && t >= q.t && q.t >= from - 1e-6 ? m + q.deg * ease((t - q.t) / q.d) : m), 0); /* (it stays where it was turned to until the next cut) */
   if (turned && lampAt.key) { const key = lampAt.key, c = key.target.position, a = (turned * Math.PI) / 180, x = key.position.x - c.x, z = key.position.z - c.z; key.position.set(c.x + x * Math.cos(a) + z * Math.sin(a), key.position.y, c.z - x * Math.sin(a) + z * Math.cos(a)); }
+  if (lampAt.front) lampAt.front.visible = look.round.small > 5;
+  // ── smoke, fire, rain, wind ──
+  { const far = Math.max(8, ...who.map((q) => seen(eye, [q.p[0], q.p[1] + 1.8, q.p[2]], ax).z)); out.push(...matter(look, sf, { eye, ax, mid: [mx, who.length ? Math.min(...who.map((q) => q.p[1])) : 0, mz], far, outdoor: !room })); }
   // ── the lens: sharp from the nearest to the farthest of those the picture is about ──
   const names = view?.frame ?? [], about = who.filter((q) => names.includes(q.a.who)), sharp = (about.length ? about : who).map((q) => seen(eye, [q.p[0], q.p[1] + 1.8, q.p[2]], ax).z).filter((z) => z > 0.5);
   if (sharp.length) { const a = Math.min(...sharp), b = Math.max(...sharp); lampAt.focus = { a: Math.max(0.3, a * 0.62), b: b + 1.6 + a * 0.06, blur: Math.max(7, Math.min(17, 190 / a)), corner: 0.26 }; } else lampAt.focus = { a: 0, b: 999, blur: 0, corner: 0.26 };

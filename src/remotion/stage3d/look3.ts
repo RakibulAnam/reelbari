@@ -78,6 +78,8 @@ export type Look3 = {
   eye?: (solved: Solved, now: WorldNow | undefined, sf?: ShotFrame) => Cam;
   setting?: (plan: PlacePlan | null, now: Opts3) => Setting | null;
   near?: (sf: ShotFrame) => THREE.Object3D[];
+  /** what of the world's matter this look makes itself in `near`, so the shared forms are left out: what burns, smoke that hangs, rain and snow, what machines give off */
+  own?: ReadonlySet<"heat" | "smoke" | "rain" | "puffs">;
   far: { blur: number };
   shadow: { size: number; radius: number } | null;
   /** once per held pose, before drawing: a surface that is pressed again a little differently for each picture */

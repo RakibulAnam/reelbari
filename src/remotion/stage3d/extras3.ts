@@ -35,8 +35,8 @@ function star(look: Look3) { const b = new Bench(look), m = b.on(); for (let i =
 // ───────────── rain and snow: strings and beads of clay between the camera and the people ─────────────
 function weather(x: Extras) {
   const kind = x.sf.pl.shot.weather; if (kind !== "rain" && kind !== "storm" && kind !== "snow") return; if (x.sf.p2.place && !x.sf.p2.place.outdoor) return;
-  const k = x.sf.pl.shot.weather ? x.sf.pl.weatherIntensity ?? 1 : 1, tall = 16, snow = kind === "snow", steps = Math.max(1, Math.round(3 * k)), t = (x.frame / x.fps) * (snow ? 1.3 : 19);
-  for (let s = 0; s < steps; s++) for (const up of [0, 1]) {
+  const own = x.look.own?.has("rain"), k = x.sf.pl.shot.weather ? x.sf.pl.weatherIntensity ?? 1 : 1, tall = 16, snow = kind === "snow", steps = Math.max(1, Math.round(3 * k)), t = (x.frame / x.fps) * (snow ? 1.3 : 19);
+  if (!own) for (let s = 0; s < steps; s++) for (const up of [0, 1]) {
     const o = x.form(`rain|${kind}|${s}`, () => { const b = new Bench(x.look), R = (n: number) => { const v = Math.sin(n * 127.1 + s * 311.7) * 43758.5; return v - Math.floor(v); }; for (let i = 0; i < 22; i++) { const X = (R(i) - 0.5) * 13, Y = R(i + 50) * tall, Z = (R(i + 90) - 0.5) * 6; if (snow) b.on().ball(0.06 + R(i + 9) * 0.07, "#fbfdff", X, Y, Z); else b.on().stick([X, Y, Z], [X - 0.14, Y - 0.5 - R(i + 9) * 0.4, Z], 0.03, i % 3 ? "#9fd0f0" : "#d4ecfa"); } return b.build({ kind: "small", size: 0.5, shadow: false }); });
     const off = ((t * (1 + s * 0.13) + s * 5.3) % tall + tall) % tall; o.position.set(snow ? Math.sin(t * 0.8 + s) * 0.4 : off * 0.24 - 2, 2 - off + (up ? tall : 0), -25); x.add(o);
   }
