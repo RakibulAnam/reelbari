@@ -4,7 +4,10 @@ import type { Cam, Solved } from "../../stage/cam";
 import type { ShotFrame } from "../../stage/shotframe";
 import { Bench } from "../cast3";
 import type { Look3 } from "../look3";
+import type { Shot } from "../../stage/types";
+import { worldIn } from "../../world";
 import { axes, eyeOf } from "../space3";
+import { bed, space } from "./set";
 
 /**
  * WHAT THE WATCHER IN THE CORNER DOES (shot.own.retro3d, direction/own/retro3d.ts), as far as it is in the room: the post, the
@@ -57,13 +60,22 @@ function shine(look: Look3): THREE.Group {
     crown(12, 0.62, 1.55, 0.13, "#ffd970"); crown(8, 0.55, 1.2, 0.2, "#fff4c8");
     g.children.forEach((m, i) => { m.onBeforeRender = (_r, _s, cam) => {
       const stage = g.parent, id = g.userData.thing as string; let o: THREE.Object3D | undefined; stage?.traverse((q) => { if (!o && q.visible && (q.userData.held === id || q.userData.loose === id)) o = q; }); const k = o ? (g.userData.k as number) : 0;
-      if (o) { box.setFromObject(o); box.getCenter(at3); box.getSize(size); } const r = Math.min(1.5, Math.max(0.55, size.length() * 0.42)) * k, away = at3.clone().sub(cam.position).normalize().multiplyScalar(0.35 + size.z * 0.3 + i * 0.05); m.matrixWorld.compose(at3.clone().add(away), cam.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (g.userData.turn as number) * (i ? -1 : 1))), new THREE.Vector3(r, r, r));
+      if (o) { box.setFromObject(o); box.getCenter(at3); box.getSize(size); } let r = Math.min(0.95, Math.max(0.34, size.length() * 0.34)) * k;
+      // the light is behind the thing and never on a face: it ends before the nearest head begins, or it is not there
+      if (o) { const q = at3.clone().project(cam), e = cam.projectionMatrix.elements[0] * 540 / Math.max(1, at3.clone().applyMatrix4(cam.matrixWorldInverse).length()), x = (q.x + 1) * 540, y = (1 - q.y) * 960; for (const f of (g.userData.faces as { x: number; y: number; r: number }[]) ?? []) r = Math.min(r, (Math.hypot(f.x - x, f.y - y) - f.r * 1.15) / (1.6 * e)); if (r < 0.22) r = 0; }
+      const away = at3.clone().sub(cam.position).normalize().multiplyScalar(0.35 + size.z * 0.3 + i * 0.05); m.matrixWorld.compose(at3.clone().add(away), cam.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (g.userData.turn as number) * (i ? -1 : 1))), new THREE.Vector3(r, r, r));
     }; m.matrixWorldAutoUpdate = false; }); return g;
   }) as THREE.Group;
 }
 /** everything his director put near the lens or into the light, for this held picture */
+/** what lies round people who float: hung up here and not in the place, for the deep and the dark put the place away */
+function deepOf(look: Look3, sf: ShotFrame): THREE.Object3D | null {
+  const w = worldIn(sf.pl.shot as Shot), kind = w?.medium?.base.kind, seed = (sf.pl.shot.set ?? 0) * 7 + 5, names = `${sf.p2.place?.recipe ?? ""} ${JSON.stringify(sf.pl.plan.pieces ?? [])}`;
+  if (kind === "vacuum" && w?.place?.shell !== "room") { const planet = !/earth|planet|moon|globe/.test(names), station = /hull|hatch|station|airlock|antenna|solar|module/.test(names); return made(`${look.id}|space|${seed}|${planet}|${station}`, () => space(look, seed, planet, station)); }
+  return kind === "water" ? made(`${look.id}|bed|${seed}`, () => bed(look, seed)) : null;
+}
 export function near(look: Look3, sf: ShotFrame): THREE.Object3D[] {
-  const own = readOwn((sf.pl.shot.own as Record<string, unknown> | undefined)?.retro3d), out: THREE.Object3D[] = []; if (!own) return out; const t = sf.pl.shotT, f = fore(look, sf, own); if (f) out.push(f);
-  const i = own.item; if (i && t >= i.t && t < i.t + i.d) { const sec = (t - i.t) * long(sf), end = (i.t + i.d - t) * long(sf), g = shine(look); g.userData.thing = i.thing; g.userData.k = Math.min(1, sec / 0.25) * Math.min(1, end / 0.2) * (1 + 0.07 * Math.sin(sec * 9)); g.userData.turn = Math.floor(sec * 12) / 12 * 0.8; out.push(g); }
+  const own = readOwn((sf.pl.shot.own as Record<string, unknown> | undefined)?.retro3d), out: THREE.Object3D[] = [], deep = deepOf(look, sf); if (deep) out.push(deep); if (!own) return out; const t = sf.pl.shotT, f = fore(look, sf, own); if (f) out.push(f);
+  const i = own.item; if (i && t >= i.t && t < i.t + i.d) { const sec = (t - i.t) * long(sf), end = (i.t + i.d - t) * long(sf), g = shine(look); g.userData.thing = i.thing; g.userData.faces = sf.faces; g.userData.k = Math.min(1, sec / 0.25) * Math.min(1, end / 0.2) * (1 + 0.07 * Math.sin(sec * 9)); g.userData.turn = Math.floor(sec * 12) / 12 * 0.8; out.push(g); }
   return out;
 }

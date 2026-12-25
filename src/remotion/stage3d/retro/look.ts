@@ -147,7 +147,7 @@ function light(): Rig3 {
   const c = key.shadow.camera; c.left = -13; c.right = 13; c.top = 13; c.bottom = -13; c.near = 1; c.far = 60; c.updateProjectionMatrix();
   group.add(hemi, key, key.target, lamp);
   const set = (h: Hour3) => {
-    const d = h.dark, room = h.indoor, lit = room && (h.lamp || (d > 0.45 && !h.out)), night = room ? (h.out && !lit ? 1 : 0) : d;
+    const room = h.indoor, /* (at dawn and at dusk the low sun is there: that is no night) */ d = h.dark * (room ? 1 : 1 - 0.85 * Math.min(1, h.low * 1.4)), lit = room && (h.lamp || (d > 0.45 && !h.out)), night = room ? (h.out && !lit ? 1 : 0) : d;
     // from the side and not high: everybody has a shadow as long as themselves
     key.position.set(room ? -12 : -17 - h.low * 5, room ? 17 : 16 - h.low * 8, room ? -21 : -17);
     U.uKeyDir.value.copy(key.position).sub(key.target.position).normalize();
@@ -157,15 +157,15 @@ function light(): Rig3 {
       U.uKey.value.copy(mixc("#fff0d8", "#8f9cf0", d)).multiplyScalar(lit ? 0.36 : 1.02); U.uSky.value.copy(mixc("#c9c4dc", "#6474c8", d)).multiplyScalar(lit ? 0.68 : 0.78); U.uGnd.value.copy(mixc("#a08a94", "#3c3c78", d)).multiplyScalar(lit ? 0.5 : 0.62);
       U.uRim.value.set("#7f9cff").multiplyScalar(lit ? 0.85 : 0.3); U.uLamp.value.copy(C("#ffc078")).multiplyScalar(lit ? 3.7 : 0); U.uLampAt.value.set(...at(540, LAMP_Y + 90, 27.5));
     } else {
-      U.uKey.value.copy(mixc("#fff2d6", "#ffbb84", h.low)).lerp(C("#6f86e0"), night).multiplyScalar((1.4 - h.dull * 0.8) * (1 - night) + 0.34 * night);
-      U.uSky.value.copy(mixc("#bcc6e4", "#98a0dc", h.low)).lerp(C("#5a4f94"), night).multiplyScalar(0.6 - night * (room ? 0.02 : 0.1) + h.dull * 0.16); U.uGnd.value.copy(mixc("#8f8596", "#5c5490", h.low)).lerp(C("#352a58"), night).multiplyScalar(0.62 - night * 0.12);
+      U.uKey.value.copy(mixc("#fff2d6", "#ffbb84", h.low)).lerp(C("#6f86e0"), night).lerp(C("#ffe2b8"), h.dull * 0.6 * (1 - night)).multiplyScalar((1.4 - h.dull * 0.42) * (1 - night) + 0.34 * night);
+      U.uSky.value.copy(mixc("#bcc6e4", "#98a0dc", h.low)).lerp(C("#5a4f94"), night).multiplyScalar(0.6 - night * (room ? 0.02 : 0.1) + h.dull * 0.24); U.uGnd.value.copy(mixc("#8f8596", "#5c5490", h.low)).lerp(C("#352a58"), night).multiplyScalar(0.62 - night * 0.12);
       U.uRim.value.copy(mixc("#8fb0ff", "#ffa070", h.low)).lerp(C("#7f9cff"), night).multiplyScalar(0.24 + night * 0.3 + h.low * 0.12);
       // at night somebody's lamp burns just outside the picture
       U.uLamp.value.copy(C("#ffb878")).multiplyScalar(h.out ? 0 : Math.max(night * 2.4, h.low * 0.9)); U.uLampAt.value.set(...at(170, 640, 28));
     }
     U.uFog.value.copy(C(h.hor)).lerp(C("#4a3a66"), night * 0.75); U.uHigh.value.copy(C(h.top)).lerp(C("#232a66"), night * 0.6);
-    // haze is far behind the people and thin, unless the story's own weather is thick
-    if (room) fog.set(40, 90, 0); else fog.set(56 - h.dull * 22, 170 - h.dull * 86 - night * 30, Math.min(0.9, 0.42 + h.dull * 0.45 + night * 0.22)); U.uFogD.value.copy(fog);
+    // haze begins behind the people and takes the far things one after the other, as it did when no machine could draw them all
+    if (room) fog.set(40, 90, 0); else fog.set(50 - h.dull * 16, 150 - h.dull * 62 - night * 24, Math.min(0.9, 0.66 + h.dull * 0.24 + night * 0.12)); U.uFogD.value.copy(fog);
     post.night = room ? (lit ? 1 : h.out ? 0.4 : 0) : d;
     // the real lamps serve the shadow map and the words painted on boards
     key.intensity = 1.2; hemi.intensity = 1.6 - night * 0.9 - (lit ? 0.5 : 0); hemi.color.copy(C("#ffffff")).lerp(C(lit ? "#ffd0a0" : "#8f8ad0"), Math.max(night, lit ? 0.8 : 0));
@@ -216,7 +216,8 @@ export const retro: Look3 = {
   // paint of those years: a little dusty, never neon, never pure black or white
   tint: (hex, what) => {
     if (what === "set" && /^#(?:8a6a48|85683f)$/i.test(hex)) return FLOOD;
-    T.set(hex).getHSL(hsl, THREE.SRGBColorSpace); let { s, l } = hsl; const { h } = hsl;
+    // (the panes of a whole street that nobody has lit: the sky is in them, they are no dark holes)
+    T.set(hex).getHSL(hsl, THREE.SRGBColorSpace); let { s, l } = hsl; const { h } = hsl; /* (the panes of a whole street have the sky in them, they are no dark holes) */ if (what !== "skin" && what !== "cloth" && h > 0.54 && h < 0.68 && s > 0.25 && l < 0.6) { l = 0.42 + l * 0.34; s *= 0.62; }
     if (what === "skin") { s = Math.min(0.62, s); l = Math.max(0.2, Math.min(0.72, l)); } else { s = Math.min(what === "cloth" ? 0.72 : 0.6, s * 0.9); l = Math.max(0.1, Math.min(0.84, l)); }
     const out = `#${T.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace)}`;
     if (what === "skin") { T.set(out); const g = T.g / T.r, b = T.b / T.r; if (!skins.some(([x, y]) => x === g && y === b)) { if (skins.length > 200) skins.shift(); skins.push([g, b]); } }

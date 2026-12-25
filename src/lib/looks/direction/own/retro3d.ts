@@ -1,4 +1,4 @@
-import { close, during, has, hasThing, hook, mid, only, people, plainTalk, styleOwn, type Pic, type Sc } from "./kit";
+import { close, during, has, hasThing, hook, isStrict, mid, only, people, plainTalk, styleOwn, type Pic, type Sc } from "./kit";
 
 /**
  * The camera on the bracket. It was there before anybody came: every place has two or three fixed SPOTS (metres; x to the
@@ -55,12 +55,19 @@ export const own = styleOwn({
   pages: [
     { id: "car-behind", on: during("chase"), love: 3, cells: [1, 3], step: 0.8, looks: [{ yaw: -34, pitch: -6, fov: 50, share: 0.26, who: "all", move: { kind: "track", amount: 0.2 } }, { yaw: 158, pitch: 6, fov: 48, share: 0.3, who: "all", move: { kind: "track", amount: 0.2 } }, { yaw: 24, pitch: 20, fov: 46, share: 0.2, who: "all" }] },
     { id: "drain-then-roof", on: (s, p) => s.is === "flood" && s.stage !== "after" && mid(s, p), love: 3, cells: [1, 2], looks: [{ yaw: 8, pitch: 6, fov: 50, share: 0.3, who: "ab" }, { yaw: 26, pitch: 42, fov: 42, share: 0.15, who: "all" }] },
+    { id: "face-over-water", on: (s, p) => s.is === "flood" && s.stage !== "before" && mid(s, p), love: 2.2, looks: [{ yaw: 22, pitch: 5, fov: 38, share: 0.46, who: "a" }, { yaw: -38, pitch: 16, fov: 44, share: 0.3, who: "ab" }] },
     { id: "nobody-there", on: (s, p) => s.is === "flood" && s.stage === "after" && mid(s, p), love: 1, looks: [{ yaw: 150, pitch: 8, share: 0.36, who: "ab" }, { ...corner, share: 0.26, who: "all" }] },
     { id: "gantry", on: during("space"), love: 2.5, looks: [{ yaw: 10, pitch: -14, fov: 50, share: 0.3, who: "a" }, { yaw: 24, pitch: 34, share: 0.16, who: "all" }, { yaw: 150, pitch: 4, share: 0.28, who: "a" }] },
     { id: "glass-tank", on: during("water"), love: 2.5, looks: [{ yaw: 0, pitch: 0, fov: 36, share: 0.2, who: "all" }, { yaw: 24, pitch: 26, share: 0.28, who: "a" }, { yaw: -40, pitch: -6, share: 0.36, who: "a" }] },
-    { id: "referee-camera", on: during("sport"), love: 2.5, looks: [{ ...corner, share: 0.18, who: "all" }, { yaw: 8, pitch: -12, fov: 50, share: 0.36, who: "ab" }, { yaw: 158, pitch: 8, share: 0.26, who: "all" }] },
+// the deciding deed is large and free: the camera goes round to the side nobody stands on, never behind a back
+    { id: "free-side", on: during("sport"), love: 2.4, step: 0.8, looks: [{ yaw: 56, pitch: -4, fov: 42, share: 0.6, who: "a" }, { yaw: -34, pitch: -12, fov: 48, share: 0.52, who: "a" }, { yaw: 74, pitch: 6, fov: 40, share: 0.62, who: "a" }] },
+    { id: "under-the-hoop", on: during("sport"), love: 2.3, step: 0.8, looks: [{ yaw: -58, pitch: 2, fov: 42, share: 0.58, who: "a" }, { yaw: 148, pitch: 5, fov: 44, share: 0.54, who: "a" }, { yaw: -40, pitch: -8, fov: 46, share: 0.62, who: "a" }] },
+    { id: "referee-camera", on: during("sport"), love: 2.5, looks: [{ ...corner, share: 0.24, who: "all" }, { yaw: 52, pitch: -8, fov: 48, share: 0.4, who: "a" }] },
     { id: "round-and-again", on: during("fight"), love: 2.5, cells: [1, 3], step: 0.8, looks: [{ yaw: 24, pitch: 2, share: 0.34, who: "ab" }, { yaw: -30, pitch: -12, fov: 50, share: 0.36, who: "ab" }, { ...corner, share: 0.24, who: "ab" }] },
     { id: "it-waits", on: during("fear"), love: 1.1, looks: [{ yaw: 0, pitch: 0, fov: 36, share: 0.26, who: "ab" }, { yaw: 156, pitch: 6, share: 0.38, who: "a" }, { ...corner, share: 0.3, who: "ab" }] },
+    // a small deed of two hands: he leans in over it, close, and then lets the room stand round it again
+    { id: "over-the-hands", on: (s, p) => mid(s, p) && !isStrict(p[0].m) && has(p.slice(0, 1), "thing", "deed", "contact", "result") && hasThing(s, p.slice(0, 1)) && s.is !== "sport" && !s.f.moving && /* (three or four times in a reel) */ s.rnd("over-the-hands") < 0.55, love: 1.3, looks: [{ yaw: 24, pitch: 22, fov: 34, share: 0.2, who: "th", by: "hands" }, { yaw: -26, pitch: 3, fov: 40, share: 0.46, who: "a" }] },
+    { id: "then-the-hands", on: (s, p) => mid(s, p) && !isStrict(p[1].m) && has(p.slice(1), "thing", "deed", "contact", "result", "look") && hasThing(s, p.slice(1)) && s.is !== "sport" && !s.f.moving && s.rnd("then-the-hands") < 0.6, love: 1.5, cells: [2, 2], looks: [{ yaw: 28, pitch: 10, fov: 40, share: 0.42, who: "ab" }, { yaw: -20, pitch: 24, fov: 34, share: 0.2, who: "th", by: "hands" }] },
     { id: "second-camera", on: (s, p) => mid(s, p) && !s.grave && has(p, "result", "deed") && !s.f.moving && /* (once or twice in a reel, or it is no second camera) */ s.f.i % 5 === 3, love: 0.65, looks: [{ yaw: 14, pitch: -10, fov: 48, share: 0.38, who: "a" }, { yaw: -24, pitch: 30, fov: 46, share: 0.22, who: "all", spot: "corner" }] },
     { id: "corner-and-shoulder", on: (s, p) => plainTalk(s, p) && people(s, p) > 1, love: 0.75, looks: [{ ...corner, share: 0.26, who: "ab" }, { yaw: 40, pitch: 2, fov: 40, share: 0.5, who: "a" }] },
     { id: "empty-corner", on: (s, p) => hook(s, p) && only(p, "hook"), love: 0.85, looks: [{ ...corner, share: 0.3, who: "ab" }, { yaw: 8, pitch: -10, fov: 50, share: 0.42, who: "ab" }] },

@@ -44,7 +44,8 @@ const Leaf: React.FC<{ side: 1 | -1; a: number; away: boolean }> = ({ side, a, a
 };
 export const join: NonNullable<ArtStyle["join"]> = ({ id, half, k }) => {
   const full: React.CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%" };
-  if (id === "retro_steps") return <div style={{ ...full, background: "#000" }} />;
+  // the light under a door, and somebody's two feet go by before it: never a plain black picture, which looks like a fault
+  if (id === "retro_steps") { const x = half === "out" ? 190 + k * 330 : 540 + k * 330, n = Math.floor(k * 2); return <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={full} shapeRendering="crispEdges"><rect width={W} height={H} fill="#0a0810" /><rect x={96} y={300} width={888} height={890} fill="#120e18" /><rect x={96} y={1190} width={888} height={34} fill="#ffc470" /><polygon points="96,1224 984,1224 1080,1560 0,1560" fill="#6a4426" /><polygon points="160,1224 920,1224 980,1400 100,1400" fill="#93602f" />{[0, 1].map((i) => <polygon key={i} points={`${x + i * 120},1190 ${x + 76 + i * 120},1190 ${x + 96 + i * 124},${i === n ? 1470 : 1540} ${x - 20 + i * 116},${i === n ? 1470 : 1540}`} fill="#0d0a12" />)}</svg>; }
   if (id !== "retro_door") return null; const out = half === "out";
   // it falls shut before the lens, all at once; behind it is dark, and then it opens away from us on another place
   const u = out ? 1 - Math.min(1, (k * 1.12) ** 2) : Math.max(0, (k - 0.16) / 0.84), a = u * u * (3 - 2 * u), veil = out ? (1 - a) * 0.5 : (1 - a) * 0.85;

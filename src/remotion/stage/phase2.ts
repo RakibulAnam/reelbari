@@ -44,7 +44,7 @@ export function phase2Of(pl: Play, template: string | undefined, fps: number, du
   const sec = Math.max(0.05, durationInFrames / (fps || 30));
   let place: PlacePlan | null = null;
   try { place = ((namesPack(pl.plan) && packsOf()?.packPlacePlanForSet) || placePlanForSet)(pl.plan, { seed: pl.staging?.seed ?? 0, index: shot.set ?? 0, style: template }) ?? null; } catch { place = null; }
-  if (place) place = onTheBank(place);
+  if (place) place = noTwins(onTheBank(place), pl.staging);
   if (place && (shot as { world?: { arena?: unknown } }).world?.arena) place = forPlay(place);
   let regions: WaterRegion[] = [];
   if (shot.water) {
@@ -70,6 +70,13 @@ export function phase2Of(pl: Play, template: string | undefined, fps: number, du
 const BANK_EDGE = BASE - 72;
 const banked = new WeakMap<PlacePlan, PlacePlan>();
 const played = new WeakMap<PlacePlan, PlacePlan>();
+/** what somebody of the reel rides or drives is not strewn about the place as decoration too: two of them stand into each other */
+const single = new WeakMap<PlacePlan, Map<string, PlacePlan>>();
+function noTwins(place: PlacePlan, staging: { shots?: readonly unknown[] } | null | undefined): PlacePlan {
+  const own = [...new Set((staging?.shots ?? []).flatMap((s) => ((s as { world?: { assemblies?: { what?: string }[] } }).world?.assemblies ?? []).map((a) => a.what ?? "")))].filter(Boolean).sort(); if (!own.length) return place;
+  const twin = (part: string) => own.some((w) => part === w || part === `${w}_parked`); if (!place.layers.some((l) => l.items.some((u) => twin(u.part)))) return place;
+  let m = single.get(place); if (!m) single.set(place, (m = new Map())); const k = own.join(); let p = m.get(k); if (!p) m.set(k, (p = { ...place, layers: place.layers.map((l) => ({ ...l, items: l.items.filter((u) => !twin(u.part)) })) })); return p;
+}
 const WET = /^ground_(?:paddy|water|mudflat|mustard|tea|road|brickfield)$/;
 /** a game brings its own goal, hoop, net and ring, where its rules want them, and is played on dry ground with nothing growing in it: the reeds, the standing rice and the road of the place are left out */
 function forPlay(place: PlacePlan): PlacePlan {
