@@ -366,7 +366,7 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
   const limbs = new Map(fig.groups.flatMap((g) => { const q = g.kind === "arm" || g.kind === "leg" ? fig.frame.limbs.find((x) => x.limb.id === g.name && HOSED.test(x.limb.kind)) : undefined; return q ? [[g.name, { leg: q.limb.use === "leg", ...limbArt(g, q, fig, w, b, n, clear, { nk, grow }, cut) }] as const] : []; })), trunk = fig.groups.findIndex((g) => g.kind === "torso");
   const crying = fig.body.form === "upright" && fig.frame.face.mood === "sad" && fig.frame.limbs.filter((q) => { if (q.limb.use !== "arm") return false; const z = fig.at(q.points[q.points.length - 1]); return Math.hypot(z[0] - fig.head.x, z[1] - fig.head.y) < fig.head.r * 1.25; }).length > 1;
   // a skirt over folded legs lies on them
-  const heap = fig.groups.find((g) => g.kind === "skirt"), lap = heap && (lapped(fig.frame) || (!!fig.body.recipe.build && post === "sit" && fig.frame.settle > 0.5)) ? heap : null, seq = lap ? order.flatMap((g) => (g === lap ? [] : g === order.filter((q) => q.kind === "leg").at(-1) ? [g, lap] : [g])) : order;
+  const heap = fig.groups.find((g) => g.kind === "skirt"), lap = heap && (lapped(fig.frame) || fig.frame.squats || (!!fig.body.recipe.build && post === "sit" && fig.frame.settle > 0.5)) ? heap : null, seq = lap ? order.flatMap((g) => (g === lap ? [] : g === order.filter((q) => q.kind === "leg").at(-1) ? [g, lap] : [g])) : order;
   return (
     <g>
       {ghost ? <Aura fig={fig} look={ghost} sec={n.sec} /> : null}

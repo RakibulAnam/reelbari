@@ -15,7 +15,7 @@ import * as mod from "node:module";
 import { CharacterSchema, SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
 import type { Layout } from "../src/remotion/stage/catalog";
 import type { Shot } from "../src/remotion/stage/types";
-import type { Deed, Is, Look, Mark, Rec, Seen, SeenBody } from "../src/lib/story/types";
+import type { Deed, Is, Look, Mark, Rec, Seen, SeenBody, Told } from "../src/lib/story/types";
 import type { Going } from "../src/lib/story/stage/motion";
 
 // (the studio is server code: outside of the server its guard is an empty module)
@@ -85,7 +85,7 @@ const CASES: Case[] = [
   { id: "rickshaw-lie", places: { road: "a road through the village" }, cast: "dev mira", start: { dev: "lie in rickshaw" }, tell: ["mira look to dev", "dev stand = stand beside rickshaw", "dev run"], see: [[1, "dev", "lie"], [2, "dev", "stand"], [3, "dev", "run"]] },
 ];
 
-const args = process.argv.slice(2), opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined), WITH = ["--style", "--save", "--made"], named = args.filter((a, i) => !a.startsWith("--") && !WITH.includes(args[i - 1]));
+const args = process.argv.slice(2), opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined), WITH = ["--style", "--save", "--made", "--halves"], named = args.filter((a, i) => !a.startsWith("--") && !WITH.includes(args[i - 1]));
 let bad = 0, asked = 0, right = 0; const say = console.log, fail = (s: string) => { bad++; say(`  ✗ ${s}`); };
 
 const text = (b: SeenBody) => `${b.pose} ${b.rel ?? ""} ${b.on ?? "ground"}`;
@@ -100,6 +100,22 @@ function holds([n, who, what]: [number, string, string], seen: Seen, at: number[
 }
 const was = ([n, who]: [number, string, string], seen: Seen, at: number[]) => looksOf(n, seen, at).slice(-3).map((l) => { const b = l.bodies.find((x) => x.who === who); return b ? `${text(b)} in ${Math.round(b.inside * 100)}` : "not in the picture"; }).join(" / ");
 
+/**
+ * BEFORE AND AFTER: a deed that changes where or how somebody or something is, is only seen when both are: how it was for at least
+ * 0.4 s before the word is over, how it is for at least 0.6 s after it. Nothing is asked of who comes from outside or goes there.
+ */
+const POSES: Record<string, RegExp> = { ride: /ride|sit/, sit: /sit|ride/, swim: /swim|float/, float: /swim|float/, crouch: /crouch|kneel|sit/, climb: /climb|hang|stand/, fly: /fly|hang/, crawl: /crawl|kneel|lie/ };
+export function halves(t: SceneTimeline, told: Told, seen: Seen, at: number[]): { asked: number; lost: string[] } {
+  const lost: string[] = [], step = seen.looks.length > 1 ? Math.max(0.05, seen.looks[1].t - seen.looks[0].t) : 0.25, sec = (m: { s: number; k: number }) => at[Math.min(at.length - 1, m.s - 1)] + m.k * ((at[m.s] ?? at.at(-1)!) - (at[m.s - 1] ?? 0)), low = (x: string | undefined) => (x ?? "").toLowerCase().replace(/[^a-z0-9]/g, ""); let asked = 0;
+  type V = { pose?: string; rel?: string; of?: string; place?: string }; const upon = (v: V) => (/^(?:on|in|under)$/.test(v.rel ?? "") ? low(v.of) : ""), differ = (p: V, q: V) => (p.pose !== q.pose && !(p.pose && POSES[p.pose]?.test(q.pose ?? ""))) || upon(p) !== upon(q);
+  const body = (l: Look, who: string, v: V) => l.bodies.some((b) => (b.who === who || b.who.replace(/\d$/, "") === who) && b.inside > 0.3 && (!v.pose || (POSES[v.pose] ?? new RegExp(`^${v.pose}$`)).test(b.pose))), thing = (l: Look, id: string, v: V) => l.lies.some((q) => q.thing === id && q.seen && (!upon(v) || low(q.of).includes(upon(v)) || upon(v).includes(low(q.of)))) || l.bodies.some((b) => (b.holds.includes(id) && b.who === v.of) || b.who === id && b.inside > 0.3);
+  const ask = (id: string, list: Told["is"][string] | Told["lies"][string], see: (l: Look, id: string, v: V) => boolean) => list.forEach((q, n) => {
+    const p = list[n - 1], v = q.v as V, u = p?.v as V | undefined, T = sec(q.a); if (!u || u.pose === "gone" || v.pose === "gone" || u.place !== v.place || v.pose === "fly" || T < 0.3 || !differ(u, v)) return; asked++;
+    const end = Math.min(sec(q.b) + 0.3, T + 5), before = seen.looks.filter((l) => l.t > Math.max(sec(p.a), T - 5) && l.t < T + 1 && see(l, id, u)).length * step, after = seen.looks.filter((l) => l.t >= T - 0.3 && l.t < end && see(l, id, v)).length * step, say = (z: V) => [z.pose, z.rel, z.of].filter(Boolean).join(" ");
+    if (before < 0.4) lost.push(`${id} at ${T.toFixed(1)} s: before (${say(u)}) seen for ${before.toFixed(1)} s`); if (after < Math.min(0.6, (end - T) * 0.6)) lost.push(`${id} at ${T.toFixed(1)} s: after (${say(v)}) seen for ${after.toFixed(1)} s`);
+  });
+  for (const [w, l] of Object.entries(told.is)) ask(w, l, body); for (const [id, l] of Object.entries(told.lies)) ask(id, l, thing); return { asked, lost };
+}
 /**
  * MOTION IS A STATE: of all the pictures in which the record has somebody running, walking or riding and they are seen, in how
  * many are they on the move; of all the pictures of a chase, in how many are both there; and is a leap over a gap seen in the air.
@@ -126,6 +142,7 @@ const ROWS: Record<string, { places: Case["places"]; rows: string[]; start?: str
   lake: { places: { lake: "a lake|water boat bank" }, rows: ["W climb to boat = sit in boat", "W row with boat", "W climb to bank = stand on bank", "W sit = sit on bank", "W run", "W leave = gone", "W come = stand on bank", "O:"] },
   roof: { places: { roof: "flat roof at night", "next-roof": "the roof across the gap" }, rows: ["W run", "W follow to O", "W jump to next-roof = stand on next-roof", "W kneel = kneel", "W sit = sit", "W stand = stand", "O:"] },
 };
+const MODE = process.env.BACK ?? "exact";
 /** the same numbers every time */
 const dice = (seed: number) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 export function madeUp(n: number): Case { const r = dice(n * 7919 + 17), keys = Object.keys(ROWS), id = keys[n % keys.length], q = ROWS[id], tell = Array.from({ length: 6 }, () => { const w = r() < 0.5 ? "mira" : "dev", o = w === "mira" ? "dev" : "mira", l = q.rows[Math.floor(r() * q.rows.length)]; return l.replace(/\bW\b/g, w).replace(/\bO\b/g, o); }); return { id: `${id}-${n}`, places: q.places, cast: "mira dev", tell, see: [] }; }
@@ -148,7 +165,9 @@ async function madeUps(from: number, to: number): Promise<void> {
     shots.forEach((shot, k) => {
       const ways = ["mira", "dev"].map((w) => ({ w, f: walkOf(shot, layouts[0], w, secs[k], metres) }));
       for (const { w, f } of ways) { const a = f(0), z = last[w]; if (a && z && /* (a picture that goes along has places of its own) */ !shot.travel && !shots[k - 1]?.travel && !a.off && !z.off && !a.carried && !z.carried && Math.abs(a.x - z.x) > 0.3 && /* (the roof they ran along now ends at the gap: a new view) */ !(gap(shot) && !gap(shots[k - 1]))) faults.push(`jump: s${k + 1} ${w} from ${z.x.toFixed(2)} to ${a.x.toFixed(2)} in the cut`);
-        const e = f(secs[k] - 0.05), is = nowOf(told.is[w], { s: k + 1, k: 1 }), /* (whoever ran is on their feet, whatever they did before) */ went = [k, k + 1].some((q) => rec.beats[q - 0]?.s === k + 1 && rec.beats[q].deeds.some((d) => (d.who === w || d.to === w) && /^(?:run|follow|go)$/.test(d.do) && !d.end)), want = is?.pose === "gone" || is?.place !== rec.places[0].id && !/roof/.test(is?.place ?? "") ? "gone" : is!.pose, /* (they leave with what they sit in) */ ride = (shot.world?.supports ?? []).find((x) => x.who === e?.carried.split(".")[0])?.path, got = !e || e.off || ride && ride.length > 1 && Math.abs(ride.at(-1)!.at[0] - ride[0].at[0]) > 3 && want === "gone" ? "gone" : e.carried ? "carried" : /ground|sit/.test(e.pose) ? "sit" : /lie|sleep/.test(e.pose) ? "lie" : /kneel/.test(e.pose) ? "kneel" : "stand"; if ((want === "gone") !== (got === "gone") || got !== "carried" && got !== "gone" && /^(?:sit|lie|kneel|stand)$/.test(want) && got !== want && !went) faults.push(`state: s${k + 1} ${w} should ${want}, has ${got}`); }
+        const e = f(secs[k] - 0.05), is = nowOf(told.is[w], { s: k + 1, k: 1 }), /* (whoever ran is on their feet, whatever they did before) */ went = [k, k + 1].some((q) => rec.beats[q - 0]?.s === k + 1 && rec.beats[q].deeds.some((d) => (d.who === w || d.to === w) && /^(?:run|follow|go)$/.test(d.do) && !d.end)), want = is?.pose === "gone" || is?.place !== rec.places[0].id && !/roof/.test(is?.place ?? "") ? "gone" : is!.pose, /* (they leave with what they sit in) */ ride = (shot.world?.supports ?? []).find((x) => x.who === e?.carried.split(".")[0])?.path, got = !e || e.off || ride && ride.length > 1 && Math.abs(ride.at(-1)!.at[0] - ride[0].at[0]) > 3 && want === "gone" ? "gone" : e.carried ? "carried" : /ground|sit/.test(e.pose) ? "sit" : /lie|sleep/.test(e.pose) ? "lie" : /kneel/.test(e.pose) ? "kneel" : "stand"; const /* (gone, and told to do something all the same: scene.ts brings them in for it, from a second before the deed to two and a half after it, and for no longer) */ acts = told.deeds.filter((d) => d.who === w && d.do !== "leave" && d.at.s === k + 1 && nowOf(told.is[w], { s: k + 1, k: Math.min(1, d.at.k + 0.001) })?.pose === "gone").map((d) => d.at.k * secs[k]), back = MODE === "loose" ? want === "gone" && rec.beats.some((b) => b.s === k + 1 && b.deeds.some((d) => d.who === w && d.do !== "leave" && d.end?.pose !== "gone")) : MODE === "exact" && want === "gone" && acts.some((q) => q > secs[k] - 2.5);
+        if (MODE === "exact" && acts.length) { const there = (q: number) => { const h = f(q); return !!h && !h.off; }, idle: number[] = []; for (const q of acts) if (!there(Math.min(secs[k] - 0.05, q + 0.1))) faults.push(`back: s${k + 1} ${w} is not there at their deed, ${q.toFixed(1)} s`); for (let q = 0; q < secs[k]; q += 0.1) if (there(q) && nowOf(told.is[w], { s: k + 1, k: q / secs[k] })?.pose === "gone" && !acts.some((u) => q > u - 1.05 && q < u + 2.55)) idle.push(q); if (idle.length > 3) faults.push(`back: s${k + 1} ${w} is gone and stands about from ${idle[0].toFixed(1)} s`); }
+        if (!back && (want === "gone") !== (got === "gone") || got !== "carried" && got !== "gone" && /^(?:sit|lie|kneel|stand)$/.test(want) && got !== want && !went && /* (nobody sits while the picture runs along with them) */ !(shot.travel && want === "sit" && told.deeds.some((d) => d.who === w && /^(?:run|go|follow)$/.test(d.do) && d.at.s <= k + 1))) faults.push(`state: s${k + 1} ${w} should ${want}, has ${got}`); }
       let deep = 0; for (let s = 0; s < secs[k]; s += 0.1) { const [p, q] = ways.map((x) => x.f(s)); if (!p || !q || p.off || q.off || p.carried || q.carried) { deep = 0; continue; } const near = Math.abs(p.x - q.x) < (p.moves || q.moves ? 0.25 : 0.4) && Math.abs(p.y - q.y) < 60 && /* (on stairs they squeeze past) */ !(p.y < 1420 && q.y < 1420 && p.y > 1380 && (p.moves || q.moves)); deep = near ? deep + 1 : 0; if (deep === 2) faults.push(`${p.moves || q.moves ? "through" : "in"} each other: s${k + 1} at ${s.toFixed(1)}, x ${p.x.toFixed(2)} and ${q.x.toFixed(2)}`); }
       last = Object.fromEntries(ways.map(({ w, f }) => [w, f(secs[k])]));
     });
@@ -159,6 +178,21 @@ async function madeUps(from: number, to: number): Promise<void> {
 }
 
 (async () => {
+  { // the state before a first deed (story/states.ts): filled where the record leaves it empty, never against it, and twice is once
+    const { settled } = await import("../src/lib/story/states"), has = "ladder taxi wall bed chair curtain table", J = JSON.stringify;
+    const ROWS: [string, Record<string, string>, string, string][] = [
+      ["gets out", { mira: "sit" }, "mira leave to taxi how gets-out-of-the-taxi = stand beside taxi", "sit in taxi"], ["climbs down", { mira: "stand" }, "mira climb to ladder how climbs-down-the-ladder = stand", "stand on ladder"],
+      ["jumps off", { mira: "stand" }, "mira jump to wall how jumps-off-the-wall = stand", "stand on wall"], ["wakes up", { mira: "lie" }, "mira other how wakes-up = sit", "lie on bed"], ["stands up", { mira: "sit" }, "mira stand = stand", "sit on chair"],
+      ["comes out of", { mira: "crouch" }, "mira come to curtain how comes-out-from-behind-the-curtain = stand", "crouch behind curtain"], ["puts down", {}, "mira put to table with cup", "cup: in mira hand"],
+      ["looks out of", { mira: "stand" }, "mira look to taxi how looks-out-of-the-taxi", "stand"], ["climbs up", { mira: "stand" }, "mira climb to ladder how climbs-up-the-ladder = stand on ladder", "stand"], ["goes down the road", { mira: "stand" }, "mira go how goes-down-to-the-river", "stand"],
+      ["was elsewhere", { mira: "sit on chair" }, "mira climb to ladder how climbs-down-the-ladder = stand", "sit on chair"], ["was not there", { mira: "gone" }, "mira leave to taxi how gets-out-of-the-taxi = stand beside taxi", "gone"] ];
+    for (const [name, start, line, want] of ROWS) { const rec = tell({ id: "states", places: { room: `in a room|${has}` }, cast: "mira dev", start, tell: [line], see: [] }, "clay").story as Rec, r = settled(rec), i = r.start.mira, got = want.startsWith("cup") ? `cup: ${r.things.cup}` : [i.pose, i.rel, i.of].filter(Boolean).join(" "); if (got !== want) fail(`state before "${name}": ${got}, should be ${want}`); if (J(settled(r)) !== J(r)) fail(`state before "${name}": twice is not once`); if (J(r.beats) !== J(rec.beats) || J(r.cast) !== J(rec.cast)) fail(`state before "${name}": more than the state was changed`); }
+  }
+  if (opt("--halves")) { // finished films of a folder: is what was before and what came after seen in each
+    const { measure } = await import("../src/lib/story/check"), { play } = await import("../src/lib/story/play"), { computeTimelineMeta } = await import("../src/remotion/meta"), dir = opt("--halves")!; let asked = 0, lost = 0;
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".json") && x !== "list.json").sort()) { const t = JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")) as SceneTimeline; if (!t.story) continue; const m = computeTimelineMeta(t, null), at = [0]; for (const n of m.sceneFrames) at.push(at.at(-1)! + n / m.fps); const h = halves(t, play(t.story as Rec), measure(t), at); asked += h.asked; lost += h.lost.length; for (const x of h.lost) say(`${f.replace(".json", "").padEnd(16)} ${x}`); }
+    say(`before and after: ${asked} changes, ${lost} halves not seen`); process.exit(0);
+  }
   if (args.includes("--made")) { const k = +(opt("--made") ?? NaN); await madeUps(Number.isFinite(k) ? k : 0, Number.isFinite(k) ? k + 1 : 400); process.exit(bad ? 1 : 0); }
   const { runStudio } = await import("../src/lib/studio"), { memoryStore } = await import("../src/lib/freshness/memory"), { measure, compare } = await import("../src/lib/story/check"), { play } = await import("../src/lib/story/play"), { computeTimelineMeta } = await import("../src/remotion/meta");
   const quiet = async <T,>(fn: () => Promise<T>): Promise<T> => { const w = console.warn, i = console.info; console.warn = console.info = () => undefined; try { return await fn(); } finally { console.warn = w; console.info = i; } };

@@ -20,19 +20,21 @@ export type Ctx = { told: Told; rec: Rec; layouts: readonly Layout[]; /** the co
 type Edit = { t: SceneTimeline; st: Staging; C: Clock; ctx: Ctx; start: number[]; /** scenes that are not as before */ dirty: Set<number> };
 const r4 = (v: number) => Math.round(v * 1e4) / 1e4, same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b), floorSpot = (x: number, row: number, sits: boolean) => `@${px(x, row)},${row}${sits ? ":g" : ""}`;
 /** the name of a fault that comes back: what is counted is how often it was answered */
+/** one answer: the fault it is for, the scenes it changed, what was done */
+export type Edited = { name: string; scenes: Set<number>; did: string };
 export const nameOf = (f: Fault) => `${f.code}|${f.scene ?? ""}|${[...f.who].sort().join()}|${f.deed ?? ""}|${f.thing ?? f.what ?? ""}`;
 
 /** answers these faults; null when there is nothing left to try for any of them */
-export function mend(t: SceneTimeline, faults: readonly Fault[], tried: Map<string, number>, ctx: Ctx, /** at most so many answers at once */ most = 99): { timeline: SceneTimeline; scenes: Set<number>; did: string[]; /** the faults answered */ names: string[] } | null {
+export function mend(t: SceneTimeline, faults: readonly Fault[], tried: Map<string, number>, ctx: Ctx, /** scenes in which several answers at once were no better: one at a time there */ alone: ReadonlySet<number> = new Set()): { timeline: SceneTimeline; edits: Edited[] } | null {
   const C = clockOf(t, ctx.rec), start: number[] = []; t.scenes.reduce((a, _, i) => { start[i] = a; return a + C.sec(i); }, 0);
-  const st = { ...(t.staging as Staging) }; st.shots = [...st.shots]; const e: Edit = { t, st, C, ctx, start, dirty: new Set() }, did: string[] = [], names: string[] = [], seen = new Set<string>(), moved = new Set<string>();
+  const st = { ...(t.staging as Staging) }; st.shots = [...st.shots]; const e: Edit = { t, st, C, ctx, start, dirty: new Set() }, edits: Edited[] = [], seen = new Set<string>(), moved = new Set<string>();
   for (const f of faults) {
-    if (did.length >= most) break; const name = nameOf(f), list = ANSWERS[f.code]; if (!list || f.scene === undefined || seen.has(name)) continue; seen.add(name);
+    const name = nameOf(f), list = ANSWERS[f.code]; if (!list || f.scene === undefined || seen.has(name)) continue; seen.add(name);
     // (two answers in one round for the same person would undo each other)
-    const key = f.who.length ? f.who.map((w) => `${w}|${st.shots[f.scene!].set ?? 0}`) : [`${f.code}|${f.scene}`]; if (key.some((k) => moved.has(k))) continue;
-    for (let n = tried.get(name) ?? 0; n < list.length; n++) { tried.set(name, n + 1); let ok = false; const before = st.shots; try { st.shots = [...before]; ok = list[n](e, f); } catch { ok = false; } if (ok && !same(before, st.shots)) { key.forEach((k) => moved.add(k)); st.shots.forEach((s, i) => { if (s !== before[i]) e.dirty.add(i); }); did.push(`${f.code} scene ${f.scene + 1} ${f.who.join("+") || (f.thing ?? f.what ?? "")}: ${list[n].name}`); names.push(name); break; } st.shots = before; }
+    const key = f.who.length ? f.who.map((w) => `${w}|${st.shots[f.scene!].set ?? 0}`) : [`${f.code}|${f.scene}`]; if (key.some((k) => moved.has(k)) || alone.has(f.scene) && edits.some((x) => x.scenes.has(f.scene!))) continue;
+    for (let n = tried.get(name) ?? 0; n < list.length; n++) { tried.set(name, n + 1); let ok = false; const before = st.shots; try { st.shots = [...before]; ok = list[n](e, f); } catch { ok = false; } if (ok && !same(before, st.shots)) { key.forEach((k) => moved.add(k)); const own = new Set<number>(); st.shots.forEach((s, i) => { if (s !== before[i]) { own.add(i); e.dirty.add(i); } }); edits.push({ name, scenes: own, did: `${f.code} scene ${f.scene + 1} ${f.who.join("+") || (f.thing ?? f.what ?? "")}: ${list[n].name}` }); break; } st.shots = before; }
   }
-  return did.length ? { timeline: { ...t, staging: st }, scenes: e.dirty, did, names } : null;
+  return edits.length ? { timeline: { ...t, staging: st }, edits } : null;
 }
 
 // ───────────── what answers are made of ─────────────
@@ -87,7 +89,7 @@ const seat: Answer = function otherSeat(e, f) {
 /** the state the record gives them, written once more from its second on: whatever wins over it ends there */
 const state: Answer = function stateAgain(e, f) {
   const i = f.scene!, s = e.st.shots[i], sec = e.C.sec(i), T = f.t - e.start[i]; for (const who of f.who) {
-    const m = markAt(e, i, T), is = isAt(e, who, m), id = groupOf(who, e.ctx.rec), span = e.ctx.told.is[id]?.find((q) => q.v === is), q = span ? e.C.at(span.a) : undefined, t0 = r4(q && q.scene === i ? q.u : 0), z = span ? e.C.at(span.b) : undefined, t1 = z && z.scene === i && z.u > t0 ? z.u : 1.01; if (!is || !/^(?:stand|sit|kneel|crouch|lie)$/.test(is.pose) || /* (a bird that flies there is not put on the floor) */ sups(s).some((q2) => q2.who === who && q2.by === "none" && q2.path?.length && q2.t >= t0 - 0.2)) return false;
+    const m = markAt(e, i, T), is = isAt(e, who, m), id = groupOf(who, e.ctx.rec), span = e.ctx.told.is[id]?.find((q) => q.v === is), q = span ? e.C.at(span.a) : undefined, t0 = r4(q && q.scene === i ? q.u : 0), z = span ? e.C.at(span.b) : undefined, t1 = z && z.scene === i && z.u > t0 ? z.u : 1.01; if (!is || !/^(?:stand|sit|kneel|crouch|lie)$/.test(is.pose) || /* (who sleeps on a chair sits) */ is.pose === "lie" && /(?:^|-)(?:chair|stool|armchair|bench|seat)$/.test(is.of ?? "") || /* (a bird that flies there is not put on the floor) */ sups(s).some((q2) => q2.who === who && (q2.by === "none" || /* (nor who is still on the way down a ladder) */ q2.move === "climb") && (q2.path?.length ?? 0) > (q2.by === "none" ? 0 : 1) && q2.t >= t0 - 0.2)) return false;
     const me = bodyAt(e, f, who), old = s.actors?.[who] ?? [], had = old.filter((k) => k.at !== undefined && k.t <= t0 + 0.01).at(-1)?.at, x = me ? me.at[0] : 0, ground = !had || /^off/.test(had) || is.pose === "stand" && !/^@/.test(had) || /^@/.test(had) && /:g$/.test(had) !== (is.pose === "sit"), at = ground ? floorSpot(Math.max(-1.3, Math.min(1.3, x)), ROW, is.pose === "sit") : had, pose = poseOf(is.pose, "", /:g$/.test(at)) as ActorKey["pose"];
     const l = [...old.filter((k) => k.t < t0 - 1e-4 || k.t >= t1), ...old.filter((k) => k.t >= t0 - 1e-4 && k.t < t1).map(({ pose: _p, at: _a, ...k }) => { void _p; void _a; return k as ActorKey; }).filter((k) => Object.keys(k).length > 1 && k.t > t0 + 1e-4), { ...(old.find((k) => Math.abs(k.t - t0) < 1e-4) ?? {}), t: t0, at, pose } as ActorKey].sort((a, b) => a.t - b.t);
     put(e, i, { actors: { ...s.actors, [who]: l }, ...(sups(s).some((q2) => q2.who === who) ? withSups(s, sups(s).filter((q2) => q2.who !== who || q2.t < t0 - 1e-4 || q2.t >= t1).concat(t0 > 0 && sups(s).some((q2) => q2.who === who && q2.t < t0 - 1e-4) ? [{ who, t: t0, by: is.pose === "kneel" ? "knees" : "feet", move: "still", turn: { pitch: 0 } } as WorldSupport] : [])) : {}), ...(s.binds ? { binds: s.binds.filter((b) => !(String(b.on).split(".")[0] === who && b.t + b.d > t0 && b.t < t1 - 0.06 /* (one that begins with the next state is that state) */)) } : {}) }); void sec;

@@ -114,6 +114,8 @@ export type Frame = {
   hem?: { x: number; z: number }[];
   /** down on one knee: the leg whose foot is planted in front of the body */
   kneels?: string;
+  /** down on the heels, both knees up */
+  squats?: true;
   /** 0..1 turned to face us, half way round (view.ts) */
   front?: number;
   /** what the hands of a body made for a style touch now, and how far each is from it (body units): more than .02 of its height means it cannot get there */
@@ -215,7 +217,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const bob = run && two && !skip ? /* (off the ground between two steps) */ (Math.max(0, -Math.cos((cyc - RUN / 2) * Math.PI * 4)) * 0.075 * H - 0.01 * H) * wk : legs.length && !skip ? Math.cos(cyc * Math.PI * 4) * -0.5 * g.bob * b.spine.hip * wk : 0;
   /** down on one knee, 0..1: said by a pose whose one shin lies back along the floor under a bent hip */
   const kneel = two && post === "stand" && !a.walk ? smooth(20, 80, Math.max(-pose.legF[1], -pose.legN[1])) * smooth(0.12, 0.42, crouch) : 0;
-  let standY = b.spine.hip * (1 - crouch * mix(0.9, 1 / Math.max(0.2, crouch) * 0.42, kneel)) + jump + bob + hop * (skip ? 0.035 : legs.length ? 0.12 : 0.1) * Math.min(H, 0.9) + glide;
+  let standY = b.spine.hip * (1 - crouch * mix(Math.min(pose.legN[0], pose.legF[0]) > 60 ? mix(0.9, 0.99, smooth(60, 85, Math.min(pose.legN[0], pose.legF[0]))) : 0.9, 1 / Math.max(0.2, crouch) * 0.42, kneel)) + jump + bob + hop * (skip ? 0.035 : legs.length ? 0.12 : 0.1) * Math.min(H, 0.9) + glide;
   if (b.form === "fish" || (r.plan === "machine" && feetFlat)) standY += Math.sin(tt * 2 + seed) * 0.02 * H;
   if (two && wk) standY -= 0.012 * H * wk;
   const many = level && legs.length > 4, sitY = many ? b.spine.hip * 0.6 : b.barrel ? b.spine.hip * 0.62 : up ? Math.max(bottomR * 0.92, legR * 0.8) : level ? g0.rz * 0.72 : b.form === "bird" ? g0.rz * 0.55 : b.spine.hip;
@@ -327,6 +329,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
         // the pose's own legs: where its feet are from the hip, on these legs
         const A = l.side < 0 ? pose.legN : pose.legF, S = l.seg[0] / ADULT.thigh, fz = (Math.sin(rad(A[0])) * ADULT.thigh + Math.sin(rad(A[1])) * ADULT.shin) * S, fy = (Math.cos(rad(A[0])) * ADULT.thigh + Math.cos(rad(A[1])) * ADULT.shin) * S;
         to = [l.stand[0], Math.max(l.stand[1] + jump, standY - fy + (total - (ADULT.thigh + ADULT.shin) * S)), l.stand[2] + fz * 0.8];
+        /* (down on the heels: both soles stay on the ground, whatever these legs are long) */ if (crouch > 0.34) to = [to[0] + l.side * 0.02 * H * smooth(0.34, 0.44, crouch), mix(to[1], l.stand[1], smooth(0.34, 0.44, crouch)), to[2]];
         if (A[1] < -20) pole = [l.side * 0.2, 0.2, 1];
         if (relax && l.side !== over) to = add(to, [0, 0, 0.05 * H * relax]);
         if (stepped) to = add(to, mul(give.step, l.side > 0 === (give.turn < 0) ? 1.35 : 0.25));
@@ -687,9 +690,9 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const inHand = new Set(holds.map((q) => wordsOf(q.what).pop()));
   r.carried.forEach((c, i) => { if (inHand.has(wordsOf(c.what).pop() ?? "")) hidden.add(`carried${i}`); if ((c.at === "back" && lying > 0.4) || (c.at === "waist" && HANGS.test(c.what) && (lying > 0.4 || onGround > 0.5)) || (down > 0.5 && c.at.startsWith("grasper") && (lying > 0.4 || (onGround && (TALL.test(c.what) || HANGS.test(c.what)))))) hidden.add(`carried${i}`); const by = c.at === "grasper" ? 0 : c.at === "grasper2" ? 1 : -1; if (by >= 0 && (holds.some((q) => q.by === by) || a.reach?.some((q) => q.by === by && (q.k ?? 1) > 0.3))) hidden.add(`carried${i}`); });
 
-  const m = shapeOfFeeling(a.mood ?? "neutral", a.feel), talk = clamp(a.talk ?? 0), gone = Math.max(Math.abs(lk[0]), Math.abs(lk[1])) > 0.45 ? 0.35 : 1;
-  const face: FaceState = { ...(({ gape: _g, down: _d, aside: _a, ...q }) => q)(m), mood: a.mood ?? "neutral", feel: a.feel?.as ?? a.mood ?? "neutral", look: [clamp(lk[0] + m.aside * 0.7 * gone, -1, 1), clamp(-lk[1] + m.down * 0.8 * gone, -1, 1)], lid: a.blink && m.arch < 0.5 ? 1 : clamp(Math.max(m.lid, r.face.eyes.lid * (m.wide > 1.05 ? 0.3 : 0.8))), /* (a laugh and a sob go on between two words) */ open: talk > 0.05 ? Math.max(talk, m.gape * 0.6) : m.gape, grit: talk > 0.3 ? 0 : m.grit, brow: clamp(m.brow + r.face.brows.tilt * 0.6, -1.6, 1.6) };
-  return { body: b, bones, joints, ...(touched.length ? { touched } : {}), ...(short ? { short } : {}), limbs: limbsNow, face, held, hidden, hem, ...(life?.front ? { front: life.front } : {}), post: K > 0.5 ? asked : "stand", settle: K, ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: Math.max(ahead, ...(a.reach ?? []).map((q) => (q.hug === "hand" ? 1.15 * smooth(0, 1, q.k ?? 1) : 0))) };
+  const m = shapeOfFeeling(a.mood ?? "neutral", a.feel), plain = (a.feel?.as ?? a.mood ?? "neutral") === "neutral", talk = clamp(a.talk ?? 0), gone = Math.max(Math.abs(lk[0]), Math.abs(lk[1])) > 0.45 ? 0.35 : 1;
+  const face: FaceState = { ...(({ gape: _g, down: _d, aside: _a, ...q }) => q)(m), mood: a.mood ?? "neutral", feel: a.feel?.as ?? a.mood ?? "neutral", look: [clamp(lk[0] + m.aside * 0.7 * gone, -1, 1), clamp(-lk[1] + m.down * 0.8 * gone, -1, 1)], lid: a.blink && m.arch < 0.5 ? 1 : clamp(Math.max(m.lid, r.face.eyes.lid * (m.wide > 1.05 || plain ? 0.3 : 0.8))), /* (a laugh and a sob go on between two words) */ open: talk > 0.05 ? Math.max(talk, m.gape * 0.6) : m.gape, grit: talk > 0.3 ? 0 : m.grit, /* (a face at rest shows a little of the brows it was given; as strong as in a feeling they are one: a frown, a worry) */ brow: clamp(m.brow + r.face.brows.tilt * (plain ? 0.15 : 0.6), -1.6, 1.6) };
+  return { body: b, bones, joints, ...(touched.length ? { touched } : {}), ...(short ? { short } : {}), limbs: limbsNow, face, held, hidden, hem, ...(life?.front ? { front: life.front } : {}), post: K > 0.5 ? asked : "stand", settle: K, ...(crouch > 0.34 && kneel < 0.5 && Math.min(pose.legN[0], pose.legF[0]) > 60 ? { squats: true as const } : {}), ...(kneel > 0.5 ? { kneels: legs.find((l) => (pose.legF[1] < pose.legN[1]) === (l.side < 0))?.id } : {}), forward: Math.max(ahead, ...(a.reach ?? []).map((q) => (q.hug === "hand" ? 1.15 * smooth(0, 1, q.k ?? 1) : 0))) };
 }
 
 /** which way a body takes things when it has no hands */

@@ -1,6 +1,8 @@
-import { bail, bowl, box, cyl, dome, ellipse, f, flame, handleLoop, heap, lathe, lid, line, pattern, poly, rrect, spout, stick, trap, type Pt } from "../geom";
+import { bail, bowl, box, cyl, dome, ellipse, f, flame, handleLoop, heap, lathe, lid, line, pattern, poly, rrect, spout, stick, trap as slope, type Pt } from "../geom";
 import type { Built, Prim, PropState } from "../types";
 import { PAL, Vary, dark, light } from "../vary";
+/** a cup, a tumbler, a jar: wider above than below, and round */
+const trap = (...a: Parameters<typeof slope>): Prim => { const q = slope(...a); return q.hint ? { ...q, hint: { ...q.hint, turned: true } } : q; };
 
 /**
  * The VESSELS and FOOD families (05 §1b, §2a): a container is a body (a cylinder, a turned profile or a bowl), an
@@ -338,7 +340,7 @@ export const FOOD: Record<string, Builder> = {
     return { prims: [{ d: `M-14 -2Q-26 -30 -6 -44Q16 -54 22 -30Q26 -6 4 0Q-6 2 -14 -2Z`, fill: col, role: "body", hint: { shape: "drop", cx: 0, cy: -24, w: 46, h: 48 } }, line([[6, -46], [10, -54]], "#5a3a22", 3, { role: "wood" }), { d: "M10 -52Q24 -60 30 -50Q20 -46 10 -52Z", fill: "#3a9a4a", role: "leaf" }], w: 60, h: 56, sockets: { grip: { x: 0, y: -22 } } };
   },
   banana: (v) => {
-    const n = v.i("n", 3, 6), col = v.main("c", ["#f2d030", "#e8c020", "#a8c840"]), out: Prim[] = [];
+    const n = v.i("n", 3, 6), col = v.main("c", ["#f6d42c", "#f2c81e"]), out: Prim[] = [];
     for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 9; out.push({ d: `M${f(-40 + o * 0.3)} ${f(-50 + o)}Q${f(-10 + o)} ${f(-4 + o)} ${f(40 + o * 0.3)} ${f(-30 + o)}Q${f(-8 + o)} ${f(-16 + o)} ${f(-36 + o * 0.3)} ${f(-56 + o)}Z`, fill: i % 2 ? col : dark(col, 0.06), role: "body", hint: { shape: "moon", cx: o, cy: -30, w: 80, h: 30 } }); }
     out.push(stick([-42, -54], [-48, -64], 7, "#6a5a2a"));
     return { prims: out, w: 100, h: 70, sockets: { grip: { x: -44, y: -58 } } };

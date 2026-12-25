@@ -34,7 +34,7 @@ export function planToThing(plan: PropPlan, id?: string, opts: { height?: number
       continue;
     }
     const h = p.hint;
-    if (p.role !== "shadow" && p.role !== "steam" && p.role !== "smoke" && !p.text && (p.op ?? 1) >= 0.15) {
+    if (p.role !== "shadow" && p.role !== "steam" && p.role !== "smoke" && /* (light in the air has no body) */ !(p.role === "glow" && !h) && !p.text && (p.op ?? 1) >= 0.15) {
       // (drawn with an outline of its own: that outline, not the shape that comes nearest to it)
       const color = (p.fill ?? p.stroke ?? "").slice(0, 7), way = /^#[0-9a-fA-F]{6}$/.test(color) ? (p.tf ? movedBy(p.tf, traceOf(p.d)) ?? [] : traceOf(p.d)).filter((t) => t.pts.length > 1 && t.pts.every((q) => q.every(Number.isFinite))) : [], own = p.fill ? way.filter((t) => t.pts.length > 2).sort((a, b) => { const x = spanOf(a.pts), y = spanOf(b.pts); return y.w * y.h - x.w * x.h; }).filter((t, i, l) => { /* (several leaves of one mark; one inside another is a hole) */ const a = spanOf(t.pts); return !l.slice(0, i).some((q) => { const b = spanOf(q.pts); return Math.abs(a.cx - b.cx) + a.w / 2 < b.w * 0.52 && Math.abs(a.cy - b.cy) + a.h / 2 < b.h * 0.52; }); }).slice(0, 8) : way.slice(0, 10);
       if (own.length && !(h && own.length === 1 && way.length === 1 && !p.tf && fits(h, own[0]))) {

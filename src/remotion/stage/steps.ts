@@ -34,7 +34,9 @@ const CLIMB_A: Pose = { lean: 16, head: -18, armN: [150, 172], armF: [96, 150], 
 const CLIMB_B: Pose = { lean: 16, head: -18, armN: [96, 150], armF: [152, 174], legN: [6, -14], legF: [82, -10], hip: 206 };
 /** hand over hand, foot over foot: a body on its way up (phase in steps) */
 export const climbPose = (phase: number): Pose => blendPose(CLIMB_A, CLIMB_B, (1 - Math.cos(phase * Math.PI)) / 2);
-Object.assign(POSES, { crouch: CROUCH, kneel: KNEEL, jumpUp: JUMP_UP });
+/** down on the heels, both knees up in front of the chest, as people wait, wash and cook on the ground */
+const SQUAT: Pose = /* (under 100 the engine takes a body for seated) */ { lean: 12, head: -6, armN: [54, 26], armF: [48, 20], legN: [96, -18], legF: [92, -22], hip: 102 };
+Object.assign(POSES, { crouch: SQUAT, kneel: KNEEL, jumpUp: JUMP_UP });
 
 const bodyOf = (a: ActorNow): BindBody => ({ who: a.who, x: a.x, y: a.y, scale: a.scale, face: a.face, pose: a.pose, fig: a.fig });
 /** a point on somebody, by the word a step uses for it (stage px) */

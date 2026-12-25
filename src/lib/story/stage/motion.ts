@@ -18,7 +18,7 @@ export type Going = { who: string; by: "run" | "walk" | "ride"; a: Mark; b: Mark
 /** what can be done on the way without stopping */
 const ON_THE_WAY = /^(?:look|laugh|cry|shout|point|wave|nod|hold|carry|jump|wear|call|eat|drink|other)$/;
 /** hands on the one who ran: the chase is over for both */
-const CAUGHT = /^(?:catch|hold|hug|pull|hit|push|bump|touch|take|kick|lift)$/;
+const CAUGHT = /^(?:catch|hold|hug|pull|hit|push|bump|touch|take|kick|lift|bite)$/;
 
 /** on it or in it, not beside it */
 const aboard = (v: (Is & { place?: string }) | undefined, car: string) => !!v && v.of === car && /^(?:on|in|undefined)$/.test(`${v.rel}`) && /^(?:ride|sit|stand)$/.test(v.pose) && !(v.pose === "stand" && !v.rel);

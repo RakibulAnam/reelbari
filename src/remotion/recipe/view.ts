@@ -129,13 +129,15 @@ function piecesOf(shape: Shape, f: Frame, v: View, o: View = v): { polys: P2[][]
  * On the floor, or down on one knee, a hem that only hangs would lie flat behind the legs and leave them bare: the cloth goes
  * over the thighs and the shins, as far down as it is long, and the feet look out from under it.
  */
+/** a lap to look at: on a seat, or down on the heels */
+const folds = (f: Frame): boolean => f.post === "sit" || !!f.squats;
 export const lapped = (f: Frame): boolean => f.body.form === "upright" && !!f.body.skirt.len && (!!f.kneels || (f.settle > 0.5 && f.post === "ground"));
 function lapOf(rings: readonly Ring[], f: Frame, v: View, shirt = false): P2[][] {
   const b = f.body, long = rings.reduce((m, r) => { const k = /^k(\d)/.exec(r.bone); return k ? Math.max(m, (Number(k[1]) + r.y / (b.skirt.len / 4)) / 4) : m; }, 0), legs = f.limbs.filter((q) => q.limb.use === "leg" && q.limb.seg.length === 2); if (legs.length < 2 || long < 0.15) return [];
   // (never shorter than the thighs: sitting low, a short one is pulled over the knees. A shirt over trousers lies on the lap only)
-  const reach = shirt ? Math.min(f.kneels || f.post === "sit" ? 0.5 : 0.24, long) : b.parts.some((p) => p.what === "leg-cloth") ? Math.min(0.3, long) : Math.max(0.56, Math.min(0.94, long)), knee = Math.min(0.5, reach), on = (q: (typeof legs)[number], t: number): P3 => { const x = Math.min(1.999, t * 2), i = Math.floor(x), A = q.points[i], B = q.points[i + 1]; return [0, 1, 2].map((m) => mix(A[m], B[m], x - i)) as P3; };
+  const reach = shirt ? Math.min(f.kneels || folds(f) ? 0.5 : 0.24, long) : b.parts.some((p) => p.what === "leg-cloth") ? Math.min(0.3, long) : Math.max(0.56, Math.min(0.94, long)), knee = Math.min(0.5, reach), on = (q: (typeof legs)[number], t: number): P3 => { const x = Math.min(1.999, t * 2), i = Math.floor(x), A = q.points[i], B = q.points[i + 1]; return [0, 1, 2].map((m) => mix(A[m], B[m], x - i)) as P3; };
   const disc = (p: P3, r: number): P2[] => { const q = project(p, v); return TURN.filter((_, i) => i % 2 === 0).map((a) => [q.x + Math.sin(a) * r, q.y + Math.cos(a) * r] as P2); }, room = (q: (typeof legs)[number], t: number) => disc(on(q, t), Math.max(mix(q.limb.r0, q.limb.r1, t) * 1.22 + 0.008 * b.H, /* (cloth round stick legs is still cloth) */ b.recipe.build ? mix(0.05, 0.032, t) * b.H : 0));
-  const waist = ringPoints({ bone: "s0", y: 0, rx: b.girth(0.05).rx * 1.03, rz: b.girth(0.05).rz * 1.03, cz: b.girth(0.05).cz }, 18).map((p) => { const q = project(at(f.bones.s0, p), v); return [q.x, q.y] as P2; }), all: P2[][] = [hull([...waist, /* (the seat is round) */ ...(b.recipe.build && (f.kneels || f.post === "sit") ? disc(at(f.bones.s0, [0, -0.45 * b.girth(0.05).rz, b.girth(0.05).cz ?? 0]), b.girth(0.05).rz * 0.7) : []), ...legs.flatMap((q) => room(q, 0.04))])];
+  const waist = ringPoints({ bone: "s0", y: 0, rx: b.girth(0.05).rx * 1.03, rz: b.girth(0.05).rz * 1.03, cz: b.girth(0.05).cz }, 18).map((p) => { const q = project(at(f.bones.s0, p), v); return [q.x, q.y] as P2; }), all: P2[][] = [hull([...waist, /* (the seat is round) */ ...(b.recipe.build && (f.kneels || folds(f)) ? disc(at(f.bones.s0, [0, -0.45 * b.girth(0.05).rz, b.girth(0.05).cz ?? 0]), b.girth(0.05).rz * 0.7) : []), ...legs.flatMap((q) => room(q, 0.04))])];
   for (const q of legs) { all.push(hull([...room(q, 0), ...room(q, knee)])); for (let t = 0.5; t < reach - 0.01; t += 0.15) all.push(hull([...room(q, t), ...room(q, Math.min(reach, t + 0.15))])); }
   // the sheet between the two legs
   all.push(hull(legs.flatMap((q) => [...room(q, 0), ...room(q, knee)]))); if (reach > 0.6) all.push(hull(legs.flatMap((q) => [...room(q, 0.5), ...room(q, f.kneels ? (q.limb.id === f.kneels ? reach : 0.62) : reach)])));
@@ -157,7 +159,7 @@ function facing(shape: Shape, f: Frame, v: View): number | null {
 const GONE = -0.45;
 /** Everything a frame shows, group by group from the back to the front; within a group from the skin outwards. The face goes on the "head" group (or "torso" when the body is the head). */
 export function groupsOf(f: Frame, v: View = viewOf(f), /** only what belongs to these groups of the body's parts (a style that turns the head its own way asks for the head alone) */ only?: (group: string) => boolean): Group[] {
-  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright", /* (on a chair too the cloth lies over the thighs and falls from the knees; whoever lies has it along the legs, not blown up round them) */ lap = lapped(f) || (up && !!b.recipe.build && !!b.skirt.len && (f.post === "sit" || f.post === "lie") && f.settle > 0.5), real = !!v.real && up;
+  const m = new Map<string, Piece[]>(), b = f.body, up = b.form === "upright", /* (on a chair too the cloth lies over the thighs and falls from the knees; whoever lies has it along the legs, not blown up round them) */ lap = lapped(f) || (up && !!b.recipe.build && !!b.skirt.len && (f.squats || (f.post === "sit" || f.post === "lie") && f.settle > 0.5)), real = !!v.real && up;
   // which part lies over which is asked level with the body: from high above, the top of a hanging arm is nearer to the lens than the chest beside it and still not before it
   const o: View = real && f.post !== "lie" ? { yaw: v.yaw } : v, far = new Set<Piece>();
   // from behind the neck stands before the chin: the skull ends at the nape there
@@ -190,8 +192,8 @@ export function groupsOf(f: Frame, v: View = viewOf(f), /** only what belongs to
     if (name === "torso") return torso;
     if (name === "head") return Math.max(head, torso + 0.001 * b.H) + (up ? 0.002 * b.H : 0);
     if (name === "skirt-behind") return torso - 0.03 * b.H;
-    if (shirt && (f.kneels || f.post === "sit") && (name === "skirt" || name === f.kneels)) return torso - 0.0005 * b.H;
-    if (name === "skirt" && lap) return torso + (/* (hands rest on a seated lap) */ f.post === "sit" ? 0.0012 : 0.0035) * b.H;
+    if (shirt && (f.kneels || folds(f)) && (name === "skirt" || name === f.kneels)) return torso - 0.0005 * b.H;
+    if (name === "skirt" && lap) return torso + (/* (hands rest on a seated lap) */ folds(f) ? 0.0012 : 0.0035) * b.H;
     if (name === "skirt") return torso - 0.0015 * b.H + (f.settle > 0.5 ? 0.001 : 0);
     if (name === "barrel") return torso - 0.05 * b.H;
     // the knee in front of somebody down on one knee is over the hem of what they wear, when it has trousers of its own

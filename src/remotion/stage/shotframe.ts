@@ -38,7 +38,7 @@ export function shotFrame(t0: SceneTimeline, scene: Scene, index: number, frame:
 }
 /** everybody in this frame as the row has them, before anything is eased; a whole scene is looked at once, so the last few are kept */
 type Rowed = ReturnType<typeof rowOf>;
-const rows = new Map<string, { l: Rowed[]; m: Map<string, (Aside | undefined)[]> | null }>();
+let rows = new Map<string, { l: Rowed[]; m: Map<string, (Aside | undefined)[]> | null }>();
 /** What the row of a reel hangs on: all of it but the camera, which looks at the row and never changes it (only whether a cut is wide to wide, for who walks in, and an eye that is not the stage's own). The planner tries many cameras on one reel */
 const names = new WeakMap<SceneTimeline, string>();
 function rowName(t: SceneTimeline): string {
@@ -59,6 +59,8 @@ const between = (p: readonly ActorNow[], q: readonly ActorNow[], u: number): Act
 let room = 3;
 /** a whole reel is looked at again and again (the studio): the rows of so many scenes are kept while `fn` runs. A player keeps three */
 export function keepingRows<T>(n: number, fn: () => T): T { const was = room; room = Math.max(was, n); try { return fn(); } finally { room = was; if (was <= 3) rows.clear(); } }
+/** The same for work that is done piece by piece while other reels may be looked at in between: every run of it finds its own rows again, and nobody else sees them */
+export function rowKeeper(n: number): <T>(fn: () => T) => T { const own: typeof rows = new Map(); return (fn) => { const was = rows, r = room; rows = own; room = Math.max(r, n); try { return fn(); } finally { rows = was; room = r; } }; }
 function rowed(t: SceneTimeline, scene: Scene, index: number, frame: number, dur: number, from: number): { row: Rowed; placed: ActorNow[] } {
   const key = `${rowName(t)}|${index}|${dur}|${from}`; let s = rows.get(key);
   if (!s) { while (rows.size >= room) rows.delete(rows.keys().next().value!); rows.set(key, (s = { l: [], m: null })); }

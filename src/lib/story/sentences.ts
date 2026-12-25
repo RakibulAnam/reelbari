@@ -136,6 +136,8 @@ export const saysName = (text: string, id: string, what = ""): boolean => { cons
 export const saysIt = (text: string): boolean => /(?<![\p{L}\p{M}])(?:it|its|itself|they|them|their|the (?:animal|beast|creature|bird|machine|vehicle)s?|সে|সেটা|সেটি|ওটা|এটা|এটি|ওটি|তাকে|ওকে|তার|ওর|তারা|তাদের|ওরা|ওদের|জন্তু(?:টা|টি)?|প্রাণী(?:টা|টি)?|পশু(?:টা|টি)?|পাখি(?:টা|টি)?|গাড়ি(?:টা|টি)?)(?![\p{L}\p{M}])/iu.test(text.normalize("NFC"));
 
 /** is this thing (our English id) among the script's words? A script in another alphabet cannot say: yes */
+/** the train, the bus the sentence calls moving: it goes on while whatever else happens in it */
+export const underWay = (text: string): boolean => /\b(?:moving|speeding|racing|rushing|rolling|passing) (?:\w+ )?(?:train|bus|truck|lorry|car|van|tram|taxi|boat|ferry|rickshaw|carriage|cart|vehicle|ship|launch)\b/i.test(text) || /(?:চলন্ত|ছুটন্ত|চলতি)\s/.test(text.normalize("NFC"));
 export function textHas(text: string, id: string): boolean { if (!/[a-z]{3}/i.test(text) || /[^\x00-\u024f\u2000-\u206f]/.test(text.replace(/[\p{P}\p{S}\s]/gu, ""))) return true; const w = id.split("-").pop()!.replace(/(?:es|s)$/, ""); return w.length > 1 && new RegExp(`\\b${w.replace(/[^a-z0-9]/g, "")}`, "i").test(text); }
 /** what an English sentence says of a deed: its verb and what stands behind it, up to the next deed or the next stop. "" in any other language */
 export function phraseAt(text: string, word: string, others: readonly string[] = []): string {

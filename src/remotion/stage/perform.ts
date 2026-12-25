@@ -84,7 +84,7 @@ function beatAt(list: readonly Beat[], g: number, how: (g: number, b: Beat) => n
 }
 
 /** how the back and the head hang in a feeling, whatever else is done (degrees, + forward and down) */
-const HANG: Record<string, [number, number]> = { sad: [10, 14], cry: [10, 14], angry: [9, -3], nervous: [-3, 4], worried: [4, 9], afraid: [-11, -1], shock: [-11, -6], happy: [-4, -7], laugh: [-8, -12], joytears: [-4, -8], love: [5, 8], proud: [-8, -11], relief: [-7, -11], sleepy: [5, 10], tired: [13, 15], yawn: [-9, -16], shame: [8, 20], shy: [3, 14], disgust: [-10, -4], mischief: [8, 4] };
+const HANG: Record<string, [number, number]> = { sad: [10, 14], cry: [10, 14], angry: [13, -1], nervous: [-3, 4], worried: [4, 9], afraid: [-11, -1], shock: [-11, -6], happy: [-4, -7], laugh: [-8, -12], joytears: [-4, -8], love: [5, 8], proud: [-8, -11], relief: [-7, -11], sleepy: [5, 10], tired: [13, 15], yawn: [-9, -16], shame: [10, 22], shy: [3, 14], disgust: [-10, -4], mischief: [8, 4] };
 /** hands that are busy with the pose itself */
 const KEEPS = /^(?:phone|read|drink|cry|holdUp|fingerUp|think|hide|beg|kneel|crouch|tiptoe|fallen|kick|kickBack|jumpUp|slump|frozen|brace|cough|cower|shiver|mourn|winded|ashamed|relieved|disgusted|giggle|weary|yawn|proudly|tender|rage|terror)$/;
 

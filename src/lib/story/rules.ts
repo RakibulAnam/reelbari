@@ -203,3 +203,21 @@ export const CHASED = /^chas(?:e|es|ed|ing)$|^(?:তাড়া|তাড়া
 export const ROUND = /\b(?:spins?|spinning|whirl\w*|twirl\w*|pirouette\w*|round and round|(?:right |all the way )?a?round|circles?)\b/;
 /** the sound of somebody going into the water, as a word in the picture */
 export const SPLASH = { bn: "ঝপাস!", en: "SPLASH!" };
+
+/** the deeds by which somebody leaves what they are on, in, under or behind; and which of these the words say */
+export const LEAVES = new Set(["climb", "jump", "go", "run", "come", "leave", "crawl", "slip", "fall", "stand", "other"]);
+export function leavesIn(text: string): "out" | "down" | "off" | "behind" | "under" | undefined {
+  const t = N(text); if (/\b(?:look|looks|peer|peers|gaze|gazes|stare|stares|call|calls|shout|shouts|throw|throws|take|takes) /i.test(t)) return undefined;
+  if (/\b(?:out )?from behind\b|\bpeeks? out\b|পিছন থেকে/i.test(t)) return "behind"; if (/\bfrom (?:under|beneath)\b|নিচ থেকে/i.test(t)) return "under";
+  if (/\b(?:gets?|got|climb(?:s|ed)?|steps?|stepped|crawl(?:s|ed)?|jump(?:s|ed)?|comes?|came|runs?|ran) out\b(?! (?:to|into|onto|on|for|in)\b)|\bout of\b/i.test(t)) return "out";
+  if (/\b(?:climb(?:s|ed)?|gets?|got|steps?|stepped|comes?|came|jump(?:s|ed)?|runs?|ran|goes|slides?) down\b(?! (?:to|on|into|by|beside)\b)/i.test(t)) return "down";
+  if (/\b(?:jump(?:s|ed)?|leap(?:s|t|ed)?|gets?|got|steps?|stepped|climb(?:s|ed)?|hops?|hopped|falls?|fell|slips?|slid(?:es)?|flies|flew) (?:off|from)\b/i.test(t)) return "off";
+  if (/নিচে (?:\S+ )?(?:নাম|নেমে)/.test(t)) return "down"; const b = /থেকে (?:\S+ ){0,3}?(নাম|নেমে|লাফ|পড়|পড়|বের|বেরি|উঠে)/.exec(t); if (b) return /বের/.test(b[1]) ? "out" : /নাম|নেমে/.test(b[1]) ? "down" : b[1] === "উঠে" ? undefined : "off";
+  return undefined;
+}
+/** it rolls, before it falls or as it goes */
+export const ROLLS = /\broll(?:s|ed|ing)?\b|গড়/i;
+/** what is round and turns over as it goes */
+export const ROLLY = /(?:^|-)(?:\w*ball|wheel|tyre|tire|hoop|coin|marble|barrel|drum|bottle|can|tin|orange|apple|mango|lemon|melon|watermelon|coconut|egg|pumpkin|stone|rock|boulder|log|ring|reel|spool)\d*$/;
+/** what lies flat on the way and is gone through or over */
+export const FLAT = /(?:^|-)(?:puddles?|stream|brook|ford|speed-?bump|mud|rug|carpet|bridge|crossing|rails|tracks?|finish-line|line)$/;

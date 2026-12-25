@@ -1,5 +1,4 @@
-import type { Build } from "../../../remotion/stage/design";
-import type { ActorKey, Bind } from "../../../remotion/stage/types";
+import type { Build } from "../../../remotion/stage/design"; import type { ActorKey, Bind } from "../../../remotion/stage/types";
 import type { Is, Told } from "../types";
 import type { Loc, Scene } from "./scene";
 import { BACK, metres, pieceAt, px, ROW } from "./spots";
@@ -14,22 +13,19 @@ export const isLowWall = (id: string) => /(?:^|-)(?:walls?|fence|railings?|parap
 
 /** a wall, a railing or a bridge that people only sit or stand on is a piece of the set; one that somebody hangs from or leaps off is high ground (world.ts) */
 export function lowHere(told: { is: Record<string, { v: Is & { place: string } }[]> }, place: string, id: string): boolean {
-  if (!isLowWall(id) && !isBridge(id)) return false; const all = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === place).map((s) => s.v)); return !all.some((v) => /^(?:hang|fly)$/.test(v.pose)) && all.some((v) => v.of === id && (v.rel === "on" || v.rel === "behind" && isLowWall(id)) && v.pose !== "gone");
-}
+  if (!isLowWall(id) && !isBridge(id)) return false; const all = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === place).map((s) => s.v)); return !all.some((v) => /^(?:hang|fly)$/.test(v.pose)) && all.some((v) => v.of === id && (v.rel === "on" || v.rel === "behind" && isLowWall(id)) && v.pose !== "gone"); }
 /** what is held on to and stands in no set */
 export const isLadder = (id: string) => /(?:^|-)(?:step-?)?ladder$/.test(id), isRope = (id: string) => /(?:^|-)(?:rope|vine|cable|wire|chain)$/.test(id), isLimb = (id: string) => /(?:^|-)(?:branch|branches|limb|bough)$/.test(id), isTree = (id: string) => /(?:^|-)(?:tree|palm|banyan)$/.test(id);
 /** a bar over their head: hands go round it as round a branch */
 export const isBar = (id: string) => /(?:^|-)(?:bar|beam|rod|rail|swing|grille?|rack|hook|frame|crossbar|goalpost)$/.test(id);
 /** every state of this place that needs such a hold, over the whole reel */
 export function holdsOf(told: { is: Record<string, { v: Is & { place: string } }[]> }, place: string): Map<string, "ladder" | "rope" | "limb"> {
-  const out = new Map<string, "ladder" | "rope" | "limb">(); for (const l of Object.values(told.is)) for (const { v } of l) if (v.of && v.place === place) { if (isLadder(v.of) && !/^(?:beside|behind|before|at|under)$/.test(v.rel ?? "")) out.set(v.of, "ladder"); else if (isRope(v.of) && /^(?:hang|climb)$/.test(v.pose)) out.set(v.of, "rope"); else if (v.pose === "hang" && (isLimb(v.of) || isTree(v.of) || isBar(v.of))) out.set(v.of, "limb"); } return out;
-}
+  const out = new Map<string, "ladder" | "rope" | "limb">(); for (const l of Object.values(told.is)) for (const { v } of l) if (v.of && v.place === place) { if (isLadder(v.of) && !/^(?:beside|behind|before|at|under)$/.test(v.rel ?? "")) out.set(v.of, "ladder"); else if (isRope(v.of) && /^(?:hang|climb)$/.test(v.pose)) out.set(v.of, "rope"); else if (v.pose === "hang" && (isLimb(v.of) || isTree(v.of) || isBar(v.of))) out.set(v.of, "limb"); } return out; }
 /** where the holds of a place are, metres across: clear of the middle, one on each side */
 export const LADDER_TOP = 2.05, LIMB_UP = 2.62;
 export const holdX = (S: Scene, id: string): number | undefined => { const l = [...holdsOf(S.told, S.place)], k = l.findIndex(([q]) => q === id); if (k < 0) return undefined; if (l[k][1] === "limb" && pieceAt(S.L, id)) { const p = pieceAt(S.L, id)!, m = metres(p.x + p.w / 2, BACK); return m > 0 ? m - 0.95 : m + 0.95; } return k % 2 ? -0.75 : 0.75; };
 export function holdSurfaces(S: Scene) {
-  return [...holdsOf(S.told, S.place)].map(([id, kind]) => { const x = holdX(S, id)!; return kind === "ladder" ? { id: `hold.${id}`, kind: "wall" as const, mat: "ladder", grip: 0.8, from: [x - 0.42, 0] as [number, number], to: [x, LADDER_TOP] as [number, number], dir: 1 as const } : kind === "rope" ? { id: `hold.${id}`, kind: "rope" as const, mat: "rope", grip: 0.8, A: 0.06, from: [x, 0.35] as [number, number], to: [x + 0.01, 7] as [number, number], dir: 1 as const } : { id: `hold.${id}`, kind: "flat" as const, mat: isBar(id) ? "bar" : "bark", grip: 0.8, from: [x - 0.75, LIMB_UP] as [number, number], to: [x + 0.75, LIMB_UP] as [number, number], edges: "end" as const }; });
-}
+  return [...holdsOf(S.told, S.place)].map(([id, kind]) => { const x = holdX(S, id)!; return kind === "ladder" ? { id: `hold.${id}`, kind: "wall" as const, mat: "ladder", grip: 0.8, from: [x - 0.42, 0] as [number, number], to: [x, LADDER_TOP] as [number, number], dir: 1 as const } : kind === "rope" ? { id: `hold.${id}`, kind: "rope" as const, mat: "rope", grip: 0.8, A: 0.06, from: [x, 0.35] as [number, number], to: [x + 0.01, 7] as [number, number], dir: 1 as const } : { id: `hold.${id}`, kind: "flat" as const, mat: isBar(id) ? "bar" : "bark", grip: 0.8, from: [x - 0.75, LIMB_UP] as [number, number], to: [x + 0.75, LIMB_UP] as [number, number], edges: "end" as const }; }); }
 
 /** the trunk of a tree somebody climbs, where the picture has it: the tree draws it, the body only needs to know */
 export const trunks = (S: Scene) => S.L.placed.filter((p) => p.kind === "tree" && Object.values(S.told.is).some((l) => l.some(({ v }) => v.place === S.place && v.pose === "climb" && !!v.of && pieceAt(S.L, v.of) === p))).map((p) => { const x = trunkX(p); return { id: `piece.${p.id}`, kind: "wall" as const, mat: "bark", grip: 0.8, from: [x, 0] as [number, number], to: [x, 5] as [number, number], dir: 1 as const }; });
@@ -47,7 +43,7 @@ export function perch(S: Scene, who: string, is: Is, from: Loc | undefined): Loc
   const at = names.map((n) => `${p.id}.${n}`).find((n) => spots[n] && !taken(n)); return !at ? null : from?.at === at ? from : { kind: "seat", x: metres(spots[at].x, BACK), at, of: p.id };
 }
 /** too big to be a thing that lies about */
-export const BULKY = /\b(?:almirah|almari|wardrobe|cupboard|cabinet|shelf|shelves|bookcase|fridge|table|desk|bed|sofa|couch|bench|chair|stool|tank|stove|oven|counter|stall|cart|crates?|ladder|stairs?|steps|tree|door|window|gate|wall|fence|pole|post|pillar|well|statue|piano|barrel|drum|haystack|rock|boulder|log|puddle)$/;
+export const BULKY = /\b(?:almirah|almari|wardrobe|cupboard|cabinet|shelf|shelves|bookcase|fridge|table|desk|bed|sofa|couch|bench|chair|stool|tank|stove|oven|counter|stall|cart|crates?|ladder|stairs?|steps|tree|door|window|gate|wall|fence|pole|post|pillar|well|statue|piano|barrel|drum|haystack|bush|shrub|hedge|rock|boulder|log|puddle)$/;
 /** what has a body on it, in it or under it at some moment of the record, or carries things and is too big for a thing itself */
 export function supportsOf(rec: { cast: { id: string }[]; places: { has: string[] }[]; things: Record<string, string>; start: Record<string, Is>; beats: { deeds: { who: string; end?: Is; then?: Record<string, Is | string> }[] }[] }): Set<string> {
   const cast = new Set(rec.cast.map((c) => c.id)), out = new Set<string>(), see = (v: Is | string | undefined) => { if (v && typeof v !== "string" && v.rel === "under" && v.of && v.of in rec.things && !BULKY.test(v.of.replace(/-/g, " "))) return; if (v && typeof v !== "string" && v.of && !cast.has(v.of) && /^(?:on|in|under)$/.test(v.rel ?? "") && v.pose !== "gone") out.add(v.of); };

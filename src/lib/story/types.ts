@@ -45,7 +45,7 @@ export type Deed = {
   /** what it changes for others: a person's state, or where a thing is ("in mina hand", "on roof") */ then?: Record<string, Is | string>;
   key?: true; /** added by code */ made?: true;
 };
-export type Beat = { s: number; place: string; time?: string; deeds: Deed[]; feel?: Record<string, Feel>; /** a feeling that begins at a word of the sentence, and towards whom or what */ turns?: { who: string; v: Feel; word: string; about?: string }[]; world?: { what: World; how?: string; word?: string }[] };
+export type Beat = { s: number; place: string; time?: string; /** the one id the picture of this sentence must show, also when nobody does anything: of the cast, the things, or a place and what it `has`. It is always there (about.ts) */ about?: string; deeds: Deed[]; feel?: Record<string, Feel>; /** a feeling that begins at a word of the sentence, and towards whom or what */ turns?: { who: string; v: Feel; word: string; about?: string }[]; world?: { what: World; how?: string; word?: string }[] };
 export type Sentence = {
   n: number; text: string; /** cast id of whoever says it */ says?: string;
   /** a direction: nobody reads it aloud */ picture?: true;
@@ -63,7 +63,7 @@ export type Rec = {
 export type Mark = { s: number; k: number };
 /** from this word to that word */
 export type Span<T> = { a: Mark; b: Mark; v: T };
-export type HoldAt = "hand" | "hands" | "head" | "back" | "neck" | "eyes" | "pocket" | "mouth";
+export type HoldAt = "hand" | "hands" | "head" | "back" | "neck" | "eyes" | "pocket" | "mouth" | /** a shoe, a sandal: worn */ "foot";
 export type Hold = { thing: string; who: string; at: HoldAt };
 /** the record played: THE truth. Never stored, always played again (pure, under 5 ms) */
 export type Told = {

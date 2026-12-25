@@ -34,7 +34,8 @@ export function actingOf(a: ActorNow, b: Body, s: Speech = {}): Acting {
   const p = a.pose, u = unitPx(a, b), settle = clamp((BASE_HIP - p.hip) / (BASE_HIP - 20));
   // one shin back along the floor, the other foot planted: down on one knee, which the legs do standing (solve.ts)
   const kneels = p.hip > BASE_HIP * 0.36 && p.legN[0] > 50 && p.legF[1] < -55;
-  const post: Post = a.ride ? (a.ride.stand ? "stand" : "ride") : Math.abs(p.lean) > 55 && !kneels ? "lie" : p.hip < BASE_HIP * 0.62 && !kneels ? (p.legN[1] < -40 ? "ground" : "sit") : "stand";
+  /* (down on the heels, both feet under the body: somebody on their feet, not on a seat) */ const squats = p.hip > 60 && p.legN[0] > 30 && [p.legN[1], p.legF[1]].every((v) => v < -4 && v > -45);
+  const post: Post = a.ride ? (a.ride.stand ? "stand" : "ride") : Math.abs(p.lean) > 55 && !kneels ? "lie" : p.hip < BASE_HIP * 0.62 && !kneels && !squats ? (p.legN[1] < -40 ? "ground" : "sit") : "stand";
   const out: Acting = { post, settle: post === "lie" ? smoothLie(p.lean) : post === "ride" ? 1 : post === "stand" ? 0 : settle, pose: p, mood: a.mood, ...(a.feel ? { feel: a.feel } : {}), look: a.look, talk: s.talk ?? 0, blink: s.blink };
   if (s.floorPx !== undefined) out.seat = Math.max(0, s.floorPx / u);
   if (a.walking) out.walk = { dist: (a.x * a.face + (a.gone ?? 0)) / u, k: clamp(Math.min(a.moveT * 10, (1 - a.moveT) * 10)), run: a.stride?.gait === "run" };

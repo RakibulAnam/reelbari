@@ -15,12 +15,15 @@ const HOW: [RegExp, string][] = [
   [/\byawn\w*\b/i, "yawn"], [/\b(?:sly|smirk\w*|mischiev\w*|naughty|impish|cheeky|giggl\w*)\b/i, "mischief"], [/\b(?:disgust\w*|revolt\w*|(?:nose|face)\s+(?:wrinkl|crinkl|scrunch|screw)\w*|wrinkl\w*\s+(?:\w+\s+)?(?:nose|face)|gag\w*|press\w*\s+(?:own\s+)?nose|hold\w*\s+(?:own\s+)?nose)\b/i, "disgust"],
   [/\b(?:relie(?:f|ved)|breathes? out|long breath|lets? out (?:a )?(?:long )?(?:breath|sigh))\b/i, "relief"], [/\b(?:asham\w*|shame\w*|guilt\w*|embarrass\w*|humiliat\w*)\b/i, "shame"], [/\b(?:tender\w*|loving\w*|fond\w*|affection\w*)\b/i, "love"], [/\b(?:proud\w*|chest (?:out|puffed|swell\w*))\b/i, "proud"],
 ];
+/** a feeling that comes in the middle of a sentence and that only a later deed tells: "laughs at the clown ... stands frozen in fear" */
+const LATER: [RegExp, string][] = [[/\b(?:fear\w*|afraid|terrif\w*|terror|fright\w*|scared|panic\w*)\b/i, "afraid"], [/\b(?:shock\w*|stunned|startled)\b/i, "shock"], [/\b(?:furious\w*|anger|angry|angrily|enraged)\b/i, "angry"], [/\b(?:sad|sadly|sadness|heartbroken|grief|tearful\w*|weep\w*)\b/i, "sad"], [/\b(?:joy|joyful\w*|delight\w*|happy|happily|beam(?:s|ing))\b/i, "happy"]];
 const WARM = /^(?:happy|love|proud|relief|laugh)$/;
 const finer = new WeakMap<Told, Map<string, Span<string>[]>>();
 /** What somebody feels, and since when, as finely as the record has it: the feeling it names, together with what they do in that sentence (who laughs is not only glad, and who is glad and cries weeps for joy) */
 export function feelsOf(told: Told, id: string): Span<string>[] {
   let m = finer.get(told); if (!m) finer.set(told, (m = new Map())); const had = m.get(id); if (had) return had; const mine = told.deeds.filter((d) => d.who === id), said = (d: Told["deeds"][number]) => HOW.find(([re]) => re.test(d.how ?? ""))?.[1];
   const l: Span<string>[] = (told.feel[id] ?? []).map((f) => { const ds = mine.filter((d) => d.at.s === f.a.s), v = f.v as string, does = (w: string) => ds.some((d) => d.do === w); return { ...f, v: v === "tired" && ds.some((d) => said(d) === "yawn") ? "yawn" : v === "afraid" || v === "shock" || v === "tired" ? v : does("cry") ? (WARM.test(v) ? "joytears" : "cry") : does("laugh") && WARM.test(v) ? ds.map(said).find((x) => x === "mischief") ?? "laugh" : ds.map(said).find(Boolean) ?? v }; });
+  for (const d of mine) { if (/\b(?:not|no|without|never|hid\w*)\b/i.test(d.how ?? "")) continue; const v = LATER.find(([re]) => re.test(d.how ?? ""))?.[1], at = v && l.filter((f) => f.a.s === d.at.s && before(f.a, d.at) && before(d.at, f.b)).pop(); if (!v || !at || at.v === "calm" || at.v === v || WARM.test(at.v) === WARM.test(v)) continue; l.push({ ...at, a: d.at, v }); at.b = d.at; }
   // (a deed says it and no feeling of that sentence does: it is felt from there until the next one)
   for (const d of mine) { const v = said(d); if (!v || l.some((f) => f.a.s === d.at.s || !before(f.a, d.at) && !before(d.at, f.a))) continue; const at = l.find((f) => !before(d.at, f.a) && before(d.at, f.b)), next = l.filter((f) => before(d.at, f.a)).sort((p, q) => (before(p.a, q.a) ? -1 : 1))[0], end = at?.b ?? next?.a ?? Object.values(told.is)[0]?.at(-1)?.b ?? { s: d.at.s, k: 1 }; if (at) at.b = d.at; l.push({ a: d.at, b: end, v } as Span<string>); }
   l.sort((p, q) => (before(p.a, q.a) ? -1 : 1)); m.set(id, l); return l;
@@ -31,7 +34,7 @@ export const moodKey = (v: string, felt = 1): { mood: Mood; feel: string; felt?:
 export function poseOf(pose: Pose, act = "", ground = false): string {
   const has = (n: string) => n in POSES;
   if (pose === "lie") return act === "phone" ? "liePhone" : "lie";
-  if (pose === "kneel" || pose === "crouch") return "kneel";
+  if (pose === "kneel" || pose === "crouch") return pose;
   if (pose === "sit" || pose === "ride") { if (ground) return has(`ground:${act}`) ? `ground:${act}` : "ground:idle"; const own = `sit${act.charAt(0).toUpperCase()}${act.slice(1)}`; return !act ? "sit" : has(own) ? own : has(`sit:${act}`) ? `sit:${act}` : "sit"; }
   return act && has(act) ? act : "stand";
 }
@@ -55,11 +58,11 @@ export function acting(S: Scene, who: string, v: string, a: number, b: number, s
  * HOW THEY STAND WHILE NOTHING IS DONE. The record says what goes on around somebody and what they feel: that is in the body of
  * everybody in the picture, whoever speaks, listens or stands by, until a deed needs it for something else.
  */
-type Body = "danger" | "smoke" | "guard" | "fear" | "cold" | "grief" | "tired" | "winded";
+type Body = "danger" | "smoke" | "guard" | "fear" | "cold" | "grief" | "tired" | "winded" | "anger" | "shame";
 /** the bodies of a state in turns, and the one of whoever speaks (hands free, mouth free) */
 const BODIES: Record<Body, { turns: string[]; says: string; mood: Mood }> = {
-  danger: { turns: ["brace", "wary", "cower"], says: "wary", mood: "nervous" }, smoke: { turns: ["cough", "brace"], says: "wary", mood: "nervous" }, guard: { turns: ["wary", ""], says: "wary", mood: "nervous" }, fear: { turns: ["cower", "terror"], says: "wary", mood: "nervous" },
-  cold: { turns: ["shiver"], says: "shiver", mood: "nervous" }, grief: { turns: ["mourn", "slump"], says: "mourn", mood: "sad" }, tired: { turns: ["weary"], says: "", mood: "sleepy" }, winded: { turns: ["winded", "wary"], says: "wary", mood: "nervous" },
+  danger: { turns: ["brace", "wary", "cower"], says: "wary", mood: "nervous" }, smoke: { turns: ["cough", "brace"], says: "wary", mood: "nervous" }, guard: { turns: ["wary", ""], says: "wary", mood: "nervous" }, fear: { turns: ["cower", "terror"], says: "terror", mood: "nervous" },
+  cold: { turns: ["shiver"], says: "shiver", mood: "nervous" }, grief: { turns: ["mourn", "slump"], says: "mourn", mood: "sad" }, tired: { turns: ["weary"], says: "", mood: "sleepy" }, anger: { turns: ["rage"], says: "", mood: "angry" }, shame: { turns: ["ashamed"], says: "ashamed", mood: "sad" }, winded: { turns: ["winded", "wary"], says: "wary", mood: "nervous" },
 };
 /** the finer face of a state */
 const FEELS: Partial<Record<Body, string>> = { danger: "afraid", fear: "afraid", grief: "sad", tired: "tired", smoke: "worried", guard: "worried" };
@@ -76,8 +79,9 @@ export function bodyAt(S: Scene, who: string, s0: number): { body?: Body; mood?:
     // (a wall that broke, a bang: over after a sentence; water that has risen and stays is watched, not ducked from)
     const l = told.world.filter((w) => (!w.v.place || w.v.place === S.place) && on(w) && PERIL[w.v.what] && (w.v.what !== "burst" || since(w.a) < 2)).map((w): Body => (w.v.what === "flood" && since(w.a) > 1 ? "guard" : PERIL[w.v.what]!)), b = (["smoke", "danger", "cold", "guard"] as const).find((x) => l.includes(x)); if (b === "smoke" || b === "danger") return { body: b, mood: BODIES[b].mood };
     if (goings(told, rec).some((g) => g.by === "run" && (g.who === id || g.after === id) && S.at(g.b) <= s + 0.02 && since(g.b) <= 1)) return { body: "winded", ...(feel ? {} : { mood: "nervous" }) };
-    if (feel === "sad") return { body: "grief" }; if (feel === "afraid") return { body: "fear" }; if (feel === "tired") return { body: "tired" }; if (b) return { body: b, ...(feel ? {} : { mood: BODIES[b].mood }) };
+    if (feel === "sad") return { body: "grief" }; if (feel === "afraid") return { body: "fear" }; if (feel === "tired" || feel === "yawn") return { body: "tired" }; if (feel === "shame") return { body: "shame" }; if (b) return { body: b, ...(feel ? {} : { mood: BODIES[b].mood }) };
   }
+  /* (a blow is struck, a finger points: the anger stays in the back and the fists after it) */ if (feel === "angry") return { body: "anger" };
   if (feel) return {}; const seen = Object.keys(S.keys).filter((w) => w !== who && S.mem.men.get(w)?.loc.kind !== "off").map(felt).find((f) => f && Object.hasOwn(CATCHES, f)); return seen && CATCHES[seen] ? moodKey(...CATCHES[seen]) : {};
 }
 const PLAIN = new Set(["stand", "sit", "ground:idle"]);
@@ -90,7 +94,7 @@ export function resting(S: Scene, say: string | null): void {
     cuts.forEach((a, i) => {
       const b = cuts[i + 1] ?? sec, x = bodyAt(S, who, a + 0.03);
       if (x.mood && !l.some((k) => k.mood && k.t >= S.T(a) - 1e-4 && k.t < S.T(b))) S.key(who, a, x.feel ? moodKey(x.feel, x.felt) : { mood: x.mood, ...(x.body && FEELS[x.body] ? { feel: FEELS[x.body] } : {}) }); if (!x.body) return; const B = BODIES[x.body], every = 2.6;
-      for (let s = a, k = x.body === "winded" ? 0 : turn; s < b - (s > a ? 0.9 : 0); s += every, k++) stands.push({ s, pose: who === say ? B.says : busy(S, who, s, Math.min(b, s + every)) || inHand(S, who, s) ? (B.turns.includes("wary") || x.body === "danger" || x.body === "smoke" ? "wary" : "") : B.turns[k % B.turns.length] });
+      for (let s = a, k = x.body === "winded" ? 0 : turn; s < b - (s > a ? 0.9 : 0); s += every, k++) stands.push({ s, pose: who === say ? B.says : busy(S, who, s, Math.min(b, s + every)) || inHand(S, who, s) ? (B.turns.includes("wary") || x.body === "danger" || x.body === "smoke" ? "wary" : /* (what is told to be afraid leans away from it with a gun or a bag in the hand too) */ x.body === "fear" && !busy(S, who, s, Math.min(b, s + every)) && !isBig(S, inHand(S, who, s) ?? "") ? "terror" : "") : B.turns[k % B.turns.length] });
       if (b < sec) stands.push({ s: b, pose: "" });
     });
     if (!stands.length) continue; const keys = [...l].sort((p, q) => p.t - q.t), poseAt = (t: number) => keys.filter((k) => k.pose && k.t <= t + 1e-4).pop(), now = (s: number) => stands.filter((x) => x.s <= s + 1e-3).pop()?.pose ?? "", as = (plain: string, act: string) => (act ? poseOf(plain === "stand" ? "stand" : "sit", act, plain === "ground:idle") : plain);

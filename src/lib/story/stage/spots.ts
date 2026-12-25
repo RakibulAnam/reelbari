@@ -1,7 +1,5 @@
-import type { Build } from "../../../remotion/stage/design";
-import type { Layout } from "../../../remotion/stage/catalog";
-import { fromMetres, METRE, roomAt, toStage } from "../../../remotion/stage/room";
-import { footprint } from "../../../remotion/stage/footprint";
+import type { Build } from "../../../remotion/stage/design"; import type { Layout } from "../../../remotion/stage/catalog";
+import { fromMetres, METRE, roomAt, toStage } from "../../../remotion/stage/room"; import { footprint } from "../../../remotion/stage/footprint";
 import { beastRecipe } from "../../../remotion/recipe/species";
 import { pieceId } from "../../studio/brief";
 import type { Is, Mark, Rec, Told } from "../types";
@@ -41,8 +39,7 @@ export const staircase = (id: string): Build => ({ id, what: STAIRCASE, use: "de
 export type Seat = { at: string; x: number; y: number };
 /** the seats of a piece, left to right */
 export function seatsOf(l: Layout, piece: string, kind: "sit" | "lie"): Seat[] {
-  return Object.entries(l.spots).filter(([n, s]) => n.startsWith(`${piece}.`) && s.kind === kind).map(([at, s]) => ({ at, x: metres(s.x, s.y), y: s.y })).sort((a, b) => a.x - b.x);
-}
+  return Object.entries(l.spots).filter(([n, s]) => n.startsWith(`${piece}.`) && s.kind === kind).map(([at, s]) => ({ at, x: metres(s.x, s.y), y: s.y })).sort((a, b) => a.x - b.x); }
 export const pieceAt = (l: Layout, id: string | undefined) => (id ? l.placed.find((p) => p.id === pieceId(id)) : undefined);
 export const middle = (l: Layout, id: string | undefined): number | undefined => { const p = pieceAt(l, id); return p ? metres(p.x + p.w / 2, BACK) : undefined; };
 
@@ -58,6 +55,5 @@ export function homes(told: Told, place: string, who: readonly string[], range: 
 }
 /** pushes people on one floor apart until nobody stands in anybody; who is fixed stays */
 export function apart(l: { who: string; x: number; half: number; fixed?: boolean }[], range: [number, number]): Map<string, number> {
-  const q = l.map((p) => ({ ...p })); for (let r = 0; r < 40; r++) { let moved = false; q.sort((a, b) => a.x - b.x); for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], need = a.half + b.half + 0.08 - (b.x - a.x); if (need > 0.005) { moved = true; const ka = a.fixed ? 0 : b.fixed ? 1 : 0.5, kb = b.fixed ? 0 : a.fixed ? 1 : 0.5; a.x -= need * ka; b.x += need * kb; } } for (const p of q) if (!p.fixed) p.x = Math.max(range[0], Math.min(range[1], p.x)); if (!moved) break; } return new Map(q.map((p) => [p.who, p.x]));
-}
+  const q = l.map((p) => ({ ...p })); for (let r = 0; r < 40; r++) { let moved = false; q.sort((a, b) => a.x - b.x); for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], need = a.half + b.half + 0.08 - (b.x - a.x); if (need > 0.005) { moved = true; const ka = a.fixed ? 0 : b.fixed ? 1 : 0.5, kb = b.fixed ? 0 : a.fixed ? 1 : 0.5; a.x -= need * ka; b.x += need * kb; } } for (const p of q) if (!p.fixed) p.x = Math.max(range[0], Math.min(range[1], p.x)); if (!moved) break; } return new Map(q.map((p) => [p.who, p.x])); }
 export type State = { a: Mark; b: Mark; v: Is & { place: string } };

@@ -93,6 +93,7 @@
     "check:footprint": "tsx scripts/check-footprint.ts",
     "check:moves": "tsx scripts/check-moves.ts",
     "check:hands": "tsx --require ./scripts/fixtures/record/server.cjs scripts/check-hands.ts",
+    "check:same": "tsx --require ./scripts/fixtures/record/server.cjs scripts/check-same.ts",
     "check:judge": "tsx --require ./scripts/fixtures/record/server.cjs scripts/check-judge.ts",
     "bench:story": "tsx scripts/bench-story.ts",
     "bench:pictures": "tsx scripts/bench-pictures.ts"

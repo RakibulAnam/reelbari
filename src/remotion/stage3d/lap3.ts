@@ -13,7 +13,6 @@ import type { Look3 } from "./look3";
 type Way = "seat" | "ground" | "kneel";
 type V = [number, number, number];
 const mixv = (a: P3, b: P3, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
-const NA = 44;
 /** how the patterns of a cloth are numbered and how big they are (body3.ts) */
 export const PAT: Record<string, number> = { stripes: 1, checks: 2, dots: 3, patches: 4, flowers: 5, border: 6, scales: 7 };
 export const CELL: Record<string, number> = { stripes: 0.052, checks: 0.06, dots: 0.055, patches: 0.02, flowers: 0.075, border: 1, scales: 0.034 };
@@ -49,46 +48,37 @@ export function sits(f: Frame): Way | null {
 }
 
 type Sheet = { rows: V[][]; /** the row the hem is, and the first row past it that is cloth turned under */ hem: number };
+const sub = (a: P3, b: P3): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: P3, b: P3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: P3): V => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a: P3, b: P3): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** `d` without the part of it along `n` */
+const flatTo = (d: P3, n: P3): V => { const k = dot(d, n); return unit([d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]); };
+/** round a ring; `n` how square it is */
+const ringAt = (c: P3, x: P3, z: P3, rx: number, rz: number, na: number, n = 2): V[] => Array.from({ length: na + 1 }, (_, i) => { const a = (i / na) * Math.PI * 2, s = Math.sin(a), q = Math.cos(a), k = n === 2 ? 1 : (Math.abs(s) ** n + Math.abs(q) ** n) ** (-1 / n), u = s * rx * k, w = q * rz * k; return [c[0] + x[0] * u + z[0] * w, c[1] + x[1] * u + z[1] * w, c[2] + x[2] * u + z[2] * w]; });
+/** the hem turned in and closed, so no side of it shows a hole */
+const closed = (rows: V[][]): Sheet => { const last = rows[rows.length - 1], k = last.length - 1, c = [0, 1, 2].map((i) => last.slice(0, k).reduce((m, p) => m + p[i], 0) / k) as V, up = rows[rows.length - 2], u = [0, 1, 2].map((i) => up.slice(0, k).reduce((m, p) => m + p[i], 0) / k - c[i]) as V, hem = rows.length - 1; return { rows: [...rows, last.map((p) => { const q = mixv(p, c, 0.14); return [q[0] + u[0] * 0.06, q[1] + u[1] * 0.06, q[2] + u[2] * 0.06] as V; }), last.map((p) => { const q = mixv(p, c, 0.96); return [q[0] + u[0] * 0.16, q[1] + u[1] * 0.16, q[2] + u[2] * 0.16] as V; })], hem }; };
 /**
- * Over two thighs. Seen from above the lap is the soft hull round hips, thighs and knees; its top follows the thighs, its
- * edge is rounded, and where the knees end the cloth falls along the shins. `floor`: it lies out on the ground instead.
+ * CLOTH ON TWO LEGS. Whoever sits, on a chair, on the ground or on one knee, has a thigh, a knee and a shin on each side, and that is
+ * what one has to see of them through a lungi or a sari. So the cloth is pulled over each leg like a sleeve, wider than the leg and
+ * not going in again under the knee; between the two it lies lower, stretched from one to the other, and round the hips it is the
+ * seat. The feet come out under the hem. A long shirt lies over the thighs in the same way and ends on them.
  */
-function over(f: Frame, s: Skirt, trunk: ReturnType<typeof trunkOf>, ground: boolean): Sheet {
-  const L = legs(f), b = f.body, up = f.bones.s0, r = Math.max(...L.map((q) => q.r)), th = ground && s.top ? clamp(s.long * 1.25, 0.4, 0.8) : s.on ? clamp(s.long * 1.7, 0, 0.8) : clamp(s.long * 2), W = trunk(0.03 * b.H), mean = (k: "hip" | "knee" | "foot"): V => [0, 1, 2].map((i) => L.reduce((m, q) => m + q[k][i], 0) / L.length) as V, hip = mean("hip"), knee = mean("knee"), foot = mean("foot");
-  const flat = Math.hypot(knee[0] - hip[0], knee[2] - hip[2]), F: [number, number] = flat > 0.02 ? [(knee[0] - hip[0]) / flat, (knee[2] - hip[2]) / flat] : [0, 1], along = (x: number, z: number) => ((x - hip[0]) * F[0] + (z - hip[2]) * F[1]) / Math.max(0.02, flat);
-  // what the cloth lies on: the seat of the trunk and both thighs; on the ground the shins under it too
-  const pts: { p: V; r: number }[] = L.flatMap((q) => [0, 0.5, 1].map((t) => ({ p: mixv(q.hip, q.knee, t * th), r: q.r })));
-  if (ground && !s.top) for (const q of L) { const far = s.long > 0.42 ? 1 : clamp(s.long * 2 - 0.6); for (const t of [0.25, 0.5, 0.75, 0.95]) pts.push({ p: mixv(q.knee, q.foot, t * far), r: q.r }); /* (a long one hides the crossed feet too: a foot that comes up through the cloth is a hole in it) */ if (far > 0.8 && along(q.foot[0], q.foot[2]) < 1.1) pts.push({ p: q.foot, r: Math.max(q.r, q.end) }, { p: q.toe, r: Math.max(q.r, q.end * 1.35) }); }
-  /* (all round the seat as it is dressed, or its cloth stands out of the lap behind) */ const Q = trunk(-0.015 * b.H), back = Math.max(r * 0.2, Math.max(W.rx, Q.rx) - r), deep = Math.max(0, Math.max(W.rz, Q.rz) - r); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; pts.push({ p: [up.p[0] + Math.sin(a) * back, up.p[1], up.p[2] + Math.cos(a) * deep + Math.min(0, Q.cz)], r }); }
-  const rim = (a: number, more: number): [number, number, number, number] => { const x = Math.sin(a), z = Math.cos(a), S = r * 0.55; let top = -Infinity; for (const q of pts) top = Math.max(top, q.p[0] * x + q.p[2] * z + q.r - r); let w = 0, cx = 0, cz = 0; for (const q of pts) { const e = Math.exp((q.p[0] * x + q.p[2] * z + q.r - r - top) / S); w += e; cx += (q.p[0] + x * (q.r - r)) * e; cz += (q.p[2] + z * (q.r - r)) * e; } const m = r * 1.12 + s.pad * 1.4 + more; return [cx / w + x * m, cz / w + z * m, x, z]; };
-  // how high the lap lies: on the thighs, level with the belly at the back, a little lower between the knees
-  const lie = (x: number, z: number): number => { if (!ground) return -Infinity; let y = -Infinity; for (const q of pts) { const R = q.r * 1.3 + s.pad, d = Math.hypot(x - q.p[0], z - q.p[2]); if (d < R) y = Math.max(y, q.p[1] + Math.sqrt(R * R - d * d) * 0.96); } return y; };
-  const topY = (x: number, z: number) => Math.max(lie(x, z), bed(x, z)), bed = (x: number, z: number) => { const t = clamp(along(x, z), -0.2, 1.05), side = Math.abs((x - hip[0]) * F[1] - (z - hip[2]) * F[0]); return hip[1] + (knee[1] - hip[1]) * clamp(t) + r * 1.26 + s.pad - r * (ground ? 0.75 : 0.3) * soft((t - (ground ? 0.2 : 0.45)) / 0.5) * Math.exp(-((side / (ground ? Math.max(r, gap * 0.5) : r * 0.75)) ** 2)); }, gap = Math.hypot(L[0].knee[0] - L[1].knee[0], L[0].knee[2] - L[1].knee[2]) / 2;
-  /* (somebody on the ground sits on it: it is a thigh under the hip) */ const low = ground ? Math.min(...L.map((q) => q.hip[1])) - r * 1.3 : hip[1] - r * 1.18 - s.pad, down = ground ? 0 : clamp((s.long - 0.5) / 0.5) * 0.86;
-  const A = Array.from({ length: NA + 1 }, (_, i) => (i / NA) * Math.PI * 2), rows: V[][] = [], ring = (y: number, k: number): V[] => { const q = trunk(y); return A.map((a) => { const x = Math.sin(a) * q.rx * k, z = Math.cos(a) * q.rz * k + q.cz; return [up.p[0] + up.x[0] * x + up.z[0] * z + up.y[0] * y, up.p[1] + up.x[1] * x + up.z[1] * z + up.y[1] * y, up.p[2] + up.x[2] * x + up.z[2] * z + up.y[2] * y] as V; }); };
-  const tie = s.under ? 0.86 : 1, wy = Math.max(0.1 * b.H, r * 1.9), w0 = ring(wy, 0.96 * tie), w1 = ring(wy * 0.72, 1.05 * tie); rows.push(w0, w1);
-  for (const k of [0.4, 0.72, 0.92]) rows.push(A.map((a, i) => { const [ex, ez] = rim(a, -r * 0.42), x = w1[i][0] + (ex - w1[i][0]) * k, z = w1[i][2] + (ez - w1[i][2]) * k, y = topY(x, z), m = soft(k * 1.25); return [x, w1[i][1] + (y - w1[i][1]) * m, z] as V; }));
-  // the rounded edge, then the fall: in front down the shins, round the seat only to the seat
-  const drop = (a: number, u: number, out: number): V => {
-    const [ex, ez, nx, nz] = rim(a, 0), y0 = topY(ex, ez) - r * 0.55, w = ground ? 1 : soft((along(ex, ez) - 0.62) / 0.42) * (down > 0 ? 1 : 0), /* (in front a shirt ends on the lap, at the sides it falls to the ground) */ end = ground ? (s.top ? low + Math.max(0, y0 - r * 0.8 - low) * soft((along(ex, ez) - 0.1) / 0.4) : low) : low + (knee[1] + (foot[1] - knee[1]) * down - low) * w, v = u * w, fold = (ground ? 0.3 : 0.34) * r * v * (Math.cos(a * 9 + 0.5) * 0.6 + Math.cos(a * 5 + 1.3) * 0.4), go = ground ? r * (0.22 * u * u) : r * 0.18 * v, /* (rounded where it turns down) */ round = r * 0.32 * Math.max(0, 1 - u / 0.3) ** 2, m = fold + go + out - round;
-    return [ex + nx * m + (ground ? 0 : (foot[0] - knee[0]) * down * v), y0 + (end - y0) * u, ez + nz * m + (ground ? 0 : (foot[2] - knee[2]) * down * v)];
-  };
-  for (const u of [0, 0.22, 0.45, 0.68, 0.86, 1]) rows.push(A.map((a) => drop(a, u, 0)));
-  const hem = rows.length - 1, last = rows[hem], c: V = [0, 1, 2].map((i) => last.slice(0, NA).reduce((m, p) => m + p[i], 0) / NA) as V;
-  // turned under and closed below, so no side of it shows a hole
-  rows.push(last.map((p) => { const q = mixv(p, c, 0.1); return [q[0], p[1] + r * 0.12, q[2]] as V; }), last.map((p) => { const q = mixv(p, c, 0.45); return [q[0], p[1] + (Math.max(c[1], low) - p[1]) * 0.5 + r * 0.2, q[2]] as V; })); return { rows, hem };
-}
-
-/** on one knee: the cloth goes over the raised thigh and falls round it, open below like a bell */
-function onKnee(f: Frame, s: Skirt, trunk: ReturnType<typeof trunkOf>): Sheet {
-  const L = legs(f), b = f.body, r = Math.max(...L.map((q) => q.r)), up = f.bones.s0, pts = L.flatMap((q) => [q.hip, mixv(q.hip, q.knee, 0.5), mixv(q.hip, q.knee, Math.min(1, (s.on ?? s.long) * 2) * 0.96), ...(/* (the shin that stands stays inside the cloth) */ q.knee[1] - q.foot[1] > 0.5 * Math.hypot(q.knee[0] - q.foot[0], q.knee[1] - q.foot[1], q.knee[2] - q.foot[2]) ? [mixv(q.knee, q.foot, 0.3), mixv(q.knee, q.foot, 0.6)] : [])]), floor = Math.min(...L.map((q) => q.foot[1])), cx = up.p[0], cz = up.p[2] + (Math.max(...pts.map((p) => p[2])) - up.p[2]) * 0.4, hipY = up.p[1], high = Math.max(...L.map((q) => q.knee[1])) + r * 1.5 + s.pad, W = trunk(0.03 * b.H);
-  const R = (a: number) => { const x = Math.sin(a), z = Math.cos(a); let m = 0, most = -Infinity; for (const p of pts) { const d = (p[0] - cx) * x + (p[2] - cz) * z; most = Math.max(most, d); m += Math.exp(d / (r * 0.7)); } return Math.max(W.rx * 0.95, /* (many points close together are no wider than one) */ Math.max(most, Math.log(m / (pts.length * 0.55)) * r * 0.7) + r * 1.16 + s.pad); };
-  // (the cloth is as high as the knee over the raised thigh only; behind it goes down over the seat)
-  const up1 = L.reduce((m, q) => (q.knee[1] > m.knee[1] ? q : m)), rimY = Math.max(high, hipY + r * 0.4), hem = Math.max(floor + r * 0.5, hipY - b.skirt.len * Math.max(0.16, s.long - 0.42) - r), aim = Math.atan2(up1.knee[0] - cx, up1.knee[2] - up.p[2]), seat = hipY + r * 0.35;
-  const at = (k: number, y0: number, w: number, fold: number): V[] => Array.from({ length: NA + 1 }, (_, i) => { const a = (i / NA) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a), ix = up.p[0] + x * (W.rx + s.pad), iz = up.p[2] + z * (W.rz + s.pad) + W.cz, g = soft((Math.cos(a - aim) - 0.15) / 0.8), y = y0 > hem + r ? Math.max(hem + r * 0.5, y0 - (rimY - Math.min(rimY, seat)) * (1 - g)) : y0, o = R(a) * w * (1 + fold * (0.045 * Math.cos(a * 8) + 0.03 * Math.cos(a * 5 + 1.3))); return [ix + (cx + x * o - ix) * k, y, iz + (cz + z * o - iz) * k] as V; });
-  /* (tied at the waist of the trunk as it is cut and leant, not on a hoop round the chest) */ const wy = Math.max(0.1 * b.H, rimY - hipY + r * 0.35), tied = (y: number, k: number): V[] => { const q = trunk(y); return Array.from({ length: NA + 1 }, (_, i) => { const a = (i / NA) * Math.PI * 2, x = Math.sin(a) * q.rx * k, z = Math.cos(a) * q.rz * k + q.cz; return [up.p[0] + up.x[0] * x + up.z[0] * z + up.y[0] * y, up.p[1] + up.x[1] * x + up.z[1] * z + up.y[1] * y, up.p[2] + up.x[2] * x + up.z[2] * z + up.y[2] * y] as V; }); };
-  const rim = rimY, tie = s.under ? 0.86 : 1, rows = [tied(wy, 0.96 * tie), tied(wy * 0.8, 1.05 * tie), at(0.34, rim + r * 0.02, 0.92, 0), at(0.62, rim - r * 0.1, 0.95, 0.1), at(0.86, rim - r * 0.55, 0.97, 0.3), at(1, rim - r * 1.7, 1.02, 0.8), at(1, (rim - r * 1.7 + hem) / 2, 1.02, 1.1), at(1, hem, 1.03, 1.4), at(1, hem + r * 0.1, 0.96, 1.4), at(1, hem + r * 0.9, 0.86, 1)];
-  return { rows, hem: rows.length - 3 };
+function onLegs(f: Frame, s: Skirt, trunk: ReturnType<typeof trunkOf>, way: Way): Sheet[] {
+  const L = legs(f), b = f.body, r = Math.max(...L.map((q) => q.r)), up = f.bones.s0, ground = way === "ground", long = s.top ? clamp(s.long, 0.24, s.on ? 0.44 : 0.62) : Math.min(0.9, s.long), low = ground ? Math.min(...L.map((q) => Math.min(q.hip[1] - r * 1.32, q.foot[1] - r * 0.4))) : Math.min(...L.map((q) => Math.min(q.foot[1], q.toe[1]))) - r * 0.2, keep = (p: V): V => (p[1] < low ? [p[0], low, p[2]] : p), stout = 1.1 + (s.top ? 0.06 : 0);
+  // a leg from the hip (0) over a rounded knee (0.5) to the foot (1)
+  const at = (q: (typeof L)[number], u: number): V => { const e = 0.09, k = (u - 0.5 + e) / (2 * e); if (u <= 0.5 - e) return mixv(q.hip, q.knee, u * 2); if (u >= 0.5 + e) return mixv(q.knee, q.foot, (u - 0.5) * 2); const p0 = mixv(q.hip, q.knee, 1 - 2 * e), p1 = mixv(q.knee, q.foot, 2 * e); return mixv(mixv(p0, q.knee, k), mixv(q.knee, p1, k), k); };
+  const wide = (u: number) => { const l = b.limbs.find((q) => q.use === "leg")!, w = b.limbR(l, Math.min(u, 0.52)); return Math.max(w.rx, w.rz, r * 0.8) * stout * (ground ? 1 - 0.36 * soft((u - 0.5) / 0.35) : 1) + s.pad + (u > 0.5 && !ground ? r * 0.3 * (u - 0.5) : 0); };
+  const out: Sheet[] = [], N = Math.max(5, Math.round(long * 14)), us = Array.from({ length: N + 1 }, (_, i) => (i / N) * long);
+  for (const q of L) {
+    let x: V = up.x as V; const rows = us.map((u) => { const d = unit(sub(at(q, Math.min(1, u + 0.03)), at(q, Math.max(0, u - 0.03)))); x = flatTo(x, d); const w = wide(u) * (u === 0 ? 0.8 : 1); return ringAt(at(q, u), x, cross(d, x), w, w, 18).map(keep); }); out.push(closed(rows));
+  }
+  // between them: as deep as the legs are thick at the hip, flatter towards the hem. On the ground, where the shins cross, it ends at the knees
+  const [A, C] = L, end = ground ? Math.min(long, 0.46) : long, M = Math.max(4, Math.round(end * 12)), vs = Array.from({ length: M + 1 }, (_, i) => (i / M) * end); let side = unit(sub(C.hip, A.hip));
+  const web = vs.map((u) => { const p = at(A, u), q = at(C, u), c = mixv(p, q, 0.5), d = unit(sub(mixv(at(A, u + 0.03), at(C, u + 0.03), 0.5), mixv(at(A, Math.max(0, u - 0.03)), at(C, Math.max(0, u - 0.03)), 0.5))), across = sub(q, p); side = Math.hypot(...across) > r * 0.5 ? flatTo(dot(across, side) < 0 ? [-across[0], -across[1], -across[2]] : across, d) : flatTo(side, d); const z = cross(d, side), w = wide(u); return ringAt([c[0], c[1] - (u > 0 && u < 0.5 ? r * 0.12 : 0), c[2]], side, z, Math.hypot(...across) / 2 + w * 0.5, w * (0.78 - 0.3 * soft(u / 0.5)), 24, 2.6).map(keep); });
+  // (the rings are turned so that they run round the same way as the sleeves do)
+  out.push(closed(web));
+  // the seat: tied at the waist, round the hips as they are dressed, closed under them
+  const tie = s.under ? 0.88 : 1, wy = Math.max(0.1 * b.H, r * 1.6), seat = (y: number, k: number): V[] => { const q = trunk(Math.max(y, -0.01 * b.H)); return ringAt([up.p[0] + up.y[0] * y + up.z[0] * q.cz, up.p[1] + up.y[1] * y + up.z[1] * q.cz, up.p[2] + up.y[2] * y + up.z[2] * q.cz], up.x, up.z, q.rx * k, q.rz * k, 30, 2.3).map(keep); };
+  out.push(closed([seat(wy, 0.97 * tie), seat(wy * 0.7, 1.05 * tie), seat(wy * 0.35, 1.07 * tie), seat(0, 1.06 * tie), seat(-r * 0.6, 1.0 * tie), seat(-r * 1.05, 0.84 * tie)]));
+  return out;
 }
 export type Lap3 = { mesh: THREE.Mesh; /** how far down the legs the longest of its skirts goes */ long: number; set: (f: Frame, way: Way | null) => void };
 /** `parts`: the body as its look has cut it, so the lap fits the trunk that is drawn */
@@ -99,16 +89,16 @@ export function lap3(body: Body, look: Look3, see: number, parts: Part[] = body.
   const dye = list.map((s) => [new THREE.Color(look.tint(s.part.color, "cloth")), new THREE.Color(look.tint(s.part.color2 ?? s.part.color, "cloth"))] as const);
   const set = (f: Frame, way: Way | null) => {
     mesh.visible = !!way; if (!way) return;
-    const P: number[] = [], N: number[] = [], C: number[] = [], D: number[] = [], T: number[] = [], I: number[] = [], n3 = new THREE.Vector3(), cols = NA + 1;
-    list.forEach((s, li) => {
-      const sheet = way === "kneel" ? onKnee(f, s, trunk) : over(f, s, trunk, way === "ground"), at0 = P.length / 3, M = sheet.rows.length, kind = PAT[s.part.pattern ?? "none"] ?? 0, cell = CELL[s.part.pattern ?? ""] ?? 0.05, [c1, c2] = dye[li], p: number[] = [], idx: number[] = [];
-      const wide = sheet.rows[sheet.hem].reduce((m, q, i, l) => (i ? m + Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1], q[2] - l[i - 1][2]) : 0), 0), about = Math.max(3, Math.round(wide / cell)); let run = 0, total = 0; const lens = sheet.rows.map((q, n) => { if (n && n <= sheet.hem) { const l = sheet.rows[n - 1], d = [0, 11, 22, 33].reduce((m, i) => m + Math.hypot(q[i][0] - l[i][0], q[i][1] - l[i][1], q[i][2] - l[i][2]) / 4, 0); run += d; } total = run || 1; return run; });
+    const P: number[] = [], N: number[] = [], C: number[] = [], D: number[] = [], T: number[] = [], I: number[] = [], n3 = new THREE.Vector3();
+    list.forEach((s, li) => { for (const sheet of onLegs(f, s, trunk, way)) {
+      const NA = sheet.rows[0].length - 1, cols = NA + 1, at0 = P.length / 3, M = sheet.rows.length, kind = PAT[s.part.pattern ?? "none"] ?? 0, cell = CELL[s.part.pattern ?? ""] ?? 0.05, [c1, c2] = dye[li], p: number[] = [], idx: number[] = [];
+      const wide = sheet.rows[sheet.hem].reduce((m, q, i, l) => (i ? m + Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1], q[2] - l[i - 1][2]) : 0), 0), about = Math.max(3, Math.round(wide / cell)); let run = 0, total = 0; const lens = sheet.rows.map((q, n) => { if (n && n <= sheet.hem) { const l = sheet.rows[n - 1], d = [0, 0.25, 0.5, 0.75].map((k) => Math.floor(k * NA)).reduce((m, i) => m + Math.hypot(q[i][0] - l[i][0], q[i][1] - l[i][1], q[i][2] - l[i][2]) / 4, 0); run += d; } total = run || 1; return run; });
       sheet.rows.forEach((row, n) => row.forEach((q, i) => { p.push(...q); const e = n > sheet.hem ? 0.55 : 1; C.push(c1.r * e, c1.g * e, c1.b * e); D.push(c2.r * e, c2.g * e, c2.b * e); T.push((i / NA) * about, kind === 6 ? lens[n] / total : lens[n] / cell, n > sheet.hem ? 0 : kind); }));
       for (let n = 0; n < M - 1; n++) for (let i = 0; i < NA; i++) { const a = n * cols + i, c = a + cols; idx.push(a, c, a + 1, a + 1, c, c + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); const nn = g.getAttribute("normal");
       for (let n = 0; n < M; n++) { const a = n * cols, z = a + NA; n3.set(nn.getX(a) + nn.getX(z), nn.getY(a) + nn.getY(z), nn.getZ(a) + nn.getZ(z)).normalize(); nn.setXYZ(a, n3.x, n3.y, n3.z); nn.setXYZ(z, n3.x, n3.y, n3.z); }
       P.push(...p); N.push(...(nn.array as Float32Array)); for (const i of idx) I.push(i + at0);
-    });
+    } });
     const g = new THREE.BufferGeometry(), put = (k: string, v: number[]) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); put("position", P); put("normal", N); put("color", C); put("aCol2", D); put("aPat", T); g.setIndex(I); mesh.geometry.dispose(); mesh.geometry = look.finish(g, { size: 0.19, kind: "body", seed: 5 });
   };
   return { mesh, long: list[0].long, set };

@@ -51,7 +51,7 @@ function moodOf(f: Frame): Mood {
   return mood === "nervous" ? "fear" : mood === "shock" ? "shock" : mood === "sad" ? "grief" : mood === "angry" || mood === "stern" ? "anger" : "calm";
 }
 /** feelings that are pressed as recipe/feel.ts has them: only how their lids lie is said here (as in LID) */
-const OWN: Record<string, [number, number]> = { love: [10, 0.28], proud: [4, 0.24], relief: [12, 0], mischief: [0, 0.26], shame: [18, 0], shy: [14, 0.12], disgust: [-14, 0.34], tired: [16, 0.08], worried: [18, 0] };
+const OWN: Record<string, [number, number]> = { love: [10, 0.28], proud: [4, 0.24], relief: [12, 0], mischief: [0, 0.26], shame: [18, 0], shy: [14, 0.12], disgust: [-4, 0.38], tired: [16, 0.08], worried: [18, 0] };
 type Face = Frame["face"];
 /** the numbers of the face, pushed: what is a hint in a drawn face has to be a piece of clay here */
 const PUSH: Record<Mood, (s: Face) => Partial<Face>> = {
@@ -61,7 +61,7 @@ const PUSH: Record<Mood, (s: Face) => Partial<Face>> = {
   shock: (s) => ({ wide: 1.34, lid: s.lid > 0.9 ? 1 : 0, raise: 1.25, brow: -0.5 }),
   grief: (s) => ({ grit: 0, arch: 0, lid: s.lid > 0.9 ? 1 : 0.34, smile: -1, stretch: 1.05, brow: -1.3, raise: 0.35 }),
   anger: (s) => ({ grit: 0, lid: Math.max(0.3, s.lid), brow: Math.max(1.05, s.brow), raise: -0.55, smile: Math.min(-0.6, s.smile), stretch: 1.12 }),
-  calm: (s) => ({ lid: Math.max(0.1, s.lid) }), own: (s) => ({ smile: Math.max(-1, Math.min(1, s.smile * 1.1)), stretch: s.stretch * 1.05, brow: s.brow * 1.1 }),
+  calm: (s) => ({ lid: s.lid > 0.9 ? 1 : Math.min(0.1, s.lid), smile: s.smile * 1.5 }), own: (s) => ({ smile: Math.max(-1, Math.min(1, s.smile * 1.1)), stretch: s.stretch * 1.05, brow: s.brow * 1.1 }),
 };
 /** how the upper lid lies, degrees: + its outer end hangs (grief, fear), - it is cut down towards the nose; and how far the lower one is pushed up, 0..1 */
 const LID: Record<Mood, [number, number]> = { laugh: [0, 0], joy: [4, 0.26], fear: [16, 0], shock: [0, 0], grief: [22, 0.1], anger: [-20, 0.14], calm: [0, 0], own: [0, 0] };

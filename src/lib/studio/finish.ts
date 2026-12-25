@@ -23,6 +23,8 @@ import { applyWorld, type WorldAnswer } from "./worldwords";
  * as hints, what the AI would like as wishes. Pure code, no AI, so it also runs when every role has failed.
  */
 
+/** The wall of the story that stands there as a piece is climbed there: no cliff with a harness beside it */
+const lowWalls = (led: ReturnType<typeof readLedger>, t: SceneTimeline): ReturnType<typeof readLedger> => { const st = t.staging as Staging | undefined; if (!t.story || !st) return led; return { ...led, scenes: led.scenes.map((x, i) => { const w = x.world, set = st.sets[st.shots[i]?.set ?? 0]; if (w?.surface?.kind !== "wall" || !set?.pieces?.some((p) => /(?:^|-)?(?:wall|fence|gate)$/.test(p.id))) return x; const keep = <V extends { by?: string }>(r: Record<string, V>) => Object.fromEntries(Object.entries(r).filter(([, v]) => v.by !== "hands+feet" && v.by !== "harness")) as Record<string, V>; return { ...x, world: { ...w, surface: undefined, start: keep(w.start), end: keep(w.end) } }; }) }; };
 /** something a planner wants seen; it used to write camera keys for it */
 export type Hint = Omit<Moment, "id" | "heat" | "newPlace"> & { heat?: Moment["heat"] };
 
@@ -35,7 +37,7 @@ const afoot = <L extends { scenes?: { world?: WorldScene }[] }>(led: L, t: Scene
 /** The world block on every shot, and what cannot be shown, in words for the customer (they stand in `timeline.gaps` with do: "world"). */
 export function tellWorld(t: SceneTimeline, ai?: WorldAnswer): { timeline: SceneTimeline; gaps: string[] } {
   try {
-    const led = afoot(readLedger(t), t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(dryLand(aboard(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), t.staging as Staging, t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
+    const led = lowWalls(afoot(readLedger(t), t), t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(dryLand(aboard(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), t.staging as Staging, t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
     return { timeline: { ...t, staging, ...(said.length ? { gaps: [...(t.gaps ?? []), ...said] } : {}) } as SceneTimeline, gaps };
   } catch (e) { console.warn(`[studio] the world was left out: ${e instanceof Error ? e.message : e}`); return { timeline: t, gaps: [] }; }
 }

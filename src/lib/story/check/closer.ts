@@ -29,16 +29,16 @@ function onDeed(sh: Shot, sec: number, at: number, x: EyeSays, way: Way, too: re
 }
 export type Look1 = { timeline: SceneTimeline; seen: Seen; faults: Fault[]; says: EyeSays[] };
 /** Deed by deed: the first other picture in which more of the story is seen, and no fault is new. `again` measures the scenes that changed. */
-export function closer(told: Told, first: Look1, rec: Rec, again: (t: SceneTimeline, was: Seen, only: Set<number>, from: SceneTimeline) => { seen: Seen | null; faults: Fault[] }, weigh: (l: readonly Fault[]) => number, until: number): Look1 & { did: string[] } {
+export function* closer(told: Told, first: Look1, rec: Rec, again: (t: SceneTimeline, was: Seen, only: Set<number>, from: SceneTimeline) => { seen: Seen | null; faults: Fault[] }, weigh: (l: readonly Fault[]) => number, open: () => boolean): Generator<void, Look1 & { did: string[] }, void> {
   let best = first; const did: string[] = [], C = clockOf(first.timeline, rec), start: number[] = []; first.timeline.scenes.reduce((a, _, i) => { start[i] = a; return a + C.sec(i); }, 0);
   for (const x0 of first.says.filter(curable)) {
     const ways = [...new Set(x0.why.flatMap((w) => CURE[w.kind] ?? []))].slice(0, 4), bad = (l: readonly EyeSays[]) => l.filter((q) => q.scene === x0.scene).reduce((a, q) => a + (q.right ? 0 : 10 + q.why.length), 0);
     /* (somebody else does something at that very moment: they stay in the picture) */ const t0 = (d: { at: { s: number; k: number } }) => { const q = C.at(d.at); return start[q.scene] + q.u * C.sec(q.scene); }, too = [...new Set(told.deeds.filter((d) => !d.made && !x0.who.includes(d.who) && Math.abs(t0(d) - x0.t) < 1.5).map((d) => d.who))];
     for (const way of ways) {
       if (way.alone && too.length) continue;
-      if (Date.now() > until) return { ...best, did }; const now = best.says.find((q) => q.s === x0.s && q.deed === x0.deed && q.what === x0.what); if (!now || now.right) break;
+      if (!open()) return { ...best, did }; const now = best.says.find((q) => q.s === x0.s && q.deed === x0.deed && q.what === x0.what); if (!now || now.right) break;
       const st = best.timeline.staging as Staging, sh = onDeed(st.shots[x0.scene], C.sec(x0.scene), x0.t - start[x0.scene], now, way, too); if (!sh) break; const timeline = { ...best.timeline, staging: { ...st, shots: st.shots.map((q, i) => (i === x0.scene ? sh : q)) } } as SceneTimeline;
-      const j = again(timeline, best.seen, new Set([x0.scene]), best.timeline); if (!j.seen) continue; const says = eye(told, j.seen, timeline, rec); if (bad(says) < bad(best.says) && weigh(j.faults) <= weigh(best.faults)) { best = { timeline, seen: j.seen, faults: j.faults, says }; did.push(`${x0.what}: another picture`); }
+      const j = again(timeline, best.seen, new Set([x0.scene]), best.timeline); yield; if (!j.seen) continue; const says = eye(told, j.seen, timeline, rec); if (bad(says) < bad(best.says) && weigh(j.faults) <= weigh(best.faults)) { best = { timeline, seen: j.seen, faults: j.faults, says }; did.push(`${x0.what}: another picture`); }
     }
   }
   return { ...best, did };

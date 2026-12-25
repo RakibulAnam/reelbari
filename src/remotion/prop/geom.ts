@@ -129,7 +129,7 @@ export function bowl(cx: number, rimY: number, w: number, depth: number, fill: s
   const body = `M${f(cx - w / 2)} ${f(rimY)}Q${f(cx - w / 2)} ${f(rimY + depth)} ${f(cx)} ${f(rimY + depth)}Q${f(cx + w / 2)} ${f(rimY + depth)} ${f(cx + w / 2)} ${f(rimY)}A${f(w / 2)} ${f(e)} 0 0 1 ${f(cx - w / 2)} ${f(rimY)}Z`;
   const out: Prim[] = [];
   if (o.foot) out.push(trap(cx, rimY + depth + o.foot * 0.2, w * 0.36, w * 0.3, o.foot, shade(fill, -0.12), { role: "detail" }));
-  out.push(fillP(body, fill, { shape: "dome", cx, cy: rimY + depth / 2, w, h: depth, rot: 180 }, o));
+  out.push(fillP(body, fill, { shape: "dome", cx, cy: rimY + depth / 2, w, h: depth, rot: 180, turned: true }, o));
   if (inside) out.push(fillP(ellD(cx, rimY, w / 2, e), inside, { shape: "ellipse", cx, cy: rimY, w, h: e * 2 }, { ...o, role: "detail" }));
   return out;
 }

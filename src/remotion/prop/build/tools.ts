@@ -168,7 +168,7 @@ export const TOOLS: Record<string, Builder> = {
   },
   axe: (v) => {
     const col = v.main("c", PAL.wood);
-    return { prims: [stick([0, 0], [0, -170], 12, col), { d: "M4 -170Q40 -190 58 -170Q62 -140 58 -112Q40 -102 4 -124Z", fill: "#a8acb6", role: "blade", hint: { shape: "round", cx: 30, cy: -145, w: 56, h: 70, round: 0.4 } }], w: 90, h: 186, sockets: { grip: { x: 0, y: -20 }, grip2: { x: 0, y: -80 }, tip: { x: 58, y: -140 } } };
+    return { prims: [stick([0, 0], [0, -170], 12, col), { d: "M-10 -166L14 -166Q34 -172 56 -192Q70 -148 56 -104Q34 -126 14 -132L-10 -132Z", fill: "#a8acb6", role: "blade", hint: { shape: "trapezoid", cx: 30, cy: -145, w: 56, h: 70 } }], w: 90, h: 186, sockets: { grip: { x: 0, y: -20 }, grip2: { x: 0, y: -80 }, tip: { x: 58, y: -140 } } };
   },
   saw: (v) => {
     const col = v.main("c", PAL.wood);

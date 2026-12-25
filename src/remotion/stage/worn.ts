@@ -122,7 +122,7 @@ export function wornPlace(w: WornNow, headR: number): { joint: "head" | "neck" |
 /** a thing that is something worn, given its drawing when it has none of its own */
 export function dressThing(t: Thing): Thing {
   const kind = wornKindOf(`${t.id} ${t.what}`);
-  if (!kind || /* (the library has a drawing of this very one: a party hat is no bowler) */ ["hat", "mask", "ring"].includes(kind) && /from the prop library/.test(t.look ?? "") || GARMENT[kind] /* (in a hand or on the floor it is drawn as the thing it is) */ || (kind === "bag" && (t.prop || t.parts.length > 6)) || t.creature) return t;
+  if (!kind || /* (the library has a drawing of this very one: a party hat is no bowler) */ (["hat", "mask", "ring"].includes(kind) || kind === "scarf" && /gamch?ha|গামছা/i.test(t.what)) && /from the prop library/.test(t.look ?? "") || GARMENT[kind] /* (in a hand or on the floor it is drawn as the thing it is) */ || (kind === "bag" && (t.prop || t.parts.length > 6)) || t.creature) return t;
   const d = wornParts(kind, `${t.id} ${t.what}`);
   return { ...t, parts: d.parts as unknown as Thing["parts"], height: d.height, prop: undefined, repeat: undefined };
 }

@@ -122,15 +122,15 @@ function head(g: FigGroup, fig: Fig, n: FigNow, w0: number): React.ReactNode {
   const eyes = fig.eyes.map(into), ex0 = eyes.length ? eyes.reduce((s, e) => s + e[0], 0) / eyes.length : 0.3, dir = ex0 < -0.02 ? -1 : 1, ex = clamp(Math.abs(ex0), 0.12, 0.36), ey = clamp(eyes.length ? eyes.reduce((s, e) => s + e[1], 0) / eyes.length : 0.05, -0.02, 0.2), S = r * dir, X = (v: number) => f1(v * S), Y = (v: number) => f1(v * r);
   const skin = skinTone(rc.colors.skin), style = rc.hair.style, { top, skull, child, old, she, fill: hair, stroke: lock, white, nose } = lookOf(rc);
   const hats = g.regions.filter((q) => !alive(q) && q.part.mat !== "hair" && !/^(?:hair|beard|nose|ear|head|glasses|extra|mark)$/.test(q.part.what) && q.size > r * 0.3), veil = hats.find((q) => COVERED.test(`${q.part.id ?? ""} ${rc.garments.find((c) => c.color === q.part.color && (c.slot === "head" || c.slot === "drape"))?.what ?? ""}`)), hat = veil ? [] : hats;
-  const back = veil ? undefined : BEHIND[style], mood = n.a.mood, glad = F.smile > 0.25, sly = F.skew > 0.5 && F.smile > 0, sick = F.skew > 0.5 && F.smile < 0, arch = F.arch > 0.5, cross = !sly && !sick && (F.brow > 0.35 && F.smile < 0.2 || mood === "angry"), low = mood === "sad" || F.feel === "tired", scare = F.wide > 1.18, eyeW = child ? 0.22 : old ? 0.14 : 0.17;
-  const e = 0.32, lid = F.lid > 0.72, big = scare ? 0.24 : 0, lx = clamp(F.look[0], -1, 1) * 0.05 * dir, ly = -clamp(F.look[1], -1, 1) * 0.05, at = [ex - e, ex + e * 0.94], brow = clamp(F.brow * 1.25 + (cross ? 0.35 : low ? -0.55 : scare ? -0.5 : 0), -1.1, 1.1), lift = clamp(F.raise, -1, 1) * 0.1 + (scare ? 0.16 : 0), my = child ? 0.5 : old ? 0.66 : 0.62, open = F.open;
+  const back = veil ? undefined : BEHIND[style], mood = n.a.mood, glad = F.smile > 0.25, sly = F.skew > 0.5 && F.smile > 0, sick = F.skew > 0.5 && F.smile < 0, arch = F.arch > 0.5, cross = !sly && !sick && (F.brow > 0.35 && F.smile < 0.2 || mood === "angry"), low = !sick && mood === "sad" || F.feel === "tired", scare = F.wide > 1.18, eyeW = child ? 0.22 : old ? 0.14 : 0.17;
+  const e = 0.32, lid = F.lid > 0.72 || sick, big = scare ? 0.24 : 0, lx = clamp(F.look[0], -1, 1) * 0.05 * dir, ly = -clamp(F.look[1], -1, 1) * 0.05, at = [ex - e, ex + e * 0.94], brow = clamp(F.brow * 1.25 + (cross ? 0.35 : low ? -0.55 : scare ? -0.5 : 0), -1.1, 1.1), lift = clamp(F.raise, -1, 1) * 0.1 + (scare ? 0.16 : 0), my = child ? 0.5 : old ? 0.66 : 0.62, open = sick ? 0 : F.open;
   const eyeD = at.map((x) => (lid || arch ? `M${X(x - 0.13)} ${Y(ey + (lid ? 0 : 0.05))}Q${X(x)} ${Y(ey + (lid ? 0.12 : -0.14))} ${X(x + 0.13)} ${Y(ey + (lid ? 0 : 0.05))}` : `M${X(x + lx)} ${Y(ey + ly - 0.045)}V${Y(ey + ly + 0.045)}`)).join("");
   const browD = at.map((x, i) => { const s = i ? -1 : 1, y = ey - 0.36 - lift - (F.skew > 0.5 && i ? 0.16 : 0); return `M${X(x - 0.17)} ${Y(y - s * brow * 0.13)}Q${X(x)} ${Y(y - (cross ? 0 : 0.06))} ${X(x + 0.17)} ${Y(y + s * brow * 0.13)}`; }).join("");
   const smile = clamp(F.smile + (low ? -0.4 : cross ? -0.35 : 0), -1, 1), mw = 0.27 * clamp(F.stretch || 1, 0.6, 1.5), said = open > 0.12;
   const mouth = said ? (scare && !glad ? `M${X(ex)} ${Y(my - 0.12 - open * 0.1)}C${X(ex + 0.2)} ${Y(my - 0.12 - open * 0.1)} ${X(ex + 0.2)} ${Y(my + 0.14 + open * 0.2)} ${X(ex)} ${Y(my + 0.14 + open * 0.2)}C${X(ex - 0.2)} ${Y(my + 0.14 + open * 0.2)} ${X(ex - 0.2)} ${Y(my - 0.12 - open * 0.1)} ${X(ex)} ${Y(my - 0.12 - open * 0.1)}Z` : smile > -0.12 ? `M${X(ex - mw)} ${Y(my - 0.06 - smile * 0.06)}Q${X(ex)} ${Y(my + 0.02)} ${X(ex + mw)} ${Y(my - 0.08 - smile * 0.06)}Q${X(ex + mw * 0.6)} ${Y(my + 0.1 + open * 0.42)} ${X(ex - 0.02)} ${Y(my + 0.1 + open * 0.42)}Q${X(ex - mw * 0.7)} ${Y(my + 0.1 + open * 0.38)} ${X(ex - mw)} ${Y(my - 0.06 - smile * 0.06)}Z` : `M${X(ex - mw)} ${Y(my + 0.18)}Q${X(ex - mw * 0.7)} ${Y(my - 0.1 - open * 0.2)} ${X(ex)} ${Y(my - 0.1 - open * 0.2)}Q${X(ex + mw * 0.7)} ${Y(my - 0.1 - open * 0.2)} ${X(ex + mw)} ${Y(my + 0.18)}Q${X(ex)} ${Y(my + 0.04)} ${X(ex - mw)} ${Y(my + 0.18)}Z`)
     : sick ? `M${X(ex - mw)} ${Y(my + 0.08)}Q${X(ex - mw * 0.5)} ${Y(my - 0.16)} ${X(ex - 0.02)} ${Y(my + 0.02)}T${X(ex + mw)} ${Y(my + 0.02)}M${X(ex + 0.06)} ${Y(my + 0.05)}V${Y(my + 0.2)}Q${X(ex + 0.13)} ${Y(my + 0.3)} ${X(ex + 0.2)} ${Y(my + 0.18)}V${Y(my + 0.02)}` : sly ? `M${X(ex - mw * 0.8)} ${Y(my + 0.08)}Q${X(ex + mw * 0.3)} ${Y(my + 0.26)} ${X(ex + mw * 1.15)} ${Y(my - 0.17)}m${X(-0.03)} ${Y(-0.08)}q${X(0.09)} ${Y(0.06)} ${X(0.09)} ${Y(0.15)}`
     : cross && F.grit > 0.5 && !said ? "" : cross ? zig((ex - mw) * S, (ex + mw) * S, my * r + 0.04 * r, my * r, 5, r * 0.055) : low || smile < -0.2 ? `M${X(ex - mw)} ${Y(my + 0.12)}Q${X(ex)} ${Y(my - 0.16)} ${X(ex + mw)} ${Y(my + 0.14)}` : `M${X(ex - mw)} ${Y(my - smile * 0.08)}Q${X(ex)} ${Y(my + 0.04 + smile * 0.3)} ${X(ex + mw)} ${Y(my - 0.03 - smile * 0.08)}`;
-  const beard = rc.face.beard.kind, tash = rc.face.moustache.kind, specs = !!rc.face.eyes.glasses && rc.face.eyes.glasses !== "none", wet = low && F.feel !== "tired" && (F.tears > 0.3 || F.feel === "sad" ? F.tears > 0.3 : F.lid > 0.2 || /cry|weep|sob/i.test(String(n.a.act?.name ?? "")));
+  const beard = rc.face.beard.kind, tash = rc.face.moustache.kind, specs = !!rc.face.eyes.glasses && rc.face.eyes.glasses !== "none", wet = low && !/^(?:tired|shame|shy)$/.test(F.feel) && (F.tears > 0.3 || F.feel === "sad" ? F.tears > 0.3 : F.lid > 0.2 || /cry|weep|sob/i.test(String(n.a.act?.name ?? "")));
   return <g>
     <g transform={`translate(${f1(fig.head.x)} ${f1(fig.head.y)}) rotate(${f1(fig.head.rot)})`}>
       {back ? <><path d={size(back, S, r)} fill={hair} {...edge(w)} /><path d={style === "bun" ? zig(-1.45 * S, -0.9 * S, -0.68 * r, -0.55 * r, 7, r * 0.15) : /^(?:long|bob|locs)$/.test(style) ? size("M-1.12 0.3Q-1.12 0.8 -1.14 1.3M-1 0.5Q-0.94 1 -0.98 1.6M-0.84 1Q-0.78 1.2 -0.8 1.4M1.05 0.2Q1.04 0.7 1.04 1.2M0.95 0.6Q0.88 1 0.84 1.5", S, r) : size("M-1.2 -0.4Q-1.5 -0.2 -1.45 0.3M-1.35 -0.55Q-1.75 -0.1 -1.6 0.4", S, r)} {...line(w * 0.7, lock)} /></> : null}
@@ -172,9 +172,36 @@ function marks(g: FigGroup, w: number): React.ReactNode {
   } });
 }
 
+/**
+ * Somebody who sits has two thighs and two knees, also under a lungi, a sari or a frock: over the lump of hanging cloth each leg is one
+ * stroke of the marker as far down as that cloth goes, bare below it, and what is worn over it (a long shirt) lies on the thighs.
+ */
+type Hung = { color: string; pattern?: string; color2?: string; /** 0 the hip .. 1 the foot */ long: number };
+const hungs = new WeakMap<object, Hung[]>();
+function hungOf(b: Fig["body"]): Hung[] {
+  const had = hungs.get(b); if (had) return had; const all: Hung[] = [];
+  for (const p of b.parts) { if (p.what !== "garment" || p.shape.kind !== "loft" || !/^(?:torso|skirt)$/.test(p.group) || p.shape.rings.some((r) => r.arc)) continue; const e = p.shape.rings.reduce((m, r) => { const k = /^k(\d)/.exec(r.bone); return k ? Math.max(m, (Number(k[1]) + r.y / (b.skirt.len / 4)) / 4) : m; }, 0); if (e > 0.2) all.push({ color: p.color, pattern: p.pattern, color2: p.color2, long: Math.min(1, e) }); }
+  all.sort((p, q) => q.long - p.long); const out = all.filter((q, i) => !i || (i === 1 && q.long < all[0].long - 0.12)); hungs.set(b, out); return out;
+}
+function lapOf(fig: Fig, w: number): React.ReactNode {
+  const hung = hungOf(fig.body); if (!hung.length) return null;
+  const bent = fig.frame.limbs.filter((q) => q.limb.use === "leg" && q.points.length === 3 && q.points[0][1] - q.points[1][1] < 0.6 * Math.hypot(...([0, 1, 2] as const).map((i) => q.points[1][i] - q.points[0][i]))); if (!bent.length) return null;
+  const wd = fig.body.H * fig.px * 0.082, over = fig.body.parts.some((q) => q.what === "leg-cloth"), mid = (u: P2, v: P2, m: number): P2 => [u[0] + (v[0] - u[0]) * m, u[1] + (v[1] - u[1]) * m];
+  return <g>{bent.sort((a, b) => a.points[1][2] - b.points[1][2]).map((q) => {
+    const [a, k, z] = q.points.map((v) => fig.atOf(q.limb.id, v));
+    /** the leg from the lap down to `t` (0.5 the knee), round at the knee */
+    const run = (t: number) => { const s0 = mid(a, k, 0.25); if (t <= 0.5) { const e = mid(a, k, Math.max(0.4, t * 2)); return `M${f1(s0[0])} ${f1(s0[1])}L${f1(e[0])} ${f1(e[1])}`; } const c0 = mid(a, k, 0.8), v = t * 2 - 1, c1 = mid(k, z, Math.min(0.2, v)), e = mid(k, z, v); return `M${f1(s0[0])} ${f1(s0[1])}L${f1(c0[0])} ${f1(c0[1])}Q${f1(k[0])} ${f1(k[1])} ${f1(c1[0])} ${f1(c1[1])}L${f1(e[0])} ${f1(e[1])}`; };
+    const bare = !over && hung[0].long < 0.86 ? run(0.96) : null;
+    return <g key={q.limb.id}>
+      {bare ? <><path d={bare} {...line(wd * 0.7 + w * 2)} /><path d={bare} {...line(wd * 0.7, skinTone(q.limb.color))} /></> : null}
+      {hung.map((h, i) => { const top = i > 0 || over, d = run(top ? Math.min(0.44, h.long) : Math.min(0.92, h.long)), wide = wd * (top ? 1.14 : 1), t = tone(h.color), second = h.color2 ? tone(h.color2).fill ?? PAPER : PEN; return <React.Fragment key={i}><path d={d} {...line(wide + w * 2)} /><path d={d} {...line(wide, t.dark === 2 ? "#7080c4" : t.fill ?? PAPER)} />{h.pattern && h.pattern !== "none" ? <path d={d} {...line(wide * 0.86, second)} strokeLinecap="butt" strokeDasharray={`${f1(w * 0.7)} ${f1(wd * 0.5)}`} /> : null}{h.pattern === "checks" ? <path d={d} {...line(w * 0.7, second)} /> : null}</React.Fragment>; })}
+    </g>;
+  })}</g>;
+}
 const TUBE = /^(?:arm|leg|rod|peg|tentacle)$/;
 export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
   const tall = fig.body.H * fig.px, w = penFor(tall), human = fig.body.form === "upright" && !fig.body.head.onBody && !/^(?:machine|object|blob)$/.test(fig.body.recipe.plan) && !fig.body.recipe.extras.some((e) => /^(?:trunk|spout|shell)$/.test(e.kind)) && fig.body.recipe.face.nose.kind !== "beak" && !fig.groups.some((g) => g.kind === "head" && g.regions.some((r) => /^(?:fur|feather|scale)$/.test(r.part.mat)));
+  /* (over all that hangs, under the arms) */ const lapAt = fig.groups.filter((g) => g.kind === "torso" || g.kind === "skirt").at(-1);
   const skull = human ? { x: fig.head.x, y: fig.head.y, r: fig.head.r } : null;
   return (
     <g>
@@ -183,7 +210,7 @@ export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
         const q = g.kind === "arm" || g.kind === "leg" ? fig.frame.limbs.find((x) => x.limb.id === g.name && TUBE.test(x.limb.kind) && x.points.length <= 3) : undefined;
         if (q && human) return <React.Fragment key={g.name}>{limb(g, q, fig, w, skull, n)}</React.Fragment>;
         if (g.kind === "head" && human) return <g key={g.name}><Held of={g} />{head(g, fig, n, w)}<WornOn of={g} /></g>;
-        return <g key={g.name}><Held of={g} />{lump(g, w, tall)}{g.marks.length ? marks(g, w) : null}<WornOn of={g} /></g>;
+        return <g key={g.name}><Held of={g} />{lump(g, w, tall)}{human && g === lapAt ? lapOf(fig, w) : null}{g.marks.length ? marks(g, w) : null}<WornOn of={g} /></g>;
       })}
     </g>
   );

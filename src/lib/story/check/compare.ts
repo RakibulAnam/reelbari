@@ -85,7 +85,7 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
   }
   for (const [thing, l] of Object.entries(told.lies)) if (drawn.has(pieceId(thing))) for (const { a, b, v } of l) {
     const s0 = when(a), s1 = when(b), i = sceneOf(s1 - 0.05), look = (inScene.get(i) ?? []).filter((x) => x.t >= Math.max(s0 + 1.2, start[i]) && x.t < s1); if (s1 - s0 < 1.6 || !look.length || shots[i]?.world?.arena /* (the ball of a game is where the game has it) */) continue;
-    const holder = look.flatMap((x) => x.bodies.filter((q) => q.holds.some((h) => has(h, pieceId(thing))))); if (holder.length === look.length) out.push({ code: "C6", t: look[0].t, who: [holder[0].who], why: `${thing} should lie ${v.rel} ${v.of} and is still in the hand of ${holder[0].who}`, scene: i, s: a.s, thing });
+    const holder = look.flatMap((x) => x.bodies.filter((q) => q.holds.some((h) => has(h, pieceId(thing))))); if (holder.length === look.length && /* (a pancake in the pan somebody holds is where it should be) */ !holder.every((q) => q.holds.some((h) => has(h, pieceId(v.of ?? ""))))) out.push({ code: "C6", t: look[0].t, who: [holder[0].who], why: `${thing} should lie ${v.rel} ${v.of} and is still in the hand of ${holder[0].who}`, scene: i, s: a.s, thing });
   }
   // ── C7: water, fire, dark and weather where they are told, and nowhere else
   const places = (i: number) => rec.beats.filter((x) => x.s <= C.from(i).s).pop()?.place;

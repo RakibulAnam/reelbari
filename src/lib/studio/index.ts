@@ -24,7 +24,7 @@ import { contestsOf } from "./contests";
 import { OWN_PIECES, TREE } from "../story/stage/needs";
 import { sized } from "../story/stage/props";
 import { briefOf, clockTime } from "../story/stage/order";
-import { byCode, filmStory, keptRecord, stageStory, tellStory } from "../story";
+import { byCode, filmStoryLater, keptRecord, stageStoryLater, tellStory } from "../story";
 import { fromRecord, type Held } from "../story/check/rescue";
 import { film, onceEach, shownByWorld, tellWorld, type Hint } from "./finish";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
@@ -324,7 +324,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const kit = reelKit(), order = { rec: story.rec, sets: told0.sets, layouts }, plans1 = plans.map((p, i): SetPlan => { const h = clockTime(told0.sets[i]?.time), q = p as SetPlan & { recipe?: { time?: number } }; return h !== undefined && q.recipe ? ({ ...q, recipe: { ...q.recipe, time: h } } as SetPlan) : p; });
       const bare = { ...staged, scenes: staged.scenes.map((sc) => (sc.screen ? { ...sc, screen: null } : sc)), story: story.rec, staging: { sets: plans1, shots: [], seed: kit.seedN, tone: kit.tone.tone, sound: kit.sound, cast: kit.voices.cast } as unknown as Staging } as SceneTimeline;
       held0 = { told: story.told, rec: story.rec, t: bare, order };
-      const done = stageStory(story.told, bare, order), notes = [...story.notes.map((n) => `story: ${n}`), ...done.notes, ...kit.voices.notes];
+      const done = await stageStoryLater(story.told, bare, order), notes = [...story.notes.map((n) => `story: ${n}`), ...done.notes, ...kit.voices.notes];
       const sheet: Brief = { ...brief, cast: cast.cast.sheet, sets: sets.map((s, i) => ({ place: brief.places[i].id, look: s.look, pieces: s.plan.pieces.map((p) => p.id) })), blocking: (done.timeline.staging as Staging).shots.map((s) => ({ present: Object.keys(s.actors ?? {}) })), sources: sources as Brief["sources"] };
       const fresh = await (await import("../freshness")).freshen({ timeline: done.timeline, staging: done.timeline.staging as Staging, notes, brief: sheet, reuse: opts.reuse, ...(opts.page ? { page: opts.page } : {}), ...(opts.freshness ? { store: opts.freshness } : {}) });
       // (the hour of a story is told: freshness may choose colours, never the time of day)
@@ -332,7 +332,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const lit = { ...fresh.staging, sets: fresh.staging.sets.map((s, i) => ({ ...s, ...(planOf(i) ? { light: planOf(i)!.light } : {}), ...(planOf(i)?.recipe ? { recipe: planOf(i)!.recipe } : {}) })) } as Staging;
       // (what the place asks people to wear, a mask under the sea, a suit on the moon: the ledger knows it, the record seldom says it)
       const geared = ((x: SceneTimeline): Staging => { try { return putOnGear(lit, x, readLedger(x)); } catch { return lit; } })({ ...done.timeline, staging: lit } as SceneTimeline);
-      const shot = filmStory(story.told, { ...done.timeline, staging: geared, brief: sheet } as SceneTimeline, order, { recent: fresh.recent, seed: kit.seedN });
+      const shot = await filmStoryLater(story.told, { ...done.timeline, staging: geared, brief: sheet } as SceneTimeline, order, { recent: fresh.recent, seed: kit.seedN });
       if (shot.planned && shot.used && fresh.keep) await Promise.resolve(fresh.keep(shot.timeline.staging as Staging, shot.used)).catch((e) => console.warn(`[studio] not remembered: ${e instanceof Error ? e.message : e}`));
       const seconds = (Date.now() - start) / 1000, ai = Object.values(sources).some((s) => s === "ai" || s === "retry"), degraded = !!call && !ai;
       if (times.length) console.info(`[studio] who worked when (s): ${times.join(", ")}`);
