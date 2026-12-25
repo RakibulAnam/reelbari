@@ -59,7 +59,7 @@ export const isMountPart = (id: string, m: Mount | undefined): boolean => !!m &&
 /** where nothing holds anybody down: outside among the stars there is no ground either ("open"), aboard there are walls ("cabin") */
 export function adrift(text: string, inside: boolean): "open" | "cabin" | undefined {
   const t = text.replace(/[-_]+/g, " "); if (/\b(?:moon|mars|asteroid|planet|lunar|martian|crater|launch|museum|school|classroom|mission control|control cent\w+|ground control|simulator|desert|on earth|parking|shared space|space for)\b|চাঁদ|মঙ্গল|জাদুঘর/iu.test(t)) return undefined;
-  if (!/\b(?:outer|open|deep) space\b|\bspace ?(?:walk|station|ship|craft|shuttle|capsule|void|hull)\b|\bin space\b|^ ?space\b|\bspace\b[^.]*\bstars?\b|\borbit(?:ing)?\b|\bvoid\b|\bsatellite\b(?! dish)|\bstation (?:hull|module)\b|\b(?:zero|micro)[ -]?gravity\b|\bweightless\w*|মহাকাশ|মহাশূন্য|নভোযান/iu.test(t)) return undefined;
+  if (!/\b(?:outer|deep) space\b|\bspace ?(?:walk|station|ship|craft|shuttle|capsule|void|hull)\b|\bin space\b|^ ?space\b|\bspace\b[^.]*\bstars?\b|\borbit(?:ing)?\b|\bvoid\b|\bsatellite\b(?! dish)|\bstation (?:hull|module)\b|\b(?:zero|micro)[ -]?gravity\b|\bweightless\w*|মহাকাশ|মহাশূন্য|নভোযান/iu.test(t)) return undefined;
   return inside && !/\b(?:outside|exterior|outer hull|spacewalk|void)\b|বাইরে/iu.test(t) || /\b(?:inside|interior|cabin|cockpit|bridge of|corridor|galley|crew quarters|control room)\b|ভেতরে/iu.test(t) && !/\boutside\b/i.test(t) ? "cabin" : "open";
 }
 /** the carrier as the world block has it: under everybody's feet at height 0 (`parts`: what comes over it) */

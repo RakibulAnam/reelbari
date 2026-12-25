@@ -166,7 +166,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const same = !!prior && Array.isArray(prior.scenes) && prior.scenes.length === t00.scenes.length && !!prior.look && Array.isArray(prior.places) && prior.places.length > 0;
     // the story record is written beside them (lib/story): from here on it alone says who is where and does what
     // (whoever explains something shows it with their own hands: the record casts them)
-    const tells = (t00.characters ?? []).length > 0 || seed.people === "none", kept = tells && opts.reuse ? keptRecord(input) : null;
+    const tells = (t00.characters ?? []).length > 0 || /* (an animal alone in its story was cast and is a creature by now) */ !!input.characters?.length || seed.people === "none", kept = tells && opts.reuse ? keptRecord(input) : null;
     const [sup, art, read] = await Promise.all([
       same ? Promise.resolve({ brief: prior!, source: "code" as const, kit: {} as KitReelRaw }) : superviseScript(call, t00, seed, ends.l1, ends.briefTries),
       same ? Promise.resolve(null) : chooseLook(call, t00, seed, ends.l1),

@@ -68,7 +68,10 @@ export function libraryProp(t: Pick<Thing, "id" | "what">, exact = false): strin
   const said = (t.what || t.id.replace(/-/g, " ")).slice(0, 120);
   // (several of a thing, or one that floats or burns, is that thing: "floating cars")
   const one = nounsIn(said)[0]?.name ?? said.replace(/\b(?:tethers?|lifeline|mooring lines?|tow line)\b/i, "rope").replace(/\b[a-z]{3,}ing (?=[a-z])/gi, "").replace(/(?<=[a-z]{2}(?:[^s\s]))s\s*$/i, ""), m0 = matchProp(said), m = m0.how === "none" && /^[\x00-\x7f]+$/.test(said) ? matchProp(one) : m0;
-  if (!m.id && !m.group || m.how === "word" && !ofHead(said, m)) return null;
+  if (!m.id && !m.group || m.how === "word" && !ofHead(said, m)) {
+    // ("a rope cargo net with a steel hook ring" is a net)
+    const head = normWords(said).split(/\s(?:held|carried|on|in|inside|with|from|for|that|which|by|near|under|at|of|beside|behind|over|to|full|made|tied|lying|standing|hanging|being)\s/)[0].split(" ").pop()!, h = head === normWords(said) ? null : matchProp(head); return h && (h.how === "id" || h.how === "name" || h.how === "group") ? head : null;
+  }
   if (!exact) return m.how === "none" ? null : m === m0 ? said : one;
   if (m.how === "id" || m.how === "name") return said;
   // the object is named before any clause that only says where it is or who has it: "a hanging lantern on a hook",

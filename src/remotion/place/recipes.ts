@@ -613,6 +613,7 @@ home_kitchen|kitchen|রান্নাঘর|home kitchen cooking|room tiles wa
 home_bathroom|bathroom|গোসলখানা|home bathroom|room tiles wall|bath_tub wash_unit sash_window|wall_tile floor_tile|#d5e8ea #e6ece8|#c9d3d6
 home_hall|hallway|প্যাসেজ|home corridor stairs|corridor planks wall|panel_door side_table panel_door picture pendant|wall_plaster floor_wood|#e4dcc8 #d3ddd8|#9b7048
 suburb_street|street with houses|আবাসিক রাস্তা|street suburb home|open road sky|house.2 round_tree hedge mail_box picket_fence street_lamp?||#8fbf6a #7fb060
+back_garden|back garden|বাড়ির পেছনের বাগান|garden yard home washing|open grass sky|house round_tree hedge picket_fence.2 round_tree?||#dfe6ee #eadfe0
 city_street|city street|শহরের রাস্তা|street city traffic|open road city|flats shopfront/office_block street_lamp traffic_light bin parked_car?
 town_lane|old lane|পুরনো গলি|street town lane|open tiles sky|terrace.2 shopfront street_lamp bin?
 market_square|market square|বাজার চত্বর|market street town|open tiles city|shopfront.2 parasol.2 crates.2 fountain?

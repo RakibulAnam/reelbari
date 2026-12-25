@@ -3,7 +3,8 @@ import type { ActorKey } from "../../../remotion/stage/types";
 import type { Deed, Is, Told } from "../types";
 import { nowOf } from "../play";
 import { evAt, gapIn, groupOf, type Loc, type Scene } from "./scene";
-import { BACK, half, metres, middle, pieceAt, px, ROW, seatsOf, STAIRCASE, STEPS, TOP } from "./spots";
+import { BACK, half, metres, middle, pieceAt, px, ROW, seatsOf, STAIRCASE, STEPS, TOP, words } from "./spots";
+import { VEHICLE } from "../repair";
 import { footOf, holdsOf, holdSurfaces, isUp, LADDER_TOP, perch, trunks, underOf } from "./supports";
 import { inWater, isBoat } from "./world";
 import { goings } from "./motion";
@@ -211,7 +212,7 @@ export function support(S: Scene, who: string, loc: Loc, is: Is, s: number) {
   else if (loc.kind === "under") S.sup(who, s, is.pose === "lie" ? { by: "back", on: `${loc.of}.under`, move: "still", turn: { pitch: -90 } } : loc.huddle ? { by: "seat", on: `${loc.of}.under`, move: "still" } : { by: "hands+feet", on: `${loc.of}.under`, move: "crawl", turn: { pitch: 82 } });
   else if (loc.kind === "air") { const f = S.mem.men.get(who)?.face ?? 1, y = S.mem.tr.high ? S.mem.tr.high.h + 1.3 : 2.35; S.sup(who, s, { by: "none", move: "glide", turn: { pitch: 80, yaw: 90 * f }, path: [{ t: S.T(s), at: [loc.x - 0.7 * f, y - 0.1, -0.2] }, { t: S.T((s + S.sec) / 2), at: [loc.x, y + 0.15, -0.2] }, { t: 1, at: [loc.x + 0.7 * f, y, -0.2] }] }); }
   else if (loc.kind === "swim" && S.mem.tr.wade && !/^(?:swim|float)$/.test(is.pose)) S.sup(who, s, { by: "feet", on: "pondbed", move: "still", turn: { pitch: 0, yaw: 90 * (S.mem.men.get(who)?.face ?? 1) }, path: [{ t: S.T(s), at: [loc.x, 0, WATER_Z] }] });
-  else if (loc.kind === "swim" && S.mem.tr.wade) { const f = S.mem.men.get(who)?.face ?? 1, swims = is.pose === "swim", far = swims ? Math.min(1.1, (S.sec - s) * 0.22) : 0; S.sup(who, s, { by: "medium", move: swims ? "kick" : is.pose === "float" ? "paddle" : "still", turn: { pitch: swims ? 78 : /* (on the back, face to the sky) */ is.pose === "float" ? -78 : 0, yaw: 90 * f }, path: [{ t: S.T(s), at: [loc.x - far * f, swims ? -0.04 : 0.12, WATER_Z] }, { t: 1, at: [loc.x + far * f, swims ? -0.04 : 0.12, WATER_Z] }] }); }
+  else if (loc.kind === "swim" && S.mem.tr.wade) { const f = S.mem.men.get(who)?.face ?? 1, swims = is.pose === "swim", /* (a car the water carries stays upright and drifts by) */ car = VEHICLE.test(words(who).replace(/\d+$/, "")), far = swims || car && is.pose === "float" ? Math.min(1.1, (S.sec - s) * 0.22) : 0; S.sup(who, s, { by: "medium", move: swims ? "kick" : is.pose === "float" ? "paddle" : "still", turn: { pitch: swims ? 78 : /* (on the back, face to the sky) */ is.pose === "float" && !car ? -78 : 0, yaw: 90 * f }, path: [{ t: S.T(s), at: [loc.x - far * f, swims ? -0.04 : 0.12, WATER_Z] }, { t: 1, at: [loc.x + far * f, swims ? -0.04 : 0.12, WATER_Z] }] }); }
   // (each a little differently turned; who hangs head down does)
   else if (loc.kind === "swim" && S.mem.tr.adrift) { const f = S.mem.men.get(who)?.face ?? 1, k = [...S.mem.men.keys()].indexOf(who), over = is.pose === "hang"; S.sup(who, s, { by: "medium", move: "still", turn: { pitch: over ? 168 : is.pose === "lie" ? 70 : TILT[k % 4], yaw: (over ? 30 : 50) * f } }); }
   // (overboard: in the water beyond the deck, which lies that much lower)

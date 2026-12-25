@@ -127,6 +127,7 @@ function faceKept(sf: ShotFrame, a: ActorNow, spots: { who: string; x: number; z
   const cam = sf.lens?.cam, me = spots.find((q) => q.who === a.who); if (cam?.kind !== "lens" || !me || a.walking || (a as ActorNow & Placing).carried?.free) return yaw;
   const to = (Math.atan2(cam.eye[0] - me.x, cam.eye[2] - me.z) * 180) / Math.PI, d = ((((yaw - to + 180) % 360) + 360) % 360) - 180, n = Math.abs(d), k = n <= 72 ? n : n < 112 ? 72 : n < 140 ? 72 + ((n - 112) / 28) * 68 : n; return yaw + Math.sign(d) * (k - n);
 }
+const RIDES: ReadonlySet<string> = new Set(["car", "bus", "cng", "rickshaw", "motorbike", "cycle", "truck"]);
 /** where the grips of what is steered are, px of its form (rides3.ts vehicleForm): along, up, and how far to each side */
 const GRIPS: Partial<Record<string, [number, number, number]>> = { rickshaw: [252, 276, 46], cycle: [84, 256, 44], bicycle: [84, 256, 44], motorbike: [104, 246, 52] };
 type Actor3 = { fig: Figure3; face: Face3; outer: THREE.Group; inner: THREE.Group; hand: THREE.Group };
@@ -334,6 +335,8 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
   const thing = (th: Thing, px: number, st?: Record<string, number>, keyed?: Set<string>): THREE.Group => {
     const so = solidOf(th); if (so) { const o = e.form(`so|${th.id}`, () => so.make(look)), w = new THREE.Group(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(px / 100); w.add(o); return w; }
     const mv = movingForm((k, make) => e.form(k, make as () => THREE.Group), th, look); if (mv) { mv.scale.setScalar(px / 100); const w = new THREE.Group(); w.add(mv); return w; }
+    // (a car is the car of the streets, not a plank on wheels made from its side view)
+    const ride = /^(car|bus|cng|rickshaw|motorbike|bicycle|cycle|train|truck|van):/.exec(planned(th)?.signature ?? "")?.[1]; if (ride && RIDES.has(ride)) { const o = e.form(`thv|${th.id}`, () => { const f = vehicleForm(look, ride, (th.id.length * 0.37 + (th.id.charCodeAt(th.id.length - 1) % 5) * 0.21) % 1), b = new THREE.Box3().setFromObject(f), k = 0.85 / Math.max(0.1, b.max.y - b.min.y), g = new THREE.Group(); f.scale.multiplyScalar(k); f.position.y -= b.min.y * k; g.add(f); return g; }), w = new THREE.Group(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(px / 100); w.add(o); return w; }
     const plan = planned(th, st, keyed), flat = plan ? thingOfPlan(plan) : modelOf(th) ?? th, o = e.form(`th|${th.id}|${plan ? `${plan.signature}|${JSON.stringify(plan.state)}` : flat.parts.length}`, () => thingForm(flat, look, th.id.length * 7)), w = new THREE.Group(); o.position.set(0, 0, 0); o.scale.setScalar(px / 100); w.add(o); return w;
   };
   /** how big a small thing is in a hand, and so everywhere else too: a phone is no bigger on the ground than at the ear */

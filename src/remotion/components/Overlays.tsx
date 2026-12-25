@@ -255,8 +255,20 @@ export function phraseSpan(scene: Scene, sec: number, total: number): [number, n
   const ps = captionPhrases(words, latinCaption(text)), k = Math.max(0, ps.findIndex(([a, b]) => current >= a && current <= b)); return [k ? words[ps[k][0]].start : 0, ps[k + 1] ? words[ps[k + 1][0]].start : Math.min(total, words[ps[k][1]].end + 0.6)];
 }
 
+/** every phrase of a scene with the stretch it stands on the picture, seconds of the scene */
+export function phraseSpans(scene: Scene, total: number): { from: number; to: number; text: string }[] {
+  const text = scene.voiceover.trim(); if (!text) return []; const words: Word[] = scene.words && scene.words.length > 0 ? scene.words : estimateWordTimings(text, scene.audioDurationSec ?? total * 0.9); if (!words.length) return [];
+  const ps = captionPhrases(words, latinCaption(text)); return ps.map(([a, b], k) => ({ from: k ? words[a].start : 0, to: ps[k + 1] ? words[ps[k + 1][0]].start : Math.min(total, words[b].end + 0.6), text: words.slice(a, b + 1).map((w) => w.text.replace(/।+$/u, "")).join(" ") })).filter((p) => p.to > p.from);
+}
+/** the letters of a phrase in a room so many px wide: one line while it stays easy to read, else two, else three. `box`: the style puts it in a box of its own */
+export type CaptionFit = { size: number; lines: number; w: number; h: number };
+export function captionFit(text: string, room: number, box = false): CaptionFit {
+  const em = Math.max(1, latinCaption(text) ? latinEm(text) : clusterCount(text) * 0.78), inside = room - (box ? 74 : 0), one = inside / em, two = (inside * 1.72) / em, three = (inside * 2.45) / em, lines = one >= 60 ? 1 : two >= 58 ? 2 : 3, size = Math.floor(lines === 1 ? Math.min(92, one) : lines === 2 ? Math.min(74, two) : Math.max(46, Math.min(68, three)));
+  return { size, lines, w: Math.min(room, (lines === 1 ? em * size : Math.min(inside, (em * size * 1.16) / lines)) + (box ? 74 : 0)), h: Math.ceil(size * 1.22 * lines + (box ? 34 : 0)) };
+}
+
 /** The spoken line a phrase at a time (story style): white with a thick ink outline, the word being said in yellow. */
-export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look }) => {
+export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** the place found for it (stage/words.ts), px */ place?: { x: number; y: number; w: number; size: number; lines: number; align: "center" | "left" | "right" }; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look, place }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const vertical = height > width;
@@ -274,15 +286,15 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
   const shown = words.slice(a, b + 1).map((w) => w.text.replace(/।+$/u, ""));
   // one line while it stays easy to read, else two; about 0.78 em to a Bangla cluster, 88% of the width
   const len = clusterCount(shown.join(" ")), one = (width * 0.88) / Math.max(1, latin ? latinEm(shown.join(" ")) : len * 0.78), min = vertical ? 60 : 52, max = vertical ? 92 : 76;
-  const size = Math.floor(one >= min ? Math.min(max, one) : Math.min(vertical ? 70 : 60, one * 1.75));
+  const size = place ? place.size : Math.floor(one >= min ? Math.min(max, one) : Math.min(vertical ? 70 : 60, one * 1.75)), wraps = place ? place.lines > 1 : one < min;
   return (
-    <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: FONT_STACK, pointerEvents: "none" }}>
+    <AbsoluteFill style={place ? { fontFamily: FONT_STACK, pointerEvents: "none", display: "flex", flexDirection: "row", justifyContent: place.align === "center" ? "center" : place.align === "left" ? "flex-start" : "flex-end", alignItems: "flex-start", top: place.y, left: place.align === "center" ? 0 : place.align === "left" ? place.x : undefined, right: place.align === "right" ? width - place.x : undefined, width: place.align === "center" ? width : undefined } : { justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: FONT_STACK, pointerEvents: "none" }}>
       <div
         style={{
-          fontSize: look?.box ? Math.round(size * 0.88) : size,
+          fontSize: look?.box && !place ? Math.round(size * 0.88) : size,
           lineHeight: 1.22,
-          maxWidth: width * 0.92,
-          textAlign: "center",
+          maxWidth: place ? place.w + 40 : width * 0.92,
+          textAlign: place?.align ?? "center",
           textWrap: "balance",
           fontWeight: 700,
           color: look?.color ?? "#ffffff",
@@ -290,8 +302,8 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
           paintOrder: "stroke fill",
           textShadow: look ? look.shadow : "0 6px 0 rgba(0,0,0,.35)",
           transform: `scale(${0.86 + pop * 0.14})`,
-          ...(look?.box ? { background: look.box.paper, border: `7px solid ${look.box.edge}`, boxShadow: `9px 9px 0 ${look.box.edge}`, padding: "6px 30px 12px", maxWidth: width * 0.86 } : {}),
-          whiteSpace: one >= min ? "nowrap" : "normal",
+          ...(look?.box ? { background: look.box.paper, border: `7px solid ${look.box.edge}`, boxShadow: `9px 9px 0 ${look.box.edge}`, padding: "6px 30px 12px", ...(place ? {} : { maxWidth: width * 0.86 }) } : {}),
+          whiteSpace: wraps ? "normal" : "nowrap",
         }}
       >
         {shown.map((w, i) => <React.Fragment key={i}>{i ? " " : ""}<span style={{ color: a + i === current ? look?.said ?? "#ffd84a" : look?.color ?? "#ffffff", ...(look?.mark && a + i === current ? { background: `linear-gradient(transparent 28%, ${look.mark} 28%, ${look.mark} 84%, transparent 84%)`, borderRadius: "0.3em 0.1em" } : {}) }}>{w}</span></React.Fragment>)}

@@ -33,14 +33,25 @@ const text = (c: Msg["content"]) => (typeof c === "string" ? c : c.map((p) => p.
 
 /** what the app asks of the model's thinking (OpenRouter's `reasoning`): off, or little; without it the CLI thinks as it likes */
 type Reasoning = { enabled?: boolean; effort?: string };
-function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoning): Promise<{ result: string; inTok: number; outTok: number }> {
+/** `onText`: told every new piece of the answer while it is written (the CLI's stream-json); without it the answer comes in one */
+function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoning, onText?: (piece: string) => void): Promise<{ result: string; inTok: number; outTok: number }> {
   return new Promise((resolve, reject) => {
     if (gone?.aborted) return reject(new Error("the client went away"));
     // (measured on a 9-sentence story: MAX_THINKING_TOKENS=0 alone still thought for 11,393 tokens, low effort wrote 1,094)
     const effort = think?.enabled === false ? ["--effort", "low"] : /^(low|medium|high)$/.test(think?.effort ?? "") ? ["--effort", think!.effort!] : [];
-    const p = spawn("claude", ["-p", "--model", MODEL, ...effort, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"], env: think?.enabled === false ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env });
-    let out = "", err = "";
-    p.stdout.on("data", (d) => (out += d));
+    const p = spawn("claude", ["-p", "--model", MODEL, ...effort, ...(onText ? ["--output-format", "stream-json", "--include-partial-messages", "--verbose"] : ["--output-format", "json"]), "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"], env: think?.enabled === false ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env });
+    let out = "", err = "", rest = "";
+    // (a letter cut in two by the pipe is put together again by the stream itself)
+    p.stdout.setEncoding("utf8");
+    p.stdout.on("data", (d: string) => {
+      if (!onText) { out += d; return; }
+      const lines = (rest + d).split("\n"); rest = lines.pop() ?? "";
+      for (const l of lines) {
+        let j: { type?: string; event?: { type?: string; delta?: { type?: string; text?: string } } }; try { j = JSON.parse(l); } catch { continue; }
+        if (j.type === "result") out = l;
+        else if (j.type === "stream_event" && j.event?.type === "content_block_delta" && j.event.delta?.type === "text_delta" && j.event.delta.text) onText(j.event.delta.text);
+      }
+    });
     p.stderr.on("data", (d) => (err += d));
     p.on("error", reject);
     // the app stopped waiting (it cancelled the request): the child is killed, so its slot goes to a call somebody wants
@@ -48,6 +59,7 @@ function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoni
     gone?.addEventListener("abort", kill, { once: true });
     p.on("close", (code) => {
       gone?.removeEventListener("abort", kill);
+      if (onText && !out) out = rest;
       try {
         const j = JSON.parse(out) as { result?: string; is_error?: boolean; usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number } };
         if (j.is_error || typeof j.result !== "string") return reject(new Error(`claude: ${j.result ?? err.slice(0, 300)}`));
@@ -93,20 +105,36 @@ http.createServer((req, res) => {
     if (res.headersSent) return;
     if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
     try {
-      const j = JSON.parse(body) as { messages: Msg[]; reasoning?: Reasoning; response_format?: { type: string; json_schema?: { schema?: unknown } } };
+      const j = JSON.parse(body) as { stream?: boolean; stream_options?: { include_usage?: boolean }; messages: Msg[]; reasoning?: Reasoning; response_format?: { type: string; json_schema?: { schema?: unknown } } };
       const system = j.messages.filter((m) => m.role === "system").map((m) => text(m.content)).join("\n\n");
       const turns = j.messages.filter((m) => m.role !== "system");
       let prompt = turns.length === 1 ? text(turns[0].content) : turns.map((m) => `${m.role === "assistant" ? "YOUR EARLIER ANSWER" : "USER"}:\n${text(m.content)}`).join("\n\n");
       const wantsJson = j.response_format?.type === "json_schema" || j.response_format?.type === "json_object";
       if (j.response_format?.type === "json_schema" && j.response_format.json_schema?.schema) prompt += `\n\nAnswer with ONE JSON value that matches this JSON Schema, and nothing else (no prose, no code fences):\n${JSON.stringify(j.response_format.json_schema.schema)}`;
       else if (wantsJson) prompt += "\n\nAnswer with ONE JSON object and nothing else (no prose, no code fences).";
-      const r = await slot(() => ask(system, prompt, gone.signal, j.reasoning));
+      // (a JSON answer is cleaned of fences at its end, so it cannot be sent before that)
+      const live = j.stream === true && !wantsJson, id = `local-${t0}`, send = (o: object) => {
+        if (!res.headersSent) res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache" });
+        res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created: Math.floor(t0 / 1000), model: MODEL, ...o })}\n\n`);
+      };
+      let firstAt = 0, sent = "";
+      const r = await slot(() => ask(system, prompt, gone.signal, j.reasoning, live ? (piece) => { firstAt ||= Date.now(); sent += piece; send({ choices: [{ index: 0, delta: { content: piece }, finish_reason: null }] }); } : undefined));
+      if (j.stream === true) {
+        const left = live ? (sent ? "" : r.result) : jsonOnly(r.result), usage = { prompt_tokens: r.inTok, completion_tokens: r.outTok, total_tokens: r.inTok + r.outTok };
+        console.log(`${new Date().toISOString().slice(11, 19)} ${((Date.now() - t0) / 1000).toFixed(1)} s (first word ${firstAt ? ((firstAt - t0) / 1000).toFixed(1) : "-"} s)  in ${r.inTok} out ${r.outTok}  ${system.split("\n")[0].slice(0, 70)}`);
+        if (left) send({ choices: [{ index: 0, delta: { content: left }, finish_reason: null }] });
+        send({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+        if (j.stream_options?.include_usage) send({ choices: [], usage });
+        res.end("data: [DONE]\n\n"); return;
+      }
       const content = wantsJson ? jsonOnly(r.result) : r.result;
       console.log(`${new Date().toISOString().slice(11, 19)} ${((Date.now() - t0) / 1000).toFixed(1)} s  in ${r.inTok} out ${r.outTok}  ${system.split("\n")[0].slice(0, 70)}`);
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify({ id: `local-${t0}`, object: "chat.completion", created: Math.floor(t0 / 1000), model: MODEL, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content } }], usage: { prompt_tokens: r.inTok, completion_tokens: r.outTok, total_tokens: r.inTok + r.outTok } }));
     } catch (e) {
       console.warn(`failed after ${((Date.now() - t0) / 1000).toFixed(1)} s: ${e instanceof Error ? e.message : e}`);
+      // the answer has begun: the break is told in the stream, as a router does it
+      if (res.headersSent) { if (!res.destroyed) res.end(`data: ${JSON.stringify({ error: { message: e instanceof Error ? e.message : String(e) } })}\n\n`); return; }
       // the model's usage-policy block is an answer, not an outage: sent the way a real provider sends one (a filtered choice)
       if (/can(?:no|')?t help with this|usage polic|legal\/aup|general_harms/i.test(e instanceof Error ? e.message : String(e))) {
         res.setHeader("content-type", "application/json");

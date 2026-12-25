@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { OneWordCaption, phraseSpan } from "../components/Overlays";
+import { OneWordCaption } from "../components/Overlays";
 import { FONT_STACK } from "../fonts";
 import { scatterPieces, thingBounds } from "../stage2d/draw";
 import { ThingView } from "../stage2d/thing";
@@ -17,9 +17,9 @@ import { alive, ageLook, dartAt, stoopPose } from "./alive";
 import { perform } from "./perform";
 import { GRADE_K, dayGrade, styleKeyOf, timeOfDayOn, toneLook, weatherIntensityOn } from "./grade";
 import { HOLDS, POSES, type ActorDraw, type Held, type Pose } from "./rig";
-import { CAPTION_TOP } from "./frame2d";
-import { shotFrame, type ShotFrame } from "./shotframe";
-import { WORD_FACE_MARGIN, bubbleSpot, captionTop, emoteSpot, faceRect, fxSpot, type Rect } from "./screenfit";
+import { shotFrame } from "./shotframe";
+import { flatOf, ownOf, pageAt, rectOf, wordsAt } from "./words";
+import { WORD_FACE_MARGIN, emoteSpot, faceRect, fxSpot, type Rect } from "./screenfit";
 import { artStyle, projectionOf } from "./styles/registry";
 import { figNow, type FigDraw } from "./styles/figure/stage";
 import { handDown } from "./styles/common";
@@ -67,7 +67,7 @@ import { gripFor } from "../character/hands/grips";
 import { replacedPieces } from "./events";
 import { DRESSINGS, PieceStates, ShotEvents, TransformDressing, TransformView, shotTransform } from "./eventsview";
 import type { Thing } from "../schema";
-import { TypeLayer, captionOverlay, carryInto, overlayDataOf, shotOverlays, stampOn } from "./phase5";
+import { TypeLayer, carryInto, overlayDataOf, shotOverlays } from "./phase5";
 
 /** another set's layout, for a place that becomes another inside a shot (transform_set): made once per set plan */
 const otherLayouts = new WeakMap<object, ReturnType<typeof layoutSet>>();
@@ -99,44 +99,6 @@ function placeOf(pl: Play, id: string, headK: number): { c: Pt; r: number; kind:
   const holder = pl.actors.find((x) => x.held === id);
   if (holder) { const h = pointOf(holder, "haN"); return { c: h, r: 50, kind: "thing", hand: h }; }
   return null;
-}
-
-/**
- * The highest head while one phrase is on the picture: its caption stands at one height from its first word to its last,
- * over whoever walks in or stands up meanwhile, instead of hopping after them.
- */
-const crowns = new WeakMap<object, Map<string, number | undefined>>();
-/** Which place beside the speaker the bubble takes for as long as the camera holds: the best over the whole hold, so it does not jump across the picture when somebody turns their head. */
-const bubbleSpots = new WeakMap<object, Map<string, number | undefined>>();
-/** the small things of the story that lie in the picture: a bubble does not stand on the telephone that rings */
-function thingBoxes(t: TemplateSceneProps["timeline"], q: ShotFrame): Rect[] {
-  if (q.lens) return q.lens.pl.act.loose.flatMap((l) => { const th = t.things?.find((x) => x.id === l.id); if (!th || (th.height ?? 0.3) > 0.5 || l.below) return []; const c = q.lens!.toScreen({ x: l.x, y: l.y - l.lift }, l.id), h = Math.max(90, (th.height ?? 0.3) * 640) * q.lens!.kAt(l, l.id); return [{ x0: c.x - h * 0.6, y0: c.y - h, x1: c.x + h * 0.6, y1: c.y }]; });
-  return q.pl.act.loose.flatMap((l) => { const th = t.things?.find((x) => x.id === l.id); if (!th || (th.height ?? 0.3) > 0.5 || l.below) return []; const h = Math.max(90, (th.height ?? 0.3) * 640), a = q.toScreen({ x: l.x - h * 0.6, y: l.y - l.lift - h }), b = q.toScreen({ x: l.x + h * 0.6, y: l.y - l.lift }); return [{ x0: a.x, y0: a.y, x1: b.x, y1: b.y }]; });
-}
-/** What everything flat goes by: a planned set-up has all of it in picture px already (lensframe.ts), each point at the depth of its owner; the old crop as it is. */
-const flatOf = (q: ShotFrame): ShotFrame => (q.lens ? { ...q, ...(q.lens.pic as Pick<ShotFrame, "pl" | "faces" | "faceOf" | "toScreen" | "camActors">), v: { ...q.v, ...q.lens.pic.v }, still: q.lens.pic.still, crown: q.lens.pic.crown } : q);
-/** the style's own page of this frame. A page that knows nothing of planned cameras (it takes three arguments) is not asked over one: it would put its own framing in the place of the planned one */
-function pageAt(style: ReturnType<typeof artStyle>, q: ShotFrame, dur: number, fps: number, own: unknown, level: Quality, look?: (f: number) => ShotFrame) {
-  if (!style.page || (q.lens && style.page.at.length < 4)) return null; return style.page.at(q, dur, fps, own === undefined && !q.lens ? undefined : { cam: q.solved, own: own ?? null, q: level, ...(look ? { look } : {}) });
-}
-/** what the shot says to this style alone (shot.own), read by the style */
-const ownOf = (t: TemplateSceneProps["timeline"], style: ReturnType<typeof artStyle>, shot: { own?: Partial<Record<string, unknown>> }): unknown => { try { return style.readOwn?.(shot.own?.[t.template]) ?? null; } catch { return null; } };
-function heldSpot(t: TemplateSceneProps["timeline"], scene: TemplateSceneProps["scene"], index: number, dur: number, from: number, style: ReturnType<typeof artStyle>, said: string, now: ShotFrame, level: Quality): number | undefined {
-  const cam = now.pl.shot.cam ?? [], cuts = [0, ...cam.filter((k, i) => i > 0 && k.cut).map((k) => k.t), 1], c = cuts.findLastIndex((q, i) => i < cuts.length - 1 && q <= now.pl.shotT + 1e-6), who = now.pl.speaker?.who, k = `${index}|${c}|${who}`; let m = bubbleSpots.get(t); if (!m) bubbleSpots.set(t, (m = new Map()));
-  if (!m.has(k)) {
-    const sum: number[] = [], a = Math.ceil(cuts[Math.max(0, c)] * dur) + 1, b = Math.floor((cuts[c + 1] ?? 1) * dur) - 2; let seen = 0;
-    for (let i = 0; i < 6; i++) { try { const f = Math.round(a + (Math.max(0, b - a) * i) / 5), q = flatOf(shotFrame(t, scene, index, f, dur, from, style.head ?? 1)), sp = q.pl.speaker; if (!sp || sp.who !== who) continue; const faces = pageAt(style, q, dur, t.fps || 30, ownOf(t, style, q.pl.shot), level, (g) => flatOf(shotFrame(t, scene, index, g, dur, from, style.head ?? 1)))?.faces ?? q.faces, best = bubbleSpot(said, sp, faces.filter((x) => x.x > -x.r && x.x < W + x.r), stampOn(q.pl.shot) ? 310 : 60, q.pl.actors.filter((x) => x.emote).map((x) => emoteSpot(faces.find((y) => y.who === x.who) ?? q.faceOf(x), x.face, faces).box).concat(thingBoxes(t, q))); if (!best.me || !best.down) { m.set(k, undefined); return undefined; } best.costs.forEach((v, n) => { sum[n] = (sum[n] ?? 0) + v; }); seen++; } catch { /* the moment itself decides */ } }
-    // (a style remembers the frame it was asked about last: it is this one again that is drawn)
-    try { pageAt(style, now, dur, t.fps || 30, ownOf(t, style, now.pl.shot), level, (g) => flatOf(shotFrame(t, scene, index, g, dur, from, style.head ?? 1))); } catch { /* it has no page */ }
-    const low = Math.min(...sum); m.set(k, seen > 1 && low < 1e7 ? sum.indexOf(low) : undefined);
-  }
-  return m.get(k);
-}
-function phraseCrown(t: TemplateSceneProps["timeline"], scene: TemplateSceneProps["scene"], index: number, frame: number, dur: number, from: number, head: number | undefined, now: number | undefined): number | undefined {
-  const fps = t.fps || 30, span = phraseSpan(scene, frame / fps, dur / fps); if (!span) return now;
-  const a = Math.round(span[0] * fps), b = Math.max(a + 1, Math.min(dur - 1, Math.round(span[1] * fps) - 1)), k = `${index}|${a}|${b}`; let m = crowns.get(t); if (!m) crowns.set(t, (m = new Map()));
-  if (!m.has(k)) { let c: number | undefined; const n = Math.min(8, Math.max(2, Math.ceil((b - a) / 9))); for (let i = 0; i <= n; i++) { try { const q = flatOf(shotFrame(t, scene, index, Math.round(a + ((b - a) * i) / n), dur, from, head ?? 1)).crown; if (q !== undefined) c = c === undefined ? q : Math.min(c, q); } catch { /* the moment itself decides */ } } m.set(k, c); }
-  return m.get(k) ?? now;
 }
 
 export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { totalFrames?: number; /** the bare picture of one frame of the shot, for a page that shows several (ArtStyle.page) */ panel?: { frame: number; key: string } }> = ({ scene, index, timeline, durationInFrames, from, panel }) => {
@@ -464,24 +426,22 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   const row = (r: string) => pps.filter((pp) => pp.p.def.row === r && !replaced?.has(pp.p.id));
 
   // marks and words laid over the picture keep off every face (screenfit.ts, shared with scripts/check-overlap.ts)
-  const faceBoxes = sf.faces, calm = page ? faceBoxes : sf.still ?? faceBoxes;
+  const faceBoxes = sf.faces, words = panel ? { bubble: null, caption: null } : wordsAt(timeline, index, frame, durationInFrames, from, quality);
   const emoteFaces = actors.filter((a) => a.emote).map((a) => ({ a, f: sf.faceOf(a) }));
-  // speech: the bubble goes where it covers nobody's face (nor an emote mark)
+  // speech: the bubble stands where it covers nothing that must be seen, one place for as long as the camera holds (words.ts)
   let bubble: React.ReactNode = null;
   let bubbleBox: Rect | null = null;
   const line = scene.voiceover.trim(), said = style.sheet ? style.sheet(line, frame / Math.max(1, (scene.audioDurationSec || durationInFrames / timeline.fps) * timeline.fps)) : line;
   // the bubble goes once the line has been said
-  const fade = bubbleFade(scene.audioDurationSec, frame, timeline.fps);
-  if (speaker && said && !board && fade > 0) {
-    // a day-in-the-life time stamp (A18) owns the top of the frame: the bubble starts below its pill
-    const spot0 = emoteFaces.map(({ a, f }) => emoteSpot(f, a.face, faceBoxes).box).concat(thingBoxes(timeline, sf));
-    const live = faceBoxes.find((f) => f.who === speaker.who), best = bubbleSpot(said, speaker, calm.filter((f) => f.x > -f.r && f.x < W + f.r), stampOn(shot) ? 310 : 60, spot0, 800, heldSpot(timeline, scene, index, durationInFrames, from, style, said, sf, quality));
+  const fade = bubbleFade(scene.audioDurationSec, frame, timeline.fps), best = words.bubble;
+  if (best && speaker && said && fade > 0) {
+    const live = faceBoxes.find((f) => f.who === speaker.who);
     bubbleBox = best.box;
-    const { bw, zoom } = best, hx = live && best.me ? live.x : best.hx;
+    const { bw, zoom } = best, hx = live && live.x > 0 && live.x < W ? live.x : best.hx, tip = live && live.x > 0 && live.x < W ? live : best.me;
     const pop = easeBack(clamp((frame - 2) / 9));
     bubble = (
-      <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop * zoom})`, transformOrigin: `${clamp(hx - best.x, 0, bw)}px ${best.down ? "100%" : "0%"}`, opacity: clamp(frame / 3) * fade }}>
-        <style.Bubble text={said} tailX={clamp(hx - best.x, 70, bw - 70)} tailDown={best.down} width={bw} pop={pop} who={timeline.characters.find((c) => c.id === speaker.who)?.name} said={frame / Math.max(1, (scene.audioDurationSec || durationInFrames / timeline.fps) * timeline.fps)} tick={frame} tip={best.me ? { x: hx - best.x, y: Math.max(0, best.down ? best.me.y - best.me.r * 0.9 - best.box.y1 : best.box.y0 - best.me.y - best.me.r * 0.9) / zoom } : undefined} />
+      <div style={{ position: "absolute", left: best.x, top: best.y, width: bw, transform: `scale(${pop * zoom})`, transformOrigin: `${clamp(best.hx - best.x, 0, bw)}px ${best.down ? "100%" : "0%"}`, opacity: clamp(frame / 3) * fade }}>
+        <style.Bubble text={said} tailX={clamp(hx - best.x, 70, bw - 70)} tailDown={best.down} width={bw} pop={pop} who={timeline.characters.find((c) => c.id === speaker.who)?.name} said={frame / Math.max(1, (scene.audioDurationSec || durationInFrames / timeline.fps) * timeline.fps)} tick={frame} tip={tip ? { x: hx - best.x, y: Math.max(0, best.down ? tip.y - tip.r * 0.9 - best.box.y1 : best.box.y0 - tip.y - tip.r * 0.9) / zoom } : undefined} />
       </div>
     );
   }
@@ -507,14 +467,8 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
     const now = anchorIn(pl, id);
     return now.kind === "none" ? pts : [...pts, { x: now.x, y: now.y }];
   };
-  // words on screen push the spoken caption down to the bottom of the picture
   const highCard = !!style.hardCut || /^(?:notebookDoodle|nakshiKantha|rubberHose|retro3d|clay)$/.test(timeline.template ?? "");
-  const titled = !!shot.title && frame >= shot.title.t * durationInFrames;
-  // a kinetic type track (A-5) is the line's words on screen: the one-word caption would say them twice
-  // …and a caption overlay (A11) sits in the same bottom band: the one-word caption would be drawn across it
-  const captioned = (!speaker || board) && !(shot.type && !(shot as { show?: unknown }).show) && !captionOverlay(shot);
-  // the caption's band is the first one clear of every face (a small creature, somebody fallen, a low wide)
-  const capTop = captioned ? captionTop(calm, board || (titled && !(highCard && /^(?:nakshiKantha|rubberHose|retro3d|clay)$/.test(timeline.template ?? ""))), emotes.map((e) => e.at.box), page && page.crown !== null ? page.crown : phraseCrown(timeline, scene, index, frame, durationInFrames, from, style.head, sf.crown)) : CAPTION_TOP;
+  const cap = words.caption, capBox = cap && rectOf(cap);
 
   const nm = style.night;
   // the painted world: with a time of day, the two nearest skies cross-fade (each drawn as its own light)
@@ -839,8 +793,8 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
       {bubble}
       {emotes.map(({ a, at }) => <React.Fragment key={a.who}>{inHand(<EmoteMark kind={a.emote!} x={at.x} y={at.y} size={at.size} age={a.emoteAge} pen={comicPen(skey, !!style.World)} />, a.who)}</React.Fragment>)}
       {pl.dip > 0 && style.projection !== "page" ? <AbsoluteFill style={{ background: "#0b0e1e", opacity: pl.dip }} /> : null}
-      {captioned && !style.mute?.() ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} top={`${capTop * 100}%`} look={style.words} /> : null}
-      {shot.title && !fxTitle ? <TitleCard text={shot.title.text} frame={frame} f0={Math.round(shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={captioned ? [[capTop * H - 50, capTop * H + 150]] : []} high={highCard} /> : null}
+      {cap && !style.mute?.() ? <OneWordCaption scene={scene} durationInFrames={durationInFrames} place={cap} look={style.words} /> : null}
+      {shot.title && !fxTitle ? <TitleCard text={shot.title.text} frame={frame} f0={Math.round(shot.title.t * durationInFrames)} look={timeline.template} faces={faceBoxes} avoid={capBox ? [[capBox.y0 - 30, capBox.y1 + 20]] : bubbleBox ? [[bubbleBox.y0, bubbleBox.y1]] : []} high={highCard} /> : null}
     </AbsoluteFill>
   );
 };
