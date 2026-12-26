@@ -81,7 +81,7 @@ export function machines3(e: Forms, ms: readonly MachineNow[], aboard: readonly 
     const near = into(n.f, eye ? [eye[0] / U, eye[1] / U, (eye[2] + D0) / U] : [n.f.p[0], n.f.p[1], n.f.p[2] + 9])[2] < 0 ? -1 : 1, cut = n.m.closed && aboard.some((a) => a.machine === n.m.id) ? near : 0;
     for (const p of n.m.parts) {
       if (p.layer === "inside" && n.m.closed && !cut) continue; const f = n.parts.get(p.id)!, w = new THREE.Group(), key = `mach|${n.m.id}|${n.m.what}|${n.m.size.join()}|${p.id}|${p.layer === "shell" ? cut : 0}`; w.add(e.form(key, () => partForm(e.look, n.m, p.id, p.layer === "shell" ? (cut as 0 | 1 | -1) : 0)));
-      w.matrixAutoUpdate = false; w.matrix.copy(M.makeBasis(X.set(...f.x), Y.set(...f.y), Z.set(...f.z))).setPosition(room(f.p)); e.add(w);
+      w.matrixAutoUpdate = false; w.matrix.copy(M.makeBasis(X.set(...f.x), Y.set(...f.y), Z.set(...f.z))).setPosition(room(f.p)); w.userData.machine = n.m.id; e.add(w);
       for (const i of p.solids) { const s = n.m.shapes[i]; if (s.k !== "rope") continue; const a = n.parts.get(s.from[0]), b = n.parts.get(s.to[0]); if (!a || !b) continue; const A = room(at(a, s.from[1])), B = room(at(b, s.to[1])), o = e.form(`rope|${n.m.id}|${i}`, () => { const g = new CastBench(e.look); g.on().stick([0, 0, 0], [0, 1, 0], (s.w / 2) * U, s.c); return g.build({ kind: "small", size: 1 }); }), r = new THREE.Group(); r.add(o); r.position.copy(A); r.scale.set(1, Math.max(0.01, A.distanceTo(B)), 1); r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); e.add(r); }
     }
     for (const [j, g] of (n.m.gives ?? []).entries()) {

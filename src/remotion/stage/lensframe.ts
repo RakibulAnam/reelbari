@@ -329,6 +329,8 @@ export function lensFrame(t: SceneTimeline, scene: Scene, index: number, i: numb
   const s = standAt(frame), { p2, links } = s, cams = s.pl.shot.cam, cut = cutOf(t, scene, index, i, dur, from, standAt, ride), fps = t.fps || 30, sec = (from + frame) / fps;
   const moves = cut.moves, { actors: stageActors, depths } = placed2(s.pl, moves);
   const depthOf = (a: ActorNow) => depths.get(a) ?? standDepth(s.pl, a), pl: Play = { ...s.pl, actors: stageActors.filter((a) => !cut.out.has(a.who)) }; if (pl.act.loose.some((l) => l.rope)) pl.act = { ...pl.act, loose: pl.act.loose.flatMap((l) => l.rope?.(pl.actors, depthOf, (pl as Machined).machines) ?? (l.d ? [] : [l])) };
+  // (a hut or a ship that hides them from every side is carried out for this picture, as furniture is)
+  const gone = cut.view.stage?.drop; if (gone?.length) { pl.act = { ...pl.act, loose: pl.act.loose.filter((l) => !gone.includes(l.id)) }; const m = pl as Machined; m.machines &&= m.machines.filter((n) => !gone.includes(n.m.id)); }
   if (pl.act.loose.some((l) => l.over)) pl.act = { ...pl.act, loose: pl.act.loose.map((l) => { const a = l.over && pl.actors.find((q) => q.who === l.over!.who); return a ? { ...l, x: a.x + l.over!.dx, y: a.y + l.over!.dy } : l; }) };
   // (what somebody wears round the wrist is where the hand is once they stand where the lens has them)
   if (pl.act.loose.some((l) => l.on?.part === "arm" && ROUND_WRIST.test(l.id))) pl.act = { ...pl.act, loose: pl.act.loose.map((l) => { const a = l.on?.part === "arm" && ROUND_WRIST.test(l.id) ? pl.actors.find((q) => q.who === l.on!.who) : undefined, h = a?.at?.hand; return a && h ? { ...l, x: a.x + h.x * 0.9, lift: l.y - a.y - h.y - 14 } : l; }) };

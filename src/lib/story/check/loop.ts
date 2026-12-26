@@ -13,7 +13,7 @@ import { compare, unplayed } from "./compare";
 import { eye } from "./eye";
 import { measure } from "./measure";
 import { mend } from "./mend";
-import { subjectsSeen } from "./subjects";
+import { homed, subjectsSeen } from "./subjects";
 
 /** for the checks: hears what the compiler is given and what the camera is given */
 export const heardStory: { stage?: (told: Told, t: SceneTimeline, order: Order) => void; film?: (t: SceneTimeline, o: FilmOrder) => void; /** every try of the mending: which, how many looks it took, what the reel weighed before and after */ tried?: (x: { what: string; looks: number; was: number; now: number; done: number }) => void } = {};
@@ -190,7 +190,7 @@ export const filmStory = (told: Told, t: SceneTimeline, order: Order, o: FilmOrd
 export const filmStoryLater = (told: Told, t: SceneTimeline, order: Order, o: FilmOrder): Promise<Film> => inTurn((c) => filmed(told, t, order, o, c));
 function* filmed(told: Told, t: SceneTimeline, order: Order, o: FilmOrder, clock: Clock2): Steps<Film> {
   heardStory.film?.(t, o); const began = cpu(), src = t.staging as Staging, was = stagedBy(src), f = film(t, { ...o, musts: mustsOn(told, t, order.rec) }), notes = [...f.notes], per = PER;
-  yield; const shot = cpu(), now = stagedBy(f.timeline.staging as Staging), moved = now.flatMap((x, i) => (x === was[i] ? [] : [i])); let timeline = goalsSeen(f.timeline), j = judge(told, timeline, order.rec, per, true, notes);
+  yield; const shot = cpu(), now = stagedBy(f.timeline.staging as Staging), moved = now.flatMap((x, i) => (x === was[i] ? [] : [i])); let timeline = homed(told, order.rec, goalsSeen(f.timeline)), j = judge(told, timeline, order.rec, per, true, notes);
   // nobody but the compiler says what people do: a layer that changed it is named, and undone unless the reel is better for it
   if (moved.length) { const own = { ...timeline, staging: { ...(timeline.staging as Staging), shots: (timeline.staging as Staging).shots.map((s, i) => (moved.includes(i) ? ownAgain(s, src.shots[i]) : s)) } } as SceneTimeline, k = judge(told, own, order.rec, per, true, notes, j.seen ? { was: j.seen, only: new Set(moved) } : undefined), undo = !!k.seen && weigh(k.faults) <= weigh(j.faults); notes.push(`safety changed what people do in scene ${moved.map((i) => i + 1).join(", ")}${undo ? ": undone" : ""}`); if (undo) { timeline = own; j = k; } }
   yield; let best = yield* rightedSteps(told, order, { timeline, ...j, did: [] }, src, notes, work(timeline, order.rec, MOST.film, clock)); const right = cpu(); let says = best.seen ? safely(() => eye(told, best.seen!, best.timeline, order.rec), []) : [];

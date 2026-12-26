@@ -7,11 +7,13 @@ import { captionOverlay, stampOn } from "./phase5";
 import type { ActorNow } from "./play";
 import type { Quality } from "./quality";
 import { bubbleSpot, emoteSpot, headRect, overlapArea, rectArea, tailOver, type BubbleSpot, type FaceBox, type Rect } from "./screenfit";
-import { shotFrame, type ShotFrame } from "./shotframe";
+import { shotFrame } from "./shotframe";
 import { artStyle } from "./styles/registry";
 import { lensKit } from "./styles/figure/late";
 import type { Shot } from "./types";
 import { bubbleFade } from "./vfx";
+import { flatOf, ownOf, pageAt } from "./pageat";
+export { flatOf, ownOf, pageAt };
 import { behindLeads, gamesOf } from "../sports/late";
 
 /**
@@ -26,15 +28,6 @@ type Scene = SceneTimeline["scenes"][number];
 export const WORDS_TOP = 200, WORDS_END = 1556;
 /** and beside it, in the lower half, on the right: words there are narrower */
 const RAIL = 1010, ROOM = W * 0.88, ROOM_LOW = W * 0.76;
-
-/** What everything flat goes by: a planned set-up has all of it in picture px already (lensframe.ts), each point at the depth of its owner; the old crop as it is. */
-export const flatOf = (q: ShotFrame): ShotFrame => (q.lens ? { ...q, ...(q.lens.pic as Pick<ShotFrame, "pl" | "faces" | "faceOf" | "toScreen" | "camActors">), v: { ...q.v, ...q.lens.pic.v }, still: q.lens.pic.still, crown: q.lens.pic.crown } : q);
-/** the style's own page of this frame. A page that knows nothing of planned cameras (it takes three arguments) is not asked over one: it would put its own framing in the place of the planned one */
-export function pageAt(style: Style, q: ShotFrame, dur: number, fps: number, own: unknown, level: Quality, look?: (f: number) => ShotFrame) {
-  if (!style.page || (q.lens && style.page.at.length < 4)) return null; return style.page.at(q, dur, fps, own === undefined && !q.lens ? undefined : { cam: q.solved, own: own ?? null, q: level, ...(look ? { look } : {}) });
-}
-/** what the shot says to this style alone (shot.own), read by the style */
-export const ownOf = (t: SceneTimeline, style: Style, shot: { own?: Partial<Record<string, unknown>> }): unknown => { try { return style.readOwn?.(shot.own?.[t.template]) ?? null; } catch { return null; } };
 
 type Pt = { x: number; y: number };
 /** one moment as the words must know it: `keep` is never covered, `spare` only when there is no other place */

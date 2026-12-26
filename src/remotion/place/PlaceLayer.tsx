@@ -3,6 +3,7 @@ import { restyle } from "../stage/restyle";
 import { artStyle } from "../stage/styles/registry";
 import { clamp, mix, placeLight, seen, type PlaceLight } from "./light";
 import { partOf, type Ctx } from "./parts";
+import { GONE_OUT } from "./things";
 import { handDown, type PlaceHand } from "../stage/styles/common";
 import type { LayerName, PartUse, PlacePlan, PlanLayer } from "./types";
 
@@ -36,6 +37,8 @@ export type PlaceLayerProps = {
   worldT?: string;
   ownLight?: boolean;
   uid?: string;
+  /** 0..1: the lamps of the place have gone out (Play.blackout) */
+  unlit?: number;
   /** the layers alone, on whatever is behind them */
   only?: boolean;
 };
@@ -76,7 +79,7 @@ function filterDefs(uid: string) {
   );
 }
 
-export const PlaceLayer: React.FC<PlaceLayerProps> = ({ plan: plan0, weather, frame, part = "all", style, pan, hour, weatherK, setT, worldT, ownLight = true, uid = "pl", only }) => {
+export const PlaceLayer: React.FC<PlaceLayerProps> = ({ plan: plan0, weather, frame, part = "all", style, pan, hour, weatherK, setT, worldT, ownLight = true, uid = "pl", unlit = 0, only }) => {
   const plan = plan0 && weather && /^(rain|storm|fog|snow|overcast)$/.test(weather) && artStyle(style ?? "").place ? { ...plan0, mods: { ...plan0.mods, weather: weather as PlacePlan["mods"]["weather"] } } : plan0;
   if (!plan || !Array.isArray(plan.layers)) return null;
   const art = artStyle(style ?? "plain");
@@ -91,14 +94,14 @@ export const PlaceLayer: React.FC<PlaceLayerProps> = ({ plan: plan0, weather, fr
   const ctxFor = (layer: PlanLayer): Ctx => {
     const L = plan.outdoor ? L0 : Lr;
     const c = (hex: string) => seen(L, layer.name, hex, ownLight);
-    return { layer: layer.name, c, glow: (hex: string) => hex, L, pal: plan.pal, mods: plan.mods, frame, ink: INK, lw: LINE[layer.name], uid: id };
+    return { layer: layer.name, c, glow: (hex: string) => (unlit > 0.02 ? mix(hex, c(GONE_OUT), Math.min(1, unlit * 1.4)) : hex), L, pal: plan.pal, mods: plan.mods, frame, ink: INK, lw: LINE[layer.name], uid: id };
   };
 
   const drawLayer = (layer: PlanLayer): React.ReactNode => (art.place ? byHand(art.place, layer) : drawLayer0(layer));
   /** a style with its own hand for places: its own parts, everything else through its pen; a drawing is kept while nothing in it moves */
   const byHand = (h: PlaceHand, layer: PlanLayer): React.ReactNode => {
     const k = 1 - layer.depth, moving = travel !== 0 && (layer.name === "far" || layer.name === "mid" || layer.name === "near") && plan.outdoor;
-    const L = plan.outdoor ? L0 : Lr, slow = layer.name === "sky" ? frame : Math.floor(frame / 5) * 5, key = moving ? "" : `${style}|${id}|${slow}|${L.dark.toFixed(2)}|${L.day.sun.toFixed(2)}|${L.wx.cloud.toFixed(2)}|${L.wx.wet.toFixed(2)}`;
+    const L = plan.outdoor ? L0 : Lr, slow = layer.name === "sky" ? frame : Math.floor(frame / 5) * 5, key = moving ? "" : `${style}|${id}|${slow}|${L.dark.toFixed(2)}|${L.day.sun.toFixed(2)}|${L.wx.cloud.toFixed(2)}|${L.wx.wet.toFixed(2)}|${unlit.toFixed(1)}`;
     let kept = drawn.get(layer); if (!kept || !key || kept.key !== key) {
       const c: Ctx = { ...ctxFor(layer), c: (hex) => hex, L, frame: slow }, pen = h.paint?.(layer.name === "sky" || layer.name === "far" ? "far" : layer.name === "mid" ? "mid" : "near"), off = moving ? frame * travel * Math.max(0.15, layer.depth) : 0;
       const items = (nodeOf: (u: PartUse, k2: string, dx?: number) => React.ReactNode) => layer.items.map((u, i) => { const def = partOf(u.part); if (!def) return null; if (!moving) return nodeOf(u, `${layer.name}${i}`); if (def.strip) { const P = u.w ?? W, o = ((off % P) + P) % P; return <g key={`${layer.name}${i}`}>{nodeOf(u, "a", -o)}{nodeOf(u, "b", P - o)}</g>; } const P = W + 700; return nodeOf({ ...u, x: ((((u.x - off) % P) + P) % P) - 350 }, `${layer.name}${i}`); });

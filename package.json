@@ -31,6 +31,7 @@
     "check:place": "tsx scripts/check-place.ts",
     "check:travel": "tsx scripts/check-travel.ts",
     "check:held": "tsx scripts/check-held.ts",
+    "check:ends": "tsx scripts/check-ends.ts",
     "check:storystate": "tsx scripts/check-storystate.ts",
     "check:sound": "tsx scripts/check-sound.ts",
     "check:jobs": "tsx scripts/check-jobs.ts",

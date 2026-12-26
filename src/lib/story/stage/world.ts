@@ -115,7 +115,7 @@ function forcesOf(S: Scene): Force[] {
   for (const q of spans(S, /^quake$/)) put("quake", q, { kind: "shake", from: "below", shape: "everywhere", size: 1, power: bulk?.[1] === "hill" ? 1 : 2 });
   for (const q of spans(S, /^(?:storm|wind)$/).slice(-1)) if (out0) put("gale", q, { kind: "wind", from: "left", shape: "everywhere", speed: 22, size: 6, power: rel.sea ? 1 : q.what === "storm" ? 3 : 2 });
   // water over land has a dirty nose when it comes; after that it stands there and rises (worldOf)
-  const wet = spans(S, /^flood$/), came = wet[0]; if (came && came.s > 0 && !rel.sea && out0) put("flood", { s: came.s, e: S.sec }, { kind: "flow", from: bulk?.[1] === "dam" ? [0, 0, -9] : "left", shape: "front", speed: 5.5, size: deepOf(came.level) + 0.3, power: came.level > 1 ? 2 : 1, carries: { ...MUDDY, debris: ["plank", "crate", "barrel", "chair"] } });
+  const wet = spans(S, /^flood$/), came = wet[0]; if (came && came.s > 0 && !rel.sea && out0) put("flood", { s: came.s, e: S.sec }, { kind: "flow", from: bulk?.[1] === "dam" ? [0, 0, -9] : "left", shape: "front", speed: 5.5, size: deepOf(came.level) + 0.3, power: came.level > 1 ? 2 : 1, carries: { ...MUDDY, debris: ["plank", "crate", "barrel"] } });
   for (const x of spans(S, /^burst$/)) {
     const k = kindOf(S, x), now = x.s > 0;
     if (k === "slide") put("slide", { s: Math.max(0, x.s), e: S.sec }, { kind: "flow", from: [0, 0, -9], shape: "front", speed: now ? 5 : 1e5, size: 0.3, power: 1, carries: { debris: ["rock", "rock", "log"] } });
@@ -156,7 +156,7 @@ export function worldOf(S: Scene): WorldBlock | undefined {
 }
 /** furniture that comes down in this shot: when the record says so, else in a quake whatever is tall and nobody uses */
 function fallenOf(S: Scene, quake?: number): NonNullable<Shot["down"]> {
-  const back = S.L.placed.filter((p) => p.def.row === "back"), said = S.told.deeds.filter((d) => d.do === "fall" || d.do === "other" && /\b(?:fall|fell|topple|tumble|collapse|tip|crash)/.test(d.how ?? "")).flatMap((d) => { const id = pieceId(S.o.rec.cast.some((c) => c.id === d.who) ? d.to : d.who), p = back.find((q) => q.id === id); return p ? [{ p, s: S.at(d.at) }] : []; }), used = new Set(Object.values(S.told.is).flatMap((l) => l.map((x) => pieceId(x.v.of))));
+  const back = S.L.placed.filter((p) => p.def.row === "back"), said = S.told.deeds.filter((d) => !/\bs(?:ink|ank|unk)/.test(d.how ?? "") && (d.do === "fall" || d.do === "other" && /\b(?:fall|fell|topple|tumble|collapse|tip|crash)/.test(d.how ?? ""))).flatMap((d) => { const id = pieceId(S.o.rec.cast.some((c) => c.id === d.who) ? d.to : d.who), p = back.find((q) => q.id === id); return p && !(p.build && p.build.size[1] < 40) ? [{ p, s: S.at(d.at) }] : []; }), used = new Set(Object.values(S.told.is).flatMap((l) => l.map((x) => pieceId(x.v.of))));
   const tall = quake === undefined || quake < 0 || said.length ? [] : back.filter((p) => p.def.tall && !used.has(p.id)).slice(0, 2).map((p, k) => ({ p, s: quake + 1 + k * 0.7 }));
   return [...said, ...tall].flatMap(({ p, s }) => (s < 0 || s > S.sec ? [] : [{ t: S.T(s), piece: p.id, to: p.x + p.w / 2 > 540 ? 1 as const : -1 as const }]));
 }

@@ -34,3 +34,9 @@ export function flatIn(cam: Lens, ms: readonly MachineNow[], aboard: ReadonlySet
   }
   const most = [...hits.values()].sort((a, b) => b.n - a.n)[0]; return most ? { id: most.id, share: most.n / (NX * NY) } : null;
 }
+/** the machine whose side, floor or roof is in the line of sight to a point (room units); a page without a lens looks straight ahead */
+export function sideBefore(eye: P3 | null, to: P3, ms: readonly MachineNow[]): string | undefined {
+  const M = (p: P3): P3 => [p[0] / METRE, p[1] / METRE, (p[2] + 30) / METRE], b = M(to), a: P3 = eye ? M(eye) : [b[0], b[1] + 0.4, b[2] + 9];
+  for (const n of ms) { if (Math.max(...n.m.size) < 1) continue; for (const p of n.m.parts) { const f = n.parts.get(p.id); if (!f) continue; const o = into(f, a), q = into(f, b), d: P3 = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], l = Math.hypot(...d); for (const i of p.solids) { const x = /* (a boat is hollow: a box round it is no side) */ n.m.shapes[i].k === "hull" ? null : boxOf(n.m.shapes[i]); if (x && meets(o, d, x) < 1 - 0.12 / Math.max(0.2, l)) return n.m.id; } } }
+  return undefined;
+}

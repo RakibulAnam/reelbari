@@ -83,6 +83,7 @@ const BASE_POSES = {
   disgusted: { lean: -15, head: -10, armN: [50, 164], armF: [84, 96], legN: [10, 0], legF: [-14, 0], hip: STAND_HIP - 4 },
   weary: { lean: 24, head: 18, armN: [34, 26], armF: [27, 18], legN: [14, -20], legF: [-2, -20], hip: STAND_HIP - 18 },
   yawn: { lean: -13, head: -20, armN: [150, 215], armF: [172, 200], legN: [6, -4], legF: [-6, 0], hip: STAND_HIP },
+  /* (both arms out to the sides) */ open: { lean: 0, head: 0, armN: [88, 92], armF: [-88, -92], legN: [12, 0], legF: [-14, 0], hip: STAND_HIP },
   glad: { lean: -5, head: -9, armN: [62, 128], armF: [54, 122], legN: [5, 0], legF: [-5, 0], hip: STAND_HIP },
   giggle: { lean: 11, head: 6, armN: [40, 112], armF: [34, 104], legN: [10, -10], legF: [-2, -12], hip: STAND_HIP - 8 },
   proudly: { lean: -9, head: -12, armN: [-44, 48], armF: [46, -36], legN: [12, 0], legF: [-14, 0], hip: STAND_HIP + 2 },
@@ -95,7 +96,6 @@ const BASE_POSES = {
   sitStartled: { lean: -10, head: -8, armN: [120, 158], armF: [132, 168], legN: [80, -8], legF: [74, 4], hip: 20 },
   sitHide: { lean: -2, head: -2, armN: [-52, -24], armF: [34, 108], legN: [88, 2], legF: [84, 6], hip: 20 },
   sitRead: { lean: 6, head: 8, armN: [36, 112], armF: [32, 106], legN: [88, 2], legF: [84, 6], hip: 20 },
-  sitFrozen: { lean: -4, head: -4, armN: [20, 70], armF: [18, 64], legN: [86, 0], legF: [82, 8], hip: 20 },
   sitSlump: { lean: 16, head: 22, armN: [8, 24], armF: [4, 18], legN: [88, 2], legF: [84, 6], hip: 20 },
   // on a bed, on the back: the spot is where the hip rests
   lie: { lean: -90, head: 10, armN: [-80, -86], armF: [-84, -88], legN: [90, 90], legF: [90, 90], hip: 24 },
@@ -110,7 +110,7 @@ export type PoseName = string;
  */
 export const ACTS = ["idle", "phone", "read", "startled", "hide", "frozen", "slump", "sleep", "handsHips", "armsCrossed", "point", "shrug", "facepalm", "leanIn", "wave", "think", "cheer", "give", "drink", "cry", "fingerUp", "stop", "throw", "swing", "laugh", "beg", "clap", "run", "holdUp", "tiptoe"] as const;
 export type Act = (typeof ACTS)[number];
-const SIT_OWN: Partial<Record<Act, string>> = { idle: "sit", phone: "sitPhone", startled: "sitStartled", hide: "sitHide", read: "sitRead", frozen: "sitFrozen", slump: "sitSlump", sleep: "sitSlump" };
+const SIT_OWN: Partial<Record<Act, string>> = { idle: "sit", frozen: "sit", phone: "sitPhone", startled: "sitStartled", hide: "sitHide", read: "sitRead", slump: "sitSlump", sleep: "sitSlump" };
 const STAND_OWN: Partial<Record<Act, string>> = { idle: "stand", frozen: "startled", sleep: "slump" };
 export function poseFor(act: Act, kind: "stand" | "sit" | "lie"): PoseName {
   if (kind === "lie") return act === "phone" || act === "read" ? "liePhone" : "lie";

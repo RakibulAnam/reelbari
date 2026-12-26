@@ -53,6 +53,7 @@ export class Px {
 const labels = new Map<string, { m: THREE.Material; k: number }>();
 /** words painted on a board: as big as fits in w x h (units), facing +z */
 export function label(words: string, w: number, h: number, col: string): THREE.Mesh {
+  if (typeof document === "undefined") return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ transparent: true })); /* (the check on the server asks for the forms, not for what is written on them) */
   const wide = Number((w / h).toFixed(2)), key = `${words}|${wide}|${col}`; let l = labels.get(key);
   if (!l) {
     const c = document.createElement("canvas"), H = 160, W = Math.max(64, Math.min(1024, Math.round(H * wide))); c.width = W; c.height = H; const g = c.getContext("2d")!;

@@ -54,9 +54,9 @@ function picture(s: Sc, p: Pic, i: number): PagePic {
     case "scribble-fight": return done({ lay: p.n === 1 ? "scribble" : "rule", put: line({ man: 520 }) });
     case "wrong-drawing": case "title-in-the-way": return done({ lay: "rule", pen: p.n ? 0 : 0.35, put: line({ man: p.n ? 520 : 480 }) });
     case "shoes-drawn-first": return done({ lay: "rule", pen: p.n ? 0 : 0.8, put: line({ man: 560 }) });
-    case "whole-page": if (p.n) return done({ eye: "far", lay: "whole", go: [0, 0], put: line({ man: 200, y: ruleY(17) }) }); break;
+    case "whole-page": if (p.n) return done({ eye: "far", lay: "whole", go: [0, 0], put: line({ man: 360, y: ruleY(17) }) }); break;
     case "pen-taken": if (p.n) return done({ lay: "bare", pen: 0.5, put: line({ man: 760, most: 860 }) }); break;
-    case "last-word": if (p.n) return done({ lay: "bare", pen: 0.6, put: line({ man: 330 }) }); break;
+    case "last-word": if (p.n) return done({ lay: "bare", pen: 0.6, put: line({ man: 780, most: 880 }) }); break;
   }
   const riding = s.f.moving && eye !== "top" && eye !== "near" ? rideRow(u, p, { l: L, r: R, y: FOOT, man: 520, line: (y) => ruleY(Math.round((y - 130) / 62)) }) : null; if (riding) return done({ lay: "rule", put: riding });
   if (eye === "top") return done({ lay: "map", rules: { n: [6, 21], does: "road" }, put: map(u) });
@@ -93,7 +93,7 @@ export const own = styleOwn({
     { id: "title-in-the-way", on: (s, p) => hook(s, p), love: 0.85, looks: [{ ...side, share: 0.28, who: "ab" }, { yaw: 0, share: 0.38, who: "a" }] },
     { id: "shoes-drawn-first", on: (s, p) => hook(s, p) && only(p, "hook") && people(s, p) > 0, love: 0.85, looks: [{ ...side, share: 0.38, who: "a", by: "drawing" }, { ...side, share: 0.27, who: "ab" }] },
     { id: "tipped-town", on: (s, p) => hook(s, p) && !s.f.indoor, love: 0.85, looks: [{ yaw: 0, pitch: 75, share: 0.12, who: "all" }, { ...side, share: 0.3, who: "ab" }] },
-    { id: "whole-page", on: close, love: 0.9, looks: [{ ...side, share: 0.3, who: "ab" }, { yaw: 0, share: 0.12, who: "all", by: "drawing", move: { kind: "pull", amount: 0.6 } }] },
+    { id: "whole-page", on: close, love: 0.9, looks: [{ ...side, share: 0.3, who: "ab" }, { yaw: 0, share: 0.22, who: "all", by: "drawing", move: { kind: "pull", amount: 0.6 } }] },
     { id: "last-word", on: close, love: 0.85, looks: [{ ...side, share: 0.32, who: "ab" }, { ...side, share: 0.18, who: "a", by: "note" }] },
     { id: "pen-taken", on: (s, p) => close(s, p) && !s.grave && people(s, p) > 0, love: 0.85, looks: [{ ...side, share: 0.26, who: "ab" }, { yaw: 0, share: 0.4, who: "a" }] },
   ],

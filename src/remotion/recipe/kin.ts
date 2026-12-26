@@ -55,6 +55,7 @@ export const KIN: Record<string, Kin> = {
   turtle: { ...SMALL, muzzle: [0.4, 0.6, 0.4], nose: "nostrils", droop: 8, back: [0.6, 0.8, 0.8, 0.6], belly: [0.7, 0.8, 0.8, 0.7], leg: [1.2, 1.2, 1], long: 0.95 },
   seal: { ...SMALL, muzzle: [0.55, 0.46, 0.36], droop: 6, back: [0.1, 0.5, 0.86, 1.06], belly: [0.8, 0.98, 1, 1], tail: { up: 0.06, out: 1, thick: 0.2, end: "none" }, long: 0.95 },
   lizard: { ...SMALL, muzzle: [0.8, 0.5, 0.3], nose: "nostrils", droop: 0, back: [0.72, 0.9, 0.9, 0.8], belly: [0.7, 0.9, 0.9, 0.76], leg: [1.2, 1.1, 0.8], tail: { up: -0.25, out: 1, thick: 0.13, end: "none" }, long: 0.9 },
+  dinosaur: { ...BEAR, muzzle: [1.35, 0.62, 0.5], nose: "nostrils", back: [0.8, 1.08, 1.04, 0.8], belly: [0.7, 1, 1, 0.76], tail: { up: -0.3, out: 1, thick: 0.2, end: "none" }, long: 1 },
   low: { ...SMALL, muzzle: [1.6, 0.44, 0.24], nose: "nostrils", droop: 0, back: [0.8, 0.96, 0.96, 0.8], belly: [0.7, 0.9, 0.9, 0.76], leg: [1.2, 1.1, 0.8], tail: { up: -0.3, out: 1, thick: 0.13, end: "none" }, long: 1 },
 };
 /** birds by the way they carry themselves */

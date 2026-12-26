@@ -43,7 +43,7 @@ const round = (x: number, z: number, r: number, k = 1, n = 9): [number, number][
 const HOME = /home|house|living|bed|flat_|sitting|village_kitchen|party|cafe/, PLAIN = /cell|garage|store|station|airport|gym|clinic|lab|shop_aisle|bank|metro|space|cave/;
 function inside(o0: Opts, s: Setting, game = false): Setting {
   const o = inOwn(o0), raw = o !== o0, cave = raw && /_cave_/.test(o.plan!.recipe);
-  const { look, plan, set } = o, id = plan?.recipe ?? "home_living", seed = plan ? plan.seed % 9973 : 7, R = (k: string) => rand(seed, `retro${k}`), dark = s.hour.dark, wallC = set.wall, home = HOME.test(id), bare = raw || PLAIN.test(id), g = new THREE.Group();
+  const { look, plan, set } = o, id = plan?.recipe ?? "home_living", seed = plan ? plan.seed % 9973 : 7, R = (k: string) => rand(seed, `retro${k}`), dark = s.hour.dark, wallC = set.wall, home = HOME.test(id) && !/_cave_/.test(id), bare = raw || PLAIN.test(id), g = new THREE.Group();
   const px = (x: number) => ((x - W / 2) * WALL) / 3000, py = (y: number) => at(0, y, WALL)[1], wood = ["#6b4128", "#7a4a2c", "#5a3a34", "#6e4c26"][seed % 4], panel = bare ? mix(wallC, "#54606a", 0.55) : mix(wood, wallC, 0.18), H = bare ? 3.2 : 3.6;
   const holes = o.placed.filter((p) => HOLES[p.kind]).map((p) => { const [x, , w] = HOLES[p.kind], y = HOLES[p.kind][1] + HOLES[p.kind][3], x0 = p.x + (p.flip ? p.w - x - w : x); return { a: px(x0) - 0.25, b: px(x0 + w) + 0.25, low: py(FLOOR + y) }; }).filter((h) => h.low < H);
   // every wall: panels up to a rail, posts in the corners, and the dark that gathers there

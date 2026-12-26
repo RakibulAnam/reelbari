@@ -19,21 +19,19 @@ export const INK: Record<string, string> = {
 };
 const GLOWS = "LYC";
 export const shines = (c: string) => GLOWS.includes(c);
+/** a lamp that has gone out: grey glass */
+export const GONE_OUT = "#7d8088";
 const T: string[] = [
   // the sky, the moon, a launch
   "earth S 4 4 space|o b 0 2 4 4 1|o G -.7 2.5 1.7 1 1 .3|o G .7 1.4 1.2 1.4 1 .3|o w .1 3.4 1.9 .5 1 .35|o w -.6 .9 1.6 .3 1 .4",
-  "ringed_planet S 6 3 space|e a 0 1.5 6 .9|o t 0 1.5 2.8 2.8 1|o x 0 1.2 2.7 .5 1 .2|o a 0 1.9 2.5 .3 1 .2",
   "orbiter S 9 4 space|b B -3.1 1.2 2.8 1.5 .1|b B 3.1 1.2 2.8 1.5 .1|l s -4.5 1.95 4.5 1.95 .12|b w 0 1.4 2.4 1.1 1.1|b s 0 2.5 .9 1.1 .9|b s 0 .2 .8 1.2 .8|e c -.6 1.95 .5 .5 .1 .6|e c .6 1.95 .5 .5 .1 .6",
   "crater N 3.4 .4 space rock|o q 0 0 3.4 .28 1.7|o Q 0 .08 2.5 .17 1.2",
   "rocks N 2 .8 rock|o q -.4 .28 1.1 .8|o Q .45 .18 .8 .5|o q .95 .1 .4 .3",
   "boulder M 3.6 2.2 rock|o q -.3 .8 2.6 2.3 2|o Q 1.1 .5 1.7 1.3 1.4 .3|o q -1.4 .3 1 .8 .8 .5",
   "lander M 5 4.6 space moon|l y -.8 1.6 -2.3 .1 .14|l y .8 1.6 2.3 .1 .14|l y -.4 1.6 -.7 .1 .14 .9|l y .4 1.6 .8 .1 .14 .9|e s -2.3 .1 .8 .2|e s 2.3 .1 .8 .2|b y 0 1.3 2.7 1.3 2.2|b s 0 2.6 2 1.4 1.7|b k 0 1.6 .8 1 .2 1.1|e c -.5 3.4 .5 .5 .1 .9|e c .5 3.4 .5 .5 .1 .9|l s 0 4 .5 4.6 .06|e w .6 4.5 .7 .5",
   "rover M 3 2 space moon|e k -1 .35 .7 .7 .3 .6|e k 0 .35 .7 .7 .3 .6|e k 1 .35 .7 .7 .3 .6|b w 0 .6 2.6 .4 1.2|b B -.4 1.1 1.5 .1 1.2|l s .9 1 .9 1.8 .08|b k .9 1.75 .5 .25 .3",
-  "flag_plain M 1.4 2.6 moon|l s 0 0 0 2.6 .06|b y .62 1.8 1.2 .75 .04|b o .62 1.8 1.2 .22 .06",
   "rocket F 7 30 launch|k r 0 24 3.4 5.5|c w 0 4 3.4 20 3.4|b k 0 17 3.5 .7 3.5|b k 0 10 3.5 .7 3.5|c w -2.6 3 1.6 12 1.6|c w 2.6 3 1.6 12 1.6|k r -2.6 15 1.6 2.4|k r 2.6 15 1.6 2.4|e c 0 21 1.1 1.1 .1 1.7|k K 0 2 2.8 2.4|k K -2.6 1.6 1.6 1.6|k K 2.6 1.6 1.6 1.6",
   "gantry F 6 30 launch|b r -1.6 0 .4 28 .4*2,3.2|l r -1.6 0 1.6 5.5 .2*5,0,5.5|l r 1.6 0 -1.6 5.5 .2*5,0,5.5|b x 0 5.4 3.8 .3 1*5,0,5.5|b g 3 21.5 3.6 .5 .8|b g 3 13.5 3.6 .5 .8|b y 0 28 1 1.6 1|b K 0 0 6 .8 5",
-  "fuel_tank M 5 5 launch|o w 0 3 4 4|l g -1.3 0 -1.3 2.4 .2*2,2.6|l g 1.6 0 1.6 4.4 .1",
-  "floodlight M 2.4 11 launch stadium|l g 0 0 0 9.4 .24|b K 0 9.2 2.4 1.5 .3|e Y -.75 9.95 .55 .55 .1 .2*3,.75",
   // under water
   "coral N 2.2 1.5 sea|o e -.6 .3 .8 .5|l e -.6 .3 -.9 1.3 .16|l e -.6 .4 -.4 1.5 .16|l e -.6 .5 -.05 1 .14|o p .5 .35 1 .8|o p .8 .8 .5 .4|o y 0 .15 .6 .4|c v 1 0 .2 .9 .3",
   "seaweed N 1.4 2.2 sea|l G -.5 0 -.6 .8 .16|l G -.6 .8 -.3 1.6 .13|l G -.3 1.6 -.4 2.1 .1|l D 0 0 .15 .7 .16|l D .15 .7 -.05 1.4 .13|l G .5 0 .35 .9 .16|l G .35 .9 .6 1.8 .12",
@@ -43,7 +41,6 @@ const T: string[] = [
   // the sea and the shore
   "lighthouse F 6 18 coast|c w 0 1 4 12 2.6|c r 0 3.4 3.7 2.2 3.4|c r 0 8 3.2 2.2 2.9|b K 0 13 3.4 .4 3.4|c Y 0 13.4 1.7 1.8 1.7|k r 0 15.2 2.6 1.8|b N 0 1 .9 1.8 .3 2|o q -1.6 .4 4 1.8|o Q 2 .3 3.4 1.5",
   "ship F 22 11 sea|b R 0 .4 19 1 4|b B 0 1.3 20.5 2 4.4|b w -5 3.3 7 2.4 3.4|b w -5 5.7 5 1.8 3|e c -7.4 4.6 .7 .7 .1 1.8*4,1.6|b r -5 7.5 1.7 2.4 1.7|b k -5 9.2 1.7 .7 1.8|l g 5 3.3 5 9 .3|l g 5 8.4 9 5 .16",
-  "sail_boat F 6 8 sea|b w 0 .1 5 .8 1.4|l N 0 .8 0 7.8 .14|g r 1 1.4 2.4 5.6 .1|g w -.8 1.4 1.8 4.6 .1",
   "buoy M 1.4 2.4 sea|c r 0 0 1.4 .8 1.2|c w 0 .8 .9 .7 .5|c r 0 1.5 .4 .6 .2|o L 0 2.2 .3 .3",
   "parasol N 2.6 2.3 beach|l w 0 0 0 2.1 .06|k r 0 1.7 2.6 .6|k w 0 1.95 1.1 .36",
   "deck_chair N 1.6 1 beach|b b -.1 .3 1.1 .1 .6|b b .6 .32 .1 .8 .6 -30|l o -.6 0 -.4 .3 .05|l o .4 0 .2 .3 .05",
@@ -52,10 +49,7 @@ const T: string[] = [
   "pier F 16 4 coast|b n 0 2 16 .4 2.4|l N -7 0 -7 2 .34*6,2.8|l n -8 3.2 8 3.2 .12|l n -7 2.4 -7 3.2 .12*6,2.8",
   // a road over water: its rail and its iron arches run on behind whoever is on it, and the water begins under them
   // the lamp of a lighthouse on its stand, and the front of a small house with its door: as big as they are beside people
-  "great_lamp W 1.7 2.7 sea|b K 0 0 1.3 .8 1|b Q 0 .8 1 .15 .8|o s 0 1.65 1.5 1.6 1.2|e L 0 1.65 1.15 1.25 .1 .62|e Y 0 1.65 .6 .65 .1 .7|l g -.72 .9 -.72 2.4 .08|l g .72 .9 .72 2.4 .08|k R 0 2.4 1.6 .4 1.4",
-  "home_front M 6.4 5 town|b a 0 0 6 2.9 3.4|g x 0 2.9 6.8 1.7 4|b N 0 0 1.25 2.15 .14 1.72|b n 0 .06 1.02 2 .1 1.82|o y .36 1.05 .12 .12 .1 1.92|b w -1.95 1.05 1.15 1.05 .1 1.74|b c -1.95 1.14 .97 .87 .1 1.8|b w 1.95 1.05 1.15 1.05 .1 1.74|b c 1.95 1.14 .97 .87 .1 1.8|b q 0 0 1.7 .14 .7 2|b x 1.9 3.6 .6 1.4 .6",
   "road_bridge T 12 5.6 bridge|b c 0 .01 12 .02 70 -37|b g 0 0 12 .28 .5|l g -6 1.1 6 1.1 .14|l g -6 .7 6 .7 .08|l g -5.4 0 -5.4 1.1 .1*10,1.2|l R -6 0 -6 5.4 .34|l R 0 0 0 5.4 .34|l R -6 5.4 6 5.4 .34|l R -6 .3 0 5.3 .24|l R 0 5.3 6 .3 .24",
-  "broken_bridge F 24 8 bridge|c q -9 0 1.8 4.6 1.8|c q 9 0 1.8 4.6 1.8|b g -8.6 4.4 7.4 .8 3|b g 8.8 4.4 6.8 .8 3|b g -3 1.7 6.4 .7 3 0 38|b g 3.4 1.2 5.4 .7 3 0 -34|l R -12 5.2 -5.4 5.2 .2|l R -12 7.6 -5 7.6 .3|l R -9 5.2 -9 7.6 .26|l R -9 7.6 -5.4 5.2 .22|l R 6 5.2 12 5.2 .2|l R 5.6 7.6 12 7.6 .3|l R 9 5.2 9 7.6 .26|l R 9 7.6 5.6 5.2 .22|o w -.6 .1 5 .5",
   "road_crack N 3 .12 bridge|l k -1.5 0 -.9 .1 .07|l k -.9 .1 -.3 .02 .09|l k -.3 .02 .4 .12 .08|l k .4 .12 .9 .03 .07|l k .9 .03 1.5 .1 .05",
   "ship_rail T 6 1.1 deck|l w -3 1.05 3 1.05 .09|l w -3 .6 3 .6 .05|l w -3 .3 3 .3 .05|l w -2.4 0 -2.4 1.05 .07*5,1.2",
   "mast M 6 9 deck|l N 0 0 0 9 .3|l N -2.6 6.6 2.6 6.6 .2|b a 0 5.9 4.8 .8 .5|l a -2.6 6.6 -.3 1 .04|l a 2.6 6.6 .3 1 .04|b n 0 0 1.2 .6 1.2",
@@ -63,24 +57,18 @@ const T: string[] = [
   "iceberg F 14 9 ice|k c -1.6 0 9 9|k w 2.8 0 7 6|k w -4.6 0 5 4.4",
   // wild country
   "pine M 3.2 7 forest snow|c N 0 0 .5 1.4 .4|k D 0 1.1 3.2 2.8|k D 0 2.8 2.6 2.5|k G 0 4.5 1.8 2.4",
-  "snow_pine M 3.2 7 snow|c N 0 0 .5 1.4 .4|k D 0 1.1 3.2 2.8|k w 0 2.4 2 1.6|k D 0 3.2 2.5 2.4|k w 0 4.3 1.6 1.4|k w 0 5.2 1.5 1.8",
-  "bare_tree M 4 6 autumn winter|l N 0 0 0 3 .4|l N 0 2.4 -1.4 4.6 .2|l N 0 3 1.2 5.2 .2|l N 0 3 -.2 6 .2|l N -.9 3.8 -1.9 4.2 .1|l N .7 4.3 1.8 4.6 .1|l N .6 4.1 .5 5.6 .1",
   "round_tree M 4.4 6 park|c N 0 0 .5 2.6 .4|o G 0 4 3.8 3.2|o D 1.1 3.5 2.2 1.9|o m -.9 4.6 2 1.7",
   "autumn_tree M 4.4 6 park autumn|c N 0 0 .5 2.6 .4|o o 0 4 3.8 3.2|o x 1.1 3.5 2.2 1.9|o y -.9 4.6 2 1.7",
   "palm M 4 7 beach desert|l n 0 0 .5 3.2 .3|l n .5 3.2 .4 6.2 .26|l G .4 6.2 -0.58 6.58 .3|l G -0.58 6.58 -1.62 5.7 .2|l D .4 6.2 -0.2 6.76 .3|l D -0.2 6.76 -0.84 6.55 .2|l D .4 6.2 1.38 6.58 .3|l D 1.38 6.58 2.42 5.7 .2|l G .4 6.2 1.04 6.76 .3|l G 1.04 6.76 1.72 6.55 .2|l D .4 6.2 -0.28 6.28 .3|l D -0.28 6.28 -0.99 5 .2|l G .4 6.2 1.08 6.28 .3|l G 1.08 6.28 1.79 5 .2|o N .5 6 .5 .4",
   "roof_shed M 2.6 2.4 roof|b g 0 0 2.4 2.2 2|b s 0 2.2 2.7 .16 2.3|b o -.4 0 .9 1.9 2.06|b s .8 1.4 .4 .4 2.06",
   "cell_bars W 3 2.4 prison|b B -.9 .45 1.7 .14 .7|l s -1.6 .5 -1.2 .5 .1|l K -1.4 0 -1.4 2.3 .07*8,.4|b K 0 2.25 3 .1 .1|b K 0 1.1 3 .08 .1",
-  "cactus_tall M 2 3.4 desert|c D 0 0 .6 3.3 .5|l D 0 1.2 .8 1.4 .34|l D .8 1.4 .8 2.4 .34|l D 0 1.6 -.7 1.8 .3|l D -.7 1.8 -.7 2.6 .3",
   "dune F 24 5 desert|o t -4 .2 20 7 6|o a 7 0 16 5 5",
   "volcano F 26 14 volcano|k Q 0 0 26 13|k L 0 9.4 6 3.2|b L -1 5 .8 5 5 0 12|b L 1.6 6 .7 4 5 0 -14|o K 1 14.4 5 2.4|o g 3 16 4 2",
-  "steam_vent N 1.6 1.4 volcano|k Q 0 0 1.6 .7|o L 0 .7 .5 .2|o i .1 1.1 .6 .5",
   "tent M 3.4 2.2 camp|g o 0 0 3.4 2.2 3|g k 0 0 1.1 1.5 3.1",
   "campfire N 1.4 1 camp|l N -.6 .1 .5 .25 .16|l N .6 .1 -.5 .25 .16|k e 0 .15 .7 .9|k L 0 .15 .4 .6 .4 .2",
   "log_cabin F 7 5 forest|b n 0 0 6.4 2.7 4|l N -3.2 .5 3.2 .5 .12*5,0,.5|g N 0 2.7 7.4 2 5|b k 0 0 1.1 2.1 .2 2|b L -2 1.1 1 .9 .1 2.05|b L 2 1.1 1 .9 .1 2.05|b q 2.2 3.4 .8 2 .8",
   "igloo M 4 2.2 snow|d w 0 0 4 2.2|d i .2 0 1.6 1.3 1 1.6|d k .2 0 1 .9 1 2.2",
   "stalactites C 9 3 cave|k Q -3.6 0 1 -2.6*4,2.4|k q -2.4 0 .7 -1.6*4,2.3",
-  "stalagmites M 4 2.6 cave|k Q -1.2 0 1.3 2.6|k q .2 0 1 1.7|k Q 1.4 0 1.1 2.2",
-  "pole_bridge M 8 2.6 water|l t -4 .9 4 .9 .16|l t -4 1.8 4 1.7 .09|l t -3.4 0 -3 2 .1*4,2.1|l t -2.8 0 -3.2 2 .1*4,2.1",
   "foot_bridge M 9 2.8 river|b n 0 1 9 .3 1.8|l n -4.4 2.1 4.4 2.1 .14|l n -4.2 0 -4.2 2.1 .16*5,2.1",
   "signpost M 1.6 2.4 road|l N 0 0 0 2.4 .12|b n .4 1.8 1.4 .36 .08 .06|b n -.3 1.3 1.3 .34 .08 .06",
   "waterfall F 9 12 rock|b Q -3.4 0 3.4 11 3|b q 3.6 0 3.4 12 3|b c 0 0 4 11 2|b w -.9 0 .4 10.8 2.1*3,.9|o w 0 .4 5.4 1.2 2.4",
@@ -126,8 +114,6 @@ const T: string[] = [
   "bleachers W 4 1.7 gym|b n 0 .35 4 .12 .4 .6|b n 0 .85 4 .12 .4|b n 0 1.35 4 .12 .4 -.5|l K -1.7 0 -1.7 1.3 .08*3,1.7",
   "wall_bars W 1.8 2.6 gym|b n -.8 0 .1 2.6 .1*3,.8|l t -.8 .3 .8 .3 .05*8,0,.3",
   "punch_bag W .8 2.4 gym|l K 0 1.8 0 2.6 .05|c r 0 .5 .5 1.3 .5|c k 0 1.6 .52 .14 .52",
-  "lane_ropes T 4 .16 pool|o r -1.8 .06 .3 .16*5,.8|o w -1.4 .06 .3 .16*5,.8",
-  "diving_board M 3.4 2.6 pool|l s -1.2 0 -1.2 2.4 .1*2,.6|l s -1.2 .4 -.6 .4 .05*4,0,.45|b b .3 1.7 3 .1 .6|l s -1.2 2.4 -.2 2.4 .06",
   "hurdle N 1.2 1 track|l s -.5 0 -.5 .95 .06*2,1|b r 0 .8 1.2 .16 .05|b w 0 .8 .4 .16 .06",
   // rooms of any country
   "sash_window H 1.4 1.7 home|b w 0 0 1.5 1.75 .12|b c 0 .12 1.2 1.5 .08 .04|b w 0 .8 1.3 .08 .06 .08|b w 0 .1 .06 1.5 .06 .08|b w 0 -.08 1.7 .1 .3",
@@ -167,13 +153,10 @@ const T: string[] = [
   "filing W .5 1.3 office|b g 0 0 .5 1.3 .5|b s 0 .06 .44 .36 .03 .25*3,0,.41|b k 0 .26 .16 .03 .03 .28*3,0,.41",
   "exam_couch W 1.9 1.7 clinic|b g 0 .5 1.8 .1 .7|b w 0 .6 1.8 .12 .68|b w -.7 .7 .44 .14 .5|l s -.8 0 -.8 .5 .06*2,1.6|l s 1.1 0 1.1 1.7 .04|b c 1.1 1.35 .16 .26 .06",
   "monitor_stand W .6 1.6 clinic|c K 0 0 .5 .06 .5|l s 0 0 0 1.2 .05|b w 0 1.1 .6 .44 .2|b k 0 1.15 .5 .34 .03 .11|l C -.2 1.3 -.05 1.3 .025 .14|l C -.05 1.3 0 1.42 .025 .14|l C 0 1.42 .06 1.22 .025 .14|l C .06 1.22 .2 1.3 .025 .14",
-  "lab_bench W 2.4 1.5 lab|b w 0 0 2.4 .85 .7|b K 0 .85 2.5 .06 .76|k c -.8 .91 .3 .36|c c -.8 1.2 .1 .16 .1|c p -.35 .91 .12 .34 .12|c G -.15 .91 .12 .3 .12|b K .4 .91 .3 .06 .3|l K .5 .95 .4 1.35 .08|l k .4 1.4 .28 1.15 .08|o y .95 1.05 .26 .26",
-  "control_panel W 2.4 1.7 space ship|b g 0 0 2.4 .8 .7|b K 0 .8 2.5 .3 .5 0|b k -.6 1.15 1 .55 .08 -.1|b C -.6 1.2 .9 .44 .04 -.05|b k .6 1.15 1 .55 .08 -.1|b B .6 1.2 .9 .44 .04 -.05|o e -1 .95 .09 .09 .09 .26*3,.2|o L -.3 .95 .09 .09 .09 .26*3,.2|o C .4 .95 .09 .09 .09 .26*4,.2",
   "hatch W 1.6 2.1 space ship|e s 0 1.05 1.7 2.1 .16|e g 0 1.05 1.4 1.8 .16 .05|e s 0 1.05 .5 .5 .1 .14|l K -.2 1.05 .2 1.05 .05 .2|l K 0 .85 0 1.25 .05 .2",
   "round_port H .9 .9 space ship|e s 0 .45 1 1 .12|e k 0 .45 .8 .8 .08 .06|o w .1 .6 .04 .04 .04 .1|o w -.2 .4 .03 .03 .03 .1|o w -.05 .25 .04 .04 .04 .1",
   "pipes H 3 .8 ship lab|l g -1.5 0 1.5 0 .14|l x -1.5 .3 1.5 .3 .1|l s -1.5 .6 1.5 .6 .12|e r .5 .3 .34 .34 .06 .1",
   "stage_curtain T 3 5 stage|b r -1.25 0 .5 5 .3*3,1|b R -.75 0 .5 5 .2*3,1",
-  "spot_lights C 5 .8 stage|l K -2.5 -.1 2.5 -.1 .1|c k -1.8 -.6 .4 .4 .26*4,1.2|e Y -1.8 -.62 .3 .12 .3*4,1.2",
   "microphone W .5 1.5 stage|c k 0 0 .4 .04 .4|l K 0 0 0 1.4 .04|o k 0 1.5 .13 .16",
   "judge_desk W 3 1.9 court|b N 0 0 3 1.2 .8|b n -1 .15 .8 .9 .04 .41*3,1|b n 0 1.2 3.2 .1 .9|b R 0 1.3 .8 .9 .1 -.4",
   "seat_row W 2.6 .9 airport clinic|l K -1.2 .36 1.2 .36 .06|b b -.9 .4 .5 .07 .5*4,.6|b b -.9 .45 .5 .45 .07 -.24*4,.6|l K -1 0 -1 .36 .06*2,2",
@@ -189,6 +172,12 @@ function read(line: string): SetThing {
   return { id, band: band as SetThing["band"], w: num(w, 1), h: num(h, 1), tags, solids };
 }
 const lines = new Map(T.map((l) => [l.slice(0, l.indexOf(" ")), l])), made = new Map<string, SetThing>();
-export const THING_IDS = [...lines.keys()];
+export const THING_IDS = [...lines.keys()], HERE: ReadonlySet<string> = new Set(THING_IDS);
+/** the ids of a staging name a thing that is in the other list */
+export const asksMore = (text: string): boolean => [...text.matchAll(/~([a-z_0-9]+)/g)].some((m) => !HERE.has(m[1]));
+const takers: ((id: string) => void)[] = [];
+/** whoever draws things is told of each: those here, and those of a list that comes later (marks.ts) */
+export const eachThing = (f: (id: string) => void): void => { THING_IDS.forEach(f); takers.push(f); };
+export const addThings = (more: readonly string[]): void => { for (const l of more) { const id = l.slice(0, l.indexOf(" ")); if (lines.has(id)) continue; lines.set(id, l); THING_IDS.push(id); takers.forEach((f) => f(id)); } };
 /** a thing by its name, its solids read the first time it is asked for */
 export function setThing(id: string): SetThing | undefined { let t = made.get(id); if (!t && lines.has(id)) made.set(id, (t = read(lines.get(id)!))); return t; }

@@ -1,6 +1,6 @@
 import { stuffIn } from "../../../remotion/prop/stuff"; import type { Shot, StepKind, StepPart } from "../../../remotion/stage/types";
 import { pieceId } from "../../studio/brief"; import { makes, PLACE, toolFor } from "../move";
-import type { After, Move, Path } from "../types"; import type { Scene } from "./scene";
+import type { After, Move, Path } from "../types"; import { bareOf } from "../inside"; import type { Scene } from "./scene";
 import { near } from "./together"; import { holderOf, inHand, isBig, isShade, work, type D } from "./tools";
 /** A DEED PLAYED FROM ITS PARTS (move.ts): one player for every movement, whether the record says the parts of a deed nobody foresaw or a named verb brings its own. Limb, path, place, force and number become small steps, which both engines draw; what is true of the thing afterwards becomes a key on the thing. No list of special moves: a verb is a row of parts, nothing more. */
 const KIND: Record<Path, StepKind> = { press: "press", hold: "hold", rub: "wipe", tap: "tap", strike: "strike", pull: "pull", push: "push", tear: "tear", join: "join", turn: "turn", tilt: "tilt", scoop: "scoop", shake: "shake", wave: "wave", lift: "lift", lower: "lower", point: "reach", strum: "strum", blow: "hold" };
@@ -66,5 +66,6 @@ export function aftersOf(S: Scene): NonNullable<Shot["setKeys"]> {
     const to = [/* (the pot breaks: the pot, not the stick) */ /^(?:broken|half|open)$/.test(d.after ?? "") && !S.o.rec.cast.some((c) => c.id === d.who) ? d.who : undefined, d.to, d.move?.at?.split(" ")[0]].find((x) => x && !S.isOne(x) && S.drawn(x)), id = after === "empty" || after === "lit" && !to ? d.with ?? to : to ?? (after === "cut" || after === "written" ? undefined : d.with), thing = S.drawn(id); if (!thing || (d.do === "open" || d.do === "close") && S.L.placed.some((p) => p.id === pieceId(id!) && !p.thing)) continue;
     const l = out.get(thing) ?? [], blow = S.steps.find((x) => x.do === "strike" && S.who(d.who).includes(x.who) && x.target?.split(".")[0] === thing && Math.abs(x.t * S.sec - s) < 1), key = { t: /* (at the blow, not before it) */ blow ? S.T(Math.min(S.sec, (blow.t + (blow.d * 0.62) / Math.max(1, blow.n ?? 1)) * S.sec)) : S.T(Math.max(0, s + (s > 0 ? 0.35 : 0))), piece: thing, after: after === "full" ? pouring(`${d.how ?? ""} ${d.with ?? ""}`, after) : after }; if (s <= 0) out.set(thing, [{ ...key, t: 0 }]); else out.set(thing, [...l, key]);
   }
+  /* (the lid is off: the jar is drawn without one) */ for (const x of bareOf(S).sort((p, q) => p.t - q.t)) if (x.t <= S.sec && (x.off || x.t > 0)) { const key = { t: S.T(Math.max(0, x.t)), piece: x.thing, after: x.off ? "bare" as const : "closed" as const }; out.set(x.thing, x.t <= 0 ? [key] : [...(out.get(x.thing) ?? []), key]); }
   return [...S.drapes.map((x) => ({ t: x.t, piece: x.thing, after: "draped" as const })), ...out.values()].flat().slice(0, 8);
 }

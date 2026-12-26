@@ -8,7 +8,7 @@ import { readState } from "./states";
  * so (states.ts); of everything else the parts are taken as they are and changed: two halves apart, a crack and shards, drops, lines
  * of writing. The result is an ordinary thing, so every style and the 3D stage draw it in their own hand. Pure.
  */
-export const AFTER = ["open", "closed", "torn", "broken", "cut", "empty", "full", "wet", "dirty", "clean", "written", "folded", "lit", "out", /* (one of the two it was torn or broken into) */ "half", /* (a cloth over somebody who lies there) */ "draped"] as const;
+export const AFTER = ["open", "closed", "torn", "broken", "cut", "empty", "full", "wet", "dirty", "clean", "written", "folded", "lit", "out", /* (one of the two it was torn or broken into) */ "half", /* (a cloth over somebody who lies there) */ "draped", /* (its lid is somewhere else) */ "bare"] as const;
 export type After = (typeof AFTER)[number];
 type P = Partial<ThingPart> & { shape: string };
 const p = (shape: string, x: number, y: number, w: number, h: number, color: string, more: Omit<P, "shape"> = {}): ThingPart => ({ shape, role: "detail", x, y, w, h, rot: 0, color, opacity: 1, ...more }) as ThingPart;
@@ -44,6 +44,7 @@ export function afterThing(th: Thing, word: string): Thing {
         if (/\b(?:doors?|gates?|doorway|portal)\b/i.test(said)) return own([...l, p("round", cx, b.y0 + h * 0.56, w * 0.72, h * 0.86, "#1d1814", { round: 0.12 }), ...l.filter((q) => q.w < w * 0.86 && (q.opacity ?? 1) > 0.3).map((q) => ({ ...q, role: "detail" as const, x: b.x0 + w * 0.06 + (q.x - b.x0) * 0.26, w: Math.max(1, q.w * 0.26) }))], "");
         return own([p("ellipse", cx + w * 0.42, b.y0 - 8, w * 0.95, Math.min(16, h * 0.24), col, { rot: 38 }), ...l, p("ellipse", cx, b.y0 + Math.min(7, h * 0.1), w * 0.86, Math.min(15, h * 0.2), "#33261f")], "");
       case "closed": return th;
+      case "bare": { const top = l.filter((q) => q.role === "roof" && q.y + q.h / 2 < b.y0 + h * 0.34), rest = l.filter((q) => !top.includes(q)), c = bounds(rest); return own([...rest, p("ellipse", (c.x0 + c.x1) / 2, c.y0 + 2, (c.x1 - c.x0) * 0.8, 7, "#33261f")]); }
       case "draped": return own([p("dome", 50, 84, 100, 32, col), ...[-1, 0, 1].map((i) => p("line", 50 + i * 27, 86 + i * i * 3, 24, 3, "#00000030", { rot: i * 24 + 78 })), p("round", 50, 97, 104, 6, body.color)], "", 0.9);
       // (in a hand that tilts it by 105 degrees: what runs out of the mouth goes straight down then)
       case "wet": return own([...l, ...[[0.2, 0.3], [0.7, 0.2], [0.45, 0.62], [0.82, 0.7]].map(([x, y]) => p("drop", b.x0 + w * x, b.y0 + h * y, 8, 12, "#6db7e8")), p("drop", cx - w * 0.2, b.y1 + 3, 8, 13, "#8fd0f5"), p("drop", cx + w * 0.25, b.y1 + 1, 7, 11, "#8fd0f5")]);

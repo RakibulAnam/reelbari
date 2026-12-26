@@ -120,7 +120,7 @@ export function handsEnd(S: Scene, say: string | null): void {
   // one thing is drawn in a pair of hands: what was in them before is laid down when they take the next, and taken up again after it
   for (const h of S.told.holds) for (const n of S.told.holds) {
     const who = S.who(h.v.who)[0], old = S.drawn(h.v.thing), s = S.at(n.a), e = S.at(n.b); if (n === h || !old || !S.drawn(n.v.thing) || S.who(n.v.who)[0] !== who || !/^hands?$/.test(h.v.at) || !/^hands?$/.test(n.v.at) || S.alive(h.v.thing) || !S.keys[who]) continue; const m = S.mem.men.get(who); if (!m || !before(h.a, n.a) || !before(n.a, h.b) || e <= 0 || s >= S.sec) continue;
-    const src = S.told.lies[n.v.thing]?.find((l) => Math.abs(S.at(l.b) - s) < 0.05)?.v.of ?? S.told.lies[n.v.thing]?.at(-1)?.v.of, on = src ? S.drawn(src) ?? pieceId(src) : undefined, a = Math.max(0, s - 0.35); S.lays.push({ t: S.T(a), thing: old, at: on && pieceAt(S.L, on) ? on : S.floor(m.loc.x - 0.35, false, m.loc.row ?? 1610) });
+    const src = S.told.lies[n.v.thing]?.find((l) => Math.abs(S.at(l.b) - s) < 0.05)?.v.of ?? S.told.lies[n.v.thing]?.at(-1)?.v.of, on = src ? S.drawn(src) ?? pieceId(src) : undefined, a = Math.max(0, s - 0.35); S.lays.push({ t: S.T(a), thing: old, at: on && pieceAt(S.L, on) ? on : S.floor(m.loc.x + (m.loc.x < -0.75 ? 0.35 : -0.35), false, m.loc.row ?? 1610) });
     if (e < S.sec - 1 && S.at(h.b) > e + 1) { S.lays.push({ t: S.T(e + 0.8), thing: old, at: null }); S.key(who, e + 0.8, { hold: old }); }
   }
   // what lies by a tall piece lies at its foot, not on its top

@@ -8,6 +8,7 @@ import type { Recipe, Slot } from "./recipes";
  *   bare_open_rock_stars                          the moon, and nothing on it that nobody told
  *   bare_open_rock_stars~crater.3~earth~lander    craters all over (.3 = many), the Earth in the sky, a lander
  *   dhaka_street~bus_shelter                      a composed place with one thing more
+ *   bare_open_road_city~school_front@1~church_front@2   what a road goes past, from left to right
  */
 /** the fewest facts a place has: what closes it in, what one stands on, what is far away */
 export type Bare = { shell: PlaceSpec["shell"]; ground: PlaceSpec["ground"]; horizon: PlaceSpec["horizon"]["kind"]; /** the sky there is black at any hour */ night?: true };
@@ -22,7 +23,7 @@ const MOST = 9;
 /** an id with things put into it: each once, unknown names left out */
 export function withThings(id: string, things: readonly string[]): string {
   const [base, ...had] = id.split("~"), all = [...had, ...things], seen = new Set<string>();
-  return [base, ...all.filter((t) => { const n = t.split(".")[0]; return setThing(n) && !seen.has(n) && !!seen.add(n); }).slice(0, MOST)].join("~");
+  return [base, ...all.filter((t) => { const n = t.split(/[.@]/)[0]; return setThing(n) && !seen.has(n) && !!seen.add(n); }).slice(0, MOST)].join("~");
 }
 const FY = 1240;
 const FAR_OF: Record<Bare["horizon"], string | null> = { sky: "field_horizon", sea: "sea_horizon", hills: "hills_low", mountains: "hills_low", city: "skyline_modern", forest: "jungle_canopy", stars: null, wall: "wall_plaster", none: null };
@@ -37,7 +38,7 @@ const SPOTS = [0.74, 0.24, 0.5, 0.94, 0.06, 0.36, 0.64];
 /** The slots of the things a place names. "a/b" is one or the other (by the reel), "?" is there or not, ".2" and ".3" are some and many. */
 export function thingSlots(list: readonly string[], out: boolean): Recipe["layers"] {
   const layers: Recipe["layers"] = {}, add = (l: "sky" | "far" | "mid" | "near", s: Slot) => { (layers[l] ??= []).push(s); };
-  const told = list.flatMap((q) => { const p = q.endsWith("?") ? 0.6 : 1, [names, n] = q.replace("?", "").split("."), from = names.split("/").filter((x) => setThing(x)), t = setThing(from[0]); return t ? [{ from, t, n: Math.max(1, Math.min(3, Number(n) || 1)), p }] : []; });
+  const told = list.flatMap((q) => { const p = q.endsWith("?") ? 0.6 : 1, [head, turn] = q.replace("?", "").split("@"), [names, n] = head.split("."), from = names.split("/").filter((x) => setThing(x)), t = setThing(from[0]); return t ? [{ from, t, n: Math.max(1, Math.min(3, Number(n) || 1)), p, turn: Number(turn) || 0 }] : []; }), row = told.filter((q) => q.turn).length;
   const slot = (q: (typeof told)[number], s: Partial<Slot>): Slot => ({ from: q.from, ...(q.p < 1 ? { p: q.p } : {}), ...s }), size = (t: SetThing, most: number, w: number, h: number): [number, number] => { const k = Math.min(most, w / (t.w * FAR_M), h / (t.h * FAR_M)); return [k * 0.94, k]; };
   for (const q of told.filter((x) => x.t.band === "T")) if (q.t.tags.includes("bridge")) add("mid", slot(q, { x: [0.5, 0.5], y: FY + 40, w: 1800, s: [1, 1] })); else add("far", slot(q, { x: [0.5, 0.5], y: FY + 8, w: 1800, ...(out ? {} : { o: { in: 1 } }) }));
   if (out) {
@@ -45,7 +46,8 @@ export function thingSlots(list: readonly string[], out: boolean): Recipe["layer
     // (the tallest stands nearest the middle: a rocket is what they came to see)
     for (const q of [...told].sort((a, b) => (/[FM]/.test(b.t.band) && b.n < 2 ? b.t.h : 0) - (/[FM]/.test(a.t.band) && a.n < 2 ? a.t.h : 0))) {
       const { t, n } = q, b = t.band;
-      if (b === "S") add("sky", slot(q, { x: up++ % 2 ? [0.72, 0.8] : [0.2, 0.3], y: [560, 620], s: [0.72, 0.8] }));
+      if (q.turn && b !== "T") { const x = row > 1 ? 0.15 + (0.7 * (q.turn - 1)) / (row - 1) : 0.5; add("mid", slot(q, { x: [x - 0.01, x + 0.01], y: row > 1 ? FY - 26 : FY + 24, s: size(t, 0.8, 2050 / Math.max(3, row), 960).map((v) => v / 1.3) as [number, number] })); }
+      else if (b === "S") add("sky", slot(q, { x: up++ % 2 ? [0.72, 0.8] : [0.2, 0.3], y: [560, 620], s: [0.72, 0.8] }));
       else if (b === "C") add("mid", slot(q, { x: [0.5, 0.5], y: 210, s: [0.9, 0.9] }));
       else if (b === "F") add("mid", slot(q, { x: next(), y: FY + 24, s: size(t, 0.62, t.w > 14 ? 4000 : 560, 1000).map((v) => v / 1.3) as [number, number] }));
       else if (b === "N") { add("near", slot(q, { n: [n, n], edges: true, x: [0.02, 0.98], y: [FY + 190, FY + 320], s: [0.62, 0.8], gap: true, flip: true, o: { in: 1 } })); if (n > 1) add("mid", slot(q, { n: [n, n + 1], x: [0.04, 0.96], y: [FY + 50, FY + 120], s: [0.8, 1], flip: true })); }

@@ -4,7 +4,7 @@ import { computeTimelineMeta } from "../../../remotion/meta";
 import { transitionInto } from "../../../remotion/transitions/plan";
 import { clockOf } from "../recut";
 import type { Look, Rec, Seen, Told } from "../types";
-import { aboutOf, lives, notWhole, shows, staged, startsOf, subjectsOf, walled } from "./subjects";
+import { aboutOf, fled, lives, notWhole, shows, staged, startsOf, subjectsOf, walled } from "./subjects";
 
 /**
  * THE FIVE RULES OF A PICTURE, measured on a finished film (npm run check:shown): no wall fills it, each sentence shows whoever or whatever it is
@@ -21,6 +21,7 @@ export function shownIn(told: Told, rec: Rec, t: SceneTimeline, seen: Seen, /** 
     const l = seen.looks.filter((x) => x.t >= q.a - 0.01 && x.t <= q.b + 0.01); if (!l.length) continue; const v = l.map((x) => shows(x, q.ids)), here = l.filter((x, i) => v[i] !== undefined || q.ids.some((w) => there(x).includes(w)));
     if (here.length < l.length * MOST) out.away.push(`sentence ${q.s}: ${q.ids[0]}`); else if (v.filter(Boolean).length < l.length * MOST) out.missed.push(`sentence ${q.s}: ${q.ids[0]} ${v.filter(Boolean).length}/${l.length}`);
   }
+  for (const q of fled(told, rec, t)) out.missed.push(`sentence ${q.s}: ${q.who} hides in ${q.piece} and walks out of the picture instead`);
   // (a sentence with nobody and nothing of the story in it is about the place; a thing counts while it is told, not because it lies there)
   const span = (n: number, scene: number): [number, number] => [0, 0.999].map((k) => { const q = C.at({ s: n, k }); return starts[scene] + q.u * C.sec(scene); }) as [number, number], now = (l: Look) => { const all = rec.sentences.filter((q) => q.scene === l.scene); return all.findLast((q) => span(q.n, q.scene)[0] <= l.t + 0.01) ?? all[0]; };
   const about = aboutOf(told, rec, subs);

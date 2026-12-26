@@ -1,3 +1,4 @@
+import { freeOfAll } from "./cover";
 import type { SceneTimeline } from "../../../remotion/schema";
 import { pieceId } from "../../studio/brief";
 import { nowOf } from "../play";
@@ -80,7 +81,7 @@ export function eye(told: Told, seen: Seen, t: SceneTimeline, rec: Rec): EyeSays
   const bodyWhy = (l: Look, id: string, main: boolean): EyeWhy[] => {
     const b = find(l, id); if (!b || b.inside < 0.05) return [{ kind: "doer", text: `${id} is not in the picture`, who: id }];
     if (b.inside < (main ? SEEN : 0.4)) return [{ kind: "doer", text: `only ${Math.round(b.inside * 100)} % of ${id} is in the picture`, who: id }];
-    if ((b.clear ?? 1) < CLEAR || (main && b.wet && (b.sunk ?? 0) > 0.8)) return [{ kind: "covered", text: `${id} is behind ${b.behind ?? "the water"}`, who: id }];
+    if (freeOfAll(b) < CLEAR || (main && b.wet && (b.sunk ?? 0) > 0.8)) return [{ kind: "covered", text: `${id} is behind ${b.behind ?? "the water"}`, who: id }];
     if ((b.box[3] - b.box[1]) < (b.thing ? 0.05 : /lie|crawl|swim|float/.test(b.pose) ? 0.05 : /sit|kneel|crouch|ride/.test(b.pose) ? BODY_HIGH * 0.65 : BODY_HIGH) && large(b.box) < 0.3) return [{ kind: "small", text: `${id} is too small to see`, who: id }]; return [];
   };
   const thingWhy = (l: Look, id: string): EyeWhy[] => {

@@ -1,3 +1,4 @@
+import { freeOfAll } from "./cover";
 import { HALTS } from "../stage/vehicles";
 import type { SceneTimeline } from "../../../remotion/schema";
 import { gameDraws } from "../stage/contest";
@@ -48,7 +49,7 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
   const out: Fault[] = seen.faults.map((f) => ({ ...f, scene: f.scene ?? seen.looks.find((l) => l.t >= f.t - 0.01)?.scene }));
   const inScene = new Map<number, Look[]>(); for (const l of seen.looks) inScene.set(l.scene, [...(inScene.get(l.scene) ?? []), l]);
   const lookAt = (s: number, scene: number) => inScene.get(scene)?.find((l) => l.t >= s) ?? inScene.get(scene)?.at(-1), find = (l: { bodies: SeenBody[] } | undefined, w: string) => l?.bodies.find((b) => b.who === w);
-  const oneOf = (id: string): string | null => (isMob(id, rec) ? null : teamOf(id, rec)?.[0] ?? (rec.cast.some((c) => c.id === id) ? id : null)), drawn = new Set((t.things ?? []).map((x) => pieceId(x.id))), has = (text: string, id: string) => ` ${text.toLowerCase()} `.includes(` ${id.toLowerCase()} `) || text.toLowerCase().startsWith(id.toLowerCase());
+  const oneOf = (id: string): string | null => (isMob(id, rec) ? null : teamOf(id, rec)?.[0] ?? (rec.cast.some((c) => c.id === id) ? id : null)), drawn = new Set((t.things ?? []).map((x) => pieceId(x.id))), has = (text: string, id: string) => ` ${text.toLowerCase()} `.includes(` ${id.toLowerCase()} `) || text.toLowerCase().startsWith(id.toLowerCase()) || /* ("fishing net" is the fishing-net) */ pieceId(text) === id;
 
   // ── C2, C3, C5, C12: how and where everybody is
   for (const c of rec.cast) {
@@ -66,7 +67,7 @@ export function compare(told: Told, seen: Seen, t: SceneTimeline, rec: Rec, film
   const counted = new Map<string, number>();
   for (const d of told.deeds) {
     const who = oneOf(d.who); if (!who) continue; const s = when(d.at), scene = C.at(d.at).scene, near = (inScene.get(scene) ?? []).filter((x) => Math.abs(x.t - s) < 0.7), base = { who: [who], scene, s: d.at.s, deed: d.n };
-    if (d.key && filmed && near.length && !near.some((x) => { const b = find(x, who); return (b?.inside ?? 0) >= BODY && (b?.clear ?? 1) >= 0.45; })) { const b = near.map((x) => find(x, who)).find(Boolean); out.push({ code: "C1", t: s, ...base, why: `${who} ${d.do}: ${b && b.inside >= BODY ? `behind ${b.behind} when it happens` : "not in the picture when it happens"}` }); }
+    if (d.key && filmed && near.length && !near.some((x) => { const b = find(x, who); return (b?.inside ?? 0) >= BODY && (b ? freeOfAll(b) : 1) >= 0.45; })) { const b = near.map((x) => find(x, who)).find(Boolean); out.push({ code: "C1", t: s, ...base, why: `${who} ${d.do}: ${b && b.inside >= BODY ? `behind ${b.behind} when it happens` : "not in the picture when it happens"}` }); }
     if (HANDS.has(d.do) && d.to && oneOf(d.to) !== who) {
       const to = pieceId(oneOf(d.to) ?? d.to), touch = (inScene.get(scene) ?? []).filter((x) => x.t > s - 0.6 && x.t < s + 1.6).flatMap((x) => { const b = find(x, who); return b?.touches && pieceId(b.touches) === to && b.gap !== undefined ? [b.gap] : []; });
       if (touch.length && Math.min(...touch) > NEAR) out.push({ code: "C4", t: s, ...base, who: [who, ...(oneOf(d.to) ? [oneOf(d.to)!] : [])], why: `${who} ${d.do} ${d.to}: the hand stays ${Math.round(Math.min(...touch) * 100)} cm away` });

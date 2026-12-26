@@ -137,11 +137,13 @@ export function frameOf(b: Build): BuildFrame {
   // a piece whose legs reach the floor stands on it, even if it was marked as hanging (reels made before the rule)
   const lowest = Math.min(...b.parts.map((p) => p.at[1] - p.size[1] / 2));
   const wall = (b.use === "wall" || b.hangs !== undefined) && !(lowest <= 12 && b.size[1] > 60 && b.use !== "wall");
-  const k = CM * Math.min(1, 860 / (w * CM), 1100 / (h * CM));
+  // a house front goes on up out of the picture (lib/studio/forms.ts floors): it keeps its size, its storeys are people's storeys
+  const goesOn = (b.use === "wall" || b.use === "decor") && lowest <= 12 && h > 400 && b.size[1] < h * 0.6;
+  const k = CM * Math.min(1, 860 / (w * CM), goesOn ? 1 : 1100 / (h * CM));
   const hpx = h * k;
   // on the wall: its bottom edge at `hangs`; a doorway stands in the wall; everything else on the furniture line
   const hangs = wall ? b.hangs ?? (h > 200 ? 0 : 150) : 0;
-  const base = wall ? -Math.min(hangs * CM, FLOOR - 60 - hpx) : b.use === "doorway" ? 4 : BASE;
+  const base = wall ? -(goesOn ? 0 : Math.min(hangs * CM, FLOOR - 60 - hpx)) : b.use === "doorway" ? 4 : BASE;
   const ok = wall || b.use === "doorway" ? 0 : Math.min(0.22 * k, 120 / d);
   const f: BuildFrame = { w, h, d, ox: (x0 + x1) / 2, oy: y0, oz: z0, k, wpx: Math.max(60, w * k), hpx, base, ok, wall };
   frames.set(b, f);
@@ -475,7 +477,7 @@ export function topOf(p: Placed): { x: number; y: number } | null {
   if (p.kind === "thing" && p.thing === "stairs") { const u = Math.min(0.92, Math.max(0.5, (930 - p.x) / p.w)); /* (the highest step that is still well inside the picture) */ return { x: p.x + p.w * u, y: FLOOR + BASE - 30 - p.w * 0.12 * (Math.min(6, Math.floor(u / 0.143)) + 1) }; }
   if (p.kind === "thing" && p.thing === "stonesteps") return { x: p.x + p.w / 2, y: FLOOR + BASE - 30 - 200 };
   if (p.def.row !== "back" || p.kind === "thing") return null;
-  if (p.build) { const f = frameOf(p.build), seat = p.build.use === "seat" || p.build.use === "bed"; return p.build.use === "doorway" ? null : { x: p.x + p.w / 2, y: FLOOR + f.base - (seat ? seatCm(p.build, f) * f.k : f.hpx) - f.d * f.ok * 0.5 }; }
+  if (p.build) { const f = frameOf(p.build), seat = p.build.use === "seat" || p.build.use === "bed" || /* (a desk with screens behind it: one sits on the desk) */ !!p.build.places && !!p.build.seatHeight && p.build.seatHeight < p.build.size[1] * 0.8; return p.build.use === "doorway" ? null : { x: p.x + p.w / 2, y: FLOOR + f.base - (seat ? seatCm(p.build, f) * f.k : f.hpx) - f.d * f.ok * 0.5 }; }
   const t = TOPS[p.kind];
   return t ? { x: p.flip ? p.x + p.w - t[0] : p.x + t[0], y: FLOOR + t[1] } : null;
 }

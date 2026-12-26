@@ -1,6 +1,7 @@
 import { settle as meaning } from "./sense";
 import { grounded, strange } from "./apart"; import { landed, metLater } from "./landed"; import { placed } from "./placed";
 import { goalOf } from "./goals";
+import { whole } from "./whole";
 import { allDo, befalls, unreal, weatherIn } from "./rules";
 import { sexAge, soundOf, wordsOf, underWay } from "./sentences";
 import { HIGH } from "./stage/spots";
@@ -46,7 +47,7 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
 
   // where nobody says where it is, it is where such a thing is done, and not an empty plain
   if (rec.places.length === 1 && rec.places[0].what === "a plain place") { const all = [...rec.beats.flatMap((b) => b.deeds.flatMap((d) => [d.do, d.to, d.with, d.how, d.end?.of])), ...Object.keys(rec.things)].filter(Boolean).join(" ").replace(/-/g, " "), row = HOMES.find(([re]) => re.test(all)) ?? HOMES[HOMES.length - 1], p = rec.places[0], id = p.id; p.id = row[1]; p.what = row[2]; p.in = row[3]; for (const b of rec.beats) if (b.place === id) b.place = p.id; N(`nobody says where it is: ${p.what}`); }
-  notes.push(...placed(rec), ...landed(rec));
+  notes.push(...whole(rec), ...placed(rec), ...landed(rec));
   // whoever the reel knows by name and who does, says or suffers something belongs to the cast, also when a short answer leaves "cast" out
   for (const [id, name] of Object.entries(names)) if (!rec.cast.some((c) => c.id === id) && (rec.beats.some((x) => x.deeds.some((d) => d.who === id || d.to === id)) || rec.sentences.some((q) => q.says === id))) { rec.cast.push({ id, what: name }); N(`${id} is in the story: cast`); }
   // R23: somebody of the cast under a second id, their name in Latin letters ("person1", called গুল্টু, and "gultu")
@@ -197,7 +198,7 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
   // (who says something out loud telephones nobody)
   for (const b of rec.beats) for (const d of b.deeds) if (d.do === "call" && !/phone|mobile/.test(`${d.with} ${d.to}`) && /^(?:says?|said|tells?|told|asks?|answers?|replies|refuses|declares?|announces?|warns?|orders?)\b/.test(d.how ?? "")) d.do = "other";
   // (a blast, a fire, a fog are there when a sentence says so, and go on after it; the broom that comes down is neither, and breaks what it hits)
-  { const had = new Set<string>(); for (const b of rec.beats) if (b.world) { const t = rec.sentences[b.s - 1]?.text ?? "", keep = b.world.filter((w) => had.has(w.what) || befalls(w.what, t)); keep.forEach((w) => had.add(w.what)); if (keep.length < b.world.length) N(`s${b.s} no ${b.world.filter((w) => !keep.includes(w)).map((w) => w.what).join(", ")}: the sentence does not say it`); if (keep.length) b.world = keep; else delete b.world; } }
+  { const had = new Set<string>(); for (const b of rec.beats) if (b.world) { const t = rec.sentences[b.s - 1]?.text ?? "", wet = /\b(?:flooded|water-?logged)\b/i.test(rec.places.find((p) => p.id === b.place)?.what ?? ""), keep = b.world.filter((w) => had.has(w.what) || w.what === "flood" && wet || befalls(w.what, t)); keep.forEach((w) => had.add(w.what)); if (keep.length < b.world.length) N(`s${b.s} no ${b.world.filter((w) => !keep.includes(w)).map((w) => w.what).join(", ")}: the sentence does not say it`); if (keep.length) b.world = keep; else delete b.world; } }
   { const inHand = new Map<string, string>(); for (const b of rec.beats) for (const d of b.deeds) { if (d.do === "take" && d.with) inHand.set(d.who, d.with); if (d.do === "hit" && d.to && !d.with && inHand.get(d.who) === d.to && d.end?.of && d.end.of !== d.to) { N(`s${b.s} ${d.to} hits ${d.end.of}`); d.with = d.to; d.to = d.end.of; if (d.move?.at === d.with) d.move.at = d.to; } } }
   // ("a small green sapling": a sentence that only names a thing brings it into the picture; the reader gave its name and no more)
   for (const id of new Set<string>(rec.beats.flatMap((b) => (b.deeds.length ? [] : (b.world ?? []).filter((w) => w.what === "calm" && /^[a-z][a-z-]+$/.test(w.word ?? "")).map((w) => w.word as string))))) { if (cast.has(id) || rec.things[id] || rec.places.some((p) => p.id === id || p.has.includes(id))) continue; const b = rec.beats.filter((q) => !q.deeds.length && q.world?.some((w) => w.word === id)).at(-1)!, i = rec.beats.indexOf(b), later = rec.beats.slice(i).flatMap((q) => q.deeds).filter((d) => new RegExp(`\\b${id.replace(/-/g, " ")}\\b`).test(d.how ?? "")), who = later[0]?.who ?? ""; if (!cast.has(who) || new RegExp(`\\b${id}\\b`, "i").test(rec.sentences[b.s - 1]?.text ?? "") && b.s === 1) continue;

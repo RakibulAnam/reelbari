@@ -13,6 +13,7 @@
  */
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { beastOf } from "../src/lib/studio/beasts";
 import { CreatureDraw, HerdDraw, SPECIES, SwarmDraw, creatureFor, creatureSocket, herdAt, matchCreature, mouthAt, placeBy, poseCreature, swarmAt, type CreatureFrame } from "../src/remotion/creature";
 
 let failed = 0;
@@ -143,6 +144,9 @@ const ducks = herdAt({ species: "duck", count: 5, seed: 2, young: true, path: [{
 ok(ducks.slice(1).every((d) => d.plan.look.rig === "bw" && ducks[0].plan.look.rig === "bw" && d.plan.look.bodyR < ducks[0].plan.look.bodyR) && ducks.every((d) => Math.abs(d.y - 400) < 1), "ducklings follow their mother in a line");
 ok(herdAt({ ...herd, path: [{ x: 1080, y: 500 }, { x: 0, y: 500 }] }, 60)[0].face === -1, "a herd walking left faces left");
 noThrow("swarms and herds draw to SVG", () => { for (const st of STYLES) { renderToStaticMarkup(React.createElement("svg", {}, React.createElement(SwarmDraw, { spec: { kind: "fireflies", seed: 1 }, frame: 30, style: st }), React.createElement(HerdDraw, { spec: herd, frame: 60, style: st }))); } });
+
+// who owns, rides, sells or walks an animal is a person; an animal somebody owns is an animal
+for (const [id, what, animal] of [["farmer","farmer, the cow's owner",false],["farmer","the cow's owner",false],["owner","owner of the cow",false],["karim","adult man, the goat's owner",false],["walker","dog walker",false],["rider","horse rider",false],["seller","bird seller",false],["vet","vet who heals the dog",false],["friend","the elephant's friend, a boy",false],["mahout","elephant's mahout",false],["cow","the farmer's cow",true],["dog","the shopkeeper's dog",true],["fox","fox in a shawl",true],["dino","baby dinosaur boy",true],["crow","a crow, the old woman's enemy",true],["cub","the lion's cub",true],["calf","the cow's calf",true],["kid","the goat's kid",true],["puppy","the dog's puppy",true]] as [string, string, boolean][]) ok(!!beastOf({ id, what }) === animal, `${what}: ${animal ? "an animal" : "a person"}`);
 
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nall creature checks passed");
 process.exit(failed ? 1 : 0);

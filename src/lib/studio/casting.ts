@@ -17,7 +17,7 @@ import { castLooks, oldFields, toLook2, withColour, type LookRecord } from "../.
 import type { Wear } from "../../remotion/character/look/types";
 import { hash32 } from "../../remotion/stage/seed";
 import { withBody } from "../../remotion/recipe/build/who";
-import { crowned, massRecipe } from "../../remotion/recipe/species";
+import { crowned, isBeastPerson, massRecipe } from "../../remotion/recipe/species";
 import { figureFromLook } from "../../remotion/character/wire";
 import { packLooks } from "../../remotion/packs/costume";
 import { installPackLooks } from "../../remotion/packs/lookinstall";
@@ -63,6 +63,7 @@ export function creaturesOutOfTheCast(t: SceneTimeline): SceneTimeline {
     const role = t.production?.cast?.find((x) => x.id === c.id)?.role ?? "";
     // what they ARE is the role's head: "a village girl | herding a cow" is a girl, not a cow
     const head = headPhrase(role);
+    /* (the kind of animal wins over boy, uncle, old) */ if (isBeastPerson(head) && !have.has(c.id)) return true;
     if (PERSON_WORDS.test(`${c.id} ${c.name} ${head}`) && !NOT_A_PERSON.test(`${c.id} ${c.name} ${head}`)) return false;
     return !have.has(c.id) && ((h !== null && h > 65 && h < 330) || CREATURE.test(`${c.id} ${c.name} ${head}`) || !!beastOf({ id: c.id, what: head || c.id }));
   });
@@ -96,7 +97,7 @@ export function peopleOutOfTheThings(t: SceneTimeline): SceneTimeline {
       // what it IS is said at the head ("Mina: a little girl | who leads the cow away", "a bold girl | with a torch"):
       // an animal or a torch mentioned after it does not make a person a cow or a glowing spirit
       const head = `${x.id.replace(/[-_]/g, " ")} ${headPhrase(what)}`;
-      const plainPerson = PERSON_WORDS.test(head) && !NOT_A_PERSON.test(head);
+      if (isBeastPerson(headPhrase(what))) return false; const plainPerson = PERSON_WORDS.test(head) && !NOT_A_PERSON.test(head);
       return !have.has(x.id) && ((!x.glow && !(x.seeThrough > 0.2)) || plainPerson) && PERSON_WORDS.test(words) && !NOT_A_PERSON.test(head) && personFirst && !OBJECT_WORDS.test(x.id.replace(/[-_]/g, " ")) && !/\w['’]s\b/.test(what);
     });
     if (!moved.length) return t;

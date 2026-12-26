@@ -7,7 +7,7 @@ import { dimsOf } from "../character/body/proportions";
 import { FLOOR, topOf, type Placed } from "./catalog";
 import { footOf, pieceDepth, standDepth } from "./lensframe";
 import type { ActorNow, Play } from "./play";
-import { POSES } from "./rig";
+import { POSES } from "./rig"; import { partPoint } from "./steps";
 import { fromMetres, METRE, onPage, roomAt, toStage } from "./room";
 import { bodyOf, unitPx } from "./styles/figure/late";
 import { MODELLED, recipeFor, spotsOf } from "./styles/figure/where";
@@ -128,7 +128,7 @@ export function settled(w: WorldBlock, men: readonly Man[], now0: WorldFull, dur
     }
     if (on?.kind === "rope") return { ...s, path: [{ t: 0, at: [clamp(m.x, Math.min(on.from?.[0] ?? -5, on.to?.[0] ?? 5) + 0.4, Math.max(on.from?.[0] ?? -5, on.to?.[0] ?? 5) - 0.4), 0, 0] }] };
     const crawls = s.move === "crawl", rest = s.by === "belly" || s.by === "back" ? 0.16 * ks : s.by === "knees" || (s.by === "hands+feet" && !climbs) ? 0.46 * ks : s.by === "head" ? 0.95 * ks : 0;
-    if (s.by === "person") { const by = men.find((q) => q.who === s.on), back = by ? by.x - by.face * 0.26 : m.x; delete s.on; return { ...one(1.02 * ks, back), turn: { ...s.turn, yaw: 90 * (by?.face ?? m.face) } }; }
+    if (s.by === "person") { const by = men.find((q) => q.who === s.on) ?? m; delete s.on; return { ...one(1.02 * ks, by === m ? m.x : by.x - by.face * 0.26), turn: { ...s.turn, yaw: 90 * by.face } }; }
     if (crawls && s.by !== "head") {
       // he ends where he gets up, begins where he went down, and stops before whoever is in the way; arms and legs go as fast as he does
       const secs = Math.max(0.1, dur * (till - s.t)), far = m.walks ? 0 : clamp(0.4 * secs, 0, 2.2), a = next && kindOf(next) === "feet" ? -far : prev && kindOf(prev) === "feet" ? 0 : -far / 2, x0 = fit(m.x + a * m.face), x1 = fit(m.x + (a + far) * m.face), v = m.walks ? 0.4 : Math.abs(x1 - x0) / secs;
@@ -296,6 +296,12 @@ export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, cloc
     const legs = (q: ActorNow) => (q.fig ? dimsOf(q.fig).legK : 1), r = actors[i], d0 = standDepth(pl, r), d1 = standDepth(pl, c) - 0.15, grow = c.scale / (c0.scale || 1), scale = (r.scale * d1) / d0, low = r.pose.hip, at0 = [r.x, r.y - low * r.scale], hip = [c.x + (at0[0] - c0.x) * grow, c.y + (at0[1] - (c0.y - c0.pose.hip * legs(c0) * c0.scale)) * grow];
     const was = (w.supports ?? []).filter((q) => q.who === b.on && q.path?.length && q.t <= b.t).at(-1)?.path!.at(-1)!.at, u = was ? clamp((sec - b.t * dur) / 0.5, 0, 1) : 1, from = was ? toStage(fromMetres(was)) : undefined;
     actors[i] = { ...r, x: from ? from.x + (hip[0] - from.x) * u : hip[0], y: (from ? from.y + (hip[1] - from.y) * u : hip[1]) + low * scale, scale, stood: d1 } as ActorNow;
+  }
+  // an animal up on somebody sits on that part of them and goes where they go
+  for (const [i, a] of actors.entries()) {
+    const s = w.supports?.filter((q) => q.who === a.who && q.t * dur <= sec + 1e-9).at(-1), [on, part] = a.thingPx && s?.by === "person" ? s.on!.split(".") : [], c0 = actors.find((q) => q.who === on) as Carries | undefined; if (!c0) continue;
+    /* (who climbs is placed by the hips) */ const c = c0.carried?.free ? { ...c0, y: c0.y + c0.pose.hip * (c0.fig ? dimsOf(c0.fig).legK : 1) * c0.scale } : c0;
+    const p = partPoint(c, part), d = standDepth(pl, c) - 0.1, k = standDepth(pl, a) / d, m = roomAt(p.x, p.y, d); actors[i] = { ...a, ...p, scale: a.scale * k, thingPx: a.thingPx! * k, face: c.face, layer: c.layer, spot: c.spot, clip: undefined, lift: { dx: 0, dy: c.y - p.y, rot: 0 }, carried: { at: [m[0] / METRE, m[1] / METRE, (30 - d) / METRE], s } } as unknown as ActorNow;
   }
   const sp = pl.speaker; return { ...pl, actors, world, ...(off[0] || off[1] ? { off } : {}), speaker: sp ? actors.find((a) => a.who === sp.who) ?? sp : sp } as Worldly;
 }

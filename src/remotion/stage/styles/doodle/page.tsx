@@ -25,7 +25,7 @@ function standAt(sf: ShotFrame, lay: Pic["lay"], lead?: string): Spot[] | null {
   const max = Math.max(...l.map((q) => q.tall));
   if (lay === "bigsmall") { const big = l.find((q) => q.a.who === lead) ?? l[0], rest = l.filter((q) => q !== big), left = big.a.x <= rest[0].a.x; return [{ who: big.a.who, x: left ? 400 : 690, y: 1742, k: 1180 / big.tall }, ...rest.map((q, i) => ({ who: q.a.who, x: left ? 880 - i * 150 : 230 + i * 150, y: 1742, k: 330 / max }))]; }
   if (lay === "map") { const at: Pt[] = [[250, 1470], [800, 1230], [300, 900], [810, 660], [560, 1560]], k = 330 / max; return l.map((q, i) => ({ who: q.a.who, x: at[i][0], y: at[i][1], k })); }
-  const k = 560 / max, w = Math.min(340, 840 / l.length); return l.map((q, i) => ({ who: q.a.who, x: 560 + (i - (l.length - 1) / 2) * w, y: 1432, k }));
+  const k = 760 / max, w = Math.min(430, 860 / l.length); return l.map((q, i) => ({ who: q.a.who, x: 560 + (i - (l.length - 1) / 2) * w, y: 1432, k }));
 }
 /** a moment that is over: small, in a loop of pen */
 type Old = { f: number; x: number; y: number; r: number; key: string; /** on a yellow note, stuck to the page */ note?: boolean };

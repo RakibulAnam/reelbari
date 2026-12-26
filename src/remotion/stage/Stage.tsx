@@ -213,7 +213,7 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
     const pose = copy?.pose ?? (a.ride && boundW < 0.5 ? fitRide(lively.pose, a.ride, D!) : lively.pose);
     const th = a.thingPx ? things.get(a.who) : undefined;
     const sc = a.scale * (p3?.scaleK ?? 1);
-    const blink = a.mood === "sleepy" && a.pose.lean < -45 ? true : p3?.blink === false || /* (terror and shock hold the eyes wide: nobody blinks in them) */ /^(?:afraid|shock)$/.test(a.feel?.as ?? "") ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
+    const blink = a.emote === "sleep" || a.mood === "sleepy" && a.pose.lean < -45 ? true : p3?.blink === false || /* (terror and shock hold the eyes wide: nobody blinks in them) */ /^(?:afraid|shock)$/.test(a.feel?.as ?? "") ? false : al ? al.blink : (g + a.who.length * 31) % 96 < 4;
     // Phase 6: a kit creature (thing.creature) is drawn by the creature rigs in this art style: it walks, flies or
     // swims as its species does and its mouth follows the line; a plain designed thing keeps its parts
     const cPlan = th?.creature ? creaturesOf()?.creaturePlanOfThing(th, timeline.template, crCtx) ?? null : null;
@@ -536,8 +536,8 @@ export const StageScene: React.FC<Omit<TemplateSceneProps, "totalFrames"> & { to
   const trLook = style.place?.roadItem ? { ...travelLookFor(timeline.template), item: style.place.roadItem } : travelLookFor(timeline.template);
   // a style that draws a dark room itself: behind the people, lit by the bulb that hangs there (unless it is switched off)
   const ownRoom = room && dark && !tr ? style.nightRoom : undefined, bulb = ownRoom && !(pl.blackout > 0.02) ? p2.place?.layers.flatMap((l) => l.items).find((q) => /^(?:bulb_|tube_light|hanging_lamp|pendant)/.test(q.part)) : undefined;
-  const placeBack = p2.place && !tr ? <PlaceLayer weather={style.bare ? shot.weather : undefined} plan={p2.place} frame={g} part="back" style={timeline.template} pan={pan} hour={pl.timeOfDay} weatherK={shot.weather ? pl.weatherIntensity : undefined} setT={setT} worldT={worldT} ownLight={false} uid={`${uid}pl`} /> : null;
-  const placeFront = p2.place && !tr ? <PlaceLayer weather={style.bare ? shot.weather : undefined} plan={p2.place} frame={g} part="front" style={timeline.template} pan={pan} hour={pl.timeOfDay} weatherK={shot.weather ? pl.weatherIntensity : undefined} ownLight={false} uid={`${uid}pf`} /> : null;
+  const placeBack = p2.place && !tr ? <PlaceLayer weather={style.bare ? shot.weather : undefined} plan={p2.place} frame={g} part="back" style={timeline.template} pan={pan} hour={pl.timeOfDay} weatherK={shot.weather ? pl.weatherIntensity : undefined} setT={setT} worldT={worldT} ownLight={false} uid={`${uid}pl`} unlit={pl.blackout} /> : null;
+  const placeFront = p2.place && !tr ? <PlaceLayer weather={style.bare ? shot.weather : undefined} plan={p2.place} frame={g} part="front" style={timeline.template} pan={pan} hour={pl.timeOfDay} weatherK={shot.weather ? pl.weatherIntensity : undefined} ownLight={false} uid={`${uid}pf`} unlit={pl.blackout} /> : null;
   const rainy = /rain|storm/.test(shot.weather ?? "");
   const open = p2.regions.find((r) => !r.container) ?? p2.regions[0];
   const water = p2.regions.length ? inHand(<>

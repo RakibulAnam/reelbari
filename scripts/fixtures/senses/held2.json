@@ -1,0 +1,441 @@
+[
+{
+"id": "old-rabbit",
+"lang": "en",
+"what": "kitchen of a small burrow",
+"text": "The old rabbit grandmother stirred the soup.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "old rabbit grandmother",
+"inside": true,
+"who": "^creature"
+},
+{
+"id": "tiger-boy",
+"lang": "bn",
+"what": "forest path",
+"text": "বাঘের ছানা ছেলেটি একা একা হাঁটছিল।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "young tiger boy",
+"inside": false,
+"who": "^creature"
+},
+{
+"id": "penguin-girl",
+"lang": "en",
+"what": "ice shore",
+"text": "A little penguin girl slid down the ice.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "little penguin girl",
+"inside": false,
+"who": "^creature"
+},
+{
+"id": "dino-man",
+"lang": "en",
+"what": "city street",
+"text": "An old dinosaur man crossed the road with a stick.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "old dinosaur man",
+"inside": false,
+"who": "^creature"
+},
+{
+"id": "tortoise-dadu",
+"lang": "bn",
+"what": "village pond bank",
+"text": "বুড়ো কচ্ছপ দাদু রোদ পোহাচ্ছিলেন।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "old tortoise grandfather",
+"inside": false,
+"who": "^creature"
+},
+{
+"id": "mammoth-child",
+"lang": "en",
+"what": "snowy plain",
+"text": "A mammoth child followed its mother.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "young mammoth child",
+"inside": false,
+"who": "^creature"
+},
+{
+"id": "tiger-keeper",
+"lang": "en",
+"what": "zoo yard",
+"text": "The tiger keeper locked the gate.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "tiger keeper, a man in green",
+"inside": false,
+"who": "^person"
+},
+{
+"id": "girl-with-cat",
+"lang": "bn",
+"what": "village yard",
+"text": "মেয়েটি বিড়াল কোলে নিয়ে বসে ছিল।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "girl with a cat in her arms",
+"inside": false,
+"who": "^person"
+},
+{
+"id": "dino-costume",
+"lang": "en",
+"what": "school hall",
+"text": "The boy in the dinosaur costume roared.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "boy in a dinosaur costume",
+"inside": true,
+"who": "^person"
+},
+{
+"id": "sunk-temple",
+"lang": "en",
+"what": "sunken temple, main hall",
+"text": "She swam into the hall of the sunken temple.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "diver",
+"inside": true,
+"want": "under_?water|sea_?bed|coral|reef|wreck"
+},
+{
+"id": "sunk-train",
+"lang": "bn",
+"what": "railway carriage under water",
+"text": "পানির নিচে একটা রেলের কামরা পড়ে আছে।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "diver",
+"inside": true,
+"want": "under_?water|sea_?bed|coral|reef|wreck"
+},
+{
+"id": "sea-market",
+"lang": "en",
+"what": "market under the sea",
+"text": "The mermaid sells pearls at the market under the sea.",
+"no": "river|street",
+"has": [],
+"things": [],
+"cast": "mermaid",
+"inside": false,
+"want": "under_?water|sea_?bed|coral|reef|wreck"
+},
+{
+"id": "deep-library",
+"lang": "en",
+"what": "library deep under the ground",
+"text": "The librarian lit a lamp in the library under the ground.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "librarian",
+"inside": true,
+"want": "cave|tunnel|rock_?ceil|under_?ground|stalac|cavern"
+},
+{
+"id": "deep-bazaar",
+"lang": "bn",
+"what": "underground bazaar lit by lanterns",
+"text": "মাটির নিচের বাজারে লণ্ঠন জ্বলছে।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "lantern seller",
+"inside": false,
+"want": "cave|tunnel|rock_?ceil|under_?ground|stalac|cavern"
+},
+{
+"id": "in-whale",
+"lang": "en",
+"what": "inside a whale's belly",
+"text": "The sailor lit a match inside the whale.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "sailor",
+"inside": true,
+"want": "belly|ribs|flesh"
+},
+{
+"id": "in-tree",
+"lang": "bn",
+"what": "inside a hollow tree",
+"text": "গাছের কোটরের ভেতরে পেঁচা ঘুমাচ্ছিল।",
+"no": "forest|meadow",
+"has": [],
+"things": [],
+"cast": "owl",
+"inside": true,
+"want": "hollow|trunk|bark|wood"
+},
+{
+"id": "bus-passes",
+"lang": "en",
+"what": "city road",
+"text": "The bus drove past the mosque, past the market and past the river.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "driver",
+"inside": false,
+"seen": [
+"mosque|minaret|dome",
+"market|stall",
+"river|water"
+]
+},
+{
+"id": "walk-passes",
+"lang": "bn",
+"what": "village path",
+"text": "সে স্কুল পেরিয়ে, মন্দির পেরিয়ে, পুকুরের পাড়ে এসে থামল।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "village boy",
+"inside": false,
+"seen": [
+"school",
+"temple|shrine",
+"pond|water"
+]
+},
+{
+"id": "kite-passes",
+"lang": "en",
+"what": "town",
+"text": "The kite floated over the hospital, over the factory and landed at the station.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "girl",
+"inside": false,
+"seen": [
+"hospital|clinic",
+"factory|chimney",
+"station|platform|rail"
+]
+},
+{
+"id": "under-rail-bridge",
+"lang": "en",
+"what": "under a railway bridge",
+"text": "He slept under the railway bridge.",
+"no": "roof",
+"has": [],
+"things": [],
+"cast": "man",
+"inside": false,
+"want": "bridge|arch|viaduct"
+},
+{
+"id": "under-flyover",
+"lang": "bn",
+"what": "under the flyover",
+"text": "ফ্লাইওভারের নিচে সে চা বিক্রি করে।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "tea seller",
+"inside": false,
+"want": "bridge|flyover|arch|pillar"
+},
+{
+"id": "behind-mosque",
+"lang": "bn",
+"what": "behind the village mosque",
+"text": "মসজিদের পেছনে ছেলেরা লুকিয়ে ছিল।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "boy",
+"inside": false,
+"want": "mosque|minaret|dome"
+},
+{
+"id": "behind-school",
+"lang": "en",
+"what": "yard behind the school",
+"text": "They buried the box behind the school.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "girl",
+"inside": false,
+"want": "school"
+},
+{
+"id": "paddy",
+"lang": "bn",
+"what": "paddy fields at noon",
+"text": "ধানক্ষেতে কৃষক কাজ করছে।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "farmer",
+"inside": false,
+"want": "paddy|rice|crop|field_rows"
+},
+{
+"id": "ice-van",
+"lang": "en",
+"what": "city street",
+"text": "The ice cream van would not stop singing.",
+"no": "van.*(?:bus|coach)|cone",
+"has": [],
+"things": [
+"ice-cream-van"
+],
+"cast": "",
+"inside": false,
+"thing": "ice-cream-van",
+"drawn": "van"
+},
+{
+"id": "police-van",
+"lang": "bn",
+"what": "city street",
+"text": "পুলিশের ভ্যান এসে থামল।",
+"no": "van.*(?:bus|coach)",
+"has": [],
+"things": [
+"police-van"
+],
+"cast": "police officer",
+"inside": false,
+"thing": "police-van",
+"drawn": "van"
+},
+{
+"id": "coconut",
+"lang": "bn",
+"what": "village yard with a coconut tree",
+"text": "নারকেল গাছে উঠল ছেলেটা।",
+"no": "",
+"has": [
+"coconut-tree"
+],
+"things": [],
+"cast": "boy",
+"inside": false,
+"want": "palm|coconut"
+},
+{
+"id": "tal",
+"lang": "bn",
+"what": "field with a tree",
+"text": "তালগাছের মাথায় বাবুই পাখির বাসা।",
+"no": "",
+"has": [
+"tree"
+],
+"things": [],
+"cast": "weaver bird",
+"inside": false,
+"want": "palm|palmyra"
+},
+{
+"id": "banana",
+"lang": "en",
+"what": "yard with a banana tree",
+"text": "The goat ate the leaves of the banana tree.",
+"no": "",
+"has": [
+"banana-tree"
+],
+"things": [],
+"cast": "goat",
+"inside": false,
+"want": "banana"
+},
+{
+"id": "alone-bed",
+"lang": "en",
+"what": "grandmother's bedroom",
+"text": "Grandmother woke and heard a noise.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "grandmother",
+"inside": true,
+"crowd": true,
+"folk": 0
+},
+{
+"id": "alone-bath",
+"lang": "bn",
+"what": "bathroom",
+"text": "লোকটা গোসল করতে গিয়ে দেখল পানি নেই।",
+"no": "",
+"has": [],
+"things": [],
+"cast": "man",
+"inside": true,
+"crowd": true,
+"folk": 0
+},
+{
+"id": "guests",
+"lang": "en",
+"what": "living room",
+"text": "Forty guests watched her cut the cake in the living room.",
+"no": "",
+"has": [],
+"things": [],
+"cast": "girl",
+"inside": true,
+"crowd": true,
+"folk": 1
+},
+{
+"id": "lantern-out",
+"lang": "bn",
+"what": "village hut room",
+"text": "হঠাৎ হারিকেনটা নিভে গেল।",
+"no": "",
+"has": [
+"lantern"
+],
+"things": [],
+"cast": "old woman",
+"inside": true,
+"out": true
+},
+{
+"id": "tower-out",
+"lang": "en",
+"what": "lighthouse lamp room",
+"text": "At midnight the lamp of the lighthouse went out.",
+"no": "",
+"has": [
+"lamp"
+],
+"things": [],
+"cast": "keeper",
+"inside": true,
+"out": true
+}
+]

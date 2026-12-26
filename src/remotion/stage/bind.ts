@@ -228,7 +228,8 @@ export function applyBinds<T extends BindBody>(actors: readonly T[], now: LinkNo
     const w = clamp(b.w);
     const pose = w >= 0.999 ? b.pose : blendPose(a.pose, b.pose, w);
     const out: T = { ...a, x: mix(a.x, b.x, w), y: w >= 0.5 ? b.y : a.y, face: w >= 0.5 ? b.face : a.face, pose };
-    if (b.on && b.layer && w >= 0.5) { out.layer = b.layer; (out as { clip?: unknown }).clip = undefined; }
+    // (as deep in the room as whoever carries them, also when that one runs out of the picture)
+    if (b.on && b.layer && w >= 0.5) { const { spot, from, moveT } = (actors.find((q) => q.who === b.on) ?? a) as unknown as Record<string, unknown>; Object.assign(out, { layer: b.layer, clip: undefined, spot, from, moveT }); }
     return out;
   });
 }
@@ -251,7 +252,7 @@ export type CarriedPose = (typeof CARRIED_POSES)[number];
 const STAND_HIP = DIM.thigh + DIM.shin + DIM.foot;
 
 /** the carried body's pose in each carry (before arms are tied to the carrier), and the pose its arms default to */
-const RIDER: Record<CarryKind, { pose: Pose; mood: CarriedPose; z: 1 | -1; flip: boolean }> = {
+/* (cradle_carry is carry) */ const RIDER: Partial<Record<CarryKind, { pose: Pose; mood: CarriedPose; z: 1 | -1; flip: boolean }>> = {
   // on the shoulders: thighs over the collarbones, shins down the chest, drawn behind the carrier's head and arms
   shoulder_ride: { pose: { lean: -4, head: -6, armN: [158, 176], armF: [150, 170], legN: [80, 6], legF: [72, 0], hip: 0 }, mood: "cheer", z: -1, flip: false },
   // on the back: leaning onto it, knees round the waist, arms over the shoulders
@@ -260,7 +261,6 @@ const RIDER: Record<CarryKind, { pose: Pose; mood: CarriedPose; z: 1 | -1; flip:
   hug_lift: { pose: { lean: -6, head: -4, armN: [120, 150], armF: [116, 146], legN: [10, -8], legF: [-6, -16], hip: 0 }, mood: "cheer", z: 1, flip: true },
   lift: { pose: { lean: -10, head: -8, armN: [120, 150], armF: [130, 160], legN: [18, -10], legF: [-10, -24], hip: 0 }, mood: "struggle", z: 1, flip: true },
   // across the arms: lying back, knees over one arm, head on the other side
-  cradle_carry: { pose: { lean: -74, head: 22, armN: [60, 120], armF: [-30, -10], legN: [64, 8], legF: [58, 4], hip: 0 }, mood: "limp", z: 1, flip: false },
   carry: { pose: { lean: -74, head: 22, armN: [60, 120], armF: [-30, -10], legN: [64, 8], legF: [58, 4], hip: 0 }, mood: "limp", z: 1, flip: false },
   // over one shoulder: folded at the hip, head and arms down the carrier's back, legs down the front
   fireman_carry: { pose: { lean: 104, head: 16, armN: [2, 6], armF: [-6, 0], legN: [-70, -62], legF: [-62, -56], hip: 0 }, mood: "limp", z: 1, flip: true },
@@ -270,9 +270,9 @@ const RIDER: Record<CarryKind, { pose: Pose; mood: CarriedPose; z: 1 | -1; flip:
   lap: { pose: { lean: 8, head: -4, armN: [24, 70], armF: [18, 64], legN: [86, 4], legF: [80, 8], hip: 0 }, mood: "limp", z: 1, flip: false },
 };
 /** the carrier's upper body in each carry (its legs keep walking or standing) */
-const CARRIER: Record<CarryKind, { lean: number; head: number; dip: number }> = {
+const CARRIER: Partial<Record<CarryKind, { lean: number; head: number; dip: number }>> = {
   shoulder_ride: { lean: -2, head: -10, dip: 6 }, piggyback: { lean: 18, head: -12, dip: 12 }, hug_lift: { lean: -10, head: 4, dip: 6 },
-  lift: { lean: -14, head: -4, dip: 10 }, cradle_carry: { lean: -6, head: 8, dip: 8 }, carry: { lean: -6, head: 8, dip: 8 },
+  lift: { lean: -14, head: -4, dip: 10 }, carry: { lean: -6, head: 8, dip: 8 },
   fireman_carry: { lean: 12, head: -6, dip: 14 }, drag: { lean: 50, head: -24, dip: 46 }, lap: { lean: -10, head: 8, dip: 0 },
 };
 
@@ -310,7 +310,7 @@ export function carryFrame(c: CarryIn): Record<string, BoundBody> {
   const out: Record<string, BoundBody> = {};
   const carriers = c.carriers.filter((b) => b && b.who !== c.rider.who);
   if (!carriers.length) return out;
-  const R = RIDER[c.kind] ?? RIDER.carry, K = CARRIER[c.kind] ?? CARRIER.carry;
+  const R = RIDER[c.kind] ?? RIDER.carry!, K = CARRIER[c.kind] ?? CARRIER.carry!;
   const up = clamp(c.up), grip = clamp(c.grip), lead = carriers[0];
   const ph = rand(c.seed ?? 0, `carry:${c.rider.who}`) * Math.PI * 2;
   const strain = clamp(fin(c.strain, 0));
@@ -344,7 +344,7 @@ export function carryFrame(c: CarryIn): Record<string, BoundBody> {
       break;
     }
     case "hug_lift": case "lift": hipUp = loc(L, torsoPt(L.pose, 10, 64)); break;
-    case "cradle_carry": case "carry": hipUp = loc(L, { x: jl.shN.x + 40, y: jl.shN.y + 104 }); break;
+    case "cradle_carry": case "carry": hipUp = loc(L, { x: jl.shN.x + 120, y: jl.shN.y + 104 }); break;
     case "fireman_carry": hipUp = loc(L, { x: jl.shN.x + 2, y: jl.shN.y - 26 }); break;
     case "drag": hipUp = loc(L, { x: 118, y: -26 }); break;
     case "lap": hipUp = loc(L, socketLocal(L.pose, "lap")); break;
@@ -381,7 +381,7 @@ export function carryFrame(c: CarryIn): Record<string, BoundBody> {
   const grips = (i: number): [V2, V2] => {
     const kneeN = rw(lerp2(rj.knN, rj.ftN, 0.35)), kneeF = rw(lerp2(rj.knF, rj.ftF, 0.35));
     switch (c.kind) {
-      case "shoulder_ride": return carriers.length > 1 ? (i === 0 ? [kneeN, kneeN] : [kneeF, kneeF]) : [kneeN, kneeF];
+      case "shoulder_ride": return carriers.length > 1 ? (i === 0 ? [rw(rj.ftN), rw(rj.ftN)] : [rw(rj.ftF), rw(rj.ftF)]) : [kneeN, kneeF];
       case "piggyback": return [rw(lerp2(rj.hpN, rj.knN, 0.8)), rw(lerp2(rj.hpF, rj.knF, 0.8))];
       case "hug_lift": case "lift": return [rw(torsoPt(rider.pose, 40, -30, RL)), rw(torsoPt(rider.pose, 70, -36, RL))];
       case "cradle_carry": case "carry": return [rw(lerp2(rj.hpN, rj.knN, 0.85)), rw(torsoPt(rider.pose, 100, -20, RL))];

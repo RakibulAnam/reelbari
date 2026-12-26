@@ -39,7 +39,7 @@ export const profile: DirectorProfile = {
     { id: "tipped-town", for: ["hook", "place", "ride"], view: { yaw: 0, pitch: 75, fov: 20, share: 0.12 }, max: 1, needs: ["outdoor"] },
     { id: "drawn-bigger", for: ["thing", "contact"], view: { yaw: 62, pitch: 0, fov: 20, share: 0.3 }, max: 2, needs: ["thing"] },
     { id: "not-to-scale", for: ["scale", "turn"], view: { yaw: 62, pitch: 0, fov: 20, share: 0.1 }, max: 1 },
-    { id: "whole-page", for: ["close-out"], view: { yaw: 0, pitch: 0, fov: 20, share: 0.1, move: { kind: "pull", amount: 0.6 } }, max: 1 },
+    { id: "whole-page", for: ["close-out"], view: { yaw: 0, pitch: 0, fov: 20, share: 0.2, move: { kind: "pull", amount: 0.6 } }, max: 1 },
     { id: "last-word", for: ["close-out"], view: { yaw: 62, pitch: 0, fov: 20, share: 0.2 }, max: 1 },
     { id: "pen-taken", for: ["close-out"], view: { yaw: 0, pitch: 0, fov: 20, share: 0.4 }, max: 1 },
   ],

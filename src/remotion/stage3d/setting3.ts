@@ -10,7 +10,7 @@ import { BUILT, FAR, FLOATING, fin, type Mold, type Builder, ON_WALL, OPENINGS, 
 import { HOME } from "./home3";
 import { REGION_GROUND } from "./rides3";
 import { HOLES } from "./pieces3";
-import { GOES_ON, landOf, type Land, SET, SET_FAR, SET_HUNG, wallRow } from "./set3";
+import { GOES_ON, landOf, type Land, SET, SET_FAR, SET_HUNG, setLampsOut, wallRow } from "./set3";
 import { at, depthAt, stand, WALL } from "./space3";
 import { grounded, laid, type Paving } from "./surface3";
 import { TOWN, TOWN_FAR } from "./town3";
@@ -58,6 +58,7 @@ const landIn = (o: Opts): Land | null => { const l = !o.ride ? landOf(o.plan) : 
 /** a cabin of metal, a cave, a vault: its walls and floor are of what it is made of, whatever colours the reel's rooms have */
 export const RAW = /^bare_/, inOwn = (o: Opts): Opts => (o.plan && RAW.test(o.plan.recipe) && !o.plan.outdoor ? { ...o, set: { ...o.set, wall: o.plan.pal.wall, floor: o.plan.pal.floor } } : o);
 export function setting3(o0: Opts): Setting {
+  setLampsOut(!!o0.out && !o0.lamp);
   const o = inOwn(o0);
   const { set, plan } = o, indoor = o.ride ? false : plan ? !plan.outdoor : set.place === "room", L: PlaceLight | null = plan ? placeLight(o.weather ? { mods: { ...plan.mods, weather: o.weather as typeof plan.mods.weather } } : plan, o.hour ?? plan.mods.hour, o.weatherK) : null;
   const evening = set.light === "evening" ? 1 : 0, h = o.hour ?? plan?.mods.hour ?? 12, low = L ? Math.max(0, 1 - Math.abs(h - 17.9) / 2.2, 1 - Math.abs(h - 6.3) / 1.4) : evening, dark = indoor ? Math.max(o.dark, set.light === "lit" || (L?.lit ?? false) ? 0.7 : 0) : L ? Math.max(L.dark, o.dark * 0.8) : o.dark;

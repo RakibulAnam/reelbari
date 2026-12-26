@@ -18,7 +18,7 @@ import { soundOf } from "./sound";
 import { layFor } from "./lays"; import { lonely } from "../lonely";
 import { carriedOnes, danceOn, holdX, isUp } from "./supports";
 import { apart, BACK, half, HIGH, isMob, metres, middle, pieceAt, px, ROW, TOP, seatsOf, teamOf } from "./spots";
-import { looksUnder } from "../rules"; import { HALTS, byTheEar, lying, strokes, vehicles } from "./vehicles";
+import { looksUnder } from "../rules"; import { HALTS, byTheEar, lying, strokes, vehicles, outToPush } from "./vehicles";
 import { isBoat, worldOf, type Terrain } from "./world";
 
 /** where a body is */
@@ -120,7 +120,7 @@ export class Scene {
     vehicles(this, deeds); contestOf(this, deeds);
     for (const { s, e, d } of line) { if (e) this.move(e.who, e.is, Math.max(0.05, s), on(), e.deed); else if (d) { const w = this.C.word(d.at); this.cues.push({ t: this.T(s), ...(w ?? {}), s: d.at.s, deed: d.n }); const low = this.low || !!this.o.lowDeeds?.has(d.n); this.rungs[d.n] = low ? "d" : "c"; if (!low || /* (an animal that is here for this deed alone does it, or is not seen at all) */ this.who(d.who).every((w) => this.alive(w) && this.mem.men.get(w)?.is.pose === "gone")) for (const who of this.who(d.who)) try { this.act(who, d, s); } catch (e) { /* (a broken row costs its own deed: what is true after it is staged all the same) */ this.rungs[d.n] = "d"; this.notes.push(`${who} ${d.do}: ${e instanceof Error ? e.message : e}`); } else if (d.do === "laugh" || d.do === "cry") for (const who of this.who(d.who)) this.key(who, s, { pose: this.pose(who, d.do) }); } }
     for (const who of Object.keys(this.keys)) for (const f of feelsOf(told, groupOf(who, rec))) { const s = this.at(f.a); if (s > 0.02 && s < this.sec) this.key(who, s, moodKey(f.v)); }
-    this.things(); blownOff(this); beastEnd(this); strokes(this); carriedOnes(this); handsEnd(this, say); byTheEar(this); lonely(this); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
+    this.things(); blownOff(this); beastEnd(this); strokes(this); outToPush(this); carriedOnes(this); handsEnd(this, say); byTheEar(this); lonely(this); const shot = this.shot(say), full = { ...shot, ...soundOf(this, shot) }; const end = { ...full, ...contestEnd(this, full) } as Shot;
     // (the field brings its own goal: the one the story names does not lie about on the floor as well)
     const goals = new Set((end.world?.arena?.uprights ?? []).map((u) => u.what as string)); return goals.size && end.lays?.length ? { ...end, lays: end.lays.filter((l) => !l.thing.split(/[-_ ]/).some((w) => goals.has(w))) } : end;
   }
@@ -134,7 +134,7 @@ export class Scene {
       case "hide": pose("hide", sec); return full();
       case "shout": if (m.loc.kind !== "hang" && to) this.turn(who, to, s); return full();
       case "look": { const x = this.x(d.to); if (x !== undefined) { this.step(who, s, 1.2, { do: "look", target: to ?? pieceId(d.to!) }); } return full(); }
-      case "search": if (looksUnder(d.how) && d.to) { this.step(who, s + 0.2, Math.min(2, sec - s - 0.2), { do: "lean", amount: 1 }); this.step(who, s + 0.2, Math.min(2, sec - s - 0.2), { do: "look", target: d.to }); return full(); } else { const l: [number, number][] = [[m.face * 150, -60], [m.face * -130, -40], [m.face * 60, -150]]; l.forEach((p, k) => { const a = s + k * 0.85; if (a < sec - 0.4) this.step(who, a, 0.7, { do: "reach", part: k % 2 ? "grasper2" : "grasper", path: [p] }); }); this.key(who, s, { look: [m.face, 1] }); if (s + 1 < sec) this.key(who, s + 1, { look: [-m.face, 1] }); return full(); }
+      case "search": if (looksUnder(d.how) && d.to) { this.step(who, s + 0.2, Math.min(2, sec - s - 0.2), { do: "lean", amount: this.x(d.to) === undefined ? 0.4 : 1 }); this.step(who, s + 0.2, Math.min(2, sec - s - 0.2), { do: "look", target: d.to }); return full(); } else { const l: [number, number][] = [[m.face * 150, -60], [m.face * -130, -40], [m.face * 60, -150]]; l.forEach((p, k) => { const a = s + k * 0.85; if (a < sec - 0.4) this.step(who, a, 0.7, { do: "reach", part: k % 2 ? "grasper2" : "grasper", path: [p] }); }); this.key(who, s, { look: [m.face, 1] }); if (s + 1 < sec) this.key(who, s + 1, { look: [-m.face, 1] }); return full(); }
       case "turn": { if (!d.to || this.x(d.to) === undefined) { const o = [...this.mem.men.values()].find((q) => q.who !== who && q.loc.kind !== "off"); if (o) this.turn(who, o.who, s); } return full(); }
       case "reach": case "catch": if (to) { this.step(who, pre, d.do === "catch" ? 1.4 : 1.2, { do: d.do === "catch" ? "grip" : "reach", part: "grasper", target: `${to}.hand` }); return full(); } if (thing) this.step(who, pre, 0.6, { do: "reach", part: "grasper", target: thing }); return;
       case "hold": case "carry": if (d.part === "head" && thing) { m.act = "holdUp"; this.key(who, s, { pose: this.pose(who) }); return full(); } return;

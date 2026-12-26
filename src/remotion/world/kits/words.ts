@@ -43,7 +43,9 @@ const ROWS: Row[] = [
   ["truck", "truck|lorry|pick-?up|ট্রাক|পিকআপ|লরি", { form: "coach", on: "road", by: "wheels", size: [6.4, 2.9, 2.2], seats: 2, top: 20, c: "#e8ab2c", c2: "#9a5c33", wheels: 6, gear: ["bed"], roof: true }],
   ["ambulance", "ambulance|অ্যাম্বুলেন্স|এম্বুলেন্স", { form: "coach", on: "road", by: "wheels", size: [5, 2.5, 2], seats: 2, top: 25, c: "#f3f0e8", c2: "#d8433a", wheels: 4, gear: ["beacon", "cross"], roof: true }],
   ["fire engine", "fire ?(?:engine|truck|brigade)|দমকল(?:ের গাড়ি)?|ফায়ার সার্ভিসের গাড়ি", { form: "coach", on: "road", by: "wheels", size: [7, 3, 2.3], seats: 2, top: 22, c: "#d8362c", c2: "#f4f0e4", wheels: 6, gear: ["beacon", "ladder"], roof: true }],
-  ["van", "micro ?bus|mini ?bus|van|মাইক্রোবাস|মিনিবাস|লেগুনা", { form: "coach", on: "road", by: "wheels", size: [4.8, 2.2, 1.9], seats: 4, top: 25, c: "#e9e4d8", c2: "#3e6fae", wheels: 4, roof: true }],
+  ["minibus", "micro ?bus|mini ?(?:bus|van)|camper ?van|caravan|মাইক্রোবাস|মিনিবাস|লেগুনা", { form: "coach", on: "road", by: "wheels", size: [4.8, 2.2, 1.9], seats: 4, top: 25, c: "#e9e4d8", c2: "#3e6fae", wheels: 4, roof: true }],
+  // (a van for goods: shut sides, windows only for who drives)
+  ["van", "(?:cargo|delivery|bread|milk|post|mail|police|bakery|ice ?cream|panel|removal|cream|parcel) ?van|van|ডেলিভারি ভ্যান|কাভার্ড ভ্যান|পুলিশ ভ্যান", { form: "coach", on: "road", by: "wheels", size: [4.6, 2.3, 1.9], seats: 2, top: 25, c: "#efe6d2", c2: "#c8553d", wheels: 4, gear: ["box"], roof: true }],
   ["cart", "(?:bullock|ox|horse|hand|push)[- ]?cart|cart|wagon|carriage|গরুর গাড়ি|ঘোড়ার গাড়ি|ঠেলাগাড়ি|ঠেলা|ভ্যানগাড়ি|ভ্যান", { form: "bench", on: "road", by: "wheels", size: [2.6, 1.3, 1.5], seats: 3, top: 2.5, c: "#a87443", c2: "#7d5530", wheels: 2 }],
   ["scooter", "scooter|moped|স্কুটার|স্কুটি", { form: "frame", on: "road", by: "wheels", size: [1.7, 1.1, 0.6], seats: 2, top: 14, c: "#58a5a0", c2: "#f3ead6", wheels: 2, gear: ["engine"] }],
   // the eleven carriers of the stage, the same way

@@ -1,6 +1,8 @@
 import { wornKindOf } from "../../remotion/stage/worn";
 import { ANIMAL, GROUND, VEHICLE } from "./repair";
-import { headsIn, inTwo, isDhol, isSurf, saysThing } from "./rules";
+import { headsIn, inTwo, isDhol, isSurf, saysThing } from "./rules"; import { sizeOf } from "./sizes";
+/** small and flat enough for a pocket */
+export const pocketed = (id: string): boolean => (sizeOf([id.replace(/-/g, " ")]) ?? 1) <= 0.3 && !/(?:^|-)(?:candle|lamp|lantern|diya|torch|cup|mug|glass|bowl|plate|pot|jar|kettle|teapot|cake|egg|ball|football|flowers?|knife|bread|loaf|hat|cap|helmet|shoes?|boots?)$/.test(id);
 import type { Deed, Rec } from "./types";
 
 /**
@@ -153,6 +155,6 @@ export function inHand(rec: Rec): void {
     return [...at].filter(([x, v]) => free(x) && (v === `in ${who} hand` || v === `in ${who} hands`)).map(([x]) => x); };
   rec.beats.forEach((b, i) => { for (const d of b.deeds) {
     if (d.made || !cast.has(d.who)) continue; const claps = (d.move?.by === "hands" && d.move.path === "join" || /^claps?\b/.test(how0(d))) && !d.with, gets = Object.entries(d.then ?? {}).filter(([x, v]) => (things[x] === "gone" || d.with === x && !inHands(d.who, d).includes(x)) && typeof v === "string" && new RegExp(`^in ${d.who} hands?$`).test(v)).map(([x]) => x); if (!claps && !gets.length) continue;
-    const moved = i > 0 && rec.beats[i - 1].place !== b.place; for (const x of inHands(d.who, d)) if (!gets.includes(x) && !(d.then && x in d.then) && x !== d.with) d.then = { ...d.then, [x]: moved ? "gone" : "on ground" };
+    const moved = i > 0 && rec.beats[i - 1].place !== b.place; for (const x of inHands(d.who, d)) if (!gets.includes(x) && !(d.then && x in d.then) && x !== d.with) d.then = { ...d.then, [x]: moved ? "gone" : /* (a coin, a letter that is wanted again is put away, not on the ground) */ pocketed(x) && rec.beats.slice(i).some((q) => q.deeds.some((y) => y !== d && !y.made && y.who === d.who && y.with === x)) ? `in ${d.who} pocket` : "on ground" };
   } });
 }

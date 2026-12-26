@@ -1,7 +1,7 @@
 import { stuffIn } from "../../remotion/prop/stuff";
 import { wornKindOf } from "../../remotion/stage/worn";
 import { saysThing } from "./rules";
-import { comesToLight } from "./sentences"; import { inHand } from "./held"; import { whatIsKept } from "./kept";
+import { comesToLight } from "./sentences"; import { inHand } from "./held"; import { whatIsKept } from "./kept"; import { oneOfEach, whereItIs } from "./inside";
 import { ANIMAL, GROUND } from "./repair";
 import type { Deed, Rec } from "./types";
 
@@ -44,14 +44,14 @@ const BRINGS = /\b(?:fetch(?:es|ed)?|brings?|brought|bringing|comes? (?:back |in
 const MAKES = /\b(?:bak|cook|prepar|mak|fr[yi]|knead|mix|brew)/, UP = /^(?:take|lift|catch)$/;
 
 export function asTold(rec0: Rec): Rec {
-  const rec = structuredClone(rec0); inHand(rec); whatIsKept(rec); const cast = new Set(rec.cast.map((c) => c.id)), things = rec.things, all = rec.beats.flatMap((b) => b.deeds.map((d) => ({ b, d }))), text = (s: number) => rec.sentences[s - 1]?.text ?? "";
+  const rec = structuredClone(rec0); oneOfEach(rec); inHand(rec); whatIsKept(rec); whereItIs(rec); const cast = new Set(rec.cast.map((c) => c.id)), things = rec.things, all = rec.beats.flatMap((b) => b.deeds.map((d) => ({ b, d }))), text = (s: number) => rec.sentences[s - 1]?.text ?? "";
   const names = (d: Deed, id: string) => d.with === id || d.to === id || d.who === id || d.end?.of === id || !!d.then && id in d.then, hasIt = (id: string) => /^in (\S+) (?:hands?|arms?)$/.exec(things[id] ?? "")?.[1];
 
   for (const { b, d } of all) {
     if (d.made) continue; const how = (d.how ?? "").toLowerCase();
     if (d.do === "wipe" && !d.to && !d.part && /\b(?:from|off) (?:his|her|its|their|the) (?:mouth|lips?|chin)\b/.test(how)) d.part = "mouth";
     // (a torch in his teeth)
-    if (d.with && !cast.has(d.with) && cast.has(d.who) && /\b(?:in|between|with) (?:his|her|its|their|the) (?:teeth|mouth|lips|jaws?)\b/.test(how)) { d.then = { ...d.then, [d.with]: `in ${d.who} mouth` }; if (d.part === "mouth") delete d.part; const i = rec.beats.indexOf(b), next = rec.beats.slice(i).flatMap((q) => q.deeds).find((x) => x !== d && rec.beats.slice(i).some((q) => q !== b && q.deeds.includes(x)) && x.who === d.who && x.with === d.with); if (next && !next.then?.[d.with] && !/\b(?:teeth|mouth|lips)\b/.test(how0(next))) next.then = { ...next.then, [d.with]: `in ${d.who} hand` }; }
+    if (d.with && d.do !== "eat" && !cast.has(d.with) && cast.has(d.who) && /\b(?:in|between|with) (?:his|her|its|their|the) (?:teeth|mouth|lips|jaws?)\b/.test(how)) { d.then = { ...d.then, [d.with]: `in ${d.who} mouth` }; if (d.part === "mouth") delete d.part; const i = rec.beats.indexOf(b), next = rec.beats.slice(i).flatMap((q) => q.deeds).find((x) => x !== d && rec.beats.slice(i).some((q) => q !== b && q.deeds.includes(x)) && x.who === d.who && x.with === d.with); if (next && !next.then?.[d.with] && !/\b(?:teeth|mouth|lips)\b/.test(how0(next))) next.then = { ...next.then, [d.with]: `in ${d.who} hand` }; }
     // (drinks the bottle: it is in the hand while they do)
     if (/^(?:drink|read|call|write)$/.test(d.do) && d.to && !d.with && hasIt(d.to) === d.who) d.with = d.to;
     // (the brakes fall off the tram: they lie on the road then, not on the tram)
@@ -133,7 +133,7 @@ export function asTold(rec0: Rec): Rec {
     if (who && first && first.d.who !== who && !all.some((q) => q.d.who === who && !q.d.made) && UP.test(first.d.do) && (first.d.with ?? first.d.to) === id && !cast.has(first.d.to ?? "") && !/\bfrom\b/.test(how0(first.d))) { things[id] = "on ground"; continue; }
     const baked = !!first && first.d.do === "cook" && first.d.with === id && !TOOL.test(id) && !VESSEL.test(id) && !/(?:^|-)(?:knife|fire|stove|oven|fork|tongs|whisk)$/.test(id);
     if (who && first && first.d.who === who && !baked) {
-      const early = rec.sentences.some((s) => s.n < first.b.s && saysThing(s.text, id)), how = first.d.how ?? "", said = mine.some((q) => q.d.made && q.b.s < first.b.s);
+      const early = rec.sentences.some((s) => s.n < first.b.s && saysThing(s.text, id)) || rec.beats.some((q) => q.s < first.b.s && q.about === id), how = first.d.how ?? "", said = mine.some((q) => q.d.made && q.b.s < first.b.s);
       if (UP.test(first.d.do) && (first.d.do !== "lift" || /\b(?:pick|grab|takes?|from|off)/.test(how)) && !/\bholds?\b/.test(how) && (first.d.with ?? first.d.to) === id) { const from = /\b(?:from|off|out of) (?:the |a |an |his |her |their )?([a-z' -]+)$/.exec(how)?.[1].trim().split(" ").pop(), of = from && rec.places.find((p) => p.id === first.b.place)?.has.find((h) => h.split("-").pop() === from); if (from && /pocket|bag|purse|jacket|coat/.test(from)) things[id] = `in ${who} pocket`; else if (!early) things[id] = of ? `on ${of}` : "on ground"; else continue; for (const q of mine) if (q.d.made && q.b.s < first.b.s) q.b.deeds = q.b.deeds.filter((d) => d !== q.d); }
       else if (first.b.s > (POCKET.test(id) ? 1 : 2) && /* (whoever is brought into the story with a thing has it) */ all.some((q) => q.d.who === who && !q.d.made && q.b.s < first.b.s) && !early && !said && (first.d.with === id || first.d.to === id && /^(?:drink|eat|read|call|write|play|work|open|cut|blow|look|other)$/.test(first.d.do) || /^(?:give|put|throw|hold)$/.test(first.d.do))) things[id] = `in ${who} pocket`;
       continue;

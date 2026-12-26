@@ -1,7 +1,7 @@
 import React from "react";
 import { FAR_M, NEAR_M } from "../bare";
 import { shade } from "../light";
-import { INK, THING_IDS, setThing, shines, type SetThing, type Solid } from "../things";
+import { INK, setThing, shines, type SetThing, type Solid } from "../things";
 import type { PartUse } from "../types";
 import { f1, ol, type Ctx, type PartClass, type PartArt } from "./kit";
 
@@ -27,4 +27,4 @@ function draw(t: SetThing, u: PartUse, c: Ctx): React.ReactNode {
   return <g>{Array.from({ length: n * 2 + 1 }, (_, i) => Math.abs(i - n) * step - step / 2 >= 1500 ? null : <g key={i} transform={`translate(${f1((i - n) * step)} 0)`}>{art(u.seen && [u.seen[0] - (i - n) * step, u.seen[1] - (i - n) * step])}</g>)}</g>;
 }
 const CLS: Record<SetThing["band"], PartClass> = { F: "C", M: "I", N: "I", W: "H", H: "I", C: "J", S: "A", T: "B" };
-export const THING_PARTS: PartArt[] = THING_IDS.map((id) => { const t = setThing(id)!, name = id.replace(/_/g, " "); return { id, cls: CLS[t.band], layer: t.band === "S" ? "sky" : t.band === "T" ? "far" : t.band === "N" ? "near" : "mid", name: { en: name }, tags: t.tags.length ? t.tags : ["any"], size: [t.w * FAR_M, t.h * FAR_M], ...(t.band === "T" ? { strip: true } : {}), draw: (u, c) => draw(t, u, c) }; });
+export const thingPart = (id: string): PartArt => { const t = setThing(id)!, name = id.replace(/_/g, " "); return { id, cls: CLS[t.band], layer: t.band === "S" ? "sky" : t.band === "T" ? "far" : t.band === "N" ? "near" : "mid", name: { en: name }, tags: t.tags.length ? t.tags : ["any"], size: [t.w * FAR_M, t.h * FAR_M], ...(t.band === "T" ? { strip: true } : {}), draw: (u, c) => draw(t, u, c) }; };

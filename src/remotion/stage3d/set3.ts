@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { bareOf, type Bare } from "../place/bare";
-import { INK, THING_IDS, setThing, shines, type SetThing } from "../place/things";
+import { GONE_OUT, INK, eachThing, setThing, shines, type SetThing } from "../place/things";
 import { ANY_BARE } from "../place/recipes";
 import type { PlacePlan } from "../place/types";
 import type { Builder, Mold, Strip } from "./parts3";
@@ -13,9 +13,12 @@ import type { Paving } from "./surface3";
 const RAD = Math.PI / 180;
 /** a ball for what only stands far off: a stand has hundreds of heads, and in a look's own balls they cost more than everybody in the picture */
 const DOT = new THREE.SphereGeometry(1, 6, 4).toNonIndexed();
+/** the lamps of the place that is being built are out (setting3) */
+let lampsOut = false;
+export const setLampsOut = (v: boolean): void => { lampsOut = v; };
 function put(m: Mold, t: SetThing, ox = 0, k = 1, far = false) {
   for (const q of t.solids) {
-    const col = INK[q.c] ?? q.c, x = ox + q.x * k, y = q.y * k, z = q.z * k, w = q.w * k, h = q.h * k, d = Math.max(0.03, q.d * k), f = { rz: -q.r * RAD, glow: shines(q.c) };
+    const lit = shines(q.c), col = lit && lampsOut ? GONE_OUT : INK[q.c] ?? q.c, x = ox + q.x * k, y = q.y * k, z = q.z * k, w = q.w * k, h = q.h * k, d = Math.max(0.03, q.d * k), f = { rz: -q.r * RAD, glow: lit && !lampsOut };
     if (q.s === "l") { m.stick([x, y, z], [ox + w, h, z], Math.max(0.02, d / 2), col); continue; }
     if (far && (q.s === "o" || q.s === "e") && Math.max(w, h) < 1.8) { m.add(DOT, col, x, y, z, { ...f, sx: w / 2, sy: h / 2, sz: q.s === "e" ? Math.max(0.05, d * 0.7) : d / 2 }); continue; }
     if (q.s === "o") { m.ball(1, col, x, y, z, { ...f, sx: w / 2, sy: h / 2, sz: d / 2 }); continue; }
@@ -35,7 +38,7 @@ const row = (t: SetThing, k: number): Strip => (m, _u, _c, span) => { const step
 export const SET: Record<string, Builder> = {}, SET_FAR: Record<string, Strip> = {}, SET_HUNG = new Set<string>();
 /** what is seen again to the left and the right of a place: houses and trees, never a second rocket */
 export const GOES_ON = /^(?:house|terrace|flats|shopfront|office_block|hedge|reef|boulder|stands|crates|coral|dune|iceberg)$|tree$|pine$|^palm$/;
-for (const id of THING_IDS) { const t = setThing(id)!; if (t.tags.includes("bridge") && t.band === "T") SET[id] = (m, u, c) => { row(t, 1)(m, u, c, 60); return undefined as never; }; else if (t.band === "T") SET_FAR[id] = row(t, id === "stands" ? 1.9 : 1.6); else SET[id] = (m) => put(m, t); if (/[HC]/.test(t.band)) SET_HUNG.add(id); }
+eachThing((id) => { const t = setThing(id)!; if (t.tags.includes("bridge") && t.band === "T") SET[id] = (m, u, c) => { row(t, 1)(m, u, c, 60); return undefined as never; }; else if (t.band === "T") SET_FAR[id] = row(t, id === "stands" ? 1.9 : 1.6); else SET[id] = (m) => put(m, t); if (/[HC]/.test(t.band)) SET_HUNG.add(id); });
 /** a row that stands against a room's wall, `w` metres of it */
 export const wallRow = (m: Mold, id: string, w: number) => { const t = setThing(id)!, n = Math.ceil(w / t.w); for (let i = 0; i < n; i++) put(m, t, (i - (n - 1) / 2) * t.w); };
 

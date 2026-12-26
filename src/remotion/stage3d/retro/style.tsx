@@ -1,7 +1,7 @@
 import React from "react";
 import { FONT_STACK } from "../../fonts";
 import { tailAt, tailTo, type ArtStyle, type BubbleProps } from "../../stage/styles/common";
-import { makeWorld } from "../world3";
+import { makeWorld } from "../view3";
 import { retro } from "./look";
 import { readOwn } from "./devices";
 import { Marks } from "./marks";

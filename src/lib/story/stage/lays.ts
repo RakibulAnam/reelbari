@@ -2,13 +2,14 @@ import { projectionOf } from "../../../remotion/stage/styles/registry";
 import { FLOOR, frameOf, topOf, type Placed } from "../../../remotion/stage/catalog";
 import type { LayKey } from "../../../remotion/stage/types";
 import { ALOFT, OVERHEAD } from "../kinds"; import { GROUND } from "../repair";
-import { CASES, type Case } from "../../studio/pieces"; import { heightOf } from "../../studio/forms";
-import type { Rec } from "../types"; import { wornKindOf } from "../../../remotion/stage/worn";
+import { BIN, CASES, NOOK, type Case } from "../../studio/pieces"; import { LOW_HOLLOW, TALL_HOLLOW } from "../reaches"; import { heightOf } from "../../studio/forms";
+import type { Rec, Told } from "../types"; import { wornKindOf } from "../../../remotion/stage/worn";
 import type { Scene } from "./scene";
 import { BACK, metres, pieceAt, px, ROW, words } from "./spots";
 /** Where a thing lies that nobody holds: on or in its piece, on the sill, on the wall, at the foot of something, on the floor where nobody stands. One place for each. */
 /** what something lies in or on a shelf of is one of these, open from the start, unless somebody opens it in the story */
 export const caseFor = (id: string): Case | undefined => CASES.find((c) => c.is.test(words(id)));
+/** what somebody sits in: a wardrobe without shelves, a box whose rim they look over */ export const nookFor = (told: Told, id: string): string | undefined => { const tall = TALL_HOLLOW.test(id); return (tall || LOW_HOLLOW.test(id)) && Object.values(told.is).some((l) => l.some(({ v }) => v.of === id && v.rel === "in" && v.pose === "sit")) ? (tall ? NOOK : BIN) : undefined; };
 /** the cases of a story that somebody's thing is in */
 export const inCase = (rec: Rec, id: string): boolean => !!caseFor(id) && Object.values(rec.things).some((s) => new RegExp(`\\b(?:in|inside)\\s+(?:the\\s+)?${id}\\b`).test(s) || /shel|rack|bookcase/.test(id) && s.endsWith(` ${id}`));
 export const caseOf = (p: Placed | undefined): Case | undefined => (p?.build ? CASES.find((c) => c.what === p.build!.what) : undefined);
@@ -36,7 +37,7 @@ export function layFor(S: Scene, thing: string, rel: string, of: string): Omit<L
   if (p) {
     const c = caseOf(p), m = metres(p.x + p.w / 2, BACK), half = (metres(p.x + p.w, BACK) - metres(p.x, BACK)) / 2, n = same(p.id);
     if (rel === "under") return { thing, at: p.id, under: true, ...(n ? { dx: [0, 70, -70][n % 3] } : {}) };
-    if (/^(?:beside|by|near|at|behind|before)$/.test(rel) && (rel !== "at" || !topOf(p))) { const s = m > 0.2 ? -1 : 1; return { thing, at: rel === "before" ? at(freeFloor(S, m, ROW)) : at(Math.max(-1.3, Math.min(1.3, m + s * (half + (rel === "behind" ? 0.02 : 0.16)))), rel === "behind" ? 1440 : 1500) }; }
+    if (/^(?:beside|by|near|at|behind|before)$/.test(rel) && (rel !== "at" || !topOf(p) || /* (not on the roof) */ (heightOf(p, "on") ?? 0) > 430)) { const s = m > 0.2 ? -1 : 1; return { thing, at: rel === "before" ? at(freeFloor(S, m, ROW)) : at(Math.max(-1.3, Math.min(1.3, m + s * (half + (rel === "behind" ? 0.02 : 0.16)))), rel === "behind" ? 1440 : 1500) }; }
     if (c) { const f = frameOf(p.build!), out = p.x + p.w / 2 < 480 ? -1 : p.x + p.w / 2 > 600 ? 1 : 0, slots = [out * 18, out * -10 || 26, out ? 0 : -26]; return { thing, at: p.id, lift: Math.round(c.shelf * f.k), dx: Math.round(slots[n % 3] * f.k) }; }
     const k = Math.min(110, p.w * 0.24); return { thing, at: p.id, ...(n ? { dx: Math.round([0, k, -k, k * 1.8, -k * 1.8][n % 5]) } : {}) };
   }

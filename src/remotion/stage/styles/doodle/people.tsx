@@ -200,7 +200,7 @@ function lapOf(fig: Fig, w: number): React.ReactNode {
 }
 const TUBE = /^(?:arm|leg|rod|peg|tentacle)$/;
 export const FigArt: React.FC<{ fig: Fig; n: FigNow }> = ({ fig, n }) => {
-  const tall = fig.body.H * fig.px, w = penFor(tall), human = fig.body.form === "upright" && !fig.body.head.onBody && !/^(?:machine|object|blob)$/.test(fig.body.recipe.plan) && !fig.body.recipe.extras.some((e) => /^(?:trunk|spout|shell)$/.test(e.kind)) && fig.body.recipe.face.nose.kind !== "beak" && !fig.groups.some((g) => g.kind === "head" && g.regions.some((r) => /^(?:fur|feather|scale)$/.test(r.part.mat)));
+  const tall = fig.body.H * fig.px, w = penFor(tall), human = fig.body.form === "upright" && !fig.body.head.onBody && !/^(?:machine|object|blob)$/.test(fig.body.recipe.plan) && !fig.body.recipe.extras.some((e) => /^(?:trunk|spout|shell)$/.test(e.kind)) && !/^(?:beak|snout)$/.test(fig.body.recipe.face.nose.kind) && !fig.groups.some((g) => g.kind === "head" && g.regions.some((r) => /^(?:fur|feather|scale)$/.test(r.part.mat)));
   /* (over all that hangs, under the arms) */ const lapAt = fig.groups.filter((g) => g.kind === "torso" || g.kind === "skirt").at(-1);
   const skull = human ? { x: fig.head.x, y: fig.head.y, r: fig.head.r } : null;
   return (

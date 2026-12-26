@@ -1,7 +1,5 @@
 import { highest } from "../stage/high";
 import { onCarriers } from "./carried3";
-import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
-import { useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { acting as actingIn, bodyOf, recipesOf, recipeOf, solve, unitPx, viewOf, type Acting, type Recipe } from "../recipe";
 import { GROWNUP } from "../recipe/act";
@@ -18,7 +16,7 @@ import { machines3, movingForm } from "./moving3";
 import type { Machined } from "../world/kits/stage";
 import { glowOf } from "../stage/blackout";
 import type { Cam } from "../stage/cam";
-import { useQuality, type Quality } from "../stage/quality";
+import type { Quality } from "../stage/quality";
 import { heldScale, muralPx, pieceScale, planOfThing, propStateOf } from "../stage/propwire";
 import { contactsOf } from "../stage/comic";
 import { shotFrame, type ShotFrame } from "../stage/shotframe";
@@ -89,10 +87,10 @@ export function rateOf(t: SceneTimeline, index: number, figures = 1): number {
 const SHOWN = /\b(?:painting|portrait|picture|canvas|poster|mirror|sign)\b/i;
 /** what would fall or spill off when it is tipped */
 const LEVEL = /\b(?:cake|plate|tray|bowl|pot|box|crate|basket)\b/i;
-const camOf = (look: Look3, sf: ShotFrame, now?: WorldNow): Cam => {
+export const camOf = (look: Look3, sf: ShotFrame, now?: WorldNow): Cam => {
   const c = look.eye?.(sf.solved, now, sf) ?? sf.cam; if (c.kind !== "lens" || c.eye[1] >= 0.35 || sf.pl.plan.place !== "room") return c; return { ...c, eye: [c.eye[0], 0.35, c.eye[2]] }; // (a lens under the boards of a room sees nothing but their back)
 };
-const nowOf = (sf: ShotFrame): WorldFull | undefined => (sf.pl as Worldly).world;
+export const nowOf = (sf: ShotFrame): WorldFull | undefined => (sf.pl as Worldly).world;
 
 /**
  * ONE SET-UP: from a cut to the next. What must not change while the camera glides is decided here once, from its first,
@@ -108,7 +106,7 @@ type Drawn = { groupOrder: number; renderOrder: number; material: THREE.Material
 const nearFirst = (a: Drawn, b: Drawn) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rankOf(a.material) - rankOf(b.material) || a.z - b.z, farFirst = (a: Drawn, b: Drawn) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z;
 type Cut = { key: string; eyes: [Eye, Eye, Eye]; mid: ShotFrame };
 const cuts = new WeakMap<SceneTimeline, Map<string, Cut>>();
-function cutOf(look: Look3, p: WorldProps, sf: ShotFrame): Cut {
+export function cutOf(look: Look3, p: WorldProps, sf: ShotFrame): Cut {
   let m = cuts.get(p.timeline); if (!m) cuts.set(p.timeline, (m = new Map())); const keys = sf.pl.shot.cam ?? [], n = p.durationInFrames; let i = Math.max(0, keys.findIndex((k) => k.t === sf.pl.cam.t && k.size === sf.pl.cam.size && k.on === sf.pl.cam.on)); while (i > 0 && !keys[i].cut) i--;
   const j = keys.findIndex((k, q) => q > i && k.cut), key = `${look.id}|${p.index}|${n}|${p.from}|${i}`, had = m.get(key); if (had) return had;
   const shot = (f: number) => shotFrame(p.timeline, p.scene, p.index, Math.max(0, Math.min(n - 1, f)), n, p.from, 1), t0 = keys[i]?.t ?? 0, t1 = j > 0 ? keys[j].t : 1;
@@ -293,8 +291,8 @@ function coarse(s: Shapes, k = 0.18): Shapes {
   };
 }
 /** the pictures on the page that must be drawn again when the graphics card comes back */
-const redraws = new Set<() => void>();
-const engineOf = (look: Look3, q?: Quality) => {
+export const redraws = new Set<() => void>();
+export const engineOf = (look: Look3, q?: Quality) => {
   let e = engines.get(look.id); if (e && (e.lost || e.r.getContext?.().isContextLost() || (q && e.q && e.q.step !== q.step))) { /* its context goes too: dispose() alone leaves the textures, 35 MB for every step a test tries */ if (!e.lost) { e.gone = true; e.r.dispose(); e.r.forceContextLoss?.(); } engines.delete(look.id); e = undefined; }
   if (!e) { e = new Engine(look, undefined, q); engines.set(look.id, e); } return e;
 };
@@ -318,7 +316,7 @@ function depthOf(a: ActorNow, placed: readonly Placed[]): number {
 const seatDrop = (d: number, px: number) => (d > 30 ? Math.min(d, 0.26 * px) : undefined);
 const smallKey = (s: Record<string, number>) => Object.entries(s).filter(([, v]) => v).map(([k, v]) => `${k}${v.toFixed(1)}`).join();
 
-function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look3, cut: Cut) {
+export function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look3, cut: Cut) {
   const { pl, p2, links } = sf, { layout, things, g } = pl, fps = p.timeline.fps || 30, indoor = p2.place ? !p2.place.outdoor : pl.plan.place === "room", hour = typeof pl.timeOfDay === "number" && (pl.shot as { timeOfDay?: unknown }).timeOfDay !== undefined ? Math.round(pl.timeOfDay * 2) / 2 : undefined;
   const wk = pl.shot.weather && pl.weatherIntensity !== undefined ? /* (as round as it is in the name of the place below: who asks first must not decide) */ Math.round(pl.weatherIntensity * 10) / 10 : undefined, out = indoor && (pl.dark || pl.blackout > 0.25), setNo = pl.shot.set ?? 0, add = (o: THREE.Object3D) => { e.stage.add(o); return o; };
   e.begin();
@@ -390,7 +388,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     const lift = pl.act.lifted[pc.id], fall = pl.act.topple[pc.id], u = 100 * pxAt(depth) / 100;
     if (lift) { holder.position.x += lift.dx * u; holder.position.y += lift.dy * u; turnAbout(holder, -lift.rot, pc.kind === "thing" || pc.build ? 0 : (pc.w / 2) * u, 160 * u); }
     else if (fall) { holder.position.x += fall.slide * u; turnAbout(holder, -fall.angle, (pc.kind === "thing" || pc.build ? 0 : pc.w / 2) * u + (fall.angle > 0 ? 0.3 : -0.3) * pc.w * u, 0); }
-    add(holder); if (!drawn.has(pc.id)) drawn.set(pc.id, { o: holder, mid, half: pc.w / 2, depth, row, steps: false, r: 0 });
+    holder.userData.piece = pc.id; add(holder); if (!drawn.has(pc.id)) drawn.set(pc.id, { o: holder, mid, half: pc.w / 2, depth, row, steps: false, r: 0 });
   }
   // ── people and creatures ──
   // somebody taller bows to what is held to their ear or their mouth, as far as the stage has not bowed them already: a short arm gets there, and past no face
@@ -439,7 +437,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     if (!recipe) { if (th) { const o = thing(th, a.thingPx!); const h = new THREE.Group(); h.add(o); stand(h, a.x, a.y, depth); h.scale.x *= a.face; const mo = thingMotion(th, g) as { dx?: number; dy?: number; rot?: number }; o.position.set((mo.dx ?? 0) / 100, -(mo.dy ?? 0) / 100, 0); o.rotation.z = -((mo.rot ?? 0) * Math.PI) / 180; add(h); } continue; }
     const n = e.actor(a.who, recipe, Math.round(alpha * 10) / 10), body = n.fig.body, px = unitPx(a, body), speaking = pl.speaker?.who === a.who && pl.talking;
     const toRim = !!a.held && !!drawn.get(a.spot.split(".")[0])?.rim && a.spot.endsWith(".mouth"), rimTh = toRim && !eaten(a.who, String(a.held)) ? things.get(a.held as string) : undefined, heldTh = a.held && !toRim && bound < 0.5 && !((hugs.get(a.who) as { k: number } | undefined)?.k! > 0.35) /* (in a hug it is out of the way) */ ? stoodOff(things.get(a.held) ?? builtIn(a.held), recipe) : undefined, hp = heldTh ? planned(heldTh) : null, share3 = heldTh ? sharedSize(p.timeline, heldTh.id) : null, child = Math.max(0.5, Math.min(1, (share3?.H ?? body.H) * 1.05)), own = heldTh ? handy(heldTh, hp) : 0, shown = !!heldTh && SHOWN.test(`${heldTh.id} ${heldTh.what}`), laid = heldTh && !a.ride && !shown ? solidOf(heldTh)?.carry : undefined, hpx0 = !heldTh ? 0 : /* (what came off a head is as big in the hand as it was on it) */ /\bwig|পরচুলা/i.test(`${heldTh.id} ${heldTh.what}`) ? 1.9 * (share3?.head ?? body.head.rx) * px : heldTh.picture ? Math.max(own * (share3 ? px / GROWNUP : a.scale), (share3?.H ?? body.H) * px * 0.42) : laid && body.form === "upright" ? Math.min(own * a.scale, 2 * chestOf(body) * laid * px) : own < 130 ? own : hp ? own * (share3 ? px / GROWNUP : a.scale) * ((share3?.H ?? body.H) < 0.8 ? child : 1) : Math.max(70, own * child) * Math.min(1.1, share3 ? px / GROWNUP : a.scale); /* (nothing held is so small that the fist round it hides it) */ const hpx = heldTh && !heldTh.picture && !laid ? Math.max(hpx0, Math.min((share3?.H ?? body.H) * px * 0.4, (share3?.end ?? body.limbs.find((l) => l.use === "arm")?.end ?? 0) * px * 3)) : hpx0;
-    const held3 = (a as ActorNow & Placing).carried, act: Acting = actingFor3(held3?.free ? ({ ...a, carried: { ...held3, heading: held3.free.yaw * a.face } } as ActorNow) : a, body, px, { talk: Math.max(speaking ? pl.talk : 0, laughs(a.act, g)), blink: a.mood === "sleepy" && a.pose.lean < -45 ? true : (g + a.who.length * 31) % 96 < 5, floorPx: a.pose.hip < 100 && !a.ride && !a.lift ? seatDrop(spot3.y === at(a.x, ay, depth)[1] ? rowOf(depth) - a.y : spot3.y / pxAt(depth), px) : undefined, held: heldTh ? hpx : 0, frame: g, speaking, links: bound, seed: pl.seed, sec: g / fps, recipe, touch: hugs.has(a.who) ? undefined : sinks(a.who) ?? pl.touch?.[a.who], shield: pl.act.pose[a.who]?.name === "startled" && !!pl.shot.actions?.some((x: { to?: string; kind: string }) => x.to === a.who && /throw|hit|kick/.test(x.kind)) ? pl.act.pose[a.who].w : 0, far: !a.ride && recipe.plan === "biped" && !!pl.shot.steps?.some((x: { who: string; target?: string; part?: string }) => x.who === a.who && x.part !== "graspers" && /\.(?:ear|mouth|cheek|face|eyes|forehead|chin|nose|head|hair)$/.test(x.target ?? "") && !x.target!.startsWith("self.")), self: a0, actors: people });
+    const held3 = (a as ActorNow & Placing).carried, act: Acting = actingFor3(held3?.free ? ({ ...a, carried: { ...held3, heading: held3.free.yaw * a.face } } as ActorNow) : a, body, px, { talk: Math.max(speaking ? pl.talk : 0, laughs(a.act, g)), blink: a.emote === "sleep" || a.mood === "sleepy" && a.pose.lean < -45 ? true : (g + a.who.length * 31) % 96 < 5, floorPx: a.pose.hip < 100 && !a.ride && !a.lift ? seatDrop(spot3.y === at(a.x, ay, depth)[1] ? rowOf(depth) - a.y : spot3.y / pxAt(depth), px) : undefined, held: heldTh ? hpx : 0, frame: g, speaking, links: bound, seed: pl.seed, sec: g / fps, recipe, touch: hugs.has(a.who) ? undefined : sinks(a.who) ?? pl.touch?.[a.who], shield: pl.act.pose[a.who]?.name === "startled" && !!pl.shot.actions?.some((x: { to?: string; kind: string }) => x.to === a.who && /throw|hit|kick/.test(x.kind)) ? pl.act.pose[a.who].w : 0, far: !a.ride && recipe.plan === "biped" && !!pl.shot.steps?.some((x: { who: string; target?: string; part?: string }) => x.who === a.who && x.part !== "graspers" && /\.(?:ear|mouth|cheek|face|eyes|forehead|chin|nose|head|hair)$/.test(x.target ?? "") && !x.target!.startsWith("self.")), self: a0, actors: people });
     // an animal looking out of a tank stands up in it, its paws on the rim, everything below the neck inside
     const mouth = a.spot.endsWith(".mouth") ? drawn.get(a.spot.split(".")[0]) : undefined, inTank = mouth?.rim && body.form === "level" ? mouth : undefined; if (inTank) { act.post = "sit"; act.settle = 1; act.walk = undefined; }
     const f = solve(body, act, g / fps); if (!a.ride && !inTank && !held3) look.stance?.(f);
@@ -753,25 +751,4 @@ export function modelled(look: Look3, p: Omit<WorldProps, "sf">, sf: ShotFrame, 
   const w = { ...p, sf }, cut = cutOf(look, w, sf); assemble(e, w, sf, p.frame, lite ? e.rough : look, cut); e.look3(eyeOf(camOf(look, sf, nowOf(sf)))); e.stage.updateMatrixWorld(true); return { stage: e.stage, cam: e.cam };
 }
 
-/** The world of a look: give it to an ArtStyle as `World`. */
-export function makeWorld(look: Look3): React.FC<WorldProps> {
-  const World: React.FC<WorldProps> = (p) => {
-    const { width, height } = useVideoConfig(), ref = useRef<HTMLCanvasElement>(null), last = useRef(""), fps = p.timeline.fps || 30, quality = useQuality(), [, again] = useReducer((n: number) => n + 1, 0);
-    const poses = fps / rateOf(p.timeline, p.index, quality.figures), q0 = heldFrame(p.frame, fps, poses);
-    const at = (f: number) => (f === p.frame ? p.sf : shotFrame(p.timeline, p.scene, p.index, f, p.durationInFrames, p.from, 1));
-    // the pose is struck at the last beat; the camera glides on. A cut strikes one of its own: nobody stands for a frame where the set-up before had them
-    const [q, held] = useMemo(() => { let f = q0, sf = at(f); const c = p.sf.pl.cam; while (f < p.frame && (sf.pl.cam.t !== c.t || sf.pl.cam.on !== c.on || sf.pl.cam.size !== c.size)) sf = at(++f); return [f, sf] as const; }, [q0, p.frame, p.sf, p.timeline, p.scene, p.index, p.durationInFrames, p.from]);
-    const uid = React.useId();
-    useEffect(() => { const f = () => { last.current = ""; again(); }; redraws.add(f); return () => { redraws.delete(f); }; }, []);
-    useLayoutEffect(() => {
-      const c = ref.current; if (!c) return; const e = engineOf(look, quality), pose = `${uid}|${p.index}|${q}`, sh = p.sf.pl.shake; const cut = cutOf(look, p, p.sf), y = eyeOf(camOf(look, p.sf, nowOf(p.sf))), cam = sh ? { ...y, cx: y.cx + sh * 16, cy: y.cy - sh * 10 } : y, seen = `${y.eye.map((n) => n.toFixed(4)).join()}|${y.yaw.toFixed(3)}|${y.pitch.toFixed(3)}|${y.roll.toFixed(3)}|${y.f.toFixed(1)}|${cam.cx.toFixed(2)}|${cam.cy.toFixed(2)}`;
-      const key = `${pose}|${seen}|${width}|${quality.step}`; if (last.current === key) return;
-      const t0 = performance.now(), fresh = e.posed !== pose; if (fresh) { look.onPose?.(Math.round((q * poses) / fps)); assemble(e, p, held, q, quality.lite ? e.rough : look, cut); e.posed = pose; }
-      e.draw(c, cam, fresh); last.current = e.lost ? "" : key;
-      const T = (globalThis as { __ms3?: number[] }).__ms3; if (T) T.push(performance.now() - t0);
-    });
-    return <canvas ref={ref} width={width} height={height} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />;
-  };
-  return World;
-}
 export type { Play };
