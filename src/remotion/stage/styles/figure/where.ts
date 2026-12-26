@@ -1,4 +1,4 @@
-import { colourIn, GARMENT } from "../../worn";
+import { garmentOf } from "../../worn";
 import type { Character, SceneTimeline } from "../../../schema";
 import type { P3, Recipe } from "../../../recipe";
 import { bodyOf, project, readRecipe, recipeOf, recipesOf, solve, unitPx, viewOf } from "./late";
@@ -43,7 +43,7 @@ export function recipeFor(t: Pick<SceneTimeline, "template" | "characters" | "th
 export function raised(a: ActorNow, on: boolean): ActorNow {
   if (!on || a.thingPx || a.pose.hip < 60) return a;
   const up = (a.pose.hip - 20) * a.scale;
-  return { ...a, y: a.y - up, pose: { ...a.pose, hip: 20 } };
+  return { ...a, y: a.y - up, pose: { ...a.pose, hip: 20 }, /* (in somebody's arms: no shade of their own on the floor) */ aloft: true } as ActorNow;
 }
 export function spotsOf(a: ActorNow, recipe: Recipe, sec: number): BodySpots {
   const body = bodyOf(recipe), px = pxOf(a, recipe), f = solve(body, { ...actingFor({ recipe, a, sec }, body, px), bare: true }, sec), v = viewOf(f), j = f.joints;
@@ -79,14 +79,20 @@ function marked(a: ActorNow, r: Recipe): Recipe {
 export const unladen = (a: ActorNow, r: Recipe): Recipe => marked(a, without(a, r));
 /** a coat somebody has laid round them: it hangs open from the shoulders */
 const coated = new WeakMap<Recipe, Map<string, Recipe>>();
-const bald = new WeakMap<Recipe, Recipe>(), bare = new WeakMap<Recipe, Recipe>();
+const capless = new WeakMap<Recipe, Recipe>(), bald = new WeakMap<Recipe, Recipe>(), bare = new WeakMap<Recipe, Recipe>();
+/** which garments of somebody's own drawing a worn thing of the story stands for */
+const OWN: Record<string, RegExp> = { shoes: /^feet/, hat: /^head (?!.*(?:crown|tiara|hijab|veil))/i, helmet: /^head (?!.*(?:crown|tiara|hijab|veil))/i, crown: /^head .*(?:crown|tiara)/i, scarf: /^neck .*(?:scarf|gamch|muffler|orna)/i, necklace: /^neck .*(?:necklace|garland|mala|chain|beads)/i, tie: /^neck .*tie/i };
 function without(a: ActorNow, r0: Recipe): Recipe {
   // whoever wears a wig has nothing under it, on the head or on the floor
   let r = r0; if (a.off?.includes("wig") && !/^(?:bald|none)$/.test(r0.hair.style)) { let q = bald.get(r0); if (!q) bald.set(r0, (q = { ...r0, hair: { ...r0.hair, style: "bald" } })); r = q; }
+  // (one thing on the head: a hat of the story takes the place of their own cap)
+  if (a.worn?.some((w) => /^(?:hat|helmet|wig)$/.test(w.kind)) && r.garments.some((g) => g.slot === "head")) { const r1 = r; let q = capless.get(r1); if (!q) capless.set(r1, (q = { ...r1, garments: r1.garments.filter((g) => g.slot !== "head") })); r = q; }
+  // (what is off, or not on yet, is not on their own drawing either: the king without his crown, the cook before the tall hat)
+  { const bared = a.off?.filter((k) => OWN[k]).join("|"); if (bared && r.garments.some((g) => bared.split("|").some((k) => OWN[k].test(`${g.slot} ${g.what}`)))) { let m = coated.get(r); if (!m) coated.set(r, (m = new Map())); let q = m.get(`-${bared}`); if (!q) { const l = bared.split("|"); m.set(`-${bared}`, (q = { ...r, garments: r.garments.filter((g) => !l.some((k) => OWN[k].test(`${g.slot} ${g.what}`))) })); } r = q; } }
   // whoever has taken their glasses off, or pushed them up, does not look through a second pair
   if (a.off?.includes("glasses") && r.face.eyes.glasses) { let q = bare.get(r); if (!q) bare.set(r, (q = { ...r, face: { ...r.face, eyes: { ...r.face.eyes, glasses: "" } } })); r = q; }
   // (a tie takes the place of a scarf, a crown the place of a cap; one recipe for each set of them)
-  const on = a.worn?.filter((w) => GARMENT[w.kind]?.slot && w.kind !== "kit") ?? []; if (on.length) { const key = on.map((w) => `${w.kind}:${w.thing ?? ""}`).join("|"); let m = coated.get(r); if (!m) coated.set(r, (m = new Map())); let q = m.get(key); if (!q) { const add = on.map((w) => { const g = GARMENT[w.kind]!; return { ...g, color: colourIn((w.thing ?? "").replace(/[-_]/g, " "), g.color), pattern: "none", flare: g.slot === "outer" ? 0.2 : 0, parts: [] } as unknown as Recipe["garments"][number]; }); m.set(key, (q = { ...r, garments: [...r.garments.filter((g) => !add.some((x) => x.slot === g.slot)), ...add] })); } r = q; }
+  const on = a.worn?.filter((w) => garmentOf(w)?.slot && w.kind !== "kit") ?? []; if (on.length) { const key = on.map((w) => `${w.kind}:${w.thing ?? ""}`).join("|"); let m = coated.get(r); if (!m) coated.set(r, (m = new Map())); let q = m.get(key); if (!q) { const add = on.map((w) => { const g = garmentOf(w)!; return { ...g, pattern: "none", flare: g.flare ?? (g.slot === "outer" ? 0.2 : 0), parts: [] } as unknown as Recipe["garments"][number]; }); m.set(key, (q = { ...r, garments: [...r.garments.filter((g) => !add.some((x) => x.slot === g.slot)), ...add] })); } r = q; }
   { const cut = a.worn?.find((w) => w.kind === "haircut")?.thing; if (cut) { let m = coated.get(r); if (!m) coated.set(r, (m = new Map())); let q = m.get(cut); if (!q) m.set(cut, (q = { ...r, hair: { ...r.hair, style: cut as Recipe["hair"]["style"], length: 0.1, parts: [] } })); r = q; } }
   r = kitted(r, a.worn?.find((w) => w.kind === "kit")?.thing);
   if (!a.off?.includes("stick") || !r.carried.length) return r;

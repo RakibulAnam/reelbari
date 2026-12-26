@@ -245,7 +245,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   if (life) root = [root[0] + life.x * H * onFeet, root[1], root[2] + life.z * H * onFeet];
   if (B) root = [root[0] + over * 0.024 * H * relax + give.step[0], root[1], root[2] + give.step[2]];
   let p = root;
-  if (b.form === "snake" || b.form === "fish") p = snakeSpine(b, bones, a, { cyc: a.walk?.dist ?? 0, wk, down, tt, seed, rootY, H });
+  if (b.form === "snake" || b.form === "fish") p = snakeSpine(b, bones, a, { cyc: a.walk?.dist ?? 0, wk, down, lying, tt, seed, rootY, H });
   else for (let i = 0; i < b.spine.n; i++) {
     const t = (i + 0.5) / b.spine.n, bendK = stiff ? mix(0.45, 1, lieBack) : up ? mix(0.55, 1.2, t) : 1;
     const own = S0 && !fr ? (S0.spine * mix(0.5, 1.2, t) * (i ? 1 : 1 - 0.85 * down) + (-S0.chest * (i === b.spine.n - 1 ? 1 : 0.2)) * (1 - down * 0.5)) * (1 - lieBack) : 0;
@@ -704,8 +704,8 @@ export function graspersAre(b: Body): "limb" | "mouth" | "trunk" | "spout" {
 }
 
 /** A body without legs along the ground: a wave that stays on the path it travels, its front raised; coiled when it sits. A fish hangs in the air and beats. */
-function snakeSpine(b: Body, bones: Record<string, Xf>, a: Acting, o: { cyc: number; wk: number; down: number; tt: number; seed: number; rootY: number; H: number }): P3 {
-  const n = b.spine.n, seg = b.spine.seg, L = n * seg, pts: P3[] = [], fish = b.form === "fish", rise = fish ? 0 : Math.max(0.2, b.head.rest[1] - b.spine.hip);
+function snakeSpine(b: Body, bones: Record<string, Xf>, a: Acting, o: { cyc: number; wk: number; down: number; /** asleep: the head is down on the coils too */ lying: number; tt: number; seed: number; rootY: number; H: number }): P3 {
+  const n = b.spine.n, seg = b.spine.seg, L = n * seg, pts: P3[] = [], fish = b.form === "fish", rise = fish ? 0 : Math.max(0.2, b.head.rest[1] - b.spine.hip) * (1 - 0.8 * o.lying);
   for (let i = 0; i <= n; i++) {
     const s = i * seg, fromHead = L - s;
     if (fish) { const t = i / n, w = Math.sin(o.tt * 7 + t * -4) * 0.13 * b.H * (1 - t) ; pts.push([w, o.rootY, s - L * 0.5]); continue; }

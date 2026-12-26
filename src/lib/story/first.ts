@@ -1,7 +1,7 @@
 import { stuffIn } from "../../remotion/prop/stuff";
 import { wornKindOf } from "../../remotion/stage/worn";
 import { saysThing } from "./rules";
-import { comesToLight } from "./sentences";
+import { comesToLight } from "./sentences"; import { inHand } from "./held"; import { whatIsKept } from "./kept";
 import { ANIMAL, GROUND } from "./repair";
 import type { Deed, Rec } from "./types";
 
@@ -44,7 +44,7 @@ const BRINGS = /\b(?:fetch(?:es|ed)?|brings?|brought|bringing|comes? (?:back |in
 const MAKES = /\b(?:bak|cook|prepar|mak|fr[yi]|knead|mix|brew)/, UP = /^(?:take|lift|catch)$/;
 
 export function asTold(rec0: Rec): Rec {
-  const rec = structuredClone(rec0), cast = new Set(rec.cast.map((c) => c.id)), things = rec.things, all = rec.beats.flatMap((b) => b.deeds.map((d) => ({ b, d }))), text = (s: number) => rec.sentences[s - 1]?.text ?? "";
+  const rec = structuredClone(rec0); inHand(rec); whatIsKept(rec); const cast = new Set(rec.cast.map((c) => c.id)), things = rec.things, all = rec.beats.flatMap((b) => b.deeds.map((d) => ({ b, d }))), text = (s: number) => rec.sentences[s - 1]?.text ?? "";
   const names = (d: Deed, id: string) => d.with === id || d.to === id || d.who === id || d.end?.of === id || !!d.then && id in d.then, hasIt = (id: string) => /^in (\S+) (?:hands?|arms?)$/.exec(things[id] ?? "")?.[1];
 
   for (const { b, d } of all) {
@@ -139,7 +139,7 @@ export function asTold(rec0: Rec): Rec {
       continue;
     }
     // what somebody brings was not there before that word, and is in their hand from then on
-    const came = !cast.has(id) ? mine.find((q) => !q.d.made && cast.has(q.d.who) && [q.d.to, q.d.with].includes(id) && BRINGS.test(how0(q.d))) : undefined; if (came && came === first && !rec.sentences.some((s) => s.n < came.b.s && saysThing(s.text, id))) { things[id] = "gone"; if (!(came.d.then && came.d.then[id])) came.d.then = { ...came.d.then, [id]: `in ${came.d.who} hand` }; continue; }
+    const came = !cast.has(id) ? mine.find((q) => !q.d.made && cast.has(q.d.who) && [q.d.to, q.d.with].includes(id) && BRINGS.test(how0(q.d))) : undefined; if (came && came === first && /* (it comes with them, on their shoulder) */ things[id] !== `on ${came.d.who} shoulder` && things[id] !== `on ${came.d.who} back` && !rec.sentences.some((s) => s.n < came.b.s && saysThing(s.text, id))) { things[id] = "gone"; if (!(came.d.then && came.d.then[id])) came.d.then = { ...came.d.then, [id]: `in ${came.d.who} hand` }; continue; }
     // what the story brings later on ("that night there was a bowl on the floor") was not there before that
     if (!who && things[id] !== "gone" && !first && !mine.length) { const s = rec.sentences.find((q) => saysThing(q.text, id)), b = rec.beats.find((q) => q.s === s?.n), was = things[id]; if (s && s.n > 1 && b && cast.size && comesToLight(s.text)) { things[id] = "gone"; b.deeds.unshift({ who: [...cast][0], do: "other", made: true, word: s.text.trim().split(/\s+/)[0], then: { [id]: was } }); } continue; }
     // (what somebody puts there later was not there from the start)

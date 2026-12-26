@@ -11,3 +11,14 @@ export function fallen(S: Scene): { assembly: NonNullable<WorldBlock["assemblies
   if (now) S.shakes.push(S.T(s + 0.75)); const part = (id: string, l: [number, number][]) => ({ id, solids: [], drive: keys(l) });
   return { assembly: { id: "the-bridge", what: "great bridge", size: [0, 0, 0], seats: [], parts: [part("fallL", hang(-1)), part("fallR", hang(1)), part("splash", [[0, -9], [0.7, -4], [0.95, 0.4], [1.25, 0.1], [1.9, -9]])] } as never, support: { who: "the-bridge", t: 0, by: "none", move: "still", turn: { pitch: 0, yaw: 90 }, path: [{ t: 0, at: [-0.6, 0, -13] }] } as never };
 }
+
+/** the falling bridge stands behind the others for the lens that sees it fall, whichever way that one looks: across the view, never over the lens */
+export function behindLens<T extends { staging?: unknown }>(t: T): T {
+  type Shot = { cam?: { t: number; lens?: { yaw?: number } }[]; shakes?: number[]; world?: { supports?: { who: string; turn?: { yaw?: number }; path?: { at: number[] }[] }[] } };
+  for (const sh of ((t.staging as { shots?: Shot[] } | undefined)?.shots ?? [])) {
+    const it = sh.world?.supports?.find((q) => q.who === "the-bridge"); if (!it?.path?.length) continue;
+    const when = (sh.shakes ?? []).at(-1) ?? 0, yaw = sh.cam?.filter((c) => c.lens && c.t <= when + 0.001).at(-1)?.lens?.yaw ?? 0; if (Math.abs(yaw) < 15) continue;
+    const a = (yaw * Math.PI) / 180, about = -3.4, far = 15; it.path = [{ ...it.path[0], at: [Math.round(-Math.sin(a) * far * 100) / 100, 0, Math.round((about - Math.cos(a) * far) * 100) / 100] }]; it.turn = { ...it.turn, yaw: 90 + yaw };
+  }
+  return t;
+}

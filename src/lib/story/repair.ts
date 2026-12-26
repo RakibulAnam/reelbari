@@ -1,4 +1,5 @@
-import { landed, metLater } from "./landed"; import { placed } from "./placed";
+import { settle as meaning } from "./sense";
+import { grounded, strange } from "./apart"; import { landed, metLater } from "./landed"; import { placed } from "./placed";
 import { goalOf } from "./goals";
 import { allDo, befalls, unreal, weatherIn } from "./rules";
 import { sexAge, soundOf, wordsOf, underWay } from "./sentences";
@@ -36,7 +37,7 @@ const HOMES: [RegExp, string, string, boolean][] = [
   [/\b(?:blackboard|chalk|exam|classroom)\b/, "classroom", "a classroom", true], [/\b(?:laptop|computer|printer|stapler)\b/, "office", "an office", true], [/./, "living-room", "a living room", true],
 ];
 
-export function repair(rec0: Rec, /** ids of things that are drawn already */ known: readonly string[] = [], /** what the cast is called in the script */ names: Record<string, string> = {}): { rec: Rec; notes: string[] } {
+export function repair(rec0: Rec, /** ids of things that are drawn already */ known: readonly string[] = [], /** what the cast is called in the script */ names: Record<string, string> = {}): { rec: Rec; notes: string[]; /** a word that means several things → what it is here */ means: Record<string, string> } {
   const rec: Rec = structuredClone(rec0), notes: string[] = [], N = (s: string) => notes.push(s), of = (s: number): Sentence | undefined => rec.sentences[s - 1];
   // a sentence left out holds the picture: its states go on
   rec.beats = rec.sentences.map((s, i): Beat => rec.beats.find((b) => b.s === s.n) ?? { s: s.n, place: rec.beats.filter((b) => b.s < i + 1).pop()?.place ?? rec.beats[0]?.place ?? rec.places[0].id, deeds: [] });
@@ -117,7 +118,7 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
     if (GROUND.test(o) || /-(?:floor|ground|road|street|highway|path|yard)$/.test(o) || o === place) return i.pose === "hang" ? { ...i, of: o } : { pose: i.pose };
     const e = EDGE.exec(o)?.[1]; if (e !== undefined) { const p = here.has.find((h) => h === e || h.endsWith(`-${e}`)) ?? (e && placeIds.has(e) ? e : here.has.find((h) => /roof|ledge|cliff|wall|bridge/.test(h))); if (p) return { ...i, of: p }; if (i.pose === "hang") return { ...i, of: here.id }; }
     if (placeIds.has(o)) return { pose: i.pose };
-    const like = here.has.find((h) => h.split("-").includes(o) || o.split("-").includes(h)); if (like) o = like; else if (!(o in rec.things)) { here.has.push(o); N(`${o} ordered for ${here.id}`); }
+    const like = here.has.find((h) => h.split("-").includes(o) || o.split("-").includes(h)); if (like) o = like; else if (/* (the stairs of the house are not in the garden, unless this sentence says so) */ strange(rec, place, o)) return { pose: i.pose }; else if (!(o in rec.things)) { here.has.push(o); N(`${o} ordered for ${here.id}`); }
     return { ...i, of: o };
   };
   const st = new Map<string, Is>(), first = new Map<string, { s: number; d: Deed }>();
@@ -206,7 +207,7 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
     const car = near.find((x) => x === id || x === `${id}-carriage`) ?? id; if (!cast.has(car)) rec.things[car] ??= "in place"; b.deeds.unshift({ who: car, do: "go", how: "moves along", word: wordsOf(s.text)[0] ?? "", made: true }); N(`s${b.s} ${car} is moving`); }
   // man or woman, and how old: from what they are called, from "she" and "he", from the name
   for (const c of rec.cast) if (c.id !== "me" && !c.living && !(c.n && c.n > 1) && !ANIMAL.test(c.id.replace(/-/g, " "))) { const { gender, age } = sexAge({ id: c.id, name: names[c.id], what: c.what }, rec.sentences); if (gender) c.sex = gender; if (age) c.age = age; }
-  notes.push(...metLater(rec)); return { rec, notes };
+  notes.push(...grounded(rec), ...metLater(rec)); const means = meaning(rec, (a, b) => rename(rec, a, b)); for (const [a, b] of Object.entries(means)) N(`${a} is a ${b} here`); return { rec, notes, means };
 }
 export function rename(rec: Rec, a: string, b: string) {
   const f = (x: string | undefined) => (x === a ? b : x), is = (i: Is | undefined) => { if (i?.of === a) i.of = b; };

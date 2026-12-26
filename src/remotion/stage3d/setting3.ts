@@ -55,7 +55,10 @@ const placeSeed = (o: Opts): number => (o.plan ? o.plan.seed % 9973 : o.set.wall
 export type Opts = { /** what lies round a described place in this shot (holds3.ts deepOf) */ deep?: "water" | "vacuum" | null; /** how far back a game goes, room metres: the place stands behind it */ reach?: number; /** how far under the people's floor the land lies, room units */ low?: number; set: SetPlan; plan: PlacePlan | null; placed: readonly Placed[]; hour?: number; weatherK?: number; seed: number; out: boolean; lamp?: boolean; dark: number; look: Look3; weather?: string; /** travelling: only the ground and what is far; the roadside goes by itself (rides3.ts) */ ride?: { region: Region; water: boolean }; /** ground of the world block that has a shape of its own lies here (surface3.ts): no flat one is laid, only its colour far out; water or not */ bare?: { col: string; wet: boolean; /** water to the skyline: nothing stands round it */ sea?: boolean } };
 /** a described place as the shot has it: under water and in space its own ground and things, and the deep or the stars instead of its day */
 const landIn = (o: Opts): Land | null => { const l = !o.ride ? landOf(o.plan) : null; return l && o.deep ? { ...l, sky: o.deep === "water" ? "deep" : "stars", sea: false, on: l.on === "water" ? null : l.on } : l; };
-export function setting3(o: Opts): Setting {
+/** a cabin of metal, a cave, a vault: its walls and floor are of what it is made of, whatever colours the reel's rooms have */
+export const RAW = /^bare_/, inOwn = (o: Opts): Opts => (o.plan && RAW.test(o.plan.recipe) && !o.plan.outdoor ? { ...o, set: { ...o.set, wall: o.plan.pal.wall, floor: o.plan.pal.floor } } : o);
+export function setting3(o0: Opts): Setting {
+  const o = inOwn(o0);
   const { set, plan } = o, indoor = o.ride ? false : plan ? !plan.outdoor : set.place === "room", L: PlaceLight | null = plan ? placeLight(o.weather ? { mods: { ...plan.mods, weather: o.weather as typeof plan.mods.weather } } : plan, o.hour ?? plan.mods.hour, o.weatherK) : null;
   const evening = set.light === "evening" ? 1 : 0, h = o.hour ?? plan?.mods.hour ?? 12, low = L ? Math.max(0, 1 - Math.abs(h - 17.9) / 2.2, 1 - Math.abs(h - 6.3) / 1.4) : evening, dark = indoor ? Math.max(o.dark, set.light === "lit" || (L?.lit ?? false) ? 0.7 : 0) : L ? Math.max(L.dark, o.dark * 0.8) : o.dark;
   const hour: Hour3 = { dark: Math.min(1, dark), low: Math.min(1, low), indoor, top: L?.top ?? (o.dark > 0.5 ? "#18235c" : evening ? "#e58a63" : "#5db2ee"), hor: L?.low ?? (o.dark > 0.5 ? "#34458f" : evening ? "#ffd29a" : "#d3eefa"), dull: L ? Math.min(1, L.wx.grey + L.wx.fog * 0.5) : 0, out: o.out, ...(o.lamp ? { lamp: true } : {}) };
@@ -76,11 +79,11 @@ function room(o: Opts, L: PlaceLight | null, near: THREE.Group, hour: Hour3, sid
   const wall = plan && L && wUse ? mix(WALLS[wUse.part](ctxOf(plan, L, "far"), wUse), set.wall || plan.pal.wall, 0.25) : set.wall, fUse = items("ground")[0]?.part ?? "", kind = FLOORS.find(([re]) => re.test(fUse))?.[1] ?? "tiles", floor = plan ? mix(plan.pal.floor, set.floor, 0.5) : set.floor;
   const b = new Bench(look), px = (x: number) => ((x - W / 2) * WALL) / 3000, py = (y: number) => at(0, y, WALL)[1];
   const holes = o.placed.filter((p) => HOLES[p.kind]).map((p) => { const [x, y, w, h] = HOLES[p.kind], x0 = p.x + (p.flip ? p.w - x - w : x); return { x0: px(x0), x1: px(x0 + w), y0: py(FLOOR + y + h) < 0.1 ? -0.3 : py(FLOOR + y + h), y1: py(FLOOR + y) }; });
-  const warm = rich(wall, seed); const wide = ROOM.x + 0.1; wallWith(b, warm, holes, -wide, wide, -0.3, ROOM.y + 0.1, WALL);
+  const raw = !!plan && RAW.test(plan.recipe), warm = raw ? wall : rich(wall, seed); const wide = ROOM.x + 0.1; wallWith(b, warm, holes, -wide, wide, -0.3, ROOM.y + 0.1, WALL);
   // the skirting board, a picture rail, and the ceiling's edge
   const cut = (y: number, h: number, t: number, col: string) => { let x = -wide; for (const q of [...holes.filter((g) => g.y0 < y && g.y1 > y).sort((a, c) => a.x0 - c.x0), { x0: wide, x1: wide }]) { if (q.x0 - x > 0.05) b.on().box(q.x0 - x, h, t, col, (q.x0 + x) / 2, y, -WALL + t / 2 - 0.05); x = q.x1; } };
   cut(0, 0.46, 0.24, shade(floor, -0.3)); cut(py(330), 0.16, 0.18, shade(warm, -0.16));
-  const back = new THREE.Group(); back.add(b.build({ seed })); /* (the lens often stands outside, looking in over a wall that is not there then: the floor goes on under it) */ near.add(layFloor(look, kind, rich(floor, seed + 2), seed, ROOM.x + 26, -WALL - 26, ROOM.z + 26));
+  const back = new THREE.Group(); back.add(b.build({ seed })); /* (the lens often stands outside, looking in over a wall that is not there then: the floor goes on under it) */ near.add(layFloor(look, kind, raw ? floor : rich(floor, seed + 2), seed, ROOM.x + 26, -WALL - 26, ROOM.z + 26));
   // (the wall we know is one of the four: seen from behind it is not there, with all that hangs on it)
   near.add(back); sides.push({ o: back, at: [0, 0, -WALL], n: [0, 0, 1] });
   for (const q of around(o, L, warm, shade(floor, -0.3), seed, hour)) { near.add(q.o); sides.push(q); }

@@ -1,0 +1,490 @@
+[
+{
+"id": "mars",
+"lang": "en",
+"what": "red plain on Mars",
+"text": "The rover stops beside the ship.",
+"want": "mars|stars|crater|rock|sand|dune",
+"has": [],
+"things": [
+"ship"
+],
+"cast": "astronaut",
+"inside": false,
+"no": "sea|water"
+},
+{
+"id": "bamboo-forest",
+"lang": "en",
+"what": "bamboo forest with a stone path",
+"text": "The monk walks along the stone path.",
+"want": "forest|tree|woods|bamboo",
+"has": [],
+"things": [],
+"cast": "monk",
+"inside": false,
+"no": "mountains|city"
+},
+{
+"id": "wine-cellar",
+"lang": "en",
+"what": "stone cellar under the castle",
+"text": "The guard hears a noise behind the barrels.",
+"want": "stone|barrel|cave",
+"has": [
+"barrel"
+],
+"things": [],
+"cast": "guard",
+"inside": true,
+"no": "street"
+},
+{
+"id": "metro-platform",
+"lang": "en",
+"what": "underground metro platform",
+"text": "The last train leaves the platform.",
+"want": "station_platform|train|rail",
+"has": [],
+"things": [],
+"cast": "woman",
+"inside": false,
+"no": ""
+},
+{
+"id": "skyscraper",
+"lang": "en",
+"what": "foot of a glass skyscraper",
+"text": "He looks up at the forty-storey tower.",
+"want": "office_block|flats|tall|tower|city",
+"has": [],
+"things": [],
+"cast": "man",
+"inside": false,
+"no": ""
+},
+{
+"id": "submarine",
+"lang": "en",
+"what": "inside a submarine control room",
+"text": "The captain looks through the periscope.",
+"want": "control_panel|hatch|round_port|pipes|cabin",
+"has": [],
+"things": [],
+"cast": "captain",
+"inside": true,
+"no": "office"
+},
+{
+"id": "snow-bank",
+"lang": "en",
+"what": "snow bank beside a frozen road",
+"text": "The car is stuck in the snow bank.",
+"want": "snow|ice",
+"has": [
+"car"
+],
+"things": [],
+"cast": "",
+"inside": false,
+"no": "bank_hall"
+},
+{
+"id": "piggy",
+"lang": "bn",
+"what": "ব্যাংকের কাউন্টার",
+"text": "করিম ব্যাংকে টাকা জমা দিল।",
+"want": "bank_hall|counter|till",
+"has": [],
+"things": [],
+"cast": "man",
+"inside": true,
+"no": "river"
+},
+{
+"id": "river-bn",
+"lang": "bn",
+"what": "নদীর পাড়, কাশফুল ফুটেছে",
+"text": "মাঝি নদীর পাড়ে বসে আছে।",
+"want": "river",
+"has": [],
+"things": [],
+"cast": "boatman",
+"inside": false,
+"no": "bank_hall"
+},
+{
+"id": "circus-ring",
+"lang": "en",
+"what": "circus ring inside a striped tent",
+"text": "The clown falls over in the ring.",
+"want": "tent|curtain|spot|circus|stage",
+"has": [],
+"things": [],
+"cast": "clown",
+"inside": true,
+"no": "boxing"
+},
+{
+"id": "basketball-court",
+"lang": "en",
+"what": "basketball court behind the school",
+"text": "He throws the ball at the hoop.",
+"want": "hoop|bleachers|court",
+"has": [],
+"things": [],
+"cast": "boy",
+"inside": false,
+"no": "court_hall|judge"
+},
+{
+"id": "fire-station",
+"lang": "en",
+"what": "fire station garage with a red engine",
+"text": "The bell rings and they run to the engine.",
+"want": "garage|store_house|fire",
+"has": [],
+"things": [],
+"cast": "firefighter",
+"inside": true,
+"no": "platform|space"
+},
+{
+"id": "radio-station",
+"lang": "en",
+"what": "radio station studio with a microphone",
+"text": "She reads the news.",
+"want": "microphone|studio|control_panel|office",
+"has": [],
+"things": [],
+"cast": "newsreader",
+"inside": true,
+"no": "platform|space_station"
+},
+{
+"id": "car-plant",
+"lang": "en",
+"what": "car plant with robot arms",
+"text": "The robot arm drops a door.",
+"want": "machine|store_house|factory|work_bench",
+"has": [],
+"things": [],
+"cast": "worker",
+"inside": true,
+"no": "forest|garden|house_plant"
+},
+{
+"id": "desert-camp",
+"lang": "en",
+"what": "desert camp with tents at night",
+"text": "The camel driver lights a fire.",
+"want": "sand|dune|desert",
+"has": [],
+"things": [],
+"cast": "camel driver",
+"inside": false,
+"no": ""
+},
+{
+"id": "volcano",
+"lang": "bn",
+"what": "আগ্নেয়গিরির মুখের কাছে",
+"text": "বিজ্ঞানী আগ্নেয়গিরির কাছে গেল।",
+"want": "volcano|lava|rock",
+"has": [],
+"things": [],
+"cast": "scientist",
+"inside": false,
+"no": ""
+},
+{
+"id": "launch-ghat",
+"lang": "bn",
+"what": "সদরঘাট লঞ্চঘাট",
+"text": "যাত্রীরা লঞ্চে উঠছে।",
+"want": "ghat|river|water|ship",
+"has": [],
+"things": [],
+"cast": "passenger",
+"inside": false,
+"no": "stars"
+},
+{
+"id": "swim-pool",
+"lang": "en",
+"what": "swimming pool with lanes",
+"text": "The swimmer dives into the pool.",
+"want": "lane_ropes|diving|pool|water",
+"has": [],
+"things": [],
+"cast": "swimmer",
+"inside": false,
+"no": "billiard"
+},
+{
+"id": "ice-lake",
+"lang": "en",
+"what": "frozen lake among pines",
+"text": "The ice cracks under his skates.",
+"want": "ice|snow",
+"has": [],
+"things": [],
+"cast": "skater",
+"inside": false,
+"no": "lake_boat"
+},
+{
+"id": "prison-yard",
+"lang": "en",
+"what": "prison cell with a small window",
+"text": "The prisoner counts the days.",
+"want": "cell",
+"has": [],
+"things": [],
+"cast": "prisoner",
+"inside": true,
+"no": "lab|phone"
+},
+{
+"id": "ship-bow",
+"lang": "en",
+"what": "deck of a sailing ship",
+"text": "The lookout stands at the bow.",
+"thing": "bow",
+"drawn": "^$|deck|ship|prow",
+"cast": "sailor",
+"inside": false,
+"no": "archer|weapon|ribbon",
+"has": [],
+"things": [
+"bow"
+]
+},
+{
+"id": "notice-board",
+"lang": "en",
+"what": "school hall",
+"text": "The girl reads her name on the board.",
+"thing": "board",
+"drawn": "notice|board",
+"cast": "girl",
+"inside": true,
+"no": "surf",
+"has": [],
+"things": [
+"board"
+]
+},
+{
+"id": "skate-board",
+"lang": "en",
+"what": "skate park",
+"text": "He jumps on his board and slides down the rail.",
+"thing": "board",
+"drawn": "skateboard",
+"cast": "skater",
+"inside": false,
+"no": "blackboard|surf",
+"has": [],
+"things": [
+"board"
+]
+},
+{
+"id": "vampire-bat",
+"lang": "bn",
+"what": "পুরনো গুহা",
+"text": "গুহা থেকে একটা বাদুড় উড়ে এল।",
+"thing": "bat",
+"drawn": "creature|recipe",
+"cast": "boy",
+"inside": false,
+"no": "cricket",
+"has": [],
+"things": [
+"bat"
+]
+},
+{
+"id": "baseball-bat",
+"lang": "en",
+"what": "baseball field",
+"text": "The batter swings the bat and hits a home run.",
+"thing": "bat",
+"drawn": "baseball_bat|baseball",
+"cast": "batter",
+"inside": false,
+"no": "creature|cricket",
+"has": [],
+"things": [
+"bat"
+]
+},
+{
+"id": "barn-mouse",
+"lang": "en",
+"what": "old barn",
+"text": "A mouse steals the cheese.",
+"thing": "mouse",
+"drawn": "creature|recipe",
+"cast": "farmer",
+"inside": false,
+"no": "computer",
+"has": [],
+"things": [
+"mouse"
+]
+},
+{
+"id": "violin-bow",
+"lang": "en",
+"what": "concert hall",
+"text": "The violinist lifts the bow and plays.",
+"thing": "bow",
+"drawn": "violin",
+"cast": "violinist",
+"inside": true,
+"no": "archer|weapon",
+"has": [],
+"things": [
+"bow"
+]
+},
+{
+"id": "squirrel-nut",
+"lang": "en",
+"what": "oak forest",
+"text": "The squirrel hides a nut.",
+"thing": "nut",
+"drawn": "acorn|food|fruit|hazel",
+"cast": "squirrel",
+"inside": false,
+"no": "metal|bolt",
+"has": [],
+"things": [
+"nut"
+]
+},
+{
+"id": "phone-ring-key",
+"lang": "en",
+"what": "front door of a house",
+"text": "He takes the ring of keys and opens the door.",
+"thing": "keys",
+"drawn": "key",
+"cast": "man",
+"inside": false,
+"no": "",
+"has": [],
+"things": [
+"keys"
+]
+},
+{
+"id": "elephant-trunk",
+"lang": "en",
+"what": "savanna",
+"text": "The elephant sprays water with its trunk.",
+"thing": "trunk",
+"drawn": "^$|body|elephant",
+"cast": "elephant",
+"inside": false,
+"no": "tin_trunk|chest|log",
+"has": [],
+"things": [
+"trunk"
+]
+},
+{
+"id": "car-trunk",
+"lang": "en",
+"what": "parking lot beside a car",
+"text": "He puts the suitcase in the trunk of the car.",
+"thing": "trunk",
+"drawn": "^$|car",
+"cast": "man",
+"inside": false,
+"no": "tin_trunk|log",
+"has": [
+"car"
+],
+"things": [
+"trunk"
+]
+},
+{
+"id": "oil-drum",
+"lang": "en",
+"what": "harbour with oil drums",
+"text": "The worker rolls the drum to the ship.",
+"thing": "drum",
+"drawn": "barrel|oil",
+"cast": "dock worker",
+"inside": false,
+"no": "dhol|instrument",
+"has": [],
+"things": [
+"drum"
+]
+},
+{
+"id": "pot-plant",
+"lang": "en",
+"what": "balcony",
+"text": "She waters the plant.",
+"thing": "plant",
+"drawn": "plant|pot",
+"cast": "woman",
+"inside": false,
+"no": "factory",
+"has": [],
+"things": [
+"plant"
+]
+},
+{
+"id": "music-note",
+"lang": "en",
+"what": "bus seat",
+"text": "He finds a note in his pocket: meet me at six.",
+"thing": "note",
+"drawn": "paper|letter|note",
+"cast": "boy",
+"inside": true,
+"no": "music|taka",
+"has": [],
+"things": [
+"note"
+]
+},
+{
+"id": "book-page",
+"lang": "bn",
+"what": "ঘরের টেবিল",
+"text": "মিতু বইয়ের পাতা উল্টাল।",
+"thing": "page",
+"drawn": "paper|page|book",
+"cast": "girl",
+"inside": true,
+"no": "leaf",
+"has": [],
+"things": [
+"page"
+]
+},
+{
+"id": "cannon-ball",
+"lang": "en",
+"what": "pirate ship deck",
+"text": "The cannon fires a ball at the enemy ship.",
+"thing": "ball",
+"drawn": "cannon|iron|metal",
+"cast": "pirate",
+"inside": false,
+"no": "football",
+"has": [],
+"things": [
+"ball"
+]
+}
+]

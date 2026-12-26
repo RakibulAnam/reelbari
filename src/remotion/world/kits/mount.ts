@@ -11,16 +11,16 @@ import { attrsOf } from "./words";
  */
 const U: P3 = [0, 1, 0], Z: P3 = [0, 0, 1], BACK = -1.35, /* (the people stand at 1.2: a hand behind the edge, so the side under them is in the picture) */ FRONT = 1.68, MID = (BACK + FRONT) / 2, DEEP = FRONT - BACK;
 /** metres a second, and how deep the land lies, for each part it can be and for each vehicle */
-const SPEED: Record<string, number> = { train: 14, bus: 10, truck: 9, van: 9, car: 11, cart: 1.3, tractor: 3, raft: 0.5, ship: 3.2, trawler: 2.6, submarine: 2.6, balloon: 1.2 };
+const SPEED: Record<string, number> = { train: 14, bus: 10, truck: 9, van: 9, car: 11, cart: 1.3, tractor: 3, raft: 0.5, ship: 3.2, trawler: 2.6, submarine: 2.6, balloon: 1.2, cablecar: 0.7 };
 const seeded = (i: number, k: number) => { const v = Math.sin(i * 91.7 + k * 47.3) * 9301.77; return v - Math.floor(v); };
 
 export function mountOn(id: string, what: string): Machine {
   const [, part, noun = "", front] = what.split(" "), kind = part as string, a = attrsOf(noun), H = kind === "roof" ? Math.max(1.5, a.size[1]) : kind === "bed" ? 1.1 : kind === "deck" ? (noun === "ship" ? 3 : 1.3) : kind === "raft" ? 0.22 : kind === "hull" ? 1 : 9, b = new Bench(id, what, [8, H, DEEP]), v = / still$/.test(what) ? 0 : SPEED[noun] ?? 8, m = b.m as Machine & { low?: number };
-  m.goes = { on: "space", by: "none", top: 0 }; m.low = H; m.under = true;
+  m.goes = { on: "space", by: "none", top: 0 }; m.low = noun === "cablecar" ? 16 : H; m.under = true;
   if (front === "front") { basket(b, true); return m; }
-  b.part("top"); (BODY[kind] ?? BODY.roof)(b, a.c, a.c2, H, noun); if (kind === "wing" || kind === "basket") clouds(b, kind === "wing", v); else if (kind === "roof" || kind === "bed") land(b, H, v, noun === "train"); else sea(b, H, v);
+  b.part("top"); (BODY[kind] ?? BODY.roof)(b, a.c, a.c2, H, noun); if (noun === "cablecar") clouds(b, false, v); else if (kind === "wing" || kind === "basket") clouds(b, kind === "wing", v); else if (kind === "roof" || kind === "bed") land(b, H, v, noun === "train"); else sea(b, H, v);
   if (what.includes("+ship")) ship(b, H, v);
-  if (kind === "roof" || kind === "bed") over(b, H); return m;
+  if ((kind === "roof" || kind === "bed") && noun !== "cablecar") over(b, H); return m;
 }
 const planks = (b: Bench, x0: number, x1: number, z0: number, z1: number, c: string, step = 0.42) => { b.box([(x0 + x1) / 2, -0.09, (z0 + z1) / 2], [x1 - x0, 0.18, z1 - z0], c); for (let z = z0 + step; z < z1 - 0.05; z += step) b.line([[x0, 0.004, z], [x1, 0.004, z]], 0.018, tone(c, -0.3)); };
 const wheel = (b: Bench, x: number, y: number, r: number) => { b.tube([x, y, FRONT - 0.3], [x, y, FRONT + 0.05], r, DARK).disc([x, y, FRONT + 0.052], Z, r * 0.5, STEEL, undefined, tone(STEEL, -0.2)); };
@@ -31,12 +31,13 @@ const BODY: Record<string, (b: Bench, c: string, c2: string, H: number, noun: st
   roof: (b, c, c2, H, noun) => {
     // (its edge right under their feet: the windows below it say what they are on)
     const FRONT = 1.42, MID = (BACK + FRONT) / 2, DEEP = FRONT - BACK;
-    const train = noun === "train", x0 = train ? -19 : -5.2, x1 = train ? 5.4 : 4.4, top = train ? "#8b959e" : tone(c, 0.12), car = (a: number, z: number) => {
+    const train = noun === "train", hung = noun === "cablecar", x0 = train ? -19 : hung ? -2.9 : -5.2, x1 = train ? 5.4 : hung ? 2.9 : 4.4, top = train ? "#8b959e" : tone(c, 0.12), car = (a: number, z: number) => {
       const L = z - a, mx = (a + z) / 2; b.box([mx, -H / 2 - 0.1, MID], [L, H - 0.5, DEEP - 0.16], c).box([mx, -0.1, MID], [L + 0.1, 0.2, DEEP], top).box([mx, -1.2, FRONT - 0.06], [L, 0.14, 0.05], c2);
       for (let x = a + 0.9; x < z - 0.6; x += 1.45) b.add({ k: "mark", pts: [[x - 0.48, -1, FRONT - 0.07], [x + 0.48, -1, FRONT - 0.07], [x + 0.48, -0.26, FRONT - 0.07], [x - 0.48, -0.26, FRONT - 0.07]], c: "#bfe0ea", fin: "glass" });
       for (let x = a + 0.5; x < z; x += train ? 1.5 : 1.9) b.line([[x, 0.012, BACK], [x, 0.012, FRONT]], 0.05, tone(top, -0.2)); b.line([[a, 0.05, BACK + 0.05], [z, 0.05, BACK + 0.05]], 0.09, tone(top, -0.3));
     };
     car(x0, x1); if (train) { car(6.3, 24); b.box([5.85, -1.6, MID], [0.9, 1.8, 1.6], DARK); for (const x of [-7.4, -4.3, -1.75, 1.75, 4.3, 8]) b.tube([x, 0, BACK + 0.55], [x, 0.24, BACK + 0.55], 0.12, STEEL).lathe([x, 0.22, BACK + 0.55], [x, 0.42, BACK + 0.55], [[0, 0.3], [0.5, 0.26], [1, 0.05]], tone(STEEL, 0.15)); }
+    /* (it hangs on its arm from a wheel on the rope, behind who stands there) */ else if (hung) { b.box([0, 1.7, BACK + 0.1], [0.26, 3.4, 0.2], STEEL).box([0, 0.12, BACK + 0.25], [1.5, 0.24, 0.5], DARK); for (const x of [-0.42, 0.42]) b.tube([x, 3.5, BACK], [x, 3.5, BACK + 0.24], 0.3, DARK); b.box([0, 3.42, BACK + 0.12], [1.2, 0.2, 0.14], STEEL).line([[-60, 9.5, BACK + 0.12], [0, 3.84, BACK + 0.12], [60, 2.6, BACK + 0.12]], 0.09, "#30343c"); }
     else { rail(b, x0 + 0.2, x1 - 0.2, BACK + 0.12, 0.42, STEEL, 2); for (const x of [x0 + 0.15, x1 - 0.15]) b.line([[x, 0, BACK + 0.1], [x, 0.42, BACK + 0.1], [x, 0.42, FRONT - 0.2], [x, 0, FRONT - 0.2]], 0.06, STEEL); for (const [x, r, k] of [[-2.3, 0.42, 0], [-3.1, 0.36, 1], [2.5, 0.4, 2], [3.2, 0.34, 0]] as const) b.ball([x, r * 0.72, BACK + 0.62], [r * 2.2, r * 1.6, r * 1.7], ["#c8a46a", "#b98f56", "#d3b27c"][k]); for (const x of [x0 + 1.6, x1 - 1.6]) wheel(b, x, -H + 0.45, 0.45); }
   },
   // planks between low boards; ahead the cab, or the ox and the load of hay

@@ -34,7 +34,7 @@ export const over: NonNullable<ArtStyle["frame"]> = (_dark, more) => {
 };
 
 // ───────────── the ways into the next picture ─────────────
-const W = 1080, H = 1920, P = 1500;
+const W = 1080, H = 1920, P = 1500, /** how far the leaves stay open */ GAP = 0.6;
 /** a door leaf hinged on one side, `a` 0 shut .. 1 wide open: worked out by hand, every renderer can draw it */
 const Leaf: React.FC<{ side: 1 | -1; a: number; away: boolean }> = ({ side, a, away }) => {
   const t = (a * Math.PI) / 2.05, x0 = side < 0 ? 0 : W, pt = (u: number, y: number) => { const X = u * (W / 2 + 4) * Math.cos(t), Z = u * (W / 2) * Math.sin(t) * (away ? 1 : -0.6), k = P / (P + Z), px = x0 - side * X; return [W / 2 + (px - W / 2) * k, H / 2 + (y - H / 2) * k] as const; }, quad = (u0: number, u1: number, y0: number, y1: number) => [pt(u0, y0), pt(u1, y0), pt(u1, y1), pt(u0, y1)].map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), dim = 1 - a * 0.6, tone = (c: [number, number, number]) => `rgb(${c.map((v) => Math.round(v * dim)).join()})`;
@@ -47,7 +47,7 @@ export const join: NonNullable<ArtStyle["join"]> = ({ id, half, k }) => {
   // the light under a door, and somebody's two feet go by before it: never a plain black picture, which looks like a fault
   if (id === "retro_steps") { const x = half === "out" ? 190 + k * 330 : 540 + k * 330, n = Math.floor(k * 2); return <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={full} shapeRendering="crispEdges"><rect width={W} height={H} fill="#0a0810" /><rect x={96} y={300} width={888} height={890} fill="#120e18" /><rect x={96} y={1190} width={888} height={34} fill="#ffc470" /><polygon points="96,1224 984,1224 1080,1560 0,1560" fill="#6a4426" /><polygon points="160,1224 920,1224 980,1400 100,1400" fill="#93602f" />{[0, 1].map((i) => <polygon key={i} points={`${x + i * 120},1190 ${x + 76 + i * 120},1190 ${x + 96 + i * 124},${i === n ? 1470 : 1540} ${x - 20 + i * 116},${i === n ? 1470 : 1540}`} fill="#0d0a12" />)}</svg>; }
   if (id !== "retro_door") return null; const out = half === "out";
-  // it falls shut before the lens, all at once; behind it is dark, and then it opens away from us on another place
-  const u = out ? 1 - Math.min(1, (k * 1.12) ** 2) : Math.max(0, (k - 0.16) / 0.84), a = u * u * (3 - 2 * u), veil = out ? (1 - a) * 0.5 : (1 - a) * 0.85;
+  // it falls to before the lens, all at once, but never quite shut: through the gap one sees who is there, and then it opens away from us on another place
+  const u = out ? 1 - Math.min(1, (k * 1.12) ** 2) : Math.max(0, (k - 0.16) / 0.84), a = GAP + (1 - GAP) * u * u * (3 - 2 * u), veil = (1 - a) * 0.5;
   return <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={full}>{veil > 0.01 ? <rect width={W} height={H} fill="#05040a" opacity={veil} /> : null}<Leaf side={-1} a={a} away={!out} /><Leaf side={1} a={a} away={!out} /></svg>;
 };

@@ -38,6 +38,10 @@ export function project(c: Cam, p: P3): Seen {
 }
 /** a room point as a lens has it: to its right, up, and how far before it (room units) */
 export function intoLens(c: Lens, p: P3): P3 { const a = axes(c), d: P3 = [p[0] - c.eye[0], p[1] - c.eye[1], p[2] - c.eye[2]]; return [d[0] * a.r[0] + d[2] * a.r[2], d[0] * a.u[0] + d[1] * a.u[1] + d[2] * a.u[2], d[0] * a.f[0] + d[1] * a.f[1] + d[2] * a.f[2]]; }
+/** a corner of something large that reaches past the lens: drawn at the lens' own plane, on its own side. Turned round by the sum it would be one flat colour over the whole page */
+export function beside(c: Cam, p: P3): Seen { const q = project(c, p); if (c.kind === "crop" || q.z >= 0.4) return q; const a = axes(c).f, on = project(c, go(p, a, 0.4 - q.z)); return { ...on, z: q.z }; }
+/** the way a lens looks through a point of its picture (its roll left out) */
+export function rayOf(c: Lens, x: number, y: number): P3 { const a = axes(c); return go(go(a.f, a.r, (x - c.cx) / c.f), a.u, (c.cy - y) / c.f); }
 /** a flat shape of the room on the picture; what lies behind the lens is cut off. Empty: nothing of it is before the lens */
 export function polyOf(c: Lens, pts: readonly P3[]): { x: number; y: number }[] {
   const q = pts.map((p) => intoLens(c, p)), out: P3[] = [], N = 0.4;

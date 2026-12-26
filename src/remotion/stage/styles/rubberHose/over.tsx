@@ -32,10 +32,10 @@ const SHUTS = true;
 const closes = (s: Show) => (s.mood === "grief" || s.mood === "real" ? 48 : 34);
 /** the words have been read by the time the hole is small */
 export const mute = (): boolean => { const s = show(); return !!s.own?.end && s.dur >= 60 && s.dur - s.f < closes(s) * 0.45; };
-/** the last picture closes round what matters most, waits a beat with one eye on it, and shuts. Quick for a joke, slow and whole for a sad one */
+/** the last picture closes round what matters most, waits a beat with all of it in the light, and shuts on the eye. Quick for a joke, slow and whole for a sad one */
 function closing(s: Show): React.ReactNode {
   const slow = s.mood === "grief" || s.mood === "real", len = closes(s), left = s.dur - s.f; if (!s.own?.end || left > len || s.dur < 60) return null;
-  const c = ringOf(s), q = s.faces.find((f) => f.who === s.weeps) ?? s.lead, u = 1 - left / len, /* (those who laugh together are all in it) */ small = s.glee && !slow ? c.r * 0.86 : slow || !q ? c.r * 0.72 : Math.max(190, q.r * 1.9), x = slow || !q || s.glee ? c.x : mix(c.x, q.x, ease(clamp(u * 2))), y = slow || !q || s.glee ? c.y : mix(c.y, q.y, ease(clamp(u * 2)));
+  const c = ringOf(s), q = s.faces.find((f) => f.who === s.weeps) ?? s.lead, u = 1 - left / len, /* (the last picture has them whole: it goes to the eye only while it shuts) */ small = Math.max(260, c.r), on = slow || !q || s.glee ? 0 : ease(clamp((u - 0.84) / 0.16)), x = q ? mix(c.x, q.x, on) : c.x, y = q ? mix(c.y, q.y, on) : c.y;
   const r = u < 0.42 ? mix(1300, small, 1 - (1 - u / 0.42) ** 3) : u < 0.84 ? small * (1 + (slow ? 0 : 0.05 * pulse(0, s))) : small * (1 - ((u - 0.84) / 0.16) ** 2);
   return iris(x, y, SHUTS ? (left <= 1 ? 0 : r) : u < 0.84 ? r : small * (1 - 0.3 * ((u - 0.84) / 0.16)), s.g);
 }

@@ -1,3 +1,4 @@
+import { fitsHead } from "../story/apart";
 import { ThingSchema, type SceneTimeline, type Screen, type Thing } from "../../remotion/schema";
 import { putOnGear } from "./gear"; import { alike } from "../story/same";
 import { readLedger } from "./ledger";
@@ -19,12 +20,13 @@ import { buildPiece, type BuiltPiece } from "./builds";
 import { cameraContext, plainCamera, wishReel } from "./camera";
 import type { Wish } from "../looks/direction/types";
 import { heightOf } from "../../remotion/stage/look";
+import { readable } from "./readable";
 import { formFor, frontWindows, lowered } from "./forms";
 import { contestsOf } from "./contests";
 import { OWN_PIECES, TREE } from "../story/stage/needs";
 import { sized } from "../story/stage/props";
 import { briefOf, clockTime } from "../story/stage/order";
-import { byCode, filmStoryLater, keptRecord, stageStoryLater, tellStory } from "../story";
+import { behindLens } from "../story/bridge"; import { byCode, filmStoryLater, keptRecord, stageStoryLater, tellStory } from "../story";
 import { fromRecord, type Held } from "../story/check/rescue";
 import { film, onceEach, shownByWorld, tellWorld, type Hint } from "./finish";
 import { camStyleOf, castFor, reelSeed, shotKit, soundFor, toneFor, type KitReelRaw } from "./kit";
@@ -33,7 +35,7 @@ import { creaturesOutOfTheCast, designCast, livingThings, peopleOutOfTheThings, 
 import { designScreenKits, designScreens, needsScreen } from "./screens";
 import { clockIn, isDayInLife, kit5Budget, shotKit5 } from "./kit5";
 import { formatFor, formatNotes, formatSound, readFormatId, type FormatId } from "../formats";
-import { besideThePitch, chairOf, designSet, lightFor, planSet, repairPlacement } from "./sets";
+import { tallIn, besideThePitch, chairOf, designSet, lightFor, planSet, repairPlacement } from "./sets";
 import { superviseScript } from "./supervisor";
 import { stageActs, type ToldStep } from "./acts";
 import { hash32 } from "../../remotion/stage/seed";
@@ -133,7 +135,13 @@ export function layerDeadlines(start: number, deadline: number): { l1: number; l
 // (a Bangla name is short in letters: রনি, তুলি)
 const roleWord = (role: string | undefined): string[] => { const w = (role ?? "").split(/[,(;]/)[0].trim().split(/\s+/).pop() ?? ""; return w.length >= 4 || (/[\u0980-\u09FF]/.test(w) && w.length >= 3) ? [w] : []; };
 
-export async function runStudio(input: SceneTimeline, call0: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
+export async function runStudio(input: SceneTimeline, call: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
+  const r = await makeStaging(input, call, opts), fit = readable(r.timeline);
+  if (!fit) { console.error("[studio] the staged reel cannot be read and could not be mended"); return { ...r, ok: false, degraded: true, notes: [...r.notes, "the staging could not be read"] }; }
+  if (fit.mended.length) console.warn(`[studio] mended before the render: ${fit.mended.slice(0, 8).join("; ")}`);
+  return fit.mended.length ? { ...r, timeline: fit.timeline, notes: [...r.notes, ...fit.mended.slice(0, 8).map((m) => `brought inside what the renderer reads: ${m}`)] } : r;
+}
+async function makeStaging(input: SceneTimeline, call0: Caller | null, opts: StudioOptions = {}): Promise<StudioResult> {
   const start = Date.now();
   const budget = (opts.budgetMs ?? 130_000) * TIME_SCALE;
   // never past the caller's deadline (a route's work() budget), so the code fallbacks still run before the route's limit
@@ -275,7 +283,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     // (what hangs on the wall and is reached from a chair, a ladder, a bed hangs over it)
     if (story) for (const b of story.rec.beats) for (const d of b.deeds) { const up = d.to ? pieceId(d.to) : "", on = d.end?.rel === "on" && d.end.of ? pieceId(d.end.of) : ""; for (const p of plans) { const a = p.pieces.find((q) => q.id === up), c = p.pieces.find((q) => q.id === on); if (a && c && a !== c && a.x !== undefined && c.x !== undefined && sets.some((q) => q.builds.some((x) => x.id === a.id && x.hangs !== undefined))) a.x = Math.max(20, Math.min(80, c.x + (c.x < 50 ? 14 : -14))); } }
     const smallest = Math.min(1, ...cast.cast.characters.map((c) => heightOf(c)).filter((h) => h >= 0.55));
-    const builds: Build[] = frontWindows(story ? plans as never : [], [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, story ? lowered(b, smallest, Object.values(story.rec.start).some((q) => /^(?:sit|kneel|crouch)$/.test(q.pose ?? "") && !!q.of && pieceId(q.of) === b.id) && !sets.some((s) => s.plan.pieces.some((q) => /(?:chair|stool|bench|sofa)$/.test(q.id)))) : b])).values()], story ? /\b(?:car|bus|truck|tram|train|van|jeep|taxi)\b/.test(story.rec.beats.flatMap((b) => b.deeds.map((d) => `${d.end?.of ?? ""}`)).join(" ").replace(/-/g, " ")) : false);
+    const builds: Build[] = frontWindows(story ? plans as never : [], [...new Map(sets.flatMap((s) => s.builds).map((b) => [b.id, story ? lowered(b, smallest, Object.values(story.rec.start).some((q) => /^(?:sit|kneel|crouch)$/.test(q.pose ?? "") && !!q.of && pieceId(q.of) === b.id) && !sets.some((s) => s.plan.pieces.some((q) => /(?:chair|stool|bench|sofa)$/.test(q.id)))) : b])).values()], story ? /\b(?:car|bus|truck|tram|train|van|jeep|taxi)\b/.test(story.rec.beats.flatMap((b) => b.deeds.map((d) => `${d.end?.of ?? ""}`)).join(" ").replace(/-/g, " ")) : false, story && brief.places.some((q) => !q.indoor && tallIn(`${q.name} ${q.detail ?? ""}`)) ? 4 : 0);
     // a creature that acts beside people is kept near their size, so it never fills the frame or hides them
     // (a kit creature keeps its species' own size against people, a crow small and an elephant big, within reason)
     // (a living thing the writer already drew from parts, a crow on the fence, is still the creature kit's when the
@@ -284,7 +292,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
     const withKit = (x: Thing): Thing => (!x.creature && (alive.has(x.id) || brief.roster.some((r) => r.id === x.id && r.kind === "creature")) ? kitCreatureThing(x, kitTitle)?.thing ?? x : x);
     const allThings: Thing[] = trueBodies(things.things.map(withKit).map((x) => (x.creature ? { ...x, height: Math.max(0.12, Math.min(1.3, x.height ?? 1)) } : faces.has(x.id) ? { ...x, height: Math.max(0.35, Math.min(1.1, x.height ?? 1)) } : x)).map((x) => (cast.cast.recipes?.[x.id] ? { ...x, recipe: cast.cast.recipes[x.id], height: Math.max(0.15, Math.min(1.5, cast.cast.recipes[x.id].height)) } : x)), (id) => faces.has(id), faces, t);
     const production = t.production ? { ...t.production, cast: t.production.cast.map((c) => (c.delivery?.trim() || !cast.cast.delivery[c.id] ? c : { ...c, delivery: cast.cast.delivery[c.id] })) } : t.production;
-    const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: story ? sized(allThings, t.scenes.map((q) => q.voiceover)) : allThings, builds, production };
+    const staged: SceneTimeline = { ...t, characters: cast.cast.characters, things: story ? fitsHead(story.rec, sized(allThings, t.scenes.map((q) => q.voiceover))) : allThings, builds, production };
     const heights = Object.fromEntries((staged.things ?? []).map((x) => [x.id, x.height ?? 1]));
     if (story) plans.forEach((p, i) => besideThePitch(p, brief.places[i]));
     const layouts = plans.map((p) => layoutSet(p, heights, builds));
@@ -338,7 +346,7 @@ export async function runStudio(input: SceneTimeline, call0: Caller | null, opts
       const seconds = (Date.now() - start) / 1000, ai = Object.values(sources).some((s) => s === "ai" || s === "retry"), degraded = !!call && !ai;
       if (times.length) console.info(`[studio] who worked when (s): ${times.join(", ")}`);
       console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${lit.shots.length} shots from the story record in ${seconds.toFixed(1)} s`);
-      return { timeline: onceEach(shot.timeline), notes: [...(degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : []), ...fresh.notes, ...shot.notes], ok: true, degraded, sources, seconds };
+      return { timeline: behindLens(onceEach(shot.timeline)), notes: [...(degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : []), ...fresh.notes, ...shot.notes], ok: true, degraded, sources, seconds };
     }
 
     // L3: the director blocks each run of scenes in one set

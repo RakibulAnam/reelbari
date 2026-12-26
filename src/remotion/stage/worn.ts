@@ -24,6 +24,31 @@ export const SLOT: Record<WornKind, WornSlot> = { wig: "hair", helmet: "hair", g
 /** what the drawn body puts on itself, as a garment of its recipe (figure/where.ts), and in which colour when no word gives one */
 export const GARMENT: Partial<Record<WornKind, { what: string; slot: string; shape: string; color: string; length: number }>> = { haircut: { what: "", slot: "", shape: "", color: "", length: 0 }, coat: { what: "brown coat", slot: "outer", shape: "loose", color: "#8a5a34", length: 0.6 }, crown: { what: "gold crown", slot: "head", shape: "band", color: "#f0b52c", length: 0 }, necklace: { what: "necklace of beads", slot: "neck", shape: "band", color: "#e8b830", length: 0 }, tie: { what: "tie", slot: "neck", shape: "fitted", color: "#a83232", length: 0 }, gloves: { what: "gloves", slot: "hands", shape: "fitted", color: "#c8382c", length: 0 }, shoes: { what: "shoes", slot: "feet", shape: "fitted", color: "#c8382c", length: 0 }, /** (several garments at once: figure/where.ts asks sports/dress.ts for them) */ kit: { what: "kit", slot: "top", shape: "fitted", color: "#c8382c", length: 0 } };
 
+type Garb = { what: string; slot: string; shape: string; color: string; length: number; flare?: number };
+/** the shape a named hat has: tall with a brim, a cook's, a straw hat, a party cone, a prayer cap, a wound cloth, a cap with a peak */
+const HATS: [RegExp, Garb][] = [
+  [/chef|cook|toque|baker|বাবুর্চি|রাঁধুনি/i, { what: "chef hat", slot: "head", shape: "loose", color: "#fbf8f0", length: 0.6 }],
+  [/party|birthday|witch|wizard|clown|dunce|cone|জন্মদিন/i, { what: "cone hat", slot: "head", shape: "cone", color: "#7a4fb0", length: 0.3 }],
+  [/turban|pagri|পাগড়ি|পাগড়ি/i, { what: "turban", slot: "head", shape: "wrap", color: "#d98a2f", length: 0 }],
+  [/\bt[ou]pi\b|\bfez\b|skull ?cap|kufi|prayer cap/i, { what: "tupi", slot: "head", shape: "tube", color: "#f6f1e4", length: 0 }],
+  [/beanie|wool|knit|winter|bobble|উলের/i, { what: "wool beanie", slot: "head", shape: "cap", color: "#3a6ea5", length: 0 }],
+  [/\bcaps?\b|baseball|ক্যাপ/i, { what: "cap", slot: "head", shape: "cap", color: "#2f6f9f", length: 0 }],
+  [/straw|\bsun ?hat|cowboy|farmer|garden|fedora|brim|beach|hard ?hat|মাথাল/i, { what: "straw hat", slot: "head", shape: "brimmed", color: "#d9b56a", length: 0.15, flare: 0.8 }],
+  [/\btop\b|\btall\b|magic|silk|stovepipe|লম্বা|জাদু/i, { what: "top hat", slot: "head", shape: "brimmed", color: "#23222b", length: 1, flare: 0.1 }],
+];
+const HAT: Garb = { what: "hat", slot: "head", shape: "brimmed", color: "#6b4a34", length: 0.35, flare: 0.35 };
+/** one of a pair: the other foot has none */
+const ONE_SHOE = /^(?:(?:his|her|my|the|a|left|right|one|single) )*(?:shoe|sandal|slipper|sneaker|boot|জুতা)(?= |$)/i;
+/** what the drawn body puts on for a worn thing, in the shape its words name; nothing for what is drawn on its own (a glass bubble, a bag) */
+export function garmentOf(w: { kind: WornKind; slot?: string; thing?: string; what?: string }): Garb | undefined {
+  const said = `${(w.thing ?? "").replace(/[-_]/g, " ")} ${w.what ?? ""}`, g = GARMENT[w.kind];
+  const q = w.kind === "hat" ? HATS.find(([re]) => re.test(said))?.[1] ?? HAT : w.kind === "helmet" && !SPACE.test(said) ? { what: "helmet", slot: "head", shape: "shell", color: "#c8382c", length: 0 }
+    : w.kind === "scarf" ? (w.slot === "crown" ? { what: "bandana", slot: "head", shape: "wrap", color: "#c8443c", length: 0 } : { what: "scarf", slot: "neck", shape: "loose", color: "#c8443c", length: 0.4 })
+    : w.kind === "shoes" && ONE_SHOE.test(said) ? { ...g!, what: "one shoe", color: "#7a3b1e" }
+    : w.kind === "necklace" && /garland|\bmala\b|flower|marigold|মালা/i.test(said) ? { ...g!, what: "flower garland", color: "#ee9a24" } : g;
+  return q && { ...q, color: colourIn(said, q.color) };
+}
+
 type Fig = { hair?: string; head?: string; acc?: string[]; drape?: string } & Record<string, unknown>;
 const without = <T,>(l: T[] | undefined, re: RegExp): T[] | undefined => (l ? l.filter((x) => !re.test(String((x as { kind?: unknown })?.kind ?? x))) : l);
 const seen = new WeakMap<object, Map<string, Character>>();
@@ -51,13 +76,13 @@ export function charWithout(c: Character, kinds: readonly string[]): Character {
 }
 
 /** what sits before the eyes can be pushed up onto the hair (`slot: "crown"` on the key); everything else has the one place */
-const slotOf = (k: WearKey): WornSlot => ((k as { slot?: unknown }).slot === "crown" && SLOT[k.kind as WornKind] === "eyes" ? "crown" : SLOT[k.kind as WornKind]);
-export type WornNow = { kind: WornKind; slot: WornSlot; thing?: string };
+const slotOf = (k: WearKey): WornSlot => ((k as { slot?: unknown }).slot === "crown" && (SLOT[k.kind as WornKind] === "eyes" || k.kind === "scarf") ? "crown" : SLOT[k.kind as WornKind]);
+export type WornNow = { kind: WornKind; slot: WornSlot; thing?: string; /** what the thing is, in words: its shape comes from them */ what?: string };
 /** What somebody wears that is drawn on its own by now, and what has left their own drawing, from every wear key so far. */
 export function wornAt(who: string, keys: readonly (WearKey & { f: number })[], g: number): { off: string[]; on: WornNow[] } {
   const off = new Set<string>(), on = new Map<string, WornNow>();
   for (const k of keys) {
-    if (k.f > g) break;
+    /* (what is put on later is not on yet) */ if (k.f > g) { if (k.who === who && k.on && isWorn(k.kind) && !/^(?:wig|haircut|kit)$/.test(k.kind)) off.add(k.kind); continue; }
     if (k.who !== who || !isWorn(k.kind)) continue;
     off.add(k.kind);
     if (k.on) on.set(k.kind, { kind: k.kind, slot: slotOf(k), ...(k.thing ? { thing: k.thing } : {}) }); else on.delete(k.kind);
@@ -92,8 +117,16 @@ return { height: 0.26, parts: [P("blob", 15, 70, wavy ? 32 : 24, wavy ? 58 : 40,
     const crack = /crack|ফাটল|broken/i.test(what);
 return { height: 0.27, parts: [P("round", 17, 72, 32, 54, c, { round: 0.6 }), P("dome", 50, 39, 96, 40, c, { role: "body" }), P("round", 50, 58, 96, 7, d, { round: 1 }), P("arc", 36, 34, 34, 16, l, { thick: 5, rot: -16 }), P("round", 82, 52, 32, 13, "#33485e", { round: 0.6, rot: -8 }), P("round", 84, 50, 20, 4, "#9fc4de", { round: 1, rot: -8 }), P("line", 33, 80, 5, 34, d, { thick: 4, rot: 8 }), ...(crack ? [P("line", 24, 44, 24, 3, "#f3efe4", { thick: 3, rot: 58 }), P("line", 14, 62, 20, 3, "#f3efe4", { thick: 3, rot: 110 }), P("line", 22, 74, 14, 3, "#f3efe4", { thick: 2.6, rot: 48 })] : [])] };
   }
-  if (kind === "glasses") return { height: 0.13, parts: [P("ring", 28, 52, 38, 38, "#23222b", { thick: 6 }), P("ring", 73, 52, 38, 38, "#23222b", { thick: 6 }), P("ellipse", 28, 52, 30, 30, "#d7ecf5", { opacity: 0.55 }), P("ellipse", 73, 52, 30, 30, "#d7ecf5", { opacity: 0.55 }), P("line", 50, 47, 10, 4, "#23222b", { thick: 5 })] };
+  if (kind === "glasses") return { height: 0.13, parts: [P("ring", 28, 52, 38, 38, "#23222b", { thick: 6 }), P("ring", 73, 52, 38, 38, "#23222b", { thick: 6 }), ...[28, 73].map((x) => (/sun ?-?glass|shades|dark|সানগ্লাস|রোদচশমা/i.test(what) ? P("ellipse", x, 52, 34, 34, "#2b2a35", { opacity: 0.94 }) : P("ellipse", x, 52, 30, 30, "#d7ecf5", { opacity: 0.55 }))), P("line", 50, 47, 10, 4, "#23222b", { thick: 5 })] };
   if (kind === "ring") return { height: 0.1, parts: [P("ring", 50, 64, 56, 56, /silver|রুপা/i.test(what) ? "#b9c1ca" : "#e0ab2c", { thick: 11 }), P("poly", 50, 26, 34, 32, /red|লাল/i.test(what) ? "#c8202c" : "#f4fbff", { sides: 6 }), P("poly", 46, 22, 10, 9, "#ffffff", { sides: 4, opacity: 0.8 })] };
+  // a shoe from the side, toe to the right: the sole, the heel, the opening for the foot, the laces; two of them when the words say shoes
+  if (kind === "shoes") { const q = colourIn(what, "#7a3b1e"), dk = tone(q, -0.35), one = (dx: number, dy: number): Part[] => [P("round", 28 + dx, 56 + dy, 40, 48, q, { round: 0.35 }), P("dome", 66 + dx, 64 + dy, 62, 34, q, { role: "body" }), P("ellipse", 26 + dx, 34 + dy, 34, 12, "#2a1c16"), P("round", 51 + dx, 83 + dy, 94, 9, "#f1ede2", { round: 0.8 }), P("rect", 16 + dx, 90 + dy, 22, 9, dk), P("line", 52 + dx, 46 + dy, 18, 3, "#f8f4e8", { thick: 4, rot: 60 }), P("line", 62 + dx, 52 + dy, 18, 3, "#f8f4e8", { thick: 4, rot: 60 })]; return ONE_SHOE.test(what) ? { height: 0.15, parts: one(0, 0) } : { height: 0.17, parts: [...one(-3, -8), ...one(5, 4)] }; }
+  if (kind === "hat") { const g = garmentOf({ kind, what })!, b = g.color, k = tone(b, -0.35), z = tone(b, 0.3);
+    if (g.what === "chef hat") return { height: 0.32, parts: [P("ellipse", 28, 30, 44, 42, b), P("ellipse", 72, 30, 44, 42, b), P("ellipse", 50, 24, 50, 42, b), P("rect", 50, 66, 62, 52, b, { role: "body" }), P("rect", 50, 88, 64, 12, tone(b, -0.12))] };
+    if (g.shape === "cone") return { height: 0.3, parts: [P("poly", 50, 56, 78, 92, b, { sides: 3, role: "body" }), P("ellipse", 50, 10, 16, 16, "#f7c948"), P("line", 50, 62, 40, 5, z, { thick: 6 }), P("line", 50, 82, 58, 5, z, { thick: 6 })] };
+    if (g.shape === "tube") return { height: 0.13, parts: [P("round", 50, 54, 84, 72, b, { role: "body", round: 0.25 }), P("line", 50, 82, 82, 4, k, { thick: 4 })] };
+    if (g.shape === "wrap") return { height: 0.2, parts: [P("dome", 50, 42, 74, 56, b, { role: "body" }), P("round", 50, 64, 92, 24, z, { round: 1, rot: -6 }), P("round", 50, 80, 88, 20, b, { round: 1, rot: 5 })] };
+    if (g.shape === "brimmed") { const tall = g.length > 0.8; return { height: tall ? 0.34 : 0.22, parts: [tall ? P("rect", 50, 44, 56, 76, b, { role: "body" }) : P("dome", 50, 48, 58, 58, b, { role: "body" }), P("rect", 50, tall ? 72 : 70, tall ? 57 : 58, 10, tall ? "#a8322c" : k), P("round", 50, 84, tall ? 88 : 98, 9, b, { round: 1 })] }; } }
   if (kind === "hat") return { height: 0.2, parts: [P("dome", 48, 50, 74, 60, c, { role: "body" }), P("round", 66, 80, 66, 10, d, { round: 1 }), P("line", 48, 74, 72, 4, l, { thick: 5 })] };
   if (kind === "medal") return { height: 0.22, parts: [P("line", 36, 26, 54, 5, "#c8382c", { thick: 8, rot: 64 }), P("line", 64, 26, 54, 5, "#c8382c", { thick: 8, rot: -64 }), P("ellipse", 50, 74, 40, 40, c, { role: "body" }), P("ellipse", 50, 74, 26, 26, l), P("star", 50, 74, 20, 20, d)] };
   // tea on a shirt: a big blot, two drops and a run (it is only ever put ON; a stick is only ever left behind)
@@ -125,7 +158,7 @@ export function wornPlace(w: WornNow, headR: number): { joint: "head" | "neck" |
 export function dressThing(t: Thing): Thing {
   // (what it is, not what is on it: "a pearl in a gold ring" is a pearl)
   const kind = wornKindOf(`${t.id} ${t.what.split(/\s(?:with|in|on|from|inside|around|resting|lying|beside|under)\s/i)[0]}`);
-  if (!kind || /* (the library has a drawing of this very one: a party hat is no bowler) */ (["hat", "mask", "ring"].includes(kind) || kind === "scarf" && /gamch?ha|গামছা/i.test(t.what)) && /from the prop library/.test(t.look ?? "") || GARMENT[kind] /* (in a hand or on the floor it is drawn as the thing it is) */ || (kind === "bag" && (t.prop || t.parts.length > 6)) || t.creature) return t;
+  if (!kind || /* (the library has a drawing of this very one: a party hat is no bowler) */ (["hat", "mask", "ring"].includes(kind) || kind === "scarf" && /gamch?ha|গামছা/i.test(t.what)) && /from the prop library/.test(t.look ?? "") || kind !== "shoes" && GARMENT[kind] || kind === "shoes" && !!t.prop /* (in a hand or on the floor it is drawn as the thing it is) */ || (kind === "bag" && (t.prop || t.parts.length > 6)) || t.creature) return t;
   const d = wornParts(kind, `${t.id} ${t.what}`);
   return { ...t, parts: d.parts as unknown as Thing["parts"], height: d.height, prop: undefined, repeat: undefined };
 }

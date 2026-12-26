@@ -22,7 +22,7 @@ export const SOLIDS = ["box", "cyl", "ball", "cone", "panel"] as const;
  *  x right, y up, z towards the viewer. `size` is [width, height, depth]; a cyl/cone stands upright unless `lie`. */
 export const SolidSchema = z.object({
   shape: z.enum(SOLIDS),
-  at: z.tuple([n(-400, 400), n(0, 500), n(-50, 300)]),
+  at: z.tuple([n(-400, 400), n(0, 900), n(-50, 300)]),
   size: z.tuple([n(1, 800), n(1, 500), n(1, 400)]),
   color: hex,
   /** rounded edges, 0 (sharp) to 1 (as round as it can be) */
@@ -59,7 +59,8 @@ export const BuildSchema = z.object({
   /** a vehicle's driver (cm, like `at`, x and height): the saddle or driver's seat top, the handlebar or wheel grip,
    *  and the pedal crank's centre when it is pedalled. A saddle sits higher than the passengers' bench. */
   drive: z.object({ seat: z.tuple([n(-400, 400), n(0, 300)]), bar: z.tuple([n(-400, 400), n(0, 300)]), pedals: z.tuple([n(-400, 400), n(0, 300)]).optional() }).optional(),
-  parts: z.array(SolidSchema).min(1).max(28),
+  /** (a tall house with its rows of windows is the richest thing the studio makes: 35) */
+  parts: z.array(SolidSchema).min(1).max(48),
 });
 export type Build = z.infer<typeof BuildSchema>;
 

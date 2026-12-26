@@ -341,7 +341,7 @@ function build(n: FigNow, body: Body, px: number, act: Acting, key: string): Fig
   const head = { x: hp[0], y: hp[1], r: Math.max(body.head.h, body.head.rx) * px, rot: (Math.atan2(top0[0] - hp[0], -(top0[1] - hp[1])) * 180) / Math.PI };
   const low = [...frame.joints.feet.map((q) => atOf("leg0", q.at)), ...(frame.post === "ground" || frame.post === "lie" ? [[box.x0 * 0.8, 0] as P2, [box.x1 * 0.8, 0] as P2] : [])], xs = low.filter((p) => p[1] > -0.12 * H * px).map((p) => p[0]);
   const wide = body.girth(0.3).rx * px, mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : (box.x0 + box.x1) / 2, rx = Math.max(wide * 1.25, xs.length ? (Math.max(...xs) - Math.min(...xs)) / 2 + wide * 0.7 : (box.x1 - box.x0) * 0.4);
-  const shadow = act.lift || n.a.lift || /* (carried by the world: its shade is on the ground, stage/holds.tsx) */ frame.post === "free" || frame.post === "ride" || (frame.post === "sit" && frame.settle > 0.5) || body.form === "fish" ? null : { x: mid, y: 0, rx, ry: Math.min(rx * 0.2, 24) };
+  const shadow = act.lift || n.a.lift || (n.a as { aloft?: boolean }).aloft || /* (carried by the world: its shade is on the ground, stage/holds.tsx) */ frame.post === "free" || frame.post === "ride" || (frame.post === "sit" && frame.settle > 0.5) || body.form === "fish" ? null : { x: mid, y: 0, rx, ry: Math.min(rx * 0.2, 24) };
   const look = { head, at, frame, view, px };
   return { key, px, body, frame, view, groups: dress(groups, n, look), shadow, head, eyes, mouth: mouth ?? [head.x, head.y + head.r * 0.4], box, at, atOf };
 }

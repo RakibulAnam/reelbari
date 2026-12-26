@@ -3,7 +3,7 @@ import { onCarriers } from "./carried3";
 import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { useVideoConfig } from "remotion";
 import * as THREE from "three";
-import { bodyOf, recipesOf, recipeOf, solve, unitPx, viewOf, type Acting, type Recipe } from "../recipe";
+import { acting as actingIn, bodyOf, recipesOf, recipeOf, solve, unitPx, viewOf, type Acting, type Recipe } from "../recipe";
 import { GROWNUP } from "../recipe/act";
 import type { Scene, SceneTimeline, Thing } from "../schema";
 import { BRANCH, floorSpot, FLOOR, W, type Placed } from "../stage/catalog";
@@ -55,7 +55,7 @@ import { paneOf, type Pane } from "../stage/shadesview";
 import { back3, glassPicture, pane3, pond3, shades3, type Twin, type TwinOf } from "./shades3";
 import { extentOf, isCup, modelOf, thingForm, thingOfPlan } from "./things3";
 import { laughs } from "../stage/strike";
-import { GARMENT } from "../stage/worn";
+import { garmentOf } from "../stage/worn";
 import { wornForm } from "./worn3";
 
 /**
@@ -477,15 +477,16 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
       const D = inTank.depth, so = thing(rimTh, handy(rimTh, planned(rimTh))), R = inTank.r * pxAt(D); so.scale.setScalar(100 * pxAt(D)); so.rotation.x = 0.16; so.position.set(wx(inTank.mid, D) + R * 0.74 * a.face, inTank.rim! * pxAt(D), -D + R * 0.72); add(so);
     }
     if (heldTh && f.held[0]) {
-      const o = thing(heldTh, hpx), h = f.held[0], so = solidOf(heldTh), flat = flatOf(heldTh, hp), ex = extentOf(flat.parts), grip = hp?.sockets?.grip ?? hp?.sockets?.handle, mid = ((ex.x0 + ex.x1) / 2 - 50) / 100, up = grip && hp ? (-grip.y / Math.max(hp.w, hp.h)) * 0.94 : ((100 - ex.y1) + (ex.y1 - ex.y0) * (heldTh.picture ? 0.08 : 0.38)) / 100, H = hpx / 100, w = new THREE.Group();
-      o.position.set(-(grip && hp ? (grip.x / Math.max(hp.w, hp.h)) * 0.94 : mid) * H, -up * H, 0.05); if (so) { o.position.set(-so.grip[0] * H, -so.grip[1] * H, so.grip[2] * H); o.rotation.set((so.tip * Math.PI) / 180, (so.turn * Math.PI) / 180, 0); } w.add(o); w.rotation.z = -((a.heldRot ?? 0) * Math.PI) / 180;
+      /* (an animal in somebody's arms is the same animal: its own body, held under the belly) */ const pet = heldTh.creature ? cast.get(heldTh.id) : undefined, tame = pet ? e.actor(`held|${heldTh.id}`, pet, 1) : undefined; if (tame) { const b = tame.fig.body, fp = solve(b, actingIn("idle", "stand"), g / fps); tame.inner.rotation.set(0, (viewOf(fp).yaw * Math.PI) / 180, 0); tame.fig.pose(fp); tame.face.set(fp); tame.hand.clear(); tame.outer.visible = true; tame.outer.rotation.set(0, 0, 0); tame.outer.scale.setScalar(hpx / 100 / b.H); }
+      const o = tame?.outer ?? thing(heldTh, hpx), h = f.held[0], so = solidOf(heldTh), flat = flatOf(heldTh, hp), ex = extentOf(flat.parts), grip = hp?.sockets?.grip ?? hp?.sockets?.handle, mid = ((ex.x0 + ex.x1) / 2 - 50) / 100, up = grip && hp ? (-grip.y / Math.max(hp.w, hp.h)) * 0.94 : ((100 - ex.y1) + (ex.y1 - ex.y0) * (heldTh.picture ? 0.08 : 0.38)) / 100, H = hpx / 100, w = new THREE.Group();
+      if (tame) o.position.set(0, -0.45 * H, 0.08); else o.position.set(-(grip && hp ? (grip.x / Math.max(hp.w, hp.h)) * 0.94 : mid) * H, -up * H, 0.05); if (so) { o.position.set(-so.grip[0] * H, -so.grip[1] * H, so.grip[2] * H); o.rotation.set((so.tip * Math.PI) / 180, (so.turn * Math.PI) / 180, 0); } w.add(o); w.rotation.z = -((a.heldRot ?? 0) * Math.PI) / 180;
       const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(...h.at.x).normalize(), new THREE.Vector3(...h.at.y).normalize(), new THREE.Vector3(...h.at.z).normalize()), hold = new THREE.Group(); hold.quaternion.setFromRotationMatrix(m);
       // a plate, a folded shirt: level and turned to us, however the wrist is bent
-      if ((so && !both && !ear) || heldTh.picture || (!both && !ear && (shown || LEVEL.test(`${heldTh.id} ${heldTh.what}`)))) hold.quaternion.setFromEuler(new THREE.Euler(0, (-v.yaw * Math.PI) / 180, 0)); hold.position.set(...h.at.p); if (T1 && !both && !ear && !heldTh.picture && /\.(?:front|hand|hip)$/.test(T1.target ?? "") && !T1.target!.startsWith("self.")) { const e = (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * (T1.k ?? 1), y = (v.yaw * Math.PI) / 180; hold.position.y += e * 1.7; hold.position.x -= Math.sin(y) * e * 1.5; hold.position.z += Math.cos(y) * e * 1.5; } /* (between two hands it stands clear of both fists, on our side of them) */ if (T1?.target === "self.over" && (T1.k ?? 1) > 0.4) { hold.quaternion.setFromEuler(new THREE.Euler(0, (-v.yaw * Math.PI) / 180, 0)); hold.position.y += (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * 0.8 + (hpx / px) * 0.4; } hold.scale.setScalar(100 / px); if (shown) hold.scale.x *= a.face; hold.add(w); n.hand.add(hold);
+      if (tame || (so && !both && !ear) || heldTh.picture || (!both && !ear && (shown || LEVEL.test(`${heldTh.id} ${heldTh.what}`)))) hold.quaternion.setFromEuler(new THREE.Euler(0, (-v.yaw * Math.PI) / 180, 0)); hold.position.set(...h.at.p); if (T1 && !both && !ear && !heldTh.picture && /\.(?:front|hand|hip)$/.test(T1.target ?? "") && !T1.target!.startsWith("self.")) { const e = (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * (T1.k ?? 1), y = (v.yaw * Math.PI) / 180; hold.position.y += e * 1.7; hold.position.x -= Math.sin(y) * e * 1.5; hold.position.z += Math.cos(y) * e * 1.5; } /* (between two hands it stands clear of both fists, on our side of them) */ if (T1?.target === "self.over" && (T1.k ?? 1) > 0.4) { hold.quaternion.setFromEuler(new THREE.Euler(0, (-v.yaw * Math.PI) / 180, 0)); hold.position.y += (body.limbs.find((l) => l.use === "arm")?.end ?? 0) * 0.8 + (hpx / px) * 0.4; } hold.scale.setScalar(100 / px); if (shown) hold.scale.x *= a.face; hold.add(w); n.hand.add(hold);
     }
     // one finger up, or out: pressed onto the fist for as long as the pose shows it
     if ((a.pose.finger ?? 0) > 0.5 && !heldTh && f.bones["arm0.e"]) { const E = f.bones["arm0.e"], r = body.limbs[0].end, c = recipe.colors.skin, o = e.form(`fg|${c}|${r.toFixed(3)}`, () => { const b = new Bench(look, (h) => look.tint(h, "skin")); b.on().stick([0, 0, 0], [0, r * 1.75, r * 0.12], r * 0.34, c); return b.build({ size: 0.12, kind: "small", seed: 3 }); }); o.position.set(E.p[0] + E.y[0] * r * 0.9, E.p[1] + E.y[1] * r * 0.9, E.p[2] + E.y[2] * r * 0.9); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...E.x).normalize(), new THREE.Vector3(...E.y).normalize(), new THREE.Vector3(...E.z).normalize())); n.hand.add(o); }
-    for (const wn of a.worn ?? []) { if (GARMENT[wn.kind]) continue; if (wn.kind === "stain") { n.hand.add(stainOn(e, look, f)); continue; } const o = e.form(`wn|${wn.kind}|${wn.thing ?? ""}`, () => wornForm(wn.kind, `${wn.thing ?? ""} ${wn.thing ? things.get(wn.thing)?.what ?? "" : ""}`, look)); fitWorn(o, wn.kind, f, wn.slot); n.hand.add(o); }
+    for (const wn of a.worn ?? []) { if (garmentOf(wn)) continue; if (wn.kind === "stain") { n.hand.add(stainOn(e, look, f)); continue; } const o = e.form(`wn|${wn.kind}|${wn.thing ?? ""}`, () => wornForm(wn.kind, `${wn.thing ?? ""} ${wn.thing ? things.get(wn.thing)?.what ?? "" : ""}`, look)); fitWorn(o, wn.kind, f, wn.slot); n.hand.add(o); }
     if (heldTh) hpxOf.set(a.who, hpx / px); n.outer.userData.who = a.who; n.outer.userData.frame = f; n.hand.userData.held = heldTh ? String(a.held) : undefined; add(n.outer);
   }
   // ── two who hug: hands on each other's back ──

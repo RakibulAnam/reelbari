@@ -8,7 +8,7 @@ import type { Told } from "../story/types";
  * machine builder reads (remotion/world/kits/mount.ts). Words only, for the studio.
  */
 export type Mount = { part: "roof" | "bed" | "deck" | "raft" | "wing" | "basket" | "hull"; what: string; /** the listed vehicle */ noun: string; over: "land" | "water" | "cloud"; /** it stands still */ still?: true };
-const LAND = /^(?:bus|train|van|truck|car|ambulance|fire engine|cart|tractor|cng)$/, SHIP = /^(?:launch|sailboat|speedboat|boat)$/;
+const LAND = /^(?:bus|train|van|truck|car|ambulance|fire engine|cart|tractor|cng|cablecar)$/, SHIP = /^(?:launch|sailboat|speedboat|boat)$/;
 /** it is spoken of, but the place is beside it, in it or a building of its own */
 const BESIDE = /(?:\b(?:beside|next to|near|by|outside|under|underneath|below|behind|in front of|inside|in|into|within|from|opposite|past|with|and) (?:(?:a|an|the|his|her|their|its|old|big|small|moving|parked|red|blue|green|yellow|white|wooden) )*)$/i, HOUSE = /^(?:'s)?[ -]?(?:station|stop|stand|pad|site|field|zone|area|tower|cent(?:er|re)|base|day|party|control|depot|terminal|park|shed|garage|house|yard|ghat|dock|pier|window|cabin|door|interior|compartment|aisle|seat|ticket|driver|cafe|museum|factory|race|track|deck chair)/i, INSIDE = /\b(?:inside|interior|cabin|cockpit|engine room|galley|below deck|lower deck|hold of|compartment|aisle|seats? of|hall|dining|corridor)\b|কেবিন|ভেতর|ভিতর|ইঞ্জিন ?রুম|সিটে|কামরা/i;
 const TOP = "roof ?top|roof|top|ছাদ\\S*|চাল\\S*|মাথায়", BED = "flat ?bed|bed|back|tray|cargo(?: (?:bed|area))?|open back|trailer|load|পেছন\\S*|পিছন\\S*|পিঠে|ডালা\\S*", DECK = "(?:open |upper |main |wooden |front |rear |fore|after)?deck|bow|stern|prow|ডেক\\S*|পাটাতন\\S*|গলুই\\S*|ছাদ\\S*|roof", ON = "on top of|on|onto|atop|aboard|on board|across";
@@ -30,12 +30,12 @@ export function mountOf(text: string): Mount | undefined {
     if (SHIP.test(name)) { if (near(t, at, said, DECK) && !/\b(?:lower|below|under) deck/i.test(t)) return out("deck", name, "water", CRAFT.test(t) || name !== "launch" ? "trawler" : "ship"); if ((name === "launch" || CRAFT.test(t)) && !INSIDE.test(t) && (new RegExp(`(?:^|[^\\p{L}])(?:${ON}) (?:(?:a|an|the|his|her|their) )?(?:[\\w-]+ ){0,2}$`, U).test(before) || head && before.replace(/[^\p{L} ]/gu, "").trim().split(/\s+/).filter(Boolean).length < 4)) return out("deck", name, "water", CRAFT.test(t) ? "trawler" : "ship"); continue; }
     if (!LAND.test(name) || HOUSE.test(after) && !near(t, at, said, TOP)) continue;
     if (/^(?:truck|cart|van|tractor)$/.test(name) && near(t, at, said, BED) || name === "cart" && near(t, at, said, `${TOP}|${ON}|ওপর\\S*|উপর\\S*|উপরে`)) return out("bed", name, "land");
-    if (near(t, at, said, TOP)) return out("roof", name, "land");
+    if (near(t, at, said, TOP)) { const m = out("roof", name, "land"); return name === "cablecar" ? { ...m, still: true } : m; }
   }
   // "a deck, grey sea": nobody says of what
   return /\b(?:deck|bow|stern)\b|ডেকে?(?=\s)/iu.test(t) && /\b(?:sea|ocean|waves|rail|mast|sail\w*|ship|boat)\b|সাগর|সমুদ্র/iu.test(t) && !INSIDE.test(t) && !/\b(?:back|garden|pool|house|cabin) ?deck/i.test(t) ? out("deck", "launch", "water", "ship") : undefined;
 }
-const CARRIES = /^(?:.*-)?(?:raft|trawler|ferry|ship|launch|deck|vela|bhela|truck|pickup|wagon|cart)(?:-(?:deck|bed|back|top))?$|(?:^|-)(?:bus|train|van|car|truck|launch|ferry|ship|boat)-(?:roof|top|rooftop)$/, STANDS = /\b(?:station|platform|market|street|yard|depot|ghat|pier|dock|harbou?r|stand|terminal|stop)\b/;
+const CARRIES = /^(?:.*-)?(?:raft|trawler|ferry|ship|launch|deck|vela|bhela|truck|pickup|wagon|cart)(?:-(?:deck|bed|back|top))?$|(?:^|-)(?:bus|train|van|car|cabin|truck|launch|ferry|ship|boat)-(?:roof|top|rooftop)$/, STANDS = /\b(?:station|platform|market|street|yard|depot|ghat|pier|dock|harbou?r|stand|terminal|stop)\b/;
 /**
  * The carrier a place is on: by its own words, or because everybody the story has there is on one and the same raft, deck or truck
  * from the first to the last (the record may call the place "sea" and the raft one of its things).

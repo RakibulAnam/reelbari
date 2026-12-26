@@ -1,46 +1,12 @@
-import { depthIn } from "../rules";
 import type { ActorKey, Shot } from "../../../remotion/stage/types";
 import { readTravel, type Region, type Travel } from "../../../remotion/stage/travel";
 import { before, nowOf } from "../play";
-import type { Is, Mark, Rec, Told } from "../types";
+import type { Mark } from "../types";
 import { groupOf, type Scene } from "./scene";
-import { isMob, pieceAt, ROW, WATERY, words } from "./spots"; import { solid } from "./moves";
-import { VEHICLE } from "../repair";
+import { isMob, pieceAt, ROW, WATERY, words } from "./spots"; import { solid } from "./moves"; import { bodiesEnd } from "../poses";
 import { isBoat } from "./world";
 import { pieceId } from "../../studio/brief";
-/** Motion is a state: whoever runs, walks or rides goes on, over sentence and cut, until the record gives them something else; the picture goes along with them. */
-export type Going = { who: string; by: "run" | "walk" | "ride"; a: Mark; b: Mark; /** who they are after */ after?: string; /** the machine */ on?: string; deed: number; /** the end of the story ends it, not a deed */ open?: true };
-/** what can be done on the way without stopping */
-const ON_THE_WAY = /^(?:look|laugh|cry|shout|point|wave|nod|hold|carry|jump|wear|call|eat|drink|other)$/;
-/** hands on the one who ran: the chase is over for both */
-const CAUGHT = /^(?:catch|hold|hug|pull|hit|push|bump|touch|take|kick|lift|bite)$/;
-/** on it or in it, not beside it */
-const aboard = (v: (Is & { place?: string }) | undefined, car: string) => !!v && v.of === car && /^(?:on|in|undefined)$/.test(`${v.rel}`) && /^(?:ride|sit|stand)$/.test(v.pose) && !(v.pose === "stand" && !v.rel);
-/** who is on the way from when to when, by the record alone */
-export function goings(told: Told, rec: Rec): Going[] {
-  const last: Mark = { s: rec.sentences.length, k: 1 }, one = (id: string | undefined) => !!id && rec.cast.some((c) => c.id === id), out: Going[] = [], place = (id: string | undefined) => !!id && rec.places.some((p) => p.id === id);
-  const deeds = [...told.deeds].sort((p, q) => (before(p.at, q.at) ? -1 : 1)), runsAt = (id: string, m: Mark) => out.some((g) => g.who === id && g.by === "run" && !before(m, g.a) && before(m, g.b));
-  for (const d of deeds) {
-    for (const g of out) if (g.open && (g.who === d.who && !(d.do === "run" || d.do === "follow" || g.by !== "run" && d.do === "go" || ON_THE_WAY.test(d.do) || g.by === "ride" && /^(?:ride|drive|row|go)$/.test(d.do)) || CAUGHT.test(d.do) && one(d.to) && d.to === g.who && out.some((h) => h.who === d.who && h.after === g.who))) { g.b = d.at; delete g.open; }
-    const mine = out.find((g) => g.open && g.who === d.who), start = (g: Omit<Going, "a" | "b" | "who" | "deed">) => { if (mine && mine.by === g.by) { if (g.after) mine.after = g.after; return; } if (mine) { mine.b = d.at; delete mine.open; } out.push({ who: d.who, ...g, a: d.at, b: last, deed: d.n, open: true }); };
-    const rides = /^(?:run|follow|go|come)$/.test(d.do) ? [d.with, nowOf(told.is[d.who], d.at)?.of].find((x) => !!x && !one(x) && VEHICLE.test(words(x)) && (aboard(nowOf(told.is[d.who], d.at), x) || aboard(d.end, x))) : undefined; if (rides) start({ by: "ride", on: rides, ...(one(d.to) ? { after: d.to } : {}) });
-    else if (d.do === "run" || d.do === "follow") { const to = one(d.to) ? d.to! : undefined, flees = to ? runsAt(to, d.at) : false; if (to ? flees : d.do === "run" && (!d.to || place(d.to))) start({ by: "run", ...(to ? { after: to } : {}) }); else if (mine) { mine.b = d.at; delete mine.open; } }
-    else if (d.do === "go" && (!d.to || place(d.to)) && !/* (who wades is in the water of this place, not on a road that runs past) */ depthIn(rec.places.find((p) => p.id === rec.beats.find((b) => b.s === d.at.s)?.place)?.what ?? "")) start({ by: "walk" });
-    else if (/^(?:ride|drive|row)$/.test(d.do)) { const now = nowOf(told.is[d.who], d.at), on = now?.of ?? d.with; if (on && !one(on) && (aboard(now, on) || aboard(d.end, on))) start({ by: "ride", on }); }
-  }
-  /* (a machine that goes by its own name goes with whoever is on it) */ for (const d of deeds) if (!one(d.who) && /^(?:go|run|come|leave|drive|ride)$/.test(d.do) && VEHICLE.test(words(d.who))) for (const c of rec.cast) if (aboard(nowOf(told.is[c.id], d.at), d.who) && !out.some((g) => g.who === c.id && !before(d.at, g.a) && before(d.at, g.b))) { const halt = deeds.find((x) => before(d.at, x.at) && (x.who === d.who && !/^(?:go|run|come|leave|drive|ride)$/.test(x.do) || x.who === c.id && !ON_THE_WAY.test(x.do) && !/^(?:take|catch|ride|drive|sit)$/.test(x.do))); out.push({ who: c.id, by: "ride", on: d.who, a: d.at, b: halt?.at ?? last, deed: d.n, ...(halt ? {} : { open: true }) }); break; }
-  /* a new pose, another place or being gone ends it as well; and whoever ran after somebody who is no longer there to run after */ for (const g of out) for (const s of told.is[g.who] ?? []) { if (!before(g.a, s.a) || !before(s.a, g.b)) continue; if (g.by === "ride" ? aboard(s.v, g.on!) : /^(?:stand|fly)$/.test(s.v.pose) && !(s.v.rel === "on" || s.v.rel === "in" || s.v.rel === "under")) continue; if (g.by === "run" && s.v.pose === "stand" && place(s.v.of)) continue; g.b = s.a; delete g.open; break; }
-  for (const g of out) { const prey = g.after ? out.filter((q) => q.who === g.after && !before(g.a, q.a)).pop() : undefined; if (prey && before(prey.b, g.b)) { g.b = prey.b; delete g.open; } }
-  /* (nobody gets off while it rolls: with the first who steps down it stands, till it is told to drive on) */ for (const g of out) if (g.by === "ride") for (const c of rec.cast) for (const s of told.is[c.id] ?? []) if (c.id !== g.who && aboard(s.v, g.on!) && before(g.a, s.b) && before(s.b, g.b) && !aboard(nowOf(told.is[c.id], { s: s.b.s, k: s.b.k + 0.01 }), g.on!)) { g.b = s.b; delete g.open; }
-  /* (nor does anybody get on: it has come alongside, and stands till it is told to go on) */ for (const g of out) if (g.by === "ride") for (const c of rec.cast) for (const s of told.is[c.id] ?? []) if (c.id !== g.who && aboard(s.v, g.on!) && before(g.a, s.a) && before(s.a, g.b)) { g.b = { s: s.a.s, k: 0 }; delete g.open; }
-  /* (over the gap and away: whoever ran after them stops at the edge) */ for (const g of out) if (g.after) { const d = deeds.find((x) => x.who === g.after && x.do === "jump" && place(x.to) && before(g.a, x.at) && before(x.at, g.b) && !deeds.some((y) => y.who === g.who && y.do === "jump" && y.to === x.to && before(x.at, y.at))); if (d) { g.b = { s: d.at.s, k: Math.min(1, d.at.k + 0.5) }; delete g.open; } }
-  /* (two who set out together on foot stop together) */ for (const g of out) if (g.by === "walk" && g.open) { const q = out.find((x) => x !== g && x.by === "walk" && !x.open && x.a.s === g.a.s && before(g.a, x.b)); if (q) { g.b = q.b; delete g.open; } }
-  /* (somebody alone who says something has stopped to say it; in a chase it is shouted running, and two on their way talk as they go) */ for (const g of out) if (/* (or to listen to somebody who stands there) */ g.by !== "ride") for (const s of rec.sentences) if (s.says && rec.cast.some((c) => c.id === s.says) && s.n > g.a.s && s.n <= g.b.s && !out.some((q) => q !== g && q.by === g.by && !before(q.b, { s: s.n, k: 0 }) && q.a.s <= s.n)) { g.b = { s: s.n, k: 0 }; delete g.open; break; }
-  return out.filter((g) => before(g.a, g.b));
-}
-/** what kind of country a place is, by its own id, words and things; inside a house nobody runs far */
-const COUNTRY: [Region, RegExp][] = [["roofs", /\b(?:roofs?|rooftops?|terrace)\b/], ["forest", /\b(?:forest|jungle|woods?|grove|mangroves?)\b/], ["beach", /\b(?:beach|seaside|shore|coast)\b/], ["field", /\b(?:fields?|paddy|meadow|park|farm|playground|hill)\b/], ["highway", /\b(?:highway|motorway)\b/], ["village", /\b(?:village|yard|path|garden)\b/], ["river", /\b(?:river|bank|lake|canal)\b/], ["city", /\b(?:streets?|roads?|city|town|alleys?|lanes?|market|bazaar|square|bridge|pavement|sidewalk|station)\b/]];
-export function countryOf(rec: Rec, place: string): Region | undefined { const p = rec.places.find((x) => x.id === place); if (!p || p.in || /* (sand, ice, another world go by as themselves, not as fields) */ /\b(?:deserts?|dunes?|planet|moon|mars|ice|snow\w*|glacier|arctic|antarctic\w*|sea ?bed|sea ?floor|under ?water|volcano|lava|cave)\b/i.test(`${words(p.id)} ${p.what}`)) return undefined; const own = words(p.id).toLowerCase(), all = `${own} ${p.what}`.toLowerCase(); return (/^(?:road|path|lane|way|place|outside)$/.test(own) ? undefined : COUNTRY.find(([, rx]) => rx.test(own))?.[0]) ?? COUNTRY.find(([, rx]) => rx.test(all))?.[0]; }
+import { aboard, CAUGHT, countryOf, goings, type Going } from "../goings"; export { goings, type Going };
 const lightOf = (S: Scene) => { const own = (S.t.staging?.sets?.[S.set] as { light?: string } | undefined)?.light; if (own) return own === "night" || own === "evening" ? own : own === "dusk" || own === "sunset" ? "evening" : "day"; const t = `${nowOf(S.told.time, S.a) ?? ""} ${S.o.rec.places.find((p) => p.id === S.place)?.what ?? ""}`; return /night|midnight|dark/.test(t) ? "night" : /evening|dusk|sunset|dawn/.test(t) ? "evening" : "day"; };
 /** For two sentences after a chase, and while somebody hangs over an edge, whoever has no feeling of their own keeps the tension: out of breath, looking back. */
 function tension(S: Scene, shot: Shot): Shot {
@@ -51,7 +17,7 @@ function tension(S: Scene, shot: Shot): Shot {
 }
 /** the last thing said about a shot: is it one of those the picture travels through? */
 export function motionEnd(S: Scene, shot0: Shot): Shot { /* (what drives here is the machine itself, never its drawing on top of it; and a stage of solid things has real water, no drawing of a pond for them to vanish behind) */ const own = new Set([...S.mem.cars.keys()].map((c) => S.drawn(c) ?? c)), lays = shot0.lays?.filter((l) => !own.has(l.thing) && !(S.mem.tr.wade && solid(S) && WATERY.test(words(l.thing)))).map((l) => (S.mem.tr.wade && WATERY.test(words(l.thing)) ? /* (on a page who swims is seen on the blue) */ { ...l, hung: true } : l)), shot = lays && (S.mem.tr.wade || lays.length !== shot0.lays!.length) ? { ...shot0, lays } : shot0; /* (a cook drew the cake nearer: who is up on it is where it is) */ for (const m of S.mem.men.values()) { const l = m.loc.up ? shot.lays?.find((q) => q.at === m.loc.of && !!q.dx && (S.told.is[m.who] ?? S.told.is[m.who.replace(/\d$/, "")])?.some((v) => !!v.v.of && S.drawn(v.v.of) === q.thing)) : undefined; if (l) for (const q of shot.world?.supports ?? []) if (q.who === m.who && q.path) q.path = q.path.map((k) => (k.at[1] > 0.05 ? { ...k, at: [k.at[0] + l.dx! / 357, k.at[1], k.at[2]] as typeof k.at } : k)); }
-  const out = travels(S, shot); return out !== shot || S.low || shot.travel || shot.combat || shot.routine || shot.world?.arena ? out : tension(S, shot); }
+  bodiesEnd(S, shot); const out = travels(S, shot); return out !== shot || S.low || shot.travel || shot.combat || shot.routine || shot.world?.arena ? out : tension(S, shot); }
 function travels(S: Scene, shot: Shot): Shot {
   if (S.low || shot.travel || shot.combat || shot.routine || shot.world?.arena) return shot; const { rec } = S.o, region = countryOf(rec, S.place); if (!region) return shot;
   const now = goings(S.told, rec).map((g) => ({ ...g, s0: S.at(g.a), s1: S.at(g.b) })).filter((g) => g.s0 <= S.sec * 0.8 && g.s1 > S.sec * 0.55 && nowOf(S.told.is[g.who], S.b)?.place === S.place); if (!now.some((g) => g.s0 <= S.sec * 0.4)) return shot;

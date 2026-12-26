@@ -36,7 +36,7 @@ export const FRONT_ROW = 3, ON_STAGE = 6;
 
 /** a set piece ordered for a place: what it is, what it is for, and the scenes that use it */
 export type BriefPiece = { id: string; what: string; use: Use; size: (typeof SIZES)[number]; usedBy: number[]; /** somebody sits or lies on it: it keeps its length */ bears?: boolean };
-export type BriefPlace = { id: string; name: string; /** what falls outside a room, seen through its window */ weather?: "rain" | "storm" | "snow"; kind: PlaceKind; indoor: boolean; time: "day" | "evening" | "night"; backdrop: (typeof BACKDROPS)[number]; pieces: BriefPiece[]; /** the writer's own words for the place, when the script has them */ detail?: string; /** it is on something that carries it: a train's roof, a deck (studio/mount.ts) */ mount?: Mount; /** vehicles stand on it: a road over the water; after it fell, the bank beside what is left */ bridge?: "whole" | "cracked" | "broken"; /** boats sail here */ afloat?: boolean };
+export type BriefPlace = { id: string; name: string; /** what falls outside a room, seen through its window */ weather?: "rain" | "storm" | "snow"; /** the story brings its rain later, or none: the set does not begin with it */ dry?: boolean; kind: PlaceKind; indoor: boolean; time: "day" | "evening" | "night"; backdrop: (typeof BACKDROPS)[number]; pieces: BriefPiece[]; /** the writer's own words for the place, when the script has them */ detail?: string; /** it is on something that carries it: a train's roof, a deck (studio/mount.ts) */ mount?: Mount; /** vehicles stand on it: a road over the water; after it fell, the bank beside what is left */ bridge?: "whole" | "cracked" | "broken"; /** boats sail here */ afloat?: boolean };
 export type BriefScene = {
   line: string; speaker: string; narrated: boolean;
   /** what is SEEN: the user's own shot description when they wrote one (a storyboard), else the writer's */
@@ -91,7 +91,7 @@ const KIND: Record<PlaceKind, { indoor: boolean | null; backdrop: (typeof BACKDR
   market: { indoor: false, backdrop: "market", must: [], words: /market|bazar|bazaar|বাজার|হাট|আড়ত/i },
   street: { indoor: false, backdrop: "city", must: [], words: /street|\broad\b|রাস্তা|সড়ক|জ্যাম|traffic|ফুটপাত|bus ?stand|বাসস্ট্যান্ড|মোড়|রিকশা|rickshaw|highway/i },
   shop: { indoor: true, backdrop: "none", must: ["counter"], words: /\bshop\b|\bstore\b|দোকান|pharmacy|ফার্মেসি/i },
-  village: { indoor: false, backdrop: "village", must: [], words: /village|গ্রাম|উঠান|উঠোন|(?<!\b(?:construction|ship|school|railway|rail|brick|timber|scrap|prison|back|goods|builder's|church|coal|junk) ?)\byard\b|courtyard/i },
+  village: { indoor: false, backdrop: "village", must: [], words: /village|গ্রাম|উঠান|উঠোন|(?<!\b(?:construction|ship|school|railway|rail|brick|timber|scrap|prison|back|goods|builder's|church|coal|junk|palace|castle|temple|royal|fort) ?)\byard\b|(?<!\b(?:palace|castle|temple|royal|fort|mansion|hotel|museum|prison) )courtyard/i },
   park: { indoor: false, backdrop: "field", must: [], words: /\bpark\b|পার্ক|garden|বাগান|forest|জঙ্গল|বটতলা/i },
   living: { indoor: true, backdrop: "none", must: [], words: /living|sitting room|drawing room|বসার ঘর|\bhome\b|\bhouses?\b|বাড়ি|বাসা|ঘরে/i },
   other: { indoor: null, backdrop: "none", must: [], words: /$^/ },

@@ -1,0 +1,496 @@
+[
+{
+"id": "moon",
+"lang": "en",
+"what": "moon surface",
+"text": "The ship lands softly on the moon.",
+"want": "stars|crater",
+"has": [],
+"things": [
+"ship"
+],
+"cast": "astronaut",
+"inside": false,
+"no": "sea|water"
+},
+{
+"id": "jungle-rock",
+"lang": "en",
+"what": "deep jungle with a rock face",
+"text": "She found a stone door in the jungle.",
+"want": "forest|jungle|palm|tree|woods",
+"has": [
+"stone-door"
+],
+"things": [],
+"cast": "",
+"inside": false,
+"no": "mountains"
+},
+{
+"id": "stone-vault",
+"lang": "en",
+"what": "stone vault behind the door",
+"text": "Inside stood a golden idol.",
+"want": "stone|cave|stalac|temple",
+"has": [
+"idol"
+],
+"things": [],
+"cast": "",
+"inside": true,
+"no": "bank"
+},
+{
+"id": "rail-platform",
+"lang": "bn",
+"what": "railway platform in a storm",
+"text": "ঝড়ের রাতে স্টেশনমাস্টার প্ল্যাটফর্মে দাঁড়িয়ে ছিলেন।",
+"want": "station_platform|rail_track",
+"has": [
+"train"
+],
+"things": [],
+"cast": "station master",
+"inside": false,
+"no": ""
+},
+{
+"id": "ten-storey",
+"lang": "bn",
+"what": "outside a ten-storey building on fire",
+"text": "দশতলা ভবনে আগুন লেগেছে।",
+"want": "flats|office_block|tall|tower",
+"has": [
+"window"
+],
+"things": [],
+"cast": "firefighter",
+"inside": false,
+"no": ""
+},
+{
+"id": "space-corridor",
+"lang": "en",
+"what": "rocket corridor and control room",
+"text": "The rocket lifts off.",
+"want": "space_station|hatch|round_port|control_panel",
+"has": [
+"control-panel"
+],
+"things": [],
+"cast": "",
+"inside": true,
+"no": ""
+},
+{
+"id": "river-bank",
+"lang": "en",
+"what": "grassy bank of a wide river",
+"text": "A man sits on the bank and fishes.",
+"want": "river",
+"has": [],
+"things": [],
+"cast": "fisherman",
+"inside": false,
+"no": "bank_hall|office"
+},
+{
+"id": "money-bank",
+"lang": "en",
+"what": "bank with a counter and a queue",
+"text": "The robber walks into the bank.",
+"want": "bank_hall|till|counter",
+"has": [],
+"things": [],
+"cast": "robber",
+"inside": true,
+"no": "river"
+},
+{
+"id": "blood-bank",
+"lang": "en",
+"what": "hospital blood bank room",
+"text": "The nurse opens the fridge of blood bags.",
+"want": "clinic|hospital|lab",
+"has": [],
+"things": [],
+"cast": "nurse",
+"inside": true,
+"no": "bank_hall"
+},
+{
+"id": "football-pitch",
+"lang": "en",
+"what": "football pitch with two goals",
+"text": "The striker runs down the pitch.",
+"want": "goal|stands|field|grass|meadow",
+"has": [],
+"things": [],
+"cast": "striker",
+"inside": false,
+"no": ""
+},
+{
+"id": "boxing-ring",
+"lang": "en",
+"what": "boxing ring under bright lights",
+"text": "The boxer falls in the ring.",
+"want": "boxing_ring",
+"has": [],
+"things": [],
+"cast": "boxer",
+"inside": true,
+"no": ""
+},
+{
+"id": "court-tennis",
+"lang": "en",
+"what": "tennis court on a sunny day",
+"text": "She serves the ball on the court.",
+"want": "net_posts|court|grass|tennis",
+"has": [],
+"things": [],
+"cast": "tennis player",
+"inside": false,
+"no": "court_hall|judge"
+},
+{
+"id": "court-law",
+"lang": "en",
+"what": "court room with a judge's bench",
+"text": "The judge bangs his hammer.",
+"want": "court_hall|court_room|judge",
+"has": [],
+"things": [],
+"cast": "judge",
+"inside": true,
+"no": ""
+},
+{
+"id": "space-station",
+"lang": "en",
+"what": "space station orbiting the earth",
+"text": "The astronaut looks out of the station window.",
+"want": "space|stars|orbit",
+"has": [],
+"things": [],
+"cast": "astronaut",
+"inside": true,
+"no": "platform"
+},
+{
+"id": "police-station",
+"lang": "en",
+"what": "police station front desk",
+"text": "The officer writes at the desk.",
+"want": "office|counter|cell|desk|room",
+"has": [],
+"things": [],
+"cast": "police officer",
+"inside": true,
+"no": "platform|space"
+},
+{
+"id": "power-plant",
+"lang": "en",
+"what": "control room of a power plant",
+"text": "The engineer sees a red light.",
+"want": "control_panel|lab|store_house|machine",
+"has": [],
+"things": [],
+"cast": "engineer",
+"inside": true,
+"no": "forest|tree|house_plant|bedroom"
+},
+{
+"id": "ship-dock",
+"lang": "en",
+"what": "harbour with ships and cranes",
+"text": "The crane lifts a box off the ship.",
+"want": "sea|water|crane|pier|container",
+"has": [
+"crane"
+],
+"things": [],
+"cast": "",
+"inside": false,
+"no": "stars"
+},
+{
+"id": "bus-stop",
+"lang": "bn",
+"what": "বাসস্ট্যান্ড, রাস্তার ধারে",
+"text": "রহিম বাসস্ট্যান্ডে দাঁড়িয়ে আছে।",
+"want": "bus_shelter|street|road",
+"has": [],
+"things": [],
+"cast": "man",
+"inside": false,
+"no": ""
+},
+{
+"id": "tree-house",
+"lang": "en",
+"what": "tree house high in an old oak",
+"text": "Two children sit in the tree house.",
+"want": "tree|forest|oak",
+"has": [],
+"things": [],
+"cast": "girl",
+"inside": false,
+"no": ""
+},
+{
+"id": "snow-peak",
+"lang": "bn",
+"what": "তুষারে ঢাকা পাহাড়ের চূড়া",
+"text": "আরোহী চূড়ায় পৌঁছাল।",
+"want": "snow|ice",
+"has": [],
+"things": [],
+"cast": "climber",
+"inside": false,
+"no": ""
+},
+{
+"id": "surf-board",
+"lang": "en",
+"what": "sandy beach with a lighthouse",
+"text": "The surfer turned her board to the wave.",
+"thing": "board",
+"drawn": "surfboard",
+"cast": "surfer",
+"inside": false,
+"no": "blackboard",
+"has": [],
+"things": [
+"board"
+]
+},
+{
+"id": "school-board",
+"lang": "en",
+"what": "village classroom",
+"text": "The teacher writes on the board.",
+"thing": "board",
+"drawn": "blackboard|white_board",
+"cast": "teacher",
+"inside": true,
+"no": "surf",
+"has": [],
+"things": [
+"board"
+]
+},
+{
+"id": "chess-board",
+"lang": "en",
+"what": "living room",
+"text": "Grandpa puts the board on the table and sets up the king and the pawns.",
+"thing": "board",
+"drawn": "chess|game table|carrom|ludo",
+"cast": "grandfather",
+"inside": true,
+"no": "blackboard",
+"has": [],
+"things": [
+"board"
+]
+},
+{
+"id": "cave-bat",
+"lang": "en",
+"what": "dark cave",
+"text": "A bat flies out of the cave.",
+"thing": "bat",
+"drawn": "bat.*(fly|animal|creature|recipe)|creature:bat",
+"cast": "boy",
+"inside": false,
+"no": "cricket|paddle",
+"has": [],
+"things": [
+"bat"
+]
+},
+{
+"id": "cricket-bat",
+"lang": "bn",
+"what": "school cricket field",
+"text": "মিতু ব্যাট দিয়ে বল মারল।",
+"thing": "bat",
+"drawn": "cricket_bat|cricket-bat|cricket bat",
+"cast": "girl",
+"inside": false,
+"no": "creature",
+"has": [],
+"things": [
+"bat"
+]
+},
+{
+"id": "desk-mouse",
+"lang": "en",
+"what": "office with a computer",
+"text": "He clicks the mouse and the screen goes blue.",
+"thing": "mouse",
+"drawn": "computer mouse|computer-mouse",
+"cast": "office worker",
+"inside": true,
+"no": "creature",
+"has": [],
+"things": [
+"mouse"
+]
+},
+{
+"id": "archer-bow",
+"lang": "en",
+"what": "castle yard",
+"text": "The archer pulls the bow and lets the arrow go.",
+"thing": "bow",
+"drawn": "^bow|:bow|archer",
+"cast": "archer",
+"inside": false,
+"no": "hair|ribbon|ship",
+"has": [],
+"things": [
+"bow"
+]
+},
+{
+"id": "gift-bow",
+"lang": "en",
+"what": "living room at a birthday",
+"text": "She ties a red bow on the gift.",
+"thing": "bow",
+"drawn": "ribbon",
+"cast": "girl",
+"inside": true,
+"no": "archer|weapon",
+"has": [],
+"things": [
+"bow"
+]
+},
+{
+"id": "site-crane",
+"lang": "en",
+"what": "building site",
+"text": "The crane lifts a steel beam.",
+"thing": "crane",
+"drawn": "crane",
+"cast": "worker",
+"inside": false,
+"no": "creature|bird",
+"has": [],
+"things": [
+"crane"
+]
+},
+{
+"id": "lake-crane",
+"lang": "en",
+"what": "quiet lake with reeds",
+"text": "A white crane stands on one leg in the water.",
+"thing": "crane",
+"drawn": "creature|bird",
+"cast": "boy",
+"inside": false,
+"no": "machine",
+"has": [],
+"things": [
+"crane"
+]
+},
+{
+"id": "nut-bolt",
+"lang": "en",
+"what": "garage",
+"text": "The mechanic turns the nut with a wrench.",
+"thing": "nut",
+"drawn": "metal|screw|bolt",
+"cast": "mechanic",
+"inside": true,
+"no": "food|fruit",
+"has": [],
+"things": [
+"nut"
+]
+},
+{
+"id": "wedding-ring",
+"lang": "en",
+"what": "church at a wedding",
+"text": "He puts the ring on her finger.",
+"thing": "ring",
+"drawn": "jewel|finger ring|finger-ring",
+"cast": "groom",
+"inside": true,
+"no": "boxing",
+"has": [],
+"things": [
+"ring"
+]
+},
+{
+"id": "tap-kol",
+"lang": "bn",
+"what": "village yard with a hand pump",
+"text": "মিনা কল চেপে পানি তুলল।",
+"thing": "pump",
+"drawn": "hand pump|pump",
+"cast": "girl",
+"inside": false,
+"no": "",
+"has": [],
+"things": [
+"pump"
+]
+},
+{
+"id": "tree-trunk",
+"lang": "en",
+"what": "forest clearing",
+"text": "The woodcutter sits on the trunk.",
+"thing": "trunk",
+"drawn": "log|tree trunk|tree-trunk",
+"cast": "woodcutter",
+"inside": false,
+"no": "tin_trunk|chest",
+"has": [],
+"things": [
+"trunk"
+]
+},
+{
+"id": "attic-trunk",
+"lang": "en",
+"what": "dusty attic",
+"text": "Grandma opens the old trunk and takes out a dress.",
+"thing": "trunk",
+"drawn": "tin_trunk|chest|box with a lid|old-trunk",
+"cast": "grandmother",
+"inside": true,
+"no": "log",
+"has": [],
+"things": [
+"trunk"
+]
+},
+{
+"id": "concert-drum",
+"lang": "en",
+"what": "village fair stage",
+"text": "The drummer beats the drum.",
+"thing": "drum",
+"drawn": "drum|dhol",
+"cast": "drummer",
+"inside": false,
+"no": "book|barrel",
+"has": [],
+"things": [
+"drum"
+]
+}
+]

@@ -1,0 +1,56 @@
+import { ANIMAL, rename, VEHICLE } from "./repair";
+import { toViewer, wordsOf } from "./sentences";
+import type { Is, Rec } from "./types";
+
+/**
+ * WHAT IS NO THING OF ITS OWN. A record names "ice", "the bank", "smoke", "the fox's pocket", "the top stair" as if each
+ * were an object, and each would then be built: a block of ice everybody lies on, a chimney, a pocket with a face.
+ */
+/** what one stands on: the ground of the place */
+const SOIL = /^(?:ice|sand|snow|grass|mud|lawn|shore|soil)$/;
+/** what is in the air */
+const AIR = /^(?:smoke|steam|fog|mist|air|sky|wind|rain|sun ?light|moonlight|darkness|dust|dawn|night)$/;
+/** a part of somebody's clothes or body, named after them: "fox-coat-pocket" */
+const WORN_PART = /-(?:pockets?|sleeves?|collar|coat|hands?|foot|feet|head|back|neck|mouth|ears?|tail|lap|shoulders?|arms?)$/;
+
+/** a piece of another place that no sentence told here speaks of */
+export const strange = (rec: Rec, place: string, id: string): boolean => {
+  if (rec.sentences.some((s) => /[\u0980-\u09ff]/.test(s.text)) || rec.places.some((p) => p.id === place && p.has.includes(id)) || !rec.places.some((p) => p.id !== place && p.has.includes(id))) return false;
+  const w = id.split("-").pop()!.replace(/s$/, ""); return !rec.beats.some((b) => b.place === place && (rec.sentences[b.s - 1]?.text ?? "").toLowerCase().includes(w));
+};
+
+/** a bowl, a pot that goes over somebody's head is as wide as a head */
+export const fitsHead = <T extends { id: string; height?: number }>(rec: Rec | null | undefined, l: readonly T[]): T[] => { const on = new Set([...Object.entries(rec?.things ?? {}), ...(rec?.beats ?? []).flatMap((b) => b.deeds.flatMap((d) => Object.entries(d.then ?? {})))].filter(([k, v]) => typeof v === "string" && /^(?:on|over) \S+ head$/.test(v) && /(?:^|-)(?:bowl|pot|pan|bucket|basket|colander|saucepan)$/.test(k)).map(([k]) => k)); return l.map((x) => (on.has(x.id) ? { ...x, height: Math.max(0.34, x.height ?? 0) } : x)); };
+
+export function grounded(rec: Rec): string[] {
+  const notes: string[] = [], cast = new Set(rec.cast.map((c) => c.id)), held = new Set(rec.beats.flatMap((b) => b.deeds.flatMap((d) => [d.with, ...Object.keys(d.then ?? {})]))), watery = (id: string) => rec.places.some((p) => !p.in && p.has.includes(id) && /\b(?:river|lake|sea|pond|canal|stream)\b/i.test(p.what));
+  const free = (id: string) => !cast.has(id) && !held.has(id), bare = (id: string) => free(id) && (SOIL.test(id) || id === "bank" && watery(id)), airy = (id: string) => free(id) && AIR.test(id), owner = (id: string) => (cast.has(id) || !WORN_PART.test(id) ? undefined : [...cast].find((c) => id.startsWith(`${c}-`)));
+  const states = function* (): Generator<[Is, string]> { for (const [k, i] of Object.entries(rec.start)) yield [i, k]; for (const b of rec.beats) for (const d of b.deeds) { if (d.end) yield [d.end, d.who]; for (const [k, v] of Object.entries(d.then ?? {})) if (typeof v !== "string") yield [v, k]; } };
+  // the parrot is the one that talks, not a second one
+  for (const id of new Set([...Object.keys(rec.things), ...rec.places.flatMap((p) => p.has)])) { const c = !cast.has(id) && ANIMAL.test(id) && !id.includes("-") ? rec.cast.filter((x) => (x.n ?? 1) < 2 && new RegExp(`\\b${id}\\b`, "i").test(x.what.split(/,|\b(?:with|in|on|at|who|that)\b/)[0])) : []; if (c.length !== 1) continue; delete rec.things[id]; for (const p of rec.places) p.has = p.has.filter((h) => h !== id); for (const b of rec.beats) for (const d of b.deeds) { if (d.with === id) delete d.with; if (d.to === id) d.to = c[0].id; if (d.then && id in d.then) delete d.then[id]; } notes.push(`${id} is ${c[0].id}`); }
+  // "the whole colony" of a story about a penguin is penguins
+  for (const c of rec.cast) if (/^(?:colony|flock|herd|pack|swarm|shoal)$/.test(c.id) && !/\b(?:people|men|women|villagers|ants?|bees?)\b/i.test(c.what)) { const kind = rec.cast.find((x) => x !== c && ANIMAL.test(x.id.split("-").pop()!) && (x.n ?? 1) < 2)?.id.split("-").pop() ?? ANIMAL.exec(c.what)?.[0]; const id = kind && `${kind.replace(/s$/, "")}s`; if (!id || cast.has(id)) continue; const was = c.id; rename(rec, was, id); cast.delete(was); cast.add(id); c.what = `${kind}, one of many`; c.n = 6; notes.push(`the ${was} is ${id}`); }
+  // one chest, not a chest and a box beside it
+  { const boxes = Object.keys(rec.things).filter((k) => /(?:^|-)(?:chest|trunk|lidded-box)$/.test(k)), used = (k: string) => rec.beats.some((b) => b.deeds.some((d) => [d.to, d.with, d.end?.of].includes(k))), idle = boxes.filter((k) => !used(k)); if (idle.length && [...boxes, ...rec.places.flatMap((p) => p.has)].some((k) => /(?:^|-)(?:chest|trunk)$/.test(k) && used(k))) for (const k of idle) { delete rec.things[k]; for (const p of rec.places) p.has = p.has.filter((h) => h !== k); notes.push(`${k} is the chest`); } }
+  // a boat on the surface is out on the water, not drawn up on a beach
+  for (const p of rec.places) if (!p.in && /\b(?:boat|ship|raft|canoe|dinghy)\b/i.test(p.what.split(/\b(?:on|at|in)\b/)[0]) && /\b(?:on the (?:surface|water|sea|open sea|waves)|at sea|in the middle of the (?:sea|ocean|lake))\b/i.test(p.what)) { p.what = `open sea with a ${p.what.split(/\b(?:on|at|in)\b/)[0].trim().replace(/^(?:an?|the) /, "")}`; const boat = p.has.find((h) => /(?:^|-)(?:boat|ship|raft|canoe|dinghy)$/.test(h)); if (boat) for (const b of rec.beats) if (b.place === p.id) for (const d of b.deeds) if (cast.has(d.who) && d.who !== boat && !/^(?:swim|float|gone|climb)$/.test(d.end?.pose ?? "") && !/^(?:swim|jump|fall|leave)$/.test(d.do) && (!d.end?.of || d.end.of === boat)) d.end = { pose: d.end?.pose ?? "sit", rel: "on", of: boat }; }
+  // "the car roof" of a story with a cable car is the cable car's
+  { const all = new Set([...cast, ...Object.keys(rec.things), ...rec.places.flatMap((p) => p.has), ...rec.beats.flatMap((b) => b.deeds.flatMap((d) => [d.to, d.end?.of]))]); for (const id of all) { const m = /^([a-z]+)-(roof|top|deck|hood|door|window)$/.exec(id ?? ""), own = m && [...all].find((x) => x !== id && x?.endsWith(`-${m[1]}`) && VEHICLE.test(x.replace(/-/g, " "))); if (!own || all.has(m[1])) continue; const was = id!; for (const p of rec.places) p.has = p.has.map((h) => (h === was ? `${own}-${m[2]}` : h)); for (const [i] of states()) if (i.of === was) i.of = `${own}-${m[2]}`; for (const b of rec.beats) for (const d of b.deeds) if (d.to === was) d.to = `${own}-${m[2]}`; for (const [k, v] of Object.entries(rec.things)) if (v.endsWith(` ${was}`)) rec.things[k] = v.replace(was, `${own}-${m[2]}`); if (/^(?:above|over) /.test(rec.things[own] ?? "") && [...states()].some(([i]) => i.of === `${own}-${m[2]}`)) rec.things[own] = "in place"; notes.push(`${was} is ${own}-${m[2]}`); } }
+  // the top stair is the stairs
+  for (const p of rec.places) if (p.has.some((h) => /^(?:stairs|staircase|steps)$/.test(h))) { const s = p.has.find((h) => /^(?:stairs|staircase|steps)$/.test(h))!, is = (x?: string) => !!x && /^(?:top|bottom|first|last|lowest)-(?:stairs?|steps?)$/.test(x); for (const q of rec.places) q.has = [...new Set(q.has.map((h) => (is(h) ? s : h)))]; for (const [i] of states()) if (is(i.of)) i.of = s; for (const b of rec.beats) for (const d of b.deeds) { if (is(d.to)) d.to = s; if (d.move?.at && is(d.move.at)) d.move.at = s; } }
+  // ground and air are where somebody is, no piece to climb on
+  for (const p of rec.places) { const gone = p.has.filter((h) => bare(h) || airy(h) || owner(h)); if (gone.length) { p.has = p.has.filter((h) => !gone.includes(h)); notes.push(`${gone.join(", ")} is no thing of its own`); for (const g of gone) delete rec.things[g]; } }
+  for (const [k, v] of Object.entries(rec.things)) { const m = /^(?:on|in) (\S+)$/.exec(v); if (m && (bare(m[1]) || airy(m[1]))) rec.things[k] = `on ${rec.beats.find((b) => b.deeds.some((d) => [d.with, d.to].includes(k)))?.place ?? rec.places[0].id}`; }
+  for (const [i, who] of states()) if (i.of) { const own = owner(i.of); if (own) { if (own === who || cast.has(who) && rec.cast.find((c) => c.id === who)!.living !== true && i.rel === "in") { delete i.of; delete i.rel; } else { i.of = own; i.rel = "beside"; } } else if (bare(i.of) || airy(i.of)) { delete i.of; delete i.rel; } }
+  for (const b of rec.beats) for (const d of b.deeds) { const own = d.to ? owner(d.to) : undefined; if (own) { if (own === d.who) delete d.to; else d.to = own; } else if (d.to && (airy(d.to) || bare(d.to) && !/^(?:dig|pour|throw|go|run|climb|jump)$/.test(d.do))) delete d.to; if (d.move?.at && (bare(d.move.at) || airy(d.move.at) || owner(d.move.at))) delete d.move.at; }
+  // what comes out of a pocket was not seen before
+  for (const c of rec.cast) { const s = rec.start[c.id], b = rec.beats.find((q) => q.deeds.some((d) => d.who === c.id)); if (s && b && b !== rec.beats[0] && b.deeds.some((d) => d.who === c.id && /\bout of\b.*\b(?:pocket|sleeve|bag|coat|hat)\b/i.test(d.how ?? ""))) rec.start[c.id] = { pose: "gone" }; }
+  // built from barrels: the barrels are the raft now
+  for (const b of rec.beats) for (const d of b.deeds) { const m = d.with, last = m?.split("-").pop()?.replace(/s$/, ""); if (m && last && d.to && d.to !== m && !cast.has(m) && /\b(?:builds?|built|makes?|made|sews?|carves?|knits?|folds?|ties?)\b.*\b(?:from|out of|with)\b/i.test(d.how ?? "") && d.to.split("-").includes(last)) { delete d.with; delete rec.things[m]; for (const p of rec.places) p.has = p.has.filter((h) => h !== m); notes.push(`${m} are what ${d.to} is made of`); } }
+  // nobody who only looks on is in a story that speaks of nobody else
+  if (cast.has("me") && rec.cast.length > 1 && !rec.sentences.some((s) => toViewer(s.text))) { const full = rec.beats.filter((b) => b.deeds.some((d) => d.who !== "me" && !d.made)).length; if (full >= 0.7 * rec.beats.length) { rec.cast = rec.cast.filter((c) => c.id !== "me"); delete rec.start.me; for (const b of rec.beats) { b.deeds = b.deeds.filter((d) => d.who !== "me" && d.to !== "me"); if (b.feel) delete b.feel.me; if (b.about === "me") b.about = b.deeds[0]?.who; } notes.push("nobody looks on in this story"); } }
+  // a ship that is watched is there to be seen
+  for (const b of rec.beats) { const p = rec.places.find((q) => q.id === b.place), d = b.deeds.find((x) => /^(?:look|watch|point|wave)$/.test(x.do) && x.to && !cast.has(x.to) && !(x.to in rec.things) && !p?.has.includes(x.to) && VEHICLE.test(x.to.replace(/-/g, " "))); if (!d?.to || !d.how) continue; if (p?.in) { /* (seen from a window: the picture goes out to it) */ const wet = /(?:^|-)(?:ship|boat|ferry|launch|trawler|yacht|raft)$/.test(d.to), id = wet ? "open-sea" : "road-outside"; if (!rec.places.some((q) => q.id === id)) rec.places.push({ id, what: `${wet ? "open sea" : "road outside"}${/storm|rain/.test(p.what) ? " in a storm" : ""}`, in: false, time: b.time ?? p.time, has: [d.to] }); b.place = id; b.deeds = b.deeds.filter((x) => x === d); b.about = d.to; }
+    const goes = /\b(?:turns?|sails?|leaves?|pass(?:es)?|goes|drives?|flies|moves?|comes?|drifts?)\b[^.]*/i.exec(d.how.slice(d.how.indexOf(d.to.split("-").pop()!) + 1))?.[0]; rec.things[d.to] = "in place"; if (p?.in) b.deeds = []; b.deeds.splice(b.deeds.indexOf(d) + 1, 0, { who: d.to, do: "go", how: goes ?? "goes by", word: d.word || wordsOf(rec.sentences[b.s - 1].text)[0] || "", made: true }); notes.push(`${d.to} is there to be seen`); }
+  return notes;
+}

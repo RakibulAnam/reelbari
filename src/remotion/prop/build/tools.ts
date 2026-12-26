@@ -388,8 +388,8 @@ export const TOYS: Record<string, Builder> = {
     const dress = v.main("c", PAL.cloth), skin = v.col("sk", ["#f0c8a0", "#c8946a", "#a8744a"]);
     return { prims: [trap(0, 0, 56, 22, 60, dress, { role: "cloth" }), ellipse(0, -76, 18, 18, skin), dome(0, -80, 40, 16, v.col("hair", ["#1d1b2e", "#6a3a1a"]), false), ellipse(-6, -76, 2, 2, "#1d1b2e", { ink: 0 }), ellipse(6, -76, 2, 2, "#1d1b2e", { ink: 0 }), stick([-14, -50], [-26, -30], 6, skin), stick([14, -50], [26, -30], 6, skin)], w: 60, h: 96, sockets: { grip: { x: 0, y: -40 } } };
   },
-  balloon: (v) => {
-    const col = v.main("c", PAL.toy), n = v.i("n", 1, 3), out: Prim[] = [];
+  balloon: (v, c) => {
+    const col = v.main("c", PAL.toy), n = /balloons|বেলুনগুলো|কতগুলো|bunch/i.test(c.words ?? "") ? 3 : 1, out: Prim[] = [];
     for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 34, y = -200 - (i % 2) * 24, cc = i ? v.col(`b${i}`, PAL.toy) : col; out.push(line([[0, 0], [x, y + 36]], "#5a5e6e", 1.4, { smooth: true, role: "string" }), { ...ellipse(x, y, 26, 34, cc), fx: { k: "sway" as const, cx: 0, cy: 0, amp: 3, phase: i } }, poly([[x - 5, y + 38], [x + 5, y + 38], [x, y + 32]], cc), ellipse(x - 9, y - 12, 5, 8, "#ffffff", { op: 0.8, ink: 0 })); }
     return { prims: out, w: n * 34 + 60, h: 260, sockets: { grip: { x: 0, y: 0 } } };
   },

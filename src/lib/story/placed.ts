@@ -1,5 +1,5 @@
 import { ANIMAL } from "./repair";
-import { darkIn, hourSaid, wakesIn } from "./rules";
+import { darkIn, hourSaid, liftsOff, wakesIn } from "./rules";
 import type { Beat, Rec, RecPlace } from "./types";
 /**
  * A place that is said is a place. The answers often keep the first place for a whole story: somebody wakes up in the street, and is
@@ -29,6 +29,12 @@ export function placed(rec: Rec): string[] {
     const up = b.deeds.find((x) => people.has(x.who) && x.end && /^(?:on|in)$/.test(x.end.rel ?? "") && BOAT.test(x.end.of ?? "")), q = at(b.place);
     if (up && q && !q.in && BELOW.test(`${q.id.replace(/-/g, " ")}, ${q.what}`)) { const boat = up.end!.of!; move(b, "open-water", () => ({ id: "open-water", what: "boat on the open sea", in: false, ...(q.time ? { time: q.time } : {}), has: [boat] })); q.has = q.has.filter((h) => h !== boat); b.deeds = b.deeds.filter((x) => people.has(x.who) || x.end?.pose !== "gone"); }
     void i;
+    // a river is in no room: whoever leaps into it is out of doors
+    const wet = q?.in && !/\b(?:cave|cavern|under ?ground|boat|ship|pool|bath)\b/.test(q.what) ? b.deeds.find((x) => [x.to, x.end?.of].some((w) => /(?:^|-)(?:river|sea|lake|ocean|canal|stream|pond|waterfall)$/.test(w ?? ""))) : undefined; if (wet && q) { const w = [wet.to, wet.end?.of].find((x) => /(?:river|sea|lake|ocean|canal|stream|pond|waterfall)$/.test(x ?? ""))!, out = rec.places.find((x) => !x.in && x.has.includes(w))?.id ?? `${w}-bank`; q.has = q.has.filter((h) => h !== w); move(b, out, () => ({ id: out, what: `rocky ${w.replace(/-/g, " ")} bank`, in: false, ...(q.time ? { time: q.time } : {}), has: [w] })); for (const x of b.deeds) if (x.end?.rel === "at" && x.end.of && q.has.includes(x.end.of)) x.end = { pose: x.end.pose }; }
+    // a rocket that lifts off is seen from the ground, not from the seat in it
+    const up2 = liftsOff(rec.sentences[b.s - 1]?.text ?? ""), h = at(b.place); if (up2 && h && h.in && !b.deeds.some((x) => people.has(x.who) && x.end && !/^(?:gone|float)$/.test(x.end.pose) && x.do !== "other")) {
+      const first = !rec.beats.some((q) => q.s < b.s && q.deeds.some((x) => people.has(x.who))); move(b, up2.place, () => ({ id: up2.place, what: up2.what, in: false, ...(h.time ? { time: h.time } : {}), has: [up2.craft] })); rec.things[up2.craft] = "in place"; b.about = up2.craft; b.deeds = [{ who: up2.craft, do: "go", how: "lifts off and flies up into the sky", word: up2.word }]; if (first) for (const w of people) rec.start[w] = { pose: "gone" };
+    }
   }
   // the lid of a chest lies on the chest, never on somebody's chest
   for (const [id, v] of Object.entries(rec.things)) { const m = /(?:^|-)(?:lid|latch|padlock|lock|key-?hole)$/.test(id) ? /^(?:on|in) \S+ (chest|trunk)$/.exec(v) : null; if (!m) continue; rec.things[id] = `on ${m[1]}`; rec.things[m[1]] ??= "in place"; for (const b of rec.beats) for (const d of b.deeds) if (d.to === id && /^(?:pull|lift|push|open)$/.test(d.do)) { d.do = "open"; d.to = m[1]; const p = at(b.place); if (p && !p.has.includes(m[1])) p.has.push(m[1]); } notes.push(`${id} is on the ${m[1]}`); }

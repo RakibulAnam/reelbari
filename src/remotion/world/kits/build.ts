@@ -29,6 +29,9 @@ function runners(b: Bench, a: Attrs, o: { x0: number; x1: number; w: number; y: 
   }
   if (a.by === "runner") { for (const s of [-1, 1]) b.part(`ski${s}`).outside(s > 0 ? Z : F, 2).line([[o.x0 - 0.1, 0.05, s * o.w * 0.42], [o.x1, 0.05, s * o.w * 0.42], [o.x1 + 0.35, 0.32, s * o.w * 0.42]], 0.09, STEEL).line([[o.x0 + L * 0.2, 0.05, s * o.w * 0.42], [o.x0 + L * 0.2, o.y, s * o.w * 0.4]], 0.06, STEEL).line([[o.x1 - L * 0.2, 0.05, s * o.w * 0.42], [o.x1 - L * 0.2, o.y, s * o.w * 0.4]], 0.06, STEEL).outside(null); return; }
   if (!n) return;
+  if (a.on === "rail") { // no tyres: small steel wheels in pairs under a frame, on two rails
+    const r = o.r ?? 0.42, z = o.w / 2; for (const s of [-1, 1]) { b.outside(s > 0 ? Z : F, 2); for (const u of [0.13, 0.87]) { const cx = o.x0 + L * u; for (const [i, d] of [-0.85, 0.85].entries()) b.wheel(`w${u}${i}${s > 0 ? "r" : "l"}`, [cx + d, r + 0.1, s * z], r, { w: 0.1, spokes: 6, c: STEEL }); b.part(`bogie${u}${s}`).box([cx, r + 0.3, s * (z + 0.09)], [2.8, 0.5, 0.08], DARK); } b.part(`rail${s}`).box([(o.x0 + o.x1) / 2, 0.05, s * z], [L * 1.5, 0.1, 0.1], STEEL); b.outside(null); } return;
+  }
   const big = has("bigwheels"), r = o.r ?? Math.min(0.5, Math.max(0.26, L * 0.085)), three = n === 3, axles = three ? 2 : Math.max(1, Math.ceil(n / 2));
   for (let i = 0; i < axles; i++) { const u = axles === 1 ? 0.5 : i / (axles - 1), front = i === axles - 1 && axles > 1, x = o.x0 + r * 1.35 + (L - r * 2.7) * (axles > 2 && i === 1 ? 0.24 : u), rr = big && !front ? r * 1.75 : r; if (front && three) { b.outside(null).wheel("wf", [x, rr, 0], rr, { c: a.c2 }); continue; } for (const s of [-1, 1]) { b.outside(s > 0 ? Z : F, 2).wheel(`w${i}${s > 0 ? "r" : "l"}`, [x, rr, s * (o.w / 2 - (big && !front ? -0.12 : 0.05))], rr, { w: big && !front ? 0.34 : 0.2, c: a.c2 }); b.outside(null); } }
 }

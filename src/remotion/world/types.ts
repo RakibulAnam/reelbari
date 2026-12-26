@@ -39,6 +39,7 @@ export type WorldSupport = {
   move: "still" | "walk" | "run" | "kick" | "stroke" | "paddle" | "climb" | "crawl" | "slide" | "glide" | "spin" | "bounce" | "grip"; rate?: number; effort?: 0 | 1 | 2 | 3;
   /** where the body goes */
   path?: { t: number; at: P3 }[];
+  /** the board under them is drawn with them, whatever board the story has besides */ board?: true;
 };
 export type Force = {
   id: string; t: number; d: number; kind: "push" | "pull" | "shake" | "burst" | "flow" | "wind" | "heat" | "cold" | "spread" | "light" | "sound";

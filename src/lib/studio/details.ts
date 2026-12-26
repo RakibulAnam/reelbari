@@ -4,6 +4,7 @@ import type { LayKey, SetKey, Shot, Staging } from "../../remotion/stage/types";
 import { recipesOf } from "../../remotion/recipe/convert";
 import type { Recipe } from "../../remotion/recipe/schema";
 import { colourIn, doorParts, fanParts, madeFor } from "../../remotion/prop/made";
+import { kindNamed } from "../../remotion/prop/kinds";
 import { hasMoves } from "../../remotion/prop/moving";
 import { decal, pictureThing, type PicItem, type PicLook, type PictureKind, type PictureSpec } from "../../remotion/prop/picture";
 import { propFor } from "../../remotion/prop/plan";
@@ -219,6 +220,7 @@ const nameHit = (x: Thing, s: string): boolean => { const w = `${x.id} ${x.what}
 /** a listed object that is a picture, or one made here with its moving parts, before anybody is asked to design it */
 export function readyMade(th: Thing): Thing | null {
   const said = `${th.what || th.id.replace(/-/g, " ")}`; const kind = pictureKindOf(said); if (kind) { const spec = pictureFrom(th, [], []); return spec ? { ...pictureThing(th, spec), picture: undefined, ...(th.height && th.height !== 1 ? {} : { height: 0.34 }) } : null; }
+  { const k = kindNamed(said); if (k?.kind === "stone door") return { ...th, prop: undefined, height: Math.max(k.height, th.height ?? 0), parts: k.make(colourIn(said), said) }; }
   if (/\bdoor\b|দরজা/i.test(said) && !/key|bell|mat|handle|knob|চাবি/i.test(said)) return { ...th, prop: undefined, height: th.height && th.height !== 1 ? th.height : 1.05, parts: doorParts(colourIn(said) ?? "#a9713f") };
   const m = madeFor(said); return m ? { ...th, prop: undefined, height: th.height && th.height !== 1 ? th.height : m.height, parts: m.parts } : null;
 }

@@ -13,6 +13,8 @@ export type JoinDef = {
   /** the last frame of the shot that leaves is held and handed to `join` as `held` during the coming half */
   overlap: boolean;
   color?: string;
+  /** it closes round a face and stays open there, or is a small picture of its own with somebody in it: only such a one may cover most of the picture. Every other leaves half of it to be seen, or there would be a blank page between two shots (npm run check:shown) */
+  round?: true;
   /** only between two shots in one place, or only into another place; elsewhere the join is a hard cut */
   needs?: "samePlace" | "newPlace";
   /** an effect that starts with the join: a common one or the style's own (src/lib/sound/styles/<id>.ts) */

@@ -3,7 +3,7 @@ import { FLOOR, frameOf, topOf, type Placed } from "../../../remotion/stage/cata
 import type { LayKey } from "../../../remotion/stage/types";
 import { ALOFT, OVERHEAD } from "../kinds"; import { GROUND } from "../repair";
 import { CASES, type Case } from "../../studio/pieces"; import { heightOf } from "../../studio/forms";
-import type { Rec } from "../types";
+import type { Rec } from "../types"; import { wornKindOf } from "../../../remotion/stage/worn";
 import type { Scene } from "./scene";
 import { BACK, metres, pieceAt, px, ROW, words } from "./spots";
 /** Where a thing lies that nobody holds: on or in its piece, on the sill, on the wall, at the foot of something, on the floor where nobody stands. One place for each. */
@@ -14,6 +14,7 @@ export const inCase = (rec: Rec, id: string): boolean => !!caseFor(id) && Object
 export const caseOf = (p: Placed | undefined): Case | undefined => (p?.build ? CASES.find((c) => c.what === p.build!.what) : undefined);
 /** how high the leaves over a bough are, seen in the row the tree stands in */
 const boughOf = (S: Scene): number => (/^(?:lens|cards)$/.test(projectionOf(S.t.template)) ? /* (a tree with depth has its leaves higher) */ 900 : 640);
+const FLAT = /^(?:dust|sand|soil|dirt|mud|ash|ashes|flour|earth)$|-spill$/;
 const WALLED = /^(?:walls?|ceiling)$/, SILL = /(?:^|-)(?:window-?)?sill$|^window$/;
 /** the wall between its doors, windows and boards, stage px */
 const freeWall = (S: Scene): number => { const l = S.L.placed.filter((p) => p.def.row === "wall" || p.def.tall).map((p) => [p.x - 60, p.x + p.w + 60]); return [330, 540, 750, 200, 880].find((x) => l.every(([a, b]) => x < a || x > b) && !S.lays.some((q) => q.wall && Math.abs(Number(/^@(\d+)/.exec(q.at ?? "")?.[1] ?? -999) - x) < 150)) ?? 540; };
@@ -30,6 +31,8 @@ export function layFor(S: Scene, thing: string, rel: string, of: string): Omit<L
   if (!p && WALLED.test(of)) return { thing, at: at(metres(freeWall(S), ROW)), wall: true };
   // (in a tree it hangs from the bough people sit on, where it is seen)
   const bough = p?.kind === "tree" && /^(?:on|in)$/.test(rel) ? S.L.spots[`${p.id}.branch`] : undefined; if (p && bough) { const n = S.lays.filter((l, i, all) => l.at?.startsWith("@") && (l.lift ?? 0) >= 640 && l.thing !== thing && all.findIndex((q) => q.thing === l.thing) === i).length; return { thing, at: `@${Math.round(bough.x + [20, 110, -70][n % 3])},${BACK}`, lift: boughOf(S) }; }
+  // (round the neck of a snowman, a statue, a scarecrow: before it, below its head)
+  if (p && rel === "on" && /^(?:scarf|necklace|tie|medal)$/.test(wornKindOf(words(thing)) ?? "") && /snow-?man|statue|scarecrow|doll|idol|mannequin|dummy|figure|bust/.test(of)) return { thing, at: p.id, lift: Math.round((heightOf(p, "on") ?? 330) * 0.58) };
   if (p) {
     const c = caseOf(p), m = metres(p.x + p.w / 2, BACK), half = (metres(p.x + p.w, BACK) - metres(p.x, BACK)) / 2, n = same(p.id);
     if (rel === "under") return { thing, at: p.id, under: true, ...(n ? { dx: [0, 70, -70][n % 3] } : {}) };
@@ -38,7 +41,7 @@ export function layFor(S: Scene, thing: string, rel: string, of: string): Omit<L
     const k = Math.min(110, p.w * 0.24); return { thing, at: p.id, ...(n ? { dx: Math.round([0, k, -k, k * 1.8, -k * 1.8][n % 5]) } : {}) };
   }
   // on or beside another thing that lies there, or a person
-  const base = S.drawn(of), on = base ? S.lays.filter((l) => l.thing === base && l.at).pop() : undefined, tall = (id: string) => (S.t.things?.find((x) => x.id === id)?.height ?? 0.3) * 430;
+  const base = S.drawn(of), on = base ? S.lays.filter((l) => l.thing === base && l.at).pop() : undefined, tall = (id: string) => (/* (dust is a flat patch) */ FLAT.test(id) ? 0.06 : S.t.things?.find((x) => x.id === id)?.height ?? 0.3) * 430;
   if (on && base !== thing) { const { t: _t, ...l } = on; return /^(?:on|in)$/.test(rel) ? { ...l, thing, lift: Math.round((l.lift ?? 0) + tall(base!) * (rel === "in" ? 0.7 : 0.95)) } : { ...l, thing, dx: (l.dx ?? 0) + 110 }; }
   if (S.mem.cars.has(of)) { const x = S.x(of) ?? 0.6; return /^(?:on|in)$/.test(rel) ? { thing, at: at(x, BACK), lift: 150 } : { thing, at: at(rel === "under" ? x : freeFloor(S, x > 0 ? x - 0.9 : x + 0.9, ROW), rel === "under" ? BACK + 60 : ROW) }; }
   const man = S.isOne(of) ? S.mem.men.get(S.who(of)[0]) : undefined; if (man && man.loc.kind !== "off") return { thing, at: at(man.loc.x + (man.loc.x > 0.9 ? -0.36 : 0.36)) };

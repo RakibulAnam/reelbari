@@ -575,7 +575,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   // what they wear by now, over the whole reel (a wig that came off stays off in the next place)
   const wearKeys = staging.shots.some((sh) => sh.wears?.length) ? staging.shots.flatMap((sh, i) => (sh.wears ?? []).map((k) => ({ ...k, f: Math.round(starts[i] + k.t * meta.sceneFrames[i]) }))).sort((a, b) => a.f - b.f) : [];
   const dressed = new Map<string, ReturnType<typeof wornAt>>();
-  if (wearKeys.length) for (const c of timeline.characters ?? []) { const w = wornAt(c.id, wearKeys, g); if (w.off.length) dressed.set(c.id, w); }
+  if (wearKeys.length) /* (an animal too) */ for (const who of new Set(wearKeys.map((k) => k.who))) { const w = wornAt(who, wearKeys, g); for (const o of w.on) if (o.thing) o.what = things.get(o.thing)?.what; if (w.off.length) dressed.set(who, w); }
   const actors = dressed.size ? stepped.actors.map((a) => { const w = dressed.get(a.who); return w ? { ...a, off: w.off, ...(w.on.length ? { worn: w.on } : {}) } : a; }) : stepped.actors;
   // the lights of the place: out or on again, a few frames of change
   let blackout = 0;

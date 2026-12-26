@@ -58,6 +58,7 @@ function written(e: Edit, f: Fault, from: Staging): boolean {
 const others = (e: Edit, f: Fault, but: string) => { const l = e.ctx.seen.looks.filter((x) => x.scene === f.scene); return l.filter((x, k) => Math.abs(x.t - f.t) < 0.8 || k === l.length - 1).flatMap((x) => x.bodies.filter((b) => b.who !== but && !b.thing)); };
 /** moves somebody to x of the floor for as long as they are at that place, over every cut of it: left stays left */
 function shift(e: Edit, f: Fault, who: string, x: number, row?: number): boolean {
+  /* (nor does whoever is up on a sill or in a trunk step aside in the air) */ if (sups(e.st.shots[f.scene!]).some((q) => q.who === who && q.by === "none" && (q.path?.length ?? 0) > 1 && q.path!.every((p) => p.at[1] > 0.3))) return false;
   /* (who has somebody on their shoulders stays under them) */ if (e.st.shots[f.scene!]?.binds?.some((b) => b.kind === "carry_person" && b.who?.includes(who))) return false;
   const i0 = f.scene!, set = e.st.shots[i0].set ?? 0, u = (f.t - e.start[i0]) / e.C.sec(i0), key = (e.st.shots[i0].actors?.[who] ?? []).filter((k) => k.at !== undefined && k.t <= u + 0.01).at(-1) ?? (e.st.shots[i0].actors?.[who] ?? []).find((k) => k.at !== undefined), m = /^@(-?\d+),(-?\d+)(:g)?$/.exec(key?.at ?? ""); if (!m) return false;
   const x0 = metres(+m[1], +m[2]), y = row ?? +m[2], X = Math.max(-room(e, i0), Math.min(room(e, i0), x)), to = `@${px(X, y)},${y}${m[3] ?? ""}`, dx = X - x0; if (to === key!.at) return false; let any = false;

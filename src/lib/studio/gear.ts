@@ -11,7 +11,7 @@ import type { Ledger } from "./ledger";
  * a diver's mask and tank under the sea, a glass helmet where there is no air, a harness on a rock face.
  */
 const re = (r: RegExp) => new RegExp(r.source.normalize("NFC"), r.flags);
-export type Calling = "waiter" | "chef" | "pilot" | "builder" | "climber" | "diver" | "astronaut";
+export type Calling = "waiter" | "chef" | "pilot" | "builder" | "climber" | "diver" | "astronaut" | "captain";
 type Cut = Pick<Garment, "what" | "slot"> & Partial<Garment>;
 const DARK = "#26304c";
 const JOBS: { id: Calling; /** the word for one of them */ is: RegExp; /** words of clothes that already are those of the work */ fits: RegExp; /** in the text for the look kit */ says: string; wears: Cut[] }[] = [
@@ -21,6 +21,8 @@ const JOBS: { id: Calling; /** the word for one of them */ is: RegExp; /** words
   { id: "builder", is: re(/\b(?:builder|construction worker|bricklayer|scaffolder)\b|রাজমিস্ত্রি|নির্মাণ ?(?:শ্রমিক|কর্মী)/i), fits: /hard hat|hi-?vis|bright vest|gamcha|lungi/i, says: "construction worker", wears: [{ what: "work shirt", slot: "top", shape: "loose", color: "#8796a8", length: 0.08 }, { what: "bright work vest", slot: "outer", shape: "loose", color: "#f08a24", color2: "#e8ecc0", pattern: "stripes", length: 0.08, sleeve: 0 }, { what: "hard hat", slot: "head", shape: "cap", color: "#f2c81e" }, { what: "work trousers", slot: "bottom", shape: "loose", color: "#4a5570", length: 0.95 }, { what: "boots", slot: "feet", color: "#5a4030", length: 0.35 }] },
   { id: "climber", is: re(/\b(?:(?:rock |mountain |ice )?climber|mountaineer|alpinist)\b|পর্বতারোহী/i), fits: /climb|mountain/i, says: "climber", wears: [{ what: "light climbing jacket", slot: "top", shape: "loose", color: "", length: 0.12 }, { what: "climbing helmet", slot: "head", shape: "cap", color: "#ef7d22" }, { what: "tough trousers", slot: "bottom", shape: "loose", color: "#6d6a52", length: 0.93 }, { what: "climbing boots", slot: "feet", color: "#4a3426", length: 0.3 }] },
   { id: "diver", is: re(/\b(?:scuba[- ]?div(?:er|ing)|(?:deep[- ]sea |sea |free ?)?diver)\b|ডুবুরি/i), fits: /wet ?suit|diving suit/i, says: "diver in a wetsuit", wears: [{ what: "wetsuit", slot: "top", shape: "fitted", color: "#23303f", color2: "", pattern: "border", length: 0.05, sleeve: 1 }, { what: "wetsuit legs", slot: "bottom", shape: "fitted", color: "#23303f", length: 0.95 }] },
+  // (rank is seen on the head alone: the clothes stay their own)
+  { id: "captain", is: re(/\b(?:(?:ship|sea|ferry|boat|steamer|tug)(?:'s)?[- ]captain|captain of (?:the|a) (?:ship|boat|ferry|steamer)|skipper)\b|জাহাজের ক্যাপ্টেন|সারেং/i), fits: /captain|peaked/i, says: "ship's captain with a peaked cap", wears: [{ what: "captain's peaked cap", slot: "head", shape: "cap", color: DARK }] },
   { id: "astronaut", is: re(/\b(?:astronaut|cosmonaut|space ?(?:man|woman|walker))\b|নভোচারী|মহাকাশচারী/i), fits: /space ?suit/i, says: "astronaut", wears: [{ what: "space suit", slot: "top", shape: "loose", color: "#eef0ee", color2: "", pattern: "border", length: 0.06, sleeve: 1 }, { what: "space suit legs", slot: "bottom", shape: "loose", color: "#eef0ee", length: 0.97 }, { what: "belt", slot: "waist", color: "#e2662f" }, { what: "moon boots", slot: "feet", color: "#d5dae0", length: 0.4 }] },
 ];
 /** who is at home there and needs nothing on */
@@ -66,7 +68,7 @@ export function dressedForWork(r: Recipe, k: Calling | undefined): Recipe {
   // (the glass helmet is put on where there is no air, so it is no part of the body)
   const bare = k === "astronaut" || k === "diver" ? r.garments.filter((g) => !["head", "face"].includes(g.slot)) : r.garments;
   /* (a space suit is one suit from the neck to the boots, whatever cut the designer gave it: its colour stays as its border) */ if (k !== "astronaut" && bare.some((g) => job.fits.test(g.what))) return { ...r, garments: bare };
-  const own = r.garments.find((g) => ["top", "full", "outer"].includes(g.slot))?.color ?? "#d8743a", slots = new Set(["top", "bottom", "full", "outer", "drape", "waist", ...job.wears.map((g) => g.slot)]);
+  const own = r.garments.find((g) => ["top", "full", "outer"].includes(g.slot))?.color ?? "#d8743a", slots = new Set([...(job.wears.some((g) => g.slot === "top") ? ["top", "bottom", "full", "outer", "drape", "waist"] : []), ...job.wears.map((g) => g.slot)]);
   const suit = k === "astronaut" ? bare.find((g) => job.fits.test(g.what))?.color : undefined; const wears = job.wears.map((g) => (suit && /suit/.test(g.what) ? { ...g, color: suit, ...(g.color2 !== undefined ? { color2: "#eef0ee" } : {}) } : g)).map((g) => GarmentSchema.parse({ length: 0.1, ...g, color: g.color || own, ...(g.color2 !== undefined ? { color2: g.color2 || own } : {}) }));
   return { ...r, garments: [...wears, ...bare.filter((g) => !slots.has(g.slot))].slice(0, 6) };
 }

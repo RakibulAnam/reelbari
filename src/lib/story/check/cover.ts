@@ -3,6 +3,7 @@ import { project } from "../../../remotion/stage/camera3";
 import { pieceDepth, footOf } from "../../../remotion/stage/lensframe";
 import { fromMetres, roomAt } from "../../../remotion/stage/room";
 import type { SeenBody } from "../types";
+import type { Slab } from "./flat";
 
 /** What stands between the lens and somebody: pieces of the set, machines and house fronts count like bodies do (STORY 7, C1 and C10). */
 // the played frame is read as it comes
@@ -23,6 +24,8 @@ function solids(p: Placed, things: ReadonlyMap<string, Any>): [number, number, n
   if (t?.parts?.length) { if ((t.seeThrough ?? 0) > 0.4) return []; const size = (t.height ?? 1) * 520, cx = p.x + p.w / 2; return (t.parts as Any[]).filter((q) => !/^(?:ring|line|arc|text)$/.test(q.shape) && (q.opacity ?? 1) > 0.6 && !/glow|flame/.test(q.role)).map((q) => [cx + ((q.x - 50 - q.w / 2) / 100) * size, foot - ((100 - q.y + q.h / 2) / 100) * size, cx + ((q.x - 50 + q.w / 2) / 100) * size, foot - ((100 - q.y - q.h / 2) / 100) * size]); }
   const h = TALL[p.kind]; return h ? [[p.x + p.w * 0.06, foot - h, p.x + p.w * 0.94, foot]] : [];
 }
+/** the same pieces as solids of the room, for lines of sight (flat.ts) */
+export const slabsOf = (q: Any, things: ReadonlyMap<string, Any>): Slab[] => (q.pl.layout.placed as Placed[]).flatMap((p) => { const d = pieceDepth(p); return solids(p, things).filter(([l, t, r, b]) => r - l > 24 && b - t > 24).map(([l, t, r, b]): Slab => { const a = roomAt(l, t, d), z = roomAt(r, b, d), deep = Math.min(1.2, Math.abs(z[0] - a[0]) / 2); return { id: p.id, lo: [Math.min(a[0], z[0]), Math.min(a[1], z[1]), a[2] - deep], hi: [Math.max(a[0], z[0]), Math.max(a[1], z[1]), a[2] + 0.2] }; }); });
 /** every solid patch of this picture */
 export function patchesOf(q: Any, w: Any, u: number, travel: boolean, things: ReadonlyMap<string, Any>): Patch[] {
   const out: Patch[] = [], cam = q.solved?.cam, put = (id: string, pts: P3[], foot: P3) => { if (!cam) return; const l = pts.map((p) => project(cam, p)); if (l.some((s) => !(s.k > 0))) return; const xs = l.map((s) => s.x / W), ys = l.map((s) => s.y / H), box: Patch["box"] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; if (box[2] > 0 && box[0] < 1 && box[3] > 0 && box[1] < 1) out.push({ id, z: project(cam, foot).z, box }); };

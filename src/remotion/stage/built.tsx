@@ -49,7 +49,9 @@ function SolidView({ s, f, night }: { s: Solid; f: BuildFrame; night: boolean })
 
   // a rod, a rail, a clock hand: too thin for a face, so it is a line of its colour with an ink edge
   const thin = (s.shape === "box" || s.shape === "panel" || s.shape === "cyl") && Math.min(s.size[0], s.size[1]) * k < 14 && !s.label;
-  if (thin) {
+  // what is spilt lies flat: it is seen a little from above, not as a line
+  if (s.shape === "cyl" && !s.lie && s.size[1] <= 4 && s.size[0] >= 40 && s.size[2] >= 25) kids.push(<ellipse key="f" cx={n1(cx)} cy={n1(cy)} rx={n1(w / 2)} ry={n1(Math.min(s.size[2] * k * 0.24, w * 0.3))} fill={fill} />);
+  else if (thin) {
     const tw = Math.max(4, Math.min(s.size[0], s.size[1]) * k), up = s.size[1] >= s.size[0];
     const L = Math.max(s.size[0], s.size[1]) * k / 2 - tw / 2;
     const d = up ? `M${n1(cx)} ${n1(cy - L)} V${n1(cy + L)}` : `M${n1(cx - L)} ${n1(cy)} H${n1(cx + L)}`;

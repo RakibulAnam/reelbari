@@ -10,7 +10,7 @@ import { FLOOR, H, W, type Placed, type SetPlan } from "./catalog";
 import { WALL_D, footOf, pieceDepth, type LensFrame } from "./lensframe";
 import type { ActorNow } from "./play";
 import { restyle, type Paint } from "./restyle";
-import { roomAt } from "./room";
+import { fromMetres, roomAt } from "./room";
 import { handDown, type ArtStyle } from "./styles/common";
 
 /**
@@ -105,9 +105,13 @@ export function LensPicture(s: LensSet): React.ReactNode {
   const far = (p: P3) => (cam.kind === "lens" ? intoLens({ ...(cam as Lens), pitch: Math.min(45, Math.max(0, cam.pitch)) }, p)[2] : -p[2]), at = (x: number, y: number, d: number) => far([...roomAt(x, y, d)] as P3), back = solid && Math.cos((cam as Lens).yaw * RAD) < -0.1;
   /** the piece somebody is on: the stage draws a sitter over the whole sofa ("floor") or between its back and its arms (its own id); either way they belong to it from every side */
   const seatOf = (who: string): { id: string; over: boolean } | null => { const q = s.lf.pl.actors.find((a) => a.who === who), id = q?.spot.split(".")[0], p = id ? s.pieces.find((x) => x.p.id === id)?.p : undefined; return !q || !p || p.def.row === "wall" ? null : q.layer === p.id ? { id: p.id, over: false } : q.layer === "floor" && q.moveT >= 1 && Math.abs(s.lf.depthOf(q) - pieceDepth(p)) < 0.8 ? { id: p.id, over: true } : null; };
-  const pieceZ = new Map<string, number>(), main = s.lf.view.frame.flatMap((w) => s.lf.pic.pl.actors.find((a) => a.who === w && a.at) ?? []).map((a) => ({ z: (() => { const q = s.lf.pl.actors.find((x) => x.who === a.who)!; return at(q.x, FLOOR + 222, s.lf.depthOf(q)); })(), l: a.x + (a.at!.box.l + a.at!.half * -1) / 2, r: a.x + (a.at!.box.r + a.at!.half) / 2, t: a.y + a.at!.box.t, b: a.y, on: seatOf(a.who)?.id ?? a.layer, half: a.at!.half }));
+  const pieceZ = new Map<string, number>(), main = s.lf.view.frame.flatMap((w) => s.lf.pic.pl.actors.find((a) => a.who === w && a.at) ?? []).map((a) => ({ x: s.lf.pl.actors.find((q) => q.who === a.who)!.x, z: (() => { const q = s.lf.pl.actors.find((x) => x.who === a.who)!; return at(q.x, FLOOR + 222, s.lf.depthOf(q)); })(), l: a.x + (a.at!.box.l + a.at!.half * -1) / 2, r: a.x + (a.at!.box.r + a.at!.half) / 2, t: a.y + a.at!.box.t, b: a.y, on: seatOf(a.who)?.id ?? a.layer, half: a.at!.half }));
+  // (a crowd the picture is about is somebody, too)
+  for (const f of (s.lf.pl.shot as { world?: { formations?: { id: string; area: readonly number[] }[] } }).world?.formations ?? []) if (solid && s.lf.view.frame.includes(f.id)) { const z = Math.max(f.area[1], f.area[3]) - 0.4, [a, b] = [f.area[0], f.area[2]].map((x) => project(cam, fromMetres([x * 0.7, 0, z]))), c = project(cam, fromMetres([0, 1.7, z])); main.push({ x: 540, z: far(fromMetres([0, 0, z])), l: Math.min(a.x, b.x), r: Math.max(a.x, b.x), t: c.y, b: a.y, on: "", half: 100 }); }
+  /** a house front seen aslant is as far off as it is where they stand, not as its middle is */
+  const alongside = (p: Placed, z: number, y: number, d: number, x: number): number => (p.w < 300 ? z : at(Math.min(p.x + p.w, Math.max(p.x, x)), y, d));
   /** furniture that would stand between the lens and those the set-up is about is carried out, as on any film set */
-  const before = (z: number, x: number, y: number, d: number, p: Placed): boolean => { const c = project(cam, roomAt(x, y, d)), w = ((p.w * c.k * d) / F) * 0.5; return main.some((m) => m.on !== p.id && z < m.z - 0.3 && c.x + w > m.l && c.x - w < m.r) || (main.length > 0 && !main.some((m) => m.on === p.id) && z < Math.min(...main.map((m) => m.z)) * 0.62); };
+  const before = (z: number, x: number, y: number, d: number, p: Placed): boolean => { /* (a puddle, a rug hides nobody) */ if (p.build && Math.max(...p.build.parts.map((q) => q.at[1] + q.size[1])) <= 12) return false; const nearest = (m: { x: number }) => alongside(p, z, y, d, m.x); const c = project(cam, roomAt(x, y, d)), w = ((p.w * c.k * d) / F) * 0.5; return main.some((m) => m.on !== p.id && nearest(m) < m.z - 0.3 && c.x + w > m.l && c.x - w < m.r) || (main.length > 0 && !main.some((m) => m.on === p.id) && z < Math.min(...main.map((m) => m.z)) * 0.62); };
   // a pot or a tuft of grass of the place that would stand before their legs is left out in the same way
   if (!bare || named) for (let i = 0; i < items.length; i++) { const q = items[i] as Item & { at?: { x: number; y: number; w: number } }; if (q.at && main.some((m) => q.z < m.z + 0.2 && q.at!.x + q.at!.w > m.l && q.at!.x - q.at!.w < m.r && q.at!.y > m.t)) items[i] = { ...q, node: null }; }
   for (const { p, back: b, over, how } of s.pieces) {
@@ -122,7 +126,9 @@ export function LensPicture(s: LensSet): React.ReactNode {
     const rear = back ? rearOf(p, s) : null, taken = main.some((m) => m.on === p.id);
     if (rear && taken) { items.push({ z: z - 0.5, key: `p${p.id}`, node: put(rear) }); continue; }
     if (solid && p.def.row !== "wall" && before(z, mid, foot, d, p)) continue;
-    items.push({ z, key: `p${p.id}`, node: put(rear ?? b) }); if (over && !rear) items.push({ z: z - 0.24, key: `o${p.id}`, node: put(over) });
+    // (so it is painted before whoever stands in front of that part of it)
+    const under = p.w >= 300 && p.def.row !== "wall" ? Math.max(z, ...s.people.flatMap(({ a }) => { const st = s.lf.pl.actors.find((q) => q.who === a.who); if (!st || st.x < p.x - 60 || st.x > p.x + p.w + 60) return []; const zq = at(st.x, FLOOR + 222, s.lf.depthOf(st)); return alongside(p, z, foot, d, st.x) > zq - 1.6 ? [zq + 0.05] : []; })) : z;
+    items.push({ z: under, key: `p${p.id}`, node: put(rear ?? b) }); if (over && !rear) items.push({ z: under > z ? under - 0.02 : z - 0.24, key: `o${p.id}`, node: put(over) });
   }
   for (const { a, node } of s.people) { const st = s.lf.pl.actors.find((q) => q.who === a.who), seat = seatOf(a.who), on0 = pieceZ.get(seat?.id ?? a.layer), on = on0 !== undefined && seat?.over ? on0 - 0.16 : on0; if (!st) continue; const d = s.lf.depthOf(st); items.push({ z: s.things?.riderZ[a.who] ?? (on !== undefined ? on - 0.12 : at(st.x, FLOOR + 222, d)), key: `a${a.who}`, node }); }
   for (const { l, node } of s.loose) { const d = l.d ?? (l.back ? 30 : Math.min(31.5, roomDepth(l.y))); const y = l.y, on = l.over?.who ?? (l.on?.part === "arm" ? l.on.who : undefined), host = on ? items.find((q) => q.key === `a${on}`) : undefined; items.push({ z: /* (on them, so before them) */ host ? Math.min(host.z - 0.2, at(l.x, y, d)) : at(l.x, y, d) - (l.rest ? 0 : 0.3), key: `l${l.id}${l.n ?? ""}`, node: <g transform={planeOf(cam, l.x, y, d, { cards: !solid })}>{node}</g> }); }

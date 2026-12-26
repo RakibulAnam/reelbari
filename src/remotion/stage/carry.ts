@@ -3,6 +3,7 @@ import type { Recipe } from "../recipe";
 import type { SceneTimeline } from "../schema";
 import { arrive, fallen, floodAt, heightAt, inSeconds, isFlood, MEDIUMS, normalAt, kindOf, runOf, shakeAt, STANDS, wayOf, worldAt, worldIn, type Force, type WorldBlock, type WorldFull, type WorldSupport, type WorldSurface, type Carried } from "../world";
 import { gamesOf } from "../sports/late";
+import { dimsOf } from "../character/body/proportions";
 import { FLOOR, topOf, type Placed } from "./catalog";
 import { footOf, pieceDepth, standDepth } from "./lensframe";
 import type { ActorNow, Play } from "./play";
@@ -266,7 +267,7 @@ export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, cloc
   const gone = placed ? [] : near.map(([who]) => world.supports[who]), mid = (i: 0 | 1) => gone.reduce((s, q) => s + q.at[i], 0) / Math.max(1, gone.length), off: [number, number] = gone.length ? [mid(0) - clamp(mid(0), wide ? 0 : gone.length > 1 ? -0.15 : -0.3, wide ? 0 : gone.length > 1 ? 0.15 : 0.3), mid(1) - clamp(mid(1), /* (who goes under the water is brought up into the page, the water line with them) */ world.border !== undefined && world.medium.kind !== "water" ? -0.6 + 1.5 * clamp((world.border - mid(1) - 0.35) / 0.9, 0, 1) : -0.6, 2.7)] : [0, 0];
   // somebody who stands up there with them is to be seen as well: both come down into the page, as long as the feet of the lower one stay in it
   if (!real) for (const [who, s] of Object.entries(world.supports)) { const on = placed || s.free || !tall.has(who) ? undefined : world.surfaces.find((q) => q.id === s.s.on && q.kind === "flat" && (q.from?.[1] ?? 0) > 0.6), over = on ? on.from![1] + tall.get(who)! + 0.2 - PAGE_TOP - off[1] : 0; if (over > 0) off[1] += clamp(over, 0, Math.max(0, (gone.length ? mid(1) : on!.from![1]) - off[1] - 0.62)); }
-  const held = new Set((pl.shot.binds ?? []).flatMap((b) => Object.values(b as Record<string, unknown>).filter((v): v is string => typeof v === "string")));
+  const held = new Set((pl.shot.binds ?? []).filter((b) => /* (whoever is carried later is where they are until then) */ b.kind !== "carry_person" || sec >= b.t * dur - 1e-6 && sec < (b.t + (b.d ?? 1)) * dur).flatMap((b) => Object.values(b as Record<string, unknown>).filter((v): v is string => typeof v === "string")));
   /** under a piece: the piece is drawn over them, until they have come out from it */
   const beneath = (who: string, p: readonly number[]): string | undefined => { for (const q of w.supports ?? []) if (q.who === who && q.on && lying(q) && q.t * dur <= sec + 1e-9) { const it = pl.layout.placed.find((z) => z.id === q.on!.replace(/\.under$/, "") || z.thing === q.on), r = roofOf(it); if (it && r && p[2] < r.z + 0.05) return `behind:${it.id}`; } return undefined; };
   /** what the staging said they are on, a piece they are under as well (settled() needs no surface for that) */
@@ -286,6 +287,16 @@ export function carry(t: SceneTimeline, pl: Play, sec: number, dur: number, cloc
     const a: Carries = { ...a0, x: to.x, y: to.y, scale: a0.scale * k, face, layer: beneath(a0.who, P) ?? "floor", spot: "center", from: null, moveT: 1, walking: false, clip: undefined, lift: undefined, pose: { ...a0.pose, lean: 0, hip: POSES.stand.hip }, carried: { at: P, free, s: { by: s.passes ? "change" : s.s.by, move: s.s.move, ...(onOf(a0.who) ? { on: onOf(a0.who) } : {}), ...(s.passes && on?.kind === "flat" && (on.from?.[1] ?? 0) > 0.6 ? { over: true } : {}) }, h } } as Carries;
     const r = recipeFor(t, a0.who); if (r) try { a.at = spotsCarried(a, r, clock); } catch { /* as it stood */ } return a;
   });
+  // whoever is carried goes where the carrier goes: a child in the arms of somebody on a ladder is up there with them, and comes down with them.
+  // (The bind has put them on the carrier as the carrier stands on the floor.) From where they were, a sill, they come over in half a second
+  if (!solid) for (const b of (pl.shot.binds ?? []) as { kind: string; who?: string[]; on?: string; t: number; d?: number }[]) {
+    if (b.kind !== "carry_person" || !b.on || !b.who?.length || sec < b.t * dur - 1e-6 || sec >= (b.t + (b.d ?? 1)) * dur) continue;
+    const i = actors.findIndex((q) => q.who === b.on), k0 = pl.actors.findIndex((q) => q.who === b.who![0]), c = actors.find((q) => q.who === b.who![0]) as Carries | undefined, c0 = pl.actors[k0]; if (i < 0 || !c || !c0 || !(c as Carries).carried?.free) continue;
+    // (from hip to hip: whoever the world carries is placed by the hips, whoever stands by the feet)
+    const legs = (q: ActorNow) => (q.fig ? dimsOf(q.fig).legK : 1), r = actors[i], d0 = standDepth(pl, r), d1 = standDepth(pl, c) - 0.15, grow = c.scale / (c0.scale || 1), scale = (r.scale * d1) / d0, low = r.pose.hip, at0 = [r.x, r.y - low * r.scale], hip = [c.x + (at0[0] - c0.x) * grow, c.y + (at0[1] - (c0.y - c0.pose.hip * legs(c0) * c0.scale)) * grow];
+    const was = (w.supports ?? []).filter((q) => q.who === b.on && q.path?.length && q.t <= b.t).at(-1)?.path!.at(-1)!.at, u = was ? clamp((sec - b.t * dur) / 0.5, 0, 1) : 1, from = was ? toStage(fromMetres(was)) : undefined;
+    actors[i] = { ...r, x: from ? from.x + (hip[0] - from.x) * u : hip[0], y: (from ? from.y + (hip[1] - from.y) * u : hip[1]) + low * scale, scale, stood: d1 } as ActorNow;
+  }
   const sp = pl.speaker; return { ...pl, actors, world, ...(off[0] || off[1] ? { off } : {}), speaker: sp ? actors.find((a) => a.who === sp.who) ?? sp : sp } as Worldly;
 }
 

@@ -164,6 +164,8 @@ export function carried(s: WorldSupport, m: Medium, w: SupportNow): { free: Carr
   const gust = (i: number) => (1.5 + 1.2 * e) * (0.6 * Math.sin(t * 17 + i * 2.1 + seed) + 0.4 * Math.sin(t * 29 + i * 1.3));
   if (pitch > 140) return out({ armN: arm(170 + gust(1) * 0.5, 6), armF: arm(166 + gust(2) * 0.5, 8), legN: leg(2 + gust(3) * 0.5, 6), legF: leg(-4 + gust(4) * 0.5, 9), head: 6 });
   if (pitch > 40) { if (s.move === "glide") return out({ armN: arm(166 + gust(1) * 0.4, 5), armF: arm(-16 + gust(2) * 0.4, 10), legN: leg(-2 + gust(3) * 0.4, 6), legF: leg(-6 + gust(4) * 0.4, 14), head: 34 }); pitch += 5 * d(2.1, 1); roll += 6 * d(2.7, 2); return out({ armN: arm(-128 + gust(1), 38), armF: arm(-104 + gust(2), 30), legN: leg(-14 + gust(3), 56 + gust(5)), legF: leg(-6 + gust(4), 44 + gust(6)), head: 28 }); }
+  // (held upright at one height is standing up there, on a sill, on a cart: the legs are straight and one arm calls for help)
+  if (s.by === "none" && s.move === "glide" && Math.abs(pitch) < 6) { const w = Math.sin(TAU * 0.9 * t + seed); return out({ armN: arm(138 + 16 * w, 26 + 10 * w), armF: arm(16 + 3 * w, 12), legN: leg(4, 3), legF: leg(-5, 3), head: 4 * w }); }
   const q = TAU * 1.35 * t + seed; pitch += 8 * d(1.4, 1); roll += 8 * d(1.7, 2);
   return out({ armN: arm(128 + 34 * Math.sin(q), 34 + 18 * Math.cos(q)), armF: arm(112 + 34 * Math.sin(q + 2.4), 38 + 18 * Math.cos(q + 2.4)), legN: leg(32 + 28 * Math.sin(q * 0.9 + 1), 54 + 20 * Math.cos(q * 0.9)), legF: leg(14 + 28 * Math.sin(q * 0.9 + 3.6), 50 + 20 * Math.cos(q * 0.9 + 3)), head: 8 });
 }

@@ -97,7 +97,7 @@ const bulkOf = (S: Scene) => { const p = homeOf(S); return !p || p.in || S.mem.t
 const SLIDE = /slide|mud|rocks?\b|avalanche|boulder|collaps|hill|earth/, SPREADS = /spread|grow|across|whole|every|roar|blaz|engulf|room|house|building|big|huge/;
 /** a blow of joy is the crowd's, a hill comes down, a dam gives way, anything else goes up in a flash */
 const kindOf = (S: Scene, x: Now): "joy" | "dam" | "slide" | "blast" => { const b = bulkOf(S)?.[1]; return glad(x.how) || (!b && spans(S, /^crowd$/).length > 0 && !/bomb|gas|smoke|fire|glass/.test(x.how)) ? "joy" : b === "dam" && !/slide/.test(x.how) ? "dam" : SLIDE.test(x.how) || b === "hill" ? "slide" : "blast"; };
-const MUDDY = { medium: "water" as const, surface: { mat: "mud" } };
+const BURNS = /\b(?:building|house|tower|block|flats?|factory|mill|school|hotel|shop|storey|story)\b/i, MUDDY = { medium: "water" as const, surface: { mat: "mud" } };
 /** where it burns: at the piece the record names, else behind the people's nearer shoulder, and there in every picture of the place */
 const hearths = new WeakMap<object, Map<string, number>>();
 function burnsAt(S: Scene, named: string | undefined): number {
@@ -108,9 +108,9 @@ function forcesOf(S: Scene): Force[] {
   const out: Force[] = [], put = (id: string, x: { s: number; e: number }, f: Omit<Force, "id" | "t" | "d">) => { const t = S.T(x.s); out.push({ id, t, d: Math.max(0.01, S.T(Math.min(S.sec, x.e)) - t + (x.e >= S.sec ? 0.005 : 0)), ...f }); }, rel = S.mem.tr, out0 = !indoor(S), bulk = bulkOf(S);
   // fire: at the thing that burns, then beside it, then all over the back of the place
   const fires = spans(S, /^fire$/), has = homeOf(S)?.has ?? []; if (fires.length) {
-    const named = [...has, ...S.L.placed.map((p) => p.id)].find((id) => fires.some((f) => words(id).split(" ").some((w) => w.length > 2 && f.how.includes(w)))), x0 = burnsAt(S, named), z = out0 ? -3.4 : -2.1, wide = fires.find((f) => SPREADS.test(f.how)), end = Math.max(...fires.map((f) => f.e)), size = out0 ? 1.4 : 0.85;
-    put("fire", { s: fires[0].s, e: end }, { kind: "heat", from: [x0, 0, z], shape: "point", size: wide && wide.s <= 0 ? size * 1.5 : size, power: 2 });
-    if (wide) [-1.15, 1.2, -2.3].forEach((dx, k) => { const x = x0 + (x0 > 0 ? dx : -dx); put(`fire${k + 2}`, { s: wide.s <= 0 ? 0 : wide.s + 0.5 + k * 0.7, e: end }, { kind: "heat", from: [Math.max(-2.4, Math.min(2.4, x)), 0, z - 0.25 * k], shape: "point", size: size * (1.35 - 0.2 * k), power: 2 }); });
+    const named = [...has, ...S.L.placed.map((p) => p.id)].find((id) => fires.some((f) => words(id).split(" ").some((w) => w.length > 2 && f.how.includes(w)))), /* (a building that burns has the flames in its windows, floor over floor) */ house = out0 && BURNS.test(homeOf(S)?.what ?? ""), x0 = house ? S.x("window") ?? 0.4 : burnsAt(S, named), z = out0 ? -3.4 : -2.1, wide = fires.find((f) => SPREADS.test(f.how)), end = Math.max(...fires.map((f) => f.e)), size = out0 ? 1.4 : 0.85;
+    put("fire", { s: fires[0].s, e: end }, { kind: "heat", from: [x0, 0, z], shape: "point", size: wide && wide.s <= 0 ? size * 1.5 : size, power: 2 }); if (house) [[-0.7, 2.3], [0.6, 3.6], [-0.5, 5]].forEach(([dx, y], k) => put(`fire${k + 5}`, { s: fires[0].s <= 0 ? 0 : fires[0].s + 0.3 * k, e: end }, { kind: "heat", from: [x0 + dx, y, -0.05], shape: "point", size: 0.8, power: 2 }));
+    if (wide && !house) [-1.15, 1.2, -2.3].forEach((dx, k) => { const x = x0 + (x0 > 0 ? dx : -dx); put(`fire${k + 2}`, { s: wide.s <= 0 ? 0 : wide.s + 0.5 + k * 0.7, e: end }, { kind: "heat", from: [Math.max(-2.4, Math.min(2.4, x)), 0, z - 0.25 * k], shape: "point", size: size * (1.35 - 0.2 * k), power: 2 }); });
   }
   for (const q of spans(S, /^quake$/)) put("quake", q, { kind: "shake", from: "below", shape: "everywhere", size: 1, power: bulk?.[1] === "hill" ? 1 : 2 });
   for (const q of spans(S, /^(?:storm|wind)$/).slice(-1)) if (out0) put("gale", q, { kind: "wind", from: "left", shape: "everywhere", speed: 22, size: 6, power: rel.sea ? 1 : q.what === "storm" ? 3 : 2 });

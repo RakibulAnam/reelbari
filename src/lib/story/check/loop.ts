@@ -29,7 +29,7 @@ const BODIES = /^C(?:5|8|11|12)$/;
  * Measured on 36 stories nobody built for: the faults left (weighed) are 15.3 at 2 looks per second of film, 13.2 at 4, 12.5 at 8 and the same
  * from 12 on without any limit; before the camera nothing is gained after 4. Per second of film: `stage` before there is a camera, `film` with it, `near` for the other pictures of closer.ts, `told` for those of subjects.ts.
  */
-export const MOST = { stage: 8, film: 16, near: 12, told: 20 };
+export const MOST = { stage: 8, film: 16, near: 12, told: 24 };
 /** only against a check that hangs, ms of its own work (what other reels do meanwhile does not count): about five times the longest seen */
 const FAR = 60_000;
 type Clock2 = { ms: number; hung: boolean };

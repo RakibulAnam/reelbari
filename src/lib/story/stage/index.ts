@@ -1,4 +1,4 @@
-import { carX } from "./vehicles"; import { pulledBy } from "../kinds"; import type { SceneTimeline } from "../../../remotion/schema";
+import { massOf } from "../../../remotion/recipe/species"; import { carX } from "./vehicles"; import { pulledBy } from "../kinds"; import type { SceneTimeline } from "../../../remotion/schema";
 import type { Layout } from "../../../remotion/stage/catalog";
 import type { Shot, Staging } from "../../../remotion/stage/types";
 import { nowOf } from "../play";
@@ -28,16 +28,16 @@ export function compile(told: Told, t: SceneTimeline, o: Order): Compiled {
     const go = (low: boolean) => { const mem = keep(had), one = new Scene(told, t, o, C, i, of[i], place, mem, low), shot = motionEnd(one, one.make()); places.set(place, mem); Object.assign(rungs, one.rungs); notes.push(...one.notes); return shot; };
     const low = !!o.low?.has(i); try { shots.push(go(low)); } catch (e) { notes.push(`scene ${i + 1}: staged as it ends (${e instanceof Error ? e.message : e})`); try { shots.push(go(true)); } catch { shots.push({ set: of[i], cam: [{ t: 0, size: "wide" }], actors: {}, say: t.scenes[i].narrated ? null : t.scenes[i].speaker } as Shot); } }
   });
-  return { staging: { ...(t.staging as Staging), shots }, rungs, notes };
+  /* (what is alive and as large as a house stays in the middle, behind the others) */ for (const c of rec.cast) if (massOf(c.what)) for (const sh of shots) for (const k of sh.actors?.[c.id] ?? []) if (k.at?.startsWith("@")) k.at = "@560,1462"; return { staging: { ...(t.staging as Staging), shots }, rungs, notes };
 }
 
 function fresh(told: Told, rec: Rec, place: string, set: number): Memory {
   const tr = terrainOf(told, rec.places.find((p) => p.id === place) ?? { id: place, what: "", in: false, has: [] }, saidIn(rec, place)), who = rec.cast.flatMap((c) => (isMob(c.id, rec) ? [] : teamOf(c.id, rec) ?? [c.id])), here = who.filter((w) => (told.is[w] ?? told.is[groupOf(w, rec)] ?? []).some((s) => s.v.place === place && s.v.pose !== "gone"));
   const loose = here.filter((w) => (told.is[w] ?? told.is[groupOf(w, rec)]).some((s) => s.v.place === place && !/^(?:gone|hang|ride|fly)$/.test(s.v.pose)));
-  const busy = (w: string) => told.deeds.filter((d) => d.who === w || d.to === w).length * 2 + (w === groupOf(w, rec) ? 1 : 0) + rec.sentences.filter((s) => s.says === w).length * 3, sits = (w: string) => (told.is[w] ?? []).some((s) => s.v.place === place && /sit|lie/.test(s.v.pose) && !!s.v.of), feet = loose.filter((w) => !sits(w)).sort((a, b) => busy(b) - busy(a)), front = feet.slice(0, feet.length > 4 ? 3 : 4), back = feet.slice(front.length);
+  const busy = (w: string) => told.deeds.filter((d) => d.who === w || d.to === w).length * 2 + (w === groupOf(w, rec) ? 1 : 0) + rec.sentences.filter((s) => s.says === w).length * 3, sits = (w: string) => (told.is[w] ?? []).some((s) => s.v.place === place && /sit|lie/.test(s.v.pose) && !!s.v.of), feet = loose.filter((w) => !sits(w)).sort((a, b) => busy(b) - busy(a)), /* (a bridge, a mountain that is alive stands behind everybody) */ huge = feet.filter((w) => !!massOf(rec.cast.find((c) => c.id === w)?.what ?? "")), small = feet.filter((w) => !huge.includes(w)), front = small.slice(0, small.length > 4 ? 3 : 4), back = [...huge, ...small.slice(front.length)];
   const fore = homes(told, place, [...loose.filter(sits), ...front], tr.vehicles.some((v) => !isBoat(v)) ? [-1.2, 0.1] : undefined);
   // the second row looks through the gaps of the first
-  const rear = new Map<string, number>(); for (const w of back) rear.set(w, gapIn([...fore.values()], [...rear.values()]));
+  const rear = new Map<string, number>(); for (const w of back) rear.set(w, huge.includes(w) ? 0 : gapIn([...fore.values()], [...rear.values()]));
   return { set, men: new Map(), seats: new Map(), back: new Set(back), home: new Map([...rear, ...fore]), cars: new Map(tr.vehicles.map((v, k) => [v, isBoat(v) ? (tr.high ? -0.78 : 0) : /* (room before it for whoever pulls it) */ pulledBy(told, rec, v).length ? -0.75 : carX(tr.vehicles, k)])), crew: new Map(), seen: new Set(), tr, side: new Map() };
 }
 export { setsOf as placesFor };

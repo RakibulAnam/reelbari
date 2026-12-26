@@ -17,6 +17,7 @@ import { castLooks, oldFields, toLook2, withColour, type LookRecord } from "../.
 import type { Wear } from "../../remotion/character/look/types";
 import { hash32 } from "../../remotion/stage/seed";
 import { withBody } from "../../remotion/recipe/build/who";
+import { crowned, massRecipe } from "../../remotion/recipe/species";
 import { figureFromLook } from "../../remotion/character/wire";
 import { packLooks } from "../../remotion/packs/costume";
 import { installPackLooks } from "../../remotion/packs/lookinstall";
@@ -525,7 +526,8 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
   const plot = plotThings(t, brief), saidOf = (id: string) => { const c = people.find((q) => q.id === id), x = alive.find((q) => q.id === id); return [c?.look, ...(c?.extras ?? []), x?.what, x?.look, t.production?.cast?.find((q) => q.id === id)?.role].filter(Boolean).join(" "); };
   const worn = clothesSaid(t, people), world = worldOf(t), away = !homely(world), jobs = callingsOf(t, readLedger(t));
   // (a sari or a lungi the script names stays on whoever cooks or waits in it)
-  const atWork = (id: string, r: Recipe): Recipe => { const k = jobs?.get(id), w = worn.get(id); return !k || w && !/^(?:diver|astronaut|climber)$/.test(k) && (/^(?:saree|panjabi|kameez|kurta|dress)$/.test(w.top ?? "") || w.bottom === "lungi") ? r : dressedForWork(r, k); };
+  const atWork = (id: string, r: Recipe): Recipe => { const k = jobs?.get(id), w = worn.get(id); return !k || w && !/^(?:diver|astronaut|climber|captain)$/.test(k) && (/^(?:saree|panjabi|kameez|kurta|dress)$/.test(w.top ?? "") || w.bottom === "lungi") ? r : dressedForWork(r, k); };
+  const ruler = (id: string, r: Recipe): Recipe => { /* (a bridge, a mountain that is alive has its own shape) */ const big = massRecipe(alive.find((q) => q.id === id && !people.some((c) => c.id === id))?.what ?? "", r.seed); if (big) return big; const c = people.find((q) => q.id === id), x = c && crowned(r, [c.name, c.look, (t.story as { cast?: { id: string; what?: string }[] } | null | undefined)?.cast?.find((q) => q.id === id)?.what].filter(Boolean).join(". ")); return x && x !== r ? readRecipe({ ...x, seed: r.seed }) ?? r : r; };
   // (abroad() gave each person a skin by lot: the designer's own guess would follow the part)
   const tinted = (r: Recipe, c: Character | undefined): Recipe => (away && c?.skin ? { ...r, colors: { ...r.colors, skin: c.skin } } : r);
   // people are told apart as the bodies the style will draw
@@ -539,7 +541,7 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
     if (c && worn.has(id)) { const own = fieldsRecipe({ ...fieldsOf(t, brief, c), topColor: worn.get(id)?.colour ?? c.topColor ?? look.clothes[i % look.clothes.length] }, i); return { id, recipe: tinted(ownThings(inTheirClothes(mine?.recipe ?? own, own, worn.get(id)), saidOf(id), plot), c) }; }
     // an animal that stands and dresses like a person is still that animal
     return { id, recipe: tinted(madeOf(ownThings(x && !c ? asAnimal(made, saidOf(id)) : made, saidOf(id), plot), saidOf(id)), c) };
-  }).map((q) => ({ ...q, recipe: atWork(q.id, q.recipe), said: ownWords(q.id), ...(jobs?.get(q.id) ? { dressed: "work" as const } : worn.has(q.id) ? { dressed: "script" as const } : {}), ...ageOf(q.id) })), { known: o.known, style });
+  }).map((q) => ({ ...q, recipe: ruler(q.id, atWork(q.id, q.recipe)), said: ownWords(q.id), ...(jobs?.get(q.id) ? { dressed: "work" as const } : worn.has(q.id) ? { dressed: "script" as const } : {}), ...ageOf(q.id) })), { known: o.known, style });
   const n = ids.length;
   const mended: Caller | null = call && Object.assign(async (...a: Parameters<Caller>) => mendCast(await call(...a), ids), { report: call.report });
   const { value, source } = n ? await ask<z.infer<typeof RecipeCastSchema>, Got>(mended, "characters", {

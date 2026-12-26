@@ -195,6 +195,7 @@ async function madeUps(from: number, to: number): Promise<void> {
   }
   if (args.includes("--made")) { const k = +(opt("--made") ?? NaN); await madeUps(Number.isFinite(k) ? k : 0, Number.isFinite(k) ? k + 1 : 400); process.exit(bad ? 1 : 0); }
   const { runStudio } = await import("../src/lib/studio"), { memoryStore } = await import("../src/lib/freshness/memory"), { measure, compare } = await import("../src/lib/story/check"), { play } = await import("../src/lib/story/play"), { computeTimelineMeta } = await import("../src/remotion/meta");
+  { const { bodyRules } = await import("./fixtures/record/bodies"), rows = bodyRules(), bad0 = rows.filter(([, ok]) => !ok); say(`how a body is: ${rows.length - bad0.length}/${rows.length}`); for (const [n] of bad0) fail(`bodies: ${n}`); if (args.includes("--bodies")) process.exit(bad0.length ? 1 : 0); }
   const quiet = async <T,>(fn: () => Promise<T>): Promise<T> => { const w = console.warn, i = console.info; console.warn = console.info = () => undefined; try { return await fn(); } finally { console.warn = w; console.info = i; } };
   const styles = (opt("--style") ?? "rubberHose").split(",");
   const { goings } = await import("../src/lib/story/stage/motion"), total: Record<string, Share> = {};

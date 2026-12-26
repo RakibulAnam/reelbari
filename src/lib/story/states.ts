@@ -3,7 +3,7 @@
  * curtain was behind it. The record often says only "stands" and leaves the place out: then the deed is told and nothing changes in the
  * picture. Only what is EMPTY is filled. What the record gives wins, also against the deed: that is counted (`against`), not mended.
  */
-import { burstsFrom, DRIVES, LEAVES, leavesIn, looksUnder } from "./rules"; import { VEHICLE } from "./repair";
+import { burstsFrom, DRIVES, LEAVES, leavesIn, looksUnder } from "./rules"; import { VEHICLE } from "./repair"; import { posed } from "./poses";
 import type { Deed, Is, Rec, Rel } from "./types";
 
 /** what carries or hides somebody, by the last word of its name */
@@ -49,7 +49,7 @@ function meant(rec: Rec): Rec {
   return changed ? { ...rec, beats, things } : rec;
 }
 function run(rec0: Rec): { rec: Rec; against: Against[] } {
-  const rec = seated(meant(rec0));
+  const rec = seated(meant(posed(rec0)));
   const against: Against[] = [], start = { ...rec.start }; let places = rec.places, changed = false;
   const first = new Map<string, { d: Deed; place: string; s: number }>(); for (const b of rec.beats) for (const d of b.deeds) if (!first.has(d.who)) first.set(d.who, { d, place: b.place, s: b.s });
   for (const p of rec.places) if ((LONE.test(p.id) || LONE_IN.test(p.id) && !p.in) && !p.has.some((h) => h === p.id || h.startsWith(`${p.id}-`))) { places = places.map((q) => (q === p ? { ...q, has: [...q.has, q.id] } : q)); changed = true; }

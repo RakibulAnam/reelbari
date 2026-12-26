@@ -5,7 +5,7 @@ import { FLOOR, BASE } from "../../catalog";
 import type { ActorNow, Play } from "../../play";
 import type { Placing } from "../../../recipe/act";
 import { heldItem, type ActorDraw, type Held } from "../../rig";
-import { GARMENT, wornPlace } from "../../worn";
+import { garmentOf, wornPlace } from "../../worn";
 import type { FigNow } from "../figure";
 import { farHand, handsOn, hugsIn, meets, partAt, raised, recipeFor, sharedSize, tooHigh, unladen, upHigh } from "./where";
 
@@ -121,7 +121,7 @@ export function figNow(t: SceneTimeline, pl: Play, a0: ActorNow, d: ActorDraw, o
   if (held && !(share && /\bwig|পরচুলা/i.test(`${word} ${t.things?.find((x) => x.id === word)?.what ?? ""}`)) && held.size > 120 && a0.at && !a.ride && !(touch && (touch.k ?? 0) > 0.02)) for (const q of pl.actors) { if (q === a0 || !q.at || q.ride || q.thingPx || q.variant === "none" || q.spot.endsWith(".outside")) continue; const hx = a.x + a0.at.hand.x, hy = a.y + a0.at.hand.y, fx = q.x + q.at.head.x, fy = q.y + q.at.head.y; if (Math.abs(fy - hy) > held.size * 0.5 + q.at.r || q.y > a.y + 20) continue; const room = Math.max(0, Math.abs(fx - hx) - q.at.r * 1.15) / 0.95, s = Math.max(big ? 0.82 : 0.42, Math.min(1, room / held.size)); if (s < 1) held = { ...held, node: <g transform={`scale(${s.toFixed(3)})`}>{held.node}</g>, size: held.size * s }; }
   // a microphone is spoken into: it stays before the chin whatever the other arm does, not down at the belly behind the sleeve
   if (mic && held && a0.at && body.form === "upright" && !a.ride && !hug && o.bound < 0.5 && !reach.some((q) => q.by === 0)) reach.push({ by: 0, at: { x: a.x + a0.at.head.x + a.face * a0.at.r * 1.25, y: a.y + a0.at.head.y + a0.at.r * 1.7 }, k: 1, long: 1.5 });
-  const stain = a0.worn?.some((w) => w.kind === "stain"), worn = a0.worn?.filter((w) => w.kind !== "stain" && !GARMENT[w.kind]).map((w) => ({ key: w.kind, joint: ({ head: "head", neck: "neck", haN: "hand", chest: "shoulder" } as const)[wornPlace(w, 1).joint], node: (r: number) => { const q = wornPlace(w, r); return <g transform={`translate(${q.dx.toFixed(1)} ${q.dy.toFixed(1)})`}>{o.draw.worn(w.thing, w.kind, q.px)}</g>; } }));
+  const stain = a0.worn?.some((w) => w.kind === "stain"), worn = a0.worn?.filter((w) => w.kind !== "stain" && !garmentOf(w)).map((w) => ({ key: w.kind, joint: ({ head: "head", neck: "neck", haN: "hand", chest: "shoulder" } as const)[wornPlace(w, 1).joint], node: (r: number) => { const q = wornPlace(w, r); return <g transform={`translate(${q.dx.toFixed(1)} ${q.dy.toFixed(1)})`}>{o.draw.worn(w.thing, w.kind, q.px)}</g>; } }));
   const below = a.pose.hip < 100 && !a.ride ? Math.min(Math.max(0, GROUND - a.y), 0.26 * px) : undefined;
   // (somebody who walks is drawn anew in every frame anyway)
   const seen = (a as SeenActor).seen, k = seen?.k0 && !a.walking && !a.ride ? seen.k / seen.k0 : 1;

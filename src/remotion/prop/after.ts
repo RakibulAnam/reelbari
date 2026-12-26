@@ -8,7 +8,7 @@ import { readState } from "./states";
  * so (states.ts); of everything else the parts are taken as they are and changed: two halves apart, a crack and shards, drops, lines
  * of writing. The result is an ordinary thing, so every style and the 3D stage draw it in their own hand. Pure.
  */
-export const AFTER = ["open", "closed", "torn", "broken", "cut", "empty", "full", "wet", "dirty", "clean", "written", "folded", "lit", "out", /* (a cloth over somebody who lies there) */ "draped"] as const;
+export const AFTER = ["open", "closed", "torn", "broken", "cut", "empty", "full", "wet", "dirty", "clean", "written", "folded", "lit", "out", /* (one of the two it was torn or broken into) */ "half", /* (a cloth over somebody who lies there) */ "draped"] as const;
 export type After = (typeof AFTER)[number];
 type P = Partial<ThingPart> & { shape: string };
 const p = (shape: string, x: number, y: number, w: number, h: number, color: string, more: Omit<P, "shape"> = {}): ThingPart => ({ shape, role: "detail", x, y, w, h, rot: 0, color, opacity: 1, ...more }) as ThingPart;
@@ -32,6 +32,7 @@ export function afterThing(th: Thing, word: string): Thing {
     const l = th.parts, b = bounds(l), w = Math.max(10, b.x1 - b.x0), h = Math.max(10, b.y1 - b.y0), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, body = [...l].sort((q, r) => r.w * r.h - q.w * q.h)[0], col = body?.color ?? "#d8cdb8", own = (parts: ThingPart[], what = th.what, k2 = 1): Thing => ({ ...th, prop: undefined, height: (th.height ?? 0.2) * k2, what, parts: parts.slice(0, 72) }) as Thing;
     if (!l.length) return th;
     switch (k) {
+      case "half": { const side = stuff === "r" ? 1 : -1, cut = 50 - side * w * 0.14; return own([...half(l, side, -24, 0), ...[0, 1, 2, 3].map((i) => p("triangle", cut, b.y0 + h * (0.12 + i * 0.09), 7, 8, "#3a332e", { rot: side * -90 }))], ""); }
       case "torn": case "cut": { const zig = (side: 1 | -1) => (k === "cut" || !SHEET.test(said) ? [] : [0, 1, 2].map((i) => p("triangle", 50 + side * 7, 28 + i * 20, 11, 15, col, { rot: -90 * side }))); return own([...half(l, -1, k === "cut" ? 4 : 7, k === "cut" ? 5 : 13), ...zig(-1), ...half(l, 1, k === "cut" ? 4 : 7, k === "cut" ? 5 : 13), ...zig(1)], ""); }
       // (what is soft is flat in the middle, its two ends stand up, and what was in it is all around)
       case "broken": if (MUSH.test(said)) { const lie = b.y1, cream = /tomato|melon|cherry/i.test(said) ? "#e2574a" : /egg/i.test(said) ? "#f6c33c" : /sand|clay|dough|mud/i.test(said) ? col : "#fff6e6", put = (side: 1 | -1) => l.filter((q) => q.w > w * 0.3).map((q) => ({ ...q, x: cx + side * w * 0.36 + (q.x - cx) * 0.42, y: lie - (lie - q.y) * 0.62, w: Math.max(2, q.w * 0.42), h: Math.max(1, q.h * 0.66), rot: (q.rot ?? 0) + side * 17 })); return own([...put(-1), ...put(1), p("ellipse", cx, lie - 5, w * 1.15, 17, cream), p("blob", cx - w * 0.1, lie - 12, w * 0.4, 15, cream), ...[[-0.72, 2, 15], [0.75, 1, 17], [-0.5, 24, 9], [0.52, 30, 11], [0.95, 14, 8]].map(([x, y, r]) => p("blob", cx + w * x, lie - y, r, r * 0.8, cream))].map((q) => ({ ...q, x: 50 + (q.x - 50) * 0.55, y: lie - (lie - q.y) * 0.55, w: q.w * 0.55, h: q.h * 0.55 })), "", 1.8); }
@@ -39,6 +40,8 @@ export function afterThing(th: Thing, word: string): Thing {
       case "open":
         // a sheet unfolds: a big page with its creases; anything with a mouth has its lid beside it and dark inside
         if (FLAT.test(said)) return own([p("rect", 50, 50, 96, 96, "#f6efdc", { role: "body" }), ...[24, 37, 63, 76].map((y, i) => p("line", 48 - (i % 2) * 6, y, 52 - (i % 2) * 12, 3, "#6b6f80", { thick: 2.6 })), p("line", 50, 50, 96, 2, "#c9bd9f", { thick: 1.6 })], "", 1.55);
+        // a door: the dark way through its frame, and the slab turned aside
+        if (/\b(?:doors?|gates?|doorway|portal)\b/i.test(said)) return own([...l, p("round", cx, b.y0 + h * 0.56, w * 0.72, h * 0.86, "#1d1814", { round: 0.12 }), ...l.filter((q) => q.w < w * 0.86 && (q.opacity ?? 1) > 0.3).map((q) => ({ ...q, role: "detail" as const, x: b.x0 + w * 0.06 + (q.x - b.x0) * 0.26, w: Math.max(1, q.w * 0.26) }))], "");
         return own([p("ellipse", cx + w * 0.42, b.y0 - 8, w * 0.95, Math.min(16, h * 0.24), col, { rot: 38 }), ...l, p("ellipse", cx, b.y0 + Math.min(7, h * 0.1), w * 0.86, Math.min(15, h * 0.2), "#33261f")], "");
       case "closed": return th;
       case "draped": return own([p("dome", 50, 84, 100, 32, col), ...[-1, 0, 1].map((i) => p("line", 50 + i * 27, 86 + i * i * 3, 24, 3, "#00000030", { rot: i * 24 + 78 })), p("round", 50, 97, 104, 6, body.color)], "", 0.9);
@@ -72,6 +75,7 @@ export function streamParts(id: string): ThingPart[] {
 /** the thing with a word on its front */
 export function lettered(th: Thing, word: string | undefined): Thing {
   if (!word || !th.parts.length || th.creature || th.recipe || th.parts.some((q) => q.shape === "text")) return th; const b = bounds(th.parts), w = b.x1 - b.x0, h = b.y1 - b.y0, tw = Math.max(20, w * 0.8), hh = Math.min(h * 0.4, (tw / Math.max(3, word.length)) * 1.5), y = b.y0 + h * 0.6;
+  if (/(?:^|-)(?:bowl|dish)$/.test(th.id)) /* (a bowl with a name on it stays a bowl) */ return { ...th, prop: undefined, what: "bowl", height: 0.26, parts: [p("ellipse", 50, 30, 96, 26, "#c8443a", { role: "body" }), p("ellipse", 50, 29, 82, 17, "#7d2620"), p("trapezoid", 50, 62, 94, 64, "#d9564a", { taper: 0.3, rot: 180, role: "body" }), p("round", 50, 95, 56, 9, "#a93a31", { round: 0.4 }), p("text", 50, 64, 64, Math.min(34, (64 / Math.max(3, word.length)) * 2), "#fff8e6", { text: word })] } as Thing;
   return { ...th, prop: undefined, what: "", /* (what is written on it is there to be read) */ height: Math.max(th.height ?? 0, 0.42), parts: [...th.parts.slice(0, 60), p("round", (b.x0 + b.x1) / 2, y, tw, hh * 1.35, "#fff8e6"), p("text", (b.x0 + b.x1) / 2, y, tw * 0.92, hh, "#2b2320", { text: word })] } as Thing;
 }
 /** a hand brake come off: its lever with a red grip, the rod, the block that rubbed the wheel */

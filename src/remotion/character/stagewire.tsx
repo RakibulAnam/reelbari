@@ -203,13 +203,14 @@ export const AgePoof: React.FC<{ x: number; y: number; r: number; frame: number 
  * The same array comes back when nothing is carried.
  */
 const CARRIED = /shoulder_ride|piggyback|hug_lift|^lift$|cradle_carry|^carry$|fireman_carry|drag|lap/;
-export function liftComposed(actors: ActorNow[], links: LinkNow | null | undefined): ActorNow[] {
+export function liftComposed(actors: ActorNow[], links: LinkNow | null | undefined, /** drawn from a recipe: such a body is put at the height the bind asked for as it is (figure/where.ts raised) */ made: (who: string) => boolean = () => false): ActorNow[] {
   if (!links || !Object.keys(links.bodies ?? {}).length) return actors;
   let changed = false;
   const out = actors.map((a) => {
     const b = links.bodies[a.who];
     // only a body carried or ridden (an arm round somebody, or a head on a shoulder, stands on its own feet)
     if (!a.fig || !b?.on || !(b.w > 0.5) || !CARRIED.test(String((b as { by?: unknown }).by ?? ""))) return a;
+    if (made(a.who) && (b as { by?: unknown }).by !== "shoulder_ride") return a;
     const k = dimsOf(a.fig).legK;
     if (!(k > 0) || Math.abs(k - 1) < 0.01) return a;
     changed = true;
