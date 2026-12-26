@@ -100,13 +100,13 @@ export function reelText(tl: SceneTimeline): string {
  * SPOKEN (a voiceover whose audio may already exist), and a way to change it. Spoken text is only changed while
  * it has no audio yet: rewriting a line after its voice was made would put the captions out of step with it.
  */
-export type TextSlot = { where: string; scene: number | null; seen: boolean; canEdit: boolean; get: () => string; set: (v: string) => void };
+export type TextSlot = { where: string; scene: number | null; seen: boolean; canEdit: boolean; /** it is what somebody says, or its caption */ said?: boolean; get: () => string; set: (v: string) => void };
 
 export function textSlots(d: Pick<Draft, "tl" | "st">): TextSlot[] {
   const out: TextSlot[] = [];
-  const add = (where: string, scene: number | null, seen: boolean, o: Record<string, unknown> | undefined | null, k: string, canEdit = true) => {
+  const add = (where: string, scene: number | null, seen: boolean, o: Record<string, unknown> | undefined | null, k: string, canEdit = true, said = false) => {
     if (!o || typeof o[k] !== "string" || !(o[k] as string).trim()) return;
-    out.push({ where, scene, seen, canEdit, get: () => str(o[k]), set: (v) => { o[k] = v; } });
+    out.push({ where, scene, seen, canEdit, said, get: () => str(o[k]), set: (v) => { o[k] = v; } });
   };
   const addList = (where: string, scene: number | null, list: unknown) => {
     if (!Array.isArray(list)) return;
@@ -121,7 +121,7 @@ export function textSlots(d: Pick<Draft, "tl" | "st">): TextSlot[] {
     add(`${w} subtext`, i, true, sc, "subtext");
     add(`${w} on-screen text`, i, true, sc, "onscreen");
     addList(`${w} emphasis`, i, sc.emphasis);
-    add(`${w} voiceover`, i, false, sc, "voiceover", !voiced);
+    add(`${w} voiceover`, i, false, sc, "voiceover", !voiced, true);
     const chat = isObj(sc.chat) ? sc.chat : null;
     add(`${w} chat contact`, i, true, chat, "contact");
     arr<Record<string, unknown>>(chat?.messages).forEach((m, j) => add(`${w} chat message ${j + 1}`, i, true, m, "text"));
@@ -144,7 +144,7 @@ export function textSlots(d: Pick<Draft, "tl" | "st">): TextSlot[] {
     add(`${w} title`, i, true, isObj(sh.title) ? sh.title : null, "text");
     arr<Record<string, unknown>>(sh.writes).forEach((f, j) => add(`${w} writing ${j + 1}`, i, true, f, "text"));
     arr<Record<string, unknown>>(sh.overlay).forEach((f, j) => add(`${w} overlay ${j + 1}`, i, true, f, "text"));
-    arr<Record<string, unknown>>(sh.lines).forEach((f, j) => { add(`${w} line ${j + 1} caption`, i, true, f, "caption"); add(`${w} line ${j + 1}`, i, false, f, "text", !(tl.scenes[i]?.audioUrl)); });
+    arr<Record<string, unknown>>(sh.lines).forEach((f, j) => { add(`${w} line ${j + 1} caption`, i, true, f, "caption", true, true); add(`${w} line ${j + 1}`, i, false, f, "text", !(tl.scenes[i]?.audioUrl), true); });
   });
   return out;
 }

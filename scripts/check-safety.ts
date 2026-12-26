@@ -100,6 +100,8 @@ section("signage: brands, parties, slurs, swear words, slogans");
   ok(!r.ok && r.timeline.scenes[0].voiceover === "আমি পেপসি খাই", "a brand in a voiced line is flagged, not rewritten");
   const fresh = run(checkSignage, reel([{ voiceover: "আমি পেপসি খাই" }]));
   ok(fresh.ok && !/পেপসি/.test(fresh.timeline.scenes[0].voiceover ?? ""), "a brand in a line not voiced yet is swapped");
+  const own = run(checkSignage, reel([{ voiceover: "তিনি ইউটিউব দেখে রাঁধলেন", onscreen: "ইউটিউব" }], { production: { input: "script", keepWords: true } }));
+  ok(own.timeline.scenes[0].voiceover === "তিনি ইউটিউব দেখে রাঁধলেন" && !/ইউটিউব/.test(own.timeline.scenes[0].onscreen ?? ""), "a customer's own line keeps the name they wrote; the screen in the picture does not");
 }
 {
   const r = run(checkSignage, reel([{ onscreen: "you retard" }, { headline: "what the fuck" }]));

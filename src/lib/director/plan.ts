@@ -155,9 +155,12 @@ const BRIEF_EN = /\bthere (?:should|must|will) be\b|\b(?:make|create|write|gener
  * tells, what is told to a "you" and what is told in the past is a script.
  */
 const OUTLINE_EN = /^(?:(?:horror|comedy|drama|romance|thriller|sci-?fi|funny|scary|sad|a funny story|short story)\s*[.:,-]\s*)?(?:an?|two|three|four|five|some|a (?:group|couple|pair) of|when an?|what if)\s/iu;
+/** the verbs a told story opens with; one inside "who ate…", "that fell…" says nothing about how the text is told */
+const TOLD_EN = /\b(?:was|were|had|did|went|said|came|took|told|got|left|ran|caught|found|saw|gave|bought|sold|lost|won|fell|stood|sat|woke|rose|broke|wrote|sent|built|brought|thought|knew|met|kept|held|heard|felt|flew|swam|drove|rode|stole|ate|drank|sang|spoke|threw|grew|drew|fought|taught|led|paid|slept|wept|began|became|chose|hid|froze|shook|swore|wore|spent|dug|made|\w{3,}ed)\b/iu;
 const outlineEn = (t: string): boolean => {
-  const bare = t.replace(/["“][^"”]*["”]/gu, " ");
-  return OUTLINE_EN.test(t) && countWords(t) <= 70 && !/(?<![\p{L}'’])(?:I|I'm|I’m|me|my|we|our|us|you|your)(?![\p{L}])/iu.test(bare) && !/\b(?:was|were|had|did|went|said|came|took|told|got|left|ran|\w{3,}ed)\b/iu.test(bare.split(/[.!?]+/u)[0]);
+  const bare = t.replace(/["“][^"”]*["”]/gu, " "), said = bare.split(/[.!?]+/u).filter((x) => countWords(x) >= 3);
+  // four whole sentences are a story somebody wrote out, whatever its tense
+  return OUTLINE_EN.test(t) && countWords(t) <= 70 && said.length < 4 && !/(?<![\p{L}'’])(?:I|I'm|I’m|me|my|we|our|us|you|your)(?![\p{L}])/iu.test(bare) && !TOLD_EN.test((bare.split(/[.!?]+/u)[0] ?? "").replace(/\b(?:who|that|which|whose|about)\b.*$/isu, ""));
 };
 
 /** A label that names a part of the production, not a person: "স্ক্রিনে লেখা:", "SFX:", "Visual:". ("ছবি" is also a girl's name: she keeps it.) */

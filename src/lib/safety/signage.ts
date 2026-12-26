@@ -10,6 +10,8 @@ import { runCheck, textSlots, type SafetyCheck } from "./types";
  *  - a slur or a swear word is masked;
  *  - a political slogan is never rewritten (a sourced 1971 history reel may quote one) but is flagged for review.
  * Spoken text (a voiceover) is rewritten the same way only while it has no audio yet; once voiced it is flagged.
+ * A customer's OWN script is said and captioned in their exact words, so a brand they name there stays; the same
+ * name on a sign, a screen or a product in the picture still becomes a made-up one.
  * Real public place names (a metro station, a hospital) are plain text and allowed (rule 57): they are not listed.
  */
 const ALL_BRAND_TERMS = BRANDS.flatMap((b) => b.terms);
@@ -41,9 +43,10 @@ export function standIn(found: string): string {
 const mask = (w: string) => { const cs = Array.from(w); return cs.length <= 1 ? "*" : cs[0] + "*".repeat(Math.min(4, cs.length - 1)); };
 
 export const checkSignage: SafetyCheck = (input) => runCheck("signage", input, (d) => {
+  const theirs = d.tl.production?.input === "script" || !!d.tl.production?.keepWords;
   for (const slot of textSlots(d)) {
     const text = slot.get();
-    const brands = findAll(brandMatch, text), slurs = findAll(slurMatch, text), swears = findAll(swearMatch, text), slogans = findAll(sloganMatch, text);
+    const brands = theirs && slot.said ? [] : findAll(brandMatch, text), slurs = findAll(slurMatch, text), swears = findAll(swearMatch, text), slogans = findAll(sloganMatch, text);
     if (!brands.length && !slurs.length && !swears.length && !slogans.length) continue;
     const editable = slot.seen || slot.canEdit;
     if (brands.length) {
