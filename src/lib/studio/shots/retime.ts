@@ -7,6 +7,7 @@ import { newsOf } from "./feels";
 import { asPlanned, mendReel } from "./edges";
 import { factsOf, isLocked, secondsOf } from "./facts";
 import { clockOf, faultsOf } from "./plan";
+import { isPhrased, rephrased } from "./phrases";
 import { why } from "./safe";
 import { warp } from "../../story/stage/cues";
 
@@ -46,7 +47,7 @@ function retimed(t: SceneTimeline): SceneTimeline {
   const secs = secondsOf(t); let from = 0;
   const shots = (st.shots as Shot[]).map((x) => ({ ...x, cam: x.cam?.map(asPlanned) })).map((sh0, i): Shot => {
     // (first the deeds go back to their words, then the cuts go back to the deeds)
-    const sec = secs[i], at0 = from, sh = sec && t.scenes[i] ? warp(sh0, t.scenes[i], sec) : sh0; from += sec ?? 0; const told = sh.told; if (!sec || !told?.length || !t.scenes[i] || isLocked(sh)) return sh;
+    const sec = secs[i], at0 = from, sh = sec && t.scenes[i] ? warp(sh0, t.scenes[i], sec) : sh0; from += sec ?? 0; if (sec && t.scenes[i] && isPhrased(sh.cam)) return { ...sh, cam: rephrased(t.scenes[i], sh.cam, sec) }; const told = sh.told; if (!sec || !told?.length || !t.scenes[i] || isLocked(sh)) return sh;
     const runs = runsOf(told, sh.cam); if (!runs) return sh; const seed = st.seed ?? 0, own = p.own, context = { t, staging: st, scene: i, seed, seconds: sec };
     // the style's own ticks and pages for the new lengths; its parts keep the ids they had
     let asked: ReturnType<NonNullable<typeof own>["propose"]> | null = null; const clean = told.map((m) => { const { beat, ...cue } = m.cue ?? {}; void beat; const { cue: c, ...rest } = m; void c; return { ...rest, ...(Object.keys(cue).length ? { cue } : {}) } as Moment; });

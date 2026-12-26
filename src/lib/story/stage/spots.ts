@@ -4,7 +4,7 @@ import { beastRecipe } from "../../../remotion/recipe/species";
 import { pieceId } from "../../studio/brief";
 import type { Is, Mark, Rec, Told } from "../types";
 /** Places for bodies (STORY 5.3). Metres across, 0 in the middle; the front row of the stage is where people act. */
-export const ROW = 1610, BACK = 1462, /** on a roof they stand on it, not before it */ TOP = 1480;
+export const ROW = 1610, BACK = 1462, /** on a roof they stand on it, not before it */ TOP = 1480, /** the far end of an open place */ FAR = 1330;
 /** what somebody can stand on high above the ground, and hang from */
 export const HIGH = /roof|\bledges?\b|cliff|balcony|parapet|chimney|treetop|wall-?top|battlement|scaffold|platform-edge|\brailings?\b|\bedge\b|\b(?:foot)?bridges?\b/;
 export const WATERY = /\b(?:(?:flood|river|sea)?waters?|floods?|rivers?(?:bank|side)?|sea(?:s|side|shore)?|lakes?(?:side|shore)?|ponds?|waves?)\b/;

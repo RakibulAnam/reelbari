@@ -202,6 +202,7 @@ export function recipeFor(all: BriefPlace, scenes: BriefScene[] = [], ai?: Place
   const done: { id: string; time: number; [k: string]: string | number } = { id, time: bareOf(id)?.night && place.time === "day" ? 23 : TIME_HOUR[place.time] ?? 12 };
   for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = mods[k]; if (typeof v === "string") done[k] = v; }
   // a modifier the Supervisor named wins over the words' guess, when it is a real one
+  if (done.weather === "dust" && !/storm|dust in the air/i.test(`${place.name} ${place.detail ?? ""}`)) delete done.weather;
   if (place.weather) done.weather = place.weather;
   // (what is spilled in a kitchen is no rain in it: wet weather indoors is told, or there is none)
   if (place.indoor && !place.weather && /^(?:rain|drizzle|storm|snow|fog|flood|monsoon)/.test(`${done.weather ?? ""}`) && !/\b(?:rain\w*|storm\w*|drizzl\w*|snow\w*|fog\w*|monsoon|leak\w*)\b|বৃষ্টি|ঝড়|কুয়াশা|বর্ষা|তুষার/.test(`${place.name} ${place.detail ?? ""} ${said}`)) delete done.weather;

@@ -16,7 +16,7 @@ import { bareOf, secondsOf } from "./facts";
  * people out, turns bodies and pulls back for an arm (stage/lensframe.ts). So what was chosen is looked at once through that lens.
  */
 export type Body = { who: string; box: readonly [l: number, t: number, r: number, b: number]; /** share of the body inside the picture */ inside: number; head: { x: number; y: number; r: number }; /** their face can be seen: in the picture, turned to us, nobody before it */ face: boolean; /** share of the picture's height, a long low body by its length */ tall: number; /** where the hip and the sole are, down the picture; they go by just now */ hip?: number; foot?: number; walking?: boolean; /** sits in or on something that goes */ aboard?: boolean };
-export type Pictured = { bodies: Body[]; /** whom the lens left out though they would be in the picture; seat: on a seat, which now stands there empty */ gone: { who: string; seat: boolean; /** the middle of their place is in the picture: it would stand there empty */ mid?: boolean }[]; /** of a crowd behind them: how many stand in the picture, and how many of those only from the shoulders down */ crowd?: { n: number; headless: number } };
+export type Pictured = { /** things that are really there, picture px */ things: { id: string; x: number; y: number }[]; bodies: Body[]; /** whom the lens left out though they would be in the picture; seat: on a seat, which now stands there empty */ gone: { who: string; seat: boolean; /** the middle of their place is in the picture: it would stand there empty */ mid?: boolean }[]; /** of a crowd behind them: how many stand in the picture, and how many of those only from the shoulders down */ crowd?: { n: number; headless: number } };
 const W = 1080, H = 1920;
 type Stood = ReturnType<typeof stood>;
 const kept = new WeakMap<Staging, Map<string, Stood>>();
@@ -44,7 +44,9 @@ export function pictured(t: SceneTimeline, staging: Staging, i: number, cam: rea
     const a = all.find((x) => x.who === who); if (!a?.at || /^off/.test(a.spot)) return []; const p1 = put(a.x + a.at.box.l, a.y + a.at.box.t, a), p2 = put(a.x + a.at.box.r, a.y + a.at.box.b, a), l = Math.min(p1.x, p2.x), r = Math.max(p1.x, p2.x);
     return (Math.min(W, r) - Math.max(0, l)) / Math.max(1, r - l) > 0.12 ? [{ who, seat: sits(a), mid: l + r > 0 && l + r < 2 * W }] : [];
   });
-  return { bodies, gone, ...mobOf(q, bareAt(frame), staging, i, frame, dur / fps, frame / fps) };
+  // (what lies there and what is in a hand, where the picture has it: the truth, whatever was planned)
+  const things = [...q.pic.pl.act.loose.map((l) => ({ id: l.id, x: l.x, y: l.y - l.lift })), ...q.pic.pl.actors.flatMap((a) => (a.held && a.at ? [{ id: a.held, x: a.x + a.at.hand.x, y: a.y + a.at.hand.y }] : []))];
+  return { bodies, gone, things, ...mobOf(q, bareAt(frame), staging, i, frame, dur / fps, frame / fps) };
 }
 /** where the crowd of a shot stands at a second of it, in metres: no camera moves it, so it is worked out once */
 const mobs = new WeakMap<Staging, Map<string, { at: P3; k: number }[]>>();

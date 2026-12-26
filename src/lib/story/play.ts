@@ -105,6 +105,7 @@ const wordOf = (l: readonly Deed[], d: Deed, text: string): number => { const i 
 /** "it ate my homework, then my lunch": one word for two deeds of the same one, and the second is done when its own thing is named */
 const nextOf = (l: readonly Deed[], d: Deed, text: string, i: number): number => { const first = l.find((q) => !q.made && q.who === d.who && q.word === d.word && q.do === d.do && q.with !== d.with); if (d.made || !d.with || !first || l.indexOf(first) > l.indexOf(d)) return i; const k = wordsOf(text).findIndex((w, n) => n > i && saysThing(w, d.with!)); return k > 0 ? k : i; };
 export function play(rec0: Rec): Told {
+  /* (told by a blueprint: it is played already, and nothing is guessed) */ if (rec0.told) return rec0.told;
   const rec = opened(rec0);
   const cast = new Set(rec.cast.map((c) => c.id)), last: Mark = { s: rec.sentences.length, k: 1 }, isThing = (x: string | undefined): x is string => !!x && !cast.has(x) && x in rec.things;
   /** everything the record has a name for */ const names = [...new Set([...rec.places.flatMap((p) => p.has), ...Object.keys(rec.things)])];

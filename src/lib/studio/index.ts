@@ -1,3 +1,5 @@
+import { phrased } from "./shots/phrases";
+import { blueprintOn, tellPlan, type PlanStory } from "../blueprint/direct";
 import { fitsHead } from "../story/apart";
 import { ThingSchema, type SceneTimeline, type Screen, type Thing } from "../../remotion/schema";
 import { putOnGear } from "./gear"; import { alike } from "../story/same";
@@ -182,13 +184,13 @@ async function makeStaging(input: SceneTimeline, call0: Caller | null, opts: Stu
     const [sup, art, read] = await Promise.all([
       same ? Promise.resolve({ brief: prior!, source: "code" as const, kit: {} as KitReelRaw }) : superviseScript(call, t00, seed, ends.l1, ends.briefTries),
       same ? Promise.resolve(null) : chooseLook(call, t00, seed, ends.l1),
-      !tells ? Promise.resolve(null) : (telling = tellStory(call, t00, opts.source, kept, ends.l2)),
+      !tells ? Promise.resolve(null) : (telling = blueprintOn() && !kept ? tellPlan(call, t00, ends.l2).then((x) => x ?? tellStory(call, t00, opts.source, kept, ends.l2)) : tellStory(call, t00, opts.source, kept, ends.l2)),
     ]);
     if (read) { sources.story = read.source; console.info(`[studio] story record: ${read.source}, ${read.rec.sentences.length} sentences, ${read.told.deeds.length} deeds${read.notes.length ? `; ${read.notes.join("; ")}` : ""}`); }
     // a record nobody but the rules wrote is too poor to stage from: riders, waves, ropes and hand-overs are read by the ledger then, as ever
     const story = read && !byCode(read.rec) ? read : null, t0 = story?.timeline ?? t00;
     sources.brief = sup.source; if (art) sources.art = art.source;
-    const told0 = story ? briefOf(story.told, story.rec, t0, sup.brief) : null; if (told0) sup.brief = told0.brief;
+    const told0 = story ? briefOf(story.told, story.rec, t0, sup.brief) : null; if (told0) sup.brief = "looks" in story! ? { ...told0.brief, carried: told0.brief.carried?.map((c) => ({ ...c, what: (story as PlanStory).looks[c.id] ?? c.what })) } : told0.brief;
     const look = art ? resolveLook(sup.brief, art.art) : prior!.look!;
     // Phase 3: the Supervisor's description of each person (looks, job, era, culture, age) for the look kit and roles
     const persons: PersonRaw[] = ("people" in sup.kit && Array.isArray(sup.kit.people) ? sup.kit.people : []) as PersonRaw[];
@@ -346,7 +348,8 @@ async function makeStaging(input: SceneTimeline, call0: Caller | null, opts: Stu
       const seconds = (Date.now() - start) / 1000, ai = Object.values(sources).some((s) => s === "ai" || s === "retry"), degraded = !!call && !ai;
       if (times.length) console.info(`[studio] who worked when (s): ${times.join(", ")}`);
       console.info(`[studio] ${t.template}: ${plans.length} set(s) [${plans.map((p) => p.pieces.map((x) => x.id).join("+") || "open").join(" | ")}], ${lit.shots.length} shots from the story record in ${seconds.toFixed(1)} s`);
-      return { timeline: behindLens(onceEach(shot.timeline)), notes: [...(degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : []), ...fresh.notes, ...shot.notes], ok: true, degraded, sources, seconds };
+      const cutBy = t.template === "clay" ? phrased(shot.timeline) : shot.timeline;
+      return { timeline: behindLens(onceEach(cutBy)), notes: [...(degraded ? ["the studio's AI roles all fell back to code: this staging was made without a model"] : []), ...fresh.notes, ...shot.notes], ok: true, degraded, sources, seconds };
     }
 
     // L3: the director blocks each run of scenes in one set

@@ -29,7 +29,7 @@ export type Feel = (typeof FEEL)[number];
 export type World = (typeof WORLD)[number];
 
 /** how somebody is; on the wire "sit on sofa" */
-export type Is = { pose: Pose; rel?: Rel; of?: string };
+export type Is = { pose: Pose; rel?: Rel; of?: string; /** a long way off from everybody else (a blueprint says it) */ far?: true };
 export type DeedPart = "head" | "hand" | "hands" | "foot" | "back" | "mouth";
 /** the parts a movement is put together from (move.ts) */
 export type Limb = "hand" | "hands" | "foot" | "head" | "mouth" | "body";
@@ -56,6 +56,7 @@ export type RecPlace = { id: string; what: string; in: boolean; time?: string; h
 export type RecCast = { id: string; what: string; n?: number; living?: true; sex?: "male" | "female"; age?: "child" | "young" | "adult" | "old" };
 export type Rec = {
   v: 1; by: "ai" | "rules" | "mixed"; sentences: Sentence[]; places: RecPlace[]; cast: RecCast[];
+  /** of a blueprint (lib/blueprint/direct.ts): the story as it is played, handed back by play() */ told?: Told;
   start: Record<string, Is>; /** "in lucia hand", "on table" */ things: Record<string, string>; beats: Beat[];
 };
 

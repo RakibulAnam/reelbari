@@ -50,7 +50,7 @@ export const inWater = (v: { pose: string; rel?: string; of?: string }): boolean
 const PARTS: Record<string, [number, number]> = { ankle: [0.1, 0.08], knee: [0.46, 0.3], waist: [0.95, 0.62], chest: [1.22, 0.82], neck: [1.42, 1.02] };
 const deepAt = (S: Scene, part: string): number => PARTS[part][/^(?:clay|rubberHose|notebookDoodle|nakshiKantha)$/.test(S.t.template) ? 1 : 0];
 /** what the script says while the story is in this place */
-export const saidIn = (rec: Rec, place: string): string => { let at = rec.beats[0]?.place ?? ""; const of = new Map(rec.beats.map((b) => [b.s, b.place])); return rec.sentences.filter((s) => (at = of.get(s.n) ?? at) === place).map((s) => `${s.text} ${s.seen ?? ""}`).join(" "); };
+export const saidIn = (rec: Rec, place: string): string => { /* (a blueprint has said what the place is like: its words are not read again) */ if (rec.told) return ""; let at = rec.beats[0]?.place ?? ""; const of = new Map(rec.beats.map((b) => [b.s, b.place])); return rec.sentences.filter((s) => (at = of.get(s.n) ?? at) === place).map((s) => `${s.text} ${s.seen ?? ""}`).join(" "); };
 /** where a sentence plays: where the last one to move is when it ends (a gull may still stand in the place before) */
 const sceneAt = (told: Told, n: number): string | undefined => Object.values(told.is).flat().filter((q) => !before({ s: n, k: 1 }, q.a) && !before(q.b, { s: n, k: 1 })).reduce<Told["is"][string][number] | undefined>((b, q) => (!b || before(b.a, q.a) ? q : b), undefined)?.v.place;
 /** what drives or sails, a tuk-tuk too */

@@ -1,7 +1,7 @@
 import { BIN, LOW_WALL } from "../../studio/pieces"; import { pulledBy } from "../kinds"; import { TILT } from "../../studio/mount"; import type { ActorKey } from "../../../remotion/stage/types";
 import type { Deed, Is, Told } from "../types"; import { nowOf } from "../play";
 import { evAt, gapIn, groupOf, type Loc, type Scene } from "./scene"; import { VEHICLE } from "../repair";
-import { BACK, half, metres, middle, pieceAt, px, ROW, seatsOf, STAIRCASE, STEPS, TOP, words, WATERY } from "./spots";
+import { FAR, BACK, half, metres, middle, pieceAt, px, ROW, seatsOf, STAIRCASE, STEPS, TOP, words, WATERY } from "./spots";
 import { burstsFrom, leavesIn, ROUND, SINKING, SPLASH, turnsAway } from "../rules";
 import { isPuddle, footOf, holdsOf, holdSurfaces, holdX, isUp, LADDER_TOP, perch, trunks, underOf, onGround } from "./supports";
 import { inWater, isBoat, machineWords } from "./world"; import { attrsOf } from "../../../remotion/world/kits/words";
@@ -139,6 +139,7 @@ export function locate(S: Scene, who: string, is: Is, from: Loc | undefined, oth
   const { tr } = S.mem, sits = is.pose === "sit", home = S.mem.home.get(who) ?? 0, group = groupOf(who, S.o.rec), of = is.of === group || is.rel === "on" && !!is.of && onGround(is.of) ? undefined : is.of;
   if (is.pose === "gone") { /* (whoever runs in to climb comes in on the side of the ladder, or they are late at it) */ const up = deed ? undefined : (S.told.is[who] ?? []).find((q) => q.v.pose !== "gone")?.v.of, hx = up ? holdX(S, up) : undefined, s = (hx !== undefined && Math.abs(hx) > 0.5 ? Math.sign(hx) : undefined) ?? S.mem.side.get(who) ?? sideOut(S, who, from?.x ?? home, others, deed); return { kind: "off", x: s * 2.6, at: s > 0 ? "offRight" : "offLeft" }; }
   if (is.pose !== "sit" && is.pose !== "lie") S.mem.seats.delete(who);
+  /* (a long way off: small, at the far end of the place, on the side away from the others) */ if (is.far && is.pose === "stand") { const near = others.filter((w) => w !== who).flatMap((w) => { const m = S.mem.men.get(w); return m && m.loc.kind !== "off" ? [m.loc.x] : []; }), mid = near.length ? near.reduce((a, b) => a + b, 0) / near.length : 0, x = mid > 0.1 ? -1 : 1; return { kind: "floor", x, at: S.floor(x, false, FAR), row: FAR }; }
   // whoever has somebody on their shoulders stays under them
   if (from && is.pose === "stand" && /* (down the ladder they go with them) */ from.kind !== "hold" && [...S.mem.men.values()].some((m) => m.loc.kind === "on" && S.who(m.loc.of!).includes(who))) return from;
   if (of && S.mem.cars.has(of) && (is.rel === "on" || is.rel === "in")) return { kind: "in", x: S.mem.cars.get(of)!, at: S.floor(S.mem.cars.get(of)!, false), of };
