@@ -47,7 +47,7 @@ export type Force = {
   carries?: { medium?: MediumKind; surface?: Partial<WorldSurface>; debris?: string[] }; warns?: number;
 };
 export type PlaceSpec = {
-  shell: "open" | "room" | "corridor" | "cabin" | "cave" | "void"; ground: "earth" | "grass" | "sand" | "rock" | "snow" | "ice" | "road" | "tiles" | "planks" | "metal" | "water" | "cloud" | "none";
+  shell: "open" | "room" | "corridor" | "cabin" | "cave" | "void"; ground: "earth" | "grass" | "sand" | "rust" | "rock" | "snow" | "ice" | "road" | "tiles" | "planks" | "metal" | "water" | "cloud" | "none";
   horizon: { kind: "sky" | "sea" | "hills" | "mountains" | "city" | "forest" | "stars" | "wall" | "none"; at: number };
   marks: { what: string; at: [number, number]; h: number; build?: string }[]; fill: { what: string; density: 0 | 1 | 2 | 3; band: "far" | "mid" | "near" }[];
   opening?: { to: Omit<PlaceSpec, "opening">; at: "window" | "hatch" | "door" | "screen" }; country?: string; era?: number; night?: boolean;

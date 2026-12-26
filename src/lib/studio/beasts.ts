@@ -1,6 +1,6 @@
 import type { SceneTimeline, Thing } from "../../remotion/schema";
 import { namesOfLiving } from "../../remotion/creature/stagewire";
-import { beastRecipe, isFabled } from "../../remotion/recipe/species";
+import { beastRecipe, isCalled, isFabled } from "../../remotion/recipe/species";
 import type { Recipe } from "../../remotion/recipe/schema";
 import { machineSize } from "../../remotion/prop/machines";
 import { hash32 } from "../../remotion/stage/seed";
@@ -19,7 +19,7 @@ const isKind = (w: string): boolean => { const l = w.replace(/\s+[a-z]{2,}ing$/i
 /** the body of the animal this is, or null: its head word says which, everything said of it its colour, its size, what it wears */
 export function beastOf(t: Named, seed = 0): Recipe | null {
   try {
-    const head = nameOf(t, isKind); if (!head) return null;
+    const head = nameOf(t, isKind); if (!head || /* (a fish shop, a cowboy) */ isCalled(t.id.replace(/[-_]+/g, " ")) || isCalled((t.what ?? "").split(/,|\s(?:with|in|on|at|of)\s/)[0])) return null;
     // (only somebody who talks and is dressed stands up on two legs, as a fable's fox in a shawl does)
     return beastRecipe(`${head}. ${t.what ?? ""}`, seed ^ hash32(t.id), t.voice ? {} : { upright: false });
   } catch { return null; }

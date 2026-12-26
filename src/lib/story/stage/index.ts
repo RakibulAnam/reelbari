@@ -1,4 +1,4 @@
-import { pulledBy } from "../kinds"; import type { SceneTimeline } from "../../../remotion/schema";
+import { carX } from "./vehicles"; import { pulledBy } from "../kinds"; import type { SceneTimeline } from "../../../remotion/schema";
 import type { Layout } from "../../../remotion/stage/catalog";
 import type { Shot, Staging } from "../../../remotion/stage/types";
 import { nowOf } from "../play";
@@ -11,12 +11,12 @@ import { isBoat, saidIn, terrainOf } from "./world";
 
 export type Compiled = { staging: Staging; /** by number of the deed */ rungs: Record<number, Rung>; notes: string[] };
 /** a set of the reel: a place at an hour */
-export type SetAt = { place: string; time?: string };
+export type SetAt = { place: string; time?: string; bridge?: "whole" | "cracked" | "broken" }; import { bridgeAt } from "../bridge";
 export type Order = { rec: Rec; /** one per set of t.staging, same order */ sets: readonly SetAt[]; layouts: readonly Layout[]; /** scenes to be staged one rung lower: states only */ low?: ReadonlySet<number>; /** deeds (by number) staged as what is true after them */ lowDeeds?: ReadonlySet<number> };
 
 /** which sets the reel needs, and in which each scene plays */
 export function setsOf(told: Told, rec: Rec, t: SceneTimeline): { sets: SetAt[]; of: number[] } {
-  const C = clockOf(t, rec), sets: SetAt[] = [], of = t.scenes.map((_, i) => { const m = C.from(i), place = rec.beats.filter((b) => b.s <= m.s).pop()?.place ?? rec.places[0].id, time = nowOf(told.time, m), k = sets.findIndex((s) => s.place === place && s.time === time); return k >= 0 ? k : sets.push({ place, ...(time ? { time } : {}) }) - 1; });
+  const C = clockOf(t, rec), sets: SetAt[] = [], of = t.scenes.map((_, i) => { const m = C.from(i), place = rec.beats.filter((b) => b.s <= m.s).pop()?.place ?? rec.places[0].id, time = nowOf(told.time, m), bridge = bridgeAt(told, rec.places.find((p) => p.id === place), C.at, i), k = sets.findIndex((s) => s.place === place && s.time === time && s.bridge === bridge); return k >= 0 ? k : sets.push({ place, ...(time ? { time } : {}), ...(bridge ? { bridge } : {}) }) - 1; });
   return { sets, of };
 }
 
@@ -38,6 +38,6 @@ function fresh(told: Told, rec: Rec, place: string, set: number): Memory {
   const fore = homes(told, place, [...loose.filter(sits), ...front], tr.vehicles.some((v) => !isBoat(v)) ? [-1.2, 0.1] : undefined);
   // the second row looks through the gaps of the first
   const rear = new Map<string, number>(); for (const w of back) rear.set(w, gapIn([...fore.values()], [...rear.values()]));
-  return { set, men: new Map(), seats: new Map(), back: new Set(back), home: new Map([...rear, ...fore]), cars: new Map(tr.vehicles.map((v, k) => [v, isBoat(v) ? (tr.high ? -0.78 : 0) : /* (room before it for whoever pulls it) */ pulledBy(told, rec, v).length ? -0.75 : 0.62 - k * 1.2])), crew: new Map(), seen: new Set(), tr, side: new Map() };
+  return { set, men: new Map(), seats: new Map(), back: new Set(back), home: new Map([...rear, ...fore]), cars: new Map(tr.vehicles.map((v, k) => [v, isBoat(v) ? (tr.high ? -0.78 : 0) : /* (room before it for whoever pulls it) */ pulledBy(told, rec, v).length ? -0.75 : carX(tr.vehicles, k)])), crew: new Map(), seen: new Set(), tr, side: new Map() };
 }
 export { setsOf as placesFor };

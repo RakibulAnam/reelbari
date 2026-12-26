@@ -4,22 +4,16 @@ import { readTravel, type Region, type Travel } from "../../../remotion/stage/tr
 import { before, nowOf } from "../play";
 import type { Is, Mark, Rec, Told } from "../types";
 import { groupOf, type Scene } from "./scene";
-import { isMob, pieceAt, ROW, words } from "./spots";
+import { isMob, pieceAt, ROW, WATERY, words } from "./spots"; import { solid } from "./moves";
 import { VEHICLE } from "../repair";
 import { isBoat } from "./world";
 import { pieceId } from "../../studio/brief";
-
-/**
- * MOTION IS A STATE. Whoever runs, walks or rides goes on doing it, over sentence and cut and while they speak, until the
- * record gives them something else to do or to be. While it lasts the picture goes along with them: the ground passes, all
- * who run are in it, and the one behind comes nearer or falls back as it was told.
- */
+/** Motion is a state: whoever runs, walks or rides goes on, over sentence and cut, until the record gives them something else; the picture goes along with them. */
 export type Going = { who: string; by: "run" | "walk" | "ride"; a: Mark; b: Mark; /** who they are after */ after?: string; /** the machine */ on?: string; deed: number; /** the end of the story ends it, not a deed */ open?: true };
 /** what can be done on the way without stopping */
 const ON_THE_WAY = /^(?:look|laugh|cry|shout|point|wave|nod|hold|carry|jump|wear|call|eat|drink|other)$/;
 /** hands on the one who ran: the chase is over for both */
 const CAUGHT = /^(?:catch|hold|hug|pull|hit|push|bump|touch|take|kick|lift|bite)$/;
-
 /** on it or in it, not beside it */
 const aboard = (v: (Is & { place?: string }) | undefined, car: string) => !!v && v.of === car && /^(?:on|in|undefined)$/.test(`${v.rel}`) && /^(?:ride|sit|stand)$/.test(v.pose) && !(v.pose === "stand" && !v.rel);
 /** who is on the way from when to when, by the record alone */
@@ -34,6 +28,7 @@ export function goings(told: Told, rec: Rec): Going[] {
     else if (d.do === "go" && (!d.to || place(d.to)) && !/* (who wades is in the water of this place, not on a road that runs past) */ depthIn(rec.places.find((p) => p.id === rec.beats.find((b) => b.s === d.at.s)?.place)?.what ?? "")) start({ by: "walk" });
     else if (/^(?:ride|drive|row)$/.test(d.do)) { const now = nowOf(told.is[d.who], d.at), on = now?.of ?? d.with; if (on && !one(on) && (aboard(now, on) || aboard(d.end, on))) start({ by: "ride", on }); }
   }
+  /* (a machine that goes by its own name goes with whoever is on it) */ for (const d of deeds) if (!one(d.who) && /^(?:go|run|come|leave|drive|ride)$/.test(d.do) && VEHICLE.test(words(d.who))) for (const c of rec.cast) if (aboard(nowOf(told.is[c.id], d.at), d.who) && !out.some((g) => g.who === c.id && !before(d.at, g.a) && before(d.at, g.b))) { const halt = deeds.find((x) => before(d.at, x.at) && (x.who === d.who && !/^(?:go|run|come|leave|drive|ride)$/.test(x.do) || x.who === c.id && !ON_THE_WAY.test(x.do) && !/^(?:take|catch|ride|drive|sit)$/.test(x.do))); out.push({ who: c.id, by: "ride", on: d.who, a: d.at, b: halt?.at ?? last, deed: d.n, ...(halt ? {} : { open: true }) }); break; }
   /* a new pose, another place or being gone ends it as well; and whoever ran after somebody who is no longer there to run after */ for (const g of out) for (const s of told.is[g.who] ?? []) { if (!before(g.a, s.a) || !before(s.a, g.b)) continue; if (g.by === "ride" ? aboard(s.v, g.on!) : /^(?:stand|fly)$/.test(s.v.pose) && !(s.v.rel === "on" || s.v.rel === "in" || s.v.rel === "under")) continue; if (g.by === "run" && s.v.pose === "stand" && place(s.v.of)) continue; g.b = s.a; delete g.open; break; }
   for (const g of out) { const prey = g.after ? out.filter((q) => q.who === g.after && !before(g.a, q.a)).pop() : undefined; if (prey && before(prey.b, g.b)) { g.b = prey.b; delete g.open; } }
   /* (nobody gets off while it rolls: with the first who steps down it stands, till it is told to drive on) */ for (const g of out) if (g.by === "ride") for (const c of rec.cast) for (const s of told.is[c.id] ?? []) if (c.id !== g.who && aboard(s.v, g.on!) && before(g.a, s.b) && before(s.b, g.b) && !aboard(nowOf(told.is[c.id], { s: s.b.s, k: s.b.k + 0.01 }), g.on!)) { g.b = s.b; delete g.open; }
@@ -43,16 +38,11 @@ export function goings(told: Told, rec: Rec): Going[] {
   /* (somebody alone who says something has stopped to say it; in a chase it is shouted running, and two on their way talk as they go) */ for (const g of out) if (/* (or to listen to somebody who stands there) */ g.by !== "ride") for (const s of rec.sentences) if (s.says && rec.cast.some((c) => c.id === s.says) && s.n > g.a.s && s.n <= g.b.s && !out.some((q) => q !== g && q.by === g.by && !before(q.b, { s: s.n, k: 0 }) && q.a.s <= s.n)) { g.b = { s: s.n, k: 0 }; delete g.open; break; }
   return out.filter((g) => before(g.a, g.b));
 }
-
 /** what kind of country a place is, by its own id, words and things; inside a house nobody runs far */
-const COUNTRY: [Region, RegExp][] = [["roofs", /\b(?:roofs?|rooftops?|terrace)\b/], ["forest", /\b(?:forest|jungle|woods?|grove|mangroves?)\b/], ["beach", /\b(?:beach|seaside|shore|coast)\b/], ["field", /\b(?:fields?|paddy|meadow|park|farm|playground|hill|desert)\b/], ["highway", /\b(?:highway|motorway)\b/], ["village", /\b(?:village|yard|path|garden)\b/], ["river", /\b(?:river|bank|lake|canal)\b/], ["city", /\b(?:streets?|roads?|city|town|alleys?|lanes?|market|bazaar|square|bridge|pavement|sidewalk|station)\b/]];
-export function countryOf(rec: Rec, place: string): Region | undefined { const p = rec.places.find((x) => x.id === place); if (!p || p.in) return undefined; const own = words(p.id).toLowerCase(), all = `${own} ${p.what}`.toLowerCase(); return (/^(?:road|path|lane|way|place|outside)$/.test(own) ? undefined : COUNTRY.find(([, rx]) => rx.test(own))?.[0]) ?? COUNTRY.find(([, rx]) => rx.test(all))?.[0]; }
+const COUNTRY: [Region, RegExp][] = [["roofs", /\b(?:roofs?|rooftops?|terrace)\b/], ["forest", /\b(?:forest|jungle|woods?|grove|mangroves?)\b/], ["beach", /\b(?:beach|seaside|shore|coast)\b/], ["field", /\b(?:fields?|paddy|meadow|park|farm|playground|hill)\b/], ["highway", /\b(?:highway|motorway)\b/], ["village", /\b(?:village|yard|path|garden)\b/], ["river", /\b(?:river|bank|lake|canal)\b/], ["city", /\b(?:streets?|roads?|city|town|alleys?|lanes?|market|bazaar|square|bridge|pavement|sidewalk|station)\b/]];
+export function countryOf(rec: Rec, place: string): Region | undefined { const p = rec.places.find((x) => x.id === place); if (!p || p.in || /* (sand, ice, another world go by as themselves, not as fields) */ /\b(?:deserts?|dunes?|planet|moon|mars|ice|snow\w*|glacier|arctic|antarctic\w*|sea ?bed|sea ?floor|under ?water|volcano|lava|cave)\b/i.test(`${words(p.id)} ${p.what}`)) return undefined; const own = words(p.id).toLowerCase(), all = `${own} ${p.what}`.toLowerCase(); return (/^(?:road|path|lane|way|place|outside)$/.test(own) ? undefined : COUNTRY.find(([, rx]) => rx.test(own))?.[0]) ?? COUNTRY.find(([, rx]) => rx.test(all))?.[0]; }
 const lightOf = (S: Scene) => { const own = (S.t.staging?.sets?.[S.set] as { light?: string } | undefined)?.light; if (own) return own === "night" || own === "evening" ? own : own === "dusk" || own === "sunset" ? "evening" : "day"; const t = `${nowOf(S.told.time, S.a) ?? ""} ${S.o.rec.places.find((p) => p.id === S.place)?.what ?? ""}`; return /night|midnight|dark/.test(t) ? "night" : /evening|dusk|sunset|dawn/.test(t) ? "evening" : "day"; };
-
-/**
- * What was just run through stays in the body: for two sentences after a chase, and while somebody hangs over an edge, whoever
- * has no feeling of their own in the record keeps the tension (out of breath, looking back), and no hands on the hips.
- */
+/** For two sentences after a chase, and while somebody hangs over an edge, whoever has no feeling of their own keeps the tension: out of breath, looking back. */
 function tension(S: Scene, shot: Shot): Shot {
   const { rec } = S.o, ran = goings(S.told, rec).filter((g) => g.by === "run" && before(g.a, S.b) && !before({ s: g.b.s + 2, k: 1 }, S.a)), hunts = ran.filter((g) => g.after), hangs = rec.cast.some((c) => nowOf(S.told.is[c.id], S.a)?.pose === "hang" || nowOf(S.told.is[c.id], S.b)?.pose === "hang"); if (!hunts.length && !hangs || !shot.actors) return shot;
   const here = Object.keys(shot.actors), preyHere = hunts.some((g) => here.includes(S.who(g.after!)[0])), actors = { ...shot.actors };
@@ -60,7 +50,8 @@ function tension(S: Scene, shot: Shot): Shot {
   return { ...shot, actors };
 }
 /** the last thing said about a shot: is it one of those the picture travels through? */
-export function motionEnd(S: Scene, shot: Shot): Shot { const out = travels(S, shot); return out !== shot || S.low || shot.travel || shot.combat || shot.routine || shot.world?.arena ? out : tension(S, shot); }
+export function motionEnd(S: Scene, shot0: Shot): Shot { /* (what drives here is the machine itself, never its drawing on top of it; and a stage of solid things has real water, no drawing of a pond for them to vanish behind) */ const own = new Set([...S.mem.cars.keys()].map((c) => S.drawn(c) ?? c)), lays = shot0.lays?.filter((l) => !own.has(l.thing) && !(S.mem.tr.wade && solid(S) && WATERY.test(words(l.thing)))).map((l) => (S.mem.tr.wade && WATERY.test(words(l.thing)) ? /* (on a page who swims is seen on the blue) */ { ...l, hung: true } : l)), shot = lays && (S.mem.tr.wade || lays.length !== shot0.lays!.length) ? { ...shot0, lays } : shot0; /* (a cook drew the cake nearer: who is up on it is where it is) */ for (const m of S.mem.men.values()) { const l = m.loc.up ? shot.lays?.find((q) => q.at === m.loc.of && !!q.dx && (S.told.is[m.who] ?? S.told.is[m.who.replace(/\d$/, "")])?.some((v) => !!v.v.of && S.drawn(v.v.of) === q.thing)) : undefined; if (l) for (const q of shot.world?.supports ?? []) if (q.who === m.who && q.path) q.path = q.path.map((k) => (k.at[1] > 0.05 ? { ...k, at: [k.at[0] + l.dx! / 357, k.at[1], k.at[2]] as typeof k.at } : k)); }
+  const out = travels(S, shot); return out !== shot || S.low || shot.travel || shot.combat || shot.routine || shot.world?.arena ? out : tension(S, shot); }
 function travels(S: Scene, shot: Shot): Shot {
   if (S.low || shot.travel || shot.combat || shot.routine || shot.world?.arena) return shot; const { rec } = S.o, region = countryOf(rec, S.place); if (!region) return shot;
   const now = goings(S.told, rec).map((g) => ({ ...g, s0: S.at(g.a), s1: S.at(g.b) })).filter((g) => g.s0 <= S.sec * 0.8 && g.s1 > S.sec * 0.55 && nowOf(S.told.is[g.who], S.b)?.place === S.place); if (!now.some((g) => g.s0 <= S.sec * 0.4)) return shot;

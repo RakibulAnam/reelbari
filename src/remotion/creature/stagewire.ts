@@ -63,7 +63,7 @@ export function creatureGaitNow(plan: CreaturePlan, o: { walking?: boolean; lift
 /** words that name a being the kit never draws (faith-marked or divine): left to the designer and the review */
 const SACRED = /\b(jinn|djinn|genie|angel|deity|god|goddess|devil|demon|prophet|saint|pir)\b|জ্বীন|জিন(?!িস)|ফেরেশতা|দেবতা|দেবী|ঠাকুর|শয়তান|পীর/i;
 
-const OBJECT = /\b(basket|plate|bowl|pot|pan|bag|box|net|jar|tray|bucket|crate|cage|curry|fry|meat|skin|feather|egg|picture|photo|poster|painting|toy|doll|statue|figurine|kite|balloon|mask|costume|logo|sign|stamp|print|pattern)s?\b|ঝুড়ি|থালা|বাটি|হাঁড়ি|ব্যাগ|জাল|বালতি|খাঁচা|তরকারি|ভাজা|মাংস|ছবি|পুতুল|মূর্তি|ঘুড়ি|মুখোশ/i;
+const OBJECT = /\b(store|shop|stall|market|basket|plate|bowl|pot|pan|bag|box|net|jar|tray|bucket|crate|cage|curry|fry|meat|skin|feather|egg|picture|photo|poster|painting|toy|doll|statue|figurine|kite|balloon|mask|costume|logo|sign|stamp|print|pattern)s?\b|ঝুড়ি|থালা|বাটি|হাঁড়ি|ব্যাগ|জাল|বালতি|খাঁচা|তরকারি|ভাজা|মাংস|ছবি|পুতুল|মূর্তি|ঘুড়ি|মুখোশ/i;
 /**
  * a person named by the phrase's head ("a little girl who leads the cow away", "মীনা: ছোট মেয়ে, গরু নিয়ে যায়"): a
  * person is never drawn as the animal they are with. (A possessive is not the head: "the boy's goat" is a goat.)

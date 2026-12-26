@@ -95,7 +95,7 @@ function holdsOf(t: SceneTimeline, i: number, dur: number, from: number, level: 
     // somebody who jumps or is thrown is elsewhere between two looks: there it is looked at more closely, and only there
     const looks = first.flatMap((s, k) => [s, ...(first[k + 1] ? between(s, first[k + 1], seen) : [])]); if (!looks.length) continue;
     const talks = looks.filter((s) => s.speaker && !s.board), mes = talks.filter((s) => s.me);
-    if (talks.length && mes.length >= talks.length * 0.5) {
+    /* (a bubble holds what one can read at a glance; a longer speech runs as captions, a phrase at a time) */ if (talks.length && mes.length >= talks.length * 0.5 && (style.sheet || line.split(/\s+/).length <= 16)) {
       // whoever speaks, where they are most of the time; everything else wherever it is meanwhile
       const mid = (g: (s: Seen) => number) => { const l = mes.map(g).sort((x, y) => x - y); return l[l.length >> 1]; }, me: FaceBox = { who: mes[0].speaker!.who, x: mid((s) => s.me!.x), y: mid((s) => s.me!.y), r: mid((s) => s.me!.r) }, said = style.sheet ? longest(style, line) : line;
       const best = bubbleSpot(said, { who: me.who, x: me.x, face: mes[0].speaker!.face }, [me, ...looks.flatMap((s) => s.faces)], top, looks.flatMap((s) => [...s.keep, ...s.keep, ...s.spare.map((r) => thin(r))]));

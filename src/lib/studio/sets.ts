@@ -7,7 +7,7 @@ import { arr, ask, pick, str, type Caller, type Source } from "./ask";
 import { ownPlace, pieceId, type Brief, type BriefPlace, type BriefScene, type Look, type Use } from "./brief";
 import type { BuiltPiece } from "./builds";
 import { STAFF } from "./staff";
-import { BY_NATURE, ROOM_BARE, VILLAGE_WORDS, bareId, bareOf, landIn, literal, matchRecipe, modsFromText, placeWord, thingsIn, withThings } from "../../remotion/place/words";
+import { BY_NATURE, ROOM_BARE, VILLAGE_WORDS, bareId, bareOf, landIn, literal, matchRecipe, MOONLESS, modsFromText, placeWord, thingsIn, withThings } from "../../remotion/place/words"; import { setThing } from "../../remotion/place/things";
 import { ANY_IDS, recipeOf } from "../../remotion/place/recipes";
 import { CONDITIONS, CROWDS, PLACE_WEATHERS, SEASONS, WEALTHS } from "../../remotion/place/types";
 import { ERA_YEARS } from "../../remotion/kit/era";
@@ -144,9 +144,11 @@ function underway(place: BriefPlace, m: NonNullable<BriefPlace["mount"]>, said: 
   const words = `${place.name} ${place.detail ?? ""}`, l = landIn(words, said), dry = l.shell === "open" && !/^(?:water|cloud|none|planks|metal|tiles)$/.test(l.ground) && l.horizon !== "stars" ? l : undefined, id = bareId(m.over === "water" ? { shell: "open", ground: "water", horizon: "sea" } : m.over === "cloud" ? { shell: "open", ground: "cloud", horizon: "sky" } : { shell: "open", ground: dry && dry.ground !== "earth" ? dry.ground : "grass", horizon: /\b(?:city|town|street|downtown)\b|শহর/i.test(words) ? "city" : dry && /^(?:mountains|forest|city)$/.test(dry.horizon) ? dry.horizon : "hills" }), w = modsFromText(words).weather;
   return { id, time: TIME_HOUR[place.time] ?? 12, ...(typeof w === "string" ? { weather: w } : {}), ...(m.still || m.over !== "land" ? {} : { travel: /cart|tractor/.test(m.noun) ? 1.5 : 9 }) };
 }
+const moonless = (place: BriefPlace, scenes: BriefScene[], said: string): boolean => !place.indoor && place.time !== "day" && MOONLESS.test(`${place.name} ${place.detail ?? ""} ${said} ${scenes.map((q) => q.line).join(" ")}`.normalize("NFC"));
 export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: PlaceRecipeRaw, country?: string): { id: string; time: number; [k: string]: string | number } {
   const said = scenes.map((s) => `${s.seen ?? ""}`).join(" ");
-  const on = carrierOf(place); if (on && !standsAt(place)) return underway(place, on, said);
+  const on = carrierOf(place); if (on && !standsAt(place)) return { ...underway(place, on, said), ...(moonless(place, scenes, said) ? { air: "moonless" } : {}) };
+  if (place.bridge) { const w = `${place.name} ${place.detail ?? ""}`, dry = /\b(?:rail\w*|valley|gorge|canyon|ravine|highway|motorway)\b/i.test(w) && !/river|water|canal|sea|lake/i.test(w), sky = modsFromText(w).weather; return { id: bareId(place.bridge === "broken" ? { shell: "open", ground: "earth", horizon: dry ? "hills" : "sea" } : { shell: "open", ground: "road", horizon: dry ? "hills" : "sea" }, place.bridge === "broken" ? ["broken_bridge", "rocks"] : ["road_bridge", ...(place.bridge === "cracked" ? ["road_crack.2"] : [])]), time: TIME_HOUR[place.time] ?? 12, ...(typeof sky === "string" ? { weather: sky } : {}) }; }
   const named = matchRecipe(place.name);
   // the writer's own words for the place pick among the recipes of its kind (a clay stove makes the kitchen a village one);
   // a judge at home does not turn his bedroom into a court
@@ -170,9 +172,11 @@ export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: Pla
   // (its own name tells the place nearer than its kind does; what only happens there does not)
   // (a station and a gym look alike everywhere, and their own name is surer than "a bare floor under the sky")
   const sure = /\bgym|\bplatform\b|\bstation\b/i.test(where), near = (away || sure) && !own && (!word || sure) ? NEARER.find(([re, , inside]) => inside === place.indoor && re.test(where))?.[1] ?? (place.kind === "street" && /\bsuburb\w*|\bneighbou?rhood|\bfront (?:yard|lawn|porch)|\bdrive ?way/i.test(said) ? "suburb_street" : undefined) : undefined;
-  const placed = near ?? (away ? ELSEWHERE[id0] ?? id0 : ANY_IDS.includes(id0) ? byKind : id0);
+  const placed0 = near ?? (away ? ELSEWHERE[id0] ?? id0 : ANY_IDS.includes(id0) ? byKind : id0);
+  // (a shop, a station seen from outside is its front, not the shelves behind it)
+  const inner = !place.indoor && recipeOf(placed0)?.group === "interior" && !bareOf(placed0), placed = inner ? bareId(landIn(where, said), [/\b(?:shop|store|market|bakery|caf|pharmacy|restaurant|stall)|দোকান/i.test(where) ? "shopfront" : "house"]) : placed0;
   // what the script names there stands there, unless the set has it already or somebody carries it
-  const has = [...place.pieces.map((q) => `${q.id} ${q.what}`), ...scenes.map((s) => s.focus ?? "")].join(" "), id = withThings(placed, thingsIn(`${where} ${said}`, has));
+  const roomy = /^(?:bare_(?:room|corridor|cabin)|home|office|shop)/.test(placed) || place.indoor, has = [...place.pieces.map((q) => `${q.id} ${q.what}`), ...scenes.map((s) => s.focus ?? "")].join(" "), id = withThings(/* (a boat on the waves is out on the water, not between the palms of a beach) */ place.afloat && /beach|shore/.test(placed) ? bareId({ shell: "open", ground: "water", horizon: "sea" }, /\brock/i.test(where) ? ["boulder.2"] : []) : placed, [.../* (a hut in the snow: the hut is there) */ !place.indoor && word && bareOf(placed) && !/space|orbit/i.test(where) ? (/\b(?:shop|store)\b/i.test(place.name.split(",")[0]) ? ["shopfront"] : /\b(?:hut|cabin)\b/i.test(place.name.split(",")[0]) ? ["log_cabin"] : /\b(?:building|house)\b/i.test(place.name.split(",")[0]) ? ["house"] : []) : [], ...thingsIn(`${where} ${said}`, has)].filter((x) => /* (a house, a ship, a tower far off stand in no room) */ !(roomy && setThing(x)?.band === "F")));
   const mods = modsFromText(`${place.name} ${said}`);
   // a thing on fire does not make the whole place a burnt ruin, and nobody's old uncle makes it a worn one
   if (mods.condition === "burnt" && !/\b(?:burnt|burned|charred)\b|পোড়া|পোড়া/i.test(words)) delete mods.condition;
@@ -181,6 +185,7 @@ export function recipeFor(place: BriefPlace, scenes: BriefScene[] = [], ai?: Pla
   for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = mods[k]; if (typeof v === "string") done[k] = v; }
   // a modifier the Supervisor named wins over the words' guess, when it is a real one
   if (place.weather) done.weather = place.weather;
+  if (moonless(place, scenes, said)) done.air = "moonless";
   for (const k of ["weather", "season", "condition", "era", "wealth", "crowd"] as const) { const v = ai?.[k]?.trim().toLowerCase().replace(/[\s-]+/g, "_"); if (v && MOD_LISTS[k].includes(v)) done[k] = v; }
   // a busy or packed place fills the background with people (and a packed one frames the picture with heads): only
   // where the words or the place itself say people throng (a bazaar, a station, a fair), never a quiet field or yard
@@ -242,6 +247,8 @@ export function planSet(place: BriefPlace, look: Look, pi: number, placement: Pl
     const drop = spare(floorOf().filter((k) => !k.b.order.usedBy.length)).sort((x, y) => widthOf(y.b) - widthOf(x.b))[0];
     keep = keep.filter((k) => k !== drop);
   }
+  // (what somebody sits or lies on keeps its length: the wardrobe beside it gives way first)
+  if (over() > 0) { const gives = (k: (typeof keep)[number]) => !hung(k.b) && !!k.b.build && !k.b.order.bears, l = floorOf().filter(gives), sum = l.reduce((s, k) => s + widthOf(k.b), 0); if (sum) { const k = Math.max(0.6, (sum - over()) / sum); if (l.length < floorOf().length) keep = keep.map((x) => (l.includes(x) ? { ...x, b: { ...x.b, build: narrowed(x.b.build!, k) } } : x)); } }
   for (let pass = 0; pass < 4 && over() > 0; pass++) {
     const total = floorOf().reduce((s, k) => s + widthOf(k.b), 0);
     const k = (total - over()) / total;

@@ -6,17 +6,12 @@ import { CASES, type Case } from "../../studio/pieces";
 import type { Rec } from "../types";
 import type { Scene } from "./scene";
 import { BACK, metres, pieceAt, px, ROW, words } from "./spots";
-
-/**
- * Where a thing lies that nobody holds: on its piece, in the open compartment of a cupboard, on the sill, on the wall, at the foot of
- * something, on the floor where nobody stands. One place for each: things of one sentence lie beside each other.
- */
+/** Where a thing lies that nobody holds: on or in its piece, on the sill, on the wall, at the foot of something, on the floor where nobody stands. One place for each. */
 /** what something lies in or on a shelf of is one of these, open from the start, unless somebody opens it in the story */
 export const caseFor = (id: string): Case | undefined => CASES.find((c) => c.is.test(words(id)));
 /** the cases of a story that somebody's thing is in */
 export const inCase = (rec: Rec, id: string): boolean => !!caseFor(id) && Object.values(rec.things).some((s) => new RegExp(`\\b(?:in|inside)\\s+(?:the\\s+)?${id}\\b`).test(s) || /shel|rack|bookcase/.test(id) && s.endsWith(` ${id}`));
 export const caseOf = (p: Placed | undefined): Case | undefined => (p?.build ? CASES.find((c) => c.what === p.build!.what) : undefined);
-
 /** how high the leaves over a bough are, seen in the row the tree stands in */
 const boughOf = (S: Scene): number => (/^(?:lens|cards)$/.test(projectionOf(S.t.template)) ? /* (a tree with depth has its leaves higher) */ 900 : 640);
 const WALLED = /^(?:walls?|ceiling)$/, SILL = /(?:^|-)(?:window-?)?sill$|^window$/;
@@ -24,7 +19,6 @@ const WALLED = /^(?:walls?|ceiling)$/, SILL = /(?:^|-)(?:window-?)?sill$|^window
 const freeWall = (S: Scene): number => { const l = S.L.placed.filter((p) => p.def.row === "wall" || p.def.tall).map((p) => [p.x - 60, p.x + p.w + 60]); return [330, 540, 750, 200, 880].find((x) => l.every(([a, b]) => x < a || x > b) && !S.lays.some((q) => q.wall && Math.abs(Number(/^@(\d+)/.exec(q.at ?? "")?.[1] ?? -999) - x) < 150)) ?? 540; };
 /** a free spot of the floor near x (metres): not under anybody's feet, not on another thing */
 const freeFloor = (S: Scene, near: number, row: number): number => { const /* (an animal is as long as it is, a crocodile longer than high) */ long = (w: string) => (S.alive(w) ? S.t.things?.find((q) => q.id === w)?.height ?? 0 : 0) * 1.1, taken = [...S.mem.men].filter(([, m]) => m.loc.kind !== "off" && m.loc.kind !== "seat").flatMap(([w, m]) => (long(w) > 0.3 ? [-0.8, 0, 0.8].map((k) => m.loc.x + k * long(w)) : [m.loc.x])), things = S.lays.filter((l) => l.at?.startsWith("@")).map((l) => metres(Number(/^@(-?\d+)/.exec(l.at!)![1]), row)); const room = (x: number) => Math.min(0.42, ...taken.map((q) => Math.abs(q - x))) + Math.min(0.3, ...things.map((q) => Math.abs(q - x))); return [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1].map((d) => near + d).filter((x) => Math.abs(x) <= 1.25).sort((a, b) => room(b) - Math.abs(b - near) * 0.04 - room(a) + Math.abs(a - near) * 0.04)[0] ?? 0; };
-
 /** the place of one lying thing, without its time; null: there is nothing here it could lie on */
 export function layFor(S: Scene, thing: string, rel: string, of: string): Omit<LayKey, "t"> | null {
   const sill = SILL.test(of), p = pieceAt(S.L, of) ?? (sill ? S.L.placed.find((q) => q.def.row === "wall" && /window/.test(q.id)) : undefined), at = (x: number, row = ROW) => `@${px(x, row)},${row}`;

@@ -11,7 +11,7 @@ import type { Recipe, Slot } from "./recipes";
  */
 /** the fewest facts a place has: what closes it in, what one stands on, what is far away */
 export type Bare = { shell: PlaceSpec["shell"]; ground: PlaceSpec["ground"]; horizon: PlaceSpec["horizon"]["kind"]; /** the sky there is black at any hour */ night?: true };
-const SHELLS = "open|room|corridor|cabin|cave|void", GROUNDS = "earth|grass|sand|rock|snow|ice|road|tiles|planks|metal|water|cloud|none", HORIZONS = "sky|sea|hills|mountains|city|forest|stars|wall|none";
+const SHELLS = "open|room|corridor|cabin|cave|void", GROUNDS = "earth|grass|sand|rust|rock|snow|ice|road|tiles|planks|metal|water|cloud|none", HORIZONS = "sky|sea|hills|mountains|city|forest|stars|wall|none";
 const BARE_ID = new RegExp(`^bare_(${SHELLS})_(${GROUNDS})_(${HORIZONS})(?:~.*)?$`);
 export const bareId = (b: Bare, things: readonly string[] = []) => withThings(`bare_${b.shell}_${b.ground}_${b.horizon}`, things);
 /** the facts in the id of a described place; nothing for a composed one */
@@ -27,7 +27,7 @@ export function withThings(id: string, things: readonly string[]): string {
 const FY = 1240;
 const FAR_OF: Record<Bare["horizon"], string | null> = { sky: "field_horizon", sea: "sea_horizon", hills: "hills_low", mountains: "hills_low", city: "skyline_modern", forest: "jungle_canopy", stars: null, wall: "wall_plaster", none: null };
 const FLOOR_OF: Record<Bare["ground"], [part: string, colours?: string[]]> = {
-  earth: ["ground_sand", ["#b08a62", "#a98560", "#b8946c"]], grass: ["ground_grass"], sand: ["ground_sand", ["#e6c88e", "#dcbc82"]], rock: ["ground_sand", ["#8d8a88", "#7f7c7a"]], snow: ["ground_sand", ["#eef3fa", "#e6edf6"]], ice: ["ground_sand", ["#cfe6f2", "#c2deee"]],
+  earth: ["ground_sand", ["#b08a62", "#a98560", "#b8946c"]], grass: ["ground_grass"], sand: ["ground_sand", ["#e6c88e", "#dcbc82"]], rust: ["ground_sand", ["#c0683e", "#b45e38"]], rock: ["ground_sand", ["#8d8a88", "#7f7c7a"]], snow: ["ground_sand", ["#eef3fa", "#e6edf6"]], ice: ["ground_sand", ["#cfe6f2", "#c2deee"]],
   road: ["ground_road"], tiles: ["floor_tile"], planks: ["floor_wood"], metal: ["floor_tile"], water: ["ground_water"], cloud: ["ground_sand", ["#f4f6fb"]], none: ["ground_sand", ["#141a30"]],
 };
 /** pixels one metre of a thing has at scale 1: behind the people out of doors, and in a room or near us */
@@ -39,7 +39,7 @@ export function thingSlots(list: readonly string[], out: boolean): Recipe["layer
   const layers: Recipe["layers"] = {}, add = (l: "sky" | "far" | "mid" | "near", s: Slot) => { (layers[l] ??= []).push(s); };
   const told = list.flatMap((q) => { const p = q.endsWith("?") ? 0.6 : 1, [names, n] = q.replace("?", "").split("."), from = names.split("/").filter((x) => setThing(x)), t = setThing(from[0]); return t ? [{ from, t, n: Math.max(1, Math.min(3, Number(n) || 1)), p }] : []; });
   const slot = (q: (typeof told)[number], s: Partial<Slot>): Slot => ({ from: q.from, ...(q.p < 1 ? { p: q.p } : {}), ...s }), size = (t: SetThing, most: number, w: number, h: number): [number, number] => { const k = Math.min(most, w / (t.w * FAR_M), h / (t.h * FAR_M)); return [k * 0.94, k]; };
-  for (const q of told.filter((x) => x.t.band === "T")) add("far", slot(q, { x: [0.5, 0.5], y: FY + 8, w: 1800, ...(out ? {} : { o: { in: 1 } }) }));
+  for (const q of told.filter((x) => x.t.band === "T")) if (q.t.tags.includes("bridge")) add("mid", slot(q, { x: [0.5, 0.5], y: FY + 40, w: 1800, s: [1, 1] })); else add("far", slot(q, { x: [0.5, 0.5], y: FY + 8, w: 1800, ...(out ? {} : { o: { in: 1 } }) }));
   if (out) {
     let spot = 0, up = 0; const next = (): [number, number] => { const x = SPOTS[spot++ % SPOTS.length]; return [x - 0.03, x + 0.03]; };
     // (the tallest stands nearest the middle: a rocket is what they came to see)
@@ -66,7 +66,7 @@ export function thingSlots(list: readonly string[], out: boolean): Recipe["layer
 /** The grammar of a described place: sky or wall, ground, one line far away, and the things it names. No hut, no tree, no palm, no bird, no person that nobody told. */
 export function bareRecipe(b: Bare, things: readonly string[] = []): Recipe {
   const out = b.shell === "open" || b.shell === "void", dark = b.horizon === "stars" || b.shell === "void", deck = b.ground === "planks" && out, farPart = out ? FAR_OF[b.horizon] : "wall_plaster", [floor0, colours] = FLOOR_OF[b.ground], floor = deck ? "floor_deck" : floor0, full = { x: [0.5, 0.5] as [number, number], y: FY, w: 1800 };
-  const wall = b.shell === "cabin" ? ["#aab4c0", "#9fabb8"] : b.shell === "cave" ? ["#5a524c", "#4e4842"] : ["#c9d3da", "#d8d2c4", "#c4d2c6"], stone = b.horizon === "mountains" ? { farA: ["#8a93a4"], farB: ["#6f7a8e"] } : {}, more = thingSlots(things, out), iron = b.ground === "metal";
+  const red = b.ground === "rust" ? { farA: ["#b06a48"], farB: ["#8e4f38"] } : {}, wall = b.shell === "cabin" ? ["#aab4c0", "#9fabb8"] : b.shell === "cave" ? ["#5a524c", "#4e4842"] : ["#c9d3da", "#d8d2c4", "#c4d2c6"], stone = b.horizon === "mountains" ? { farA: ["#8a93a4"], farB: ["#6f7a8e"] } : {}, more = thingSlots(things, out), iron = b.ground === "metal";
   return {
     id: bareId(b, things), name: { en: "a described place", bn: "বর্ণনার জায়গা" }, group: out ? "natural" : "interior", outdoor: out, words: [], tags: ["bare"], says: "only what the script says: ground, sky or wall, and the things it names",
     layers: {
@@ -77,8 +77,8 @@ export function bareRecipe(b: Bare, things: readonly string[] = []): Recipe {
       ...(more.near ? { near: more.near } : {}),
     },
     // (only the stage's own light words are left: a black sky at noon is a night hour)
-    defaults: { weather: "clear", season: b.ground === "grass" ? "sharat" : "hemonto", culture: "global", ...(dark ? { hour: 23 } : {}) },
-    pal: { ...(colours ? { ground: colours } : {}), ...stone, ...(out ? (iron ? { floor: ["#8c96a2"] } : {}) : { wall, floor: b.shell === "cabin" || iron ? ["#8c96a2"] : b.shell === "cave" ? ["#4a443e"] : ["#cfc8ba", "#d6d2c8"] }) },
+    defaults: { weather: "clear", season: b.ground === "grass" ? "sharat" : "hemonto", culture: "global", ...(b.ground === "rust" ? { air: "rust" as const } : {}), ...(dark ? { hour: 23 } : {}) },
+    pal: { ...(colours ? { ground: colours } : {}), ...stone, ...red, ...(out ? (iron ? { floor: ["#8c96a2"] } : {}) : { wall, floor: b.shell === "cabin" || iron ? ["#8c96a2"] : b.shell === "cave" ? ["#4a443e"] : ["#cfc8ba", "#d6d2c8"] }) },
     ...(out ? {} : { depth: { sky: 0.9, far: 0.92, mid: 0.95, ground: 1, near: 1, framers: 1.2 } }),
   };
 }

@@ -158,7 +158,7 @@ function cardSet(k: Kit, cam: Cam, only = false): SetParts {
   return { back: <><g transform={`translate(${W / 2} ${f1(base - FLOOR * top)}) scale(${f3(top)}) translate(${-W / 2} 0)`}>{page}</g>{pick("sky").map((l) => plane(l, 0))}{pick("far").map((l) => plane(l, plan.outdoor ? 0.3 : 1))}{bed}{pick("mid").map((l) => plane(l, plan.outdoor ? 0.75 : 1))}{pick("near").map((l) => plane(l, 1))}</>, items: [] };
 }
 /** the ground under water or in the dark, picture px: a sea bed that is lost in the distance, the rock of a moon. `line` is where it ends */
-const BARE: Record<string, string> = { sand: "#c9b27c", rock: "#8a8680", snow: "#dfe8ee", ice: "#bcd6e2", earth: "#8b6a4a", grass: "#6d8f56", metal: "#77808c", planks: "#8d6b4a", tiles: "#a9a7a0", road: "#6f7078" };
+const BARE: Record<string, string> = { sand: "#c9b27c", rust: "#b4643c", rock: "#8a8680", snow: "#dfe8ee", ice: "#bcd6e2", earth: "#8b6a4a", grass: "#6d8f56", metal: "#77808c", planks: "#8d6b4a", tiles: "#a9a7a0", road: "#6f7078" };
 export function bedOf(s: Pick<LensSet, "style" | "uid" | "dark">, word: string, line: number, wet: boolean, cam?: Lens): React.ReactNode {
   const base = BARE[word] ?? BARE.sand, pen = s.style.place?.paint?.("mid"), y = clamp(line, -20, H + 20), h = H + 40 - y, id = `${s.uid}bed`;
   // hollows and stones lie on it, the farther the flatter

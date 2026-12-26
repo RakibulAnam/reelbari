@@ -556,3 +556,13 @@ export function toldAbout(text: string, name?: string): boolean {
   if (n.length < 2 || /(?:^|[^\p{L}\p{M}])(?:i|me|my|mine|we|us|our|আমি|আমার|আমাকে|আমারে|আমায়|আমরা|আমাদের|মোরা|মোর)(?![\p{L}\p{M}])/u.test(l)) return false;
   return new RegExp(`(?:^|[^\\p{L}\\p{M}])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${/[a-z]$/.test(n) ? "(?!\\p{L})" : ""}`, "u").test(l);
 }
+
+const REPORTS = /(?:বলল|বললো|বললেন|বললাম|বলেছিল|জিজ্ঞেস কর|শুধাল|জবাব দিল|উত্তর দিল|ভাবল|ভাবলাম|চেঁচিয়ে উঠল|চিৎকার কর)|(?<!\p{L})(?:said|asked|told|replied|shouted|whispered|answered|yelled|cried)(?!\p{L})/iu;
+const TO_SOMEBODY = /(?<![\p{L}\p{M}])(?:you|your|you're|guys|friends|folks|listen|hey|তুমি|তোমার|তোমরা|তোমাদের|তোমাকে|তুই|তোর|তোরা|আপনি|আপনার|আপনারা|আপনাদের|আপনাকে|বন্ধুরা|ভাইয়েরা|দর্শক|শোনো|শোনেন|শুনুন)(?![\p{L}\p{M}])/iu;
+/**
+ * A pasted script without names before its lines is a story being told, also when it is told as "I": nobody in the picture
+ * says it. Only somebody who talks TO somebody ("You won't believe this, friends") says it out loud. `whole`: the whole script.
+ */
+export function saidAloud(text: string, whole: string, names: readonly (string | undefined)[]): boolean {
+  const n = (x: string) => x.normalize("NFC"); return TO_SOMEBODY.test(n(whole)) && !REPORTS.test(n(whole)) && !names.some((x) => toldAbout(text, x));
+}

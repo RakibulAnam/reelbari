@@ -1,3 +1,4 @@
+import { placed } from "./placed";
 import { goalOf } from "./goals";
 import { allDo, unreal, weatherIn } from "./rules";
 import { sexAge, soundOf, wordsOf, underWay } from "./sentences";
@@ -12,7 +13,7 @@ const LOW = new Set<Pose>(["crawl", "lie", "hang", "float", "swim", "climb"]), U
 const CARRIES = new Set(["pull", "lift", "carry", "catch"]), COMES = new Set(["come", "go", "fall", "run", "ride", "row", "climb", "drive", "leave", "follow", "jump", "crawl", "swim"]);
 export const VEHICLE = /\bcng\b|auto-?rickshaw|motor-?bike|\blaunch\b|metro|(?<!toy.|paper.)boat|canoe|dinghy|raft|ship|ferry|launch|cycle|bike|scoot|rickshaw|\bcar\b|\bvan\b|truck|lorry|\bbus\b|taxi|jeep|train|tram|plane|horse|cart|wagon|sledge|sled|(?<!toy.|paper.|bottle.)rocket(?!.?(?:toy|model))|helicopter|submarine|space.?(?:ship|craft)|hot.air.balloon/;
 /** our own words for the ground everybody stands on: no piece, no edge */
-export const GROUND = /^(?:the-)?(?:ground|floor|road|street|lane|path|court|field|yard|grass|sand|beach|pavement|sidewalk|footpath|water|flood-?water|earth|snow|mud|room|here|there|place|outside|inside|air|sky|side|edge-of-road|roadside|middle|cent(?:er|re))$/;
+export const GROUND = /^(?:the-)?(?:ground|floor|road|street|lane|path|court|field|yard|grass|sand|beach|pavement|sidewalk|footpath|water|flood-?water|earth|snow|mud|room|here|there|place|outside|inside|air|sky|side|edge-of-road|roadside|middle|cent(?:er|re)|(?:\S+-)?(?:tracks?|rails?|rail-?lines?|tram-?lines?|railway))$/;
 /** where things float and people swim */
 export const WET = /(?:^|-)(?:water|sea|river|lake|pond|canal|ocean|stream|waves|flood(?:-?water)?|mid-?river)$/;
 export const ANIMAL = /\b(?:cat|kitten|dog|puppy|bird|crow|parrot|pigeon|sparrow|owl|hen|chicken|rooster|duck|goose|cow|calf|goat|sheep|lamb|horse|donkey|monkey|elephant|tiger|lion|bear|fox|rabbit|mouse|rat|squirrel|frog|snake|turtle|tortoise|fish|robot|dragon|ox|oxen|bull|bullock|buffalo|camel|deer|wolf|pig|pony|mule|crocodile|dolphin|whale|shark|crab|lizard|leopard|giraffe|zebra|panda|penguin|swan|eagle|kitty|pup|hound|butterfly|bee|moth|ant|spider)$/;
@@ -44,6 +45,7 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
 
   // where nobody says where it is, it is where such a thing is done, and not an empty plain
   if (rec.places.length === 1 && rec.places[0].what === "a plain place") { const all = [...rec.beats.flatMap((b) => b.deeds.flatMap((d) => [d.do, d.to, d.with, d.how, d.end?.of])), ...Object.keys(rec.things)].filter(Boolean).join(" ").replace(/-/g, " "), row = HOMES.find(([re]) => re.test(all)) ?? HOMES[HOMES.length - 1], p = rec.places[0], id = p.id; p.id = row[1]; p.what = row[2]; p.in = row[3]; for (const b of rec.beats) if (b.place === id) b.place = p.id; N(`nobody says where it is: ${p.what}`); }
+  notes.push(...placed(rec));
   // whoever the reel knows by name and who does, says or suffers something belongs to the cast, also when a short answer leaves "cast" out
   for (const [id, name] of Object.entries(names)) if (!rec.cast.some((c) => c.id === id) && (rec.beats.some((x) => x.deeds.some((d) => d.who === id || d.to === id)) || rec.sentences.some((q) => q.says === id))) { rec.cast.push({ id, what: name }); N(`${id} is in the story: cast`); }
   // R23: somebody of the cast under a second id, their name in Latin letters ("person1", called গুল্টু, and "gultu")
@@ -76,7 +78,7 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
   // gloves on hands and shoes on feet are worn, not held (a hold on the body, for play.ts)
   for (const [id, v] of Object.entries(rec.things)) if (/glove|mitten|shoe|sandal|slipper|sneaker|boot/.test(id)) rec.things[id] = v.replace(/^on (\S+) (?:hands?|feet|foot|legs?|toes)$/, /glove|mitten/.test(id) ? "on $1 neck" : "on $1 feet");
   // (a scooter that is "gone" and is ridden later was only not told of yet)
-  for (const [id, v] of Object.entries(rec.things)) if (v === "gone" && rec.beats.some((b) => b.deeds.some((d) => cast.has(d.who) && [d.to, d.with].includes(id) && !(d.then && id in d.then)))) rec.things[id] = "in place";
+  for (const [id, v] of Object.entries(rec.things)) if (v === "gone" && !id.endsWith("-stream") && !rec.beats.some((b) => b.deeds.some((d) => (d.then?.[id] ?? "gone") !== "gone")) && rec.beats.some((b) => b.deeds.some((d) => cast.has(d.who) && [d.to, d.with].includes(id) && !(d.then && id in d.then)))) rec.things[id] = "in place";
   // the parts of a movement name whom or what it is done to: the deed knows it too
   for (const b of rec.beats) for (const d of b.deeds) { const x = d.move?.at?.split(" ")[0]; if (x && x in rec.things && !cast.has(x)) d.move!.at = x; if (!x || /^(?:own|up|down|ahead|aside)$/.test(x) || x === d.who || x === d.with || x === d.to) continue; const like = cast.has(x) || x in rec.things || rec.places.some((p) => p.has.includes(x)) ? x : [...cast, ...Object.keys(rec.things), ...rec.places.flatMap((p) => p.has)].find((y) => x.length > 2 && y.split("-").includes(x)); if (like) { d.move!.at = d.move!.at!.replace(x, like); if (like !== d.who && like !== d.with) d.to ??= like; } else if (d.to) d.move!.at = [d.to, ...d.move!.at!.split(" ").slice(1)].join(" "); else delete d.move!.at; }
   // our own words for a deed that has a name
@@ -185,6 +187,7 @@ export function repair(rec0: Rec, /** ids of things that are drawn already */ kn
   for (const b of rec.beats) b.deeds.forEach((d, i) => { if (d.do !== "bump" || d.part !== "head" || !d.to || cast.has(d.to)) return; const out = b.deeds.slice(0, i).filter((x) => x.who === d.who).pop(); if (out?.do === "crawl" && out.end?.rel !== "under") { d.end = out.end ?? { pose: "stand", rel: "beside", of: d.to }; out.end = { pose: "crawl", rel: "under", of: d.to }; N(`s${b.s} ${d.who} is under ${d.to} until the bump`); } });
   // (a small boat on rough water has no ceiling; a taxi that has come to the hospital stands before it)
   for (const p of rec.places) if (p.in && /\b(?:boat|raft|canoe|dinghy|trawler|ferry|deck)\b/.test(`${p.id.replace(/-/g, " ")} ${p.what}`) && !/\b(?:cabin|inside|engine|below|hold|room|house)\b/.test(p.what)) p.in = false;
+  /* (what nobody built has no walls, whatever the writer ticked) */ for (const p of rec.places) if (p.in && /\b(?:sea ?(?:floor|bed)|(?:ocean|sea|river|lake) (?:floor|bed|bottom)|under ?water|under the sea|desert|dunes|glacier|ice (?:field|sheet|floe)|moon|mars|planet|asteroid|volcano|meadow|jungle|forest|beach)\b/.test(`${p.id.replace(/-/g, " ")} ${p.what}`) && !/\b(?:room|house|home|hut|cabin|tent|station|ship|rocket|capsule|base|lab\w*|shop|hotel|aquarium|school|office|museum|lodge|cottage|submarine|cave|tunnel|dome|view|window|poster|painting)\b/.test(p.what)) p.in = false;
   for (const b of rec.beats) for (const d of b.deeds) if (d.end?.of && d.end.pose === "lie" && VEHICLE.test(d.who.replace(/-/g, " ")) && !GROUND.test(d.end.of) && !WET.test(d.end.of) && /^(?:go|come|run|drive|ride|other|leave)$/.test(d.do)) d.end = { pose: "stand", rel: "beside", of: d.end.of };
   // (who swims swims in the water that is there)
   for (const b of rec.beats) for (const d of b.deeds) if (d.end?.pose === "swim" && !d.end.of) { const p = rec.places.find((x) => x.id === b.place), wet = [...(p?.has ?? []), ...Object.keys(rec.things)].find((x) => WET.test(x)) ?? (WET.test(b.place) ? b.place : undefined); if (wet) d.end = { ...d.end, rel: "in", of: wet }; }

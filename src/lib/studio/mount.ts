@@ -1,4 +1,4 @@
-import { nounsIn } from "../../remotion/world/kits/words";
+import { DRIVES } from "../story/rules"; import { nounsIn } from "../../remotion/world/kits/words";
 import type { WorldBlock } from "../../remotion/world/types";
 import type { Told } from "../story/types";
 
@@ -48,6 +48,7 @@ export function mountFor(told: Told, p: { id: string; what: string; in: boolean;
   if (up && !/\bunder|below|beneath/i.test(p.what)) { const w = has.match(/\b(?:bi)?plane|aeroplane|airplane|aircraft\b/), m = /\bwings?\b/.test(has) && w ? mountOf(`wing of a ${w[0]}`) : /\bbasket\b/.test(has) && /balloon/.test(`${has} ${p.what}`) ? mountOf("balloon basket") : undefined; if (m) return m; }
   /** what carries it in the end: the hay lies on the cart, so who lies on the hay is on the cart */ const bears = (id: string | undefined, n = 0): string | undefined => (!id || CARRIES.test(id) || n > 2 ? id : (() => { const l = told.lies[id]?.find((q) => /^(?:on|in)$/.test(q.v.rel) && q.v.of && q.v.of !== id)?.v.of, e = l && bears(l, n + 1); return e && CARRIES.test(e) ? e : id; })());
   const states = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === p.id && !/^(?:gone|fly|swim|float)$/.test(s.v.pose))).map((s) => ({ v: { ...s.v, of: bears(s.v.of) } })), /* (a buffalo of the story that somebody rides is a body, not a machine under them) */ on = states.filter((s) => /^(?:on|in)$/.test(s.v.rel ?? "") && CARRIES.test(s.v.of ?? "") && !(s.v.of! in told.is)).map((s) => s.v.of!), one = on[0];
+  /* (who drives it is in its cab, and it drives) */ if (one && Object.entries(told.is).some(([w, l]) => DRIVES.test(w) && l.some(({ v }) => v.of === one && v.rel === "in"))) return undefined;
   if (!one || new Set(on).size > 1 || states.some((s) => s.v.of && s.v.of !== one && !on.includes(s.v.of) && /shore|bank|beach|road|street|ground|pier|dock/.test(s.v.of)) || on.length < states.length * 0.5) return undefined;
   const w = one.replace(/-/g, " "), m = /(?:roof|top)$/.test(w) ? mountOf(w) : mountOf(/raft|ship|trawler|ferry|launch/.test(w) ? `on the ${w}` : `bed of the ${w}`) ?? (/deck/.test(w) ? mountOf("ship's deck") : /vela/.test(w) ? mountOf("raft") : undefined); return m && (STANDS.test(p.what) ? { ...m, still: true as const } : m);
 }

@@ -38,6 +38,8 @@ export type CrowdLevel = (typeof CROWDS)[number];
 
 /** Everything that changes a place without changing what it is. */
 export type PlaceMods = {
+  /** what the sky is besides its hour and its weather: the red dust over iron sand, or a night without a moon */
+  air?: "rust" | "moonless";
   /** hour 0..24 */
   hour: number;
   weather: PlaceWeather;

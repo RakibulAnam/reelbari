@@ -547,7 +547,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     for (const k of lays) if (k.f <= g) last.set(k.thing, k);
     for (const k of last.values()) {
       const sits = /^([\w-]+)\.(head|shoulder|arm|back|neck|nose|mouth|chest|belly|lap|knee|foot)$/.exec(k.at ?? ""), host = sits ? acted.find((a) => a.who === sits[1]) : undefined;
-      if (host && sits) { if (!host.spot.startsWith("off")) { const p = partPoint(host, sits[2] === "head" ? "over" : sits[2] === "arm" ? "hand" : /^(?:shoulder|back)$/.test(sits[2]) ? "shoulder" : sits[2]); act.loose = [...act.loose.filter((l) => l.id !== k.thing), { id: k.thing, x: p.x, y: host.y + 4, lift: Math.max(0, host.y - p.y), rot: 0, rest: true, on: { who: host.who, part: sits[2] } }]; } continue; }
+      if (host && sits) { if (!host.spot.startsWith("off")) { const p = partPoint(host, sits[2] === "head" ? "over" : sits[2] === "arm" ? "hand" : /^(?:shoulder|back)$/.test(sits[2]) ? "shoulder" : sits[2]); act.loose = [...act.loose.filter((l) => l.id !== k.thing), { id: k.thing, x: p.x, y: host.y + 4, lift: Math.max(0, host.y - p.y), rot: (k as { turn?: number }).turn ?? 0, rest: true, on: { who: host.who, part: sits[2] } }]; } continue; }
       const at0 = layPoint(k, layout);
       if (at0) lain.set(k.thing, { x: at0.x, y: at0.y - at0.lift - 36 });
       if (at0 && k.fly) { const u = (g - k.f) / 30, drop = clamp((u - 2.6) / 0.7); at0.lift = mix(690 + Math.sin(u * 5.2) * 46, 0, drop * drop); at0.x += Math.sin(u * 3.1) * 130 * (1 - drop); at0.rot = Math.sin(u * 4.3) * 38 * (1 - drop); }

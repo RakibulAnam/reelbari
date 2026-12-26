@@ -29,6 +29,8 @@ export type PlaceSpec = {
   condition?: string;
   culture?: string;
   crowd?: string;
+  /** "rust": the sky of a red world; "moonless": a night without its moon */
+  air?: string;
   /** memory_flashback: the place remembered */
   base?: string;
   filter?: "memory" | "dream" | "none";
@@ -62,7 +64,7 @@ export function readPlaceSpec(raw: unknown, notes: string[] = []): PlaceSpec | u
   const spec: PlaceSpec = { id };
   if (text) spec.text = text;
   if (mods.hour !== undefined) spec.time = mods.hour;
-  for (const k of ["weather", "season", "era", "wealth", "condition", "culture", "crowd"] as const) if (mods[k] !== undefined) (spec as Record<string, unknown>)[k] = mods[k];
+  for (const k of ["weather", "season", "era", "wealth", "condition", "culture", "crowd", "air"] as const) if (mods[k] !== undefined) (spec as Record<string, unknown>)[k] = mods[k];
   if (mods.year !== undefined) spec.year = mods.year;
   const base = str(o.base, 120); if (base) spec.base = base;
   if (o.filter === "memory" || o.filter === "dream" || o.filter === "none") spec.filter = o.filter;

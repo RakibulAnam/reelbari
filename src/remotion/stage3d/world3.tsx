@@ -141,7 +141,7 @@ type Cached = { o: THREE.Object3D; used: number };
 /** a red bundle against a red dress is lost, however well it is made: what has the colour of the clothes behind it is held a shade lighter (or darker, when it is light already) */
 const paler = new Map<string, Thing>();
 function stoodOff(th: Thing | undefined, r: Recipe): Thing | undefined {
-  if ((th?.height ?? 0) > 0.42) return th; // (an armful is seen as it is, and is the same thing in the next pair of hands)
+  if (th?.creature || (th?.height ?? 0) > 0.42) return th; // (an armful is seen as it is, and is the same thing in the next pair of hands)
   const c = th?.parts?.find((q) => q.color)?.color, tops = r.garments.filter((g) => /top|outer|full/.test(g.slot)).map((g) => g.color); if (!th || !c || th.picture) return th;
   const A = new THREE.Color(c), far = (x: string) => { const B = new THREE.Color(x), s = (v: number) => Math.pow(v, 1 / 2.2) * 255; return Math.hypot(s(A.r) - s(B.r), s(A.g) - s(B.g), s(A.b) - s(B.b)); }; if (!tops.some((x) => far(x) < 62)) return th;
   const light = A.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6, key = `${th.id}|${c}|${light}`; let q = paler.get(key); if (!q) paler.set(key, (q = { ...th, id: `${th.id}~`, parts: th.parts.map((p) => (p.color ? { ...p, color: `#${new THREE.Color(p.color).lerp(new THREE.Color(light ? "#5a3a2a" : "#ffe6c4"), light ? 0.4 : 0.42).getHexString()}` } : p)) })); return q;
@@ -343,7 +343,7 @@ function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, look: Look
     const plan = planned(th, st, keyed), flat = plan ? thingOfPlan(plan) : modelOf(th) ?? th, o = e.form(`th|${th.id}|${plan ? `${plan.signature}|${JSON.stringify(plan.state)}` : flat.parts.length}`, () => thingForm(flat, look, th.id.length * 7)), w = new THREE.Group(); o.position.set(0, 0, 0); o.scale.setScalar(px / 100); w.add(o); return w;
   };
   /** how big a small thing is in a hand, and so everywhere else too: a phone is no bigger on the ground than at the ear */
-  const handy = (th: Thing, hp: ReturnType<typeof planned>) => (solidOf(th)?.px ?? /* (a cup is a cup, not a bucket, whatever height the story gave it) */ (isCup(th) ? Math.min(74, Math.max(60, (th.height ?? 0.12) * 520)) : hp ? heldScale(hp, th) * Math.max(hp.w, hp.h) : Math.min((th.height ?? 0) > 0.42 ? 400 : 250, Math.max(modelOf(th) ? 60 : 46, (th.height ?? 0.3) * 520))));
+  const handy = (th: Thing, hp: ReturnType<typeof planned>) => (solidOf(th)?.px ?? /* (a cup is a cup, not a bucket, whatever height the story gave it) */ (isCup(th) ? Math.min(70, Math.max(50, (th.height ?? 0.12) * 520)) : hp ? heldScale(hp, th) * Math.max(hp.w, hp.h) : Math.min((th.height ?? 0) > 0.42 ? 400 : 250, Math.max((th.height ?? 1) < 0.11 ? 36 : modelOf(th) ? 60 : 46, (th.height ?? 0.3) * 520))));
   /** the outline a thing is measured by */
   const flatOf = (th: Thing, plan: ReturnType<typeof planned>) => solidOf(th) ?? (plan ? thingOfPlan(plan) : modelOf(th) ?? th);
   const acting = new Set(pl.actors.map((a) => a.who)), inHand = new Set(pl.actors.map((a) => a.held).filter(Boolean));

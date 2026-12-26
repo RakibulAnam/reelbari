@@ -22,7 +22,7 @@ const cache = new Map<string, PropPlan>();
 export function planOfThing(th: Thing | undefined | null, style: string, state?: PropState, era?: string | number): PropPlan | null {
   try {
     const ref = th?.prop;
-    if (!ref || typeof ref.words !== "string" || !ref.words.trim()) return null;
+    if (/* (an animal looks the same in somebody's arms as on its feet) */ th?.creature || !ref || typeof ref.words !== "string" || !ref.words.trim()) return null;
     const base = ref.state ? readState(ref.state) : {};
     const st: PropState = { ...base, ...(state ?? {}) };
     const key = `${ref.words}|${ref.seed}|${style}|${JSON.stringify(st)}|${ref.tint ?? ""}|${ref.text ?? ""}|${era ?? ""}`;
@@ -76,7 +76,7 @@ export function pieceScale(plan: PropPlan, th: Thing): number {
 /** a prop in a hand, in the rig's own units: about its real size, never bigger than an armful */
 export function heldScale(plan: PropPlan, th?: Pick<Thing, "height">): number {
   const big = Math.max(1, plan.w, plan.h), h = th?.height ?? 0;
-  return h > 0.42 ? Math.min(1.6, Math.min(420, h * 520) / big) : Math.min(0.9, 260 / big);
+  return h > 0.42 ? Math.min(1.6, Math.min(420, h * 520) / big) : Math.min(0.9, 260 / big, /* (a cricket ball is a cricket ball beside whoever holds it: the camera goes near, it does not grow) */ h > 0 ? Math.max(38, h * 520) / big : 9);
 }
 
 /**

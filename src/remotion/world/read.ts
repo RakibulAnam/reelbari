@@ -10,7 +10,7 @@ const MEDIUM = E("air|water|vacuum|thin|smoke"), POWER = I(0, 1, 2, 3), LEVELS =
 const surface = { A: N(0, 100), L: N(0.01), dir: I(1, -1), speed: N(), curl: KEYED(0, 1), from: XY, to: XY, edges: E("drop|end"), breaks: R<NonNullable<WorldSurface["breaks"]>>({ t: T0, x: N(), r: N(0) }, {}) };
 const SURFACE = E("flat|slope|steps|waves|breaker|wall|rope|deck|dunes|bounce");
 const place = {
-  shell: E("open|room|corridor|cabin|cave|void"), ground: E("earth|grass|sand|rock|snow|ice|road|tiles|planks|metal|water|cloud|none"), horizon: R<PlaceSpec["horizon"]>({ kind: E("sky|sea|hills|mountains|city|forest|stars|wall|none"), at: N(0, 1, 0.45) }, {}),
+  shell: E("open|room|corridor|cabin|cave|void"), ground: E("earth|grass|sand|rust|rock|snow|ice|road|tiles|planks|metal|water|cloud|none"), horizon: R<PlaceSpec["horizon"]>({ kind: E("sky|sea|hills|mountains|city|forest|stars|wall|none"), at: N(0, 1, 0.45) }, {}),
   marks: (v: unknown) => L(R<PlaceSpec["marks"][number]>({ what: S, at: XY, h: N(0, 1e4, 2) }, { build: S }), 6)(v) ?? [], fill: (v: unknown) => L(R<PlaceSpec["fill"][number]>({ what: S, density: POWER, band: E("far|mid|near") }, {}), 4)(v) ?? [],
 }, placed = { country: S, era: N(), night: FLAG };
 const WORLD: Rd<WorldBlock> = R<WorldBlock>({}, {

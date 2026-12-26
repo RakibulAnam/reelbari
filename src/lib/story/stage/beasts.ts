@@ -1,11 +1,9 @@
-import { CM, frameOf } from "../../../remotion/stage/catalog"; import type { ActorKey } from "../../../remotion/stage/types"; import { fliesByName } from "../../../remotion/stage/airborne";
+import { footOf } from "../../../remotion/stage/lensframe"; import { METRE, roomAt } from "../../../remotion/stage/room"; import { CM, frameOf } from "../../../remotion/stage/catalog"; import type { ActorKey } from "../../../remotion/stage/types"; import { fliesByName } from "../../../remotion/stage/airborne";
 import { isEngine } from "../../studio/things";
 import type { Told } from "../types";
 import type { Loc, Scene } from "./scene";
 import { HOVERS, OF_SEA } from "../kinds"; import { BACK, metres, pieceAt, px, ROW, words } from "./spots";
-
-/**
- * WHAT AN ANIMAL DOES, WITH WHAT IT HAS. It has no hands: whatever the record has it do to a thing it does with its mouth, at the thing or on the ground before it, as long as the words last. */
+/** What an animal does, it does with its mouth: at the thing or on the ground before it, as long as the words last. */
 type D = Told["deeds"][number];
 const beastOf = (S: Scene, who: string) => { const x = S.t.things?.find((q) => q.id === who); return x && S.alive(who) && !isEngine(x) ? x : undefined; };
 export const winged = (S: Scene, who: string): boolean => { const x = beastOf(S, who); return !!x && fliesByName({ id: who, what: `${x.what}`.split(/,|\b(?:with|in|on|at|of)\b/)[0] }); };
@@ -52,6 +50,12 @@ export function lands(S: Scene, who: string, s: number, is: { pose: string; rel?
   const bough = m.loc.at.endsWith(".branch") ? S.L.spots[m.loc.at] : undefined; if (bough) { const a = Math.max(0, Math.min(s - 1.1, S.sec - 1.9)), e = a + 1.25, last = S.sups.filter((q) => q.who === who && q.path?.length).at(-1), l0 = last?.path?.at(-1)?.at, bx = metres(bough.x, BACK), by = Math.max(1, (BACK - bough.y) / (100 * CM)), g = (bx > (l0?.[0] ?? x0) ? 1 : -1) as 1 | -1; if (last?.path && last.t * S.sec > a - 0.4) S.sups.splice(S.sups.indexOf(last), 1); else if (!last && a > 0.05) S.sup(who, 0, { by: "feet", move: "still" }); /* (from where it is by then) */ const u0 = l0 && last ? Math.min(1, Math.max(0, (a - last.t * S.sec) / Math.max(0.1, S.sec - last.t * S.sec))) : 1, s0 = last?.path?.[0].at, ax = l0 && s0 ? s0[0] + (l0[0] - s0[0]) * u0 : x0, ay = l0 && s0 ? s0[1] + (l0[1] - s0[1]) * u0 : y0; m.face = g; S.sup(who, a, { by: "none", move: "glide", turn: { pitch: 0, yaw: 90 * g }, path: [P(a, ax, ay, -0.2), P((a + e) / 2, (ax + bx) / 2, Math.max(by, ay) + 0.3, -0.6), P(e, bx, by, -1)] }); S.sup(who, e, { by: "feet", move: "still" }); S.key(who, a, { face: g, pose: "stand", ...here(S, who, a, ax) } as ActorKey); S.key(who, e, { at: m.loc.at, by: "cut", pose: "sit" } as ActorKey); return true; }
   if (a > 0.05 && !S.sups.some((q) => q.who === who)) S.sup(who, 0, { by: "feet", move: "still" }); m.face = f; m.loc = m.loc.kind === "seat" ? m.loc : { ...m.loc, kind: "air", x };
   S.sup(who, a, { by: "none", move: "glide", turn: { pitch: 0, yaw: 90 * f }, path: [P(a, x0, y0, -0.2), P((a + e) / 2, (x0 + x) / 2, Math.max(y, y0) + 0.35, -0.6), P(e, x, y, -1), P(S.sec, x, y, -1)] }); S.key(who, a, { face: f, pose: "stand", ...here(S, who, a, x0) } as ActorKey); return true;
+}
+/** up onto the top of a thing in one jump, from right beside it, and there it stays; when it dances it hops from side to side up there */
+export function mounts(S: Scene, who: string, s: number, loc: Loc, was?: Loc): void {
+  const m = S.mem.men.get(who)!, /* (the thing stands with its foot in the row the set gives it) */ pc = pieceAt(S.L, loc.of), foot = pc ? footOf(pc) : BACK, z = (roomAt(540, foot)[2] + 30) / METRE + 0.04, at = pc ? metres(pc.x + pc.w / 2, foot) : loc.x, P = (q: number, x: number, y: number) => ({ t: S.T(Math.min(S.sec, q)), at: [x - loc.x + at, y, z] as [number, number, number] }), up = loc.up!, on = !was || was.of === loc.of && !!was.up, a = on ? s : Math.min(s, S.sec - 0.9), x0 = on ? loc.x : Math.max(loc.x - 0.75, Math.min(loc.x + 0.75, was!.x)), f = (on || Math.abs(loc.x - x0) < 0.05 ? m.face : Math.sign(loc.x - x0)) as 1 | -1, d = S.told.deeds.find((q) => q.do === "dance" && S.who(q.who).includes(who) && S.at(q.at) > a - 0.1 && S.at(q.at) < S.sec), t1 = on ? a : a + 0.5, path = on ? [P(a, loc.x, up)] : [P(a, x0, 0), P(a + 0.28, (x0 + loc.x) / 2, up + 0.3), P(t1, loc.x, up)];
+  if (d) for (let q = Math.max(t1 + 0.15, S.at(d.at)), k = 0; q < S.sec - 0.35 && k < 40; q += 0.4, k++) path.push(P(q, loc.x + (k % 2 ? 0.07 : k ? -0.07 : 0), up), P(q + 0.2, loc.x, up + 0.16)); path.push(P(S.sec, loc.x, up));
+  if (a > 0.05 && !S.sups.some((q) => q.who === who)) S.sup(who, 0, { by: "feet", move: "still" }); m.face = f; S.sup(who, a, { by: "none", move: "glide", turn: { pitch: 0, yaw: 90 * f }, path }); S.key(who, a, { at: loc.at, by: "cut", face: f, pose: "stand" } as ActorKey);
 }
 /** a bird in the air: from where it sat, up and across, in one line that goes on over the sentences; and out of the picture when it is gone */
 export function flies(S: Scene, who: string, s: number, was: Loc | undefined, out: boolean): boolean {

@@ -26,7 +26,7 @@ const TIMED = ["actions", "setKeys", "fx", "vfx", "wears", "lights", "lays", "st
 type O = Record<string, unknown>;
 const bent = (v: unknown, f: (t: number) => number): unknown => {
   if (Array.isArray(v)) return v.map((x) => bent(x, f)); if (!v || typeof v !== "object") return v;
-  const o = v as O, out: O = { ...o }, t = typeof o.t === "number" ? o.t : undefined; if (t !== undefined) { out.t = r5(f(t)); if (typeof o.d === "number") out.d = r5(Math.max(0, f(Math.min(1, t + o.d)) - f(t))); if (typeof o.warns === "number") out.warns = r5(Math.max(0, f(t) - f(Math.max(0, t - o.warns)))); }
+  const o = v as O, out: O = { ...o }, t = typeof o.t === "number" ? o.t : undefined; if (t !== undefined) { out.t = r5(f(t)); if (typeof o.d === "number") out.d = r5(Math.max(0, f(Math.min(1, t + o.d)) - f(t)) + /* (what goes on past the end goes on past it: nobody is set down there) */ Math.max(0, t + o.d - 1)); if (typeof o.warns === "number") out.warns = r5(Math.max(0, f(t) - f(Math.max(0, t - o.warns)))); }
   for (const k of ["keys", "path", "level", "does"]) if (Array.isArray(o[k]) && (o[k] as unknown[]).some((x) => x && typeof x === "object" && typeof (x as O).t === "number")) out[k] = bent(o[k], f);
   return out;
 };

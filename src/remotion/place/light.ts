@@ -109,6 +109,8 @@ export function placeLight(plan: Pick<PlacePlan, "mods">, hour?: number, weather
   // a rain or storm cloud lid hides a sunrise or a sunset: the sky goes slate, not muddy orange
   if (wx.grey > 0.35 && day.k > 0.05 && day.dark < 0.8) { const g = (wx.grey - 0.35) * 1.6; top = mix(top, "#4a5468", g * 0.7); low = mix(low, "#7a8498", g); }
   if (wx.warm) { top = mix(top, "#cfe4f0", wx.warm * 0.6); low = mix(low, "#fff0c0", wx.warm); }
+  if (plan.mods.air === "rust") { const d = 1 - day.dark * 0.7; top = mix(top, "#b9744a", 0.85 * d); low = mix(low, "#eebd8c", 0.85 * d); }
+  if (plan.mods.air === "moonless") { const d = 0.6 * day.dark; top = mix(top, "#04060f", d); low = mix(low, "#0a1026", d); }
   if (wx.dust) { top = mix(top, "#c9a878", wx.dust * 0.7); low = mix(low, "#e0c090", wx.dust); }
   if (wx.fog) { top = mix(top, mix("#d8dde2", day.low, 0.3), wx.fog * 0.55); low = mix(low, mix("#e6eaee", day.low, 0.25), wx.fog * 0.8); }
   if (wx.snow) { top = mix(top, "#c8d0dc", 0.4); low = mix(low, "#eef1f5", 0.5); }

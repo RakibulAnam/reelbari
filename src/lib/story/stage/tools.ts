@@ -14,7 +14,7 @@ export const holderOf = (S: Scene, id: string | undefined, s: number): string | 
 /** what somebody has in their hands then */
 export const inHand = (S: Scene, who: string, s: number): string | undefined => S.told.holds.find((q) => /^hands?$/.test(q.v.at) && S.who(q.v.who).includes(who) && S.at(q.a) <= s + 0.02 && S.at(q.b) > s + 0.02)?.v.thing;
 /** until when this body has nothing new to do, or the end of the scene */
-export const freeTill = (S: Scene, who: string, s: number): number => Math.min(S.sec, ...S.told.deeds.filter((d) => S.who(d.who).includes(who) || S.who(d.to ?? "").includes(who)).map((d) => S.at(d.at) - 0.35).filter((x) => x > s + 0.2));
+export const freeTill = (S: Scene, who: string, s: number): number => Math.min(S.sec, ...S.told.deeds.filter((d) => S.who(d.who).includes(who) && /* (something is ready: no hand moves for it) */ !(d.made && d.do === "other" && d.then) || S.who(d.to ?? "").includes(who)).map((d) => S.at(d.at) - 0.35).filter((x) => x > s + 0.2));
 /** whether hands are at work then */
 export const busy = (S: Scene, who: string, a: number, b: number): boolean => S.steps.some((x) => x.who === who && x.do !== "look" && x.t * S.sec < b && (x.t + x.d) * S.sec > a) || S.acts.some((x) => (x.who === who || x.to === who) && x.t * S.sec > a - 0.5 && x.t * S.sec < b + 0.3);
 /** a hand (or both) gets to its place just before the word and works there until `till`: a step of its own would only be there after a third of its time */

@@ -106,12 +106,12 @@ function read(what: string, seed: number): Attrs & { noun: string | null } {
     if (legs && has(/\blegg?|পায়ের|পাওয়ালা/i) && a.form !== "beast" && a.form !== "man") { a.by = "legs"; a.wheels = 0; a.on = "ground"; }
   }
   if (legs && has(/\blegs?\b|legged|walking|পায়ের|পাওয়ালা/i)) a.legs = legs; if (wheels && has(/wheel|চাকা/i)) a.wheels = wheels; if (wings) a.wings = wings; if (arms) a.arms = arms; if (rotors && has(/rotor|propeller|প্রপেলার|পাখা/i)) a.rotors = rotors;
-  for (const [r, g] of [[/drill|ড্রিল|খনন/i, "drill"], [/crane|hook|হুক/i, "hook"], [/bucket|shovel|dig/i, "bucket"], [/ladder|মই/i, "ladder"], [/track|caterpillar/i, "tracks"], [/cannon|gun|কামান/i, "gun"], [/lamp|light|beacon|বাতি/i, "beacon"], [/chimney|steam|smoke|ধোঁয়া|বাষ্প/i, "chimney"], [/antenna|radar|dish|অ্যান্টেনা/i, "dish"], [/gear|cog|গিয়ার/i, "gears"], [/hood|canopy|ছাউনি|ছই/i, "hood"], [/\bsail|পাল\b/i, "sail"], [/magnet|চুম্বক/i, "hook"], [/basket|ঝুড়ি/i, "bed"]] as const) if (r.test(t) && !a.gear.includes(g)) a.gear.push(g);
+  for (const [r, g] of [[/drill|ড্রিল|খনন/i, "drill"], [/crane|hook|হুক/i, "hook"], [/bucket|shovel|dig/i, "bucket"], [/ladder|মই/i, "ladder"], [/track|caterpillar/i, "tracks"], [/cannon|gun|কামান/i, "gun"], [/lamp|light|beacon|বাতি/i, "beacon"], [/chimney|steam|smoke|ধোঁয়া|বাষ্প/i, "chimney"], [/antenna|radar|dish|অ্যান্টেনা/i, "dish"], [/gear|cog|গিয়ার/i, "gears"], [/hood|canopy|ছাউনি|ছই/i, "hood"], [/\bsail|পাল\b/i, "sail"], [/\bpaddle/i, "paddle"], [/magnet|চুম্বক/i, "hook"], [/basket|ঝুড়ি/i, "bed"]] as const) if (r.test(t) && !a.gear.includes(g)) a.gear.push(g);
   if (a.gear.includes("tracks") && !row) { a.by = "wheels"; a.top = 3; a.size = [3, 2.1, 1.9]; a.gear = a.gear.filter((g) => !/^(?:dial|gears|lamp)$/.test(g)); }
   const col = COLOURS.find(([r]) => r.test(t)); if (col) a.c = col[1];
   const k = has(/\b(?:giant|huge|enormous|gigantic|massive)\b|বিশাল|দৈত্যাকার|প্রকাণ্ড/i) ? 2 : has(/\bbig\b|\blarge\b|বড়/i) ? 1.25 : has(/\b(?:tiny|toy|model|miniature)\b|খেলনা|ক্ষুদে/i) ? 0.22 : has(/\b(?:small|little|mini)\b|ছোট/i) ? 0.8 : 1; a.size = a.size.map((v) => v * k) as Attrs["size"]; if (k < 0.5) a.seats = 0; /* ("a boat for 3": nobody sits beside it) */ const many = /\bfor (\d)\b/.exec(what); if (many && a.seats && a.seats < +many[1]) a.seats = +many[1];
   // a robot is something to sit in only when it is big
   if (a.form === "man" && k >= 2) { a.seats = 1; a.size = [2.2, 5.2, 3]; }
-  if (/\bopen\b|খোলা/i.test(t)) a.roof = false;
+  if (/\bopen\b|খোলা/i.test(t)) { a.roof = false; a.gear = a.gear.filter((g) => g !== "hood"); }
   return { ...a, noun: hit?.name ?? null };
 }

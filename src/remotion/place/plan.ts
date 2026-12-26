@@ -95,6 +95,7 @@ export function readMods(raw: unknown, notes: string[] = []): Partial<PlaceMods>
   const wl = pickIn(WEALTHS, o.wealth); if (wl) out.wealth = wl;
   const cu = pickIn(CULTURES, o.culture === "in-wb" ? "in_wb" : o.culture); if (cu) out.culture = cu;
   const cr = pickIn(CROWDS, o.crowd); if (cr) out.crowd = cr;
+  if (o.air === "rust" || o.air === "moonless") out.air = o.air;
   if (typeof o.era === "string" && /^[a-z0-9_]{2,40}$/.test(o.era.trim().toLowerCase())) out.era = o.era.trim().toLowerCase();
   const y = typeof o.year === "number" ? o.year : typeof o.year === "string" ? Number(o.year) : NaN;
   if (Number.isFinite(y) && y > -5000 && y < 10000) out.year = Math.round(y);
@@ -312,9 +313,10 @@ export function placeFor(what: unknown, opts: PlaceOpts = {}): PlacePlan {
   const have = (id: string) => all.some((u) => u.part === id);
   const extras = modExtras(recipe, mods, have, night);
   for (const name of LAYERS) {
-    const items = (all as (PartUse & { _l?: LayerName })[]).filter((u) => u._l === name).map(({ _l, ...u }) => { void _l; return u; });
+    const items = (all as (PartUse & { _l?: LayerName })[]).filter((u) => u._l === name).filter((u) => mods.air !== "moonless" || u.part !== "moon").map(({ _l, ...u }) => { void _l; return u; });
     items.push(...runSlots(name, extras[name] ?? [], seed, mods, night, notes, "x.", growOf(name)));
     // back to front: in the mid and near layers what stands further back (higher up) is drawn first
+    /* (a cloud passes under the moon, not before it: at night it is what one looks for) */ const disc = name === "sky" ? items.find((u) => u.part === "moon") : undefined; if (disc) for (const u of items) if (/^cloud_/.test(String(u.part)) && Math.abs(u.x - disc.x) < 260 && Math.abs(u.y - disc.y) < 190) u.y = disc.y + 230;
     const ordered = name === "mid" || name === "near" ? items.map((u, i) => ({ u, i })).sort((a, b) => (partOf(a.u.part)?.strip ? -1 : 0) - (partOf(b.u.part)?.strip ? -1 : 0) || a.u.y - b.u.y || a.i - b.i).map((q) => q.u) : items;
     if (ordered.length) layersOut.push({ name, depth: recipe.depth?.[name] ?? DEPTH[name], items: ordered });
   }

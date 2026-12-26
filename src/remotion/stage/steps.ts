@@ -207,7 +207,9 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
         if (q.do === "shake") return { x: base.x + Math.sin(v * n0 * Math.PI * 4 + (other ? 1 : 0)) * 20 * big, y: base.y + Math.cos(v * n0 * Math.PI * 4) * 26 * big };
         if (q.do === "wave") return { x: base.x + Math.sin(v * n0 * Math.PI * 2) * 84 * big, y: base.y - Math.abs(Math.cos(v * n0 * Math.PI * 2)) * 22 };
         if (q.do === "join") { const z = Math.abs(Math.cos(v * n0 * Math.PI)); return { x: base.x + f * (56 + (other ? 1 : -1) * (3 + 26 * z * big)), y: base.y - 56 + (other ? -1 : 1) * 50 * z * big }; } // (seen from the side the hands part up and down, never behind the own back)
-        if (q.do === "tilt" && q.target?.startsWith("self")) return { x: base.x + f * 130, y: base.y - 40 };
+        if (q.do === "tilt" && q.target?.startsWith("self")) return { x: base.x + f * 130 * a!.scale, y: base.y - 40 * a!.scale };
+        // what is poured into something is poured from over it, from this side of it
+        if (q.do === "tilt" && q.with && q.with === a!.held && !foot) return { x: (base.x - a!.x) * f > 70 ? a!.x + f * Math.max(70, (base.x - a!.x) * f - 55) : base.x, y: Math.max(base.y - 185, sh.y + 24 * a!.scale) };
         if (q.do === "strum") { const z = Math.sin(v * n0 * Math.PI * 2); return { x: base.x + f * 14 * z, y: base.y + 48 * z * big }; }
         if (q.do === "lift" || q.do === "lower") { const e = smooth(clamp((v - 0.2) / 0.6)) * (q.do === "lift" ? 1 : -1); return { x: base.x, y: base.y - 210 * e * big }; }
         if (q.do === "wipe") return { x: base.x + Math.sin(v * Math.PI * 6) * 46 * clamp(q.amount ?? 1, 0.2, 2) * Math.sin(Math.PI * clamp(v * 1.2)), y: base.y };
@@ -234,7 +236,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
       const lens = lensOf(a), reachLen = foot ? (DIM.thigh + DIM.shin) * lens.legK : lens.l1 + lens.l2;
       const target = { x: mix(aim.x, goal.x, 0.5), y: mix(aim.y, goal.y, 0.5) }, kk = w * (chained ? 1 : smooth(u / Math.max(0.01, share)));
       // (amount 0: the arm alone, for a finger that points at something across the stage)
-      if (!foot && pose.lean > -45 && !((s.do === "reach" || s.do === "hold") && s.amount === 0)) {
+      if (!foot && pose.lean > -45 && !(own && s.do === "tilt") && !((s.do === "reach" || s.do === "hold") && s.amount === 0)) {
         const gapNow = (p: Pose) => { const j = lens.solve(p), t = toLocal(bodyOf({ ...a!, pose: p }), target), sh = other ? j.shF : j.shN; return Math.hypot(t.x - sh.x, t.y - sh.y) - reachLen * 0.985; };
         const tl = toLocal(bodyOf(a), target);
         if (pose.hip > 60 && !kneeling && gapNow(pose) > 0 && tl.y > -230) {
@@ -259,10 +261,10 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
       pose = foot ? { ...pose, legN: arm } : other ? { ...pose, armF: arm } : { ...pose, armN: arm };
       // eyes follow the hand
       if (!foot && !other) { const hd = partPoint(a, "eyes"), ang = clamp(Math.atan2(goal.y - hd.y, Math.max(60, Math.abs(goal.x - hd.x))) * R2D, -26, 34); if (!s.target?.startsWith("self")) { pose = { ...pose, head: pose.head + ang * 0.35 * kk }; a = { ...a, look: [mix(a.look[0], 0.8, kk), mix(a.look[1], clamp(ang / 30, -1, 1), kk)] }; } }
-      a = { ...a, pose, ...(tool ? { heldRot: (tool.rot + (s.do === "strike" ? (goal.y + tool.y < find(a, s.target).y - 30 ? -46 : 0) : s.do === "tap" ? Math.sin(g * 0.6) * 6 : 0)) * kk } : s.do === "turn" ? { heldRot: Math.sin(u * Math.PI * 2) * 38 * w } : s.do === "tilt" && !other ? { heldRot: 105 * (s.amount ?? 1) * smooth(u / 0.3) * w + Math.sin(g / 3) * 3 } : s.do === "shake" && !other ? { heldRot: Math.sin(g * 1.1) * 14 * w } : s.do === "strike" && !other && !foot ? { heldRot: (goal.y < find(a, s.target).y - 30 ? -34 : 42) * w } : {}) };
+      a = { ...a, pose, ...(tool ? { heldRot: (tool.rot + /* (these are drawn with their working end down) */ (/(?:^|-)(?:broom|mop|rake|hoe|shovel|spade)$/.test(a.held!) ? 180 : 0) + (s.do === "strike" ? (goal.y + tool.y < find(a, s.target).y - 30 ? -46 : 0) : s.do === "tap" ? Math.sin(g * 0.6) * 6 : 0)) * kk } : s.do === "turn" ? { heldRot: Math.sin(u * Math.PI * 2) * 38 * w } : s.do === "tilt" && !other ? { heldRot: (/* (what hangs from a handle on top is tipped, not turned over) */ /(?:^|-)(?:kettle|teapot|bucket|pail|basket|watering-can)$/.test(a.held ?? "") && !own ? 50 : 105) * (s.amount ?? 1) * smooth(u / 0.3) * w + Math.sin(g / 3) * 3 } : s.do === "shake" && !other ? { heldRot: Math.sin(g * 1.1) * 14 * w } : s.do === "strike" && !other && !foot ? { heldRot: (goal.y < find(a, s.target).y - 30 ? -34 : 42) * w } : {}) };
       const end = rest(a);
       // (where the hand is on its stroke, seen from the still point: a drawn body has its own cheek and its own belly, and adds the stroke to them)
-      const still = find(a, s.target), ks = s.do === "reach" || s.do === "grip" ? 0 : smooth(clamp(u / (chained ? 0.07 : share))), onBody = s.target?.startsWith("self.") || !!them, tx0 = onBody ? tool?.x ?? 0 : 0, ty0 = onBody ? tool?.y ?? 0 : 0, inPlay = onBody ? { x: 0, y: 0 } : { x: tool?.x ?? 0, y: tool?.y ?? 0 }, stroke = { x: (goal.x + tx0 + inPlay.x - still.x) * ks - tx0, y: (goal.y + ty0 + inPlay.y - still.y) * ks - ty0 };
+      const still = find(a, s.target), ks = s.do === "reach" || s.do === "grip" ? 0 : smooth(clamp(u / (chained ? 0.07 : share))), onBody = s.target?.startsWith("self.") || !!them, tx0 = onBody ? tool?.x ?? 0 : 0, ty0 = onBody ? tool?.y ?? 0 : 0, inPlay = onBody ? { x: 0, y: 0 } : { x: tool?.x ?? 0, y: tool?.y ?? 0 }, stroke = s.do === "tilt" && !onBody ? /* (it is there already: `end`) */ { x: 0, y: 0 } : { x: (goal.x + tx0 + inPlay.x - still.x) * ks - tx0, y: (goal.y + ty0 + inPlay.y - still.y) * ks - ty0 };
       if (other && touch[who]) touch[who].off2 = stroke; if (!touch[who] || limb === "grasper") touch[who] = { off: stroke, at: end, gap: Math.hypot(end.x - goal.x, end.y - goal.y), kind: s.do, target: s.target, part: (s.part ?? "grasper"), k };
     }
     now.set(who, a);

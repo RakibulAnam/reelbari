@@ -10,6 +10,7 @@ import { LAMPS, burn, lampNamed, type Lamp } from "./lamp";
  * long shadows, the dark round it all) goes by the same lamp. All numbers are px of the 1080 x 1920 picture.
  */
 export type Shine = LightNow & {
+  /** a night without its moon: no disc, a dark sky */ moonless?: true;
   lamp: Lamp;
   /** the light that matters now: the lamp, or what goes past with a light of its own */ lx: number; ly: number; /** the lamp itself, where it hangs */ hx: number; hy: number; /** something goes past with its lights on, 0..1 */ pass: number;
   /** the middle of the light behind the people: between the lamp and whoever matters now, the speaker most */ gx: number; gy: number; gr: number;
@@ -49,7 +50,7 @@ export function light(sf: ShotFrame, dur: number, fps: number, own: unknown): Sh
   const box = seen.length ? { x0: Math.min(...seen.map((f) => f.x - f.r * 2.6)), y0: Math.min(...seen.map((f) => f.y - f.r * 2.4)), x1: Math.max(...seen.map((f) => f.x + f.r * 2.6)), y1: Math.max(...seen.map((f) => f.y + f.r * 9)) } : { x0: 300, y0: 480, x1: 780, y1: 1200 };
   const mx = n ? sx / n : W / 2, my = n ? sy / n : 760, gx = mix(clamp(pass ? h.x * W : lx, -100, W + 100), mx, 0.5), gy = mix(clamp(pass ? h.y * H : ly, 0, 1300), my, 0.55), gr = Math.max(560, h.r * H * 1.12, Math.hypot(box.x1 - box.x0, box.y1 - box.y0) * 0.5);
   const doing = new Set(plan.moves.filter((m) => pl.shotT >= m.t && pl.shotT < m.t + m.d).map((m) => m.kind as string));
-  const out: Shine = { ...l, ...(pass ? { r: h.r, k: Math.max(h.k, 0.9) } : {}), x, y, lamp, lx, ly, hx: x * W + (h.x - l.x) * W, hy: y * H + (h.y - l.y) * H, pass: pass ? Math.sin(Math.PI * clamp((pl.shotT - pass.t) / pass.d)) : 0, gx, gy, gr, mask: plan.mask ?? "none", inside, sec, at, ...frameOf(sf), box, speaker: pl.talking ? sp : undefined, doing, seed, key: `ls${(count = (count + 1) % 100000)}`, stand: pl.actors.map((a) => ({ who: a.who, x: a.x, y: a.y, face: a.face, tall: a.at ? Math.max(60, -a.at.box.t) : 600 })), shades: (plan.shades ?? []).filter((q) => pl.shotT >= q.t && pl.shotT < q.t + q.d).map((q) => ({ ...q, u: clamp((pl.shotT - q.t) / Math.max(0.01, q.d)) })) };
+  const out: Shine = { ...l, ...(pass ? { r: h.r, k: Math.max(h.k, 0.9) } : {}), x, y, lamp, lx, ly, hx: x * W + (h.x - l.x) * W, hy: y * H + (h.y - l.y) * H, pass: pass ? Math.sin(Math.PI * clamp((pl.shotT - pass.t) / pass.d)) : 0, gx, gy, gr, mask: plan.mask ?? "none", inside, ...(sf.p2.place?.mods.air === "moonless" && !inside ? { moonless: true } : {}), sec, at, ...frameOf(sf), box, speaker: pl.talking ? sp : undefined, doing, seed, key: `ls${(count = (count + 1) % 100000)}`, stand: pl.actors.map((a) => ({ who: a.who, x: a.x, y: a.y, face: a.face, tall: a.at ? Math.max(60, -a.at.box.t) : 600 })), shades: (plan.shades ?? []).filter((q) => pl.shotT >= q.t && pl.shotT < q.t + q.d).map((q) => ({ ...q, u: clamp((pl.shotT - q.t) / Math.max(0.01, q.d)) })) };
 last.unshift({ g: pl.g, s: out }); if (last.length > 24) last.pop(); if (own && typeof own === "object") byPlan.set(own, out); take(out); return out;
 }
 /** where the ground begins in this picture, and the way back from the picture to the coordinates of a page (lens2d.tsx cardSet and shellSet put it there) */

@@ -1,6 +1,6 @@
 import type { Shot } from "../../../remotion/stage/types";
 import type { Force, WorldBlock } from "../../../remotion/world/types";
-import { depthIn, INTO_WATER } from "../rules";
+import { depthIn, fords, INTO_WATER } from "../rules";
 import type { Rec, Told } from "../types";
 import { pieceId } from "../../studio/brief";
 import { before } from "../play";
@@ -33,13 +33,14 @@ export type Terrain = {
   /** nothing holds them down here: they hang and drift */
   adrift?: "open" | "cabin" | "deep";
 };
-/** a vehicle in the words the machine builder reads (remotion/world/kits). An open boat is asked for as a craft: its "boat" has a roof that hides who sits in it */
+/** a vehicle in the words the machine builder reads (remotion/world/kits). A boat is asked for as an open one: under its roof nobody sees who sits in it */
 /** a place on it for everybody who is on it in this story, the same machine all through */
 const seatsFor = (S: Scene, car: string): string => { const n = S.o.rec.cast.reduce((k, c) => k + (S.told.is[c.id]?.some((q) => q.v.of === car && /^(?:on|in|undefined)$/.test(`${q.v.rel}`)) ? S.who(c.id).length : 0), 0); return n > 1 ? ` for ${Math.min(4, n)}` : ""; };
 const DYE = /\b(?:red|blue|green|yellow|white|black|orange|pink|purple|brown|gr[ea]y)\b/i;
 /** a blue bus is blue: the colour the story gives it stands before its name */ const dyed = (name: string, said: string | undefined) => { const c = DYE.exec((said ?? "").split(",")[0])?.[0].toLowerCase(); return c ? `${c} ${name.replace(DYE, "").trim()}` : name; };
-export const machineWords = (id: string): string => (/boat|canoe|raft|dinghy/.test(id) ? "orange floating water craft" : /scoot|moped/.test(id) ? "red scooter" : /tuk-?tuk/.test(id) ? "cng" : /motor/.test(id) ? "motorbike" : /cycle|bike/.test(id) ? "bicycle" : id.replace(/-/g, " "));
-export const isBoat = (id: string) => /boat|canoe|raft|dinghy|ship|ferry/.test(id);
+/** a boat is what drives it: an engine, a sail, or, when nobody says so, the hands of whoever is in it */ const boatWords = (said: string): string => (/\bjet ?ski/.test(said) ? "jet ski" : /\b(?:motor|speed|engine|power|life|rescue|patrol|racing)[a-z]*\b/.test(said) ? "speedboat" : /\b(?:sail\w*|yacht|catamaran)\b/.test(said) ? "sailboat" : /\braft\b/.test(said) ? "raft" : "open wooden boat with a paddle");
+export const machineWords = (id: string, what = ""): string => (/boat|canoe|raft|dinghy|kayak|yacht/.test(id) ? boatWords(`${id} ${what}`.replace(/-/g, " ").toLowerCase()) : /scoot|moped/.test(id) ? "red scooter" : /tuk-?tuk/.test(id) ? "cng" : /motor/.test(id) ? "motorbike" : /cycle|bike/.test(id) ? "bicycle" : /school-?bus/.test(id) ? "yellow school bus" : /(?:^|-)(?:truck|lorry)$/.test(id) && !/fire/.test(id) ? "blue truck" : id.replace(/-/g, " "));
+export const isBoat = (id: string) => /boat|canoe|raft|dinghy|kayak|yacht|ship|ferry/.test(id);
 /** floor heights: a story on roofs only needs the gap to be seen, a flooded one needs air between the water and the eaves */
 const ROOF = 2.3, EAVE = 1.7;
 
@@ -55,15 +56,15 @@ const sceneAt = (told: Told, n: number): string | undefined => Object.values(tol
 /** what drives or sails, a tuk-tuk too */
 const RIDE = new RegExp(`${VEHICLE.source}|tuk ?tuk`);
 export function terrainOf(told: Told, p: { id: string; what: string; in: boolean; has: readonly string[] }, said = ""): Terrain {
-  const place = p.id, has = p.has, /* (a cart that somebody of the story pulls is seen whole, from the side, with who pulls it) */ drawn = told.deeds.some((d) => d.do === "pull" && d.to && /(?:^|-)(?:cart|wagon|carriage|van)$/.test(d.to)), mount = drawn ? undefined : mountFor(told, p), /* (over the rail of a deck there is a drop: that is drawn as an edge) */ over = mount?.part === "deck" && Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && v.pose === "hang" && HIGH.test(v.of ?? ""))); if (mount && !over) return { mount: mount.over === "water" && [...has, p.what].some((h) => isOther(h, mount)) ? { ...mount, what: `${mount.what} +ship` } : mount, vehicles: [] };
+  const place = p.id, has = p.has, /* (a cart that somebody of the story pulls is seen whole, from the side, with who pulls it) */ drawn = told.deeds.some((d) => d.do === "pull" && d.to && /(?:^|-)(?:cart|wagon|carriage|van)$/.test(d.to)), mount = drawn ? undefined : mountFor(told, p), /* (over the rail of a deck there is a drop: that is drawn as an edge) */ over = mount?.part === "deck" && Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && v.pose === "hang" && HIGH.test(v.of ?? ""))); if (mount && !over) return { mount: mount.over === "water" && [...has, p.what].some((h) => isOther(h, mount)) ? { ...mount, what: `${mount.what} +ship` } : mount, /* (what drives, lands or is ridden on a deck is there; never what the deck belongs to) */ vehicles: mount.part !== "deck" ? [] : [...new Set([...Object.values(told.is).flatMap((l) => l.filter(({ v }) => v.place === place && !!v.of && /^(?:in|on)$/.test(`${v.rel}`)).map(({ v }) => v.of!)), ...told.deeds.filter((d) => sceneAt(told, d.at.s) === place).map((d) => d.who)])].filter((id) => /(?:^|-)(?:tram|bus|car|van|truck|lorry|taxi|jeep|scooter|bi?cycle|bike|motor-?bike|rickshaw|cng|cart)$/.test(id)) };
   const edge = Object.values(told.is).some((l) => l.some(({ v }) => v.place === p.id && v.pose === "stand" && /^(?:at|beside)$/.test(v.rel ?? "") && WATERY.test(words(v.of ?? "")))), free = !p.in && !edge && deepDown(`${p.id}, ${p.what}`) ? "deep" as const : adrift(`${p.id}, ${p.what}`, p.in); if (free) return { adrift: free, vehicles: [] };
   const used = new Set<string>(), sea0 = told.world.some((w) => w.v.what === "flood" && w.v.place === place), ofs = Object.values(told.is).flatMap((l) => l.filter((s) => s.v.place === place && s.v.of).map((s) => s.v)), near = new Set([...ofs.map((v) => v.of!), ...told.deeds.map((d) => d.to ?? ""), ...told.deeds.map((d) => d.with ?? "")]);
   for (const d of told.deeds) if (!(d.who in told.is) && !has.includes(d.who) && RIDE.test(d.who.replace(/-/g, " ")) && !ofs.some((v) => v.of === d.who) && (sceneAt(told, d.at.s) ?? place) === place) used.add(d.who);
   for (const d of told.deeds) near.add(d.who); for (const id of [...has, ...ofs.map((v) => v.of!)]) if (RIDE.test(id.replace(/-/g, " ")) && near.has(id) && /* (its load is a piece, and the cart with it) */ !(isCart(id) && has.some((h) => onCart(told, has, h)))) used.add(id);
-  /* (a launch field, a bus stop is a place) */ for (const id of used) if (/-(?:field|pad|site|stop|stand|station|yard|park|track|road|lane)$/.test(id)) used.delete(id);
+  /* (a launch field, a bus stop is a place) */ for (const id of used) if (/-(?:field|pad|site|stop|stand|station|yard|park|track|road|lane)$/.test(id) || /* (what sails or drives outside is in no room, unless somebody is in it there) */ p.in && !has.includes(id) && !ofs.some((v) => v.of === id)) used.delete(id);
   const vehicles = [...used], sea = (sea0 || WATERY.test(place) || /* ("a small boat on rough water") */ !p.in && WATERY.test(p.what) || has.some((h) => WATERY.test(h))) && vehicles.some(isBoat), /* (animals alone up there make no gap between two roofs: they sit on the piece) */ people = Object.entries(told.is).some(([w, l]) => !isAnimal(w.replace(/\d$/, "")) && l.some(({ v }) => v.place === place && !!v.of && HIGH.test(v.of))), highs = [...new Set([...(HIGH.test(place) ? [place] : []), ...ofs.filter((v) => people && HIGH.test(v.of!) && !lowHere(told, place, v.of!) && (v.rel === "on" || v.pose === "hang" || v.pose === "fly")).map((v) => v.of!)])], hangs = ofs.some((v) => v.pose === "hang" && HIGH.test(v.of!)), leaps = ofs.some((v) => v.pose === "fly") && told.deeds.some((d) => d.do === "jump"), far = highs.find((id) => /next|other|second|far|opposite/.test(id));
   const high = !highs.length || (!far && HIGH.test(place) && !hangs && !leaps && !sea) ? undefined : far || leaps && !sea ? { h: ROOF, ids: highs, ...(far ? { far } : {}), left: [-9, -0.42] as [number, number], right: [0.36, 9] as [number, number] } : { h: sea ? EAVE : ROOF, ids: highs, right: [0.42, 9] as [number, number] };
-  const wade = !sea && !high && (told.deeds.some((d) => d.do === "jump" && OF_SEA.test(words(d.who)) && /\b(?:sea|ocean|lake|river|shore|beach|coast|quay|harbou?r)/.test(`${words(place)} ${p.what} ${p.has.join(" ")}`)) || Object.entries(told.is).some(([w, l]) => l.some(({ v }) => v.place === place && (inWater(v) || /* (it leaps out of the water: there is water) */ v.pose === "fly" && OF_SEA.test(words(w))))));
+  const wade = !sea && !high && (/* (an animal goes through it with somebody on its back) */ WATERY.test(`${words(place)} ${p.what}`) && told.deeds.some((d) => fords(d.how) && Object.values(told.is).some((l) => l.some(({ v }) => v.rel === "on" && v.of === d.who && v.place === place))) || told.deeds.some((d) => d.do === "jump" && OF_SEA.test(words(d.who)) && /\b(?:sea|ocean|lake|river|shore|beach|coast|quay|harbou?r)/.test(`${words(place)} ${p.what} ${p.has.join(" ")}`)) || Object.entries(told.is).some(([w, l]) => l.some(({ v }) => v.place === place && (inWater(v) || /* (it leaps out of the water: there is water) */ v.pose === "fly" && OF_SEA.test(words(w))))));
   if (wade && !sea0 && WATERY.test(`${words(place)} ${p.what}`) && Object.values(told.is).every((l) => l.every(({ v }) => v.place !== place || v.pose === "gone" || v.pose === "fly" || /^(?:swim|float)$/.test(v.pose)))) return { sea: true, vehicles };
   // (with somebody on the bank the water lies behind them; else it is where they all stand)
   const deep = sea || high ? undefined : depthIn(`${p.what}. ${said}`) ?? (/\b(?:flooded|water-?logged|submerged)\b/.test(p.what) ? "knee" : /* (they stand, splash, play in the river itself) */ INTO_WATER.test(said) && /^(?:river|pond|lake|canal|stream|sea|water)$/.test(words(place)) && Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && v.pose === "stand" && (!v.of || v.of === place))) ? "waist" : undefined), ashore = Object.values(told.is).some((l) => l.some(({ v }) => v.place === place && /\b(?:banks?|shore|beach|boat|bridge|jetty|pier|roof)\b/.test(words(v.of ?? "")) && v.pose !== "gone"));
@@ -73,7 +74,6 @@ export function terrainOf(told: Told, p: { id: string; what: string; in: boolean
 /** knee, waist and chest deep, metres */
 const DEEP: [number, number][] = [[0.1, 0.035], [0.5, 0.15], [1, 0.42], [2, 0.5], [3, 0.95]];
 export const deepOf = (level: number) => DEEP.find(([l]) => level <= l)?.[1] ?? 0.95;
-
 /** the solid ground of a place that has more than a floor. "ground" is not drawn: it carries whoever crosses the gap */
 export function groundOf(tr: Terrain): Pick<WorldBlock, "surfaces" | "place" | "medium"> {
   const surfaces: NonNullable<WorldBlock["surfaces"]> = [], flat = (id: string, from: number, to: number, h: number) => surfaces.push({ id, kind: "flat", mat: "tiles", grip: 0.8, from: [from, h], to: [to, h], edges: "drop" });
@@ -98,7 +98,6 @@ const SLIDE = /slide|mud|rocks?\b|avalanche|boulder|collaps|hill|earth/, SPREADS
 /** a blow of joy is the crowd's, a hill comes down, a dam gives way, anything else goes up in a flash */
 const kindOf = (S: Scene, x: Now): "joy" | "dam" | "slide" | "blast" => { const b = bulkOf(S)?.[1]; return glad(x.how) || (!b && spans(S, /^crowd$/).length > 0 && !/bomb|gas|smoke|fire|glass/.test(x.how)) ? "joy" : b === "dam" && !/slide/.test(x.how) ? "dam" : SLIDE.test(x.how) || b === "hill" ? "slide" : "blast"; };
 const MUDDY = { medium: "water" as const, surface: { mat: "mud" } };
-
 /** where it burns: at the piece the record names, else behind the people's nearer shoulder, and there in every picture of the place */
 const hearths = new WeakMap<object, Map<string, number>>();
 function burnsAt(S: Scene, named: string | undefined): number {
@@ -125,7 +124,6 @@ function forcesOf(S: Scene): Force[] {
   }
   return out.slice(0, 6);
 }
-
 /** the tunnel or the bridge the record brings over whoever is on top of something that goes: its near end is overhead at the word */
 function overhead(S: Scene): NonNullable<WorldBlock["assemblies"]>[number]["parts"] {
   const m = S.mem.tr.mount!; if (!/^(?:roof|bed)$/.test(m.part) || m.still) return []; const V = 14, has = homeOf(S)?.has ?? [];
@@ -134,7 +132,6 @@ function overhead(S: Scene): NonNullable<WorldBlock["assemblies"]>[number]["part
     const at = (q: number) => 1.6 - (q - s - 0.35) * V, keys = [{ t: 0, v: at(0) }, { t: 1, v: at(S.sec) }]; return [{ id, solids: [], drive: { keys } }];
   }) as never;
 }
-
 /** the world of one shot: water, a crowd, machines, what comes over the place, and what carries whom */
 export function worldOf(S: Scene): WorldBlock | undefined {
   // a candle burns from the moment somebody takes it in hand to light it; one that is blown out or falls was burning before
@@ -153,11 +150,10 @@ export function worldOf(S: Scene): WorldBlock | undefined {
   if (parts.length) w.medium = { base: base.medium?.base ?? { kind: "air", g: 9.8, vt: 50, tempo: 1, see: 200 }, parts };
   /* (only the hill that gives way in this story is a wall behind them; any other is the land's own) */ const bulk = bulkOf(S); if (bulk && (bulk[1] === "dam" || S.told.world.some((x) => /^(?:burst|quake)$/.test(x.v.what) && x.v.place === S.place))) { const gone = S.told.world.filter((x) => x.v.what === "burst" && x.v.place === S.place && S.at(x.a) < S.sec)[0], s = gone ? S.at(gone.a) : 0; more({ id: bulk[1], kind: "wall", mat: bulk[1], grip: 0.5, from: [-16, 0], to: [16, bulk[2]], ...(gone ? { breaks: { t: Math.max(0, S.T(s)), x: s > 0 ? 0 : 0.001, r: 2.1 } } : {}) }); }
   const forces = forcesOf(S), crowd = crowdOf(S, indoor(S), spans(S, /^(?:crowd|burst)$/).filter((x) => x.what === "crowd" || kindOf(S, x) === "joy")); if (forces.length) w.forces = forces; if (crowd) w.formations = [crowd];
-  if (S.cars.length) w.assemblies = S.cars.map((c) => ({ id: c.who, what: (isBoat(c.who) ? machineWords(c.who) : dyed(machineWords(c.who), S.t.things?.find((x) => x.id === c.who)?.what)) + seatsFor(S, c.who), size: isBoat(c.who) ? [3.4, 1.1, 1.5] : [0, 0, 0], parts: [], seats: [] })) as WorldBlock["assemblies"];
+  if (S.cars.length) w.assemblies = S.cars.map((c) => ({ id: c.who, what: (isBoat(c.who) ? machineWords(c.who, `${S.t.things?.find((x) => x.id === c.who)?.what ?? ""}`) : dyed(machineWords(c.who), S.t.things?.find((x) => x.id === c.who)?.what)) + seatsFor(S, c.who), size: isBoat(c.who) && !/sail/.test(machineWords(c.who, `${S.t.things?.find((x) => x.id === c.who)?.what ?? ""}`)) ? [3.4, 1.1, 1.5] : [0, 0, 0], parts: [], seats: [] })) as WorldBlock["assemblies"];
   if (tr.mount) { const u = underfoot(tr.mount, overhead(S)); w.assemblies = [...(w.assemblies ?? []), ...u.assemblies]; S.cars.push(...u.supports); }
   const sups = [...S.cars, ...S.sups].sort((a, b) => a.t - b.t); if (sups.length) w.supports = sups; return Object.keys(w).length ? w : undefined;
 }
-
 /** furniture that comes down in this shot: when the record says so, else in a quake whatever is tall and nobody uses */
 function fallenOf(S: Scene, quake?: number): NonNullable<Shot["down"]> {
   const back = S.L.placed.filter((p) => p.def.row === "back"), said = S.told.deeds.filter((d) => d.do === "fall" || d.do === "other" && /\b(?:fall|fell|topple|tumble|collapse|tip|crash)/.test(d.how ?? "")).flatMap((d) => { const id = pieceId(S.o.rec.cast.some((c) => c.id === d.who) ? d.to : d.who), p = back.find((q) => q.id === id); return p ? [{ p, s: S.at(d.at) }] : []; }), used = new Set(Object.values(S.told.is).flatMap((l) => l.map((x) => pieceId(x.v.of))));

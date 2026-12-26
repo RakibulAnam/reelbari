@@ -34,11 +34,14 @@ const BNW = "(?<![\\u0980-\\u09ff])", AT = "(?:\\b(?:climb(?:s|ing|ed)?|scal(?:e
 type PlaceNoun = { key: string; /** Bangla: the noun by itself, only where the words are the name of a place */ alone?: string; en: string; bn?: string; /** Bangla endings that say somebody is there */ at?: string; is: Bare; /** strong: the words alone are enough, no preposition */ own?: true; /** a composed recipe already draws it truly */ drawn?: true };
 const IN = "(?:ে|তে|য়|য়|র (?:উপর|ওপর|ভেতর|ভিতর|নিচ|তল|মাঝ|বুক|পিঠ|ধার|পাড়|পাড়|কিনার|গভীর|মাটি|পৃষ্ঠ)\\S*|ের (?:উপর|ওপর|ভেতর|ভিতর|নিচ|তল|মাঝ|বুক|পিঠ|ধার|পাড়|পাড়|কিনার|গভীর|মাটি|পৃষ্ঠ|চূড়া|চূড়া|গা)\\S*)";
 const PLACE_NOUNS: PlaceNoun[] = [
+  { key: "lamp_room", en: "(?:light ?house|lantern|lamp)(?:'s)? (?:\\w+ )?(?:room|interior|top|tower)|(?:inside|in|top of|up) (?:the |a |an )?(?:\\w+ )?light ?house", bn: "বাতিঘরের (?:ভেতর|ভিতর|ঘর|চূড়া|মাথা)\\S*", at: "", is: { shell: "room", ground: "planks", horizon: "wall" } },
+  { key: "doorstep", en: "(?:front|cottage|house|hut|home|cabin|keeper's|his|her|their) door(?:step|way)?|door ?steps?|(?:front )?porch", bn: "(?:বাড়ির|ঘরের) দরজা\\S*|দোরগোড়া\\S*", at: "", is: { shell: "open", ground: "earth", horizon: "hills" } },
   { key: "deck", en: "ship's deck|deck of (?:a|the) (?:\\w+ )?(?:ship|boat|ferry|trawler|liner)", is: { shell: "open", ground: "planks", horizon: "sea" } },
   { key: "station_space", en: "(?:inside|aboard|in|on|through) (?:the |a |an )?(?:\\w+ ){0,2}(?:space ?(?:ship|craft|station)|space capsule|orbital \\w+|space shuttle|(?:orbiting|space) (?:lab\\w*|module|station)|rocket(?:'s)? (?:cabin|cockpit))", bn: "(?:মহাকাশ\\s?(?:যান|স্টেশন|কেন্দ্র)|নভোযান|রকেট)(?:ে|টির|ের|র)? ?(?:ভেতর|ভিতর|কেবিন|ভিতরে)\\S*|মহাকাশ\\s?(?:যানে|স্টেশনে)|নভোযানে", at: "", own: true, is: { shell: "cabin", ground: "metal", horizon: "stars", night: true } },
   { key: "space", alone: "মহাকাশ|মহাশূন্য", en: "spacewalk\\w*|(?:outer|deep|open) space|in(?:to)? (?:the )?(?:\\w+ )?space(?! (?:between|of|for|where|to))|in (?:\\w+ )?orbit|orbits? (?:the )?(?:earth|moon|planet)|outside the (?:space )?(?:station|capsule|spaceship)", bn: "মহাকাশে|মহাশূন্যে|কক্ষপথে|মহাকাশের", at: "", own: true, is: { shell: "void", ground: "none", horizon: "stars", night: true } },
   { key: "moon", alone: "চাঁদ", en: "on the moon(?:'s surface)?|lunar (?!new|year|month|calendar|eclipse|cycle)\\w+|moon (?:surface|landscape|rover|dust|crater|rock)s?|the moon's \\w+|the moon's surface|moon ?walk on|(?:across|over) the moon|surface of the moon|moon base", bn: "চাঁদে(?!র)|চন্দ্রযান\\S*|চাঁদের (?:\\S+ ){0,2}(?:ঢাল|পাহাড়|ধুলো|মাটি|বুক|পিঠ|পৃষ্ঠ|গর্ত|ধুলো|ধুলা|উপর|ওপর)\\S*", at: "", own: true, is: { shell: "open", ground: "rock", horizon: "stars", night: true } },
-  { key: "mars", alone: "মঙ্গল ?গ্রহ", en: "(?:on|across|over|around) mars|martian \\w+|\\w+ of mars(?! (?:bar|and venus))|(?:the )?red planet", bn: "মঙ্গলে(?!র)|মঙ্গলের (?:মাটি|বুক|পৃষ্ঠ|উপর|ওপর)\\S*|মঙ্গল\\s?গ্রহে(?!র)", at: "", own: true, is: { shell: "open", ground: "sand", horizon: "hills" } },
+  { key: "mars", alone: "মঙ্গল ?গ্রহ", en: "(?:on|across|over|around) mars|martian \\w+|\\w+ of mars(?! (?:bar|and venus))|(?:the )?red planet", bn: "মঙ্গলে(?!র)|মঙ্গলের (?:মাটি|বুক|পৃষ্ঠ|উপর|ওপর)\\S*|মঙ্গল\\s?গ্রহে(?!র)", at: "", own: true, is: { shell: "open", ground: "rust", horizon: "hills" } },
+  { key: "planet", en: "(?:alien|strange|distant|unknown|another|other|new|far-?(?:off|away)|lonely|dead|frozen|ringed) (?:\\w+ )?planet|(?:surface|ground|soil) of (?:a|the|an) (?:\\w+ )?planet|(?:on|across) (?:venus|mercury|pluto|titan|europa|an asteroid)", bn: "(?:অন্য|অচেনা|অজানা|ভিন|দূরের|নতুন) ?গ্রহে(?!র)|(?:শুক্র|বুধ) ?গ্রহে(?!র)", at: "", own: true, is: { shell: "open", ground: "rock", horizon: "stars", night: true } },
   { key: "submarine", alone: "সাবমেরিন|ডুবোজাহাজ", en: "(?:inside|in|aboard) (?:the |a |an )?(?:\\w+ )?submarine|submarine(?:'s)? (?:cabin|control room)", bn: "সাবমেরিনে(?!র)|সাবমেরিনের (?:ভেতর|ভিতর|কেবিন)\\S*|ডুবোজাহাজে(?!র)|ডুবোজাহাজের (?:ভেতর|ভিতর)\\S*", at: "", own: true, is: { shell: "cabin", ground: "metal", horizon: "wall" } },
   { key: "under_water", en: "under ?(?:the )?water|under the (?:sea|ocean|waves|surface of the water)|beneath the (?:\\w+ )?(?:sea|ocean|waves|water|surface of the)|(?:sea|ocean) ?(?:floor|bed)|bottom of the (?:sea|ocean|lake|river|pool|pond)|coral reef|deep in the (?:sea|ocean|lake)|scuba", bn: "(?:পানি|জল|সাগর|সমুদ্র|নদী|পুকুর|হ্রদ|লেক)(?:ের|র) (?:নিচ|তল|গভীর|অতল|ভেতর|ভিতর)\\S*|প্রবাল প্রাচীর\\S*|প্রবালের", at: "", own: true, is: { shell: "open", ground: "sand", horizon: "none" } },
   { key: "volcano", en: "volcano\\w*|crater(?: rim)?|lava (?:field|lake|flow)s?", bn: "আগ্নেয়গিরি|আগ্নেয়গিরি", at: IN.replace("(?:", "(?:|র|টা|"), own: true, is: { shell: "open", ground: "rock", horizon: "mountains" } },
@@ -98,11 +101,13 @@ export type PlaceWord = { key: string; is: Bare; drawn?: true };
  */
 /** what only stands on the horizon: "under far mountains" */
 const FAR_OFF = /\b(?:under|below|beneath|against|towards?|with) (?:the |some )?(?:(?:far|distant|snowy|blue|high|tall)(?:[- ]?(?:off|away))? )+(?:mountains?|hills|peaks|volcano|city|sea)\b/gi;
+/** suits and helmets, and feet on a ground: another world, not the void */
+const ON_GROUND = /\b(?:planet|dust|crater|plain|dunes?|rocks?|soil)\b|গ্রহ|ধুলো|মাটি/i;
 export function placeWord(text: unknown, name = false): PlaceWord | undefined {
   if (typeof text !== "string" || !text.trim()) return undefined;
   // (what somebody only looks at is not where they are)
-  const t = (name ? literal(text) : literal(text).replace(LOOKS, " ")).replace(FAR_OFF, " ").slice(0, 2000), said = READ.find((n) => (name ? n.named : n.told).test(t) || name && ALONE[n.key]?.test(t.trim())), hit = name || said && !/^(?:sea|space|station_space|moon|snow|mountain|volcano|desert)$/.test(said.key) ? said : bySigns(t) ?? said;
-  return hit && { key: hit.key, is: hit.is, ...(hit.drawn ? { drawn: true as const } : {}) };
+  const t = (name ? literal(text) : literal(text).replace(LOOKS, " ")).replace(FAR_OFF, " ").slice(0, 2000), said = READ.find((n) => (name ? n.named : n.told).test(t) || name && ALONE[n.key]?.test(t.trim())), spaced = bySigns(t), hit = !name && !said && spaced?.key === "space" && ON_GROUND.test(t) ? READ.find((n) => n.key === "planet") : name || said && !/^(?:sea|space|station_space|moon|snow|mountain|volcano|desert)$/.test(said.key) ? said : spaced ?? said;
+  return hit && { key: hit.key, is: hit.key === "planet" && /\bred\b|লাল/i.test(t) ? { ...hit.is, ground: "rust" } : hit.is, ...(hit.drawn ? { drawn: true as const } : {}) };
 }
 const NOT_HEAD = new RegExp(/\b(?:is|are|has|the \w+ (?:starts?|stops?))\b|(?:ছে|ছেন|আছে|যায়|দেয়)$/.source.normalize("NFC"));
 /** the place a picture opens with, when the writer set it apart: "Outer space. Ivo floats", "অফিস। তানিম বসে আছে" */
@@ -121,7 +126,8 @@ export const VILLAGE_WORDS = /\b(?:village\w*|rural|countryside|farm\w*|paddy|ho
 // ───────────── what stands in a place ─────────────
 /** what a special place has by its own nature: a moon has craters, a court has a hoop. Never what a story would have to tell (a rocket, a wreck, a lander) */
 export const BY_NATURE: Record<string, string[]> = {
-  station_space: ["control_panel", "hatch", "round_port"], space: [], moon: ["crater.3", "rocks.2", "boulder", "earth"], mars: ["rocks.3", "boulder", "crater.2"], submarine: ["control_panel", "hatch", "round_port", "pipes"], under_water: ["coral.2", "seaweed.3", "rocks.2"],
+  lamp_room: ["great_lamp", "round_port.2"], doorstep: ["home_front", "picket_fence"],
+  station_space: ["control_panel", "hatch", "round_port"], space: [], moon: ["crater.3", "rocks.2", "boulder", "earth"], mars: ["rocks.3", "boulder", "crater.2"], planet: ["ringed_planet", "rocks.3", "boulder.2"], submarine: ["control_panel", "hatch", "round_port", "pipes"], under_water: ["coral.2", "seaweed.3", "rocks.2"],
   volcano: ["volcano", "rocks.2", "steam_vent.2"], launch_pad: ["gantry", "floodlight"], ring: ["boxing_ring", "spot_lights"], court: ["bench", "hoop", "bleachers", "strip_light"], tennis: ["net_posts", "hedge.2"], rink: ["snow_pine.2"], stadium: ["stands", "floodlight"], pool: ["lane_ropes", "diving_board", "guard_chair"],
   sky: [], cave: ["stalactites", "stalagmites", "stalagmites"], snow: ["snow_pine.2"], desert: ["dune", "rocks"], mountain: ["boulder.2", "rocks.2"], sea: [], lab: ["lab_bench", "monitor_stand", "pipes"], corridor: ["panel_door", "panel_door"], deck: ["ship_rail", "mast"], stage: ["stage_curtain", "spot_lights", "microphone"],
 };
@@ -152,3 +158,5 @@ const GROUND_SAID: [Bare["ground"], RegExp][] = [
 export function landIn(name: string, more = ""): Bare { const a = literal(name), b = literal(more), of = <T,>(l: [T, RegExp][]) => (l.find(([, r]) => new RegExp(r.source.normalize("NFC"), "i").test(a)) ?? l.find(([, r]) => new RegExp(r.source.normalize("NFC"), "i").test(b)))?.[0]; return { shell: "open", ground: of(GROUND_SAID) ?? OPEN_BARE.ground, horizon: of(HORIZON_SAID) ?? OPEN_BARE.horizon }; }
 
 special.literal = literal; special.read = (t) => placeWord(t, true)?.is;
+/** a night without its moon: the sky is dark, whatever else is lit */
+export const MOONLESS = /\bmoonless\b|\bno moon\b|\bnew[- ]moon\b|\bwithout (?:a|the) moon\b|\b(?:pitch[- ](?:dark|black)|starless) night\b|\bmoon (?:is|was) (?:gone|hidden)\b|অমাবস্যা|চাঁদ (?:নেই|ছিল না|নাই|ওঠেনি)|চাঁদহীন|ঘুটঘুটে অন্ধকার/i;

@@ -35,13 +35,13 @@ const row = (t: SetThing, k: number): Strip => (m, _u, _c, span) => { const step
 export const SET: Record<string, Builder> = {}, SET_FAR: Record<string, Strip> = {}, SET_HUNG = new Set<string>();
 /** what is seen again to the left and the right of a place: houses and trees, never a second rocket */
 export const GOES_ON = /^(?:house|terrace|flats|shopfront|office_block|hedge|reef|boulder|stands|crates|coral|dune|iceberg)$|tree$|pine$|^palm$/;
-for (const id of THING_IDS) { const t = setThing(id)!; if (t.band === "T") SET_FAR[id] = row(t, id === "stands" ? 1.9 : 1.6); else SET[id] = (m) => put(m, t); if (/[HC]/.test(t.band)) SET_HUNG.add(id); }
+for (const id of THING_IDS) { const t = setThing(id)!; if (t.tags.includes("bridge") && t.band === "T") SET[id] = (m, u, c) => { row(t, 1)(m, u, c, 60); return undefined as never; }; else if (t.band === "T") SET_FAR[id] = row(t, id === "stands" ? 1.9 : 1.6); else SET[id] = (m) => put(m, t); if (/[HC]/.test(t.band)) SET_HUNG.add(id); }
 /** a row that stands against a room's wall, `w` metres of it */
 export const wallRow = (m: Mold, id: string, w: number) => { const t = setThing(id)!, n = Math.ceil(w / t.w); for (let i = 0; i < n; i++) put(m, t, (i - (n - 1) / 2) * t.w); };
 
 export type Land = { col: string; paving: Paving; dress: "none" | "stones" | "grass"; /** what shines or ripples under them */ on: "ground" | "water" | null; hills: "none" | "hills" | "mountains"; sea: boolean; sky: "day" | "stars" | "deep" | "clouds" };
 const LAND: Record<Bare["ground"], [string | null, Paving, Land["dress"]]> = {
-  earth: [null, "plain", "stones"], grass: [null, "plain", "grass"], sand: [null, "plain", "stones"], rock: [null, "plain", "stones"], snow: ["#eef3fa", "plain", "none"], ice: ["#cfe6f2", "plain", "none"], road: ["#6d6a78", "plain", "none"],
+  earth: [null, "plain", "stones"], grass: [null, "plain", "grass"], sand: [null, "plain", "stones"], rust: [null, "plain", "stones"], rock: [null, "plain", "stones"], snow: ["#eef3fa", "plain", "none"], ice: ["#cfe6f2", "plain", "none"], road: ["#6d6a78", "plain", "none"],
   tiles: ["#c9bfae", "tiles", "none"], planks: ["#a5703a", "planks", "none"], metal: ["#98a2ae", "tiles", "none"], water: ["#3f9cc4", "plain", "none"], cloud: ["#f4f6fb", "plain", "none"], none: [null, "plain", "none"],
 };
 /** the ground, the sky and the horizon a described place has; null: a composed one */

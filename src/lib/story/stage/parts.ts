@@ -1,10 +1,7 @@
-import type { Shot, StepKind, StepPart } from "../../../remotion/stage/types";
-import { pieceId } from "../../studio/brief";
-import { makes, PLACE, toolFor } from "../move";
-import type { After, Move, Path } from "../types";
-import type { Scene } from "./scene";
-import { near } from "./together";
-import { holderOf, inHand, isBig, isShade, work, type D } from "./tools";
+import { stuffIn } from "../../../remotion/prop/stuff"; import type { Shot, StepKind, StepPart } from "../../../remotion/stage/types";
+import { pieceId } from "../../studio/brief"; import { makes, PLACE, toolFor } from "../move";
+import type { After, Move, Path } from "../types"; import type { Scene } from "./scene";
+import { near } from "./together"; import { holderOf, inHand, isBig, isShade, work, type D } from "./tools";
 /** A DEED PLAYED FROM ITS PARTS (move.ts): one player for every movement, whether the record says the parts of a deed nobody foresaw or a named verb brings its own. Limb, path, place, force and number become small steps, which both engines draw; what is true of the thing afterwards becomes a key on the thing. No list of special moves: a verb is a row of parts, nothing more. */
 const KIND: Record<Path, StepKind> = { press: "press", hold: "hold", rub: "wipe", tap: "tap", strike: "strike", pull: "pull", push: "push", tear: "tear", join: "join", turn: "turn", tilt: "tilt", scoop: "scoop", shake: "shake", wave: "wave", lift: "lift", lower: "lower", point: "reach", strum: "strum", blow: "hold" };
 /** how often when nobody says it, and how long one time lasts */
@@ -28,7 +25,7 @@ export function playMove(S: Scene, who: string, d: D, mv: Move, s: number, till0
   // which hand: the one with the thing it is done with; the other one when it holds something that has no part in it
   if (lent) { S.key(who, Math.max(0, s - 0.5), { hold: lent }); if (end < sec - 0.2) S.key(who, end, { hold: null as never }); } const uses = lent || tool && (tool === S.drawn(held) || nowhere(S, d)) || mine && S.drawn(thing0) === S.drawn(held), part: StepPart = mv.by === "foot" ? "foot" : mv.by === "hands" || mv.path === "tear" || mv.path === "join" ? "graspers" : held && !uses || mine && mv.path !== "tilt" && mv.path !== "shake" && mv.path !== "wave" && mv.path !== "lift" ? "grasper2" : "grasper", withs = tool && uses && part !== "foot" ? { with: tool } : {};
   if (mine && isBig(S, thing0) && part === "graspers" && mv.path === "hold") return false;
-  const step = { do: KIND[mv.path], part, target, ...withs, amount: mv.path === "hold" ? 0 : mv.path === "rub" ? 0.5 * amount * (soft ? 1 : 1.2) : mv.path === "press" || mv.path === "turn" ? fits : amount, n: fits };
+  const step = { do: KIND[mv.path], part, target, ...withs, amount: mv.path === "hold" ? 0 : mv.path === "rub" ? 0.5 * amount * (soft ? 1 : 1.2) : mv.path === "press" || mv.path === "turn" ? fits : amount, n: mv.path === "strike" && /^(?:broken|cut|torn)$/.test(d.after ?? "") ? 1 /* (the blow that breaks it is one) */ : fits };
   if (mv.path === "strike") S.step(who, start, dur, step); else work(S, who, s, end, step);
   if (goal && !goal.startsWith("self.")) S.step(who, Math.max(0, s - 0.4), Math.max(0.3, dur), { do: "look", target: them ?? target }); else if (mine) S.step(who, s, Math.max(0.3, dur), { do: "look", target: "down" });
   if (them) felt(S, them, who, mv, s); return true;
@@ -59,14 +56,15 @@ export function preset(S: Scene, who: string, d: D, s: number): Move | undefined
 }
 /** deeds that say no more than that a limb is at work: the parts the record gives go before the common row */
 export const LOOSE = /^(?:other|touch|wipe|hit|kick|work|cook|cut|play|turn|nod|push|pull|bend|blow|write|reach|lift|wave|dance|point|open|shout)$/;
+const pouring = (said: string, k: string): string => { const s = stuffIn(said.replace(/-/g, " ")); return s ? `${k}:${s.color}` : k; };
 /** what is true of things from a deed on, also of one in an earlier scene: keys on the thing itself, in every scene it is seen in */
 const MAKES: Partial<Record<D["do"], After>> = { cut: "cut", write: "written", open: "open", close: "closed" };
 export function aftersOf(S: Scene): NonNullable<Shot["setKeys"]> {
   const out = new Map<string, NonNullable<Shot["setKeys"]>>(); for (const d of S.told.deeds) {
     const s = S.at(d.at); if (s > S.sec) continue; const jug = d.move ? d.move.path === "tilt" && /hand/.test(d.move.by) : d.do === "other" && /\b(?:pours?|pouring|empties)\b/.test(d.how ?? ""), from = jug && s >= 0 ? S.drawn(holderOf(S, d.with, s) ? d.with : inHand(S, S.who(d.who)[0], s)) : undefined;
-    if (from) { const l = out.get(from) ?? []; out.set(from, [...l, { t: S.T(s + 0.35), piece: from, after: "pour" }, { t: S.T(s + 2), piece: from, after: d.after === "empty" ? "empty" : "closed" }]); continue; } const after = d.after ?? (d.do === "other" && d.how ? makes(d.how) : MAKES[d.do]); if (!after) continue;
+    if (from) { const l = out.get(from) ?? []; if (d.after === "empty") out.set(from, [...l, { t: S.T(s + 2), piece: from, after: "empty" }]); if (d.after !== "full" || S.drawn(d.to) === from) continue; } const after = d.after ?? (d.do === "other" && d.how ? makes(d.how) : MAKES[d.do]); if (!after || after === "full" && /(?:^|-)(?:plant|sprout|sapling|seedling|seed|flower|tree|grass|garden)s?$/.test(d.to ?? "")) continue;
     const to = [d.to, d.move?.at?.split(" ")[0]].find((x) => x && !S.isOne(x) && S.drawn(x)), id = after === "empty" || after === "lit" && !to ? d.with ?? to : to ?? (after === "cut" || after === "written" ? undefined : d.with), thing = S.drawn(id); if (!thing || (d.do === "open" || d.do === "close") && S.L.placed.some((p) => p.id === pieceId(id!) && !p.thing)) continue;
-    const l = out.get(thing) ?? [], key = { t: S.T(Math.max(0, s + (s > 0 ? 0.35 : 0))), piece: thing, after }; if (s <= 0) out.set(thing, [{ ...key, t: 0 }]); else out.set(thing, [...l, key]);
+    const l = out.get(thing) ?? [], blow = S.steps.find((x) => x.do === "strike" && S.who(d.who).includes(x.who) && x.target?.split(".")[0] === thing && Math.abs(x.t * S.sec - s) < 1), key = { t: /* (at the blow, not before it) */ blow ? S.T(Math.min(S.sec, (blow.t + (blow.d * 0.62) / Math.max(1, blow.n ?? 1)) * S.sec)) : S.T(Math.max(0, s + (s > 0 ? 0.35 : 0))), piece: thing, after: after === "full" ? pouring(`${d.how ?? ""} ${d.with ?? ""}`, after) : after }; if (s <= 0) out.set(thing, [{ ...key, t: 0 }]); else out.set(thing, [...l, key]);
   }
   return [...out.values()].flat().slice(0, 8);
 }

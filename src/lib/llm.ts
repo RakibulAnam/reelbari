@@ -44,7 +44,7 @@ import { countWords, fitScenes, layoutPasted, lengthBudget, readInput, saysExact
 import { docFromLines, putLinesBack, speakersOf } from "./director/pasted";
 import { englishCraft } from "./director/craft-en";
 import { homely, worldLine } from "./world";
-import { docFormatRules, dropLabelTail, FORMAT_RESIDUE, trimDoc, docJsonSchema, docProblems, IN_BANGLA, WHO_DOES, docText, DOC_EXAMPLE, DOC_EXAMPLE_EN, keptLines, MAX_SHOTS, nameSections, recipeFromWords, repairDoc, scenesFromDoc, toldAbout, type CastRef } from "./director/scriptdoc";
+import { docFormatRules, dropLabelTail, FORMAT_RESIDUE, trimDoc, docJsonSchema, docProblems, IN_BANGLA, WHO_DOES, docText, DOC_EXAMPLE, DOC_EXAMPLE_EN, keptLines, MAX_SHOTS, nameSections, recipeFromWords, repairDoc, scenesFromDoc, saidAloud, type CastRef } from "./director/scriptdoc";
 import { isFixedSound } from "./director/soundwords";
 import type { ScriptDoc } from "../remotion/schema";
 import { alertOwner } from "./alert";
@@ -1119,13 +1119,13 @@ function withTheirWords(raw: Record<string, unknown>, layout: Layout, input: Gen
   const staged = (Array.isArray(raw.scenes) ? raw.scenes : []).filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object");
   const people = [...(input.analysis?.characters ?? []), ...((Array.isArray(raw.characters) ? raw.characters : []) as { id?: string; name?: string }[])].filter((c) => c && typeof c.id === "string");
   const { idOf, added } = speakersOf(layout.units.map((u, i) => ({ n: i + 1, label: u.label, narration: u.narration, text: u.text })), people.map((c) => ({ id: c.id!, name: c.name })));
-  const same = staged.length === layout.units.length;
+  const same = staged.length === layout.units.length, whole = layout.units.map((u) => u.text).join(" ");
   const scenes = layout.units.map((u, i) => {
     const base = staged.length ? staged[same ? i : Math.min(staged.length - 1, Math.floor((i * staged.length) / layout.units.length))] : {};
     const words = (t: unknown) => (typeof t === "string" ? tokens(t).join(" ") : "");
     // the writer's headline belongs to this line only when it laid out this very line
     const mine = same || words(base.voiceover) === words(u.text);
-    const who = u.narration ? { speaker: "", narrated: true } : u.label ? { speaker: idOf(u.label), narrated: false } : mine && typeof base.speaker === "string" && base.speaker && base.narrated !== true && !toldAbout(u.text, people.find((c) => c.id === base.speaker)?.name) ? { speaker: base.speaker, narrated: false } : { speaker: "", narrated: true };
+    const who = u.narration ? { speaker: "", narrated: true } : u.label ? { speaker: idOf(u.label), narrated: false } : mine && typeof base.speaker === "string" && base.speaker && base.narrated !== true && saidAloud(u.text, whole, people.map((c) => c.name)) ? { speaker: base.speaker, narrated: false } : { speaker: "", narrated: true };
     // a storyboard's beat: its own seconds, its own description of what is seen, silence where nobody speaks
     if (u.sec != null) {
       const silent = !u.text;

@@ -11,7 +11,7 @@ import { craftFor } from "../src/lib/director/craft";
 import { englishCraft } from "../src/lib/director/craft-en";
 import { createHash } from "node:crypto";
 import { SceneTimelineSchema, type SceneTimeline, type TemplateId } from "../src/remotion/schema";
-import { DOC_EXAMPLE_EN, docFormatRules, toldAbout } from "../src/lib/director/scriptdoc";
+import { DOC_EXAMPLE_EN, docFormatRules, toldAbout, saidAloud } from "../src/lib/director/scriptdoc";
 import { analysisPrompt, offlineAnalysis } from "../src/lib/director/analysis";
 import { speakNumbers } from "../src/lib/director/numbers";
 import { docFromLines } from "../src/lib/director/pasted";
@@ -34,6 +34,12 @@ const HOME_ONLY = /\b(?:lungi|saree|sari|panjabi|kameez|salwar|gamcha|jilapi|ric
 // ───────────── a line about somebody is told, not said by them ─────────────
 part("told about");
 for (const [t, n, w] of [["কৃষক কোদাল দিয়ে মাটি কোপায়।", "কৃষক", true], ["নীলার ভাই ফুল আনে।", "নীলা", true], ["আমি রহিম, আসেন ভাই।", "রহিম", false], ["আমার নাম মিনা।", "মিনা", false], ["ওই, রিমোট কই থুইছস?", "নানা", false], ["Emma opens the oven.", "Emma", true], ["Sam's boat drifts away.", "Sam", true], ["I'm Emma and I cook.", "Emma", false], ["The samosa is hot.", "Sam", false], ["Give me that!", "Sam", false]] as const) ok(toldAbout(t, n) === w, `told about ${n}: ${t}`);
+
+part("said aloud");
+for (const [t, names, w] of [
+  ["I ran to the mirror and screamed. My dad came in.", ["Ollie"], false], ["My sister said she could cut my hair.", ["Ollie", "Nadia"], false], ["Gus tipped his hat and said, ticket, please.", ["Gus"], false], ["আমি এক পায়ে জুতা পরে দৌড় দিলাম।", ["আমি"], false],
+  ["You won't believe what my cat did this morning, friends.", ["Mia"], true], ["বন্ধুরা, আজ তোমাদের একটা গোপন কথা বলি।", ["রিনা"], true], ["রিনা বলল, তুমি কোথায় যাচ্ছ?", ["রিনা"], false], ["The bus rolls onto solid ground.", ["Maya"], false],
+] as [string, string[], boolean][]) ok(saidAloud(t, t, names) === w, `${w ? "said" : "told"}: ${t}`);
 
 // ───────────── numbers ─────────────
 part("numbers");

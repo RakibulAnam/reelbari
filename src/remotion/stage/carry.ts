@@ -45,6 +45,9 @@ export function worldOf(shot: object): WorldBlock | undefined {
   const once = forces.map((f) => { if (!isFlood(f) || f.shape !== "front" || !f.carries?.surface || f.carries.surface.kind === "breaker") return f; const { mat } = f.carries.surface; return { ...f, carries: { ...f.carries, medium: "water" as const, surface: mat ? { mat } : undefined } }; });
   let out: WorldBlock = once.length === (w.forces ?? []).length && once.every((f, i) => f === w.forces![i]) ? w : { ...w, forces: once };
   if (dry) { const parts = w.medium?.parts?.filter((p) => !(p.kind === "water" && p.region === "below")); out = { ...out, surfaces: surfaces.filter((s) => !gone.has(s.id)), ...(w.medium ? { medium: { ...w.medium, parts } } : {}), supports: w.supports?.map((s) => { if (!s.on || !gone.has(s.on)) return s; const { on: _on, ...rest } = s; void _on; return rest; }) }; }
+  // who kneels at some work kneels on their own legs: a body carried by its knees has no hand free for it
+  const steps = (shot as { steps?: { who: string; part?: string; target?: string }[] }).steps ?? [], works = (who: string) => steps.some((x) => x.who === who && /^grasper/.test(x.part ?? "") && !!x.target && !/^(?:self|up|down|floor|ahead|behind|away)\b/.test(x.target));
+  if (out.supports?.some((s) => s.by === "knees" && s.move === "still" && works(s.who))) out = { ...out, supports: out.supports.map((s) => (s.by === "knees" && s.move === "still" && works(s.who) ? { ...s, by: "feet" as const } : s)) };
   clean.set(w, out); return out;
 }
 /** what there is to hold on to, by its name: how it stands and what it is made of */

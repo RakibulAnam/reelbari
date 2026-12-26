@@ -76,8 +76,9 @@ export type ViewProps = { ms: readonly MachineNow[]; /** room units through this
 /** What to paint, the farthest first, each with its distance; and how far whoever is aboard is, so that they are painted inside it. */
 export function machineItems(p: ViewProps): { items: { key: string; z: number; node: React.ReactNode }[]; riderZ: Record<string, number>; /** how much lower than the people's own floor the land lies, room units (kits/mount.ts) */ low?: number } {
   const items: { key: string; z: number; node: React.ReactNode }[] = [], riderZ: Record<string, number> = {}, to = (w: P3) => p.to(fromMetres(w)), ink = (n: React.ReactNode, key: string) => (p.pen ? restyle(n, p.pen, { dark: p.dark, uid: `${p.uid}ma` }, key) : n);
+  const dk = p.ms.find((n) => n.m.under && n.m.what.startsWith("underfoot deck ")), /* (measured at its planks, a little behind the people of the back row, who stand on it) */ deck = dk && to(at(dk.f, [0, 0, 0])).z + 0.3;
   for (const n of p.ms) {
-    const aboard = (p.riders ?? []).filter((r) => r.machine === n.m.id), e: Eye = { to, cut: !!n.m.closed && (aboard.length > 0 || p.open === n.m.id) }, here = to(at(n.f, [0, n.m.size[1] * 0.4, 0])), base = here.z; if (base < 0.5) continue;
+    const aboard = (p.riders ?? []).filter((r) => r.machine === n.m.id), e: Eye = { to, cut: !!n.m.closed && (aboard.length > 0 || p.open === n.m.id) }, here = to(at(n.f, [0, n.m.size[1] * 0.4, 0])), /* (what drives on a ship's deck is before its rail, even where a page has it stand further back to be seen whole) */ base = deck !== undefined && !n.m.under && !/^(?:water|underwater|space)$/.test(n.m.goes?.on ?? "") ? Math.min(here.z, deck - 0.1) : n === dk && deck !== undefined ? Math.max(here.z, deck) : here.z; if (base < 0.5) continue;
     type Row = { rank: number; z: number; i: number; bits?: Bit[]; who?: string }; const rows: Row[] = aboard.map((r) => ({ rank: 0, z: to(r.at).z, i: 0, who: r.who }));
     for (const part of n.m.parts) {
       const f = n.parts.get(part.id)!, shell = part.layer === "shell", inside = part.layer === "inside"; if (inside && n.m.closed && !e.cut && part.id !== "engine") continue;

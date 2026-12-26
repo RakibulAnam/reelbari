@@ -44,9 +44,9 @@ function boards(t: number): React.ReactNode {
 /** the cloth or the wall, the lamp when it is seen, the floor. `uid` belongs to this drawing */
 export function cloth(uid: string): React.ReactNode {
   const S = shine(); if (!S) return null;
-  const L = S.lamp, id = `${uid}ls`, hole = opening(S), flip = S.flip, open = !S.inside, space = L.id === "void", y0 = S.foot, disc = open && !/^(?:rain|deep|tube)$/.test(L.id) && S.hy < y0 + 60, r = L.id === "moon" ? 74 : space ? 56 : 88;
+  const L = S.lamp, id = `${uid}ls`, hole = opening(S), flip = S.flip, open = !S.inside, space = L.id === "void", y0 = S.foot, disc = open && !S.moonless && !/^(?:rain|deep|tube)$/.test(L.id) && S.hy < y0 + 60, r = L.id === "moon" ? 74 : space ? 56 : 88;
   // the wall is a grey between: people read on it anywhere, and the window's light is still far brighter
-  const wall = flip ? [[0, 98], [1, 92]] as const : open ? [[0, 96], [0.14, 88], [0.42, 68], [0.72, 45], [1, space ? 4 : 20]] as const : hole ? [[0, 63], [0.36, 56], [0.7, 36], [1, 15]] as const : [[0, 95], [0.16, 85], [0.42, 66], [0.72, 43], [1, 17]] as const;
+  const wall = flip ? [[0, 98], [1, 92]] as const : S.moonless ? [[0, 44], [0.2, 36], [0.5, 24], [0.8, 14], [1, 7]] as const : open ? [[0, 96], [0.14, 88], [0.42, 68], [0.72, 45], [1, space ? 4 : 20]] as const : hole ? [[0, 63], [0.36, 56], [0.7, 36], [1, 15]] as const : [[0, 95], [0.16, 85], [0.42, 66], [0.72, 43], [1, 17]] as const;
   return <g>
     <defs>
       <radialGradient id={`${id}w`} gradientUnits="userSpaceOnUse" cx={f1(S.gx)} cy={f1(S.gy)} r={f1(S.gr * (open ? 1.05 : 0.98))}>{stops(L, wall)}</radialGradient>
