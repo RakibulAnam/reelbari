@@ -24,4 +24,4 @@ export function actingFor(n: FigNow, body: Body, px: number): Acting {
 }
 
 /** a figure without a stage: for sheets and samples */
-export const poseNow = (recipe: Recipe, px: number, acting: Acting, more: Partial<FigNow> = {}): FigNow => ({ recipe, acting, sec: 0, a: { who: "x", x: 0, y: 0, scale: 1, thingPx: px * bodyOf(recipe).H, face: 1, look: [0, 0], mood: "neutral" } as unknown as ActorNow, ...more });
+export const poseNow = (recipe: Recipe, px: number, acting: Acting, more: Partial<FigNow> = {}): FigNow => ({ recipe, acting, sec: 0, a: { who: "x", x: 0, y: 0, scale: 1, thingPx: px * bodyOf(recipe).H, face: 1, look: [0, 0], mood: "neutral", pose: acting.pose } as unknown as ActorNow, ...more });

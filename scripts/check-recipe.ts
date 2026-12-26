@@ -10,6 +10,7 @@ import path from "node:path";
 import { acting, actingOf, apart, asAnimal, bodyOf, boundsOf, castApart, castFromFields, compareRecipes, creatureRecipe, facesCovered, faceSpots, fromPicture, groupsOf, hiddenFace, meet, meshOf, project, readRecipe, recipeKey, recipeOf, repairRecipe, solve, strideOf, tooAlike, unitPx, viewOf, type CastFields, type Frame, type Recipe } from "../src/remotion/recipe";
 import { SAMPLE_CAST } from "../src/remotion/recipe/samples";
 import { colourGap, dressed } from "../src/remotion/recipe/dress";
+import { poseNow } from "../src/remotion/stage/styles/figure/acting";
 import { SceneTimelineSchema } from "../src/remotion/schema";
 
 let bad = 0;
@@ -33,6 +34,7 @@ const POSTS = [["idle", "stand"], ["wave", "stand"], ["point", "stand"], ["phone
   ok(`${all.length} bodies in ${POSTS.length + 4} acts: real numbers, something to hold with`, wrong); ok("nobody sinks into the ground or floats", low);
   const ms = (Date.now() - t0) / frames; ok(`fast enough (${ms.toFixed(1)} ms a frame, outline included)`, ms > 40 ? [`${ms} ms`] : []); }
 
+ok("a thing with a body, drawn by itself, has a pose (every style reads it)", all.slice(0, 11).flatMap((c) => { const n = poseNow(c.recipe, 1, acting("idle", "stand")); return n.a.pose && Number.isFinite(n.a.pose.lean) ? [] : [c.id]; }));
 ok("every face shows", all.flatMap((c) => { const h = hiddenFace(solve(bodyOf(c.recipe))); return h.length ? [`${c.id}: ${h[0].what} behind ${h[0].by}`] : []; }));
 ok("an actor moves without jumps from one pose into another", all.slice(0, 11).flatMap((c) => { const b = bodyOf(c.recipe), A = acting("idle").pose!, Z = acting("startled").pose!, m = (p: number, q: number, k: number) => p + (q - p) * k; let was: Frame | null = null, worst = 0;
   for (let k = 0; k <= 1.0001; k += 0.04) { const two = (p: readonly number[], q: readonly number[]) => [m(p[0], q[0], k), m(p[1], q[1], k)] as [number, number], f = solve(b, { pose: { ...A, lean: m(A.lean, Z.lean, k), head: m(A.head, Z.head, k), armN: two(A.armN, Z.armN), armF: two(A.armF, Z.armF) } }, 0.7); if (was) f.joints.graspers.forEach((g, i) => { const o = was!.joints.graspers[i]?.at; if (o) worst = Math.max(worst, Math.hypot(g.at[0] - o[0], g.at[1] - o[1], g.at[2] - o[2])); }); was = f; }

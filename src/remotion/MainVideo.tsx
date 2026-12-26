@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { AbsoluteFill, Audio, Freeze, Sequence, useCurrentFrame, useDelayRender } from "remotion";
 import { Watermark } from "./components/Overlays";
 import { waitForFonts } from "./fonts";
@@ -177,10 +177,13 @@ const Hold: React.FC<{ frames: number[]; children: React.ReactNode }> = ({ frame
 
 /** the plain staging of a shot that threw: hardly ever wanted, so it is loaded only then, and the frame waits for it */
 const Plainly: React.FC<{ children: () => React.ReactNode }> = ({ children }) => {
-  const [here, setHere] = useState(() => !!plainOf()), { delayRender, continueRender, cancelRender } = useDelayRender(), [handle] = useState(() => (here ? null : delayRender("Loading the plain staging")));
-  useEffect(() => { if (!here) loadParts(["plain"]).then(() => setHere(true)).catch(cancelRender); }, [here, cancelRender]);
-  useEffect(() => { if (here && handle !== null) continueRender(handle); }, [here, handle, continueRender]);
-  useEffect(() => () => { if (handle !== null) continueRender(handle); }, [continueRender, handle]);
+  const [here, setHere] = useState(() => !!plainOf()), { delayRender, continueRender, cancelRender } = useDelayRender();
+  // (asked for once it stands, never while it is drawn: React draws twice what comes after an error, and the first wait would never end)
+  useLayoutEffect(() => {
+    if (here) return; const handle = delayRender("Loading the plain staging");
+    loadParts(["plain"]).then(() => setHere(true)).catch(cancelRender);
+    return () => continueRender(handle);
+  }, [here, delayRender, continueRender, cancelRender]);
   return here ? <>{children()}</> : null;
 };
 /** a close-up of a screen, when the scene has one (late.ts) */
@@ -195,7 +198,7 @@ class ShotBoundary extends React.Component<{ fallback: () => React.ReactNode; ch
     return { failed: true };
   }
   componentDidCatch(err: unknown) {
-    console.error("[stage] a shot failed to draw and was drawn plainly:", err instanceof Error ? err.message : err);
+    console.error("[stage] a shot failed to draw and was drawn plainly:", err instanceof Error ? (err.stack ?? err.message).split("\n").slice(0, 6).join(" | ") : err);
   }
   render() {
     return this.state.failed ? this.props.fallback() : this.props.children;
