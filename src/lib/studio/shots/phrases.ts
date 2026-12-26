@@ -38,7 +38,7 @@ function faceIn(p: Pictured | null, who: string, kind: Kind): number {
 }
 
 export function phrased(t: SceneTimeline): SceneTimeline {
-  const st = t.staging as Staging | undefined, rec = t.story as (Rec & { told?: Told }) | undefined, told = rec ? rec.told ?? play(rec) : undefined; if (!st || !told) return t;
+  const st = t.staging as Staging | undefined, rec = t.story as (Rec & { told?: Told }) | undefined, told = rec ? rec.told ?? play(rec) : undefined; if (!st || !rec || !told) return t;
   const facts = factsOf(t, st), C = clockOf(t, rec), human = new Set((t.characters ?? []).map((c) => c.id)), drawn = new Set((t.things ?? []).map((x) => x.id)); const all: Kind[] = []; let kinds: Kind[] = [], lastWho = "", side = 1, reel = 0; const seenPlace = new Set<number>();
   const shots = st.shots.map((sh0, i): Shot => {
     const sh = sh0 as Shot, f = facts[i], sc = t.scenes[i]; if (!f || isLocked(sh)) return sh;
