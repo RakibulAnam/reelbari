@@ -34,17 +34,27 @@ const afoot = <L extends { scenes?: { world?: WorldScene }[] }>(led: L, t: Scene
   const down = (l: WorldScene["start"]): WorldScene["start"] => Object.fromEntries(Object.entries(l).filter(([, v]) => v.move !== "climb"));
   return { ...led, scenes: led.scenes.map((s) => (s.world && [s.world.start, s.world.end].some((l) => Object.keys(down(l)).length < Object.keys(l).length) ? { ...s, world: { ...s.world, start: down(s.world.start), end: down(s.world.end), ...(s.world.surface?.kind === "wall" ? { surface: undefined } : {}) } } : s)) };
 };
+/** A rope to walk on is in the record, or nobody walks on one: a word that only sounds like it ("then", in Bangla) stretches none. */
+const LINES = /(?:^|-)(?:tight-?rope|ropes?|wires?|cables?|(?:slack|zip|high|clothes|washing|power)-?(?:line|wire)|line|vines?|chain|string)$/;
+const wireless = <L extends { scenes?: { world?: WorldScene }[] }>(led: L, t: SceneTimeline): L => {
+  const rec = t.story as Rec | undefined; if (!rec?.beats || rec.by === "rules" || !Array.isArray(led.scenes) || [...rec.places.flatMap((p) => p.has), ...Object.keys(rec.things), ...rec.beats.flatMap((b) => b.deeds.flatMap((d) => [d.to, d.with, d.end?.of]))].some((x) => !!x && LINES.test(x)) || rec.beats.some((b) => b.deeds.some((d) => /\b(?:rope|wire|cable|line)\b/.test(d.how ?? "")))) return led;
+  const off = (l: WorldScene["start"]): WorldScene["start"] => Object.fromEntries(Object.entries(l).filter(([, v]) => v.on !== "rope"));
+  return { ...led, scenes: led.scenes.map((s) => (s.world?.surface?.kind === "rope" ? { ...s, world: { ...s.world, surface: undefined, start: off(s.world.start), end: off(s.world.end) } } : s)) };
+};
 /** The world block on every shot, and what cannot be shown, in words for the customer (they stand in `timeline.gaps` with do: "world"). */
 export function tellWorld(t: SceneTimeline, ai?: WorldAnswer): { timeline: SceneTimeline; gaps: string[] } {
   try {
-    const led = lowWalls(afoot(readLedger(t), t), t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(dryLand(aboard(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), t.staging as Staging, t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
+    const led = lowWalls(wireless(afoot(readLedger(t), t), t), t), { staging: told, gaps } = applyWorld(t.staging as Staging, led, t, ai), staging = playContests(dryLand(aboard(oneOfEach(machinesFor(putOnGear(told, t, led), t), t), t), t.staging as Staging, t), t), said = gaps.map((why) => ({ scene: sceneIn(why), who: "", do: "world", why }));
     return { timeline: { ...t, staging, ...(said.length ? { gaps: [...(t.gaps ?? []), ...said] } : {}) } as SceneTimeline, gaps };
   } catch (e) { console.warn(`[studio] the world was left out: ${e instanceof Error ? e.message : e}`); return { timeline: t, gaps: [] }; }
 }
 const CARRIER_WORDS: Record<string, RegExp> = Object.fromEntries(Object.entries({ rickshaw: /\brickshaw|রিকশা/, van: /\brickshaw van|\bvan\b|ভ্যান/, cycle: /\bbi?cycle\b(?! rickshaw)|\bbike\b|সাইকেল/, motorbike: /\bmotor ?(?:bike|cycle)|\bscooter|মোটরসাইকেল|মোটর ?বাইক/, cng: /\bcng\b|auto.?rickshaw|সিএনজি/, car: /\b(?:car|taxi|cab|jeep)\b|গাড়ি|ট্যাক্সি/, bus: /\bbus\b(?! (?:stop|stand|shelter|station|sign))|বাস(?=\s|$)/, boat: /\b(?:boat|dinghy|canoe)\b|নৌকা|ডিঙি/, launch: /\b(?:launch|ferry|steamer)\b|লঞ্চ|ফেরি/, train: /\btrain\b(?! (?:station|sign))|ট্রেন/, plane: /\b(?:aero|air)?plane\b|বিমান/ }).map(([k, r]) => [k, new RegExp(r.source.normalize("NFC"), "i")]));
 /** somebody of the cast that is a vehicle is that machine of the world, and not a thing beside it as well */
 export function onceEach(t: SceneTimeline): SceneTimeline {
-  const st = t.staging as Staging | undefined; if (!st) return t;
+  let st = t.staging as Staging | undefined; if (!st) return t;
+  // (nor is it a thing of the set, by the same name, before or behind itself)
+  const own = new Map<number, Set<string>>(); for (const s of st.shots) for (const a of s.world?.assemblies ?? []) if (s.world?.supports?.some((q) => q.who === a.id && q.path?.length)) (own.get(s.set ?? 0) ?? own.set(s.set ?? 0, new Set()).get(s.set ?? 0)!).add(a.id);
+  if (own.size) st = { ...st, sets: st.sets.map((q, n) => { const on = own.get(n), pieces = on && q.pieces?.filter((p) => !(p.kind === "thing" && p.thing && on.has(p.thing))); return !pieces || pieces.length === q.pieces.length ? q : { ...q, pieces }; }) };
   return { ...t, staging: { ...st, shots: st.shots.map((s) => {
     const cars = new Set((s.world?.assemblies ?? []).map((a) => a.id).filter((id) => s.actors?.[id])); if (!cars.size) return s; const seen = new Set<string>();
     return { ...s, actors: Object.fromEntries(Object.entries(s.actors ?? {}).filter(([w]) => !cars.has(w))), world: { ...s.world!, supports: (s.world!.supports ?? []).filter((q) => !cars.has(q.who) || !!q.path?.length && !seen.has(q.who) && !!seen.add(q.who)) } };

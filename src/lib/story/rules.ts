@@ -229,10 +229,26 @@ export const ROLLY = /(?:^|-)(?:\w*ball|wheel|tyre|tire|hoop|coin|marble|barrel|
 /** what lies flat on the way and is gone through or over */
 export const FLAT = /(?:^|-)(?:puddles?|stream|brook|ford|speed-?bump|mud|rug|carpet|bridge|crossing|rails|tracks?|finish-line|line)$/;
 /** what somebody comes out of all of a sudden, by the words of a row: until then nobody sees them */
-const BURST = /\b(?:shoots?|bursts?|jumps?|leaps?|springs?|pops?|darts?|flies|rushes|crawls?|creeps?|climbs?) (?:up )?(?:out of|out from|from inside|from under) (?:the |an? |his |her |its |their )?([a-z][\w-]*(?: [a-z][\w-]*)?)/i;
+const BURST = /\b(?:shoots?|bursts?|jumps?|leaps?|springs?|pops?|darts?|flies|rushes|crawls?|creeps?|climbs?) (?:up )?(?:out of|out from|from inside|from under) (?:the |an? |his |her |its |their )?(?:\w+['’]s )?([a-z][\w-]*(?: [a-z][\w-]*)?)/i;
 /** whose own seat is the one at the wheel */ export const DRIVES = /(?:^|-)(?:driver|chauffeur|conductor|pilot)\d*$/;
+/** what befalls a place, by the words of the sentence it is said to happen in: a blow is no blast, spilled flour no fog */
+const BEFALLS: Record<string, RegExp> = {
+  burst: rx("explo\\w+|blast\\w*|burst\\w*|bl(?:ow|ows|ew|own) (?:\\w+ )?up|erupt\\w*|bomb\\w*|detonat\\w*|goes off|went off|pops?|popped|shatter\\w*|fireworks?|firecrackers?|lava", "বিস্ফোর|ফেট|ফাট|বোমা|উড়িয়ে দি|অগ্ন্যুৎপাত|লাভা|আতশবাজি|পটকা|ধামাকা"),
+  fire: rx("fire\\w*|flam\\w+|burn\\w*|blaz\\w+|ablaze|smok\\w+|lit|embers?|inferno", "আগুন|জ্বল|জ্বাল|পুড়|পোড়|শিখা|দাবানল|ধোঁয়া"),
+  quake: rx("\\w*quak\\w+|shak\\w+|shook|trembl\\w+|rattl\\w+|sway\\w*|rumbl\\w+|jolt\\w*|tremors?", "ভূমিকম্প|কম্প|কাঁপ|কেঁপ|দুলে|দুলছ|দোল"),
+  fog: rx("fog\\w*|mist\\w*|haz[ey]\\w*|smog|smok\\w+|clouds? of", "কুয়াশা|ধোঁয়াশা|ধোঁয়া|আবছা"),
+  storm: rx("storm\\w*|thunder\\w*|lightning|hurricane|cyclone|typhoon|tornado|blizzard|tempest|squall|gales?", "ঝড়|তুফান|বজ্র|বাজ পড়|বিদ্যুৎ চমক|কালবৈশাখী|ঘূর্ণি"),
+};
+export const befalls = (what: string, text: string): boolean => what === "flood" ? floodsIn(text) || /\b(?:water|float\w*|river)\b|পানি|জল|ভেসে/i.test(N(text)) : !BEFALLS[what] || BEFALLS[what].test(N(text));
+/** the head goes down for it: under a bed, under a table */ export const looksUnder = (how: string | undefined): boolean => /\b(?:under|beneath|underneath|below)\b/i.test(how ?? "");
 /** by the words of a row it goes past something and on */
 export const passes = (how: string | undefined): boolean => /\b(?:speeds?|races?|shoots?|rushes|roars?|zooms?|dash(?:es)?|driv(?:es?|ing)|goes|passes) (?:quickly |fast )?(?:past|by)\b/i.test(how ?? "");
 /** through water on its own legs, by the words of a row */
 export const fords = (how: string | undefined): boolean => /\b(?:cross(?:es|ed|ing)?|wad(?:es?|ed|ing)|ford(?:s|ed)?|through)\b.*\b(?:rivers?|streams?|water|creek|canal|lake)\b/i.test(how ?? "") && !/bridge|boat|ferry|raft/i.test(how ?? "");
 export const burstsFrom = (how: string | undefined): string | undefined => BURST.exec(how ?? "")?.[1].toLowerCase();
+/** somebody wakes up in this sentence: there is a bed */
+const WAKE = rx("(?:wakes?|woke|waking|awoke|awakes?)(?: up)?|(?:gets?|got) out of bed", "ঘুম থেকে (?:উঠ|জাগ|জেগ)|ঘুম ভাঙ|জেগে উঠ");
+export const wakesIn = (text: string): boolean => WAKE.test(N(text));
+/** what is the same on two people: "the same haircut", "his hat is the same" */
+const LIKES = "hair\\w*|haircut|curls|braids?|shirts?|t-?shirts?|dress(?:es)?|jackets?|coats?|clothes|hats?|caps?|uniforms?|scar(?:f|ves)", SAME_X = [new RegExp(`\\b(?:same|identical|matching)\\b(?: [a-z]+)? (${LIKES})\\b`), new RegExp(`\\b(${LIKES})\\b(?: [a-z]+)? (?:is|are|was|were|looks?|looked) (?:just |exactly )?(?:the same|like)\\b`)], SAME_BN: [RegExp, string][] = [[/একই ?(?:রকম|রকমের)? ?(?:চুল|বেণী|বেণি)/, "hair"], [/একই ?(?:রকম|রকমের)? ?(?:টুপি|ক্যাপ)/, "hat"], [/একই ?(?:রকম|রকমের)? ?(?:জামা|শার্ট|পোশাক|শাড়ি)/, "clothes"]];
+export const sameIn = (text: string): string | undefined => { const t = N(text).toLowerCase(); return SAME_X.map((r) => r.exec(t)?.[1]).find(Boolean) ?? SAME_BN.find(([r]) => new RegExp(r.source.normalize("NFC")).test(t))?.[1]; };

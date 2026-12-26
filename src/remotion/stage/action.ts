@@ -2,6 +2,7 @@ import { BASE, FLOOR, type Layout } from "./catalog";
 import type { Action, Shot } from "./types";
 import type { BindBody, BindCtx, V2 } from "./bind";
 import { linkContacts } from "./grapple";
+import type { ActorNow } from "./play";
 import type { ContactKind } from "./contact";
 
 /**
@@ -13,7 +14,7 @@ import type { ContactKind } from "./contact";
  * 9 to 16 by distance, a follow-through of 10, a topple of 12 with a bounce, an impact burst of 9, a shake of 7.
  */
 /** x, y: where it is on the stage (y is the ground line it is over or on); lift: how high above that ground */
-export type Loose = { id: string; /** on this piece of the set, its foot so many px over the foot of the piece: a modelled world puts it on the real surface, as far back as the piece is */ stands?: { on: string; up: number; /** ... and so many px behind its front edge */ back: number }; /** it sits on somebody (a cat on a shoulder, a bird on a head): where they go it goes */ on?: { who: string; part: string; /** so much over that point, px */ up?: number }; x: number; y: number; lift: number; rot: number; /** hung on the wall or lying on a piece of the back row: people on the floor are in front of it */ back?: true; /** put there, not on its way: whoever stands nearer to us than it lies is in front of it */ rest?: true; under?: true; ring?: true; /** half under what stands there: drawn before it */ below?: true; /** from the ceiling */ hung?: true; /** flat on the wall, behind everybody and everything that stands before it */ wall?: true; /** on its way down out of this one's hand, and how far (0..1): it starts at the hand as it is drawn */ from?: string; fell?: number };
+export type Loose = { id: string; /** the so many-th length of a rope, and how deep in the room it is */ n?: number; d?: number; /** spread over somebody, so far from the middle of them */ over?: { who: string; dx: number; dy: number }; rope?: (actors: readonly ActorNow[], depthOf: (a: ActorNow) => number, cars?: readonly { m: { id: string; size: readonly number[] }; f: { p: readonly number[]; x: readonly number[]; z: readonly number[] } }[]) => Loose[]; /** on this piece of the set, its foot so many px over the foot of the piece: a modelled world puts it on the real surface, as far back as the piece is */ stands?: { on: string; up: number; /** ... and so many px behind its front edge */ back: number }; /** it sits on somebody (a cat on a shoulder, a bird on a head): where they go it goes */ on?: { who: string; part: string; /** so much over that point, px */ up?: number }; x: number; y: number; lift: number; rot: number; /** hung on the wall or lying on a piece of the back row: people on the floor are in front of it */ back?: true; /** put there, not on its way: whoever stands nearer to us than it lies is in front of it */ rest?: true; under?: true; ring?: true; /** half under what stands there: drawn before it */ below?: true; /** from the ceiling */ hung?: true; /** flat on the wall, behind everybody and everything that stands before it */ wall?: true; /** on its way down out of this one's hand, and how far (0..1): it starts at the hand as it is drawn */ from?: string; fell?: number };
 export type ActionNow = {
   /** things in the air or lying on the ground (not in anybody's hand, not standing in the set) */
   loose: Loose[];

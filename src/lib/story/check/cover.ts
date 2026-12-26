@@ -31,8 +31,9 @@ export function patchesOf(q: Any, w: Any, u: number, travel: boolean, things: Re
   return out;
 }
 /** what would stand between the lens and those a set-up is about is carried out, as both engines do it (lens2d.tsx, world3.tsx) */
-export function carriedOut(patches: readonly Patch[], frame: readonly { b: SeenBody; z: number }[]): Patch[] {
-  const gone = new Set<string>(); for (const p of patches) for (const { b, z } of frame) if (p.z < z - 0.35 && Math.min(p.box[2], b.box[2]) - Math.max(p.box[0], b.box[0]) > (b.box[2] - b.box[0]) * 0.12 && !(b.on ?? "").startsWith(p.id)) gone.add(p.id); return patches.filter((p) => !gone.has(p.id));
+export function carriedOut(patches: readonly Patch[], frame: readonly { b: SeenBody; z: number }[], /** what the engine leaves standing: what somebody is at, all of it for a lens that looks straight ahead */ stays: (id: string) => boolean = () => false, /** a built set asks how much of a standing body it covers, also of somebody who swims (world3.tsx, aside3) */ solid = false): Patch[] {
+  const low = (p: Patch, b: SeenBody) => { if (!solid) return false; const h = Math.max(b.box[3] - b.box[1], ((b.box[2] - b.box[0]) * W) / H); return Math.min(p.box[3], b.box[3]) - Math.max(p.box[1], b.box[3] - h) < h * 0.3; };
+  const gone = new Set<string>(); for (const p of patches) if (!stays(p.id)) for (const { b, z } of frame) if (p.z < z - 0.35 && Math.min(p.box[2], b.box[2]) - Math.max(p.box[0], b.box[0]) > (b.box[2] - b.box[0]) * 0.12 && !(b.on ?? "").startsWith(p.id) && !low(p, b)) gone.add(p.id); return patches.filter((p) => !gone.has(p.id));
 }
 /** how far from the lens somebody is */
 export const depthIn = (cam: Any, at: P3): number => { try { return project(cam, fromMetres(at)).z; } catch { return NaN; } };

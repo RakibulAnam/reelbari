@@ -8,7 +8,7 @@ import { readState } from "./states";
  * so (states.ts); of everything else the parts are taken as they are and changed: two halves apart, a crack and shards, drops, lines
  * of writing. The result is an ordinary thing, so every style and the 3D stage draw it in their own hand. Pure.
  */
-export const AFTER = ["open", "closed", "torn", "broken", "cut", "empty", "full", "wet", "dirty", "clean", "written", "folded", "lit", "out", /* (what pours is a thing of its own now, streamParts: this one is only read in saved reels) */ "pour"] as const;
+export const AFTER = ["open", "closed", "torn", "broken", "cut", "empty", "full", "wet", "dirty", "clean", "written", "folded", "lit", "out", /* (a cloth over somebody who lies there) */ "draped"] as const;
 export type After = (typeof AFTER)[number];
 type P = Partial<ThingPart> & { shape: string };
 const p = (shape: string, x: number, y: number, w: number, h: number, color: string, more: Omit<P, "shape"> = {}): ThingPart => ({ shape, role: "detail", x, y, w, h, rot: 0, color, opacity: 1, ...more }) as ThingPart;
@@ -40,7 +40,8 @@ export function afterThing(th: Thing, word: string): Thing {
         // a sheet unfolds: a big page with its creases; anything with a mouth has its lid beside it and dark inside
         if (FLAT.test(said)) return own([p("rect", 50, 50, 96, 96, "#f6efdc", { role: "body" }), ...[24, 37, 63, 76].map((y, i) => p("line", 48 - (i % 2) * 6, y, 52 - (i % 2) * 12, 3, "#6b6f80", { thick: 2.6 })), p("line", 50, 50, 96, 2, "#c9bd9f", { thick: 1.6 })], "", 1.55);
         return own([p("ellipse", cx + w * 0.42, b.y0 - 8, w * 0.95, Math.min(16, h * 0.24), col, { rot: 38 }), ...l, p("ellipse", cx, b.y0 + Math.min(7, h * 0.1), w * 0.86, Math.min(15, h * 0.2), "#33261f")], "");
-      case "closed": case "pour": return th;
+      case "closed": return th;
+      case "draped": return own([p("dome", 50, 84, 100, 32, col), ...[-1, 0, 1].map((i) => p("line", 50 + i * 27, 86 + i * i * 3, 24, 3, "#00000030", { rot: i * 24 + 78 })), p("round", 50, 97, 104, 6, body.color)], "", 0.9);
       // (in a hand that tilts it by 105 degrees: what runs out of the mouth goes straight down then)
       case "wet": return own([...l, ...[[0.2, 0.3], [0.7, 0.2], [0.45, 0.62], [0.82, 0.7]].map(([x, y]) => p("drop", b.x0 + w * x, b.y0 + h * y, 8, 12, "#6db7e8")), p("drop", cx - w * 0.2, b.y1 + 3, 8, 13, "#8fd0f5"), p("drop", cx + w * 0.25, b.y1 + 1, 7, 11, "#8fd0f5")]);
       case "dirty": return own([...l, ...[[0.28, 0.35], [0.66, 0.55], [0.4, 0.78]].map(([x, y], i) => p("blob", b.x0 + w * x, b.y0 + h * y, w * (0.26 - i * 0.04), h * 0.18, i % 2 ? "#5a4632" : "#7a5a3a"))]);
@@ -65,7 +66,7 @@ export function spillParts(id: string): ThingPart[] {
 }
 /** what runs out of a mouth, on its way down: a thread with drops, or a broad fall of grains */
 export function streamParts(id: string): ThingPart[] {
-  const s = stuffOf(id), c = s?.color ?? "#6db7e8"; if (!s || s.wet) return [p("round", 50, 49, 9, 94, c, { role: "body" }), p("round", 48, 45, 2.5, 74, "#ffffff", { opacity: 0.5 }), ...[[41, 80, 5], [60, 88, 5], [39, 94, 4], [63, 70, 4]].map(([x, y, w]) => p("ellipse", x, y, w, w * 1.3, c))];
+  const s = stuffOf(id), c = s?.color ?? "#6db7e8"; if (!s || s.wet) return [/* (it leaves the lip in one, narrows, sways, and comes apart into drops lower down) */ ...[[50, 7, 13, 15], [51, 18, 9, 18], [52, 31, 7, 18], [51, 44, 6, 17], [49.5, 56, 6, 15], [48.5, 67, 6.5, 13]].map(([x, y, w, h]) => p("ellipse", x, y, w, h, c, { role: "body", opacity: 0.92 })), ...[[49, 78, 7, 10], [52, 87, 6, 8], [46, 90, 5, 7], [56, 78, 4, 6], [43, 80, 3.5, 5], [50, 96, 8, 6], [39, 96, 5, 4], [61, 95, 5, 4]].map(([x, y, w, h]) => p("drop", x, y, w, h, c, { opacity: 0.9 })), p("ellipse", 49, 14, 3, 14, "#ffffff", { opacity: 0.55 }), p("ellipse", 50, 36, 2, 14, "#ffffff", { opacity: 0.45 })];
   return [p("round", 50, 46, 15, 90, c, { role: "body" }), p("round", 50, 70, 23, 56, c), ...[[37, 40, 5], [64, 34, 5], [34, 62, 6], [67, 58, 6], [31, 82, 6], [70, 80, 7], [40, 95, 6], [61, 95, 6], [36, 20, 4], [62, 14, 4]].map(([x, y, w]) => p("ellipse", x, y, w, w, c))];
 }
 /** the thing with a word on its front */
@@ -75,3 +76,5 @@ export function lettered(th: Thing, word: string | undefined): Thing {
 }
 /** a hand brake come off: its lever with a red grip, the rod, the block that rubbed the wheel */
 export const brakeParts = (): ThingPart[] => [p("round", 44, 48, 9, 70, "#5b626c", { role: "body", rot: 16 }), p("round", 33, 14, 17, 26, "#c8382c", { rot: 16 }), p("ellipse", 54, 80, 22, 22, "#3a3f47"), p("ellipse", 54, 80, 9, 9, "#c9ced6"), p("round", 74, 88, 40, 14, "#7a5636"), p("round", 74, 95, 44, 7, "#3a3f47")];
+/** one length of a rope or of a chain, upright: the next one goes on where it ends */
+export const ropeParts = (chain: boolean, c = chain ? "#8d96a3" : "#c9a060"): ThingPart[] => chain ? [0, 1, 2, 3].flatMap((i) => [p("ring", 50, 14 + i * 24, i % 2 ? 10 : 17, 30, i % 2 ? "#6b7480" : c, { role: "body", thick: 5 })]) : [p("round", 50, 50, 9, 100, c, { role: "body" }), ...[10, 30, 50, 70, 90].map((y) => p("line", 50, y, 10, 2.5, "#8a6636", { thick: 2.5, rot: 35 }))];

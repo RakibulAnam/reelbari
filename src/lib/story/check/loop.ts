@@ -29,7 +29,7 @@ const BODIES = /^C(?:5|8|11|12)$/;
  * Measured on 36 stories nobody built for: the faults left (weighed) are 15.3 at 2 looks per second of film, 13.2 at 4, 12.5 at 8 and the same
  * from 12 on without any limit; before the camera nothing is gained after 4. Per second of film: `stage` before there is a camera, `film` with it, `near` for the other pictures of closer.ts, `told` for those of subjects.ts.
  */
-export const MOST = { stage: 8, film: 16, near: 12, told: 16 };
+export const MOST = { stage: 8, film: 16, near: 12, told: 20 };
 /** only against a check that hangs, ms of its own work (what other reels do meanwhile does not count): about five times the longest seen */
 const FAR = 60_000;
 type Clock2 = { ms: number; hung: boolean };
@@ -125,7 +125,7 @@ export function carriersOf(t: SceneTimeline): SceneTimeline {
   const own = (x: Staging["shots"][number]) => { const b = x.world; return !!(b?.arena || b?.surfaces?.length || b?.medium || b?.assemblies?.length || b?.forces?.length || b?.supports?.some((q) => /* (a swimmer alone is not a world: the water is) */ q.by !== "medium")); };
   // nature only: a crowd that "erupts" is no explosion, a match is the record's own, and how a body holds itself is the record's to say
   const shots = st.shots.map((sh, i) => {
-    const q = had.shots[i], b = q?.world && offTheLine(q.world); if (!q || !b || own(sh)) return sh; /* (stairs are a piece of the record's place, never read out of the words once more: somebody who carries a thing "down" got steps through every room) */ if (b.surfaces?.some((x) => x.kind === "steps")) return sh; const forces = (b.forces ?? []).filter((f) => f.kind === "wind" || f.kind === "flow"); if (!b.surfaces?.length && !b.medium && !forces.length) return sh; any = true;
+    const q = had.shots[i], b = q?.world && offTheLine(q.world); if (!q || !b || own(sh)) return sh; /* (stairs are a piece of the record's place, never read out of the words once more: somebody who carries a thing "down" got steps through every room) */ if (b.surfaces?.some((x) => x.kind === "steps")) return sh; /* (nor a rope that somebody ties or pulls by: the record has it from their hand to what it holds) */ if (sh.lays?.some((x) => x.line) && b.surfaces?.some((x) => x.kind === "rope")) return sh; const forces = (b.forces ?? []).filter((f) => f.kind === "wind" || f.kind === "flow"); if (!b.surfaces?.length && !b.medium && !forces.length) return sh; any = true;
     const told = sh.world?.supports ?? [], carried = b.surfaces?.length || b.medium ? b.supports ?? [] : [], supports = [...carried, ...told.filter((x) => !carried.some((y) => y.who === x.who))], moved = q.set !== sh.set;
     return { ...sh, ...(moved ? { set: q.set, actors: q.actors } : {}), world: { ...sh.world, ...(b.place ? { place: b.place } : {}), ...(b.surfaces ? { surfaces: b.surfaces } : {}), ...(b.medium ? { medium: b.medium } : {}), ...(forces.length ? { forces } : {}), ...(supports.length ? { supports } : {}) } };
   }); return any ? { ...t, staging: { ...st, sets: had.sets.length >= st.sets.length ? [...st.sets, ...had.sets.slice(st.sets.length)] : st.sets, shots } } : t;

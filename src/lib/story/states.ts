@@ -3,7 +3,7 @@
  * curtain was behind it. The record often says only "stands" and leaves the place out: then the deed is told and nothing changes in the
  * picture. Only what is EMPTY is filled. What the record gives wins, also against the deed: that is counted (`against`), not mended.
  */
-import { burstsFrom, DRIVES, LEAVES, leavesIn } from "./rules"; import { VEHICLE } from "./repair";
+import { burstsFrom, DRIVES, LEAVES, leavesIn, looksUnder } from "./rules"; import { VEHICLE } from "./repair";
 import type { Deed, Is, Rec, Rel } from "./types";
 
 /** what carries or hides somebody, by the last word of its name */
@@ -24,8 +24,32 @@ export type Against = { who: string; s: number; is: string; told: string };
 const CAB = /(?:^|-)(?:truck|lorry|bus|car|van|taxi|tram|jeep|train|pickup)$/;
 /** the same record with drivers in their seats wherever a deed ends on what they drive */
 const seated = (rec: Rec): Rec => { const bad = (d: Deed) => DRIVES.test(d.who) && d.end?.rel === "on" && !!d.end.of && CAB.test(d.end.of) && /^(?:ride|sit)$/.test(d.end.pose); return rec.beats.some((b) => b.deeds.some(bad)) ? { ...rec, beats: rec.beats.map((b) => ({ ...b, deeds: b.deeds.map((d) => (bad(d) ? { ...d, end: { ...d.end!, pose: "sit" as const, rel: "in" as const } } : d)) })) } : rec; };
+const HOLLOW = /^(?:chest|box|trunk|crate|basket|barrel|sack|bag|suitcase|drum)$/, LAND = /\b(?:bank|ghat|shore|jetty|pier|dock|harbou?r|beach|island|bridge)s?\b/i, OPEN = /\b(?:river|sea|lake|ocean|bay)\b/i, FLOATS = /(?:^|-)(?:boat|rowboat|canoe|raft|dinghy|ship|launch|trawler)$/, MANY = /(?:^|-)(?:team|side|squad|crowd|players|friends|fans|mates|teammates|people|men|villagers|soldiers|others)$/;
+/** what the words of the deeds say and their ends leave out: what bursts out of a chest was not seen getting ready, "the team" are those who have just run up, and whoever comes to a boat out on the water stands in it */
+function meant(rec: Rec): Rec {
+  const cast = new Set(rec.cast.map((c) => c.id)), things = { ...rec.things }; let changed = false;
+  /* (somebody's shoulders are no furniture) */ const part = (h: string) => /^(?:shoulders?|arms?|backs?|laps?|hands?|heads?|feet|foot|knees?)-of-/.test(h); if (rec.places.some((p) => p.has.some(part))) { changed = true; rec = { ...rec, places: rec.places.map((p) => ({ ...p, has: p.has.filter((h) => !part(h)) })) }; }
+  const box = rec.beats.flatMap((b) => b.deeds.map((d) => burstsFrom(d.how)?.split(" ").find((w) => HOLLOW.test(w)))).find((w) => !!w && !Object.keys(things).some((k) => k.endsWith(w)) && !rec.places.some((p) => p.has.some((h) => h.endsWith(w)))); const boxId = box === "chest" ? /* (a chest is a part of a body too) */ "lidded-box" : box; if (box) { things[boxId!] = "on ground"; changed = true; }
+  const beats = rec.beats.map((b) => {
+    const place = rec.places.find((p) => p.id === b.place), near = `${place?.what ?? ""} ${place?.has.join(" ") ?? ""}`.replace(/-/g, " "), boat = OPEN.test(near) && !LAND.test(near) ? rec.cast.map((c) => rec.start[c.id]).concat(rec.beats.filter((q) => q.place === b.place && q.s <= b.s).flatMap((q) => q.deeds.map((d) => d.end!))).find((i) => i?.of && i.rel === "in" && FLOATS.test(i.of))?.of : undefined;
+    let deeds = b.deeds.filter((d, k) => !(d.made && d.do === "stand" && d.end?.pose === "stand" && !d.end.of && b.deeds.slice(k + 1).some((q) => q.who === d.who && burstsFrom(q.how) && !rec.beats.some((x) => x.deeds.some((y) => y.who === d.who && y !== d && (x.s < b.s || x === b && b.deeds.indexOf(y) < k)))))); if (deeds.length !== b.deeds.length) changed = true;
+    if (boxId === "lidded-box") deeds = deeds.map((d) => (/^own chest/.test(d.move?.at ?? "") ? { ...d, move: undefined } : d));
+    /* (the chest is there before anything comes out of it, and whoever pulls its lid pulls at it) */ deeds = deeds.map((d) => (box && !d.to && !d.with && /^(?:open|pull|lift|look|search|push)$/.test(d.do) && `${d.how}`.includes(box) ? ((changed = true), { ...d, to: boxId!, ...(d.move?.at?.startsWith("own") ? { move: undefined } : {}) } as Deed) : d));
+    deeds = deeds.map((d) => {
+      if (/^(?:search|look|other|bend)$/.test(d.do) && looksUnder(d.how) && d.to && /(?:^|-)(?:bed|cot|charpoy|sofa|couch|table|desk|chair|bench|cart|car|van|truck|cupboard|wardrobe|almirah|shelf|carpet|rug)$/.test(d.to) && /^(?:crouch|stand|bend)$/.test(d.end?.pose ?? "stand") && cast.has(d.who)) { changed = true; return { ...d, do: "search" as const, end: { pose: "kneel" as const, rel: "at" as const, of: d.to } }; }
+      /* (on the shoe somebody wears: on that somebody's foot) */ const worn = d.end?.of && !cast.has(d.end.of) ? /^(?:in|on) (\S+) (?:body|foot|feet|legs?)$/.exec(things[d.end.of] ?? "")?.[1] : undefined; if (worn && cast.has(worn) && worn !== d.who && d.end!.rel === "on") { changed = true; return { ...d, ...(d.to === d.end!.of ? { to: worn } : {}), end: { ...d.end!, of: worn } }; }
+      if (!d.end || !cast.has(d.who)) return d;
+      /* (nobody ends up on top of what they push or pull along) */ if (/^(?:push|pull)$/.test(d.do) && d.to && d.to === d.end.of && !cast.has(d.to) && d.end.rel === "on") { changed = true; return { ...d, end: { pose: "stand" as const, rel: "beside" as const, of: d.to } }; }
+      if (d.end.rel === "on" && d.end.of && !cast.has(d.end.of) && MANY.test(d.end.of)) { const up = b.deeds.find((q) => q.who !== d.who && cast.has(q.who) && q.end?.of === d.who); if (up) { changed = true; return { ...d, end: { ...d.end, pose: "ride" as const, of: up.who } }; } }
+      if (boat && d.end.pose === "stand" && !d.end.rel) { changed = true; return { ...d, end: { pose: "stand" as const, rel: "in" as const, of: boat } }; }
+      return d; });
+    /* (two who lift somebody together: they are on the first one, and the second stands close on their other side and helps) */ const on = new Map<string, string>(); deeds = deeds.map((d) => { if (!/^(?:lift|carry)$/.test(d.do) || !d.to || !cast.has(d.to)) return d; const v = d.then?.[d.to], first = on.get(d.to); if (!first) { if (v) on.set(d.to, d.who); return d; } if (first === d.who || !v) return d; changed = true; const { [d.to]: _v, ...rest } = d.then!; void _v; const { then: _t, ...own } = d; void _t; return { ...own, ...(Object.keys(rest).length ? { then: rest } : {}), end: { pose: "stand" as const, rel: "beside" as const, of: d.to } } as Deed; });
+    return { ...b, deeds };
+  });
+  return changed ? { ...rec, beats, things } : rec;
+}
 function run(rec0: Rec): { rec: Rec; against: Against[] } {
-  const rec = seated(rec0);
+  const rec = seated(meant(rec0));
   const against: Against[] = [], start = { ...rec.start }; let places = rec.places, changed = false;
   const first = new Map<string, { d: Deed; place: string; s: number }>(); for (const b of rec.beats) for (const d of b.deeds) if (!first.has(d.who)) first.set(d.who, { d, place: b.place, s: b.s });
   for (const p of rec.places) if ((LONE.test(p.id) || LONE_IN.test(p.id) && !p.in) && !p.has.some((h) => h === p.id || h.startsWith(`${p.id}-`))) { places = places.map((q) => (q === p ? { ...q, has: [...q.has, q.id] } : q)); changed = true; }

@@ -123,6 +123,12 @@ const bread = (w: string): Solid3 => { const round = /\b(?:bun|roll)\b|বান
   const b = new Bench(look), m = b.on(), c = "#c9873f"; m.ball(0.48, c, 0, 0.24, 0, { sy: round ? 0.62 : 0.54, sz: round ? 1 : 0.56 }); m.ball(0.42, "#e0a75a", 0, 0.32, 0.02, { sy: 0.5, sz: round ? 1 : 0.55 }); for (const x of round ? [0] : [-0.2, 0, 0.2]) m.stick([x - 0.06, 0.5, -0.1], [x + 0.06, 0.46, 0.16], 0.028, "#f3d9a4"); return b.build({ size: 0.4, kind: "small", seed: 14 });
 } }; };
 
+/** a full sack: it bulges, sags at the bottom and is tied off at its neck */
+const sack = (w: string): Solid3 => ({ px: 210, grip: [0, 0.6, 0.1], tip: 0, turn: 0, parts: boxed(72, 100), make: (look) => {
+  const b = new Bench(look), m = b.on(), c = colourIn(w, "#cdb07a"); m.ball(0.36, c, 0, 0.3, 0, { sy: 0.84, sz: 0.78 }); m.ball(0.33, c, 0.01, 0.52, 0, { sy: 0.9, sz: 0.76 }); m.ball(0.12, shade(c, -0.08), -0.24, 0.08, 0, { sz: 1.3 }); m.ball(0.12, shade(c, -0.08), 0.24, 0.08, 0, { sz: 1.3 });
+  m.cyl(0.1, 0.2, 0.14, c, 0, 0.76, 0); m.ring(0.105, "#7a5a30", 0, 0.88, 0, { rx: Math.PI / 2 }); m.cyl(0.19, 0.09, 0.11, shade(c, 0.12), 0, 0.89, 0); for (const x of [-0.18, 0.02, 0.2]) m.stick([x, 0.3, 0.27], [x * 0.5, 0.68, 0.2], 0.008, shade(c, -0.3)); return b.build({ size: 0.5, kind: "small", seed: 15 });
+} });
+
 /** a cup that is won: a bowl on a stem, two big handles, a dark foot */
 const trophy = (w: string): Solid3 => ({ px: 150, grip: [0, 0.3, 0.05], tip: 0, turn: 0, parts: boxed(90, 100), make: (look) => {
   const b = new Bench(look), m = b.on("gloss"), c = colourIn(w, "#f0b52a"); b.on().box(0.46, 0.14, 0.4, "#5a3424", 0, 0, 0); m.cyl(0.07, 0.14, 0.2, c, 0, 0.13, 0); m.cyl(0.33, 0.13, 0.52, c, 0, 0.31, 0); m.ring(0.325, shade(c, 0.2), 0, 0.83, 0, { rx: Math.PI / 2 }); m.cyl(0.28, 0.28, 0.02, shade(c, -0.45), 0, 0.815, 0);
@@ -157,6 +163,7 @@ const umbrella = (w: string): Solid3 => ({ px: 300, grip: [0, 0.12, 0], tip: 0, 
 const FORMS: [RegExp, (words: string) => Solid3][] = [
   [/^(?!.*(?:closed|folded|furled|shut|stand)).*(?:\bumbrella\b|\bparasol\b|ছাতা)/i, umbrella],
   [/\btrophy\b|ট্রফি/i, trophy],
+  [/^(?!.*\b(?:race|torn|empty|sacks)\b).*(?:\bsack\b|\bgunny\b|বস্তা)/i, sack],
   [/^(?!.*(?:plate|bowl|cup|pot)).*(?:\bspoon\b|\bladle\b|চামচ)/i, spoon],
   [/\breceiver\b|\bhandset\b|রিসিভার/i, receiver],
   [/\bcob ?web\b|\bspider.?s? ?web\b|মাকড়সার জাল|মাকড়সার জাল/i, web],

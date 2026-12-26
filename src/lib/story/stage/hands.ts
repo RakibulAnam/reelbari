@@ -4,12 +4,12 @@ import { isWorn, wornKindOf } from "../../../remotion/stage/worn";
 import type { Step } from "../../../remotion/stage/types";
 import { layPoint } from "../../../remotion/stage/steps";
 import { pieceId } from "../../studio/brief";
-import { before } from "../play";
+import { before, nowOf } from "../play";
 import type { Mark } from "../types";
 import { acting, feelsOf, onlooking, resting } from "./face";
 import { guess, toolFor } from "../move";
 import { bodyGoal } from "../goals";
-import { holdTrue } from "./hold";
+import { drape, holdTrue } from "./hold";
 import { groupOf, type Scene } from "./scene";
 import { pieceAt, words } from "./spots";
 import { LOOSE, nowhere, onBody, playMove, preset } from "./parts";
@@ -130,7 +130,7 @@ export function handsEnd(S: Scene, say: string | null): void {
     if (ON.test(was.v.at) && !ON.test(h.v.at) && S.keys[from]) S.wears.push({ t: S.T(s), who: from, kind, on: false, ...(thing ? { thing } : {}) }); if (!ON.test(was.v.at) && ON.test(h.v.at) && thing && S.keys[from]) S.key(from, s, { hold: null as never });
   }
   // a coat round the shoulders
-  for (const h of S.told.holds) { const who = S.who(h.v.who)[0], k = words(h.v.thing), a = S.at(h.a); if (/^(?:back|neck|head|eyes)$/.test(h.v.at) && /\b(?:coat|jacket|shawl|blanket|quilt|towel|cloak)\b/.test(k) && !wornKindOf(k) && S.keys[who] && a < S.sec && S.at(h.b) > 0) { const thing = S.drawn(h.v.thing); S.wears.push({ t: S.T(Math.max(0, a)), who, kind: isWorn("coat") ? "coat" : "scarf", on: true, ...(thing ? { thing } : {}) }); if (S.at(h.b) < S.sec) S.wears.push({ t: S.T(S.at(h.b)), who, kind: isWorn("coat") ? "coat" : "scarf", on: false, ...(thing ? { thing } : {}) }); } }
+  for (const h of S.told.holds) { const who = S.who(h.v.who)[0], k = words(h.v.thing), a = S.at(h.a); if (/^(?:back|neck|head|eyes)$/.test(h.v.at) && /\b(?:coat|jacket|shawl|blanket|quilt|towel|cloak)\b/.test(k) && !wornKindOf(k) && S.keys[who] && a < S.sec && S.at(h.b) > 0) { const thing = S.drawn(h.v.thing); if (thing && nowOf(S.told.is[h.v.who], h.a)?.pose === "lie" && drape(S, who, thing, Math.max(0, a))) { for (const l of Object.values(S.keys)) if (l.some((k) => k.hold === thing)) l.push({ t: S.T(Math.max(0, a)), hold: null as never }); continue; } S.wears.push({ t: S.T(Math.max(0, a)), who, kind: isWorn("coat") ? "coat" : "scarf", on: true, ...(thing ? { thing } : {}) }); if (S.at(h.b) < S.sec) S.wears.push({ t: S.T(S.at(h.b)), who, kind: isWorn("coat") ? "coat" : "scarf", on: false, ...(thing ? { thing } : {}) }); } }
   for (const who of Object.keys(S.keys)) if (S.mem.men.has(who)) for (const f of feelsOf(S.told, groupOf(who, S.o.rec))) { const a = Math.max(0, S.at(f.a)), b = Math.min(S.sec, S.at(f.b)); if (S.at(f.b) <= 0.3 || a >= S.sec - 0.4) continue; if (!busy(S, who, a, b)) { acting(S, who, f.v, a, b, say === who, S.at(f.a) >= 0); continue; }
     // (hands that have something to do for a part of it: the body shows it while they are free, before and after)
     let from = -1, first = true; for (let x = a; x <= b + 0.15; x += 0.15) { const idle = x < b && !busy(S, who, x, Math.min(b, x + 0.15)); if (idle && from < 0) from = x; if (!idle && from >= 0) { if (x - from > 0.75) acting(S, who, f.v, from, Math.min(b, x), say === who, first && S.at(f.a) >= 0 && from - a < 0.8); from = -1; first = false; } } }

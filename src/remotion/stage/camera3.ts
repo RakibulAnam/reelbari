@@ -78,7 +78,7 @@ const PAST = 190;
 function cropOf(v: CamView, need: readonly Box3[], bubble: boolean): Cam {
   const one: Cam = { kind: "crop", s: 1, tx: 0, ty: 0 }, top = bubble ? SAFE.said : SAFE.top, sub = need[0], tight = v.share > 0.66;
   const low = tight ? clamp(1 - 0.62 / v.share, 0, 0.72) : 0, b = boundsOf(one, need.flatMap((q) => pointsOf(q, q === sub || tight ? low : 0)));
-  const most = Math.min((W - 2 * SAFE.side) / Math.max(1, b.r - b.l), (SAFE.bottom - top) / Math.max(1, b.b - b.t)), s = clamp(Math.min(most, v.share / Math.max(0.02, shareOf(one, sub))), 1, 3.2);
+  const most = Math.min((W - 2 * SAFE.side) / Math.max(1, b.r - b.l), (SAFE.bottom - top) / Math.max(1, b.b - b.t)), s = clamp(Math.min(most, v.share / Math.max(0.02, shareOf(one, sub))), 1, /* (whoever sits in a machine that stands far back on the page is small: their face may be come nearer to) */ shareOf(one, sub) < 0.06 ? 4.6 : 3.2);
   // the drawn stage ends at its edges: the crop stays inside it
   const face = project(one, sub.head), wantX = v.at ? v.at[0] * W - face.x * s : W / 2 - ((b.l + b.r) / 2) * s, wantY = v.at ? v.at[1] * H - face.y * s : clamp(1020 - ((b.t + b.b) / 2) * s, top - b.t * s, SAFE.bottom - b.b * s);
   const tx = clamp(wantX, Math.max(W - W * s, Math.min(SAFE.side - b.l * s, W - SAFE.side - b.r * s)), Math.min(0, Math.max(SAFE.side - b.l * s, W - SAFE.side - b.r * s)));

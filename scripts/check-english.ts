@@ -14,7 +14,7 @@ import { SceneTimelineSchema, type SceneTimeline, type TemplateId } from "../src
 import { DOC_EXAMPLE_EN, docFormatRules, toldAbout, saidAloud } from "../src/lib/director/scriptdoc";
 import { analysisPrompt, offlineAnalysis } from "../src/lib/director/analysis";
 import { speakNumbers } from "../src/lib/director/numbers";
-import { docFromLines } from "../src/lib/director/pasted";
+import { docFromLines, putLinesBack } from "../src/lib/director/pasted";
 import { budgetBrief, lengthBudget, readInput, saysExactly, scriptFit, scriptSeconds } from "../src/lib/director/plan";
 import { runStudio, type Caller } from "../src/lib/studio";
 import { abroad, recipeSystem } from "../src/lib/studio/casting";
@@ -40,6 +40,11 @@ for (const [t, names, w] of [
   ["I ran to the mirror and screamed. My dad came in.", ["Ollie"], false], ["My sister said she could cut my hair.", ["Ollie", "Nadia"], false], ["Gus tipped his hat and said, ticket, please.", ["Gus"], false], ["আমি এক পায়ে জুতা পরে দৌড় দিলাম।", ["আমি"], false],
   ["You won't believe what my cat did this morning, friends.", ["Mia"], true], ["বন্ধুরা, আজ তোমাদের একটা গোপন কথা বলি।", ["রিনা"], true], ["রিনা বলল, তুমি কোথায় যাচ্ছ?", ["রিনা"], false], ["The bus rolls onto solid ground.", ["Maya"], false],
 ] as [string, string[], boolean][]) ok(saidAloud(t, t, names) === w, `${w ? "said" : "told"}: ${t}`);
+
+{ // the same rule where a model staged the user's script and gave a told line to somebody
+  const doc = (text: string) => ({ title: "x", sections: [{ start: 0, end: 5, name: "One", place: "", items: [{ kind: "line", who: "gus", how: "", text, sound: "" }] }] }) as never, who = (text: string) => putLinesBack(doc(text), [{ n: 1, label: "", narration: false, text }], [{ id: "gus", name: "Gus" }], 5).doc.sections[0].items.find((i) => i.kind === "line")?.who;
+  ok(who("Gus tipped his hat and said, ticket, please.") === "narrator", "a told line a model gave to Gus is told"); ok(who("Do you have a ticket, my friend?") === "gus", "a line said to somebody stays with who says it");
+}
 
 // ───────────── numbers ─────────────
 part("numbers");

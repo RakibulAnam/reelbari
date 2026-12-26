@@ -26,7 +26,7 @@ import { contactsFor, contactsNear } from "./contact";
 import { hasMoves, movedThing, stateAt, type StateKey } from "../prop/moving";
 import { JUMP_UP, climbPose, layPoint, partPoint, playSteps, type StepNow } from "./steps";
 import { charWithout, wornAt, type WornNow } from "./worn";
-import { afterThing } from "../prop/after";
+import { laterOf } from "../late";
 import { STRUCK, letGo, plainName, strike, strikeLen } from "./strike";
 
 /**
@@ -424,7 +424,7 @@ function walkIns(staging: Staging, run: { sh: Shot; i: number }[], keysOf: Map<s
 function movedNow(things: Map<string, Thing>, layout: Layout, run: readonly { sh: Shot; i: number }[], starts: readonly number[], frames: readonly number[], g: number, fps: number): Map<string, Thing> {
   let out = things; const says = run.some(({ sh }) => sh.setKeys?.some((k) => k.after));
   for (const [id, th0] of things) {
-    let th = th0; if (says) { const k = run.flatMap(({ sh, i }) => (sh.setKeys ?? []).filter((q) => q.after && q.piece === id).map((q) => ({ after: q.after!, f: starts[i] + q.t * frames[i] }))).filter((q) => q.f <= g).pop(); if (k && k.after !== "closed") { th = afterThing(th0, k.after); if (th !== th0) { if (out === things) out = new Map(things); out.set(id, th); continue; } } }
+    let th = th0; if (says) { const k = run.flatMap(({ sh, i }) => (sh.setKeys ?? []).filter((q) => q.after && q.piece === id).map((q) => ({ after: q.after!, f: starts[i] + q.t * frames[i] }))).filter((q) => q.f <= g).pop(); if (k && k.after !== "closed") { th = laterOf()?.afterThing(th0, k.after) ?? th0; if (th !== th0) { if (out === things) out = new Map(things); out.set(id, th); continue; } } }
     const prop = !!th.prop; if (!prop && !hasMoves(th)) continue;
     const names = new Set([id, ...layout.placed.filter((p) => p.thing === id).map((p) => p.id)]), keys: StateKey[] = run.flatMap(({ sh, i }) => (sh.setKeys ?? []).filter((k) => names.has(k.piece)).map((k) => ({ ...k, f: starts[i] + k.t * frames[i] })));
     // (a library prop has its own drawing of itself open; one standing in the set is opened by the stage already)
@@ -547,7 +547,8 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
     for (const k of lays) if (k.f <= g) last.set(k.thing, k);
     for (const k of last.values()) {
       const sits = /^([\w-]+)\.(head|shoulder|arm|back|neck|nose|mouth|chest|belly|lap|knee|foot)$/.exec(k.at ?? ""), host = sits ? acted.find((a) => a.who === sits[1]) : undefined;
-      if (host && sits) { if (!host.spot.startsWith("off")) { const p = partPoint(host, sits[2] === "head" ? "over" : sits[2] === "arm" ? "hand" : /^(?:shoulder|back)$/.test(sits[2]) ? "shoulder" : sits[2]); act.loose = [...act.loose.filter((l) => l.id !== k.thing), { id: k.thing, x: p.x, y: host.y + 4, lift: Math.max(0, host.y - p.y), rot: (k as { turn?: number }).turn ?? 0, rest: true, on: { who: host.who, part: sits[2] } }]; } continue; }
+      if (host && sits) { if (!host.spot.startsWith("off")) { /* (a load on the shoulder lies along it behind the head: the face is free) */ const big = sits[2] === "shoulder" && !things.get(k.thing)?.creature ? Math.max(0, (things.get(k.thing)?.height ?? 0) - 0.3) : 0; if (big) { const s = partPoint(host, "shoulder"), h = (big + 0.3) * 330; act.loose = [...act.loose.filter((l) => l.id !== k.thing), { id: k.thing, x: s.x - host.face * h * 0.5, y: host.y + 4, lift: Math.max(0, host.y - s.y) - h * 0.1, rot: -host.face * 78, rest: true, on: { who: host.who, part: "shoulder" } }]; continue; } const p = partPoint(host, sits[2] === "head" ? "over" : sits[2] === "arm" ? "hand" : /^(?:shoulder|back)$/.test(sits[2]) ? "shoulder" : sits[2]); act.loose = [...act.loose.filter((l) => l.id !== k.thing), { id: k.thing, x: p.x, y: host.y + (sits[2] === "arm" ? 40 : 4), lift: Math.max(0, host.y - p.y) + (sits[2] === "arm" ? 36 : 0), rot: (k as { turn?: number }).turn ?? 0, rest: true, on: { who: host.who, part: sits[2] } }]; } continue; }
+      if (k.line) { act.loose = [...act.loose.filter((l) => l.id !== k.thing), ...(laterOf()?.ropeNow(k as typeof k & { at: string }, g, run[run.length - 1], (g - starts[run[run.length - 1].i]) / meta.sceneFrames[run[run.length - 1].i], acted, layout) ?? [])]; continue; }
       const at0 = layPoint(k, layout);
       if (at0) lain.set(k.thing, { x: at0.x, y: at0.y - at0.lift - 36 });
       if (at0 && k.fly) { const u = (g - k.f) / 30, drop = clamp((u - 2.6) / 0.7); at0.lift = mix(690 + Math.sin(u * 5.2) * 46, 0, drop * drop); at0.x += Math.sin(u * 3.1) * 130 * (1 - drop); at0.rot = Math.sin(u * 4.3) * 38 * (1 - drop); }
@@ -556,6 +557,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
       act.loose = act.loose.filter((l) => l.id !== k.thing);
       const p = at0;
       if (p && !p.rot && !k.wall && !k.hung && !k.fly && LONG.test(`${k.thing} ${things.get(k.thing)?.what ?? ""}`)) p.rot = 88;
+      if (p && k.over) { const a = acted.find((q) => q.who === k.over); if (a) p.over = { who: a.who, dx: p.x - a.x, dy: p.y - a.y }; }
       if (p) act.loose.push(p);
     }
   }

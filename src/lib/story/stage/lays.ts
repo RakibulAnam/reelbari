@@ -2,7 +2,7 @@ import { projectionOf } from "../../../remotion/stage/styles/registry";
 import { FLOOR, frameOf, topOf, type Placed } from "../../../remotion/stage/catalog";
 import type { LayKey } from "../../../remotion/stage/types";
 import { ALOFT, OVERHEAD } from "../kinds"; import { GROUND } from "../repair";
-import { CASES, type Case } from "../../studio/pieces";
+import { CASES, type Case } from "../../studio/pieces"; import { heightOf } from "../../studio/forms";
 import type { Rec } from "../types";
 import type { Scene } from "./scene";
 import { BACK, metres, pieceAt, px, ROW, words } from "./spots";
@@ -25,6 +25,7 @@ export function layFor(S: Scene, thing: string, rel: string, of: string): Omit<L
   // (what hovers over something is in the air there, higher than heads; so is what stays up by itself, as long as nothing lets it fall)
   if (/^(?:above|over)$/.test(rel) || OVERHEAD.test(of) && !/lamp|light/.test(thing) || ALOFT.test(words(thing)) && (GROUND.test(of) || !of) && !S.told.deeds.some((d) => d.who === thing && /^(?:fall|drop|slip)$/.test(d.do))) { const m = p ? metres(p.x + p.w / 2, ROW) : S.isOne(of) ? S.mem.men.get(of)?.loc.x : undefined; return { thing, at: at(Math.max(-0.9, Math.min(0.9, m ?? freeFloor(S, 0.3, ROW)))), lift: 860 }; }
   const same = (id: string) => S.lays.filter((l, i, all) => l.at === id && l.thing !== thing && all.findIndex((q) => q.thing === l.thing && q.at === id) === i).length;
+  if (p && sill && p.def.row === "back") return { thing, at: p.id, lift: heightOf(p, "on") ?? 330, dx: [0, 90, -90][same(p.id) % 3] };
   if (p && sill) { const m = p.def.mark, bottom = p.def.wallY && !p.build ? FLOOR - p.def.wallY - 320 : m ? -(m.dy + m.h / 2) : 250; return { thing, at: p.id, wall: true, lift: Math.round(Math.max(120, bottom)), dx: [0, 90, -90][same(p.id) % 3] }; }
   if (!p && WALLED.test(of)) return { thing, at: at(metres(freeWall(S), ROW)), wall: true };
   // (in a tree it hangs from the bough people sit on, where it is seen)

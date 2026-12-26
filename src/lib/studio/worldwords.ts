@@ -70,7 +70,7 @@ const b0 = "(?<![\\u0980-\\u09ff])";
 const one = (...g: { en: string; bn: string }[]) => re(new RegExp(`\\b(?:${g.map((x) => x.en).join("|")})\\b|${b0}(?:${g.map((x) => x.bn).join("|")})`, "i"));
 const MOVES = one(G.go), UPWARD = one(G.up), HOLDS = one(G.hold), SLIPS = one(G.slip), CARRIES = one(G.carry), HEIGHT = one(G.height), STAIRS = one(G.stairs);
 /** on, along or across a rope, and no rope that is only held or pulled */
-const ON_ROPE = re(new RegExp(`\\b(?:on|along|across|over|onto|up)(?: \\S+){0,4} ${G.rope.en}\\b|${b0}(?:দড়ি|রশি|তার|ক্যাবল|শিকল)(?:র|ের|টার|টির)? ?(?:উপর|ওপর|বেয়ে|সেতু)|(?:টানটান|টানা|ঝুলন্ত|সরু|লোহার) (?:\\S+ )?(?:দড়ি|রশি|তার|ক্যাবল)(?:তে|ে)`, "i"));
+const ON_ROPE = re(new RegExp(`\\b(?:on|along|across|over|onto|up)(?: \\S+){0,4} ${G.rope.en}\\b|${b0}(?:(?:দড়ি|রশি|ক্যাবল|শিকল)(?:র|ের|টার|টির)? ?(?:উপর|ওপর|বেয়ে|সেতু)|তার(?:(?:ের|টার|টির) ?(?:উপর|ওপর|সেতু)| বেয়ে))|(?:টানটান|টানা|ঝুলন্ত|সরু|লোহার) (?:\\S+ )?(?:দড়ি|রশি|তার|ক্যাবল)(?:তে|ে)`, "i"));
 const NOT_ON_STAIRS = re(/\b(?:under|underneath|behind|beneath|beside|near|past|foot of|bottom of|opposite) (?:the |a |his |her )?(?:\w+ )?(?:stairs|staircase|stairway|steps)\b|\b(?:footsteps|steps (?:back|out|in|forward|aside|closer|away|on))\b|সিঁড়ির (?:নিচ|নীচ|পাশ|গোড়া|ঘর|কাছ)\S*/i);
 const DRY_MUD = re(/\b(?:cracked|dried|dry|baked) (?:\w+ )?mud\b|শুকনো কাদা/i), MUD = re(/\b(?:in|into|through|across|over|on) (?:the |a |deep |thick |wet |slippery |sticky |\w+ ){0,3}(?:mud|swamp|marsh|bog)\b|\bmuddy (?:\w+ )?(?:field|road|path|track|ground|bank|lane|slope|yard)\b|কাদা(?:য়|র|তে|মাটি|ভরা| ভর| মাখা রাস্তা)\S*|কর্দমাক্ত (?:মাঠ|রাস্তা|পথ|মাটি)\S*|কাদাপানি\S*/i);
 /** the parts of a ship, and the sea round it */

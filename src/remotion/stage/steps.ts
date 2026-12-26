@@ -207,6 +207,7 @@ export function playSteps(actors: ActorNow[], steps: readonly StepNow[], g: numb
         if (q.do === "shake") return { x: base.x + Math.sin(v * n0 * Math.PI * 4 + (other ? 1 : 0)) * 20 * big, y: base.y + Math.cos(v * n0 * Math.PI * 4) * 26 * big };
         if (q.do === "wave") return { x: base.x + Math.sin(v * n0 * Math.PI * 2) * 84 * big, y: base.y - Math.abs(Math.cos(v * n0 * Math.PI * 2)) * 22 };
         if (q.do === "join") { const z = Math.abs(Math.cos(v * n0 * Math.PI)); return { x: base.x + f * (56 + (other ? 1 : -1) * (3 + 26 * z * big)), y: base.y - 56 + (other ? -1 : 1) * 50 * z * big }; } // (seen from the side the hands part up and down, never behind the own back)
+        if (q.do === "tilt" && q.target === "self.head") return { x: base.x + f * 34 * a!.scale, y: base.y - 96 * a!.scale }; // (over the own head)
         if (q.do === "tilt" && q.target?.startsWith("self")) return { x: base.x + f * 130 * a!.scale, y: base.y - 40 * a!.scale };
         // what is poured into something is poured from over it, from this side of it
         if (q.do === "tilt" && q.with && q.with === a!.held && !foot) return { x: (base.x - a!.x) * f > 70 ? a!.x + f * Math.max(70, (base.x - a!.x) * f - 55) : base.x, y: Math.max(base.y - 185, sh.y + 24 * a!.scale) };

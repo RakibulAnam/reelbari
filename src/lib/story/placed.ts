@@ -1,5 +1,5 @@
 import { ANIMAL } from "./repair";
-import { darkIn, hourSaid } from "./rules";
+import { darkIn, hourSaid, wakesIn } from "./rules";
 import type { Beat, Rec, RecPlace } from "./types";
 /**
  * A place that is said is a place. The answers often keep the first place for a whole story: somebody wakes up in the street, and is
@@ -23,6 +23,7 @@ export function placed(rec: Rec): string[] {
       move(b, id, () => ({ id, what: "bedroom with a bed", in: true, ...(p.time ? { time: p.time } : {}), has: ["bed", ...(clock ? ["clock"] : [])] })); for (const x of b.deeds) if (x === d) { x.to ??= "bed"; }
       // (and the next sentence is out of doors again as it was: it has its own place)
     }
+    /* (at home it is the room with the bed) */ if (p?.in && wakesIn(rec.sentences[b.s - 1]?.text ?? "") && !p.has.some((h) => BED.test(h)) && /\b(?:rooms?|home|house|flat|apartment|hut|dorm\w*)\b/.test(p.what) && !/\b(?:living|class|bath|waiting|court|office|store|meeting)/.test(p.what) && b.deeds.some((x) => people.has(x.who))) { p.has.push("bed"); p.what = `bedroom, ${p.what}`; notes.push(`${p.id} has a bed: somebody wakes up there`); }
     for (const x of b.deeds) if (x.end && /^(?:lie|sleep)$/.test(x.end.pose) && x.end.of && !/^(?:ground|floor)$/.test(x.end.of)) lain.add(x.who);
     // whoever is on the boat is above the water, also when the story was at the bottom of it
     const up = b.deeds.find((x) => people.has(x.who) && x.end && /^(?:on|in)$/.test(x.end.rel ?? "") && BOAT.test(x.end.of ?? "")), q = at(b.place);

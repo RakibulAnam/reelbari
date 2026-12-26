@@ -6,7 +6,7 @@
 import type { DocItem, DocSection, ScriptDoc } from "@/remotion/schema";
 import { countWords, wpsOf, type ScriptLine } from "./plan";
 import { headingOf } from "./spoken";
-import { retime, slugId, type CastRef } from "./scriptdoc";
+import { retime, saidAloud, slugId, type CastRef } from "./scriptdoc";
 
 const toks = (t: string) => new Set(t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean));
 /** How alike two lines are, 0..1 (shared words over the shorter line, so a line the model split still matches). */
@@ -82,15 +82,15 @@ export function putLinesBack(doc: ScriptDoc, lines: ScriptLine[], cast: CastRef[
   const votes = new Map<string, string[]>();
   lines.forEach((l, i) => { const who = said[home[i]]?.who; if (sure[i] && l.label && who && who !== "narrator") votes.set(key(l.label), [...(votes.get(key(l.label)) ?? []), who]); });
   const { idOf, added } = speakersOf(lines, cast, votes);
-  const used = new Set<number>();
+  const used = new Set<number>(), whole = lines.map((l) => l.text).join(" ");
   const make = (i: number): DocItem => {
     const l = lines[i], there = said[home[i]];
     // the direction ("whispering") belongs to the first of the lines that stand here
     const how = there && !used.has(home[i]) ? there.how ?? "" : "";
     const mood = there && !used.has(home[i]) ? there.mood : undefined;
     used.add(home[i]);
-    // no label in the script: the model's reading of who says it, else the narrator
-    return lineItem(l, l.narration ? "narrator" : l.label ? idOf(l.label) : there?.who || "narrator", how, mood);
+    // no label in the script: told by the narrator, unless it is said TO somebody; then the model's reading of who says it
+    return lineItem(l, l.narration ? "narrator" : l.label ? idOf(l.label) : (saidAloud(l.text, whole, cast.map((c) => c.name)) && there?.who) || "narrator", how, mood);
   };
   let k = -1;
   let sections: DocSection[] = doc.sections.map((s, si) => {

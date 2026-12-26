@@ -65,12 +65,13 @@ export function dressedForWork(r: Recipe, k: Calling | undefined): Recipe {
   const job = k && JOBS.find((j) => j.id === k); if (!job) return r;
   // (the glass helmet is put on where there is no air, so it is no part of the body)
   const bare = k === "astronaut" || k === "diver" ? r.garments.filter((g) => !["head", "face"].includes(g.slot)) : r.garments;
-  if (bare.some((g) => job.fits.test(g.what))) return { ...r, garments: bare };
+  /* (a space suit is one suit from the neck to the boots, whatever cut the designer gave it: its colour stays as its border) */ if (k !== "astronaut" && bare.some((g) => job.fits.test(g.what))) return { ...r, garments: bare };
   const own = r.garments.find((g) => ["top", "full", "outer"].includes(g.slot))?.color ?? "#d8743a", slots = new Set(["top", "bottom", "full", "outer", "drape", "waist", ...job.wears.map((g) => g.slot)]);
-  const wears = job.wears.map((g) => GarmentSchema.parse({ length: 0.1, ...g, color: g.color || own, ...(g.color2 !== undefined ? { color2: g.color2 || own } : {}) }));
+  const suit = k === "astronaut" ? bare.find((g) => job.fits.test(g.what))?.color : undefined; const wears = job.wears.map((g) => (suit && /suit/.test(g.what) ? { ...g, color: suit, ...(g.color2 !== undefined ? { color2: "#eef0ee" } : {}) } : g)).map((g) => GarmentSchema.parse({ length: 0.1, ...g, color: g.color || own, ...(g.color2 !== undefined ? { color2: g.color2 || own } : {}) }));
   return { ...r, garments: [...wears, ...bare.filter((g) => !slots.has(g.slot))].slice(0, 6) };
 }
 
+const ASTRO = /\bastronauts?\b|\bcosmonauts?\b|space ?suit|নভোচারী|মহাকাশচারী/i;
 /** Puts the gear on where the world asks for it and takes it off where it does not. A thing of the story of the same kind is the story's own business. */
 export function putOnGear(staging: Staging, t: SceneTimeline, led: Ledger): Staging {
   const people = (t.characters ?? []).filter(human), told = new Set((t.things ?? []).map((x) => wornKindOf(`${x.id} ${x.what}`)).filter(Boolean)), now = new Map<string, WornKind[]>();
@@ -78,7 +79,7 @@ export function putOnGear(staging: Staging, t: SceneTimeline, led: Ledger): Stag
     const keys: WearKey[] = [];
     for (const c of people) {
       const acts = sh.actors?.[c.id]; if (!acts?.length) continue;
-      const want = needs(t, led, i, c.id).filter((k) => !told.has(k)), had = now.get(c.id) ?? [];
+      /* (whoever needs it a moment later in this same place has it on from the first moment there) */ const at = (j: number): WornKind[] => { const l0 = needs(t, led, j, c.id), n = staging.shots[j + 1], places = (t.story as { places?: { id: string; what: string; in?: boolean }[] } | undefined)?.places ?? [], l = /* (a place of the record on the moon or in space: no air there either) */ !l0.length && ASTRO.test(`${c.id} ${c.name} ${c.look ?? ""}`) && staging.sets[sh.set ?? 0]?.place === "outdoor" && places.some((p) => !p.in && /\b(?:moon|lunar|crater|asteroid|orbit|outer space)\b/.test(`${p.id.replace(/-/g, " ")} ${p.what}`) && !/\bmoonlit\b|\bunder the\b/.test(p.what)) ? (["helmet"] as WornKind[]) : l0; return l.length || !n || (n.set ?? 0) !== (sh.set ?? 0) || !n.actors?.[c.id]?.length ? l : at(j + 1); }, want = at(i).filter((k) => !told.has(k)), had = now.get(c.id) ?? [];
       for (const k of had) if (!want.includes(k)) keys.push({ t: 0, who: c.id, kind: k, on: false });
       for (const k of want) if (!had.includes(k)) keys.push({ t: 0, who: c.id, kind: k, on: true, ...(k === "helmet" ? { thing: "space_helmet" } : {}) });
       now.set(c.id, want);

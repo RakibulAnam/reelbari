@@ -63,7 +63,7 @@ export type Rec = {
 export type Mark = { s: number; k: number };
 /** from this word to that word */
 export type Span<T> = { a: Mark; b: Mark; v: T };
-export type HoldAt = "hand" | "hands" | "head" | "back" | "neck" | "eyes" | "pocket" | "mouth" | /** a shoe, a sandal: worn */ "foot";
+export type HoldAt = "hand" | "hands" | "head" | "back" | "neck" | "eyes" | "pocket" | "mouth" | /** a watch, a bangle: worn round the arm */ "wrist" | /** a shoe, a sandal: worn */ "foot";
 export type Hold = { thing: string; who: string; at: HoldAt };
 /** the record played: THE truth. Never stored, always played again (pure, under 5 ms) */
 export type Told = {
