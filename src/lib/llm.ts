@@ -500,7 +500,8 @@ const thinkingFor = (role: "writer" | "doctor" | "analysis", fallback: ChatParam
  * fixed allowance to think. LLM_ROUTER_REASONING = off | low | medium | high | default.
  */
 const MUST_REASON = new Set<string>();
-const routerReasoning = (role: Role, plain = false): Record<string, unknown> | undefined => {
+const routerReasoning = (role: Role, plain: boolean | "medium" = false): Record<string, unknown> | undefined => {
+  if (plain === "medium") return { effort: "medium", exclude: true };
   if (plain) return { enabled: false };
   // planning roles think a little; the rest fill in a form and do not need to
   // the prop designer too: measured on eight objects it had never been shown (scripts/prop-sheet.ts, December 2026), a little
@@ -533,7 +534,7 @@ const MAX_BUSY_WAIT = 20_000;
 /** Whether every model of a role is resting after failures: a caller with another way to do the job goes straight to it. */
 const resting = (role: Role) => { const l = env.llm().roles[role].filter((m) => clientFor(m)); return !l.length || l.every((m) => (DOWN.get(m) ?? 0) > Date.now()); };
 
-export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal; /** no silent thinking, whatever the role does otherwise */ plain?: boolean; /** the answer is read while it is written: told everything so far */ onText?: (soFar: string) => void } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal; /** no silent thinking, whatever the role does otherwise ("medium": more of it) */ plain?: boolean | "medium"; /** the answer is read while it is written: told everything so far */ onText?: (soFar: string) => void } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
   const now = Date.now();
   const signal = opts.signal;
   if (signal?.aborted) throw new DOMException("the caller stopped waiting", "AbortError");
@@ -788,6 +789,25 @@ export async function generateTimeline(input: GenerateInput): Promise<{ timeline
 /** The analysis or the writing, by the main models with their retries, or by the story model: one try, its own short limit. */
 const callFor = (input: { story?: boolean }, job: "analysis" | "writer", params: ChatParams) =>
   input.story ? chat(job === "analysis" ? "storyAnalysis" : "storyWriter", params, { step: 0, timeoutMs: env.llm().storyTimeoutMs }) : chat(job, params);
+
+// ───────────── a pasted script for the toon style: one small reading instead of the analysis and the writer ─────────────
+/** The draft, or null when the usual way must do it (a storyboard, no router key, two bad answers). A refusal is thrown. */
+export async function readPasted(input: GenerateInput): Promise<{ analysis: Analysis; timeline: SceneTimeline } | null> {
+  const reading = readingOf(input);
+  if (input.template !== "toon" || reading.kind !== "script" || reading.storyboard || !getClient()) return null;
+  const { READ, readAnswer } = await import("./toon/read"), layout = pastedLayout(input), n = layout.units.length;
+  const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [{ role: "system", content: READ }, { role: "user", content: `The script:\n${layout.units.map((u, i) => `${i + 1}. ${u.label ? `${u.label}: ` : u.narration ? "(narrator) " : ""}${u.text}${u.shot ? ` (seen: ${u.shot.slice(0, 200)})` : ""}`).join("\n")}\n\nThe JSON:` }];
+  for (let k = 0; k < 2; k++) try {
+    const res = await chat("characters", { messages, temperature: 0.4, max_tokens: 6000 }, { timeoutMs: 45_000, step: k, plain: true }), content = res.choices[0]?.message?.content ?? "";
+    if (isRefusal(content, res.choices[0]?.finish_reason)) throw new RefusalError();
+    const r = readAnswer(extractJson(content), n); if (typeof r === "string") throw new Error(r); if (!r.usable) throw new RefusalError();
+    const analysis = settlePlan(AnalysisSchema.parse({ usable: true, question: "", title: r.title, characters: r.people, things: r.things, plan: { mode: "pasted-script", narrator: [...r.lines.values()].some((l) => l.who === "narrator") }, production: { understood: r.title, input: "script", keepWords: true, genre: [r.genre], tone: r.tone, format: "story", people: "cast", narrator: r.narrator } }), input.topic, input.targetSeconds, input.template, undefined, "script", tongue(input));
+    const ids = new Set([...r.people, ...r.things].map((c) => c.id as string)), job: GenerateInput = { ...input, analysis };
+    const scenes = layout.units.map((u, i) => { const l = r.lines.get(i + 1), who = l && ids.has(l.who) ? l.who : ""; return { headline: headlineFrom(u.text, 5), subtext: "", voiceover: u.text, speaker: who, narrated: !who, delivery: l?.how ?? "" }; });
+    return { analysis, timeline: { ...assemble(withTheirWords({ title: r.title, characters: [], scenes }, layout, job), job, { trim: true }).timeline, writer: "ai" } };
+  } catch (err) { if (err instanceof RefusalError) throw err; console.warn(`[llm] the script's reading failed (${k + 1}): ${err instanceof Error ? err.message.slice(0, 160) : err}`); }
+  return null;
+}
 
 // ───────────── an idea: a cheap model writes the story in English, a better one retells it in Bangla ─────────────
 /** The story model's whole turn must leave the main writer time for its own. */
@@ -1373,7 +1393,7 @@ function scriptTimeline(input: GenerateInput, layout: Layout): SceneTimeline {
 // "JSON only" and the answers are read leniently.
 export const studioCall: import("./studio").Caller = async (role, req) => {
   // (the story's record is read by the model that writes the brief)
-  const ask = (strict: boolean) => chat(role === "story" ? "brief" : role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.think === false ? { plain: true } : {}), ...(req.signal ? { signal: req.signal } : {}), ...(req.onText ? { onText: req.onText } : {}) });
+  const ask = (strict: boolean) => chat(role === "story" ? "brief" : role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.think === false ? { plain: true } : req.think ? { plain: req.think } : {}), ...(req.signal ? { signal: req.signal } : {}), ...(req.onText ? { onText: req.onText } : {}) });
   try {
     return (await ask(true)).choices[0]?.message?.content ?? "";
   } catch (err) {

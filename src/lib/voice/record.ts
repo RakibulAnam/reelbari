@@ -12,7 +12,7 @@ import { createAdminClient } from "../supabase/admin";
 import { runGraph } from "./ffmpeg";
 import { fitVoicedLength, HURRIED, hurryFor } from "./fit";
 import { VoiceDayLimit } from "./gemini";
-import { voiceTogether } from "./index";
+import { voicesReady, voiceTogether } from "./index";
 import { wavDurationSec } from "./wav";
 import { tighten } from "./tighten";
 import { silentLine, VOICE_BUDGET_MS, voiceWithRetry, type VoicedScene } from "./reel";
@@ -88,6 +88,7 @@ export async function recordReel(timeline: SceneTimeline, who: { userId: string;
   const total = unvoiced(timeline).length;
   let silentLines = 0, done = total - todo.length;
   let limit: VoiceDayLimit | null = null;
+  if (todo.length) await voicesReady(timeline, todo);
   const together = todo.length > 1 ? await voiceTogether(timeline, todo) : new Map<string, VoicedScene>();
   // lines are voiced three at a time; all reels share one gate on the voice service
   const got = new Map((await mapLimit(timeline.scenes, 3, async (scene) => {

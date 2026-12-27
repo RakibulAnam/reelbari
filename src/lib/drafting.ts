@@ -6,7 +6,7 @@ import type { Genre } from "./director/craft";
 import { checkHarm, checkIdea, looksSensitive } from "./guard";
 import { readInput, scriptFit, scriptSeconds, type InputAs } from "./director/plan";
 import { inLine, queueFull } from "./draft-queue";
-import { DeadlineError, RefusalError, analyzeRequest, generateTimeline, work, writeStory } from "./llm";
+import { DeadlineError, RefusalError, analyzeRequest, generateTimeline, readPasted, work, writeStory } from "./llm";
 import { spendAiCall } from "./usage";
 import type { Language, SceneTimeline, TemplateId } from "../remotion/schema";
 
@@ -90,6 +90,9 @@ async function draft(input: { topic: string; template: TemplateId; language: Lan
     // A sensitive topic the model would not take is a "can't make", the same answer as a refusal, not "say it again".
     ? new HttpError(422, "We can't make a video about this. Describe a different story or topic.")
     : new HttpError(422, "We could not make a video from this. Describe the story or the topic you want.");
+  // a pasted script in the toon style needs only a small reading (a tenth of the price); whatever that cannot do goes the usual way
+  const read = await readPasted({ ...input, aspectRatio: "9:16", voiceProvider: "edge", voiceId: NARRATOR[input.language].female }).catch((err: unknown) => { if (err instanceof RefusalError) throw notFilmed(); throw err; });
+  if (read) return { kind: "draft", source: "llm", timeline: { ...read.timeline, voice: { ...read.timeline.voice, voiceId: NARRATOR[input.language][narratorGender(read.analysis)] } } };
   // an idea goes to the cheap story models first; whatever they cannot do, the main models do from the start
   const cheap = await writeStory({ ...input, aspectRatio: "9:16", voiceProvider: "edge", voiceId: NARRATOR[input.language].female }).catch((err: unknown) => {
     if (err instanceof RefusalError) throw new HttpError(422, err.message);

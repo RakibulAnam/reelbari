@@ -30,6 +30,8 @@ export function linesOf(t: SceneTimeline, seen: Record<string, string> = {}): Li
     const w = wordsOf(s.voiceover), of = w.length, speaker = s.speaker && !s.narrated ? s.speaker : undefined; if (!of) { out.push({ scene: s.id, from: 0, to: 0, of: 0, text: s.shot || s.subtext || s.headline }); continue; }
     const put = (from: number, to: number) => { if (to > from) out.push({ scene: s.id, from, to, of, text: w.slice(from, to).join(" "), ...(speaker ? { speaker } : {}) }); };
     const ends: number[] = []; w.forEach((x, i) => { if (i === of - 1 || /[।.!?…]["”'’)]*$/.test(x) && !/^(?:mr|mrs|ms|dr|st|no|vs|মো|ডা)\.$/i.test(x)) ends.push(i + 1); });
+    // ("…," says Tom.: who said it is no picture of its own)
+    for (let k = ends.length - 1; k > 0; k--) if (ends[k] - ends[k - 1] <= 4 && /["”’]$/.test(w[ends[k - 1] - 1]) && /^(?:says?|said|asks?|asked|shouts?|shouted|cries|cried|whispers?|whispered|বলে|বললো|বলল|বললেন)$/i.test(w[ends[k - 1]])) ends.splice(k - 1, 1);
     let a = 0;
     for (const b of ends) {
       // a word alone ("No!") belongs to what follows it
@@ -106,19 +108,27 @@ export async function directToon(t: SceneTimeline, call: Caller | null, opts: { 
   const lines = linesOf(t, opts.seen), pen = makePen(), notes: string[] = [], until = opts.until ?? Date.now() + 200_000, blank = (): Draft => ({ cast: [], places: {}, draw: {}, shots: new Map() });
   let d = blank(), ok = false; const before = readToon(opts.before);
   const cast = people(t), story = `${t.title ? `The title: ${t.title}\n` : ""}${cast.length ? `PEOPLE:\n${cast.join("\n")}\n\n` : ""}The story, line by line:\n${lines.map((l, i) => `${i + 1}. ${l.speaker ? `[${l.speaker}] ` : ""}${l.text}${l.before ? ` (seen as it begins: ${l.before})` : ""}`).join("\n")}${t.direction ? `\n\nThe client's own wishes for the picture: ${t.direction}` : ""}`;
-  const ask = async (user: string, step: number): Promise<unknown> => { const ms = Math.min(100_000 * TIME_SCALE, until - Date.now()); if (!call || ms < 8000) return null; const messages: Msg[] = [{ role: "system", content: GUIDE }, { role: "user", content: user }]; return firstJsonObject(await call("director", { messages, temperature: 0.6, maxTokens: 24_000, timeoutMs: ms, step, think: false })); };
+  const ask = async (user: string, step: number): Promise<unknown> => { const ms = Math.min(100_000 * TIME_SCALE, until - Date.now()); if (!call || ms < 8000) return null; const messages: Msg[] = [{ role: "system", content: GUIDE }, { role: "user", content: user }]; return firstJsonObject(await call("director", { messages, temperature: 0.6, maxTokens: 24_000, timeoutMs: ms, step, /* measured on one story: without thinking the plans are thinner and now and then unreadable; it costs $0.002 more */ think: "medium" })); };
   const PARTS = `Answer with ONE JSON object that holds ONLY what is new or changed, whole objects: {"cast":[..],"places":{..},"draw":{..},"shots":[..]}, each shot with its "n". Leave out what stays.`;
   const asText = () => JSON.stringify({ mood: d.mood, cast: d.cast, places: d.places, draw: d.draw, shots: [...d.shots].sort((a, b) => a[0] - b[0]).map(([n, s]) => ({ n, ...s })) });
   // a change to a film whose words are the same: only what the wish touches is written again
   const same = !!before && !!opts.note && before.shots.length === lines.length && before.shots.every((s, i) => s.from === lines[i].from && s.to === lines[i].to && s.of === lines[i].of) /* (the scenes may have new names) */;
   if (same) { d = { mood: before!.mood, cast: [...before!.cast], places: { ...before!.places }, draw: { ...before!.draw }, shots: new Map(before!.shots.map(({ scene: _s, from: _f, to: _t, of: _o, ...s }, i) => { void _s; void _f; void _t; void _o; return [i + 1, s]; })) }; }
+  let step = 0; // (a thin answer is asked for once more; a model that fails, or is thin twice, hands over to the next)
   for (let k = 0; k < 3 && !ok; k++) try {
-    const raw = await ask(same ? `${story}\n\nYour plan, as it was filmed:\n${asText()}\n\nThe client saw the film and asks for this change: "${opts.note!.slice(0, 500)}"\nChange everything the wish touches and nothing else. ${PARTS}` : `${story}${opts.note ? `\n\nThe client saw an earlier film of this story and asked: "${opts.note.slice(0, 500)}". Do it wherever it concerns the picture.${before ? ` These were its people and places; keep them just as they are, except where the wish is about them: ${JSON.stringify({ cast: before.cast, places: before.places, draw: before.draw })}` : ""}` : ""}\n\nThe JSON:`, k);
-    if (raw === null) break; if (!same) d = blank(); ok = take(d, raw, !same) && d.shots.size >= lines.length * 0.4; if (!ok) notes.push("the plan was too short, asked again");
-  } catch (e) { notes.push(`the director failed: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+    const raw = await ask(same ? `${story}\n\nYour plan, as it was filmed:\n${asText()}\n\nThe client saw the film and asks for this change: "${opts.note!.slice(0, 500)}"\nChange everything the wish touches and nothing else. ${PARTS}` : `${story}${opts.note ? `\n\nThe client saw an earlier film of this story and asked: "${opts.note.slice(0, 500)}". Do it wherever it concerns the picture.${before ? ` These were its people and places; keep them just as they are, except where the wish is about them: ${JSON.stringify({ cast: before.cast, places: before.places, draw: before.draw })}` : ""}` : ""}\n\nThe JSON:`, step);
+    if (raw === null) break; if (!same) d = blank(); ok = take(d, raw, !same) && d.shots.size >= lines.length * 0.4; if (!ok) { notes.push("the plan was too short, asked again"); if (k) step++; }
+  } catch (e) { step++; notes.push(`the director failed: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  // the first time it always reads its own film back (what the pen will really show, line by line) and does again what the line says and nobody sees
   for (let k = 0; ok && k < 2; k++) {
-    const w = wrong(d, lines, t, pen); if (!w.length) break; notes.push(`asked again: ${w.slice(0, 6).join(" | ")}`);
-    try { const raw = await ask(`${story}\n\nYour plan so far:\n${asText()}\n\nThis is wrong with it:\n- ${w.slice(0, 24).join("\n- ")}\n\n${PARTS}`, 0); if (raw === null || !take(d, raw, false)) break; } catch (e) { notes.push(`mending failed: ${e instanceof Error ? e.message.slice(0, 120) : e}`); break; }
+    const w = wrong(d, lines, t, pen); if (!w.length && k) break; if (w.length) notes.push(`asked again: ${w.slice(0, 6).join(" | ")}`);
+    const film = k ? "" : `\n\nThis is what the finished film shows, line by line:\n${lines.map((l, i) => { let s = ""; try { s = pen.tell(i); } catch { /* (a broken shot is among what is wrong) */ } return `${i + 1}. SAID: ${l.text}\n   SEEN: ${s}`; }).join("\n")}\n\nCheck it as a viewer who has the sound off. For every line: which action, which thing and which people does it name, and are they really in SEEN? An action that is told (climbs, falls, gives, breaks, takes out, eats, writes) must be seen happening, and its result after it (up in the tree, the thing in the hand). What was seen in one shot must agree with the next one: where somebody is, what they hold, wear or have done. A feeling, a name or a thought needs only the right face. Do again ONLY the shots that fail, and put first in your answer "check":[{"n":3,"missing":"nobody is seen up in the tree"}] with one entry for each of them ("check":[] and "shots":[] when all is seen).`;
+    const had: Draft = { mood: d.mood, cast: [...d.cast], places: { ...d.places }, draw: { ...d.draw }, shots: new Map(d.shots) };
+    try {
+      const raw = await ask(`${story}\n\nYour plan so far:\n${asText()}${film}${w.length ? `\n\nThis is wrong with it, mend it too:\n- ${w.slice(0, 24).join("\n- ")}` : ""}\n\n${PARTS}`, 0);
+      if (raw === null) break; const seen = obj(raw) ? list(raw.check).map((c) => `${c.n}: ${String(c.missing ?? "").slice(0, 90)}`) : []; if (seen.length) notes.push(`not seen, done again: ${seen.slice(0, 8).join(" | ")}`);
+      if (!take(d, raw, false)) break; if (wrong(d, lines, t, pen).length > w.length) { d = had; notes.push("the mending made it worse, left out"); break; }
+    } catch (e) { notes.push(`mending failed: ${e instanceof Error ? e.message.slice(0, 120) : e}`); d = had; break; }
   }
   if (ok) { const left = wrong(d, lines, t, pen); if (left.length) notes.push(`left as it is: ${left.slice(0, 8).join(" | ")}`); }
   return { plan: finish(d, lines, t), notes, ok };

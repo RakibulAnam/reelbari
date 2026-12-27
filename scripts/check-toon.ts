@@ -1,6 +1,7 @@
 /** The toon style: its script lines, its shots on the film, its director with good and bad answers, its sounds. No browser, no AI. npx tsx scripts/check-toon.ts */
 import { planReelSound } from "../src/lib/sound/plan";
 import { directToon, linesOf } from "../src/lib/toon/direct";
+import { readAnswer } from "../src/lib/toon/read";
 import { computeTimelineMeta } from "../src/remotion/meta";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
@@ -34,6 +35,19 @@ async function main() {
   for (const [name, a] of Object.entries(answers)) { const r = await directToon(bare, async () => a()); ok(r.ok === !/junk|empty|fails/.test(name), `${name}: ok is ${r.ok}`); ok(r.plan.shots.length === lines.length, `${name}: a shot for every line`); film(SceneTimelineSchema.parse({ ...bare, toon: r.plan }), `director: ${name}`); }
   film(SceneTimelineSchema.parse({ ...bare, toon: (await directToon(bare, null)).plan }), "no AI");
   const { mix, refs } = planReelSound(voiced(s)); ok(mix.enabled && mix.beds.length > 0 && mix.music && mix.hits.length > 0 && mix.beds.at(-1)!.to === mix.totalFrames, `sound: ${JSON.stringify(mix.flags)}`); ok(refs.length < 30, `${refs.length} sounds`);
+  // what a story tells is seen, however the director wrote it down: read back from the pen itself
+  { const shot = (o: object) => ({ place: "p", text: "one two three four", dur: 3, say: 2.6, cam: { on: ["man", "tiger"], size: "full" }, things: [], ...o }), told = (...shots: object[]) => { const pen = makePen(), f = pen.setup({ cast: [{ id: "man" }, { id: "tiger", kind: "tiger" }, { id: "monkey", kind: "monkey" }], places: { p: { backdrop: "city", ground: "road", pieces: [{ what: "tree", x: -1.2 }, { what: "palm", x: 1.4 }] } }, shots: shots.map(shot) }); return shots.map((_, i) => `${pen.tell(i)} !! ${f[i].join("; ")}`); };
+    const has = (s: string, re: RegExp, what: string) => ok(re.test(s), `${what}: ${s}`);
+    has(told({ who: [{ id: "man", x: -0.4, do: [{ pose: "run" }, { at: 0.4, pose: "climb", on: "tree" }] }] })[0], /climbs up the tree/, "climbs a tree");
+    has(told({ who: [{ id: "man", x: -0.4, on: "tree", do: [{ feel: "scared" }] }] })[0], /climbs up the tree/, "who was not up there is seen getting there");
+    has(told({ who: [{ id: "man", do: [{ pose: "climb" }] }], place: "nowhere" })[0], /climbs up the tree/, "a tree is put where there is none");
+    has(told({ who: [{ id: "man", do: [{ pose: "stand" }, { at: 0.5, hidden: 1 }] }] })[0], /runs out of the picture/, "nobody vanishes");
+    const bone = told({ who: [{ id: "tiger", mouth: "fishbone", do: [{ pose: "sit", feel: "pain" }] }], things: [{ what: "fishbone", x: 0 }] }, { who: [{ id: "man", x: -0.5, do: [{ arms: "pull", to: "fishbone" }] }, { id: "tiger", x: 0.5, do: [{ pose: "sit" }] }], things: [{ what: "fishbone", x: 0.5 }] });
+    has(bone[0], /mouth wide open with fishbone/, "a bone beside the beats is in the mouth"); has(bone[1], /man:.*pull.*has fishbone in the hand.*tiger: .*mouth wide open with fishbone/, "it is pulled out into the hand");
+    has(told({ who: [{ id: "monkey", on: "palm", do: [{ pose: "sit", hold: "mango" }, { at: 0.4, arms: "throw", to: "man" }] }, { id: "man", x: -0.3, do: [{}] }] })[0], /the mango flies/, "a throw");
+    has(told({ who: [{ id: "man", on: "cloud", do: [{}] }] })[0], /man is not on the cloud/, "told when a place to sit is missing");
+    has(told({ who: [{ id: "man", x: 0, do: [{}] }], things: [{ what: "ring", x: 0 }] })[0], /ring((?!hidden|too small|outside).)*$/, "a small thing does not lie behind legs");
+    const r = readAnswer({ usable: true, title: "T", cast: [{ id: "A b", kind: "person", gender: "female" }, { id: "bagh", kind: "tiger" }], lines: [{ n: 1, who: "bagh", how: "sad" }] }, 1); ok(typeof r !== "string" && r.people[0]?.id === "a-b" && r.things[0]?.id === "bagh" && r.lines.get(1)?.who === "bagh", "the small reading"); ok(typeof readAnswer({}, 1) === "string" && typeof readAnswer({ usable: true, title: "T", lines: [] }, 4) === "string", "a thin reading is refused"); }
   console.log(bad ? `${bad} failed` : "toon: all good"); process.exit(bad ? 1 : 0);
 }
 void main();

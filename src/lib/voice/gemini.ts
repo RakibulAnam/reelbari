@@ -59,13 +59,13 @@ async function call<T>(path: string, body: unknown, opts: { timeoutMs?: number; 
   }
 }
 
-export async function designVoice(design: string, gender: "male" | "female", language: "bn" | "en", model = env.gemini().model): Promise<string> {
+export async function designVoice(design: string, gender: "male" | "female", language: "bn" | "en", model = env.gemini().model, /** how long it may take: seen from 5 to 40 s */ ms = 15_000): Promise<string> {
   const wait = outUntil("design");
   if (wait) throw new VoiceDayLimit(wait);
   const j = await call<{ id?: string }>("voices", {
     store: true,
     voice: { model, type: "prompted", display_name: `reelbari-${gender}-${language}`, gender, language_code: language === "bn" ? "bn-BD" : "en-US", prompted: { input: design } },
-  }).catch((e: unknown) => {
+  }, { timeoutMs: ms, end: Date.now() + Math.max(30_000, ms + 5000) }).catch((e: unknown) => {
     if (!(e instanceof GeminiError && e.day)) throw e;
     OUT.set("design", nextQuotaDay());
     throw new VoiceDayLimit(nextQuotaDay());

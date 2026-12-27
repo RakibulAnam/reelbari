@@ -183,13 +183,13 @@ async function geminiStep(timeline: SceneTimeline, scene: Scene, text: string, s
 }
 
 /** The designed voice of a brief: designed once, then reused by every line and every reel with the same brief. */
-async function designedVoice(brief: ReturnType<typeof voiceBrief>): Promise<string> {
+async function designedVoice(brief: ReturnType<typeof voiceBrief>, ms?: number): Promise<string> {
   const key = voiceKey(brief.key);
   let voice = await getVoiceRef(key);
   if (!voice) {
     // lines are voiced side by side: a character's voice is designed once, and the other lines wait for it
     let job = designing.get(key);
-    if (!job) { job = designVoice(brief.design, brief.gender, brief.language)
+    if (!job) { job = designVoice(brief.design, brief.gender, brief.language, undefined, ms)
       // The safety filter refuses some descriptions (it dislikes words for young characters, and now and
       // then flags its own generated sample). Two plainer descriptions are tried, then a voice already
       // designed for this gender is reused, so a character never drops to a different voice engine.
@@ -208,6 +208,18 @@ async function designedVoice(brief: ReturnType<typeof voiceBrief>): Promise<stri
     voice = await job;
   }
   return voice;
+}
+
+/**
+ * The voices of a reel are designed before its first line is spoken: a new one can take 40 s, far longer than a line may wait, and
+ * lines that gave up on it were read by another voice. Tried twice; what still fails is left to each line (voiceScene).
+ */
+export async function voicesReady(timeline: SceneTimeline, scenes: readonly Scene[]): Promise<void> {
+  if (!env.gemini().apiKey || timeline.voice.provider === "openai" || reelVoices(timeline)) return;
+  const briefs = new Map(scenes.filter((s) => s.voiceover.trim()).map((s) => { const b = voiceBrief(timeline, s); return [b.key, b] as const; }));
+  await Promise.all([...briefs.values()].map(async (b) => {
+    for (const ms of [70_000, 50_000]) try { await designedVoice(b, ms); return; } catch (e) { if (e instanceof VoiceDayLimit) throw e; console.warn("[voice] a voice is not ready:", e instanceof Error ? e.message : e); }
+  }));
 }
 
 /**
