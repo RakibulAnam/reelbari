@@ -28,7 +28,16 @@ import { KitFrame, PovFrame, RigPost, ScreenSpaceLayers } from "./stage/phase5";
  * in the timeline's art style, with its voice, its sounds, any explainer visual over the top, and the
  * watermark. A timeline that was never directed gets a plain staging, so there is one way a video is made.
  */
-export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermark, appName, maxDurationSec }) => {
+/** The toon style draws the whole film itself, from a plan of its own (toon/): downloaded only for a reel in it. */
+let toonHere: React.FC<VideoProps> | null = null;
+const Toon: React.FC<VideoProps> = (p) => {
+  const { delayRender, continueRender, cancelRender } = useDelayRender(), [T, setT] = useState<React.FC<VideoProps> | null>(() => toonHere), [handle] = useState(() => (toonHere ? null : delayRender("Loading the toon pen")));
+  useEffect(() => { if (!T) void import("./toon/ToonVideo").then((m) => { toonHere = m.ToonVideo; setT(() => m.ToonVideo); }).catch(cancelRender); else if (handle !== null) continueRender(handle); }, [T, handle, continueRender, cancelRender]);
+  return T ? <T {...p} /> : <AbsoluteFill style={{ backgroundColor: p.timeline.theme.background }} />;
+};
+export const MainVideo: React.FC<VideoProps> = (p) => (p.timeline.template === "toon" ? <Toon {...p} /> : <StageVideo {...p} />);
+
+const StageVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermark, appName, maxDurationSec }) => {
   // the fonts, and the art style of this reel (each page downloads only the style it plays)
   const [readyFor, setReadyFor] = useState<string | null>(null);
   const style = timelineIn.template, parts = useMemo(() => partsOf(timelineIn).join(), [timelineIn]), need = `${style}|${parts}`, fontsReady = readyFor === need;

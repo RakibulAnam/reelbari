@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, EncodedAudioPacketSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output } from "mediabunny";
+import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, CanvasSource, EncodedAudioPacketSource, EncodedPacketSink, EncodedVideoPacketSource, Input, Mp4OutputFormat, Output } from "mediabunny";
 import { canRenderMediaOnWeb, renderMediaOnWeb } from "@remotion/web-renderer";
 import React from "react";
 import { Freeze, useCurrentFrame } from "remotion";
@@ -89,11 +89,37 @@ export function whileDrawing(): () => void {
   return () => undo.forEach((f) => f());
 }
 
+/**
+ * A toon reel is one canvas already (remotion/toon/film.ts): its pictures go straight from there into the encoder, without a page around
+ * them that is written out and painted again for every frame. Measured on a laptop: 30 s of film in 11 s, by the general way below 80 s.
+ */
+async function drawToon(reel: Reel, size: Size, frames: number[], fps: number, o: { bitrate: number; signal?: AbortSignal; onFrame?: (done: number) => void }): Promise<Blob> {
+  const { LETTERS, toonFilm } = await import("@/remotion/toon/film"), { waitForFonts } = await import("@/remotion/fonts"); await waitForFonts(LETTERS);
+  const film = toonFilm(reel.timeline, reel.watermark ? reel.appName : null); if (!film) throw new Error("this reel has no plan to draw");
+  const cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1920; const ctx = cv.getContext("2d", { alpha: false }); if (!ctx) throw new LostGraphics();
+  // (a device that cannot make the large picture gets a smaller one of the same drawing)
+  const small = size === 1080 ? null : document.createElement("canvas"), sc = small?.getContext("2d", { alpha: false }); if (small) { small.width = size; small.height = Math.round((size * 16) / 9); if (sc) sc.imageSmoothingQuality = "high"; }
+  const out = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() }), source = new CanvasSource(small ?? cv, { codec: "avc", bitrate: o.bitrate, keyFrameInterval: 2 }); out.addVideoTrack(source, { frameRate: fps });
+  let lost = false; cv.addEventListener("contextlost", () => { lost = true; });
+  try {
+    await out.start(); let rest = performance.now();
+    for (let i = 0; i < frames.length; i++) {
+      if (o.signal?.aborted) throw o.signal.reason ?? new DOMException("stopped", "AbortError"); if (lost) throw new LostGraphics();
+      film.draw(ctx, frames[i]); if (small) sc?.drawImage(cv, 0, 0, small.width, small.height);
+      await source.add(i / fps, 1 / fps); o.onFrame?.(i + 1);
+      // the page stays alive: its progress moves, its buttons answer
+      if (performance.now() - rest > 50) { await new Promise((r) => setTimeout(r)); rest = performance.now(); }
+    }
+    source.close(); await out.finalize(); const b = (out.target as BufferTarget).buffer; if (!b) throw new Error("the video came out empty"); return new Blob([b], { type: "video/mp4" });
+  } catch (e) { await out.cancel().catch(() => undefined); throw e; } finally { film.free(); cv.width = 0; if (small) small.width = 0; }
+}
+
 /** Draws frames [from, to] of the reel, silent, at a rung of the ladder. `onFrame` is called after each picture with how many frames are done. The file holds the drawn pictures only: `drawnIn` says when each comes on (join). */
 export async function drawPiece(reel: Reel, { rung, size }: Level, range: [number, number], o: { bitrate: number; signal?: AbortSignal; onFrame?: (done: number) => void }): Promise<Blob> {
   const m = computeTimelineMeta(reel.timeline, reel.maxDurationSec);
   const quality = qualityOf(reel, rung), { at, frame } = drawnIn(reel, rung, range), held = frame.length < range[1] - range[0] + 1;
   const inputProps: StepProps = { quality, ...(held ? { frames: frame } : {}), timeline: withoutSound(reel.timeline), watermark: reel.watermark, appName: reel.appName, maxDurationSec: reel.maxDurationSec };
+  if (reel.timeline.template === "toon" && reel.timeline.toon) return drawToon(reel, size, frame, m.fps, { ...o, onFrame: (n) => o.onFrame?.((at[n] ?? range[1] + 1) - range[0]) });
   let done = 0;
   const restore = whileDrawing(), lost = new AbortController(), gone = () => lost.abort();
   window.addEventListener("reelbari:lost3d", gone);

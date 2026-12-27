@@ -1,0 +1,138 @@
+{
+ "title": "কিপটে চাচার ঘরে চোর",
+ "language": "bn",
+ "template": "toon",
+ "aspectRatio": "9:16",
+ "theme": {
+  "primary": "#f2913a",
+  "secondary": "#3f7f7a",
+  "accent": "#ffd45e",
+  "background": "#2b1826"
+ },
+ "voice": {
+  "provider": "edge",
+  "voiceId": "bn-BD-PradeepNeural"
+ },
+ "characters": [
+  {
+   "id": "karim",
+   "name": "karim",
+   "gender": "male",
+   "age": "old",
+   "topColor": "#e05a2b"
+  },
+  {
+   "id": "chor",
+   "name": "chor",
+   "gender": "male",
+   "age": "adult",
+   "topColor": "#2e8b57"
+  },
+  {
+   "id": "dukandar",
+   "name": "dukandar",
+   "gender": "male",
+   "age": "adult",
+   "topColor": "#ffffff"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "s1",
+   "headline": "করিম চাচা গ্রামের",
+   "voiceover": "করিম চাচা গ্রামের সবচেয়ে কিপটে মানুষ। চায়ের দোকানে গিয়েও বলে,",
+   "durationSec": 5.5,
+   "narrated": true
+  },
+  {
+   "id": "s2",
+   "headline": "আধা কাপ দাও,",
+   "voiceover": "আধা কাপ দাও, চিনি ছাড়া!",
+   "durationSec": 2.4,
+   "speaker": "karim",
+   "narrated": false
+  },
+  {
+   "id": "s3",
+   "headline": "এক রাতে তার",
+   "voiceover": "এক রাতে তার ঘরে চোর এলো। চোর খাটের নিচে খুঁজলো, আলমারি খুঁজলো। কিচ্ছু নেই!",
+   "durationSec": 6.3,
+   "narrated": true
+  },
+  {
+   "id": "s4",
+   "headline": "শুধু একটা ভাঙা",
+   "voiceover": "শুধু একটা ভাঙা থালা, আর একটা শুকনো রুটি। চোরের চোখে পানি চলে এলো।",
+   "durationSec": 5.6,
+   "narrated": true
+  },
+  {
+   "id": "s5",
+   "headline": "আহারে, মানুষটা আমার",
+   "voiceover": "আহারে, মানুষটা আমার চেয়েও গরিব!",
+   "durationSec": 3.1,
+   "speaker": "chor",
+   "narrated": false
+  },
+  {
+   "id": "s6",
+   "headline": "সে পকেট থেকে",
+   "voiceover": "সে পকেট থেকে একশো টাকা বের করে টেবিলে রাখলো। ঠিক তখন অন্ধকারে একটা গলা শোনা গেল।",
+   "durationSec": 6.8,
+   "narrated": true
+  },
+  {
+   "id": "s7",
+   "headline": "ভাই, এত কষ্ট",
+   "voiceover": "ভাই, এত কষ্ট করে এলেন, আর একশো দেন না!",
+   "durationSec": 3.5,
+   "speaker": "karim",
+   "narrated": false
+  },
+  {
+   "id": "s8",
+   "headline": "চোর ভয়ে জানালা",
+   "voiceover": "চোর ভয়ে জানালা দিয়ে লাফ দিলো! পরদিন সকালে চাচা আবার চায়ের দোকানে।",
+   "durationSec": 5.8,
+   "narrated": true
+  },
+  {
+   "id": "s9",
+   "headline": "আজকে ফুল কাপ",
+   "voiceover": "আজকে ফুল কাপ দাও, চিনি সহ!",
+   "durationSec": 2.6,
+   "speaker": "karim",
+   "narrated": false
+  },
+  {
+   "id": "s10",
+   "headline": "দোকানদার অবাক।",
+   "voiceover": "দোকানদার অবাক।",
+   "durationSec": 2.0,
+   "narrated": true
+  },
+  {
+   "id": "s11",
+   "headline": "চাচা, টাকা পেলেন",
+   "voiceover": "চাচা, টাকা পেলেন কোথায়?",
+   "durationSec": 2.4,
+   "speaker": "dukandar",
+   "narrated": false
+  },
+  {
+   "id": "s12",
+   "headline": "চাচা ফিসফিস করে",
+   "voiceover": "চাচা ফিসফিস করে বললো,",
+   "durationSec": 2.2,
+   "narrated": true
+  },
+  {
+   "id": "s13",
+   "headline": "দরজাটা আজ রাতেও",
+   "voiceover": "দরজাটা আজ রাতেও খোলা রাখবো!",
+   "durationSec": 2.7,
+   "speaker": "karim",
+   "narrated": false
+  }
+ ]
+}

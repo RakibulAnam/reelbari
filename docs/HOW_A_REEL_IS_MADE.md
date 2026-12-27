@@ -1,6 +1,6 @@
 # How Reelbari makes a reel
 
-This describes the system as it is now (25 December 2026). There is one engine. The first drawing engine (the crop
+This describes the system as it is now (27 December 2026). There are two engines: the toon pen (the style `toon`) and the stage engine (all others). The first drawing engine (the crop
 camera, flat sets as the only sets, menu characters) was removed on 24 December 2026, before launch; git has it.
 `SYSTEM_AUDIT.md`, `ART_STYLE_TACTICS.md` and `ANIMATION_RESEARCH.md` are older history.
 
@@ -8,6 +8,7 @@ camera, flat sets as the only sets, menu characters) was removed on 24 December 
 
 | Id | Name | Stage |
 |---|---|---|
+| `toon` | Toon | its own engine, below |
 | `clay` | Clay | 3D |
 | `retro3d` | Retro 3D | 3D |
 | `lightShadow` | Light and Shadow | 2D |
@@ -35,6 +36,22 @@ own way of moving (`stage/manner`), its own direction and its own body proportio
    (`studio/shots`: moments, set-ups, cost, guards). What the engine cannot show is said in words in `timeline.gaps`.
 5. **Voices** (`src/lib/voice`): one voice per character. The shots are timed again to the spoken words (`shots/retime.ts`).
 6. **Play and render**: `src/remotion/MainVideo.tsx`, in the browser and in the renderer alike.
+
+## Toon: one director, one pen
+
+The style `toon` skips the studio, the kits and the stage. Steps 1, 2 and 5 are the same; step 3 is one call to a cheap model.
+
+- **Director** (`src/lib/toon/direct.ts`): cuts the script into lines (a sentence, or part of a long one), one shot each, and asks for one
+  JSON plan with the guide `guide.ts`. `tidy.ts` leaves out what the pen could not read. A check without AI (lines without a shot,
+  unknown people, things nobody can draw, writing nobody can read, faces cut off) asks again for those parts only, at most twice. What is
+  still wrong is put right in code; with no AI at all the reel is a plain one. A wish for a new version changes only what it touches.
+- **Plan** (`src/remotion/toon/plan.ts`): stored as `timeline.toon`. A shot knows its scene and its words, never a time; `timedShots`
+  puts it on the film by the voice's own word times. A scene ends a breath after its last word (`exactSec`).
+- **Pen** (`src/remotion/toon/engine.ts`): draws a shot at a moment on one canvas. People come from a recipe, unknown things from simple
+  shapes in the plan. It is not type-checked; `npm run check:toon` runs it with good and bad plans.
+- **Film** (`toon/film.ts`): the same pictures for the player (`ToonVideo.tsx`) and for the file (`drawToon` in
+  `lib/render/device/draw.tsx`), which go from the canvas straight into the device's encoder.
+- **Sound** (`src/lib/sound/toon.ts`): place, effects and the music's mood come from the plan.
 
 ## The stage engine
 

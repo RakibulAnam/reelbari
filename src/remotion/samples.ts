@@ -6,6 +6,8 @@ import { LIGHT_SHADOW_SAMPLE } from "./looks/lightShadow.sample";
 import { HALFTONE_COMIC_SAMPLE } from "./looks/halftoneComic.sample";
 import { RETRO_SAMPLE } from "./looks/retro3d.sample";
 import { RUBBER_SAMPLE } from "./looks/rubberHose.sample";
+import TOON_SAMPLE from "./looks/toon.sample.json";
+import toon from "./looks/plans/toon.json";
 import clay from "./looks/plans/clay.json";
 import halftoneComic from "./looks/plans/halftoneComic.json";
 import lightShadow from "./looks/plans/lightShadow.json";
@@ -22,9 +24,10 @@ const raw: Record<TemplateId, object> = {
   halftoneComic: HALFTONE_COMIC_SAMPLE,
   rubberHose: RUBBER_SAMPLE,
   retro3d: RETRO_SAMPLE,
+  toon: TOON_SAMPLE,
 };
 
-const PLANS: Record<TemplateId, object> = { clay, halftoneComic, lightShadow, nakshiKantha, notebookDoodle, retro3d, rubberHose };
+const PLANS: Record<TemplateId, object> = { clay, halftoneComic, lightShadow, nakshiKantha, notebookDoodle, retro3d, rubberHose, toon };
 const all = (plans?: Record<TemplateId, object>) => Object.fromEntries(Object.entries(raw).map(([id, t]) => [id, SceneTimelineSchema.parse({ ...t, ...plans?.[id as TemplateId], template: id })])) as Record<TemplateId, SceneTimeline>;
 /** the stories alone, as they are written */
 export const SAMPLE_STORIES = all();

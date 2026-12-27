@@ -15,7 +15,7 @@ export type OwnMood = { id: string; def: MoodDef };
 type All = Readonly<Record<string, StyleSound>>;
 
 /** every style's own sounds, one file each */
-export const STYLE_SOUNDS: Record<TemplateId, StyleSound> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle };
+export const STYLE_SOUNDS: Record<TemplateId, StyleSound> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle, toon: { sfx: [] } };
 
 export const styleSound = (template: unknown, from: All = STYLE_SOUNDS): StyleSound | undefined => (typeof template === "string" && Object.hasOwn(from, template) ? from[template] : undefined);
 /** a style's mood by its id, whichever style has it */

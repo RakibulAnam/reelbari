@@ -15,11 +15,11 @@ async function main() {
   const need = createRequire(process.cwd() + "/package.json"); const React = need("react"); const { renderToStaticMarkup } = need("react-dom/server"); const { Internals } = await import(pathToFileURL(process.cwd() + "/node_modules/remotion/dist/esm/index.mjs").href) as any;
   const { JOINS, joinProblems, transitionInto, SceneFx, TransitionOverlap } = await load("remotion/transitions/index.ts");
   const { STYLE_SOUNDS, SFX, MOODS, isCommonSfx, isMood, isModernMood, isSfx, musicFor, ownSounds, planReelSound, renderRef, renderSfx, styleSoundProblems, peakOf, writeMixFiles } = await load("lib/sound/index.ts");
-  const { TEMPLATE_IDS } = await load("remotion/schema.ts"); const { computeTimelineMeta } = await load("remotion/meta.ts"); const { soundKey, bankUrl, readMix } = await load("remotion/sound/mix.ts");
+  const { STAGE_STYLES } = await load("remotion/schema.ts"); const { computeTimelineMeta } = await load("remotion/meta.ts"); const { soundKey, bankUrl, readMix } = await load("remotion/sound/mix.ts");
   const { layerClips } = await load("remotion/sound/clips.ts"); const { ART_STYLES } = await load("remotion/stage/styles/index.ts");
   const common = { sfx: isCommonSfx, mood: (m: string) => isMood(m) || isModernMood(m) };
   // 1. what the style files say today
-  ok(TEMPLATE_IDS.every((id: string) => JOINS[id] && STYLE_SOUNDS[id]), "every style has a join file and a sound file");
+  ok(STAGE_STYLES.every((id: string) => JOINS[id] && STYLE_SOUNDS[id]), "every style has a join file and a sound file");
   ok(!joinProblems(JOINS, isSfx).length, "joins", joinProblems(JOINS, isSfx)); ok(!styleSoundProblems(common).length, "sounds", styleSoundProblems(common));
   // 2. trial entries, in this process only
   const st = (joins: unknown[], sets = [0, 0, 1, 1]) => ({ sets: [{}, {}], shots: joins.map((join, i) => ({ set: sets[i], cam: [], ...(join === undefined ? {} : { join }) })) }) as never;

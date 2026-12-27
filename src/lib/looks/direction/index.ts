@@ -9,6 +9,6 @@ import { profile as rubberHose } from "./rubberHose";
 import type { DirectorProfile } from "./types";
 
 export type * from "./types";
-export const DIRECTORS: Record<TemplateId, DirectorProfile> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle };
+export const DIRECTORS: Record<TemplateId, DirectorProfile> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle, /* (never asked: the toon style has a director of its own, src/lib/toon) */ toon: rubberHose };
 /** the director of a style */
 export function directorOf(id: TemplateId): DirectorProfile { return DIRECTORS[id]; }

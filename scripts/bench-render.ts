@@ -26,7 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import { getServeUrl, renderTimelineToFile } from "../src/lib/render/remotion";
 import { isThreeD } from "../src/remotion/looks";
-import { SceneTimelineSchema, TEMPLATE_IDS } from "../src/remotion/schema";
+import { SceneTimelineSchema, STAGE_STYLES } from "../src/remotion/schema";
 
 /** whole reels on the step weak phones take. The sum before and after says how busy this machine was */
 async function whole(): Promise<void> {
@@ -73,7 +73,7 @@ type Result = Job & {
   frames: number;
 };
 
-const STYLES = TEMPLATE_IDS;
+const STYLES = STAGE_STYLES;
 const THREE_D = new Set<string>(STYLES.filter((s) => isThreeD(s)));
 
 const args = process.argv.slice(2);

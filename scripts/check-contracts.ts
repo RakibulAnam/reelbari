@@ -6,7 +6,7 @@ import { momentsOf, retimeShots, shoot, tell } from "../src/lib/studio/shots";
 import { applyWorld } from "../src/lib/studio/worldwords";
 import { worldOf } from "../src/lib/world";
 import { BODY_ROWS, bodyFor, type Age, type Who } from "../src/remotion/recipe/build";
-import { SceneTimelineSchema, TEMPLATE_IDS, type SceneTimeline } from "../src/remotion/schema";
+import { SceneTimelineSchema, STAGE_STYLES, type SceneTimeline } from "../src/remotion/schema";
 import { cleanStaging, readCamV2 } from "../src/remotion/stage/contract";
 import { ensureStaging } from "../src/remotion/stage/direct";
 import { toStaging } from "../src/remotion/stage/fromdirection";
@@ -124,7 +124,7 @@ ok(worldAt(WORLD, { sec: 1, dur: 3 }).medium.kind === "water", "worldAt gives th
 // drafts
 const ids = new Set(SETUPS.map((s) => s.id)); ok(ids.size === SETUPS.length, "set-up ids are unique");
 const jokes = new Set<string>();
-for (const id of TEMPLATE_IDS) {
+for (const id of STAGE_STYLES) {
   const p = directorOf(id), all = new Set([...ids, ...p.signatures.map((s) => s.id)]), sum = (o: object) => Object.values(o).reduce((a: number, b: any) => a + b, 0);
   ok(p.id === id, `${id}: id`); jokes.add(p.telling.joke);
   for (const [w, o] of [["sizes", p.sizes], ["angles", p.angles], ["moves", p.moves], ["joins", p.joins]] as const) ok(sum(o) === 100, `${id}: ${w} make ${sum(o)}`);

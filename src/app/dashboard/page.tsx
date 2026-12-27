@@ -102,7 +102,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <Link href="/studio/new" className={buttonVariants({ size: "lg", className: "mt-5" })}>{t("শুরু করুন", "Start")}</Link>
             </div>
             <div className="flex justify-center gap-3" aria-hidden="true">
-              {(["clay", "nakshiKantha", "rubberHose"] as const).map((id) => (
+              {(["toon", "clay", "nakshiKantha"] as const).map((id) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={id} src={`/showcase/${id}-9x16.jpg`} alt="" className="aspect-[9/16] w-[88px] rounded-[14px] border-[3px] border-ink object-cover sm:w-[112px]" />
               ))}

@@ -18,7 +18,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Internals } from "remotion";
 import { isThreeD } from "../src/remotion/looks";
-import { SceneTimelineSchema, TEMPLATE_IDS, type SceneTimeline, type TemplateId } from "../src/remotion/schema";
+import { SceneTimelineSchema, STAGE_STYLES, type SceneTimeline, type TemplateId } from "../src/remotion/schema";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { computeTimelineMeta } from "../src/remotion/utils";
 import { ensureStaging } from "../src/remotion/stage/direct";
@@ -39,7 +39,7 @@ const LANG = process.argv.find((a) => a.startsWith("--lang="))?.slice(7) === "en
 /** a closer look at a few demo shots (1-based numbers), bigger, with the browser's log */
 const BARE = process.argv.includes("--bare");
 const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",").map((x) => Number(x) - 1).filter((x) => x >= 0);
-const STYLES = (process.argv.find((a) => a.startsWith("--style="))?.slice(8) ?? TEMPLATE_IDS.join()).split(",");
+const STYLES = (process.argv.find((a) => a.startsWith("--style="))?.slice(8) ?? STAGE_STYLES.join()).split(",");
 
 function demo(style: string): SceneTimeline {
   const raw = JSON.parse(fs.readFileSync("scripts/fixtures/showcase/fish-bargain.timeline.json", "utf8"));
@@ -152,7 +152,7 @@ for (const style of STYLES.filter((s) => !isThreeD(s as TemplateId))) {
   const sp2 = innerSpecOf(t, { set: 4, on: "x", size: "close" }, 0, m.sceneFrames);
   ok(sp2.shot.set === 4 && sp2.shot.cam.length === 1 && sp2.shot.cam[0].size === "close" && st.shots.indexOf(sp2.shot) < 0, `${style}: a set's first shot under the source's own camera (a copy)`);
 }
-for (const id of TEMPLATE_IDS.filter((s) => isThreeD(s))) ok(innerSpecOf(demo(id), { set: 0 }).template === "plain", `a ${id} reel's feeds are drawn on the 2D stage in the neutral pen`);
+for (const id of STAGE_STYLES.filter((s) => isThreeD(s))) ok(innerSpecOf(demo(id), { set: 0 }).template === "plain", `a ${id} reel's feeds are drawn on the 2D stage in the neutral pen`);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 

@@ -23,8 +23,12 @@ export { ACTIONS, BOTTOMS, CARD_KINDS, EXTRAS, HAIRS, ICONS, MOODS, PLACES, POSE
  */
 
 /** Every art style that can be rendered. Each one is described in its own file: src/remotion/looks/<id>.ts. */
-export const TEMPLATE_IDS = ["clay", "lightShadow", "nakshiKantha", "rubberHose", "halftoneComic", "retro3d", "notebookDoodle"] as const;
+export const TEMPLATE_IDS = ["clay", "lightShadow", "nakshiKantha", "rubberHose", "halftoneComic", "retro3d", "notebookDoodle", "toon"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
+
+/** The styles that play on the stage engine; toon has an engine of its own (src/remotion/toon). */
+export type StageStyle = Exclude<TemplateId, "toon">;
+export const STAGE_STYLES = TEMPLATE_IDS.filter((id): id is StageStyle => id !== "toon");
 
 /** The art styles on offer (looks/ready.ts decides which, and in what order). A style is a look, not a story format: characters, places, colours and props
  *  always come from the script. */
@@ -781,6 +785,8 @@ export const SceneSchema = z.preprocess(sceneFill, z.object({
   // Filled by /api/tts — never by the LLM.
   audioUrl: nullish(z.string().url().nullable().default(null)),
   audioDurationSec: nullish(z.number().positive().nullable().default(null)),
+  /** with its voice, the scene lasts this long and no longer (toon: a cut comes a breath after the last word) */
+  exactSec: z.number().min(0.3).max(120).optional(),
   words: nullish(z.array(WordTimingSchema).nullable().default(null)),
 }));
 export type Scene = z.infer<typeof SceneSchema>;
@@ -842,6 +848,8 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   brief: z.any().optional(),
   /** the reel's planned and rendered sound (src/lib/sound: beds, music, contact sounds), made with the voices; read by SoundLayer */
   soundMix: z.any().optional(),
+  /** the plan of a reel in the toon style, written by its own director (src/lib/toon) and drawn by its own pen (toon/engine.ts), instead of a staging */
+  toon: z.any().optional(),
   scenes: list(SceneSchema, 20).refine((a) => a.length >= 1, "At least one scene"),
 }));
 export type SceneTimeline = z.infer<typeof SceneTimelineSchema>;

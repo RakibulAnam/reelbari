@@ -2,6 +2,7 @@ import { TEMPLATE_INFO, type Language, type TemplateId } from "@/remotion/schema
 
 /** The art styles as the visitor reads about them: the English is in each look's own file, the Bangla is here. */
 const BN: Record<TemplateId, { description: string; bestFor: string }> = {
+  toon: { description: "উজ্জ্বল রঙের টুডি কার্টুন: গল্প থেকে আঁকা মানুষ আর পশুপাখি, বড় বড় চোখ, মজার মুখভঙ্গি আর প্রতি লাইনে নতুন ছবি।", bestFor: "মজার গল্প, গ্রামের গল্প, শিক্ষার গল্প, বাচ্চাদের গল্প" },
   clay: { description: "মাটির পুতুলের মতো মানুষ, পশুপাখি আর জায়গা: গায়ে আঙুলের ছাপ, স্টুডিওর নরম আলো, স্টপ-মোশন ছবির মতো থেমে থেমে নড়া।", bestFor: "হাসি, পরিবার, খাবার, পশুপাখি" },
   lightShadow: { description: "পর্দার আড়ালে একটা বাতি, সামনে ছায়াপুতুল: সোনালি নকশা কাটা কালো শরীর, রঙিন কাপড় আর স্তরে স্তরে কাগজের দৃশ্য।", bestFor: "রূপকথা, ভয়, প্রেম" },
   nakshiKantha: { description: "পুরো ছবিটাই সেলাই করা: কাঁথাফোঁড়, রঙিন সুতার ভরাট আর লোকজ পাড়। মানুষ আর গ্রাম যেন নানির পুরোনো কাঁথা থেকে উঠে এসেছে।", bestFor: "রূপকথা, ভালোবাসা, গ্রাম, উৎসব" },

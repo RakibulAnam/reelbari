@@ -52,7 +52,7 @@ export const VideoPreview = forwardRef<PlayerRef, Props>(function VideoPreview(
     };
     void (async () => {
       // (fonts and the art style come first: before that a frame is empty and says nothing)
-      for (let k = 0; k < 600 && !over && !box.current?.querySelector(solid ? ".__remotion-player canvas" : ".__remotion-player svg"); k++) await new Promise((r) => setTimeout(r, 50));
+      for (let k = 0; k < 600 && !over && !box.current?.querySelector(solid || id === "toon" ? ".__remotion-player canvas" : ".__remotion-player svg"); k++) await new Promise((r) => setTimeout(r, 50));
       const began = performance.now();
       // what two empty pictures take is the screen's own beat, not our work
       const beats: number[] = []; for (let k = 0; k < 4; k++) { const t = performance.now(); await picture(); beats.push(performance.now() - t); } const beat = Math.min(...beats.slice(1));

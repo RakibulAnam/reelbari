@@ -24,6 +24,7 @@ export function getDimensions(aspect: AspectRatio) {
 
 /** A scene lasts as long as its voiceover (+ breathing room) or its configured duration, whichever is longer. */
 export function sceneDurationInFrames(scene: Scene, fps = FPS): number {
+  if (scene.exactSec && scene.audioDurationSec) return Math.max(9, Math.round(scene.exactSec * fps));
   const audio = scene.audioDurationSec ? scene.audioDurationSec + TAIL_PADDING_SEC : 0;
   return Math.max(Math.round(fps * 2), Math.round(Math.max(scene.durationSec, audio) * fps));
 }

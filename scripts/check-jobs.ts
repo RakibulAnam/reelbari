@@ -273,8 +273,8 @@ async function main() {
   const body = (text: string, name: string) => { const i = text.lastIndexOf(`create or replace function public.${name}(`); return i < 0 ? null : text.slice(i, text.indexOf("\n$$;", i)); };
   const apart = ["charge_reel", "refund_reel", "start_render", "refund_render", "fail_device_render", "delete_project"].filter((n) => !body(schema, n) || body(schema, n) !== body(mig, n));
   ok("schema.sql and its migration have the same functions", !apart.length, apart);
-  const { TEMPLATE_IDS } = await import("../src/remotion/schema");
-  ok("the database takes every art style", TEMPLATE_IDS.every((t) => schema.split(`'${t}'`).length >= 3 && mig.includes(`'${t}'`)), TEMPLATE_IDS.filter((t) => !mig.includes(`'${t}'`)));
+  const { STAGE_STYLES } = await import("../src/remotion/schema");
+  ok("the database takes every art style", STAGE_STYLES.every((t) => schema.split(`'${t}'`).length >= 3 && mig.includes(`'${t}'`)), STAGE_STYLES.filter((t) => !mig.includes(`'${t}'`)));
   const lists = schema.match(/add constraint renders_status_check\s+check \(([^;]+)\);/g) ?? [];
   ok("schema.sql can be run again on a database with device renders", lists.length === 1 && lists[0].includes("'device'") && lists[0].includes("'expired'"), lists);
 

@@ -1406,6 +1406,13 @@ export async function designThings(timeline: SceneTimeline, ids: string[]): Prom
  * looks and the pieces already built are kept, so only what the change touches is made again.
  */
 export async function directStage(timeline: SceneTimeline, opts: { /** whose reel it is: their last reels in this style are not made again */ page?: string; note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown; /** the people of their last reels, whom nobody new may look like */ known?: readonly import("../remotion/recipe").Recipe[]; /** the script as the user typed it: its own words are what the story is */ source?: string }): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
+  // the toon style has a director and a pen of its own: no staging, no kits
+  if (timeline.template === "toon") {
+    const { directToon, withoutSilence } = await import("./toon/direct"), left = timeLeft(), { timeline: spoken, seen } = withoutSilence(timeline), r = await directToon(spoken, getClient() ? studioCall : null, { seen, ...(opts.note?.trim() ? { note: opts.note.trim(), before: timeline.toon } : {}), until: Date.now() + (Number.isFinite(left) ? left - 10_000 : 200_000) });
+    if (r.notes.length) console.info(`[toon] ${r.notes.join("; ").slice(0, 900)}`);
+    if (!r.ok) console.warn(`[toon] degraded: no plan came from the AI for "${timeline.title.slice(0, 60)}"; the film is a plain one`);
+    return { timeline: SceneTimelineSchema.parse({ ...spoken, staging: undefined, gen: undefined, toon: r.plan }), notes: r.notes, ok: r.ok };
+  }
   const { runStudio } = await import("./studio");
   const note = opts.note?.trim();
   // (with no AI key every role does its work in code: the reel is staged and filmed all the same)

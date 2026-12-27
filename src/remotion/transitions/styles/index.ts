@@ -10,7 +10,7 @@ import type { JoinDef } from "./types";
 
 export type { JoinDef } from "./types";
 /** every style's own joins, one file each */
-export const JOINS: Record<TemplateId, readonly JoinDef[]> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle };
+export const JOINS: Record<TemplateId, readonly JoinDef[]> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle, toon: [] };
 
 /** Finds a join by its id, in one style or (no style given) in all of them. Undefined: nobody has it, so it is a hard cut. */
 export function findJoin(id: string, style?: string, from: Readonly<Record<string, readonly JoinDef[]>> = JOINS): { style: string; def: JoinDef } | undefined {

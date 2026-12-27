@@ -17,7 +17,7 @@ export default async function Home() {
       <Billboard items={CATALOG} startHref={start} />
 
       <div id="rows" className="scroll-mt-20 pt-14">
-        <Row title={t("সাতটা আর্ট স্টাইল", "Seven art styles")} items={CATALOG} startHref={start} />
+        <Row title={t("আটটা আর্ট স্টাইল", "Eight art styles")} items={CATALOG} startHref={start} />
       </div>
 
       <HowItsMade />

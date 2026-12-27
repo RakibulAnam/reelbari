@@ -10,9 +10,9 @@ import { createRequire } from "node:module";
 import { runStudio } from "../src/lib/studio";
 import { SAMPLE_STORIES } from "../src/remotion/samples";
 import { isThreeD } from "../src/remotion/looks";
-import { SceneTimelineSchema, TEMPLATE_IDS, type TemplateId } from "../src/remotion/schema";
+import { SceneTimelineSchema, type TemplateId, STAGE_STYLES, type StageStyle } from "../src/remotion/schema";
 
-const SEEN: Record<TemplateId, string[]> = {
+const SEEN: Record<StageStyle, string[]> = {
   clay: [
     "Night, a village kitchen with a clay stove. Dadi bends over the round clay rice pot on the floor and looks into it, thinking.",
     "The village kitchen at night. Dadi points up with one finger, angry. Nati stands by the door, scared.",
@@ -62,13 +62,13 @@ const SEEN: Record<TemplateId, string[]> = {
 const HOLDS: Partial<Record<TemplateId, Record<number, object[]>>> = { halftoneComic: Object.fromEntries([0, 1, 3].map((i) => [i, [{ who: "goni", do: "hold", thing: "ghori" }]])) };
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
-const only = process.argv.slice(2).filter((a) => (TEMPLATE_IDS as readonly string[]).includes(a)) as TemplateId[], ai = process.argv.includes("--ai"), out = arg("--out") ?? "src/remotion/looks/plans";
+const only = process.argv.slice(2).filter((a) => (STAGE_STYLES as readonly string[]).includes(a)) as StageStyle[], ai = process.argv.includes("--ai"), out = arg("--out") ?? "src/remotion/looks/plans";
 
 /** (llm.ts is marked server-only, which outside Next is an empty module) */
 const req = createRequire(import.meta.url), mark = req.resolve("server-only"); req.cache[mark] = { id: mark, filename: mark, loaded: true, exports: {} } as unknown as NodeJS.Module;
 
 (async () => {
-  for (const id of only.length ? only : TEMPLATE_IDS) {
+  for (const id of only.length ? only : STAGE_STYLES) {
     const story = SAMPLE_STORIES[id], asked = SceneTimelineSchema.parse({ ...story, staging: undefined, gen: undefined, scenes: story.scenes.map((s, i) => ({ ...s, shot: SEEN[id][i], ...(HOLDS[id]?.[i] ? { acts: HOLDS[id]![i] } : {}) })) });
     const { timeline: made, notes } = ai ? await (await import("../src/lib/llm")).directStage(asked, { reuse: false }) : await runStudio(asked, null, { budgetMs: 30_000 }); if (process.argv.includes("--notes")) console.log(notes);
     // (in a 3D room a feed cannot lie on the room's own TV yet, feed/place.ts: it would hang in the air before somebody's face, and the TV is there anyway)

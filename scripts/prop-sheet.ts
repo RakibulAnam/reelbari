@@ -14,7 +14,7 @@ import path from "node:path";
 import { PROP_EXAMPLES } from "../src/lib/director/prop-examples";
 import { llmCost } from "../src/lib/cost";
 import { getServeUrl } from "../src/lib/render/remotion";
-import { LAUNCH_TEMPLATES, SceneTimelineSchema, ThingSchema, type Thing } from "../src/remotion/schema";
+import { STAGE_STYLES, SceneTimelineSchema, ThingSchema, type Thing } from "../src/remotion/schema";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 
 export const PROPS: [string, string][] = [
@@ -27,7 +27,7 @@ const has = (name: string) => process.argv.includes(`--${name}`);
 
 (async () => {
   const out = arg("out") ?? "test-videos/props-eval", tag = arg("tag"), from = arg("from");
-  const styles = (arg("styles")?.split(",") ?? [...LAUNCH_TEMPLATES]) as string[];
+  const styles = (arg("styles")?.split(",") ?? [...STAGE_STYLES]) as string[];
   const only = arg("only")?.split(",");
   // --props "kettle:a tea kettle;trophy:a winner's trophy" designs other things than the standard twelve
   const props = arg("props") ? arg("props")!.split(";").map((x) => x.split(":").map((y) => y.trim()) as [string, string]) : PROPS.filter(([id]) => !only || only.includes(id));

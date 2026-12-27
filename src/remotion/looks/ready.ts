@@ -5,4 +5,4 @@ import type { TemplateId } from "../schema";
  * A style that is not here still renders (scripts, stored projects); it is only not on offer. Add one when a 15 s reel in
  * it has passed the owner's eye.
  */
-export const READY: readonly [TemplateId, ...TemplateId[]] = ["clay", "lightShadow", "nakshiKantha", "rubberHose", "halftoneComic", "retro3d", "notebookDoodle"];
+export const READY: readonly [TemplateId, ...TemplateId[]] = ["toon", "clay", "lightShadow", "nakshiKantha", "rubberHose", "halftoneComic", "retro3d", "notebookDoodle"];

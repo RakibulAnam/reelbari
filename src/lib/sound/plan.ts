@@ -10,6 +10,7 @@ import { bpmOf, beatMap } from "../../remotion/stage/beatmap";
 import { atTempo, isMood, songForm, type MusicMood } from "./music";
 import { asSongForm, isModernMood, songForm2 } from "./moods2";
 import { SFX, isSfx } from "./sfx";
+import { toonSound } from "./toon";
 import { styleSound, type StyleSound } from "./styles";
 import { parseMove } from "../../remotion/stage/camera2";
 import { transitionInto } from "../../remotion/transitions/plan";
@@ -179,13 +180,13 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
     if (!timeline || !Array.isArray(timeline.scenes) || !timeline.scenes.length) return empty("no scenes");
     const st = (timeline.staging ?? undefined) as (Staging & { sound?: SoundPlan }) | undefined;
     const sound = st && typeof st === "object" && st.sound && typeof st.sound === "object" ? st.sound : undefined;
-    if (!sound && !opts.force) return empty();
+    if (!sound && !opts.force && !timeline.toon) return empty();
     const meta = computeTimelineMeta(timeline, opts.maxDurationSec ?? null);
     const total = meta.durationInFrames;
     const seed = (fin(st?.seed, 0) >>> 0) || 1;
     const shots = Array.isArray(st?.shots) ? st!.shots : [];
     const sets = Array.isArray(st?.sets) ? st!.sets : [];
-    const own = styleSound(timeline.template);
+    const own = styleSound(timeline.template), toon = toonSound(timeline, total, seed, isSfx);
     const firstPlace = timeline.scenes.find((s) => s.place)?.place;
 
     // ── per shot: register, bed, floor ──
@@ -220,8 +221,10 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
       beds.push({ from, to, ref, key: soundKey(ref), gainDb: 0 });
     });
 
+    if (toon) beds.splice(0, beds.length, ...toon.beds);
+
     // ── music on its song form, fitted to the whole reel ──
-    const mood = musicFor(sound, registers, typeof st?.tone === "object" ? st?.tone?.preset : undefined, opts.defaultMusic, own);
+    const mood = musicFor(toon?.mood ? ({ ...sound, music: toon.mood } as SoundPlan) : sound, registers, typeof st?.tone === "object" ? st?.tone?.preset : undefined, opts.defaultMusic, own);
     let music: SoundMix["music"];
     if (mood !== "none") {
       // the music is written for the reel's length rounded UP to 2 s (it fades with the reel), in one of three takes, so
@@ -239,14 +242,14 @@ export function planReelSound(timeline: SceneTimeline, opts: PlanOpts = {}): { m
     // ── the contact palette: every contact the bus will report, plus a few general takes for anything new ──
     const palette: SfxRef[] = [];
     const flags: string[] = [];
-    if (timeline.sfx !== false) {
+    if (toon) { /* (its sounds are planned shot by shot, nothing is worked out from a stage) */ } else if (timeline.sfx !== false) {
       let contacts: ReturnType<typeof contactsFor> = [];
       try { contacts = contactsFor(st ?? null, timeline, fps); } catch { contacts = []; }
       contacts.forEach((c, k) => palette.push(contactRef(c, surfaces[c.shot] ?? "dirt", registers[c.shot] ?? "comic", k)));
       for (const s of [0, 1 / 3, 2 / 3, 1]) palette.push({ kind: "sfx", id: "impact", strength: s, seed: 1 });
       for (const surf of new Set(surfaces)) palette.push({ kind: "sfx", id: "step", variant: surf, strength: 0, seed: 1 });
     } else flags.push("sfx off: contacts are silent");
-    const hits: MixHit[] = timeline.sfx === false ? [] : [...stingsFor(st, registers, meta.sceneFrames, fps, total, seed, timeline.template, own), ...worldHits(st, meta.sceneFrames, total, seed)];
+    const hits: MixHit[] = timeline.sfx === false ? [] : [...stingsFor(st, registers, meta.sceneFrames, fps, total, seed, timeline.template, own), ...worldHits(st, meta.sceneFrames, total, seed), ...(toon?.hits ?? [])];
     // the style's own takes beside the common ones, and which key stands for which
     const alias: Record<string, string> = {};
     if (own?.replace) for (const r of [...palette]) {

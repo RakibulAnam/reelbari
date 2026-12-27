@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { LAUNCH_TEMPLATES, type ArtStyle } from "@/remotion/schema";
 
 /**
- * The seven art styles: a small picture of each, and the chosen one playing beside them. Real radio buttons, so the
+ * The eight art styles: a small picture of each, and the chosen one playing beside them. Real radio buttons, so the
  * arrow keys walk through the styles and each one starts to play. On a phone the sample stands above the pictures and
  * everything fits on one screen.
  */

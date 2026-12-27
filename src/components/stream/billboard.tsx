@@ -51,7 +51,7 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
             {t("রিল বানাই আমরা।", "made into a reel.")}
           </h1>
           <p className="mt-5 max-w-[32rem] text-[clamp(18px,1.5vw,21px)] font-medium leading-snug text-ink">
-            {t("স্ক্রিপ্ট দিন, অথবা শুধু গল্পের ধরন বেছে নিন। মাটির পুতুল, ছায়াপুতুল, নকশি কাঁথা: সাতটা আর্ট স্টাইলে আপনার গল্পের চরিত্র আর দৃশ্য তৈরি হবে, প্রত্যেকের নিজের বাংলা কণ্ঠসহ।", "Paste a script, or just pick a kind of story. Clay people, shadow puppets, stitched quilts: seven art styles, with characters and places made for your story and a Bangla voice for each of them.")}
+            {t("স্ক্রিপ্ট দিন, অথবা শুধু গল্পের ধরন বেছে নিন। মাটির পুতুল, ছায়াপুতুল, নকশি কাঁথা: আটটা আর্ট স্টাইলে আপনার গল্পের চরিত্র আর দৃশ্য তৈরি হবে, প্রত্যেকের নিজের বাংলা কণ্ঠসহ।", "Paste a script, or just pick a kind of story. Clay people, shadow puppets, stitched quilts: eight art styles, with characters and places made for your story and a Bangla voice for each of them.")}
           </p>
           <div className="mt-7 flex flex-wrap gap-4">
             <Link href={startHref} className="press inline-flex h-14 items-center rounded-2xl border-[3px] border-ink bg-ink px-6 text-[18px] font-extrabold text-marigold shadow-[6px_6px_0_#e5007e] sm:px-7 sm:text-[19px]">

@@ -84,7 +84,7 @@ export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: 
     const scenes = written.scenes.map((s) => { const same = before.get(`${s.speaker ?? ""}|${s.voiceover.trim()}`); return same?.audioUrl ? { ...s, audioUrl: same.audioUrl, audioDurationSec: same.audioDurationSec, words: same.words } : s; });
     await onStep("stage", scope);
     const looks = new Map((prev.characters ?? []).map((c) => [c.id, c]));
-    const carried = SceneTimelineSchema.parse({ ...written, scenes, characters: [...(written.characters ?? []).map((c) => (looks.has(c.id) ? { ...c, ...looks.get(c.id)! } : c)), /* (whom only the record added: a defender, a team) */ ...(prev.characters ?? []).filter((c) => !(written.characters ?? []).some((x) => x.id === c.id) && ((prev.story as { cast?: { id: string }[] } | undefined)?.cast ?? []).some((x) => x.id === c.id))].slice(0, 6), builds: prev.builds, story: prev.story, staging: undefined, gen: undefined });
+    const carried = SceneTimelineSchema.parse({ ...written, scenes, /* (the film as it was: its director changes only what the wish touches) */ toon: prev.toon, characters: [...(written.characters ?? []).map((c) => (looks.has(c.id) ? { ...c, ...looks.get(c.id)! } : c)), /* (whom only the record added: a defender, a team) */ ...(prev.characters ?? []).filter((c) => !(written.characters ?? []).some((x) => x.id === c.id) && ((prev.story as { cast?: { id: string }[] } | undefined)?.cast ?? []).some((x) => x.id === c.id))].slice(0, 6), builds: prev.builds, story: prev.story, staging: undefined, gen: undefined });
     return { timeline: (await directStage(carried, { ...by, reuse: true })).timeline, scope };
   }
   await onStep("stage", scope);

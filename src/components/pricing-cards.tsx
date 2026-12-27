@@ -7,7 +7,7 @@ const COLORS = ["#ffffff", "#3aa7ff", "#ffc21a", "#e5007e"];
 
 /** What a pack gives, in Bangla. A perk that is not in this list has nothing behind it in the app and is not shown. */
 const PERKS: Record<string, string> = {
-  "No watermark": "ওয়াটারমার্ক থাকবে না", "All art styles": "সাতটা আর্ট স্টাইলই", "Bangla and English voices": "বাংলা আর ইংরেজি কণ্ঠ",
+  "No watermark": "ওয়াটারমার্ক থাকবে না", "All art styles": "আটটা আর্ট স্টাইলই", "Bangla and English voices": "বাংলা আর ইংরেজি কণ্ঠ",
   "Acted voices for every character": "প্রত্যেক চরিত্রের অভিনয় করা কণ্ঠ", "Best price per reel (about ৳17)": "রিলপ্রতি সবচেয়ে কম দাম (প্রায় ৳১৭)",
 };
 
@@ -23,7 +23,7 @@ export async function PricingTable({ signedIn }: { signedIn: boolean }) {
         price={n("৳0")}
         detail={t(`${n(FREE_TRIAL.videos)}টি রিল, প্রায় ${n(FREE_TRIAL.maxSeconds)} সেকেন্ড`, `${FREE_TRIAL.videos} reel, about ${FREE_TRIAL.maxSeconds} seconds`)}
         perVideo={t("ছোট একটা ওয়াটারমার্ক থাকবে", "With a small watermark")}
-        perks={[t("সাতটা আর্ট স্টাইলই", "All seven art styles"), t("বাংলা আর ইংরেজি কণ্ঠ", "Bangla and English voices"), t("স্ক্রিপ্ট ৩ বার নতুন করে লেখা যায়", "3 script rewrites")]}
+        perks={[t("আটটা আর্ট স্টাইলই", "All eight art styles"), t("বাংলা আর ইংরেজি কণ্ঠ", "Bangla and English voices"), t("স্ক্রিপ্ট ৩ বার নতুন করে লেখা যায়", "3 script rewrites")]}
       >
         <a href="/studio/new" className="press flex h-12 items-center justify-center rounded-2xl border-[3px] border-ink bg-background text-[17px] font-bold text-ink">
           {t("ফ্রি শুরু করুন", "Start free")}

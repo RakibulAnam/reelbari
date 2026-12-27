@@ -8,6 +8,7 @@ import { plain } from "./plain";
 import { TEMPLATE_ALIASES } from "./retired";
 import { retro3d } from "./retro3d";
 import { rubberHose } from "./rubberHose";
+import { toon } from "./toon";
 import type { DrawLook, DrawStyle, HandKey, StyleLook } from "./types";
 
 export type * from "./types";
@@ -15,7 +16,7 @@ export { READY } from "./ready";
 export { TEMPLATE_ALIASES } from "./retired";
 
 /** Every art style that can be rendered. */
-export const LOOKS: Record<TemplateId, StyleLook> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle };
+export const LOOKS: Record<TemplateId, StyleLook> = { clay, lightShadow, nakshiKantha, rubberHose, halftoneComic, retro3d, notebookDoodle, toon };
 export const mapLooks = <T>(f: (look: StyleLook) => T): Record<TemplateId, T> => Object.fromEntries(Object.values(LOOKS).map((l) => [l.id, f(l)])) as Record<TemplateId, T>;
 
 const SHORT: Record<string, DrawStyle> = { flat: "plain", cartoon: "plain", plain: "plain", doodle: "notebookDoodle", notebook: "notebookDoodle" };

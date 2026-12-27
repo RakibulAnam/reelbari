@@ -7,11 +7,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { renderTimelineToFile } from "../src/lib/render/remotion";
-import { SceneTimelineSchema, TEMPLATE_IDS } from "../src/remotion/schema";
+import { SceneTimelineSchema, STAGE_STYLES } from "../src/remotion/schema";
 
 const [outArg, ...only] = process.argv.slice(2).filter((a) => a !== "--extras");
 const outDir = outArg || "out/screen-sheet";
-const styles = only.length ? only : [...TEMPLATE_IDS];
+const styles = only.length ? only : [...STAGE_STYLES];
 
 const SCREENS = [
   {

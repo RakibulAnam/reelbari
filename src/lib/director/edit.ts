@@ -57,7 +57,7 @@ export function checkEdit(prev: SceneTimeline | null, incoming: SceneTimeline): 
   }
   return {
     ok: true,
-    timeline: SceneTimelineSchema.parse({ ...timeline, scenes, soundMix, staging, gen: staging && gen }),
+    timeline: SceneTimelineSchema.parse({ ...timeline, scenes, soundMix, staging, gen: staging && gen, /* the film's plan is the server's, like the voices */ toon: incoming.template === prev?.template ? prev?.toon : undefined }),
     open: problems.filter((p) => !p.fixed).map((p) => p.text),
   };
 }

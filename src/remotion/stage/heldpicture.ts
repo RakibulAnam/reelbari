@@ -5,6 +5,7 @@ import { transitionInto, type TransitionPlan } from "../transitions";
 import { ensureStaging } from "./direct";
 import type { Quality } from "./quality";
 import type { Shot, Staging } from "./types";
+import { readToon, timedShots, toonHeld } from "../toon/plan";
 
 /**
  * On a weak phone a whole picture stands for two or three frames. Which frame of a shot is on the screen at each of its frames:
@@ -54,6 +55,7 @@ export function heldPicture(t: SceneTimeline, index: number, dur: number, q: Qua
  * frame before is never drawn (lib/render/device/draw.tsx).
  */
 export function picturesOf(t0: SceneTimeline, maxDurationSec: number | null, q: Quality): number[] {
+  const film = t0.template === "toon" ? readToon(t0.toon) : null; if (film) return toonHeld(timedShots(t0, film), computeTimelineMeta(t0, null).durationInFrames, q.picture).slice(0, computeTimelineMeta(t0, maxDurationSec).durationInFrames);
   const t = ensureStaging(t0), m = computeTimelineMeta(t, maxDurationSec), fps = t.fps || 30, all: number[] = [];
   const joins = withoutStitched(t.scenes.map((_, i) => transitionInto(t.staging as Staging | undefined, i, fps, m.sceneFrames, t.template)), planEdits(t, m.sceneFrames, fps));
   m.sceneFrames.forEach((dur, i) => { const from = all.length; if (q.picture < 2) for (let f = 0; f < dur; f++) all.push(from + f); else for (const f of heldPicture(t, i, dur, q, joins[i], joins[i + 1] ?? null)) all.push(from + f); });

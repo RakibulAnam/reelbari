@@ -10,7 +10,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Internals } from "remotion";
-import { canonicalTemplate, SceneTimelineSchema, TEMPLATE_IDS, type Character, type SceneTimeline } from "../src/remotion/schema";
+import { canonicalTemplate, SceneTimelineSchema, STAGE_STYLES, type Character, type SceneTimeline } from "../src/remotion/schema";
 import { isThreeD, styleIdOf, TEMPLATE_ALIASES } from "../src/remotion/looks";
 import { scene3D } from "../src/remotion/stage3d/lazy";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
@@ -194,7 +194,7 @@ const hooks = (frame: number, el: React.ReactElement) => wrap(I.CanUseRemotionHo
 
 // ───────────── a stored reel in a retired style opens in the kept one, and draws ─────────────
 for (const [old, now] of Object.entries(TEMPLATE_ALIASES)) {
-  ok((TEMPLATE_IDS as readonly string[]).includes(now) && !(now in TEMPLATE_ALIASES) && !(TEMPLATE_IDS as readonly string[]).includes(old), `${old} goes to a style on offer in one step (${now})`);
+  ok((STAGE_STYLES as readonly string[]).includes(now) && !(now in TEMPLATE_ALIASES) && !(STAGE_STYLES as readonly string[]).includes(old), `${old} goes to a style on offer in one step (${now})`);
   // as it lies in the database: plain JSON with the old id, its staging already made
   const stored = SceneTimelineSchema.safeParse(JSON.parse(JSON.stringify({ ...tl, template: old })));
   ok(stored.success && stored.data.template === now && canonicalTemplate(old) === now && styleIdOf(old) === now, `a stored ${old} reel is read as ${now}`);

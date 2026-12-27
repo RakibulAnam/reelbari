@@ -9,7 +9,7 @@ const POSTERS = LAUNCH_TEMPLATES;
 type T = (bn: string, en: string) => string;
 const panels = (t: T) => [
   { title: t("গল্প দিন", "Bring a story"), body: t("নিজের স্ক্রিপ্ট দিন, কথা হুবহু থাকবে। না থাকলে গল্পের ধরন বেছে নিন।", "Paste your own script and every word stays. No script? Pick a kind of story."), bg: "#3aa7ff", fg: "#1a1033" },
-  { title: t("স্টাইল বাছুন", "Pick a style"), body: t("মাটির পুতুল থেকে নকশি কাঁথা, সাতটার যেকোনো একটা।", "From clay to stitched quilts, any one of seven."), bg: "#ffc21a", fg: "#1a1033" },
+  { title: t("স্টাইল বাছুন", "Pick a style"), body: t("মাটির পুতুল থেকে নকশি কাঁথা, আটটার যেকোনো একটা।", "From clay to stitched quilts, any one of eight."), bg: "#ffc21a", fg: "#1a1033" },
   { title: t("আগে পড়ুন", "Read it first"), body: t("পুরো স্ক্রিপ্ট দেখুন। পছন্দ না হলে বদলাতে বলুন, খরচ নেই।", "See the whole script. Ask for changes until you like it, at no cost."), bg: "#2bb24c", fg: "#1a1033" },
   { title: t("কণ্ঠ বসবে", "Voices go in"), body: t("প্রত্যেক চরিত্রের আলাদা কণ্ঠ, সাথে শব্দে শব্দে ক্যাপশন।", "Each character has a voice of their own, with captions word by word."), bg: "#e5007e", fg: "#ffffff" },
   { title: t("ডাউনলোড করুন", "Download it"), body: t("লম্বা ভিডিও, Reels, Shorts আর TikTok-এর জন্য তৈরি।", "A tall video, ready for Reels, Shorts and TikTok."), bg: "#1a1033", fg: "#fff4d6" },
