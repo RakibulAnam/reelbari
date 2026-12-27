@@ -1,4 +1,5 @@
-import { captionFit, phraseSpans, type CaptionFit } from "../components/Overlays";
+import { captionFit, latinCaption, phraseSpans, type CaptionFit } from "../components/Overlays";
+import type { LatinFontKey } from "../fonts";
 import type { SceneTimeline } from "../schema";
 import { fromMetres, METRE, onPage } from "./room";
 import type { Worldly } from "./carry";
@@ -79,7 +80,7 @@ const cutsOf = (shot: Shot | undefined, dur: number): number[] => [...new Set([0
 function holdsOf(t: SceneTimeline, i: number, dur: number, from: number, level: Quality): Hold[] {
   let m = holds.get(t); if (!m) holds.set(t, (m = new Map())); const key = `${i}|${dur}|${from}`, had = m.get(key); if (had) return had;
   const scene = t.scenes[i], style = artStyle(t.template), fps = t.fps || 30, len = dur / fps, shot = t.staging?.shots[i] as Shot | undefined, cuts = cutsOf(shot, dur), phrases = phraseSpans(scene, len), line = scene.voiceover.trim(), out: Hold[] = [];
-  const top = stampOn(shot) ? 318 : WORDS_TOP, box = !!style.words?.box; let last: { y: number; align: Caption["align"] } | null = null;
+  const top = stampOn(shot) ? 318 : WORDS_TOP, box = !!style.words?.box, letters = latinCaption(line) ? style.words?.latin : undefined; let last: { y: number; align: Caption["align"] } | null = null;
   for (let n = 0; n + 1 < cuts.length; n++) {
     const a = cuts[n], b = cuts[n + 1] - 1; if (b < a) continue; const mine = phrases.map((p) => ({ p, a: Math.max(a, Math.round(p.from * fps)), b: Math.min(b, Math.round(p.to * fps) - 1) })).filter((x) => x.b >= x.a), hold: Hold = { f0: a, f1: b, bubble: null, said: line, talk: false, captions: [] }; out.push(hold); if (!line || !mine.length) continue;
     // a few looks for each phrase: its first moment, its last and between
@@ -100,7 +101,7 @@ function holdsOf(t: SceneTimeline, i: number, dur: number, from: number, level: 
     // the words' usual home: in the empty picture right over the tallest head; low when an explainer's board has the top
     const crown = Math.min(H, ...looks.flatMap((s) => s.faces.map((q) => headRect(q).y0))), low = looks.some((s) => s.board);
     const cost = (e: (typeof each)[number], y: number, align: Caption["align"]): number => {
-      const c = captionAt(e, y, align, box), r = rectOf(c); if (r.y1 > WORDS_END + 1) return 1e6; let bad = 0, worst = 0;
+      const c = captionAt(e, y, align, box, letters), r = rectOf(c); if (r.y1 > WORDS_END + 1) return 1e6; let bad = 0, worst = 0;
       for (const s of e.l) { let v = 0, on = 0; for (const q of s.faces) { const h = headRect(q), o = overlapArea(r, h); if (o > 0) on += 60 + (o / rectArea(h)) * 300; } worst = Math.max(worst, on); for (const q of s.keep) { const o = overlapArea(r, q) / Math.max(1, rectArea(q)); if (o > 0.02) v += 34 + o * 160; } for (const q of s.spare) v += (overlapArea(r, q) / rectArea(r)) * 9; for (const q of s.bodies) v += (overlapArea(r, q) / rectArea(r)) * 7; bad += v; }
       const home = low || t.template === "clay" ? 1300 : crown - (r.y1 - r.y0) - 46; return worst + bad / e.l.length + (bad || worst ? 8 : 0) + (Math.abs(y - Math.max(top, Math.min(1380, home))) / H) * 9 + (align === "center" ? 0 : 5) + Math.max(0, 62 - c.size) * 0.5 + (c.lines > 2 ? 3 : 0) + (last && (last.align !== align || Math.abs(last.y - y) > 1) ? 1.6 : 0);
     };
@@ -108,7 +109,7 @@ function holdsOf(t: SceneTimeline, i: number, dur: number, from: number, level: 
     each.forEach((e, k) => {
       // one place for the hold; a phrase leaves it only if it would lie on somebody there and not elsewhere
       let at = one; if (table[one][k] > 30) { const own = table.reduce((x, l, q) => (l[k] < table[x][k] ? q : x), one); if (table[own][k] < table[one][k] - 20) at = own; }
-      const p = places[at]; hold.captions.push(captionAt(e, p.y, p.align, box));
+      const p = places[at]; hold.captions.push(captionAt(e, p.y, p.align, box, letters));
     }); last = places[one];
   }
   if (m.size > 40) m.delete(m.keys().next().value!); m.set(key, out); return out;
@@ -124,8 +125,8 @@ const longest = (style: Style, line: string): string => { let l = ""; for (let k
 const core = (r: Rect): Rect => { const w = (r.x1 - r.x0) * 0.12, h = (r.y1 - r.y0) * 0.1; return { x0: r.x0 + w, x1: r.x1 - w, y0: r.y0 + h, y1: r.y1 - h }; };
 /** something that may be covered if need be counts by a part of itself */
 const thin = (r: Rect): Rect => { const h = (r.y1 - r.y0) * 0.12, y = (r.y0 + r.y1) / 2; return { ...r, y0: y - h / 2, y1: y + h / 2 }; };
-function captionAt(e: { x: { p: { text: string; from: number; to: number } }; fits: Map<string, CaptionFit> }, y: number, align: Caption["align"], box: boolean): Caption {
-  const low = y > RAIL - 130, room = align === "center" ? (low ? ROOM_LOW : ROOM) : W * 0.5, k = String(room); let fit = e.fits.get(k); if (!fit) e.fits.set(k, (fit = captionFit(e.x.p.text, room, box))); return { ...fit, from: e.x.p.from, to: e.x.p.to, y, align, x: align === "center" ? W / 2 : align === "left" ? 46 : low ? W - 130 : W - 46 };
+function captionAt(e: { x: { p: { text: string; from: number; to: number } }; fits: Map<string, CaptionFit> }, y: number, align: Caption["align"], box: boolean, letters?: LatinFontKey): Caption {
+  const low = y > RAIL - 130, room = align === "center" ? (low ? ROOM_LOW : ROOM) : W * 0.5, k = String(room); let fit = e.fits.get(k); if (!fit) e.fits.set(k, (fit = captionFit(e.x.p.text, room, box, letters))); return { ...fit, from: e.x.p.from, to: e.x.p.to, y, align, x: align === "center" ? W / 2 : align === "left" ? 46 : low ? W - 130 : W - 46 };
 }
 export const rectOf = (c: Caption): Rect => ({ x0: c.align === "center" ? c.x - c.w / 2 : c.align === "left" ? c.x : c.x - c.w, x1: c.align === "center" ? c.x + c.w / 2 : c.align === "left" ? c.x + c.w : c.x, y0: c.y, y1: c.y + c.h });
 

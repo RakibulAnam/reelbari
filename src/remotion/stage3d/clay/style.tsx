@@ -27,5 +27,5 @@ export const clayStyle: ArtStyle = {
   Actor: Nothing, Shell: Nothing, World: makeWorld(clay), head: 1.05, ownFinger: true,
   night: { mode: "own", color: "#5f6fc0", deep: 0, glow: 1 },
   thing: { ink: INK, line: 0, fill: "solid", outline: false, shade: true, paper: CREAM },
-  ...({ ownVfx: ["fire", "smoke", "steam"], sheet: pageOf } as object), Bubble, Marks, join, hardCut: true, caption: { color: "#ffd21f", stroke: "#3a1a0c" }, words: { font: "baloo", color: "#ffd21f", said: "#ffd21f", stroke: "rgba(58,26,12,.55)", line: 0.07, shadow: "0 4px 10px rgba(30,12,4,.55), 0 2px 0 rgba(58,26,12,.6)" },
+  ...({ ownVfx: ["fire", "smoke", "steam"], sheet: pageOf } as object), Bubble, Marks, join, hardCut: true, caption: { color: "#ffd21f", stroke: "#3a1a0c" }, words: { font: "baloo", latin: "caprasimo", color: "#ffd21f", said: "#ffd21f", stroke: "rgba(58,26,12,.55)", line: 0.07, shadow: "0 4px 10px rgba(30,12,4,.55), 0 2px 0 rgba(58,26,12,.6)" },
 };

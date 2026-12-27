@@ -48,11 +48,34 @@ export const FONTS = {
   },
 } as const;
 
+/**
+ * Display letters that have no Bangla (Caprasimo, SIL OFL 1.1, licence beside the file). Only for a line that is all
+ * Latin: a line with Bangla in it keeps one of the FONTS above, so letters and commas never come from two fonts.
+ * `em`: how wide each letter from " " to "~" is, in hundredths of the letter size, read from the font file.
+ */
+export const LATIN_FONTS = {
+  caprasimo: {
+    family: "Caprasimo",
+    file: "/fonts/caprasimo-latin-400-normal.ttf",
+    em: [25,31,43,60,60,81,87,23,50,50,60,60,30,28,30,47,60,60,60,60,60,60,60,60,60,60,30,30,50,60,50,48,80,83,72,72,80,69,66,79,80,41,63,83,63,88,83,78,68,78,78,65,70,82,80,104,79,78,69,50,47,50,50,50,50,57,63,53,65,53,42,58,68,36,37,73,37,96,67,60,67,65,53,48,46,68,63,99,60,62,51,50,50,50,67],
+  },
+} as const;
+export type LatinFontKey = keyof typeof LATIN_FONTS;
+
+/** How wide a Latin line is in these letters, in em. */
+export function latinFontEm(key: LatinFontKey, text: string): number {
+  const em: readonly number[] = LATIN_FONTS[key].em;
+  let sum = 0;
+  for (const ch of text) sum += em[ch.charCodeAt(0) - 32] ?? 60;
+  return sum / 100;
+}
+
 export type FontKey = keyof typeof FONTS;
 export const FONT_KEYS = Object.keys(FONTS) as FontKey[];
 
 /** A CSS font stack for a font key; unknown keys get the caption stack. Hind Siliguri stays the fallback for every glyph. */
 export function fontStack(key: unknown): string {
+  if (typeof key === "string" && key in LATIN_FONTS) return `"${LATIN_FONTS[key as LatinFontKey].family}", "${FONTS.baloo.family}", ${FONT_STACK}`;
   if (key === "hind" || typeof key !== "string" || !(key in FONTS)) return FONT_STACK;
   return `"${FONTS[key as FontKey].family}", ${FONT_STACK}`;
 }
@@ -83,6 +106,22 @@ function loadFamily(key: FontKey): Promise<void> {
     });
   loading.set(key, p);
   return p;
+}
+
+let latin: Promise<void> | null = null;
+/** The Latin display letters, for the art styles that write with them. Never rejects: a failed font logs and falls back. */
+export function loadLatinFonts(): Promise<void> {
+  if (typeof document === "undefined") return Promise.resolve();
+  return (latin ??= Promise.all(
+    Object.values(LATIN_FONTS).map((f) => {
+      // one weight serves every weight asked for: the browser must not thicken it
+      const face = new FontFace(f.family, `url(${staticFile(f.file)}) format("truetype")`, { weight: "100 900", style: "normal", display: "block" });
+      document.fonts.add(face);
+      return face.load();
+    }),
+  )
+    .then(() => undefined)
+    .catch((err) => console.error("Font loading failed for the Latin display letters, falling back", err)));
 }
 
 let ready: Promise<void> | null = null;

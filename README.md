@@ -24,7 +24,7 @@ src/lib/                       env, llm (OpenAI-compatible), tts (Edge + OpenAI)
 src/app/api/                   generate · projects/[id] · tts · render · render/[id] · checkout · webhooks/payment · payment/mock-complete
 src/app/                       landing, login, dashboard, studio/new, studio/[id] editor, pricing, payment pages
 scripts/render-showcase.ts     Renders the samples to public/showcase
-public/fonts/                  Self-hosted Hind Siliguri (OFL) — Bengali + Latin
+public/fonts/                  Self-hosted fonts (OFL): Hind Siliguri, Anek Bangla, Baloo Da 2; Caprasimo (Latin only) for English clay captions
 ```
 
 ## Phase 3 · Operations
@@ -122,7 +122,7 @@ curl -X POST http://localhost:3000/api/webhooks/payment -H "content-type: applic
 
 - **3D models:** Kenney Nature Kit trees and plants (CC0) in `public/models/kenney/`.
 - **Sound effects:** `public/sfx/` holds synthesized effects generated locally with ffmpeg (`cas-studio/sfx/gen.sh`), so no third-party licence applies. Turn them off per video with the "Sound effects" switch.
-- **Fonts:** Hind Siliguri inside the videos and Anek Bangla in the interface, both under the SIL Open Font License.
+- **Fonts:** Hind Siliguri, Baloo Da 2 and Caprasimo inside the videos and Anek Bangla in the interface, all under the SIL Open Font License.
 
 If you have a database created before these templates existed, re-run `supabase/schema.sql`. It updates the template check constraint.
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { AbsoluteFill, Audio, Freeze, Sequence, useCurrentFrame, useDelayRender } from "remotion";
 import { Watermark } from "./components/Overlays";
-import { waitForFonts } from "./fonts";
+import { loadLatinFonts, waitForFonts } from "./fonts";
 import type { VideoProps } from "./schema";
 import { ensureStaging, plainStaging } from "./stage/direct";
 import { StageScene } from "./stage/Stage";
@@ -39,7 +39,7 @@ export const MainVideo: React.FC<VideoProps> = ({ timeline: timelineIn, watermar
   useEffect(() => {
     let cancelled = false;
     // the title and kids fonts too (tutorial cards, screen kits, prop art): a font that loads mid-reel would change look
-    Promise.all([waitForFonts(["anek", "baloo"]), loadStyle(style), loadParts(parts.split(",").filter(Boolean) as Parameters<typeof loadParts>[0])]).then(() => {
+    Promise.all([waitForFonts(["anek", "baloo"]), style === "clay" ? loadLatinFonts() : null, loadStyle(style), loadParts(parts.split(",").filter(Boolean) as Parameters<typeof loadParts>[0])]).then(() => {
       if (!cancelled) setReadyFor(need);
     }).catch((err) => { if (!cancelled) cancelRender(err); });
     return () => {

@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { LogoMark } from "../brand/LogoMark";
-import { FONT_STACK, fontStack } from "../fonts";
+import { FONT_STACK, fontStack, latinFontEm, type LatinFontKey } from "../fonts";
 import type { Language, Scene, Theme } from "../schema";
 import { SafeCaption } from "../text/Caption";
 import { clusterCount } from "../text/graphemes";
@@ -276,13 +276,13 @@ export function phraseSpans(scene: Scene, total: number): { from: number; to: nu
 }
 /** the letters of a phrase in a room so many px wide: one line while it stays easy to read, else two, else three. `box`: the style puts it in a box of its own */
 export type CaptionFit = { size: number; lines: number; w: number; h: number };
-export function captionFit(text: string, room: number, box = false): CaptionFit {
-  const em = Math.max(1, latinCaption(text) ? latinEm(text) : clusterCount(text) * 0.78), inside = room - (box ? 74 : 0), one = inside / em, two = (inside * 1.72) / em, three = (inside * 2.45) / em, lines = one >= 60 ? 1 : two >= 58 ? 2 : 3, size = Math.floor(lines === 1 ? Math.min(92, one) : lines === 2 ? Math.min(74, two) : Math.max(46, Math.min(68, three)));
+export function captionFit(text: string, room: number, box = false, face?: LatinFontKey): CaptionFit {
+  const em = Math.max(1, latinCaption(text) ? (face ? latinFontEm(face, text) : latinEm(text)) : clusterCount(text) * 0.78), inside = room - (box ? 74 : 0), one = inside / em, two = (inside * 1.72) / em, three = (inside * 2.45) / em, lines = one >= 60 ? 1 : two >= 58 ? 2 : 3, size = Math.floor(lines === 1 ? Math.min(92, one) : lines === 2 ? Math.min(74, two) : Math.max(46, Math.min(68, three)));
   return { size, lines, w: Math.min(room, (lines === 1 ? em * size : Math.min(inside, (em * size * 1.16) / lines)) + (box ? 74 : 0)), h: Math.ceil(size * 1.22 * lines + (box ? 34 : 0)) };
 }
 
 /** The spoken line a phrase at a time (story style): white with a thick ink outline, the word being said in yellow. */
-export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** the place found for it (stage/words.ts), px */ place?: { x: number; y: number; w: number; size: number; lines: number; align: "center" | "left" | "right" }; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { font?: string; color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look, place }) => {
+export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** the place found for it (stage/words.ts), px */ place?: { x: number; y: number; w: number; size: number; lines: number; align: "center" | "left" | "right" }; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { font?: string; latin?: LatinFontKey; color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look, place }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const vertical = height > width;
@@ -295,14 +295,14 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
   let current = 0;
   for (let i = 0; i < words.length; i++) if (t >= words[i].start) current = i;
   if (t > words[current].end + 0.6) return null;
-  const latin = latinCaption(text), phrases = captionPhrases(words, latin), at = phrases.findIndex(([a, b]) => current >= a && current <= b), [a, b] = phrases[Math.max(0, at)];
+  const latin = latinCaption(text), face = latin && look?.latin ? look.latin : look?.font, phrases = captionPhrases(words, latin), at = phrases.findIndex(([a, b]) => current >= a && current <= b), [a, b] = phrases[Math.max(0, at)];
   const pop = spring({ frame: frame - Math.round(words[a].start * fps), fps, config: { damping: 11, mass: 0.35 } });
   const shown = words.slice(a, b + 1).map((w) => w.text.replace(/।+$/u, ""));
   // one line while it stays easy to read, else two; about 0.78 em to a Bangla cluster, 88% of the width
   const len = clusterCount(shown.join(" ")), one = (width * 0.88) / Math.max(1, latin ? latinEm(shown.join(" ")) : len * 0.78), min = vertical ? 60 : 52, max = vertical ? 92 : 76;
   const size = place ? place.size : Math.floor(one >= min ? Math.min(max, one) : Math.min(vertical ? 70 : 60, one * 1.75)), wraps = place ? place.lines > 1 : one < min;
   return (
-    <AbsoluteFill style={place ? { fontFamily: look?.font ? fontStack(look.font) : FONT_STACK, pointerEvents: "none", display: "flex", flexDirection: "row", justifyContent: place.align === "center" ? "center" : place.align === "left" ? "flex-start" : "flex-end", alignItems: "flex-start", top: place.y, left: place.align === "center" ? 0 : place.align === "left" ? place.x : undefined, right: place.align === "right" ? width - place.x : undefined, width: place.align === "center" ? width : undefined } : { justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: look?.font ? fontStack(look.font) : FONT_STACK, pointerEvents: "none" }}>
+    <AbsoluteFill style={place ? { fontFamily: face ? fontStack(face) : FONT_STACK, pointerEvents: "none", display: "flex", flexDirection: "row", justifyContent: place.align === "center" ? "center" : place.align === "left" ? "flex-start" : "flex-end", alignItems: "flex-start", top: place.y, left: place.align === "center" ? 0 : place.align === "left" ? place.x : undefined, right: place.align === "right" ? width - place.x : undefined, width: place.align === "center" ? width : undefined } : { justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: face ? fontStack(face) : FONT_STACK, pointerEvents: "none" }}>
       <div
         style={{
           fontSize: look?.box && !place ? Math.round(size * 0.88) : size,
@@ -310,7 +310,7 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
           maxWidth: place ? place.w + 40 : width * 0.92,
           textAlign: place?.align ?? "center",
           textWrap: "balance",
-          fontWeight: look?.font ? 800 : 700,
+          fontWeight: face ? 800 : 700,
           color: look?.color ?? "#ffffff",
           WebkitTextStroke: `${Math.round(size * (look?.line ?? 0.14))}px ${look?.stroke ?? "#1c1020"}`,
           paintOrder: "stroke fill",
