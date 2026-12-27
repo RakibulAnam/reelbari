@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { LogoMark } from "../brand/LogoMark";
-import { FONT_STACK } from "../fonts";
+import { FONT_STACK, fontStack } from "../fonts";
 import type { Language, Scene, Theme } from "../schema";
 import { SafeCaption } from "../text/Caption";
 import { clusterCount } from "../text/graphemes";
@@ -282,7 +282,7 @@ export function captionFit(text: string, room: number, box = false): CaptionFit 
 }
 
 /** The spoken line a phrase at a time (story style): white with a thick ink outline, the word being said in yellow. */
-export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** the place found for it (stage/words.ts), px */ place?: { x: number; y: number; w: number; size: number; lines: number; align: "center" | "left" | "right" }; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look, place }) => {
+export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; top?: string; /** the place found for it (stage/words.ts), px */ place?: { x: number; y: number; w: number; size: number; lines: number; align: "center" | "left" | "right" }; /** an art style's own letters (stage/styles/common.tsx WordsLook) */ look?: { font?: string; color: string; said: string; stroke: string; line?: number; shadow?: string; mark?: string; box?: { paper: string; edge: string } } }> = ({ scene, durationInFrames, top, look, place }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const vertical = height > width;
@@ -302,7 +302,7 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
   const len = clusterCount(shown.join(" ")), one = (width * 0.88) / Math.max(1, latin ? latinEm(shown.join(" ")) : len * 0.78), min = vertical ? 60 : 52, max = vertical ? 92 : 76;
   const size = place ? place.size : Math.floor(one >= min ? Math.min(max, one) : Math.min(vertical ? 70 : 60, one * 1.75)), wraps = place ? place.lines > 1 : one < min;
   return (
-    <AbsoluteFill style={place ? { fontFamily: FONT_STACK, pointerEvents: "none", display: "flex", flexDirection: "row", justifyContent: place.align === "center" ? "center" : place.align === "left" ? "flex-start" : "flex-end", alignItems: "flex-start", top: place.y, left: place.align === "center" ? 0 : place.align === "left" ? place.x : undefined, right: place.align === "right" ? width - place.x : undefined, width: place.align === "center" ? width : undefined } : { justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: FONT_STACK, pointerEvents: "none" }}>
+    <AbsoluteFill style={place ? { fontFamily: look?.font ? fontStack(look.font) : FONT_STACK, pointerEvents: "none", display: "flex", flexDirection: "row", justifyContent: place.align === "center" ? "center" : place.align === "left" ? "flex-start" : "flex-end", alignItems: "flex-start", top: place.y, left: place.align === "center" ? 0 : place.align === "left" ? place.x : undefined, right: place.align === "right" ? width - place.x : undefined, width: place.align === "center" ? width : undefined } : { justifyContent: "flex-start", alignItems: "center", top: top ?? (vertical ? "64%" : "68%"), fontFamily: look?.font ? fontStack(look.font) : FONT_STACK, pointerEvents: "none" }}>
       <div
         style={{
           fontSize: look?.box && !place ? Math.round(size * 0.88) : size,
@@ -310,7 +310,7 @@ export const OneWordCaption: React.FC<{ scene: Scene; durationInFrames: number; 
           maxWidth: place ? place.w + 40 : width * 0.92,
           textAlign: place?.align ?? "center",
           textWrap: "balance",
-          fontWeight: 700,
+          fontWeight: look?.font ? 800 : 700,
           color: look?.color ?? "#ffffff",
           WebkitTextStroke: `${Math.round(size * (look?.line ?? 0.14))}px ${look?.stroke ?? "#1c1020"}`,
           paintOrder: "stroke fill",

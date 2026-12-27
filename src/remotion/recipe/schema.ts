@@ -1,3 +1,4 @@
+import { readMeasures } from "./build/sculpt";
 import * as z from "zod"; // the namespace form: the player then leaves zod's 50 languages out
 import { toHex } from "../vocab";
 import type { BuildSpec } from "./build/types";
@@ -166,7 +167,7 @@ export const RecipeSchema = z.preprocess(withPlan, z.object({
     ears: group({ kind: one(EAR_KINDS, "human"), size: num(0.2, 3, 1), /** the colour of ONE ear, when it is not like the other */ odd: hexOpt }),
   }),
   face: group({
-    eyes: group({ kind: one(EYE_KINDS, "round"), size: num(0.03, 1, 0.16), /** between the centres, as a share of the head's width */ gap: num(0, 1.2, 0.4), y: num(-0.8, 0.9, 0.1), /** 0 wide open .. 1 shut */ lid: num(0, 1, 0.15), color: hex("#241a16"), glasses: text(40) }),
+    eyes: group({ kind: one(EYE_KINDS, "round"), /** three: one more in the forehead */ count: z.preprocess((v) => (toNum(v) === 3 ? 3 : undefined), z.literal(3).optional()), size: num(0.03, 1, 0.16), /** between the centres, as a share of the head's width */ gap: num(0, 1.2, 0.4), y: num(-0.8, 0.9, 0.1), /** 0 wide open .. 1 shut */ lid: num(0, 1, 0.15), color: hex("#241a16"), glasses: text(40) }),
     nose: group({ kind: one(NOSE_KINDS, "button"), size: num(0, 1.5, 0.2), y: num(-0.8, 0.8, -0.1), color: hexOpt }),
     mouth: group({ kind: one(MOUTH_KINDS, "smile"), width: num(0.05, 1.2, 0.35), y: num(-0.95, 0.5, -0.45) }),
     brows: group({ kind: one(BROW_KINDS, "thin"), /** below 0 worried .. above 0 cross */ tilt: num(-1, 1, 0) }),
@@ -187,6 +188,8 @@ export const RecipeSchema = z.preprocess(withPlan, z.object({
   /** the ONE thing seen in the outline that says who this is, and where it is */
   signature: group({ what: text(80), at: one(ATTACH, "head") }),
   movement: group({ walk: one(WALKS, "steady"), idle: one(IDLES, "breathe"), speed: num(0.3, 2.5, 1), /** 0 a feather .. 1 a boulder */ weight: num(0, 1, 0.5), talk: one(BODY_TALK, "small"), note: text(120) }),
+  /** the person as a sculptor measures them (build/sculpt.ts MEASURES), each -1..1; only what somebody said */
+  sculpt: z.preprocess((v) => readMeasures(v), z.record(z.string(), z.number()).optional()),
   /** where and when the clothes come from: always the story's, never the style's */
   culture: group({ place: text(60), era: text(40) }),
 }));

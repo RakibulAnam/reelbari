@@ -81,7 +81,7 @@ async function main() {
   }
 
   // ── what clothes cover is not modelled: a dressed body of the style is hardly heavier than the plain recipe it is folded from
-  { const { template: _, ...t } = load("clay-kitchen-sit"), count = (x: object) => [...recipesOf(x as never).values()].map((r) => figure3(r, clay)).reduce((s, f) => s + f.meshes.reduce((q, m) => q + (m.geometry.index?.count ?? 0) / 3, 0), 0), had = count(t), now = count({ ...t, template: "clay" }); ok(had > 0 && now < had * 1.4, `bodies: ${now} triangles, ${had} from the plain recipes`); }
+  { const { template: _, ...t } = load("clay-kitchen-sit"), count = (x: object) => [...recipesOf(x as never).values()].map((r) => figure3(r, clay)).reduce((s, f) => s + f.meshes.reduce((q, m) => q + (m.geometry.index?.count ?? 0) / 3, 0), 0), had = count(t), now = count({ ...t, template: "clay" }); ok(had > 0 && now < had * 1.6, `bodies: ${now} triangles, ${had} from the plain recipes`); }
 
   // ── a bare arm is there from the elbow to the wrist, however close beside a shirt it hangs when it is modelled
   for (const file of ["clay-kitchen-sit", "comic-office-drop"]) for (const look of [clay, retro]) for (const [who, r0] of recipesOf({ ...load(file), template: look.id } as never)) for (const plump of [0, 1]) {

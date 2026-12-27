@@ -55,7 +55,7 @@ export type PlaceHand = {
   paint?: (depth: "far" | "mid" | "near") => Paint;
 };
 /** the spoken words at the foot of the picture */
-export type WordsLook = { color: string; /** the word being said */ said: string; stroke: string; /** the outline's width, share of the letter size */ line?: number; shadow?: string; /** a colour swiped behind the word being said */ mark?: string; /** the words stand in a caption box: its paper and its edge */ box?: { paper: string; edge: string } };
+export type WordsLook = { /** the letters it is written in (fonts.ts) */ font?: string; color: string; /** the word being said */ said: string; stroke: string; /** the outline's width, share of the letter size */ line?: number; shadow?: string; /** a colour swiped behind the word being said */ mark?: string; /** the words stand in a caption box: its paper and its edge */ box?: { paper: string; edge: string } };
 export type ArtStyle = {
   Actor: React.FC<{ d: ActorDraw }>;
   /** head radius on screen relative to the rig's, for placing speech */

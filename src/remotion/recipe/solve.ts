@@ -166,7 +166,7 @@ export function solve(b: Body, a: Acting = {}, time = 0): Frame {
 /** a hand that is too far away: the chest turns to it, then the back leans, then a step is taken. An older body does it its own way, in frame() */
 function giving(b: Body, a: Acting, time: number): Frame {
   let f = frame(b, a, time); if (!b.recipe.build || a.post === "free" || (!a.reach?.length && !a.touches?.length)) return f;
-  const o = { L: b.spine.n * b.spine.seg, X: Math.abs(b.limbs.find((l) => l.use === "arm")?.at[0] ?? 0), H: b.H, turns: a.post !== "lie", leans: a.post === "lie" ? 0 : 15, steps: (a.post ?? "stand") === "stand" && !a.walk && !a.ride };
+  const o = { L: b.spine.n * b.spine.seg, X: Math.abs(b.limbs.find((l) => l.use === "arm")?.at[0] ?? 0), H: b.H, turns: a.post !== "lie", leans: a.post === "lie" ? 0 : 15, steps: (a.post ?? "stand") === "stand" && !a.walk && !a.ride, stride: b.recipe.build?.style === "clay" ? 2 : 1 };
   if (a.reach?.some((q) => q.hug)) { const hand = a.reach.some((q) => q.hug === "hand"); o.steps = false; o.turns = o.turns && hand; o.leans = Math.min(o.leans, hand ? 20 : 4); }
   let g = NONE; for (let i = 0; i < 4 && f.short; i++) { g = giveMore(g, f.short.d, f.short.flat, f.short.by, { ...o, leans: o.leans * (1 - smooth(0.25, 0.75, f.short.rise)) }); f = frame(b, a, time, g); } return f;
 }
@@ -417,7 +417,7 @@ function frame(b: Body, a: Acting, time: number, give: Give = NONE): Frame {
   const handFor = (l: Limb, root: P3, pose1: Pose = pose, can = can0): { to: P3; pole: P3; busy: number } => {
     const near = l.side <= 0, sh = near ? can.shN : can.shF, ha = near ? can.haN : can.haF, A = near ? pose1.armN : pose1.armF, arm = l.seg.reduce((x, y) => x + y, 0), s = near ? -1 : 1;
     const full = ADULT.upper + ADULT.fore, fz = (ha.x - sh.x) / full, fy = -(ha.y - sh.y) / full, raised = clamp((fy + 0.7) / 1.4), busy = Math.max(smooth(24, 60, Math.abs(A[0])), smooth(40, 80, Math.abs(A[1])));
-    const g1 = b.girth(0.5), hang = Math.max(0.1, (g1.rx - Math.abs(root[0]) + l.r1) / arm);
+    const g1 = b.girth(0.5), /* (over a skirt that stands out the hands hang outside it) */ over2 = B?.style === "clay" && r.garments.some((q) => (q.slot === "full" || q.slot === "bottom") && /frock|dress|skirt|gown|kameez|ghagra|lehenga|ফ্রক|জামা/i.test(q.what)) ? 0.26 : 0, hang = Math.max(0.1, (g1.rx - Math.abs(root[0]) + l.r1) / arm) + over2;
     // (an arm held straight out goes forward from its shoulder, not to the side)
     const high = smooth(0.35, 0.8, fy), wide = mix(hang, (0.2 + 0.42 * raised + 0.16 * high) * (1 - 0.85 * smooth(0.65, 0.92, fz)), busy);
     // a raised hand is beside the head, not in front of the face

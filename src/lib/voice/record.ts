@@ -120,6 +120,8 @@ export async function recordReel(timeline: SceneTimeline, who: { userId: string;
   // are made, then the sound layer (beds, music, contact sounds) is planned, now that every line has its length
   const cued = await withSoundFiles(fitVoicedLength(await hurried(fitVoicedLength(SceneTimelineSchema.parse({ ...timeline, scenes })), who)), user, who.projectId);
   // every line has its length now: the cuts go back onto the words and acts they belong to, before its sound is laid under them
-  const cut = (await import("../studio/shots")).retimeShots(cued);
+  const timed = (await import("../studio/shots")).retimeShots(cued);
+  // (clay is filmed phrase by phrase: now that the phrases have their real lengths, each picture is chosen and aimed again)
+  let cut = timed; if (timed.template === "clay" && (timed.staging?.shots as { cam?: { lens?: { setup: string } }[] }[] | undefined)?.some((s) => s.cam?.some((k) => k.lens?.setup.startsWith("ph-")))) try { cut = (await import("../studio/shots/phrases")).phrased(timed); } catch (e) { console.warn(`[shots] the pictures stay as they were planned: ${e instanceof Error ? e.message : String(e)}`); }
   return { timeline: await withReelSound(cut, user), silentLines };
 }

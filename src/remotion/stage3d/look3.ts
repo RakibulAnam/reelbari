@@ -79,7 +79,7 @@ export type Look3 = {
   lite?: boolean;
   eye?: (solved: Solved, now: WorldNow | undefined, sf?: ShotFrame) => Cam;
   setting?: (plan: PlacePlan | null, now: Opts3) => Setting | null;
-  near?: (sf: ShotFrame) => THREE.Object3D[];
+  near?: (sf: ShotFrame, /** where the things that lie there are */ lain?: ReadonlyMap<string, readonly [number, number, number]>) => THREE.Object3D[];
   /** what of the world's matter this look makes itself in `near`, so the shared forms are left out: what burns, smoke that hangs, rain and snow, what machines give off */
   own?: ReadonlySet<"heat" | "smoke" | "rain" | "puffs">;
   far: { blur: number };

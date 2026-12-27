@@ -2,8 +2,9 @@ import type { Attach, BodyPlan, Garment, Recipe, RecipeSolid } from "./schema";
 import { colourGap, dressed, isSari, isSariEnd } from "./dress";
 import { anatomyOf } from "./build/anatomy";
 import type { BodyMark, Limits, MarkName } from "./build/types";
-import { lookIn, noseOf, skull, SKULL_AT } from "./build/faces";
-import { hairOf } from "./build/hair";
+import { lookIn, noseOf, sculptIn, skull, SKULL_AT } from "./build/faces";
+import { by, HEAD_AT, headOf, noseLine } from "./build/sculpt";
+import { hairOf, clayBeard, clayHair, clayMoustache } from "./build/hair";
 import { BIRDS, BUGS, kinOf, shadeOf } from "./kin";
 import { feetIn, folds, hangOf, lies, slits, spread } from "./build/clothes";
 import { add, clamp, drawOf, hashOf, mix, smooth, type P3 } from "./math";
@@ -169,7 +170,7 @@ function build(r: Recipe, key: string): Body {
   const form: Body["form"] = r.plan === "serpent" || (r.plan === "mix" && r.mix.lower === "serpent" && r.mix.upper === "serpent") ? (isFish(r) ? "fish" : "snake") : r.plan === "bird" ? "bird" : isLevel(r) ? "level" : "upright";
   const onBody = faceOnBody(r);
   // a body in a style's own proportions (build/index.ts): its measures and shapes come from there; without one, all is as it was
-  const B = form === "upright" && !onBody ? r.build : undefined, V = B ? anatomyOf(B, H, r.heads) : null, K = lookIn(B); // (K: whose face it is, build/faces.ts; an animal in clothes has none)
+  const B = form === "upright" && !onBody ? r.build : undefined, V = B ? anatomyOf(B, H, r.heads) : null, K = lookIn(B), Z = sculptIn(B); // (Z: the measures of somebody made in clay, build/sculpt.ts; K: whose face it is, build/faces.ts; an animal in clothes has none)
   const RX = (r.torso.width * H) / 2, RZ = (r.torso.depth * H) / 2, prof = PROFILE[r.torso.shape], boxy = r.torso.shape === "box" ? 5 : 2.2;
   // ───── measures ─────
   let h = H / r.heads / 2;
@@ -256,6 +257,7 @@ function build(r: Recipe, key: string): Body {
       if (r.form.length && r.plan === "object") { const f = formAt(rest[1] + y - hip - seg); return { rx: f.x, rz: f.z, cz: 0, n: 3 }; }
       return girth(u);
     }
+    if (Z) { const q = headOf(Z, y / h); return { rx: rx * q.w, rz: (rz * (q.f + q.b)) / 2, cz: (rz * (q.f - q.b)) / 2, n: 2.25 + 0.35 * Math.max(0, Z.jaw) }; }
     if (K) {
       // a skull seen from the side is no ball: forehead, brow, lips and chin in front, a deep round back
       const t = clamp(y / h, -1, 1), q = skull(K, t), old = headWidth(r, t), f = mix(old, q.f, K.real), b = mix(old, q.b, K.real), wide = r.head.shape === "wide" || r.head.shape === "square" ? 1.05 : r.head.shape === "long" ? 0.95 : 1;
@@ -274,7 +276,7 @@ function build(r: Recipe, key: string): Body {
   const foxy = form === "level" && FOX.test(`${r.says} ${r.signature.what}`);
   const muzzle = r.face.nose.kind === "snout" || (form === "level" && !["trunk", "beak"].includes(r.face.nose.kind) && r.plan !== "many-legged");
   if (!onBody) {
-    put({ what: "head", group: "head", mat: skinMat, color: skin, shape: { kind: "loft", rings: K ? SKULL_AT.map((t) => { const g = headAt(t * h); return { bone: "head", y: t * h, rx: Math.max(0.001, g.rx), rz: g.rz, cz: g.cz, n: g.n }; }).reverse() : headRings(-h * 0.999, h * 0.999, 0, { steps: 14 }) } }, "head");
+    put({ what: "head", group: "head", mat: skinMat, color: skin, shape: { kind: "loft", rings: K ? (Z ? HEAD_AT : SKULL_AT).map((t) => { const g = headAt(t * h); return { bone: "head", y: t * h, rx: Math.max(0.001, g.rx), rz: g.rz, cz: g.cz, n: g.n }; }).reverse() : headRings(-h * 0.999, h * 0.999, 0, { steps: 14 }) } }, "head");
     const nr = V ? V.girth(1).rx * 0.94 : form === "upright" ? Math.min(0.5 * rx, Math.max(0.24 * rx, r.torso.neck * H * 0.4, girth(1).rx * 0.3)) : 0;
     if (form === "upright") put({ what: "neck", group: "torso", mat: skinMat, color: skin, shape: { kind: "loft", rings: [{ bone: "n0", y: (V ? -0.018 : -0.06) * H, rx: nr * (V ? 1.12 : 1.25), rz: nr * (V ? 1.14 : 1.2) }, { bone: "n0", y: neckLen * 0.4, rx: nr, rz: nr, ...(K ? { cz: -0.05 * h * K.real } : {}) }, { bone: "n0", y: neckLen + h * 0.3, rx: nr, rz: nr, ...(K ? { cz: -0.14 * h * K.real } : {}) }] } }, "neck");
     else if (form !== "snake" && form !== "fish") {
@@ -283,7 +285,8 @@ function build(r: Recipe, key: string): Body {
     }
     // a hat that covers the crown leaves an animal its ears: they come out at its sides
     const hatOn = r.garments.some((g) => g.slot === "head" && g.shape !== "band" && !/crown|tiara|helmet|hijab|veil|hood|scarf/i.test(g.what)), ek = r.head.ears.kind, es = (hatOn && (ek === "pointed" || ek === "round") ? Math.max(0.95, r.head.ears.size) : r.head.ears.size) * h;
-    if (ek !== "none") for (const s of [-1, 1] as const) {
+    const eyeY0 = r.face.eyes.y * h;
+    if (ek !== "none" && !(sculptIn(r.build) && r.garments.some((g) => g.slot === "head" && /hijab|veil|scarf|hood|ghomta/i.test(g.what)))) for (const s of [-1, 1] as const) {
       const y = ek === "human" ? -0.02 * h : 0.45 * h, x = headAt(y).rx;
       const e: Shape = kin?.ear && !hatOn && (ek === "pointed" || ek === "floppy") ? (kin.ear === "leaf" ? { kind: "solid", solid: "ball", bone: "head", at: [s * (rx * 0.5 + Math.sin(((kin.lean ?? 0) * Math.PI) / 180) * es * 0.4), h * 0.72 + Math.cos(((kin.lean ?? 0) * Math.PI) / 180) * es * 0.42, -0.2 * rz], size: [0.17 * es, 0.56 * es, 0.12 * es], rot: [0, 0, s * -(kin.lean ?? 0)] }
           : kin.ear === "side" ? { kind: "solid", solid: "ball", bone: "head", at: [s * (rx * 0.86 + 0.42 * es), 0.36 * h, -0.2 * rz], size: [0.5 * es, 0.2 * es, 0.13 * es], rot: [0, s * 20, s * -14] }
@@ -295,9 +298,17 @@ function build(r: Recipe, key: string): Body {
         : ek === "pointed" ? { kind: "solid", solid: "cone", bone: "head", at: [s * rx * 0.62, h * 0.86 + es * 0.18, -0.08 * rz], size: [0.3 * es, 0.4 * es, 0.14 * es], rot: [0, 0, s * -20] }
         : ek === "round" ? { kind: "solid", solid: "ball", bone: "head", at: [s * rx * 0.78, h * 0.8, -0.1 * rz], size: [0.36 * es, 0.36 * es, 0.14 * es], rot: [0, 0, 0] }
         : ek === "floppy" ? { kind: "solid", solid: "ball", bone: "head", at: [s * (rx * 0.96 + 0.08 * es), 0.02 * h, -0.05 * rz], size: [0.2 * es, 0.6 * es, 0.3 * es], rot: [0, 0, s * 14] }
+        : Z ? { kind: "solid", solid: "ball", bone: "head", at: [s * (headAt(eyeY0 - 0.1 * h).rx + 0.05 * h * by(Z.earsout, 0.4, 2.2)), eyeY0 - 0.1 * h, headAt(0).cz - 0.06 * rz], size: [0.075 * h, 0.25 * h * r.head.ears.size, 0.17 * h * r.head.ears.size], rot: [-8, s * (18 + 34 * Math.max(-0.3, Z.earsout)), s * -7 * Math.max(0, Z.earsout)] }
         : K ? { kind: "solid", solid: "ball", bone: "head", at: [s * (headAt(-0.06 * h).rx + 0.015 * h), -0.06 * h, headAt(0).cz - 0.1 * rz], size: [0.06 * h * mix(1.5, 1, K.real), 0.215 * h * K.ear * mix(1.1, 1, K.real), 0.125 * h * K.ear], rot: [-8, s * 14, 0] }
         : { kind: "solid", solid: "ball", bone: "head", at: [s * (x + 0.04 * es), y, -0.04 * rz], size: [0.14 * es, 0.26 * es, 0.16 * es], rot: [0, 0, 0] };
       put({ what: "ear", group: "head", mat: skinMat, color: s < 0 && r.head.ears.odd ? r.head.ears.odd : ek === "big" ? second : patched ? DARK_COAT : kin?.ear === "hang" ? shadeOf(skin, -0.3) : skin, ...(kin?.ear === "hang" ? { layer: 1 as const } : {}), shape: e }, `ear${s}`);
+      // the rim: a roll of clay laid round the front of the ear, from its top over the back to the lobe, and the hollow inside it
+      if (Z && ek === "human" && e.kind === "solid") {
+        const [ex, ey, ez] = e.at, ry = e.size[1], rzz = e.size[2], th = 0.034 * h * Math.sqrt(r.head.ears.size), yaw = (e.rot[1] * Math.PI) / 180, face = e.size[0] * 0.78, on = (u: number, v: number, o: number): P3 => [ex + s * Math.cos(yaw) * o + Math.sin(yaw) * v, ey + u, ez - s * Math.sin(yaw) * s * o * 0 + Math.cos(yaw) * v];
+        const pts = Array.from({ length: 11 }, (_, i): P3 => { const q = 0.75 + (i / 10) * 4.3; return on(Math.cos(q - 0.35) * ry * 0.88, -Math.sin(q - 0.35) * -rzz * -0.86, face); });
+        put({ what: "ear", group: "head", mat: skinMat, color: skin, layer: 1, shape: { kind: "loft", rings: pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(10, i + 1)], d: P3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], m = Math.hypot(...d) || 1, w = th * (i === 0 || i === 10 ? 0.7 : 1); return { bone: "head", y: p[1], cx: p[0], cz: p[2], rx: w, rz: w, dir: [d[0] / m, d[1] / m, d[2] / m] as P3 }; }) } }, `earrim${s}`);
+        put({ what: "ear", group: "head", mat: skinMat, color: shadeOf(skin, -0.22), layer: 1, shape: { kind: "solid", solid: "ball", bone: "head", at: on(0.05 * ry, 0.12 * rzz, face * 0.55), size: [e.size[0] * 0.62, ry * 0.5, rzz * 0.46], rot: e.rot } }, `earin${s}`);
+      }
     }
   }
   // ───── the face: where everything on it is ─────
@@ -305,8 +316,8 @@ function build(r: Recipe, key: string): Body {
   const normal = (x: number, y: number): P3 => { const e = 0.02 * h, z = front(x, y), dx = (front(x + e, y) - z) / e, dy = (front(x, y + e) - z) / e, l = Math.hypot(dx, dy, 1); return [-dx / l, -dy / l, 1 / l]; };
   const sideEyes = form === "bird" || (form === "level" && !onBody) || form === "fish" || form === "snake";
   const eyeX = fc.eyes.kind === "one" ? 0 : Math.max(eyeR * 0.92, (sideEyes ? Math.max(0.62, fc.eyes.gap) : fc.eyes.gap) * headAt(eyeY).rx);
-  const eyes: EyeSpot[] = fc.eyes.kind === "none" ? [] : (fc.eyes.kind === "one" || fc.eyes.kind === "visor" ? [0] : [-1, 1]).map((s) => {
-    const x = Math.min(eyeX, headAt(eyeY).rx * 0.86) * s, stalk = fc.eyes.kind === "stalk";
+  const eyes: EyeSpot[] = fc.eyes.kind === "none" ? [] : (fc.eyes.kind === "one" || fc.eyes.kind === "visor" ? [0] : fc.eyes.count === 3 ? [-1, 1, 0] : [-1, 1]).map((s) => {
+    const third = s === 0 && fc.eyes.count === 3 && fc.eyes.kind !== "one" && fc.eyes.kind !== "visor", x = Math.min(eyeX, headAt(eyeY).rx * 0.86) * s, stalk = fc.eyes.kind === "stalk"; if (third) { const y = Math.min(0.72 * h, eyeY + eyeR * 1.75); return { at: [0, y, front(0, y)] as P3, n: normal(0, y), r: eyeR * 0.9, side: 0 as const }; }
     const top: P3 = [x, h + eyeR * 1.6, front(0, 0) * 0.35];
     return { at: stalk ? top : [x, eyeY, front(x, eyeY)], n: stalk ? [0, 0, 1] : normal(x, eyeY), r: eyeR, side: s as -1 | 0 | 1, ...(stalk ? { stalk: [x * 0.8, h * 0.7, front(0, 0) * 0.2] as P3 } : {}) };
   });
@@ -328,6 +339,11 @@ function build(r: Recipe, key: string): Body {
     if (kin && kin.nose !== "button") for (const q of [-1, 1]) { const p = on(deep * (kin.nose === "disc" ? 0.05 : 0.3), root + long * (kin.nose === "disc" ? 1.16 : 0.96)); nose(ball([q * w * 0.46, p[1], p[2]], [w * 0.15, w * 0.19, w * 0.12]), "#3a2824"); }
     else nose(ball(noseTip, [w * 0.34, w * 0.24, w * 0.24]), fc.nose.color ?? "#2a1c1a");
     mouthAt = kin ? on(-deep * 0.35, root + long * 0.9) : [0, my - deep * 0.3, mz + long * 0.86]; mouthN = [0, -0.35, 0.94];
+  } else if (Z && ["button", "small", "wide", "long", "hook"].includes(nk)) {
+    // one wedge of clay from between the eyes to its tip, smoothed into the forehead: how long, thick, humped, hanging or broken it is, is theirs alone
+    const q = noseLine(Z, eyeY / h, -0.62), in1 = 0.22 * h;
+    nose({ kind: "loft", rings: q.rings.map(([x, y, w, o]) => ({ bone: "head", y: y * h, rx: w * 1.2 * h, rz: Math.max(0.05 * h, o * h + in1), cx: x * h, cz: front(x * h, y * h) - in1, n: 2 })) }, nc);
+    noseTip = [0, q.tip[1] * h, front(0, q.tip[1] * h) + q.tip[2] * h];
   } else if (K && ["button", "small", "wide", "long", "hook"].includes(nk)) {
     // the bridge is skin of the face, so that it only shows from the side; the tip with its two wings is the nose
     const q = noseOf(K, ny / h), at = (y: number, o: number): P3 => [0, y * h, front(0, y * h) + o * h], k = mix(0.72, 1, K.real), out = q.out * k, tip = at(q.tip, out - 0.07), root = at(q.root, -q.thick * 0.55), mid = at((q.root + q.tip) / 2, out * 0.56 + q.hump - 0.05), foot = at(q.foot, -0.03);
@@ -345,22 +361,26 @@ function build(r: Recipe, key: string): Body {
     mouthAt = [0, by - base * 0.1, bz + k * 0.5]; mouthN = [0, -0.2, 0.98];
   }
   // a mouth never sits on the nose, nor under a beard's surface
-  if (!muzzle && nk !== "beak") { const lo = nk === "none" || nk === "trunk" ? 1 : Math.min(fc.nose.y - (K && K.real > 0.8 ? 0.1 : ns * 0.6) - 0.12, K && eyes.length ? (eyeY - eyeR) / h - 0.1 : 1), y = clamp(Math.min(fc.mouth.y, lo), -0.86, 0.4) * h; mouthAt = [0, y, front(0, y) + (["short", "full", "long"].includes(fc.beard.kind) ? 0.09 * h : 0)]; mouthN = normal(0, y); }
+  if (!muzzle && nk !== "beak") { const lo = Z && nk !== "none" ? (() => { const q = noseLine(Z, eyeY / h, -0.62); return q.tip[1] - q.r * 1.15 - 0.09; })() : nk === "none" || nk === "trunk" ? 1 : Math.min(fc.nose.y - (K && K.real > 0.8 ? 0.1 : ns * 0.6) - 0.12, K && eyes.length ? (eyeY - eyeR) / h - 0.1 : 1), y = clamp(Math.min(fc.mouth.y, lo), -0.86, 0.4) * h; mouthAt = [0, y, front(0, y) + (["short", "full", "long"].includes(fc.beard.kind) ? 0.09 * h : 0)]; mouthN = normal(0, y); }
   if (nk === "trunk") mouthAt = [0, -0.6 * h, front(0, -0.6 * h)];
   const mouthW = Math.min(fc.mouth.width * (muzzle ? rx * 0.62 : headAt(mouthAt[1]).rx), h * 0.95);
-  const bk = fc.brows.kind, real = K ? K.real : 0, browY = Math.min(K && B && real > 0.8 ? Math.max(eyeY + eyeR * 1.15, (B.face.browY * 2 - 1) * h) : eyeY + eyeR * 1.32, h * 0.8), bt = { thin: 0.045, thick: 0.085, bushy: 0.13, one: 0.1, none: 0 }[bk] * h * (K ? mix(1, K.brow * 0.9, real) : 1);
+  const bk = fc.brows.kind, real = K ? K.real : 0, browY = Math.min(K && B && real > 0.8 ? Math.max(eyeY + eyeR * 1.15, (B.face.browY * 2 - 1) * h) : eyeY + eyeR * 1.32, h * 0.8), bt = (Z ? { thin: 0.1, thick: 0.13, bushy: 0.17, one: 0.13, none: 0 } : { thin: 0.045, thick: 0.085, bushy: 0.13, one: 0.1, none: 0 })[bk] * h * (Z ? by(Z.brows, 0.8, 1.35) : K ? mix(1, K.brow * 0.9, real) : 1);
   const brows: FaceRig["brows"] = bk === "none" || !eyes.length || fc.eyes.kind === "visor" ? [] : (fc.eyes.kind === "one" || bk === "one" ? [0] : [-1, 1]).map((s) => {
     const a = s ? s * Math.max(0.03 * h, eyeX - eyeR * 0.85) : -(eyeX + eyeR), b = s ? s * (eyeX + eyeR * 0.95) : eyeX + eyeR, z = (x: number) => front(x, browY) + 0.03 * h;
     return { inner: [a, browY, z(a)], outer: [b, browY, z(b)], thick: bt, side: s as -1 | 0 | 1 };
   });
   const face: FaceRig = { eyes, mouth: { at: mouthAt, n: mouthN, w: mouthW }, brows, nose: noseTip };
+  if (/\beye[- ]?patch\b|\bpatch over (?:his|her|one|the|its) (?:\w+ )?eye\b/i.test(r.says) && eyes.length > 1) {
+    const e = eyes[eyes.length - 1], y = e.at[1] + 0.1 * h, q = headAt(y); put({ what: "glasses", group: "head", mat: "leather", color: "#1f1b1c", layer: 3, shape: { kind: "solid", solid: "ball", bone: "head", at: add(e.at, [0, 0, e.r * 0.3]), size: [e.r * 1.4, e.r * 1.35, e.r * 1.02], rot: [0, 0, 0] } });
+    put({ what: "glasses", group: "head", mat: "leather", color: "#1f1b1c", layer: 3, shape: { kind: "solid", solid: "ring", bone: "head", at: [0, y, q.cz ?? 0], size: [q.rx * 1.03, 0.05 * h, q.rz * 1.03], rot: [0, 0, e.at[0] > 0 ? -9 : 9] } });
+  }
   if (fc.eyes.glasses) for (const e of eyes) put({ what: "glasses", group: "head", mat: "plastic", color: "#1d1715", layer: 3, shape: { kind: "solid", solid: "ring", bone: "head", at: add(e.at, [0, 0, e.r * 0.55]), size: [e.r * 1.42, e.r * 0.11, e.r * 1.42], rot: [90, 0, 0] } });
 
   // ───── hair and beard ─────
   const hair = r.hair, hc = hair.color, hs = hair.style, hatted = r.garments.some((g) => g.slot === "head");
   const eyeTop = (eyes.length ? eyeY + eyeR : 0) + 0.2 * h, /* (forehead between the eyes and the hair: a fringe down on the eyes is a mask) */ line = clamp(Math.max(eyeTop, B ? (B.face.hair * 2 - 1) * h : 0.5 * h), 0, 0.8 * h), vol = (0.03 + 0.09 * hair.volume) * h;
   const hairPart = (shape: Shape, layer: Part["layer"] = 1) => put({ what: "hair", group: "head", mat: "hair", color: hc, layer, shape });
-  const grown = K && !onBody && hs !== "none" && hs !== "bald" ? hairOf(hs, hair.volume, hair.length, { h, rx, rz, at: headAt, hatted, vol, L: K, curl: dr, clear: (eyeTop / h) + 0.02 }) : null;
+  const grown = K && !onBody && hs !== "none" && hs !== "bald" ? (Z ? clayHair : hairOf)(hs, hair.volume, hair.length, { h, rx, rz, at: headAt, hatted, vol, L: K, curl: dr, clear: (eyeTop / h) + 0.02 }) : null;
   if (grown) for (const q of grown.pieces) put({ /* (a bun or a curl at the back is a thing of its own: view.ts leaves it out when the head hides it) */ what: q.skin ? "mark" : q.tie || q.back ? "worn" : "hair", group: "head", mat: q.skin ? skinMat : q.tie ? "cloth" : "hair", color: q.skin ? blendHex(skin, hc, 0.25) : q.tie ? tieOf(r) : hc, layer: q.layer, shape: q.shape }, q.id);
   else if (!onBody && hs !== "none" && hs !== "bald") {
     const puff = hs === "afro" ? (hatted ? 0.18 : 0.3 + 0.32 * hair.volume) * h : hs === "mop" || hs === "curly" ? vol * 1.5 : hs === "crop" ? 0.02 * h : vol;
@@ -377,7 +397,11 @@ function build(r: Recipe, key: string): Body {
     if (hs === "locs") for (let i = 0; i < 6; i++) { const a = 1.25 + (i / 5) * 3.78, y1 = down * h; hairPart({ kind: "loft", rings: bar("head", [Math.sin(a) * rx * 1.05, 0.1 * h, Math.cos(a) * rz], [Math.sin(a) * rx * 1.12, y1, Math.cos(a) * rz * 1.05], 0.1 * h, 0.07 * h) }); }
     void top;
   }
-  if (fc.beard.kind !== "none" && !onBody) {
+  if (Z && !onBody) {
+    const space = { h, rx, rz, at: headAt, hatted, vol, L: K!, curl: dr, clear: 0 }, hairs = (l: Shape[], layer: 1 | 2) => { for (const shape of l) put({ what: "beard", group: "head", mat: "hair", color: hc, layer, shape }); };
+    hairs(clayBeard(fc.beard.kind, fc.beard.length, mouthAt[1], space), 1); hairs(clayMoustache(fc.moustache.kind, fc.moustache.width, mix(mouthAt[1], noseTip[1] - noseLine(Z, eyeY / h, -0.62).r * h, 0.62), space, front), 2);
+  }
+  if (fc.beard.kind !== "none" && !onBody && (!Z || fc.beard.kind === "stubble")) {
     const long = { stubble: 0, goatee: 0.35, short: 0.1, full: 0.5, long: 1.4, none: 0 }[fc.beard.kind] * h * (0.5 + fc.beard.length), my = mouthAt[1], pad = fc.beard.kind === "stubble" ? 0.012 * h : 0.075 * h;
     if (B && fc.beard.kind !== "goatee")
       // in front of each ear, along the jaw and over the chin; it closes under the mouth, and the lips stay clear
@@ -387,7 +411,7 @@ function build(r: Recipe, key: string): Body {
       for (const [y, arc] of [[Math.min(-0.1 * h, my + 0.14 * h), [44, 98]], [Math.min(-0.1 * h, my + 0.14 * h), [-98, -44]], [my - 0.17 * h, [-62, 62]]] as [number, [number, number]][]) put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 1, shape: { kind: "loft", rings: headRings(y, -h * 0.94, pad, { arc, steps: 7 }) } });
     if (long > 0) { const w = fc.beard.kind === "goatee" ? 0.2 * h : headAt(-0.75 * h).rx * 0.82; if (B) put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 1, shape: { kind: "loft", rings: [[0, 0.8], [0.3, 0.95], [0.6, 0.78], [0.85, 0.46], [1, 0.12]].map(([t, k]) => ({ bone: "head", y: -0.74 * h - t * (long * 0.8 + 0.24 * h), rx: w * k, rz: (K ? 0.32 : 0.36) * h * k, cz: rz * mix(0.42, 0.55, t) })) } }); else put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 1, shape: { kind: "loft", rings: [0, 0.35, 0.7, 1].map((t) => ({ bone: "head", y: -0.72 * h - t * (long + 0.2 * h), rx: w * (1 - t * 0.85), rz: 0.3 * h * (1 - t * 0.7), cz: rz * 0.5 })) } }); }
   }
-  if (fc.moustache.kind !== "none" && !onBody) { const k = fc.moustache.kind, y = mix(mouthAt[1], Math.min(ny, mouthAt[1] + 0.4 * h), 0.55), w = Math.min(rx * 0.9, fc.moustache.width * rx), t = { thin: 0.045, thick: 0.1, handlebar: 0.075, walrus: 0.14, none: 0 }[k] * h * (K ? mix(1, 0.72, K.real) : 1); for (const s of [-1, 1]) put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 2, shape: { kind: "loft", rings: bar("head", [s * 0.02 * h, y, front(0, y) + 0.06 * h], [s * w, y + (k === "handlebar" ? 0.16 : k === "walrus" ? -0.16 : -0.05) * h, front(w * 0.8, y) + 0.03 * h], t, t * 0.35) } }); }
+  if (fc.moustache.kind !== "none" && !onBody && !Z) { const k = fc.moustache.kind, y = mix(mouthAt[1], Math.min(ny, mouthAt[1] + 0.4 * h), 0.55), w = Math.min(rx * 0.9, fc.moustache.width * rx), t = { thin: 0.045, thick: 0.1, handlebar: 0.075, walrus: 0.14, none: 0 }[k] * h * (K ? mix(1, 0.72, K.real) : 1); for (const s of [-1, 1]) put({ what: "beard", group: "head", mat: "hair", color: hc, layer: 2, shape: { kind: "loft", rings: bar("head", [s * 0.02 * h, y, front(0, y) + 0.06 * h], [s * w, y + (k === "handlebar" ? 0.16 : k === "walrus" ? -0.16 : -0.05) * h, front(w * 0.8, y) + 0.03 * h], t, t * 0.35) } }); }
 
   // ───── limbs ─────
   const limbs: Limb[] = [];
@@ -423,6 +447,7 @@ function build(r: Recipe, key: string): Body {
   }
   if (merm) { const long = 0.66 * H; limbs.push({ id: "tail99", use: "tail", kind: "tail", side: 0, bone: "s0", at: [0, 0.1 * L, 0], seg: Array.from({ length: 8 }, () => long / 8), r0: girth(0.05).rx * 0.96, r1: 0.022 * H, end: 0, knee: 1, phase: 0, stand: [0, 0, 0], color: lower }); }
   const trunk = r.extras.find((e) => e.kind === "trunk");
+  const pegLeg = /\b(?:wooden|peg)[- ]?leg(?:ged)?\b|\bleg of wood\b|কাঠের পা/i.test(r.says), hookHand = /\bhook(?:ed)?[- ]hand\b|\bhook (?:for|instead of|in place of) (?:a|his|her|the|one) (?:\w+ )?hand\b|\bhand is a hook\b/i.test(r.says);
   if (nk === "trunk" || trunk) { const long = (trunk ? Math.max(0.2, trunk.size) : 0.42) * H, tr = Math.min(rx, h) * 0.36; limbs.push({ id: "trunk", use: "trunk", kind: "trunk", side: 0, bone: "head", at: [0, ny - 0.05 * h, front(0, ny) - tr * 0.4], seg: Array.from({ length: 7 }, () => long / 7), r0: tr, r1: tr * 0.5, end: tr * 0.5, knee: 1, phase: 0, stand: [0, 0, 0], color: trunk?.color ?? skin }); }
   r.extras.forEach((e, i) => { if (e.kind !== "tail") return; const g = girth(0), long = Math.max(0.08, e.size) * H, t = Math.min(g.rz * 0.5, Math.max(0.014 * H, long * (kin ? kin.tail.thick : /thick|bushy|fluffy|fox/i.test(`${e.what} ${r.says} ${r.signature.what}`) ? 0.15 : 0.09))), level = form !== "upright"; limbs.push({ id: `tail${i}`, use: "tail", kind: "tail", side: 0, bone: horse ? "barrel" : "s0", at: horse ? [0, barrelR * 0.2, -barrel * 1.02] : level ? [0, -0.05 * L, kin ? g.cz - g.rz * 0.55 : -g.rz * 0.25] : [0, 0.06 * L, -g.rz * 0.8], seg: Array.from({ length: 6 }, () => long / 6), r0: t, r1: t * 0.55, end: 0, knee: 1, phase: 0, stand: [0, 0, 0], color: e.color ?? skin }); });
   if (!onBody && (hs === "ponytail" || hs === "braid") && grown?.way !== "two-plaits") { const long = (0.8 + 2.2 * hair.length) * h, py = K ? (hs === "braid" ? -0.38 : 0.42) * h : 0, pg = headAt(py); limbs.push({ id: "pony", use: "tail", kind: "hair", side: 0, bone: "head", at: K ? [0, py, pg.cz - pg.rz - (hs === "braid" ? 0.02 : 0.1) * h] : [0, hs === "braid" ? 0 : h * 0.5, -rz - vol * 0.4], seg: Array.from({ length: 5 }, () => long / 5), r0: (K ? (hs === "braid" ? 0.15 : 0.17) : 0.24) * h, r1: (K ? 0.075 : 0.1) * h, end: 0, knee: 1, phase: 0, stand: [0, 0, 0], color: hc }); }
@@ -440,7 +465,8 @@ function build(r: Recipe, key: string): Body {
     const per = N > 2 ? 2 : 4;
     const rings: Ring[] = [{ bone: `${l.id}.0`, y: -l.r0 * 0.7, rx: l.r0 * 0.6, rz: l.r0 * 0.6 }];
     for (let i = 0; i < N; i++) for (let k = i ? 1 : 0; k <= per; k++) { const t = (i + k / per) / N, q = l.use === "tail" && !hair2 && (foxy || kin?.tail.end === "brush") ? brush(t) : mix(l.r0, l.r1, t) * lump(t); /* (a bird has a fan of feathers, wider towards its end, no tail to wag) */ const fan = form === "bird" && l.use === "tail" && !hair2; rings.push({ bone: `${l.id}.${i}`, y: (k / per) * ln, rx: fan ? l.r0 * (1.1 + 0.9 * t) : q, rz: fan ? l.r0 * (0.8 + 0.5 * t) : q }); }
-    const real = V && (l.use === "arm" || l.use === "leg") ? V : null; if (real) rings.splice(0, rings.length, ...real.tube(l.id, l.use as "arm" | "leg", 0, 1));
+    /* (a leg of wood below the knee, a hook where the hand was: the words say so, on one side) */ const stump = l.side > 0 && N === 2 && (l.use === "leg" ? pegLeg : l.use === "arm" && hookHand);
+    const real = V && (l.use === "arm" || l.use === "leg") ? V : null; if (real) rings.splice(0, rings.length, ...real.tube(l.id, l.use as "arm" | "leg", 0, stump && l.use === "leg" ? 0.52 : 1));
     const last = mix(l.r0, l.r1, 1); if (!real) rings.push({ bone: `${l.id}.${N - 1}`, y: ln + last * 0.75, rx: last * 0.55, rz: last * 0.55 });
     // waist, hip and thigh are one line: each leg brings its own side of the hips
     // (not when cloth goes round them anyway: two skins and two cloths in one place only fight)
@@ -449,6 +475,12 @@ function build(r: Recipe, key: string): Body {
     const E = `${l.id}.e`, e = l.end;
     const end = (shape: Shape, color = l.color, m: Material = mat, what: PartWhat = l.use === "leg" ? "foot" : "hand") => put({ what, group, mat: m, color, shape });
     const eb = (p: P3, s: P3, rot: P3 = [0, 0, 0], solid: RecipeSolid["shape"] = "ball"): Shape => ({ kind: "solid", solid, bone: E, at: p, size: s, rot });
+    if (stump) {
+      const wood = "#8a5f38", steel = "#aab2b8";
+      if (l.use === "leg") { const q = l.r1, s = V ? V.sole : e * 0.5, l1 = l.seg[1], b1 = `${l.id}.1`; end({ kind: "loft", rings: [[-0.02, 1.5], [0.06, 1.55], [0.14, 1.4]].map(([t, k]) => ({ bone: b1, y: t * l1, rx: q * k, rz: q * k })) }, "#4a3224", "leather"); end({ kind: "loft", rings: [[0.1, 1.05], [0.4, 0.8], [0.75, 0.62], [1, 0.6]].map(([t, k]) => ({ bone: b1, y: t * l1, rx: q * k, rz: q * k })) }, wood, "wood"); end(eb([0, -s * 0.5, 0], [q * 0.72, s * 0.52, q * 0.72], [0, 0, 0], "cylinder"), shadeOf(wood, -0.2), "wood"); }
+      else { const q = Math.max(e, 0.03 * H), at: P3[] = [[0, 0.3 * q, 0], [0, 1.1 * q, 0], [-l.side * 0.42 * q, 1.75 * q, 0], [-l.side * 1.05 * q, 1.7 * q, 0], [-l.side * 1.3 * q, 1.1 * q, 0]]; end(eb([0, 0.1 * q, 0], [q * 0.62, q * 0.34, q * 0.62], [0, 0, 0], "cylinder"), "#4a3224", "leather"); for (let i = 1; i < at.length; i++) end({ kind: "loft", rings: bar(E, at[i - 1], at[i], q * 0.2, q * (i === at.length - 1 ? 0.07 : 0.2)) }, steel, "metal"); }
+      continue;
+    }
     if (l.use === "arm") {
       const c = gloves >= 0 ? G0[gloves].color : l.color, m: Material = gloves >= 0 ? "leather" : mat;
       if (gloves >= 0 && l.kind === "arm" && /box/i.test(G0[gloves].what)) { const q = Math.max(e, 0.034 * H) * 1.5; end(eb([0, q * 0.62, 0], [q * 0.92, q, q * 0.86]), c, m); end(eb([-l.side * q * 0.55, q * 0.5, q * 0.5], [q * 0.36, q * 0.58, q * 0.4]), c, m); continue; }
@@ -515,12 +547,13 @@ function build(r: Recipe, key: string): Body {
   const airy = V && B ? /* (loose in lightShadow, close in retro3d: DESIGN 5.5) */ ({ lightShadow: 1.7, retro3d: 0.75 } as Record<string, number>)[B.style] ?? 1 : 1, ease = airy * (V && B ? 0.34 * Math.sqrt(Math.max(1, B.trunk[7][1] / 0.1)) : 1);
   /** how far cloth stands off a limb so that it falls straight: it never follows the leg in again below the knee */
   const falls = (use: "arm" | "leg", pad: number, k: number, flare: number) => (t: number) => { const mid = V!.limb(use, 0.5), q = V!.limb(use, t); return Math.max(pad, t > 0.5 ? Math.max(mid.rx * k - q.rx, mid.rz * k * 0.94 - q.rz) : 0) + flare * 0.05 * H * t; };
-  const hatLine = clamp(Math.max(eyeTop + 0.02 * h, 0.4 * h), 0, 0.72 * h);
+  const hatLine = Z ? clamp(eyeTop + 0.14 * h, 0.4 * h, 0.72 * h) : clamp(Math.max(eyeTop + 0.02 * h, 0.4 * h), 0, 0.72 * h);
   // what is worn over something else is put on after it, whichever the list names first: a long shirt over its lungi, the wrap of a sari over the blouse
-  const over = (g: Garment) => (isSari(g) ? 2 : (g.slot === "top" || g.slot === "full") && (V ? fallsTo(g) : g.length) > 0.12 ? 1 : 0), wrapsLow = G0.some((g) => g.slot === "bottom" && has(g.what, W.skirt) && !has(g.what, W.trousers));
+  /* (in clay a shirt hangs as far as its design says, over the trousers) */ const falls0 = (g: Garment) => (Z && fallsTo(g) < g.length ? Math.min(g.length, 0.1) : fallsTo(g));
+  const over = (g: Garment) => (isSari(g) ? 2 : (g.slot === "top" || g.slot === "full") && (V ? falls0(g) : g.length) > 0.12 ? 1 : 0), wrapsLow = G0.some((g) => g.slot === "bottom" && has(g.what, W.skirt) && !has(g.what, W.trousers));
   [...G0.keys()].sort((a, b) => over(G0[a]) - over(G0[b])).forEach((i) => {
     const g = G0[i], of = { list: "garments" as const, i }, what = g.what, loose = { fitted: 0.012, loose: 0.03, tube: 0.022, flared: 0.03, wrap: 0.034, cape: 0.04, brimmed: 0.03, cap: 0.02, cone: 0.03, band: 0.02, shell: 0.05 }[g.shape] * H * (0.5 + Math.min(1, RX / (0.14 * H)) * 0.5) * ease + (V && g.slot !== "bottom" ? 0.004 * H * ease : 0);
-    const cloth = (shape: Shape, o: Partial<Part> = {}) => put({ what: "garment", group: "torso", mat: "cloth", color: g.color, color2: g.color2, pattern: g.pattern === "none" ? undefined : g.pattern, layer: 1, shape, of, ...o });
+    const made = !!Z; const cloth = (shape: Shape, o: Partial<Part> = {}) => put({ what: "garment", group: "torso", mat: "cloth", color: g.color, color2: g.color2, pattern: g.pattern === "none" ? undefined : g.pattern, layer: 1, shape, of, ...o });
     const sleeves = (pad: number, layer: Part["layer"], def: number) => {
       const reach = g.sleeve ?? (has(what, W.noSleeve) ? 0 : has(what, W.shortSleeve) ? 0.38 : def);
       if (reach <= 0.02) return;
@@ -546,7 +579,7 @@ function build(r: Recipe, key: string): Body {
         // a tunic falls from the chest to the hips and does not go in with the waist; a woman's is cut a little closer
         if (K && all && way === "straight") { const up = rings.filter((r) => /^s/.test(r.bone)), top = up.slice(0, Math.ceil(up.length / 2)).reduce((m, r) => (r.rx > m.rx ? r : m), up[0]), n = up.indexOf(top), low = up[up.length - 1], close = K.sex === "f" ? 0.9 : 0.97; up.forEach((r, j) => { if (j <= n || r === low) return; const u = (j - n) / (up.length - 1 - n), at = rings.indexOf(r); rings[at] = { ...r, rx: Math.max(r.rx, mix(top.rx, low.rx, u) * mix(1, close, Math.sin(Math.PI * u))), rz: Math.max(r.rz, mix(top.rz, low.rz, u) * mix(1, close, Math.sin(Math.PI * u))) }; }); }
         if (all) all(rings); else cloth({ kind: "loft", rings }, { group: "skirt", ...o });
-        if (K && !arc) {
+        if (K && !Z && !arc) {
           const lay = lies(B.style === "clay" || B.style === "retro3d", H);
           /* (a style of round simple outlines draws its own shape round the cloth: strips would hang beside it) */ if (K && K.real > 0.4) for (const q of [...folds(way, rings, lay), ...(way === "straight" && all && long > 0.2 ? slits(rings, lay) : [])]) put({ what: "mark", group: all ? "torso" : "skirt", mat: "cloth", color: blendHex(g.color, "#140e12", q.dark), layer: 2, of, shape: { kind: "loft", rings: q.rings } }, `${q.id}.${i}`);
           // the knot of a lungi, a little to one side of the middle
@@ -562,10 +595,10 @@ function build(r: Recipe, key: string): Body {
     const legsIn = (long: number, pad: number) => {
       if (V) {
         // under a shirt that hangs over them trousers end lower, or their band would show through it
-        const tucked = !G0.some((q) => (q.slot === "top" || q.slot === "full") && !(q.shape === "fitted" && (V ? fallsTo(q) : q.length) < 0.08) && !has(q.what, /blouse|crop/));
+        const tucked = !G0.some((q) => (q.slot === "top" || q.slot === "full") && !(q.shape === "fitted" && (V ? falls0(q) : q.length) < 0.08) && !has(q.what, /blouse|crop/));
         for (const l of limbs) if (l.use === "leg") {
           cloth({ kind: "loft", rings: V.hipSide(l.side, tucked ? 0.6 : 0.56, pad, spot) }, { what: "leg-cloth", group: l.id });
-          cloth({ kind: "loft", rings: V.tube(l.id, "leg", 0, Math.min(0.955, long), falls("leg", pad, g.shape === "fitted" ? 0.8 : 1, /* (shorts end on the thigh: cut wide there they stand off a leaning or a running leg like a skirt) */ long < 0.62 ? Math.min(g.flare, 0.2) : g.flare > 0.16 ? g.flare : 0)) }, { what: "leg-cloth", group: l.id });
+          cloth({ kind: "loft", rings: V.tube(l.id, "leg", 0, Math.min(pegLeg && l.side > 0 ? 0.54 : 0.955, long), falls("leg", pad, g.shape === "fitted" ? 0.8 : 1, /* (shorts end on the thigh: cut wide there they stand off a leaning or a running leg like a skirt) */ long < 0.62 ? Math.min(g.flare, 0.2) : g.flare > 0.16 ? g.flare : 0)) }, { what: "leg-cloth", group: l.id });
         }
         return;
       }
@@ -578,7 +611,7 @@ function build(r: Recipe, key: string): Body {
     };
     const asTrousers = has(what, W.trousers) && !has(what, /skirt|lungi|dress/) ? true : has(what, W.skirt) ? false : g.shape !== "wrap" && g.shape !== "cape";
     if (g.slot === "top" || g.slot === "full" || g.slot === "outer") {
-      const outer = g.slot === "outer", /* (where the neck of it lies on a real body: under the throat, lower for a vest or a blouse) */ collar = outer ? 0.97 : has(what, W.noSleeve) || has(what, /blouse|frock|kameez/) ? 0.92 : 0.955, pad = loose * (outer ? 1.9 : 1) + (wrapsLow && over(g) === 1 ? 0.016 * H : 0), layer: Part["layer"] = outer ? 2 : 1;
+      const outer = g.slot === "outer", /* (where the neck of it lies on a real body: under the throat, lower for a vest or a blouse) */ collar = outer ? 0.97 : !Z && (has(what, W.noSleeve) || has(what, /blouse|frock|kameez/)) ? 0.92 : 0.955, pad = loose * (outer ? 1.9 : 1) + (wrapsLow && over(g) === 1 ? 0.016 * H : 0), layer: Part["layer"] = outer ? 2 : 1;
       if (g.shape === "cape" || has(what, /\bcape\b|cloak/)) {
         // hangs from the shoulders down the back, on its own bones
         const long = clamp(g.length || 0.6, 0.2, 0.96) * (hip + L * 0.95); cape = Math.max(cape, long);
@@ -587,10 +620,10 @@ function build(r: Recipe, key: string): Body {
       } else if (!wrapUp) cloth({ kind: "loft", rings: around(0.2, 0.86, () => pad, form === "bird" ? {} : {}) }, { layer });
       else if (outer && !onBody) {
         // an open coat: two panels with the front between them, then the tails
-        for (const [a, b] of [[24, 182], [178, 336]] as [number, number][]) { if (V && fallsTo(g) > 0.1) { hang(g.length * 0.9, pad, {}, [a, b], collar, (rings) => cloth({ kind: "loft", rings }, { layer })); continue; } cloth({ kind: "loft", rings: around(V ? V.low : -0.02, V ? collar : 1.03, () => pad, { arc: [a, b] }) }, { layer }); if ((V ? fallsTo(g) : g.length) > 0.15) hang(g.length, pad, { layer }, [a, b]); }
+        for (const [a, b] of [[24, 182], [178, 336]] as [number, number][]) { if (V && falls0(g) > 0.1) { hang(g.length * 0.9, pad, {}, [a, b], collar, (rings) => cloth({ kind: "loft", rings }, { layer })); continue; } cloth({ kind: "loft", rings: around(V ? V.low : -0.02, V ? collar : 1.03, () => pad, { arc: [a, b] }) }, { layer }); if ((V ? falls0(g) : g.length) > 0.15) hang(g.length, pad, { layer }, [a, b]); }
         sleeves(pad * (V ? 0.45 : 0.7), layer, 0.96);
       } else {
-        const long = (V ? fallsTo(g) : g.length), top = g.slot === "top" && has(what, /blouse|crop/) ? (V ? 0.12 : 0.2) : V ? (g.shape === "fitted" && long < 0.08 && g.slot === "top" ? V.waist - 0.1 : V.low) : -0.06;
+        const long = (V ? falls0(g) : g.length), top = g.slot === "top" && has(what, /blouse|crop/) ? (V ? 0.12 : 0.2) : V ? (g.shape === "fitted" && long < 0.08 && g.slot === "top" ? V.waist - 0.1 : V.low) : -0.06;
         // (on a real body a long shirt or a frock is one piece of cloth from the shoulders to the hem, so no seam is seen at the hips)
         const whole = V && !wrapOf(g) && long > 0.12 && top < 0 && !(g.slot === "full" && asTrousers); if (whole) hang(g.slot === "full" ? Math.max(0.35, long) : long * 0.9, pad, {}, undefined, collar, (rings) => cloth({ kind: "loft", rings }, { layer }));
         else if (!(V && wrapOf(g))) cloth({ kind: "loft", rings: around(onBody ? 0 : top, onBody ? 0.3 : wrapOf(g) ? 0.44 : V ? collar : 1.05, () => pad) }, { layer });
@@ -604,13 +637,33 @@ function build(r: Recipe, key: string): Body {
       const dome = (y0: number, y1: number, tall: number) => { const rs: Ring[] = Array.from({ length: 8 }, (_, q) => { const t = q / 7, y = mix(y0, y1 + tall, t), k = Math.pow(Math.max(0, 1 - Math.pow(t, 3.2)), 1 / 2.4); return { bone: "head", y, rx: Math.max(0.001, R * k), rz: Math.max(0.001, Z * k), cz: at.cz * 0.5 - 0.02 * h }; }); return rs; };
       const mid: P3 = [0, hatLine, 0], disc = (y: number, x: number, z: number, t: number, color?: string, cz = 0) => hat({ kind: "solid", solid: "cylinder", bone: "head", at: [0, y, cz], size: [x, t, z], rot: [0, 0, 0], round: 0.4 }, color ? { color } : {});
       if (has(what, /crown|tiara/)) { const y = Math.max(hatLine, 0.62 * h), q = headAt(y); hat({ kind: "loft", rings: [0, 1].map((t) => ({ bone: "head", y: y + t * 0.24 * h, rx: q.rx + pad * (1 + 0.5 * t), rz: q.rz + pad * (1 + 0.5 * t) })) }, { mat: "metal" }); for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.283 + 0.2, X = Math.sin(a) * (q.rx + pad), Q = Math.cos(a) * (q.rz + pad); hat({ kind: "loft", rings: bar("head", [X, y + 0.18 * h, Q], [X * 1.1, y + 0.72 * h, Q * 1.1], 0.15 * h, 0.03 * h) }, { mat: "metal" }); } }
-      else if (has(what, /hijab|veil|headscarf|head scarf|hood|orna|ghomta/)) hat({ kind: "loft", rings: [...Array.from({ length: 8 }, (_, q) => { const y = mix(-0.98 * h, hatLine, q / 7), k = headAt(y); return { bone: "head", y, rx: Math.max(k.rx, 0.55 * rx) + pad, rz: Math.max(k.rz, 0.55 * rz) + pad, arc: [52, 308] as [number, number] }; }), ...headRings(hatLine + 0.02 * h, h * 0.99, pad, { steps: 5 })] });
+      else if (made && has(what, /hijab|veil|headscarf|head scarf|hood|orna|ghomta/)) {
+        // a thick cloth over the head: open round the face, its edge rolled, falling on the shoulders
+        const cy = -0.08, ry = Math.max(0.8, eyeTop / h - cy + 0.16), low = -1.02, half = (y: number) => (Math.abs(y - cy) < ry ? 74 * Math.sqrt(1 - ((y - cy) / ry) ** 2) : 0), ring = (y: number): Ring => { const k = headAt(clamp(y, -0.55, 0.985) * h), up = smooth(0.4, 0.95, y), o = 0.17 * h, a = half(y); return { bone: "head", y: y * h + o * up, rx: k.rx + o * (1 - 0.15 * up), rz: k.rz + o * (1 - 0.1 * up), cz: k.cz, ...(a > 4 ? { arc: [a, 360 - a] as [number, number] } : {}) }; };
+        const ys = [0.985, 0.95, 0.88, 0.8, 0.7, 0.58, 0.44, 0.28, 0.1, -0.1, -0.3, -0.48, -0.64, -0.78, -0.9, low], L = ys.map(ring); hat({ kind: "loft", rings: [{ ...L[0], y: h * 1.135, rx: 0.004 * h, rz: 0.004 * h, arc: undefined }, ...L, ...[[-1.16, 1.02], [-1.34, 1.16], [-1.44, 1.2]].map(([y, k]) => ({ ...L[L.length - 1], y: y * h, rx: L[8].rx * k, rz: L[8].rz * k * 0.92, arc: undefined }))] });
+        const E = Array.from({ length: 29 }, (_, i): P3 => { const t = (i / 28) * Math.PI * 2, y = cy + Math.cos(t) * ry * 0.985, q = ring(clamp(y, low, 0.985)), a = (74 * Math.sin(t) * Math.PI) / 180; return [Math.sin(a) * q.rx, q.y, (q.cz ?? 0) + Math.cos(a) * q.rz]; });
+        hat({ kind: "loft", rings: E.map((p, i) => { const a = E[(i + 27) % 28], b = E[(i + 1) % 28], d: P3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], m = Math.hypot(...d) || 1; return { bone: "head", y: p[1], cx: p[0], cz: p[2], rx: 0.062 * h, rz: 0.062 * h, dir: [d[0] / m, d[1] / m, d[2] / m] as P3 }; }) }, { color: shadeOf(g.color, 0.08) });
+      } else if (made && g.shape === "wrap" && has(what, /turban|pagri/)) {
+        // one long cloth wound round and round: fat rolls that cross each other, a cap of it on top
+        const lift = Math.max(hatLine - 0.02 * h, eyeTop + 0.04 * h), q = headAt(lift), X = q.rx + 0.1 * h, D = q.rz + 0.1 * h; hat({ kind: "solid", solid: "ball", bone: "head", at: [0, lift + 0.36 * h, -0.05 * h], size: [X * 1.06, 0.72 * h, D * 1.06], rot: [0, 0, 0] });
+        for (const [y, k, z, x] of [[0.12, 1.05, 9, 3], [0.36, 1.13, -15, -5], [0.62, 1.0, 14, 2], [0.84, 0.7, -8, -3]] as const) hat({ kind: "solid", solid: "ring", bone: "head", at: [0, lift + y * h, -0.05 * h], size: [X * k, 0.25 * h, D * k], rot: [x, 0, z] });
+        hat({ kind: "solid", solid: "ball", bone: "head", at: [0, lift + 0.98 * h, -0.08 * h], size: [X * 0.5, 0.24 * h, D * 0.5], rot: [0, 0, 0] });
+      } else if (has(what, /hijab|veil|headscarf|head scarf|hood|orna|ghomta/)) hat({ kind: "loft", rings: [...Array.from({ length: 8 }, (_, q) => { const y = mix(-0.98 * h, hatLine, q / 7), k = headAt(y); return { bone: "head", y, rx: Math.max(k.rx, 0.55 * rx) + pad, rz: Math.max(k.rz, 0.55 * rz) + pad, arc: [52, 308] as [number, number] }; }), ...headRings(hatLine + 0.02 * h, h * 0.99, pad, { steps: 5 })] });
       else if (g.shape === "shell" || has(what, /helmet/)) { const big = Math.max(rx, rz, h) * 1.28; hat({ kind: "loft", rings: Array.from({ length: 13 }, (_, q) => { const a = (q / 12 - 0.5) * Math.PI * 0.98, y = Math.sin(a) * big, k = Math.cos(a) * big, open = y > -0.75 * h && y < Math.max(0.75 * h, eyeTop); return { bone: "head", y: y + 0.05 * h, rx: k, rz: k, ...(open ? { arc: [54, 306] as [number, number] } : {}) }; }) }, { mat: "plastic" }); }
       else if (has(what, /chef|toque/)) { hat({ kind: "loft", rings: [0, 0.6].map((t) => ({ bone: "head", y: hatLine + t * h * 0.8, rx: R * 0.86, rz: Z * 0.86 })) }); for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.283; hat(ball([Math.sin(a) * R * 0.5, hatLine + 0.78 * h, Math.cos(a) * Z * 0.5], [R * 0.58, 0.32 * h, Z * 0.58])); } }
       else if (g.shape === "wrap" || has(what, /turban|pagri|gamcha|gamchha|bandana/)) { const low = has(what, /bandana|gamch/) ? 0.6 : 1; for (let k = 0; k < 3; k++) hat({ kind: "solid", solid: "ring", bone: "head", at: [0, hatLine + (0.1 + k * 0.2 * low) * h, 0], size: [R * (1.1 - k * 0.12), 0.18 * h * low, Z * (1.1 - k * 0.12)], rot: [k % 2 ? 8 : -6, 0, k % 2 ? -7 : 8] }); hat({ kind: "loft", rings: dome(hatLine, h, 0.14 * h) }); }
+      else if (has(what, /pirate|tricorn|bicorn|captain'?s hat|admiral/)) {
+        // a low crown, and the brim turned up before and behind: two great leaves, a pale edge, a badge
+        hat({ kind: "loft", rings: dome(hatLine + 0.02 * h, h, 0.2 * h) }); const edge = g.color2 ?? "#d9b45a"; for (const [z, k] of [[0.98, 1], [-0.86, 0.94]] as const) { hat({ kind: "solid", solid: "ball", bone: "head", at: [0, hatLine + 0.36 * h, Z * z], size: [R * 1.62 * k, 0.5 * h * k, 0.13 * h], rot: [z > 0 ? -8 : 8, 0, 0] }); }
+        hat({ kind: "loft", rings: Array.from({ length: 13 }, (_, q) => { const a = mix(-1.42, 1.42, q / 12); return { bone: "head", y: hatLine + (0.36 + 0.5 * Math.cos(a)) * h, cx: Math.sin(a) * R * 1.6, cz: Z * 0.98 + 0.02 * h, rx: 0.05 * h, rz: 0.05 * h, dir: [Math.cos(a), -Math.sin(a) * 0.5, 0] as P3 }; }) }, { color: edge });
+        if (has(what, /pirate/)) { const p: P3 = [0, hatLine + 0.4 * h, Z * 0.98 + 0.14 * h]; hat(ball(p, [0.17 * h, 0.16 * h, 0.06 * h]), { color: "#efe8d8" }); hat(ball(add(p, [0, -0.14 * h, 0]), [0.1 * h, 0.08 * h, 0.05 * h]), { color: "#efe8d8" }); for (const s of [-1, 1]) hat(ball(add(p, [s * 0.065 * h, 0.01 * h, 0.05 * h]), [0.036 * h, 0.042 * h, 0.03 * h]), { color: "#1f1b1c" }); }
+      } else if (has(what, /top hat|magician|conjurer/)) { hat({ kind: "loft", rings: [[0.02, 1], [0.5, 0.96], [1.12, 1.06], [1.16, 0.9], [1.17, 0.02]].map(([t, k]) => ({ bone: "head", y: hatLine + t * h, rx: R * k, rz: Z * k })) }); disc(hatLine + 0.03 * h, R * 1.5, Z * 1.5, 0.05 * h); hat({ kind: "loft", rings: [0.08, 0.26].map((t) => ({ bone: "head", y: hatLine + t * h, rx: R * 1.03, rz: Z * 1.03 })) }, { color: g.color2 ?? "#a5333a" }); }
+      else if (has(what, /wizard|witch|sorcerer/)) { hat({ kind: "loft", rings: [[0.02, 1.02], [0.4, 0.74], [0.85, 0.46], [1.3, 0.24], [1.6, 0.07]].map(([t, k], q) => ({ bone: "head", y: hatLine + t * h, rx: R * k, rz: Z * k, cx: q * q * 0.018 * h, cz: -q * 0.05 * h })) }); disc(hatLine + 0.03 * h, R * 1.65, Z * 1.65, 0.05 * h); hat({ kind: "loft", rings: [0.08, 0.26].map((t) => ({ bone: "head", y: hatLine + t * h, rx: R * 1.02, rz: Z * 1.02 })) }, { color: g.color2 ?? "#d9b45a" }); }
+      else if (has(what, /graduat|mortar/)) { hat({ kind: "loft", rings: dome(hatLine, h, 0.06 * h) }); hat({ kind: "solid", solid: "box", bone: "head", at: [0, h + 0.12 * h, 0], size: [R * 1.18, 0.05 * h, Z * 1.18], rot: [0, 42, 0] }); hat({ kind: "loft", rings: bar("head", [0, h * 1.18, 0], [R * 1.05, h * 1.16, Z * 0.35], 0.035 * h, 0.035 * h) }, { color: "#d9b45a" }); hat({ kind: "loft", rings: bar("head", [R * 1.05, h * 1.16, Z * 0.35], [R * 1.1, h * 0.72, Z * 0.38], 0.04 * h, 0.075 * h) }, { color: "#d9b45a" }); }
       else if (g.shape === "brimmed") { hat({ kind: "loft", rings: dome(hatLine + 0.02 * h, h, (0.15 + 0.6 * g.length) * h) }); disc(hatLine + 0.03 * h, R * (1.45 + 0.7 * g.flare), Z * (1.45 + 0.7 * g.flare), 0.05 * h); hat({ kind: "loft", rings: [0.08, 0.26].map((t) => ({ bone: "head", y: hatLine + t * h, rx: R * 1.02, rz: Z * 1.02 })) }, { color: g.color2 ?? "#1d1715" }); }
       else if (g.shape === "cone") hat({ kind: "loft", rings: bar("head", [0, hatLine, 0], [0.12 * h, h + (0.7 + 1.2 * g.length) * h, -0.1 * h], Math.max(R, Z), 0.03 * h) });
       else if (g.shape === "band") hat({ kind: "loft", rings: [0, 1].map((t) => ({ bone: "head", y: hatLine + t * 0.2 * h, rx: headAt(hatLine + t * 0.2 * h).rx + pad, rz: headAt(hatLine + t * 0.2 * h).rz + pad })) });
+      else if (Z && has(what, /tupi|topi|skull ?cap|kufi|prayer|imam/)) { /* (a soft cap that lies round on the crown, its edge rolled) */ hat({ kind: "loft", rings: dome(hatLine + 0.04 * h, h, 0.075 * h) }); hat({ kind: "loft", rings: [0, 0.05, 0.12, 0.17].map((t, i) => ({ bone: "head", y: hatLine + t * h, rx: headAt(hatLine + t * h).rx + (i % 3 ? 0.11 : 0.07) * h, rz: headAt(hatLine + t * h).rz + (i % 3 ? 0.11 : 0.07) * h })) }, { color: shadeOf(g.color, 0.06) }); }
       else if (g.shape === "tube" || has(what, /tupi|topi|fez|skull ?cap|kufi/)) hat({ kind: "loft", rings: [[0.12, 1], [0.34, 1], [0.6, 0.94], [0.66, 0.6], [0.67, 0.02]].map(([t, k]) => ({ bone: "head", y: hatLine + t * h * 1.05, rx: (headAt(hatLine + 0.15 * h).rx + pad) * k, rz: (headAt(hatLine + 0.15 * h).rz + pad) * k })) });
       else { hat({ kind: "loft", rings: dome(hatLine, h, 0.1 * h) }); if (!has(what, /beanie|wool|winter|monkey|beret/)) hat({ kind: "solid", solid: "cylinder", bone: "head", at: [0, hatLine + 0.05 * h, Z * 0.98], size: [R * 0.72, 0.04 * h, Z * 0.6], rot: [8, 0, 0], round: 0.4 }); }
       if (!g.parts.length) void mid;

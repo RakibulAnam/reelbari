@@ -8,8 +8,8 @@
  */
 export type Foot = { /** half length */ l: number; /** half depth */ d: number; /** how far the middle of it lies before the spot */ ahead: number };
 export const FOOT: Readonly<Record<string, readonly [l: number, d: number, ahead: number]>> = {
-  stand: [0.21, 0.12, 0.04], sit: [0.24, 0.22, 0.07], kneel: [0.22, 0.2, 0.05], crouch: [0.24, 0.22, 0.1], crawl: [0.43, 0.2, 0.25], lie: [0.75, 0.2, 0],
-  hang: [0.26, 0.14, -0.02], climb: [0.26, 0.2, 0.11], swim: [0.67, 0.2, 0.08], float: [0.2, 0.16, 0.06], ride: [0.24, 0.22, 0], fly: [0.62, 0.22, 0.05], gone: [0, 0, 0],
+  stand: [0.22, 0.13, 0.05], sit: [0.27, 0.22, 0.07], kneel: [0.28, 0.2, 0.1], crouch: [0.25, 0.22, 0.08], crawl: [0.43, 0.2, 0.25], lie: [0.78, 0.2, 0.01],
+  hang: [0.28, 0.14, 0.04], climb: [0.26, 0.2, 0.11], swim: [0.67, 0.2, 0.08], float: [0.24, 0.16, 0.08], ride: [0.24, 0.22, 0], fly: [0.62, 0.22, 0.05], gone: [0, 0, 0],
 };
 export function footprint(pose: string, height: number): Foot {
   const [l, d, ahead] = FOOT[pose] ?? FOOT.stand;

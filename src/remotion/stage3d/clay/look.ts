@@ -35,20 +35,17 @@ function fast(x: number, y: number, z: number, t = 0): number {
   return l + (m - l) * c;
 }
 let prints: THREE.DataTexture | null = null;
-/** height of the clay's skin, tileable: soft dents and pores (red), and the same with a few thumb prints and their ridges (green) */
+/** height of the clay's skin, tileable: smoothed by a wet thumb, so there are broad soft dents (red), and in green the same with a few shallow presses and the fine scratches of a tool */
 function printTexture(): THREE.DataTexture {
   if (prints) return prints;
-  const n = 512, d = new Uint8Array(n * n * 4), R = (i: number) => dice(i, 7, 3), thumbs = Array.from({ length: 3 }, (_, i) => ({ x: R(i) * n, y: R(i + 20) * n, r: 38 + R(i + 40) * 20, a: R(i + 60) * 3.14 }));
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let h = 0.5 + (fast((x / n) * 6, (y / n) * 6, 1, 6) - 0.5) * 0.52 + (fast((x / n) * 17, (y / n) * 17, 2, 17) - 0.5) * 0.3 + (fast((x / n) * 64, (y / n) * 64, 3, 64) - 0.5) * 0.12, g = 0;
-    for (const t of thumbs) {
-      let dx = x - t.x, dy = y - t.y; if (dx > n / 2) dx -= n; if (dx < -n / 2) dx += n; if (dy > n / 2) dy -= n; if (dy < -n / 2) dy += n;
-      const c = Math.cos(t.a), s = Math.sin(t.a), u = dx * c + dy * s, v = (-dx * s + dy * c) * 0.74, l = Math.hypot(u, v + Math.sin(u / 17) * 4); if (l > t.r) continue;
-      const k = 1 - l / t.r, e = Math.min(1, k * 3); g += -0.16 * e + 0.034 * Math.sin(l * 0.95) * e;
-    }
-    const o = (y * n + x) * 4; d[o] = Math.max(0, Math.min(255, h * 255)); d[o + 1] = Math.max(0, Math.min(255, (h + g) * 255)); d[o + 2] = d[o]; d[o + 3] = 255;
-  }
-  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  const n = 512, F = new Float32Array(n * n), G = new Float32Array(n * n), R = (i: number, k = 3) => dice(i, 7, k);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) F[y * n + x] = 0.5 + (fast((x / n) * 5, (y / n) * 5, 1, 5) - 0.5) * 0.5 + (fast((x / n) * 13, (y / n) * 13, 2, 13) - 0.5) * 0.16 + (fast((x / n) * 90, (y / n) * 90, 3, 90) - 0.5) * 0.022;
+  // a thumb laid on it and taken away again: a shallow round bowl, no ridges
+  for (let i = 0; i < 9; i++) { const cx = R(i) * n, cy = R(i + 20) * n, r = 26 + R(i + 40) * 34; for (let y = -Math.ceil(r); y <= r; y++) for (let x = -Math.ceil(r); x <= r; x++) { const l = Math.hypot(x, y * 1.3) / r; if (l < 1) G[(((Math.round(cy) + y) % n + n) % n) * n + (((Math.round(cx) + x) % n + n) % n)] -= 0.09 * (1 - l * l) ** 2; } }
+  // scratches of the wooden tool: short, thin, a little curved
+  for (let i = 0; i < 16; i++) { let x = R(i, 11) * n, y = R(i, 12) * n, a = R(i, 13) * 6.283; const long = 14 + R(i, 14) * 46, bend = (R(i, 15) - 0.5) * 0.03, deep = 0.018 + 0.025 * R(i, 16); for (let k = 0; k < long; k++) { x += Math.cos(a); y += Math.sin(a); a += bend; const e = Math.sin((Math.PI * k) / long) * deep; for (const [dx, dy, w] of [[0, 0, 1], [1, 0, 0.5], [0, 1, 0.5], [-1, 0, 0.5], [0, -1, 0.5]] as const) { const q = (((Math.round(y) + dy) % n + n) % n) * n + (((Math.round(x) + dx) % n + n) % n); G[q] = Math.min(G[q], -e * w); } } }
+  const d = new Uint8Array(n * n * 4), byte = (v: number) => Math.max(0, Math.min(255, v * 255)); for (let i = 0; i < n * n; i++) { d[i * 4] = d[i * 4 + 2] = byte(F[i]); d[i * 4 + 1] = byte(F[i] + G[i]); d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   return (prints = t);
 }
 
@@ -56,7 +53,7 @@ function printTexture(): THREE.DataTexture {
 /** dents by hand: moves every vertex along its normal by a slow noise, turns the normal with it, and notes where the prints lie */
 function finish(g: THREE.BufferGeometry, o: { size: number; kind: string; seed: number }): THREE.BufferGeometry {
   const p = g.getAttribute("position") as THREE.BufferAttribute, n = g.getAttribute("normal") as THREE.BufferAttribute, N = p.count, P = p.array as Float32Array, Q = n.array as Float32Array, pr = new Float32Array(N * 3), s = o.size, S = o.seed % 97;
-  const A = (o.kind === "body" ? 0.03 : o.kind === "far" ? 0.09 : o.kind === "small" ? 0.018 : 0.04) * s, fr = (o.kind === "far" ? 1.1 : o.kind === "small" ? 3.4 : 1.9) / s;
+  const A = (o.kind === "body" ? 0.012 : o.kind === "far" ? 0.06 : o.kind === "small" ? 0.012 : 0.026) * s, fr = (o.kind === "far" ? 1.1 : o.kind === "small" ? 3.4 : 1.9) / s;
   for (let a = 0; a < P.length; a += 3) { pr[a] = P[a] / s + S * 0.37; pr[a + 1] = P[a + 1] / s + S * 0.11; pr[a + 2] = P[a + 2] / s; }
   dented(P, Q, A, fr, S);
   g.setAttribute("aPrint", new THREE.BufferAttribute(pr, 3)); p.needsUpdate = true; n.needsUpdate = true; return g;
@@ -78,11 +75,11 @@ function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): T
   made.set(key, m);
   if (kind === "gloss") return m;
   // a floor and a wall are rolled out, not pressed: broad soft dents at two sizes, so the pattern never shows itself
-  const flat = kind === "ground" || kind === "water", deep = kind === "water" ? 0.06 : flat ? 0.12 : kind === "glass" ? 0.06 : o.skinned ? 0.1 : 0.125, wide = flat ? 0.34 : 0.36;
+  const flat = kind === "ground" || kind === "water", deep = kind === "water" ? 0.06 : flat ? 0.12 : kind === "glass" ? 0.06 : o.skinned ? 0.13 : 0.12, wide = flat ? 0.34 : 0.36;
   m.onBeforeCompile = (s) => {
     s.uniforms.uPrints = { value: printTexture() }; s.uniforms.uBoil = o.skinned ? boil : { value: 0 }; Object.assign(s.uniforms, POOL);
     s.vertexShader = `attribute vec3 aPrint;attribute float aGloss;varying float vGl;varying vec3 vPr;varying vec3 vPn;varying vec3 vWo;varying float vSk;\n${o.skinned ? "attribute vec3 aCol2;attribute vec3 aPat;varying vec3 vCol2;varying vec3 vPat;\n" : ""}` + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\nvGl=aGloss;vPr=aPrint;\n#ifdef USE_INSTANCING\nvPr*=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));\n#endif\nvPn=normal;${o.skinned ? "vCol2=aCol2;vPat=aPat;" : ""}
-      vSk=0.;${o.skinned ? "{float bl=color.b<.0031308?color.b*12.92:1.055*pow(color.b,1./2.4)-.055;vSk=1.-step(.5,mod(floor(bl*255.+.5),2.));}" : ""}`).replace("#include <project_vertex>", "#include <project_vertex>\n{vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWo=(modelMatrix*wq).xyz;}");
+      vSk=0.;${o.skinned ? "vSk=step(aPat.z,-.5);" : ""}`).replace("#include <project_vertex>", "#include <project_vertex>\n{vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWo=(modelMatrix*wq).xyz;}");
     s.fragmentShader = `varying float vGl;varying vec3 vPr;varying vec3 vPn;varying float vSk;uniform sampler2D uPrints;uniform float uBoil;\n${LAMP}${o.skinned ? "varying vec3 vCol2;varying vec3 vPat;\n" : ""}` + s.fragmentShader
       .replace("#include <color_fragment>", `#include <color_fragment>
         ${o.skinned ? `if(vPat.z>.5){float k=0.;vec2 q=vPat.xy;
@@ -96,9 +93,10 @@ function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): T
           diffuseColor.rgb=mix(diffuseColor.rgb,vCol2,k);}` : ""}
         vec3 pw=pow(abs(normalize(vPn)),vec3(4.));pw/=pw.x+pw.y+pw.z;vec3 pq=vPr*${wide.toFixed(3)}+uBoil;
         float pH=${flat ? "(texture2D(uPrints,pq.yz).r*pw.x+texture2D(uPrints,pq.xz).r*pw.y+texture2D(uPrints,pq.xy).r*pw.z)*.42+(texture2D(uPrints,pq.yz*.23+.3).r*pw.x+texture2D(uPrints,pq.zx*.23+.3).r*pw.y+texture2D(uPrints,pq.yx*.23+.3).r*pw.z)*1.1-.26" : "texture2D(uPrints,pq.yz).g*pw.x+texture2D(uPrints,pq.xz).g*pw.y+texture2D(uPrints,pq.xy).g*pw.z"};
-        ${o.skinned ? `float bump=mix(${deep.toFixed(3)},.034,vSk);{vec2 wq=(pw.x>.5?vPr.zy:pw.y>.5?vPr.xz:vPr.xy)*30.;float wf=1.-smoothstep(.3,1.1,max(fwidth(wq.x),fwidth(wq.y)));pH+=sin(wq.x)*sin(wq.y)*.035*wf*(1.-vSk);}` : `float bump=${deep.toFixed(4)};`}
+        ${flat || kind === "glass" ? "" : "/* (and close by the marks of fingers and tools, smaller and finer) */ pH+=((texture2D(uPrints,pq.zy*2.9+.17).g*pw.x+texture2D(uPrints,pq.zx*2.9+.17).g*pw.y+texture2D(uPrints,pq.yx*2.9+.17).g*pw.z)-.5)*.42;"}
+        ${o.skinned ? `float bump=mix(${deep.toFixed(3)},.12,vSk);` : `float bump=${deep.toFixed(4)};`}
         ${kind === "water" ? "{diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.42,.56)*(dot(diffuseColor.rgb,vec3(1.4))+.45),uSea);vec2 f=vWo.xz+vec2(uPoolK.w*.7,uPoolK.w*.3);f.y+=sin(f.x*.55)*.8+sin(f.x*1.7+f.y*.4)*.22;float w1=sin(f.x*.8+sin(f.y*.9)*1.6),w2=sin(f.y*2.3),w3=sin(f.y*5.1+sin(f.x*.9)*2.);pH+=(w1*.4+w2*.8+w3*.22)*.5;float th=.955-.05*w1,cr=smoothstep(th,th+.03,w2)*smoothstep(-.1,.7,w1)*(.75+.25*w3)*smoothstep(4.,13.,length(vViewPosition));diffuseColor.rgb=mix(diffuseColor.rgb*(.9+.12*w2),mix(diffuseColor.rgb,vec3(.9,.95,.93),.68),cr);}" : ""}
-        diffuseColor.rgb*=mix(mix(.84+.32*pH,.95+.1*pH,vSk),1.,vGl);`)
+        diffuseColor.rgb*=mix(mix(.92+.16*pH,.95+.1*pH,vSk),1.,vGl);`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.16,vGl);")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         {vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);float hx=dFdx(pH)*bump*(1.-vGl),hy=dFdy(pH)*bump*(1.-vGl);
@@ -114,24 +112,24 @@ function material(kind: Surface, o: { skinned?: boolean; see?: number } = {}): T
 const C = (h: string) => new THREE.Color(h);
 function light(): Rig3 {
   const group = new THREE.Group(), hemi = new THREE.HemisphereLight("#c9d4ff", "#7a4a5c", 1.25), key = new THREE.DirectionalLight("#ffdcae", 2.8), rim = new THREE.DirectionalLight("#7fa8ff", 1.6), front = new THREE.DirectionalLight("#fff0e0", 0.5);
-  key.target.position.set(0, 2, -32); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
+  key.target.position.set(0, 2, -32); key.castShadow = true; /* (a big head low on the shoulders shades the whole chest: never to grey) */ key.shadow.intensity = 0.72; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 9; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.05;
   const c = key.shadow.camera; c.left = -10; c.right = 10; c.top = 12; c.bottom = -10; c.near = 1; c.far = 60; c.updateProjectionMatrix();
   rim.position.set(9, 9, -52); rim.target = key.target; front.position.set(2, 8, 0); front.target = key.target;
   const fire = new THREE.PointLight("#ffb257", 0, 34, 1.7); group.add(hemi, key, rim, front, key.target, fire);
   const set = (h: Hour3) => {
     lampAt.key = key; lampAt.fire = fire; lampAt.front = front; fire.intensity = 0; lampAt.hour = h;
-    const out = h.out && !h.lamp, d = out ? h.dark : Math.min(h.dark, h.indoor ? 0.75 : 1), sun = C("#ffe3bd").lerp(C("#ffab6a"), h.low * 0.8), from = h.indoor ? [-9, 17, -12] : [-13 - h.low * 5, 20 - h.low * 8, -14];
-    key.position.set(from[0], from[1], from[2]);
+    const out = h.out && !h.lamp, d = out ? h.dark : Math.min(h.dark, h.indoor ? 0.75 : 1), sun = C("#ffe6c4").lerp(C("#ffab6a"), h.low * 0.8), from = h.indoor ? [-9, 17, -12] : /* (at night the moon stands high: a flat light picks out every dent of the clay as a dark spot) */ [-13 - h.low * 5 * (1 - d), 20 - h.low * 8 * (1 - d), -14 + 4 * d];
+    key.position.set(from[0], from[1], from[2]); /* (against the moon the soft shadow would lie in spots on whoever throws it) */ key.shadow.normalBias = 0.05 + 0.23 * d; key.shadow.bias = -0.0006 - 0.0034 * d;
     if (h.indoor) {
       // a room at night has its lamp on; with the lights out a little blue comes in
       const lamp = out ? 0 : 1;
       key.color.copy(out ? C("#6f8dff") : C("#ffe0b4").lerp(C("#ffc98a"), d)); key.intensity = out ? 1.5 : 3 - d * 0.35;
-      hemi.color.copy(out ? C("#3446d0") : C("#d6dcff").lerp(C("#c0a8c8"), d)); hemi.groundColor.copy(out ? C("#1c1840") : C("#8a5a58")); hemi.intensity = out ? 0.6 : 1.12 - d * 0.3;
-      rim.color.copy(C("#8fb0ff")); rim.intensity = 1.1 * (lamp ? 1 : 1.2); front.intensity = out ? 0.25 : 0.55;
+      hemi.color.copy(out ? C("#3446d0") : C("#efe4d8").lerp(C("#c9a8a8"), d)); hemi.groundColor.copy(out ? C("#1c1840") : C("#8a5a58")); hemi.intensity = out ? 0.6 : 1.12 - d * 0.3;
+      rim.color.copy(out ? C("#8fb0ff") : C("#ffe2c0")); rim.intensity = 1.1 * (lamp ? 1 : 1.2); front.intensity = out ? 0.25 : 0.55;
     } else {
-      key.color.copy(sun).lerp(C("#a8bcff"), d); key.intensity = (2.8 - h.dull * 1.3) * (1 - d) + 1.9 * d;
-      hemi.color.copy(C("#cfdcff")).lerp(C(h.hor), 0.25 + h.low * 0.3).lerp(C("#5f74d8"), d * 0.85); hemi.groundColor.copy(C("#8a6a58")).lerp(C("#2c2350"), d); hemi.intensity = 1.35 * (1 - d) + 0.95 * d + h.dull * 0.3;
-      rim.color.copy(C("#9cc0ff")).lerp(C("#ffb27a"), h.low * 0.6).lerp(C("#7f9cff"), d); rim.intensity = 1.3 + d * 0.7 - h.dull * 0.6; front.color.copy(C("#fff0e0")).lerp(C("#ffcf9a"), d); front.intensity = 0.45 + d * 0.45;
+      key.color.copy(sun).lerp(C("#a8bcff"), d); key.intensity = (2.1 - h.dull * 0.9) * (1 - d) + 1.9 * d;
+      hemi.color.copy(C("#f1ebe2")).lerp(C(h.hor), 0.2 + h.low * 0.3).lerp(C("#5f74d8"), d * 0.85); hemi.groundColor.copy(C("#a5826a")).lerp(C("#2c2350"), d); hemi.intensity = 1.8 * (1 - d) + 0.95 * d + h.dull * 0.3;
+      rim.color.copy(C("#ffeedd")).lerp(C("#ffb27a"), h.low * 0.6).lerp(C("#7f9cff"), d); rim.intensity = 0.85 + d * 1.1 - h.dull * 0.6; front.color.copy(C("#fff0e0")).lerp(C("#ffcf9a"), d); front.intensity = 0.45 + d * 0.45;
     }
   };
   return { group, set, key, flame: (p, color, k) => { fire.position.set(...p); fire.color.set(color); fire.intensity = 46 * k; } };
@@ -140,19 +138,18 @@ function light(): Rig3 {
 setWet(() => material("water"));
 const hsl = { h: 0, s: 0, l: 0 }, T = new THREE.Color();
 export const clay: Look3 = {
-  id: "clay", round: { limb: 16, along: 3, small: 9 }, shapes: clayShapes, finish, material, light, tailor, stance,
+  id: "clay", round: { limb: 42, along: 8, small: 18 }, shapes: clayShapes, finish, material, light, tailor, stance,
   // plasticine is rich: a grey story colour gets some life, black and white stay just off black and white
   tint: (hex, what) => {
     T.set(hex).getHSL(hsl, THREE.SRGBColorSpace); let { s, l } = hsl; const { h } = hsl;
-    if (what === "skin") { s = Math.min(0.85, s * 1.04); l = Math.max(0.16, Math.min(0.8, l)); }
-    else { s = s < 0.06 ? s + 0.03 : Math.min(0.9, s * 1.04 + 0.03); l = Math.max(0.1, Math.min(0.9, l)); }
-    // (the last step of blue tells the shader what is skin: even; cloth and the rest: odd)
-    const n = parseInt(T.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace), 16); return `#${(what === "skin" ? n & ~1 : n | 1).toString(16).padStart(6, "0")}`;
+    if (what === "skin") { if (h > 0.02 && h < 0.13) { T.setHSL(h * 0.7 + 0.052 * 0.3, Math.min(0.58, s * 0.9 + 0.06), Math.max(0.2, Math.min(0.68, l * 0.97)), THREE.SRGBColorSpace); return `#${T.getHexString(THREE.SRGBColorSpace)}`; } s = Math.min(0.62, s * 0.96); l = Math.max(0.16, Math.min(0.76, l)); }
+    else { s = s < 0.06 ? s + 0.03 : s < 0.45 ? s : 0.45 + (s - 0.45) * 0.45; l = Math.max(0.1, Math.min(0.9, l)); }
+    return `#${T.setHSL(h, s, l, THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace)}`;
   },
-  tone: { mapping: THREE.ACESFilmicToneMapping, exposure: 1.12 }, eyes: "bead", face: clayFace, far: { blur: 7 }, shadow: { size: 2048, radius: 5 },
+  tone: { mapping: THREE.ACESFilmicToneMapping, exposure: 1.12 }, eyes: "bead", face: clayFace, far: { blur: 7 }, shadow: { size: 2048, radius: 9 },
   setting: (_plan, o) => clayRoom(o), draw: film,
   // (asked of the look that draws: on a weak phone that is a coarser copy of this one)
-  near(sf) { return near(this as Look3, sf); },
+  near(sf, lain) { return near(this as Look3, sf, lain); },
   // smoke, fire, rain and puffs are his own (matter.ts)
   ...({ own: new Set(["heat", "smoke", "rain", "puffs"]) } as object),
   onPose: (n) => { lampAt.still(n); boil.value = (((n * 7) % 5) + 5) % 5 * 0.013; },

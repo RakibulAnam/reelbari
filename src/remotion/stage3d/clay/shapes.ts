@@ -11,7 +11,7 @@ const geo = (p: number[], i: number[]): THREE.BufferGeometry => {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(i); g.computeVertexNormals(); return g;
 };
 const kept = new Map<string, THREE.BufferGeometry>();
-const keep = (k: string, make: () => THREE.BufferGeometry) => { let g = kept.get(k); if (!g) { g = make(); if (kept.size > 900) kept.clear(); kept.set(k, g); } return g; };
+const keep = (k0: string, make: () => THREE.BufferGeometry) => { const k = fine ? k0 : `~${k0}`; let g = kept.get(k); if (!g) { g = make(); if (kept.size > 900) kept.clear(); kept.set(k, g); } return g; };
 const q = roundly;
 
 /** slices along one side: close together where the edge is rounded, about `step` apart in between */
@@ -47,7 +47,9 @@ export function lathe(prof: [number, number][], seg: number, kx = 1, kz = 1, pow
   for (let i = 0; i < seg; i++) { idx.push(0, v(0, i + 1), v(0, i)); idx.push(top, v(n - 1, i), v(n - 1, i + 1)); for (let r = 0; r < n - 1; r++) idx.push(v(r, i), v(r, i + 1), v(r + 1, i + 1), v(r, i), v(r + 1, i + 1), v(r + 1, i)); }
   return geo(p, idx);
 }
-const around = (r: number) => (r < 0.08 ? 6 : r < 0.25 ? 8 : r < 0.7 ? 11 : 16);
+/** the weak-phone copy of the same forms has fewer sides (world3.tsx coarse) */
+let fine = true;
+const around = (r: number) => (!fine ? (r < 0.08 ? 6 : r < 0.25 ? 8 : r < 0.7 ? 11 : 16) : r < 0.08 ? 10 : r < 0.25 ? 16 : r < 0.7 ? 24 : 34);
 const rolled = (r0: number, r1: number, h: number, e: number): [number, number][] => {
   const n = Math.max(1, Math.min(8, Math.round(h / 0.7))), out: [number, number][] = [[r1 * 0.6, 0], [r1 - e * 0.35, e * 0.12], [r1, e * 0.7]];
   for (let i = 1; i < n; i++) { const t = i / n; out.push([r1 + (r0 - r1) * t, e + (h - 2 * e) * t]); }
@@ -85,3 +87,4 @@ export const clayShapes: Shapes = evenly({
   stick: (r, len) => keep(`t${q(r)}|${q(len)}`, () => { const k = Math.max(r, 0.022); return lathe(rolled(k, k, len, Math.min(k, len * 0.4)), around(k)); }),
 });
 export { egg };
+(clayShapes as Shapes & { rough?: Shapes }).rough = Object.fromEntries(Object.entries(clayShapes).map(([k, f]) => [k, (...a: never[]) => { fine = false; try { return (f as (...a: never[]) => THREE.BufferGeometry)(...a); } finally { fine = true; } }])) as unknown as Shapes;

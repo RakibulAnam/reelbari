@@ -261,7 +261,7 @@ async function makeStaging(input: SceneTimeline, call0: Caller | null, opts: Stu
     const recipeZoo = !(t.characters ?? []).length && [...faces].some((id) => !beasts.has(id) || (t.things ?? []).some((x) => x.id === id && !!x.voice)) && !(opts.reuse && (t.things ?? []).some((x) => x.recipe));
     const keepCast: Cast = { characters: t.characters ?? [], sheet: [], delivery: {} };
     const [cast, built, placements, things] = await Promise.all([
-      (none && !recipeZoo) || (!(t.characters ?? []).length && !recipeZoo) || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, ends.l2, persons, opts.known),
+      (none && !recipeZoo) || (!(t.characters ?? []).length && !recipeZoo) || (opts.reuse && (t.characters ?? []).every((c) => c.look2)) ? Promise.resolve({ cast: keepCast, sources: [] as Source[] }) : designCast(call, t, brief, look, /* (who the people are is the last thing to save time on: they always get their call) */ Math.max(ends.l2, Math.min(deadline - 15_000, Date.now() + 50_000)), persons, opts.known),
       Promise.all([...orders.values()]),
       Promise.all(brief.places.map((_, i) => designSet(call, brief, i, ends.l2))),
       toDesign.length ? designThings(call, t, toDesign, faces, look, ends.l2) : Promise.resolve({ things: withStandIns(t.things ?? [], faces, look.accent), sources: {} as Record<string, Source> }),

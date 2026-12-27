@@ -1,6 +1,7 @@
 import { clamp, drawOf, mix, smooth } from "../math";
 import type { Recipe } from "../schema";
 import type { BodyStyle, BuildSpec, Who } from "./types";
+import type { Sculpt } from "./sculpt";
 
 /**
  * WHO A FACE BELONGS TO. Seven tables of a skull (toddler, child, teen, woman, man, old woman, old man) and a dozen small
@@ -23,7 +24,9 @@ export type Look = {
   line: number; temple: number; way: number;
 };
 /** BuildSpec as `bodyFor` makes it: the person's own face travels with the body's lengths */
-export type Faced = BuildSpec & { look?: Look };
+export type Faced = BuildSpec & { look?: Look; sculpt?: Sculpt };
+/** the measures of somebody made in clay (sculpt.ts); nobody else has them */
+export const sculptIn = (b: BuildSpec | undefined): Sculpt | undefined => (b as Faced | undefined)?.sculpt;
 export const lookIn = (b: BuildSpec | undefined): Look | undefined => (b as Faced | undefined)?.look;
 
 const REALNESS: Record<BodyStyle, number> = { lightShadow: 1, retro3d: 0.9, halftoneComic: 1, clay: 0.55, nakshiKantha: 0.45, rubberHose: 0.3, notebookDoodle: 0.3 };

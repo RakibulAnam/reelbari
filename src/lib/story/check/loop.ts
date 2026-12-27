@@ -175,6 +175,10 @@ function* rightedSteps(told: Told, order: Order, first: Judged, src: Staging, no
   try {
     // (bodies in each other, in the air or twice there are wrong from every side: first of all, whatever is left for the rest)
     if (best.faults.some((x) => BODIES.test(x.code))) best = yield* mended(told, order, best, src, { ...o, only: BODIES });
+    // (what the story never speaks of and stands before people in several pictures is taken away: no other side shows them as surely, and it is one look)
+    const before = new Map<string, number>(); for (const f of best.faults) { const x = /\bbehind ([\w-]+)/.exec(f.why)?.[1]; if (x && f.code === "C1") before.set(x, (before.get(x) ?? 0) + 1); }
+    const spoken = new Set([...told.deeds.flatMap((d) => [d.with, d.to, d.who]), ...told.see.flatMap((q) => q.things ?? [])]);
+    for (const [x, n] of before) { const st = best.timeline.staging as Staging; if (n < 2 || spoken.has(x) || !st.shots.some((sh) => sh.lays?.some((l) => l.thing === x)) || !open(work)) continue; const t = { ...best.timeline, staging: { ...st, shots: st.shots.map((sh) => (sh.lays ? { ...sh, lays: sh.lays.filter((l) => l.thing !== x) } : sh)) } } as SceneTimeline, j = judge(told, t, order.rec, per, true, notes); if (j.seen && weigh(j.faults) < weigh(best.faults)) best = { timeline: t, ...j, did: [...best.did, `${x}: stood before people, taken away`] }; }
     // a camera may leave somebody out of a picture who would be in the way. Nobody is left out who acts, speaks, sits or lies there in the story. Every way for all scenes at once: each keeps it only if it is better
     // (and only for people who are on the stage of that scene: no camera shows somebody who is not there)
     const there = (x: Fault) => x.code === "C9" || x.scene === undefined || x.who.some((w) => (best.timeline.staging as Staging).shots[x.scene!]?.actors?.[w] || (best.timeline.staging as Staging).shots[x.scene!]?.travel);

@@ -93,13 +93,23 @@ function boxOf(a: ActorNow, d: number, heading: number): Box3 {
 }
 /** what stands on a piece of a solid set is as deep in the room as the piece (world3.tsx draws it there) */
 const onPiece = (pl: Play, id: string): number | undefined => { const p = pl.layout.placed.find((q) => q.id === id || q.thing === id); return p ? pieceDepth(p) : undefined; };
+/** where a loose thing of a solid world really is, as a place on the stage and a depth: on a piece of the set it stands on that piece's top, and what hangs from a pole over the shoulders swings at the pole's end, which turns with whoever carries it */
+const HANGS = /^(?:shoulder|back)$/, POLES = /\b(?:stick|pole|yoke|rod|staff|bamboo|branch)\b/;
+function solidSpot(t: SceneTimeline, pl: Play, l: Play["act"]["loose"][number]): { x: number; y: number; d: number } | null {
+  if (!/^(?:clay|retro3d)$/.test(t.template)) return null; const y = l.y - l.lift;
+  if (l.stands) { const d = onPiece(pl, l.stands.on); return d ? { x: l.x, y, d: d + (l.stands.back * d) / F } : null; }
+  if (!l.on || !HANGS.test(l.on.part)) return null; const isPole = (q: typeof l) => POLES.test(`${q.id} ${t.things?.find((x) => x.id === q.id)?.what ?? ""}`), a = pl.actors.find((q) => q.who === l.on!.who); if (!a || isPole(l) || !pl.act.loose.some((q) => q.on?.who === a.who && HANGS.test(q.on.part) && isPole(q))) return null;
+  const d = standDepth(pl, a), h = ((a.walking && a.moveT < 0.98 ? 78 : 45) * Math.PI) / 180, K = ((l.x - a.x) * 1.1 * d) / F, X = ((a.x - W / 2) * d) / F + K * Math.cos(h), d1 = Math.max(4, d + K * a.face * Math.sin(h)); return { x: W / 2 + (X * F) / d1, y: 400 + ((y - 400) * d) / d1, d: d1 };
+}
+/** what is made larger than life, so that it is seen (the `px` of its form in stage3d/solids3.ts) */
+const BIG: [RegExp, number][] = [[/teddy|plush|stuffed|cuddly/i, 1.25], [/\bflowers\b|blossoms/i, 1.3], [/\b(?:pots?|pitcher|jug|vase|urn|jar|matka|kolshi|handi)\b/i, 1.45]];
 /** a thing or a piece of the set as something to look at; `size` metres high */
 function thingBox(t: SceneTimeline, pl: Play, id: string, turns = false): Box3 | null {
-  const size = clamp((t.things?.find((q) => q.id === id)?.height ?? 0.3) * METRE, 0.5, 6), make = (p: P3): Box3 => ({ who: id, at: [p[0], p[1] - size / 2, p[2]], h: size, half: size * 0.5, head: p, headR: size * 0.3, heading: 0 });
+  const it = t.things?.find((q) => q.id === id), made = /^(?:clay|retro3d)$/.test(t.template) ? BIG.find(([re]) => re.test(it?.what ?? ""))?.[1] ?? 0 : 0, size = clamp(Math.max((it?.height ?? 0.3) * METRE, made), 0.5, 6), make = (p: P3): Box3 => ({ who: id, at: [p[0], p[1] - size / 2, p[2]], h: size, half: size * 0.5, head: p, headR: size * 0.3, heading: 0 });
   // a crowd is looked at from before its first row, as many of them as a wide picture holds
   const f = worldOf(pl.shot)?.formations?.find((q) => q.id === id); if (f) { const [x0, z0, x1, z1] = f.area, foot = fromMetres([(x0 + x1) / 2, 0, Math.max(z0, z1) - 0.4]), h = 1.7 * METRE; return { who: id, at: foot, h, half: Math.min(Math.abs(x1 - x0) / 2, 1.9) * METRE, head: [foot[0], foot[1] + h * 0.92, foot[2]], headR: 0.4, heading: 0 }; }
   const holder = pl.actors.find((a) => a.held === id); if (holder) { const d = standDepth(pl, holder), q = holder.at ? { x: holder.x + holder.at.hand.x, y: holder.y + holder.at.hand.y } : headOf(holder); /* a turned body holds it out towards the lens as much as to the side */ const p = roomAt(q.x, q.y, d), mid = placeOf(holder, d)[0], out = p[0] - mid; return make(turns ? [mid + out * 0.71, p[1], p[2] + Math.abs(out) * 0.71] : p); }
-  const l = pl.act.loose.find((q) => q.id === id); if (l) { const p = roomAt(l.x, l.y - l.lift, /* (a solid world hangs it on its wall: world3.tsx) */ l.wall && /^(?:clay|retro3d)$/.test(t.template) ? WALL_D - 0.3 : l.back ? 30 : l.stands && /^(?:clay|retro3d)$/.test(t.template) ? onPiece(pl, l.stands.on) ?? row(l.y) : row(l.y)), d = l.stands && /^(?:clay|retro3d)$/.test(t.template) ? onPiece(pl, l.stands.on) : undefined; return make([p[0], p[1] + size / 2, p[2] - (d ? (l.stands!.back * d) / F : 0)]); }
+  const l = pl.act.loose.find((q) => q.id === id), own = l && !l.stands ? solidSpot(t, pl, l) : null; if (own) return make(roomAt(own.x, own.y, own.d)); if (l) { const p = roomAt(l.x, l.y - l.lift, /* (a solid world hangs it on its wall: world3.tsx) */ l.wall && /^(?:clay|retro3d)$/.test(t.template) ? WALL_D - 0.3 : l.back ? 30 : l.stands && /^(?:clay|retro3d)$/.test(t.template) ? onPiece(pl, l.stands.on) ?? row(l.y) : row(l.y)), d = l.stands && /^(?:clay|retro3d)$/.test(t.template) ? onPiece(pl, l.stands.on) : undefined; return make([p[0], p[1] + size / 2, p[2] - (d ? (l.stands!.back * d) / F : 0)]); }
   const p = pl.layout.placed.find((q) => q.id === id || q.thing === id), m = p && pl.layout.marks[p.id]; if (!p || !m) return null;
   const d = pieceDepth(p), foot = roomAt(p.x + p.w / 2, p.def.row === "wall" ? m.y + 160 : FLOOR + BASE, d), top = roomAt(m.x, m.y, d), h = Math.max(1, (top[1] - foot[1]) * 1.6), hw = Math.min(6, (p.w * d) / F / 2);
   return { who: id, at: foot, h, half: hw, head: [foot[0], foot[1] + h * 0.7, foot[2]], headR: 0.4, heading: 0 };
@@ -311,7 +321,7 @@ function restage(s: Stood, v: CamView, all: Map<string, Box3>, turns: boolean, s
 function towards(t: SceneTimeline, s: Stood, moves: Map<string, Move>, v: CamView, fps: number): Map<string, number> {
   const out = new Map<string, number>(), at = (a: ActorNow): P3 => { const p = placeOf(a, standDepth(s.pl, a)), q = moves.get(a.who); return q ? [p[0] + q.dx, p[1], p[2] + q.dz] : p; };
   // from the front people stand open to us, as on a stage; the more the camera goes round, the more they really face each other
-  const w = v.yaw > 100 || v.yaw < -100 ? 0 : soft(8, 44, Math.abs(v.yaw));
+  /* (one picture for each phrase: the lens has gone to where the face looks, so the face stays there) */ const w = v.yaw > 100 || v.yaw < -100 || v.setup?.startsWith("ph-") ? 0 : soft(8, 44, Math.abs(v.yaw));
   for (const a of s.pl.actors) for (const face of [1, -1] as const) {
     const p = at(a), other = s.pl.actors.filter((b) => b.who !== a.who && shown(b) && (b.x - a.x) * face > 20 && Math.abs(b.x - a.x) < 900).sort((b, c) => Math.abs(b.x - a.x) - Math.abs(c.x - a.x))[0];
     let to = 90; if (other) { const q = at(other); to = clamp(Math.atan2((q[0] - p[0]) * face, q[2] - p[2]) / RAD, 40, 150); }
@@ -399,7 +409,7 @@ export function lensFrame(t: SceneTimeline, scene: Scene, index: number, i: numb
   const touch = Object.fromEntries(Object.entries(pl.touch ?? {}).map(([w, q]) => { const id = q.target?.split(".")[0], o = id && id !== "self" ? id : undefined, at2 = o && stageOf.has(o) ? beside(o, q.at) : o && pl.layout.marks[o] ? put(q.at, o) : beside(w, q.at); return [w, { ...q, at: at2 }]; })) as Play["touch"];
   const contacts = pl.contacts.map((c) => ({ ...c, ...(c.by && stageOf.has(c.by) ? put(c, c.by) : c.on ? put(c, c.on) : put(c)) }));
   /* (what is in the mouth or on the head of somebody the world carries, up a staircase for one, is where that head is) */ const borne = (l: Play["act"]["loose"][number]): Play["act"]["loose"][number] => { const b = l.on && /^(?:mouth|head|nose|neck)$/.test(l.on.part) ? (cast.find((q) => q.who === l.on!.who) as SeenActor | undefined) : undefined, m = b?.at && carriedOf(b) ? (l.on!.part === "head" ? { x: b.at.head.x, y: b.at.top.y + 6 } : l.on!.part === "neck" ? { x: b.at.chin.x, y: b.at.chin.y + 40 } : { x: b.at.mouth.x, y: b.at.mouth.y + 40 }) : undefined; return b && m ? { ...l, x: b.x + m.x, lift: l.y - b.y - m.y } : l; };
-  const loose = (crop ? pl.act.loose : pl.act.loose.map((l) => { const d = l.d ?? (l.back ? 30 : row(l.y)), q = toScreen(l, d), up = toScreen({ x: l.x, y: l.y - l.lift }, d); return { ...l, x: up.x, y: q.y, lift: q.y - up.y }; })).map(borne);
+  const loose = (crop ? pl.act.loose : pl.act.loose.map((l) => { const own = solidSpot(t, pl, l), d = own?.d ?? l.d ?? (l.back ? 30 : row(l.y)), q = toScreen(l, d), up = toScreen(own ?? { x: l.x, y: l.y - l.lift }, d); return { ...l, x: up.x, y: q.y, lift: q.y - up.y }; })).map(borne);
   const seen: Play = { ...pl, actors: cast, touch, contacts, layout: { ...pl.layout, marks }, act: { ...pl.act, loose, focus: null, bursts: pl.act.bursts.map((b) => ({ ...b, ...put(b) })) }, speaker: pl.speaker ? cast.find((a) => a.who === pl.speaker!.who) ?? null : pl.speaker } as Play;
   const still = cast.map((a): FaceBox => { const h = onPic(headOf(a)); return { who: a.who, x: h.x, y: h.y, r: (a.at ? a.at.r : a.thingPx ? a.thingPx * 0.34 : DIM.headR * a.scale * headK) * (crop?.s ?? 1) }; });
   // where the performance (perform.ts) leans and sways a head to: bubbles and tails go by the head that is seen

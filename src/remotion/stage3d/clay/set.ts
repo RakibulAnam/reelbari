@@ -3,6 +3,7 @@ import { mix, shade } from "../../place/light";
 import { Bench } from "../cast3";
 import type { Look3 } from "../look3";
 import { ROOM, setting3, type Opts, type Setting } from "../setting3";
+import type { PlacePlan } from "../../place/types";
 import { WALL } from "../space3";
 import { grounded, laid, type Paving } from "../surface3";
 
@@ -34,8 +35,27 @@ function rug(look: Look3, seed: number): THREE.Group {
   // its rim is one long roll laid round it
   const rim = new THREE.TorusGeometry(5.6, 0.11, lite ? 4 : 5, lite ? 22 : 44).rotateX(Math.PI / 2).scale(1, 0.7, 0.62).translate(0.3, 0.04, -30.6); g.add(grounded(look, rim, shade(pal[1], -0.1), look.material("matte"), seed)); return g;
 }
-export function clayRoom(o: Opts): Setting | null {
-  const s = setting3(o); if (!s.hour.indoor || o.reach || o.bare || o.ride || o.deep) return s;
+/** what a kit of a place puts down only to fill it. In clay a set is a few large shapes: anything else stands there because the story said so, and then it is a thing of the story */
+const FILLER = /sign|lamp|pole|wire|hedge|bin\b|fence|scarecrow|hay|crate|parasol|bird|egret|kite|bench|bamboo|bush|tufts|reeds|rock|flag|banner|poster|cycle|rickshaw|van|cart|cow|goat|hen|duck|bunting|lantern|string|pump|well\b|drum|sack|bucket|barrel|swing|slide|stall|umbrella/;
+const WOODS = /forest|jungle|wood|orchard|park|garden|grove|mangrove/;
+const quiet = (p: PlacePlan): PlacePlan => {
+  let trees = 0; const many = WOODS.test(p.recipe); return { ...p, layers: p.layers.map((l) => (l.name === "sky" || l.name === "ground" ? l : { ...l, items: l.items.filter((u) => { if (FILLER.test(u.part)) return false; if (/tree|palm|banyan|shimul|banana/.test(u.part) && !/treeline/.test(u.part)) return many || trees++ < 1; return l.name !== "near"; }) })) };
+};
+/** the land goes up behind the people in a few great soft hills, one before the other, paler the farther they lie */
+function hills(s: Setting, o: Opts, seed: number) {
+  if (!s.far || !o.plan) return; const { look, plan } = o, rnd = (k: number) => ((Math.sin(seed * 7.3 + k * 91.7) * 43758.5) % 1 + 1) % 1, dry = /road|desert|sand|dune|beach/.test(plan.recipe), near = mix(dry ? "#b9a860" : plan.pal.leaf, "#8f9a4a", 0.45);
+  for (let i = 0; i < 11; i++) { const back = i % 2, t = (i / 11) * Math.PI * 2 + rnd(i) * 0.25, l = back ? 62 : 47, r = (back ? 26 : 17) * (0.8 + rnd(i + 20) * 0.5), g = new THREE.SphereGeometry(1, look.lite ? 14 : 48, look.lite ? 5 : 20, 0, Math.PI * 2, 0, Math.PI / 2).scale(r, r * (back ? 0.42 : 0.3), r * 0.7).rotateY(-t).translate(Math.sin(t) * l, -0.5, -30 - Math.cos(t) * l); s.far.add(grounded(look, g, mix(shade(near, (rnd(i + 40) - 0.5) * 0.12), s.hour.hor, back ? 0.34 : 0.1), look.material("ground"), seed + i)); }
+}
+/** a road is pressed earth between two green sides, and goes on to the hills */
+function verges(s: Setting, o: Opts, seed: number) {
+  if (!s.far || !o.plan) return; const { look, plan } = o, col = mix(plan.pal.leaf, "#8c8f34", 0.6), HALF = 6.4;
+  for (const side of [-1, 1]) { const w = 60, g = new THREE.PlaneGeometry(w, 130, look.lite ? 8 : 48, look.lite ? 22 : 100).rotateX(-Math.PI / 2), p = g.getAttribute("position"); for (let i = 0; i < p.count; i++) { const u = (side * p.getX(i) + w / 2) / w, z = p.getZ(i); p.setX(i, side * (HALF + u * u * w + (1 - u) * (Math.sin(z * 0.31 + seed + side) * 0.5 + Math.sin(z * 0.13 + side * 2) * 0.7))); p.setY(i, Math.min(0.34, u * 9) + Math.sin(u * 40 + z * 0.4) * 0.03 * Math.min(1, u * 6)); } if (side < 0) { const q = g.index!; for (let i = 0; i < q.count; i += 3) { const a = q.getX(i); q.setX(i, q.getX(i + 1)); q.setX(i + 1, a); } } g.translate(0, 0, -30); g.computeVertexNormals(); s.far.add(grounded(look, g, mix(col, s.hour.hor, 0.06), look.material("ground"), seed + side)); }
+}
+const OPEN = /road|meadow|field|village|green|river|hill|farm|path|yard|desert|beach|lake|garden|park|forest|bank/;
+export function clayRoom(o0: Opts): Setting | null {
+  const o = o0.plan?.outdoor && !o0.ride ? { ...o0, plan: quiet(o0.plan) } : o0;
+  const s = setting3(o); if (o.plan?.outdoor && !s.hour.indoor && !o.ride && !o.deep && !o.bare && OPEN.test(o.plan.recipe) && !/city|town|street|market/.test(o.plan.recipe)) { hills(s, o, o.plan.seed % 9973); if (/road|path/.test(o.plan.recipe)) verges(s, o, o.plan.seed % 9973); }
+  if (!s.hour.indoor || o.reach || o.bare || o.ride || o.deep) return s;
   const { look, plan, set } = o, seed = plan ? plan.seed % 9973 : 7, fUse = plan?.layers.find((l) => l.name === "ground")?.items[0]?.part ?? "", kind = KINDS.find(([re]) => re.test(fUse))?.[1] ?? "tiles";
   const old = s.near.children[0] as THREE.Mesh; if (!old?.isMesh) return s; s.near.remove(old); old.geometry.dispose();
   const c0 = plan ? mix(plan.pal.floor, set.floor, 0.5) : set.floor, col = mix(c0, "#a8744c", 0.3), slab = new THREE.Group(), long = EDGE + WALL + 1.2, z0 = -WALL - 1.2;

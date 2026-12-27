@@ -18,8 +18,10 @@ export function clothOn(skin: string, c: string): string {
   const [L] = lab(c), pale = L > 76, ways = pale ? ["#fbfaf5", "#dfeaf4"] : ["#a3293b", "#2c6a78", "#3d5a2f", "#2b3558"];
   // cream becomes white cotton; a brown or a terracotta goes to a red, and to a blue or a green on a skin that is red itself
   for (const k of pale ? [0.8, 1] : [0.7, 0.85, 1]) for (const w of ways) { const q = mixHex(c, w, k); if (colourGap(q, skin) >= 26 && !fleshy(q)) return q; }
-  return lab(skin)[0] > 60 ? "#2c5a78" : "#fbfaf5";
+  /* (white cloth on a very fair skin stays white: never a blue suit where the story says a white one) */ return pale || lab(skin)[0] <= 60 ? "#fbfaf5" : "#2c5a78";
 }
+/** in clay the cut, the collar and the shadow tell cloth from skin: a brown stays the brown the story said, only darker or lighter than the skin */
+const clayOn = (skin: string, c: string): string => { if (colourGap(c, skin) >= 17) return c; const [a] = lab(c), [b] = lab(skin); return mixHex(c, a <= b ? "#1f1410" : "#fbf4e4", 0.38); };
 export const SARI = /\bsar(?:i|ee|ie)s?\b|শাড়ি|শাড়ি/i;
 const END = /\bend\b|pallu|anchal|aanchal|achol|আঁচল/i, WRAPS = /lungi|dhoti|dhuti|sarong|লুঙ্গি|ধুতি/i, UP = /short|half|folded|hitched|tucked|knee|loin|mini/i;
 export const isSari = (g: Garment | undefined): boolean => !!g && ["full", "bottom", "top", "outer"].includes(g.slot) && SARI.test(g.what) && !END.test(g.what) && !/blouse/i.test(g.what);
@@ -31,7 +33,7 @@ export function dressed(r: Recipe): Recipe {
 }
 function wardrobe(r: Recipe): Garment[] {
   const skin = r.colors.skin, list = r.garments.map((g): Garment => {
-    const q = { ...g }; if (["top", "full", "bottom", "outer", "drape"].includes(g.slot)) q.color = clothOn(skin, g.color);
+    const q = { ...g }; if (["top", "full", "bottom", "outer", "drape"].includes(g.slot)) q.color = r.build?.style === "clay" ? clayOn(skin, g.color) : clothOn(skin, g.color);
     if (WRAPS.test(g.what) && g.slot === "bottom" && !UP.test(g.what)) q.length = Math.max(0.84, g.length); if (isSari(g)) { q.length = Math.max(0.9, g.length); if (g.slot === "top" || g.slot === "outer") q.slot = "full"; q.shape = "wrap"; } return q;
   });
   const sari = list.find(isSari); if (!sari) return list;

@@ -134,11 +134,11 @@ export const MOST = { turn: 20, lean: 15, step: 0.25 };
  * One round of giving way for a hand that is `short` of its goal: first the chest turns, then the back leans, then he steps.
  * `flat` is the way to the goal along the ground, `arm` which hand, `L` the trunk, `X` half the shoulders. Smooth in `short`.
  */
-export function giveMore(g: Give, short: number, flat: P3, arm: 0 | 1, o: { L: number; X: number; H: number; turns: boolean; leans: number; steps: boolean }): Give {
+export function giveMore(g: Give, short: number, flat: P3, arm: 0 | 1, o: { L: number; X: number; H: number; turns: boolean; leans: number; steps: boolean; /** short arms take a longer step */ stride?: number }): Give {
   let left = short; const out: Give = { ...g, step: [...g.step] as P3 }, ahead = Math.max(0, unit(flat, [0, 0, 1])[2]), sign = arm ? -1 : 1;
   if (o.turns && ahead > 0.1) { const per = o.X * rad(1) * ahead, room = MOST.turn - Math.abs(out.turn), t = Math.min(room, left / Math.max(1e-6, per)); if (t > 0) { out.turn += t * sign; left -= t * per; } }
   if (o.leans && left > 0) { const per = o.L * 0.8 * rad(1) * Math.max(0.25, ahead), t = Math.min(o.leans - out.lean, left / per); if (t > 0) { out.lean += t; left -= t * per; } }
-  if (o.steps && left > 0) { const had = len(out.step), t = Math.min(MOST.step * o.H - had, left); if (t > 0) out.step = add(out.step, mul(unit([flat[0], 0, flat[2]], [0, 0, 1]), t)); }
+  if (o.steps && left > 0) { const had = len(out.step), t = Math.min(MOST.step * (o.stride ?? 1) * o.H - had, left); if (t > 0) out.step = add(out.step, mul(unit([flat[0], 0, flat[2]], [0, 0, 1]), t)); }
   return out;
 }
 

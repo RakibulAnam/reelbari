@@ -1,5 +1,5 @@
 import { add, at, clamp, cross, mix, mul, unit, way, type P3 } from "./math";
-import { lookIn } from "./build/faces";
+import { lookIn, sculptIn } from "./build/faces";
 import type { Frame } from "./solve";
 
 /**
@@ -55,7 +55,7 @@ export function faceMarks(f: Frame): Mark[] {
   if (beak) { if (S.open > 0.08) { const g = S.open * 0.35 * h, t = b.face.nose, k = r.face.nose.color ?? "#e8a33a", root: P3 = [0, M.at[1] - 0.1 * h, b.front(0, M.at[1])], tip: P3 = [0, t[1] - g, t[2] * 0.93]; out.push({ id: "beak", what: "mouth", pts: ([[0.12 * h, root[1], root[2]], [0, tip[1], tip[2]], [-0.12 * h, root[1], root[2]], [0, root[1] - 0.16 * h, root[2]]] as P3[]).map((p) => at(H, p)), closed: true, color: k, n: unit(way(H, [0, 0, 1])), c: q.c }); } return out; }
   const open = Math.max(S.open, mk === "open" ? 0.3 : 0);
   if (open > 0.06) {
-    const top = line(0), d = open * (S.mood === "shock" ? 1.5 : 0.95) * W, low = Array.from({ length: 9 }, (_, i) => { const u = 1 - i / 4; return q.on(u * W * 0.94, (u * u - 0.5) * curve * W * 0.42 + (S.skew ? u * S.skew * W * 0.2 : 0) - Math.sqrt(Math.max(0, 1 - u * u)) * d, 0.015 * h); });
+    const top = line(0), /* (an open mouth ends above the chin) */ room = sculptIn(r.build) ? Math.max(0.16 * h, M.at[1] + 0.8 * h) : Infinity, d = Math.min(room, open * (S.mood === "shock" ? 1.5 : 0.95) * W), low = Array.from({ length: 9 }, (_, i) => { const u = 1 - i / 4; return q.on(u * W * 0.94, (u * u - 0.5) * curve * W * 0.42 + (S.skew ? u * S.skew * W * 0.2 : 0) - Math.sqrt(Math.max(0, 1 - u * u)) * d, 0.015 * h); });
     out.push({ id: "mouth", what: "mouth", pts: [...top, ...low], closed: true, color: "#4a1a1c", n: q.n, c: q.c });
     if (S.grit > 0.5) out.push({ id: "teeth", what: "teeth", pts: Array.from({ length: 18 }, (_, i) => { const k = i < 9 ? i / 4 - 1 : 1 - (i - 9) / 4, u = k * 0.86, y = (u * u - 0.5) * curve * W * 0.42, deep = Math.sqrt(Math.max(0, 1 - u * u)) * d; return q.on(u * W, y - deep * (i < 9 ? 0.14 : 0.74), 0.02 * h); }), closed: true, color: "#f6f0e2", n: q.n, c: q.c });
     else if (open > 0.35) out.push({ id: "tongue", what: "tongue", pts: oval(q, W * 0.45, d * 0.28, 0.02 * h, 0, -curve * W * 0.2 - d * 0.62), closed: true, color: "#d9606a", n: q.n, c: q.c });

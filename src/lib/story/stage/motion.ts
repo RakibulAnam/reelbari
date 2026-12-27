@@ -26,6 +26,7 @@ function travels(S: Scene, shot: Shot): Shot {
   // whoever does or says something here without going along keeps the picture where it is; so does a deed at a thing of the place
   const here = S.told.deeds.filter((d) => S.C.at(d.at).scene === S.i), sc = S.t.scenes[S.i], says = !sc.narrated && sc.speaker ? names(sc.speaker) : [], rider = (w: string) => by === "ride" && go.some((g) => g.on && aboard(nowOf(S.told.is[groupOf(w, rec)], S.a), g.on!));
   const person = (id: string | undefined) => !id || rec.cast.some((c) => c.id === id); if (here.some((d) => names(d.who).some((w) => !mine.has(w) && !rider(w)) || !person(d.to) && !!pieceAt(S.L, d.to!)) || says.some((w) => !mine.has(w) && !rider(w))) return shot;
+  /* (a set of clay stays where it is: who walks there walks through it, and the camera cuts) */ if (by === "walk" && S.t.template === "clay") return shot;
   if (region === "roofs" && here.some((d) => /^(?:jump|climb|slip|fall)$/.test(d.do))) return shot;
   if ([...mine].some((w) => (nowOf(S.told.is[groupOf(w, rec)], S.b)?.pose ?? "gone") === "gone" && stop >= S.sec * 0.85)) return shot;
   return by === "ride" ? onWheels(S, shot, go, region, stop) : onFoot(S, shot, go, [...mine].filter((w) => !isMob(w, rec)), by, region, stop);

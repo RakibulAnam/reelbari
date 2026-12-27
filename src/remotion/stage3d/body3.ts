@@ -215,8 +215,8 @@ function sculpt(body: Body, look: Look3): Sculpt {
     const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), D = new Float32Array(nv * 3), T = new Float32Array(nv * 3), SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4), I = new Uint32Array(ni);
     let v = 0, q = 0;
     for (const i of list) {
-      const l = lumps[i], m = l.p.length / 3, what = l.part.what, skin = l.part.mat === "skin" || what === "hand"; col.set(look.tint(what === "beard" ? beardHue(l.part.color) : l.part.color, skin ? "skin" : "cloth")); c2.set(look.tint(l.part.color2 ?? l.part.color, "cloth"));
-      P.set(l.p, v * 3); T.set(l.pat, v * 3);
+      const l = lumps[i], m = l.p.length / 3, what = l.part.what, skin = l.part.mat === "skin" || what === "hand"; col.set(look.tint(what === "beard" && look.id !== "clay" ? beardHue(l.part.color) : l.part.color, skin ? "skin" : "cloth")); c2.set(look.tint(l.part.color2 ?? l.part.color, "cloth"));
+      P.set(l.p, v * 3); T.set(l.pat, v * 3); /* (what is skin has a glow of its own: told by a pattern below nought, for a colour is shaded and mixed) */ if (skin && look.id === "clay") for (let a = 0; a < m; a++) if (!T[(v + a) * 3 + 2]) T[(v + a) * 3 + 2] = -1;
       const under = wrap && skin && l.part.group === "torso" && l.part.id === "body"; let y0 = Infinity, y1 = -Infinity; if (under) for (let a = 0; a < m; a++) { y0 = Math.min(y0, l.p[a * 3 + 1]); y1 = Math.max(y1, l.p[a * 3 + 1]); }
       for (let a = 0; a < m; a++) {
         const o = v + a, L = Math.hypot(l.n[a * 3], l.n[a * 3 + 1], l.n[a * 3 + 2]) || 1, s = ao[i][a]; for (let b = 0; b < 3; b++) N[o * 3 + b] = l.n[a * 3 + b] / L;

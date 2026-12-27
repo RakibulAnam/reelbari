@@ -30,7 +30,7 @@ export function afterThing(th: Thing, word: string): Thing {
   const said = `${th.id} ${th.what ?? ""}`, out = ((): Thing => {
     if (th.prop && PROP[k] && !(k === "broken" && MUSH.test(said) && th.parts.length) && knows(th.prop.words, PROP[k])) return { ...th, prop: { ...th.prop, state: PROP[k] } } as Thing;
     const l = th.parts, b = bounds(l), w = Math.max(10, b.x1 - b.x0), h = Math.max(10, b.y1 - b.y0), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, body = [...l].sort((q, r) => r.w * r.h - q.w * q.h)[0], col = body?.color ?? "#d8cdb8", own = (parts: ThingPart[], what = th.what, k2 = 1): Thing => ({ ...th, prop: undefined, height: (th.height ?? 0.2) * k2, what, parts: parts.slice(0, 72) }) as Thing;
-    if (!l.length) return th;
+    /* (what was cracked or broken from the start looks so already) */ if (!l.length || k === "broken" && /\b(?:crack(?:s|ed)?|broken|chipped)\b|ফাটা|ভাঙা/i.test(`${th.what ?? ""}`.replace(/\b(?:not|never|un)[ -]?(?:cracked|broken|chipped)\b/gi, ""))) return th;
     switch (k) {
       case "half": { const side = stuff === "r" ? 1 : -1, cut = 50 - side * w * 0.14; return own([...half(l, side, -24, 0), ...[0, 1, 2, 3].map((i) => p("triangle", cut, b.y0 + h * (0.12 + i * 0.09), 7, 8, "#3a332e", { rot: side * -90 }))], ""); }
       case "torn": case "cut": { const zig = (side: 1 | -1) => (k === "cut" || !SHEET.test(said) ? [] : [0, 1, 2].map((i) => p("triangle", 50 + side * 7, 28 + i * 20, 11, 15, col, { rot: -90 * side }))); return own([...half(l, -1, k === "cut" ? 4 : 7, k === "cut" ? 5 : 13), ...zig(-1), ...half(l, 1, k === "cut" ? 4 : 7, k === "cut" ? 5 : 13), ...zig(1)], ""); }
@@ -54,7 +54,7 @@ export function afterThing(th: Thing, word: string): Thing {
       case "full": return own([...l, p("ellipse", cx, b.y0 + Math.min(7, h * 0.12), w * 0.72, Math.min(12, h * 0.18), stuff ?? "#9fd4ee")]);
       case "written": return own([...l, ...[0.26, 0.42, 0.58, 0.74].map((y, i) => p("line", cx - (i === 3 ? w * 0.14 : 0), b.y0 + h * y, w * (i === 3 ? 0.36 : 0.64), 3, /black ?board|board/i.test(said) ? "#f4f1e4" : "#2c3f78", { thick: Math.max(2, Math.min(4, h * 0.035)), rot: i % 2 ? 1.5 : -1 }))]);
       case "folded": return own(l.map((q) => ({ ...q, y: 100 - (100 - q.y) * 0.5, h: Math.max(1, q.h * 0.5) })).concat(p("line", cx, 100 - (100 - cy) * 0.5, w, 2, "#8c826c", { thick: 2 })), "");
-      case "lit": return own([...l, p("drop", cx, b.y0 - 9, 15, 24, "#f7a62b", { role: "flame" }), p("drop", cx, b.y0 - 6, 7, 13, "#fff0a8", { role: "flame" })]);
+      case "lit": /* (what has its flame inside, behind glass, gets no second one on its handle) */ if (/lantern|hurricane|harri?ken|lamp(?!ion)|হারিকেন|লণ্ঠন/i.test(said) && l.some((q) => q.role === "flame" || /glass|flame|fire/.test(`${q.role ?? ""}`))) return own(l); return own([...l, p("drop", cx, b.y0 - 9, 15, 24, "#f7a62b", { role: "flame" }), p("drop", cx, b.y0 - 6, 7, 13, "#fff0a8", { role: "flame" })]);
       case "out": return own([...l.filter((q) => q.role !== "flame" && q.role !== "glow"), p("blob", cx + 3, b.y0 - 12, 9, 12, "#9a9aa0", { opacity: 0.7 }), p("blob", cx - 3, b.y0 - 26, 13, 13, "#b4b4ba", { opacity: 0.65 })]);
     }
   })();

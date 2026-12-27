@@ -17,7 +17,7 @@ const F = (lid: number, wide: number, smile: number, stretch: number, brow: numb
 const FACES: Record<string, FaceShape> = {
   /* (at rest: awake and friendly, the brows up and off the eyes; a hint of a smile, no more, for whoever only listens to sad words) */ neutral: F(0, 1.04, 0.2, 1, -0.16, 0.24), stern: F(0.28, 1, -0.45, 0.95, 0.9, -0.4), deadpan: F(0.5, 1, 0, 0.9, 0, -0.2),
   happy: F(0.06, 1, 1, 1.32, -0.15, 0.4, { gape: 0.32 }), laugh: F(0, 1, 1, 1.5, -0.35, 0.9, { gape: 0.8, arch: 1 }), love: F(0.34, 1, 1, 1.2, -0.6, 0.35), proud: F(0.36, 1, 0.75, 1.2, 0.2, 0.5, { down: 0.35 }),
-  joytears: F(0, 1, 1, 1.3, -0.95, 0.75, { gape: 0.4, arch: 1, tears: 1 }), relief: F(0.95, 1, 0.5, 0.9, -0.85, 0.65, { gape: 0.34 }), mischief: F(0.24, 1, 1, 1.35, -0.35, 0.7, { skew: 1, aside: 0.8 }),
+  joytears: F(0, 1, 1, 1.3, -0.95, 0.75, { gape: 0.4, arch: 1, tears: 1 }), /* (the eyes stay open: whoever is relieved mostly looks at what relieves them) */ relief: F(0.42, 1, 0.5, 0.9, -0.85, 0.65, { gape: 0.34 }), mischief: F(0.24, 1, 1, 1.35, -0.35, 0.7, { skew: 1, aside: 0.8 }),
   sad: F(0.36, 1, -1, 0.95, -1.3, 0.35, { down: -0.5 }), cry: F(0.93, 1, -1, 1.2, -1.4, 0.3, { gape: 0.5, tears: 1 }), shame: F(0.62, 1, -0.6, 0.65, -1.15, 0.15, { down: -1 }), shy: F(0.5, 1, 0.3, 0.65, -1, 0.3, { down: -0.8, aside: -0.6 }),
   afraid: F(0, 1.34, -0.85, 1.35, -1.4, 0.95, { gape: 0.45, grit: 1 }), nervous: F(0, 1.12, -0.6, 1.1, -1.2, 0.55), worried: F(0, 1.1, -0.65, 1, -1.25, 0.45), shock: F(0, 1.42, -0.15, 0.72, -0.4, 1.25, { gape: 0.95 }),
   angry: F(0.26, 1, -0.95, 1.2, 1.4, -0.65, { gape: 0.3, grit: 1 }), /* (one brow up, one down and the eyes narrow: two brows down are anger) */ disgust: F(0.66, 1, -0.9, 1.15, -0.1, 0.1, { skew: 1, aside: -0.8 }),

@@ -52,7 +52,7 @@ function smallThing(look: Look3, what: NonNullable<ClayOwn["small"]>["what"], u:
   return g;
 }
 
-export function near(look: Look3, sf: ShotFrame): THREE.Object3D[] {
+export function near(look: Look3, sf: ShotFrame, lain?: ReadonlyMap<string, readonly [number, number, number]>): THREE.Object3D[] {
   const { pl } = sf, eye = eyeOf(sf.cam), ax = axes(eye), t = pl.shotT, own = (pl.shot as { own?: { clay?: ClayOwn } }).own?.clay, hour = lampAt.hour, room = !!hour?.indoor, unlit = !!hour?.out && !hour.lamp, out: THREE.Object3D[] = [];
   const view = sf.lens?.solved?.view ?? sf.solved.view, inPic = pl.actors.map((a) => ({ a, ...standing(sf, a) })), list = inPic.filter(({ p }) => { const q = seen(eye, [p[0], p[1] + 1.8, p[2]], ax); return q.z > 0.6 && q.x > -80 && q.x < 1160; }), who = list.length ? list : inPic;
   { const w = (pl as { world?: { surfaces: { kind: string; mat: string }[]; forces: { f: { kind?: string } }[] } }).world; lampAt.brown = !!w && (w.surfaces.some((q) => q.kind === "waves" && q.mat === "mud") || w.forces.some((q) => /flood/.test(JSON.stringify(q.f.kind ?? ""))));  POOL.uSea.value = (pl.staging?.shots ?? []).some((q) => (q.set ?? 0) === (pl.shot.set ?? 0) && ((w2) => w2?.place?.horizon?.kind === "sea" || !!w2?.surfaces?.some((x) => x.id === "beyond" && x.kind === "waves" && x.mat === "water"))((q as { world?: { place?: { horizon?: { kind?: string } }; surfaces?: { id: string; kind: string; mat: string }[] } }).world)) ? 1 : 0; }
@@ -69,8 +69,9 @@ export function near(look: Look3, sf: ShotFrame): THREE.Object3D[] {
   // ── smoke, fire, rain, wind ──
   { const far = Math.max(8, ...who.map((q) => seen(eye, [q.p[0], q.p[1] + 1.8, q.p[2]], ax).z)); out.push(...matter(look, sf, { eye, ax, mid: [mx, who.length ? Math.min(...who.map((q) => q.p[1])) : 0, mz], far, outdoor: !room })); }
   // ── the lens: sharp from the nearest to the farthest of those the picture is about ──
-  const names = view?.frame ?? [], about = who.filter((q) => names.includes(q.a.who)), sharp = (about.length ? about : who).map((q) => seen(eye, [q.p[0], q.p[1] + 1.8, q.p[2]], ax).z).filter((z) => z > 0.5);
-  if (sharp.length) { const a = Math.min(...sharp), b = Math.max(...sharp); lampAt.focus = { a: Math.max(0.3, a * 0.62), b: b + 1.6 + a * 0.06, blur: Math.max(7, Math.min(17, 190 / a)), corner: 0.26 }; } else lampAt.focus = { a: 0, b: 999, blur: 0, corner: 0.26 };
+  const names = view?.frame ?? [], about = who.filter((q) => names.includes(q.a.who)), /* (a picture of a thing is sharp where the thing is, not where the people are) */ ofThings = about.length ? [] : names.flatMap((id) => { const p = lain?.get(id), by = p ? undefined : inPic.find((q) => (q.a as { held?: string }).held === id); return p ? [seen(eye, [p[0], p[1], p[2]], ax).z] : by ? [seen(eye, [by.p[0], by.p[1] + 1.8, by.p[2]], ax).z] : []; }).filter((z) => z > 0.5),
+    sharp = ofThings.length ? ofThings : (about.length ? about : who).map((q) => seen(eye, [q.p[0], q.p[1] + 1.8, q.p[2]], ax).z).filter((z) => z > 0.5);
+  if (sharp.length) { const a = Math.min(...sharp), b = Math.max(...sharp); lampAt.focus = { a: Math.max(0.3, a * 0.62), b: b + 1.6 + a * 0.06, blur: Math.max(7, Math.min(17, 190 / a)), corner: 0.07 }; } else lampAt.focus = { a: 0, b: 999, blur: 0, corner: 0.07 };
   // ── something soft before the lens, at a free corner: never before a face, a hand or a foot ──
   const setup = view?.setup ?? "", h = hash(`${sf.pl.shot === undefined ? "" : setup}|${view?.yaw ?? 0}|${room}`), want = !!view?.near || /^(?:table-turns|eye-to-eye|two-|wide-|deadpan|little-world|over-|full-three)/.test(setup) && h % 3 < 1;
   if (want && !/insert|top|worm/.test(setup)) {

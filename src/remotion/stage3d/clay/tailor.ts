@@ -3,6 +3,7 @@ import { inOnePiece } from "../body3";
 import { heightOf, legRoom, outside, rank } from "../fit";
 import { isSari, isSariEnd } from "../../recipe/dress";
 import { sits } from "../lap3";
+import { sculptIn } from "../../recipe/build/faces";
 import { shade } from "../../place/light";
 
 /**
@@ -68,7 +69,7 @@ function smoothHair(b: Body, parts: Part[]): Part[] {
 }
 /** hair combed from a parting to both sides and gathered behind: a cap that ends in flaps over the ears is a helmet */
 function combed(b: Body, parts: Part[]): Part[] {
-  const st = b.recipe.hair.style; if (b.head.onBody || !/^(bob|bun|braid|ponytail|long)$/.test(st) || b.recipe.garments.some((g) => g.slot === "head")) return parts;
+  const st = b.recipe.hair.style; if (sculptIn(b.recipe.build) || b.head.onBody || !/^(bob|bun|braid|ponytail|long)$/.test(st) || b.recipe.garments.some((g) => g.slot === "head")) return parts;
   const { h, rx, rz } = b.head, some = parts.find((p) => p.what === "hair" && p.group === "head" && p.shape.kind === "loft"); if (!some) return parts; const c = some.color, out: Part[] = [];
   const ball = (id: string, at: [number, number, number], size: [number, number, number], rot?: [number, number, number], color = c) => out.push({ ...some, id: `${some.id}.${id}`, color, layer: 1, shape: { kind: "solid", solid: "ball", bone: "head", at, size, rot: rot ?? [0, 0, 0] } } as Part);
   const keep = parts.map((p): Part => {
@@ -82,7 +83,7 @@ function combed(b: Body, parts: Part[]): Part[] {
 }
 
 
-export function tailor(b: Body): Part[] {
+function cutOut(b: Body): Part[] {
   if (b.form !== "upright") return inOnePiece(smoothHair(b, b.parts));
   const skirt = b.parts.find((p) => p.group === "skirt" && wrapped(b, p)), stout = stoutly(b), g = cut(b, !!skirt), src = combed(b, smoothHair(b, b.parts)); if (!stout && !skirt) return outside(b, inOnePiece(src));
   const flat = (p: Part) => p.layer === 2 && (p.group === "torso" || p.group === "back") && p.what === "worn";
@@ -100,6 +101,66 @@ export function tailor(b: Body): Part[] {
   parts = outside(b, inOnePiece(parts)); if (!skirt) return parts;
   const wrap = parts.find((p) => p.of?.list === "garments" && p.of.i === skirt.of!.i && p.shape.kind === "loft" && ringsOf(p).some((r) => /^k/.test(r.bone))), end = b.parts.find((p) => flat(p) && p.of?.list === "garments" && isSariEnd(b.recipe.garments[p.of.i]));
   return wrap ? sari(b, parts, wrap, end) : parts;
+}
+
+type Torso = { y: number; x: number; f: number; k: number };
+/** what is worn over something else lies outside it at every height: a waistcoat over a shirt, a coat over a waistcoat */
+function stacked(b: Body, parts: Part[]): Part[] {
+  const on = (p: Part) => p.what === "garment" && p.group === "torso" && p.shape.kind === "loft" && ringsOf(p).length > 1, m = 0.012 * b.H, rows: Torso[][] = [];
+  const order = parts.map((p, i) => ({ p, i })).filter((q) => on(q.p)).sort((x, y) => (x.p.layer ?? 1) - (y.p.layer ?? 1) || x.i - y.i), done = new Map<number, Part>(), of = new Map<number, number>();
+  const at = (l: Torso[], y: number): Torso | null => { if (y < l[0].y - 0.02 || y > l[l.length - 1].y + 0.02) return null; let i = 0; while (i < l.length - 2 && l[i + 1].y < y) i++; const p = l[i], q = l[i + 1] ?? p, t = Math.max(0, Math.min(1, (y - p.y) / (q.y - p.y || 1))); return { y, x: p.x + (q.x - p.x) * t, f: p.f + (q.f - p.f) * t, k: p.k + (q.k - p.k) * t }; };
+  for (const { p, i } of order) {
+    const g = p.of?.i ?? -1, under = rows.filter((_, n) => of.get(n) !== g), rings = !under.length || (p.layer ?? 1) < 2 ? ringsOf(p) : ringsOf(p).map((r) => { const y = rank(b, r); let x = r.rx, f = (r.cz ?? 0) + r.rz, k = r.rz - (r.cz ?? 0); for (const l of under) { const u = at(l, y); if (u) { x = Math.max(x, u.x + m); f = Math.max(f, u.f + m); k = Math.max(k, u.k + m); } } return { ...r, rx: x, rz: (f + k) / 2, cz: (f - k) / 2 }; });
+    done.set(i, { ...p, shape: { ...p.shape, rings } as Loft }); of.set(rows.length, g); rows.push(rings.map((r) => ({ y: rank(b, r), x: r.rx, f: (r.cz ?? 0) + r.rz, k: r.rz - (r.cz ?? 0) })).sort((q, r) => q.y - r.y));
+  }
+  return parts.map((p, i) => done.get(i) ?? p);
+}
+/** the rings of a garment named from the neck down, whichever way it was cut */
+const downward = (b: Body, p: Part): Part => (sculptIn(b.recipe.build) && p.what === "garment" && p.group === "torso" && p.shape.kind === "loft" && rank(b, ringsOf(p)[0]) < rank(b, ringsOf(p)[ringsOf(p).length - 1]) ? { ...p, shape: { ...p.shape, rings: [...ringsOf(p)].reverse() } as Loft } : p);
+/** a trunk of clay is one egg: cloth goes straight over the hollow of a waist and under a chest, it never shows a shelf */
+const plump = (b: Body, p: Part): Part => {
+  if (p.what !== "garment" || p.group !== "torso" || p.shape.kind !== "loft" || (p.of?.list === "garments" && isSari(b.recipe.garments[p.of.i]))) return p; const l = ringsOf(p), y = l.map((r) => rank(b, r)), k = b.recipe.build && /blouse|frock/.test(b.recipe.garments[p.of?.i ?? -1]?.what ?? "") ? 0.95 : 0.985;
+  const hull = (v: number[]) => v.map((a, i) => { let m = a; for (let u = 0; u < i; u++) for (let d = i + 1; d < v.length; d++) if (y[u] !== y[d]) m = Math.max(m, k * (v[u] + (v[d] - v[u]) * ((y[u] - y[i]) / (y[u] - y[d])))); return m; }), X = hull(l.map((r) => r.rx)), F = hull(l.map((r) => (r.cz ?? 0) + r.rz)), K = hull(l.map((r) => r.rz - (r.cz ?? 0)));
+  // (thumbed over: where two straight runs of it meet over a belly there is a curve and no edge)
+  const thumb = (v: number[]) => { let o = v; for (let n = 0; n < 3; n++) o = o.map((a, i) => (i < 1 || i > o.length - 2 ? a : (o[i - 1] + 2 * a + o[i + 1]) / 4)); return o; }, x1 = thumb(X), f1 = thumb(F), k1 = thumb(K);
+  const out = l.map((r, i) => ({ ...r, rx: x1[i], rz: (f1[i] + k1[i]) / 2, cz: (f1[i] - k1[i]) / 2 }));
+  // (what is worn on the bare skin closes round the neck: on wide shoulders its edge stood off like the rim of a tin)
+  if (!l[0].arc && y[0] > 0.9 && /^s/.test(l[0].bone)) { const n = b.girth(1), w = Math.max(n.rx * 1.12, 0.05 * b.H); if (out[0].rx > w * 1.3) out.unshift({ ...out[0], y: out[0].y + 0.022 * b.H, rx: w * 1.22, rz: Math.max(n.rz * 1.2, w * 1.05), cz: n.cz ?? 0 }); }
+  return { ...p, shape: { ...p.shape, rings: out } as Loft };
+};
+/** a dress and a long shirt open from the waist to the hem in one line: never a barrel at the hips with a tube under it */
+const bell = (b: Body, p: Part): Part => {
+  if (p.what !== "garment" || p.shape.kind !== "loft" || p.group === "back") return p; const l = ringsOf(p), n = l.length - 1; if (!/^k/.test(l[n].bone) || p.of?.list !== "garments" || isSari(b.recipe.garments[p.of.i])) return p;
+  const i0 = Math.max(0, l.findIndex((r) => rank(b, r) < 0.42)), y0 = rank(b, l[i0]), y1 = rank(b, l[n]), flare = b.recipe.garments[p.of.i]?.flare ?? 0.15, X = Math.max(l[n].rx, l[i0].rx * (1.02 + 0.34 * flare)), Z = Math.max(l[n].rz, l[i0].rz * (1.02 + 0.3 * flare));
+  return { ...p, shape: { ...p.shape, rings: l.map((r, i) => { if (i <= i0) return r; const y = rank(b, r), t = (y0 - y) / (y0 - y1 || 1), g = y > -0.05 ? b.girth(Math.max(0, y)) : null, pad = 0.014 * b.H; return { ...r, rx: Math.max(l[i0].rx + (X - l[i0].rx) * t, g ? g.rx + pad : 0), rz: Math.max(l[i0].rz + (Z - l[i0].rz) * t, g ? g.rz + pad : 0), cz: (l[i0].cz ?? 0) * (1 - t) }; }) } as Loft };
+};
+/**
+ * WHAT MAKES CLOTH OF CLAY READ AS CLOTH: it is thick. Every sleeve, leg and hem ends in a rolled edge, a shirt has a collar of two
+ * flaps and buttons down the front, a round-necked one a rib round the neck. All of it follows the cloth as it was cut.
+ */
+function trimmed(b: Body, parts: Part[]): Part[] {
+  const H = b.H, out: Part[] = [], th = 0.011 * H;
+  for (const p of parts) {
+    out.push(p); if (!["garment", "sleeve", "leg-cloth"].includes(p.what) || p.shape.kind !== "loft") continue; const l = ringsOf(p), n = l.length - 1; if (n < 1) continue;
+    const g = p.of?.list === "garments" ? b.recipe.garments[p.of.i] : undefined, limb = /^(arm|leg)/.test(p.group); if (limb && /^s\d/.test(l[n].bone)) continue;
+    const dir = l[n - 1].bone === l[n].bone ? Math.sign(l[n].y - l[n - 1].y) || 1 : /^s/.test(l[n].bone) ? -1 : 1, e = l[n], edge = (id: string, r: Ring, d: number, w: number, color: string) => out.push({ ...p, id: `${p.id}.${id}`, color, pattern: undefined, shape: { kind: "loft", rings: [[-2.6, 0.1], [-2.1, 0.75], [-1.1, 1], [-0.2, 0.8], [0.25, 0.1]].map(([y, k]) => ({ ...r, y: r.y + d * y * w, rx: r.rx + k * w * 0.8, rz: r.rz + k * w * 0.8 })) } } as Part);
+    edge("hem", e, dir, limb ? th * 1.15 : th, shade(p.color, -0.07));
+    if (limb || p.what !== "garment" || !g || p.group !== "torso" || !/^s/.test(l[0].bone) || rank(b, l[0]) < 0.8) continue;
+    const top = l[0], shirt = /shirt|uniform|coat|jacket|panjabi|kurta|robe|suit/.test(g.what) && !/t-?shirt|undershirt/.test(g.what), arc = (a: number, dy: number, k: number, r: number): Ring => { const q = (a * Math.PI) / 180; return { bone: top.bone, y: top.y + dy * H, cx: Math.sin(q) * top.rx * k, cz: (top.cz ?? 0) + Math.cos(q) * top.rz * k, rx: r * H, rz: r * H } as Ring; };
+    const roll = (id: string, pts: Ring[], color: string) => out.push({ ...p, id: `${p.id}.${id}`, color, pattern: undefined, layer: 2, shape: { kind: "loft", rings: pts.map((r, i) => { const u = pts[Math.max(0, i - 1)], v = pts[Math.min(pts.length - 1, i + 1)], d = [(v.cx ?? 0) - (u.cx ?? 0), v.y - u.y, (v.cz ?? 0) - (u.cz ?? 0)], m = Math.hypot(...d) || 1; return { ...r, dir: d.map((x) => x / m) as [number, number, number] }; }) } } as Part);
+    if (l[0].arc) continue;
+    if (!shirt) { roll("rib", Array.from({ length: 17 }, (_, i) => arc((i / 16) * 360, 0, 1.0, 0.0105)), shade(p.color, -0.1)); continue; }
+    for (const s of [-1, 1]) roll(`collar${s}`, [arc(s * 180, 0.016, 0.98, 0.016), arc(s * 140, 0.015, 1, 0.017), arc(s * 100, 0.012, 1.04, 0.018), arc(s * 62, 0.004, 1.1, 0.02), arc(s * 34, -0.012, 1.2, 0.022), arc(s * 24, -0.036, 1.3, 0.012)], shade(p.color, 0.06));
+    const F = l.map((r) => ({ r, y: rank(b, r), f: (r.cz ?? 0) + r.rz })).sort((x, y) => y.y - x.y), T = b.spine.n, seg = b.spine.seg;
+    for (let i = 0; i < 4; i++) { const y = 0.82 - i * 0.2; let k = 0; while (k < F.length - 2 && F[k + 1].y > y) k++; const a = F[k], c = F[k + 1], t = Math.max(0, Math.min(1, (a.y - y) / (a.y - c.y || 1))), z = a.f + (c.f - a.f) * t, s = Math.max(0, Math.min(T - 1, Math.floor(y * T))); out.push({ ...p, id: `${p.id}.button${i}`, what: "worn", color: shade(p.color, -0.45), pattern: undefined, layer: 2, shape: { kind: "solid", solid: "ball", bone: `s${s}`, at: [0, (y * T - s) * seg, z + 0.002 * H], size: [0.0095 * H, 0.0095 * H, 0.006 * H], rot: [0, 0, 0] } } as Part); }
+  }
+  return out;
+}
+export function tailor(b: Body): Part[] {
+  const parts = cutOut(b).map((p) => downward(b, p)); if (!sculptIn(b.recipe.build) || b.form !== "upright") return parts;
+  // (under cloth that goes all round the body lies a little deeper, or its skin shows as a slit where two pieces of cloth meet)
+  const clad = parts.some((p) => p.what === "garment" && p.group === "torso" && p.shape.kind === "loft" && !p.shape.rings.some((r) => r.arc)), /* (and trousers lie inside the shirt that hangs over them, or they come through its hem) */ over = parts.some((p) => p.what === "garment" && p.group === "torso" && p.shape.kind === "loft" && p.shape.rings.some((r) => rank(b, r) < 0.12)), under = (p: Part): Part => over && p.what === "leg-cloth" && p.shape.kind === "loft" && p.shape.rings.some((r) => /^s\d/.test(r.bone)) ? { ...p, shape: { ...p.shape, rings: p.shape.rings.map((r) => (/^s\d/.test(r.bone) ? { ...r, rx: r.rx * 0.88, rz: r.rz * 0.88 } : r)) } } : (clad && (p.what === "body" || /^hip/.test(p.id)) && p.shape.kind === "loft" ? { ...p, shape: { ...p.shape, rings: p.shape.rings.map((r) => (rank(b, r) > 0.82 ? r : { ...r, rx: r.rx * 0.88, rz: r.rz * 0.88 })) } } : p);
+  return trimmed(b, stacked(b, parts.map((p) => under(bell(b, plump(b, p))))));
 }
 
 /** a stout one's thighs are hidden by the belly when they sit: they come forward until there is a lap to see and to lay the hands on */

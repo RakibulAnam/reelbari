@@ -49,7 +49,7 @@ const CAST: Who[] = [
 ];
 const STYLES = Object.keys(BODY_ROWS) as BodyStyle[];
 /** how many heads tall each style allows: [grown-ups], [children], [toddlers] */
-const HEADS: Record<BodyStyle, [number, number][]> = { lightShadow: [[6.5, 7.9], [5.2, 6.2], [4.2, 5]], retro3d: [[6.2, 8], [5.4, 6.6], [4.1, 5]], halftoneComic: [[6.4, 8.4], [5.4, 6.4], [4.4, 5]], clay: [[3.3, 4.65], [2.6, 3.1], [2, 2.5]], nakshiKantha: [[4, 5.8], [3.2, 4.1], [2.7, 3.3]], rubberHose: [[2.6, 4.1], [2.1, 2.7], [1.9, 2.3]], notebookDoodle: [[2.8, 4], [2.3, 2.9], [2, 2.6]] };
+const HEADS: Record<BodyStyle, [number, number][]> = { lightShadow: [[6.5, 7.9], [5.2, 6.2], [4.2, 5]], retro3d: [[6.2, 8], [5.4, 6.6], [4.1, 5]], halftoneComic: [[6.4, 8.4], [5.4, 6.4], [4.4, 5]], clay: [[2.4, 3.7], [2.1, 2.9], [1.8, 2.5]], nakshiKantha: [[4, 5.8], [3.2, 4.1], [2.7, 3.3]], rubberHose: [[2.6, 4.1], [2.1, 2.7], [1.9, 2.3]], notebookDoodle: [[2.8, 4], [2.3, 2.9], [2, 2.6]] };
 const ACTS: { name: string; seat?: number; a: (b: Body) => Acting }[] = [
   { name: "stand", a: () => acting("idle") }, { name: "point", a: () => acting("point") }, { name: "wave", a: () => acting("wave") }, { name: "sit", seat: 0.26, a: () => acting("idle", "sit", { seat: 0.26 }) },
   ...[0.05, 0.3, 0.55, 0.8].map((k) => ({ name: `walk ${k}`, a: (b: Body) => acting("idle", "stand", { walk: { dist: strideOf(b) * k } }) })),

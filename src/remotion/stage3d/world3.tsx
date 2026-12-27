@@ -47,7 +47,7 @@ import { setting3, type Setting } from "./setting3";
 import { landOf } from "./set3";
 import { MAT, netted, surfaceNet, type Net } from "./surface3";
 import { footNow, plant, topAt } from "./seats3";
-import { solidOf } from "./solids3";
+import { dripping, solidOf } from "./solids3";
 import { before as near, inGlass, shadeCasters, isMirror, isScreen, mirrorPx, shadeAct } from "../stage/shades";
 import { paneOf, type Pane } from "../stage/shadesview";
 import { back3, glassPicture, pane3, pond3, shades3, type Twin, type TwinOf } from "./shades3";
@@ -72,6 +72,7 @@ import { wornForm } from "./worn3";
  * mean, and what stands between them and the lens is put away for that set-up.
  */
 /** what goes round a wrist */ const BAND = /(?:^|-)(?:watch|wrist-?watch|bracelet|bangles?|band)$/;
+const POLE = /\b(?:stick|pole|yoke|rod|staff|bamboo|branch)\b/;
 export type WorldProps = { sf: ShotFrame; timeline: SceneTimeline; scene: Scene; index: number; frame: number; durationInFrames: number; from: number };
 
 /** the last frame at which a new pose is struck */
@@ -282,7 +283,8 @@ function wall(s: Shapes, w: number, h: number, d: number, k: number): THREE.Buff
   for (let i = 0; i < p.count; i++) p.setXYZ(i, to(p.getX(i), w / 2), to(p.getY(i), h / 2) + h / 2, to(p.getZ(i), d / 2)); g.computeVertexNormals(); return g;
 }
 /** The look's forms with fewer corners, for a weak phone: a form decides by its size how finely it is cut, so it is made small and blown up. What is thin stays as it is */
-function coarse(s: Shapes, k = 0.18): Shapes {
+function coarse(s0: Shapes & { rough?: Shapes }, k = 0.18): Shapes {
+  const s = s0.rough ?? s0;
   const g = (least: number, make: (k: number) => THREE.BufferGeometry) => { const q = Math.min(1, Math.max(k, 0.026 / Math.max(0.001, least))); return q > 0.8 ? make(1) : make(q).clone().scale(1 / q, 1 / q, 1 / q); };
   return {
     box: (w, h, d) => (Math.min(w, h, d) < 0.4 ? board(w, h, d) : wall(s, w, h, d, k)), cyl: (a, b, h, x, z) => g(Math.max(a, b), (q) => s.cyl(a * q, b * q, h * q, x, z)), ball: (x, y, z) => g(Math.min(x, y, z), (q) => s.ball(x * q, y * q, z * q)),
@@ -335,7 +337,7 @@ export function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, loo
   const planned = (th: Thing, st?: Record<string, number>, keyed?: Set<string>) => modelOf(th) || solidOf(th) ? null : planOfThing(th, p.timeline.template, st ? propStateOf(st, keyed ?? new Set()) : undefined, era);
   /** a designed thing or a library prop as a form with its foot at 0, `k` stage units tall for its 100 canvas */
   const thing = (th: Thing, px: number, st?: Record<string, number>, keyed?: Set<string>): THREE.Group => {
-    const so = solidOf(th); if (so) { const o = e.form(`so|${th.id}`, () => so.make(look)), w = new THREE.Group(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(px / 100); w.add(o); return w; }
+    const so = solidOf(th); if (so) { const o = e.form(`so|${th.id}`, () => so.make(look)), w = new THREE.Group(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(px / 100); dripping(o, g / fps); w.add(o); return w; }
     const mv = movingForm((k, make) => e.form(k, make as () => THREE.Group), th, look); if (mv) { mv.scale.setScalar(px / 100); const w = new THREE.Group(); w.add(mv); return w; }
     // (a car is the car of the streets, not a plank on wheels made from its side view)
     const ride = /^(car|bus|cng|rickshaw|motorbike|bicycle|cycle|train|truck|van):/.exec(planned(th)?.signature ?? "")?.[1] ?? (th.prop || th.picture ? undefined : RIDE_WORDS.find(([re]) => re.test(th.what))?.[1]); if (ride && RIDES.has(ride)) { const o = e.form(`thv|${th.id}`, () => { const f = vehicleForm(look, ride, (th.id.length * 0.37 + (th.id.charCodeAt(th.id.length - 1) % 5) * 0.21) % 1), b = new THREE.Box3().setFromObject(f), k = th.prop ? 0.85 / Math.max(0.1, b.max.y - b.min.y) : 1 / Math.max(0.1, b.max.y - b.min.y, b.max.x - b.min.x), g = new THREE.Group(); f.scale.multiplyScalar(k); f.position.y -= b.min.y * k; g.add(f); return g; }), w = new THREE.Group(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(px / 100); w.add(o); return w; }
@@ -626,6 +628,7 @@ export function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, loo
   const inHands = new Set((p.timeline.staging?.shots ?? []).flatMap((x: { actors?: Record<string, unknown[]> }) => Object.values(x.actors ?? {}).flat().map((k) => (k as { hold?: string }).hold).filter(Boolean) as string[]));
   // a small thing on the ground lies clear of everybody's shoes
   const beside = (x: number, more = 0) => { let d = 0; const R = 95 + more; for (const a of pl.actors) if (Math.abs(a.x - x) < R && a.y > FLOOR + 120) d = (more && a.pose.hip < 190 ? -a.face : x >= a.x ? 1 : -1) * (R + (more && a.pose.hip < 190 ? (x - a.x) * a.face : -Math.abs(a.x - x))); return d; };
+  /** where the things that lie there really are, for the lens */ const lain = new Map<string, readonly [number, number, number]>();
   for (const l of pl.act.loose) {
     const th = things.get(l.id); if (!th) continue;
     // a spilt cup lies there while the spill is the matter; by the next scene somebody has cleared it, unless the story comes back to it
@@ -638,12 +641,18 @@ export function assemble(e: Engine, p: WorldProps, sf: ShotFrame, q: number, loo
     // it falls out of the hand that had it, wherever that hand really was
     { const s = l.from !== undefined && l.fell !== undefined ? solved.find((q) => q.a.who === l.from) : undefined, e = s?.f.bones["arm0.e"]; if (s && e) { const u = Math.min(1, l.fell! * 1.35), w = inScene(as3(s), e.p), y0 = at(l.x, l.y, depthAt(Math.max(l.y, FLOOR + 40)))[1]; h.position.set(w.x + (h.position.x - w.x) * u, w.y + (y0 - w.y) * u * u, w.z + 0.12 + (h.position.z - w.z - 0.12) * u); } }
     { const s = l.on ? solved.find((q) => q.a.who === l.on!.who) : undefined, bone = !!l.on && !l.on.up && /^(?:head|arm|shoulder|back)$/.test(l.on.part); if (s && l.on && !bone) h.position.z = s.n.outer.position.z + (l.on.part === "foot" ? 0 : 0.34 * s.f.body.H * s.k * 0.5); const b = s && l.on && bone ? s.f.bones[l.on.part === "head" ? "head" : l.on.part === "arm" ? "arm0.1" : "arm1.0"]?.p : undefined; if (s && b) { const w = inScene(as3(s), [b[0], b[1] + (l.on!.part === "head" ? s.f.body.head.h * 0.86 : l.on!.part === "arm" ? 0.03 * s.f.body.H : 0.05 * s.f.body.H), b[2]]); const e1 = l.on!.part === "arm" ? s.f.bones["arm0.e"]?.p : undefined; if (e1 && BAND.test(l.id)) { const q = inScene(as3(s), [b[0] + (e1[0] - b[0]) * 0.96, b[1] + (e1[1] - b[1]) * 0.96, b[2] + (e1[2] - b[2]) * 0.96]), r = s.f.body.limbs[0].end * s.k; o.position.y = 0; pivot.position.y = 0; h.scale.setScalar((1.9 * r) / Math.max(0.01, (px / 100) * 0.9)); h.position.set(q.x, q.y, q.z + r * 0.7); } else { const out = l.on!.part === "shoulder" ? Math.sign(w.x - s.n.outer.position.x) * 0.05 * s.f.body.H * s.k : 0; h.position.set(w.x + out, w.y, w.z + (l.on!.part === "arm" ? 0.1 : 0)); } } }
+    /* a stick with things hung from it: across both shoulders behind the neck, and they swing on their strings at its ends */
+    { const mine = l.on && /^(?:shoulder|back)$/.test(l.on.part) ? pl.act.loose.filter((q) => q.on?.who === l.on!.who && /^(?:shoulder|back)$/.test(q.on!.part)) : [], pole = mine.find((q) => POLE.test(`${q.id} ${things.get(q.id)?.what ?? ""}`)), hung = mine.filter((q) => q !== pole), s = pole && hung.length ? solved.find((q) => q.a.who === l.on!.who) : undefined, b0 = s?.f.bones["arm0.0"]?.p, b1 = s?.f.bones["arm1.0"]?.p;
+      if (s && b0 && b1) { const A = inScene(as3(s), b0), B = inScene(as3(s), b1), H = s.f.body.H * s.k, mid = A.clone().lerp(B, 0.5), dir = B.clone().sub(A).setY(0).normalize(), half = H * 0.42, back = new THREE.Vector3(0, 0, -H * 0.05); mid.y += H * 0.045; mid.add(back);
+        if (l === pole) { const y = Math.atan2(-dir.z, dir.x); pivot.clear(); pivot.rotation.set(0, 0, 0); pivot.position.set(0, 0, 0); const rod = e.form(`pole|${l.id}`, () => { const q = new Bench(look); q.on().stick([-1, 0, 0], [1, 0, 0], 0.045, "#8a5f38"); return q.build({ size: 0.6, kind: "small", seed: 3 }); }); rod.position.set(0, 0, 0); rod.rotation.set(0, y, 0); rod.scale.set(half * 1.06, H * 0.42, H * 0.42); h.scale.setScalar(1); h.add(rod); h.position.copy(mid); }
+        else { const n = hung.indexOf(l), k = hung.length === 1 ? 1 : 1 - (2 * n) / (hung.length - 1), end = mid.clone().addScaledVector(dir, half * k), size = H * (hung.length > 2 ? 0.16 : 0.22), swing = Math.sin((g / fps) * 3.1 + n * 1.7) * 0.05, str = H * 0.2, top = (ex.y1 - ex.y0) / 100; o.position.set(0, -str - top * size, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1); for (const q of o.children) q.scale.setScalar(size); pivot.position.set(0, 0, 0); pivot.rotation.set(0, 0, swing); h.scale.setScalar(1); h.position.copy(end);
+          const cord = e.form(`cord|${l.id}`, () => { const q = new Bench(look), m = q.on(); for (const x of [-1, 1]) m.stick([0, 0, 0], [x * 0.24, -1, 0], 0.03, "#b79a6a"); return q.build({ size: 0.6, kind: "small", seed: 4 }); }); cord.position.set(0, 0, 0); cord.scale.set(size, str + size * 0.06, size); pivot.add(cord); } } }
     // (what is poured falls from the hand that pours, where that hand is drawn; over the own head it falls on the head)
     { const s = l.on && l.id.endsWith("-stream") ? solved.find((q) => q.a.who === l.on!.who) : undefined, e = s?.f.bones["arm0.e"]?.p, hd = s?.f.bones.head?.p; if (s && e && hd) { const w = inScene(as3(s), e), w0 = w.clone(), top = inScene(as3(s), hd), over = w0.y > top.y; h.position.set(over ? top.x + (w0.x - top.x) * 0.35 : w0.x + s.a.face * 0.5, w0.y - tall / 100 + (over ? 0.25 : 0), over ? top.z + s.f.body.head.rz * s.k : w0.z + 0.1); } }
-    h.userData.loose = l.id;
+    h.userData.loose = l.id; lain.set(l.id, [h.position.x, h.position.y, h.position.z]);
     if (spilt && l.lift < 3 && spilt.kind === "drop") { const o1 = e.form("spill", () => { const b = new Bench(look), m = b.on("water"); for (const [x, z, r] of [[0, 0, 0.62], [0.55, 0.12, 0.36], [-0.5, 0.18, 0.32], [0.95, -0.12, 0.13], [-0.86, -0.2, 0.1], [0.3, 0.5, 0.2]] as const) m.ball(r, "#80461f", x, 0.02, z, { sy: 0.06, sz: 0.62 }); return b.build({ size: 0.7, seed: 4 }); }), h1 = new THREE.Group(); h1.add(o1); stand(h1, l.x + 34, l.y + 4, depthAt(Math.max(l.y, FLOOR + 40)) - 0.05, 0.9); add(h1); }
   }
-  for (const o of look.near?.(sf) ?? []) add(o); aside3(s, cut, solved.map((q) => ({ x: q.n.outer.position.x, y: q.n.outer.position.y, z: q.n.outer.position.z, h: q.f.body.H * q.k, on: q.a.spot.split(".")[0] })), drawn, (pl.shot.lays ?? []).flatMap((l) => (l.at ? [l.at.split(".")[0]] : [])));
+  for (const o of look.near?.(sf, lain) ?? []) add(o); aside3(s, cut, solved.map((q) => ({ x: q.n.outer.position.x, y: q.n.outer.position.y, z: q.n.outer.position.z, h: q.f.body.H * q.k, on: q.a.spot.split(".")[0] })), drawn, (pl.shot.lays ?? []).flatMap((l) => (l.at ? [l.at.split(".")[0]] : [])));
   e.measured(); if (e.q?.lite) thrift(e, s, cut, solved.map((q) => ({ n: q.n, x: q.n.outer.position.x, z: q.n.outer.position.z })));
   // ── the only light left: a candle where it stands, a torch in a hand ──
   if (out || pl.blackout > 0.05) {

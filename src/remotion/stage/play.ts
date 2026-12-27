@@ -561,6 +561,8 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
       if (p) act.loose.push(p);
     }
   }
+  /* (a stick with things hung from it lies across the shoulders: they hang at its ends, and there the camera finds them) */
+  for (const a of acted) { const mine = act.loose.filter((l) => l.on?.who === a.who && /^(?:shoulder|back)$/.test(l.on.part)), pole = mine.find((l) => /\b(?:stick|pole|yoke|rod|staff|bamboo|branch)\b/.test(`${l.id} ${things.get(l.id)?.what ?? ""}`)), hung = mine.filter((l) => l !== pole); if (!pole || !hung.length) continue; const sh = partPoint(a, "shoulder"), H = (a.y - partPoint(a, "forehead").y) * 1.12; hung.forEach((l, n) => { const k = hung.length === 1 ? 1 : 1 - (2 * n) / (hung.length - 1); l.x = a.x + k * a.face * H * 0.38; l.lift = Math.max(0, a.y - sh.y - H * 0.38); l.rot = 0; }); pole.x = a.x; pole.rot = 0; pole.lift = Math.max(0, a.y - sh.y); }
   // (what is in, on or under another thing is where that is, and goes where it goes: rice in the pot, a letter in the envelope)
   { const last = new Map<string, (typeof lays)[number]>(); for (const k of lays) if (k.f <= g) last.set(k.thing, k); for (let r = 0; r < 3; r++) for (const k of last.values()) { const m = /^([\w-]+)\.(in|on|under)$/.exec(k.at ?? ""); if (!m || heldNow.has(k.thing)) continue; const b = act.loose.find((l) => l.id === m[1]), who = b ? undefined : acted.find((a) => a.held === m[1] && !a.spot.startsWith("off")), h = who ? partPoint(who, "hand") : undefined; if (!b && !h) continue; /* (a net hangs down from the hand, and what is in it is seen near its foot) */ const up = !b && m[2] === "in" && /(?:^|-)net$/.test(m[1]) ? 60 - (k.lift ?? 0) * 2.3 : k.lift ?? 0;
     act.loose = act.loose.filter((l) => l.id !== k.thing); act.loose.push({ ...(b ?? { y: who!.y + 4, lift: Math.max(0, who!.y + 4 - h!.y - 60), rot: 0, rest: true as const }), id: k.thing, x: (b?.x ?? h!.x) + (k.dx ?? 0), lift: (b?.lift ?? Math.max(0, who!.y + 4 - h!.y - 60)) + up, rot: 0, ...(m[2] === "on" ? {} : { below: true as const }), ...(b?.on ? { on: { ...b.on, up: (b.on.up ?? 0) + (k.lift ?? 0) } } : who ? { on: { who: who.who, part: "hand", up } } : {}) }); } }
@@ -613,7 +615,7 @@ export function playScene(timeline: SceneTimeline, scene: Scene, index: number, 
   const screen = SCREENS[Math.floor(g / 22) % SCREENS.length];
   // a new place dips in from black
   const prevSet = index > 0 ? staging.shots[index - 1]?.set ?? 0 : setIdx;
-  const dip = prevSet !== setIdx && frame < 7 ? 1 - frame / 7 : 0;
+  const dip = prevSet !== setIdx && frame < 7 && !/* (one picture for each phrase: hard cuts only) */ staging.shots[index]?.cam?.[0]?.lens?.setup?.startsWith("ph-") ? 1 - frame / 7 : 0;
 
   // ───── contract v2 ─────
   // per-actor numbers (keys and curves) and who the main camera sees: an actor not visible in this view is

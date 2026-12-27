@@ -1,6 +1,6 @@
 import { clamp, drawOf, mix } from "../math";
 import type { Recipe } from "../schema";
-import { body as clay } from "./rows/clay";
+import { body as clay, bodyOfClay } from "./rows/clay";
 import { body as halftoneComic } from "./rows/halftoneComic";
 import { body as lightShadow } from "./rows/lightShadow";
 import { body as nakshiKantha } from "./rows/nakshiKantha";
@@ -10,6 +10,7 @@ import { body as rubberHose } from "./rows/rubberHose";
 import type { BodyRows, BodyStyle, BuildSpec, Who } from "./types";
 import { isDressedAnimal, TALL } from "./who";
 import { lookOf, type Faced } from "./faces";
+import { by, sculptOf } from "./sculpt";
 
 export type * from "./types";
 export { whoIs, isHuman, isDressedAnimal, TALL, type CastWords } from "./who";
@@ -37,7 +38,7 @@ export function bodyFor(style: BodyStyle | undefined, r: Recipe, who: Who, _cast
   if (!style || !BODY_ROWS[style] || r.build) return r;
   const beast = !who.person; if (beast && !isDressedAnimal(r)) return r;
   const key = `${style}|${Object.values(who).join()}`; let m = kept.get(r); if (!m) kept.set(r, (m = new Map())); const had = m.get(key); if (had) return had;
-  let out = r; try { out = fold(style, r, who, beast); } catch { /* the body the recipe has is still a body */ }
+  let out = r; try { out = style === "clay" && !beast ? sculpted(r, who) : fold(style, r, who, beast); } catch { /* the body the recipe has is still a body */ }
   m.set(key, out); return out;
 }
 /** nobody is built exactly like the table: a little broader or narrower in the shoulders, the hips and the limbs, by their own seed */
@@ -45,8 +46,18 @@ function own1(b: BuildSpec, r: Recipe, who: Who): BuildSpec {
   if (!who.person) return b; const dr = drawOf(`${r.seed}|${r.says}|build`), k = who.age === "toddler" || who.age === "child" ? 0.6 : 1, by = (id: string, m: number) => 1 + (dr(id) - 0.5) * 2 * m * k, up = by("shoulders", b.style === "clay" ? 0.15 : 0.075), low = by("hips", b.style === "clay" ? 0.07 : 0.05), limb = by("limbs", b.style === "clay" ? 0.16 : 0.09), chest = b.hipY + (b.trunk[b.trunk.length - 1][0] - b.hipY) * 0.5;
   return { ...b, shoulderX: b.shoulderX * up, trunk: b.trunk.map(([y, x, z, c], i, l) => [y, x * (i > l.length - 3 ? 1 : mix(low, up, clamp((y - b.hipY) / (chest - b.hipY)))), z * (i > l.length - 3 ? 1 : (1 + low) / 2), c] as const), arm: b.arm.map(([t, x, z, c]) => [t, x * limb, z * limb, c] as const) };
 }
-function fold(style: BodyStyle, r: Recipe, who: Who, beast: boolean): Recipe {
-  const heads = headsFor(style, beast ? { heads: 4.2 } : r, who) * (beast ? 0.8 : 1), b = own1(BODY_ROWS[style].spec(who, { heads }), r, who), row = TALL[who.age][who.sex === "f" ? 1 : 0], [hw, hd, own] = HEAD[style], real = REAL.has(style);
+/** a person in clay is measured, not looked up: the whole body, head and face come from their own sculpt (sculpt.ts) */
+function sculpted(r: Recipe, who: Who): Recipe {
+  const S = sculptOf(r, who), own = bodyOfClay(S, who), b0 = own.rows.spec(own.who, { heads: own.heads }), /* (a long neck: the shoulders lie lower under the same head) */ up = by(S.neck, 1.12, 0.92) * 1.03, b: BuildSpec = { ...b0, trunk: b0.trunk.map(([y, x, z, c], i, l) => { const n = i > l.length - 3 ? by(S.neckthick, 0.72, 1.5) : 1; return [y > b0.hipY ? b0.hipY + (y - b0.hipY) * up : y, x * n, z * n, c] as const; }), leg: b0.leg.map(([t, x, z, c]) => [t, x * 0.84, z * 0.84, c] as const) }, out = fold("clay", r, own.who, false, { heads: own.heads, b }), F = out.face, small = who.age === "toddler" || who.age === "child";
+  /* (the house look: a broad egg with two very large eyes in the middle of it) */ const width = 0.9 * by(S.wide, 0.86, 1.18) * by(S.tall, 1.08, 0.9) * (small ? 1.04 : 1), eye = 0.245 * by(S.eyes, 0.74, 1.22), eyeY = 0.1 - 0.1 * S.brow - (small ? 0.06 : 0);
+  return {
+    ...out, build: { ...(out.build as Faced), sculpt: S } as Faced,
+    head: { ...out.head, width, depth: width * 1.04, ears: { ...out.head.ears, size: by(S.ears, 0.62, 1.6) } },
+    face: { ...F, eyes: { ...F.eyes, kind: ["one", "none", "visor", "stalk", "button"].includes(F.eyes.kind) ? F.eyes.kind : /* (dots too: large white eyes are the look of this clay) */ "round", size: eye / 1.3, y: eyeY, gap: Math.max(eye / width + 0.1, 0.45 * by(S.apart, 0.84, 1.18)) }, nose: { ...F.nose, y: eyeY - 0.3 }, mouth: { ...F.mouth, width: 0.38 * by(S.mouth, 0.65, 1.5), y: -0.58 - 0.04 * S.nose } },
+  };
+}
+function fold(style: BodyStyle, r: Recipe, who: Who, beast: boolean, made?: { heads: number; b: BuildSpec }): Recipe {
+  const heads = made?.heads ?? headsFor(style, beast ? { heads: 4.2 } : r, who) * (beast ? 0.8 : 1), b = made?.b ?? own1(BODY_ROWS[style].spec(who, { heads }), r, who), row = TALL[who.age][who.sex === "f" ? 1 : 0], [hw, hd, own] = HEAD[style], real = REAL.has(style);
   const at = (v: number) => v * 2 - 1, F = r.face, wide = Math.max(...b.trunk.map((q) => q[1])) * 2, deep = Math.max(...b.trunk.map((q) => q[2])) * 2, top = b.trunk[b.trunk.length - 1][0];
   // how big somebody's own eyes, nose and jaw are against others' stays theirs; the style says how big eyes are here
   const eye = b.face.eye * clamp((F.eyes.size / 0.17) ** 0.45, 0.75, 1.3);

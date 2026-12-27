@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { coarser } from "./coarser";
 import { mix, placeLight, shade } from "../place/light";
 import { placeFor } from "../place/plan";
 import { FLOOR } from "../stage/catalog";
@@ -105,7 +106,7 @@ const ctxNow = (): BCtx => { if (!ctx) { const plan = placeFor("village", { seed
 export function sideForm(look: Look3, kind: string, v: number, paint?: (h: string) => string): THREE.Group {
   if (kind === "boat" || kind === "launch") return vehicleForm(look, kind, v);
   const q = PLACE_PART[kind];
-  if (q) { const b = new Bench(look, paint), u = { part: kind, x: 0, y: 0, s: 1, v }; q[0](b.on(), u as never, ctxNow()); const g = b.build({ size: 1 / q[1], seed: Math.round(v * 90) }); g.scale.setScalar(q[1]); const w = new THREE.Group(); w.add(g); return w; }
+  if (q) { const b = new Bench(look, paint), u = { part: kind, x: 0, y: 0, s: 1, v }; q[0](b.on(), u as never, ctxNow()); const g = b.build({ size: 1 / q[1], seed: Math.round(v * 90) }); if (look.lite) coarser(g, 0.26); g.scale.setScalar(q[1]); const w = new THREE.Group(); w.add(g); return w; }
   const p = new Px(look, 0); (own[kind] ?? own.treeline)(p, v); return p.build(Math.round(v * 90) + kind.length);
 }
 export const REGION_GROUND: Record<Region, string> = { city: "#c9a78a", village: "#8fbe58", field: "#a3c650", river: "#8fbe58", highway: "#a8b85a", forest: "#6fa84a", beach: "#ecca88", sky: "#8fbe58", roofs: "#b9a58e" };

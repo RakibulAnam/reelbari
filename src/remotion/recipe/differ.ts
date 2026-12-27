@@ -1,7 +1,7 @@
 import { bodyOf, fallsTo } from "./body";
 import { bodyFor, isHuman, whoIs, type BodyStyle, type CastWords } from "./build";
 import { clamp } from "./math";
-import { colourGap, coloursApart, mainColour, repairRecipe } from "./repair";
+import { colourGap, coloursApart, inWords, mainColour, repairRecipe } from "./repair";
 import type { Recipe } from "./schema";
 import { solve } from "./solve";
 import { boundsOf, covers, groupsOf } from "./view";
@@ -128,7 +128,7 @@ const GENTLE: typeof CHANGES = [
   // a shirt worn long, or tucked in
   (r, o) => { const g = r.garments.find((q) => q.slot === "top" && !/blouse/i.test(q.what)); if (!g || r.garments.some((q) => q.slot === "full")) return false; const long = Math.max(0, ...o.garments.filter((q) => q.slot === "top").map(fallsTo)) < 0.2; /* (over shorts nobody wears a long one; and only a shirt that is called long hangs below the hip, body.ts) */ if (long && r.garments.some((q) => q.slot === "bottom" && q.length < 0.6)) return false; g.length = long ? 0.32 : 0; g.shape = long ? "loose" : "fitted"; g.what = `${long ? "long " : ""}${g.what.replace(/^long /, "")}`; return true; },
   MOUSTACHED,
-  (r) => { const best = SPARE_TOPS.find((c) => colourGap(c, mainColour(r)) > 40); const g = r.garments.find((q) => q.color === mainColour(r)); if (!best || !g) return false; g.color = best; return true; },
+  (r) => { const best = SPARE_TOPS.find((c) => colourGap(c, mainColour(r)) > 40); const g = r.garments.find((q) => q.color === mainColour(r)); if (!best || !g || inWords(g)) return false; g.color = best; return true; },
 ];
 const SPARE_TOPS = ["#2f7f8f", "#c8443c", "#e0a32e", "#7b55a0"], GENTLE_WORDS = ["build", "height", "hair", "hair", "hair", "strength", "sleeves", "how the shirt is worn", "moustache", "colour"];
 /** the other one seen from the other side, so that a change can also go the other way (when somebody else already stands on this side) */
@@ -170,11 +170,11 @@ function deal(q: { recipe: Recipe; said?: string; dressed?: "work" | "script" } 
     const plain = q.dressed !== "work" && r.garments.every((g) => !/uniform|suit|sari|saree|apron|coat|overall|robe|costume|jersey|armou?r/i.test(g.what)), upper = r.garments.find((g) => g.slot === "top"), legs = lower(r);
     if (plain && !q.dressed && upper && !r.garments.some((g) => g.slot === "full" || g.slot === "outer") && open(/shirt|panjabi|kurta|vest|jacket|dress|kameez|শার্ট|পাঞ্জাবি|গেঞ্জি|জামা/i)) {
       // light beside dark: two strong colours of one depth are one grey in lamp light
-      const had = before.map(mainColour), best = furthest(TOPS, had, r.colors.skin); if (Math.min(...had.map((c) => colourGap(c, upper.color))) < 40 && best.d > 40 && n > 1) { upper.color = best.c; did.push("colour"); }
+      const had = before.map(mainColour), best = furthest(TOPS, had, r.colors.skin); if (Math.min(...had.map((c) => colourGap(c, upper.color))) < 40 && best.d > 40 && n > 1 && !inWords(upper)) { upper.color = best.c; did.push("colour"); }
       const cut = (x: Recipe) => { const g = x.garments.find((v) => v.slot === "top"); return x.garments.some((v) => v.slot === "outer") ? "open" : !g ? "" : fallsTo(g) >= 0.2 ? "long" : (g.sleeve ?? (/t-shirt|half|short-sleeve/i.test(g.what) ? 0.35 : 1)) < 0.6 ? "half" : "whole"; };
       if (man && !/cut/.test(skip) && before.some((o) => cut(o) === cut(r))) { const to = ["half", "whole", "long", "open"].find((c) => !before.some((o) => cut(o) === c) && (c !== "long" || !legs || legs.length > 0.6)); if (to === "half") upper.sleeve = 0.35; if (to === "whole") upper.sleeve = 1; if (to === "long") { upper.length = 0.34; upper.shape = "loose"; upper.what = `long ${upper.what.replace(/^long /, "")}`; } if (to === "open" && r.garments.length < 6) r.garments.push({ ...copy(r).garments[r.garments.indexOf(upper)], what: "open waistcoat", slot: "outer", shape: "loose", sleeve: 0, length: 0.04, color: furthest(["#3a3f58", "#6b4a35", "#8c8f74"], [upper.color], r.colors.skin).c } as Recipe["garments"][number]); if (to) did.push("cut"); }
     }
-    if (plain && legs && open(/trousers|pants|jeans|lungi|shorts|skirt|লুঙ্গি|প্যান্ট/i)) { const had = before.flatMap((o) => lower(o)?.color ?? []), best = had.length ? furthest(LEGS, [...had, upper?.color ?? "#808080"], r.colors.skin) : null; if (best && Math.min(...had.map((c) => colourGap(c, legs.color))) < 30 && best.d > 12) { legs.color = best.c; did.push("trousers"); } }
+    if (plain && legs && !inWords(legs) && open(/trousers|pants|jeans|lungi|shorts|skirt|লুঙ্গি|প্যান্ট/i)) { const had = before.flatMap((o) => lower(o)?.color ?? []), best = had.length ? furthest(LEGS, [...had, upper?.color ?? "#808080"], r.colors.skin) : null; if (best && Math.min(...had.map((c) => colourGap(c, legs.color))) < 30 && best.d > 12) { legs.color = best.c; did.push("trousers"); } }
   return { recipe: repairRecipe(r).recipe, did };
 }
 export type Apart = { recipe: Recipe; /** what was changed to tell it from the others, in plain words, if anything */ changed: string[] };

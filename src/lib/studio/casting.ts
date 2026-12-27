@@ -10,6 +10,8 @@ import { readLedger } from "./ledger";
 import type { Brief, Look } from "./brief";
 import { NEUTRALS } from "./builds";
 import { colourName } from "./palettes";
+import { MEASURES } from "../../remotion/recipe/build/sculpt";
+import { clothed } from "../../remotion/recipe/wears";
 import { STAFF } from "./staff";
 import { countryOf, homely, worldOf, type StoryWorld } from "../world";
 import { SKIN_RAMP } from "../../remotion/character/body/skin";
@@ -17,7 +19,7 @@ import { castLooks, oldFields, toLook2, withColour, type LookRecord } from "../.
 import type { Wear } from "../../remotion/character/look/types";
 import { hash32 } from "../../remotion/stage/seed";
 import { withBody } from "../../remotion/recipe/build/who";
-import { crowned, isBeastPerson, massRecipe } from "../../remotion/recipe/species";
+import { crowned, inItsBody, isBeastPerson, massRecipe } from "../../remotion/recipe/species";
 import { figureFromLook } from "../../remotion/character/wire";
 import { packLooks } from "../../remotion/packs/costume";
 import { installPackLooks } from "../../remotion/packs/lookinstall";
@@ -459,6 +461,13 @@ Colours are hex. ${away ? `Skin: every tone, whatever the part: ${TONES.join(" "
 Example of two (do not copy them): ${JSON.stringify(away ? { cast: EXAMPLE_ABROAD } : RECIPE_EXAMPLE)}
 Return {"cast":[...]} with every id you were given, as JSON only.`;
 }
+/** what a clay sculptor is asked for on top: a body and a face of their own, in numbers, and free pieces for what no number says */
+const SCULPTING = `THIS REEL IS MADE OF CLAY, and every figure is sculpted new from its description. There is no standard body to dress up. Read the description as a sculptor would, then give:
+sculpt: {measure: -1..1}, 0 is an ordinary person. Give 12 to 20 of them, and push the ones that make this person who they are to 0.7 or more, in both directions. Measures:
+${Object.entries(MEASURES).map(([k, v]) => `${k}: ${v}`).join("; ")}
+Every word of the description must be seen: "gaunt" is flesh, cheeks, neckthick far down, "a crooked nose" is crooked near 1. What it does not say, invent so that it fits the life they have led: a boatman has big hands and a lined face, a scholar a high forehead and thin arms.
+Clothes: exactly what the description says, with its colours. Muted cloth colours (teal, mustard, navy, brick, cream, olive), at most three on one person.
+What no measure and no list can say (a wooden leg, a patch on a sleeve, a scar, a crown of leaves, an eye patch, a hump, a tool belt, a third arm) is a garment or an extra with parts: 2 to 6 of {shape, at, size, color}. Use it whenever the description names such a thing.`;
 /** who is alive in this reel besides the people: animals, ghosts and talking objects, which are designed with them. A thing that only acts, a balloon that rises, is no one of them */
 export function livingThings(t: SceneTimeline, brief: Brief): Thing[] {
   const seen = new Set(brief.scenes.flatMap((s) => [...s.present, ...(s.watchers ?? [])])), roster = new Set(brief.roster.filter((r) => r.kind === "creature").map((r) => r.id));
@@ -538,12 +547,37 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
   const settle = (got: Got) => castApart(ids.map((id, i) => {
     const mine = got.find((q) => q.id === id), c = people.find((x) => x.id === id), x = alive.find((q) => q.id === id);
     const kind = x && !c ? beastOf({ ...x, what: `${x.what}${x.look ? `. ${x.look}` : ""}` }) : null; if (kind) return { id, recipe: ownThings(kind, saidOf(id), plot), c };
-    const made = mine?.recipe ?? (c ? fieldsRecipe(fieldsOf(t, brief, c), i) : fieldsRecipe({ id, kind: "creature", look: [x?.what, x?.look].filter(Boolean).join(". "), voice: x?.voice }, i));
-    if (c && worn.has(id)) { const own = fieldsRecipe({ ...fieldsOf(t, brief, c), topColor: worn.get(id)?.colour ?? c.topColor ?? look.clothes[i % look.clothes.length] }, i); return { id, recipe: tinted(ownThings(inTheirClothes(mine?.recipe ?? own, own, worn.get(id)), saidOf(id), plot), c) }; }
+    const said = (r: Recipe): Recipe => (style === "clay" && c?.look ? clothed(r, c.look, readRecipe) : /* (a machine too is what is said of it: rusty) */ style === "clay" && x && r.plan === "machine" ? clothed(r, [x.what, x.look].filter(Boolean).join(". "), readRecipe) : r), made0 = mine?.recipe ?? (c ? fieldsRecipe(fieldsOf(t, brief, c), i) : fieldsRecipe({ id, kind: "creature", look: [x?.what, x?.look].filter(Boolean).join(". "), voice: x?.voice }, i)), made = said(made0);
+    if (c && !(style === "clay" && c.look) && worn.has(id)) { const own = fieldsRecipe({ ...fieldsOf(t, brief, c), topColor: worn.get(id)?.colour ?? c.topColor ?? look.clothes[i % look.clothes.length] }, i); return { id, recipe: tinted(ownThings(inTheirClothes(mine?.recipe ?? own, own, worn.get(id)), saidOf(id), plot), c) }; }
     // an animal that stands and dresses like a person is still that animal
-    return { id, recipe: tinted(madeOf(ownThings(x && !c ? asAnimal(made, saidOf(id)) : made, saidOf(id), plot), saidOf(id)), c) };
+    return { id, recipe: tinted(madeOf(ownThings(x && !c ? asAnimal(style === "clay" ? inItsBody(made, x.what) : made, saidOf(id)) : made, saidOf(id), plot), saidOf(id)), c) };
   }).map((q) => ({ ...q, recipe: ruler(q.id, atWork(q.id, q.recipe)), said: ownWords(q.id), ...(jobs?.get(q.id) ? { dressed: "work" as const } : worn.has(q.id) ? { dressed: "script" as const } : {}), ...ageOf(q.id) })), { known: o.known, style });
+  /** one answer of the designer read field by field: a real person of their own age, whatever else it holds */
+  const read1 = (r: Record<string, unknown>, id: string): Got[number] | null => {
+    // a person stays a person of their own age, whatever the designer thought of
+    const c = people.find((x) => x.id === id), recipe = readRecipe({ ...(c ? withBody(r, c) : r), seed: hash32(`${t.title ?? ""}|${id}`), ...(style === "clay" && c?.look ? { says: c.look } : {}) }); if (!recipe || Object.keys(r).length < 4) return null;
+    if (c && !["biped", "mix"].includes(recipe.plan)) recipe.plan = "biped";
+    if (c) recipe.height = c.age === "child" ? Math.min(0.78, Math.max(0.42, recipe.height)) : Math.min(1.45, Math.max(0.7, recipe.height));
+    const v = r.voice && typeof r.voice === "object" ? (r.voice as Record<string, string>) : {}, vd = voiceDefault(c ?? { gender: "male", age: "adult" }); voices.set(id, { pitch: pick(PITCHES, v.pitch, vd.pitch), pace: pick(PACES, v.pace, vd.pace), energy: pick(ENERGIES, v.energy, vd.energy), brief: String(v.brief ?? "").slice(0, 160) });
+    return { id, recipe };
+  };
   const n = ids.length;
+  if (style === "clay" && n) {
+    // every person is sculpted by a call of their own, all at the same time: a small model gives one figure its whole thought, and one lost answer costs one figure
+    const about = [...people.map((c) => `${c.id}: ${c.look || `${c.age} ${c.gender}`}`), ...alive.map((x) => `${x.id}: ${x.what}`)].join("\n").slice(0, 900), sys = `${recipeSystem(t.template, world, t.language)}\n\n${SCULPTING}`;
+    const got = (await Promise.all(ids.map(async (id, i) => {
+      const c = people.find((q) => q.id === id), x = alive.find((q) => q.id === id); let mine: Got[number] | null = null;
+      const { value } = await ask<z.infer<typeof RecipeCastSchema>, Got>(call && Object.assign(async (...a: Parameters<Caller>) => mendCast(await call(...a), [id]), { report: call.report }), "characters", {
+        system: sys, user: `${recipeUser(t, brief, look, c ? [c] : [], x && !c ? [x] : [])}\nThe others in this story, only so that this one is nothing like them:\n${about}\nSculpt ONLY "${id}" now: {"cast":[one]}.`, schema: RecipeCastSchema,
+        repair: (raw) => { const r = raw.cast[0]; mine = r ? read1(r, id) : null; if (!mine) return null; const bad = repairRecipe(mine.recipe).failed; if (bad.length) throw new Error(bad.join("; ")); if (Object.keys((mine.recipe as { sculpt?: object }).sculpt ?? {}).length < 6) throw new Error('"sculpt" is missing or has too few measures: give 12 to 20 of the listed ones as numbers'); return [mine]; },
+        fallback: () => (mine ? [mine] : []), maxAttempts: 2, maxTokens: 1900, temperature: STAFF.casting.temperature, timeoutMs: 45_000, deadline: o.deadline, label: `sculptor (${id})`,
+      });
+      if (!value.length) console.warn(`[studio] ${id} (${i + 1} of ${n}) was sculpted without the designer, from the words of the description`);
+      return value;
+    }))).flat();
+    const done = settle(got), changed = Object.fromEntries([...done].filter(([, v]) => v.changed.length).map(([id, v]) => [id, v.changed]));
+    return { recipes: new Map([...done].map(([id, v]) => [id, v.recipe])), voices, source: got.length ? "ai" : "fallback", changed };
+  }
   const mended: Caller | null = call && Object.assign(async (...a: Parameters<Caller>) => mendCast(await call(...a), ids), { report: call.report });
   const { value, source } = n ? await ask<z.infer<typeof RecipeCastSchema>, Got>(mended, "characters", {
     system: recipeSystem(t.template, world, t.language), user: recipeUser(t, brief, look, people, alive), schema: RecipeCastSchema,
@@ -551,12 +585,7 @@ export async function designRecipes(call: Caller | null, t: SceneTimeline, brief
       const got: Got = [];
       for (const [i, r] of raw.cast.entries()) {
         const said = String(r.id ?? "").trim().toLowerCase(), id = ids.find((q) => q.toLowerCase() === said) ?? (raw.cast.length === n ? ids[i] : undefined); if (!id || got.some((q) => q.id === id)) continue;
-        // a person stays a person of their own age, whatever the designer thought of
-        const c = people.find((x) => x.id === id), recipe = readRecipe({ ...(c ? withBody(r, c) : r), seed: hash32(`${t.title ?? ""}|${id}`) }); if (!recipe || Object.keys(r).length < 4) continue;
-        if (c && !["biped", "mix"].includes(recipe.plan)) recipe.plan = "biped";
-        if (c) recipe.height = c.age === "child" ? Math.min(0.78, Math.max(0.42, recipe.height)) : Math.min(1.45, Math.max(0.7, recipe.height));
-        const v = r.voice && typeof r.voice === "object" ? (r.voice as Record<string, string>) : {}, vd = voiceDefault(c ?? { gender: "male", age: "adult" }); voices.set(id, { pitch: pick(PITCHES, v.pitch, vd.pitch), pace: pick(PACES, v.pace, vd.pace), energy: pick(ENERGIES, v.energy, vd.energy), brief: String(v.brief ?? "").slice(0, 160) });
-        got.push({ id, recipe });
+        const one = read1(r, id); if (one) got.push(one);
       }
       if (!got.length) return null;
       const missing = ids.filter((id) => !got.some((q) => q.id === id)), broken = got.flatMap((q) => repairRecipe(q.recipe).failed.map((w) => `${q.id}: ${w}`)), alike = tooAlike([...settle(got)].map(([id, v]) => ({ id, recipe: v.recipe, ...ageOf(id) })), style);

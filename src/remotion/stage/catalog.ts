@@ -472,12 +472,17 @@ export function layoutSet(plan0: SetPlan, thingHeights: Record<string, number> =
 
 /** where the top of a kit piece is (from its left edge, from the floor line), for whoever climbs onto it or what lies on it */
 const TOPS: Record<string, [number, number]> = { table: [270, 14], desk: [335, 16], bench: [230, 86], chair: [92, 94], bed: [420, 88], sofa: [280, 94], counter: [260, -168], stall: [300, -158], fridge: [110, -430], almirah: [135, -520] };
+/** where one can sit, stand or put something: the highest broad level of a piece, not the tip of the lamp post, the handle or the jar on it; undefined when its very top is that */
+function flatCm(b: NonNullable<Placed["build"]>): number | undefined {
+  const flat = b.parts.filter((q) => (q.shape === "box" || q.shape === "cyl" && !q.tilt) && q.size[0] >= b.size[0] * 0.5 && Math.abs(q.at[0]) < b.size[0] * 0.2).map((q) => q.at[1] + q.size[1] / 2); const top = flat.length ? Math.max(...flat) : 0;
+  return top > 4 && top < b.size[1] * 0.75 && top < 110 ? top : undefined;
+}
 /** the top of any placed piece, stage px; null for what hangs on a wall or has no top to speak of */
 export function topOf(p: Placed): { x: number; y: number } | null {
   if (p.kind === "thing" && p.thing === "stairs") { const u = Math.min(0.92, Math.max(0.5, (930 - p.x) / p.w)); /* (the highest step that is still well inside the picture) */ return { x: p.x + p.w * u, y: FLOOR + BASE - 30 - p.w * 0.12 * (Math.min(6, Math.floor(u / 0.143)) + 1) }; }
   if (p.kind === "thing" && p.thing === "stonesteps") return { x: p.x + p.w / 2, y: FLOOR + BASE - 30 - 200 };
   if (p.def.row !== "back" || p.kind === "thing") return null;
-  if (p.build) { const f = frameOf(p.build), seat = p.build.use === "seat" || p.build.use === "bed" || /* (a desk with screens behind it: one sits on the desk) */ !!p.build.places && !!p.build.seatHeight && p.build.seatHeight < p.build.size[1] * 0.8; return p.build.use === "doorway" ? null : { x: p.x + p.w / 2, y: FLOOR + f.base - (seat ? seatCm(p.build, f) * f.k : f.hpx) - f.d * f.ok * 0.5 }; }
+  if (p.build) { const f = frameOf(p.build), seat = p.build.use === "seat" || p.build.use === "bed" || /* (a desk with screens behind it: one sits on the desk) */ !!p.build.places && !!p.build.seatHeight && p.build.seatHeight < p.build.size[1] * 0.8; return p.build.use === "doorway" ? null : { x: p.x + p.w / 2, y: FLOOR + f.base - (seat ? seatCm(p.build, f) * f.k : (flatCm(p.build) ?? p.build.size[1]) / p.build.size[1] * f.hpx) - f.d * f.ok * 0.5 }; }
   const t = TOPS[p.kind];
   return t ? { x: p.flip ? p.x + p.w - t[0] : p.x + t[0], y: FLOOR + t[1] } : null;
 }

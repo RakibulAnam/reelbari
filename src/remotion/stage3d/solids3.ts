@@ -160,7 +160,81 @@ const umbrella = (w: string): Solid3 => ({ px: 300, grip: [0, 0.12, 0], tip: 0, 
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); m.add(g, i % 2 ? c : shade(c, 0.22), 0, 0, 0); for (let k = 0; k < K; k++) m.stick(P(i, k / K), P(i, (k + 1) / K), 0.008, "#3a3a46"); }
   m.stick([0, 0.06, 0], [0, 1.03, 0], 0.014, "#3a3a46"); for (const [p, q] of [[[0, 0.1], [0, 0.03]], [[0, 0.03], [0.05, 0]], [[0.05, 0], [0.09, 0.04]]]) m.stick([p[0], p[1], 0], [q[0], q[1], 0], 0.024, "#8a5a2b"); return b.build({ size: 0.4, kind: "small", seed: 9 });
 } });
+/** a vessel turned on a wheel: its belly, neck and lip after what it is called, a crack where the words have one, and water that falls from it */
+const rod = (w: string): Solid3 => ({ px: 420, grip: [0, 0.05, 0], tip: 0, turn: 0, parts: boxed(100, 8), make: (look) => { const b = new Bench(look), c = colourIn(w.replace(/\bwith\b.*$/i, ""), "#8a5f38"); b.on().stick([-0.5, 0.03, 0], [0.5, 0.03, 0], 0.028, c); for (const x of [-0.42, 0.42]) b.on().ball(0.036, shade(c, -0.2), x, 0.03, 0); return b.build({ size: 0.6, kind: "small", seed: 3 }); } });
+const vessel = (w0: string): Solid3 => {
+  const w = w0.replace(/\b(?:no|not|without(?: a| any)?|never|un)[ -]?(?:\w+ )?(?:cracks?|cracked|broken|leaks?|leaking|holes?|chips?|chipped)\b/gi, "");
+  const tall = /pitcher|jug|vase|urn|bottle/i.test(w), jar = /\bjar\b/i.test(w), broken = /crack|leak|\bchip|\bholes?\b|\bbroken|ফাটা|ফুটো/i.test(w), leaks = /leak|drip|trickl|ফুটো/i.test(w), wide = tall ? 0.36 : jar ? 0.38 : 0.47, high = tall ? 0.98 : jar ? 0.84 : 0.76, neck = wide * (tall ? 0.42 : jar ? 0.72 : 0.56), c = /* (red-brown is the brown of fired clay, not red) */ /\b(?:red(?:dish)?[- ]brown|brown(?:ish)?[- ]red|terracotta|earthen)\b/i.test(w) ? "#b5623c" : colourIn(w.replace(/red clay/i, "clay"), /silver|steel|metal|brass/i.test(w) ? "#c9b070" : "#c0683c");
+  const R = (y: number): number => { const t = y / high; return t < 0.74 ? wide * (0.5 + 0.5 * Math.sin(Math.PI * (0.06 + t * 0.94) * 0.86) ** 0.8) * (t < 0.06 ? 0.8 + t * 3.4 : 1) : neck + Math.max(0, wide * 0.9 - neck) * (1 - (t - 0.74) / 0.14) ** 2 * (t < 0.88 ? 1 : 0); };
+  return { px: tall ? 150 : 140, grip: [0, high * 0.9, 0], tip: 0, turn: 0, parts: boxed(wide * 200, high * 100), make: (look) => {
+    const b = new Bench(look), m = b.on(), P: THREE.Vector2[] = [new THREE.Vector2(0.001, 0)]; for (let i = 0; i <= 26; i++) P.push(new THREE.Vector2(R((i / 26) * high * 0.95), (i / 26) * high * 0.95));
+    P.push(new THREE.Vector2(neck * 1.2, high * 0.955), new THREE.Vector2(neck * 1.27, high * 0.98), new THREE.Vector2(neck * 1.18, high), new THREE.Vector2(neck * 0.94, high * 0.985), new THREE.Vector2(neck * 0.86, high * 0.9), new THREE.Vector2(neck * 0.95, high * 0.8));
+    m.add(new THREE.LatheGeometry(P, look.lite ? 20 : 40), c, 0, 0, 0); m.ball(neck * 0.95, broken ? shade(c, -0.55) : "#6fb4cf", 0, high * 0.82, 0, { sy: 0.08 });
+    m.add(new THREE.TorusGeometry(R(high * 0.62) + 0.004, 0.012, 8, 40).rotateX(Math.PI / 2), shade(c, -0.16), 0, high * 0.62, 0);
+    if (broken) { const at = (a: number, y: number): [number, number, number] => [Math.sin(a) * (R(y) + 0.004), y, Math.cos(a) * (R(y) + 0.004)], L: [number, number][] = [[0.1, 0.62], [0.2, 0.53], [0.06, 0.45], [0.22, 0.37], [0.12, 0.3]]; for (let i = 1; i < L.length; i++) m.stick(at(L[i - 1][0], L[i - 1][1] * high), at(L[i][0], L[i][1] * high), 0.013, "#3a1c12"); m.stick(at(0.2, 0.53 * high), at(0.38, 0.47 * high), 0.009, "#3a1c12"); m.ball(0.03, "#2c140c", ...at(0.12, 0.29 * high), { sz: 0.5 }); }
+    const g = b.build({ size: 0.4, kind: "small", seed: 11 });
+    if (leaks) { const run = (y: number): [number, number, number] => [Math.sin(0.12) * (R(y) + 0.012), y, Math.cos(0.12) * (R(y) + 0.012)], q = new Bench(look), k = q.on("water"); for (let i = 1; i <= 5; i++) k.stick(run(high * (0.29 - (i - 1) * 0.05)), run(high * (0.29 - i * 0.05)), 0.016, "#8fd0e8"); g.add(q.build({ size: 0.4, kind: "small", seed: 12 }));
+      for (let i = 0; i < 4; i++) { const d = new Bench(look); d.on("water").ball(0.034, "#8fd0e8", 0, 0, 0, { sy: 1.5 }); const o = d.build({ size: 0.3, kind: "small", seed: 13 }); o.userData.drop = i / 4; o.position.set(Math.sin(0.12) * wide * 0.72, 0, Math.cos(0.12) * wide * 0.72); g.add(o); } }
+    return g;
+  } };
+};
+/** water falls from what leaks: drop after drop, faster and faster, into the ground */
+export function dripping(o: THREE.Object3D, sec: number): void { o.traverse((q) => { const k = q.userData.drop as number | undefined; if (k === undefined) return; const u = (sec / 1.15 + k) % 1; q.position.y = 0.06 - 3.2 * u * u; }); }
+/** flowers that grow: a patch of them, or a strip that goes on into the distance where the words say row, field, side or path */
+const blooms = (w: string): Solid3 => ({ px: 130, grip: [0, 0.4, 0], tip: 0, turn: 0, parts: boxed(96, 100), make: (look) => {
+  const far = /\b(?:rows?|fields?|lines?|sides?|path|along|all the way|carpet|many|everywhere)\b|সারি/i.test(w), one = /red|yellow|white|blue|purple|pink|orange/i.test(w) ? colourIn(w, "#e0503a") : null, C = one ? [one, shade(one, 0.14), shade(one, -0.1)] : ["#e2583e", "#f0b93a", "#f4ead6", "#d9748c", "#8f6bb8"], b = new Bench(look), m = b.on(), n = far ? (look.lite ? 34 : 64) : 11, r = (i: number, k: number) => ((Math.sin(i * 91.7 + k * 47.3) * 43758.5) % 1 + 1) % 1;
+  for (let i = 0; i < n; i++) { const t = i / n, x = far ? (r(i, 1) - 0.5) * 2.6 : (r(i, 1) - 0.5) * 1.7, z = far ? 0.9 - t * 15 : (r(i, 2) - 0.5) * 1.1, h = 0.5 + r(i, 3) * 0.42, c = C[i % C.length], tilt = (r(i, 4) - 0.5) * 0.16; m.stick([x, -0.02, z], [x + tilt, h, z], 0.026, "#5f8a3c"); for (const s of [-1, 1]) m.ball(0.11, s > 0 ? "#6f9c46" : "#5f8a3c", x + s * 0.09, h * 0.36, z, { sy: 0.32, sz: 0.5, rz: s * 0.6 });
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + i; m.ball(0.078, c, x + tilt + Math.cos(a) * 0.105, h + Math.sin(a) * 0.105, z + 0.02, { sz: 0.45 }); } m.ball(0.07, c === "#f0b93a" ? "#a8602c" : "#f0b93a", x + tilt, h, z + 0.05, { sz: 0.6 }); }
+  return b.build({ size: 0.5, kind: "small", seed: 21 });
+} });
+/** one flower on its stem: a rose with its petals laid round each other, a tulip's cup, or petals round an eye */
+const bloom = (w: string): Solid3 => ({ px: 120, grip: [0, 0.3, 0], tip: 0, turn: 0, parts: boxed(44, 100), make: (look) => {
+  const b = new Bench(look), m = b.on(), rose = /rose|গোলাপ/i.test(w), c = colourIn(w.replace(/\bgreen (?:stem|leaf|leaves)\b/gi, ""), "#d8322e"), d = shade(c, -0.16), l = shade(c, 0.12), g = "#5f8a3c", y = 0.8;
+  m.stick([0, 0, 0], [0.02, 0.4, 0], 0.026, g); m.stick([0.02, 0.4, 0], [0, y, 0], 0.024, g); for (const s of [-1, 1]) m.ball(0.12, s > 0 ? "#6f9c46" : g, s * 0.12, 0.3 + (s > 0 ? 0.1 : 0), 0.02, { sy: 0.34, sz: 0.55, rz: s * 0.55 });
+  if (rose || /tulip/i.test(w)) { m.ball(0.1, d, 0, y + 0.09, 0, { sy: 1.15 }); const rings: [number, number, number, number][] = rose ? [[5, 0.115, 0.07, 1.25], [3, 0.06, 0.12, 1.2]] : [[4, 0.07, 0.09, 1.8]]; for (const [k, [n, r, h, tall]] of rings.entries()) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + k * 0.5; m.ball(rose ? 0.1 : 0.085, i % 2 ? c : l, Math.sin(a) * r, y + h, Math.cos(a) * r, { sy: tall, sz: 0.42, ry: a, rx: k ? 0 : 0.35 }); } }
+  else { for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; m.ball(0.095, i % 2 ? c : l, Math.cos(a) * 0.135, y + 0.05 + Math.sin(a) * 0.135, 0.02, { sz: 0.4 }); } m.ball(0.085, c === "#f0b93a" ? "#a8602c" : "#f0b93a", 0, y + 0.05, 0.055, { sz: 0.6 }); }
+  return b.build({ size: 0.4, kind: "small", seed: 23 });
+} });
+/** a few seeds: a small heap of them */
+const seeds = (w: string): Solid3 => ({ px: 60, grip: [0, 0.1, 0], tip: 0, turn: 0, parts: boxed(90, 40), make: (look) => { const b = new Bench(look), m = b.on(), c = colourIn(w, "#5a3a22"); for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.09 * Math.sqrt(i); m.ball(0.085, i % 3 ? c : shade(c, 0.14), Math.cos(a) * r, 0.07 + Math.max(0, 0.16 - r * 0.4), Math.sin(a) * r, { sy: 0.62, sz: 1.35, ry: a }); } return b.build({ size: 0.3, kind: "small", seed: 31 }); } });
+/** a stuffed toy of any animal, sitting: a round belly, a big head, four stumps, a patch and two button eyes; its ears and snout are that animal's */
+const plush = (w: string): Solid3 => ({ px: 125, grip: [0, 0.42, 0.06], tip: 0, turn: 14, parts: boxed(76, 100), make: (look) => {
+  const b = new Bench(look), m = b.on(), c = colourIn(w, /rabbit|bunny/i.test(w) ? "#e6d3c4" : /elephant|mouse/i.test(w) ? "#9aa3ad" : "#a86b3c"), l = shade(c, 0.3), dark = "#2a1c18", long = /rabbit|bunny|donkey/i.test(w), point = /cat|fox|wolf|tiger/i.test(w), loose = /\bone ear\b|torn ear|loose ear/i.test(w);
+  m.ball(0.27, c, 0, 0.29, 0, { sy: 1.02, sz: 0.88 }); m.ball(0.19, l, 0, 0.29, 0.1, { sy: 1.05, sz: 0.82 }); m.ball(0.235, c, 0, 0.7, 0.02, { sy: 0.94, sz: 0.92 }); m.ball(0.105, l, 0, 0.64, 0.2, { sy: 0.8, sz: 0.8 }); m.ball(0.038, dark, 0, 0.675, 0.285, { sx: 1.25 });
+  for (const s of [-1, 1]) { const dy = loose && s > 0 ? -0.09 : 0, rz = loose && s > 0 ? -0.9 : -s * 0.2; if (long) m.ball(0.075, c, s * 0.11, 1 + dy, 0, { sy: 2.6, sz: 0.6, rz }); else if (point) m.ball(0.09, c, s * 0.15, 0.93 + dy, 0, { sy: 1.4, sz: 0.6, rz }); else { m.ball(0.09, c, s * 0.18, 0.88 + dy, 0, { sz: 0.6 }); m.ball(0.055, l, s * 0.18, 0.88 + dy, 0.04, { sz: 0.5 }); }
+    m.ball(0.034, dark, s * 0.09, 0.745, 0.215, {}); m.ball(0.1, c, s * 0.27, 0.4, 0.1, { sy: 1.5, rz: s * 0.7 }); m.ball(0.12, c, s * 0.19, 0.1, 0.2, { sz: 1.35 }); m.ball(0.075, l, s * 0.2, 0.1, 0.345, { sz: 0.4 }); }
+  if (/mended|old|patch/i.test(w)) { m.box(0.13, 0.13, 0.03, "#c9584a", -0.1, 0.3, 0.235); } m.stick([-0.05, 0.6, 0.275], [0, 0.585, 0.285], 0.009, dark); m.stick([0, 0.585, 0.285], [0.05, 0.6, 0.275], 0.009, dark); return b.build({ size: 0.45, kind: "small", seed: 31 });
+} });
+/** a heap of toys: a car on its side, a ball, building blocks, a ring and a doll's arm; broken ones lie with a wheel off */
+const toyHeap = (w: string): Solid3 => ({ px: 130, grip: [0, 0.3, 0], tip: 0, turn: 0, parts: boxed(110, 62), make: (look) => {
+  const b = new Bench(look), m = b.on(), broken = /broken|bent|chipped|old|rusty|damaged/i.test(w), wheel = "#2d2a2e";
+  m.box(0.4, 0.13, 0.22, "#c8452f", -0.24, 0.15, 0.14, { rz: 0.16 }); m.box(0.2, 0.12, 0.2, "#e07a4a", -0.27, 0.27, 0.14, { rz: 0.16 }); for (const [x, y] of [[-0.38, 0.07], [-0.11, 0.1]]) m.ball(0.065, wheel, x, y, 0.27, { sz: 0.4 }); if (broken) m.ball(0.065, wheel, 0.03, 0.03, 0.36, { sy: 0.4 });
+  m.ball(0.16, "#3f79b8", 0.2, 0.16, 0.12); m.ball(0.162, "#f0c13e", 0.2, 0.16, 0.12, { sx: 0.32 });
+  m.box(0.17, 0.17, 0.17, "#5f9a4a", 0.42, 0.085, 0.02, { ry: 0.5 }); m.box(0.16, 0.16, 0.16, "#f0b93a", -0.04, 0.09, -0.12, { ry: 0.3 }); m.box(0.15, 0.15, 0.15, "#7a5aa8", -0.02, 0.24, -0.1, { ry: 0.8, rz: broken ? 0.3 : 0 });
+  m.ball(0.12, "#e2b08a", 0.17, 0.42, -0.06, { rz: 0.4 }); m.ball(0.11, "#6a3a24", 0.17, 0.46, -0.09, { sy: 0.8 }); for (const s of [-1, 1]) m.ball(0.017, "#241a16", 0.17 + s * 0.045, 0.43, 0.05); m.ball(0.11, "#d45a7a", 0.16, 0.29, -0.08, { sy: 1.1 });
+  return b.build({ size: 0.45, kind: "small", seed: 37 });
+} });
+/** a lamp that is carried: a tin foot with its oil, a belly of glass with a flame in it, a cap with a chimney, two side wires and a handle */
+const lantern = (w: string): Solid3 => ({ px: 150, grip: [0, 1.0, 0], tip: 0, turn: 0, parts: boxed(56, 100), make: (look) => {
+  const b = new Bench(look), m = b.on(), lit = !/\bunlit\b|\b(?:gone|went|is|now) out\b|\bcold\b|\bdead\b/i.test(w), c = colourIn(w.replace(/\b(?:yellow|orange|golden|warm|white|dark)\b(?=[^,.]*\b(?:light|glow|flame|night)\b)|\b(?:in|against) the dark\b/gi, ""), /brass|gold/i.test(w) ? "#b98a3c" : "#5f6f78"), d = shade(c, -0.22), n = look.lite ? 18 : 30;
+  const turned = (pts: [number, number][], col: string, on: "matte" | "glass" | "glow" = "matte") => b.on(on).add(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0.001, r), y)), n), col, 0, 0, 0);
+  turned([[0, 0], [0.25, 0], [0.27, 0.03], [0.26, 0.09], [0.22, 0.13], [0.15, 0.15], [0.14, 0.19], [0.17, 0.21], [0.16, 0.24], [0, 0.24]], c); m.ball(0.035, d, 0.27, 0.075, 0.03, { sx: 1.3 });
+  turned([[0.12, 0.24], [0.18, 0.32], [0.2, 0.41], [0.17, 0.52], [0.11, 0.6]], lit ? "#ffe2a0" : "#cfdde0", "glass");
+  if (lit) { b.on("glow").ball(0.066, "#ff9a14", 0, 0.385, 0, { sy: 1.75 }); b.on("glow").ball(0.036, "#ffe07a", 0, 0.36, 0.035, { sy: 1.6 }); } m.stick([0, 0.24, 0], [0, 0.3, 0], 0.03, d);
+  turned([[0.13, 0.6], [0.19, 0.61], [0.18, 0.65], [0.11, 0.71], [0.1, 0.77], [0.13, 0.79], [0.08, 0.84], [0, 0.85]], c);
+  for (const s of [-1, 1]) { const P: [number, number, number][] = [[s * 0.2, 0.12, 0], [s * 0.27, 0.24, 0], [s * 0.275, 0.48, 0], [s * 0.2, 0.66, 0], [s * 0.11, 0.73, 0]]; for (let i = 1; i < P.length; i++) m.stick(P[i - 1], P[i], 0.02, d); }
+  const H = Array.from({ length: 9 }, (_, i): [number, number, number] => { const a = (i / 8) * Math.PI; return [Math.cos(a) * 0.18, 0.72 + Math.sin(a) * 0.31, 0]; }); for (let i = 1; i < H.length; i++) m.stick(H[i - 1], H[i], 0.015, d);
+  return b.build({ size: 0.4, kind: "small", seed: 41 });
+} });
 const FORMS: [RegExp, (words: string) => Solid3][] = [
+  [/^(?!.*(?:paper lantern|sky lantern|chinese|street ?lamp|lamp ?post|table lamp|desk lamp|floor lamp|\d lamps|string of|house lamps)).*(?:\blanterns?\b|\bhurricane\b|\bharri?ken\b|\b(?:oil|kerosene|paraffin) lamp\b|হারিকেন|লণ্ঠন|লন্ঠন)/i, lantern],
+  /* (a carrying pole "with two pots": the pots are things of their own, and hang from it) */ [/\b(?:pole|yoke|stick)\b(?=.*\b(?:pots?|baskets?|buckets?|jars?|pitchers?)\b)/i, rod],
+  [/^(?!.*(?:teddy|plush|box|shop|shelf|chest)).*(?:\btoys\b|খেলনাগুলো)/i, toyHeap],
+  [/\bteddy\b|\bplush\b|\bstuffed (?:toy|animal|\w+)\b|\b(?:cuddly|soft) toy\b|টেডি|পুতুল ভালুক/i, plush],
+  [/^(?!.*(?:packet|bag|sack|plant|sprout|tree)).*(?:\bseeds\b|বীজ)/i, seeds],
+  [/^(?!.*(?:garland|bouquet|bunch|vase|pot|basket|crown|in (?:his|her|the) hand|wreath|one flower|a (?:single|red|white|small) flower)).*(?:\bflowers\b|\bblossoms\b|\bwildflowers\b|ফুলগুলো|ফুলের সারি)/i, blooms],
+  [/^(?!.*(?:flowers|garland|bouquet|bunch|vase|pot\b|basket|crown|wreath|patch|bush|plant|field|rosewood|sunflower|print|pattern|cauliflower|flour)).*(?:\bflower\b|\brose\b|\btulip\b|\bdaisy\b|\bblossom\b|গোলাপ|একটা ফুল)/i, bloom],
+  [/^(?!.*(?:flower ?pot|tea ?pot|coffee ?pot|plant|jar of|honey|pickle|jam|cook(?:ing)? pot|ঝুড়ি)).*(?:\b(?:pots?|pitcher|jug|vase|urn|jar|matka|kolshi|handi)\b|কলস|কলসি|হাঁড়ি|মটকা)/i, vessel],
   [/^(?!.*(?:closed|folded|furled|shut|stand)).*(?:\bumbrella\b|\bparasol\b|ছাতা)/i, umbrella],
   [/\btrophy\b|ট্রফি/i, trophy],
   [/^(?!.*\b(?:race|torn|empty|sacks)\b).*(?:\bsack\b|\bgunny\b|বস্তা)/i, sack],
@@ -177,6 +251,6 @@ const FORMS: [RegExp, (words: string) => Solid3][] = [
 ];
 const known = new WeakMap<Thing, Solid3 | null>();
 export function solidOf(th: Thing | undefined): Solid3 | null {
-  if (!th || th.picture || hasMoves(th)) return null; let s = known.get(th); if (s !== undefined) return s;
-  const w = `${th.what ?? ""}`, hit = FORMS.find(([re]) => re.test(w)); s = hit ? hit[1](w) : null; known.set(th, s); return s;
+  if (!th || th.picture) return null; let s = known.get(th); if (s !== undefined) return s;
+  const w = `${th.what ?? ""}`, hit = FORMS.find(([re]) => re.test(w)); s = hit && (!hasMoves(th) || hit[1] === vessel || hit[1] === blooms || hit[1] === lantern || hit[1] === bloom || hit[1] === toyHeap) ? hit[1](w) : null; known.set(th, s); return s;
 }

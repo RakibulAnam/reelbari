@@ -38,7 +38,7 @@ export function worn(st: Recipe["hair"]["style"], volume: number, L: Look, clear
     case "bob": return { edge: [[0, front], [30, front - 0.04], [50, 0.42], [60, 0.2], [64, -0.3], [62, -0.72]], top: 0.1 * v, side: 0.12, back: 0.13, way: way > 0.5 ? "bob-fringe" : "bob" };
     case "long": case "locs": return { edge: [[0, front], [30, front - 0.04], [52, 0.42], [68, 0.2], [82, 0], [90, -0.4], [94, -0.8]], top: 0.09 * v, side: 0.09, back: 0.1, way: st === "locs" ? "locs" : way > 0.5 ? "long-side" : "long" };
     case "bun": return { edge: swept, top: 0.06 * v, side: 0.05, back: 0.06, way: !old && !small && way > 0.7 ? "topknot" : "knot" };
-    case "braid": return { edge: swept, top: 0.055 * v, side: 0.05, back: 0.06, way: small && way > 0.35 ? "two-plaits" : "plait" };
+    case "braid": return { edge: swept, top: 0.055 * v, side: 0.05, back: 0.06, way: small ? "two-plaits" : "plait" };
     case "ponytail": return { edge: line(front, 0.5, -0.44), top: 0.05 * v, side: 0.04, back: 0.05, way: "tail" };
     default: return { edge: swept, top: 0.05, side: 0.04, back: 0.05, way: "plain" };
   }
@@ -88,7 +88,7 @@ export function hairOf(st: Recipe["hair"]["style"], volume: number, length: numb
   if ((W.way === "fringe" || W.way === "bob-fringe" || W.way === "pixie") && !hatted) { const n = 5, low = Math.max(s.clear - 0.02, W.way === "pixie" ? 0.42 : 0.34), lean = L.way > 0.5 ? 6 : -6; for (let i = 0; i < n; i++) { const deg = -46 + (92 / (n - 1)) * i, dip = 0.09 * curl(`f${i}`), side = Math.abs(i - 2) === 2 ? -0.08 : 0; put(lock(on(deg * 0.72, y0 + 0.12, W.top * 0.5), on(deg * 0.9 + lean * 0.5, y0 - 0.02, 0.07), on(deg + lean, low + dip + side, 0.025), 0.12 * h, 0.022 * h)); } }
   if (W.way === "knot") { const r = clamp(0.24 + 0.22 * volume, 0.26, 0.6) * (L.age === "old" ? 0.82 : 1) * h, y = (L.way > 0.35 ? -0.22 : 0.02) * h, g = at(y); /* (a layer of its own: from the front it is behind the head, from behind it lies on the hair) */ put(ball([0, y, g.cz - g.rz - r * 0.55], [r * 1.12, r, r * 0.8]), 2, { back: true }); }
   if (W.way === "topknot" && !hatted) { const r = clamp(0.2 + 0.2 * volume, 0.22, 0.6) * h; put(ball([0, (1.02 + W.top) * h + r * 0.55, -0.34 * s.rz], [r, r * 0.92, r])); put({ kind: "loft", rings: [0, 1].map((t) => ({ bone: "head", y: (0.98 + W.top + t * 0.07) * h, rx: r * 0.66, rz: r * 0.66, cz: -0.33 * s.rz })) }, 2, { tie: true }); }
-  if (W.way === "two-plaits") for (const d of [-1, 1]) { const a = on(d * 122, -0.34, 0.04), n = 5; put({ kind: "loft", rings: Array.from({ length: n * 2 + 1 }, (_, i) => { const t = i / (n * 2), r = (i % 2 ? 0.135 : 0.105) * (1 - 0.3 * t) * h; return { bone: "head", y: a[1] - t * (0.55 + 0.55 * length) * h, cx: a[0] + d * 0.16 * h * Math.sin(t * 1.6), cz: a[2] + 0.1 * h * t, rx: r, rz: r }; }) }); const e = a[1] - (0.55 + 0.55 * length) * h; put(ball([a[0] + d * 0.17 * h, e, a[2] + 0.1 * h], [0.16 * h, 0.1 * h, 0.09 * h]), 2, { tie: true }); }
+  /* (two thick plaits that come from behind the ears and hang before the shoulders, where they are seen) */ if (W.way === "two-plaits") for (const d of [-1, 1]) { const a = on(d * 100, -0.3, 0.05), n = 5, len = (0.6 + 0.5 * length) * h, cx = (t: number) => a[0] + d * h * (0.1 * Math.sin(t * 2.4)), cz = (t: number) => a[2] + h * 0.42 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5); put({ kind: "loft", rings: Array.from({ length: n * 2 + 1 }, (_, i) => { const t = i / (n * 2), r = (i % 2 ? 0.17 : 0.125) * (1 - 0.28 * t) * h; return { bone: "head", y: a[1] - t * len, cx: cx(t), cz: cz(t), rx: r, rz: r }; }) }); put(ball([cx(1), a[1] - len, cz(1)], [0.17 * h, 0.09 * h, 0.13 * h]), 2, { tie: true }); }
   if (W.way === "tail") { const g = at(0.42 * h); put({ kind: "loft", rings: [0, 1].map((t) => ({ bone: "head", y: 0.42 * h, cz: g.cz - g.rz - (0.02 + 0.09 * t) * h, rx: 0.13 * h, rz: 0.13 * h, dir: [0, 0, -1] as P3 })) }, 2, { tie: true }); }
   if (W.way === "long" || W.way === "long-side") {
     // down the back in one fall, a little narrower at its end, and behind the shoulders
@@ -96,4 +96,72 @@ export function hairOf(st: Recipe["hair"]["style"], volume: number, length: numb
   }
   if (W.way === "locs") { const down = 0.55 + 1.7 * Math.max(0.25, length); for (let i = 0; i < 10; i++) { const deg = 82 + i * 21.8, a = on(deg, 0.3, 0.05), m = on(deg, -0.4, 0.13), b = on(deg, -0.45, 0.16); b[1] = -(down * (0.88 + 0.2 * curl(`l${i}`))) * h; b[2] -= 0.1 * h; put(lock(a, m, b, 0.1 * h, 0.065 * h), 1, { back: Math.abs(deg - 180) < 85 }); } for (let i = 0; i < 5; i++) put(lock(on(-60 + i * 30, 0.9, 0.05), on(-78 + i * 39, 0.62, 0.09), on(-92 + i * 46, 0.4, 0.09), 0.085 * h, 0.07 * h)); }
   return { pieces: out, way: W.way, nape: bottom * h };
+}
+
+// ───────────── hair and beards of clay ─────────────
+/** a roll of clay laid along points, thinner towards its end; `flat` presses it onto what it lies on */
+const rolled = (pts: P3[], r0: number, r1: number): Shape => ({ kind: "loft", rings: pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d: P3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, t = i / (pts.length - 1), r = mix(r0, r1, t * t) * (i ? 1 : 0.5); return { bone: "head", y: p[1], cx: p[0], cz: p[2], rx: r, rz: r, dir: [d[0] / l, d[1] / l, d[2] / l] as P3 }; }) });
+/**
+ * The hair of somebody made in clay: a cap of it on the skull and thick rolls laid over the cap one beside the other, the
+ * way they are combed: from a parting to one side, forward over the brow, straight up, back into a knot, down over the
+ * shoulders. How many, how thick, how long and how wild comes from the person's own words and seed.
+ */
+export function clayHair(st: Recipe["hair"]["style"], volume: number, length: number, s: HairSpace): { pieces: HairPiece[]; way: string; nape: number } {
+  const plain = hairOf(st, volume, length, s), { h, at, L, hatted, curl } = s, W = worn(st, volume, L, s.clear), edge = W.edge, out: HairPiece[] = [];
+  const on = (deg: number, y: number, off = 0): P3 => { const g = at(clamp(y, -0.999, 0.985) * h), a = (deg * Math.PI) / 180, x = Math.sin(a), z = Math.cos(a), n = g.n, q = Math.pow(Math.abs(x) ** n + Math.abs(z) ** n, -1 / n); const up = smooth(0.4, 0.95, y); return [x * q * (g.rx + off * h * (1 - 0.6 * up)), (y + off * up) * h, g.cz + z * q * (g.rz + off * h * (1 - 0.6 * up))]; };
+  /** how far down the hair grows at an angle */
+  const low = (deg: number) => { const a = Math.abs(((deg + 540) % 360) - 180); for (let i = 1; i < edge.length; i++) if (a <= edge[i][0]) { const p = edge[i - 1], q = edge[i]; return a <= p[0] ? p[1] : mix(p[1], q[1], (a - p[0]) / Math.max(1e-6, q[0] - p[0])); } return edge[edge.length - 1][1]; };
+  // the cap lies close: the rolls are what gives the hair its body
+const cap = plain.pieces.find((q) => q.id === "hair"), close = st !== "afro";
+  if (cap) out.push(!close || cap.shape.kind !== "loft" || W.way === "ring" ? cap : { ...cap, shape: { ...cap.shape, rings: ((): Ring[] => {
+    // a round dome a finger thick over the skull, thinning out to nothing at its edge
+    const low0 = edge[edge.length - 1][1], ys = [0.985, 0.96, 0.92, 0.86, 0.78, 0.68, 0.57, 0.46, 0.35, 0.24, 0.13, 0.02, -0.1, -0.22, -0.34, -0.46, -0.58].filter((y) => y > low0 + 0.03).concat(low0), pad = 0.055, ring = (y: number): Ring => { const g = at(y * h), up = smooth(0.4, 0.95, y), a = edgeAt(edge, y), thin = smooth(low0 - 0.02, low0 + 0.2, y), o = pad * h * (0.25 + 0.75 * thin); return { bone: "head", y: y * h + o * up, rx: g.rx + o * (1 - 0.35 * up), rz: g.rz + o * (1 - 0.35 * up), cz: g.cz - 0.01 * h, n: g.n, ...(a > 0 ? { arc: [Math.min(a, 176), 360 - Math.min(a, 176)] as [number, number] } : {}) }; };
+    const l = ys.map(ring); return [{ ...l[0], y: h * (1 + pad) + 0.004 * h, rx: 0.004 * h, rz: 0.004 * h, arc: undefined }, ...l]; })() } });
+  for (const q of plain.pieces) if (q.back || q.tie || W.way === "two-plaits" && q !== cap && !q.skin) out.push(q);
+  const wild = st === "spiky" || st === "mop" || volume > 1 ? 1 : 0.35, thick = 0.125 * (0.82 + 0.28 * Math.min(1.6, volume)), lie = 0.0, put = (pts: P3[], r0 = thick, r1 = thick * 0.45) => out.push({ shape: rolled(pts, r0 * h, r1 * h), layer: 1 });
+  const j = (i: number, k: number) => (curl(`${k}s${i}`) - 0.5) * 2;
+  if (st === "afro") {
+    // a cloud of small balls round the skull, open where the face is
+    const rad = 1.12 + 0.2 * Math.min(1.6, volume), cy = 0.32, n = 78; out.length = 0; out.push({ id: "hair", layer: 1, shape: { kind: "solid", solid: "ball", bone: "head", at: [0, (cy + 0.12) * h, -0.3 * s.rz], size: [Math.max(s.rx * 1.04, rad * h * 0.86), rad * h * 0.86, s.rz * 0.98], rot: [0, 0, 0] } });
+    for (let i = 0; i < n; i++) { const v = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, w = Math.sqrt(1 - v * v), y = cy + v * rad, z = Math.cos(a) * w, k = (0.24 + 0.05 * j(i, 1)) * h; if (y < -0.55 || (z > 0.1 && y < Math.max(s.clear + 0.24, 0.62) && Math.abs(Math.sin(a) * w) < 0.86) || (hatted && y > 0.35)) continue; out.push({ layer: 1, shape: { kind: "solid", solid: "ball", bone: "head", at: [Math.sin(a) * w * Math.max(rad * h * 0.95, s.rx * 1.08), y * h, z * Math.max(rad * h * 0.9, s.rz) - 0.08 * h], size: [k, k, k], rot: [0, 0, 0] } }); }
+    return { ...plain, pieces: out };
+  }
+  if (W.way === "buzz") return { ...plain, pieces: out };
+  if (W.way === "curls") { for (let i = 0; i < 40; i++) { const deg = i * 137.5, y = mix(0.97, Math.max(low(deg), -0.5) + 0.06, Math.pow((i + 0.5) / 40, 0.62)), a = on(deg, y, 0.03), r = (0.1 + 0.03 * Math.abs(j(i, 1))) * (0.85 + 0.3 * volume); if (hatted && y > 0.3) continue; const t = i * 2.1; put(Array.from({ length: 6 }, (_, k): P3 => { const q = t + k * 1.25; return [a[0] + Math.cos(q) * r * 0.72 * h, a[1] + Math.sin(q) * r * 0.72 * h, a[2] + (k / 5) * 0.07 * h * Math.sign(a[2] || 1)]; }), 0.062, 0.05); } return { ...plain, pieces: out }; }
+  if (W.way === "ring") { for (let i = 0; i < 13; i++) { const deg = 92 + (i / 12) * 176, top = 0.2 + 0.05 * j(i, 1), end = low(deg) + 0.02 * j(i, 2); put([on(deg, top, lie), on(deg + 5 * j(i, 3), mix(top, end, 0.5), lie + 0.05 * (0.6 + volume)), on(deg + 9 * j(i, 4), end, lie + 0.02)], thick * 0.95, thick * 0.5); } return { ...plain, pieces: out }; }
+  const gathered = ["knot", "plait", "two-plaits", "tail", "topknot"].includes(W.way);
+  if (gathered) {
+    // from the brow and the temples back to where it is tied
+    const knot = W.way === "topknot" ? [180, 0.98] : W.way === "tail" ? [180, 0.42] : [180, L.way > 0.35 ? -0.2 : 0.02], N = 13;
+    for (let i = 0; i < N; i++) { const f = (i / (N - 1)) * 2 - 1, deg = f * 104, d = W.way === "two-plaits" ? Math.sign(f || 1) : 0, end = d ? [d * 122, -0.3] : knot, y1 = low(deg) + 0.1, up = Math.max(y1, mix(0.99, 0.35, Math.abs(f) ** 1.3)); if (hatted && y1 > 0.35) continue; put([on(deg, y1, lie * 0.6), on(mix(deg, Math.sign(f || 1) * (d ? 100 : 150), 0.3), mix(y1, up, 0.75), lie + 0.03), on(mix(deg, Math.sign(f || 1) * (d ? 112 : 170), 0.62), mix(up, end[1], 0.45), lie + 0.035), on(Math.sign(f || 1) * (d ? 120 : 176), end[1], lie + 0.01)], thick * 0.85, thick * 0.7); }
+    return { ...plain, pieces: out };
+  }
+  // loose hair: it falls from the crown (or from a parting) to its own edge, and over it when it is long or a mop
+  const side = L.way > 0.5 ? 1 : -1, part = W.way === "swept" || W.way === "long-side" ? 26 * side : 0, long = st === "long" || st === "locs" || st === "bob", N = long ? 21 : 19, over = W.way === "fringe" || W.way === "bob-fringe" || W.way === "pixie" ? 0.12 : 0.0;
+  for (let i = 0; i < N; i++) {
+    const deg = -180 + (i + 0.5) * (360 / N), a = Math.abs(deg), front = a < 62; if (hatted && front) continue; const g0 = low(deg), down = long && !front ? (st === "bob" ? -0.82 : -(0.9 + 1.7 * Math.max(0.2, length))) : front ? Math.max(g0 - over - 0.05 * Math.abs(j(i, 5)), s.clear - 0.04) : g0 - 0.03, sweep = front && part ? side * 48 : 9 * j(i, 1), root = on(deg * 0.35 + part * 0.6 * (front ? -1 : 0.2), 0.975, 0.05);
+    if (st === "spiky") { const lift = 0.15 + 0.17 * (0.5 + volume) * (0.7 + 0.3 * Math.abs(j(i, 2))), y = front ? Math.max(g0, 0.55) : mix(g0, 0.75, 0.35), p = on(deg, y, 0.02), q = on(deg + 6 * j(i, 3), y + 0.12, lift * 0.75); put([p, on(deg, y + 0.09, lift * 0.45), [q[0], q[1] + lift * 0.75 * h, q[2]]], thick * 1.25, thick * 0.22); continue; }
+    const m1 = on(deg * 0.8 + sweep * 0.3, mix(0.96, g0, 0.3), 0.06 + 0.04 * volume), m2 = on(deg + sweep * 0.7, mix(0.96, g0, 0.68), lie + 0.05 + 0.03 * wild * Math.abs(j(i, 6)));
+    if (long && !front) { const e = on(deg, -0.3, 0.07), z = Math.min(e[2], 0.1 * h); put([root, m1, on(deg, 0.1, 0.07), e, [e[0] * 1.02, mix(-0.3, down, 0.55) * h, z - 0.05 * h], [e[0] * 0.92, (down + 0.08 * j(i, 7)) * h, z - 0.1 * h]], thick, thick * 0.55); continue; }
+    put([root, m1, m2, on(deg + sweep, down + 0.05 * j(i, 4) * wild, lie + 0.02 + 0.05 * wild * Math.max(0, j(i, 8)))], thick, thick * 0.42);
+  }
+  // two rows of spikes stand on the crown as well
+  if (st === "spiky" && !hatted) for (let i = 0; i < 6; i++) { const deg = i * 60 + 20, p = on(deg, 0.9, 0), k = 0.24 + 0.14 * volume; put([p, [p[0] * 1.1, p[1] + 0.12 * h, p[2] * 1.1], [p[0] * 1.35, p[1] + k * h, p[2] * 1.25 - 0.04 * h]], thick * 1.2, thick * 0.2); }
+  return { ...plain, pieces: out };
+}
+/** a beard as one mass with rolls laid down it, from in front of the ears round the chin; the mouth stays free */
+export function clayBeard(kind: Recipe["face"]["beard"]["kind"], length: number, mouthY: number, s: HairSpace): Shape[] {
+  if (kind === "none" || kind === "stubble") return []; const { h, at, curl } = s, out: Shape[] = [], goat = kind === "goatee", hang = ({ goatee: 0.24, short: 0.12, full: 0.26, long: 0.72 } as Record<string, number>)[kind] * (0.6 + 0.9 * length), pad = goat ? 0.05 : 0.09, my = mouthY / h;
+  const on = (deg: number, y: number, off = 0): P3 => { const g = at(clamp(y, -0.97, 0.9) * h), a = (deg * Math.PI) / 180, x = Math.sin(a), z = Math.cos(a), n = g.n, q = Math.pow(Math.abs(x) ** n + Math.abs(z) ** n, -1 / n); return [x * q * (g.rx + off * h), y * h, g.cz + z * q * (g.rz + off * h)]; };
+  const top = (deg: number) => { const a = Math.abs(deg); return goat ? my - 0.15 : a < 24 ? my - 0.15 : mix(my - 0.15, 0.1, Math.min(1, (a - 24) / 52) ** 0.8); }, wide = goat ? 24 : 92, N = goat ? 5 : 27;
+  // the mass under the rolls: from under the lip over the chin and down
+  const w = at(-0.72 * h).rx * (goat ? 0.32 : 0.86), z0 = at(-0.7 * h).cz, z1 = at(-0.7 * h).rz; out.push({ kind: "loft", rings: [[my - 0.2, 0.8, 1], [-0.75, 1, 1.05], [-0.98, 0.94, 0.98], [-1 - hang * 0.45, 0.72, 0.72], [-1 - hang * 0.8, 0.44, 0.46], [-1 - hang, 0.16, 0.2]].map(([y, kx, kz]) => ({ bone: "head", y: y * h, rx: w * kx, rz: z1 * (goat ? 0.3 : 0.52) * kz, cz: z0 + z1 * (goat ? 0.74 : 0.5) })) });
+  for (let i = 0; i < N; i++) { const deg = -wide + (2 * wide * i) / (N - 1), t = top(deg), j = curl(`b${i}`) - 0.5, side = Math.abs(deg) / wide, end = -1 - hang * (1 - 0.75 * side ** 1.5) * (0.94 + 0.12 * (j + 0.5)), c = on(deg * 0.96, -0.86, pad), e: P3 = [c[0] * mix(0.42, 0.72, side) + j * 0.03 * h, end * h, mix(c[2], z0 + z1 * 0.5, 0.5)]; out.push(rolled([on(deg, t, 0.01), on(deg, mix(t, -0.8, 0.5), pad * 0.62), c, e], (goat ? 0.1 : 0.098) * h, 0.06 * h)); }
+  return out;
+}
+/** a moustache: rolls from under the nose out to both sides */
+export function clayMoustache(kind: Recipe["face"]["moustache"]["kind"], width: number, y: number, s: HairSpace, front: (x: number, y: number) => number): Shape[] {
+  if (kind === "none") return []; const { h, rx, curl } = s, W = clamp(width, 0.3, 1.2) * rx * 0.86, r = ({ thin: 0.042, thick: 0.105, handlebar: 0.08, walrus: 0.12 } as Record<string, number>)[kind] * h, end = kind === "handlebar" ? 0.16 : kind === "walrus" ? -0.24 : kind === "thin" ? -0.03 : -0.13, n = kind === "thin" ? 1 : kind === "walrus" ? 4 : 2, out: Shape[] = [];
+  for (const d of [-1, 1]) for (let i = 0; i < n; i++) { const dy = (i / Math.max(1, n)) * r * 1.5, k = 1 - 0.2 * i, p = (x: number, v: number): P3 => [d * x, y + v * h - dy, front(d * x, y + v * h) + r * 0.75]; out.push(rolled([p(0.012 * h, 0.01), p(W * 0.36 * k, 0.015), p(W * 0.72 * k, end * 0.45), p(W * k * (0.95 + 0.1 * curl(`m${i}${d}`)), end)], r, r * 0.35)); }
+  return out;
 }
