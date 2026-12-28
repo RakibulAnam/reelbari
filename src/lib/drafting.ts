@@ -89,7 +89,7 @@ export async function writeDraft(userId: string, input: DraftInput, opts: { tag?
     }
     if (!film) throw notFilmed(input.topic);
     // an idea is written into a story as before (the reading and the story are one draft of the day's allowance)
-    if (film.kind === "idea" && input.as !== "script") return composeDraft({ ...input, as: "idea", targetSeconds: Math.min(input.limit, input.targetSeconds) }, opts);
+    if (film.kind === "idea" && input.as !== "script") return composeDraft({ ...input, as: "idea", targetSeconds: Math.min(input.limit, film.stated && film.stated >= 10 ? film.stated : input.targetSeconds) }, opts);
     if (!film.beats.length) throw new HttpError(422, "We found no spoken lines in this script. Write what is said, or choose \"This is an idea\".");
     const fit = fitFilm(film, input.limit); if (!fit.fits && !(input.cutOk && fit.canCut)) return long(fit.full, fit.canCut, fit.dropped);
     return { kind: "draft", source: "llm", timeline: filmDraft(fit.film, NARRATOR) };

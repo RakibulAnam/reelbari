@@ -22,9 +22,11 @@ export type Film = { v: 1; kind?: "script" | "story" | "idea" | "letter"; title:
 /** a doing nobody tells takes so long to be seen, and a picture without words is never shorter than two seconds */
 export const DOING = 1.8;
 const LEAST = 2, LONGEST = 15;
+/** "He smiles, then pulls a full box from behind the couch" takes longer to be seen than "He smiles" */
+export const doingSeconds = (t: string): number => Math.min(3.2, Math.max(DOING, countWords(t) * 0.22));
 export const saySeconds = (say: string): number => Math.max(LEAST, countWords(say) / wpsOf(say) + 0.26);
 /** The one place that says how long a beat plays: the page, the server and the film agree. */
-export const beatSeconds = (b: FilmBeat): number => (b.say ? saySeconds(b.say) : Math.min(LONGEST, Math.max(LEAST, b.sec ?? DOING * Math.max(1, b.see?.length ?? 1))));
+export const beatSeconds = (b: FilmBeat): number => (b.say ? saySeconds(b.say) : Math.min(LONGEST, Math.max(LEAST, b.sec ?? (b.see?.length ? b.see.reduce((n, t) => n + doingSeconds(t), 0) : DOING))));
 export const filmSeconds = (f: Film): number => f.beats.reduce((n, b) => n + beatSeconds(b), 0);
 
 /** a film has at most so many scenes (schema.ts) */

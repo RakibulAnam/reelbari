@@ -1,4 +1,4 @@
-import { beatSeconds, DOING, saySeconds, type Film, type FilmBeat, type FilmPerson, type LeftOut } from "./film";
+import { beatSeconds, DOING, doingSeconds, saySeconds, type Film, type FilmBeat, type FilmPerson, type LeftOut } from "./film";
 import { cut, numbered, plain, type Piece } from "./cut";
 
 /**
@@ -66,7 +66,7 @@ export function readMarks(ps: Piece[], answer: string): Reading {
       else if (h[1] === "CAST") { const id = p[0].toLowerCase().replace(/[^a-z0-9_-]+/g, "").slice(0, 24); if (id && id !== "narrator" && !r.cast.some((c) => c.id === id)) r.cast.push({ id, name: dash(p[1]), kind: dash(p[2]) || "person", gender: /^f/i.test(p[3] ?? "") ? "female" : "male", age: (AGES.test((p[4] ?? "").toLowerCase()) ? p[4].toLowerCase() : "adult") as FilmPerson["age"], ...(dash(p[5]) ? { look: dash(p[5]).slice(0, 300) } : {}), ...(dash(p[6]) ? { voice: dash(p[6]).slice(0, 160) } : {}) }); }
       continue;
     }
-    const m = l.match(/^<?(\d+)>?(?:\s*(?:-|–|to)\s*<?(\d+)>?)?[\s:]+([SADMTWNHLVX])\b\s*(.*)$/) ?? l.match(/^<?(\d+)>?()\s.+\s([SADMTWNHLVX])(?:\s+([a-z][a-z0-9_-]*))?$/)?.map((x) => x ?? "");
+    const m = l.match(/^<?(\d+)>?(?:\s*(?:-|–|—|\.\.+|to|\s)\s*<?(\d+)>?)?[\s:]+([SADMTWNHLVX])\b\s*(.*)$/) ?? l.match(/^<?(\d+)>?()\s.+\s([SADMTWNHLVX])(?:\s+([a-z][a-z0-9_-]*))?$/)?.map((x) => x ?? "");
     if (!m) { r.problems.push(`line? ${l.slice(0, 60)}`); continue; }
     any = true; const a = +m[1], b = +(m[2] || m[1]); for (let i = Math.max(1, a); i <= Math.min(b, ps.length); i++) { if (r.marks[i]) r.problems.push(`${i} twice`); r.marks[i] = { c: m[3], who: m[3] === "S" ? m[4].trim().toLowerCase().split(/[\s|,(]/)[0] || "narrator" : "" }; }
     if (b > ps.length || a > b || a < 1) r.problems.push(`${a}-${b} is no range`);
@@ -126,7 +126,7 @@ export function headSeconds(text: string): number {
   const one = t.match(/(\d{1,3})\s*(?:s|sec|secs|seconds?|সেকেন্ড)(?=\P{L}|$)/iu); return one && +one[1] <= 120 ? +one[1] : 0;
 }
 const JUMP = /\b(later|after|next (?:day|morning|week)|meanwhile|that (?:night|evening)|por|pore|porer|porodin)\b|পর|পরদিন|এদিকে|কিছুক্ষণ|সকাল|রাতে|রাত|সন্ধ্যা|দুপুর/i;
-const BOOK = /\b(int|ext|verse|chorus|bridge|scenes?|parts?|shots?|panels?|frames?|acts?|clips?|steps?|seconds?|secs?|sec|s|min|minutes?|hook|intro|outro|cta|opening|ending|climax|conclusion|twist|setup|punch ?line|script|version|total|duration|length|time|visuals?|audio|video|no|scn|ep|episode|the|end)\b|দৃশ্য|সিন|পর্ব|শট|সেকেন্ড|মিনিট|হুক|শুরু|শেষ|সমাপ্তি|স্ক্রিপ্ট|সময়|সময়|নম্বর|নং/gi;
+const BOOK = /\b(int|ext|verse|chorus|bridge|scenes?|parts?|shots?|panels?|frames?|acts?|clips?|steps?|seconds?|secs?|sec|s|min|minutes?|hook|intro|outro|cta|opening|ending|climax|conclusion|plot|suspense|betrayal|reveal|resolution|conflict|twist|setup|punch ?line|script|version|total|duration|length|time|visuals?|audio|video|no|scn|ep|episode|the|end)\b|দৃশ্য|সিন|পর্ব|শট|সেকেন্ড|মিনিট|হুক|শুরু|শেষ|সমাপ্তি|স্ক্রিপ্ট|সময়|সময়|নম্বর|নং/gi;
 /** What a heading tells the film: where it is or how much later; "" when it only counts scenes or seconds. */
 export function headPlace(text: string): string {
   const t = shown(text).replace(/^#+\s*/, ""); if (JUMP.test(t) && t.length < 60) return t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, "");
@@ -141,16 +141,37 @@ function speeches(t: string): string[] {
   for (const s of t.match(/[^।.!?]+[।.!?]*["”’']*\s*/g) ?? [t]) { const w = s.length > SPEECH ? s.match(new RegExp(`[\\s\\S]{1,${SPEECH}}(?:\\s|$)`, "g")) ?? [s] : [s]; for (const x of w) if (out.length && out[out.length - 1].length + x.length <= SPEECH) out[out.length - 1] += x; else out.push(x); }
   return out.map((x) => x.trim()).filter(Boolean);
 }
-type Draft = FilmBeat & { p: number[]; part: number; row: number; para: number };
+type Draft = FilmBeat & { p: number[]; part: number; row: number; para: number; /** the piece each of `see` begins with */ at?: number[] };
+/** no single picture without words holds more doings than this; a longer list of them is several beats */
+const DOINGS = 4;
 /** The sorted pieces as a film, in the user's own words. Every piece is in a beat, among the wishes, the title, or in `left`. */
 export function toFilm(ps: Piece[], r: Reading, fallback: "bn" | "en" = "bn"): Film {
   const beats: Draft[] = [], left: LeftOut[] = [], wishes: string[] = [], given: number[] = [0], cast = r.cast.slice(); let part = 0, place = "", placeP: number[] = [], how: { t: string; p: number; para: number } | null = null, sound: { t: string; p: number; part: number } | null = null, prev: Piece | null = null, was = "", titled = "", headed = false;
   const last = () => beats[beats.length - 1] as Draft | undefined, out = (p: Piece, why: LeftOut["why"]) => left.push({ p: p.n, text: p.text, why });
   const add = (p: Piece, b: FilmBeat): Draft => {
-    const d: Draft = { ...b, p: [...placeP, p.n], part, row: p.row, para: p.para, ...(place ? { place } : {}) }; place = ""; placeP = [];
+    const d: Draft = { ...b, p: [...placeP, p.n], part, row: p.row, para: p.para, ...(b.see ? { at: b.see.map(() => p.n) } : {}), ...(place ? { place } : {}) }; place = ""; placeP = [];
     if (sound) { d.sound = sound.t; d.p.unshift(sound.p); sound = null; } beats.push(d); return d;
   };
   const marks = ps.map((p) => { const k = r.marks[p.n]; return !k ? { c: "?", who: "" } : /* a story's telling is told */ r.kind === "story" && k.c === "A" && !ASIDE.test(p.text) ? { c: "S", who: "narrator" } : k; });
+  // ("Video name: Ma vs Mobile": the name is what stands after the colon)
+  ps.forEach((p, i) => { const n = marks[i + 1]; if (marks[i].c === "N" && /[:：ঃ][*_\s]*$/.test(p.text) && n && ps[i + 1].row === p.row && /^[LN]$/.test(n.c)) { marks[i] = { c: "L", who: "" }; marks[i + 1] = { c: "N", who: "" }; } });
+  if (r.kind === "script") ps.forEach((p, i) => {
+    const m = marks[i], next = ps[i + 1]?.row === p.row, first = ps[i - 1]?.row !== p.row, t = p.text.trim();
+    // a name or a field in front of a line is not a part of it ("**Boatman:**", "Camera:")
+    if (next && first && /[:：ঃ][*_\s]*$/.test(t) && nameOf(t).split(/\s+/).length <= 4 && ((m.c === "S" && (/^\*\*.*\*\*$/.test(t) || cast.some((c) => nameOf(c.name) === nameOf(t)))) || (m.c === "A" && nameOf(t).split(/\s+/).length <= 2))) marks[i] = { c: "L", who: "" };
+    // a whole sentence behind a speaker's name, or a sound between two of his words, is said and no note on how, unless it stands in brackets
+    if (m.c === "D" && !/[()[\]]/.test(t) && !/^\*[^*\s].*\*$/.test(t)) {
+      const label = ps.findIndex((q, j) => j < i && q.row === p.row && marks[j].c === "L"), who = label >= 0 ? cast.find((c) => nameOf(c.name) === nameOf(ps[label].text))?.id : undefined;
+      if (who && ((ENDS.test(t) && nameOf(t).split(/\s+/).length >= 4) || (ENDS.test(t) && marks[i - 1]?.c === "S" && next && marks[i + 1]?.c === "S"))) marks[i] = { c: "S", who };
+    }
+  });
+  // sentences side by side, with no name or new quotation mark between them, are one speaker's: where the answer gives them to two, it is the one who does not speak in the next row
+  for (let i = 0; i < ps.length; i++) {
+    if (marks[i].c !== "S" || (i && ps[i - 1].row === ps[i].row && marks[i - 1].c === "S") || /["”]\W*$/.test(ps[i].text)) continue;
+    let j = i + 1; while (j < ps.length && ps[j].row === ps[i].row && marks[j].c === "S" && !/^["“]/.test(ps[j].text)) { j++; if (/["”]\W*$/.test(ps[j - 1].text)) break; }
+    const who = [...new Set(marks.slice(i, j).map((m) => m.who))]; if (who.length !== 2 || who.includes("narrator")) continue;
+    const after = marks.slice(j).find((m) => m.c === "S")?.who, one = who.find((w) => w !== after) ?? who[0]; for (let n = i; n < j; n++) marks[n] = { c: "S", who: one };
+  }
   if (r.kind === "script") takeTurns(ps, marks);
   // a label that is somebody's name says who speaks next, also when he is only heard (V.O.)
   if (r.kind === "script") for (let i = 1; i < ps.length; i++) { if (marks[i].c !== "S") continue; let j = i - 1; while (j >= 0 && ps[j].para === ps[i].para && (marks[j].c === "L" || marks[j].c === "D")) { const n = marks[j].c === "L" && nameOf(ps[j].text), c = n && cast.find((x) => nameOf(x.name) === n); if (c) { marks[i] = { c: "S", who: c.id }; break; } j--; } }
@@ -159,7 +180,7 @@ export function toFilm(ps: Piece[], r: Reading, fallback: "bn" | "en" = "bn"): F
     // two sentences side by side on one row, with no name or quotation mark between them, are one speaker's
     if (k.c === "S" && was === "S" && prev?.row === p.row && b?.say && b.who && k.who !== "narrator" && !QUOTED.test(p.text)) k = { c: "S", who: b.who };
     if (k.c === "S" && k.who !== "narrator" && !cast.some((c) => c.id === k.who)) cast.push({ id: k.who, name: k.who, gender: "male" });
-    if (k.c === "H") { if (was !== "H") { part++; given[part] = 0; } headed = true; const s = headSeconds(p.text), w = headPlace(p.text); given[part] = s || given[part]; if (w) { place = place ? `${place}, ${w}` : w; placeP.push(p.n); } else out(p, s ? "time" : "label"); }
+    if (k.c === "H") { if (sound && b && b.part === part && sound.part === part) { b.sound = b.sound ? `${b.sound}, ${sound.t}` : sound.t; b.p.push(sound.p); sound = null; } if (was !== "H") { part++; given[part] = 0; } headed = true; const s = headSeconds(p.text), w = headPlace(p.text); given[part] = s || given[part]; if (w) { place = place ? `${place}, ${w}` : w; placeP.push(p.n); } else out(p, s ? "time" : "label"); }
     else if (k.c === "S") {
       const t = clean(p.text), who = k.who === "narrator" ? undefined : k.who; if (!/[\p{L}\p{N}]/u.test(t)) { out(p, "label"); prev = p; was = k.c; continue; }
       if (was === "S" && b?.say && b.who === who && b.para === p.para && !how && (prev!.row === p.row || (!ENDS.test(prev!.text.trim()) && !/^\W*\d{1,2}[.)]\s/.test(p.text)))) { const more = p.text.replace(/^[^\p{L}\p{N}(.…]+/u, "").replace(/^\d{1,2}[.)]\s+/, ""); b.say = clean(/-$/.test(b.say) && prev!.row !== p.row ? b.say.replace(/-$/, "") + more : `${b.say} ${more}`); b.p.push(p.n); b.row = p.row; }
@@ -168,10 +189,11 @@ export function toFilm(ps: Piece[], r: Reading, fallback: "bn" | "en" = "bn"): F
       const t = shown(p.text).replace(/^[([]+|[)\]]+$/g, "").trim(), nx = marks[i + 1];
       if (nx?.c === "S" && ps[i + 1].para === p.para && !how) how = { t, p: p.n, para: p.para }; else if (nx?.c === "L" && marks[i + 2]?.c === "S" && ps[i + 2].para === p.para && !how) how = { t, p: p.n, para: p.para };
       else if (b?.say && b.part === part) { b.how = b.how ? `${b.how}, ${t}` : t; b.p.push(p.n); } else if (t) add(p, { see: [shown(p.text)] }); else out(p, "label");
+    } else if (k.c === "A" && marks[i + 1]?.c === "T" && /[:：ঃ]\W*$/.test(p.text)) { out(p, "label"); k = { c: "L", who: "" }; // ("At the end it says on the screen:")
     } else if (k.c === "A") {
       const t = shown(p.text);
-      if (b && b.row === p.row && b.say && b.part === part && prev?.row === p.row) { (b.see ??= []).push(t); b.p.push(p.n); } // (another cell of the same row: seen while it is said)
-      else if (b && !b.say && b.part === part && !place && (was === "A" || was === "M" || was === "L")) { const run = was === "A" && prev!.para === p.para && b.see?.length && (prev!.row === p.row ? !ENDS.test(b.see[b.see.length - 1]) || (/\)$/.test(b.see[b.see.length - 1]) && /^\p{Ll}/u.test(t)) : /[\p{L}\p{M},]$/u.test(b.see[b.see.length - 1]) && /^[\p{Ll}\u0980-\u09ff]/u.test(t)); if (run) b.see![b.see!.length - 1] += ` ${t}`; else (b.see ??= []).push(t); b.p.push(p.n); if (sound) { b.sound ??= sound.t; b.p.push(sound.p); sound = null; } b.row = p.row; }
+      if (b && b.row === p.row && b.say && b.part === part && prev?.row === p.row) { (b.see ??= []).push(t); (b.at ??= []).push(p.n); b.p.push(p.n); } // (another cell of the same row: seen while it is said)
+      else if (b && !b.say && b.part === part && !place && (was === "A" || was === "M" || was === "L")) { const run = was === "A" && prev!.para === p.para && b.see?.length && (prev!.row === p.row ? !ENDS.test(b.see[b.see.length - 1]) || (/\)$/.test(b.see[b.see.length - 1]) && /^\p{Ll}/u.test(t)) : /[\p{L}\p{M},]$/u.test(b.see[b.see.length - 1]) && /^[\p{Ll}\u0980-\u09ff]/u.test(t)); if (run) b.see![b.see!.length - 1] += ` ${t}`; else { (b.see ??= []).push(t); (b.at ??= []).push(p.n); } b.p.push(p.n); if (sound) { b.sound ??= sound.t; b.p.push(sound.p); sound = null; } b.row = p.row; }
       else add(p, { see: [t] });
     } else if (k.c === "M") { const t = shown(p.text); if (sound) { sound.t += `, ${t}`; if (b) b.p.push(p.n); else placeP.push(p.n); } else sound = { t, p: p.n, part }; }
     else if (k.c === "T") {
@@ -184,17 +206,28 @@ export function toFilm(ps: Piece[], r: Reading, fallback: "bn" | "en" = "bn"): F
   const end = last(); if (sound && end) { end.sound = end.sound ? `${end.sound}, ${(sound as { t: string }).t}` : (sound as { t: string }).t; end.p.push((sound as { p: number }).p); }
   if (placeP.length) for (const n of placeP) out(ps[n - 1], "label");
   if (sound && !end) out(ps[(sound as { p: number }).p - 1], "unsure"); if (how) out(ps[(how as { p: number }).p - 1], "label");
-  // with a voice-over, what is written beside it is what one sees meanwhile, not a silence of its own
-  const same = (a: Draft, b: Draft | undefined) => !!b?.say && !b.who && a.part === b.part && (headed || Math.abs(a.para - b.para) <= 1);
-  if (r.kind !== "story") for (let i = 0; i < beats.length; i++) { const a = beats[i]; if (a.say || !a.see?.length) continue; const to = same(a, beats[i + 1]) ? beats[i + 1] : same(a, beats[i - 1]) ? beats[i - 1] : null; if (!to) continue; const first = to === beats[i + 1]; to.see = first ? [...a.see, ...(to.see ?? [])] : [...(to.see ?? []), ...a.see]; to.p = first ? [...a.p, ...to.p] : [...to.p, ...a.p]; to.place = a.place ?? to.place; to.sound ??= a.sound; to.screen ??= a.screen; beats.splice(i--, 1); }
+  // with a voice-over, what is written beside it is what one sees meanwhile, not a silence of its own; but a whole list of pictures
+  // beside one short text is a film with a voice at one place of it: only the picture next to the words is seen under them
+  const listed = new Set<Draft>(), same = (a: Draft, b: Draft | undefined) => !!b?.say && !b.who && a.part === b.part && (headed || Math.abs(a.para - b.para) <= 1);
+  const rowOf = (n: number) => ps[n - 1].row, piecesOf = (b: Draft, from: number, to: number) => b.p.filter((n) => n >= from && n < to);
+  /** the beat cut in two before its k-th doing */
+  const cutAt = (b: Draft, k: number): [Draft, Draft] => { const n = b.at![k]; const { screen, ...rest } = b; return [{ ...rest, see: b.see!.slice(0, k), at: b.at!.slice(0, k), p: piecesOf(b, 0, n), row: rowOf(b.at![k - 1]) }, { ...rest, place: undefined, sound: undefined, see: b.see!.slice(k), at: b.at!.slice(k), p: piecesOf(b, n, 1e9), ...(screen ? { screen } : {}) }]; };
+  const wide = (a: Draft, to: Draft) => [...a.see!, ...(to.see ?? [])].reduce((n, t) => n + doingSeconds(t), 0) > saySeconds(to.say!) * 1.25 + 1 && a.see!.length > 2;
+  if (r.kind !== "story") for (let i = 0; i < beats.length; i++) {
+    let a = beats[i]; if (a.say || !a.see?.length) continue; const next = same(a, beats[i + 1]), to = next ? beats[i + 1] : same(a, beats[i - 1]) ? beats[i - 1] : null; if (!to) continue;
+    if (!next && listed.has(to)) continue;
+    if (next && wide(a, to)) { let k = a.see.length - 1; while (k > 0 && rowOf(a.at![k - 1]) === rowOf(a.at![k])) k--; listed.add(to); if (!k) continue; const [x, y] = cutAt(a, k); beats.splice(i, 1, x, y); a = y; i++; }
+    to.see = next ? [...a.see!, ...(to.see ?? [])] : [...(to.see ?? []), ...a.see!]; to.p = next ? [...a.p, ...to.p] : [...to.p, ...a.p]; to.place = a.place ?? to.place; to.sound ??= a.sound; to.screen ??= a.screen; beats.splice(i--, 1);
+  }
+  for (let i = 0; i < beats.length; i++) { const b = beats[i], n = b.see?.length ?? 0; if (b.say || n <= DOINGS || b.at?.length !== n) continue; let k = DOINGS; while (k > 1 && rowOf(b.at[k - 1]) === rowOf(b.at[k])) k--; if (rowOf(b.at[k - 1]) === rowOf(b.at[k])) k = DOINGS; if (n - k === 1 && k > 2) k--; beats.splice(i, 1, ...cutAt(b, k)); }
   // silence takes the time the text gives it: what speech leaves of its part, or of the whole
   const spoken = (l: Draft[]) => l.reduce((n, b) => n + (b.say ? saySeconds(b.say) : 0), 0), doings = (l: Draft[]) => l.reduce((n, b) => n + (b.say ? 0 : Math.max(1, b.see?.length ?? 1)), 0), share = (l: Draft[], sec: number, least: number, most: number) => { const n = doings(l); if (!n) return; const each = Math.min(most, Math.max(least, (sec - spoken(l)) / n)); for (const b of l) if (!b.say) b.sec = Math.round(Math.max(2, each * Math.max(1, b.see?.length ?? 1)) * 10) / 10; };
-  if (given.some((x) => x > 0)) given.forEach((g, k) => { if (g) share(beats.filter((b) => b.part === k), g, 1, 5); }); else if (r.stated) share(beats, r.stated, DOING, 3.5);
+  if (given.some((x) => x > 0)) given.forEach((g, k) => { if (g) share(beats.filter((b) => b.part === k), g, 1, 5); }); else if (r.stated) share(beats, r.stated, DOING, 4);
   const all = beats.map((b) => b.say ?? "").join(" "), bangla = (all.match(/[\u0980-\u09ff]/g) ?? []).length, roman = (all.match(/[a-z]/gi) ?? []).length, lang = bangla + roman === 0 ? fallback : bangla >= roman * 0.5 ? "bn" : r.lang === "english" ? "en" : r.lang ? "bn" : "en";
   const acts = new Set(beats.map((b) => b.who).filter(Boolean)), title = titled.replace(/^[^\p{L}\p{N}]+|[\s:：-]+$/gu, "") || r.title || clean(ps[0]?.text ?? "").split(/\s+/).slice(0, 6).join(" ");
   return {
     v: 1, kind: r.kind === "refuse" ? "letter" : r.kind, title: title.slice(0, 80), lang, ...(r.stated ? { stated: r.stated } : {}), cast: cast.sort((a, b) => Number(acts.has(b.id)) - Number(acts.has(a.id))), narrator: r.narrator, ...(r.mood ? { mood: r.mood } : {}), ...(wishes.length ? { wishes } : {}), left,
-    beats: beats.flatMap(({ part: _a, row: _b, para: _c, ...b }) => { void _a; void _b; void _c; const l = b.say ? speeches(b.say) : []; return l.length < 2 ? [b] : l.map((say, i) => (i ? { p: b.p, who: b.who, say, how: b.how } : { ...b, say })); }),
+    beats: beats.flatMap(({ part: _a, row: _b, para: _c, at: _d, ...b }) => { void _a; void _b; void _c; void _d; const l = b.say ? speeches(b.say) : []; return l.length < 2 ? [b] : l.map((say, i) => (i ? { p: b.p, who: b.who, say, how: b.how } : { ...b, say })); }),
   };
 }
 
