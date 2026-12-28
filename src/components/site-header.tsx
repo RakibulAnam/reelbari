@@ -1,3 +1,4 @@
+import { STYLE_CHOICE } from "@/remotion/looks/ready";
 import Link from "next/link";
 import { LangSwitch } from "@/components/lang";
 import { env } from "@/lib/env";
@@ -22,7 +23,7 @@ export async function SiteHeader() {
             <span className="max-[389px]:hidden">{t("রিলবাড়ি", env.appName())}</span>
           </Link>
           <nav className="hidden items-center gap-6 md:flex">
-            <Link href="/#rows" className={navLink}>{t("আর্ট স্টাইল", "Art styles")}</Link>
+            {STYLE_CHOICE ? <Link href="/#rows" className={navLink}>{t("আর্ট স্টাইল", "Art styles")}</Link> : null}
             <Link href="/#how" className={navLink}>{t("কীভাবে হয়", "How it works")}</Link>
             <Link href="/pricing" className={navLink}>{t("দাম", "Pricing")}</Link>
           </nav>

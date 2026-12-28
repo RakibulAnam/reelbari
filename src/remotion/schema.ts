@@ -844,13 +844,15 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   script: nullish(ScriptDocSchema.nullable().optional()),
   /** the user's own direction for the whole video, word for word (a storyboard's "Animation tips", "Notes") */
   direction: nullish(shortText(600).optional()),
+  /** made from a pasted text by the reader (src/lib/script): what of the text is not in the film, and why */
+  left: nullish(list(z.object({ text: shortText(400), why: shortText(20) }), 60).optional()),
   /** the studio's production brief the reel was staged from (src/lib/studio/brief.ts): places, pieces, who is seen, the look */
   brief: z.any().optional(),
   /** the reel's planned and rendered sound (src/lib/sound: beds, music, contact sounds), made with the voices; read by SoundLayer */
   soundMix: z.any().optional(),
   /** the plan of a reel in the toon style, written by its own director (src/lib/toon) and drawn by its own pen (toon/engine.ts), instead of a staging */
   toon: z.any().optional(),
-  scenes: list(SceneSchema, 20).refine((a) => a.length >= 1, "At least one scene"),
+  /* (a film of 70 seconds with short lines and silent doings between them) */ scenes: list(SceneSchema, 40).refine((a) => a.length >= 1, "At least one scene"),
 }));
 export type SceneTimeline = z.infer<typeof SceneTimelineSchema>;
 

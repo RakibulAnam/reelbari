@@ -1,6 +1,6 @@
 /** The toon style: its script lines, its shots on the film, its director with good and bad answers, its sounds. No browser, no AI. npx tsx scripts/check-toon.ts */
 import { planReelSound } from "../src/lib/sound/plan";
-import { directToon, linesOf } from "../src/lib/toon/direct";
+import { byIds, directToon, keepSeated, seeWhoActs, linesOf, picturesOfSilence } from "../src/lib/toon/direct";
 import { readAnswer } from "../src/lib/toon/read";
 import { computeTimelineMeta } from "../src/remotion/meta";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
@@ -34,14 +34,45 @@ async function main() {
   };
   for (const [name, a] of Object.entries(answers)) { const r = await directToon(bare, async () => a()); ok(r.ok === !/junk|empty|fails/.test(name), `${name}: ok is ${r.ok}`); ok(r.plan.shots.length === lines.length, `${name}: a shot for every line`); film(SceneTimelineSchema.parse({ ...bare, toon: r.plan }), `director: ${name}`); }
   film(SceneTimelineSchema.parse({ ...bare, toon: (await directToon(bare, null)).plan }), "no AI");
+  // a film of many pictures: every one is there, and the director has room for all of them
+  { const many = SceneTimelineSchema.parse({ ...bare, scenes: Array.from({ length: 11 }, (_, i) => ({ ...s.scenes[0], id: `q${i}`, voiceover: "", speaker: "", shot: "He runs to the tree. He looks up. He falls down.", durationSec: 6 })) }), l = linesOf(many); let room = 0;
+    const r = await directToon(many, async (_r, q) => { room ||= q.maxTokens; return JSON.stringify({ cast: plan.cast, places: plan.places, shots: l.map((_, i) => ({ ...plan.shots[0], n: i + 1 })) }); });
+    ok(l.length === 33 && r.plan.shots.length === 33 && room >= 33 * 1000, `33 pictures: ${l.length} lines, ${r.plan.shots.length} shots, room ${room}`); film(SceneTimelineSchema.parse({ ...many, toon: r.plan }), "33 pictures"); }
+  { const x = JSON.stringify(byIds({ cast: [{ id: "rafi" }], shots: [{ cam: { on: ["Rafi"] }, who: [{ id: "rafi", do: [{ to: "rafi" }] }], pop: "Rafi" }] }, { characters: [{ id: "boy", name: "Rafi" }] } as never)); ok(x === '{"cast":[{"id":"boy"}],"shots":[{"cam":{"on":["boy"]},"who":[{"id":"boy","do":[{"to":"boy"}]}],"pop":"Rafi"}]}', `names are made ids: ${x}`); }
+  // who sat down stays seated until a line lets him rise
+  { const sh = (...acts: object[]) => ({ scene: "a", from: 0, to: 1, of: 1, place: "p", who: [{ id: "man", x: 0, do: acts }], things: [{ id: "seat", what: "chair" }] }), li = (text: string) => ({ scene: "a", from: 0, to: 1, of: 1, text });
+    const k = keepSeated([sh({ pose: "chair", on: "seat" }, { pose: "stand", on: "none", at: 0.6 }), sh({ pose: "stand" }), sh({ pose: "chair", on: "seat" }, { pose: "stand", on: "none", at: 0.4 }), sh({ pose: "stand" })] as never, [li("He falls onto a chair."), li("ভাই, তুই মানুষ না মুরগি?!"), li("He slowly stands up."), li("ওস্তাদ!")]).map((s) => (s.who as { do: { pose: string }[] }[])[0].do.map((b) => b.pose).join());
+    ok(k.join("|") === "chair,chair|chair|chair,stand|stand", `seated until he rises: ${k.join("|")}`); }
+  // what is done without a word is seen, also when the director filmed only the other one's face
+  { const sh = (on: string[]) => ({ scene: "a", from: 0, to: 1, of: 1, place: "p", cam: { size: "medium", on }, who: [{ id: "m", do: [{}] }, { id: "c", do: [{}] }], things: [] }), li = (text: string, silent?: number) => ({ scene: "a", from: 0, to: 1, of: 1, text, ...(silent ? { silent } : {}) }), who = { characters: [{ id: "m", name: "Man" }], things: [{ id: "c", what: "chicken (Chicken), male" }] };
+    const got = seeWhoActs([sh(["m"]), sh(["m"]), sh(["c"])] as never, [li("The chicken walks away proudly.", 2), li("The chicken walks away.")  , li("The man looks at the chicken.", 2)] as never, who as never).map((x) => (x.cam as { on: string[] }).on.join("+")).join("|"); ok(got === "m+c|m|c+m", `who acts is in view: ${got}`); }
+  // scenes in which nobody speaks stay in the film: every doing has its picture, a long one several, and the words for the screen are drawn
+  { const mute = (id: string, shot: string, durationSec: number, more = {}) => ({ ...s.scenes[0], id, voiceover: "", speaker: "", shot, durationSec, ...more });
+    const t = SceneTimelineSchema.parse({ ...bare, scenes: [mute("m1", "Music starts. He dances wildly. He spins and falls.", 10), s.scenes[0], mute("m2", "She walks away.", 3, { onscreen: "The end 🐔" })] }), l = linesOf(t);
+    ok(l.filter((x) => x.scene === "m1").length === 4 && l.filter((x) => x.scene === "m1").every((x) => x.silent === 2.5) && l.at(-1)!.card === "The end 🐔" && l.at(-1)!.silent === 3, `silent lines: ${JSON.stringify(l)}`);
+    ok(picturesOfSilence("One. Two. Three. Four.", 2).length === 1 && picturesOfSilence("", 9).length === 3 && picturesOfSilence("He runs and runs.", 2).length === 1, "pictures of a silence");
+    let asked = ""; const r = await directToon(t, async (_r, q) => { asked ||= String(q.messages.at(-1)!.content); return JSON.stringify({ cast: plan.cast, places: plan.places, shots: l.map((_, i) => ({ ...plan.shots[0], n: i + 1, who: [{ id: plan.cast[0].id, x: 0, do: [{ pose: "dance" }, { at: 1.25, pose: "stand", feel: "shock" }] }] })) }); });
+    ok(/HAPPENS \(2\.5 s, nobody speaks\): Music starts\. He dances wildly/.test(asked) && /written on the screen[^\n]*The end/.test(asked), "the director is told what happens in silence");
+    ok((r.plan.shots[0].who as { do: { at?: number }[] }[])[0].do[1].at === 0.5, "seconds are made parts of the shot"); const u = SceneTimelineSchema.parse({ ...t, toon: r.plan }); film(u, "silent scenes"); film(voiced(u), "silent scenes voiced");
+    const at = timedShots(u, r.plan); ok(at.filter((x) => x.shot.scene === "m1").every((x) => x.frames === 75) && at.at(-1)!.shot.card === "The end 🐔", "the pictures of a silent scene share its time"); }
   const { mix, refs } = planReelSound(voiced(s)); ok(mix.enabled && mix.beds.length > 0 && mix.music && mix.hits.length > 0 && mix.beds.at(-1)!.to === mix.totalFrames, `sound: ${JSON.stringify(mix.flags)}`); ok(refs.length < 30, `${refs.length} sounds`);
   // what a story tells is seen, however the director wrote it down: read back from the pen itself
   { const shot = (o: object) => ({ place: "p", text: "one two three four", dur: 3, say: 2.6, cam: { on: ["man", "tiger"], size: "full" }, things: [], ...o }), told = (...shots: object[]) => { const pen = makePen(), f = pen.setup({ cast: [{ id: "man" }, { id: "tiger", kind: "tiger" }, { id: "monkey", kind: "monkey" }], places: { p: { backdrop: "city", ground: "road", pieces: [{ what: "tree", x: -1.2 }, { what: "palm", x: 1.4 }] } }, shots: shots.map(shot) }); return shots.map((_, i) => `${pen.tell(i)} !! ${f[i].join("; ")}`); };
     const has = (s: string, re: RegExp, what: string) => ok(re.test(s), `${what}: ${s}`);
     has(told({ who: [{ id: "man", x: -0.4, do: [{ pose: "run" }, { at: 0.4, pose: "climb", on: "tree" }] }] })[0], /climbs up the tree/, "climbs a tree");
     has(told({ who: [{ id: "man", x: -0.4, on: "tree", do: [{ feel: "scared" }] }] })[0], /climbs up the tree/, "who was not up there is seen getting there");
+    { const up = told({ who: [{ id: "man", x: -1.2, on: "tree", do: [{ pose: "climb" }] }] }, { who: [{ id: "man", x: -1.2, on: "tree", do: [{ pose: "climb" }] }] }, { who: [{ id: "man", x: -1.2, on: "tree", do: [{ pose: "climb" }, { at: 0.5, pose: "walk", x: -0.3, on: "none" }] }] });
+      has(up[1], /man: is up on the tree/, "up already, he does not climb again"); has(up[2], /man: is up on the tree.*comes down/, "he is seen coming down"); }
     has(told({ who: [{ id: "man", do: [{ pose: "climb" }] }], place: "nowhere" })[0], /climbs up the tree/, "a tree is put where there is none");
     has(told({ who: [{ id: "man", do: [{ pose: "stand" }, { at: 0.5, hidden: 1 }] }] })[0], /runs out of the picture/, "nobody vanishes");
+    { const d = told({ who: [{ id: "man", do: [{ pose: "dance" }] }, { id: "tiger", x: 0.7, do: [{ pose: "spin" }] }] })[0]; has(d, /man: dance.*tiger: spin/, "a dance is told"); }
+    has(told({ who: [{ id: "man", x: -0.5, do: [{ pose: "stand" }, { at: 0.4, pose: "fall", on: "chair" }] }], things: [{ what: "chair", x: 0.5 }] })[0], /fall[^;]*; then chair/, "who falls onto a chair sits on it");
+    has(told({ who: [{ id: "man", x: 0.5, on: "chair", do: [{ pose: "chair" }, { at: 0.5, pose: "stand" }] }], things: [{ what: "chair", x: 0.5 }] })[0], /chair on the chair.*; then stand to another place(?! on)/, "who gets up stands on the ground");
+    { // an animal next to somebody on a chair stands clear of him, whichever way he came there
+      for (const who of [[{ id: "man", x: 0.3, on: "chair", do: [{ pose: "chair" }] }, { id: "tiger", x: 0.6, do: [{ pose: "dance" }, { at: 0.5, x: 0.4, pose: "walk" }] }], [{ id: "man", x: -0.4, do: [{ pose: "walk" }, { at: 0.4, x: 0.3, pose: "chair", on: "chair" }] }, { id: "tiger", x: 0.1, do: [{ pose: "stand" }] }]]) {
+        const shots = [shot({ who, things: [{ what: "chair", x: 0.3 }] })], pen = makePen(); pen.setup({ cast: [{ id: "man" }, { id: "tiger", kind: "hen", height: 0.85 }], places: { p: { backdrop: "village", pieces: [] } }, shots } as never); pen.tell(0);
+        const at = (pen as unknown as { where(i: number, id: string, t: number): number }).where; for (const t of [0.3, 1.4, 2.8]) { const d = Math.abs(at(0, "man", t) - at(0, "tiger", t)); ok(t < 1.6 && who[0].id === "man" && !("on" in who[0]) || d > 0.95, `the animal stands in the seated man: ${d.toFixed(2)} at ${t}`); } } }
+    { const d = told({ who: [{ id: "man", x: 0.5, on: "chair", do: [{ pose: "chair" }, { at: 0.5, pose: "stand", on: "none" }] }], things: [{ what: "chair", x: 0.5 }] })[0]; ok(!/stand[^;|]* on the chair/.test(d), `"on":"none" is off the chair: ${d}`); }
     const bone = told({ who: [{ id: "tiger", mouth: "fishbone", do: [{ pose: "sit", feel: "pain" }] }], things: [{ what: "fishbone", x: 0 }] }, { who: [{ id: "man", x: -0.5, do: [{ arms: "pull", to: "fishbone" }] }, { id: "tiger", x: 0.5, do: [{ pose: "sit" }] }], things: [{ what: "fishbone", x: 0.5 }] });
     has(bone[0], /mouth wide open with fishbone/, "a bone beside the beats is in the mouth"); has(bone[1], /man:.*pull.*has fishbone in the hand.*tiger: .*mouth wide open with fishbone/, "it is pulled out into the hand");
     has(told({ who: [{ id: "monkey", on: "palm", do: [{ pose: "sit", hold: "mango" }, { at: 0.4, arms: "throw", to: "man" }] }, { id: "man", x: -0.3, do: [{}] }] })[0], /the mango flies/, "a throw");

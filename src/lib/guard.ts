@@ -37,12 +37,12 @@ export function checkIdea(raw: string): IdeaCheck {
   const letters = [...text].filter((c) => /\p{L}|\p{M}/u.test(c)).length;
   const visible = [...text].filter((c) => !/\s/.test(c)).length;
   if (letters < 6 || all.length < 2) return { ok: false, reason: "Tell us a little more: a few words about the story or the topic." };
-  if (letters / Math.max(1, visible) < 0.55) return { ok: false, reason: "This looks like symbols or numbers. Describe your video in words." };
+  if (letters / Math.max(1, visible) < (letters >= 60 ? 0.35 : 0.55) /* (a pasted table or chat is full of signs and times) */) return { ok: false, reason: "This looks like symbols or numbers. Describe your video in words." };
   const realWords = all.filter((w) => /\p{L}/u.test(w));
   const noise = realWords.filter(nonsenseWord).length;
   if (realWords.length && noise / realWords.length > 0.4) return { ok: false, reason: "We could not read this as words. Describe your video in Bangla or English." };
   const distinct = new Set(realWords.map((w) => w.toLowerCase())).size;
-  if (realWords.length >= 5 && distinct / realWords.length < 0.3) return { ok: false, reason: "The same words repeat. Describe what should happen in the video." };
+  if (realWords.length >= 5 && realWords.length < 60 && distinct / realWords.length < 0.3) return { ok: false, reason: "The same words repeat. Describe what should happen in the video." };
   return { ok: true };
 }
 

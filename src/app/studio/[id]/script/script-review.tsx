@@ -51,9 +51,11 @@ export function ScriptReview({
   const styleName = nameOf(timeline.template, lang);
   const pasted = timeline.production?.input ? timeline.production.input === "script" : readPasted(topic).kind === "script";
   // a pasted script longer than the reel: say exactly which of their lines were left out
-  const fitNote = useMemo(() => (timeline.writer === "ai" ? leftOut(topic, timeline) : null), [topic, timeline]);
+  const fitNote = useMemo(() => (timeline.writer === "ai" && timeline.template !== "toon" ? leftOut(topic, timeline) : null), [topic, timeline]);
   // said only when it is true of what is on the page: after a rewrite the words may be the writer's
-  const exact = useMemo(() => timeline.production?.input === "script" && saysExactly(timeline.scenes, scriptFit(readInput(topic, "script"), 1e4).lines), [topic, timeline]);
+  const exact = useMemo(() => timeline.left ? !!timeline.production?.keepWords : timeline.template !== "toon" && timeline.production?.input === "script" && saysExactly(timeline.scenes, scriptFit(readInput(topic, "script"), 1e4).lines), [topic, timeline]);
+  // what of a pasted text is not in the film, as the reader (src/lib/script) says it
+  const left = timeline.left ?? [], tooLong = left.filter((l) => l.why === "too long"), versions = left.filter((l) => l.why === "version"), other = left.filter((l) => l.why !== "too long" && l.why !== "version");
   // a story we gave them (they chose only its kind): they can ask for another one
   const story = useMemo(() => readGenrePrompt(topic), [topic]);
   const blocked = approvalBlock(timeline, topic);
@@ -172,13 +174,34 @@ export function ScriptReview({
               {storyNote ? <p role={storyNote.type === "error" ? "alert" : "status"} className={cn("w-full text-[15px] font-semibold", storyNote.type === "error" ? "text-destructive" : "text-ink")}>{storyNote.text}</p> : null}
             </div>
           ) : null}
-          {exact ? <p className="mt-3 flex items-center gap-2 text-[16px] font-semibold text-ink"><Check className="h-5 w-5 shrink-0 text-leaf" strokeWidth={3} aria-hidden /> {say("আপনার লেখা প্রতিটা কথা হুবহু আছে।", "Every word you wrote is here, unchanged.")}</p> : null}
+          {exact && !tooLong.length && !versions.length ? <p className="mt-3 flex items-center gap-2 text-[16px] font-semibold text-ink"><Check className="h-5 w-5 shrink-0 text-leaf" strokeWidth={3} aria-hidden /> {say("আপনার লেখা প্রতিটা কথা হুবহু আছে।", "Every word you wrote is here, unchanged.")}</p> : null}
           {writerNote ? <p role="note" className={note}><Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden /><span>{writerNote}</span></p> : null}
           {cut ? (
             <div role="note" className={note}>
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
               <div><p>{cut}</p>{fitNote!.exact ? <ul className="mt-1.5 list-disc pl-5" lang={timeline.language}>{fitNote!.lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : null}</div>
             </div>
+          ) : null}
+          {tooLong.length ? (
+            <div role="note" className={note}>
+              <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+              <div><p>{say("রিলে ধরে না বলে এগুলো বাদ গেছে:", "Left out, because the reel cannot hold them:")}</p><ul className="mt-1.5 list-disc pl-5" lang={timeline.language}>{tooLong.map((l, i) => <li key={i}>{l.text}</li>)}</ul></div>
+            </div>
+          ) : null}
+          {versions.length ? (
+            <div role="note" className={note}>
+              <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+              <div>
+                <p>{say("আপনার লেখায় একই গল্প একাধিকভাবে লেখা ছিল। একটা রাখা হয়েছে, বাকিগুলো বাদ।", "Your text held more than one version of the same story. One is used, the others are left out.")}</p>
+                <details className="mt-1.5 text-[15px]"><summary className="cursor-pointer font-semibold">{say("কী কী বাদ গেছে", "What was left out")}</summary><ul className="mt-1 list-disc space-y-1 pl-5" lang={timeline.language}>{versions.map((l, i) => <li key={i}>{l.text}</li>)}</ul></details>
+              </div>
+            </div>
+          ) : null}
+          {other.length ? (
+            <details className="mt-4 text-[15px]">
+              <summary className="cursor-pointer py-1 font-semibold text-ink">{say(`${n(other.length)}টি লেখা গল্পের অংশ নয়, তাই রিলে নেই`, `${other.length} ${other.length === 1 ? "piece" : "pieces"} of your text ${other.length === 1 ? "is" : "are"} not part of the story`)}</summary>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">{other.map((l, i) => <li key={i} className="[overflow-wrap:anywhere]">{l.text}</li>)}</ul>
+            </details>
           ) : null}
           {better ? (
             <p role="note" className="mt-5 rounded-[16px] border-2 border-dashed border-ink/30 p-4 text-[15px] leading-snug">

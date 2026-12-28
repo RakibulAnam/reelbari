@@ -6,6 +6,7 @@ import { Row } from "@/components/stream/row";
 import { CATALOG } from "@/lib/catalog";
 import { getCurrentSession } from "@/lib/session";
 import { getSay } from "@/lib/ui/server";
+import { STYLE_CHOICE } from "@/remotion/looks/ready";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,11 @@ export default async function Home() {
     <>
       <Billboard items={CATALOG} startHref={start} />
 
-      <div id="rows" className="scroll-mt-20 pt-14">
-        <Row title={t("আটটা আর্ট স্টাইল", "Eight art styles")} items={CATALOG} startHref={start} />
-      </div>
+      {STYLE_CHOICE ? (
+        <div id="rows" className="scroll-mt-20 pt-14">
+          <Row title={t("আর্ট স্টাইল", "Art styles")} items={CATALOG} startHref={start} />
+        </div>
+      ) : null}
 
       <HowItsMade />
 

@@ -16,7 +16,7 @@ import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { canonicalTemplate, SceneTimelineSchema, LANGUAGES, TemplateField, type SceneTimeline } from "../../remotion/schema";
-import { MAX_REEL_SEC, TRIAL_MAX_SEC, trialCapSec } from "../../remotion/meta";
+import { MAX_PASTE, MAX_REEL_SEC, TRIAL_MAX_SEC, trialCapSec } from "../../remotion/meta";
 import { dropDemoJobs } from "../jobs/store";
 import { MAX_REWRITES, rewriteInput } from "../script";
 import { ALREADY_REEL, saveDraft } from "../draft-save";
@@ -41,7 +41,7 @@ function ownProject(userId: string, id: string): DemoProject {
 
 // ───────────── generate ─────────────
 const GenerateBody = z.object({
-  topic: z.string().trim().max(4000).default(""),
+  topic: z.string().trim().max(MAX_PASTE).default(""),
   template: TemplateField,
   language: z.enum(LANGUAGES),
   targetSeconds: z.number().int().min(10).max(MAX_REEL_SEC).default(30),
@@ -62,6 +62,7 @@ export const demoGenerate = guard(async (req: Request) => {
   // the same path as the real app: guard, allowance, analysis (an AI model when a key is set, else offline), writer
   const id = newId();
   const draft = await writeDraft(u.id, { ...parsed.data, limit: profile.credits === 0 ? TRIAL_MAX_SEC : MAX_REEL_SEC }, { tag: id, ticket: parsed.data.ticket ? `${u.id}:${parsed.data.ticket}` : undefined });
+  if (draft.kind === "long") return NextResponse.json({ error: draft.error, long: { full: draft.full, limit: draft.limit, canCut: draft.canCut, dropped: draft.dropped } }, { status: 409 });
   if (draft.kind === "question") return NextResponse.json({ question: draft.question }, { status: 422 });
   const { timeline, source } = draft;
   if (source === "mock") await wait(1800); // the offline writer is instant; let the "writing" step read

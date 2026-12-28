@@ -58,9 +58,33 @@ function ScriptDocView({ timeline, compact }: { timeline: SceneTimeline; compact
   );
 }
 
+/** A pasted text as the film it becomes: who says what, what is seen, and for how long. */
+function FilmView({ timeline, compact }: { timeline: SceneTimeline; compact: boolean }) {
+  const { t, n } = useSay(), nameOf = (id: string) => timeline.characters.find((c) => c.id === id)?.name || (timeline.things ?? []).find((c) => c.id === id)?.what.split(/[(:,]/)[0].trim() || id; let at = 0;
+  return (
+    <ol className="space-y-2.5">
+      {timeline.scenes.map((s) => {
+        const from = at; at += s.durationSec || 0; const heard = s.shot?.match(/\(sound: ([^)]+)\)/)?.[1], seen = s.shot?.replace(/\(sound: [^)]+\)/, "").trim();
+        return (
+          <li key={s.id} className={cn("flex gap-3 rounded-[16px] border-2 border-ink/10 bg-card", compact ? "p-3 text-[14px]" : "p-4 text-[16px] leading-relaxed")}>
+            <span className="w-11 shrink-0 pt-px font-extrabold tabular-nums text-pink">{n(clock(from))}</span>
+            <div className="min-w-0 space-y-1.5">
+              {seen ? <p className="text-ink/70">{seen}</p> : null}
+              {s.voiceover.trim() ? <p className="text-ink"><b>{s.speaker ? nameOf(s.speaker) : t("বর্ণনাকারী", "Narrator")}:</b> {s.voiceover}</p> : null}
+              {heard ? <p className="text-ink/80"><b>{t(...LABEL.sfx)}:</b> {heard}</p> : null}
+              {s.onscreen ? <p className="text-ink/80"><b>{t(...LABEL.text)}:</b> {s.onscreen}</p> : null}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** The script, read-only: a timed script as written, anything else scene by scene. */
 export function ScriptScenes({ timeline, compact = false }: { timeline: SceneTimeline; compact?: boolean }) {
   const { t, n } = useSay();
+  if (timeline.left) return <FilmView timeline={timeline} compact={compact} />;
   if (timeline.script?.sections.length) return <ScriptDocView timeline={timeline} compact={compact} />;
   return (
     <ol className={cn(compact ? "space-y-3" : "space-y-4")}>

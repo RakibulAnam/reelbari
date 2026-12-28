@@ -16,6 +16,8 @@ export function trialCapSec(t: SceneTimeline): number {
 }
 /** The longest reel anyone can ask for. Reels made before this limit still open and download at their own length. */
 export const MAX_REEL_SEC = 70;
+/** The most letters of a pasted text (it goes to the server as it is; a long one is told how long its film would be). */
+export const MAX_PASTE = 40_000;
 const TAIL_PADDING_SEC = 0.5;
 
 export function getDimensions(aspect: AspectRatio) {

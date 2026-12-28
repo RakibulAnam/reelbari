@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { env } from "@/lib/env";
 import { getSay } from "@/lib/ui/server";
 import { styleName, styleText } from "@/lib/ui/styles";
+import { STYLE_CHOICE } from "@/remotion/looks/ready";
 import { canonicalTemplate, LAUNCH_TEMPLATES } from "@/remotion/schema";
 import { TemplatePlayer } from "./template-player";
 
@@ -18,8 +19,8 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
   return (
     <div className="mx-auto grid max-w-[1080px] items-center gap-10 px-5 py-10 sm:py-16 md:grid-cols-[1fr_380px]">
       <div>
-        <Link href="/#rows" className="text-[15px] text-primary hover:underline underline-offset-4">
-          {t("সব আর্ট স্টাইল", "All art styles")}
+        <Link href={STYLE_CHOICE ? "/#rows" : "/"} className="text-[15px] text-primary hover:underline underline-offset-4">
+          {STYLE_CHOICE ? t("সব আর্ট স্টাইল", "All art styles") : t("প্রথম পাতা", "Home")}
         </Link>
         <h1 className="mt-4 text-[clamp(38px,5.4vw,70px)] font-extrabold leading-[1.2] text-ink">{styleName(tid, lang)}</h1>
         <p className="mt-4 max-w-[34rem] text-[19px] leading-snug">{info.description}</p>

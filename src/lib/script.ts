@@ -13,12 +13,18 @@ export const MAX_REWRITES = 3;
 /** What a script says, scene by scene: the page sends it with "make", so the reel is made from the script that was read. */
 export const saidBy = (t: { scenes: { voiceover: string }[] }): string[] => t.scenes.map((s) => s.voiceover.trim());
 
+/** A film made from a pasted text, written out plainly: "Name: words" and (what is seen). */
+export const filmText = (t: SceneTimeline): string => t.scenes.map((s) => {
+  const who = s.speaker ? t.characters.find((c) => c.id === s.speaker)?.name || (t.things ?? []).find((c) => c.id === s.speaker)?.what.match(/\(([^)]+)\)/)?.[1] || s.speaker : "";
+  return [s.shot ? `(${s.shot.replace(/[()]/g, "").trim()})` : "", s.voiceover ? `${who ? `${who}: ` : ""}${s.voiceover}` : ""].filter(Boolean).join("\n");
+}).filter(Boolean).join("\n");
+
 /** Same settings as the first draft, plus the current script and what the user wants changed. */
 export function rewriteInput(prompt: string, timeline: SceneTimeline, onTrial: boolean, feedback: string): GenerateInput {
   const total = timeline.scenes.reduce((sum, s) => sum + s.durationSec, 0);
   // a story made from chosen genres has no text of the user's: its own logline says what it is about
   const chosen = readGenrePrompt(prompt);
-  const topic = (chosen ? timeline.production?.logline : prompt) || timeline.title, limit = onTrial ? TRIAL_MAX_SEC : MAX_REEL_SEC;
+  const topic = (chosen ? timeline.production?.logline : timeline.left ? filmText(timeline) : prompt) || timeline.title, limit = onTrial ? TRIAL_MAX_SEC : MAX_REEL_SEC;
   // the draft says what the text was read as, so a rewrite reads it the same way
   const input = timeline.production?.input;
   const as: InputAs | undefined = input === "script" ? "script" : input ? "idea" : undefined;

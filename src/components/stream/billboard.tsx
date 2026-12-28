@@ -7,6 +7,7 @@ import { useSay } from "@/components/lang";
 import type { CatalogItem } from "@/lib/catalog";
 import { styleName, styleText } from "@/lib/ui/styles";
 import { cn } from "@/lib/utils";
+import { STYLE_CHOICE } from "@/remotion/looks/ready";
 
 const ROTATE_S = 10;
 
@@ -51,19 +52,19 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
             {t("রিল বানাই আমরা।", "made into a reel.")}
           </h1>
           <p className="mt-5 max-w-[32rem] text-[clamp(18px,1.5vw,21px)] font-medium leading-snug text-ink">
-            {t("স্ক্রিপ্ট দিন, অথবা শুধু গল্পের ধরন বেছে নিন। মাটির পুতুল, ছায়াপুতুল, নকশি কাঁথা: আটটা আর্ট স্টাইলে আপনার গল্পের চরিত্র আর দৃশ্য তৈরি হবে, প্রত্যেকের নিজের বাংলা কণ্ঠসহ।", "Paste a script, or just pick a kind of story. Clay people, shadow puppets, stitched quilts: eight art styles, with characters and places made for your story and a Bangla voice for each of them.")}
+            {t("স্ক্রিপ্ট দিন, অথবা শুধু গল্পের ধরন বেছে নিন। আপনার গল্পের চরিত্র আর দৃশ্য আঁকা হবে রঙিন কার্টুনে, প্রত্যেকের নিজের বাংলা কণ্ঠসহ।", "Paste a script, or just pick a kind of story. Your characters and places are drawn as a bright cartoon, each with a voice of their own.")}
           </p>
           <div className="mt-7 flex flex-wrap gap-4">
             <Link href={startHref} className="press inline-flex h-14 items-center rounded-2xl border-[3px] border-ink bg-ink px-6 text-[18px] font-extrabold text-marigold shadow-[6px_6px_0_#e5007e] sm:px-7 sm:text-[19px]">
               {t("প্রথম রিল ফ্রি বানান", "Make your first reel free")}
             </Link>
-            <Link href="#rows" className="press inline-flex h-14 items-center rounded-2xl border-[3px] border-ink bg-background px-6 text-[18px] font-bold text-ink sm:px-7 sm:text-[19px]">
-              {t("আর্ট স্টাইল দেখুন", "See the art styles")}
+            <Link href={STYLE_CHOICE ? "#rows" : "#how"} className="press inline-flex h-14 items-center rounded-2xl border-[3px] border-ink bg-background px-6 text-[18px] font-bold text-ink sm:px-7 sm:text-[19px]">
+              {STYLE_CHOICE ? t("আর্ট স্টাইল দেখুন", "See the art styles") : t("কীভাবে হয় দেখুন", "See how it works")}
             </Link>
           </div>
 
           {/* template picker */}
-          <div className="mt-9 flex flex-wrap items-center gap-2" role="group" aria-label={t("আর্ট স্টাইল", "Art styles")}>
+          {STYLE_CHOICE ? <div className="mt-9 flex flex-wrap items-center gap-2" role="group" aria-label={t("আর্ট স্টাইল", "Art styles")}>
             {items.map((it, i) => (
               <button
                 key={it.id}
@@ -77,19 +78,19 @@ export function Billboard({ items, startHref }: { items: CatalogItem[]; startHre
                 {styleName(it.id, lang)}
               </button>
             ))}
-          </div>
+          </div> : null}
         </div>
 
         {/* sticker phones */}
         <div className="relative mx-auto h-[min(60vh,600px)] min-h-[380px] w-full max-w-[300px] sm:max-w-[460px] md:h-[min(68vh,600px)] md:min-h-[440px]">
-          <div
+          {STYLE_CHOICE ? <div
             key={`next-${nextItem.id}`}
             className="absolute left-0 top-[9%] hidden aspect-[9/16] h-[74%] -rotate-[8deg] overflow-hidden rounded-[26px] border-4 border-ink bg-ink min-[420px]:block"
             style={{ boxShadow: `8px 8px 0 ${nextItem.color}` }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/showcase/${nextItem.id}-9x16.jpg`} alt="" className="h-full w-full object-cover opacity-90" />
-          </div>
+          </div> : null}
           <div
             className="absolute right-3 top-0 aspect-[9/16] h-full rotate-[3deg] overflow-hidden rounded-[32px] border-4 border-ink bg-ink transition-shadow min-[420px]:right-0 min-[420px]:rotate-[4deg]"
             style={{ boxShadow: `12px 12px 0 ${item.color}` }}

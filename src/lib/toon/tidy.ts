@@ -5,12 +5,13 @@
 type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 export const objs = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : isObj(v) ? [v] : []);
-const NUM = new Set(["x", "y", "z", "s", "dx", "height", "build", "size", "from", "gone", "arc", "for", "glasses", "fem", "old", "gap", "open", "flip", "hidden", "seed", "talk", "n"]), LIST = new Set(["do", "who", "things", "pieces", "shapes", "fx", "move", "cam", "on", "at"]);
+const NUM = new Set(["x", "y", "z", "s", "dx", "height", "build", "size", "from", "gone", "arc", "for", "glasses", "fem", "old", "gap", "open", "flip", "hidden", "seed", "talk", "n", "fast"]), LIST = new Set(["do", "who", "things", "pieces", "shapes", "fx", "move", "cam", "on", "at"]);
 const num = (v: unknown, lim = 50): number | undefined => { const n = typeof v === "boolean" ? +v : typeof v === "string" && v.trim() ? Number(v) : v; return typeof n === "number" && Number.isFinite(n) ? Math.max(-lim, Math.min(lim, n)) : undefined; };
 const word = (v: unknown): string | undefined => (typeof v === "string" ? v.trim().slice(0, 80) || undefined : typeof v === "number" ? String(v) : undefined);
 /** the plain fields of an object */
 function plain(o: Obj, size = false): Obj { const out: Obj = {}; for (const [k, v] of Object.entries(o)) { if (LIST.has(k) || k === "size" && !size) continue; const x = NUM.has(k) ? num(v) : word(isObj(v) ? (v.id ?? v.what) : v); if (x !== undefined) out[k] = x; } return out; }
-const at = (v: unknown) => { const n = num(v, 1); return n !== undefined ? Math.max(0, n) : word(v); };
+/** (over 1: written in seconds, direct.ts makes a part of the shot of it) */
+const at = (v: unknown) => { const n = num(v, 20); return n !== undefined ? Math.max(0, n) : word(v); };
 const thing = (v: unknown): Obj | null => { if (typeof v === "string") return v.trim() ? { what: v.trim() } : null; if (!isObj(v) || typeof v.what !== "string") return null; const m = isObj(v.move) ? v.move : null, o = plain(v), on = word(v.on); if (on) o.on = on; if (m) o.move = Object.fromEntries(["x", "y", "arc", "at", "for"].flatMap((k) => { const n = num(m[k], 20); return n === undefined ? [] : [[k, n]]; })); return o; };
 const things = (v: unknown, max: number) => (Array.isArray(v) ? v : []).map(thing).filter((x): x is Obj => !!x).slice(0, max);
 

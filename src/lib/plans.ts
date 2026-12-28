@@ -8,7 +8,7 @@ export const CREDIT_PACKS: Record<PackId, { id: PackId; name: string; nameBn: st
     nameBn: "স্টার্টার",
     priceBdt: 249,
     credits: 10,
-    perks: ["10 HD reels (1080p)", "No watermark", "All art styles", "Bangla and English voices"],
+    perks: ["10 HD reels (1080p)", "No watermark", "Bright 2D cartoon", "Bangla and English voices"],
   },
   creator: {
     id: "creator",

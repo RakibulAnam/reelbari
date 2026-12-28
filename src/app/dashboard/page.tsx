@@ -12,7 +12,7 @@ import { renderView } from "@/lib/demo/api";
 import { read } from "@/lib/demo/store";
 import { VIDEO_KEEP_HOURS, visibleRender } from "@/lib/render/expiry";
 import { createClient } from "@/lib/supabase/server";
-import { canonicalTemplate, type TemplateId } from "@/remotion/schema";
+import { canonicalTemplate, LAUNCH_TEMPLATES, type TemplateId } from "@/remotion/schema";
 import { DeleteReel } from "./delete-reel";
 import { RenderStatus } from "./render-status";
 import { StillMaking } from "./still-making";
@@ -102,7 +102,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <Link href="/studio/new" className={buttonVariants({ size: "lg", className: "mt-5" })}>{t("শুরু করুন", "Start")}</Link>
             </div>
             <div className="flex justify-center gap-3" aria-hidden="true">
-              {(["toon", "clay", "nakshiKantha"] as const).map((id) => (
+              {LAUNCH_TEMPLATES.slice(0, 3).map((id) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={id} src={`/showcase/${id}-9x16.jpg`} alt="" className="aspect-[9/16] w-[88px] rounded-[14px] border-[3px] border-ink object-cover sm:w-[112px]" />
               ))}

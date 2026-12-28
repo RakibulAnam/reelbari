@@ -1,3 +1,4 @@
+import { STYLE_CHOICE } from "@/remotion/looks/ready";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DemoBadge } from "@/components/demo-badge";
@@ -29,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="flex flex-col gap-3 border-t-4 border-ink pt-5 text-[15px] font-semibold text-ink sm:flex-row sm:items-center sm:justify-between">
               <p>© {n(new Date().getFullYear())} {t("রিলবাড়ি, ঢাকা", `${env.appName()}, made in Dhaka`)}</p>
               <nav className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                <Link href="/#rows" className={link}>{t("আর্ট স্টাইল", "Art styles")}</Link>
+                {STYLE_CHOICE ? <Link href="/#rows" className={link}>{t("আর্ট স্টাইল", "Art styles")}</Link> : <Link href="/#how" className={link}>{t("কীভাবে হয়", "How it works")}</Link>}
                 <Link href="/pricing" className={link}>{t("দাম", "Pricing")}</Link>
                 <Link href="/privacy" className={link}>{t("গোপনীয়তা", "Privacy")}</Link>
                 {session ? (
