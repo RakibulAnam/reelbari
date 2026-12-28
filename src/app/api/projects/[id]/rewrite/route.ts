@@ -6,9 +6,8 @@ import { getProfile, handleRouteError, HttpError, requireUser } from "@/lib/auth
 import { isDemo } from "@/lib/demo";
 import { demoRewrite } from "@/lib/demo/api";
 import { ALREADY_REEL, saveDraft } from "@/lib/draft-save";
-import { generateTimeline, work } from "@/lib/llm";
-import { DRAFT_BUDGET_MS, screenChange } from "@/lib/drafting";
-import { MAX_REWRITES, rewriteInput } from "@/lib/script";
+import { rewriteDraft, screenChange } from "@/lib/drafting";
+import { MAX_REWRITES } from "@/lib/script";
 import { createClient } from "@/lib/supabase/server";
 import { SceneTimelineSchema } from "@/remotion/schema";
 
@@ -38,7 +37,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const profile = await getProfile(user.id);
     await spendAiCall(user.id, "rewrite");
 
-    const { timeline } = await work({ budgetMs: DRAFT_BUDGET_MS, tag: id }, () => generateTimeline(rewriteInput(project.prompt, prev, profile.credits === 0, parsed.data.feedback)));
+    const { timeline } = await rewriteDraft(project.prompt, prev, profile.credits === 0, parsed.data.feedback, id);
     // a draft the AI failed to write does not use up a free rewrite
     const rewrites = prev.writer === "fallback" ? project.rewrites : project.rewrites + 1;
     // the reel may have been ordered, or the draft replaced, while the AI wrote: then this rewrite is dropped and not counted

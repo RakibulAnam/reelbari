@@ -4,8 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { HttpError } from "../auth";
 import { checkEdit } from "../director";
-import { DRAFT_BUDGET_MS, screenChange, writeDraft } from "../drafting";
-import { generateTimeline, work } from "../llm";
+import { rewriteDraft, screenChange, writeDraft } from "../drafting";
 import { ahead } from "../draft-queue";
 import { spendAiCall } from "../usage";
 import { dhakaDayStart, FREE_DAY_FULL, freeReelsPerDay } from "../plans";
@@ -18,7 +17,7 @@ import path from "node:path";
 import { canonicalTemplate, SceneTimelineSchema, LANGUAGES, TemplateField, type SceneTimeline } from "../../remotion/schema";
 import { MAX_PASTE, MAX_REEL_SEC, TRIAL_MAX_SEC, trialCapSec } from "../../remotion/meta";
 import { dropDemoJobs } from "../jobs/store";
-import { MAX_REWRITES, rewriteInput } from "../script";
+import { MAX_REWRITES } from "../script";
 import { ALREADY_REEL, saveDraft } from "../draft-save";
 import { anotherAsk, linkStock, StockBody, storyFor } from "../stock";
 import { MADE_BEFORE, madeBefore } from "../made";
@@ -47,6 +46,7 @@ const GenerateBody = z.object({
   targetSeconds: z.number().int().min(10).max(MAX_REEL_SEC).default(30),
   as: z.enum(["script", "idea"]).optional(),
   cutOk: z.boolean().default(false),
+  shortOk: z.boolean().default(false),
   ticket: z.string().uuid().optional(),
 });
 export const demoQueue = guard(async (req: Request) => {
@@ -62,7 +62,7 @@ export const demoGenerate = guard(async (req: Request) => {
   // the same path as the real app: guard, allowance, analysis (an AI model when a key is set, else offline), writer
   const id = newId();
   const draft = await writeDraft(u.id, { ...parsed.data, limit: profile.credits === 0 ? TRIAL_MAX_SEC : MAX_REEL_SEC }, { tag: id, ticket: parsed.data.ticket ? `${u.id}:${parsed.data.ticket}` : undefined });
-  if (draft.kind === "long") return NextResponse.json({ error: draft.error, long: { full: draft.full, limit: draft.limit, canCut: draft.canCut, dropped: draft.dropped } }, { status: 409 });
+  if (draft.kind === "long") return NextResponse.json({ error: draft.error, long: { full: draft.full, limit: draft.limit, canCut: draft.canCut, canShorten: draft.canShorten, dropped: draft.dropped } }, { status: 409 });
   if (draft.kind === "question") return NextResponse.json({ question: draft.question }, { status: 422 });
   const { timeline, source } = draft;
   if (source === "mock") await wait(1800); // the offline writer is instant; let the "writing" step read
@@ -159,7 +159,7 @@ export const demoRewrite = guard(async (req: Request, id: string) => {
   const profile = read((db) => db.profiles.find((p) => p.id === u.id)!);
   await spendAiCall(u.id, "rewrite");
   const prevTimeline = SceneTimelineSchema.parse(project.timeline);
-  const { timeline, source: src } = await work({ budgetMs: DRAFT_BUDGET_MS, tag: id }, () => generateTimeline(rewriteInput(project.prompt, prevTimeline, profile.credits === 0, feedback)));
+  const { timeline, source: src } = await rewriteDraft(project.prompt, prevTimeline, profile.credits === 0, feedback, id);
   if (src === "mock") await wait(1500);
   // a draft the AI failed to write does not use up a free rewrite
   const rewrites = prevTimeline.writer === "fallback" ? used : used + 1;

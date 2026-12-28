@@ -17,7 +17,7 @@ export type FilmBeat = {
 };
 /** Why a piece of the text is not in the film: the user sees every one of them. */
 export type LeftOut = { p: number; text: string; why: "label" | "time" | "chat" | "version" | "unsure" | "too long" };
-export type Film = { v: 1; kind?: "script" | "story" | "idea" | "letter"; title: string; lang: Language; /** the seconds the text says it lasts */ stated?: number; cast: FilmPerson[]; narrator?: { gender: "male" | "female"; voice: string }; mood?: { genre: string; tone: string }; beats: FilmBeat[]; /** what the user wishes for the whole film */ wishes?: string[]; left?: LeftOut[] };
+export type Film = { v: 1; kind?: "script" | "story" | "idea" | "letter"; title: string; lang: Language; /** the seconds the text says it lasts */ stated?: number; cast: FilmPerson[]; narrator?: { gender: "male" | "female"; voice: string }; mood?: { genre: string; tone: string }; beats: FilmBeat[]; /** what the user wishes for the whole film */ wishes?: string[]; /** whose words are said: the user's, his made shorter, or a writer's; absent: the user's */ words?: "theirs" | "shortened" | "ours"; left?: LeftOut[] };
 
 /** a doing nobody tells takes so long to be seen, and a picture without words is never shorter than two seconds */
 export const DOING = 1.8;

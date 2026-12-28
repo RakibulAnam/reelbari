@@ -56,6 +56,8 @@ export function ScriptReview({
   const exact = useMemo(() => timeline.left ? !!timeline.production?.keepWords : timeline.template !== "toon" && timeline.production?.input === "script" && saysExactly(timeline.scenes, scriptFit(readInput(topic, "script"), 1e4).lines), [topic, timeline]);
   // what of a pasted text is not in the film, as the reader (src/lib/script) says it
   const left = timeline.left ?? [], tooLong = left.filter((l) => l.why === "too long"), versions = left.filter((l) => l.why === "version"), other = left.filter((l) => l.why !== "too long" && l.why !== "version");
+  /** made shorter by the writer, not cut by whole lines */
+  const short = tooLong.length > 0 && !timeline.production?.keepWords;
   // a story we gave them (they chose only its kind): they can ask for another one
   const story = useMemo(() => readGenrePrompt(topic), [topic]);
   const blocked = approvalBlock(timeline, topic);
@@ -182,7 +184,15 @@ export function ScriptReview({
               <div><p>{cut}</p>{fitNote!.exact ? <ul className="mt-1.5 list-disc pl-5" lang={timeline.language}>{fitNote!.lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : null}</div>
             </div>
           ) : null}
-          {tooLong.length ? (
+          {tooLong.length && short ? (
+            <div role="note" className={note}>
+              <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+              <div>
+                <p>{say("লেখাটা রিলে ধরানোর জন্য ছোট করা হয়েছে। গল্প আর চরিত্র একই, কিছু লাইন নতুন করে লেখা। পড়ে দেখুন, ঠিক আছে কি না।", "Your text was made shorter to fit the reel. The story and the people are the same; some lines are new. Read it to see that it is right.")}</p>
+                <details className="mt-1.5 text-[15px]"><summary className="cursor-pointer font-semibold">{say("কোন কোন অংশ হুবহু নেই", "Which parts are not there word for word")}</summary><ul className="mt-1 list-disc space-y-1 pl-5" lang={timeline.language}>{tooLong.map((l, i) => <li key={i}>{l.text}</li>)}</ul></details>
+              </div>
+            </div>
+          ) : tooLong.length ? (
             <div role="note" className={note}>
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
               <div><p>{say("রিলে ধরে না বলে এগুলো বাদ গেছে:", "Left out, because the reel cannot hold them:")}</p><ul className="mt-1.5 list-disc pl-5" lang={timeline.language}>{tooLong.map((l, i) => <li key={i}>{l.text}</li>)}</ul></div>
@@ -266,7 +276,7 @@ export function ScriptReview({
               {busy === "rewrite" ? say("লেখা হচ্ছে…", "Rewriting your script…") : say("আবার লিখুন", "Rewrite script")}
             </Button>
             <p className="mt-2 text-[14px] text-muted-foreground">
-              {busy === "rewrite" ? say("এক থেকে তিন মিনিট লাগে। পেজটা খোলা রাখুন।", "This takes one to three minutes. Keep this page open.")
+              {busy === "rewrite" ? (timeline.left ? say("সাধারণত এক মিনিটের কম লাগে। পেজটা খোলা রাখুন।", "This usually takes less than a minute. Keep this page open.") : say("এক থেকে তিন মিনিট লাগে। পেজটা খোলা রাখুন।", "This takes one to three minutes. Keep this page open."))
                 : rewritesLeft > 0
                   ? say(`ফ্রি, আর ${n(rewritesLeft)} বার। বক্স খালি রাখলে পুরোটা নতুন করে লেখা হবে।`, `Free, ${rewritesLeft} of ${MAX_REWRITES} left. Leave the box empty for a fresh take.`)
                   : say(`${n(MAX_REWRITES)} বার লেখার সুযোগ শেষ। এই স্ক্রিপ্টেই রিল বানান, অথবা নতুন করে শুরু করুন।`, `You have used all ${MAX_REWRITES} rewrites. Make the reel, or start a new one.`)}

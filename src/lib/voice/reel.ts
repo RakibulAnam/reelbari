@@ -20,7 +20,7 @@ const TRY_MS = 40_000;
  */
 export async function voiceWithRetry(timeline: SceneTimeline, asWritten: Scene, deadline: number): Promise<{ result: VoicedScene | null; error?: unknown }> {
   // the user's own script is stored as they typed it; what the voice reads has its digits as words and no emoji
-  const scene = timeline.production?.keepWords ? { ...asWritten, voiceover: speakNumbers(cleanSpoken(asWritten.voiceover), timeline.language) || asWritten.voiceover } : asWritten;
+  const scene = timeline.production?.keepWords || timeline.left ? { ...asWritten, voiceover: speakNumbers(cleanSpoken(asWritten.voiceover), timeline.language) || asWritten.voiceover } : asWritten;
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (deadline - Date.now() < 5000) break;

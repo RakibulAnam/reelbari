@@ -6,13 +6,14 @@ import { styleName } from "@/lib/ui/styles";
 import type { ArtStyle } from "@/remotion/schema";
 
 /** The wait while a script is prepared: what is being done, how long it takes, and the line if there is one. */
-export function Writing({ template, what, ahead }: { template: ArtStyle; what: "script" | "idea" | "story"; ahead: number | null }) {
+export function Writing({ template, what, ahead }: { template: ArtStyle; what: "script" | "short" | "idea" | "story"; ahead: number | null }) {
   const { t, n, lang } = useSay();
   const [sec, setSec] = useState(0);
   useEffect(() => { const from = Date.now(), i = setInterval(() => setSec(Math.floor((Date.now() - from) / 1000)), 1000); return () => clearInterval(i); }, []);
   const head = ahead ? t("আপনার পালা আসছে", "You are in line")
-    : what === "script" ? t("আপনার স্ক্রিপ্ট সাজানো হচ্ছে", "Preparing your script") : what === "story" && sec < 5 ? t("গল্প আনছি", "Getting a story") : t("গল্পটা লেখা হচ্ছে", "Writing the story");
+    : what === "short" ? t("ছোট করা হচ্ছে", "Making it shorter") : what === "script" ? t("আপনার স্ক্রিপ্ট সাজানো হচ্ছে", "Preparing your script") : what === "story" && sec < 5 ? t("গল্প আনছি", "Getting a story") : t("গল্পটা লেখা হচ্ছে", "Writing the story");
   const line = ahead ? t(`আপনার আগে ${n(ahead)} জন আছেন। পালা এলেই শুরু হবে।`, `${ahead} ${ahead === 1 ? "person is" : "people are"} ahead of you. Yours starts when its turn comes.`)
+    : what === "short" ? t("গল্প, চরিত্র আর শেষটা রেখে লেখাটা একটা রিলের মাপে আনা হচ্ছে। তৈরি হলে আপনি আগে পড়বেন, তারপর রিল।", "The story, the people and the ending stay while the text is brought down to one reel. You read it first, then the reel.")
     : what === "script" ? t("আপনার কথা যেমন আছে তেমনই থাকবে। তার চারপাশে দৃশ্য, মানুষ আর শব্দ বসানো হচ্ছে।", "Your words stay as they are. The pictures, people and sounds are being planned around them.")
       : t("চরিত্র, দৃশ্য আর সংলাপ লেখা হচ্ছে। তৈরি হলে আপনি আগে পড়বেন, তারপর রিল।", "The characters, scenes and lines are being written. You read it first; the reel comes after.");
   return (

@@ -8,8 +8,10 @@ import { readInput, scriptFit, scriptSeconds, type InputAs } from "./director/pl
 import { inLine, queueFull } from "./draft-queue";
 import { DeadlineError, RefusalError, analyzeRequest, generateTimeline, work, writeStory } from "./llm";
 import { fitFilm, type Film } from "./script/film";
-import { alreadyRead, filmDraft, readPastedText, tooManyWords } from "./script/pasted";
+import { alreadyRead, changedDraft, filmDraft, ideaFilm, readPastedText, shorterFilm, tooManyWords } from "./script/pasted";
+import { rewriteInput } from "./script";
 import { spendAiCall } from "./usage";
+import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "../remotion/meta";
 import type { Language, SceneTimeline, TemplateId } from "../remotion/schema";
 
 /** Edge voices for the narrator, by language and the gender the analysis chose (the fallback when Gemini is off). */
@@ -21,7 +23,7 @@ export const NARRATOR: Record<Language, Record<"male" | "female", string>> = {
 export type Composed = { kind: "draft"; timeline: SceneTimeline; source: string } | { kind: "question"; question: string };
 export type DraftResult = Composed
   /** longer than the reel: what would be left out (nothing is, until the user agrees), or that it has to be shortened */
-  | { kind: "long"; error: string; full: number; limit: number; canCut: boolean; dropped: string[] };
+  | { kind: "long"; error: string; full: number; limit: number; canCut: boolean; /** the writer can make it fit */ canShorten: boolean; dropped: string[] };
 
 /**
  * From what the user typed to a script draft, the same way for the real app and the demo:
@@ -56,6 +58,8 @@ export type DraftInput = {
   limit: number;
   /** the user agreed to leave out the lines they were shown, because the script is longer than `limit` */
   cutOk?: boolean;
+  /** the user asked for the shorter version the writer makes */
+  shortOk?: boolean;
 };
 
 /**
@@ -80,7 +84,7 @@ export async function writeDraft(userId: string, input: DraftInput, opts: { tag?
   const harm = checkHarm(input.topic);
   if (!harm.ok) throw new HttpError(422, harm.reason);
   if (input.template === "toon" && input.as !== "idea") {
-    const long = (full: number, canCut = false, dropped: string[] = []): DraftResult => ({ kind: "long", full: Math.round(full), limit: input.limit, canCut, dropped: canCut ? dropped : [], error: `Your script takes about ${Math.round(full)} seconds to say, and this reel can be ${input.limit} seconds. ${canCut ? "Shorten it, or agree to leave out the lines shown under the box." : "Please shorten it."}` });
+    const long = (full: number, canCut = false, dropped: string[] = [], canShorten = false): DraftResult => ({ kind: "long", full: Math.round(full), limit: input.limit, canCut, canShorten, dropped: canCut ? dropped : [], error: `Your script takes about ${Math.round(full)} seconds to say, and this reel can be ${input.limit} seconds. ${canShorten ? "We can make it shorter for you." : "Please shorten it."}` });
     const many = tooManyWords(input.topic); if (many) return long(many / 2.5);
     let film = alreadyRead(input.topic);
     if (film === undefined) {
@@ -88,11 +92,12 @@ export async function writeDraft(userId: string, input: DraftInput, opts: { tag?
       await spendAiCall(userId, "draft"); film = await readFilm(input, opts);
     }
     if (!film) throw notFilmed(input.topic);
-    // an idea is written into a story as before (the reading and the story are one draft of the day's allowance)
-    if (film.kind === "idea" && input.as !== "script") return composeDraft({ ...input, as: "idea", targetSeconds: Math.min(input.limit, film.stated && film.stated >= 10 ? film.stated : input.targetSeconds) }, opts);
+    // (the reading and what is written after it are one draft of the day's allowance)
+    if (film.kind === "idea" && input.as !== "script") { const want = film.stated && film.stated >= 10 ? film.stated : input.targetSeconds; return written(await asked(input, opts, () => ideaFilm(input.topic, input.language, Math.min(input.limit, want), input.limit))); }
     if (!film.beats.length) throw new HttpError(422, "We found no spoken lines in this script. Write what is said, or choose \"This is an idea\".");
-    const fit = fitFilm(film, input.limit); if (!fit.fits && !(input.cutOk && fit.canCut)) return long(fit.full, fit.canCut, fit.dropped);
-    return { kind: "draft", source: "llm", timeline: filmDraft(fit.film, NARRATOR) };
+    const fit = fitFilm(film, input.limit), whole = film; if (!fit.fits && input.shortOk) return written(await asked(input, opts, () => shorterFilm(input.topic, whole, input.limit)));
+    if (!fit.fits && !(input.cutOk && fit.canCut)) return long(fit.full, fit.canCut, fit.dropped, true);
+    return written(fit.film);
   }
   const settled = settleInput(input);
   if (queueFull()) throw new HttpError(503, "Very many people are writing scripts right now. Please try again in a few minutes.");
@@ -100,10 +105,13 @@ export async function writeDraft(userId: string, input: DraftInput, opts: { tag?
   return composeDraft({ ...input, ...settled }, opts);
 }
 
-const readFilm = (input: DraftInput, opts: { tag?: string; ticket?: string }): Promise<Film | null> =>
-  inLine(opts.ticket ?? crypto.randomUUID(), () => work({ budgetMs: DRAFT_BUDGET_MS, tag: opts.tag }, () => readPastedText(input.topic, input.language))).catch((err: unknown) => {
+const written = (film: Film): DraftResult => ({ kind: "draft", source: "llm", timeline: filmDraft(film, NARRATOR) });
+const readFilm = (input: DraftInput, opts: { tag?: string; ticket?: string }): Promise<Film | null> => asked(input, opts, () => readPastedText(input.topic, input.language));
+/** One job of the reader or the writer: in line, on its own clock, its failures told in the user's terms. */
+const asked = <T,>(input: DraftInput, opts: { tag?: string; ticket?: string }, job: () => Promise<T>): Promise<T> =>
+  inLine(opts.ticket ?? crypto.randomUUID(), () => work({ budgetMs: DRAFT_BUDGET_MS, tag: opts.tag }, job)).catch((err: unknown) => {
     if (err instanceof RefusalError) throw notFilmed(input.topic); if (err instanceof HttpError) throw err;
-    console.error("[draft] the reader failed:", err instanceof Error ? err.message : err);
+    console.error("[draft] the reader or the writer failed:", err instanceof Error ? err.message : err);
     throw new HttpError(503, "The AI writer is not answering right now. Please try again in a minute.");
   });
 /** A sensitive topic the model would not take is a "can't make", the same answer as a refusal, not "say it again". */
@@ -163,4 +171,16 @@ function isOutage(err: unknown): boolean {
   if (err instanceof OpenAI.APIError) return err.status === undefined || err.status === 408 || err.status === 429 || err.status === 402 || err.status >= 500 || err.status === 401 || err.status === 403;
   const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
   return /abort|timed? ?out|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|socket|No AI provider|is busy for/i.test(msg);
+}
+
+/** A draft with the change its owner asks for: a film by the new writer, a story from the stock by the old one. */
+export async function rewriteDraft(prompt: string, prev: SceneTimeline, onTrial: boolean, feedback: string, tag: string): Promise<{ timeline: SceneTimeline; source: string }> {
+  return work({ budgetMs: DRAFT_BUDGET_MS, tag }, async () => {
+    if (!prev.left) return generateTimeline(rewriteInput(prompt, prev, onTrial, feedback));
+    const next = await changedDraft(prev, feedback, onTrial ? TRIAL_MAX_SEC : MAX_REEL_SEC, NARRATOR, prompt).catch((err: unknown) => {
+      if (err instanceof RefusalError) throw new HttpError(422, "We can't make this change. Ask for something else.");
+      console.error("[rewrite] the writer failed:", err instanceof Error ? err.message : err); throw new HttpError(503, "The AI writer is not answering right now. Please try again in a minute.");
+    });
+    if (!next) throw new HttpError(422, "The writer could not make this change. Say it in other words."); return { timeline: next, source: "llm" };
+  });
 }

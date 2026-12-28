@@ -1,5 +1,6 @@
 import "server-only";
 import { chat, directStage, extractJson, generateTimeline, work } from "./llm";
+import { rewriteDraft } from "./drafting";
 import { rewriteInput } from "./script";
 import { SceneTimelineSchema, type SceneTimeline } from "@/remotion/schema";
 
@@ -77,8 +78,9 @@ export async function reviseReel(prev: SceneTimeline, prompt: string, feedback: 
   if (scope === "script") {
     await onStep("write", scope);
     // the rewrite gets its own share of the caller's time, so the studio after it still has time to stage the reel
-    const { timeline: rewritten } = await work({ budgetMs: REWRITE_BUDGET_MS }, () => generateTimeline(rewriteInput(prompt, prev, onTrial, feedback)));
-    const written = keepTheirLines(prev, rewritten, feedback);
+    const { timeline: rewritten } = prev.left ? await rewriteDraft(prompt, prev, onTrial, feedback, page ?? "") : await work({ budgetMs: REWRITE_BUDGET_MS }, () => generateTimeline(rewriteInput(prompt, prev, onTrial, feedback)));
+    // (the new writer copies what it was not asked to touch)
+    const written = prev.left ? rewritten : keepTheirLines(prev, rewritten, feedback);
     // a line that did not change keeps its recorded voice; the people keep their looks
     const before = new Map(prev.scenes.map((s) => [`${s.speaker ?? ""}|${s.voiceover.trim()}`, s]));
     const scenes = written.scenes.map((s) => { const same = before.get(`${s.speaker ?? ""}|${s.voiceover.trim()}`); return same?.audioUrl ? { ...s, audioUrl: same.audioUrl, audioDurationSec: same.audioDurationSec, words: same.words } : s; });

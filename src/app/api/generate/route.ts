@@ -21,6 +21,8 @@ const BodySchema = z.object({
   // what the user saw their text read as (and could switch), and their yes to leaving out the lines they were shown
   as: z.enum(["script", "idea"]).optional(),
   cutOk: z.boolean().default(false),
+  // or to the shorter version the writer makes
+  shortOk: z.boolean().default(false),
   // this request's place in line (GET below asks for it)
   ticket: z.string().uuid().optional(),
 });
@@ -43,8 +45,8 @@ export async function POST(req: Request) {
 
     // the project's id is chosen first, so the draft's model calls are tagged with it (llm.ts work)
     const id = crypto.randomUUID();
-    const draft = await writeDraft(user.id, { topic: body.topic, template: body.template, language: body.language, targetSeconds: body.targetSeconds, as: body.as, cutOk: body.cutOk, limit }, { tag: id, ticket: body.ticket ? `${user.id}:${body.ticket}` : undefined });
-    if (draft.kind === "long") return NextResponse.json({ error: draft.error, long: { full: draft.full, limit: draft.limit, canCut: draft.canCut, dropped: draft.dropped } }, { status: 409 });
+    const draft = await writeDraft(user.id, { topic: body.topic, template: body.template, language: body.language, targetSeconds: body.targetSeconds, as: body.as, cutOk: body.cutOk, shortOk: body.shortOk, limit }, { tag: id, ticket: body.ticket ? `${user.id}:${body.ticket}` : undefined });
+    if (draft.kind === "long") return NextResponse.json({ error: draft.error, long: { full: draft.full, limit: draft.limit, canCut: draft.canCut, canShorten: draft.canShorten, dropped: draft.dropped } }, { status: 409 });
     if (draft.kind === "question") return NextResponse.json({ question: draft.question }, { status: 422 });
     const { timeline, source } = draft;
 

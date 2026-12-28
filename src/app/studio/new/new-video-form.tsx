@@ -67,6 +67,7 @@ export function NewVideoForm({
   const limit = onTrial ? TRIAL_MAX_SEC : MAX_REEL_SEC;
   /** the text is longer than the reel: what would be left out. It belongs to the text it was said of */
   const [long, setLong] = useState<(Long & { topic: string }) | null>(null);
+  const [shortening, setShortening] = useState(false);
   const ready = idea.ok;
   /** People ahead in line while the script waits for its turn (0 or null: it is being written). */
   const [waiting, setWaiting] = useState<number | null>(null);
@@ -101,9 +102,9 @@ export function NewVideoForm({
     localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
   }, [restored, template, topic, aspectRatio, language, seconds, from, genres, storySeconds]);
 
-  const generate = useCallback(async (cutOk = false) => {
+  const generate = useCallback(async (long?: "cut" | "short") => {
     const cur: Draft = { template, topic, aspectRatio, language, seconds, savedAt: Date.now() };
-    setLoading(true);
+    setLoading(true); setShortening(long === "short");
     window.scrollTo({ top: 0 });
     // while the request runs, the page asks for its place in line and shows it
     const ticket = crypto.randomUUID();
@@ -121,7 +122,9 @@ export function NewVideoForm({
           language: cur.language,
           targetSeconds: cur.seconds,
           // their yes to leaving out the lines they were shown
-          cutOk,
+          cutOk: long === "cut",
+          // or for the shorter version our writer makes
+          shortOk: long === "short",
           ticket,
         }),
       });
@@ -193,7 +196,7 @@ export function NewVideoForm({
 
   const shownTopic = topic.trim();
 
-  if (loading) return <div className="mt-6"><Steps current={0} /><Writing template={template} what={from === "genre" ? "story" : isScript ? "script" : "idea"} ahead={waiting} /></div>;
+  if (loading) return <div className="mt-6"><Steps current={0} /><Writing template={template} what={from === "genre" ? "story" : shortening ? "short" : isScript ? "script" : "idea"} ahead={waiting} /></div>;
 
   return (
     <form onSubmit={submit} className="mt-6 space-y-9">
@@ -226,7 +229,7 @@ export function NewVideoForm({
           aria-describedby="topic-help"
           aria-invalid={showIdeaProblem || undefined}
         />
-        {long && long.topic === topic ? <TooLong long={long} onCut={() => void generate(true)} /> : null}
+        {long && long.topic === topic ? <TooLong long={long} onCut={() => void generate("cut")} onShorten={() => void generate("short")} /> : null}
         {question ? (
           <p role="alert" className="rounded-[14px] border-2 border-ink bg-marigold/30 px-3 py-2 text-[15px] text-ink">
             <span className="font-bold">{t("আরেকটা কথা জানা দরকার: ", "One more thing we need to know: ")}</span>{question} {t("ওপরের লেখায় যোগ করে আবার চাপুন।", "Add it to your text and press again.")}

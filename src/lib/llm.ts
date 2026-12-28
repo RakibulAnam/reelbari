@@ -500,8 +500,8 @@ const thinkingFor = (role: "writer" | "doctor" | "analysis", fallback: ChatParam
  * fixed allowance to think. LLM_ROUTER_REASONING = off | low | medium | high | default.
  */
 const MUST_REASON = new Set<string>();
-const routerReasoning = (role: Role, plain: boolean | "medium" = false): Record<string, unknown> | undefined => {
-  if (plain === "medium") return { effort: "medium", exclude: true };
+const routerReasoning = (role: Role, plain: boolean | "low" | "medium" = false): Record<string, unknown> | undefined => {
+  if (plain === "medium" || plain === "low") return { effort: plain, exclude: true };
   if (plain) return { enabled: false };
   // planning roles think a little; the rest fill in a form and do not need to
   // the prop designer too: measured on eight objects it had never been shown (scripts/prop-sheet.ts, December 2026), a little
@@ -534,7 +534,7 @@ const MAX_BUSY_WAIT = 20_000;
 /** Whether every model of a role is resting after failures: a caller with another way to do the job goes straight to it. */
 const resting = (role: Role) => { const l = env.llm().roles[role].filter((m) => clientFor(m)); return !l.length || l.every((m) => (DOWN.get(m) ?? 0) > Date.now()); };
 
-export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal; /** no silent thinking, whatever the role does otherwise ("medium": more of it) */ plain?: boolean | "medium"; /** the answer is read while it is written: told everything so far */ onText?: (soFar: string) => void } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+export async function chat(role: Role, { thinking, ...params }: ChatParams, opts: { timeoutMs?: number; step?: number; /** aborted when the caller stops waiting: the request is cancelled and nothing is resent */ signal?: AbortSignal; /** no silent thinking, whatever the role does otherwise ("medium": more of it) */ plain?: boolean | "low" | "medium"; /** the answer is read while it is written: told everything so far */ onText?: (soFar: string) => void } = {}): Promise<OpenAI.Chat.Completions.ChatCompletion> {
   const now = Date.now();
   const signal = opts.signal;
   if (signal?.aborted) throw new DOMException("the caller stopped waiting", "AbortError");
