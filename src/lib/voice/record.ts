@@ -82,7 +82,7 @@ async function put(userId: string, projectId: string, name: string, audio: Buffe
  * are; `onLine` is told after each line, with everything recorded so far. Throws only VoiceDayLimit (the rest waits for
  * tomorrow, `saved` has what is done).
  */
-export async function recordReel(given: SceneTimeline, who: { userId: string; projectId: string }, saved: SavedLines = {}, onLine?: (done: number, total: number, saved: SavedLines) => void | Promise<void>): Promise<{ timeline: SceneTimeline; silentLines: number }> {
+export async function recordReel(given: SceneTimeline, who: { userId: string; projectId: string; /** the music of their last reels */ heard?: readonly string[] }, saved: SavedLines = {}, onLine?: (done: number, total: number, saved: SavedLines) => void | Promise<void>): Promise<{ timeline: SceneTimeline; silentLines: number }> {
   const lines: SavedLines = { ...saved }, start = Date.now(), deadline = start + VOICE_BUDGET_MS;
   const missing = unvoiced(given).filter((s) => !lines[lineKey(s.id, s.voiceover.trim())]);
   const again = await sameSpeakers(given, missing);
@@ -128,5 +128,5 @@ export async function recordReel(given: SceneTimeline, who: { userId: string; pr
   const timed = cued.toon ? (await import("../../remotion/toon/plan")).quickCuts(cued) /* (its shots know their words, not times) */ : (await import("../studio/shots")).retimeShots(cued);
   // (clay is filmed phrase by phrase: now that the phrases have their real lengths, each picture is chosen and aimed again)
   let cut = timed; if (timed.template === "clay" && (timed.staging?.shots as { cam?: { lens?: { setup: string } }[] }[] | undefined)?.some((s) => s.cam?.some((k) => k.lens?.setup.startsWith("ph-")))) try { cut = (await import("../studio/shots/phrases")).phrased(timed); } catch (e) { console.warn(`[shots] the pictures stay as they were planned: ${e instanceof Error ? e.message : String(e)}`); }
-  return { timeline: await withReelSound(cut, user), silentLines };
+  return { timeline: await withReelSound(cut, user, who.heard), silentLines };
 }

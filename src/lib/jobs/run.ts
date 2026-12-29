@@ -8,7 +8,7 @@ import { silentWarning } from "../voice/reel";
 import { makeVersion } from "../reels";
 import { noteFailedBuild } from "../usage";
 import { errorMessage } from "../utils";
-import { giveBack, isUnstaged, reelOf, saveStaged, saveVoiced, stageReel } from "./reel";
+import { giveBack, isUnstaged, knownMusic, reelOf, saveStaged, saveVoiced, stageReel } from "./reel";
 import { claimJob, isActive, latestJob, saveJob, type Job, type JobPatch } from "./store";
 
 /**
@@ -90,9 +90,10 @@ async function runJob(job: Job): Promise<void> {
 async function voice(job: Job, write: (p: JobPatch) => Promise<void>): Promise<void> {
   // the reel may be changed while its voices are recorded (another version shown, a line edited): then what is now
   // there is voiced, using every line that is already recorded
+  const heard = await knownMusic(job);
   for (let i = 0; i < 4; i++) {
     const { timeline } = await reelOf(job);
-    const r = await recordReel(timeline, { userId: job.user_id, projectId: job.project_id }, job.data.lines, async (done, total, lines) => {
+    const r = await recordReel(timeline, { userId: job.user_id, projectId: job.project_id, heard }, job.data.lines, async (done, total, lines) => {
       job.data = { ...job.data, lines: { ...lines } };
       await write({ step: "voice", progress: total ? done / total : 1, data: job.data });
     });

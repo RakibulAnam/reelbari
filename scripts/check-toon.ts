@@ -1,5 +1,7 @@
 /** The toon style: its script lines, its shots on the film, its director with good and bad answers, its sounds. No browser, no AI. npx tsx scripts/check-toon.ts */
 import { planReelSound } from "../src/lib/sound/plan";
+import { existsSync } from "node:fs";
+import { TRACKS, trackFor } from "../src/lib/sound/tracks";
 import { byIds, directToon, keepSeated, seeWhoActs, linesOf, picturesOfSilence } from "../src/lib/toon/direct";
 import { readAnswer } from "../src/lib/toon/read";
 import { computeTimelineMeta } from "../src/remotion/meta";
@@ -23,6 +25,11 @@ function film(t: SceneTimeline, name: string) {
   ok(picturesOf(t, 30, qualityAt("flat", 0)).length === computeTimelineMeta(t, 30).durationInFrames, `${name}: the device's pictures`);
 }
 async function main() {
+  // the music: real recordings with their receipts, never the same one twice in a row for a customer
+  { const moods = ["comic", "warm", "sad", "tense", "spooky", "heroic"], url = (f: string) => `http://x/${f}`, reel = (n: number) => ({ scenes: [{ voiceover: `story ${n}` }] });
+    ok(moods.every((m) => TRACKS.filter((t) => t.replaces === `music:${m}`).length >= 3), "three recordings for every mood"); ok(TRACKS.every((t) => existsSync(`public/${t.file}`) && t.receipt.url && (t.seconds ?? 0) > 70), "every recording has its file, its receipt, and lasts longer than a reel");
+    for (const m of [...moods, "lofi"]) { const heard: string[] = []; for (let i = 0; i < 9; i++) heard.unshift(url(trackFor(m, reel(i), heard)!.file)); ok(heard.every((u, i) => !heard.slice(i + 1, i + 3).includes(u)), `${m}: the same music within three reels`); }
+    const had = TRACKS.find((t) => t.replaces === "music:sad")!; ok(trackFor("sad", { ...reel(1), soundMix: { music: { url: url(had.file) } } }, [url(had.file)]) === had, "a reel made again keeps its music"); ok(trackFor("comic", { ...reel(1), soundMix: { music: { url: url(had.file) } } })!.replaces === "music:comic", "a new mood, new music"); ok(trackFor("nonsense", reel(1)) === null, "an unknown mood has no recording"); }
   // nobody stands in somebody, also when the furniture pushes them aside or they walk somewhere
   { const shot = (things: unknown[], who: unknown[]) => ({ place: "home", time: "day", dur: 3, text: "", at: [], say: 2, cam: { on: ["a", "b"], size: "full" }, things, who }), cover = (shots: unknown[]) => { const p = makePen(); p.setup({ cast: [{ id: "a", kind: "person", height: 1.7 }, { id: "b", kind: "person", height: 1.6 }, { id: "c", kind: "cat" }], places: { home: { backdrop: "room", ground: "floor", pieces: [] } }, draw: {}, shots }); return shots.map((_, i) => p.covered(i)); };
     ok(cover([shot([{ what: "table", x: 0.3 }], [{ id: "a", x: -0.6, do: [{}] }, { id: "b", x: 0.8, do: [{}] }])])[0] <= 0, "the table does not push one person into the other");

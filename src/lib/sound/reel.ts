@@ -11,12 +11,12 @@ const SOUND_MS = 60_000;
  * sound gets none, and any mix it carried from before is dropped. Never throws
  * and never holds the reel: a slow or failed bank leaves the reel playing with its voices and old cues.
  */
-export async function withReelSound(timeline: SceneTimeline, userId: string): Promise<SceneTimeline> {
+export async function withReelSound(timeline: SceneTimeline, userId: string, heard: readonly string[] = []): Promise<SceneTimeline> {
   const { soundMix: _old, ...rest } = timeline as SceneTimeline & { soundMix?: unknown };
   void _old;
   try {
     const mix = await Promise.race([
-      withSoundBank(timeline, userId),
+      withSoundBank(timeline, userId, { heard }),
       new Promise<null>((res) => setTimeout(() => res(null), SOUND_MS)),
     ]);
     if (!mix) { console.warn("[sound] the sound layer took too long; the reel plays without it"); return rest as SceneTimeline; }

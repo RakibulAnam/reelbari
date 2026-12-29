@@ -1,0 +1,380 @@
+[
+ {
+  "id": "music.comic.650939",
+  "replaces": "music:comic",
+  "file": "sound/music/comic-650939.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "comic"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/Beetlemuse/sounds/650939/",
+   "licence": "CC0",
+   "soundId": "650939",
+   "author": "Beetlemuse",
+   "date": "2026-12-29",
+   "attribution": "Numskull"
+  }
+ },
+ {
+  "id": "music.comic.529967",
+  "replaces": "music:comic",
+  "file": "sound/music/comic-529967.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "comic"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/Darkash28/sounds/529967/",
+   "licence": "CC0",
+   "soundId": "529967",
+   "author": "Darkash28",
+   "date": "2026-12-29",
+   "attribution": "Funny music (orchestra) .wav"
+  }
+ },
+ {
+  "id": "music.comic.529008",
+  "replaces": "music:comic",
+  "file": "sound/music/comic-529008.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "comic"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/DanJFilms/sounds/529008/",
+   "licence": "CC0",
+   "soundId": "529008",
+   "author": "DanJFilms",
+   "date": "2026-12-29",
+   "attribution": "Short Pizzicato Song"
+  }
+ },
+ {
+  "id": "music.warm.670039",
+  "replaces": "music:warm",
+  "file": "sound/music/warm-670039.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "warm"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/Seth_Makes_Sounds/sounds/670039/",
+   "licence": "CC0",
+   "soundId": "670039",
+   "author": "Seth_Makes_Sounds",
+   "date": "2026-12-29",
+   "attribution": "Chill Background Music"
+  }
+ },
+ {
+  "id": "music.warm.173122",
+  "replaces": "music:warm",
+  "file": "sound/music/warm-173122.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "warm"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/_steef/sounds/173122/",
+   "licence": "CC0",
+   "soundId": "173122",
+   "author": "_steef",
+   "date": "2026-12-29",
+   "attribution": "ukulele.wav"
+  }
+ },
+ {
+  "id": "music.warm.523825",
+  "replaces": "music:warm",
+  "file": "sound/music/warm-523825.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "warm"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/Garuda1982/sounds/523825/",
+   "licence": "CC0",
+   "soundId": "523825",
+   "author": "Garuda1982",
+   "date": "2026-12-29",
+   "attribution": "acoustic guitar melody picking relaxing"
+  }
+ },
+ {
+  "id": "music.sad.330599",
+  "replaces": "music:sad",
+  "file": "sound/music/sad-330599.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "sad"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/Dasgoat/sounds/330599/",
+   "licence": "CC0",
+   "soundId": "330599",
+   "author": "Dasgoat",
+   "date": "2026-12-29",
+   "attribution": "The sad piano"
+  }
+ },
+ {
+  "id": "music.sad.522588",
+  "replaces": "music:sad",
+  "file": "sound/music/sad-522588.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "sad"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/ZHR%C3%98/sounds/522588/",
+   "licence": "CC0",
+   "soundId": "522588",
+   "author": "ZHRØ",
+   "date": "2026-12-29",
+   "attribution": "sad piano.mp3"
+  }
+ },
+ {
+  "id": "music.sad.530977",
+  "replaces": "music:sad",
+  "file": "sound/music/sad-530977.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "sad"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/michael_grinnell/sounds/530977/",
+   "licence": "CC0",
+   "soundId": "530977",
+   "author": "michael_grinnell",
+   "date": "2026-12-29",
+   "attribution": "Sad Piano Chord Progression"
+  }
+ },
+ {
+  "id": "music.tense.387223",
+  "replaces": "music:tense",
+  "file": "sound/music/tense-387223.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "tense"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/awrmacd/sounds/387223/",
+   "licence": "CC0",
+   "soundId": "387223",
+   "author": "awrmacd",
+   "date": "2026-12-29",
+   "attribution": "Orchestral Suspense Loop 1"
+  }
+ },
+ {
+  "id": "music.tense.554779",
+  "replaces": "music:tense",
+  "file": "sound/music/tense-554779.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "tense"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/BaDoink/sounds/554779/",
+   "licence": "CC0",
+   "soundId": "554779",
+   "author": "BaDoink",
+   "date": "2026-12-29",
+   "attribution": "Mystery.wav"
+  }
+ },
+ {
+  "id": "music.tense.665215",
+  "replaces": "music:tense",
+  "file": "sound/music/tense-665215.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "tense"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/danlucaz/sounds/665215/",
+   "licence": "CC0",
+   "soundId": "665215",
+   "author": "danlucaz",
+   "date": "2026-12-29",
+   "attribution": "Mystery Loop #3"
+  }
+ },
+ {
+  "id": "music.spooky.712798",
+  "replaces": "music:spooky",
+  "file": "sound/music/spooky-712798.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "spooky"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/Antenalosmusic/sounds/712798/",
+   "licence": "CC0",
+   "soundId": "712798",
+   "author": "Antenalosmusic",
+   "date": "2026-12-29",
+   "attribution": "Scary Music Box for Spooky Scenes"
+  }
+ },
+ {
+  "id": "music.spooky.595097",
+  "replaces": "music:spooky",
+  "file": "sound/music/spooky-595097.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "spooky"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/josefpres/sounds/595097/",
+   "licence": "CC0",
+   "soundId": "595097",
+   "author": "josefpres",
+   "date": "2026-12-29",
+   "attribution": "Halloween podcast 001 loop 80 bpm.wav"
+  }
+ },
+ {
+  "id": "music.spooky.507065",
+  "replaces": "music:spooky",
+  "file": "sound/music/spooky-507065.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "spooky"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/Stormfalldrake/sounds/507065/",
+   "licence": "CC0",
+   "soundId": "507065",
+   "author": "Stormfalldrake",
+   "date": "2026-12-29",
+   "attribution": "Creepy music box.wav"
+  }
+ },
+ {
+  "id": "music.heroic.716478",
+  "replaces": "music:heroic",
+  "file": "sound/music/heroic-716478.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "heroic"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/MusicByMisterbates/sounds/716478/",
+   "licence": "CC0",
+   "soundId": "716478",
+   "author": "MusicByMisterbates",
+   "date": "2026-12-29",
+   "attribution": "Emotional appealing adventure soundtrack"
+  }
+ },
+ {
+  "id": "music.heroic.621294",
+  "replaces": "music:heroic",
+  "file": "sound/music/heroic-621294.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "heroic"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/WelvynZPorterSamples/sounds/621294/",
+   "licence": "CC0",
+   "soundId": "621294",
+   "author": "WelvynZPorterSamples",
+   "date": "2026-12-29",
+   "attribution": "Orchestral Score 1 - NOT mastered.wav"
+  }
+ },
+ {
+  "id": "music.heroic.725162",
+  "replaces": "music:heroic",
+  "file": "sound/music/heroic-725162.mp3",
+  "mic": "room",
+  "seconds": 74,
+  "lufs": -18.4,
+  "tags": [
+   "music",
+   "heroic"
+  ],
+  "receipt": {
+   "source": "freesound",
+   "url": "https://freesound.org/people/dominictreis/sounds/725162/",
+   "licence": "CC0",
+   "soundId": "725162",
+   "author": "dominictreis",
+   "date": "2026-12-29",
+   "attribution": "Epic Orchestral Intro Music"
+  }
+ }
+]

@@ -1,7 +1,7 @@
 import "server-only";
 import path from "node:path";
 import type { SceneTimeline } from "../../remotion/schema";
-import type { SoundMix } from "../../remotion/sound/mix";
+import { soundKey, type SoundMix } from "../../remotion/sound/mix";
 import type { SoundPlan } from "../../remotion/stage/types";
 import { isDemo } from "../demo";
 import { env } from "../env";
@@ -10,6 +10,7 @@ import { fillMix, loadManifestFile } from "./files";
 import { wavToMp3 } from "../ffmpeg";
 import fs from "node:fs/promises";
 import { planReelSound, type PlanOpts } from "./plan";
+import { trackFor } from "./tracks";
 
 /**
  * The server step that makes a reel's sound (MASTER item 11): plan it, render every sound it needs (once: files are
@@ -19,8 +20,9 @@ import { planReelSound, type PlanOpts } from "./plan";
  * of that user's reels. Sounds are stored as MP3 (a tenth of a WAV) when ffmpeg can encode them. Never throws: on any
  * failure the mix comes back with the sounds it could make, and `flags` say what is missing.
  */
-export async function withSoundBank(timeline: SceneTimeline, userId: string, opts: PlanOpts = {}): Promise<SoundMix> {
-  const { mix, refs } = planReelSound(timeline, opts);
+export async function withSoundBank(timeline: SceneTimeline, userId: string, opts: PlanOpts & { /** the music of this customer's last reels, newest first */ heard?: readonly string[] } = {}): Promise<SoundMix> {
+  const plan = planReelSound(timeline, opts);
+  let { mix, refs } = plan;
   if (!mix.enabled) return mix;
   const notes: string[] = [];
   const manifest = await loadManifestFile(undefined, notes);
@@ -28,6 +30,9 @@ export async function withSoundBank(timeline: SceneTimeline, userId: string, opt
   const tier = st?.sound?.tier;
   const base = env.appUrl();
   const publicUrl = (file: string) => `${base}/${file}`;
+  // a toon reel plays a real recording from the app's own library; the computed music is only made when there is none
+  const track = timeline.toon && mix.music ? trackFor(mix.music.ref.mood, timeline, opts.heard) : null;
+  if (track && mix.music) { const { key } = mix.music; mix = { ...mix, music: { ...mix.music, url: publicUrl(track.file) } }; refs = refs.filter((r) => soundKey(r) !== key); }
   // the extension each stored key has (mp3 when it could be encoded, else wav)
   const ext = new Map<string, "mp3" | "wav">();
   const encode = async (key: string, raw: Uint8Array): Promise<{ body: Buffer; ext: "mp3" | "wav" }> => {

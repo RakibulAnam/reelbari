@@ -32,6 +32,16 @@ export async function reelOf(j: Who): Promise<Reel> {
   return { stage: row.stage === "script" ? "script" : "approved", prompt: row.prompt ?? "", timeline: SceneTimelineSchema.parse(row.timeline) };
 }
 
+/** The music under this customer's last reels, newest first, so the next one plays something else. Never in the way. */
+export async function knownMusic(j: Who): Promise<string[]> {
+  try {
+    const rows: { timeline: unknown }[] = isDemo()
+      ? read((db) => db.projects.filter((p) => p.user_id === j.user_id && p.id !== j.project_id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 6))
+      : (await createAdminClient().from("projects").select("timeline").eq("user_id", j.user_id).neq("id", j.project_id).order("created_at", { ascending: false }).limit(6)).data ?? [];
+    return rows.flatMap((r) => { const u = (r.timeline as { soundMix?: { music?: { url?: unknown } } } | null)?.soundMix?.music?.url; return typeof u === "string" ? [u] : []; });
+  } catch { return []; }
+}
+
 /**
  * The people of this customer's last reels, two of each: the design team makes nobody who looks just like them. Read as
  * plain data and never in the way: a reel that cannot be read counts as nobody.
