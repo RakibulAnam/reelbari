@@ -1,5 +1,5 @@
 "use client";
-import { Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Shuffle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -7,22 +7,23 @@ import { AuthSheet } from "@/components/auth/auth-sheet";
 import { useSay } from "@/components/lang";
 import { TooLong, type Long } from "@/components/studio/too-long";
 import { Steps } from "@/components/studio/steps";
-import { StoryChoice, StoryFromToggle, type StoryFrom } from "@/components/studio/story-choice";
+import { StoryChoice, type StoryFrom } from "@/components/studio/story-choice";
 import { StylePicker } from "@/components/studio/style-picker";
 import { Writing } from "@/components/studio/writing";
 import { Button } from "@/components/ui/button";
-import { Label, Select, Textarea } from "@/components/ui/input";
-import { readInput } from "@/lib/director/plan";
+import { Label, Textarea } from "@/components/ui/input";
 import { checkIdea } from "@/lib/guard";
 import { GENRES, genrePrompt, type Genre, type StorySeconds } from "@/lib/stock/genres";
 import { styleName } from "@/lib/ui/styles";
 import { cn } from "@/lib/utils";
-import { MAX_PASTE, MAX_REEL_SEC, TRIAL_MAX_SEC } from "@/remotion/meta";
+import { MAX_PASTE, TRIAL_MAX_SEC } from "@/remotion/meta";
 import { STYLE_CHOICE } from "@/remotion/looks/ready";
 import { canonicalTemplate, LAUNCH_TEMPLATES, type ArtStyle, type AspectRatio, type Language } from "@/remotion/schema";
 
 const DRAFT_KEY = "reelbari:draft";
-type Draft = { template: string; topic: string; aspectRatio: AspectRatio; language: Language; seconds: number; from?: StoryFrom; genres?: Genre[]; storySeconds?: StorySeconds; savedAt: number };
+/** seconds of a story written from an idea whose text names no length */
+const IDEA_SEC = 30;
+type Draft = { template: string; topic: string; aspectRatio: AspectRatio; language: Language; from?: StoryFrom; genres?: Genre[]; storySeconds?: StorySeconds; savedAt: number };
 
 export function NewVideoForm({
   onTrial,
@@ -52,8 +53,8 @@ export function NewVideoForm({
   // Reels only: every video is tall 9:16.
   const aspectRatio: AspectRatio = "9:16";
   const { t, n, bn, lang, err } = useSay();
-  const [language, setLanguage] = useState<Language>(lang);
-  const [seconds, setSeconds] = useState(30);
+  // a script is heard in its own language, an idea in the one it is written in or asks for; this is only for a text that does not say
+  const language: Language = lang;
   // their own script, or a story from us: then the kinds and the length are all we ask
   const [from, setFrom] = useState<StoryFrom>("script");
   const [genres, setGenres] = useState<Genre[]>([]);
@@ -62,9 +63,6 @@ export function NewVideoForm({
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<string | null>(null);
   const idea = useMemo(() => checkIdea(topic), [topic]);
-  // the server reads the text (any form, any length); here is only a quick guess, for the words on this page
-  const isScript = useMemo(() => readInput(topic).kind === "script", [topic]);
-  const limit = onTrial ? TRIAL_MAX_SEC : MAX_REEL_SEC;
   /** the text is longer than the reel: what would be left out. It belongs to the text it was said of */
   const [long, setLong] = useState<(Long & { topic: string }) | null>(null);
   const [shortening, setShortening] = useState(false);
@@ -83,8 +81,6 @@ export function NewVideoForm({
         const saved = d.template ? canonicalTemplate(d.template) : null;
         if (!initialTemplate && saved && (LAUNCH_TEMPLATES as readonly string[]).includes(saved)) setTemplate(saved as ArtStyle);
         if (typeof d.topic === "string") setTopic(d.topic);
-        if (d.language === "bn" || d.language === "en") setLanguage(d.language);
-        if (typeof d.seconds === "number") setSeconds(d.seconds);
         if (d.from === "genre") setFrom("genre");
         if (Array.isArray(d.genres)) setGenres(GENRES.filter((g) => d.genres!.includes(g)));
         if (d.storySeconds === 70) setStorySeconds(70);
@@ -98,12 +94,12 @@ export function NewVideoForm({
   // Save only after the stored draft has been applied, so a first render with defaults can't overwrite it.
   useEffect(() => {
     if (!restored) return;
-    const d: Draft = { template, topic, aspectRatio, language, seconds, from, genres, storySeconds, savedAt: Date.now() };
+    const d: Draft = { template, topic, aspectRatio, language, from, genres, storySeconds, savedAt: Date.now() };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-  }, [restored, template, topic, aspectRatio, language, seconds, from, genres, storySeconds]);
+  }, [restored, template, topic, aspectRatio, language, from, genres, storySeconds]);
 
   const generate = useCallback(async (long?: "cut" | "short") => {
-    const cur: Draft = { template, topic, aspectRatio, language, seconds, savedAt: Date.now() };
+    const cur: Draft = { template, topic, aspectRatio, language, savedAt: Date.now() };
     setLoading(true); setShortening(long === "short");
     window.scrollTo({ top: 0 });
     // while the request runs, the page asks for its place in line and shows it
@@ -120,7 +116,7 @@ export function NewVideoForm({
           template: cur.template,
           aspectRatio: "9:16",
           language: cur.language,
-          targetSeconds: cur.seconds,
+          targetSeconds: IDEA_SEC,
           // their yes to leaving out the lines they were shown
           cutOk: long === "cut",
           // or for the shorter version our writer makes
@@ -152,7 +148,7 @@ export function NewVideoForm({
       clearInterval(poll);
       setWaiting(null);
     }
-  }, [template, topic, aspectRatio, language, seconds, router, err]);
+  }, [template, topic, aspectRatio, language, router, err]);
 
   // ── No script: one press gets a story (a ready one at once, or one written now) and opens its script page. ──
   const getStory = useCallback(async () => {
@@ -196,7 +192,7 @@ export function NewVideoForm({
 
   const shownTopic = topic.trim();
 
-  if (loading) return <div className="mt-6"><Steps current={0} /><Writing template={template} what={from === "genre" ? "story" : shortening ? "short" : isScript ? "script" : "idea"} ahead={waiting} /></div>;
+  if (loading) return <div className="mt-6"><Steps current={0} /><Writing template={template} what={from === "genre" ? "story" : shortening ? "short" : "read"} ahead={waiting} /></div>;
 
   return (
     <form onSubmit={submit} className="mt-6 space-y-9">
@@ -209,14 +205,13 @@ export function NewVideoForm({
           </p>
         ) : null}
         {back ? <p role="status" className="mt-6 text-[16px] font-semibold text-ink">{t("সাইন ইন হয়েছে। আপনার লেখা আর পছন্দ সব আগের মতোই আছে।", "You are signed in. What you wrote and chose is still here.")}</p> : null}
-        <div className="mt-7"><StoryFromToggle value={from} onChange={(v) => { setFrom(v); setError(null); }} bn={bn} /></div>
-        <h1 className="mt-7 text-[clamp(32px,4.4vw,52px)] font-bold leading-[1.2]">{from === "genre" ? t("গল্প আমরা দেব", "We bring the story") : t("আপনার স্ক্রিপ্ট দিন", "Paste your script")}</h1>
+        <h1 className="mt-7 text-[clamp(32px,4.4vw,52px)] font-bold leading-[1.2]">{from === "genre" ? t("গল্প আমরা দেব", "We bring the story") : t("যা আছে, এখানে দিন", "Paste anything")}</h1>
         <p className="mt-2 max-w-[36rem] text-[18px] text-muted-foreground">
-          {from === "genre" ? t("কিছু লিখতে হবে না। বেছে নিন, গল্প পড়ুন, ভালো লাগলে রিল বানান।", "Nothing to type. Choose, read the story, and make the reel if you like it.") : t("আপনার লেখা প্রতিটা কথা হুবহু থাকবে। এক লাইনের আইডিয়া লিখলেও চলবে।", "Every word you wrote stays as it is. A one-line idea works too.")}
+          {from === "genre" ? t("কিছু লিখতে হবে না। বেছে নিন, গল্প পড়ুন, ভালো লাগলে রিল বানান।", "Nothing to type. Choose, read the story, and make the reel if you like it.") : t("স্ক্রিপ্ট, গল্প, চ্যাট, ChatGPT-র উত্তর, বা এক লাইনের আইডিয়া। যেভাবে আছে সেভাবেই।", "A script, a story, a chat, an answer from ChatGPT, or a one-line idea. Just as it is.")}
         </p>
       </div>
       {from === "genre" ? <StoryChoice genres={genres} onGenres={setGenres} seconds={storySeconds} onSeconds={setStorySeconds} onTrial={onTrial} bn={bn} /> : <div className="space-y-2.5">
-        <Label htmlFor="topic" className="text-[17px]">{t("আপনার স্ক্রিপ্ট", "Your script")}</Label>
+        <Label htmlFor="topic" className="sr-only">{t("আপনার লেখা", "Your text")}</Label>
         <Textarea
           id="topic"
           lang={language}
@@ -236,42 +231,22 @@ export function NewVideoForm({
           </p>
         ) : null}
         <p id="topic-help" className={cn("text-[14px]", showIdeaProblem ? "font-semibold text-destructive" : "text-muted-foreground")}>
-          {showIdeaProblem && !idea.ok ? err(idea.reason) : t("যেভাবে আছে সেভাবেই পেস্ট করুন: ChatGPT-র স্ক্রিপ্ট, চ্যাট, গল্প, টেবিল, সবই চলে। কোনটা কথা আর কোনটা দৃশ্য, আমরা বুঝে নেব।", "Paste it as it is: a script from ChatGPT, a chat, a story, a table. We work out what is said and what is seen.")}
+          {showIdeaProblem && !idea.ok ? err(idea.reason) : t("কোনটা কথা আর কোনটা দৃশ্য, আমরা বুঝে নেব। আইডিয়া দিলে গল্পটা আমরা লিখব; কত সেকেন্ড চান, লেখার ভেতরেই বলে দিন।", "We work out what is said and what is seen. From an idea we write the story; if you want a certain length, just say so in the text.")}
         </p>
         {!llmConfigured ? <p className="text-[13px] text-ink">No LLM_API_KEY is set, so you will get a demo storyboard.</p> : null}
       </div>}
 
       {STYLE_CHOICE ? <StylePicker value={template} onChange={setTemplate} /> : null}
 
-      {from === "script" && isScript && idea.ok ? <p className="max-w-[44rem] text-[16px] text-ink">{t(`ভাষা আর দৈর্ঘ্য আপনার স্ক্রিপ্ট থেকেই আসবে, সর্বোচ্চ ${n(limit)} সেকেন্ড।`, `The language and the length come from your script, up to ${limit} seconds.`)}</p> : <div className="grid gap-6 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="lang" className="text-[17px]">{t("রিলের ভাষা", "Language of the reel")}</Label>
-          <Select id="lang" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-            <option value="bn">{t("বাংলা", "Bangla")}</option>
-            <option value="en">{t("ইংরেজি", "English")}</option>
-          </Select>
-        </div>
-        {from === "genre" ? null : <div className="space-y-2">
-          {onTrial ? (
-            <>
-              <p className="text-[17px] font-bold text-foreground">{t("কত বড়", "Length")}</p>
-              <p className="flex min-h-11 items-center text-[16px] text-ink">{t(`প্রায় ${n(TRIAL_MAX_SEC)} সেকেন্ড (ফ্রি রিল)`, `About ${TRIAL_MAX_SEC} seconds (the free reel)`)}</p>
-            </>
-          ) : (
-            <>
-              <Label htmlFor="secs" className="text-[17px]">{t(`কত বড়: প্রায় ${n(seconds)} সেকেন্ড`, `Length: about ${seconds} seconds`)}</Label>
-              <input id="secs" type="range" min={15} max={MAX_REEL_SEC} step={5} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="h-11 w-full accent-primary" />
-            </>
-          )}
-        </div>}
-      </div>}
-
       <div>
         {error ? <p role="alert" className="mb-4 max-w-[44rem] rounded-[14px] border-2 border-destructive bg-card px-4 py-3 text-[16px] font-semibold text-destructive">{error}</p> : null}
         <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={!restored || (from === "script" && !ready)}>
-          <Sparkles className="h-4 w-4" /> {from === "genre" ? t("গল্প দেখান", "Show me a story") : isScript && idea.ok ? t("স্ক্রিপ্ট সাজান", "Prepare my script") : t("স্ক্রিপ্ট লিখুন", "Write my script")}
+          {from === "genre" ? <><Sparkles className="h-4 w-4" /> {t("গল্প দেখান", "Show me a story")}</> : <>{t("পরের ধাপ", "Next")} <ArrowRight className="h-5 w-5" aria-hidden /></>}
         </Button>
-        <p className="mt-3 text-[15px] text-muted-foreground">{from === "script" && !topic.trim() ? t("শুরু করতে ওপরের বাক্সে স্ক্রিপ্ট বা এক লাইনের আইডিয়া লিখুন। ", "To begin, write a script or a one-line idea in the box above. ") : null}{signedIn ? t("এটা ফ্রি। আগে স্ক্রিপ্ট পড়বেন, তারপর রিল।", "This is free. You read the script first; the reel comes after.") : t("এটা ফ্রি। এরপর সাইন ইন করতে হবে, আপনার লেখা থেকে যাবে।", "This is free. Next you sign in; what you wrote stays.")}</p>
+        <p className="mt-3 text-[15px] text-muted-foreground">{signedIn ? t("এটা ফ্রি। আগে পুরোটা দেখবেন, তারপর রিল।", "This is free. You see all of it first; the reel comes after.") : t("এটা ফ্রি। এরপর সাইন ইন করতে হবে, আপনার লেখা থেকে যাবে।", "This is free. Next you sign in; what you wrote stays.")}{from === "script" && onTrial ? t(` ফ্রি রিল প্রায় ${n(TRIAL_MAX_SEC)} সেকেন্ডের।`, ` The free reel is about ${TRIAL_MAX_SEC} seconds.`) : null}</p>
+        <button type="button" onClick={() => { setFrom(from === "genre" ? "script" : "genre"); setError(null); window.scrollTo({ top: 0 }); }} className="mt-6 inline-flex min-h-11 cursor-pointer items-center gap-2 text-left text-[16px] font-bold text-pink underline-offset-4 hover:underline">
+          {from === "genre" ? <><ArrowLeft className="h-4 w-4 shrink-0" aria-hidden /> {t("আমার নিজের লেখা আছে", "I have my own text")}</> : <><Shuffle className="h-4 w-4 shrink-0" aria-hidden /> {t("মাথায় কিছু নেই? আমরা একটা গল্প দিই", "Nothing in mind? We can bring a story")}</>}
+        </button>
       </div>
       <AuthSheet
         open={authOpen}

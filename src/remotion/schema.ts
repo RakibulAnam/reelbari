@@ -845,7 +845,9 @@ export const SceneTimelineSchema = z.preprocess((raw) => {
   /** the user's own direction for the whole video, word for word (a storyboard's "Animation tips", "Notes") */
   direction: nullish(shortText(600).optional()),
   /** made from a pasted text by the reader (src/lib/script): what of the text is not in the film, and why */
-  left: nullish(list(z.object({ text: shortText(400), why: shortText(20) }), 60).optional()),
+  left: nullish(list(z.object({ text: shortText(400), why: shortText(20), /** the scene it stood before */ at: z.number().optional().catch(undefined),
+    /** what it was as a scene (src/lib/script/edit.ts), so that it can be put back as it was */
+    beat: z.object({ who: z.string(), say: z.string(), see: z.string(), screen: z.string(), aside: z.string() }).optional().catch(undefined) }), 60).optional()),
   /** the studio's production brief the reel was staged from (src/lib/studio/brief.ts): places, pieces, who is seen, the look */
   brief: z.any().optional(),
   /** the reel's planned and rendered sound (src/lib/sound: beds, music, contact sounds), made with the voices; read by SoundLayer */

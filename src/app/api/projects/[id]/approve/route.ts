@@ -10,6 +10,7 @@ import { addJob, isActive, latestJob } from "@/lib/jobs/store";
 import { jobView } from "@/lib/jobs/view";
 import { chargeReel } from "@/lib/reels";
 import { saidBy } from "@/lib/script";
+import { longest, rowsOf, rowsSeconds, tooLongNow } from "@/lib/script/edit";
 import { allowBuild, spendVoice } from "@/lib/usage";
 
 export const runtime = "nodejs";
@@ -39,6 +40,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       const blocked = approvalBlock(reel.timeline, reel.prompt);
       if (blocked) throw new HttpError(409, blocked);
       if (!isRead(reel.timeline)) throw new HttpError(409, NOT_THIS_ONE);
+      // its owner may have put more into it by hand than one reel holds: nothing is charged for a film that would be cut
+      if (reel.timeline.left) { const now = rowsSeconds(reel.timeline, rowsOf(reel.timeline)), limit = longest((await getProfile(user.id)).credits); if (tooLongNow(now, limit)) throw new HttpError(409, `This film is about ${Math.round(now)} seconds and this reel can be ${limit}. Leave something out first.`); }
       if (reel.timeline.voice.provider === "openai" && !isDemo() && (await getProfile(user.id)).plan === "free") throw new HttpError(403, "Pro voices require a paid pack. Switch to a free Edge voice.");
       await allowBuild(user.id);
       await spendVoice(user.id, "voice");

@@ -9,6 +9,7 @@ import { inLine, queueFull } from "./draft-queue";
 import { DeadlineError, RefusalError, analyzeRequest, generateTimeline, work, writeStory } from "./llm";
 import { fitFilm, type Film } from "./script/film";
 import { alreadyRead, changedDraft, filmDraft, ideaFilm, readPastedText, shorterFilm, tooManyWords } from "./script/pasted";
+import { ideaLanguage, saidAsWritten } from "./script/write";
 import { rewriteInput } from "./script";
 import { spendAiCall } from "./usage";
 import { MAX_REEL_SEC, TRIAL_MAX_SEC } from "../remotion/meta";
@@ -69,7 +70,7 @@ export type DraftInput = {
 export function settleInput(input: DraftInput): { as: InputAs; targetSeconds: number } {
   const reading = readInput(input.topic, input.as);
   if (reading.kind !== "script") return { as: "idea", targetSeconds: Math.min(input.limit, input.targetSeconds) };
-  if (!reading.lines.length) throw new HttpError(422, "We found no spoken lines in this script. Write what is said, or choose \"This is an idea\".");
+  if (!reading.lines.length) throw new HttpError(422, "We found no spoken lines in this script. Write what is said, or what the story is about.");
   const fit = scriptFit(reading, input.limit);
   if (fit.tooManyPeople) throw new HttpError(422, "More than 6 people speak in this script. A reel holds at most 6: give some lines to the narrator or to fewer people.");
   if (!fit.fits && !(input.cutOk && fit.canCut)) throw new HttpError(409, `Your script takes about ${Math.round(fit.fullSeconds)} seconds to say, and this reel can be ${input.limit} seconds. ${fit.canCut ? "Shorten it, or agree to leave out the lines shown under the box." : "Please shorten it."}`);
@@ -93,8 +94,10 @@ export async function writeDraft(userId: string, input: DraftInput, opts: { tag?
     }
     if (!film) throw notFilmed(input.topic);
     // (the reading and what is written after it are one draft of the day's allowance)
-    if (film.kind === "idea" && input.as !== "script") { const want = film.stated && film.stated >= 10 ? film.stated : input.targetSeconds; return written(await asked(input, opts, () => ideaFilm(input.topic, input.language, Math.min(input.limit, want), input.limit))); }
-    if (!film.beats.length) throw new HttpError(422, "We found no spoken lines in this script. Write what is said, or choose \"This is an idea\".");
+    if (film.kind === "idea" && input.as !== "script") { const want = film.stated && film.stated >= 10 ? film.stated : input.targetSeconds; return written(await asked(input, opts, () => ideaFilm(input.topic, ideaLanguage(input.topic, input.language), Math.min(input.limit, want), input.limit))); }
+    // "say my own words": an idea is told by the narrator as it is written
+    if (film.kind === "idea") film = saidAsWritten(film, input.topic);
+    if (!film.beats.length) throw new HttpError(422, "We found no spoken lines in this script. Write what is said, or what the story is about.");
     const fit = fitFilm(film, input.limit), whole = film; if (!fit.fits && input.shortOk) return written(await asked(input, opts, () => shorterFilm(input.topic, whole, input.limit)));
     if (!fit.fits && !(input.cutOk && fit.canCut)) return long(fit.full, fit.canCut, fit.dropped, true);
     return written(fit.film);

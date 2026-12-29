@@ -5,24 +5,6 @@ import { cn } from "@/lib/utils";
 export type StoryFrom = "script" | "genre";
 const RING = "peer-focus-visible:outline-none peer-focus-visible:ring-4 peer-focus-visible:ring-pink/50";
 
-/** Has a script, or wants one: two radio buttons that look like a switch, so the arrow keys and a screen reader work. */
-export function StoryFromToggle({ value, onChange, bn }: { value: StoryFrom; onChange: (v: StoryFrom) => void; bn: boolean }) {
-  const say: Record<StoryFrom, string> = bn ? { script: "আমার স্ক্রিপ্ট আছে", genre: "স্ক্রিপ্ট নেই" } : { script: "I have a script", genre: "No script" };
-  return (
-    <fieldset className="w-full max-w-[34rem]">
-      <legend className="sr-only">{bn ? "আপনার কি স্ক্রিপ্ট আছে?" : "Do you have a script?"}</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-[20px] border-[3px] border-ink bg-card p-1">
-        {(["script", "genre"] as const).map((v) => (
-          <label key={v} className="cursor-pointer">
-            <input type="radio" name="story-from" value={v} checked={value === v} onChange={() => onChange(v)} className="peer sr-only" />
-            <span className={cn("flex min-h-12 items-center justify-center rounded-[14px] px-2 text-center text-[16px] font-bold leading-tight text-ink transition-colors sm:text-[18px]", value === v ? "bg-ink text-white" : "hover:bg-marigold/40", RING)}>{say[v]}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 /** What kind of story, and how long: taps only. No kind chosen means any. */
 export function StoryChoice({ genres, onGenres, seconds, onSeconds, onTrial, bn }: { genres: Genre[]; onGenres: (g: Genre[]) => void; seconds: StorySeconds; onSeconds: (s: StorySeconds) => void; onTrial: boolean; bn: boolean }) {
   return (

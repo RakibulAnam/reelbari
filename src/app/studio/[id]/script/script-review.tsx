@@ -1,10 +1,11 @@
 "use client";
 import { VIDEO_KEEP_HOURS } from "@/lib/render/expiry";
-import { Check, Info, Loader2, RotateCcw, Shuffle, Sparkles } from "lucide-react";
+import { Check, Info, Loader2, RotateCcw, Shuffle, Sparkles, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSay } from "@/components/lang";
+import { FilmEditor, LeftList } from "@/components/studio/film-editor";
 import { ScriptScenes } from "@/components/studio/script-scenes";
 import { Steps } from "@/components/studio/steps";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Label, Textarea } from "@/components/ui/input";
 import { approvalBlock, leftOut, readInput, readPasted, saysExactly, scriptFit } from "@/lib/director/plan";
 import { review } from "@/lib/director/direct";
 import { MAX_REWRITES, saidBy } from "@/lib/script";
+import { allTheirs, longest, MOST_ROWS, putBack, rowsOf, rowsSeconds, sameRows, speakersOf, takeOut, tooLongNow, type Edited, type Row } from "@/lib/script/edit";
 import { genrePrompt, readGenrePrompt } from "@/lib/stock/genres";
 import { sayNote } from "@/lib/ui/errors";
 import { styleName as nameOf } from "@/lib/ui/styles";
@@ -41,11 +43,36 @@ export function ScriptReview({
   const [timeline, setTimeline] = useState(initialTimeline);
   const [rewritesLeft, setRewritesLeft] = useState(initialRewritesLeft);
   const [feedback, setFeedback] = useState("");
-  const [busy, setBusy] = useState<null | "rewrite" | "make" | "another">(null);
+  const [busy, setBusy] = useState<null | "rewrite" | "make" | "another" | "exact">(null);
   const [storyNote, setStoryNote] = useState<{ type: "error" | "ok"; text: string } | null>(null);
   const [message, setMessage] = useState<{ type: "error" | "ok"; text: string } | null>(null);
 
-  const seconds = Math.round(timeline.scenes.reduce((sum, s) => sum + s.durationSec, 0));
+  // ── What the owner changes by hand: shown at once, saved behind it, undone one step at a time. ──
+  const film = !!timeline.left;
+  const [edit, setEdit] = useState<Edited>(() => ({ rows: rowsOf(initialTimeline), left: initialTimeline.left ?? [] }));
+  const [undo, setUndo] = useState<Edited[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** the draft as the server has it, and the saves still on their way, one after another */
+  const stored = useRef(initialTimeline), queue = useRef<Promise<boolean>>(Promise.resolve(true)), latest = useRef(edit);
+  const take = (t: SceneTimeline) => { stored.current = t; const e = { rows: rowsOf(t), left: t.left ?? [] }; latest.current = e; setTimeline(t); setEdit(e); };
+  const save = (): Promise<boolean> => (queue.current = queue.current.then(async () => {
+    const now = latest.current, was = rowsOf(stored.current); if (sameRows(was, now.rows) && JSON.stringify(stored.current.left ?? []) === JSON.stringify(now.left)) { setSaveError(null); return true; }
+    try {
+      const res = await fetch(`/api/projects/${projectId}/edit`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ was, rows: now.rows, left: now.left }) });
+      const data = (await res.json()) as { timeline?: SceneTimeline; error?: string }; if (!res.ok || !data.timeline) throw new Error(data.error);
+      if (latest.current === now) take(data.timeline); else { stored.current = data.timeline; setTimeline(data.timeline); }
+      setSaveError(null); return true;
+    } catch (e) { setSaveError(sayErr(e, say("বদলটা রাখা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।", "Your change was not saved. Check your connection and try again."))); return false; }
+  }));
+  const change = (next: Edited, back = true) => { const before = latest.current; /* (read now: React runs the updater later) */ if (back) setUndo((u) => [...u.slice(-29), before]); latest.current = next; setEdit(next); void save(); };
+  const undoLast = () => { const e = undo.at(-1); if (!e) return; setUndo(undo.slice(0, -1)); setOpen(null); change(e, false); };
+  const people = useMemo(() => speakersOf(timeline), [timeline]);
+  const saveRow = (r: Row) => { if (!sameRows(edit.rows.filter((x) => x.id === r.id), [r])) change({ ...edit, rows: edit.rows.map((x) => (x.id === r.id ? r : x)) }); };
+  const bringBack = (k: number) => { const { id, ...next } = putBack(edit, k, people); if (id) { change(next); setOpen(id); } };
+
+  const seconds = Math.round(film ? rowsSeconds(timeline, edit.rows) : timeline.scenes.reduce((sum, s) => sum + s.durationSec, 0));
+  const limit = longest(credits), over = film && (credits > 0 || trialAvailable) && tooLongNow(seconds, limit);
   // the director's checks on this draft (the same ones whoever wrote it)
   const issues = useMemo(() => review(timeline).issues.map((x) => sayNote(x, lang)).filter((x): x is string => !!x), [timeline, lang]);
   const styleName = nameOf(timeline.template, lang);
@@ -53,9 +80,11 @@ export function ScriptReview({
   // a pasted script longer than the reel: say exactly which of their lines were left out
   const fitNote = useMemo(() => (timeline.writer === "ai" && timeline.template !== "toon" ? leftOut(topic, timeline) : null), [topic, timeline]);
   // said only when it is true of what is on the page: after a rewrite the words may be the writer's
-  const exact = useMemo(() => timeline.left ? !!timeline.production?.keepWords : timeline.template !== "toon" && timeline.production?.input === "script" && saysExactly(timeline.scenes, scriptFit(readInput(topic, "script"), 1e4).lines), [topic, timeline]);
+  const exact = useMemo(() => film ? timeline.production?.input === "script" && !edit.left.some((l) => l.why === "you") && allTheirs(edit.rows, topic) : timeline.template !== "toon" && timeline.production?.input === "script" && saysExactly(timeline.scenes, scriptFit(readInput(topic, "script"), 1e4).lines), [topic, timeline, film, edit]);
   // what of a pasted text is not in the film, as the reader (src/lib/script) says it
-  const left = timeline.left ?? [], tooLong = left.filter((l) => l.why === "too long"), versions = left.filter((l) => l.why === "version"), other = left.filter((l) => l.why !== "too long" && l.why !== "version");
+  const left = edit.left.map((l, k) => ({ ...l, k })), tooLong = left.filter((l) => l.why === "too long"), versions = left.filter((l) => l.why === "version"), yours = left.filter((l) => l.why === "you"), other = left.filter((l) => !["too long", "version", "you"].includes(l.why));
+  // what they wished for the whole film, in their own words
+  const wish = film && timeline.production?.input === "script" ? timeline.direction?.trim() : "";
   /** made shorter by the writer, not cut by whole lines */
   const short = tooLong.length > 0 && !timeline.production?.keepWords;
   // a story we gave them (they chose only its kind): they can ask for another one
@@ -83,6 +112,8 @@ export function ScriptReview({
   async function rewrite() {
     setBusy("rewrite");
     setMessage(null);
+    // what they changed by hand is part of what is rewritten
+    if (film && !(await save())) { setBusy(null); return; }
     try {
       const res = await fetch(`/api/projects/${projectId}/rewrite`, {
         method: "POST",
@@ -93,7 +124,7 @@ export function ScriptReview({
       // made into a reel (in another tab) while it was being rewritten: that is the page to be on
       if (res.status === 409 && (await reelStarted())) { router.push(`/studio/${projectId}`); return; }
       if (!res.ok || !data.timeline) throw new Error(data.error);
-      setTimeline(data.timeline);
+      take(data.timeline); setUndo([]); setOpen(null);
       router.refresh(); // what cannot be shown is read again from the new script
       if (typeof data.rewritesLeft === "number") setRewritesLeft(data.rewritesLeft);
       setFeedback("");
@@ -115,7 +146,7 @@ export function ScriptReview({
       const res = await fetch("/api/stock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId }) });
       const data = (await res.json()) as { timeline?: SceneTimeline; error?: string };
       if (!res.ok || !data.timeline) throw new Error(data.error);
-      setTimeline(data.timeline);
+      take(data.timeline); setUndo([]); setOpen(null);
       router.refresh(); // what cannot be shown is read again from the new script
       setRewritesLeft(MAX_REWRITES);
       setFeedback("");
@@ -132,8 +163,9 @@ export function ScriptReview({
   async function makeReel() {
     setBusy("make");
     setMessage(null);
+    if (film && !(await save())) { setBusy(null); return; }
     try {
-      const res = await fetch(`/api/projects/${projectId}/approve?background=1`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ said: saidBy(timeline) }) });
+      const res = await fetch(`/api/projects/${projectId}/approve?background=1`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ said: saidBy(film ? stored.current : timeline) }) });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error);
       router.push(`/studio/${projectId}`);
@@ -143,29 +175,40 @@ export function ScriptReview({
     }
   }
 
+  /** the idea's own sentences, told as they stand, instead of the story we wrote from it: a new draft */
+  async function exactly() {
+    setBusy("exact"); setMessage(null);
+    try {
+      const res = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ topic, template: timeline.template, language: timeline.language, targetSeconds: 30, as: "script" }) });
+      const data = (await res.json()) as { id?: string; error?: string }; if (!res.ok || !data.id) throw new Error(data.error); router.push(`/studio/${data.id}/script`);
+    } catch (e) { setMessage({ type: "error", text: sayErr(e) }); setBusy(null); }
+  }
+
   const canMake = credits > 0 || trialAvailable;
   const make = (
-    <Button size="lg" className="w-full" onClick={makeReel} disabled={busy !== null || blocked !== null}>
+    <Button size="lg" className="w-full" onClick={makeReel} disabled={busy !== null || blocked !== null || over || open !== null}>
       {busy === "make" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
       {credits > 0 ? say("১ ক্রেডিটে রিল বানান", "Make my reel for 1 credit") : say("ফ্রি রিল বানান", "Make my free reel")}
     </Button>
   );
+  const wait = over ? say(`গল্পটা এখন ${n(seconds)} সেকেন্ডের, রিলে ধরে ${n(limit)}। কিছু বাদ দিন।`, `The film is now ${seconds} seconds and the reel holds ${limit}. Leave something out.`) : open !== null ? say("আগে খোলা অংশটায় “ঠিক আছে” চাপুন।", "First press “Done” in the part you opened.") : null;
   const note = "mt-5 flex gap-3 rounded-[16px] border-2 border-ink bg-marigold/30 p-4 text-[16px] leading-snug";
+  const backList = (l: typeof left) => <div lang={timeline.language}><LeftList items={l} onBack={bringBack} full={edit.rows.length >= MOST_ROWS} disabled={busy !== null || open !== null} /></div>;
   const divider = "border-t-2 border-dashed border-ink/20 pt-5";
 
   return (
     <div className="mx-auto max-w-[1180px] px-5 pb-10 pt-6">
       <Steps current={1} />
-      <h1 className="mt-7 text-[clamp(30px,4vw,46px)] font-bold leading-[1.2]">{story ? say("আপনার গল্প", "Your story") : say("আপনার স্ক্রিপ্ট", "Your script")}</h1>
+      <h1 className="mt-7 text-[clamp(30px,4vw,46px)] font-bold leading-[1.2]">{story ? say("আপনার গল্প", "Your story") : film ? say("আপনার রিল এমন হবে", "This is your reel") : say("আপনার স্ক্রিপ্ট", "Your script")}</h1>
       <p className="mt-2 max-w-[38rem] text-[18px] text-muted-foreground">
-        {say("পড়ে দেখুন। ভালো লাগলে রিল বানান, না হলে কী বদলাতে চান লিখুন।", "Read it through. If you like it, make the reel. If not, say what to change.")}
+        {film ? say("পড়ে দেখুন। কোথাও ভুল থাকলে সেটায় চাপ দিয়ে ঠিক করুন।", "Read it through. If something is wrong, tap it and put it right.") : say("পড়ে দেখুন। ভালো লাগলে রিল বানান, না হলে কী বদলাতে চান লিখুন।", "Read it through. If you like it, make the reel. If not, say what to change.")}
       </p>
 
       <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <section aria-labelledby="script-title" className="min-w-0">
           <h2 id="script-title" lang={timeline.language} className="text-[26px] font-extrabold leading-[1.25] sm:text-[32px]">{timeline.title}</h2>
           <p className="mt-1.5 text-[16px] text-muted-foreground">
-            {[styleName, say(`প্রায় ${n(seconds)} সেকেন্ড`, `about ${seconds} seconds`), say(`${n(timeline.script?.sections.length || timeline.scenes.length)}টি দৃশ্য`, `${timeline.script?.sections.length || timeline.scenes.length} scenes`), ...(story?.genres.length ? [genrePrompt(story.genres, story.seconds, lang).replace(/^[^:]+: | \([^)]*\)$/g, "")] : [])].join(" · ")}
+            {[styleName, say(`প্রায় ${n(seconds)} সেকেন্ড`, `about ${seconds} seconds`), ...(film ? [] : [say(`${n(timeline.script?.sections.length || timeline.scenes.length)}টি দৃশ্য`, `${timeline.script?.sections.length || timeline.scenes.length} scenes`)]), ...(story?.genres.length ? [genrePrompt(story.genres, story.seconds, lang).replace(/^[^:]+: | \([^)]*\)$/g, "")] : [])].join(" · ")}
           </p>
           {story ? (
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -187,32 +230,27 @@ export function ScriptReview({
           {tooLong.length && short ? (
             <div role="note" className={note}>
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
-              <div>
+              <div className="min-w-0 flex-1">
                 <p>{say("লেখাটা রিলে ধরানোর জন্য ছোট করা হয়েছে। গল্প আর চরিত্র একই, কিছু লাইন নতুন করে লেখা। পড়ে দেখুন, ঠিক আছে কি না।", "Your text was made shorter to fit the reel. The story and the people are the same; some lines are new. Read it to see that it is right.")}</p>
-                <details className="mt-1.5 text-[15px]"><summary className="cursor-pointer font-semibold">{say("কোন কোন অংশ হুবহু নেই", "Which parts are not there word for word")}</summary><ul className="mt-1 list-disc space-y-1 pl-5" lang={timeline.language}>{tooLong.map((l, i) => <li key={i}>{l.text}</li>)}</ul></details>
+                <details className="mt-1.5 text-[15px]"><summary className="cursor-pointer py-1 font-semibold">{say("কোন কোন অংশ হুবহু নেই", "Which parts are not there word for word")}</summary>{backList(tooLong)}</details>
               </div>
             </div>
           ) : tooLong.length ? (
             <div role="note" className={note}>
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
-              <div><p>{say("রিলে ধরে না বলে এগুলো বাদ গেছে:", "Left out, because the reel cannot hold them:")}</p><ul className="mt-1.5 list-disc pl-5" lang={timeline.language}>{tooLong.map((l, i) => <li key={i}>{l.text}</li>)}</ul></div>
+              <div className="min-w-0 flex-1"><p>{say("রিলে ধরে না বলে এগুলো বাদ গেছে:", "Left out, because the reel cannot hold them:")}</p>{backList(tooLong)}</div>
             </div>
           ) : null}
           {versions.length ? (
             <div role="note" className={note}>
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
-              <div>
+              <div className="min-w-0 flex-1">
                 <p>{say("আপনার লেখায় একই গল্প একাধিকভাবে লেখা ছিল। একটা রাখা হয়েছে, বাকিগুলো বাদ।", "Your text held more than one version of the same story. One is used, the others are left out.")}</p>
-                <details className="mt-1.5 text-[15px]"><summary className="cursor-pointer font-semibold">{say("কী কী বাদ গেছে", "What was left out")}</summary><ul className="mt-1 list-disc space-y-1 pl-5" lang={timeline.language}>{versions.map((l, i) => <li key={i}>{l.text}</li>)}</ul></details>
+                <details className="mt-1.5 text-[15px]"><summary className="cursor-pointer py-1 font-semibold">{say("কী কী বাদ গেছে", "What was left out")}</summary>{backList(versions)}</details>
               </div>
             </div>
           ) : null}
-          {other.length ? (
-            <details className="mt-4 text-[15px]">
-              <summary className="cursor-pointer py-1 font-semibold text-ink">{say(`${n(other.length)}টি লেখা গল্পের অংশ নয়, তাই রিলে নেই`, `${other.length} ${other.length === 1 ? "piece" : "pieces"} of your text ${other.length === 1 ? "is" : "are"} not part of the story`)}</summary>
-              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">{other.map((l, i) => <li key={i} className="[overflow-wrap:anywhere]">{l.text}</li>)}</ul>
-            </details>
-          ) : null}
+          {wish ? <p className="mt-4 text-[16px] text-ink"><b>{say("আপনার ইচ্ছা:", "Your wishes:")}</b> {wish} <span className="text-muted-foreground">{say("(ভিডিওতে বলা হবে না, আমরা মানার চেষ্টা করব)", "(not said in the video; we try to follow it)")}</span></p> : null}
           {better ? (
             <p role="note" className="mt-5 rounded-[16px] border-2 border-dashed border-ink/30 p-4 text-[15px] leading-snug">
               {say(`এটা ${(FORMAT_NAME[format!] ?? FORMAT_NAME.explainer)[0]}। ${styleName} স্টাইলেও হবে, তবে এ রকম ভিডিও সাধারণত ${nameOf(better, lang)} স্টাইলে বেশি জমে। `, `This reads as ${(FORMAT_NAME[format!] ?? FORMAT_NAME.explainer)[1]}. It will work in ${styleName}, and ${nameOf(better, lang)} usually shows this kind of video best. `)}
@@ -228,8 +266,17 @@ export function ScriptReview({
             </div>
           ) : null}
           <div lang={timeline.language} className={cn("relative mt-5 transition-opacity", (busy === "rewrite" || busy === "another") && "pointer-events-none opacity-40")} aria-busy={busy === "rewrite" || busy === "another"}>
-            <ScriptScenes timeline={timeline} />
+            {film ? <FilmEditor timeline={timeline} rows={edit.rows} open={open} onOpen={setOpen} onSave={saveRow} onRemove={(id) => change(takeOut(edit, id, people))} disabled={busy !== null || open !== null} /> : <ScriptScenes timeline={timeline} />}
           </div>
+          {film && (yours.length || other.length) ? (
+            <details className="mt-4 text-[15px]">
+              <summary className="cursor-pointer py-2 text-[16px] font-semibold text-ink">{say(`বাদ আছে ${n(yours.length + other.length)}টি অংশ`, `Left out: ${yours.length + other.length}`)}</summary>
+              {backList([...yours, ...other])}
+            </details>
+          ) : null}
+          {film && timeline.production?.input === "idea" && !story && topic.trim().split(/\s+/).length <= limit * 2 ? (
+            <button type="button" onClick={exactly} disabled={busy !== null} className="mt-4 min-h-11 cursor-pointer text-left text-[16px] font-bold text-pink underline-offset-4 hover:underline disabled:opacity-45">{busy === "exact" ? say("এক মুহূর্ত…", "One moment…") : say("গল্প চাই না, আমার লেখাটাই হুবহু বলা হোক", "No story, please: say exactly what I wrote")}</button>
+          ) : null}
         </section>
 
         <aside className="space-y-5 rounded-[24px] border-[3px] border-ink bg-card p-5 shadow-[6px_6px_0_#1a1033] sm:p-6 lg:sticky lg:top-24">
@@ -244,7 +291,8 @@ export function ScriptReview({
             </p>
             {canMake ? (
               <>
-                <div className="mt-4">{make}</div>
+                <div className={cn("mt-4", film && "hidden lg:block")}>{make}</div>
+                {wait ? <p className="mt-3 text-[15px] font-semibold text-ink">{wait}</p> : null}
                 {blocked ? <p className="mt-3 text-[15px] font-semibold text-ink">{sayErr(blocked)}</p> : null}
                 <p className="mt-3 text-[14px] text-muted-foreground">{say(`ভিডিও ফাইল ${n(VIDEO_KEEP_HOURS)} ঘণ্টা থাকে, তাই তৈরি হলেই ডাউনলোড করুন। স্ক্রিপ্ট থেকে যায়।`, `The video file is kept for ${VIDEO_KEEP_HOURS} hours, so download it when it is ready. The script stays.`)}</p>
               </>
@@ -286,6 +334,17 @@ export function ScriptReview({
           </div>
         </aside>
       </div>
+      {film ? (
+        <div className="sticky bottom-0 z-20 -mx-5 mt-8 border-t-[3px] border-ink bg-background px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:bottom-5 lg:mx-0 lg:w-fit lg:max-w-[44rem] lg:border-0 lg:bg-transparent lg:p-0">
+          {saveError ? <p role="alert" className="mb-2 text-[15px] font-semibold text-destructive">{saveError} <button type="button" onClick={() => void save()} className="cursor-pointer underline underline-offset-4">{say("আবার চেষ্টা করুন", "Try again")}</button></p> : null}
+          {wait && canMake ? <p role="status" className="mb-2 text-[15px] font-semibold text-ink lg:hidden">{wait}</p> : null}
+          <div className="flex items-center gap-3">
+            {undo.length ? <Button type="button" variant="secondary" size="lg" className="shrink-0 px-4" onClick={undoLast} disabled={busy !== null || open !== null}><Undo2 className="h-5 w-5" aria-hidden /><span className="max-[389px]:sr-only">{say("ফেরত", "Undo")}</span></Button> : null}
+            <div className="min-w-0 flex-1 lg:hidden">{canMake ? make : <Link href="/pricing" className={buttonVariants({ size: "lg", variant: "ink", className: "w-full" })}>{say("ক্রেডিট কিনুন", "Buy credits")}</Link>}</div>
+          </div>
+          {message?.type === "error" ? <p role="alert" className="mt-2 text-[15px] font-semibold text-destructive lg:hidden">{message.text}</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
