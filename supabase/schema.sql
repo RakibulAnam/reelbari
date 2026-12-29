@@ -336,7 +336,7 @@ on conflict (id) do update set public = excluded.public,
 -- (Writes use the service role only.)
 drop policy if exists "public_read_renders_audio" on storage.objects;
 
--- Designed Gemini voices (one per character / narrator brief), reused across reels. Server-only.
+-- Designed Gemini voices of the reels being made (key: project id | brief), deleted when a reel is done. Server-only.
 create table if not exists public.voice_designs (
   key        text primary key,
   voice_id   text not null,

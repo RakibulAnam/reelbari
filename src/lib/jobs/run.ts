@@ -3,6 +3,7 @@ import os from "node:os";
 import { countStockReel } from "../stock/pick";
 import { VoiceDayLimit } from "../voice/gemini";
 import { recordReel } from "../voice/record";
+import { releaseVoices, withReelVoices } from "../voice/release";
 import { silentWarning } from "../voice/reel";
 import { makeVersion } from "../reels";
 import { noteFailedBuild } from "../usage";
@@ -65,7 +66,7 @@ async function runJob(job: Job): Promise<void> {
       await write({ step: "voice", progress: 0, attempts: 1, data: job.data });
       job.attempts = 1;
     }
-    await voice(job, write);
+    await withReelVoices(job.project_id, () => voice(job, write));
     await write({ status: "done", progress: 1, error: null, data: job.data });
   } catch (e) {
     if (e instanceof Taken) { console.warn(`[jobs] ${job.id} was taken over by another server, or its reel was deleted`); return; }
@@ -77,6 +78,7 @@ async function runJob(job: Job): Promise<void> {
       }
       console.error(`[jobs] ${job.kind} ${job.project_id} failed:`, errorMessage(e));
       if (!isFinal(e) && job.attempts < MAX_ERRORS) { await write({ status: "queued", run_after: new Date(Date.now() + 5000).toISOString(), data: job.data }); return; }
+      await releaseVoices(job.project_id); // no other try will use its voices
       // the staging failed for good: the credit goes back at once
       const refunded = job.kind === "make" && (await isUnstaged(job)) ? await giveBack(job) : false;
       if (refunded) await noteFailedBuild(job.user_id).catch((x) => console.error("[jobs] the failed build was not counted:", errorMessage(x)));

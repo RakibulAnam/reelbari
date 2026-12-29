@@ -12,7 +12,7 @@ import { createAdminClient } from "../supabase/admin";
 import { runGraph } from "./ffmpeg";
 import { fitVoicedLength, HURRIED, hurryFor } from "./fit";
 import { VoiceDayLimit } from "./gemini";
-import { voicesReady, voiceTogether } from "./index";
+import { sameSpeakers, voicesReady, voiceTogether } from "./index";
 import { wavDurationSec } from "./wav";
 import { tighten } from "./tighten";
 import { silentLine, VOICE_BUDGET_MS, voiceWithRetry, type VoicedScene } from "./reel";
@@ -82,14 +82,18 @@ async function put(userId: string, projectId: string, name: string, audio: Buffe
  * are; `onLine` is told after each line, with everything recorded so far. Throws only VoiceDayLimit (the rest waits for
  * tomorrow, `saved` has what is done).
  */
-export async function recordReel(timeline: SceneTimeline, who: { userId: string; projectId: string }, saved: SavedLines = {}, onLine?: (done: number, total: number, saved: SavedLines) => void | Promise<void>): Promise<{ timeline: SceneTimeline; silentLines: number }> {
-  const lines: SavedLines = { ...saved }, deadline = Date.now() + VOICE_BUDGET_MS;
+export async function recordReel(given: SceneTimeline, who: { userId: string; projectId: string }, saved: SavedLines = {}, onLine?: (done: number, total: number, saved: SavedLines) => void | Promise<void>): Promise<{ timeline: SceneTimeline; silentLines: number }> {
+  const lines: SavedLines = { ...saved }, start = Date.now(), deadline = start + VOICE_BUDGET_MS;
+  const missing = unvoiced(given).filter((s) => !lines[lineKey(s.id, s.voiceover.trim())]);
+  const again = await sameSpeakers(given, missing);
+  for (const s of given.scenes) if (again.has(s.id)) delete lines[lineKey(s.id, s.voiceover.trim())];
+  const timeline: SceneTimeline = again.size ? { ...given, scenes: given.scenes.map((s) => (again.has(s.id) ? { ...s, audioUrl: null, audioDurationSec: null, words: null } : s)) } : given;
   const todo = unvoiced(timeline).filter((s) => !lines[lineKey(s.id, s.voiceover.trim())]);
   const total = unvoiced(timeline).length;
   let silentLines = 0, done = total - todo.length;
   let limit: VoiceDayLimit | null = null;
-  if (todo.length) await voicesReady(timeline, todo);
-  const together = todo.length > 1 ? await voiceTogether(timeline, todo) : new Map<string, VoicedScene>();
+  if (todo.length) await voicesReady(timeline, todo, start + VOICE_BUDGET_MS * 0.38);
+  const together = todo.length > 1 ? await voiceTogether(timeline, todo, start + VOICE_BUDGET_MS * 0.65) : new Map<string, VoicedScene>();
   // lines are voiced three at a time; all reels share one gate on the voice service
   const got = new Map((await mapLimit(timeline.scenes, 3, async (scene) => {
     const text = scene.voiceover.trim(), key = lineKey(scene.id, text);

@@ -23,6 +23,12 @@ function film(t: SceneTimeline, name: string) {
   ok(picturesOf(t, 30, qualityAt("flat", 0)).length === computeTimelineMeta(t, 30).durationInFrames, `${name}: the device's pictures`);
 }
 async function main() {
+  // nobody stands in somebody, also when the furniture pushes them aside or they walk somewhere
+  { const shot = (things: unknown[], who: unknown[]) => ({ place: "home", time: "day", dur: 3, text: "", at: [], say: 2, cam: { on: ["a", "b"], size: "full" }, things, who }), cover = (shots: unknown[]) => { const p = makePen(); p.setup({ cast: [{ id: "a", kind: "person", height: 1.7 }, { id: "b", kind: "person", height: 1.6 }, { id: "c", kind: "cat" }], places: { home: { backdrop: "room", ground: "floor", pieces: [] } }, draw: {}, shots }); return shots.map((_, i) => p.covered(i)); };
+    ok(cover([shot([{ what: "table", x: 0.3 }], [{ id: "a", x: -0.6, do: [{}] }, { id: "b", x: 0.8, do: [{}] }])])[0] <= 0, "the table does not push one person into the other");
+    ok(cover([shot([], [{ id: "a", x: -0.9, do: [{}] }, { id: "b", x: 0.9, do: [{}, { at: 0.3, pose: "walk", x: -0.8 }] }])])[0] <= 0.02, "who walks to somebody stops beside them");
+    let q = 7; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, x = () => Math.round((R() * 2.4 - 1.2) * 10) / 10, many = cover(Array.from({ length: 300 }, (_, i) => shot(i % 2 ? [{ what: "table", x: x() }] : [], ["a", "b", ...(i % 3 ? [] : ["c"])].map((id) => ({ id, x: x(), do: [{}] })))));
+    ok(many.filter((v) => v > 0.1).length <= 3, `300 rooms: ${many.filter((v) => v > 0.1).length} with people over each other`); }
   const s = SAMPLE_TIMELINES.toon; film(s, "sample"); film(voiced(s), "sample voiced"); { const q = SceneTimelineSchema.parse(quickCuts(voiced(s))); film(q, "cut on the breath"); ok(computeTimelineMeta(q, null).durationInFrames < computeTimelineMeta(voiced(s), null).durationInFrames, "it is quicker"); } film(voiced(s, 1.3), "a voice with more words"); film(voiced(s, 0.6), "a voice with fewer words");
   film(SceneTimelineSchema.parse({ ...s, scenes: s.scenes.map((x, i) => (i === 2 ? { ...x, voiceover: `${x.voiceover} আর তারপর সবাই হাসলো` } : x)).concat([{ ...s.scenes[0], id: "new1", voiceover: "একটা নতুন লাইন।" }]) }), "a line longer and a new one");
   const lines = linesOf(s); for (const x of s.scenes) ok(lines.filter((l) => l.scene === x.id).map((l) => l.text).join(" ") === wordsOf(x.voiceover).join(" "), `lines of ${x.id}`);

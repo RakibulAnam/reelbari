@@ -41,6 +41,7 @@
     "check:jobs": "tsx scripts/check-jobs.ts",
     "test:device": "tsx scripts/check-device.ts",
     "check:voice": "tsx --conditions=react-server scripts/check-voice.ts",
+    "check:voices-gone": "tsx --require ./scripts/fixtures/record/server.cjs scripts/check-voices-gone.ts",
     "check:stock-draw": "tsx scripts/check-stock-draw.ts",
     "check:recipe": "tsx scripts/check-recipe.ts",
     "check:states": "tsx scripts/check-states.ts",

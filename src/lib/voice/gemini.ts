@@ -2,10 +2,11 @@ import { voiceUsed } from "../cost";
 import "server-only";
 import { env } from "../env";
 import { voiceSignal } from "./abort";
+import { voiceName } from "./own";
 
 /**
- * Gemini voice acting: designed voices (one per character or narrator, designed once from a short description and
- * reused) and per-line acting notes. API shape as used by the cas-studio pipeline:
+ * Gemini voice acting: designed voices (one per character or narrator of a reel, deleted when its lines are recorded:
+ * own.ts, release.ts) and per-line acting notes. API shape as used by the cas-studio pipeline:
  *   POST /v1beta/voices        { store, voice: { model, type: "prompted", display_name, gender, language_code, prompted: { input } } } → { id }
  *   POST /v1beta/interactions  { model, input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
  *                                response_format: { type: "audio" }, generation_config: { speech_config: [{ voice }] } } → base64 WAV
@@ -25,6 +26,9 @@ class GeminiError extends Error {
 export class VoiceDayLimit extends Error {
   constructor(public until: number) { super("today's voice limit is used up"); }
 }
+/** Google keeps no more voices for this project (200): asking again is useless until some are deleted. */
+export class VoicesFull extends Error {}
+export const isFull = (status: number, message: string) => status === 429 && /unused voices|DeleteVoice|stored voice/i.test(message);
 /** Google counts a day from midnight in California; a few minutes are added so the first request is not too early. */
 export function nextQuotaDay(now = Date.now()): number {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(new Date(now)).map((x) => [x.type, Number(x.value)]));
@@ -64,8 +68,9 @@ export async function designVoice(design: string, gender: "male" | "female", lan
   if (wait) throw new VoiceDayLimit(wait);
   const j = await call<{ id?: string }>("voices", {
     store: true,
-    voice: { model, type: "prompted", display_name: `reelbari-${gender}-${language}`, gender, language_code: language === "bn" ? "bn-BD" : "en-US", prompted: { input: design } },
+    voice: { model, type: "prompted", display_name: voiceName(gender, language), gender, language_code: language === "bn" ? "bn-BD" : "en-US", prompted: { input: design } },
   }, { timeoutMs: ms, end: Date.now() + Math.max(30_000, ms + 5000) }).catch((e: unknown) => {
+    if (e instanceof GeminiError && isFull(e.status, e.message)) throw new VoicesFull(e.message);
     if (!(e instanceof GeminiError && e.day)) throw e;
     OUT.set("design", nextQuotaDay());
     throw new VoiceDayLimit(nextQuotaDay());
@@ -73,6 +78,32 @@ export async function designVoice(design: string, gender: "male" | "female", lan
   voiceUsed({ kind: "design", model, chars: design.length, seconds: 0, ms: 0, ok: !!j.id });
   if (!j.id) throw new GeminiError(0, "Gemini returned no voice id");
   return j.id;
+}
+
+export type StoredVoice = { id: string; display_name?: string; expire_time?: string; type?: string };
+
+async function manage(method: "GET" | "DELETE", path: string): Promise<Response> {
+  const key = env.gemini().apiKey;
+  if (!key) throw new GeminiError(0, "GEMINI_API_KEY is not set");
+  return fetch(`${API}/${path}`, { method, headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(8000) });
+}
+/** Deletes a stored voice. One that is already gone is fine. */
+export async function deleteVoice(id: string): Promise<void> {
+  if (!/^voice_[\w-]+$/.test(id)) throw new GeminiError(0, "not a stored voice");
+  const r = await manage("DELETE", `voices/${id}`);
+  if (!r.ok && r.status !== 404) throw new GeminiError(r.status, `Gemini delete voice ${r.status}`);
+}
+/** The voices this project keeps at Google (their own ready-made ones are left out). */
+export async function listVoices(): Promise<StoredVoice[]> {
+  const out: StoredVoice[] = [];
+  for (let page = "", i = 0; i < 5; i++) {
+    const r = await manage("GET", `voices?page_size=1000${page ? `&page_token=${encodeURIComponent(page)}` : ""}`);
+    if (!r.ok) throw new GeminiError(r.status, `Gemini list voices ${r.status}`);
+    const j = (await r.json()) as { voices?: StoredVoice[]; next_page_token?: string };
+    out.push(...(j.voices ?? []).filter((v) => v.id?.startsWith("voice_")));
+    if (!(page = j.next_page_token ?? "")) break;
+  }
+  return out;
 }
 
 type Interaction = { usage?: unknown; steps?: { type: string; content?: { type: string; data?: string }[] }[] };
