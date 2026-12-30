@@ -4,7 +4,7 @@ import type { Character, SceneTimeline } from "../../remotion/schema";
 import { makePen } from "../../remotion/toon/pen";
 import { readToon, reelOf, timedShots, wordsOf, type ToonPlan, type ToonShot } from "../../remotion/toon/plan";
 import { GUIDE } from "./guide";
-import { isObj as obj, objs as list, tidyCast, tidyDraw, tidyPlace, tidyShot } from "./tidy";
+import { isObj as obj, objs as list, tidyCast, onlyBoxes, tidyDraw, tidyPlace, tidyShot } from "./tidy";
 
 /**
  * THE TOON DIRECTOR: one cheap model reads the whole script and writes the film's plan (guide.ts), one shot for each line.
@@ -71,7 +71,7 @@ function person(c: Character, i: number): ToonPlan["cast"][number] {
   const fem = c.gender === "female", kid = c.age === "child";
   return { id: c.id, height: kid ? 1.2 : fem ? 1.58 : 1.7, build: c.build === "stout" ? 1.35 : c.build === "slim" ? 0.82 : 1, skin: c.skin, hair: fem ? "braids" : "short", hairColor: c.age === "old" ? "#d8d4d0" : c.hairColor, face: ["round", "long", "square", "heart"][i % 4], ...(fem ? { fem: 1 } : {}), ...(c.age === "old" ? { old: 1 } : {}), wear: fem ? (kid ? "frock" : "saree") : kid ? "tshirt" : "shirt", top: c.topColor };
 }
-const KIND = /\b(?:crow|bird|cat|dog|cow|goat|tiger|lion|hen|rooster|parrot|duck|owl|sparrow|chick|fox|monkey|mouse|rabbit|horse|elephant)\b/i;
+const KIND = /\b(?:crow|bird|cat|dog|cow|goat|tiger|lion|hen|rooster|parrot|duck|owl|sparrow|chick|fox|monkey|mouse|rabbit|horse|elephant|squirrel|deer|buffalo|sheep|donkey|bear|pig|frog|turtle|crocodile|pigeon|eagle|myna|heron)\b/i;
 
 const WRITTEN = /(?:লেখা|লিখেছে|লিখে\s|written|it (?:says|reads|said)|wrote)[^"“]{0,20}["“]/i;
 /** what a machine can see is wrong with it; `n`: the lines it is about */
@@ -81,6 +81,7 @@ function wrong(d: Draft, lines: Line[], t: SceneTimeline, pen: ReturnType<typeof
   if (!Object.keys(d.places).length) w.push(`"places" is empty`);
   const gone = [...new Set(lines.map((l) => l.speaker).filter((s): s is string => !!s && !ids.has(s)))]; if (gone.length) w.push(`these people speak and are not in the cast: ${gone.join(", ")}`);
   for (const c of d.cast) if (!c.kind && (Number(c.height ?? 1.6) < 0.8 || KIND.test(c.id))) w.push(`"${c.id}" is written as a person; if it is an animal give it "kind"`);
+  for (const c of d.cast) if (c.kind && c.kind !== "person" && !pen.beast(String(c.kind))) w.push(`"${c.id}" is of the kind "${c.kind}", which nobody can draw: take the most alike one from the list, or leave "kind" out if it is a person`);
   const lost = new Set<string>();
   for (const [n, s] of d.shots) {
     const l = lines[n - 1]; if (!l) continue; const who = list(s.who), own = new Set(list(s.things).map((x) => x.id).filter(Boolean));
@@ -91,6 +92,7 @@ function wrong(d: Draft, lines: Line[], t: SceneTimeline, pen: ReturnType<typeof
     for (const x of [...(Array.isArray(s.things) ? s.things : []).map((y) => (obj(y) ? y.what : y)), ...who.flatMap((q) => list(q.do).map((b) => b.hold).concat(list(q.do).flatMap((b) => [b.worn, b.mouth]))).filter((y) => !own.has(y))]) if (typeof x === "string" && x && x !== "none" && !pen.knows(x) && !d.draw[x]) lost.add(x);
   }
   if (lost.size) w.push(`these things are not in the list and you did not draw them under "draw": ${[...lost].slice(0, 12).join(", ")}`);
+  const poor = Object.keys(d.draw).filter((k) => !pen.draws(k) && onlyBoxes(d.draw[k])); if (poor.length) w.push(`nobody will know what these drawings are, they are only a box or a line or two: ${poor.join(", ")}. Draw each again under "draw" with 5 to 12 shapes in its true outline, or use a thing from the list`);
   // who got up from the chair does not sit there again in the next picture
   { const sits = (b: unknown) => /^(chair|sit|lie|sleep)$/.test(String((b as { pose?: string } | undefined)?.pose ?? "")), last = new Map<string, boolean>(); lines.forEach((l, i) => { const s = d.shots.get(i + 1); for (const x of list(s?.who)) { const b = list(x.do), id = `${x.id}|${s!.place}`; if (last.get(id) === false && b.length && sits(b[0])) w.push(`shot ${i + 1}: ${x.id} sits or lies already as it begins, and stood on his feet at the end of his last shot`); let p: unknown = b[0]; for (const q of b) if ((q as { pose?: string }).pose) p = q; if (b.length) last.set(id, sits(p)); } }); }
   // the same people from as near again and again: a film that stands still
@@ -112,7 +114,7 @@ function inParts(s: Partial<ToonShot>, l: Line): Partial<ToonShot> {
 const RISES = /\b(stands?|stood|standing|gets? up|got up|rises?|rose|jumps?|leaps?)\b|দাঁড়|দাঁড়|উঠ|ওঠ|লাফ/i;
 /** Who sat down stays seated until a line tells of him that he gets up: directors let people bob up and down between the lines. */
 export function keepSeated(shots: ToonShot[], lines: Line[]): ToonShot[] {
-  const seats = new Map<string, string>(), isSeat = (y: unknown) => /^(chair|stool|bench|bed)$/.test(String(obj(y) ? y.what : y));
+  const seats = new Map<string, string>(), isSeat = (y: unknown) => /^(chair|stool|bench|sofa|couch|bed)$/.test(String(obj(y) ? y.what : y));
   return shots.map((s, i) => {
     const chairs = (Array.isArray(s.things) ? s.things : []).filter(isSeat).flatMap((y) => (obj(y) ? [String(y.id ?? y.what), String(y.what)] : [String(y)])), was = new Map(seats);
     return { ...s, who: list(s.who).map((w) => {
@@ -140,13 +142,15 @@ function finish(d: Draft, lines: Line[], t: SceneTimeline): ToonPlan {
   const cast = [...d.cast]; (t.characters ?? []).forEach((c, i) => { if (!cast.some((x) => x.id === c.id) && (lines.some((l) => l.speaker === c.id) || !d.cast.length)) cast.push(person(c, i)); });
   const ids = new Set(cast.map((c) => c.id)), places: ToonPlan["places"] = Object.keys(d.places).length ? d.places : { village: { backdrop: "village", ground: "earth", pieces: [{ what: "house", x: 0.9 }, { what: "tree", x: -1.4 }] } }, first = Object.keys(places)[0];
   let place = first, time = "day";
+  // a box that means nothing is worse than nothing: it is left out, and a drawing of a thing the pen draws itself is not needed
+  const pen = makePen(), box = new Set(Object.keys(d.draw).filter((k) => !pen.knows(k) && onlyBoxes(d.draw[k]))), draw = Object.fromEntries(Object.entries(d.draw).filter(([k]) => !pen.draws(k) && !box.has(k)));
   const shots = lines.map((l, i): ToonShot => {
     const raw = d.shots.get(i + 1), s = raw && inParts(raw, l), where = { scene: l.scene, from: l.from, to: l.to, of: l.of };
-    if (s) { place = places[String(s.place)] ? String(s.place) : place; time = typeof s.time === "string" ? s.time : time; const who = list(s.who).filter((x) => ids.has(String(x.id))).slice(0, 8); return { ...s, ...where, place, time, who, things: (Array.isArray(s.things) ? s.things : []).slice(0, 14) }; }
+    if (s) { place = places[String(s.place)] ? String(s.place) : place; time = typeof s.time === "string" ? s.time : time; const who = list(s.who).filter((x) => ids.has(String(x.id))).slice(0, 8); return { ...s, ...where, place, time, who, things: (Array.isArray(s.things) ? s.things : []).filter((x) => !box.has(String(obj(x) ? x.what : x))).slice(0, 14) }; }
     const a = l.speaker && ids.has(l.speaker) ? l.speaker : cast.length ? cast[i % Math.min(2, cast.length)].id : undefined, b = cast.find((c) => c.id !== a)?.id;
     return { ...where, place, time, cam: { on: a ? [a] : [], size: ["medium", "close", "full"][i % 3], move: "push" }, who: [...(a ? [{ id: a, x: -0.45, do: [{ arms: "point", feel: "happy" }, { at: 0.5, arms: "shrug", feel: "proud" }] }] : []), ...(b && i % 3 !== 1 ? [{ id: b, x: 0.55, do: [{ feel: "calm" }, { at: 0.5, feel: "shock" }] }] : [])] };
   });
-  return { v: 1, ...(d.mood ? { mood: d.mood } : {}), cast, places, draw: d.draw, shots: seeWhoActs(keepSeated(shots, lines), lines, t) };
+  return { v: 1, ...(d.mood ? { mood: d.mood } : {}), cast, places, draw, shots: seeWhoActs(keepSeated(shots, lines), lines, t) };
 }
 
 /** a line as the director reads it: who says it, or what happens and for how long */

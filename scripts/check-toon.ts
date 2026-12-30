@@ -3,7 +3,9 @@ import { planReelSound } from "../src/lib/sound/plan";
 import { existsSync } from "node:fs";
 import { TRACKS, trackFor } from "../src/lib/sound/tracks";
 import { byIds, directToon, keepSeated, seeWhoActs, linesOf, picturesOfSilence } from "../src/lib/toon/direct";
+import { GUIDE } from "../src/lib/toon/guide";
 import { readAnswer } from "../src/lib/toon/read";
+import { onlyBoxes } from "../src/lib/toon/tidy";
 import { computeTimelineMeta } from "../src/remotion/meta";
 import { SAMPLE_TIMELINES } from "../src/remotion/samples";
 import { SceneTimelineSchema, type SceneTimeline } from "../src/remotion/schema";
@@ -92,6 +94,14 @@ async function main() {
     has(told({ who: [{ id: "man", on: "cloud", do: [{}] }] })[0], /man is not on the cloud/, "told when a place to sit is missing");
     has(told({ who: [{ id: "man", x: 0, do: [{}] }], things: [{ what: "ring", x: 0 }] })[0], /ring((?!hidden|too small|outside).)*$/, "a small thing does not lie behind legs");
     const r = readAnswer({ usable: true, title: "T", cast: [{ id: "A b", kind: "person", gender: "female" }, { id: "bagh", kind: "tiger" }], lines: [{ n: 1, who: "bagh", how: "sad" }] }, 1); ok(typeof r !== "string" && r.people[0]?.id === "a-b" && r.things[0]?.id === "bagh" && r.lines.get(1)?.who === "bagh", "the small reading"); ok(typeof readAnswer({}, 1) === "string" && typeof readAnswer({ usable: true, title: "T", lines: [] }, 4) === "string", "a thin reading is refused"); }
+  // every name the director is told has a drawing, no two names fight, and a box is not a drawing
+  { const pen = makePen(), names = [...(/THINGS that can be held or stand in a shot: ([^\n]*?), and everything/.exec(GUIDE)?.[1] ?? "").replace(/\([^)]*\)/g, "").matchAll(/[a-z_]+/g)].map((m) => m[0]), kinds = [...(/"kind":"([a-z|]+)"/.exec(GUIDE)?.[1] ?? "").split("|")];
+    ok(names.length > 110 && kinds.length > 28, `the guide's lists are read: ${names.length} things, ${kinds.length} animals`); for (const n of names) ok(pen.knows(n), `no drawing of ${n}`); for (const k of kinds) ok(pen.beast(k), `no animal ${k}`);
+    for (const n of ["Pickle Jar", "couch", "Taviz", "pizza_slice", "pond"]) ok(pen.draws(n), `${n} is known by its other name`); ok(!pen.beast("dragon") && !pen.draws("crane machine"), "what is not known is not claimed");
+    const box = { size: 0.5, shapes: [["poly", [[-50, 0], [50, 0], [50, 70], [-50, 70]], "#4aa3d9"]] }, real = { size: 0.5, shapes: [["poly", [[-40, 0], [40, 0], [30, 50], [-30, 50]], "#8a5230"], ["el", 0, 60, 12, 12, "#ffd45e"], ["line", [[0, 50], [20, 90]], 5, "#3a3348"]] };
+    ok(onlyBoxes(box) && onlyBoxes({ shapes: [box.shapes[0], box.shapes[0], box.shapes[0]] }) && !onlyBoxes(real), "a box is seen to be a box");
+    const p = { ...plan, draw: { pond: box, gizmo: box, trap: real } }, asked: string[] = [], r = await directToon(bare, async (_: unknown, o: { messages: { content: string }[] }) => { asked.push(o.messages[1].content); return JSON.stringify({ ...p, shots: lines.map((_, i) => ({ ...plan.shots[i % plan.shots.length], n: i + 1, things: [{ what: "gizmo", x: 0.3 }, { what: "trap", x: -0.3 }, { what: "pond" }] })) }); });
+    ok(asked.length > 1 && /only a box or a line or two: gizmo\./.test(asked[1]), "a box is asked for again"); ok(Object.keys(r.plan.draw ?? {}).join() === "trap" && !JSON.stringify(r.plan.shots).includes("gizmo") && JSON.stringify(r.plan.shots).includes("pond"), `a box never reaches the film: ${Object.keys(r.plan.draw ?? {})}`); }
   console.log(bad ? `${bad} failed` : "toon: all good"); process.exit(bad ? 1 : 0);
 }
 void main();

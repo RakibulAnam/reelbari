@@ -28,6 +28,12 @@ export function tidyDraw(d: Obj): Obj | null {
   });
   return shapes.length ? { size: Math.max(0.05, Math.min(6, num(d.size) ?? 0.4)), shapes } : null;
 }
+/** A drawing nobody would know: a line or two, or nothing but boxes (a pond was once one blue rectangle). */
+export function onlyBoxes(d: unknown): boolean {
+  const shapes = isObj(d) && Array.isArray(d.shapes) ? (d.shapes as unknown[][]) : [], drawn = shapes.filter((s) => s[0] !== "line");
+  const box = (s: unknown[]) => s[0] === "poly" && Array.isArray(s[1]) && s[1].length <= 5 && (s[1] as number[][]).every((p, i, all) => { const q = all[(i + 1) % all.length]; return Math.abs(p[0] - q[0]) < 4 || Math.abs(p[1] - q[1]) < 4; });
+  return shapes.length < 3 || drawn.length > 0 && drawn.every(box);
+}
 export function tidyShot(s: Obj): Obj {
   const { who: _w, things: _t, cam: _c, fx: _f, ...rest } = s; void _w; void _t; void _c; void _f; const cam = isObj(s.cam) ? s.cam : {}, o = plain(rest); delete o.n;
   const on = (Array.isArray(cam.on) ? cam.on : [cam.on]).map(word).filter((x): x is string => !!x).slice(0, 6);
