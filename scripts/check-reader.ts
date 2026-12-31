@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import { cut, numbered, plain } from "../src/lib/script/cut";
 import { beatSeconds, filmSeconds, filmTimeline, fitFilm, type Film } from "../src/lib/script/film";
-import { doubts, headPlace, headSeconds, readMarks, readText, toFilm, type ReaderCall, type ReadResult } from "../src/lib/script/read";
+import { doubts, headPlace, headSeconds, readMarks, soundOf, readText, toFilm, type ReaderCall, type ReadResult } from "../src/lib/script/read";
 
 const DIR = "docs/script-study", SAVED = process.env.READER_ANSWERS || `${DIR}/answers`; let bad = 0, good = 0;
 const ok = (x: unknown, what: string) => { if (x) good++; else { bad++; console.log("FAIL", what); } };
@@ -86,6 +86,9 @@ function rules() {
 }
 
 async function main() {
+  // one and the same, whichever way his name is written
+  for (const [x, y] of [["কালু", "kalu"], ["রহিম", "rahim"], ["মিঠু", "mithu"], ["রাফি", "rafi"], ["নুসরাত", "Nusrat"], ["শাহেদ", "shahed"], ["পড়শি", "porshi"]]) ok(soundOf(x) === soundOf(y), `${x} is ${y}: ${soundOf(x)} ${soundOf(y)}`); ok(soundOf("kalu") !== soundOf("mina") && soundOf("করিম") !== soundOf("rahim"), "others stay others");
+  { const ps = cut("কালু একটা কুকুর।\nকালু বললো, ভাই, একটু টক দেন!"), n = ps.length, r = readMarks(ps, `KIND story\nLANG bangla\nTITLE x\nCAST a | কালু | dog | male | adult | - | -\nCAST b | এলিয়েন | alien | male | adult | - | -\nPIECES\n1-${n - 1} S narrator\n${n} S kalu`); ok(r.marks[n]?.who === "a" && !r.problems.some((p) => /not in the cast/.test(p)), `kalu is the dog কালু: ${JSON.stringify(r.marks[n])} ${r.problems}`); }
   rules(); const [mode, only] = process.argv.slice(2);
   if (!fs.existsSync(`${DIR}/corpus`)) return;
   const files = fs.readdirSync(`${DIR}/corpus`).filter((f) => f.endsWith(".txt")).sort().filter((f) => !only || only.split(",").some((x) => f.startsWith(x))); fs.mkdirSync(SAVED, { recursive: true });

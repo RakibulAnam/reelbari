@@ -28,20 +28,22 @@ const slot = async <T>(fn: () => Promise<T>): Promise<T> => {
   try { return await fn(); } finally { running--; queue.shift()?.(); }
 };
 
-type Msg = { role: string; content: string | { type: string; text?: string }[] };
+type Msg = { role: string; content: string | { type: string; text?: string; image_url?: { url?: string } }[] };
+/** a call may name one of these itself (LLM_ROLE_DRAWING=sonnet); any other name is the stand-in's own model */
+const NAMED = new Set(["haiku", "sonnet"]);
 const text = (c: Msg["content"]) => (typeof c === "string" ? c : c.map((p) => p.text ?? "").join("\n"));
 
 /** what the app asks of the model's thinking (OpenRouter's `reasoning`): off, or little; without it the CLI thinks as it likes */
 type Reasoning = { enabled?: boolean; effort?: string };
 /** `onText`: told every new piece of the answer while it is written (the CLI's stream-json); without it the answer comes in one */
-function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoning, onText?: (piece: string) => void, tries = 9): Promise<{ result: string; inTok: number; outTok: number }> {
+function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoning, onText?: (piece: string) => void, tries = 9, model = MODEL, images: string[] = []): Promise<{ result: string; inTok: number; outTok: number }> {
   return new Promise((resolve, reject) => {
     if (gone?.aborted) return reject(new Error("the client went away"));
     // (measured on a 9-sentence story: MAX_THINKING_TOKENS=0 alone still thought for 11,393 tokens, low effort wrote 1,094)
     const effort = think?.enabled === false ? ["--effort", "low"] : /^(low|medium|high)$/.test(think?.effort ?? "") ? ["--effort", think!.effort!] : [];
     // (even so it thinks before every second long answer, 10,000 tokens and a minute, which a model with thinking off never does: then it is stopped at its first thought and asked again)
-    const quiet = think?.enabled === false, live = !!onText || quiet; let again = false;
-    const p = spawn("claude", ["-p", "--model", MODEL, ...effort, ...(live ? ["--output-format", "stream-json", "--include-partial-messages", "--verbose"] : ["--output-format", "json"]), "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"], env: think?.enabled === false ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env });
+    const quiet = think?.enabled === false, live = !!onText || quiet || images.length > 0; let again = false;
+    const p = spawn("claude", ["-p", "--model", model, ...effort, ...(images.length ? ["--input-format", "stream-json"] : []), ...(live ? ["--output-format", "stream-json", "--include-partial-messages", "--verbose"] : ["--output-format", "json"]), "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system || "You are a helpful assistant."], { stdio: ["pipe", "pipe", "pipe"], env: think?.enabled === false ? { ...process.env, MAX_THINKING_TOKENS: "0" } : process.env });
     let out = "", err = "", rest = "";
     // (a letter cut in two by the pipe is put together again by the stream itself)
     p.stdout.setEncoding("utf8");
@@ -62,7 +64,7 @@ function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoni
     gone?.addEventListener("abort", kill, { once: true });
     p.on("close", (code) => {
       gone?.removeEventListener("abort", kill);
-      if (again) { ask(system, prompt, gone, think, onText, tries - 1).then(resolve, reject); return; }
+      if (again) { ask(system, prompt, gone, think, onText, tries - 1, model, images).then(resolve, reject); return; }
       if (live && !out) out = rest;
       try {
         const j = JSON.parse(out) as { result?: string; is_error?: boolean; usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number } };
@@ -71,7 +73,8 @@ function ask(system: string, prompt: string, gone?: AbortSignal, think?: Reasoni
         resolve({ result: j.result, inTok: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), outTok: u.output_tokens ?? 0 });
       } catch { reject(new Error(`claude exited ${code}: ${(err || out).slice(0, 300)}`)); }
     });
-    p.stdin.end(prompt);
+    if (!images.length) p.stdin.end(prompt);
+    else p.stdin.end(`${JSON.stringify({ type: "user", message: { role: "user", content: [...images.map((u) => { const [, media, data] = /^data:([^;]+);base64,(.*)$/s.exec(u) ?? []; return { type: "image", source: { type: "base64", media_type: media, data } }; }), { type: "text", text: prompt }] } })}\n`);
   });
 }
 
@@ -109,10 +112,11 @@ http.createServer((req, res) => {
     if (res.headersSent) return;
     if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
     try {
-      const j = JSON.parse(body) as { stream?: boolean; stream_options?: { include_usage?: boolean }; messages: Msg[]; reasoning?: Reasoning; response_format?: { type: string; json_schema?: { schema?: unknown } } };
+      const j = JSON.parse(body) as { model?: string; stream?: boolean; stream_options?: { include_usage?: boolean }; messages: Msg[]; reasoning?: Reasoning; response_format?: { type: string; json_schema?: { schema?: unknown } } };
       const system = j.messages.filter((m) => m.role === "system").map((m) => text(m.content)).join("\n\n");
       const turns = j.messages.filter((m) => m.role !== "system");
       let prompt = turns.length === 1 ? text(turns[0].content) : turns.map((m) => `${m.role === "assistant" ? "YOUR EARLIER ANSWER" : "USER"}:\n${text(m.content)}`).join("\n\n");
+      const model = NAMED.has(j.model ?? "") ? j.model! : MODEL, images = turns.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).map((p) => p.image_url?.url ?? "").filter((u) => /^data:image\/(png|jpeg|webp);base64,/.test(u));
       const wantsJson = j.response_format?.type === "json_schema" || j.response_format?.type === "json_object";
       if (j.response_format?.type === "json_schema" && j.response_format.json_schema?.schema) prompt += `\n\nAnswer with ONE JSON value that matches this JSON Schema, and nothing else (no prose, no code fences):\n${JSON.stringify(j.response_format.json_schema.schema)}`;
       else if (wantsJson) prompt += "\n\nAnswer with ONE JSON object and nothing else (no prose, no code fences).";
@@ -122,7 +126,7 @@ http.createServer((req, res) => {
         res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created: Math.floor(t0 / 1000), model: MODEL, ...o })}\n\n`);
       };
       let firstAt = 0, sent = "";
-      const r = await slot(() => ask(system, prompt, gone.signal, j.reasoning, live ? (piece) => { firstAt ||= Date.now(); sent += piece; send({ choices: [{ index: 0, delta: { content: piece }, finish_reason: null }] }); } : undefined));
+      const r = await slot(() => ask(system, prompt, gone.signal, j.reasoning, live ? (piece) => { firstAt ||= Date.now(); sent += piece; send({ choices: [{ index: 0, delta: { content: piece }, finish_reason: null }] }); } : undefined, undefined, model, images));
       if (j.stream === true) {
         const left = live ? (sent ? "" : r.result) : jsonOnly(r.result), usage = { prompt_tokens: r.inTok, completion_tokens: r.outTok, total_tokens: r.inTok + r.outTok };
         console.log(`${new Date().toISOString().slice(11, 19)} ${((Date.now() - t0) / 1000).toFixed(1)} s (first word ${firstAt ? ((firstAt - t0) / 1000).toFixed(1) : "-"} s)  in ${r.inTok} out ${r.outTok}  ${system.split("\n")[0].slice(0, 70)}`);

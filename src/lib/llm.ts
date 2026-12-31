@@ -403,7 +403,7 @@ function reviseBrief({ previous, feedback }: NonNullable<GenerateInput["revise"]
  * best value for that job, the rest take over when it is down, on the other provider where possible, so one
  * provider's bad hour never stops a reel.
  */
-export type Role = "analysis" | "writer" | "storyAnalysis" | "storyWriter" | "retell" | "doctor" | "characters" | "sets" | "director" | "creature" | "brief" | "art" | "camera";
+export type Role = "analysis" | "writer" | "storyAnalysis" | "storyWriter" | "retell" | "doctor" | "characters" | "sets" | "director" | "creature" | "brief" | "art" | "camera" | "finder" | "drawing";
 const clients = new Map<string, OpenAI>();
 function clientFor(spec: string): { ai: OpenAI; model: string } | null {
   const direct = spec.startsWith("direct:");
@@ -1393,7 +1393,7 @@ function scriptTimeline(input: GenerateInput, layout: Layout): SceneTimeline {
 // "JSON only" and the answers are read leniently.
 export const studioCall: import("./studio").Caller = async (role, req) => {
   // (the story's record is read by the model that writes the brief)
-  const ask = (strict: boolean) => chat(role === "story" ? "brief" : role, { messages: req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.think === false ? { plain: true } : req.think ? { plain: req.think } : {}), ...(req.signal ? { signal: req.signal } : {}), ...(req.onText ? { onText: req.onText } : {}) });
+  const ask = (strict: boolean) => chat(role === "story" ? "brief" : role, { messages: req.image ? req.messages.map((m, i) => (i === req.messages.length - 1 ? { role: "user" as const, content: [{ type: "image_url" as const, image_url: { url: req.image! } }, { type: "text" as const, text: m.content }] } : m)) : req.messages, temperature: req.temperature, ...(strict ? { max_tokens: req.maxTokens } : {}) }, { timeoutMs: req.timeoutMs, step: req.step ?? 0, ...(req.think === false ? { plain: true } : req.think ? { plain: req.think } : {}), ...(req.signal ? { signal: req.signal } : {}), ...(req.onText ? { onText: req.onText } : {}) });
   try {
     return (await ask(true)).choices[0]?.message?.content ?? "";
   } catch (err) {
@@ -1413,6 +1413,13 @@ export async function designThings(timeline: SceneTimeline, ids: string[]): Prom
   return (await design(getClient() ? studioCall : null, timeline, ids, alive)).things;
 }
 
+/** The growing kit of the toon style (src/lib/toon/kit). TOON_KIT=off leaves it out; TOON_KIT_NEW: how many new drawings one film may cost (about $0.02 to $0.06 each). */
+async function toonKit() {
+  if (!getClient() || process.env.TOON_KIT?.trim().toLowerCase() === "off") return null;
+  const [{ growingKit }, { kitStore }, { makePen }] = await Promise.all([import("./toon/kit/make"), import("./toon/kit/store"), import("../remotion/toon/pen")]), pen = makePen(), max = Number(process.env.TOON_KIT_NEW ?? 6);
+  return growingKit(studioCall, kitStore(), { max: Number.isFinite(max) ? Math.max(0, Math.min(8, max)) : 6, has: (n, type) => (type === "creature" ? pen.beast(n) : type === "move" ? pen.moves(n) : type !== "scenery" && pen.draws(n)) });
+}
+
 /**
  * Directs a finished script for the stage. This is the studio (src/lib/studio/index.ts): a Script Supervisor
  * and an Art Director write the production brief; casting, the set builder, the set designer and the creature
@@ -1428,7 +1435,7 @@ export async function designThings(timeline: SceneTimeline, ids: string[]): Prom
 export async function directStage(timeline: SceneTimeline, opts: { /** whose reel it is: their last reels in this style are not made again */ page?: string; note?: string; reuse?: boolean; /** the user's series document, when the reel belongs to one (src/lib/canon) */ series?: unknown; /** the people of their last reels, whom nobody new may look like */ known?: readonly import("../remotion/recipe").Recipe[]; /** the script as the user typed it: its own words are what the story is */ source?: string }): Promise<{ timeline: SceneTimeline; notes: string[]; ok: boolean }> {
   // the toon style has a director and a pen of its own: no staging, no kits
   if (timeline.template === "toon") {
-    const { directToon } = await import("./toon/direct"), left = timeLeft(), r = await directToon(timeline, getClient() ? studioCall : null, { ...(opts.note?.trim() ? { note: opts.note.trim(), before: timeline.toon } : {}), until: Date.now() + (Number.isFinite(left) ? left - 10_000 : 200_000) });
+    const { directToon } = await import("./toon/direct"), left = timeLeft(), kit = await toonKit(), r = await directToon(timeline, getClient() ? studioCall : null, { ...(opts.note?.trim() ? { note: opts.note.trim(), before: timeline.toon } : {}), until: Date.now() + (Number.isFinite(left) ? left - 10_000 : 200_000), ...(kit ? { kit } : {}) });
     if (r.notes.length) console.info(`[toon] ${r.notes.join("; ").slice(0, 900)}`);
     if (!r.ok) console.warn(`[toon] degraded: no plan came from the AI for "${timeline.title.slice(0, 60)}"; the film is a plain one`);
     return { timeline: SceneTimelineSchema.parse({ ...timeline, staging: undefined, gen: undefined, toon: r.plan }), notes: r.notes, ok: r.ok };

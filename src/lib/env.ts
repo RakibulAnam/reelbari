@@ -60,7 +60,10 @@ export const env = {
         // the script doctor is a second pass by the writer's own models (LLM_ROLE_DOCTOR overrides, else whatever the writer uses)
         doctor: chain("doctor", value), characters: chain("characters", value), sets: chain("sets", value), director: chain("director", value), creature: chain("creature", value),
         // the studio's other staff (src/lib/studio): the Script Supervisor, the Art Director and the Cameraman are structured work too
-        brief: chain("brief", value), art: chain("art", value), camera: chain("camera", value) };
+        brief: chain("brief", value), art: chain("art", value), camera: chain("camera", value),
+        // the growing kit of the toon style (src/lib/toon/kit): who sees what is missing and judges a drawing (cheap), and who draws it. Sonnet was
+        // picked by the owner on eight things (2026-12-31): Haiku's were poor at $0.002 each, Sonnet's good at $0.02, Opus's no better at $0.03
+        finder: chain("finder", value), drawing: chain("drawing", router && /openrouter\.ai/i.test(read("LLM_BASE_URL") ?? "") ? ["anthropic/claude-sonnet-5.6", ...value] : value) };
     })(),
     /** one try of the story model gets this long before the main writer takes over */
     storyTimeoutMs: (Number(read("LLM_STORY_TIMEOUT_MS")) || 45_000) * Math.max(1, Number(read("LLM_TIMEOUT_SCALE")) || 1),

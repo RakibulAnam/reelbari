@@ -17,7 +17,7 @@ LENGTH <the seconds the text itself says it lasts, else 0>
 MOOD <comedy | drama | horror | romance | mystery | adventure | folktale | motivational | explainer> | <its tone, English, at most 5 words>
 NARRATOR <male or female> | <how the teller's voice sounds, English, at most 8 words, fitting the story>
 CAST <id> | <name as in the text> | <for every human being, whatever his trade or age, only the word person; else which animal or thing, English> | <male or female> | <child, young, adult or old> | <looks, English, at most 12 words, only what the text says; else -> | <how the voice sounds, English, at most 6 words>
-(one line beginning with CAST for everybody who speaks or acts, at most 8. id: short latin letters. The narrator is not in the cast.)
+(one line beginning with CAST for everybody who speaks or acts, at most 8. id: his name in short latin letters, and exactly this id again after S. The narrator is not in the cast.)
 PIECES
 <number or from-to> <code>
 
@@ -51,6 +51,9 @@ export type Reading = { kind: Kind; lang: string; title: string; stated: number;
 const KINDS = /^(script|story|idea|letter|refuse)$/, AGES = /^(child|young|adult|old)$/;
 const dash = (v: string | undefined) => (!v || /^[-–—]+$/.test(v.trim()) ? "" : v.trim());
 
+const HEARD: Record<string, string> = { ক: "k", খ: "k", গ: "g", ঘ: "g", ঙ: "n", চ: "c", ছ: "c", জ: "j", ঝ: "j", ঞ: "n", ট: "t", ঠ: "t", ড: "d", ঢ: "d", ণ: "n", ত: "t", থ: "t", দ: "d", ধ: "d", ন: "n", প: "p", ফ: "f", ব: "b", ভ: "b", ম: "m", য: "j", র: "r", ল: "l", শ: "s", ষ: "s", স: "s", হ: "h", ৎ: "t", "ং": "n" };
+/** the consonants of a name, the same for কালু and for kalu */
+export const soundOf = (name: string) => [...name.normalize("NFC").toLowerCase().replace(/ড\u09bc/g, "র").replace(/ঢ\u09bc/g, "র").replace(/য\u09bc/g, "").replace(/ng/g, "n").replace(/sh/g, "s").replace(/ch/g, "c").replace(/ph/g, "f").replace(/(?<=[kgjtdbcp])h/g, "")].map((c) => HEARD[c] ?? (/[b-df-hj-np-tv-xz]/.test(c) ? c.replace("z", "j").replace("v", "b").replace("q", "k") : "")).join("").replace(/(.)\1+/g, "$1");
 /** The AI's answer, line by line; whatever does not fit the form is a problem, not a guess. */
 export function readMarks(ps: Piece[], answer: string): Reading {
   const r: Reading = { kind: "script", lang: "", title: "", stated: 0, narrator: { gender: "female", voice: "" }, cast: [], marks: [], problems: [] }; let any = false, kind = "";
@@ -73,6 +76,8 @@ export function readMarks(ps: Piece[], answer: string): Reading {
   }
   if (!KINDS.test(kind)) r.broken = "no KIND"; else r.kind = kind as Kind; if (r.kind !== "refuse" && !any && !r.broken) r.broken = "no pieces";
   for (const p of ps) if (!r.marks[p.n] && r.kind !== "refuse") r.problems.push(`${p.n} missing`);
+  // a speaker who is in the cast under another id ("kalu" for the dog কালু, id a) is that one, not somebody new
+  for (const m of r.marks) if (m?.c === "S" && m.who !== "narrator" && !r.cast.some((c) => c.id === m.who)) { const w = soundOf(m.who), same = w.length > 1 ? r.cast.filter((c) => c.name.split(/[\s,()]+/).some((x) => soundOf(x) === w)) : []; if (same.length === 1) m.who = same[0].id; }
   const ids = new Set(["narrator", ...r.cast.map((c) => c.id)]); for (const p of ps) { const k = r.marks[p.n]; if (k?.c === "S" && !ids.has(k.who)) r.problems.push(`${p.n} says "${k.who}", not in the cast`); }
   return r;
 }
